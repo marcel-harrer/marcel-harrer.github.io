@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#241d4a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fogwick">
+<title>Fogwick – Small Town Secrets</title>
+<link rel="icon" type="image/png" href="img/icon-64.png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="menu.css">
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+
+<div id="hud">
+  <button id="bLang" class="chip" type="button"></button>
+  <button id="bFs" class="chip ico-only" type="button"></button>
+</div>
+
+<nav id="menu" hidden>
+  <button id="bCont" class="mbtn pri" type="button" hidden><i data-ico="cont"></i><span data-i="continue"></span></button>
+  <button id="bNew" class="mbtn pri" type="button"><i data-ico="new"></i><span data-i="newGame"></span></button>
+  <button id="bSet" class="mbtn" type="button"><i data-ico="gear"></i><span data-i="settings"></span></button>
+  <button id="bCred" class="mbtn" type="button"><i data-ico="heart"></i><span data-i="credits"></span></button>
+</nav>
+<div id="sub" hidden><span data-i="sub"></span></div>
+<div id="ver" hidden><span data-i="version"></span></div>
+
+<div id="shade" hidden></div>
+
+<section id="pMode" class="panel" role="dialog" aria-modal="true" aria-labelledby="hMode" hidden>
+  <button class="x" type="button" data-close><i data-ico="x"></i></button>
+  <h2 id="hMode" data-i="chooseMode"></h2>
+  <div class="modes">
+    <button id="mStory" class="mode" type="button">
+      <canvas id="cRosie" width="48" height="48"></canvas>
+      <b data-i="story"></b><span data-i="storyDesc"></span><em class="go" data-i="start"></em>
+    </button>
+    <button id="mEndless" class="mode" type="button">
+      <span class="lockbox freebox"><i data-ico="new"></i></span>
+      <b data-i="endless"></b><span data-i="endlessDesc"></span><em class="go" data-i="start"></em>
+    </button>
+  </div>
+  <p id="saveWarn" class="note" hidden data-i="saveWarn"></p>
+</section>
+
+<section id="pSet" class="panel" role="dialog" aria-modal="true" aria-labelledby="hSet" hidden>
+  <button class="x" type="button" data-close><i data-ico="x"></i></button>
+  <h2 id="hSet" data-i="settings"></h2>
+  <div class="rows">
+    <div class="row"><label data-i="language"></label><div class="seg"><button type="button" data-lang="en">English</button><button type="button" data-lang="de">Deutsch</button></div></div>
+    <div class="row"><label for="tFs" data-i="fullscreen"></label><button id="tFs" class="tog" type="button" role="switch"></button></div>
+    <p id="fsHint" class="note" hidden data-i="fsHint"></p>
+    <div class="row"><label for="rMusic" data-i="music"></label><input id="rMusic" type="range" min="0" max="100" step="5"><output id="oMusic"></output></div>
+    <div class="row"><label for="rSfx" data-i="sound"></label><input id="rSfx" type="range" min="0" max="100" step="5"><output id="oSfx"></output></div>
+    <div class="row"><label for="tBig" data-i="bigText"></label><button id="tBig" class="tog" type="button" role="switch"></button></div>
+    <div class="row tip"><label data-i="speed"></label><span class="speedDemo"><kbd>II</kbd><kbd class="on">1×</kbd><kbd>2×</kbd><kbd>3×</kbd></span></div>
+    <p class="note" data-i="speedHint"></p>
+  </div>
+</section>
+
+<section id="pCred" class="panel" role="dialog" aria-modal="true" aria-labelledby="hCred" hidden>
+  <button class="x" type="button" data-close><i data-ico="x"></i></button>
+  <h2 id="hCred" data-i="credits"></h2>
+  <div class="paper cred">
+    <p class="big" data-i="credGame"></p>
+    <p data-i="credBy"></p>
+    <h3 data-i="credFonts"></h3>
+    <p><b>Jersey 10</b> – © 2023 The Soft Type Project Authors · <a href="spiel/font/OFL-Jersey10.txt" target="_blank" rel="noopener">SIL Open Font License 1.1</a></p>
+    <p><b>VT323</b> – © 2011 The VT323 Project Authors · <a href="spiel/font/OFL-VT323.txt" target="_blank" rel="noopener">SIL Open Font License 1.1</a></p>
+    <p><b>Pixelify Sans</b> – <span data-i="credPix"></span> · <a href="spiel/font/OFL.txt" target="_blank" rel="noopener">SIL Open Font License 1.1</a></p>
+    <h3 data-i="credThanks"></h3>
+    <p data-i="credThanksText"></p>
+  </div>
+</section>
+
+<div id="intro" hidden>
+  <button id="bSkip" class="chip" type="button"><span data-i="skip"></span> »</button>
+  <button id="iSeal" type="button" hidden><span class="env"><i class="flap"></i><b class="wax">R</b></span><em data-i="sealHint"></em></button>
+  <div id="iLetter" class="paper letter" hidden><div id="iLetterText"></div><div class="sig"><canvas id="cSig" width="48" height="48"></canvas><div><b>Rosie Crane</b><span data-i="mayor"></span></div></div></div>
+  <div id="iBox" class="dlg" hidden><div id="iWho" hidden><canvas id="cWho" width="48" height="48"></canvas><b>Rosie Crane</b></div><div class="paper"><p id="iText"></p></div></div>
+  <div id="iNav"><span id="iDots"></span><button id="bNext" class="mbtn pri" type="button"></button></div>
+</div>
+
+<div id="veil"><div class="load"><span id="loadTxt">…</span><div class="bar"><i id="loadBar"></i></div></div></div>
+<div id="toast" role="status" hidden></div>
+<iframe id="game" title="Fogwick" allow="fullscreen; autoplay" hidden></iframe>
+
+<script src="spiel/js/world-art.js"></script>
+<script src="spiel/js/people-art.js"></script>
+<script src="core.js"></script>
+<script src="title.js"></script>
+<script src="logo.js"></script>
+<script src="intro.js"></script>
+<script src="menu.js"></script>
+</body>
+</html>

@@ -1,0 +1,279 @@
+// Fogwick – Titelmenü: Sprache, Knöpfe, Einstellungen, Vollbild, Intro, Start ins Spiel
+(function () {
+'use strict';
+const MH = window.MH, S = MH.stage, $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
+const SAVES = ['fogwick_v1', 'misthollow85_v1'], K_SET = 'fogwick_settings', K_FS = 'fogwick_fullscreen', K_LANG = 'nebeltal_lang', GAME = 'spiel/index.html';
+const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* kein Speicher */ } } };
+
+// ---------- Texte (Original Englisch, Deutsch übersetzt) ----------
+const TX = {
+  en: {
+    loading: 'The fog is lifting …', sub: 'Small Town Secrets', newGame: 'New Game', continue: 'Continue', settings: 'Settings', credits: 'Credits', version: 'Demo · Chapter 1',
+    chooseMode: 'How would you like to play?', story: 'With Rosie', storyDesc: 'Mayor Rosie Crane needs your help. Wake the sleepy town – and find out what the fog is hiding.', start: 'Start',
+    endless: 'Free play', endlessDesc: 'No tasks – just the learning helper. Your valley, your pace.', soon: 'Coming soon', lockedMsg: 'Endless Mode is still wrapped in fog. Coming soon!',
+    saveWarn: 'Note: a new game replaces your saved town.',
+    language: 'Language', fullscreen: 'Fullscreen', on: 'On', off: 'Off', music: 'Music', sound: 'Sound', bigText: 'Larger text', speed: 'Game speed',
+    speedHint: 'You set the pace in the game, at the top right: pause, 1×, 2× or 3×. Take your time – Fogwick isn\'t going anywhere.',
+    fsHint: 'Fullscreen isn\'t available in this browser. Tip: use “Add to Home Screen” – then the game opens in fullscreen.', fsBack: 'Tap anywhere to return to fullscreen.', fsEnter: 'Fullscreen', fsExit: 'Exit fullscreen',
+    credGame: 'Fogwick: Small Town Secrets – a cozy town-building mystery', credBy: 'Idea, design and direction: the Fogwick team. Pixel art, code and words: made by hand, with a lot of help from Claude.',
+    credFonts: 'Fonts', credPix: '© The Pixelify Sans Project Authors', credThanks: 'Thank you', credThanksText: 'To everyone who tests, breaks and loves this little town. And to Rosie, for the cake.',
+    skip: 'Skip', next: 'Next', go: 'Let\'s go!', mayor: 'Mayor of Fogwick',
+    letter: 'Fogwick, March 1985\n\nDear newcomer,\n\nour little town has been asleep far too long, and the fog simply won\'t lift. I need someone with a kind heart at the town hall – I think that someone is you.\n\nTake the night bus. I\'ll be waiting with cake.', sealHint: 'Tap the seal to open',
+    i2: 'The last bus of the night rattles deeper into the hills. Outside the window: pines, more pines – and fog as thick as cotton wool.',
+    i3: 'Then, all at once, the fog opens up. Down in the valley a handful of windows are glowing. So that\'s it: Fogwick.',
+    i4: 'There you are at last! Welcome to Fogwick, dear. I\'m Rosie. Come along – there\'s so much to do, and the cake is still warm.',
+    langName: 'EN',
+  },
+  de: {
+    loading: 'Der Nebel lichtet sich …', sub: 'Geheimnisse einer Kleinstadt', newGame: 'Neues Spiel', continue: 'Weiterspielen', settings: 'Einstellungen', credits: 'Mitwirkende', version: 'Demo · Kapitel 1',
+    chooseMode: 'Wie möchtest du spielen?', story: 'Mit Rosie', storyDesc: 'Bürgermeisterin Rosie Crane braucht deine Hilfe. Weck das verschlafene Städtchen auf – und finde heraus, was der Nebel verbirgt.', start: 'Starten',
+    endless: 'Freies Spiel', endlessDesc: 'Keine Aufträge – nur der Lern-Helfer. Dein Tal, dein Tempo.', soon: 'Bald', lockedMsg: 'Der Endlos-Modus liegt noch im Nebel. Kommt bald!',
+    saveWarn: 'Hinweis: Ein neues Spiel ersetzt deine gespeicherte Stadt.',
+    language: 'Sprache', fullscreen: 'Vollbild', on: 'An', off: 'Aus', music: 'Musik', sound: 'Ton', bigText: 'Größere Schrift', speed: 'Spieltempo',
+    speedHint: 'Das Tempo stellst du im Spiel oben rechts ein: Pause, 1×, 2× oder 3×. Lass dir Zeit – Fogwick läuft dir nicht davon.',
+    fsHint: 'Vollbild geht in diesem Browser nicht. Tipp: „Zum Home-Bildschirm hinzufügen“ – dann öffnet sich das Spiel im Vollbild.', fsBack: 'Tippe irgendwohin, um wieder ins Vollbild zu wechseln.', fsEnter: 'Vollbild', fsExit: 'Vollbild verlassen',
+    credGame: 'Fogwick: Geheimnisse einer Kleinstadt – ein gemütliches Aufbauspiel mit Geheimnis', credBy: 'Idee, Gestaltung und Leitung: das Fogwick-Team. Pixelgrafik, Code und Texte: von Hand gemacht, mit viel Hilfe von Claude.',
+    credFonts: 'Schriften', credPix: '© The Pixelify Sans Project Authors', credThanks: 'Danke', credThanksText: 'An alle, die dieses Städtchen testen, kaputt machen und lieb gewinnen. Und an Rosie, für den Kuchen.',
+    skip: 'Überspringen', next: 'Weiter', go: 'Los geht\'s!', mayor: 'Bürgermeisterin von Fogwick',
+    letter: 'Fogwick, im März 1985\n\nLiebe Neue, lieber Neuer,\n\nunser Städtchen schläft schon viel zu lange, und der Nebel will einfach nicht weichen. Ich brauche im Rathaus jemanden mit gutem Herzen – ich glaube, das bist du.\n\nNimm den Nachtbus. Ich warte mit Kuchen.', sealHint: 'Siegel antippen zum Öffnen',
+    i2: 'Der letzte Bus der Nacht rumpelt immer tiefer in die Hügel. Vor dem Fenster: Tannen, noch mehr Tannen – und Nebel, dick wie Watte.',
+    i3: 'Dann reißt der Nebel plötzlich auf. Unten im Tal leuchten ein paar Fenster. Das ist es also: Fogwick.',
+    i4: 'Da bist du ja endlich! Willkommen in Fogwick, mein Schatz. Ich bin Rosie. Komm mit – es gibt so viel zu tun, und der Kuchen ist noch warm.',
+    langName: 'DE',
+  },
+};
+let LANG = 'en';
+{ const l = q.get('lang') || ls.get(K_LANG) || ls.get('monsterspa_lang'); LANG = l === 'de' || l === 'en' ? l : ((navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en'); }
+const T = k => (TX[LANG] && TX[LANG][k]) || TX.en[k] || k;
+
+// ---------- Einstellungen ----------
+const SET = Object.assign({ music: 70, sfx: 70, big: false }, (() => { try { return JSON.parse(ls.get(K_SET) || '{}'); } catch (e) { return {}; } })());
+const saveSet = () => ls.set(K_SET, JSON.stringify({ big: SET.big }));
+const K_AUD = 'fogwick_audio';
+const AUD = Object.assign({ music: 0.5, sfx: 0.7 }, (() => { try { return JSON.parse(ls.get(K_AUD) || '{}'); } catch (e) { return {}; } })());
+for (const k of ['music', 'sfx']) AUD[k] = Math.max(0, Math.min(1, +AUD[k])); if (isNaN(AUD.music)) AUD.music = 0.5; if (isNaN(AUD.sfx)) AUD.sfx = 0.7;
+const saveAud = () => ls.set(K_AUD, JSON.stringify({ music: AUD.music, sfx: AUD.sfx }));
+SET.music = Math.round(AUD.music * 100); SET.sfx = Math.round(AUD.sfx * 100);
+
+// ---------- Pixel-Symbole ----------
+const ICO = {
+  new: ['...........', '..gg...gg..', '.gggg.gggg.', '.ggggggggg.', '..ggggggg..', '....ggg....', '.....c.....', '.....c.....', '....ccc....', '..ccccccc..', '...........'],
+  cont: ['...........', '..cc.......', '..cccc.....', '..cccccc...', '..cccccccc.', '..ccccccccc', '..cccccccc.', '..cccccc...', '..cccc.....', '..cc.......', '...........'],
+  gear: ['....ccc....', '.c..ccc..c.', '.ccccccccc.', '..ccc.ccc..', 'ccc.....ccc', 'ccc.....ccc', 'ccc.....ccc', '..ccc.ccc..', '.ccccccccc.', '.c..ccc..c.', '....ccc....'],
+  heart: ['...........', '.ppp...ppp.', 'ppppp.ppppp', 'ppppppppppp', 'ppppppppppp', '.ppppppppp.', '..ppppppp..', '...ppppp...', '....ppp....', '.....p.....', '...........'],
+  fs: ['cccc...cccc', 'cccc...cccc', 'cc.......cc', 'cc.......cc', '...........', '...........', '...........', 'cc.......cc', 'cc.......cc', 'cccc...cccc', 'cccc...cccc'],
+  fsx: ['..cc...cc..', '..cc...cc..', 'cccc...cccc', 'cccc...cccc', '...........', '...........', '...........', 'cccc...cccc', 'cccc...cccc', '..cc...cc..', '..cc...cc..'],
+  lock: ['...ccccc...', '..cc...cc..', '..c.....c..', '..c.....c..', '.ccccccccc.', '.ccccccccc.', '.cccc.cccc.', '.cccc.cccc.', '.ccccccccc.', '.ccccccccc.', '...........'],
+  x: ['...........', '.cc.....cc.', '.ccc...ccc.', '..ccc.ccc..', '...ccccc...', '....ccc....', '...ccccc...', '..ccc.ccc..', '.ccc...ccc.', '.cc.....cc.', '...........'],
+};
+const icoURL = {};
+function ico(name, dark) { const k = name + (dark ? 'd' : ''); if (!icoURL[k]) icoURL[k] = MH.u.bitmap(ICO[name], dark ? { c: '#2a1708', g: '#2f6a2a', p: '#a02a4a' } : { c: '#f6e7c4', g: '#9ad06a', p: '#ff7aa8' }).toDataURL(); return icoURL[k]; }
+function paintIcons(root) { (root || document).querySelectorAll('i[data-ico]').forEach(i => { i.style.backgroundImage = 'url(' + ico(i.dataset.ico, !!i.closest('.pri,.lockbox')) + ')'; }); }
+
+// ---------- Ton: Klick-Datei + Titelmusik ----------
+const SFX_URL = 'audio/sfx_klick.mp3', MUS_URL = 'audio/musik_titel.mp3';
+let sfxProto = null;
+function blip(kind) {
+  if (!AUD.sfx || document.hidden || !AUDIO.unlocked) return;
+  try {
+    sfxProto = sfxProto || new Audio(SFX_URL); const a = sfxProto.cloneNode(); a.volume = Math.min(1, AUD.sfx * (kind === 'tick' ? 0.35 : 0.6)); a.play().catch(() => {});
+  } catch (e) { /* ohne Ton */ }
+}
+const AUDIO = {
+  unlocked: false, el: null, factor: 1, fade: 0, want: true, // want: Musik soll laufen (Menü/Intro)
+  vol() { return AUD.music * this.factor; },
+  make() { if (!this.el) { const a = new Audio(MUS_URL); a.loop = true; a.preload = 'auto'; a.volume = 0; this.el = a; } return this.el; },
+  ramp(to, sec, done) {
+    clearInterval(this.fade); const a = this.make(), from = a.volume, t0 = performance.now(); to = Math.max(0, Math.min(1, to));
+    if (sec <= 0) { a.volume = to; if (done) done(); return; }
+    this.fade = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / (sec * 1000)); a.volume = from + (to - from) * k; if (k >= 1) { clearInterval(this.fade); if (done) done(); } }, 50);
+  },
+  start(sec) { if (!this.unlocked || !this.want || document.hidden) return; const a = this.make(); if (a.paused) { a.volume = 0; a.play().catch(() => {}); } this.ramp(this.vol(), sec == null ? 3 : sec); },
+  level(factor, sec) { this.factor = factor; if (this.unlocked && this.want && this.el && !this.el.paused) this.ramp(this.vol(), sec || 1); },
+  stop(sec) { this.want = false; if (!this.el) return; this.ramp(0, sec == null ? 2 : sec, () => { if (!this.want) this.el.pause(); }); },
+  resume(sec) { this.want = true; this.factor = 1; this.start(sec == null ? 3 : sec); },
+  setMusic() { if (this.el && !this.el.paused && this.want) { clearInterval(this.fade); this.el.volume = this.vol(); } },
+};
+MH.audio = AUDIO;
+// Intro-Musik: läuft nur während des Intros (Neues Spiel); die Titelmusik blendet dafür aus
+const INTRO_MUS = { el: null, t: 0,
+  fade(to, sec, done) { clearInterval(this.t); const a = this.el; if (!a) return; const from = a.volume, t0 = performance.now(); this.t = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / (sec * 1000)); a.volume = Math.max(0, Math.min(1, from + (to - from) * k)); if (k >= 1) { clearInterval(this.t); done && done(); } }, 50); },
+  start() { if (!AUDIO.unlocked || document.hidden) return; try { if (!this.el) { this.el = new Audio('audio/musik_intro.mp3'); this.el.loop = true; this.el.addEventListener('error', () => { this.bad = 1; AUDIO.level(0.45, 1); }); } if (this.bad) { AUDIO.level(0.45, 1.5); return; } this.el.currentTime = 0; this.el.volume = 0; this.el.play().catch(() => {}); this.fade(AUD.music * 0.9, 1.5); } catch (e) { /* ohne Ton */ } },
+  stop(sec) { if (!this.el || this.el.paused) return; this.fade(0, sec || 1.2, () => this.el.pause()); } };
+// Alle Töne/Musik schon im Menü vorladen (Browser-Zwischenspeicher), damit im Spiel sofort Musik läuft
+let preStarted = false;
+function preloadAudio() { if (preStarted) return; preStarted = true;
+  const first = ['musik_intro', 'musik_morgen', 'musik_tag_a', 'jingle_bus', 'sfx_bus_motor', 'sfx_bus_bremse', 'sfx_bus_tuer', 'sfx_schritte', 'sfx_klick', 'sfx_bauen', 'jingle_aufgabe', 'amb_wind', 'amb_voegel'];
+  fetch('audio/index.json').then(r => r.ok ? r.json() : []).catch(() => []).then(list => {
+    const all = first.concat((list || []).filter(n => !first.includes(n))); let i = 0;
+    const next = () => { if (i >= all.length) return; const n = all[i++]; fetch('audio/' + n + '.mp3', { cache: 'force-cache' }).catch(() => {}).finally(next); };
+    next(); next(); next();
+  });
+}
+setTimeout(preloadAudio, 1500);
+function unlockAudio() { preloadAudio(); if (AUDIO.unlocked) return; AUDIO.unlocked = true; for (const ev of ['pointerdown', 'keydown', 'touchend']) window.removeEventListener(ev, unlockAudio, true); AUDIO.start(3); }
+for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, unlockAudio, true);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (AUDIO.el) AUDIO.el.pause(); }
+  else if (AUDIO.want && AUDIO.unlocked) AUDIO.start(1.5);
+});
+
+// ---------- Hinweis ----------
+let toastT = 0;
+function toast(msg, ms) { const el = $('toast'); el.textContent = msg; el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, ms || 3800); }
+
+// ---------- Vollbild ----------
+const de = document.documentElement;
+const FS = {
+  can: !!(de.requestFullscreen || de.webkitRequestFullscreen) && (document.fullscreenEnabled !== false) && (document.webkitFullscreenEnabled !== false),
+  standalone: !!(navigator.standalone || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches))),
+  on() { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
+  want() { return ls.get(K_FS) === '1'; },
+  async enter() {
+    if (!FS.can) return false;
+    try { const fn = de.requestFullscreen || de.webkitRequestFullscreen, p = fn.call(de, { navigationUI: 'hide' }); if (p && p.then) await p; } catch (e) { return false; }
+    try { if (window.innerWidth > window.innerHeight && matchMedia('(pointer: coarse)').matches && screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) { /* nicht überall erlaubt */ }
+    return true;
+  },
+  async exit() { try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { /* egal */ } try { const fn = document.exitFullscreen || document.webkitExitFullscreen; if (fn && FS.on()) { const p = fn.call(document); if (p && p.then) await p; } } catch (e) { /* egal */ } },
+  async toggle() {
+    if (!FS.can) { $('fsHint').hidden = false; toast(T('fsHint'), 6500); FS.paint(); return; }
+    if (FS.on()) { ls.set(K_FS, '0'); await FS.exit(); } else { ls.set(K_FS, '1'); const ok = await FS.enter(); if (!ok) { $('fsHint').hidden = false; toast(T('fsHint'), 6500); } }
+    FS.paint();
+  },
+  paint() { const on = FS.on(), b = $('bFs'), t = $('tFs'); b.innerHTML = '<i data-ico="' + (on ? 'fsx' : 'fs') + '"></i>'; b.title = T(on ? 'fsExit' : 'fsEnter'); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', on); b.hidden = FS.standalone; t.textContent = T(on ? 'on' : 'off'); t.classList.toggle('on', on); t.setAttribute('aria-checked', on); paintIcons(b); },
+};
+MH.FS = FS;
+
+// ---------- Sprache anwenden ----------
+function applyLang() {
+  de.lang = LANG; document.querySelectorAll('[data-i]').forEach(el => { el.textContent = T(el.dataset.i); });
+  $('bLang').textContent = T('langName'); $('bLang').setAttribute('aria-label', T('language')); $('loadTxt').textContent = T('loading');
+  document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
+  document.querySelectorAll('[data-close]').forEach(b => b.setAttribute('aria-label', 'Close'));
+  $('tBig').textContent = T(SET.big ? 'on' : 'off'); FS.paint(); if (intro.on) intro.text(true); placeSub(); document.title = 'Fogwick – ' + T('sub');
+}
+function setLang(l, keep) { LANG = l; if (keep !== false) { ls.set(K_LANG, l); ls.set('monsterspa_lang', l); } applyLang(); }
+function applySet() {
+  de.classList.toggle('big', !!SET.big); $('tBig').classList.toggle('on', !!SET.big); $('tBig').setAttribute('aria-checked', !!SET.big); $('tBig').textContent = T(SET.big ? 'on' : 'off');
+  for (const [id, k, o] of [['rMusic', 'music', 'oMusic'], ['rSfx', 'sfx', 'oSfx']]) { $(id).value = SET[k]; $(id).style.setProperty('--v', SET[k] + '%'); $(o).textContent = SET[k]; }
+}
+
+// ---------- Fenster ----------
+let openP = null, lastFocus = null;
+function open(id) { close(true); openP = $(id); lastFocus = document.activeElement; $('shade').hidden = false; openP.hidden = false; $('menu').inert = true; const f = openP.querySelector('.mode:not(.locked), .seg button.on, .x'); if (f) f.focus({ preventScroll: true }); }
+function close(silent) { if (!openP) return; openP.hidden = true; $('shade').hidden = true; openP = null; $('menu').inert = false; if (!silent) { blip('back'); if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true }); } }
+
+// ---------- Schleier ----------
+const veil = { el: $('veil'), show(flash) { this.el.classList.toggle('flash', !!flash); this.el.classList.remove('off'); }, hide() { this.el.classList.add('off'); } };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// ---------- Intro ----------
+const intro = { on: false, i: 0, n: 0, typing: false, timer: 0,
+  steps: [{ sc: 'letter', key: 'letter', letter: true }, { sc: 'bus', key: 'i2' }, { sc: 'valley', key: 'i3' }, { sc: 'arrive', key: 'i4', who: true }],
+  async start() { this.on = true; AUDIO.level(0, 1.5); INTRO_MUS.start(); $('menu').hidden = true; $('ver').hidden = true; $('sub').hidden = true; $('hud').classList.add('inintro'); $('intro').hidden = false; $('iDots').innerHTML = this.steps.map(() => '<i></i>').join(''); await this.show(0); },
+  async show(i) {
+    this.i = i; const st = this.steps[i], sc = MH.intro[st.sc];
+    veil.show(true); await wait(q.has('fast') ? 0 : 420);
+    if (this.cur && this.cur.leave) this.cur.leave();
+    sc.build(S.W, S.H); this.cur = sc; S.scene = sc;
+    this.sealed = !!st.letter; $('iSeal').hidden = !st.letter; $('iSeal').classList.remove('open'); $('iLetter').hidden = true; $('iBox').hidden = !!st.letter; $('iWho').hidden = !st.who;
+    [...$('iDots').children].forEach((d, k) => d.classList.toggle('on', k === i));
+    $('bNext').textContent = T(i === this.steps.length - 1 ? 'go' : 'next');
+    this.text(false); veil.hide();
+  },
+  text(full) {
+    if (this.sealed) return;
+    const st = this.steps[this.i], el = st.letter ? $('iLetterText') : $('iText'), s = T(st.key); clearInterval(this.timer); $('iLetter').querySelector('.sig').classList.toggle('on', !!full);
+    $('bNext').textContent = T(this.i === this.steps.length - 1 ? 'go' : 'next');
+    if (full || MH.reduceMotion) { el.textContent = s; this.typing = false; $('iLetter').querySelector('.sig').classList.add('on'); return; }
+    this.n = 0; this.typing = true; el.textContent = ''; let k = 0;
+    this.timer = setInterval(() => { this.n = Math.min(s.length, this.n + (st.letter ? 3 : 2)); el.textContent = s.slice(0, this.n); if (st.letter) $('iLetter').scrollTop = 1e5; if (!(k++ % 3)) blip('tick'); if (this.n >= s.length) { clearInterval(this.timer); this.typing = false; $('iLetter').querySelector('.sig').classList.add('on'); } }, 30);
+  },
+  openSeal() { if (!this.sealed) return; this.sealed = false; blip('go'); $('iSeal').classList.add('open'); setTimeout(() => { $('iSeal').hidden = true; $('iLetter').hidden = false; this.text(false); }, 480); },
+  next() { if (!this.on) return; if (this.sealed) { this.openSeal(); return; } if (this.typing) { this.text(true); return; } blip(); if (this.i < this.steps.length - 1) this.show(this.i + 1); else go(true); },
+  async stop() { this.on = false; INTRO_MUS.stop(); AUDIO.level(1, 1.5); clearInterval(this.timer); veil.show(true); await wait(300); if (this.cur && this.cur.leave) this.cur.leave(); this.cur = null; S.scene = MH.title; $('intro').hidden = true; $('menu').hidden = false; $('ver').hidden = false; $('sub').hidden = false; $('hud').classList.remove('inintro'); veil.hide(); },
+};
+MH.introCtl = intro;
+
+// ---------- Ins Spiel ----------
+async function go(fresh, mode) {
+  blip('go'); AUDIO.stop(2); INTRO_MUS.stop(1.5); const url = GAME + (fresh ? '?new=1&mode=' + (mode || 'story') : ''); MH.goUrl = url;
+  veil.show(true); await wait(q.has('fast') ? 0 : 450);
+  if (q.has('nogo')) return;
+  if (true) { // Spiel immer im Rahmen laden: Ton bleibt freigeschaltet, Vollbild bleibt erhalten, Dateien sind schon vorgeladen
+    const f = $('game'); f.src = url; f.hidden = false; S.paused = true; $('intro').hidden = true; $('menu').hidden = true; $('sub').hidden = true; $('hud').hidden = true; f.addEventListener('load', () => { veil.hide(); try { f.contentWindow.focus(); } catch (e) { /* egal */ } }, { once: true });
+  } else location.href = url;
+}
+
+// Rückkehr aus dem Spiel (Vollbild-Rahmen): Spiel schließen, Menü wieder zeigen
+window.addEventListener('message', async e => {
+  if (!e.data || e.data.fogwick !== 'mainmenu') return; const f = $('game'); if (f.hidden) return;
+  veil.show(true); await wait(300); f.hidden = true; f.removeAttribute('src'); f.src = 'about:blank'; S.paused = false;
+  $('menu').hidden = false; $('ver').hidden = false; $('sub').hidden = false; $('hud').hidden = false; refreshSave(); veil.hide(); AUDIO.resume(3);
+});
+
+// ---------- Start ----------
+function refreshSave() { const has = SAVES.some(k => !!ls.get(k)) || q.has('save'); $('bCont').hidden = !has; $('saveWarn').hidden = !has; $('bNew').classList.toggle('pri', !has); paintIcons($('menu')); }
+function portrait(id, mood) { try { const c = PEOPLEART.portrait(PEOPLEART.preset('rosi'), mood || 'happy', 48), g = $(id).getContext('2d'); g.clearRect(0, 0, 48, 48); g.drawImage(c, 0, 0); } catch (e) { /* ohne Bild */ } }
+async function buildAll() {
+  S.apply(); const L = { W: S.W, H: S.H, portrait: S.H > S.W * 1.1 }; L.hy = Math.round(S.H * (L.portrait ? 0.345 : 0.45));
+  MH.logo.build(MH.logo.size(L));
+  await MH.title.build(S.W, S.H, p => { $('loadBar').style.width = Math.round(p * 100) + '%'; });
+  if (intro.on && intro.cur) intro.cur.build(S.W, S.H);
+  placeSub();
+}
+function placeSub() {
+  const LG = MH.logo, el = $('sub'); if (!LG.sub || !MH.title.L) return; const p = LG.place(S.W, S.H, MH.title.L), k = S.scale, w = LG.sub.w * k, h = LG.sub.h * k;
+  el.style.left = (p.x + LG.sub.x) * k + 'px'; el.style.top = (p.y + LG.sub.y) * k + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px';
+  let fs = Math.max(11, Math.floor(h * 0.9)); el.style.fontSize = fs + 'px'; while (fs > 10 && el.scrollWidth > w + 1) { fs--; el.style.fontSize = fs + 'px'; }
+}
+async function boot() {
+  MH.reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (q.get('phase')) MH.forcePhase = MH.title.force = q.get('phase');
+  paintIcons(); applySet(); applyLang(); refreshSave();
+  S.init($('stage'));
+  S.onResize = async () => { veil.show(false); await wait(30); await buildAll(); veil.hide(); };
+  await wait(30); await buildAll();
+  portrait('cRosie', 'happy'); portrait('cSig', 'happy'); portrait('cWho', 'happy');
+  S.scene = MH.title; $('menu').hidden = false; $('ver').hidden = false; $('sub').hidden = false; placeSub(); veil.hide();
+  // Vollbild wieder anbieten: Browser erlauben es nur nach einem Tipp
+  if (FS.want() && FS.can && !FS.on() && !FS.standalone) { toast(T('fsBack'), 5000); const again = () => { window.removeEventListener('pointerup', again, true); window.removeEventListener('keyup', again, true); if (FS.want() && !FS.on()) FS.enter().then(FS.paint); $('toast').hidden = true; }; window.addEventListener('pointerup', again, true); window.addEventListener('keyup', again, true); }
+  const sc = q.get('screen'); if (sc === 'mode') open('pMode'); else if (sc === 'settings') open('pSet'); else if (sc === 'credits') open('pCred'); else if (sc && sc.startsWith('intro')) { await intro.start(); const n = +sc.slice(5) - 1; if (n > 0) await intro.show(n); if (q.has('full')) intro.text(true); }
+  MH.booted = true;
+}
+
+// ---------- Bedienung ----------
+const on = (id, fn) => $(id).addEventListener('click', fn);
+// Fehlstart-Schutz: nach dem Öffnen der Modus-Wahl gilt „Story“ erst nach einer kurzen Pause, und die Menü-Knöpfe reagieren erst, wenn das Menü kurz zu sehen war
+let modeT = 0; const bootT = performance.now(), calm = () => performance.now() - bootT > 900;
+on('bNew', () => { if (!calm()) return; blip(); refreshSave(); modeT = performance.now(); open('pMode'); });
+on('bCont', () => { if (calm()) go(false); });
+on('bSet', () => { blip(); open('pSet'); });
+on('bCred', () => { blip(); open('pCred'); });
+on('bLang', () => { blip(); setLang(LANG === 'de' ? 'en' : 'de'); });
+on('bFs', () => { blip(); FS.toggle(); });
+on('tFs', () => { blip(); FS.toggle(); });
+on('mStory', () => { if (performance.now() - modeT < 700) return; blip('go'); close(true); intro.start(); });
+on('mEndless', () => { if (performance.now() - modeT < 700) return; close(true); go(true, 'free'); });
+on('iSeal', e => { e.stopPropagation(); intro.openSeal(); });
+on('tBig', () => { blip(); SET.big = !SET.big; saveSet(); applySet(); });
+on('bNext', e => { e.stopPropagation(); intro.next(); });
+on('bSkip', e => { e.stopPropagation(); go(true); });
+on('shade', () => close());
+$('intro').addEventListener('click', e => { if (e.target.closest('button,a')) return; intro.next(); });
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => close()));
+document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => { blip(); setLang(b.dataset.lang); }));
+for (const [id, k] of [['rMusic', 'music'], ['rSfx', 'sfx']]) $(id).addEventListener('input', e => { SET[k] = +e.target.value; AUD[k] = SET[k] / 100; saveAud(); applySet(); if (k === 'sfx') blip('tick'); else AUDIO.setMusic(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (openP) close(); else if (intro.on) intro.stop(); }
+  else if ((e.key === 'Enter' || e.key === ' ') && intro.on && !e.target.closest('button')) { e.preventDefault(); intro.next(); }
+  else if (e.key === 'f' && !e.ctrlKey && !e.metaKey && !intro.on) FS.toggle();
+});
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => FS.paint());
+window.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') MH.title.ptr = (e.clientX / window.innerWidth) * 2 - 1; }, { passive: true });
+window.addEventListener('deviceorientation', e => { if (e.gamma != null) MH.title.ptr = Math.max(-1, Math.min(1, e.gamma / 25)); }, { passive: true });
+window.addEventListener('pageshow', e => { if (e.persisted) { veil.hide(); refreshSave(); AUDIO.resume(3); } });
+document.addEventListener('contextmenu', e => { if (!e.target.closest('a,.letter')) e.preventDefault(); });
+boot();
+})();

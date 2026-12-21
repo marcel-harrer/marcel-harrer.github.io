@@ -1,0 +1,259 @@
+// Fogwick – Bedienung „Holz & Papier“ (Entwurf A): oberes Band, runder Tempo-Knopf, Aufgaben-Zettel, runde Knöpfe, goldener Bauen-Knopf,
+// Bau-Menü mit Papierkarten. Legt sich als Stil-Schicht über js/ui.js; die Logik (Knöpfe, Tafeln) bleibt dort.
+(() => {
+'use strict';
+const ICONS = {
+  coin: ['...kkkkk...', '.kkyyyyykk.', '.kywwyyyyk.', 'kywyyyyyyok', 'kwyyyyyyyok', 'kwyyyyyyyok', 'kyyyyyyyyok', 'kyyyyyyyook', '.kyyyyyyok.', '.kkoooookk.', '...kkkkk...'],
+  star: ['.....k.....', '....kwk....', '....kyk....', 'kkkkwyykkkk', 'kwyyyyyyyok', '.kyyyyyyok.', '..kyyyyyk..', '..kyyoyyk..', '.kyyokoyyk.', '.kyok.koyk.', 'kkk.....kkk'],
+  heart: ['.kkk...kkk.', 'kwwrk.krrrk', 'kwrrrkrrrdk', 'krrrrrrrrdk', 'krrrrrrrrdk', '.krrrrrrdk.', '..krrrrdk..', '...krrdk...', '....kdk....', '.....k.....'],
+  sun: ['.....y.....', '.y...y...y.', '..y.kkk.y..', '...kwwyk...', '..kwyyyok..', 'yykyyyyokyy', '..kyyyook..', '...koook...', '..y.kkk.y..', '.y...y...y.', '.....y.....'],
+  moon: ['....kkkk...', '..kkwwwk...', '.kwwwkk....', '.kwwk......', 'kwwwk......', 'kwwwk......', 'kwwwwk....k', '.kwwwwkkkwk', '.kkwwwwwwk.', '...kkwwkk..', '.....kk....'],
+  person: ['..kkkkk..', '.khhhhhk.', '.khssshk.', '.ksesesk.', '.ksssssk.', '..kkkkk..', '.kbbbbbk.', 'kbbbbbbbk', 'kbbbbbbbk', 'kskbbbksk', 'kkkkkkkkk'],
+  hammer: ['....kkkk....', '...kkgwkk...', '...kdggwkk..', '...kddggwkk.', '...kkddggwkk', '...kklddggwk', '..kklooddggk', '.kklookkddkk', 'kklookkkkkk.', 'klookk......', 'kookk.......', 'kkkk........'],
+  scroll: ['.kkkkkkkkkk.', 'kqqwwwwwwqqk', '.kkkkkkkkkk.', '..kpppppppk.', '..kpllllppk.', '..kpppppppk.', '..kplllpppk.', '..kpppppppk.', '..kpllllppk.', '.kkkkkkkkkk.', 'kqqwwwwwwqqk', '.kkkkkkkkkk.'],
+  gear: ['....kkkk....', '.kk.kggk.kk.', '.kgkkggkkgk.', '..kggggggk..', 'kkggkkkkggkk', 'kgggk..kgggk', 'kgggk..kgggk', 'kkggkkkkggkk', '..kggggggk..', '.kgkkggkkgk.', '.kk.kggk.kk.', '....kkkk....'],
+  play: ['kk.....', 'kwk....', 'kwwk...', 'kwwwk..', 'kwwwwk.', 'kwwwk..', 'kwwk...', 'kwk....', 'kk.....'],
+  pause: ['kkkk.kkkk', 'kwwk.kwwk', 'kwwk.kwwk', 'kwwk.kwwk', 'kwwk.kwwk', 'kwwk.kwwk', 'kwwk.kwwk', 'kkkk.kkkk'],
+  house: ['.....kk.....', '....krrk....', '...krrrrk...', '..krrrrrrk..', '.krrrrrrrrk.', 'kkkkkkkkkkkk', '.kcccccccck.', '.kcwwcccddk.', '.kcwwcccddk.', '.kccccccddk.', '.kkkkkkkkkk.'],
+  shop: ['kkkkkkkkkkkk', 'krvrvrvrvrvk', 'krvrvrvrvrvk', '.kkkkkkkkkk.', '.kcccccccck.', '.kcwwwcddck.', '.kcwwwcddck.', '.kcccccddck.', '.kkkkkkkkkk.'],
+  road: ['kaaaayyaaaak', 'kaaaayyaaaak', 'kaaaaaaaaaak', 'kaaaaaaaaaak', 'kaaaayyaaaak', 'kaaaayyaaaak', 'kaaaaaaaaaak', 'kaaaaaaaaaak', 'kaaaayyaaaak', 'kaaaayyaaaak'],
+  tree: ['...kkkkk...', '.kkGGgggkk.', 'kGGgggggggk', 'kGgggggggnk', 'kgggggggnnk', '.kgggggnnk.', '..kkkbkkk..', '....kbk....', '....kbk....', '...kkbkk...'],
+  flag: ['kkkkkkk...', 'kwrrrrrk..', 'kwrrrrrrk.', 'kwrrrrrk..', 'kwkkkkk...', 'kwk.......', 'kwk.......', 'kwk.......', 'kwk.......', 'kkk.......'],
+  close: ['kk....kk', 'kwk..kwk', '.kwkkwk.', '..kwwk..', '..kwwk..', '.kwkkwk.', 'kwk..kwk', 'kk....kk'],
+  sparkle: ['...w...', '...w...', '..www..', 'wwwywww', '..www..', '...w...', '...w...'],
+  wheat: ['....k.k....', '...kykyk...', '..kykykyk..', '..kykykyk..', '...kykyk...', '..kykykyk..', '...kykyk...', '....kok....', '....kok....', '....kok....', '....kkk....'],
+  cup: ['..k..k..k..', '...k..k....', '.kkkkkkkk..', '.kwwwwwwkkk', '.kwccccwk.k', '.kwccccwkkk', '.kwccccwk..', '..kwwwwk...', 'kkkkkkkkkk.', 'kqqqqqqqqk.', '.kkkkkkkk..'],
+  ball: ['...kkkkk...', '.kkrrwwwkk.', '.krrrwwwwk.', 'krrrwwwbbbk', 'kyyywwbbbbk', 'kyyyykbbbbk', 'kyyyyGGGbbk', '.kyyGGGGGk.', '.kkGGGGGkk.', '...kkkkk...'],
+  factory: ['.......kk...', '......kggk..', '.kk...kggk..', 'kggk..kggk..', 'kggk.kkkkkk.', 'kkkkkkccccck', 'kccccccwwcck', 'kcwwccccccck', 'kccccccddcck', 'kkkkkkkkkkkk'],
+  bush: ['....kkk....', '..kkGGGkk..', '.kGGggggnk.', 'kGggggggnnk', 'kgggrggggnk', 'kggggggrgnk', '.kgggggnnk.', '..kkkkkkk..'],
+  mail: ['kkkkkkkkkkkk', 'kwwwwwwwwwwk', 'kqwwwwwwwwqk', 'kwqqwwwwqqwk', 'kwwwqqqqwwwk', 'kwwwwwwwwwwk', 'kwwwwwwwwwwk', 'kkkkkkkkkkkk'],
+};
+const PAL = { y: '#f6c843', w: '#fff7cf', o: '#c98a1b', r: '#e8485a', d: '#a8243a', h: '#6b3b1f', s: '#f2c08f', e: '#2a1a10', b: '#4f7fd9', g: '#b8c2cc', l: '#d08a4a', p: '#f3e2b8', q: '#d9b77e', c: '#f1dfb4', v: '#fff2e0', a: '#5b5f6b', G: '#8fd16a', n: '#2f6e2a', k: '#3b2414' };
+const IPAL = { hammer: { w: '#eef3f7', g: '#b8c2cc', d: '#6f7a86', l: '#d08a4a', o: '#8a4f24' }, scroll: { w: '#fff4d6', l: '#b48a5a' }, heart: { w: '#ffb3bd' }, house: { r: '#c9573a', w: '#7fc4e8', d: '#7a4a2a' }, shop: { r: '#e05a6a', w: '#7fc4e8', d: '#7a4a2a' }, tree: { g: '#4fa63a', b: '#7a4a2a' }, bush: { g: '#4fa63a' }, flag: { w: '#d8c7a0' }, gear: { g: '#c9ced6' }, play: { w: '#f39a2e' }, close: { w: '#d9573a' }, moon: { w: '#dfe6ff' }, cup: { w: '#fff7ef', c: '#8a5a34' }, factory: { g: '#8a8f98', w: '#ffd27a', d: '#6b3b1f' }, mail: { w: '#fff7e4' }, ball: { w: '#fff7ef' } };
+const urlC = {};
+function iconUrl(name, extra) {
+  const key = name + (extra ? JSON.stringify(extra) : ''); if (urlC[key]) return urlC[key];
+  const rows = ICONS[name] || ICONS.star, h = rows.length, w = Math.max(...rows.map(r => r.length)), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const x = cv.getContext('2d'), pal = Object.assign({}, PAL, IPAL[name] || {}, extra || {});
+  rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === '.' || ch === ' ') return; x.fillStyle = pal[ch] || '#f0f'; x.fillRect(i, j, 1, 1); }));
+  const o = { url: cv.toDataURL(), w, h }; urlC[key] = o; return o;
+}
+const img = (name, sc, cls) => { const o = iconUrl(name); return '<img class="pxi ' + (cls || '') + '" alt="" src="' + o.url + '" style="width:' + o.w * (sc || 2) + 'px;height:' + o.h * (sc || 2) + 'px">'; };
+const CATICO = { living: 'house', farm: 'wheat', shops: 'shop', food: 'cup', fun: 'ball', services: 'gear', public: 'flag', industry: 'factory', roads: 'road', land: 'tree', deco: 'bush' };
+const bg = (name, sc) => { const o = iconUrl(name); return 'url(' + o.url + ') center/' + o.w * sc + 'px ' + o.h * sc + 'px no-repeat'; };
+const $ = id => document.getElementById(id);
+const tr = (k, p) => { try { return window.t ? t(k, p) : k; } catch (e) { return k; } };
+const lang = () => (window.I18N && I18N.lang) || document.documentElement.lang || 'de';
+const fmt = n => { n = Math.round(+n || 0); return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, /^en/.test(lang()) ? ',' : '.'); };
+
+// ---------- Stil ----------
+const css = `
+html:root,html:root body{--ink:#4a2a12;--wood:#8a5228;--woodD:#4a2a12;--woodL:#b8783e;--pap:#f7e8c4;--papD:#e6cd96;--papL:#fffbe9;--brass:#b8783e;--brass-hi:#7a4a10;--brass-dk:#8a5228;--gold:#8a5a10;--red:#c0392b;--edge:#8a5228;--paper:#f7e8c4;--paper2:#e6cd96}
+body{color:var(--ink)}
+.pxi{image-rendering:pixelated;flex:none;vertical-align:middle}
+body button{color:var(--ink);background:linear-gradient(#fbf1d6,#f1dcab);border:2px solid var(--wood);border-radius:9px;box-shadow:0 3px 0 rgba(45,22,6,.42),inset 0 2px 0 var(--papL);text-shadow:none;transition:transform .07s,box-shadow .07s,filter .07s}
+body button:active{transform:translateY(3px) scale(.96);box-shadow:0 0 0 rgba(45,22,6,.4),inset 0 2px 0 var(--papD);filter:brightness(.96)}
+body button.pri{background:linear-gradient(#ffe489,#f0a92a);border-color:#6b3a12;color:#4a2a12;box-shadow:0 3px 0 rgba(45,22,6,.5),inset 0 2px 0 #fff3b8}
+body button.ghost{background:linear-gradient(#fbf1d6,#f3e0b2)}
+body button.on{background:linear-gradient(#ffe489,#f6c843);border-color:#6b3a12;color:#4a2a12}
+body button:disabled{opacity:.5}
+body button:focus-visible{outline:2px solid #d9951e}
+/* altes Band und Tempo-Knöpfe weg, neue Elemente */
+#top{background:none;gap:6px;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 8px) 0 calc(env(safe-area-inset-left) + 8px)}
+#top>.pill,#top>#speed,#khud>#kpop,#khud>#kherz,#khud>#kstage{display:none!important}
+#hband{display:flex;align-items:center;height:42px;padding:0 8px;gap:5px;flex:0 1 auto;min-width:0;min-height:0;border-radius:12px;border:3px solid var(--wood);background:var(--pap);box-shadow:0 0 0 2px var(--woodD),inset 0 2px 0 var(--papL),inset 0 -3px 0 var(--papD),0 4px 0 2px rgba(45,22,6,.45)}
+#hband:active{transform:translateY(2px)}
+#hband .seg{display:flex;align-items:center;gap:4px;white-space:nowrap}#hband .seg b{font-weight:400;font-size:20px;line-height:1;color:var(--ink)}#hband .seg.gold b{color:#7a4a10}
+#hband .sep{width:2px;height:20px;flex:none;background:var(--papD);box-shadow:1px 0 0 var(--papL)}
+#hband .hbar{display:block;width:40px;height:12px;position:relative;background:#e7d3a8;border:2px solid var(--woodD);border-radius:3px}#hband .hbar i{position:absolute;left:1px;top:1px;bottom:1px;background:linear-gradient(#ff8a9a,#e8485a);border-radius:1px}
+#htempo{margin-left:auto;width:48px;height:48px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;gap:3px;flex:none;border:3px solid var(--wood);background:var(--pap);box-shadow:0 0 0 2px var(--woodD),inset 0 2px 0 var(--papL),inset 0 -3px 0 var(--papD),0 4px 0 2px rgba(45,22,6,.45);position:relative}
+#htempo b{font-weight:400;font-size:20px}
+#htempo.paused{background:#ffd9c9;border-color:#c0392b;animation:hpz 1s steps(2) infinite}@keyframes hpz{50%{box-shadow:0 0 0 2px var(--woodD),0 0 0 5px #e8485a88,0 4px 0 2px rgba(45,22,6,.45)}}
+#htempo.paused::after{content:attr(data-p);position:absolute;top:calc(100% + 5px);right:-2px;font-size:15px;line-height:17px;padding:0 6px;border-radius:5px;background:#e8485a;color:#fff7e0;border:2px solid #6b3a12;white-space:nowrap}
+#hinfo{position:fixed;left:calc(env(safe-area-inset-left) + 10px);top:calc(env(safe-area-inset-top) + 62px);z-index:45;min-width:230px;max-width:calc(100vw - 20px);padding:8px 12px 9px;background:linear-gradient(var(--pap),#f1dcab);border:3px solid var(--wood);border-radius:10px;box-shadow:0 0 0 2px var(--woodD),0 5px 0 2px rgba(45,22,6,.4);font-size:18px;line-height:1.25}
+#hinfo div{display:flex;align-items:center;gap:8px;white-space:nowrap}#hinfo div b{font-weight:400;margin-left:auto;padding-left:14px;color:#7a4a10}#hinfo small{display:block;font-size:15px;opacity:.75;margin:-2px 0 2px 30px;white-space:normal}
+/* Aufgaben-Zettel mit Pinnnadel */
+body #goal{top:calc(env(safe-area-inset-top) + 64px);left:calc(env(safe-area-inset-left) + 12px);background:#fbf1d6!important;border:2px solid #c9a46a!important;border-left:2px solid #c9a46a!important;border-radius:4px 10px 6px 10px;transform:rotate(-1.5deg);box-shadow:0 3px 0 rgba(45,22,6,.35),inset 0 -2px 0 var(--papD);color:var(--ink);font-size:17px;min-height:32px;padding:5px 10px 5px 32px;max-width:min(64vw,360px);overflow:visible}
+#goal:active{transform:rotate(-1.5deg) translateY(2px)}
+#goal::before{content:'';position:absolute;left:8px;top:50%;width:18px;height:18px;margin-top:-9px;background:VAR_SCROLL;image-rendering:pixelated}
+#goal::after{content:'';position:absolute;top:-8px;left:50%;width:10px;height:14px;margin-left:-5px;background:radial-gradient(circle at 50% 36%,#fff 0 1.5px,#e8485a 2px 4.5px,#3b2414 5px 5.6px,transparent 6px),linear-gradient(#3b2414,#3b2414) 50% 100%/2px 5px no-repeat}
+#khud{top:calc(env(safe-area-inset-top) + 104px)!important;left:calc(env(safe-area-inset-left) + 12px)!important;gap:6px}
+#khud>*{background:var(--pap)!important;border:2px solid var(--wood)!important;border-radius:8px!important;color:var(--ink)!important;box-shadow:0 3px 0 rgba(45,22,6,.4)}
+/* runde Knöpfe unten + goldener Bauen-Knopf */
+#dock{gap:12px;align-items:flex-end;right:calc(env(safe-area-inset-right) + 12px);bottom:calc(env(safe-area-inset-bottom) + 10px)}
+#dock button{position:relative;min-width:54px!important;min-height:0;height:22px;margin-top:60px;padding:0 6px!important;font-size:16px;line-height:18px;border-radius:5px;border:2px solid var(--woodD);background:var(--pap);box-shadow:0 2px 0 rgba(45,22,6,.4);overflow:visible;transition:none}
+#dock button:active{transform:none;filter:none}
+#dock button::before{content:'';position:absolute;left:50%;bottom:calc(100% + 4px);width:52px;height:52px;margin-left:-26px;border-radius:50%;border:3px solid var(--wood);background-color:var(--pap);box-shadow:0 0 0 2px var(--woodD),inset 0 2px 0 var(--papL),inset 0 -4px 0 var(--papD),0 4px 0 2px rgba(45,22,6,.45);image-rendering:pixelated;transition:transform .07s}
+#dock button:active::before{transform:translateY(3px) scale(.94)}
+#bMenu::before{background:VAR_GEAR}#bMoney::before{background:VAR_COIN}#bGoals::before{background:VAR_SCROLLB}
+#dock{padding-right:8px}
+#dock #bBuild{min-width:86px!important;height:28px;margin-top:112px;font-size:22px;line-height:24px;border:3px solid #6b3a12;border-radius:8px;box-shadow:0 3px 0 rgba(45,22,6,.45),inset 0 -2px 0 var(--papD);z-index:2}
+#dock #bBuild::before{width:92px;height:92px;margin-left:-46px;bottom:calc(100% + 1px);border:4px solid #6b3a12;background:VAR_HAMMER,radial-gradient(circle at 38% 32%,#fff3a8 0 12%,#ffd659 30%,#f0a92a 62%,#c4761a 100%);box-shadow:0 0 0 3px #f9e2a0,0 0 0 6px #6b3a12,inset 0 -6px 0 rgba(140,70,10,.45),inset 0 4px 0 rgba(255,255,230,.7),0 7px 0 4px rgba(45,22,6,.45)}
+#dock #bBuild.wip::before{animation:bwip 1.1s ease-in-out infinite}   /* nur die goldene Scheibe wippt – das Tippfeld bleibt ruhig */
+@keyframes bwip{0%,100%{transform:rotate(0) translateY(0)}25%{transform:rotate(-6deg) translateY(-5px)}50%{transform:rotate(0) translateY(0)}75%{transform:rotate(5deg) translateY(-3px)}}
+#dock #bBuild.wip::after{content:'!';position:absolute;right:-12px;bottom:calc(100% + 74px);width:26px;height:26px;border-radius:50%;font-size:20px;line-height:22px;text-align:center;background:#e8485a;color:#fff7e0;border:3px solid #6b3a12;z-index:3;animation:bspk .7s steps(2) infinite}
+@keyframes bspk{50%{box-shadow:0 0 0 3px #ffe27a,0 0 12px 6px #ffe27aaa}}
+#dock #bBuild.wip::before{box-shadow:0 0 0 3px #f9e2a0,0 0 0 6px #6b3a12,0 0 22px 14px rgba(255,226,120,.75),inset 0 -6px 0 rgba(140,70,10,.45),inset 0 4px 0 rgba(255,255,230,.7),0 7px 0 4px rgba(45,22,6,.45)}
+body.sheet-open #dock button::before,body.sheet-open #dock #bBuild::after{display:none}body.sheet-open #dock #bBuild,body.sheet-open #dock button{margin-top:0}
+#zoom button{border-radius:50%;width:44px;height:44px;min-height:0;border:3px solid var(--wood);background:var(--pap);box-shadow:0 0 0 2px var(--woodD),0 3px 0 2px rgba(45,22,6,.4)}
+/* Fenster: Papier im Holzrahmen */
+body #sheet{background:linear-gradient(var(--pap),#f1dcab)!important;border:4px solid var(--wood)!important;border-radius:14px;box-shadow:0 0 0 2px var(--woodD),inset 0 3px 0 var(--papL),0 6px 0 2px rgba(45,22,6,.4),0 10px 22px rgba(30,15,5,.35);color:var(--ink)}
+#sheet h2{color:var(--ink);text-shadow:none}#sheet h2 small{color:var(--ink)}#sheet h3{color:#7a4a10;border-bottom:2px solid #dcc08a}
+#sheet .mut,#sheet .muted{opacity:.72}#sheet p,#sheet small,#sheet span,#sheet b,#sheet em,#sheet li,#sheet label{text-shadow:none}
+#sheet .x,#sx{border-radius:50%;width:40px;height:40px;min-height:0;padding:0;border:3px solid var(--wood);box-shadow:0 0 0 2px var(--woodD);color:#c0392b;background:var(--pap)}
+.kbar,.bar{background:#e7d3a8!important;border:2px solid var(--woodD)!important;border-radius:3px}
+.who img,#sheet .who img{background:#cfe3b4;border:2px solid var(--woodD);border-radius:7px}
+.toast{background:linear-gradient(var(--pap),#f1dcab)!important;border:2px solid var(--wood)!important;border-radius:8px;color:var(--ink)!important;box-shadow:0 3px 0 rgba(45,22,6,.4)!important}.toast.minor{opacity:.92}
+#place,#tbar{background:linear-gradient(var(--pap),#f1dcab)!important;border:3px solid var(--wood)!important;border-radius:12px;box-shadow:0 0 0 2px var(--woodD),0 5px 0 2px rgba(45,22,6,.4)!important;color:var(--ink)}
+#tbar .txt small{color:#7a4a10}#tbar img,#place img{background:#cfe3b4;border:2px solid var(--woodD);border-radius:6px}
+#kwhy{background:#ffe1d6!important;color:#8a2416!important;border:2px solid #c0392b!important;border-radius:8px}#kwhy.good{background:#dff3cf!important;color:#245c1c!important;border-color:#3f8a2f!important}#kwhy.hint{background:#dceaf8!important;color:#1f4a78!important;border-color:#4a8ad0!important}
+#klage{background:linear-gradient(var(--pap),#f1dcab)!important;color:var(--ink)!important;border:3px solid var(--wood)!important;border-radius:9px!important;box-shadow:0 0 0 2px var(--woodD),0 4px 0 rgba(45,22,6,.4)}
+#klage.g b,.klgl i.p u,#klage i.p u{color:#2f7a2a!important}#klage.r b,.klgl i.m u,#klage i.m u{color:#c0392b!important}#klage.n b{color:#7a4a10!important}
+#kfol,#ktone{background:var(--pap)!important;color:var(--ink)!important;border:3px solid var(--wood)!important;border-radius:20px!important;box-shadow:0 0 0 2px var(--woodD),0 3px 0 2px rgba(45,22,6,.4)}#kfol b{color:#7a4a10!important}
+.krent>span{color:#7a4a10!important}.krent button.on{background:linear-gradient(#ffe489,#f6c843)!important;color:#4a2a12!important;border-color:#6b3a12!important}.krent button.on.w{background:linear-gradient(#ff9a8a,#e8485a)!important;color:#fff7e0!important}
+#banner{color:#fff7cf;text-shadow:3px 3px 0 #3b2414,-2px -2px 0 #3b2414,2px -2px 0 #3b2414,-2px 2px 0 #3b2414}
+#kdlg{background:linear-gradient(var(--pap),#f1dcab)!important;border:4px solid var(--wood)!important;border-radius:14px!important;box-shadow:0 0 0 2px var(--woodD),inset 0 3px 0 var(--papL),0 6px 0 2px rgba(45,22,6,.4)!important}
+#kdlg .kd-name{background:linear-gradient(#ffe489,#f0a92a)!important;color:#4a2a12!important;border:2px solid #6b3a12!important;border-radius:7px;text-shadow:none!important}
+#kdlg .kd-port{border:3px solid var(--woodD)!important;border-radius:9px;background:radial-gradient(circle at 50% 40%,#cfe3b4,#8fb87a)!important}
+#kdlg .kd-paper{background:#fffaf0!important;border:2px solid #c9a46a!important;border-radius:9px!important;color:#4a2a12!important}
+#kdlg .kd-ch button{color:#4a2a12}
+/* helle Schriftfarben des alten dunklen Stils auf Papier lesbar machen */
+#sheet h2{text-shadow:none!important}
+#sheet .pos,#sheet .kf-now b,#sheet .kf-now span,#sheet .kf-now em{color:#2f7a2a!important}#sheet .neg{color:#c0392b!important}
+.card b,.kz-o b,.kp-it b,.kw-it b,.kf-sit b{color:var(--ink)!important}.card .facts{color:#3f6a2f!important}
+#sheet .chip.no,#sheet .no{color:#a8321f!important}#sheet .chip.int{color:#1f5a78!important;background:#dceef6!important}#sheet .chip.mk,#sheet .mk{color:#8a2a5a!important}
+#sheet .chip{background:#f3dfb0;border-color:#c9a46a;color:var(--ink)}
+#kpost{color:var(--ink)!important}
+#sheet .kp-it,#sheet .kw-it,#sheet .kz-o,#sheet .kf-b,#sheet [class^="kf-"] button{color:var(--ink)}
+#sheet .kp-it.rd{opacity:.6}
+#sheet input[type=range]{accent-color:#d9951e}
+#sheet .warn{color:#a8321f!important}
+body #toasts{top:var(--ktop,calc(env(safe-area-inset-top) + 108px))!important}
+@media (orientation:landscape){body #toasts{top:var(--ktop,calc(env(safe-area-inset-top) + 62px))!important}}
+@media (orientation:landscape){body #sheet:not(.build){max-height:calc(100vh - 52px)!important;bottom:calc(env(safe-area-inset-bottom) + 6px)!important}body.sheet-open #dock{visibility:hidden}}
+@media (orientation:landscape) and (max-height:480px){.kchart{height:68px!important}#sheet p.ksoh{display:none}#sheet .kbw .row{flex-wrap:nowrap!important;gap:6px!important}#sheet .kbw .row button{padding:6px 9px!important;font-size:13px!important;white-space:nowrap;min-width:0}#sheet .krent{margin:2px 0!important}}
+.kchart{background:#4a2f1a!important;border:2px solid var(--woodD)!important;border-radius:6px}
+body.sheet-open #dock,body.ksheet #dock{visibility:hidden}   /* bei offenem Fenster ist die untere Leiste weg – zu geht es über das × */
+body.sheet-open #sheet{bottom:calc(env(safe-area-inset-bottom) + 8px)}
+@media (orientation:portrait){body #sheet:not(.build){max-height:min(calc(100vh - 170px),600px)}}
+@media (max-width:380px){#hband{padding:0 5px;gap:3px}#hband .seg{gap:2px}#hband .seg b{font-size:18px}#hband .hbar{width:28px}#sheet.build .tab{font-size:11.5px!important}}
+/* Nacharbeit: restliche dunkle Kästen (Ziele, Politik, Wunschbrett, Ankunfts-Übersicht) auf Papier */
+#sheet .kg-act{background:#fffaf0!important;border:2px solid #d9951e!important;border-radius:9px;box-shadow:inset 0 3px 0 #f6c843}#sheet .kg-act.side{border-color:#4a8ad0!important;box-shadow:inset 0 3px 0 #8ab8f0}
+#sheet .kg-act small{color:#7a4a10!important}#sheet .kg-act b{color:var(--ink)!important}#sheet .kg-act em{color:#7a4a10!important}#sheet .kg-act p,#sheet .kg-act span{color:var(--ink)!important;opacity:1!important}
+#sheet .goals li em,#sheet .goals li span,#sheet li em{color:#7a4a10!important}
+#sheet .kz-o{opacity:1!important}#sheet .kz-o.on{background:linear-gradient(#ffe489,#f6c843)!important;border-color:#6b3a12!important;box-shadow:inset 0 2px 0 #fff3b8,0 3px 0 rgba(45,22,6,.42)!important}#sheet .kz-o.on b,#sheet .kz-o b,#sheet .kz-o small{color:var(--ink)!important}
+#sheet .kz-r button{border-radius:14px}#sheet .kz-r button:not(.on){opacity:.75}
+#sheet .kw-it{background:#fffaf0!important;border:2px solid #c9a46a!important;border-radius:9px}#sheet .kw-it small,#sheet .kw-it span,#sheet .kw-n{color:var(--ink)!important;opacity:.85}
+#sheet .kw-it img{background:#cfe3b4;border:2px solid var(--woodD);border-radius:6px}
+#sheet .kp-tabs button{border-radius:9px 9px 3px 3px}#sheet .kp-tabs button.on{background:linear-gradient(#ffe489,#f6c843)!important;color:var(--ink)!important;border-color:#6b3a12!important}
+#sheet .kp-it small,#sheet .kp-it em{color:var(--ink)!important}
+body #sfb-panel{background:linear-gradient(var(--pap),#f1dcab)!important;border:4px solid var(--wood)!important;border-radius:14px;box-shadow:0 0 0 2px var(--woodD),inset 0 3px 0 var(--papL),0 6px 0 2px rgba(45,22,6,.4)!important;color:var(--ink)!important}
+#sfb-panel h2,#sfb-panel h3{color:#7a4a10!important;text-shadow:none!important}#sfb-panel .x{border-radius:50%;width:40px;height:40px;min-height:0;border:3px solid var(--wood);box-shadow:0 0 0 2px var(--woodD);color:#c0392b}
+#sfb-panel .now,#sfb-panel .pos{color:#2f7a2a!important}#sfb-panel .warn,#sfb-panel .neg{color:#a8321f!important}#sfb-panel .pf{background:#cfe3b4!important;border-color:var(--woodD)!important}
+#sfb-panel .ar-sel{background:#fffaf0!important;border:2px solid #c9a46a!important;border-radius:8px;color:var(--ink)!important}
+#sfb-panel .ar-wait{background:#fff0c0!important;border:2px solid #d9951e!important;border-radius:8px;color:var(--ink)!important}
+#sfb-panel .ar-chips button{background:#fbecc8!important;border:2px solid #c9a46a!important;color:var(--ink)!important}#sfb-panel .ar-chips button b{color:#7a4a10!important}
+#sfb-panel .ar-chips button.on,#sfb-panel .ar-tabs button.on,#sfb-panel .ar-flt button{background:linear-gradient(#ffe489,#f6c843)!important;color:var(--ink)!important;border-color:#6b3a12!important}#sfb-panel .ar-chips button.on b{color:var(--ink)!important}
+#sfb-panel .ar-chips button.warn b{color:#a8321f!important}#sfb-panel .ar-tabs button{opacity:1!important}#sfb-panel .ar-list summary{color:#7a4a10!important}
+#sfb-panel .ar-it{background:#fffaf0!important;border:2px solid #c9a46a!important;border-radius:8px}#sfb-panel input[type=range]{accent-color:#d9951e}
+#sfb-panel *{text-shadow:none}
+#sfb-hud span{background:var(--pap)!important;border:2px solid var(--wood)!important;border-radius:6px;color:var(--ink)}
+/* „Tippen für Ton“ liegt unter Fenstern; Meldungen bei offenem Fenster ganz oben über dem Band */
+#ktone{z-index:15!important}@media (orientation:portrait){#ktone{bottom:calc(env(safe-area-inset-bottom) + 152px)!important}}body:has(#place:not([hidden])) #ktone,body:has(#tbar:not([hidden])) #ktone{display:none!important}
+html body.ksheet #toasts .toast:nth-child(n+2),html body:has(#sfb-panel) #toasts .toast:nth-child(n+2){display:none}
+@media (orientation:landscape) and (max-height:480px){#sheet .ktax p,#sheet p.sm{margin:1px 0}#sheet input[type=range]{height:26px}}
+/* Meldungen bei offenem Fenster: nur eine, klein, unter dem Band (hoch) bzw. rechts neben dem Band (quer) */
+html body.ksheet #toasts,html body:has(#sfb-panel) #toasts{top:calc(env(safe-area-inset-top) + 104px)!important;z-index:95!important;left:auto!important;right:calc(env(safe-area-inset-right) + 8px)!important;transform:none!important;width:auto!important;max-width:50vw!important;align-items:flex-end!important}
+html body.ksheet .toast,html body:has(#sfb-panel) .toast{font-size:14px!important;padding:1px 8px!important;max-width:92vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (orientation:landscape){html body.ksheet #toasts,html body:has(#sfb-panel) #toasts{top:calc(env(safe-area-inset-top) + 14px)!important;left:auto!important;right:calc(env(safe-area-inset-right) + 70px)!important;transform:none!important;width:auto!important;max-width:calc(100vw - 520px)!important;align-items:flex-end!important}}
+/* Tafel-Kopf: Platz für den runden ×-Knopf */
+#sheet .who{padding-right:52px}#sheet .kbw .who p,#sheet .who p{overflow-wrap:anywhere}
+/* Platzieren: untere Knöpfe weg, Leiste darf umbrechen */
+body:has(#place:not([hidden])) #dock button:not(#bBuild),body:has(#tbar:not([hidden])) #dock button:not(#bBuild){visibility:hidden}
+body:has(#place:not([hidden])) #dock #bBuild::before,body:has(#place:not([hidden])) #dock #bBuild::after,body:has(#tbar:not([hidden])) #dock #bBuild::before,body:has(#tbar:not([hidden])) #dock #bBuild::after{display:none}   /* beim Platzieren bleibt nur das Schildchen „Bauen“ (beendet den Baumodus) */
+#placehint{white-space:normal!important;max-width:none!important}body:has(#place:not([hidden])) #bBuild,body:has(#tbar:not([hidden])) #bBuild,body:has(#place:not([hidden])) #dock,body:has(#tbar:not([hidden])) #dock{visibility:hidden!important}#lmorb{flex:none!important;min-width:0!important;padding:2px 9px!important;font-size:15px!important}@media (orientation:portrait){#kwhy{bottom:calc(env(safe-area-inset-bottom) + 200px)!important}}#placehint small.krot{display:block;font-size:11px;opacity:.75;margin-top:1px}#rotb{flex:0 0 42px!important;max-width:42px!important;width:42px!important;min-width:42px!important;height:42px!important;border-radius:50%!important;padding:0!important;font-size:24px!important;line-height:1!important;flex:none}
+@media (orientation:landscape){#place,#tbar{bottom:calc(env(safe-area-inset-bottom) + 8px)!important;max-width:min(92vw,620px)!important}body #sheet.build{top:calc(env(safe-area-inset-top) + 58px)!important;bottom:calc(env(safe-area-inset-bottom) + 6px)!important;height:auto!important;max-height:none!important}#sheet.build .card b{font-size:15px;line-height:1.1;padding:0;white-space:nowrap}}
+/* Bau-Menü: Reiter mit Symbol, Papierkarten */
+#sheet.build .tabs{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;overflow:visible}
+@media (min-width:640px){#sheet.build .tabs{grid-template-columns:repeat(11,minmax(0,1fr))}}
+#sheet.build .tab{flex-direction:column;justify-content:flex-end;gap:1px;min-height:46px;min-width:0;padding:4px 0 3px;font-size:12.5px;letter-spacing:-.3px;overflow:hidden;white-space:nowrap;line-height:1;background:#ead2a0;border:2px solid #b98d55;border-bottom-width:2px;color:#6b4423;border-radius:9px 9px 3px 3px;box-shadow:none}
+#sheet.build .tab img{width:auto;height:20px}
+#sheet.build .tab.on{background:#fff6da;border-color:var(--wood);color:var(--ink);box-shadow:inset 0 3px 0 #f6c843}
+#sheet.build .sub{min-height:30px;font-size:15px;border-radius:14px}
+#sheet.build .cards{gap:8px;padding:8px 6px 6px;background:#fff6da;border:2px solid var(--wood);border-radius:10px}
+#sheet.build .card{background:#fbecc8;border:2px solid #c9a46a;border-radius:10px;box-shadow:0 3px 0 rgba(120,70,20,.25);color:var(--ink);padding:5px 5px 6px;gap:2px;min-height:0}
+@media (min-width:640px){#sheet.build .card{flex:1 1 0;width:auto;min-width:0}}
+#sheet.build .card:active{transform:translateY(3px) scale(.97)}
+#sheet.build .card .pic{height:70px;background:#6a9a55;border:2px solid var(--woodD);border-radius:7px;align-items:center;margin-bottom:1px;overflow:hidden}
+#sheet.build .card .pic img{max-height:64px}
+#sheet.build .card b{color:var(--ink);font-size:18px;line-height:1.02}
+#sheet.build .card .facts,#sheet.build .card .eff{display:none}
+#sheet.build .card .cost{display:flex;align-items:center;justify-content:center;gap:4px;color:#7a4a10;font-size:19px;margin-top:auto}
+#sheet.build .card .cost::before{content:'';width:16px;height:16px;background:VAR_COINS;image-rendering:pixelated}
+#sheet.build .card.poor .cost{color:#c0392b}
+#sheet.build .card .fxc{display:flex;justify-content:center;gap:3px;min-height:20px;flex-wrap:nowrap}
+#sheet.build .card .chip.au{gap:1px;padding:0 3px}#sheet.build .card .chip.au em{display:flex;font-style:normal;padding:1px;border-radius:7px}#sheet.build .card .chip.au em.m{background:#f0b3a6}#sheet.build .card .chip.au em.p{background:#bfe3a8}#sheet.build .card .chip .kai{width:13px;height:13px}
+#sheet.build .card .chip{display:flex;align-items:center;gap:2px;padding:0 5px;border-radius:9px;font-size:15px;line-height:17px;background:#f3dfb0;border:1px solid #c9a46a;white-space:nowrap;color:#4a2a12}
+#sheet.build .card .chip.neg{background:#ffd9c9;border-color:#d98a6a;color:#8a2416}
+#sheet.build .card .lock{background:#4a2a12;color:#fff3d6;border:0;border-radius:6px}
+#sheet.build .card.locked{filter:grayscale(.7) opacity(.75)}
+`.replace('VAR_SCROLLB', bg('scroll', 2.5)).replace('VAR_SCROLL', bg('scroll', 1.5)).replace('VAR_GEAR', bg('gear', 2.5)).replace('VAR_COINS', bg('coin', 1.45)).replace('VAR_COIN', bg('coin', 2.5)).replace('VAR_HAMMER', bg('hammer', 3.5));
+const st = document.createElement('style'); st.id = 'kskin'; st.textContent = css; document.head.appendChild(st);
+
+// ---------- oberes Band + Tempo-Knopf ----------
+let band, tempo, info;
+function build() {
+  const top = $('top'); if (!top || $('hband')) return;
+  band = document.createElement('button'); band.id = 'hband';
+  band.innerHTML = '<span class="seg gold">' + img('coin') + '<b id="hgold">0</b></span><i class="sep"></i><span class="seg">' + img('star') + '<b id="hfame">0</b></span><i class="sep"></i><span class="seg">' + '<img class="pxi" id="hsun" alt="" style="width:22px;height:22px">' + '<b id="hday"></b></span><i class="sep"></i><span class="seg">' + img('person') + '<b id="hpop">0</b></span><i class="sep"></i><span class="seg">' + img('heart') + '<span class="hbar"><i id="hherz"></i></span></span>';
+  tempo = document.createElement('button'); tempo.id = 'htempo'; tempo.innerHTML = '<img class="pxi" id="htico" alt=""><b id="htx">1×</b>';
+  top.insertBefore(band, top.firstChild); top.appendChild(tempo);
+  band.onclick = () => (info ? closeInfo() : openInfo());
+  // Tempo: Tippen = 1× → 2× → 3× → 1×, lang drücken = Pause an/aus
+  let pt = 0, long = false;
+  const G = () => window.G;
+  tempo.addEventListener('pointerdown', () => { long = false; clearTimeout(pt); pt = setTimeout(() => { long = true; try { G().setSpeed(G().paused ? (G().S.speed || 1) : 0); window.SND && SND.play('klick'); } catch (e) { /* egal */ } upd(); }, 480); });
+  const end = () => clearTimeout(pt); tempo.addEventListener('pointerleave', end); tempo.addEventListener('pointercancel', end);
+  tempo.addEventListener('click', () => { clearTimeout(pt); if (long) { long = false; return; } try { const g = G(); if (g.paused) g.setSpeed(g.S.speed || 1); else g.setSpeed((g.S.speed || 1) % 3 + 1); } catch (e) { /* egal */ } upd(); });
+  tempo.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('pointerdown', e => { if (info && !e.target.closest('#hinfo') && !e.target.closest('#hband')) closeInfo(); }, true);
+}
+function openInfo() { info = document.createElement('div'); info.id = 'hinfo'; document.body.appendChild(info); fillInfo(); }
+function closeInfo() { if (info) info.remove(); info = null; }
+function fillInfo() {
+  if (!info) return; const G = window.G, S = G.S, c = G.calendar(), ns = G.nextStage;
+  const row = (ic, name, val, sub) => '<div>' + img(ic, 2) + '<span>' + name + '</span><b>' + val + '</b></div>' + (sub ? '<small>' + sub + '</small>' : '');
+  const h = row('coin', tr('gold'), fmt(S.gold) + ' G') + row('star', tr('s_ui_ansehen'), fmt(G.ansehen), G.stageName + (ns ? ' → ' + tr('s_stage' + (S.stage + 1)) + ': ' + ns.popNow + '/' + ns.pop + ' · ' + ns.ansehenNow + '/' + ns.ansehen : '')) + row(isNight() ? 'moon' : 'sun', c.date, c.clock, c.seasonName) + row('person', tr('s_ui_people'), S.people.length, tr('s_hi_frei', { n: G.freeUnits() })) + row('heart', tr('s_ui_herz'), G.herz + ' %');
+  if (info._h !== h) { info._h = h; info.innerHTML = h; }
+}
+const isNight = () => { try { const h = G.S.time * 24; return h >= 20 || h < 5.5; } catch (e) { return false; } };
+let sig = '';
+function upd() {
+  const G = window.G, S = G && G.S; if (!S || !band) return;
+  const c = G.calendar(), night = isNight(), sp = G.paused ? 0 : S.speed || 1;
+  const s = [Math.round(S.gold), G.ansehen, c.narrow || c.short, S.people.length, G.herz, night, sp, lang()].join('|'); if (s === sig) { fillInfo(); wip(); return; } sig = s;
+  $('hgold').textContent = fmt(S.gold); $('hfame').textContent = fmt(G.ansehen); $('hday').textContent = innerWidth < 420 ? (c.narrow || c.short) : c.short; $('hpop').textContent = S.people.length; $('hherz').style.width = Math.max(4, Math.min(100, G.herz)) * 0.94 + '%';
+  $('hsun').src = iconUrl(night ? 'moon' : 'sun').url;
+  const ti = $('htico'), o = iconUrl(sp ? 'play' : 'pause'); ti.src = o.url; ti.style.width = o.w * 2 + 'px'; ti.style.height = o.h * 2 + 'px'; $('htx').textContent = sp ? sp + '×' : ''; $('htx').hidden = !sp;
+  tempo.classList.toggle('paused', !sp); tempo.dataset.p = tr('s_hi_pause'); tempo.setAttribute('aria-label', sp ? sp + '×' : tr('s_hi_pause'));
+  fillInfo(); wip();
+}
+// Bauen-Knopf wippt und funkelt, wenn die aktuelle Aufgabe auf Bauen wartet (und gerade kein Fenster/Baumodus offen ist)
+function wip() {
+  const b = $('bBuild'); if (!b) return; let on = false;
+  try { const q = window.STORY && STORY.current, def = q && STORY.quests.find(x => x.id === q.id), sh = $('sheet'); on = !!def && /"built"|"platz"/.test(JSON.stringify(def.need)) && q.cur < q.max && !STORY.showing && !(G.ghost || G.tool) && (!sh || sh.hidden); } catch (e) { on = false; }
+  if (b.classList.contains('wip') !== on) b.classList.toggle('wip', on);
+}
+// Karten im Bau-Menü: Wirkung als kleine Marken (Lage ♥, Plätze, Ertrag)
+function chips(id) {
+  const d = window.G && G.BDEF[id]; if (!d) return ''; const o = [];
+  if (d.au && window.auImg) { const gd = d.au.filter(a => a[1] > 0)[0], bd = d.au.filter(a => a[1] < 0)[0]; o.push('<span class="chip au">' + (gd ? '<em class="p">' + auImg(gd[0]) + '</em>' : '') + (bd ? '<em class="m">' + auImg(bd[0]) + '</em>' : '') + '</span>'); }
+  if (d.cap) o.push('<span class="chip">' + img('person', 1) + d.cap + '</span>'); else if (d.jobs) o.push('<span class="chip">' + img('hammer', 1) + d.jobs + '</span>');
+  if (d.gewinn && o.length < 3) o.push('<span class="chip">' + img('coin', 1) + '+' + d.gewinn + '</span>'); else if (d.cover && o.length < 3) o.push('<span class="chip">' + img('flag', 1) + d.cover + '</span>');
+  return '<span class="fxc">' + o.slice(0, 2).join('') + '</span>';
+}
+window.SKIN = { icon: cat => iconUrl(CATICO[cat] || 'star').url, iconUrl, img, chips, upd };
+const fitTabs = () => { const bs = [...document.querySelectorAll('#sheet.build .card b')]; let fm = 15; for (const b of bs) { b.style.fontSize = ''; b.style.letterSpacing = ''; const c = b.parentElement; let f = 15; while (f > 10 && b.offsetWidth > c.clientWidth - 6) { f -= 0.5; b.style.fontSize = f + 'px'; b.style.letterSpacing = '-.4px'; } fm = Math.min(fm, f); } for (const b of bs) { b.style.fontSize = fm + 'px'; b.style.letterSpacing = fm < 15 ? '-.4px' : ''; } for (const l of document.querySelectorAll('#sheet.build .tab .l')) { l.style.fontSize = ''; const tb = l.parentElement; let f = 13; while (f > 9 && l.offsetWidth > tb.clientWidth - 3) { f -= 0.5; l.style.fontSize = f + 'px'; l.style.letterSpacing = '-.4px'; } } };
+const boot = () => { build(); upd(); setInterval(upd, 250); const sh = $('sheet'), so = () => document.body.classList.toggle('sheet-open', !!sh && !sh.hidden); if (sh) new MutationObserver(() => { if (sh.classList.contains('build')) fitTabs(); }).observe(sh, { childList: true }); if (sh) { new MutationObserver(so).observe(sh, { attributes: true, attributeFilter: ['hidden'] }); so(); } };
+if (document.readyState === 'loading') addEventListener('DOMContentLoaded', boot); else boot();
+})();
