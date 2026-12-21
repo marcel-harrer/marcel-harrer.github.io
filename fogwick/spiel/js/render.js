@@ -521,12 +521,16 @@ const OV = { cv: null, f: 0, y: 0, sig: '', ready: false, t: 0 }, OV1 = { cv: nu
 function ovWork(budget, O = OV) {
   if (!O.cv) { O.f = O.fine ? (N > 4.5e6 ? 2 : 1) : N > 2.2e6 ? 3 : 2; O.ow = Math.ceil(W / O.f); O.oh = Math.ceil(H / O.f); O.cv = A.cv(O.ow, O.oh); O.x = O.cv.getContext('2d'); O.img = O.x.createImageData(O.ow, O.oh); O.d = new Uint32Array(O.img.data.buffer); }
   const sig = F.ver + '|' + bakeVer + '|' + dlKey + '|' + (LIFT ? Math.floor(performance.now() / 250) : '') + '|' + (SIM.S.ring || 0);
-  if (O.y === 0) { if (O.ready && O.sig === sig && performance.now() - O.t < 5000) return; O.sig = sig; }
+  if (O.fine) {   // MITTEL: das scharfe Zwischenbild nur für den sichtbaren Ausschnitt (+30 % Rand) backen – sonst kostet es am Handy zu viel
+    if (!O.busy) { const vw = innerWidth / SCALE, vh = innerHeight / SCALE, f = O.f, R = [Math.max(0, Math.floor((cam.x - vw * 0.3) / f)), Math.max(0, Math.floor((cam.y - vh * 0.3) / f)), Math.min(O.ow, Math.ceil((cam.x + vw * 1.3) / f)), Math.min(O.oh, Math.ceil((cam.y + vh * 1.3) / f))];
+      if (O.ready && O.sig === sig && performance.now() - O.t < 5000 && ovCovers(O)) return; O.sig = sig; O.R = R; O.y = R[1]; O.busy = 1; } }
+  else if (O.y === 0) { if (O.ready && O.sig === sig && performance.now() - O.t < 5000) return; O.sig = sig; }
   const t0 = performance.now(), f = O.f, ow = O.ow, oh = O.oh, D = O.d, amb = F.amb, sun = F.sun, ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = F.lamp / LSC, ie = F.emiK / ESC, ex = F.exp;
   const lc = mix3(LOCKN, LOCKD, F.day), lr0 = lc[0] * 0.9, lg0 = lc[1] * 0.9, lb0 = lc[2] * 0.9;
-  while (O.y < oh && (performance.now() - t0 < budget)) {
+  const xs = O.fine ? O.R[0] : 0, xe = O.fine ? O.R[2] : ow, ye = O.fine ? O.R[3] : oh;
+  while (O.y < ye && (performance.now() - t0 < budget)) {
     const y = O.y++, py = Math.min(H - 1, y * f), rowL = Math.floor(py / 4) * FW4;
-    for (let x = 0; x < ow; x++) {
+    for (let x = xs; x < xe; x++) {
       const px = Math.min(W - 1, x * f), i = py * W + px, k = KIND[i], o = y * ow + x; if (!k) { D[o] = 0; continue; }
       const j = i * 3, sky = SKY[i] * (1 / 255), sd = SUNB[i];
       let r = ALIN[ALB[j]] * (ar * sky + sr * sd + LD[j] * il) + LS[j] * il, g = ALIN[ALB[j + 1]] * (ag * sky + sg * sd + LD[j + 1] * il) + LS[j + 1] * il, b = ALIN[ALB[j + 2]] * (ab * sky + sb * sd + LD[j + 2] * il) + LS[j + 2] * il;
@@ -536,8 +540,9 @@ function ovWork(budget, O = OV) {
       D[o] = 0xff000000 | ((TM[bi] | 0) << 16) | ((TM[gi] | 0) << 8) | (TM[ri] | 0);
     }
   }
-  if (O.y >= oh) { O.x.putImageData(O.img, 0, 0); O.y = 0; O.ready = true; O.t = performance.now(); }
+  if (O.y >= ye) { if (O.fine) { const R = O.R; O.x.putImageData(O.img, 0, 0, R[0], R[1], R[2] - R[0], R[3] - R[1]); O.done = R; O.busy = 0; } else O.x.putImageData(O.img, 0, 0); O.y = 0; O.ready = true; O.t = performance.now(); O.n = (O.n || 0) + 1; }
 }
+function ovCovers(O) { const R = O.done; if (!R) return false; const f = O.f; return cam.x / f >= R[0] && cam.y / f >= R[1] && (cam.x + innerWidth / SCALE) / f <= R[2] && (cam.y + innerHeight / SCALE) / f <= R[3]; }   // MITTEL
 let CLD = null;
 function cloudTex() {   // weiche, kachelbare Wolken (einmal erzeugt)
   if (CLD) return CLD; const n = 128, c = A.cv(n, n), x = c.getContext('2d'); let s = 7; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -575,14 +580,17 @@ function ovLabels(on) {
 }
 let ovKey = '', ovT = 0;
 function renderOverview(real) {
+  { const mid = SCALE >= zMin * 0.5, coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), dd = Math.min(1, Math.sqrt((mid ? (coarse ? 420000 : 1000000) : (coarse ? 110000 : 420000)) / (innerWidth * innerHeight))), cw = Math.round(innerWidth * dd);   // MITTEL: volle Auflösung nur in der mittleren Stufe, ganz weit heraus wie bisher klein
+    if (cvs.width !== cw) { cvs.width = cw; cvs.height = Math.round(innerHeight * dd); ovKey = ''; } }
   F = frameLight(); const S = SIM.S, sw = innerWidth, sh = innerHeight, d = cvs.width / sw, tk = SIM.clockT;
   const mid = SCALE >= zMin * 0.5, Q = mid ? OV1 : OV;   // MITTEL: bis halbe Zoom-Grenze das scharfe Zwischenbild, erst danach das grobe
-  const wasReady = Q.ready, y0 = Q.y; ovWork(Q.ready ? 4 : 40, Q); if (!Q.ready && !OV.ready) ovWork(20, OV); const Src = Q.ready ? Q : OV;
+  const wasReady = Q.ready, n0 = Q.n; ovWork(Q.ready ? 4 : 40, Q); const under = mid && !(Q.ready && ovCovers(Q)); if (under || !Q.ready) ovWork(OV.ready ? 2 : 20, OV); const Src = Q.ready ? Q : OV;   // MITTEL: Lücken im scharfen Bild deckt das grobe ab
   // nur neu zeichnen, wenn sich etwas geändert hat (Kamera/Zoom, neues Zwischenbild) oder alle 1/12 s (Punkte, Wolken)
   const k = cam.x.toFixed(1) + ',' + cam.y.toFixed(1) + ',' + SCALE.toFixed(4) + ',' + cvs.width; ovT += real;
-  if (k === ovKey && ovT < 1 / 12 && wasReady && !(y0 > 0 && Q.y === 0)) return; const camMoved = k !== ovKey; ovKey = k; ovT = 0;
+  if (k === ovKey && ovT < 1 / 12 && wasReady && n0 === Q.n) return; const camMoved = k !== ovKey; ovKey = k; ovT = 0;
   ctx.setTransform(d, 0, 0, d, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = F.day > 0.5 ? '#9fb1bb' : '#1c2533'; ctx.fillRect(0, 0, sw, sh);
+  if (under && Src !== OV && OV.ready) { ctx.imageSmoothingEnabled = SCALE * OV.f < 1.6; ctx.drawImage(OV.cv, 0, 0, OV.ow, OV.oh, -cam.x * SCALE, -cam.y * SCALE, OV.ow * OV.f * SCALE, OV.oh * OV.f * SCALE); }
   if (Src.ready) { ctx.imageSmoothingEnabled = Src.fine ? SCALE < 1 : SCALE * Src.f < 1.6; ctx.drawImage(Src.cv, 0, 0, Src.ow, Src.oh, -cam.x * SCALE, -cam.y * SCALE, Src.ow * Src.f * SCALE, Src.oh * Src.f * SCALE); }
   // Leute und Autos als kleine Punkte
   const ds = Math.max(1.5, SCALE * 3); ctx.fillStyle = F.day > 0.5 ? '#3a2a1a' : '#ffe7a0';
