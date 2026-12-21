@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#241d4a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fogwick">
 <title>Fogwick – Small Town Secrets</title>
@@ -32,7 +33,21 @@
 <div id="ver" hidden><span data-i="version"></span></div>
 
 <div id="shade" hidden></div>
+<section id="pApp" class="panel" role="dialog" aria-modal="true" aria-labelledby="hApp" hidden>
+  <button class="x" type="button" data-close><i data-ico="x"></i></button>
+  <h2 id="hApp" data-i="appT"></h2>
+  <ol class="appsteps"><li><span class="ai">&#x2191;&#x20DE;</span><span data-i="app1"></span></li><li><span class="ai">&#x2795;</span><span data-i="app2"></span></li><li><span class="ai">&#x2605;</span><span data-i="app3"></span></li></ol>
+  <p class="note" data-i="appNote"></p>
+</section>
 
+<section id="pName" class="panel" role="dialog" aria-modal="true" aria-labelledby="hName" hidden>
+  <button class="x" type="button" data-close><i data-ico="x"></i></button>
+  <h2 id="hName" data-i="nameT"></h2>
+  <p class="note" data-i="nameHint"></p>
+  <input id="iName" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done">
+  <div class="seg" id="segAn"><button type="button" data-an="lieber"></button><button type="button" data-an="liebe"></button><button type="button" data-an="hallo"></button></div>
+  <button id="bNameOk" class="mbtn pri" type="button"><span data-i="nameOk"></span></button>
+</section>
 <section id="pMode" class="panel" role="dialog" aria-modal="true" aria-labelledby="hMode" hidden>
   <button class="x" type="button" data-close><i data-ico="x"></i></button>
   <h2 id="hMode" data-i="chooseMode"></h2>

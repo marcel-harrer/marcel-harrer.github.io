@@ -123,3 +123,12 @@ input[type=range]::-moz-range-thumb{width:16px;height:24px;background:linear-gra
 @keyframes blink{50%{opacity:.55}}
 #iSeal.open .wax{transform:scale(1.4);opacity:0}#iSeal.open .flap{transform:scaleY(-1)}
 @media (max-height:420px){#iSeal .env{width:min(46vw,300px)}#iSeal{gap:6px}.letter{width:min(60vw,560px)!important}}
+
+/* Spielername + iPhone-App-Hinweis */
+#pName{display:flex;flex-direction:column;gap:10px;width:min(92vw,440px)}#pName[hidden]{display:none}
+#iName{font:inherit;font-size:1.3em;padding:8px 12px;border:3px solid #8a6a3a;border-radius:6px;background:#fff8e2;color:#3a2410;user-select:text;-webkit-user-select:text}
+#segAn{display:flex;gap:6px}#segAn button{flex:1;min-height:44px}#pName .mbtn{align-self:stretch}
+body.kbd #pName{top:max(10px,env(safe-area-inset-top));transform:translate(-50%,0)}
+.appsteps{margin:6px 0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:8px}.appsteps li{display:flex;align-items:center;gap:10px}.appsteps .ai{flex:none;width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:24px;background:#fff6dc;border:2px solid #8a6a3a;border-radius:8px;color:#2f63c9}
+html.pseudofs,html.pseudofs body{height:100dvh;min-height:-webkit-fill-available}
+@media (max-height:420px){#pName{gap:6px}#pName .note{display:none}}

@@ -74,8 +74,14 @@ window.LANG = 'de';
 window.t = function (k, p) {
   let s = (I18N[LANG] && I18N[LANG][k]) || I18N.de[k] || k;
   if (p) for (const x in p) s = s.split('{' + x + '}').join(p[x]);
-  return s;
+  return s.indexOf('{') >= 0 ? window.pName(s) : s;
 };
+// Spielername (Abschnitt 17, persönlich): {name}, {nameGen} (Genitiv), {greet} (Anrede + Name). Fehlt der Name, passende Ersatzwörter.
+window.player = () => { try { const S = window.G && G.S; const P = (S && S.player) || JSON.parse(localStorage.getItem('fogwick_player') || 'null'); return P && P.name ? P : null; } catch (e) { return null; } };
+window.pName = s => { if (typeof s !== 'string' || s.indexOf('{') < 0) return s; const P = window.player(), en = LANG === 'en', n = P ? P.name : '';
+  const gen = !n ? (en ? 'Your' : 'Dein') : en ? n + '\u2019s' : /[sxzß]$/i.test(n) ? n + '\u2019' : n + 's';
+  const greet = !n ? (en ? 'Dear mayor' : 'Liebe Stadtverwaltung') : (en ? (P.anrede === 'hallo' ? 'Hi ' : 'Dear ') : (P.anrede === 'lieber' ? 'Lieber ' : P.anrede === 'liebe' ? 'Liebe ' : 'Hallo ')) + n;
+  return s.split('{nameGen}').join(gen).split('{greet}').join(greet).split(', {name}').join(n ? ', ' + n : '').split('{name}').join(n || (en ? 'dear' : 'mein Schatz')); };
 
 // ---- Texte Agent MENÜ (u_) ----
 Object.assign(window.I18N.de, {

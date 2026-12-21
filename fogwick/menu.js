@@ -18,11 +18,11 @@ const TX = {
     credGame: 'Fogwick: Small Town Secrets – a cozy town-building mystery', credBy: 'Idea, design and direction: the Fogwick team. Pixel art, code and words: made by hand, with a lot of help from Claude.',
     credFonts: 'Fonts', credPix: '© The Pixelify Sans Project Authors', credThanks: 'Thank you', credThanksText: 'To everyone who tests, breaks and loves this little town. And to Rosie, for the cake.',
     skip: 'Skip', next: 'Next', go: 'Let\'s go!', mayor: 'Mayor of Fogwick',
-    letter: 'Fogwick, March 1985\n\nDear newcomer,\n\nour little town has been asleep far too long, and the fog simply won\'t lift. I need someone with a kind heart at the town hall – I think that someone is you.\n\nTake the night bus. I\'ll be waiting with cake.', sealHint: 'Tap the seal to open',
+    letter: 'Fogwick, March 1985\n\n{greet},\n\nour little town has been asleep far too long, and the fog simply won\'t lift. I need someone with a kind heart at the town hall – I think that someone is you.\n\nTake the night bus. I\'ll be waiting with cake.', sealHint: 'Tap the seal to open',
     i2: 'The last bus of the night rattles deeper into the hills. Outside the window: pines, more pines – and fog as thick as cotton wool.',
     i3: 'Then, all at once, the fog opens up. Down in the valley a handful of windows are glowing. So that\'s it: Fogwick.',
-    i4: 'There you are at last! Welcome to Fogwick, dear. I\'m Rosie. Come along – there\'s so much to do, and the cake is still warm.',
-    langName: 'EN',
+    i4: 'There you are at last, {name}! Welcome to Fogwick. I\'m Rosie. Come along – there\'s so much to do, and the cake is still warm.',
+    langName: 'EN', nameT: 'What\'s your name?', nameHint: 'Rosie would like to know how to greet you.', nameOk: 'That\'s me!', anLieber: 'Dear …', anLiebe: 'Dear …', anHallo: 'Hi …', appT: 'Make Fogwick an app', app1: 'Tap “Share” in the browser bar', app2: 'Choose “Add to Home Screen”', app3: 'Start Fogwick from the new icon – fullscreen, no bars', appNote: 'iPhone browsers can\'t switch websites to fullscreen. As a Home Screen app it works.',
   },
   de: {
     loading: 'Der Nebel lichtet sich …', sub: 'Geheimnisse einer Kleinstadt', newGame: 'Neues Spiel', continue: 'Weiterspielen', settings: 'Einstellungen', credits: 'Mitwirkende', version: 'Demo · Kapitel 1',
@@ -35,16 +35,21 @@ const TX = {
     credGame: 'Fogwick: Geheimnisse einer Kleinstadt – ein gemütliches Aufbauspiel mit Geheimnis', credBy: 'Idee, Gestaltung und Leitung: das Fogwick-Team. Pixelgrafik, Code und Texte: von Hand gemacht, mit viel Hilfe von Claude.',
     credFonts: 'Schriften', credPix: '© The Pixelify Sans Project Authors', credThanks: 'Danke', credThanksText: 'An alle, die dieses Städtchen testen, kaputt machen und lieb gewinnen. Und an Rosie, für den Kuchen.',
     skip: 'Überspringen', next: 'Weiter', go: 'Los geht\'s!', mayor: 'Bürgermeisterin von Fogwick',
-    letter: 'Fogwick, im März 1985\n\nLiebe Neue, lieber Neuer,\n\nunser Städtchen schläft schon viel zu lange, und der Nebel will einfach nicht weichen. Ich brauche im Rathaus jemanden mit gutem Herzen – ich glaube, das bist du.\n\nNimm den Nachtbus. Ich warte mit Kuchen.', sealHint: 'Siegel antippen zum Öffnen',
+    letter: 'Fogwick, im März 1985\n\n{greet},\n\nunser Städtchen schläft schon viel zu lange, und der Nebel will einfach nicht weichen. Ich brauche im Rathaus jemanden mit gutem Herzen – ich glaube, das bist du.\n\nNimm den Nachtbus. Ich warte mit Kuchen.', sealHint: 'Siegel antippen zum Öffnen',
     i2: 'Der letzte Bus der Nacht rumpelt immer tiefer in die Hügel. Vor dem Fenster: Tannen, noch mehr Tannen – und Nebel, dick wie Watte.',
     i3: 'Dann reißt der Nebel plötzlich auf. Unten im Tal leuchten ein paar Fenster. Das ist es also: Fogwick.',
-    i4: 'Da bist du ja endlich! Willkommen in Fogwick, mein Schatz. Ich bin Rosie. Komm mit – es gibt so viel zu tun, und der Kuchen ist noch warm.',
-    langName: 'DE',
+    i4: 'Da bist du ja endlich, {name}! Willkommen in Fogwick. Ich bin Rosie. Komm mit – es gibt so viel zu tun, und der Kuchen ist noch warm.',
+    langName: 'DE', nameT: 'Wie heißt du?', nameHint: 'Rosie möchte wissen, wie sie dich begrüßen soll.', nameOk: 'Das bin ich!', anLieber: 'Lieber …', anLiebe: 'Liebe …', anHallo: 'Hallo …', appT: 'Fogwick als App', app1: 'Tippe unten auf „Teilen“', app2: 'Wähle „Zum Home-Bildschirm“', app3: 'Starte Fogwick über das neue Symbol – im Vollbild, ohne Leisten', appNote: 'Browser auf dem iPhone können Webseiten nicht ins Vollbild schalten. Als Home-Bildschirm-App klappt es.',
   },
 };
 let LANG = 'en';
 { const l = q.get('lang') || ls.get(K_LANG) || ls.get('monsterspa_lang'); LANG = l === 'de' || l === 'en' ? l : ((navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en'); }
-const T = k => (TX[LANG] && TX[LANG][k]) || TX.en[k] || k;
+const K_PL = 'fogwick_player';
+const PL = () => { try { return JSON.parse(ls.get(K_PL) || 'null'); } catch (e) { return null; } };
+const T0 = k => (TX[LANG] && TX[LANG][k]) || TX.en[k] || k;
+const T = k => { const s = T0(k); if (s.indexOf('{') < 0) return s; const P = PL(), n = P && P.name || '', en = LANG === 'en';
+  const greet = !n ? (en ? 'Dear newcomer' : 'Liebe Neue, lieber Neuer') : (en ? (P.anrede === 'hallo' ? 'Hi ' : 'Dear ') : (P.anrede === 'lieber' ? 'Lieber ' : P.anrede === 'liebe' ? 'Liebe ' : 'Hallo ')) + n;
+  return s.split('{greet}').join(greet).split(', {name}').join(n ? ', ' + n : ''); };
 
 // ---------- Einstellungen ----------
 const SET = Object.assign({ music: 70, sfx: 70, big: false }, (() => { try { return JSON.parse(ls.get(K_SET) || '{}'); } catch (e) { return {}; } })());
@@ -137,7 +142,7 @@ const FS = {
   },
   async exit() { try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { /* egal */ } try { const fn = document.exitFullscreen || document.webkitExitFullscreen; if (fn && FS.on()) { const p = fn.call(document); if (p && p.then) await p; } } catch (e) { /* egal */ } },
   async toggle() {
-    if (!FS.can) { $('fsHint').hidden = false; toast(T('fsHint'), 6500); FS.paint(); return; }
+    if (!FS.can) { document.documentElement.classList.add('pseudofs'); scrollTo(0, 1); open('pApp'); FS.paint(); return; }   // iPhone: kein Element-Vollbild – Anleitung „Zum Home-Bildschirm“ + Pseudo-Vollbild
     if (FS.on()) { ls.set(K_FS, '0'); await FS.exit(); } else { ls.set(K_FS, '1'); const ok = await FS.enter(); if (!ok) { $('fsHint').hidden = false; toast(T('fsHint'), 6500); } }
     FS.paint();
   },
@@ -247,7 +252,14 @@ async function boot() {
 const on = (id, fn) => $(id).addEventListener('click', fn);
 // Fehlstart-Schutz: nach dem Öffnen der Modus-Wahl gilt „Story“ erst nach einer kurzen Pause, und die Menü-Knöpfe reagieren erst, wenn das Menü kurz zu sehen war
 let modeT = 0; const bootT = performance.now(), calm = () => performance.now() - bootT > 900;
-on('bNew', () => { if (!calm()) return; blip(); refreshSave(); modeT = performance.now(); open('pMode'); });
+on('bNew', () => { if (!calm()) return; blip(); refreshSave(); nameCard(); });
+let anSel = 'hallo';
+function nameCard() { open('pName'); const i = $('iName'); i.value = ''; i.placeholder = LANG === 'en' ? 'Your name' : 'Dein Name'; for (const b of $('segAn').children) { b.textContent = T('an' + b.dataset.an[0].toUpperCase() + b.dataset.an.slice(1)); b.classList.toggle('on', b.dataset.an === anSel); } $('bNameOk').disabled = true; }
+$('iName').addEventListener('input', () => { $('bNameOk').disabled = !$('iName').value.trim(); });
+$('iName').addEventListener('focus', () => document.body.classList.add('kbd')); $('iName').addEventListener('blur', () => setTimeout(() => document.body.classList.remove('kbd'), 150));
+$('iName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('bNameOk').click(); } });
+for (const b of $('segAn').children) b.addEventListener('click', () => { blip(); anSel = b.dataset.an; for (const x of $('segAn').children) x.classList.toggle('on', x === b); });
+on('bNameOk', () => { const n = $('iName').value.trim().slice(0, 16); if (!n) { $('iName').focus(); return; } ls.set(K_PL, JSON.stringify({ name: n, anrede: anSel })); $('iName').blur(); blip('go'); modeT = performance.now(); open('pMode'); });
 on('bCont', () => { if (calm()) go(false); });
 on('bSet', () => { blip(); open('pSet'); });
 on('bCred', () => { blip(); open('pCred'); });

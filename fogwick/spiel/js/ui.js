@@ -226,6 +226,7 @@ body.dlg-open #dock{visibility:hidden}
 .kq .who{font-family:Vt,Jx,monospace;font-size:18px;line-height:1}.kq .wish{color:#7a2e1c}.kq .row{grid-column:1/3;margin-top:2px}
 .kq button{min-height:40px;font-size:18px;color:#2a1c10;background:linear-gradient(#fff6dc,#ecd9a6);border-color:#6b4a1c}.kq button.pri{background:linear-gradient(#e2b456,#a8742a)}.kq button.no{background:transparent;box-shadow:none;border-style:dashed}
 .kend{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}.kend h2{font-size:28px;margin:4px 0}.kend .kstats{display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:6px 14px;margin:6px 0}.kend .kstats div{display:flex;flex-direction:column;padding:6px 10px;border:2px solid #c9a46a;border-radius:8px;background:#fffaf0}.kend .kstats span{font-size:15px;opacity:.8}.kend .kstats b{font-size:24px;font-weight:400;color:#7a3d10}.kend .row button{min-width:160px;min-height:46px;font-size:20px}@media (orientation:landscape){.kend .kstats{grid-template-columns:repeat(4,minmax(110px,1fr))}}
+.kpname{display:flex;flex-direction:column;gap:8px}.kpname input{font:inherit;font-size:20px;padding:6px 10px;border:3px solid #8a5a2b;border-radius:6px;background:#fffaf0;color:#3b2414}.kpnan button{flex:1}
 .kmenu .row{margin-top:5px;gap:6px}.kmenu .row button{min-height:40px;padding:2px 10px;font-size:17px}.kmenu .kver{font-size:12px;line-height:1.1;margin:5px 0 0;opacity:.7}
 @media (max-height:480px) and (min-width:640px){.kmenu{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-items:start}.kmenu .kvol{margin:2px 52px 2px 0}.kmenu .kver{grid-column:1/3}#sheet.kfit h2{margin:0 0 2px}}
 @media (max-height:660px) and (max-width:639px){.kmenu .row{margin-top:3px}.kmenu .row button{min-height:36px;font-size:16px}.kmenu .kvol input{height:28px}.kmenu .kver{display:none}}
@@ -419,6 +420,12 @@ window.ui = {
   },
   banner(s, col) { const b = $('banner'); b.textContent = s; b.style.color = col || '#ffefc2'; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); },
   close() { safe(() => GG().hold(false)); clearInterval(sheetT); document.body.classList.remove('ksheet'); $('sheet').hidden = true; $('sheet').className = ''; sheetKind = null; sheetObj = null; safe(() => GG().unselect && GG().unselect()); },
+  // Spielername ändern (auch für alte Spielstände): Name + Anrede, gespeichert im Spielstand und für neue Spiele
+  nameCard() { const G = GG(), P = G.S.player || {}; let an = P.anrede || 'hallo';
+    sheet('pname', '<h2>' + esc(t('s_pn_title')) + '</h2><div class="body kpname"><p class="mut">' + esc(t('s_pn_hint')) + '</p><input id="kpnin" maxlength="16" autocomplete="off" placeholder="' + esc(t('s_pn_ph')) + '" value="' + esc(P.name || '') + '"><div class="row kpnan">' + ['lieber', 'liebe', 'hallo'].map(k => '<button data-an="' + k + '" class="' + (k === an ? 'pri' : 'ghost') + '">' + esc(t('s_pn_' + k)) + '</button>').join('') + '</div><div class="row"><button id="kpnok" class="pri">' + esc(t('s_pn_ok')) + '</button></div></div>', null, 'kfit');
+    for (const b of document.querySelectorAll('.kpnan button')) b.onclick = () => { an = b.dataset.an; for (const x of document.querySelectorAll('.kpnan button')) x.className = x === b ? 'pri' : 'ghost'; };
+    const ok = () => { const n = $('kpnin').value.trim().slice(0, 16); if (!n) { $('kpnin').focus(); return; } G.S.player = { name: n, anrede: an }; try { localStorage.setItem('fogwick_player', JSON.stringify(G.S.player)); } catch (e) { } safe(() => G.save()); ui.close(); ui.toast(t('s_pn_saved')); };
+    $('kpnok').onclick = ok; $('kpnin').onkeydown = e => { if (e.key === 'Enter') ok(); }; },
   get open() { return sheetKind; }, _sheet: (k, h, o, c) => sheet(k, h, o, c),
 
   // ---------- Questfenster wie in Dungeon Village: Porträt, Name, Schreibmaschinen-Text, antippen = weiter ----------
@@ -678,7 +685,7 @@ window.ui = {
     const G = GG(); newConfirm = false;
     sheet('menu', '<h2>' + esc(T('k_menu')) + '</h2><div class="body kmenu"><div class="row"><span>' + esc(T('k_lang')) + '</span><button id="lde" class="' + (LANG === 'de' ? 'pri' : 'ghost') + '">Deutsch</button><button id="len" class="' + (LANG === 'en' ? 'pri' : 'ghost') + '">English</button></div>' +
       '<div class="kvol"><span>' + esc(T('k_volM')) + '</span><input type="range" id="vm" min="0" max="100" step="5" value="' + Math.round(safe(() => SND.vol.music, 0.5) * 100) + '"><b id="vmv"></b><span>' + esc(T('k_volS')) + '</span><input type="range" id="vs" min="0" max="100" step="5" value="' + Math.round(safe(() => SND.vol.sfx, 0.7) * 100) + '"><b id="vsv"></b><span>' + esc(t('s_volA')) + '</span><input type="range" id="va" min="0" max="100" step="5" value="' + Math.round(safe(() => SND.vol.amb, 0.6) * 100) + '"><b id="vav"></b></div>' +
-      '<div class="row"><button id="kreg" class="ghost">' + esc(T('k_regie')) + ': ' + esc(T(safe(() => REGIE.enabled, true) ? 'k_on' : 'k_off')) + '</button><button id="klh" class="ghost">' + esc(t('s_lh_off')) + ': ' + esc(T(safe(() => !LERN.off, true) ? 'k_on' : 'k_off')) + '</button><button id="knbk" class="ghost">' + esc(t('s_nb_title')) + '</button></div>' +
+      '<div class="row"><button id="kreg" class="ghost">' + esc(T('k_regie')) + ': ' + esc(T(safe(() => REGIE.enabled, true) ? 'k_on' : 'k_off')) + '</button><button id="klh" class="ghost">' + esc(t('s_lh_off')) + ': ' + esc(T(safe(() => !LERN.off, true) ? 'k_on' : 'k_off')) + '</button><button id="knbk" class="ghost">' + esc(t('s_nb_title')) + '</button><button id="kpn" class="ghost">' + esc(t('s_pn_btn')) + '</button></div>' +
       '<div class="row"><button id="snd" class="ghost">' + esc(T('k_sound')) + ': ' + esc(T(ui.muted ? 'k_off' : 'k_on')) + '</button><button id="kqm" class="ghost">' + ico('bag') + ' ' + esc(T('k_queue')) + '</button><button id="newg" class="ghost">' + esc(T('newGame')) + '</button><button id="kmain" class="ghost">' + esc(T('k_main')) + '</button></div><p class="mut sm kver">' + esc(T('k_version')) + ' · ' + esc(T('k_fonts')) + '</p></div>', null, 'kfit');
     $('lde').onclick = () => ui.lang('de'); $('len').onclick = () => ui.lang('en'); $('kqm').onclick = () => ui.queue();
     const vshow = () => { $('vmv').textContent = $('vm').value + ' %'; $('vsv').textContent = $('vs').value + ' %'; $('vav').textContent = $('va').value + ' %'; }; vshow(); $('va').oninput = () => { safe(() => SND.setAmb($('va').value / 100)); vshow(); };
@@ -686,7 +693,7 @@ window.ui = {
     $('kreg').onclick = () => { safe(() => { REGIE.enabled = !REGIE.enabled; }); ui.menu(); };
     $('snd').onclick = () => { ui.muted = !ui.muted; safe(() => G.mute(ui.muted)); ui.menu(); };
     $('kmain').onclick = () => { safe(() => G.save()); try { if (window.parent !== window) { window.parent.postMessage({ fogwick: 'mainmenu' }, '*'); return; } } catch (e) { } location.href = '../index.html'; };
-    $('klh').onclick = () => { safe(() => { LERN.off = !LERN.off; }); ui.menu(); }; $('knbk').onclick = () => safe(() => LERN.notebook(0));
+    $('klh').onclick = () => { safe(() => { LERN.off = !LERN.off; }); ui.menu(); }; $('knbk').onclick = () => safe(() => LERN.notebook(0)); $('kpn').onclick = () => ui.nameCard();
     $('newg').onclick = () => { if (!newConfirm) { newConfirm = true; $('newg').textContent = T('confirmNew'); return; } const row = $('newg').parentElement; row.innerHTML = '<button id="ngr" class="pri">' + esc(t('s_ng_rosie')) + '</button><button id="ngf" class="ghost">' + esc(t('s_ng_frei')) + '</button>'; $('ngr').onclick = () => { safe(() => G.reset(false)); ui.close(); }; $('ngf').onclick = () => { safe(() => G.reset(true)); ui.close(); }; };
   },
   expand() {

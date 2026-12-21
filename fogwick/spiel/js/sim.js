@@ -1308,7 +1308,7 @@ function save() {
 }
 function migrate(s) { if (s.v < 2) { s.old1 = 1; for (const b of s.b) { if (b.t === 'polizei2') { b.t = 'polizei'; b.lv = 2; } else if (b.t === 'arzt2') { b.t = 'arzt'; b.lv = 2; } else b.lv = 1; } s.flags = s.flags || {}; s.flags.mieteOk = 1; } for (const p of s.people.concat(...s.queue.map(q => q.members))) { if (!p.seed) p.seed = (R() * 4294967296) >>> 0; if (!p.schicht) p.schicht = p.main ? 'A' : p.role === 'schueler' ? 'C' : 'M'; } s.v = SAVE_V; return s; }
 function load() { try { if (localStorage.getItem(SAVE) === null && localStorage.getItem(SAVE_OLD) !== null) { localStorage.setItem(SAVE, localStorage.getItem(SAVE_OLD)); localStorage.removeItem(SAVE_OLD); } } catch (e) { } try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.v >= 1 && s.v <= SAVE_V && s.people) { s.speed = 1; return migrate(s); } } catch (e) { } return null; }
-function reset(free) { try { localStorage.removeItem(SAVE); localStorage.removeItem(SAVE_OLD); } catch (e) { } const ns = newState(); if (free) ns.flags.free = 1; boot(ns, true); }
+function reset(free) { try { localStorage.removeItem(SAVE); localStorage.removeItem(SAVE_OLD); } catch (e) { } const ns = newState(); if (free) ns.flags.free = 1; try { ns.player = (S && S.player) || JSON.parse(localStorage.getItem('fogwick_player') || 'null'); } catch (e) { } boot(ns, true); }
 function populate() {
   // Start-Dorf bauen und die ersten Bewohner erzeugen (Rosi + Hauptfiguren + Leute aus dem Charakter-System)
   for (const [k, x, y] of START_B) { const b = mkB(k, x, y); if (k === 'rathaus' || k === 'baeckerei') b.closed = 1; if (k === 'saegewerk') b.betrieb = 'stadt'; S.b.push(b); }
@@ -1379,6 +1379,6 @@ G.start = () => {
   if (G.started) return; G.started = 1;
   let fresh = false, free = false; try { const q = new URLSearchParams(location.search); if (q.get('new') === '1') { fresh = true; free = q.get('mode') === 'free'; q.delete('new'); q.delete('mode'); const r = q.toString(); history.replaceState(null, '', location.pathname + (r ? '?' + r : '') + location.hash); } } catch (e) { }
   if (fresh) { try { localStorage.removeItem(SAVE); localStorage.removeItem(SAVE_OLD); } catch (e) { } }
-  const s = fresh ? null : load(), ns = s || newState(); if (!s && free) ns.flags.free = 1; boot(ns, !s); V() && V().run(); };
+  const s = fresh ? null : load(), ns = s || newState(); if (!s && free) ns.flags.free = 1; if (!s) { try { ns.player = JSON.parse(localStorage.getItem('fogwick_player') || 'null'); } catch (e) { } } boot(ns, !s); V() && V().run(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && S) save(); });
 }
