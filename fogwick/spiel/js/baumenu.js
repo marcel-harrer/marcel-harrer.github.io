@@ -6,13 +6,13 @@
 const $ = id => document.getElementById(id), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const LS = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } }, SV = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* egal */ } };
 let sel = null, query = '', big = false;
-const TX = { de: { suche: 'Suchen …', gefragt: 'Gerade gefragt', zuletzt: 'Zuletzt', fav: 'Favoriten', neu: 'NEU', bauen: 'Bauen', noch: 'Noch {n} gesperrt', fehlt: 'Es fehlen {g} G', gratis: 'gratis', proFeld: 'pro Feld', ma: '{n} Mitarbeiter', pl: '{n} Plätze', gew: '+{n} G/Monat', leer: 'Hier ist noch nichts.', tip: 'Tippe eine Karte an – noch einmal tippen baut sofort.', groesse: 'Größe {w}×{h}', mehr: 'größer', weniger: 'kleiner', gesucht: 'von {n} Bewohnern gewünscht' },
-  en: { suche: 'Search …', gefragt: 'In demand', zuletzt: 'Recent', fav: 'Favourites', neu: 'NEW', bauen: 'Build', noch: '{n} more locked', fehlt: '{g} G short', gratis: 'free', proFeld: 'per tile', ma: '{n} staff', pl: '{n} places', gew: '+{n} G/month', leer: 'Nothing here yet.', tip: 'Tap a card – tap again to build right away.', groesse: 'Size {w}×{h}', mehr: 'larger', weniger: 'smaller', gesucht: 'wished for by {n} residents' } };
+const TX = { de: { suche: 'Suchen … z. B. Spielplatz', gefragt: 'Gerade gefragt', zuletzt: 'Zuletzt', fav: 'Favoriten', neu: 'NEU', bauen: 'Bauen', noch: 'Noch {n} gesperrt', fehlt: 'Es fehlen {g} G', gratis: 'gratis', proFeld: 'pro Feld', ma: '{n} Mitarbeiter', pl: '{n} Plätze', gew: '+{n} G/Monat', leer: 'Hier ist noch nichts.', tip: 'Tippe eine Karte an – noch einmal tippen baut sofort.', groesse: 'Größe {w}×{h}', mehr: 'größer', weniger: 'kleiner', gesucht: 'von {n} Bewohnern gewünscht' },
+  en: { suche: 'Search … e.g. playground', gefragt: 'In demand', zuletzt: 'Recent', fav: 'Favourites', neu: 'NEW', bauen: 'Build', noch: '{n} more locked', fehlt: '{g} G short', gratis: 'free', proFeld: 'per tile', ma: '{n} staff', pl: '{n} places', gew: '+{n} G/month', leer: 'Nothing here yet.', tip: 'Tap a card – tap again to build right away.', groesse: 'Size {w}×{h}', mehr: 'larger', weniger: 'smaller', gesucht: 'wished for by {n} residents' } };
 const tr = (k, p) => { let s = (TX[window.LANG] || TX.de)[k] || k; if (p) for (const x in p) s = s.split('{' + x + '}').join(p[x]); return s; };
 const css = document.createElement('style');
 css.textContent = `
 html body #sheet.bm2{position:fixed!important;transform:none!important;display:flex;flex-direction:column;gap:6px;padding:8px!important;width:auto;max-width:none!important;max-height:none!important;z-index:45}
-#sheet.bm2 .bm-top{display:flex;gap:6px;align-items:center;padding-right:52px;min-height:40px}#sheet.bm2 .bm-top input{flex:1;min-width:0;font:inherit;font-size:16px;padding:6px 10px;border:2px solid #c9a46a;border-radius:8px;background:#fffaf0;color:#3b2414}
+#sheet.bm2 .bm-sq input{width:100%;box-sizing:border-box;font:inherit;font-size:17px;padding:8px 12px;border:2px solid #8a5a2b;border-radius:10px;background:#fffaf0;color:#3a2410}#sheet.bm2 .bm-top{display:flex;gap:6px;align-items:center;padding-right:52px;min-height:40px}#sheet.bm2 .bm-top input{flex:1;min-width:0;font:inherit;font-size:16px;padding:6px 10px;border:2px solid #c9a46a;border-radius:8px;background:#fffaf0;color:#3b2414}
 #sheet.bm2 .tabs{display:flex!important;flex-wrap:nowrap;gap:4px;overflow-x:auto;scrollbar-width:none;flex:none}#sheet.bm2 .tabs::-webkit-scrollbar{display:none}
 #sheet.bm2 .tab{position:relative;flex:none;display:flex;align-items:center;gap:5px;min-height:44px;padding:4px 10px;font-size:15px;white-space:nowrap;background:#fbecc8;border:2px solid #c9a46a;border-radius:10px;color:#4a2a12}
 #sheet.bm2 .tab img{width:24px;height:24px;image-rendering:pixelated}#sheet.bm2 .tab.on{background:#fff6da;border-color:#8a5228;box-shadow:inset 0 3px 0 #f6c843}
@@ -59,7 +59,7 @@ function render(catId) {
   const TABS = special.concat(CS.map(c => ({ id: c.id, items: c.items, name: U.catName(c.id), icon: window.SKIN ? SKIN.icon(c.id) : '' })));
   if (!TABS.find(c => c.id === cur)) cur = TABS.find(c => c.id === CS[0].id).id; U.lastCat = cur.startsWith('_') ? U.lastCat : cur; SV('fogwick_bmcat', cur);
   const T = TABS.find(c => c.id === cur);
-  let items = query ? all.filter(id => (U.bName(id) + ' ' + id).toLowerCase().includes(query.toLowerCase())) : T.items.slice();
+  let items = query ? all.filter(id => (U.bName(id) + ' ' + id + ' ' + ['de', 'en'].map(l => ['s_b_', 'b_', 'w_b_', 'u_b_'].map(k => ((window.I18N || {})[l] || {})[k + id] || '').join(' ')).join(' ')).toLowerCase().includes(query.toLowerCase())) : T.items.slice();
   // Ordnung: gefragt zuerst, dann frei, dann gesperrt (nur die nächsten 3 zeigen)
   const free = items.filter(id => !U.lockOf(G.BDEF[id])), locked = items.filter(id => U.lockOf(G.BDEF[id])).sort((a, b) => (G.BDEF[a].tier || 0) - (G.BDEF[b].tier || 0) || G.BDEF[a].cost - G.BDEF[b].cost);
   free.sort((a, b) => (wish[b] ? 1 : 0) - (wish[a] ? 1 : 0));
@@ -76,9 +76,9 @@ function render(catId) {
   const d = sel && G.BDEF[sel], lk = d && U.lockOf(d);
   const det = d ? '<div class="bm-det"><img src="' + U.thumb(sel) + '" alt=""><div><b>' + esc(U.bName(sel)) + '</b><p>' + esc(U.bDesc(sel)) + '</p><p class="mut">' + esc([d.w && !U.isRoad(sel) ? tr('groesse', { w: d.w, h: d.h }) : '', d.cap ? tr('pl', { n: d.cap }) : '', d.jobs ? tr('ma', { n: d.jobs }) : '', d.gewinn ? tr('gew', { n: d.gewinn }) : '', wish[sel] ? tr('gesucht', { n: wish[sel] }) : ''].filter(Boolean).join(' · ')) + '</p>' +
       (d.au ? '<div class="au">' + d.au.map(a => '<span class="' + (a[1] > 0 ? 'p' : 'm') + '">' + (window.auImg ? auImg(a[0]) : '') + esc(t('s_ak_' + a[0])) + ' ' + (a[1] > 0 ? '+' : '−') + Math.abs(a[1]) + '</span>').join('') + '</div>' : '') + (lk ? '<p style="color:#a8321f">🔒 ' + esc(U.lockWhy(d)) + '</p>' : '') + '</div>' +
-      '<div class="go"><button id="bmgo" class="pri"' + (lk ? ' disabled' : ' data-cost="' + (U.isRoad(sel) ? 0 : d.cost || 0) + '"') + '>' + esc(tr('bauen')) + (d.cost ? ' · ' + U.fmt(d.cost) + '\u00a0G' : '') + '</button><button class="ghost star" id="bmfav">' + (favs.includes(sel) ? '★' : '☆') + '</button></div></div>' : '<div class="bm-det tip">' + esc(tr('tip')) + '</div>';
+      '<div class="go"><button id="bmgo" class="pri"' + (lk ? ' disabled' : ' data-cost="' + (U.isRoad(sel) ? 0 : d.cost || 0) + '"') + '>' + esc(tr('bauen')) + (d.cost ? ' · ' + U.fmt(d.cost) + '\u00a0G' : '') + '</button><button class="ghost star" id="bmfav">' + (favs.includes(sel) ? '★' : '☆') + '</button></div></div>' : '<div class="bm-det tip bm-sq"><input id="bmq" type="search" placeholder="' + esc(tr('suche')) + '" value="' + esc(query) + '" autocomplete="off"></div>';
   const keep = $('sheet') && $('sheet').querySelector('.cards'), st = keep ? keep.scrollTop : 0;
-  ui._sheet('build', '<button class="grip" id="bmgrip" aria-label="' + esc(tr(big ? 'weniger' : 'mehr')) + '"></button><div class="bm-top"><input id="bmq" type="search" placeholder="' + esc(tr('suche')) + '" value="' + esc(query) + '" autocomplete="off"></div><div class="tabs" role="tablist">' + tabs + '</div>' + det + '<div class="cards">' + cards + '</div>', null, 'bm2' + (big ? ' big' : ''));
+  ui._sheet('build', '<button class="grip" id="bmgrip" aria-label="' + esc(tr(big ? 'weniger' : 'mehr')) + '"></button><div class="bm-top"></div><div class="tabs" role="tablist">' + tabs + '</div>' + det + '<div class="cards">' + cards + '</div>', null, 'bm2' + (big ? ' big' : ''));
   const sh = $('sheet'); for (const pc of sh.querySelectorAll('.card .pic')) pc.style.height = Math.round(box() * 0.8) + 4 + 'px'; for (const im of sh.querySelectorAll('.card .pic img')) { if (im.complete) fit(im); else im.onload = () => fit(im); }
   if (keep && cur === render.last) sh.querySelector('.cards').scrollTop = st; render.last = cur;
   for (const b of sh.querySelectorAll('.tab')) b.onclick = () => { query = ''; sel = null; render(b.dataset.c); };
@@ -86,7 +86,7 @@ function render(catId) {
   const gb = $('bmgo'); if (gb) gb.onclick = () => go(sel);
   const fb = $('bmfav'); if (fb) fb.onclick = () => { const f = LS('fogwick_fav', []), i = f.indexOf(sel); if (i >= 0) f.splice(i, 1); else f.unshift(sel); SV('fogwick_fav', f.slice(0, 12)); render(cur); };
   $('bmgrip').onclick = () => { big = !big; render(cur); };
-  const q = $('bmq'); q.oninput = () => { query = q.value; const p = q.selectionStart; render(cur); const n = $('bmq'); n.focus(); n.setSelectionRange(p, p); };
+  const q = $('bmq'); if (q) q.oninput = () => { query = q.value; const p = q.selectionStart; render(cur); const n = $('bmq'); n.focus(); n.setSelectionRange(p, p); };
   // gesehen merken (NEU-Band verschwindet beim nächsten Öffnen)
   setTimeout(() => { const s2 = new Set(LS('fogwick_seen', [])); for (const id of all) if (!U.lockOf(G.BDEF[id])) s2.add(id); SV('fogwick_seen', [...s2]); }, 1500);
 }
