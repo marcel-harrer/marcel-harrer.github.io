@@ -75,36 +75,44 @@ const icoURL = {};
 function ico(name, dark) { const k = name + (dark ? 'd' : ''); if (!icoURL[k]) icoURL[k] = MH.u.bitmap(ICO[name], dark ? { c: '#2a1708', g: '#2f6a2a', p: '#a02a4a' } : { c: '#f6e7c4', g: '#9ad06a', p: '#ff7aa8' }).toDataURL(); return icoURL[k]; }
 function paintIcons(root) { (root || document).querySelectorAll('i[data-ico]').forEach(i => { i.style.backgroundImage = 'url(' + ico(i.dataset.ico, !!i.closest('.pri,.lockbox')) + ')'; }); }
 
-// ---------- Ton: Klick-Datei + Titelmusik ----------
-const SFX_URL = 'audio/sfx_klick.mp3', MUS_URL = 'audio/musik_titel.mp3';
-let sfxProto = null;
-function blip(kind) {
-  if (!AUD.sfx || document.hidden || !AUDIO.unlocked) return;
-  try {
-    sfxProto = sfxProto || new Audio(SFX_URL); const a = sfxProto.cloneNode(); a.volume = Math.min(1, AUD.sfx * (kind === 'tick' ? 0.35 : 0.6)); a.play().catch(() => {});
-  } catch (e) { /* ohne Ton */ }
-}
+// ---------- Ton: alles über Web Audio (iOS: HTMLMediaElement.volume ist dort schreibgeschützt, Fades gehen nur über GainNode) ----------
+const WA = { ctx: null, buf: {}, loading: {}, master: null, mus: null, sfx: null, tracks: {},
+  init() { if (this.ctx) return this.ctx; const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} try { this.ctx = new C(); } catch (e) { return null; }
+    const c = this.ctx; this.master = c.createGain(); this.master.connect(c.destination); this.mus = c.createGain(); this.mus.connect(this.master); this.sfx = c.createGain(); this.sfx.connect(this.master); this.mus.gain.value = AUD.music; this.sfx.gain.value = AUD.sfx; return c; },
+  unlock() { const c = this.init(); if (!c) return; try { c.resume(); const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) { /* egal */ } },
+  load(n) { if (this.buf[n]) return Promise.resolve(this.buf[n]); if (this.loading[n]) return this.loading[n]; const c = this.init(); if (!c) return Promise.resolve(null);
+    return this.loading[n] = fetch('audio/' + n + '.mp3').then(r => r.arrayBuffer()).then(a => new Promise((ok, no) => c.decodeAudioData(a, ok, no))).then(b => (this.buf[n] = b)).catch(() => null); },
+  // Spur (Musik oder Schleife): eine Quelle + eigener GainNode, Fades per linearRampToValueAtTime
+  track(id, name, bus, loop) { let T = this.tracks[id]; if (T && T.name === name) return T; if (T) this.kill(id); const c = this.init(); if (!c) return null; const g = c.createGain(); g.gain.value = 0; g.connect(bus === 'sfx' ? this.sfx : this.mus);
+    T = this.tracks[id] = { name, g, src: null, want: 0, ready: false }; this.load(name).then(b => { if (this.tracks[id] !== T || !b) return; const s = c.createBufferSource(); s.buffer = b; s.loop = loop !== false; s.connect(g); s.start(0); T.src = s; T.ready = true; if (loop === false) s.onended = () => { if (this.tracks[id] === T) this.kill(id); }; }); return T; },
+  fade(id, to, sec) { const T = this.tracks[id], c = this.ctx; if (!T || !c) return; const g = T.g.gain, now = c.currentTime; T.want = to; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(Math.max(0, to), now + Math.max(0.02, sec || 0)); },
+  stop(id, sec) { const T = this.tracks[id]; if (!T) return; this.fade(id, 0, sec == null ? 1 : sec); const c = this.ctx; setTimeout(() => { if (this.tracks[id] === T && T.want === 0) this.kill(id); }, ((sec == null ? 1 : sec) + 0.1) * 1000); },
+  kill(id) { const T = this.tracks[id]; if (!T) return; try { T.src && T.src.stop(); } catch (e) { /* egal */ } try { T.g.disconnect(); } catch (e) { /* egal */ } delete this.tracks[id]; },
+  shot(name, vol, delay, filt) { const c = this.ctx; if (!c || c.state !== 'running') return; this.load(name).then(b => { if (!b) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = vol == null ? 1 : vol; let n = s; if (filt) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filt; s.connect(f); n = f; } n.connect(g); g.connect(this.sfx); s.start(c.currentTime + (delay || 0)); }); },
+  levels() { if (!this.ctx) return; const t = this.ctx.currentTime; this.mus.gain.setTargetAtTime(AUD.music, t, 0.05); this.sfx.gain.setTargetAtTime(AUD.sfx, t, 0.05); },
+  // Messung für Tests: welche Spuren sind gerade hörbar (Ziel-Lautstärke > 0.02)
+  get audible() { const o = {}; for (const k in this.tracks) { const T = this.tracks[k]; if (T.ready && T.g.gain.value > 0.02) o[k] = T.name + ':' + T.g.gain.value.toFixed(2); } return o; },
+};
+MH.wa = WA;
+function blip(kind) { if (!AUD.sfx || document.hidden || !AUDIO.unlocked) return; WA.shot('sfx_klick', kind === 'tick' ? 0.35 : 0.6); }
 const AUDIO = {
-  unlocked: false, el: null, factor: 1, fade: 0, want: true, // want: Musik soll laufen (Menü/Intro)
-  vol() { return AUD.music * this.factor; },
-  make() { if (!this.el) { const a = new Audio(MUS_URL); a.loop = true; a.preload = 'auto'; a.volume = 0; this.el = a; } return this.el; },
-  ramp(to, sec, done) {
-    clearInterval(this.fade); const a = this.make(), from = a.volume, t0 = performance.now(); to = Math.max(0, Math.min(1, to));
-    if (sec <= 0) { a.volume = to; if (done) done(); return; }
-    this.fade = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / (sec * 1000)); a.volume = from + (to - from) * k; if (k >= 1) { clearInterval(this.fade); if (done) done(); } }, 50);
-  },
-  start(sec) { if (!this.unlocked || !this.want || document.hidden) return; const a = this.make(); if (a.paused) { a.volume = 0; a.play().catch(() => {}); } this.ramp(this.vol(), sec == null ? 3 : sec); },
-  level(factor, sec) { this.factor = factor; if (this.unlocked && this.want && this.el && !this.el.paused) this.ramp(this.vol(), sec || 1); },
-  stop(sec) { this.want = false; if (!this.el) return; this.ramp(0, sec == null ? 2 : sec, () => { if (!this.want) this.el.pause(); }); },
+  unlocked: false, factor: 1, want: true, // want: Titelmusik soll laufen (Menü)
+  start(sec) { if (!this.unlocked || !this.want || document.hidden) return; WA.track('titel', 'musik_titel', 'mus'); WA.fade('titel', this.factor, sec == null ? 3 : sec); },
+  level(factor, sec) { this.factor = factor; if (this.unlocked && this.want) { if (factor <= 0.01) WA.stop('titel', sec || 1); else this.start(sec || 1); } },
+  stop(sec) { this.want = false; WA.stop('titel', sec == null ? 2 : sec); },
   resume(sec) { this.want = true; this.factor = 1; this.start(sec == null ? 3 : sec); },
-  setMusic() { if (this.el && !this.el.paused && this.want) { clearInterval(this.fade); this.el.volume = this.vol(); } },
+  setMusic() { WA.levels(); },
 };
 MH.audio = AUDIO;
-// Intro-Musik: läuft nur während des Intros (Neues Spiel); die Titelmusik blendet dafür aus
-const INTRO_MUS = { el: null, t: 0,
-  fade(to, sec, done) { clearInterval(this.t); const a = this.el; if (!a) return; const from = a.volume, t0 = performance.now(); this.t = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / (sec * 1000)); a.volume = Math.max(0, Math.min(1, from + (to - from) * k)); if (k >= 1) { clearInterval(this.t); done && done(); } }, 50); },
-  start() { if (!AUDIO.unlocked || document.hidden) return; try { if (!this.el) { this.el = new Audio('audio/musik_intro.mp3'); this.el.loop = true; this.el.addEventListener('error', () => { this.bad = 1; AUDIO.level(0.45, 1); }); } if (this.bad) { AUDIO.level(0.45, 1.5); return; } this.el.currentTime = 0; this.el.volume = 0; this.el.play().catch(() => {}); this.fade(AUD.music * 0.9, 1.5); } catch (e) { /* ohne Ton */ } },
-  stop(sec) { if (!this.el || this.el.paused) return; this.fade(0, sec || 1.2, () => this.el.pause()); } };
+// Intro-Musik + Szenen-Ton (Bus-Motor, Wind, Bremse, Tür, Brief): Titelmusik ist im Intro ganz aus
+const INTRO_MUS = {
+  start() { if (!AUDIO.unlocked || document.hidden) return; WA.track('intro', 'musik_intro', 'mus'); WA.fade('intro', 0.75, 1.5); },
+  stop(sec) { WA.stop('intro', sec || 1.2); INTRO_MUS.scene(null, sec); },
+  scene(sc, sec) { const f = sec || 1.2;
+    if (sc === 'bus') { WA.track('motor', 'sfx_bus_motor', 'sfx'); WA.fade('motor', 0.32, 1.5); WA.track('wind', 'amb_wind', 'sfx'); WA.fade('wind', 0.28, 2); }
+    else if (sc === 'valley') { WA.track('motor', 'sfx_bus_motor', 'sfx'); WA.fade('motor', 0.14, 2); WA.track('wind', 'amb_wind', 'sfx'); WA.fade('wind', 0.38, 2); }
+    else if (sc === 'arrive') { WA.stop('motor', 1.4); WA.track('wind', 'amb_wind', 'sfx'); WA.fade('wind', 0.18, 2); WA.shot('sfx_bus_bremse', 0.7, 0.3); WA.shot('sfx_bus_tuer', 0.7, 1.5); WA.shot('sfx_schritte', 0.55, 2.4); }
+    else { WA.stop('motor', f); WA.stop('wind', f); } } };
 // Alle Töne/Musik schon im Menü vorladen (Browser-Zwischenspeicher), damit im Spiel sofort Musik läuft
 let preStarted = false;
 function preloadAudio() { if (preStarted) return; preStarted = true;
@@ -116,11 +124,11 @@ function preloadAudio() { if (preStarted) return; preStarted = true;
   });
 }
 setTimeout(preloadAudio, 1500);
-function unlockAudio() { preloadAudio(); if (AUDIO.unlocked) return; AUDIO.unlocked = true; for (const ev of ['pointerdown', 'keydown', 'touchend']) window.removeEventListener(ev, unlockAudio, true); AUDIO.start(3); }
+function unlockAudio() { preloadAudio(); WA.unlock(); if (AUDIO.unlocked) return; AUDIO.unlocked = true; for (const ev of ['pointerdown', 'keydown', 'touchend']) window.removeEventListener(ev, unlockAudio, true); AUDIO.start(3); }
 for (const ev of ['pointerdown', 'keydown', 'touchend']) window.addEventListener(ev, unlockAudio, true);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (AUDIO.el) AUDIO.el.pause(); }
-  else if (AUDIO.want && AUDIO.unlocked) AUDIO.start(1.5);
+  if (document.hidden) { if (WA.ctx) WA.ctx.suspend(); }
+  else if (WA.ctx && AUDIO.unlocked) WA.ctx.resume();
 });
 
 // ---------- Hinweis ----------
@@ -176,9 +184,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // ---------- Intro ----------
 const intro = { on: false, i: 0, n: 0, typing: false, timer: 0,
   steps: [{ sc: 'letter', key: 'letter', letter: true }, { sc: 'bus', key: 'i2' }, { sc: 'valley', key: 'i3' }, { sc: 'arrive', key: 'i4', who: true }],
-  async start() { this.on = true; AUDIO.level(0, 1.5); INTRO_MUS.start(); $('menu').hidden = true; $('ver').hidden = true; $('sub').hidden = true; $('hud').classList.add('inintro'); $('intro').hidden = false; $('iDots').innerHTML = this.steps.map(() => '<i></i>').join(''); await this.show(0); },
+  async start() { this.on = true; AUDIO.level(0, 1.2); INTRO_MUS.start(); $('menu').hidden = true; $('ver').hidden = true; $('sub').hidden = true; $('hud').classList.add('inintro'); $('intro').hidden = false; $('iDots').innerHTML = this.steps.map(() => '<i></i>').join(''); await this.show(0); },
   async show(i) {
-    this.i = i; const st = this.steps[i], sc = MH.intro[st.sc];
+    this.i = i; const st = this.steps[i], sc = MH.intro[st.sc]; INTRO_MUS.scene(st.sc);
     veil.show(true); await wait(q.has('fast') ? 0 : 420);
     if (this.cur && this.cur.leave) this.cur.leave();
     sc.build(S.W, S.H); this.cur = sc; S.scene = sc;
@@ -195,7 +203,7 @@ const intro = { on: false, i: 0, n: 0, typing: false, timer: 0,
     this.n = 0; this.typing = true; el.textContent = ''; let k = 0;
     this.timer = setInterval(() => { this.n = Math.min(s.length, this.n + (st.letter ? 3 : 2)); el.textContent = s.slice(0, this.n); if (st.letter) $('iLetter').scrollTop = 1e5; if (!(k++ % 3)) blip('tick'); if (this.n >= s.length) { clearInterval(this.timer); this.typing = false; $('iLetter').querySelector('.sig').classList.add('on'); } }, 30);
   },
-  openSeal() { if (!this.sealed) return; this.sealed = false; blip('go'); $('iSeal').classList.add('open'); setTimeout(() => { $('iSeal').hidden = true; $('iLetter').hidden = false; this.text(false); }, 480); },
+  openSeal() { if (!this.sealed) return; this.sealed = false; blip('go'); WA.shot('sfx_brief', 0.8); $('iSeal').classList.add('open'); setTimeout(() => { $('iSeal').hidden = true; $('iLetter').hidden = false; this.text(false); }, 480); },
   next() { if (!this.on) return; if (this.sealed) { this.openSeal(); return; } if (this.typing) { this.text(true); return; } blip(); if (this.i < this.steps.length - 1) this.show(this.i + 1); else go(true); },
   async stop() { this.on = false; INTRO_MUS.stop(); AUDIO.level(1, 1.5); clearInterval(this.timer); veil.show(true); await wait(300); if (this.cur && this.cur.leave) this.cur.leave(); this.cur = null; S.scene = MH.title; $('intro').hidden = true; $('menu').hidden = false; $('ver').hidden = false; $('sub').hidden = false; $('hud').classList.remove('inintro'); veil.hide(); },
 };

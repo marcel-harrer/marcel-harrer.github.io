@@ -19,7 +19,7 @@ const GAP = { klick: 70, geld: 3000, blase: 2000, bus: 6000, bauen: 120, abriss:
 const GAIN = { klick: 0.35, geld: 0.7, blase: 0.4, bus: 0.8, bauen: 0.9, abriss: 0.9, brief: 0.8, aufgabe: 1, aufwerten: 0.9, geist: 0.8 };
 function init() {
   if (AC) return true;
-  try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; return false; }
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {} try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { AC = null; return false; }
   master = AC.createGain(); master.connect(AC.destination);
   musicG = AC.createGain(); musicG.connect(master); sfxG = AC.createGain(); sfxG.connect(master); ambG = AC.createGain(); ambG.connect(master); sceneG = AC.createGain(); sceneG.connect(master);
   apply(); return true;
@@ -172,7 +172,7 @@ document.addEventListener('visibilitychange', wake); addEventListener('pageshow'
 // leiser Klick bei jedem Knopf
 addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('button')) play('klick'); }, { passive: true, capture: true });
 window.SND = {
-  play, scene, sceneEnd, jingle, bus: busSeq, shopBell, get vol() { return { music: vol.music, sfx: vol.sfx, amb: vol.amb }; }, setAmb(v) { vol.amb = Math.max(0, Math.min(1, +v || 0)); apply(); save(); }, get amb() { return Object.assign({ scene: sceneOn }, ambDbg); }, get have() { return [...HAVE]; },
+  play, scene, sceneEnd, jingle, bus: busSeq, shopBell, get vol() { return { music: vol.music, sfx: vol.sfx, amb: vol.amb }; }, setAmb(v) { vol.amb = Math.max(0, Math.min(1, +v || 0)); apply(); save(); }, get amb() { return Object.assign({ scene: sceneOn }, ambDbg); }, get have() { return [...HAVE]; }, get audible() { const o = {}; for (const k in loops) { const L = loops[k]; if (L.el && !L.el.paused && L.gain.gain.value > 0.02) o[k] = +L.gain.gain.value.toFixed(2); } if (sceneEl && !sceneEl.paused) o['szene:' + sceneOn] = 1; return o; },   // für Tests: was gerade hörbar ist
   setMusic(v) { vol.music = Math.max(0, Math.min(1, +v || 0)); apply(); save(); }, setSfx(v) { vol.sfx = Math.max(0, Math.min(1, +v || 0)); apply(); save(); },
   mute(v) { muted = !!v; apply(); chipCheck(); }, _test() { fakeEnd = true; }, force(n) { forced = n || null; if (started) clock(); }, _hold0() { mT = -1e9; }, get muted() { return muted; }, get started() { return started; }, get base() { return BASE; },
   get state() { return { dayN, mem: Object.keys(loops), pos: loops[curM] && loops[curM].el ? Math.round(loops[curM].el.currentTime) : 0, scene: sceneOn, ac: AC ? AC.state : 'none', music: curM, amb: Object.keys(AMB).filter(k => AMB[k].cur > 0.005).join('+'), loaded: Object.keys(bufs).filter(k => bufs[k] && !bufs[k].then), failed: Object.keys(bufs).filter(k => bufs[k] === false).concat(Object.keys(loops).filter(k => loops[k].bad)) }; },
