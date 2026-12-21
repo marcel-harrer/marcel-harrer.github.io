@@ -39,7 +39,21 @@ function modelOf(kind, v, ref, mirG) {
   else if (kind === 'spielplatz') sp = AM('play' + lv, vv); else if (kind === 'kindergarten') sp = AM('kiga' + lv, vv); else if (kind === 'schule') sp = AM('school' + lv, vv); else if (kind === 'feuerwehr') sp = AM('fire' + lv, vv);
   else if (kind === 'polizei') sp = AM('pol' + lv, vv); else if (kind === 'arzt') sp = AM('med' + lv, vv); else if (kind === 'baeckerei') sp = AM('bak' + lv, vv);
   else sp = AM(ARTID(kind), vv);
-  return ref && (ref.closed || ref.betrieb === 'leer') ? closedSpr(sp) : sp;
+  return ref && (ref.closed || ref.betrieb === 'leer' || (ref.id && LITS.get(ref.id) === false)) ? closedSpr(sp) : sp;   // dunkel: geschlossen, leer, niemand (wach) zuhause / Betrieb zu
+}
+// ---------- Fensterlicht nach Bewohnern ----------
+// Wohnhaus: Licht nur, wenn ein Bewohner zuhause und wach ist (abends gehen die Lichter nach und nach an, beim Schlafengehen aus).
+// Betrieb: Licht nur, wenn geöffnet oder jemand drin ist. Rathaus/Haltestelle/Deko bleiben wie sie sind. Änderungen backen nur das betroffene Gebäude nach (verteilt).
+const LITS = new Map(); let litT = 0;
+function litOf(b) {
+  const d = SIM.DB(b); if (!d || d.decor || d.flat || d.land || b.t === 'rathaus' || b.t === 'bushalt') return true;
+  if (d.cap) { for (const id of b.inside || []) { const p = SIM.personById(id); if (p && p.home === b.id && !(p.act && p.act.type === 'schlaf')) return true; } return false; }
+  if (d.jobs) { if ((b.inside || []).length) return true; try { return !!SIM.isOpen(b); } catch (e) { return true; } }
+  return true;
+}
+function litPoll(real) {
+  litT -= real; if (litT > 0) return; litT = 0.6; const S = SIM.S; if (!S || !S.b) return;
+  for (const b of S.b) { if (!b.id) continue; const v = litOf(b), o = LITS.get(b.id); if (o === v) continue; LITS.set(b.id, v); if (o !== undefined || !v) simCh.push(b); }
 }
 function mkInst(spr, tx, ty, ref, isB) {
   const bx = OX + (tx - ty) * 16 - spr.ax, by = OY + (tx + ty) * 8 - spr.ay;
@@ -67,6 +81,12 @@ function shadow(px, py, pz, dx, dy, dz, maxd) {
   return vis;
 }
 const terrF = (x, y) => SIM.ter(x, y);
+const DL = new Uint8Array(MW * MH); let dlKey = '';
+function deepLock() {   // Felder, die samt 2 Feldern Umkreis gesperrt sind (dichter Nebel)
+  const k = SIM.S.ring + ',' + ((SIM.S.gebiete || []).join('|')); if (k === dlKey) return; dlKey = k;
+  const L = new Uint8Array(MW * MH); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) L[y * MW + x] = SIM.unlocked(x, y) ? 0 : 1;
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { let d = 1; for (let j = -2; j <= 2 && d; j++) for (let i = -2; i <= 2; i++) { const X = x + i, Y = y + j; if (X >= 0 && Y >= 0 && X < MW && Y < MH && !L[Y * MW + X]) { d = 0; break; } } DL[y * MW + x] = d; }
+}
 let bakeVer = 0; const WS = { sig: '', ver: 1, r: null }, FC = { k: '', n: 0 };   // WS: fertig beleuchtete Welt (Weltkoordinaten), gültig je Bildpunkt über Versionsnummer
 function bakeRegion(x0, y0, x1, y1, ground, sr) { bakeVer++;
   x0 = Math.max(1, Math.floor(x0)); y0 = Math.max(1, Math.floor(y0)); x1 = Math.min(W - 2, Math.ceil(x1)); y1 = Math.min(H - 2, Math.ceil(y1));
@@ -115,6 +135,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr) { bakeVer++;
   }
   BT('stamp');
   // 3) Sonne (mit Schatten) und Himmelslicht (mit Verdeckung)
+  deepLock();
   const sx0 = sr ? Math.max(x0, sr[0]) : x0, sy0 = sr ? Math.max(y0, sr[1]) : y0, sx1 = sr ? Math.min(x1, sr[2]) : x1, sy1 = sr ? Math.min(y1, sr[3]) : y1;
   for (let by = sy0; by <= sy1; by++) for (let bx = sx0; bx <= sx1; bx++) {
     const i = by * W + bx, k = KIND[i]; if (!k) { SUNB[i] = 0; SKY[i] = 0; continue; }
@@ -122,6 +143,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr) { bakeVer++;
     if (k !== 2) { X = sy + sx / 2; Y = sy - sx / 2; Z = 0; } else { const s = (DEP[i] + sy) / 1.5; Z = DEP[i] - s; X = (s + sx) / 2; Y = (s - sx) / 2; }
     const j = i * 3, nx = NRM[j] / 127, ny = NRM[j + 1] / 127, nz = NRM[j + 2] / 127;
     const nl = nx * SUN[0] + ny * SUN[1] + nz * SUN[2];
+    { const tX = Math.floor(X / 16), tY = Math.floor(Y / 16); if (tX >= 0 && tY >= 0 && tX < MW && tY < MH && DL[tY * MW + tX]) { SUNB[i] = nl > 0 ? Math.min(255, nl * 235) : 0; SKY[i] = Math.min(255, (0.5 + 0.4 * nz) * 255); continue; } }   // tief im Nebel: ohne Schatten/Verdeckung (spart Ladezeit; wird beim Freischalten neu gebacken)
     SUNB[i] = nl > 0 ? Math.min(255, nl * 255 * shadow(X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN[0], SUN[1], SUN[2], 130)) : 0;
     let sky = 0.55 + 0.45 * nz;
     if (Z < 4) {
@@ -254,7 +276,7 @@ function viewBufs() {
 // in Ruhe rastet der Zoom sanft auf ein Vielfaches von 1/Gerätepixel ein, damit alle Pixel gleich groß und scharf sind.
 let zf = 0, zMin = 1, zSettleT = 0; const ZMAX = 6;
 function zoomLimits() {
-  const sw = innerWidth, sh = innerHeight; const budget = window.matchMedia && matchMedia('(pointer:coarse)').matches ? 100000 : 250000;   // Handy: weniger Bildpunkte, damit es flüssig bleibt
+  const sw = innerWidth, sh = innerHeight; const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), budget = window.GQ && GQ.budget ? GQ.budget(coarse) : coarse ? 100000 : 250000;   // GRAFIK: Bildschärfe/Zoom-Grenze je Stufe   // Handy: weniger Bildpunkte, damit es flüssig bleibt
   zMin = Math.max(1, Math.sqrt(sw * sh / budget), sw / (W - 8), sh / (H - 8)); return Math.max(2, Math.floor(Math.min(sw / 300, sh / 170))); }
 function resize(ax, ay) {
   const sw = innerWidth, sh = innerHeight, base = zoomLimits();
@@ -356,12 +378,12 @@ function drawChar(e, cx, cy) {
   const sunVis = fwi > 0 && fwi < N ? clamp(SUNB[fwi] / (255 * SUN[2] * 0.95), 0, 1) : 1, ao = fwi > 0 && fwi < N ? SKY[fwi] / 255 : 1;
   // Schatten am Boden (bei Sonne leicht nach rechts versetzt)
   const ghost = e.kind === 'ghost', shw = Math.max(4, sp.w * 0.32), shh = shw * 0.45, so = F.day * 2;
-  for (let y = -Math.ceil(shh); y <= Math.ceil(shh); y++) for (let x = -Math.ceil(shw) - 2; x <= Math.ceil(shw) + 2; x++) {
+  if (!window.GQ || GQ.shadow !== false) for (let y = -Math.ceil(shh); y <= Math.ceil(shh); y++) for (let x = -Math.ceil(shw) - 2; x <= Math.ceil(shw) + 2; x++) {   // GRAFIK: Figuren-Schatten
     const q = ((x - so) / shw) ** 2 + (y / shh) ** 2; if (q > 1) continue;
     const vx = Math.round(sxW - cx) + x, vy = Math.round(syW - cy) + y; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue;
     const o = vy * VW + vx, k = 1 - (ghost ? 0.22 : 0.42) * (1 - q * 0.6); fR[o] *= k; fG[o] *= k; fB[o] *= k;
   }
-  let Ls = F.lamp > 0.12 ? lightsNear(X, Y, 12) : NOL; if (Ls.length) { let any = false; for (let k = 0; k < Ls.length; k++) { const L = Ls[k]; if (Math.hypot(L.X - X, L.Y - Y) < L.r) { any = true; break; } } if (!any) Ls = NOL; }   // keine Lampe reicht bis zur Figur → Zwischenspeicher nutzen
+  let Ls = F.lamp > 0.12 && !(window.GQ && GQ.charLights === false) ? lightsNear(X, Y, 12) : NOL; /* GRAFIK */ if (Ls.length) { let any = false; for (let k = 0; k < Ls.length; k++) { const L = Ls[k]; if (Math.hypot(L.X - X, L.Y - Y) < L.r) { any = true; break; } } if (!any) Ls = NOL; }   // keine Lampe reicht bis zur Figur → Zwischenspeicher nutzen
   const lamp = F.lamp, amb = F.amb, sun = F.sun, ek = F.emiK;
   const alb = sp.alb, nrm = sp.nrm, emi = sp.emi, al = sp.a, spec = sp.spec, w = sp.w, h = sp.h;
   // Ohne Lampen in der Nähe: fertig beleuchtete Farben je Bild zwischenspeichern (neu nur, wenn sich Licht/Schatten merklich ändern)
@@ -549,15 +571,18 @@ function render(dt) {
   // 2) Figuren (von hinten nach vorne)
   const list = [];
   { const hw = VW / 2, hh = VH / 2; for (const p of S.people) if (p.st !== 'in' && p.st !== 'away') { const Y = p.y - 3, sx = OX + p.x - Y - cx, sy = OY + (p.x + Y) / 2 - cy; if (sx < -32 || sy < -16 || sx > VW + 32 || sy > VH + 48) continue; p._sd = (sx - hw) * (sx - hw) + (sy - hh) * (sy - hh); list.push(p); }
-    const MAXF = window.__MAXFIG || 250; if (list.length > MAXF) { const fid = SIM.followId; list.sort((a, b) => (a.id === fid ? -1 : b.id === fid ? 1 : a._sd - b._sd)); list.length = MAXF; } }   // nur Sichtbares; bei Grafikstufe höchstens MAXF Figuren (die nächsten zur Bildmitte)
+    { const inC = new Set(list); for (let i = 0, n = list.length; i < n; i++) { const e = list[i]; if (e.talkT > 0 && e.talkW) { const o = SIM.personById(e.talkW); if (o && !inC.has(o) && o.st !== 'in' && o.st !== 'away') { const Y = o.y - 3, sx = OX + o.x - Y - cx, sy = OY + (o.x + Y) / 2 - cy; o._sd = (sx - hw) * (sx - hw) + (sy - hh) * (sy - hh); list.push(o); inC.add(o); } } } }   // Gesprächspartner am Bildrand mitzeichnen
+    const MAXF = window.__MAXFIG || (window.GQ && GQ.maxFig) || 250; /* GRAFIK */ if (list.length > MAXF) { const fid = SIM.followId; list.sort((a, b) => (a.id === fid ? -1 : b.id === fid ? 1 : a._sd - b._sd)); list.length = MAXF; const inL = new Set(list); for (let i = 0, n = list.length; i < n; i++) { const e = list[i]; if (e.talkT > 0 && e.talkW) { const o = SIM.personById(e.talkW); if (o && !inL.has(o) && o.st !== 'in' && o.st !== 'away') { list.push(o); inL.add(o); } } } } }   // Gesprächspaare nie trennen   // nur Sichtbares; bei Grafikstufe höchstens MAXF Figuren (die nächsten zur Bildmitte)
   for (const q of S.queue) for (const p of q.members) if (!p.hid) list.push(p);
   if (SIM.wilma) list.push(SIM.wilma);
   list.sort((a, b) => (a.x + a.y) - (b.x + b.y));
+  VIEW.drawn = list;   // für Prüfskripte: wer in diesem Bild gezeichnet wird
   figBudget = Math.min(1, figBudget + 0.34);   // höchstens jedes 3. Bild ein neues Figuren-Bild erzeugen
   for (const e of list) drawChar(e, cx, cy);
   { const bu = SIM.bus; if (bu) { const sp = A.model('bus', (bu.dir & 1) | (bu.neg ? 4 : 0) | (SIM.dayLight && SIM.dayLight() < 0.5 ? 2 : 0)); drawSpriteFast(sp, Math.round(OX + (bu.x - 16) - (bu.y - 16) - sp.ax), Math.round(OY + (bu.x - 16 + bu.y - 16) / 2 - sp.ay), cx, cy, bu.x + bu.y - 6); } }   // Bus der Zuzügler (Tiefe = Mitte, damit das Wartehäuschen davor liegt)
   for (const vn of SIM.vans || []) { const sp = A.model('van', (vn.dir & 1) | (vn.col << 1)); drawSpriteFast(sp, Math.round(OX + (vn.x - 8) - (vn.y - 8) - sp.ax), Math.round(OY + (vn.x - 8 + vn.y - 8) / 2 - sp.ay), cx, cy, vn.x + vn.y + 6); }   // Lieferwagen der Spedition
-  for (const c of SIM.cars || []) { const sx = OX + (c.x - 8) - (c.y - 8) - cx, sy = OY + (c.x - 8 + c.y - 8) / 2 - cy; if (sx < -40 || sy < -40 || sx > VW + 20 || sy > VH + 20) continue; const sp = A.model('pkw', (c.dir & 1) | c.v); drawSpriteFast(sp, Math.round(sx + cx - sp.ax), Math.round(sy + cy - sp.ay), cx, cy, c.x + c.y + 6); }   // Autos der Bewohner und Taxis
+  let nCar = 0; const maxCar = (window.GQ && GQ.cars) || 48;
+  for (const c of SIM.cars || []) { if (nCar >= maxCar) break; const sx = OX + (c.x - 8) - (c.y - 8) - cx, sy = OY + (c.x - 8 + c.y - 8) / 2 - cy; if (sx < -40 || sy < -40 || sx > VW + 20 || sy > VH + 20) continue; nCar++; const sp = A.model('pkw', (c.dir & 1) | c.v); drawSpriteFast(sp, Math.round(sx + cx - sp.ax), Math.round(sy + cy - sp.ay), cx, cy, c.x + c.y + 6); }   // Autos der Bewohner und Taxis
   PR('chars');
   // 3) Partikel, Geschosse, bewegte Lichter
   const dyn = [];
@@ -591,7 +616,7 @@ function render(dt) {
   PR('parts');
   // 4) Regen
   if (F.rain) {
-    while (drops.length < Math.min(320, VW * VH / 300)) drops.push({ x: Math.random() * VW, y: Math.random() * VH, z: Math.random() * 80, s: 150 + Math.random() * 60 });
+    while (drops.length < Math.min(320, VW * VH / 300) * ((window.GQ && GQ.rainK) || 1)) drops.push({ x: Math.random() * VW, y: Math.random() * VH, z: Math.random() * 80, s: 150 + Math.random() * 60 });
     const al = F.amb;
     for (const d of drops) {
       d.z -= d.s * dt; d.x += 14 * dt;
@@ -602,8 +627,11 @@ function render(dt) {
   } else if (drops.length) drops.length = 0;
   // 5) Bau-Vorschau
   { const cb = ghost && SIM.PD(ghost.t).cover ? ghost : sel && sel.t && G.BDEF[sel.t] && G.BDEF[sel.t].cover && window.ui && ui.open === 'binfo' ? sel : null, cbD = cb ? SIM.DB(cb) : null;   // Abdeckungs-Ansicht: Ring der Reichweite, abgedeckte Häuser grün, andere rot
-    if (cb) { const R0 = cbD.cover, ccx = (cb.x + 0.5) * 16, ccy = (cb.y + 0.5) * 16, K = (R0 + 0.5) * 16, cor = [[ccx + K, ccy], [ccx, ccy + K], [ccx - K, ccy], [ccx, ccy - K], [ccx + K, ccy]];   // Reichweite: dünne blaue Linie statt Kachel-Muster
-      for (let e = 0; e < 4; e++) { const p = toScreen(cor[e][0], cor[e][1], 0), q = toScreen(cor[e + 1][0], cor[e + 1][1], 0), n = Math.max(1, Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])))); for (let k = 0; k < n; k++) for (let w2 = 0; w2 < 2; w2++) { const vx = Math.round(p[0] + (q[0] - p[0]) * k / n - cx), vy = Math.round(p[1] + (q[1] - p[1]) * k / n - cy) + w2; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const o = vy * VW + vx; fR[o] = fR[o] * 0.25 + 0.5 * 0.75; fG[o] = fG[o] * 0.25 + 1.1 * 0.75; fB[o] = fB[o] * 0.25 + 1.7 * 0.75; NOF[o] = 1; } } for (const hb of G.S.b) { const hd = G.BDEF[hb.t]; if (!hd.cap) continue; const inn = Math.abs(hb.x - cb.x) + Math.abs(hb.y - cb.y) <= R0; for (let j = 0; j < hd.h; j++) for (let i = 0; i < hd.w; i++) tintTile(hb.x + i, hb.y + j, inn ? [0.4, 1.3, 0.5] : [1.4, 0.4, 0.3], 0.35, cx, cy); } } }
+    if (cb) { const R0 = cbD.cover;   // Reichweite wie beim Platzieren: isometrischer, abgerundeter Ring um das Grundstück (blau), dazu eigene Ausstrahlung und Grundstücksrahmen
+      rring({ x: cb.x, y: cb.y, w: cbD.w, h: cbD.h, r: R0 }, [0.25, 0.75, 2.8], 1, true, cx, cy);
+      if (!ghost) { for (const au of cbD.au || []) if (au[2]) rring({ x: cb.x, y: cb.y, w: cbD.w, h: cbD.h, r: au[2] }, au[1] > 0 ? [0.35, 2.4, 0.45] : [2.7, 0.45, 0.3], 0.95, true, cx, cy);   // Ausstrahlungen: grün = gut, rot = störend
+        for (let j = 0; j < cbD.h; j++) for (let i = 0; i < cbD.w; i++) tintTile(cb.x + i, cb.y + j, [1.9, 2.0, 2.1], 0.45, cx, cy, true); }
+      for (const hb of G.S.b) { const hd = G.BDEF[hb.t]; if (!hd.cap) continue; const inn = Math.abs(hb.x - cb.x) + Math.abs(hb.y - cb.y) <= R0; for (let j = 0; j < hd.h; j++) for (let i = 0; i < hd.w; i++) tintTile(hb.x + i, hb.y + j, inn ? [0.4, 1.3, 0.5] : [1.4, 0.4, 0.3], 0.35, cx, cy); } } }
   { // Story „Wer ist da eingezogen?“: pulsierender Ring + hüpfender Pfeil über dem Zuzügler
     const id = G.S.flags && G.S.flags.showP, sp = id && window.STORY && STORY.current && STORY.current.id === 'ankunft' ? S.people.find(p => p.id === id && p.st !== 'in' && p.st !== 'away') : null;
     if (sp) { const tt = performance.now() / 1000, [sx, sy] = toScreen(sp.x, sp.y, 0), X0 = Math.round(sx - cx), Y0 = Math.round(sy - cy), pd = (x, y, c, a) => { if (x < 0 || y < 0 || x >= VW || y >= VH) return; const o = y * VW + x; fR[o] = fR[o] * (1 - a) + c[0] * a; fG[o] = fG[o] * (1 - a) + c[1] * a; fB[o] = fB[o] * (1 - a) + c[2] * a; NOF[o] = 1; };
@@ -645,7 +673,7 @@ function render(dt) {
   PR('rain+ghost');
   // 6) Nebel: Bodennebel, gesperrtes Land, Nebelmaschinen, Rauch
   const fkey = cx + ',' + cy + ',' + fw + ',' + fh; FC.n++;
-  if (FC.k !== fkey || FC.buf !== fogD || (FC.n & 1)) { FC.k = fkey; FC.buf = fogD;
+  if (FC.k !== fkey || FC.buf !== fogD || !(FC.n % ((window.GQ && GQ.fogEvery) || 2))) { FC.k = fkey; FC.buf = fogD;
   smk.fill(0);
   const ox4 = Math.floor(cx / 4), oy4 = Math.floor(cy / 4);
   for (const p of vparts) if (p.k === 'smoke') {
@@ -679,7 +707,8 @@ function render(dt) {
   ctx.putImageData(img, 0, 0);
   bloomX.putImageData(bloomImg, 0, 0);
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.32 + night * 0.22;
-  ctx.drawImage(bloomCv, -offx - 2, -offy - 2, fw * 4, fh * 4); ctx.globalAlpha = 0.18 + night * 0.12; ctx.drawImage(bloomCv, -offx - 8, -offy - 6, fw * 4 + 12, fh * 4 + 8); ctx.restore();
+  { const bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2;   // GRAFIK: Leuchten 0/1/2 Schichten
+    if (bl > 0) ctx.drawImage(bloomCv, -offx - 2, -offy - 2, fw * 4, fh * 4); ctx.globalAlpha = 0.18 + night * 0.12; if (bl > 1) ctx.drawImage(bloomCv, -offx - 8, -offy - 6, fw * 4 + 12, fh * 4 + 8); } ctx.restore();
   ctx.imageSmoothingEnabled = false;
   overlays(cx, cy); PR('put+bloom+ovl');
 }
@@ -707,7 +736,48 @@ function bubbleImg(kind) {
   else if (kind === 'wolke') { R(1, 0, 9, 10, '#d8d4cc'); R(0, 1, 11, 8, '#d8d4cc'); R(3, 3, 5, 3, '#4a4a58'); R(2, 4, 7, 2, '#4a4a58'); R(3, 7, 1, 2, '#50a0e0'); R(6, 7, 1, 2, '#50a0e0'); }
   return fbBub[kind] = c;
 }
+// ---------- GEBIET: Schilder am Nebelrand, Sternwarte, Nebel hebt sich ----------
+function signPos(a) { const [sx, sy] = toScreen(a.sign[0] * 16 + 8, a.sign[1] * 16 + 8, 0); return [sx, sy]; }
+function signAt(bx, by) { if (!window.GEBIET) return null; for (const a of GEBIET.AREAS) { if (GEBIET.has(a.id)) continue; const [sx, sy] = signPos(a); if (Math.abs(bx - sx) < Math.max(14, 24 / SCALE) && by > sy - 30 && by < sy + Math.max(4, 10 / SCALE)) return a; } return null; }
+function signText(x, y, s) {   // kleine Pixelschrift (Ziffern + Punkt) mit Schatten
+  const Fn = { '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001', '5': '111100111001111', '6': '111100111101111', '7': '111001010010010', '8': '111101111101111', '9': '111101111001111' };
+  let X = x; for (const ch of s) { if (ch === '.') { ctx.fillStyle = '#fff3c8'; ctx.fillRect(X, y + 4, 1, 1); X += 3; continue; } const f = Fn[ch]; if (f) for (let i = 0; i < 15; i++) if (f[i] === '1') { ctx.fillStyle = '#3a220c'; ctx.fillRect(X + i % 3 + 1, y + ((i / 3) | 0) + 1, 1, 1); ctx.fillStyle = '#fff3c8'; ctx.fillRect(X + i % 3, y + ((i / 3) | 0), 1, 1); } X += 4; }
+}
+function drawSigns(cx, cy) {
+  if (!window.GEBIET) return; const tk = SIM.clockT, night = F ? F.dark : 0;
+  // Sternwarte auf dem Hügel: Umriss über dem Nebel, nachts ein schwaches Licht in der Kuppel
+  { const h = GEBIET.AREAS.find(a => a.id === 'huegel'); if (h && !GEBIET.has('huegel')) { const [sx, sy] = toScreen(55 * 16, 3 * 16, 0), X = Math.round(sx - cx), Y = Math.round(sy - cy);
+    if (X > -40 && Y > -60 && X < VW + 40 && Y < VH + 20) { ctx.fillStyle = night > 0.4 ? '#1c2430' : '#4a5260'; ctx.fillRect(X - 9, Y - 16, 18, 16); for (let r = 0; r < 9; r++) { const w = Math.round(Math.sqrt(81 - r * r)); ctx.fillRect(X - w, Y - 16 - r, w * 2, 1); }
+      ctx.fillStyle = night > 0.4 ? '#141a22' : '#353c48'; ctx.fillRect(X + 1, Y - 24, 3, 9); ctx.fillRect(X + 3, Y - 27, 4, 3);
+      if (night > 0.3) { ctx.globalAlpha = 0.5 + 0.3 * Math.sin(tk * 1.7); ctx.fillStyle = '#9fd6ff'; ctx.fillRect(X - 2, Y - 21, 3, 3); ctx.globalAlpha = 1; } } } }
+  for (const a of GEBIET.AREAS) {
+    if (GEBIET.has(a.id)) continue; const [sx, sy] = signPos(a), X = Math.round(sx - cx), Y = Math.round(sy - cy);
+    if (X < -30 || Y < -40 || X > VW + 30 || Y > VH + 10) continue;
+    const bob = Math.round(Math.sin(tk * 2 + a.sign[0]) * 0.6), lk = (a.lock || 0) > ((SIM.S.flags && +SIM.S.flags.kapitel) || 1);
+    ctx.fillStyle = '#2a1a0e'; ctx.fillRect(X - 1, Y - 12, 3, 13);   // Pfosten
+    const s = lk ? '' : String(a.cost).replace(/\B(?=(\d{3})+(?!\d))/g, '.'), w = lk ? 16 : s.length * 4 + 13, by = Y - 23 + bob, x0 = X - (w >> 1);
+    ctx.fillStyle = '#1a0f07'; ctx.fillRect(x0 - 1, by - 1, w + 2, 12); ctx.fillStyle = lk ? '#5a5a66' : '#9a6a32'; ctx.fillRect(x0, by, w, 10); ctx.fillStyle = lk ? '#70707c' : '#b88442'; ctx.fillRect(x0, by, w, 2);
+    if (lk) { ctx.fillStyle = '#e8d8a0'; ctx.fillRect(X - 2, by + 4, 5, 4); ctx.fillRect(X - 1, by + 2, 1, 2); ctx.fillRect(X + 1, by + 2, 1, 2); ctx.fillRect(X - 1, by + 2, 3, 1); }
+    else { ctx.fillStyle = '#ffd24a'; ctx.fillRect(x0 + 2, by + 3, 3, 5); ctx.fillStyle = '#c89a20'; ctx.fillRect(x0 + 3, by + 4, 1, 3); signText(x0 + 7, by + 3, s); }
+  }
+}
+let LIFT = null;
+function liftTick(real) {
+  if (!LIFT) return; const L = LIFT; L.t += real; const k = L.t / L.dur, [x0, y0, x1, y1] = L.box, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, R = Math.hypot(x1 - mx, (y1 - my) * 2) || 1;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * FW4 + x, d = Math.hypot(x - mx, (y - my) * 2) / R, q = clamp((k * 1.6 - d * 0.6), 0, 1), e = q * q * (3 - 2 * q); LKM[i] = L.from[i] + (L.to[i] - L.from[i]) * e; }
+  if (L.t < L.dur * 0.6 && Math.random() < real * 14) { const a = L.a, tx = a.x0 + Math.random() * (a.x1 - a.x0 + 1), ty = a.y0 + Math.random() * (a.y1 - a.y0 + 1); vparts.push({ k: 'smoke', x: tx * 16, y: ty * 16, z: 4, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, vz: 14, t: 0, life: 3.5, r: 9, fog: 1 }); }
+  if (k >= 1) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) LKM[y * FW4 + x] = L.to[y * FW4 + x]; LIFT = null; }
+}
+// abgerundeter Ring um ein Grundstück (gleiche Form wie die Ausstrahlungs-Ringe beim Platzieren), direkt in den Lichtpuffer
+function rring(s0, c, a, thick, cx, cy) {
+  const dot = (vx, vy, al) => { vx = Math.round(vx); vy = Math.round(vy); if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) return; const o = vy * VW + vx; fR[o] = fR[o] * (1 - al) + c[0] * al; fG[o] = fG[o] * (1 - al) + c[1] * al; fB[o] = fB[o] * (1 - al) + c[2] * al; NOF[o] = 1; };
+  const R0 = s0.r * 16, x0 = s0.x * 16, y0 = s0.y * 16, x1 = (s0.x + s0.w) * 16, y1 = (s0.y + s0.h) * 16, pts = [];
+  const arc = (ax, ay, a0) => { for (let k = 0; k <= 12; k++) { const t = a0 + k / 12 * Math.PI / 2; pts.push([ax + Math.cos(t) * R0, ay + Math.sin(t) * R0]); } };
+  arc(x1, y1, 0); arc(x0, y1, Math.PI / 2); arc(x0, y0, Math.PI); arc(x1, y0, Math.PI * 1.5); pts.push(pts[0]);
+  for (let i = 0; i < pts.length - 1; i++) { const p = toScreen(pts[i][0], pts[i][1], 0), q = toScreen(pts[i + 1][0], pts[i + 1][1], 0), n = Math.max(1, Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])))); for (let k = 0; k < n; k++) { const X = p[0] + (q[0] - p[0]) * k / n - cx, Y = p[1] + (q[1] - p[1]) * k / n - cy; dot(X, Y, a); if (thick) dot(X, Y + 1, a * 0.8); } }
+}
 function overlays(cx, cy) {
+  drawSigns(cx, cy);
   const S = SIM.S, fid = SIM.followId, tk = SIM.clockT;
   for (const b of S.b) {
     const d = SIM.DB(b); if (d.land || d.flat) continue; const [sx, sy] = toScreen((b.x + d.w / 2) * 16, (b.y + d.h / 2) * 16); const X = Math.round(sx - cx), Y = Math.round(sy - cy);
@@ -741,6 +811,8 @@ function frame(ts) {
   const ts0 = performance.now();
   const real = Math.min(0.1, (ts - lastT) / 1000 || 0); lastT = ts;
   const S = SIM.S;
+  liftTick(real);   // GEBIET
+  litPoll(real);
   if (cineOn && performance.now() - cineT > 6000 && !(window.REGIE && REGIE.busy)) cineOn = false;   // Sicherung: Regie-Kamera ohne Regie hängt fest → Eingaben wieder frei
   if (cineOn) SIM.cineTick(real);
   { const t0 = performance.now(); if (!paused && !uiHold) { let dt = real * S.speed; inSim = true; try { while (dt > 0) { const d = Math.min(dt, 0.05); SIM.step(d); dt -= d; } } finally { inSim = false; } G._tick(real); } PROF.sim = (PROF.sim || 0) * 0.95 + (performance.now() - t0) * 0.05; }
@@ -829,13 +901,15 @@ function tap(cxp, cyp) {
     if (best.queue) return ui.arrivals ? ui.arrivals() : null;
     sel = best; if (ST) return ST.openFile(best); return ui.file && ui.file(G.person(best));
   }
+  { const sg = window.GEBIET && signAt(bx, by); if (sg && !GEBIET.has(sg.id)) { sel = null; ui.close && ui.close(); return GEBIET.offer(sg.id); } }   // GEBIET: Schild
   let bb = null, bD = -1e9; const ix = Math.round(bx), iy = Math.round(by);
   for (const s of inst) { if (!s.isB) continue; const sp = s.spr, x = ix - s.bx, y = iy - s.by; if (x < 0 || y < 0 || x >= sp.w || y >= sp.h) continue; const d = sp.dep[y * sp.w + x]; if (d > -1e8 && d + s.base > bD) { bD = d + s.base; bb = s.ref; } }
   const [tx, ty] = tileAt(cxp, cyp);
   if (!bb && tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const id = SIM.occ[ty * MW + tx]; if (id > 0) bb = SIM.bOf(id); }
   if (bb && G.BDEF[bb.t].flat && !(tx >= bb.x && ty >= bb.y && tx < bb.x + 1 && ty < bb.y + 1)) bb = null;
   if (bb) { sel = bb; if (ST && ST.tapBuilding(bb)) return; return ui.binfo(bb); }
-  if (tx >= 0 && ty >= 0 && tx < MW && ty < MH && !SIM.unlocked(tx, ty)) { sel = null; return ui.expand(); }
+  { const ga = window.GEBIET && signAt(bx, by) || (window.GEBIET && tx >= 0 && ty >= 0 && tx < MW && ty < MH && !SIM.unlocked(tx, ty) ? GEBIET.areaAt(tx, ty) : null); if (ga && !GEBIET.has(ga.id)) { sel = null; ui.close && ui.close(); return GEBIET.offer(ga.id); } }   // GEBIET: Nebel-Gebiet → Kaufkarte
+  if (tx >= 0 && ty >= 0 && tx < MW && ty < MH && !SIM.unlocked(tx, ty)) { if (tx >= 44 || ty >= 30 || tx === 0 || ty === 0) { sel = null; return ui.close && ui.close(); } sel = null; return ui.expand(); }
   sel = null; ui.close();
 }
 
@@ -867,6 +941,14 @@ function thumb(id) {
 
 // ---------- Anbindung an Logik und Menü ----------
 function fullBake() { buildInst(); bakeRegion(0, 0, W - 1, H - 1, true); bakeFogLights(); bakeLock(); bakeFogMachines(); }
+// Akte = sichtbarer Zustand: Stimmung mit konkretem Grund (PEOPLE.moodLine), „unterwegs“ statt Tätigkeit, solange jemand noch läuft
+{ const gp = window.G && G.person; if (gp && !gp._akte) { const w = function (id) { const d = gp.apply(this, arguments); if (!d) return d; try {
+  const p = id && typeof id === 'object' ? (id.ref || id) : SIM.personById(id), en = window.LANG === 'en';
+  if (p && p.stats && window.PEOPLE && PEOPLE.moodLine) { const sat = d.satis || [], pct = sat.length ? Math.round(sat.reduce((q, x) => q + x.pct, 0) / sat.length) : d.mood; d.moodText = PEOPLE.moodLine(p, pct); if (PEOPLE.moodKeyOf) { d.moodKey = PEOPLE.moodKeyOf(pct); d.mood = pct; } }   // Wort = angezeigte Zufriedenheit
+  // „gerade“ = was man sieht: wer draußen ist, schläft/kocht/arbeitet nicht drinnen
+  if (p && p.st !== 'in' && p.st !== 'away' && !(p.talkT > 0) && p.act && !p.queue) { const a = p.act, b = a.bid ? SIM.bOf(a.bid) : null, bd = b ? SIM.DB(b) : null, outdoorOk = a.see || a.aussen || ['weg', 'fest', 'bus', 'warten'].includes(a.type) || (bd && (bd.outdoor || bd.land || bd.flat)) || (a.type === 'freizeit' && a.sub === 'helfen');
+    if (!outdoorOk) { const home = b && b.id === p.home, nm = b ? SIM.bn(b) : ''; d.doing = d.gerade = p.st === 'walk' ? (home ? (en ? 'on the way home' : 'auf dem Heimweg') : nm ? (en ? 'on the way to ' : 'auf dem Weg: ') + nm : (en ? 'out for a walk' : 'ist unterwegs')) : (en ? 'standing outside' : 'steht draußen'); } }
+} catch (e) { /* egal */ } return d; }; w._akte = 1; G.person = w; } }
 const VIEW = window.VIEW = {
   boot(fresh) {
     ghost = null; tool = null; sel = null; vparts = [];
@@ -878,8 +960,15 @@ const VIEW = window.VIEW = {
     clampCam();
   },
   run() { requestAnimationFrame(frame); },
+  requal() { zoomLimits(); zf = clamp(zf || SCALE, zMin, ZMAX); applyZoom(); },   // GRAFIK: Stufe gewechselt → Zoom-Grenze neu
+  lift(a) {   // GEBIET: Gebiet gekauft → Nebel hebt sich (3,5 s), Gebiet neu backen
+    const from = LKM.slice(); bakeLock(); const to = LKM.slice(); LKM.set(from);
+    const b = tileBox(a.x0 - 1, a.y0 - 1, a.x1 + 1, a.y1 + 1), box = [Math.max(0, Math.floor(b[0] / 4) - 2), Math.max(0, Math.floor(b[1] / 4) - 2), Math.min(FW4 - 1, Math.ceil(b[2] / 4) + 2), Math.min(FH4 - 1, Math.ceil(b[3] / 4) + 2)];
+    LIFT = { a, from, to, box, t: 0, dur: 3.5 };
+    queueBake(b[0] - 40, b[1] - 80, b[2] + 40, b[3] + 20, [b[0] - 40, b[1] - 80, b[2] + 40, b[3] + 20]); bakeFogLights();
+  },
   changed(kind, o) {
-    if (kind === 'ring') { bakeLock(); return; }
+    if (kind === 'ring') { bakeLock(); { const R = SIM.RINGS[Math.min(2, SIM.S.ring)], b = tileBox(R.x - 1, R.y - 1, R.x + R.w, R.y + R.h); queueBake(b[0], b[1] - 60, b[2], b[3], [b[0], b[1] - 60, b[2], b[3]]); } return; }   // altes Tal neu backen (Schatten/Verdeckung, verteilt)
     if (inSim && kind !== 't' && o) { simCh.push(o); return; }   // aus der Simulation: gesammelt und verteilt nachbacken (flushDirty)
     if (kind === 't') { const b = tileBox(o.x - 1, o.y - 1, o.x + 1, o.y + 1); markDirty(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, true); return; }
     // Gebäude/Objekt geändert: altes und neues Bild + Schatten/Lichtbereich neu backen

@@ -69,7 +69,7 @@ const FEATURES = {
   accessory: ['walkman', 'schal', 'ohrringe', 'kette', 'perlenkette', 'halstuch', 'rucksack', 'nietenarmband', 'hosentraeger', 'uhr', 'anstecker'],
   color: ['rosa', 'mint', 'tuerkis', 'koralle', 'senf', 'creme', 'orange', 'weiss', 'rot', 'blau', 'himmel', 'gruen', 'gelb', 'lila', 'flieder', 'pink', 'schwarz', 'grau', 'weinrot', 'oliv', 'navy'],
 };
-const HAIR_F = ['dauerwelle', 'toupiert', 'pferdeschwanz', 'locken', 'bob', 'lang', 'dutt', 'seitenzopf', 'zoepfe', 'hochsteck', 'kurz', 'afro'], HAIR_M = ['vokuhila', 'seitenscheitel', 'kurz', 'popper', 'igel', 'locken', 'glatze', 'halbglatze', 'afro', 'lang', 'dauerwelle'];
+const HAIR_F = ['dauerwelle', 'toupiert', 'pferdeschwanz', 'locken', 'bob', 'lang', 'dutt', 'seitenzopf', 'zoepfe', 'hochsteck', 'kurz', 'afro'], HAIR_M = ['vokuhila', 'seitenscheitel', 'kurz', 'popper', 'igel', 'glatze', 'halbglatze', 'afro'];   // Locken/lang/Dauerwelle wirkten bei Männern weiblich
 const ALT = { iro_flach: 'iro', lang_glatt: 'lang', kurz_stufig: 'igel', zopf: 'zoepfe', aerobic_body: 'aerobic', poloshirt: 'polo', streifenshirt: 'ringel', bluse_schleife: 'bluse', pullunder: 'strickpulli', strickjacke: 'strickpulli', kittelschuerze: 'kleid', trainingsjacke: 'ringel', trainingsanzug: 'tshirt', netzshirt: 'tshirt', neonjacke: 'tshirt', arbeitsjacke: 'karohemd', latzhose: 'karohemd', schuerze: 'bluse', malerkittel: 'bluse', blazer_schulterpolster: 'bluse', pelzkragen: 'strickpulli', ledermantel: 'bandshirt', cyan: 'tuerkis', hellblau: 'himmel', gold: 'senf', braun: 'braun', beige: 'creme', neongelb: 'gelb', violett: 'lila' };
 // Teile-Liste: zuerst die der Grafik (PEOPLEART.parts), sonst die eigene
 function partList(slot) { const P = window.PEOPLEART && PEOPLEART.parts, v = P && P[slot === 'detail' ? 'faceDetail' : slot]; return Array.isArray(v) && v.length ? v : FEATURES[slot]; }
@@ -82,7 +82,7 @@ function lookDist(a, b) { const x = sig(a), y = sig(b); let n = 0; for (let i = 
 const ACCENT = { rosa: ['weiss', 'grau', 'navy', 'mint'], mint: ['weiss', 'koralle', 'navy', 'creme'], tuerkis: ['weiss', 'koralle', 'gelb', 'navy'], koralle: ['creme', 'tuerkis', 'weiss', 'navy'], senf: ['navy', 'weinrot', 'creme', 'oliv'], creme: ['weinrot', 'navy', 'oliv', 'koralle'], orange: ['navy', 'weiss', 'tuerkis', 'creme'], weiss: ['rot', 'blau', 'navy', 'gruen'], rot: ['weiss', 'navy', 'schwarz', 'creme'], blau: ['weiss', 'gelb', 'rot', 'creme'], himmel: ['weiss', 'navy', 'koralle', 'gelb'], gruen: ['weiss', 'gelb', 'creme', 'navy'], gelb: ['blau', 'navy', 'weiss', 'gruen'], lila: ['weiss', 'gelb', 'flieder', 'schwarz'], flieder: ['weiss', 'lila', 'grau', 'mint'], pink: ['schwarz', 'weiss', 'tuerkis', 'lila'], schwarz: ['weiss', 'rot', 'pink', 'grau'], grau: ['rot', 'weiss', 'navy', 'gelb'], weinrot: ['creme', 'grau', 'senf', 'navy'], oliv: ['creme', 'senf', 'orange', 'weiss'], navy: ['weiss', 'rot', 'senf', 'himmel'] };
 function makeLook(a, age, sex, arch) {
   const fem = sex === 'f', col = () => pick(FEATURES.color), ac = () => okPart('color', pick(a.colors)) || col();
-  const hp = a.hair.map(h => okPart('hair', h)).filter(Boolean), hs = hp.length && R() < 0.6 ? pick(hp) : pick((fem ? HAIR_F : HAIR_M).filter(h => partList('hair').includes(h)));
+  const hp = a.hair.map(h => okPart('hair', h)).filter(h => h && (fem ? HAIR_F : HAIR_M).includes(h)), hs = hp.length && R() < 0.6 ? pick(hp) : pick((fem ? HAIR_F : HAIR_M).filter(h => partList('hair').includes(h)));
   const hc = age > 60 ? pick(FEATURES.hairOld) : arch === 'gothic' && R() < 0.6 ? pick(['schwarz', 'schwarz', 'lila', 'blau']) : (arch === 'nachtschwaermer' || arch === 'kuenstler') && R() < 0.15 ? pick(FEATURES.hairWild) : age > 48 && R() < 0.4 ? 'grau' : pick(FEATURES.hairColor);
   let det = pick(FEATURES.detail); if ((fem || age < 20) && /schnauzer|vollbart|stoppeln/.test(det)) det = fem ? 'lachfalten' : 'sommersprossen'; if (age > 55 && !det && R() < 0.5) det = 'lachfalten';
   const tp = a.top.map(x => okPart('top', x)).filter(Boolean); let top = tp.length && R() < 0.7 ? pick(tp) : pick(fem ? ['tshirt', 'bluse', 'strickpulli', 'ringel', 'kleid', 'polo'] : ['tshirt', 'strickpulli', 'karohemd', 'polo', 'ringel', 'hemd_krawatte']);
@@ -141,7 +141,7 @@ function create(rec, others) {
   if (!p.interests) { const pool = a.interests.slice(); p.interests = []; const n = 3 + ((R() * 2) | 0); while (p.interests.length < n && pool.length) p.interests.push(pool.splice((R() * pool.length) | 0, 1)[0]); if (R() < 0.4) { const t = pick(['duester', 'musik', 'film', 'arcade', 'sport', 'natur', 'lesen', 'essen', 'trinken', 'autos', 'klatsch', 'basteln', 'tiere', 'kunst', 'kegeln', 'shopping', 'angeln']); if (!p.interests.includes(t)) p.interests.push(t); } }
   if (p.group === undefined) p.group = a.group && R() < 0.7 ? a.group : null;
   p.urge = p.urge || a.urge;
-  p.role = p.role || (p.age < 16 ? 'schueler' : p.age >= 65 || arch === 'rentner' ? 'rentner' : 'erwachsen');
+  p.role = p.role || roleFor(p.age);   // Regel: unter 18 Schule/Ausbildung, ab 63 Rente, sonst Erwerbsalter (Archetyp „rentner“ allein reicht nicht)
   p.inc = p.inc != null ? p.inc : a.rich ? 4 : p.role === 'erwachsen' ? 2 : 1;
   p.look = p.look || uniqueLook(makeLook(a, p.age, p.sex, arch), others, p.age);   // handgeschriebene Figuren werden nie verändert
   p.kochlust = p.kochlust != null ? p.kochlust : clamp(Math.round(p.stats.ordnung * 0.25 + p.stats.herz * 0.2 + (p.traits.includes('geizig') ? 2 : 0) + R() * 6 - (p.age < 20 ? 2 : 0)), 0, 10);
@@ -156,8 +156,18 @@ function create(rec, others) {
   p.act = { type: 'zuhause', bid: p.home, until: 0 };
   return init(p);
 }
+function roleFor(age) { return age < 18 ? 'schueler' : age >= 63 ? 'rentner' : 'erwachsen'; }
+// Regel-Reparatur (auch für alte Spielstände): Rolle passt zum Alter, Frisur zum Geschlecht, Kinder ohne Job/Auto. Hauptfiguren bleiben unangetastet.
+function repair(p) {
+  if (!p || p.main || p.key) return p;
+  const r = roleFor(p.age || 30); if (p.role !== r) p.role = r;
+  if (p.role === 'schueler') { if (p.job) { const b = SIM.bOf && SIM.bOf(p.job); if (b && b.staff > 0) b.staff--; p.job = 0; } p.auto = null; p.pacht = 0; }
+  const L = p.look; if (L && L.hair && L.hair.style) { const sx = p.sex || L.sex; if (sx === 'm' && !HAIR_M.includes(L.hair.style) && HAIR_F.includes(L.hair.style)) { L.hair.style = pick(HAIR_M); fitHair(L, p.age, 'm'); if (!HAIR_M.includes(L.hair.style)) { const ok = HAIR_M.filter(h => hairOk(h, p.age, 'm')); L.hair.style = ok.length ? pick(ok) : 'kurz'; } } if (sx === 'f' && !HAIR_F.includes(L.hair.style) && /glatze|halbglatze|igel/.test(L.hair.style)) { L.hair.style = pick(HAIR_F); fitHair(L, p.age, 'f'); } if (L.sex && p.sex && L.sex !== p.sex) L.sex = p.sex; p._lk = null; }
+  return p;
+}
 // Laufzeit-Felder (nach Erzeugen und nach dem Laden)
 function init(p) {
+  repair(p);
   const m = p.mod = { chrono: 0, late: 0, gossip: 1, fear: 0, report: 0, quiet: 1, habit: 0, romance: 1, eatOut: 0, see: 0, loyal: 0, calm: 0, help: 0 };
   for (const t of p.traits) { const X = TRAITS[t]; if (!X) continue; for (const k in X) { if (k === 'gossip' || k === 'quiet' || k === 'romance') m[k] *= X[k]; else if (typeof X[k] === 'number') m[k] += X[k]; else m[k] = X[k]; } }
   let wake = 6.5 + m.chrono + (5 - p.stats.fleiss) * 0.15;
@@ -314,6 +324,7 @@ function bestPlace(p, neu) {
   return best && best.sc > 1 ? best : null;
 }
 function choose(p) {
+  if (p.talkT > 0 && p.talkW) return;   // erst fertig plaudern, dann weiter (Partner bleibt sichtbar)
   const n = p.needs, s = p.stats, h = hour(), home = homeOf(p);
   if (!home) { p.act = { type: 'warten', until: now() + 6 }; return; }
   if (p.verletzt > 0) return go(p, home, { type: 'zuhause', sub: 'krank', dur: 12 });
@@ -431,7 +442,7 @@ function encounters() {
   for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
     const a = out[i], c = out[j]; if (a.talkT || c.talkT || Math.abs(a.x - c.x) + Math.abs(a.y - c.y) > 26) continue;
     const rel = relOf(a, c); let pr = 0.05 + (a.stats.gesellig + c.stats.gesellig) / 20 * 0.3; if (rel > 30) pr *= 2.2; if (rel < -30) pr *= 0.4; if (a.act.then && a.act.then.type === 'arbeit') pr *= 0.3;
-    if (R() < pr) { a.talkT = c.talkT = 3.2; a.talkW = c.id; c.talkW = a.id; talk(a, c, null); }
+    if (R() < pr && outside(a) && outside(c)) { a.talkT = c.talkT = 3.2; a.talkW = c.id; c.talkW = a.id; apart(a, c); talk(a, c, null); }
   }
 }
 
@@ -491,11 +502,57 @@ function tick() {
   }
   encounters();
 }
+// ---------- Stimmung mit Grund (für die Akte): statt „ganz okay“ etwas Konkretes, Persönliches ----------
+const MOODW = { de: { super: 'überglücklich', gut: 'zufrieden', ok: 'gemischte Gefühle', mies: 'bedrückt', schlimm: 'am Boden' }, en: { super: 'over the moon', gut: 'content', ok: 'mixed feelings', mies: 'down', schlimm: 'devastated' } };
+const moodKeyOf = pct => pct >= 90 ? 'super' : pct >= 70 ? 'gut' : pct >= 50 ? 'ok' : pct >= 30 ? 'mies' : 'schlimm';   // Wort passt zur angezeigten Zufriedenheit
+const MOODR = {
+  de: { talkGood: 'hat nett mit {n} geplaudert', talkBad: 'hat sich mit {n} gestritten', hilfe: '{n} hat geholfen', geholfen: 'hat {n} geholfen', garten: 'freut sich über den neuen Garten', auto: 'freut sich über das neue Auto',
+    goennen: 'hat sich etwas gegönnt', fest: 'denkt noch ans Fest', einzug: 'hat ein neues Zuhause', umzug: 'ist gerade umgezogen', job: 'hat Arbeit gefunden', pacht: 'führt jetzt einen eigenen Laden', ziel: 'hat ein Lebensziel erreicht',
+    einladung: 'wurde eingeladen', trost: 'hat sich Trost gesucht', ausverkauft: 'stand vor leeren Regalen', krank: 'war krank', jobweg: 'hat die Arbeit verloren', unfall: 'hatte einen Unfall', geruecht: 'hat Klatsch gehört von {n}',
+    w_unfall: 'hatte einen Unfall', w_streit: 'hatte Streit', w_geldnot: 'hat Geldsorgen', w_arbeitslos: 'sucht Arbeit', w_jobweg: 'hat die Arbeit verloren', w_hunger: 'findet nichts zu essen', w_keinladen: 'vermisst einen Laden im Ort', w_spuk: 'hatte nachts einen Schreck',
+    n_hunger: 'hat Hunger', n_schlaf: 'ist müde', n_kontakt: 'fühlt sich etwas einsam', n_spass: 'langweilt sich', n_ruhe: 'braucht Ruhe', calm: 'ein ruhiger Tag ohne Sorgen' },
+  en: { talkGood: 'had a nice chat with {n}', talkBad: 'quarrelled with {n}', hilfe: '{n} helped out', geholfen: 'helped {n}', garten: 'loves the new garden', auto: 'loves the new car',
+    goennen: 'treated themselves', fest: 'still thinks of the festival', einzug: 'has a new home', umzug: 'just moved', job: 'found work', pacht: 'now runs their own shop', ziel: 'reached a life goal',
+    einladung: 'got invited', trost: 'looked for comfort', ausverkauft: 'found empty shelves', krank: 'was ill', jobweg: 'lost their job', unfall: 'had an accident', geruecht: 'heard gossip from {n}',
+    w_unfall: 'had an accident', w_streit: 'had a quarrel', w_geldnot: 'is short of money', w_arbeitslos: 'is looking for work', w_jobweg: 'lost their job', w_hunger: 'can’t find food', w_keinladen: 'misses a shop in town', w_spuk: 'had a fright at night',
+    n_hunger: 'is hungry', n_schlaf: 'is tired', n_kontakt: 'feels a bit lonely', n_spass: 'is bored', n_ruhe: 'needs some quiet', calm: 'a calm day without worries' },
+};
+const GOODM = ['hilfe', 'geholfen', 'garten', 'auto', 'goennen', 'fest', 'einzug', 'job', 'pacht', 'ziel', 'einladung'], BADM = ['ausverkauft', 'krank', 'jobweg', 'unfall'];
+function moodLine(p, pct) {
+  const L = window.LANG === 'en' ? 'en' : 'de', R0 = MOODR[L], nm = id => { const o = id ? byId(id) : null; return o ? o.first : (L === 'en' ? 'someone' : 'jemandem'); };
+  const key = pct != null ? moodKeyOf(pct) : p.mood > 3.5 ? 'super' : p.mood > 0.3 ? 'gut' : p.mood > -3.2 ? 'ok' : p.mood > -5 ? 'mies' : 'schlimm', word = MOODW[L][key], good = pct != null ? pct >= 55 : p.mood > -1.5;
+  const fill = (k, w) => (R0[k] || '').split('{n}').join(nm(w));
+  let why = '';
+  const d0 = day(), recent = (p.mem || []).filter(m => d0 - m.d <= 1).slice().reverse();
+  if (good) {
+    const m = recent.find(m => GOODM.includes(m.k) || (m.k === 'gespraech' && ['herz', 'lachen', 'nett', 'verknallt'].includes(m.e)));
+    if (m) why = m.k === 'gespraech' ? fill('talkGood', m.w) : fill(m.k, m.w);
+  } else {
+    const w = (p.why || []).slice(-1)[0]; if (w && R0['w_' + w.k]) why = R0['w_' + w.k];
+    if (!why) { const m = recent.find(m => BADM.includes(m.k) || m.k === 'streit' || (m.k === 'gespraech' && ['genervt', 'streit'].includes(m.e))); if (m) why = (m.k === 'streit' || m.k === 'gespraech') ? fill('talkBad', m.w) : fill(m.k, m.w); }
+  }
+  if (!why) { const n = p.needs || {}, top = [['hunger', n.hunger, 70], ['schlaf', n.schlaf, 75], ['kontakt', n.kontakt, 75], ['spass', n.spass, 75], ['ruhe', n.ruhe, 75]].filter(x => x[1] > x[2]).sort((a, b) => b[1] - a[1])[0]; if (top) why = R0['n_' + top[0]]; }
+  if (!why && p.lastTalk && p.lastEmo && ['herz', 'lachen', 'nett'].includes(p.lastEmo) && good) why = fill('talkGood', p.lastTalk);
+  if (!why && !good) why = (p.stress || 0) > 40 ? (L === 'en' ? 'is under a lot of stress' : 'steht unter Druck') : (p.base || 0) < -2 ? (L === 'en' ? 'is going through a hard time' : 'hat gerade eine schwere Zeit') : (L === 'en' ? 'is brooding over something' : 'grübelt vor sich hin');
+  if (!why) why = R0.calm;
+  return word + ' – ' + why;
+}
+// ---------- Gespräche: Partner muss sichtbar daneben stehen ----------
+const outside = p => p && (p.st === 'walk' || p.st === 'out') && !p.loc && !p.queue;
+function apart(a, c) {   // nicht ineinander stehen: beim Plaudern ~10 px Abstand, einander zugewandt
+  let dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy); if (d >= 9) return; if (d < 0.5) { dx = 1; dy = -1; d = Math.SQRT2; }
+  const k = (10 - d) / 2 / d; a.x -= dx * k; a.y -= dy * k; c.x += dx * k; c.y += dy * k;
+}
+function talkOk(p, o) { return !!(o && o.talkW === p.id && o.talkT > 0 && outside(p) && outside(o) && Math.abs(p.x - o.x) + Math.abs(p.y - o.y) <= 28); }
+function endTalk(p, o) { p.talkT = 0; p.talkW = 0; if (o && o.talkW === p.id) { o.talkT = 0; o.talkW = 0; } }
 // ---------- Körper: jedes Bild ----------
 function move(dt) {
   const P = S().people, Q = S().queue;
   for (const p of P) {
-    if (p.talkT > 0) { p.talkT -= dt; if (p.talkT <= 0) { p.talkT = 0; p.talkW = 0; } p.moving = 0; continue; }
+    if (p.talkT > 0) {   // Gespräch auf der Straße: nur solange beide draußen und nah beieinander sind (was in der Akte steht, sieht man auch)
+      const o = p.talkW ? SIM.personById(p.talkW) : null;
+      if (!talkOk(p, o)) { endTalk(p, o); } else { p.talkT -= dt; if (p.talkT <= 0) endTalk(p, o); else { p.moving = 0; continue; } }
+    }
     if (p.st !== 'walk') { p.moving = 0; continue; }
     walk(p, dt); if (!p.path || !p.path.length) arrive(p);
   }
@@ -524,5 +581,5 @@ function lookNow(p) {
   p._lkK = key; return p._lk = o;
 }
 
-window.PEOPLE = { dayRng, hairOk, fitHair, TPH, TPD, TRAITS, GROUPS, URGES, ARCH, FEATURES, ANTEILE, VARIANTEN, STUFEN, create, init, family, bond, seedRelations, lookDist, tick, move, newDay, choose, go, start, leave, mem, hit, relief, buffer, stufe, rumor, bubble, lookNow, name, relOf, relAdd, friendsOf, shouldWork, inWin, talk, posTile };
+window.PEOPLE = { moodLine, moodKeyOf, talkOk, roleFor, repair, dayRng, hairOk, fitHair, TPH, TPD, TRAITS, GROUPS, URGES, ARCH, FEATURES, ANTEILE, VARIANTEN, STUFEN, create, init, family, bond, seedRelations, lookDist, tick, move, newDay, choose, go, start, leave, mem, hit, relief, buffer, stufe, rumor, bubble, lookNow, name, relOf, relAdd, friendsOf, shouldWork, inWin, talk, posTile };
 }

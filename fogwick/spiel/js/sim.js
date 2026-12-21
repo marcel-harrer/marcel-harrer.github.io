@@ -2,7 +2,8 @@
 // Personen-Engine: js/people.js · Story-Daten: js/story.js · Darstellung: js/render.js (meldet sich über window.VIEW an).
 {
 'use strict';
-const T = 16, MW = 44, MH = 30, SAVE = 'fogwick_v1', SAVE_OLD = 'misthollow85_v1', TPD = 144;
+const T = 16, MW = 64, MH = 44,   // GEBIET: Karte größer (altes Tal 44×30 links oben, Rest = Nebel-Gebiete, js/gebiet.js)
+  SAVE = 'fogwick_v1', SAVE_OLD = 'misthollow85_v1', TPD = 144;
 const SAVE_V = 2;                              // Versionsnummer des Speicherstands (migrate() hebt ältere Stände an)
 const ECO = 2.0;                               // Einnahmen-Faktor: etwa alle 1–2 Spieltage soll etwas Neues drin sein
 const DAY_SEC = 300;                           // 1 Spieltag = 5 Minuten bei 1×
@@ -189,7 +190,7 @@ const nm = id => t('s_b_' + id);
 const P = () => window.PEOPLE;
 
 function newState() {
-  return { v: SAVE_V, gold: 2200, ansehen: 10, herz: 40, stage: 0, rights: 0, day: 0, time: 0.27, tick: 0, speed: 1, ring: 0, b: [], people: [], queue: [], rumors: [], wishes: [], letters: [],
+  return { v: SAVE_V, gold: 10000, ansehen: 10, herz: 40, stage: 0, rights: 0, day: 0, time: 0.27, tick: 0, speed: 1, ring: 0, b: [], people: [], queue: [], rumors: [], wishes: [], letters: [],
     tax: { grund: 10, gewerbe: 15 }, ledger: { today: {}, yesterday: {}, month: {}, hist: [] }, story: { i: 0, done: {}, intro: {} }, stat: {}, flags: {}, cut: {}, goals: {}, nextId: 1,
     fame: 10, stars: 0, m: [], cam: null, ter: null, rainT: 0, wet: 0, nextRain: 500, krise: -9, fest: null, festN: 0, wilmaDay: -1, fresh: 1 };
 }
@@ -209,7 +210,7 @@ const season = () => calendar().season;
 
 // ---------- Karte ----------
 function inRing(x, y, r) { const q = RINGS[r]; return x >= q.x && y >= q.y && x < q.x + q.w && y < q.y + q.h; }
-const unlocked = (x, y) => inRing(x, y, S.ring);
+const unlocked = (x, y) => inRing(x, y, S.ring) || (window.GEBIET ? GEBIET.owned(x, y) : false);   // GEBIET: gekaufte Gebiete
 const ter = (x, y) => x < 0 || y < 0 || x >= MW || y >= MH ? 0 : terrain[y * MW + x];
 const isRoad = (x, y) => { const k = ter(x, y); return k === TER.STREET || k === TER.DIRT || k === TER.CROSS; };
 // Start-Dorf: Hauptstraße, Feldwege, alte Häuser
@@ -220,6 +221,7 @@ const CLEAR_B = [['rathaus', 20, 12], ['baeckerei', 17, 13], ['gemischt', 24, 13
   ['huette', 14, 13], ['huette', 15, 13], ['huette', 27, 13], ['huette', 29, 13], ['huette', 14, 17], ['huette', 16, 17], ['huette', 18, 17], ['wohnwagen', 20, 17], ['wohnwagen', 24, 17], ['wohnwagen', 26, 17],
   ['feld', 30, 8], ['feld', 31, 8], ['feld', 30, 9], ['feld', 31, 9]];
 function startTer(x, y) {
+  if ((x >= 44 || y >= 30) && window.GEBIET) { const g = GEBIET.ter(x, y); if (g != null) return g; }   // GEBIET: Straßen/See/Bach der neuen Gebiete
   if ((y === 15 && x >= 13) || (x === 22 && y >= 15)) return (x === 22 && y === 15) || (y === 15 && (x === 21 || x === 25)) ? TER.CROSS : TER.STREET;
   if (y === 18 && x >= 14 && x <= 32 && x !== 22) return TER.DIRT;
   if (x === 32 && y === 19) return TER.DIRT;   // Schotter nur noch unten als Hauszufahrten
@@ -233,7 +235,7 @@ function genMap() {
   const res = new Uint8Array(MW * MH);
   for (const [k, bx, by] of CLEAR_B) { const d = BDEF[k]; for (let j = -1; j <= d.h + 1; j++) for (let i = -1; i <= d.w; i++) { const X = bx + i, Y = by + j; if (X >= 0 && Y >= 0 && X < MW && Y < MH) res[Y * MW + X] = 1; } }
   let n = 0;
-  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+  for (let y = 0; y < 30; y++) for (let x = 0; x < 44; x++) {   // GEBIET: altes Tal wie bisher (gleicher Zufall → gleiche Bäume, gefällte Bäume bleiben gefällt)
     const rr = r(), k = r(); n++;
     if (terrain[y * MW + x] || res[y * MW + x]) continue;
     let near = false; for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) if (startTer(x + dx, y + dy)) near = true;
@@ -241,7 +243,9 @@ function genMap() {
     const p = !inRing(x, y, 2) ? 0.85 : !inRing(x, y, 1) ? 0.3 : !inRing(x, y, 0) ? 0.12 : (x <= 12 || x >= 31 || y <= 8 || y >= 20) ? 0.16 : 0.035;
     if (rr < p && !S.cut[n]) { const kind = k < 0.6 ? 'pine' : k < 0.7 ? 'dead' : k < 0.82 ? 'rock' : 'bush'; objs.push({ kind, x, y, v: (k * 97 | 0) & 3, block: true, n }); }
   }
+  if (window.GEBIET) GEBIET.gen(objs, startTer, S.cut);   // GEBIET: Natur der neuen Gebiete
   if (S.ter && S.ter.length === MW * MH) for (let i = 0; i < MW * MH; i++) terrain[i] = S.ter.charCodeAt(i) - 48;
+  else if (S.ter && S.ter.length === 44 * 30) for (let y = 0; y < 30; y++) for (let x = 0; x < 44; x++) terrain[y * MW + x] = S.ter.charCodeAt(y * 44 + x) - 48;   // GEBIET: alter Spielstand (44×30)
 }
 function saveTer() { let s = ''; for (let i = 0; i < MW * MH; i++) s += String.fromCharCode(48 + terrain[i]); S.ter = s; }
 function buildOcc() {
@@ -774,8 +778,8 @@ function rentUnmutDay() {
       stat('mieteAuszug'); } }
 }
 // Tagesabschluss: Mieten (Grundsteuer), Betriebe (Stadtbetrieb-Ertrag oder Pacht), Unterhalt
-function bookDay() {
-  let rent = 0, biz = 0, pacht = 0, up = 0, roads = 0;
+function bookDay(f) {   // f = Anteil des Tages: gebucht wird 6× am Tag (alle 4 Spielstunden), damit Geld laufend hereinkommt
+  f = f || 1; let rent = 0, biz = 0, pacht = 0, up = 0, roads = 0;
   for (const b of S.b) {
     const d = DB(b);
     if (d.miete) rent += rentHouse(b) * clamp(landValue(b.x, b.y) / 70, 0.6, 1.5) * taxG();
@@ -785,12 +789,11 @@ function bookDay() {
       else { const base = d.exp ? (d.werbe ? 0.5 : 0.4) : 1; const g = d.gewinn / MONTH_DAYS * base * L * (b.brach ? 0 : 1) * (b.absatz != null ? b.absatz : 1) * taxW(); biz += g; b.earned += g; if (d.lease) up += d.gewinn * 0.12 / MONTH_DAYS; }
     }
     if (d.up && !b.closed) up += d.up / MONTH_DAYS;
-    b.custY = b.cust; b.cust = 0;
   }
   for (let i = 0; i < MW * MH; i++) if (terrain[i] === TER.STREET || terrain[i] === TER.CROSS) roads++;
   up += roads * 0.12;
-  rent *= ECO; biz *= ECO; pacht *= ECO;
-  S.gold += rent + biz + pacht - up; led('s_l_grund', rent); led('s_l_betrieb', biz); if (pacht) led('s_l_pacht', pacht); led('s_l_unterhalt', -up);
+  rent *= ECO * f; biz *= ECO * f; pacht *= ECO * f; up *= f;
+  S.gold += rent + biz + pacht - up; const DB2 = S.dayBk || (S.dayBk = { rent: 0, biz: 0, up: 0 }); DB2.rent += rent; DB2.biz += biz + pacht; DB2.up += up; led('s_l_grund', rent); led('s_l_betrieb', biz); if (pacht) led('s_l_pacht', pacht); led('s_l_unterhalt', -up);
   return { rent, biz: biz + pacht, up };
 }
 function endMonth(early) {   // early = Zwischenbilanz in Kapitel 1 (ohne Landesförderung)
@@ -936,8 +939,8 @@ function queueDay() {
   // Wer nicht zur Politik passt oder sehr lange wartet, zieht still weiter (nie Hauptfiguren, nie im Tutorial)
   if (!(window.STORY && !S.story.done.zuzug)) for (const q of S.queue.filter(x => !x.ok && !x.members.some(p => p.main))) { const old = S.day - q.since, z = pol(); if ((z.mode === 'regeln' && !polMatch(q) && old >= 2) || old >= 8) { rejectImmigrant(q.id, true); stat('movedOn'); } }
   // Neue kommen nur, wenn Wohnraum frei ist – plus eine kleine Warteliste (ca. 10 % der Einwohner, mindestens 3 Gruppen)
-  if (S.story && S.story.done.zuzug && !freeUnits().length && S.queue.length >= Math.max(3, Math.ceil(S.people.length * 0.1))) return;
-  if (S.queue.length >= QMAX || S.day < 1 || (window.STORY && !S.story.done.sicherheit)) return;   // erst Bauen üben, dann kommen die ersten Leute
+  if (S.story && (S.story.done.zuzug || S.flags.free) && !freeUnits().length && S.queue.length >= Math.max(3, Math.ceil(S.people.length * 0.1))) return;
+  if (S.queue.length >= QMAX || S.day < 1 || (window.STORY && !S.flags.free && !S.story.done.sicherheit)) return;   // Freies Spiel: Zuzug ohne Story-Freischaltung   // erst Bauen üben, dann kommen die ersten Leute
   const pr = clamp(0.5 + S.ansehen / 220 + (S.herz - 50) / 110 - (S.tax.grund - 10) * 0.03 + (S.stage === 0 ? 0.15 : 0), 0.12, 0.95);   // im Dorf kommen etwas eher Leute
   if (S.queue.filter(q => !q.ok).length < 6) newApplicant();
   if (S.ansehen > 60 || R() < pr * 0.6) newApplicant();
@@ -982,9 +985,9 @@ function arrivalStats(f) {
 function settle(q, quiet) {
   const n = q.members.length, b = bestHome(q); if (b) return acceptImmigrant(q.id, b.id, quiet);
   // 2) irgendeine freie Wohnung, in die der ganze Haushalt passt (der Spieler hat zugesagt – Wunsch/Miete drücken dann nur die Stimmung)
-  const one = S.b.filter(x => roomFor(x, q.members)).sort((x, y) => (unitCap(x) - n) - (unitCap(y) - n) || wohnwert(y) - wohnwert(x))[0]; if (one) return doMoveIn(q, one, false, quiet);
+  const one = S.b.filter(x => roomFor(x, q.members) && (!DB(x).zg || wantsHome(q.members, x))).sort((x, y) => (unitCap(x) - n) - (unitCap(y) - n) || wohnwert(y) - wohnwert(x))[0]; if (one) return doMoveIn(q, one, false, quiet);
   // 3) Notlösung: auf mehrere freie Wohnungen nahe beieinander aufteilen; in jeder wohnt mindestens ein Erwachsener
-  const free = freeUnits(); if (!free.length) return false;
+  const free = freeUnits().filter(f => !DB(f.b).zg || wantsHome(q.members, f.b)); if (!free.length) return false;   // Zielgruppen-Häuser (Studenten/Senioren) nur für die passende Gruppe
   const first = free[0].b, order = free.slice().sort((x, y) => (Math.abs(x.b.x - first.x) + Math.abs(x.b.y - first.y)) - (Math.abs(y.b.x - first.x) + Math.abs(y.b.y - first.y)));
   const adults = q.members.filter(p => p.role !== 'schueler'), kids = q.members.filter(p => p.role === 'schueler'), parts = [];
   for (const f of order) { if (!adults.length) break; let room = f.cap; const part = [adults.shift()]; room--; while (room > 0 && kids.length) { part.push(kids.shift()); room--; } while (room > 0 && adults.length > (kids.length ? 1 : 0)) { part.push(adults.shift()); room--; } parts.push([f.b, part]); if (!kids.length && !adults.length) break; }
@@ -1120,8 +1123,8 @@ function startFest() {
 // ---------- Tag & Wetter ----------
 function newDay() {
   S.day++; SIMAPI.pairDay = {}; S.ledger.yesterday = S.ledger.today; S.ledger.today = {};
-  hire(); leaseDay(); ecoDay(); const bk = bookDay();
-  for (const p of S.people) P().newDay(p, S.day);
+  hire(); leaseDay(); ecoDay(); const bk = S.dayBk || { rent: 0, biz: 0, up: 0 }; S.lastBk = bk; S.dayBk = { rent: 0, biz: 0, up: 0 }; for (const b of S.b) { b.custY = b.cust; b.cust = 0; }
+  dayQ = S.people.slice(); dayN = S.day;   // Personen-Tageswechsel in Scheiben (Leistung): je Schritt höchstens 8 Personen
   let ap = 0; for (const b of S.b) ap += DB(b).appeal || 0;
   fame(Math.min(3, ap * 0.04) + (S.herz > 60 ? 2 : S.herz > 50 ? 1 : S.herz < 30 ? -1 : 0) + (S.tax.gewerbe < 12 ? 0.5 : 0) - (S.tax.grund > 18 ? 1 : 0));
   if (S.festGlow > 0) S.festGlow--;
@@ -1130,7 +1133,7 @@ function newDay() {
   S.rumors = S.rumors.filter(r => S.tick - r.born < 7 * TPD);
   const pr = S.people.filter(p => p.stress > 60 && !p.warned); if (pr.length && window.STORY) { const p = pr[0]; p.warned = S.day; STORY.onPressure(p); }
   for (const p of S.people) if (p.warned && p.stress < 40) p.warned = 0;
-  window.SND && SND.play('geld'); toast(t('s_dawn', { d: calendar().short, r: Math.round(bk.rent + bk.biz), u: Math.round(bk.up) })); emit('event', { type: 'day', day: S.day }); save();
+  window.SND && SND.play('geld'); toast(t('s_dawn', { d: calendar().short, r: Math.round(bk.rent + bk.biz), u: Math.round(bk.up) })); emit('event', { type: 'day', day: S.day }); saveSoon();
 }
 function weather(dt) {
   if (S.rainT > 0) { S.rainT -= dt; S.wet = Math.min(1, S.wet + dt / 12); if (S.rainT <= 0) S.nextRain = 500 + R() * 700; }
@@ -1172,6 +1175,8 @@ function step(dt) {
   clockT += dt;
   if (dlgOpen) { updParts(dt); return; }
   const prev = S.time; S.time += dt / DAY_SEC; S.fresh = 0;
+  { const sl = Math.floor(((S.time - 0.25 + 1) % 1) * 6); if (S.slice != null && sl !== S.slice) bookDay(1 / 6); S.slice = sl; }
+  if (dayQ.length) { for (let k = 0; k < 8 && dayQ.length; k++) { const p = dayQ.shift(); if (S.people.includes(p)) P().newDay(p, dayN); } }
   if (prev < 0.25 && S.time >= 0.25) newDay();
   if (S.time >= 1) S.time -= 1;
   const tk = Math.floor(S.time * TPD); let guard = 0;
@@ -1297,15 +1302,18 @@ function buildingInfo(b) {
   if (o.lines.length > 5) o.lines = o.lines.filter(l => !(o.fans.length || o.gegner.length) || l.indexOf(t('s_bi_fans', { f: o.fans.join(', ') }).slice(0, 6)) !== 0 && l.indexOf(t('s_bi_gegner', { f: '' }).slice(0, 6)) !== 0);
   o.actions = [];
   if (BDEF[b.t].lvs) { const n = nextLv(b), max = BDEF[b.t].lvs.length; o.lv = b.lv || 1; o.lvMax = max; o.name = bn(b) + ' · ' + t('s_up_stufe2', { n: o.lv, m: max });
-    if (n && !b.closed) { const who = upOwner(b), nx = t('s_b_' + b.t + '_' + (o.lv + 1)); if (who === 'stadt') { o.actions.push({ id: 'up', label: t('s_up_btn', { b: nx, g: upC(n) }), fn: () => upgrade(b) }); if (n.jobs > (d.jobs || 0)) { const frei = S.people.filter(p => p.role === 'erwachsen' && !p.job).length, fehlt = n.jobs - st.length; if (fehlt > frei) o.lines.push(t('s_up_personal', { n: n.jobs, f: frei })); } } else o.lines.push(t(b.antrag ? 's_up_antragDa' : who === 'paechter' ? 's_up_selbstP' : 's_up_selbst', { b: nx })); } }
+    if (n && !b.closed) { const who = upOwner(b), nx = t('s_b_' + b.t + '_' + (o.lv + 1)); if (who === 'stadt') { o.actions.push({ id: 'up', cost: upC(n), label: t('s_up_btn', { b: nx, g: upC(n) }), fn: () => upgrade(b) }); if (n.jobs > (d.jobs || 0)) { const frei = S.people.filter(p => p.role === 'erwachsen' && !p.job).length, fehlt = n.jobs - st.length; if (fehlt > frei) o.lines.push(t('s_up_personal', { n: n.jobs, f: frei })); } } else o.lines.push(t(b.antrag ? 's_up_antragDa' : who === 'paechter' ? 's_up_selbstP' : 's_up_selbst', { b: nx })); } }
   if (b.garden && b.garden.length) o.lines.push(t('s_ga_line', { l: b.garden.map(k => t('s_ga_' + k)).join(', ') }));
-  if (b.closed) o.actions.push({ id: 'reno', label: o.reno ? t('s_btnReno', { g: o.reno }) : t('s_btnRenoFree'), fn: () => renovate(b) });
+  if (b.closed) o.actions.push({ id: 'reno', cost: o.reno || 0, label: o.reno ? t('s_btnReno', { g: o.reno }) : t('s_btnRenoFree'), fn: () => renovate(b) });
   if (d.lease && !b.closed) { if (b.betrieb !== 'stadt') o.actions.push({ id: 'stadt', label: t('s_btnStadt'), fn: () => setBetrieb(b, 'stadt') }); if (b.betrieb === 'stadt') o.actions.push({ id: 'pacht', label: t('s_btnPacht'), fn: () => setBetrieb(b, 'pacht') }); }
   if (d.cap && d.miete && (S.flags.mieteOk || S.flags.free || (S.story && S.story.done.zuzug) || !window.STORY)) { o.rent = { lv: rentLv(b), unmut: +rentUnmut(b).toFixed(2), opts: RENT.map((f, i) => ({ lv: i, label: t('s_rent' + i), g: Math.round(d.miete * f), hint: t('s_rentH' + i) })), set: i => setRent(b, RENT[i]) }; }
   return o;
 }
 
 // ---------- Speichern ----------
+// Leistung: Auto-Speichern im Leerlauf (requestIdleCallback), alle 60 s und beim Tageswechsel
+let saveP = 0; const saveSoon = () => { if (saveP) return; saveP = 1; const go = () => { saveP = 0; save(); }; if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2000 }); else setTimeout(go, 0); };
+let dayQ = [], dayN = 0;
 function save() {
   try {
     saveTer(); const c = V() ? V().camSave() : null;
@@ -1350,7 +1358,7 @@ function migrateLots() {
 function toast(s, minor) { window.ui && ui.toast && ui.toast(s, minor); }
 function banner(s, col) { window.ui && ui.banner && ui.banner(s, col); }
 function boot(state, fresh) {
-  S = state; bus = null; busQ.length = 0; busWait = 0; rotG = 0; vans = []; lieferQ = []; cars = {}; carList = []; parts = []; bubbles = []; wilma = null; pIdx = {}; followId = 0; dlgOpen = 0;
+  S = state; dayQ = []; bus = null; busQ.length = 0; busWait = 0; rotG = 0; vans = []; lieferQ = []; cars = {}; carList = []; parts = []; bubbles = []; wilma = null; pIdx = {}; followId = 0; dlgOpen = 0;
   genMap(); saveTer();
   if (fresh || !S.b.length) populate(); else { if (S.old1) migrateLots(); buildOcc(); for (const p of S.people) { P().init(p); if (p.st === 'walk') { p.st = 'out'; p.act = { type: 'warten', until: 0 }; } } for (const q of S.queue) for (const m of q.members) P().init(m); for (const q of S.queue) if (q.members.some(m => m.bus)) busQ.push(q.id); for (const b of S.b) b.inside = b.inside.filter(id => { const p = personById(id); return p && p.loc === b.id; }); }
   S.tickOfDay = Math.floor(S.time * TPD); hire();
@@ -1359,11 +1367,12 @@ function boot(state, fresh) {
   window.STORY && STORY.boot(fresh);
 }
 const SIMAPI = window.SIM = {
+  buyLand(c) { S.gold -= c; led('s_l_land', -c); stat('expand'); fame(5); occVer++; pathCache.clear(); pcache.k = ''; seeC = null; fxVer = -1; save(); },   // GEBIET: Gebiet gekauft
   T, MW, MH, RINGS, TER, BDEF, TPD, DAY_SEC, pairDay: {}, talkN: 0, MTYPE: {}, HTYPE: {}, CAVE: null,
   get S() { return S; }, get terrain() { return terrain; }, get objs() { return objs; }, get occ() { return occ; }, get occVer() { return occVer; },
   get heroes() { return []; }, get shots() { return []; }, get parts() { return parts; }, get clockT() { return clockT; }, get bubbles() { return bubbles; }, get wilma() { return wilma; }, get followId() { return followId; },
   get fogK() { return clamp(1.45 - S.herz / 100 * 1.25, 0.2, 1.4); }, set side(v) { SIDE = v; pathCache.clear(); },
-  unlocked, ter, isRoad, canPlace, canPaint, paint, lageInfo, lageMap, lageSources, lageOf, AUS, AUK, AURA, GW, GRP, homeGroup, grpFeel, auPhrase, doorOf, DB, PD, get rot() { return rotG; }, setRot(r) { rotG = r ? 1 : 0; return rotG; }, bestRot, rotOf, bOf, addP, sfx, dayLight, step, save, whyNot, clampGhost, cineTick, ghostWish, unitMask, upgrade, upgradePlan, relocEnd() { }, get relocating() { return 0; }, DB, bn, nextLv, schoolFor, gruendChoices, get vans() { return vans; }, get bus() { return bus; }, roadPlan, buildRoad, endMonth, get cars() { return carList; }, tpSign, litLevel, antragChoices, levelUp, coverOf, coverCount, reqLock, wohnSit, nm, isOpen, shiftOf, workDay, personById, bubble, seeSpot, standSpot, pathFor, findPath, sell, joinEvent, busStop, moodBase, note, season, calendar, followPos, emit, rentOf, perf, groupsOf,
+  unlocked, ter, isRoad, canPlace, canPaint, paint, lageInfo, lageMap, lageSources, lageOf, AUS, AUK, AURA, GW, GRP, homeGroup, grpFeel, auPhrase, doorOf, DB, PD, get rot() { return rotG; }, setRot(r) { rotG = r ? 1 : 0; return rotG; }, bestRot, rotOf, bOf, addP, sfx, dayLight, step, save, whyNot, clampGhost, cineTick, ghostWish, unitMask, upgrade, upgradePlan, relocEnd() { }, get relocating() { return 0; }, DB, bn, nextLv, schoolFor, gruendChoices, get vans() { return vans; }, get bus() { return bus; }, dayRate() { const L = S.lastBk, D = S.dayBk; if (L && L.rent + L.biz + L.up > 0) return Math.round(L.rent + L.biz - L.up); if (!D) return 0; const n = Math.max(1, (S.slice || 0) + 1); return Math.round((D.rent + D.biz - D.up) * 6 / n); }, roadPlan, buildRoad, endMonth, get cars() { return carList; }, tpSign, litLevel, antragChoices, levelUp, coverOf, coverCount, reqLock, wohnSit, nm, isOpen, shiftOf, workDay, personById, bubble, seeSpot, standSpot, pathFor, findPath, sell, joinEvent, busStop, moodBase, note, season, calendar, followPos, emit, rentOf, perf, groupsOf,
   audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { } },
 };
 window.G = {
@@ -1381,7 +1390,7 @@ window.G = {
   setTime(x) { S.time = x; S.tickOfDay = Math.floor(x * TPD); },
   set dialogOpen(v) { dlgOpen = v ? 1 : 0; }, get dialogOpen() { return !!dlgOpen; },
   debug: { carDay, gruendDay, ketteDay, antragDay, gardenDay, newDay, newApplicant, accident, hire, ecoDay, endMonth, stat, fame, spawnWilma, leaseDay, moveDay, perf },
-  _tick(real) { saveT += real; if (saveT > 20) { saveT = 0; save(); } },
+  _tick(real) { saveT += real; if (saveT > 60) { saveT = 0; saveSoon(); } },
 };
 G.start = () => {
   if (G.started) return; G.started = 1;

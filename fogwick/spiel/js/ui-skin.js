@@ -63,7 +63,7 @@ body button:focus-visible{outline:2px solid #d9951e}
 #top>.pill,#top>#speed,#khud>#kpop,#khud>#kherz,#khud>#kstage{display:none!important}
 #hband{display:flex;align-items:center;height:42px;padding:0 8px;gap:5px;flex:0 1 auto;min-width:0;min-height:0;border-radius:12px;border:3px solid var(--wood);background:var(--pap);box-shadow:0 0 0 2px var(--woodD),inset 0 2px 0 var(--papL),inset 0 -3px 0 var(--papD),0 4px 0 2px rgba(45,22,6,.45)}
 #hband:active{transform:translateY(2px)}
-#hband .seg{display:flex;align-items:center;gap:4px;white-space:nowrap}#hband .seg b{font-weight:400;font-size:20px;line-height:1;color:var(--ink)}#hband .seg.gold b{color:#7a4a10}
+#hband .seg{display:flex;align-items:center;gap:4px;white-space:nowrap}#hband .seg b{font-weight:400;font-size:20px;line-height:1;color:var(--ink)}#hband .seg.gold b{color:#7a4a10}@media (orientation:landscape) and (max-height:520px){html body.ksheet #toasts{display:none!important}}#hrate{font-size:12px;line-height:1;margin-left:2px;align-self:flex-end;padding-bottom:1px}#hrate.p{color:#2f7a2a}#hrate.m{color:#c0392b}
 #hband .sep{width:2px;height:20px;flex:none;background:var(--papD);box-shadow:1px 0 0 var(--papL)}
 #hband .hbar{display:block;width:40px;height:12px;position:relative;background:#e7d3a8;border:2px solid var(--woodD);border-radius:3px}#hband .hbar i{position:absolute;left:1px;top:1px;bottom:1px;background:linear-gradient(#ff8a9a,#e8485a);border-radius:1px}
 #htempo{margin-left:auto;width:48px;height:48px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;gap:3px;flex:none;border:3px solid var(--wood);background:var(--pap);box-shadow:0 0 0 2px var(--woodD),inset 0 2px 0 var(--papL),inset 0 -3px 0 var(--papD),0 4px 0 2px rgba(45,22,6,.45);position:relative}
@@ -163,9 +163,9 @@ body #sfb-panel{background:linear-gradient(var(--pap),#f1dcab)!important;border:
 html body.ksheet #toasts .toast:nth-child(n+2),html body:has(#sfb-panel) #toasts .toast:nth-child(n+2){display:none}
 @media (orientation:landscape) and (max-height:480px){#sheet .ktax p,#sheet p.sm{margin:1px 0}#sheet input[type=range]{height:26px}}
 /* Meldungen bei offenem Fenster: nur eine, klein, unter dem Band (hoch) bzw. rechts neben dem Band (quer) */
-html body.ksheet #toasts,html body:has(#sfb-panel) #toasts{top:calc(env(safe-area-inset-top) + 104px)!important;z-index:95!important;left:auto!important;right:calc(env(safe-area-inset-right) + 8px)!important;transform:none!important;width:auto!important;max-width:50vw!important;align-items:flex-end!important}
+html body.ksheet #toasts,html body:has(#sfb-panel) #toasts{top:var(--ktop,calc(env(safe-area-inset-top) + 104px))!important;z-index:95!important;left:auto!important;right:calc(env(safe-area-inset-right) + 8px)!important;transform:none!important;width:auto!important;max-width:50vw!important;align-items:flex-end!important}
 html body.ksheet .toast,html body:has(#sfb-panel) .toast{font-size:14px!important;padding:1px 8px!important;max-width:92vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media (orientation:landscape){html body.ksheet #toasts,html body:has(#sfb-panel) #toasts{top:calc(env(safe-area-inset-top) + 14px)!important;left:auto!important;right:calc(env(safe-area-inset-right) + 70px)!important;transform:none!important;width:auto!important;max-width:calc(100vw - 520px)!important;align-items:flex-end!important}}
+@media (orientation:landscape){html body.ksheet #toasts,html body:has(#sfb-panel) #toasts{top:var(--ktop,calc(env(safe-area-inset-top) + 104px))!important;left:auto!important;right:calc(env(safe-area-inset-right) + 70px)!important;transform:none!important;width:auto!important;max-width:calc(100vw - 520px)!important;align-items:flex-end!important}}
 /* Tafel-Kopf: Platz für den runden ×-Knopf */
 #sheet .who{padding-right:52px}#sheet .kbw .who p,#sheet .who p{overflow-wrap:anywhere}
 /* Platzieren: untere Knöpfe weg, Leiste darf umbrechen */
@@ -205,10 +205,10 @@ let band, tempo, info;
 function build() {
   const top = $('top'); if (!top || $('hband')) return;
   band = document.createElement('button'); band.id = 'hband';
-  band.innerHTML = '<span class="seg gold">' + img('coin') + '<b id="hgold">0</b></span><i class="sep"></i><span class="seg">' + img('star') + '<b id="hfame">0</b></span><i class="sep"></i><span class="seg">' + '<img class="pxi" id="hsun" alt="" style="width:22px;height:22px">' + '<b id="hday"></b></span><i class="sep"></i><span class="seg">' + img('person') + '<b id="hpop">0</b></span><i class="sep"></i><span class="seg">' + img('heart') + '<span class="hbar"><i id="hherz"></i></span></span>';
+  band.innerHTML = '<span class="seg gold" id="hgseg">' + img('coin') + '<b id="hgold">0</b><small id="hrate"></small></span><i class="sep"></i><span class="seg">' + img('star') + '<b id="hfame">0</b></span><i class="sep"></i><span class="seg">' + '<img class="pxi" id="hsun" alt="" style="width:22px;height:22px">' + '<b id="hday"></b></span><i class="sep"></i><span class="seg">' + img('person') + '<b id="hpop">0</b></span><i class="sep"></i><span class="seg">' + img('heart') + '<span class="hbar"><i id="hherz"></i></span></span>';
   tempo = document.createElement('button'); tempo.id = 'htempo'; tempo.innerHTML = '<img class="pxi" id="htico" alt=""><b id="htx">1×</b>';
   top.insertBefore(band, top.firstChild); top.appendChild(tempo);
-  band.onclick = () => (info ? closeInfo() : openInfo());
+  band.onclick = e => { if (e.target.closest('#hgseg')) { closeInfo(); try { ui.geld(); } catch (er) { /* egal */ } return; } info ? closeInfo() : openInfo(); };   // Münzen antippen = Kasse mit Tagesübersicht
   // Tempo: Tippen = 1× → 2× → 3× → 1×, lang drücken = Pause an/aus
   let pt = 0, long = false;
   const G = () => window.G;
@@ -231,7 +231,8 @@ let sig = '';
 function upd() {
   const G = window.G, S = G && G.S; if (!S || !band) return;
   const c = G.calendar(), night = isNight(), sp = G.paused ? 0 : S.speed || 1;
-    const s = [Math.round(S.gold), G.ansehen, c.narrow || c.short, S.people.length, G.herz, night, sp, lang()].join('|'); if (s === sig) { fillInfo(); wip(); return; } sig = s;
+    { const rt = window.SIM && SIM.dayRate ? SIM.dayRate() : 0, r = $('hrate'); if (r) { const tx = (rt >= 0 ? '+' : '−') + Math.abs(rt) + (lang() === 'en' ? '/day' : '/Tag'); if (r.textContent !== tx) { r.textContent = tx; r.className = rt >= 0 ? 'p' : 'm'; } } }
+  const s = [Math.round(S.gold), G.ansehen, c.narrow || c.short, S.people.length, G.herz, night, sp, lang()].join('|'); if (s === sig) { fillInfo(); wip(); return; } sig = s;
   $('hgold').textContent = fmt(S.gold); $('hfame').textContent = fmt(G.ansehen); $('hday').textContent = innerWidth < 420 ? (c.narrow || c.short) : c.short; $('hpop').textContent = S.people.length; $('hherz').style.width = Math.max(4, Math.min(100, G.herz)) * 0.94 + '%';
   $('hsun').src = iconUrl(night ? 'moon' : 'sun').url;
   const ti = $('htico'), o = iconUrl(sp ? 'play' : 'pause'); ti.src = o.url; ti.style.width = o.w * 2 + 'px'; ti.style.height = o.h * 2 + 'px'; $('htx').textContent = sp ? sp + '×' : ''; $('htx').hidden = !sp;

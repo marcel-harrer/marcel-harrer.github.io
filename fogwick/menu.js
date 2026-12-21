@@ -66,6 +66,8 @@ const ICO = {
   cont: ['...........', '..cc.......', '..cccc.....', '..cccccc...', '..cccccccc.', '..ccccccccc', '..cccccccc.', '..cccccc...', '..cccc.....', '..cc.......', '...........'],
   gear: ['....ccc....', '.c..ccc..c.', '.ccccccccc.', '..ccc.ccc..', 'ccc.....ccc', 'ccc.....ccc', 'ccc.....ccc', '..ccc.ccc..', '.ccccccccc.', '.c..ccc..c.', '....ccc....'],
   heart: ['...........', '.ppp...ppp.', 'ppppp.ppppp', 'ppppppppppp', 'ppppppppppp', '.ppppppppp.', '..ppppppp..', '...ppppp...', '....ppp....', '.....p.....', '...........'],
+  note: ['.....cccc..', '.....c..cc.', '.....c...c.', '.....c.....', '.....c.....', '.....c.....', '..cccc.....', '.ccccc.....', '.cccc......', '..cc.......', '...........'],
+  spk: ['.....c.....', '....cc..c..', '...ccc...c.', 'ccccc..c.c.', 'ccccc...c.c', 'ccccc...c.c', 'ccccc..c.c.', '...ccc...c.', '....cc..c..', '.....c.....', '...........'],
   fs: ['cccc...cccc', 'cccc...cccc', 'cc.......cc', 'cc.......cc', '...........', '...........', '...........', 'cc.......cc', 'cc.......cc', 'cccc...cccc', 'cccc...cccc'],
   fsx: ['..cc...cc..', '..cc...cc..', 'cccc...cccc', 'cccc...cccc', '...........', '...........', '...........', 'cccc...cccc', 'cccc...cccc', '..cc...cc..', '..cc...cc..'],
   lock: ['...ccccc...', '..cc...cc..', '..c.....c..', '..c.....c..', '.ccccccccc.', '.ccccccccc.', '.cccc.cccc.', '.cccc.cccc.', '.ccccccccc.', '.ccccccccc.', '...........'],
@@ -167,15 +169,19 @@ function applyLang() {
   $('tBig').textContent = T(SET.big ? 'on' : 'off'); FS.paint(); if (intro.on) intro.text(true); placeSub(); document.title = 'Fogwick – ' + T('sub');
 }
 function setLang(l, keep) { LANG = l; if (keep !== false) { ls.set(K_LANG, l); ls.set('monsterspa_lang', l); } applyLang(); }
-function applySet() {
+// Titelbild: Musik / Geräusche direkt an-aus (gespeichert in fogwick_audio, gilt auch im Spiel)
+function paintTog() { for (const [id, k] of [['bMus', 'music'], ['bSnd', 'sfx']]) { const b = $(id), on = AUD[k] > 0; b.classList.toggle('off', !on); b.setAttribute('aria-checked', on); const lb = T(k === 'music' ? 'music' : 'sound') + ': ' + T(on ? 'on' : 'off'); b.title = lb; b.setAttribute('aria-label', lb); } }
+function togAud(k) { const pk = k + 'Prev'; if (AUD[k] > 0) { SET[pk] = AUD[k]; AUD[k] = 0; } else AUD[k] = SET[pk] || (k === 'music' ? 0.5 : 0.7); SET[k] = Math.round(AUD[k] * 100); saveAud(); applySet(); AUDIO.setMusic(); paintTog(); if (k === 'sfx') blip(); }
+function applySet() { try { paintTog(); } catch (e) { /* noch nicht bereit */ }
   de.classList.toggle('big', !!SET.big); $('tBig').classList.toggle('on', !!SET.big); $('tBig').setAttribute('aria-checked', !!SET.big); $('tBig').textContent = T(SET.big ? 'on' : 'off');
   for (const [id, k, o] of [['rMusic', 'music', 'oMusic'], ['rSfx', 'sfx', 'oSfx']]) { $(id).value = SET[k]; $(id).style.setProperty('--v', SET[k] + '%'); $(o).textContent = SET[k]; }
 }
 
 // ---------- Fenster ----------
 let openP = null, lastFocus = null;
-function open(id) { close(true); openP = $(id); lastFocus = document.activeElement; $('shade').hidden = false; openP.hidden = false; $('menu').inert = true; const f = openP.querySelector('.mode:not(.locked), .seg button.on, .x'); if (f) f.focus({ preventScroll: true }); }
-function close(silent) { if (!openP) return; openP.hidden = true; $('shade').hidden = true; openP = null; $('menu').inert = false; if (!silent) { blip('back'); if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true }); } }
+function open(id) { close(true); openT = performance.now(); openP = $(id); lastFocus = document.activeElement; $('shade').hidden = false; openP.hidden = false; $('menu').inert = true; const f = openP.querySelector('.mode:not(.locked), .seg button.on, .x'); if (f) f.focus({ preventScroll: true }); }
+let openT = 0;
+function close(silent) { if (!openP) return; if (!silent && performance.now() - openT < 350) return; openP.hidden = true; $('shade').hidden = true; openP = null; $('menu').inert = false; if (!silent) { blip('back'); if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true }); } }
 
 // ---------- Schleier ----------
 const veil = { el: $('veil'), show(flash) { this.el.classList.toggle('flash', !!flash); this.el.classList.remove('off'); }, hide() { this.el.classList.add('off'); } };
@@ -270,6 +276,7 @@ for (const b of $('segAn').children) b.addEventListener('click', () => { blip();
 on('bNameOk', () => { const n = $('iName').value.trim().slice(0, 16); if (!n) { $('iName').focus(); return; } ls.set(K_PL, JSON.stringify({ name: n, anrede: anSel })); $('iName').blur(); blip('go'); modeT = performance.now(); open('pMode'); });
 on('bCont', () => { if (calm()) go(false); });
 on('bSet', () => { blip(); open('pSet'); });
+on('bMus', () => togAud('music')); on('bSnd', () => togAud('sfx'));
 on('bCred', () => { blip(); open('pCred'); });
 on('bLang', () => { blip(); setLang(LANG === 'de' ? 'en' : 'de'); });
 on('bFs', () => { blip(); FS.toggle(); });

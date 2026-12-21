@@ -1,0 +1,50 @@
+// Fogwick – Rosies Aufgabenbrett (Endlos-Spiel und zwischen Kapiteln): immer 3 offene Aufträge, neue kommen nach, wenn einer erledigt ist.
+// Arten: Bewohner-Wünsche, Rosies Aufträge, Meilensteine, kleine Ereignisse. Fortschritt nur über Zählwerte (speicherbar), Texte DE/EN mit Spielername.
+(() => {
+'use strict';
+const L = (de, en) => ({ de, en }), tx = o => window.pName((o && (o[window.LANG] || o.de)) || '');
+const G = () => window.G, S = () => G().S, stat = k => S().stat[k] || 0, cnt = ts => S().b.filter(b => ts.includes(b.t) && !b.closed).length;
+const SHOPS = ['kiosk', 'gemischt', 'baeckerei', 'metzgerei', 'supermarkt', 'baumarkt', 'moebelhaus', 'videothek', 'imbiss', 'cafe', 'wirtshaus', 'eisdiele'];
+// Arten: pick(stadt) → Parameter oder null (passt gerade nicht) · prog(a) → [jetzt, ziel] · Texte
+const TYPES = {
+  wunsch: { kind: 'wunsch', pick: c => c.wishes ? { n: Math.min(3, 1 + (c.pop / 30 | 0)), base: stat('wishes') + stat('boardWishes') } : null, prog: a => [stat('wishes') + stat('boardWishes') - a.base, a.n],
+    t: L('Wünsche erfüllen', 'Grant wishes'), g: L('{name}, die Leute hoffen auf dich: Erfülle {n} Bewohner-Wünsche (Wunschbrett im Rathaus).', '{name}, people are counting on you: grant {n} residents\u2019 wishes (wish board at the town hall).') },
+  laeden: { kind: 'rosie', pick: c => c.pop >= 8 ? { n: c.pop >= 40 ? 3 : 2, base: cnt(SHOPS) } : null, prog: a => [cnt(SHOPS) - a.base, a.n],
+    t: L('Mehr Läden', 'More shops'), g: L('Rosie: „Ein Ort lebt von seinen Läden, {name}.“ Eröffne {n} neue Läden oder Lokale.', 'Rosie: “A town lives on its shops, {name}.” Open {n} new shops or eateries.') },
+  baeume: { kind: 'rosie', pick: () => ({ n: 20, base: stat('built_baum') + stat('built_pine') + stat('built_bush') }), prog: a => [stat('built_baum') + stat('built_pine') + stat('built_bush') - a.base, a.n],
+    t: L('Grünes Fogwick', 'Green Fogwick'), g: L('{name}, die Kinder fragen nach Schatten zum Spielen: Pflanze {n} Bäume oder Büsche.', '{name}, the children are asking for shade to play in: plant {n} trees or bushes.') },
+  autohaus: { kind: 'rosie', pick: c => !cnt(['autohaendler']) && c.pop >= 15 ? { n: 1 } : null, prog: () => [cnt(['autohaendler']), 1],
+    t: L('Der erste Autohändler', 'The first car dealer'), g: L('Die Pendler träumen vom eigenen Wagen. Baue einen Autohändler.', 'The commuters dream of their own car. Build a car dealer.') },
+  unfall: { kind: 'rosie', pick: c => c.pop >= 12 ? { n: 5, d0: S().day, u0: stat('unfall') } : null, prog: a => { if (stat('unfall') !== a.u0) { a.u0 = stat('unfall'); a.d0 = S().day; } return [Math.min(a.n, S().day - a.d0), a.n]; },
+    t: L('Sicher durch die Woche', 'A safe week'), g: L('5 Tage ohne Unfall. Ein Arzt und gute Wege helfen, {name}.', '5 days without an accident. A doctor and good roads help, {name}.') },
+  pop: { kind: 'meilenstein', pick: c => { const z = [30, 50, 75, 100, 150, 200].find(v => v > c.pop + 3); return z ? { n: z } : null; }, prog: a => [S().people.length, a.n],
+    t: L('Meilenstein: {n} Einwohner', 'Milestone: {n} residents'), g: L('Fogwick wächst! Erreiche {n} Einwohner.', 'Fogwick is growing! Reach {n} residents.') },
+  gebiet: { kind: 'meilenstein', pick: () => window.GEBIET && GEBIET.count && GEBIET.count() < 1 ? { n: 1 } : null, prog: () => [window.GEBIET && GEBIET.count ? GEBIET.count() : 0, 1],
+    t: L('Erstes Gebiet erweitern', 'Expand your first area'), g: L('Hinter dem Nebel liegt mehr Land, {name}. Erweitere das Gebiet zum ersten Mal.', 'There is more land beyond the fog, {name}. Expand the area for the first time.') },
+  konzert: { kind: 'ereignis', pick: c => c.pop >= 15 && !cnt(['park']) ? null : c.pop >= 15 ? { n: 1, base: stat('fest') } : null, prog: a => [stat('fest') - a.base, 1],
+    t: L('Rockkonzert im Park', 'Rock concert in the park'), g: L('Eine Band aus der Stadt will im Park spielen! Richte im Rathaus ein Fest aus.', 'A band from the city wants to play in the park! Hold a festival at the town hall.') },
+  gewitter: { kind: 'ereignis', pick: () => ({ n: 3, base: stat('built_lamp') }), prog: a => [stat('built_lamp') - a.base, a.n],
+    t: L('Gewitter: Stromausfall', 'Storm: power cut'), g: L('Ein Gewitter hat die Straßenlampen zerstört. Stelle {n} neue Laternen auf, {name}.', 'A storm has knocked out the street lamps. Put up {n} new lamps, {name}.') },
+  einbruch: { kind: 'ereignis', pick: c => c.pop >= 20 ? { n: 1, lv: Math.max(0, ...S().b.filter(b => b.t === 'polizei').map(b => b.lv || 1)) } : null, prog: a => [Math.max(0, ...S().b.filter(b => b.t === 'polizei').map(b => b.lv || 1)) > a.lv ? 1 : 0, 1],
+    t: L('Einbruchserie', 'A string of burglaries'), g: L('Nachts wird eingebrochen! Baue die Polizei aus (oder baue eine erste Wache).', 'Burglaries at night! Upgrade the police (or build a first station).') },
+  zirkus: { kind: 'ereignis', pick: c => c.pop >= 25 ? { n: 3, d0: S().day } : null, prog: a => { if (S().herz < 55) a.d0 = S().day; return [Math.min(a.n, S().day - a.d0), a.n]; },
+    t: L('Der Zirkus kommt', 'The circus is coming'), g: L('Der Zirkus kommt nur in fröhliche Orte: Halte das Herz des Tals 3 Tage über 55 %.', 'The circus only visits happy towns: keep the Heart of the Valley above 55 % for 3 days.') },
+};
+const st = () => S().brett || (S().brett = { open: [], done: 0, seq: 1, on: 0 });
+const city = () => ({ pop: S().people.length, wishes: (S().wishes || []).length > 0 || stat('wishes') > 0 });
+function make(type) { const T = TYPES[type]; if (!T) return null; const a = T.pick(city()); if (!a) return null; const B = st(); return Object.assign({ id: B.seq++, type, born: S().day }, a); }
+function fill(prefer) { const B = st(), have = new Set(B.open.map(a => a.type)); for (const ty of prefer || []) { if (B.open.length >= 3) break; if (have.has(ty)) continue; const a = make(ty); if (a) { B.open.push(a); have.add(ty); } }
+  const pool = Object.keys(TYPES).filter(k => !have.has(k) && k !== (B.last || '')).sort(() => Math.random() - 0.5); for (const ty of pool) { if (B.open.length >= 3) break; const a = make(ty); if (a) { B.open.push(a); have.add(ty); } } }
+const reward = a => { const p = S().people.length; return { g: Math.round((150 + p * 8) / 10) * 10, an: TYPES[a.type].kind === 'meilenstein' ? 8 : 4, h: TYPES[a.type].kind === 'ereignis' ? 3 : 1 }; };
+const view = a => { const T = TYPES[a.type], pr = T.prog(a), r = reward(a), rep = s => { const r = tx(s).split('{n}').join(a.n); return r.charAt(0).toUpperCase() + r.slice(1); }; return { id: a.id, type: a.type, kind: T.kind, title: rep(T.t), goal: rep(T.g), cur: Math.max(0, Math.min(pr[0], pr[1])), max: pr[1], gold: r.g, an: r.an, herz: r.h }; };
+function check() { const g = G(); if (!g || !g.S) return; const B = st(); if (!B.on) { if (S().flags.free && S().day >= 1) { B.on = 1; fill(['wunsch', 'laeden', 'baeume']); } else return; }
+  for (const a of B.open.slice()) { const v = view(a); if (v.cur < v.max) continue; B.open = B.open.filter(x => x !== a); B.done++; B.last = a.type; S().gold += v.gold; const Ld = S().ledger; Ld.today.s_l_foerder = (Ld.today.s_l_foerder || 0) + v.gold; Ld.month.s_l_foerder = (Ld.month.s_l_foerder || 0) + v.gold; g.debug.fame(v.an, 'brett'); g.addHerz && g.addHerz(v.herz);
+    window.ui && ui.toast && ui.toast(window.pName(tx(L('Auftrag erledigt: {t} · +{g} G – danke, {name}!', 'Task done: {t} · +{g} G – thank you, {name}!')).split('{t}').join(v.title).split('{g}').join(v.gold))); window.SND && SND.play('aufgabe'); setTimeout(() => fill(), 900); }
+  if (B.open.length < 3 && !B._f) { B._f = 1; setTimeout(() => { B._f = 0; fill(); }, 1500); } }
+setInterval(check, 1000);
+window.BRETT = {
+  get on() { const g = G(); return !!(g && g.S && st().on); }, get list() { return G() && G().S ? st().open.map(view) : []; }, get done() { return st().done; },
+  start(prefer) { const B = st(); if (B.on) return; B.on = 1; fill(prefer); },
+  TYPES, L, tx,
+};
+})();
