@@ -231,7 +231,7 @@ let sig = '';
 function upd() {
   const G = window.G, S = G && G.S; if (!S || !band) return;
   const c = G.calendar(), night = isNight(), sp = G.paused ? 0 : S.speed || 1;
-  const s = [Math.round(S.gold), G.ansehen, c.narrow || c.short, S.people.length, G.herz, night, sp, lang()].join('|'); if (s === sig) { fillInfo(); wip(); return; } sig = s;
+    const s = [Math.round(S.gold), G.ansehen, c.narrow || c.short, S.people.length, G.herz, night, sp, lang()].join('|'); if (s === sig) { fillInfo(); wip(); return; } sig = s;
   $('hgold').textContent = fmt(S.gold); $('hfame').textContent = fmt(G.ansehen); $('hday').textContent = innerWidth < 420 ? (c.narrow || c.short) : c.short; $('hpop').textContent = S.people.length; $('hherz').style.width = Math.max(4, Math.min(100, G.herz)) * 0.94 + '%';
   $('hsun').src = iconUrl(night ? 'moon' : 'sun').url;
   const ti = $('htico'), o = iconUrl(sp ? 'play' : 'pause'); ti.src = o.url; ti.style.width = o.w * 2 + 'px'; ti.style.height = o.h * 2 + 'px'; $('htx').textContent = sp ? sp + '×' : ''; $('htx').hidden = !sp;

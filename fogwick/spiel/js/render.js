@@ -67,10 +67,11 @@ function shadow(px, py, pz, dx, dy, dz, maxd) {
   return vis;
 }
 const terrF = (x, y) => SIM.ter(x, y);
-let bakeVer = 0; const WC = { k: '', r: null, g: null, b: null, n: 0, cap: 0, o: null, pr: null }, FC = { k: '', n: 0 };
+let bakeVer = 0; const WS = { sig: '', ver: 1, r: null }, FC = { k: '', n: 0 };   // WS: fertig beleuchtete Welt (Weltkoordinaten), gültig je Bildpunkt über Versionsnummer
 function bakeRegion(x0, y0, x1, y1, ground, sr) { bakeVer++;
   x0 = Math.max(1, Math.floor(x0)); y0 = Math.max(1, Math.floor(y0)); x1 = Math.min(W - 2, Math.ceil(x1)); y1 = Math.min(H - 2, Math.ceil(y1));
   if (x1 < x0 || y1 < y0) return;
+  if (WS.v) for (let y = y0; y <= y1; y++) WS.v.fill(0, y * W + x0, y * W + x1 + 1);
   let _b = performance.now(); const BT = k => { const n = performance.now(); BPROF[k] = Math.round(n - _b); _b = n; };
   // 1) Boden (neu berechnen oder aus dem Zwischenspeicher)
   if (ground) {
@@ -201,13 +202,54 @@ function bakeFogMachines() {
 let dirty = null, dirtyG = false, dirtyS = null;
 const uni = (a, b) => !a ? b.slice() : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
 function markDirty(x0, y0, x1, y1, ground, sunR) { dirty = uni(dirty, [x0, y0, x1, y1]); if (ground) dirtyG = true; dirtyS = uni(dirtyS, sunR || [x0, y0, x1, y1]); }
-function flushDirty() { if (!dirty) return; const d = dirty, g = dirtyG, sr = dirtyS; dirty = null; dirtyG = false; dirtyS = null; const t0 = performance.now(); bakeRegion(d[0], d[1], d[2], d[3], g, sr); VIEW.lastBake = Math.round(performance.now() - t0); }
+// Änderungen aus der Simulation (Tageswechsel: Fensterlicht, Umzüge, Gärten …) werden gesammelt und in kleinen Kacheln über mehrere Bilder nachgebacken – kein Hänger um Mitternacht.
+// Änderungen durch den Spieler (Bauen, Abreißen) backen sofort wie bisher.
+let inSim = false; const simCh = [], bakeQ = new Map(); const BQW = 48, BQH = 24, BQ_MS = 4;
+function queueBake(x0, y0, x1, y1, sr) {
+  x0 = Math.max(1, Math.floor(x0)); y0 = Math.max(1, Math.floor(y0)); x1 = Math.min(W - 2, Math.ceil(x1)); y1 = Math.min(H - 2, Math.ceil(y1)); if (x1 < x0 || y1 < y0) return;
+  for (let ty = Math.floor(y0 / BQH); ty <= Math.floor(y1 / BQH); ty++) for (let tx = Math.floor(x0 / BQW); tx <= Math.floor(x1 / BQW); tx++) {
+    const r = [Math.max(x0, tx * BQW), Math.max(y0, ty * BQH), Math.min(x1, tx * BQW + BQW - 1), Math.min(y1, ty * BQH + BQH - 1)], k = tx + ',' + ty, q = bakeQ.get(k);
+    if (q) { q.r = uni(q.r, r); q.s = uni(q.s, sr); } else bakeQ.set(k, { r, s: sr.slice(), tx, ty });
+  }
+}
+function simChanges() {
+  if (!simCh.length) return; const objs = [...new Set(simCh)]; simCh.length = 0;
+  const old = inst.filter(s => objs.includes(s.ref)).map(s => [s.ref, instBox(s)]);
+  buildInst();
+  const now = inst.filter(s => objs.includes(s.ref)).map(s => [s.ref, instBox(s)]);
+  for (const o of objs) { let bx = [1e9, 1e9, -1e9, -1e9]; for (const [r, q] of [...old, ...now]) if (r === o) bx = [Math.min(bx[0], q[0]), Math.min(bx[1], q[1]), Math.max(bx[2], q[2]), Math.max(bx[3], q[3])];
+    if (bx[0] > bx[2]) continue; const pad = 72; queueBake(bx[0] - pad, bx[1] - pad, bx[2] + pad, bx[3] + pad, [bx[0] - 20, bx[1] - 34, bx[2] + 70, bx[3] + 20]); }
+  bakeFogLights(); bakeFogMachines();
+}
+function flushDirty() {
+  simChanges();
+  if (dirty) { const d = dirty, g = dirtyG, sr = dirtyS; dirty = null; dirtyG = false; dirtyS = null; const t0 = performance.now(); bakeRegion(d[0], d[1], d[2], d[3], g, sr); VIEW.lastBake = Math.round(performance.now() - t0);
+    for (const [k, q] of bakeQ) if (q.r[0] >= d[0] && q.r[1] >= d[1] && q.r[2] <= d[2] && q.r[3] <= d[3]) bakeQ.delete(k); }   // schon mit erledigt
+  if (!bakeQ.size) return;
+  // sichtbare Kacheln zuerst, je Bild höchstens ~4 ms (mindestens eine Kachel)
+  const t0 = performance.now(), mx = cam.x + VW / 2, my = cam.y + VH / 2; let n = 0;
+  const ks = [...bakeQ.values()].sort((a, b) => Math.hypot(a.tx * BQW - mx, (a.ty * BQH - my) * 2) - Math.hypot(b.tx * BQW - mx, (b.ty * BQH - my) * 2));
+  for (const q of ks) { if (n && performance.now() - t0 > BQ_MS) break; bakeQ.delete(q.tx + ',' + q.ty); bakeRegion(q.r[0], q.r[1], q.r[2], q.r[3], false, q.s); n++; }
+  VIEW.lastSlice = Math.round(performance.now() - t0); VIEW.bakeQ = bakeQ.size;
+}
 function tileBox(x0, y0, x1, y1) { const xs = [], ys = []; for (const [x, y] of [[x0, y0], [x1 + 1, y0], [x0, y1 + 1], [x1 + 1, y1 + 1]]) { xs.push(OX + (x - y) * 16); ys.push(OY + (x + y) * 8); } return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
 
 // ---------- Kamera, Canvas ----------
 const cvs = document.getElementById('game'), ctx = cvs.getContext('2d');
 let VW = 320, VH = 180, SCALE = 3, img, buf, buf32, VXT, FROW, fR, fG, fB, NOF, bloomCv, bloomX, bloomImg, fogD, fw = 0, fh = 0, smk;
 const cam = { x: 0, y: 0 };
+// Bildpuffer mit Vorrat: Zoomen ändert nur die Ansicht (subarray) statt jedes Mal neue Großpuffer anzulegen – sonst sammelt sich Speicher-Müll an und die Müllabfuhr hält das Bild an (Ruckler beim Zoomen)
+const VB = { cap: 0, fcap: 0 };
+function viewBufs() {
+  const n = VW * VH; fw = Math.ceil(VW / 4) + 2; fh = Math.ceil(VH / 4) + 2; const nf = fw * fh;
+  if (n > VB.cap) { VB.cap = Math.ceil(n * 1.3); VB.r = new Float32Array(VB.cap); VB.g = new Float32Array(VB.cap); VB.b = new Float32Array(VB.cap); VB.nof = new Uint8Array(VB.cap); VB.px = new ArrayBuffer(VB.cap * 4); }
+  if (nf > VB.fcap) { VB.fcap = Math.ceil(nf * 1.3); VB.fog = new Float32Array(VB.fcap * 4); VB.smk = new Float32Array(VB.fcap); VB.blo = new ArrayBuffer(VB.fcap * 4); }
+  fR = VB.r.subarray(0, n); fG = VB.g.subarray(0, n); fB = VB.b.subarray(0, n); NOF = VB.nof.subarray(0, n);
+  buf = new Uint8ClampedArray(VB.px, 0, n * 4); buf32 = new Uint32Array(VB.px, 0, n); img = new ImageData(buf, VW, VH);
+  fogD = VB.fog.subarray(0, nf * 4); smk = VB.smk.subarray(0, nf);
+  if (!bloomCv) { bloomCv = A.cv(fw, fh); bloomX = bloomCv.getContext('2d'); } else { bloomCv.width = fw; bloomCv.height = fh; }
+  bloomImg = new ImageData(new Uint8ClampedArray(VB.blo, 0, nf * 4), fw, fh); drops.length = 0;
+}
 // Stufenloser Zoom: SCALE ist eine Kommazahl. Die Kamera wird auf ganze Bildpunkte des Spielbilds gerundet (kein Zittern);
 // in Ruhe rastet der Zoom sanft auf ein Vielfaches von 1/Gerätepixel ein, damit alle Pixel gleich groß und scharf sind.
 let zf = 0, zMin = 1, zSettleT = 0; const ZMAX = 6;
@@ -226,9 +268,7 @@ function resize(ax, ay) {
   if (nVW !== VW || nVH !== VH || !img) {
     VW = nVW; VH = nVH;
     cvs.width = VW; cvs.height = VH;
-    img = ctx.createImageData(VW, VH); buf = img.data; buf32 = new Uint32Array(buf.buffer); fR = new Float32Array(VW * VH); fG = new Float32Array(VW * VH); fB = new Float32Array(VW * VH); NOF = new Uint8Array(VW * VH);
-    fw = Math.ceil(VW / 4) + 2; fh = Math.ceil(VH / 4) + 2; fogD = new Float32Array(fw * fh * 4); smk = new Float32Array(fw * fh);
-    bloomCv = A.cv(fw, fh); bloomX = bloomCv.getContext('2d'); bloomImg = bloomX.createImageData(fw, fh); drops.length = 0;
+    viewBufs();
   }
   cvs.style.width = VW * SCALE + 'px'; cvs.style.height = VH * SCALE + 'px';
   if (wx !== null) { cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; }
@@ -240,13 +280,11 @@ function applyZoom(ax, ay) { const sw = innerWidth, sh = innerHeight; if (ax ===
 function zfApply(s, ax, ay, wx, wy) {
   const sw = innerWidth, sh = innerHeight; SCALE = s; VW = Math.min(W - 2, Math.ceil(sw / SCALE)); VH = Math.min(H - 2, Math.ceil(sh / SCALE));
   cvs.width = VW; cvs.height = VH;
-  img = ctx.createImageData(VW, VH); buf = img.data; buf32 = new Uint32Array(buf.buffer); fR = new Float32Array(VW * VH); fG = new Float32Array(VW * VH); fB = new Float32Array(VW * VH); NOF = new Uint8Array(VW * VH);
-  fw = Math.ceil(VW / 4) + 2; fh = Math.ceil(VH / 4) + 2; fogD = new Float32Array(fw * fh * 4); smk = new Float32Array(fw * fh);
-  bloomCv = A.cv(fw, fh); bloomX = bloomCv.getContext('2d'); bloomImg = bloomX.createImageData(fw, fh); drops.length = 0;
+  viewBufs();
   cvs.style.width = VW * SCALE + 'px'; cvs.style.height = VH * SCALE + 'px'; cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; clampCam();
 }
 // nach der Geste: zurück in die Grenzen federn und auf scharfe Stufe (Vielfaches von 1/Gerätepixel) einrasten
-let cineOn = false;
+let cineOn = false, cineT = 0;
 function zoomSettle(real) {
   if (cineOn) return;
   if (gest && gest.mode === 'pan2') return; if (zSettleT > 0) { zSettleT -= real; return; }
@@ -436,6 +474,36 @@ function frameLight() {
   const lsig = Math.round(sunI * 40) + Math.round(dark * 40) * 100 + Math.round(warm * 20) * 10000 + Math.round(wet * 10) * 1000000; if (lsig !== lightSig) { lightSig = lsig; lightVer++; }
   return { dark, day, warm, rain, wet, sun, amb, lamp, emiK, sunI, exp: 1.2 + dark * 0.55 + wet * 0.15, ver: lightVer };
 }
+function finalPass(cx, cy, F) {
+  // 7) Zusammenführen: Nebel, Vignette, Tonwert, Dithering, Glanz-Schein
+  const ex = F.exp, night = F.dark, offx = cx & 3, offy = cy & 3;
+  const bd = bloomImg.data; bd.fill(0); const bth = 2.4 + F.day * 3.5;
+  const vk = 0.5 + night * 0.5, bnight = 1 + night * 0.05;
+  if (!VXT || VXT.length !== VW) { VXT = new Float32Array(VW); FROW = new Float32Array(fw * 4); }
+  for (let x = 0; x < VW; x++) { const vx = x / VW - 0.5; VXT[x] = vx * vx; }
+  for (let y = 0; y < VH; y++) {
+    const fy = (y + offy) / 4, y0 = fy | 0, ty = fy - y0, vy = y / VH - 0.5, vy2 = vy * vy;
+    // Nebelzeile zwischen zwei Gitterzeilen vorinterpolieren
+    const r0 = y0 * fw * 4, r1 = r0 + fw * 4;
+    for (let k = 0; k < fw * 4; k++) FROW[k] = fogD[r0 + k] + (fogD[r1 + k] - fogD[r0 + k]) * ty;
+    const dy4 = (y & 3) << 2, brow = (y & 3) === 0;
+    // Nebel je Zeile in Schritten fortschreiben (linear zwischen zwei Gitterspalten) statt je Bildpunkt neu zu interpolieren – gleiches Ergebnis, weniger Rechnen
+    let fd = 0, fcr = 0, fcg = 0, fcb = 0, dd = 0, dcr = 0, dcg = 0, dcb = 0; const vbase = (1 - vy2 * vk) * ex, vkx = vk * ex;
+    { const xo = offx, j0 = (xo >> 2) << 2, j1 = j0 + 4, tx = (xo & 3) * 0.25; dd = (FROW[j1] - FROW[j0]) * 0.25; dcr = (FROW[j1 + 1] - FROW[j0 + 1]) * 0.25; dcg = (FROW[j1 + 2] - FROW[j0 + 2]) * 0.25; dcb = (FROW[j1 + 3] - FROW[j0 + 3]) * 0.25; fd = FROW[j0] + (FROW[j1] - FROW[j0]) * tx; fcr = FROW[j0 + 1] + (FROW[j1 + 1] - FROW[j0 + 1]) * tx; fcg = FROW[j0 + 2] + (FROW[j1 + 2] - FROW[j0 + 2]) * tx; fcb = FROW[j0 + 3] + (FROW[j1 + 3] - FROW[j0 + 3]) * tx; }
+    for (let x = 0, o = y * VW; x < VW; x++, o++) {
+      if (x && !((x + offx) & 3)) { const j0 = ((x + offx) >> 2) << 2, j1 = j0 + 4; fd = FROW[j0]; fcr = FROW[j0 + 1]; fcg = FROW[j0 + 2]; fcb = FROW[j0 + 3]; dd = (FROW[j1] - fd) * 0.25; dcr = (FROW[j1 + 1] - fcr) * 0.25; dcg = (FROW[j1 + 2] - fcg) * 0.25; dcb = (FROW[j1 + 3] - fcb) * 0.25; }
+      let r = fR[o], g = fG[o], b = fB[o];
+      if (fd > 0.003 && !NOF[o]) { r += (fcr - r) * fd; g += (fcg - g) * fd; b += (fcb - b) * fd; }
+      fd += dd; fcr += dcr; fcg += dcg; fcb += dcb;
+      const vig = vbase - VXT[x] * vkx;
+      r *= vig; g *= vig; b *= vig * bnight;
+      if (brow && !(x & 3)) { const l = r + g + b; if (l > bth) { const k = Math.min(1, (l - bth) * 0.35), bi = ((y >> 2) * fw + (x >> 2)) * 4; bd[bi] = Math.min(255, r * 90 * k); bd[bi + 1] = Math.min(255, g * 90 * k); bd[bi + 2] = Math.min(255, b * 90 * k); bd[bi + 3] = 255; } }
+      const dth = BAY[dy4 | (x & 3)];
+      let ri = (r * 1024) | 0, gi = (g * 1024) | 0, bi2 = (b * 1024) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi2 > 8191) bi2 = 8191; else if (bi2 < 0) bi2 = 0;
+      buf32[o] = 0xff000000 | (((TM[bi2] + dth) | 0) << 16) | (((TM[gi] + dth) | 0) << 8) | ((TM[ri] + dth) | 0);
+    }
+  }
+}
 function render(dt) {
   F = frameLight();
   const S = SIM.S, cx = Math.round(cam.x), cy = Math.round(cam.y), Tm = SIM.clockT;
@@ -445,43 +513,43 @@ function render(dt) {
   if (F.rain) for (let q = 0; q < 63; q++) RIP[q] = 0.8 + 0.2 * Math.sin(Math.hypot(q % 9 - 4, ((q / 9) | 0) - 3) * 2.2 - Tm * 9);
   NOF.fill(0); let _t = performance.now(); const PR = (k) => { const n = performance.now(); PROF[k] = (PROF[k] || 0) * 0.95 + (n - _t) * 0.05; _t = n; };
   // 1) statische Welt – fertig beleuchtet zwischengespeichert, solange Kamera, Licht (fein gestuft) und gebackene Welt gleich bleiben; nur Wasser wird je Bild neu berechnet
-  const wsig = Math.round(F.sunI * 160) + ',' + Math.round(F.dark * 160) + ',' + Math.round(F.warm * 80) + ',' + Math.round(F.wet * 100) + (F.rain ? 'r' : ''), wkey = cx + ',' + cy + ',' + VW + ',' + VH + ',' + wsig + ',' + bakeVer;
-  const canC = true; let wc = null;
-  if (canC && WC.k === wkey) {
-    fR.set(WC.r); fG.set(WC.g); fB.set(WC.b);
-    const n = Math.min(WC.n, WC.cap), wo = WC.o, pr = WC.pr;
-    const rn = F.rain; for (let q = 0; q < n; q++) { const o = wo[q], x = o % VW, y = (o / VW) | 0, q5 = q * 5, wk = pr[q5 + 3], k3 = pr[q5 + 4] > 0; let rip = 1; if (k3) rip = 0.82 + 0.18 * Math.sin((x + cx) * 0.55 + (y + cy) * 1.3 + Tm * 2.2) * Math.sin((x + cx) * 0.21 - Tm * 1.1 + (y + cy) * 0.15); if (rn) rip *= RIP[((y + cy) % 7) * 9 + (x + cx) % 9]; const sk2 = k3 ? wk * (0.42 + 0.25 * (rip - 0.82)) : wk; fR[o] = pr[q5] * rip + skyR * sk2; fG[o] = pr[q5 + 1] * rip + skyG * sk2; fB[o] = pr[q5 + 2] * rip + skyB * sk2; }
-  } else {
-    if (canC) { if (!WC.r || WC.r.length !== VW * VH) { WC.r = new Float32Array(VW * VH); WC.g = new Float32Array(VW * VH); WC.b = new Float32Array(VW * VH); WC.cap = VW * VH; WC.o = new Int32Array(WC.cap); WC.pr = new Float32Array(WC.cap * 5); } WC.n = 0; wc = WC; }
+  const wsig = Math.round(F.sunI * 160) + ',' + Math.round(F.dark * 160) + ',' + Math.round(F.warm * 80) + ',' + Math.round(F.wet * 100) + (F.rain ? 'r' : '');
+  if (!WS.r) { WS.r = new Float32Array(N); WS.g = new Float32Array(N); WS.b = new Float32Array(N); WS.v = new Uint16Array(N); WS.a = new Uint8Array(N); }
+  if (WS.sig !== wsig) { WS.sig = wsig; if (++WS.ver > 65000) { WS.v.fill(0); WS.ver = 1; } }
+  const ver = WS.ver, WR = WS.r, WG = WS.g, WB = WS.b, WVv = WS.v, WA = WS.a, rn = F.rain;
   for (let y = 0; y < VH; y++) {
     const row = (y + cy) * W + cx; let o = y * VW;
     for (let x = 0; x < VW; x++, o++) {
       const i = row + x, k = KIND[i];
       if (!k) { fR[o] = BG[0]; fG[o] = BG[1]; fB[o] = BG[2]; continue; }
-      const j = i * 3, sky = SKY[i] * (1 / 255), sd = SUNB[i];
-      const lr = ar * sky + sr * sd + LD[j] * il, lg = ag * sky + sg * sd + LD[j + 1] * il, lb = ab * sky + sb * sd + LD[j + 2] * il;
-      let r = ALIN[ALB[j]] * lr + LS[j] * il, g = ALIN[ALB[j + 1]] * lg + LS[j + 1] * il, b = ALIN[ALB[j + 2]] * lb + LS[j + 2] * il;
-      const e0 = EMI[j]; if (e0 | EMI[j + 1] | EMI[j + 2]) { r += e0 * ie; g += EMI[j + 1] * ie; b += EMI[j + 2] * ie; }
-      const w = WETB[i];
-      if (w) {
-        let wk = w * (1 / 255); if (k === 1) wk *= wetAmt;
-        if (wk > 0.15) {
-          let rip = 1;
-          if (k === 3) rip = 0.82 + 0.18 * Math.sin((x + cx) * 0.55 + (y + cy) * 1.3 + Tm * 2.2) * Math.sin((x + cx) * 0.21 - Tm * 1.1 + (y + cy) * 0.15);
-          if (F.rain) rip *= RIP[((y + cy) % 7) * 9 + (x + cx) % 9];
-          if ((k === 3 || F.rain) && wc) { const n = wc.n++; if (n < wc.cap) { wc.o[n] = o; wc.pr[n * 5] = r; wc.pr[n * 5 + 1] = g; wc.pr[n * 5 + 2] = b; wc.pr[n * 5 + 3] = wk; wc.pr[n * 5 + 4] = k === 3 ? 1 : 0; } }   // Wasser bewegt sich: Vorwerte merken
-          const sk2 = k === 3 ? wk * (0.42 + 0.25 * (rip - 0.82)) : wk; r = r * rip + skyR * sk2; g = g * rip + skyG * sk2; b = b * rip + skyB * sk2;
-        }
+      let r, g, b;
+      if (WVv[i] === ver) { r = WR[i]; g = WG[i]; b = WB[i]; if (!WA[i]) { fR[o] = r; fG[o] = g; fB[o] = b; continue; } }
+      else {
+        const j = i * 3, sky = SKY[i] * (1 / 255), sd = SUNB[i];
+        const lr = ar * sky + sr * sd + LD[j] * il, lg = ag * sky + sg * sd + LD[j + 1] * il, lb = ab * sky + sb * sd + LD[j + 2] * il;
+        r = ALIN[ALB[j]] * lr + LS[j] * il; g = ALIN[ALB[j + 1]] * lg + LS[j + 1] * il; b = ALIN[ALB[j + 2]] * lb + LS[j + 2] * il;
+        const e0 = EMI[j]; if (e0 | EMI[j + 1] | EMI[j + 2]) { r += e0 * ie; g += EMI[j + 1] * ie; b += EMI[j + 2] * ie; }
+        WVv[i] = ver; WA[i] = 0;
+        const w = WETB[i]; let wk = w * (1 / 255); if (k === 1) wk *= wetAmt;
+        if (w && wk > 0.15) {
+          if (k === 3 || rn) { WA[i] = 1; WR[i] = r; WG[i] = g; WB[i] = b; }   // Wasser bewegt sich: Wert vor der Welle merken
+          else { r += skyR * wk; g += skyG * wk; b += skyB * wk; WR[i] = r; WG[i] = g; WB[i] = b; fR[o] = r; fG[o] = g; fB[o] = b; continue; }
+        } else { WR[i] = r; WG[i] = g; WB[i] = b; fR[o] = r; fG[o] = g; fB[o] = b; continue; }
       }
-      fR[o] = r; fG[o] = g; fB[o] = b;
+      // bewegtes Wasser / Regen-Pfützen: je Bild neu
+      let wk = WETB[i] * (1 / 255); if (k === 1) wk *= wetAmt;
+      let rip = 1;
+      if (k === 3) rip = 0.82 + 0.18 * Math.sin((x + cx) * 0.55 + (y + cy) * 1.3 + Tm * 2.2) * Math.sin((x + cx) * 0.21 - Tm * 1.1 + (y + cy) * 0.15);
+      if (rn) rip *= RIP[((y + cy) % 7) * 9 + (x + cx) % 9];
+      const sk2 = k === 3 ? wk * (0.42 + 0.25 * (rip - 0.82)) : wk;
+      fR[o] = r * rip + skyR * sk2; fG[o] = g * rip + skyG * sk2; fB[o] = b * rip + skyB * sk2;
     }
-  }
-    if (canC) { WC.k = WC.n <= WC.cap ? wkey : ''; if (WC.k) { WC.r.set(fR); WC.g.set(fG); WC.b.set(fB); const n = WC.n, wo = WC.o, pr = WC.pr; /* Wasser steht im Zwischenspeicher schon mit Welle – beim nächsten Bild wird es aus den Vorwerten neu gesetzt */ } } else WC.k = '';
   }
   PR('world');
   // 2) Figuren (von hinten nach vorne)
   const list = [];
-  for (const p of S.people) if (p.st !== 'in' && p.st !== 'away') list.push(p);
+  { const hw = VW / 2, hh = VH / 2; for (const p of S.people) if (p.st !== 'in' && p.st !== 'away') { const Y = p.y - 3, sx = OX + p.x - Y - cx, sy = OY + (p.x + Y) / 2 - cy; if (sx < -32 || sy < -16 || sx > VW + 32 || sy > VH + 48) continue; p._sd = (sx - hw) * (sx - hw) + (sy - hh) * (sy - hh); list.push(p); }
+    const MAXF = window.__MAXFIG || 250; if (list.length > MAXF) { const fid = SIM.followId; list.sort((a, b) => (a.id === fid ? -1 : b.id === fid ? 1 : a._sd - b._sd)); list.length = MAXF; } }   // nur Sichtbares; bei Grafikstufe höchstens MAXF Figuren (die nächsten zur Bildmitte)
   for (const q of S.queue) for (const p of q.members) if (!p.hid) list.push(p);
   if (SIM.wilma) list.push(SIM.wilma);
   list.sort((a, b) => (a.x + a.y) - (b.x + b.y));
@@ -606,34 +674,7 @@ function render(dt) {
   }
   }
   PR('fog');
-  // 7) Zusammenführen: Nebel, Vignette, Tonwert, Dithering, Glanz-Schein
-  const ex = F.exp, night = F.dark, offx = cx & 3, offy = cy & 3;
-  const bd = bloomImg.data; bd.fill(0); const bth = 2.4 + F.day * 3.5;
-  const vk = 0.5 + night * 0.5, bnight = 1 + night * 0.05;
-  if (!VXT || VXT.length !== VW) { VXT = new Float32Array(VW); FROW = new Float32Array(fw * 4); }
-  for (let x = 0; x < VW; x++) { const vx = x / VW - 0.5; VXT[x] = vx * vx; }
-  for (let y = 0; y < VH; y++) {
-    const fy = (y + offy) / 4, y0 = fy | 0, ty = fy - y0, vy = y / VH - 0.5, vy2 = vy * vy;
-    // Nebelzeile zwischen zwei Gitterzeilen vorinterpolieren
-    const r0 = y0 * fw * 4, r1 = r0 + fw * 4;
-    for (let k = 0; k < fw * 4; k++) FROW[k] = fogD[r0 + k] + (fogD[r1 + k] - fogD[r0 + k]) * ty;
-    const dy4 = (y & 3) << 2, brow = (y & 3) === 0;
-    // Nebel je Zeile in Schritten fortschreiben (linear zwischen zwei Gitterspalten) statt je Bildpunkt neu zu interpolieren – gleiches Ergebnis, weniger Rechnen
-    let fd = 0, fcr = 0, fcg = 0, fcb = 0, dd = 0, dcr = 0, dcg = 0, dcb = 0; const vbase = (1 - vy2 * vk) * ex, vkx = vk * ex;
-    { const xo = offx, j0 = (xo >> 2) << 2, j1 = j0 + 4, tx = (xo & 3) * 0.25; dd = (FROW[j1] - FROW[j0]) * 0.25; dcr = (FROW[j1 + 1] - FROW[j0 + 1]) * 0.25; dcg = (FROW[j1 + 2] - FROW[j0 + 2]) * 0.25; dcb = (FROW[j1 + 3] - FROW[j0 + 3]) * 0.25; fd = FROW[j0] + (FROW[j1] - FROW[j0]) * tx; fcr = FROW[j0 + 1] + (FROW[j1 + 1] - FROW[j0 + 1]) * tx; fcg = FROW[j0 + 2] + (FROW[j1 + 2] - FROW[j0 + 2]) * tx; fcb = FROW[j0 + 3] + (FROW[j1 + 3] - FROW[j0 + 3]) * tx; }
-    for (let x = 0, o = y * VW; x < VW; x++, o++) {
-      if (x && !((x + offx) & 3)) { const j0 = ((x + offx) >> 2) << 2, j1 = j0 + 4; fd = FROW[j0]; fcr = FROW[j0 + 1]; fcg = FROW[j0 + 2]; fcb = FROW[j0 + 3]; dd = (FROW[j1] - fd) * 0.25; dcr = (FROW[j1 + 1] - fcr) * 0.25; dcg = (FROW[j1 + 2] - fcg) * 0.25; dcb = (FROW[j1 + 3] - fcb) * 0.25; }
-      let r = fR[o], g = fG[o], b = fB[o];
-      if (fd > 0.003 && !NOF[o]) { r += (fcr - r) * fd; g += (fcg - g) * fd; b += (fcb - b) * fd; }
-      fd += dd; fcr += dcr; fcg += dcg; fcb += dcb;
-      const vig = vbase - VXT[x] * vkx;
-      r *= vig; g *= vig; b *= vig * bnight;
-      if (brow && !(x & 3)) { const l = r + g + b; if (l > bth) { const k = Math.min(1, (l - bth) * 0.35), bi = ((y >> 2) * fw + (x >> 2)) * 4; bd[bi] = Math.min(255, r * 90 * k); bd[bi + 1] = Math.min(255, g * 90 * k); bd[bi + 2] = Math.min(255, b * 90 * k); bd[bi + 3] = 255; } }
-      const dth = BAY[dy4 | (x & 3)];
-      let ri = (r * 1024) | 0, gi = (g * 1024) | 0, bi2 = (b * 1024) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi2 > 8191) bi2 = 8191; else if (bi2 < 0) bi2 = 0;
-      buf32[o] = 0xff000000 | (((TM[bi2] + dth) | 0) << 16) | (((TM[gi] + dth) | 0) << 8) | ((TM[ri] + dth) | 0);
-    }
-  }
+  finalPass(cx, cy, F); const night = F.dark, offx = cx & 3, offy = cy & 3;
   PR('final');
   ctx.putImageData(img, 0, 0);
   bloomX.putImageData(bloomImg, 0, 0);
@@ -700,8 +741,9 @@ function frame(ts) {
   const ts0 = performance.now();
   const real = Math.min(0.1, (ts - lastT) / 1000 || 0); lastT = ts;
   const S = SIM.S;
+  if (cineOn && performance.now() - cineT > 6000 && !(window.REGIE && REGIE.busy)) cineOn = false;   // Sicherung: Regie-Kamera ohne Regie hängt fest → Eingaben wieder frei
   if (cineOn) SIM.cineTick(real);
-  { const t0 = performance.now(); if (!paused && !uiHold) { let dt = real * S.speed; while (dt > 0) { const d = Math.min(dt, 0.05); SIM.step(d); dt -= d; } G._tick(real); } PROF.sim = (PROF.sim || 0) * 0.95 + (performance.now() - t0) * 0.05; }
+  { const t0 = performance.now(); if (!paused && !uiHold) { let dt = real * S.speed; inSim = true; try { while (dt > 0) { const d = Math.min(dt, 0.05); SIM.step(d); dt -= d; } } finally { inSim = false; } G._tick(real); } PROF.sim = (PROF.sim || 0) * 0.95 + (performance.now() - t0) * 0.05; }
   if (pan.vx || pan.vy) { cam.x += pan.vx * real; cam.y += pan.vy * real; pan.vx *= 0.9; pan.vy *= 0.9; if (Math.abs(pan.vx) < 2) pan.vx = 0; if (Math.abs(pan.vy) < 2) pan.vy = 0; clampCam(); }
   const fp = cineOn ? null : SIM.followPos(); if (fp && !gest) { const [sx, sy] = toScreen(fp[0], fp[1] - 3, 0), k = Math.min(1, real * 4); cam.x += (sx - VW / 2 - cam.x) * k; cam.y += (sy - VH / 2 - cam.y) * k; clampCam(); }
   zoomSettle(real);
@@ -733,7 +775,8 @@ function paintTo(tx, ty) {
 cvs.addEventListener('pointerdown', e => {
   if (cineOn) return;
   SIM.audio();
-  cvs.setPointerCapture(e.pointerId);
+  if (e.isPrimary && ptrs.size) { ptrs.clear(); gest = null; }   // erster Finger einer neuen Berührung: liegengebliebene Finger (verlorenes pointerup) vergessen – sonst wird Zoomen/Verschieben blockiert
+  try { cvs.setPointerCapture(e.pointerId); } catch (er) { /* egal */ }
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() });
   pan.vx = pan.vy = 0;
   if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; gest = { mode: 'pan2', d: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; paintHover = null; lastPaint = null; return; }
@@ -762,6 +805,7 @@ function endPtr(e, cancel) {
 }
 cvs.addEventListener('pointerup', e => endPtr(e));
 cvs.addEventListener('pointercancel', e => endPtr(e, true));
+cvs.addEventListener('lostpointercapture', e => { if (ptrs.has(e.pointerId)) endPtr(e, true); });
 cvs.addEventListener('contextmenu', e => e.preventDefault());
 cvs.addEventListener('wheel', e => { e.preventDefault(); const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY; if (SIM.followId) G.follow(0); zAx = e.clientX; zAy = e.clientY; zoomBy(Math.exp(-clamp(dy, -240, 240) * (e.ctrlKey ? 0.012 : 0.0016)), e.clientX, e.clientY, true); zSettleT = 0.3; }, { passive: false });
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });   // Browser-Zoom der Seite verhindern (Safari)
@@ -773,7 +817,13 @@ function tap(cxp, cyp) {
   let best = null, bd = 1e9;
   const cand = S.people.filter(p => p.st !== 'in' && p.st !== 'away'); for (const q of S.queue) for (const m of q.members) if (!m.hid) cand.push(m); if (SIM.wilma) cand.push(SIM.wilma);
   const bigId = G.S.flags && G.S.flags.showP, tw = Math.max(12, 24 / SCALE), th = Math.max(18, 26 / SCALE);   // gesuchter Zuzügler: Tipp-Fläche mind. 48×52 Bildschirmpunkte
-  for (const e of cand) { const [sx, sy] = toScreen(e.x, e.y - 3, 0); const dx = bx - sx, dy = by - (sy - 10), big = e.id === bigId; if (Math.abs(dx) < (big ? tw : 9) && Math.abs(dy) < (big ? th : 14)) { const d = dx * dx + dy * dy; if (d < bd) { bd = d; best = e; } } }
+  // Personen haben Vorrang vor Gebäuden: Tipp-Fläche mind. ~44 Bildschirmpunkte breit, nach oben bis über den Kopf (Sprechblase) – Gebäude dahinter werden nicht mehr versehentlich getroffen
+  const pw = Math.max(9, 22 / SCALE), pd = Math.max(14, 30 / SCALE);
+  for (const e of cand) { const [sx, sy] = toScreen(e.x, e.y - 3, 0); const dx = bx - sx, dy = by - (sy - 10), big = e.id === bigId;
+    const hit = big ? (Math.abs(dx) < tw && Math.abs(dy) < th) : (Math.abs(dx) < pw && dy < pd && dy > -Math.max(30, pd)); if (hit) { const d = dx * dx + (dy < 0 ? dy * 0.5 : dy) ** 2; if (d < bd) { bd = d; best = e; } } }
+  // Sprechblasen zählen als Tipp auf ihre Person
+  if (!best) for (const b of SIM.bubbles) { const p = b.pid && SIM.personById(b.pid); if (!p || p.st === 'in' || p.st === 'away') continue; const im = bubbleImg(b.kind); if (!im) continue;
+    const [sx, sy] = toScreen(b.x, b.y - 3, b.z), m = Math.max(2, 6 / SCALE); if (Math.abs(bx - sx) < im.width / 2 + m && by > sy - im.height - 14 - m && by < sy + m) { best = p; break; } }
   if (best) {
     if (best.kind === 'ghost') return ST && ST.tapWilma();
     if (best.queue) return ui.arrivals ? ui.arrivals() : null;
@@ -830,6 +880,7 @@ const VIEW = window.VIEW = {
   run() { requestAnimationFrame(frame); },
   changed(kind, o) {
     if (kind === 'ring') { bakeLock(); return; }
+    if (inSim && kind !== 't' && o) { simCh.push(o); return; }   // aus der Simulation: gesammelt und verteilt nachbacken (flushDirty)
     if (kind === 't') { const b = tileBox(o.x - 1, o.y - 1, o.x + 1, o.y + 1); markDirty(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, true); return; }
     // Gebäude/Objekt geändert: altes und neues Bild + Schatten/Lichtbereich neu backen
     const old = inst.filter(s => s.ref === o).map(instBox);
@@ -871,10 +922,10 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors({
   // Regie-Kamera: Mitte in Weltkoordinaten + Zoom frei setzen (Pinch-Grenzen gelten hier nicht), Eingaben ruhen
   cine: {
     get on() { return cineOn; },
-    start() { cineOn = true; gest = null; },
+    start() { cineOn = true; gest = null; ptrs.clear(); cineT = performance.now(); },
     stop() { cineOn = false; zSettleT = 0.3; },
     get() { const [X, Y] = screenToGround(cam.x + VW / 2, cam.y + VH / 2); return { x: X, y: Y + 3, z: zf || SCALE }; },
-    set(x, y, z) { if (z) { zf = clamp(z, zMin, ZMAX * 1.1); applyZoom(); } const [sx, sy] = toScreen(x, y - 3, 0); cam.x = sx - VW / 2; cam.y = sy - VH / 2; clampCam(); },
+    set(x, y, z) { cineT = performance.now(); if (z) { zf = clamp(z, zMin, ZMAX * 1.1); applyZoom(); } const [sx, sy] = toScreen(x, y - 3, 0); cam.x = sx - VW / 2; cam.y = sy - VH / 2; clampCam(); },
   },
   canGhost() { return !!ghost && SIM.canPlace(ghost.t, ghost.x, ghost.y); }, ghostLage() { return ghost ? SIM.lageInfo(ghost.t, ghost.x, ghost.y) : null; },
   clientOf(wx, wy, z) { const r = cvs.getBoundingClientRect(), s = toScreen(wx, wy, z || 0); return [r.left + (s[0] - cam.x) * r.width / VW, r.top + (s[1] - cam.y) * r.height / VH]; }, ghostWish() { return ghost ? SIM.ghostWish(ghost.t, ghost.x, ghost.y) : []; }, ghostWhy() { return ghost ? SIM.whyNot(ghost.t, ghost.x, ghost.y) : ''; },

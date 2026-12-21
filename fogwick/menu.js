@@ -156,7 +156,7 @@ const FS = {
   },
   paint() { const on = FS.on(), b = $('bFs'), t = $('tFs'); b.innerHTML = '<i data-ico="' + (on ? 'fsx' : 'fs') + '"></i>'; b.title = T(on ? 'fsExit' : 'fsEnter'); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', on); b.hidden = FS.standalone; t.textContent = T(on ? 'on' : 'off'); t.classList.toggle('on', on); t.setAttribute('aria-checked', on); paintIcons(b); },
 };
-MH.FS = FS;
+MH.FS = FS; MH.T = T; MH.TX = TX;
 
 // ---------- Sprache anwenden ----------
 function applyLang() {

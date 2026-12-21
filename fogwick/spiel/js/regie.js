@@ -6,7 +6,7 @@ const KEY = 'fogwick_regie';
 let enabled = true; try { enabled = localStorage.getItem(KEY) !== 'off'; } catch (e) { /* egal */ }
 const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 const lang = () => document.documentElement.lang === 'en' ? 'en' : 'de';
-const tx = s => s && typeof s === 'object' ? (s[lang()] || s.de) : s;
+const tx = s => { const r = s && typeof s === 'object' ? (s[lang()] || s.de) : s; return window.pName ? window.pName(r) : r; };   // {name} auch in Kamera-Texten (Wilma)
 const css = document.createElement('style');
 css.textContent = `#regie{position:fixed;inset:0;z-index:200;display:none;pointer-events:auto;touch-action:none}
 body.kregie #regie{display:block}body.kregie>*:not(canvas):not(#regie){visibility:hidden!important}

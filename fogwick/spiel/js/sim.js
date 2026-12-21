@@ -214,16 +214,15 @@ const ter = (x, y) => x < 0 || y < 0 || x >= MW || y >= MH ? 0 : terrain[y * MW 
 const isRoad = (x, y) => { const k = ter(x, y); return k === TER.STREET || k === TER.DIRT || k === TER.CROSS; };
 // Start-Dorf: Hauptstraße, Feldwege, alte Häuser
 // Neuer Start (20.12.): fast leer – verfallenes Rathaus, Bushaltestelle, Rosies Hütte, die Ruine der alten Bäckerei. Alles andere baut der Spieler.
-const START_B = [['rathaus', 20, 11], ['bushalt', 23, 20], ['huette', 14, 12], ['baeckerei', 17, 12]];
+const START_B = [['rathaus', 20, 12], ['bushalt', 23, 20], ['huette', 14, 13], ['baeckerei', 17, 13]];   // Rathaus, Rosies Hütte und Bäckerei stehen direkt an der Asphaltstraße (y 15)
 // Lichtungen des alten Dorfes bleiben frei von Bäumen (gute Bauplätze; alte Spielstände bleiben gültig)
-const CLEAR_B = [['rathaus', 20, 11], ['baeckerei', 17, 13], ['gemischt', 24, 13], ['saegewerk', 12, 8], ['hof', 27, 8], ['bushalt', 23, 20],
+const CLEAR_B = [['rathaus', 20, 12], ['baeckerei', 17, 13], ['gemischt', 24, 13], ['saegewerk', 12, 8], ['hof', 27, 8], ['bushalt', 23, 20],
   ['huette', 14, 13], ['huette', 15, 13], ['huette', 27, 13], ['huette', 29, 13], ['huette', 14, 17], ['huette', 16, 17], ['huette', 18, 17], ['wohnwagen', 20, 17], ['wohnwagen', 24, 17], ['wohnwagen', 26, 17],
   ['feld', 30, 8], ['feld', 31, 8], ['feld', 30, 9], ['feld', 31, 9]];
 function startTer(x, y) {
   if ((y === 15 && x >= 13) || (x === 22 && y >= 15)) return (x === 22 && y === 15) || (y === 15 && (x === 21 || x === 25)) ? TER.CROSS : TER.STREET;
   if (y === 18 && x >= 14 && x <= 32 && x !== 22) return TER.DIRT;
-  if ((x === 13 && y >= 10 && y <= 14) || (x === 28 && y >= 11 && y <= 14) || (x === 32 && y === 19)) return TER.DIRT;
-  if (y === 14 && ((x >= 14 && x <= 21) || (x >= 23 && x <= 29))) return TER.DIRT;
+  if (x === 32 && y === 19) return TER.DIRT;   // Schotter nur noch unten als Hauszufahrten
   if ((y >= 18 && y < 21 && x >= 34 && x < 37) || (x === 33 && y === 19) || (x === 35 && y === 17)) return TER.WATER;
   return 0;
 }
@@ -324,6 +323,14 @@ function canPlace(tp, x, y) {
   if (ok) for (const b of S.b) { const e = DB(b); if (e.decor || e.flat) continue; const [a, c] = doorOf(b); if (a >= x && a < x + d.w && c >= y && c < y + d.h) { ok = false; break; } }
   pcache.k = key; pcache.v = ok; return ok;
 }
+// Straße automatisch anbauen: kürzester Feldweg vom Eingang bis zur nächsten Straße (höchstens 14 Felder, nur über freie Wiese)
+function roadPlan(tp, x, y) { const d = PD(tp); if (!d || !needRoad(d) || !footFree(d, x, y)) return null; const [dx, dy] = doorOf({ t: tp, x, y }); if (atRoad(dx, dy)) return null;
+  const inFoot = (X, Y) => X >= x && X < x + d.w && Y >= y && Y < y + d.h, ok = (X, Y) => X >= 0 && Y >= 0 && X < MW && Y < MH && !inFoot(X, Y) && canPaint('road_dirt', X, Y);
+  if (!ok(dx, dy)) return null; const prev = new Map(), q = [[dx, dy]], key = (X, Y) => Y * MW + X; prev.set(key(dx, dy), -1);
+  for (let h = 0; h < q.length; h++) { const [X, Y] = q[h]; if (isRoad(X + 1, Y) || isRoad(X - 1, Y) || isRoad(X, Y + 1) || isRoad(X, Y - 1)) { const tiles = []; let k = key(X, Y); while (k !== -1) { tiles.push([k % MW, (k / MW) | 0]); k = prev.get(k); } return tiles.length <= 14 ? { tiles, cost: tiles.length * BDEF.road_dirt.cost } : null; }
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X2 = X + a, Y2 = Y + b; if (!ok(X2, Y2) || prev.has(key(X2, Y2))) continue; prev.set(key(X2, Y2), key(X, Y)); q.push([X2, Y2]); } if (q.length > 600) break; }
+  return null; }
+function buildRoad(plan) { if (!plan || S.gold < plan.cost) return false; let n = 0; for (const [X, Y] of plan.tiles) if (paint('road_dirt', X, Y, true)) n++; return n === plan.tiles.length; }
 function whyNot(tp, x, y) { const d = PD(tp); if (!d) return ''; if (S.stage < d.tier) return 's_needStage'; if ((d.rights || 0) > S.rights) return 's_needRights'; if (canPlace(tp, x, y)) return S.gold < d.cost ? 's_no_geld' : '';
   let wasser = 0, belegt = 0, strasse = 0;
   for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= MW || Y >= MH) return 's_no_rand'; if (!unlocked(X, Y)) return 's_no_land'; const tr = terrain[Y * MW + X]; if (tr === TER.WATER) wasser = 1; else if (tr) strasse = 1; else if (occ[Y * MW + X] > 0) belegt = 1; }
@@ -1272,6 +1279,7 @@ function buildingInfo(b) {
   { const cc = coverCount(b); if (cc) o.lines.push(t('s_bi_cover', { n: cc.n, m: cc.tot }) + ' · ' + t(d.sicher ? 's_bi_coverPol' : d.arzt ? 's_bi_coverArzt' : d.feuer ? 's_bi_coverFeuer' : d.spiel ? 's_bi_coverSpiel' : d.kita ? 's_bi_coverKita' : 's_bi_coverSchule')); if (d.schule) o.lines.push(t('s_bi_schueler', { n: S.people.filter(p => p.role === 'schueler' && schoolFor(p) === b).length })); }
   if (b.closed) o.lines.push(o.reno ? t('s_bi_closed', { g: o.reno }) : t('s_bi_closedFree'));
   if (d.lease && !b.closed) o.lines.push(b.betrieb === 'leer' ? t('s_bi_leer') : b.betrieb === 'pacht' ? t('s_bi_pacht', { n: pa ? P().name(pa) : '?' }) : t('s_bi_stadt'));
+  if (d.jobs && !b.closed && b.betrieb !== 'leer' && b.betrieb !== 'pacht' && (b.staff || 0) < d.jobs) o.lines.unshift(t('s_bi_staffSucht', { n: b.staff || 0, m: d.jobs }));
   if (d.cap) o.lines.push(t('s_bi_home', { n: res.length, c: d.cap, m: o.miete, w: t('s_ww' + (o.wohnwert > 1 ? 2 : o.wohnwert > -0.5 ? 1 : 0)) }));
   if (d.jobs && b.betrieb !== 'leer' && !b.closed) o.lines.push(t(o.eingeschraenkt ? (st.length ? 's_bi_jobsLow' : 's_bi_jobsNone') : 's_bi_jobs', { n: st.length, c: d.jobs, l: o.leistung }));
   if (d.exp && b.betrieb !== 'leer') o.lines.push(t('s_bi_kunden', { n: b.cust, y: b.custY, e: Math.round(b.earned) }));
@@ -1355,7 +1363,7 @@ const SIMAPI = window.SIM = {
   get S() { return S; }, get terrain() { return terrain; }, get objs() { return objs; }, get occ() { return occ; }, get occVer() { return occVer; },
   get heroes() { return []; }, get shots() { return []; }, get parts() { return parts; }, get clockT() { return clockT; }, get bubbles() { return bubbles; }, get wilma() { return wilma; }, get followId() { return followId; },
   get fogK() { return clamp(1.45 - S.herz / 100 * 1.25, 0.2, 1.4); }, set side(v) { SIDE = v; pathCache.clear(); },
-  unlocked, ter, isRoad, canPlace, canPaint, paint, lageInfo, lageMap, lageSources, lageOf, AUS, AUK, AURA, GW, GRP, homeGroup, grpFeel, auPhrase, doorOf, DB, PD, get rot() { return rotG; }, setRot(r) { rotG = r ? 1 : 0; return rotG; }, bestRot, rotOf, bOf, addP, sfx, dayLight, step, save, whyNot, clampGhost, cineTick, ghostWish, unitMask, upgrade, upgradePlan, relocEnd() { }, get relocating() { return 0; }, DB, bn, nextLv, schoolFor, gruendChoices, get vans() { return vans; }, get bus() { return bus; }, endMonth, get cars() { return carList; }, tpSign, litLevel, antragChoices, levelUp, coverOf, coverCount, reqLock, wohnSit, nm, isOpen, shiftOf, workDay, personById, bubble, seeSpot, standSpot, pathFor, findPath, sell, joinEvent, busStop, moodBase, note, season, calendar, followPos, emit, rentOf, perf, groupsOf,
+  unlocked, ter, isRoad, canPlace, canPaint, paint, lageInfo, lageMap, lageSources, lageOf, AUS, AUK, AURA, GW, GRP, homeGroup, grpFeel, auPhrase, doorOf, DB, PD, get rot() { return rotG; }, setRot(r) { rotG = r ? 1 : 0; return rotG; }, bestRot, rotOf, bOf, addP, sfx, dayLight, step, save, whyNot, clampGhost, cineTick, ghostWish, unitMask, upgrade, upgradePlan, relocEnd() { }, get relocating() { return 0; }, DB, bn, nextLv, schoolFor, gruendChoices, get vans() { return vans; }, get bus() { return bus; }, roadPlan, buildRoad, endMonth, get cars() { return carList; }, tpSign, litLevel, antragChoices, levelUp, coverOf, coverCount, reqLock, wohnSit, nm, isOpen, shiftOf, workDay, personById, bubble, seeSpot, standSpot, pathFor, findPath, sell, joinEvent, busStop, moodBase, note, season, calendar, followPos, emit, rentOf, perf, groupsOf,
   audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { } },
 };
 window.G = {

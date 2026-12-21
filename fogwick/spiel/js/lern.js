@@ -4,8 +4,8 @@
 'use strict';
 const $ = id => document.getElementById(id), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const KEY = 'fogwick_lern';
-const IDS = ['bauen', 'strasse', 'leben', 'akte', 'wunsch', 'post', 'miete', 'zuzug', 'kette', 'ausbau', 'dienst', 'nacht', 'herz', 'tempo'];
-const ICO = { bauen: 'hammer', strasse: 'road', leben: 'person', akte: 'scroll', wunsch: 'star', post: 'mail', miete: 'coin', zuzug: 'house', kette: 'wheat', ausbau: 'factory', dienst: 'flag', nacht: 'moon', herz: 'heart', tempo: 'play' };
+const IDS = ['bauen', 'strasse', 'leben', 'akte', 'wunsch', 'post', 'miete', 'zuzug', 'kette', 'ausbau', 'dienst', 'nacht', 'herz', 'tempo', 'pacht', 'stadtb'];
+const ICO = { bauen: 'hammer', strasse: 'road', leben: 'person', akte: 'scroll', wunsch: 'star', post: 'mail', miete: 'coin', zuzug: 'house', kette: 'wheat', ausbau: 'factory', dienst: 'flag', nacht: 'moon', herz: 'heart', tempo: 'play', pacht: 'shop', stadtb: 'hammer' };
 let off = false; try { off = localStorage.getItem(KEY) === 'off'; } catch (e) { /* egal */ }
 const G = () => window.G, st = () => { const F = G().S.flags; return F.lern || (F.lern = { seen: {}, done: {}, q: [] }); };
 const css = document.createElement('style');
@@ -30,7 +30,9 @@ function render() {
   el.innerHTML = '<div class="kh"><img src="' + icon(cur) + '" alt=""><b>' + esc(t('s_lh_' + cur + '_t')) + '</b><button data-l="x" aria-label="' + esc(t('close')) + '">✕</button></div>' + (ok ? '<p>✓ ' + esc(t('s_lh_done')) + '</p>' : '<p>' + esc(t('s_lh_' + cur)) + '</p>' + (more ? '<p class="km">' + esc(t('s_lh_' + cur + '_m')) + '</p>' : '') + '<div class="kr"><button data-l="m">' + esc(t(more ? 's_lt_less' : 's_lh_more')) + '</button><button data-l="k">' + esc(t('s_lh_ok')) + '</button></div>');
   place();
 }
-el.addEventListener('pointerdown', e => e.stopPropagation()); el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const k = b.dataset.l;
+el.addEventListener('pointerdown', e => { e.stopPropagation(); el._sx = e.clientX; el._sy = e.clientY; });
+el.addEventListener('pointerup', e => { if (el._sx == null) return; const dx = e.clientX - el._sx, dy = e.clientY - el._sy; el._sx = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5 && cur) { el.style.transition = 'transform .2s,opacity .2s'; el.style.transform = 'translateX(' + (dx > 0 ? 120 : -120) + '%)'; el.style.opacity = '0'; setTimeout(() => { el.style.transform = ''; el.style.opacity = ''; dismiss(); }, 220); } });   // Wegwischen
+el.style.touchAction = 'pan-y'; el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const k = b.dataset.l;
   if (k === 'm') { more = !more; render(); } else if (k === 'x' || k === 'k') { const s = st(); s.later = s.later || {}; s.later[cur] = 1; cur = null; more = false; el.hidden = true; setTimeout(next, 600); } });
 // Platz suchen: unten links über der Leiste oder oben links unter dem Aufgaben-Zettel – nie über Fenstern, Tafeln, Meldungen
 const rects = () => { const o = []; { const g = G(); if (g && g.ghost && window.ui && ui.ghostRect) o.push(ui.ghostRect); } for (const s of ['#sheet', '#kdlg', '#klage', '#sfb-panel', '#place', '#tbar', '#dock', '#goal', '#top', '#toasts > *', '#banner > *', '#kwhy', '#zoom', '#bounty', '.ksnd, #tapsnd']) for (const n of document.querySelectorAll(s)) { if (n.hidden || n.offsetParent === null && getComputedStyle(n).position !== 'fixed') continue; const r = n.getBoundingClientRect(); if (r.width > 2 && r.height > 2) o.push(r); } return o; };
@@ -58,7 +60,7 @@ setInterval(() => {
   const g = G(); if (!g || !g.S || !window.SIM) return; const S = g.S;
   if (S !== lastS) { lastS = S; cur = null; el.hidden = true; roads = roadCount(); fo = S.stat.fileOpen || 0; next(); }
   const F = S.flags; if (F.arrival) return;
-  if (cur && okT < performance.now()) { if (performance.now() - shownAt > (more ? 20000 : 12000)) dismiss(); else if (ctxAct && !acting()) dismiss(); else if (!ctxAct && acting()) ctxAct = true; }   // verschwindet nach 12 s oder wenn die Aktion fertig/abgebrochen ist
+  if (cur && okT < performance.now()) { if (ctxAct && !acting()) dismiss(); else if (!ctxAct && acting()) ctxAct = true; }   // bleibt, bis gelesen (× / „Verstanden“ / Wegwischen) – nur beim Ende des Platzierens weg
   try {
     const gh = g.ghost; if (gh && g.BDEF[gh.t] && !g.BDEF[gh.t].paint) { LERN.see('bauen'); if (g.BDEF[gh.t].cover) LERN.see('dienst'); }
     if (g.tool && /^road_/.test(g.tool)) LERN.see('strasse');
@@ -80,8 +82,12 @@ G() && 0;
 const hook = () => {
   const g = G(); if (!g || !g.on || !window.ui) return setTimeout(hook, 200);
   g.on('event', e => { try {
-    if (e.type === 'built' && e.b) { const d = g.BDEF[e.b.t]; if (!d.paint) { LERN.done('bauen'); if (!d.decor && !d.flat) setTimeout(() => LERN.see('strasse'), 4000); if (d.cover) LERN.done('dienst'); if (d.macht || d.ware || d.food) LERN.see('kette'); if (d.cap && g.S.people.length > 12) LERN.see('miete'); } }
+    if (e.type === 'built' && e.b) { const d = g.BDEF[e.b.t]; if (!d.paint) { LERN.done('bauen'); if (!d.decor && !d.flat) setTimeout(() => LERN.see('strasse'), 4000); if (d.cover) LERN.done('dienst'); if (d.lease) LERN.see('pacht'); if (d.macht || d.ware || d.food) LERN.see('kette'); if (d.cap && g.S.people.length > 12) LERN.see('miete'); } }
     if (e.type === 'movein' || e.type === 'moved') { LERN.see('leben'); if (g.S.flags.reno_rathaus) LERN.see('miete'); }
+    if (e.type === 'built' && e.b && g.BDEF[e.b.t].lease) LERN.see('pacht');
+    if (e.type === 'lease') LERN.done('pacht');
+    if (e.type === 'betrieb' && e.mode === 'stadt') { LERN.done('pacht'); LERN.see('stadtb'); }
+    if (e.type === 'hired' && e.b && e.b.betrieb === 'stadt') LERN.done('stadtb');
     if (e.type === 'follow') LERN.done('leben');
     if (e.type === 'wish') LERN.see('wunsch');
     if (e.type === 'upgraded') LERN.done('ausbau');

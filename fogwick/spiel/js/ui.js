@@ -227,6 +227,7 @@ body.dlg-open #dock{visibility:hidden}
 .kq button{min-height:40px;font-size:18px;color:#2a1c10;background:linear-gradient(#fff6dc,#ecd9a6);border-color:#6b4a1c}.kq button.pri{background:linear-gradient(#e2b456,#a8742a)}.kq button.no{background:transparent;box-shadow:none;border-style:dashed}
 .kend{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}.kend h2{font-size:28px;margin:4px 0}.kend .kstats{display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:6px 14px;margin:6px 0}.kend .kstats div{display:flex;flex-direction:column;padding:6px 10px;border:2px solid #c9a46a;border-radius:8px;background:#fffaf0}.kend .kstats span{font-size:15px;opacity:.8}.kend .kstats b{font-size:24px;font-weight:400;color:#7a3d10}.kend .row button{min-width:160px;min-height:46px;font-size:20px}@media (orientation:landscape){.kend .kstats{grid-template-columns:repeat(4,minmax(110px,1fr))}}
 .kpname{display:flex;flex-direction:column;gap:8px}.kpname input{font:inherit;font-size:20px;padding:6px 10px;border:3px solid #8a5a2b;border-radius:6px;background:#fffaf0;color:#3b2414}.kpnan button{flex:1}
+#kroadpv{position:fixed;inset:0;pointer-events:none;z-index:15}#kroadpv[hidden]{display:none}#kroadpv i{position:absolute;width:14px;height:8px;margin:-4px 0 0 -7px;border-radius:50%;background:#ffd84a;box-shadow:0 0 0 2px #6b4a12;animation:kpv 1s ease-in-out infinite alternate}@keyframes kpv{to{opacity:.45}}#roadb[hidden]{display:none}
 .kmenu .row{margin-top:5px;gap:6px}.kmenu .row button{min-height:40px;padding:2px 10px;font-size:17px}.kmenu .kver{font-size:12px;line-height:1.1;margin:5px 0 0;opacity:.7}
 @media (max-height:480px) and (min-width:640px){.kmenu{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;align-items:start}.kmenu .kvol{margin:2px 52px 2px 0}.kmenu .kver{grid-column:1/3}#sheet.kfit h2{margin:0 0 2px}}
 @media (max-height:660px) and (max-width:639px){.kmenu .row{margin-top:3px}.kmenu .row button{min-height:36px;font-size:16px}.kmenu .kvol input{height:28px}.kmenu .kver{display:none}}
@@ -756,6 +757,7 @@ try {
   const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v);
   // Tafel immer neben dem Bau-Schatten (gegenüberliegende Seite, mit Abstand): Haus und Drehung bleiben sichtbar
   ui.lagePos = () => {
+    ui.roadPos && ui.roadPos();
     const el = $('klage'), G = GG(), g = el && !el.hidden && G.ghost; if (!g || !G.clientOf) return;
     const d = (window.SIM && SIM.PD ? SIM.PD(g.t) : G.BDEF[g.t]), pts = safe(() => [[0, 0, 0], [d.w, 0, 0], [0, d.h, 0], [d.w, d.h, 0], [d.w / 2, d.h / 2, 26 + Math.max(d.w, d.h) * 14]].map(([i, j, z]) => G.clientOf((g.x + i) * 16, (g.y + j) * 16, z)), null); if (!pts) return;
     const B = { l: Math.min(...pts.map(p => p[0])) - 6, r: Math.max(...pts.map(p => p[0])) + 6, t: Math.min(...pts.map(p => p[1])) - 6, b: Math.max(...pts.map(p => p[1])) + 6 }; ui.ghostRect = { left: B.l, right: B.r, top: B.t, bottom: B.b };
@@ -768,9 +770,17 @@ try {
     for (const k of order) { let [x, y] = cands[k]; x = Math.max(4, Math.min(innerWidth - w - 4, x)); y = Math.max(tl, Math.min(bl - h, y)); const sc = (hit(x, y, ui.ghostRect) ? 1000 : 0) + obs.filter(r => hit(x, y, r)).length * 10 + order.indexOf(k); if (sc < bs) { bs = sc; best = [x, y]; } }
     el.style.left = Math.round(best[0]) + 'px'; el.style.top = Math.round(best[1]) + 'px';
   };
+  // Kein Straßenanschluss: Knopf „Straße anbauen (x G)“ + Vorschau des Feldwegs (gelbe Punkte auf den Feldern)
+  ui.roadCheck = () => { const G = GG(), g = G.ghost && $('place') && !$('place').hidden ? G.ghost : null; let pl = null;
+    if (g && safe(() => G.ghostWhy(), '') === 's_no_weg') pl = safe(() => SIM.roadPlan(g.t, g.x, g.y), null); ui.roadPl = pl;
+    let rb = $('roadb'); if (!rb && $('okb')) { rb = document.createElement('button'); rb.id = 'roadb'; rb.type = 'button'; rb.className = 'pri'; $('okb').before(rb); rb.onclick = e => { e.stopPropagation(); if (ui.roadPl && SIM.buildRoad(ui.roadPl)) { safe(() => SIM.sfx('tick')); ui.roadPl = null; ui.roadCheck(); ui.update(); ui.lage(); } else ui.toast(T('notEnough') || '…'); }; }
+    if (rb) { rb.hidden = !pl; if (pl) rb.textContent = t('s_road_auto', { g: pl.cost }); }
+    let pv = $('kroadpv'); if (!pv) { pv = document.createElement('div'); pv.id = 'kroadpv'; document.body.appendChild(pv); } pv.hidden = !pl; if (pl && pv._n !== pl.tiles.length) { pv.innerHTML = pl.tiles.map(() => '<i></i>').join(''); pv._n = pl.tiles.length; } ui.roadPos(); };
+  ui.roadPos = () => { const pv = $('kroadpv'), G = GG(); if (!pv || pv.hidden || !ui.roadPl || !G.clientOf) return; ui.roadPl.tiles.forEach((tl, i) => { const p = G.clientOf(tl[0] * 16 + 8, tl[1] * 16 + 8, 0), d = pv.children[i]; if (d) { d.style.left = Math.round(p[0]) + 'px'; d.style.top = Math.round(p[1]) + 'px'; } }); };
   ui.lage = () => {
     const G = GG(); let el = $('klage');
     const g = G.ghost && $('place') && !$('place').hidden ? G.ghost : null, L = g ? safe(() => G.ghostLage(), null) : null;
+    ui.roadCheck && ui.roadCheck();
     ui.ghostEff = L && L.eff && !(G.S.gruend && G.S.gruend.t === g.t) ? L.eff : null;
     if (!L || (!L.home && !L.eff)) { if (el) el.hidden = true; sig = ''; return; }
     if (!el) { el = document.createElement('div'); el.id = 'klage'; document.body.appendChild(el); el.addEventListener('pointerdown', e => { if (!e.target.closest('.kmore')) return; e.preventDefault(); e.stopPropagation(); ui.lageMore = !ui.lageMore; sig = ''; ui.lage(); }, true); }
@@ -793,3 +803,29 @@ try {
   };
 }
 }
+// ---------- Felder wie bei Sims (Abschnitt 17, iPhone-Test): Tippen = Startpunkt, Ziehen = Länge in einer Reihe, „Bauen“ bestätigt.
+// Gezeichnet wird erst nach „Bauen“ – versehentliches Ziehen verändert nur die Vorschau. render.js bleibt unverändert: SIM.paint wird für Felder abgefangen.
+(() => {
+  const $ = id => document.getElementById(id), LINE = { start: null, cur: null, tiles: [] }; let fresh = true;
+  const isLine = tp => tp === 'feld';
+  const orig = SIM.paint;
+  const lineTiles = () => { const a = LINE.start, b = LINE.cur || a; if (!a) return []; const dx = b[0] - a[0], dy = b[1] - a[1], hor = Math.abs(dx) >= Math.abs(dy), n = hor ? Math.abs(dx) : Math.abs(dy), s = Math.sign(hor ? dx : dy) || 1, o = [];
+    for (let i = 0; i <= Math.min(n, 30); i++) { const x = a[0] + (hor ? i * s : 0), y = a[1] + (hor ? 0 : i * s); if (SIM.canPlace('feld', x, y)) o.push([x, y]); } return o; };
+  SIM.paint = function (tp, x, y, quiet) {
+    if (!isLine(tp)) return orig.apply(this, arguments);
+    if (fresh) { fresh = false; const s = LINE.start, near = s && LINE.tiles.some(t => Math.abs(t[0] - x) + Math.abs(t[1] - y) <= 1); if (!near) { LINE.start = [x, y]; LINE.cur = null; } else LINE.cur = [x, y]; }
+    else LINE.cur = [x, y];
+    LINE.tiles = lineTiles(); show(); return false; };
+  addEventListener('pointerdown', e => { if (e.target && e.target.id === 'game') fresh = true; }, true);
+  const pv = document.createElement('div'); pv.id = 'kfldpv'; pv.hidden = true; document.body.appendChild(pv);
+  const st = document.createElement('style'); st.textContent = '#kfldpv{position:fixed;inset:0;pointer-events:none;z-index:15}#kfldpv[hidden]{display:none}#kfldpv i{position:absolute;width:22px;height:12px;margin:-6px 0 0 -11px;border-radius:50%;background:#9be06a;box-shadow:0 0 0 2px #2f6a2a;opacity:.9}#kfldpv i.s{background:#ffd84a;box-shadow:0 0 0 2px #6b4a12}#fldok[hidden]{display:none}'; document.head.appendChild(st);
+  function show() { const G = window.G, tool = G && G.tool; let b = $('fldok');
+    if (!b && $('tbdone')) { b = document.createElement('button'); b.id = 'fldok'; b.className = 'pri'; b.type = 'button'; $('tbdone').before(b); b.onclick = e => { e.stopPropagation(); let n = 0; for (const [x, y] of LINE.tiles) if (orig.call(SIM, 'feld', x, y, true)) n++; if (n) SIM.sfx('tick'); LINE.start = null; LINE.cur = null; LINE.tiles = []; show(); window.ui && ui.update(); }; }
+    const on = isLine(tool) && LINE.tiles.length > 0; if (!isLine(tool)) { LINE.start = null; LINE.tiles = []; }
+    if (b) { b.hidden = !on; if (on) { const c = LINE.tiles.length * G.BDEF.feld.cost; b.textContent = t('s_fld_ok', { n: LINE.tiles.length, g: c }); b.disabled = G.S.gold < c; } }
+    { const h = $('tbhint'); if (h && isLine(tool)) h.textContent = t(LINE.start ? 's_fld_hint2' : 's_fld_hint1'); }
+    pv.hidden = !on; if (on && pv.children.length !== LINE.tiles.length) pv.innerHTML = LINE.tiles.map((_, i) => '<i' + (i === 0 ? ' class="s"' : '') + '></i>').join(''); pos(); }
+  function pos() { if (pv.hidden || !window.G || !G.clientOf) return; LINE.tiles.forEach((tl, i) => { const p = G.clientOf(tl[0] * 16 + 8, tl[1] * 16 + 8, 0), d = pv.children[i]; if (d) { d.style.left = Math.round(p[0]) + 'px'; d.style.top = Math.round(p[1]) + 'px'; } }); }
+  const loop = () => { if (window.G && G.tool !== undefined) { if (!isLine(G.tool) && (LINE.start || !pv.hidden)) show(); else if (isLine(G.tool)) pos(); } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+  setInterval(() => { if (window.G && isLine(G.tool)) show(); }, 400);
+})();

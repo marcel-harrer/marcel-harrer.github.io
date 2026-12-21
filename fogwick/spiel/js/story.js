@@ -224,7 +224,7 @@ function chapterEnd() { const S0 = G.S, F = S0.flags; if (F.kapEnd) return; if (
   document.getElementById('kendok').onclick = () => ui.close();
   if (!F.wm) { F.wm = 1; dialog(R, WM.start, { mood: 'idee' }); } }   // Rosies Wilma-Auftrag erscheint, sobald die Karte zu ist (egal ob „Weiter“ oder ×)
 const STORY = window.STORY = {
-  mains, quests, LETTERS, tx, say, dialog, letter, progress, chapterEnd,
+  mains, quests, LETTERS, WM, LEGENDE, tx, say, dialog, letter, progress, chapterEnd,
   get current() { const q = cur(); if (!q) return null; const [a, b] = progress(q); const h = hint(q); return { id: q.id, title: tx(q.title), goal: tx(q.goal) + (h ? ' — ' + h : ''), hint: h, cur: a, max: b, gold: q.gold, index: st().i, total: quests.length }; },
   get list() { return quests.map((q, i) => ({ id: q.id, title: tx(q.title), goal: tx(q.goal) + (i === st().i && hint(q) ? ' — ' + hint(q) : ''), done: !!st().done[q.id], active: i === st().i, gold: q.gold })); },
   get showing() { return showing; }, get tutorial() { return tutorial(); },
