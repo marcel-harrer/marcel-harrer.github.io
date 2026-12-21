@@ -129,7 +129,7 @@ function letter(id, p, extra) { window.SND && SND.play('brief'); const Lt = LETT
   if (POSTED[id]) { G.post.add({ kind: POSTED[id], letter: id, who: w.who, title: lines[0], lines, mood: Lt.mood, key: Lt.who, pid: extra && extra.pid, help: id === 'druck' ? 1 : 0, balance: extra && extra.balance ? 1 : 0 }); return; } G.S.letters.push({ id, day: G.S.day, who: w.who, lines }); if (G.S.letters.length > 20) G.S.letters.shift(); say(Object.assign({ who: w.who, portraitLook: w.portraitLook, lines, mood: Lt.mood, letter: Lt.who !== R && Lt.who !== 'wilma', ghost: !!w.ghost }, extra || {})); }
 function intro(q) { if (st().intro[q.id]) return; st().intro[q.id] = 1; if (q.id === 'felder' && !G.S.flags.hofHilfe) { G.S.flags.hofHilfe = 1; G.S.gold += 1500; const Ld = G.S.ledger; Ld.today.s_l_foerder = (Ld.today.s_l_foerder || 0) + 1500; Ld.month.s_l_foerder = (Ld.month.s_l_foerder || 0) + 1500; } if (q.id === 'zuzug' && !G.arrivalStats({}).sel.fit) { for (let k = 0; k < 10; k++) { const a = G.debug.newApplicant(); if (G.arrivalStats({}).sel.fit) break; G.rejectImmigrant(a.id, true); } } /* der erste Zuzügler passt sicher in ein altes Haus */ if (q.id === 'wohnen') st().capBase = capNow(); if (q.id === 'bilanz') st().bilAt = G.S.day + G.S.time + 0.9; if (q.id === 'ankunft') showNewcomer(); st().bases = {}; if (q.id !== 'wohnen' && q.id !== 'sicherheit') (function scan(n) { if (!Array.isArray(n)) return; if (n[0] === 'built') st().bases[n[1].join()] = n[1].reduce((s, k) => s + (G.S.stat['built_' + k] || 0), 0); else for (const x of n) scan(x); })(q.need); dialog(R, q.intro, { mood: q.mood, quest: { id: q.id, title: tx(q.title), goal: tx(q.goal) } }); G.emit('event', { type: 'quest', q }); }
 let busyN = 0;
-const uiBusy = () => { const sh = document.getElementById('sheet'); return !!(window.REGIE && REGIE.busy) || !!(G.ghost || G.tool) || !!document.getElementById('sfb-panel') || !!(sh && !sh.hidden) || !!document.querySelector('.k-open,[data-open="1"]'); };
+const uiBusy = () => { const sh = document.getElementById('sheet'); return !!(window.REGIE && REGIE.busy) || !!(G.ghost || G.tool) || !!document.getElementById('sfb-panel') || !!(sh && !sh.hidden) || !!document.querySelector('.k-open,[data-open="1"],.fd-card,#gb-card'); };
 function update() {
   const s = st(), q = cur(); if (!q) return;
   if (G.S.flags.arrival) return;
@@ -227,28 +227,333 @@ function chapterEnd() { const S0 = G.S, F = S0.flags; if (F.kapEnd) return; if (
   document.getElementById('kendok').onclick = () => ui.close();
   if (!F.wm) { F.wm = 1; dialog(R, WM.start, { mood: 'idee' }); }
   // Brücke zu Kapitel 2: Rosie stellt das Aufgabenbrett vor, 3 erste Aufträge (Gebiet erweitern nur, wenn es die Funktion gibt)
-  if (window.BRETT) { BRETT.start(['gebiet', 'pop', 'laeden', 'baeume']); dialog(R, [L('Und noch etwas, {name}: Ab jetzt hängen im Rathaus Aufträge an meinem Brett – immer drei. Ist einer erledigt, hänge ich einen neuen auf.', 'One more thing, {name}: from now on there are tasks on my board at the town hall – always three. When one is done, I pin up a new one.'), L('Kapitel 2 folgt bald. Bis dahin: Lass Fogwick wachsen!', 'Chapter 2 is coming soon. Until then: let Fogwick grow!')], { mood: 'lachen' }); } }   // Rosies Wilma-Auftrag erscheint, sobald die Karte zu ist (egal ob „Weiter“ oder ×)
+  if (window.BRETT) { BRETT.start(['gebiet', 'pop', 'laeden', 'baeume']); dialog(R, [L('Und noch etwas, {name}: Ab jetzt hängen im Rathaus Aufträge an meinem Brett – immer drei. Ist einer erledigt, hänge ich einen neuen auf.', 'One more thing, {name}: from now on there are tasks on my board at the town hall – always three. When one is done, I pin up a new one.'), L('Und schau gleich ins Postfach – ich habe dir etwas geschrieben.', 'And check the mailbox soon – I\u2019ve written you something.')], { mood: 'lachen' }); } }   // Rosies Wilma-Auftrag erscheint, sobald die Karte zu ist (egal ob „Weiter“ oder ×)
+// ======================================================================================================
+// ---------- Kapitel 2 „Das Licht in der Sternwarte“ (Texte: js/i18n-k2.js → window.K2TXT) ----------
+// Speicher: S.story.k2 = { i, done, intro, spur:{fall:{id:1}}, fall:{fall:1}, … } · S.flags.kapitel = 2 · Gebäude bahnsteig/sternwarte (4 Stufen, Grafik js/art-k2.js)
+const K2T = window.K2TXT || { Q: {}, FALL: {}, names: {}, misc: {}, letters: {}, tafel: {}, brief: {} };
+const MOODK2 = { verlegen: 'naja', muede: 'wolke', stolz: 'lachen' };
+const LOOKK2 = {
+  quill: { body: 'slim', skin: 's1', hair: { style: 'seitenscheitel', color: 'grau' }, face: { shape: 'schmal', detail: 'brauen' }, glasses: 'rund:gold', top: 'hemd_krawatte:weiss:weinrot', jacket: 'blazer:navy', jAlways: true, bottom: 'stoffhose:anthrazit', shoes: 'halbschuhe:schwarz', accessory: ['uhr'], sex: 'm' },
+  otto: { body: 'stout', skin: 's2', hair: { style: 'kurz', color: 'grau' }, face: { shape: 'kantig', detail: 'schnauzer' }, top: 'hemd_krawatte:himmel:navy', jacket: 'uniform:polizei', jAlways: true, bottom: 'stoffhose:polizei', shoes: 'halbschuhe:schwarz', head: 'polizeimuetze:polizei', sex: 'm' },
+  kind: { body: 'slim', skin: 's2', hair: { style: 'zoepfe', color: 'blond', accent: 'rot' }, face: { shape: 'rund', detail: 'sommersprossen', lashes: true }, top: 'ringel:rot:weiss', bottom: 'rock:navy', shoes: 'turnschuhe:weiss:rot', sex: 'f', age: 8 },
+};
+const k2 = () => { const s = st(); if (!s.k2) s.k2 = { i: 0, done: {}, intro: {}, spur: {}, fall: {}, seen: {} }; return s.k2; };
+const k2who = key => { if (key === 'quill' || key === 'otto') return { who: K2T.names[key], portraitLook: LOOKK2[key] }; if (key === 'kind') return { who: tx(K2T.names.kind), portraitLook: LOOKK2.kind };
+  if (key === 'alle') return { who: tx(K2T.names.alle), portraitLook: null }; if (key === 'henry') return { who: tx(K2T.names.henry), portraitLook: null }; if (key === 'info') return { who: tx(K2T.names.info), portraitLook: null }; return whoOf(key); };
+// eine Folge von Sprecher-Blöcken {who, mood, lines} ins Dialog-Fenster; o.after nach dem letzten, o.choices am letzten
+function k2say(seq, o) { o = o || {}; seq = [].concat(seq || []).filter(Boolean); seq.forEach((D, i) => { const w = k2who(D.who), last = i === seq.length - 1;
+  say(Object.assign({ who: w.who, portraitLook: w.portraitLook, ghost: !!w.ghost, lines: D.lines.map(l => fill(tx(l), o.p)), mood: MOODK2[D.mood] || D.mood || 'nett', letter: D.who === 'henry' }, last && o.choices ? { choices: o.choices } : {}, last && o.after ? { after: o.after } : {})); }); }
+const k2line = (who, l, mood) => k2say([{ who, mood: mood || 'nett', lines: [l] }]);
+const gold2 = (g, key) => { if (!g) return; G.S.gold += g; const Ld = G.S.ledger; const k = key || 's_l_foerder'; Ld.today[k] = (Ld.today[k] || 0) + g; Ld.month[k] = (Ld.month[k] || 0) + g; };
+// Bank-Gebäude: kommt vom Agenten „Wirtschaft“ (sim.js). Ohne Bank-Gebäude: Spar-Ziel.
+const bankType = () => { const D = G.BDEF; try { if (window.BANK && (BANK.type || BANK.id) && D[BANK.type || BANK.id]) return BANK.type || BANK.id; } catch (e) { /* egal */ }
+  for (const k of ['sparkasse', 'bankhaus', 'geldbank', 'bankfiliale', 'kreditbank', 'bank_geb', 'bankgebaeude', 'stadtbank', 'bank2']) if (D[k]) return k;
+  return Object.keys(D).find(k => k !== 'bank' && (D[k].bankhaus || D[k].isBank || (/bank/.test(k) && !D[k].decor))) || null; };
+const bankB = () => { const t = bankType(); return t ? G.S.b.find(b => b.t === t && !b.closed) : null; };
+const STUFE2 = { 2: { pop: 50, ans: 150 }, 3: { pop: 80, ans: 180 }, 4: { pop: 130, ans: 220 } };   // Figuren im Tal + Ansehen (Leistung: Kleinstadt-Zahl hier anpassen)
+Object.assign(NEED, {
+  flagmin: (k, n) => [(+G.S.flags[k] || 0) >= n ? 1 : 0, 1],
+  gebiet: id => [window.GEBIET && GEBIET.has && GEBIET.has(id) ? 1 : 0, 1],
+  lvl: (tp, n) => [Math.max(0, ...G.S.b.filter(b => b.t === tp && !b.closed).map(b => b.lv || 1)) >= n ? 1 : 0, 1],
+  fall: id => [k2().fall[id] ? 1 : 0, 1],
+  fund: id => [window.FUND && FUND.has(id) ? 1 : 0, 1],
+  ans: n => [Math.min(n, Math.round(G.S.ansehen)), n],
+  gold: n => [Math.min(n, Math.round(G.S.gold)), n],
+  stufe: n => NEED.all(['pop', STUFE2[n].pop], ['ans', STUFE2[n].ans]),
+  bankb: () => bankType() ? [bankB() ? 1 : 0, 1] : NEED.gold(2000),
+  bankset: () => [k2().bankSet || (G.S.stat.bankSet || 0) > (k2().bankSet0 || 0) || (k2().rate0 !== undefined && (G.S.bankRate || null) !== k2().rate0) ? 1 : 0, 1],
+  founded: () => [k2().founded ? 1 : 0, 1],
+  bahn: () => [k2().bahnNah ? 1 : 0, 1],
+});
+const Q2 = [
+  { id: 'postfach', need: ['flagmin', 'kapitel', 2], gold: 300 },
+  { id: 'bank', need: ['bankb'], gold: 800, ansehen: 8 },
+  { id: 'zins', need: ['bankset'], gold: 200 },
+  { id: 'gruender', need: ['founded'], gold: 500, ansehen: 5 },
+  { id: 'gemeinde', need: ['stufe', 2], gold: 1000 },
+  { id: 'wache', need: ['lvl', 'polizei', 2], gold: 400, ansehen: 5 },
+  { id: 'fall1', need: ['fall', 'zwerge'], gold: 600, herz: 3 },
+  { id: 'schule', need: ['all', ['count', ['schule'], 1], ['stufe', 3]], gold: 1200, ansehen: 8 },
+  { id: 'fall2', need: ['fall', 'licht'], gold: 500, ansehen: 6 },
+  { id: 'huegel', need: ['gebiet', 'huegel'], gold: 1000 },
+  { id: 'sternwarte', need: ['flag', 'reno_sternwarte'], gold: 800, ansehen: 10 },
+  { id: 'lampe', need: ['all', ['fund', 'linse'], ['flag', 'lamp_key'], ['flag', 'lamp_brenner']], gold: 600, herz: 4 },
+  { id: 'bahnsteig', need: ['all', ['bahn'], ['flag', 'wm_henry']], gold: 500, herz: 5 },
+  { id: 'fall3', need: ['fall', 'festkasse'], gold: 612 },
+  { id: 'kleinstadt', need: ['all', ['stufe', 4], ['count', ['schule'], 1], ['bankb']], gold: 2000 },
+  { id: 'stadtfest', need: ['all', ['stat', 'stadtfest', 1], ['flag', 'k2_finale']], gold: 1500, herz: 10 },
+  { id: 'epilog', need: ['flag', 'k2_epilog'], gold: 500 },
+];
+const QT = id => K2T.Q[id] || {};
+const k2on = () => (+G.S.flags.kapitel || 1) >= 2 && !!Q2[k2().i];
+const k2cur = () => k2on() ? Q2[k2().i] : null;
+const caseOf = qid => ({ fall1: 'zwerge', fall2: 'licht', fall3: 'festkasse' })[qid] || null;
+const curCase = () => { const q = k2cur(); return q ? caseOf(q.id) : null; };
+function k2goal(q) { const T = QT(q.id); return tx(q.id === 'bank' && !bankType() ? T.gAlt : T.g); }
+function k2hint(q) {
+  const S0 = G.S, n = q.need, sto = k => tx(K2T.misc.stufe).replace('{p}', S0.people.length).replace('{P}', STUFE2[k].pop).replace('{a}', Math.round(S0.ansehen)).replace('{A}', STUFE2[k].ans);
+  if (q.id === 'gemeinde') return sto(2); if (q.id === 'schule') return sto(3); if (q.id === 'kleinstadt') return sto(4);
+  if (q.id === 'bank' && !bankType()) return tx(K2T.misc.bankAlt);
+  if (q.id === 'huegel') { const a = window.GEBIET && GEBIET.AREAS && GEBIET.AREAS.find(x => x.id === 'huegel'); return a && S0.gold < a.cost ? tx(K2T.misc.gold).replace('{n}', Math.ceil(a.cost - S0.gold).toLocaleString(window.LANG === 'en' ? 'en' : 'de-AT')) : ''; }
+  if (caseOf(q.id)) { const c = caseOf(q.id); return tx(K2T.tafel.spuren).replace('{n}', Object.keys(k2().spur[c] || {}).length); }
+  if (q.id === 'lampe') { const T = QT('lampe').teile, have = [window.FUND && FUND.has('linse'), G.S.flags.lamp_key, G.S.flags.lamp_brenner]; return T.map((t2, i) => (have[i] ? '✓ ' : '· ') + tx(t2)).join('  '); }
+  if (q.id === 'bahnsteig') return k2().bahnNah && !G.S.flags.wm_henry ? tx(QT('bahnsteig').nacht) : '';
+  if (q.id === 'stadtfest') return G.S.stat.stadtfest ? tx(QT('stadtfest').lauft) : '';
+  return n[0] === 'stat' || n[0] === 'pop' ? progress(q).join(' / ') : '';
+}
+// ---------- Gebäude: Alter Bahnsteig (Deko) und Sternwarte (Hügel) – je 4 Stufen, Grundstück von Anfang an in Endgröße ----------
+function k2defs() {
+  const D = G.BDEF, mk = (k, d, lvs, au) => { if (D[k]) return; d.id = k; d.stufe = d.tier; d.house = 0; d.home = 0; d.appeal = d.fx.P; d.au = au; d.lg = [Math.round(au.reduce((s, e) => s + e[1], 0)), Math.max(...au.map(e => e[2]))];
+    Object.defineProperties(d, { name: { get: () => t('s_b_' + k) }, desc: { get: () => t('s_d_' + k) }, unlock: { get: () => 0 }, locked: { get: () => false } });
+    let prev = d; d.lvs = [d].concat(lvs.map((o, i) => { const e = Object.create(prev); Object.assign(e, o, { lv: i + 2, upCost: o.cost }); delete e.cost; e.cost = d.cost; e.house = 0; prev = e; return e; })); d.lv = 1; D[k] = d; };
+  mk('bahnsteig', { w: 2, h: 1, cost: 350, tier: 0, cat: 'deco', decor: 1, fx: { P: 1.5, r: 3 } }, [{ cost: 250, fx: { P: 2, r: 4 } }, { cost: 400, fx: { P: 2.5, r: 5 } }, { cost: 650, fx: { P: 3, r: 6 } }], [['leben', 2, 3, 'bank'], ['laerm', -1, 1, 'treff']]);
+  mk('sternwarte', { w: 3, h: 3, cost: 0, tier: 0, cat: 'special', decor: 1, fx: { P: 3, r: 5 } }, [{ cost: 900, fx: { P: 4, r: 6 } }, { cost: 1500, fx: { P: 5, r: 7 } }, { cost: 2400, fx: { P: 6, r: 8 } }], [['leben', 3, 5, 'bank'], ['gruen', 1, 3]]);
+}
+function k2menu() { const c = G.CATS.find(c => c.id === 'deco'); if (c && !c.items.includes('bahnsteig')) { c.items.push('bahnsteig'); if (!G.BORDER.includes('bahnsteig')) G.BORDER.push('bahnsteig'); } }
+try { k2defs(); } catch (e) { console.warn('k2defs', e); }
+// Zinssatz gewählt (Bank-Fenster von ui.js ruft SIM.setBankRate) → Aufgabe „Der richtige Zins“
+if (window.SIM && SIM.setBankRate && !SIM.setBankRate._k2) { const o = SIM.setBankRate; SIM.setBankRate = function (r) { const v = o.apply(this, arguments); try { if (G.S && (+G.S.flags.kapitel || 1) >= 2) k2().bankSet = 1; } catch (e) { /* egal */ } return v; }; SIM.setBankRate._k2 = 1; }
+const sternB = () => G.S.b.find(b => b.t === 'sternwarte');
+const bCenter = b => { const d = SIM.DB(b); return [(b.x + d.w / 2) * 16, (b.y + d.h / 2) * 16]; };
+function placeStern() {
+  if (sternB() || !window.GEBIET || !GEBIET.has('huegel')) return sternB(); const a = GEBIET.AREAS.find(x => x.id === 'huegel'); if (!a) return null;
+  const cand = []; for (let y = a.y0; y <= a.y1 - 2; y++) for (let x = a.x0; x <= a.x1 - 2; x++) cand.push([x, y]); const mx = (a.x0 + a.x1) / 2 - 1, my = a.y0 + 1; cand.sort((p, q) => Math.hypot(p[0] - mx, p[1] - my) - Math.hypot(q[0] - mx, q[1] - my));
+  const g0 = G.S.gold, tst = window.ui && ui.toast, rot = SIM.rot; SIM.setRot(0); if (window.ui) ui.toast = () => { };
+  try { for (const [x, y] of cand) if (SIM.canPlace('sternwarte', x, y) && G.place('sternwarte', x, y)) break; } catch (e) { console.warn('stern', e); } finally { if (window.ui) ui.toast = tst; SIM.setRot(rot); G.S.gold = g0; }
+  const b = sternB(); if (b) { b.closed = G.S.flags.reno_sternwarte ? 0 : 1; b.v = G.S.flags.k2_finale ? 1 : 0; try { window.VIEW && VIEW.changed('b', b); } catch (e) { /* egal */ } } return b;
+}
+// ---------- Start: Brief im Rathaus-Postfach (auch alte Spielstände mit fertigem Kapitel 1, Freies Spiel ab Markt) ----------
+function k2letter() { const F = G.S.flags; if (F.k2brief) return; const ch1 = st().done.markt && F.kapEnd, free = F.free && G.S.stage >= 1; if (!ch1 && !free) return; if (showing || queue.length) return;
+  F.k2brief = 1; window.SND && SND.play('brief'); const B = K2T.brief; G.post.add({ kind: 'story', k2start: 1, who: whoOf(R).who, key: R, title: tx(B.subj), lines: B.lines.map(l => tx(l)), mood: 'nett' }); window.ui && ui.toast && ui.toast(tx(B.subj)); }
+function k2begin(it) { const F = G.S.flags; if (it) it.done = 1; if ((+F.kapitel || 1) >= 2) return; F.kapitel = 2; k2(); window.SND && SND.jingle && SND.jingle('kapitel', 'aufgabe'); }
+// ---------- Ablauf ----------
+function k2intro(q) {
+  const K = k2(), T = QT(q.id), F = G.S.flags; K.intro[q.id] = 1; K.qDay = G.S.day;
+  if (q.id === 'zins') { K.rate0 = G.S.bankRate || null; K.bankSet0 = G.S.stat.bankSet || 0; }
+  if (q.id === 'gruender') return k2say(T.intro, { choices: T.choices.map((c, i) => ({ id: 'm' + i, label: tx(c), run: () => { K.miloDay = G.S.day + (i ? 1 : 0); k2say([T.answers[i]]); } })) });
+  if (q.id === 'fall2' && !K.almaPost) { K.almaPost = 1; const sp = K2T.FALL.licht.spuren[1]; G.post.add({ kind: 'story', k2spur: 'licht.alma', who: whoOf('alma').who, key: 'alma', title: tx(sp.t).slice(0, 60) + ' …', lines: [tx(sp.t), tx(sp.t2)], mood: 'idee' }); }
+  if (q.id === 'lampe') K.cut0 = (G.S.flags.fundCut || {}).huegel || 0;
+  if (q.id === 'bahnsteig') k2menu();
+  if (q.id === 'huegel') { const a = window.GEBIET && GEBIET.AREAS.find(x => x.id === 'huegel'); k2say(T.intro, { after: () => { if (a && G.S.gold < a.cost && !K.quillHill) { K.quillHill = 1; k2say(T.quill); window.ui && ui.toast && ui.toast(tx(T.tipp)); } } }); return; }
+  if (T.intro) k2say(T.intro);
+}
+function k2done(q) {
+  const K = k2(), T = QT(q.id), F = G.S.flags; K.done[q.id] = 1; K.i++; G.S.goals['k2_' + q.id] = 1;
+  gold2(q.gold); if (q.ansehen) G.debug.fame(q.ansehen, 'quest'); if (q.herz) try { G.addHerz(q.herz); } catch (e) { /* egal */ }
+  window.SND && SND.jingle && SND.jingle(K.i >= Q2.length ? 'kapitel' : 'aufgabe', 'aufgabe');
+  window.ui && ui.toast && ui.toast(t('s_q_done', { q: tx(T.t) }) + (q.gold ? ' · ' + t('s_q_reward', { g: q.gold }) : '')); SIM.sfx('star');
+  const after = () => { if (q.id === 'zins') window.ui && ui.toast && ui.toast(tx(T.tip)); if (q.id === 'wache') window.ui && ui.toast && ui.toast(tx(T.tip));
+    if (q.id === 'bank') G.post.add({ kind: 'info', who: whoOf('alma').who, key: 'alma', title: tx(K2T.letters.alma).slice(0, 60) + ' …', lines: [tx(K2T.letters.alma)] });
+    if (q.id === 'gruender') window.ui && ui.toast && ui.toast('Milo: ' + tx(K2T.letters.milo));
+    if (q.id === 'fall1') G.post.add({ kind: 'info', who: K2T.names.otto, key: 'otto', title: tx(K2T.FALL.zwerge.notiz).slice(0, 60) + ' …', lines: [tx(K2T.FALL.zwerge.notiz)] });
+    if (q.id === 'epilog') setTimeout(k2End, 400); };
+  if (q.id === 'kleinstadt') return k2say(T.outro, { choices: K2T.Q.kleinstadt.wappen.map((w, i) => ({ id: 'w' + i, label: tx(w), run: () => { F.wappen = i + 1; after(); } })) });
+  if (q.id === 'postfach' || q.id === 'epilog' || !T.outro) { if (T.outro) k2say(T.outro, { after }); else after(); } else k2say(T.outro, { after });
+  G.emit('event', { type: 'questDone', q: { id: 'k2_' + q.id } });
+}
+function k2update() {
+  const q = k2cur(); if (!q) return; const K = k2();
+  if (!K.intro[q.id]) { if (!showing && !queue.length && !uiBusy()) k2intro(q); return; }
+  if (showing || queue.length) return;
+  const [a, b] = progress(q); if (a >= b) k2done(q);
+}
+function k2slow() {
+  k2antrag(); if (!window.K2TXT) return; const F = G.S.flags, S0 = G.S; k2letter(); if ((+F.kapitel || 1) < 2) return; const K = k2(), q = k2cur();
+  if (window.GEBIET && GEBIET.has && GEBIET.has('huegel') && !sternB()) placeStern();
+  if (K.done.lampe || (q && Q2.indexOf(q) >= Q2.findIndex(x => x.id === 'bahnsteig'))) k2menu();
+  if (q && q.id === 'gruender' && K.miloDay != null && S0.day >= K.miloDay && !K.founded) { K.founded = 1; S0.stat.founderLoans = (S0.stat.founderLoans || 0) + 1; const m = main('milo'); if (m) { m.geld = (m.geld || 0) + 120; m.glow = 3; } }
+  if (q && q.id === 'kleinstadt' && S0.people.length >= 100 && !K.hugo && !showing && !uiBusy()) { K.hugo = 1; k2say(QT('kleinstadt').hugo); }
+  if (q && q.id === 'bahnsteig') k2bahnNight();
+  if (q && q.id === 'stadtfest') k2festTick();
+  if (K.done.stadtfest) { const b = sternB(); if (b && !(b.v & 1)) { b.v = 1; try { VIEW.changed('b', b); } catch (e) { /* egal */ } } }
+}
+G.on('event', e => { if (!G.S || (+G.S.flags.kapitel || 1) < 2) return; const K = k2(), q = k2cur();
+  if (e.type === 'founded') { K.founded = 1; G.S.stat.founderLoans = (G.S.stat.founderLoans || 0) + 1; }
+  if (e.type === 'built' && e.b && e.b.t === 'bahnsteig') { const bs = G.S.b.find(b => b.t === 'bushalt'); if (bs && Math.abs(e.b.x - bs.x) + Math.abs(e.b.y - bs.y) <= 6) K.bahnNah = 1; else if (q && q.id === 'bahnsteig') ui.toast && ui.toast(tx(QT('bahnsteig').nah)); }
+  if (e.type === 'gebiet' && e.id === 'huegel') setTimeout(() => { const b = placeStern(); if (b && window.REGIE && REGIE.enabled) { const [x, y] = bCenter(b); REGIE.request('k2huegel', () => [['camTo', x, y, Math.min(6, Math.max(G.cine.get().z + 1, 4)), 2.2], ['text', QT('huegel').kauf, 4], ['back', 1.6]], {}); } }, 4200);
+});
+// ---------- Krimi-Fälle: Lupen in der Stadt (DOM über dem Spielbild), Fall-Tafel ----------
+function spurPos(sp) {
+  const rh = G.S.b.find(b => b.t === 'rathaus'), cen = b => b ? bCenter(b) : null, at = sp.at;
+  if (sp.wo === 'person') { const p = main(sp.who); if (p && (p.st === 'out' || p.st === 'walk')) return [p.x, p.y - 4]; const b = p && SIM.bOf(p.loc || p.home); return cen(b) || (rh && [cen(rh)[0] + (sp.who === 'alma' ? 18 : -18), cen(rh)[1]]); }
+  if (at === 'bushalt') return cen(G.S.b.find(b => b.t === 'bushalt'));
+  if (at === 'milo') { const m = main('milo'), b = (m && SIM.bOf(m.job)) || G.S.b.find(b => b.t === 'gemischt') || G.S.b.find(b => b.t === 'kiosk'); return cen(b) || cen(rh); }
+  if (at === 'hang') { const a = window.GEBIET && GEBIET.list && GEBIET.list().find(x => x.id === 'huegel'); return a && a.sign ? [a.sign[0] * 16 + 8, a.sign[1] * 16 + 8] : cen(rh); }
+  if (at === 'bank') return cen(bankB()) || (rh && [cen(rh)[0] + 20, cen(rh)[1] + 6]);
+  if (rh) { const c = cen(rh); return at === 'rathaus2' ? [c[0] + 14, c[1] + 10] : [c[0] - 14, c[1] + 4]; } return null;
+}
+let lupen = [], lupeCss = 0;
+function lupeIco() { const c = document.createElement('canvas'), M = ['....kkkk....', '..kkwwwwkk..', '.kwwccccwwk.', '.kwcllcccwk.', 'kwcllcccccwk', 'kwclcccccc wk', 'kwcccccccwk.', '.kwcccccwk..', '.kkwwwwwkk..', '...kkkkkyyk.', '.........kyyk', '..........kyk'], pal = { k: '#3a2412', w: '#c9973f', c: '#bfe6f0', l: '#ffffff', y: '#8a5228' };
+  c.width = c.height = 13 * 3; const x = c.getContext('2d'); M.forEach((r, j) => [...r].forEach((ch, i) => { if (pal[ch]) { x.fillStyle = pal[ch]; x.fillRect(i * 3, j * 3, 3, 3); } })); return c; }
+function lupenTick() { requestAnimationFrame(lupenTick); try { lupenDo(); } catch (e) { if (!lupenTick.w) { lupenTick.w = 1; console.warn('k2 lupe', e); } } }
+function lupenDo() {
+  if (!G.S) return; const c = curCase(), K = c ? k2() : null, hide = !c || !!(window.REGIE && REGIE.busy) || showing || !!(window.ui && ui.open) || !!(G.ghost || G.tool) || !!document.getElementById('sfb-panel') || !!document.querySelector('.fd-card');
+  const want = []; if (c && !hide) for (const sp of K2T.FALL[c].spuren) { if (sp.wo === 'post' || (K.spur[c] || {})[sp.id]) continue; const p = spurPos(sp); if (p) want.push([sp, p]); }
+  if (!lupeCss) { lupeCss = 1; const s = document.createElement('style'); s.textContent = '.k2-lupe{position:fixed;z-index:40;width:44px;height:44px;margin:-44px 0 0 -22px;padding:0;border:0;background:none;cursor:pointer;animation:k2b 1.2s ease-in-out infinite}.k2-lupe canvas{width:39px;height:39px;image-rendering:pixelated;filter:drop-shadow(0 2px 0 #3a2412aa)}@keyframes k2b{50%{transform:translateY(-5px)}}'
+    + '.k2-tafel .k2-sp{max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}.k2-tafel .k2-c{border:2px solid var(--wood,#8a5228);border-radius:8px;background:#fff6dc;padding:4px 8px;font-size:16px;line-height:1.15}.k2-tafel .k2-c b{display:block;font-weight:400;color:#7a4a10}.k2-tafel .k2-c.no{background:#e9d6aa;color:#8a6a40}'
+    + '.k2-tafel .k2-q{margin:4px 0}.k2-tafel .k2-a{display:flex;flex-direction:column;gap:6px}.k2-tafel .k2-a button{min-height:40px;font-family:inherit;text-align:left}.k2-tafel .k2-a button[disabled]{opacity:.5}'
+    + '.k2-fest .k2-st{max-height:46vh;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:4px 0 8px}.k2-fest .k2-st button{min-height:52px;font-family:inherit;text-align:left;line-height:1.1}.k2-fest .k2-st button.on{outline:3px solid #6fd08a;background:#eaffdf}.k2-fest .k2-st small{display:block;font-size:13px;opacity:.75}';
+    document.head.appendChild(s); }
+  while (lupen.length > want.length) lupen.pop().remove();
+  while (lupen.length < want.length) { const b = document.createElement('button'); b.className = 'k2-lupe'; b.setAttribute('aria-label', tx(K2T.misc.lupe)); b.appendChild(lupeIco()); b.addEventListener('pointerdown', e => e.stopPropagation()); b.onclick = () => spurTap(b._c, b._sp); document.body.appendChild(b); lupen.push(b); }
+  want.forEach(([sp, p], i) => { const b = lupen[i]; b._c = c; b._sp = sp; let xy = null; try { xy = G.clientOf(p[0], p[1], 0); } catch (e) { /* egal */ } if (!xy) { b.style.display = 'none'; return; } b.style.display = ''; b.style.left = Math.round(xy[0]) + 'px'; b.style.top = Math.round(xy[1]) + 'px'; });
+}
+requestAnimationFrame(lupenTick);
+function spurFound(c, sp) { const K = k2(), m = K.spur[c] = K.spur[c] || {}; if (m[sp.id]) return; m[sp.id] = 1; window.SND && SND.play('aufgabe'); window.ui && ui.toast && ui.toast(tx(K2T.tafel.lupe).replace('{n}', tx(sp.n)));
+  if (Object.keys(m).length >= 3 && !K.fall[c]) setTimeout(() => k2say([{ who: 'otto', mood: 'idee', lines: [K2T.tafel.drei] }], { choices: [{ id: 'tafel', label: tx(K2T.tafel.zurTafel), run: () => setTimeout(() => tafel(c), 200) }, { id: 'later', label: t('s_ui_later'), run() { } }] }), 300); }
+function spurTap(c, sp) { if (!sp) return; const lines = [sp.t].concat(sp.t2 ? [sp.t2] : []), after = () => spurFound(c, sp); if (sp.who) return k2say([{ who: sp.who, mood: 'idee', lines }], { after }); say({ who: tx(sp.n), portraitLook: null, lines: lines.map(l => tx(l)), mood: 'idee', after }); }
+function tafel(c) {
+  c = c || curCase() || Object.keys(k2().spur).pop(); const Fa = K2T.FALL[c]; if (!Fa || !window.ui || !ui._sheet) return; const K = k2(), m = K.spur[c] || {}, n = Object.keys(m).length, solved = !!K.fall[c], esc2 = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  let h = '<h2>' + esc2(tx(K2T.tafel.title)) + ' – ' + esc2(tx(Fa.title)) + '</h2><div class="body k2-tafel"><small class="mut">' + esc2(tx(K2T.tafel.spuren).replace('{n}', n)) + '</small><div class="k2-sp">';
+  for (const sp of Fa.spuren) h += m[sp.id] ? '<div class="k2-c"><b>' + esc2(tx(sp.n)) + '</b>' + esc2(tx(sp.t)) + '</div>' : '<div class="k2-c no"><b>???</b>' + esc2(tx(K2T.tafel.offen)) + '</div>';
+  h += '</div><div class="k2-q"><b>' + esc2(tx(Fa.frage)) + '</b>' + (n < 3 && !solved ? ' <small class="mut">' + esc2(tx(K2T.tafel.zu)) + '</small>' : '') + '</div><div class="k2-a">' + (solved ? '<p>' + esc2(tx(K2T.tafel.geloest)) + '</p>' : Fa.antw.map((a, i) => '<button class="ghost" data-k2a="' + i + '"' + (n < 3 ? ' disabled' : '') + '>' + esc2(tx(a.t)) + '</button>').join('')) + '</div><div class="row"><button class="pri" id="k2tz">' + esc2(tx(K2T.tafel.close)) + '</button></div></div>';
+  ui._sheet('k2fall', h, null, 'kfit');
+  const z = document.getElementById('k2tz'); if (z) z.onclick = () => ui.close();
+  document.querySelectorAll('#sheet [data-k2a]').forEach(bt => { bt.onclick = () => { const a = Fa.antw[+bt.dataset.k2a]; ui.close(); if (!a.ok) { K.wrong = K.wrong || {}; K.wrong[c] = (K.wrong[c] || 0) + 1; k2say([a.r]); return; } solveCase(c); }; });
+}
+function solveCase(c) {
+  const K = k2(), Fa = K2T.FALL[c]; window.SND && SND.play('aufgabe');
+  if (c === 'zwerge') return k2say(Fa.loesung, { choices: Fa.wahl.map((w, i) => ({ id: 'z' + i, label: tx(w), run: () => { if (i) { try { G.addHerz(3); } catch (e) { /* egal */ } G.S.flags.zwergWache = 1; } else G.debug.fame(3, 'fall'); window.ui && ui.toast && ui.toast(tx(i ? K2T.misc.zwergB : K2T.misc.zwergA)); K.fall[c] = 1; } })) });
+  if (c === 'licht') return k2say(Fa.loesung.concat(QT('fall2').scene), { after: () => { G.S.flags.stern_key = 1; K.fall[c] = 1; } });
+  if (c === 'festkasse') return k2say(QT('fall3').loesung, { after: () => { K.festkasse = 612; K.fall[c] = 1; } });
+}
+// ---------- Sternwarte, Lampe, Bahnsteig, Fest, Finale ----------
+function sternReno(b) {
+  const g = 600; if (G.S.gold < g) { window.ui && ui.toast && ui.toast(t('s_no_geldX', { g: Math.ceil(g - G.S.gold) })); return; }
+  G.S.gold -= g; const Ld = G.S.ledger; Ld.today.s_l_bau = (Ld.today.s_l_bau || 0) - g; Ld.month.s_l_bau = (Ld.month.s_l_bau || 0) - g;
+  b.closed = 0; try { VIEW.changed('b', b); } catch (e) { /* egal */ } const [x, y] = bCenter(b), burst = n => { for (let i = 0; i < n; i++) SIM.addP('spark', x + (Math.random() - 0.5) * 60, y + (Math.random() - 0.5) * 40, { z: 6 + Math.random() * 50, vx: (Math.random() - 0.5) * 70, vz: 20 + Math.random() * 50, life: 1.1, col: ['#ffd27a', '#ffefc2', '#ffffff', '#a6f0a0'][i % 4] }); };
+  const turm = () => sternTurm();
+  if (window.REGIE && REGIE.enabled && REGIE.play([['camTo', x, y - 8, Math.min(6, Math.max(G.cine.get().z + 1.5, 4)), 1.4], ['sfx', 'bauen'], ['call', () => burst(30)], ['wait', 0.5], ['sfx', 'aufwerten'], ['call', () => burst(40)], ['text', QT('sternwarte').reno, 4], ['back', 1.4]], { done: () => setTimeout(turm, 300) })) return;
+  burst(40); window.ui && ui.toast && ui.toast(tx(QT('sternwarte').reno)); turm();
+}
+function sternTurm() {
+  const K = k2(), T = QT('sternwarte'), seen = K.seen; const left = T.dinge.map((d, i) => i).filter(i => !seen['d' + i]);
+  if (!left.length) { G.S.flags.reno_sternwarte = 1; return; }
+  say({ who: tx(K2T.names.info), portraitLook: null, lines: [tx(T.turm)], mood: 'idee', choices: left.map(i => ({ id: 'd' + i, label: tx(T.dinge[i][0]), run: () => { seen['d' + i] = 1; say({ who: tx(T.dinge[i][0]), portraitLook: null, lines: [tx(T.dinge[i][1])], mood: 'idee', after: () => setTimeout(sternTurm, 200) }); } })) });
+}
+function beam(from, to, n, col) { for (let i = 0; i < (n || 46); i++) { const k = Math.random(); SIM.addP('spark', from[0] + (to[0] - from[0]) * k + (Math.random() - 0.5) * 4, from[1] + (to[1] - from[1]) * k + (Math.random() - 0.5) * 4, { z: 22 * (1 - k) + 6, vx: 0, vz: 2, g: 0, life: 1.6 + Math.random() * 1.2, col: col || (i % 3 ? '#ffe9a0' : '#fffbe6') }); } }
+const bahnB = () => { const bs = G.S.b.find(b => b.t === 'bushalt'); return G.S.b.filter(b => b.t === 'bahnsteig').sort((a, b) => bs ? (Math.abs(a.x - bs.x) + Math.abs(a.y - bs.y)) - (Math.abs(b.x - bs.x) + Math.abs(b.y - bs.y)) : 0)[0] || bs; };
+function k2bahnNight() {
+  const K = k2(), F = G.S.flags, h = G.S.time * 24; if (!K.bahnNah || F.wm_henry || K.wmBusy) return; if (!(h >= 21.66 || h < 2.5)) return; if (showing || queue.length || uiBusy()) return;
+  const b = bahnB(); if (!b) return; const [x, y] = bCenter(b), T = QT('bahnsteig'); K.wmBusy = 1;
+  const talk = () => k2say(T.wilma, { choices: T.choices.map((c, i) => ({ id: 'w' + i, label: tx(c), run: () => k2say([T.answers[i]].concat(T.riss), { after: () => { F.wm_henry = 1; K.wmBusy = 0; } }) })) });
+  try { G.wilmaAt(x, y - 4, 90); } catch (e) { /* egal */ }
+  if (window.REGIE && REGIE.enabled) { if (!REGIE.request('k2wilma', () => [['music', 'musik_spuk'], ['camTo', x, y - 6, Math.min(6, Math.max(G.cine.get().z + 1.5, 4)), 2.4], ['sfx', 'geist'], ['wait', 1.4], ['back', 1.6]], { done: talk })) talk(); setTimeout(() => { if (!F.wm_henry && !REGIE.busy && !REGIE.pending && !showing) K.wmBusy = 0; }, 70000); }
+  else talk();
+}
+function festSheet() {
+  const K = k2(), T = QT('stadtfest'), sel = K.festSel = K.festSel || [], kasse = K.festkasse || 0, cost = Math.max(0, 1500 - kasse), esc2 = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  let h = '<h2>' + esc2(tx(T.sheet)) + '</h2><div class="body k2-fest"><small class="mut">' + esc2(tx(T.kasse).replace('{k}', kasse).replace('{g}', cost)) + ' · ' + esc2(tx(T.wahl).replace('{n}', sel.length)) + '</small><div class="k2-st">';
+  T.staende.forEach((s, i) => { h += '<button class="ghost' + (sel.includes(i) ? ' on' : '') + '" data-k2s="' + i + '">' + esc2(tx(s[0])) + '<small>' + esc2(tx(s[1])) + '</small></button>'; });
+  h += '</div><div class="row"><button class="ghost" id="k2fz">' + esc2(t('s_ui_later')) + '</button><button class="pri" id="k2fs"' + (sel.length === 3 && G.S.gold >= cost ? '' : ' disabled') + '>' + esc2(tx(T.start).replace('{g}', cost)) + '</button></div></div>';
+  ui._sheet('k2fest', h, null, 'kfit');
+  document.querySelectorAll('#sheet [data-k2s]').forEach(b => { b.onclick = () => { const i = +b.dataset.k2s, j = sel.indexOf(i); if (j >= 0) sel.splice(j, 1); else if (sel.length < 3) sel.push(i); festSheet(); }; });
+  document.getElementById('k2fz').onclick = () => ui.close();
+  document.getElementById('k2fs').onclick = () => { if (sel.length !== 3 || G.S.gold < cost) return; ui.close(); G.S.gold -= cost; const Ld = G.S.ledger; Ld.today.s_l_fest = (Ld.today.s_l_fest || 0) - cost; Ld.month.s_l_fest = (Ld.month.s_l_fest || 0) - cost;
+    const g0 = G.S.gold; G.S.gold += 300; let ok = false; try { ok = G.startFest(); } catch (e) { /* egal */ } if (!ok) G.S.gold = g0;
+    G.S.stat.stadtfest = 1; K.fest = { day: G.S.day, st: sel.slice() }; try { G.addHerz(sel.includes(3) ? 3 : 1); } catch (e) { /* egal */ } if (sel.includes(2)) gold2(150, 's_l_fest');
+    if (sel.includes(5)) G.post.add({ kind: 'info', who: whoOf('vesper').who, key: 'vesper', title: tx(K2T.letters.vesper).slice(0, 40) + ' …', lines: [tx(K2T.letters.vesper)] });
+    window.ui && ui.toast && ui.toast(tx(T.lauft)); window.SND && SND.jingle && SND.jingle('aufgabe', 'aufgabe'); };
+}
+let festVoiceT = 0;
+function k2festTick() {
+  const K = k2(), F = G.S.flags, T = QT('stadtfest'); if (!K.fest || F.k2_finale) return; const h = G.S.time * 24;
+  if (performance.now() - festVoiceT > 14000 && !showing && !uiBusy()) { festVoiceT = performance.now(); const v = T.stimmen[(K.voice = ((K.voice || 0) + 1)) % T.stimmen.length]; const w = k2who(v[0]); window.ui && ui.toast && ui.toast((w.who || '') + ': ' + tx(v[1])); }
+  const late = G.S.day > K.fest.day || h >= 21.63; if (!late || K.finBusy || showing || queue.length || uiBusy()) return;
+  K.finBusy = 1; k2say(T.f1, { choices: [{ id: 'lampe', label: tx(T.anzuenden), run: () => setTimeout(finale, 200) }] });
+}
+function finale() {
+  const K = k2(), F = G.S.flags, T = QT('stadtfest'), sb = sternB(), bb = bahnB(); const S1 = sb ? bCenter(sb) : [52 * 16, 3 * 16], B1 = bb ? bCenter(bb) : S1, z = Math.min(6, Math.max(G.cine.get().z + 1, 3.5));
+  const light = () => { if (sb) { sb.v = 1; try { VIEW.changed('b', sb); } catch (e) { /* egal */ } } beam(S1, B1, 70); setTimeout(() => beam(S1, B1, 60), 700); setTimeout(() => beam(S1, B1, 60), 1500); };
+  const east = [Math.min(SIM.MW - 4, (G.S.b.find(b => b.t === 'rathaus') || { x: 20 }).x + 34) * 16, 20 * 16];
+  const fire = () => { const c = G.cine.get(); for (let k = 0; k < 4; k++) setTimeout(() => { const x = B1[0] + (Math.random() - 0.5) * 140, y = B1[1] + (Math.random() - 0.5) * 80; for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2; SIM.addP('spark', x, y, { z: 60, vx: Math.cos(a) * 40, vy: Math.sin(a) * 20, vz: 10, life: 1.4, col: i % 2 ? '#ffd27a' : '#fff3c0' }); } }, k * 450); };
+  const end = () => { fire(); try { G.addHerz(10); } catch (e) { /* egal */ } window.ui && ui.toast && ui.toast(tx(T.f8)); F.k2_finale = 1; K.finBusy = 0; };
+  const hook2 = () => { const go = () => k2say(T.f7, { after: end }); if (window.REGIE && REGIE.enabled && REGIE.play([['camTo', east[0], east[1], z, 2.6], ['call', () => { for (let k = 0; k < 3; k++) setTimeout(() => beam(east, [east[0] + 2, east[1] + 2], 30, '#bfe6ff'), k * 700); }], ['text', T.f7t, 4], ['back', 2]], { done: go })) return; window.ui && ui.toast && ui.toast(tx(T.f7t)); go(); };
+  const talk = () => k2say(T.henry, { choices: [{ id: 'brief', label: tx(T.uebergeben), run: () => k2say(T.f5.concat(T.f6), { after: () => setTimeout(hook2, 300) }) }] });
+  try { G.wilmaAt(B1[0], B1[1] - 4, 160); } catch (e) { /* egal */ }
+  if (window.REGIE && REGIE.enabled && REGIE.play([['camTo', S1[0], S1[1] - 10, z, 2], ['call', light], ['sfx', 'aufwerten'], ['text', T.f2, 3], ['music', 'musik_spuk'], ['camTo', B1[0], B1[1] - 6, z, 2.6], ['call', () => beam(S1, B1, 60)], ['sfx', 'geist'], ['text', T.f3, 3.4], ['text', T.f4a, 3.8], ['back', 1.6]], { done: talk })) return;
+  light(); window.ui && ui.toast && ui.toast(tx(T.f2)); talk();
+}
+function k2End() {
+  const S0 = G.S, F = S0.flags; if (F.k2end) return; if (showing || queue.length || (window.REGIE && REGIE.busy)) return void setTimeout(k2End, 600); F.k2end = 1; const M = K2T.misc;
+  const row = (k, v) => '<div><span>' + k + '</span><b>' + v + '</b></div>';
+  ui._sheet('kend', '<div class="body kend"><h2>' + tx(M.gut) + '<small style="display:block;font-size:17px">' + tx(M.k2end) + '</small></h2><p class="mut">' + tx(QT('epilog').karte) + '</p><div class="kstats">' + row(tx(M.einw), window.RUF && RUF.popText ? RUF.popText(S0.people.length) : S0.people.length) + row(tx(M.ans), Math.round(S0.ansehen)) + row(tx(M.herz), Math.round(S0.herz) + ' %') + row(tx(M.faelle), Object.keys(k2().fall).length + '/3') + row(tx(M.funde), (window.FUND ? FUND.found().length : 0) + '/' + (window.FUND ? FUND.TOTAL : 30)) + '</div><div class="row"><button id="kendok" class="pri">' + tx(M.weiter) + '</button></div></div>', null, 'kfit kendc');
+  window.SND && SND.jingle && SND.jingle('kapitel', 'aufgabe'); document.getElementById('kendok').onclick = () => ui.close();
+  window.SND && SND.play('brief'); G.post.add({ kind: 'story', k3: 1, who: K2T.names.otto, key: 'otto', title: tx(K2T.letters.k3t), lines: K2T.letters.k3.map(l => tx(l)), mood: 'idee' });
+  if (window.BRETT && !BRETT.on) BRETT.start(['pop', 'laeden', 'wunsch']);
+}
+// Antippen von Gebäuden im Kapitel 2 (vor dem normalen Verhalten); true = erledigt
+function k2tap(b) {
+  if (!window.K2TXT || !G.S || (+G.S.flags.kapitel || 1) < 2) return false; const q = k2cur(), F = G.S.flags, K = k2(), M = K2T.misc, id = q && q.id;
+  if (b.t === 'sternwarte') {
+    if (b.closed) { if (!F.stern_key) { dialog(R, [M.sternZu], { mood: 'naja' }); return true; } dialog(R, [M.sternwarte], { mood: 'idee', choices: [{ id: 'reno', label: tx(M.herrichten).replace('{g}', 600), run: () => sternReno(b) }, { id: 'later', label: tx(M.spaeter), run() { } }] }); return true; }
+    if (!F.reno_sternwarte) { sternTurm(); return true; }
+    if (id === 'lampe' && window.FUND && !FUND.has('linse') && G.S.day >= (K.qDay || 0) + 2) { const [x, y] = bCenter(b); FUND.reveal('linse', x, y + 20); return true; }
+    if (id === 'epilog') { k2say(QT('epilog').scene, { after: () => { F.k2_epilog = 1; } }); return true; }
+    return false;
+  }
+  if (b.t === 'rathaus' && id === 'lampe' && !F.lamp_key && !b.closed) { k2say(QT('lampe').key, { after: () => { F.lamp_key = 1; } }); return true; }
+  if (b.t === 'rathaus' && id === 'stadtfest' && !G.S.stat.stadtfest && !b.closed) { festSheet(); return true; }
+  const mi = main('milo'), miloShop = (mi && mi.job === b.id) || (!(mi && mi.job && SIM.bOf(mi.job)) && (b.t === 'gemischt' || b.t === 'kiosk'));
+  if (id === 'lampe' && miloShop && !F.lamp_brenner) { k2say(QT('lampe').brenner, { after: () => k2say(QT('lampe').brenner2, { after: () => { F.lamp_brenner = 1; } }) }); return true; }
+  if (b.t === 'polizei' && (b.lv || 1) >= 2 && (curCase() || Object.keys(K.fall).length)) { tafel(curCase() || Object.keys(K.fall).pop()); return true; }
+  return false;
+}
+// Postfach im Kapitel 2: Startbrief, Almas Spur-Brief
+function k2read(it) {
+  if (!window.K2TXT) return false;
+  if (it.k2start) { const B = K2T.brief, w = whoOf(R); if (it.done || (+G.S.flags.kapitel || 1) >= 2) { say({ who: w.who, portraitLook: w.portraitLook, lines: it.lines, mood: 'nett' }); return true; }
+    say({ who: w.who, portraitLook: w.portraitLook, lines: it.lines.concat([tx(B.note)]), mood: 'nett', choices: [{ id: 'k2go', label: tx(B.begin), run: () => k2begin(it) }, { id: 'later', label: tx(B.later), run: () => { it.read = 0; } }] }); return true; }
+  if (it.k2spur) { const [c, sid] = it.k2spur.split('.'), sp = K2T.FALL[c] && K2T.FALL[c].spuren.find(x => x.id === sid); const w = whoOf(it.key || 'alma'); say({ who: it.who || w.who, portraitLook: w.portraitLook, lines: it.lines, mood: 'idee', letter: true, after: () => { if (sp && !k2().fall[c]) spurFound(c, sp); } }); return true; }
+  return false;
+}
+// ---------- Anträge im Postfach („Ich mache mir Sorgen um …“): immer lösbar, Weggezogene grau, Erledigte mit Haken ----------
+const pnameOf = it => it.pname || ((it.lines && it.lines[0] || '').match(/um (.+?)\./) || (it.lines && it.lines[0] || '').match(/about (.+?)\./) || [])[1] || t('s_jemand');
+const ANT = { gone: L('erledigt – {n} ist nicht mehr in Fogwick', 'done – {n} no longer lives in Fogwick'), done: L('erledigt – geholfen', 'done – helped') };
+{ const st2 = document.createElement('style'); st2.textContent = '.kp-it.k2-erl{opacity:.62;filter:grayscale(.6)}.kp-it .k2-hk{display:inline-block;width:10px;height:5px;border-left:3px solid #2c6a1c;border-bottom:3px solid #2c6a1c;transform:rotate(-45deg);margin:0 6px 3px 2px}'; document.head.appendChild(st2); }
+function antragState(it) { if (!it || !it.help || !it.pid) return null; if (it.helped) return 'done'; const p = SIM.personById(it.pid); if (!p) { it.gone = 1; return 'gone'; } return 'open'; }
+function k2antrag() { for (const it of G.S.post || []) if (it.help && it.pid && !it.helped && !SIM.personById(it.pid) && !it.gone) { it.gone = 1; it.read = 1; } }
+function antragRead(it) {
+  const s = antragState(it); if (!s) return false; const w = whoOf(it.key || R), d = { who: it.who || w.who, portraitLook: w.portraitLook, lines: it.lines.slice(), mood: it.mood || 'wolke' };
+  if (s === 'gone') { const nmP = pnameOf(it); d.lines.push(tx(ANT.gone).replace('{n}', nmP)); d.choices = [{ id: 'ok', label: 'OK', run() { } }]; say(d); return true; }
+  if (s === 'done') { d.lines.push(tx(ANT.done)); d.choices = [{ id: 'file', label: t('s_ui_file'), run: () => ui.file({ id: it.pid }) }, { id: 'ok', label: 'OK', run() { } }]; say(d); return true; }
+  const p = SIM.personById(it.pid); it.pname = it.pname || PEOPLE.name(p);
+  d.choices = [{ id: 'help', label: t('s_helpBtn'), run: () => { if (G.helpPerson(it.pid)) { it.helped = 1; it.read = 1; } } }, { id: 'file', label: t('s_ui_file'), run: () => ui.file({ id: it.pid }) }, { id: 'later', label: t('s_ui_later'), run: () => { } }]; say(d); return true;
+}
+// Postfach-Liste schmücken (Fenster gehört ui.js): erledigt = Haken, weggezogen = grau mit Hinweis
+new MutationObserver(() => { const sh = document.getElementById('sheet'); if (!sh || sh.hidden || !G.S) return; const items = sh.querySelectorAll('.kp-it[data-po]:not([data-k2])'); if (!items.length) return;
+  items.forEach(el => { el.dataset.k2 = 1; const it = (G.S.post || []).find(x => x.id === +el.dataset.po); const s = antragState(it); if (!s || s === 'open') return; el.classList.add('k2-erl');
+    const b = el.querySelector('span b'); if (b) { const hk = document.createElement('i'); hk.className = 'k2-hk'; b.prepend(hk); } const sm = el.querySelector('small'); if (sm) sm.textContent = tx(s === 'gone' ? ANT.gone : ANT.done).replace('{n}', pnameOf(it)); }); }).observe(document.body, { childList: true, subtree: true });
+const K2 = window.K2 = {
+  Q2, get on() { return k2on(); }, get state() { return G.S ? k2() : null; }, tafel, festSheet, finale, placeStern, bankType, STUFE2,
+  onCut(g, o) { const q = k2cur(); if (!q || q.id !== 'lampe' || g !== 'huegel' || !window.FUND || FUND.has('linse')) return; const n = ((G.S.flags.fundCut || {}).huegel || 0) - (k2().cut0 || 0); if (n >= 2) FUND.reveal('linse', o.x * 16 + 8, o.y * 16 + 8); },
+  get current() { const q = k2cur(); if (!q) return null; const [a, b] = progress(q), h = k2hint(q); return { id: 'k2_' + q.id, title: tx(QT(q.id).t), goal: k2goal(q) + (h ? ' — ' + h : ''), hint: h, cur: a, max: b, gold: q.gold, index: k2().i, total: Q2.length, chapter: 2 }; },
+  get list() { const K = k2(); return Q2.map((q, i) => ({ id: 'k2_' + q.id, title: tx(QT(q.id).t), goal: k2goal(q) + (i === K.i && k2hint(q) ? ' — ' + k2hint(q) : ''), done: !!K.done[q.id], active: i === K.i, gold: q.gold })); },
+};
+
 const STORY = window.STORY = {
   mains, quests, LETTERS, WM, LEGENDE, tx, say, dialog, letter, progress, chapterEnd,
-  get current() { const q = cur(); if (!q) return null; const [a, b] = progress(q); const h = hint(q); return { id: q.id, title: tx(q.title), goal: tx(q.goal) + (h ? ' — ' + h : ''), hint: h, cur: a, max: b, gold: q.gold, index: st().i, total: quests.length }; },
-  get list() { return quests.map((q, i) => ({ id: q.id, title: tx(q.title), goal: tx(q.goal) + (i === st().i && hint(q) ? ' — ' + hint(q) : ''), done: !!st().done[q.id], active: i === st().i, gold: q.gold })); },
+  get current() { if (k2on()) return K2.current; const q = cur(); if (!q) return null; const [a, b] = progress(q); const h = hint(q); return { id: q.id, title: tx(q.title), goal: tx(q.goal) + (h ? ' — ' + h : ''), hint: h, cur: a, max: b, gold: q.gold, index: st().i, total: quests.length }; },
+  get list() { if (k2on()) return K2.list; return quests.map((q, i) => ({ id: q.id, title: tx(q.title), goal: tx(q.goal) + (i === st().i && hint(q) ? ' — ' + hint(q) : ''), done: !!st().done[q.id], active: i === st().i, gold: q.gold })); },
   get showing() { return showing; }, get tutorial() { return tutorial(); },
   boot(fresh) { queue.length = 0; showing = null; const F = G.S.flags;
     if (fresh && F.free) { G.releaseRosie(); setTimeout(() => window.ui && ui.toast && ui.toast(t('s_free_hello')), 1800); }
     else if (fresh) { F.arrival = 1; setTimeout(() => { if (!window.REGIE || !REGIE.enabled || !REGIE.play(arrivalScript(), { done: () => { G.S.flags.arrival = 0; } })) F.arrival = 0; }, 900); setTimeout(() => { G.S.flags.arrival = 0; }, 16000); } for (const q of quests) { I18N.de['g_' + q.id] = q.title.de; I18N.en['g_' + q.id] = q.title.en; } I18N.de.allGoals = 'Kapitel 1 geschafft!'; I18N.en.allGoals = 'Chapter 1 complete!'; },
-  update() { update(); slow(); },
+  update() { update(); slow(); try { k2update(); k2slow(); } catch (e) { console.warn('k2', e); } },
   onMonth(rec) { if (tutorial()) return; const c = rec.sum < 0 ? 0 : rec.sum < 250 ? 1 : 2; letter('bilanz', { m: rec.name, s: (rec.sum > 0 ? '+' : '') + rec.sum, g: rec.gold, p: rec.pop, a: rec.ansehen, h: rec.herz, c: tx(BILANZ_C[c]) }, { balance: rec }); },
   onPressure(p) { if (tutorial()) { p.warned = 0; return; } if (G.S.day - (G.S.flags.druckDay || -9) < 2) { p.warned = 0; return; } G.S.flags.druckDay = G.S.day; const d = G.person(p); letter('druck', { n: PEOPLE.name(p), w: d.pressureText.replace(/^[^:]*: /, '') }, { pid: p.id, choices: [{ id: 'help', label: t('s_helpBtn'), run: () => G.helpPerson(p.id) }, { id: 'file', label: t('s_ui_file'), run: () => STORY.openFile(p) }, { id: 'later', label: t('s_ui_later'), run() { } }] }); },
   openFile(p) { const d = G.person(p); if (!d) return; G.S.stat.fileOpen = (G.S.stat.fileOpen || 0) + 1; if (window.ui && ui.file) ui.file(d); },
   // Antippen: Rathaus-Menü, geschlossene Gebäude, leere Läden; true = erledigt (sonst normales Info-Fenster)
   tapBuilding(b) {
+    if (k2tap(b)) return true;
     const d = G.BDEF[b.t], info = G.buildingInfo(b);
     if (b.t === 'bushalt' && window.FLICK) { window.FLICK = null; G.S.flags.flickSeen = 1; G.debug.fame(2, 'wilma'); ui.toast && ui.toast(t('s_lamp_tap')); window.LERN && LERN.done('nacht'); return true; }
     if (b.t === 'bushalt') { if (ui.arrivals) ui.arrivals(); return true; }
-    if (b.closed) { dialog(R, [L(b.t === 'rathaus' ? 'Unser altes Rathaus. Mit etwas Farbe und einem dichten Dach wird es wieder das Herz der Verwaltung.' : '„{b}“ – steht schon lange leer. Staubig, aber die Mauern sind gut. Sollen wir das Haus herrichten?', b.t === 'rathaus' ? 'Our old town hall. With some paint and a tight roof it will be the heart of our town administration again.' : '“{b}” has stood empty for a long time. Dusty, but the walls are sound. Shall we restore it?')], { p: { b: G.name(b.t) }, mood: 'idee', choices: [{ id: 'reno', label: info.reno ? t('s_btnReno', { g: info.reno }) : t('s_btnRenoFree'), run: () => G.renovate(b) }, { id: 'later', label: t('s_ui_later'), run() { } }] }); return true; }
+    if (b.closed) { dialog(R, [L(b.t === 'rathaus' ? 'Unser altes Rathaus. Mit etwas Farbe und einem dichten Dach wird es wieder das Herz der Verwaltung.' : '„{b}“ – steht schon lange leer. Staubig, aber die Mauern sind gut. Sollen wir das Haus herrichten?', b.t === 'rathaus' ? 'Our old town hall. With some paint and a tight roof it will be the heart of our town administration again.' : '“{b}” has stood empty for a long time. Dusty, but the walls are sound. Shall we restore it?')], { p: { b: G.name(b.t) }, mood: 'idee', choices: [{ id: 'reno', label: info.reno ? t('s_btnReno', { g: info.reno }) : t('s_btnRenoFree'), run: () => G.renovate(b) }, ...(ui.moveB ? [{ id: 'move', label: t('s_mv_btn'), run: () => setTimeout(() => ui.moveB(b), 50) }] : []), { id: 'later', label: t('s_ui_later'), run() { } }] }); return true; }
     if (b.t === 'rathaus') { const c = [{ id: 'fest', label: t('s_rh_fest'), run: () => G.startFest() }, { id: 'tax', label: t('s_rh_tax'), run: () => (ui.taxes || ui.tax || ui.money).call(ui) }, { id: 'bilanz', label: t('s_rh_bilanz'), run: () => (ui.balance || ui.money).call(ui) }, { id: 'post', label: t('s_rh_post') + (G.post.unread ? ' (' + G.post.unread + ')' : ''), run: () => ui.post && ui.post('post') }, { id: 'wunsch', label: t('s_rh_wunsch'), run: () => ui.post && ui.post('wish') }, ...(window.BRETT && BRETT.on ? [{ id: 'brett', label: t('s_rh_brett'), run: () => ui.goals() }] : []), { id: 'zuzug', label: t('s_rh_zuzug'), run: () => ui.policy && ui.policy() }, ...(ui.moveB ? [{ id: 'move', label: t('s_mv_btn'), run: () => setTimeout(() => ui.moveB(b), 50) }] : []), { id: 'close', label: t('s_ui_close'), run() { } }]; const ns = G.nextStage;
       dialog(R, [L('Was darf es sein? ' + (ns ? 'Bis zum Markt fehlen uns noch: {p} Einwohner, {a} Ansehen{f}.' : 'Markt Fogwick – klingt das nicht herrlich?'), 'What shall it be? ' + (ns ? 'To become a market town we still need: {p} residents, {a} renown{f}.' : 'Fogwick, market town – doesn\u2019t that sound grand?'))], { p: ns ? { p: Math.max(0, ns.pop - ns.popNow), a: Math.max(0, ns.ansehen - ns.ansehenNow), f: ns.fest ? '' : tx(L(' und ein Fest', ' and a festival')) } : null, mood: 'nett', choices: c, menu: 'rathaus' }); return true; }
-    if (d.lease && b.betrieb === 'leer') { dialog(R, [L('{b} steht leer – es fehlt jemand, der den Laden führt. Ein Pächter zahlt sichere Pacht und macht sein eigenes Ding. Als Stadtbetrieb bleibt der ganze Ertrag bei uns, aber auch die Kosten und das Risiko.', 'The {b} stands empty – it needs someone to run it. A tenant pays safe rent and does their own thing. As a town business the full takings stay with us, but so do the costs and the risk.')], { p: { b: G.name(b.t) }, mood: 'idee', choices: [{ id: 'stadt', label: t('s_btnStadt'), run: () => G.setBetrieb(b, 'stadt') }, { id: 'wait', label: tx(L('Auf Pächter warten', 'Wait for a tenant')), run() { } }] }); return true; }
+    if (d.lease && b.betrieb === 'leer') { dialog(R, [L('{b} steht leer – es fehlt jemand, der den Laden führt. Ein Pächter zahlt sichere Pacht und macht sein eigenes Ding. Als Stadtbetrieb bleibt der ganze Ertrag bei uns, aber auch die Kosten und das Risiko.', 'The {b} stands empty – it needs someone to run it. A tenant pays safe rent and does their own thing. As a town business the full takings stay with us, but so do the costs and the risk.')], { p: { b: G.name(b.t) }, mood: 'idee', choices: [{ id: 'stadt', label: t('s_btnStadt'), run: () => G.setBetrieb(b, 'stadt') }, { id: 'wait', label: tx(L('Auf Pächter warten', 'Wait for a tenant')), run() { } }, ...(ui.moveB ? [{ id: 'move', label: t('s_mv_btn'), run: () => setTimeout(() => ui.moveB(b), 50) }] : [])] }); return true; }
     return false;
   },
   tapApplicant(q) { if (ui.arrivals) return ui.arrivals();
@@ -267,7 +572,7 @@ const STORY = window.STORY = {
     if (F.wm === 4 && window.FUND && FUND.wilmaTap()) return true;   // nach der Mission: Wilma führt zu einem Fundstück (js/fund.js)
     letter('wilmaTap', null); if (!F.wilmaTalk) { F.wilmaTalk = 1; G.debug.fame(5, 'wilma'); } return true;
   },
-  readPost(id) { const it = G.post.read(id); if (!it) return; if (it.board) { ui.post && ui.post('wish'); return; } const w = whoOf(it.key || R); const d = { who: it.who || w.who, portraitLook: w.portraitLook, lines: it.lines, mood: it.mood || 'nett', letter: it.key !== R };
+  readPost(id) { const it = G.post.read(id); if (!it) return; if (it.board) { ui.post && ui.post('wish'); return; } if (k2read(it) || antragRead(it)) return; const w = whoOf(it.key || R); const d = { who: it.who || w.who, portraitLook: w.portraitLook, lines: it.lines, mood: it.mood || 'nett', letter: it.key !== R };
     const bc = it.bau ? SIM.antragChoices(it) : it.gruend ? SIM.gruendChoices(it) : null; if (bc) d.choices = bc.concat([{ id: 'later', label: t('s_ui_later'), run: () => { } }]);
     else if (it.help && it.pid) { const pp = SIM.personById(it.pid); if (pp && pp.stress > 60) d.choices = [{ id: 'help', label: t('s_helpBtn'), run: () => G.helpPerson(it.pid) }, { id: 'file', label: t('s_ui_file'), run: () => ui.file({ id: it.pid }) }, { id: 'later', label: t('s_ui_later'), run: () => { } }]; }
     else if (it.pid && SIM.personById(it.pid)) d.choices = [{ id: 'file', label: t('s_ui_file'), run: () => ui.file({ id: it.pid }) }, { id: 'ok', label: 'OK', run: () => { } }];

@@ -200,12 +200,22 @@ if (!G.started) G.start();
 })();
 
 // Ankunfts-Tafel: nie über Kopfleiste, Ziel-Zettel oder Post-Symbol (hoch: darunter beginnen; quer: rechts daneben)
-(() => { const fit = () => { const p = document.getElementById('sfb-panel'); if (!p || !p.classList.contains('ar')) return; for (const k of ['top', 'left', 'width', 'max-height', 'transform', 'bottom']) p.style.removeProperty(k);
-  const R = id => { const n = document.getElementById(id); if (!n || n.hidden) return null; const r = n.getBoundingClientRect(); return r.height ? r : null; }, tp = R('top'), gl = R('goal'), kh = R('khud');
-  const yTop = Math.max(tp ? tp.bottom : 0, 0) + 6, yLeft = Math.max(gl ? gl.bottom : 0, kh ? kh.bottom : 0) + 6, r = p.getBoundingClientRect();
-  if (innerWidth > innerHeight) { const xl = Math.max(gl ? gl.right : 0, kh ? kh.right : 0) + 8; if (r.top < yTop || r.left < xl) { p.style.top = yTop + 'px'; p.style.bottom = 'auto'; p.style.left = xl + 'px'; p.style.width = (innerWidth - xl - 8) + 'px'; p.style.transform = 'none'; p.style.maxHeight = (innerHeight - yTop - 6) + 'px'; } }
-  else { const dk = R('dock'), yBot = (dk ? dk.top : innerHeight - 70) - 6, I = (k, v) => p.style.setProperty(k, v, 'important'); I('top', 'auto'); I('bottom', (innerHeight - yBot) + 'px'); I('max-height', Math.max(200, yBot - yLeft) + 'px'); } };
-  new MutationObserver(() => fit()).observe(document.body, { childList: true }); setInterval(fit, 1000); addEventListener('resize', () => setTimeout(fit, 50)); })();
+// r32: nur bei neuer Tafel, Größen-/Drehwechsel oder geänderter Kopfleiste – nie im Sekundentakt; Scroll-Position und am PC gezogene Lage bleiben
+(() => { let last = '', lastP = null;
+  const R = id => { const n = document.getElementById(id); if (!n || n.hidden) return null; const r = n.getBoundingClientRect(); return r.height ? r : null; };
+  const sig = () => { const k = r => r ? (r.left | 0) + ',' + (r.top | 0) + ',' + (r.right | 0) + ',' + (r.bottom | 0) : '-'; return innerWidth + 'x' + innerHeight + '|' + k(R('top')) + '|' + k(R('goal')) + '|' + k(R('khud')) + '|' + k(R('dock')); };
+  const fit = () => { const p = document.getElementById('sfb-panel'); if (!p || !p.classList.contains('ar')) return; if (p.dataset.moved) return;   // am PC gezogen: Lage gehört dem Spieler
+    const keep = []; for (const n of [p, ...p.querySelectorAll('*')]) if (n.scrollTop) keep.push([n, n.scrollTop]);   // Listen nicht nach oben springen lassen
+    for (const k of ['top', 'left', 'width', 'max-height', 'transform', 'bottom']) p.style.removeProperty(k);
+    const tp = R('top'), gl = R('goal'), kh = R('khud');
+    const yTop = Math.max(tp ? tp.bottom : 0, 0) + 6, yLeft = Math.max(gl ? gl.bottom : 0, kh ? kh.bottom : 0) + 6, r = p.getBoundingClientRect();
+    if (innerWidth > innerHeight) { const xl = Math.max(gl ? gl.right : 0, kh ? kh.right : 0) + 8; if (r.top < yTop || r.left < xl) { p.style.top = yTop + 'px'; p.style.bottom = 'auto'; p.style.left = xl + 'px'; p.style.width = (innerWidth - xl - 8) + 'px'; p.style.transform = 'none'; p.style.maxHeight = (innerHeight - yTop - 6) + 'px'; } }
+    else { const dk = R('dock'), yBot = (dk ? dk.top : innerHeight - 70) - 6, I = (k, v) => p.style.setProperty(k, v, 'important'); I('top', 'auto'); I('bottom', (innerHeight - yBot) + 'px'); I('max-height', Math.max(200, yBot - yLeft) + 'px'); }
+    for (const [n, v] of keep) if (n.isConnected) n.scrollTop = v; };
+  const run = force => { const p = document.getElementById('sfb-panel'); if (!p) { lastP = null; return; } const s = sig(); if (!force && p === lastP && s === last) return; last = s; lastP = p; fit(); };
+  new MutationObserver(() => run(false)).observe(document.body, { childList: true });   // neue Tafel
+  setInterval(() => run(false), 1000);   // billig: nur wenn sich Fenster/Kopfleiste wirklich geändert hat
+  addEventListener('resize', () => setTimeout(() => run(true), 50)); addEventListener('orientationchange', () => setTimeout(() => run(true), 250)); })();
 
 { const st = document.createElement('style'); st.textContent = '@media (max-height:480px){#sfb-panel.ar .ar-pane{min-height:0}}'; document.head.appendChild(st); }
 

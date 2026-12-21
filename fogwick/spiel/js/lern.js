@@ -44,7 +44,8 @@ function place() {
   for (const [x, y] of cand) { if (y < 0 || y + h > H) continue; const hit = R.some(r => !(x + w < r.left || x > r.right || y + h < r.top || y > r.bottom)); if (!hit) { el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.visibility = ''; return; } }
   el.style.visibility = 'hidden';
 }
-function next() { if (off || cur) return; const s = st(); while (s.q.length) { const id = s.q.shift(); if (!s.done[id] && !(s.later && s.later[id])) { cur = id; more = false; s.seen[id] = 1; shownAt = performance.now(); ctxAct = acting(); render(); return; } } }
+function next() { if (off || cur) return; { const g = G(); if (g && (g.ghost || g.tool)) { clearTimeout(next.t); next.t = setTimeout(next, 800); return; } }   // nie mitten im Platzieren
+  const s = st(); while (s.q.length) { const id = s.q.shift(); if (!s.done[id] && !(s.later && s.later[id])) { cur = id; more = false; s.seen[id] = 1; shownAt = performance.now(); ctxAct = acting(); render(); return; } } }
 const LERN = window.LERN = {
   see(id) { if (!G() || !G().S || !IDS.includes(id)) return; const s = st(); if (s.done[id] || s.seen[id] || s.q.includes(id) || cur === id) return; s.q.push(id); next(); },
   done(id) { if (!G() || !G().S) return; const s = st(); if (s.done[id]) return; s.done[id] = 1; s.seen[id] = 1; s.q = s.q.filter(x => x !== id); if (cur === id) { okT = performance.now() + 1400; render(); setTimeout(() => { if (cur === id) { cur = null; el.hidden = true; next(); } }, 1450); } },

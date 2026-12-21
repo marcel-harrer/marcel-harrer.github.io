@@ -41,7 +41,7 @@ html body #sheet.bm2{position:fixed!important;transform:none!important;display:f
 /* Handy hoch: Bottom-Sheet 46 vh (Griff: 85 vh), 3 Spalten */
 @media (max-width:899px) and (orientation:portrait),(max-height:559px) and (orientation:portrait){html body #sheet.bm2{left:6px;right:6px;bottom:calc(env(safe-area-inset-bottom) + 6px);top:auto;height:52vh;padding-top:14px!important}html body #sheet.bm2.big{height:85vh}#sheet.bm2 .tabs{margin-right:50px}#sheet.bm2 .cards{grid-template-columns:repeat(3,minmax(0,1fr))}#sheet.bm2 .bm-top{display:none}}
 /* Handy quer: Schiene links + Panel rechts (2 Spalten), Rest frei für die Vorschau */
-@media (orientation:landscape) and (max-height:559px),(orientation:landscape) and (max-width:899px){html body #sheet.bm2{right:6px;left:auto;top:calc(env(safe-area-inset-top) + 50px);bottom:calc(env(safe-area-inset-bottom) + 6px);width:min(62vw,560px);display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto 1fr;padding:6px!important}
+@media (orientation:landscape) and (max-height:559px),(orientation:landscape) and (max-width:899px){#sheet.bm2 .bm-det,#sheet.bm2 .bm-sq{margin-right:50px!important}#sheet.bm2 .tab .l{white-space:normal!important;line-height:1.02!important;font-size:10.5px!important;text-align:center;overflow:visible!important;text-overflow:clip!important;word-break:normal}html body #sheet.bm2{right:6px;left:auto;top:calc(env(safe-area-inset-top) + 50px);bottom:calc(env(safe-area-inset-bottom) + 6px);width:min(62vw,560px);display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto 1fr;padding:6px!important}
   #sheet.bm2 .tabs{grid-row:1/4;flex-direction:column;overflow-y:auto;overflow-x:hidden;width:58px}#sheet.bm2 .tab{flex-direction:column;gap:0;padding:3px 2px;font-size:10px;min-height:46px;width:54px;justify-content:center}#sheet.bm2 .tab .l{display:block;max-width:52px;overflow:hidden;text-overflow:ellipsis}
   #sheet.bm2 .bm-top{grid-column:2}#sheet.bm2 .bm-top input{display:none}#sheet.bm2 .bm-det{grid-column:2;min-height:0}#sheet.bm2 .bm-det>img{width:44px;height:44px}#sheet.bm2 .bm-det p{font-size:12px}#sheet.bm2 .bm-det .go button{min-height:40px;min-width:90px}
   #sheet.bm2 .cards{grid-column:2;grid-template-columns:repeat(2,minmax(0,1fr))}#sheet.bm2 .grip{display:none}#sheet.bm2 .bm-top{min-height:0;padding-right:46px}}
@@ -96,4 +96,22 @@ const hook = () => { if (!window.ui || !ui._bm || !ui._sheet) return setTimeout(
   addEventListener('keydown', e => { if (ui.open !== 'build' || e.target.matches('input')) { if (e.key === 'b' && !e.target.matches('input') && !ui.open) { /* nichts */ } return; }
     if (e.key === '/') { e.preventDefault(); const q = $('bmq'); q && q.focus(); } else if (/^[1-9]$/.test(e.key)) { const t2 = document.querySelectorAll('#sheet .tab')[+e.key - 1]; t2 && t2.click(); } else if (e.key === 'Enter' && sel) go(sel); }); };
 hook();
+// iPhone-Tastatur (r31b): solange das Suchfeld Fokus hat, sitzt das Baumenü direkt über der Tastatur (visualViewport), die Seite selbst rutscht nicht
+(() => {
+  const vv = window.visualViewport, sh = () => document.getElementById('sheet'); let on = false, tOff = 0;
+  const fit = () => { const s = sh(); if (!on || !s || !vv) return; const kb = Math.max(0, innerHeight - vv.height - vv.offsetTop), top = vv.offsetTop;
+    if (window.scrollY || document.documentElement.scrollTop) window.scrollTo(0, 0);
+    s.style.setProperty('bottom', kb + 'px', 'important'); s.style.setProperty('top', 'auto', 'important'); s.style.setProperty('max-height', Math.max(160, vv.height - 6) + 'px', 'important'); s.style.setProperty('height', 'auto', 'important'); s.dataset.kb = Math.round(kb); };
+  const start = () => { const s = sh(); if (!s || on) return; on = true; document.body.classList.add('bmkbd'); fit(); setTimeout(fit, 120); setTimeout(fit, 400); };
+  const stop = () => { const s = sh(); on = false; document.body.classList.remove('bmkbd'); if (!s) return; for (const k of ['bottom', 'top', 'max-height', 'height']) s.style.removeProperty(k); delete s.dataset.kb; window.scrollTo(0, 0); };
+  const touch = () => matchMedia('(pointer:coarse)').matches;
+  addEventListener('focusin', e => { if (e.target && e.target.id === 'bmq' && touch()) { clearTimeout(tOff); start(); } });
+  addEventListener('focusout', e => { if (e.target && e.target.id === 'bmq') { clearTimeout(tOff); tOff = setTimeout(() => { const a = document.activeElement; if (!a || a.id !== 'bmq') stop(); }, 150); } });
+  addEventListener('keydown', e => { if (e.target && e.target.id === 'bmq' && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); e.target.blur(); } }, true);   // „Fertig/Enter“: Tastatur zu, Ergebnisse bleiben
+  if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+  addEventListener('input', e => { if (e.target && e.target.id === 'bmq') setTimeout(fit, 0); }, true);
+  setInterval(() => { if (on && ui.open !== 'build') stop(); }, 500);
+  const st = document.createElement('style'); st.textContent = '#bmq{font-size:16px!important}body.bmkbd #sheet.bm2 .tabs,body.bmkbd #sheet.bm2 .grip,body.bmkbd #sheet.bm2 .subs{display:none!important}body.bmkbd #sheet.bm2{transition:none!important}body.bmkbd #sheet.bm2 .cards{min-height:0}@media (orientation:landscape) and (max-height:520px){body.bmkbd #sheet.bm2 .card .pic{height:40px!important}body.bmkbd #sheet.bm2 .card .pic img{max-height:36px!important;width:auto!important;height:auto!important}body.bmkbd #sheet.bm2 .card .row2,body.bmkbd #sheet.bm2 .card .want{display:none!important}body.bmkbd #sheet.bm2 .card{padding:2px!important}}';
+  document.head.appendChild(st);
+})();
 })();

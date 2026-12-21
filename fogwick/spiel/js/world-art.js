@@ -43,10 +43,19 @@ function Model(fw, fh, top) {
   this.o = { c: null, sp: 0, sh: 8, e: null, dn: null, skip: false, wet: 0, bias: 0, noH: false };
 }
 const MP = Model.prototype;
+// Aufstockung: Alles oberhalb der Schnitthöhe zc rückt um dh nach oben, die Wand an der Schnitthöhe wird als neues Band hochgezogen
+// (unten/oben ein Zierstreifen, ab 5 Einheiten Höhe mit eigenen Fenstern, die nachts wie alle Fenster leuchten).
+function storeyBand(m, st, X, Y, nx, ny, nz) { const o = m.o, c0 = o.c, e0 = o.e, sp0 = o.sp, dn0 = o.dn, wallp = Math.abs(nz) < 0.1 && (ny > 0.9 || nx > 0.9), a = ny > 0.9 ? X - st.x0 : st.y1 - Y, wz0 = st.dh >= 7 ? 2 : 1.5, wz1 = st.dh - 1.5, pa = ((a - 2.4) % 6.2 + 6.2) % 6.2;
+  o.dn = null;
+  for (let k = 0.5; k <= st.dh + 1e-6; k += 0.5) { o.c = c0; o.e = e0; o.sp = sp0;
+    if (wallp && !e0) { if (k <= 0.5 || k > st.dh - 0.5) o.c = st.trim; else if (st.dh >= 5 && a > 1.6 && pa < 3.6 && k >= wz0 && k <= wz1) { const fr = pa < 0.8 || pa >= 2.9 || k < wz0 + 0.6 || k > wz1 - 0.6; if (fr) o.c = st.fr; else { o.c = k > (wz0 + wz1) / 2 ? st.g1 : st.g2; o.sp = 0.9; o.e = st.lit(Math.floor((a - 2.4) / 6.2), ny > 0.9); } } }
+    m.put(X, Y, st.zc + k, nx, ny, nz); }
+  o.c = c0; o.e = e0; o.sp = sp0; o.dn = dn0; }
 const TRIM = lin('#e6dcc2'), GUT = lin('#c4cace'), GUT2 = lin('#8e989e');   // Windbrett am Giebel, Dachrinne
 MP.reset = function () { const o = this.o; o.sp = 0.05; o.sh = 8; o.e = null; o.dn = null; o.skip = false; o.wet = 0; o.bias = 0; o.noH = false; return o; };
 MP.put = function (X, Y, Z, nx, ny, nz) {
   const o = this.o; if (o.skip) return; X += this.tx; Y += this.ty;
+  const st = this.st; if (st && !st.busy && X >= st.x0 && X <= st.x1 && Y >= st.y0 && Y <= st.y1) { if (Z > st.zc) Z += st.dh; else if (Z > st.zc - 0.5) { st.busy = 1; storeyBand(this, st, X - this.tx, Y - this.ty, nx, ny, nz); st.busy = 0; } }   // Aufstockung (Ausbaustufen)
   if (o.dn) { nx += o.dn[0]; ny += o.dn[1]; nz += o.dn[2]; }
   const rc = this.rec; if (rc) {   /* Mess-Durchgang für gedrehte Ansichten: Höhenfeld (halbe Pixel) + Farben der Vorderwände merken */
     const i = Math.round(X * 2) + RO, j = Math.round(Y * 2) + RO; if (i < 0 || j < 0 || i >= rc.n || j >= rc.n) return;
@@ -177,6 +186,7 @@ function polish(S) {
   }
   for (let k = 0; k < n; k++) { if (!has(k)) continue; const k3 = k * 3; let r = alb[k3], g = alb[k3 + 1], b = alb[k3 + 2];
     if (lt[k]) { const l = r * 0.3 + g * 0.55 + b * 0.15; r = (l + (r - l) * 1.3) * 1.1; g = (l + (g - l) * 1.3) * 1.0; b = (l + (b - l) * 1.3) * 0.93; }
+    { const l = r * 0.3 + g * 0.55 + b * 0.15, sa = 1.16; r = l + (r - l) * sa; g = l + (g - l) * sa; b = l + (b - l) * sa; }   // kräftigere Farben
     const m = f[k]; alb[k3] = Math.max(0, r * m); alb[k3 + 1] = Math.max(0, g * m); alb[k3 + 2] = Math.max(0, b * m); }
 }
 
@@ -533,7 +543,7 @@ MP.hip = function (x0, y0, x1, y1, zb, rise, ov, mat) {
 const Q = (m, f, pl, a0, a1, z0, z1, fn) => f === 'y' ? m.wallY(pl, a0, a1, z0, z1, fn) : m.wallX(pl, a0, a1, z0, z1, fn);
 
 // ---------- Wand-Materialien: (o, u, v, X, Y, Z, f) ----------
-const mPutz = (col, s, sock) => (o, u, v, X, Y, Z) => { let c = mulc(col, 0.93 + fbm(u * 0.3, v * 0.3, s, 2) * 0.14); if (Z < 2.4) c = mulc(sock || mulc(col, 0.6), 0.9 + hash(Math.floor(u), Math.floor(v), s) * 0.15); o.c = c; o.sp = 0.04; };
+const mPutz = (col, s, sock) => (o, u, v, X, Y, Z) => { let c = mulc(col, (0.93 + fbm(u * 0.3, v * 0.3, s, 2) * 0.14) * (0.95 + 0.07 * Math.min(1, v / 12))); if (v > 2.4 && v < 6.5 && fbm(u * 0.35, v * 0.6, s + 9, 2) > 0.66) c = mixc(c, C.moss2, 0.22); else if (fbm(u * 0.5, v * 0.12, s + 11, 2) > 0.7) c = mulc(c, 0.93);   /* Moos am Sockel, Regenspuren */ if (Z < 2.4) c = mulc(sock || mulc(col, 0.6), 0.9 + hash(Math.floor(u), Math.floor(v), s) * 0.15); o.c = c; o.sp = 0.04; };
 const mKlinker = (c1, c2, s) => (o, u, v) => { const r = Math.floor(v / 2), off = (r % 2) * 2, b = Math.floor((u + off) / 4), edge = ((u + off) % 4) < 0.5 || (v % 2) < 0.5; o.c = mulc(mixc(c1, c2, hash(b, r, s)), (edge ? 0.72 : 0.9 + hash(b, r, s + 1) * 0.22)); o.sp = 0.05; };
 const mSiding = (col, s, h) => (o, u, v) => { h = h || 2; const row = Math.floor(v / h), k = v % h; o.c = mulc(col, (k < 0.5 ? 0.72 : 1) * (0.92 + hash(row, Math.floor(u / 9 + row * 3), s) * 0.14)); o.dn = [0, 0, (k - h / 2) * 0.15]; o.sp = 0.05; };
 const mVSiding = (col, s, w) => (o, u, v) => { w = w || 2; const row = Math.floor(u / w), k = u % w; o.c = mulc(col, (k < 0.5 ? 0.7 : 1) * (0.9 + hash(row, 3, s) * 0.18) * (0.95 + vnoise(row * 3.1, v * 0.4, s) * 0.1)); o.sp = 0.05; };
@@ -685,9 +695,10 @@ function backFill(m, rc) { const n = rc.n, hf = rc.hf, o = m.o;
   for (let j = 1; j < n; j++) for (let i = 1; i < n; i++) { const h = hf[j * n + i]; if (h <= 0.6) continue; const X = (i - RO) / 2, Y = (j - RO) / 2;
     for (let side = 0; side < 2; side++) { const hn = side ? hf[j * n + i - 1] : hf[(j - 1) * n + i]; if (hn >= h - 0.4) continue;
       for (let Z = Math.max(0, Math.ceil(hn * 2) / 2); Z <= h + 1e-6; Z += 0.5) { const e = pick(side ? rc.wx : rc.wy, (side ? j : i) * 4096 + Math.round(Z * 2), side ? X : Y); if (!e) continue; m.reset(); o.c = e.c; o.sp = e.sp; o.sh = e.sh; if (side) m.put(X, Y, Z, -1, 0, 0); else m.put(X, Y, Z, 0, -1, 0); } } } }
-const def = (id, fw, fh, top, fn) => { FN[id] = fn; DIM[id] = [fw, fh]; BUILD[id] = (v, rot) => { rot = (rot | 0) & 3; const od = rot & 1, m = new Model(od ? fh : fw, od ? fw : fh, top + (rot ? 12 : 0)); m.rot = rot; m.FA = fw * 16; m.FB = fh * 16;
-  let rec = null; if (rot) { const r0 = new Model(1, 1, 8); rec = r0.rec = { n: Math.max(fw, fh) * 32 + 2 * RO, wy: new Map(), wx: new Map() }; r0.rec.hf = new Float32Array(r0.rec.n * r0.rec.n); fn(r0, v | 0); m.door = null; }
-  fn(m, v | 0); if (rot) { backFill(m, rec); if (m.door && Math.max(fw, fh) >= 2) backDeco(m, rec, m.door[0] >= fw ? 1 : 0, fw * 16, fh * 16, hash(fw * 7 + id.length, fh * 3 + id.charCodeAt(0), 5)); }
+const TOPS = {};
+const def = (id, fw, fh, top, fn) => { FN[id] = fn; DIM[id] = [fw, fh]; TOPS[id] = top; BUILD[id] = (v, rot) => { rot = (rot | 0) & 3; const od = rot & 1, m = new Model(od ? fh : fw, od ? fw : fh, top + (rot ? 12 : 0)); m.rot = rot; m.FA = fw * 16; m.FB = fh * 16;
+  let rec = null; if (rot) { const r0 = new Model(1, 1, 8); rec = r0.rec = { n: Math.max(fw, fh) * 32 + 2 * RO, wy: new Map(), wx: new Map() }; r0.rec.hf = new Float32Array(r0.rec.n * r0.rec.n); FN[id](r0, v | 0); m.door = null; }
+  FN[id](m, v | 0); if (rot) { backFill(m, rec); if (m.door && Math.max(fw, fh) >= 2) backDeco(m, rec, m.door[0] >= fw ? 1 : 0, fw * 16, fh * 16, hash(fw * 7 + id.length, fh * 3 + id.charCodeAt(0), 5)); }
   const S = m.finish(); S.door = m.door || [fw / 2, fh + 0.2]; S.sign = m.sign || null; S.id = id; S.variant = v | 0; S.rot = rot;
   if (rot) { const T = (x, y, k) => rot === 1 ? [fh * k - y, x] : rot === 2 ? [fw * k - x, fh * k - y] : [y, fw * k - x]; for (const l of S.lights) { const q = T(l.X, l.Y, 16); l.X = q[0]; l.Y = q[1]; } for (const a of [S.smoke, S.steam, S.fogE]) for (let k = 0; k < a.length; k++) { const q = T(a[k][0], a[k][1], 16); a[k] = [q[0], q[1], a[k][2]]; } S.door = T(S.door[0], S.door[1], 1); if (S.sign) { const q = T(S.sign.X, S.sign.Y, 16); S.sign = Object.assign({}, S.sign, { X: q[0], Y: q[1], back: rot === 1 || rot === 2 }); } }
   return S; }; };
@@ -1522,6 +1533,7 @@ def('busstop', 1, 1, 60, (m, v) => {
   for (const x of [2.5, 13.5]) for (const y of [4.5, 9.5]) m.tube([x, y, 0], [x, y, 12], 0.4, o => { o.c = P.blechD; o.sp = 0.5; });
   m.wallY(4.6, 2.5, 13.5, 2, 11, (o, u, vv) => { const e = u < 0.6 || u > 10.4 || vv < 0.6 || vv > 8.4 || Math.abs(u - 5.5) < 0.4; o.c = e ? P.blechD : P.glasT; if (!e) { o.sp = 0.9; o.sh = 60; o.e = E(P.kalt, 0.25); if (u > 6.6 && u < 9.6 && vv > 3 && vv < 7.4) { o.c = (Math.floor(vv * 1.5) % 2) ? P.weiss : P.creme; o.e = E(P.weiss, 0.3); } } });
   m.box(1.6, 3.6, 12, 14.4, 10.6, 13.2, (o, u, vv) => { o.c = mulc(c, vv < 0.5 ? 0.7 : 1); }, (o) => { o.c = mulc(c, 1.1); o.sp = 0.3; });
+  Q(m, 'y', 10, 2, 14, 13.2, 20, (o, u, vv) => { const e = u < 0.5 || u > 11.5 || vv < 0.5 || vv > 6.3; o.c = e ? P.weiss : mulc(c, 0.55); o.e = E(c, 0.25); o.bias = 0.3; }); pixText(m, 10, 3, 14, textRows('BUS'), P.weiss, 0.9);   // Schild „BUS“ über dem Dach
   bench(m, 4.5, 6, 'x', P.braun);
   m.tube([14, 13, 0], [14, 13, 15], 0.4, o => { o.c = P.blechD; o.sp = 0.5; });
   disc(m, 'y', 13.4, 14, 16.6, 2.4, (o, d) => { o.c = d > 1.7 ? P.gruen : P.gelb; o.e = E(o.c, 0.3); if (d < 1.2 && d > 0.5) o.c = P.gruen; });
@@ -1698,7 +1710,9 @@ const FONT7 = { 'A': [' ### ', '#   #', '#   #', '#####', '#   #', '#   #', '#  
 // big = hübschere 5×7-Schrift (für Schilder, auf denen sie Platz hat)
 function textRows(s, big) { const F = big ? FONT7 : FONT, n = big ? 7 : 5, r = Array(n).fill(''); for (const ch of s) { const g = F[ch] || F[' ']; for (let i = 0; i < n; i++) r[i] += g[i] + ' '; } return MIR ? r.map(x => [...x].reverse().join('')) : r; }
 const textW = (s, big) => textRows(s, big)[0].length;
-function signBoard(m, f, pl, a0, z0, txt, sc, bg, fg, glow, big) { const rows = textRows(txt, big), w = rows[0].length * sc + 1.2, h = rows.length * sc + 1.6; Q(m, f, pl, a0, a0 + w, z0, z0 + h, o => { o.c = bg; o.bias = 0.35; if (glow) o.e = E(bg, glow * 0.4); }); bitmap(m, f, pl + 0.15, a0 + 0.9, z0 + 0.9, rows, { '#': glow ? { c: fg, e: E(fg, glow) } : fg }, sc, 0.5); return w; }
+// In den Drehungen 1 und 2 sieht man Schilder von hinten: dort trägt die Rückseite denselben Schriftzug (nicht gespiegelt lesbar).
+function backText(m, pl, a0, z0, rows, sc, fg, glow) { if (m.rec || (m.rot !== 1 && m.rot !== 2)) return; const H = rows.length, Wd = rows[0].length, o = m.o; for (let u = 0; u <= Wd * sc - 0.5 + 1e-6; u += 0.5) for (let vv = 0; vv <= H * sc - 0.5 + 1e-6; vv += 0.5) { const ch = rows[H - 1 - Math.min(H - 1, Math.floor(vv / sc))][Wd - 1 - Math.min(Wd - 1, Math.floor(u / sc))]; if (ch !== '#') continue; m.reset(); o.c = fg; if (glow) o.e = E(fg, glow); o.bias = 1.2; m.put(a0 + u, pl, z0 + vv, 0, -1, 0); } }
+function signBoard(m, f, pl, a0, z0, txt, sc, bg, fg, glow, big) { const rows = textRows(txt, big), w = rows[0].length * sc + 1.2, h = rows.length * sc + 1.6; if (f === 'y') backText(m, pl - 1.2, a0 + 0.3, z0 + 0.9, rows, sc, fg, glow); Q(m, f, pl, a0, a0 + w, z0, z0 + h, o => { o.c = bg; o.bias = 0.35; if (glow) o.e = E(bg, glow * 0.4); }); bitmap(m, f, pl + 0.15, a0 + 0.9, z0 + 0.9, rows, { '#': glow ? { c: fg, e: E(fg, glow) } : fg }, sc, 0.5); return w; }
 // ---------- Garten-Dinge, die sich Bewohner selbst hinstellen (Feld x0,y0 … x1,y1) ----------
 // 1 Wäscheleine · 2 Holzstapel · 3 Blumentöpfe · 4 Gemüsebeet · 5 Pool · 6 Teich · 7 Carport · 8 Werkstatt · 9 Schaukel · 10 Blumenbeet
 function gitem(m, code, x0, y0, x1, y1, seed) {
@@ -2231,6 +2245,8 @@ function hall(m, o) {
   win(m, 'x', o.x1, o.y0 + 3, 3.6, Math.min(6, o.y1 - o.y0 - 6), 4.4, { bars: 1, fr: o.bc, sill: 0, lit: 0.6, glow: o.gc || P.warm });
   if (o.sign) { const sc = o.sign.sc || 1, big = sc === 1 && textW(o.sign.t, 1) + 2 <= o.x1 - o.x0, w = textW(o.sign.t, big) * sc + 1.2, hh = (big ? 7 : 5) * sc, a0 = Math.max(o.x0 + 0.4, Math.min(o.sign.a0 != null ? o.sign.a0 : 1e9, o.x1 - w - 0.4, (o.x0 + o.x1 - w) / 2 + (o.sign.a0 != null ? 99 : 0))), z = o.wh + 1.2; m.box(a0 - 0.4, o.y1 - 1.4, z - 0.2, a0 + w + 0.4, o.y1 - 0.6, z + hh + 1.8, mFlat(P.anthr), mFlat(P.anthr)); signBoard(m, 'y', o.y1 - 0.5, a0, z, o.sign.t, sc, P.anthr, o.sign.col, 1.6, big); m.light((o.x0 + o.x1) / 2, o.y1 + 1.5, z + 3, 44, o.sign.col, 0.6, 'neon'); m.sign = { X: (o.x0 + o.x1) / 2, Y: o.y1, Z: z + 3, c: 'pink' }; }
   if (o.tube) { neon(m, [[o.x0, o.y1 + 0.3, o.wh - 3.2], [o.x1, o.y1 + 0.3, o.wh - 3.2]], o.tube, 0.3); neon(m, [[o.x1 + 0.3, o.y0, o.wh - 3.2], [o.x1 + 0.3, o.y1, o.wh - 3.2]], o.tube, 0.3); }
+  m.box(o.dx - 3, o.y1, 8.7, o.dx + 3, o.y1 + 2.2, 9.5, (q, u) => { q.c = Math.floor(u / 1.5) % 2 ? P.weiss : o.bc; }, q => { q.c = mulc(o.bc, 1.1); q.sp = 0.3; });   // Türvordach in Hausfarbe
+  if (o.tube) for (const px of [o.dx - 4.4, o.dx + 4.4]) if (px > o.x0 + 1 && px < o.x1 - 1) tub(m, px, o.y1 + 1.6, Math.floor(o.dx + o.wh));   // ab Stufe 3: Blumenkübel am Eingang
   m.light(o.dx, o.y1 + 3, 7, 40, o.gc || P.warm, 0.9, 'lamp');
 }
 const plotGnd = (m, W, H, yPave, back) => { gnd(m, 0.6, 0.6, W - 0.6, H - 0.6, (o, u, vv, X, Y) => { if (Y > yPave) (back === 'asph' ? ASPH : PAVE)(o, u, vv, X, Y); else LAWN(o, u, vv, X, Y); }); hedge(m, 0.4, 0.4, W - 0.4, 1.6, 2.6, 1103 + W); hedge(m, 0.4, 0.4, 1.6, H - 1, 2.6, 1104 + H); };
@@ -2317,10 +2333,10 @@ function shed(m, x0, y0, x1, y1, wh, col, s, dxr) { m.wallX(x1, y0, y1, 0, wh, m
 def('saw1', 3, 2, 110, (m, v) => FN.sawmill(m, v));
 // Schreinerei (2×2): Werkstatt → Schreinerei → Tischlerei → Möbelwerkstatt
 function joinPlot(lv) { return (m, v) => { const W = 32, H = 32; plotGnd(m, W, H, 17); let dx = 22;
-  if (lv === 1) dx = shed(m, 6, 4, 26, 15, 10, P.senfD, 1141, 0.7); else { const o = { x0: 3, x1: 29.5, y0: 3, y1: 15.5, wh: [0, 0, 12, 14, 21][lv], wc: P.creme, bc: P.braun, dx: 22, glass: [[6, 18]], inner: [P.holzH, P.braun, P.senf], sign: { t: 'WOOD', col: P.nGelb, a0: 5 } }; hall(m, o); chimney80(m, 6, 5, 8.6, 7.6, o.wh, o.wh + 8); }
+  if (lv === 1) dx = shed(m, 6, 4, 26, 15, 10, P.senfD, 1141, 0.7); else { const o = { x0: 3, x1: 29.5, y0: 3, y1: 15.5, wh: [0, 0, 12, 18, 24][lv], wc: P.creme, bc: P.braun, dx: 22, glass: [[6, 18]], inner: [P.holzH, P.braun, P.senf], sign: { t: 'WOOD', col: P.nGelb, a0: 5 } }; hall(m, o); chimney80(m, 6, 5, 8.6, 7.6, o.wh, o.wh + 8); }
   planksPile(m, 3, 19, lv + 1); bench(m, 4, 25.4, 'x', P.holzH); m.box(12.6, 19.4, 0, 16.6, 22, 2.6, o => { o.c = P.holzH; }, o => { o.c = C.straw; }); if (lv >= 3) { m.box(25, 20, 0, 28.6, 23, 4.4, o => { o.c = P.braun; }, o => { o.c = P.holzH; }); m.box(25, 20, 4.4, 25.8, 23, 8.4, o => { o.c = P.braun; }); }
   path(m, dx, 16.4, H - 0.4, 3.6); frontFence(m, W, H, dx, 6, 'latte', P.braun); m.door = [dx / 16, H / 16 + 0.2]; }; }
-[70, 84, 86, 96].forEach((top, i) => def('join' + (i + 1), 2, 2, top, joinPlot(i + 1)));
+[70, 84, 92, 100].forEach((top, i) => def('join' + (i + 1), 2, 2, top, joinPlot(i + 1)));
 // Möbelhaus (3×2)
 function furnPlot(lv) { return (m, v) => { const W = 48, H = 32; plotGnd(m, W, H, 18.5, 'asph'); const o = { x0: 4, x1: [0, 30, 38, 44, 44][lv], y0: 3, y1: 17, wh: [0, 12, 13, 15, 24][lv], wc: P.weiss, bc: P.senf, dx: 10, glass: [[15, [0, 28, 36, 42, 42][lv]]], inner: [P.rot, P.tuerkis, P.braun, P.senf, P.rosa], sign: { t: 'HOME', col: P.nGelb, a0: 5 }, tube: lv >= 3 ? P.nGelb : null }; hall(m, o);
   const sofa = (x, y, c) => { m.box(x, y, 0, x + 5, y + 2.4, 1.8, q => { q.c = c; }); m.box(x, y, 1.8, x + 5, y + 0.8, 3.6, q => { q.c = mulc(c, 0.85); }); }; sofa(16, 20.4, P.rot); if (lv >= 2) sofa(23, 20.8, P.tuerkis); if (lv >= 3) { m.box(31, 20.4, 0, 34, 23, 3.4, q => { q.c = P.braun; }, q => { q.c = P.holzH; }); m.tube([36, 21.6, 0], [36, 21.6, 6], 0.25, q => { q.c = P.gold; }); m.cone(36, 21.6, 1.8, 0.8, 6, 2, q => { q.c = P.creme; q.e = E(P.warm, 1); }); }
@@ -2353,20 +2369,23 @@ function dealerPlot(lv) { return (m, v) => { const W = 48, H = 32, cc = CARC(); 
   lampGlobe(m, 4, 28, 10, P.warm); m.light(4, 28, 10, 56, P.warm, 1, 'lamp'); m.door = [dx / 16, H / 16 + 0.2]; }; }
 [70, 84, 84, 100].forEach((top, i) => def('dealer' + (i + 1), 3, 2, top, dealerPlot(i + 1)));
 // Autowerkstatt (2×2) und Taxi-Firma (2×2)
-function garagePlot(lv) { return (m, v) => { const W = 32, H = 32; plotGnd(m, W, H, 16.6, 'asph'); const o = { x0: lv === 1 ? 6 : 4, x1: lv === 1 ? 26 : 28, y0: 3, y1: 15.5, wh: [0, 11, 12, 14, 21][lv], wc: P.blech, bc: P.blau, dx: lv === 1 ? 9.4 : 7.4, sign: lv >= 2 ? { t: 'FIX', col: P.nCyan, a0: 5 } : null }; hall(m, o);
+function garagePlot(lv) { return (m, v) => { const W = 32, H = 32; plotGnd(m, W, H, 16.6, 'asph'); const o = { x0: lv === 1 ? 6 : 4, x1: lv === 1 ? 26 : 28, y0: 3, y1: 15.5, wh: [0, 11, 12, 18, 24][lv], wc: P.blech, bc: P.blau, dx: lv === 1 ? 9.4 : 7.4, sign: lv >= 2 ? { t: 'FIX', col: P.nCyan, a0: 5 } : null }; hall(m, o);
   for (let g = 0; g < (lv >= 3 ? 2 : 1); g++) { const gx = 12.4 + g * 7.8; if (gx + 7 > o.x1 - 0.4) break; Q(m, 'y', 15.75, gx, gx + 7, 0, 8, (q, u, vv) => { q.bias = 0.25; const e = u < 0.5 || u > 6.5 || vv > 7.5; q.c = e ? P.betonD : lin('#30343c'); if (!e && vv > 1 && vv < 3.6 && u > 1.4 && u < 5.6) { q.c = [P.rot, P.senf][g]; q.e = E(P.warm, 0.3); } if (!e && vv > 5) q.e = E(P.warm, 0.5); }); }
-  tyres(m, 28.6, 19, 2 + lv); tyres(m, 26, 19.6, lv); m.cyl(4, 19, 1, 0, 2.8, q => { q.c = P.blau; q.sp = 0.4; }, q => { q.c = P.blechD; }); if (lv >= 2) car(m, 18, 22, P.senf, 'y'); if (lv === 4) { m.box(20, 5, o.wh + 1.2, 26, 9, o.wh + 2, q => { q.c = P.blechD; }); m.tube([23, 7, o.wh + 2], [23, 7, o.wh + 6], 0.3, q => { q.c = P.chrom; }); m.ell(23, 7, o.wh + 7, 2.2, 0.6, 2.2, (q, t, p) => { q.c = lin('#22242a'); }); }
+  tyres(m, 28.6, 19, 2 + lv); tyres(m, 26, 19.6, lv); m.cyl(4, 19, 1, 0, 2.8, q => { q.c = P.blau; q.sp = 0.4; }, q => { q.c = P.blechD; }); if (lv >= 2) car(m, 18, 22, P.senf, 'y'); if (lv >= 3) { car(m, 22.4, 22.4, P.rot, 'y'); m.box(8, 20, 0, 11, 24, 3.2, q => { q.c = P.rot; q.sp = 0.4; }, q => { q.c = P.blech; q.sp = 0.5; }); } if (lv === 4) { m.box(20, 5, o.wh + 1.2, 26, 9, o.wh + 2, q => { q.c = P.blechD; }); m.tube([23, 7, o.wh + 2], [23, 7, o.wh + 6], 0.3, q => { q.c = P.chrom; }); m.ell(23, 7, o.wh + 7, 2.2, 0.6, 2.2, (q, t, p) => { q.c = lin('#22242a'); }); }
   frontFence(m, W, H, 16, 22, 'draht'); m.door = [o.dx / 16, H / 16 + 0.2]; }; }
-[70, 84, 86, 96].forEach((top, i) => def('garage' + (i + 1), 2, 2, top, garagePlot(i + 1)));
+[70, 84, 92, 100].forEach((top, i) => def('garage' + (i + 1), 2, 2, top, garagePlot(i + 1)));
 function taxiPlot(lv) { return (m, v) => { const W = 32, H = 32; plotGnd(m, W, H, 16.6, 'asph'); const o = { x0: lv === 1 ? 8 : 4, x1: lv === 1 ? 24 : 28, y0: 3, y1: 15.5, wh: [0, 10, 12, 14, 21][lv], wc: P.gelb, bc: P.anthr, dx: lv === 1 ? 12 : 8, glass: lv >= 2 ? [[13, 26]] : null, sign: { t: 'TAXI', col: P.nGelb, a0: lv === 1 ? 7.4 : 5 }, tube: lv >= 3 ? P.nGelb : null }; hall(m, o);
   Q(m, 'y', 15.75, o.x0, o.x1, 2.2, 3.4, (q, u) => { q.bias = 0.2; q.c = Math.floor(u / 1.2) % 2 ? P.anthr : P.gelb; }); const n = [1, 2, 2, 3][lv - 1]; for (let k = 0; k < n; k++) { const px = 22 - k * 6.4, py = 20.4; car(m, px, py, P.gelb, 'y'); m.box(px + 1.1, py + 3, 4.4, px + 2.3, py + 4.2, 5.2, q => { q.c = P.weiss; q.e = E(P.nGelb, 1.6); }); }
   m.tube([29, 28.6, 0], [29, 28.6, 9], 0.3, q => { q.c = P.anthr; }); m.box(27.4, 28.4, 7, 30.6, 28.8, 9, q => { q.c = P.gelb; q.e = E(P.nGelb, 0.6); }); if (lv >= 3) antenna(m, 24, 6, o.wh + 1.2, 10);
   frontFence(m, W, H, 16, 22, 'draht'); m.door = [o.dx / 16, H / 16 + 0.2]; }; }
 [70, 84, 86, 96].forEach((top, i) => def('taxi' + (i + 1), 2, 2, top, taxiPlot(i + 1)));
+// Schrift pixelgenau auf eine nach vorne zeigende Tafel: genau ein Punkt je Bildpunkt (kein Ausfransen, in allen Drehungen lesbar)
+function pixText(m, y, a0, z0, rows, col, glow) { const H = rows.length; a0 = Math.round(a0); y = Math.round(y); z0 = Math.round(z0);
+  if (!m.rec && (m.rot === 1 || m.rot === 2)) { const Wd = rows[0].length, yb = y - 1; for (let r = 0; r < H; r++) for (let c = 0; c < Wd; c++) { if (rows[H - 1 - r][Wd - 1 - c] !== '#') continue; const X = a0 + c, o = m.reset(), fr = ((X + yb) / 2) % 1; o.c = col; if (glow) o.e = E(col, glow); o.bias = 1.7; o.sp = 0.1; m.put(X, yb, z0 + r + (m.rot === 1 ? fr : (1 - fr) % 1), 0, -1, 0); } } for (let r = 0; r < H; r++) for (let c = 0; c < rows[r].length; c++) { if (rows[H - 1 - r][c] !== '#') continue; const X = a0 + c, o = m.reset(); o.c = col; if (glow) o.e = E(col, glow); o.bias = 1.7; o.sp = 0.1; m.put(X, y, z0 + r + ((X + y) / 2) % 1, 0, 1, 0); } }
 // ---------- Bank „Fogwick Savings“ (Grundstück 2×2): kleine Sparkasse → Bankfiliale → Bankhaus → großes Bankhaus mit Uhr ----------
 function savingsPlot(lv) { return (m, v) => {
   const W = 32, H = 32, SG = lin('#1f4a3a'), ST = lin('#d8c9a2'), ST2 = lin('#c2b08a'), F = [1, 1, 2, 3][lv - 1], fh = 9.6;
-  const x0 = lv === 1 ? 7 : 4, x1 = lv === 1 ? 25 : 28, y0 = 3.4, y1 = lv === 1 ? 15 : 16.5, wh = lv === 1 ? 12.5 : lv === 2 ? 14.5 : F * fh + 5, dx = 16, pd = lv === 1 ? 2.6 : 3.6, L = x1 - x0;
+  const x0 = lv === 1 ? 7 : 3, x1 = lv === 1 ? 25 : 30, y0 = 3.4, y1 = lv === 1 ? 15 : 16.5, wh = lv === 1 ? 12.5 : lv === 2 ? 14.5 : F * fh + 5, dx = 16, pd = lv === 1 ? 2.6 : 3.6, L = x1 - x0;
   gnd(m, 0.6, 0.6, W - 0.6, H - 0.6, (o, u, vv, X, Y) => { if (Y > y1 + 0.5 && Y < 27.5) PAVE(o, u, vv, X, Y); else LAWN(o, u, vv, X, Y); }); backHedge(m, W, H, 1300 + lv, 3);
   // Mauern: Sandsteinquader, Sockel dunkel, helles Gesims je Stockwerk, Eckquader
   const quad = (o, u, Z, sd) => { const r = Math.floor(Z / 2.4), b = Math.floor((u + (r % 2) * 2.2) / 4.4); o.c = mulc(mixc(ST, ST2, hash(b, r, sd) * 0.5), (Z % 2.4) < 0.5 ? 0.86 : ((u + (r % 2) * 2.2) % 4.4) < 0.5 ? 0.9 : 1); o.sp = 0.05; };
@@ -2390,31 +2409,169 @@ function savingsPlot(lv) { return (m, v) => {
   if (lv >= 2) disc(m, 'y', py + 0.55, dx, ph + 2.7, 1.05, (o, d) => { o.c = d > 0.7 ? P.gold : lin('#f6dc7a'); o.sp = 0.9; o.sh = 50; o.e = E(P.gold, 0.25); });   // goldene Münze im Giebel
   m.light(dx, py + 1.5, 8, 40, P.warm, 0.9, 'lamp');
   // Schild auf dem Dach: grün mit goldener Schrift, sanft beleuchtet
-  const sy = lv === 1 ? (y0 + y1) / 2 : y1 - 1.2, sz = lv === 1 ? wh + 3.2 : wh + 2.6;
-  for (const px of [3.4, 28.6]) m.tube([px, sy - 0.3, lv === 1 ? wh - 2 : wh + 1.4], [px, sy - 0.3, sz + 0.4], 0.35, o => { o.c = P.anthr; });
+  const sy = lv === 1 ? (y0 + y1) / 2 : 15, sz = lv === 1 ? wh + 3.2 : Math.round(wh + 2.6);
+  for (const px of lv === 1 ? [3.4, 28.6] : [x0 + 1.5, x1 - 1.5]) m.tube([px, sy - 0.3, lv === 1 ? wh - 2 : wh + 1.4], [px, sy - 0.3, sz + 0.4], 0.35, o => { o.c = P.anthr; });
   if (lv === 1) signBoard(m, 'y', sy, 2, sz, 'SAVINGS', 1, SG, P.gold, 0.9);
-  else { const CR = lin('#f6e6b0'); Q(m, 'y', sy, 1.6, 30.4, sz, sz + 14.6, (o, u, vv) => { o.c = Math.abs(vv - 7.3) < 0.3 ? P.gold : SG; o.e = E(SG, 0.3); o.bias = 0.35; }); for (const [t, z] of [['FOGWICK', sz + 8.6], ['SAVINGS', sz + 1.4]]) bitmap(m, 'y', sy + 0.15, 2.6, z, textRows(t), { '#': { c: CR, e: E(CR, 0.8) } }, 1, 0.5); }
+  else { const CR = lin('#f6e6b0'); Q(m, 'y', sy, x0, x1, sz, sz + 16, (o, u, vv) => { o.c = Math.abs(vv - 8) < 0.3 || vv < 0.5 || vv > 15.5 ? P.gold : SG; o.e = E(SG, 0.3); o.bias = 0.3; }); pixText(m, sy, 3, sz + 9.5, textRows('FOGWICK'), CR, 0.8); pixText(m, sy, 3, sz + 2, textRows('SAVINGS'), CR, 0.8); }
   m.light(16, sy + 3, sz + 5, 36, P.gold, 0.45, 'neon');
   // Ausbau-Details je Stufe
   if (lv === 1) { bench(m, 20.4, y1 + 0.6, 'x', P.zGruen); m.box(8.6, y1, 0, 10.6, y1 + 1.2, 4.6, o => { o.c = SG; o.sp = 0.4; }, o => { o.c = P.gold; }); }   // Bank + kleiner Einwurfkasten
   if (lv >= 2) { for (const px of [dx - pw - 2.4, dx + pw + 2.4]) lampGlobe(m, px, py + 2.4, 8, P.warm);
     Q(m, 'y', y1 + 0.3, x1 - 4.6, x1 - 1.4, 3.2, 7.6, (o, u, vv) => { o.bias = 0.3; const e = u < 0.5 || u > 2.7 || vv < 0.5 || vv > 3.9; o.c = e ? P.blechD : vv > 2.2 ? P.glas : P.blech; o.sp = 0.6; if (!e && vv > 2.2) o.e = E(P.nGruen, 0.9); if (!e && vv < 1.6 && Math.floor(u * 2) % 2 && Math.floor(vv * 2) % 2) o.c = P.anthr; });   // Geldautomat
-    for (const px of [x0 + 2.4, x1 - 7]) hedge(m, px, y1 + 0.8, px + 4.6, y1 + 2.6, 2.2, 1310 + px); }
-  if (lv >= 3) { m.tube([x0 + 2.5, y0 + 3, wh + 1.4], [x0 + 2.5, y0 + 3, wh + 15], 0.3, o => { o.c = P.weiss; }); bitmap(m, 'y', y0 + 3.1, x0 + 2.8, wh + 10.6, ['GGGGGG', 'GGYYGG', 'GGYYGG', 'GGGGGG'], { G: SG, Y: P.gold }, 0.9, 0.2);   // Fahne
+    for (const px of [x0 + 4.7, x1 - 4.7]) tub(m, px, y1 + 2, Math.floor(px)); }
+  if (lv >= 3) { if (lv === 3) { m.tube([x1 - 3.5, y0 + 3, wh + 1.4], [x1 - 3.5, y0 + 3, wh + 26], 0.3, o => { o.c = P.weiss; }); bitmap(m, 'y', y0 + 3.1, x1 - 3.2, wh + 21.6, ['GGGGGG', 'GGYYGG', 'GGYYGG', 'GGGGGG'], { G: SG, Y: P.gold }, 0.9, 0.2); }   // Fahne
     Q(m, 'y', y1 + 0.4, x0, x1, fh + 2.6, fh + 3.4, (o, u) => { o.c = (Math.floor(u * 1.2) % 2) ? P.gold : mulc(P.weiss, 0.95); o.sp = 0.5; o.bias = 0.2; });   // goldener Zierfries
     for (const px of [5.4, 26.6]) m.ell(px, 24, 2.2, 1.8, 1.8, 2.2, (o, t, p) => { const n = hash(Math.floor(t * 3), Math.floor(p * 4), 1311); o.c = mulc(n > 0.5 ? P.hecke2 : P.laub, 0.8 + n * 0.4); }); }
   if (lv === 4) {   // Uhrturm mit Kupferhaube über dem Eingang, Dachgarten-Brüstung, Tresor-Lüfter
-    const tx0 = dx - 4.5, tx1 = dx + 4.5, ty0 = y1 - 8, ty1 = y1, tz = wh + 13;
-    const tw = (o, u, vv, X, Y, Z) => { quad(o, u, Z, 1312); if (u < 1.2 || u > 7.8 || Z > tz - 1.6 || Z < wh + 2.6) o.c = mulc(P.weiss, 0.96); };
+    const tx0 = x0, tx1 = x0 + 9, ty0 = y0, ty1 = y0 + 8, tz = wh + 31, cz = wh + 25.4, tmx = x0 + 4.5, tmy = y0 + 4;
+    const tw = (o, u, vv, X, Y, Z) => { quad(o, u, Z, 1312); if (u < 1.2 || u > 7.8 || Z > tz - 1.6 || (Z > wh + 19.4 && Z < wh + 20.6)) o.c = mulc(P.weiss, 0.96); };
     m.wallX(tx1, ty0, ty1, wh + 1.4, tz, tw); m.wallY(ty1, tx0, tx1, wh + 1.4, tz, tw);
-    m.box(tx0 - 0.8, ty0 - 0.8, tz, tx1 + 0.8, ty1 + 0.8, tz + 1.2, (o, u, vv) => { o.c = mulc(P.weiss, (Math.floor(u) % 2 && vv < 0.7) ? 0.78 : 0.98); }, mFlat(P.weiss));
-    m.hip(tx0, ty0, tx1, ty1, tz + 1.2, 7, 0.6, cu); m.tube([dx, y1 - 4, tz + 7.6], [dx, y1 - 4, tz + 13], 0.35, o => { o.c = P.gold; o.sp = 0.8; }); m.ell(dx, y1 - 4, tz + 9, 1, 1, 1, o => { o.c = P.gold; o.sp = 1; o.sh = 60; });
-    clock(m, 'y', ty1 + 0.3, dx, wh + 7.6, 3.3); clock(m, 'x', tx1 + 0.3, y1 - 4, wh + 7.6, 3.3); m.light(dx, y1 + 3, wh + 8, 40, P.warm, 0.5, 'win');
+    m.box(tx0, ty0, tz, tx1 + 0.8, ty1 + 0.8, tz + 1.2, (o, u, vv) => { o.c = mulc(P.weiss, (Math.floor(u) % 2 && vv < 0.7) ? 0.78 : 0.98); }, mFlat(P.weiss));
+    m.hip(tx0, ty0, tx1, ty1, tz + 1.2, 7, 0.6, cu); m.tube([tmx, tmy, tz + 7.6], [tmx, tmy, tz + 13], 0.35, o => { o.c = P.gold; o.sp = 0.8; }); m.ell(tmx, tmy, tz + 9, 1, 1, 1, o => { o.c = P.gold; o.sp = 1; o.sh = 60; });
+    clock(m, 'y', ty1 + 0.3, tmx, cz, 3.3); clock(m, 'x', tx1 + 0.3, tmy, cz, 3.3); m.light(tmx, ty1 + 3, cz, 40, P.warm, 0.5, 'win');
     m.box(x1 - 7, y0 + 2.5, wh + 1.4, x1 - 3, y0 + 6, wh + 3.6, mBlech(P.blech, 1313)); }
   path(m, dx, py + 1.6, H - 0.4, 4.4); frontFence(m, W, H, dx, 6, lv >= 3 ? 'hecke' : 'latte', P.weiss); mailbox(m, dx + 4.6, H - 1.5, SG);
   m.door = [dx / 16, H / 16 + 0.2];
 }; }
-[84, 100, 112, 136].forEach((top, i) => def('savings' + (i + 1), 2, 2, top, savingsPlot(i + 1)));
+[84, 104, 120, 150].forEach((top, i) => def('savings' + (i + 1), 2, 2, top, savingsPlot(i + 1)));
+// ---------- Liebevolle Einzeldetails je Gebäude (zweite Runde) ----------
+// Zusätze werden nach dem Grundbild gezeichnet. Bodenteile nur dort, wo im Grundbild wirklich Platz ist (Höhenfeld-Probe), so passt es für jede Stufe.
+const RZ = {};
+function scratch(id, f0) { if (!RZ[id]) { const t = new Model(DIM[id][0], DIM[id][1], TOPS[id]); f0(t, 0); RZ[id] = t; } return RZ[id]; }
+function hAt(id, f0, x, y) { const t = scratch(id, f0); return t.hmap[(Math.floor(y / 2) + 16) * t.hw + Math.floor(x / 2) + 16] || 0; }
+function isFree(id, f0, x0, y0, x1, y1) { for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) if (hAt(id, f0, x, y) > 0) return false; return hAt(id, f0, x1, y1) <= 0 && hAt(id, f0, x1, y0) <= 0 && hAt(id, f0, x0, y1) <= 0; }
+const ADD = (ids, fn) => ids.forEach((id, i) => { const f0 = FN[id]; if (!f0) return; FN[id] = (m, v) => { f0(m, v); const d = m.door, sg = m.sign; fn(m, v, i + 1, (a, b, c, e) => isFree(id, f0, a, b, c, e), (x, y) => hAt(id, f0, x, y)); m.door = d; m.sign = sg; }; });
+function gnome(m, x, y) { m.cyl(x, y, 0.6, 0, 1.5, o => { o.c = P.blau; }); m.ell(x, y, 2, 0.6, 0.6, 0.55, o => { o.c = lin('#f0c8a0'); }); m.cone(x, y, 0.7, 0.05, 2.3, 1.7, o => { o.c = P.rot; }); }
+function barrel(m, x, y) { m.cyl(x, y, 1.5, 0, 3.4, (o, u, vv) => { o.c = mulc(P.holzM, Math.abs(vv - 0.9) < 0.3 || Math.abs(vv - 2.6) < 0.3 ? 0.45 : 0.85 + (Math.floor(u * 1.4) % 2) * 0.2); }, (o, X, Y) => { o.c = Math.hypot(X, Y) > 1.1 ? P.braunD : P.holzH; }); }
+function laundry(m, x, y0, y1, z) { for (const y of [y0, y1]) { m.tube([x, y, 0], [x, y, z + 0.6], 0.3, o => { o.c = P.weiss; }); } m.tube([x, y0, z], [x, y1, z], 0.15, o => { o.c = P.blechD; }); const cl = [P.weiss, P.rot, P.himmel, P.gelb, P.rosa]; let k = 0; for (let y = y0 + 1; y + 1.6 < y1; y += 2.2, k++) { const c = cl[k % 5], hgt = 2.2 + (k % 2) * 0.8; Q(m, 'x', x + 0.1, y, y + 1.6, z - hgt, z, o => { o.c = c; o.bias = 0.2; }); } }
+function pennants(m, a, b, z, sag) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 1.6), cs = [P.rot, P.gelb, P.weiss, P.blau, P.tuerkis, P.koralle]; for (const q of [a, b]) m.tube([q[0], q[1], 0], [q[0], q[1], z + 0.4], 0.3, o => { o.c = P.weiss; }); for (let k = 0; k <= n; k++) { const t = k / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, zz = z - sag * 4 * t * (1 - t), c = cs[k % 6]; for (const [dz, w] of [[0, 0.5], [-0.5, 0.5], [-1, 0]]) for (let d = -w; d <= w; d += 0.5) { const o = m.reset(); o.c = c; o.bias = 0.2; m.put(x + (a[1] === b[1] ? d : 0), y + (a[1] === b[1] ? 0 : d), zz + dz, a[1] === b[1] ? 0 : 1, a[1] === b[1] ? 1 : 0, 0); } } }
+function board(m, x, y, w, h, z0, rows, pal, bg) { Q(m, 'y', y, x, x + w, z0, z0 + h, (o, u, vv) => { const e = u < 0.5 || u > w - 0.5 || vv < 0.5 || vv > h - 0.5; o.c = e ? P.braunD : bg; o.bias = 0.25; }); if (rows) bitmap(m, 'y', y + 0.15, x + 0.8, z0 + 0.8, rows, pal, 0.8, 0.5); }
+function cart(m, x, y) { m.box(x, y, 0.8, x + 1.5, y + 2.2, 2.4, (o, u, vv) => { o.c = (Math.floor(u * 2) + Math.floor(vv * 2)) % 2 ? P.chrom : P.blechD; o.sp = 0.7; }, o => { o.c = P.blechD; }); m.tube([x, y + 2.3, 2.6], [x + 1.5, y + 2.3, 2.6], 0.2, o => { o.c = P.rot; }); }
+// --- Wohnhäuser Stufe 2–5: Gaube/Erker, Vordach, Wäscheleine, Rosenbogen am Gartentor, Fahrrad, Gartenzwerg, Antenne/Schüssel, Gartenlampe ---
+ADD(['haus1', 'haus2', 'haus3', 'haus4', 'haus5'], (m, v, lv, free) => { if (lv === 1) { if (free(24, 20, 28, 24)) { gnome(m, 25, 21.5); barrel(m, 27.4, 23); } return; }
+  const col = v & 3, wc = pick(col, [P.creme, P.himmel, P.rosa, P.mint]), rc = pick(col, [TILES[0], TILES[2], TILES[1], TILES[0]]), ac = pick(col, [P.zGruen, P.blau, P.rosaD, P.tuerkisD]);
+  const D = [0, 0, [9, 25, 5, 16.5, 12, 6], [7, 26.5, 4, 17, 14.5, 8], [7, 26.5, 4, 17, 14.5, 8], [5, 28, 3.4, 17, 22, 6.5]][lv], [x0, x1, y0, y1, wh, rise] = D, dx = lv === 5 ? 16.5 : x0 + (x1 - x0) * 0.56, H = 32;
+  if (lv === 2) {   // Gaube rechts, Vordach über der Tür, Wäscheleine neben dem Haus, Antenne
+    const gx = x1 - 6.6; m.box(gx, y1 - 4.4, wh + 1.4, gx + 4.6, y1 - 0.8, wh + 5.4, mPutz(wc, 1501), rTiles(rc, 1502)); win(m, 'y', y1 - 0.8, gx + 0.8, wh + 2, 3, 2.8, { fr: P.weiss, sill: 0, lit: 0.9 });
+    m.box(dx - 2.8, y1, 10.2, dx + 2.8, y1 + 2.2, 10.9, mFlat(P.braunD), rTiles(rc, 1503)); for (const px of [dx - 2.5, dx + 2.5]) m.tube([px, y1 + 1.9, 0], [px, y1 + 1.9, 10.2], 0.28, o => { o.c = P.weiss; });
+    laundry(m, 28.4, 5.5, 15.5, 7.4); antenna(m, x0 + 9, (y0 + y1) / 2, wh + rise, 6); }
+  if (lv === 3 || lv === 4) {   // Erker an der Giebelseite mit eigenem Dächlein, Satellitenschüssel
+    const b0 = y0 + 1.6, b1 = y0 + 7.4; m.box(x1, b0, 2.4, x1 + 2.2, b1, 10.6, mPutz(mulc(P.weiss, 0.97), 1504), rTiles(rc, 1505)); win(m, 'x', x1 + 2.2, b0 + 1, 4.6, 3.8, 4.4, { fr: ac, sill: P.weiss, lit: 1, light: 0.6 }); m.box(x1, b0, 0, x1 + 2.2, b1, 2.4, mKlinker(P.klinker, P.klinker2, 1506));
+    dish(m, x1 - 5, y0 + 3.4, wh + rise * 0.45); }
+  if (lv >= 3) {   // Rosenbogen über dem Gartentor
+    for (const px of [dx - 2.5, dx + 2.5]) m.tube([px, H - 0.9, 0], [px, H - 0.9, 7.4], 0.32, o => { o.c = P.weiss; }); for (let t = 0; t <= 1.001; t += 0.1) { const a = t * Math.PI; m.ell(dx - Math.cos(a) * 2.5, H - 0.9, 7.4 + Math.sin(a) * 1.8, 0.7, 0.6, 0.7, (o, tt, pp) => { o.c = hash(Math.floor(t * 10), Math.floor(pp * 3), 1507) > 0.55 ? pick(col, [P.rot, P.rosa, P.weiss, P.koralle]) : P.laub; }); } }
+  if (free(dx + 3.4, y1 + 1, dx + 7, y1 + 2.4)) bike(m, dx + 3.6, y1 + 1.6, pick(col + 1, [P.rot, P.blau, P.senf, P.tuerkis]));
+  if (free(dx - 4.4, y1 + 2.6, dx - 2.8, y1 + 4)) gnome(m, dx - 3.6, y1 + 3.2);
+  if (lv >= 4 && free(4, 26, 6, 28)) lampGlobe(m, 5, 27, 5.4, P.warm);
+});
+// --- Bäckerei: Kreidetafel, Bank unter dem Vordach, Brotkisten, Brezel-Fahne ---
+ADD(['bak1', 'bak2', 'bak3', 'bak4'], (m, v, lv, free) => {
+  if (free(11, 20, 14, 22)) { board(m, 11.4, 21.2, 3.2, 5, 0, ['ww ', '   ', 'www', '   ', 'w w'], { w: P.weiss }, lin('#26342c')); m.box(11.4, 20.4, 0, 14.6, 21.2, 0.6, mFlat(P.braunD)); }
+  if (free(3.6, 19.4, 9, 20.6)) bench(m, 3.6, 19, 'x', P.zGruen);
+  if (free(20, 19.6, 26, 21)) { crate(m, 20.4, 19.4, 0, 2.8, 2.2, 1.8, P.holzH, [P.brot, P.brotD, P.stroh]); crate(m, 23.6, 19.4, 0, 2.8, 2.2, 1.8, P.holzH, [P.brotD, P.brot]); if (lv >= 3) crate(m, 22, 19.6, 1.8, 2.8, 2, 1.6, P.holzH, [P.brot, P.stroh]); }
+});
+// --- Arzt: Schild „DR HOLLIS“ auf dem Dach, Krankenwagen auf markiertem Parkplatz ---
+ADD(['med1', 'med2', 'med3', 'med4'], (m, v, lv, free, hAt) => { const z = Math.round(Math.max(hAt(16, 19), hAt(8, 19), hAt(24, 17), hAt(16, 15))) + 1, y = lv === 1 ? 17 : 19, BG = lin('#f4f2ec'), RD = lin('#c8342c');
+  if (lv >= 2) { for (const px of [5, 27]) m.tube([px, y - 0.3, z - 2], [px, y - 0.3, z + 1], 0.35, o => { o.c = P.anthr; }); Q(m, 'y', y, 3, 30, z, z + 14.5, (o, u, vv) => { o.c = u < 0.5 || u > 26.5 || vv < 0.5 || vv > 14 ? RD : BG; o.e = E(P.weiss, 0.25); o.bias = 0.3; }); const bk = m.rot === 1 || m.rot === 2; pixText(m, y, bk ? 22 : 5, z + 8, textRows('DR'), RD, 0.5); bitmap(m, 'y', y + 0.2, 16, z + 8, [' r ', 'rrr', ' r '], { r: { c: RD, e: E(P.nRot, 0.8) } }, 1.6, 1.2); pixText(m, y, bk ? 6 : 5, z + 1.6, textRows('HOLLIS'), lin('#1f5f66'), 0.5); m.light(16, y + 3, z + 7, 34, P.kalt, 0.4, 'neon'); }
+  else { for (const px of [19, 29]) m.tube([px, 27.7, 0], [px, 27.7, 5], 0.3, o => { o.c = P.weiss; }); Q(m, 'y', 28, 17, 31, 4, 12.5, (o, u, vv) => { o.c = u < 0.5 || u > 13.5 || vv < 0.5 || vv > 8 ? RD : BG; o.bias = 0.3; }); pixText(m, 28, 19, 6, textRows('DOC'), RD, 0.5); }
+  const ax = lv === 3 ? 4 : 23.4, ay = 22.6; if (lv >= 2 && free(ax - 0.4, ay, ax + 4, ay + 6.6)) { gnd(m, ax - 1.2, ay - 0.4, ax + 4.8, ay + 7.4, (o, u, vv, X, Y) => { ASPH(o, u, vv, X, Y); if (u < 0.5 || u > 5.5 || vv < 0.5) o.c = P.weiss; });
+    car(m, ax, ay, P.weiss, 'y'); m.box(ax, ay + 2.2, 1.6, ax + 3.5, ay + 4.6, 2.3, o => { o.c = RD; o.sp = 0.4; }); m.box(ax + 1.2, ay + 3, 4.4, ax + 2.2, ay + 3.8, 5.2, o => { o.c = P.blau; o.e = E(P.nBlau, 1.8); }); m.light(ax + 1.7, ay + 3.4, 6, 18, P.nBlau, 0.5, 'neon'); }
+});
+// --- Polizei: rot-weiße Schranke an der Einfahrt, Blaulicht-Schein, Fahnenmast-Laterne ---
+ADD(['pol1', 'pol2', 'pol3', 'pol4'], (m, v, lv, free) => {
+  if (free(26, 22.6, 30, 23.6)) { m.box(25.2, 22.6, 0, 26.4, 23.8, 3.6, o => { o.c = P.weiss; }, o => { o.c = P.rot; }); for (let x = 26.4; x <= 31.4; x += 0.5) for (const dz of [0, 0.5]) { const o = m.reset(); o.c = Math.floor((x - 26.4) / 1.25) % 2 ? P.weiss : P.rot; m.put(x, 23.2, 3 + dz, 0, 1, 0.3); } }
+  if (free(3, 24, 6, 28)) { lampGlobe(m, 4.4, 26, 8, P.kalt); }
+  if (free(8, 25, 12, 28)) tub(m, 10, 26.6, 3);
+  m.light(38, 27, 6, 26, P.nBlau, 0.5, 'neon');
+});
+// --- Autohaus: Wimpelketten über dem Platz, Preisschilder vor den Wagen, Luftballons ---
+ADD(['dealer2', 'dealer3', 'dealer4'], (m, v, lv, free) => {
+  pennants(m, [46.4, 30.6], [46.4, 18.6], 9.4, 1.2); pennants(m, [1.6, 30.6], [1.6, 19.4], 9.4, 1.2);
+  for (let k = 0; k < 4; k++) { const x = 17 + k * 6.2; if (x > 40 || !free(x, 29.4, x + 1.6, 30.2)) continue; m.tube([x + 0.8, 29.8, 0], [x + 0.8, 29.8, 1.6], 0.2, o => { o.c = P.anthr; }); Q(m, 'y', 29.9, x, x + 1.8, 1.4, 3.4, (o, u, vv) => { o.c = (vv > 0.6 && vv < 1.4 && u > 0.4 && u < 1.4) ? P.rot : P.gelb; o.e = E(P.nGelb, 0.3); o.bias = 0.3; }); }
+  if (free(3, 20.5, 6, 23)) for (const [bx, c] of [[3.6, P.rot], [4.6, P.gelb], [5.4, P.blau]]) { m.tube([4.4, 21.6, 0], [bx, 21.6, 6.4], 0.12, o => { o.c = P.weiss; }); m.ell(bx, 21.6, 7.4, 1, 1, 1.2, o => { o.c = c; o.sp = 0.6; o.sh = 30; }); }
+});
+// --- Rathaus: Blumenbeete und Laternen am Vorplatz, roter Teppich auf der Treppe, Anschlagtafel ---
+ADD(['townhall'], (m, v, lv, free) => {
+  for (const [bx0, bx1] of [[4, 15], [33, 44]]) if (free(bx0, 43, bx1, 45)) { m.box(bx0, 42.6, 0, bx1, 45.6, 0.9, o => { o.c = P.stein; }, (o, u, vv) => { const e = u < 0.6 || vv < 0.6 || u > bx1 - bx0 - 0.6 || vv > 2.4; o.c = e ? P.stein : P.erde; }); for (let x = bx0 + 1; x < bx1 - 0.5; x += 1.5) m.ell(x, 44.1, 1.5, 0.8, 0.8, 0.9, (o, t, pp) => { o.c = pp < 1.2 ? pick(Math.floor(x * 2), [P.rot, P.gelb, P.weiss, P.koralle, P.flieder]) : P.laub; }); }
+  for (const px of [17.4, 30.6]) if (free(px - 1, 44, px + 1, 46)) lampGlobe(m, px, 45, 9, P.warm);
+  gnd(m, 22.6, 41.6, 25.4, 47.4, (o, u, vv) => { o.c = mulc(lin('#a8242c'), u < 0.5 || u > 2.3 ? 0.75 : 1); });
+});
+// --- Wirtshaus: geschmiedeter Ausleger mit Wappenschild, Fässer, Speisetafel ---
+ADD(['inn'], (m, v, lv, free) => {
+  m.tube([24, 22.4, 16.4], [24, 26.4, 16.4], 0.3, o => { o.c = P.anthr; }); m.tube([24, 22.4, 13.6], [24, 24.6, 16.2], 0.22, o => { o.c = P.anthr; });
+  Q(m, 'x', 24.1, 23.2, 26.6, 11.2, 15.8, (o, u, vv) => { const d = Math.abs(u - 1.7); if (vv < 1.6 && d > vv * 1.1 + 0.1) { o.skip = true; return; } const e = d > 1.3 || vv > 4.1 || (vv < 1.6 && d > vv * 1.1 - 0.5); o.c = e ? P.gold : (u < 1.7) === (vv > 2.6) ? P.rot : lin('#f2efe6'); o.sp = e ? 0.8 : 0.2; o.bias = 0.3; });
+  if (free(1, 22.4, 4.6, 26.4)) { barrel(m, 3, 23.6); barrel(m, 2.6, 26.4); }
+  if (free(20, 23.4, 22.6, 24.6)) board(m, 19.6, 24.4, 3.2, 5, 0, ['www', '   ', 'ww ', '   ', 'www'], { w: P.weiss }, lin('#26342c'));
+});
+// --- Kino: Glühbirnen-Rand an der Dachkante, Filmplakate als Aufsteller, Kassenhäuschen-Licht ---
+ADD(['cine2', 'cine3', 'cine4'], (m, v, lv, free, hAt) => { const z = (hAt(20, 9) || 18) + 2.2, x1 = hAt(40, 9) > 6 ? 44 : 28;
+  for (let k = 0; k * 2 + 5 <= x1; k++) m.ell(5 + k * 2, 17.4, z - 3.4, 0.45, 0.45, 0.45, o => { const c = k % 2 ? P.nGelb : P.weiss; o.c = c; o.e = E(P.nGelb, k % 2 ? 2.4 : 1.2); o.bias = 0.4; });
+  const posters = [[lin('#243a7a'), P.gelb, P.rot], [lin('#7a2430'), P.weiss, P.gelb], [lin('#1f5f4a'), P.koralle, P.weiss]];
+  for (let k = 0; k < 3; k++) { const x = 25 + k * 5.2; if (!free(x, 18.6, x + 3.4, 20.2)) continue; const pc = posters[k]; Q(m, 'y', 19.6, x, x + 3.4, 0.4, 6.4, (o, u, vv) => { const e = u < 0.4 || u > 3 || vv < 0.4 || vv > 5.6; o.c = e ? P.gold : vv > 4 ? pc[1] : (Math.abs(u - 1.7) < 0.9 && vv > 1.4 && vv < 3.6) ? pc[2] : pc[0]; if (!e) o.e = E(o.c, 0.35); o.bias = 0.3; }); m.box(x, 18.8, 0, x + 3.4, 19.6, 0.4, mFlat(P.anthr)); }
+});
+// --- Supermarkt: Einkaufswagen-Reihe, Neonschild „OPEN“ auf dem Parkplatz, Obstkisten am Eingang ---
+ADD(['mart1', 'mart2', 'mart3', 'mart4'], (m, v, lv, free) => {
+  for (let k = 0; k < 3; k++) if (free(6.4 + k * 2.2, 20.4, 8 + k * 2.2, 23)) cart(m, 6.4 + k * 2.2, 20.6);
+  if (free(35, 18.4, 46, 20.4)) { for (const px of [36, 45]) m.tube([px, 19.2, 0], [px, 19.2, 7], 0.35, o => { o.c = P.anthr; }); Q(m, 'y', 19.5, 33, 48, 6.6, 14, (o, u, vv) => { const e = u < 0.5 || u > 14.5 || vv < 0.5 || vv > 6.9; o.c = e ? P.nPink : lin('#1c1c28'); if (e) o.e = E(P.nPink, 1.6); o.bias = 0.3; }); pixText(m, 19.5, 34, 8, textRows('OPEN'), mixc(P.nGruen, [1, 1, 1], 0.4), 2.2); m.light(40, 21, 10, 30, P.nGruen, 0.5, 'neon'); }
+  if (free(18, 18.6, 22, 19.4)) crate(m, 18.4, 18.4, 0, 3, 2, 1.6, P.holzH, [P.rot, P.gruen, P.orange]);
+});
+// --- Schule: Fahrradständer mit Rädern, Hüpfkästchen und Ball auf dem Hof, Wippe ---
+ADD(['school1', 'school2', 'school3', 'school4'], (m, v, lv, free) => {
+  if (free(27, 19.6, 38, 22.6)) { m.tube([27, 19.8, 1.8], [38, 19.8, 1.8], 0.28, o => { o.c = P.chrom; o.sp = 0.6; }); for (const px of [27, 32.5, 38]) m.tube([px, 19.8, 0], [px, 19.8, 1.8], 0.28, o => { o.c = P.chrom; }); bike(m, 27.6, 21, P.rot); bike(m, 31.2, 21.4, P.blau); bike(m, 34.6, 21, P.senf); }
+  if (free(26, 25, 36, 27.4)) { gnd(m, 26, 24.6, 36, 27.6, (o, u, vv) => { const e = (u % 2.5) < 0.4 || vv < 0.4 || vv > 2.6; o.c = e ? P.weiss : mulc(pick(Math.floor(u / 2.5), [P.koralle, P.himmel, P.gelb, P.mint]), 0.9); }); m.ell(37.4, 26, 1, 0.9, 0.9, 0.9, o => { o.c = P.rot; o.sp = 0.5; }); }
+  if (free(4, 25.6, 11, 27.6)) { m.box(7, 26, 0, 8, 27.2, 1.4, o => { o.c = P.blau; }); for (let t = 0; t <= 1; t += 0.04) for (const dy of [0, 0.5, 1]) { const o = m.reset(); o.c = t < 0.12 || t > 0.88 ? P.rot : P.gelb; m.put(4 + t * 7, 26.1 + dy, 0.6 + t * 2.2, 0, 0, 1); } }
+});
+// ---------- Ausbaustufen 2–4 für Gebäude, die bisher nur ein Bild hatten (Grundbild = Stufe 1) ----------
+// Jede Stufe schmückt das Grundstück sichtbar etwas mehr: Blumenkübel → Kugellampe + Bank/Sonnenschirm → Fahne bzw. Bäumchen, Lichterkette, goldene Dachspitze.
+// Freie Plätze werden einmal je Bild aus dem Höhenfeld des ungedrehten Grundbilds gesucht (so stehen die Sachen in allen vier Drehungen gleich).
+const SPOTS = {};
+function freeSpots(base, v) { const key = base + ':' + v; if (SPOTS[key]) return SPOTS[key];
+  const [fw, fh] = DIM[base], W = fw * 16, H = fh * 16, t = new Model(fw, fh, TOPS[base]); FN[base](t, v); const hm = t.hmap, hw = t.hw, dxp = t.door ? t.door[0] * 16 : W / 2;
+  const cw = W / 2, ch = H / 2, occ = new Uint8Array(cw * ch); let hi = [W / 2, H / 2, 0];
+  for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) { const z = hm[(j + 16) * hw + i + 16]; if (z > 0) occ[j * cw + i] = 1; if (z > hi[2]) hi = [i * 2 + 1, j * 2 + 1, z]; }
+  const out = [], free = (i, j) => { for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++) { const x = i + a, y = j + b; if (x < 0 || y < 0 || x >= cw || y >= ch) { if (a >= 0 && a <= 1 && b >= 0 && b <= 1) return false; continue; } if (occ[y * cw + x]) return false; } return true; };
+  for (let j = ch - 3; j >= 1 && out.length < 9; j--) { const order = []; for (let i = 1; i < cw - 2; i++) order.push(i); order.sort((a, b) => hash(a, j, 41) - hash(b, j, 41));
+    for (const i of order) { const X = i * 2 + 2, Y = j * 2 + 2; if (Math.abs(X - dxp) < 4.2 || !free(i, j)) continue; out.push([X, Y]); for (let b = -2; b <= 3; b++) for (let a = -3; a <= 4; a++) { const x = i + a, y = j + b; if (x >= 0 && y >= 0 && x < cw && y < ch) occ[y * cw + x] = 1; } if (out.length >= 9) break; } }
+  return SPOTS[key] = { out, hi };
+}
+function tub(m, x, y, s) { m.cyl(x, y, 1.3, 0, 1.8, (o, u, vv) => { o.c = mulc(lin('#b5623c'), vv > 1.2 ? 1.15 : 0.9); }, o => { o.c = P.erde; }); for (const [ax, ay, k] of [[-0.6, -0.3, 0], [0.6, 0.2, 1], [0, 0.7, 2], [0.1, -0.6, 3]]) m.ell(x + ax, y + ay, 2.7, 0.75, 0.75, 0.8, (o, t, pp) => { o.c = pp < 1.2 ? pick(s + k, [P.rot, P.gelb, P.rosa, P.weiss, P.koralle, P.flieder]) : P.laub; }); }
+function flagPole(m, x, y, h, c1, c2) { m.cyl(x, y, 0.9, 0, 0.8, o => { o.c = P.stein; }, o => { o.c = P.steinD; }); m.tube([x, y, 0.8], [x, y, h], 0.3, o => { o.c = P.weiss; o.sp = 0.4; }); m.ell(x, y, h + 0.5, 0.55, 0.55, 0.55, o => { o.c = P.gold; o.sp = 0.9; o.sh = 50; }); bitmap(m, 'y', y + 0.1, x + 0.3, h - 4.4, ['AAAAAA ', 'AABBAAA', 'AABBAAA', 'AAAAAA '], { A: c1, B: c2 }, 0.9, 0.2); }
+const LVKIND = { bungalow: 'home', rowhouse: 'home', farm: 'farm', henhouse: 'farm', farmshop: 'shop', kiosk: 'shop', general: 'shop', wholesale: 'shop', snack: 'shop', cafe: 'shop', inn: 'shop', diy: 'shop', laundry: 'shop', gas: 'shop', minigolf: 'fun', townhall: 'public', park: 'public', cemetery: 'quiet', busstop: 'public' };
+function chain(m, a, b, z, sag, sd) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(3, Math.round(L / 1.9)); for (let k = 0; k <= n; k++) { const t = k / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, zz = z - sag * 4 * t * (1 - t); if (k % 2 === 0) { const c = [P.nGelb, P.nPink, P.nCyan, P.nGruen][(k / 2 + sd) % 4]; for (const dz of [0, -0.5]) { const o = m.reset(); o.c = mixc(c, [1, 1, 1], 0.35); o.e = E(c, 2); o.bias = 0.3; m.put(x, y, zz + dz, 0, 0.5, 1); } } else { const o = m.reset(); o.c = P.anthr; m.put(x, y, zz, 0, 0.5, 1); } } }
+function post(m, x, y, h, globe) { m.tube([x, y, 0], [x, y, h], 0.32, o => { o.c = P.anthr; o.sp = 0.4; }); if (globe) { m.ell(x, y, h + 1, 1.1, 1.1, 1.1, o => { o.c = P.weiss; o.e = E(P.warm, 2); o.sp = 0.5; }); m.light(x, y, h + 1, 34, P.warm, 0.7, 'lamp'); } }
+function lvExtras(m, base, v, lv) { const kind = LVKIND[base], sp = freeSpots(base, v), S = sp.out.slice(), nx = () => S.shift(), sd = base.length * 7 + base.charCodeAt(1), [fw, fh] = DIM[base], W = fw * 16, H = fh * 16, dxp = m.door ? m.door[0] * 16 : W / 2, cozy = kind === 'home' || kind === 'quiet'; let q;
+  const fc = kind === 'public' ? [P.tuerkis, P.gold] : kind === 'shop' ? [P.koralle, P.weiss] : kind === 'fun' ? [P.nPink, P.gelb] : kind === 'farm' ? [P.gruen, P.gelb] : [P.zGruen, P.creme];
+  if (base === 'busstop') { const dh = [0, 0, 2.5, 5, 8][lv] * 0.5;   // Fahrplan-Tafel, Seitenwand aus Glas, Mülleimer, Uhr
+    m.tube([1.6, 12.6, 0], [1.6, 12.6, 7], 0.3, o => { o.c = P.blechD; }); bitmap(m, 'y', 12.8, 0.4, 3.4, ['WWWW', 'WbbW', 'WWWW', 'WbbW', 'WWWW'], { W: P.weiss, b: P.blau }, 0.8, 0.3);
+    m.wallX(13.6, 4.6, 9.6, 2, 11 + dh, (o, u, vv) => { const e = u < 0.5 || u > 4.5 || vv < 0.5 || (vv % 4.5) < 0.4; o.c = e ? P.blechD : P.glasT; if (!e) { o.sp = 0.9; o.e = E(P.kalt, 0.2); } });
+    if (lv >= 3) bin(m, 11.6, 12, P.zGruen);
+    if (lv >= 4) { m.tube([4.6, 12.8, 0], [4.6, 12.8, 13], 0.35, o => { o.c = P.anthr; }); clock(m, 'y', 13.1, 4.6, 14.6, 2.3); } }
+  if (base === 'kiosk' || base === 'snack') { const dh = [0, 0, 2.5, 5, 8][lv], zc = STRETCH[base][4]; awning(m, 'y', 13.7, 0.6, 15.4, zc + dh + 0.5, 2 + lv * 0.4, 1.4, base === 'kiosk' ? P.tuerkis : P.rot, P.weiss, 2); }   // Vordach wächst mit
+  // Stufe 2: Blumensaum an der vorderen Grundstückskante (Eingang bleibt frei) und an der rechten Kante, dazu Kübel auf freien Plätzen
+  const bloom = (x, y, k) => { for (const [ax, ay, az, g] of [[0, 0, 1.6, 0], [0.5, 0, 1.2, 0], [0, 0.5, 0.8, 1], [0.5, 0.5, 0.4, 1]]) { const o = m.reset(); o.c = g ? P.laub : pick(sd + k, [P.rot, P.gelb, P.weiss, P.rosa, P.koralle, P.flieder]); o.bias = 0.2; m.put(x + ax, y + ay, az, 0, 0.4, 1); } };
+  for (let x = 2.2, k = 0; x < W - 1.6; x += lv >= 4 ? 1.8 : 2.6, k++) if (Math.abs(x - dxp) > 3.4) bloom(x, H - 0.5, k);
+  if (lv >= 3) for (let y = 2.4, k = 0; y < H - 1.6; y += lv >= 4 ? 1.8 : 2.6, k++) bloom(W - 0.5, y, k + 3);
+  if ((q = nx())) tub(m, q[0], q[1], sd); if ((q = nx())) tub(m, q[0], q[1], sd + 2);
+  // Stufe 3: Kugellämpchen an den vorderen Ecken; Läden/Höfe/Plätze: bunte Lichterkette über der Vorderkante
+  if (lv >= 3) { const h = cozy ? 5.4 : 8.4; post(m, 0.9, H - 0.7, h, 1); post(m, W - 0.7, H - 0.7, h, 1); if (!cozy) chain(m, [0.9, H - 0.7], [W - 0.7, H - 0.7], h - 0.2, 1.6, sd);
+    if ((q = nx())) { if (kind === 'farm') crate(m, q[0] - 1.6, q[1] - 1.4, 0, 3.2, 2.8, 2.2, P.holzH, [P.rot, P.gruen, P.gelb]); else if (kind === 'quiet' || kind === 'public') bench(m, q[0] - 3, q[1] - 1, 'x', P.zGruen); else parasol(m, q[0], q[1], pick(sd, [P.koralle, P.tuerkis, P.senf, P.rosaD])); } }
+  // Stufe 4: Fahne (bzw. goldene Wetterfahne) auf dem höchsten Punkt, zweite Lichterkette an der rechten Kante, mehr Grün
+  if (lv >= 4) { const R = STRETCH[base]; let [hx, hy, hz] = sp.hi; if (R && hx >= R[0] && hx <= R[2] && hy >= R[1] && hy <= R[3] && hz > R[4]) hz += 8 * (R[5] || 1); if (!cozy) { post(m, W - 0.7, 0.9, 8.4, 1); chain(m, [W - 0.7, H - 0.7], [W - 0.7, 0.9], 8.2, 1.6, sd + 1); }
+    if (hz > 6 && hz < 56) { m.tube([hx, hy, hz], [hx, hy, hz + (cozy ? 5 : 10)], 0.3, o => { o.c = cozy ? P.gold : P.weiss; o.sp = 0.6; o.sh = 40; }); m.ell(hx, hy, hz + (cozy ? 5.4 : 10.4), 0.75, 0.75, 0.75, o => { o.c = P.gold; o.sp = 1; o.sh = 60; });
+      if (cozy) { m.tube([hx - 2, hy, hz + 3.4], [hx + 2, hy, hz + 3.4], 0.25, o => { o.c = P.gold; o.sp = 0.8; }); bitmap(m, 'y', hy + 0.1, hx + 0.4, hz + 3.8, ['G  ', 'GG ', 'GGG'], { G: P.gold }, 0.6, 0.2); }
+      else bitmap(m, 'y', hy + 0.1, hx + 0.3, hz + 5.6, ['AAAAAA ', 'AABBAAA', 'AABBAAA', 'AAAAAA '], { A: fc[0], B: fc[1] }, 0.9, 0.2); }
+    if ((q = nx())) { if (cozy) tree(m, q[0], q[1], 0.5, P.laub, P.laub2, P.laubH, 1400 + sd); else tub(m, q[0], q[1], sd + 4); } if ((q = nx())) tub(m, q[0], q[1], sd + 5); }
+}
+// Hauptkörper je Gebäude [x0, y0, x1, y1, Schnitthöhe]: wird je Stufe aufgestockt (2: +2,5 · 3: +5 mit Fensterband · 4: +8 mit hohem Fensterband)
+const STRETCH = { bungalow: [0, 2, 32, 30.5, 11.5], rowhouse: [0, 1.5, 32, 11.6, 11.5], farm: [3.5, 7, 24.5, 21.5, 10.5], henhouse: [3.5, 7, 20.5, 23, 7], farmshop: [1.5, 1.5, 36.5, 15.5, 11], kiosk: [0, 0, 16, 13.6, 8.5], general: [1.5, 1.5, 32, 13.4, 11.5], wholesale: [3.5, 3.5, 62.5, 33.5, 11],
+  snack: [0, 0, 16, 13.6, 8], cafe: [1.5, 0, 32, 11.6, 11.5], inn: [1.5, 3.5, 28.5, 22.4, 12], diy: [1.5, 1.5, 31.5, 21.5, 11], laundry: [1.5, 1.5, 16, 11.6, 11], gas: [1.5, 1.5, 30.5, 11.6, 9], townhall: [3.5, 3.5, 44.5, 38.5, 15.8], busstop: [0, 2, 16, 12.5, 9.5, 0.5] };
+for (const base of Object.keys(LVKIND)) for (let lv = 2; lv <= 4; lv++) { const R = STRETCH[base], dh = R ? [0, 0, 2.5, 5, 8][lv] * (R[5] || 1) : 0;
+  def(base + lv, DIM[base][0], DIM[base][1], TOPS[base] + dh + (lv === 4 ? 14 : 0), (m, v) => {
+    if (R) m.st = { x0: R[0], y0: R[1], x1: R[2], y1: R[3], zc: R[4], dh, busy: 0, trim: mulc(P.weiss, 0.95), fr: P.weiss, g1: GLAS_O, g2: GLAS_U, lit: (k, f) => E(P.warm, hash(k, f ? lv : lv + 9, base.length * 13) < 0.7 ? 1 : 0.25) };
+    FN[base](m, v); m.st = null;
+    if (R) for (const arr of [m.smoke, m.steam, m.fogE]) for (const q of arr) if (q[0] >= R[0] && q[0] <= R[2] && q[1] >= R[1] && q[1] <= R[3] && q[2] > R[4]) q[2] += dh;
+    if (R) for (const l of m.lights) if (l.X >= R[0] && l.X <= R[2] && l.Y >= R[1] && l.Y <= R[3] && l.Z > R[4]) l.Z += dh;
+    const d = m.door, sg = m.sign; lvExtras(m, base, v, lv); m.door = d; m.sign = sg; }); }
 const ALIAS = { wohnwagen: 'caravan', trailer: 'caravan', huette: 'cabin', holzhuette: 'cabin', hut: 'cabin', reihenhaus: 'rowhouse', row: 'rowhouse', hof: 'farm', bauernhof: 'farm', kleinerhof: 'farm', smallfarm: 'farm', feld: 'field', huehnerhof: 'henhouse', hens: 'henhouse', chicken: 'henhouse', coop: 'henhouse',
   gemischtwaren: 'general', store: 'general', shop: 'general', baeckerei: 'bakery', videothek: 'video', videostore: 'video', imbiss: 'snack', imbissbude: 'snack', wirtshaus: 'inn', pub: 'inn', tavern: 'inn', spielhalle: 'arcade', tankstelle: 'gas', gasstation: 'gas', waschsalon: 'laundry', laundromat: 'laundry',
   rathaus: 'townhall', cityhall: 'townhall', friedhof: 'cemetery', graveyard: 'cemetery', polizei: 'police', polizei2: 'station', polizeiwache: 'station', arzt2: 'medhouse', aerztehaus: 'medhouse', siedlung: 'estate', siedlungshaus: 'estate', arzt: 'clinic', arztpraxis: 'clinic', doctor: 'clinic', saegewerk: 'sawmill', grossmarkt: 'wholesale', market: 'wholesale', landmaschinen: 'farmshop', tractors: 'farmshop', dealer: 'farmshop', farmdealer: 'farmshop', laterne: 'slamp', bushalt: 'busstop', haltestelle: 'busstop', streetlamp: 'slamp', telefon: 'phone', baum: 'tree', bank: 'bench', muell: 'trash' };

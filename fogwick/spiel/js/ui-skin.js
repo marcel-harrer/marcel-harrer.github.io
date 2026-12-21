@@ -232,7 +232,7 @@ let sig = '';
 function upd() {
   const G = window.G, S = G && G.S; if (!S || !band) return;
   const c = G.calendar(), night = isNight(), sp = G.paused ? 0 : S.speed || 1;
-    { const rt = window.SIM && SIM.secRate ? SIM.secRate() : 0, r = $('hrate'); if (r) { const av = Math.abs(rt), nd = av < 0.095 && av > 0 ? 2 : 1, tx = (rt >= 0 ? '+' : '−') + av.toLocaleString(lang() === 'en' ? 'en' : 'de-AT', { minimumFractionDigits: nd, maximumFractionDigits: nd }) + '/s'; if (r.textContent !== tx) { r.textContent = tx; r.className = rt >= 0 ? 'p' : 'm'; } } }
+    { const rt = window.SIM && SIM.secRate ? SIM.secRate() : 0, r = $('hrate'); if (r) { const av = Math.abs(rt), nd = av < 0.095 && av > 0 ? 2 : 1, tx = av < 0.005 ? '' : (rt >= 0 ? '+' : '−') + av.toLocaleString(lang() === 'en' ? 'en' : 'de-AT', { minimumFractionDigits: nd, maximumFractionDigits: nd }) + '/s'; if (r.textContent !== tx) { r.textContent = tx; r.className = rt >= 0 ? 'p' : 'm'; } } }
   const s = [Math.round(S.gold), G.ansehen, c.narrow || c.short, S.people.length, G.herz, night, sp, lang()].join('|'); if (s === sig) { fillInfo(); wip(); return; } sig = s;
   $('hgold').textContent = short(S.gold); $('hgold').title = fmt(S.gold) + ' G'; $('hfame').textContent = short(G.ansehen); $('hday').textContent = innerWidth < 420 ? (c.narrow || c.short) : c.short; $('hpop').textContent = short(S.people.length); $('hherz').style.width = Math.max(4, Math.min(100, G.herz)) * 0.94 + '%';
   $('hsun').src = iconUrl(night ? 'moon' : 'sun').url;
@@ -259,3 +259,7 @@ const fitTabs = () => { const bs = [...document.querySelectorAll('#sheet.build .
 const boot = () => { build(); upd(); setInterval(upd, 250); const sh = $('sheet'), so = () => document.body.classList.toggle('sheet-open', !!sh && !sh.hidden); if (sh) new MutationObserver(() => { if (sh.classList.contains('build')) fitTabs(); }).observe(sh, { childList: true }); if (sh) { new MutationObserver(so).observe(sh, { attributes: true, attributeFilter: ['hidden'] }); so(); } };
 if (document.readyState === 'loading') addEventListener('DOMContentLoaded', boot); else boot();
 })();
+
+// r31c: Post-/Koffer-Leiste rutscht unter den Aufgaben-Zettel, auch wenn der zweizeilig ist
+setInterval(() => { const g = document.getElementById('goal'), k = document.getElementById('khud'); if (!g || !k) return; const r = g.getBoundingClientRect(), top = !g.hidden && r.height ? Math.round(r.bottom + 6) : null;
+  if (top && Math.abs((parseFloat(k.style.top) || 0) - top) > 1) k.style.setProperty('top', top + 'px', 'important'); else if (!top && k.style.top) k.style.removeProperty('top'); }, 300);

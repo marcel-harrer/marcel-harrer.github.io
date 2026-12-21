@@ -325,6 +325,7 @@ function canPlace(tp, x, y) {
   let ok = footFree(d, x, y);
   if (ok && !d.decor && !d.flat) { const [dx, dy] = doorOf({ t: tp, x, y }); if (dy >= MH || dx >= MW || !unlocked(dx, dy) || ter(dx, dy) === TER.WATER || occ[dy * MW + dx] > 0) ok = false; else if (needRoad(d) && !atRoad(dx, dy)) ok = false; }
   if (ok) for (const b of S.b) { const e = DB(b); if (e.decor || e.flat || b.moving) continue; const [a, c] = doorOf(b); if (a >= x && a < x + d.w && c >= y && c < y + d.h) { ok = false; break; } }
+  if (ok && window.BESONDER && BESONDER.blocksRect(x, y, d.w, d.h, d.decor || d.flat ? null : doorOf({ t: tp, x, y }))) ok = false;   // BESONDER: Besonderheiten nicht überbauen
   pcache.k = key; pcache.v = ok; return ok;
 }
 // ---------- Verschieben (r29): Gebäude mit allem (Stufe, Bewohner, Pächter, Personal, Lager) an einen neuen Platz ----------
@@ -443,6 +444,7 @@ function place(tp, x, y) {
 function canPaint(tp, x, y) {
   const d = BDEF[tp]; if (!d) return false; if (d.paintObj) return canPlace(tp, x, y); if (!d.paint) return false;
   if (x < 0 || y < 0 || x >= MW || y >= MH || !unlocked(x, y) || occ[y * MW + x] > 0) return false;
+  if (window.BESONDER && BESONDER.blocks(x, y)) return false;   // BESONDER
   const cur = terrain[y * MW + x]; if (cur === d.terr) return false;
   if (d.terr === TER.WATER) { for (const b of S.b) { if (DB(b).decor) continue; const [a, c] = doorOf(b); if (a === x && c === y) return false; } if (cur) return false; }
   return true;
@@ -1380,7 +1382,7 @@ function buildingInfo(b) {
     if (F) o.lines.unshift(t('s_fi_line', { n: F.name, l: F.lv, m: firmaMult(b).toFixed(1) }));
     if (L) o.actions.push({ id: 'firma', cost: L.cost, label: t(F ? 's_fi_up' : 's_fi_new', { g: L.cost, l: (F ? F.lv : 0) + 1 }), fn: () => window.ui && ui.firmaDlg ? ui.firmaDlg(b) : firmaUp(b) });
     if (F) o.actions.push({ id: 'werbung', label: t(F.werbung ? 's_fi_wb_off' : 's_fi_wb_on', { g: 6 * F.lv }), fn: () => { F.werbung = F.werbung ? 0 : 1; } }); }
-  if (!d.paint && !d.paintObj && !b.closed) { const mc = moveCost(b); o.actions.push({ id: 'move', cost: mc, label: t('s_mv_btn') + (mc ? ' (' + mc + '\u00a0G)' : ''), fn: () => window.ui && ui.moveB && ui.moveB(b) }); }
+  if (!d.paint && !d.paintObj) { const mc = moveCost(b); o.actions.push({ id: 'move', cost: mc, label: t('s_mv_btn') + (mc ? ' (' + mc + '\u00a0G)' : ''), fn: () => window.ui && ui.moveB && ui.moveB(b) }); }
   if (b.closed) o.actions.push({ id: 'reno', cost: o.reno || 0, label: o.reno ? t('s_btnReno', { g: o.reno }) : t('s_btnRenoFree'), fn: () => renovate(b) });
   if (d.lease && !b.closed) { if (b.betrieb !== 'stadt') o.actions.push({ id: 'stadt', label: t('s_btnStadt'), fn: () => setBetrieb(b, 'stadt') }); if (b.betrieb === 'stadt') o.actions.push({ id: 'pacht', label: t('s_btnPacht'), fn: () => setBetrieb(b, 'pacht') }); }
   if (d.cap && d.miete && (S.flags.mieteOk || S.flags.free || (S.story && S.story.done.zuzug) || !window.STORY)) { o.rent = { lv: rentLv(b), unmut: +rentUnmut(b).toFixed(2), opts: RENT.map((f, i) => ({ lv: i, label: t('s_rent' + i), g: Math.round(d.miete * f), hint: t('s_rentH' + i) })), set: i => setRent(b, RENT[i]) }; }

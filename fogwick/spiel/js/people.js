@@ -126,7 +126,9 @@ function uniqueLook(L, others, age) {
 // ---------- Person erzeugen (Pflicht: nichts; alles Fehlende wird passend zum Archetyp gewürfelt) ----------
 function create(rec, others) {
   rec = rec || {}; others = others || [];
-  let arch = rec.arch; if (!arch) { const ks = Object.keys(ARCH), tot = ks.reduce((s, k) => s + ARCH[k].w, 0); let x = R() * tot; for (const k of ks) { x -= ARCH[k].w; if (x <= 0) { arch = k; break; } } }
+  let arch = rec.arch; if (arch && rec.age && !archFits(arch, rec.age)) arch = null;   // r32: Archetyp muss zum vorgegebenen Alter passen (kein 30-jähriger „Rentner“)
+  if (!arch && rec.age) arch = archFor(rec.age, R());
+  if (!arch) { const ks = Object.keys(ARCH), tot = ks.reduce((s, k) => s + ARCH[k].w, 0); let x = R() * tot; for (const k of ks) { x -= ARCH[k].w; if (x <= 0) { arch = k; break; } } }
   const a = ARCH[arch], p = Object.assign({}, rec, { arch });
   p.sex = p.sex || (R() < 0.5 ? 'f' : 'm');
   if (!p.first) { let n = 0; do { p.first = pick(p.sex === 'f' ? FIRST_F : FIRST_M); } while (others.some(o => o.first === p.first) && n++ < 30); }
@@ -157,9 +159,37 @@ function create(rec, others) {
   return init(p);
 }
 function roleFor(age) { return age < 18 ? 'schueler' : age >= 63 ? 'rentner' : 'erwachsen'; }
+// r32: Archetyp ↔ Alter. Rentner nur ab 63, Arcade-Kid nur unter 18, unter 18 nur Jugend-Archetypen, ab 63 keine Jugend-Archetypen
+const KIDARCH = { arcadekid: 1, gothic: 1 };
+function archBad(k, age) { return !ARCH[k] || (k === 'rentner' && age < 63) || (k === 'arcadekid' && age >= 18) || (age < 18 && !KIDARCH[k]) || (age >= 63 && KIDARCH[k]); }
+function archFits(k, age) { if (archBad(k, age)) return false; const r = ARCH[k].age; return age >= r[0] - 3 && age <= r[1] + 8; }
+function archFor(age, u) { // gewichtete Wahl unter passenden Archetypen (u in [0,1))
+  let ks = Object.keys(ARCH).filter(k => archFits(k, age)); if (!ks.length) ks = Object.keys(ARCH).filter(k => !archBad(k, age)); if (!ks.length) return age < 18 ? 'arcadekid' : age >= 63 ? 'rentner' : 'arbeiter';
+  const tot = ks.reduce((s, k) => s + ARCH[k].w, 0); let x = u * tot; for (const k of ks) { x -= ARCH[k].w; if (x <= 0) return k; } return ks[ks.length - 1]; }
+// r32: Familien-Regel (auch alte Spielstände): Eltern mind. 18 Jahre älter als jedes Kind. Haushalt = gleicher hh (oder Wohnung) + gleicher Nachname bzw. gleiche Bus-Gruppe.
+// Repariert wird nur das Alter (Eltern älter, bei Hauptfiguren das Kind jünger) – niemand wird gelöscht.
+function fixFamily(list) {
+  const kids = list.filter(p => p.age < 18), ad = list.filter(p => p.age >= 18); if (!kids.length || !ad.length) return 0;
+  let n = 0; const mainAd = ad.filter(p => p.main || p.key);
+  if (mainAd.length) { const lim = Math.min(...mainAd.map(p => p.age)) - 18; for (const k of kids) if (k.age > lim && !k.main && !k.key) { k.age = Math.max(1, lim); n++; } }
+  const maxK = Math.max(...kids.map(p => p.age));
+  for (const a of ad) if (!a.main && !a.key && a.age - maxK < 18) { a.age = maxK + 18 + ((a.seed >>> 3) % 6); n++; }
+  for (const p of list) if (n) { p._fam = 1; }
+  return n;
+}
+function fixFamilies(S) {
+  if (!S) return 0; const G = {}, add = (k, p) => (G[k] = G[k] || []).push(p);
+  for (const p of S.people || []) if (p) add((p.hh ? 'h' + p.hh : 'w' + p.home + '_' + (p.unit || 0)) + '|' + p.last, p);
+  for (const q of S.queue || []) for (const m of q.members || []) if (m) add('q' + (q.hh || q.id) + '|' + m.last, m);
+  let n = 0; for (const k in G) n += fixFamily(G[k]); return n;
+}
+const famDone = new WeakSet();
 // Regel-Reparatur (auch für alte Spielstände): Rolle passt zum Alter, Frisur zum Geschlecht, Kinder ohne Job/Auto. Hauptfiguren bleiben unangetastet.
 function repair(p) {
   if (!p || p.main || p.key) return p;
+  { const S = SIM.S; if (S && S.people && !famDone.has(S)) { famDone.add(S); fixFamilies(S); } }   // einmal pro geladenem/neuem Spielstand
+  if (archBad(p.arch, p.age || 30)) { p.arch = archFor(p.age || 30, ((p.seed >>> 0) % 997) / 997); if (p.look) fitHair(p.look, p.age, p.sex || p.look.sex); p._lk = null; }
+  if (p._fam) { delete p._fam; if (p.look) fitHair(p.look, p.age, p.sex || p.look.sex); p._lk = null; }
   const r = roleFor(p.age || 30); if (p.role !== r) p.role = r;
   if (p.role === 'schueler') { if (p.job) { const b = SIM.bOf && SIM.bOf(p.job); if (b && b.staff > 0) b.staff--; p.job = 0; } p.auto = null; p.pacht = 0; }
   const L = p.look; if (L && L.hair && L.hair.style) { const sx = p.sex || L.sex; if (sx === 'm' && !HAIR_M.includes(L.hair.style) && HAIR_F.includes(L.hair.style)) { L.hair.style = pick(HAIR_M); fitHair(L, p.age, 'm'); if (!HAIR_M.includes(L.hair.style)) { const ok = HAIR_M.filter(h => hairOk(h, p.age, 'm')); L.hair.style = ok.length ? pick(ok) : 'kurz'; } } if (sx === 'f' && !HAIR_F.includes(L.hair.style) && /glatze|halbglatze|igel/.test(L.hair.style)) { L.hair.style = pick(HAIR_F); fitHair(L, p.age, 'f'); } if (L.sex && p.sex && L.sex !== p.sex) L.sex = p.sex; p._lk = null; }
@@ -183,7 +213,9 @@ function family() { // Zuzügler: Einzelperson, Paar oder Familie mit Kind(ern);
   if (a.role === 'schueler') a = create({ arch: 'arbeiter' }, all);
   out.push(a);
   if (n >= 2 && a.role !== 'rentner' || n >= 2 && R() < 0.6) { const b = create({ sex: a.sex === 'f' ? 'm' : 'f', last: a.last, age: clamp(a.age + Math.round(gauss() * 4), 18, 88), arch: R() < 0.5 ? a.arch : undefined, single: false }, all.concat(out)); if (b.role === 'schueler') { b.role = 'erwachsen'; } a.single = false; out.push(b); }
-  if (out.length === 2 && a.age < 55) for (let i = 2; i < n; i++) out.push(create({ arch: R() < 0.8 ? 'arcadekid' : 'gothic', last: a.last, age: clamp(Math.round(a.age - 20 - R() * 8), 6, 17), single: true }, all.concat(out)));
+  { const pm = Math.min(...out.map(o => o.age)), top = Math.min(17, pm - 18);   // r32: Kinder nur, wenn beide Eltern mind. 18 Jahre älter sind
+    if (out.length === 2 && a.age < 55 && top >= 6) for (let i = 2; i < n; i++) out.push(create({ arch: R() < 0.8 ? 'arcadekid' : 'gothic', last: a.last, age: clamp(Math.round(pm - 20 - R() * 8), 6, top), single: true }, all.concat(out))); }
+  fixFamily(out); for (const p of out) { if (p._fam) delete p._fam; const r = roleFor(p.age); if (p.role !== r) p.role = r; }
   return out;
 }
 function bond(list, v) { for (const a of list) for (const b of list) if (a !== b) a.rel[b.id] = Math.max(a.rel[b.id] || 0, v + ((R() * 15) | 0)); }
@@ -581,5 +613,5 @@ function lookNow(p) {
   p._lkK = key; return p._lk = o;
 }
 
-window.PEOPLE = { moodLine, moodKeyOf, talkOk, roleFor, repair, dayRng, hairOk, fitHair, TPH, TPD, TRAITS, GROUPS, URGES, ARCH, FEATURES, ANTEILE, VARIANTEN, STUFEN, create, init, family, bond, seedRelations, lookDist, tick, move, newDay, choose, go, start, leave, mem, hit, relief, buffer, stufe, rumor, bubble, lookNow, name, relOf, relAdd, friendsOf, shouldWork, inWin, talk, posTile };
+window.PEOPLE = { archFits, archBad, archFor, fixFamilies, moodLine, moodKeyOf, talkOk, roleFor, repair, dayRng, hairOk, fitHair, TPH, TPD, TRAITS, GROUPS, URGES, ARCH, FEATURES, ANTEILE, VARIANTEN, STUFEN, create, init, family, bond, seedRelations, lookDist, tick, move, newDay, choose, go, start, leave, mem, hit, relief, buffer, stufe, rumor, bubble, lookNow, name, relOf, relAdd, friendsOf, shouldWork, inWin, talk, posTile };
 }

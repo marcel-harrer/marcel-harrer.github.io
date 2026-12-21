@@ -120,11 +120,14 @@
   }
   function close() { document.querySelectorAll('.fd-card').forEach(e => e.remove()); }
   function rewardText(r) { const o = []; if (r.gold) o.push(tx('gold', { g: '+' + r.gold })); if (r.fame) o.push(tx('fame', { f: r.fame })); if (r.herz) o.push(tx('herz', { h: r.herz })); return o.join(' · '); }
-  function card(f) {
+  // Fund-Karte erst zeigen, wenn nichts anderes offen ist (Kaufkarte, Fenster, Dialog, Kamerafahrt); danach 0,5 s Tipp-Sperre
+  const busyUI = () => !!document.getElementById('gb-card') || !!(window.ui && ui.open) || !!(window.STORY && STORY.showing) || !!(window.REGIE && REGIE.busy) || !!document.getElementById('sfb-panel') || !!(window.G && (G.ghost || G.tool));
+  function card(f, n) {
+    if (busyUI() && (n || 0) < 240) { setTimeout(() => card(f, (n || 0) + 1), 500); return; }
     css(); close(); const [t, d] = f[L()], c = document.createElement('div'); c.className = 'fd-card'; c.id = 'fd-found';
     c.innerHTML = '<div class="fd-k">' + tx('found') + ' (' + found().length + '/' + TOTAL + ')</div><span class="fd-ico">' + ICO(f.ico) + '</span><h3>' + t + '</h3><p>' + nm(d) + '</p><div class="fd-rw">' + rewardText(f.reward || {}) + '</div>'
       + '<div class="fd-row"><button class="fd-all">' + tx('all') + '</button><button class="pri fd-ok">' + tx('ok') + '</button></div>';
-    document.body.appendChild(c); c.querySelector('.fd-ok').onclick = close; c.querySelector('.fd-all').onclick = open;
+    document.body.appendChild(c); const t0 = performance.now(), lock = fn => ev => { if (performance.now() - t0 < 500) return; fn(ev); }; c.querySelector('.fd-ok').onclick = lock(close); c.querySelector('.fd-all').onclick = lock(open);
     c.addEventListener('pointerdown', e => e.stopPropagation());
   }
   // Sammelseite „Fundstücke“ (x/30) – für das Notizbuch: FUND.open()

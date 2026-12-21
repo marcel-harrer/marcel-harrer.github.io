@@ -4,6 +4,7 @@
 // Baumenü mit Kategorien + Unter-Reitern, Kopfzeile mit Kalender/Einwohner/Herz/Ansehen, Anheften von Personen.
 {
 const $ = id => document.getElementById(id);
+const GAME_VERSION = window.GAME_VERSION = '0.20';   // Spielversion – nur hier ändern
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let sheetKind = null, sheetObj = null, newConfirm = false, sheetT = 0;
 const GG = () => window.G || {};
@@ -25,7 +26,7 @@ Object.assign(I18N.de, {
   k_all: 'Alle', k_size: 'Größe', k_perTile: 'pro Feld', k_gratis: 'gratis', k_empty: 'Hier gibt es noch nichts zu bauen.', k_needStage: 'ab Stufe „{n}“', k_needBak: 'wenn die Bäckerei läuft', k_favCol: 'Lieblingsfarbe', k_favNot: '(trägt heute etwas anderes)', k_monthHH: 'Monat (Haushalt)', k_sit: 'Wohnsituation', k_flat: 'Wohnung', k_flats: 'Wohnungen', k_lockWhy: 'Gesperrt bis Stufe „{s}“.', k_lockNeed: 'Dafür nötig: {p} Einwohner (jetzt {pn}), Ansehen {a} (jetzt {an}).', k_lockFest: 'Und ein Fest.', k_poorX: 'Zu wenig Geld (es fehlen {g} G).', k_folBar: 'Du folgst:', k_qDone: '{n} von {m} erledigt', k_qNext: 'Danach', k_qNow: 'Jetzt', k_qSide: 'Nebenaufgabe', k_homes: 'Platz für {n}', k_jobs: 'Jobs: {n}', k_profit: '+{n} G/Monat', k_rentM: '{n} G Miete',
   k_roadHint: 'Straße legen – tippen oder ziehen', k_removeHint: 'Entfernen – tippen oder ziehen', k_paintHint: 'Setzen – tippen oder ziehen', k_done: 'Fertig',
   k_residents: 'Bewohner', k_staff: 'Personal', k_noise: 'Lärm', k_fumes: 'Abgas', k_charm: 'Anziehung', k_land: 'Lage', k_restore: 'Herrichten ({g} G)', k_tear: 'Abreißen', k_customers: 'Kunden heute', k_earned: 'Einnahmen',
-  k_regie: 'Regie-Momente', k_volM: 'Musik', k_volS: 'Töne', k_quests: 'Aufgaben', k_menu: 'Menü', k_main: 'Hauptmenü', k_sound: 'Ton', k_on: 'an', k_off: 'aus', k_lang: 'Sprache', k_version: "Fogwick – Geheimnisse einer Kleinstadt · Version 0.14", k_fonts: 'Schriften: Jersey 10, VT323 (SIL Open Font License)', k_pins: 'Angeheftet',
+  k_regie: 'Regie-Momente', k_volM: 'Musik', k_volS: 'Töne', k_quests: 'Aufgaben', k_menu: 'Menü', k_main: 'Hauptmenü', k_sound: 'Ton', k_on: 'an', k_off: 'aus', k_lang: 'Sprache', k_version: "Fogwick – Geheimnisse einer Kleinstadt · Version " + GAME_VERSION, k_fonts: 'Schriften: Jersey 10, VT323 (SIL Open Font License)', k_pins: 'Angeheftet',
   k_cat_living: 'Wohnen', k_cat_farm: 'Land', k_cat_shops: 'Läden', k_cat_food: 'Essen', k_cat_fun: 'Freizeit', k_cat_services: 'Dienste', k_cat_public: 'Öffentlich', k_cat_industry: 'Industrie', k_cat_roads: 'Straßen', k_cat_land: 'Landschaft', k_cat_deco: 'Deko',
 });
 Object.assign(I18N.en, {
@@ -39,7 +40,7 @@ Object.assign(I18N.en, {
   k_all: 'All', k_size: 'Size', k_perTile: 'per tile', k_gratis: 'free', k_empty: 'Nothing to build here yet.', k_needStage: 'from “{n}” on', k_needBak: 'once the bakery runs', k_favCol: 'Favourite colour', k_favNot: '(wearing something else today)', k_monthHH: 'month (household)', k_sit: 'Housing situation', k_flat: 'Flat', k_flats: 'Flats', k_lockWhy: 'Locked until rank “{s}”.', k_lockNeed: 'You need: {p} residents (now {pn}), renown {a} (now {an}).', k_lockFest: 'And a festival.', k_poorX: 'Not enough money ({g} G short).', k_folBar: 'Following:', k_qDone: '{n} of {m} done', k_qNext: 'Up next', k_qNow: 'Now', k_qSide: 'Side task', k_homes: 'room for {n}', k_jobs: 'Jobs: {n}', k_profit: '+{n} G/month', k_rentM: '{n} G rent',
   k_roadHint: 'Lay road – tap or drag', k_removeHint: 'Remove – tap or drag', k_paintHint: 'Place – tap or drag', k_done: 'Done',
   k_residents: 'Residents', k_staff: 'Staff', k_noise: 'Noise', k_fumes: 'Fumes', k_charm: 'Appeal', k_land: 'Location', k_restore: 'Restore ({g} G)', k_tear: 'Demolish', k_customers: 'Customers today', k_earned: 'Takings',
-  k_regie: 'Cinematic moments', k_volM: 'Music', k_volS: 'Sounds', k_quests: 'Tasks', k_menu: 'Menu', k_main: 'Main menu', k_sound: 'Sound', k_on: 'on', k_off: 'off', k_lang: 'Language', k_version: "Fogwick – Small Town Secrets · Version 0.14", k_fonts: 'Fonts: Jersey 10, VT323 (SIL Open Font License)', k_pins: 'Pinned',
+  k_regie: 'Cinematic moments', k_volM: 'Music', k_volS: 'Sounds', k_quests: 'Tasks', k_menu: 'Menu', k_main: 'Main menu', k_sound: 'Sound', k_on: 'on', k_off: 'off', k_lang: 'Language', k_version: "Fogwick – Small Town Secrets · Version " + GAME_VERSION, k_fonts: 'Fonts: Jersey 10, VT323 (SIL Open Font License)', k_pins: 'Pinned',
   k_cat_living: 'Housing', k_cat_farm: 'Farming', k_cat_shops: 'Shops', k_cat_food: 'Food', k_cat_fun: 'Leisure', k_cat_services: 'Services', k_cat_public: 'Public', k_cat_industry: 'Industry', k_cat_roads: 'Roads', k_cat_land: 'Scenery', k_cat_deco: 'Decor',
 });
 
@@ -412,7 +413,7 @@ window.ui = {
       { const wy = $('kwhy'); if (wy) { const k = G.ghost && !$('place').hidden ? safe(() => G.ghostWhy(), '') : ''; const gw = !k && G.ghost && !$('place').hidden ? safe(() => G.ghostWish(), []) : []; wy.classList.toggle('good', !k && gw.length && gw.some(x => x.ok)); wy.classList.toggle('hint', !k && gw.length && !gw.some(x => x.ok)); if (k) { wy.textContent = tt(k) || T('cantPlace'); wy.hidden = false; } else if (gw.length) { const okN = gw.filter(x => x.ok); wy.textContent = okN.length ? t('s_gw_ok', { n: okN.map(x => x.name).join(', ') }) : t('s_gw_far', { n: gw[0].name, d: gw[0].dist - gw[0].r }); wy.hidden = false; } else wy.hidden = true; } }
       if (sheetKind === 'build') ui.buildRefresh();
       if (mode === 'paint') { if (!curTool || ('tool' in G && G.tool !== curTool && G.tool !== undefined)) { mode = null; $('tbar').hidden = true; } else $('tbtxt').classList.toggle('poor', S.gold < (G.BDEF[curTool].cost || 0)); }
-      if (G.ghost && !$('place').hidden) { $('okb').disabled = !G.canGhost() || S.gold < (safe(() => SIM.relocating, 0) ? SIM.moveCost() : (G.BDEF[G.ghost.t].cost || 0)); }
+      if (G.ghost && !$('place').hidden) { $('okb').disabled = !G.canGhost() || S.gold < (safe(() => SIM.relocating, 0) ? SIM.moveCost() : (G.BDEF[G.ghost.t].cost || 0)) || safe(() => { const mb = SIM.movingB; return !!mb && mb.x === G.ghost.x && mb.y === G.ghost.y && (mb.r ? 1 : 0) === SIM.rot; }, false); }
     } catch (e) { /* Logik noch nicht fertig geladen */ }
   },
   toast(s, minor) {
@@ -875,11 +876,12 @@ try {
   window.FEHLT = eta;
   const dur = x => { x = Math.max(1, Math.round(x)); const en = LANG === 'en'; if (x < 60) return x + '\u00a0s'; if (x < 3600) { const m = Math.floor(x / 60), r = x % 60; return m + '\u00a0' + (en ? 'min' : 'Min') + (r && m < 10 ? ' ' + r + '\u00a0s' : ''); } const h = Math.floor(x / 3600), m = Math.round(x % 3600 / 60); return h + '\u00a0' + (en ? 'h' : 'Std') + (m ? ' ' + m + '\u00a0' + (en ? 'min' : 'Min') : ''); };
   const etaTxt = e => e.s == null ? t('s_eta_nie') : t('s_eta', { t: dur(e.s), x: Math.max(1, G().S.speed || 1) });
-  const upd = () => { if (!G() || !G().S) return; const gold = G().S.gold; for (const b of document.querySelectorAll('[data-cost]')) { const c = +b.dataset.cost, poor = gold < c; b.classList.toggle('kpoor', poor); if (poor) { const m = t('s_fehlt', { g: Math.ceil(c - gold) }); if (b.dataset.miss !== m) b.dataset.miss = m; } } };
+  const fN = v => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, LANG === 'en' ? ',' : '.');
+  const upd = () => { if (!G() || !G().S) return; const gold = G().S.gold; for (const b of document.querySelectorAll('[data-cost]')) { const c = +b.dataset.cost, poor = gold < c; b.classList.toggle('kpoor', poor); if (poor) { const m = t('s_fehlt', { g: fN(Math.ceil(c - gold)) }); if (b.dataset.miss !== m) b.dataset.miss = m; } } };
   setInterval(upd, 400); new MutationObserver(() => upd()).observe(document.body, { childList: true, subtree: true });
-  addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-cost].kpoor'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation(); const x = eta(+b.dataset.cost); window.ui && ui.toast(t('s_fehlt', { g: x.miss }) + ' – ' + etaTxt(x)); }, true);
+  addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-cost].kpoor'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation(); const x = eta(+b.dataset.cost); window.ui && ui.toast(t('s_fehlt', { g: fN(x.miss) }) + ' – ' + etaTxt(x)); }, true);
   const st = document.createElement('style'); st.textContent = '.kpoor{filter:grayscale(.75);opacity:.8;position:relative}.kpoor::after{content:attr(data-miss);display:block;font-size:12px;line-height:1.1;color:#c0392b;font-weight:400;filter:none}' +
-    '#kgeld{display:flex;flex-direction:column;gap:6px}#kgeld .kg-big{display:grid;grid-template-columns:1fr 1fr;gap:6px}#kgeld .kg-big div{padding:6px 10px;border:2px solid #c9a46a;border-radius:8px;background:#fffaf0;display:flex;flex-direction:column}#kgeld .kg-big span{font-size:14px;opacity:.8}#kgeld .kg-big b{font-size:26px;font-weight:400}#kgeld .p{color:#2f7a2a}#kgeld .m{color:#c0392b}' +
+    '#kgeld{display:flex;flex-direction:column;gap:6px}#kgeld .kg-big{margin-right:50px}#kgeld .kg-big{display:grid;grid-template-columns:1fr 1fr;gap:6px}#kgeld .kg-big div{padding:6px 10px;border:2px solid #c9a46a;border-radius:8px;background:#fffaf0;display:flex;flex-direction:column}#kgeld .kg-big span{font-size:14px;opacity:.8}#kgeld .kg-big b{font-size:26px;font-weight:400}#kgeld .p{color:#2f7a2a}#kgeld .m{color:#c0392b}' +
     '#kgeld .kg-rows{display:grid;grid-template-columns:1fr auto auto auto;gap:2px 14px;font-size:15px}#kgeld .kg-rows b{font-weight:400;text-align:right}#kgeld .kg-rows .h{opacity:.7;font-size:13px}#kgeld .kg-ziel{padding:6px 10px;border:2px dashed #8a5a2b;border-radius:8px;background:#fff6dc;font-size:16px}#kgeld .kg-ziel b{font-size:20px;font-weight:400}' +
     '@media (orientation:landscape) and (max-height:500px){#kgeld .kg-rows{margin-top:44px}#kgeld{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}#kgeld .kg-ziel{grid-column:1/3}#kgeld .kg-big b{font-size:22px}}';
   document.head.appendChild(st);
@@ -887,7 +889,7 @@ try {
   const ART = { s_l_grund: 'in', s_l_pacht: 'in', s_l_betrieb: 'in', s_l_foerder: 'in', s_l_unterhalt: 'out', s_l_lohn: 'out' };
   ui.geld = () => { const g = G(), S = g.S, R = SIM.rateT(), sp = Math.max(1, S.speed || 1), perS = v => v * sp / (window.SIM && SIM.DAY_SEC || 300);
     const inc = { s_l_grund: R.rent, s_l_lohnst: R.lohn, s_l_betrieb: R.biz, s_l_firma: R.firma, s_l_pacht: R.pacht, s_l_verkauf: R.sale, s_l_zins: R.zins, s_l_foerder: R.foer }, out = { s_l_unterhalt: R.up, s_l_rate: R.kredit }, net = SIM.dayRate();
-    const loc = LANG === 'en' ? 'en' : 'de-AT', fmt = v => Math.round(v).toLocaleString(loc), f1 = v => v.toLocaleString(loc, { minimumFractionDigits: Math.abs(v) < 0.095 && v ? 2 : 1, maximumFractionDigits: Math.abs(v) < 0.095 && v ? 2 : 1 }), sg = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(v)), sg1 = v => (v >= 0 ? '+' : '−') + f1(Math.abs(v));
+    const loc = LANG === 'en' ? 'en' : 'de-AT', fmt = v => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, LANG === 'en' ? ',' : '.'), f1 = v => v.toLocaleString(loc, { minimumFractionDigits: Math.abs(v) < 0.095 && v ? 2 : 1, maximumFractionDigits: Math.abs(v) < 0.095 && v ? 2 : 1 }), sg = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(v)), sg1 = v => (v >= 0 ? '+' : '−') + f1(Math.abs(v));
     let goal = null; try { const W = (g.wishBoard || []).filter(r => !r.locked && r.cost > S.gold).sort((a, b) => a.cost - b.cost)[0]; if (W) goal = { name: W.name, cost: W.cost }; } catch (e) { }
     if (!goal) { const c = Object.keys(g.BDEF).map(k => g.BDEF[k]).filter(d => !d.paint && !d.decor && !d.fixed && !d.hidden && d.cost > S.gold && !(window.SIM && SIM.reqLock(d.id)) && (d.tier || 0) <= S.stage).sort((a, b) => a.cost - b.cost)[0]; if (c) goal = { name: c.name, cost: c.cost }; }
     if (ui.geldZiel) goal = ui.geldZiel;
@@ -968,7 +970,7 @@ try {
   const PC = () => matchMedia('(pointer:fine)').matches && innerWidth >= 900, KEY = 'fogwick_winpos';
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }, store = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* egal */ } };
   const kindOf = el => el.id === 'sfb-panel' ? 'ankunft' : (window.ui && ui.open) || '';
-  const place = (el, x, y) => { const r = el.getBoundingClientRect(); x = Math.max(0, Math.min(innerWidth - r.width, x)); y = Math.max(0, Math.min(innerHeight - Math.min(r.height, 80), y));
+  const place = (el, x, y) => { const r = el.getBoundingClientRect(); x = Math.max(40 - r.width, Math.min(innerWidth - 40, x)); y = Math.max(0, Math.min(innerHeight - 40, y));   // mind. 40 px Titelleiste bleiben sichtbar
     for (const [k, v] of [['left', x + 'px'], ['top', y + 'px'], ['right', 'auto'], ['bottom', 'auto'], ['transform', 'none'], ['margin', '0']]) el.style.setProperty(k, v, 'important'); el.dataset.moved = '1'; return [x, y]; };
   const reset = el => { for (const k of ['left', 'top', 'right', 'bottom', 'transform', 'margin']) el.style.removeProperty(k); delete el.dataset.moved; };
   const apply = el => { if (!el || el.hidden || !PC()) return; const k = kindOf(el), p = k && load()[k]; if (p) { if (el._k !== k || !el.dataset.moved) place(el, p[0], p[1]); } else if (el.dataset.moved && el._k !== k) reset(el); el._k = k; };
@@ -998,7 +1000,7 @@ try {
 // ---------- Bank (r31): Erspartes der Bürger, Zinssatz-Regler, Stadtkredit · Firma benennen · Warnung beim Straße-Entfernen ----------
 (() => {
   const $ = id => document.getElementById(id), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const fmt = v => Math.round(v).toLocaleString(document.documentElement.lang === 'en' ? 'en' : 'de-AT');
+  const fmt = v => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, document.documentElement.lang === 'en' ? ',' : '.');
   ui.bank = () => { const S = window.G.S;
     let h;
     if (!SIM.bankOn()) h = '<p>' + esc(t('s_bk_off')) + '</p>';
@@ -1024,4 +1026,21 @@ try {
     ui._sheet('roadw', '<h2>' + esc(t('s_rd_cancel') === 'Cancel' ? 'Road' : 'Straße') + '</h2><div class="body"><p class="warn">' + esc(t('s_rd_warn', { b: names })) + '</p><div class="row"><button class="ghost" id="krdc">' + esc(t('s_rd_cancel')) + '</button><button class="ghost" id="krdg">' + esc(t('s_rd_go')) + '</button><button class="pri" id="krdf">' + esc(t('s_rd_fix')) + '</button></div></div>', null, 'kfit');
     $('krdc').onclick = () => ui.close(); $('krdg').onclick = () => { ui.close(); go(); }; $('krdf').onclick = () => { ui.close(); go(); for (const b of lost) SIM.fixRoad(b); }; };
   const st = document.createElement('style'); st.textContent = '.kbk{display:flex;flex-direction:column;gap:6px}.kbk-row{display:flex;justify-content:space-between;align-items:center;gap:8px}.kbk-row b{font-weight:400;font-size:20px}.kbk>.kbk-row:first-child{flex-direction:column;align-items:flex-start;gap:0}.kfi-sug{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.kfi-sug button{min-height:34px;padding:2px 10px;font-size:15px}html body #sheet.kfirma{height:auto!important;max-height:calc(100vh - 16px)!important;width:min(560px,94vw)!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important}html body #sheet.kfirma>.body{overflow-y:auto}@media (orientation:landscape){html body #sheet.kfirma{bottom:auto!important;min-height:0!important;top:calc(env(safe-area-inset-top) + 56px)!important;max-height:calc(100vh - 62px)!important}}@media (orientation:landscape) and (max-height:520px){.kbk{gap:3px}.kbk>.kbk-row:first-child{flex-direction:row;align-items:center;padding-right:60px}.kbk p{margin:0}.kbk h3{margin:2px 0}.kbk .row button{min-height:34px}#sheet.kfirma h2{margin:0}}@media (min-width:900px) and (min-height:560px){html body #sheet.kfirma{top:calc(env(safe-area-inset-top) + 80px)!important}}.kbk-w{display:flex;flex-wrap:wrap;gap:6px}.kbk-w span{padding:2px 8px;border-radius:10px;border:2px solid #c9a46a;background:#fffaf0;font-size:14px}.kbk-w .w-arm{border-color:#c0392b}.kbk-w .w-reich{border-color:#d9951e;background:#fff0c0}.kbk-seg{display:flex;gap:4px}.kbk-seg button{min-height:34px;padding:2px 10px}.kbk-seg button.on{background:linear-gradient(#ffe489,#f6c843)}#kfin{font:inherit;font-size:20px;padding:6px 10px;border:2px solid #8a5228;border-radius:8px;width:100%;box-sizing:border-box}'; document.head.appendChild(st);
+})();
+
+// r31c: Platzier-Hinweis („Hier liegt eine Straße“) immer über der Leiste, nie über deren Text; „Q/E zum Drehen“ nur mit Tastatur/Maus
+(() => {
+  setInterval(() => { const w = document.getElementById('kwhy'), p = document.getElementById('place'); if (!w || !p || p.hidden) return; const r = p.getBoundingClientRect(); if (!r.height) return;
+    const b = Math.round(innerHeight - r.top + 6) + 'px'; if (w.style.bottom !== b) w.style.setProperty('bottom', b, 'important'); }, 150);
+  const st = document.createElement('style'); st.textContent = '@media (pointer:coarse){.krot{display:none!important}}#kwhy{max-width:94vw;white-space:normal!important;text-align:center}'; document.head.appendChild(st);
+})();
+
+// r31c: Tipp auf den Bau-Schatten selbst (oder seinen Rand) versetzt ihn auch dorthin – wichtig beim Verschieben, wo der Schatten auf dem alten Platz startet
+(() => {
+  let d = null;
+  const tileAt = (cx, cy) => { const v = G.view, r = document.getElementById('game').getBoundingClientRect(), bx = (cx - r.left) * v.VW / r.width + v.cam.x, by = (cy - r.top) * v.VH / r.height + v.cam.y, sx = bx - v.OX, sy = by - v.OY; return [(sy + sx / 2) / 16, (sy - sx / 2) / 16]; };
+  addEventListener('pointerdown', e => { d = null; if (!window.G || !G.ghost || e.target.id !== 'game' || !e.isPrimary) return; d = { x: e.clientX, y: e.clientY, t: performance.now(), gx: G.ghost.x, gy: G.ghost.y }; }, true);
+  addEventListener('pointerup', e => { const s = d; d = null; if (!s || !G.ghost || e.target.id !== 'game') return; if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > 8 || performance.now() - s.t > 450) return;
+    setTimeout(() => { const g = G.ghost; if (!g || g.x !== s.gx || g.y !== s.gy) return; const P = SIM.PD(g.t), [X, Y] = tileAt(e.clientX, e.clientY), c = SIM.clampGhost(g.t, Math.floor(X - P.w / 2 + 0.5), Math.floor(Y - P.h / 2 + 0.5));
+      if (c[0] !== g.x || c[1] !== g.y) { g.x = c[0]; g.y = c[1]; try { SIM.sfx('snap'); } catch (er) { /* egal */ } ui.placing && ui.placing(); } }, 0); }, true);
 })();
