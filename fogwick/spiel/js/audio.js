@@ -28,7 +28,7 @@ function apply() { if (!AC) return; const t = AC.currentTime; musicG.gain.setTar
 function loop(name, bus) {
   if (loops[name]) return loops[name];
   if (!have(name)) return (loops[name] = { bad: 1, on: false });
-  const el = new Audio(); el.src = BASE + name + '.mp3'; el.loop = name !== 'musik_tag_b'; el.preload = 'auto'; el.crossOrigin = 'anonymous';
+  const el = new Audio(); el.src = BASE + name + '.mp3' + (name === 'musik_nacht' ? '?v=2' : ''); el.loop = name !== 'musik_tag_b'; el.preload = 'auto'; el.crossOrigin = 'anonymous';
   const g = AC.createGain(); g.gain.value = 0; g.connect(bus);
   try { AC.createMediaElementSource(el).connect(g); } catch (e) { /* schon verbunden */ }
   el.addEventListener('error', () => { loops[name].bad = 1; });
@@ -49,7 +49,7 @@ let sceneOn = null, sceneEl = null, sceneT = 0;
 function sceneEnd() { if (!sceneOn) return; const el = sceneEl; sceneOn = null; sceneEl = null; clearTimeout(sceneT); if (el) { const g = el._g; try { g.gain.setTargetAtTime(0, AC.currentTime, 0.3); } catch (e) { /* egal */ } setTimeout(() => { try { el.pause(); el.removeAttribute('src'); el.load(); g.disconnect(); } catch (e) { /* egal */ } }, 1500); } apply(); }
 function scene(name, o) {
   o = o || {}; if (!started || !AC || !have(name) || AC.state !== 'running') return false; if (sceneOn === name) return true; if (sceneOn) sceneEnd();
-  const el = new Audio(); el.src = BASE + name + '.mp3'; el.loop = !!o.loop; el.crossOrigin = 'anonymous'; const g = AC.createGain(); g.gain.value = o.gain || 1; g.connect(sceneG); try { AC.createMediaElementSource(el).connect(g); } catch (e) { return false; } el._g = g;
+  const el = new Audio(); el.src = BASE + name + '.mp3' + (name === 'musik_nacht' ? '?v=2' : ''); el.loop = !!o.loop; el.crossOrigin = 'anonymous'; const g = AC.createGain(); g.gain.value = o.gain || 1; g.connect(sceneG); try { AC.createMediaElementSource(el).connect(g); } catch (e) { return false; } el._g = g;
   sceneOn = name; sceneEl = el; apply(); el.addEventListener('ended', () => { if (sceneEl === el) sceneEnd(); }); el.addEventListener('error', () => { if (sceneEl === el) sceneEnd(); });
   const p = el.play(); if (p && p.catch) p.catch(() => { if (sceneEl === el) sceneEnd(); });
   if (o.max) sceneT = setTimeout(() => { if (sceneEl === el) sceneEnd(); }, o.max * 1000); return true;
