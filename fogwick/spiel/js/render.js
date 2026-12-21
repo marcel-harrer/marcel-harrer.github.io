@@ -44,15 +44,16 @@ function modelOf(kind, v, ref, mirG) {
 // ---------- Fensterlicht nach Bewohnern ----------
 // Wohnhaus: Licht nur, wenn ein Bewohner zuhause und wach ist (abends gehen die Lichter nach und nach an, beim Schlafengehen aus).
 // Betrieb: Licht nur, wenn geöffnet oder jemand drin ist. Rathaus/Haltestelle/Deko bleiben wie sie sind. Änderungen backen nur das betroffene Gebäude nach (verteilt).
-const LITS = new Map(); let litT = 0;
+const LITS = new Map(); let litT = 0, OCC = null;
 function litOf(b) {
   const d = SIM.DB(b); if (!d || d.decor || d.flat || d.land || b.t === 'rathaus' || b.t === 'bushalt') return true;
-  if (d.cap) { for (const id of b.inside || []) { const p = SIM.personById(id); if (p && p.home === b.id && !(p.act && p.act.type === 'schlaf')) return true; } return false; }
+  if (d.cap) return !!(OCC && OCC.has(b.id));   // Wohnhaus: Licht, sobald jemand dort wohnt (Marcel: auf einen Blick sehen, was bewohnt ist)
   if (d.jobs) { if ((b.inside || []).length) return true; try { return !!SIM.isOpen(b); } catch (e) { return true; } }
   return true;
 }
 function litPoll(real) {
   litT -= real; if (litT > 0) return; litT = 0.6; const S = SIM.S; if (!S || !S.b) return;
+  OCC = new Set(); for (const q of S.people || []) if (q && q.home != null) OCC.add(q.home);
   for (const b of S.b) { if (!b.id) continue; const v = litOf(b), o = LITS.get(b.id); if (o === v) continue; LITS.set(b.id, v); if (o !== undefined || !v) simCh.push(b); }
 }
 function mkInst(spr, tx, ty, ref, isB) {
