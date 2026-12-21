@@ -486,7 +486,7 @@ window.ui = {
         ['sat', T('k_tSat'), satAvg + ' %'],
         ['home', T('k_tHome'), H ? (H.sitText || H.name) : T('k_noHome')],
         ['wish', T('k_tWish'), wishes.length ? String(wishes.length) : '–'],
-        ['work', T('k_tWork'), d.konto !== undefined ? fmt(d.konto) + '\u00a0G' : ''],
+        ['work', T('k_tWork'), d.konto !== undefined ? fmt(d.konto) + '\u00a0G' + (d.wealth ? ' · ' + d.wealth : '') : ''],
         ['fr', T('k_tFr'), String((d.friends || []).length + fam.length)],
         ['mem', T('k_mem'), String(mems.length)],
         ['look', T('k_tLook'), (d.marks || [])[0] ? partName(d.marks[0]) : ''],
@@ -637,7 +637,7 @@ window.ui = {
     ui._bh = h;
     for (const ub of document.querySelectorAll('#sheet .kunits b[data-p]')) ub.onclick = () => ui.file({ id: +ub.dataset.p });
     for (const pb of document.querySelectorAll('#sheet .plist button')) pb.onclick = () => ui.file({ id: +pb.dataset.p });
-    for (const ab of document.querySelectorAll('#sheet .row [data-sa]')) ab.onclick = ev => { if (ev && ev.isTrusted && performance.now() - (ui._bt0 || 0) < 450) return; const a = (safe(() => G.buildingInfo(b).actions, []) || []).find(x => x.id === ab.dataset.sa); if (a) safe(() => a.fn()); if (ab.dataset.sa === 'move') return; ui._bh = ''; ui.binfo(b, true); };
+    for (const ab of document.querySelectorAll('#sheet .row [data-sa]')) ab.onclick = ev => { if (ev && ev.isTrusted && performance.now() - (ui._bt0 || 0) < 450) return; const a = (safe(() => G.buildingInfo(b).actions, []) || []).find(x => x.id === ab.dataset.sa); if (a) safe(() => a.fn()); if (ab.dataset.sa === 'move' || ab.dataset.sa === 'firma') return; ui._bh = ''; ui.binfo(b, true); };
     for (const rb2 of document.querySelectorAll('#sheet .krent [data-rl]')) rb2.onclick = ev => { if (ev && ev.isTrusted && performance.now() - (ui._bt0 || 0) < 450) return; safe(() => G.buildingInfo(b).rent.set(+rb2.dataset.rl)); safe(() => window.SND && SND.play('klick')); ui._bh = ''; ui.binfo(b, true); };
     for (const sb of document.querySelectorAll('#sheet .krent [data-so]')) sb.onclick = ev => { if (ev && ev.isTrusted && performance.now() - (ui._bt0 || 0) < 450) return; safe(() => G.buildingInfo(b).sort.set(sb.dataset.so)); ui._bh = ''; ui.binfo(b, true); };
     const rb = $('renb'); if (rb) { rb.disabled = S.gold < I.reno; rb.onclick = () => { safe(() => G.renovate(b)); ui.binfo(b, true); }; }
@@ -848,7 +848,7 @@ try {
   addEventListener('pointerup', up, true); addEventListener('pointercancel', e => { if (g && e.pointerId === g.id) { g = null; P.live = false; } }, true);
   const pv = document.createElement('div'); pv.id = 'kfldpv'; pv.hidden = true; document.body.appendChild(pv);
   const st = document.createElement('style'); st.textContent = '#kfldpv{position:fixed;inset:0;pointer-events:none;z-index:15}#kfldpv[hidden]{display:none}#kfldpv i{position:absolute;width:22px;height:12px;margin:-6px 0 0 -11px;border-radius:50%;background:#9be06a;box-shadow:0 0 0 2px #2f6a2a;opacity:.9}#kfldpv.line i{background:#ffe28a;box-shadow:0 0 0 2px #8a5a12}#kfldpv.rm i{background:#f08a7a;box-shadow:0 0 0 2px #8a2a1a}#kfldpv i.s,#kfldpv i.e{width:30px;height:16px;margin:-8px 0 0 -15px;background:#ffd84a;box-shadow:0 0 0 3px #6b4a12}#fldok[hidden]{display:none}'; document.head.appendChild(st);
-  function commit() { const tp = G.tool, d = G.BDEF[tp]; let n = 0; for (const [x, y] of P.tiles) { if (G.S.gold < (d.cost || 0)) break; if (orig.call(SIM, tp, x, y, true)) n++; } if (n) SIM.sfx && SIM.sfx('tick'); P.start = null; P.cur = null; P.tiles = []; show(); window.ui && ui.update(); }
+  function commit() { const tp = G.tool; if (tp === 'road_remove' && ui.roadWarn && !commit.ok) { const tl = P.tiles.slice(); return ui.roadWarn(tl, () => { commit.ok = 1; P.tiles = tl; G.setTool && G.setTool('road_remove'); commit(); commit.ok = 0; G.setTool && G.setTool(null); }); } const d = G.BDEF[tp]; let n = 0; for (const [x, y] of P.tiles) { if (G.S.gold < (d.cost || 0)) break; if (orig.call(SIM, tp, x, y, true)) n++; } if (n) SIM.sfx && SIM.sfx('tick'); P.start = null; P.cur = null; P.tiles = []; show(); window.ui && ui.update(); }
   function show() { const G = window.G, tool = G && G.tool; let b = $('fldok');
     if (!b && $('tbdone')) { b = document.createElement('button'); b.id = 'fldok'; b.className = 'pri'; b.type = 'button'; $('tbdone').before(b); b.onclick = e => { e.stopPropagation(); commit(); }; }
     if (!kind(tool)) { P.start = null; P.cur = null; P.tiles = []; }
@@ -886,7 +886,7 @@ try {
   // Geld-Fenster (Tipp auf die Münzen): pro Tag und pro Spielstunde, nach Art, Saldo, Ziel-Rechner
   const ART = { s_l_grund: 'in', s_l_pacht: 'in', s_l_betrieb: 'in', s_l_foerder: 'in', s_l_unterhalt: 'out', s_l_lohn: 'out' };
   ui.geld = () => { const g = G(), S = g.S, R = SIM.rateT(), sp = Math.max(1, S.speed || 1), perS = v => v * sp / (window.SIM && SIM.DAY_SEC || 300);
-    const inc = { s_l_grund: R.rent, s_l_betrieb: R.biz, s_l_pacht: R.pacht, s_l_verkauf: R.sale, s_l_foerder: R.foer }, out = { s_l_unterhalt: R.up }, net = R.rent + R.biz + R.pacht + R.sale + R.foer - R.up;
+    const inc = { s_l_grund: R.rent, s_l_lohnst: R.lohn, s_l_betrieb: R.biz, s_l_firma: R.firma, s_l_pacht: R.pacht, s_l_verkauf: R.sale, s_l_zins: R.zins, s_l_foerder: R.foer }, out = { s_l_unterhalt: R.up, s_l_rate: R.kredit }, net = SIM.dayRate();
     const loc = LANG === 'en' ? 'en' : 'de-AT', fmt = v => Math.round(v).toLocaleString(loc), f1 = v => v.toLocaleString(loc, { minimumFractionDigits: Math.abs(v) < 0.095 && v ? 2 : 1, maximumFractionDigits: Math.abs(v) < 0.095 && v ? 2 : 1 }), sg = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(v)), sg1 = v => (v >= 0 ? '+' : '−') + f1(Math.abs(v));
     let goal = null; try { const W = (g.wishBoard || []).filter(r => !r.locked && r.cost > S.gold).sort((a, b) => a.cost - b.cost)[0]; if (W) goal = { name: W.name, cost: W.cost }; } catch (e) { }
     if (!goal) { const c = Object.keys(g.BDEF).map(k => g.BDEF[k]).filter(d => !d.paint && !d.decor && !d.fixed && !d.hidden && d.cost > S.gold && !(window.SIM && SIM.reqLock(d.id)) && (d.tier || 0) <= S.stage).sort((a, b) => a.cost - b.cost)[0]; if (c) goal = { name: c.name, cost: c.cost }; }
@@ -897,8 +897,8 @@ try {
       '<div class="kg-rows"><span class="h"></span><b class="h">' + esc(t('s_g_sek')) + '</b><b class="h">' + esc(t('s_g_min')) + '</b><b class="h">' + esc(t('s_g_tag')) + '</b>' + rows(inc, 'p') + rows(out, 'm') + '</div>' +
       (goal ? '<div class="kg-ziel">' + esc(t('s_g_ziel', { b: goal.name, g: fmt(goal.cost) })) + '<br><b>' + (e.miss <= 0 ? esc(t('s_g_reicht')) : esc(t('s_fehlt', { g: fmt(e.miss) })) + ' · ' + esc(etaTxt(e))) + '</b></div>' : '') + '</div>';
     if (ui.open === 'geld' && $('kgeldb')) { if ($('kgeldb')._h !== h) { $('kgeldb').innerHTML = h; $('kgeldb')._h = h; } return; }
-    ui._sheet('geld', '<h2>' + esc(t('s_g_title')) + '</h2><div class="body" id="kgeldb">' + h + '</div><div class="row"><button class="ghost" id="kgfin">' + esc(t('s_g_mehr')) + '</button></div>', null, 'kfit');
-    $('kgfin').onclick = () => ui.finance('bal'); const iv = setInterval(() => ui.open === 'geld' ? ui.geld() : clearInterval(iv), 1000); };
+    ui._sheet('geld', '<h2>' + esc(t('s_g_title')) + '</h2><div class="body" id="kgeldb">' + h + '</div><div class="row"><button class="ghost" id="kgfin">' + esc(t('s_g_mehr')) + '</button><button class="ghost" id="kgbank">' + esc(t('s_bk_title')) + (SIM.loan ? ' · ' + fmt(SIM.loan.debt) + '\u00a0G' : '') + '</button></div>', null, 'kfit');
+    $('kgbank').onclick = () => ui.bank(); $('kgfin').onclick = () => ui.finance('bal'); const iv = setInterval(() => ui.open === 'geld' ? ui.geld() : clearInterval(iv), 1000); };
 })();
 
 // ---------- Ziele: Abkürzungs-Knöpfe direkt zur Handlung (r28) ----------
@@ -993,4 +993,35 @@ try {
     const op = G.place; G.place = function (tp, x, y) { const mb = SIM.movingB; if (mb && mb.t === tp) return SIM.moveTo(x, y); return op.apply(this, arguments); };
     const pl = ui.placing; ui.placing = function () { pl.apply(this, arguments); if (SIM.relocating && window.G.ghost) { const c = SIM.moveCost(); $('okb').textContent = t('s_mv_ok', { g: c ? c + '\u00a0G' : t('s_mv_free') }); const h = $('placehint'); if (h && h.firstChild) h.firstChild.textContent = ui._bm.bName(G.ghost.t) + ' · ' + t('s_mv_hint'); } }; };
   boot();
+})();
+
+// ---------- Bank (r31): Erspartes der Bürger, Zinssatz-Regler, Stadtkredit · Firma benennen · Warnung beim Straße-Entfernen ----------
+(() => {
+  const $ = id => document.getElementById(id), esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const fmt = v => Math.round(v).toLocaleString(document.documentElement.lang === 'en' ? 'en' : 'de-AT');
+  ui.bank = () => { const S = window.G.S;
+    let h;
+    if (!SIM.bankOn()) h = '<p>' + esc(t('s_bk_off')) + '</p>';
+    else { const dep = S.people.reduce((a, p) => a + Math.max(0, p.geld || 0), 0), r = SIM.bankRate, L = SIM.loan, lim = SIM.loanLimit(), z = Math.round(SIM.BANK_R[r].loan * 100), net = SIM.dayRate();
+      const cnt = { arm: 0, normal: 0, wohlhabend: 0, reich: 0 }; for (const p of S.people) if (p.role !== 'kind' && p.age >= 18) cnt[SIM.wealthOf(p)]++;
+      h = '<div class="kbk"><div class="kbk-row"><span>' + esc(t('s_bk_dep')) + '</span><b>' + fmt(dep) + '\u00a0G</b></div>' +
+        '<div class="kbk-w">' + Object.keys(cnt).map(k => '<span class="w-' + k + '">' + esc(t('s_wl_' + k)) + ' <b>' + cnt[k] + '</b></span>').join('') + '</div>' +
+        '<div class="kbk-row"><span>' + esc(t('s_bk_rate')) + '</span><span class="kbk-seg">' + ['niedrig', 'mittel', 'hoch'].map(k => '<button data-br="' + k + '" class="' + (k === r ? 'on' : '') + '">' + esc(t('s_bk_' + k)) + '</button>').join('') + '</span></div><p class="mut sm">' + esc(t('s_bk_rate_d')) + '</p>' +
+        '<h3>' + esc(t('s_bk_loan')) + '</h3>' + (L ? '<p>' + esc(t('s_bk_debt', { g: fmt(L.debt) })) + '</p>' + (L.debt > Math.max(1, net + SIM.rateT().kredit) * 4 ? '<p class="warn">' + esc(t('s_bk_warn')) + '</p>' : '') : '<p>' + esc(t('s_bk_none', { g: fmt(lim), z })) + '</p>') +
+        '<div class="row">' + [500, 1000, 2500].filter(g => (L ? L.debt : 0) + g * (1 + SIM.BANK_R[r].loan) <= lim * 1.2).map(g => '<button class="ghost" data-loan="' + g + '">' + esc(t('s_bk_take', { g: fmt(g) })) + '</button>').join('') + '</div></div>'; }
+    ui._sheet('bank', '<h2>' + esc(t('s_bk_title')) + '</h2><div class="body">' + h + '</div>', null, 'kfit kfirma');
+    for (const b of document.querySelectorAll('#sheet [data-br]')) b.onclick = () => { SIM.setBankRate(b.dataset.br); ui.bank(); };
+    for (const b of document.querySelectorAll('#sheet [data-loan]')) b.onclick = () => { if (SIM.takeLoan(+b.dataset.loan)) { ui.toast('+' + fmt(+b.dataset.loan) + '\u00a0G'); ui.update && ui.update(); } ui.bank(); }; };
+  const FI_SUG = { bake: ['Fogwick Fudge Co.', 'Misty Oven', 'Crane & Sons'], milk: ['Foggy Meadow Dairy', 'Valley Cream Co.', 'Crane & Sons'], farm: ['Hollow Acres', 'Misty Fields Co.', 'Crane & Sons'] };
+  ui.firmaDlg = b => { const F = b.firma, L = SIM.FIRMA_LV[F ? F.lv : 0]; if (!L) return;
+    if (F) { SIM.firmaUp(b); ui.binfo(b); return; }
+    ui._sheet('firma', '<h2>' + esc(t('s_fi_dlg')) + '</h2><div class="body"><input id="kfin" maxlength="28" value="' + esc(t('s_fi_name_' + SIM.FIRMA[b.t].kind)) + '">' + '<div class="kfi-sug">' + (FI_SUG[SIM.FIRMA[b.t].kind] || []).map(n => '<button class="ghost" data-fn="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div><p class="mut sm">' + esc(t('s_fi_dlg2')) + '</p><div class="row"><button class="ghost" id="kfix">' + esc(t('s_rd_cancel')) + '</button><button class="pri" id="kfiok" data-cost="' + L.cost + '">' + esc(t('s_fi_ok')) + ' · ' + fmt(L.cost) + '\u00a0G</button></div></div>', null, 'kfit kfirma');
+    for (const sb of document.querySelectorAll('#sheet [data-fn]')) sb.onclick = () => { $('kfin').value = sb.dataset.fn; };
+    $('kfix').onclick = () => ui.binfo(b); $('kfiok').onclick = () => { if (SIM.firmaUp(b, $('kfin').value.trim())) ui.binfo(b); }; };
+  // Straße entfernen: vorher prüfen, ob ein Gebäude den Anschluss verliert
+  ui.roadWarn = (tiles, go) => { const lost = SIM.roadLoss(tiles); if (!lost.length) return go();
+    const names = lost.slice(0, 3).map(b => SIM.nm ? SIM.nm(b.t) : b.t).join(', ');
+    ui._sheet('roadw', '<h2>' + esc(t('s_rd_cancel') === 'Cancel' ? 'Road' : 'Straße') + '</h2><div class="body"><p class="warn">' + esc(t('s_rd_warn', { b: names })) + '</p><div class="row"><button class="ghost" id="krdc">' + esc(t('s_rd_cancel')) + '</button><button class="ghost" id="krdg">' + esc(t('s_rd_go')) + '</button><button class="pri" id="krdf">' + esc(t('s_rd_fix')) + '</button></div></div>', null, 'kfit');
+    $('krdc').onclick = () => ui.close(); $('krdg').onclick = () => { ui.close(); go(); }; $('krdf').onclick = () => { ui.close(); go(); for (const b of lost) SIM.fixRoad(b); }; };
+  const st = document.createElement('style'); st.textContent = '.kbk{display:flex;flex-direction:column;gap:6px}.kbk-row{display:flex;justify-content:space-between;align-items:center;gap:8px}.kbk-row b{font-weight:400;font-size:20px}.kbk>.kbk-row:first-child{flex-direction:column;align-items:flex-start;gap:0}.kfi-sug{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.kfi-sug button{min-height:34px;padding:2px 10px;font-size:15px}html body #sheet.kfirma{height:auto!important;max-height:calc(100vh - 16px)!important;width:min(560px,94vw)!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important}html body #sheet.kfirma>.body{overflow-y:auto}@media (orientation:landscape){html body #sheet.kfirma{bottom:auto!important;min-height:0!important;top:calc(env(safe-area-inset-top) + 56px)!important;max-height:calc(100vh - 62px)!important}}@media (orientation:landscape) and (max-height:520px){.kbk{gap:3px}.kbk>.kbk-row:first-child{flex-direction:row;align-items:center;padding-right:60px}.kbk p{margin:0}.kbk h3{margin:2px 0}.kbk .row button{min-height:34px}#sheet.kfirma h2{margin:0}}@media (min-width:900px) and (min-height:560px){html body #sheet.kfirma{top:calc(env(safe-area-inset-top) + 80px)!important}}.kbk-w{display:flex;flex-wrap:wrap;gap:6px}.kbk-w span{padding:2px 8px;border-radius:10px;border:2px solid #c9a46a;background:#fffaf0;font-size:14px}.kbk-w .w-arm{border-color:#c0392b}.kbk-w .w-reich{border-color:#d9951e;background:#fff0c0}.kbk-seg{display:flex;gap:4px}.kbk-seg button{min-height:34px;padding:2px 10px}.kbk-seg button.on{background:linear-gradient(#ffe489,#f6c843)}#kfin{font:inherit;font-size:20px;padding:6px 10px;border:2px solid #8a5228;border-radius:8px;width:100%;box-sizing:border-box}'; document.head.appendChild(st);
 })();

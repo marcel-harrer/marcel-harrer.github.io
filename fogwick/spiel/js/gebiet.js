@@ -6,26 +6,46 @@
 (() => {
   const OLD_W = 44, OLD_H = 30;
   const AREAS = [
-    { id: 'wald', x0: 43, y0: 8, x1: 53, y1: 21, cost: 2000, sign: [44, 13], tree: 0.5, kind: ['pine', 'pine', 'pine', 'bush'],
+    { id: 'wald', x0: 43, y0: 8, x1: 53, y1: 21, cost: 1500, sign: [44, 13], tree: 0.5, kind: ['pine', 'pine', 'pine', 'bush'],
       de: ['Waldrand', 'Hohe Fichten an der Hauptstraße nach Osten. Holz, Ruhe und Platz für die ersten neuen Häuser.'],
       en: ['Forest Edge', 'Tall spruces along the main road east. Timber, quiet and room for the first new houses.'] },
-    { id: 'wiese', x0: 1, y0: 29, x1: 22, y1: 42, cost: 3500, sign: [21, 30], tree: 0.07, kind: ['bush', 'bush', 'pine', 'rock'],
+    { id: 'wiese', x0: 1, y0: 29, x1: 22, y1: 42, cost: 2000, sign: [21, 30], tree: 0.07, kind: ['bush', 'bush', 'pine', 'rock'],
       de: ['Südwiese', 'Weite, flache Wiesen entlang der Landstraße. Ideal für Felder, Höfe und Siedlungen.'],
       en: ['South Meadow', 'Wide, flat meadows along the country road. Ideal for fields, farms and housing.'] },
-    { id: 'see', x0: 23, y0: 29, x1: 42, y1: 42, cost: 5000, sign: [23, 31], tree: 0.16, kind: ['pine', 'bush', 'bush', 'rock'],
+    { id: 'see', x0: 23, y0: 29, x1: 42, y1: 42, cost: 4500, special: 1, sign: [23, 31], tree: 0.16, kind: ['pine', 'bush', 'bush', 'rock'],
       de: ['Seeufer', 'Ein stiller See im Süden. Die Leute lieben Plätze mit Blick aufs Wasser.'],
       en: ['Lakeshore', 'A quiet lake to the south. People love places with a view of the water.'] },
-    { id: 'ost', x0: 54, y0: 8, x1: 62, y1: 21, cost: 7500, sign: [55, 14], tree: 0.09, kind: ['bush', 'rock', 'pine', 'bush'],
+    { id: 'ost', x0: 54, y0: 8, x1: 62, y1: 21, cost: 2500, sign: [55, 14], tree: 0.09, kind: ['bush', 'rock', 'pine', 'bush'],
       de: ['Ostfeld', 'Offenes Land hinter dem Wald, wo die Hauptstraße die Stadt verlässt. Gut für Gewerbe.'],
       en: ['East Field', 'Open land beyond the forest where the main road leaves town. Good for business.'] },
-    { id: 'bach', x0: 43, y0: 22, x1: 62, y1: 42, cost: 10000, sign: [44, 33], tree: 0.22, kind: ['pine', 'dead', 'bush', 'rock'],
+    { id: 'bach', x0: 43, y0: 22, x1: 62, y1: 42, cost: 5500, special: 1, sign: [44, 33], tree: 0.22, kind: ['pine', 'dead', 'bush', 'rock'],
       de: ['Mühlbach', 'Ein Bach schlängelt sich durchs Tal im Südosten. Viel Platz für eine große Stadt.'],
       en: ['Mill Brook', 'A brook winds through the south-east valley. Lots of room for a big town.'] },
-    { id: 'huegel', x0: 43, y0: 1, x1: 62, y1: 7, cost: 15000, sign: [50, 7], tree: 0.3, kind: ['rock', 'pine', 'rock', 'dead'], lock: 2,
+    { id: 'huegel', x0: 43, y0: 1, x1: 62, y1: 7, cost: 9000, special: 1, sign: [50, 7], tree: 0.3, kind: ['rock', 'pine', 'rock', 'dead'], lock: 2,
       de: ['Hügel mit Sternwarte', 'Oben auf dem Hügel steht eine alte Sternwarte. Was dort nachts leuchtet? Öffnet sich in Kapitel 2.'],
       en: ['Observatory Hill', 'An old observatory stands on the hilltop. What glows up there at night? Opens in chapter 2.'] },
+    // ---- erweiterte Karte (80×56): Osten und Süden ----
+    { id: 'fels', x0: 63, y0: 1, x1: 78, y1: 14, cost: 3000, sign: [64, 13], tree: 0.28, kind: ['rock', 'pine', 'rock', 'bush'],
+      de: ['Felsenhang', 'Steiniger Hang über der Ostfeld-Straße. Robust gebaut, mit weitem Blick.'], en: ['Rocky Slope', 'A stony slope above the east road. Built sturdy, with a wide view.'] },
+    { id: 'fluss', x0: 63, y0: 15, x1: 78, y1: 28, cost: 6500, special: 1, sign: [64, 16], tree: 0.12, kind: ['bush', 'pine', 'bush', 'rock'],
+      de: ['Flussaue', 'Ein Fluss mit Brücke trennt das Land. Uferplätze sind begehrt und teuer.'], en: ['River Meadows', 'A river with a bridge splits the land. Riverside spots are wanted – and pricey.'] },
+    { id: 'obst', x0: 63, y0: 29, x1: 78, y1: 42, cost: 4000, sign: [64, 33], tree: 0.18, kind: ['bush', 'bush', 'pine', 'bush'],
+      de: ['Obstgärten', 'Alte Obstbäume auf sanften Hügeln. Gut für Höfe und ruhiges Wohnen.'], en: ['Orchards', 'Old fruit trees on gentle hills. Good for farms and quiet living.'] },
+    { id: 'suedwald', x0: 1, y0: 43, x1: 22, y1: 54, cost: 3500, sign: [21, 44], tree: 0.4, kind: ['pine', 'pine', 'dead', 'bush'],
+      de: ['Südwald', 'Dichter Wald an der Landstraße nach Süden. Wer rodet, findet Platz – und vielleicht mehr.'], en: ['South Woods', 'Dense forest along the southern road. Clear it for room – and maybe more.'] },
+    { id: 'moor', x0: 23, y0: 43, x1: 42, y1: 54, cost: 4000, sign: [23, 48], tree: 0.14, kind: ['dead', 'bush', 'rock', 'bush'],
+      de: ['Moorwiesen', 'Feuchte Wiesen mit kleinen Tümpeln. Nebel hält sich hier besonders lange.'], en: ['Moor Meadows', 'Damp meadows with small ponds. The fog lingers here the longest.'] },
+    { id: 'muehle', x0: 43, y0: 43, x1: 62, y1: 54, cost: 5000, sign: [44, 48], tree: 0.16, kind: ['bush', 'pine', 'rock', 'bush'],
+      de: ['Mühlenweg', 'Wo der Mühlbach auf die Südstraße trifft. Platz für Gewerbe und Werkstätten.'], en: ['Mill Lane', 'Where the brook meets the south road. Room for trade and workshops.'] },
+    { id: 'fernblick', x0: 63, y0: 43, x1: 78, y1: 54, cost: 6000, sign: [64, 48], tree: 0.2, kind: ['pine', 'bush', 'rock', 'pine'],
+      de: ['Fernblick', 'Die äußerste Ecke des Tals. Von hier sieht man an klaren Tagen bis zu den Bergen.'], en: ['Far View', 'The far corner of the valley. On clear days you can see the mountains.'] },
   ];
-  const BY = {}; for (const a of AREAS) BY[a.id] = a;
+  // Die alten Ringe (900 / 2600) sind jetzt ganz normale Gebiete: gleiche Karte, gleicher Kauf. Gespeichert bleibt S.ring.
+  const RINGA = [
+    { id: 'dorfrand', ring: 1, cost: 900, sign: [8, 14], de: ['Dorfrand', 'Das Land gleich hinter den ersten Häusern. Günstig und nah am Rathaus.'], en: ['Village Edge', 'The land just past the first houses. Cheap and close to the town hall.'] },
+    { id: 'talrand', ring: 2, cost: 2600, sign: [4, 14], de: ['Talrand', 'Bis an die Hänge des Tals. Danach geht es nur noch über die Nebel-Gebiete weiter.'], en: ['Valley Rim', 'Up to the valley slopes. Beyond lie only the fog lands.'] },
+  ];
+  const BY = {}; for (const a of RINGA) BY[a.id] = a; for (const a of AREAS) BY[a.id] = a;
   const L = () => (window.LANG === 'en' ? 'en' : 'de');
   const SIMr = () => window.SIM, Sr = () => window.SIM && SIM.S;
   let grid = null, gridRef = null, gridLen = -1;
@@ -35,8 +55,10 @@
     const MW = SIMr() ? SIM.MW : 64, MH = SIMr() ? SIM.MH : 44; grid = new Uint8Array(MW * MH);
     for (const id of own) { const a = BY[id]; if (!a) continue; for (let y = a.y0; y <= a.y1; y++) for (let x = a.x0; x <= a.x1; x++) grid[y * MW + x] = 1; }
   }
-  const has = id => owned().includes(id);
-  function areaAt(x, y) { for (const a of AREAS) if (x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1) return a; return null; }
+  const has = id => { const a = BY[id]; if (a && a.ring) { const S = Sr(); return !!S && S.ring >= a.ring; } return owned().includes(id); };
+  const inR = (q, x, y) => q && x >= q.x && y >= q.y && x < q.x + q.w && y < q.y + q.h;
+  function ringAt(x, y) { const R = SIMr() && SIM.RINGS; if (!R) return null; if (inR(R[0], x, y)) return null; if (inR(R[1], x, y)) return BY.dorfrand; if (inR(R[2], x, y)) return BY.talrand; return null; }
+  function areaAt(x, y) { const r = ringAt(x, y); if (r) return r; for (const a of AREAS) if (x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1) return a; return null; }
   function chapter() { const S = Sr(); return (S && S.flags && +S.flags.kapitel) || 1; }   // Kapitel-Nummer setzt story.js (S.flags.kapitel); Sternwarte ab 2
   const lockedByChapter = a => !!(a.lock && chapter() < a.lock);
 
@@ -46,9 +68,15 @@
     // See im Seeufer
     if (((x - 33) / 5.2) ** 2 + ((y - 38) / 2.6) ** 2 <= 1) return 2;
     // Mühlbach (mit Straßenbrücke = Straße)
-    if (x === 57 && y >= 23 && y !== 34) return 2;
+    // erweiterte Karte: Fluss (Brücke bei x 70), Osttangente x 70, Südstraße y 48, Moortümpel, Bach bis zum Südrand
+    if (x === 70 && (y === 15 || y === 34 || y === 48)) return 5;
+    if (x === 70 && y >= 1 && y <= 54) return 4;
+    if (y === 22 && x >= 63 && x <= 78) return 2;
+    if (y === 48 && x >= 1 && x <= 78) return x === 22 || x === 70 ? 5 : x === 57 ? 4 : 4;
+    if (x === 57 && y >= 23 && y <= 54 && y !== 34 && y !== 48) return 2;
+    if ((x === 30 || x === 31) && (y === 51 || y === 52) || (x === 36 && y === 45) || (x === 37 && y === 45) || (x === 27 && y === 46)) return 2;
     // Querstraße in den Süden-Osten, Bergstraße zum Hügel
-    if (y === 34 && x >= 23 && x <= 62) return x === 22 ? 5 : 4;
+    if (y === 34 && x >= 23 && x <= 78) return x === 22 ? 5 : 4;
     if (x === 50 && y >= 2 && y <= 14) return 4;
     if (x === 50 && y === 15) return 5;
     if (x === 22 && y === 34) return 5;
@@ -56,23 +84,24 @@
   }
   // Natur der neuen Gebiete (eigener Zufall, eigene Nummern ab 5000 → alte Spielstände und gefällte Bäume bleiben gültig)
   function gen(objs, startTer, cut) {
-    const MW = SIM.MW, MH = SIM.MH; let s = 98765; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    let n = 5000;
-    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-      const rr = r(), k = r(); n++;
-      if (x < OLD_W && y < OLD_H) continue;
-      if (startTer(x, y)) continue;
+    const MW = SIM.MW, MH = SIM.MH, put = (x, y, rr, k, n) => {
+      if (x < OLD_W && y < OLD_H) return; if (startTer(x, y)) return;
       let near = false; for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) if (startTer(x + dx, y + dy)) near = true;
-      const a = areaAt(x, y), edge = !a; const p = edge ? 0.85 : near ? a.tree * 0.25 : a.tree;
-      if (rr < p && !(cut && cut[n])) { const kinds = a ? a.kind : ['pine', 'pine', 'dead', 'rock'], kind = kinds[(k * kinds.length) | 0]; objs.push({ kind, x, y, v: (k * 97 | 0) & 3, block: true, n }); }
-    }
+      const a = areaAt(x, y), edge = !a || a.ring; const p = edge ? 0.85 : near ? a.tree * 0.25 : a.tree;
+      if (rr < p && !(cut && cut[n])) { const kinds = a && a.kind ? a.kind : ['pine', 'pine', 'dead', 'rock'], kind = kinds[(k * kinds.length) | 0]; objs.push({ kind, x, y, v: (k * 97 | 0) & 3, block: true, n }); } };
+    // 1) Bereich der Karte 0.17 (64×44): gleicher Zufall, gleiche Nummern → gefällte Bäume alter Stände bleiben gefällt
+    let s = 98765; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); let n = 5000;
+    for (let y = 0; y < 44; y++) for (let x = 0; x < 64; x++) { const rr = r(), k = r(); n++; if (x < MW && y < MH) put(x, y, rr, k, n); }
+    // 2) neue Fläche: eigener Zufall, Nummern ab 20000 nach Lage
+    let s2 = 424242; const r2 = () => ((s2 = (s2 * 16807) % 2147483647) / 2147483647);
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const rr = r2(), k = r2(); if (x < 64 && y < 44) continue; put(x, y, rr, k, 20000 + y * MW + x); }
   }
 
   // ---------- Kaufkarte ----------
   const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, L() === 'en' ? ',' : '.');
   const TX = {
-    de: { t: 'Neues Land', buy: 'Kaufen', later: 'Später', miss: 'Es fehlen {g} G', cap: 'Öffnet sich in Kapitel {k}', road: 'Straße führt hin', got: 'Der Nebel weicht: {n}' },
-    en: { t: 'New land', buy: 'Buy', later: 'Later', miss: '{g} G missing', cap: 'Opens in chapter {k}', road: 'Road connected', got: 'The fog lifts: {n}' },
+    de: { t: 'Neues Land', buy: 'Kaufen', later: 'Später', miss: 'Es fehlen {g} G', cap: 'Öffnet sich in Kapitel {k}', first: 'Erst {n} kaufen', road: 'Straße führt hin', got: 'Der Nebel weicht: {n}' },
+    en: { t: 'New land', buy: 'Buy', later: 'Later', miss: '{g} G missing', cap: 'Opens in chapter {k}', first: 'Buy {n} first', road: 'Road connected', got: 'The fog lifts: {n}' },
   };
   const tx = (k, o) => { let s = TX[L()][k]; for (const q in (o || {})) s = s.split('{' + q + '}').join(o[q]); return s; };
   function css() {
@@ -93,12 +122,13 @@
     c.style.bottom = bottom + 'px';
   }
   function close() { const c = document.getElementById('gb-card'); if (c) c.remove(); }
+  const ringBlock = a => a.ring && Sr() && Sr().ring < a.ring - 1;
   function offer(id) {
     const a = BY[id]; if (!a || has(id)) return false; css(); close();
-    const [name, desc] = a[L()], S = Sr(), gold = S ? S.gold : 0, lk = lockedByChapter(a);
+    const [name, desc] = a[L()], S = Sr(), gold = S ? S.gold : 0, rb = ringBlock(a), lk = lockedByChapter(a) || rb;
     const c = document.createElement('div'); c.id = 'gb-card';
     c.innerHTML = '<h3>' + tx('t') + ': ' + name + '</h3><p>' + desc + '</p>'
-      + '<div class="gb-row"><span class="gb-pr">' + (lk ? '🔒 ' + tx('cap', { k: a.lock }) : fmt(a.cost) + ' G') + '</span>'
+      + '<div class="gb-row"><span class="gb-pr">' + (lk ? '🔒 ' + (rb ? tx('first', { n: BY.dorfrand[L()][0] }) : tx('cap', { k: a.lock })) : fmt(a.cost) + ' G') + '</span>'
       + '<button class="gb-n">' + tx('later') + '</button>' + (lk ? '' : '<button class="gb-y pri"' + (gold < a.cost ? ' disabled' : '') + '>' + tx('buy') + '</button>') + '</div>'
       + (!lk && gold < a.cost ? '<div class="gb-miss">' + tx('miss', { g: fmt(a.cost - gold) }) + '</div>' : '');
     document.body.appendChild(c); place(c);
@@ -109,6 +139,12 @@
   }
   function buy(id) {
     const a = BY[id], S = Sr(); if (!a || !S || has(id) || lockedByChapter(a) || S.gold < a.cost) return false;
+    if (a.ring) {   // alter Ring: über den bisherigen Ausbau (Kasse, Buchung, Ansehen) – nur in Reihenfolge
+      if (ringBlock(a) || S.ring !== a.ring - 1) return false; const R = SIM.RINGS[a.ring], box = { x0: R.x, y0: R.y, x1: R.x + R.w - 1, y1: R.y + R.h - 1 };
+      try { if (window.VIEW && VIEW.lift) VIEW.lift(box, () => G.expand()); else G.expand(); } catch (e) { G.expand(); }
+      try { window.SND && SND.play('aufwerten'); window.ui && ui.update && ui.update(); window.G && G.emit && G.emit('event', { type: 'gebiet', id }); } catch (e) { /* egal */ }
+      return S.ring >= a.ring;
+    }
     if (!Array.isArray(S.gebiete)) S.gebiete = [];
     S.gebiete.push(id); rebuild();
     if (SIM.buyLand) SIM.buyLand(a.cost); else S.gold -= a.cost;
@@ -121,7 +157,8 @@
   window.GEBIET = {
     AREAS, OLD_W, OLD_H,
     count: () => owned().length,
-    list: () => AREAS.map(a => ({ id: a.id, name: a[L()][0], desc: a[L()][1], cost: a.cost, owned: has(a.id), locked: lockedByChapter(a), box: [a.x0, a.y0, a.x1, a.y1], sign: a.sign })),
+    RINGA,
+    list: () => RINGA.concat(AREAS).map(a => ({ id: a.id, name: a[L()][0], desc: a[L()][1], cost: a.cost, owned: has(a.id), locked: lockedByChapter(a), box: a.ring ? (R => [R.x, R.y, R.x + R.w - 1, R.y + R.h - 1])(SIM.RINGS[a.ring]) : [a.x0, a.y0, a.x1, a.y1], sign: a.sign, special: !!a.special, ring: a.ring || 0 })),
     has, buy, offer, close, areaAt, ter, gen,
     owned(x, y) { rebuild(); return grid[y * SIM.MW + x] === 1; },
     reset() { grid = null; gridRef = null; gridLen = -1; },

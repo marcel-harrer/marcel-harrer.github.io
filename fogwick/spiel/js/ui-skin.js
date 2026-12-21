@@ -45,6 +45,7 @@ const $ = id => document.getElementById(id);
 const tr = (k, p) => { try { return window.t ? t(k, p) : k; } catch (e) { return k; } };
 const lang = () => (window.I18N && I18N.lang) || document.documentElement.lang || 'de';
 const fmt = n => { n = Math.round(+n || 0); return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, /^en/.test(lang()) ? ',' : '.'); };
+const short = n => { n = Math.round(+n || 0); const a = Math.abs(n), en = /^en/.test(lang()), d = v => v.toFixed(1).replace('.', en ? '.' : ','); return a < 10000 ? fmt(n) : a < 1e6 ? d(n / 1000) + 'k' : d(n / 1e6) + (en ? 'M' : '\u00a0Mio'); };
 
 // ---------- Stil ----------
 const css = `
@@ -63,7 +64,7 @@ body button:focus-visible{outline:2px solid #d9951e}
 #top>.pill,#top>#speed,#khud>#kpop,#khud>#kherz,#khud>#kstage{display:none!important}
 #hband{display:flex;align-items:center;height:42px;padding:0 8px;gap:5px;flex:0 1 auto;min-width:0;min-height:0;border-radius:12px;border:3px solid var(--wood);background:var(--pap);box-shadow:0 0 0 2px var(--woodD),inset 0 2px 0 var(--papL),inset 0 -3px 0 var(--papD),0 4px 0 2px rgba(45,22,6,.45)}
 #hband:active{transform:translateY(2px)}
-#hband .seg{display:flex;align-items:center;gap:4px;white-space:nowrap}#hband .seg b{font-weight:400;font-size:20px;line-height:1;color:var(--ink)}#hband .seg.gold b{color:#7a4a10}@media (orientation:landscape) and (max-height:520px){html body.ksheet #toasts{display:none!important}}#hrate{font-size:12px;line-height:1;margin-left:2px;align-self:flex-end;padding-bottom:1px}#hrate.p{color:#2f7a2a}#hrate.m{color:#c0392b}
+#hband .seg{display:flex;align-items:center;gap:4px;white-space:nowrap}#hband .seg b{font-weight:400;font-size:20px;line-height:1;color:var(--ink)}#hband .seg.gold b{color:#7a4a10}@media (orientation:landscape) and (max-height:520px){html body.ksheet #toasts{display:none!important}}#hgseg .gv{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;line-height:1;gap:1px}#hgseg .gv b{line-height:1}#hrate{font-size:11px;line-height:1;margin:0;padding:0;white-space:nowrap}#hband{max-width:calc(100vw - 74px - env(safe-area-inset-left) - env(safe-area-inset-right));overflow:hidden}#hband .seg{flex:none}@media (max-width:430px) and (orientation:portrait){#hband{gap:2px!important;padding:0 4px!important}#hband .seg{gap:2px}#hband .seg b{font-size:16px}#hband .seg img,#hband .seg .pxi{width:18px!important;height:18px!important}#hband .sep{margin:0 1px}#hband .hbar{width:22px}#hrate{font-size:10px}}@media (max-width:380px) and (orientation:portrait){#hband .hbar{width:16px}#hband .seg b{font-size:15px}#hband .sep{width:1px;margin:0}}#hrate.p{color:#2f7a2a}#hrate.m{color:#c0392b}
 #hband .sep{width:2px;height:20px;flex:none;background:var(--papD);box-shadow:1px 0 0 var(--papL)}
 #hband .hbar{display:block;width:40px;height:12px;position:relative;background:#e7d3a8;border:2px solid var(--woodD);border-radius:3px}#hband .hbar i{position:absolute;left:1px;top:1px;bottom:1px;background:linear-gradient(#ff8a9a,#e8485a);border-radius:1px}
 #htempo{margin-left:auto;width:48px;height:48px;min-height:0;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;gap:3px;flex:none;border:3px solid var(--wood);background:var(--pap);box-shadow:0 0 0 2px var(--woodD),inset 0 2px 0 var(--papL),inset 0 -3px 0 var(--papD),0 4px 0 2px rgba(45,22,6,.45);position:relative}
@@ -205,7 +206,7 @@ let band, tempo, info;
 function build() {
   const top = $('top'); if (!top || $('hband')) return;
   band = document.createElement('button'); band.id = 'hband';
-  band.innerHTML = '<span class="seg gold" id="hgseg">' + img('coin') + '<b id="hgold">0</b><small id="hrate"></small></span><i class="sep"></i><span class="seg">' + img('star') + '<b id="hfame">0</b></span><i class="sep"></i><span class="seg">' + '<img class="pxi" id="hsun" alt="" style="width:22px;height:22px">' + '<b id="hday"></b></span><i class="sep"></i><span class="seg">' + img('person') + '<b id="hpop">0</b></span><i class="sep"></i><span class="seg">' + img('heart') + '<span class="hbar"><i id="hherz"></i></span></span>';
+  band.innerHTML = '<span class="seg gold" id="hgseg">' + img('coin') + '<span class="gv"><b id="hgold">0</b><small id="hrate"></small></span></span><i class="sep"></i><span class="seg">' + img('star') + '<b id="hfame">0</b></span><i class="sep"></i><span class="seg">' + '<img class="pxi" id="hsun" alt="" style="width:22px;height:22px">' + '<b id="hday"></b></span><i class="sep"></i><span class="seg">' + img('person') + '<b id="hpop">0</b></span><i class="sep"></i><span class="seg">' + img('heart') + '<span class="hbar"><i id="hherz"></i></span></span>';
   tempo = document.createElement('button'); tempo.id = 'htempo'; tempo.innerHTML = '<img class="pxi" id="htico" alt=""><b id="htx">1×</b>';
   top.insertBefore(band, top.firstChild); top.appendChild(tempo);
   band.onclick = e => { if (e.target.closest('#hgseg')) { closeInfo(); try { ui.geld(); } catch (er) { /* egal */ } return; } info ? closeInfo() : openInfo(); };   // Münzen antippen = Kasse mit Tagesübersicht
@@ -233,7 +234,7 @@ function upd() {
   const c = G.calendar(), night = isNight(), sp = G.paused ? 0 : S.speed || 1;
     { const rt = window.SIM && SIM.secRate ? SIM.secRate() : 0, r = $('hrate'); if (r) { const av = Math.abs(rt), nd = av < 0.095 && av > 0 ? 2 : 1, tx = (rt >= 0 ? '+' : '−') + av.toLocaleString(lang() === 'en' ? 'en' : 'de-AT', { minimumFractionDigits: nd, maximumFractionDigits: nd }) + '/s'; if (r.textContent !== tx) { r.textContent = tx; r.className = rt >= 0 ? 'p' : 'm'; } } }
   const s = [Math.round(S.gold), G.ansehen, c.narrow || c.short, S.people.length, G.herz, night, sp, lang()].join('|'); if (s === sig) { fillInfo(); wip(); return; } sig = s;
-  $('hgold').textContent = fmt(S.gold); $('hfame').textContent = fmt(G.ansehen); $('hday').textContent = innerWidth < 420 ? (c.narrow || c.short) : c.short; $('hpop').textContent = S.people.length; $('hherz').style.width = Math.max(4, Math.min(100, G.herz)) * 0.94 + '%';
+  $('hgold').textContent = short(S.gold); $('hgold').title = fmt(S.gold) + ' G'; $('hfame').textContent = short(G.ansehen); $('hday').textContent = innerWidth < 420 ? (c.narrow || c.short) : c.short; $('hpop').textContent = short(S.people.length); $('hherz').style.width = Math.max(4, Math.min(100, G.herz)) * 0.94 + '%';
   $('hsun').src = iconUrl(night ? 'moon' : 'sun').url;
   const ti = $('htico'), o = iconUrl(sp ? 'play' : 'pause'); ti.src = o.url; ti.style.width = o.w * 2 + 'px'; ti.style.height = o.h * 2 + 'px'; $('htx').textContent = sp ? sp + '×' : ''; $('htx').hidden = !sp;
   tempo.classList.toggle('paused', !sp); tempo.dataset.p = tr('s_hi_pause'); tempo.setAttribute('aria-label', sp ? sp + '×' : tr('s_hi_pause'));

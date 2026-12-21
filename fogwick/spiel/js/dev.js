@@ -1,0 +1,316 @@
+// dev.js – Entwickler-Menü (nur zum Testen)
+// Freischalten: Spielmenü → „Code eingeben“ → nebel1985 (merkt sich localStorage fogwick_dev=1).
+// Arbeitet nur über vorhandene Schnittstellen (G, SIM, G.S, GEBIET, FUND, STORY, GRAFIK, ui). Keine fremde Datei wird geändert:
+// der Knopf im Spielmenü entsteht, indem ui.menu() umhüllt wird (gleiches Muster wie GRAFIK.menuHook).
+// Test-Stadt: eigener Speicherplatz. Solange fogwick_dev_test=1 gilt, liest/schreibt das Spiel „fogwick_v1“ in Wahrheit unter
+// „fogwick_test_v1“ – der normale Spielstand bleibt unberührt (zusätzlich Sicherung „fogwick_v1_backup“).
+(() => {
+  const CODE = 'nebel1985', K_ON = 'fogwick_dev', K_TEST = 'fogwick_dev_test', K_FPS = 'fogwick_dev_fps', K_ALL = 'fogwick_dev_all';
+  const SAVE = 'fogwick_v1', SAVE_OLD = 'misthollow85_v1', TSAVE = 'fogwick_test_v1', TOLD = 'fogwick_test_old', BACKUP = 'fogwick_v1_backup';
+  const SP = Storage.prototype, oGet = SP.getItem, oSet = SP.setItem, oDel = SP.removeItem;
+  const rGet = k => { try { return oGet.call(localStorage, k); } catch (e) { return null; } };
+  const rSet = (k, v) => { try { oSet.call(localStorage, k, v); return true; } catch (e) { return false; } };
+  const rDel = k => { try { oDel.call(localStorage, k); } catch (e) { /* egal */ } };
+  const testOn = () => rGet(K_TEST) === '1';
+  // Umleitung hängt am Zustand dieser Sitzung (nicht am Merker): so landet auch das letzte Speichern beim Neuladen nie im normalen Spielstand
+  let TM = testOn() && rGet(K_ON) === '1';
+
+  // ---------- eigener Speicherplatz für die Test-Stadt ----------
+  const mapK = (st, k) => { if (st !== localStorage || !TM) return k; return k === SAVE ? TSAVE : k === SAVE_OLD ? TOLD : k; };
+  SP.getItem = function (k) { return oGet.call(this, mapK(this, k)); };
+  SP.setItem = function (k, v) { return oSet.call(this, mapK(this, k), v); };
+  SP.removeItem = function (k) { return oDel.call(this, mapK(this, k)); };
+
+  // ---------- Texte ----------
+  const TX = {
+    de: {
+      code: 'Code eingeben', codeT: 'Code eingeben', codeP: 'Code', ok: 'OK', cancel: 'Abbrechen', wrong: 'Dieser Code passt nicht.', unlocked: 'Entwickler-Menü freigeschaltet!',
+      dev: 'Entwickler', devTest: 'Entwickler (Test-Stadt)', title: 'Entwickler-Menü', close: 'Fertig',
+      s_money: 'Geld & Stimmung', s_land: 'Land & Gebäude', s_people: 'Einwohner', s_city: 'Großstadt-Test', s_time: 'Zeit', s_story: 'Geschichte', s_view: 'Anzeige', s_off: 'Entwickler',
+      gold: '+{n} G', fame: 'Ansehen +50', herz: 'Herz auf 100 %', areas: 'Alle Gebiete freischalten', allB: 'Alle Gebäude freischalten', allBOff: 'Gebäude-Sperren wieder an',
+      pop: '+{n} Zuzügler', city: 'Großstadt erzeugen', cityWarn: 'Erzeugt eine große Teststadt in einem eigenen Test-Spielstand. Dein normaler Spielstand wird nicht überschrieben (Sicherung: fogwick_v1_backup).',
+      cityAsk: 'Wirklich? Tippe nochmal zum Bestätigen.', restore: 'Normalen Spielstand wiederherstellen', testNow: 'Gerade läuft der TEST-Spielstand.',
+      sp10: 'Tempo 10×', sp30: 'Tempo 30×', sp1: 'Tempo 1×', night: 'Nächste Nacht', morning: 'Nächster Morgen', month: 'Nächster Monat',
+      skip1: 'Kapitel 1 überspringen', wilma: 'Wilma erscheinen lassen', fund: 'Zufälliges Fundstück',
+      fps: 'FPS-Zähler', on: 'an', offW: 'aus', gfx: 'Grafik erzwingen', auto: 'Auto', low: 'Niedrig', mid: 'Mittel', high: 'Hoch', ultra: 'Ultra',
+      devOff: 'Entwickler aus (sperren)',
+      t_gold: '+{n} G gutgeschrieben', t_fame: 'Ansehen +50', t_herz: 'Herz des Tals: 100 %', t_areas: '{n} Gebiete freigeschaltet', t_areasNone: 'Alles schon offen', t_hill: 'Die Sternwarte öffnet sich erst in Kapitel 2 – bleibt zu.',
+      t_allB: 'Alle Gebäude baubar (bis zum Neuladen bzw. bis „Sperren an“)', t_allBOff: 'Gebäude-Sperren wieder aktiv',
+      t_pop: '{n} Leute eingezogen', t_popH: ' · {h} Häuser gebaut', t_popNone: 'Kein Platz mehr für neue Häuser gefunden',
+      t_speed: 'Tempo {n}×', t_night: 'Es ist Nacht (22:30)', t_morning: 'Guten Morgen! Tag {d}', t_month: 'Neuer Monat beginnt', t_dlg: 'Erst das offene Fenster schließen',
+      t_skip1: 'Kapitel 1 übersprungen', t_skip1Done: 'Kapitel 1 ist schon geschafft', t_wilma: 'Wilma ist da', t_fund: 'Fundstück ausgelöst', t_fundNone: 'Alle Fundstücke sind schon gefunden',
+      t_fps: 'FPS-Zähler {s}', t_gfx: 'Grafik: {s}', t_off: 'Entwickler-Menü gesperrt', t_city: 'Großstadt fertig: {b} Gebäude, {p} Einwohner', t_cityBusy: 'Großstadt wird gebaut …',
+      t_test: 'TEST-Spielstand (Großstadt) aktiv – im Entwickler-Menü zurück zum normalen Spielstand.', t_restore: 'Normaler Spielstand wird geladen …',
+    },
+    en: {
+      code: 'Enter code', codeT: 'Enter code', codeP: 'Code', ok: 'OK', cancel: 'Cancel', wrong: 'That code doesn\u2019t fit.', unlocked: 'Developer menu unlocked!',
+      dev: 'Developer', devTest: 'Developer (test town)', title: 'Developer menu', close: 'Done',
+      s_money: 'Money & mood', s_land: 'Land & buildings', s_people: 'Residents', s_city: 'Big city test', s_time: 'Time', s_story: 'Story', s_view: 'Display', s_off: 'Developer',
+      gold: '+{n} G', fame: 'Renown +50', herz: 'Heart to 100 %', areas: 'Unlock all areas', allB: 'Unlock all buildings', allBOff: 'Building locks back on',
+      pop: '+{n} newcomers', city: 'Generate big city', cityWarn: 'Builds a large test town in a separate test save. Your normal save is not overwritten (backup: fogwick_v1_backup).',
+      cityAsk: 'Sure? Tap again to confirm.', restore: 'Restore normal save', testNow: 'The TEST save is running right now.',
+      sp10: 'Speed 10×', sp30: 'Speed 30×', sp1: 'Speed 1×', night: 'Next night', morning: 'Next morning', month: 'Next month',
+      skip1: 'Skip chapter 1', wilma: 'Make Wilma appear', fund: 'Random find',
+      fps: 'FPS counter', on: 'on', offW: 'off', gfx: 'Force graphics', auto: 'Auto', low: 'Low', mid: 'Medium', high: 'High', ultra: 'Ultra',
+      devOff: 'Developer off (lock)',
+      t_gold: '+{n} G added', t_fame: 'Renown +50', t_herz: 'Heart of the Valley: 100 %', t_areas: '{n} areas unlocked', t_areasNone: 'Everything is open already', t_hill: 'The observatory only opens in chapter 2 – stays closed.',
+      t_allB: 'All buildings available (until reload or “locks on”)', t_allBOff: 'Building locks active again',
+      t_pop: '{n} people moved in', t_popH: ' · {h} houses built', t_popNone: 'No room left for new houses',
+      t_speed: 'Speed {n}×', t_night: 'It is night (10:30 pm)', t_morning: 'Good morning! Day {d}', t_month: 'A new month begins', t_dlg: 'Close the open window first',
+      t_skip1: 'Chapter 1 skipped', t_skip1Done: 'Chapter 1 is already complete', t_wilma: 'Wilma is here', t_fund: 'Find triggered', t_fundNone: 'All finds have been found',
+      t_fps: 'FPS counter {s}', t_gfx: 'Graphics: {s}', t_off: 'Developer menu locked', t_city: 'Big city ready: {b} buildings, {p} residents', t_cityBusy: 'Building the big city …',
+      t_test: 'TEST save (big city) active – go back to your normal save in the developer menu.', t_restore: 'Loading your normal save …',
+    },
+  };
+  const L = () => (window.LANG === 'en' ? 'en' : 'de');
+  const tx = (k, o) => { let s = TX[L()][k] || TX.de[k] || k; for (const q in (o || {})) s = s.split('{' + q + '}').join(o[q]); return s; };
+  const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, L() === 'en' ? ',' : '.');
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const S = () => window.G && G.S;
+  const toast = s => { try { window.ui && ui.toast && ui.toast(s); } catch (e) { /* egal */ } };
+  const upd = () => { try { window.ui && ui.update && ui.update(); } catch (e) { /* egal */ } };
+  const isOn = () => rGet(K_ON) === '1';
+
+  // ---------- Aussehen (Holz & Papier wie die anderen Karten) ----------
+  function css() {
+    if (document.getElementById('dv-css')) return; const st = document.createElement('style'); st.id = 'dv-css';
+    st.textContent = '.dv-card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,460px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);display:flex;flex-direction:column;z-index:75;background:linear-gradient(var(--pap,#f7e8c4),#f1dcab);border:4px solid var(--wood,#8a5228);border-radius:14px;box-shadow:0 0 0 2px var(--woodD,#5a3010),inset 0 3px 0 var(--papL,#fff6dc),0 6px 0 2px rgba(45,22,6,.4),0 10px 22px rgba(30,15,4,.45);padding:10px 12px;color:var(--ink,#3a2410);box-sizing:border-box;font-family:inherit}'
+      + '.dv-card h3{margin:0 0 6px;font-size:22px;font-weight:400;line-height:1.1;color:var(--brass-hi,#7a4a10);flex:none}'
+      + '.dv-card .dv-l{overflow-y:auto;overflow-x:hidden;flex:1 1 auto;min-height:0;padding-right:2px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}'
+      + '.dv-card h4{margin:8px 0 4px;font-size:15px;font-weight:400;color:var(--wood,#8a5228);border-bottom:2px dashed rgba(138,82,40,.35);padding-bottom:2px}'
+      + '.dv-card .dv-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}'
+      + '.dv-card button{min-height:40px;font-family:inherit;font-size:15px;line-height:1.1;padding:4px 6px;white-space:normal;overflow-wrap:anywhere}'
+      + '.dv-card button.on{outline:3px solid var(--wood,#8a5228);outline-offset:-3px}'
+      + '.dv-card .dv-w{font-size:13px;line-height:1.2;margin:2px 0 5px;opacity:.85}.dv-card .dv-t{font-size:14px;margin:2px 0 5px;color:var(--red,#b0301c)}'
+      + '.dv-card .dv-r{display:flex;justify-content:flex-end;gap:8px;margin-top:8px;flex:none}.dv-card .dv-r button{min-width:96px;min-height:42px}'
+      + '.dv-card input{width:100%;box-sizing:border-box;font-family:inherit;font-size:20px;padding:6px 8px;border:3px solid var(--wood,#8a5228);border-radius:8px;background:#fffaf0;color:inherit}'
+      + '.dv-card .dv-msg{min-height:18px;font-size:14px;color:var(--red,#b0301c);margin-top:4px}'
+      + '#dv-fps{position:fixed;right:6px;bottom:calc(env(safe-area-inset-bottom) + 6px);z-index:74;pointer-events:none;font:13px/1 monospace;background:rgba(30,15,4,.72);color:#ffe9a0;padding:3px 6px;border-radius:6px}'
+      + '@media (max-height:500px){.dv-card{width:min(96vw,760px)}.dv-card .dv-g{grid-template-columns:repeat(4,minmax(0,1fr))}.dv-card h3{font-size:19px;margin-bottom:2px}.dv-card h4{margin:5px 0 3px}}'
+      + '@media (min-width:700px) and (min-height:501px){.dv-card{width:min(92vw,560px)}.dv-card .dv-g{grid-template-columns:repeat(3,minmax(0,1fr))}}';
+    document.head.appendChild(st);
+  }
+  function close() { for (const id of ['dv-code', 'dv-card']) { const c = document.getElementById(id); if (c) c.remove(); } }
+  function card(id, html) {
+    css(); close(); try { window.ui && ui.close && ui.close(); } catch (e) { /* egal */ }
+    const c = document.createElement('div'); c.id = id; c.className = 'dv-card'; c.innerHTML = html; document.body.appendChild(c);
+    for (const ev of ['pointerdown', 'wheel', 'touchstart']) c.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+    return c;
+  }
+  const backToMenu = () => { close(); try { window.ui && ui.menu && ui.menu(); } catch (e) { /* egal */ } };
+
+  // ---------- Code eingeben ----------
+  function codeDlg() {
+    const c = card('dv-code', '<h3>' + esc(tx('codeT')) + '</h3><input id="dv-in" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + esc(tx('codeP')) + '"><div class="dv-msg" id="dv-msg"></div>'
+      + '<div class="dv-r"><button class="ghost" id="dv-no">' + esc(tx('cancel')) + '</button><button class="pri" id="dv-ok">' + esc(tx('ok')) + '</button></div>');
+    c.style.top = '30%';
+    const inp = c.querySelector('#dv-in');
+    const go = () => { if (inp.value.trim().toLowerCase() === CODE) { rSet(K_ON, '1'); toast(tx('unlocked')); open(); } else { c.querySelector('#dv-msg').textContent = tx('wrong'); inp.select(); } };
+    c.querySelector('#dv-ok').onclick = go; c.querySelector('#dv-no').onclick = backToMenu;
+    inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') go(); if (e.key === 'Escape') backToMenu(); });
+    inp.addEventListener('keyup', e => e.stopPropagation());
+    setTimeout(() => { try { inp.focus(); } catch (e) { /* egal */ } }, 50);
+  }
+
+  // ---------- Funktionen ----------
+  function addGold(n) { const s = S(); if (!s) return; s.gold += n; upd(); toast(tx('t_gold', { n: fmt(n) })); }
+  function addFame() { const s = S(); if (!s) return; try { G.debug.fame(50, 'dev'); } catch (e) { s.ansehen += 50; } upd(); toast(tx('t_fame')); }
+  function fullHerz() { const s = S(); if (!s) return; for (const p of s.people) { p.mood = Math.max(p.mood || 0, 6); } s.herz = 100; upd(); toast(tx('t_herz')); }   // Herz folgt danach wieder der echten Stimmung
+
+  function allAreas() {
+    const s = S(); if (!s || !window.GEBIET) return; let n = 0, hill = false;
+    while (s.ring < 2 && G.RING_COST) { const c = G.RING_COST[s.ring], r0 = s.ring; s.gold += c; G.expand(); if (s.ring === r0) { s.gold -= c; break; } n++; }
+    for (const a of GEBIET.list()) { if (a.ring || a.owned) continue; if (a.locked) { hill = true; continue; } s.gold += a.cost; if (GEBIET.buy(a.id)) n++; else s.gold -= a.cost; }
+    upd(); toast(n ? tx('t_areas', { n }) : tx('t_areasNone')); if (hill) setTimeout(() => toast(tx('t_hill')), 700);
+  }
+
+  // Gebäude-Sperren nur im Speicher aufheben (Stufe, Rechte, Bedingungen) – nichts davon landet im Spielstand
+  let saved = null;
+  function unlockAll(on) {
+    const B = window.G && G.BDEF; if (!B) return;
+    if (on && !saved) { saved = {}; for (const k in B) { const d = B[k]; saved[k] = { tier: d.tier, rights: d.rights, need: d.need, req: d.req }; d.tier = 0; d.rights = 0; delete d.need; delete d.req; } }
+    if (!on && saved) { for (const k in saved) { const d = B[k], o = saved[k]; if (!d) continue; d.tier = o.tier; if (o.rights === undefined) delete d.rights; else d.rights = o.rights; if (o.need) d.need = o.need; if (o.req) d.req = o.req; } saved = null; }
+    if (on) rSet(K_ALL, '1'); else rDel(K_ALL);
+    try { window.ui && ui.labels && ui.labels(); } catch (e) { /* egal */ } upd();
+  }
+
+  // freier Bauplatz mit Straßenanschluss (nah an der Mitte zuerst)
+  function findSpot(tp, cx, cy) {
+    if (!window.SIM) return null; const MW = SIM.MW, MH = SIM.MH, r0 = SIM.rot; let best = null, bd = 1e9;
+    for (const r of [0, 1]) { SIM.setRot(r); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const dd = Math.abs(x - cx) + Math.abs(y - cy); if (dd >= bd) continue; if (SIM.canPlace(tp, x, y)) { bd = dd; best = [x, y, r]; } } }
+    SIM.setRot(r0); return best;
+  }
+  function putB(tp, cx, cy) { const sp = findSpot(tp, cx, cy); if (!sp) return null; const s = S(), d = G.BDEF[tp], r0 = SIM.rot; SIM.setRot(sp[2]); s.gold += (d.cost || 0) + 5; const n0 = s.b.length, ok = G.place(tp, sp[0], sp[1]); SIM.setRot(r0); if (!ok) { s.gold -= (d.cost || 0) + 5; return null; } return s.b.length > n0 ? s.b[s.b.length - 1] : null; }
+  // Meldungen/Töne während Massen-Aktionen stumm schalten
+  function quietly(fn) { const u = window.ui, ot = u && u.toast, sp = window.SND && SND.play; try { if (u) u.toast = () => { }; if (sp) SND.play = () => { }; return fn(); } finally { if (u) u.toast = ot; if (sp) SND.play = sp; } }
+  function center() { try { const c = G.cine.get(); return [Math.round(c.x / 16), Math.round(c.y / 16)]; } catch (e) { return [22, 15]; } }
+
+  function addPeople(n) {
+    const s = S(); if (!s || !G.debug || !G.debug.newApplicant) return; const [cx, cy] = center(); let moved = 0, houses = 0, tries = 0, stuck = false;
+    quietly(() => {
+      while (moved < n && tries++ < n * 4) {
+        const q = G.debug.newApplicant(true); if (!q) break; const k = q.members.length;
+        let r = G.acceptQueue(q.id, true);
+        if (r !== 1) {   // kein passendes Bett: Haus dazu bauen (Hütte, für große Familien ausgebaut)
+          const h = putB('huette', cx, cy); if (!h) { stuck = true; G.rejectImmigrant(q.id, true); break; }
+          houses++; const need = k <= 3 ? 1 : k === 4 ? 3 : 5; if (need > 1) { h.lv = need; try { window.VIEW && VIEW.changed('b', h); } catch (e) { /* egal */ } }
+          G.placeWaiting(true); r = s.queue.includes(q) ? 0 : 1;
+          if (!r) { G.rejectImmigrant(q.id, true); continue; }
+        }
+        for (const m of q.members) delete m.bus;
+        moved += k;
+      }
+    });
+    upd(); toast(moved ? tx('t_pop', { n: moved }) + (houses ? tx('t_popH', { h: houses }) : '') : tx('t_popNone')); if (stuck && moved) setTimeout(() => toast(tx('t_popNone')), 700);
+  }
+
+  // ---------- Zeit ----------
+  function speed(n) { try { G.setSpeed(n); } catch (e) { /* egal */ } upd(); toast(tx('t_speed', { n })); }
+  function toMorning() { const s = S(); if (!s) return false; if (G.dialogOpen) { toast(tx('t_dlg')); return false; } G.setTime(0.2499); SIM.step(0.1); return true; }
+  function nextMorning() { if (toMorning()) { upd(); toast(tx('t_morning', { d: S().day + 1 })); } }
+  function nextNight() { const s = S(); if (!s) return; if (G.dialogOpen) return toast(tx('t_dlg')); if (s.time < 0.25 || s.time >= 0.9375) { if (!toMorning()) return; } G.setTime(0.9375); upd(); toast(tx('t_night')); }
+  function nextMonth() { const s = S(); if (!s) return; const M = G.MONTH_DAYS || 4; let g = 0; do { if (!toMorning()) return; for (let i = 0; i < 20; i++) SIM.step(0.05); } while (s.day % M !== 0 && g++ < M + 1); upd(); toast(tx('t_month')); }
+
+  // ---------- Geschichte ----------
+  function skipCh1() {
+    const s = S(); if (!s || !window.STORY) return; const st = s.story || (s.story = { i: 0, done: {}, intro: {} });
+    if (s.flags.kapEnd || st.i >= STORY.quests.length) return toast(tx('t_skip1Done'));
+    for (const q of STORY.quests) { st.done[q.id] = 1; st.intro[q.id] = 1; s.goals[q.id] = 1; } st.i = STORY.quests.length; st.base = 0;
+    if (s.stage < 1) { s.stage = 1; s.rights = (s.rights || 0) + 1; }
+    s.flags.reno_rathaus = 1; s.flags.mieteOk = 1; s.flags.rosiWait = 0; s.festN = Math.max(1, s.festN || 0);
+    for (const b of s.b) if ((b.t === 'rathaus' || b.t === 'baeckerei') && b.closed) { b.closed = 0; try { window.VIEW && VIEW.changed('b', b); } catch (e) { /* egal */ } }
+    try { G.releaseRosie(); } catch (e) { /* egal */ }
+    close(); upd(); toast(tx('t_skip1')); try { STORY.chapterEnd(); } catch (e) { /* egal */ }
+  }
+  function wilmaNow() { try { const c = G.cine.get(); G.wilmaAt(c.x, c.y - 6, 90); close(); toast(tx('t_wilma')); } catch (e) { /* egal */ } }
+  function fundNow() {
+    if (!window.FUND) return; const open = FUND.LIST.filter(f => !FUND.has(f.id)); if (!open.length) return toast(tx('t_fundNone'));
+    const f = open[(Math.random() * open.length) | 0]; let c = null; try { c = G.cine.get(); } catch (e) { /* egal */ }
+    close(); FUND.reveal(f.id, c ? c.x : null, c ? c.y : null); toast(tx('t_fund'));
+  }
+
+  // ---------- Anzeige ----------
+  let fpsT = 0;
+  function fpsShow(on) {
+    clearInterval(fpsT); const el = document.getElementById('dv-fps'); if (el) el.remove(); if (on) rSet(K_FPS, '1'); else rDel(K_FPS); if (!on) return;
+    css(); const d = document.createElement('div'); d.id = 'dv-fps'; d.textContent = 'FPS –'; document.body.appendChild(d);
+    fpsT = setInterval(() => { const f = (window.GQ && GQ.fps) || (window.G && G.fps) || 0, p = S() ? S().people.length : 0, b = S() ? S().b.length : 0; d.textContent = 'FPS ' + f + ' · ' + p + ' P · ' + b + ' B' + (window.GQ && GQ.lvl ? ' · ' + GQ.lvl : ''); }, 500);
+  }
+  function gfx(k) { try { GRAFIK.set(k); } catch (e) { /* egal */ } toast(tx('t_gfx', { s: tx(k) })); open(); }
+
+  // ---------- Großstadt-Test (eigener Spielstand) ----------
+  function bigCity() {
+    if (!window.SIM || !window.G) return;
+    if (!testOn()) { const cur = rGet(SAVE); if (cur) rSet(BACKUP, cur); try { G.save(); const c2 = rGet(SAVE); if (c2) rSet(BACKUP, c2); } catch (e) { /* egal */ } rSet(K_TEST, '1'); }
+    TM = true; close(); toast(tx('t_cityBusy'));
+    setTimeout(() => { try { quietly(buildCity); } catch (e) { console.error(e); } setTimeout(zoomOut, 300); const s = S(); upd(); toast(tx('t_city', { b: s.b.length, p: s.people.length })); }, 60);
+  }
+  function buildCity() {
+    G.reset(true); let s = S();
+    s.ring = 2; s.gebiete = GEBIET.list().filter(a => !a.ring && !a.locked).map(a => a.id); s.stage = 1; s.rights = 30; s.gold = 5e6; s.ansehen = 400;
+    s.flags.mieteOk = 1; s.flags.reno_rathaus = 1; s.festN = 1; s.flags.dev_city = 1;
+    try { GEBIET.reset && GEBIET.reset(); } catch (e) { /* egal */ }
+    for (const o of SIM.objs) s.cut[o.n] = 1;                 // Bauland roden
+    G.boot(s, false); s = S();
+    const MW = SIM.MW, MH = SIM.MH, rows = [], cols = [];
+    for (let y = 4; y < MH - 1; y += 7) rows.push(y); for (let x = 3; x < MW - 1; x += 9) cols.push(x);
+    for (const y of rows) for (let x = 1; x < MW - 1; x++) SIM.paint(cols.includes(x) ? 'road_cross' : 'road_street', x, y, true);
+    for (const x of cols) for (let y = 1; y < MH - 1; y++) if (!rows.includes(y)) SIM.paint('road_street', x, y, true);
+    const B = G.BDEF, homes = ['siedlung', 'reihenhaus', 'huette', 'bungalow', 'siedlung', 'huette', 'studentenheim', 'seniorenheim'].filter(k => B[k]);
+    const other = Object.keys(B).filter(k => { const d = B[k]; return !d.paint && !d.paintObj && !d.decor && !d.cap && (d.tier || 0) <= 1 && k !== 'rathaus' && k !== 'bushalt'; });
+    const deco = Object.keys(B).filter(k => B[k].decor && !B[k].paint && !B[k].paintObj);
+    const [cx, cy] = [Math.round(MW / 2), Math.round(MH / 2)];
+    let placed = 0, hi = 0, oi = 0, fail = 0;
+    const spots = []; for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) spots.push([x, y]); spots.sort((a, b) => (Math.abs(a[0] - cx) + Math.abs(a[1] - cy)) - (Math.abs(b[0] - cx) + Math.abs(b[1] - cy)));
+    const tryPut = tp => { const d = B[tp]; if (!d || (SIM.reqLock && SIM.reqLock(tp))) return null; const r0 = SIM.rot; for (const [x, y] of spots) for (const r of [0, 1]) { SIM.setRot(r); if (SIM.canPlace(tp, x, y)) { s.gold += d.cost || 0; if (G.place(tp, x, y)) { SIM.setRot(r0); return true; } } } SIM.setRot(r0); return false; };
+    let guard = 0; while (placed < 150 && fail < 40 && guard++ < 600) {
+      const tp = placed % 5 < 2 ? homes[hi++ % homes.length] : placed % 5 === 4 && deco.length && placed % 10 === 4 ? deco[oi % deco.length] : other[oi++ % other.length];
+      const r = tryPut(tp); if (r) placed++; else if (r === false) fail++;
+    }
+    for (const b of s.b) { const d = B[b.t]; if (d && d.cap && d.lvs) { const mx = d.lvs.length; if (b.lv < mx) { b.lv = mx; } } }   // Wohnhäuser voll ausgebaut → viele Betten
+    try { G.boot(s, false); } catch (e) { /* egal */ } s = S();
+    let tries = 0; while (s.people.length < 300 && tries++ < 400) { const q = G.debug.newApplicant(true); if (!q) break; if (G.acceptQueue(q.id, true) !== 1) { G.rejectImmigrant(q.id, true); if (!G.freeUnits()) break; } else for (const m of q.members) delete m.bus; }
+    // Gebäude mit Bedingungen (Einwohnerzahl, Kinder …) jetzt nachholen
+    fail = 0; for (const tp of other) { if (placed >= 165 || fail > 30) break; if (s.b.some(b => b.t === tp)) continue; const r = tryPut(tp); if (r) placed++; else if (r === false) fail++; }
+    for (const b of s.b) if (b.closed && (b.t === 'rathaus' || b.t === 'baeckerei')) b.closed = 0;
+    try { G.debug.hire(); } catch (e) { /* egal */ }
+    s.gold = 250000; G.setTime(0.45); s.day = Math.max(s.day, 8);
+    try { G.save(); } catch (e) { /* egal */ }
+    try { G.boot(S(), false); } catch (e) { /* egal */ }
+  }
+  function zoomOut() { try { G.focus(SIM.MW * 8, SIM.MH * 8); G.zoom(-5); G.focus(SIM.MW * 8, SIM.MH * 8); } catch (e) { /* egal */ } }
+  function restoreNormal() {
+    rDel(K_TEST); if (!rGet(SAVE) && rGet(BACKUP)) rSet(SAVE, rGet(BACKUP));   // Test-Daten räumt der nächste Start weg (bis dahin speichert diese Sitzung weiter nur in den Test-Platz)
+    toast(tx('t_restore')); setTimeout(() => location.reload(), 300);
+  }
+
+  function devOff() { if (saved) unlockAll(false); fpsShow(false); rDel(K_ON); close(); toast(tx('t_off')); if (testOn()) return restoreNormal(); backToMenu(); }
+
+  // ---------- Entwickler-Menü ----------
+  let cityAsk = 0;
+  function open() {
+    const fpsOn = rGet(K_FPS) === '1', gq = window.GRAFIK ? GRAFIK.choice : 'auto', test = testOn();
+    const B = (id, label, cls) => '<button class="' + (cls || 'ghost') + '" data-a="' + id + '">' + esc(label) + '</button>';
+    const H = k => '<h4>' + esc(tx(k)) + '</h4>';
+    const html = '<h3>' + esc(tx('title')) + '</h3><div class="dv-l">'
+      + (test ? '<div class="dv-t">' + esc(tx('testNow')) + '</div>' : '')
+      + H('s_money') + '<div class="dv-g">' + B('g1', tx('gold', { n: fmt(1000) })) + B('g10', tx('gold', { n: fmt(10000) })) + B('g100', tx('gold', { n: fmt(100000) })) + B('fame', tx('fame')) + B('herz', tx('herz')) + '</div>'
+      + H('s_land') + '<div class="dv-g">' + B('areas', tx('areas')) + (saved ? B('allOff', tx('allBOff'), 'ghost on') : B('all', tx('allB'))) + '</div>'
+      + H('s_people') + '<div class="dv-g">' + B('p10', tx('pop', { n: 10 })) + B('p50', tx('pop', { n: 50 })) + '</div>'
+      + H('s_time') + '<div class="dv-g">' + B('sp1', tx('sp1')) + B('sp10', tx('sp10')) + B('sp30', tx('sp30')) + B('night', tx('night')) + B('morning', tx('morning')) + B('month', tx('month')) + '</div>'
+      + H('s_story') + '<div class="dv-g">' + B('skip1', tx('skip1')) + B('wilma', tx('wilma')) + B('fund', tx('fund')) + '</div>'
+      + H('s_view') + '<div class="dv-g">' + B('fps', tx('fps') + ': ' + tx(fpsOn ? 'on' : 'offW'), fpsOn ? 'ghost on' : 'ghost') + ['auto', 'low', 'mid', 'high', 'ultra'].map(k => B('q_' + k, tx('gfx') + ': ' + tx(k), gq === k ? 'ghost on' : 'ghost')).join('') + '</div>'
+      + H('s_city') + '<div class="dv-w">' + esc(tx('cityWarn')) + '</div><div class="dv-g">' + B('city', cityAsk ? tx('cityAsk') : tx('city'), cityAsk ? 'pri' : 'ghost') + (test || rGet(BACKUP) && test ? B('restore', tx('restore'), 'pri') : '') + '</div>'
+      + H('s_off') + '<div class="dv-g">' + B('off', tx('devOff')) + '</div>'
+      + '</div><div class="dv-r"><button class="pri" id="dv-x">' + esc(tx('close')) + '</button></div>';
+    const keep = document.querySelector('#dv-card .dv-l'), top = keep ? keep.scrollTop : 0;
+    const c = card('dv-card', html); c.querySelector('.dv-l').scrollTop = top;
+    c.querySelector('#dv-x').onclick = backToMenu;
+    const act = {
+      g1: () => addGold(1000), g10: () => addGold(10000), g100: () => addGold(100000), fame: addFame, herz: fullHerz,
+      areas: allAreas, all: () => { unlockAll(true); toast(tx('t_allB')); }, allOff: () => { unlockAll(false); toast(tx('t_allBOff')); },
+      p10: () => addPeople(10), p50: () => addPeople(50),
+      sp1: () => speed(1), sp10: () => speed(10), sp30: () => speed(30), night: nextNight, morning: nextMorning, month: nextMonth,
+      skip1: skipCh1, wilma: wilmaNow, fund: fundNow,
+      fps: () => { const on = rGet(K_FPS) !== '1'; fpsShow(on); toast(tx('t_fps', { s: tx(on ? 'on' : 'offW') })); },
+      city: () => { if (!cityAsk) { cityAsk = 1; setTimeout(() => { cityAsk = 0; }, 6000); return; } cityAsk = 0; bigCity(); },
+      restore: restoreNormal, off: devOff,
+    };
+    c.querySelectorAll('button[data-a]').forEach(el => {
+      const a = el.dataset.a; el.onclick = () => {
+        if (a.startsWith('q_')) return gfx(a.slice(2));
+        const f = act[a]; if (!f) return; try { f(); } catch (e) { console.error(e); }
+        if (document.getElementById('dv-card') && ['skip1', 'wilma', 'fund', 'city', 'restore', 'off'].indexOf(a) < 0 || a === 'city' && cityAsk) open();
+      };
+    });
+  }
+
+  // ---------- Haken im Spielmenü (ui.menu umhüllen) ----------
+  function menuHook() {
+    const snd = document.getElementById('snd'); if (!snd || document.getElementById('kdev')) return;
+    const b = document.createElement('button'); b.id = 'kdev'; b.className = 'ghost';
+    b.textContent = isOn() ? (testOn() ? tx('devTest') : tx('dev')) : tx('code');
+    b.onclick = () => { if (isOn()) open(); else codeDlg(); };
+    const after = document.getElementById('kgfx') || snd; after.insertAdjacentElement('afterend', b);
+  }
+  function wrap() {
+    const u = window.ui; if (!u || typeof u.menu !== 'function' || u.menu._dev) return !!(u && u.menu && u.menu._dev);
+    const om = u.menu; u.menu = function () { close(); const r = om.apply(this, arguments); try { menuHook(); } catch (e) { /* egal */ } return r; }; u.menu._dev = 1; return true;
+  }
+  if (!wrap()) { let n = 0; const iv = setInterval(() => { if (wrap() || ++n > 40) clearInterval(iv); }, 250); }
+
+  // ---------- Start: gemerkte Einstellungen, Test-Spielstand ----------
+  function init() {
+    if (!testOn() || !isOn()) { rDel(K_TEST); TM = false; rDel(TSAVE); rDel(TOLD); }
+    if (!isOn()) return;
+    if (rGet(K_ALL) === '1') unlockAll(true);
+    if (rGet(K_FPS) === '1') fpsShow(true);
+    if (testOn()) {
+      const raw = rGet(TSAVE);
+      if (raw && window.SIM && window.G && G.started) { try { const st = JSON.parse(raw); st.speed = 1; G.boot(st, false); } catch (e) { console.error(e); } }
+      setTimeout(() => toast(tx('t_test')), 2500);
+    }
+  }
+  init();
+  window.DEV = { open, codeDlg, close, menuHook, get on() { return isOn(); }, get test() { return testOn(); }, restoreNormal, addGold, addPeople, allAreas, unlockAll, bigCity, nextNight, nextMorning, nextMonth, skipCh1, wilmaNow, fundNow, fpsShow, speed };
+})();

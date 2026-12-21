@@ -2,7 +2,7 @@
 // Personen-Engine: js/people.js · Story-Daten: js/story.js · Darstellung: js/render.js (meldet sich über window.VIEW an).
 {
 'use strict';
-const T = 16, MW = 64, MH = 44,   // GEBIET: Karte größer (altes Tal 44×30 links oben, Rest = Nebel-Gebiete, js/gebiet.js)
+const T = 16, MW = 80, MH = 56,   // GEBIET: Karte größer (altes Tal 44×30 links oben, Rest = Nebel-Gebiete, js/gebiet.js)
   SAVE = 'fogwick_v1', SAVE_OLD = 'misthollow85_v1', TPD = 144;
 const SAVE_V = 2;                              // Versionsnummer des Speicherstands (migrate() hebt ältere Stände an)
 const ECO = 2.0;                               // Einnahmen-Faktor: etwa alle 1–2 Spieltage soll etwas Neues drin sein
@@ -245,7 +245,7 @@ function genMap() {
   }
   if (window.GEBIET) GEBIET.gen(objs, startTer, S.cut);   // GEBIET: Natur der neuen Gebiete
   if (S.ter && S.ter.length === MW * MH) for (let i = 0; i < MW * MH; i++) terrain[i] = S.ter.charCodeAt(i) - 48;
-  else if (S.ter && S.ter.length === 44 * 30) for (let y = 0; y < 30; y++) for (let x = 0; x < 44; x++) terrain[y * MW + x] = S.ter.charCodeAt(y * 44 + x) - 48;   // GEBIET: alter Spielstand (44×30)
+  else if (S.ter && (S.ter.length === 44 * 30 || S.ter.length === 64 * 44)) { const ow = S.ter.length === 1320 ? 44 : 64, oh = ow === 44 ? 30 : 44; for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) { const v = S.ter.charCodeAt(y * ow + x) - 48; if (x < 44 && y < 30 || v) terrain[y * MW + x] = v; } }   // GEBIET: alter Spielstand (44×30 oder 64×44); neue Straßen der größeren Karte bleiben. (44×30)
 }
 function saveTer() { let s = ''; for (let i = 0; i < MW * MH; i++) s += String.fromCharCode(48 + terrain[i]); S.ter = s; }
 function buildOcc() {
@@ -729,15 +729,19 @@ function carTick(dt) {
 const GRUEND = ['muehle', 'molkerei', 'metzgerei', 'spedition', 'supermarkt', 'schreinerei', 'werkstatt'];
 function gruendDay() {
   if (S.gruend && (!personById(S.gruend.pid) || S.day - S.gruend.day > 8)) { const it = (S.post || []).find(x => x.gruend && !x.done); if (it) { it.done = 1; it.read = 1; } S.gruend = null; }
-  if (S.gruend || (S.post || []).some(x => x.gruend && !x.done) || S.day - (S.gruendD || -9) < 4 || R() > 0.4) return;
+  if (S.gruend || (S.post || []).some(x => x.gruend && !x.done)) return;
+  { const iv = S.people.find(p => p.invest && !p.pacht && bOf(p.home) && BDEF[p.invest] && !S.b.some(b => b.t === p.invest)); if (iv) { const tp = iv.invest, d = BDEF[tp], h = bOf(iv.home); iv.invest = null;   // Investor: zahlt alles selbst
+    postAdd({ kind: 'antrag', gruend: tp, pid: iv.id, who: P().name(iv), wx: h.x, wy: h.y, share: d.cost, invest: 1, title: t('s_inv_title', { n: iv.first, b: nm(tp) }), lines: [t('s_inv_l1', { n: iv.first, b: nm(tp), g: d.cost }), t('s_inv_l2')] }); P().bubble(iv, 'idee', true); stat('investor'); return; } }
+  const fb = bankOn() ? bankR().found : 1;
+  if (S.day - (S.gruendD || -9) < 4 || R() > 0.4 * fb) return;
   const frei = GRUEND.filter(k => !reqLock(k) && !S.b.some(b => b.t === k) && BDEF[k].tier <= S.stage); if (!frei.length) return;
-  const c = S.people.filter(p => p.role === 'erwachsen' && !p.pacht && !p.main && p.age >= 22 && p.geld >= 60 && bOf(p.home)).sort((a, b) => (b.ziel === 'laden' ? 50 : 0) + b.geld + b.stats.fleiss * 8 - ((a.ziel === 'laden' ? 50 : 0) + a.geld + a.stats.fleiss * 8))[0]; if (!c) return;
-  const tp = frei.find(k => P().ARCH[c.arch].jobs.includes(k)) || pick(frei), d = BDEF[tp], h = bOf(c.home), share = Math.round(Math.min(c.geld * 0.8, d.cost * 0.5) / 10) * 10;
+  const c = S.people.filter(p => p.role === 'erwachsen' && !p.pacht && !p.main && p.age >= 22 && p.geld >= (bankOn() ? 35 : 60) && bOf(p.home)).sort((a, b) => (b.ziel === 'laden' ? 50 : 0) + b.geld + b.stats.fleiss * 8 - ((a.ziel === 'laden' ? 50 : 0) + a.geld + a.stats.fleiss * 8))[0]; if (!c) return;
+  const tp = frei.find(k => P().ARCH[c.arch].jobs.includes(k)) || pick(frei), d = BDEF[tp], h = bOf(c.home), share = Math.round(Math.min(c.geld * 0.8 + (bankOn() ? d.cost * 0.2 * bankR().found : 0), d.cost * 0.6) / 10) * 10;   // mit Bank: Kredit für Gründer
   S.gruendD = S.day; postAdd({ kind: 'antrag', gruend: tp, pid: c.id, who: P().name(c), wx: h.x, wy: h.y, share, title: t('s_gr_title', { b: nm(tp) }), lines: [t('s_gr_l1', { b: nm(tp) }), t('s_gr_l2', { g: share, r: d.cost - share })] }); P().bubble(c, 'idee', true); stat('gruendAntrag');
 }
 function gruendChoices(it) {
   const p = personById(it.pid); if (it.done || !p || !BDEF[it.gruend]) return null; const d = BDEF[it.gruend];
-  return [{ id: 'platz', label: t('s_gr_platz', { g: d.cost - it.share }), run: () => { if (S.gold < d.cost - it.share) { toast(t('s_no_geldX', { g: Math.ceil(d.cost - it.share - S.gold) })); return; } S.gruend = { t: it.gruend, pid: it.pid, wx: it.wx, wy: it.wy, share: it.share, day: S.day, post: it.id }; setTimeout(() => { try { window.ui && ui.tool(it.gruend); } catch (e) { /* egal */ } }, 80); } },
+  return [{ id: 'platz', label: it.share >= d.cost ? t('s_inv_platz') : t('s_gr_platz', { g: d.cost - it.share }), run: () => { if (S.gold < d.cost - it.share) { toast(t('s_no_geldX', { g: Math.ceil(d.cost - it.share - S.gold) })); return; } S.gruend = { t: it.gruend, pid: it.pid, wx: it.wx, wy: it.wy, share: it.share, day: S.day, post: it.id }; setTimeout(() => { try { window.ui && ui.tool(it.gruend); } catch (e) { /* egal */ } }, 80); } },
     { id: 'nein', label: t('s_ba_nein'), run: () => { it.done = 1; S.gruend = null; p.mood = clamp(p.mood - 1.5, -10, 10); P().mem(p, 'antragNein'); P().bubble(p, 'naja', true); toast(t('s_ba_no', { n: it.who })); } }];
 }
 function gruendDone(b, gr, p) {
@@ -790,26 +794,76 @@ function rentUnmutDay() {
       stat('mieteAuszug'); } }
 }
 // Tagesabschluss: Mieten (Grundsteuer), Betriebe (Stadtbetrieb-Ertrag oder Pacht), Unterhalt
+// ---------- Geldkreislauf Stufe 1 + Bank + Vorzeige-Firma (r31) ----------
+// Bewohner haben eigene Konten (p.geld): Lohn rein, Miete/Essen/Läden raus (people.js). Hier: Gemeindesteuer auf Löhne, Fleiß → Sparquote,
+// Wohlstandsklassen, Bank (Sparen, Kredite an Gründer, Stadtkredit, Zinssatz), Firma (Stadtbetrieb wächst zur Marke), Investoren.
+const LOHN_TAX = 0.08;
+const netRate = () => { const R = S.rateT; if (!R) return 0; return R.rent + R.biz + R.pacht + R.foer + R.sale + (R.firma || 0) + (R.lohn || 0) + (R.zins || 0) - R.up - (R.kredit || 0); };
+const wageOf = p => p.role === 'erwachsen' && p.job ? 7 + (p.inc || 0) * 3 : 0;
+const wealthOf = p => { const g = p.geld || 0; return g < 25 ? 'arm' : g < 160 ? 'normal' : g < 420 ? 'wohlhabend' : 'reich'; };
+const BANK_R = { niedrig: { loan: 0.05, dep: 0.0015, found: 1.35 }, mittel: { loan: 0.10, dep: 0.003, found: 1 }, hoch: { loan: 0.16, dep: 0.0045, found: 0.7 } };
+const bankOn = () => S.stage >= 1 || !!S.loan;
+const bankR = () => BANK_R[S.bankRate || 'mittel'];
+function personDay(p) {   // nach people.newDay: Steuer auf den Lohn, Fleiß spart dazu, Faule geben mehr aus
+  const w = wageOf(p); if (w) { p.geld -= w * LOHN_TAX; p.geld += ((p.stats && p.stats.fleiss || 5) - 5) * 0.45; }
+  if (bankOn() && p.geld > 0) p.geld += p.geld * bankR().dep * 0.5;   // Sparzinsen (klein)
+  p.wealth = wealthOf(p); }
+const loanLimit = () => Math.round(Math.max(1000, S.ansehen * 18 + S.people.length * 40) / 100) * 100;
+function takeLoan(g) { if (!bankOn()) return false; g = Math.round(+g || 0); const L = S.loan || { debt: 0 }; if (g <= 0 || L.debt + g * (1 + bankR().loan) > loanLimit() * 1.2) { toast(t('s_bk_limit')); return false; }
+  L.debt = (L.debt || 0) + g * (1 + bankR().loan); L.taken = (L.taken || 0) + g; S.loan = L; S.gold += g; led('s_l_kredit', g); sfx('geld'); stat('kredit'); emit('event', { type: 'loan', g }); return true; }
+function setBankRate(r) { if (BANK_R[r]) S.bankRate = r; return S.bankRate; }
+// Firma: ein Stadtbetrieb (Bäckerei, Molkerei, Hof) wächst über 3 Stufen zur Marke mit eigenem Namen
+const FIRMA = { baeckerei: { sup: ['muehle', 'hof'], kind: 'bake' }, molkerei: { sup: ['hof'], kind: 'milk' }, hof: { sup: ['landmaschinen'], kind: 'farm' } };
+const FIRMA_LV = [{ cost: 2500, inc: 120 }, { cost: 6000, inc: 300 }, { cost: 12000, inc: 620 }];   // Firmengewinn pro Tag (vor Umständen)
+function firmaMult(b) { const F = b.firma; if (!F) return 0; const d = DB(b); let m = 1;
+  if (FIRMA[b.t] && !S.b.some(x => FIRMA[b.t].sup.includes(x.t) && !x.closed)) m *= 0.8;   // ohne Zulieferer weniger
+  if ((b.staff || 0) < (d.jobs || 1)) m *= 0.6;                                             // ohne Personal läuft wenig
+  if (F.werbung) m *= 1.15;
+  if (S.b.some(x => x !== b && x.t === b.t && x.betrieb === 'pacht')) m *= 0.85;           // Konkurrenz im Ort
+  if (F.flaute && S.day < F.flaute) m *= 0.6;                                                 // schlechter Monat
+  return m; }
+function firmaUp(b, name) { const F = b.firma, lv = F ? F.lv : 0, L = FIRMA_LV[lv]; if (!L || !FIRMA[b.t] || b.betrieb !== 'stadt') return false;
+  if (S.gold < L.cost) { toast(t('s_no_geldX', { g: Math.ceil(L.cost - S.gold) })); return false; }
+  S.gold -= L.cost; led('s_l_bau', -L.cost); b.firma = { name: (name || (F && F.name) || t('s_fi_name_' + FIRMA[b.t].kind)).slice(0, 28), lv: lv + 1, werbung: F ? F.werbung : 0, flaute: F ? F.flaute : 0 };
+  sfx('aufwerten'); fame(4, 'firma'); stat('firma'); emit('event', { type: 'firma', b }); toast(t('s_fi_done', { n: b.firma.name, l: b.firma.lv })); return true; }
+function firmaMonth() { for (const b of S.b) if (b.firma && R() < 0.22) { b.firma.flaute = S.day + 2; postAdd && postAdd({ kind: 'info', title: t('s_fi_flaute_t', { n: b.firma.name }), lines: [t('s_fi_flaute')] }); } }
+// Straße entfernen: welche Gebäude verlieren dadurch ihren Anschluss?
+function roadLoss(tiles) { const old = tiles.map(([x, y]) => terrain[y * MW + x]); const G0 = BDEF.road_remove.terr != null ? BDEF.road_remove.terr : TER.GRASS;
+  for (const [x, y] of tiles) if (terrain[y * MW + x] === TER.STREET || terrain[y * MW + x] === TER.CROSS || terrain[y * MW + x] === TER.DIRT) terrain[y * MW + x] = G0;
+  const lost = S.b.filter(b => { const d = DB(b); if (!needRoad(d) || b.closed && b.t !== 'rathaus') return false; const [dx, dy] = doorOf(b); return !atRoad(dx, dy); });
+  tiles.forEach(([x, y], i) => { terrain[y * MW + x] = old[i]; });
+  const before = new Set(S.b.filter(b => { const d = DB(b); if (!needRoad(d)) return false; const [dx, dy] = doorOf(b); return atRoad(dx, dy); }).map(b => b.id));
+  return lost.filter(b => before.has(b.id)); }
+function fixRoad(b) { b.moving = 1; buildOcc(); rotG = b.r ? 1 : 0; const pl = roadPlan(b.t, b.x, b.y); delete b.moving; buildOcc(); return pl ? buildRoad(pl) : false; }
+function investDay() {   // Investor kommt mit eigenem Kapital: er zahlt den ganzen Bau, der Spieler wählt nur den Platz
+  if (S.gruend || (S.post || []).some(x => x.gruend && !x.done) || S.people.length < 12 || S.day - (S.investD || -9) < 5) return;
+  if (R() > 0.08 + Math.min(0.25, S.ansehen / 1200)) return;
+  const frei = ['cafe', 'wirtshaus', 'imbiss', 'eisdiele', 'kino', 'bowling', 'metzgerei', 'videothek'].filter(k => BDEF[k] && !reqLock(k) && BDEF[k].tier <= S.stage && !S.b.some(b => b.t === k)); if (!frei.length) return;
+  S.investD = S.day; const tp = pick(frei); newApplicant('invest:' + tp); }
 function bookDay(f) {   // f = Anteil des Tages: gebucht wird laufend (etwa jede Sekunde bei 1×), Geld fließt sekündlich
-  f = f || 1; let rent = 0, biz = 0, pacht = 0, up = 0, roads = 0;
+  f = f || 1; let rent = 0, biz = 0, pacht = 0, up = 0, roads = 0, firma = 0, lohn = 0, zins = 0, kredit = 0;
   for (const b of S.b) {
     const d = DB(b);
     if (d.miete) rent += rentHouse(b) * clamp(landValue(b.x, b.y) / 70, 0.6, 1.5) * taxG();
     if (d.gewinn && !b.closed && b.betrieb !== 'leer') {
       const L = leistung(b); b.leistung = L;
       if (b.betrieb === 'pacht') { const g = d.gewinn * 0.55 / MONTH_DAYS * taxW(); pacht += g; b.earned += g; }
-      else { const base = d.exp ? (d.werbe ? 0.5 : 0.4) : 1; const g = d.gewinn / MONTH_DAYS * base * L * (b.brach ? 0 : 1) * (b.absatz != null ? b.absatz : 1) * taxW(); biz += g; b.earned += g; if (d.lease) up += d.gewinn * 0.12 / MONTH_DAYS; }
+      else { const base = d.exp ? (d.werbe ? 0.5 : 0.4) : 1; const g = d.gewinn / MONTH_DAYS * base * L * (b.brach ? 0 : 1) * (b.absatz != null ? b.absatz : 1) * taxW(); biz += g; b.earned += g; if (d.lease) up += d.gewinn * 0.12 / MONTH_DAYS;
+        if (b.firma) { const fx = FIRMA_LV[b.firma.lv - 1].inc * firmaMult(b); firma += fx; b.earned += fx * f; if (b.firma.werbung) up += 6 * b.firma.lv; } }
     }
     if (d.up && !b.closed) up += d.up / MONTH_DAYS;
   }
   for (let i = 0; i < MW * MH; i++) if (terrain[i] === TER.STREET || terrain[i] === TER.CROSS) roads++;
   up += roads * 0.12;
-  rent *= ECO * f; biz *= ECO * f; pacht *= ECO * f; up *= f;
+  rent *= ECO * f; biz *= ECO * f; pacht *= ECO * f; up *= f; firma *= ECO * f;
+  for (const p of S.people) lohn += wageOf(p) * LOHN_TAX; lohn *= f;   // Gemeindesteuer auf Löhne
+  if (bankOn()) { let dep = 0; for (const p of S.people) if (p.geld > 0) dep += p.geld; zins = dep * bankR().dep * f; }   // Bank: Gewinn aus Spareinlagen
+  if (S.loan && S.loan.debt > 0) { kredit = Math.min(S.loan.debt, Math.max(30, S.loan.debt * 0.1) * f); S.loan.debt -= kredit; if (S.loan.debt < 0.5) S.loan = null; }   // Kreditrate läuft sekündlich ab
   const foer = S.ansehen * (S.stage === 0 ? 2.4 : 1.5) / MONTH_DAYS * f;   // Landesförderung fließt laufend statt als Monats-Schub
   const sale = S.saleAcc || 0; S.saleAcc = 0;
-  S.gold += rent + biz + pacht + foer - up; led('s_l_foerder', foer);
-  { const R = S.rateT || (S.rateT = { rent: 0, biz: 0, pacht: 0, foer: 0, sale: 0, up: 0 }), k = Math.min(1, f * 40), v = { rent, biz, pacht, foer, sale, up };   // geglättete Raten pro Spieltag
-    for (const x in v) R[x] = R[x] + (v[x] / f - R[x]) * k; } const DB2 = S.dayBk || (S.dayBk = { rent: 0, biz: 0, up: 0 }); DB2.rent += rent; DB2.biz += biz + pacht + foer; DB2.up += up; led('s_l_grund', rent); led('s_l_betrieb', biz); if (pacht) led('s_l_pacht', pacht); led('s_l_unterhalt', -up);
+  S.gold += rent + biz + pacht + foer + firma + lohn + zins - up - kredit; led('s_l_foerder', foer); if (lohn) led('s_l_lohnst', lohn); if (zins) led('s_l_zins', zins); if (firma) led('s_l_firma', firma); if (kredit) led('s_l_rate', -kredit);
+  { const R = S.rateT || (S.rateT = { rent: 0, biz: 0, pacht: 0, foer: 0, sale: 0, up: 0 }), k = Math.min(1, f * 40), v = { rent, biz, pacht, foer, sale, up, firma, lohn, zins, kredit }; for (const x in v) if (R[x] == null) R[x] = 0;   // geglättete Raten pro Spieltag
+    for (const x in v) R[x] = R[x] + (v[x] / f - R[x]) * k; } const DB2 = S.dayBk || (S.dayBk = { rent: 0, biz: 0, up: 0 }); DB2.rent += rent; DB2.biz += biz + pacht + foer + firma + lohn + zins; DB2.up += up + kredit; led('s_l_grund', rent); led('s_l_betrieb', biz); if (pacht) led('s_l_pacht', pacht); led('s_l_unterhalt', -up);
   return { rent, biz: biz + pacht, up };
 }
 function endMonth(early) {   // early = Zwischenbilanz in Kapitel 1 (ohne Landesförderung)
@@ -898,7 +952,9 @@ function newApplicant(force) {
   const a = members[0], arch = Pm.ARCH[a.arch]; let wish;
   // Steht ein Laden leer, kommen eher passende Unternehmer (mit Erspartem und dem Ziel „eigener Laden“)
   const leer = (S.sucht || []).filter(x => !S.queue.some(q => q.lease === x));
-  if (force === 'laden' || (leer.length && a.role === 'erwachsen' && R() < 0.65)) { const tp = leer[0] || 'kiosk'; a.ziel = 'laden'; a.wantLease = tp; a.geld = Math.max(a.geld, BDEF[tp].cost * 0.04 + 60 + R() * 80); a.stats.fleiss = Math.max(a.stats.fleiss, 6); wish = 'laden'; }
+  const inv = typeof force === 'string' && force.indexOf('invest:') === 0 ? force.slice(7) : null;
+  if (inv && BDEF[inv]) { a.role = a.role === 'rentner' ? a.role : 'erwachsen'; a.invest = inv; a.ziel = 'laden'; a.geld = Math.max(a.geld, BDEF[inv].cost + 250); a.stats.fleiss = Math.max(a.stats.fleiss, 6); wish = 'laeden'; }
+  else if (force === 'laden' || (leer.length && a.role === 'erwachsen' && R() < 0.65)) { const tp = leer[0] || 'kiosk'; a.ziel = 'laden'; a.wantLease = tp; a.geld = Math.max(a.geld, BDEF[tp].cost * 0.04 + 60 + R() * 80); a.stats.fleiss = Math.max(a.stats.fleiss, 6); wish = 'laden'; }
   else wish = arch.land ? 'land' : a.role === 'rentner' ? pick(['ruhe', 'laeden', 'park']) : members.length > 2 ? pick(['park', 'ruhe', 'laeden']) : a.inc >= 4 ? pick(['ruhe', 'park']) : pick(['job', 'guenstig', 'laeden']);
   const q = { id: S.nextId++, members, wish, lease: a.wantLease || null, since: S.day, wait: 3 + (R() * 2 | 0) };
   const vis = S.queue.length < QVIS;
@@ -1144,8 +1200,8 @@ function newDay() {
   let ap = 0; for (const b of S.b) ap += DB(b).appeal || 0;
   fame(Math.min(3, ap * 0.04) + (S.herz > 60 ? 2 : S.herz > 50 ? 1 : S.herz < 30 ? -1 : 0) + (S.tax.gewerbe < 12 ? 0.5 : 0) - (S.tax.grund > 18 ? 1 : 0));
   if (S.festGlow > 0) S.festGlow--;
-  moveDay(); rentUnmutDay(); queueDay(); wishDay(); antragDay(); gruendDay(); carDay(); gardenDay(); bildungDay();
-  if (S.day % MONTH_DAYS === 0) endMonth();
+  moveDay(); rentUnmutDay(); queueDay(); wishDay(); antragDay(); gruendDay(); investDay(); carDay(); gardenDay(); bildungDay();
+  if (S.day % MONTH_DAYS === 0) { endMonth(); firmaMonth(); }
   S.rumors = S.rumors.filter(r => S.tick - r.born < 7 * TPD);
   const pr = S.people.filter(p => p.stress > 60 && !p.warned); if (pr.length && window.STORY) { const p = pr[0]; p.warned = S.day; STORY.onPressure(p); }
   for (const p of S.people) if (p.warned && p.stress < 40) p.warned = 0;
@@ -1192,7 +1248,7 @@ function step(dt) {
   if (dlgOpen) { updParts(dt); return; }
   const prev = S.time; S.time += dt / DAY_SEC; S.fresh = 0;
   { const dd = S.time - prev; if (dd > 0 && dd < 0.5) { S.bkAcc = (S.bkAcc || 0) + dd; if (S.bkAcc >= 1 / 600) { bookDay(S.bkAcc); S.bkAcc = 0; } } }   // Einkommen sekündlich (alle 0,5 s bei 1×)
-  if (dayQ.length) { for (let k = 0; k < 8 && dayQ.length; k++) { const p = dayQ.shift(); if (S.people.includes(p)) P().newDay(p, dayN); } }
+  if (dayQ.length) { for (let k = 0; k < 8 && dayQ.length; k++) { const p = dayQ.shift(); if (S.people.includes(p)) { P().newDay(p, dayN); personDay(p); } } }
   if (prev < 0.25 && S.time >= 0.25) newDay();
   if (S.time >= 1) S.time -= 1;
   const tk = Math.floor(S.time * TPD); let guard = 0;
@@ -1274,7 +1330,7 @@ function person(id) {
     zielProgress: zielPct(p), wishes: ownWishes(p, q), typ: t('s_arch_' + archOf(p)), dislikes: dislikesOf(p).map(k => ({ id: k, name: t('s_dl_' + k) })), satis: satisOf(p),
     housing: h ? { sit: wohnSit(p).id, sitText: t('s_ws_' + wohnSit(p).id), sitWhy: t(wohnSit(p).why), unit: DB(h).units ? (p.unit || 0) + 1 : 0, units: DB(h).units || 0, name: bn(h), wert: +wohnwert(h).toFixed(1), fx: effectsAt(h.x, h.y), miete: Math.round(rentOf(p)), mieteM: Math.round(rentDay(h, S.people.filter(o => o.home === h.id && (o.unit || 0) === (p.unit || 0)).length) * MONTH_DAYS), mit: S.people.filter(o => o.home === h.id && (o.unit || 0) === (p.unit || 0) && o.id !== p.id).map(o => ({ id: o.id, first: o.first })), land: landValue(h.x, h.y) } : null,
     family: S.people.filter(o => o.id !== p.id && o.last === p.last && o.home === p.home).map(o => ({ id: o.id, name: P().name(o), first: o.first, look: P().lookNow(o), age: o.age })), known: lvl >= 1 || p.mem.length > 3, schichtText: p.job ? (safe2(() => shiftText(p)) || '') : '',
-    konto: Math.round(p.geld), ziel: p.ziel, zielText: t('s_ziel_' + p.ziel) + (p.zielOk ? ' ✓' : ''), leistung: p.job ? Math.round(perf(p) * 100) : null, lieblingsort: fv ? (fv === 'see' ? t('s_see') : nm(fv)) : '',
+    konto: Math.round(p.geld), wealth: t('s_wl_' + wealthOf(p)), ziel: p.ziel, zielText: t('s_ziel_' + p.ziel) + (p.zielOk ? ' ✓' : ''), leistung: p.job ? Math.round(perf(p) * 100) : null, lieblingsort: fv ? (fv === 'see' ? t('s_see') : nm(fv)) : '',
     traits: p.traits.map(k => ({ id: k, name: t('s_tr_' + k), known: lvl >= 1 || p.mem.length > 3 })), interests: p.interests.map(k => ({ id: k, name: t('s_i_' + k) })), group: p.group ? t('s_grp_' + p.group) : '',
     friends: rel.filter(x => x[1] > 25).slice(0, 4).map(mk), foes: rel.filter(x => x[1] < -15).slice(-3).reverse().map(mk), crush: p.crush ? (personById(p.crush) || {}).first || null : null,
     memories: p.mem.slice(-12).reverse().map(m => { m.fix = 1; return memText(m); }),   /* gezeigte Einträge sind ab jetzt unveränderlich */
@@ -1320,6 +1376,10 @@ function buildingInfo(b) {
   if (BDEF[b.t].lvs) { const n = nextLv(b), max = BDEF[b.t].lvs.length; o.lv = b.lv || 1; o.lvMax = max; o.name = bn(b) + ' · ' + t('s_up_stufe2', { n: o.lv, m: max });
     if (n && !b.closed) { const who = upOwner(b), nx = t('s_b_' + b.t + '_' + (o.lv + 1)); if (who === 'stadt') { o.actions.push({ id: 'up', cost: upC(n), label: t('s_up_btn', { b: nx, g: upC(n) }), fn: () => upgrade(b) }); if (n.jobs > (d.jobs || 0)) { const frei = S.people.filter(p => p.role === 'erwachsen' && !p.job).length, fehlt = n.jobs - st.length; if (fehlt > frei) o.lines.push(t('s_up_personal', { n: n.jobs, f: frei })); } } else o.lines.push(t(b.antrag ? 's_up_antragDa' : who === 'paechter' ? 's_up_selbstP' : 's_up_selbst', { b: nx })); } }
   if (b.garden && b.garden.length) o.lines.push(t('s_ga_line', { l: b.garden.map(k => t('s_ga_' + k)).join(', ') }));
+  if (FIRMA[b.t] && !b.closed && b.betrieb === 'stadt' && (!BDEF[b.t].lvs || !nextLv(b) || b.firma)) { const F = b.firma, L = FIRMA_LV[F ? F.lv : 0];
+    if (F) o.lines.unshift(t('s_fi_line', { n: F.name, l: F.lv, m: firmaMult(b).toFixed(1) }));
+    if (L) o.actions.push({ id: 'firma', cost: L.cost, label: t(F ? 's_fi_up' : 's_fi_new', { g: L.cost, l: (F ? F.lv : 0) + 1 }), fn: () => window.ui && ui.firmaDlg ? ui.firmaDlg(b) : firmaUp(b) });
+    if (F) o.actions.push({ id: 'werbung', label: t(F.werbung ? 's_fi_wb_off' : 's_fi_wb_on', { g: 6 * F.lv }), fn: () => { F.werbung = F.werbung ? 0 : 1; } }); }
   if (!d.paint && !d.paintObj && !b.closed) { const mc = moveCost(b); o.actions.push({ id: 'move', cost: mc, label: t('s_mv_btn') + (mc ? ' (' + mc + '\u00a0G)' : ''), fn: () => window.ui && ui.moveB && ui.moveB(b) }); }
   if (b.closed) o.actions.push({ id: 'reno', cost: o.reno || 0, label: o.reno ? t('s_btnReno', { g: o.reno }) : t('s_btnRenoFree'), fn: () => renovate(b) });
   if (d.lease && !b.closed) { if (b.betrieb !== 'stadt') o.actions.push({ id: 'stadt', label: t('s_btnStadt'), fn: () => setBetrieb(b, 'stadt') }); if (b.betrieb === 'stadt') o.actions.push({ id: 'pacht', label: t('s_btnPacht'), fn: () => setBetrieb(b, 'pacht') }); }
@@ -1389,7 +1449,7 @@ const SIMAPI = window.SIM = {
   get S() { return S; }, get terrain() { return terrain; }, get objs() { return objs; }, get occ() { return occ; }, get occVer() { return occVer; },
   get heroes() { return []; }, get shots() { return []; }, get parts() { return parts; }, get clockT() { return clockT; }, get bubbles() { return bubbles; }, get wilma() { return wilma; }, get followId() { return followId; },
   get fogK() { return clamp(1.45 - S.herz / 100 * 1.25, 0.2, 1.4); }, set side(v) { SIDE = v; pathCache.clear(); },
-  unlocked, ter, isRoad, canPlace, canPaint, paint, lageInfo, lageMap, lageSources, lageOf, AUS, AUK, AURA, GW, GRP, homeGroup, grpFeel, auPhrase, doorOf, DB, PD, get rot() { return rotG; }, setRot(r) { rotG = r ? 1 : 0; return rotG; }, bestRot, rotOf, bOf, addP, sfx, dayLight, step, save, whyNot, clampGhost, cineTick, ghostWish, unitMask, upgrade, upgradePlan, relocEnd() { moveCancel(); }, get relocating() { return movingB() ? 1 : 0; }, moveStart, moveCancel, moveTo, moveCost, get movingB() { return movingB(); }, DB, bn, nextLv, schoolFor, gruendChoices, get vans() { return vans; }, get bus() { return bus; }, dayRate() { const R = S.rateT; if (!R) return 0; return Math.round(R.rent + R.biz + R.pacht + R.foer + R.sale - R.up); }, rateT() { return S.rateT || { rent: 0, biz: 0, pacht: 0, foer: 0, sale: 0, up: 0 }; }, secRate() { const R = S.rateT; if (!R) return 0; return (R.rent + R.biz + R.pacht + R.foer + R.sale - R.up) * Math.max(1, S.speed || 1) / DAY_SEC; }, roadPlan, buildRoad, endMonth, get cars() { return carList; }, tpSign, litLevel, antragChoices, levelUp, coverOf, coverCount, reqLock, wohnSit, nm, isOpen, shiftOf, workDay, personById, bubble, seeSpot, standSpot, pathFor, findPath, sell, joinEvent, busStop, moodBase, note, season, calendar, followPos, emit, rentOf, perf, groupsOf,
+  unlocked, ter, isRoad, canPlace, canPaint, paint, lageInfo, lageMap, lageSources, lageOf, AUS, AUK, AURA, GW, GRP, homeGroup, grpFeel, auPhrase, doorOf, DB, PD, get rot() { return rotG; }, setRot(r) { rotG = r ? 1 : 0; return rotG; }, bestRot, rotOf, bOf, addP, sfx, dayLight, step, save, whyNot, clampGhost, cineTick, ghostWish, unitMask, upgrade, upgradePlan, relocEnd() { moveCancel(); }, get relocating() { return movingB() ? 1 : 0; }, moveStart, moveCancel, moveTo, moveCost, get movingB() { return movingB(); }, DB, bn, nextLv, schoolFor, gruendChoices, get vans() { return vans; }, get bus() { return bus; }, dayRate() { return Math.round(netRate()); }, rateT() { return Object.assign({ rent: 0, biz: 0, pacht: 0, foer: 0, sale: 0, up: 0, firma: 0, lohn: 0, zins: 0, kredit: 0 }, S.rateT || {}); }, secRate() { return netRate() * Math.max(1, S.speed || 1) / DAY_SEC; }, wealthOf, takeLoan, setBankRate, get bankRate() { return S.bankRate || 'mittel'; }, get loan() { return S.loan || null; }, loanLimit, bankOn, BANK_R, firmaUp, firmaMult, FIRMA, FIRMA_LV, roadLoss, fixRoad, LOHN_TAX, roadPlan, buildRoad, endMonth, get cars() { return carList; }, tpSign, litLevel, antragChoices, levelUp, coverOf, coverCount, reqLock, wohnSit, nm, isOpen, shiftOf, workDay, personById, bubble, seeSpot, standSpot, pathFor, findPath, sell, joinEvent, busStop, moodBase, note, season, calendar, followPos, emit, rentOf, perf, groupsOf,
   audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { } },
 };
 window.G = {
@@ -1406,7 +1466,7 @@ window.G = {
   setRain(on) { if (on) { S.rainT = 40; S.wet = Math.max(S.wet, 0.6); } else { S.rainT = 0; S.wet = 0; } },
   setTime(x) { S.time = x; S.tickOfDay = Math.floor(x * TPD); },
   set dialogOpen(v) { dlgOpen = v ? 1 : 0; }, get dialogOpen() { return !!dlgOpen; },
-  debug: { carDay, gruendDay, ketteDay, antragDay, gardenDay, newDay, newApplicant, accident, hire, ecoDay, endMonth, stat, fame, spawnWilma, leaseDay, moveDay, perf },
+  debug: { investDay, firmaMonth, carDay, gruendDay, ketteDay, antragDay, gardenDay, newDay, newApplicant, accident, hire, ecoDay, endMonth, stat, fame, spawnWilma, leaseDay, moveDay, perf },
   _tick(real) { saveT += real; if (saveT > 60) { saveT = 0; saveSoon(); } },
 };
 G.start = () => {

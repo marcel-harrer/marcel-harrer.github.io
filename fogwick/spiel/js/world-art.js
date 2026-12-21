@@ -43,6 +43,7 @@ function Model(fw, fh, top) {
   this.o = { c: null, sp: 0, sh: 8, e: null, dn: null, skip: false, wet: 0, bias: 0, noH: false };
 }
 const MP = Model.prototype;
+const TRIM = lin('#e6dcc2'), GUT = lin('#c4cace'), GUT2 = lin('#8e989e');   // Windbrett am Giebel, Dachrinne
 MP.reset = function () { const o = this.o; o.sp = 0.05; o.sh = 8; o.e = null; o.dn = null; o.skip = false; o.wet = 0; o.bias = 0; o.noH = false; return o; };
 MP.put = function (X, Y, Z, nx, ny, nz) {
   const o = this.o; if (o.skip) return; X += this.tx; Y += this.ty;
@@ -79,11 +80,12 @@ MP.roofX = function (x0, y0, x1, y1, zb, rise, ov, mat, gable) {
     const k = Math.abs(Y - ym) / hw, Z = zb + rise * (1 - k), front = Y >= ym;
     for (let X = x0 - ov; X <= x1 + ov + 1e-6; X += 0.5) { const o = this.reset(); mat(o, Math.abs(Y - ym) * L, X - x0 + ov, X, Y, Z, front ? 'f' : 'b'); o.bias = 0.3; if (Y < y0 || Y > y1 || X < x0 || X > x1) o.noH = true; this.put(X, Y, Z, 0, front ? s : -s, 1); }
     // Ortgang (Kante an der +X-Seite)
-    for (let t = 0; t <= 1.5; t += 0.5) { const o = this.reset(); mat(o, 0, 0, x1 + ov, Y, Z - t, 'e'); o.c = mulc(o.c, 0.55); o.bias = 0.3; o.noH = true; this.put(x1 + ov, Y, Z - t, 1, 0, 0.2); }
+    for (let t = 0; t <= 1.5; t += 0.5) { const o = this.reset(); mat(o, 0, 0, x1 + ov, Y, Z - t, 'e'); o.c = t < 0.9 ? mulc(o.c, 0.55) : TRIM; o.bias = 0.3; o.noH = true; this.put(x1 + ov, Y, Z - t, 1, 0, 0.2); }
   }
-  // Traufkante vorne
+  // Traufkante vorne mit Dachrinne
   const ze = zb - rise * ov / hw;
-  for (let X = x0 - ov; X <= x1 + ov; X += 0.5) for (let t = 0; t <= 1.5; t += 0.5) { const o = this.reset(); mat(o, 0, 0, X, y1 + ov, ze - t, 'e'); o.c = mulc(o.c, 0.5); o.bias = 0.3; o.noH = true; this.put(X, y1 + ov, ze - t, 0, 1, 0.2); }
+  for (let X = x0 - ov; X <= x1 + ov; X += 0.5) for (let t = 0; t <= 1.5; t += 0.5) { const o = this.reset(); mat(o, 0, 0, X, y1 + ov, ze - t, 'e'); if (t < 0.9) o.c = mulc(o.c, 0.5); else { o.c = t > 1.2 ? GUT2 : GUT; o.sp = 0.4; o.sh = 24; } o.bias = 0.3; o.noH = true; this.put(X, y1 + ov, ze - t, 0, 1, 0.2); }
+  for (let X = x0 - ov; X <= x1 + ov; X += 0.5) for (const dy of [0, 0.5]) { const o = this.reset(); mat(o, 0.9, X - x0 + ov, X, ym, zb + rise, 'f'); o.c = mulc(o.c, dy ? 1.22 : 1.38); o.bias = 0.5; o.noH = true; this.put(X, ym + dy, zb + rise + 0.4, 0, 0.3, 1); }
 };
 // Satteldach, First entlang Y (Giebel zeigt nach +Y, Dachfläche nach +X)
 MP.roofY = function (x0, y0, x1, y1, zb, rise, ov, mat, gable) {
@@ -92,10 +94,11 @@ MP.roofY = function (x0, y0, x1, y1, zb, rise, ov, mat, gable) {
   for (let X = x0 - ov; X <= x1 + ov + 1e-6; X += 0.5) {
     const k = Math.abs(X - xm) / hw, Z = zb + rise * (1 - k), front = X >= xm;
     for (let Y = y0 - ov; Y <= y1 + ov + 1e-6; Y += 0.5) { const o = this.reset(); mat(o, Math.abs(X - xm) * L, Y - y0 + ov, X, Y, Z, front ? 'f' : 'b'); o.bias = 0.3; if (Y < y0 || Y > y1 || X < x0 || X > x1) o.noH = true; this.put(X, Y, Z, front ? s : -s, 0, 1); }
-    for (let t = 0; t <= 1.5; t += 0.5) { const o = this.reset(); mat(o, 0, 0, X, y1 + ov, Z - t, 'e'); o.c = mulc(o.c, 0.55); o.bias = 0.3; o.noH = true; this.put(X, y1 + ov, Z - t, 0, 1, 0.2); }
+    for (let t = 0; t <= 1.5; t += 0.5) { const o = this.reset(); mat(o, 0, 0, X, y1 + ov, Z - t, 'e'); o.c = t < 0.9 ? mulc(o.c, 0.55) : TRIM; o.bias = 0.3; o.noH = true; this.put(X, y1 + ov, Z - t, 0, 1, 0.2); }
   }
   const ze = zb - rise * ov / hw;
-  for (let Y = y0 - ov; Y <= y1 + ov; Y += 0.5) for (let t = 0; t <= 1.5; t += 0.5) { const o = this.reset(); mat(o, 0, 0, x1 + ov, Y, ze - t, 'e'); o.c = mulc(o.c, 0.5); o.bias = 0.3; o.noH = true; this.put(x1 + ov, Y, ze - t, 1, 0, 0.2); }
+  for (let Y = y0 - ov; Y <= y1 + ov; Y += 0.5) for (let t = 0; t <= 1.5; t += 0.5) { const o = this.reset(); mat(o, 0, 0, x1 + ov, Y, ze - t, 'e'); if (t < 0.9) o.c = mulc(o.c, 0.5); else { o.c = t > 1.2 ? GUT2 : GUT; o.sp = 0.4; o.sh = 24; } o.bias = 0.3; o.noH = true; this.put(x1 + ov, Y, ze - t, 1, 0, 0.2); }
+  for (let Y = y0 - ov; Y <= y1 + ov; Y += 0.5) for (const dx of [0, 0.5]) { const o = this.reset(); mat(o, 0.9, Y - y0 + ov, xm, Y, zb + rise, 'f'); o.c = mulc(o.c, dx ? 1.22 : 1.38); o.bias = 0.5; o.noH = true; this.put(xm + dx, Y, zb + rise + 0.4, 0.3, 0, 1); }
 };
 // Ellipsoid (optional mit Verformung disp(theta, phi) -> Faktor)
 MP.ell = function (cx, cy, cz, rx, ry, rz, mat, disp, cutZ) {
@@ -141,8 +144,41 @@ MP.finish = function () {
     const s = (y + y0) * W + x + x0, d = y * w + x; S.dep[d] = this.dep[s]; S.sp[d] = this.sp[s]; S.sh[d] = this.sh[s]; S.wet[d] = this.wet[s];
     for (let c = 0; c < 3; c++) { S.alb[d * 3 + c] = this.alb[s * 3 + c]; S.nrm[d * 3 + c] = this.nrm[s * 3 + c]; S.emi[d * 3 + c] = this.emi[s * 3 + c]; }
   }
+  polish(S);
   return S;
 };
+// Feinschliff im fertigen Bild (kostet keine Punkte): Schatten unter Dachüberständen/Markisen/Simsen, Bodenkontakt, Licht-Kanten an Firsten,
+// Dachrändern und Hausecken, sattere Schattenseite. Arbeitet nur auf der Grundfarbe; Normalen, Tiefe und Leuchten (Fenster) bleiben unberührt.
+function polish(S) {
+  const w = S.w, h = S.h, dep = S.dep, nrm = S.nrm, alb = S.alb, emi = S.emi, n = w * h, f = new Float32Array(n).fill(1), lt = new Float32Array(n);
+  const has = k => dep[k] > -1e8;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = y * w + x; if (!has(k)) continue; const k3 = k * 3, nx = nrm[k3], ny = nrm[k3 + 1], nz = nrm[k3 + 2], d = dep[k], wall = nz < 0.35, lit = emi[k3] + emi[k3 + 1] + emi[k3 + 2] > 0.02;
+    const Z = d - (d + (y - S.ay)) / 1.5;
+    let m = 1, a = 0;
+    if (wall) {
+      // Schatten von oben: etwas ragt weiter oben deutlich nach vorne (Traufe, Markise, Vordach, Balkon)
+      for (let q = 1; q <= 4 && y - q >= 0; q++) { const u = k - q * w; if (!has(u)) break; const dd = dep[u] - d - q; if (dd > 1.05) { m *= q === 1 ? 0.66 : q === 2 ? 0.76 : q === 3 ? 0.86 : 0.93; break; } if (dd < -1.5) break; }
+      if (Z < 3.2 && Z > -0.5) m *= 0.8 + 0.2 * Math.max(0, Z) / 3.2;                 // Sockel: zum Boden hin dunkler
+      if (nx > 0.7) a = 1;                                                            // Schattenseite: satter, leicht warm
+      // Hausecke: helle Kante auf der Sonnenseite
+      if (ny > 0.7 && x + 1 < w && has(k + 1) && nrm[k3 + 3] > 0.7 && Math.abs(dep[k + 1] - d) < 1.6) m *= 1.22;
+      // Oberkante: darüber liegt eine Deckfläche desselben Körpers
+      if (y > 0 && has(k - w) && nrm[(k - w) * 3 + 2] > 0.8 && Math.abs(dep[k - w] - d) < 2.2) m *= ny > 0.7 ? 1.14 : 1.08;
+    } else {
+      // Dach/Deckfläche: First- und Randlicht, wo dahinter nichts oder etwas viel Ferneres liegt
+      if (y === 0 || !has(k - w) || d - dep[k - w] > 5) { if (Z > 2) m *= 1.28; }
+      else if (Z < 0.9 && nz > 0.9) {                                                  // Boden direkt vor einer Wand: Kontaktschatten
+        const u = k - w, u3 = u * 3; if (nrm[u3 + 2] < 0.35 && Math.abs(dep[u] - d) < 2.6) m *= 0.8; else if (y > 1 && has(u - w) && nrm[(u - w) * 3 + 2] < 0.35 && Math.abs(dep[u - w] - d) < 3.6) m *= 0.9;
+      }
+    }
+    if (lit) m = 1 + (m - 1) * 0.3;
+    f[k] = m; lt[k] = a;
+  }
+  for (let k = 0; k < n; k++) { if (!has(k)) continue; const k3 = k * 3; let r = alb[k3], g = alb[k3 + 1], b = alb[k3 + 2];
+    if (lt[k]) { const l = r * 0.3 + g * 0.55 + b * 0.15; r = (l + (r - l) * 1.3) * 1.1; g = (l + (g - l) * 1.3) * 1.0; b = (l + (b - l) * 1.3) * 0.93; }
+    const m = f[k]; alb[k3] = Math.max(0, r * m); alb[k3 + 1] = Math.max(0, g * m); alb[k3 + 2] = Math.max(0, b * m); }
+}
 
 // ---------- Material-Bausteine ----------
 const vary = (c, x, y, s, k) => mulc(c, 1 - k / 2 + hash(Math.floor(x * 2), Math.floor(y * 2), s) * k);
@@ -169,7 +205,7 @@ function slate(o, u, v, X, Y, s, c1, c2, c3, mossK) { // Schiefer-/Schindeldach
   const row = Math.floor(u / 2.6), t = Math.floor((v + (row % 2) * 2.5) / 5);
   const edge = (u % 2.6) < 0.6 || ((v + (row % 2) * 2.5) % 5) < 0.55;
   const k = hash(t, row, s); let c = k < 0.4 ? c1 : k < 0.8 ? c2 : c3; c = mulc(c, 0.82 + hash(t, row, s + 1) * 0.3);
-  if (edge) c = mulc(c, 0.5);
+  const ku = u % 2.6; c = mulc(c, ku < 0.6 ? 0.6 : ku > 1.9 ? 1.14 : edge ? 0.8 : 1);
   if (fbm(X * 0.09, Y * 0.12 + v * 0.05, s + 4, 3) > 0.62 - mossK) c = mixc(c, hash(t, row, s + 2) < 0.5 ? C.moss : C.moss2, 0.65);
   o.c = c; o.sp = 0.18; o.sh = 14; o.dn = [(hash(t, row, s + 3) - 0.5) * 0.25, 0, (u % 2.6) * 0.08];
 }
@@ -466,6 +502,7 @@ const P = {
   kies: lin('#b0a68e'), kies2: lin('#968c76'), erde: lin('#5a4230'), erde2: lin('#6e5440'), stroh: lin('#d8bc62'), holzH: lin('#c89a5c'), holzM: lin('#a0723e'),
   rot: lin('#c8342c'), gelb: lin('#f0c82c'), blau: lin('#2c5cb0'), gruen: lin('#2e8a3e'), gold: lin('#e8b84a'), brot: lin('#c88a3a'), brotD: lin('#9a5e22'),
 };
+const GLAS_O = lin('#5f8aa2'), GLAS_U = lin('#2f4a60');   // Fensterglas: oben Himmelsspiegelung, unten dunkel
 const pick = (v, arr) => arr[((v | 0) % arr.length + arr.length) % arr.length];
 const E = (c, k) => mulc(c, k);
 const WALLS = [P.creme, P.rosa, P.mint, P.senf, P.himmel, P.koralle, P.flieder, P.weiss];
@@ -516,11 +553,11 @@ function win(m, f, pl, a, z, w, h, op) {
     o.bias = 0.2;
     if (op.arch && v > h - r) { const d = (u - r) ** 2 + (v - (h - r)) ** 2; if (d > r * r) { o.skip = true; return; } if (d > (r - 0.95) ** 2) { o.c = fr; return; } }
     if (u < 0.9 || v < 0.9 || u > w - 0.9 || v > h - 0.9 || (bars && Math.abs(u - w / 2) < 0.45) || (bars === 2 && Math.abs(v - h * 0.55) < 0.45)) { o.c = fr; return; }
-    o.c = op.glass || P.glas; o.sp = 0.9; o.sh = 60; if (lit) o.e = E(glow, lit * (0.95 + hash(Math.floor(u), Math.floor(v), 7) * 0.4));
+    o.c = op.glass || (v > h * 0.52 ? GLAS_O : (u - 0.9) < (w - 1.8) * 0.45 && v > h * 0.3 ? GLAS_O : GLAS_U); o.sp = 0.9; o.sh = 60; if (lit) o.e = E(glow, lit * (0.95 + hash(Math.floor(u), Math.floor(v), 7) * 0.4));
     if (op.inner) op.inner(o, u, v);
   });
   if (op.sill !== 0) Q(m, f, pl + 0.8, a - 0.5, a + w + 0.5, z - 1, z - 0.3, o => { o.c = op.sill || P.stein; o.bias = 0.4; });
-  if (op.sh) for (const s0 of [a - 2.3, a + w + 0.3]) Q(m, f, pl + 0.5, s0, s0 + 2, z, z + h, (o, u, v) => { o.c = mulc(op.sh, (v % 1.5) < 0.5 ? 0.7 : 1); o.bias = 0.3; });
+  if (op.sh) for (const s0 of [a - 2.3, a + w + 0.3]) Q(m, f, pl + 0.5, s0, s0 + 2, z, z + h, (o, u, v) => { o.c = mulc(op.sh, v > h - 0.6 ? 1.25 : (v % 1.5) < 0.5 ? 0.72 : 1.05); o.bias = 0.3; });
   if (op.box) { Q(m, f, pl + 1.5, a - 0.3, a + w + 0.3, z - 2.6, z - 1, o => { o.c = P.braunD; o.bias = 0.4; }); for (let k = 0.5; k < w; k += 1.4) { const col = pick(Math.floor(k * 3 + a), [P.rot, P.rosa, P.gelb, P.weiss, P.koralle]); const A = a + k, p = f === 'y' ? [A, pl + 1.1, z - 0.4] : [pl + 1.1, A, z - 0.4]; m.ell(p[0], p[1], p[2], 0.9, 0.9, 0.9, (o, t, pp) => { o.c = pp < 1.3 ? col : P.laub; o.sp = 0.1; }); } }
   if (op.light) { const c = a + w / 2; f === 'y' ? m.light(c, pl + 4, z + h / 2, op.lr || 40, glow, op.light, 'win') : m.light(pl + 4, c, z + h / 2, op.lr || 40, glow, op.light, 'win'); }
 }
@@ -1697,7 +1734,7 @@ function wagon(m, v, x0, x1, big) {
 function wagenPlot(lv) { return (m, v) => {
   const col = v & 3, sign = (v >> 2) & 1, g0 = (v >> 3) & 15, g1 = (v >> 7) & 15, W = 32, H = 16;
   gnd(m, 0.6, 0.6, W - 0.6, H - 0.6, (o, u, vv, X, Y) => { if (Y > 10.5 || X < 3 || X > W - 3) LAWN(o, u, vv, X, Y); else GRAVEL(o, u, vv, X, Y); });
-  const span = [[9.5, 22.5], [9.5, 22.5], [5.5, 26], [2.5, 29.5]][lv - 1], wg = wagon(m, col, span[0], span[1], lv === 4);
+  const span = [[9.5, 22.5], [7.5, 24], [5.5, 26], [2.5, 29.5]][lv - 1], wg = wagon(m, col, span[0], span[1], lv === 4);
   picket(m, 0.9, 0.9, 0.9, H - 0.9, 2, P.braun); picket(m, 0.9, 0.9, W - 0.9, 0.9, 2, P.braun); frontFence(m, W, H, wg.dx, 4.4, 'latte', P.braun);
   path(m, wg.dx, wg.y1 + 1.9, H - 0.4, 3, GRAVEL); mailbox(m, wg.dx + 3.6, H - 1.4, wg.st);
   if (lv === 1) { m.cyl(25.5, 12.6, 0.9, 0, 3.4, o => { o.c = P.rot; o.sp = 0.5; }, o => { o.c = P.blech; }); m.box(4, 11.6, 0, 6.4, 13.4, 2.2, (o, u) => { o.c = Math.floor(u) % 2 ? wg.st : P.weiss; }); }
@@ -2326,6 +2363,58 @@ function taxiPlot(lv) { return (m, v) => { const W = 32, H = 32; plotGnd(m, W, H
   m.tube([29, 28.6, 0], [29, 28.6, 9], 0.3, q => { q.c = P.anthr; }); m.box(27.4, 28.4, 7, 30.6, 28.8, 9, q => { q.c = P.gelb; q.e = E(P.nGelb, 0.6); }); if (lv >= 3) antenna(m, 24, 6, o.wh + 1.2, 10);
   frontFence(m, W, H, 16, 22, 'draht'); m.door = [o.dx / 16, H / 16 + 0.2]; }; }
 [70, 84, 86, 96].forEach((top, i) => def('taxi' + (i + 1), 2, 2, top, taxiPlot(i + 1)));
+// ---------- Bank „Fogwick Savings“ (Grundstück 2×2): kleine Sparkasse → Bankfiliale → Bankhaus → großes Bankhaus mit Uhr ----------
+function savingsPlot(lv) { return (m, v) => {
+  const W = 32, H = 32, SG = lin('#1f4a3a'), ST = lin('#d8c9a2'), ST2 = lin('#c2b08a'), F = [1, 1, 2, 3][lv - 1], fh = 9.6;
+  const x0 = lv === 1 ? 7 : 4, x1 = lv === 1 ? 25 : 28, y0 = 3.4, y1 = lv === 1 ? 15 : 16.5, wh = lv === 1 ? 12.5 : lv === 2 ? 14.5 : F * fh + 5, dx = 16, pd = lv === 1 ? 2.6 : 3.6, L = x1 - x0;
+  gnd(m, 0.6, 0.6, W - 0.6, H - 0.6, (o, u, vv, X, Y) => { if (Y > y1 + 0.5 && Y < 27.5) PAVE(o, u, vv, X, Y); else LAWN(o, u, vv, X, Y); }); backHedge(m, W, H, 1300 + lv, 3);
+  // Mauern: Sandsteinquader, Sockel dunkel, helles Gesims je Stockwerk, Eckquader
+  const quad = (o, u, Z, sd) => { const r = Math.floor(Z / 2.4), b = Math.floor((u + (r % 2) * 2.2) / 4.4); o.c = mulc(mixc(ST, ST2, hash(b, r, sd) * 0.5), (Z % 2.4) < 0.5 ? 0.86 : ((u + (r % 2) * 2.2) % 4.4) < 0.5 ? 0.9 : 1); o.sp = 0.05; };
+  const wall = Lw => (o, u, vv, X, Y, Z) => { quad(o, u, Z, 1301); if (Z < 2.2) o.c = mulc(P.steinD, 0.9 + hash(Math.floor(u), Math.floor(vv), 1302) * 0.12); const k = (Z - 3) % fh; if (Z > 8 && k < 0.9 && Z < wh - 3) o.c = mulc(P.weiss, 0.96); if (Z > wh - 2.4) o.c = mulc(P.weiss, (Z < wh - 1.5 && Math.floor(u) % 2) ? 0.78 : 0.98); if ((u < 1.6 || u > Lw - 1.6) && Z > 2.2 && Z < wh - 2.4 && Math.floor(Z / 2.4) % 2) o.c = mulc(P.weiss, 0.93); };
+  m.wallX(x1, y0, y1, 0, wh, wall(y1 - y0)); m.wallY(y1, x0, x1, 0, wh, wall(L));
+  // Dach: Stufe 1 grünes Kupfer-Walmdach, sonst Flachdach mit Brüstung
+  const cu = (o, u, vv) => { o.c = mulc(mixc(P.kupfer, P.kupferD, hash(Math.floor(vv / 1.5), Math.floor(u / 2), 1303)), (vv % 1.5) < 0.5 ? 0.78 : 1); o.sp = 0.35; o.sh = 20; };
+  if (lv === 1) m.hip(x0, y0, x1, y1, wh, 5, 1.2, cu); else flat(m, x0, y0, x1, y1, wh, 1.4, rKies(P.kies, 1304), mFlat(mulc(P.weiss, 0.94)));
+  // Fenster: hohe Rundbogenfenster mit Gitter unten, oben Sprossenfenster
+  const wxs = lv === 1 ? [x0 + 1.6, x1 - 5.2] : [x0 + 1.6, x0 + 6.4, x1 - 10, x1 - 5.2].filter(a => a + 3.6 < dx - pd - 0.4 || a > dx + pd + 0.4);
+  for (const a of wxs) win(m, 'y', y1, a, 3.6, 3.6, 6.4, { arch: 1, bars: 1, fr: P.weiss, sill: P.weiss, light: a === wxs[0] ? 0.8 : 0, lit: hash(a, lv, 1305) < 0.7 ? 1 : 0.35 });
+  for (let f = 1; f < F; f++) for (let k = 0; k < 4; k++) win(m, 'y', y1, x0 + 1.8 + k * (L - 7.4) / 3, f * fh + 5.2, 3.8, 5, { bars: 2, fr: P.weiss, sill: P.weiss, sh: lv === 3 ? SG : null, lit: hash(f, k, 1306 + lv) < 0.6 ? 0.9 : 0.1 });
+  for (let f = 0; f < F; f++) for (const wy of [y0 + 2.2, y0 + 7.6]) if (wy + 3.4 < y1 - 1) win(m, 'x', x1, wy, f * fh + (f ? 5.2 : 3.6), 3.4, f ? 5 : 6.4, { arch: f ? 0 : 1, bars: f ? 2 : 1, fr: P.weiss, sill: P.weiss, lit: hash(f, wy, 1307) < 0.5 ? 0.9 : 0.15 });
+  // Eingang: Stufen, Säulen-Portikus, Giebeldreieck, Messingtür
+  const ph = lv <= 2 ? wh - 2.6 : lv === 3 ? fh + 3 : 2 * fh + 3, py = y1 + pd, cols = lv === 1 ? [dx - 3.4, dx + 3.4] : lv === 4 ? [dx - 5.6, dx - 2.9, dx + 2.9, dx + 5.6] : [dx - 4.6, dx - 2.6, dx + 2.6, dx + 4.6], pw = cols[cols.length - 1] - dx + 1.2;
+  m.box(dx - pw - 0.8, y1, 0, dx + pw + 0.8, py + 1.6, 1, mFlat(P.steinD), mFlat(P.stein)); m.box(dx - pw, y1, 1, dx + pw, py + 0.6, 2, mFlat(P.steinD), mFlat(P.stein));
+  door(m, 'y', y1, dx - 2.2, 4.4, lv === 1 ? 8.4 : 9.4, { z: 2, arch: lv >= 3, dbl: 1, col: lin('#6a4526'), fr: P.gold, glass: 1, step: 0 });
+  for (const cx of cols) { m.cyl(cx, py - 0.4, 0.75, 2, ph, (o, u) => { o.c = mulc(P.weiss, 0.9 + (Math.floor(u * 2.2) % 2) * 0.1); o.sp = 0.15; }); m.cyl(cx, py - 0.4, 1.05, ph - 0.8, ph, o => { o.c = P.weiss; }); m.cyl(cx, py - 0.4, 1.05, 2, 2.8, o => { o.c = mulc(P.weiss, 0.92); }); }
+  m.box(dx - pw, y1, ph, dx + pw, py + 0.4, ph + 1.4, (o, u, vv) => { o.c = mulc(P.weiss, vv < 0.5 ? 0.82 : 0.98); }, mFlat(P.stein));
+  m.roofY(dx - pw, y1, dx + pw, py + 0.4, ph + 1.4, lv === 1 ? 2.6 : 3.4, 0.5, lv === 1 ? cu : (o => { o.c = mulc(P.weiss, 0.9); }), (o, u, vv) => { o.c = mulc(ST, 1.08); if (vv < 0.5) o.c = P.weiss; });
+  if (lv >= 2) disc(m, 'y', py + 0.55, dx, ph + 2.7, 1.05, (o, d) => { o.c = d > 0.7 ? P.gold : lin('#f6dc7a'); o.sp = 0.9; o.sh = 50; o.e = E(P.gold, 0.25); });   // goldene Münze im Giebel
+  m.light(dx, py + 1.5, 8, 40, P.warm, 0.9, 'lamp');
+  // Schild auf dem Dach: grün mit goldener Schrift, sanft beleuchtet
+  const sy = lv === 1 ? (y0 + y1) / 2 : y1 - 1.2, sz = lv === 1 ? wh + 3.2 : wh + 2.6;
+  for (const px of [3.4, 28.6]) m.tube([px, sy - 0.3, lv === 1 ? wh - 2 : wh + 1.4], [px, sy - 0.3, sz + 0.4], 0.35, o => { o.c = P.anthr; });
+  if (lv === 1) signBoard(m, 'y', sy, 2, sz, 'SAVINGS', 1, SG, P.gold, 0.9);
+  else { const CR = lin('#f6e6b0'); Q(m, 'y', sy, 1.6, 30.4, sz, sz + 14.6, (o, u, vv) => { o.c = Math.abs(vv - 7.3) < 0.3 ? P.gold : SG; o.e = E(SG, 0.3); o.bias = 0.35; }); for (const [t, z] of [['FOGWICK', sz + 8.6], ['SAVINGS', sz + 1.4]]) bitmap(m, 'y', sy + 0.15, 2.6, z, textRows(t), { '#': { c: CR, e: E(CR, 0.8) } }, 1, 0.5); }
+  m.light(16, sy + 3, sz + 5, 36, P.gold, 0.45, 'neon');
+  // Ausbau-Details je Stufe
+  if (lv === 1) { bench(m, 20.4, y1 + 0.6, 'x', P.zGruen); m.box(8.6, y1, 0, 10.6, y1 + 1.2, 4.6, o => { o.c = SG; o.sp = 0.4; }, o => { o.c = P.gold; }); }   // Bank + kleiner Einwurfkasten
+  if (lv >= 2) { for (const px of [dx - pw - 2.4, dx + pw + 2.4]) lampGlobe(m, px, py + 2.4, 8, P.warm);
+    Q(m, 'y', y1 + 0.3, x1 - 4.6, x1 - 1.4, 3.2, 7.6, (o, u, vv) => { o.bias = 0.3; const e = u < 0.5 || u > 2.7 || vv < 0.5 || vv > 3.9; o.c = e ? P.blechD : vv > 2.2 ? P.glas : P.blech; o.sp = 0.6; if (!e && vv > 2.2) o.e = E(P.nGruen, 0.9); if (!e && vv < 1.6 && Math.floor(u * 2) % 2 && Math.floor(vv * 2) % 2) o.c = P.anthr; });   // Geldautomat
+    for (const px of [x0 + 2.4, x1 - 7]) hedge(m, px, y1 + 0.8, px + 4.6, y1 + 2.6, 2.2, 1310 + px); }
+  if (lv >= 3) { m.tube([x0 + 2.5, y0 + 3, wh + 1.4], [x0 + 2.5, y0 + 3, wh + 15], 0.3, o => { o.c = P.weiss; }); bitmap(m, 'y', y0 + 3.1, x0 + 2.8, wh + 10.6, ['GGGGGG', 'GGYYGG', 'GGYYGG', 'GGGGGG'], { G: SG, Y: P.gold }, 0.9, 0.2);   // Fahne
+    Q(m, 'y', y1 + 0.4, x0, x1, fh + 2.6, fh + 3.4, (o, u) => { o.c = (Math.floor(u * 1.2) % 2) ? P.gold : mulc(P.weiss, 0.95); o.sp = 0.5; o.bias = 0.2; });   // goldener Zierfries
+    for (const px of [5.4, 26.6]) m.ell(px, 24, 2.2, 1.8, 1.8, 2.2, (o, t, p) => { const n = hash(Math.floor(t * 3), Math.floor(p * 4), 1311); o.c = mulc(n > 0.5 ? P.hecke2 : P.laub, 0.8 + n * 0.4); }); }
+  if (lv === 4) {   // Uhrturm mit Kupferhaube über dem Eingang, Dachgarten-Brüstung, Tresor-Lüfter
+    const tx0 = dx - 4.5, tx1 = dx + 4.5, ty0 = y1 - 8, ty1 = y1, tz = wh + 13;
+    const tw = (o, u, vv, X, Y, Z) => { quad(o, u, Z, 1312); if (u < 1.2 || u > 7.8 || Z > tz - 1.6 || Z < wh + 2.6) o.c = mulc(P.weiss, 0.96); };
+    m.wallX(tx1, ty0, ty1, wh + 1.4, tz, tw); m.wallY(ty1, tx0, tx1, wh + 1.4, tz, tw);
+    m.box(tx0 - 0.8, ty0 - 0.8, tz, tx1 + 0.8, ty1 + 0.8, tz + 1.2, (o, u, vv) => { o.c = mulc(P.weiss, (Math.floor(u) % 2 && vv < 0.7) ? 0.78 : 0.98); }, mFlat(P.weiss));
+    m.hip(tx0, ty0, tx1, ty1, tz + 1.2, 7, 0.6, cu); m.tube([dx, y1 - 4, tz + 7.6], [dx, y1 - 4, tz + 13], 0.35, o => { o.c = P.gold; o.sp = 0.8; }); m.ell(dx, y1 - 4, tz + 9, 1, 1, 1, o => { o.c = P.gold; o.sp = 1; o.sh = 60; });
+    clock(m, 'y', ty1 + 0.3, dx, wh + 7.6, 3.3); clock(m, 'x', tx1 + 0.3, y1 - 4, wh + 7.6, 3.3); m.light(dx, y1 + 3, wh + 8, 40, P.warm, 0.5, 'win');
+    m.box(x1 - 7, y0 + 2.5, wh + 1.4, x1 - 3, y0 + 6, wh + 3.6, mBlech(P.blech, 1313)); }
+  path(m, dx, py + 1.6, H - 0.4, 4.4); frontFence(m, W, H, dx, 6, lv >= 3 ? 'hecke' : 'latte', P.weiss); mailbox(m, dx + 4.6, H - 1.5, SG);
+  m.door = [dx / 16, H / 16 + 0.2];
+}; }
+[84, 100, 112, 136].forEach((top, i) => def('savings' + (i + 1), 2, 2, top, savingsPlot(i + 1)));
 const ALIAS = { wohnwagen: 'caravan', trailer: 'caravan', huette: 'cabin', holzhuette: 'cabin', hut: 'cabin', reihenhaus: 'rowhouse', row: 'rowhouse', hof: 'farm', bauernhof: 'farm', kleinerhof: 'farm', smallfarm: 'farm', feld: 'field', huehnerhof: 'henhouse', hens: 'henhouse', chicken: 'henhouse', coop: 'henhouse',
   gemischtwaren: 'general', store: 'general', shop: 'general', baeckerei: 'bakery', videothek: 'video', videostore: 'video', imbiss: 'snack', imbissbude: 'snack', wirtshaus: 'inn', pub: 'inn', tavern: 'inn', spielhalle: 'arcade', tankstelle: 'gas', gasstation: 'gas', waschsalon: 'laundry', laundromat: 'laundry',
   rathaus: 'townhall', cityhall: 'townhall', friedhof: 'cemetery', graveyard: 'cemetery', polizei: 'police', polizei2: 'station', polizeiwache: 'station', arzt2: 'medhouse', aerztehaus: 'medhouse', siedlung: 'estate', siedlungshaus: 'estate', arzt: 'clinic', arztpraxis: 'clinic', doctor: 'clinic', saegewerk: 'sawmill', grossmarkt: 'wholesale', market: 'wholesale', landmaschinen: 'farmshop', tractors: 'farmshop', dealer: 'farmshop', farmdealer: 'farmshop', laterne: 'slamp', bushalt: 'busstop', haltestelle: 'busstop', streetlamp: 'slamp', telefon: 'phone', baum: 'tree', bank: 'bench', muell: 'trash' };
@@ -2393,4 +2482,6 @@ window.WART = {
   has: k => !!BUILD[rid(k)],
   icon: { hungry: icon('hungry'), tired: icon('tired'), hurt: icon('hurt'), angry: icon('angry'), happy: icon('happy'), zz: icon('zz') },
 };
+// K2 – Bau-Werkzeug für js/art-k2.js (Sternwarte, Alter Bahnsteig): nur Weitergabe, ändert nichts
+window.WART.K2 = { def, Model, P, C, E, lin, mulc, mixc, hash, fbm, vary, pick, mFlat, gnd, gBeton, disc, bench, lampGlobe, windowY, windowX, doorY, stoneBlocks, planks, slate, Q, win };
 })();

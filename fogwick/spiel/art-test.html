@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nebeltal '85 – Grafik-Test</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:Px;src:url(font/pixelify-600.woff2) format('woff2');font-weight:400 700}
+body{margin:0;background:#1b2226;color:#f0e4c6;font:14px Px,ui-monospace,monospace;padding:8px}
+h2{margin:14px 0 6px;font-size:18px;color:#ffd27a}
+h3{margin:8px 0 2px;font-size:14px;color:#a6d8be;font-weight:400}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end}
+canvas{image-rendering:pixelated}
+.cell{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px}
+.day{background:#39502c}.night{background:#0d121c}
+nav a{color:#3fe6ff;margin-right:10px}
+</style>
+</head>
+<body>
+<nav><a href="?s=buildings">Gebäude</a><a href="?s=roads">Straßen</a><a href="?s=people">Leute</a><a href="?s=portraits">Porträts</a><a href="?s=bubbles">Blasen</a><a href="?s=town">Ortsbild</a><a href="?">alles</a></nav>
+<div id="out"></div>
+<script src="js/world-art.js"></script>
+<script src="js/people-art.js"></script>
+<script>
+const Q = new URLSearchParams(location.search), SEC = Q.get('s'), ONLY = Q.get('id'), SC = +(Q.get('z') || 3), VS = Q.get('vs') ? Q.get('vs').split(',') : null;
+const out = document.getElementById('out');
+const H2 = t => { const h = document.createElement('h2'); h.textContent = t; out.appendChild(h); };
+const H3 = t => { const h = document.createElement('h3'); h.textContent = t; out.appendChild(h); };
+const ROW = () => { const r = document.createElement('div'); r.className = 'row'; out.appendChild(r); return r; };
+function big(c, s, cls) { const b = document.createElement('canvas'); b.width = c.width * s; b.height = c.height * s; const g = b.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, b.width, b.height); if (cls) b.className = cls; return b; }
+const on = k => !SEC || SEC === k;
+const NAMES = { caravan: 'Wohnwagen', cabin: 'Holzhütte', bungalow: 'Bungalow', rowhouse: 'Reihenhaus', farm: 'Kleiner Hof', field: 'Feld (4 Jahreszeiten)', henhouse: 'Hühnerhof', kiosk: 'Kiosk', general: 'Gemischtwaren', bakery: 'Bäckerei', video: 'Videothek', snack: 'Imbissbude', cafe: 'Café', inn: 'Wirtshaus', arcade: 'Spielhalle', minigolf: 'Minigolf', gas: 'Tankstelle', laundry: 'Waschsalon', townhall: 'Rathaus', park: 'Park', cemetery: 'Friedhof', police: 'Polizei', sawmill: 'Sägewerk', wholesale: 'Großmarkt', farmshop: 'Landmaschinen-Händler', tree: 'Laubbaum', bench: 'Bank', phone: 'Telefonzelle', slamp: 'Straßenlaterne', trash: 'Mülltonnen', hedge: 'Hecke' };
+
+if (on('buildings')) {
+  H2('Gebäude – alle Farbvarianten, Tag und Nacht');
+  for (const id of ART2.ids.concat(ART2.deco)) {
+    if (ONLY && !ONLY.split(',').includes(id)) continue;
+    const [fw, fh] = ART2.dim(id); H3((NAMES[id] || id) + ' · ' + fw + '×' + fh);
+    const r = ROW();
+    for (const night of [0, 1]) for (let v = 0; v < 4; v++) {
+      if (VS && !VS.includes(String(v))) continue;
+      const S = ART2.building(id, v), c = ART2.scene({ tw: fw, th: fh, top: S.ay + 4, items: [{ spr: S, tx: 0, ty: 0 }], night: night ? 0.95 : 0 });
+      r.appendChild(big(c, SC, night ? 'night' : 'day'));
+    }
+  }
+  H2('Menü-Vorschaubilder (ART2.thumb)');
+  const r = ROW(); for (const id of ART2.ids.concat(['dirt', 'street', 'crossing'])) { const c = ART2.thumb(id, 0); const b = big(c, 1); b.style.height = '56px'; b.style.background = '#2e1e12'; r.appendChild(b); }
+}
+if (on('roads')) {
+  H2('Straßen – alle Stücke nach Nachbar-Maske (N=1, O=2, S=4, W=8)');
+  for (const kind of ['street', 'crossing', 'dirt']) { H3(kind); const r = ROW(); for (let mk = 0; mk < 16; mk++) { const cell = document.createElement('div'); cell.className = 'cell'; cell.appendChild(big(ART2.lit(ART2.road(kind, mk), 0), 4, 'day')); cell.append(String(mk)); r.appendChild(cell); } }
+  H3('Netz: Kreuzung, T-Stücke, Kurven, Sackgasse, Zebrastreifen, Feldweg-Anschluss');
+  const MAP = ['..........', '.SSSZSSSS.', '.S...S..S.', '.S.SSSS.S.', '.SSS.S.DSD', '.S...Z..S.', '.SSSSSSSS.', '....D.....', '....D.....', '....DDDDDD'];
+  const terr = (i, j) => { const ch = (MAP[j] || '')[i]; return ch === 'S' ? 4 : ch === 'Z' ? 5 : ch === 'D' ? 3 : 0; };
+  for (const night of [0, 1]) out.appendChild(big(ART2.scene({ tw: 10, th: 10, top: 40, terr, night: night ? 0.95 : 0, items: [{ id: 'slamp', tx: 2, ty: 2 }, { id: 'slamp', tx: 6, ty: 5 }, { id: 'phone', tx: 4, ty: 2 }] }), 3, night ? 'night' : 'day'));
+}
+if (on('town')) {
+  H2('Ortsbild (Spielentfernung): erkennt man alles ohne Schild?');
+  const MAP = ['SSSSSSSSSSSSSSSSSSSSSS', 'S......S.......S.....S', 'S......S.......S.....S', 'S......S.......S.....S', 'SSSZSSSSSSSZSSSSSSSSSS', 'S......S.......S.....S', 'S......S.......S.....S', 'S......S.......S.....S', 'S......S.......S.....S', 'SSSSSSSSSSSSSSSSSSSSSS', 'D.....................', 'D.....................', 'D.....................', 'D.....................'];
+  const terr = (i, j) => { const ch = (MAP[j] || '')[i]; return ch === 'S' ? 4 : ch === 'Z' ? 5 : ch === 'D' ? 3 : 0; };
+  const items = [['townhall', 1, 1, 0], ['park', 4, 1, 0], ['inn', 8, 1, 0], ['bakery', 10, 2, 1], ['cafe', 12, 1, 0], ['kiosk', 14, 3, 1], ['video', 16, 1, 0], ['arcade', 18, 1, 1], ['laundry', 20, 2, 2], ['snack', 20, 3, 0],
+    ['bungalow', 1, 5, 1], ['rowhouse', 3, 5, 0], ['rowhouse', 5, 5, 2], ['cabin', 1, 8, 0], ['caravan', 2, 8, 1], ['general', 4, 7, 0], ['police', 8, 5, 0], ['gas', 10, 5, 0], ['minigolf', 12, 5, 0], ['tree', 12, 8, 0], ['tree', 14, 8, 2], ['cemetery', 16, 5, 0], ['phone', 19, 5, 0], ['slamp', 19, 8, 0], ['bungalow', 19, 6, 3],
+    ['farm', 1, 10, 0], ['field', 4, 10, 0], ['field', 5, 10, 0], ['field', 4, 11, 1], ['field', 5, 11, 1], ['field', 4, 12, 2], ['field', 5, 12, 2], ['field', 4, 13, 3], ['field', 5, 13, 3], ['henhouse', 6, 10, 0], ['sawmill', 8, 10, 0], ['farmshop', 11, 10, 0], ['wholesale', 14, 10, 0], ['tree', 6, 12, 1], ['tree', 7, 13, 0], ['hedge', 8, 13, 0], ['bench', 9, 12, 0], ['trash', 10, 12, 0]];
+  for (const night of [0, 1]) out.appendChild(big(ART2.scene({ tw: 22, th: 14, top: 100, terr, night: night ? 0.95 : 0, items: items.map(([id, tx, ty, v]) => ({ id, v, tx, ty })) }), 2, night ? 'night' : 'day'));
+}
+window.DONE_WORLD = true;
+</script>
+<script src="art-test-people.js"></script>
+<script>window.DONE = true;</script>
+</body>
+</html>

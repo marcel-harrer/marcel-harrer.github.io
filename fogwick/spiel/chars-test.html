@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Figuren-Test</title>
+<link rel="icon" href="data:,">
+<style>
+body{margin:0;background:#1b2226;color:#e8dcc0;font:13px ui-monospace,monospace;padding:8px}
+h2{margin:10px 0 4px;font-size:14px;color:#ffd27a}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+canvas{image-rendering:pixelated;background:transparent}
+.bg-day{background:#5f6f4c}.bg-night{background:#10151f}
+.cell{display:flex;flex-direction:column;align-items:center;gap:2px}
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script src="js/chars.js"></script>
+<script>
+const S = +(new URLSearchParams(location.search).get('s') || 4);
+const only = new URLSearchParams(location.search).get('t');
+const L = {
+  'Tag (Sonne links oben)': { bg: '#5f6f4c' },
+  'Tag + warme Lampe rechts': { bg: '#5f6f4c', o: { lamps: [{ x: 16, y: 10, z: 12, r: 45, col: [2.4, 1.3, 0.5] }] } },
+  'Nacht (Mond + Lampe)': { bg: '#10151f', o: { sun: [-0.4, -0.5, 0.75], sunCol: [0.12, 0.16, 0.3], amb: [0.05, 0.06, 0.1], exp: 1.4, lamps: [{ x: 16, y: 10, z: 12, r: 45, col: [3.0, 1.5, 0.5] }] } },
+};
+const out = document.getElementById('out');
+for (const [name, cfg] of Object.entries(L)) {
+  const h = document.createElement('h2'); h.textContent = name; out.appendChild(h);
+  for (const tp of CHARS.types) {
+    if (only && only !== tp) continue;
+    const row = document.createElement('div'); row.className = 'row'; row.dataset.t = tp;
+    const lab = document.createElement('div'); lab.textContent = tp; lab.style.width = '60px'; row.appendChild(lab);
+    for (let d = 0; d < 4; d++) {
+      const im0 = CHARS.get(tp, 0, d);
+      const c = document.createElement('canvas'); c.width = im0.w * 4 * S + 3 * S * 2; c.height = im0.h * S;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = cfg.bg; g.fillRect(0, 0, c.width, c.height);
+      for (let f = 0; f < 4; f++) CHARS.shade(CHARS.get(tp, f, d), cfg.o, c, f * (im0.w * S + S * 2), 0, S);
+      row.appendChild(c);
+    }
+    out.appendChild(row);
+  }
+}
+const ic = document.createElement('h2'); ic.textContent = 'Icons (32×32, ×3)'; out.appendChild(ic);
+const r = document.createElement('div'); r.className = 'row'; out.appendChild(r);
+for (const tp of CHARS.types) { const c = CHARS.icon(tp); c.style.width = c.width * 3 + 'px'; c.style.background = '#16232a'; r.appendChild(c); }
+window.DONE = true;
+</script>
+</body>
+</html>
