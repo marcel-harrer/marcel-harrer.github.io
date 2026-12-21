@@ -100,7 +100,7 @@ if (need.file) {
         '<div class="row" style="margin:4px 0 6px"></div>' +
         '<p>' + '♥'.repeat(d.hearts) + '♡'.repeat(5 - d.hearts) + ' ' + esc(d.heartsName) + ' · ' + esc(d.moodText) + ' (' + d.mood + ' %) · ' + esc(d.formText) + '</p>' +
         (d.pressure ? '<p class="warn">☁ ' + esc(d.pressureText) + '</p>' : '') +
-        '<p class="mut">' + esc(d.zielText) + ' · ' + esc(t('s_ui_konto')) + ' ' + d.konto + ' G' + (d.leistung ? ' · ' + esc(t('s_ui_perf')) + ' ' + d.leistung + ' %' : '') + ' · ' + esc(t('s_ui_stress')) + ' ' + d.stress + ' / ' + esc(t('s_ui_puffer')) + ' ' + d.puffer + ' %' + (d.lieblingsort ? ' · ' + esc(t('s_ui_fav')) + ': ' + esc(d.lieblingsort) : '') + '</p>' +
+        '<p class="mut">' + esc(d.zielText) + ' · ' + esc(t('s_ui_konto')) + ' ' + d.konto + '\u00a0G' + (d.leistung ? ' · ' + esc(t('s_ui_perf')) + ' ' + d.leistung + ' %' : '') + ' · ' + esc(t('s_ui_stress')) + ' ' + d.stress + ' / ' + esc(t('s_ui_puffer')) + ' ' + d.puffer + ' %' + (d.lieblingsort ? ' · ' + esc(t('s_ui_fav')) + ': ' + esc(d.lieblingsort) : '') + '</p>' +
         (d.wish ? '<p>✦ ' + esc(d.wish) + '</p>' : '') +
         '<p class="mut">' + d.traits.map(x => x.known ? esc(x.name) : '?').join(', ') + ' · ' + d.interests.map(x => esc(x.name)).join(', ') + '</p>' +
         '<h3>' + esc(t('s_ui_friends')) + '</h3><p>' + (d.friends.map(f => esc(f.first) + (f.crush ? ' ♥' : '')).join(', ') || '–') + (d.foes.length ? ' · <span class="warn">' + esc(t('s_ui_foes')) + ': ' + d.foes.map(f => esc(f.first)).join(', ') + '</span>' : '') + '</p>' +
@@ -114,8 +114,8 @@ if (need.file) {
 }
 if (need.taxes) {
   ui.taxes = () => {
-    const led = o => { const ks = Object.keys(o).filter(k => Math.round(o[k])); let s = 0; return ks.map(k => { s += o[k]; return '<div class="lr"><span>' + esc(t(k)) + '</span><b class="' + (o[k] < 0 ? 'neg' : 'pos') + '">' + (o[k] > 0 ? '+' : '') + Math.round(o[k]) + '</b></div>'; }).join('') + '<div class="lr"><span>' + esc(t('s_ui_sum')) + '</span><b>' + Math.round(s) + ' G</b></div>'; };
-    const body = () => '<h3>' + esc(t('s_ui_month')) + '</h3>' + led(G.ledgerMonth) + '<h3>' + esc(t('s_ui_hist')) + '</h3>' + (G.ledgerHistory.length ? G.ledgerHistory.slice(-6).reverse().map(r => '<div class="lr"><span>' + esc(r.name) + ' · ' + r.pop + ' ☺ · ♥ ' + r.herz + ' %</span><b class="' + (r.sum < 0 ? 'neg' : 'pos') + '">' + (r.sum > 0 ? '+' : '') + r.sum + ' G</b></div>').join('') : '<p class="mut">' + esc(t('s_ui_none')) + '</p>');
+    const led = o => { const ks = Object.keys(o).filter(k => Math.round(o[k])); let s = 0; return ks.map(k => { s += o[k]; return '<div class="lr"><span>' + esc(t(k)) + '</span><b class="' + (o[k] < 0 ? 'neg' : 'pos') + '">' + (o[k] > 0 ? '+' : '') + Math.round(o[k]) + '</b></div>'; }).join('') + '<div class="lr"><span>' + esc(t('s_ui_sum')) + '</span><b>' + Math.round(s) + '\u00a0G</b></div>'; };
+    const body = () => '<h3>' + esc(t('s_ui_month')) + '</h3>' + led(G.ledgerMonth) + '<h3>' + esc(t('s_ui_hist')) + '</h3>' + (G.ledgerHistory.length ? G.ledgerHistory.slice(-6).reverse().map(r => '<div class="lr"><span>' + esc(r.name) + ' · ' + r.pop + ' ☺ · ♥ ' + r.herz + ' %</span><b class="' + (r.sum < 0 ? 'neg' : 'pos') + '">' + (r.sum > 0 ? '+' : '') + r.sum + '\u00a0G</b></div>').join('') : '<p class="mut">' + esc(t('s_ui_none')) + '</p>');
     const box = openPanel('<h2>' + esc(t('s_ui_taxes')) + '</h2><p class="mut">' + esc(t('s_ui_taxHint')) + '</p>' +
       '<div class="tr"><label for="sfb-tg">' + esc(t('s_ui_grund')) + '</label><b id="sfb-tgv"></b><input id="sfb-tg" type="range" min="0" max="30" step="1" style="grid-column:1/3"></div>' +
       '<div class="tr"><label for="sfb-tw">' + esc(t('s_ui_gewerbe')) + '</label><b id="sfb-twv"></b><input id="sfb-tw" type="range" min="0" max="30" step="1" style="grid-column:1/3"></div><div id="sfb-led"></div>', () => { const l = $('sfb-led'); if (l) l.innerHTML = body(); });
@@ -158,9 +158,9 @@ if (need.dialog || !ui.binfo || ui.binfoOld) {
     else { let ph = ''; try { ph = G.policyHint; } catch (e) { /* egal */ } if (ph) h += '<div class="ar-wait">⌂ ' + esc(ph) + '</div>'; }
     if (!A.groups) h += '<p class="mut">' + esc(t('s_ar_none')) + '</p>';
     else {
-      const nf = Object.keys(flt).length, land = innerWidth > innerHeight, PER = land || innerHeight < 700 ? 2 : 3, pages = Math.max(1, Math.ceil(A.list.length / PER)); if (pg >= pages) pg = pages - 1;
+      const nf = Object.keys(flt).length, land = innerWidth > innerHeight, PER = tab === 'list' ? 999 : land || innerHeight < 700 ? 2 : 3, pages = Math.max(1, Math.ceil(A.list.length / PER)); if (pg >= pages) pg = pages - 1;
       const names = { arch: 's_arch_', scene: 's_arch_', life: 's_life_', interest: 's_i_', wish: 's_qwk_', risk: 's_risk_' };
-      h += '<p class="ar-sum">' + esc(t('s_ar_sum2', { p: nP(A.people), g: nG(A.groups), b: t(A.beds === 1 ? 's_ar_b1' : 's_ar_bN', { n: A.beds }) })) + (A.savings ? ' · <span>' + (A.savings.min === A.savings.max ? A.savings.min : A.savings.min + '–' + A.savings.max) + ' G</span>' : '') + '</p>' +
+      h += '<p class="ar-sum">' + esc(t('s_ar_sum2', { p: nP(A.people), g: nG(A.groups), b: t(A.beds === 1 ? 's_ar_b1' : 's_ar_bN', { n: A.beds }) })) + (A.savings ? ' · <span>' + (A.savings.min === A.savings.max ? A.savings.min : A.savings.min + '–' + A.savings.max) + '\u00a0G</span>' : '') + '</p>' +
         '<div class="ar-row"><button class="pri" data-do="fit"' + (A.sel.fit ? '' : ' disabled') + '>' + esc(t('s_ar_takeFit', { n: A.sel.fit })) + '</button><button data-do="take"' + (A.sel.people ? '' : ' disabled') + '>' + esc(t('s_ar_take', { n: A.sel.people })) + '</button><button class="ghost" data-do="no"' + (A.sel.people ? '' : ' disabled') + '>' + esc(t(sure ? 's_ar_no2' : 's_ar_no')) + '</button></div>' +
         (nf ? '<div class="ar-flt"><span>' + esc(t('s_ar_filter')) + '</span>' + Object.keys(flt).map(k => '<button data-k="' + k + '" data-v="' + esc(flt[k]) + '" class="on">' + esc(t(names[k] + flt[k])) + ' ✕</button>').join('') + '<span class="mut">' + esc(t('s_ar_sel2', { p: nP(A.sel.people), f: A.sel.fit })) + '</span></div>' : '') +
         '<div class="ar-tabs">' + TABS.map(k => '<button data-tab="' + k + '" class="' + (k === tab ? 'on' : '') + '">' + esc(k === 'list' ? t('s_ar_tabList') + ' (' + A.sel.groups + ')' : t('s_ar_' + k)) + '</button>').join('') + '</div>' +
@@ -168,6 +168,7 @@ if (need.dialog || !ui.binfo || ui.binfoOld) {
           : '<div class="ar-chips">' + (tab === 'life' ? chips('life', A.cats.life, 5) + chips('scene', A.cats.scene, 4) : chips(tab, A.cats[tab], land ? 8 : 9)) + '</div>') + '</div>';
       box._pages = pages; box._per = PER;
     }
+    const keepS = (box.querySelector('.ar-pane') || {}).scrollTop || 0;   // Scroll-Position bleibt beim Neuzeichnen
     box.innerHTML = h;
     for (const b of box.querySelectorAll('.ar-chips button, .ar-flt button')) b.onclick = ev => { if (early(ev)) return; const k = b.dataset.k, v = b.dataset.v; if (flt[k] === v) delete flt[k]; else flt[k] = v; sure = 0; pg = 0; draw(box); };
     for (const b of box.querySelectorAll('[data-tab]')) b.onclick = ev => { if (early(ev)) return; tab = b.dataset.tab; pg = 0; sure = 0; draw(box); };
@@ -175,13 +176,14 @@ if (need.dialog || !ui.binfo || ui.binfoOld) {
     const act = { take: () => G.acceptGroup(flt, false), fit: () => G.acceptGroup(flt, true), no: () => { if (!sure) { sure = 1; return; } sure = 0; G.rejectGroup(flt); } };
     for (const b of box.querySelectorAll('[data-do]')) b.onclick = ev => { if (early(ev)) return; const d = b.dataset.do; if (d !== 'no') sure = 0; act[d](); panel._sig = ''; draw(box); ui.update && ui.update(); };
     if (tab === 'list' && $('sfb-arl')) list($('sfb-arl'), A, box);
+    { const pn = box.querySelector('.ar-pane'); if (pn && keepS) pn.scrollTop = keepS; }
   }
-  // einzelne Steckbriefe: eigener Reiter, seitenweise statt Scrollen
+  // einzelne Steckbriefe: eigener Reiter, alle untereinander – nur diese Liste scrollt (r29)
   function list(el, A, box) {
     el.innerHTML = '';
     for (const q of A.list.slice(pg * box._per, pg * box._per + box._per)) {
       const it = document.createElement('div'); it.className = 'ar-it'; it.dataset.q = q.id;
-      it.innerHTML = '<span class="pf"></span><span><b>' + esc(q.name) + (q.n > 1 ? ' (' + q.n + ')' : '') + '</b><span class="tag ' + (q.fits ? 'ok' : 'no') + '">' + esc(t(q.fits ? 's_ar_fit' : 's_ar_nofit')) + '</span><small>' + esc(q.who) + '</small><small>' + esc(q.wish) + ' · ' + q.savings + ' G' + (q.risk ? ' · ' + esc(t('s_risk_unruhig')) : '') + '</small></span><span class="bt"><button data-o="one">' + esc(t('s_ar_one')) + '</button><button data-o="file">' + esc(t('s_ar_file')) + '</button><button data-o="x">' + esc(t('s_ar_x')) + '</button></span>';
+      it.innerHTML = '<span class="pf"></span><span><b>' + esc(q.name) + (q.n > 1 ? ' (' + q.n + ')' : '') + '</b><span class="tag ' + (q.fits ? 'ok' : 'no') + '">' + esc(t(q.fits ? 's_ar_fit' : 's_ar_nofit')) + '</span><small>' + esc(q.who) + '</small><small>' + esc(q.wish) + ' · ' + q.savings + '\u00a0G' + (q.risk ? ' · ' + esc(t('s_risk_unruhig')) : '') + '</small></span><span class="bt"><button data-o="one">' + esc(t('s_ar_one')) + '</button><button data-o="file">' + esc(t('s_ar_file')) + '</button><button data-o="x">' + esc(t('s_ar_x')) + '</button></span>';
       const pc = portrait(q.look); if (pc) it.querySelector('.pf').appendChild(pc);
       it.querySelector('[data-o="one"]').onclick = () => { G.acceptQueue(q.id); panel._sig = ''; draw(box); };
       it.querySelector('[data-o="x"]').onclick = () => { G.rejectImmigrant(q.id, true); panel._sig = ''; draw(box); };
@@ -198,11 +200,17 @@ if (!G.started) G.start();
 })();
 
 // Ankunfts-Tafel: nie über Kopfleiste, Ziel-Zettel oder Post-Symbol (hoch: darunter beginnen; quer: rechts daneben)
-(() => { const fit = () => { const p = document.getElementById('sfb-panel'); if (!p || !p.classList.contains('ar')) return; for (const k of ['top', 'left', 'width', 'maxHeight', 'transform', 'bottom']) p.style[k] = '';
+(() => { const fit = () => { const p = document.getElementById('sfb-panel'); if (!p || !p.classList.contains('ar')) return; for (const k of ['top', 'left', 'width', 'max-height', 'transform', 'bottom']) p.style.removeProperty(k);
   const R = id => { const n = document.getElementById(id); if (!n || n.hidden) return null; const r = n.getBoundingClientRect(); return r.height ? r : null; }, tp = R('top'), gl = R('goal'), kh = R('khud');
   const yTop = Math.max(tp ? tp.bottom : 0, 0) + 6, yLeft = Math.max(gl ? gl.bottom : 0, kh ? kh.bottom : 0) + 6, r = p.getBoundingClientRect();
   if (innerWidth > innerHeight) { const xl = Math.max(gl ? gl.right : 0, kh ? kh.right : 0) + 8; if (r.top < yTop || r.left < xl) { p.style.top = yTop + 'px'; p.style.bottom = 'auto'; p.style.left = xl + 'px'; p.style.width = (innerWidth - xl - 8) + 'px'; p.style.transform = 'none'; p.style.maxHeight = (innerHeight - yTop - 6) + 'px'; } }
-  else if (r.top < yLeft) { p.style.top = yLeft + 'px'; p.style.maxHeight = 'none'; } };
-  new MutationObserver(() => fit()).observe(document.body, { childList: true }); addEventListener('resize', () => setTimeout(fit, 50)); })();
+  else { const dk = R('dock'), yBot = (dk ? dk.top : innerHeight - 70) - 6, I = (k, v) => p.style.setProperty(k, v, 'important'); I('top', 'auto'); I('bottom', (innerHeight - yBot) + 'px'); I('max-height', Math.max(200, yBot - yLeft) + 'px'); } };
+  new MutationObserver(() => fit()).observe(document.body, { childList: true }); setInterval(fit, 1000); addEventListener('resize', () => setTimeout(fit, 50)); })();
 
 { const st = document.createElement('style'); st.textContent = '@media (max-height:480px){#sfb-panel.ar .ar-pane{min-height:0}}'; document.head.appendChild(st); }
+
+// r29: Ankunfts-Tafel = Spalte: Kopf fest, nur die Liste scrollt (iOS-Finger), nie über Kopf- oder Knopfleiste
+{ const st = document.createElement('style'); st.textContent = '#sfb-panel.ar{display:flex!important;flex-direction:column;overflow:hidden!important}#sfb-panel.ar>.in{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}' +
+  '#sfb-panel.ar .ar-pane{flex:1 1 auto;min-height:0!important;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}#sfb-panel.ar .ar-pane:has(#sfb-arl){min-height:120px!important}#sfb-panel .ar-sum span{white-space:nowrap}' +
+  '@media (max-width:560px){#sfb-panel.ar .ar-row{flex-wrap:nowrap;gap:4px;margin:4px 0}#sfb-panel.ar .ar-row button{flex:1 1 0;min-width:0;min-height:36px;font-size:13px;line-height:1.1;padding:2px 4px}#sfb-panel.ar .ar-tabs button{min-height:30px;font-size:13px;padding:1px 4px}#sfb-panel.ar .ar-tabs{margin:3px 0}#sfb-panel.ar h2{font-size:19px;margin:0}#sfb-panel.ar .ar-sum{margin:2px 0;font-size:14px}}' +
+  '#sheet>.body,#sheet>.scroll,#sheet.kfit .body,#kfb,#sheet .cards,#kgeldb{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}#sheet.kfit .body{overflow-y:auto!important;touch-action:pan-y}'; document.head.appendChild(st); }

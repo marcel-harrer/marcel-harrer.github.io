@@ -39,7 +39,7 @@ const reward = a => { const p = S().people.length; return { g: Math.round((150 +
 const view = a => { const T = TYPES[a.type], pr = T.prog(a), r = reward(a), rep = s => { const r = tx(s).split('{n}').join(a.n); return r.charAt(0).toUpperCase() + r.slice(1); }; return { id: a.id, type: a.type, kind: T.kind, title: rep(T.t), goal: rep(T.g), cur: Math.max(0, Math.min(pr[0], pr[1])), max: pr[1], gold: r.g, an: r.an, herz: r.h }; };
 function check() { const g = G(); if (!g || !g.S) return; const B = st(); if (!B.on) { if (S().flags.free && S().day >= 1) { B.on = 1; fill(['wunsch', 'laeden', 'baeume']); } else return; }
   for (const a of B.open.slice()) { const v = view(a); if (v.cur < v.max) continue; B.open = B.open.filter(x => x !== a); B.done++; B.last = a.type; S().gold += v.gold; const Ld = S().ledger; Ld.today.s_l_foerder = (Ld.today.s_l_foerder || 0) + v.gold; Ld.month.s_l_foerder = (Ld.month.s_l_foerder || 0) + v.gold; g.debug.fame(v.an, 'brett'); g.addHerz && g.addHerz(v.herz);
-    window.ui && ui.toast && ui.toast(window.pName(tx(L('Auftrag erledigt: {t} · +{g} G – danke, {name}!', 'Task done: {t} · +{g} G – thank you, {name}!')).split('{t}').join(v.title).split('{g}').join(v.gold))); window.SND && SND.play('aufgabe'); setTimeout(() => fill(), 900); }
+    window.ui && ui.toast && ui.toast(window.pName(tx(L('Auftrag erledigt: {t} · +{g}\u00a0G – danke, {name}!', 'Task done: {t} · +{g}\u00a0G – thank you, {name}!')).split('{t}').join(v.title).split('{g}').join(v.gold))); window.SND && SND.play('aufgabe'); setTimeout(() => fill(), 900); }
   if (B.open.length < 3 && !B._f) { B._f = 1; setTimeout(() => { B._f = 0; fill(); }, 1500); } }
 setInterval(check, 1000);
 window.BRETT = {

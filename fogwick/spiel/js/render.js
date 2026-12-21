@@ -652,8 +652,9 @@ function render(dt) {
       const AUS = SIM.AUS, sym = (X0, Y0, k, ring2) => { const a = AUS[k]; if (!a) return; for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) { const dd = x * x + y * y; if (dd > 30) continue; dot(X0 + x, Y0 + y, dd > 20 ? (ring2 || a.rgb) : [1.9, 1.8, 1.5], 0.94); } for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) if (a.px[y][x] === '#') dot(X0 + x - 3, Y0 + y - 3, a.rgb.map(c => c * 0.55), 1); };
       const badge = (s, c) => { const z = s.dec ? 14 : 34 + s.h * 4, p = toScreen((s.x + s.w / 2) * 16, (s.y + s.h / 2) * 16, z); sym(Math.round(p[0] - cx), Math.round(p[1] - cy), s.k, c); };
       const gw = d.w, gh = d.h, hits = s => { const gx = Math.max(0, s.x - (ghost.x + gw), ghost.x - (s.x + s.w)), gy = Math.max(0, s.y - (ghost.y + gh), ghost.y - (s.y + s.h)); return Math.hypot(gx, gy) <= s.r; };
-      for (const s of SIM.lageSources()) { const near = hits(s), c = s.v > 0 ? [0.55, 1.9, 0.7] : s.v < 0 ? [2.1, 0.5, 0.35] : [1.9, 1.6, 0.5]; ring(s, c, near ? 0.95 : 0.4, near); if (near || !s.dec) badge(s, c); }
-      if (d.lg && !(G.S.gruend && G.S.gruend.t === ghost.t)) ring({ x: ghost.x, y: ghost.y, w: d.w, h: d.h, r: d.lg[1] }, d.lg[0] > 0 ? [0.8, 2.1, 0.9] : d.lg[0] < 0 ? [2.3, 0.6, 0.4] : [2.1, 1.8, 0.6], 1, true);
+      for (const s of SIM.lageSources()) { const near = hits(s), key = s.t + s.x + ',' + s.y, f = RFADE[key] = Math.max(0, Math.min(1, (RFADE[key] || 0) + (near ? 1 : -1) * dt * 5)), c = s.v > 0 ? [0.55, 1.9, 0.7] : s.v < 0 ? [2.1, 0.5, 0.35] : [1.9, 1.6, 0.5];   // nur Ringe, in denen der Bau-Schatten steht, leuchten farbig (sanft); alle anderen dezent cremefarben
+        if (f > 0.02) { ring(s, c, 0.35 + 0.6 * f, f > 0.5); badge(s, c); } else ring(s, [1.7, 1.6, 1.35], 0.16, false); }
+      if (d.lg && !(G.S.gruend && G.S.gruend.t === ghost.t)) ring({ x: ghost.x, y: ghost.y, w: d.w, h: d.h, r: d.lg[1] }, d.lg[0] > 0 ? [0.8, 2.1, 0.9] : d.lg[0] < 0 ? [2.3, 0.6, 0.4] : [2.1, 1.8, 0.6], 0.45, false);   // eigener Ring dezent
       const E = window.ui && ui.ghostEff; if (E && E.homes) for (const h of E.homes) { const p = toScreen((h.x + h.w / 2) * 16, (h.y + h.h / 2) * 16, 30 + h.h * 6), X0 = Math.round(p[0] - cx), Y0 = Math.round(p[1] - cy), fc = h.face === 'g' ? [0.5, 1.9, 0.5] : h.face === 'r' ? [2.2, 0.45, 0.35] : [2.1, 1.8, 0.4], dk = [0.05, 0.04, 0.03];
         for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const dd = x * x + y * y; if (dd > 42) continue; dot(X0 + x, Y0 + y, dd > 30 ? dk : fc, 1); }
         dot(X0 - 2, Y0 - 2, dk, 1); dot(X0 + 2, Y0 - 2, dk, 1); dot(X0 - 2, Y0 - 1, dk, 1); dot(X0 + 2, Y0 - 1, dk, 1);
@@ -761,7 +762,7 @@ function drawSigns(cx, cy) {
     else { ctx.fillStyle = '#ffd24a'; ctx.fillRect(x0 + 2, by + 3, 3, 5); ctx.fillStyle = '#c89a20'; ctx.fillRect(x0 + 3, by + 4, 1, 3); signText(x0 + 7, by + 3, s); }
   }
 }
-let LIFT = null;
+let LIFT = null; const RFADE = {};   // Übergang der Ausstrahlungs-Ringe beim Platzieren
 function liftTick(real) {
   if (!LIFT) return; const L = LIFT; L.t += real; const k = L.t / L.dur, [x0, y0, x1, y1] = L.box, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, R = Math.hypot(x1 - mx, (y1 - my) * 2) || 1;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * FW4 + x, d = Math.hypot(x - mx, (y - my) * 2) / R, q = clamp((k * 1.6 - d * 0.6), 0, 1), e = q * q * (3 - 2 * q); LKM[i] = L.from[i] + (L.to[i] - L.from[i]) * e; }
@@ -776,8 +777,16 @@ function rring(s0, c, a, thick, cx, cy) {
   arc(x1, y1, 0); arc(x0, y1, Math.PI / 2); arc(x0, y0, Math.PI); arc(x1, y0, Math.PI * 1.5); pts.push(pts[0]);
   for (let i = 0; i < pts.length - 1; i++) { const p = toScreen(pts[i][0], pts[i][1], 0), q = toScreen(pts[i + 1][0], pts[i + 1][1], 0), n = Math.max(1, Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])))); for (let k = 0; k < n; k++) { const X = p[0] + (q[0] - p[0]) * k / n - cx, Y = p[1] + (q[1] - p[1]) * k / n - cy; dot(X, Y, a); if (thick) dot(X, Y + 1, a * 0.8); } }
 }
+// Fundstücke: Lichtspur hinter Wilma, Glühwürmchen-Schwarm, Glitzer-Ring am Fundort
+function drawFund(cx, cy) {
+  const W = window.FUND && FUND.W; if (!W) return; const tk = SIM.clockT;
+  for (const p of W.trail) { const [sx, sy] = toScreen(p.x, p.y - 3, 10), X = Math.round(sx - cx), Y = Math.round(sy - cy), a = Math.max(0, 1 - p.t / 2.2); if (X < -4 || Y < -4 || X > VW + 4 || Y > VH + 4) continue; ctx.globalAlpha = a * 0.8; ctx.fillStyle = '#cfeeff'; ctx.fillRect(X, Y, 1, 1); ctx.globalAlpha = a * 0.35; ctx.fillRect(X - 1, Y, 3, 1); ctx.fillRect(X, Y - 1, 1, 3); }
+  ctx.globalAlpha = 1;
+  const g = W.glow; if (g) { const [sx, sy] = toScreen(g.x, g.y, 0); for (let i = 0; i < 14; i++) { const a = tk * (0.7 + i * 0.05) + i * 2.1, X = Math.round(sx - cx + Math.cos(a) * (6 + (i % 4) * 2.5)), Y = Math.round(sy - cy - 8 + Math.sin(a * 1.3) * (4 + (i % 3) * 2)), on = 0.5 + 0.5 * Math.sin(tk * 3 + i); ctx.globalAlpha = 0.35 + on * 0.65; ctx.fillStyle = '#f8ff9a'; ctx.fillRect(X, Y, 1, 1); ctx.globalAlpha = on * 0.3; ctx.fillRect(X - 1, Y, 3, 1); ctx.fillRect(X, Y - 1, 1, 3); } ctx.globalAlpha = 1; }
+  const k = W.spark; if (k) { const [sx, sy] = toScreen(k.x, k.y, 0), R = 4 + k.t * 14, a = Math.max(0, 1 - k.t / 2); ctx.globalAlpha = a; ctx.fillStyle = '#fff3b0'; for (let i = 0; i < 28; i++) { const q = i / 28 * Math.PI * 2; ctx.fillRect(Math.round(sx - cx + Math.cos(q) * R), Math.round(sy - cy + Math.sin(q) * R * 0.5), 1, 1); } ctx.globalAlpha = 1; }
+}
 function overlays(cx, cy) {
-  drawSigns(cx, cy);
+  drawSigns(cx, cy); drawFund(cx, cy);
   const S = SIM.S, fid = SIM.followId, tk = SIM.clockT;
   for (const b of S.b) {
     const d = SIM.DB(b); if (d.land || d.flat) continue; const [sx, sy] = toScreen((b.x + d.w / 2) * 16, (b.y + d.h / 2) * 16); const X = Math.round(sx - cx), Y = Math.round(sy - cy);
@@ -886,6 +895,7 @@ cvs.style.touchAction = 'none';
 function tap(cxp, cyp) {
   if (ghost) { moveGhost(cxp, cyp); return; }
   const [bx, by] = toBuf(cxp, cyp), S = SIM.S, ST = window.STORY;
+  if (window.FUND) { const [X, Y] = screenToGround(bx, by + 8); if (FUND.tapAt(X, Y)) return; }   // Glühwürmchen-Schwarm
   let best = null, bd = 1e9;
   const cand = S.people.filter(p => p.st !== 'in' && p.st !== 'away'); for (const q of S.queue) for (const m of q.members) if (!m.hid) cand.push(m); if (SIM.wilma) cand.push(SIM.wilma);
   const bigId = G.S.flags && G.S.flags.showP, tw = Math.max(12, 24 / SCALE), th = Math.max(18, 26 / SCALE);   // gesuchter Zuzügler: Tipp-Fläche mind. 48×52 Bildschirmpunkte
@@ -968,6 +978,7 @@ const VIEW = window.VIEW = {
     queueBake(b[0] - 40, b[1] - 80, b[2] + 40, b[3] + 20, [b[0] - 40, b[1] - 80, b[2] + 40, b[3] + 20]); bakeFogLights();
   },
   changed(kind, o) {
+    if (kind === 'o' && window.FUND) try { FUND.cut(o); } catch (e) { /* egal */ }   // Fundstücke: Baum gefällt
     if (kind === 'ring') { bakeLock(); { const R = SIM.RINGS[Math.min(2, SIM.S.ring)], b = tileBox(R.x - 1, R.y - 1, R.x + R.w, R.y + R.h); queueBake(b[0], b[1] - 60, b[2], b[3], [b[0], b[1] - 60, b[2], b[3]]); } return; }   // altes Tal neu backen (Schatten/Verdeckung, verteilt)
     if (inSim && kind !== 't' && o) { simCh.push(o); return; }   // aus der Simulation: gesammelt und verteilt nachbacken (flushDirty)
     if (kind === 't') { const b = tileBox(o.x - 1, o.y - 1, o.x + 1, o.y + 1); markDirty(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, true); return; }

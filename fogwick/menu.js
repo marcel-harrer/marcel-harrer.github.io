@@ -170,7 +170,7 @@ function applyLang() {
 }
 function setLang(l, keep) { LANG = l; if (keep !== false) { ls.set(K_LANG, l); ls.set('monsterspa_lang', l); } applyLang(); }
 // Titelbild: Musik / Geräusche direkt an-aus (gespeichert in fogwick_audio, gilt auch im Spiel)
-function paintTog() { for (const [id, k] of [['bMus', 'music'], ['bSnd', 'sfx']]) { const b = $(id), on = AUD[k] > 0; b.classList.toggle('off', !on); b.setAttribute('aria-checked', on); const lb = T(k === 'music' ? 'music' : 'sound') + ': ' + T(on ? 'on' : 'off'); b.title = lb; b.setAttribute('aria-label', lb); } }
+function paintTog() { for (const [id, k] of [['bMus', 'music'], ['bSnd', 'sfx']]) { const b = $(id), on = AUD[k] > 0; b.classList.toggle('off', !on); b.setAttribute('aria-checked', on); const lb = T(k === 'music' ? 'music' : 'sound') + ': ' + T(on ? 'on' : 'off'); b.title = lb; b.setAttribute('aria-label', lb); const tl = b.querySelector('.tl'); if (tl) tl.textContent = (k === 'music' ? T('music') : (document.documentElement.lang === 'en' ? 'Sounds' : 'Geräusche')) + ' ' + (on ? '✓' : '✗'); } }
 function togAud(k) { const pk = k + 'Prev'; if (AUD[k] > 0) { SET[pk] = AUD[k]; AUD[k] = 0; } else AUD[k] = SET[pk] || (k === 'music' ? 0.5 : 0.7); SET[k] = Math.round(AUD[k] * 100); saveAud(); applySet(); AUDIO.setMusic(); paintTog(); if (k === 'sfx') blip(); }
 function applySet() { try { paintTog(); } catch (e) { /* noch nicht bereit */ }
   de.classList.toggle('big', !!SET.big); $('tBig').classList.toggle('on', !!SET.big); $('tBig').setAttribute('aria-checked', !!SET.big); $('tBig').textContent = T(SET.big ? 'on' : 'off');

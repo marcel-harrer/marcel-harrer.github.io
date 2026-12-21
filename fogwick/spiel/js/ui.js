@@ -372,7 +372,7 @@ function showTbar() {
   const id = curTool; if (!id) return; const d = GG().BDEF[id];
   $('tbimg').src = thumb(id);
   $('tbhint').textContent = bName(id) + ' · ' + (id === 'road_remove' ? T('k_removeHint') : /^road_/.test(id) ? T('k_roadHint') : T('k_paintHint'));
-  $('tbcost').textContent = d.cost ? d.cost + ' G ' + T('k_perTile') : '';
+  $('tbcost').textContent = d.cost ? d.cost + '\u00a0G ' + T('k_perTile') : '';
   $('tbtxt').classList.toggle('poor', GG().S.gold < (d.cost || 0));
   $('tbdone').textContent = T('k_done'); $('tbar').hidden = false; $('place').hidden = true;
 }
@@ -412,7 +412,7 @@ window.ui = {
       { const wy = $('kwhy'); if (wy) { const k = G.ghost && !$('place').hidden ? safe(() => G.ghostWhy(), '') : ''; const gw = !k && G.ghost && !$('place').hidden ? safe(() => G.ghostWish(), []) : []; wy.classList.toggle('good', !k && gw.length && gw.some(x => x.ok)); wy.classList.toggle('hint', !k && gw.length && !gw.some(x => x.ok)); if (k) { wy.textContent = tt(k) || T('cantPlace'); wy.hidden = false; } else if (gw.length) { const okN = gw.filter(x => x.ok); wy.textContent = okN.length ? t('s_gw_ok', { n: okN.map(x => x.name).join(', ') }) : t('s_gw_far', { n: gw[0].name, d: gw[0].dist - gw[0].r }); wy.hidden = false; } else wy.hidden = true; } }
       if (sheetKind === 'build') ui.buildRefresh();
       if (mode === 'paint') { if (!curTool || ('tool' in G && G.tool !== curTool && G.tool !== undefined)) { mode = null; $('tbar').hidden = true; } else $('tbtxt').classList.toggle('poor', S.gold < (G.BDEF[curTool].cost || 0)); }
-      if (G.ghost && !$('place').hidden) { $('okb').disabled = !G.canGhost() || S.gold < (G.BDEF[G.ghost.t].cost || 0); }
+      if (G.ghost && !$('place').hidden) { $('okb').disabled = !G.canGhost() || S.gold < (safe(() => SIM.relocating, 0) ? SIM.moveCost() : (G.BDEF[G.ghost.t].cost || 0)); }
     } catch (e) { /* Logik noch nicht fertig geladen */ }
   },
   toast(s, minor) {
@@ -486,7 +486,7 @@ window.ui = {
         ['sat', T('k_tSat'), satAvg + ' %'],
         ['home', T('k_tHome'), H ? (H.sitText || H.name) : T('k_noHome')],
         ['wish', T('k_tWish'), wishes.length ? String(wishes.length) : '–'],
-        ['work', T('k_tWork'), d.konto !== undefined ? fmt(d.konto) + ' G' : ''],
+        ['work', T('k_tWork'), d.konto !== undefined ? fmt(d.konto) + '\u00a0G' : ''],
         ['fr', T('k_tFr'), String((d.friends || []).length + fam.length)],
         ['mem', T('k_mem'), String(mems.length)],
         ['look', T('k_tLook'), (d.marks || [])[0] ? partName(d.marks[0]) : ''],
@@ -496,10 +496,10 @@ window.ui = {
         like: () => (d.favColor ? '<div class="kf-kv"><span>' + esc(T('k_favCol')) + '</span><b>' + (kn ? '<i class="kf-sw" style="background:' + (SWATCH[d.favColor.id] || '#888') + '"></i>' + esc(cap1(d.favColor.name)) + (d.favWorn ? '' : ' <small class="mut">' + esc(T('k_favNot')) + '</small>') : '?') + '</b></div>' : '') + '<div class="chips">' + (d.interests || []).map(x => '<span class="chip int">' + esc(x.name) + '</span>').join('') + '</div>' + (d.lieblingsort ? kv([[T('k_favPlace'), d.lieblingsort]]) : ''),
         dis: () => '<div class="chips">' + (d.dislikes || []).map((x, n) => kn || n < 1 ? '<span class="chip no">' + esc(x.name) + '</span>' : Q).join('') + '</div>' + (kn ? '' : '<p class="sm mut">' + esc(T('k_unknown')) + '</p>'),
         sat: () => '<div class="kf-sat">' + sat.map(x => '<span>' + esc(x.name) + '</span>' + bar(x.pct, col(x.pct)) + '<small>' + esc(x.why) + '</small>').join('') + '</div>' + (d.pressure ? '<p class="warn">' + ico('cloud') + ' ' + esc(d.pressureText) + '</p>' : ''),
-        home: () => H ? '<p class="kf-sit s-' + esc(H.sit || 'passt') + '"><b>' + esc(H.sitText || '') + '</b> – ' + esc(H.sitWhy || '') + '</p>' + kv([[T('k_tHome'), H.name + (H.unit ? ' · ' + (tt('s_u_whg') ? t('s_u_whg', { n: H.unit }) : H.unit) : '')], [T('k_rentL'), H.mieteM ? H.mieteM + ' G / ' + T('k_monthHH') : '–'], [T('k_mates'), H.mit.length ? H.mit.map(x => x.first).join(', ') : T('k_alone')]]) + '<div class="kfx">' + '<span>' + esc(T('k_noise')) + '</span>' + bar(H.fx.laerm / 3 * 100, '#ff9a5a') + '<span>' + esc(T('k_fumes')) + '</span>' + bar(H.fx.abgas / 3 * 100, '#b08a6a') + '<span>' + esc(T('k_charm')) + '</span>' + bar(H.fx.anziehung / 6 * 100, '#6fd08a') + '<span>' + esc(T('k_land')) + '</span>' + bar((H.land || 0) / 160 * 100, '#ffd27a') + '</div>' : '<p class="mut">' + esc(d.queue ? T('k_inQueue') : T('k_noHome')) + '</p>',
+        home: () => H ? '<p class="kf-sit s-' + esc(H.sit || 'passt') + '"><b>' + esc(H.sitText || '') + '</b> – ' + esc(H.sitWhy || '') + '</p>' + kv([[T('k_tHome'), H.name + (H.unit ? ' · ' + (tt('s_u_whg') ? t('s_u_whg', { n: H.unit }) : H.unit) : '')], [T('k_rentL'), H.mieteM ? H.mieteM + '\u00a0G / ' + T('k_monthHH') : '–'], [T('k_mates'), H.mit.length ? H.mit.map(x => x.first).join(', ') : T('k_alone')]]) + '<div class="kfx">' + '<span>' + esc(T('k_noise')) + '</span>' + bar(H.fx.laerm / 3 * 100, '#ff9a5a') + '<span>' + esc(T('k_fumes')) + '</span>' + bar(H.fx.abgas / 3 * 100, '#b08a6a') + '<span>' + esc(T('k_charm')) + '</span>' + bar(H.fx.anziehung / 6 * 100, '#6fd08a') + '<span>' + esc(T('k_land')) + '</span>' + bar((H.land || 0) / 160 * 100, '#ffd27a') + '</div>' : '<p class="mut">' + esc(d.queue ? T('k_inQueue') : T('k_noHome')) + '</p>',
         wish: () => '<h3>' + esc(T('k_wNow')) + '</h3>' + (wishes.length ? '<ul class="kf-wl">' + wishes.map(x => '<li>' + ico('quest') + ' ' + esc(x) + '</li>').join('') + '</ul>' : '<p class="mut sm">' + esc(T('k_noWish')) + '</p>') +
           '<h3>' + esc(T('k_goal')) + '</h3><p>' + esc(String(d.zielText || '–').replace(/^(Ziel|Goal): /, '')) + '</p>' + (d.zielProgress !== undefined ? '<div class="kf-bar one">' + bar(d.zielProgress, '#ffd27a') + '<span>' + d.zielProgress + ' %</span></div>' : ''),
-        work: () => kv([[T('k_work'), d.job], [T('k_shift'), d.schichtText], [T('k_perf'), d.leistung ? d.leistung + ' %' : ''], [T('k_account'), d.konto !== undefined ? fmt(d.konto) + ' G' : ''], [T('k_form'), d.formText]]),
+        work: () => kv([[T('k_work'), d.job], [T('k_shift'), d.schichtText], [T('k_perf'), d.leistung ? d.leistung + ' %' : ''], [T('k_account'), d.konto !== undefined ? fmt(d.konto) + '\u00a0G' : ''], [T('k_form'), d.formText]]),
         fr: () => (fam.length ? '<h3>' + esc(T('k_fam')) + '</h3><div class="kf-fr" id="kffa"></div>' : '') + '<h3>' + esc(T('k_friends')) + '</h3><div class="kf-fr" id="kffr"></div>' + (d.crush ? '<p class="sm">' + ico('heart') + ' ' + esc(T('k_crush', { n: d.crush })) + '</p>' : ''),
         mem: () => (mems.length ? '<ul class="kf-mem">' + mems.slice(memPg * MP, memPg * MP + MP).map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' + (pages > 1 ? '<div class="kf-pg"><button class="ghost" data-pg="-1">‹</button><span>' + (memPg + 1) + ' / ' + pages + '</span><button class="ghost" data-pg="1">›</button></div>' : '') : '<p class="mut sm">' + esc(T('k_noMem')) + '</p>'),
         look: () => (d.favColor && kn ? '<div class="kf-kv"><span>' + esc(T('k_favCol')) + '</span><b><i class="kf-sw" style="background:' + (SWATCH[d.favColor.id] || '#888') + '"></i>' + esc(cap1(d.favColor.name)) + '</b></div>' : '') + '<h3>' + esc(T('k_marks')) + '</h3>' + ((d.marks || []).length ? '<div class="chips">' + d.marks.map(x => '<span class="chip mk">' + esc(partName(x)) + '</span>').join('') + '</div>' : '') + '<div class="kf-big"></div>',
@@ -534,13 +534,13 @@ window.ui = {
     const G = GG(), S = G.S || {}; tab = tab === 'tax' ? 'tax' : 'bal';
     sheet('fin', '<div class="ktabs"><button data-t="bal" class="' + (tab === 'bal' ? 'on' : '') + '">' + esc(T('k_balance')) + '</button><button data-t="tax" class="' + (tab === 'tax' ? 'on' : '') + '">' + esc(T('k_taxes')) + '</button></div><div class="body" id="kfin"></div>', tab, 'kbig');
     for (const b of document.querySelectorAll('#sheet .ktabs button')) b.onclick = () => ui.finance(b.dataset.t);
-    const box = $('kfin'), led = o => { o = o || {}; const ks = Object.keys(o).filter(k => Math.round(o[k])).sort((a, b) => o[b] - o[a]); let sum = 0, mx = 1; for (const k of ks) mx = Math.max(mx, Math.abs(o[k])); const r = ks.map(k => { sum += o[k]; return '<div class="lrow"><span>' + esc(T(k)) + '</span><b class="' + (o[k] < 0 ? 'neg' : 'pos') + '">' + (o[k] > 0 ? '+' : '') + fmt(o[k]) + '</b><i class="' + (o[k] < 0 ? 'n' : '') + '" style="width:' + Math.abs(o[k]) / mx * 100 + '%"></i></div>'; }).join(''); return (r || '<p class="mut sm">–</p>') + '<div class="lrow tot"><span>' + esc(T('k_sum')) + '</span><b class="' + (sum < 0 ? 'neg' : 'pos') + '">' + (sum > 0 ? '+' : '') + fmt(sum) + ' G</b></div>'; };
+    const box = $('kfin'), led = o => { o = o || {}; const ks = Object.keys(o).filter(k => Math.round(o[k])).sort((a, b) => o[b] - o[a]); let sum = 0, mx = 1; for (const k of ks) mx = Math.max(mx, Math.abs(o[k])); const r = ks.map(k => { sum += o[k]; return '<div class="lrow"><span>' + esc(T(k)) + '</span><b class="' + (o[k] < 0 ? 'neg' : 'pos') + '">' + (o[k] > 0 ? '+' : '') + fmt(o[k]) + '</b><i class="' + (o[k] < 0 ? 'n' : '') + '" style="width:' + Math.abs(o[k]) / mx * 100 + '%"></i></div>'; }).join(''); return (r || '<p class="mut sm">–</p>') + '<div class="lrow tot"><span>' + esc(T('k_sum')) + '</span><b class="' + (sum < 0 ? 'neg' : 'pos') + '">' + (sum > 0 ? '+' : '') + fmt(sum) + '\u00a0G</b></div>'; };
     if (tab === 'tax') {
       const taxes = safe(() => G.tax, null) || {}, keys = Object.keys(taxes).length ? Object.keys(taxes) : ['grund', 'gewerbe'];
       box.innerHTML = '<p class="sm mut">' + esc(T('k_taxHint')) + '</p>' + keys.map(k => '<div class="ktax"><label for="kt_' + k + '">' + esc(tt('k_tax' + k[0].toUpperCase() + k.slice(1), 's_ui_' + k) || k) + '</label><b id="ktv_' + k + '"></b><input id="kt_' + k + '" type="range" min="0" max="30" step="1"><small id="kth_' + k + '"></small></div>').join('') + '<h3>' + esc(T('k_thisMonth')) + '</h3><div id="kled"></div>';
       for (const k of keys) { const i = $('kt_' + k), v = $('ktv_' + k), h = $('kth_' + k), show = x => { v.textContent = x + ' %'; h.textContent = T(x <= 7 ? 'k_taxLow' : x <= 16 ? 'k_taxMid' : x <= 23 ? 'k_taxHigh' : 'k_taxMax'); h.className = x > 23 ? 'warn' : ''; }; i.value = taxes[k] === undefined ? 10 : taxes[k]; show(+i.value); i.oninput = () => { const r = safe(() => G.setTax(k, +i.value), +i.value); show(r === undefined ? +i.value : r); }; }
     } else {
-      box.innerHTML = '<div class="kstat"><span>' + ico('coin') + ' ' + esc(T('k_cash')) + ' <b>' + fmt(S.gold) + ' G</b></span><span>' + ico('pop') + ' <b>' + fmt(safe(() => G.pop, 0)) + '</b></span><span>' + ico('heart') + ' <b>' + safe(() => G.herz, 0) + ' %</b></span><span>' + ico('star') + ' <b>' + safe(() => G.ansehen, 0) + '</b></span></div><h3>' + esc(T('k_today')) + ' · ' + esc(t('s_rate', { v: (safe(() => SIM.dayRate(), 0) >= 0 ? '+' : '−') + Math.abs(safe(() => SIM.dayRate(), 0)) })) + '</h3><div id="kday"></div><h3>' + esc(T('k_thisMonth')) + '</h3><div id="kled"></div><h3>' + esc(T('k_history')) + '</h3><canvas class="kchart" id="kchart" width="300" height="46"></canvas><div id="khist"></div>';
+      box.innerHTML = '<div class="kstat"><span>' + ico('coin') + ' ' + esc(T('k_cash')) + ' <b>' + fmt(S.gold) + '\u00a0G</b></span><span>' + ico('pop') + ' <b>' + fmt(safe(() => G.pop, 0)) + '</b></span><span>' + ico('heart') + ' <b>' + safe(() => G.herz, 0) + ' %</b></span><span>' + ico('star') + ' <b>' + safe(() => G.ansehen, 0) + '</b></span></div><h3>' + esc(T('k_today')) + ' · ' + esc(t('s_rate', { v: (safe(() => SIM.dayRate(), 0) >= 0 ? '+' : '−') + Math.abs(safe(() => SIM.dayRate(), 0)) })) + '</h3><div id="kday"></div><h3>' + esc(T('k_thisMonth')) + '</h3><div id="kled"></div><h3>' + esc(T('k_history')) + '</h3><canvas class="kchart" id="kchart" width="300" height="46"></canvas><div id="khist"></div>';
     }
     const fill = () => {
       if (sheetKind !== 'fin' || !$('kled')) return clearInterval(sheetT);
@@ -550,7 +550,7 @@ window.ui = {
       g.clearRect(0, 0, W, Hh); g.fillStyle = '#2a1a10'; for (let y = 6; y < Hh; y += 8) g.fillRect(0, y, W, 1); g.fillStyle = '#6b4a1c'; g.fillRect(0, mid, W, 1);
       if (H.length) { const mx = Math.max(50, ...H.map(r => Math.abs(r.sum))), bw = Math.floor((W - 8) / 12), mp = Math.max(1, ...H.map(r => r.pop || 0)); H.forEach((r, i) => { const h = Math.round(Math.abs(r.sum) / mx * (r.sum < 0 ? Hh - mid - 3 : mid - 4)), x = 4 + i * bw; g.fillStyle = r.sum < 0 ? '#ff6a5a' : '#6fd08a'; g.fillRect(x + 2, r.sum < 0 ? mid + 1 : mid - h, bw - 5, Math.max(1, h)); g.fillStyle = r.sum < 0 ? '#a8362c' : '#3e9a5c'; g.fillRect(x + bw - 5, r.sum < 0 ? mid + 1 : mid - h, 2, Math.max(1, h)); });
         g.fillStyle = '#3fe6ff'; H.forEach((r, i) => { const y = Hh - 4 - Math.round((r.pop || 0) / mp * (Hh - 10)); g.fillRect(4 + i * bw + Math.floor(bw / 2) - 1, y, 3, 3); if (i) { const y0 = Hh - 4 - Math.round((H[i - 1].pop || 0) / mp * (Hh - 10)), x0 = 4 + (i - 1) * bw + Math.floor(bw / 2), x1 = 4 + i * bw + Math.floor(bw / 2); for (let x = x0; x <= x1; x += 2) g.fillRect(x, Math.round(y0 + (y - y0) * (x - x0) / (x1 - x0)) + 1, 1, 1); } }); }
-      const hh = H.length ? H.slice(-6).reverse().map(r => '<div class="lrow"><span>' + esc(r.name || '') + ' <span class="mut sm">' + ico('pop') + (r.pop || 0) + ' ' + ico('heart') + (r.herz || 0) + ' %</span></span><b class="' + (r.sum < 0 ? 'neg' : 'pos') + '">' + (r.sum > 0 ? '+' : '') + fmt(r.sum) + ' G</b></div>').join('') : '<p class="mut sm">' + esc(T('k_noHist')) + '</p>'; if ($('khist')._h !== hh) { $('khist').innerHTML = hh; $('khist')._h = hh; }
+      const hh = H.length ? H.slice(-6).reverse().map(r => '<div class="lrow"><span>' + esc(r.name || '') + ' <span class="mut sm">' + ico('pop') + (r.pop || 0) + ' ' + ico('heart') + (r.herz || 0) + ' %</span></span><b class="' + (r.sum < 0 ? 'neg' : 'pos') + '">' + (r.sum > 0 ? '+' : '') + fmt(r.sum) + '\u00a0G</b></div>').join('') : '<p class="mut sm">' + esc(T('k_noHist')) + '</p>'; if ($('khist')._h !== hh) { $('khist').innerHTML = hh; $('khist')._h = hh; }
     };
     fill(); sheetT = setInterval(fill, 900);
   },
@@ -571,7 +571,7 @@ window.ui = {
         const homes = (safe(() => G.freeHomes(ms.length), []) || []).map(b => ({ b, ck: safe(() => G.homeCheck(q.id, b.id), { ok: true }) })).filter(x => x.ck && x.ck.ok).sort((x, y) => (y.ck.wish ? 1 : 0) - (x.ck.wish ? 1 : 0)).slice(0, 3);
         const el = document.createElement('div'); el.className = 'kq'; el.dataset.q = q.id;
         el.innerHTML = '<div class="kf-port"></div><div><h3>' + esc(ms.length > 1 ? T('k_family', { n: a.last || '' }) : nameOf(a)) + '</h3><div class="who">' + ms.map(m => esc(nameOf(m)) + ' (' + (m.age || '?') + ')' + (m.arch ? ', ' + esc(tt('s_arch_' + m.arch) || m.arch) : '')).join('<br>') + '</div>' +
-          (pd.wish ? '<div class="wish">' + (/:/.test(pd.wish) ? '' : esc(T('k_wish')) + ': ') + esc(pd.wish) + '</div>' : '') + '<div class="sm">' + esc(T('k_savings')) + ' ' + fmt(sav) + ' G' + (left !== null ? ' · ' + esc(left <= 1 ? T('k_waits1') : T('k_waits', { n: left })) : '') + '</div></div><div class="row"></div>';
+          (pd.wish ? '<div class="wish">' + (/:/.test(pd.wish) ? '' : esc(T('k_wish')) + ': ') + esc(pd.wish) + '</div>' : '') + '<div class="sm">' + esc(T('k_savings')) + ' ' + fmt(sav) + '\u00a0G' + (left !== null ? ' · ' + esc(left <= 1 ? T('k_waits1') : T('k_waits', { n: left })) : '') + '</div></div><div class="row"></div>';
         el.querySelector('.kf-port').appendChild(portrait(pd.look || a.look, 'froh', 0, a));
         const row = el.querySelector('.row');
         if (!homes.length) { const s = document.createElement('span'); s.className = 'sm'; s.textContent = T('k_noHome'); row.appendChild(s); }
@@ -598,7 +598,7 @@ window.ui = {
       const d = G.BDEF[id], road = isRoad(id), facts = [];
       if (!road && d.w) facts.push(d.w + '×' + d.h); if (d.cap || d.house) facts.push(T('k_homes', { n: d.cap || d.house })); if (d.jobs) facts.push(T('k_jobs', { n: d.jobs })); if (d.gewinn) facts.push(T('k_profit', { n: d.gewinn })); else if (d.miete) facts.push(T('k_rentM', { n: d.miete }));
       return '<button class="card" data-t="' + esc(id) + '"><span class="pic"><img src="' + thumb(id) + '" alt=""></span><b>' + esc(bName(id)) + '</b>' + (window.SKIN ? SKIN.chips(id) : '') + '<span class="facts">' + esc(facts.join(' · ')) + '</span><span class="eff">' + esc(bDesc(id)) + '</span>' +
-        '<span class="cost">' + (d.cost ? fmt(d.cost) + ' G' : T('k_gratis')) + '</span>' + (road && d.cost ? '<span class="per">' + esc(T('k_perTile')) + '</span>' : '') + '<span class="lock"></span></button>';
+        '<span class="cost">' + (d.cost ? fmt(d.cost) + '\u00a0G' : T('k_gratis')) + '</span>' + (road && d.cost ? '<span class="per">' + esc(T('k_perTile')) + '</span>' : '') + '<span class="lock"></span></button>';
     }).join('') : '<p class="empty">' + esc(T('k_empty')) + '</p>';
     sheet('build', '<div class="bhead"><div class="tabs" role="tablist">' + tabs + '</div></div><div class="bwrap">' + subRow + '<div class="cards">' + cards + '</div></div>', null, 'build');
     for (const b of document.querySelectorAll('#sheet .tab')) b.onclick = () => ui.build(b.dataset.c);
@@ -617,7 +617,7 @@ window.ui = {
     $('place').hidden = false; const rl = safe(() => SIM.relocating, 0); $('placehint').textContent = bName(G.ghost.t) + ' · ' + (rl === 2 ? t('s_up_ask') : rl ? t('s_up_pick') : T('tapToPlace'));
     { const sm = document.createElement('small'); sm.className = 'krot'; sm.textContent = tt('k_drehTip') || ''; $('placehint').appendChild(sm); if ($('rotb')) $('rotb').setAttribute('aria-label', tt('k_dreh') || 'Drehen'); }
     $('placeimg').src = thumb(G.ghost.t);
-    { const gr = safe(() => G.S.gruend, null), sh = gr && gr.t === G.ghost.t ? gr.share : 0; $('okb').textContent = (rl === 2 ? t('s_up_yes') : T('place')) + ' (' + fmt(G.BDEF[G.ghost.t].cost - sh) + ' G)'; } ui.update(); ui.lage && ui.lage();
+    { const gr = safe(() => G.S.gruend, null), sh = gr && gr.t === G.ghost.t ? gr.share : 0; $('okb').textContent = (rl === 2 ? t('s_up_yes') : T('place')) + ' (' + fmt(G.BDEF[G.ghost.t].cost - sh) + '\u00a0G)'; } ui.update(); ui.lage && ui.lage();
   },
   endPlacing() { toolOff(); },
   tool(id) { pickTool(id); },
@@ -631,13 +631,13 @@ window.ui = {
     const auH = I.au && window.auImg ? '<h3>' + esc(t('s_bi_aus')) + '</h3><div class="klgl kaul">' + I.au.map(a => '<i class="' + (a[1] > 0 ? 'p' : 'm') + '"><span>' + auImg(a[0]) + ' ' + esc(t('s_ak_' + a[0])) + (a[3] && tt('s_auy_' + a[3]) ? ' <small>(' + esc(t('s_auy_' + a[3])) + ')</small>' : '') + '</span><u>' + (a[1] > 0 ? '+' : '−') + Math.abs(a[1]) + ' · ' + esc(t('s_lt_feld', { n: a[2] })) + '</u></i>').join('') + '</div>' : '';
     const grH = I.lage && I.lage.grp && I.lage.grp !== 'alle' ? '<p class="sm mut">' + esc(t('s_bi_grp', { g: t('s_g1_' + I.lage.grp) })) + '</p>' : '';
     const lgH = I.lage ? grH + '<h3>' + esc(t('s_lg_line', { l: I.lage.label, v: (I.lage.total > 0 ? '+' : I.lage.total < 0 ? '−' : '±') + Math.abs(I.lage.total) })) + '</h3><div class="klgl">' + (I.lage.items.length ? I.lage.items.slice(0, 5).map(r => '<i class="' + (r.v > 0 ? 'p' : 'm') + '"><span>' + esc((r.n > 1 ? r.n + '× ' : '') + r.name) + '</span><u>' + (r.v > 0 ? '+' : '−') + Math.abs(r.v) + '</u></i>').join('') : '<small>' + esc(t('s_lg_none')) + '</small>') + '</div>' : '';
-    const h = '<div class="kbw"><div><div class="who"><img src="' + thumb(b.t) + '" alt=""><div><h2>' + esc(I.name || bName(b.t)) + '</h2><p class="sm mut">' + esc(bDesc(b.t)) + '</p></div></div>' + (I.lines || []).map(l => '<p>' + esc(l) + '</p>').join('') + (I.rent ? '<div class="krent"><span>' + esc(t('s_rentT')) + '</span>' + I.rent.opts.map(o => '<button class="ghost' + (o.lv === I.rent.lv ? ' on' + (I.rent.unmut >= 0.3 ? ' w' : '') : '') + '" data-rl="' + o.lv + '">' + esc(o.label) + '<small>' + fmt(o.g) + ' G</small></button>').join('') + '</div><p class="sm mut">' + esc(I.rent.opts[I.rent.lv].hint) + '</p>' : '') + (I.sort ? '<div class="krent"><span>' + esc(I.sort.label) + '</span>' + I.sort.opts.map(o => '<button class="ghost' + (o.id === I.sort.cur ? ' on' : '') + '" data-so="' + o.id + '">' + esc(o.label) + '</button>').join('') + '</div><p class="sm mut ksoh">' + esc(I.sort.hint) + '</p>' : '') +
+    const h = '<div class="kbw"><div><div class="who"><img src="' + thumb(b.t) + '" alt=""><div><h2>' + esc(I.name || bName(b.t)) + '</h2><p class="sm mut">' + esc(bDesc(b.t)) + '</p></div></div>' + (I.lines || []).map(l => '<p>' + esc(l) + '</p>').join('') + (I.rent ? '<div class="krent"><span>' + esc(t('s_rentT')) + '</span>' + I.rent.opts.map(o => '<button class="ghost' + (o.lv === I.rent.lv ? ' on' + (I.rent.unmut >= 0.3 ? ' w' : '') : '') + '" data-rl="' + o.lv + '">' + esc(o.label) + '<small>' + fmt(o.g) + '\u00a0G</small></button>').join('') + '</div><p class="sm mut">' + esc(I.rent.opts[I.rent.lv].hint) + '</p>' : '') + (I.sort ? '<div class="krent"><span>' + esc(I.sort.label) + '</span>' + I.sort.opts.map(o => '<button class="ghost' + (o.id === I.sort.cur ? ' on' : '') + '" data-so="' + o.id + '">' + esc(o.label) + '</button>').join('') + '</div><p class="sm mut ksoh">' + esc(I.sort.hint) + '</p>' : '') +
       '<div class="row">' + (I.closed && I.reno != null ? '<button id="renb" class="pri"' + (I.reno ? ' data-cost="' + I.reno + '"' : '') + '>' + esc(I.reno ? T('k_restore', { g: fmt(I.reno) }) : (tt('s_btnRenoFree') || T('k_restore', { g: 0 }))) + '</button>' : '') + ((I.actions || []).filter(a => a.id !== 'reno').map(a => '<button class="' + (a.id === 'stadt' || a.id === 'up' || a.id === 'reloc' ? 'pri' : 'ghost') + '" data-sa="' + esc(a.id) + '"' + (a.cost ? ' data-cost="' + a.cost + '"' : '') + '>' + esc(a.label) + '</button>').join('')) + (d.fixed ? '' : '<button id="delb" class="ghost">' + esc(T('k_tear')) + '</button>') + '</div></div><div>' + (I.units && lgH ? lgH : (lgH || auH || fx)) + (I.units ? '<h3>' + esc(T('k_flats')) + ' · ' + I.units.filter(x => x.people.length).length + '/' + I.units.length + '</h3><div class="kunits">' + (I.units.length > 4 ? I.units.filter(x => x.people.length).slice(0, 6) : I.units).map(x => '<span>' + esc(tt('s_u_whg') ? t('s_u_whg', { n: x.n }) : x.n) + '</span><b class="' + (x.people.length ? '' : 'fr') + '"' + (x.people[0] ? ' data-p="' + x.people[0].id + '"' : '') + '>' + esc(x.label) + '</b>').join('') + '</div>' : ppl(T('k_residents'), I.residents)) + ppl(T('k_staff'), I.staff) + '</div></div>';
     if (refresh && sheetKind === 'binfo' && $('sheet').querySelector('.body')) { if (h === ui._bh) return; $('sheet').querySelector('.body').innerHTML = h; } else { ui._bt0 = performance.now(); sheet('binfo', '<div class="body">' + h + '</div>', b); sheetT = setInterval(() => sheetKind === 'binfo' && sheetObj === b ? ui.binfo(b, true) : clearInterval(sheetT), 1200); }
     ui._bh = h;
     for (const ub of document.querySelectorAll('#sheet .kunits b[data-p]')) ub.onclick = () => ui.file({ id: +ub.dataset.p });
     for (const pb of document.querySelectorAll('#sheet .plist button')) pb.onclick = () => ui.file({ id: +pb.dataset.p });
-    for (const ab of document.querySelectorAll('#sheet .row [data-sa]')) ab.onclick = ev => { if (ev && ev.isTrusted && performance.now() - (ui._bt0 || 0) < 450) return; const a = (safe(() => G.buildingInfo(b).actions, []) || []).find(x => x.id === ab.dataset.sa); if (a) safe(() => a.fn()); ui._bh = ''; ui.binfo(b, true); };
+    for (const ab of document.querySelectorAll('#sheet .row [data-sa]')) ab.onclick = ev => { if (ev && ev.isTrusted && performance.now() - (ui._bt0 || 0) < 450) return; const a = (safe(() => G.buildingInfo(b).actions, []) || []).find(x => x.id === ab.dataset.sa); if (a) safe(() => a.fn()); if (ab.dataset.sa === 'move') return; ui._bh = ''; ui.binfo(b, true); };
     for (const rb2 of document.querySelectorAll('#sheet .krent [data-rl]')) rb2.onclick = ev => { if (ev && ev.isTrusted && performance.now() - (ui._bt0 || 0) < 450) return; safe(() => G.buildingInfo(b).rent.set(+rb2.dataset.rl)); safe(() => window.SND && SND.play('klick')); ui._bh = ''; ui.binfo(b, true); };
     for (const sb of document.querySelectorAll('#sheet .krent [data-so]')) sb.onclick = ev => { if (ev && ev.isTrusted && performance.now() - (ui._bt0 || 0) < 450) return; safe(() => G.buildingInfo(b).sort.set(sb.dataset.so)); ui._bh = ''; ui.binfo(b, true); };
     const rb = $('renb'); if (rb) { rb.disabled = S.gold < I.reno; rb.onclick = () => { safe(() => G.renovate(b)); ui.binfo(b, true); }; }
@@ -680,11 +680,11 @@ window.ui = {
     if (L) {
       const dn = L.filter(q => q.done).length, ai = L.findIndex(q => q.active), act = L[ai], next = ai >= 0 ? L.slice(ai + 1, ai + (safe(() => STORY.side, null) ? 3 : 4)) : [], hint = safe(() => STORY.hint && STORY.hint(), '');
       body = '<p class="kg-prog"><span class="kbar"><i style="width:' + Math.round(dn / L.length * 100) + '%;background:#6fd08a"></i></span><span>' + esc(T('k_qDone', { n: dn, m: L.length })) + '</span></p>' +
-        (act ? '<div class="kg-act"><small>' + esc(T('k_qNow')) + '</small><b>' + ico('quest') + ' ' + esc(act.title) + (cur && cur.max > 1 ? ' (' + cur.cur + '/' + cur.max + ')' : '') + '</b><span>' + esc(act.goal || '') + '</span>' + (hint ? '<span class="mut sm">' + esc(hint) + '</span>' : '') + (act.gold ? '<em>+' + fmt(act.gold) + ' G</em>' : '') + '</div>' : '<p>' + esc(G.S.flags && G.S.flags.free ? t('s_free_hello') : T('allGoals')) + '</p>') +
+        (act ? '<div class="kg-act"><small>' + esc(T('k_qNow')) + '</small><b>' + ico('quest') + ' ' + esc(act.title) + (cur && cur.max > 1 ? ' (' + cur.cur + '/' + cur.max + ')' : '') + '</b><span>' + esc(act.goal || '') + '</span>' + (hint ? '<span class="mut sm">' + esc(hint) + '</span>' : '') + (act.gold ? '<em>+' + fmt(act.gold) + '\u00a0G</em>' : '') + '</div>' : '<p>' + esc(G.S.flags && G.S.flags.free ? t('s_free_hello') : T('allGoals')) + '</p>') +
         (safe(() => STORY.side, null) ? (sd => '<div class="kg-act side"><small>' + esc(T('k_qSide')) + ' ' + sd.step + '/' + sd.max + '</small><b>' + ico('quest') + ' ' + esc(sd.title) + '</b><span>' + esc(sd.goal) + '</span></div>')(STORY.side) : '') +
-        (next.length ? '<small class="mut">' + esc(T('k_qNext')) + '</small><ol class="goals">' + next.map(q => '<li><span>·</span><span>' + esc(q.title) + '</span>' + (q.gold ? '<em>+' + fmt(q.gold) + ' G</em>' : '') + '</li>').join('') + '</ol>' : '');
+        (next.length ? '<small class="mut">' + esc(T('k_qNext')) + '</small><ol class="goals">' + next.map(q => '<li><span>·</span><span>' + esc(q.title) + '</span>' + (q.gold ? '<em>+' + fmt(q.gold) + '\u00a0G</em>' : '') + '</li>').join('') + '</ol>' : '');
     }
-    { const BL = safe(() => window.BRETT && BRETT.on ? BRETT.list : null, null); if (BL) { if (!L || !cur) body = ''; body += '<div class="kbrett"><h3>' + ico('quest') + ' ' + esc(t('s_brett_t')) + '</h3>' + (BL.length ? BL.map(v => '<div class="kg-act brett ' + v.kind + '"><small>' + esc(t('s_brett_' + v.kind)) + '</small><b>' + esc(v.title) + (v.max > 1 ? ' (' + v.cur + '/' + v.max + ')' : '') + '</b><span>' + esc(v.goal) + '</span><span class="kbar"><i style="width:' + Math.round(v.cur / v.max * 100) + '%;background:#6fd08a"></i></span><em>+' + fmt(v.gold) + ' G · +' + v.an + ' ★</em></div>').join('') : '<p class="mut">' + esc(t('s_brett_leer')) + '</p>') + '</div>'; } }
+    { const BL = safe(() => window.BRETT && BRETT.on ? BRETT.list : null, null); if (BL) { if (!L || !cur) body = ''; body += '<div class="kbrett"><h3>' + ico('quest') + ' ' + esc(t('s_brett_t')) + '</h3>' + (BL.length ? BL.map(v => '<div class="kg-act brett ' + v.kind + '"><small>' + esc(t('s_brett_' + v.kind)) + '</small><b>' + esc(v.title) + (v.max > 1 ? ' (' + v.cur + '/' + v.max + ')' : '') + '</b><span>' + esc(v.goal) + '</span><span class="kbar"><i style="width:' + Math.round(v.cur / v.max * 100) + '%;background:#6fd08a"></i></span><em>+' + fmt(v.gold) + '\u00a0G · +' + v.an + ' ★</em></div>').join('') : '<p class="mut">' + esc(t('s_brett_leer')) + '</p>') + '</div>'; } }
     sheet('goals', '<h2>' + esc(T('k_quests')) + '</h2><div class="body">' + body + '</div>', null, 'kfit');
   },
   menu() {
@@ -809,31 +809,59 @@ try {
   };
 }
 }
-// ---------- Felder wie bei Sims (Abschnitt 17, iPhone-Test): Tippen = Startpunkt, Ziehen = Länge in einer Reihe, „Bauen“ bestätigt.
-// Gezeichnet wird erst nach „Bauen“ – versehentliches Ziehen verändert nur die Vorschau. render.js bleibt unverändert: SIM.paint wird für Felder abgefangen.
+// ---------- Planen statt Malen (r29): Steuerung je Objekt-Art ----------
+// Linie (Straßen, Wege): Startpunkt antippen, vom Punkt aus ziehen = Strecke mit einer Ecke (Sims-Art). Tippen woanders = Endpunkt.
+// Fläche (Felder, Teich, Blumen, Bäume): Startpunkt antippen, ziehen = Rechteck; Bäume füllen die Fläche locker.
+// Wischen, das NICHT am Start-/Endpunkt beginnt, verschiebt die Karte. Gebaut wird erst mit „Bauen“. render.js bleibt unverändert (SIM.paint wird abgefangen).
 (() => {
-  const $ = id => document.getElementById(id), LINE = { start: null, cur: null, tiles: [] }; let fresh = true;
-  const isLine = tp => tp === 'feld';
+  const $ = id => document.getElementById(id), P = { start: null, cur: null, tiles: [] }, KEY = 'fogwick_planhint';
+  const LINE = ['road_street', 'road_dirt', 'road_cross', 'road_remove'], AREA = ['feld', 'pond', 'flowers', 'baum', 'pine', 'bush'], SPARSE = ['baum', 'pine', 'bush'];
+  const kind = tp => LINE.includes(tp) ? 'line' : AREA.includes(tp) ? 'area' : null;
+  const en = () => document.documentElement.lang === 'en', L = (d, e) => en() ? e : d;
+  const boot = () => { if (!window.SIM || !SIM.BDEF) return setTimeout(boot, 200); for (const k of ['flowers', 'baum', 'pine', 'bush']) if (SIM.BDEF[k]) SIM.BDEF[k].paintObj = 1; }; boot();   // Bäume/Blumen als Fläche ziehen
   const orig = SIM.paint;
-  const lineTiles = () => { const a = LINE.start, b = LINE.cur || a; if (!a) return []; const dx = b[0] - a[0], dy = b[1] - a[1], hor = Math.abs(dx) >= Math.abs(dy), n = hor ? Math.abs(dx) : Math.abs(dy), s = Math.sign(hor ? dx : dy) || 1, o = [];
-    for (let i = 0; i <= Math.min(n, 30); i++) { const x = a[0] + (hor ? i * s : 0), y = a[1] + (hor ? 0 : i * s); if (SIM.canPlace('feld', x, y)) o.push([x, y]); } return o; };
-  SIM.paint = function (tp, x, y, quiet) {
-    if (!isLine(tp)) return orig.apply(this, arguments);
-    if (fresh) { fresh = false; const s = LINE.start, near = s && LINE.tiles.some(t => Math.abs(t[0] - x) + Math.abs(t[1] - y) <= 1); if (!near) { LINE.start = [x, y]; LINE.cur = null; } else LINE.cur = [x, y]; }
-    else LINE.cur = [x, y];
-    LINE.tiles = lineTiles(); show(); return false; };
-  addEventListener('pointerdown', e => { if (e.target && e.target.id === 'game') fresh = true; }, true);
+  SIM.paint = function (tp, x, y, quiet) { if (kind(tp) && P.live) return false; return orig.apply(this, arguments); };   // Ziehen auf der Karte malt nicht mehr direkt
+  const ok = (tp, x, y) => { try { return SIM.canPaint(tp, x, y); } catch (e) { return false; } };
+  const hash = (x, y) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
+  function plan() { const a = P.start, b = P.cur || a, tp = window.G && G.tool; if (!a || !tp) return [];
+    const o = [], push = (x, y) => { if (!o.some(t => t[0] === x && t[1] === y) && ok(tp, x, y)) o.push([x, y]); };
+    if (kind(tp) === 'line') { const dx = b[0] - a[0], dy = b[1] - a[1], hor = Math.abs(dx) >= Math.abs(dy); let x = a[0], y = a[1], n = 0; push(x, y);
+      while ((x !== b[0] || y !== b[1]) && n++ < 80) { if (hor ? x !== b[0] : y === b[1]) x += Math.sign(b[0] - x); else y += Math.sign(b[1] - y); push(x, y); } }
+    else { const x0 = Math.min(a[0], b[0]), x1 = Math.min(Math.max(a[0], b[0]), x0 + 11), y0 = Math.min(a[1], b[1]), y1 = Math.min(Math.max(a[1], b[1]), y0 + 11);
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!SPARSE.includes(tp) || (x === a[0] && y === a[1]) || hash(x, y) < 0.55) push(x, y); }
+    return o; }
+  // Bildschirm → Kachel (gleiche Rechnung wie render.js)
+  const tileAt = (cx, cy) => { const v = G.view, r = $('game').getBoundingClientRect(), bx = (cx - r.left) * v.VW / r.width + v.cam.x, by = (cy - r.top) * v.VH / r.height + v.cam.y, sx = bx - v.OX, sy = by - v.OY; return [Math.floor((sy + sx / 2) / 16), Math.floor((sy - sx / 2) / 16)]; };
+  const near = (t, u) => u && Math.abs(t[0] - u[0]) <= 1 && Math.abs(t[1] - u[1]) <= 1;
+  let g = null;
+  addEventListener('pointerdown', e => { const tp = window.G && G.tool; if (!kind(tp) || e.target.id !== 'game' || (e.button && e.button !== 0)) return;
+    if (g && g.id !== e.pointerId) { g = null; return; }   // zweiter Finger: render.js zoomt/verschiebt
+    P.live = true; const t = tileAt(e.clientX, e.clientY);
+    g = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, mode: P.start && near(t, P.cur) ? 'end' : P.start && near(t, P.start) ? 'start' : 'wait' };
+    if (!localStorage.getItem(KEY)) { try { localStorage.setItem(KEY, '1'); } catch (er) { /* egal */ } window.ui && ui.toast(L('Tippe den Startpunkt – dann vom Punkt aus ziehen. Woanders wischen = Karte verschieben.', 'Tap the starting point – then drag from it. Swipe elsewhere = move the map.')); } }, true);
+  addEventListener('pointermove', e => { if (!g || e.pointerId !== g.id) return; const dx = e.clientX - g.x, dy = e.clientY - g.y; g.x = e.clientX; g.y = e.clientY;
+    if (g.mode === 'wait' && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 8) g.mode = 'pan';
+    if (g.mode === 'pan') { const v = G.view, r = $('game').getBoundingClientRect(); v.cam.x -= dx * v.VW / r.width; v.cam.y -= dy * v.VH / r.height; return; }
+    if (g.mode === 'end' || g.mode === 'start') { const t = tileAt(e.clientX, e.clientY); if (g.mode === 'end') P.cur = t; else { if (!P.cur) P.cur = P.start; P.start = t; } P.tiles = plan(); show(); } }, true);
+  const up = e => { if (!g) { setTimeout(() => { if (!g) P.live = false; }, 0); return; } if (e.pointerId !== g.id) return; const m = g.mode; g = null; setTimeout(() => { P.live = false; }, 0);
+    if (m === 'wait') { const t = tileAt(e.clientX, e.clientY); if (!P.start) { P.start = t; P.cur = t; } else P.cur = t; P.tiles = plan(); show(); } };
+  addEventListener('pointerup', up, true); addEventListener('pointercancel', e => { if (g && e.pointerId === g.id) { g = null; P.live = false; } }, true);
   const pv = document.createElement('div'); pv.id = 'kfldpv'; pv.hidden = true; document.body.appendChild(pv);
-  const st = document.createElement('style'); st.textContent = '#kfldpv{position:fixed;inset:0;pointer-events:none;z-index:15}#kfldpv[hidden]{display:none}#kfldpv i{position:absolute;width:22px;height:12px;margin:-6px 0 0 -11px;border-radius:50%;background:#9be06a;box-shadow:0 0 0 2px #2f6a2a;opacity:.9}#kfldpv i.s{background:#ffd84a;box-shadow:0 0 0 2px #6b4a12}#fldok[hidden]{display:none}'; document.head.appendChild(st);
+  const st = document.createElement('style'); st.textContent = '#kfldpv{position:fixed;inset:0;pointer-events:none;z-index:15}#kfldpv[hidden]{display:none}#kfldpv i{position:absolute;width:22px;height:12px;margin:-6px 0 0 -11px;border-radius:50%;background:#9be06a;box-shadow:0 0 0 2px #2f6a2a;opacity:.9}#kfldpv.line i{background:#ffe28a;box-shadow:0 0 0 2px #8a5a12}#kfldpv.rm i{background:#f08a7a;box-shadow:0 0 0 2px #8a2a1a}#kfldpv i.s,#kfldpv i.e{width:30px;height:16px;margin:-8px 0 0 -15px;background:#ffd84a;box-shadow:0 0 0 3px #6b4a12}#fldok[hidden]{display:none}'; document.head.appendChild(st);
+  function commit() { const tp = G.tool, d = G.BDEF[tp]; let n = 0; for (const [x, y] of P.tiles) { if (G.S.gold < (d.cost || 0)) break; if (orig.call(SIM, tp, x, y, true)) n++; } if (n) SIM.sfx && SIM.sfx('tick'); P.start = null; P.cur = null; P.tiles = []; show(); window.ui && ui.update(); }
   function show() { const G = window.G, tool = G && G.tool; let b = $('fldok');
-    if (!b && $('tbdone')) { b = document.createElement('button'); b.id = 'fldok'; b.className = 'pri'; b.type = 'button'; $('tbdone').before(b); b.onclick = e => { e.stopPropagation(); let n = 0; for (const [x, y] of LINE.tiles) if (orig.call(SIM, 'feld', x, y, true)) n++; if (n) SIM.sfx('tick'); LINE.start = null; LINE.cur = null; LINE.tiles = []; show(); window.ui && ui.update(); }; }
-    const on = isLine(tool) && LINE.tiles.length > 0; if (!isLine(tool)) { LINE.start = null; LINE.tiles = []; }
-    if (b) { b.hidden = !on; if (on) { const c = LINE.tiles.length * G.BDEF.feld.cost; b.textContent = t('s_fld_ok', { n: LINE.tiles.length, g: c }); b.disabled = G.S.gold < c; } }
-    { const h = $('tbhint'); if (h && isLine(tool)) h.textContent = t(LINE.start ? 's_fld_hint2' : 's_fld_hint1'); }
-    pv.hidden = !on; if (on && pv.children.length !== LINE.tiles.length) pv.innerHTML = LINE.tiles.map((_, i) => '<i' + (i === 0 ? ' class="s"' : '') + '></i>').join(''); pos(); }
-  function pos() { if (pv.hidden || !window.G || !G.clientOf) return; LINE.tiles.forEach((tl, i) => { const p = G.clientOf(tl[0] * 16 + 8, tl[1] * 16 + 8, 0), d = pv.children[i]; if (d) { d.style.left = Math.round(p[0]) + 'px'; d.style.top = Math.round(p[1]) + 'px'; } }); }
-  const loop = () => { if (window.G && G.tool !== undefined) { if (!isLine(G.tool) && (LINE.start || !pv.hidden)) show(); else if (isLine(G.tool)) pos(); } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
-  setInterval(() => { if (window.G && isLine(G.tool)) show(); }, 400);
+    if (!b && $('tbdone')) { b = document.createElement('button'); b.id = 'fldok'; b.className = 'pri'; b.type = 'button'; $('tbdone').before(b); b.onclick = e => { e.stopPropagation(); commit(); }; }
+    if (!kind(tool)) { P.start = null; P.cur = null; P.tiles = []; }
+    const on = !!kind(tool) && P.tiles.length > 0;
+    if (b) { b.hidden = !on; if (on) { const c = P.tiles.length * (G.BDEF[tool].cost || 0); b.textContent = (tool === 'road_remove' ? L('Entfernen', 'Remove') : L('Bauen', 'Build')) + ' (' + P.tiles.length + ' · ' + c + '\u00a0G)'; b.disabled = G.S.gold < c; } }
+    { const h = $('tbhint'); if (h && kind(tool)) h.textContent = !P.start ? L('Startpunkt antippen', 'Tap the starting point') : kind(tool) === 'line' ? L('Vom gelben Punkt ziehen = Strecke · Tippen = Endpunkt', 'Drag from the yellow dot = route · tap = end point') : L('Vom gelben Punkt ziehen = Fläche', 'Drag from the yellow dot = area'); }
+    pv.hidden = !on; pv.className = kind(tool) === 'line' ? (tool === 'road_remove' ? 'line rm' : 'line') : '';
+    if (on) { const n = P.tiles.length + 2; if (pv.children.length !== n) pv.innerHTML = '<i class="s"></i><i class="e"></i>' + P.tiles.map(() => '<i></i>').join(''); } pos(); }
+  function pos() { if (pv.hidden || !window.G || !G.clientOf) return; const at = (d, t) => { if (!d || !t) return; const p = G.clientOf(t[0] * 16 + 8, t[1] * 16 + 8, 0); d.style.left = Math.round(p[0]) + 'px'; d.style.top = Math.round(p[1]) + 'px'; };
+    at(pv.children[0], P.start); at(pv.children[1], P.cur || P.start); P.tiles.forEach((tl, i) => at(pv.children[i + 2], tl)); }
+  const loop = () => { if (window.G && G.tool !== undefined) { if (!kind(G.tool) && (P.start || !pv.hidden)) show(); else if (kind(G.tool)) pos(); } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+  setInterval(() => { if (window.G && kind(G.tool)) { P.tiles = P.start ? plan() : []; show(); } }, 500);
+  window.PLAN = { get tiles() { return P.tiles; }, get start() { return P.start; }, commit, kind };
 })();
 
 // ---------- Bezahlen überall gleich: zu teure Knöpfe grau + „Es fehlen X G“ (live), Tipp darauf = Hinweis mit Ziel-Rechner ----------
@@ -841,29 +869,32 @@ try {
   const $ = id => document.getElementById(id), G = () => window.G, esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const rate = () => { try { return SIM.dayRate(); } catch (e) { return 0; } };
   // Ziel-Rechner: Spielstunden/Minuten bei 1× bis „g“ G erreicht sind (1 Spieltag = 24 Spielstunden = 5 Min. bei 1×)
-  const eta = g => { const miss = Math.ceil(g - G().S.gold), r = rate(); if (miss <= 0) return { miss: 0 }; if (r <= 0) return { miss, h: null }; const h = miss / r * 24; return { miss, h, min: h / 24 * 5 }; };
+  // Ziel-Rechner in Echtzeit beim aktuellen Tempo: „900 G in ca. 2 Min 30 s“
+  const sec = () => { try { return SIM.secRate(); } catch (e) { return 0; } };
+  const eta = g => { const miss = Math.ceil(g - G().S.gold), r = sec(); if (miss <= 0) return { miss: 0 }; if (r <= 0) return { miss, s: null }; return { miss, s: miss / r }; };
   window.FEHLT = eta;
-  const etaTxt = e => e.h == null ? t('s_eta_nie') : t('s_eta', { h: e.h < 1 ? '<1' : Math.round(e.h), m: e.min < 1 ? '<1' : Math.round(e.min) });
+  const dur = x => { x = Math.max(1, Math.round(x)); const en = LANG === 'en'; if (x < 60) return x + '\u00a0s'; if (x < 3600) { const m = Math.floor(x / 60), r = x % 60; return m + '\u00a0' + (en ? 'min' : 'Min') + (r && m < 10 ? ' ' + r + '\u00a0s' : ''); } const h = Math.floor(x / 3600), m = Math.round(x % 3600 / 60); return h + '\u00a0' + (en ? 'h' : 'Std') + (m ? ' ' + m + '\u00a0' + (en ? 'min' : 'Min') : ''); };
+  const etaTxt = e => e.s == null ? t('s_eta_nie') : t('s_eta', { t: dur(e.s), x: Math.max(1, G().S.speed || 1) });
   const upd = () => { if (!G() || !G().S) return; const gold = G().S.gold; for (const b of document.querySelectorAll('[data-cost]')) { const c = +b.dataset.cost, poor = gold < c; b.classList.toggle('kpoor', poor); if (poor) { const m = t('s_fehlt', { g: Math.ceil(c - gold) }); if (b.dataset.miss !== m) b.dataset.miss = m; } } };
   setInterval(upd, 400); new MutationObserver(() => upd()).observe(document.body, { childList: true, subtree: true });
   addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-cost].kpoor'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation(); const x = eta(+b.dataset.cost); window.ui && ui.toast(t('s_fehlt', { g: x.miss }) + ' – ' + etaTxt(x)); }, true);
   const st = document.createElement('style'); st.textContent = '.kpoor{filter:grayscale(.75);opacity:.8;position:relative}.kpoor::after{content:attr(data-miss);display:block;font-size:12px;line-height:1.1;color:#c0392b;font-weight:400;filter:none}' +
     '#kgeld{display:flex;flex-direction:column;gap:6px}#kgeld .kg-big{display:grid;grid-template-columns:1fr 1fr;gap:6px}#kgeld .kg-big div{padding:6px 10px;border:2px solid #c9a46a;border-radius:8px;background:#fffaf0;display:flex;flex-direction:column}#kgeld .kg-big span{font-size:14px;opacity:.8}#kgeld .kg-big b{font-size:26px;font-weight:400}#kgeld .p{color:#2f7a2a}#kgeld .m{color:#c0392b}' +
-    '#kgeld .kg-rows{display:grid;grid-template-columns:1fr auto auto;gap:2px 14px;font-size:15px}#kgeld .kg-rows b{font-weight:400;text-align:right}#kgeld .kg-rows .h{opacity:.7;font-size:13px}#kgeld .kg-ziel{padding:6px 10px;border:2px dashed #8a5a2b;border-radius:8px;background:#fff6dc;font-size:16px}#kgeld .kg-ziel b{font-size:20px;font-weight:400}' +
-    '@media (orientation:landscape) and (max-height:500px){#kgeld{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}#kgeld .kg-ziel{grid-column:1/3}#kgeld .kg-big b{font-size:22px}}';
+    '#kgeld .kg-rows{display:grid;grid-template-columns:1fr auto auto auto;gap:2px 14px;font-size:15px}#kgeld .kg-rows b{font-weight:400;text-align:right}#kgeld .kg-rows .h{opacity:.7;font-size:13px}#kgeld .kg-ziel{padding:6px 10px;border:2px dashed #8a5a2b;border-radius:8px;background:#fff6dc;font-size:16px}#kgeld .kg-ziel b{font-size:20px;font-weight:400}' +
+    '@media (orientation:landscape) and (max-height:500px){#kgeld .kg-rows{margin-top:44px}#kgeld{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}#kgeld .kg-ziel{grid-column:1/3}#kgeld .kg-big b{font-size:22px}}';
   document.head.appendChild(st);
   // Geld-Fenster (Tipp auf die Münzen): pro Tag und pro Spielstunde, nach Art, Saldo, Ziel-Rechner
   const ART = { s_l_grund: 'in', s_l_pacht: 'in', s_l_betrieb: 'in', s_l_foerder: 'in', s_l_unterhalt: 'out', s_l_lohn: 'out' };
-  ui.geld = () => { const g = G(), S = g.S, L = S.lastBk && S.lastBk.rent + S.lastBk.biz + S.lastBk.up > 0 ? S.lastBk : null, D = S.dayBk || { rent: 0, biz: 0, up: 0 }, f = L ? 1 : 6 / Math.max(1, (S.slice || 0) + 1), B = L || D;
-    const inc = { s_l_grund: B.rent * f, s_l_betrieb: B.biz * f }, out = { s_l_unterhalt: B.up * f }, tin = inc.s_l_grund + inc.s_l_betrieb, tout = out.s_l_unterhalt, net = tin - tout;
-    const fmt = v => Math.round(v).toLocaleString(LANG === 'en' ? 'en' : 'de-AT'), sg = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(v));
+  ui.geld = () => { const g = G(), S = g.S, R = SIM.rateT(), sp = Math.max(1, S.speed || 1), perS = v => v * sp / (window.SIM && SIM.DAY_SEC || 300);
+    const inc = { s_l_grund: R.rent, s_l_betrieb: R.biz, s_l_pacht: R.pacht, s_l_verkauf: R.sale, s_l_foerder: R.foer }, out = { s_l_unterhalt: R.up }, net = R.rent + R.biz + R.pacht + R.sale + R.foer - R.up;
+    const loc = LANG === 'en' ? 'en' : 'de-AT', fmt = v => Math.round(v).toLocaleString(loc), f1 = v => v.toLocaleString(loc, { minimumFractionDigits: Math.abs(v) < 0.095 && v ? 2 : 1, maximumFractionDigits: Math.abs(v) < 0.095 && v ? 2 : 1 }), sg = v => (v >= 0 ? '+' : '−') + fmt(Math.abs(v)), sg1 = v => (v >= 0 ? '+' : '−') + f1(Math.abs(v));
     let goal = null; try { const W = (g.wishBoard || []).filter(r => !r.locked && r.cost > S.gold).sort((a, b) => a.cost - b.cost)[0]; if (W) goal = { name: W.name, cost: W.cost }; } catch (e) { }
     if (!goal) { const c = Object.keys(g.BDEF).map(k => g.BDEF[k]).filter(d => !d.paint && !d.decor && !d.fixed && !d.hidden && d.cost > S.gold && !(window.SIM && SIM.reqLock(d.id)) && (d.tier || 0) <= S.stage).sort((a, b) => a.cost - b.cost)[0]; if (c) goal = { name: c.name, cost: c.cost }; }
     if (ui.geldZiel) goal = ui.geldZiel;
     const e = goal ? eta(goal.cost) : null;
-    const rows = (o, cls) => Object.keys(o).filter(k => Math.round(o[k])).map(k => '<span>' + esc(t(k)) + '</span><b class="' + cls + '">' + sg(cls === 'm' ? -o[k] : o[k]) + '</b><b class="h ' + cls + '">' + sg((cls === 'm' ? -o[k] : o[k]) / 24) + '</b>').join('');
-    const h = '<div id="kgeld"><div class="kg-big"><div><span>' + esc(t('s_g_kasse')) + '</span><b>' + fmt(S.gold) + ' G</b></div><div><span>' + esc(t('s_g_saldo')) + '</span><b class="' + (net >= 0 ? 'p' : 'm') + '">' + sg(net) + ' G</b><span>' + esc(t('s_g_proStd', { v: sg(net / 24) })) + '</span></div></div>' +
-      '<div class="kg-rows"><span class="h"></span><b class="h">' + esc(t('s_g_tag')) + '</b><b class="h">' + esc(t('s_g_std')) + '</b>' + rows(inc, 'p') + rows(out, 'm') + '</div>' +
+    const rows = (o, cls) => Object.keys(o).filter(k => Math.abs(o[k]) >= 0.5).map(k => { const v = cls === 'm' ? -o[k] : o[k]; return '<span>' + esc(t(k)) + '</span><b class="' + cls + '">' + sg1(perS(v)) + '</b><b class="' + cls + '">' + sg(perS(v) * 60) + '</b><b class="h ' + cls + '">' + sg(v) + '</b>'; }).join('');
+    const h = '<div id="kgeld"><div class="kg-big"><div><span>' + esc(t('s_g_kasse')) + '</span><b>' + fmt(S.gold) + '\u00a0G</b></div><div><span>' + esc(t('s_g_saldoS', { x: sp })) + '</span><b class="' + (net >= 0 ? 'p' : 'm') + '">' + sg1(perS(net)) + '\u00a0G</b><span>' + esc(sg(perS(net) * 60) + '\u00a0G ' + t('s_g_min') + ' · ' + sg(net) + '\u00a0G ' + t('s_g_tag')) + '</span></div></div>' +
+      '<div class="kg-rows"><span class="h"></span><b class="h">' + esc(t('s_g_sek')) + '</b><b class="h">' + esc(t('s_g_min')) + '</b><b class="h">' + esc(t('s_g_tag')) + '</b>' + rows(inc, 'p') + rows(out, 'm') + '</div>' +
       (goal ? '<div class="kg-ziel">' + esc(t('s_g_ziel', { b: goal.name, g: fmt(goal.cost) })) + '<br><b>' + (e.miss <= 0 ? esc(t('s_g_reicht')) : esc(t('s_fehlt', { g: fmt(e.miss) })) + ' · ' + esc(etaTxt(e))) + '</b></div>' : '') + '</div>';
     if (ui.open === 'geld' && $('kgeldb')) { if ($('kgeldb')._h !== h) { $('kgeldb').innerHTML = h; $('kgeldb')._h = h; } return; }
     ui._sheet('geld', '<h2>' + esc(t('s_g_title')) + '</h2><div class="body" id="kgeldb">' + h + '</div><div class="row"><button class="ghost" id="kgfin">' + esc(t('s_g_mehr')) + '</button></div>', null, 'kfit');
@@ -905,7 +936,7 @@ try {
   const btns = list => { list = (list || []).filter(Boolean); if (!list.length) return null; const row = document.createElement('div'); row.className = 'kgo-r';
     for (const a of list) { const b = document.createElement('button'); b.className = 'kgo'; b.type = 'button';
       if (a.lock) { b.disabled = true; b.classList.add('lk'); b.innerHTML = esc(a.label) + '<small>🔒 ' + esc(a.lock) + '</small>'; }
-      else { b.innerHTML = esc(a.label) + (a.cost ? ' · ' + ui._bm.fmt(a.cost) + ' G' : '') + ' <i>→</i>'; if (a.cost) b.dataset.cost = a.cost; b.onclick = ev => { if (b.classList.contains('kpoor')) return; ev.stopPropagation(); a.run(); }; }
+      else { b.innerHTML = esc(a.label) + (a.cost ? ' · ' + ui._bm.fmt(a.cost) + '\u00a0G' : '') + ' <i>→</i>'; if (a.cost) b.dataset.cost = a.cost; b.onclick = ev => { if (b.classList.contains('kpoor')) return; ev.stopPropagation(); a.run(); }; }
       row.appendChild(b); }
     return row; };
   const put = (box, row) => { if (!box || !row) return; const em = [...box.children].find(c => c.tagName === 'EM'); box.insertBefore(row, em || null); if (em) row.appendChild(em); };   // Belohnung bleibt unten rechts in IHRER Aufgabe
@@ -930,4 +961,36 @@ try {
     '#sheet.kg-tight .kg-act{padding:4px 8px!important;margin-bottom:4px!important;gap:1px!important}#sheet.kg-tight .kg-act>span:not(.kbar){font-size:13px!important;line-height:1.2!important}#sheet.kg-tight .kg-act b{font-size:16px!important}#sheet.kg-tight .kg-act>small{font-size:12px!important}#sheet.kg-tight .kg-act.brett>.kbar{display:none!important}#sheet.kg-tight .kgo{padding:3px 9px;min-height:28px;font-size:13px}#sheet.kg-tight .kgo-r{margin:2px 0 0}#sheet.kg-tight .kbrett h3{margin:2px 0!important;font-size:16px}' +
     '@media (orientation:landscape) and (max-height:520px){#sheet .kbrett{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#sheet .kbrett h3{grid-column:1/-1;margin:2px 0}#sheet .kbrett .kg-act.brett{margin:0}}';
   document.head.appendChild(st);
+})();
+
+// ---------- PC: Fenster am Titel verschiebbar (r29) – Position pro Fenster-Art gemerkt, Doppelklick = zurück; Handy unverändert ----------
+(() => {
+  const PC = () => matchMedia('(pointer:fine)').matches && innerWidth >= 900, KEY = 'fogwick_winpos';
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }, store = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* egal */ } };
+  const kindOf = el => el.id === 'sfb-panel' ? 'ankunft' : (window.ui && ui.open) || '';
+  const place = (el, x, y) => { const r = el.getBoundingClientRect(); x = Math.max(0, Math.min(innerWidth - r.width, x)); y = Math.max(0, Math.min(innerHeight - Math.min(r.height, 80), y));
+    for (const [k, v] of [['left', x + 'px'], ['top', y + 'px'], ['right', 'auto'], ['bottom', 'auto'], ['transform', 'none'], ['margin', '0']]) el.style.setProperty(k, v, 'important'); el.dataset.moved = '1'; return [x, y]; };
+  const reset = el => { for (const k of ['left', 'top', 'right', 'bottom', 'transform', 'margin']) el.style.removeProperty(k); delete el.dataset.moved; };
+  const apply = el => { if (!el || el.hidden || !PC()) return; const k = kindOf(el), p = k && load()[k]; if (p) { if (el._k !== k || !el.dataset.moved) place(el, p[0], p[1]); } else if (el.dataset.moved && el._k !== k) reset(el); el._k = k; };
+  let drag = null;
+  addEventListener('pointerdown', e => { if (!PC() || e.button !== 0) return; const h = e.target.closest && e.target.closest('#sheet > h2, #sheet .bm-top, #sfb-panel h2'); if (!h) return; const el = h.closest('#sheet, #sfb-panel'); if (!el) return;
+    const r = el.getBoundingClientRect(); drag = { el, dx: e.clientX - r.left, dy: e.clientY - r.top, k: kindOf(el) }; e.preventDefault(); }, true);
+  addEventListener('pointermove', e => { if (!drag) return; const p = place(drag.el, e.clientX - drag.dx, e.clientY - drag.dy); drag.p = p; });
+  addEventListener('pointerup', () => { if (!drag) return; if (drag.p && drag.k) { const o = load(); o[drag.k] = drag.p; store(o); } drag = null; });
+  addEventListener('dblclick', e => { const h = e.target.closest && e.target.closest('#sheet > h2, #sfb-panel h2'); if (!h || !PC()) return; const el = h.closest('#sheet, #sfb-panel'), k = kindOf(el), o = load(); delete o[k]; store(o); reset(el); });
+  setInterval(() => { apply(document.getElementById('sheet')); apply(document.getElementById('sfb-panel')); }, 250);
+  { const sh = document.getElementById('sheet'); sh && new MutationObserver(() => apply(sh)).observe(sh, { childList: true }); new MutationObserver(() => apply(document.getElementById('sfb-panel'))).observe(document.body, { childList: true }); }
+  addEventListener('resize', () => { for (const id of ['sheet', 'sfb-panel']) { const el = document.getElementById(id); if (el && el.dataset.moved) { const r = el.getBoundingClientRect(); place(el, r.left, r.top); } } });
+  const st = document.createElement('style'); st.textContent = '@media (pointer:fine) and (min-width:900px){#sheet>h2,#sfb-panel h2{cursor:move;user-select:none}}'; document.head.appendChild(st);
+})();
+
+// ---------- Verschieben (r29): Knopf im Gebäudefenster → Platzieren mit Drehen/Lage; Bestätigen versetzt das Gebäude ----------
+(() => {
+  const $ = id => document.getElementById(id);
+  ui.moveB = b => { const G = window.G; if (!G || !SIM.moveStart(b)) return; ui.close(); const r = b.r ? 1 : 0;
+    G.setGhost(b.t); SIM.setRot(r); if (G.ghost) { G.ghost.x = b.x; G.ghost.y = b.y; } G.ghostTo && G.ghostTo(b.x, b.y); ui.placing(); };
+  const boot = () => { const G = window.G; if (!G || !G.place || !ui.placing) return setTimeout(boot, 200);
+    const op = G.place; G.place = function (tp, x, y) { const mb = SIM.movingB; if (mb && mb.t === tp) return SIM.moveTo(x, y); return op.apply(this, arguments); };
+    const pl = ui.placing; ui.placing = function () { pl.apply(this, arguments); if (SIM.relocating && window.G.ghost) { const c = SIM.moveCost(); $('okb').textContent = t('s_mv_ok', { g: c ? c + '\u00a0G' : t('s_mv_free') }); const h = $('placehint'); if (h && h.firstChild) h.firstChild.textContent = ui._bm.bName(G.ghost.t) + ' · ' + t('s_mv_hint'); } }; };
+  boot();
 })();

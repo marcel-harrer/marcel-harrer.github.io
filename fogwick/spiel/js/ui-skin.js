@@ -223,7 +223,7 @@ function closeInfo() { if (info) info.remove(); info = null; }
 function fillInfo() {
   if (!info) return; const G = window.G, S = G.S, c = G.calendar(), ns = G.nextStage;
   const row = (ic, name, val, sub) => '<div>' + img(ic, 2) + '<span>' + name + '</span><b>' + val + '</b></div>' + (sub ? '<small>' + sub + '</small>' : '');
-  const h = row('coin', tr('gold'), fmt(S.gold) + ' G') + row('star', tr('s_ui_ansehen'), fmt(G.ansehen), G.stageName + (ns ? ' → ' + tr('s_stage' + (S.stage + 1)) + ': ' + ns.popNow + '/' + ns.pop + ' · ' + ns.ansehenNow + '/' + ns.ansehen : '')) + row(isNight() ? 'moon' : 'sun', c.date, c.clock, c.seasonName) + row('person', tr('s_ui_people'), S.people.length, tr('s_hi_frei', { n: G.freeUnits() })) + row('heart', tr('s_ui_herz'), G.herz + ' %');
+  const h = row('coin', tr('gold'), fmt(S.gold) + '\u00a0G') + row('star', tr('s_ui_ansehen'), fmt(G.ansehen), G.stageName + (ns ? ' → ' + tr('s_stage' + (S.stage + 1)) + ': ' + ns.popNow + '/' + ns.pop + ' · ' + ns.ansehenNow + '/' + ns.ansehen : '')) + row(isNight() ? 'moon' : 'sun', c.date, c.clock, c.seasonName) + row('person', tr('s_ui_people'), S.people.length, tr('s_hi_frei', { n: G.freeUnits() })) + row('heart', tr('s_ui_herz'), G.herz + ' %');
   if (info._h !== h) { info._h = h; info.innerHTML = h; }
 }
 const isNight = () => { try { const h = G.S.time * 24; return h >= 20 || h < 5.5; } catch (e) { return false; } };
@@ -231,7 +231,7 @@ let sig = '';
 function upd() {
   const G = window.G, S = G && G.S; if (!S || !band) return;
   const c = G.calendar(), night = isNight(), sp = G.paused ? 0 : S.speed || 1;
-    { const rt = window.SIM && SIM.dayRate ? SIM.dayRate() : 0, r = $('hrate'); if (r) { const tx = (rt >= 0 ? '+' : '−') + Math.abs(rt) + (lang() === 'en' ? '/day' : '/Tag'); if (r.textContent !== tx) { r.textContent = tx; r.className = rt >= 0 ? 'p' : 'm'; } } }
+    { const rt = window.SIM && SIM.secRate ? SIM.secRate() : 0, r = $('hrate'); if (r) { const av = Math.abs(rt), nd = av < 0.095 && av > 0 ? 2 : 1, tx = (rt >= 0 ? '+' : '−') + av.toLocaleString(lang() === 'en' ? 'en' : 'de-AT', { minimumFractionDigits: nd, maximumFractionDigits: nd }) + '/s'; if (r.textContent !== tx) { r.textContent = tx; r.className = rt >= 0 ? 'p' : 'm'; } } }
   const s = [Math.round(S.gold), G.ansehen, c.narrow || c.short, S.people.length, G.herz, night, sp, lang()].join('|'); if (s === sig) { fillInfo(); wip(); return; } sig = s;
   $('hgold').textContent = fmt(S.gold); $('hfame').textContent = fmt(G.ansehen); $('hday').textContent = innerWidth < 420 ? (c.narrow || c.short) : c.short; $('hpop').textContent = S.people.length; $('hherz').style.width = Math.max(4, Math.min(100, G.herz)) * 0.94 + '%';
   $('hsun').src = iconUrl(night ? 'moon' : 'sun').url;
