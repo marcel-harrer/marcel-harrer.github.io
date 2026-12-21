@@ -39,6 +39,7 @@ function modelOf(kind, v, ref, mirG) {
   else if (kind === 'spielplatz') sp = AM('play' + lv, vv); else if (kind === 'kindergarten') sp = AM('kiga' + lv, vv); else if (kind === 'schule') sp = AM('school' + lv, vv); else if (kind === 'feuerwehr') sp = AM('fire' + lv, vv);
   else if (kind === 'polizei') sp = AM('pol' + lv, vv); else if (kind === 'arzt') sp = AM('med' + lv, vv); else if (kind === 'baeckerei') sp = AM('bak' + lv, vv);
   else if ((kind === 'bahnsteig' || kind === 'sternwarte') && A.has(kind + lv)) sp = AM(kind + lv, vv);   // K2: Kapitel-2-Gebäude mit 4 Stufen (js/art-k2.js)
+  else if (SIM.LVA && SIM.LVA[kind] && A.has(SIM.LVA[kind] + lv)) sp = AM(SIM.LVA[kind] + lv, vv);   // STUFEN: Grafik je Ausbaustufe (sim.js LVA; Stufe 1 = Grundbild bzw. savings1)
   else sp = AM(ARTID(kind), vv);
   return ref && (ref.closed || ref.betrieb === 'leer' || (ref.id && LITS.get(ref.id) === false)) ? closedSpr(sp) : sp;   // dunkel: geschlossen, leer, niemand (wach) zuhause / Betrieb zu
 }
@@ -314,7 +315,7 @@ function zfApply(s, ax, ay, wx, wy) {
   const sw = innerWidth, sh = innerHeight; SCALE = s;
   if (SCALE < zMin - 1e-6) {   // Übersicht: kein Pixel-Puffer, Bild aus dem Zwischenspeicher (renderOverview)
     VW = Math.ceil(sw / SCALE); VH = Math.ceil(sh / SCALE);
-    if (!OVR) { OVR = true; const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), d = Math.min(1, Math.sqrt((coarse ? 110000 : 420000) / (sw * sh))); /* Übersicht in kleiner Auflösung (wie das normale Bild), CSS skaliert hoch */ cvs.width = Math.round(sw * d); cvs.height = Math.round(sh * d); }
+    if (!OVR) { OVR = true; const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), d = Math.min(1, Math.sqrt((coarse ? 420000 : 1000000) / (sw * sh)));   /* MITTEL: Übersicht in Bildschirmauflösung, damit das scharfe Zwischenbild nicht wieder grob wird */ /* Übersicht in kleiner Auflösung (wie das normale Bild), CSS skaliert hoch */ cvs.width = Math.round(sw * d); cvs.height = Math.round(sh * d); }
     cvs.style.width = sw + 'px'; cvs.style.height = sh + 'px'; cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; clampCam(); return;
   }
   if (OVR) { OVR = false; VW = -1; ovLabels(false); }
@@ -516,15 +517,15 @@ function frameLight() {
   return { dark, day, warm, rain, wet, sun, amb, lamp, emiK, sunI, exp: 1.2 + dark * 0.55 + wet * 0.15, ver: lightVer };
 }
 // ---------- Übersicht: ganze Stadt aus einem Zwischenbild (nur bei Änderungen neu, in Scheiben), Leute als Punkte, Wolkenrand ----------
-const OV = { cv: null, f: 0, y: 0, sig: '', ready: false, t: 0 };
-function ovWork(budget) {
-  if (!OV.cv) { OV.f = N > 2.2e6 ? 3 : 2; OV.ow = Math.ceil(W / OV.f); OV.oh = Math.ceil(H / OV.f); OV.cv = A.cv(OV.ow, OV.oh); OV.x = OV.cv.getContext('2d'); OV.img = OV.x.createImageData(OV.ow, OV.oh); OV.d = new Uint32Array(OV.img.data.buffer); }
+const OV = { cv: null, f: 0, y: 0, sig: '', ready: false, t: 0 }, OV1 = { cv: null, f: 1, y: 0, sig: '', ready: false, t: 0, fine: 1 };   // MITTEL: zweites Zwischenbild in voller Auflösung – mittlere Zoomstufe bleibt scharf
+function ovWork(budget, O = OV) {
+  if (!O.cv) { O.f = O.fine ? (N > 4.5e6 ? 2 : 1) : N > 2.2e6 ? 3 : 2; O.ow = Math.ceil(W / O.f); O.oh = Math.ceil(H / O.f); O.cv = A.cv(O.ow, O.oh); O.x = O.cv.getContext('2d'); O.img = O.x.createImageData(O.ow, O.oh); O.d = new Uint32Array(O.img.data.buffer); }
   const sig = F.ver + '|' + bakeVer + '|' + dlKey + '|' + (LIFT ? Math.floor(performance.now() / 250) : '') + '|' + (SIM.S.ring || 0);
-  if (OV.y === 0) { if (OV.ready && OV.sig === sig && performance.now() - OV.t < 5000) return; OV.sig = sig; }
-  const t0 = performance.now(), f = OV.f, ow = OV.ow, oh = OV.oh, D = OV.d, amb = F.amb, sun = F.sun, ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = F.lamp / LSC, ie = F.emiK / ESC, ex = F.exp;
+  if (O.y === 0) { if (O.ready && O.sig === sig && performance.now() - O.t < 5000) return; O.sig = sig; }
+  const t0 = performance.now(), f = O.f, ow = O.ow, oh = O.oh, D = O.d, amb = F.amb, sun = F.sun, ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = F.lamp / LSC, ie = F.emiK / ESC, ex = F.exp;
   const lc = mix3(LOCKN, LOCKD, F.day), lr0 = lc[0] * 0.9, lg0 = lc[1] * 0.9, lb0 = lc[2] * 0.9;
-  while (OV.y < oh && (performance.now() - t0 < budget)) {
-    const y = OV.y++, py = Math.min(H - 1, y * f), rowL = Math.floor(py / 4) * FW4;
+  while (O.y < oh && (performance.now() - t0 < budget)) {
+    const y = O.y++, py = Math.min(H - 1, y * f), rowL = Math.floor(py / 4) * FW4;
     for (let x = 0; x < ow; x++) {
       const px = Math.min(W - 1, x * f), i = py * W + px, k = KIND[i], o = y * ow + x; if (!k) { D[o] = 0; continue; }
       const j = i * 3, sky = SKY[i] * (1 / 255), sd = SUNB[i];
@@ -535,7 +536,7 @@ function ovWork(budget) {
       D[o] = 0xff000000 | ((TM[bi] | 0) << 16) | ((TM[gi] | 0) << 8) | (TM[ri] | 0);
     }
   }
-  if (OV.y >= oh) { OV.x.putImageData(OV.img, 0, 0); OV.y = 0; OV.ready = true; OV.t = performance.now(); }
+  if (O.y >= oh) { O.x.putImageData(O.img, 0, 0); O.y = 0; O.ready = true; O.t = performance.now(); }
 }
 let CLD = null;
 function cloudTex() {   // weiche, kachelbare Wolken (einmal erzeugt)
@@ -570,21 +571,24 @@ function ovLabels(on) {
     let vis = X > -60 && Y > -20 && X < sw + 60 && Y < sh + 20; const bw = 92, bh = 36; if (vis && placed.some(r => Math.abs(r[0] - X) < bw && Math.abs(r[1] - Y) < bh)) vis = false;   // keine Überlappung: dann bleibt das Schild weg (näher zoomen zeigt es)
     if (vis) placed.push([X, Y]); e.style.display = vis ? '' : 'none'; if (vis) { e.style.left = Math.round(X) + 'px'; e.style.top = Math.round(Y) + 'px'; } }
   for (const k in ovEl) if (!seen.has(k)) { ovEl[k].remove(); delete ovEl[k]; }
+  if (window.VIERTEL && VIERTEL.ovl) VIERTEL.ovl(OVL, placed, toScreen, cam, SCALE, SCALE < zMin * 0.5);   // VIERTEL: dezente Viertel-Namen nur in der Übersicht, überlappungsfrei
 }
 let ovKey = '', ovT = 0;
 function renderOverview(real) {
   F = frameLight(); const S = SIM.S, sw = innerWidth, sh = innerHeight, d = cvs.width / sw, tk = SIM.clockT;
-  const wasReady = OV.ready, y0 = OV.y; ovWork(OV.ready ? 4 : 40);
+  const mid = SCALE >= zMin * 0.5, Q = mid ? OV1 : OV;   // MITTEL: bis halbe Zoom-Grenze das scharfe Zwischenbild, erst danach das grobe
+  const wasReady = Q.ready, y0 = Q.y; ovWork(Q.ready ? 4 : 40, Q); if (!Q.ready && !OV.ready) ovWork(20, OV); const Src = Q.ready ? Q : OV;
   // nur neu zeichnen, wenn sich etwas geändert hat (Kamera/Zoom, neues Zwischenbild) oder alle 1/12 s (Punkte, Wolken)
   const k = cam.x.toFixed(1) + ',' + cam.y.toFixed(1) + ',' + SCALE.toFixed(4) + ',' + cvs.width; ovT += real;
-  if (k === ovKey && ovT < 1 / 12 && wasReady && !(y0 > 0 && OV.y === 0)) return; const camMoved = k !== ovKey; ovKey = k; ovT = 0;
+  if (k === ovKey && ovT < 1 / 12 && wasReady && !(y0 > 0 && Q.y === 0)) return; const camMoved = k !== ovKey; ovKey = k; ovT = 0;
   ctx.setTransform(d, 0, 0, d, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = F.day > 0.5 ? '#9fb1bb' : '#1c2533'; ctx.fillRect(0, 0, sw, sh);
-  if (OV.ready) { ctx.imageSmoothingEnabled = SCALE * OV.f < 1.6; ctx.drawImage(OV.cv, 0, 0, OV.ow, OV.oh, -cam.x * SCALE, -cam.y * SCALE, OV.ow * OV.f * SCALE, OV.oh * OV.f * SCALE); }
+  if (Src.ready) { ctx.imageSmoothingEnabled = Src.fine ? SCALE < 1 : SCALE * Src.f < 1.6; ctx.drawImage(Src.cv, 0, 0, Src.ow, Src.oh, -cam.x * SCALE, -cam.y * SCALE, Src.ow * Src.f * SCALE, Src.oh * Src.f * SCALE); }
   // Leute und Autos als kleine Punkte
   const ds = Math.max(1.5, SCALE * 3); ctx.fillStyle = F.day > 0.5 ? '#3a2a1a' : '#ffe7a0';
   for (const p of S.people) { if (p.st === 'in' || p.st === 'away') continue; const [sx, sy] = toScreen(p.x, p.y - 3, 0); ctx.fillRect((sx - cam.x) * SCALE - ds / 2, (sy - cam.y) * SCALE - ds, ds, ds); }
   ctx.fillStyle = '#c8302a'; for (const c of SIM.cars || []) { const [sx, sy] = toScreen(c.x, c.y, 0); ctx.fillRect((sx - cam.x) * SCALE - ds / 2, (sy - cam.y) * SCALE - ds / 2, ds, ds * 0.7); }
+  if (mid && window.VIERTEL && VIERTEL.drawOv) VIERTEL.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);   // VIERTEL: Holzschilder auch in der mittleren Stufe
   drawClouds(sw, sh, tk);
   if (camMoved || !OVL || OVL.style.display === 'none') ovLabels(true);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
@@ -880,7 +884,8 @@ function drawFund(cx, cy) {
   const k = W.spark; if (k) { const [sx, sy] = toScreen(k.x, k.y, 0), R = 4 + k.t * 14, a = Math.max(0, 1 - k.t / 2); ctx.globalAlpha = a; ctx.fillStyle = '#fff3b0'; for (let i = 0; i < 28; i++) { const q = i / 28 * Math.PI * 2; ctx.fillRect(Math.round(sx - cx + Math.cos(q) * R), Math.round(sy - cy + Math.sin(q) * R * 0.5), 1, 1); } ctx.globalAlpha = 1; }
 }
 function overlays(cx, cy) {
-  drawSigns(cx, cy); drawFund(cx, cy);
+  drawSigns(cx, cy); drawFund(cx, cy); if (window.BESONDER) BESONDER.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);   // BESONDER
+  if (window.VIERTEL && VIERTEL.draw) VIERTEL.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);   // VIERTEL: festes Holzschild je Viertel
   const S = SIM.S, fid = SIM.followId, tk = SIM.clockT;
   for (const b of S.b) {
     const d = SIM.DB(b); if (d.land || d.flat) continue; const [sx, sy] = toScreen((b.x + d.w / 2) * 16, (b.y + d.h / 2) * 16); const X = Math.round(sx - cx), Y = Math.round(sy - cy);
@@ -960,6 +965,7 @@ cvs.addEventListener('pointerdown', e => {
   if (!right && tool) { gest = { mode: 'paint' }; lastPaint = null; paintTo.warned = 0; const [tx, ty] = tileAt(e.clientX, e.clientY); paintTo(tx, ty); return; }
   if (!right && ghost && onGhost(e.clientX, e.clientY)) { gest = { mode: 'ghost' }; return; }
   gest = { mode: 'pan', drag: false };
+  { const g0 = gest, cx0 = e.clientX, cy0 = e.clientY; if (window.TIPP && !ghost && !tool && !right) setTimeout(() => { if (gest === g0 && !g0.drag && ptrs.size === 1 && TIPP.hold(hitsAt(cx0, cy0))) gest = { mode: 'ghost', hold: 1 }; }, 420); }   // TIPP: Halten (ohne Bewegung > 8 px) = Verschieben
 });
 cvs.addEventListener('pointermove', e => {
   const p = ptrs.get(e.pointerId); if (!p || !gest) return;
@@ -975,7 +981,7 @@ function endPtr(e, cancel) {
   const g = gest; if (ptrs.size === 0) gest = null; else { if (g.mode === 'pan2') gest = { mode: 'none' }; return; }
   if (cancel) return;
   if (g.mode === 'paint') { lastPaint = null; setTimeout(() => { if (!gest) paintHover = null; }, 350); ui.update(); return; }
-  if (g.mode === 'ghost') return;
+  if (g.mode === 'ghost') { if (g.hold && window.TIPP) TIPP.drop(); return; }   // TIPP: loslassen = absetzen
   if (g.mode === 'pan') { if (performance.now() - p.t > 80) pan.vx = pan.vy = 0; if (!g.drag) tap(e.clientX, e.clientY); }
 }
 cvs.addEventListener('pointerup', e => endPtr(e));
@@ -986,10 +992,20 @@ cvs.addEventListener('wheel', e => { e.preventDefault(); const dy = e.deltaMode 
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });   // Browser-Zoom der Seite verhindern (Safari)
 document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 cvs.style.touchAction = 'none';
+// TIPP (Agent Wirtschaft/UI, Logik in ui.js): alle Treffer unter dem Finger – Personen, Gebäude, Natur – für Auswahl-Fensterchen und Halten-zum-Verschieben
+function hitsAt(cxp, cyp) { const [bx, by] = toBuf(cxp, cyp), S = SIM.S, out = [], hb = [], seen = new Set(), pw = Math.max(9, 22 / SCALE), pd = Math.max(14, 30 / SCALE);
+  const cand = S.people.filter(p => p.st !== 'in' && p.st !== 'away'); for (const q of S.queue) for (const m of q.members) if (!m.hid) cand.push(m); if (SIM.wilma) cand.push(SIM.wilma);
+  for (const e of cand) { const [sx, sy] = toScreen(e.x, e.y - 3, 0), dx = bx - sx, dy = by - (sy - 10); if (Math.abs(dx) < pw && dy < pd && dy > -Math.max(30, pd)) out.push({ k: 'p', ref: e, z: -(dx * dx + dy * dy) }); }
+  const ix = Math.round(bx), iy = Math.round(by);
+  for (const s of inst) { const r = s.ref; if (!r || r.bs || r.moving) continue; const isO = !s.isB && r.kind && r.n != null; if (!s.isB && !isO) continue; const sp = s.spr, x = ix - s.bx, y = iy - s.by; if (x < 0 || y < 0 || x >= sp.w || y >= sp.h) continue; const d = sp.dep[y * sp.w + x]; if (!(d > -1e8) || seen.has(r)) continue; seen.add(r); hb.push({ k: s.isB ? 'b' : 'o', ref: r, z: d + s.base }); }
+  const [tx, ty] = tileAt(cxp, cyp); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const id = SIM.occ[ty * MW + tx], b = id > 0 && SIM.bOf(id); if (b && !seen.has(b) && !(G.BDEF[b.t].flat && !(tx === b.x && ty === b.y))) hb.push({ k: 'b', ref: b, z: -1e9 }); if (!hb.length && SIM.isRoad(tx, ty) && SIM.unlocked(tx, ty)) hb.push({ k: 'r', x: tx, y: ty, z: -2e9 }); }
+  out.sort((a, b) => b.z - a.z); hb.sort((a, b) => b.z - a.z); return out.concat(hb).slice(0, 5); }
+function openHit(h) { const ST = window.STORY, e = h.ref; if (h.k === 'p') { if (e.kind === 'ghost') return ST && ST.tapWilma(); if (e.queue) return ui.arrivals ? ui.arrivals() : null; sel = e; if (ST) return ST.openFile(e); return ui.file && ui.file(G.person(e)); } if (h.k === 'b') { sel = e; if (ST && ST.tapBuilding(e)) return; return ui.binfo(e); } }
 function tap(cxp, cyp) {
   if (ghost) { moveGhost(cxp, cyp); return; }
   const [bx, by] = toBuf(cxp, cyp), S = SIM.S, ST = window.STORY;
   if (window.FUND) { const [X, Y] = screenToGround(bx, by + 8); if (FUND.tapAt(X, Y)) return; }   // Glühwürmchen-Schwarm
+  if (window.TIPP && TIPP.tap(hitsAt(cxp, cyp), cxp, cyp, openHit)) return;   // TIPP: mehrere Treffer → Auswahl-Fensterchen, Natur → Baum-Fenster
   let best = null, bd = 1e9;
   const cand = S.people.filter(p => p.st !== 'in' && p.st !== 'away'); for (const q of S.queue) for (const m of q.members) if (!m.hid) cand.push(m); if (SIM.wilma) cand.push(SIM.wilma);
   const bigId = G.S.flags && G.S.flags.showP, tw = Math.max(12, 24 / SCALE), th = Math.max(18, 26 / SCALE);   // gesuchter Zuzügler: Tipp-Fläche mind. 48×52 Bildschirmpunkte
@@ -1006,9 +1022,10 @@ function tap(cxp, cyp) {
     sel = best; if (ST) return ST.openFile(best); return ui.file && ui.file(G.person(best));
   }
   { const sg = window.GEBIET && signAt(bx, by); if (sg && !GEBIET.has(sg.id)) { sel = null; ui.close && ui.close(); return GEBIET.offer(sg.id); } }   // GEBIET: Schild
-  let bb = null, bD = -1e9; const ix = Math.round(bx), iy = Math.round(by);
-  for (const s of inst) { if (!s.isB) continue; const sp = s.spr, x = ix - s.bx, y = iy - s.by; if (x < 0 || y < 0 || x >= sp.w || y >= sp.h) continue; const d = sp.dep[y * sp.w + x]; if (d > -1e8 && d + s.base > bD) { bD = d + s.base; bb = s.ref; } }
+  let bb = null, bD = -1e9; const ix = Math.round(bx), iy = Math.round(by); const BSf = window.BESONDER ? BESONDER.found() : [];   // BESONDER (Schleife darunter: Besonderheiten antippbar)
+  for (const s of inst) { if (!s.isB && !(s.ref && s.ref.bs && !s.ref.fill && BSf.includes(s.ref.bs))) continue; const sp = s.spr, x = ix - s.bx, y = iy - s.by; if (x < 0 || y < 0 || x >= sp.w || y >= sp.h) continue; const d = sp.dep[y * sp.w + x]; if (d > -1e8 && d + s.base > bD) { bD = d + s.base; bb = s.ref; } }
   const [tx, ty] = tileAt(cxp, cyp);
+  { const bsId = bb && bb.bs ? bb.bs : (!bb && window.BESONDER && tx >= 0 && ty >= 0 && tx < MW && ty < MH ? BESONDER.at(tx, ty) : null); if (bsId) { sel = null; ui.close && ui.close(); return BESONDER.tap(bsId); } }   // BESONDER: Besonderheit antippen
   if (!bb && tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const id = SIM.occ[ty * MW + tx]; if (id > 0) bb = SIM.bOf(id); }
   if (bb && G.BDEF[bb.t].flat && !(tx >= bb.x && ty >= bb.y && tx < bb.x + 1 && ty < bb.y + 1)) bb = null;
   if (bb) { sel = bb; if (ST && ST.tapBuilding(bb)) return; return ui.binfo(bb); }
@@ -1072,7 +1089,7 @@ const VIEW = window.VIEW = {
     queueBake(b[0] - 40, b[1] - 80, b[2] + 40, b[3] + 20, [b[0] - 40, b[1] - 80, b[2] + 40, b[3] + 20], true); bakeFogLights();
   },
   changed(kind, o) {
-    if (kind === 'o' && window.FUND) try { FUND.cut(o); } catch (e) { /* egal */ }   // Fundstücke: Baum gefällt
+    if (kind === 'o' && window.FUND && !(o && o.bs)) try { FUND.cut(o); } catch (e) { /* egal */ }   // Fundstücke: Baum gefällt (BESONDER: Ausbau einer Besonderheit zählt nicht)
     if (kind === 'ring') { bakeLock(); { const R = SIM.RINGS[Math.min(2, SIM.S.ring)], b = tileBox(R.x - 1, R.y - 1, R.x + R.w, R.y + R.h); queueBake(b[0], b[1] - 60, b[2], b[3], [b[0], b[1] - 60, b[2], b[3]], true); } return; }   // altes Tal neu backen (Schatten/Verdeckung, verteilt)
     if (inSim && kind !== 't' && o) { simCh.push(o); return; }   // aus der Simulation: gesammelt und verteilt nachbacken (flushDirty)
     if (kind === 't') { const b = tileBox(o.x - 1, o.y - 1, o.x + 1, o.y + 1); markDirty(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, true); return; }

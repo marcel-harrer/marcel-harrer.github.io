@@ -23,6 +23,14 @@ const TX = {
     i3: 'Then, all at once, the fog opens up. Down in the valley a handful of windows are glowing. So that\'s it: Fogwick.',
     i4: 'There you are at last, {name}! Welcome to Fogwick. I\'m Rosie. Come along – there\'s so much to do, and the cake is still warm.',
     langName: 'EN', nameT: 'What\'s your name?', nameHint: 'Rosie would like to know how to greet you.', nameOk: 'That\'s me!', anLieber: 'Dear …', anLiebe: 'Dear …', anHallo: 'Hi …', appT: 'Make Fogwick an app', app1: 'Tap “Share” in the browser bar', app2: 'Choose “Add to Home Screen”', app3: 'Start Fogwick from the new icon – fullscreen, no bars', appNote: 'iPhone browsers can\'t switch websites to fullscreen. As a Home Screen app it works.',
+    cities: 'Towns', play: 'Play', newTown: 'Found a new town', emptySlot: 'Empty plot {n}', lastPlayed: 'Last played', unreadable: 'Save can\'t be read – kept safe',
+    kap: 'Chapter {k}', pop: '{p} residents', dayN: 'Day {d}', ren: 'Rename', dup: 'Duplicate town', del: 'Delete town', cancel: 'Cancel',
+    renT: 'Rename town', renOk: 'Save', renPh: 'Town name', colorL: 'Colour', copyOf: '{n} (copy)',
+    pickFree: 'Pick an empty plot for your new town. Your other towns stay just as they are.', allFull: 'All 4 plots are taken. Delete a town first to found a new one.',
+    citiesHint: 'Up to 4 towns. Duplicate one to try something out – the original stays untouched.',
+    delT: 'Delete “{n}”?', delTxt: 'This town ({info}) will be gone for good. This can\'t be undone.', delYes: 'Delete for good', deleted: '“{n}” was deleted.',
+    dupFull: 'No empty plot left – delete a town first.', dupDone: 'Copy saved on plot {n}: “{t}”.', dupFail: 'Not enough storage for a copy.', dupNo: 'This save can\'t be copied.',
+    months: 'January|February|March|April|May|June|July|August|September|October|November|December',
   },
   de: {
     loading: 'Der Nebel lichtet sich …', sub: 'Geheimnisse einer Kleinstadt', newGame: 'Neues Spiel', continue: 'Weiterspielen', settings: 'Einstellungen', credits: 'Mitwirkende', version: 'Demo · Kapitel 1',
@@ -40,6 +48,14 @@ const TX = {
     i3: 'Dann reißt der Nebel plötzlich auf. Unten im Tal leuchten ein paar Fenster. Das ist es also: Fogwick.',
     i4: 'Da bist du ja endlich, {name}! Willkommen in Fogwick. Ich bin Rosie. Komm mit – es gibt so viel zu tun, und der Kuchen ist noch warm.',
     langName: 'DE', nameT: 'Wie heißt du?', nameHint: 'Rosie möchte wissen, wie sie dich begrüßen soll.', nameOk: 'Das bin ich!', anLieber: 'Lieber …', anLiebe: 'Liebe …', anHallo: 'Hallo …', appT: 'Fogwick als App', app1: 'Tippe unten auf „Teilen“', app2: 'Wähle „Zum Home-Bildschirm“', app3: 'Starte Fogwick über das neue Symbol – im Vollbild, ohne Leisten', appNote: 'Browser auf dem iPhone können Webseiten nicht ins Vollbild schalten. Als Home-Bildschirm-App klappt es.',
+    cities: 'Städte', play: 'Spielen', newTown: 'Neue Stadt gründen', emptySlot: 'Freier Platz {n}', lastPlayed: 'Zuletzt gespielt', unreadable: 'Spielstand nicht lesbar – bleibt aufgehoben',
+    kap: 'Kapitel {k}', pop: '{p} Einwohner', dayN: 'Tag {d}', ren: 'Umbenennen', dup: 'Stadt duplizieren', del: 'Stadt löschen', cancel: 'Abbrechen',
+    renT: 'Stadt umbenennen', renOk: 'Speichern', renPh: 'Name der Stadt', colorL: 'Farbe', copyOf: '{n} (Kopie)',
+    pickFree: 'Wähle einen freien Platz für deine neue Stadt. Deine anderen Städte bleiben, wie sie sind.', allFull: 'Alle 4 Plätze sind belegt. Lösche zuerst eine Stadt, um eine neue zu gründen.',
+    citiesHint: 'Bis zu 4 Städte. Dupliziere eine, um etwas auszuprobieren – das Original bleibt unberührt.',
+    delT: '„{n}“ löschen?', delTxt: 'Diese Stadt ({info}) ist dann für immer weg. Das kann man nicht rückgängig machen.', delYes: 'Endgültig löschen', deleted: '„{n}“ wurde gelöscht.',
+    dupFull: 'Kein freier Platz mehr – lösche zuerst eine Stadt.', dupDone: 'Kopie auf Platz {n} gespeichert: „{t}“.', dupFail: 'Nicht genug Speicher für eine Kopie.', dupNo: 'Dieser Spielstand lässt sich nicht kopieren.',
+    months: 'Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember',
   },
 };
 let LANG = 'en';
@@ -71,10 +87,17 @@ const ICO = {
   fs: ['cccc...cccc', 'cccc...cccc', 'cc.......cc', 'cc.......cc', '...........', '...........', '...........', 'cc.......cc', 'cc.......cc', 'cccc...cccc', 'cccc...cccc'],
   fsx: ['..cc...cc..', '..cc...cc..', 'cccc...cccc', 'cccc...cccc', '...........', '...........', '...........', 'cccc...cccc', 'cccc...cccc', '..cc...cc..', '..cc...cc..'],
   lock: ['...ccccc...', '..cc...cc..', '..c.....c..', '..c.....c..', '.ccccccccc.', '.ccccccccc.', '.cccc.cccc.', '.cccc.cccc.', '.ccccccccc.', '.ccccccccc.', '...........'],
+  house: ['.....r.....', '....rrr....', '...rrrrr...', '..rrrrrrr..', '.rrrrrrrrr.', '..wwwwwww..', '..wbwwwbw..', '..wwwwwww..', '..wwwdwww..', '..wwwdwww..', '...........'],
+  plus: ['...........', '....ccc....', '....ccc....', '....ccc....', '.ccccccccc.', '.ccccccccc.', '.ccccccccc.', '....ccc....', '....ccc....', '....ccc....', '...........'],
+  pen: ['.........cc', '........ccc', '.......ccc.', '......ccc..', '.....ccc...', '....ccc....', '...ccc.....', '..ccc......', '.ccc.......', '.cc........', 'cccc.......'],
+  copy: ['cccccc.....', 'c....c.....', 'c..cccccc..', 'c..c....c..', 'c..c....c..', 'cccc....c..', '...c....c..', '...c....c..', '...cccccc..', '...........', '...........'],
+  bin: ['...ccccc...', 'ccccccccccc', '...........', '.ccccccccc.', '.c.c.c.c.c.', '.c.c.c.c.c.', '.c.c.c.c.c.', '.c.c.c.c.c.', '.c.c.c.c.c.', '.ccccccccc.', '...........'],
   x: ['...........', '.cc.....cc.', '.ccc...ccc.', '..ccc.ccc..', '...ccccc...', '....ccc....', '...ccccc...', '..ccc.ccc..', '.ccc...ccc.', '.cc.....cc.', '...........'],
 };
 const icoURL = {};
-function ico(name, dark) { const k = name + (dark ? 'd' : ''); if (!icoURL[k]) icoURL[k] = MH.u.bitmap(ICO[name], dark ? { c: '#2a1708', g: '#2f6a2a', p: '#a02a4a' } : { c: '#f6e7c4', g: '#9ad06a', p: '#ff7aa8' }).toDataURL(); return icoURL[k]; }
+function ico(name, dark) { const k = name + (dark ? 'd' : ''); if (!icoURL[k]) icoURL[k] = MH.u.bitmap(ICO[name], dark ? { c: '#2a1708', g: '#2f6a2a', p: '#a02a4a', r: '#a8341c', w: '#3a2414', b: '#f1cf7a', d: '#7a4a1c' } : { c: '#f6e7c4', g: '#9ad06a', p: '#ff7aa8', r: '#e8785a', w: '#f6e7c4', b: '#3a5a8a', d: '#8a5a2a' }).toDataURL(); return icoURL[k]; }
+// Haus-Bild einer Stadt (Dach in der Stadtfarbe)
+function houseURL(col) { const k = 'h' + col; if (!icoURL[k]) icoURL[k] = MH.u.bitmap(ICO.house, { r: col, w: '#fff3d6', b: '#5a8ac8', d: '#7a4a1c' }).toDataURL(); return icoURL[k]; }
 function paintIcons(root) { (root || document).querySelectorAll('i[data-ico]').forEach(i => { i.style.backgroundImage = 'url(' + ico(i.dataset.ico, !!i.closest('.pri,.lockbox')) + ')'; }); }
 
 // ---------- Ton: alles über Web Audio (iOS: HTMLMediaElement.volume ist dort schreibgeschützt, Fades gehen nur über GainNode) ----------
@@ -181,7 +204,7 @@ function applySet() { try { paintTog(); } catch (e) { /* noch nicht bereit */ }
 let openP = null, lastFocus = null;
 function open(id) { close(true); openT = performance.now(); openP = $(id); lastFocus = document.activeElement; $('shade').hidden = false; openP.hidden = false; $('menu').inert = true; const f = openP.querySelector('.mode:not(.locked), .seg button.on, .x'); if (f) f.focus({ preventScroll: true }); }
 let openT = 0;
-function close(silent) { if (!openP) return; if (!silent && performance.now() - openT < 350) return; openP.hidden = true; $('shade').hidden = true; openP = null; $('menu').inert = false; if (!silent) { blip('back'); if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true }); } }
+function close(silent) { if (!openP) return; if (!silent && performance.now() - openT < 350) return; const back = !silent && openP.dataset.back; openP.hidden = true; $('shade').hidden = true; openP = null; $('menu').inert = false; if (!silent) { blip('back'); if (back) { openCities(); return; } if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true }); } }
 
 // ---------- Schleier ----------
 const veil = { el: $('veil'), show(flash) { this.el.classList.toggle('flash', !!flash); this.el.classList.remove('off'); }, hide() { this.el.classList.add('off'); } };
@@ -217,7 +240,12 @@ MH.introCtl = intro;
 
 // ---------- Ins Spiel ----------
 async function go(fresh, mode) {
-  blip('go'); AUDIO.stop(2); INTRO_MUS.stop(1.5); const url = GAME + (fresh ? '?new=1&mode=' + (mode || 'story') : ''); MH.goUrl = url;
+  // Platz wählen: Weiterspielen = aktive Stadt; neue Stadt nur auf einen FREIEN Platz (nie überschreiben)
+  let n = fresh ? (pendingSlot || ACT) : ACT; pendingSlot = 0;
+  if (fresh && slotHas(n)) { const e = firstEmpty(); if (!e) { toast(T('allFull'), 5000); if (intro.on) intro.stop(); return; } n = e; }
+  if (!fresh && !slotHas(n)) { const f = firstUsed(); if (f) n = f; }
+  setAct(n);
+  blip('go'); AUDIO.stop(2); INTRO_MUS.stop(1.5); const url = GAME + '?slot=' + n + (fresh ? '&new=1&mode=' + (mode || 'story') : ''); MH.goUrl = url;
   veil.show(true); await wait(q.has('fast') ? 0 : 450);
   if (q.has('nogo')) return;
   if (true) { // Spiel immer im Rahmen laden: Ton bleibt freigeschaltet, Vollbild bleibt erhalten, Dateien sind schon vorgeladen
@@ -230,10 +258,108 @@ window.addEventListener('message', async e => {
   if (!e.data || e.data.fogwick !== 'mainmenu') return; const f = $('game'); if (f.hidden) return;
   veil.show(true); await wait(300); f.hidden = true; f.removeAttribute('src'); f.src = 'about:blank'; S.paused = false;
   $('menu').hidden = false; $('ver').hidden = false; $('sub').hidden = false; $('hud').hidden = false; refreshSave(); veil.hide(); AUDIO.resume(3);
+  if (e.data.cities) openCities();
 });
 
 // ---------- Start ----------
-function refreshSave() { const has = SAVES.some(k => !!ls.get(k)) || q.has('save'); $('bCont').hidden = !has; $('saveWarn').hidden = !has; $('bNew').classList.toggle('pri', !has); paintIcons($('menu')); }
+function refreshSave() {
+  if (!slotHas(ACT)) { const f = firstUsed(); if (f) setAct(f); }   // letzte Stadt gelöscht → nächste vorhandene weiterspielen
+  const has = slotHas(ACT) || q.has('save'), any = !!firstUsed(); $('bCont').hidden = !has; $('bCities').hidden = !any; $('saveWarn').hidden = true; $('bNew').classList.toggle('pri', !has); paintIcons($('menu')); }
+
+// ---------- Städte: 4 Spielstand-Plätze (Platz 1 = bisheriger Spielstand fogwick_v1, Platz 2–4 = fogwick_v1_s2 … s4; Spiel: spiel/js/slots.js) ----------
+const NS = 4, K_SLOT = 'fogwick_slot', K_META = 'fogwick_slots';
+const sKey = n => n === 1 ? SAVES[0] : SAVES[0] + '_s' + n;
+const sExtra = n => n === 1 ? [SAVES[1], 'nebeltal_pins', 'fogwick_v1_backup'] : [sKey(n) + '_old', 'nebeltal_pins_s' + n, 'fogwick_v1_backup_s' + n];
+const slotRaw = n => ls.get(sKey(n)) || (n === 1 ? ls.get(SAVES[1]) : null);
+const slotHas = n => !!slotRaw(n);
+const firstEmpty = () => { for (let i = 1; i <= NS; i++) if (!slotHas(i)) return i; return 0; };
+const firstUsed = () => { for (let i = 1; i <= NS; i++) if (slotHas(i)) return i; return 0; };
+let ACT = (() => { const v = Math.floor(+ls.get(K_SLOT)); return v >= 1 && v <= NS ? v : 1; })(), pendingSlot = 0;
+const setAct = n => { ACT = n; ls.set(K_SLOT, String(n)); };
+const lsTry = (k, v) => { try { localStorage.setItem(k, v); return localStorage.getItem(k) === v; } catch (e) { return false; } };
+const lsDel = k => { try { localStorage.removeItem(k); } catch (e) { /* egal */ } };
+const COLS = ['#c8553d', '#3d7ac8', '#4f9a4a', '#9a4fa0', '#d9a43a', '#2f9a96'];
+const ROM = ['', '', ' II', ' III', ' IV'];
+const metaAll = () => { try { const m = JSON.parse(ls.get(K_META) || '{}'); return m && typeof m === 'object' ? m : {}; } catch (e) { return {}; } };
+const slotMeta = n => { const m = metaAll()[n] || {}; return { name: typeof m.name === 'string' && m.name.trim() ? m.name.trim().slice(0, 20) : 'Fogwick' + ROM[n], c: m.c >= 0 && m.c < COLS.length ? m.c | 0 : (n - 1) % COLS.length }; };
+const setMeta = (n, o) => { const m = metaAll(); if (o) m[n] = o; else delete m[n]; ls.set(K_META, JSON.stringify(m)); };
+const fill = (s, o) => { for (const k in o) s = s.split('{' + k + '}').join(o[k]); return s; };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function slotInfo(n) {
+  const raw = slotRaw(n); if (!raw) return null; const M = slotMeta(n), o = { n, name: M.name, c: M.c, ok: false };
+  try { const s = JSON.parse(raw); if (s && s.people) { const d = Math.max(0, s.day | 0), mi = Math.floor(d / 4) + 2;   // Kalender wie sim.js: 4 Tage je Monat, Start März 1985
+    o.ok = true; o.player = s.player && s.player.name ? String(s.player.name).slice(0, 16) : ''; o.day = d + 1; o.date = T('months').split('|')[mi % 12] + ' ' + (1985 + Math.floor(mi / 12));
+    o.pop = s.people.length; o.kap = Math.max(1, +(s.flags && s.flags.kapitel) || 1); o.free = !!(s.flags && s.flags.free); } } catch (e) { /* unlesbar: bleibt trotzdem belegt */ }
+  return o;
+}
+let citiesMode = '', citiesMsg = '', freshN = 0;
+// Rückmeldung im Städte-Fenster selbst (ein Hinweis oben würde Titel und Schließen-Knopf verdecken)
+function say(msg) { if (openP === $('pCities')) { citiesMsg = msg; const h = $('citiesHint'); h.textContent = msg; h.classList.remove('say'); void h.offsetWidth; h.classList.add('say'); } else toast(msg, 4500); }
+function openCities(mode) {
+  citiesMode = mode || ''; renderCities(); open('pCities');
+  const f = $('tList').querySelector(citiesMode === 'new' ? '.tcard.empty' : '.tcard.act [data-a="play"]'); if (f) f.focus({ preventScroll: true });
+}
+function renderCities() {
+  const hint = $('citiesHint'); hint.hidden = false; hint.classList.toggle('say', !!citiesMsg); hint.textContent = citiesMsg || (citiesMode === 'new' ? T(firstEmpty() ? 'pickFree' : 'allFull') : T('citiesHint')); citiesMsg = '';
+  let h = '';
+  for (let n = 1; n <= NS; n++) {
+    const I = slotInfo(n);
+    if (!I) { h += '<button class="tcard empty" type="button" data-a="new" data-n="' + n + '"><i data-ico="plus"></i><span><b>' + esc(T('newTown')) + '</b><small>' + esc(fill(T('emptySlot'), { n })) + '</small></span></button>'; continue; }
+    const seg = a => a.filter(Boolean).map(x => '<span>' + esc(x) + '</span>').join(' · ');   // Umbruch nur zwischen den Teilen
+    const line1 = I.ok ? seg([I.player, fill(T('kap'), { k: I.kap })]) : esc(T('unreadable'));
+    const line2 = I.ok ? seg([fill(T('dayN'), { d: I.day }), I.date, fill(T('pop'), { p: I.pop })]) : '';
+    h += '<div class="tcard' + (n === ACT ? ' act' : '') + (n === freshN ? ' fresh' : '') + '" data-n="' + n + '" style="--tc:' + COLS[I.c] + '">'
+      + '<img class="thouse" alt="" src="' + houseURL(COLS[I.c]) + '"><div class="tinfo"><b>' + esc(I.name) + '</b>' + (n === ACT ? '<em class="tlast">' + esc(T('lastPlayed')) + '</em>' : '')
+      + '<small>' + line1 + '</small>' + (line2 ? '<small>' + line2 + '</small>' : '') + '</div>'
+      + '<div class="tact"><button class="mbtn pri" type="button" data-a="play"' + (I.ok ? '' : ' disabled') + '><i data-ico="cont"></i><span>' + esc(T('play')) + '</span></button>'
+      + '<button class="chip" type="button" data-a="ren" title="' + esc(T('ren')) + '" aria-label="' + esc(T('ren')) + '"><i data-ico="pen"></i></button>'
+      + '<button class="chip" type="button" data-a="dup" title="' + esc(T('dup')) + '" aria-label="' + esc(T('dup')) + '"' + (I.ok ? '' : ' disabled') + '><i data-ico="copy"></i></button>'
+      + '<button class="chip" type="button" data-a="del" title="' + esc(T('del')) + '" aria-label="' + esc(T('del')) + '"><i data-ico="bin"></i></button></div></div>';
+  }
+  $('tList').innerHTML = h; paintIcons($('tList')); freshN = 0;
+}
+$('tList').addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const n = +b.closest('[data-n]').dataset.n, a = b.dataset.a;
+  if (performance.now() - openT < 300) return;
+  if (a === 'play') { if (!slotHas(n)) return; setAct(n); close(true); go(false); }
+  else if (a === 'new') { if (slotHas(n)) return; blip(); pendingSlot = n; setMeta(n, null); nameCard(); }
+  else if (a === 'ren') { blip(); renCard(n); }
+  else if (a === 'dup') dupSlot(n);
+  else if (a === 'del') { blip(); askDel(n); }
+});
+let renN = 0, renC = 0;
+function renCard(n) {
+  $('toast').hidden = true; renN = n; const M = slotMeta(n); renC = M.c; open('pRen'); const i = $('iRen'); i.value = M.name; i.placeholder = T('renPh');
+  $('tCols').innerHTML = '<span>' + esc(T('colorL')) + '</span>' + COLS.map((c, k) => '<button type="button" class="tcol' + (k === renC ? ' on' : '') + '" data-c="' + k + '" style="--tc:' + c + '" aria-label="' + esc(T('colorL')) + ' ' + (k + 1) + '"></button>').join('');
+  $('bRenOk').disabled = !i.value.trim();
+}
+$('tCols').addEventListener('click', e => { const b = e.target.closest('.tcol'); if (!b) return; blip('tick'); renC = +b.dataset.c; for (const x of $('tCols').querySelectorAll('.tcol')) x.classList.toggle('on', x === b); });
+$('iRen').addEventListener('input', () => { $('bRenOk').disabled = !$('iRen').value.trim(); });
+$('iRen').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('bRenOk').click(); } });
+$('iRen').addEventListener('focus', () => document.body.classList.add('kbd')); $('iRen').addEventListener('blur', () => setTimeout(() => document.body.classList.remove('kbd'), 150));
+$('bRenOk').addEventListener('click', () => { const v = $('iRen').value.trim().slice(0, 20); if (!v || !renN) return; setMeta(renN, { name: v, c: renC }); $('iRen').blur(); blip('go'); close(true); openCities(citiesMode); });
+function dupSlot(n) {
+  const raw = slotRaw(n), I = slotInfo(n); if (!raw || !I || !I.ok) { say(T('dupNo')); return; }
+  const t = firstEmpty(); if (!t) { say(T('dupFull')); return; }
+  if (!lsTry(sKey(t), raw)) { lsDel(sKey(t)); say(T('dupFail')); return; }
+  const pins = ls.get(sExtra(n)[1]); if (pins) lsTry(sExtra(t)[1], pins);
+  const name = fill(T('copyOf'), { n: I.name }).slice(0, 20); setMeta(t, { name, c: (I.c + 1) % COLS.length });
+  blip('go'); freshN = t; citiesMsg = fill(T('dupDone'), { n: t, t: name }); renderCities(); const c = $('tList').querySelector('.tcard.fresh'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+let askN = 0;
+function askDel(n) {
+  const I = slotInfo(n); if (!I) return; askN = n; $('toast').hidden = true;
+  $('hAsk').textContent = fill(T('delT'), { n: I.name });
+  $('askTxt').textContent = fill(T('delTxt'), { info: I.ok ? [I.player, fill(T('dayN'), { d: I.day }), fill(T('pop'), { p: I.pop })].filter(Boolean).join(', ') : T('unreadable') });
+  $('bAskYes').innerHTML = '<i data-ico="bin"></i><span>' + esc(T('delYes')) + '</span>'; paintIcons($('pAsk')); open('pAsk'); $('bAskNo').focus({ preventScroll: true });
+}
+$('bAskNo').addEventListener('click', () => close());
+$('bAskYes').addEventListener('click', () => {
+  if (!askN || performance.now() - openT < 600) return; const n = askN, I = slotInfo(n); askN = 0;
+  lsDel(sKey(n)); for (const k of sExtra(n).slice(0, 2)) lsDel(k); setMeta(n, null);   // Entwickler-Sicherung (…_backup) bleibt liegen
+  if (ACT === n) { const f = firstUsed(); setAct(f || 1); }
+  blip('back'); close(true); refreshSave(); if (I) citiesMsg = fill(T('deleted'), { n: I.name }); openCities(citiesMode);
+});
 function portrait(id, mood) { try { const c = PEOPLEART.portrait(PEOPLEART.preset('rosi'), mood || 'happy', 48), g = $(id).getContext('2d'); g.clearRect(0, 0, 48, 48); g.drawImage(c, 0, 0); } catch (e) { /* ohne Bild */ } }
 async function buildAll() {
   S.apply(); const L = { W: S.W, H: S.H, portrait: S.H > S.W * 1.1 }; L.hy = Math.round(S.H * (L.portrait ? 0.345 : 0.45));
@@ -258,7 +384,7 @@ async function boot() {
   S.scene = MH.title; $('menu').hidden = false; $('ver').hidden = false; $('sub').hidden = false; placeSub(); veil.hide();
   // Vollbild wieder anbieten: Browser erlauben es nur nach einem Tipp
   if (FS.want() && FS.can && !FS.on() && !FS.standalone) { toast(T('fsBack'), 5000); const again = () => { window.removeEventListener('pointerup', again, true); window.removeEventListener('keyup', again, true); if (FS.want() && !FS.on()) FS.enter().then(FS.paint); $('toast').hidden = true; }; window.addEventListener('pointerup', again, true); window.addEventListener('keyup', again, true); }
-  const sc = q.get('screen'); if (sc === 'mode') open('pMode'); else if (sc === 'settings') open('pSet'); else if (sc === 'credits') open('pCred'); else if (sc && sc.startsWith('intro')) { await intro.start(); const n = +sc.slice(5) - 1; if (n > 0) await intro.show(n); if (q.has('full')) intro.text(true); }
+  const sc = q.get('screen'); if (sc === 'cities') openCities(); else if (sc === 'mode') open('pMode'); else if (sc === 'settings') open('pSet'); else if (sc === 'credits') open('pCred'); else if (sc && sc.startsWith('intro')) { await intro.start(); const n = +sc.slice(5) - 1; if (n > 0) await intro.show(n); if (q.has('full')) intro.text(true); }
   MH.booted = true;
 }
 
@@ -266,7 +392,8 @@ async function boot() {
 const on = (id, fn) => $(id).addEventListener('click', fn);
 // Fehlstart-Schutz: nach dem Öffnen der Modus-Wahl gilt „Story“ erst nach einer kurzen Pause, und die Menü-Knöpfe reagieren erst, wenn das Menü kurz zu sehen war
 let modeT = 0; const bootT = performance.now(), calm = () => performance.now() - bootT > 900;
-on('bNew', () => { if (!calm()) return; blip(); refreshSave(); nameCard(); });
+on('bNew', () => { if (!calm()) return; blip(); refreshSave(); if (firstUsed()) { openCities('new'); return; } pendingSlot = firstEmpty() || ACT; nameCard(); });
+on('bCities', () => { if (!calm()) return; blip(); openCities(); });
 let anSel = 'hallo';
 function nameCard() { open('pName'); const i = $('iName'); i.value = ''; i.placeholder = LANG === 'en' ? 'Your name' : 'Dein Name'; for (const b of $('segAn').children) { b.textContent = T('an' + b.dataset.an[0].toUpperCase() + b.dataset.an.slice(1)); b.classList.toggle('on', b.dataset.an === anSel); } $('bNameOk').disabled = true; }
 $('iName').addEventListener('input', () => { $('bNameOk').disabled = !$('iName').value.trim(); });

@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="img/icon-64.png">
 <link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="menu.css?v=12212325">
+<link rel="stylesheet" href="menu.css?v=12220025">
 </head>
 <body>
 <canvas id="stage" aria-hidden="true"></canvas>
@@ -27,6 +27,7 @@
 
 <nav id="menu" hidden>
   <button id="bCont" class="mbtn pri" type="button" hidden><i data-ico="cont"></i><span data-i="continue"></span></button>
+  <button id="bCities" class="mbtn" type="button" hidden><i data-ico="house"></i><span data-i="cities"></span></button>
   <button id="bNew" class="mbtn pri" type="button"><i data-ico="new"></i><span data-i="newGame"></span></button>
   <button id="bSet" class="mbtn" type="button"><i data-ico="gear"></i><span data-i="settings"></span></button>
   <button id="bCred" class="mbtn" type="button"><i data-ico="heart"></i><span data-i="credits"></span></button>
@@ -64,6 +65,25 @@
     </button>
   </div>
   <p id="saveWarn" class="note" hidden data-i="saveWarn"></p>
+</section>
+
+<section id="pCities" class="panel" role="dialog" aria-modal="true" aria-labelledby="hCities" hidden>
+  <button class="x" type="button" data-close><i data-ico="x"></i></button>
+  <h2 id="hCities" data-i="cities"></h2>
+  <p id="citiesHint" class="note" hidden></p>
+  <div id="tList" class="tlist"></div>
+</section>
+<section id="pRen" class="panel" role="dialog" aria-modal="true" aria-labelledby="hRen" data-back="pCities" hidden>
+  <button class="x" type="button" data-close><i data-ico="x"></i></button>
+  <h2 id="hRen" data-i="renT"></h2>
+  <input id="iRen" maxlength="20" autocomplete="off" autocapitalize="words" enterkeyhint="done">
+  <div class="tcols" id="tCols"></div>
+  <button id="bRenOk" class="mbtn pri" type="button"><span data-i="renOk"></span></button>
+</section>
+<section id="pAsk" class="panel" role="dialog" aria-modal="true" aria-labelledby="hAsk" data-back="pCities" hidden>
+  <h2 id="hAsk"></h2>
+  <p id="askTxt" class="note"></p>
+  <div class="askrow"><button id="bAskNo" class="mbtn" type="button"><span data-i="cancel"></span></button><button id="bAskYes" class="mbtn warn" type="button"></button></div>
 </section>
 
 <section id="pSet" class="panel" role="dialog" aria-modal="true" aria-labelledby="hSet" hidden>
@@ -108,12 +128,12 @@
 <div id="toast" role="status" hidden></div>
 <iframe id="game" title="Fogwick" allow="fullscreen; autoplay" hidden></iframe>
 
-<script src="spiel/js/world-art.js?v=12212325"></script>
-<script src="spiel/js/people-art.js?v=12212325"></script>
-<script src="core.js?v=12212325"></script>
-<script src="title.js?v=12212325"></script>
-<script src="logo.js?v=12212325"></script>
-<script src="intro.js?v=12212325"></script>
-<script src="menu.js?v=12212325"></script>
+<script src="spiel/js/world-art.js?v=12220025"></script>
+<script src="spiel/js/people-art.js?v=12220025"></script>
+<script src="core.js?v=12220025"></script>
+<script src="title.js?v=12220025"></script>
+<script src="logo.js?v=12220025"></script>
+<script src="intro.js?v=12220025"></script>
+<script src="menu.js?v=12220025"></script>
 </body>
 </html>

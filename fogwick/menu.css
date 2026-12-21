@@ -136,3 +136,39 @@ html.pseudofs,html.pseudofs body{height:100dvh;min-height:-webkit-fill-available
 /* Titelbild: Musik/Geräusche an-aus */
 .chip.tog2{position:relative;display:inline-flex;align-items:center;gap:5px;padding:4px 10px 4px 6px;width:auto;white-space:nowrap}.chip.tog2 .tl{font-size:calc(var(--fs,18px)*.8);line-height:1}.chip.tog2.off{opacity:.75}.chip.tog2.off .tl{color:#e8485a}@media (max-width:430px){.chip.tog2 i{display:none}.chip.tog2{padding:4px 8px}}.chip.tog2.off i{opacity:.55}#hud.inintro .tog2{display:none}
 @media (max-width:560px) and (orientation:portrait){#ver{display:none}}
+
+/* Städte: 4 Spielstand-Plätze (menu.js „Städte“) – Papier-Karten auf Holz */
+#pCities{width:min(94vw,660px)}
+.tlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px 10px;margin-top:4px;padding-top:8px}
+.tcard{position:relative;display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 10px;align-items:center;padding:8px 10px 10px;color:var(--paper-ink);background:linear-gradient(var(--paper),var(--paper2));border:2px solid #b89a62;border-left:6px solid var(--tc,#c8553d);border-radius:3px;box-shadow:inset 0 0 0 2px #fff8e2,0 3px 0 #0a0603,0 6px 12px #0006;text-align:left;white-space:normal}
+.tcard.act{border-color:#f8e09a;border-left-color:var(--tc,#c8553d);box-shadow:inset 0 0 0 2px #fff8e2,0 3px 0 #0a0603,0 0 0 2px var(--amber),0 0 14px #ffb34766}
+.thouse{width:52px;height:52px;image-rendering:pixelated;background:radial-gradient(#fff6dc,#e0c890);border:2px solid #8a6a3a;border-radius:3px;padding:3px;grid-row:1}
+.tinfo{display:flex;flex-direction:column;gap:1px;min-width:0}
+.tinfo b{font-size:1.25em;font-weight:400;color:#7a2e1c;line-height:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tinfo small{font:.78em/1.15 Vt,ui-monospace,monospace;font-size:calc(var(--fs)*.86);color:#5a3a1c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tlast{position:absolute;right:8px;top:-9px;font-style:normal;font-size:.7em;padding:1px 7px;background:linear-gradient(#f0c468,#b27a2c);border:2px solid #7a5a1c;color:#2a1708;border-radius:3px;line-height:1.1}
+.tact{grid-column:1/-1;display:flex;gap:6px;align-items:stretch}
+.tact .mbtn{flex:1 1 auto;min-height:44px;font-size:1.05em;padding:4px 10px;gap:6px}
+.tact .chip{flex:none;width:48px;min-width:48px;min-height:44px;padding:0}
+.tact button:disabled{opacity:.45;cursor:not-allowed;filter:saturate(.4)}
+.tcard.empty{display:flex;align-items:center;gap:12px;min-height:116px;cursor:pointer;border-style:dashed;border-left-width:2px;background:linear-gradient(#f6ecd2cc,#e6d6accc);color:#5a3a1c;font:inherit}
+.tcard.empty i{width:40px;height:40px;flex:none;border:2px dashed #8a6a3a;border-radius:3px;background-color:#fff6dc;background-size:60%}
+.tcard.empty span{display:flex;flex-direction:column;gap:2px}.tcard.empty b{font-size:1.2em;font-weight:400;color:#2f6a2a}.tcard.empty small{font-size:.85em;color:#6a4a2a}
+@media (hover:hover){.tcard.empty:hover{filter:brightness(1.06);border-color:#7a5a1c}}
+.tcard.empty:active{transform:translateY(2px)}
+#pRen{display:flex;flex-direction:column;gap:10px;width:min(92vw,440px)}#pRen[hidden]{display:none}
+#iRen{font:inherit;font-size:1.3em;padding:8px 12px;border:3px solid #8a6a3a;border-radius:6px;background:#fff8e2;color:#3a2410;user-select:text;-webkit-user-select:text}
+.tcols{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.tcols span{margin-right:4px}
+.tcol{width:40px;height:40px;padding:0;border:2px solid #2a1708;border-radius:3px;background:var(--tc);box-shadow:inset 0 0 0 2px #fff6;cursor:pointer}
+.tcol.on{outline:3px solid var(--brass-hi);outline-offset:2px}
+body.kbd #pRen{top:max(10px,env(safe-area-inset-top));transform:translate(-50%,0)}
+#pAsk{width:min(92vw,460px)}#pAsk h2{margin-right:2px}
+.askrow{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}.askrow .mbtn{flex:1 1 150px}
+.mbtn.warn{background:repeating-linear-gradient(90deg,#ffffff10 0 2px,#0000 2px 7px,#0000000c 7px 8px),linear-gradient(#b8402c,#7a1c14);border-color:#ff9a7a;color:#fff0e0}
+@media (max-height:480px) and (min-width:600px){#pCities{width:min(96vw,780px)}#pCities .note{margin:0 2px 2px;font-size:.82em}.tlist{gap:8px;margin-top:4px}.tcard{padding:6px 8px 8px;gap:3px 8px}.tcard.empty{min-height:100px}.thouse{width:44px;height:44px}.tcard{grid-template-columns:44px minmax(0,1fr)}#pRen{gap:6px}}
+@media (max-width:420px){.tlist{grid-template-columns:1fr}.tcard.empty{min-height:72px}}
+#citiesHint.say{color:#fff3cf;border-left:4px solid var(--pink);padding-left:8px;animation:pop2s .3s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes pop2s{from{opacity:0;transform:translateX(-6px)}}
+.tcard.fresh{animation:tfresh 1.4s ease-out 1}
+@keyframes tfresh{0%{box-shadow:inset 0 0 0 2px #fff8e2,0 0 0 4px #9ad06a,0 0 22px #9ad06a}100%{box-shadow:inset 0 0 0 2px #fff8e2,0 3px 0 #0a0603,0 6px 12px #0006}}
+.tinfo small{white-space:normal}.tinfo small span{white-space:nowrap}

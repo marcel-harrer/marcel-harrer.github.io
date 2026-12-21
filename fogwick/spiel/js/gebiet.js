@@ -95,6 +95,7 @@
     // 2) neue Fläche: eigener Zufall, Nummern ab 20000 nach Lage
     let s2 = 424242; const r2 = () => ((s2 = (s2 * 16807) % 2147483647) / 2147483647);
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const rr = r2(), k = r2(); if (x < 64 && y < 44) continue; put(x, y, rr, k, 20000 + y * MW + x); }
+    if (window.BESONDER) try { BESONDER.gen(objs, startTer); } catch (e) { console.warn('besonder', e); }   // BESONDER: eine Besonderheit pro Gebiet
   }
 
   // ---------- Kaufkarte ----------

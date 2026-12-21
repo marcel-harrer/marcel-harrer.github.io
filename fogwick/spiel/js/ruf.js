@@ -143,7 +143,7 @@ function checkStufe() {
   if (i > r.cs) { for (let j = r.cs + 1; j <= i; j++) { const g = 40 * j; S.gold += g; const Lg = S.ledger; if (Lg && Lg.month) { Lg.month.s_l_ruf = (Lg.month.s_l_ruf || 0) + g; if (Lg.today) Lg.today.s_l_ruf = (Lg.today.s_l_ruf || 0) + g; } S.ansehen += 2; pend.push({ i: j, g }); } r.cs = i; safe(() => G.save()); }
 }
 const busy = () => { const sh = $('sheet'), pl = $('place');
-  return !!((sh && !sh.hidden) || (pl && !pl.hidden) || safe(() => G.ghost || G.tool || window.SIM.relocating, 0) || safe(() => window.STORY && STORY.showing, 0) || document.querySelector('#fd-found, .fd-card, #sfb-panel, #rf-ban') || safe(() => window.ui && ui.open, null)); };
+  return !!((sh && !sh.hidden) || (pl && !pl.hidden) || safe(() => G.ghost || G.tool || window.SIM.relocating, 0) || safe(() => window.STORY && STORY.showing, 0) || safe(() => window.HAUS && HAUS.isOpen, 0) || safe(() => window.FINDER && FINDER.isOpen, 0) || document.querySelector('#fd-found, .fd-card, #sfb-panel, #rf-ban') || safe(() => window.ui && ui.open, null)); };
 function showBanner() {
   if (!pend.length || busy() || document.hidden) return; const o = pend.shift(), s = STUFEN[o.i];
   const el = document.createElement('div'); el.id = 'rf-ban';
