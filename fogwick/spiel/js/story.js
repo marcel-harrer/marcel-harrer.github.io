@@ -296,16 +296,27 @@ const k2cur = () => k2on() ? Q2[k2().i] : null;
 const caseOf = qid => ({ fall1: 'zwerge', fall2: 'licht', fall3: 'festkasse' })[qid] || null;
 const curCase = () => { const q = k2cur(); return q ? caseOf(q.id) : null; };
 function k2goal(q) { const T = QT(q.id); return tx(q.id === 'bank' && !bankType() ? T.gAlt : T.g); }
+// Wo/was je Aufgabe (eine klare Zeile; bei der Lampe je Teil mit Haken)
+const HL = () => K2T.hilfe || {};
+const linseN = () => Math.max(0, Math.min(2, ((G.S.flags.fundCut || {}).huegel || 0) - (k2().cut0 || 0)));
+function k2wo(q) {
+  const H = HL(), F = G.S.flags, K = k2(), id = q.id, x = k => tx(H[k] || '');
+  if (id === 'postfach') return x('postfach'); if (id === 'bank') return bankType() ? x('bank') : x('bankAlt'); if (id === 'zins') return x('zins'); if (id === 'gruender') return x('gruender');
+  if (id === 'gemeinde' || id === 'kleinstadt') return x('wachsen'); if (id === 'schule') return G.S.b.some(b => b.t === 'schule') ? x('wachsen') : x('schule');
+  if (id === 'wache') return G.S.b.some(b => b.t === 'polizei') ? x('wache') : x('wacheBau'); if (caseOf(id)) return x('fall');
+  if (id === 'huegel') return x('huegel'); if (id === 'sternwarte') return x('sternwarte');
+  if (id === 'lampe') return [[window.FUND && FUND.has('linse'), x('linse').replace('{n}', window.FUND && FUND.has('linse') ? 2 : linseN())], [F.lamp_key, x('key')], [F.lamp_brenner, x('brenner')]].map(([ok, t2]) => (ok ? '✓ ' : '○ ') + t2).join(' · ');
+  if (id === 'bahnsteig') return K.bahnNah ? x('bahnNacht') : x('bahnBau'); if (id === 'stadtfest') return G.S.stat.stadtfest ? x('festNacht') : x('fest'); if (id === 'epilog') return x('epilog');
+  return '';
+}
 function k2hint(q) {
   const S0 = G.S, n = q.need, sto = k => tx(K2T.misc.stufe).replace('{p}', S0.people.length).replace('{P}', STUFE2[k].pop).replace('{a}', Math.round(S0.ansehen)).replace('{A}', STUFE2[k].ans);
-  if (q.id === 'gemeinde') return sto(2); if (q.id === 'schule') return sto(3); if (q.id === 'kleinstadt') return sto(4);
-  if (q.id === 'bank' && !bankType()) return tx(K2T.misc.bankAlt);
-  if (q.id === 'huegel') { const a = window.GEBIET && GEBIET.AREAS && GEBIET.AREAS.find(x => x.id === 'huegel'); return a && S0.gold < a.cost ? tx(K2T.misc.gold).replace('{n}', Math.ceil(a.cost - S0.gold).toLocaleString(window.LANG === 'en' ? 'en' : 'de-AT')) : ''; }
-  if (caseOf(q.id)) { const c = caseOf(q.id); return tx(K2T.tafel.spuren).replace('{n}', Object.keys(k2().spur[c] || {}).length); }
-  if (q.id === 'lampe') { const T = QT('lampe').teile, have = [window.FUND && FUND.has('linse'), G.S.flags.lamp_key, G.S.flags.lamp_brenner]; return T.map((t2, i) => (have[i] ? '✓ ' : '· ') + tx(t2)).join('  '); }
-  if (q.id === 'bahnsteig') return k2().bahnNah && !G.S.flags.wm_henry ? tx(QT('bahnsteig').nacht) : '';
-  if (q.id === 'stadtfest') return G.S.stat.stadtfest ? tx(QT('stadtfest').lauft) : '';
-  return n[0] === 'stat' || n[0] === 'pop' ? progress(q).join(' / ') : '';
+  let pre = '';
+  if (q.id === 'gemeinde') pre = sto(2); else if (q.id === 'schule') pre = sto(3); else if (q.id === 'kleinstadt') pre = sto(4);
+  else if (q.id === 'huegel') { const a = window.GEBIET && GEBIET.AREAS && GEBIET.AREAS.find(x => x.id === 'huegel'); pre = a && S0.gold < a.cost ? tx(K2T.misc.gold).replace('{n}', Math.ceil(a.cost - S0.gold).toLocaleString(window.LANG === 'en' ? 'en' : 'de-AT')) : ''; }
+  else if (caseOf(q.id)) pre = tx(K2T.tafel.spuren).replace('{n}', Object.keys(k2().spur[caseOf(q.id)] || {}).length);
+  else if (n[0] === 'stat' || n[0] === 'pop') pre = progress(q).join(' / ');
+  const wo = k2wo(q); return [pre, wo].filter(Boolean).join(' – ');
 }
 // ---------- Gebäude: Alter Bahnsteig (Deko) und Sternwarte (Hügel) – je 4 Stufen, Grundstück von Anfang an in Endgröße ----------
 function k2defs() {
@@ -370,6 +381,8 @@ function k2slow() {
   if (q && q.id === 'gruender' && K.miloDay != null && S0.day >= K.miloDay && !K.founded) { K.founded = 1; S0.stat.founderLoans = (S0.stat.founderLoans || 0) + 1; const m = main('milo'); if (m) { m.geld = (m.geld || 0) + 120; m.glow = 3; } }
   if (q && q.id === 'kleinstadt' && S0.people.length >= 100 && !K.hugo && !showing && !uiBusy()) { K.hugo = 1; k2say(QT('kleinstadt').hugo, { auto: 1 }); }
   if (q && caseOf(q.id) && K.intro[q.id] && !K.tafelHint && !showing && !queue.length && !uiBusy()) { K.tafelHint = 1; k2say([{ who: R, mood: 'idee', lines: [K2T.tafel.hint] }], { auto: 1 }); }
+  try { baumTick(); } catch (e) { /* egal */ }
+  if (q && K.intro[q.id]) k2stall(q);
   if (q && q.id === 'bahnsteig') k2bahnNight();
   if (q && q.id === 'stadtfest') k2festTick();
   if (K.done.stadtfest) { const b = sternB(); if (b && !(b.v & 1)) { b.v = 1; try { VIEW.changed('b', b); } catch (e) { /* egal */ } } }
@@ -383,6 +396,68 @@ G.on('event', e => { if (!G.S || (+G.S.flags.kapitel || 1) < 2) return; const K 
 function k2month() { if (!window.K2TXT || (+G.S.flags.kapitel || 1) < 2) return; const K = k2(); if (!K.done.bank || K.quillBrief) return; K.quillBrief = 1;
   const sp = Math.round(G.S.people.reduce((a, p) => a + Math.max(0, p.geld || 0), 0)), kr = (G.S.stat.founderLoans || 0) + (G.S.stat.kredit || 0);
   G.post.add({ kind: 'info', who: K2T.names.quill, key: 'quill', title: tx(K2T.letters.quill).replace('{s}', sp).replace('{k}', kr).slice(0, 60) + ' …', lines: [tx(K2T.letters.quill).replace('{s}', sp).replace('{k}', kr)] }); }
+// ---------- Ziel-Hilfen: goldene Funkel-Marken über den Orten, Hinfahren-Knöpfe in „Ziele“, Rosies Tipp nach 2 Tagen ohne Fortschritt ----------
+const bOfT = t => G.S.b.find(b => b.t === t && !b.closed) || G.S.b.find(b => b.t === t);
+const miloShopB = () => { const mi = main('milo'), mj = mi && mi.job && SIM.bOf(mi.job); if (mj) return mj; return G.S.b.find(b => ['shops', 'food'].includes((G.BDEF[b.t] || {}).cat) && !b.closed) || null; };
+const hillTree = () => { try { const sb = sternB(), c = sb ? bCenter(sb).map(v => v / 16) : null; let best = null, bd = 1e9; for (const o of SIM.objs || []) { if (!o || !['pine', 'dead', 'rock', 'bush'].includes(o.kind)) continue; const a = GEBIET.areaAt(o.x, o.y); if (!a || a.id !== 'huegel') continue; const d = c ? Math.hypot(o.x - c[0], o.y - c[1]) : 0; if (d < bd) { bd = d; best = o; } } return best ? [best.x * 16 + 8, best.y * 16 + 8] : null; } catch (e) { return null; } };
+const hillWood = () => { const a = window.GEBIET && GEBIET.AREAS && GEBIET.AREAS.find(x => x.id === 'huegel'); if (!a) return null; const sb = sternB(), c = sb ? bCenter(sb) : null; let sx = 0, sy = 0, n = 0; for (const o of SIM.objs || []) { if (!['pine', 'dead', 'bush'].includes(o.kind)) continue; const ar = GEBIET.areaAt(o.x, o.y); if (!ar || ar.id !== 'huegel') continue; sx += o.x; sy += o.y; n++; } return n ? [sx / n * 16 + 8, sy / n * 16 + 8] : c || [(a.x0 + a.x1) / 2 * 16, (a.y0 + a.y1) / 2 * 16]; };
+const hillSign = () => { const a = window.GEBIET && GEBIET.list && GEBIET.list().find(x => x.id === 'huegel'); return a && a.sign ? [a.sign[0] * 16 + 8, a.sign[1] * 16 + 8] : null; };
+const camTo = p => { if (!p) return; try { window.ui && ui.close && ui.close(); } catch (e) { /* egal */ } try { G.focus(p[0], p[1]); } catch (e) { /* egal */ } };
+const tapB = b => { if (!b) return; camTo(bCenter(b)); setTimeout(() => { try { if (!STORY.tapBuilding(b)) ui.binfo && ui.binfo(b); } catch (e) { /* egal */ } }, 80); };
+const pickBuild = t => { try { ui.close(); setTimeout(() => ui._bm && ui._bm.pickTool ? ui._bm.pickTool(t) : ui.tool && ui.tool(t), 40); } catch (e) { /* egal */ } };
+// je Aufgabe: Orte (für Funkeln + Hinfahren): { k: Name-Schlüssel, p: Position, b: Gebäude, run, build }
+function zielOrte(q) {
+  const F = G.S.flags, K = k2(), id = q.id, o = [], add = (k, p, run) => { if (p) o.push({ k, p, run }); }, addB = (k, b) => { if (b) add(k, bCenter(b), () => tapB(b)); };
+  if (id === 'zins' && bankB()) addB('bank', bankB());
+  if (id === 'gruender' && main('milo')) { const m = main('milo'), b = SIM.bOf(m.job || m.home); if (b) addB('milo', b); }
+  if (id === 'wache') addB('polizei', bOfT('polizei'));
+  if (id === 'huegel') add('huegel', hillSign(), () => { camTo(hillSign()); try { GEBIET.offer && GEBIET.offer('huegel'); } catch (e) { /* egal */ } });
+  if (id === 'sternwarte' || id === 'epilog') addB('stern', sternB());
+  if (id === 'lampe') { if (!(window.FUND && FUND.has('linse'))) { const hw = hillWood(); add('huegel', hw, () => { camTo(hw); window.ui && ui.toast && ui.toast(tx(HL().baum)); }); }   // nur ein dezentes Funkeln über dem Hügel-Wald
+    if (!F.lamp_key) addB('rathaus', bOfT('rathaus')); if (!F.lamp_brenner) { const sb = miloShopB(); if (sb) addB('laden', sb); else if (F.lamp_key) addB('rathaus', bOfT('rathaus')); } }
+  if (id === 'bahnsteig') { if (!K.bahnNah) add('bus', bOfT('bushalt') && bCenter(bOfT('bushalt')), () => { camTo(bCenter(bOfT('bushalt'))); pickBuild('bahnsteig'); }); else addB('bahn', bahnB()); }
+  if (id === 'stadtfest' && !G.S.stat.stadtfest) add('rathaus', bOfT('rathaus') && bCenter(bOfT('rathaus')), () => { camTo(bCenter(bOfT('rathaus'))); setTimeout(festSheet, 80); });
+  if (id === 'stadtfest' && G.S.stat.stadtfest) addB('stern', sternB());
+  return o;
+}
+let ziele = [], zielCss = 0;
+function fingerUrl() { const c = document.createElement('canvas'), M = ['...kk.....', '..kwwk....', '..kwwk....', '..kwwkkk..', '..kwwwwwkk', 'kkkwwwwwwk', 'kwkwwwwwwk', 'kwwwwwwwwk', '.kwwwwwwk.', '..kkkkkk..'], pal = { k: '#3a2412', w: '#fff6dc' }; c.width = c.height = 30; const x = c.getContext('2d'); M.forEach((r, j) => [...r].forEach((ch, i) => { if (pal[ch]) { x.fillStyle = pal[ch]; x.fillRect(i * 3, j * 3, 3, 3); } })); return c.toDataURL(); }
+function zielIco() { const c = document.createElement('canvas'), M = ['.....y.....', '....yly....', '.y..yly..y.', '..yyylyyy..', '..ylllllY..', 'yyllwwwllyy', '..ylllllY..', '..yyylyyy..', '.y..yly..y.', '....yly....', '.....y.....'], pal = { y: '#c9872a', Y: '#a8641a', l: '#ffd23c', w: '#fffbd0' };
+  c.width = c.height = 33; const x = c.getContext('2d'); M.forEach((r, j) => [...r].forEach((ch, i) => { if (pal[ch]) { x.fillStyle = pal[ch]; x.fillRect(i * 3, j * 3, 3, 3); } })); return c; }
+function zielDo() {
+  if (!G.S || !window.K2TXT) return; const q = k2cur(), hide = !q || caseOf(q.id) || !!(window.REGIE && REGIE.busy) || showing || !!(window.ui && ui.open) || !!(G.ghost || G.tool) || !!document.getElementById('sfb-panel') || !!document.querySelector('.fd-card') || !k2().intro[q.id];
+  const want = hide ? [] : zielOrte(q); { const K = k2(), hideB = !G.S || !!(window.REGIE && REGIE.busy) || showing || !!(window.ui && ui.open) || !!(G.ghost || G.tool) || !!document.getElementById('sfb-panel'); if (K.baum === 1 && !hideB && K.baumP) { const p = [K.baumP[0] * 16 + 8, K.baumP[1] * 16 - 30]; /* über der Krone, Baum bleibt antippbar */ want.unshift({ k: 'baum', p, finger: 1, run: () => { camTo(p); window.ui && ui.toast && ui.toast(tx(HL().fHilf)); } }); } }
+  if (!zielCss) { zielCss = 1; const st5 = document.createElement('style'); st5.textContent = '.k2-ziel{position:fixed;z-index:6;width:40px;height:40px;margin:-46px 0 0 -20px;padding:0;border:0;background:none;cursor:pointer;animation:k2z 1.1s ease-in-out infinite}.k2-ziel canvas{width:33px;height:33px;image-rendering:pixelated;filter:drop-shadow(0 0 4px #ffd23c) drop-shadow(0 2px 0 #3a2412aa)}@keyframes k2z{50%{transform:translateY(-4px) scale(1.12);filter:brightness(1.25)}}.k2-ziel.fing::after{content:"";position:absolute;left:26px;top:30px;width:30px;height:30px;background:url(' + fingerUrl() + ') no-repeat center/contain;image-rendering:pixelated;pointer-events:none;transform:rotate(180deg);animation:k2f 1s ease-in-out infinite}@keyframes k2f{50%{transform:rotate(180deg) translate(4px,-6px)}}'; document.head.appendChild(st5); }
+  while (ziele.length > want.length) ziele.pop().remove();
+  while (ziele.length < want.length) { const b = document.createElement('button'); b.className = 'k2-ziel'; b.type = 'button'; b.appendChild(zielIco()); b.addEventListener('pointerdown', e => e.stopPropagation()); b.onclick = e => { e.stopPropagation(); b._run && b._run(); }; document.body.appendChild(b); ziele.push(b); }
+  const pts = []; want.forEach((z, i) => { const b = ziele[i]; b._run = z.run; b.classList.toggle('fing', !!z.finger); b.title = tx(HL().zur[z.k] || ''); let xy = null; try { xy = G.clientOf(z.p[0], z.p[1], 0); } catch (e) { /* egal */ } if (!xy) { b.style.display = 'none'; return; }
+    let [x, y] = xy; for (let k = 0; k < 4; k++) { const o = pts.find(p => Math.abs(p[0] - x) < 42 && Math.abs(p[1] - y) < 42); if (!o) break; x = o[0] + 44; } pts.push([x, y]); b.style.display = ''; b.style.left = Math.round(x) + 'px'; b.style.top = Math.round(y) + 'px'; });
+}
+// Hinfahren-/Abkürzungs-Knöpfe im Fenster „Ziele“ (ui.goals) für die Kapitel-2-Aufgabe
+function goList(q) {
+  const H = HL(), lab = (k, x) => tx(H[k]).replace('{x}', x || ''), o = zielOrte(q).map(z => ({ label: lab('hin', tx(H.zur[z.k] || '')), run: () => { ui.close(); z.run(); } })), id = q.id;
+  if (id === 'postfach') o.push({ label: tx(H.post), run: () => ui.post && ui.post('post') });
+  if (id === 'bank' && bankType() && !bankB()) o.push({ label: lab('bau', G.name ? G.name(bankType()) : bankType()), run: () => pickBuild(bankType()) });
+  if (id === 'bank' && !bankType()) o.push({ label: tx(H.kasse), run: () => ui.geld ? ui.geld() : ui.finance('bal') });
+  if (id === 'zins' || id === 'huegel') o.push({ label: tx(H.bankF), run: () => ui.bank && ui.bank() });
+  if (id === 'gemeinde' || id === 'schule' || id === 'kleinstadt') { if (id === 'schule' && !G.S.b.some(b => b.t === 'schule')) o.push({ label: lab('bau', t('s_b_schule')), run: () => pickBuild('schule') }); o.push({ label: tx(H.wohnen), run: () => { ui.close(); setTimeout(() => ui.build && ui.build('living'), 40); } }); const bs = bOfT('bushalt'); if (bs) o.push({ label: lab('hin', tx(H.zur.bus)), run: () => { camTo(bCenter(bs)); setTimeout(() => ui.arrivals && ui.arrivals(), 80); } }); }
+  if (id === 'wache' && !G.S.b.some(b => b.t === 'polizei')) o.push({ label: lab('bau', t('s_b_polizei')), run: () => pickBuild('polizei') });
+  if (caseOf(id)) { const c = caseOf(id); o.push({ label: tx(H.tafel), run: () => tafel(c) }); const sp = K2T.FALL[c].spuren.find(x => x.wo !== 'post' && !((k2().spur[c] || {})[x.id])); const p = sp && spurPos(sp); if (p) o.push({ label: lab('hin', tx(H.zur.lupe)), run: () => camTo(p) }); }
+  if (id === 'bahnsteig' && !k2().bahnNah) o.push({ label: lab('bau', t('s_b_bahnsteig')), run: () => pickBuild('bahnsteig') });
+  if (id === 'stadtfest' && !G.S.stat.stadtfest) o.push({ label: tx(H.festP), run: () => festSheet() });
+  return o;
+}
+const goWrap = setInterval(() => { if (!window.ui || typeof ui.goals !== 'function' || ui.goals._k2) return; const og = ui.goals; ui.goals = function () { const r = og.apply(this, arguments); try { const q = window.K2TXT && k2cur(); const sh = document.getElementById('sheet'), box = q && sh && sh.querySelector('.kg-act:not(.side):not(.brett)'); if (box) { const list = goList(q); if (list.length) { box.querySelectorAll('.kgo-r').forEach(e => e.remove()); const row = document.createElement('div'); row.className = 'kgo-r'; for (const a of list) { const b = document.createElement('button'); b.className = 'kgo'; b.type = 'button'; b.textContent = a.label + ' '; const i2 = document.createElement('i'); i2.textContent = '→'; b.appendChild(i2); b.onclick = ev => { ev.stopPropagation(); a.run(); }; row.appendChild(b); } const em = [...box.children].find(c => c.tagName === 'EM'); box.insertBefore(row, em || null); if (em) row.appendChild(em); const bd = sh.querySelector('.body'); if (bd && bd.scrollHeight > bd.clientHeight + 2) { const ol = sh.querySelector('ol.goals'); if (ol) { const h = ol.previousElementSibling; if (h && h.tagName === 'SMALL') h.remove(); ol.remove(); } } if (bd && bd.scrollHeight > bd.clientHeight + 2) sh.classList.add('kg-tight'); } } } catch (e) { console.warn('k2 go', e); } return r; }; ui.goals._k2 = 1; clearInterval(goWrap); }, 500);
+// ---------- Mini-Mission „Baum fällen“: früh in Kapitel 2 (oder beim Laden, wenn noch nie ein Baum gefällt wurde) ----------
+function baumTree() { const rh = bOfT('rathaus'); if (!rh) return null; const c = bCenter(rh).map(v => v / 16); let best = null, bd = 1e9; for (const o of SIM.objs || []) { if (!['pine', 'dead', 'bush'].includes(o.kind) || o.bs || !SIM.unlocked(o.x, o.y)) continue; const d = Math.hypot(o.x - c[0], o.y - c[1]); if (d < bd) { bd = d; best = o; } } return best; }
+function baumTick() {
+  const K = k2(), H = HL(); if (K.baum === 2) return;
+  if (K.baum == null) { if ((G.S.stat.gefaellt || 0) > 0) { K.baum = 2; return; } if (!K.done.postfach || showing || queue.length || uiBusy()) return; const o = baumTree(); if (!o) { K.baum = 2; return; } K.baum = 1; K.baumN = o.n; K.baumP = [o.x, o.y]; k2say([{ who: R, mood: 'idee', lines: [H.fStart] }], { auto: 1 }); return; }
+  if (K.baum === 1 && !(SIM.objs || []).some(o => o.n === K.baumN)) { K.baum = 2; gold2(100); window.SND && SND.play('geld'); k2say([{ who: R, mood: 'lachen', lines: [H.fLob] }], { auto: 1 }); }
+}
+// 2 Spieltage ohne Fortschritt → Rosie gibt einen freundlichen Tipp (je Aufgabe einmal)
+function k2stall(q) { const K = k2(), fp = JSON.stringify([q.id, progress(q), k2wo(q)]); if (K.fp !== fp) { K.fp = fp; K.fpDay = G.S.day + G.S.time; return; }
+  K.tipp = K.tipp || {}; if (K.tipp[q.id] || G.S.day + G.S.time - (K.fpDay || 0) < 2 || showing || queue.length || uiBusy()) return; K.tipp[q.id] = 1; const wo = k2wo(q); if (wo) k2say([{ who: R, mood: 'idee', lines: [{ de: tx(HL().tipp) + wo, en: tx(HL().tipp) + wo }] }], { auto: 1 }); }
 // ---------- Krimi-Fälle: Lupen in der Stadt (DOM über dem Spielbild), Fall-Tafel ----------
 function spurPos(sp) {
   const rh = G.S.b.find(b => b.t === 'rathaus'), cen = b => b ? bCenter(b) : null, at = sp.at;
@@ -396,7 +471,7 @@ function spurPos(sp) {
 let lupen = [], lupeCss = 0;
 function lupeIco() { const c = document.createElement('canvas'), M = ['....kkkk....', '..kkwwwwkk..', '.kwwccccwwk.', '.kwcllcccwk.', 'kwcllcccccwk', 'kwclcccccc wk', 'kwcccccccwk.', '.kwcccccwk..', '.kkwwwwwkk..', '...kkkkkyyk.', '.........kyyk', '..........kyk'], pal = { k: '#3a2412', w: '#c9973f', c: '#bfe6f0', l: '#ffffff', y: '#8a5228' };
   c.width = c.height = 13 * 3; const x = c.getContext('2d'); M.forEach((r, j) => [...r].forEach((ch, i) => { if (pal[ch]) { x.fillStyle = pal[ch]; x.fillRect(i * 3, j * 3, 3, 3); } })); return c; }
-function lupenTick() { requestAnimationFrame(lupenTick); try { lupenDo(); } catch (e) { if (!lupenTick.w) { lupenTick.w = 1; console.warn('k2 lupe', e); } } }
+function lupenTick() { requestAnimationFrame(lupenTick); try { zielDo(); } catch (e) { if (!zielDo.w) { zielDo.w = 1; console.warn('k2 ziel', e); } } try { lupenDo(); } catch (e) { if (!lupenTick.w) { lupenTick.w = 1; console.warn('k2 lupe', e); } } }
 function lupenDo() {
   if (!G.S) return; const c = curCase(), K = c ? k2() : null, hide = !c || !!(window.REGIE && REGIE.busy) || showing || !!(window.ui && ui.open) || !!(G.ghost || G.tool) || !!document.getElementById('sfb-panel') || !!document.querySelector('.fd-card');
   const want = []; if (c && !hide) for (const sp of K2T.FALL[c].spuren) { if (sp.wo === 'post' || (K.spur[c] || {})[sp.id]) continue; const p = spurPos(sp); if (p) want.push([sp, p]); }

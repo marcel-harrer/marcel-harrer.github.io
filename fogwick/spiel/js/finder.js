@@ -15,11 +15,11 @@
     de: { open: 'Gebäude suchen', ph: 'Suchen … z. B. Arzt, Essen, Disco', close: 'Schließen', all: 'Alle', wohnen: 'Wohnen', laeden: 'Läden', essen: 'Essen', dienste: 'Dienste', freizeit: 'Freizeit', betriebe: 'Betriebe',
       sum: '{n} Gebäude', sum1: '1 Gebäude', sumL: '{n} Läden', sumL1: '1 Laden', avg: 'Ø {g} G/Tag', sE: 'Einnahmen', sN: 'Name', sD: 'Nähe', lv: 'Stufe {n}', res: '{n}/{c} Bewohner', staff: '{n}/{c} Angestellte',
       none: 'Nichts gefunden. Versuch es z. B. mit „Laden“, „Essen“ oder „Haus“.', empty: 'Hier steht noch nichts davon.', leer: 'Leerlauf: kein Betreiber', zu: 'Geschlossen', noStaff: 'Leerlauf: kein Personal', noRes: 'Leer: niemand wohnt hier',
-      dienst: 'Dienst', perDay: '{g} G/Tag', openB: 'Öffnen', tip: 'Tippen: hinfahren · nochmal tippen: öffnen', unter: 'Unterhalt', pinned: 'Angepinnt', rest: 'Alle Treffer', pin: 'Anpinnen', unpin: 'Lösen', pinMax: 'Höchstens 12 Stecknadeln', pinW: 'Stecknadeln in der Stadt', an: 'an', aus: 'aus', ok: 'läuft gut', mid: 'geht so', bad: 'läuft schlecht' },
+      dienst: 'Dienst', perDay: '{g} G/Tag', openB: 'Öffnen', tip: 'Tippen: hinfahren · nochmal tippen: öffnen', unter: 'Unterhalt', tGeb: 'Gebäude', tBew: 'Bewohner', phP: 'Name suchen …', pAll: 'Alle', arm: 'arm', normal: 'normal', wohlhabend: 'wohlhabend', reich: 'reich', kind: 'Kind', sS: 'Erspartes', sA: 'Alter', pSum: '{n} Bewohner', pSum1: '1 Bewohner', pAvg: 'Ø Erspartes {g} G', pGr: 'Wohlstand der Erwachsenen nach Erspartem: arm unter {a} G · normal ab {a} G · wohlhabend ab {b} G · reich ab {c} G', alt: '{n} J.', wohnt: 'wohnt: {h}', ohneW: 'ohne Wohnung', mehr: 'Weitere laden … (noch {n})', tipP: 'Tippen: zur Person · nochmal tippen: Akte', noneP: 'Niemand mit diesem Namen.', schule: 'Schule', rente: 'Rente', ohneJ: 'sucht Arbeit', mayor: 'Bürgermeisterin', akte: 'Akte', pinned: 'Angepinnt', rest: 'Alle Treffer', pin: 'Anpinnen', unpin: 'Lösen', pinMax: 'Höchstens 12 Stecknadeln', pinW: 'Stecknadeln in der Stadt', an: 'an', aus: 'aus', ok: 'läuft gut', mid: 'geht so', bad: 'läuft schlecht' },
     en: { open: 'Find buildings', ph: 'Search … e.g. doctor, food, disco', close: 'Close', all: 'All', wohnen: 'Homes', laeden: 'Shops', essen: 'Food', dienste: 'Services', freizeit: 'Leisure', betriebe: 'Works',
       sum: '{n} buildings', sum1: '1 building', sumL: '{n} shops', sumL1: '1 shop', avg: 'avg {g} G/day', sE: 'Income', sN: 'Name', sD: 'Nearby', lv: 'Level {n}', res: '{n}/{c} residents', staff: '{n}/{c} staff',
       none: 'Nothing found. Try “shop”, “food” or “house”.', empty: 'None of these in town yet.', leer: 'Idle: no operator', zu: 'Closed', noStaff: 'Idle: no staff', noRes: 'Empty: nobody lives here',
-      dienst: 'Service', perDay: '{g} G/day', openB: 'Open', tip: 'Tap: go there · tap again: open', unter: 'upkeep', pinned: 'Pinned', rest: 'All results', pin: 'Pin', unpin: 'Unpin', pinMax: 'At most 12 pins', pinW: 'Pins in town', an: 'on', aus: 'off', ok: 'doing well', mid: 'so-so', bad: 'doing badly' },
+      dienst: 'Service', perDay: '{g} G/day', openB: 'Open', tip: 'Tap: go there · tap again: open', unter: 'upkeep', tGeb: 'Buildings', tBew: 'Residents', phP: 'Search name …', pAll: 'All', arm: 'poor', normal: 'average', wohlhabend: 'well-off', reich: 'rich', kind: 'child', sS: 'Savings', sA: 'Age', pSum: '{n} residents', pSum1: '1 resident', pAvg: 'avg savings {g} G', pGr: 'Wealth of adults by savings: poor below {a} G · average from {a} G · well-off from {b} G · rich from {c} G', alt: 'age {n}', wohnt: 'lives: {h}', ohneW: 'no home', mehr: 'Load more … ({n} left)', tipP: 'Tap: go to person · tap again: file', noneP: 'Nobody with that name.', schule: 'school', rente: 'retired', ohneJ: 'looking for work', mayor: 'Mayor', akte: 'File', pinned: 'Pinned', rest: 'All results', pin: 'Pin', unpin: 'Unpin', pinMax: 'At most 12 pins', pinW: 'Pins in town', an: 'on', aus: 'off', ok: 'doing well', mid: 'so-so', bad: 'doing badly' },
   };
   const tr = (k, p) => { let s = TX[L()][k] || TX.de[k] || k; for (const q in (p || {})) s = s.split('{' + q + '}').join(p[q]); return s; };
   const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, L() === 'en' ? ',' : '.');
@@ -100,6 +100,11 @@
     return out;
   }
 
+  // Viertel-Namen: einmal je Aufbau der Liste holen (nicht je Zeile)
+  let vMap = null, vT = 0;
+  function vName(id) { const now = performance.now(); if (!vMap || now - vT > 400) { vT = now; vMap = new Map(); try { for (const v of (window.VIERTEL && VIERTEL.list()) || []) for (const bid of v.buildings || []) vMap.set(bid, v.name); } catch (e) { /* egal */ } } return vMap.get(id) || ''; }
+  let colL = '', colC = null; const coll = () => { if (colL !== L()) { colL = L(); colC = new Intl.Collator(colL); } return colC; };
+
   // ---------- Daten je Gebäude ----------
   const D = b => { try { return SIM.DB(b); } catch (e) { return (G.BDEF || {})[b.t] || {}; } };
   function bName(b) {
@@ -125,7 +130,7 @@
       }
     } else if (b.closed) { note = tr('zu'); kind = 'idle'; }
     const amp = inc == null ? '' : kind === 'idle' || pot <= 0 ? 'bad' : inc / pot >= 0.6 ? 'ok' : inc / pot >= 0.3 ? 'mid' : 'bad';
-    let vn = ''; try { const v = window.VIERTEL && VIERTEL.of(b.id); if (v && v.name) vn = v.name; } catch (e) { /* egal */ }
+    const vn = vName(b.id);
     return { b, d, name: bName(b), type: typeName(b.t), lv: b.lv || 1, lvMax: (G.BDEF[b.t] && G.BDEF[b.t].lvs ? G.BDEF[b.t].lvs.length : 1), res, cap: d.cap || 0, st, jobs: d.jobs || 0, inc, amp, note, up: d.up ? d.up / MD : 0, viertel: vn };
   }
 
@@ -160,6 +165,14 @@
     lupeUrl = c.toDataURL(); return lupeUrl;
   }
 
+  // Reiter-Bildchen (Pixel): Häuschen und Kopf
+  let icoH = '', icoP = '';
+  function icons() {
+    if (icoH) return; const mk = f => { const c = document.createElement('canvas'); c.width = c.height = 12; const x = c.getContext('2d'); f((a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); }); return c.toDataURL(); };
+    icoH = mk(p => { p(5, 0, 2, 1, '#5a3010'); p(3, 1, 6, 1, '#5a3010'); p(1, 2, 10, 1, '#5a3010'); p(0, 3, 12, 1, '#5a3010'); p(2, 1, 8, 2, '#c8502a'); p(1, 3, 10, 1, '#a83a1c'); p(1, 4, 10, 8, '#5a3010'); p(2, 4, 8, 7, '#f1dcab'); p(5, 7, 2, 4, '#8a5228'); p(3, 5, 2, 2, '#6fb0d0'); p(7, 5, 2, 2, '#6fb0d0'); });
+    icoP = mk(p => { p(3, 0, 6, 1, '#3a2410'); p(2, 1, 8, 2, '#6a3a18'); p(2, 3, 8, 4, '#3a2410'); p(3, 3, 6, 4, '#f0c8a0'); p(4, 4, 1, 1, '#3a2410'); p(7, 4, 1, 1, '#3a2410'); p(5, 6, 2, 1, '#c06050'); p(1, 8, 10, 4, '#3a2410'); p(2, 8, 8, 4, '#4f7ab0'); p(5, 8, 2, 2, '#f0c8a0'); });
+  }
+
   // ---------- Aussehen ----------
   function css() {
     if ($('fi-css')) return; const s = document.createElement('style'); s.id = 'fi-css';
@@ -189,6 +202,14 @@
       + '#fi-list .fi-r.pd{border-color:#c0606a}#fi-list h4{margin:2px 2px -1px;font-weight:400;font-size:14px;color:#7a4a10;display:flex;align-items:center;gap:6px;flex:none}#fi-list h4 img{width:10px;height:14px;image-rendering:pixelated}'
       + '#fi-pw{flex:none;width:36px;height:36px;min-height:0;padding:0;display:flex;align-items:center;justify-content:center;border:2px solid #c9a46a;border-radius:8px;background:#fbecc8;box-shadow:none}#fi-pw img{width:12px;height:17px;image-rendering:pixelated;opacity:.35;filter:grayscale(1)}#fi-pw[aria-pressed=true]{border-color:#a01c28;background:#ffe2dc}#fi-pw[aria-pressed=true] img{opacity:1;filter:none}'
       + '@media (orientation:landscape) and (max-height:520px){#fi-card{gap:4px;padding:6px}#fi-card .fi-chips button{min-height:32px;font-size:14px;padding:1px 9px}#fi-card .fi-sug button{min-height:28px;font-size:13px}#fi-list .fi-r{min-height:48px;padding:2px 5px}#fi-list .fi-r .pic{width:40px;height:40px}#fiq{padding:5px 9px}#fi-x{width:40px;height:40px}#fi-card .fi-top img{width:22px;height:22px}#fi-pw{width:32px;height:32px}#fi-card .fi-sort button{min-height:30px}}'
+      + '#fi-card .fi-tabs{display:flex;gap:4px;flex:none}#fi-card .fi-tabs button{flex:1;min-height:36px;padding:2px 8px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:15px;border:2px solid #c9a46a;border-radius:10px 10px 4px 4px;background:#f1dcab;color:#5a3a1a;box-shadow:none}#fi-card .fi-tabs button[aria-selected=true]{background:#fff6da;border-color:#8a5228;color:#3a2410;box-shadow:inset 0 3px 0 #f6c843}#fi-card .fi-tabs img{width:20px;height:20px;image-rendering:pixelated}'
+      + '#fi-card .fi-pchips,#fi-card .fi-psort{display:none}#fi-card.m-bew .fi-pchips{display:flex}#fi-card.m-bew .fi-psort{display:flex}#fi-card.m-bew .fi-chips:not(.fi-pchips),#fi-card.m-bew .fi-sort:not(.fi-psort),#fi-card.m-bew .fi-sug,#fi-card.m-bew #fi-pw{display:none}'
+      + '#fi-card .fi-pchips button i{display:inline-block;width:10px;height:10px;margin-right:5px;border:2px solid #3a2410;border-radius:50%;vertical-align:-1px}#fi-card .fi-pchips button em{font-style:normal;margin-left:5px;opacity:.75;font-size:13px}'
+      + '#fi-list .fi-p{grid-template-columns:44px minmax(0,1fr) auto}#fi-list .fi-p .pic{grid-row:1/4;background:#e9d6a8}#fi-list .fi-p .inc{grid-row:1/4}#fi-list .fi-p small{grid-column:2}'
+      + '#fi-list .wc{display:inline-block;padding:1px 7px;border-radius:9px;border:2px solid #3a2410;color:#fff;font-size:12px;line-height:1.2;text-shadow:0 1px 0 rgba(0,0,0,.35)}'
+      + '#fi-list .fi-note{margin:0 2px 2px;font-size:12px;line-height:1.25;color:#6b4a28;flex:none}#fi-list .fi-more{flex:none;min-height:40px;font-size:14px;border:2px dashed #b08850;border-radius:9px;background:#fff6da;color:#5a3010;box-shadow:none}'
+      + '#fi-card .fi-tabs-i{display:none}@media (orientation:landscape) and (max-height:520px){#fi-card .fi-tabs:not(.fi-tabs-i){display:none}#fi-card .fi-tabs-i{display:flex;flex:none}#fi-card .fi-tabs-i button{flex:none;width:40px;min-height:36px;padding:0;border-radius:8px}#fi-list .fi-note{font-size:11px}}@media (orientation:portrait) and (max-height:700px){#fi-card .fi-tabs button{min-height:32px;font-size:14px}}'
+      + '@media (orientation:portrait),(max-width:599px){#fi-card.m-bew{height:56vh;height:56dvh}}@media (orientation:portrait) and (max-height:700px){#fi-card.m-bew{height:60vh;height:60dvh}}'
       + '#fi-list .fi-msg{margin:auto;padding:12px;text-align:center;font-size:15px;color:#6b4a28}#fi-card .fi-tip{flex:none;font-size:12px;color:#7a5a32;text-align:center}'
       // Handy hoch: unten, Karte oben bleibt frei
       + '@media (orientation:portrait),(max-width:599px){#fi-card{left:calc(env(safe-area-inset-left) + 6px);right:calc(env(safe-area-inset-right) + 6px);bottom:calc(env(safe-area-inset-bottom) + 6px);height:50vh;height:50dvh}}'
@@ -203,6 +224,8 @@
   }
 
   // ---------- Zustand ----------
+  let lastScroll = 0, refN = 0;
+  let mode = LSg('fogwick_fimode', 'geb') === 'bew' ? 'bew' : 'geb', pchip = 'all', pquery = '', pselId = 0, psort = LSg('fogwick_fipsort', 'geld'), plimit = 60;
   let card = null, chip = 'all', query = '', typeSel = null, selId = 0, sortK = LSg('fogwick_fisort', 'inc'), lastHtml = '', refT = 0;
   const visible = el => el && !el.hidden && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0;
   function busy() {
@@ -236,7 +259,7 @@
       out.push(info(b, cnt));
     }
     const [cx, cy] = center(), dist = o => { const d = o.d; return Math.hypot(o.b.x + (d.w || 1) / 2 - cx, o.b.y + (d.h || 1) / 2 - cy); };
-    const col = new Intl.Collator(L());
+    const col = coll();
     if (sortK === 'name') out.sort((a, b) => col.compare(a.name, b.name) || a.b.id - b.b.id);
     else if (sortK === 'dist') out.sort((a, b) => dist(a) - dist(b));
     else out.sort((a, b) => (b.inc == null ? -1e9 : b.inc) - (a.inc == null ? -1e9 : a.inc) || col.compare(a.name, b.name));
@@ -260,20 +283,104 @@
   }
 
   function render(force) {
-    if (!card) return; const { out, sug } = list();
+    if (!card) return; if (mode === 'bew') return renderP(force); const { out, sug } = list();
     const withInc = out.filter(o => o.inc != null), avg = withInc.length ? withInc.reduce((s, o) => s + o.inc, 0) / withInc.length : null;
     const isShop = chip === 'laeden' || (query && GROUP[0][0].split(' ').includes(norm(query).trim()));
     const sum = (out.length === 1 ? tr(isShop ? 'sumL1' : 'sum1') : tr(isShop ? 'sumL' : 'sum', { n: out.length })) + (avg != null ? ' · ' + tr('avg', { g: (avg >= 0.5 ? '+' : '') + fmt(avg) }) : '');
     card.querySelector('.fi-sum span').textContent = sum;
     const sg = card.querySelector('.fi-sug'), sh = sug.length > 1 || typeSel ? sug.map(([t, n]) => '<button data-t="' + t + '"' + (typeSel === t ? ' class="on"' : '') + '>' + esc(typeName(t)) + ' (' + n + ')</button>').join('') : '';
     if (sg.innerHTML !== sh) sg.innerHTML = sh;
-    for (const b of card.querySelectorAll('.fi-chips button')) b.classList.toggle('on', b.dataset.c === chip);
-    for (const b of card.querySelectorAll('.fi-sort button')) b.classList.toggle('on', b.dataset.s === sortK);
+    for (const b of card.querySelectorAll('.fi-chips:not(.fi-pchips) button')) b.classList.toggle('on', b.dataset.c === chip);
+    for (const b of card.querySelectorAll('.fi-sort:not(.fi-psort) button')) b.classList.toggle('on', b.dataset.s === sortK);
     const P = pins(), pd = out.filter(o => P.includes(o.b.id)), rest = out.filter(o => !P.includes(o.b.id));
     let html = out.length ? '' : '<p class="fi-msg">' + esc(query ? tr('none') : tr('empty')) + '</p>';
     if (pd.length) html += '<h4><img src="' + pinImg() + '" alt="">' + esc(tr('pinned')) + ' (' + pd.length + ')</h4>' + pd.map(rowHtml).join('') + (rest.length ? '<h4>' + esc(tr('rest')) + '</h4>' : '');
     html += rest.map(rowHtml).join('');
     if (html !== lastHtml || force) { const ls = $('fi-list'), st = ls.scrollTop; ls.innerHTML = html; ls.scrollTop = st; lastHtml = html; }
+  }
+
+  // ---------- Reiter „Bewohner“ ----------
+  let GRENZ = null;
+  function grenzen() {   // Klassen-Grenzen direkt aus SIM.wealthOf abgelesen (bleibt richtig, wenn sim.js sie ändert)
+    if (GRENZ) return GRENZ; const W = g => { try { return SIM.wealthOf({ geld: g }); } catch (e) { return 'normal'; } }, out = {}; let prev = W(-1);
+    for (let g = 0; g <= 20000; g++) { const w = W(g); if (w !== prev) { out[w] = g; prev = w; } }
+    GRENZ = { a: out.normal || 25, b: out.wohlhabend || 160, c: out.reich || 420 }; return GRENZ;
+  }
+  const CLS = ['reich', 'wohlhabend', 'normal', 'arm'], CCOL = { reich: '#c9962a', wohlhabend: '#4f9a4a', normal: '#5a7fb0', arm: '#b8553a', kind: '#9a8a72' };
+  const isKid = p => p.role === 'schueler' || (p.age || 30) < 18;
+  const clsOf = p => isKid(p) ? 'kind' : (() => { try { return SIM.wealthOf(p); } catch (e) { return 'normal'; } })();
+  const nkC = new WeakMap(); function nk(p) { const k = p.first + '|' + p.last; let e = nkC.get(p); if (!e || e[0] !== k) { e = [k, norm(pName(p))]; nkC.set(p, e); } return e[1]; }
+  const pName = p => { try { return PEOPLE.name(p); } catch (e) { return (p.first || '') + ' ' + (p.last || ''); } };
+  const portC = new Map();
+  // Porträts werden nach und nach gezeichnet (max. ~6 ms pro Bild-Frame), damit die Liste sofort da ist und nichts ruckelt
+  const portQ = []; let portRaf = 0;
+  const portKey = p => p.id + ':' + (p.age < 18 ? 'k' : p.age >= 63 ? 'a' : 'e');
+  function portUrl(p) { const k = portKey(p); if (portC.has(k)) return portC.get(k); if (!portQ.includes(p)) portQ.push(p); if (!portRaf) portRaf = requestAnimationFrame(portWork); return null; }
+  function portWork() {
+    portRaf = 0; const t0 = performance.now(), L2 = $('fi-list');
+    while (portQ.length && performance.now() - t0 < 6) {
+      const p = portQ.shift(), k = portKey(p); if (portC.has(k)) continue;
+      let u = ''; try { const c = PEOPLEART.portrait(PEOPLE.lookNow(p), 'neutral', 48, { age: p.age, sex: p.sex }); u = c.toDataURL(); } catch (e) { u = ''; }
+      if (portC.size > 600) portC.clear(); portC.set(k, u);
+      if (L2 && u) { const sp = L2.querySelector('.fi-p[data-pid="' + p.id + '"] .pp'); if (sp && !sp.firstChild) { const im = new Image(); im.src = u; im.alt = ''; sp.appendChild(im); } }
+    }
+    if (portQ.length && card && mode === 'bew') portRaf = requestAnimationFrame(portWork); else portQ.length = 0;
+  }
+  function jobOf(p, bm) {
+    if (p.main && p.first === 'Rosie') return tr('mayor'); if (isKid(p)) return tr('schule'); if (p.role === 'rentner') return tr('rente');
+    const j = p.job && bm.get(p.job); return j ? bName(j) : tr('ohneJ');
+  }
+  function plist() {
+    const S = G.S, q = norm(pquery).trim(), all = [], cnt = { reich: 0, wohlhabend: 0, normal: 0, arm: 0, kind: 0 }; let sum = 0, nA = 0;
+    for (const p of S.people) {
+      const c = clsOf(p); cnt[c]++; if (c !== 'kind') { sum += p.geld || 0; nA++; }
+      if (pchip !== 'all' && c !== pchip) continue;
+      if (q && !nk(p).includes(q)) continue;
+      all.push({ p, c });
+    }
+    const col = coll();
+    if (psort === 'name') all.sort((a, b) => col.compare(a.p.last + ' ' + a.p.first, b.p.last + ' ' + b.p.first));
+    else if (psort === 'alter') all.sort((a, b) => (b.p.age || 0) - (a.p.age || 0) || a.p.id - b.p.id);
+    else all.sort((a, b) => (b.p.geld || 0) - (a.p.geld || 0) || a.p.id - b.p.id);
+    return { all, cnt, avg: nA ? sum / nA : 0, nAll: S.people.length };
+  }
+  function prowHtml(o, bm) {
+    const p = o.p, h = p.home && bm.get(p.home), vn = h ? vName(h.id) : '';
+    const u = portUrl(p), sel = p.id === pselId;   // u = null: Bild kommt gleich nach
+    return '<div role="button" tabindex="0" class="fi-r fi-p' + (sel ? ' sel' : '') + '" data-pid="' + p.id + '"><span class="pic pp">' + (u ? '<img src="' + u + '" alt="">' : '') + '</span><b>' + esc(pName(p)) + '</b>'
+      + '<small>' + esc(tr('alt', { n: Math.floor(p.age || 0) }) + ' · ' + jobOf(p, bm)) + '</small><small>' + esc(h ? tr('wohnt', { h: bName(h) + (vn ? ' · ' + vn : '') }) : tr('ohneW')) + '</small>'
+      + '<span class="inc"><span class="wc" style="background:' + CCOL[o.c] + '">' + esc(tr(o.c)) + '</span>' + (o.c !== 'kind' || (p.geld || 0) >= 1 ? '<span>' + fmt(Math.max(0, p.geld || 0)) + '\u00a0G</span>' : '') + (sel ? '<button class="go" data-akte="' + p.id + '">' + esc(tr('akte')) + ' ›</button>' : '') + '</span></div>';
+  }
+  function renderP(force) {
+    const { all, cnt, avg } = plist(), bm = new Map(G.S.b.map(b => [b.id, b])), g = grenzen();
+    card.querySelector('.fi-sum span').textContent = (all.length === 1 ? tr('pSum1') : tr('pSum', { n: fmt(all.length) })) + ' · ' + tr('pAvg', { g: fmt(avg) });
+    for (const b of card.querySelectorAll('.fi-pchips button')) { b.classList.toggle('on', b.dataset.pc === pchip); const n = b.dataset.pc === 'all' ? G.S.people.length : cnt[b.dataset.pc]; const sp = b.querySelector('em'); if (sp && sp.textContent !== fmt(n)) sp.textContent = fmt(n); }
+    for (const b of card.querySelectorAll('.fi-psort button')) b.classList.toggle('on', b.dataset.s === psort);
+    const shown = all.slice(0, plimit);
+    let html = '<p class="fi-note">' + esc(tr('pGr', { a: fmt(g.a), b: fmt(g.b), c: fmt(g.c) })) + '</p>';
+    html += all.length ? shown.map(o => prowHtml(o, bm)).join('') : '<p class="fi-msg">' + esc(tr('noneP')) + '</p>';
+    if (all.length > plimit) html += '<button class="fi-more" data-more="1">' + esc(tr('mehr', { n: fmt(all.length - plimit) })) + '</button>';
+    const sig = html.replace(/<img src="data:[^"]*" alt="">/g, '');
+    if (sig !== lastHtml || force) { const ls = $('fi-list'), st = ls.scrollTop; ls.innerHTML = html; ls.scrollTop = st; lastHtml = sig; }
+  }
+  function setMode(m) {
+    mode = m; LSs('fogwick_fimode', m); if (!card) return; card.classList.toggle('m-bew', m === 'bew');
+    for (const b of card.querySelectorAll('.fi-tabs button')) b.setAttribute('aria-selected', b.dataset.m === m);
+    const q = $('fiq'); q.value = m === 'bew' ? pquery : query; q.placeholder = tr(m === 'bew' ? 'phP' : 'ph');
+    card.querySelector('.fi-tip').textContent = tr(m === 'bew' ? 'tipP' : 'tip'); lastHtml = ''; render(true); $('fi-list').scrollTop = 0;
+  }
+  function personTarget(p) {
+    const B = id => G.S.b.find(x => x.id === id);
+    if (p.st === 'in' && p.loc) { const b = B(p.loc); if (b) return { b }; }
+    if (p.st === 'away' || p.st === 'in') { const b = B(p.home); if (b) return { b }; }
+    return { wx: p.x, wy: p.y };
+  }
+  function pickP(id) {
+    const p = G.S.people.find(x => x.id === id); if (!p) return;
+    if (pselId === id) { close(); try { ui.close(); } catch (e) { /* egal */ } setTimeout(() => { try { ui.file(p); } catch (e) { console.error(e); } }, 40); return; }
+    pselId = id; try { $('fiq').blur(); } catch (e) { /* egal */ } render(true);
+    const t = personTarget(p); setTimeout(() => { flyTo(t.b || t); mark = { p, t0: performance.now() }; overlay(); }, 30);
+    try { window.SND && SND.play && SND.play('klick'); } catch (e) { /* egal */ }
   }
 
   // ---------- Kamera + Markierung ----------
@@ -287,7 +394,7 @@
   }
   const ZNEAR = 2.2;
   function flyTo(b) {
-    const d = D(b), cx = (b.x + (d.w || 1) / 2) * 16, cy = (b.y + (d.h || 1) / 2) * 16;
+    let cx, cy; if (b.wx != null) { cx = b.wx; cy = b.wy + 3; } else { const d = D(b); cx = (b.x + (d.w || 1) / 2) * 16; cy = (b.y + (d.h || 1) / 2) * 16; }
     // zu weit heraus? erst sanft heranzoomen (einmal), dann fliegen, wenn der Zoom steht
     let z0 = 9; try { z0 = G.zoomScale; } catch (e) { /* egal */ }
     if (z0 < ZNEAR * 0.8 && !flyTo.zoomed) { const n = Math.min(8, Math.ceil(Math.log(ZNEAR / z0) / Math.log(1.3))); try { G.zoom(n); } catch (e) { /* egal */ } flyTo.zoomed = 1; let last = -1, t0 = performance.now();
@@ -314,19 +421,24 @@
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = false;
     const now = performance.now(); let more = false;
-    if (mark && !G.S.b.includes(mark.b)) mark = null;
+    if (mark && mark.p) {   // Person: Pfeil folgt ihr; ist sie drinnen, wird ihr Gebäude markiert
+      const p = mark.p, age = (now - mark.t0) / 1000, keep = card && mode === 'bew' && p.id === pselId;
+      if (!G.S.people.includes(p) || (!keep && age > 3.2)) mark = null;
+      else { const t = personTarget(p); mark.b = t.b || null; mark.pt = t.b ? null : [p.x, p.y - 3, (p.z || 0)]; mark.keep = keep; }
+    }
+    if (mark && !mark.p && !G.S.b.includes(mark.b)) mark = null;
     if (mark) {
-      const age = (now - mark.t0) / 1000, keep = card && mark.b.id === selId;
+      const age = (now - mark.t0) / 1000, keep = mark.p ? mark.keep : card && mark.b && mark.b.id === selId;
       if (!keep && age > 3.2) mark = null;
       else {
         more = true; const fade = keep ? (age < 3.2 ? 1 : 0.55) : Math.min(1, (3.2 - age) / 0.6), pulse = 0.65 + 0.35 * Math.sin(age * 7);
-        const b = mark.b, d = D(b), w = d.w || 1, h = d.h || 1, C = [[b.x, b.y], [b.x + w, b.y], [b.x + w, b.y + h], [b.x, b.y + h]].map(([a, c]) => G.clientOf(a * 16, c * 16, 0));
+        const b = mark.b || { x: mark.pt[0] / 16 - 0.45, y: mark.pt[1] / 16 - 0.45 }, d = mark.b ? D(b) : { w: 0.9, h: 0.9 }, w = d.w || 1, h = d.h || 1, C = [[b.x, b.y], [b.x + w, b.y], [b.x + w, b.y + h], [b.x, b.y + h]].map(([a, c]) => G.clientOf(a * 16, c * 16, 0));
         x.lineJoin = 'miter'; x.beginPath(); C.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath();
         x.globalAlpha = fade * 0.18 * pulse; x.fillStyle = '#f6c843'; x.fill();
         x.globalAlpha = fade * 0.9; x.lineWidth = 5; x.strokeStyle = '#5a3010'; x.stroke();
         x.globalAlpha = fade * pulse; x.lineWidth = 2.5; x.strokeStyle = '#f6c843'; x.stroke();
         // Pixel-Pfeil über dem Gebäude (zeigt auch auf kleine, verdeckte Gebäude)
-        const top = G.clientOf((b.x + w / 2) * 16, (b.y + h / 2) * 16, 26 + Math.max(w, h) * 10), u = Math.max(3, Math.round((C[2][1] - C[0][1]) / 18)), bob = Math.round(Math.sin(age * 5) * 2) * u / 2;
+        const top = mark.b ? G.clientOf((b.x + w / 2) * 16, (b.y + h / 2) * 16, 26 + Math.max(w, h) * 10) : G.clientOf(mark.pt[0], mark.pt[1], mark.pt[2] + 30), u = Math.max(3, Math.round((C[2][1] - C[0][1]) / 18)), bob = Math.round(Math.sin(age * 5) * 2) * u / 2;
         const ax = Math.round(top[0]), ay = Math.max(58, Math.round(top[1] - 6 * u + bob)), A = [[-1, 0, 3, 3], [-3, 3, 7, 1], [-2, 4, 5, 1], [-1, 5, 3, 1], [0, 6, 1, 1]];
         x.globalAlpha = fade; x.fillStyle = '#3a1c08'; for (const [a, c, ww, hh] of A) x.fillRect(ax + (a - 1) * u, ay + (c - 1) * u, (ww + 2) * u, (hh + 2) * u);
         x.fillStyle = '#f6c843'; for (const [a, c, ww, hh] of A) x.fillRect(ax + a * u, ay + c * u, ww * u, hh * u);
@@ -364,29 +476,35 @@
 
   // ---------- Öffnen / Schließen ----------
   function open() {
-    if (card) return; if (busy()) return; css(); index();
+    if (card) return; if (busy()) return; css(); index(); icons();
     card = document.createElement('div'); card.id = 'fi-card'; card.setAttribute('role', 'dialog');
-    card.innerHTML = '<div class="fi-top"><img src="' + lupe() + '" alt=""><input id="fiq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="' + esc(tr('ph')) + '"><button id="fi-x" aria-label="' + esc(tr('close')) + '">✕</button></div>'
+    card.innerHTML = '<div class="fi-top"><img src="' + lupe() + '" alt=""><input id="fiq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="' + esc(tr('ph')) + '"><div class="fi-tabs fi-tabs-i" role="tablist"><button data-m="geb" role="tab" title="' + esc(tr('tGeb')) + '" aria-label="' + esc(tr('tGeb')) + '"><img src="' + icoH + '" alt=""></button><button data-m="bew" role="tab" title="' + esc(tr('tBew')) + '" aria-label="' + esc(tr('tBew')) + '"><img src="' + icoP + '" alt=""></button></div><button id="fi-x" aria-label="' + esc(tr('close')) + '">✕</button></div>'
+      + '<div class="fi-tabs" role="tablist"><button data-m="geb" role="tab"><img src="' + icoH + '" alt="">' + esc(tr('tGeb')) + '</button><button data-m="bew" role="tab"><img src="' + icoP + '" alt="">' + esc(tr('tBew')) + '</button></div>'
+      + '<div class="fi-chips fi-pchips">' + ['all'].concat(CLS).map(c => '<button data-pc="' + c + '">' + (c === 'all' ? '' : '<i style="background:' + CCOL[c] + '"></i>') + esc(c === 'all' ? tr('pAll') : tr(c)) + '<em>0</em></button>').join('') + '</div>'
       + '<div class="fi-chips">' + CHIPS.map(c => '<button data-c="' + c + '">' + esc(tr(c)) + '</button>').join('') + '</div><div class="fi-sug"></div>'
-      + '<div class="fi-sum"><span></span><div class="fi-sort"><button data-s="inc">' + esc(tr('sE')) + '</button><button data-s="name">' + esc(tr('sN')) + '</button><button data-s="dist">' + esc(tr('sD')) + '</button></div><button id="fi-pw" aria-pressed="' + pinWorld() + '" title="' + esc(tr('pinW')) + '" aria-label="' + esc(tr('pinW')) + '"><img src="' + pinImg() + '" alt=""></button></div>'
+      + '<div class="fi-sum"><span></span><div class="fi-sort"><button data-s="inc">' + esc(tr('sE')) + '</button><button data-s="name">' + esc(tr('sN')) + '</button><button data-s="dist">' + esc(tr('sD')) + '</button></div><div class="fi-sort fi-psort"><button data-s="geld">' + esc(tr('sS')) + '</button><button data-s="name">' + esc(tr('sN')) + '</button><button data-s="alter">' + esc(tr('sA')) + '</button></div><button id="fi-pw" aria-pressed="' + pinWorld() + '" title="' + esc(tr('pinW')) + '" aria-label="' + esc(tr('pinW')) + '"><img src="' + pinImg() + '" alt=""></button></div>'
       + '<div id="fi-list"></div><div class="fi-tip">' + esc(tr('tip')) + '</div>';
     document.body.appendChild(card);
     const q = $('fiq'); q.value = query;
     for (const ev of ['pointerdown', 'touchstart', 'wheel', 'mousedown']) card.addEventListener(ev, e => e.stopPropagation(), { passive: true });
     card.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') close(); }, true);
-    q.oninput = () => { query = q.value; typeSel = null; selId = 0; render(); $('fi-list').scrollTop = 0; };
+    q.oninput = () => { if (mode === 'bew') { pquery = q.value; pselId = 0; plimit = 60; } else { query = q.value; typeSel = null; selId = 0; } render(); $('fi-list').scrollTop = 0; };
+    for (const tb of card.querySelectorAll('.fi-tabs')) tb.onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.m !== mode) setMode(b.dataset.m); };
+    card.querySelector('.fi-pchips').onclick = e => { const b = e.target.closest('button'); if (!b) return; pchip = b.dataset.pc; plimit = 60; render(); $('fi-list').scrollTop = 0; };
+    card.querySelector('.fi-psort').onclick = e => { const b = e.target.closest('button'); if (!b) return; psort = b.dataset.s; LSs('fogwick_fipsort', psort); plimit = 60; render(); $('fi-list').scrollTop = 0; };
+    $('fi-list').addEventListener('scroll', () => { lastScroll = performance.now(); const L2 = $('fi-list'); if (mode === 'bew' && L2.scrollTop + L2.clientHeight > L2.scrollHeight - 120 && $('fi-list').querySelector('[data-more]')) { plimit += 60; render(true); } }, { passive: true });
     q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); q.blur(); } });
     $('fi-x').onclick = close; $('fi-pw').onclick = () => { const on = !pinWorld(); LSs('fogwick_fipinw', on ? '1' : '0'); $('fi-pw').setAttribute('aria-pressed', on); try { ui.toast(tr('pinW') + ': ' + tr(on ? 'an' : 'aus')); } catch (e) { /* egal */ } overlay(); };
-    card.querySelector('.fi-chips').onclick = e => { const b = e.target.closest('button'); if (!b) return; chip = b.dataset.c; typeSel = null; render(); $('fi-list').scrollTop = 0; };
+    card.querySelector('.fi-chips:not(.fi-pchips)').onclick = e => { const b = e.target.closest('button'); if (!b) return; chip = b.dataset.c; typeSel = null; render(); $('fi-list').scrollTop = 0; };
     card.querySelector('.fi-sug').onclick = e => { const b = e.target.closest('button'); if (!b) return; typeSel = typeSel === b.dataset.t ? null : b.dataset.t; render(); $('fi-list').scrollTop = 0; };
-    card.querySelector('.fi-sort').onclick = e => { const b = e.target.closest('button'); if (!b) return; sortK = b.dataset.s; LSs('fogwick_fisort', sortK); render(); $('fi-list').scrollTop = 0; };
-    $('fi-list').onclick = e => { const pn = e.target.closest('[data-pin]'); if (pn) { e.stopPropagation(); togglePin(+pn.dataset.pin); return; } const o = e.target.closest('[data-open]'); if (o) { const b = G.S.b.find(x => x.id === +o.dataset.open); if (b) openBuilding(b); return; } const r = e.target.closest('.fi-r'); if (r) pick(+r.dataset.id); };
-    lastHtml = ''; render(true); syncBtn();
-    clearInterval(refT); refT = setInterval(() => { if (!card) return clearInterval(refT); if (visible($('sheet')) || (window.STORY && STORY.showing)) { close(); return; } if (document.activeElement !== q) render(); }, 1500);
+    card.querySelector('.fi-sort:not(.fi-psort)').onclick = e => { const b = e.target.closest('button'); if (!b) return; sortK = b.dataset.s; LSs('fogwick_fisort', sortK); render(); $('fi-list').scrollTop = 0; };
+    $('fi-list').onclick = e => { const mo = e.target.closest('[data-more]'); if (mo) { plimit += 60; render(true); return; } const ak = e.target.closest('[data-akte]'); if (ak) { pselId = +ak.dataset.akte; pickP(pselId); return; } const pr = e.target.closest('[data-pid]'); if (pr) { pickP(+pr.dataset.pid); return; } const pn = e.target.closest('[data-pin]'); if (pn) { e.stopPropagation(); togglePin(+pn.dataset.pin); return; } const o = e.target.closest('[data-open]'); if (o) { const b = G.S.b.find(x => x.id === +o.dataset.open); if (b) openBuilding(b); return; } const r = e.target.closest('.fi-r'); if (r) pick(+r.dataset.id); };
+    lastHtml = ''; setMode(mode); syncBtn();
+    clearInterval(refT); refT = setInterval(() => { if (!card) return clearInterval(refT); if (visible($('sheet')) || (window.STORY && STORY.showing)) { close(); return; } if (document.activeElement === q) return; if (mode === 'bew' && (performance.now() - lastScroll < 1500 || ++refN % 4)) return; render(); }, 1500);
     try { window.SND && SND.play && SND.play('klick'); } catch (e) { /* egal */ }
   }
   function close() {
-    clearInterval(refT); kbStop(); if (card) card.remove(); card = null; selId = 0; lastHtml = '';
+    clearInterval(refT); kbStop(); if (card) card.remove(); card = null; selId = 0; pselId = 0; plimit = 60; lastHtml = '';
     if (mark) mark.t0 = Math.min(mark.t0, performance.now() - 2600);   // Markierung blendet kurz aus
     syncBtn();
   }
@@ -422,5 +540,5 @@
   setInterval(syncBtn, 300);
   addEventListener('keydown', e => { if (card || e.target.matches && e.target.matches('input,textarea')) return; if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!busy()) { e.preventDefault(); open(); } } });
 
-  window.FINDER = { open, close, get isOpen() { return !!card; }, matchTypes, search(q) { if (!card) open(); if (!card) return; $('fiq').value = q; query = q; typeSel = null; selId = 0; render(true); }, pick, get sel() { return selId; }, get why() { return busy(); } };
+  window.FINDER = { open, close, get isOpen() { return !!card; }, matchTypes, search(q) { if (!card) open(); if (!card) return; $('fiq').value = q; query = q; typeSel = null; selId = 0; render(true); }, pick, get sel() { return selId; }, get psel() { return pselId; }, setMode, pickP, grenzen, get why() { return busy(); } };
 })();
