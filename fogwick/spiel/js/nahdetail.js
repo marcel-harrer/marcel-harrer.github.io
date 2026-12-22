@@ -1,0 +1,470 @@
+// Fogwick 1985 – Nah-Detail (js/nahdetail.js)
+// Ganz nah herangezoomt legt sich eine doppelt so feine Ebene über das Spielbild und blendet beim Herauszoomen wieder weich aus.
+//  · Welt (Boden, Häuser, Bäume): dieselben Modelle, nur 2× so fein gerechnet (WART.modelK / WART.ground) – Licht, Schatten, Nebel,
+//    Nacht kommen 1:1 aus dem normalen Bild (render.js), deshalb passt beides nahtlos aufeinander.
+//  · Leute und Autos: dieselbe Figur 2× so fein (PEOPLEART.hires) an derselben Stelle, gleiche Bewegung.
+//  · Gärten: was die Bewohner draußen haben (Regeln aus hausansicht.js: Wohlstand, Kinder, Haustier, Wäsche in ihren Farben, Jahreszeit).
+// Alles nur für den sichtbaren Ausschnitt, in Häppchen gebaut und zwischengespeichert. render.js ruft NAH.frame / NAH.dirty (Haken „// NAH“).
+(() => {
+'use strict';
+const A = window.WART, game = document.getElementById('game'); if (!A || !A.modelK || !game) return;
+const K = 2, CS = 64, CD = CS * K, MAXG = 60, MAXP = 80;
+const FS = (window.PEOPLEART && PEOPLEART.FIG) || 1;   // Größe der feinen Figur gegenüber der ALTEN Grundgröße (darauf rechnet PEOPLEART.hires): aus der Welt-Figur abgeleitet (people-art.js, BOXS.scale) – feine und normale Figur sind gleich groß, beim Überblenden springt nichts
+const enc = v => v <= 0 ? 0 : v >= 1 ? 255 : Math.round(Math.sqrt(v) * 255);
+const coarse = () => !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
+const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+const SUN = A.SUN, SQ = Math.SQRT1_2;
+let P = null, cv = null, g = null, img = null, out = null, outW = 0, outH = 0, capO = 0, bufO = null;
+let alpha = 0, zLo = 4, FORCE = null, OFF = false, frameNo = 0, lastBuild = 0, zLast = 0, zT = 0, thrN = 0;
+const REC = [], ST = { chunks: 0, models: 0, figs: 0, ms: 0, bake: 0, drawnP: 0, drawnG: 0 };
+let MASK = new Uint8Array(0), FV = new Float32Array(0), FROW = new Float32Array(0), VXT = new Float32Array(0);
+
+// ---------- Leinwand ----------
+function ensureCanvas() {
+  if (!cv) { cv = document.createElement('canvas'); cv.id = 'nah'; cv.style.cssText = 'position:fixed;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none;display:none'; g = cv.getContext('2d'); }
+  if (game.nextElementSibling !== cv) game.after(cv);   // immer direkt über dem Spielbild, unter allen anderen Ebenen und Anzeigen
+}
+function hide() { if (cv && cv.style.display !== 'none') cv.style.display = 'none'; }
+// Ab welchem Zoom: fest ab 4, auf großen Bildschirmen erst, wenn die feine Ebene nicht mehr als ein Budget an Bildpunkten hat (je Grafikstufe)
+const BUD = { low: [120000, 160000], mid: [180000, 240000], high: [240000, 300000], ultra: [300000, 400000] };
+function thresholds() { const lv = BUD[(window.GQ && GQ.lvl) || 'high'] || BUD.high, bud = coarse() ? lv[0] : lv[1]; zLo = Math.max(4, Math.sqrt(innerWidth * innerHeight * K * K / bud)); const zm = P ? P.ZMAX : 12; if (zLo > zm - 2) zLo = Math.max(4, zm - 2); }
+thresholds(); addEventListener('resize', thresholds);
+
+// ---------- feine Modelle (Häuser, Bäume, Autos) ----------
+const HI = new Map(), HIW = new WeakMap(), LOW = new WeakMap(), MQ = [];
+function compact(S, dyn, ESC) {
+  const n = S.w * S.h, rgb = new Uint32Array(n), dep = new Float32Array(n); let emi = null, sh = dyn ? new Uint16Array(n) : null;
+  for (let k = 0; k < n; k++) { const d = S.dep[k]; if (d < -1e8) { dep[k] = -1e9; continue; } const k3 = k * 3; dep[k] = d;
+    rgb[k] = (0xff000000 | (enc(S.alb[k3 + 2]) << 16) | (enc(S.alb[k3 + 1]) << 8) | enc(S.alb[k3])) >>> 0;
+    const e0 = S.emi[k3], e1 = S.emi[k3 + 1], e2 = S.emi[k3 + 2]; if (e0 > 0 || e1 > 0 || e2 > 0) { if (!emi) emi = new Uint32Array(n); emi[k] = (Math.min(255, e2 * ESC) << 16) | (Math.min(255, e1 * ESC) << 8) | Math.min(255, e0 * ESC); }
+    if (sh) { const nx = S.nrm[k3], ny = S.nrm[k3 + 1], nz = S.nrm[k3 + 2], nl = Math.max(0, nx * SUN[0] + ny * SUN[1] + nz * SUN[2]), sk = 0.55 + 0.45 * nz; sh[k] = Math.min(255, Math.round(nl * 255)) | (Math.max(0, Math.min(255, Math.round(sk * 255))) << 8); } }
+  return { w: S.w, h: S.h, ax: S.ax, ay: S.ay, rgb, emi, dep, sh };
+}
+// Notlösung, falls ein Bild keine Kennung hat: das normale Bild, jeder Punkt doppelt
+function compactBase(sp, ESC) { const w = sp.w * K, h = sp.h * K, S = { w, h, ax: sp.ax * K, ay: sp.ay * K, alb: new Float32Array(w * h * 3), nrm: new Float32Array(w * h * 3), emi: new Float32Array(w * h * 3), dep: new Float32Array(w * h) };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = (y >> 1) * sp.w + (x >> 1), d = y * w + x; S.dep[d] = sp.dep[s]; for (let c = 0; c < 3; c++) { S.alb[d * 3 + c] = sp.alb[s * 3 + c]; S.nrm[d * 3 + c] = sp.nrm[s * 3 + c]; S.emi[d * 3 + c] = sp.emi[s * 3 + c]; } }
+  return compact(S, true, ESC); }
+// Ersatz, solange das feine Modell noch nicht gebaut ist: das normale Bild, jeder Punkt doppelt (billig, sieht aus wie vorher)
+function lowOf(sp) { let h = LOW.get(sp); if (h) return h; const w = sp.w * K, hh = sp.h * K, rgb = new Uint32Array(w * hh), dep = new Float32Array(w * hh), sh = new Uint16Array(w * hh), ESC = P.ESC; let emi = null;
+  for (let y = 0; y < sp.h; y++) for (let x = 0; x < sp.w; x++) { const k = y * sp.w + x, d = sp.dep[k], o = (y * K) * w + x * K; if (d < -1e8) { dep[o] = dep[o + 1] = dep[o + w] = dep[o + w + 1] = -1e9; continue; } const k3 = k * 3;
+    const v = (0xff000000 | (enc(sp.alb[k3 + 2]) << 16) | (enc(sp.alb[k3 + 1]) << 8) | enc(sp.alb[k3])) >>> 0, nx = sp.nrm[k3], ny = sp.nrm[k3 + 1], nz = sp.nrm[k3 + 2], sv = Math.min(255, Math.round(Math.max(0, nx * SUN[0] + ny * SUN[1] + nz * SUN[2]) * 255)) | (Math.max(0, Math.min(255, Math.round((0.55 + 0.45 * nz) * 255))) << 8);
+    rgb[o] = rgb[o + 1] = rgb[o + w] = rgb[o + w + 1] = v; dep[o] = dep[o + 1] = dep[o + w] = dep[o + w + 1] = d; sh[o] = sh[o + 1] = sh[o + w] = sh[o + w + 1] = sv;
+    const e0 = sp.emi[k3], e1 = sp.emi[k3 + 1], e2 = sp.emi[k3 + 2]; if (e0 > 0 || e1 > 0 || e2 > 0) { if (!emi) emi = new Uint32Array(w * hh); emi[o] = emi[o + 1] = emi[o + w] = emi[o + w + 1] = (Math.min(255, e2 * ESC) << 16) | (Math.min(255, e1 * ESC) << 8) | Math.min(255, e0 * ESC); } }
+  h = { w, h: hh, ax: sp.ax * K, ay: sp.ay * K, rgb, emi, dep, sh, low: 1 }; LOW.set(sp, h); return h; }
+// liefert das feine Bild zu einem normalen Modell-Bild oder undefined (wird gerade gebaut)
+function hiOf(sp, pri) {
+  let h = HIW.get(sp); if (h) { if (h.e) h.e.last = frameNo; return h; }
+  const k = sp._k; if (!k) return lowOf(sp);
+  const key = k[0] + ':' + k[1] + ':' + k[2]; let e = HI.get(key);
+  if (!e) { e = { key, k, hi: null, pri: pri || 0, q: true, sps: [], last: frameNo }; HI.set(key, e); MQ.push(e); return undefined; }
+  if (!e.hi) { if (pri > e.pri) e.pri = pri; return undefined; }
+  let base = null; try { base = A.model(k[0], k[1], k[2]); } catch (er) { base = sp; }
+  h = base === sp ? e.hi : (e.closed || (e.closed = Object.assign({}, e.hi, { emi: null })));   // geschlossen/leer: dasselbe Bild ohne Leuchten
+  HIW.set(sp, h); e.sps.push(sp); e.last = frameNo; LOW.delete(sp); return h;
+}
+function buildModel() {
+  if (!MQ.length) return false; let bi = 0; for (let i = 1; i < MQ.length; i++) if (MQ[i].pri > MQ[bi].pri) bi = i; const e = MQ.splice(bi, 1)[0]; e.q = false;
+  let S = null; try { S = A.modelK(e.k[0], e.k[1], e.k[2], K); } catch (er) { S = null; }
+  if (!S) { try { e.hi = compactBase(A.model(e.k[0], e.k[1], e.k[2]), P.ESC); } catch (er) { HI.delete(e.key); return true; } } else e.hi = compact(S, true, P.ESC);
+  e.hi.e = e; ST.models++;
+  const cap = coarse() ? 90 : 220; if (HI.size > cap) { const old = [...HI.values()].filter(q => q.hi && q.last < frameNo - 600).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && HI.size > cap * 0.8; i++) { for (const sp of old[i].sps) HIW.delete(sp); HI.delete(old[i].key); } }   // lange nicht gebrauchte feine Modelle vergessen
+  return true;
+}
+
+// ---------- Welt in Kacheln (64×64 Welt-Punkte = 128×128 feine Punkte): Boden + Modelle, nur Grundfarbe und Leuchten ----------
+const CH = new Map(); let IDX = null, idxInst = null, idxDirty = true;
+const terrF = (x, y) => SIM.ter(x, y);
+function index() {
+  const inst = P.inst; if (IDX && idxInst === inst && !idxDirty) return; IDX = new Map(); idxInst = inst; idxDirty = false;
+  for (const s of inst) { const sp = s.spr, a0 = (s.bx - 2) >> 6, a1 = (s.bx + sp.w + 2) >> 6, b0 = (s.by - 2) >> 6, b1 = (s.by + sp.h + 2) >> 6; for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) { const key = b * 4096 + a; let l = IDX.get(key); if (!l) IDX.set(key, l = []); l.push(s); } }
+}
+function chunkAt(a, b) { const key = b * 4096 + a; let c = CH.get(key); if (!c) { c = { a, b, key, x0: a * CS, y0: b * CS, g: null, row: 0, rgb: null, emi: null, needG: true, needS: true, t0: 0, last: frameNo }; CH.set(key, c); } return c; }
+// Boden einer Kachel in Zeilen (Zeitscheiben). true = fertig
+function bakeGround(c, tEnd) {
+  if (!c.g) { c.g = new Uint32Array(CD * CD); c.row = 0; }
+  const G = c.g, OX = P.OX, OY = P.OY, XM = P.MW * 16, YM = P.MH * 16, gx = (c.x0 - OX) * K, gy = (c.y0 - OY) * K;
+  while (c.row < CD) {
+    const dy = c.row, sy = c.y0 + dy / K - 0.25 - OY, o = dy * CD;
+    for (let dx = 0; dx < CD; dx++) { const sx = c.x0 + dx / K - 0.25 - OX, X = sy + sx / 2, Y = sy - sx / 2; if (X < 0 || Y < 0 || X >= XM || Y >= YM) { G[o + dx] = 0; continue; }
+      const q = A.ground(X, Y, gx + dx, gy + dy, terrF); if (!q.kind || q.kind === 3) { G[o + dx] = 0; continue; }   // Wasser bleibt beim normalen Bild (Wellen)
+      const cc = q.c; G[o + dx] = (0xff000000 | (enc(cc[2]) << 16) | (enc(cc[1]) << 8) | enc(cc[0])) >>> 0; }
+    c.row++; if ((c.row & 1) === 0 && performance.now() > tEnd) return false;
+  }
+  return true;
+}
+// Modelle in die Kachel stempeln (gleiche Reihenfolge und Tiefen-Regel wie render.js)
+const DTMP = new Float32Array(CD * CD);
+function stamp(c) {
+  const list = IDX.get(c.key) || [], his = []; let miss = 0;
+  for (const s of list) { let h = hiOf(s.spr, 100 - (c.d || 0)); if (!h) { miss++; h = lowOf(s.spr); } his.push(h); }   // feines Modell noch nicht fertig: so lange das normale Bild (doppelt), später nachschärfen
+  c.miss = miss; c.mv = ST.models;
+  const rgb = c.rgb || (c.rgb = new Uint32Array(CD * CD)), csh = c.sh || (c.sh = new Uint16Array(CD * CD)); rgb.set(c.g); let emi = c.emi; if (emi) emi.fill(0);
+  const D = DTMP, OY = P.OY, cx0 = c.x0 * K, cy0 = c.y0 * K; for (let dy = 0; dy < CD; dy++) D.fill(2 * (c.y0 + dy / K - 0.25 - OY), dy * CD, dy * CD + CD);
+  for (let n = 0; n < list.length; n++) { const s = list[n], h = his[n], sp = s.spr, X0 = (s.bx + sp.ax) * K - h.ax - cx0, Y0 = (s.by + sp.ay) * K - h.ay - cy0, base = s.base;
+    const y0 = Math.max(0, -Y0), y1 = Math.min(h.h, CD - Y0), x0 = Math.max(0, -X0), x1 = Math.min(h.w, CD - X0); if (y1 <= y0 || x1 <= x0) continue; const hd = h.dep, hr = h.rgb, he = h.emi, hs = h.sh;
+    for (let y = y0; y < y1; y++) { const ro = y * h.w, co = (y + Y0) * CD + X0; for (let x = x0; x < x1; x++) { const d = hd[ro + x]; if (d < -1e8) continue; const DD = d + base, i = co + x; if (DD < D[i] - 0.6) continue; D[i] = DD; rgb[i] = ((hr[ro + x] & 0xffffff) | 0xfe000000) >>> 0; csh[i] = hs[ro + x];   // 254 = Punkt mit eigener Neigung (Modell), 255 = Boden
+      if (he) { const ev = he[ro + x]; if (ev) { if (!emi) emi = c.emi = new Uint32Array(CD * CD); emi[i] = ev; } else if (emi) emi[i] = 0; } else if (emi) emi[i] = 0; } } }
+  if (!c.t0) c.t0 = performance.now(); ST.chunks++; return true;
+}
+function dirty(x0, y0, x1, y1, ground) {
+  idxDirty = true; BI.inst = null; if (!P) { CH.clear(); return; }
+  if ((x1 - x0) * (y1 - y0) > P.W * P.H * 0.4) { CH.clear(); return; }
+  for (let b = (y0 - 2) >> 6; b <= (y1 + 2) >> 6; b++) for (let a = (x0 - 2) >> 6; a <= (x1 + 2) >> 6; a++) { const c = CH.get(b * 4096 + a); if (!c) continue; c.needS = true; if (ground) { c.needG = true; c.row = 0; } }
+}
+// Arbeit in Häppchen: Kacheln im Blick (nächste zuerst), dann fehlende Modelle und Figuren
+let VT = [], vtA = 0, vtB = 0, vtW = 0, vtH = 0, camK = '', moveT = 0;
+function work(cxw, cyw) {
+  const t0 = performance.now(), VW = P.VW, VH = P.VH, co = coarse(); index();
+  const ck = cxw + ',' + cyw + ',' + P.SCALE; if (ck !== camK) { camK = ck; moveT = t0; } const still = t0 - moveT > 220;   // steht das Bild? Große Brocken (Modelle) nur dann – beim Schieben und Zoomen ruckelt nichts
+  const tEnd = t0 + (still ? (co ? 5 : 8) : (co ? 2 : 4));
+  vtA = cxw >> 6; vtB = cyw >> 6; vtW = ((cxw + VW - 1) >> 6) - vtA + 1; vtH = ((cyw + VH - 1) >> 6) - vtB + 1; VT.length = vtW * vtH;
+  const todo = [], ma = vtA + (vtW - 1) / 2, mb = vtB + (vtH - 1) / 2;
+  for (let b = 0; b < vtH; b++) for (let a = 0; a < vtW; a++) { const c = chunkAt(vtA + a, vtB + b); c.last = frameNo; VT[b * vtW + a] = c; if (c.miss && c.mv !== ST.models) c.needS = true; if (c.needG || c.needS) { c.d = Math.abs(vtA + a - ma) + Math.abs(vtB + b - mb); todo.push(c); } }
+  todo.sort((p, q) => p.d - q.d);
+  for (const c of todo) { if (performance.now() > tEnd) break; if (c.needG) { if (!bakeGround(c, tEnd)) break; c.needG = false; c.needS = true; } if (c.needS) { stamp(c); c.needS = false; } }
+  // Modelle kosten je 15–100 ms: nur wenn das Bild steht, höchstens eines alle paar Bilder (nächste zuerst). Figuren (je ~6 ms) in der übrigen Zeit
+  if (still && MQ.length && frameNo - lastBuild >= (co ? 20 : 4)) { buildModel(); lastBuild = frameNo; }
+  else if (FQ.length && (still || frameNo % (co ? 6 : 3) === 0)) { const tf = performance.now() + (still && !MQ.length ? (co ? 4 : 6) : 0.5); do buildFig(); while (FQ.length && performance.now() < tf); }
+  if (CH.size > (co ? 70 : 180)) { const old = [...CH.values()].filter(c => c.last < frameNo - 30).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && CH.size > (co ? 50 : 140); i++) CH.delete(old[i].key); }
+  ST.bake = ST.bake * 0.9 + (performance.now() - t0) * 0.1;
+}
+
+// ---------- feine Figuren ----------
+const FQ = []; let figN = 0; const FIGS = [];
+function compactFig(S) {
+  const n = S.w * S.h, rgb = new Uint32Array(n), sh = new Uint16Array(n); let emi = null;
+  for (let k = 0; k < n; k++) { const a = S.a[k]; if (a <= 0.02) continue; const k3 = k * 3, nx = S.nrm[k3], ny = S.nrm[k3 + 1], nz = S.nrm[k3 + 2], wx = (nx + ny) * SQ, wy = (ny - nx) * SQ, nl = wx * SUN[0] + wy * SUN[1] + nz * SUN[2];
+    rgb[k] = ((Math.min(255, Math.round(a * 255)) << 24) | (enc(S.alb[k3 + 2]) << 16) | (enc(S.alb[k3 + 1]) << 8) | enc(S.alb[k3])) >>> 0;
+    sh[k] = Math.min(255, Math.round(Math.max(0, (nl + 0.3) / 1.3) * 255)) | (Math.min(255, Math.round((0.62 + 0.38 * Math.max(0, nz)) * 255)) << 8);
+    const e0 = S.emi[k3], e1 = S.emi[k3 + 1], e2 = S.emi[k3 + 2]; if (e0 > 0.004 || e1 > 0.004 || e2 > 0.004) { if (!emi) emi = new Uint32Array(n); emi[k] = (Math.min(255, e2 * 48) << 16) | (Math.min(255, e1 * 48) << 8) | Math.min(255, e0 * 48); } }
+  return { w: S.w, h: S.h, ax: S.ax, ay: S.ay, rgb, sh, emi, last: frameNo };
+}
+function figHi(sp, pri) {
+  const h = sp._nh; if (h) { h.last = frameNo; return h; } if (h === null) return null;
+  if (h === undefined) { const nk = sp._nk, look = nk && nk[0] && nk[0].look; if (!look || look.__akt || /\}\|A[a-z]/.test(nk[0].key || '') /* Figur mit Requisite (Rad, Schirm …): grobes Bild behalten, sonst verschwindet die Requisite in der Nahansicht */ || !window.PEOPLEART || !PEOPLEART.hires) { sp._nh = null; return null; } sp._nh = 0; FQ.push({ sp, pri }); }
+  return null;
+}
+function buildFig() {
+  if (!FQ.length) return false; let bi = 0; for (let i = 1; i < FQ.length; i++) if (FQ[i].pri < FQ[bi].pri) bi = i; const q = FQ.splice(bi, 1)[0], sp = q.sp, nk = sp._nk;
+  try { const h = compactFig(PEOPLEART.hires(nk[0].look, nk[1], nk[2], nk[3], K * FS)); h.sp = sp; sp._nh = h; FIGS.push(h); ST.figs++; } catch (er) { sp._nh = null; }
+  if (FIGS.length > 900) { FIGS.sort((a, b) => a.last - b.last); for (const o of FIGS.splice(0, 300)) o.sp._nh = undefined; }
+  return true;
+}
+
+// ---------- ein Bild zusammensetzen ----------
+function pools(VW, VH, fw) {
+  const n = VW * VH; if (MASK.length < n) { MASK = new Uint8Array(Math.ceil(n * 1.3)); FV = new Float32Array(Math.ceil(n * 1.3) * 5); }
+  if (FROW.length < fw * 4 + 8) FROW = new Float32Array(fw * 4 + 8); if (VXT.length < VW) VXT = new Float32Array(VW + 64);
+  const OW = VW * K, OH = VH * K, no = OW * OH;
+  if (no > capO) { capO = Math.ceil(no * 1.3); bufO = new ArrayBuffer(capO * 4); }
+  if (OW !== outW || OH !== outH) { outW = OW; outH = OH; cv.width = OW; cv.height = OH; out = new Uint32Array(bufO, 0, no); img = new ImageData(new Uint8ClampedArray(bufO, 0, no * 4), OW, OH); }
+}
+const DRAW = [];
+function compose(real) {
+  const VW = P.VW, VH = P.VH, W = P.W, F = P.F, cx = Math.round(P.cam.x), cy = Math.round(P.cam.y), fw = P.fw, fogD = P.fogD, WS = P.WS;
+  if (!F || !WS.r || !fogD) return false;
+  pools(VW, VH, fw); const OW = outW;
+  const fR = P.fR, fG = P.fG, fB = P.fB, NOF = P.NOF, KIND = P.KIND, DEP = P.DEP, ALB = P.ALB, EMI = P.EMI, SKY = P.SKY, SUNB = P.SUNB, LD = P.LD, ALIN = P.ALIN, TM = P.TM, BAY = P.BAY, WR = WS.r, WG = WS.g, WB = WS.b, WV = WS.v, ver = WS.ver, NRM = P.NRM, S0 = SUN[0] / 127, S1 = SUN[1] / 127, S2 = SUN[2] / 127;
+  const amb = F.amb, sun = F.sun, ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = F.lamp / P.LSC, ie = F.emiK / P.ESC, su0 = sun[0], su1 = sun[1], su2 = sun[2];
+  const ex = F.exp, night = F.dark, offx = cx & 3, offy = cy & 3, vk = 0.5 + night * 0.5, bnight = 1 + night * 0.05, t = performance.now();
+  out.fill(0); MASK.fill(0, 0, VW * VH);
+  // 1) welche Figuren/Autos gibt es fein? Deren Umriss im normalen Bild merken (dort zeigt die Ebene die Welt ohne die grobe Figur)
+  DRAW.length = 0; let nP = 0;
+  { const hw = VW / 2, hh = VH / 2, cand = [];
+    for (let k = 0; k < REC.length; k += 6) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3];
+      if (e) { if (e.kind === 'ghost' || !sp._nk || !sp.a) continue; const dx = x + sp.ax - hw, dy = y + sp.ay - hh; cand.push([dx * dx + dy * dy, k]); }
+      else { const h = hiOf(sp, 1); if (!h || !h.sh) continue; const d = REC[k + 4]; DRAW.push({ t: 1, sp, h, x, y, d, z: d });
+        const y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x); for (let py = y0; py < y1; py++) { const wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x; for (let px = x0; px < x1; px++) { if (sp.dep[py * sp.w + px] < -1e8) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > d + 3) continue; MASK[orow + px] = 1; } } } }
+    if (cand.length > MAXP) { cand.sort((p, q) => p[0] - q[0]); cand.length = MAXP; }
+    for (const [dist, k] of cand) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3], d = REC[k + 4], h = figHi(sp, dist); if (!h) continue; nP++; DRAW.push({ t: 0, sp, h, x, y, d, z: d + 0.01, fwi: REC[k + 5], e });
+      const al = sp.a, y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x); for (let py = y0; py < y1; py++) { const wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x, Dc = d + sp.ay - py + 3; for (let px = x0; px < x1; px++) { if (al[py * sp.w + px] <= 0.02) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > Dc) continue; MASK[orow + px] = 1; } }
+      { const fx = x + sp.ax, fy = y + sp.ay, rw = Math.ceil(Math.max(4, sp.w * 0.32)) + 4, rh = Math.ceil(Math.max(4, sp.w * 0.32) * 0.45) + 1; for (let py = Math.max(0, fy - rh); py <= Math.min(VH - 1, fy + rh); py++) for (let px = Math.max(0, fx - rw); px <= Math.min(VW - 1, fx + rw); px++) MASK[py * VW + px] = 1; } } }   // auch der große Bodenschatten der normalen Figur – die feine bekommt ihren eigenen
+  ST.drawnP = nP;
+  // 2) Leuchten (Schein um Lampen und Fenster) wie im normalen Bild
+  const bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2, bd = P.bloom.data, fh = P.fh; let bgain = 0;
+  if (bl > 0) { let any = false; for (let i = 3, n = fw * fh * 4; i < n; i += 4) if (bd[i]) { any = true; break; } if (any) bgain = 0.32 + night * 0.22 + (bl > 1 ? 0.18 + night * 0.12 : 0); }
+  // 3) Welt: je normalem Bildpunkt Licht/Nebel einmal, dann seine 4 feinen Punkte
+  for (let x = 0; x < VW; x++) { const vx = x / VW - 0.5; VXT[x] = vx * vx; }
+  const fw4 = fw * 4, vtw = vtW;
+  for (let y = 0; y < VH; y++) {
+    const fy = (y + offy) / 4, fy0 = fy | 0, ty = fy - fy0, vy = y / VH - 0.5, r0 = fy0 * fw4, r1 = r0 + fw4;
+    for (let k = 0; k < fw4; k++) FROW[k] = fogD[r0 + k] + (fogD[r1 + k] - fogD[r0 + k]) * ty;
+    const vbase = (1 - vy * vy * vk) * ex, vkx = vk * ex, wy = y + cy, crow = ((wy >> 6) - vtB) * vtw - vtA, ly = (wy & 63) * K, wrow = wy * W + cx, o0 = y * VW, oy = y * K;
+    let bfy = 0, by0 = 0, by1 = 0; if (bgain) { const v = (y + offy + 2) / 4 - 0.5; by0 = Math.max(0, Math.min(fh - 1, Math.floor(v))); by1 = Math.min(fh - 1, by0 + 1); bfy = Math.max(0, Math.min(1, v - by0)); }
+    for (let x = 0; x < VW; x++) {
+      const q = x + offx, j0 = (q >> 2) << 2, j1 = j0 + 4, tx = (q & 3) * 0.25, o = o0 + x, f5 = o * 5;
+      let fd = FROW[j0] + (FROW[j1] - FROW[j0]) * tx; const fcr = FROW[j0 + 1] + (FROW[j1 + 1] - FROW[j0 + 1]) * tx, fcg = FROW[j0 + 2] + (FROW[j1 + 2] - FROW[j0 + 2]) * tx, fcb = FROW[j0 + 3] + (FROW[j1 + 3] - FROW[j0 + 3]) * tx, vig = vbase - VXT[x] * vkx;
+      if (fd <= 0.003 || NOF[o]) fd = 0;
+      let blr = 0, blg = 0, blb = 0;
+      if (bgain) { const u = (x + offx + 2) / 4 - 0.5, bx0 = Math.max(0, Math.min(fw - 1, Math.floor(u))), bx1 = Math.min(fw - 1, bx0 + 1), bfx = Math.max(0, Math.min(1, u - bx0)), p00 = (by0 * fw + bx0) * 4, p10 = (by0 * fw + bx1) * 4, p01 = (by1 * fw + bx0) * 4, p11 = (by1 * fw + bx1) * 4, w00 = (1 - bfx) * (1 - bfy) * bgain, w10 = bfx * (1 - bfy) * bgain, w01 = (1 - bfx) * bfy * bgain, w11 = bfx * bfy * bgain;
+        blr = bd[p00] * w00 + bd[p10] * w10 + bd[p01] * w01 + bd[p11] * w11; blg = bd[p00 + 1] * w00 + bd[p10 + 1] * w10 + bd[p01 + 1] * w01 + bd[p11 + 1] * w11; blb = bd[p00 + 2] * w00 + bd[p10 + 2] * w10 + bd[p01 + 2] * w01 + bd[p11 + 2] * w11; }
+      FV[f5] = fd; FV[f5 + 1] = fcr; FV[f5 + 2] = fcg; FV[f5 + 3] = fcb; FV[f5 + 4] = vig;
+      const wx = x + cx, c = VT[crow + (wx >> 6)]; if (!c || !c.t0) continue;
+      const i = wrow + x; if (!KIND[i]) continue;
+      const j = i * 3, sky = SKY[i] * (1 / 255), sd = SUNB[i], lr = ar * sky + sr * sd + LD[j] * il, lg = ag * sky + sg * sd + LD[j + 1] * il, lb = ab * sky + sb * sd + LD[j + 2] * il;
+      const b0r = ALIN[ALB[j]] * lr + EMI[j] * ie, b0g = ALIN[ALB[j + 1]] * lg + EMI[j + 1] * ie, b0b = ALIN[ALB[j + 2]] * lb + EMI[j + 2] * ie;
+      let Sr = b0r, Sg = b0g, Sb = b0b; if (WV[i] === ver) { Sr = WR[i]; Sg = WG[i]; Sb = WB[i]; }
+      const adr = Sr - b0r, adg = Sg - b0g, adb = Sb - b0b;
+      let mr = 1, mg = 1, mb = 1, dr = 0, dg = 0, db = 0;
+      if (!MASK[o]) { const Br = fR[o], Bg = fG[o], Bb = fB[o];   // was sich im normalen Bild bewegt (Schatten, Funken, Geist, Markierungen): heller → dazuzählen, dunkler → abdunkeln
+        if (Br !== Sr) { if (Br > Sr) dr = Br - Sr; else mr = Sr > 1e-6 ? Br / Sr : 1; } if (Bg !== Sg) { if (Bg > Sg) dg = Bg - Sg; else mg = Sg > 1e-6 ? Bg / Sg : 1; } if (Bb !== Sb) { if (Bb > Sb) db = Bb - Sb; else mb = Sb > 1e-6 ? Bb / Sb : 1; } }
+      const age = t - c.t0, ca = age >= 260 ? 255 : Math.max(8, (age / 260 * 255) | 0), cr = c.rgb, ce = c.emi, cs = c.sh, lx = (wx & 63) * K, vb = vig * bnight;
+      // Licht für feine Modell-Punkte mit eigener Neigung: Schatten und Verdeckung vom normalen Bildpunkt, Einfallswinkel vom feinen Punkt (sonst wären Rundungen stufig)
+      const nlb = NRM[j] * S0 + NRM[j + 1] * S1 + NRM[j + 2] * S2, shv = nlb > 0.04 ? Math.min(1, sd / (255 * nlb)) : 0.6, A0 = sky / (0.55 + 0.45 * NRM[j + 2] * (1 / 127)), Lr = LD[j] * il, Lg = LD[j + 1] * il, Lb = LD[j + 2] * il;
+      for (let s = 0; s < 4; s++) {
+        const sx2 = s & 1, sy2 = s >> 1, ci = (ly + sy2) * CD + lx + sx2, pv = cr[ci]; if (pv < 0x1000000) continue;
+        let r, gg, b;
+        if (pv < 0xff000000) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * shv, sk = (sv >> 8) * (1 / 255) * A0; r = ALIN[pv & 255] * (ar * sk + su0 * sn + Lr) + adr; gg = ALIN[(pv >> 8) & 255] * (ag * sk + su1 * sn + Lg) + adg; b = ALIN[(pv >> 16) & 255] * (ab * sk + su2 * sn + Lb) + adb; }
+        else { r = ALIN[pv & 255] * lr + adr; gg = ALIN[(pv >> 8) & 255] * lg + adg; b = ALIN[(pv >> 16) & 255] * lb + adb; }
+        if (ce) { const ev = ce[ci]; if (ev) { r += (ev & 255) * ie; gg += ((ev >> 8) & 255) * ie; b += ((ev >> 16) & 255) * ie; } }
+        r = r * mr + dr; gg = gg * mg + dg; b = b * mb + db;
+        if (fd) { r += (fcr - r) * fd; gg += (fcg - gg) * fd; b += (fcb - b) * fd; }
+        r *= vig; gg *= vig; b *= vb;
+        const X2 = x * K + sx2, Y2 = oy + sy2, dth = BAY[((Y2 & 3) << 2) | (X2 & 3)];
+        let ri = (r * 1024) | 0, gi = (gg * 1024) | 0, bi = (b * 1024) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi > 8191) bi = 8191; else if (bi < 0) bi = 0;
+        let R = (TM[ri] + dth + blr) | 0, G2 = (TM[gi] + dth + blg) | 0, B = (TM[bi] + dth + blb) | 0; if (R > 255) R = 255; if (G2 > 255) G2 = 255; if (B > 255) B = 255;
+        out[Y2 * OW + X2] = ((ca << 24) | (B << 16) | (G2 << 8) | R) >>> 0;
+      }
+    }
+  }
+  // 4) Gärten, Autos, Figuren – von hinten nach vorn
+  gardens(cx, cy, DRAW);
+  DRAW.sort((p, q) => p.z - q.z);
+  for (const it of DRAW) { if (it.t === 0) drawFig(it, cx, cy); else if (it.t === 1) drawCar(it, cx, cy); else drawFlat(it, cx, cy); }
+  g.putImageData(img, 0, 0);
+  g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = false; try { P.overlay(g); } catch (er) { /* Anzeigen bleiben dann im normalen Bild */ } g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  return true;
+}
+// ein fertig beleuchteter Farbwert → Bildpunkt (Nebel, Randabdunklung, Tonwert wie im normalen Bild)
+function put(idx, o, X2, Y2, r, gg, b, a, fog) {
+  const f5 = o * 5, fd = FV[f5], vig = FV[f5 + 4], TM = P.TM;
+  if (fog && fd) { r += (FV[f5 + 1] - r) * fd; gg += (FV[f5 + 2] - gg) * fd; b += (FV[f5 + 3] - b) * fd; }
+  r *= vig; gg *= vig; b *= vig * (1 + P.F.dark * 0.05);
+  const dth = P.BAY[((Y2 & 3) << 2) | (X2 & 3)];
+  let ri = (r * 1024) | 0, gi = (gg * 1024) | 0, bi = (b * 1024) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi > 8191) bi = 8191; else if (bi < 0) bi = 0;
+  let R = (TM[ri] + dth) | 0, G2 = (TM[gi] + dth) | 0, B = (TM[bi] + dth) | 0; if (R > 255) R = 255; if (G2 > 255) G2 = 255; if (B > 255) B = 255;
+  if (a < 250) { const d = out[idx], da = d >>> 24; if (da) { const k = a / 255, k1 = 1 - k; R = (R * k + (d & 255) * k1) | 0; G2 = (G2 * k + ((d >> 8) & 255) * k1) | 0; B = (B * k + ((d >> 16) & 255) * k1) | 0; a = da > a ? da : a; } }
+  out[idx] = ((a << 24) | (B << 16) | (G2 << 8) | R) >>> 0;
+}
+function drawFig(it, cx, cy) {
+  const h = it.h, sp = it.sp, VW = P.VW, VH = P.VH, W = P.W, F = P.F, KIND = P.KIND, DEP = P.DEP, ALIN = P.ALIN, OW = outW, OH = outH, X0 = (it.x + sp.ax) * K - h.ax, Y0 = (it.y + sp.ay) * K - h.ay, fwi = it.fwi, N = P.W * P.H;
+  const ok = fwi > 0 && fwi < N, sv = ok ? Math.max(0, Math.min(1, P.SUNB[fwi] / (255 * SUN[2] * 0.95))) : 1, ao = ok ? P.SKY[fwi] / 255 : 1, il = F.lamp / P.LSC * 0.7, lmr = ok ? P.LD[fwi * 3] * il : 0, lmg = ok ? P.LD[fwi * 3 + 1] * il : 0, lmb = ok ? P.LD[fwi * 3 + 2] * il : 0;
+  const a0 = F.amb[0] * ao, a1 = F.amb[1] * ao, a2 = F.amb[2] * ao, s0 = F.sun[0] * sv, s1 = F.sun[1] * sv, s2 = F.sun[2] * sv, ek = F.emiK / 48, rgb = h.rgb, shd = h.sh, emi = h.emi;
+  const y0 = Math.max(0, -Y0), y1 = Math.min(h.h, OH - Y0), x0 = Math.max(0, -X0), x1 = Math.min(h.w, OW - X0);
+  { const fx = (it.x + sp.ax) * K + Math.round(F.day * 2), fy = (it.y + sp.ay) * K, rw = Math.max(3, h.w * 0.2), rh = rw * 0.45;   // kleiner Bodenschatten
+    for (let y = Math.ceil(fy - rh); y <= fy + rh; y++) for (let x = Math.ceil(fx - rw); x <= fx + rw; x++) { if (x < 0 || y < 0 || x >= OW || y >= OH) continue; const q = ((x - fx) / rw) ** 2 + ((y - fy) / rh) ** 2; if (q > 1) continue; const wi = ((y >> 1) + cy) * W + (x >> 1) + cx; if (KIND[wi] === 2 && DEP[wi] > it.d + 3) continue; const i2 = y * OW + x, d = out[i2]; if (d < 0x1000000) continue; const k = 0.6 + 0.3 * q; out[i2] = ((d & 0xff000000) | (((d >> 16) & 255) * k << 16) | (((d >> 8) & 255) * k << 8) | ((d & 255) * k)) >>> 0; } }
+  for (let y = y0; y < y1; y++) { const Y2 = y + Y0, vy = Y2 >> 1, Dc = it.d + (h.ay - y) / K + 3, wrow = (vy + cy) * W + cx, ro = y * h.w;
+    for (let x = x0; x < x1; x++) { const pv = rgb[ro + x], a = pv >>> 24; if (!a) continue; const X2 = x + X0, vx = X2 >> 1, wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > Dc) continue;
+      const s = shd[ro + x], sd = (s & 255) * (1 / 255), sk = (s >> 8) * (1 / 255); let r = ALIN[pv & 255] * (a0 * sk + s0 * sd + lmr), gg = ALIN[(pv >> 8) & 255] * (a1 * sk + s1 * sd + lmg), b = ALIN[(pv >> 16) & 255] * (a2 * sk + s2 * sd + lmb);
+      if (emi) { const ev = emi[ro + x]; if (ev) { r += (ev & 255) * ek; gg += ((ev >> 8) & 255) * ek; b += ((ev >> 16) & 255) * ek; } }
+      put(Y2 * OW + X2, vy * VW + vx, X2, Y2, r, gg, b, a, true); } }
+}
+function drawCar(it, cx, cy) {
+  const h = it.h, sp = it.sp, VW = P.VW, W = P.W, F = P.F, KIND = P.KIND, DEP = P.DEP, ALIN = P.ALIN, OW = outW, OH = outH, X0 = (it.x + sp.ax) * K - h.ax, Y0 = (it.y + sp.ay) * K - h.ay, lamp = F.lamp, amb = F.amb, sun = F.sun, ek = F.emiK / P.ESC, D = it.d + 3;
+  const y0 = Math.max(0, -Y0), y1 = Math.min(h.h, OH - Y0), x0 = Math.max(0, -X0), x1 = Math.min(h.w, OW - X0), rgb = h.rgb, shd = h.sh, emi = h.emi;
+  for (let y = y0; y < y1; y++) { const Y2 = y + Y0, vy = Y2 >> 1, wrow = (vy + cy) * W + cx, ro = y * h.w;
+    for (let x = x0; x < x1; x++) { const pv = rgb[ro + x]; if (pv < 0x1000000) continue; const X2 = x + X0, vx = X2 >> 1, wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > D) continue;
+      const s = shd[ro + x], nl = (s & 255) * (1 / 255), sk = (s >> 8) * (1 / 255); let r = ALIN[pv & 255] * (amb[0] * sk + sun[0] * nl + lamp * 0.25), gg = ALIN[(pv >> 8) & 255] * (amb[1] * sk + sun[1] * nl + lamp * 0.2), b = ALIN[(pv >> 16) & 255] * (amb[2] * sk + sun[2] * nl + lamp * 0.15);
+      if (emi) { const ev = emi[ro + x]; if (ev) { r += (ev & 255) * ek; gg += ((ev >> 8) & 255) * ek; b += ((ev >> 16) & 255) * ek; } }
+      put(Y2 * OW + X2, vy * VW + vx, X2, Y2, r, gg, b, 255, false); } }
+}
+// ---------- Gärten: kleine Pixel-Bilder (2 Punkte je Welt-Einheit, Licht von links oben wie in der Welt) ----------
+const CC = new Map();
+function col(h) { let v = CC.get(h); if (v === undefined) { const n = parseInt(h.slice(1, 7), 16), a = h.length > 7 ? parseInt(h.slice(7, 9), 16) : 255, f = c => enc(Math.pow(c / 255, 2.2)); v = ((a << 24) | (f(n & 255) << 16) | (f((n >> 8) & 255) << 8) | f((n >> 16) & 255)) >>> 0; CC.set(h, v); } return v; }
+function tone(h, k) { const n = parseInt(h.slice(1, 7), 16), f = c => Math.max(0, Math.min(255, Math.round(k > 0 ? c + (255 - c) * k : c * (1 + k)))); return '#' + ((1 << 24) | (f((n >> 16) & 255) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).slice(1); }
+function SP(w, h, ax, ay, fn) {
+  const rgb = new Uint32Array(w * h);
+  const Pt = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= w || y >= h) return; rgb[y * w + x] = col(c); };
+  const R = (x, y, ww, hh, c) => { for (let j = 0; j < hh; j++) for (let i = 0; i < ww; i++) Pt(x + i, y + j, c); };
+  const L = (x0, y0, x1, y1, c) => { const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); for (let k = 0; k <= n; k++) Pt(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n, c); };
+  const E = (cx, cy, rx, ry, c) => { for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) Pt(x, y, c); };
+  const S = (cx, cy, rx, ry) => { for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1 && x >= 0 && y >= 0 && x < w && y < h && !rgb[y * w + x]) rgb[y * w + x] = 0x48000000; };   // weicher Bodenschatten
+  fn(R, Pt, L, E, S); return { w, h, ax, ay, rgb };
+}
+const flip = s => { const r = new Uint32Array(s.w * s.h); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) r[y * s.w + x] = s.rgb[y * s.w + s.w - 1 - x]; return { w: s.w, h: s.h, ax: s.w - 1 - s.ax, ay: s.ay, rgb: r, emi: s.emi ? (() => { const e = new Uint32Array(s.w * s.h); for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) e[y * s.w + x] = s.emi[y * s.w + s.w - 1 - x]; return e; })() : null }; };
+const WHT = '#f2efe6', WHD = '#c8c4b8', MET = '#9a9ca2', METD = '#5a5c64', WOOD = '#a8744a', WOODD = '#6a4a2a', SNOW = '#f4f8fa', SKIN = '#eab890';
+const GS = new Map();
+function gs(key, make) { let s = GS.get(key); if (!s) { s = make(); GS.set(key, s); } return s; }
+const ART = {
+  // Gartenzwerg (Mütze je Haus anders); k = Farbe, w = Winter
+  zwerg: (k, w) => gs('zw' + k + w, () => SP(7, 12, 3, 10, (R, P, L, E, S) => { const hat = ['#c8302c', '#2e8a44', '#2c58b0', '#e07a2c'][k & 3], coat = ['#2c58b0', '#c8302c', '#e0b040', '#2e8a44'][k & 3]; S(3, 10.4, 3.2, 1.4);
+    P(3, 0, w ? SNOW : hat); R(2, 1, 3, 1, hat); R(2, 2, 3, 1, hat); P(2, 2, tone(hat, 0.25)); R(1, 3, 5, 1, hat); P(5, 3, tone(hat, -0.3)); R(2, 4, 3, 1, SKIN); P(2, 4, '#2a1c18'); P(4, 4, '#2a1c18'); P(3, 5, '#e8908a'); P(2, 5, WHT); P(4, 5, WHT); R(2, 6, 3, 2, WHT); P(3, 8, WHT);
+    R(1, 6, 1, 3, coat); R(5, 6, 1, 3, tone(coat, -0.3)); R(2, 8, 1, 1, coat); R(4, 8, 1, 1, tone(coat, -0.3)); R(1, 9, 5, 1, '#3a2a20'); P(3, 9, '#e0b040'); R(1, 10, 2, 1, '#2a1c18'); R(4, 10, 2, 1, '#2a1c18'); })),
+  // Kugelgrill (ab normalem Wohlstand) oder kleiner Rost; on = glüht
+  grill: (tier, on, w) => gs('gr' + tier + on + w, () => tier ? SP(11, 17, 5, 15, (R, P, L, E, S) => { S(5, 15.2, 5, 2); L(2, 9, 1, 15, MET); L(8, 9, 9, 15, METD); L(5, 10, 5, 14, METD); P(1, 15, '#2a2a30'); P(9, 15, '#2a2a30');
+      E(5, 8, 4.6, 2.6, '#8a1f1c'); E(5, 7.4, 4.6, 2.4, '#c8302c'); R(1, 6, 9, 1, on ? '#3a3c44' : '#2a2a30'); R(2, 7, 2, 1, '#e85a48');
+      if (on) { R(2, 6, 7, 1, '#3a3c44'); P(3, 6, '#ff9a3c'); P(5, 6, '#ffc85a'); P(7, 6, '#ff7a2c'); R(3, 5, 2, 1, '#a8502c'); R(6, 5, 2, 1, '#8a3a24'); }
+      else { E(5, 4.6, 4.4, 2.6, '#2a2a30'); R(1, 5, 9, 1, '#2a2a30'); R(2, 3, 3, 1, '#5a5c64'); P(2, 4, '#4a4c54'); R(4, 1, 3, 1, '#1e1c22'); P(5, 2, '#1e1c22'); if (w) { R(3, 2, 5, 1, SNOW); R(2, 3, 2, 1, SNOW); } } })
+    : SP(11, 9, 5, 7, (R, P, L, E, S) => { S(5, 7.2, 5, 1.6); R(1, 2, 9, 3, '#3a3c44'); R(1, 2, 9, 1, on ? '#ff8a3c' : '#5a5c64'); R(1, 2, 1, 3, '#5a5c64'); L(2, 5, 1, 7, MET); L(8, 5, 9, 7, METD); if (on) { P(3, 2, '#ffc85a'); P(6, 2, '#ffd87a'); R(4, 1, 3, 1, '#a8502c'); } if (w && !on) R(1, 1, 9, 1, SNOW); })),
+  rauch: f => gs('ra' + f, () => SP(4, 3, 1, 1, (R, P) => { R(0, 0, 3, 2, f ? '#e8e4dc70' : '#e8e4dc98'); P(3, 1, '#e8e4dc50'); if (f) P(1, 2, '#e8e4dc50'); })),
+  // Wäscheleine (12 Einheiten lang, entlang +X): tops = [[Farbe, klein]], f = weht
+  leine: (tops, f, w) => gs('le' + tops.map(t => t[0] + t[1]).join('') + f + w, () => SP(32, 38, 15, 30, (R, P, L, E, S) => { const ax = 2, ay = 24, bx = 28, by = 37, top = 21;
+    S(ax + 1, ay + 0.6, 2.4, 1.2); S(bx + 1, by + 0.6, 2.4, 1.2);
+    R(ax, ay - top, 2, top + 1, WHT); R(ax + 1, ay - top, 1, top + 1, WHD); R(ax - 2, ay - top, 6, 1, WHT); R(bx, by - top, 2, top + 1, WHT); R(bx + 1, by - top, 1, top + 1, WHD); R(bx - 2, by - top, 6, 1, WHT);
+    const ly = x => (ay - top) + (x - ax) * 0.5 + Math.sin((x - ax) / (bx - ax) * Math.PI) * 1.6; for (let x = ax + 1; x < bx; x++) P(x, ly(x) + 1, '#d8d8d0');
+    if (w) { for (let x = ax - 2; x < ax + 4; x++) P(x, ay - top - 1, SNOW); for (let x = bx - 2; x < bx + 4; x++) P(x, by - top - 1, SNOW); }
+    let x = ax + 4; for (const [c, kid] of tops) { const ww = kid ? 3 : 4, hh = kid ? 5 : 7; if (x + ww > bx - 2) break; const c2 = tone(c, -0.28), c0 = tone(c, 0.22);
+      for (let i = 0; i < ww; i++) { const y0 = Math.round(ly(x + i)) + 2; R(x + i, y0, 1, hh + (f && i === ww - 1 ? 1 : 0), i === ww - 1 ? c2 : i === 0 ? c0 : c); if (i === 0 || i === ww - 1) P(x + i, y0 - 1, '#b08a54'); }
+      P(x - 1, Math.round(ly(x)) + 2, c0); P(x + ww, Math.round(ly(x + ww)) + 2 + (f ? 1 : 0), c2); x += ww + 2; }
+    if (tops.length && x + 4 <= bx - 2) { for (let i = 0; i < 4; i++) R(x + i, Math.round(ly(x + i)) + 2, 1, 5 + (f ? 0 : 1), i === 3 ? WHD : WHT); P(x, Math.round(ly(x)) + 1, '#b08a54'); P(x + 3, Math.round(ly(x + 3)) + 1, '#b08a54'); }
+    if (tops.length) { R(13, 31, 6, 3, '#b08a54'); R(13, 31, 6, 1, '#d8b070'); R(18, 31, 1, 3, '#8a6a3c'); R(14, 30, 4, 1, WHT); S(16, 34.2, 4, 1.3); } })),
+  // Schaukel (rot, 80er): Gestell entlang +X; ph = -1/0/1 Schwung
+  schaukel: (ph, w) => gs('sc' + ph + w, () => SP(38, 42, 18, 33, (R, P, L, E, S) => { const red = '#c8302c', rd = '#8a1f1c', rl = '#e85a48', x0 = 7, y0 = 26, x1 = 29, y1 = 37, top = 25;
+    const leg = (ax, ay, fx, fy, c1, c2) => { L(ax, ay, fx, fy, c1); L(ax + 1, ay, fx + 1, fy, c2); };
+    for (const [bx, by] of [[x0, y0], [x1, y1]]) { S(bx - 5, by + 3.4, 2.6, 1.2); S(bx + 7, by - 2.4, 2.6, 1.2); }
+    leg(x0, y0 - top, x0 + 6, y0 - 3, rd, rd); leg(x1, y1 - top, x1 + 6, y1 - 3, rd, rd);   // hintere Beine (dunkel)
+    const sx = 18 + ph * 2, sy = 23 + (ph ? -1 : 0); L(14, y0 - top + 4, sx - 4, sy - 1, MET); L(22, y0 - top + 8, sx + 4, sy + 3, METD);
+    L(sx - 4, sy - 1, sx + 4, sy + 3, '#f0c82c'); L(sx - 4, sy, sx + 4, sy + 4, '#c89a1c'); L(sx - 5, sy, sx + 3, sy + 4, '#f0c82c'); if (w) L(sx - 4, sy - 2, sx + 4, sy + 2, SNOW);
+    for (let k = 0; k < 2; k++) { L(x0, y0 - top + k, x1, y1 - top + k, k ? red : rl); } L(x0, y0 - top + 2, x1, y1 - top + 2, rd);   // Querbalken
+    leg(x0, y0 - top, x0 - 6, y0 + 3, rl, red); leg(x1, y1 - top, x1 - 6, y1 + 3, rl, red);   // vordere Beine (hell)
+    if (w) L(x0, y0 - top - 1, x1, y1 - top - 1, SNOW); })),
+  // Sandkasten (6×6 Einheiten) mit Eimer und Schaufel
+  sand: () => gs('sa', () => SP(27, 16, 13, 8, (R, P, L, E, S) => { for (let y = 0; y < 14; y++) { const d = y < 7 ? y : 13 - y, hw = 1 + d * 2; R(13 - hw, y + 1, hw * 2 + 1, 1, '#f0dca0'); P(13 - hw, y + 1, y < 7 ? '#d8b070' : '#b8844a'); P(13 + hw, y + 1, y < 7 ? '#8a6a3c' : '#b8844a'); P(13 - hw - 1, y + 1, y < 7 ? '#d8b070' : '#b8844a'); P(13 + hw + 1, y + 1, y < 7 ? '#8a6a3c' : '#a8744a'); }
+    L(0, 8, 13, 15, '#8a6a3c'); L(26, 8, 13, 15, '#6a4a2a'); L(0, 7, 13, 0, '#d8b070'); L(26, 7, 13, 0, '#c89a5a');
+    for (const [x, y] of [[8, 6], [15, 4], [18, 9], [11, 10], [14, 12], [6, 8], [20, 7]]) P(x, y, '#e0c88a'); R(9, 7, 3, 2, '#f8e8b8'); P(10, 6, '#f8e8b8');
+    R(15, 5, 3, 3, '#c8302c'); R(15, 5, 3, 1, '#e85a48'); P(17, 6, '#8a1f1c'); P(16, 4, WHT); L(18, 10, 21, 9, '#3a6ad8'); P(21, 8, '#3a6ad8'); R(12, 9, 2, 2, '#f0c82c'); })),
+  schneemann: () => gs('sm', () => SP(11, 17, 5, 15, (R, P, L, E, S) => { S(5, 15.4, 5, 1.8); E(5, 12, 4, 3.4, WHT); E(5, 7, 3, 2.8, WHT); E(5, 3.4, 2.2, 2.2, WHT); R(7, 11, 2, 4, '#d4dde4'); R(7, 6, 1, 3, '#d4dde4'); P(6, 3, '#d4dde4');
+    P(4, 3, '#1e1c22'); P(6, 3, '#1e1c22'); P(5, 4, '#e07a2c'); P(4, 4, '#e07a2c'); R(3, 5, 5, 1, '#c8302c'); R(7, 6, 1, 2, '#c8302c'); P(5, 8, '#1e1c22'); P(5, 11, '#1e1c22'); R(3, 0, 5, 2, '#2a2a30'); R(2, 2, 7, 1, '#2a2a30'); L(1, 8, 0, 6, WOODD); L(9, 8, 10, 6, WOODD); })),
+  // Hund (4 Fellfarben), wedelt; Hundehütte
+  hund: (k, f) => gs('hu' + k + f, () => SP(13, 9, 6, 8, (R, P, L, E, S) => { const c = ['#b8844a', '#f2efe6', '#3a2a20', '#d8b070'][k & 3], d = tone(c, -0.3), l = tone(c, 0.18); S(6, 8.2, 5.4, 1.4);
+    R(2, 3, 7, 3, c); R(2, 3, 7, 1, l); R(2, 5, 7, 1, d); R(8, 1, 4, 4, c); R(8, 1, 3, 1, l); P(12, 3, c); P(12, 3, '#1e1c22'); P(10, 2, '#1e1c22'); R(8, 0, 1, 2, d); P(11, 0, d); R(2, 6, 1, 2, c); R(4, 6, 1, 2, d); R(7, 6, 1, 2, c); R(8, 6, 1, 2, d); R(8, 4, 2, 1, '#c8302c');
+    if (f) { P(1, 2, c); P(0, 1, c); } else { P(1, 3, c); P(0, 3, l); } if ((k & 3) === 1) { R(4, 3, 2, 2, '#3a2a20'); P(9, 1, '#3a2a20'); } })),
+  huette: w => gs('hh' + w, () => SP(21, 22, 9, 17, (R, P, L, E, S) => { S(9, 18, 9.5, 3.2); const oy = 5, rf = w ? SNOW : '#a83a2c', rfd = w ? '#d4dde4' : '#7c1c30', rfl = w ? '#ffffff' : '#c8503c';
+    for (let x = 0; x <= 8; x++) { const gy = oy + 12 + x * 0.5, gb = 4 * (1 - Math.abs(x - 4) / 4), t = Math.round(gy - 7 - gb); for (let y = t; y <= Math.round(gy); y++) P(x, y, (y - t) % 3 === 2 ? '#8a5a34' : '#b8844a'); P(x, t, '#d09a5a'); }   // Giebelwand vorn links (hell)
+    for (let x = 9; x <= 17; x++) { const gy = oy + 16 - (x - 8) * 0.5; for (let y = Math.round(gy - 7); y <= Math.round(gy); y++) P(x, y, (x % 3) === 0 ? '#5a3a20' : WOODD); }   // Seitenwand rechts (Schatten)
+    R(3, oy + 9, 3, 6, '#2a1c18'); P(4, oy + 8, '#2a1c18'); R(3, oy + 14, 3, 1, '#1e1410'); P(3, oy + 15, '#2a1c18'); P(4, oy + 15, '#2a1c18'); P(5, oy + 16, '#2a1c18');
+    for (let k = -1; k <= 10; k++) { const ax = 4 + k, ay = oy + 3 - k * 0.5, bx = 9 + k, by = oy + 10 - k * 0.5; L(ax, ay, bx, by, rfd); L(ax, ay + 1, bx, by + 1, rfd); }   // Dachfläche rechts
+    for (let k = -1; k <= 10; k++) { P(4 + k, oy + 3 - k * 0.5, rfl); P(4 + k, oy + 2 - k * 0.5, rf); }   // First
+    for (let x = -1; x <= 4; x++) { const y = oy + 14 + x * 0.5 - 7 - 4 * (1 - Math.abs(x - 4) / 4); P(x, y - 1, rf); P(x, y - 2, rfl); } })),
+  katze: (k, f) => gs('ka' + k + f, () => SP(9, 8, 4, 7, (R, P, L, E, S) => { const c = ['#e07a2c', '#3a3c44', '#f2efe6', '#b8a898'][k & 3], d = tone(c, -0.3); S(4, 7.2, 3.6, 1.2);
+    R(2, 3, 4, 4, c); R(5, 3, 1, 4, d); R(3, 0, 3, 3, c); P(3, 0, c); P(5, 0, c); P(4, 0, 0 ? c : '#00000000'); P(3, 1, '#2a3a1c'); P(5, 1, '#2a3a1c'); P(4, 2, '#e8908a'); R(2, 6, 1, 1, tone(c, 0.2)); R(4, 6, 1, 1, tone(c, 0.2));
+    if (f) { P(6, 6, c); P(7, 5, c); P(8, 4, c); } else { P(6, 6, c); P(7, 6, c); P(8, 5, c); } if ((k & 3) === 0) { P(3, 4, d); P(4, 5, d); } })),
+  // Fahrrad (lehnt, entlang +X)
+  rad: k => gs('rd' + k, () => SP(19, 14, 9, 12, (R, P, L, E, S) => { const c = ['#c8302c', '#2c58b0', '#e0b040', '#32a8a0', '#7a4ab0', '#2e8a44'][k % 6], ring = (cx, cy) => { for (let a = 0; a < 16; a++) P(cx + Math.cos(a / 16 * 6.283) * 3, cy + Math.sin(a / 16 * 6.283) * 3, '#2a2a30'); P(cx, cy, MET); P(cx - 1, cy - 1, MET); P(cx + 1, cy + 1, MET); };
+    S(9, 12.2, 8, 1.6); ring(4, 7); ring(14, 10); L(4, 7, 8, 9, c); L(8, 9, 14, 10, c); L(8, 9, 7, 3, c); L(7, 3, 12, 5, c); L(12, 5, 14, 10, c); L(12, 5, 12, 2, METD); L(11, 1, 14, 2, '#2a2a30'); R(5, 2, 3, 1, '#2a2a30'); P(8, 9, METD); })),
+  // Sitzplatz arm: Klappstuhl + Getränkekiste
+  klapp: w => gs('kl' + w, () => SP(19, 15, 9, 12, (R, P, L, E, S) => { S(6, 12.4, 5, 1.6); S(14, 13, 3.6, 1.4); const t = '#3fa8a0', td = '#2a7a74';
+    L(2, 12, 5, 4, MET); L(9, 12, 6, 4, METD); L(3, 12, 8, 7, MET); R(3, 7, 6, 1, t); R(3, 8, 6, 1, td); L(5, 1, 5, 5, MET); L(9, 3, 9, 7, METD); R(5, 1, 5, 2, t); R(5, 3, 5, 1, '#f2efe6'); R(5, 4, 5, 1, t); P(9, 2, td); if (w) R(3, 6, 6, 1, SNOW);
+    R(12, 9, 5, 4, '#c8302c'); R(12, 9, 5, 1, '#e85a48'); R(16, 9, 1, 4, '#8a1f1c'); R(13, 8, 1, 1, '#6a4a2a'); R(15, 8, 1, 1, '#2e8a44'); })),
+  // Sitzplatz normal: Tisch, zwei weiße Stühle, Sonnenschirm (im Winter zugeklappt)
+  sitz: (w, k) => gs('si' + w + k, () => SP(31, 34, 15, 27, (R, P, L, E, S) => { const c1 = ['#e07a2c', '#c8302c', '#2e8a44', '#2c58b0'][k & 3], c2 = WHT; S(15, 27.6, 12, 4.6);
+    const chair = (x, y, m) => { R(x, y - 7, 1, 7, WHT); R(x + (m ? -4 : 4), y - 3, 1, 4, WHD); L(x, y - 3, x + (m ? -4 : 4), y - 2, WHT); R(x + (m ? -3 : 1), y - 3, 3, 1, WHT); R(x, y - 7, 1, 1, WHT); L(x, y - 7, x + (m ? -1 : 1), y - 6, WHD); if (w) R(x + (m ? -3 : 1), y - 4, 3, 1, SNOW); };
+    chair(4, 26, 0); chair(26, 29, 1);
+    E(15, 21, 6, 2.6, WHT); R(9, 21, 13, 1, WHD); E(15, 20.4, 6, 2.4, WHT); R(15, 22, 1, 6, MET); R(13, 28, 5, 1, METD); if (!w) { R(12, 19, 2, 2, '#f0c82c'); P(12, 18, '#f0c82c'); R(17, 20, 2, 1, '#7ab4dc'); P(17, 19, '#bfe8f4'); } else E(15, 20, 5, 1.6, SNOW);
+    R(15, 3, 1, 17, MET);
+    if (w) { for (let j = 0; j < 12; j++) { R(14, 4 + j, 3, 1, j % 4 < 2 ? c1 : c2); P(16, 4 + j, tone(j % 4 < 2 ? c1 : c2, -0.25)); } P(15, 3, SNOW); }
+    else { for (let j = 0; j < 7; j++) { const hw = [2, 5, 8, 10, 12, 13, 14][j]; for (let i = -hw; i <= hw; i++) { const seg = Math.floor((i + 15) / 5) & 1, cc = seg ? c1 : c2; P(15 + i, 2 + j, i > hw * 0.45 ? tone(cc, -0.22) : i < -hw * 0.5 ? tone(cc, 0.15) : cc); } } for (let i = -14; i <= 14; i += 5) R(15 + i - 1, 9, 3, 1, (Math.floor((i + 15) / 5) & 1) ? tone(c1, -0.2) : WHD); P(15, 1, MET); } })),
+  // Sitzplatz wohlhabend: Hollywoodschaukel mit Dach
+  holly: (w, k) => gs('ho' + w + k, () => SP(32, 40, 15, 31, (R, P, L, E, S) => { const c = ['#3c8a6a', '#c8642a', '#2c58b0', '#b04a7a'][k & 3], cd = tone(c, -0.28), cu = '#e8c060', cud = '#b89030', Ax = 9, Ay = 24, Bx = 27, By = 33, top = 21; S(15, 32, 13, 4.6);
+    R(Ax, Ay - top, 1, top, WHD); R(Bx, By - top, 1, top, WHD);   // hintere Pfosten
+    for (let i = 1; i < 18; i++) { const x = Ax + i, y = Ay + i * 0.5; R(x, y - 12, 1, 6, i % 4 === 0 ? cud : cu); P(x, y - 13, '#f0d078'); }   // Rückenlehne
+    for (let j = 0; j <= 4; j++) for (let i = 1; i < 18; i++) { const x = Ax + i - j, y = Ay + i * 0.5 + j * 0.5 - 6; P(x, y, j === 4 ? cud : i % 4 === 0 ? '#d8b050' : '#f0d078'); if (j === 4) P(x, y + 1, '#8a6a2c'); }   // Sitzpolster
+    R(Ax - 5, Ay + 3 - top, 1, top, WHT); R(Bx - 5, By + 3 - top, 1, top, WHT);   // vordere Pfosten
+    L(Ax - 4, Ay - 3, Ax, Ay - 5, MET); L(Bx - 4, By - 3, Bx, By - 5, MET);
+    for (let j = -1; j <= 6; j++) for (let i = -1; i <= 19; i++) { const x = Ax + i - j, y = Ay - top + i * 0.5 + j * 0.5 - 1, st = (Math.floor((i + 1) / 3) & 1) ? WHT : c; P(x, y, j === 6 ? tone(st, -0.25) : st); if (j === 6) P(x, y + 1, (Math.floor((i + 1) / 3) & 1) ? WHD : cd); }   // gestreiftes Dach
+    if (w) for (let i = -1; i <= 19; i++) for (let j = -1; j <= 3; j++) P(Ax + i - j, Ay - top + i * 0.5 + j * 0.5 - 2, SNOW); })),
+  // Planschbecken / Pool (wohlhabend); f = Glitzern, w = Winter (Eis)
+  pool: (f, w) => gs('po' + f + w, () => SP(33, 19, 16, 10, (R, P, L, E, S) => { E(16, 10.5, 16, 8, '#d8d2c2'); E(16, 9.5, 16, 8, WHT); E(16, 9.8, 13.6, 6.4, w ? '#cfe0ea' : '#3a94c0'); E(16, 10.4, 12.6, 5.6, w ? '#dfeaf0' : '#6ab8d8');
+    if (!w) { for (const [x, y] of f ? [[9, 9], [17, 7], [22, 11], [13, 13]] : [[11, 8], [19, 9], [24, 10], [15, 12], [8, 11]]) R(x, y, 3, 1, '#bfe8f4'); E(21, 12, 2.2, 1.4, '#e0509a'); E(21, 11.6, 1.2, 0.7, '#6ab8d8'); } else { L(8, 9, 14, 12, WHT); L(18, 7, 23, 10, WHT); }
+    R(29, 3, 1, 7, MET); R(27, 3, 3, 1, MET); R(27, 3, 1, 4, METD); })),
+  // Gemüsebeet (8×4 Einheiten, entlang +X); s = Jahreszeit
+  beet: s => gs('be' + s, () => SP(27, 15, 13, 8, (R, P, L, E, S) => { const soil = s === 3 ? '#dfe6ea' : '#6a4a30', so2 = s === 3 ? '#c8d2d8' : '#553a24';
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) { const x = 9 + i * 2 - j * 2, y = 1 + i + j; R(x, y, 4, 2, (i + j) & 1 ? soil : so2); }
+    L(8, 1, 0, 5, WOOD); L(0, 6, 16, 14, WOODD); L(26, 9, 17, 14, WOODD); L(9, 0, 26, 8, WOOD);
+    if (s !== 3) for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i++) { const x = 9 + i * 2 - j * 2.4, y = 2 + i + j * 1.2, k = (i + j * 3) % 4, gcol = k === 0 ? '#4e9a48' : k === 1 ? '#7ac060' : k === 2 ? '#3e7a3a' : '#5aa850'; R(x, y - 1, 2, 2, gcol); P(x, y - 2, tone(gcol, 0.2)); if (k === 1 && s > 0) P(x + 1, y - 1, j === 1 ? '#c8302c' : '#e07a2c'); if (k === 3 && s === 2) P(x, y - 1, '#e0a030'); }
+    R(24, 2, 1, 8, WOODD); R(23, 2, 3, 1, WOOD); })),
+  kuebel: (k, s) => gs('ku' + k + s, () => SP(7, 9, 3, 7, (R, P, L, E, S) => { S(3, 7.4, 3, 1.2); R(1, 4, 5, 4, '#b5623c'); R(1, 4, 5, 1, '#d07a4c'); R(5, 5, 1, 3, '#8a4628'); if (s === 3) { R(1, 3, 5, 1, SNOW); return; } R(1, 2, 5, 2, '#3e7a3a'); P(3, 1, '#4e9a48'); P(0, 3, '#4e9a48'); P(6, 3, '#3e7a3a'); if (s < 2) { const f = ['#e0509a', '#f0c82c', '#c8302c', '#f2efe6', '#7a4ab0'][k % 5]; P(1, 1, f); P(3, 0, f); P(5, 2, f); P(2, 3, tone(f, 0.3)); P(4, 1, f); } })),
+  huhn: (k, f) => gs('hn' + k + f, () => SP(7, 7, 3, 6, (R, P, L, E, S) => { const c = ['#f2efe6', '#b8703c', '#3a2a20'][k % 3]; S(3, 6.2, 2.6, 1); R(1, 2, 4, 3, c); R(1, 4, 4, 1, tone(c, -0.25)); R(4, 0 + f, 2, 3, c); P(6, 1 + f, '#e0a030'); P(4, 0 + f - 0, '#c8302c'); P(5, 0 + f, '#1e1c22'); P(0, 1, c); P(2, 5, '#e0a030'); P(4, 5, '#e0a030'); })),
+  flamingo: () => gs('fl', () => SP(7, 13, 3, 12, (R, P, L, E, S) => { S(3, 12.2, 2.4, 1); R(3, 7, 1, 5, '#e0509a'); E(3, 5.4, 2.6, 1.8, '#ff7ab0'); R(1, 6, 4, 1, '#e0509a'); R(5, 1, 1, 4, '#ff7ab0'); R(5, 0, 2, 1, '#ff7ab0'); P(6, 1, '#1e1c22'); P(5, 0, '#ffb0d0'); })),
+  ball: k => gs('ba' + k, () => SP(5, 5, 2, 4, (R, P, L, E, S) => { S(2, 4.2, 2.2, 0.9); const c = ['#c8302c', '#2c58b0', '#f0c82c'][k % 3]; R(1, 0, 3, 4, c); R(0, 1, 5, 2, c); P(1, 1, WHT); P(2, 0, WHT); P(3, 3, tone(c, -0.3)); P(4, 2, tone(c, -0.3)); })),
+  bank: w => gs('bk' + w, () => SP(21, 14, 10, 11, (R, P, L, E, S) => { S(10, 11.6, 9, 2.4); for (let i = 0; i < 14; i++) { const x = 3 + i, y = 3 + i * 0.5; R(x, y - 3, 1, 3, i % 5 === 4 ? WOODD : '#8a5a34'); R(x, y + 1, 1, 2, WOOD); P(x, y + 3, WOODD); if (w) P(x, y, SNOW); } R(3, 4, 1, 7, METD); R(16, 10, 1, 4, METD); R(6, 7, 1, 5, METD); })),
+};
+// ---------- Gärten: was steht wo (einmal je Haus, neu wenn sich Haus/Bewohner/Jahreszeit ändern) ----------
+const LAY = new Map(); let BI = new Map(), layTick = 0;
+const hsh = (a, b, c) => A.hash(a | 0, b | 0, c | 0);
+function layout(b, s, info) {
+  const sp = s.spr, cw = sp.fw * 8, ch = sp.fh * 8, hw = sp.hw, hm = sp.hmap, occ = new Uint8Array(cw * ch), seed = info.seed, items = [];
+  for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) { const k = j * cw + i; if (i === 0 || j === 0 || i === cw - 1 || j === ch - 1 || hm[(j + 16) * hw + i + 16] > 0) { occ[k] = 1; continue; }
+    const X = i * 2 + 1, Y = j * 2 + 1, px = sp.ax + Math.round(X - Y), py = sp.ay + Math.round((X + Y) / 2); if (px < 0 || py < 0 || px >= sp.w || py >= sp.h) { occ[k] = 1; continue; }
+    const q = py * sp.w + px, d = sp.dep[q]; if (d < -1e8 || Math.abs(d - (X + Y)) > 1.7) { occ[k] = 1; continue; }   // Boden dort nicht zu sehen (verdeckt) oder etwas steht darauf
+    const r = sp.alb[q * 3], g2 = sp.alb[q * 3 + 1], bb = sp.alb[q * 3 + 2]; occ[k] = g2 > r * 1.1 && g2 > bb * 1.2 ? 0 : 2; }   // 0 = Rasen, 2 = Pflaster/Kies
+  { const dr = sp.door || [sp.fw / 2, sp.fh], di = Math.round(dr[0] * 8), dj = Math.round(dr[1] * 8), mark = (i, j) => { if (i >= 0 && j >= 0 && i < cw && j < ch && !occ[j * cw + i]) occ[j * cw + i] = 3; };   // Weg zur Tür frei lassen
+    if (dj >= ch - 1) for (let j = ch - 1; j > ch - 9; j--) for (let a = -2; a <= 1; a++) mark(di + a, j); else if (di >= cw - 1) for (let i = cw - 1; i > cw - 9; i--) for (let a = -2; a <= 1; a++) mark(i, dj + a); else if (dj <= 0) for (let j = 0; j < 8; j++) for (let a = -2; a <= 1; a++) mark(di + a, j); else for (let i = 0; i < 8; i++) for (let a = -2; a <= 1; a++) mark(i, dj + a); }
+  // Platz suchen: fw×fh Zellen (je 2 Einheiten); hard = darf auch auf Pflaster. Liefert Mitte in Welt-Einheiten
+  const place = (id, fw, fh, hard, turn, o) => { const cand = []; for (const t of turn ? [0, 1] : [0]) { const a = t ? fh : fw, c = t ? fw : fh; for (let j = 1; j + c < ch; j++) for (let i = 1; i + a < cw; i++) { let ok = true; for (let y = 0; y < c && ok; y++) for (let x = 0; x < a; x++) { const v = occ[(j + y) * cw + i + x]; if (v === 1 || v === 3 || v > 3 || (v === 2 && !hard)) { ok = false; break; } } if (ok) cand.push([hsh(i * 7 + t, j * 13, seed + id.length * 31 + id.charCodeAt(0)) - (i + j) * 0.012, i, j, t, a, c]); } }
+    if (!cand.length) return null; cand.sort((p, q) => p[0] - q[0]); const [, i, j, t, a, c] = cand[0]; for (let y = -1; y <= c; y++) for (let x = -1; x <= a; x++) { const xx = i + x, yy = j + y; if (xx >= 0 && yy >= 0 && xx < cw && yy < ch && occ[yy * cw + xx] !== 1) occ[yy * cw + xx] = 4; }
+    const it = Object.assign({ id, X: s.tx * 16 + (i + a / 2) * 2, Y: s.ty * 16 + (j + c / 2) * 2, t }, o || {}); items.push(it); return it; };
+  const G0 = b.garden || [], has = c => G0.includes(c), win = info.season === 3, sd = seed >>> 3;
+  if (info.kids > 0) { if (win) place('schneemann', 2, 2, false, false); else if (!has(9) && place('schaukel', 6, 3, false, true)) { /* steht */ } else place('sand', 4, 4, false, false); if (!win) place('ball', 1, 1, true, false, { k: sd }); }
+  if (info.pet === 1 && !info.block) { place('huette', 4, 4, false, false); place('hund', 3, 2, true, false, { k: info.petSeed, m: sd & 1 }); } else if (info.pet === 2) place('katze', 2, 1, true, false, { k: info.petSeed, m: (sd >> 1) & 1 });
+  if (info.n > 0 && !has(1)) place('leine', 7, 2, false, true);
+  if (info.n > 0) { if (info.block) place('bank', 5, 2, true, true); else if (info.tier === 0 || info.trailer) place('klapp', 4, 2, true, false, { m: sd & 1 }); else if (info.tier === 1) place('sitz', 6, 5, true, false, { k: sd }) || place('klapp', 4, 2, true, false, { m: sd & 1 }); else { place('holly', 6, 4, true, false, { k: sd }) || place('sitz', 6, 5, true, false, { k: sd }); if (!has(5)) place('pool', 8, 7, false, false); } }
+  if (!info.block && info.n > 0) place('grill', 2, 2, true, false);
+  if (!info.block) place('zwerg', 1, 1, false, false, { k: sd });
+  if (!info.block && !info.trailer && info.tier > 0 && !info.kids && !has(4)) place('beet', 6, 4, false, true);
+  if (info.n > 0) place('rad', 4, 1, true, true, { k: sd >> 2 }); if (info.n > 2) place('rad', 4, 1, true, true, { k: (sd >> 2) + 3 });
+  if (info.hof) for (let k = 0; k < 3; k++) place('huhn', 1, 1, true, false, { k, m: k & 1 });
+  if (info.trailer) place('flamingo', 1, 1, false, false);
+  place('kuebel', 1, 1, true, false, { k: sd }); if (info.tier > 0) place('kuebel', 1, 1, true, false, { k: sd + 2 });
+  return items;
+}
+function gardens(cx, cy, list) {
+  let n = 0; const H = window.HAUS; if (!H || !H.gartenInfo) { ST.drawnG = 0; return; }
+  const VW = P.VW, VH = P.VH, OX = P.OX, OY = P.OY, S = SIM.S, tk = SIM.clockT || 0, hour = (S.time || 0) * 24, dark = P.F.dark;
+  if (idxInst !== BI.inst) { BI = new Map(); BI.inst = idxInst; for (const s of idxInst) if (s.isB && s.ref && s.ref.id) BI.set(s.ref.id, s); }
+  const vis = []; for (const s of BI.values()) { const sp = s.spr, X = (s.tx + sp.fw / 2) * 16, Y = (s.ty + sp.fh / 2) * 16, sx = OX + X - Y - cx, sy = OY + (X + Y) / 2 - cy, m = (sp.fw + sp.fh) * 16; if (sx < -m || sy < -m || sx > VW + m || sy > VH + m) continue; const d = SIM.BDEF[s.ref.t]; if (!d || !d.cap) continue; vis.push([(sx - VW / 2) ** 2 + (sy - VH / 2) ** 2, s]); }
+  if (vis.length > MAXG) { vis.sort((p, q) => p[0] - q[0]); vis.length = MAXG; }
+  let fresh = 0; layTick++;
+  for (const [, s] of vis) { const b = s.ref; let L = LAY.get(b.id);
+    if (!L || L.spr !== s.spr || (layTick - L.tick > 150 && fresh < 3)) { let info = null; try { info = H.gartenInfo(b); } catch (er) { info = null; } if (!info) continue; fresh++;
+      const sig = [info.tier, info.kids, info.n, info.season, info.pet, (b.garden || []).join(''), info.tops.map(t => t[0] + t[1]).join('')].join('|');
+      if (!L || L.spr !== s.spr || L.sig !== sig) { let items = []; try { items = layout(b, s, info); } catch (er) { items = []; } L = { spr: s.spr, sig, items, info, tick: layTick }; LAY.set(b.id, L); } else { L.info = info; L.tick = layTick; } }
+    const info = L.info, win = info.season === 3 ? 1 : 0, day = hour >= 7.5 && hour < 20.5 && dark < 0.5, out = day && !info.rain; n++;
+    for (const it of L.items) { let sp = null, id = it.id;
+      if (id === 'zwerg') sp = ART.zwerg(it.k, win); else if (id === 'kuebel') sp = ART.kuebel(it.k, info.season);
+      else if (id === 'grill') { const on = !win && !info.rain && hour >= 17 && hour < 20.5 && info.home > 0 && ((info.seed >> 9) + (S.day | 0)) % 3 !== 0 ? 1 : 0; sp = ART.grill(info.tier > 0 ? 1 : 0, on, win); if (on) for (let q = 0; q < 3; q++) { const f = (tk * 1.6 + q * 0.37) % 1; list.push({ t: 2, h: ART.rauch(q & 1), X: it.X, Y: it.Y, z: it.X + it.Y + 0.5, zo: (info.tier > 0 ? 9 : 4) + f * 9, xo: Math.sin(f * 5 + q * 2) * 2 + f * 2, a: 1 - f, nosh: 1 }); } }
+      else if (id === 'leine') { const full = out && !win && info.tops.length ? info.tops : []; sp = ART.leine(full, full.length ? Math.floor(tk * 1.3 + info.seed) & 1 : 0, win); }
+      else if (id === 'schaukel') sp = ART.schaukel(out && !win && info.kidsHome > 0 ? Math.round(Math.sin(tk * 3)) : 0, win);
+      else if (id === 'sand') sp = ART.sand(); else if (id === 'schneemann') sp = ART.schneemann(); else if (id === 'ball') sp = ART.ball(it.k);
+      else if (id === 'huette') sp = ART.huette(win); else if (id === 'hund') { if (dark > 0.7 || info.rain) continue; sp = ART.hund(it.k, Math.floor(tk * 4 + info.seed) & 1); }
+      else if (id === 'katze') { if (info.rain || (Math.floor(hour / 3) + info.seed) % 3 === 0) continue; sp = ART.katze(it.k, Math.floor(tk * 0.8 + info.seed) & 1); }
+      else if (id === 'klapp') sp = ART.klapp(win); else if (id === 'sitz') sp = ART.sitz(win, it.k); else if (id === 'holly') sp = ART.holly(win, it.k); else if (id === 'pool') sp = ART.pool(Math.floor(tk * 1.5) & 1, win);
+      else if (id === 'beet') sp = ART.beet(info.season); else if (id === 'rad') { if (win && (it.k & 1)) continue; sp = ART.rad(it.k); } else if (id === 'huhn') { if (dark > 0.6) continue; sp = ART.huhn(it.k, Math.floor(tk * 2 + it.k * 1.7) % 4 === 0 ? 1 : 0); }
+      else if (id === 'flamingo') sp = ART.flamingo(); else if (id === 'bank') sp = ART.bank(win);
+      if (!sp) continue; if (it.t || it.m) sp = sp.f || (sp.f = flip(sp));
+      list.push({ t: 2, h: sp, X: it.X, Y: it.Y, z: it.X + it.Y, zo: 0, xo: 0, a: 1 }); } }
+  ST.drawnG = n;
+}
+// Garten-Bild zeichnen: steht auf dem Boden bei (X, Y); Licht vom Boden an seinem Fuß (liegt es im Hausschatten, ist es dunkel), Lampen nachts inklusive
+function drawFlat(it, cx, cy) {
+  const h = it.h, VW = P.VW, W = P.W, F = P.F, KIND = P.KIND, DEP = P.DEP, ALIN = P.ALIN, OW = outW, OH = outH;
+  const sxW = P.OX + it.X - it.Y, syW = P.OY + (it.X + it.Y) / 2, X0 = Math.floor((sxW - cx) * K + K / 2 + it.xo) - h.ax, Y0 = Math.floor((syW - cy) * K + K / 2 - it.zo * K) - h.ay;
+  if (X0 >= OW || Y0 >= OH || X0 + h.w <= 0 || Y0 + h.h <= 0) return;
+  const fx = Math.round(sxW), fy = Math.round(syW); if (fx < 1 || fy < 1 || fx >= W - 1 || fy >= P.H - 1) return; const fi = fy * W + fx, j = fi * 3;
+  const sky = P.SKY[fi] / 255, sd = P.SUNB[fi], il = F.lamp / P.LSC, lr = F.amb[0] * sky + F.sun[0] / 255 * sd + P.LD[j] * il, lg = F.amb[1] * sky + F.sun[1] / 255 * sd + P.LD[j + 1] * il, lb = F.amb[2] * sky + F.sun[2] / 255 * sd + P.LD[j + 2] * il;
+  const D = it.X + it.Y + 3, rgb = h.rgb, al = it.a, y0 = Math.max(0, -Y0), y1 = Math.min(h.h, OH - Y0), x0 = Math.max(0, -X0), x1 = Math.min(h.w, OW - X0), glow = F.emiK * 1.4;
+  for (let y = y0; y < y1; y++) { const Y2 = y + Y0, vy = Y2 >> 1, wrow = (vy + cy) * W + cx, ro = y * h.w, Dc = D + (h.ay - y) / K + it.zo;
+    for (let x = x0; x < x1; x++) { const pv = rgb[ro + x]; let a = pv >>> 24; if (!a) continue; const X2 = x + X0, vx = X2 >> 1, wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > Dc) continue;
+      if (al < 1) a = (a * al) | 0; const rr = pv & 255, gg = (pv >> 8) & 255, bb = (pv >> 16) & 255; let r = ALIN[rr] * lr, g2 = ALIN[gg] * lg, b = ALIN[bb] * lb;
+      if (rr > 240 && gg > 120 && gg < 215 && bb < 110 && h.w === 11) { r += ALIN[rr] * glow; g2 += ALIN[gg] * glow; b += ALIN[bb] * glow; }   // Glut im Grill leuchtet
+      put(Y2 * OW + X2, vy * VW + vx, X2, Y2, r, g2, b, a, true); } }
+}
+
+// ---------- je Bild (von render.js) ----------
+function frame(api, real) {
+  frameNo++; if (!api) { P = P || null; hide(); return; }
+  if (!P) { P = api; thresholds(); } P = api;
+  const z = api.SCALE, busy = api.busy || document.body.classList.contains('mo-foto'); if (++thrN > 90) { thrN = 0; thresholds(); }   // Grafikstufe kann sich ändern
+  if (z > zLast + 1e-4) zT = performance.now(); zLast = z;   // wird gerade hineingezoomt? Dann schon kurz vor der Schwelle vorbereiten
+  let tgt = OFF || busy ? 0 : smooth((z - zLo) / 0.6); if (FORCE != null && !OFF) tgt = FORCE;
+  const r = Math.min(0.1, real || 0.016); alpha += (tgt - alpha) * Math.min(1, r * 9); if (Math.abs(tgt - alpha) < 0.012) alpha = tgt;
+  const cx = Math.round(api.cam.x), cy = Math.round(api.cam.y);
+  if (alpha <= 0) { hide(); if (REC.length) REC.length = 0; api.rec = null; if (!OFF && !busy && z > zLo - 0.7 && performance.now() - zT < 1200) { try { work(cx, cy); } catch (er) { /* nächstes Bild */ } } return; }
+  const t0 = performance.now(); ensureCanvas(); api.rec = REC;
+  try { work(cx, cy); if (compose(r)) { const st = cv.style, gs = api.cvs.style; if (st.width !== gs.width) st.width = gs.width; if (st.height !== gs.height) st.height = gs.height; const op = alpha >= 1 ? '1' : alpha.toFixed(3); if (st.opacity !== op) st.opacity = op; if (st.display !== 'block') st.display = 'block'; } else hide(); }
+  catch (er) { hide(); if (!frame.err) { frame.err = 1; console.error('NAH', er); } }
+  REC.length = 0; ST.ms = ST.ms * 0.9 + (performance.now() - t0) * 0.1;
+}
+window.NAH = { frame, dirty, _art: ART, _lay: LAY, _probe: (x, y) => { const cx = Math.round(P.cam.x), cy = Math.round(P.cam.y), i = (y + cy) * P.W + x + cx, o = y * P.VW + x, c = VT[(((y + cy) >> 6) - vtB) * vtW - vtA + ((x + cx) >> 6)], ly = ((y + cy) & 63) * K, lx = ((x + cx) & 63) * K; return { kind: P.KIND[i], alb: [P.ALB[i * 3], P.ALB[i * 3 + 1], P.ALB[i * 3 + 2]], B: [P.fR[o], P.fG[o], P.fB[o]], S: [P.WS.r[i], P.WS.g[i], P.WS.b[i]], wv: P.WS.v[i] === P.WS.ver, mask: MASK[o], ch: c ? [0, 1, 2, 3].map(q => (c.rgb[(ly + (q >> 1)) * CD + lx + (q & 1)] >>> 0).toString(16)) : null, miss: c && c.miss, out: [0, 1, 2, 3].map(q => (out[(y * K + (q >> 1)) * outW + x * K + (q & 1)] >>> 0).toString(16)) }; }, _inst: () => (P ? P.inst : []), _dbg: () => ({ view: VT.map(c => c ? [c.a, c.b, c.t0 ? 1 : 0, c.needG ? 1 : 0, c.needS ? 1 : 0, (IDX.get(c.key) || []).filter(s => !HIW.get(s.spr)).map(s => (s.spr._k || ['?']).join(':'))] : null), mq: MQ.map(e => e.key) }), get z0() { return zLo; }, get alpha() { return alpha; }, get stats() { return Object.assign({ queueM: MQ.length, queueF: FQ.length, held: CH.size }, ST); },
+  get off() { return OFF; }, set off(v) { OFF = !!v; }, force(v) { FORCE = v == null ? null : +v; }, clear() { CH.clear(); idxDirty = true; } };
+})();

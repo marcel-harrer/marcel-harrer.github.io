@@ -6,7 +6,7 @@
 // API: window.BESONDER = { LIST, gen, blocks(x, y), blocksRect(x, y, w, h, door), at(x, y), tap(id), card(id), found(), vis(), fx, upgrade(id), discover(id) }
 (() => {
   const L = () => (window.LANG === 'en' ? 'en' : 'de');
-  const pn = () => { try { const p = window.player && player(); if (p && p.name) return p.name; } catch (e) { /* egal */ } return L() === 'en' ? 'Mayor' : 'Bürgermeister'; };
+  const pn = () => { try { const p = window.player && player(); if (p && p.name) return p.name; } catch (e) { /* egal */ } return L() === 'en' ? 'Steward' : 'Verwalter'; };   // POLISH: Spieler = Verwalter/in des Tals
   const S = () => window.SIM && SIM.S;
   // ---------- Die 15 Besonderheiten ----------
   // at = Wunschplatz (links oben), mask = Zeilen: L Land, W Wasser. fx = einmalig beim Entdecken, day = G pro Tag (Ausflügler).

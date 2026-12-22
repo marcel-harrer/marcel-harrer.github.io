@@ -885,5 +885,12 @@ function open(b, o) {
 function close() { const st = cur; if (!st) return; cur = null; cancelAnimationFrame(st.raf); removeEventListener('resize', st.onR); removeEventListener('orientationchange', st.onR); removeEventListener('keydown', st.onK, true); st.ov.remove(); }
 // Knopf im Gebäude-Fenster (data-haus="Gebäude-ID")
 addEventListener('click', e => { const t = e.target && e.target.closest && e.target.closest('[data-haus]'); if (!t) return; if (e.isTrusted && window.ui && performance.now() - (ui._bt0 || 0) < 450) return; e.preventDefault(); e.stopPropagation(); open(+t.dataset.haus); }, true);
-window.HAUS = { open, close, can, hasGarden, setMode: m => cur && cur.setMode(m), _frame: () => frame(true), _forget: p => figC.delete(p), label: () => tx('look'), get isOpen() { return !!cur; }, get state() { return cur; }, kinds: () => Object.keys(BIZ).concat(Object.keys(HOUSE), ['wohnwagen', 'siedlung', 'studentenheim', 'seniorenheim']) };
+// NAH: dieselben Garten-Regeln wie renderGarden (Wohlstand, Kinder, Haustier, Wäsche in den Farben der Bewohner, Jahreszeit) als Daten – für die feine Nahansicht der Welt (js/nahdetail.js)
+function gartenInfo(b) {
+  if (!hasGarden(b)) return null; const t = b.t, res = G.S.people.filter(p => p.home === b.id), seed = (b.id * 131 + 7) | 0, kids = res.filter(p => p.age < 13).length, block = !(t === 'wohnwagen' || HOUSE[t]), trailer = t === 'wohnwagen';
+  let seas = 1; try { seas = G.calendar().season | 0; } catch (e) { /* Sommer */ } const pet = (seed >> 4) % 3;
+  return { id: b.id, t, seed, tier: tierOf(res, t), kids, n: res.length, block, trailer, hof: t === 'hof', season: seas, rain: G.S.rainT > 0 && seas !== 3 ? 1 : 0, pet: block ? 2 : pet, petSeed: seed >> 6, tops: res.slice(0, 5).map(p => { const F = figOf(p); return [F.top, F.kid === 2 ? 1 : 0]; }),
+    home: G.S.people.filter(p => p.loc === b.id && p.st === 'in' && !(p.act && p.act.type === 'schlaf')).length, kidsHome: G.S.people.filter(p => p.loc === b.id && p.st === 'in' && p.age < 13 && !(p.act && p.act.type === 'schlaf')).length };
+}
+window.HAUS = { open, close, can, hasGarden, gartenInfo, /* NAH */ setMode: m => cur && cur.setMode(m), _frame: () => frame(true), _forget: p => figC.delete(p), label: () => tx('look'), get isOpen() { return !!cur; }, get state() { return cur; }, kinds: () => Object.keys(BIZ).concat(Object.keys(HOUSE), ['wohnwagen', 'siedlung', 'studentenheim', 'seniorenheim']) };
 })();

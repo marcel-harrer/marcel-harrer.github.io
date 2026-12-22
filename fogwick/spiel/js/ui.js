@@ -331,7 +331,8 @@ const thumbs = {};
 function thumb(id) {
   if (thumbs[id]) return thumbs[id];
   let c = null;
-  try { if (typeof GG().thumb === 'function') c = GG().thumb(id); } catch (e) { c = null; }
+  try { const S2 = window.SIM, A = window.ART2; if (S2 && S2.LVA && S2.LVA[id] && A && A.thumb) { const k = S2.artOf(id, 1); if (A.has(k) && k !== id) c = A.thumb(k, 0); } } catch (e) { c = null; }   // Stufen-Grafik (z. B. Bank = savings1)
+  if (!c) try { if (typeof GG().thumb === 'function') c = GG().thumb(id); } catch (e) { c = null; }
   if (!c) try { const A = window.ART2, k = window.ARTID ? ARTID(id) : id; if (A && (A.has(k) || A.roadCode(k) !== undefined)) c = A.thumb(k, 0); } catch (e) { c = null; }
   if (!c) { c = document.createElement('canvas'); c.width = 34; c.height = 24; const g = c.getContext('2d'); g.fillStyle = '#7a6248'; g.beginPath(); g.moveTo(17, 4); g.lineTo(33, 12); g.lineTo(17, 20); g.lineTo(1, 12); g.closePath(); g.fill(); }
   try { return (thumbs[id] = c.toDataURL()); } catch (e) { return ''; }
@@ -416,7 +417,8 @@ window.ui = {
       if (G.ghost && !$('place').hidden) { $('okb').disabled = !G.canGhost() || S.gold < (safe(() => SIM.relocating, 0) ? SIM.moveCost() : (G.BDEF[G.ghost.t].cost || 0)) || safe(() => { const mb = SIM.movingB; return !!mb && mb.x === G.ghost.x && mb.y === G.ghost.y && (mb.r ? 1 : 0) === SIM.rot; }, false); }
     } catch (e) { /* Logik noch nicht fertig geladen */ }
   },
-  toast(s, minor) {
+  toast(s, minor, raw) {
+    if (!raw && window.NEWS && NEWS.toast && NEWS.toast(s, minor)) return;   // NEWS: Meldungs-Bündelung (neuigkeiten.js): Antworten auf eigene Handlungen sofort, sonst höchstens 1 Karte je 8 s, Unwichtiges nur in den Stapel
     const el = document.createElement('div'); el.className = 'toast' + (minor ? ' minor' : ''); el.textContent = s;
     const box = $('toasts'); box.prepend(el); while (box.children.length > 2) box.lastChild.remove();
     { let y = 0; for (const id of ['top', 'goal', 'khud']) { const n = $(id); if (!n || n.hidden) continue; const r = n.getBoundingClientRect(); if (r.height && r.top < innerHeight * 0.4) y = Math.max(y, r.bottom); } document.documentElement.style.setProperty('--ktop', Math.round(y + 6) + 'px'); }   // Meldungen unter Ziel-Zettel und Post-Symbol, nie darüber
@@ -454,7 +456,8 @@ window.ui = {
       if (i < lines.length - 1) { nx.hidden = false; nx.firstChild.textContent = T('k_next'); return; }
       if (d.quest && d.quest.goal) { goal.hidden = false; goal.textContent = '» ' + d.quest.goal; }
       if (d.questDone && d.questDone.gold) { goal.hidden = false; goal.textContent = T('k_reward', { g: fmt(d.questDone.gold) }); }
-      const cs = d.choices && d.choices.length ? d.choices : null;
+      let cs = d.choices && d.choices.length ? d.choices : null;
+      if (cs && d.menu === 'rathaus' && ui.ausbauRH && !cs.some(c => c.id === 'ausbau')) { cs = cs.slice(); cs.splice(Math.min(2, cs.length), 0, { id: 'ausbau', label: T('s_rh_ausbau'), run: () => ui.ausbauRH() }); }   // STUFEN: Rathaus & Haltestelle ausbauen
       if (!cs) { nx.hidden = false; nx.firstChild.textContent = T(lines.length > 1 || d.quest ? 'k_ok' : 'k_close'); return; }
       nx.hidden = true; ch.innerHTML = '';
       cs.forEach((c, k) => { const b = document.createElement('button'); b.textContent = c.label || c.text || ''; b.dataset.id = c.id || ''; if (k === 0 && cs.length > 1) b.className = 'pri'; b.onclick = e => { e.stopPropagation(); if (performance.now() - chT < 400) return; finish(c); }; ch.appendChild(b); }); chT = performance.now();
@@ -804,6 +807,7 @@ try {
       cls = !E.n ? 'n' : E.bad > E.good ? 'r' : E.good ? 'g' : 'n';
       h = '<div class="kaus">' + chipsOf(au.filter(a => a[1] > 0)) + chipsOf(au.filter(a => a[1] < 0)) + '</div>' + E.lines.slice(0, 2).map(o => '<i class="' + (o.v > 0.05 ? 'p' : o.v < -0.05 ? 'm' : '') + '"><span>' + esc(o.txt) + '</span></i>').join('') + '<small>' + esc(E.n ? t('s_lt_homes', { g: E.good, b: E.bad }) : t('s_lt_noHomes')) + '</small>';
     }
+    if (L.kombo) h += L.kombo.have.length ? '<i class="p"><span>' + esc(t('s_kb_ring', { b: L.kombo.have.join(', '), p: L.kombo.pct })) + '</span></i>' : L.kombo.want.length ? '<small>' + esc(t('s_kb_want', { b: L.kombo.want.slice(0, 3).join(', ') })) + '</small>' : '';   // WELLE 1: Kombo-Bonus im Platzier-Ring
     { let mb = $('lmorb'); if (!mb && $('rotb')) { mb = document.createElement('button'); mb.id = 'lmorb'; mb.type = 'button'; mb.className = 'ghost'; $('rotb').after(mb); mb.onclick = e => { e.stopPropagation(); ui.lageMore = !ui.lageMore; sig = ''; ui.lage(); }; } if (mb) mb.textContent = t(more ? 's_lt_less' : 's_lt_more'); }   // „Mehr“ in der Bau-Leiste, nicht auf der Tafel (Tafel fängt keine Tipps ab)
     const ns = cls + h; if (ns !== sig) { sig = ns; el.className = cls; el.innerHTML = h; }
     el.hidden = false; ui.lagePos();
@@ -990,10 +994,10 @@ try {
 (() => {
   const $ = id => document.getElementById(id);
   ui.moveB = b => { const G = window.G; if (!G || !SIM.moveStart(b)) return; ui.close(); const r = b.r ? 1 : 0;
-    G.setGhost(b.t); SIM.setRot(r); if (G.ghost) { G.ghost.x = b.x; G.ghost.y = b.y; } G.ghostTo && G.ghostTo(b.x, b.y); ui.placing(); };
+    { const d = G.BDEF[b.t], po = d.paintObj; if (po) d.paintObj = 0; try { G.setGhost(b.t); } finally { if (po) d.paintObj = po; } } SIM.setRot(r); /* TIPP: Pinsel-Deko (Bäume, Blumen, Felder) zum Verschieben als einzelner Schatten */ if (G.ghost) { G.ghost.x = b.x; G.ghost.y = b.y; } G.ghostTo && G.ghostTo(b.x, b.y); ui.placing(); };
   const boot = () => { const G = window.G; if (!G || !G.place || !ui.placing) return setTimeout(boot, 200);
-    const op = G.place; G.place = function (tp, x, y) { const mb = SIM.movingB; if (mb && mb.t === tp) return SIM.moveTo(x, y); return op.apply(this, arguments); };
-    const pl = ui.placing; ui.placing = function () { pl.apply(this, arguments); if (SIM.relocating && window.G.ghost) { const c = SIM.moveCost(); $('okb').textContent = t('s_mv_ok', { g: c ? c + '\u00a0G' : t('s_mv_free') }); const h = $('placehint'); if (h && h.firstChild) h.firstChild.textContent = ui._bm.bName(G.ghost.t) + ' · ' + t('s_mv_hint'); } }; };
+    const op = G.place; G.place = function (tp, x, y) { const mb = SIM.movingB; if (mb && mb.t === tp) { const ok = SIM.moveTo(x, y); if (ok) setTimeout(() => { if (window.G.ghost && window.G.ghost.t === tp && !SIM.movingB) ui.endPlacing(); }, 0); return ok; } return op.apply(this, arguments); };   // TIPP: nach dem Versetzen Schatten weg (Deko würde sonst weiter „bauen“)
+    const pl = ui.placing; ui.placing = function () { pl.apply(this, arguments); if (SIM.relocating && window.G.ghost) { const c = SIM.moveCost(); $('okb').textContent = t('s_mv_ok', { g: c ? c + '\u00a0G' : t('s_mv_free') }); const h = $('placehint'); if (h && h.firstChild) h.firstChild.textContent = ui._bm.bName(G.ghost.t) + ' · ' + t((d => d && (d.decor || d.land || d.paintObj || d.flat))(G.BDEF[G.ghost.t]) ? 's_mv_hintN' : 's_mv_hint')   /* POLISH: Natur/Deko ohne Bewohner-Text */; } }; };
   boot();
 })();
 
@@ -1011,11 +1015,26 @@ try {
         '<div class="kbk-row"><span>' + esc(t('s_bk_rate')) + '</span><span class="kbk-seg">' + ['niedrig', 'mittel', 'hoch'].map(k => '<button data-br="' + k + '" class="' + (k === r ? 'on' : '') + '">' + esc(t('s_bk_' + k)) + '</button>').join('') + '</span></div><p class="mut sm">' + esc(t('s_bk_rate_d')) + '</p>' +
         '<h3>' + esc(t('s_bk_loan')) + '</h3>' + (L ? '<p>' + esc(t('s_bk_debt', { g: fmt(L.debt) })) + '</p>' + (L.debt > Math.max(1, net + SIM.rateT().kredit) * 4 ? '<p class="warn">' + esc(t('s_bk_warn')) + '</p>' : '') : '<p>' + esc(t('s_bk_none', { g: fmt(lim), z })) + '</p>') +
         '<div class="row">' + [500, 1000, 2500].filter(g => (L ? L.debt : 0) + g * (1 + SIM.BANK_R[r].loan) <= lim * 1.2).map(g => '<button class="ghost" data-loan="' + g + '">' + esc(t('s_bk_take', { g: fmt(g) })) + '</button>').join('') + '</div></div>'; }
+    { const bb = SIM.bankB; if (bb && SIM.bankOn()) { const I = window.G.buildingInfo(bb), up = (I.actions || []).find(a => a.id === 'up'); h = '<p class="mut sm">' + esc(SIM.bn(bb)) + ' · ' + esc(t('s_up_stufe2', { n: bb.lv || 1, m: 4 })) + '</p>' + h + (up ? '<div class="row"><button class="pri" id="kbkup"' + (S.gold < up.cost ? ' disabled' : '') + '>' + esc(up.label) + '</button></div>' : ''); } }   // STUFEN: Bank-Gebäude ausbauen
     ui._sheet('bank', '<h2>' + esc(t('s_bk_title')) + '</h2><div class="body">' + h + '</div>', null, 'kfit kfirma');
+    { const ub = $('kbkup'); if (ub) ub.onclick = () => { const bb = SIM.bankB, up = bb && (window.G.buildingInfo(bb).actions || []).find(a => a.id === 'up'); if (up) up.fn(); ui.bank(); }; }
     for (const b of document.querySelectorAll('#sheet [data-br]')) b.onclick = () => { SIM.setBankRate(b.dataset.br); ui.bank(); };
     for (const b of document.querySelectorAll('#sheet [data-loan]')) b.onclick = () => { if (SIM.takeLoan(+b.dataset.loan)) { ui.toast('+' + fmt(+b.dataset.loan) + '\u00a0G'); ui.update && ui.update(); } ui.bank(); }; };
-  const FI_SUG = { bake: ['Fogwick Fudge Co.', 'Misty Oven', 'Crane & Sons'], milk: ['Foggy Meadow Dairy', 'Valley Cream Co.', 'Crane & Sons'], farm: ['Hollow Acres', 'Misty Fields Co.', 'Crane & Sons'] };
-  ui.firmaDlg = b => { const F = b.firma, L = SIM.FIRMA_LV[F ? F.lv : 0]; if (!L) return;
+  // STUFEN: Rathaus und Bushaltestelle öffnen kein normales Gebäudefenster – Ausbau über das Rathaus-Menü
+  ui.ausbauRH = () => { const S = window.G.S, G2 = window.G;
+    const row = tp => { const b = S.b.find(x => x.t === tp); if (!b) return ''; const I = G2.buildingInfo(b), up = (I.actions || []).find(a => a.id === 'up'), lv = b.lv || 1;
+      return '<div class="kbk-row"><span>' + esc(SIM.bn(b)) + ' · ' + esc(t('s_up_stufe2', { n: lv, m: 4 })) + '</span></div>' + (up ? '<div class="row"><button class="pri" data-up="' + tp + '"' + (S.gold < up.cost || b.closed ? ' disabled' : '') + '>' + esc(up.label) + '</button></div>' : '<p class="mut sm">' + esc(t('s_up_max', { b: SIM.bn(b) })) + '</p>'); };
+    ui._sheet('ausbau', '<h2>' + esc(t('s_rh_ausbauT')) + '</h2><div class="body"><div class="kbk">' + row('rathaus') + row('bushalt') + '</div></div>', null, 'kfit kfirma');
+    for (const bt of document.querySelectorAll('#sheet [data-up]')) bt.onclick = () => { const b = S.b.find(x => x.t === bt.dataset.up), up = b && (G2.buildingInfo(b).actions || []).find(a => a.id === 'up'); if (up) { up.fn(); ui.update && ui.update(); } ui.ausbauRH(); }; };
+  const FI_SUG = { bake: ['Fogwick Fudge Co.', 'Misty Oven', 'Crane & Sons'], milk: ['Foggy Meadow Dairy', 'Valley Cream Co.', 'Crane & Sons'], farm: ['Hollow Acres', 'Misty Fields Co.', 'Crane & Sons'],
+    kiosk: ['Corner Nook', 'Pennywise Kiosk', 'Fog & Papers'], store: ['Valley Provisions', 'Fogwick Mercantile', 'Lantern Lane Goods'], butch: ['Hollow Hill Meats', 'Crane Cuts', 'Valley Smokehouse'], diy: ['Handy Hollow', 'Fogwick Toolworks', 'Green Thumb Depot'],
+    furn: ['Hearth & Home', 'Valley Oak Furnishings', 'Cosy Corner Co.'], video: ['Reel Rewind', 'Midnight Movies', 'Fogwick Video Vault'], snack: ['Sizzle Shack', 'Fogwick Fry Hut', 'Bun & Run'], cafe: ['Misty Mug', 'Lantern Café Co.', 'Steam & Scones'],
+    inn: ['The Foggy Lantern', 'Crane & Crown', 'Old Mill Tavern'], ice: ['Scoop Hollow', 'Frosty Valley', 'Sprinkle Lane'], cine: ['Starlight Pictures', 'Fogwick Picture House', 'Silver Mist Cinema'], disco: ['Neon Nights', 'Mirrorball Club', 'Fog Machine'],
+    bowl: ['Strike Valley', 'Ten Pin Hollow', 'Lucky Lanes'], rink: ['Roller Haze', 'Glide & Groove', 'Wheelie Valley'], arcade: ['Pixel Palace', 'Fun Palace', 'High Score Hollow'], golf: ['Putt Hollow', 'Lucky Hole', 'Mini Mist Golf'],
+    gas: ['Valley Fuel', 'Fogline Gas', 'Crane Petrol'], laundry: ['Suds & Spin', 'Bubble Hollow', 'Fresh Fold'], cars: ['Valley Motors', 'Fogwick Autos', 'Crane Car Co.'], garage: ['Wrench & Sons', 'Fix-It Valley', 'Gearbox Garage'],
+    taxi: ['Yellow Hollow Cabs', 'Fogwick Taxi Co.', 'Night Owl Cabs'], cargo: ['Valley Freight', 'Fogwick Haulage', 'Crane Logistics'], mill: ['Grindstone Mill', 'Valley Flour Co.', 'Old Wheel Mills'], tractor: ['Furrow & Field', 'Valley Tractors', 'Hollow Harvest Machines'],
+    wood: ['Oak & Chisel', 'Valley Woodworks', 'Crane Joinery'], stone: ['Greystone Quarry', 'Valley Brick Co.', 'Hollow Rock Works'], build: ['Crane Construction', 'Valley Builders', 'Brick & Beam'], saw: ['Timber Hollow', 'Valley Sawmill Co.', 'Fogwick Lumber'] };
+  ui.firmaDlg = b => { const F = b.firma, L = SIM.firmaL(b, F ? F.lv : 0); if (!L) return;
     if (F) { SIM.firmaUp(b); ui.binfo(b); return; }
     ui._sheet('firma', '<h2>' + esc(t('s_fi_dlg')) + '</h2><div class="body"><input id="kfin" maxlength="28" value="' + esc(t('s_fi_name_' + SIM.FIRMA[b.t].kind)) + '">' + '<div class="kfi-sug">' + (FI_SUG[SIM.FIRMA[b.t].kind] || []).map(n => '<button class="ghost" data-fn="' + esc(n) + '">' + esc(n) + '</button>').join('') + '</div><p class="mut sm">' + esc(t('s_fi_dlg2')) + '</p><div class="row"><button class="ghost" id="kfix">' + esc(t('s_rd_cancel')) + '</button><button class="pri" id="kfiok" data-cost="' + L.cost + '">' + esc(t('s_fi_ok')) + ' · ' + fmt(L.cost) + '\u00a0G</button></div></div>', null, 'kfit kfirma');
     for (const sb of document.querySelectorAll('#sheet [data-fn]')) sb.onclick = () => { $('kfin').value = sb.dataset.fn; };
@@ -1043,4 +1062,98 @@ try {
   addEventListener('pointerup', e => { const s = d; d = null; if (!s || !G.ghost || e.target.id !== 'game') return; if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > 8 || performance.now() - s.t > 450) return;
     setTimeout(() => { const g = G.ghost; if (!g || g.x !== s.gx || g.y !== s.gy) return; const P = SIM.PD(g.t), [X, Y] = tileAt(e.clientX, e.clientY), c = SIM.clampGhost(g.t, Math.floor(X - P.w / 2 + 0.5), Math.floor(Y - P.h / 2 + 0.5));
       if (c[0] !== g.x || c[1] !== g.y) { g.x = c[0]; g.y = c[1]; try { SIM.sfx('snap'); } catch (er) { /* egal */ } ui.placing && ui.placing(); } }, 0); }, true);
+})();
+
+// ---------- TIPP (r32s): Auswahl-Fensterchen bei mehreren Treffern · Natur/Straße antippen · Halten zum Verschieben ----------
+(() => {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const st = document.createElement('style');
+  st.textContent = '#tippwahl{position:fixed;z-index:95;min-width:190px;max-width:min(300px,92vw);padding:6px;background:linear-gradient(#fff6da,#f1dcab);border:3px solid #8a5228;border-radius:12px;box-shadow:0 0 0 2px #5a3414,0 6px 14px rgba(40,20,0,.45);font-size:15px;color:#4a2a12}' +
+    '#tippwahl .tw-h{font-size:13px;color:#7a4a10;margin:0 4px 4px}#tippwahl .tw-p{margin:0 4px 6px;font-size:13px;line-height:1.25;white-space:normal}#tippwahl button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:2px 0;padding:3px 8px;background:#fbecc8;border:2px solid #c9a46a;border-radius:9px;color:#4a2a12;font:inherit;text-align:left;box-shadow:none}' +
+    '#tippwahl button:active{background:#fff2c8;border-color:#8a5228}#tippwahl img,#tippwahl canvas{width:34px;height:34px;flex:none;object-fit:contain;image-rendering:pixelated;background:#6a9a55;border:2px solid #4a2a12;border-radius:6px}#tippwahl span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tippwahl i{font-style:normal;font-size:12px;opacity:.7;display:block}#sheet.kdeko .body>p:first-child{padding-right:64px}' +
+    /* POLISH */ '#klage{max-width:min(230px,calc(100vw - 12px))!important}#klage i{white-space:normal!important}#klage i span{min-width:0;overflow-wrap:break-word}#klage i u{white-space:nowrap}' +
+    '#kfell{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;width:min(440px,calc(100vw - 16px));box-sizing:border-box;padding:8px 10px;background:linear-gradient(#fff6da,#f1dcab);border:3px solid #8a5228;border-radius:12px;box-shadow:0 0 0 2px #5a3414,0 6px 14px rgba(40,20,0,.45);color:#4a2a12}#kfell[hidden]{display:none}#kfell .kf-t{flex:1;min-width:0;font-size:14px;line-height:1.2}#kfell .kf-t b{display:block;font-size:16px;font-weight:400;color:#7a4a10}#kfell button{flex:none;min-height:44px;min-width:92px}' +
+    '.kholz{position:fixed;z-index:61;pointer-events:none;transform:translate(-50%,-100%);font-size:17px;color:#ffe27a;text-shadow:0 0 2px #3a1c06,1px 1px 0 #3a1c06,-1px -1px 0 #3a1c06,1px -1px 0 #3a1c06,-1px 1px 0 #3a1c06;transition:transform 1.1s ease-out,opacity 1.1s ease-in;white-space:nowrap}.kholz.go{transform:translate(-50%,-190%);opacity:0}body.kfellon #dock,body.kfellon #klern{visibility:hidden}';
+  document.head.appendChild(st);
+  const S = () => window.G.S;
+  const pName = p => { try { return p.kind === 'ghost' ? 'Wilma' : PEOPLE.name(p); } catch (e) { return p.first || '?'; } };
+  const bLabel = b => SIM.bn(b) + (b.firma && b.firma.name ? ' \u201e' + b.firma.name + '\u201c' : '');
+  const icon = h => { try {
+    if (h.k === 'p') { const p = h.ref; return portrait(p.kind === 'ghost' ? null : (window.PEOPLE && PEOPLE.lookNow ? PEOPLE.lookNow(p) : p.look), 'nett', p.kind === 'ghost', p); }
+    const im = document.createElement('img'); im.alt = ''; im.src = thumb(h.k === 'b' ? h.ref.t : h.k === 'r' ? 'road_street' : (SIM.OBJB[h.ref.kind] || h.ref.kind)); return im; } catch (e) { return document.createElement('span'); } };
+  const label = h => h.k === 'p' ? pName(h.ref) : h.k === 'b' ? bLabel(h.ref) : h.k === 'r' ? t('s_tp_strasse') : t('s_ob_' + h.ref.kind);
+  const sub = h => h.k === 'p' ? t('s_tp_person') : h.k === 'b' ? (window.G.BDEF[h.ref.t].decor ? t('s_tp_deko') : t('s_tp_haus')) : h.k === 'r' ? t('s_tp_weg2') : t('s_tp_natur');
+  let box = null, last = null;
+  const close = () => { if (box) { box.remove(); box = null; } };
+  addEventListener('pointerdown', e => { if (box && box.contains(e.target) && !(e.target.closest && e.target.closest('button'))) { close(); e.stopPropagation(); e.preventDefault(); return; }   // Tipp auf den Rand/Text schließt
+    if (box && !box.contains(e.target)) { const pass = box.dataset.pass; close(); if (!pass) { e.stopPropagation(); e.preventDefault(); } } }, true);   // Straßen-Hinweis: Tipp daneben geht durch   // Tipp daneben schließt nur
+  addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  const hint = () => { const s = S(); if (!s || s.flags.holdTip) return; s.flags.holdTip = 1; setTimeout(() => ui.toast && ui.toast(t('s_tp_hold')), 700); };   // Lern-Hinweis einmalig
+  function objWin(o, cx, cy) {   // kleines Fensterchen am Tipp-Punkt: Verschieben (gratis) / Fällen / Mehrere fällen – POLISH: auch für gepflanzte/verschobene Bäume (o = Gebäude-Eintrag)
+    close(); const isB = !!o.t, k = isB ? o.t : o.kind, mv = isB || !!SIM.OBJB[o.kind]; box = document.createElement('div'); box.id = 'tippwahl';
+    const dk = 's_ob_d_' + k, ds = t(dk); box.innerHTML = '<div class="tw-h">' + esc(t('s_ob_' + k)) + '</div>' + (ds && ds !== dk ? '<p class="tw-p">' + esc(ds) + '</p>' : '');
+    const mk = (id, txt, fn) => { const bt = document.createElement('button'); bt.id = id; bt.appendChild(icon(isB ? { k: 'b', ref: o } : { k: 'o', ref: o })); const sp = document.createElement('span'); sp.textContent = txt; bt.appendChild(sp); bt.onclick = ev => { ev.stopPropagation(); close(); fn(); }; box.appendChild(bt); };
+    if (mv) mk('kobmv', t('s_tp_move'), () => { const b = isB ? o : SIM.objToB(o); if (b) ui.moveB(b); });
+    const w = SIM.WOOD ? SIM.WOOD[k] || 0 : 0; mk('kobx', t(k === 'rock' ? 's_tp_weg' : 's_tp_fell') + (w && (!isB || o.nat) ? ' (+' + w + '\u00a0G)' : ''), () => fellO(o, cx, cy));
+    if (k !== 'rock') mk('kobm', t('s_tp_many'), () => { many.start(); const r = fellO(o, cx, cy); many.add(r); });
+    document.body.appendChild(box); placeBox(cx, cy); }
+  // POLISH: Fällen mit Holzgeld-Anzeige (+G steigt über dem Baum auf)
+  function holz(g, x, y) { if (!(g > 0)) return; try { const G = window.G, p = G.clientOf ? G.clientOf(x * 16 + 8, y * 16 + 8, 22) : [innerWidth / 2, innerHeight / 2]; const d = document.createElement('div'); d.className = 'kholz'; d.textContent = '+' + g + '\u00a0G'; d.style.left = Math.round(p[0]) + 'px'; d.style.top = Math.round(p[1]) + 'px'; document.body.appendChild(d); requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('go'))); setTimeout(() => d.remove(), 1300); } catch (e) { /* egal */ } }
+  function fellO(o, cx, cy) { const x = o.x, y = o.y, r = o.t ? SIM.fellB(o) : SIM.fell(o); if (r) { holz(typeof r === 'number' ? r : 0, x, y); ui.update && ui.update(); } return r; }
+  // POLISH: „Mehrere fällen“ – Fäll-Modus wie Straßen-Abriss: Baum antippen oder mit dem Finger über Bäume ziehen; auf Wiese ziehen verschiebt die Karte; „Fertig“ beendet
+  const many = (() => { let on = false, g = null, n = 0, gold = 0, bar = null;
+    const trees = () => { const S0 = S(), L = []; for (const o of SIM.objs || []) if (o.kind !== 'rock' && !o.bs && SIM.objOk(o)) L.push(o); for (const b of S0.b) if (SIM.NATB && SIM.NATB[b.t] && b.t !== 'rock') L.push(b); return L; };
+    const hitTree = (cx, cy) => { const G = window.G; if (!G.clientOf) return null; const a = G.clientOf(0, 0, 0), c = G.clientOf(16, 0, 0), k = Math.max(8, Math.hypot(c[0] - a[0], c[1] - a[1]));
+      let best = null, bd = 1e9; for (const o of trees()) { const p = G.clientOf(o.x * 16 + 8, o.y * 16 + 8, 0), dx = cx - p[0], dy = cy - p[1]; if (Math.abs(dx) > k * 0.8 || dy > k * 0.45 || dy < -k * 2.4) continue; const d = dx * dx + (dy + k * 0.9) ** 2; if (d < bd) { bd = d; best = o; } } return best; };
+    const upd = () => { if (!bar) return; bar.querySelector('.kf-t').innerHTML = '<b>' + esc(t('s_tp_many')) + '</b>' + esc(n ? t('s_tp_manyN', { n, g: gold }) : t('s_tp_manyH')); };
+    const cut = (cx, cy) => { const o = hitTree(cx, cy); if (!o) return false; const r = fellO(o, cx, cy); if (r) { n++; if (typeof r === 'number') gold += r; upd(); } return !!r; };
+    function start() { if (on) return; const G = window.G; if (G.ghost || G.tool) return; on = true; n = 0; gold = 0; ui.close && ui.close();
+      if (!bar) { bar = document.createElement('div'); bar.id = 'kfell'; bar.innerHTML = '<div class="kf-t"></div><button class="pri" id="kfellok" type="button"></button>'; document.body.appendChild(bar); bar.querySelector('button').onclick = e => { e.stopPropagation(); stop(); }; }
+      bar.querySelector('button').textContent = t('s_tp_fertig'); bar.hidden = false; document.body.classList.add('kfellon'); upd(); }
+    function stop() { on = false; g = null; if (bar) bar.hidden = true; document.body.classList.remove('kfellon'); }
+    const own = e => on && e.target && e.target.id === 'game';
+    addEventListener('pointerdown', e => { if (!own(e)) return; e.stopPropagation(); e.preventDefault(); if (g) return; g = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, mode: cut(e.clientX, e.clientY) ? 'cut' : 'wait' }; }, true);
+    addEventListener('pointermove', e => { if (!on || !g || e.pointerId !== g.id) return; e.stopPropagation(); const dx = e.clientX - g.x, dy = e.clientY - g.y; g.x = e.clientX; g.y = e.clientY;
+      if (g.mode === 'wait' && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 10) { g.mode = cut(e.clientX, e.clientY) ? 'cut' : 'pan'; }
+      if (g.mode === 'cut') { cut(e.clientX, e.clientY); return; }
+      if (g.mode === 'pan') { const v = window.G.view, r = document.getElementById('game').getBoundingClientRect(); v.cam.x -= dx * v.VW / r.width; v.cam.y -= dy * v.VH / r.height; } }, true);
+    const up = e => { if (!on || !g || e.pointerId !== g.id) return; e.stopPropagation(); g = null; }; addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
+    setInterval(() => { if (on && (window.G.ghost || window.G.tool || document.getElementById('kdlg') || (window.REGIE && REGIE.busy))) stop(); }, 400);
+    return { start, stop, get on() { return on; }, cut, add(r) { if (!r || !on) return; n++; if (typeof r === 'number') gold += r; upd(); } }; })();
+  function roadWin(h, cx, cy) {   // kleines Fensterchen am Tipp-Punkt (hält das Spiel nicht an, Tipp daneben schließt)
+    close(); box = document.createElement('div'); box.id = 'tippwahl'; box.dataset.pass = '1'; box.innerHTML = '<div class="tw-h">' + esc(t('s_tp_strasse')) + '</div><p class="tw-p">' + esc(t('s_tp_road_d')) + '</p>';
+    const bt = document.createElement('button'); bt.id = 'krdab'; bt.appendChild(icon(h)); const sp = document.createElement('span'); sp.textContent = t('s_tp_road_go'); bt.appendChild(sp);
+    bt.onclick = ev => { ev.stopPropagation(); close(); ui.close && ui.close(); ui._bm.pickTool('road_remove'); }; box.appendChild(bt); document.body.appendChild(box); placeBox(cx, cy); }
+  function chooser(hits, cx, cy, open) { close(); box = document.createElement('div'); box.id = 'tippwahl';
+    box.innerHTML = '<div class="tw-h">' + esc(t('s_tp_wahl')) + '</div>';
+    for (const h of hits) { const bt = document.createElement('button'); bt.appendChild(icon(h)); const sp = document.createElement('span'); sp.innerHTML = esc(label(h)) + '<i>' + esc(sub(h)) + '</i>'; bt.appendChild(sp);
+      bt.onclick = ev => { ev.stopPropagation(); close(); if (h.k === 'o' || natB(h)) objWin(h.ref, cx, cy); else if (h.k === 'r') roadWin(h, cx, cy); else open(h); }; box.appendChild(bt); }
+    document.body.appendChild(box); placeBox(cx, cy); }
+  const natB = h => h && h.k === 'b' && SIM.NATB && !!SIM.NATB[h.ref.t];   // POLISH: gepflanzte/verschobene Bäume
+  let held = null, pd = [innerWidth / 2, innerHeight / 2]; addEventListener('pointerdown', e => { pd = [e.clientX, e.clientY]; }, true);   // POLISH: Halten ohne Ziehen
+  function placeBox(cx, cy) {
+    { const bx = box, t0 = performance.now(); bx.addEventListener('click', e => { if (performance.now() - t0 < 450) { e.stopPropagation(); e.preventDefault(); } }, true); }   // POLISH: der Klick vom Antippen selbst (Fenster liegt unter dem Finger) löst keinen Knopf aus – sonst verschob ein Tipp auf den Baum ihn sofort
+    const r = box.getBoundingClientRect(), W = innerWidth, H = innerHeight, m = 8;   // nie aus dem Bild: neben den Finger, an die Ränder gedrückt
+    let x = cx + 16, y = cy - r.height / 2; if (x + r.width > W - m) x = cx - 16 - r.width; x = Math.max(m, Math.min(W - m - r.width, x)); y = Math.max(Math.min(104, H - m - r.height), Math.min(H - m - r.height, y)); y = Math.max(m, y); if (x < cx + 12 && x + r.width > cx - 12) { const top = Math.min(104, H - m - r.height), up = cy - 44 - r.height, dn = cy + 28; const hud = [...document.querySelectorAll('button, #goal, #top')].filter(e => !box.contains(e) && e.offsetParent !== null).map(e => e.getBoundingClientRect()).filter(q => q.width > 4), hit = yy => hud.filter(q => !(x + r.width <= q.left || x >= q.right || yy + r.height <= q.top || yy >= q.bottom)).length; const c = [up >= top ? up : null, dn + r.height <= H - m ? dn : null].filter(v => v !== null); if (c.length) y = c.sort((a, b) => hit(a) - hit(b))[0]; }   // POLISH: passt es nicht daneben, über/unter den Finger statt auf ihn (Baum bleibt sichtbar)   // unter der Kopfleiste/Hinweisen
+    box.style.left = Math.round(x) + 'px'; box.style.top = Math.round(y) + 'px'; }
+  window.TIPP = {
+    tap(hits, cx, cy, open) { try { close(); hits = (hits || []).filter(h => h.k !== 'o' || SIM.objOk(h.ref)); if (hits.length > 1) hits = hits.filter(h => h.k !== 'r'); if (!hits.length) return false;
+      if (hits.some(h => h.k === 'b' || h.k === 'o')) hint();
+      if (hits.length > 1 && hits.every(h => h.k === 'o' || natB(h))) { objWin(hits[0].ref, cx, cy); return true; }   // POLISH: dichter Wald – nur Bäume getroffen: gleich das Baum-Fenster des vordersten, keine Auswahl-Liste
+      if (hits.length === 1) { const h = hits[0]; if (h.k === 'o' || natB(h)) { objWin(h.ref, cx, cy); return true; } if (h.k === 'r') { roadWin(h, cx, cy); return true; } return false; }
+      last = { hits, open, cx, cy }; chooser(hits, cx, cy, open); return true; } catch (e) { console.warn(e); close(); return false; } },
+    hold(hits) { try { const G = window.G; if (G.ghost || G.tool || document.getElementById('kdlg')) return false;
+      const h = (hits || []).find(x => x.k === 'b' ? !G.BDEF[x.ref.t].paint && !G.BDEF[x.ref.t].hidden : x.k === 'o' && SIM.objOk(x.ref) && SIM.OBJB[x.ref.kind]); if (!h) return false;
+      close(); ui.close && ui.close(); const b = h.k === 'o' ? SIM.objToB(h.ref) : h.ref; if (!b) return false; ui.moveB(b); if (!G.ghost) { if (h.k === 'o') SIM.bToObj(b, h.ref); return false; }
+      held = { b, o: h.k === 'o' ? h.ref : null, nat: h.k === 'o' || natB(h), x: G.ghost.x, y: G.ghost.y, r: SIM.rot, cx: pd[0], cy: pd[1] };   // POLISH
+      S().flags.holdTip = 1; try { navigator.vibrate && navigator.vibrate(15); } catch (e) { /* egal */ } return true; } catch (e) { console.warn(e); return false; } },
+    drop() { const G = window.G; let ok = false; const hd = held; held = null;
+      if (hd && G.ghost && G.ghost.x === hd.x && G.ghost.y === hd.y && SIM.rot === hd.r) {   // POLISH: gehalten ohne Ziehen → nichts verschieben (kostet nichts), bei Natur das Baum-Fenster
+        try { ui.endPlacing(); } catch (e) { /* egal */ } try { SIM.relocEnd(); } catch (e) { /* egal */ } if (hd.o) SIM.bToObj(hd.b, hd.o); ui.update && ui.update();
+        if (hd.nat) objWin(hd.o && SIM.objOk(hd.o) ? hd.o : hd.b, hd.cx, hd.cy); else if (ui.binfo && G.S.b.includes(hd.b)) ui.binfo(hd.b); return false; }
+      try { if (G.ghost && G.canGhost() && S().gold >= SIM.moveCost()) ok = !!G.confirmGhost(); } catch (e) { ok = false; }
+      try { ui.endPlacing(); } catch (e) { /* egal */ } try { SIM.relocEnd(); } catch (e) { /* egal */ } if (!ok) ui.toast && ui.toast(t('s_tp_back')); ui.update && ui.update(); return ok; },
+    get open() { return !!box; }, close, fellO, many,   // POLISH
+    pick(k, t) { const L = last; if (!box || !L) return false; const h = L.hits.find(x => x.k === k && (!t || (x.ref && x.ref.t === t))); if (!h) return false; close(); if (h.k === 'o') objWin(h.ref, L.cx, L.cy); else if (h.k === 'r') roadWin(h, L.cx, L.cy); else L.open(h); return true; },   // für Test-Bots
+  };
 })();

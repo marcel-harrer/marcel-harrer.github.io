@@ -37,14 +37,15 @@ el.style.touchAction = 'pan-y'; el.addEventListener('click', e => { const b = e.
 // Platz suchen: unten links über der Leiste oder oben links unter dem Aufgaben-Zettel – nie über Fenstern, Tafeln, Meldungen
 const rects = () => { const o = []; { const g = G(); if (g && g.ghost && window.ui && ui.ghostRect) o.push(ui.ghostRect); } for (const s of ['#sheet', '#kdlg', '#klage', '#sfb-panel', '#place', '#tbar', '#dock', '#goal', '#top', '#toasts > *', '#banner > *', '#kwhy', '#zoom', '#bounty', '.ksnd, #tapsnd']) for (const n of document.querySelectorAll(s)) { if (n.hidden || n.offsetParent === null && getComputedStyle(n).position !== 'fixed') continue; const r = n.getBoundingClientRect(); if (r.width > 2 && r.height > 2) o.push(r); } return o; };
 function place() {
-  if (el.hidden && !cur) return; const bad = document.body.classList.contains('kregie') || !!$('kdlg') || ($('sheet') && !$('sheet').hidden); if (bad || hideUntil > performance.now()) { el.style.visibility = 'hidden'; return; }
+  if (el.hidden && !cur) return; const bad = acting() /* POLISH: während Bau-/Verschieben-Leiste nur versteckt, danach wieder da */ || document.body.classList.contains('kregie') || !!$('kdlg') || ($('sheet') && !$('sheet').hidden); if (bad || hideUntil > performance.now()) { el.style.visibility = 'hidden'; return; }
   el.style.visibility = 'hidden'; el.hidden = false; const h = el.offsetHeight, w = el.offsetWidth, R = rects(), H = innerHeight;
   const gb = R.filter(r => r.bottom > H * 0.55).reduce((m, r) => Math.min(m, r.top), H), gt = ($('goal') && !$('goal').hidden ? $('goal').getBoundingClientRect().bottom : 70);
   const cand = [[8, gb - h - 8], [8, gt + 8], [innerWidth - w - 8, gt + 8]];
   for (const [x, y] of cand) { if (y < 0 || y + h > H) continue; const hit = R.some(r => !(x + w < r.left || x > r.right || y + h < r.top || y > r.bottom)); if (!hit) { el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.visibility = ''; return; } }
   el.style.visibility = 'hidden';
 }
-function next() { if (off || cur) return; if (window.STORY && STORY.scene) { clearTimeout(next.t); next.t = setTimeout(next, 1000); return; }   // K2: nie während Story-Szene, Kamerafahrt, Lantern Night { const g = G(); if (g && (g.ghost || g.tool)) { clearTimeout(next.t); next.t = setTimeout(next, 800); return; } }   // nie mitten im Platzieren
+function next() { if (off || cur) return; if (acting()) { clearTimeout(next.t); next.t = setTimeout(next, 800); return; }   // POLISH: nie während Bauen/Verschieben (der Haken stand vorher im Kommentar)
+  if (window.STORY && STORY.scene) { clearTimeout(next.t); next.t = setTimeout(next, 1000); return; }   // K2: nie während Story-Szene, Kamerafahrt, Lantern Night { const g = G(); if (g && (g.ghost || g.tool)) { clearTimeout(next.t); next.t = setTimeout(next, 800); return; } }   // nie mitten im Platzieren
   const s = st(); while (s.q.length) { const id = s.q.shift(); if (!s.done[id] && !(s.later && s.later[id])) { cur = id; more = false; s.seen[id] = 1; shownAt = performance.now(); ctxAct = acting(); render(); return; } } }
 const LERN = window.LERN = {
   see(id) { if (!G() || !G().S || !IDS.includes(id)) return; const s = st(); if (s.done[id] || s.seen[id] || s.q.includes(id) || cur === id) return; s.q.push(id); next(); },
@@ -61,7 +62,7 @@ setInterval(() => {
   const g = G(); if (!g || !g.S || !window.SIM) return; const S = g.S;
   if (S !== lastS) { lastS = S; cur = null; el.hidden = true; roads = roadCount(); fo = S.stat.fileOpen || 0; next(); }
   const F = S.flags; if (F.arrival) return;
-  if (cur && okT < performance.now()) { if (ctxAct && !acting()) dismiss(); else if (!ctxAct && acting()) ctxAct = true; }   // bleibt, bis gelesen (× / „Verstanden“ / Wegwischen) – nur beim Ende des Platzierens weg
+  /* POLISH: Karte bleibt, bis gelesen – während Bauen/Verschieben nur versteckt (place) */   // bleibt, bis gelesen (× / „Verstanden“ / Wegwischen) – nur beim Ende des Platzierens weg
   try {
     const gh = g.ghost; if (gh && g.BDEF[gh.t] && !g.BDEF[gh.t].paint) { LERN.see('bauen'); if (g.BDEF[gh.t].cover) LERN.see('dienst'); }
     if (g.tool && /^road_/.test(g.tool)) LERN.see('strasse');

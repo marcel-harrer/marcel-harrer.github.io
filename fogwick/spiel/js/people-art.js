@@ -398,7 +398,10 @@ function build(N, pose, f, hi, mood) {
   return scaled(scaled(PB, BK).concat(P), B.sc);
 }
 // ---------- Figur erzeugen (zwischengespeichert, Bilder entstehen erst bei Bedarf) ----------
-const BOXS = { w: 26, h: 29, ox: 13, oy: 24, scale: 0.83 }, figs = {};   // 17 % kleiner: passt zum Maßstab der Häuser
+// Größe der Figuren in der Welt (HD-Phase 1, B): FIG0 = alte Grundgröße (Bezug für hires() und die Requisiten in aktivitaet-art.js),
+// FSC = neue Größe. Erwachsene waren ~19 Bildpunkte hoch (2× Haustür, 9,4 hoch); Phase 1 ~12 (63 %), jetzt ~11 (FSC 0,45 = 54 %, ~1,15× Tür; Kind 9, Jugendliche 10).
+const FIG0 = { w: 26, h: 29, ox: 13, oy: 24, scale: 0.83 }, FSC = 0.45, FK = FSC / FIG0.scale;
+const BOXS = { w: 2 * Math.round(FIG0.ox * FK), h: Math.ceil(FIG0.oy * FK) + Math.ceil((FIG0.h - FIG0.oy) * FK) + 1, ox: Math.round(FIG0.ox * FK), oy: Math.ceil(FIG0.oy * FK), scale: FSC }, figs = {};
 function make(look) {
   const key = keyOf(look); if (figs[key]) return figs[key];
   const N = norm(look), sp = {};
@@ -520,6 +523,8 @@ window.BUBBLES = new Proxy({}, { get: (t, k) => typeof k === 'string' ? bubble(k
 window.PEOPLEART = {
   make, portrait, icon, shade, random, hairFits: fits, hairsFor, fixLook, HAIRFIT, preset: id => PRESET[id] ? JSON.parse(JSON.stringify(PRESET[id])) : null, presets: Object.keys(PRESET), bubble, bubbles: Object.keys(BI), moods: MOODS.slice(), NIGHT,
   get(look, frame, dir, anim) { return make(look).get(anim || 'walk', dir, frame); },
+  hires(look, anim, dir, frame, K, hi) { K = K || 2; anim = anim === 'idle' || anim === 'talk' ? anim : 'walk'; return render(build(norm(look), anim, anim === 'walk' ? ((frame | 0) % 4 + 4) % 4 : 0, !!hi), YAW[(dir | 0) & 3], { w: Math.ceil(FIG0.w * K) + 1, h: Math.ceil(FIG0.h * K) + 1, ox: Math.round(FIG0.ox * K), oy: Math.round(FIG0.oy * K), scale: FIG0.scale * K }); },   // NAH: Figur K× so fein – K bezieht sich weiter auf die ALTE Grundgröße (0,83), damit js/nahdetail.js unverändert bleibt. Gleich groß wie die Welt-Figur, nur feiner: K = 2 * PEOPLEART.FIG
+  FIG: FK, figScale: FSC, headZ: Math.round(18 * FK),   // FIG = Größe gegenüber früher (Requisiten, feine Figuren), headZ = Höhe für Sprechblasen über den Füßen
   parts: { body: Object.keys(BODY), skin: Object.keys(SKIN), hair: HAIRS.slice(), hairColor: Object.keys(HAIRCOL), face: FACES.slice(), faceDetail: DETAILS.slice(), top: Object.keys(TOPS), bottom: BOTTOMS.slice(), shoes: SHOES.slice(), jacket: JACKETS.slice(), head: HEADS.slice(), glasses: GLASSES.slice(), sunglasses: SUNGL.slice(), accessory: ACCS.slice(), color: Object.keys(COL) },
   colors: COL, hairColors: HAIRCOL, skins: SKIN,
 };

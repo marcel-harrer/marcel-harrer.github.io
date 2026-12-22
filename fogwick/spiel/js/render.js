@@ -59,7 +59,7 @@ function litPoll(real) {
   for (const b of S.b) { if (!b.id) continue; const v = litOf(b), o = LITS.get(b.id); if (o === v) continue; LITS.set(b.id, v); if (o !== undefined || !v) simCh.push(b); }
 }
 function mkInst(spr, tx, ty, ref, isB) {
-  const bx = OX + (tx - ty) * 16 - spr.ax, by = OY + (tx + ty) * 8 - spr.ay;
+  const bx = Math.round(OX + (tx - ty) * 16 - spr.ax), by = Math.round(OY + (tx + ty) * 8 - spr.ay);   // STUFEN: ganze Pixel (Stufe-2-Grafiken haben ay = x,5 → sonst unsichtbar)
   return { spr, tx, ty, bx, by, ref, isB, base: (tx + ty) * 16 };
 }
 function buildInst() {
@@ -94,6 +94,7 @@ let bakeVer = 0; const WS = { sig: '', ver: 1, r: null }, FC = { k: '', n: 0 }; 
 function bakeRegion(x0, y0, x1, y1, ground, sr) { bakeVer++;
   x0 = Math.max(1, Math.floor(x0)); y0 = Math.max(1, Math.floor(y0)); x1 = Math.min(W - 2, Math.ceil(x1)); y1 = Math.min(H - 2, Math.ceil(y1));
   if (x1 < x0 || y1 < y0) return;
+  if (window.NAH) NAH.dirty(x0, y0, x1, y1, ground);   // NAH: feine Ansicht dort neu aufbauen
   if (WS.v) for (let y = y0; y <= y1; y++) WS.v.fill(0, y * W + x0, y * W + x1 + 1);
   let _b = performance.now(); const BT = k => { const n = performance.now(); BPROF[k] = Math.round(n - _b); _b = n; };
   // 1) Boden (neu berechnen oder aus dem Zwischenspeicher)
@@ -279,7 +280,7 @@ function flushDirty() {
 function tileBox(x0, y0, x1, y1) { const xs = [], ys = []; for (const [x, y] of [[x0, y0], [x1 + 1, y0], [x0, y1 + 1], [x1 + 1, y1 + 1]]) { xs.push(OX + (x - y) * 16); ys.push(OY + (x + y) * 8); } return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
 
 // ---------- Kamera, Canvas ----------
-const cvs = document.getElementById('game'), ctx = cvs.getContext('2d');
+const cvs = document.getElementById('game'); let ctx = cvs.getContext('2d');   // NAH: let – die Anzeigen (overlays) werden für die Nah-Ebene ein zweites Mal auf deren Leinwand gezeichnet
 let VW = 320, VH = 180, SCALE = 3, img, buf, buf32, VXT, FROW, fR, fG, fB, NOF, bloomCv, bloomX, bloomImg, fogD, fw = 0, fh = 0, smk;
 const cam = { x: 0, y: 0 };
 // Bildpuffer mit Vorrat: Zoomen ändert nur die Ansicht (subarray) statt jedes Mal neue Großpuffer anzulegen – sonst sammelt sich Speicher-Müll an und die Müllabfuhr hält das Bild an (Ruckler beim Zoomen)
@@ -296,11 +297,12 @@ function viewBufs() {
 }
 // Stufenloser Zoom: SCALE ist eine Kommazahl. Die Kamera wird auf ganze Bildpunkte des Spielbilds gerundet (kein Zittern);
 // in Ruhe rastet der Zoom sanft auf ein Vielfaches von 1/Gerätepixel ein, damit alle Pixel gleich groß und scharf sind.
-let zf = 0, zMin = 1, zFar = 0.3, OVR = false, zSettleT = 0; const ZMAX = 6;
+let zf = 0, zMin = 1, zFar = 0.3, OVR = false, zSettleT = 0; let ZMAX = 12, NAHQ = null;   // NAH: doppelt so weit hinein (vorher fest 6; Handy je nach Bildschirm, siehe zoomLimits); NAHQ = Liste der gezeichneten Figuren/Autos für js/nahdetail.js
 function zoomLimits() {
   const sw = innerWidth, sh = innerHeight; const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), budget = window.GQ && GQ.budget ? GQ.budget(coarse) : coarse ? 100000 : 250000;   // GRAFIK: Bildschärfe/Zoom-Grenze je Stufe   // Handy: weniger Bildpunkte, damit es flüssig bleibt
   zMin = Math.max(1, Math.sqrt(sw * sh / budget), sw / (W - 8), sh / (H - 8));
   zFar = Math.min(zMin, Math.max(0.1, Math.min(sw / (W * 1.05), sh / ((H - OY - 24) * 1.05))));   // NEBELRAND: ganz heraus = ganze Karte (alle Gebiete) mit schmalem Wolkenrand (~5 %), je Format – nicht weiter
+  { const q = Math.max(1, Math.round(devicePixelRatio || 1)); ZMAX = Math.max(6, Math.floor(clamp(Math.min(sw, sh) / 36, 8, 12) * q / 2) * 2 / q); }   // NAH: Zoom-Obergrenze – am PC 12, am Handy so, dass noch gut ein Haus ins Bild passt; immer ein scharfer Schritt
   return Math.max(2, Math.floor(Math.min(sw / 300, sh / 170))); }
 function resize(ax, ay) {
   if (OVR) { OVR = false; VW = -1; ovLabels(false); }   // Übersicht verlassen (Fenstergröße geändert)
@@ -342,7 +344,7 @@ let cineOn = false, cineT = 0;
 function zoomSettle(real) {
   if (cineOn) return;
   if (gest && gest.mode === 'pan2') return; if (zSettleT > 0) { zSettleT -= real; return; }
-  const q = Math.max(1, Math.round(devicePixelRatio || 1)), tgt = clamp(Math.round(clamp(zf, zMin, ZMAX) * q) / q, Math.ceil(zMin * q) / q, ZMAX);
+  const q0 = Math.max(1, Math.round(devicePixelRatio || 1)), q = window.NAH && zf >= NAH.z0 ? q0 / 2 : q0, /* NAH: in der Nahansicht nur gerade Schritte – dann sind auch die halb so großen Detail-Pixel alle gleich groß und scharf */ tgt = clamp(Math.round(clamp(zf, zMin, ZMAX) * q) / q, Math.ceil(zMin * q) / q, ZMAX);
   if (zf < zMin && !ghost && !tool) { if (zf < zFar) { zf += (zFar - zf) * Math.min(1, real * 9); applyZoom(zAx, zAy); } return; }   // Übersicht: kein Einrasten
   if (Math.abs(tgt - zf) < 0.0005) return;
   zf += (tgt - zf) * Math.min(1, real * 9); if (Math.abs(tgt - zf) < 0.004) zf = tgt; applyZoom(zAx, zAy);
@@ -396,6 +398,7 @@ function figFrame(e, dir, fr) {
     else { const pick = v => Array.isArray(v) ? (Array.isArray(v[dir]) ? v[dir][fr & 3] || v[dir][0] : v[dir] || v[0]) : v; sp = state !== 'walk' && fig[state] ? pick(fig[state]) : pick(fig.walk || fig.frames || fig.dirs || fig); }
     if (sp && sp.alb === undefined && Array.isArray(sp)) sp = sp[0];
   } catch (er) { sp = null; }
+  if (sp && sp.alb && !sp._nk) sp._nk = [fig, state, dir, state === 'walk' ? fr : 0];   // NAH: welches Bild das ist (für die feine Figur)
   return e._spr = sp && sp.alb ? sp : fallbackFig(e, e.moving ? fr : 0);
 }
 const figDone = new Set(); let figBudget = 1;
@@ -407,7 +410,7 @@ function drawChar(e, cx, cy) {
   let fx = Math.round(sxW - cx - sp.ax), fy = Math.round(syW - cy - sp.ay);
   if (e.lunge > 0) { const d = dir; fx += d === 0 || d === 2 ? 2 : -2; fy += d < 2 ? 1 : -1; }
   if (fx > VW || fy > VH || fx + sp.w < 0 || fy + sp.h < 0) return;
-  const feetD = X + Y, fwi = Math.round(syW) * W + Math.round(sxW);
+  const feetD = X + Y, fwi = Math.round(syW) * W + Math.round(sxW); if (NAHQ) NAHQ.push(e, sp, fx, fy, feetD, fwi);   // NAH
   const sunVis = fwi > 0 && fwi < N ? clamp(SUNB[fwi] / (255 * SUN[2] * 0.95), 0, 1) : 1, ao = fwi > 0 && fwi < N ? SKY[fwi] / 255 : 1;
   // Schatten am Boden (bei Sonne leicht nach rechts versetzt)
   const ghost = e.kind === 'ghost', shw = Math.max(4, sp.w * 0.32), shh = shw * 0.45, so = F.day * 2;
@@ -469,7 +472,7 @@ const litC = new WeakMap();
 function drawSpriteFast(sp, bx, by, cx, cy, occD) {
   const key = ((F.amb[0] * 48) | 0) + ',' + ((F.amb[1] * 48) | 0) + ',' + ((F.amb[2] * 48) | 0) + ',' + ((F.sun[0] * 48) | 0) + ',' + ((F.sun[2] * 48) | 0) + ',' + ((F.lamp * 24) | 0) + ',' + ((F.emiK * 12) | 0); let c = litC.get(sp);
   if (!c || c.key !== key) { const n = sp.w * sp.h, buf = c ? c.buf : new Float32Array(n * 3), amb = F.amb, sun = F.sun, lamp = F.lamp; for (let k = 0; k < n; k++) { if (sp.dep[k] < -1e8) continue; const k3 = k * 3, nl = Math.max(0, sp.nrm[k3] * SUN[0] + sp.nrm[k3 + 1] * SUN[1] + sp.nrm[k3 + 2] * SUN[2]), sk = 0.55 + 0.45 * sp.nrm[k3 + 2]; buf[k3] = sp.alb[k3] * (amb[0] * sk + sun[0] * nl + lamp * 0.25) + sp.emi[k3] * F.emiK; buf[k3 + 1] = sp.alb[k3 + 1] * (amb[1] * sk + sun[1] * nl + lamp * 0.2) + sp.emi[k3 + 1] * F.emiK; buf[k3 + 2] = sp.alb[k3 + 2] * (amb[2] * sk + sun[2] * nl + lamp * 0.15) + sp.emi[k3 + 2] * F.emiK; } litC.set(sp, c = { key, buf }); }
-  const buf = c.buf, y0 = Math.max(0, cy - by), y1 = Math.min(sp.h, VH + cy - by), x0 = Math.max(0, cx - bx), x1 = Math.min(sp.w, VW + cx - bx);
+  const buf = c.buf, y0 = Math.max(0, cy - by), y1 = Math.min(sp.h, VH + cy - by), x0 = Math.max(0, cx - bx), x1 = Math.min(sp.w, VW + cx - bx); if (NAHQ && y1 > y0 && x1 > x0) NAHQ.push(null, sp, bx - cx, by - cy, occD, 0);   // NAH
   for (let y = y0; y < y1; y++) { const vy = by + y - cy, row = y * sp.w, wrow = (vy + cy) * W + bx; for (let x = x0; x < x1; x++) { const k = row + x; if (sp.dep[k] < -1e8) continue; const wi = wrow + x; if (KIND[wi] === 2 && DEP[wi] > occD + 3) continue; const o = vy * VW + bx + x - cx, k3 = k * 3; fR[o] = buf[k3]; fG[o] = buf[k3 + 1]; fB[o] = buf[k3 + 2]; NOF[o] = 1; } }
 }
 // Raute einer Kachel einfärben (Bau-Vorschau)
@@ -935,6 +938,8 @@ function overlays(cx, cy) {
   for (const p of SIM.parts) if (p.kind === 'num') { const [sx, sy] = toScreen(p.x, p.y - 3, p.z); digits(sx - cx, sy - cy, p.text, p.col); }
 }
 
+// NAH: was js/nahdetail.js vom Bild braucht (nur lesen). overlay(g) zeichnet die Anzeigen (Schilder, Markierungen, Blasen) noch einmal auf die Nah-Leinwand.
+const NAPI = { W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
 // ---------- Hauptschleife ----------
 function frame(ts) {
   const ts0 = performance.now();
@@ -952,6 +957,7 @@ function frame(ts) {
   { const t1 = performance.now(); if (!OVR) emitters(paused || uiHold ? 0 : real * S.speed);   // Übersicht: keine Rauch-/Funken-Erzeugung
   flushDirty(); PROF.emit = (PROF.emit || 0) * 0.95 + (performance.now() - t1) * 0.05; }
   if (OVR) renderOverview(real); else render(real);
+  if (window.NAH) NAH.frame(OVR ? null : NAPI, real);   // NAH: feine Detail-Ebene über dem Bild (js/nahdetail.js)
   { const t1 = performance.now(); uiT += real; if (uiT > 0.25) { uiT = 0; ui.update(); } if (ghost && ui.lagePos) ui.lagePos(); PROF.ui = (PROF.ui || 0) * 0.95 + (performance.now() - t1) * 0.05; }
   PROF.frame = (PROF.frame || 0) * 0.95 + (performance.now() - ts0) * 0.05;
   fpsA += real; fpsN++; if (fpsA > 1) { fps = Math.round(fpsN / fpsA); fpsA = 0; fpsN = 0; }
@@ -1016,7 +1022,9 @@ cvs.style.touchAction = 'none';
 // TIPP (Agent Wirtschaft/UI, Logik in ui.js): alle Treffer unter dem Finger – Personen, Gebäude, Natur – für Auswahl-Fensterchen und Halten-zum-Verschieben
 function hitsAt(cxp, cyp) { const [bx, by] = toBuf(cxp, cyp), S = SIM.S, out = [], hb = [], seen = new Set(), pw = Math.max(9, 22 / SCALE), pd = Math.max(14, 30 / SCALE);
   const cand = S.people.filter(p => p.st !== 'in' && p.st !== 'away'); for (const q of S.queue) for (const m of q.members) if (!m.hid) cand.push(m); if (SIM.wilma) cand.push(SIM.wilma);
-  for (const e of cand) { const [sx, sy] = toScreen(e.x, e.y - 3, 0), dx = bx - sx, dy = by - (sy - 10); if (Math.abs(dx) < pw && dy < pd && dy > -Math.max(30, pd)) out.push({ k: 'p', ref: e, z: -(dx * dx + dy * dy) }); }
+  const bigId = S.flags && S.flags.showP, tw = Math.max(12, 24 / SCALE), th = Math.max(18, 26 / SCALE);
+  for (const e of cand) { const [sx, sy] = toScreen(e.x, e.y - 3, 0), dx = bx - sx, dy = by - (sy - 10), hit = e.id === bigId ? Math.abs(dx) < tw && Math.abs(dy) < th : Math.abs(dx) < pw && dy < pd && dy > -Math.max(30, pd); if (hit) out.push({ k: 'p', ref: e, z: -(dx * dx + dy * dy) }); }
+  if (!out.length) for (const bu of SIM.bubbles) { const p = bu.pid && SIM.personById(bu.pid); if (!p || p.st === 'in' || p.st === 'away') continue; const im = bubbleImg(bu.kind); if (!im) continue; const [sx, sy] = toScreen(bu.x, bu.y - 3, bu.z), m = Math.max(2, 6 / SCALE); if (Math.abs(bx - sx) < im.width / 2 + m && by > sy - im.height - 14 - m && by < sy + m) { out.push({ k: 'p', ref: p, z: 0 }); break; } }   // Sprechblase zählt als Person
   const ix = Math.round(bx), iy = Math.round(by);
   for (const s of inst) { const r = s.ref; if (!r || r.bs || r.moving) continue; const isO = !s.isB && r.kind && r.n != null; if (!s.isB && !isO) continue; const sp = s.spr, x = ix - s.bx, y = iy - s.by; if (x < 0 || y < 0 || x >= sp.w || y >= sp.h) continue; const d = sp.dep[y * sp.w + x]; if (!(d > -1e8) || seen.has(r)) continue; seen.add(r); hb.push({ k: s.isB ? 'b' : 'o', ref: r, z: d + s.base }); }
   const [tx, ty] = tileAt(cxp, cyp); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const id = SIM.occ[ty * MW + tx], b = id > 0 && SIM.bOf(id); if (b && !seen.has(b) && !(G.BDEF[b.t].flat && !(tx === b.x && ty === b.y))) hb.push({ k: 'b', ref: b, z: -1e9 }); if (!hb.length && SIM.isRoad(tx, ty) && SIM.unlocked(tx, ty)) hb.push({ k: 'r', x: tx, y: ty, z: -2e9 }); }

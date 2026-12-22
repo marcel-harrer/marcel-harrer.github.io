@@ -14,12 +14,17 @@ const hsh = (n, k) => { let a = Math.imul((n | 0) ^ 0x9e3779b9, 2654435761) ^ Ma
 const pickC = (arr, n, k) => arr[(hsh(n, k) * arr.length) | 0];
 
 // ---------- Leinwand ----------
+// KF: Größe der Figuren gegenüber der alten Grundgröße (PEOPLEART.FIG). Alle Requisiten sind in alten Bildpunkten gezeichnet und werden über
+// die Grund-Helfer (canvas, blit, blitTop, sampleC, px) im selben Maß verkleinert – Fahrräder, Boote, Schlitten … passen so wieder zur Figur.
+let KF = 1; const kc = v => v > 0 ? Math.ceil(v * KF) : 0;
 function canvas(base, L, T, Rr, B) {
+  if (KF !== 1) { L = kc(L); T = kc(T); Rr = kc(Rr); B = kc(B); }
   const w = base.w + L + Rr, h = base.h + T + B, n = w * h;
   return { w, h, ax: base.ax + L, ay: base.ay + T, alb: new Float32Array(n * 3), nrm: new Float32Array(n * 3), emi: new Float32Array(n * 3), a: new Float32Array(n), spec: new Float32Array(n) };
 }
 // Figur hineinkopieren (dx/dy Versatz; keep = nur Zeilen bis so weit über den Füßen; tint = Wasser-Färbung der untersten Zeilen)
 function blit(s, base, dx, dy, keep, tint) {
+  if (KF !== 1) { dx = Math.round((dx || 0) * KF); dy = Math.round((dy || 0) * KF); if (keep != null) keep = Math.round(keep * KF); if (tint) tint = { c: tint.c, k: tint.k, rows: Math.max(1, Math.round(tint.rows * KF)) }; }
   const ox = s.ax - base.ax + (dx | 0), oy = s.ay - base.ay + (dy | 0), cut = keep == null ? 1e9 : base.ay - keep;
   for (let y = 0; y < base.h; y++) {
     if (y > cut) break; const ty = y + oy; if (ty < 0 || ty >= s.h) continue;
@@ -32,13 +37,14 @@ function blit(s, base, dx, dy, keep, tint) {
     }
   }
 }
-const sampleC = (b, x, y) => { for (let k = 0; k < 4; k++) { const X = b.ax + x + (k & 1 ? 1 : 0) - (k & 2 ? 1 : 0), Y = b.ay + y, i = Y * b.w + X; if (b.a[i] > 0.5) return [b.alb[i * 3], b.alb[i * 3 + 1], b.alb[i * 3 + 2]]; } return lin('#3a4a6a'); };
+const sampleC = (b, x, y) => { x = Math.round(x * KF); y = Math.round(y * KF); for (let k = 0; k < 4; k++) { const X = b.ax + x + (k & 1 ? 1 : 0) - (k & 2 ? 1 : 0), Y = b.ay + y, i = Y * b.w + X; if (b.a[i] > 0.5) return [b.alb[i * 3], b.alb[i * 3 + 1], b.alb[i * 3 + 2]]; } return lin('#3a4a6a'); };
 const topOf = b => { for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) if (b.a[y * b.w + x] > 0.5) return y; return 0; };
 // nur Kopf/Oberkörper (n Zeilen ab Scheitel), unterste Zeile landet auf Höhe yb (relativ zu den Füßen) – für Boot, Schwimmen, Schlitten
-function blitTop(s, base, n, yb, tint, dx) { const t = topOf(base), last = t + n - 1; blit(s, base, dx || 0, yb - (last - base.ay), base.ay - last, tint); }
+function blitTop(s, base, n, yb, tint, dx) { if (KF !== 1) { const t = topOf(base), last = t + n - 1, k0 = KF;   /* n kommt schon aus der echten Figurenhöhe */ if (tint) tint = { c: tint.c, k: tint.k, rows: Math.max(1, Math.round(tint.rows * KF)) }; dx = Math.round((dx || 0) * KF); yb = Math.round(yb * KF); KF = 1; try { blit(s, base, dx, yb - (last - base.ay), base.ay - last, tint); } finally { KF = k0; } return; }
+  const t = topOf(base), last = t + n - 1; blit(s, base, dx || 0, yb - (last - base.ay), base.ay - last, tint); }
 // ein Bildpunkt relativ zu den Füßen; m: 0 = drüber, 1 = nur wo keine Figur ist (dahinter)
 function px(s, x, y, col, o) {
-  const X = Math.round(s.ax + x), Y = Math.round(s.ay + y); if (X < 0 || Y < 0 || X >= s.w || Y >= s.h) return;
+  const X = Math.round(s.ax + x * KF), Y = Math.round(s.ay + y * KF); if (X < 0 || Y < 0 || X >= s.w || Y >= s.h) return;
   const i = Y * s.w + X; o = o || {}; if (o.u && s.a[i] > 0.5) return;
   const c = typeof col === 'string' ? lin(col) : col, n = o.n || N_FR, al = o.al == null ? 1 : o.al, i3 = i * 3;
   if (al < 1 && s.a[i] > 0) { for (let k = 0; k < 3; k++) s.alb[i3 + k] = s.alb[i3 + k] * (1 - al) + c[k] * al; s.a[i] = Math.max(s.a[i], al); return; }
@@ -93,6 +99,7 @@ const PAD = { skate: [4, 0, 4, 3], bmx: [6, 0, 6, 3], rad: [7, 0, 7, 3], rollsch
 const PH = { ball: 4, huepfen: 2, seil: 4, drachen: 2, ruder: 2, tret: 2, schwimmen: 2, enten: 2, grill: 3, garten: 2, frisbee: 6, schrauben: 2, bmx: 2, rad: 2, eislauf: 1, angeln: 2 };
 
 function compose(base, prop, dir, ph, o) {
+  KF = (window.PEOPLEART && PEOPLEART.FIG) || 1;
   o = o || {}; const p = PAD[prop] || [4, 4, 4, 4], s = canvas(base, p[0], p[1], p[2], p[3]), d = dir & 3, f = FW[d], sd = SD[d], fr = front(d);
   ph = ph | 0; o.ph = ph; const n = o.n | 0;
   switch (prop) {
@@ -213,7 +220,7 @@ function compose(base, prop, dir, ph, o) {
       if (!fr) blit(s, base, 0, 0); break; }
     case 'frisbee': { blit(s, base, 0, 0); const k = ph % 6, t = k < 3 ? k / 3 : (6 - k) / 3, u = 2 + t * 11, y = f[1] * u - 10 - Math.sin(t * Math.PI) * 4, x = f[0] * u, col = pickC(['#ffd23a', '#ff5a8a', '#3ad8f0', '#ff8a2a'], n, 10);
       for (let q = -1; q <= 1; q++) px(s, x + q, y, col, { sp: 0.5, e: lin('#201000') }); px(s, x, y - 1, col, { sp: 0.5 }); px(s, x, y + 0.5 + 10 + Math.sin(t * Math.PI) * 4, '#000', { n: N_UP, al: 0.2, u: 1 }); break; }
-    case 'schirm': { blit(s, base, 0, 0); const c1 = pickC(['#d83a3a', '#2a4ad8', '#e8c030', '#2a8a5a', '#8a3ad0'], n, 12), c2 = pickC(['#f4f0e8', '#202024', '#ff7ab0'], n, 13), cx = sd[0] * 1.5, top = topOf(base) - base.ay - 7;
+    case 'schirm': { blit(s, base, 0, 0); const c1 = pickC(['#d83a3a', '#2a4ad8', '#e8c030', '#2a8a5a', '#8a3ad0'], n, 12), c2 = pickC(['#f4f0e8', '#202024', '#ff7ab0'], n, 13), cx = sd[0] * 1.5, top = (topOf(base) - base.ay) / KF - 7;
       line(s, cx, top, sd[0] * 2.5, -10, '#3a3a40', { u: fr ? 0 : 1 }); px(s, sd[0] * 2.5 - 0.6, -9.5, '#3a2414');
       for (let y = 0; y <= 4; y++) { const w = Math.round(Math.sqrt(1 - ((4 - y) / 4.6) ** 2) * 7); for (let x = -w; x <= w; x++) px(s, cx + x, top + y, (((x + 8) / 2.5) | 0) & 1 ? c1 : c2, { n: [x / 9, 0.4, 0.8], sp: 0.4 }); }
       for (let x = -7; x <= 7; x += 2) px(s, cx + x, top + 5, (((x + 8) / 2.5) | 0) & 1 ? c1 : c2); px(s, cx, top - 1, '#3a3a40'); break; }

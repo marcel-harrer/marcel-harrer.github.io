@@ -344,8 +344,8 @@ function bestPlace(p, neu) {
   const s = p.stats, h = hour(); let best = null;
   for (const b of B()) {
     const d = def(b); if (!d.tags || !d.tags.length || !open(b) || b.id === p.job) continue;
-    if (p.age < (d.minAge || 0) || (d.price || 0) > p.inc + 1 || (d.price && p.geld < 0)) continue;
-    let fit = 0; for (const t of d.tags) if (p.interests.includes(t)) fit++; if (!fit) continue;
+    if (p.age < (d.minAge || 0) || p.age > (d.maxAge || 999) || (d.price || 0) > p.inc + 1 || (d.price && p.geld < 0)) continue;   // WIRTSCHAFT (Welle 1): maxAge
+    let fit = 0; for (const t of d.tags) if (p.interests.includes(t)) fit++; if (d.traits) for (const t of d.traits) if (p.traits.includes(t)) fit++; if (!fit) continue;   // WIRTSCHAFT: passende Eigenschaft zählt wie ein Interesse
     let fr = 0, foes = 0; for (const o of here(b)) { const v = relOf(p, o); if (v > 30) fr++; else if (v < -20) foes++; }
     const crowd = Math.log2(1 + b.inside.length), dark = d.outdoor && inWin(h, 21, 6) ? (p.interests.includes('duester') ? 1 : -3 + (s.mut - 5) * 0.3) : 0;
     const v = p.visits[b.t] || 0, rain = d.outdoor && S().rainT > 0 ? -4 : 0;

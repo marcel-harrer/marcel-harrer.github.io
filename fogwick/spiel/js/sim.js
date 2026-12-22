@@ -24,33 +24,33 @@ const BDEF = {
   wohnwagen: { w: 2, h: 1, cost: 150, tier: 0, cat: 'living', cap: 2, miete: 8, own: 1, slots: 2, lvs: [{ cost: 120, miete: 10 }, { cost: 200, cap: 3, miete: 13 }, { cost: 350, cap: 4, miete: 17 }] },
   huette: { w: 2, h: 2, cost: 300, tier: 0, cat: 'living', cap: 3, miete: 15, natur: 1, own: 1, slots: 3, lvs: [{ cost: 250, miete: 20 }, { cost: 500, cap: 4, miete: 28 }, { cost: 800, miete: 34 }, { cost: 1200, cap: 5, miete: 44, fein: 1 }] },
   siedlung: { w: 3, h: 2, lvs: [{ cost: 900, units: 6, cap: 18, miete: 72 }, { cost: 1800, units: 10, cap: 30, miete: 130 }, { cost: 3500, units: 16, cap: 48, miete: 224 }], cost: 700, tier: 0, cat: 'living', cap: 12, units: 4, miete: 44, req: 'baeckerei', fans: ['familie', 'jung'] },   // 4 Wohnungen, je höchstens 3 Personen, günstige Miete
-  bungalow: { w: 2, h: 2, cost: 900, tier: 1, cat: 'living', cap: 4, miete: 40, fx: { P: 1, r: 3 }, fein: 1 },
-  reihenhaus: { w: 2, h: 1, cost: 1200, tier: 1, cat: 'living', cap: 6, miete: 55 },
+  bungalow: { w: 2, h: 2, cost: 900, tier: 1, cat: 'living', cap: 4, miete: 40, fx: { P: 1, r: 3 }, fein: 1 , lvs: [{ cost: 600, miete: 46 }, { cost: 1000, cap: 5, miete: 54 }, { cost: 1600, miete: 62, fx: { P: 1.5, r: 3 } }] },
+  reihenhaus: { w: 2, h: 1, cost: 1200, tier: 1, cat: 'living', cap: 6, miete: 55 , lvs: [{ cost: 800, miete: 62 }, { cost: 1300, cap: 7, miete: 72 }, { cost: 2000, cap: 8, miete: 84 }] },
   // Zielgruppen-Häuser (Abschnitt 17): zg = wer hier einzieht; Lärm stört Studenten nicht, Senioren mögen Grün und Ruhe
   studentenheim: { w: 3, h: 2, cost: 900, tier: 0, cat: 'living', cap: 6, units: 6, miete: 36, zg: 'jugend', need: { quest: 'zuzug' }, lvs: [{ cost: 700, cap: 9, units: 9, miete: 54 }, { cost: 1300, cap: 12, units: 12, miete: 72 }, { cost: 2200, cap: 16, units: 16, miete: 96 }] },
   seniorenheim: { w: 3, h: 2, cost: 1100, tier: 0, cat: 'living', cap: 6, units: 3, miete: 42, zg: 'rentner', need: { quest: 'zuzug' }, lvs: [{ cost: 800, cap: 8, units: 4, miete: 56 }, { cost: 1400, cap: 12, units: 6, miete: 84 }, { cost: 2400, cap: 16, units: 8, miete: 112 }] },
   // Land
-  hof: { w: 3, h: 3, cost: 1500, tier: 0, cat: 'farm', cap: 4, miete: 0, gewinn: 60, jobs: 4, shift: [5, 12], days: 'all', farm: 30, fx: { A: 0.5, r: 3 }, natur: 1, fans: ['land'] },
+  hof: { w: 3, h: 3, cost: 1500, tier: 0, cat: 'farm', cap: 4, miete: 0, gewinn: 60, jobs: 4, shift: [5, 12], days: 'all', farm: 30, fx: { A: 0.5, r: 3 }, natur: 1, fans: ['land'] , lvs: [{ cost: 900, gewinn: 75, farm: 34 }, { cost: 1500, gewinn: 92, farm: 38, jobs: 5 }, { cost: 2400, gewinn: 115, farm: 44, jobs: 5 }] },
   feld: { w: 1, h: 1, cost: 20, tier: 0, cat: 'farm', gewinn: 3, paintObj: 1, flat: 1, farm: 3 },
-  huehner: { w: 2, h: 2, cost: 900, tier: 0, cat: 'farm', gewinn: 45, jobs: 2, shift: [6, 13], days: 'all', farm: 14 },
-  landmaschinen: { w: 3, h: 2, cost: 5000, tier: 1, cat: 'farm', gewinn: 240, jobs: 4, shift: [8, 17], open: [8, 17], days: 'mosa', tags: ['basteln', 'autos'], lease: 1, fx: { L: 1, r: 3 }, fans: ['land'] },
+  huehner: { w: 2, h: 2, cost: 900, tier: 0, cat: 'farm', gewinn: 45, jobs: 2, shift: [6, 13], days: 'all', farm: 14 , lvs: [{ cost: 500, gewinn: 56, farm: 16 }, { cost: 850, gewinn: 70, farm: 19, jobs: 3 }, { cost: 1300, gewinn: 86, farm: 22, jobs: 3 }] },
+  landmaschinen: { w: 3, h: 2, cost: 5000, tier: 1, cat: 'farm', gewinn: 240, jobs: 4, shift: [8, 17], open: [8, 17], days: 'mosa', tags: ['basteln', 'autos'], lease: 1, fx: { L: 1, r: 3 }, fans: ['land'] , lvs: [{ cost: 2500, gewinn: 285 }, { cost: 4000, gewinn: 340, jobs: 5 }, { cost: 6000, gewinn: 405, jobs: 6 }] },
   // Läden
-  kiosk: { w: 1, h: 1, cost: 400, tier: 0, cat: 'shops', gewinn: 20, jobs: 1, open: [6, 19], days: 'all', tags: ['klatsch', 'lesen'], price: 1, exp: 9, ware: 1, lease: 1, fx: { P: 1, r: 3 }, fans: ['alt', 'jung'] },
-  gemischt: { w: 2, h: 1, cost: 900, tier: 0, cat: 'shops', gewinn: 45, jobs: 2, open: [8, 18], days: 'mosa', tags: ['shopping', 'klatsch'], price: 1, exp: 9, ware: 1, lease: 1, fx: { P: 1, r: 4 }, fans: ['familie', 'alt'] },
+  kiosk: { w: 1, h: 1, cost: 400, tier: 0, cat: 'shops', gewinn: 20, jobs: 1, open: [6, 19], days: 'all', tags: ['klatsch', 'lesen'], price: 1, exp: 9, ware: 1, lease: 1, fx: { P: 1, r: 3 }, fans: ['alt', 'jung'] , lvs: [{ cost: 250, gewinn: 26, exp: 11 }, { cost: 450, gewinn: 33, exp: 13 }, { cost: 750, gewinn: 42, exp: 16, jobs: 2 }] },
+  gemischt: { w: 2, h: 1, cost: 900, tier: 0, cat: 'shops', gewinn: 45, jobs: 2, open: [8, 18], days: 'mosa', tags: ['shopping', 'klatsch'], price: 1, exp: 9, ware: 1, lease: 1, fx: { P: 1, r: 4 }, fans: ['familie', 'alt'] , lvs: [{ cost: 500, gewinn: 56, exp: 11 }, { cost: 850, gewinn: 70, exp: 13, jobs: 3 }, { cost: 1400, gewinn: 88, exp: 16, jobs: 3 }] },
   // Lebensmittel-Kette (Paket B): Erzeuger machen aus Rohware (Felder, Hof) ein Gut; Abnehmer brauchen es. prodCap = Menge je Tag.
   muehle: { w: 2, h: 2, cost: 1200, tier: 0, cat: 'farm', gewinn: 70, jobs: 2, shift: [6, 15], days: 'mosa', lease: 1, macht: 'mehl', prodCap: 20, need: { quest: 'felder' }, fans: ['land'], lvs: [{ cost: 700, gewinn: 95, prodCap: 35 }, { cost: 1200, gewinn: 125, prodCap: 55, jobs: 3 }, { cost: 2000, gewinn: 160, prodCap: 80, jobs: 4 }] },
   molkerei: { w: 3, h: 2, cost: 1600, tier: 0, cat: 'farm', gewinn: 85, jobs: 3, shift: [5, 14], days: 'all', lease: 1, macht: 'milch', prodCap: 20, need: { quest: 'felder', b: 'hof' }, fans: ['land'], lvs: [{ cost: 900, gewinn: 110, prodCap: 35 }, { cost: 1500, gewinn: 145, prodCap: 55, jobs: 4 }, { cost: 2400, gewinn: 185, prodCap: 80, jobs: 5 }] },
   metzgerei: { w: 2, h: 2, cost: 1400, tier: 0, cat: 'shops', gewinn: 75, jobs: 2, open: [7, 18], days: 'mosa', tags: ['essen'], food: 1, price: 2, exp: 8, lease: 1, macht: 'fleisch', prodCap: 20, need: { quest: 'felder', b: 'hof' }, fans: ['arbeiter', 'land'], lvs: [{ cost: 800, gewinn: 100, prodCap: 35, exp: 10 }, { cost: 1400, gewinn: 130, prodCap: 55, jobs: 3, exp: 12 }, { cost: 2200, gewinn: 170, prodCap: 80, jobs: 4, exp: 15 }] },
   spedition: { w: 3, h: 2, cost: 1800, tier: 0, cat: 'services', gewinn: 80, jobs: 2, shift: [6, 18], days: 'mosa', lease: 1, liefert: 1, cover: 18, vans: 1, need: { pop: 18 }, fans: ['arbeiter'], lvs: [{ cost: 1000, gewinn: 105, cover: 28, jobs: 3 }, { cost: 1700, gewinn: 140, cover: 40, jobs: 4, vans: 2 }, { cost: 2800, gewinn: 180, cover: 56, jobs: 6, vans: 3 }] },
   supermarkt: { w: 3, h: 2, cost: 2800, tier: 0, cat: 'shops', gewinn: 150, jobs: 4, open: [8, 19], days: 'mosa', tags: ['shopping', 'essen', 'klatsch'], food: 1, price: 1, exp: 18, ware: 1, lease: 1, need: { pop: 22 }, fans: ['familie', 'alt'], lvs: [{ cost: 1500, gewinn: 190, exp: 23, jobs: 5 }, { cost: 2400, gewinn: 240, exp: 28, jobs: 6 }, { cost: 3800, gewinn: 300, exp: 34, jobs: 8 }] },
-  baumarkt: { w: 3, h: 2, cost: 2600, tier: 0, cat: 'shops', gewinn: 110, jobs: 3, open: [8, 18], days: 'mosa', tags: ['basteln', 'natur'], price: 2, exp: 9, lease: 1, garten: 1, fans: ['arbeiter', 'land'] },
+  baumarkt: { w: 3, h: 2, cost: 2600, tier: 0, cat: 'shops', gewinn: 110, jobs: 3, open: [8, 18], days: 'mosa', tags: ['basteln', 'natur'], price: 2, exp: 9, lease: 1, garten: 1, fans: ['arbeiter', 'land'] , lvs: [{ cost: 1400, gewinn: 138, exp: 11 }, { cost: 2300, gewinn: 172, exp: 13, jobs: 4 }, { cost: 3600, gewinn: 215, exp: 16, jobs: 5 }] },
   baeckerei: { w: 2, h: 2, lvs: [{ cost: 600, gewinn: 70, exp: 16 }, { cost: 1000, gewinn: 90, exp: 20, jobs: 4 }, { cost: 1600, gewinn: 115, exp: 24, jobs: 5 }], cost: 1100, tier: 0, cat: 'shops', gewinn: 55, jobs: 3, open: [6, 17], shift: [5, 14], days: 'mosa', tags: ['essen', 'klatsch'], food: 1, price: 1, exp: 13, ware: 1, lease: 1, fx: { P: 2, r: 4 }, fans: ['familie', 'alt'] },
   videothek: { w: 2, h: 2, lvs: [{ cost: 1300, gewinn: 150, exp: 12 }, { cost: 2100, gewinn: 185, exp: 14, jobs: 4 }, { cost: 3200, gewinn: 230, exp: 17, jobs: 5 }], cost: 2400, tier: 1, cat: 'shops', gewinn: 120, jobs: 3, open: [10, 21], days: 'mosa', tags: ['film'], price: 1, exp: 10, lease: 1, fx: { P: 1, r: 4 }, fans: ['jung', 'gothic'] },
-  grossmarkt: { w: 4, h: 3, cost: 9000, tier: 1, cat: 'shops', gewinn: 400, jobs: 10, shift: [5, 13], days: 'mosa', rights: 1, fx: { L: 1, r: 3 }, gegner: ['alt'] },
+  grossmarkt: { w: 4, h: 3, cost: 9000, tier: 1, cat: 'shops', gewinn: 400, jobs: 10, shift: [5, 13], days: 'mosa', rights: 1, fx: { L: 1, r: 3 }, gegner: ['alt'] , lvs: [{ cost: 4500, gewinn: 480 }, { cost: 7000, gewinn: 570, jobs: 12 }, { cost: 10500, gewinn: 680, jobs: 14 }] },
   // Essen
-  imbiss: { w: 1, h: 1, cost: 500, tier: 0, cat: 'food', gewinn: 25, jobs: 1, open: [11, 21], days: 'all', tags: ['essen'], food: 1, price: 1, exp: 9, ware: 1, lease: 1, fans: ['arbeiter', 'jung'] },
-  cafe: { w: 2, h: 1, cost: 1400, tier: 1, cat: 'food', gewinn: 70, jobs: 3, open: [8, 19], days: 'all', tags: ['essen', 'klatsch', 'lesen'], food: 1, price: 2, exp: 12, ware: 1, lease: 1, fx: { P: 1, r: 3 }, fans: ['alt', 'fein'] },
-  wirtshaus: { w: 2, h: 2, cost: 2200, tier: 1, cat: 'food', gewinn: 110, jobs: 4, open: [11, 24], shift: [11, 23], days: 'mosa', tags: ['trinken', 'essen', 'klatsch', 'kegeln'], food: 1, price: 2, minAge: 16, exp: 14, ware: 1, lease: 1, fx: { L: 1, r: 3 }, fans: ['arbeiter', 'land'], gegner: ['familie'] },
+  imbiss: { w: 1, h: 1, cost: 500, tier: 0, cat: 'food', gewinn: 25, jobs: 1, open: [11, 21], days: 'all', tags: ['essen'], food: 1, price: 1, exp: 9, ware: 1, lease: 1, fans: ['arbeiter', 'jung'] , lvs: [{ cost: 300, gewinn: 32, exp: 11 }, { cost: 550, gewinn: 40, exp: 13 }, { cost: 900, gewinn: 50, exp: 16, jobs: 2 }] },
+  cafe: { w: 2, h: 1, cost: 1400, tier: 1, cat: 'food', gewinn: 70, jobs: 3, open: [8, 19], days: 'all', tags: ['essen', 'klatsch', 'lesen'], food: 1, price: 2, exp: 12, ware: 1, lease: 1, fx: { P: 1, r: 3 }, fans: ['alt', 'fein'] , lvs: [{ cost: 800, gewinn: 88, exp: 14 }, { cost: 1300, gewinn: 110, exp: 17, jobs: 4 }, { cost: 2100, gewinn: 138, exp: 20, jobs: 4 }] },
+  wirtshaus: { w: 2, h: 2, cost: 2200, tier: 1, cat: 'food', gewinn: 110, jobs: 4, open: [11, 24], shift: [11, 23], days: 'mosa', tags: ['trinken', 'essen', 'klatsch', 'kegeln'], food: 1, price: 2, minAge: 16, exp: 14, ware: 1, lease: 1, fx: { L: 1, r: 3 }, fans: ['arbeiter', 'land'], gegner: ['familie'] , lvs: [{ cost: 1200, gewinn: 138, exp: 16 }, { cost: 2000, gewinn: 170, exp: 19, jobs: 5 }, { cost: 3200, gewinn: 210, exp: 23, jobs: 6 }] },
   // Freizeit
   // Bau-Kette und Autos (Paket D)
   schreinerei: { w: 2, h: 2, cost: 1300, tier: 0, cat: 'industry', gewinn: 80, jobs: 2, shift: [7, 16], days: 'mofr', lease: 1, macht: 'moebel', prodCap: 20, need: { b: 'saegewerk' }, fans: ['arbeiter'], lvs: [{ cost: 800, gewinn: 105, prodCap: 35 }, { cost: 1400, gewinn: 140, prodCap: 55, jobs: 3 }, { cost: 2200, gewinn: 180, prodCap: 80, jobs: 4 }] },
@@ -67,14 +67,14 @@ const BDEF = {
   bowling: { w: 3, h: 2, cost: 2200, tier: 1, cat: 'fun', gewinn: 110, jobs: 2, open: [14, 23], days: 'all', tags: ['kegeln', 'sport', 'trinken'], price: 1, exp: 11, lease: 1, fans: ['arbeiter', 'familie'], lvs: [{ cost: 1300, gewinn: 145, exp: 14, jobs: 3 }, { cost: 2200, gewinn: 185, exp: 17, jobs: 4 }, { cost: 3500, gewinn: 240, exp: 21, jobs: 5 }] },
   rollschuh: { w: 3, h: 2, cost: 1300, tier: 0, cat: 'fun', gewinn: 60, jobs: 1, open: [13, 21], days: 'all', tags: ['sport', 'musik', 'tanz'], price: 1, exp: 9, lease: 1, need: { pop: 18 }, fans: ['jung', 'familie'], lvs: [{ cost: 800, gewinn: 85, exp: 11, jobs: 2 }, { cost: 2000, gewinn: 130, exp: 15, jobs: 3, open: [13, 23] }, { cost: 3200, gewinn: 180, exp: 19, jobs: 4, open: [13, 24] }] },
   spielhalle: { w: 2, h: 2, lvs: [{ cost: 1500, gewinn: 185, exp: 16 }, { cost: 2400, gewinn: 225, exp: 19, jobs: 4 }, { cost: 3600, gewinn: 280, exp: 23, jobs: 5 }], cost: 3000, tier: 1, cat: 'fun', gewinn: 150, jobs: 3, open: [12, 23], days: 'all', tags: ['arcade', 'musik'], price: 1, exp: 14, lease: 1, fx: { L: 2, r: 4 }, fans: ['jung'], gegner: ['alt', 'familie'] },
-  minigolf: { w: 3, h: 2, cost: 1800, tier: 1, cat: 'fun', gewinn: 90, jobs: 2, open: [10, 20], days: 'all', tags: ['sport', 'natur'], price: 1, exp: 8, lease: 1, fx: { P: 1, r: 4 }, fans: ['familie', 'fein'] },
+  minigolf: { w: 3, h: 2, cost: 1800, tier: 1, cat: 'fun', gewinn: 90, jobs: 2, open: [10, 20], days: 'all', tags: ['sport', 'natur'], price: 1, exp: 8, lease: 1, fx: { P: 1, r: 4 }, fans: ['familie', 'fein'] , lvs: [{ cost: 1000, gewinn: 112, exp: 10 }, { cost: 1600, gewinn: 138, exp: 12, jobs: 3, fx: { P: 1.3, r: 4 } }, { cost: 2600, gewinn: 170, exp: 15, jobs: 3, fx: { P: 1.6, r: 5 } }] },
   // Dienste
-  tankstelle: { w: 2, h: 2, cost: 2800, tier: 1, cat: 'services', gewinn: 140, jobs: 3, open: [6, 22], days: 'all', tags: ['autos'], price: 1, exp: 6, werbe: 1, lease: 1, fx: { A: 1, r: 3 }, fans: ['arbeiter'], gegner: ['fein'] },
-  waschsalon: { w: 1, h: 1, cost: 900, tier: 1, cat: 'services', gewinn: 45, jobs: 1, open: [7, 21], days: 'all', tags: ['klatsch'], price: 1, exp: 7, lease: 1 },
+  tankstelle: { w: 2, h: 2, cost: 2800, tier: 1, cat: 'services', gewinn: 140, jobs: 3, open: [6, 22], days: 'all', tags: ['autos'], price: 1, exp: 6, werbe: 1, lease: 1, fx: { A: 1, r: 3 }, fans: ['arbeiter'], gegner: ['fein'] , lvs: [{ cost: 1500, gewinn: 172, exp: 7 }, { cost: 2500, gewinn: 210, exp: 9, jobs: 4 }, { cost: 3900, gewinn: 255, exp: 11, jobs: 5 }] },
+  waschsalon: { w: 1, h: 1, cost: 900, tier: 1, cat: 'services', gewinn: 45, jobs: 1, open: [7, 21], days: 'all', tags: ['klatsch'], price: 1, exp: 7, lease: 1 , lvs: [{ cost: 500, gewinn: 56, exp: 8 }, { cost: 850, gewinn: 70, exp: 10 }, { cost: 1400, gewinn: 88, exp: 12, jobs: 2 }] },
   // Öffentlich
-  rathaus: { w: 3, h: 3, cost: 0, tier: 0, cat: 'public', fixed: 1, jobs: 3, open: [8, 17], days: 'mofr', up: 40, fx: { P: 1, r: 4 } },
-  park: { w: 2, h: 2, cost: 400, tier: 0, cat: 'public', up: 10, outdoor: 1, open: [0, 24], tags: ['natur', 'ruhe', 'sport', 'tiere'], fx: { P: 3, r: 5 }, fans: ['familie', 'alt', 'fein'] },
-  friedhof: { w: 3, h: 3, cost: 1500, tier: 0, cat: 'public', up: 20, outdoor: 1, open: [0, 24], tags: ['duester', 'ruhe'], fx: { P: 0.5, r: 3 }, fans: ['gothic'], gegner: ['familie'] },
+  rathaus: { w: 3, h: 3, cost: 0, tier: 0, cat: 'public', fixed: 1, jobs: 3, open: [8, 17], days: 'mofr', up: 40, fx: { P: 1, r: 4 } , lvs: [{ cost: 1500, jobs: 4, up: 48, fx: { P: 1.3, r: 5 } }, { cost: 3000, jobs: 5, up: 56, fx: { P: 1.6, r: 6 } }, { cost: 5000, jobs: 6, up: 64, fx: { P: 2, r: 7 } }] },
+  park: { w: 2, h: 2, cost: 400, tier: 0, cat: 'public', up: 10, outdoor: 1, open: [0, 24], tags: ['natur', 'ruhe', 'sport', 'tiere'], fx: { P: 3, r: 5 }, fans: ['familie', 'alt', 'fein'] , lvs: [{ cost: 300, up: 12, fx: { P: 3.4, r: 5 } }, { cost: 550, up: 14, fx: { P: 3.8, r: 6 } }, { cost: 900, up: 17, fx: { P: 4.3, r: 6 } }] },
+  friedhof: { w: 3, h: 3, cost: 1500, tier: 0, cat: 'public', up: 20, outdoor: 1, open: [0, 24], tags: ['duester', 'ruhe'], fx: { P: 0.5, r: 3 }, fans: ['gothic'], gegner: ['familie'] , lvs: [{ cost: 700, fx: { P: 0.7, r: 3 } }, { cost: 1200, up: 24, fx: { P: 0.9, r: 4 } }, { cost: 1900, up: 28, fx: { P: 1.2, r: 4 } }] },
   polizei: { w: 3, h: 2, cost: 600, tier: 0, cat: 'public', up: 60, jobs: 2, shift: [7, 19], days: 'all', sicher: 1, cover: 16, fans: ['alt', 'familie'], lvs: [{ cost: 800, cover: 26, jobs: 3, up: 90, shift: [6, 22] }, { cost: 1400, cover: 38, jobs: 4, up: 120, shift: [0, 24] }, { cost: 2400, cover: 52, jobs: 6, up: 170, shift: [0, 24] }] },
   arzt: { w: 2, h: 2, lvs: [{ cost: 650, cover: 26, jobs: 2, up: 70, shift: [7, 19], days: 'mosa' }, { cost: 1200, cover: 38, jobs: 3, up: 100, shift: [7, 20], days: 'mosa' }, { cost: 2000, cover: 52, jobs: 4, up: 140, shift: [0, 24], days: 'all' }], cost: 450, tier: 0, cat: 'public', up: 40, jobs: 1, shift: [8, 17], days: 'mofr', arzt: 1, cover: 16, fx: { P: 0.5, r: 3 }, fans: ['alt', 'familie'] },
   // Familie & Bildung (Paket A): festes Grundstück, 4 Stufen, Reichweite wie bei der Polizei. need = Freischaltung im Spielverlauf (nicht im Tutorial)
@@ -82,7 +82,9 @@ const BDEF = {
   kindergarten: { w: 2, h: 2, cost: 800, tier: 0, cat: 'public', up: 45, jobs: 2, shift: [7, 16], days: 'mofr', kita: 1, cover: 14, need: { kids: 2 }, fans: ['familie'], lvs: [{ cost: 700, cover: 20, jobs: 3, up: 65 }, { cost: 1300, cover: 28, jobs: 4, up: 90 }, { cost: 2100, cover: 38, jobs: 5, up: 120 }] },
   schule: { w: 3, h: 2, cost: 1500, tier: 0, cat: 'public', up: 70, jobs: 3, shift: [7, 14], days: 'mofr', schule: 1, cover: 18, need: { pop: 15 }, fans: ['familie'], lvs: [{ cost: 1200, cover: 26, jobs: 4, up: 100 }, { cost: 2200, cover: 36, jobs: 6, up: 140 }, { cost: 3600, cover: 50, jobs: 8, up: 190 }] },
   feuerwehr: { w: 3, h: 2, cost: 900, tier: 0, cat: 'public', up: 55, jobs: 2, shift: [0, 24], days: 'all', feuer: 1, cover: 16, need: { quest: 'park' }, fans: ['alt', 'familie'], lvs: [{ cost: 900, cover: 26, jobs: 3, up: 85 }, { cost: 1600, cover: 38, jobs: 4, up: 120 }, { cost: 2600, cover: 52, jobs: 6, up: 170 }] },
-  bushalt: { w: 1, h: 1, cost: 0, tier: 0, cat: 'public', fixed: 1, hidden: 1, outdoor: 1 },
+  bushalt: { w: 1, h: 1, cost: 0, tier: 0, cat: 'public', fixed: 1, hidden: 1, outdoor: 1 , lvs: [{ cost: 300, zuzug: 1 }, { cost: 600, zuzug: 2 }, { cost: 1000, zuzug: 3 }] },
+  // Bank „Fogwick Savings“ (Paket E): erst mit ihr gibt es Sparzinsen, Stadtkredit und Gründer-Kredite; jede Stufe etwas mehr Kreditrahmen und Zinsertrag
+  sparkasse: { w: 2, h: 2, cost: 1800, tier: 0, cat: 'public', isBank: 1, bankK: 1, jobs: 2, open: [9, 17], days: 'mofr', up: 20, fx: { P: 0.5, r: 3 }, fans: ['alt', 'fein'], lvs: [{ cost: 1200, bankK: 1.15, jobs: 3 }, { cost: 2000, bankK: 1.3, jobs: 3 }, { cost: 3200, bankK: 1.5, jobs: 4 }] },
   // Industrie
   saegewerk: { w: 3, h: 2, macht: 'holz', prodCap: 30, lvs: [{ cost: 1300, gewinn: 150, prodCap: 50 }, { cost: 2100, gewinn: 185, prodCap: 75, jobs: 8 }, { cost: 3300, gewinn: 230, prodCap: 110, jobs: 10 }], cost: 2400, tier: 0, cat: 'industry', gewinn: 120, jobs: 6, shift: [7, 16], days: 'mofr', fx: { L: 3, r: 5 }, gegner: ['alt', 'fein', 'land'] },
   // Deko
@@ -102,6 +104,42 @@ const BDEF = {
   road_cross: { w: 1, h: 1, cost: 10, tier: 0, cat: 'roads', paint: 1, terr: TER.CROSS },
   road_remove: { w: 1, h: 1, cost: 0, tier: 0, cat: 'roads', paint: 1, terr: TER.GRASS },
 };
+// ---------- WELLE 1 (22.12.2026): 29 neue Gebäude der Demo, Grafik js/art-neu.js (<id>, <id>2…4). Werte wie vergleichbare Gebäude; need.pop = Freischaltung laut „Gebaeude Plan.md“ ----------
+// Neue Felder: maxAge (Kunden höchstens so alt), traits (passende Eigenschaft zählt wie ein Interesse), saison (nur in diesen Jahreszeiten offen),
+// post/apo/buch/kirche/gem/jugend/pizza + cover = kleine Laune-Wirkung für Wohnhäuser in Reichweite (famBonus), rooms/rate = Motel-Gäste (keine Bewohner).
+const W1 = {
+  phonebox: { w: 1, h: 1, cost: 120, tier: 0, cat: 'deco', decor: 1, fx: { P: 0.6, r: 2 }, need: { pop: 12 }, lvs: [{ cost: 90, fx: { P: 0.8, r: 2 } }, { cost: 160, fx: { P: 1, r: 3 } }, { cost: 260, fx: { P: 1.2, r: 3 } }] },
+  farmstand: { w: 2, h: 2, cost: 700, tier: 0, cat: 'shops', gewinn: 40, jobs: 1, open: [8, 18], days: 'mosa', tags: ['essen', 'natur'], food: 1, price: 1, exp: 9, lease: 1, fx: { P: 1, r: 3 }, need: { pop: 12 }, fans: ['land', 'familie'], lvs: [{ cost: 450, gewinn: 50, exp: 11 }, { cost: 750, gewinn: 62, exp: 13, jobs: 2 }, { cost: 1200, gewinn: 76, exp: 16, jobs: 2 }] },
+  orchard: { w: 3, h: 2, cost: 1000, tier: 0, cat: 'farm', gewinn: 40, jobs: 2, shift: [6, 14], days: 'all', farm: 8, macht: 'obst', prodCap: 20, fx: { P: 1, r: 3 }, need: { pop: 12 }, fans: ['land', 'alt'], lvs: [{ cost: 600, gewinn: 50, farm: 10, prodCap: 30 }, { cost: 950, gewinn: 62, farm: 12, prodCap: 42, jobs: 3 }, { cost: 1500, gewinn: 76, farm: 14, prodCap: 56, jobs: 3 }] },
+  fireshed: { w: 2, h: 2, cost: 600, tier: 0, cat: 'public', up: 30, jobs: 1, shift: [0, 24], days: 'all', feuer: 1, cover: 10, need: { pop: 20 }, fans: ['alt', 'familie', 'land'], lvs: [{ cost: 500, cover: 13, up: 36 }, { cost: 850, cover: 16, up: 42, jobs: 2 }, { cost: 1300, cover: 20, up: 50, jobs: 2 }] },
+  salon: { w: 2, h: 2, cost: 800, tier: 0, cat: 'services', gewinn: 45, jobs: 1, open: [8, 18], days: 'mosa', tags: ['klatsch', 'kunst', 'shopping'], price: 1, exp: 8, lease: 1, fx: { P: 0.5, r: 2 }, need: { pop: 20 }, fans: ['jung', 'fein'], lvs: [{ cost: 500, gewinn: 56, exp: 10 }, { cost: 850, gewinn: 70, exp: 12, jobs: 2 }, { cost: 1350, gewinn: 86, exp: 15, jobs: 2 }] },
+  square: { w: 3, h: 3, cost: 700, tier: 0, cat: 'public', up: 12, outdoor: 1, open: [0, 24], tags: ['klatsch', 'ruhe'], fx: { P: 2, r: 5 }, need: { pop: 20 }, fans: ['alt', 'familie', 'fein'], lvs: [{ cost: 500, up: 14, fx: { P: 2.4, r: 5 } }, { cost: 900, up: 17, fx: { P: 2.8, r: 6 } }, { cost: 1400, up: 20, fx: { P: 3.3, r: 6 } }] },
+  dairyfarm: { w: 3, h: 3, cost: 1600, tier: 0, cat: 'farm', gewinn: 60, jobs: 3, shift: [5, 13], days: 'all', farm: 24, fx: { A: 0.3, r: 3 }, need: { pop: 20 }, fans: ['land'], lvs: [{ cost: 900, gewinn: 74, farm: 28 }, { cost: 1500, gewinn: 90, farm: 32, jobs: 4 }, { cost: 2400, gewinn: 110, farm: 38, jobs: 4 }] },
+  postoffice: { w: 3, h: 2, cost: 1200, tier: 0, cat: 'public', up: 35, jobs: 2, open: [8, 17], days: 'mosa', tags: ['klatsch'], post: 1, cover: 14, need: { pop: 30 }, fans: ['alt', 'familie'], lvs: [{ cost: 800, cover: 18, up: 40 }, { cost: 1300, cover: 24, up: 48, jobs: 3 }, { cost: 2000, cover: 30, up: 56, jobs: 4 }] },
+  florist: { w: 2, h: 2, cost: 700, tier: 0, cat: 'shops', gewinn: 40, jobs: 1, open: [8, 18], days: 'mosa', tags: ['natur', 'kunst'], price: 1, exp: 7, lease: 1, fx: { P: 1, r: 3 }, need: { pop: 30 }, fans: ['alt', 'fein'], lvs: [{ cost: 450, gewinn: 50, exp: 9 }, { cost: 750, gewinn: 62, exp: 11, jobs: 2 }, { cost: 1200, gewinn: 76, exp: 13, jobs: 2 }] },
+  pharmacy: { w: 2, h: 2, cost: 1200, tier: 0, cat: 'shops', gewinn: 60, jobs: 2, open: [8, 18], days: 'mosa', tags: ['klatsch', 'ruhe'], price: 1, exp: 8, lease: 1, apo: 1, cover: 14, need: { pop: 50 }, fans: ['alt', 'familie'], lvs: [{ cost: 700, gewinn: 74, exp: 10, cover: 18 }, { cost: 1200, gewinn: 90, exp: 12, cover: 22, jobs: 3 }, { cost: 1900, gewinn: 110, exp: 14, cover: 28, jobs: 3 }] },
+  pizzeria: { w: 3, h: 2, cost: 1600, tier: 0, cat: 'food', gewinn: 80, jobs: 3, open: [11, 23], days: 'all', tags: ['essen', 'klatsch'], food: 1, price: 1, exp: 12, ware: 1, lease: 1, need: { pop: 50 }, fans: ['jung', 'familie'], lvs: [{ cost: 900, gewinn: 100, exp: 14 }, { cost: 1500, gewinn: 124, exp: 17, jobs: 4, pizza: 1, cover: 14 }, { cost: 2400, gewinn: 152, exp: 21, jobs: 5, pizza: 1, cover: 22 }] },
+  records: { w: 2, h: 2, cost: 1400, tier: 0, cat: 'shops', gewinn: 70, jobs: 1, open: [10, 19], days: 'mosa', tags: ['musik', 'tanz'], price: 1, exp: 9, lease: 1, fx: { P: 1, r: 3 }, need: { pop: 50 }, fans: ['jung', 'gothic'], lvs: [{ cost: 800, gewinn: 86, exp: 11 }, { cost: 1300, gewinn: 106, exp: 13, jobs: 2 }, { cost: 2100, gewinn: 130, exp: 16, jobs: 2 }] },
+  grange: { w: 3, h: 2, cost: 1400, tier: 0, cat: 'public', up: 25, jobs: 1, open: [9, 22], days: 'all', tags: ['klatsch', 'tanz', 'kegeln'], gem: 1, cover: 14, fx: { P: 1, r: 4 }, need: { pop: 50 }, fans: ['alt', 'land', 'familie'], lvs: [{ cost: 900, cover: 18, up: 30 }, { cost: 1400, cover: 22, up: 36, jobs: 2 }, { cost: 2200, cover: 28, up: 42, jobs: 2 }] },
+  motel: { w: 3, h: 3, cost: 2600, tier: 0, cat: 'services', jobs: 2, open: [0, 24], shift: [7, 19], days: 'all', up: 20, rooms: 4, rate: 5, fx: { P: 0.5, r: 3 }, need: { pop: 50 }, fans: ['jung'], gegner: ['alt'], lvs: [{ cost: 1400, rooms: 6 }, { cost: 2300, rooms: 8, jobs: 3, up: 26 }, { cost: 3600, rooms: 10, jobs: 4, up: 32 }] },
+  sportsground: { w: 3, h: 3, cost: 1500, tier: 0, cat: 'fun', gewinn: 50, jobs: 1, open: [9, 21], days: 'all', tags: ['sport'], outdoor: 1, price: 1, exp: 10, fx: { P: 1, r: 4 }, need: { pop: 50 }, fans: ['familie', 'jung', 'arbeiter'], lvs: [{ cost: 900, gewinn: 62, exp: 12 }, { cost: 1500, gewinn: 76, exp: 15, jobs: 2 }, { cost: 2400, gewinn: 94, exp: 18, jobs: 2 }] },
+  carwash: { w: 3, h: 2, cost: 1500, tier: 0, cat: 'services', gewinn: 70, jobs: 1, open: [8, 19], days: 'mosa', tags: ['autos'], price: 1, exp: 7, lease: 1, fx: { A: 0.3, r: 2 }, need: { pop: 80 }, fans: ['arbeiter'], lvs: [{ cost: 800, gewinn: 86, exp: 8 }, { cost: 1300, gewinn: 106, exp: 10, jobs: 2 }, { cost: 2100, gewinn: 130, exp: 12, jobs: 2 }] },
+  apartments: { w: 2, h: 2, cost: 1400, tier: 0, cat: 'living', cap: 9, units: 3, miete: 48, need: { pop: 80 }, fans: ['familie', 'jung'], lvs: [{ cost: 900, cap: 12, units: 4, miete: 64 }, { cost: 1500, cap: 15, units: 5, miete: 80 }, { cost: 2400, cap: 18, units: 6, miete: 96 }] },
+  library: { w: 2, h: 2, cost: 1300, tier: 0, cat: 'public', up: 30, jobs: 1, open: [10, 18], days: 'mosa', tags: ['lesen', 'ruhe'], buch: 1, cover: 14, need: { pop: 80 }, fans: ['alt', 'familie', 'gothic'], lvs: [{ cost: 800, cover: 18, up: 36 }, { cost: 1300, cover: 24, up: 42, jobs: 2 }, { cost: 2000, cover: 30, up: 50, jobs: 2 }] },
+  chapel: { w: 2, h: 2, cost: 1100, tier: 0, cat: 'public', up: 15, open: [7, 20], days: 'all', tags: ['ruhe', 'klatsch'], kirche: 1, cover: 16, need: { pop: 80 }, fans: ['alt', 'familie'], lvs: [{ cost: 700, cover: 20, up: 18 }, { cost: 1200, cover: 24, up: 22 }, { cost: 1900, cover: 30, up: 26 }] },
+  vet: { w: 2, h: 2, cost: 1300, tier: 0, cat: 'services', gewinn: 60, jobs: 1, open: [8, 18], days: 'mosa', tags: ['tiere'], traits: ['tierlieb'], price: 1, exp: 6, lease: 1, fx: { P: 0.5, r: 2 }, need: { pop: 80 }, fans: ['land', 'alt'], lvs: [{ cost: 750, gewinn: 74, exp: 7 }, { cost: 1250, gewinn: 90, exp: 9, jobs: 2 }, { cost: 2000, gewinn: 110, exp: 11, jobs: 2 }] },
+  diner: { w: 3, h: 2, cost: 1800, tier: 0, cat: 'food', gewinn: 90, jobs: 3, open: [6, 24], shift: [6, 15], days: 'all', tags: ['essen', 'klatsch', 'musik'], food: 1, price: 1, exp: 13, ware: 1, lease: 1, fx: { P: 1, r: 3 }, need: { pop: 80 }, fans: ['jung', 'arbeiter'], lvs: [{ cost: 1000, gewinn: 112, exp: 15 }, { cost: 1700, gewinn: 138, exp: 18, jobs: 4 }, { cost: 2700, gewinn: 170, exp: 22, jobs: 5 }] },
+  comics: { w: 2, h: 2, cost: 1200, tier: 0, cat: 'shops', gewinn: 60, jobs: 1, open: [12, 19], days: 'mosa', tags: ['lesen', 'kunst', 'arcade'], price: 1, exp: 8, maxAge: 40, lease: 1, need: { pop: 80 }, fans: ['jung'], lvs: [{ cost: 700, gewinn: 74, exp: 10 }, { cost: 1150, gewinn: 92, exp: 12, jobs: 2 }, { cost: 1850, gewinn: 112, exp: 15, jobs: 2 }] },
+  computers: { w: 2, h: 2, cost: 2200, tier: 0, cat: 'shops', gewinn: 110, jobs: 2, open: [10, 19], days: 'mosa', tags: ['basteln', 'arcade'], price: 2, exp: 8, lease: 1, need: { pop: 130 }, fans: ['jung'], lvs: [{ cost: 1200, gewinn: 136, exp: 10 }, { cost: 2000, gewinn: 168, exp: 12, jobs: 3 }, { cost: 3200, gewinn: 206, exp: 15, jobs: 3 }] },
+  photo: { w: 2, h: 2, cost: 1100, tier: 0, cat: 'shops', gewinn: 55, jobs: 1, open: [9, 18], days: 'mosa', tags: ['kunst', 'klatsch'], price: 1, exp: 8, lease: 1, need: { pop: 130 }, fans: ['familie', 'fein'], lvs: [{ cost: 650, gewinn: 68, exp: 10 }, { cost: 1050, gewinn: 84, exp: 12, jobs: 2 }, { cost: 1700, gewinn: 104, exp: 14, jobs: 2 }] },
+  bmx: { w: 3, h: 3, cost: 1200, tier: 0, cat: 'fun', gewinn: 45, jobs: 1, open: [13, 20], days: 'all', tags: ['sport', 'arcade'], outdoor: 1, price: 1, exp: 9, maxAge: 25, need: { pop: 130 }, fans: ['jung'], gegner: ['alt'], lvs: [{ cost: 700, gewinn: 56, exp: 11 }, { cost: 1150, gewinn: 70, exp: 13 }, { cost: 1850, gewinn: 88, exp: 16, jobs: 2 }] },
+  skatepark: { w: 3, h: 3, cost: 1500, tier: 0, cat: 'fun', gewinn: 40, jobs: 1, open: [12, 21], days: 'all', tags: ['sport', 'musik'], outdoor: 1, price: 1, exp: 9, maxAge: 28, need: { pop: 200 }, fans: ['jung'], gegner: ['alt'], lvs: [{ cost: 850, gewinn: 50, exp: 11 }, { cost: 1400, gewinn: 62, exp: 13 }, { cost: 2200, gewinn: 78, exp: 16, jobs: 2 }] },
+  hangout: { w: 2, h: 2, cost: 900, tier: 0, cat: 'public', up: 20, jobs: 1, open: [14, 22], days: 'all', tags: ['musik', 'arcade', 'tanz'], maxAge: 21, jugend: 1, cover: 14, need: { pop: 200 }, fans: ['jung'], gegner: ['alt'], lvs: [{ cost: 600, cover: 18, up: 24 }, { cost: 1000, cover: 22, up: 28, jobs: 2 }, { cost: 1600, cover: 28, up: 34, jobs: 2 }] },
+  villa: { w: 3, h: 3, cost: 2800, tier: 0, cat: 'living', cap: 4, miete: 80, fein: 1, fx: { P: 1.5, r: 3 }, need: { pop: 200 }, fans: ['fein'], lvs: [{ cost: 1500, miete: 92 }, { cost: 2400, cap: 5, miete: 106 }, { cost: 3600, miete: 122, fx: { P: 2, r: 3 } }] },
+  lido: { w: 3, h: 3, cost: 2400, tier: 0, cat: 'fun', gewinn: 110, jobs: 2, open: [9, 20], days: 'all', tags: ['sport', 'natur', 'klatsch'], outdoor: 1, saison: [0, 1], price: 1, exp: 14, fx: { P: 2, r: 4 }, need: { pop: 300 }, fans: ['familie', 'jung'], lvs: [{ cost: 1300, gewinn: 136, exp: 17 }, { cost: 2100, gewinn: 168, exp: 20, jobs: 3 }, { cost: 3300, gewinn: 206, exp: 24, jobs: 4 }] },
+};
+Object.assign(BDEF, W1);
+const W1IDS = Object.keys(W1);
 const CATS = [
   { id: 'living', items: ['wohnwagen', 'huette', 'siedlung', 'studentenheim', 'seniorenheim', 'bungalow', 'reihenhaus'] },
   { id: 'farm', items: ['hof', 'feld', 'huehner', 'muehle', 'molkerei', 'landmaschinen'] },
@@ -109,12 +147,18 @@ const CATS = [
   { id: 'food', items: ['imbiss', 'eisdiele', 'cafe', 'wirtshaus'] },
   { id: 'fun', items: ['rollschuh', 'minigolf', 'spielhalle', 'kino', 'disco', 'bowling'] },
   { id: 'services', items: ['spedition', 'autohaendler', 'werkstatt', 'taxi', 'tankstelle', 'waschsalon'] },
-  { id: 'public', items: ['polizei', 'arzt', 'feuerwehr', 'park', 'spielplatz', 'kindergarten', 'schule', 'friedhof'], subs: [{ id: 'dienste', items: ['polizei', 'arzt', 'feuerwehr'] }, { id: 'familie', items: ['park', 'spielplatz', 'kindergarten', 'schule', 'friedhof'] }] },
+  { id: 'public', items: ['polizei', 'arzt', 'feuerwehr', 'sparkasse', 'park', 'spielplatz', 'kindergarten', 'schule', 'friedhof'], subs: [{ id: 'dienste', items: ['polizei', 'arzt', 'feuerwehr', 'sparkasse'] }, { id: 'familie', items: ['park', 'spielplatz', 'kindergarten', 'schule', 'friedhof'] }] },
   { id: 'industry', items: ['saegewerk', 'schreinerei', 'steinbruch', 'baufirma'] },
   { id: 'roads', items: ['road_street', 'road_dirt', 'road_cross', 'road_remove'] },
   { id: 'land', items: ['pine', 'bush', 'rock', 'pond'] },
   { id: 'deco', items: ['bank', 'flowers', 'lamp', 'brunnen', 'baum'] },
 ];
+{ // WELLE 1: neue Gebäude in die Baumenü-Kategorien (nach den alten, damit vertraute Karten an ihrem Platz bleiben)
+  const pub = CATS.find(c => c.id === 'public'); pub.subs.push({ id: 'gemeinschaft', items: [] });
+  const add = (c, ids, sub) => { const C = CATS.find(x => x.id === c); C.items.push(...ids); if (sub && C.subs) C.subs.find(x => x.id === sub).items.push(...ids); };
+  add('living', ['apartments', 'villa']); add('farm', ['orchard', 'dairyfarm']); add('shops', ['farmstand', 'florist', 'pharmacy'], 'alltag'); add('shops', ['records', 'comics', 'computers', 'photo'], 'besonders');
+  add('food', ['pizzeria', 'diner']); add('fun', ['sportsground', 'bmx', 'skatepark', 'lido']); add('services', ['salon', 'vet', 'carwash', 'motel']);
+  add('public', ['fireshed', 'postoffice'], 'dienste'); add('public', ['square', 'library', 'chapel', 'grange', 'hangout'], 'gemeinschaft'); add('deco', ['phonebox']); }
 for (const k in BDEF) {
   const d = BDEF[k]; d.id = k; d.stufe = d.tier; d.house = d.cap || 0; d.home = d.cap ? 1 : 0; d.appeal = d.fx && d.fx.P || 0;
   if (!d.shift && d.open) d.shift = [d.open[0], Math.min(d.open[1], d.open[0] + 9)];
@@ -132,6 +176,10 @@ const bn = b => b && b.lv > 1 && BDEF[b.t] && BDEF[b.t].lvs ? t('s_b_' + b.t + '
 const bnm = bn;
 const nextLv = b => { const d = BDEF[b.t]; return d.lvs && (b.lv || 1) < d.lvs.length ? d.lvs[b.lv || 1] : null; };
 const LVART = { studentenheim: 'dorm', seniorenheim: 'senior', wohnwagen: 'wagen', huette: 'haus', siedlung: 'apt', polizei: 'pol', arzt: 'med', baeckerei: 'bak', spielplatz: 'play', kindergarten: 'kiga', schule: 'school', feuerwehr: 'fire', saegewerk: 'saw', schreinerei: 'join', moebelhaus: 'furn', steinbruch: 'quarry', baufirma: 'build', autohaendler: 'dealer', werkstatt: 'garage', taxi: 'taxi', eisdiele: 'ice', kino: 'cine', disco: 'disco', bowling: 'bowl', rollschuh: 'rink', spielhalle: 'arc', videothek: 'vid', muehle: 'mill', molkerei: 'dairy', metzgerei: 'butch', spedition: 'cargo', supermarkt: 'mart' };
+// Neue Stufen-Grafiken (world-art: <id>2…4, Grundbild = Stufe 1; Bank: savings1…4)
+const LVA = { bungalow: 'bungalow', reihenhaus: 'rowhouse', hof: 'farm', huehner: 'henhouse', landmaschinen: 'farmshop', kiosk: 'kiosk', gemischt: 'general', grossmarkt: 'wholesale', imbiss: 'snack', cafe: 'cafe', wirtshaus: 'inn', baumarkt: 'diy', waschsalon: 'laundry', tankstelle: 'gas', minigolf: 'minigolf', rathaus: 'townhall', park: 'park', friedhof: 'cemetery', bushalt: 'busstop', sparkasse: 'savings' };
+for (const k of W1IDS) LVA[k] = k;   // WELLE 1: Stufe 1 = <id>, dann <id>2…4 (js/art-neu.js)
+const artOf = (tp, lv) => { lv = lv || 1; if (LVART[tp]) return LVART[tp] + lv; const A = window.ART2, k = LVA[tp]; if (k && A && A.has(k + lv)) return k + lv; return window.ARTID ? ARTID(tp) : tp; };
 for (const c of CATS) { Object.defineProperty(c, 'name', { get: () => t('s_cat_' + c.id) }); if (c.subs) for (const s of c.subs) Object.defineProperty(s, 'name', { get: () => t('s_sub_' + s.id) }); }
 const BORDER = [].concat(...CATS.map(c => c.items));
 // ---------- Ausstrahlungen (Abschnitt 17): 6 Arten statt Zahlen-Kreise. Jedes Gebäude hat mind. 1 gute + 1 schlechte. ----------
@@ -164,13 +212,26 @@ const AURA = {
   spielhalle: [['leben', 1, 3, 'abend'], ['laerm', -2, 3, 'musik']], minigolf: [['gruen', 2, 4], ['laerm', -1, 1, 'treff']],
   tankstelle: [['sicher', 1, 3, 'licht'], ['verkehr', -2, 3], ['geruch', -1, 2, 'benzin']], waschsalon: [['leben', 1, 2, 'treff2'], ['laerm', -1, 1, 'maschinen']],
   rathaus: [['leben', 2, 5, 'mitte'], ['sicher', 1, 5], ['verkehr', -1, 1]], park: [['gruen', 4, 5], ['sicher', -1, 2, 'nachts']], friedhof: [['gruen', 1, 3], ['leben', -1, 3, 'trist']],
+  sparkasse: [['leben', 1, 3, 'laden'], ['sicher', 1, 2]],
   polizei: [['sicher', 3, 4], ['verkehr', -1, 2, 'sirene']], arzt: [['sicher', 2, 4, 'hilfe'], ['verkehr', -1, 1]], spielplatz: [['gruen', 2, 4, 'spiel'], ['laerm', -1, 2, 'kinder']],
   kindergarten: [['leben', 2, 3, 'kinder2'], ['verkehr', -1, 2, 'morgens']], schule: [['leben', 2, 3, 'kinder2'], ['verkehr', -1, 3, 'morgens']], feuerwehr: [['sicher', 2, 4], ['laerm', -1, 2, 'sirene']],
   bushalt: [['verkehr', -1, 1, 'bus'], ['leben', 1, 2, 'bus2']], saegewerk: [['leben', 1, 2, 'arbeit'], ['laerm', -5, 5, 'saege']],
   bank: [['leben', 1, 2, 'bank'], ['laerm', -1, 1, 'treff']], flowers: [['gruen', 1, 2], ['geruch', -1, 1, 'pollen']], lamp: [['sicher', 1, 2, 'licht'], ['licht', -1, 1, 'licht2']],
-  brunnen: [['gruen', 2, 3], ['laerm', -1, 1, 'plaetschern']], baum: [['gruen', 1, 2], ['sicher', -1, 1, 'dunkel']], pine: [['gruen', 1, 2], ['sicher', -1, 1, 'dunkel']],
-  bush: [['gruen', 1, 2], ['sicher', -1, 1, 'dunkel']], rock: [['gruen', 1, 2, 'natur'], ['verkehr', -1, 1, 'imweg']],
+  brunnen: [['gruen', 2, 3], ['laerm', -1, 1, 'plaetschern']], baum: [['gruen', 1, 2]], pine: [['gruen', 1, 2]],   // POLISH: Natur wirkt nur als Grün
+  bush: [['gruen', 1, 2]], rock: [['gruen', 1, 2, 'natur']],
 };
+Object.assign(AURA, {   // WELLE 1
+  phonebox: [['sicher', 1, 2, 'notruf'], ['licht', -1, 1, 'licht2']], farmstand: [['leben', 1, 3, 'hofladen'], ['verkehr', -1, 1, 'parkplatz']], orchard: [['gruen', 2, 3, 'obst'], ['geruch', -1, 1, 'duenger']],
+  fireshed: [['sicher', 2, 3], ['laerm', -1, 2, 'sirene']], salon: [['leben', 1, 3, 'treff2'], ['geruch', -1, 1, 'haarspray']], square: [['leben', 3, 5, 'mitte'], ['laerm', -1, 2, 'treff']],
+  dairyfarm: [['geruch', -3, 3, 'stall'], ['gruen', 1, 3, 'land']], postoffice: [['leben', 2, 4, 'post'], ['verkehr', -1, 2, 'liefer']], florist: [['gruen', 1, 2, 'blumen'], ['geruch', -1, 1, 'pollen']],
+  pharmacy: [['sicher', 1, 3, 'hilfe'], ['verkehr', -1, 1]], pizzeria: [['leben', 2, 3, 'essen'], ['geruch', -1, 2, 'fett']], records: [['leben', 1, 3, 'abend'], ['laerm', -1, 2, 'musik']],
+  grange: [['leben', 2, 4, 'treff2'], ['laerm', -1, 2, 'musik']], motel: [['leben', 1, 3, 'gaeste'], ['licht', -1, 2, 'neon']], sportsground: [['leben', 2, 4, 'sport'], ['laerm', -2, 3, 'jubel']],
+  carwash: [['leben', 1, 2, 'autos'], ['laerm', -1, 2, 'maschinen'], ['verkehr', -1, 2]], apartments: [['leben', 1, 2], ['laerm', -1, 2, 'viele']], library: [['leben', 1, 3, 'lesen'], ['verkehr', -1, 1]],
+  chapel: [['gruen', 1, 2, 'stille'], ['laerm', -1, 3, 'glocken']], vet: [['sicher', 1, 2, 'hilfe'], ['laerm', -1, 1, 'bellen']], diner: [['leben', 2, 4, 'abend'], ['licht', -1, 2, 'neon']],
+  comics: [['leben', 1, 3, 'treff2'], ['laerm', -1, 1, 'treff']], computers: [['leben', 1, 3, 'laden'], ['licht', -1, 1, 'bildschirm']], photo: [['leben', 1, 3, 'laden'], ['geruch', -1, 1, 'chemie']],
+  bmx: [['leben', 1, 3, 'jung'], ['laerm', -1, 2, 'kinder']], skatepark: [['leben', 2, 3, 'jung'], ['laerm', -2, 3, 'rollen']], hangout: [['leben', 2, 3, 'jung'], ['laerm', -2, 3, 'musik']],
+  villa: [['gruen', 2, 3, 'garten'], ['verkehr', -1, 1, 'auto']], lido: [['leben', 3, 4, 'sommer'], ['laerm', -2, 3, 'kinder']],
+});
 // Bewohner-Gruppen: wie stark sie jede Art spüren (0 = egal, negativ = dreht sich um, z. B. Pendler mögen gute Anbindung)
 const GRP = ['familie', 'paar', 'single', 'jugend', 'rentner', 'pendler'];
 const GW = { alle: { laerm: 1, gruen: 1, geruch: 1, verkehr: 1, sicher: 1, leben: 1, licht: 1 },
@@ -191,7 +252,7 @@ const P = () => window.PEOPLE;
 
 function newState() {
   return { v: SAVE_V, gold: 10000, ansehen: 10, herz: 40, stage: 0, rights: 0, day: 0, time: 0.27, tick: 0, speed: 1, ring: 0, b: [], people: [], queue: [], rumors: [], wishes: [], letters: [],
-    tax: { grund: 10, gewerbe: 15 }, ledger: { today: {}, yesterday: {}, month: {}, hist: [] }, story: { i: 0, done: {}, intro: {} }, stat: {}, flags: { foerderKiste: 2 }, cut: {}, goals: {}, nextId: 1,
+    tax: { grund: 10, gewerbe: 15 }, ledger: { today: {}, yesterday: {}, month: {}, hist: [] }, story: { i: 0, done: {}, intro: {} }, stat: {}, flags: { foerderKiste: 2, bankMig: 1, earnFix: 1 }, cut: {}, goals: {}, nextId: 1,
     fame: 10, stars: 0, m: [], cam: null, ter: null, rainT: 0, wet: 0, nextRain: 500, krise: -9, fest: null, festN: 0, wilmaDay: -1, fresh: 1 };
 }
 
@@ -301,15 +362,15 @@ let SIDE = 6.5;   // Gehsteig-Mitte (Gehsteig ist 3 Einheiten breit)
 const bOf = id => S.b.find(b => b.id === id);
 const doorRel = {};
 function doorOf(b) { // Türfeld: aus der Grafik (ART2 … door), sonst unten in der Mitte
-  const dk = b.t + ':' + (LVART[b.t] ? b.lv || 1 : 1); let r = doorRel[dk]; const mir = b.id ? b.r : rotG, d = DB({ t: b.t, lv: b.lv });
-  if (!r) { r = [d.w >> 1, d.h]; try { const k = LVART[b.t] ? LVART[b.t] + (b.lv || 1) : window.ARTID && ARTID(b.t), sp = k && window.ART2 && ART2.has(k) ? ART2.building(k, 0) : null; if (sp && sp.door && !d.decor && !d.flat) { const dx = sp.door[0], dy = sp.door[1]; r = dx >= d.w ? [d.w, clamp(Math.floor(dy), 0, d.h - 1)] : [clamp(Math.floor(dx), 0, d.w - 1), d.h]; } } catch (e) { } doorRel[dk] = r; }
+  const dk = b.t + ':' + (LVART[b.t] || LVA[b.t] ? b.lv || 1 : 1); let r = doorRel[dk]; const mir = b.id ? b.r : rotG, d = DB({ t: b.t, lv: b.lv });
+  if (!r) { r = [d.w >> 1, d.h]; try { const k = artOf(b.t, b.lv), sp = k && window.ART2 && ART2.has(k) ? ART2.building(k, 0) : null; if (sp && sp.door && !d.decor && !d.flat) { const dx = sp.door[0], dy = sp.door[1]; r = dx >= d.w ? [d.w, clamp(Math.floor(dy), 0, d.h - 1)] : [clamp(Math.floor(dx), 0, d.w - 1), d.h]; } } catch (e) { } doorRel[dk] = r; }
   if (!mir) return [b.x + r[0], b.y + r[1]];
   return r[0] >= d.w ? [b.x + d.h - 1 - r[1], b.y + r[0]] : [b.x + r[1], b.y + d.w - 1 - r[0]];   /* echte Vierteldrehung (Modell-Richtung 1 bzw. 3), der Eingang bleibt sichtbar */
 }
 const dayOk = days => { const wd = S.day % 7; return !days || days === 'all' ? true : days === 'mofr' ? wd < 5 : days === 'mosa' ? wd < 6 : true; };
 const isOpenH = (o, days) => { if (!o) return false; const h = S.time * 24; if (!(o[0] === 0 && o[1] === 24) && !P().inWin(h, o[0], o[1])) return false; return dayOk(days); };
 const staffOf = b => S.people.filter(p => p.job === b.id);
-function isOpen(b) { const d = DB(b); if (b.closed || b.betrieb === 'leer') return false; if (d.outdoor) return true; if (!d.open) return false; if (d.jobs && !b.staff) return false; return isOpenH(d.open, d.days); }
+function isOpen(b) { const d = DB(b); if (b.closed || b.betrieb === 'leer') return false; if (d.saison && !saisonOk(d)) return false; if (d.outdoor) return true; if (!d.open) return false; if (d.jobs && !b.staff) return false; return isOpenH(d.open, d.days); }
 function footFree(d, x, y) {
   for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= MW || Y >= MH || !unlocked(X, Y) || terrain[Y * MW + X]) return false; if (occ[Y * MW + X] > 0) return false; }
   return true;
@@ -318,7 +379,7 @@ const pcache = { k: '', v: false };
 const atRoad = (x, y) => isRoad(x, y) || isRoad(x + 1, y) || isRoad(x - 1, y) || isRoad(x, y + 1) || isRoad(x, y - 1);
 const needRoad = d => !d.decor && !d.flat && !d.land && !d.paintObj;   // der Eingang muss an einer Straße (oder einem Feldweg) liegen
 // Modell-Richtung (0–3) zu einem Gebäude oder zum Bau-Schatten
-function rotOf(b) { const mir = b.id ? b.r : rotG; if (!mir) return 0; doorOf(b); const r = doorRel[b.t + ':' + (LVART[b.t] ? b.lv || 1 : 1)], d = DB({ t: b.t, lv: b.lv }); return r && r[0] >= d.w ? 1 : 3; }
+function rotOf(b) { const mir = b.id ? b.r : rotG; if (!mir) return 0; doorOf(b); const r = doorRel[b.t + ':' + (LVART[b.t] || LVA[b.t] ? b.lv || 1 : 1)], d = DB({ t: b.t, lv: b.lv }); return r && r[0] >= d.w ? 1 : 3; }
 function canPlace(tp, x, y) {
   const d = PD(tp); if (!d || d.paint) return false;
   const key = tp + ',' + x + ',' + y + ',' + occVer + ',' + S.ring + ',' + rotG; if (pcache.k === key) return pcache.v;
@@ -331,7 +392,7 @@ function canPlace(tp, x, y) {
 // ---------- Verschieben (r29): Gebäude mit allem (Stufe, Bewohner, Pächter, Personal, Lager) an einen neuen Platz ----------
 const movingB = () => S.b.find(b => b.moving);
 function moveCost(b) { b = b || movingB(); if (!b) return 0; const ch1 = window.STORY && !S.flags.free && !(S.story && S.story.done && S.story.done.markt); return ch1 ? 0 : Math.round((BDEF[b.t].cost || 0) * 0.1); }
-function moveStart(b) { if (!b || BDEF[b.t].paint || BDEF[b.t].paintObj) return false; for (const o of S.b) delete o.moving; b.moving = 1; buildOcc(); rotG = b.r ? 1 : 0; return true; }
+function moveStart(b) { if (!b || BDEF[b.t].paint) return false; for (const o of S.b) delete o.moving; b.moving = 1; buildOcc(); rotG = b.r ? 1 : 0; return true; }
 function moveCancel() { let n = 0; for (const o of S.b) if (o.moving) { delete o.moving; n++; } if (n) buildOcc(); }
 function moveTo(x, y) { const b = movingB(); if (!b) return false; const c = moveCost(b);
   if (S.gold < c) { toast(t('s_no_geldX', { g: Math.ceil(c - S.gold) })); return false; }
@@ -359,11 +420,21 @@ function bestRot(tp, x, y) { const d = BDEF[tp]; if (!d || d.paint || !needRoad(
   for (const r of [0, 1]) { rotG = r; const ok = canPlace(tp, x, y), [dx, dy] = doorOf({ t: tp, x, y }); let n = 9; for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) if (Math.abs(i) + Math.abs(j) < n && isRoad(dx + i, dy + j)) n = Math.abs(i) + Math.abs(j); sc[r] = (ok ? 0 : 100) + n; }
   rotG = r0; pcache.k = ''; return sc[1 - r0] < sc[r0] ? 1 - r0 : r0; }
 function clampGhost(tp, x, y) { const d = PD(tp) || { w: 1, h: 1 }; return [clamp(x, 0, MW - d.w), clamp(y, 0, MH - d.h)]; }
+// TIPP: Natur antippen/halten – Baum, Busch, Fels der Stadt verschieben (wird dabei zur Deko der Stadt) oder fällen
+const OBJB = { pine: 'pine', bush: 'bush', rock: 'rock' };
+const objOk = o => !!o && objs.includes(o) && unlocked(o.x, o.y);
+function objToB(o) { if (!objOk(o) || !OBJB[o.kind]) return null; const tp = OBJB[o.kind]; S.cut[o.n] = 1; objs = objs.filter(x => x !== o); o.mv = 1; V() && V().changed('o', o); delete o.mv; /* POLISH: Verschieben zählt nicht als Fällen (Fundstücke) */ const b = mkB(tp, o.x, o.y); b.v = o.v & 3; b.betrieb = 'stadt'; b.nat = 1; S.b.push(b); buildOcc(); pcache.k = ''; V() && V().changed('b', b); return b; }
+function fell(o) { if (!objOk(o)) return false; clearNature(o.x, o.y, 1, 1); sfx('build'); stat('gefaellt'); const w = WOOD[o.kind] || 0; if (w) { S.gold += w; led('s_l_bau', w); } saveSoon(); return w || true; }
+// POLISH: Holzgeld beim Fällen; bToObj = Verschieben ohne Ziehen zurücknehmen (Baum bleibt Natur); fellB = gepflanzten/verschobenen Baum fällen
+const WOOD = { pine: 5, dead: 3, bush: 0, rock: 0, baum: 4 }, NATB = { pine: 1, bush: 1, rock: 1, baum: 1 };
+function bToObj(b, o) { if (!b || !o || !S.b.includes(b) || b.x !== o.x || b.y !== o.y || objs.includes(o)) return false; S.b = S.b.filter(x => x !== b); delete S.cut[o.n]; objs.push(o); buildOcc(); pcache.k = ''; V() && V().changed('b', b); V() && V().unsel && V().unsel(b); o.mv = 1; V() && V().changed('o', o); delete o.mv; return true; }
+function fellB(b) { if (!b || !NATB[b.t] || !S.b.includes(b)) return false; const g0 = S.gold; S.b = S.b.filter(x => x !== b); if (b.nat) { const w = WOOD[b.t] || 0; if (w) { S.gold += w; led('s_l_bau', w); } } else { const back = Math.round((BDEF[b.t].cost || 0) * 0.3); if (back) { S.gold += back; led('s_l_bau', back); } }
+  buildOcc(); pcache.k = ''; V() && V().changed('b', b); V() && V().unsel && V().unsel(b); sfx('build'); stat('gefaellt'); if (b.nat) try { window.FUND && FUND.cut({ kind: b.t, x: b.x, y: b.y }); } catch (e) { /* egal */ } saveSoon(); return Math.round(S.gold - g0) || true; }
 // Bäume/Felsen auf dem Bauplatz werden gerodet
 function clearNature(x, y, w, h) { const gone = objs.filter(o => o.x >= x && o.x < x + w && o.y >= y && o.y < y + h); if (!gone.length) return 0; for (const o of gone) S.cut[o.n] = 1; objs = objs.filter(o => !gone.includes(o)); buildOcc(); for (const o of gone) V() && V().changed('o', o); return gone.length; }
 function mkB(tp, x, y) { const d = BDEF[tp]; return { id: S.nextId++, t: tp, x, y, v: (x * 7 + y * 13 + S.nextId) & 3, lv: 1, r: rotG && !d.paint ? 1 : 0, uses: 0, earned: 0, inside: [], stock: d.ware ? d.exp : 0, staff: 0, cust: 0, custY: 0, built: S.day, betrieb: d.lease ? 'leer' : 'stadt', mf: 1 }; }
 const kidsN = () => S.people.filter(p => p.age < 14).length;
-const reqLock = tp => { const d = BDEF[tp]; if (d && d.req === 'baeckerei' && !S.b.some(b => b.t === 'baeckerei' && !b.closed && b.betrieb !== 'leer')) return 's_req_baeckerei'; const n = d && d.need; if (n) { if (n.quest && window.STORY && !S.flags.free && !S.story.done[n.quest]) return 's_req_spaeter'; if (n.kids && kidsN() < n.kids && !S.b.some(b => b.t === tp)) return 's_req_kids'; if (n.b && !S.b.some(b => b.t === n.b)) return 's_req_' + n.b; if (n.pop && S.people.length < n.pop && !S.b.some(b => b.t === tp)) return n.pop > 15 ? 's_req_pop' + n.pop : 's_req_pop'; } return ''; };
+const reqLock = tp => { const d = BDEF[tp]; if (d && d.req === 'baeckerei' && !S.b.some(b => b.t === 'baeckerei' && !b.closed && b.betrieb !== 'leer')) return 's_req_baeckerei'; const n = d && d.need; if (n) { if (n.quest && window.STORY && !S.flags.free && !S.story.done[n.quest]) return 's_req_spaeter'; if (n.kids && kidsN() < n.kids && !S.b.some(b => b.t === tp)) return 's_req_kids'; if (n.b && !S.b.some(b => b.t === n.b)) return 's_req_' + n.b; if (n.pop && S.people.length < n.pop && !S.b.some(b => b.t === tp)) return n.pop === 15 ? 's_req_pop' : 's_req_pop' + n.pop; } return ''; };
 // ---------- Ausbau: das Gebäude wächst auf seinem festen Grundstück (kein Umplatzieren mehr nötig) ----------
 // Eigenheime (own) mit Bewohnern und verpachtete Läden bauen ihre Besitzer selbst aus (Bauantrag im Postfach); alles andere baut die Stadt.
 // Baufirma im Ort: Ausbauten 15 % billiger, mit Holz UND Ziegeln aus dem Ort 25 %
@@ -383,8 +454,8 @@ const upgradePlan = b => nextLv(b) ? { t: b.t, x: b.x, y: b.y, shift: 0, lv: (b.
 // Bauantrag der Besitzer: wer genug gespart hat (oder mit Förderung auskommt) und es will, fragt im Rathaus an
 const antragMoney = b => { const o = upOwner(b), ppl = o === 'paechter' ? [personById(b.paechter)].filter(Boolean) : S.people.filter(p => p.home === b.id && p.role !== 'schueler'); return { ppl, geld: ppl.reduce((s, p) => s + Math.max(0, p.geld), 0) }; };
 function antragDay() {
-  for (const it of (S.post || []).filter(x => x.bau && !x.done)) { const b = bOf(it.bau); if (!b || !b.antrag || S.day - it.day > 6) { it.done = 1; it.read = 1; if (b) { delete b.antrag; b.antragD = S.day; } } }
-  if ((S.post || []).filter(x => x.bau && !x.done).length >= 2) return;
+  for (const it of (S.post || []).filter(x => x.bau && !x.done && !x.firma)) { const b = bOf(it.bau); if (!b || !b.antrag || S.day - it.day > 6) { it.done = 1; it.read = 1; if (b) { delete b.antrag; b.antragD = S.day; } } }
+  if ((S.post || []).filter(x => x.bau && !x.done && !x.firma).length >= 2) return;
   for (const b of S.b) { const n = nextLv(b); if (!n || b.closed || b.antrag || upOwner(b) === 'stadt' || S.day - (b.antragD != null ? b.antragD : b.built || 0) < 3) continue;
     const m = antragMoney(b), a = m.ppl[0]; if (!a || m.geld < upC(n) * 0.5) continue;
     const eager = 0.22 * (a.ziel === 'haus' || a.ziel === 'laden' ? 1.8 : 1) * (a.traits.includes('zielstrebig') || a.stats.fleiss >= 7 ? 1.4 : 1) * (a.traits.includes('geizig') || a.traits.includes('gewohnheitstier') ? 0.5 : 1); if (R() > eager) continue;
@@ -394,6 +465,7 @@ function antragDay() {
     P().bubble(a, 'idee', true); stat('antrag'); return; }
 }
 function antragChoices(it) {
+  if (it.firma) return firmaChoices(it);   // r32s: Firmen-Antrag eines Bewohners
   const b = bOf(it.bau), n = b && nextLv(b); if (!b || !n || it.done || !b.antrag) return null; const foerder = it.need || Math.round(upC(n) * 0.3 / 10) * 10;
   const fin = (mode) => { it.done = 1; const m = antragMoney(b); if (mode === 'nein') { delete b.antrag; b.antragD = S.day + 3; for (const p of m.ppl) { p.mood = clamp(p.mood - 1.5, -10, 10); P().mem(p, 'antragNein'); P().bubble(p, 'naja', true); p.fav = Math.max(0, p.fav - 5); } stat('antragNein'); toast(t('s_ba_no', { n: it.who })); return; }
     const city = mode === 'foerder' ? foerder : 0; if (city && S.gold < city) { it.done = 0; toast(t('s_no_geldX', { g: Math.ceil(city - S.gold) })); return; }
@@ -536,7 +608,7 @@ function lageEffect(tp, x, y) {
   return { v: d.lg[0], r: d.lg[1], au, homes, n: homes.length, good: homes.filter(h => h.face === 'g').length, bad: homes.filter(h => h.face === 'r').length,
     lines: gs.map(o => ({ g: o.g, v: o.v, k: o.k, txt: t('s_grp_' + o.g) + ': ' + auPhrase(o) })) };
 }
-function lageInfo(tp, x, y) { const d = BDEF[tp]; if (!d || d.paint) return null; const o = { home: !!d.cap, eff: lageEffect(tp, x, y) }; if (d.cap) { Object.assign(o, lageAt(tp, x, y)); if (!d.zg) { const sc = GRP.map(g => ({ g, v: lageAt(tp, x, y, null, g).total })).sort((a, b) => b.v - a.v); o.best = sc[0]; o.worst = sc[sc.length - 1]; } } return o; }
+function lageInfo(tp, x, y) { const d = BDEF[tp]; if (!d || d.paint) return null; const o = { home: !!d.cap, eff: lageEffect(tp, x, y), kombo: komboAt(tp, x, y) }; if (d.cap) { Object.assign(o, lageAt(tp, x, y)); if (!d.zg) { const sc = GRP.map(g => ({ g, v: lageAt(tp, x, y, null, g).total })).sort((a, b) => b.v - a.v); o.best = sc[0]; o.worst = sc[sc.length - 1]; } } return o; }
 // Wärmekarte: Lage je Feld (für ein 1×1-Haus, Durchschnittsbewohner), nur neu gerechnet, wenn sich die Stadt ändert
 let lmVer = '', LM = null;
 function lageMap() { const k = occVer + ':' + S.b.length; if (lmVer === k && LM) return LM; lmVer = k; LM = new Float32Array(MW * MH);
@@ -604,7 +676,7 @@ function sell(b, p, mult) {
   b.uses++; b.cust++; if (p && p.st !== 'away' && d.cat === 'shops' && window.SND && SND.shopBell) SND.shopBell(b);
   const pay = (d.price || 1) * 2.2 * mult; if (p) { p.geld -= d.food && nearHof(p) ? pay * 0.8 : pay; if (b.q > 1.05) p.mood = clamp(p.mood + 0.2, -10, 10); }
   if (b.betrieb === 'pacht') { const o = personById(b.paechter); if (o) o.geld += pay * 0.35; }
-  else if (d.gewinn && d.exp) { const g = d.gewinn * 0.6 / (MONTH_DAYS * d.exp) * mult * taxW() * (b.supF || 1) * ECO; S.gold += g; b.earned += g; led('s_l_betrieb', g); S.saleAcc = (S.saleAcc || 0) + g; if (S.dayBk) S.dayBk.biz += g; }
+  else if (d.gewinn && d.exp) { const g = d.gewinn * 0.6 / (MONTH_DAYS * d.exp) * mult * taxW() * (b.supF || 1) * komboF(b) * ECO; S.gold += g; b.earned += g; led('s_l_betrieb', g); S.saleAcc = (S.saleAcc || 0) + g; if (S.dayBk) S.dayBk.biz += g; }
   if (p && p.st !== 'away' && d.exp) coinP(doorOf(b)[0] * T + 8, doorOf(b)[1] * T + 6);
   return true;
 }
@@ -627,7 +699,9 @@ function ecoDay() {
 // ---------- Lebensmittel-Kette: Mehl (Mühle ← Felder), Milch (Molkerei ← Hof), Fleisch (Metzgerei ← Hof) ----------
 // Abnehmer bekommen das Gut, wenn ein Erzeuger genug hat UND er nah ist (≤ 12 Felder) oder eine Spedition den Abnehmer in Reichweite hat.
 const KETTE = { mehl: { von: 'muehle', roh: 'feld', an: ['baeckerei', 'supermarkt'] }, milch: { von: 'molkerei', roh: 'hof', an: ['eisdiele', 'cafe', 'supermarkt'] }, fleisch: { von: 'metzgerei', roh: 'hof', an: ['imbiss', 'wirtshaus', 'supermarkt'] },
-  holz: { von: 'saegewerk', roh: 'frei', an: ['schreinerei', 'baufirma'] }, moebel: { von: 'schreinerei', roh: 'frei', an: ['moebelhaus'] }, ziegel: { von: 'steinbruch', roh: 'frei', an: ['baufirma'] }, wartung: { von: 'werkstatt', roh: 'frei', an: ['autohaendler', 'taxi'] } };
+  holz: { von: 'saegewerk', roh: 'frei', an: ['schreinerei', 'baufirma'] }, moebel: { von: 'schreinerei', roh: 'frei', an: ['moebelhaus'] }, ziegel: { von: 'steinbruch', roh: 'frei', an: ['baufirma'] }, wartung: { von: 'werkstatt', roh: 'frei', an: ['autohaendler', 'taxi'] },
+  obst: { von: 'orchard', roh: 'frei', an: ['farmstand'], min: 0.6 } };   // WELLE 1: Obstgarten → Hofladen (Obst verdirbt nicht ganz: Absatz mind. 60 %)
+KETTE.milch.roh2 = 'dairyfarm';   // WELLE 1: Kuhstall liefert Rohmilch an die Molkerei wie ein Hof
 const braucht = tp => Object.keys(KETTE).filter(g => KETTE[g].an.includes(tp));
 const ketteOffen = g => !window.STORY || !!S.story.done.felder;
 function ketteDay() {
@@ -635,13 +709,13 @@ function ketteDay() {
   const sped = S.b.filter(b => b.t === 'spedition' && act(b)), spedHat = c => sped.find(s => Math.abs(s.x - c.x) + Math.abs(s.y - c.y) <= DB(s).cover);
   for (const b of S.b) { if (braucht(b.t).length) { b.kette = {}; b.ketteF = 1; } if (b.t === 'spedition') b.tour = 0; }
   lieferQ = [];
-  for (const g in KETTE) { const K = KETTE[g], prod = S.b.filter(b => b.t === K.von && act(b)); let roh = K.roh === 'frei' ? 999 : 0; for (const b of S.b) { if (b.t !== K.roh || b.closed) continue; if (K.roh === 'feld') { if (!b.brach) roh += 5; } else if (act(b)) roh += 40; }
+  for (const g in KETTE) { const K = KETTE[g], prod = S.b.filter(b => b.t === K.von && act(b)); let roh = K.roh === 'frei' ? 999 : 0; for (const b of S.b) { if ((b.t !== K.roh && b.t !== K.roh2) || b.closed) continue; if (K.roh === 'feld') { if (!b.brach) roh += 5; } else if (act(b)) roh += 40; }
     for (const p of prod) { p.lager = Math.round(Math.min(DB(p).prodCap * clamp(leistung(p), 0.4, 1.1), roh / prod.length)); p.rohFehlt = roh < 1 ? 1 : 0; p.verkauft = 0; }
     for (const c of S.b) { if (!K.an.includes(c.t) || !act(c)) continue; const need = Math.max(3, Math.round((DB(c).exp || 8) * 0.5)); let why = prod.length ? 'knapp' : 'kein', got = null, via = null;
       for (const p of prod) { if (p.lager - p.verkauft < need) continue; const sp = spedHat(c); if (near(p, c)) { got = p; via = sp || null; break; } if (sp) { got = p; via = sp; break; } why = sped.length ? 'weit2' : 'weit'; }
       if (got) { got.verkauft += need; c.kette[g] = 1; c.ketteF *= 1.15; if (via) { via.tour++; lieferQ.push({ s: via.id, a: got.id, b: c.id, g }); } } else { c.kette[g] = why; if (ketteOffen(g) && (why !== 'kein' || S.stage >= 1)) c.ketteF *= 0.92; } }   /* im Dorf nur ein Hinweis, solange es den Erzeuger noch gar nicht gibt */
-    for (const p of prod) p.absatz = p.lager > 0 ? clamp(0.35 + 0.75 * p.verkauft / p.lager, 0.35, 1.1) : 0.2; }
-  for (const b of S.b) { if (b.ketteF && b.ketteF !== 1) b.supF = (b.supF || 1) * b.ketteF; if (b.t === 'spedition') b.absatz = clamp(0.3 + b.tour * 0.18, 0.3, 1.3); }
+    { const mn = K.min || 0.35; for (const p of prod) p.absatz = p.lager > 0 ? clamp(mn + 0.75 * p.verkauft / p.lager, mn, 1.1) : Math.min(0.2, mn); } }
+  for (const b of S.b) { if (b.ketteF) b.supF = (DB(b).ware ? (b.supF || 1) : 1) * b.ketteF;   /* WELLE 1: ohne Ware-Lieferung nicht mehr Tag für Tag aufmultiplizieren */ if (b.t === 'spedition') b.absatz = clamp(0.3 + b.tour * 0.18, 0.3, 1.3); }
 }
 function ketteLines(b) { const o = [], d = DB(b); if (b.closed || b.betrieb === 'leer') return o;
   if (d.macht) { const K = KETTE[d.macht]; o.push(b.rohFehlt ? t('s_ke_roh_' + K.roh) : t('s_ke_lager', { g: t('s_gut_' + d.macht), n: b.lager || 0, v: b.verkauft || 0 })); }
@@ -804,31 +878,63 @@ const netRate = () => { const R = S.rateT; if (!R) return 0; return R.rent + R.b
 const wageOf = p => p.role === 'erwachsen' && p.job ? 7 + (p.inc || 0) * 3 : 0;
 const wealthOf = p => { const g = p.geld || 0; return g < 25 ? 'arm' : g < 160 ? 'normal' : g < 420 ? 'wohlhabend' : 'reich'; };
 const BANK_R = { niedrig: { loan: 0.05, dep: 0.0015, found: 1.35 }, mittel: { loan: 0.10, dep: 0.003, found: 1 }, hoch: { loan: 0.16, dep: 0.0045, found: 0.7 } };
-const bankOn = () => S.stage >= 1 || !!S.loan;
+const bankB = () => { let m = null; for (const b of S.b) if (b.t === 'sparkasse' && !b.closed && (!m || (b.lv || 1) > (m.lv || 1))) m = b; return m; };
+const bankLv = () => { const b = bankB(); return b ? b.lv || 1 : S.flags && S.flags.bankAlt ? 1 : 0; };   // alte Spielstände: stilles Bank-Recht = Stufe 1
+const bankK = () => { const b = bankB(); return b ? DB(b).bankK || 1 : 1; };
+const bankOn = () => !!bankB() || !!(S.flags && S.flags.bankAlt) || !!S.loan;
 const bankR = () => BANK_R[S.bankRate || 'mittel'];
 function personDay(p) {   // nach people.newDay: Steuer auf den Lohn, Fleiß spart dazu, Faule geben mehr aus
   const w = wageOf(p); if (w) { p.geld -= w * LOHN_TAX; p.geld += ((p.stats && p.stats.fleiss || 5) - 5) * 0.45; }
   if (bankOn() && p.geld > 0) p.geld += p.geld * bankR().dep * 0.5;   // Sparzinsen (klein)
   p.wealth = wealthOf(p); }
-const loanLimit = () => Math.round(Math.max(1000, S.ansehen * 18 + S.people.length * 40) / 100) * 100;
+const bankLimitOf = d => Math.round(Math.max(1000, S.ansehen * 18 + S.people.length * 40) * (d.bankK || 1) / 100) * 100;
+const loanLimit = () => Math.round(Math.max(1000, S.ansehen * 18 + S.people.length * 40) * bankK() / 100) * 100;
 function takeLoan(g) { if (!bankOn()) return false; g = Math.round(+g || 0); const L = S.loan || { debt: 0 }; if (g <= 0 || L.debt + g * (1 + bankR().loan) > loanLimit() * 1.2) { toast(t('s_bk_limit')); return false; }
   L.debt = (L.debt || 0) + g * (1 + bankR().loan); L.taken = (L.taken || 0) + g; S.loan = L; S.gold += g; led('s_l_kredit', g); sfx('geld'); stat('kredit'); emit('event', { type: 'loan', g }); return true; }
 function setBankRate(r) { if (BANK_R[r]) S.bankRate = r; return S.bankRate; }
 // Firma: ein Stadtbetrieb (Bäckerei, Molkerei, Hof) wächst über 3 Stufen zur Marke mit eigenem Namen
 const FIRMA = { baeckerei: { sup: ['muehle', 'hof'], kind: 'bake' }, molkerei: { sup: ['hof'], kind: 'milk' }, hof: { sup: ['landmaschinen'], kind: 'farm' } };
 const FIRMA_LV = [{ cost: 2500, inc: 120 }, { cost: 6000, inc: 300 }, { cost: 12000, inc: 620 }];   // Firmengewinn pro Tag (vor Umständen)
+// r32s: alle Geschäfte können (voll ausgebaut) zur Firma werden; Kosten und Gewinn nach Größe des Betriebs (Gewinn im Vergleich zur Bäckerei) – gleiche Amortisation, kein Geld-Trick
+const FKIND = { kiosk: 'kiosk', gemischt: 'store', supermarkt: 'store', grossmarkt: 'store', metzgerei: 'butch', baumarkt: 'diy', moebelhaus: 'furn', videothek: 'video', imbiss: 'snack', cafe: 'cafe', wirtshaus: 'inn', eisdiele: 'ice', kino: 'cine', disco: 'disco', bowling: 'bowl', rollschuh: 'rink', spielhalle: 'arcade', minigolf: 'golf', tankstelle: 'gas', waschsalon: 'laundry', autohaendler: 'cars', werkstatt: 'garage', taxi: 'taxi', spedition: 'cargo', muehle: 'mill', huehner: 'farm', landmaschinen: 'tractor', schreinerei: 'wood', steinbruch: 'stone', baufirma: 'build', saegewerk: 'saw' };
+for (const k in FKIND) { const d = BDEF[k]; if (!d || FIRMA[k] || !d.gewinn) continue; FIRMA[k] = { sup: [...new Set(Object.values(KETTE).filter(g => g.an.includes(k)).map(g => g.von))], kind: FKIND[k], k: clamp(d.gewinn / 55, 0.4, 4) }; }
+const FIRMA_CITY = 0.25;   // Bewohner-Firma: Gewerbesteuer + kleiner Anteil für die Stadt
+const firmaL = (b, lv) => { const L = FIRMA_LV[lv], F = FIRMA[b.t]; if (!L || !F) return null; const k = F.k || 1; return { cost: Math.round(L.cost * k / 50) * 50, inc: L.inc * k }; };
+const firmaOwner = b => b.firma && b.firma.owner ? personById(b.firma.owner) : null;
 function firmaMult(b) { const F = b.firma; if (!F) return 0; const d = DB(b); let m = 1;
-  if (FIRMA[b.t] && !S.b.some(x => FIRMA[b.t].sup.includes(x.t) && !x.closed)) m *= 0.8;   // ohne Zulieferer weniger
+  if (FIRMA[b.t] && FIRMA[b.t].sup.length && !S.b.some(x => FIRMA[b.t].sup.includes(x.t) && !x.closed)) m *= 0.8;   // ohne Zulieferer weniger
   if ((b.staff || 0) < (d.jobs || 1)) m *= 0.6;                                             // ohne Personal läuft wenig
   if (F.werbung) m *= 1.15;
   if (S.b.some(x => x !== b && x.t === b.t && x.betrieb === 'pacht')) m *= 0.85;           // Konkurrenz im Ort
   if (F.flaute && S.day < F.flaute) m *= 0.6;                                                 // schlechter Monat
   return m; }
-function firmaUp(b, name) { const F = b.firma, lv = F ? F.lv : 0, L = FIRMA_LV[lv]; if (!L || !FIRMA[b.t] || b.betrieb !== 'stadt') return false;
+function firmaUp(b, name) { const F = b.firma, lv = F ? F.lv : 0, L = firmaL(b, lv); if (!L || !FIRMA[b.t] || b.betrieb !== 'stadt' || (F && F.owner)) return false;
   if (S.gold < L.cost) { toast(t('s_no_geldX', { g: Math.ceil(L.cost - S.gold) })); return false; }
   S.gold -= L.cost; led('s_l_bau', -L.cost); b.firma = { name: (name || (F && F.name) || t('s_fi_name_' + FIRMA[b.t].kind)).slice(0, 28), lv: lv + 1, werbung: F ? F.werbung : 0, flaute: F ? F.flaute : 0 };
   sfx('aufwerten'); fame(4, 'firma'); stat('firma'); emit('event', { type: 'firma', b }); toast(t('s_fi_done', { n: b.firma.name, l: b.firma.lv })); return true; }
-function firmaMonth() { for (const b of S.b) if (b.firma && R() < 0.22) { b.firma.flaute = S.day + 2; postAdd && postAdd({ kind: 'info', title: t('s_fi_flaute_t', { n: b.firma.name }), lines: [t('s_fi_flaute')] }); } }
+const firmaBuyCost = b => { let c = 0; for (let i = 0; i < (b.firma ? b.firma.lv : 0); i++) c += firmaL(b, i).cost; return Math.round(c * 0.9 / 50) * 50; };
+function firmaBuy(b) { const o = firmaOwner(b), c = firmaBuyCost(b); if (!b.firma || !b.firma.owner) return false; if (S.gold < c) { toast(t('s_no_geldX', { g: Math.ceil(c - S.gold) })); return false; }
+  S.gold -= c; led('s_l_bau', -c); if (o) { o.geld += c; o.mood = clamp(o.mood + 2, -10, 10); P().bubble(o, 'lachen', true); } delete b.firma.owner; if (b.betrieb === 'pacht') b.betrieb = 'stadt'; sfx('geld'); stat('firmaBuy'); toast(t('s_fa_bought', { f: b.firma.name })); return true; }
+// Bewohner/Pächter mit Geld und Unternehmergeist wollen ein voll ausgebautes Geschäft zur Firma machen – selten (höchstens 1 Antrag pro Spielwoche), als Brief ins Postfach
+const FA_TR = ['draufgaenger', 'abenteuerlustig', 'pflichtbewusst', 'rebell'];   // Unternehmergeist: mutig, abenteuerlustig oder sehr gewissenhaft
+function firmaAntragDay() {
+  for (const it of (S.post || []).filter(x => x.firma && !x.done)) if (S.day - it.day > 10) { it.done = 1; it.read = 1; }
+  if (S.day - (S.firmaAD != null ? S.firmaAD : -99) < 7 || (S.post || []).some(x => x.firma && !x.done) || R() > 0.45) return;
+  const bs = S.b.filter(b => FIRMA[b.t] && !b.firma && !b.closed && b.betrieb !== 'leer' && BDEF[b.t].lvs && !nextLv(b)); if (!bs.length) return;
+  const b = pick(bs), L = firmaL(b, 0); if (!L) return;
+  const pa = b.betrieb === 'pacht' ? personById(b.paechter) : null;
+  const rich = S.people.filter(p => p.role === 'erwachsen' && !p.main && p.geld >= L.cost * 0.6 && (wealthOf(p) === 'wohlhabend' || wealthOf(p) === 'reich') && ((p.traits || []).some(x => FA_TR.includes(x)) || p.ziel === 'laden' || (p.stats && p.stats.fleiss >= 7)));
+  const a = pa && pa.geld >= L.cost * 0.6 ? pa : rich.sort((x, y) => y.geld - x.geld)[0]; if (!a) return;
+  S.firmaAD = S.day; const name = t('s_fi_name_' + FIRMA[b.t].kind), cost = Math.min(L.cost, Math.round(a.geld * 0.9 / 10) * 10);
+  postAdd({ kind: 'antrag', bau: b.id, firma: 1, pid: a.id, who: P().name(a), fname: name, fcost: cost, title: t('s_fa_title', { n: a.first, b: bn(b), f: name }), lines: [t('s_fa_l1', { n: a.first, b: bn(b), f: name, g: cost }), t('s_fa_l2', { p: Math.round(FIRMA_CITY * 100) })] });
+  P().bubble(a, 'idee', true); stat('firmaAntrag'); }
+function firmaChoices(it) { const b = bOf(it.bau), a = personById(it.pid); if (!b || it.done) return null;
+  const fin = ok => { it.done = 1; it.read = 1; if (!ok) { if (a) { a.mood = clamp(a.mood - 1, -10, 10); P().bubble(a, 'naja', true); } toast(t('s_fa_no', { n: it.who })); return; }
+    if (!a || b.firma || b.closed) { toast(t('s_fa_weg')); return; } const c = Math.min(it.fcost, Math.max(0, a.geld)); a.geld -= c; b.firma = { name: it.fname, lv: 1, owner: a.id, werbung: 0, flaute: 0 }; a.mood = clamp(a.mood + 3, -10, 10); a.glow = 3; P().bubble(a, 'herz', true); fame(2, 'firma'); stat('firma'); emit('event', { type: 'firma', b }); toast(t('s_fa_ok', { n: a.first, f: it.fname })); };
+  return [{ id: 'ok', label: t('s_fa_ja'), run: () => fin(1) }, { id: 'nein', label: t('s_ba_nein'), run: () => fin(0) }]; }
+function firmaMonth() {
+  for (const b of S.b) { const o = firmaOwner(b), L = o && firmaL(b, b.firma.lv); if (o && L && o.geld >= L.cost * 1.2 && R() < 0.3) { o.geld -= L.cost; b.firma.lv++; stat('firmaOwnerUp'); postAdd({ kind: 'info', who: P().name(o), pid: o.id, title: t('s_fa_up_t', { f: b.firma.name, l: b.firma.lv }), lines: [t('s_fa_up', { n: o.first, f: b.firma.name })] }); } }
+  for (const b of S.b) if (b.firma && R() < 0.22) { b.firma.flaute = S.day + 2; postAdd && postAdd({ kind: 'info', title: t('s_fi_flaute_t', { n: b.firma.name }), lines: [t('s_fi_flaute')] }); } }
 // Straße entfernen: welche Gebäude verlieren dadurch ihren Anschluss?
 function roadLoss(tiles) { const old = tiles.map(([x, y]) => terrain[y * MW + x]); const G0 = BDEF.road_remove.terr != null ? BDEF.road_remove.terr : TER.GRASS;
   for (const [x, y] of tiles) if (terrain[y * MW + x] === TER.STREET || terrain[y * MW + x] === TER.CROSS || terrain[y * MW + x] === TER.DIRT) terrain[y * MW + x] = G0;
@@ -846,20 +952,21 @@ function bookDay(f) {   // f = Anteil des Tages: gebucht wird laufend (etwa jede
   f = f || 1; let rent = 0, biz = 0, pacht = 0, up = 0, roads = 0, firma = 0, lohn = 0, zins = 0, kredit = 0;
   for (const b of S.b) {
     const d = DB(b);
-    if (d.miete) rent += rentHouse(b) * clamp(landValue(b.x, b.y) / 70, 0.6, 1.5) * taxG();
+    if (d.miete) rent += rentHouse(b) * clamp(landValue(b.x, b.y) / 70, 0.6, 1.5) * taxG() * komboF(b);
     if (d.gewinn && !b.closed && b.betrieb !== 'leer') {
       const L = leistung(b); b.leistung = L;
-      if (b.betrieb === 'pacht') { const g = d.gewinn * 0.55 / MONTH_DAYS * taxW(); pacht += g; b.earned += g; }
-      else { const base = d.exp ? (d.werbe ? 0.5 : 0.4) : 1; const g = d.gewinn / MONTH_DAYS * base * L * (b.brach ? 0 : 1) * (b.absatz != null ? b.absatz : 1) * taxW(); biz += g; b.earned += g; if (d.lease) up += d.gewinn * 0.12 / MONTH_DAYS;
-        if (b.firma) { const fx = FIRMA_LV[b.firma.lv - 1].inc * firmaMult(b); firma += fx; b.earned += fx * f; if (b.firma.werbung) up += 6 * b.firma.lv; } }
+      if (b.betrieb === 'pacht') { const g = d.gewinn * 0.55 / MONTH_DAYS * taxW(); pacht += g; b.earned += g * ECO * f; }   // earned nur mit Tagesanteil f (vorher ~600× zu groß)
+      else { const base = d.exp ? (d.werbe ? 0.5 : 0.4) : 1; const g = d.gewinn / MONTH_DAYS * base * L * (b.brach ? 0 : 1) * (b.absatz != null ? b.absatz : 1) * taxW() * komboF(b) * (d.saison && !saisonOk(d) ? 0.15 : 1); biz += g; b.earned += g * ECO * f; if (d.lease) up += d.gewinn * 0.12 / MONTH_DAYS;
+        if (b.firma) { const L = firmaL(b, b.firma.lv - 1) || FIRMA_LV[b.firma.lv - 1], fx = L.inc * firmaMult(b), o = firmaOwner(b); b.earned += fx * ECO * f; if (o) { firma += fx * FIRMA_CITY; o.geld += fx * 0.45 * ECO * f; } else { firma += fx; if (b.firma.werbung) up += 6 * b.firma.lv; } } }
     }
     if (d.up && !b.closed) up += d.up / MONTH_DAYS;
+    if (d.rooms && !b.closed) { const g = (b.gaeste || 0) * d.rate * taxW() * komboF(b) * (b.staff ? 1 : 0.3); biz += g; b.earned += g * ECO * f; }   // WELLE 1: Motel – Übernachtungen der Gäste (Durchreisende, keine Bewohner)
   }
   for (let i = 0; i < MW * MH; i++) if (terrain[i] === TER.STREET || terrain[i] === TER.CROSS) roads++;
   up += roads * 0.12;
   rent *= ECO * f; biz *= ECO * f; pacht *= ECO * f; up *= f; firma *= ECO * f;
   for (const p of S.people) lohn += wageOf(p) * LOHN_TAX; lohn *= f;   // Gemeindesteuer auf Löhne
-  if (bankOn()) { let dep = 0; for (const p of S.people) if (p.geld > 0) dep += p.geld; zins = dep * bankR().dep * f; }   // Bank: Gewinn aus Spareinlagen
+  if (bankOn()) { let dep = 0; for (const p of S.people) if (p.geld > 0) dep += p.geld; zins = dep * bankR().dep * bankK() * f; }   // Bank: Gewinn aus Spareinlagen
   if (S.loan && S.loan.debt > 0) { kredit = Math.min(S.loan.debt, Math.max(30, S.loan.debt * 0.1) * f); S.loan.debt -= kredit; if (S.loan.debt < 0.5) S.loan = null; }   // Kreditrate läuft sekündlich ab
   const foer = S.ansehen * (S.stage === 0 ? 2.4 : 1.5) / MONTH_DAYS * f;   // Landesförderung fließt laufend statt als Monats-Schub
   const sale = S.saleAcc || 0; S.saleAcc = 0;
@@ -892,7 +999,7 @@ function moodBase(p) {
 }
 // Familie & Bildung: Spielplatz, Kindergarten, Schule freuen Haushalte mit Kindern (und die Kinder selbst); Feuerwehr gibt allen etwas Sicherheit
 const hhKids = (p, h) => S.people.filter(o => o.home === h.id && (o.unit || 0) === (p.unit || 0) && o.age < 14);
-function famBonus(p, h) { let v = coverOf('feuer', h.x, h.y) * 0.25 + coverOf('taxi', h.x, h.y) * (p.auto ? 0.05 : 0.25); const kids = hhKids(p, h); if (!kids.length) return v; v += coverOf('spiel', h.x, h.y) * 0.4; if (kids.some(k => k.age < 7)) v += coverOf('kita', h.x, h.y) * 0.4; if (kids.some(k => k.age >= 6)) v += coverOf('schule', h.x, h.y) * 0.4; return v; }
+function famBonus(p, h) { let v = coverOf('feuer', h.x, h.y) * 0.25 + coverOf('taxi', h.x, h.y) * (p.auto ? 0.05 : 0.25) + wohlBonus(p, h); const kids = hhKids(p, h); if (!kids.length) return v; v += coverOf('spiel', h.x, h.y) * 0.4; if (kids.some(k => k.age < 7)) v += coverOf('kita', h.x, h.y) * 0.4; if (kids.some(k => k.age >= 6)) v += coverOf('schule', h.x, h.y) * 0.4; return v; }
 // Schule im Ort: Kinder gehen zu Fuß in die nächste Schule, in deren Reichweite sie wohnen (sonst weiter mit dem Bus)
 function schoolFor(p) { const h = bOf(p.home); if (!h) return null; let best = null, bd = 1e9; for (const b of S.b) { const d = DB(b); if (!d.schule || b.closed || !b.staff) continue; const dist = Math.abs(b.x - h.x) + Math.abs(b.y - h.y); if (dist <= d.cover && dist < bd) { bd = dist; best = b; } } return best; }
 function bildungDay() { const ks = S.people.filter(p => p.role === 'schueler'); let n = 0, q = 0; for (const k of ks) { const sc = schoolFor(k); if (sc) { n++; q += 0.7 + 0.1 * (sc.lv || 1); } } S.bildung = ks.length ? Math.min(100, Math.round(q / ks.length * 100)) : 0; S.schuelerOrt = n; if (n) fame(Math.min(2, n * 0.15 * (q / n)), 'bildung'); }
@@ -967,9 +1074,9 @@ function wishOk(wish, home) {
   const e = effectsAt(home.x, home.y), near = ts => S.b.some(b => ts.includes(b.t) && !b.closed && Math.abs(b.x - home.x) + Math.abs(b.y - home.y) <= 7);
   switch (wish) {
     case 'land': return !!DB(home).natur && e.laerm < 0.8;
-    case 'laeden': return near(['kiosk', 'gemischt', 'baeckerei', 'cafe', 'videothek']);
+    case 'laeden': return near(['kiosk', 'gemischt', 'baeckerei', 'cafe', 'videothek', 'farmstand', 'florist', 'pharmacy', 'diner']);
     case 'ruhe': return e.laerm < 0.4 && e.abgas < 0.3;
-    case 'park': return near(['park', 'minigolf']);
+    case 'park': return near(['park', 'minigolf', 'square', 'lido']);
     case 'guenstig': return (DB(home).miete || 0) * (home.mf || 1) <= 15;
     case 'job': return S.b.some(b => DB(b).jobs && !b.closed && b.betrieb !== 'leer' && b.staff < DB(b).jobs);
     case 'laden': return S.b.some(b => b.betrieb === 'leer' && !b.closed);
@@ -1015,7 +1122,7 @@ function queueDay() {
   // Neue kommen nur, wenn Wohnraum frei ist – plus eine kleine Warteliste (ca. 10 % der Einwohner, mindestens 3 Gruppen)
   if (S.story && (S.story.done.zuzug || S.flags.free) && !freeUnits().length && S.queue.length >= Math.max(3, Math.ceil(S.people.length * 0.1))) return;
   if (S.queue.length >= QMAX || S.day < 1 || (window.STORY && !S.flags.free && !S.story.done.sicherheit)) return;   // Freies Spiel: Zuzug ohne Story-Freischaltung   // erst Bauen üben, dann kommen die ersten Leute
-  const pr = clamp(0.5 + S.ansehen / 220 + (S.herz - 50) / 110 - (S.tax.grund - 10) * 0.03 + (S.stage === 0 ? 0.15 : 0), 0.12, 0.95);   // im Dorf kommen etwas eher Leute
+  const pr = clamp(0.5 + S.ansehen / 220 + (S.herz - 50) / 110 - (S.tax.grund - 10) * 0.03 + (S.stage === 0 ? 0.15 : 0) + 0.04 * (DB(busStop() || { t: 'bushalt' }).zuzug || 0), 0.12, 0.95);   // im Dorf kommen etwas eher Leute
   if (S.queue.filter(q => !q.ok).length < 6) newApplicant();
   if (S.ansehen > 60 || R() < pr * 0.6) newApplicant();
   if (S.ansehen > 60 && R() < pr * 0.4) newApplicant();
@@ -1093,7 +1200,7 @@ function postRead(id) { const it = (S.post || []).find(x => x.id === id); if (it
 // Wunschbrett: Wünsche nach Gebäude gebündelt – ausdrückliche Wünsche (S.wishes) + Interessen, für die es noch keinen Ort gibt
 function wishBoard() {
   const openTag = {}, built = {}; for (const b of S.b) { const d = DB(b); built[b.t] = 1; if (!b.closed && b.betrieb !== 'leer' && d.tags) for (const tg of d.tags) openTag[tg] = 1; }
-  const cand = Object.keys(BDEF).filter(k => { const d = BDEF[k]; return d.tags && d.cost && !d.fixed && !built[k]; });
+  const cand = Object.keys(BDEF).filter(k => { const d = BDEF[k]; return d.tags && d.cost && !d.fixed && !built[k] && !(d.need && d.need.pop && S.people.length < d.need.pop); });   /* WELLE 1: noch gesperrte (Einwohnerzahl) nicht wünschen */
   const rows = {}; const add = (k, p, why, strong) => { const r = rows[k] || (rows[k] = { t: k, people: [], why: {}, strong: 0 }); if (!r.people.includes(p)) r.people.push(p); if (why) r.why[why] = (r.why[why] || 0) + 1; if (strong) r.strong++; };
   for (const w of S.wishes) { const p = personById(w.pid); if (p && DB(w)) add(w.t, p, null, 1); }
   for (const p of S.people) { if (p.age < 6) continue; for (const tg of p.interests) { if (openTag[tg]) continue; const k = cand.filter(c => BDEF[c].tags.includes(tg)).sort((a, b) => (BDEF[a].tier - BDEF[b].tier) || (BDEF[a].cost - BDEF[b].cost))[0]; if (k) { add(k, p, tg, 0); break; } } }
@@ -1129,7 +1236,7 @@ function on(ev, fn) { (hooks[ev] = hooks[ev] || []).push(fn); return () => off(e
 function off(ev, fn) { if (hooks[ev]) hooks[ev] = hooks[ev].filter(f => f !== fn); }
 function emit(ev, data) { for (const f of hooks[ev] || []) { try { f(data); } catch (e) { console.error(e); } } }
 function bubble(p, kind, strong) { if (strong && window.SND) SND.play('blase');
-  let x = p.x, y = p.y, z = 21; if (p.st === 'away') return;
+  let x = p.x, y = p.y, z = (window.PEOPLEART && PEOPLEART.headZ) || 21 /* GRAFIK (HD-B): Kopfhöhe der kleineren Figuren */; if (p.st === 'away') return;
   if (p.st === 'in') { const b = bOf(p.loc); if (!b || R() > (strong ? 0.8 : 0.35)) return; const d = DB(b); x = (b.x + d.w / 2) * T; y = (b.y + d.h / 2) * T; z = 34 + d.h * 4; }
   const old = bubbles.findIndex(q => q.pid === p.id); if (old >= 0) bubbles.splice(old, 1);
   if (bubbles.length >= 12) { const i = bubbles.findIndex(q => !q.strong); if (i < 0 || !strong) return; bubbles.splice(i, 1); }
@@ -1178,8 +1285,35 @@ function events() {
 }
 // Beispielkette: kleiner Unfall → Fehltage → kein Lohn → Geldnot → Stress (Puffer dämpft; Helfer und Freunde fangen auf)
 // ---------- Dienste mit Reichweite (Wegstrecke in Feldern; Wirkung nimmt mit der Entfernung ab) ----------
-function coverOf(kind, x, y) { let best = 0; for (const b of S.b) { const d = DB(b); if (!d[kind] || !d.cover || b.closed) continue; const dist = Math.abs(b.x - x) + Math.abs(b.y - y); if (dist > d.cover) continue; best = Math.max(best, 1 - dist / d.cover * 0.6); } return best; }   // 0 = nicht abgedeckt, 1 = direkt daneben
-function coverCount(b) { const d = DB(b); if (!d.cover) return null; let n = 0, tot = 0; for (const h of S.b) { if (!DB(h).cap) continue; tot++; if (Math.abs(b.x - h.x) + Math.abs(b.y - h.y) <= d.cover) n++; } return { n, tot }; }
+function coverOf(kind, x, y) { let best = 0; for (const b of S.b) { const d = DB(b); if (!d[kind] || !d.cover || b.closed) continue; const cv = d.cover + komboN(b) * 2, dist = Math.abs(b.x - x) + Math.abs(b.y - y); if (dist > cv) continue; best = Math.max(best, 1 - dist / cv * 0.6); } return best; }   // WELLE 1: jeder passende Nachbar (Kombo) +2 Felder Reichweite   // 0 = nicht abgedeckt, 1 = direkt daneben
+function coverCount(b) { const d = DB(b); if (!d.cover) return null; const cv = d.cover + komboN(b) * 2; let n = 0, tot = 0; for (const h of S.b) { if (!DB(h).cap) continue; tot++; if (Math.abs(b.x - h.x) + Math.abs(b.y - h.y) <= cv) n++; } return { n, tot }; }
+// ---------- WELLE 1: Kombo-Boni (wie Kairosoft) – passende Nachbarn bis 5 Felder Abstand: je Partner-Art +8 % Einnahmen/Miete/Anziehung bzw. +2 Felder Reichweite (höchstens 3) ----------
+const KOMBO = [['orchard', 'farmstand'], ['dairyfarm', 'molkerei'], ['dairyfarm', 'farmstand'], ['records', 'disco'], ['records', 'hangout'], ['library', 'schule'], ['diner', 'motel'], ['diner', 'tankstelle'], ['motel', 'tankstelle'],
+  ['spielhalle', 'comics'], ['comics', 'pizzeria'], ['spielhalle', 'pizzeria'], ['computers', 'comics'], ['computers', 'spielhalle'], ['florist', 'chapel'], ['florist', 'friedhof'], ['pharmacy', 'arzt'], ['vet', 'dairyfarm'], ['vet', 'hof'],
+  ['bmx', 'skatepark'], ['skatepark', 'hangout'], ['carwash', 'tankstelle'], ['carwash', 'autohaendler'], ['photo', 'square'], ['salon', 'photo'], ['square', 'cafe'], ['square', 'grange'], ['postoffice', 'rathaus'],
+  ['sportsground', 'lido'], ['villa', 'lido'], ['phonebox', 'square'], ['phonebox', 'motel'], ['grange', 'chapel'], ['apartments', 'supermarkt'], ['salon', 'florist']];
+const KOMBO_P = {}; for (const [a, b] of KOMBO) { (KOMBO_P[a] = KOMBO_P[a] || []).push(b); (KOMBO_P[b] = KOMBO_P[b] || []).push(a); }
+const KOMBO_R = 5, KOMBO_V = 0.08;
+let komboK = '', komboC = new Map(), wohlSet = new Set();
+function komboCache() { const k = occVer + ':' + S.b.length + ':' + S.day; if (k === komboK) return; komboK = k; komboC = new Map(); wohlSet = new Set();
+  for (const b of S.b) { const d = DB(b); if (b.closed) continue; for (const w of WOHL) if (d[w[0]] && d.cover) wohlSet.add(w[0]); } }
+function komboOf(b) { const ps = KOMBO_P[b.t]; if (!ps || b.closed) return []; komboCache(); let r = komboC.get(b.id); if (r) return r; const d = DB(b); r = [];
+  for (const o of S.b) { if (o === b || o.closed || !ps.includes(o.t) || r.includes(o.t)) continue; if (gapTo(o, b.x, b.y, d.w, d.h) <= KOMBO_R) r.push(o.t); }
+  r = r.slice(0, 3); komboC.set(b.id, r); return r; }
+const komboN = b => KOMBO_P[b.t] ? komboOf(b).length : 0;
+const komboF = b => 1 + komboN(b) * KOMBO_V;
+function komboAt(tp, x, y) { const ps = KOMBO_P[tp]; if (!ps) return null; const d = PD(tp), have = []; for (const o of S.b) { if (o.closed || !ps.includes(o.t) || have.includes(o.t)) continue; if (gapTo(o, x, y, d.w, d.h) <= KOMBO_R) have.push(o.t); }
+  const h3 = have.slice(0, 3); return { have: h3.map(nm), want: ps.filter(k => !have.includes(k)).map(nm), pct: Math.round(h3.length * KOMBO_V * 100), ids: h3 }; }
+const komboLine = b => { const k = komboOf(b); return k.length ? t('s_kb_line', { b: k.map(nm).join(', '), p: Math.round(k.length * KOMBO_V * 100) }) : KOMBO_P[b.t] ? t('s_kb_none', { b: KOMBO_P[b.t].slice(0, 3).map(nm).join(', ') }) : ''; };
+// WELLE 1: kleine Laune-Wirkung der neuen Dienste für Wohnhäuser in Reichweite (je nach Alter/Interessen), zusammen höchstens +0,8
+const WOHL = [['post', p => 0.12], ['apo', p => p.age > 60 ? 0.3 : 0.1], ['buch', p => p.interests.includes('lesen') ? 0.3 : 0.1], ['kirche', p => p.age > 50 ? 0.25 : 0.08], ['gem', p => p.age > 55 ? 0.25 : 0.1], ['jugend', p => p.age >= 12 && p.age <= 21 ? 0.4 : 0], ['pizza', p => 0.08]];
+function wohlBonus(p, h) { komboCache(); if (!wohlSet.size) return 0; let v = 0; for (const w of WOHL) if (wohlSet.has(w[0])) { const c = coverOf(w[0], h.x, h.y); if (c) v += c * w[1](p); } return Math.min(0.8, v); }
+// Jahreszeit ohne Text-Aufbau (isOpen läuft oft): 0 Frühling … 3 Winter
+function saisonOk(d) { const m = (Math.floor(S.day / MONTH_DAYS) + MON0) % 12, se = m >= 2 && m <= 4 ? 0 : m >= 5 && m <= 7 ? 1 : m >= 8 && m <= 10 ? 2 : 3; return d.saison.includes(se); }
+// WELLE 1: Motel-Gäste je Tag (Durchreisende, Vertreter, geheimnisvolle Fremde) – zählen nicht als Bewohner. Mehr Gäste mit Ansehen, Sommer, Festen und Kombo-Nachbarn.
+function gastDay() { const se = season(); for (const b of S.b) { const d = DB(b); if (!d.rooms || b.closed) continue;
+  const occ = clamp(0.2 + S.ansehen / 800 + (se === 1 ? 0.12 : se === 3 ? -0.08 : 0) + komboN(b) * 0.06 + (S.festGlow > 0 ? 0.1 : 0), 0.1, 0.92) * (b.staff ? 1 : 0.4);
+  b.gaeste = Math.min(d.rooms, Math.round(d.rooms * occ * (0.85 + R() * 0.3))); b.gaesteSum = (b.gaesteSum || 0) + b.gaeste; stat('gaeste', b.gaeste); } }
 function accident(p) {
   S.krise = S.day; const e = P().hit(p, 32, 'unfall'); p.verletzt = e > 9 ? 3 : 2; { const hb = bOf(p.home), cv = coverOf('arzt', Math.round(p.x / T), Math.round(p.y / T)) || (hb ? coverOf('arzt', hb.x, hb.y) : 0); if (cv > 0) { p.verletzt = Math.max(1, p.verletzt - 1); P().relief(p, 8 * cv); p.arztHilfe = S.day; stat('arztHilfe'); } } p.talkT = 2.5; P().bubble(p, 'angst', true); P().mem(p, 'unfall');
   for (const o of S.people) { if (o === p || o.st === 'in' || o.st === 'away' || Math.hypot(o.x - p.x, o.y - p.y) > 5 * T) continue; if (o.stats.herz >= 6 || o.mod.help) { P().relAdd(p, o, 10); P().relAdd(o, p, 5); P().relief(p, 6); P().mem(p, 'hilfe', { w: o.id }); P().mem(o, 'geholfen', { w: p.id }); P().bubble(o, 'nett', true); break; } }
@@ -1189,7 +1323,7 @@ function accident(p) {
 function startFest() {
   if (S.fest) return false; const h = S.time * 24; if (h < 9 || h > 18) { toast(t('s_festTime')); return false; }
   if (S.gold < 300) { toast(t('notEnough')); return false; }
-  S.gold -= 300; led('s_l_fest', -300); const rh = S.b.find(b => b.t === 'park') || S.b.find(b => b.t === 'rathaus'); S.fest = { end: S.tick + 30, bid: rh.id };
+  S.gold -= 300; led('s_l_fest', -300); const rh = S.b.find(b => b.t === 'square' && !b.closed) || S.b.find(b => b.t === 'park') || S.b.find(b => b.t === 'rathaus'); S.fest = { end: S.tick + 30, bid: rh.id };   /* WELLE 1: Feste am Marktplatz, wenn es einen gibt */
   for (const p of S.people) { if (p.act.type === 'schule' || p.verletzt || p.st === 'away') continue; if (p.act.type === 'arbeit' && R() < 0.35) continue; P().go(p, rh, { type: 'fest', until: S.fest.end + 1, aussen: 1 }); }
   banner(t('s_festStart'), '#ffd27a'); (window.SND && SND.jingle('fest')) || sfx('star'); emit('event', { type: 'fest', b: rh }); return true;
 }
@@ -1197,12 +1331,12 @@ function startFest() {
 // ---------- Tag & Wetter ----------
 function newDay() {
   S.day++; SIMAPI.pairDay = {}; S.ledger.yesterday = S.ledger.today; S.ledger.today = {};
-  hire(); leaseDay(); ecoDay(); const bk = S.dayBk || { rent: 0, biz: 0, up: 0 }; S.lastBk = bk; S.dayBk = { rent: 0, biz: 0, up: 0 }; for (const b of S.b) { b.custY = b.cust; b.cust = 0; }
+  hire(); leaseDay(); ecoDay(); gastDay(); const bk = S.dayBk || { rent: 0, biz: 0, up: 0 }; S.lastBk = bk; S.dayBk = { rent: 0, biz: 0, up: 0 }; for (const b of S.b) { b.custY = b.cust; b.cust = 0; }
   dayQ = S.people.slice(); dayN = S.day;   // Personen-Tageswechsel in Scheiben (Leistung): je Schritt höchstens 8 Personen
-  let ap = 0; for (const b of S.b) ap += DB(b).appeal || 0;
+  let ap = 0; for (const b of S.b) ap += (DB(b).appeal || 0) * (KOMBO_P[b.t] ? komboF(b) : 1);
   fame(Math.min(3, ap * 0.04) + (S.herz > 60 ? 2 : S.herz > 50 ? 1 : S.herz < 30 ? -1 : 0) + (S.tax.gewerbe < 12 ? 0.5 : 0) - (S.tax.grund > 18 ? 1 : 0));
   if (S.festGlow > 0) S.festGlow--;
-  moveDay(); rentUnmutDay(); queueDay(); wishDay(); antragDay(); gruendDay(); investDay(); carDay(); gardenDay(); bildungDay();
+  moveDay(); rentUnmutDay(); queueDay(); wishDay(); antragDay(); gruendDay(); investDay(); carDay(); gardenDay(); bildungDay(); try { firmaAntragDay(); } catch (e) { /* egal */ } { const rh = S.b.find(b => b.t === 'rathaus' && !b.closed); if (rh && (rh.lv || 1) > 1) fame(0.4 * (rh.lv - 1), 'rathaus'); }   // ausgebautes Rathaus: etwas mehr Ansehen
   if (S.day % MONTH_DAYS === 0) { endMonth(); firmaMonth(); }
   S.rumors = S.rumors.filter(r => S.tick - r.born < 7 * TPD);
   const pr = S.people.filter(p => p.stress > 60 && !p.warned); if (pr.length && window.STORY) { const p = pr[0]; p.warned = S.day; STORY.onPressure(p); }
@@ -1355,7 +1489,7 @@ function buildingInfo(b) {
     kunden: b.cust, kundenGestern: b.custY, earned: Math.round(b.earned), stock: d.ware ? Math.round(b.stock) : null, supply: b.supply || null, supplyText: b.supply ? t('s_sup_' + b.supply) : '', miete: Math.round((d.miete || 0) * (b.mf || 1)), gewinn: d.gewinn || 0, up: d.up || 0, reno: b.closed ? RENO[b.t] || 0 : 0, inside: b.inside.length,
     fans: (d.fans || []).map(k => t('s_g_' + k)), gegner: (d.gegner || []).map(k => t('s_g_' + k)) };
   o.lines = [];
-  { const cc = coverCount(b); if (cc) o.lines.push(t('s_bi_cover', { n: cc.n, m: cc.tot }) + ' · ' + t(d.sicher ? 's_bi_coverPol' : d.arzt ? 's_bi_coverArzt' : d.feuer ? 's_bi_coverFeuer' : d.spiel ? 's_bi_coverSpiel' : d.kita ? 's_bi_coverKita' : 's_bi_coverSchule')); if (d.schule) o.lines.push(t('s_bi_schueler', { n: S.people.filter(p => p.role === 'schueler' && schoolFor(p) === b).length })); }
+  { const cc = coverCount(b); if (cc) o.lines.push(t('s_bi_cover', { n: cc.n, m: cc.tot }) + ' · ' + t(d.sicher ? 's_bi_coverPol' : d.arzt ? 's_bi_coverArzt' : d.feuer ? 's_bi_coverFeuer' : d.spiel ? 's_bi_coverSpiel' : d.kita ? 's_bi_coverKita' : d.post ? 's_bi_coverPost' : d.apo ? 's_bi_coverApo' : d.buch ? 's_bi_coverBuch' : d.kirche ? 's_bi_coverKirche' : d.gem ? 's_bi_coverGem' : d.jugend ? 's_bi_coverJugend' : d.pizza ? 's_bi_coverPizza' : 's_bi_coverSchule')); if (d.schule) o.lines.push(t('s_bi_schueler', { n: S.people.filter(p => p.role === 'schueler' && schoolFor(p) === b).length })); }
   if (b.closed) o.lines.push(o.reno ? t('s_bi_closed', { g: o.reno }) : t('s_bi_closedFree'));
   if (d.lease && !b.closed) o.lines.push(b.betrieb === 'leer' ? t('s_bi_leer') : b.betrieb === 'pacht' ? t('s_bi_pacht', { n: pa ? P().name(pa) : '?' }) : t('s_bi_stadt'));
   if (d.jobs && !b.closed && b.betrieb !== 'leer' && b.betrieb !== 'pacht' && (b.staff || 0) < d.jobs) o.lines.unshift(t('s_bi_staffSucht', { n: b.staff || 0, m: d.jobs }));
@@ -1363,6 +1497,9 @@ function buildingInfo(b) {
   if (d.jobs && b.betrieb !== 'leer' && !b.closed) o.lines.push(t(o.eingeschraenkt ? (st.length ? 's_bi_jobsLow' : 's_bi_jobsNone') : 's_bi_jobs', { n: st.length, c: d.jobs, l: o.leistung }));
   if (d.exp && b.betrieb !== 'leer') o.lines.push(t('s_bi_kunden', { n: b.cust, y: b.custY, e: Math.round(b.earned) }));
   for (const l of ketteLines(b)) o.lines.push(l);
+  if (d.rooms && !b.closed) o.lines.unshift(t('s_bi_gaeste', { n: b.gaeste || 0, m: d.rooms, s: b.gaesteSum || 0 }));   // WELLE 1: Motel
+  if (KOMBO_P[b.t] && !b.closed) { const kl = komboLine(b); if (kl) o.lines.splice(Math.min(2, o.lines.length), 0, kl); o.kombo = komboOf(b).map(nm); }   // WELLE 1: Kombo-Bonus im Gebäudefenster
+  if (d.saison && !saisonOk(d)) o.lines.unshift(t('s_bi_saison'));
   if (d.haendler && !b.closed && b.betrieb !== 'leer') { o.lines.push(t('s_au_line', { n: b.sold || 0, m: b.miss || 0 })); o.sort = { cur: b.sort || 'm', label: t('s_au_sort'), opts: ['g', 'm', 't'].map(k => ({ id: k, label: t('s_au_' + k) })), hint: t('s_au_h' + (b.sort || 'm')), set: k => { b.sort = k; b.sold = 0; b.miss = 0; stat('sortiment'); } }; }
   if (d.bau && !b.closed && b.betrieb !== 'leer') o.lines.push(t('s_bau_line', { n: Math.round((1 - bauF()) * 100) }));
   if (d.taxi) o.lines.push(t('s_bi_cover', { n: coverCount(b).n, m: coverCount(b).tot }) + ' · ' + t('s_taxi_line'));
@@ -1377,12 +1514,15 @@ function buildingInfo(b) {
   o.actions = [];
   if (BDEF[b.t].lvs) { const n = nextLv(b), max = BDEF[b.t].lvs.length; o.lv = b.lv || 1; o.lvMax = max; o.name = bn(b) + ' · ' + t('s_up_stufe2', { n: o.lv, m: max });
     if (n && !b.closed) { const who = upOwner(b), nx = t('s_b_' + b.t + '_' + (o.lv + 1)); if (who === 'stadt') { o.actions.push({ id: 'up', cost: upC(n), label: t('s_up_btn', { b: nx, g: upC(n) }), fn: () => upgrade(b) }); if (n.jobs > (d.jobs || 0)) { const frei = S.people.filter(p => p.role === 'erwachsen' && !p.job).length, fehlt = n.jobs - st.length; if (fehlt > frei) o.lines.push(t('s_up_personal', { n: n.jobs, f: frei })); } } else o.lines.push(t(b.antrag ? 's_up_antragDa' : who === 'paechter' ? 's_up_selbstP' : 's_up_selbst', { b: nx })); } }
+  if (d.isBank && !b.closed) o.lines.unshift(t('s_bkg_line', { k: Math.round(bankLimitOf(d)), z: Math.round((d.bankK || 1) * 100) }));
+  if (b.t === 'bushalt' && (b.lv || 1) > 1) o.lines.push(t('s_bus_line', { n: (b.lv - 1) * 4 }));
   if (b.garden && b.garden.length) o.lines.push(t('s_ga_line', { l: b.garden.map(k => t('s_ga_' + k)).join(', ') }));
-  if (FIRMA[b.t] && !b.closed && b.betrieb === 'stadt' && (!BDEF[b.t].lvs || !nextLv(b) || b.firma)) { const F = b.firma, L = FIRMA_LV[F ? F.lv : 0];
+  if (FIRMA[b.t] && b.firma && b.firma.owner) { const F = b.firma, ow = firmaOwner(b), kp = firmaBuyCost(b); o.lines.unshift(t('s_fa_line', { f: F.name, l: F.lv, n: ow ? P().name(ow) : '?' })); o.actions.push({ id: 'firmaBuy', cost: kp, label: t('s_fa_buy', { g: kp }), fn: () => firmaBuy(b) }); }
+  else if (FIRMA[b.t] && !b.closed && b.betrieb === 'stadt' && (!BDEF[b.t].lvs || !nextLv(b) || b.firma || b.t === 'hof')) { const F = b.firma, L = firmaL(b, F ? F.lv : 0);
     if (F) o.lines.unshift(t('s_fi_line', { n: F.name, l: F.lv, m: firmaMult(b).toFixed(1) }));
     if (L) o.actions.push({ id: 'firma', cost: L.cost, label: t(F ? 's_fi_up' : 's_fi_new', { g: L.cost, l: (F ? F.lv : 0) + 1 }), fn: () => window.ui && ui.firmaDlg ? ui.firmaDlg(b) : firmaUp(b) });
     if (F) o.actions.push({ id: 'werbung', label: t(F.werbung ? 's_fi_wb_off' : 's_fi_wb_on', { g: 6 * F.lv }), fn: () => { F.werbung = F.werbung ? 0 : 1; } }); }
-  if (!d.paint && !d.paintObj) { const mc = moveCost(b); o.actions.push({ id: 'move', cost: mc, label: t('s_mv_btn') + (mc ? ' (' + mc + '\u00a0G)' : ''), fn: () => window.ui && ui.moveB && ui.moveB(b) }); }
+  if (!d.paint) { const mc = moveCost(b); o.actions.push({ id: 'move', cost: mc, label: t('s_mv_btn') + (mc ? ' (' + mc + '\u00a0G)' : ''), fn: () => window.ui && ui.moveB && ui.moveB(b) }); }
   if (b.closed) o.actions.push({ id: 'reno', cost: o.reno || 0, label: o.reno ? t('s_btnReno', { g: o.reno }) : t('s_btnRenoFree'), fn: () => renovate(b) });
   if (d.lease && !b.closed) { if (b.betrieb !== 'stadt') o.actions.push({ id: 'stadt', label: t('s_btnStadt'), fn: () => setBetrieb(b, 'stadt') }); if (b.betrieb === 'stadt') o.actions.push({ id: 'pacht', label: t('s_btnPacht'), fn: () => setBetrieb(b, 'pacht') }); }
   if (d.cap && d.miete && (S.flags.mieteOk || S.flags.free || (S.story && S.story.done.zuzug) || !window.STORY)) { o.rent = { lv: rentLv(b), unmut: +rentUnmut(b).toFixed(2), opts: RENT.map((f, i) => ({ lv: i, label: t('s_rent' + i), g: Math.round(d.miete * f), hint: t('s_rentH' + i) })), set: i => setRent(b, RENT[i]) }; }
@@ -1401,7 +1541,14 @@ function save() {
     localStorage.setItem(SAVE, JSON.stringify(o));
   } catch (e) { /* kein Speicher */ }
 }
-function migrate(s) { for (const b of s.b || []) delete b.moving; if (s.v < 2) { s.old1 = 1; for (const b of s.b) { if (b.t === 'polizei2') { b.t = 'polizei'; b.lv = 2; } else if (b.t === 'arzt2') { b.t = 'arzt'; b.lv = 2; } else b.lv = 1; } s.flags = s.flags || {}; s.flags.mieteOk = 1; } for (const p of s.people.concat(...s.queue.map(q => q.members))) { if (!p.seed) p.seed = (R() * 4294967296) >>> 0; if (!p.schicht) p.schicht = p.main ? 'A' : p.role === 'schueler' ? 'C' : 'M'; } s.v = SAVE_V; return s; }
+function migrateEarned(s) {   // alte Stände: b.earned war ~600× zu groß → einmalig auf eine ehrliche Schätzung deckeln (Geld selbst bleibt unverändert)
+  s.flags = s.flags || {}; if (s.flags.earnFix) return; s.flags.earnFix = 1;
+  for (const b of s.b || []) { const d = BDEF[b.t]; if (!d || !b.earned) continue; const days = Math.max(1, (s.day || 0) - (b.built || 0) + 1), est = ((d.gewinn || 0) / MONTH_DAYS * days + (b.firma ? FIRMA_LV[Math.max(0, b.firma.lv - 1)].inc * days : 0)) * ECO * 2 + 50; if (b.earned > est) b.earned = Math.round(est); } }
+function migrateBank(s) {   // Bank braucht jetzt das Gebäude „Fogwick Savings“: wer die Bank schon nutzte, behält sie still (nichts geht verloren) + Hinweisbrief
+  s.flags = s.flags || {}; if (s.flags.bankMig) return; s.flags.bankMig = 1;
+  if (!(s.stage >= 1 || s.loan || s.bankRate || (s.stat && s.stat.kredit)) || (s.b || []).some(b => b.t === 'sparkasse')) return;
+  s.flags.bankAlt = 1; s.post = s.post || []; s.post.push({ id: s.nextId++, day: s.day || 0, read: 0, kind: 'info', who: 'Rosie Crane', title: t('s_bkg_mig_t'), lines: [t('s_bkg_mig1'), t('s_bkg_mig2')] }); }
+function migrate(s) { for (const b of s.b || []) delete b.moving; try { migrateBank(s); } catch (e) { /* egal */ } try { migrateEarned(s); } catch (e) { /* egal */ } if (s.v < 2) { s.old1 = 1; for (const b of s.b) { if (b.t === 'polizei2') { b.t = 'polizei'; b.lv = 2; } else if (b.t === 'arzt2') { b.t = 'arzt'; b.lv = 2; } else b.lv = 1; } s.flags = s.flags || {}; s.flags.mieteOk = 1; } for (const p of s.people.concat(...s.queue.map(q => q.members))) { if (!p.seed) p.seed = (R() * 4294967296) >>> 0; if (!p.schicht) p.schicht = p.main ? 'A' : p.role === 'schueler' ? 'C' : 'M'; } s.v = SAVE_V; return s; }
 function load() { try { if (localStorage.getItem(SAVE) === null && localStorage.getItem(SAVE_OLD) !== null) { localStorage.setItem(SAVE, localStorage.getItem(SAVE_OLD)); localStorage.removeItem(SAVE_OLD); } } catch (e) { } try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.v >= 1 && s.v <= SAVE_V && s.people) { s.speed = 1; return migrate(s); } } catch (e) { } return null; }
 function reset(free) { try { localStorage.removeItem(SAVE); localStorage.removeItem(SAVE_OLD); } catch (e) { } const ns = newState(); if (free) ns.flags.free = 1; try { ns.player = (S && S.player) || JSON.parse(localStorage.getItem('fogwick_player') || 'null'); } catch (e) { } boot(ns, true); }
 function populate() {
@@ -1446,13 +1593,12 @@ function boot(state, fresh) {
   window.STORY && STORY.boot(fresh);
 }
 const SIMAPI = window.SIM = {
-  fell(o) { if (!o || !objs.includes(o)) return false; clearNature(o.x, o.y, 1, 1); sfx('build'); stat('gefaellt'); occVer++; save(); return true; },   // K2-Hotfix: Baum fällen
   buyLand(c) { S.gold -= c; led('s_l_land', -c); stat('expand'); fame(5); occVer++; pathCache.clear(); pcache.k = ''; seeC = null; fxVer = -1; save(); },   // GEBIET: Gebiet gekauft
   T, MW, MH, RINGS, TER, BDEF, TPD, DAY_SEC, pairDay: {}, talkN: 0, MTYPE: {}, HTYPE: {}, CAVE: null,
   get S() { return S; }, get terrain() { return terrain; }, get objs() { return objs; }, get occ() { return occ; }, get occVer() { return occVer; },
   get heroes() { return []; }, get shots() { return []; }, get parts() { return parts; }, get clockT() { return clockT; }, get bubbles() { return bubbles; }, get wilma() { return wilma; }, get followId() { return followId; },
   get fogK() { return clamp(1.45 - S.herz / 100 * 1.25, 0.2, 1.4); }, set side(v) { SIDE = v; pathCache.clear(); },
-  unlocked, ter, isRoad, canPlace, canPaint, paint, lageInfo, lageMap, lageSources, lageOf, AUS, AUK, AURA, GW, GRP, homeGroup, grpFeel, auPhrase, doorOf, DB, PD, get rot() { return rotG; }, setRot(r) { rotG = r ? 1 : 0; return rotG; }, bestRot, rotOf, bOf, addP, sfx, dayLight, step, save, whyNot, clampGhost, cineTick, ghostWish, unitMask, upgrade, upgradePlan, relocEnd() { moveCancel(); }, get relocating() { return movingB() ? 1 : 0; }, moveStart, moveCancel, moveTo, moveCost, get movingB() { return movingB(); }, DB, bn, nextLv, schoolFor, gruendChoices, get vans() { return vans; }, get bus() { return bus; }, dayRate() { return Math.round(netRate()); }, rateT() { return Object.assign({ rent: 0, biz: 0, pacht: 0, foer: 0, sale: 0, up: 0, firma: 0, lohn: 0, zins: 0, kredit: 0 }, S.rateT || {}); }, secRate() { return netRate() * Math.max(1, S.speed || 1) / DAY_SEC; }, wealthOf, takeLoan, setBankRate, get bankRate() { return S.bankRate || 'mittel'; }, get loan() { return S.loan || null; }, loanLimit, bankOn, BANK_R, firmaUp, firmaMult, FIRMA, FIRMA_LV, roadLoss, fixRoad, LOHN_TAX, roadPlan, buildRoad, endMonth, get cars() { return carList; }, tpSign, litLevel, antragChoices, levelUp, coverOf, coverCount, reqLock, wohnSit, nm, isOpen, shiftOf, workDay, personById, bubble, seeSpot, standSpot, pathFor, findPath, sell, joinEvent, busStop, moodBase, note, season, calendar, followPos, emit, rentOf, perf, groupsOf,
+  unlocked, ter, isRoad, canPlace, canPaint, paint, lageInfo, lageMap, lageSources, lageOf, AUS, AUK, AURA, GW, GRP, homeGroup, grpFeel, auPhrase, doorOf, DB, PD, get rot() { return rotG; }, setRot(r) { rotG = r ? 1 : 0; return rotG; }, bestRot, rotOf, bOf, addP, sfx, dayLight, step, save, whyNot, clampGhost, cineTick, ghostWish, unitMask, upgrade, upgradePlan, relocEnd() { moveCancel(); }, get relocating() { return movingB() ? 1 : 0; }, moveStart, moveCancel, moveTo, moveCost, get movingB() { return movingB(); }, DB, bn, nextLv, schoolFor, gruendChoices, get vans() { return vans; }, get bus() { return bus; }, dayRate() { return Math.round(netRate()); }, rateT() { return Object.assign({ rent: 0, biz: 0, pacht: 0, foer: 0, sale: 0, up: 0, firma: 0, lohn: 0, zins: 0, kredit: 0 }, S.rateT || {}); }, secRate() { return netRate() * Math.max(1, S.speed || 1) / DAY_SEC; }, wealthOf, takeLoan, setBankRate, LVA, artOf, KOMBO, KOMBO_P, komboOf, komboAt, W1IDS, gastDay, bankLv, objToB, fell, objOk, OBJB, bToObj, fellB, WOOD, NATB, get bankB() { return bankB(); }, get bankRate() { return S.bankRate || 'mittel'; }, get loan() { return S.loan || null; }, loanLimit, bankOn, BANK_R, firmaUp, firmaMult, FIRMA, FIRMA_LV, firmaL, firmaBuy, firmaBuyCost, firmaAntragDay, roadLoss, fixRoad, LOHN_TAX, roadPlan, buildRoad, endMonth, get cars() { return carList; }, tpSign, litLevel, antragChoices, levelUp, coverOf, coverCount, reqLock, wohnSit, nm, isOpen, shiftOf, workDay, personById, bubble, seeSpot, standSpot, pathFor, findPath, sell, joinEvent, busStop, moodBase, note, season, calendar, followPos, emit, rentOf, perf, groupsOf,
   audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { } },
 };
 window.G = {
