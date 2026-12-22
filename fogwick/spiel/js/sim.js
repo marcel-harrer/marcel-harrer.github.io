@@ -1446,6 +1446,7 @@ function boot(state, fresh) {
   window.STORY && STORY.boot(fresh);
 }
 const SIMAPI = window.SIM = {
+  fell(o) { if (!o || !objs.includes(o)) return false; clearNature(o.x, o.y, 1, 1); sfx('build'); stat('gefaellt'); occVer++; save(); return true; },   // K2-Hotfix: Baum fällen
   buyLand(c) { S.gold -= c; led('s_l_land', -c); stat('expand'); fame(5); occVer++; pathCache.clear(); pcache.k = ''; seeC = null; fxVer = -1; save(); },   // GEBIET: Gebiet gekauft
   T, MW, MH, RINGS, TER, BDEF, TPD, DAY_SEC, pairDay: {}, talkN: 0, MTYPE: {}, HTYPE: {}, CAVE: null,
   get S() { return S; }, get terrain() { return terrain; }, get objs() { return objs; }, get occ() { return occ; }, get occVer() { return occVer; },

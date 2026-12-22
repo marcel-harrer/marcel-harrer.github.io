@@ -176,7 +176,7 @@ window.K2TXT = {
     baum: L('Zwischen den Bäumen am Hügel glitzert etwas … Bäume fällst du, indem du sie antippst.', 'Something glints among the trees on the hill … You fell trees by tapping them.'),
     // Mini-Mission „Baum fällen“ (früh in Kapitel 2)
     fStart: L('Der alte Baum vor dem Rathaus wirft zu viel Schatten, {name}. Tipp ihn an und fälle ihn – ich schau dir zu.', 'The old tree by the town hall casts too much shade, {name}. Tap it and fell it – I’ll watch.'),
-    fHilf: L('Tippe den leuchtenden Baum an und wähle „Fällen“.', 'Tap the glowing tree and choose “Fell”.'),
+    fHilf: L('Tippe auf den leuchtenden Stern über dem Baum, dann wird er gefällt.', 'Tap the glowing star above the tree to fell it.'),
     fLob: L('Wunderbar! Antippen, fällen, fertig. Das Holz verkaufe ich an Hugo – hier, 100 G für dich.', 'Wonderful! Tap, fell, done. I’ll sell the wood to Hugo – here, 100 G for you.'),
     fZiel: L('Baum fällen', 'Fell a tree'),
   },
