@@ -42,6 +42,7 @@
       t_skip1: 'Kapitel 1 übersprungen', t_skip1Done: 'Kapitel 1 ist schon geschafft', t_wilma: 'Wilma ist da', t_fund: 'Fundstück ausgelöst', t_fundNone: 'Alle Fundstücke sind schon gefunden',
       t_fps: 'FPS-Zähler {s}', t_gfx: 'Grafik: {s}', t_off: 'Entwickler-Menü gesperrt', t_city: 'Großstadt fertig: {b} Gebäude, {p} Einwohner', t_cityBusy: 'Großstadt wird gebaut …',
       t_cityFull: 'Karte voll: {b} Gebäude / {p} Einwohner', t_cityBig: 'Stadt zu groß zum Speichern – bleibt nur bis zum Neuladen.', t_pB: '{n} Gebäude …', t_pV: 'Bild wird aufgebaut …', t_pP: '{n} Einwohner …', fac: 'Großstadt ×{n}',
+      s_bench: 'Belastungstest', bench: 'Belastungstest starten', benchCmp: 'Test: Grafik hoch + niedrig', benchW: 'Läuft ca. 4 Min. von selbst (Vergleich ca. 8 Min.). Vorher Bildschirmaufnahme starten. Dein Spielstand wird nicht verändert.',   // BENCH
       t_test: 'TEST-Spielstand (Großstadt) aktiv – im Entwickler-Menü zurück zum normalen Spielstand.', t_restore: 'Normaler Spielstand wird geladen …',
     },
     en: {
@@ -62,6 +63,7 @@
       t_skip1: 'Chapter 1 skipped', t_skip1Done: 'Chapter 1 is already complete', t_wilma: 'Wilma is here', t_fund: 'Find triggered', t_fundNone: 'All finds have been found',
       t_fps: 'FPS counter {s}', t_gfx: 'Graphics: {s}', t_off: 'Developer menu locked', t_city: 'Big city ready: {b} buildings, {p} residents', t_cityBusy: 'Building the big city …',
       t_cityFull: 'Map full: {b} buildings / {p} residents', t_cityBig: 'Town too big to save – lasts only until reload.', t_pB: '{n} buildings …', t_pV: 'Drawing the town …', t_pP: '{n} residents …', fac: 'Big city ×{n}',
+      s_bench: 'Stress test', bench: 'Start stress test', benchCmp: 'Test: graphics high + low', benchW: 'Runs about 4 min on its own (comparison about 8 min). Start screen recording first. Your save is not changed.',   // BENCH
       t_test: 'TEST save (big city) active – go back to your normal save in the developer menu.', t_restore: 'Loading your normal save …',
     },
   };
@@ -205,21 +207,25 @@
   // ---------- Großstadt-Test (eigener Spielstand) ----------
   // Faktor ×1 ≈ 160 Gebäude / 300 Einwohner. Gebaut wird in Häppchen (je ≤ 30 ms), damit nichts einfriert; dazu eine Fortschrittsanzeige.
   let cityBusy = false;
-  function bigCity(f) {
-    if (!window.SIM || !window.G || cityBusy) return; f = Math.max(1, +f || 1);
-    if (!testOn()) { const cur = rGet(SAVE); if (cur) rSet(BACKUP, cur); try { G.save(); const c2 = rGet(SAVE); if (c2) rSet(BACKUP, c2); } catch (e) { /* egal */ } rSet(K_TEST, '1'); }
-    TM = true; close(); cityBusy = true;
+  // BENCH: bigCity(f, { bench: true }) – für den Belastungstest (js/bench.js): kein Test-Spielstand, keine Sicherung, keine Merker/Meldungen; gibt ein Promise zurück
+  function bigCity(f, o) {
+    const bench = !!(o && o.bench);
+    if (!window.SIM || !window.G || cityBusy) return Promise.resolve(null); f = Math.max(1, +f || 1);
+    if (!bench && !testOn()) { const cur = rGet(SAVE); if (cur) rSet(BACKUP, cur); try { G.save(); const c2 = rGet(SAVE); if (c2) rSet(BACKUP, c2); } catch (e) { /* egal */ } rSet(K_TEST, '1'); }
+    if (!bench) TM = true; close(); cityBusy = true;
     const u = window.ui, ot = u && u.toast, sp = window.SND && SND.play; let done = false;
     const mute = () => { if (u) u.toast = () => { }; if (sp) SND.play = () => { }; }, unmute = () => { if (u) u.toast = ot; if (sp) SND.play = sp; };
     // Während des Aufbaus zeichnet das Bild nicht jedes neue Haus einzeln neu (sonst ruckelt es); am Ende einmal komplett laden
     const V = window.VIEW, oc = V && V.changed; if (V && oc) V.changed = () => { };
     mute(); try { G.setSpeed(0); } catch (e) { /* egal */ }
-    buildCity(f).catch(e => console.error(e)).then(res => {
+    return buildCity(f, bench, o && o.pop).catch(e => console.error(e)).then(res => {
       if (V && oc) V.changed = oc; try { G.boot(S(), false); } catch (e) { console.error(e); }
       unmute(); progress(null); cityBusy = false; try { G.setSpeed(1); } catch (e) { /* egal */ }
+      if (bench) { upd(); return res; }   // BENCH
       setTimeout(zoomOut, 300); fpsShow(true); upd(); const s = S();
       toast(res && res.full ? tx('t_cityFull', { b: s.b.length, p: s.people.length }) : tx('t_city', { b: s.b.length, p: s.people.length }));
       if (res && !res.saved) setTimeout(() => toast(tx('t_cityBig')), 1800);
+      return res;
     });
   }
   function progress(k, txt) {
@@ -229,9 +235,9 @@
     c.querySelector('.dv-bar i').style.width = Math.round(k * 100) + '%'; c.querySelector('#dv-ptx').textContent = txt || '';
   }
   const pause = () => new Promise(r => setTimeout(r, 0));
-  async function buildCity(f) {
+  async function buildCity(f, bench, popW) {
     let t0 = performance.now(); window.DEV_SLICE = 0; const slice = async () => { const d = performance.now() - t0; if (d > window.DEV_SLICE) window.DEV_SLICE = Math.round(d); if (d > 30) { await pause(); t0 = performance.now(); } };
-    const wantB = Math.round(160 * f), wantP = Math.round(300 * f);
+    const wantB = Math.round(160 * f), wantP = Math.round(popW || 300 * f);   // BENCH: popW = gewünschte Einwohnerzahl
     progress(0, ''); await pause();
     G.reset(true); let s = S();
     s.ring = 2; s.gebiete = GEBIET.list().filter(a => !a.ring && !a.locked).map(a => a.id); s.stage = 1; s.rights = 99; s.gold = 5e7; s.ansehen = 400;
@@ -298,6 +304,7 @@
     try { G.debug.hire(); } catch (e) { /* egal */ }
     s.gold = 250000 * f; G.setTime(0.45); s.day = Math.max(s.day, 8);
     progress(0.98, tx('t_pV')); await pause(); await pause();
+    if (bench) return { full: s.b.length < wantB * 0.95 || s.people.length < wantP * 0.95, saved: false };   // BENCH: nichts speichern
     rDel(TSAVE); try { G.save(); } catch (e) { /* egal */ }
     return { full: s.b.length < wantB * 0.95 || s.people.length < wantP * 0.95, saved: rGet(TSAVE) !== null };
   }
@@ -324,6 +331,7 @@
       + H('s_story') + '<div class="dv-g">' + B('skip1', tx('skip1')) + B('wilma', tx('wilma')) + B('fund', tx('fund')) + '</div>'
       + H('s_view') + '<div class="dv-g">' + B('fps', tx('fps') + ': ' + tx(fpsOn ? 'on' : 'offW'), fpsOn ? 'ghost on' : 'ghost') + ['auto', 'low', 'mid', 'high', 'ultra'].map(k => B('q_' + k, tx('gfx') + ': ' + tx(k), gq === k ? 'ghost on' : 'ghost')).join('') + (window.AUFNAHME ? B('video', window.LANG === 'en' ? 'Video recording' : 'Video-Aufnahme') : '') + '</div>'   // AUFNAHME
       + H('s_city') + '<div class="dv-w">' + esc(tx('cityWarn')) + '</div><div class="dv-g">' + [1, 2, 3, 5, 10].map(k => B('c' + k, cityAsk === k ? tx('cityAsk') : tx('fac', { n: k }), cityAsk === k ? 'pri' : 'ghost')).join('') + (test || rGet(BACKUP) && test ? B('restore', tx('restore'), 'pri') : '') + '</div>'
+      + (window.BENCH ? H('s_bench') + '<div class="dv-w">' + esc(tx('benchW')) + '</div><div class="dv-g">' + B('bench', tx('bench'), 'pri') + B('benchCmp', tx('benchCmp')) + '</div>' : '')   // BENCH
       + H('s_off') + '<div class="dv-g">' + B('off', tx('devOff')) + '</div>'
       + '</div><div class="dv-r"><button class="pri" id="dv-x">' + esc(tx('close')) + '</button></div>';
     const keep = document.querySelector('#dv-card .dv-l'), top = keep ? keep.scrollTop : 0;
@@ -339,13 +347,14 @@
       
       video: () => { close(); window.AUFNAHME && AUFNAHME.open(); },   // AUFNAHME
       restore: restoreNormal, off: devOff,
+      bench: () => { close(); window.BENCH && BENCH.start({}); }, benchCmp: () => { close(); window.BENCH && BENCH.start({ cmp: true }); },   // BENCH
     };
     c.querySelectorAll('button[data-a]').forEach(el => {
       const a = el.dataset.a; el.onclick = () => {
         if (a.startsWith('q_')) return gfx(a.slice(2));
         if (/^c\d+$/.test(a)) { const k = +a.slice(1); if (cityAsk !== k) { cityAsk = k; setTimeout(() => { if (cityAsk === k) { cityAsk = 0; if (document.getElementById('dv-card')) open(); } }, 6000); return open(); } cityAsk = 0; return bigCity(k); }
         const f = act[a]; if (!f) return; try { f(); } catch (e) { console.error(e); }
-        if (document.getElementById('dv-card') && ['skip1', 'wilma', 'fund', 'restore', 'off', 'video'].indexOf(a) < 0) open();
+        if (document.getElementById('dv-card') && ['skip1', 'wilma', 'fund', 'restore', 'off', 'video', 'bench', 'benchCmp'].indexOf(a) < 0) open();
       };
     });
   }
@@ -377,5 +386,5 @@
     }
   }
   init();
-  window.DEV = { open, codeDlg, close, menuHook, get on() { return isOn(); }, get test() { return testOn(); }, restoreNormal, addGold, addPeople, allAreas, unlockAll, bigCity, get busy() { return cityBusy; }, nextNight, nextMorning, nextMonth, skipCh1, wilmaNow, fundNow, fpsShow, speed };
+  window.DEV = { open, codeDlg, close, menuHook, get on() { return isOn(); }, get test() { return testOn(); }, restoreNormal, addGold, addPeople, allAreas, unlockAll, bigCity, get busy() { return cityBusy; }, putB, findSpot, quietly, nextNight, nextMorning, nextMonth, skipCh1, wilmaNow, fundNow, fpsShow, speed };
 })();

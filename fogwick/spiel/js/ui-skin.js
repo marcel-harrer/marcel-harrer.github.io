@@ -132,6 +132,7 @@ body #sheet{background:linear-gradient(var(--pap),#f1dcab)!important;border:4px 
 body #toasts{top:var(--ktop,calc(env(safe-area-inset-top) + 108px))!important}
 @media (orientation:landscape){body #toasts{top:var(--ktop,calc(env(safe-area-inset-top) + 62px))!important}}
 @media (orientation:landscape){body #sheet:not(.build){max-height:calc(100vh - 52px)!important;bottom:calc(env(safe-area-inset-bottom) + 6px)!important}body.sheet-open #dock{visibility:hidden}}
+@media (orientation:landscape){body #sheet:not(.build){max-height:calc(100vh - 66px)!important}}@media (max-height:440px){body #sheet,body #sheet.build,body #sheet.kbig{top:calc(env(safe-area-inset-top) + 60px)!important}} /* QUER-KOPF */ Querformat: Fenster beginnen unter der oberen Leiste (#hband bis 51 px + Schatten), Inhalt scrollt
 @media (orientation:landscape) and (max-height:480px){.kchart{height:68px!important}#sheet p.ksoh{display:none}#sheet .kbw .row{flex-wrap:nowrap!important;gap:6px!important}#sheet .kbw .row button{padding:6px 9px!important;font-size:13px!important;white-space:nowrap;min-width:0}#sheet .krent{margin:2px 0!important}}
 .kchart{background:#4a2f1a!important;border:2px solid var(--woodD)!important;border-radius:6px}
 body.sheet-open #dock,body.ksheet #dock{visibility:hidden}   /* bei offenem Fenster ist die untere Leiste weg – zu geht es über das × */

@@ -539,7 +539,7 @@ const BIZ = {
   saegewerk: ['SAWMILL', '#7a5430', [['werk', 144, 'saege']]], schreinerei: ['JOINERY', '#8a5a34', [['werk', 110, 'schreiner']]], steinbruch: ['QUARRY', '#6a6c74', [['werk', 130, 'stein']]], baufirma: ['BUILDERS', '#c8842c', [['buero', 60, 'bau'], ['lager', 82]]], muehle: ['MILL', '#8a6a44', [['werk', 110, 'muehle']]], molkerei: ['DAIRY', '#4a8ab0', [['werk', 130, 'molkerei']]], huehner: ['POULTRY', '#a8642c', [['werk', 120, 'huehner']]],
 };
 const can = b => { try { const d = b && window.SIM && SIM.BDEF[b.t]; return !!(d && !d.decor && !d.paint && !d.outdoor && !NOVIEW[b.t] && (b.t === 'wohnwagen' || HOUSE[b.t] || d.units || BIZ[b.t])); } catch (e) { return false; } };
-const WEALTH = { arm: 0, normal: 1, wohlhabend: 2, reich: 2 };
+const WEALTH = { arm: 0, knapp: 0.5, normal: 1, wohlhabend: 2, reich: 2 }   /* WOHL: bescheiden */;
 function tierOf(ppl, t) { const ad = ppl.filter(p => p.age >= 18); let v = ad.length ? Math.round(ad.reduce((s, p) => s + (WEALTH[SIM.wealthOf(p)] || 0), 0) / ad.length) : t === 'bungalow' ? 2 : t === 'wohnwagen' ? 0 : 1; if (t === 'wohnwagen') v = Math.min(v, 1); if (t === 'bungalow') v = Math.max(v, 1); return v; }
 function plan(b, page) {
   const d = SIM.DB(b), t = b.t, res = G.S.people.filter(p => p.home === b.id), seed = (b.id * 131 + 7) | 0, tier = tierOf(res, t), kids = res.filter(p => p.age < 13).length, adults = res.length - kids;
@@ -848,7 +848,7 @@ function refresh() {
 }
 function info() {
   const st = cur, f = st.sel && st.figs.find(q => q.p.id === st.sel);
-  if (!f) { st.info.innerHTML = '<span style="opacity:.7">' + esc(st.figs.length ? tx('tap') : '') + '</span>'; return; }
+  if (!f) { st.info.innerHTML = (window.GRUPPEN && GRUPPEN.treffHtml(st.pl.b, 'hv')) || '<span style="opacity:.7">' + esc(st.figs.length ? tx('tap') : '') + '</span>'; return; }   // GRUPPE: „Treffpunkt von …“
   st.info.innerHTML = '<span><b>' + esc(nameOf(f.p)) + '</b> (' + (f.p.age | 0) + ') ' + esc(tx('st_' + f.st)) + '</span><button type="button" class="pri">' + esc(tx('file')) + '</button>';
   st.info.querySelector('button').onclick = () => { const id = f.p.id; close(); try { window.ui && ui.file && ui.file({ id }); } catch (e) { /* egal */ } };
 }

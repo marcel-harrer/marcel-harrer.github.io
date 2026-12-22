@@ -62,12 +62,20 @@ function hiOf(sp, pri) {
   h = base === sp ? e.hi : (e.closed || (e.closed = Object.assign({}, e.hi, { emi: null })));   // geschlossen/leer: dasselbe Bild ohne Leuchten
   HIW.set(sp, h); e.sps.push(sp); e.last = frameNo; LOW.delete(sp); return h;
 }
-function buildModel() {
-  if (!MQ.length) return false; let bi = 0; for (let i = 1; i < MQ.length; i++) if (MQ[i].pri > MQ[bi].pri) bi = i; const e = MQ.splice(bi, 1)[0]; e.q = false;
-  let S = null; try { S = A.modelK(e.k[0], e.k[1], e.k[2], K); } catch (er) { S = null; }
-  if (!S) { try { e.hi = compactBase(A.model(e.k[0], e.k[1], e.k[2]), P.ESC); } catch (er) { HI.delete(e.key); return true; } } else e.hi = compact(S, true, P.ESC);
+// TEMPO: feine Modelle im Hintergrund-Thread (js/hdworker.js, gleiche Bau-Dateien) – das Spielbild hängt nicht mehr 100–235 ms je Modell; bis zur Antwort Normalbild.
+// Ohne Worker (alter Browser, Fehler) wie bisher hier im Hauptprogramm.
+let HWP = 0; const HW = window.ARTW && window.ARTW.ok ? window.ARTW : null;   // Bau-Thread aus render.js (window.ARTW)
+function modelDone(e, S) {
+  if (!S) { try { e.hi = compactBase(A.model(e.k[0], e.k[1], e.k[2]), P.ESC); } catch (er) { HI.delete(e.key); return; } } else e.hi = compact(S, true, P.ESC);
   e.hi.e = e; ST.models++;
   const cap = coarse() ? 90 : 220; if (HI.size > cap) { const old = [...HI.values()].filter(q => q.hi && q.last < frameNo - 600).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && HI.size > cap * 0.8; i++) { for (const sp of old[i].sps) HIW.delete(sp); HI.delete(old[i].key); } }   // lange nicht gebrauchte feine Modelle vergessen
+}
+function buildModel() {
+  if (!MQ.length) return false; if (HW && HWP >= 2) return false;   // TEMPO: höchstens 2 unterwegs
+  let bi = 0; for (let i = 1; i < MQ.length; i++) if (MQ[i].pri > MQ[bi].pri) bi = i; const e = MQ.splice(bi, 1)[0]; e.q = false;
+  if (HW && HW.ok) { HWP++; if (HW.req(e.k, K, S => { HWP--; if (HI.get(e.key) === e) modelDone(e, S); })) return true; HWP--; }   // TEMPO: im Bau-Thread; Antwort → modelDone
+  let S = null; try { S = A.modelK(e.k[0], e.k[1], e.k[2], K); } catch (er) { S = null; }
+  modelDone(e, S);
   return true;
 }
 
@@ -86,7 +94,7 @@ function bakeGround(c, tEnd) {
   while (c.row < CD) {
     const dy = c.row, sy = c.y0 + dy / K - 0.25 - OY, o = dy * CD;
     for (let dx = 0; dx < CD; dx++) { const sx = c.x0 + dx / K - 0.25 - OX, X = sy + sx / 2, Y = sy - sx / 2; if (X < 0 || Y < 0 || X >= XM || Y >= YM) { G[o + dx] = 0; continue; }
-      const q = A.ground(X, Y, gx + dx, gy + dy, terrF); if (!q.kind || q.kind === 3) { G[o + dx] = 0; continue; }   // Wasser bleibt beim normalen Bild (Wellen)
+      const q = (P.ground || A.ground)(X, Y, gx + dx, gy + dy, terrF);   /* FLAECHE: Flächen-Boden auch in der Nahansicht */ if (!q.kind || q.kind === 3) { G[o + dx] = 0; continue; }   // Wasser bleibt beim normalen Bild (Wellen)
       const cc = q.c; G[o + dx] = (0xff000000 | (enc(cc[2]) << 16) | (enc(cc[1]) << 8) | enc(cc[0])) >>> 0; }
     c.row++; if ((c.row & 1) === 0 && performance.now() > tEnd) return false;
   }

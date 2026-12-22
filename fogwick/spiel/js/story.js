@@ -20,50 +20,11 @@ const mains = [
 
 // ---------- Kapitel 1: Quests (need = Ziel als Daten, siehe NEED unten) ----------
 const R = 'rosi';
-const quests = [
-  { id: 'rathaus', title: L('Das Rathaus herrichten', 'Restore the town hall'), goal: L('Tippe das Rathaus an und lass es herrichten – Rosie zahlt.', 'Tap the town hall and have it restored – Rosie pays.'), need: ['flag', 'reno_rathaus'], gold: 250, ansehen: 8,
-    intro: [L('Schön, dass du da bist, {name}. Jeder hier lebt sein eigenes Leben – Arbeit, Wohnung, Wünsche, irgendwann sogar das eigene Auto.', 'So glad you\u2019re here, {name}. Everyone here lives their own life – work, home, wishes, one day even their own car.'), L('Jedes Gebäude strahlt etwas aus, immer Gutes und Schlechtes; wie die Nachbarn es finden, siehst du beim Bauen.', 'Every building gives off something, always good and bad; you\u2019ll see how the neighbours feel about it while building.'), L('Und das Wichtigste: Du baust die Bühne, die Leute entscheiden selbst. Fangen wir mit unserem Rathaus an – tippe es an!', 'And most important: you build the stage, people decide for themselves. Let\u2019s start with our town hall – tap it!')], mood: 'nett',
-    outro: [L('Es riecht nach frischer Farbe! Im Rathaus findest du ab jetzt Steuern, Bilanz, Postfach und Feste.', 'It smells of fresh paint! From now on you\u2019ll find taxes, the balance, the mailbox and festivals in the town hall.')] },
-  { id: 'wohnen', title: L('Platz für neue Leute', 'Room for new people'), goal: L('Schaffe 6 freie Betten (Bauen → Wohnen).', 'Create 6 free beds (Build → Housing).'), need: ['platz', 6], gold: 400, ansehen: 5,
-    intro: [L('Es spricht sich herum, dass sich hier etwas tut. Tippe unten auf „Bauen“ → „Wohnen“ und setze Häuser auf freie Wiese, am besten an einen Weg.', 'Word is getting round that things are happening here. Tap “Build” → “Housing” below and place homes on free meadow, ideally by a path.'), L('Welche und wie viele, entscheidest du – wir brauchen Platz für sechs Leute. Einziehen wird nur, wem die Lage gefällt.', 'Which and how many is up to you – we need room for six people. Only those who like the location will move in.')], mood: 'nett',
-    outro: [L('Na bitte, {name}, das sieht doch schon nach Zuhause aus! Du hast den Dreh raus.', 'There, {name}, that already looks like home! You\u2019ve got the hang of it.')] },
-  { id: 'sicherheit', title: L('Sicherheit zuerst', 'Safety first'), goal: L('Setze einen Polizeiposten und eine Arztpraxis (Bauen → Öffentlich).', 'Place a police post and a doctor\u2019s office (Build → Public).'), need: ['all', ['built', ['polizei'], 1], ['built', ['arzt'], 1]], gold: 700, ansehen: 6,
-    intro: [L('Bevor die ersten Leute kommen, brauchen wir das Nötigste: jemanden, der aufpasst – und jemanden, der hilft, wenn etwas passiert.', 'Before the first people arrive, we need the basics: someone to keep watch – and someone to help when something happens.'), L('Setze einen Polizeiposten und eine Arztpraxis. Beide wirken in einem Umkreis: Tippe sie nach dem Bauen an, dann siehst du, wie viele Häuser abgedeckt sind.', 'Place a police post and a doctor\u2019s office. Both work within a radius: tap them after building to see how many homes are covered.')], mood: 'idee',
-    outro: [L('So fühlt man sich doch gleich sicherer! Jetzt kann der Bus kommen.', 'Now that feels a good deal safer! Let the bus come.')] },
-  { id: 'zuzug', title: L('Der erste Zuzügler', 'The first newcomer'), goal: L('Tippe die leuchtende Bushaltestelle an und nimm jemanden auf.', 'Tap the glowing bus stop and welcome someone.'), need: ['stat', 'accepted', 1], gold: 200, ansehen: 5,
-    intro: [L('Schau, die Bushaltestelle am Ortseingang leuchtet: Dort wartet jemand mit Koffer! In deinen neuen Häusern ist Platz.', 'Look, the bus stop by the village entrance is glowing: someone is waiting there with a suitcase! Your new homes have room.'), L('Tippe die Haltestelle an, wann immer du magst. Du siehst auf einen Blick, wer wartet – und nimmst Einzelne oder ganze Gruppen auf. Niemand läuft dir davon, und ich störe dich dabei nie beim Bauen.', 'Tap the stop whenever you like. You see at a glance who is waiting – and welcome single people or whole groups. Nobody runs off, and I\u2019ll never interrupt your building for it.')], mood: 'lachen',
-    outro: [L('Willkommen in Fogwick! Je besser unser Ansehen, desto mehr Leute stehen bald Schlange.', 'Welcome to Fogwick! The better our renown, the more people will soon be queueing.')] },
-  { id: 'ankunft', title: L('Wer ist da eingezogen?', 'Who has moved in?'), goal: L('Tippe eine Person an und sieh dir ihre Akte an.', 'Tap a person and look at their file.'), need: ['stat', 'fileOpen', 1], gold: 100, ansehen: 2,
-    intro: [L('Da sind sie! Tippe jemanden an – für jede und jeden in Fogwick gibt es eine Akte.', 'There they are! Tap someone – everyone in Fogwick has a file.'), L('Darin steht immer, warum es jemandem gut oder schlecht geht. Und alle haben ihren eigenen Kopf!', 'It always says why someone is doing well or badly. And everyone has a mind of their own!')], mood: 'lachen',
-    outro: [L('Siehst du? Hinter jedem Fenster steckt eine Geschichte. Mit „Verfolgen“ kannst du jemandem durch den Tag folgen.', 'See? There\u2019s a story behind every window. With “Follow” you can accompany someone through their day.')] },
-  { id: 'baeckerei', title: L('Die Bäckerei wieder öffnen', 'Reopen the bakery'), goal: L('Richte die alte Bäckerei her (500 G). Danach kommt ein Bäcker mit dem Bus – nimm ihn an der Bushaltestelle auf.', 'Restore the old bakery (500 G). Then a baker arrives by bus – welcome him at the bus stop.'), need: ['open', 'baeckerei'], gold: 300, ansehen: 10,
-    intro: [L('Weißt du, was ich am meisten vermisse? Den Duft von frischen Semmeln am Morgen.', 'Do you know what I miss most? The smell of fresh rolls in the morning.'), L('Die alte Bäckerei steht seit drei Jahren leer. Wenn wir sie herrichten, findet sich bestimmt jemand, der sie pachtet.', 'The old bakery has stood empty for three years. If we restore it, someone will surely want to lease it.'), L('Ein Laden braucht jemanden, der ihn führt: einen Pächter mit Erspartem und Fleiß – oder du führst ihn als Stadtbetrieb. Beides hat Vor- und Nachteile.', 'A shop needs someone to run it: a tenant with savings and drive – or you run it as a town business. Both have their ups and downs.')], mood: 'idee',
-    outro: [L('Mmmh! Riechst du das? So duftet ein Dorf, das wieder aufwacht. Zum Frühstück stehen sie dort bald Schlange.', 'Mmmh! Can you smell that? That\u2019s the scent of a village waking up again. Soon they\u2019ll be queuing there at breakfast time.')] },
-  { id: 'steuern', title: L('Die Stadtkasse', 'The town coffers'), goal: L('Öffne im Rathaus die Steuern und stelle einen Regler ein.', 'Open the taxes at the town hall and move a slider.'), need: ['stat', 'taxSet', 1], gold: 100, ansehen: 2,
-    intro: [L('Jetzt wird es ernst: das liebe Geld. Die Stadt lebt von der Grundsteuer auf Mieten und von den Betrieben.', 'Now for the serious part: money. The town lives on property tax from rents and on its businesses.'), L('Hohe Steuern füllen die Kasse – aber die Leute murren und es ziehen weniger zu. Niedrige machen beliebt, aber arm. Finde deinen eigenen Weg.', 'High taxes fill the coffers – but people grumble and fewer move here. Low ones make you popular, but poor. Find your own way.')], mood: 'naja',
-    outro: [L('Gut. Am Monatsende gibt es die Monatsbilanz – Ida schreibt sie fein säuberlich auf.', 'Good. At the end of each month there\u2019s the monthly balance – Ida writes it all down neatly.')] },
-  { id: 'felder', title: L('Vom Feld in den Laden', 'From field to shop'), goal: L('Baue einen Kleinen Hof und lege 10 Felder an (Bauen → Land → Hof, dann Feld ziehen).', 'Build a small farm and lay out 10 fields (Build → Farming → Farm, then drag Field).'), need: ['all', ['count', ['hof'], 1], ['count', ['feld'], 10]], gold: 700, ansehen: 5,
-    intro: [L('Bäckerei und Läden brauchen Ware. Ohne eigenen Hof muss alles teuer von auswärts geliefert werden. Hugo Tannrow, ein Landwirt, würde hier gern einen Hof führen.', 'Bakery and shops need goods. Without a farm of our own everything has to be brought in from outside at a high price. Hugo Tannrow, a farmer, would love to run a farm here.'), L('Gute Nachricht: Das Land gibt uns 1.500 G Aufbauhilfe für den ersten Hof. Sie liegt schon in der Kasse!', 'Good news: the county grants us 1,500 G to set up the first farm. It\u2019s already in the treasury!'), L('Mehr Felder beim Hof = mehr Ware aus dem eigenen Tal. So greift bei uns ein Zahnrad ins andere.', 'More fields by the farm = more goods from our own valley. That\u2019s how one cog turns the next here.')], mood: 'idee',
-    outro: [L('Hugo hat genickt. Bei Hugo heißt das: Er ist begeistert.', 'Hugo nodded. With Hugo, that means he\u2019s thrilled.')] },
-  { id: 'park', title: L('Ein Platz zum Verweilen', 'A place to linger'), goal: L('Baue einen Park.', 'Build a park.'), need: ['count', ['park'], 1], gold: 200, ansehen: 8,
-    intro: [L('Die Leute brauchen einen Ort, an dem sie sich treffen. Wo man plaudert, entstehen Freundschaften.', 'People need a place to meet. Where folk chat, friendships grow.'), L('Ein Park macht alle ringsum zufriedener. Und zufriedene Leute arbeiten besser und stecken mehr weg.', 'A park makes everyone nearby happier. And happy people work better and take more in their stride.')], mood: 'lachen',
-    outro: [L('Schau, wie sie dort zusammenstehen! Achte auf die kleinen Blasen über den Köpfen – so siehst du, wie es ihnen geht.', 'Look how they gather there! Watch the little bubbles above their heads – they show how people feel.')] },
-  { id: 'arbeit', title: L('Arbeit für die Leute', 'Work for the people'), goal: L('Baue einen Betrieb, der Arbeit gibt (z. B. Hühnerhof, Imbissbude, Kiosk, Hof oder Sägewerk) – oder sorge dafür, dass höchstens 2 Leute Arbeit suchen.', 'Build a business that gives work (e.g. hen house, snack stand, kiosk, farm or sawmill) – or get the job seekers down to 2 at most.'), need: ['any', ['built', ['huehner', 'imbiss', 'kiosk', 'hof', 'saegewerk', 'gemischt', 'baeckerei'], 1], ['jobless', 2]], gold: 200, ansehen: 5,
-    intro: [L('Mit den neuen Leuten kommt eine neue Sorge: Wer keine Arbeit findet, wird unglücklich – und irgendwann knapp bei Kasse.', 'With new people comes a new worry: those who find no work grow unhappy – and short of money before long.'), L('Jeder Betrieb hat Stellen. Sind sie nicht besetzt, läuft er nur eingeschränkt. Und zufriedene Leute arbeiten besser – das merkst du in der Kasse.', 'Every business has jobs. If they aren\u2019t filled it runs at half steam. And happy people work better – you\u2019ll notice it in the coffers.'), L('Tippe ein Gebäude an, dann siehst du, wer dort arbeitet. In der Akte steht, wer noch Arbeit sucht.', 'Tap a building to see who works there. A person\u2019s file tells you who is still looking for work.')], mood: 'idee',
-    outro: [L('Wunderbar. Arbeit, ein Dach, etwas Grün und ein bisschen Klatsch – mehr braucht ein Mensch fast nicht.', 'Wonderful. Work, a roof, some green and a bit of gossip – a person needs little more.')] },
-  { id: 'bilanz', title: L('Die erste Monatsbilanz', 'The first monthly balance'), goal: L('Warte auf die erste Zwischenbilanz.', 'Wait for the first interim balance.'), need: ['stat', 'months', 1], gold: 150, ansehen: 3,
-    intro: [L('Ein Monat hat bei uns vier Tage – der Nebel verschluckt den Rest, sagt Alma. Ida macht uns gleich eine erste Zwischenbilanz.', 'A month has four days here – the fog swallows the rest, Alma says. Ida will do us a first interim balance shortly.')], mood: 'nett',
-    outro: [L('Na, das kann sich sehen lassen. Die Bilanzen aller Monate findest du im Rathaus.', 'Well, that\u2019s nothing to be ashamed of. You\u2019ll find every month\u2019s balance at the town hall.')] },
-  { id: 'herz', title: L('Das Herz des Tals', 'The heart of the valley'), goal: L('Wachse auf 20 Einwohner und halte dabei das Herz des Tals bei mindestens 62 % (Wünsche erfüllen, Arbeit, Park, Läden, faire Steuern).', 'Grow to 20 residents while keeping the Heart of the Valley at 62 % or more (grant wishes, jobs, park, shops, fair taxes).'), need: ['all', ['pop', 20], ['herz', 62]], gold: 250, ansehen: 10,
-    intro: [L('Spürst du es? Wenn es den Leuten gut geht, wird der Nebel dünner. Das ist das Herz des Tals.', 'Can you feel it? When people are well, the fog thins. That is the heart of the valley.'), L('Erfülle kleine Wünsche, gib den Leuten Arbeit, Läden und Grün. Und hilf denen, über denen eine dunkle Wolke hängt.', 'Grant small wishes, give people work, shops and greenery. And help those with a dark cloud above them.')], mood: 'idee',
-    outro: [L('Sieh nur, {name} – man kann fast bis zum Waldrand schauen! So klar war es seit Arthurs Zeiten nicht.', 'Just look, {name} – you can almost see the forest\u2019s edge! It hasn\u2019t been this clear since Arthur\u2019s days.')] },
-  { id: 'fest', title: L('Das erste Fest', 'The first festival'), goal: L('Richte im Rathaus ein Fest aus (300 G, tagsüber).', 'Hold a festival from the town hall (300 G, by day).'), need: ['stat', 'fest', 1], gold: 200, ansehen: 0,
-    intro: [L('Weißt du, was dieses Tal seit Jahren nicht mehr hatte? Ein Fest! Mit Lampions und Blasmusik und Kuchen.', 'Do you know what this valley hasn\u2019t had in years? A festival! With lanterns and brass music and cake.'), L('Tippe tagsüber das Rathaus an und richte eines aus. Wer zusammen feiert, hält auch zusammen.', 'Tap the town hall by day and hold one. Those who celebrate together stick together.')], mood: 'lachen',
-    outro: [L('Ich habe getanzt, {name}! Mit achtundsechzig! Dafür bekommst du von mir ein Baurecht. Mit einem Baurecht darfst du ein besonderes Gebäude errichten, zum Beispiel den Großmarkt.', 'I danced, {name}! At sixty-eight! For that you get a building right from me. A building right lets you put up one special building, such as the wholesale market.')] },
-  { id: 'markt', title: L('Vom Dorf zum Markt', 'From village to market town'), goal: L('Erreiche 30 Einwohner und 120 Ansehen.', 'Reach 30 residents and 120 renown.'), need: ['stage', 1], gold: 500, ansehen: 0,
-    intro: [L('Jetzt fehlt nicht mehr viel, und wir dürfen uns wieder „Markt“ nennen. Dann bekommen wir neue Bauten: Café, Videothek, Spielhalle …', 'Not much further and we may call ourselves a “market town” again. Then we get new buildings: café, video store, arcade …'), L('Dafür brauchen wir 30 Einwohner und ein gutes Ansehen. Du schaffst das. Ich stricke derweil einen Ortsschild-Wärmer.', 'For that we need 30 residents and a good name. You can do it. Meanwhile I\u2019ll knit a cosy for the town sign.')], mood: 'idee',
-    outro: [L('Markt Fogwick! Ach, wenn Arthur das sehen könnte …', 'Fogwick, market town! Oh, if only Arthur could see this …'), L('Arthur war mein Mann. Er hat die Sternwarte oben am Hang gebaut. Seit er fort ist, steht sie leer.', 'Arthur was my husband. He built the observatory up on the slope. It has stood empty since he\u2019s been gone.'), L('Und das Licht, das dort nachts flackert … ja, ich habe es auch gesehen. Mehr sage ich heute nicht.', 'And the light that flickers there at night … yes, I\u2019ve seen it too. I\u2019ll say no more today.'), L('Das ist eine Geschichte für ein andermal. Heute bin ich einfach nur so stolz auf dich, {name}! Kapitel 1 ist geschafft!', 'That\u2019s a story for another day. Today I\u2019m simply so proud of you, {name}! Chapter 1 is complete!')] },
-];
+// Kapitel 1 „Neuer Anfang“ (22.12.2026): 11 Aufgaben, Texte in js/i18n-k1.js (window.K1NEU). Entfallen: sicherheit, steuern, bilanz, fest.
+const K1 = window.K1NEU || { order: [], quests: {}, hints: {}, anlass: {}, briefe: {}, abend: {}, finale: {}, wilma80: [], album: {}, migration: {} };
+const quests = K1.order.map(id => Object.assign({ id }, K1.quests[id]));
+{ const pz = quests.find(q => q.id === 'platz'); if (pz) pz.need = ['marktplatz', 6]; const mk = quests.find(q => q.id === 'markt'); if (mk) mk.need = ['markttag', 1]; }   // Marktplatz: Fläche „Wochenmarkt“ ab 6 Feldern oder Gebäude „square“ · Markttag: erst nach dem Markt UND der Stufe
+const OLDQ = ['rathaus', 'wohnen', 'sicherheit', 'zuzug', 'ankunft', 'baeckerei', 'steuern', 'felder', 'park', 'arbeit', 'bilanz', 'herz', 'fest', 'markt'];   // alte Reihenfolge (nur für die Migration alter Spielstände)
 
 // ---------- Briefe und kleine Szenen ----------
 const LETTERS = {
@@ -75,6 +36,7 @@ const LETTERS = {
   pacht: { who: R, mood: 'lachen', lines: [L('Gute Nachrichten, {name}: {n} pachtet {b}! Die Pacht kommt sicher jeden Monat – und {n} hat endlich den eigenen Laden.', 'Good news, {name}: {n} is leasing the {b}! The rent comes in safely every month – and {n} finally has a shop of their own.')] },
   wilmaTap: { who: 'wilma', mood: 'angst', lines: [L('… Huch! Besuch? Nach so langer Zeit …', '… Oh! A visitor? After all this time …'), L('Ist der Abendzug von Marrow Junction schon da? Ich warte doch auf … ach. Es ist so neblig geworden.', 'Has the evening train from Marrow Junction arrived? I\u2019m waiting for … oh. It has grown so foggy.'), L('Du bist freundlich … {name}. Ja … so heißt du. Das merke ich mir. Vielleicht … komme ich wieder.', 'You are kind … {name}. Yes … that is your name. I shall remember it. Perhaps … I\u2019ll come again.')] },
 };
+if (K1.briefe && K1.briefe.steuerKnapp) { LETTERS.steuerKnapp = K1.briefe.steuerKnapp; LETTERS.steuerVoll = K1.briefe.steuerVoll; LETTERS.bilanz1 = { who: 'ida', mood: 'nett', lines: LETTERS.bilanz.lines.concat([K1.briefe.bilanzErste]) }; }   // K1 NEU: Steuer-Briefe statt Aufgabe, PS bei der ersten Bilanz
 const BILANZ_C = [L('Wir sollten sparsamer bauen – oder mehr einnehmen.', 'We should build more thriftily – or earn more.'), L('Solide. So darf es weitergehen.', 'Solid. Let it carry on like this.'), L('Ein glänzender Monat! Mrs Crane hat vor Freude eine Masche fallen lassen.', 'A splendid month! Mrs Crane dropped a stitch for joy.')];
 
 // ---------- Ablauf ----------
@@ -85,25 +47,29 @@ const fill = (s, p) => { if (p) for (const k in p) s = s.split('{' + k + '}').jo
 const NEED = {
   stat: (k, n) => [G.S.stat[k] || 0, n], flag: k => [G.S.flags[k] ? 1 : 0, 1], built: (ts, n) => [ts.reduce((s, k) => s + (G.S.stat['built_' + k] || 0), 0) - ((st().bases || {})[ts.join()] || 0), n],
   all: (...subs) => { let a = 0, b = 0; for (const [k, ...x] of subs) { const r = NEED[k](...x); a += Math.min(r[0], r[1]); b += r[1]; } return [a, b]; },
-  count: (ts, n) => [G.S.b.filter(b => ts.includes(b.t)).length, n], beds: n => [G.bedsFree(), n], platz: n => [bedsNow(), n],
+  count: (ts, n) => [G.S.b.filter(b => ts.includes(b.t)).length + (window.SIM && SIM.flCount ? SIM.flCount(ts) : 0), n], /* FLAECHE: Park-Fläche (≥ 4 Felder) zählt als Park, Feld-Flächen zählen je Feld */ beds: n => [G.bedsFree(), n], platz: n => [bedsNow(), n],
   jobless: n => { const j = G.S.people.filter(p => p.role === 'erwachsen' && !p.job).length; return [j <= n ? 1 : 0, 1]; },
   any: (...alts) => { let best = [0, 1]; for (const [k, ...a] of alts) { const r = NEED[k](...a); if (r[0] / r[1] > best[0] / best[1]) best = r; } return best; },
+  marktplatz: n => { if (G.S.b.some(b => b.t === 'square' && !b.closed)) return [n, n]; return [Math.min(n, marktGroesse()), n]; }, markttag: n => [G.S.flags.mtDone && G.S.stage >= 1 ? n : 0, n],
   open: tp => [G.S.b.some(b => b.t === tp && !b.closed && b.betrieb !== 'leer' && b.staff > 0) ? 1 : 0, 1], herz: n => [Math.round(G.S.herz), n], stage: n => [G.S.stage, n], pop: n => [G.S.people.length, n],
 };
+const marktGroesse = () => { try { const F = window.FLAECHE; if (!F || !F.liste) return 0; let m = 0; for (const id of F.liste('markt')) { const f = F.get(id); if (f && f.n > m) m = f.n; } return m; } catch (e) { return 0; } };   // größte Wochenmarkt-Fläche (Felder)
 const bedsNow = () => G.S.b.reduce((s, b) => { const c = b.closed ? 0 : (SIM.DB(b).cap || 0); return c ? s + Math.max(0, c - G.S.people.filter(p => p.home === b.id).length) : s; }, 0);   // freie Betten in allen Wohnhäusern
 const capNow = () => G.S.b.reduce((s, b) => s + (b.closed ? 0 : (SIM.DB(b).cap || 0)), 0);
 const cur = () => G.S.flags.free ? null : quests[st().i] || null;
+const F_ = () => G.S.flags;
+const marktReady = () => { const S0 = G.S, F = S0.flags; if (F.free || F.mtDone) return false; const q = cur(); return !!(q && q.id === 'markt' && st().done.platz && S0.people.length >= 30 && S0.ansehen >= 100 && !S0.fest); };   // K1 NEU: Markttag kann eröffnet werden
+const H = (k, p) => { let r = tx(K1.hints[k] || ''); if (p) for (const x in p) r = r.split('{' + x + '}').join(p[x]); return r; };
 function hint(q) {
   q = q || cur(); if (!q) return ''; const S0 = G.S, k = q.need[0], [a, b] = progress(q);
-  if (q.id === 'markt') { const n = G.nextStage; if (!n) return ''; return tx(L('{p}/{P} Einwohner · {a}/{A} Ansehen{f} – hilft: mehr Häuser, Park, Fest', '{p}/{P} residents · {a}/{A} renown{f} – helps: more homes, park, festival')).replace('{p}', n.popNow).replace('{P}', n.pop).replace('{a}', n.ansehenNow).replace('{A}', n.ansehen).replace('{f}', n.fest ? '' : tx(L(' · Fest fehlt', ' · festival missing'))); }
+  if (q.id === 'markt') { if (S0.fest && S0.fest.markt || F_().mtLauf && S0.fest) return H('marktLaeuft'); if (marktReady()) return H('marktBereit'); return H('marktWachsen', { p: S0.people.length, a: Math.round(S0.ansehen) }); }
+  if (q.id === 'platz') return S0.b.some(x => x.t === 'square') ? '' : H('platzKlein', { a: Math.min(6, marktGroesse()) });
   if (q.id === 'baeckerei') { const bk = S0.b.find(x => x.t === 'baeckerei'); return !bk ? tx(L('Baue eine Bäckerei.', 'Build a bakery.')) : bk.closed ? tx(L('Tippe die Bäckerei an: herrichten (500 G).', 'Tap the bakery: restore it (500 G).')) : bk.betrieb === 'leer' && !G.freeUnits() ? tx(L('Für den Bäcker brauchst du eine freie Wohnung – baue eine Hütte. (Oder Bäckerei antippen → Stadtbetrieb.)', 'The baker needs a free home – build a cabin. (Or tap the bakery → town business.)')) : bk.betrieb === 'leer' ? tx(L('Pächter fehlt: Zuzügler mit Laden-Wunsch aufnehmen oder Bäckerei antippen → Stadtbetrieb.', 'No tenant yet: welcome a newcomer who wants a shop, or tap the bakery → town business.')) : !bk.staff ? (G.freeUnits() ? tx(L('Es fehlen Arbeitskräfte: nimm Zuzügler auf.', 'No workers yet: welcome newcomers.')) : tx(L('Es fehlen Arbeitskräfte – und Platz für sie: baue ein Wohnhaus.', 'No workers yet – and no room for them: build a home.'))) : ''; }
-  if (q.id === 'wohnen') return t('s_q_platz', { a: a, b: b });
+  if (q.id === 'wohnen') return H('wohnen', { a: a, b: b });
   if (q.id === 'ankunft') { const p = G.S.flags.showP && SIM.personById(G.S.flags.showP); return p ? tx(L('Tippe {n} an – der gelbe Pfeil zeigt, wo.', 'Tap {n} – the yellow arrow shows where.')).replace('{n}', p.first) : ''; }
-  if (q.id === 'bilanz') { const r = st().bilAt ? Math.max(1, Math.ceil((st().bilAt - G.S.day - G.S.time) * 5)) : 0; return r ? tx(L('noch etwa {n} Spielminuten', 'about {n} game minutes left')).replace('{n}', r) : ''; }
   if (q.id === 'arbeit') return tx(L('{n} Leute suchen Arbeit.', '{n} people are looking for work.')).replace('{n}', S0.people.filter(p => p.role === 'erwachsen' && !p.job).length);
   if (q.id === 'zuzug') return S0.queue.length ? (G.arrivalStats({}).sel.fit || !G.arrivalsOpen && !G.arrivalsWaiting ? '' : tx(L('Kein Haus frei: baue ein Wohnhaus.', 'No free home: build one.'))) : tx(L('Gerade wartet niemand – morgen früh kommt jemand.', 'Nobody is waiting right now – someone will come tomorrow morning.'));
-  if (q.id === 'fest') return S0.gold < 300 ? tx(L('Es fehlen noch {n}\u00a0G.', '{n}\u00a0G short.')).replace('{n}', Math.ceil(300 - S0.gold)) : tx(L('Rathaus antippen, zwischen 9 und 18 Uhr.', 'Tap the town hall between 9 am and 6 pm.'));
-  if (q.id === 'herz') return tx(L('{p}/20 Einwohner · Herz {n}/62 % – hilft: Wünsche erfüllen, Park, Arbeit', '{p}/20 residents · heart {n}/62 % – helps: grant wishes, park, jobs')).replace('{n}', Math.round(G.S.herz)).replace('{p}', G.S.people.length);
+  if (q.id === 'herz') { let w = null; try { const r = (G.wishBoard || [])[0]; if (r && r.people && r.people[0]) w = { w: r.people[0].first, x: G.name(r.t) }; } catch (e) { /* egal */ } return w ? H('herzWunsch', { p: S0.people.length, n: Math.round(S0.herz), w: w.w, x: w.x }) : tx(L('{p}/20 Einwohner · Herz {n}/62 % – hilft: Wünsche erfüllen, Park, Arbeit', '{p}/20 residents · heart {n}/62 % – helps: grant wishes, park, jobs')).replace('{n}', Math.round(S0.herz)).replace('{p}', S0.people.length); }
   return b > 1 ? a + ' / ' + b : '';
 }
 function progress(q) { q = q || cur(); if (!q) return [1, 1]; const [k, ...a] = q.need; const r = NEED[k](...a); return [Math.min(r[0], r[1]), r[1]]; }
@@ -124,10 +90,10 @@ function pump() {
 }
 function dialog(who, lines, o) { const w = whoOf(who); say(Object.assign({ who: w.who, portraitLook: w.portraitLook, ghost: !!w.ghost, lines: lines.map(l => fill(tx(l), o && o.p)), mood: (o && o.mood) || 'nett' }, o || {})); }
 // Briefe, die keine Antwort sofort brauchen, landen im Rathaus-Postfach (nie mitten in einer Aufgabe stören)
-const POSTED = { licht: 'info', rat: 'info', bilanz: 'info', pacht: 'info', wilma: 'story', druck: 'antrag' };
+const POSTED = { licht: 'info', rat: 'info', bilanz: 'info', bilanz1: 'info', steuerKnapp: 'info', steuerVoll: 'info', pacht: 'info', wilma: 'story', druck: 'antrag' };
 function letter(id, p, extra) { window.SND && SND.play('brief'); const Lt = LETTERS[id], w = whoOf(Lt.who); const lines = Lt.lines.map(l => fill(tx(l), p));
   if (POSTED[id]) { G.post.add({ kind: POSTED[id], letter: id, who: w.who, title: lines[0], lines, mood: Lt.mood, key: Lt.who, pid: extra && extra.pid, help: id === 'druck' ? 1 : 0, balance: extra && extra.balance ? 1 : 0 }); return; } G.S.letters.push({ id, day: G.S.day, who: w.who, lines }); if (G.S.letters.length > 20) G.S.letters.shift(); say(Object.assign({ who: w.who, portraitLook: w.portraitLook, lines, mood: Lt.mood, letter: Lt.who !== R && Lt.who !== 'wilma', ghost: !!w.ghost }, extra || {})); }
-function intro(q) { if (st().intro[q.id]) return; st().intro[q.id] = 1; if (q.id === 'felder' && !G.S.flags.hofHilfe) { G.S.flags.hofHilfe = 1; G.S.gold += 1500; const Ld = G.S.ledger; Ld.today.s_l_foerder = (Ld.today.s_l_foerder || 0) + 1500; Ld.month.s_l_foerder = (Ld.month.s_l_foerder || 0) + 1500; } if (q.id === 'zuzug' && !G.arrivalStats({}).sel.fit) { for (let k = 0; k < 10; k++) { const a = G.debug.newApplicant(); if (G.arrivalStats({}).sel.fit) break; G.rejectImmigrant(a.id, true); } } /* der erste Zuzügler passt sicher in ein altes Haus */ if (q.id === 'wohnen') st().capBase = capNow(); if (q.id === 'bilanz') st().bilAt = G.S.day + G.S.time + 0.9; if (q.id === 'ankunft') showNewcomer(); st().bases = {}; if (q.id !== 'wohnen' && q.id !== 'sicherheit') (function scan(n) { if (!Array.isArray(n)) return; if (n[0] === 'built') st().bases[n[1].join()] = n[1].reduce((s, k) => s + (G.S.stat['built_' + k] || 0), 0); else for (const x of n) scan(x); })(q.need); dialog(R, q.intro, { mood: q.mood, quest: { id: q.id, title: tx(q.title), goal: tx(q.goal) } }); G.emit('event', { type: 'quest', q }); }
+function intro(q) { if (st().intro[q.id]) return; st().intro[q.id] = 1; if (q.id === 'felder' && !G.S.flags.hofHilfe) { G.S.flags.hofHilfe = 1; G.S.gold += 1500; const Ld = G.S.ledger; Ld.today.s_l_foerder = (Ld.today.s_l_foerder || 0) + 1500; Ld.month.s_l_foerder = (Ld.month.s_l_foerder || 0) + 1500; } if (q.id === 'zuzug' && !G.arrivalStats({}).sel.fit) { for (let k = 0; k < 10; k++) { const a = G.debug.newApplicant(); if (G.arrivalStats({}).sel.fit) break; G.rejectImmigrant(a.id, true); } } /* der erste Zuzügler passt sicher in ein altes Haus */ if (q.id === 'wohnen') st().capBase = capNow(); if (q.id === 'ankunft') showNewcomer(); st().bases = {}; if (q.id !== 'wohnen') (function scan(n) { if (!Array.isArray(n)) return; if (n[0] === 'built') st().bases[n[1].join()] = n[1].reduce((s, k) => s + (G.S.stat['built_' + k] || 0), 0); else for (const x of n) scan(x); })(q.need); dialog(R, q.intro, { mood: q.mood, quest: { id: q.id, title: tx(q.title), goal: tx(q.goal) } }); G.emit('event', { type: 'quest', q }); }
 let busyN = 0;
 const uiBusy = () => { const sh = document.getElementById('sheet'); return !!(window.REGIE && REGIE.busy) || !!(G.ghost || G.tool) || !!document.getElementById('sfb-panel') || !!(sh && !sh.hidden) || !!document.querySelector('.k-open,[data-open="1"],.fd-card,#gb-card'); };
 function update() {
@@ -136,14 +102,17 @@ function update() {
   if (!s.intro[q.id]) { if (!showing) intro(q); return; }
   q.base = s.base || 0;
   const [a, b] = progress(q); if (a < b) return;
-  window.SND && (s.i + 1 >= quests.length ? SND.jingle('kapitel', 'aufgabe') : SND.jingle('aufgabe', 'aufgabe'));   /* letzte Aufgabe = Kapitel-Ende */
+  const letzte = q.id === 'markt';   // K1 NEU: das Kapitel-Ende ist das Finale (Stadtstufen-Moment → Marktnacht → Karte), nicht diese Aufgabe
+  window.SND && !letzte && SND.jingle('aufgabe', 'aufgabe');
   if (q.id === 'rathaus') G.releaseRosie();
   if (q.id === 'ankunft') { const p = SIM.personById(G.S.flags.showP); if (p && p.act && p.act.type === 'warten') p.act = { type: 'frei', until: 0 }; G.S.flags.showP = 0; }
   s.done[q.id] = 1; G.S.goals[q.id] = 1; s.i++; s.base = 0;
+  if (q.id === 'wohnen') s.done.sicherheit = 1;   // K1 NEU: sim.js/lern.js öffnen den Zuzug noch über done.sicherheit (Haken A12/A14 im Patch) – Brücke, bis der Patch drin ist
   if (q.gold) { G.S.gold += q.gold; const Ld = G.S.ledger; Ld.today.s_l_foerder = (Ld.today.s_l_foerder || 0) + q.gold; Ld.month.s_l_foerder = (Ld.month.s_l_foerder || 0) + q.gold; }
   if (q.ansehen) G.debug.fame(q.ansehen, 'quest');
   window.ui && ui.toast && ui.toast(t('s_q_done', { q: tx(q.title) }) + (q.gold ? ' · ' + t('s_q_reward', { g: q.gold }) : '')); SIM.sfx('star');
-  dialog(R, q.outro, { mood: 'lachen', questDone: { id: q.id, title: tx(q.title), gold: q.gold }, after: s.i >= quests.length ? () => setTimeout(chapterEnd, 400) : undefined }); G.emit('event', { type: 'questDone', q });
+  if (!letzte && q.outro && q.outro.length) dialog(R, q.outro, { mood: 'lachen', questDone: { id: q.id, title: tx(q.title), gold: q.gold } }); G.emit('event', { type: 'questDone', q });
+  albumQuest(q.id);
   // Bäckerei hergerichtet → am nächsten Morgen kommt eine Bäckerin mit Erspartem (Unternehmerin in der Schlange)
 }
 const tutorial = () => !G.S.flags.free && !st().done.zuzug;
@@ -161,23 +130,25 @@ const WM = {
   rosieEnd: [L('Sie hat recht. Als ich ein Mädchen war, schien hier die Sonne.', 'She\u2019s right. When I was a girl, the sun shone here.'), L('Der Nebel kam vor sechzehn Jahren, in einer einzigen Nacht. Warum er blieb, weiß bis heute keiner. Das müssen wir herausfinden.', 'The fog came sixteen years ago, in a single night. Why it stayed, nobody knows to this day. We must get to the bottom of this.')],
 };
 const lampSpot = () => { const bs = G.S.b.find(b => b.t === 'bushalt'); if (!bs) return null; const l = G.S.b.filter(b => b.t === 'lamp' && Math.abs(b.x - bs.x) + Math.abs(b.y - bs.y) <= 4).sort((a, b) => b.id - a.id)[0]; return l ? [l.x * 16 + 8, l.y * 16 + 14] : null; };
-const night = () => { const h = G.S.time * 24; return h >= 22 || h < 3; };
+const mtN = () => { const F = G.S.flags; return !!(F.mtNacht && !F.kapEnd); };   // K1 NEU: Marktnacht läuft
+const night = () => { const h = G.S.time * 24; return mtN() ? (h >= 21.67 || h < 4.5) : (h >= 22 || h < 3); };   // Marktnacht: 21:40 bis 04:30
 let wmBusy = 0;
-function wmReward() { const F = G.S.flags; if (F.wm === 4) return; F.wm = 4; G.debug.fame(15, 'wilma'); G.addHerz(5); G.debug.stat('wilmaLight'); ui.toast && ui.toast(tx(WM.done)); window.SND && SND.play('aufgabe'); dialog(R, WM.rosieEnd, { mood: 'idee' }); wmBusy = 0; }
+function wmReward() { const F = G.S.flags; if (F.wm === 4) return; const fin = mtN(); F.wm = 4; G.debug.fame(15, 'wilma'); G.addHerz(5); G.debug.stat('wilmaLight'); ui.toast && ui.toast(tx(WM.done)); window.SND && SND.play('aufgabe'); if (!albumHas('k1_5')) { const sp = lampSpot(); albumFoto('k1_5', sp ? sp[0] : null, sp ? sp[1] - 6 : null, tx(K1.album.s5), 'laterne'); }
+  dialog(R, fin ? K1.finale.rosieSchluss : WM.rosieEnd, { mood: 'idee', after: fin ? () => setTimeout(chapterEnd, 400) : undefined }); wmBusy = 0; }   // K1 NEU: in der Marktnacht folgt die Kapitel-Karte
 function wmFinale(direct) {
   const F = G.S.flags, sp = lampSpot(); if (F.wm !== 3 || !sp || wmBusy) return; const w = G.wilmaAt(sp[0], sp[1] - 4, 60);
   if (!direct && window.REGIE && REGIE.enabled) {
     wmBusy = 1; const W = () => G.wilma || { x: sp[0], y: sp[1] }, z = Math.min(6, Math.max(G.cine.get().z + 1.5, 4));
-    const ok = REGIE.request('wilma2', () => [['music', 'musik_spuk'], ['camTo', sp[0], sp[1] - 6, z, 2.4], ['sfx', 'geist'], ['text', WM.thanks[0], 4.2], ['follow', W, 2.5], ['text', WM.thanks[1], 3.6], ['wait', 0.6], ['back', 2]], { valid: () => G.S.flags.wm === 3 && night(), done: wmReward });
+    const ok = REGIE.request('wilma2', () => [['music', 'musik_spuk'], ['camTo', sp[0], sp[1] - 6, z, 2.4], ['sfx', 'geist'], ['call', () => { if (!albumHas('k1_5')) albumFoto('k1_5', sp[0], sp[1] - 6, tx(K1.album.s5), 'laterne', true); }], ['text', WM.thanks[0], 4.2], ['follow', W, 2.5], ['text', WM.thanks[1], 3.6], ['wait', 0.6], ['back', 2]], { valid: () => G.S.flags.wm === 3 && night(), done: wmReward });
     if (!ok) wmBusy = 0; setTimeout(() => { if (G.S.flags.wm === 3 && !REGIE.busy && !REGIE.pending) wmBusy = 0; }, 65000); return;
   }
   dialog('wilma', WM.thanks, { mood: 'angst' }); wmReward();
 }
 function wmSlow() {
   const F = G.S.flags, S0 = G.S; if (tutorial() || F.wm === 4) return;
-  if (!F.wm && (F.wilma === true || F.regie_wilma) && !(window.REGIE && REGIE.busy)) { F.wm = 1; dialog(R, WM.start, { mood: 'idee' }); return; }
-  if (F.wm === 1 && night() && !G.wilma && S0.wilmaDay !== S0.day && S0.time * 24 >= 22.5) G.debug.spawnWilma();          // sie kommt jetzt jede Nacht
-  if (F.wm === 2 && lampSpot() && F.wmLamp) { F.wm = 3; dialog(R, WM.lit, { mood: 'lachen' }); return; }
+  if (!F.wm && (F.wilma === true || F.regie_wilma) && (F.kapEnd || F.mtNacht) && !(window.REGIE && REGIE.busy)) { F.wm = 1; dialog(R, WM.start, { mood: 'idee' }); return; }   // K1 NEU: startet erst mit dem Finale (alte Stände mit wm ≥ 1 laufen weiter)
+  if (F.wm === 1 && night() && !G.wilma && S0.wilmaDay !== S0.day && S0.time * 24 >= 22.5) G.debug.spawnWilma(null, mtN() ? 38 : undefined);          // sie kommt jetzt jede Nacht (Marktnacht: bleibt bis etwa 04:30)
+  if (F.wm === 2 && lampSpot() && F.wmLamp) { F.wm = 3; dialog(R, mtN() ? K1.finale.laterneSofort : WM.lit, { mood: 'lachen' }); return; }
   if (F.wm === 3 && night()) { const sp = lampSpot(); if (!sp) { F.wm = 2; F.wmLamp = 0; return; } if (!G.wilma) G.wilmaAt(sp[0], sp[1] - 4, 60); const c = G.cine.get(); if (Math.abs(c.x - sp[0]) + Math.abs(c.y - sp[1]) < 170) wmFinale(false); }
 }
 G.on('event', e => { if (e.type === 'built' && e.b && e.b.t === 'lamp' && G.S.flags.wm === 2) { const bs = G.S.b.find(b => b.t === 'bushalt'); if (bs && Math.abs(e.b.x - bs.x) + Math.abs(e.b.y - bs.y) <= 4) G.S.flags.wmLamp = 1; else ui.toast && ui.toast(tx(L('Schön – aber Wilma braucht das Licht direkt an der Bushaltestelle.', 'Nice – but Wilma needs the light right at the bus stop.'))); } });
@@ -185,15 +156,20 @@ function slow() { // kleine Auslöser, 1× pro Sekunde über update() hinaus
   const F = G.S.flags, S0 = G.S;
   if (F.reno_baeckerei && !F.baker) { F.baker = 1; G.debug.leaseDay(true); if (S0.b.some(b => b.t === 'baeckerei' && b.betrieb === 'leer')) G.debug.newApplicant('laden'); }
   flickSlow();
-  { const q = cur(); if (q && q.id === 'ankunft') { showNewcomer(); camToNewcomer(); } if (q && q.id === 'bilanz' && !S0.stat.months && st().bilAt && S0.day + S0.time >= st().bilAt && SIM.endMonth) SIM.endMonth(true); }
+  { const q = cur(); if (q && q.id === 'ankunft') { showNewcomer(); camToNewcomer(); } }
+  if (F.migSatz === 1 && ruhig()) { F.migSatz = 2; dialog(R, K1.migration.rosie, { mood: 'nett' }); }   // K1 NEU: alter Spielstand – Rosie hat die Liste neu geschrieben (einmal)
+  if (F.kapNach && !F.kapEnd && ruhig()) { F.kapNach = 0; chapterEnd(); }   // alter Stand: Kapitel fertig, Karte fehlte noch
   if (!F.legende) { if (F.herz0 == null) F.herz0 = S0.herz; else if (S0.herz >= F.herz0 + 1.5 && !showing && !F.arrival) { F.legende = 1; dialog(R, LEGENDE, { mood: 'idee' }); window.LERN && LERN.see('herz'); } else if (S0.herz < F.herz0) F.herz0 = S0.herz; }
   if (F.foerderKiste == null && !showing && !F.arrival && !(window.REGIE && REGIE.busy) && !(window.ui && ui.open)) {   // alter Spielstand (vor 10.000-G-Start): einmal Nachzahlung
     F.foerderKiste = 2; S0.gold += 7800; { const Ld = S0.ledger; Ld.today.s_l_foerder = (Ld.today.s_l_foerder || 0) + 7800; Ld.month.s_l_foerder = (Ld.month.s_l_foerder || 0) + 7800; } window.SND && SND.play && SND.play('geld');   // Geld sofort gutschreiben – auch wenn der Dialog weggetippt wird
     dialog(R, [L('Stell dir vor, {name}: Das Land hat uns nachträglich Fördergeld geschickt! 7.800 G liegen jetzt in der Stadtkasse.', 'Imagine, {name}: the state has sent us extra grant money after all! 7,800 G are now in the town coffers.')], { mood: 'lachen', choices: [{ id: 'kiste', label: tx(L('Danke, Rosie!', 'Thanks, Rosie!')), run() { } }] }); }
   if (tutorial()) return;
-  wmSlow();
+  wmSlow(); anlassSlow(); finaleSlow(); albumSlow();
+  { const h = S0.time * 24; if (!F.free && !F.kapEnd && S0.stage === 0 && h >= 13 && h < 15 && F.k1Mittag !== S0.day) { F.k1Mittag = S0.day; if (S0.queue.filter(q => !q.ok).length < 4 && G.bedsFree() >= 2) G.debug.newApplicant(); } }   // K1 NEU (T4): im Dorf kommt mittags ein Bus mehr – Kapitel 1 wächst ohne Leerlauf
+  { const h = S0.time * 24; if (!F.wilma && !F.regie_wilma && !F.wSicher && !F.wm && S0.day >= 3 && h >= 22.5 && h < 23.5 && !G.wilma && S0.wilmaDay !== S0.day) { F.wSicher = 1; G.debug.spawnWilma(); } }   // K1 NEU (B4): spätestens in Nacht 3 kommt Wilma sicher
+  if (!F.steuerBrief && !S0.stat.taxSet && !(F.k1alt && F.k1alt.steuern) && !F.free) { if (S0.day >= 2 && S0.gold < 1500) { F.steuerBrief = 1; letter('steuerKnapp'); } else if (S0.gold > 14000) { F.steuerBrief = 1; letter('steuerVoll'); } }   // K1 NEU: Steuern als Brief, nicht als Aufgabe
   if (!F.rat && S0.day >= 1 && S0.time > 0.27 && S0.time < 0.45) { F.rat = 1; S0.gold += 600; const Ld = S0.ledger; Ld.today.s_l_foerder = (Ld.today.s_l_foerder || 0) + 600; Ld.month.s_l_foerder = (Ld.month.s_l_foerder || 0) + 600; letter('rat'); }
-  if (!F.licht && S0.day >= 2 && S0.time > 0.3 && S0.time < 0.5) { F.licht = 1; letter('licht'); }
+  if (!F.licht && ((F.flick && S0.day > (F.flickDay == null ? -1 : F.flickDay)) || S0.day >= 3) && S0.time > 0.27 && S0.time < 0.5) { F.licht = 1; letter('licht'); }   // K1 NEU (B2): Almas Brief am Morgen nach dem ersten Flackern
   if (F.wilma && F.wilma !== true && S0.day >= F.wilma && S0.time > 0.3 && S0.time < 0.6) { const p = SIM.personById(F.wilmaWho); F.wilma = true; letter('wilma', { n: p ? p.first : t('s_jemand') }); }
 }
 // ---------- Ankunft im Spiel (Abschnitt 17): Bus fährt vor, Rosie wartet an der Haltestelle – keine zweite Begrüßung ----------
@@ -208,7 +184,8 @@ G.on('event', e => { if (e.type === 'renovated' && e.b && e.b.t === 'rathaus' &&
 const LEGENDE = [L('Spürst du das, {name}? Das Herz oben ist gerade gestiegen.', 'Can you feel it, {name}? The heart up there just rose.'), L('Im Tal sagt man: „Der Nebel hebt sich, wenn das Herz des Tals wieder schlägt.“ Ich glaube fest daran.', 'Folk in the valley say: “The fog will lift when the heart of the valley beats again.” I truly believe it.')];
 // Erste Nacht: Wilmas Laterne flackert kurz an der Haltestelle (kleines Rätsel, kein Dialog)
 function flickSlow() { const F = G.S.flags, S0 = G.S, h = S0.time * 24, bs = S0.b.find(b => b.t === 'bushalt'); if (!bs) return;
-  if (!F.flick && S0.day <= 3 && h >= 21.3 && h < 23.5 && !(window.REGIE && REGIE.busy)) { F.flick = 1; window.FLICK = { x: bs.x * 16 + 8, y: bs.y * 16 + 6, t0: performance.now(), until: performance.now() + 25000 }; window.ui && ui.toast && ui.toast(t('s_lamp_flick')); window.SND && SND.play('geist'); window.LERN && LERN.see('nacht'); }
+  const nk = h < 12 ? S0.day - 1 : S0.day, alt = F.flick && F.flickN == null;   // K1 NEU (B1): Nacht-Schlüssel; alter Stand mit Flackern = schon gesehen
+  if (!alt && !F.flickSeen && (F.flickN || 0) < 3 && st().done.zuzug && F.flickLast !== nk && (h >= 21.33 || h < 1) && !(window.REGIE && REGIE.busy) && !G.ghost && !G.tool && !window.FLICK) { F.flick = 1; F.flickN = (F.flickN || 0) + 1; F.flickLast = nk; if (F.flickDay == null) F.flickDay = nk; window.FLICK = { x: bs.x * 16 + 8, y: bs.y * 16 + 6, t0: performance.now(), until: performance.now() + 40000 }; window.ui && ui.toast && ui.toast(t('s_lamp_flick')); window.SND && SND.play('geist'); window.LERN && LERN.see('nacht'); }
   if (window.FLICK && performance.now() > FLICK.until) window.FLICK = null; }
 // Zuzügler für „Wer ist da eingezogen?“: bleibt draußen vor seinem Haus stehen, bis man ihn antippt (gelber Pfeil im Bild)
 function showNewcomer() { const F = G.S.flags, q = cur(); if (!q || q.id !== 'ankunft') return; let p = F.showP && SIM.personById(F.showP);
@@ -220,14 +197,17 @@ function showNewcomer() { const F = G.S.flags, q = cur(); if (!q || q.id !== 'an
 function camToNewcomer() { const F = G.S.flags, p = F.showCam === 1 && SIM.personById(F.showP); if (!p || showing || queue.length || G.ghost || G.tool || (window.ui && ui.open) || (window.REGIE && REGIE.busy) || document.getElementById('sfb-panel')) return; F.showCam = 2;
   const a = G.cine.get(), x0 = a.x, y0 = a.y, t0 = performance.now(), D = 1100; const st2 = () => { const k = Math.min(1, (performance.now() - t0) / D), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; if (G.ghost || G.tool) return; G.focus(x0 + (p.x - x0) * e, y0 + (p.y - 10 - y0) * e); if (k < 1) requestAnimationFrame(st2); }; requestAnimationFrame(st2); }
 // Kapitel-Ende: Abschluss-Karte, danach startet die Wilma-Mission (Wilma kommt in der nächsten Nacht)
-function chapterEnd() { const S0 = G.S, F = S0.flags; if (F.kapEnd) return; if (showing || queue.length || (window.REGIE && REGIE.busy)) return void setTimeout(chapterEnd, 600); F.kapEnd = 1;
-  const row = (k, v) => '<div><span>' + k + '</span><b>' + v + '</b></div>';
-  ui._sheet('kend', '<div class="body kend"><h2>' + tx(L('Gut gemacht, {name}!', 'Well done, {name}!')) + '<small style="display:block;font-size:17px">' + tx(L('Kapitel 1 geschafft', 'Chapter 1 complete')) + '</small>' + '</h2><p class="mut">' + tx(L('Fogwick ist wieder ein Markt. Der Nebel ist dünner geworden.', 'Fogwick is a market town again. The fog has grown thinner.')) + '</p><div class="kstats">' + row(tx(L('Einwohner', 'Residents')), S0.people.length) + row(tx(L('Ansehen', 'Renown')), Math.round(S0.ansehen)) + row(tx(L('Herz des Tals', 'Heart of the Valley')), Math.round(S0.herz) + ' %') + row(tx(L('Spieltage', 'Days played')), S0.day + 1) + '</div><div class="row"><button id="kendok" class="pri">' + tx(L('Weiter', 'Continue')) + '</button></div></div>', null, 'kfit kendc');
+function chapterEnd() { const S0 = G.S, F = S0.flags; if (F.kapEnd) return; if (showing || queue.length || (window.REGIE && REGIE.busy)) return void setTimeout(chapterEnd, 600); F.kapEnd = 1; F.kapEndDay = S0.day;
+  if (st().done.markt || st().i >= quests.length) { F.mtDone = 1; st().v = 2; if (!st().done.platz) { st().done.platz = 1; S0.goals.platz = 1; } }   // DEV.skipCh1 und alte Stände: neue Felder mit setzen (A17)
+  const FI = K1.finale, row = (k, v) => '<div><span>' + k + '</span><b>' + v + '</b></div>', esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fragen = (FI.karteFragen || []).map(f => '<li>' + esc(tx(f)) + '</li>').join('');
+  ui._sheet('kend', '<div class="body kend"><h2>' + esc(tx(FI.karteH)) + '<small style="display:block;font-size:17px">' + esc(tx(FI.karteSub)) + '</small>' + '</h2><p class="mut">' + esc(tx(FI.karteP)) + '</p>' + (fragen ? '<ul class="k1fragen">' + fragen + '</ul>' : '') + '<div class="kstats">' + row(tx(L('Einwohner', 'Residents')), S0.people.length) + row(tx(L('Ansehen', 'Renown')), Math.round(S0.ansehen)) + row(tx(L('Herz des Tals', 'Heart of the Valley')), Math.round(S0.herz) + ' %') + row(tx(L('Spieltage', 'Days played')), S0.day + 1) + '</div><div class="row">' + (window.ALBUM && ALBUM.count() ? '<button id="kendalb" class="ghost">' + esc(tx(FI.karteAlbum)) + '</button>' : '') + '<button id="kendok" class="pri">' + esc(tx(L('Weiter', 'Continue'))) + '</button></div></div>', null, 'kfit kendc');
   window.SND && SND.jingle && SND.jingle('kapitel', 'aufgabe');
   document.getElementById('kendok').onclick = () => ui.close();
-  if (!F.wm) { F.wm = 1; dialog(R, WM.start, { mood: 'idee' }); }
+  { const ab = document.getElementById('kendalb'); if (ab) ab.onclick = () => { ui.close(); setTimeout(() => window.ALBUM && ALBUM.open(), 80); }; }
+  if (!F.wm) { F.wm = 1; dialog(R, WM.start, { mood: 'idee' }); }   // nur Sicherheitsnetz, DEV und alte Stände: Wilma-Mission läuft danach weiter
   // Brücke zu Kapitel 2: Rosie stellt das Aufgabenbrett vor, 3 erste Aufträge (Gebiet erweitern nur, wenn es die Funktion gibt)
-  if (window.BRETT) { BRETT.start(['gebiet', 'pop', 'laeden', 'baeume']); dialog(R, [L('Und noch etwas, {name}: Ab jetzt hängen im Rathaus Aufträge an meinem Brett – immer drei. Ist einer erledigt, hänge ich einen neuen auf.', 'One more thing, {name}: from now on there are tasks on my board at the town hall – always three. When one is done, I pin up a new one.'), L('Und schau gleich ins Postfach – ich habe dir etwas geschrieben.', 'And check the mailbox soon – I\u2019ve written you something.')], { mood: 'lachen' }); } }   // Rosies Wilma-Auftrag erscheint, sobald die Karte zu ist (egal ob „Weiter“ oder ×)
+  if (window.BRETT) { BRETT.start(['gebiet', 'pop', 'laeden', 'baeume']); dialog(R, [L('Und noch etwas, {name}: Ab jetzt hängen im Rathaus Aufträge an meinem Brett – immer drei. Ist einer erledigt, hänge ich einen neuen auf.', 'One more thing, {name}: from now on there are tasks on my board at the town hall – always three. When one is done, I pin up a new one.'), L('Und schau gleich ins Postfach – ich habe dir etwas geschrieben.', 'And check the mailbox soon – I\u2019ve written you something.')], { mood: 'lachen' }); } }
 // ---------- Kapitel 2 steht in js/story-k2.js (fehlt in der Demo-Ausgabe) ---------- // DEMO
 const K2H = () => (!window.FOGWICK_DEMO && window.STORY_K2) || null;   // DEMO: null = kein Kapitel 2
 const k2on = () => { const k = K2H(); return !!(k && k.on()); };
@@ -250,28 +230,231 @@ new MutationObserver(() => { const sh = document.getElementById('sheet'); if (!s
   items.forEach(el => { el.dataset.k2 = 1; const it = (G.S.post || []).find(x => x.id === +el.dataset.po); const s = antragState(it); if (!s || s === 'open') return; el.classList.add('k2-erl');
     const b = el.querySelector('span b'); if (b) { const hk = document.createElement('i'); hk.className = 'k2-hk'; b.prepend(hk); } const sm = el.querySelector('small'); if (sm) sm.textContent = tx(s === 'gone' ? ANT.gone : ANT.done).replace('{n}', pnameOf(it)); }); }).observe(document.body, { childList: true, subtree: true });
 
+// ======================================================================================================
+// K1 NEU (22.12.2026): Kapitel 1 „Neuer Anfang“ – Anlässe, Finale (Markttag → Stadtstufe → Marktnacht → Karte), Album, „Zum Abend“,
+// Ortsschild-Daten, Migration alter Stände. Haken in fremde Dateien (sim.js, render.js) liegen als Patch bei; ohne Patch läuft alles mit Ersatzwegen.
+// ======================================================================================================
+const ruhig = () => !showing && !queue.length && !uiBusy() && !(window.ui && ui.open) && !G.S.flags.arrival && !(window.REGIE && (REGIE.busy || REGIE.pending));
+const hasB = tp => G.S.b.some(b => b.t === tp);
+const ledger = (g, k) => { const Ld = G.S.ledger; Ld.today[k] = (Ld.today[k] || 0) + g; Ld.month[k] = (Ld.month[k] || 0) + g; };
+// ---------- Album-Helfer (js/album.js) ----------
+const albumHas = id => { try { return !!(window.ALBUM && ALBUM.has(id)); } catch (e) { return true; } };
+function albumFoto(id, x, y, text, bild, still) {   // Foto nur, wenn der Ort im Bild ist – sonst ehrliche Text-Seite mit gezeichnetem Bild
+  if (!window.ALBUM) return; try {
+    let auf = false; const V = G.view, cv = document.getElementById('game');
+    if (V && cv && x != null) { const s = V.toScreen(x, y, 0), sx = s[0] - V.cam.x, sy = s[1] - V.cam.y; auf = sx > 40 && sy > 40 && sx < cv.width - 40 && sy < cv.height - 40; }
+    if (auf) ALBUM.snap(id, x, y, text); else ALBUM.text(id, text, bild ? { bild } : undefined);
+    if (!still) { ALBUM.klick(); window.ui && ui.toast && ui.toast(tx(K1.album.klick)); }
+  } catch (e) { console.warn('album', e); } }
+function albumQuest(id) {
+  const F = G.S.flags;
+  if (id === 'zuzug' && !albumHas('k1_2')) { const p = G.S.people.filter(x => !x.main && x.key !== 'rosi' && x.key !== 'ida' && x.home).sort((a, b) => b.id - a.id)[0], h = p && SIM.bOf(p.home), d = h && G.BDEF[h.t];
+    albumFoto('k1_2', h ? (h.x + d.w / 2) * 16 : null, h ? (h.y + d.h / 2) * 16 : null, tx(K1.album.s2).replace('{n}', p ? p.first : t('s_jemand')), 'blume'); }
+  if (id === 'baeckerei' && F.bkDay == null) F.bkDay = G.S.day;
+}
+function albumSlow() {   // Seite 3: der erste Morgen mit offener Bäckerei
+  const S0 = G.S, F = S0.flags, h = S0.time * 24;
+  if (st().done.baeckerei && !albumHas('k1_3') && F.bkDay != null && S0.day > F.bkDay && h >= 6.5 && h < 10 && !(window.REGIE && REGIE.busy) && !G.ghost && !G.tool) { const b = S0.b.find(x => x.t === 'baeckerei'), d = b && G.BDEF[b.t]; albumFoto('k1_3', b ? (b.x + d.w / 2) * 16 : null, b ? (b.y + d.h / 2) * 16 : null, tx(K1.album.s3), 'blume'); }
+}
+G.on('event', e => { if (e.type !== 'renovated' || !e.b) return; const b = e.b, d = G.BDEF[b.t] || {};
+  if (b.t === 'rathaus' && !albumHas('k1_1')) setTimeout(() => { if (!albumHas('k1_1')) albumFoto('k1_1', (b.x + 1.5) * 16, (b.y + 1.5) * 16, tx(K1.album.s1), 'blume'); }, 3200);   // mitten im Herricht-Moment (Kamera steht am Rathaus)
+  else if (b.t !== 'rathaus' && window.BAUMOMENT) try { BAUMOMENT.start({ art: 'farbe', id: b.id, tx: b.x, ty: b.y, w: d.w || 2, h: d.h || 2, gebacken: true, hoehe: 24 }); } catch (x) { /* egal */ } });   // Herricht-Moment mit Farb-Funken
+// ---------- Anlässe: Arzt und Wache kommen, wenn sie gebraucht werden (Neben-Kärtchen, blockieren nie) ----------
+const anl = () => st().anl || (st().anl = { praxis: 0, wache: 0 });
+function anlassLohn(A) { const F = G.S.flags; if (F.k1alt && F.k1alt.sicherheit) return; if (A.gold) { G.S.gold += A.gold; ledger(A.gold, 's_l_foerder'); } if (A.ansehen) G.debug.fame(A.ansehen, 'quest'); window.ui && ui.toast && ui.toast(t('s_q_done', { q: tx(A.title) }) + (A.gold ? ' · ' + t('s_q_reward', { g: A.gold }) : '')); SIM.sfx('star'); }
+function anlassSlow() {
+  const S0 = G.S, F = S0.flags, A = anl(), N = K1.anlass, h = S0.time * 24; if (F.free || F.kapEnd || !N.praxis) return;
+  if (!A.praxis) {
+    if (hasB('arzt')) A.praxis = 3;   // schon da: Anlass nie zeigen
+    else if (st().done.baeckerei && S0.people.length >= 6 && h >= 9 && h < 17 && A.day !== S0.day && ruhig()) {
+      const p = S0.people.filter(x => !x.main && !x.verletzt && (x.st === 'walk' || x.st === 'out') && x.age >= 16).sort((a, b) => b.id - a.id)[0];
+      if (p) { A.praxis = 1; A.pid = p.id; A.day = S0.day; A.pday = S0.day; try { G.debug.accident(p); } catch (e) { /* egal */ } dialog(R, N.praxis.start, { mood: 'naja', p: { n: p.first } }); }
+    }
+  } else if (A.praxis === 1 && hasB('arzt')) { A.praxis = 2; anlassLohn(N.praxis); const p = SIM.personById(A.pid); dialog(R, p && p.verletzt ? N.praxis.done : N.praxis.doneOhne, { mood: 'lachen', p: { n: p ? p.first : '' } }); }
+  if (!A.wache) {
+    if (hasB('polizei')) A.wache = 3;
+    else if (A.day !== S0.day && h >= 7 && h < 9 && (A.pday == null || S0.day > A.pday) && (F.wilma || (S0.people.length >= 16 && S0.day >= 4)) && ruhig()) { A.wache = 1; A.day = S0.day; dialog(R, N.wache.start, { mood: 'idee' }); }
+  } else if (A.wache === 1 && hasB('polizei')) { A.wache = 2; anlassLohn(N.wache); dialog(R, N.wache.done, { mood: 'lachen' }); }
+}
+// ---------- Neben-Kärtchen: Marktnacht → Wilma-Mission → offener Anlass (immer nur eines) ----------
+function side() {
+  const F = G.S.flags, FI = K1.finale;
+  if (F.wm >= 1 && F.wm <= 3) {
+    const nt = night();
+    if (mtN()) { const s = F.wm === 1 ? (G.wilma && nt ? 2 : 1) : F.wm + 1; return { id: 'marktnacht', title: tx(FI.nachtTitel), goal: tx(FI.nachtZiel[s - 1]), step: s, max: 4, short: tx(FI.nachtKurz[s - 1]), abend: s === 1 || s === 4 || (s === 3 && !nt) }; }
+    return { id: 'wilma', title: tx(WM.title), goal: tx(WM.goals[F.wm - 1]), step: F.wm, max: 3, short: tx(F.wm === 1 ? (nt ? L('tippe Wilma an', 'tap Wilma') : L('warte auf die Nacht', 'wait for the night')) : F.wm === 2 ? L('Laterne an die Haltestelle', 'lamp at the bus stop') : L('nachts zur Haltestelle', 'bus stop at night')), abend: F.wm !== 2 };
+  }
+  if (!F.kapEnd && !F.free && K1.anlass.praxis) { const A = st().anl || {}; for (const id of ['praxis', 'wache']) if (A[id] === 1) { const N = K1.anlass[id]; return { id, anlass: 1, title: tx(N.title), goal: tx(N.goal), step: 1, max: 1, short: tx(N.short) }; } }
+  return null;
+}
+// ---------- „Zum Abend“: Zeitraffer bis 21:30 (bzw. „Zur Nacht“ bis 22:35), Bild läuft weiter, ein Tipp hält an ----------
+let ZA = null;
+const abendZiel = () => { const h = G.S.time * 24, F = G.S.flags; if (h >= 5 && h < 21) return 21.5; if (h >= 21 && h < 22.5 && F.wm === 1 && !G.wilma) return 22.55; return 0; };
+function zumAbend(ziel) {
+  if (ZA || !G.S) return false; const h0 = G.S.time * 24; ziel = ziel || abendZiel();
+  if (!ziel || h0 >= ziel || h0 < 5) { window.ui && ui.toast && ui.toast(t('s_abend_spaet')); return false; }
+  const sp0 = G.paused ? 0 : (G.S.speed || 1), t0 = performance.now(), SEK = ((window.SIM && SIM.DAY_SEC) || 300) / 24; let kmax = 48, last = t0, slow = 0, fast = 0, n = 0, base = 0;
+  const hn = document.createElement('div'); hn.id = 'k1abend'; hn.textContent = t('s_abend_stop'); document.body.appendChild(hn);
+  const stop = () => { if (ZA) ZA.stop = true; };
+  const end = () => { if (!ZA) return; ZA = null; if (zumAbend.mess) { zumAbend.mess.dauer = Math.round(performance.now() - t0); zumAbend.mess.h1 = Math.round(G.S.time * 2400) / 100; } try { G.setSpeed(sp0); } catch (e) { /* egal */ } hn.remove(); removeEventListener('pointerdown', stop, true); window.ui && ui.update && ui.update(); G.emit('event', { type: 'abend', on: false }); };
+  const DAUER = Math.max(2, Math.min(5.5, 1.5 + 0.27 * (ziel - h0)));   // Zieldauer: 15 Spielstunden ≈ 6 s, kurze Strecken schneller (höchstens 8 s)
+  zumAbend.mess = { h0 }; ZA = { stop: false, t0 }; addEventListener('pointerdown', stop, true); G.emit('event', { type: 'abend', on: true });
+  const tick = now => { if (!ZA) return; const dt = now - last; last = now; const h = G.S.time * 24;
+    if (G.held || (window.ui && ui.open)) ZA.held = (ZA.held || 0) + dt; else ZA.held = 0;   // Fenster/Tafel hält die Zeit an → Zeitraffer beenden statt still zu warten
+    if (ZA.stop || h >= ziel || h < 5 || now - t0 > 9000 || G.dialogOpen || (window.REGIE && REGIE.busy) || ZA.held > 400) return end();
+    n++; if (n >= 2 && n <= 5) base = n === 2 ? dt : Math.min(base, dt);   // Grundtempo des Geräts aus den ersten Bildern
+    const lim = Math.max(40, base * 1.8); if (n > 4 && dt > lim && ++slow >= 2) { kmax = Math.max(3, kmax / 2); slow = 0; fast = 0; } else if (dt <= lim) { slow = 0; if (++fast > 12 && kmax < 48) { kmax = Math.min(48, kmax * 1.4); fast = 0; } }   // Bild über 40 ms (bzw. deutlich langsamer als vorher) → Faktor halbieren, sonst langsam wieder hoch
+    const rest = (ziel - h) * SEK, zeit = Math.max(0.35, DAUER - (now - t0) / 1000); G.setSpeed(Math.max(1, Math.min(kmax, rest / zeit))); ZA.k = Math.min(kmax, rest / zeit);
+    const M = zumAbend.mess = zumAbend.mess || {}; M.n = n; M.base = Math.round(base); M.kmax = Math.round(kmax); M.dtMax = Math.max(M.dtMax || 0, Math.round(dt)); M.dtSum = (M.dtSum || 0) + dt; M.k = Math.round(ZA.k);   // Messwerte für Prüfskripte (STORY.zaMess)
+    requestAnimationFrame(tick); };
+  requestAnimationFrame(tick); return true;
+}
+if (!G.zumAbend) G.zumAbend = zumAbend;
+{ const st3 = document.createElement('style'); st3.textContent = '#k1abend{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:150;padding:5px 12px;font-size:15px;color:#fff3d6;background:#150d08cc;border:2px solid #c9973f;border-radius:4px;pointer-events:none;white-space:nowrap}' +
+  '.k1fragen{margin:4px 0 8px;padding-left:20px;text-align:left;font-size:15px;line-height:1.25}.k1fragen li{margin:2px 0;color:#5a3a1c}' +
+  '#sheet .k1tabs{display:flex;gap:6px;margin:0 56px 6px 0}#sheet .k1tabs button{flex:1;font:inherit;font-size:15px;padding:4px 8px;min-height:30px;border-radius:6px;border:2px solid #c9a26a;background:#f3e4c2;color:#6a4520;cursor:pointer;box-shadow:none}#sheet .k1tabs button.on{background:linear-gradient(#ffe08a,#f3b640);border-color:#b8741a;color:#3a2210;box-shadow:0 2px 0 #8a5212}' +
+  '#bBuild.k1paket{position:relative}#bBuild.k1paket::after{content:"";position:absolute;right:-4px;top:-6px;width:16px;height:12px;background:linear-gradient(90deg,transparent 7px,#c0392b 7px,#c0392b 9px,transparent 9px),linear-gradient(transparent 5px,#c0392b 5px,#c0392b 7px,transparent 7px),#d9a25a;border:2px solid #5a3212;border-radius:2px;box-shadow:0 1px 0 #2a1708;animation:k1pk 1.2s ease-in-out infinite}@keyframes k1pk{50%{transform:translateY(-2px)}}';
+  document.head.appendChild(st3); }
+// ---------- Aufgaben-Fenster: Reiter „Aufgaben | Album“, Knöpfe für neue Aufgaben, „Zum Abend“ (ui.js bleibt unverändert) ----------
+function goalsHook() { if (!window.ui || !ui.goals || ui.goals._k1) return; const og = ui.goals; ui.goals = function () { og.apply(this, arguments); try { goalsDeko(); } catch (e) { console.warn('k1 goals', e); } }; ui.goals._k1 = 1; }
+function goalsDeko() {
+  const sh = document.getElementById('sheet'); if (!sh || sh.hidden) return; const bd = sh.querySelector('.body'); if (!bd) return;
+  const mk = (label, run, id) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'kgo'; if (id) b.id = id; b.innerHTML = String(label).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])) + ' <i>→</i>'; b.onclick = ev => { ev.stopPropagation(); run(); }; return b; };
+  const row = (box, list, ersetzen) => { if (!box) return; let r = box.querySelector('.kgo-r'); if (r && ersetzen) { const em = r.querySelector('em'); r.remove(); r = null; if (em) box.appendChild(em); } if (!list.length) return; if (!r) { r = document.createElement('div'); r.className = 'kgo-r'; const em = [...box.children].find(c => c.tagName === 'EM'); box.insertBefore(r, em || null); if (em) r.appendChild(em); } const em2 = r.querySelector('em'); for (const b of list) r.insertBefore(b, em2 || null); };
+  const nm = tp => { try { return ui._bm && ui._bm.bName ? ui._bm.bName(tp) : G.name(tp); } catch (e) { return tp; } };
+  const bau = tp => mk(tx(L('{b} bauen', 'Build {b}')).replace('{b}', nm(tp)), () => { ui.close(); setTimeout(() => ui._bm && ui._bm.pickTool ? ui._bm.pickTool(tp) : ui.build && ui.build(), 30); });
+  const hin = (b, fn) => () => { ui.close(); if (!b) return; const d = G.BDEF[b.t] || { w: 1, h: 1 }; try { G.focus((b.x + d.w / 2) * 16, (b.y + d.h / 2) * 16); } catch (e) { /* egal */ } if (fn) setTimeout(fn, 80); };
+  // Reiter
+  if (window.ALBUM && !bd.querySelector('.k1tabs')) { const tb = document.createElement('div'); tb.className = 'k1tabs'; const a = document.createElement('button'), b = document.createElement('button'); a.type = b.type = 'button'; a.className = 'on'; a.textContent = tx(L('Aufgaben', 'Tasks')); b.textContent = tx(K1.album.titel); b.id = 'kgAlbum'; b.onclick = () => { ui.close(); setTimeout(() => ALBUM.open(), 60); }; tb.append(a, b); bd.insertBefore(tb, bd.firstChild); }
+  if (mtN()) for (const pp of bd.querySelectorAll('p')) if (pp.textContent.trim() === t('allGoals')) pp.textContent = tx(L('Noch eine Nacht – dann ist Kapitel 1 geschafft.', 'One more night – then Chapter 1 is complete.'));   // Marktnacht läuft noch
+  // Haupt-Aufgabe
+  const cu = STORY.current, main = sh.querySelector('.kg-act:not(.side):not(.brett)');
+  if (main && cu && !k2on()) {
+    if (cu.id === 'platz' && !main.querySelector('.kgo')) row(main, [bau('marktfl')]);
+    if (cu.id === 'markt' && marktReady()) { const rh = G.S.b.find(b => b.t === 'rathaus'); row(main, [mk(tx(L('Zum Rathaus', 'To the town hall')), hin(rh, () => STORY.tapBuilding(rh)))], true); }
+  }
+  // Neben-Kärtchen
+  const sd = side(), box = sh.querySelector('.kg-act.side');
+  if (sd && box) {
+    const bs = G.S.b.find(b => b.t === 'bushalt'), list = [];
+    if (sd.anlass) list.push(bau(sd.id === 'praxis' ? 'arzt' : 'polizei'));
+    else { const s = sd.step, wl = sd.id === 'marktnacht' ? s === 3 : s === 2, look = sd.id === 'marktnacht' ? s === 4 : s === 3;
+      if (wl) list.push(bau('lamp')); else if (look) list.push(mk(tx(L('Zur Bushaltestelle', 'To the bus stop')), hin(bs))); else if (G.wilma) list.push(mk(tx(L('Wilma finden', 'Find Wilma')), () => { ui.close(); try { G.focus(G.wilma.x, G.wilma.y - 10); } catch (e) { /* egal */ } })); }
+    const z = sd.abend ? abendZiel() : 0; if (z && !G.ghost && !G.tool) list.push(mk(t(z > 22 ? 's_abend_nacht' : 's_abend_btn'), () => { ui.close(); setTimeout(() => zumAbend(z), 120); }, 'kgAbend'));
+    row(box, list, true);
+  }
+  const fit = () => bd.scrollHeight <= bd.clientHeight + 2; if (!fit()) { const ol = sh.querySelector('ol.goals'); if (ol) { const h = ol.previousElementSibling; if (h && h.tagName === 'SMALL') h.remove(); ol.remove(); } } if (!fit()) sh.classList.add('kg-tight');
+}
+// ---------- Finale: Markttag → Stadtstufen-Moment → Marktnacht mit Wilma → Karte ----------
+function startMarkt() {
+  if (!marktReady()) return false; const h = G.S.time * 24; if (h < 9 || h > 18) { window.ui && ui.toast && ui.toast(tx(K1.finale.menueZeit)); return false; }
+  const g0 = G.S.gold; let ok = false; try { ok = G.startFest({ markt: 1 }); } catch (e) { console.warn(e); } if (!ok) return false;
+  const F = G.S.flags; F.mtLauf = 1; if (G.S.fest) G.S.fest.markt = 1;
+  { const d = Math.round(g0 - G.S.gold); if (d > 0) { G.S.gold += d; ledger(d, 's_l_fest'); } }   // der Markttag ist gratis (ohne sim.js-Patch zieht startFest noch 300 G ab → zurück)
+  window.ui && ui.toast && ui.toast(tx(K1.finale.banner));
+  if (window.REGIE && REGIE.enabled) { const S0 = G.S, fl = S0.fest && S0.fest.fl, m = fl && window.FLAECHE && FLAECHE.mittelpunkt ? FLAECHE.mittelpunkt(fl) : null, b = S0.fest && S0.fest.bid ? SIM.bOf(S0.fest.bid) : null, d = b ? G.BDEF[b.t] : null;
+    const x = m ? m[0] * 16 : b ? (b.x + d.w / 2) * 16 : null, y = m ? m[1] * 16 : b ? (b.y + d.h / 2) * 16 : null;
+    if (x != null) REGIE.play([['camTo', x, y, Math.min(5, Math.max(G.cine.get().z, 3.5)), 1.6], ['text', K1.finale.start[0], 3.4], ['back', 1.4]], { live: 1 }); }
+  return true;
+}
+let stufeLauf = 0;
+function stufeMoment() {
+  const F = G.S.flags; if (F.mtStufe) return; F.mtStufe = 1; stufeLauf = 1;
+  const fertig = () => { stufeLauf = 0; if (F.mtStufe >= 2) return; F.mtStufe = 2; try { window.ORTSSCHILD && ORTSSCHILD.setze(); } catch (e) { /* egal */ }
+    if (!albumHas('k1_4')) { const o = ortMitte(); albumFoto('k1_4', o[0], o[1], tx(K1.album.s4).replace('{p}', G.S.people.length), 'marke'); }
+    paket(); dialog(R, K1.finale.abend, { mood: 'idee', after: () => setTimeout(nachtStart, 300) }); };
+  if (!window.REGIE || !REGIE.enabled) { window.ui && ui.toast && ui.toast(t('s_stageUp', { s: t('s_stage1') })); fertig(); return; }
+  const o = ortMitte(), z = Math.min(6, Math.max(G.cine.get().z + 1.2, 4)), ham = h => { try { window.TONMOMENT && TONMOMENT.spiel('hammer', { hoch: h }); } catch (e) { /* egal */ } }, funken = n => { for (let i = 0; i < n; i++) SIM.addP('spark', o[0] + (Math.random() - 0.5) * 40, o[1] - 8 + (Math.random() - 0.5) * 16, { z: 10 + Math.random() * 20, vx: (Math.random() - 0.5) * 50, vy: (Math.random() - 0.5) * 20, vz: 20 + Math.random() * 40, life: 1, col: ['#ffd27a', '#ffefc2', '#ffffff'][i % 3] }); };
+  const ok = REGIE.request('stufe1', () => [['camTo', o[0], o[1] - 6, z, 2], ['call', () => ham(0)], ['wait', 0.35], ['call', () => ham(1)], ['text', K1.finale.stufe[0], 2.8],
+    ['call', () => { ham(2); try { window.ORTSSCHILD && ORTSSCHILD.setze(); } catch (e) { /* egal */ } funken(26); try { window.TONMOMENT && TONMOMENT.spiel('fanfare'); } catch (e) { /* egal */ } window.SND && SND.jingle && SND.jingle('kapitel', 'aufgabe'); }],
+    ['text', K1.finale.stufe[1], 3], ['call', () => { if (!albumHas('k1_4')) albumFoto('k1_4', o[0], o[1], tx(K1.album.s4).replace('{p}', G.S.people.length), 'marke', true); window.ALBUM && ALBUM.klick(); }], ['wait', 0.8], ['back', 2]], { done: fertig });
+  if (!ok) fertig(); else setTimeout(() => { if (F.mtStufe === 1) fertig(); }, 70000);   // Regie-Wunsch verfällt nach 60 s → trotzdem weiter
+}
+function paket() {
+  const D = G.BDEF, neu = Object.keys(D).filter(k => D[k].tier === 1 && D[k].cost && !D[k].hidden && !D[k].rights && !(window.DEMO && DEMO.lock && DEMO.lock(k))).slice(0, 4).map(k => G.name(k));
+  window.ui && ui.toast && ui.toast(tx(K1.finale.paket) + (neu.length ? ' ' + tx(K1.finale.paketListe).replace('{l}', neu.join(', ')) : ''));
+  const bb = document.getElementById('bBuild'); if (bb) { bb.classList.add('k1paket'); const weg = () => { if (window.ui && ui.open === 'build') { bb.classList.remove('k1paket'); return; } setTimeout(weg, 700); }; setTimeout(weg, 700); }
+}
+function nachtStart() {
+  const F = G.S.flags; if (F.mtNacht || F.kapEnd) return; F.mtNacht = 1; F.mtNachtDay = G.S.day; F.mtTxt = 0;
+  if (F.wm === 4) { const o = busMitte();   // alter Stand: Wilma hat ihr Licht schon – nur ein stiller Moment, dann die Karte
+    if (window.REGIE && REGIE.enabled && REGIE.play([['camTo', o[0], o[1], Math.min(6, Math.max(G.cine.get().z + 1, 4)), 1.8], ['text', K1.finale.schonHell, 3.6], ['back', 1.6]], { done: () => setTimeout(chapterEnd, 300) })) return;
+    window.ui && ui.toast && ui.toast(tx(K1.finale.schonHell)); setTimeout(chapterEnd, 600); return; }
+  if (!F.wm) F.wm = 1;
+  window.ui && ui.toast && ui.toast(tx(K1.finale.nachtTitel) + ' – ' + tx(K1.finale.nachtKurz[0]));
+}
+function finaleSlow() {
+  const S0 = G.S, F = S0.flags, h = S0.time * 24; if (F.free) return;
+  if (!F.mtBereit && marktReady() && ruhig()) { F.mtBereit = 1; dialog(R, K1.finale.bereit, { mood: 'lachen' }); }
+  if (F.mtDone && S0.stage >= 1 && !F.mtStufe && !F.kapEnd) stufeMoment();   // nach dem Laden oder ohne „stage“-Ereignis
+  if (F.mtStufe === 1 && !stufeLauf && !(window.REGIE && (REGIE.busy || REGIE.pending))) F.mtStufe = 0;   // nach dem Laden hängen geblieben → Moment neu anfordern
+  if (F.mtStufe === 2 && !F.mtNacht && !F.kapEnd && !showing && !queue.length) nachtStart();
+  if (!mtN()) return;
+  if (!F.mtTxt && F.wm >= 1 && F.wm < 4 && h >= 21.67 && h < 23 && !G.ghost && !G.tool) { F.mtTxt = 1; const o = busMitte();
+    if (window.FLICK == null) window.FLICK = { x: o[0], y: o[1] + 2, t0: performance.now(), until: performance.now() + 30000 };
+    if (window.REGIE && REGIE.enabled) REGIE.request('mtnacht', () => [['camTo', o[0], o[1] - 4, Math.min(6, Math.max(G.cine.get().z + 1, 4)), 2], ['sfx', 'geist'], ['text', K1.finale.nacht[0], 3], ['text', K1.finale.nacht[1], 3], ['back', 1.6]]);
+    else window.ui && ui.toast && ui.toast(tx(K1.finale.nacht[1])); }
+  if (h > 6 && h < 20) F.mtTxt = 0;   // neuer Tag: in der nächsten Nacht wieder
+  if (S0.day >= (F.mtNachtDay || 0) + 3 && h >= 6.5 && h < 11 && F.wm !== 4 && ruhig()) { F.mtNetz = 1; chapterEnd(); }   // Sicherheitsnetz: Karte am Morgen nach der 3. Nacht, Wilma-Mission läuft weiter
+}
+G.on('event', e => { const F = G.S && G.S.flags; if (!F || F.free) return;
+  if (e.type === 'festEnd' && F.mtLauf) { F.mtLauf = 0; F.mtDone = 1; if (G.S.stage >= 1) stufeMoment(); }   // stage kommt sonst gleich danach (sim.js checkStage)
+  if (e.type === 'stage' && e.stage === 1 && F.mtDone && !F.mtStufe) stufeMoment(); });
+// ---------- Ortsschild am Ortseingang (Bild: js/art-moment.js; Zeichnen: render.js-Haken ORTSSCHILD, Bauverbot: sim.js-Haken) ----------
+const busMitte = () => { const b = G.S.b.find(x => x.t === 'bushalt'); return b ? [b.x * 16 + 8, b.y * 16 + 8] : G.view ? [G.cine.get().x, G.cine.get().y] : [0, 0]; };
+const ortMitte = () => { const o = ORT.spot(); return o ? [(o.x + (o.d & 1 ? 0.5 : 1.5)) * 16, (o.y + (o.d & 1 ? 1.5 : 0.5)) * 16] : busMitte(); };
+const ORT = window.ORTSSCHILD = {
+  spot() { const F = G.S.flags; if (F.ort && F.ort.x != null) return F.ort; const bs = G.S.b.find(b => b.t === 'bushalt'); if (!bs || !window.SIM || !SIM.canPlace) return null; const D = G.BDEF.bushalt || { w: 1, h: 1 };
+    let best = null, bd = 1e9; for (let dy = -6; dy <= 6 + D.h; dy++) for (let dx = -6; dx <= 6 + D.w; dx++) for (const d of [0, 1]) { const x = bs.x + dx, y = bs.y + dy, w = d ? 1 : 3, h = d ? 3 : 1; let ok = true, weg = false; for (let j = 0; j < h && ok; j++) for (let i = 0; i < w && ok; i++) { ok = SIM.canPlace('lamp', x + i, y + j) && !(SIM.isRoad && SIM.isRoad(x + i, y + j)); if (SIM.isRoad) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (SIM.isRoad(x + i + a, y + j + b)) weg = true; }
+      if (!ok) continue; const vorn = (x + w - 1) + (y + h - 1) > bs.x + bs.y + D.w + D.h - 2 && x + w > bs.x - 1 && y + h > bs.y - 1, nahBus = x + w > bs.x - 1 && x < bs.x + D.w + 1 && y + h > bs.y - 1 && y < bs.y + D.h + 1;   // nicht vor das Wartehäuschen stellen, nicht direkt daran
+      const dist = Math.abs(dx) + Math.abs(dy) + (d ? 0.5 : 0) + (vorn ? 8 : 0) + (nahBus ? 6 : 0) + (weg ? 0 : 4); if (dist < bd) { bd = dist; best = { x, y, d }; } }   // am Straßenrand, etwas abseits der Haltestelle
+    if (best) F.ort = best; return best; },
+  belegt(x, y, w, h) { const o = G.S && G.S.flags.ort; if (!o || o.x == null) return false; const ow = o.d & 1 ? 1 : 3, oh = o.d & 1 ? 3 : 1; return x < o.x + ow && x + (w || 1) > o.x && y < o.y + oh && y + (h || 1) > o.y; },
+  stufe() { const S0 = G.S, F = S0.flags; return Math.max(1, Math.min(4, (F.ortNeu || F.free || F.kapEnd ? S0.stage : 0) + 1)); },   // Tafel wechselt erst im Stadtstufen-Moment
+  inst() { if (!window.MOMENTART || !G.S) return null; const o = this.spot(); if (!o) return null; const F = G.S.flags; if (F.ortPop == null || F.ortPopDay !== G.S.day) { F.ortPop = G.S.people.length; F.ortPopDay = G.S.day; }
+    try { return { spr: MOMENTART.schild(this.stufe(), F.ortPop, o.d & 1 ? 1 : 0), x: o.x, y: o.y, kind: 'ortsschild' }; } catch (e) { return null; } },
+  setze() { const F = G.S.flags; F.ortNeu = 1; F.ortPopDay = -1; try { window.VIEW && VIEW.ortsschild && VIEW.ortsschild(); } catch (e) { /* egal */ } },
+};
+{ let tag = -1; setInterval(() => { try { if (G.S && G.S.day !== tag) { const neu = tag >= 0; tag = G.S.day; if (neu && window.VIEW && VIEW.ortsschild) { G.S.flags.ortPopDay = -1; VIEW.ortsschild(); } } } catch (e) { /* egal */ } }, 2000); }   // Einwohnerzahl höchstens einmal je Spieltag neu
+// ---------- Alte Spielstände: einmal umziehen (Abschnitt 4 im Drehbuch) ----------
+function migrateK1() {
+  const S0 = G.S, s = st(), F = S0.flags; if (!s || s.v >= 2) return; s.done = s.done || {}; s.intro = s.intro || {};
+  const had = id => !!s.done[id], oldI = s.i | 0, oldId = OLDQ[oldI] || null, weg = ['sicherheit', 'steuern', 'bilanz', 'fest'];
+  F.k1alt = { sicherheit: had('sicherheit') ? 1 : 0, steuern: had('steuern') ? 1 : 0, fest: had('fest') ? 1 : 0 };
+  const fertig = had('markt') || oldI >= OLDQ.length || !!F.kapEnd;
+  if (F.free) { s.v = 2; return; }
+  if (fertig) { s.done.platz = 1; s.intro.platz = 1; S0.goals.platz = 1; s.i = quests.length; F.mtDone = 1; F.mtStufe = 2; F.mtNacht = 1; F.ortNeu = 1; if (!F.kapEnd) F.kapNach = 1; }
+  else { let i = quests.findIndex(q => !s.done[q.id]); if (i < 0) i = quests.length; s.i = i; if (oldId !== quests[i] && quests[i]) { /* neue Position: Einleitung kommt neu */ } if (s.done.wohnen) s.done.sicherheit = 1;
+    if (weg.includes(oldId) || weg.some(id => had(id))) F.migSatz = 1; }
+  if (window.ALBUM && !ALBUM.count() && (s.done.rathaus || fertig)) try { ALBUM.text('k1_alt', tx(K1.album.sAlt).replace('{p}', S0.people.length), { bild: 'blume' }); } catch (e) { /* egal */ }
+  s.v = 2;
+}
 const STORY = window.STORY = {
   _tafel: c => K2H() && K2H().tafel(c),   // Test/Dev
   mains, quests, LETTERS, WM, LEGENDE, tx, say, dialog, letter, progress, chapterEnd,
   get current() { if (k2on()) return K2H().current; const q = cur(); if (!q) return null; const [a, b] = progress(q); const h = hint(q); return { id: q.id, title: tx(q.title), goal: tx(q.goal) + (h ? ' — ' + h : ''), hint: h, cur: a, max: b, gold: q.gold, index: st().i, total: quests.length }; },
   get list() { if (k2on()) return K2H().list; return quests.map((q, i) => ({ id: q.id, title: tx(q.title), goal: tx(q.goal) + (i === st().i && hint(q) ? ' — ' + hint(q) : ''), done: !!st().done[q.id], active: i === st().i, gold: q.gold })); },
   get showing() { return showing; }, get tutorial() { return tutorial(); }, get scene() { try { return !!(K2H() && K2H().scene()); } catch (e) { return false; } },   // Story-Szene läuft (lern.js wartet)
-  boot(fresh) { queue.length = 0; showing = null; const F = G.S.flags;
+  boot(fresh) { queue.length = 0; showing = null; const F = G.S.flags; goalsHook(); try { window.BAUMOMENT && BAUMOMENT.clear(); } catch (e) { /* egal */ }
+    if (fresh) { st().v = 2; try { if (window.ALBUM && !(window.DEV && (DEV.busy || DEV.test))) ALBUM.leeren(); } catch (e) { /* egal */ } } else { F.arrival = 0; migrateK1(); }   // R25: else stand vorher im Kommentar (alte Stände wurden nicht umgezogen) · Dev-/Bench-Städte (Großstadt ×N) löschen nie das echte Album · Ankunfts-Sperre nie aus einem Spielstand übernehmen (sonst stünde die Story still) · K1 NEU: neue Stände sind gleich v2, alte wandern einmal um
     if (fresh && F.free) { G.releaseRosie(); setTimeout(() => window.ui && ui.toast && ui.toast(t('s_free_hello')), 1800); }
     else if (fresh) { F.arrival = 1; setTimeout(() => { if (!window.REGIE || !REGIE.enabled || !REGIE.play(arrivalScript(), { done: () => { G.S.flags.arrival = 0; } })) F.arrival = 0; }, 900); setTimeout(() => { G.S.flags.arrival = 0; }, 16000); } for (const q of quests) { I18N.de['g_' + q.id] = q.title.de; I18N.en['g_' + q.id] = q.title.en; } I18N.de.allGoals = 'Kapitel 1 geschafft!'; I18N.en.allGoals = 'Chapter 1 complete!'; },
   update() { update(); slow(); try { k2antrag(); const k = K2H(); if (k) { k.update(); k.slow(); } } catch (e) { console.warn('k2', e); } },
-  onMonth(rec) { try { K2H() && K2H().month(); } catch (e) { /* egal */ } if (tutorial()) return; const c = rec.sum < 0 ? 0 : rec.sum < 250 ? 1 : 2; letter('bilanz', { m: rec.name, s: (rec.sum > 0 ? '+' : '') + rec.sum, g: rec.gold, p: rec.pop, a: rec.ansehen, h: rec.herz, c: tx(BILANZ_C[c]) }, { balance: rec }); },
+  onMonth(rec) { try { K2H() && K2H().month(); } catch (e) { /* egal */ } if (tutorial()) return; const c = rec.sum < 0 ? 0 : rec.sum < 250 ? 1 : 2, F = G.S.flags, erst = !F.bil1 && !F.free && LETTERS.bilanz1; F.bil1 = 1; letter(erst ? 'bilanz1' : 'bilanz', { m: rec.name, s: (rec.sum > 0 ? '+' : '') + rec.sum, g: rec.gold, p: rec.pop, a: rec.ansehen, h: rec.herz, c: tx(BILANZ_C[c]) }, { balance: rec }); },
   onPressure(p) { if (tutorial()) { p.warned = 0; return; } if (G.S.day - (G.S.flags.druckDay || -9) < 2) { p.warned = 0; return; } G.S.flags.druckDay = G.S.day; const d = G.person(p); letter('druck', { n: PEOPLE.name(p), w: d.pressureText.replace(/^[^:]*: /, '') }, { pid: p.id, choices: [{ id: 'help', label: t('s_helpBtn'), run: () => G.helpPerson(p.id) }, { id: 'file', label: t('s_ui_file'), run: () => STORY.openFile(p) }, { id: 'later', label: t('s_ui_later'), run() { } }] }); },
   openFile(p) { const d = G.person(p); if (!d) return; G.S.stat.fileOpen = (G.S.stat.fileOpen || 0) + 1; if (window.ui && ui.file) ui.file(d); },
   // Antippen: Rathaus-Menü, geschlossene Gebäude, leere Läden; true = erledigt (sonst normales Info-Fenster)
   tapBuilding(b) {
     if (K2H() && K2H().tap(b)) return true;
+    if (b.t === 'lamp' && b.dark) { const KB = K1.brett || {}; dialog(R, [KB.laterneDunkel], { mood: 'naja', choices: [{ id: 'fix', label: tx(KB.laterneRichten), run: () => { if (G.S.gold < 20) { ui.toast && ui.toast(t('notEnough')); return; } G.S.gold -= 20; ledger(-20, 's_l_bau'); b.dark = 0; try { window.VIEW && VIEW.changed('b', b); } catch (e) { /* egal */ } for (let i = 0; i < 10; i++) SIM.addP('spark', b.x * 16 + 8, b.y * 16 + 6, { z: 18 + Math.random() * 6, vx: (Math.random() - 0.5) * 40, vz: 10 + Math.random() * 20, life: 0.7, col: '#ffe9a0' }); SIM.sfx('star'); ui.toast && ui.toast(tx(KB.laterneHell)); } }, { id: 'later', label: t('s_ui_later'), run() { } }] }); return true; }   // K1 NEU (E2): dunkle Laterne nach dem Gewitter richten
     const d = G.BDEF[b.t], info = G.buildingInfo(b);
     if (b.t === 'bushalt' && window.FLICK) { window.FLICK = null; G.S.flags.flickSeen = 1; G.debug.fame(2, 'wilma'); ui.toast && ui.toast(t('s_lamp_tap')); window.LERN && LERN.done('nacht'); return true; }
     if (b.t === 'bushalt') { if (ui.arrivals) ui.arrivals(); return true; }
     if (b.closed) { dialog(R, [L(b.t === 'rathaus' ? 'Unser altes Rathaus. Mit etwas Farbe und einem dichten Dach wird es wieder das Herz der Verwaltung.' : '„{b}“ – steht schon lange leer. Staubig, aber die Mauern sind gut. Sollen wir das Haus herrichten?', b.t === 'rathaus' ? 'Our old town hall. With some paint and a tight roof it will be the heart of our town administration again.' : '“{b}” has stood empty for a long time. Dusty, but the walls are sound. Shall we restore it?')], { p: { b: G.name(b.t) }, mood: 'idee', choices: [{ id: 'reno', label: info.reno ? t('s_btnReno', { g: info.reno }) : t('s_btnRenoFree'), run: () => G.renovate(b) }, ...(ui.moveB ? [{ id: 'move', label: t('s_mv_btn'), run: () => setTimeout(() => ui.moveB(b), 50) }] : []), { id: 'later', label: t('s_ui_later'), run() { } }] }); return true; }
-    if (b.t === 'rathaus') { const c = [{ id: 'fest', label: t('s_rh_fest'), run: () => G.startFest() }, { id: 'tax', label: t('s_rh_tax'), run: () => (ui.taxes || ui.tax || ui.money).call(ui) }, { id: 'bilanz', label: t('s_rh_bilanz'), run: () => (ui.balance || ui.money).call(ui) }, { id: 'post', label: t('s_rh_post') + (G.post.unread ? ' (' + G.post.unread + ')' : ''), run: () => ui.post && ui.post('post') }, { id: 'wunsch', label: t('s_rh_wunsch'), run: () => ui.post && ui.post('wish') }, ...(window.BRETT && BRETT.on ? [{ id: 'brett', label: t('s_rh_brett'), run: () => ui.goals() }] : []), { id: 'zuzug', label: t('s_rh_zuzug'), run: () => ui.policy && ui.policy() }, ...(ui.moveB ? [{ id: 'move', label: t('s_mv_btn'), run: () => setTimeout(() => ui.moveB(b), 50) }] : []), { id: 'close', label: t('s_ui_close'), run() { } }]; const ns = G.nextStage;
-      dialog(R, [L('Was darf es sein? ' + (ns ? 'Bis zum Markt fehlen uns noch: {p} Einwohner, {a} Ansehen{f}.' : 'Markt Fogwick – klingt das nicht herrlich?'), 'What shall it be? ' + (ns ? 'To become a market town we still need: {p} residents, {a} renown{f}.' : 'Fogwick, market town – doesn\u2019t that sound grand?'))], { p: ns ? { p: Math.max(0, ns.pop - ns.popNow), a: Math.max(0, ns.ansehen - ns.ansehenNow), f: ns.fest ? '' : tx(L(' und ein Fest', ' and a festival')) } : null, mood: 'nett', choices: c, menu: 'rathaus' }); return true; }
+    if (b.t === 'rathaus') { const F0 = G.S.flags, vorMarkt = !F0.free && !F0.mtDone, festC = vorMarkt ? (marktReady() ? [{ id: 'markttag', label: tx(K1.finale.menue), run: () => startMarkt() }] : []) : [{ id: 'fest', label: t('s_rh_fest'), run: () => G.startFest() }];   // K1 NEU: vor dem ersten Markttag gibt es kein Fest, nur „Markttag eröffnen“
+      const c = [...festC, { id: 'tax', label: t('s_rh_tax'), run: () => (ui.taxes || ui.tax || ui.money).call(ui) }, { id: 'bilanz', label: t('s_rh_bilanz'), run: () => (ui.balance || ui.money).call(ui) }, { id: 'post', label: t('s_rh_post') + (G.post.unread ? ' (' + G.post.unread + ')' : ''), run: () => ui.post && ui.post('post') }, { id: 'wunsch', label: t('s_rh_wunsch'), run: () => ui.post && ui.post('wish') }, ...(window.BRETT && BRETT.on ? [{ id: 'brett', label: t('s_rh_brett'), run: () => ui.goals() }] : []), { id: 'zuzug', label: t('s_rh_zuzug'), run: () => ui.policy && ui.policy() }, ...(ui.moveB ? [{ id: 'move', label: t('s_mv_btn'), run: () => setTimeout(() => ui.moveB(b), 50) }] : []), { id: 'close', label: t('s_ui_close'), run() { } }]; const ns = G.nextStage;
+      const zielA = vorMarkt ? 100 : ns ? ns.ansehen : 0, bereit = vorMarkt && marktReady();
+      dialog(R, [bereit ? K1.finale.menueZeit : L('Was darf es sein? ' + (ns ? 'Bis zum Markt fehlen uns noch: {p} Einwohner, {a} Ansehen{f}.' : 'Markt Fogwick – klingt das nicht herrlich?'), 'What shall it be? ' + (ns ? 'To become a market town we still need: {p} residents, {a} renown{f}.' : 'Fogwick, market town – doesn\u2019t that sound grand?'))], { p: ns ? { p: Math.max(0, ns.pop - ns.popNow), a: Math.max(0, zielA - ns.ansehenNow), f: vorMarkt || ns.fest ? '' : tx(L(' und ein Fest', ' and a festival')) } : null, mood: 'nett', choices: c, menu: 'rathaus' }); return true; }
     if (d.lease && b.betrieb === 'leer') { dialog(R, [L('{b} steht leer – es fehlt jemand, der den Laden führt. Ein Pächter zahlt sichere Pacht und macht sein eigenes Ding. Als Stadtbetrieb bleibt der ganze Ertrag bei uns, aber auch die Kosten und das Risiko.', 'The {b} stands empty – it needs someone to run it. A tenant pays safe rent and does their own thing. As a town business the full takings stay with us, but so do the costs and the risk.')], { p: { b: G.name(b.t) }, mood: 'idee', choices: [{ id: 'stadt', label: t('s_btnStadt'), run: () => G.setBetrieb(b, 'stadt') }, { id: 'wait', label: tx(L('Auf Pächter warten', 'Wait for a tenant')), run() { } }, ...(ui.moveB ? [{ id: 'move', label: t('s_mv_btn'), run: () => setTimeout(() => ui.moveB(b), 50) }] : [])] }); return true; }
     return false;
   },
@@ -285,21 +468,23 @@ const STORY = window.STORY = {
   },
   tapWilma() {
     const F = G.S.flags;
-    if (F.wm === 1) { F.wm = 2; G.debug.stat('wilmaTold'); dialog('wilma', WM.told, { mood: 'angst' }); dialog(R, WM.rosieLamp, { mood: 'idee' }); if (!F.wilmaTalk) { F.wilmaTalk = 1; G.debug.fame(5, 'wilma'); } return true; }
+    if (F.wm === 1) { F.wm = 2; G.debug.stat('wilmaTold'); dialog('wilma', mtN() ? [K1.finale.wilmaVor, ...WM.told.slice(1)] : WM.told, { mood: 'angst' }); dialog(R, WM.rosieLamp, { mood: 'idee' }); if (!F.wilmaTalk) { F.wilmaTalk = 1; G.debug.fame(5, 'wilma'); } return true; }   // K1 NEU: in der Marktnacht staunt sie zuerst über die Musik
     if (F.wm === 2) { dialog('wilma', WM.waiting, { mood: 'angst' }); return true; }
     if (F.wm === 3) { wmFinale(true); return true; }
     if (F.wm === 4 && window.FUND && FUND.wilmaTap()) return true;   // nach der Mission: Wilma führt zu einem Fundstück (js/fund.js)
+    if (F.wilmaTalk && K1.wilma80 && K1.wilma80.length) { let i = Math.floor(Math.random() * K1.wilma80.length); if (i === F.w80) i = (i + 1) % K1.wilma80.length; F.w80 = i; dialog('wilma', [K1.wilma80[i]], { mood: 'angst' }); return true; }   // K1 NEU (B5): Wilma staunt über die 80er
     letter('wilmaTap', null); if (!F.wilmaTalk) { F.wilmaTalk = 1; G.debug.fame(5, 'wilma'); } return true;
   },
   readPost(id) { const it = G.post.read(id); if (!it) return; if (it.board) { ui.post && ui.post('wish'); return; } if ((K2H() && K2H().read(it)) || (window.DEMO && DEMO.read(it)) || antragRead(it)) return; const w = K2H() && window.K2TXT ? K2H().who(it.key || R) : whoOf(it.key || R); /* DEMO */ const d = { who: it.who || w.who, portraitLook: w.portraitLook, lines: it.lines, mood: it.mood || 'nett', letter: it.key !== R };
-    const bc = it.bau ? SIM.antragChoices(it) : it.gruend ? SIM.gruendChoices(it) : null; if (bc) d.choices = bc.concat([{ id: 'later', label: t('s_ui_later'), run: () => { } }]);
+    const bc = it.bau ? SIM.antragChoices(it) : it.gruend ? SIM.gruendChoices(it) : it.hilfe && SIM.hilfeChoices ? SIM.hilfeChoices(it) : null; if (it.hilfe) { const hp = SIM.personById(it.pid); if (hp) { d.portraitLook = PEOPLE.lookNow(hp); d.mood = 'naja'; } } /* WOHL: Hilfe-Antrag mit Bild der Person */ if (bc) d.choices = bc.concat([{ id: 'later', label: t('s_ui_later'), run: () => { } }]);
     else if (it.help && it.pid) { const pp = SIM.personById(it.pid); if (pp && pp.stress > 60) d.choices = [{ id: 'help', label: t('s_helpBtn'), run: () => G.helpPerson(it.pid) }, { id: 'file', label: t('s_ui_file'), run: () => ui.file({ id: it.pid }) }, { id: 'later', label: t('s_ui_later'), run: () => { } }]; }
     else if (it.pid && SIM.personById(it.pid)) d.choices = [{ id: 'file', label: t('s_ui_file'), run: () => ui.file({ id: it.pid }) }, { id: 'ok', label: 'OK', run: () => { } }];
     say(d); },
   // Lage-Wert: Rosie erklärt die Kreise beim ersten Hausbau nach dem Bus – vor dem Bau-Schatten, nicht mittendrin
   // Lage-Erklärung übernimmt jetzt der Lern-Helfer (js/lern.js) – kein Dialog mehr vor dem Bau-Schatten
   onTool() { return false; },
-  get side() { const F = G.S.flags; if (!(F.wm >= 1 && F.wm <= 3)) return null; const h = G.S.time * 24, nt = h >= 22 || h < 3; return { id: 'wilma', title: tx(WM.title), goal: tx(WM.goals[F.wm - 1]), step: F.wm, max: 3, short: tx(F.wm === 1 ? (nt ? L('tippe Wilma an', 'tap Wilma') : L('warte auf die Nacht', 'wait for the night')) : F.wm === 2 ? L('Laterne an die Haltestelle', 'lamp at the bus stop') : L('nachts zur Haltestelle', 'bus stop at night')) }; },
+  get side() { return side(); },
+  get marktReady() { return marktReady(); }, get zaMess() { return zumAbend.mess || null; }, zumAbend: z => zumAbend(z), migrateK1: () => migrateK1(), get anlass() { return Object.assign({}, st().anl || {}); },
 };
 G.on('event', e => { const F = G.S.flags; if (e.type === 'built' && e.b && G.BDEF[e.b.t].cap && F.lageTip === 1) { F.lageTip = 2; F.mieteOk = 1; window.SND && SND.play('brief');
   G.post.add({ kind: 'info', who: whoOf(R).who, key: R, title: tx(L('Tipp: die Miete', 'Tip: the rent')), lines: [tx(L('Noch ein Tipp: Tippe ein Wohnhaus an – dort kannst du jetzt die Miete einstellen.', 'One more tip: tap a home – you can now set its rent there.')), tx(L('„Normal“ macht die Leute glücklich. „Höher“ bringt mehr Geld, und in guter Lage bleiben sie trotzdem zufrieden. „Sehr hoch“ vertreibt sie irgendwann.', '“Normal” keeps people happy. “Higher” brings more money, and in a good location they stay content. “Very high” drives them away one day.'))] }); } });

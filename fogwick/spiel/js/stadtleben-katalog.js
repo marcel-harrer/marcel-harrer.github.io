@@ -45,7 +45,7 @@
         ['rel', 'x0'], ['rel', 'x1'], ['wait', 3], ['bub', 'a', 'geld'], ['wait', 4]],
       line: B => L(B.roles.a.first + ' verkauft Limonade vor dem Haus', B.roles.a.first + ' is selling lemonade outside the house'),
       res: B => L((B.sold || 0) === 1 ? 'Ein Glas verkauft – das Sparschwein klimpert' : (B.sold || 0) + ' Gläser verkauft – das Sparschwein klimpert', (B.sold || 0) === 1 ? 'One glass sold – the piggy bank jingles' : (B.sold || 0) + ' glasses sold – the piggy bank jingles'),
-      fin(B, H) { const p = B.roles.a; if (p) { p.geld = (p.geld || 0) + (B.sold || 0) * 2; H.mood(p, 1.2); } } },
+      fin(B, H) { const p = B.roles.a; if (p) { p.geld = (p.geld || 0) + (B.sold || 0) * (window.WOHL ? 20 : 2);   /* WOHL */ H.mood(p, 1.2); } } },
 
     { nr: 11, id: 'tratsch', g: 'T', ic: 'tupfer', cool: 0.4, w: 0.9, main: 'c', ruf: { gemuetlich: 0.4 },
       name: L('Tratsch am Gartenzaun', 'Gossip at the fence'), doing: { c: L('spitzt die Ohren', 'all ears') },
@@ -96,7 +96,7 @@
         ['call', (B, H, I) => { for (const r of ['x0', 'x1', 'x2']) H.mood(I.roles[r], 1); }], ['rel', 'x0'], ['rel', 'x1'], ['wait', 3], ['rel', 'x2'], ['bub', 'a', 'herz'], ['wait', 2], ['unprop', 'gt'], ['unprop', 'cs']],
       line: B => L(B.roles.a.first + ' spielt Gitarre vor dem ' + bname(B.b), B.roles.a.first + ' plays guitar outside the ' + bname(B.b)),
       res: () => L('Die Zuhörer gehen beschwingt weiter', 'The listeners walk on with a spring in their step'),
-      fin(B, H) { const p = B.roles.a; if (p) { p.geld = (p.geld || 0) + 5; H.mood(p, 1.5); } const f = H.sl.fol; if (!f.musikAsk && p) { f.musikAsk = 1; H.antrag(this, B, this.antrag.platz); } },
+      fin(B, H) { const p = B.roles.a; if (p) { p.geld = (p.geld || 0) + (window.WOHL ? 50 : 5); H.mood(p, 1.5);   /* WOHL */ } const f = H.sl.fol; if (!f.musikAsk && p) { f.musikAsk = 1; H.antrag(this, B, this.antrag.platz); } },
       antrag: { platz: { key: 'platz', who: 'a', title: L('{f} fragt: Darf ich samstags auf dem Marktplatz spielen?', '{f} asks: may I play on the market square on Saturdays?'),
         lines: [L('{greet}, ich spiele so gern für die Leute. Darf ich jeden Samstag am Marktplatz spielen? Der Hut geht nur für mich herum.', '{greet}, I love playing for people. May I play on the market square every Saturday? The hat only goes round for me.')],
         def: 'rand', still: L('Keine Antwort aus dem Rathaus – {f} spielt einfach ab und zu am Rand weiter.', 'No answer from the town hall – {f} simply keeps playing at the edge now and then.'),
@@ -288,7 +288,7 @@
         ['rel', 'x0'], ['rel', 'x1'], ['unprop', 'ce2'], ['rel', 'bo'], ['wait', 1]],
       line: B => L(B.roles.a.first + ' wird befördert (' + bname(B.b) + ')', B.roles.a.first + ' gets a promotion (' + bname(B.b) + ')'),
       res: B => L(B.roles.a.first + ' bekommt 40 G Prämie', B.roles.a.first + ' gets a 40 G bonus'),
-      fin(B, H) { const p = B.roles.a; if (p) { p.geld = (p.geld || 0) + 40; H.mood(p, 2); H.rel(p, B.roles.bo, 5); } } },
+      fin(B, H) { const p = B.roles.a; if (p) { p.geld = (p.geld || 0) + (window.WOHL ? 400 : 40); H.mood(p, 2);   /* WOHL */ H.rel(p, B.roles.bo, 5); } } },
 
     { nr: 32, id: 'handwerker', g: 'S', col: 'blau', ic: 'leiter', cool: 0.3, w: 0.6, ev: ['upgraded', 'garden', 'renovated'], main: 'm', ruf: { fleissig: 0.5 },
       name: L('Handwerker am Haus', 'Builders at the house'), doing: { a: L('schaut dem Maler zu', 'watching the painter') },

@@ -4,7 +4,7 @@
 // Baumenü mit Kategorien + Unter-Reitern, Kopfzeile mit Kalender/Einwohner/Herz/Ansehen, Anheften von Personen.
 {
 const $ = id => document.getElementById(id);
-const GAME_VERSION = window.GAME_VERSION = '0.20';   // Spielversion – nur hier ändern
+const GAME_VERSION = window.GAME_VERSION = '0.25';   // Spielversion – nur hier ändern
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let sheetKind = null, sheetObj = null, newConfirm = false, sheetT = 0;
 const GG = () => window.G || {};
@@ -80,6 +80,15 @@ function portrait(look, mood, ghost, who) {
     if (look && window.PEOPLEART && PEOPLEART.portrait) { g.drawImage(PEOPLEART.portrait(look, MOOD2P[mood] || 'neutral', 48, who && who.age ? { age: who.age, sex: who.sex } : null), 0, 0); return c; }
   } catch (e) { /* Ersatz unten */ }
   g.fillStyle = '#c9973f'; g.fillRect(16, 10, 16, 16); g.fillRect(10, 30, 28, 18); return c;
+}
+// FAM: kleine Bildchen für Familien-Chips ohne Porträt – Stein (1902–1979), Koffer (lebt in …), Bilderrahmen im Nebel (Kanon: „fort seit“)
+const FAMICO = {};
+function famIco(k) {
+  const c = document.createElement('canvas'); c.width = 17; c.height = 17; const g = c.getContext('2d'), R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  if (k === 'fort') { R(5, 3, 7, 1, '#3a3438'); R(4, 4, 9, 1, '#3a3438'); R(3, 5, 1, 9, '#3a3438'); R(13, 5, 1, 9, '#3a3438'); R(4, 5, 9, 9, '#a8a4a0'); R(5, 4, 7, 1, '#c4c0bc'); R(4, 5, 2, 8, '#c4c0bc'); R(11, 6, 2, 8, '#8a8682'); R(6, 7, 5, 1, '#6a6662'); R(6, 9, 4, 1, '#6a6662'); R(2, 14, 13, 1, '#3a3438'); R(2, 13, 2, 1, '#5a9a4a'); R(12, 13, 3, 1, '#5a9a4a'); R(13, 12, 1, 1, '#e8d06a'); R(3, 12, 1, 1, '#d86a8a'); }
+  else if (k === 'seit') { R(2, 2, 13, 13, '#5a3a14'); R(3, 3, 11, 11, '#c89a3a'); R(4, 4, 9, 9, '#5a3a14'); R(5, 5, 7, 7, '#b8c0c8'); R(5, 9, 7, 3, '#d8dce0'); R(6, 6, 2, 2, '#e8ecf0'); R(9, 7, 2, 1, '#e8ecf0'); R(3, 3, 1, 1, '#f0c860'); R(13, 13, 1, 1, '#8a6a24'); }
+  else { R(3, 6, 11, 8, '#3a2010'); R(4, 7, 9, 6, '#a8683a'); R(4, 7, 9, 1, '#c88a4a'); R(6, 4, 5, 1, '#3a2010'); R(6, 5, 1, 2, '#3a2010'); R(10, 5, 1, 2, '#3a2010'); R(7, 9, 3, 2, '#e0b040'); R(4, 12, 9, 1, '#7a4a24'); }
+  return c;
 }
 const bubbleImg = id => { try { const b = window.BUBBLES && BUBBLES[id]; if (b) { const c = document.createElement('canvas'); c.width = b.width; c.height = b.height; c.getContext('2d').drawImage(b, 0, 0); c.className = 'kbub'; return c; } } catch (e) { /* ohne */ } return null; };
 // ---------- Stil: dunkles Holz + Messing wie 0.2, dazu 80er-Akzente (Neon-Linien, Papier, Pixelschrift) ----------
@@ -210,6 +219,7 @@ body.dlg-open #dock{visibility:hidden}
 .chip.q{border-style:dashed;opacity:.6;letter-spacing:2px}.chip.int{border-color:#3a7a8a;color:#bfeef8}.chip.mk{border-color:#8a3a6a;color:#ffc8e4}
 .kf-fr{display:flex;flex-wrap:wrap;gap:6px}.kf-fr button{display:flex;align-items:center;gap:5px;min-height:40px;padding:1px 8px 1px 2px;font-size:17px}
 .kf-fr canvas{width:34px;height:34px;image-rendering:pixelated;background:radial-gradient(#4a3420,#24160c)}.kf-fr button.foe{border-color:#8a3a2a}
+/* FAM: Familie & Freunde */.kf-fr button span,.kf-fx span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.05}.kf-fr small,.kf-fx small{font-size:13px;opacity:.78}.kf-fr button.self{opacity:1;border-color:#c89a3a;background:#fff6dc;cursor:default}.kf-fx{display:flex;align-items:center;gap:5px;min-height:40px;padding:1px 8px 1px 2px;font-size:17px;border:2px dashed #b89a6a;border-radius:8px;background:#f3e6c8;color:#5a4630}.kf-fx canvas{background:radial-gradient(#e8dcc0,#c8b48c)!important}.kf-fx.st{border-style:solid;border-color:#a8a098;background:#ece6dc}.kf-fx.se{border-color:#c89a3a}.kf-fl{margin:3px 0;font-size:16px;line-height:1.1}.kf-fl button{min-height:34px;padding:2px 10px;font-size:15px}.kf-pane[data-pane=fam] h3,.kf-pane[data-pane=fr] h3{margin:6px 0 3px}.kf-tiles button:last-child:nth-child(odd){grid-column:1/-1}
 .kf-mem{margin:2px 0 0;padding:4px 8px 4px 22px;font-family:Vt,Jx,monospace;font-size:18px;line-height:1.02;color:#2a1c10;background:repeating-linear-gradient(#fbf3dc 0 18px,#e4d4a8 18px 19px);border:1px solid #8a6a34;border-radius:2px}
 .kf-mem li{margin:0}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
 /* Steuern, Bilanz */
@@ -491,7 +501,7 @@ window.ui = {
         ['home', T('k_tHome'), H ? (H.sitText || H.name) : T('k_noHome')],
         ['wish', T('k_tWish'), wishes.length ? String(wishes.length) : '–'],
         ['work', T('k_tWork'), d.konto !== undefined ? fmt(d.konto) + '\u00a0G' + (d.wealth ? ' · ' + d.wealth : '') : ''],
-        ['fr', T('k_tFr'), String((d.friends || []).length + fam.length)],
+        ...(d.fam ? [['fam', T('k_fam'), String(d.fam.n)], ['fr', T('k_friends'), String((d.friends || []).length)]] : [['fr', T('k_tFr'), String((d.friends || []).length + fam.length)]]),   // FAM
         ['mem', T('k_mem'), String(mems.length)],
         ['look', T('k_tLook'), (d.marks || [])[0] ? partName(d.marks[0]) : ''],
       ];
@@ -503,8 +513,11 @@ window.ui = {
         home: () => H ? '<p class="kf-sit s-' + esc(H.sit || 'passt') + '"><b>' + esc(H.sitText || '') + '</b> – ' + esc(H.sitWhy || '') + '</p>' + kv([[T('k_tHome'), H.name + (H.unit ? ' · ' + (tt('s_u_whg') ? t('s_u_whg', { n: H.unit }) : H.unit) : '')], [T('k_rentL'), H.mieteM ? H.mieteM + '\u00a0G / ' + T('k_monthHH') : '–'], [T('k_mates'), H.mit.length ? H.mit.map(x => x.first).join(', ') : T('k_alone')]]) + '<div class="kfx">' + '<span>' + esc(T('k_noise')) + '</span>' + bar(H.fx.laerm / 3 * 100, '#ff9a5a') + '<span>' + esc(T('k_fumes')) + '</span>' + bar(H.fx.abgas / 3 * 100, '#b08a6a') + '<span>' + esc(T('k_charm')) + '</span>' + bar(H.fx.anziehung / 6 * 100, '#6fd08a') + '<span>' + esc(T('k_land')) + '</span>' + bar((H.land || 0) / 160 * 100, '#ffd27a') + '</div>' : '<p class="mut">' + esc(d.queue ? T('k_inQueue') : T('k_noHome')) + '</p>',
         wish: () => '<h3>' + esc(T('k_wNow')) + '</h3>' + (wishes.length ? '<ul class="kf-wl">' + wishes.map(x => '<li>' + ico('quest') + ' ' + esc(x) + '</li>').join('') + '</ul>' : '<p class="mut sm">' + esc(T('k_noWish')) + '</p>') +
           '<h3>' + esc(T('k_goal')) + '</h3><p>' + esc(String(d.zielText || '–').replace(/^(Ziel|Goal): /, '')) + '</p>' + (d.zielProgress !== undefined ? '<div class="kf-bar one">' + bar(d.zielProgress, '#ffd27a') + '<span>' + d.zielProgress + ' %</span></div>' : ''),
-        work: () => kv([[T('k_work'), d.job], [T('k_shift'), d.schichtText], [T('k_perf'), d.leistung ? d.leistung + ' %' : ''], [T('k_account'), d.konto !== undefined ? fmt(d.konto) + '\u00a0G' : ''], [T('k_form'), d.formText]]),
-        fr: () => (fam.length ? '<h3>' + esc(T('k_fam')) + '</h3><div class="kf-fr" id="kffa"></div>' : '') + '<h3>' + esc(T('k_friends')) + '</h3><div class="kf-fr" id="kffr"></div>' + (d.crush ? '<p class="sm">' + ico('heart') + ' ' + esc(T('k_crush', { n: d.crush })) + '</p>' : ''),
+        work: () => (window.WOHLUI && d.wohl ? WOHLUI.akte(d) : '') + kv([[T('k_work'), d.job],   /* WOHL */ [T('k_shift'), d.schichtText], [T('k_perf'), d.leistung ? d.leistung + ' %' : ''], [T('k_account'), d.konto !== undefined ? fmt(d.konto) + '\u00a0G' : ''], [T('k_form'), d.formText]]),
+        fam: () => { const F = d.fam; if (!F) return ''; const r = x => x.l.length ? '<h3>' + esc(x.h) + '</h3><div class="kf-fr kf-fam" data-fr="' + x.k + '"></div>' : '';   // FAM: Generationen alt → jung
+          const any = F.rows.concat(F.after).some(x => x.l.length) || F.pa;
+          return F.rows.map(r).join('') + '<h3>' + esc(!F.pa ? (window.LANG === 'en' ? 'Self' : 'Selbst') : window.FAM && F.paLine.indexOf(FAM.tx('rel_pa_p')) === 0 ? (window.LANG === 'en' ? 'Partner' : 'Paar') : (window.LANG === 'en' ? 'Married' : 'Ehe')) + '</h3><div class="kf-fr kf-fam" data-fr="ich"></div>'   /* FAM: Überschrift nach Status statt Vorname */ + '' + (F.paLine ? '<p class="kf-fl">' + ico('heart') + ' ' + esc(F.paLine) + '</p>' : '') + (F.gb ? '<p class="kf-fl mut">' + esc(F.gb) + '</p>' : '') + (F.baum ? '<p class="kf-fl"><button class="ghost" id="kfbaum">' + esc(F.baum.txt) + '</button></p>' : '') + F.after.map(r).join('') + (any ? '' : '<p class="mut sm">' + esc(window.FAM ? FAM.tx('leer') : '') + '</p>'); },
+        fr: () => d.known2 ? '<div class="kf-fr" id="kffr"></div>' + (d.known2.be.length ? '<h3>' + esc(d.known2.beH) + '</h3><div class="kf-fr" id="kfbe"></div>' : '') + (d.crush ? '<p class="sm">' + ico('heart') + ' ' + esc(T('k_crush', { n: d.crush })) + '</p>' : '') : (fam.length ? '<h3>' + esc(T('k_fam')) + '</h3><div class="kf-fr" id="kffa"></div>' : '') + '<h3>' + esc(T('k_friends')) + '</h3><div class="kf-fr" id="kffr"></div>' + (d.crush ? '<p class="sm">' + ico('heart') + ' ' + esc(T('k_crush', { n: d.crush })) + '</p>' : ''),
         mem: () => (mems.length ? '<ul class="kf-mem">' + mems.slice(memPg * MP, memPg * MP + MP).map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' + (pages > 1 ? '<div class="kf-pg"><button class="ghost" data-pg="-1">‹</button><span>' + (memPg + 1) + ' / ' + pages + '</span><button class="ghost" data-pg="1">›</button></div>' : '') : '<p class="mut sm">' + esc(T('k_noMem')) + '</p>'),
         look: () => (d.favColor && kn ? '<div class="kf-kv"><span>' + esc(T('k_favCol')) + '</span><b><i class="kf-sw" style="background:' + (SWATCH[d.favColor.id] || '#888') + '"></i>' + esc(cap1(d.favColor.name)) + '</b></div>' : '') + '<h3>' + esc(T('k_marks')) + '</h3>' + ((d.marks || []).length ? '<div class="chips">' + d.marks.map(x => '<span class="chip mk">' + esc(partName(x)) + '</span>').join('') + '</div>' : '') + '<div class="kf-big"></div>',
       };
@@ -515,15 +528,21 @@ window.ui = {
         '<div>' + hearts(d.hearts || 0) + ' <span class="sm mut">' + esc(d.heartsName || '') + '</span></div></div></div>' +
         '<p class="kf-now"><b>' + esc(T('k_now')) + '</b> <span>' + esc(d.doing || d.gerade || '…') + '</span></p><div class="row" id="kfrow"></div></div>' +
         '<div class="kf-r">' + right + '</div></div>';
-      const ns = html + (d.actions || []).map(x => x.label).join('|') + pinned + (d.friends || []).map(f => f.id).join() + d.moodKey + d.following + memPg + ftab; if (ns === sig) return; sig = ns;
+      const ns = html + (d.actions || []).map(x => x.label).join('|') + pinned + (d.friends || []).map(f => f.id).join() + (d.fam ? d.fam.n + ':' + d.fam.rows.concat(d.fam.after).map(r => r.l.map(x => x.id + x.st + x.age).join()).join('/') : '') + (d.known2 ? d.known2.be.map(f => f.id).join() : '') + d.moodKey + d.following + memPg + ftab; if (ns === sig) return; sig = ns;
       const sc = box.scrollTop; box.innerHTML = html; box.scrollTop = sc;
       box.querySelector('.kf-port').appendChild(portrait(d.look, d.moodKey, 0, d));
       box.querySelectorAll('[data-tab]').forEach(b => b.onclick = ev => { if (ev && ev.isTrusted && performance.now() - openT < 450) return; ftab = b.dataset.tab; memPg = 0; draw(); }); if ($('kfback')) $('kfback').onclick = () => { ftab = ''; draw(); };
       const fa = $('kffa'); if (fa) for (const f of fam) { const b = document.createElement('button'); b.className = 'ghost'; b.appendChild(portrait(f.look, 'froh')); const sp = document.createElement('span'); sp.textContent = f.first + ' (' + f.age + ')'; b.appendChild(sp); b.onclick = () => ui.file({ id: f.id }); fa.appendChild(b); }
+      if (d.fam) {   // FAM: Chips – lebend mit Bild und antippbar, sonst still (Stein / Koffer / Rahmen)
+        const chip = (box2, f, self) => { if (f.tap || self) { const b = document.createElement('button'); b.className = 'ghost' + (self ? ' self' : ''); b.appendChild(portrait(f.look, 'froh', 0, { age: f.age, sex: f.s })); const sp = document.createElement('span'); sp.textContent = f.first + (f.age != null ? ' (' + f.age + ')' : ''); b.appendChild(sp); if (!self) b.onclick = () => ui.file({ id: f.id }); else b.disabled = true; box2.appendChild(b); return; }
+          const el = document.createElement('span'); el.className = 'kf-fx ' + (f.st === 'fort' ? 'st' : f.st === 'seit' ? 'se' : 'we'); el.appendChild(famIco(f.st)); const sp = document.createElement('span'); sp.innerHTML = esc(f.first) + '<small>' + esc(f.lab || '') + '</small>'; el.appendChild(sp); box2.appendChild(el); };
+        box.querySelectorAll('[data-fr]').forEach(el => { const k = el.dataset.fr; if (k === 'ich') { chip(el, { first: d.first, age: d.age, look: d.look, s: d.sex }, true); if (d.fam.pa) chip(el, d.fam.pa); return; } const r = d.fam.rows.concat(d.fam.after).find(x => x.k === k); if (r) for (const f of r.l) chip(el, f); });
+        const bb = $('kfbaum'); if (bb && d.fam.baum) bb.onclick = () => { ui.close(); try { window.STADTLEBEN && STADTLEBEN.jump ? STADTLEBEN.jump(d.fam.baum.x, d.fam.baum.y) : window.G && G.cine && G.cine.go && G.cine.go(d.fam.baum.x, d.fam.baum.y); } catch (e) { /* egal */ } };
+      }
       box.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { memPg = (memPg + +b.dataset.pg + pages) % pages; draw(); });
       const bigL = box.querySelector('.kf-big'); if (bigL) bigL.appendChild(portrait(d.look, d.moodKey, 0, d));
-      const fr = $('kffr'), mkF = (f, foe) => { const b = document.createElement('button'); b.className = foe ? 'foe ghost' : 'ghost'; b.appendChild(portrait(f.look, foe ? 'wuetend' : 'froh')); const sp = document.createElement('span'); sp.innerHTML = esc(f.first || f.name) + (f.crush ? ' ' + ico('heart') : ''); b.appendChild(sp); b.onclick = () => ui.file({ id: f.id }); fr.appendChild(b); };
-      if (fr) { (d.friends || []).forEach(f => mkF(f)); if ((d.foes || []).length) { const h = document.createElement('h3'); h.textContent = T('k_foes'); h.style.flexBasis = '100%'; fr.appendChild(h); } (d.foes || []).forEach(f => mkF(f, true)); } if (fr && !fr.children.length) fr.innerHTML = '<span class="mut sm">' + esc(T('k_noFriends')) + '</span>';
+      const fr = $('kffr'), mkF = (f, foe) => { const b = document.createElement('button'); b.className = foe === true ? 'foe ghost' : 'ghost'; b.appendChild(portrait(f.look, foe === true ? 'wuetend' : 'froh')); const sp = document.createElement('span'); sp.innerHTML = esc(f.first || f.name) + (f.crush ? ' ' + ico('heart') : '') + (f.band ? '<small>' + esc(f.band) + '</small>' : ''); b.appendChild(sp); b.onclick = () => ui.file({ id: f.id }); (foe === 2 ? $('kfbe') : fr).appendChild(b); };
+      if (fr) { (d.friends || []).forEach(f => mkF(f)); if ((d.foes || []).length) { const h = document.createElement('h3'); h.textContent = T('k_foes'); h.style.flexBasis = '100%'; fr.appendChild(h); } (d.foes || []).forEach(f => mkF(f, true)); if (d.known2 && $('kfbe')) d.known2.be.forEach(f => mkF(f, 2)); }   /* FAM: Bekannte */ if (fr && !fr.children.length) fr.innerHTML = '<span class="mut sm">' + esc(T('k_noFriends')) + '</span>';
       const row = $('kfrow');
       for (const a of d.actions || []) { const b = document.createElement('button'); b.innerHTML = (a.id === 'follow' ? ico('eye') + ' ' : '') + esc(a.id === 'follow' ? T(d.following ? 'k_unfollow' : 'k_follow') : a.label); b.className = a.id === 'follow' ? 'pri' : 'ghost'; b.dataset.a = a.id; b.onclick = () => { safe(() => a.fn()); if (a.id === 'follow' && safe(() => G.following, 0)) ui.close(); else { sig = ''; draw(); } }; row.appendChild(b); }
       if (!d.queue) { const b = document.createElement('button'); b.className = 'ghost'; b.dataset.a = 'pin'; b.innerHTML = ico('pin') + ' ' + esc(T(pinned ? 'k_unpin' : 'k_pin')); b.onclick = () => { if (pinned) pins = pins.filter(x => x !== d.id); else { if (pins.length >= 5) return ui.toast(T('k_pinFull')); pins.push(d.id); } savePins(); pinSig = ''; sig = ''; drawPins(); draw(); }; row.appendChild(b); }
@@ -895,14 +914,20 @@ try {
 (() => {
   const $ = id => document.getElementById(id), P = { start: null, cur: null, tiles: [] }, KEY = 'fogwick_planhint';
   const LINE = ['road_street', 'road_dirt', 'road_cross', 'road_remove'], AREA = ['feld', 'pond', 'flowers', 'baum', 'pine', 'bush'], SPARSE = ['baum', 'pine', 'bush'];
-  const kind = tp => LINE.includes(tp) ? 'line' : AREA.includes(tp) ? 'area' : null;
+  const flD = tp => { const d = window.SIM && SIM.BDEF && SIM.BDEF[tp]; return d && d.paintObj && (d.fl || d.flAb) ? d : null; };   // FLAECHE: Flächen-Werkzeuge (Park-Start 2×2 bleibt Bau-Schatten)
+  const kind = tp => flD(tp) ? (flD(tp).flAb ? 'flab' : 'fl') : LINE.includes(tp) ? 'line' : AREA.includes(tp) ? 'area' : null;
   const en = () => document.documentElement.lang === 'en', L = (d, e) => en() ? e : d;
   const boot = () => { if (!window.SIM || !SIM.BDEF) return setTimeout(boot, 200); for (const k of ['flowers', 'baum', 'pine', 'bush']) if (SIM.BDEF[k]) SIM.BDEF[k].paintObj = 1; }; boot();   // Bäume/Blumen als Fläche ziehen
   const orig = SIM.paint;
   SIM.paint = function (tp, x, y, quiet) { if (kind(tp) && P.live) return false; return orig.apply(this, arguments); };   // Ziehen auf der Karte malt nicht mehr direkt
   const ok = (tp, x, y) => { try { return SIM.canPaint(tp, x, y); } catch (e) { return false; } };
   const hash = (x, y) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
-  function plan() { const a = P.start, b = P.cur || a, tp = window.G && G.tool; if (!a || !tp) return [];
+  const safe0 = f => { try { return f(); } catch (e) { console.warn(e); return null; } };
+  function plan() { const a = P.start, b = P.cur || a, tp = window.G && G.tool; P.res = null; if (!a || !tp) return [];
+    if (kind(tp) === 'fl' || kind(tp) === 'flab') { const c = [Math.max(a[0] - 15, Math.min(a[0] + 15, b[0])), Math.max(a[1] - 15, Math.min(a[1] + 15, b[1]))];   // FLAECHE: Vorschau aus FLAECHE.pruefen (n/max, rot abgeschnitten)
+      if (kind(tp) === 'fl') { const r = P.res = safe0(() => SIM.flMalen(flD(tp).fl, a[0], a[1], c[0], c[1], true)); return r ? r.felder : []; }
+      const id = P.flId || 0, o = []; for (let y = Math.min(a[1], c[1]); y <= Math.max(a[1], c[1]); y++) for (let x = Math.min(a[0], c[0]); x <= Math.max(a[0], c[0]); x++) { const v = SIM.flAt(x, y); if (v && (!id || v === id)) o.push([x, y]); }
+      P.res = o.length ? safe0(() => SIM.flAbriss(a[0], a[1], c[0], c[1], { id, nurPruefen: 1 })) : null; return o; }
     const o = [], push = (x, y) => { if (!o.some(t => t[0] === x && t[1] === y) && ok(tp, x, y)) o.push([x, y]); };
     if (kind(tp) === 'line') { const dx = b[0] - a[0], dy = b[1] - a[1], hor = Math.abs(dx) >= Math.abs(dy); let x = a[0], y = a[1], n = 0; push(x, y);
       while ((x !== b[0] || y !== b[1]) && n++ < 80) { if (hor ? x !== b[0] : y === b[1]) x += Math.sign(b[0] - x); else y += Math.sign(b[1] - y); push(x, y); } }
@@ -926,21 +951,36 @@ try {
     if (m === 'wait') { const t = tileAt(e.clientX, e.clientY); if (!P.start) { P.start = t; P.cur = t; } else P.cur = t; P.tiles = plan(); show(); } };
   addEventListener('pointerup', up, true); addEventListener('pointercancel', e => { if (g && e.pointerId === g.id) { g = null; P.live = false; } }, true);
   const pv = document.createElement('div'); pv.id = 'kfldpv'; pv.hidden = true; document.body.appendChild(pv);
-  const st = document.createElement('style'); st.textContent = '#kfldpv{position:fixed;inset:0;pointer-events:none;z-index:15}#kfldpv[hidden]{display:none}#kfldpv i{position:absolute;width:22px;height:12px;margin:-6px 0 0 -11px;border-radius:50%;background:#9be06a;box-shadow:0 0 0 2px #2f6a2a;opacity:.9}#kfldpv.line i{background:#ffe28a;box-shadow:0 0 0 2px #8a5a12}#kfldpv.rm i{background:#f08a7a;box-shadow:0 0 0 2px #8a2a1a}#kfldpv i.s,#kfldpv i.e{width:30px;height:16px;margin:-8px 0 0 -15px;background:#ffd84a;box-shadow:0 0 0 3px #6b4a12}#fldok[hidden]{display:none}'; document.head.appendChild(st);
-  function commit() { const tp = G.tool; if (tp === 'road_remove' && ui.roadWarn && !commit.ok) { const tl = P.tiles.slice(); return ui.roadWarn(tl, () => { commit.ok = 1; P.tiles = tl; G.setTool && G.setTool('road_remove'); commit(); commit.ok = 0; G.setTool && G.setTool(null); }); } const d = G.BDEF[tp]; let n = 0; for (const [x, y] of P.tiles) { if (G.S.gold < (d.cost || 0)) break; if (orig.call(SIM, tp, x, y, true)) n++; } if (n) SIM.sfx && SIM.sfx('tick'); P.start = null; P.cur = null; P.tiles = []; show(); window.ui && ui.update(); }
+  const st = document.createElement('style'); st.textContent = '#kfldpv{position:fixed;inset:0;pointer-events:none;z-index:15}#kfldpv[hidden]{display:none}#kfldpv i{position:absolute;width:22px;height:12px;margin:-6px 0 0 -11px;border-radius:50%;background:#9be06a;box-shadow:0 0 0 2px #2f6a2a;opacity:.9}#kfldpv.line i{background:#ffe28a;box-shadow:0 0 0 2px #8a5a12}#kfldpv.rm i{background:#f08a7a;box-shadow:0 0 0 2px #8a2a1a}#kfldpv i.s,#kfldpv i.e{width:30px;height:16px;margin:-8px 0 0 -15px;background:#ffd84a;box-shadow:0 0 0 3px #6b4a12}#kfldpv i.rx{background:repeating-linear-gradient(45deg,#e8553f 0 3px,#f9d6cf 3px 6px);box-shadow:0 0 0 2px #8a1a10}#kfldpv b.cnt{position:absolute;z-index:2;transform:translateX(-50%);padding:1px 8px;font-weight:400;font-size:17px;color:#1f5a1c;background:#eaf7dc;border:2px solid #3f8a3a;border-radius:7px;white-space:nowrap}#kfldpv b.cnt.voll{color:#8a1a10;background:#fde3dc;border-color:#b0301e}#fldok[hidden]{display:none}'; document.head.appendChild(st);
+  function commit() { const tp = G.tool;
+    if (kind(tp) === 'fl' || kind(tp) === 'flab') { const a = P.start, b = P.cur || a; if (!a) return; const c = [Math.max(a[0] - 15, Math.min(a[0] + 15, b[0])), Math.max(a[1] - 15, Math.min(a[1] + 15, b[1]))];   // FLAECHE
+      const r = kind(tp) === 'fl' ? safe0(() => SIM.flMalen(flD(tp).fl, a[0], a[1], c[0], c[1])) : safe0(() => SIM.flAbriss(a[0], a[1], c[0], c[1], { id: P.flId || 0 }));
+      if (r && kind(tp) === 'fl' && r.ids && r.ids.length) { const f = FLAECHE.get(r.ids[0]); window.ui && ui.toast(L('{b}: {n}/{m} Felder', '{b}: {n}/{m} tiles').replace('{b}', SIM.flName(f.typ)).replace('{n}', f.n).replace('{m}', FLAECHE.maxOf(r.ids[0])), true); }
+      else if (r && kind(tp) === 'flab' && r.felder) window.ui && ui.toast(L('{n} Felder abgerissen · +{g}\u00a0G', '{n} tiles removed · +{g}\u00a0G').replace('{n}', r.felder + (r.mitEntfernt || 0)).replace('{g}', r.erstattung || 0), true);
+      P.start = null; P.cur = null; P.tiles = []; P.res = null; show(); window.ui && ui.update(); if (kind(tp) === 'flab') { P.flId = 0; G.setTool && G.setTool(null); } return; }
+    if (tp === 'road_remove' && ui.roadWarn && !commit.ok) { const tl = P.tiles.slice(); return ui.roadWarn(tl, () => { commit.ok = 1; P.tiles = tl; G.setTool && G.setTool('road_remove'); commit(); commit.ok = 0; G.setTool && G.setTool(null); }); } const d = G.BDEF[tp]; let n = 0; for (const [x, y] of P.tiles) { if (G.S.gold < (d.cost || 0)) break; if (orig.call(SIM, tp, x, y, true)) n++; } if (n) SIM.sfx && SIM.sfx('tick'); P.start = null; P.cur = null; P.tiles = []; show(); window.ui && ui.update(); }
   function show() { const G = window.G, tool = G && G.tool; let b = $('fldok');
     if (!b && $('tbdone')) { b = document.createElement('button'); b.id = 'fldok'; b.className = 'pri'; b.type = 'button'; $('tbdone').before(b); b.onclick = e => { e.stopPropagation(); commit(); }; }
     if (!kind(tool)) { P.start = null; P.cur = null; P.tiles = []; }
     const on = !!kind(tool) && P.tiles.length > 0;
-    if (b) { b.hidden = !on; if (on) { const c = P.tiles.length * (G.BDEF[tool].cost || 0); b.textContent = (tool === 'road_remove' ? L('Entfernen', 'Remove') : L('Bauen', 'Build')) + ' (' + P.tiles.length + ' · ' + c + '\u00a0G)'; b.disabled = G.S.gold < c; } }
-    { const h = $('tbhint'); if (h && kind(tool)) h.textContent = !P.start ? L('Startpunkt antippen', 'Tap the starting point') : kind(tool) === 'line' ? L('Vom gelben Punkt ziehen = Strecke · Tippen = Endpunkt', 'Drag from the yellow dot = route · tap = end point') : L('Vom gelben Punkt ziehen = Fläche', 'Drag from the yellow dot = area'); }
-    pv.hidden = !on; pv.className = kind(tool) === 'line' ? (tool === 'road_remove' ? 'line rm' : 'line') : '';
-    if (on) { const n = P.tiles.length + 2; if (pv.children.length !== n) pv.innerHTML = '<i class="s"></i><i class="e"></i>' + P.tiles.map(() => '<i></i>').join(''); } pos(); }
+    const fk = kind(tool), R = (fk === 'fl' || fk === 'flab') ? P.res : null, red = fk === 'fl' && R ? R.ab.concat(R.schmal, R.zuTeuer) : fk === 'flab' && R && R.mit ? R.mit : [];   // FLAECHE
+    if (b) { b.hidden = !on; if (on) { const c = fk === 'fl' && R ? R.kosten : P.tiles.length * (G.BDEF[tool].cost || 0);
+      b.textContent = fk === 'flab' ? L('Abreißen', 'Remove') + ' (' + (P.tiles.length + red.length) + ')' : fk === 'fl' && R ? L('Bauen', 'Build') + ' (' + R.text + ' · ' + c + '\u00a0G)' : (tool === 'road_remove' ? L('Entfernen', 'Remove') : L('Bauen', 'Build')) + ' (' + P.tiles.length + ' · ' + c + '\u00a0G)'; b.disabled = fk !== 'flab' && G.S.gold < c; } }
+    { const h = $('tbhint'); if (h && (fk === 'fl' || fk === 'flab')) h.textContent = flHint(tool, R); else if (h && kind(tool)) h.textContent = !P.start ? L('Startpunkt antippen', 'Tap the starting point') : kind(tool) === 'line' ? L('Vom gelben Punkt ziehen = Strecke · Tippen = Endpunkt', 'Drag from the yellow dot = route · tap = end point') : L('Vom gelben Punkt ziehen = Fläche', 'Drag from the yellow dot = area'); }
+    const on2 = on || (!!R && red.length > 0 && !!P.start);   // FLAECHE: auch nur rote (abgeschnittene) Felder zeigen
+    pv.hidden = !on2; pv.className = kind(tool) === 'line' ? (tool === 'road_remove' ? 'line rm' : 'line') : fk === 'flab' ? 'line rm' : '';
+    P.red = on2 ? red : []; P.cnt = fk === 'fl' && R ? R.text : '';
+    if (on2) { const n = P.tiles.length + P.red.length + 2 + (P.cnt ? 1 : 0), sig = P.tiles.length + ',' + P.red.length + ',' + P.cnt; if (pv.children.length !== n || pv._sig !== sig) { pv._sig = sig; pv.innerHTML = '<i class="s"></i><i class="e"></i>' + P.tiles.map(() => '<i></i>').join('') + P.red.map(() => '<i class="rx"></i>').join('') + (P.cnt ? '<b class="cnt' + (R.voll || R.schmal.length ? ' voll' : '') + '">' + P.cnt + '</b>' : ''); } } pos(); }
+  function flHint(tool, R) { const d = flD(tool); if (!P.start) return d.flAb ? L('Ecke antippen – dann zur anderen Ecke ziehen', 'Tap a corner – then drag to the other corner') : L('Startpunkt antippen – dann am gelben Griff ziehen', 'Tap the starting point – then drag the yellow handle');
+    if (d.flAb) return R && R.mitEntfernt ? L('{n} schmale Reste gehen mit (mind. 2 Felder breit)', '{n} narrow leftovers go too (min. 2 tiles wide)').replace('{n}', R.mitEntfernt) : L('Rot = wird abgerissen · halbe Kosten zurück', 'Red = removed · half the cost back');
+    if (!R) return ''; const nm = SIM.flName(d.fl), w = R.hinweis === 'ausbauen' ? L(' · Rot: Ausbauen für mehr Fläche', ' · Red: upgrade for more space') : R.hinweis === 'mindestbreite' ? L(' · Rot: mind. 2 Felder breit', ' · Red: at least 2 tiles wide') : R.hinweis === 'geld' ? L(' · Rot: zu wenig Geld', ' · Red: not enough money') : R.blockiert.length && !R.erlaubt ? L(' · hier ist kein Platz', ' · no room here') : '';
+    const f0 = FLAECHE.get(SIM.flAt(P.start[0], P.start[1])), up = FLAECHE.FLDEF[d.fl].upFeld[(f0 && f0.typ === d.fl ? f0.lv : 1) - 1] * R.erlaubt; return nm + ': ' + R.text + L(' Felder', ' tiles') + (up ? ' · ' + L('Unterhalt', 'upkeep') + ' +' + Math.round(up) + '\u00a0G/' + L('Monat', 'month') : '') + w; }
   function pos() { if (pv.hidden || !window.G || !G.clientOf) return; const at = (d, t) => { if (!d || !t) return; const p = G.clientOf(t[0] * 16 + 8, t[1] * 16 + 8, 0); d.style.left = Math.round(p[0]) + 'px'; d.style.top = Math.round(p[1]) + 'px'; };
-    at(pv.children[0], P.start); at(pv.children[1], P.cur || P.start); P.tiles.forEach((tl, i) => at(pv.children[i + 2], tl)); }
+    at(pv.children[0], P.start); at(pv.children[1], P.cur || P.start); P.tiles.forEach((tl, i) => at(pv.children[i + 2], tl)); (P.red || []).forEach((tl, i) => at(pv.children[P.tiles.length + 2 + i], tl));
+    if (P.cnt) { const c = pv.lastElementChild, e = P.cur || P.start; if (c && c.classList.contains('cnt')) { const p = G.clientOf(e[0] * 16 + 8, e[1] * 16 + 8, 0); c.style.left = Math.round(p[0]) + 'px'; c.style.top = Math.round(p[1] - 30) + 'px'; } } }   // FLAECHE: Zähler „23/25“ am Griff
   const loop = () => { if (window.G && G.tool !== undefined) { if (!kind(G.tool) && (P.start || !pv.hidden)) show(); else if (kind(G.tool)) pos(); } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   setInterval(() => { if (window.G && kind(G.tool)) { P.tiles = P.start ? plan() : []; show(); } }, 500);
-  window.PLAN = { get tiles() { return P.tiles; }, get start() { return P.start; }, commit, kind };
+  window.PLAN = { get tiles() { return P.tiles; }, get start() { return P.start; }, get res() { return P.res; }, commit, kind, set flId(v) { P.flId = v || 0; }, set(a, b) { P.start = a; P.cur = b || a; P.tiles = plan(); show(); } };   // FLAECHE: set() für Tests/Flächen-Fenster
 })();
 
 // ---------- Bezahlen überall gleich: zu teure Knöpfe grau + „Es fehlen X G“ (live), Tipp darauf = Hinweis mit Ziel-Rechner ----------
@@ -1083,9 +1123,9 @@ try {
     let h;
     if (!SIM.bankOn()) h = '<p>' + esc(t('s_bk_off')) + '</p>';
     else { const dep = S.people.reduce((a, p) => a + Math.max(0, p.geld || 0), 0), r = SIM.bankRate, L = SIM.loan, lim = SIM.loanLimit(), z = Math.round(SIM.BANK_R[r].loan * 100), net = SIM.dayRate();
-      const cnt = { arm: 0, normal: 0, wohlhabend: 0, reich: 0 }; for (const p of S.people) if (p.role !== 'kind' && p.age >= 18) cnt[SIM.wealthOf(p)]++;
+      const cnt = window.WOHL ? { arm: 0, knapp: 0, normal: 0, wohlhabend: 0, reich: 0 } : { arm: 0, normal: 0, wohlhabend: 0, reich: 0 }; for (const p of S.people) if (p.role !== 'kind' && p.age >= 18) cnt[SIM.wealthOf(p)]++;   // WOHL: 5 Klassen
       h = '<div class="kbk"><div class="kbk-row"><span>' + esc(t('s_bk_dep')) + '</span><b>' + fmt(dep) + '\u00a0G</b></div>' +
-        '<div class="kbk-w">' + Object.keys(cnt).map(k => '<span class="w-' + k + '">' + esc(t('s_wl_' + k)) + ' <b>' + cnt[k] + '</b></span>').join('') + '</div>' +
+        '<div class="kbk-w">' + Object.keys(cnt).map(k => '<span class="w-' + k + '">' + esc(t('s_wl_' + k)) + ' <b>' + cnt[k] + '</b></span>').join('') + '</div>' + (window.WOHLUI ? WOHLUI.bankNote() : '') +   /* WOHL */
         '<div class="kbk-row"><span>' + esc(t('s_bk_rate')) + '</span><span class="kbk-seg">' + ['niedrig', 'mittel', 'hoch'].map(k => '<button data-br="' + k + '" class="' + (k === r ? 'on' : '') + '">' + esc(t('s_bk_' + k)) + '</button>').join('') + '</span></div><p class="mut sm">' + esc(t('s_bk_rate_d')) + '</p>' +
         '<h3>' + esc(t('s_bk_loan')) + '</h3>' + (L ? '<p>' + esc(t('s_bk_debt', { g: fmt(L.debt) })) + '</p>' + (L.debt > Math.max(1, net + SIM.rateT().kredit) * 4 ? '<p class="warn">' + esc(t('s_bk_warn')) + '</p>' : '') : '<p>' + esc(t('s_bk_none', { g: fmt(lim), z })) + '</p>') +
         '<div class="row">' + [500, 1000, 2500].filter(g => (L ? L.debt : 0) + g * (1 + SIM.BANK_R[r].loan) <= lim * 1.2).map(g => '<button class="ghost" data-loan="' + g + '">' + esc(t('s_bk_take', { g: fmt(g) })) + '</button>').join('') + '</div></div>'; }

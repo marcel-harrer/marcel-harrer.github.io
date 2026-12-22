@@ -180,8 +180,11 @@ body.au-rec #au-bar{display:flex}#au-bar b{width:12px;height:12px;border-radius:
   function logo(x, OW, OH) {
     const s = Math.round(Math.min(OW, OH) * 0.034), y = Math.round(OH - (OW < OH ? OH * 0.075 : OH * 0.06)), t = 'FOGWICK 1985';
     x.save(); x.font = '700 ' + s + 'px Px, monospace'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; try { x.letterSpacing = Math.round(s * 0.12) + 'px'; } catch (e) { /* egal */ }
-    x.globalAlpha = 0.55; x.fillStyle = '#1a0e06'; for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [2, 2]]) x.fillText(t, OW / 2 + dx, y + dy);
-    x.globalAlpha = 0.72; x.fillStyle = '#ffe2a0'; x.fillText(t, OW / 2, y); x.restore();
+    // dunkle Kontur + weicher Schatten: auch auf hellem Boden (Nebel, Gehsteig, Schnee) lesbar
+    const o = Math.max(2, Math.round(s * 0.09));
+    x.lineJoin = 'round'; x.miterLimit = 2; x.globalAlpha = 0.6; x.fillStyle = '#120802'; x.fillText(t, OW / 2 + o, y + o + 1);
+    x.globalAlpha = 0.9; x.strokeStyle = '#1a0e06'; x.lineWidth = o * 2; x.strokeText(t, OW / 2, y);
+    x.globalAlpha = 0.95; x.fillStyle = '#ffe2a0'; x.fillText(t, OW / 2, y); x.restore();
   }
 
   // ---------- MP4 schreiben (WebCodecs-Weg): H.264-Video mit exakter Bildzeit, Ton AAC oder Opus ----------

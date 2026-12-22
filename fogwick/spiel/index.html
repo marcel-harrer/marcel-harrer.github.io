@@ -8,6 +8,7 @@
 <meta name="claude:search" content="Fogwick: ein Pixel-Aufbauspiel im Browser. Man baut eine 80er-Jahre-Kleinstadt im nebligen Tal auf, mit Einwohnern, die ihren eigenen Tagesablauf haben, Steuern, Läden, Festen und Bürgermeisterin Rosie. Tycoon, Stadt-Aufbau, isometrisch, ähnlich wie Kairosoft-Spiele.">
 <style>
 @font-face{font-family:Px;src:url(font/pixelify-600.woff2) format('woff2');font-weight:400 700;font-display:swap}
+/* ZIFFERN */ @font-face{font-family:Px;src:url(font/pixelify-5.woff2) format('woff2');font-weight:400 700;font-display:swap;unicode-range:U+0035}   /* eigene klare Ziffer 5 (in Pixelify sah sie aus wie ein S: „198S“), gleiche Breite */
 :root{--ink:#ffefc2;--bg:#0b1414;--panel:#16232a;--edge:#2c4048;--gold:#ffd27a;--red:#ff6a5a;--teal:#64aa9c;color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -22,6 +23,7 @@ button.ghost{background:transparent}
 </head>
 <body>
 <canvas id="game"></canvas>
+<span aria-hidden="true" style="position:fixed;left:-99px;top:0;font:700 10px Px;opacity:0;pointer-events:none">5</span><!-- ZIFFERN: lädt die Ziffern-Schrift sofort, damit auch Text auf der Leinwand (Video-Wasserzeichen) von Anfang an die klare 5 hat -->
 
 <style>
 #top{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:calc(env(safe-area-inset-top) + 6px) calc(env(safe-area-inset-right) + 8px) 6px calc(env(safe-area-inset-left) + 8px);background:linear-gradient(#0b1414ee,#0b141400);pointer-events:none}
@@ -96,56 +98,77 @@ button.ghost{background:transparent}
 <div id="banner"></div>
 <div id="rot"></div>
 
-<script src="js/edition.js?v=12221310"></script>
-<script src="js/slots.js?v=12221310"></script>
-<script src="js/audio.js?v=12221310"></script>
-<script src="js/i18n.js?v=12221310"></script>
-<script src="js/i18n-s.js?v=12221310"></script>
-<script src="js/i18n-n.js?v=12221310"></script>
-<script src="js/i18n-17.js?v=12221310"></script>
-<script src="js/i18n-k2.js?v=12221310"></script>
-<script src="js/i18n-neu.js?v=12221310"></script>
-<script src="js/chars.js?v=12221310"></script>
-<script src="js/chars-stub.js?v=12221310"></script>
-<script src="js/world-art.js?v=12221310"></script>
-<script src="js/art-neu.js?v=12221310"></script>
-<script src="js/art-hd-a.js?v=12221310"></script>
-<script src="js/art-k2.js?v=12221310"></script>
-<script src="js/besonder-art.js?v=12221310"></script>
-<script src="js/art-hd-b.js?v=12221310"></script>
-<script src="js/people-art.js?v=12221310"></script>
-<script src="js/people.js?v=12221310"></script>
-<script src="js/gebiet.js?v=12221310"></script>
-<script src="js/sim.js?v=12221310"></script>
-<script src="js/story.js?v=12221310"></script>
-<script src="js/story-k2.js?v=12221310"></script>
-<script src="js/demo.js?v=12221310"></script>
-<script src="js/fund.js?v=12221310"></script>
-<script src="js/viertel.js?v=12221310"></script>
-<script src="js/grafik.js?v=12221310"></script>
-<script src="js/render.js?v=12221310"></script>
-<script src="js/besonder.js?v=12221310"></script>
-<script src="js/ui.js?v=12221310"></script>
-<script src="js/ui-skin.js?v=12221310"></script>
-<script src="js/fallback-ui.js?v=12221310"></script>
-<script src="js/lern.js?v=12221310"></script>
-<script src="js/brett.js?v=12221310"></script>
-<script src="js/baumenu.js?v=12221310"></script>
-<script src="js/regie.js?v=12221310"></script>
-<script src="js/ruf.js?v=12221310"></script>
-<script src="js/hausansicht.js?v=12221310"></script>
-<script src="js/nahdetail.js?v=12221310"></script>
-<script src="js/dev.js?v=12221310"></script>
-<script src="js/aktivitaet-art.js?v=12221310"></script>
-<script src="js/aktivitaet.js?v=12221310"></script>
-<script src="js/besuch.js?v=12221310"></script>
-<script src="js/finder.js?v=12221310"></script>
-<script src="js/momente-art.js?v=12221310"></script>
-<script src="js/momente.js?v=12221310"></script>
-<script src="js/aufnahme.js?v=12221310"></script>
-<script src="js/stadtleben-art.js?v=12221310"></script>
-<script src="js/stadtleben-katalog.js?v=12221310"></script>
-<script src="js/neuigkeiten.js?v=12221310"></script>
-<script src="js/stadtleben.js?v=12221310"></script>
+<script src="js/edition.js?v=12221907"></script>
+<script src="js/slots.js?v=12221907"></script>
+<script src="js/audio.js?v=12221907"></script>
+<script src="js/i18n.js?v=12221907"></script>
+<script src="js/i18n-s.js?v=12221907"></script>
+<script src="js/i18n-n.js?v=12221907"></script>
+<script src="js/i18n-17.js?v=12221907"></script>
+<script src="js/i18n-k2.js?v=12221907"></script>
+<script src="js/i18n-neu.js?v=12221907"></script>
+<script src="js/i18n-k1.js?v=12221907"></script><!-- K1 NEU -->
+<script src="js/wohlstand.js?v=12221907"></script><!-- WOHL -->
+<script src="js/chars.js?v=12221907"></script>
+<script src="js/chars-stub.js?v=12221907"></script>
+<script src="js/chars-k3.js?v=12221907"></script>
+<script src="js/world-art.js?v=12221907"></script>
+<script src="js/art-neu.js?v=12221907"></script>
+<script src="js/art-hd-a.js?v=12221907"></script>
+<script src="js/art-k2.js?v=12221907"></script>
+<script src="js/art-moment.js?v=12221907"></script><!-- K1 NEU -->
+<script src="js/ton-moment.js?v=12221907"></script><!-- K1 NEU -->
+<script src="js/bau-moment.js?v=12221907"></script><!-- K1 NEU -->
+<script src="js/besonder-art.js?v=12221907"></script>
+<script src="js/art-hd-b.js?v=12221907"></script>
+<script src="js/art-hd-c.js?v=12221907"></script>
+<script src="js/art-dienste.js?v=12221907"></script>
+<script src="js/art-hd-d.js?v=12221907"></script>
+<script src="js/people-art.js?v=12221907"></script>
+<script src="js/people.js?v=12221907"></script>
+<script src="js/familie.js?v=12221907"></script><!-- FAM -->
+<script src="js/gebiet.js?v=12221907"></script>
+<script src="js/flaechen.js?v=12221907"></script>
+<script src="js/flaechen-art.js?v=12221907"></script>
+<script src="js/flaechen-ui.js?v=12221907"></script>
+<script src="js/reparatur-katalog.js?v=12221907"></script>
+<script src="js/sim.js?v=12221907"></script>
+<script src="js/story.js?v=12221907"></script>
+<script src="js/story-k2.js?v=12221907"></script>
+<script src="js/demo.js?v=12221907"></script>
+<script src="js/fund.js?v=12221907"></script>
+<script src="js/viertel.js?v=12221907"></script>
+<script src="js/grafik.js?v=12221907"></script>
+<script src="js/render.js?v=12221907"></script>
+<script src="js/besonder.js?v=12221907"></script>
+<script src="js/ui.js?v=12221907"></script>
+<script src="js/ui-skin.js?v=12221907"></script>
+<script src="js/fallback-ui.js?v=12221907"></script>
+<script src="js/lern.js?v=12221907"></script>
+<script src="js/brett.js?v=12221907"></script>
+<script src="js/baumenu.js?v=12221907"></script>
+<script src="js/regie.js?v=12221907"></script>
+<script src="js/ruf.js?v=12221907"></script>
+<script src="js/hausansicht.js?v=12221907"></script>
+<script src="js/nahdetail.js?v=12221907"></script>
+<script src="js/dev.js?v=12221907"></script>
+<script src="js/album.js?v=12221907"></script><!-- K1 NEU -->
+<script src="js/aktivitaet-art.js?v=12221907"></script>
+<script src="js/aktivitaet.js?v=12221907"></script>
+<script src="js/besuch.js?v=12221907"></script>
+<script src="js/finder.js?v=12221907"></script>
+<script src="js/wohlstand-ui.js?v=12221907"></script><!-- WOHL -->
+<script src="js/gruppen-katalog.js?v=12221907"></script>
+<script src="js/gruppen.js?v=12221907"></script>
+<script src="js/momente-art.js?v=12221907"></script>
+<script src="js/momente.js?v=12221907"></script>
+<script src="js/aufnahme.js?v=12221907"></script>
+<script src="js/stadtleben-art.js?v=12221907"></script>
+<script src="js/stadtleben-katalog.js?v=12221907"></script>
+<script src="js/neuigkeiten.js?v=12221907"></script>
+<script src="js/stadtleben.js?v=12221907"></script>
+<script src="js/reparatur-art.js?v=12221907"></script>
+<script src="js/reparatur.js?v=12221907"></script>
+<script src="js/bench.js?v=12221907"></script><!-- BENCH -->
 </body>
 </html>

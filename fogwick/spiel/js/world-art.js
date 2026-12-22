@@ -2925,7 +2925,7 @@ window.ART2 = {
   road, roadCode: k => ROADK[k], thumb: thumb2, lit: litSprite, scene, palette: P,
 };
 window.WART = {
-  lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P, SUN, cv, ground: ground2, groundOld: ground0, model, modelK, /* NAH */
+  lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P, SUN, cv, ground: ground2, groundOld: ground0, model, modelK, cached: (kind, v, rot) => { kind = rid(kind); rot = (rot | 0) & 3; return !!cache[kind + ':' + (v || 0) + (rot ? ':r' + rot : '')]; },   /* TEMPO: Modell schon gebaut? (ohne zu bauen) */ put: (kind, v, rot, S) => { kind = rid(kind); rot = (rot | 0) & 3; if (!BUILD[kind] || !S || !S.alb) return false; const k = kind + ':' + (v || 0) + (rot ? ':r' + rot : ''); if (!cache[k]) { S._k = [kind, v || 0, rot]; cache[k] = S; } return true; },   /* TEMPO: fertiges Modell aus dem Bau-Thread (js/hdworker.js) übernehmen */ /* NAH */
   has: k => !!BUILD[rid(k)],
   icon: { hungry: icon('hungry'), tired: icon('tired'), hurt: icon('hurt'), angry: icon('angry'), happy: icon('happy'), zz: icon('zz') },
 };

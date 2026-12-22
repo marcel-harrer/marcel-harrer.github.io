@@ -1,26 +1,26 @@
 // Fogwick – Demo-Ausgabe (Schalter window.FOGWICK_DEMO aus js/edition.js). In der Vollversion tut diese Datei fast nichts. // DEMO
-// Demo = Kapitel 1 komplett + frei weiterbauen bis 130 Einwohner (Grundkonzept 38/42).
+// Demo = Kapitel 1 komplett + frei weiterbauen bis 300 Einwohner (Entscheidung 22.12.2026; vorher 130).
 // Ablauf am Ende: Kapitel 1 → Wilma-Nacht (Laterne) → Rosies Brief im Postfach (lesbar, Cliffhanger) → Karte „Fortsetzung in der Vollversion“.
 // Haken (alle mit „// DEMO“ markiert): sim.js settle/acceptImmigrant/queueDay/reqLock, story.js readPost, brett.js Meilenstein.
 // Spielstand: gleicher Speicherschlüssel und gleiches Format. Der Brief ist derselbe wie in der Vollversion (k2start) –
 // dort startet Kapitel 2 beim Lesen ganz normal.
 (() => {
   'use strict';
-  const CAP = 130;
+  const CAP = 300;   // Demo-Deckel (Entscheidung Haupt-Chat 22.12.: 300)
   const ON = () => !!window.FOGWICK_DEMO;
   const L = (de, en) => ({ de, en });
   const tx = o => window.pName(o == null ? '' : typeof o === 'string' ? o : (o[window.LANG] || o.de));
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const TX = {
-    capRosie: [L('{name}, schau dich um: 130 Leute in Fogwick! Mehr Betten hat das Tal im Moment nicht.', '{name}, look around: 130 people in Fogwick! The valley has no more beds for now.'),
+    capRosie: [L('{name}, schau dich um: 300 Leute in Fogwick! Mehr Betten hat das Tal im Moment nicht.', '{name}, look around: 300 people in Fogwick! The valley has no more beds for now.'),
       L('Bau ruhig weiter, mach die Straßen schöner und die Leute glücklich. Wer jetzt noch an der Haltestelle wartet, fährt mit dem nächsten Bus weiter.', 'Keep building, make the streets prettier and the people happy. Anyone still waiting at the stop will ride on with the next bus.')],
-    capToast: L('Demo: Fogwick ist bei 130 Einwohnern voll – in der Vollversion wächst die Stadt weiter.', 'Demo: Fogwick is full at 130 residents – in the full game the town keeps growing.'),
+    capToast: L('Demo: Fogwick ist bei 300 Einwohnern voll – in der Vollversion wächst die Stadt weiter.', 'Demo: Fogwick is full at 300 residents – in the full game the town keeps growing.'),
     lock: L('In der Vollversion', 'In the full game'),
     weiter: L('Wie geht es weiter?', 'What happens next?'),
     endH: L('Fortsetzung in der Vollversion', 'Continued in the full game'),
     endSub: L('Ende der Demo', 'End of the demo'),
     endP: L('Danke fürs Spielen, {name}! Was Rosie verschweigt und was in der Sternwarte leuchtet, erzählt die Vollversion.', 'Thank you for playing, {name}! What Rosie keeps to herself and what glows in the observatory is told in the full game.'),
-    endP2: L('Du kannst hier frei weiterbauen, bis 130 Einwohner. Dein Spielstand zieht in die Vollversion mit.', 'You can keep building freely here, up to 130 residents. Your save carries over to the full game.'),
+    endP2: L('Du kannst hier frei weiterbauen, bis 300 Einwohner. Dein Spielstand zieht in die Vollversion mit.', 'You can keep building freely here, up to 300 residents. Your save carries over to the full game.'),
     wish: L('Auf die Wunschliste', 'Add to wishlist'),
     wishSoon: L('Wunschliste – die Steam-Seite folgt bald', 'Wishlist – the Steam page is coming soon'),
     bauen: L('Weiterbauen', 'Keep building'),
@@ -31,11 +31,11 @@
   const busy = () => { try { return !!(window.STORY && STORY.showing) || !!(window.ui && ui.open) || !!(window.REGIE && REGIE.busy) || !!(G.ghost || G.tool) || !!document.getElementById('sfb-panel') || !!(G.S.flags && G.S.flags.arrival); } catch (e) { return true; } };
   let toastT = 0;
   const capToast = () => { if (performance.now() - toastT < 8000) return; toastT = performance.now(); window.ui && ui.toast && ui.toast(tx(TX.capToast)); };
-  const ch1Done = s => { const st = s.story || {}, Q = (window.STORY && STORY.quests) || []; return !s.flags.free && ((st.done || {}).markt || (Q.length && st.i >= Q.length)); };
+  const ch1Done = s => { const st = s.story || {}, Q = (window.STORY && STORY.quests) || []; return !s.flags.free && ((st.done || {}).markt || (Q.length && st.i >= Q.length)) && !!s.flags.kapEnd; };   // K1 NEU (A19): erst nach der Kapitel-Karte
 
   // Rosies Kapitel-2-Brief (Text aus js/i18n-k2.js; in der Demo-Ausgabe steht dort nur dieser Brief)
   function postBrief() { const s = S(), F = s.flags, B = window.K2TXT && K2TXT.brief; if (!B || F.k2brief) return;
-    const ok = ch1Done(s) ? F.wm === 4 : (F.free && s.stage >= 1); if (!ok || busy() || (window.ui && ui.open === 'kend')) return;
+    const ok = ch1Done(s) ? (F.wm === 4 || F.mtNetz) && s.day > (F.kapEndDay == null ? -1 : F.kapEndDay) && s.time > 0.27 : (F.free && s.stage >= 1);   // K1 NEU: am Morgen nach der Karte (auch über das Sicherheitsnetz) if (!ok || busy() || (window.ui && ui.open === 'kend')) return;
     F.k2brief = 1; F.demoBrief = 1; window.SND && SND.play('brief');
     const w = window.STORY ? STORY.mains.find(m => m.key === 'rosi') : null, p = (window.PEOPLE && G.people || []).find(x => x.key === 'rosi');
     G.post.add({ kind: 'story', k2start: 1, who: p ? PEOPLE.name(p) : w ? w.first + ' ' + w.last : 'Rosie Crane', key: 'rosi', title: tx(B.subj), lines: B.lines.map(l => tx(l)), mood: 'nett' });
@@ -58,7 +58,7 @@
     STORY.say({ who: it.who || 'Rosie Crane', portraitLook: p && window.PEOPLE ? PEOPLE.lookNow(p) : null, lines: it.lines, mood: 'nett', choices: [{ id: 'demo', label: tx(TX.weiter), run: () => setTimeout(endCard, 300) }] });
     if (s) s.flags.demoRead = 1; return true; }
 
-  // Einwohner-Deckel: niemand zieht mehr ein, wenn es über 130 ginge; neue Zuzügler kommen ab 130 nicht mehr
+  // Einwohner-Deckel: niemand zieht mehr ein, wenn es über CAP ginge; neue Zuzügler kommen ab CAP nicht mehr
   function room(n) { const s = S(); if (!ON() || !s) return true; if (s.people.length + (n || 1) <= CAP) return true; capToast(); return false; }
   const capped = () => { const s = S(); return ON() && !!s && s.people.length >= CAP; };
   const lock = tp => { if (!ON() || !window.G) return ''; const d = G.BDEF[tp], n = d && d.need; return n && n.pop > CAP ? 's_req_demo' : ''; };

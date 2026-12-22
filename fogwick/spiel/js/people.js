@@ -154,7 +154,7 @@ function create(rec, others) {
   p.schicht = p.schicht || (rec.key ? 'A' : p.role === 'schueler' ? 'C' : 'M');   // A Kern · B hochgestuft · M Mittelschicht · C Haushalt
   p.rel = p.rel || {}; p.mem = []; p.knows = {}; p.visits = {};
   p.needs = { schlaf: 20, hunger: 40, kontakt: 30 + R() * 30, spass: 30 + R() * 30, ruhe: 10, drang: 20 + R() * 50 };
-  p.mood = -1.5 + gauss(); p.base = p.mood; p.form = 0; p.stress = 5 + R() * 10; p.why = []; p.geld = rec.geld != null ? rec.geld : 20 + R() * 60 * (p.inc + 1); p.fav = 0; p.glow = 0;
+  p.mood = -1.5 + gauss(); p.base = p.mood; p.form = 0; p.stress = 5 + R() * 10; p.why = []; p.geld = window.WOHL ? (rec.geld != null ? Math.round(WOHL.neu(rec.geld)) : WOHL.startGeld(p, R)) : rec.geld != null ? rec.geld : 20 + R() * 60 * (p.inc + 1); p.fav = 0;   /* WOHL: echte G */ p.glow = 0;
   p.vorrat = 1 + ((R() * 6) | 0); p.home = p.home || 0; p.job = p.job || 0; p.loc = 0; p.st = 'in'; p.x = 0; p.y = 0; p.cool = 0; p.skip = -1; p.late = 0; p.markeAn = true;
   p.act = { type: 'zuhause', bid: p.home, until: 0 };
   return init(p);
@@ -180,7 +180,7 @@ function fixFamily(list) {
 }
 function fixFamilies(S) {
   if (!S) return 0; const G = {}, add = (k, p) => (G[k] = G[k] || []).push(p);
-  for (const p of S.people || []) if (p) add((p.hh ? 'h' + p.hh : 'w' + p.home + '_' + (p.unit || 0)) + '|' + p.last, p);
+  for (const p of S.people || []) if (p && !p.fam) add(   /* FAM: wer p.fam hat, gehört dem Familien-Modul (Alter passt zu fam.bd) */(p.hh ? 'h' + p.hh : 'w' + p.home + '_' + (p.unit || 0)) + '|' + p.last, p);
   for (const q of S.queue || []) for (const m of q.members || []) if (m) add('q' + (q.hh || q.id) + '|' + m.last, m);
   let n = 0; for (const k in G) n += fixFamily(G[k]); return n;
 }
@@ -189,9 +189,9 @@ const famDone = new WeakSet();
 function repair(p) {
   if (!p || p.main || p.key) return p;
   { const S = SIM.S; if (S && S.people && !famDone.has(S)) { famDone.add(S); fixFamilies(S); } }   // einmal pro geladenem/neuem Spielstand
-  if (archBad(p.arch, p.age || 30)) { p.arch = archFor(p.age || 30, ((p.seed >>> 0) % 997) / 997); if (p.look) fitHair(p.look, p.age, p.sex || p.look.sex); p._lk = null; }
+  if (archBad(p.arch, p.age != null ? p.age : 30)) { p.arch = archFor(p.age != null ? p.age : 30,   /* FAM: Babys (Alter 0) bleiben Babys */ ((p.seed >>> 0) % 997) / 997); if (p.look) fitHair(p.look, p.age, p.sex || p.look.sex); p._lk = null; }
   if (p._fam) { delete p._fam; if (p.look) fitHair(p.look, p.age, p.sex || p.look.sex); p._lk = null; }
-  const r = roleFor(p.age || 30); if (p.role !== r) p.role = r;
+  const r = roleFor(p.age != null ? p.age : 30); if (p.role !== r) p.role = r;   // FAM
   if (p.role === 'schueler') { if (p.job) { const b = SIM.bOf && SIM.bOf(p.job); if (b && b.staff > 0) b.staff--; p.job = 0; SIM.pDirty && SIM.pDirty(); /* TEMPO: Personal-Index */ } p.auto = null; p.pacht = 0; }
   const L = p.look; if (L && L.hair && L.hair.style) { const sx = p.sex || L.sex; if (sx === 'm' && !HAIR_M.includes(L.hair.style) && HAIR_F.includes(L.hair.style)) { L.hair.style = pick(HAIR_M); fitHair(L, p.age, 'm'); if (!HAIR_M.includes(L.hair.style)) { const ok = HAIR_M.filter(h => hairOk(h, p.age, 'm')); L.hair.style = ok.length ? pick(ok) : 'kurz'; } } if (sx === 'f' && !HAIR_F.includes(L.hair.style) && /glatze|halbglatze|igel/.test(L.hair.style)) { L.hair.style = pick(HAIR_F); fitHair(L, p.age, 'f'); } if (L.sex && p.sex && L.sex !== p.sex) L.sex = p.sex; p._lk = null; }
   return p;
@@ -267,11 +267,11 @@ const VARIANTEN = {
     { id: 'trost', wann: p => p.form <= -1 || kann(p, 'trinken'), w: 0.55 },
     { id: 'einladen', wann: p => p.form >= 1 && friendsOf(p) > 0, w: 0.5 },
     { id: 'helfen', wann: p => p.form >= 0.6 && (p.mod.help || p.stats.herz >= 7), w: 0.35 },
-    { id: 'goennen', wann: p => p.form >= 1.3 && p.geld > 60, w: 0.35 },
+    { id: 'goennen', wann: p => p.form >= 1.3 && (window.WOHL ? WOHL.altG(p) : p.geld) > 60, w: 0.35 },   // WOHL
   ],
   essen: [
-    { id: 'trostessen', wann: p => p.form <= -1 && p.geld > 5, w: 0.6 },
-    { id: 'trinkgeld', wann: p => p.form >= 1.2 && p.geld > 40, w: 0.5 },
+    { id: 'trostessen', wann: p => p.form <= -1 && (window.WOHL ? WOHL.altG(p) : p.geld) > 5, w: 0.6 },   // WOHL
+    { id: 'trinkgeld', wann: p => p.form >= 1.2 && (window.WOHL ? WOHL.altG(p) : p.geld) > 40, w: 0.5 },   // WOHL
   ],
   gespraech: [
     { id: 'kurz', wann: p => p.form <= -1.2 || kann(p, 'kurz'), w: 0.6 },
@@ -291,15 +291,15 @@ const open = b => SIM.isOpen(b);
 function distTo(p, b) { const d = SIM.doorOf(b), q = posTile(p); return Math.abs(d[0] - q[0]) + Math.abs(d[1] - q[1]); }
 function posTile(p) { if (p.st === 'in' && p.loc) { const b = SIM.bOf(p.loc); if (b) return SIM.doorOf(b); } return [(p.x / T) | 0, ((p.y - 3) / T) | 0]; }
 const homeOf = p => SIM.bOf(p.home);
-function placesOf(types) { const out = []; for (const b of B()) if (types.includes(b.t) && !b.closed) out.push(b); if (types.includes('see')) { const s = SIM.seeSpot(); if (s) out.push(s); } return out; }
-const here = b => b.see ? S().people.filter(p => p.st === 'out' && p.act.see) : (b.inside || []).map(byId).filter(Boolean);
+function placesOf(types) { const out = []; for (const b of B()) if (types.includes(b.t) && !b.closed) out.push(b); if (types.includes('see')) { const s = SIM.seeSpot(); if (s) out.push(s); } if (types.includes('park') && SIM.flSpot && window.FLAECHE) for (const id of FLAECHE.liste('park')) { if (FLAECHE.get(id).n < 4) continue; const s = SIM.flSpot(id); if (s) out.push(s); } return out; }   // FLAECHE: Park-Flächen als Ort (Stelle im Park)
+const here = b => b.fl ? S().people.filter(p => p.st === 'out' && p.act.fl === b.fl) : b.see ? S().people.filter(p => p.st === 'out' && p.act.see && !p.act.fl) : (b.inside || []).map(byId).filter(Boolean);
 
 // ---------- Bewegung / Tätigkeit ----------
 function leave(p) { if (p.loc) { const b = SIM.bOf(p.loc); if (b) { const i = b.inside.indexOf(p.id); if (i >= 0) b.inside.splice(i, 1); const d = SIM.doorOf(b); if (p.st === 'in') { p.x = d[0] * T + 8; p.y = d[1] * T + 11; } } p.loc = 0; } }
 function go(p, target, act) {
   if (!target) return start(p, act);
   const dest = target.see ? [target.x, target.y] : SIM.doorOf(target);
-  act.bid = target.see ? 0 : target.id; if (target.see) act.see = 1;
+  act.bid = target.see ? 0 : target.id; if (target.see) act.see = 1; if (target.fl) act.fl = target.fl;   // FLAECHE: Stelle in einer Fläche (Park)
   if (!target.see && p.loc === target.id && p.st !== 'walk') return start(p, act);
   const from = posTile(p); leave(p);
   if (!p.x && !p.y) { p.x = from[0] * T + 8; p.y = from[1] * T + 11; }
@@ -365,6 +365,7 @@ function choose(p) {
   const n = p.needs, s = p.stats, h = hour(), home = homeOf(p);
   if (!home) { p.act = { type: 'warten', until: now() + 6 }; return; }
   if (p.verletzt > 0) return go(p, home, { type: 'zuhause', sub: 'krank', dur: 12 });
+  if (p.age < 6 && !p.main && !p.key) return go(p, home, { type: 'zuhause', dur: 16 });   // FAM: Kleinkinder bleiben zu Hause bei der Familie (keine Schule, kein Stadtbummel)
   if (shouldWork(p)) return p.role === 'schueler' ? (sc => sc ? go(p, sc, { type: 'schule', until: 1e9 }) : go(p, SIM.busStop(), { type: 'schule', until: 1e9, aussen: 1 }))(SIM.schoolFor(p)) : go(p, SIM.bOf(p.job), { type: 'arbeit', until: 1e9 });
   const inSleep = inWin(h, p.bed, p.wake), opt = [];
   opt.push(['schlaf', inSleep ? n.schlaf * 1.6 + 25 : n.schlaf > 85 ? n.schlaf : 0]);
@@ -431,7 +432,7 @@ function talk(a, b, where) {
   let chem = shared.length * 0.8 + (a.group && a.group === b.group ? 1.5 : 0) + rel / 30 - Math.abs(a.stats.ordnung - b.stats.ordnung) * 0.22 + (a.stats.herz + b.stats.herz) / 10 - 1.4
     + (a.mood + b.mood) * 0.12 - Math.max(0, Math.abs(a.age - b.age) - 25) * 0.03 + vm(va) + vm(vb) + (R() + R() - 1) * 3.2;
   const adult = x => x.age >= 18, teen = x => x.age >= 15 && x.age < 20;
-  const romance = a.single && b.single && a.last !== b.last && Math.abs(a.age - b.age) <= 9 && ((adult(a) && adult(b)) || (teen(a) && teen(b))) && chem * a.mod.romance * b.mod.romance > 4 && rel > 30 && (a.crush === b.id || (!a.crush && !b.crush && R() < 0.4));
+  const romance = (a.fam && b.fam && window.FAM ? !a.fam.pa && !b.fam.pa && !FAM.related(a, b) : a.single && b.single && a.last !== b.last) &&   /* FAM: Vergebene und Verwandte verlieben sich nicht */ Math.abs(a.age - b.age) <= 9 && ((adult(a) && adult(b)) || (teen(a) && teen(b))) && chem * a.mod.romance * b.mod.romance > 4 && rel > 30 && (a.crush === b.id || (!a.crush && !b.crush && R() < 0.4));
   let emo = romance ? 'verknallt' : EMO.find(e => chem >= e[0])[1]; if (emo === 'herz' && rel < 55 && a.last !== b.last) emo = 'lachen';   // Herz nur bei echter Zuneigung (beste Freunde, Familie)
   const k = Math.min(a.id, b.id) + '+' + Math.max(a.id, b.id), pd = SIM.pairDay, rep = pd[k] || 0; pd[k] = rep + 1;
   const d = Math.round(chem * 1.5 * (chem * rel > 0 ? 1 - Math.abs(rel) / 105 : 1) / (1 + rep));
@@ -499,8 +500,9 @@ function newDay(p, d) {
   if (v === 'puenktlich') p.late = 0;
   // Geld: Lohn nur für gearbeitete Tage, Leben kostet jeden Tag → Fehltage führen in die Geldnot (Beispielkette)
   const works = p.job && p.skip !== d && SIM.workDay(p);
-  p.geld += (p.role === 'rentner' ? 9 : works ? 7 + p.inc * 3 : p.role === 'schueler' ? 6 : p.job ? 2 : 5) - 5 - SIM.rentOf(p) * (1 + (S().tax.grund - 10) / 40);
-  if (p.geld < 0 && p.role !== 'schueler') { hit(p, 6, 'geldnot'); p.geld = Math.max(p.geld, -60); }
+  if (window.WOHL) p._works = !!works;   // WOHL: Buchung macht sim.personDay → WOHL.tag
+  else p.geld += (p.role === 'rentner' ? 9 : works ? 7 + p.inc * 3 : p.role === 'schueler' ? 6 : p.job ? 2 : 5) - 5 - SIM.rentOf(p) * (1 + (S().tax.grund - 10) / 40);
+  if (p.geld < 0 && p.role !== 'schueler') { hit(p, 6, 'geldnot'); p.geld = Math.max(p.geld, window.WOHL ? WOHL.BODEN : -60); }
   if (p.role === 'erwachsen' && !p.job && !p.jobT) hit(p, 2.5, 'arbeitslos');
   relief(p, 4 + Math.min(4, friendsOf(p)) * 0.6 + (p.needs.schlaf < 30 ? 2 : 0));
   p.why = p.why.filter(w => w.d >= d - 4);

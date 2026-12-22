@@ -271,14 +271,14 @@
     }
   }
   function weight(d) {   // Ruf, Folgen und Grundgewicht (0..1)
-    let w = d.w || 0.6; const rw = window.RUF && RUF.werte; if (rw && d.ruf) for (const k in d.ruf) if (rw[k] > 0) w *= 1 + d.ruf[k] * Math.min(1, rw[k] / 50);
+    let w = d.w || 0.6; const rw = window.RUF && RUF.werte, RK = { gemuetlich: 'cozy', lebendig: 'live', fleissig: 'busy', schick: 'chic', sicher: 'safe', geheimnisvoll: 'myst' }; if (rw && d.ruf) for (const k in d.ruf) { const v = rw[RK[k] || k]; if (v > 0) w *= 1 + d.ruf[k] * Math.min(1, v / 50); }   // POLISH: deutsche Katalog-Schlüssel → RUF-Kürzel
     const f = SL().fol; if (d.nr === 63 && f.musik != null) w *= f.musik; return clamp(w, 0.05, 1);
   }
   // Nachfolge-Szenen (z. B. Versöhnung am nächsten Tag)
   function pendTick() { const sl = SL(); for (let i = sl.pend.length - 1; i >= 0; i--) { const pd = sl.pend[i]; if (dayF() < pd.at) continue; if (dayF() > pd.at + 2) { sl.pend.splice(i, 1); continue; } const def = byNr(pd.nr); if (!def) { sl.pend.splice(i, 1); continue; } const B = tryCast(def, pd, 'any', true); if (B) { sl.pend.splice(i, 1); start(def, B, 'pend'); } } }
   function onEvent(e) {
     if (!e || !e.type) return;
-    if (e.type === 'built' && e.b) { try { const d = SIM.DB(e.b), x0 = (e.b.x - 1) * T, y0 = (e.b.y - 1) * T, x1 = (e.b.x + d.w + 1) * T, y1 = (e.b.y + d.h + 1) * T; for (const I of RUN) if (!I.done && I.anchor[0] > x0 && I.anchor[0] < x1 && I.anchor[1] > y0 && I.anchor[1] < y1) { I.endWhy = 'gebaut'; finish(I); } } catch (er) { /* egal */ } }   // gebaut mitten hinein: die Szene endet freundlich for (const d of KAT()) if (d.ev && d.ev.includes(e.type)) { if (evQ.some(x => x.nr === d.nr)) continue; let ok = true; try { ok = !d.evOk || d.evOk(e, HAPI); } catch (er) { ok = false; } if (ok) evQ.push({ nr: d.nr, seed: e, t0: performance.now() }); }
+    if (e.type === 'built' && e.b) { try { const d = SIM.DB(e.b), x0 = (e.b.x - 1) * T, y0 = (e.b.y - 1) * T, x1 = (e.b.x + d.w + 1) * T, y1 = (e.b.y + d.h + 1) * T; for (const I of RUN) if (!I.done && I.anchor[0] > x0 && I.anchor[0] < x1 && I.anchor[1] > y0 && I.anchor[1] < y1) { I.endWhy = 'gebaut'; finish(I); } } catch (er) { /* egal */ } }   /* gebaut mitten hinein: die Szene endet freundlich · R25: Schleife stand vorher im Kommentar */ for (const d of KAT()) if (d.ev && d.ev.includes(e.type)) { if (evQ.some(x => x.nr === d.nr)) continue; let ok = true; try { ok = !d.evOk || d.evOk(e, HAPI); } catch (er) { ok = false; } if (ok) evQ.push({ nr: d.nr, seed: e, t0: performance.now() }); }
   }
   function weatherWatch() {
     const r = (S().rainT || 0) > 0; if (lastRain === null) lastRain = r; if (r && !lastRain) onEvent({ type: 'rainStart' }); lastRain = r;

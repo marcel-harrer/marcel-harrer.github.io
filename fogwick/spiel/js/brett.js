@@ -3,7 +3,7 @@
 (() => {
 'use strict';
 const L = (de, en) => ({ de, en }), tx = o => window.pName((o && (o[window.LANG] || o.de)) || '');
-const G = () => window.G, S = () => G().S, stat = k => S().stat[k] || 0, cnt = ts => S().b.filter(b => ts.includes(b.t) && !b.closed).length;
+const G = () => window.G, S = () => G().S, stat = k => S().stat[k] || 0, cnt = ts => S().b.filter(b => ts.includes(b.t) && !b.closed).length + (window.SIM && SIM.flCount ? SIM.flCount(ts) : 0);   // FLAECHE
 const SHOPS = ['kiosk', 'gemischt', 'baeckerei', 'metzgerei', 'supermarkt', 'baumarkt', 'moebelhaus', 'videothek', 'imbiss', 'cafe', 'wirtshaus', 'eisdiele'];
 // Arten: pick(stadt) → Parameter oder null (passt gerade nicht) · prog(a) → [jetzt, ziel] · Texte
 const TYPES = {
@@ -23,8 +23,8 @@ const TYPES = {
     t: L('Erstes Gebiet erweitern', 'Expand your first area'), g: L('Hinter dem Nebel liegt mehr Land. Erweitere das Gebiet zum ersten Mal.', 'There is more land beyond the fog. Expand the area for the first time.') },
   konzert: { kind: 'ereignis', pick: c => c.pop >= 15 && !cnt(['park']) ? null : c.pop >= 15 ? { n: 1, base: stat('fest') } : null, prog: a => [stat('fest') - a.base, 1],
     t: L('Rockkonzert im Park', 'Rock concert in the park'), g: L('Eine Band aus der Stadt will im Park spielen! Richte im Rathaus ein Fest aus.', 'A band from the city wants to play in the park! Hold a festival at the town hall.') },
-  gewitter: { kind: 'ereignis', pick: () => ({ n: 3, base: stat('built_lamp') }), prog: a => [stat('built_lamp') - a.base, a.n],
-    t: L('Gewitter: Stromausfall', 'Storm: power cut'), g: L('Ein Gewitter hat die Straßenlampen zerstört. Stelle {n} neue Laternen auf.', 'A storm has knocked out the street lamps. Put up {n} new lamps.') },
+  gewitter: { kind: 'ereignis', pick: () => gewitterPick(), prog: a => a.ids ? [a.ids.filter(id => { const b = S().b.find(x => x.id === id); return !b || !b.dark; }).length, a.ids.length] : [stat('built_lamp') - a.base, a.n],   // K1 NEU (E1): echte dunkle Laternen richten; alter Auftrag ohne ids zählt nach alter Regel
+    t: KB('gewitterT', L('Gewitter: Laternen dunkel', 'Storm: lamps gone dark')), g: a => a.ids ? KB('gewitterG', L('Das Gewitter hat {n} Laternen erwischt. Tippe die dunklen Laternen an und lass sie richten.', 'The storm caught {n} street lamps. Tap the dark lamps and have them fixed.')) : L('Ein Gewitter hat die Straßenlampen zerstört. Stelle {n} neue Laternen auf.', 'A storm has knocked out the street lamps. Put up {n} new lamps.') },
   einbruch: { kind: 'ereignis', pick: c => c.pop >= 20 && polLv() < polMax() ? { n: 1, lv: polLv() } : null, prog: a => [polLv() > a.lv ? 1 : 0, 1],
     t: L('Einbruchserie', 'A string of burglaries'), g: a => a.lv ? L('Nachts wird eingebrochen! Baue die Polizei auf Stufe {s} aus.', 'Burglaries at night! Upgrade the police to level {s}.') : L('Nachts wird eingebrochen! Baue eine erste Polizeiwache.', 'Burglaries at night! Build a first police station.') },
   // Polizei schon ganz ausgebaut → statt „ausbauen“ mehr Licht an dunklen Ecken
@@ -33,6 +33,13 @@ const TYPES = {
   zirkus: { kind: 'ereignis', pick: c => c.pop >= 25 ? { n: 3, d0: S().day } : null, prog: a => { if (S().herz < 55) a.d0 = S().day; return [Math.min(a.n, S().day - a.d0), a.n]; },
     t: L('Der Zirkus kommt', 'The circus is coming'), g: L('Der Zirkus kommt nur in fröhliche Orte: Halte das Herz des Tals 3 Tage über 55 %.', 'The circus only visits happy towns: keep the Heart of the Valley above 55 % for 3 days.') },
 };
+// K1 NEU (Paket E): Gewitter nur am Morgen nach einer Regen-Nacht und nur bei mindestens 3 Laternen; nie Wilmas Laterne (≤ 4 Felder zur Haltestelle)
+function KB(k, d) { const K = window.K1NEU && K1NEU.brett; return (K && K[k]) || d; }
+function gewitterPick() { const s = S(), B = st(), h = s.time * 24; if (h < 6 || h > 11 || B.regenNacht !== s.day - 1) return null; const bs = s.b.find(b => b.t === 'bushalt');
+  const lamps = s.b.filter(b => b.t === 'lamp' && !b.closed && !b.dark && !(bs && Math.abs(b.x - bs.x) + Math.abs(b.y - bs.y) <= 4)); if (lamps.length < 3) return null;
+  const pick = lamps.sort(() => Math.random() - 0.5).slice(0, 3); for (const b of pick) { b.dark = s.day; try { window.VIEW && VIEW.changed('b', b); } catch (e) { /* egal */ } } return { n: pick.length, ids: pick.map(b => b.id) }; }
+function gewitterSlow() { const s = S(), B = st(), h = s.time * 24; if (s.rainT > 0 && (h >= 20 || h < 6)) B.regenNacht = h < 12 ? s.day - 1 : s.day;   // Regen in der Nacht merken
+  for (const a of B.open.slice()) if (a.type === 'gewitter' && a.ids && !a.rep && s.day - a.born >= 3)   /* REP-Aufträge (Reparatur-Dienst) regelt reparatur.js */ { for (const id of a.ids) { const b = s.b.find(x => x.id === id); if (b && b.dark) { b.dark = 0; try { window.VIEW && VIEW.changed('b', b); } catch (e) { /* egal */ } } } B.open = B.open.filter(x => x !== a); window.ui && ui.toast && ui.toast(tx(KB('nachbarn', L('Die Nachbarn haben die letzte Laterne selbst gerichtet.', 'The neighbours fixed the last lamp themselves.')))); setTimeout(() => fill(), 900); } }   // E4: nach 3 Tagen richten die Nachbarn den Rest – keine Dauer-Strafe
 const polLv = () => Math.max(0, ...S().b.filter(b => b.t === 'polizei' && !b.closed).map(b => b.lv || 1)), polMax = () => { const d = G().BDEF.polizei; return d && d.lvs ? d.lvs.length : 1; };
 const st = () => S().brett || (S().brett = { open: [], done: 0, seq: 1, on: 0 });
 const city = () => ({ pop: S().people.length, wishes: (S().wishes || []).length > 0 || stat('wishes') > 0 });
@@ -41,7 +48,7 @@ function fill(prefer) { const B = st(), have = new Set(B.open.map(a => a.type));
   const pool = Object.keys(TYPES).filter(k => !have.has(k) && k !== (B.last || '')).sort(() => Math.random() - 0.5); for (const ty of pool) { if (B.open.length >= 3) break; const a = make(ty); if (a) { B.open.push(a); have.add(ty); } } }
 const reward = a => { const p = S().people.length; return { g: Math.round((150 + p * 8) / 10) * 10, an: TYPES[a.type].kind === 'meilenstein' ? 8 : 4, h: TYPES[a.type].kind === 'ereignis' ? 3 : 1 }; };
 const view = a => { const T = TYPES[a.type], pr = T.prog(a), r = reward(a), rep = s => { const r = tx(s).split('{n}').join(a.n); return r.charAt(0).toUpperCase() + r.slice(1); }; return { id: a.id, type: a.type, kind: T.kind, title: rep(T.t), goal: rep(typeof T.g === 'function' ? T.g(a) : T.g).split('{s}').join((a.lv || 0) + 1), cur: Math.max(0, Math.min(pr[0], pr[1])), max: pr[1], gold: r.g, an: r.an, herz: r.h }; };
-function check() { const g = G(); if (!g || !g.S) return; const B = st(); if (!B.on) { if (S().flags.free && S().day >= 1) { B.on = 1; fill(['wunsch', 'laeden', 'baeume']); } else return; }
+function check() { const g = G(); if (!g || !g.S) return; const B = st(); try { gewitterSlow(); } catch (e) { /* egal */ } if (!B.on) { if (S().flags.free && S().day >= 1) { B.on = 1; fill(['wunsch', 'laeden', 'baeume']); } else return; }
   for (const a of B.open.slice()) { if (a.type === 'einbruch' && a.lv >= polMax()) { const i = B.open.indexOf(a), n = make('streife'); if (n) B.open[i] = n; else B.open.splice(i, 1); continue; }   // alter Spielstand: Polizei war schon voll ausgebaut
     if (!TYPES[a.type]) { B.open.splice(B.open.indexOf(a), 1); continue; } const v = view(a); if (v.cur < v.max) continue; B.open = B.open.filter(x => x !== a); B.done++; B.last = a.type; S().gold += v.gold; const Ld = S().ledger; Ld.today.s_l_foerder = (Ld.today.s_l_foerder || 0) + v.gold; Ld.month.s_l_foerder = (Ld.month.s_l_foerder || 0) + v.gold; g.debug.fame(v.an, 'brett'); g.addHerz && g.addHerz(v.herz);
     window.ui && ui.toast && ui.toast(window.pName(tx(L('Auftrag erledigt: {t} · +{g}\u00a0G – danke, {name}!', 'Task done: {t} · +{g}\u00a0G – thank you, {name}!')).split('{t}').join(v.title).split('{g}').join(v.gold))); window.SND && SND.play('aufgabe'); setTimeout(() => fill(), 900); }

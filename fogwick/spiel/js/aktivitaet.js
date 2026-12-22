@@ -93,14 +93,14 @@ const isWater = wOk;
 function nearest(p, t) { const q = PE.posTile(p); let best = null, bd = 30; for (const b of S().b) { if (b.t !== t || b.closed || !SIM.isOpen(b)) continue; const d = SIM.doorOf(b), dd = Math.abs(d[0] - q[0]) + Math.abs(d[1] - q[1]); if (dd < bd) { bd = dd; best = b; } } return best; }
 function placeFor(p, kind) {
   if (kind === 'heim' || kind === 'strasse') { const h = homeOf(p); return h ? { target: h, aussen: 1 } : null; }
-  if (kind === 'park') { const b = nearest(p, 'park'); return b ? { target: b } : null; }
+  if (kind === 'park') { const b = nearest(p, 'park'); if (b) return { target: b }; const q = PE.posTile(p), s = SIM.flSpotNear && SIM.flSpotNear('park', q[0], q[1]); return s ? { target: s } : null; }   // FLAECHE: Park-Fläche
   if (kind === 'spiel') { const b = nearest(p, 'spielplatz'); return b ? { target: b } : null; }
   const L = lakeData(); if (!L) return null;
   if (kind === 'see') return { target: L.sp };
   if ((kind === 'wasser' || kind === 'eis') && L.water.length >= 8) return { target: L.sp };
   return null;
 }
-function kindOfAct(L) { if (L.see) return 'see'; const b = L.bid ? SIM.bOf(L.bid) : null; if (!b) return null; return b.t === 'park' || b.t === 'friedhof' ? 'park' : b.t === 'spielplatz' ? 'spiel' : null; }
+function kindOfAct(L) { if (L.fl) return 'park'; if (L.see) return 'see';   /* FLAECHE */ const b = L.bid ? SIM.bOf(L.bid) : null; if (!b) return null; return b.t === 'park' || b.t === 'friedhof' ? 'park' : b.t === 'spielplatz' ? 'spiel' : null; }
 
 // ---------- Wahl ----------
 function weight(p, id, kinds) {
@@ -244,7 +244,7 @@ function post() {
   const P = S().people, t = now(), rn = raining();
   for (const p of P) {
     if (SEEN.get(p) !== p.act) { SEEN.set(p, p.act); const k = AK.get(p); if (k && k.act !== p.act && !(p.act.type === 'weg' && p.act.then === k.act)) end(p, k);
-      if (!AK.has(p)) { if (p.act && p.act.akt && AKT[p.act.akt] && p.st === 'out') { AK.set(p, { id: p.act.akt, act: p.act, kind: p.act.see ? 'see' : p.act.aussen ? 'heim' : 'park', role: 'a', init: false }); ACTIVE.add(p); }   // nach dem Laden
+      if (!AK.has(p)) { if (p.act && p.act.akt && AKT[p.act.akt] && p.st === 'out') { AK.set(p, { id: p.act.akt, act: p.act, kind: p.act.fl ? 'park' : p.act.see ? 'see' : p.act.aussen ? 'heim' : 'park', role: 'a', init: false }); ACTIVE.add(p); }   // nach dem Laden
         else try { consider(p); } catch (e) { /* nie das Spiel stören */ } } }
     const k = AK.get(p); if (!k || !k.init || p.act !== k.act || p.st !== 'out') continue;
     if (k.wet && p.talkT > 0) { const o = SIM.personById(p.talkW); p.talkT = 0; p.talkW = 0; if (o && o.talkW === p.id) { o.talkT = 0; o.talkW = 0; } }   // im Boot/Wasser wird nicht geplaudert

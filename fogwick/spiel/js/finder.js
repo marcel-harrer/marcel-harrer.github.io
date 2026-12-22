@@ -15,11 +15,11 @@
     de: { open: 'Gebäude suchen', ph: 'Suchen … z. B. Arzt, Essen, Disco', close: 'Schließen', all: 'Alle', wohnen: 'Wohnen', laeden: 'Läden', essen: 'Essen', dienste: 'Dienste', freizeit: 'Freizeit', betriebe: 'Betriebe',
       sum: '{n} Gebäude', sum1: '1 Gebäude', sumL: '{n} Läden', sumL1: '1 Laden', avg: 'Ø {g} G/Tag', sE: 'Einnahmen', sN: 'Name', sD: 'Nähe', lv: 'Stufe {n}', res: '{n}/{c} Bewohner', staff: '{n}/{c} Angestellte',
       none: 'Nichts gefunden. Versuch es z. B. mit „Laden“, „Essen“ oder „Haus“.', empty: 'Hier steht noch nichts davon.', leer: 'Leerlauf: kein Betreiber', zu: 'Geschlossen', noStaff: 'Leerlauf: kein Personal', noRes: 'Leer: niemand wohnt hier',
-      dienst: 'Dienst', perDay: '{g} G/Tag', openB: 'Öffnen', tip: 'Tippen: hinfahren · nochmal tippen: öffnen', unter: 'Unterhalt', tGeb: 'Gebäude', tBew: 'Bewohner', phP: 'Name suchen …', pAll: 'Alle', arm: 'arm', normal: 'normal', wohlhabend: 'wohlhabend', reich: 'reich', kind: 'Kind', sS: 'Erspartes', sA: 'Alter', pSum: '{n} Bewohner', pSum1: '1 Bewohner', pAvg: 'Ø Erspartes {g} G', pGr: 'Wohlstand der Erwachsenen nach Erspartem: arm unter {a} G · normal ab {a} G · wohlhabend ab {b} G · reich ab {c} G', alt: '{n} J.', wohnt: 'wohnt: {h}', ohneW: 'ohne Wohnung', mehr: 'Weitere laden … (noch {n})', tipP: 'Tippen: zur Person · nochmal tippen: Akte', noneP: 'Niemand mit diesem Namen.', schule: 'Schule', rente: 'Rente', ohneJ: 'sucht Arbeit', mayor: 'Bürgermeisterin', akte: 'Akte', pinned: 'Angepinnt', rest: 'Alle Treffer', pin: 'Anpinnen', unpin: 'Lösen', pinMax: 'Höchstens 12 Stecknadeln', pinW: 'Stecknadeln in der Stadt', an: 'an', aus: 'aus', ok: 'läuft gut', mid: 'geht so', bad: 'läuft schlecht' },
+      dienst: 'Dienst', perDay: '{g} G/Tag', openB: 'Öffnen', tip: 'Tippen: hinfahren · nochmal tippen: öffnen', unter: 'Unterhalt', tGeb: 'Gebäude', tBew: 'Bewohner', phP: 'Name suchen …', pAll: 'Alle', arm: 'arm', knapp: 'bescheiden', normal: 'Mittelstand', wohlhabend: 'wohlhabend', reich: 'reich', kind: 'Kind', sO: 'Ort', ohneV: 'ohne Viertel', pGr4: 'Klassen: bescheiden ab {a} G · Mittelstand ab {b} G · wohlhabend ab {c} G · reich ab {d} G', oZ: '{n} Erwachsene · Ø {g} G', oZ1: '1 Erwachsener · Ø {g} G', sS: 'Erspartes', sA: 'Alter', pSum: '{n} Bewohner', pSum1: '1 Bewohner', pAvg: 'Ø Erspartes {g} G', pAvgK: 'Ø Konto {g} G', pGr: 'Wohlstand der Erwachsenen nach Erspartem: arm unter {a} G · normal ab {a} G · wohlhabend ab {b} G · reich ab {c} G', alt: '{n} J.', wohnt: 'wohnt: {h}', ohneW: 'ohne Wohnung', mehr: 'Weitere laden … (noch {n})', tipP: 'Tippen: zur Person · nochmal tippen: Akte', noneP: 'Niemand mit diesem Namen.', schule: 'Schule', rente: 'Rente', ohneJ: 'sucht Arbeit', mayor: 'Bürgermeisterin', akte: 'Akte', pinned: 'Angepinnt', rest: 'Alle Treffer', pin: 'Anpinnen', unpin: 'Lösen', pinMax: 'Höchstens 12 Stecknadeln', pinW: 'Stecknadeln in der Stadt', an: 'an', aus: 'aus', ok: 'läuft gut', mid: 'geht so', bad: 'läuft schlecht' },
     en: { open: 'Find buildings', ph: 'Search … e.g. doctor, food, disco', close: 'Close', all: 'All', wohnen: 'Homes', laeden: 'Shops', essen: 'Food', dienste: 'Services', freizeit: 'Leisure', betriebe: 'Works',
       sum: '{n} buildings', sum1: '1 building', sumL: '{n} shops', sumL1: '1 shop', avg: 'avg {g} G/day', sE: 'Income', sN: 'Name', sD: 'Nearby', lv: 'Level {n}', res: '{n}/{c} residents', staff: '{n}/{c} staff',
       none: 'Nothing found. Try “shop”, “food” or “house”.', empty: 'None of these in town yet.', leer: 'Idle: no operator', zu: 'Closed', noStaff: 'Idle: no staff', noRes: 'Empty: nobody lives here',
-      dienst: 'Service', perDay: '{g} G/day', openB: 'Open', tip: 'Tap: go there · tap again: open', unter: 'upkeep', tGeb: 'Buildings', tBew: 'Residents', phP: 'Search name …', pAll: 'All', arm: 'poor', normal: 'average', wohlhabend: 'well-off', reich: 'rich', kind: 'child', sS: 'Savings', sA: 'Age', pSum: '{n} residents', pSum1: '1 resident', pAvg: 'avg savings {g} G', pGr: 'Wealth of adults by savings: poor below {a} G · average from {a} G · well-off from {b} G · rich from {c} G', alt: 'age {n}', wohnt: 'lives: {h}', ohneW: 'no home', mehr: 'Load more … ({n} left)', tipP: 'Tap: go to person · tap again: file', noneP: 'Nobody with that name.', schule: 'school', rente: 'retired', ohneJ: 'looking for work', mayor: 'Mayor', akte: 'File', pinned: 'Pinned', rest: 'All results', pin: 'Pin', unpin: 'Unpin', pinMax: 'At most 12 pins', pinW: 'Pins in town', an: 'on', aus: 'off', ok: 'doing well', mid: 'so-so', bad: 'doing badly' },
+      dienst: 'Service', perDay: '{g} G/day', openB: 'Open', tip: 'Tap: go there · tap again: open', unter: 'upkeep', tGeb: 'Buildings', tBew: 'Residents', phP: 'Search name …', pAll: 'All', arm: 'poor', knapp: 'modest', normal: 'middle class', wohlhabend: 'well-off', reich: 'rich', kind: 'child', sO: 'Home', ohneV: 'no district', pGr4: 'Classes: modest from {a} G · middle class from {b} G · well-off from {c} G · rich from {d} G', oZ: '{n} adults · avg {g} G', oZ1: '1 adult · avg {g} G', sS: 'Savings', sA: 'Age', pSum: '{n} residents', pSum1: '1 resident', pAvg: 'avg savings {g} G', pAvgK: 'avg balance {g} G', pGr: 'Wealth of adults by savings: poor below {a} G · average from {a} G · well-off from {b} G · rich from {c} G', alt: 'age {n}', wohnt: 'lives: {h}', ohneW: 'no home', mehr: 'Load more … ({n} left)', tipP: 'Tap: go to person · tap again: file', noneP: 'Nobody with that name.', schule: 'school', rente: 'retired', ohneJ: 'looking for work', mayor: 'Mayor', akte: 'File', pinned: 'Pinned', rest: 'All results', pin: 'Pin', unpin: 'Unpin', pinMax: 'At most 12 pins', pinW: 'Pins in town', an: 'on', aus: 'off', ok: 'doing well', mid: 'so-so', bad: 'doing badly' },
   };
   const tr = (k, p) => { let s = TX[L()][k] || TX.de[k] || k; for (const q in (p || {})) s = s.split('{' + q + '}').join(p[q]); return s; };
   const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, L() === 'en' ? ',' : '.');
@@ -207,6 +207,8 @@
       + '#fi-card .fi-pchips button i{display:inline-block;width:10px;height:10px;margin-right:5px;border:2px solid #3a2410;border-radius:50%;vertical-align:-1px}#fi-card .fi-pchips button em{font-style:normal;margin-left:5px;opacity:.75;font-size:13px}'
       + '#fi-list .fi-p{grid-template-columns:44px minmax(0,1fr) auto}#fi-list .fi-p .pic{grid-row:1/4;background:#e9d6a8}#fi-list .fi-p .inc{grid-row:1/4}#fi-list .fi-p small{grid-column:2}'
       + '#fi-list .wc{display:inline-block;padding:1px 7px;border-radius:9px;border:2px solid #3a2410;color:#fff;font-size:12px;line-height:1.2;text-shadow:0 1px 0 rgba(0,0,0,.35)}'
+      + '#fi-card.m-bew .fi-sum span{display:flex;flex-direction:column;white-space:normal;line-height:1.15}#fi-card.m-bew .fi-sum span b{font-weight:400;white-space:nowrap}#fi-card.m-bew .fi-sum span small{font-size:12.5px;color:#7a5a32;white-space:nowrap}#fi-list .fi-r .inc .neg{color:#a8321f}'
+      + '#fi-list h4.fi-ort{margin:6px 2px 0;display:flex;align-items:center;gap:8px;justify-content:space-between}#fi-list h4.fi-ort>span:first-child{display:flex;flex-direction:column;min-width:0}#fi-list h4.fi-ort b{font-weight:400;font-size:15px;color:#4a2a12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fi-list h4.fi-ort small{font-size:12px;color:#7a5a32}#fi-list .fi-obar{flex:none;display:flex;width:86px;height:10px;border:2px solid #3a2410;border-radius:6px;overflow:hidden;background:#e9d6a8}#fi-list .fi-obar i{display:block;height:100%}'   // WOHL
       + '#fi-list .fi-note{margin:0 2px 2px;font-size:12px;line-height:1.25;color:#6b4a28;flex:none}#fi-list .fi-more{flex:none;min-height:40px;font-size:14px;border:2px dashed #b08850;border-radius:9px;background:#fff6da;color:#5a3010;box-shadow:none}'
       + '#fi-card .fi-tabs-i{display:none}@media (orientation:landscape) and (max-height:520px){#fi-card .fi-tabs:not(.fi-tabs-i){display:none}#fi-card .fi-tabs-i{display:flex;flex:none}#fi-card .fi-tabs-i button{flex:none;width:40px;min-height:36px;padding:0;border-radius:8px}#fi-list .fi-note{font-size:11px}}@media (orientation:portrait) and (max-height:700px){#fi-card .fi-tabs button{min-height:32px;font-size:14px}}'
       + '@media (orientation:portrait),(max-width:599px){#fi-card.m-bew{height:56vh;height:56dvh}}@media (orientation:portrait) and (max-height:700px){#fi-card.m-bew{height:60vh;height:60dvh}}'
@@ -302,11 +304,13 @@
   // ---------- Reiter „Bewohner“ ----------
   let GRENZ = null;
   function grenzen() {   // Klassen-Grenzen direkt aus SIM.wealthOf abgelesen (bleibt richtig, wenn sim.js sie ändert)
-    if (GRENZ) return GRENZ; const W = g => { try { return SIM.wealthOf({ geld: g }); } catch (e) { return 'normal'; } }, out = {}; let prev = W(-1);
+    if (GRENZ) return GRENZ; if (window.WOHL) { const g = WOHL.grenzen(); return GRENZ = { a: g.knapp, b: g.normal, c: g.wohlhabend, d: g.reich }; }   // WOHL
+    const W = g => { try { return SIM.wealthOf({ geld: g }); } catch (e) { return 'normal'; } }, out = {}; let prev = W(-1);
     for (let g = 0; g <= 20000; g++) { const w = W(g); if (w !== prev) { out[w] = g; prev = w; } }
     GRENZ = { a: out.normal || 25, b: out.wohlhabend || 160, c: out.reich || 420 }; return GRENZ;
   }
-  const CLS = ['reich', 'wohlhabend', 'normal', 'arm'], CCOL = { reich: '#c9962a', wohlhabend: '#4f9a4a', normal: '#5a7fb0', arm: '#b8553a', kind: '#9a8a72' };
+  const CLS = window.WOHL ? ['reich', 'wohlhabend', 'normal', 'knapp', 'arm'] : ['reich', 'wohlhabend', 'normal', 'arm'], CCOL = { reich: '#c9962a', wohlhabend: '#4f9a4a', normal: '#5a7fb0', arm: '#b8553a', kind: '#9a8a72' };   // WOHL: 5 Klassen
+  if (window.WOHL) for (const k of WOHL.KLASSEN) CCOL[k.id] = k.col;
   const isKid = p => p.role === 'schueler' || (p.age || 30) < 18;
   const clsOf = p => isKid(p) ? 'kind' : (() => { try { return SIM.wealthOf(p); } catch (e) { return 'normal'; } })();
   const nkC = new WeakMap(); function nk(p) { const k = p.first + '|' + p.last; let e = nkC.get(p); if (!e || e[0] !== k) { e = [k, norm(pName(p))]; nkC.set(p, e); } return e[1]; }
@@ -331,33 +335,50 @@
     const j = p.job && bm.get(p.job); return j ? bName(j) : tr('ohneJ');
   }
   function plist() {
-    const S = G.S, q = norm(pquery).trim(), all = [], cnt = { reich: 0, wohlhabend: 0, normal: 0, arm: 0, kind: 0 }; let sum = 0, nA = 0;
+    const S = G.S, q = norm(pquery).trim(), all = [], cnt = { reich: 0, wohlhabend: 0, normal: 0, knapp: 0, arm: 0, kind: 0 }; let sum = 0, nA = 0, sumF = 0, nF = 0;
     for (const p of S.people) {
       const c = clsOf(p); cnt[c]++; if (c !== 'kind') { sum += p.geld || 0; nA++; }
       if (pchip !== 'all' && c !== pchip) continue;
-      if (q && !nk(p).includes(q)) continue;
-      all.push({ p, c });
+      if (q && !nk(p).includes(q) && !(window.GRUPPEN && GRUPPEN.hit(p, q))) continue;   // GRUPPE: Gruppenname als Suchwort
+      all.push({ p, c }); if (c !== 'kind') { sumF += p.geld || 0; nF++; }   // WOHL: Ø passend zum Filter
     }
     const col = coll();
     if (psort === 'name') all.sort((a, b) => col.compare(a.p.last + ' ' + a.p.first, b.p.last + ' ' + b.p.first));
     else if (psort === 'alter') all.sort((a, b) => (b.p.age || 0) - (a.p.age || 0) || a.p.id - b.p.id);
+    else if (psort === 'ort') { const ok = new Map(); for (const o of all) ok.set(o, ortKey(o.p)); all.sort((a, b) => { const x = ok.get(a), y = ok.get(b); return x.r - y.r || col.compare(x.key, y.key) || x.h - y.h || (b.p.geld || 0) - (a.p.geld || 0) || a.p.id - b.p.id; }); }   // WOHL: nach Wohnort
     else all.sort((a, b) => (b.p.geld || 0) - (a.p.geld || 0) || a.p.id - b.p.id);
-    return { all, cnt, avg: nA ? sum / nA : 0, nAll: S.people.length };
+    return { all, cnt, avg: nF ? sumF / nF : nA ? sum / nA : 0, nF, nAll: S.people.length };
   }
+  // WOHL: Wohnort-Gruppen (Viertel, sonst „ohne Viertel“) mit Kopfzeile: Anzahl, Ø Erspartes, Farbbalken der Klassen
+  function ortKey(p) { const vn = p.home ? vName(p.home) : ''; return vn ? { key: vn, r: 0, h: p.home || 0 } : { key: p.home ? tr('ohneV') : tr('ohneW'), r: p.home ? 1 : 2, h: p.home || 0 }; }
+  function ortHead(e) {
+    const seg = ['arm', 'knapp', 'normal', 'wohlhabend', 'reich'].filter(k => e.cnt[k]).map(k => '<i style="flex:' + e.cnt[k] + ';background:' + CCOL[k] + '"></i>').join('');
+    return '<h4 class="fi-ort"><span><b>' + esc(e.name) + '</b><small>' + esc(tr(e.n === 1 ? 'oZ1' : 'oZ', { n: fmt(e.n), g: fmt(e.avg) })) + '</small></span>' + (seg ? '<span class="fi-obar">' + seg + '</span>' : '') + '</h4>';
+  }
+  function hilfeGrund(p) { try { if (p.sozial) return tr0('wl_hg_sozial'); const h = WOHL.hilfe(p, SIM.wctx(p)); if (h && h.art !== 'job') return tr0('wl_hg_' + h.art); return ''; } catch (e) { return ''; } }   // „sucht Arbeit“ steht schon in der Zeile
+  const gStr = v => (Math.round(v) < 0 ? '\u2212' : '') + fmt(Math.abs(v));   // echter Kontostand, Minus mit echtem Minuszeichen
+  const tr0 = k => { const I = window.I18N || {}; return (I[L()] || {})[k] || (I.de || {})[k] || ''; };
   function prowHtml(o, bm) {
     const p = o.p, h = p.home && bm.get(p.home), vn = h ? vName(h.id) : '';
     const u = portUrl(p), sel = p.id === pselId;   // u = null: Bild kommt gleich nach
     return '<div role="button" tabindex="0" class="fi-r fi-p' + (sel ? ' sel' : '') + '" data-pid="' + p.id + '"><span class="pic pp">' + (u ? '<img src="' + u + '" alt="">' : '') + '</span><b>' + esc(pName(p)) + '</b>'
       + '<small>' + esc(tr('alt', { n: Math.floor(p.age || 0) }) + ' · ' + jobOf(p, bm)) + '</small><small>' + esc(h ? tr('wohnt', { h: bName(h) + (vn ? ' · ' + vn : '') }) : tr('ohneW')) + '</small>'
-      + '<span class="inc"><span class="wc" style="background:' + CCOL[o.c] + '">' + esc(tr(o.c)) + '</span>' + (o.c !== 'kind' || (p.geld || 0) >= 1 ? '<span>' + fmt(Math.max(0, p.geld || 0)) + '\u00a0G</span>' : '') + (sel ? '<button class="go" data-akte="' + p.id + '">' + esc(tr('akte')) + ' ›</button>' : '') + '</span></div>';
+      + '<span class="inc"><span class="wc" style="background:' + CCOL[o.c] + '">' + esc(tr(o.c)) + '</span>' + (o.c !== 'kind' || (p.geld || 0) >= 1 ? '<span' + ((p.geld || 0) < 0 ? ' class="neg"' : '') + '>' + gStr(o.c === 'kind' ? Math.max(0, p.geld || 0) : p.geld || 0) + '\u00a0G</span>' : '') + (o.c === 'arm' && window.WOHL ? (g => g ? '<em>' + esc(g) + '</em>' : '')(hilfeGrund(p)) : '') + (sel ? '<button class="go" data-akte="' + p.id + '">' + esc(tr('akte')) + ' ›</button>' : '') + '</span></div>';
   }
   function renderP(force) {
     const { all, cnt, avg } = plist(), bm = new Map(G.S.b.map(b => [b.id, b])), g = grenzen();
-    card.querySelector('.fi-sum span').textContent = (all.length === 1 ? tr('pSum1') : tr('pSum', { n: fmt(all.length) })) + ' · ' + tr('pAvg', { g: fmt(avg) });
+    { const sp = card.querySelector('.fi-sum span'), h = '<b>' + esc(all.length === 1 ? tr('pSum1') : tr('pSum', { n: fmt(all.length) })) + '</b><small>' + esc(tr('pAvgK', { g: gStr(avg) })) + '</small>'; if (sp.innerHTML !== h) sp.innerHTML = h; }   // WOHL: zweizeilig, Ø passend zum Filter
     for (const b of card.querySelectorAll('.fi-pchips button')) { b.classList.toggle('on', b.dataset.pc === pchip); const n = b.dataset.pc === 'all' ? G.S.people.length : cnt[b.dataset.pc]; const sp = b.querySelector('em'); if (sp && sp.textContent !== fmt(n)) sp.textContent = fmt(n); }
     for (const b of card.querySelectorAll('.fi-psort button')) b.classList.toggle('on', b.dataset.s === psort);
     const shown = all.slice(0, plimit);
-    let html = '<p class="fi-note">' + esc(tr('pGr', { a: fmt(g.a), b: fmt(g.b), c: fmt(g.c) })) + '</p>';
+    portQ.length = 0;   // WOHL: alte Warteschlange (z. B. „Alle“) verwerfen – sichtbare Zeilen bekommen ihr Bild zuerst (nach Filterwechsel)
+    let html = (window.GRUPPEN ? GRUPPEN.finderHint(norm(pquery).trim()) : '') + '<p class="fi-note">' + esc(g.d != null ? tr('pGr4', { a: fmt(g.a), b: fmt(g.b), c: fmt(g.c), d: fmt(g.d) }) : tr('pGr',   // GRUPPE: Gruppen-Vorschläge · WOHL: 4 Grenzen
+       { a: fmt(g.a), b: fmt(g.b), c: fmt(g.c) })) + '</p>';
+    if (psort === 'ort' && window.WOHL && all.length) {   // WOHL: Kopfzeile je Wohnort
+      const grp = new Map(); for (const o of all) { const k = ortKey(o.p); let e = grp.get(k.key); if (!e) { e = { name: k.key, n: 0, sum: 0, cnt: { arm: 0, knapp: 0, normal: 0, wohlhabend: 0, reich: 0 } }; grp.set(k.key, e); } if (o.c !== 'kind') { e.n++; e.sum += o.p.geld || 0; e.cnt[o.c] = (e.cnt[o.c] || 0) + 1; } }
+      for (const e of grp.values()) e.avg = e.n ? e.sum / e.n : 0;
+      let last = null; html += shown.map(o => { const k = ortKey(o.p).key; const hd = k !== last ? ortHead(grp.get(k)) : ''; last = k; return hd + prowHtml(o, bm); }).join('');
+    } else
     html += all.length ? shown.map(o => prowHtml(o, bm)).join('') : '<p class="fi-msg">' + esc(tr('noneP')) + '</p>';
     if (all.length > plimit) html += '<button class="fi-more" data-more="1">' + esc(tr('mehr', { n: fmt(all.length - plimit) })) + '</button>';
     const sig = html.replace(/<img src="data:[^"]*" alt="">/g, '');
@@ -482,7 +503,7 @@
       + '<div class="fi-tabs" role="tablist"><button data-m="geb" role="tab"><img src="' + icoH + '" alt="">' + esc(tr('tGeb')) + '</button><button data-m="bew" role="tab"><img src="' + icoP + '" alt="">' + esc(tr('tBew')) + '</button></div>'
       + '<div class="fi-chips fi-pchips">' + ['all'].concat(CLS).map(c => '<button data-pc="' + c + '">' + (c === 'all' ? '' : '<i style="background:' + CCOL[c] + '"></i>') + esc(c === 'all' ? tr('pAll') : tr(c)) + '<em>0</em></button>').join('') + '</div>'
       + '<div class="fi-chips">' + CHIPS.map(c => '<button data-c="' + c + '">' + esc(tr(c)) + '</button>').join('') + '</div><div class="fi-sug"></div>'
-      + '<div class="fi-sum"><span></span><div class="fi-sort"><button data-s="inc">' + esc(tr('sE')) + '</button><button data-s="name">' + esc(tr('sN')) + '</button><button data-s="dist">' + esc(tr('sD')) + '</button></div><div class="fi-sort fi-psort"><button data-s="geld">' + esc(tr('sS')) + '</button><button data-s="name">' + esc(tr('sN')) + '</button><button data-s="alter">' + esc(tr('sA')) + '</button></div><button id="fi-pw" aria-pressed="' + pinWorld() + '" title="' + esc(tr('pinW')) + '" aria-label="' + esc(tr('pinW')) + '"><img src="' + pinImg() + '" alt=""></button></div>'
+      + '<div class="fi-sum"><span></span><div class="fi-sort"><button data-s="inc">' + esc(tr('sE')) + '</button><button data-s="name">' + esc(tr('sN')) + '</button><button data-s="dist">' + esc(tr('sD')) + '</button></div><div class="fi-sort fi-psort"><button data-s="geld">' + esc(tr('sS')) + '</button><button data-s="name">' + esc(tr('sN')) + '</button><button data-s="alter">' + esc(tr('sA')) + '</button>' + (window.WOHL ? '<button data-s="ort">' + esc(tr('sO')) + '</button>' : '') + '</div><button id="fi-pw" aria-pressed="' + pinWorld() + '" title="' + esc(tr('pinW')) + '" aria-label="' + esc(tr('pinW')) + '"><img src="' + pinImg() + '" alt=""></button></div>'
       + '<div id="fi-list"></div><div class="fi-tip">' + esc(tr('tip')) + '</div>';
     document.body.appendChild(card);
     const q = $('fiq'); q.value = query;

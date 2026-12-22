@@ -25,12 +25,31 @@ let inst = [], LIGHTS = [];
 const LVC = { studentenheim: 'dorm', seniorenheim: 'senior', saegewerk: 'saw', schreinerei: 'join', moebelhaus: 'furn', steinbruch: 'quarry', baufirma: 'build', autohaendler: 'dealer', werkstatt: 'garage', taxi: 'taxi', eisdiele: 'ice', kino: 'cine', disco: 'disco', bowling: 'bowl', rollschuh: 'rink', spielhalle: 'arc', videothek: 'vid' };
 const ARTMAP = { studentenheim: 'dorm1', seniorenheim: 'senior1', schreinerei: 'join1', moebelhaus: 'furn1', steinbruch: 'quarry1', baufirma: 'build1', autohaendler: 'dealer1', werkstatt: 'garage1', taxi: 'taxi1', eisdiele: 'ice1', kino: 'cine1', disco: 'disco1', bowling: 'bowl1', rollschuh: 'rink1', muehle: 'mill1', molkerei: 'dairy1', metzgerei: 'butch1', spedition: 'cargo1', supermarkt: 'mart1', spielplatz: 'play1', kindergarten: 'kiga1', schule: 'school1', feuerwehr: 'fire1', wohnwagen: 'wagen1', huette: 'haus1', baeckerei: 'bak1', baumarkt: 'diy', bank: 'bench', baum: 'tree', brunnen: 'fountain', gemischt: 'general', huehner: 'henhouse', lamp: 'slamp', bushalt: 'busstop', arzt: 'med1', siedlung: 'apt1', polizei: 'pol1' };
 const ARTID = window.ARTID = id => { const k = ARTMAP[id] || id; if (k === 'busstop' && !A.has('busstop')) return A.has('bench') ? 'bench' : 'lamp'; if (k === 'slamp' && !A.has('slamp')) return 'lamp'; return k; };
+// TEMPO: Bau-Thread – gleiche Bau-Dateien in einem Worker (js/hdworker.js). req(k, K, cb): cb(S | null). Ohne Worker: ok = false → wie bisher im Hauptprogramm.
+const ARTW = window.ARTW = (() => { let w = null, n = 0; const cb = new Map();
+  try { if (window.Worker && !/[?&]artw=0/.test(location.search)) { const src = (document.currentScript && document.currentScript.src) || 'js/render.js'; w = new Worker(src.replace(/render\.js/, 'hdworker.js'));
+    w.onmessage = ev => { const m = ev.data, f = cb.get(m.id); cb.delete(m.id); if (f) try { f(m.S || null, m.err); } catch (e) { console.warn('ARTW', e); } };
+    w.onerror = er => { console.warn('ARTW aus', er && er.message); w = null; const fs = [...cb.values()]; cb.clear(); for (const f of fs) try { f(null, 'worker'); } catch (e) { /* egal */ } }; } } catch (e) { w = null; }
+  return { get ok() { return !!w; }, get busy() { return cb.size; }, req(k, K, f) { if (!w) return false; const id = ++n; cb.set(id, f); try { w.postMessage({ id, k, K }); return true; } catch (e) { cb.delete(id); return false; } } }; })();
+const AWP = new Map();   // TEMPO: Modell-Schlüssel → 1 unterwegs, 2 = Worker konnte nicht (dann im Hauptprogramm)
+function artReq(k) { const key = k[0] + ':' + k[1] + ':' + k[2]; const st = AWP.get(key); if (st === 1) return true; if (st === 2 || !ARTW.ok || !A.put) return false;
+  AWP.set(key, 1); if (!ARTW.req(k, 1, S => { if (S && A.put(k[0], k[1], k[2], S)) AWP.delete(key); else AWP.set(key, 2); })) { AWP.set(key, 2); return false; } return true; }
+let MISS = null;
+// TEMPO: nach dem Laden – Grundmodelle aller Bauteile (Baumenü-Bild, Bau-Vorschau) im Bau-Thread bestellen; das erste Porträt einmal zeichnen (Einrichtung ~60 ms bei 4× sonst im ersten Dialog)
+function prewarm() {
+  try { const PA = window.PEOPLEART, p0 = SIM.S && SIM.S.people[0]; if (PA && PA.portrait && p0 && window.PEOPLE && PEOPLE.lookNow) PA.portrait(PEOPLE.lookNow(p0), 'neutral', 48, { age: p0.age, sex: p0.sex }); } catch (e) { /* egal */ }
+  if (!ARTW.ok || !A.cached || !G.BDEF) return; const seen = new Set();
+  for (const id in G.BDEF) { const d = G.BDEF[id]; if (!d || d.paint || d.fl || d.flAb) continue; const ks = [ARTID(id)]; try { if (SIM.LVA && SIM.LVA[id]) ks.push(SIM.artOf(id, 1)); } catch (e) { /* egal */ }
+    for (const k of ks) { if (!k || seen.has(k) || !A.has(k)) continue; seen.add(k); if (!A.cached(k, 0, 0)) artReq([k, 0, 0]); } }
+  // Baumenü-Bilder selbst (Beleuchtung je Bild ein paar ms) in Häppchen, sobald das Modell da ist
+  const L = [...seen], A2 = window.ART2; let i = 0, tries = 0; if (!A2 || !A2.thumb || !VIEW.idle) return;
+  VIEW.idle(ms => { const t0 = performance.now(); while (i < L.length && performance.now() - t0 < ms) { const k = L[i]; if (A.cached(k, 0, 0)) { try { A2.thumb(k, 0); } catch (e) { /* egal */ } i++; } else if (AWP.get(k + ':0:0') === 1 && tries++ < 3000) return true; else i++; } return i < L.length; }, 'thumbs'); }
 const closedC = new Map();
 function closedSpr(sp) { let c = closedC.get(sp); if (!c) { c = Object.assign({}, sp, { emi: new Float32Array(sp.emi.length), lights: [], smoke: [], steam: [] }); closedC.set(sp, c); } return c; } // geschlossen: dunkle Fenster, kein Rauch
 function modelOf(kind, v, ref, mirG) {
   if (kind === 'dead') return A.model('dead', v & 1);
   if (kind === 'pine' || kind === 'rock' || kind === 'bush') return A.model(kind, v & 3);
-  const mir = ref ? (ref.r ? SIM.rotOf(ref) : 0) : (mirG ? SIM.rotOf({ t: kind }) : 0), AM = (id, vv2) => A.model(id, vv2, mir), lv = ref && ref.lv || 1, g = ref && ref.garden || [], vv = v & 3; let sp;
+  const mir = ref ? (ref.r ? SIM.rotOf(ref) : 0) : (mirG ? SIM.rotOf({ t: kind }) : 0), AM = (id, vv2) => MPROBE && A.cached && !A.cached(id, vv2, mir) ? (MISS = [id, vv2, mir], null) : A.model(id, vv2, mir), /* TEMPO: MPROBE = nur Fertiges, MISS = was fehlt */ lv = ref && ref.lv || 1, g = ref && ref.garden || [], vv = v & 3; let sp;
   if (kind === 'wohnwagen') sp = AM('wagen' + lv, vv | (ref && ref.id && SIM.tpSign(ref) ? 4 : 0) | (g[0] || 0) << 3 | (g[1] || 0) << 7);
   else if (kind === 'huette') sp = AM('haus' + lv, vv | (g[0] || 0) << 2 | (g[1] || 0) << 6 | (g[2] || 0) << 10);
   else if (kind === 'siedlung') sp = AM('apt' + lv, lv === 1 ? (ref ? SIM.unitMask(ref) : 15) : (ref ? SIM.litLevel(ref) : 3));
@@ -41,6 +60,7 @@ function modelOf(kind, v, ref, mirG) {
   else if ((kind === 'bahnsteig' || kind === 'sternwarte') && A.has(kind + lv)) sp = AM(kind + lv, vv);   // K2: Kapitel-2-Gebäude mit 4 Stufen (js/art-k2.js)
   else if (SIM.LVA && SIM.LVA[kind] && A.has(SIM.LVA[kind] + lv)) sp = AM(SIM.LVA[kind] + lv, vv);   // STUFEN: Grafik je Ausbaustufe (sim.js LVA; Stufe 1 = Grundbild bzw. savings1)
   else sp = AM(ARTID(kind), vv);
+  if (!sp) return null;   // TEMPO: (nur bei MPROBE) Modell noch nicht gebaut
   return ref && (ref.closed || ref.betrieb === 'leer' || (ref.id && LITS.get(ref.id) === false)) ? closedSpr(sp) : sp;   // dunkel: geschlossen, leer, niemand (wach) zuhause / Betrieb zu
 }
 // ---------- Fensterlicht nach Bewohnern ----------
@@ -48,6 +68,7 @@ function modelOf(kind, v, ref, mirG) {
 // Betrieb: Licht nur, wenn geöffnet oder jemand drin ist. Rathaus/Haltestelle/Deko bleiben wie sie sind. Änderungen backen nur das betroffene Gebäude nach (verteilt).
 const LITS = new Map(); let litT = 0, OCC = null;
 function litOf(b) {
+  if (window.REPARATUR && REPARATUR.dunkel(b)) return false;   // REPARATUR R11: Laterne kaputt / Stromausfall → dunkel
   const d = SIM.DB(b); if (!d || d.decor || d.flat || d.land || b.t === 'rathaus' || b.t === 'bushalt') return true;
   if (d.cap) return !!(OCC && OCC.has(b.id));   // Wohnhaus: Licht, sobald jemand dort wohnt (Marcel: auf einen Blick sehen, was bewohnt ist)
   if (d.jobs) { try { return !!SIM.isOpen(b); } catch (e) { return true; } }   // Betrieb: Licht nach Öffnungszeit (nicht bei jedem Kunden umschalten – spart Neu-Backen)
@@ -62,14 +83,68 @@ function mkInst(spr, tx, ty, ref, isB) {
   const bx = Math.round(OX + (tx - ty) * 16 - spr.ax), by = Math.round(OY + (tx + ty) * 8 - spr.ay);   // STUFEN: ganze Pixel (Stufe-2-Grafiken haben ay = x,5 → sonst unsichtbar)
   return { spr, tx, ty, bx, by, ref, isB, base: (tx + ty) * 16 };
 }
+// ---------- FLAECHE: Flächen (js/flaechen.js + js/flaechen-art.js) ----------
+// Boden-Zellen (FLART.bodenPlan) liegen in FLB und werden beim Backen statt des Geländes gezeichnet; Teile (Bäume, Bänke, Teich …) sind normale Instanzen
+// (Tiefe (tx+ty)·16, gebrochene tx/ty bei Viertel-Feld-Teilen, Licht/Schatten/HD wie Gebäude). Neu nur, wenn sich Flächen ändern oder die Jahreszeit wechselt.
+const FLB = new Array(MW * MH).fill(null); let flKey = -1, flJz = -1, flInst = [];
+function flBuild(force) {
+  const F = window.FLAECHE, R = window.FLART; if (!F || !R || F.MW !== MW) { flInst = []; return false; }
+  const jz = SIM.season ? SIM.season() : 1; if (!force && F.gver === flKey && jz === flJz) return false; flKey = F.gver; flJz = jz; R.jz = jz;
+  FLB.fill(null); flInst = [];
+  for (const id of F.liste()) { const plan = F.inhalt(id); if (!plan) continue; const bp = R.bodenPlan(plan), ref = { fl: id, flT: plan.typ };
+    const add = (q, tx, ty) => { if (!q) return; const sp = A.model(q.id, q.v, q.rot); if (sp) flInst.push(mkInst(sp, tx, ty, ref, false)); };
+    for (const z of bp.values()) { if (z.x < 0 || z.y < 0 || z.x >= MW || z.y >= MH) continue; FLB[z.y * MW + z.x] = z; if (z.k === 'acker') add(R.ackerTeil(z), z.x, z.y); }
+    for (const t of plan.teile.concat(plan.gross)) { const zc = bp.get(t.x + ',' + t.y), q = R.teil(t, plan.typ, null, null, { klein: !t.q && !!(zc && zc.rand) }); if (q) add(q, q.tx, q.ty); }
+    for (const k of plan.kanten) add(R.kante(k), k.x, k.y); }
+  return true;
+}
+// Boden an Weltpunkt (X, Y): Flächen-Boden, sonst Gelände (auch für js/nahdetail.js über NAPI.ground)
+const gAt = (X, Y, sx, sy) => { const tx = Math.floor(X / 16), ty = Math.floor(Y / 16); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const z = FLB[ty * MW + tx]; if (z) { const g = FLART.boden(X, Y, sx, sy, z); if (g) return g; } } return A.ground(X, Y, sx, sy, terrF); };
+// Jahreszeit gewechselt → Flächen (Laub, Acker) neu und dort nachbacken (verteilt)
+let flPollT = 0;
+let flWarm = null;   // TEMPO: { jz, list, i } – Modelle der neuen Jahreszeit
+function flWarmList(jz) { const F = window.FLAECHE, R = window.FLART, out = [], seen = new Set(), j0 = R.jz; R.jz = jz;
+  const add = q => { if (!q) return; const k = q.id + ':' + q.v + ':' + q.rot; if (!seen.has(k)) { seen.add(k); out.push([q.id, q.v, q.rot]); } };
+  try { for (const id of F.liste()) { const plan = F.inhalt(id); if (!plan) continue; const bp = R.bodenPlan(plan);
+    for (const z of bp.values()) if (z.k === 'acker') add(R.ackerTeil(z));
+    for (const t of plan.teile.concat(plan.gross)) { const zc = bp.get(t.x + ',' + t.y); add(R.teil(t, plan.typ, null, null, { klein: !t.q && !!(zc && zc.rand) })); }
+    for (const k of plan.kanten) add(R.kante(k)); } } finally { R.jz = j0; }
+  return out; }
+function flPoll(real) { flPollT -= real; if (flPollT > 0) return; flPollT = 2; const F = window.FLAECHE; if (!F || !window.FLART || !SIM.season || SIM.season() === flJz || !F.liste().length) return;
+  { const jz = SIM.season(); if (!flWarm || flWarm.jz !== jz) flWarm = { jz, list: flWarmList(jz), i: 0 };
+    if (ARTW.ok && A.cached) { let wait = false; for (const w of flWarm.list) if (!A.cached(w[0], w[1], w[2]) && artReq(w)) wait = true; if (wait) { flPollT = 0.2; return; } }   // TEMPO: im Bau-Thread
+    const t0 = performance.now(); while (flWarm.i < flWarm.list.length && performance.now() - t0 < 6) { const w = flWarm.list[flWarm.i++]; try { A.model(w[0], w[1], w[2]); } catch (e) { /* egal */ } }
+    if (flWarm.i < flWarm.list.length) { flPollT = 0; return; } flWarm = null; }   // fertig vorbereitet → jetzt umschalten (wie bisher)
+  flBuild(); buildInst(); for (const id of F.liste()) { const f = F.get(id), b = tileBox(f.box[0] - 1, f.box[1] - 1, f.box[2] + 1, f.box[3] + 1); queueBake(b[0] - 24, b[1] - 96, b[2] + 24, b[3] + 24, [b[0] - 40, b[1] - 110, b[2] + 90, b[3] + 30], true); } }
+let MPROBE = false;
 function buildInst() {
-  inst = [];
-  for (const o of SIM.objs) inst.push(mkInst(modelOf(o.kind, o.v || 0), o.x, o.y, o, false));
-  for (const b of SIM.S.b) inst.push(mkInst(modelOf(b.t, b.v || 0, b), b.x, b.y, b, true));
-  HM.fill(0);
-  for (const s of inst) { const sp = s.spr; for (let cy = 0; cy < sp.hh; cy++) for (let cx = 0; cx < sp.hw; cx++) { const h = sp.hmap[cy * sp.hw + cx]; if (!h) continue; const X = s.tx * 8 + cx - 16, Y = s.ty * 8 + cy - 16; if (X < 0 || Y < 0 || X >= HMW || Y >= HMH) continue; const k = Y * HMW + X; if (h > HM[k]) HM[k] = h; } }
+  const prev = new Map(); for (const s of inst) if (s.ref) prev.set(s.ref, s.spr);   // TEMPO: alte Bilder (Ersatz, solange ein neues Modell noch fehlt)
+  let mt = 0; const mo = (kind, v, ref) => {
+    if ((mt > 8 || ARTW.ok) && prev.has(ref)) { MPROBE = true; let sp = null; try { sp = modelOf(kind, v, ref); } finally { MPROBE = false; } if (sp) return sp; if (!simCh.includes(ref)) simCh.push(ref); return prev.get(ref); }
+    const a = performance.now(), sp = modelOf(kind, v, ref); mt += performance.now() - a; return sp; };
+  inst = []; flBuild();
+  for (const o of SIM.objs) inst.push(mkInst(mo(o.kind, o.v || 0, o), o.x, o.y, o, false));
+  for (const s of flInst) inst.push(s);   // FLAECHE
+  for (const b of SIM.S.b) inst.push(mkInst(mo(b.t, b.v || 0, b), b.x, b.y, b, true));
+  hmUpdate();   // TEMPO: Höhenkarte nur im geänderten Bereich neu (gleiches Ergebnis)
   LIGHTS = [];
   for (const s of inst) for (const l of s.spr.lights) LIGHTS.push({ X: s.tx * 16 + l.X, Y: s.ty * 16 + l.Y, Z: l.Z, r: l.r, c: l.c, kind: l.kind });
+}
+// TEMPO: Höhenkarte HM = Maximum aller Teile. Neu nur im Rechteck der hinzugekommenen/weggefallenen Teile (Vergleich über Bild + Lage); Maximum ist reihenfolgefrei → bitgleich
+const HMID = new WeakMap(); let hmIdN = 0, hmPrev = null;
+function hmKeyOf(s) { const sp = s.spr; let id = HMID.get(sp.hmap); if (!id) HMID.set(sp.hmap, id = ++hmIdN); return id + ',' + s.tx + ',' + s.ty; }
+function hmStamp(s, R) { const sp = s.spr, ox = s.tx * 8 - 16, oy = s.ty * 8 - 16; if (R && (ox + sp.hw - 1 < R[0] || oy + sp.hh - 1 < R[1] || ox > R[2] || oy > R[3])) return;
+  for (let cy = 0; cy < sp.hh; cy++) for (let cx = 0; cx < sp.hw; cx++) { const h = sp.hmap[cy * sp.hw + cx]; if (!h) continue; const X = s.tx * 8 + cx - 16, Y = s.ty * 8 + cy - 16; if (X < 0 || Y < 0 || X >= HMW || Y >= HMH) continue; if (R && (X < R[0] || Y < R[1] || X > R[2] || Y > R[3])) continue; const k = Y * HMW + X; if (h > HM[k]) HM[k] = h; } }
+function hmUpdate() {
+  const now = new Map(); for (const s of inst) { const k = hmKeyOf(s); const e = now.get(k); if (e) e.n++; else now.set(k, { n: 1, s }); }
+  let R = null, ch = 0; const box = s => { const sp = s.spr, ox = s.tx * 8 - 16, oy = s.ty * 8 - 16, b = [Math.floor(ox), Math.floor(oy), Math.ceil(ox + sp.hw - 1), Math.ceil(oy + sp.hh - 1)]; R = R ? [Math.min(R[0], b[0]), Math.min(R[1], b[1]), Math.max(R[2], b[2]), Math.max(R[3], b[3])] : b; ch++; };
+  if (hmPrev) { for (const [k, e] of now) { const o = hmPrev.get(k); if (!o || o.n !== e.n) box(e.s); } for (const [k, o] of hmPrev) if (!now.has(k)) box(o.s); }
+  const full = !hmPrev || ch > 120; hmPrev = now;
+  if (full) { HM.fill(0); for (const s of inst) hmStamp(s, null); return; }
+  if (!R) return;
+  R = [Math.max(0, R[0]), Math.max(0, R[1]), Math.min(HMW - 1, R[2]), Math.min(HMH - 1, R[3])]; if (R[2] < R[0] || R[3] < R[1]) return;
+  for (let y = R[1]; y <= R[3]; y++) HM.fill(0, y * HMW + R[0], y * HMW + R[2] + 1);
+  for (const s of inst) hmStamp(s, R);
 }
 const instBox = s => [s.bx, s.by, s.bx + s.spr.w, s.by + s.spr.h];
 
@@ -91,7 +166,7 @@ function deepLock() {   // Felder, die samt 2 Feldern Umkreis gesperrt sind (dic
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { let d = 1; for (let j = -2; j <= 2 && d; j++) for (let i = -2; i <= 2; i++) { const X = x + i, Y = y + j; if (X >= 0 && Y >= 0 && X < MW && Y < MH && !L[Y * MW + X]) { d = 0; break; } } DL[y * MW + x] = d; }
 }
 let bakeVer = 0; const WS = { sig: '', ver: 1, r: null }, FC = { k: '', n: 0 };   // WS: fertig beleuchtete Welt (Weltkoordinaten), gültig je Bildpunkt über Versionsnummer
-function bakeRegion(x0, y0, x1, y1, ground, sr) { bakeVer++;
+function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
   x0 = Math.max(1, Math.floor(x0)); y0 = Math.max(1, Math.floor(y0)); x1 = Math.min(W - 2, Math.ceil(x1)); y1 = Math.min(H - 2, Math.ceil(y1));
   if (x1 < x0 || y1 < y0) return;
   if (window.NAH) NAH.dirty(x0, y0, x1, y1, ground);   // NAH: feine Ansicht dort neu aufbauen
@@ -105,8 +180,8 @@ function bakeRegion(x0, y0, x1, y1, ground, sr) { bakeVer++;
     for (let by = gy0; by <= gy1; by++) for (let bx = gx0; bx <= gx1; bx++) {
       const i = by * W + bx, sx = bx - OX, sy = by - OY, X = sy + sx / 2, Y = sy - sx / 2, j = i * 3;
       if (X < 0 || Y < 0 || X >= MW * 16 || Y >= MH * 16) { GKIND[i] = 0; GH[i] = 0; continue; }
-      if ((bx & 1 || by & 1) && bx > gx0 && by > gy0 && DL[Math.floor(Y / 16) * MW + Math.floor(X / 16)]) { const s2 = (by & ~1) * W + (bx & ~1), j2 = s2 * 3; if (GKIND[s2]) { GALB[j] = GALB[j2]; GALB[j + 1] = GALB[j2 + 1]; GALB[j + 2] = GALB[j2 + 2]; GH[i] = GH[s2]; GSPC[i] = GSPC[s2]; GSHN[i] = GSHN[s2]; GWET[i] = GWET[s2]; GKIND[i] = GKIND[s2]; continue; } }
-      const g = A.ground(X, Y, sx, sy, terrF);
+      if ((bx & 1 || by & 1) && bx > gx0 && by > (gyTop != null ? gyTop : gy0) && DL[Math.floor(Y / 16) * MW + Math.floor(X / 16)]) { const s2 = (by & ~1) * W + (bx & ~1), j2 = s2 * 3; if (GKIND[s2]) { GALB[j] = GALB[j2]; GALB[j + 1] = GALB[j2 + 1]; GALB[j + 2] = GALB[j2 + 2]; GH[i] = GH[s2]; GSPC[i] = GSPC[s2]; GSHN[i] = GSHN[s2]; GWET[i] = GWET[s2]; GKIND[i] = GKIND[s2]; continue; } }
+      const g = gAt(X, Y, sx, sy);   // FLAECHE: Flächen-Boden
       GALB[j] = enc(g.c[0]); GALB[j + 1] = enc(g.c[1]); GALB[j + 2] = enc(g.c[2]);
       GH[i] = g.h; GSPC[i] = Math.min(255, g.sp * 255); GSHN[i] = Math.min(255, g.sh); GWET[i] = Math.min(255, g.wet * 255); GKIND[i] = g.kind;
     }
@@ -181,7 +256,7 @@ function bakeLight(L, rx0, ry0, rx1, ry1) { bakeVer++;
     const j = i * 3; let addS = 0;
     // Spiegelbild in Pfützen und Wasser
     const wet = WETB[i]; if (wet > 60 && k !== 2) { const g = Math.exp(-((bx - lsx) ** 2) / 6 - ((by - ry) ** 2) / (30 + L.Z * 1.5)); addS = wet / 255 * g * 0.75; }
-    const dx = L.X - X, dy = L.Y - Y, dz = L.Z - Z, dist = Math.hypot(dx, dy, dz);
+    const dx = L.X - X, dy = L.Y - Y, dz = L.Z - Z, dist = Math.sqrt(dx * dx + dy * dy + dz * dz);   // TEMPO: sqrt statt hypot
     let dd = 0, ss = 0;
     if (dist < r && dist > 0.01) {
       const nx = NRM[j] / 127, ny = NRM[j + 1] / 127, nz = NRM[j + 2] / 127, ux = dx / dist, uy = dy / dist, uz = dz / dist;
@@ -191,7 +266,7 @@ function bakeLight(L, rx0, ry0, rx1, ry1) { bakeVer++;
         const vis = shadow(X + nx * 1.2, Y + ny * 1.2, Z + nz * 1.2 + 0.3, ux, uy, uz, dist - 4);
         if (vis > 0) {
           dd = nl * att * vis;
-          const hx = ux + VX, hy = uy + VX, hz = uz + VX, hl = Math.hypot(hx, hy, hz), sp = SPC[i] / 255;
+          const hx = ux + VX, hy = uy + VX, hz = uz + VX, hl = Math.sqrt(hx * hx + hy * hy + hz * hz), sp = SPC[i] / 255;
           if (sp > 0.02) ss = Math.min(k === 2 ? 3 : 0.5, Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hl), SHN[i] || 1) * sp * att * vis * 1.3);
         }
       }
@@ -201,12 +276,34 @@ function bakeLight(L, rx0, ry0, rx1, ry1) { bakeVer++;
   }
 }
 // Nebel-Karten (Auflösung 4 px): Lampenschein im Nebel, gesperrtes Land, Nebelmaschinen
-function bakeFogLights() {
-  FLM.fill(0);
+// TEMPO: B = Teilrechteck [x0, y0, x1, y1] (4-px-Zellen) – nur dort neu, gleiche Rechnung und Reihenfolge je Zelle (bitgleich). Ohne B: alles.
+let FLL = null; const FLQ = [];
+// eine Zeile y eines Rechtecks neu: Zelle für Zelle dieselbe Rechnung und Lampen-Reihenfolge wie bakeFogLights
+function fogRow(f, y) { const x0 = f.b[0], x1 = f.b[2] + 1; FLM.fill(0, (y * FW4 + x0) * 3, (y * FW4 + x1) * 3);
+  for (const L of f.Ls) { const lsx = (OX + L.X - L.Y) / 4, lsy = (OY + (L.X + L.Y) / 2 - L.Z) / 4, R = L.r * 1.3 / 4; if (y < Math.floor(lsy - R * 1.2) || !(y < lsy + R * 1.2)) continue;
+    for (let x = Math.max(x0, Math.floor(lsx - R * 1.2)); x < Math.min(x1, lsx + R * 1.2); x++) {
+      const ex = x - lsx, ey = (y - lsy) * 1.15, dd = Math.sqrt(ex * ex + ey * ey) / R; if (dd > 1.2) continue;
+      const v = Math.max(0, 1 - dd) ** 2.2 + 0.12 / (1 + dd * dd * 14), k = (y * FW4 + x) * 3;
+      FLM[k] += L.c[0] * v; FLM[k + 1] += L.c[1] * v; FLM[k + 2] += L.c[2] * v; } } }
+const flKeyL = L => L.X + ',' + L.Y + ',' + L.Z + ',' + L.r + ',' + L.c[0] + ',' + L.c[1] + ',' + L.c[2];
+function fogLightsSync() {   // TEMPO: nur dort neu, wo Lampen dazukamen/wegfielen (statt der ganzen Karte bei jedem Fensterlicht)
+  if (!FLL) { bakeFogLights(); return; }
+  const now = new Map(); for (const L of LIGHTS) { const k = flKeyL(L); const e = now.get(k); if (e) e.n++; else now.set(k, { n: 1, L }); }
+  const BX = []; const add = L => { const lsx = (OX + L.X - L.Y) / 4, lsy = (OY + (L.X + L.Y) / 2 - L.Z) / 4, R = L.r * 1.3 / 4; let b = [Math.floor(lsx - R * 1.2) - 1, Math.floor(lsy - R * 1.2) - 1, Math.ceil(lsx + R * 1.2) + 1, Math.ceil(lsy + R * 1.2) + 1];
+    const ar = q => (q[2] - q[0] + 1) * (q[3] - q[1] + 1);
+    for (let i = BX.length - 1; i >= 0; i--) { const a = BX[i], u = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]; if (ar(u) <= (ar(a) + ar(b)) * 1.15) { b = u; BX.splice(i, 1); i = BX.length; } }   // nur zusammenlegen, wenn es kaum größer wird
+    BX.push(b); };
+  for (const [k, e] of now) { const o = FLL.get(k); if (!o || o.n !== e.n) add(e.L); } for (const [k, o] of FLL) if (!now.has(k)) add(o.L);
+  FLL = now; for (const b of BX) FLQ.push({ b: [Math.max(0, b[0]), Math.max(0, b[1]), Math.min(FW4 - 1, b[2]), Math.min(FH4 - 1, b[3])], y: Math.max(0, b[1]) });   // verteilt in flushQueue (Zeile für Zeile, bitgleich)
+}
+function bakeFogLights(B) {
+  if (!B) { FLM.fill(0); FLQ.length = 0; FLL = new Map(); for (const L of LIGHTS) { const k = flKeyL(L); const e = FLL.get(k); if (e) e.n++; else FLL.set(k, { n: 1, L }); } }
+  else { B = [Math.max(0, B[0]), Math.max(0, B[1]), Math.min(FW4 - 1, B[2]), Math.min(FH4 - 1, B[3])]; if (B[2] < B[0] || B[3] < B[1]) return; for (let y = B[1]; y <= B[3]; y++) FLM.fill(0, (y * FW4 + B[0]) * 3, (y * FW4 + B[2] + 1) * 3); }
+  const bx0 = B ? B[0] : 0, by0 = B ? B[1] : 0, bx1 = B ? B[2] + 1 : FW4, by1 = B ? B[3] + 1 : FH4;
   for (const L of LIGHTS) {
     const lsx = (OX + L.X - L.Y) / 4, lsy = (OY + (L.X + L.Y) / 2 - L.Z) / 4, R = L.r * 1.3 / 4;
-    for (let y = Math.max(0, Math.floor(lsy - R * 1.2)); y < Math.min(FH4, lsy + R * 1.2); y++) for (let x = Math.max(0, Math.floor(lsx - R * 1.2)); x < Math.min(FW4, lsx + R * 1.2); x++) {
-      const dd = Math.hypot(x - lsx, (y - lsy) * 1.15) / R; if (dd > 1.2) continue;
+    for (let y = Math.max(by0, Math.floor(lsy - R * 1.2)); y < Math.min(by1, lsy + R * 1.2); y++) for (let x = Math.max(bx0, Math.floor(lsx - R * 1.2)); x < Math.min(bx1, lsx + R * 1.2); x++) {
+      const ex = x - lsx, ey = (y - lsy) * 1.15, dd = Math.sqrt(ex * ex + ey * ey) / R; if (dd > 1.2) continue;
       const v = Math.max(0, 1 - dd) ** 2.2 + 0.12 / (1 + dd * dd * 14), k = (y * FW4 + x) * 3;
       FLM[k] += L.c[0] * v; FLM[k + 1] += L.c[1] * v; FLM[k + 2] += L.c[2] * v;
     }
@@ -234,7 +331,9 @@ function lockSoft() {
   for (let p = 0; p < 2; p++) { blur(LKM, LKT, 5, 1, FW4, FH4, FW4); blur(LKT, LKM, 3, FW4, 1, FW4, FH4); }
   for (let i = 0; i < LKM.length; i++) { const v = (LKM[i] - 0.18) / 0.82; LKM[i] = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v); }
 }
+let fmKey = null;
 function bakeFogMachines() {
+  { let k = ''; for (const b of SIM.S.b) if (b.t === 'fog') k += b.x + ',' + b.y + ';'; if (k === fmKey) return; fmKey = k; }   // TEMPO: gleiche Maschinen → gleiche Karte
   FMM.fill(0);
   for (const b of SIM.S.b) if (b.t === 'fog') {
     const cx = b.x * 16 + 16, cy = b.y * 16 + 16;
@@ -251,11 +350,17 @@ function queueBake(x0, y0, x1, y1, sr, gr) {
   x0 = Math.max(1, Math.floor(x0)); y0 = Math.max(1, Math.floor(y0)); x1 = Math.min(W - 2, Math.ceil(x1)); y1 = Math.min(H - 2, Math.ceil(y1)); if (x1 < x0 || y1 < y0) return;
   for (let ty = Math.floor(y0 / BQH); ty <= Math.floor(y1 / BQH); ty++) for (let tx = Math.floor(x0 / BQW); tx <= Math.floor(x1 / BQW); tx++) {
     const r = [Math.max(x0, tx * BQW), Math.max(y0, ty * BQH), Math.min(x1, tx * BQW + BQW - 1), Math.min(y1, ty * BQH + BQH - 1)], k = tx + ',' + ty, q = bakeQ.get(k);
-    if (q) { q.r = uni(q.r, r); q.s = uni(q.s, sr); if (gr) q.g = 1; } else bakeQ.set(k, { r, s: sr.slice(), tx, ty, g: gr ? 1 : 0 });
+    if (q) { q.r = uni(q.r, r); q.s = uni(q.s, sr); if (gr) q.g = 1; q.gt = null; } else bakeQ.set(k, { r, s: sr.slice(), tx, ty, g: gr ? 1 : 0 });
   }
 }
 function simChanges() {
-  if (!simCh.length) return; const objs = [...new Set(simCh)]; simCh.length = 0;
+  if (!simCh.length) return; const objs = [...new Set(simCh)];
+  { let wait = false;   // TEMPO: fehlende Modelle im Bau-Thread bestellen; bis alle da sind, bleibt das alte Bild
+    if (ARTW.ok) for (const o of objs) { MISS = null; MPROBE = true; let sp = null; try { if (o.t && SIM.S.b.includes(o)) sp = modelOf(o.t, o.v || 0, o); else if (o.kind) sp = modelOf(o.kind, o.v || 0); else sp = 1; } catch (e) { sp = 1; } finally { MPROBE = false; } if (!sp && MISS && artReq(MISS)) wait = true; }
+    if (wait) return; }
+  { const t0 = performance.now(); let built = 0;   // TEMPO: Modell bauen kostet bis ~130 ms (4× gedrosselt) – je Bild nur so viele, wie ins Budget passen; der Rest zeigt bis dahin das alte Bild
+    for (const o of objs) { const a = performance.now(); try { if (o.t && SIM.S.b.includes(o)) modelOf(o.t, o.v || 0, o); else if (o.kind) modelOf(o.kind, o.v || 0); } catch (e) { /* egal */ } if (performance.now() - a > 1) built++; if (built && performance.now() - t0 > 8) return; } }
+  simCh.length = 0;
   const old = inst.filter(s => objs.includes(s.ref)).map(s => [s.ref, instBox(s)]);
   // schneller Weg: nur Licht/Fenster eines bestehenden Gebäudes geändert (gleiche Form) → Bild tauschen statt alle Instanzen neu aufzubauen
   let fast = old.length === objs.length && objs.every(o => SIM.S.b.includes(o));
@@ -264,18 +369,59 @@ function simChanges() {
   const now = inst.filter(s => objs.includes(s.ref)).map(s => [s.ref, instBox(s)]);
   for (const o of objs) { let bx = [1e9, 1e9, -1e9, -1e9]; for (const [r, q] of [...old, ...now]) if (r === o) bx = [Math.min(bx[0], q[0]), Math.min(bx[1], q[1]), Math.max(bx[2], q[2]), Math.max(bx[3], q[3])];
     if (bx[0] > bx[2]) continue; const pad = 72; queueBake(bx[0] - pad, bx[1] - pad, bx[2] + pad, bx[3] + pad, [bx[0] - 20, bx[1] - 34, bx[2] + 70, bx[3] + 20]); }
-  bakeFogLights(); bakeFogMachines();
+  fogLightsSync(); bakeFogMachines();   // TEMPO
+}
+// TEMPO: Spieler-Änderungen eines Bildes zusammen: ein buildInst, je Objekt sofort das Haus selbst, Schatten-/Licht-Umfeld über die Warteschlange
+const plCh = [];
+function plChanges() {
+  if (!plCh.length) return; const objs = plCh.slice(), set = new Set(objs); plCh.length = 0;
+  const old = inst.filter(s => set.has(s.ref)).map(s => [s.ref, instBox(s)]);
+  buildInst();
+  const now = inst.filter(s => set.has(s.ref)).map(s => [s.ref, instBox(s)]);
+  for (const o of objs) { let bx = [1e9, 1e9, -1e9, -1e9]; for (const [r, q] of [...old, ...now]) if (r === o) bx = [Math.min(bx[0], q[0]), Math.min(bx[1], q[1]), Math.max(bx[2], q[2]), Math.max(bx[3], q[3])];
+    if (bx[0] > bx[2]) continue;
+    const pad = 72, sr = [bx[0] - 20, bx[1] - 34, bx[2] + 70, bx[3] + 20]; markDirty(bx[0] - 4, bx[1] - 4, bx[2] + 4, bx[3] + 4, false, sr); queueBake(bx[0] - pad, bx[1] - pad, bx[2] + pad, bx[3] + pad, sr, false); }
+  fogLightsSync(); bakeFogMachines();
 }
 function flushDirty() {
-  simChanges();
+  plChanges(); simChanges();
   if (dirty) { const d = dirty, g = dirtyG, sr = dirtyS; dirty = null; dirtyG = false; dirtyS = null; const t0 = performance.now(); bakeRegion(d[0], d[1], d[2], d[3], g, sr); VIEW.lastBake = Math.round(performance.now() - t0);
     for (const [k, q] of bakeQ) if (q.r[0] >= d[0] && q.r[1] >= d[1] && q.r[2] <= d[2] && q.r[3] <= d[3]) bakeQ.delete(k); }   // schon mit erledigt
-  if (!bakeQ.size) return;
-  // sichtbare Kacheln zuerst, je Bild höchstens ~4 ms (mindestens eine Kachel)
-  const t0 = performance.now(), mx = cam.x + VW / 2, my = cam.y + VH / 2; let n = 0;
-  const ks = [...bakeQ.values()].sort((a, b) => Math.hypot(a.tx * BQW - mx, (a.ty * BQH - my) * 2) - Math.hypot(b.tx * BQW - mx, (b.ty * BQH - my) * 2));
-  const lim = bootQ && performance.now() < bootQ ? 12 : BQ_MS;   // TEMPO: Start-Warteschlange schneller abarbeiten
-  for (const q of ks) { if (n && performance.now() - t0 > lim) break; bakeQ.delete(q.tx + ',' + q.ty); bakeRegion(q.r[0], q.r[1], q.r[2], q.r[3], !!q.g, q.s); n++; }
+}
+// TEMPO: Warteschlange am Bildende mit Zeitbudget nach der schon verbrauchten Bildzeit (Ziel ≤ 30 ms je Bild, sichtbare Lücken ≤ 42 ms);
+// eine Kachel wird in Zeilen-Scheiben gebacken (gerade Startzeilen + gyTop → bitgleich wie ungeteilt), Kosten je Bildpunkt gelernt (BK.ms).
+const BK = { ms: 0.004 };
+// TEMPO: VIEW.idle(fn, key) – Häppchen-Arbeit für alle Module (requestIdleCallback-Ersatz), läuft jedes Bild (auch in der Pause) mit dem Rest der Bildzeit (2–6 ms, Ziel ≤ 30 ms je Bild).
+// fn(ms) → true = noch nicht fertig. key: gleiche Aufgabe nicht doppelt einreihen.
+const IDLEQ = []; const IDLEK = new Set();
+function runIdle(ts0) { if (!IDLEQ.length) return; const t0 = performance.now(), lim = Math.max(2, Math.min(6, 30 - (t0 - ts0))); let n = 0;
+  while (IDLEQ.length && (!n || performance.now() - t0 < lim)) { const e = IDLEQ.shift(); n++; let more = false; try { more = e.fn(Math.max(1, lim - (performance.now() - t0))) === true; } catch (er) { console.warn('VIEW.idle', er); }
+    if (more) IDLEQ.push(e); else if (e.k) IDLEK.delete(e.k); } }
+function flushQueue(ts0) {
+  if (FLQ.length) { const t0 = performance.now(), lim = Math.max(1.5, Math.min(8, 28 - (t0 - ts0)));   // Nebel-Lampenschein (unauffällig, darf ein paar Bilder später kommen)
+    while (FLQ.length) { const f = FLQ[0]; if (!f.Ls) { const B = f.b; f.Ls = LIGHTS.filter(L => { const lsx = (OX + L.X - L.Y) / 4, lsy = (OY + (L.X + L.Y) / 2 - L.Z) / 4, R = L.r * 1.3 / 4; return lsx + R * 1.2 > B[0] && lsx - R * 1.2 < B[2] + 1 && lsy + R * 1.2 > B[1] && lsy - R * 1.2 < B[3] + 1; }); }
+      while (f.y <= f.b[3]) { fogRow(f, f.y++); if (performance.now() - t0 > lim) break; }
+      if (f.y > f.b[3]) FLQ.shift(); if (performance.now() - t0 > lim) break; } }
+  if (!bakeQ.size) { VIEW.bakeQ = 0; return; }
+  const t0 = performance.now(), mx = cam.x + VW / 2, my = cam.y + VH / 2, vx0 = cam.x, vy0 = cam.y, vx1 = cam.x + VW, vy1 = cam.y + VH;
+  // nächste Kachel ohne Sortieren der ganzen Schlange (bei 2000 Kacheln kostete das Sortieren selbst mehrere ms je Bild)
+  const dq = a => { const x = a.tx * BQW - mx, y = (a.ty * BQH - my) * 2; return x * x + y * y; };
+  const next = () => { let b = null, bd = 1e30; for (const a of bakeQ.values()) { const d = dq(a); if (d < bd) { bd = d; b = a; } } return b; };
+  const vis = q => q.r[2] >= vx0 - 24 && q.r[0] <= vx1 + 24 && q.r[3] >= vy0 - 24 && q.r[1] <= vy1 + 48;
+  let q = next(); const urgent = vis(q) || (bootQ && t0 < bootQ), spent = t0 - ts0;
+  const lim = Math.max(urgent ? 6 : 3, Math.min(urgent ? 20 : 12, (urgent ? 42 : 30) - spent));
+  let n = 0;
+  for (; q; q = bakeQ.size ? next() : null) {
+    const el = performance.now() - t0; if (n && el > lim) break;
+    const w = q.r[2] - q.r[0] + 1, rows = q.r[3] - q.r[1] + 1; let y1 = q.r[3];
+    const can = Math.floor((lim - el) / (BK.ms * w));
+    if (can < rows) { y1 = q.r[1] + Math.max(6, can) - 1; if ((y1 + 1) & 1) y1--; if (y1 < q.r[1]) y1 = q.r[1] + 1; if (y1 >= q.r[3] - 1) y1 = q.r[3]; }   // nächste Scheibe beginnt auf gerader Zeile
+    if (q.gt == null) q.gt = Math.max(1, q.r[1] - 1);
+    const a = performance.now(); bakeRegion(q.r[0], q.r[1], q.r[2], y1, !!q.g, q.s, q.gt); const d = performance.now() - a, px = w * (y1 - q.r[1] + 1);
+    { const m = d / px; BK.ms = m > BK.ms ? BK.ms * 0.4 + m * 0.6 : BK.ms * 0.9 + m * 0.1; }
+    n++;
+    if (y1 >= q.r[3]) bakeQ.delete(q.tx + ',' + q.ty); else { q.r = [q.r[0], y1 + 1, q.r[2], q.r[3]]; break; }   // Rest der Kachel im nächsten Bild
+  }
   VIEW.lastSlice = Math.round(performance.now() - t0); VIEW.bakeQ = bakeQ.size; if (!bakeQ.size) bootQ = 0;
 }
 function tileBox(x0, y0, x1, y1) { const xs = [], ys = []; for (const [x, y] of [[x0, y0], [x1 + 1, y0], [x0, y1 + 1], [x1 + 1, y1 + 1]]) { xs.push(OX + (x - y) * 16); ys.push(OY + (x + y) * 8); } return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
@@ -364,7 +510,12 @@ function dirOf(e) {
   if (Math.abs(dx) + Math.abs(dy) > 0.01) e._dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 3) : (dy > 0 ? 1 : 2);
   return e._dir || 0;
 }
-function lightsNear(X, Y, pad) { const out = []; for (const L of LIGHTS) if (Math.abs(L.X - X) < L.r + pad && Math.abs(L.Y - Y) < L.r + pad) out.push(L); return out; }
+let LGR = null, LGS = null; const LGC = 64;   // TEMPO: Lampen-Raster (64 Welt-Punkte), neu wenn LIGHTS neu ist
+function lightsNear(X, Y, pad) { const out = [];
+  if (pad > 16) { for (const L of LIGHTS) if (Math.abs(L.X - X) < L.r + pad && Math.abs(L.Y - Y) < L.r + pad) out.push(L); return out; }
+  if (LGS !== LIGHTS) { LGS = LIGHTS; LGR = new Map(); for (let i = 0; i < LIGHTS.length; i++) { const L = LIGHTS[i], R = L.r + 16; for (let cy = Math.floor((L.Y - R) / LGC); cy <= Math.floor((L.Y + R) / LGC); cy++) for (let cx = Math.floor((L.X - R) / LGC); cx <= Math.floor((L.X + R) / LGC); cx++) { const k = (cy + 1000) * 4096 + cx + 1000; let a = LGR.get(k); if (!a) LGR.set(k, a = []); a.push(i); } } }
+  const a = LGR.get((Math.floor(Y / LGC) + 1000) * 4096 + Math.floor(X / LGC) + 1000); if (!a) return out;
+  for (const i of a) { const L = LIGHTS[i]; if (Math.abs(L.X - X) < L.r + pad && Math.abs(L.Y - Y) < L.r + pad) out.push(L); } return out; }
 const PROF = {}, RIP = new Float32Array(63); let F = null; // Lichtwerte des aktuellen Bildes
 // Ersatz-Figur, falls die Figuren-Grafik (PEOPLEART) fehlt: schlichte Gestalt in den Farben der Person
 const fbFig = {};
@@ -613,7 +764,8 @@ function renderOverview(real) {
   const ds = Math.max(1.5, SCALE * 3); ctx.fillStyle = F.day > 0.5 ? '#3a2a1a' : '#ffe7a0';
   for (const p of S.people) { if (p.st === 'in' || p.st === 'away') continue; const [sx, sy] = toScreen(p.x, p.y - 3, 0); ctx.fillRect((sx - cam.x) * SCALE - ds / 2, (sy - cam.y) * SCALE - ds, ds, ds); }
   ctx.fillStyle = '#c8302a'; for (const c of SIM.cars || []) { const [sx, sy] = toScreen(c.x, c.y, 0); ctx.fillRect((sx - cam.x) * SCALE - ds / 2, (sy - cam.y) * SCALE - ds / 2, ds, ds * 0.7); }
-  if (mid && window.VIERTEL && VIERTEL.drawOv) VIERTEL.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);   // VIERTEL: Holzschilder auch in der mittleren Stufe
+  if (mid && window.VIERTEL && VIERTEL.drawOv) VIERTEL.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);
+  if (mid && window.REPARATUR) REPARATUR.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);   // REPARATUR R14: Schilder in der mittleren Stufe   // VIERTEL: Holzschilder auch in der mittleren Stufe
   drawClouds(sw, sh, tk);
   if (camMoved || !OVL || OVL.style.display === 'none') ovLabels(true);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
@@ -697,17 +849,21 @@ function render(dt) {
     const MAXF = window.__MAXFIG || (window.GQ && GQ.maxFig) || 250; /* GRAFIK */ if (list.length > MAXF) { const fid = SIM.followId; list.sort((a, b) => (a.id === fid ? -1 : b.id === fid ? 1 : a._sd - b._sd)); list.length = MAXF; const inL = new Set(list); for (let i = 0, n = list.length; i < n; i++) { const e = list[i]; if (e.talkT > 0 && e.talkW) { const o = SIM.personById(e.talkW); if (o && !inL.has(o) && o.st !== 'in' && o.st !== 'away') { list.push(o); inL.add(o); } } } } }   // Gesprächspaare nie trennen   // nur Sichtbares; bei Grafikstufe höchstens MAXF Figuren (die nächsten zur Bildmitte)
   for (const q of S.queue) for (const p of q.members) if (!p.hid) list.push(p);
   if (SIM.wilma) list.push(SIM.wilma);
+  if (window.REPARATUR && REPARATUR.figuren) REPARATUR.figuren(list);   // REPARATUR R12a: Arbeiter als Figuren (gleiches Licht, nach Tiefe sortiert)
   list.sort((a, b) => (a.x + a.y) - (b.x + b.y));
   VIEW.drawn = list;   // für Prüfskripte: wer in diesem Bild gezeichnet wird
   figBudget = Math.min(1, figBudget + 0.34);   // höchstens jedes 3. Bild ein neues Figuren-Bild erzeugen
+  const REPAPI = window.REPARATUR && REPARATUR.boden ? { spr: drawSpriteFast, lit: drawSpriteLit, A, modelOf, OX, OY, cx, cy, VW, VH, dark: F.dark } : null; if (REPAPI) REPARATUR.boden(REPAPI);   // REPARATUR R12b: Schäden am Boden / an der Wand
   for (const e of list) drawChar(e, cx, cy);
   { const bu = SIM.bus; if (bu) { const sp = A.model('bus', (bu.dir & 1) | (bu.neg ? 4 : 0) | (SIM.dayLight && SIM.dayLight() < 0.5 ? 2 : 0)); drawSpriteFast(sp, Math.round(OX + (bu.x - 16) - (bu.y - 16) - sp.ax), Math.round(OY + (bu.x - 16 + bu.y - 16) / 2 - sp.ay), cx, cy, bu.x + bu.y - 6); } }   // Bus der Zuzügler (Tiefe = Mitte, damit das Wartehäuschen davor liegt)
+  if (REPAPI) REPARATUR.wagenZ(REPAPI);   // REPARATUR R12: Dienst-Wagen mit Rundumlicht
   for (const vn of SIM.vans || []) { const sp = A.model('van', (vn.dir & 1) | (vn.col << 1)); drawSpriteFast(sp, Math.round(OX + (vn.x - 8) - (vn.y - 8) - sp.ax), Math.round(OY + (vn.x - 8 + vn.y - 8) / 2 - sp.ay), cx, cy, vn.x + vn.y + 6); }   // Lieferwagen der Spedition
   let nCar = 0; const maxCar = (window.GQ && GQ.cars) || 48;
   for (const c of SIM.cars || []) { if (nCar >= maxCar) break; const sx = OX + (c.x - 8) - (c.y - 8) - cx, sy = OY + (c.x - 8 + c.y - 8) / 2 - cy; if (sx < -40 || sy < -40 || sx > VW + 20 || sy > VH + 20) continue; nCar++; const sp = A.model('pkw', (c.dir & 1) | c.v); drawSpriteFast(sp, Math.round(sx + cx - sp.ax), Math.round(sy + cy - sp.ay), cx, cy, c.x + c.y + 6); }   // Autos der Bewohner und Taxis
   PR('chars');
   // 3) Partikel, Geschosse, bewegte Lichter
   const dyn = [];
+  if (window.REPARATUR && REPARATUR.lichter) REPARATUR.lichter(dyn, toScreen, cx, cy, F.dark);   // REPARATUR R12d: Schein des Rundumlichts
   for (const p of SIM.parts) {
     if (p.kind === 'num') continue;
     const [sx, sy] = toScreen(p.x, p.y - 3, p.z), vx = Math.round(sx - cx), vy = Math.round(sy - cy); if (vx < 1 || vy < 1 || vx >= VW - 1 || vy >= VH - 1) continue;
@@ -819,7 +975,7 @@ function render(dt) {
   const ox4 = Math.floor(cx / 4), oy4 = Math.floor(cy / 4);
   for (const p of vparts) if (p.k === 'smoke') {
     const [sx, sy] = toScreen(p.x, p.y, p.z), gx = sx / 4 - ox4, gy = sy / 4 - oy4, rr = (p.r + p.t * (p.fog ? 3.5 : 2.2)) / 4, a = Math.sin(Math.PI * p.t / p.life) * (p.fog ? 0.5 : p.steam ? 0.36 : 0.42) * (1 - F.dark * 0.3);
-    for (let y = Math.max(0, Math.floor(gy - rr)); y <= Math.min(fh - 1, gy + rr); y++) for (let x = Math.max(0, Math.floor(gx - rr)); x <= Math.min(fw - 1, gx + rr); x++) { const q = Math.hypot(x - gx, (y - gy) * 1.2) / rr; if (q < 1) smk[y * fw + x] += (1 - q * q) * a; }
+    for (let y = Math.max(0, Math.floor(gy - rr)); y <= Math.min(fh - 1, gy + rr); y++) for (let x = Math.max(0, Math.floor(gx - rr)); x <= Math.min(fw - 1, gx + rr); x++) { const ex = x - gx, ey = (y - gy) * 1.2, q = Math.sqrt(ex * ex + ey * ey) / rr; if (q < 1) smk[y * fw + x] += (1 - q * q) * a; }
   }
   const S0 = SIM.S, dl = SIM.dayLight(), morning = S0.time > 0.16 && S0.time < 0.42 ? Math.sin((S0.time - 0.16) / 0.26 * Math.PI) : 0;
   const fk = SIM.fogK, fogA = (0.035 + morning * 0.2 + F.dark * 0.16 + F.wet * 0.2) * fk + Math.max(0, fk - 0.55) * 0.3 * Math.max(F.dark, morning); // Herz des Tals lichtet den Nebel
@@ -928,7 +1084,8 @@ function drawFund(cx, cy) {
 }
 function overlays(cx, cy) {
   drawSigns(cx, cy); drawFund(cx, cy); if (window.BESONDER) BESONDER.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);   // BESONDER
-  if (window.VIERTEL && VIERTEL.draw) VIERTEL.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);   // VIERTEL: festes Holzschild je Viertel
+  if (window.VIERTEL && VIERTEL.draw) VIERTEL.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);
+  if (window.REPARATUR) REPARATUR.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);   // REPARATUR R13: Schäden, Arbeiter, Schilder   // VIERTEL: festes Holzschild je Viertel
   const S = SIM.S, fid = SIM.followId, tk = SIM.clockT;
   for (const b of S.b) {
     const d = SIM.DB(b); if (d.land || d.flat) continue; const [sx, sy] = toScreen((b.x + d.w / 2) * 16, (b.y + d.h / 2) * 16); const X = Math.round(sx - cx), Y = Math.round(sy - cy);
@@ -962,17 +1119,17 @@ function overlays(cx, cy) {
 }
 
 // NAH: was js/nahdetail.js vom Bild braucht (nur lesen). overlay(g) zeichnet die Anzeigen (Schilder, Markierungen, Blasen) noch einmal auf die Nah-Leinwand.
-const NAPI = { W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
+const NAPI = { ground: (X, Y, sx, sy) => gAt(X, Y, sx, sy), W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
 // ---------- Hauptschleife ----------
 function frame(ts) {
   const ts0 = performance.now();
   const real = Math.min(0.1, (ts - lastT) / 1000 || 0); lastT = ts;
   const S = SIM.S;
   liftTick(real);   // GEBIET
-  litPoll(real);
+  litPoll(real); flPoll(real);   // FLAECHE
   if (cineOn && performance.now() - cineT > 6000 && !(window.REGIE && REGIE.busy)) cineOn = false;   // Sicherung: Regie-Kamera ohne Regie hängt fest → Eingaben wieder frei
   if (cineOn) SIM.cineTick(real);
-  { const t0 = performance.now(); if (!paused && !uiHold) { let dt = real * S.speed; inSim = true; try { while (dt > 0) { const d = Math.min(dt, 0.05); SIM.step(d); dt -= d; } } finally { inSim = false; } G._tick(real); } PROF.sim = (PROF.sim || 0) * 0.95 + (performance.now() - t0) * 0.05; }
+  { const t0 = performance.now(); if (!paused && !uiHold) { let dt = real * S.speed; inSim = true; SIM.inFrame = true; try { while (dt > 0) { const d = Math.min(dt, 0.05); SIM.step(d); dt -= d; } } finally { inSim = false; SIM.inFrame = false; } /* TEMPO: SIM.inFrame */ G._tick(real); } PROF.sim = (PROF.sim || 0) * 0.95 + (performance.now() - t0) * 0.05; }
   if (pan.vx || pan.vy) { cam.x += pan.vx * real; cam.y += pan.vy * real; pan.vx *= 0.9; pan.vy *= 0.9; if (Math.abs(pan.vx) < 2) pan.vx = 0; if (Math.abs(pan.vy) < 2) pan.vy = 0; clampCam(); }
   const fp = cineOn ? null : SIM.followPos(); if (fp && !gest) { const [sx, sy] = toScreen(fp[0], fp[1] - 3, 0), k = Math.min(1, real * 4); cam.x += (sx - VW / 2 - cam.x) * k; cam.y += (sy - VH / 2 - cam.y) * k; clampCam(); }
   zoomSettle(real);
@@ -982,6 +1139,8 @@ function frame(ts) {
   if (OVR) renderOverview(real); else render(real);
   if (window.NAH) NAH.frame(OVR ? null : NAPI, real);   // NAH: feine Detail-Ebene über dem Bild (js/nahdetail.js)
   { const t1 = performance.now(); uiT += real; if (uiT > 0.25) { uiT = 0; ui.update(); } if (ghost && ui.lagePos) ui.lagePos(); PROF.ui = (PROF.ui || 0) * 0.95 + (performance.now() - t1) * 0.05; }
+  flushQueue(ts0);   // TEMPO: Nachbacken mit dem Rest der Bildzeit
+  runIdle(ts0);   // TEMPO: Häppchen anderer Module (VIEW.idle)
   PROF.frame = (PROF.frame || 0) * 0.95 + (performance.now() - ts0) * 0.05;
   fpsA += real; fpsN++; if (fpsA > 1) { fps = Math.round(fpsN / fpsA); fpsA = 0; fpsN = 0; }
   requestAnimationFrame(frame);
@@ -1083,6 +1242,7 @@ function tap(cxp, cyp) {
   if (bb) { sel = bb; if (ST && ST.tapBuilding(bb)) return; return ui.binfo(bb); }
   { const ga = window.GEBIET && signAt(bx, by) || (window.GEBIET && tx >= 0 && ty >= 0 && tx < MW && ty < MH && !SIM.unlocked(tx, ty) ? GEBIET.areaAt(tx, ty) : null); if (ga && !GEBIET.has(ga.id)) { sel = null; ui.close && ui.close(); return GEBIET.offer(ga.id); } }   // GEBIET: Nebel-Gebiet → Kaufkarte
   if (tx >= 0 && ty >= 0 && tx < MW && ty < MH && !SIM.unlocked(tx, ty)) { if (tx >= 44 || ty >= 30 || tx === 0 || ty === 0) { sel = null; return ui.close && ui.close(); } sel = null; return ui.expand(); }
+  if (window.FLAECHE && tx >= 0 && ty >= 0 && tx < MW && ty < MH && FLAECHE.at(tx, ty) && ui.flInfo) { sel = null; return ui.flInfo(FLAECHE.at(tx, ty)); }   // FLAECHE: Fläche antippen → Flächen-Fenster
   sel = null; ui.close();
 }
 
@@ -1102,6 +1262,7 @@ function thumb(id) {
   if (thumbs[id]) return thumbs[id];
   const d = G.BDEF[id];
   try { const A2 = window.ART2; if (A2 && A2.thumb) { if (d && d.paint && d.terr > 2) return thumbs[id] = A2.thumb(id === 'road_cross' ? 'crossing' : id, 0, 0); if (d && !d.paint && A2.has(ARTID(id))) return thumbs[id] = A2.thumb(ARTID(id), 0, 0); } } catch (e) { /* alter Weg unten */ }
+  if (d && (d.fl || d.flAb) && window.FLART && !(d.fl === 'park' && !d.paintObj)) return thumbs[id] = flThumb(id, d);   // FLAECHE: Vorschaubild Boden + typisches Teil
   if (d && d.paint) {
     const tt = d.terr, w = 64, h = 34, terr = () => tt;
     const c = litCanvas(w, h, (x, y) => { const sx = x - 32, sy = y - 1; if (Math.abs(sx) / 32 + Math.abs(sy - 16) / 16 > 1) return null; const X = 24 + sy + sx / 2, Y = 24 + sy - sx / 2; const g = A.ground(X, Y, x, y, terr); return [g.c.slice(), [0, 0, 1], [0, 0, 0], g.sp]; });
@@ -1112,6 +1273,17 @@ function thumb(id) {
   return thumbs[id] = litCanvas(sp.w, sp.h, (x, y) => { const k = y * sp.w + x; if (sp.dep[k] < -1e8) return null; const k3 = k * 3; return [[sp.alb[k3], sp.alb[k3 + 1], sp.alb[k3 + 2]], [sp.nrm[k3], sp.nrm[k3 + 1], sp.nrm[k3 + 2]], [sp.emi[k3], sp.emi[k3 + 1], sp.emi[k3 + 2]], sp.sp[k]]; });
 }
 
+// FLAECHE: Vorschaubild einer Fläche: Rauten-Kachel mit Flächen-Boden + ein typisches Teil darauf
+const FLTH = { feld: ['acker', 'fl_vogelscheuche', 0], weide: ['weide', 'fl_kuh', 1], forst: ['waldboden', 'fl_laubbaum', 2], markt: ['pflaster', 'fl_marktstand', 0], park: ['rasen', 'fl_baum', 1] };
+function flThumb(id, d) {
+  const th = FLTH[d.fl] || ['rasen', null, 0], w = 64, h = 34, R = FLART;
+  const g = litCanvas(w, h, (x, y) => { const sx = x - 32, sy = y - 1; if (Math.abs(sx) / 32 + Math.abs(sy - 16) / 16 > 1) return null; const X = 24 + sy + sx / 2, Y = 24 + sy - sx / 2, z = { x: Math.floor(X / 16), y: Math.floor(Y / 16), k: th[0], v: 1, dir: 0, rand: 0, mask: 15, jz: 1 };
+    const q = R.boden(X, Y, x, y, z) || A.ground(X, Y, x, y, () => 0); return [q.c.slice(), [0, 0, 1], [0, 0, 0], q.sp || 0]; });
+  if (d.flAb) { const x = g.getContext('2d'); x.strokeStyle = '#ff5a4a'; x.lineWidth = 3; x.beginPath(); x.moveTo(22, 9); x.lineTo(42, 25); x.moveTo(42, 9); x.lineTo(22, 25); x.stroke(); return g; }
+  if (!th[1]) return g; const sp = A.model(th[1], th[2], 0); if (!sp) return g;
+  const s = litCanvas(sp.w, sp.h, (x, y) => { const k = y * sp.w + x; if (sp.dep[k] < -1e8) return null; const k3 = k * 3; return [[sp.alb[k3], sp.alb[k3 + 1], sp.alb[k3 + 2]], [sp.nrm[k3], sp.nrm[k3 + 1], sp.nrm[k3 + 2]], [sp.emi[k3], sp.emi[k3 + 1], sp.emi[k3 + 2]], sp.sp[k]]; });
+  const top = Math.max(0, sp.ay - 1), c = A.cv(Math.max(w, sp.w), Math.max(h + top, top + 1 - sp.ay + sp.h)), x = c.getContext('2d'); x.drawImage(g, 0, top); x.drawImage(s, Math.round(32 - sp.ax), Math.round(top + 1 - sp.ay)); return c;
+}
 // ---------- Anbindung an Logik und Menü ----------
 function fullBake() { buildInst(); bakeRegion(0, 0, W - 1, H - 1, true); bakeFogLights(); bakeLock(); bakeFogMachines(); }
 // TEMPO: Start ohne 2-Sekunden-Hänger – Bildausschnitt (+Rand) sofort backen, übrige Kacheln in die Warteschlange (sichtbare zuerst, beim Start größeres Zeitfenster je Bild)
@@ -1140,7 +1312,8 @@ const VIEW = window.VIEW = {
     if (S.cam && S.cam.x !== undefined) { cam.x = S.cam.x - VW / 2; cam.y = S.cam.y - VH / 2; }
     else { const [sx, sy] = toScreen(21 * 16, 15 * 16); cam.x = sx - VW / 2; cam.y = sy - VH / 2; }
     clampCam();
-    const t0 = performance.now(); bootBake(); VIEW.bakeMs = Math.round(performance.now() - t0);   // TEMPO: nur der sichtbare Teil sofort, der Rest verteilt (flushDirty)
+    const t0 = performance.now(); bootBake(); VIEW.bakeMs = Math.round(performance.now() - t0);
+    setTimeout(prewarm, 1500);   // TEMPO   // TEMPO: nur der sichtbare Teil sofort, der Rest verteilt (flushDirty)
   },
   run() { requestAnimationFrame(frame); },
   requal() { zoomLimits(); zf = clamp(zf || SCALE, zMin, ZMAX); applyZoom(); },   // GRAFIK: Stufe gewechselt → Zoom-Grenze neu
@@ -1149,27 +1322,24 @@ const VIEW = window.VIEW = {
     const b = tileBox(a.x0 - 1, a.y0 - 1, a.x1 + 1, a.y1 + 1), box = [Math.max(0, Math.floor(b[0] / 4) - 14), Math.max(0, Math.floor(b[1] / 4) - 9), Math.min(FW4 - 1, Math.ceil(b[2] / 4) + 14), Math.min(FH4 - 1, Math.ceil(b[3] / 4) + 9)];   /* NEBELRAND: weicher Rand reicht weiter */
     if (LIFT) { const P = LIFT.box; box[0] = Math.min(box[0], P[0]); box[1] = Math.min(box[1], P[1]); box[2] = Math.max(box[2], P[2]); box[3] = Math.max(box[3], P[3]); }   // NEBELRAND: zweiter Kauf während der Animation – alten Bereich mitnehmen, sonst bleibt ein halb gelichtetes Rechteck stehen
     LIFT = { a, from, to, box, t: 0, dur: 3.5 };
-    queueBake(b[0] - 40, b[1] - 80, b[2] + 40, b[3] + 20, [b[0] - 40, b[1] - 80, b[2] + 40, b[3] + 20], true); bakeFogLights();
+    queueBake(b[0] - 40, b[1] - 80, b[2] + 40, b[3] + 20, [b[0] - 40, b[1] - 80, b[2] + 40, b[3] + 20], true); fogLightsSync();   // TEMPO
   },
+  flNeu(o) { flBuild(true); buildInst(); const b = tileBox(o.x0 - 1, o.y0 - 1, o.x1 + 1, o.y1 + 1); queueBake(b[0] - 24, b[1] - 96, b[2] + 24, b[3] + 24, [b[0] - 40, b[1] - 110, b[2] + 90, b[3] + 30], true); fogLightsSync(); },   // FLAECHE: Fläche aus der Uhr neu (Markttag, Monat) – verteilt nachbacken, kein Hänger (flaechen-art.js uhrTakt)
   changed(kind, o) {
+    if (kind === 'fl') { flBuild(true); buildInst(); const b = tileBox(o.x0 - 1, o.y0 - 1, o.x1 + 1, o.y1 + 1); markDirty(b[0] - 24, b[1] - 96, b[2] + 24, b[3] + 24, true, [b[0] - 40, b[1] - 110, b[2] + 90, b[3] + 30]); fogLightsSync(); return; }   // FLAECHE: Fläche gemalt/ausgebaut/abgerissen
     if (kind === 'o' && window.FUND && !(o && o.bs)) try { FUND.cut(o); } catch (e) { /* egal */ }   // Fundstücke: Baum gefällt (BESONDER: Ausbau einer Besonderheit zählt nicht)
     if (kind === 'ring') { bakeLock(); { const R = SIM.RINGS[Math.min(2, SIM.S.ring)], b = tileBox(R.x - 1, R.y - 1, R.x + R.w, R.y + R.h); queueBake(b[0], b[1] - 60, b[2], b[3], [b[0], b[1] - 60, b[2], b[3]], true); } return; }   // altes Tal neu backen (Schatten/Verdeckung, verteilt)
     if (inSim && kind !== 't' && o) { simCh.push(o); return; }   // aus der Simulation: gesammelt und verteilt nachbacken (flushDirty)
     if (kind === 't') { const b = tileBox(o.x - 1, o.y - 1, o.x + 1, o.y + 1); markDirty(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, true); return; }
-    // Gebäude/Objekt geändert: altes und neues Bild + Schatten/Lichtbereich neu backen
-    const old = inst.filter(s => s.ref === o).map(instBox);
-    buildInst();
-    const now = inst.filter(s => s.ref === o).map(instBox);
-    let bx = [1e9, 1e9, -1e9, -1e9];
-    for (const q of [...old, ...now]) bx = [Math.min(bx[0], q[0]), Math.min(bx[1], q[1]), Math.max(bx[2], q[2]), Math.max(bx[3], q[3])];
-    if (bx[0] > bx[2]) return;
-    const pad = 72; markDirty(bx[0] - pad, bx[1] - pad, bx[2] + pad, bx[3] + pad, false, [bx[0] - 20, bx[1] - 34, bx[2] + 70, bx[3] + 20]);
-    bakeFogLights(); bakeFogMachines();
+    // Gebäude/Objekt geändert: altes und neues Bild + Schatten/Lichtbereich neu backen – TEMPO: gesammelt am Anfang des nächsten Bildes (plChanges)
+    if (o && !plCh.includes(o)) plCh.push(o);
   },
   unsel(e) { if (sel === e) { sel = null; } },
   center() { const [X, Y] = screenToGround(cam.x + VW / 2, cam.y + VH / 2); return [X, Y + 3]; },
   camSave() { return { x: cam.x + VW / 2, y: cam.y + VH / 2 }; },
   get fps() { return fps; },
+  idle(fn, k) { if (k && IDLEK.has(k)) return false; if (k) IDLEK.add(k); IDLEQ.push({ fn, k }); return true; },   // TEMPO: Häppchen-Läufer (siehe runIdle)
+  get idleN() { return IDLEQ.length; },
 };
 Object.defineProperties(G, Object.getOwnPropertyDescriptors({
   setTool(id) {

@@ -117,7 +117,7 @@ function placeStern() {
   const b = sternB(); if (b) { b.closed = G.S.flags.reno_sternwarte ? 0 : 1; b.v = G.S.flags.k2_finale ? 1 : 0; try { window.VIEW && VIEW.changed('b', b); } catch (e) { /* egal */ } } return b;
 }
 // ---------- Start: Brief im Rathaus-Postfach (auch alte Spielstände mit fertigem Kapitel 1, Freies Spiel ab Markt) ----------
-function k2letter() { const F = G.S.flags; if (F.k2brief) return; const ch1 = !F.free && (st().done.markt || st().i >= quests.length), free = F.free && G.S.stage >= 1; if (!ch1 && !free) return; if (window.ui && ui.open === 'kend') return;
+function k2letter() { const F = G.S.flags; if (F.k2brief) return; const ch1 = !F.free && (st().done.markt || st().i >= quests.length) && F.kapEnd, free = F.free && G.S.stage >= 1; if (!ch1 && !free) return; if (window.ui && ui.open === 'kend') return;
   F.k2brief = 1; window.SND && SND.play('brief'); const B = K2T.brief; G.post.add({ kind: 'story', k2start: 1, who: whoOf(R).who, key: R, title: tx(B.subj), lines: B.lines.map(l => tx(l)), mood: 'nett' }); window.ui && ui.toast && ui.toast(tx(B.subj)); }
 function k2begin(it) { const F = G.S.flags; if (it) it.done = 1; if ((+F.kapitel || 1) >= 2) return; F.kapitel = 2; k2(); window.SND && SND.jingle && SND.jingle('kapitel', 'aufgabe'); }
 // ---------- Ablauf ----------
@@ -155,7 +155,7 @@ function k2slow() {
   if (!window.K2TXT) return; const F = G.S.flags, S0 = G.S; k2letter(); if ((+F.kapitel || 1) < 2) return; const K = k2(), q = k2cur();
   if (window.GEBIET && GEBIET.has && GEBIET.has('huegel') && !sternB()) placeStern();
   if (K.done.lampe || (q && Q2.indexOf(q) >= Q2.findIndex(x => x.id === 'bahnsteig'))) k2menu();
-  if (q && q.id === 'gruender' && K.miloDay != null && S0.day >= K.miloDay && !K.founded) { K.founded = 1; S0.stat.founderLoans = (S0.stat.founderLoans || 0) + 1; const m = main('milo'); if (m) { m.geld = (m.geld || 0) + 120; m.glow = 3; } }
+  if (q && q.id === 'gruender' && K.miloDay != null && S0.day >= K.miloDay && !K.founded) { K.founded = 1; S0.stat.founderLoans = (S0.stat.founderLoans || 0) + 1; const m = main('milo'); if (m) { m.geld = (m.geld || 0) + (window.WOHL ? WOHL.betrag(120) : 120); m.glow = 3; }   /* WOHL */ }
   if (q && q.id === 'kleinstadt' && S0.people.length >= 100 && !K.hugo && !I.showing && !uiBusy()) { K.hugo = 1; k2say(QT('kleinstadt').hugo, { auto: 1 }); }
   if (q && caseOf(q.id) && K.intro[q.id] && !K.tafelHint && !I.showing && !queue.length && !uiBusy()) { K.tafelHint = 1; k2say([{ who: R, mood: 'idee', lines: [K2T.tafel.hint] }], { auto: 1 }); }
   try { baumTick(); } catch (e) { /* egal */ }
@@ -171,7 +171,7 @@ G.on('event', e => { if (!G.S || (+G.S.flags.kapitel || 1) < 2) return; const K 
 });
 // Quills erster Monatsbericht (nach der Bank)
 function k2month() { if (!window.K2TXT || (+G.S.flags.kapitel || 1) < 2) return; const K = k2(); if (!K.done.bank || K.quillBrief) return; K.quillBrief = 1;
-  const sp = Math.round(G.S.people.reduce((a, p) => a + Math.max(0, p.geld || 0), 0)), kr = (G.S.stat.founderLoans || 0) + (G.S.stat.kredit || 0);
+  const sp = String(Math.round(G.S.people.reduce((a, p) => a + Math.max(0, p.geld || 0), 0))).replace(/\B(?=(\d{3})+(?!\d))/g, window.LANG === 'en' ? ',' : '.'), kr = (G.S.stat.founderLoans || 0) + (G.S.stat.kredit || 0);
   G.post.add({ kind: 'info', who: K2T.names.quill, key: 'quill', title: tx(K2T.letters.quill).replace('{s}', sp).replace('{k}', kr).slice(0, 60) + ' …', lines: [tx(K2T.letters.quill).replace('{s}', sp).replace('{k}', kr)] }); }
 // ---------- Ziel-Hilfen: goldene Funkel-Marken über den Orten, Hinfahren-Knöpfe in „Ziele“, Rosies Tipp nach 2 Tagen ohne Fortschritt ----------
 const bOfT = t => G.S.b.find(b => b.t === t && !b.closed) || G.S.b.find(b => b.t === t);
