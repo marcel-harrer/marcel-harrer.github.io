@@ -171,11 +171,12 @@ window.K2TXT = {
     fest: L('Tippe das Rathaus an und wähle drei Stände.', 'Tap the town hall and pick three stalls.'), festNacht: L('Um 21:40 ruft Rosie dich auf den Hügel.', 'At 9:40 pm Rosie calls you up the hill.'),
     epilog: L('Tippe die Sternwarte an.', 'Tap the observatory.'),
     tipp: L('Kleiner Tipp, {name}: ', 'A little tip, {name}: '),
-    hin: L('Hinfahren: {x}', 'Go there: {x}'), zur: { rathaus: L('Rathaus', 'Town hall'), laden: L('Laden', 'Shop'), huegel: L('Hügel', 'Hill'), stern: L('Sternwarte', 'Observatory'), polizei: L('Polizei', 'Police'), bus: L('Bushaltestelle', 'Bus stop'), bahn: L('Bahnsteig', 'Platform'), bank: L('Bank', 'Bank'), lupe: L('nächste Lupe', 'next magnifier'), milo: L('Milo', 'Milo') },
+    hin: L('Hinfahren: {x}', 'Go there: {x}'), zur: { bahnZeit: L('Bahnsteig, bis 21:40 vorspulen', 'Platform, fast-forward to 9:40 pm'), rathaus: L('Rathaus', 'Town hall'), laden: L('Laden', 'Shop'), huegel: L('Hügel', 'Hill'), stern: L('Sternwarte', 'Observatory'), polizei: L('Polizei', 'Police'), bus: L('Bushaltestelle', 'Bus stop'), bahn: L('Bahnsteig', 'Platform'), bank: L('Bank', 'Bank'), lupe: L('nächste Lupe', 'next magnifier'), milo: L('Milo', 'Milo') },
     bau: L('{x} bauen', 'Build {x}'), post: L('Postfach öffnen', 'Open mailbox'), bankF: L('Bank-Fenster', 'Bank window'), tafel: L('Fall-Tafel', 'Case board'), festP: L('Fest planen', 'Plan the festival'), wohnen: L('Wohnhäuser', 'Homes'), kasse: L('Kasse', 'Ledger'),
     baum: L('Zwischen den Bäumen am Hügel glitzert etwas … Tipp auf den Stern über dem Wald: Jeder Tipp fällt einen Baum, bis du etwas findest.', 'Something glints among the trees on the hill … Tap the star above the woods: each tap fells a tree until you find something.'),
     // Mini-Mission „Baum fällen“ (früh in Kapitel 2)
     fStart: L('Der alte Baum vor dem Rathaus wirft zu viel Schatten, {name}. Tipp ihn an und fälle ihn – ich schau dir zu.', 'The old tree by the town hall casts too much shade, {name}. Tap it and fell it – I’ll watch.'),
+    bahnFast: L('Die Zeit läuft jetzt schneller bis 21:40 – dann kommt Wilma an den Bahnsteig.', 'Time now runs faster until 9:40 pm – then Wilma comes to the platform.'),
     fHilf: L('Tippe auf den leuchtenden Stern über dem Baum, dann wird er gefällt.', 'Tap the glowing star above the tree to fell it.'),
     fLob: L('Wunderbar! Antippen, fällen, fertig. Das Holz verkaufe ich an Hugo – hier, 100 G für dich.', 'Wonderful! Tap, fell, done. I’ll sell the wood to Hugo – here, 100 G for you.'),
     fZiel: L('Baum fällen', 'Fell a tree'),

@@ -415,7 +415,7 @@ function zielOrte(q) {
   if (id === 'sternwarte' || id === 'epilog') addB('stern', sternB());
   if (id === 'lampe') { if (!(window.FUND && FUND.has('linse'))) { const hw = hillWood(); add('huegel', hw, () => { const px = hw[0] / 16, py = hw[1] / 16; let t = null, bd = 1e9; for (const o of SIM.objs || []) { if (!['pine', 'dead', 'bush'].includes(o.kind) || o.bs || !SIM.unlocked(o.x, o.y)) continue; const d = Math.hypot(o.x - px, o.y - py); if (d < bd) { bd = d; t = o; } } if (t && bd < 12 && SIM.fell && SIM.fell(t)) { camTo([t.x * 16 + 8, t.y * 16 + 8]); return; } camTo(hw); window.ui && ui.toast && ui.toast(tx(HL().baum)); }); /* Stern antippen = nächsten Baum im Hügel-Wald fällen */ }   // nur ein dezentes Funkeln über dem Hügel-Wald
     if (!F.lamp_key) addB('rathaus', bOfT('rathaus')); if (!F.lamp_brenner) { const sb = miloShopB(); if (sb) addB('laden', sb); else if (F.lamp_key) addB('rathaus', bOfT('rathaus')); } }
-  if (id === 'bahnsteig') { if (!K.bahnNah) add('bus', bOfT('bushalt') && bCenter(bOfT('bushalt')), () => { camTo(bCenter(bOfT('bushalt'))); pickBuild('bahnsteig'); }); else addB('bahn', bahnB()); }
+  if (id === 'bahnsteig') { if (!K.bahnNah) add('bus', bOfT('bushalt') && bCenter(bOfT('bushalt')), () => { camTo(bCenter(bOfT('bushalt'))); pickBuild('bahnsteig'); }); else { const bb = bahnB(); if (bb) add('bahnZeit', bCenter(bb), () => { camTo(bCenter(bb)); const h = G.S.time * 24; if (!(h >= 21.66 || h < 2.5)) { try { G.setSpeed(3); } catch (e) { /* egal */ } k2().bahnFast = 1; window.ui && ui.toast && ui.toast(tx(HL().bahnFast)); } }); } }
   if (id === 'stadtfest' && !G.S.stat.stadtfest) add('rathaus', bOfT('rathaus') && bCenter(bOfT('rathaus')), () => { camTo(bCenter(bOfT('rathaus'))); setTimeout(festSheet, 80); });
   if (id === 'stadtfest' && G.S.stat.stadtfest) addB('stern', sternB());
   return o;
@@ -551,7 +551,7 @@ function sternTurm() {
 function beam(from, to, n, col) { for (let i = 0; i < (n || 46); i++) { const k = Math.random(); SIM.addP('spark', from[0] + (to[0] - from[0]) * k + (Math.random() - 0.5) * 9, from[1] + (to[1] - from[1]) * k + (Math.random() - 0.5) * 7, { z: 22 * (1 - k) + 6 + (Math.random() - 0.5) * 5, vx: 0, vz: 2, g: 0, life: 1.6 + Math.random() * 1.2, col: col || (i % 3 ? '#ffe9a0' : '#fffbe6') }); } }
 const bahnB = () => { const bs = G.S.b.find(b => b.t === 'bushalt'); return G.S.b.filter(b => b.t === 'bahnsteig').sort((a, b) => bs ? (Math.abs(a.x - bs.x) + Math.abs(a.y - bs.y)) - (Math.abs(b.x - bs.x) + Math.abs(b.y - bs.y)) : 0)[0] || bs; };
 function k2bahnNight() {
-  const K = k2(), F = G.S.flags, h = G.S.time * 24; if (!K.bahnNah || F.wm_henry || K.wmBusy) return; if (!(h >= 21.66 || h < 2.5)) return; if (showing || queue.length || uiBusy()) return;
+  const K = k2(), F = G.S.flags, h = G.S.time * 24; if (!K.bahnNah || F.wm_henry || K.wmBusy) return; if (!(h >= 21.66 || h < 2.5)) return; if (K.bahnFast) { K.bahnFast = 0; try { G.setSpeed(1); } catch (e) { /* egal */ } } if (showing || queue.length || uiBusy()) return;
   const b = bahnB(); if (!b) return; const [x, y] = bCenter(b), T = QT('bahnsteig'); K.wmBusy = 1;
   const talk = () => k2say(T.wilma, { auto: 1, choices: T.choices.map((c, i) => ({ id: 'w' + i, label: tx(c), run: () => k2say([T.answers[i]].concat(T.riss), { auto: 1, after: () => { F.wm_henry = 1; K.wmBusy = 0; } }) })) });
   try { G.wilmaAt(x, y - 4, 90); } catch (e) { /* egal */ }

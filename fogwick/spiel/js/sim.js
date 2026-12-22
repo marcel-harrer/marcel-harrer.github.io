@@ -1369,7 +1369,7 @@ function buildingInfo(b) {
   if (d.ware && b.betrieb !== 'leer') o.lines.push(t('s_bi_ware', { n: o.stock, s: b.kette && Object.keys(b.kette).length ? t(Object.values(b.kette).every(x => x === 1) ? 's_sup_ort' : Object.values(b.kette).some(x => x === 1) ? 's_sup_teil' : 's_sup_fern') : o.supplyText || '–' }));
   if (b.t === 'feld' && b.brach) o.lines.push(t('s_bi_brach'));
   if (o.fans.length || o.gegner.length) o.lines.push((o.fans.length ? t('s_bi_fans', { f: o.fans.join(', ') }) : '') + (o.fans.length && o.gegner.length ? ' · ' : '') + (o.gegner.length ? t('s_bi_gegner', { f: o.gegner.join(', ') }) : ''));
-  if (e.laerm > 0.5 || e.abgas > 0.3) o.lines.push(t('s_bi_fx', { l: e.laerm.toFixed(1), a: e.abgas.toFixed(1) }));
+  // POLISH: Lärm/Abgas-Zahlen nicht mehr als Textzeile – die Ausstrahlung zeigt das schon
   if (d.cap) { const lg = lageOf(b); o.lage = lg; if (res.length && rentUnmut(b) >= 0.3) o.lines.push(t('s_bi_mieteUnmut')); }
   else if (d.au) o.au = d.au;
   if (d.haendler) o.lines = o.lines.filter(l => l.indexOf(t('s_bi_kunden', { n: 0, y: 0, e: 0 }).slice(0, 6)) !== 0);
