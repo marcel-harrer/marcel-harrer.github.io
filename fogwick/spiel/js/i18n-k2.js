@@ -173,7 +173,7 @@ window.K2TXT = {
     tipp: L('Kleiner Tipp, {name}: ', 'A little tip, {name}: '),
     hin: L('Hinfahren: {x}', 'Go there: {x}'), zur: { rathaus: L('Rathaus', 'Town hall'), laden: L('Laden', 'Shop'), huegel: L('Hügel', 'Hill'), stern: L('Sternwarte', 'Observatory'), polizei: L('Polizei', 'Police'), bus: L('Bushaltestelle', 'Bus stop'), bahn: L('Bahnsteig', 'Platform'), bank: L('Bank', 'Bank'), lupe: L('nächste Lupe', 'next magnifier'), milo: L('Milo', 'Milo') },
     bau: L('{x} bauen', 'Build {x}'), post: L('Postfach öffnen', 'Open mailbox'), bankF: L('Bank-Fenster', 'Bank window'), tafel: L('Fall-Tafel', 'Case board'), festP: L('Fest planen', 'Plan the festival'), wohnen: L('Wohnhäuser', 'Homes'), kasse: L('Kasse', 'Ledger'),
-    baum: L('Zwischen den Bäumen am Hügel glitzert etwas … Bäume fällst du, indem du sie antippst.', 'Something glints among the trees on the hill … You fell trees by tapping them.'),
+    baum: L('Zwischen den Bäumen am Hügel glitzert etwas … Tipp auf den Stern über dem Wald: Jeder Tipp fällt einen Baum, bis du etwas findest.', 'Something glints among the trees on the hill … Tap the star above the woods: each tap fells a tree until you find something.'),
     // Mini-Mission „Baum fällen“ (früh in Kapitel 2)
     fStart: L('Der alte Baum vor dem Rathaus wirft zu viel Schatten, {name}. Tipp ihn an und fälle ihn – ich schau dir zu.', 'The old tree by the town hall casts too much shade, {name}. Tap it and fell it – I’ll watch.'),
     fHilf: L('Tippe auf den leuchtenden Stern über dem Baum, dann wird er gefällt.', 'Tap the glowing star above the tree to fell it.'),

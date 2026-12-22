@@ -413,7 +413,7 @@ function zielOrte(q) {
   if (id === 'wache') addB('polizei', bOfT('polizei'));
   if (id === 'huegel') add('huegel', hillSign(), () => { camTo(hillSign()); try { GEBIET.offer && GEBIET.offer('huegel'); } catch (e) { /* egal */ } });
   if (id === 'sternwarte' || id === 'epilog') addB('stern', sternB());
-  if (id === 'lampe') { if (!(window.FUND && FUND.has('linse'))) { const hw = hillWood(); add('huegel', hw, () => { camTo(hw); window.ui && ui.toast && ui.toast(tx(HL().baum)); }); }   // nur ein dezentes Funkeln über dem Hügel-Wald
+  if (id === 'lampe') { if (!(window.FUND && FUND.has('linse'))) { const hw = hillWood(); add('huegel', hw, () => { const px = hw[0] / 16, py = hw[1] / 16; let t = null, bd = 1e9; for (const o of SIM.objs || []) { if (!['pine', 'dead', 'bush'].includes(o.kind) || o.bs || !SIM.unlocked(o.x, o.y)) continue; const d = Math.hypot(o.x - px, o.y - py); if (d < bd) { bd = d; t = o; } } if (t && bd < 12 && SIM.fell && SIM.fell(t)) { camTo([t.x * 16 + 8, t.y * 16 + 8]); return; } camTo(hw); window.ui && ui.toast && ui.toast(tx(HL().baum)); }); /* Stern antippen = nächsten Baum im Hügel-Wald fällen */ }   // nur ein dezentes Funkeln über dem Hügel-Wald
     if (!F.lamp_key) addB('rathaus', bOfT('rathaus')); if (!F.lamp_brenner) { const sb = miloShopB(); if (sb) addB('laden', sb); else if (F.lamp_key) addB('rathaus', bOfT('rathaus')); } }
   if (id === 'bahnsteig') { if (!K.bahnNah) add('bus', bOfT('bushalt') && bCenter(bOfT('bushalt')), () => { camTo(bCenter(bOfT('bushalt'))); pickBuild('bahnsteig'); }); else addB('bahn', bahnB()); }
   if (id === 'stadtfest' && !G.S.stat.stadtfest) add('rathaus', bOfT('rathaus') && bCenter(bOfT('rathaus')), () => { camTo(bCenter(bOfT('rathaus'))); setTimeout(festSheet, 80); });
