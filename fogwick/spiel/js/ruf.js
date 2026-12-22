@@ -44,32 +44,30 @@ function px(name, sc) {
   return '<img class="rf-px" alt="" src="' + o.url + '" style="width:' + o.w * sc + 'px;height:' + o.h * sc + 'px">';
 }
 
-// ---------- Stadtstufen (eine Tabelle; Figuren = echte Bewohner, Anzeige = „ca. … Einwohner“) ----------
+// ---------- Stadtstufen (eine Tabelle; nur echte Bewohner – jeder ist eine Person mit Namen, nichts wird hochgerechnet) ----------
 const STUFEN = [
-  ['Einzelhof', 'Homestead', 2, 2, 'Start', 'Start'],
-  ['Weiler', 'Hamlet', 6, 6, 'Holzschild', 'Wooden sign'],
-  ['Kaff', 'Backwater', 12, 12, 'Laterne, Kneipe', 'Lantern, pub'],
-  ['Dorf', 'Village', 20, 20, 'Ortstafel', 'Town sign'],
-  ['Markt', 'Market Town', 30, 30, 'Ende Kapitel 1, Rathaus-Ausbau', 'End of chapter 1, town hall upgrade'],
-  ['Marktgemeinde', 'Market Borough', 50, 300, 'Bürgermeister-Titel, Bank', 'Mayor title, bank'],
-  ['Kleiner Ort mit Schule', 'Parish Town', 80, 900, 'Schule, Kirche', 'School, church'],
-  ['Kleinstadt', 'Small Town', 130, 5000, 'Stadtrecht, Wappen, Bahnhof', 'Town charter, coat of arms, station'],
-  ['Große Kleinstadt', 'Large Town', 200, 10000, 'Kino, Krankenhaus', 'Cinema, hospital'],
-  ['Mittelstadt', 'Small City', 300, 20000, 'Statutarstadt, Hochschule', 'Chartered city, college'],
-  ['Große Mittelstadt', 'City', 450, 50000, 'Erste Hochhäuser, Stadion', 'First high-rises, stadium'],
-  ['Großstadt', 'Large City', 650, 100000, 'Wolkenkratzer, Stadtbahn', 'Skyscrapers, tram'],
-  ['Regionalmetropole', 'Regional Hub', 900, 250000, 'Flughafen', 'Airport'],
-  ['Millionenstadt', 'Million City', 1300, 1000000, 'U-Bahn', 'Subway'],
-  ['Metropole', 'Metropolis', 1800, 2500000, 'Skyline', 'Skyline'],
-  ['Megastadt', 'Megacity', 2500, 10000000, 'Monument', 'Monument'],
-  ['Megalopolis', 'Megalopolis', 3500, 25000000, 'Nebel ganz weg, Endlos', 'Fog fully gone, endless']
+  ['Einzelhof', 'Homestead', 2, 'Start', 'Start'],
+  ['Weiler', 'Hamlet', 6, 'Holzschild', 'Wooden sign'],
+  ['Kaff', 'Backwater', 12, 'Laterne, Kneipe', 'Lantern, pub'],
+  ['Dorf', 'Village', 20, 'Ortstafel', 'Town sign'],
+  ['Markt', 'Market Town', 30, 'Ende Kapitel 1, Rathaus-Ausbau', 'End of chapter 1, town hall upgrade'],
+  ['Marktgemeinde', 'Market Borough', 50, 'Bürgermeister-Titel, Bank', 'Mayor title, bank'],
+  ['Kleiner Ort mit Schule', 'Parish Town', 80, 'Schule, Kirche', 'School, church'],
+  ['Kleinstadt', 'Small Town', 130, 'Stadtrecht, Wappen, Bahnhof, Ende Kapitel 2', 'Town charter, coat of arms, station, end of chapter 2'],
+  ['Große Kleinstadt', 'Large Town', 200, 'Kino, Krankenhaus', 'Cinema, hospital'],
+  ['Mittelstadt', 'Small City', 300, 'Statutarstadt, Hochschule', 'Chartered city, college'],
+  ['Große Mittelstadt', 'City', 450, 'Erste Hochhäuser, Stadion', 'First high-rises, stadium'],
+  ['Großstadt', 'Large City', 650, 'Wolkenkratzer, Stadtbahn, Ende Kapitel 3', 'Skyscrapers, tram, end of chapter 3'],
+  ['Regionalmetropole', 'Regional Hub', 900, 'Flughafen', 'Airport'],
+  ['Millionenstadt', 'Million City', 1300, 'U-Bahn', 'Subway'],
+  ['Metropole', 'Metropolis', 2000, 'Skyline', 'Skyline'],
+  ['Megastadt', 'Megacity', 3200, 'Monument', 'Monument'],
+  ['Megalopolis', 'Megalopolis', 5000, 'Nebel ganz weg, Endlos', 'Fog fully gone, endless']
 ];
+const TV = 2;   // Tabellen-Version (1 = alte Hochrechnung)
 const stufeOf = n => { let i = 0; while (i + 1 < STUFEN.length && n >= STUFEN[i + 1][2]) i++; return i; };
-function shownPop(n) {   // Figuren → angezeigte Einwohner (zwischen den Stufen gleitend)
-  const i = stufeOf(n), a = STUFEN[i], b = STUFEN[i + 1]; if (!b) return Math.round(a[3] * n / a[2]);
-  const f = clamp((n - a[2]) / (b[2] - a[2]), 0, 1); return Math.round(a[3] + (b[3] - a[3]) * f);
-}
-const popText = n => { const v = shownPop(n); if (v < 100) return fmt(v); if (v >= 1e6) return (v / 1e6).toLocaleString(en() ? 'en' : 'de-AT', { maximumFractionDigits: 1 }) + L(' Mio.', ' M'); const r = v < 1000 ? 10 : v < 20000 ? 100 : 1000; return fmt(Math.round(v / r) * r); };
+const shownPop = n => n;                 // echte Zahl, keine Hochrechnung
+const popText = n => fmt(n);
 
 // ---------- Rufe ----------
 const RUFE = [
@@ -93,6 +91,7 @@ function ruf() {   // fehlende Felder still anlegen (alte Spielstände)
   if (!S.ruf || typeof S.ruf !== 'object') S.ruf = {};
   const r = S.ruf; if (!r.v) r.v = {}; for (const x of RUFE) if (typeof r.v[x.k] !== 'number') r.v[x.k] = -1;
   if (typeof r.cs !== 'number') r.cs = stufeOf(S.people.length);
+  if (r.tv !== TV) { r.cs = Math.max(r.cs, stufeOf(S.people.length)); r.tv = TV; }   // neue Schwellen: Stand still übernehmen, nichts doppelt belohnen
   if (typeof r.bonusDay !== 'number') r.bonusDay = S.day;
   return r;
 }
@@ -140,14 +139,15 @@ function dayBonus() {
 let pend = [];
 function checkStufe() {
   const S = G.S, r = S.ruf, i = stufeOf(S.people.length);
-  if (i > r.cs) { for (let j = r.cs + 1; j <= i; j++) { const g = 40 * j; S.gold += g; const Lg = S.ledger; if (Lg && Lg.month) { Lg.month.s_l_ruf = (Lg.month.s_l_ruf || 0) + g; if (Lg.today) Lg.today.s_l_ruf = (Lg.today.s_l_ruf || 0) + g; } S.ansehen += 2; pend.push({ i: j, g }); } r.cs = i; safe(() => G.save()); }
+  if (i > r.cs) { let g = 0; for (let j = r.cs + 1; j <= i; j++) g += 40 * j; S.gold += g; const Lg = S.ledger; if (Lg && Lg.month) { Lg.month.s_l_ruf = (Lg.month.s_l_ruf || 0) + g; if (Lg.today) Lg.today.s_l_ruf = (Lg.today.s_l_ruf || 0) + g; }
+    S.ansehen += 2 * (i - r.cs); const an = 2 * (i - r.cs); r.cs = i; pend = [{ i, g, an }]; safe(() => G.save()); }   // höchstens 1 Banner, auch bei großen Sprüngen
 }
 const busy = () => { const sh = $('sheet'), pl = $('place');
   return !!((sh && !sh.hidden) || (pl && !pl.hidden) || safe(() => G.ghost || G.tool || window.SIM.relocating, 0) || safe(() => window.STORY && STORY.showing, 0) || safe(() => window.HAUS && HAUS.isOpen, 0) || safe(() => window.FINDER && FINDER.isOpen, 0) || document.querySelector('#fd-found, .fd-card, #sfb-panel, #rf-ban') || safe(() => window.ui && ui.open, null)); };
 function showBanner() {
   if (!pend.length || busy() || document.hidden) return; const o = pend.shift(), s = STUFEN[o.i];
   const el = document.createElement('div'); el.id = 'rf-ban';
-  el.innerHTML = '<div class="rf-bi">' + px('sign', 3) + '</div><div class="rf-bt"><small>' + esc(L('Neue Stadtstufe', 'New town stage')) + ' ' + (o.i + 1) + '/17</small><b>' + esc(L(s[0], s[1])) + '</b><span>' + px('coin', 2) + '+' + o.g + ' G · +2 ' + esc(L('Ansehen', 'renown')) + '</span></div>';
+  el.innerHTML = '<div class="rf-bi">' + px('sign', 3) + '</div><div class="rf-bt"><small>' + esc(L('Neue Stadtstufe', 'New town stage')) + ' ' + (o.i + 1) + '/17</small><b>' + esc(L(s[0], s[1])) + '</b><span>' + px('coin', 2) + '+' + fmt(o.g) + ' G · +' + o.an + ' ' + esc(L('Ansehen', 'renown')) + '</span></div>';
   document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
   safe(() => window.SND && SND.play('star'));
   el.onclick = () => end(); let done = 0; const end = () => { if (done) return; done = 1; el.classList.remove('on'); setTimeout(() => el.remove(), 400); };
@@ -196,13 +196,12 @@ function winKal() {
 function winStufe() {
   const S = G.S, n = S.people.length, i = stufeOf(n), a = STUFEN[i], b = STUFEN[i + 1];
   const f = b ? clamp((n - a[2]) / (b[2] - a[2]) * 100, 0, 100) : 100;
-  let h = '<div class="rf-top">' + px('sign', 3) + '<div><b>' + esc(L(a[0], a[1])) + ' · ' + (i + 1) + '/17</b><small>' + esc(L('ca. ', 'approx. ') + popText(n) + L(' Einwohner', ' residents')) + (i >= 5 ? ' · ' + esc(n + L(' Bewohner im Bild', ' shown in town')) : '') + '</small></div></div>';
-  if (b) h += bar(f, '#5aa04a') + '<p class="rf-note">' + esc(L('Nächste Stufe: ', 'Next stage: ') + L(b[0], b[1]) + ' · ' + n + '/' + b[2] + ' ' + L('Bewohner', 'residents')) + '</p>';
+  let h = '<div class="rf-top">' + px('sign', 3) + '<div><b>' + esc(L(a[0], a[1])) + ' · ' + (i + 1) + '/17</b><small>' + esc(fmt(n) + L(' Einwohner – jeder mit Namen', ' residents – each with a name')) + '</small></div></div>';
+  if (b) h += bar(f, '#5aa04a') + '<p class="rf-note">' + esc(L('Nächste Stufe: ', 'Next stage: ') + L(b[0], b[1]) + ' · ' + fmt(n) + '/' + fmt(b[2]) + ' ' + L('Einwohner', 'residents')) + '</p>';
   h += '<div class="rf-list">';
-  STUFEN.forEach((s, j) => { h += '<div class="rf-st' + (j <= i ? ' ok' : '') + (j === i ? ' cur' : '') + '"><i>' + (j + 1) + '</i><div><b>' + esc(L(s[0], s[1])) + '</b><small>' + esc((j < 5 ? s[3] : L('ca. ', '~') + popTextRaw(s[3])) + L(' Einw.', ' res.') + ' · ' + L(s[4], s[5])) + '</small></div></div>'; });
+  STUFEN.forEach((s, j) => { h += '<div class="rf-st' + (j <= i ? ' ok' : '') + (j === i ? ' cur' : '') + '"><i>' + (j + 1) + '</i><div><b>' + esc(L(s[0], s[1])) + '</b><small>' + esc(L('ab ', 'from ') + fmt(s[2]) + L(' Einwohnern', ' residents') + ' · ' + L(s[3], s[4])) + '</small></div></div>'; });
   return '<h2>' + esc(L('Stadtstufen', 'Town stages')) + '</h2><div class="body rf-body">' + h + '</div></div>';
 }
-const popTextRaw = v => v >= 1e6 ? (v / 1e6).toLocaleString(en() ? 'en' : 'de-AT', { maximumFractionDigits: 1 }) + L(' Mio.', ' M') : fmt(v);
 function herzParts() {
   const S = G.S, P = S.people; if (!P.length) return [];
   const DB = window.SIM.DB, live = S.b.filter(b => !b.closed && b.betrieb !== 'leer'), food = live.some(b => (safe(() => DB(b), {}) || {}).food);

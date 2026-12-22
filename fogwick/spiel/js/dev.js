@@ -28,7 +28,7 @@
       dev: 'Entwickler', devTest: 'Entwickler (Test-Stadt)', title: 'Entwickler-Menü', close: 'Fertig',
       s_money: 'Geld & Stimmung', s_land: 'Land & Gebäude', s_people: 'Einwohner', s_city: 'Großstadt-Test', s_time: 'Zeit', s_story: 'Geschichte', s_view: 'Anzeige', s_off: 'Entwickler',
       gold: '+{n} G', fame: 'Ansehen +50', herz: 'Herz auf 100 %', areas: 'Alle Gebiete freischalten', allB: 'Alle Gebäude freischalten', allBOff: 'Gebäude-Sperren wieder an',
-      pop: '+{n} Zuzügler', city: 'Großstadt erzeugen', cityWarn: 'Erzeugt eine große Teststadt in einem eigenen Test-Spielstand. Dein normaler Spielstand wird nicht überschrieben (Sicherung: fogwick_v1_backup).',
+      pop: '+{n} Zuzügler', city: 'Großstadt erzeugen', cityWarn: 'Erzeugt eine große Teststadt (×1 ≈ 160 Gebäude / 300 Einwohner) in einem eigenen Test-Spielstand. Dein normaler Spielstand wird nicht überschrieben (Sicherung: fogwick_v1_backup).',
       cityAsk: 'Wirklich? Tippe nochmal zum Bestätigen.', restore: 'Normalen Spielstand wiederherstellen', testNow: 'Gerade läuft der TEST-Spielstand.',
       sp10: 'Tempo 10×', sp30: 'Tempo 30×', sp1: 'Tempo 1×', night: 'Nächste Nacht', morning: 'Nächster Morgen', month: 'Nächster Monat',
       skip1: 'Kapitel 1 überspringen', wilma: 'Wilma erscheinen lassen', fund: 'Zufälliges Fundstück',
@@ -40,6 +40,7 @@
       t_speed: 'Tempo {n}×', t_night: 'Es ist Nacht (22:30)', t_morning: 'Guten Morgen! Tag {d}', t_month: 'Neuer Monat beginnt', t_dlg: 'Erst das offene Fenster schließen',
       t_skip1: 'Kapitel 1 übersprungen', t_skip1Done: 'Kapitel 1 ist schon geschafft', t_wilma: 'Wilma ist da', t_fund: 'Fundstück ausgelöst', t_fundNone: 'Alle Fundstücke sind schon gefunden',
       t_fps: 'FPS-Zähler {s}', t_gfx: 'Grafik: {s}', t_off: 'Entwickler-Menü gesperrt', t_city: 'Großstadt fertig: {b} Gebäude, {p} Einwohner', t_cityBusy: 'Großstadt wird gebaut …',
+      t_cityFull: 'Karte voll: {b} Gebäude / {p} Einwohner', t_cityBig: 'Stadt zu groß zum Speichern – bleibt nur bis zum Neuladen.', t_pB: '{n} Gebäude …', t_pV: 'Bild wird aufgebaut …', t_pP: '{n} Einwohner …', fac: 'Großstadt ×{n}',
       t_test: 'TEST-Spielstand (Großstadt) aktiv – im Entwickler-Menü zurück zum normalen Spielstand.', t_restore: 'Normaler Spielstand wird geladen …',
     },
     en: {
@@ -47,7 +48,7 @@
       dev: 'Developer', devTest: 'Developer (test town)', title: 'Developer menu', close: 'Done',
       s_money: 'Money & mood', s_land: 'Land & buildings', s_people: 'Residents', s_city: 'Big city test', s_time: 'Time', s_story: 'Story', s_view: 'Display', s_off: 'Developer',
       gold: '+{n} G', fame: 'Renown +50', herz: 'Heart to 100 %', areas: 'Unlock all areas', allB: 'Unlock all buildings', allBOff: 'Building locks back on',
-      pop: '+{n} newcomers', city: 'Generate big city', cityWarn: 'Builds a large test town in a separate test save. Your normal save is not overwritten (backup: fogwick_v1_backup).',
+      pop: '+{n} newcomers', city: 'Generate big city', cityWarn: 'Builds a large test town (×1 ≈ 160 buildings / 300 residents) in a separate test save. Your normal save is not overwritten (backup: fogwick_v1_backup).',
       cityAsk: 'Sure? Tap again to confirm.', restore: 'Restore normal save', testNow: 'The TEST save is running right now.',
       sp10: 'Speed 10×', sp30: 'Speed 30×', sp1: 'Speed 1×', night: 'Next night', morning: 'Next morning', month: 'Next month',
       skip1: 'Skip chapter 1', wilma: 'Make Wilma appear', fund: 'Random find',
@@ -59,6 +60,7 @@
       t_speed: 'Speed {n}×', t_night: 'It is night (10:30 pm)', t_morning: 'Good morning! Day {d}', t_month: 'A new month begins', t_dlg: 'Close the open window first',
       t_skip1: 'Chapter 1 skipped', t_skip1Done: 'Chapter 1 is already complete', t_wilma: 'Wilma is here', t_fund: 'Find triggered', t_fundNone: 'All finds have been found',
       t_fps: 'FPS counter {s}', t_gfx: 'Graphics: {s}', t_off: 'Developer menu locked', t_city: 'Big city ready: {b} buildings, {p} residents', t_cityBusy: 'Building the big city …',
+      t_cityFull: 'Map full: {b} buildings / {p} residents', t_cityBig: 'Town too big to save – lasts only until reload.', t_pB: '{n} buildings …', t_pV: 'Drawing the town …', t_pP: '{n} residents …', fac: 'Big city ×{n}',
       t_test: 'TEST save (big city) active – go back to your normal save in the developer menu.', t_restore: 'Loading your normal save …',
     },
   };
@@ -85,6 +87,7 @@
       + '.dv-card .dv-r{display:flex;justify-content:flex-end;gap:8px;margin-top:8px;flex:none}.dv-card .dv-r button{min-width:96px;min-height:42px}'
       + '.dv-card input{width:100%;box-sizing:border-box;font-family:inherit;font-size:20px;padding:6px 8px;border:3px solid var(--wood,#8a5228);border-radius:8px;background:#fffaf0;color:inherit}'
       + '.dv-card .dv-msg{min-height:18px;font-size:14px;color:var(--red,#b0301c);margin-top:4px}'
+      + '.dv-bar{height:16px;border:3px solid var(--wood,#8a5228);border-radius:8px;background:#fffaf0;overflow:hidden;margin:6px 0}.dv-bar i{display:block;height:100%;width:0;background:linear-gradient(#ffd27a,#d99a2b)}'
       + '#dv-fps{position:fixed;right:6px;bottom:calc(env(safe-area-inset-bottom) + 6px);z-index:74;pointer-events:none;font:13px/1 monospace;background:rgba(30,15,4,.72);color:#ffe9a0;padding:3px 6px;border-radius:6px}'
       + '@media (max-height:500px){.dv-card{width:min(96vw,760px)}.dv-card .dv-g{grid-template-columns:repeat(4,minmax(0,1fr))}.dv-card h3{font-size:19px;margin-bottom:2px}.dv-card h4{margin:5px 0 3px}}'
       + '@media (min-width:700px) and (min-height:501px){.dv-card{width:min(92vw,560px)}.dv-card .dv-g{grid-template-columns:repeat(3,minmax(0,1fr))}}';
@@ -199,44 +202,103 @@
   function gfx(k) { try { GRAFIK.set(k); } catch (e) { /* egal */ } toast(tx('t_gfx', { s: tx(k) })); open(); }
 
   // ---------- Großstadt-Test (eigener Spielstand) ----------
-  function bigCity() {
-    if (!window.SIM || !window.G) return;
+  // Faktor ×1 ≈ 160 Gebäude / 300 Einwohner. Gebaut wird in Häppchen (je ≤ 30 ms), damit nichts einfriert; dazu eine Fortschrittsanzeige.
+  let cityBusy = false;
+  function bigCity(f) {
+    if (!window.SIM || !window.G || cityBusy) return; f = Math.max(1, +f || 1);
     if (!testOn()) { const cur = rGet(SAVE); if (cur) rSet(BACKUP, cur); try { G.save(); const c2 = rGet(SAVE); if (c2) rSet(BACKUP, c2); } catch (e) { /* egal */ } rSet(K_TEST, '1'); }
-    TM = true; close(); toast(tx('t_cityBusy'));
-    setTimeout(() => { try { quietly(buildCity); } catch (e) { console.error(e); } setTimeout(zoomOut, 300); const s = S(); upd(); toast(tx('t_city', { b: s.b.length, p: s.people.length })); }, 60);
+    TM = true; close(); cityBusy = true;
+    const u = window.ui, ot = u && u.toast, sp = window.SND && SND.play; let done = false;
+    const mute = () => { if (u) u.toast = () => { }; if (sp) SND.play = () => { }; }, unmute = () => { if (u) u.toast = ot; if (sp) SND.play = sp; };
+    // Während des Aufbaus zeichnet das Bild nicht jedes neue Haus einzeln neu (sonst ruckelt es); am Ende einmal komplett laden
+    const V = window.VIEW, oc = V && V.changed; if (V && oc) V.changed = () => { };
+    mute(); try { G.setSpeed(0); } catch (e) { /* egal */ }
+    buildCity(f).catch(e => console.error(e)).then(res => {
+      if (V && oc) V.changed = oc; try { G.boot(S(), false); } catch (e) { console.error(e); }
+      unmute(); progress(null); cityBusy = false; try { G.setSpeed(1); } catch (e) { /* egal */ }
+      setTimeout(zoomOut, 300); fpsShow(true); upd(); const s = S();
+      toast(res && res.full ? tx('t_cityFull', { b: s.b.length, p: s.people.length }) : tx('t_city', { b: s.b.length, p: s.people.length }));
+      if (res && !res.saved) setTimeout(() => toast(tx('t_cityBig')), 1800);
+    });
   }
-  function buildCity() {
+  function progress(k, txt) {
+    let c = document.getElementById('dv-prog');
+    if (k == null) { if (c) c.remove(); return; }
+    if (!c) { css(); c = document.createElement('div'); c.id = 'dv-prog'; c.className = 'dv-card'; c.style.width = 'min(86vw,360px)'; c.innerHTML = '<h3>' + esc(tx('t_cityBusy')) + '</h3><div class="dv-bar"><i></i></div><div class="dv-w" id="dv-ptx"></div>'; document.body.appendChild(c); c.addEventListener('pointerdown', e => e.stopPropagation()); }
+    c.querySelector('.dv-bar i').style.width = Math.round(k * 100) + '%'; c.querySelector('#dv-ptx').textContent = txt || '';
+  }
+  const pause = () => new Promise(r => setTimeout(r, 0));
+  async function buildCity(f) {
+    let t0 = performance.now(); window.DEV_SLICE = 0; const slice = async () => { const d = performance.now() - t0; if (d > window.DEV_SLICE) window.DEV_SLICE = Math.round(d); if (d > 30) { await pause(); t0 = performance.now(); } };
+    const wantB = Math.round(160 * f), wantP = Math.round(300 * f);
+    progress(0, ''); await pause();
     G.reset(true); let s = S();
-    s.ring = 2; s.gebiete = GEBIET.list().filter(a => !a.ring && !a.locked).map(a => a.id); s.stage = 1; s.rights = 30; s.gold = 5e6; s.ansehen = 400;
-    s.flags.mieteOk = 1; s.flags.reno_rathaus = 1; s.festN = 1; s.flags.dev_city = 1;
+    s.ring = 2; s.gebiete = GEBIET.list().filter(a => !a.ring && !a.locked).map(a => a.id); s.stage = 1; s.rights = 99; s.gold = 5e7; s.ansehen = 400;
+    s.flags.mieteOk = 1; s.flags.reno_rathaus = 1; s.festN = 1; s.flags.dev_city = f;
     try { GEBIET.reset && GEBIET.reset(); } catch (e) { /* egal */ }
-    for (const o of SIM.objs) s.cut[o.n] = 1;                 // Bauland roden
-    G.boot(s, false); s = S();
-    const MW = SIM.MW, MH = SIM.MH, rows = [], cols = [];
-    for (let y = 4; y < MH - 1; y += 7) rows.push(y); for (let x = 3; x < MW - 1; x += 9) cols.push(x);
+    // Bauland roden: Bäume/Steine merken und entfernen; die Belegung neu berechnen (Verschieben-Start/-Abbruch rechnet sie neu – billiger als ein ganzer Neustart)
+    { const O = SIM.objs; for (const o of O) s.cut[o.n] = 1; O.length = 0; const b0 = s.b.find(b => !G.BDEF[b.t].paint); if (b0 && SIM.moveStart(b0)) SIM.moveCancel(); }
+    await pause(); t0 = performance.now();
+    const MW = SIM.MW, MH = SIM.MH, rows = [], cols = [], dy = f >= 2 ? 5 : 7, dx = f >= 2 ? 7 : 9;
+    for (let y = 4; y < MH - 1; y += dy) rows.push(y); for (let x = 3; x < MW - 1; x += dx) cols.push(x);
     for (const y of rows) for (let x = 1; x < MW - 1; x++) SIM.paint(cols.includes(x) ? 'road_cross' : 'road_street', x, y, true);
     for (const x of cols) for (let y = 1; y < MH - 1; y++) if (!rows.includes(y)) SIM.paint('road_street', x, y, true);
     const B = G.BDEF, homes = ['siedlung', 'reihenhaus', 'huette', 'bungalow', 'siedlung', 'huette', 'studentenheim', 'seniorenheim'].filter(k => B[k]);
     const other = Object.keys(B).filter(k => { const d = B[k]; return !d.paint && !d.paintObj && !d.decor && !d.cap && (d.tier || 0) <= 1 && k !== 'rathaus' && k !== 'bushalt'; });
     const deco = Object.keys(B).filter(k => B[k].decor && !B[k].paint && !B[k].paintObj);
-    const [cx, cy] = [Math.round(MW / 2), Math.round(MH / 2)];
-    let placed = 0, hi = 0, oi = 0, fail = 0;
-    const spots = []; for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) spots.push([x, y]); spots.sort((a, b) => (Math.abs(a[0] - cx) + Math.abs(a[1] - cy)) - (Math.abs(b[0] - cx) + Math.abs(b[1] - cy)));
-    const tryPut = tp => { const d = B[tp]; if (!d || (SIM.reqLock && SIM.reqLock(tp))) return null; const r0 = SIM.rot; for (const [x, y] of spots) for (const r of [0, 1]) { SIM.setRot(r); if (SIM.canPlace(tp, x, y)) { s.gold += d.cost || 0; if (G.place(tp, x, y)) { SIM.setRot(r0); return true; } } } SIM.setRot(r0); return false; };
-    let guard = 0; while (placed < 150 && fail < 40 && guard++ < 600) {
-      const tp = placed % 5 < 2 ? homes[hi++ % homes.length] : placed % 5 === 4 && deco.length && placed % 10 === 4 ? deco[oi % deco.length] : other[oi++ % other.length];
-      const r = tryPut(tp); if (r) placed++; else if (r === false) fail++;
+    const cx = MW >> 1, cy = MH >> 1, spots = [];
+    for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) spots.push([x, y]);
+    spots.sort((a, b) => (Math.abs(a[0] - cx) + Math.abs(a[1] - cy)) - (Math.abs(b[0] - cx) + Math.abs(b[1] - cy)));
+    // Typ-Reihenfolge: 2 Wohnhäuser, 2 andere, ab und zu Deko; je Platz bis zu 6 Typen probieren (ein Durchgang über die Karte)
+    // je Platz: erst die gerade fällige Sorte (≈ 45 % Wohnhäuser, sonst Läden/Betriebe, wenig Deko), dann bis zu 5 andere probieren
+    let hi = 0, oi = 0, di = 0, nH = 0, nO = 0, nD = 0;
+    const order = () => { const tot = nH + nO + nD + 1, h = [0, 1, 2].map(i => homes[(hi + i) % homes.length]), o = [0, 1, 2].map(i => other[(oi + i) % other.length]);
+      if (nH / tot < (f >= 5 ? 0.7 : 0.45)) return h.concat(o); if (deco.length && nD / tot < 0.06) return [deco[di % deco.length]].concat(o, h); return o.concat(h); };
+    const took = tp => { if (homes.includes(tp)) { nH++; hi++; } else if (deco.includes(tp)) { nD++; di++; } else { nO++; oi++; } };
+    const fits = (tp, x, y) => { const d = B[tp]; if (!d || (SIM.reqLock && SIM.reqLock(tp))) return false; const r0 = SIM.rot; for (const r of [0, 1]) { SIM.setRot(r); if (SIM.canPlace(tp, x, y)) { s.gold += d.cost || 0; if (G.place(tp, x, y)) { SIM.setRot(r0); return true; } } } SIM.setRot(r0); return false; };
+    const nb0 = s.b.length; let si = 0;
+    const placeAll = async (pass) => {
+      for (; si < spots.length && s.b.length - nb0 < wantB; si++) {
+        const [x, y] = spots[si]; for (const tp of order()) if (fits(tp, x, y)) { took(tp); break; }
+        if (!pass) { oi++; }   // Läden reihum, damit nicht immer dieselben fehlschlagen
+        if (si % 40 === 0) progress((pass ? 0.35 : 0.05) + 0.3 * si / spots.length, tx('t_pB', { n: s.b.length })); await slice();
+      }
+    };
+    await placeAll(0);
+    for (const b of s.b) { const d = B[b.t]; if (d && d.cap && d.lvs && b.lv < d.lvs.length) { b.lv = d.lvs.length; try { window.VIEW && VIEW.changed('b', b); } catch (e) { /* egal */ } } }   // Wohnhäuser voll ausgebaut → viele Betten
+    await pause(); t0 = performance.now();
+    // Einwohner in großen Mengen: direkt in leere Wohnungen setzen (der normale Einzug prüft bei jedem Haushalt die ganze Stadt –
+    // bei Tausenden Leuten viel zu langsam). Arbeit, Pacht und Bekanntschaften werden danach einmal für alle verteilt.
+    const PE = window.PEOPLE, slots = [];
+    for (const b of s.b) { const d = SIM.DB(b); if (!d || !d.cap || b.closed || s.people.some(p => p.home === b.id)) continue; const un = d.units || 1, cap = d.units ? Math.min(3, Math.floor(d.cap / d.units)) : d.cap; for (let u = 0; u < un; u++) slots.push({ b, u, cap }); }
+    slots.sort((a, b) => a.cap - b.cap);
+    let tries = 0; const maxT = wantP * 2, newP = [];
+    while (s.people.length < wantP && tries++ < maxT && slots.length) {
+      const q = G.debug.newApplicant(true); if (!q) break; const k = q.members.length;
+      const si2 = slots.findIndex(x => x.cap >= k);
+      if (si2 < 0) { G.rejectImmigrant(q.id, true); continue; }
+      const sl = slots.splice(si2, 1)[0], home = sl.b, dr = SIM.doorOf(home);
+      s.queue = s.queue.filter(x => x !== q);
+      for (const m of q.members) {
+        delete m.queue; delete m.hid; delete m.bus; m.hh = q.id; m.unit = sl.u; m.home = home.id; m.loc = home.id; m.st = 'in'; m.path = [];
+        m.x = dr[0] * 16 + 8; m.y = dr[1] * 16 + 11; m.act = { type: 'zuhause', bid: home.id, until: s.tick + 2 + ((Math.random() * 6) | 0) };
+        if (!home.inside.includes(m.id)) home.inside.push(m.id); s.people.push(m); newP.push(m);
+        try { PE.init(m); m.base = SIM.moodBase(m); m.mood = m.base + 1; } catch (e) { /* egal */ }
+      }
+      if (tries % 10 === 0) progress(0.65 + 0.25 * Math.min(1, s.people.length / wantP), tx('t_pP', { n: s.people.length })); await slice();
     }
-    for (const b of s.b) { const d = B[b.t]; if (d && d.cap && d.lvs) { const mx = d.lvs.length; if (b.lv < mx) { b.lv = mx; } } }   // Wohnhäuser voll ausgebaut → viele Betten
-    try { G.boot(s, false); } catch (e) { /* egal */ } s = S();
-    let tries = 0; while (s.people.length < 300 && tries++ < 400) { const q = G.debug.newApplicant(true); if (!q) break; if (G.acceptQueue(q.id, true) !== 1) { G.rejectImmigrant(q.id, true); if (!G.freeUnits()) break; } else for (const m of q.members) delete m.bus; }
+    { const by = new Map(); for (const m of newP) { let a = by.get(m.home); if (!a) by.set(m.home, a = []); a.push(m); } for (const a of by.values()) { try { PE.seedRelations(a); } catch (e) { /* egal */ } await slice(); } }
+    progress(0.92, tx('t_pP', { n: s.people.length })); await pause();
+    try { G.debug.hire(); G.debug.leaseDay(true); G.debug.hire(); } catch (e) { console.error(e); }
+    await pause(); t0 = performance.now();
     // Gebäude mit Bedingungen (Einwohnerzahl, Kinder …) jetzt nachholen
-    fail = 0; for (const tp of other) { if (placed >= 165 || fail > 30) break; if (s.b.some(b => b.t === tp)) continue; const r = tryPut(tp); if (r) placed++; else if (r === false) fail++; }
+    si = 0; await placeAll(1);
     for (const b of s.b) if (b.closed && (b.t === 'rathaus' || b.t === 'baeckerei')) b.closed = 0;
     try { G.debug.hire(); } catch (e) { /* egal */ }
-    s.gold = 250000; G.setTime(0.45); s.day = Math.max(s.day, 8);
-    try { G.save(); } catch (e) { /* egal */ }
-    try { G.boot(S(), false); } catch (e) { /* egal */ }
+    s.gold = 250000 * f; G.setTime(0.45); s.day = Math.max(s.day, 8);
+    progress(0.98, tx('t_pV')); await pause(); await pause();
+    rDel(TSAVE); try { G.save(); } catch (e) { /* egal */ }
+    return { full: s.b.length < wantB * 0.95 || s.people.length < wantP * 0.95, saved: rGet(TSAVE) !== null };
   }
   function zoomOut() { try { G.focus(SIM.MW * 8, SIM.MH * 8); G.zoom(-5); G.focus(SIM.MW * 8, SIM.MH * 8); } catch (e) { /* egal */ } }
   function restoreNormal() {
@@ -260,7 +322,7 @@
       + H('s_time') + '<div class="dv-g">' + B('sp1', tx('sp1')) + B('sp10', tx('sp10')) + B('sp30', tx('sp30')) + B('night', tx('night')) + B('morning', tx('morning')) + B('month', tx('month')) + '</div>'
       + H('s_story') + '<div class="dv-g">' + B('skip1', tx('skip1')) + B('wilma', tx('wilma')) + B('fund', tx('fund')) + '</div>'
       + H('s_view') + '<div class="dv-g">' + B('fps', tx('fps') + ': ' + tx(fpsOn ? 'on' : 'offW'), fpsOn ? 'ghost on' : 'ghost') + ['auto', 'low', 'mid', 'high', 'ultra'].map(k => B('q_' + k, tx('gfx') + ': ' + tx(k), gq === k ? 'ghost on' : 'ghost')).join('') + '</div>'
-      + H('s_city') + '<div class="dv-w">' + esc(tx('cityWarn')) + '</div><div class="dv-g">' + B('city', cityAsk ? tx('cityAsk') : tx('city'), cityAsk ? 'pri' : 'ghost') + (test || rGet(BACKUP) && test ? B('restore', tx('restore'), 'pri') : '') + '</div>'
+      + H('s_city') + '<div class="dv-w">' + esc(tx('cityWarn')) + '</div><div class="dv-g">' + [1, 2, 3, 5, 10].map(k => B('c' + k, cityAsk === k ? tx('cityAsk') : tx('fac', { n: k }), cityAsk === k ? 'pri' : 'ghost')).join('') + (test || rGet(BACKUP) && test ? B('restore', tx('restore'), 'pri') : '') + '</div>'
       + H('s_off') + '<div class="dv-g">' + B('off', tx('devOff')) + '</div>'
       + '</div><div class="dv-r"><button class="pri" id="dv-x">' + esc(tx('close')) + '</button></div>';
     const keep = document.querySelector('#dv-card .dv-l'), top = keep ? keep.scrollTop : 0;
@@ -273,14 +335,15 @@
       sp1: () => speed(1), sp10: () => speed(10), sp30: () => speed(30), night: nextNight, morning: nextMorning, month: nextMonth,
       skip1: skipCh1, wilma: wilmaNow, fund: fundNow,
       fps: () => { const on = rGet(K_FPS) !== '1'; fpsShow(on); toast(tx('t_fps', { s: tx(on ? 'on' : 'offW') })); },
-      city: () => { if (!cityAsk) { cityAsk = 1; setTimeout(() => { cityAsk = 0; }, 6000); return; } cityAsk = 0; bigCity(); },
+      
       restore: restoreNormal, off: devOff,
     };
     c.querySelectorAll('button[data-a]').forEach(el => {
       const a = el.dataset.a; el.onclick = () => {
         if (a.startsWith('q_')) return gfx(a.slice(2));
+        if (/^c\d+$/.test(a)) { const k = +a.slice(1); if (cityAsk !== k) { cityAsk = k; setTimeout(() => { if (cityAsk === k) { cityAsk = 0; if (document.getElementById('dv-card')) open(); } }, 6000); return open(); } cityAsk = 0; return bigCity(k); }
         const f = act[a]; if (!f) return; try { f(); } catch (e) { console.error(e); }
-        if (document.getElementById('dv-card') && ['skip1', 'wilma', 'fund', 'city', 'restore', 'off'].indexOf(a) < 0 || a === 'city' && cityAsk) open();
+        if (document.getElementById('dv-card') && ['skip1', 'wilma', 'fund', 'restore', 'off'].indexOf(a) < 0) open();
       };
     });
   }
@@ -312,5 +375,5 @@
     }
   }
   init();
-  window.DEV = { open, codeDlg, close, menuHook, get on() { return isOn(); }, get test() { return testOn(); }, restoreNormal, addGold, addPeople, allAreas, unlockAll, bigCity, nextNight, nextMorning, nextMonth, skipCh1, wilmaNow, fundNow, fpsShow, speed };
+  window.DEV = { open, codeDlg, close, menuHook, get on() { return isOn(); }, get test() { return testOn(); }, restoreNormal, addGold, addPeople, allAreas, unlockAll, bigCity, get busy() { return cityBusy; }, nextNight, nextMorning, nextMonth, skipCh1, wilmaNow, fundNow, fpsShow, speed };
 })();

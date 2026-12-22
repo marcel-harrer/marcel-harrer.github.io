@@ -219,6 +219,19 @@ function bakeLock() {
     const a = lk(i0, j0) + (lk(i0 + 1, j0) - lk(i0, j0)) * s(fu), b = lk(i0, j0 + 1) + (lk(i0 + 1, j0 + 1) - lk(i0, j0 + 1)) * s(fu);
     LKM[y * FW4 + x] = a + (b - a) * s(fv);
   }
+  lockSoft();
+}
+// NEBELRAND: Nebelrand weich über ~1,5 Felder (2× Kastenfilter, einmal je Gebietsänderung – nicht pro Bild); Rand leicht ins gesperrte Land verschoben, damit eigenes Land frei bleibt
+let LKT = null;
+function lockSoft() {
+  if (!LKT || LKT.length !== LKM.length) LKT = new Float32Array(LKM.length);
+  const blur = (src, dst, r, dx, dy, n, m) => {   // n Linien zu je m Werten, Schritt dx in der Linie, dy zwischen Linien; Rand = gesperrt (1)
+    const w = 2 * r + 1;
+    for (let l = 0; l < n; l++) { const b0 = l * dy; let acc = 0; for (let k = -r; k <= r; k++) acc += k < 0 || k >= m ? 1 : src[b0 + k * dx];
+      for (let k = 0; k < m; k++) { dst[b0 + k * dx] = acc / w; const a = k - r, b = k + r + 1; acc += (b >= m ? 1 : src[b0 + b * dx]) - (a < 0 ? 1 : src[b0 + a * dx]); } }
+  };
+  for (let p = 0; p < 2; p++) { blur(LKM, LKT, 5, 1, FW4, FH4, FW4); blur(LKT, LKM, 3, FW4, 1, FW4, FH4); }
+  for (let i = 0; i < LKM.length; i++) { const v = (LKM[i] - 0.18) / 0.82; LKM[i] = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v); }
 }
 function bakeFogMachines() {
   FMM.fill(0);
@@ -287,7 +300,7 @@ let zf = 0, zMin = 1, zFar = 0.3, OVR = false, zSettleT = 0; const ZMAX = 6;
 function zoomLimits() {
   const sw = innerWidth, sh = innerHeight; const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), budget = window.GQ && GQ.budget ? GQ.budget(coarse) : coarse ? 100000 : 250000;   // GRAFIK: Bildschärfe/Zoom-Grenze je Stufe   // Handy: weniger Bildpunkte, damit es flüssig bleibt
   zMin = Math.max(1, Math.sqrt(sw * sh / budget), sw / (W - 8), sh / (H - 8));
-  zFar = Math.min(zMin, Math.max(0.1, Math.min(sw / (W * 1.04), sh / (H * 1.04))));   // ganz heraus: die ganze Karte samt Wolkenrand – auf jeder Grafikstufe
+  zFar = Math.min(zMin, Math.max(0.1, Math.min(sw / (W * 1.05), sh / ((H - OY - 24) * 1.05))));   // NEBELRAND: ganz heraus = ganze Karte (alle Gebiete) mit schmalem Wolkenrand (~5 %), je Format – nicht weiter
   return Math.max(2, Math.floor(Math.min(sw / 300, sh / 170))); }
 function resize(ax, ay) {
   if (OVR) { OVR = false; VW = -1; ovLabels(false); }   // Übersicht verlassen (Fenstergröße geändert)
@@ -335,7 +348,7 @@ function zoomSettle(real) {
   zf += (tgt - zf) * Math.min(1, real * 9); if (Math.abs(tgt - zf) < 0.004) zf = tgt; applyZoom(zAx, zAy);
 }
 let zAx, zAy;
-function clampCam() { cam.x = VW > W ? (W - VW) / 2 : clamp(cam.x, 0, Math.max(0, W - VW)); cam.y = VH > H ? (H - VH) / 2 : clamp(cam.y, 0, Math.max(0, H - VH)); }
+function clampCam() { cam.x = VW > W ? (W - VW) / 2 : clamp(cam.x, 0, Math.max(0, W - VW)); cam.y = VH > H - OY - 24 ? OY + (H - OY - 24 - VH) / 2 : clamp(cam.y, 0, Math.max(0, H - VH)); }   // NEBELRAND: ganz heraus die Karten-Raute mittig
 const toScreen = (X, Y, Z) => [OX + X - Y, OY + (X + Y) / 2 - (Z || 0)];
 function screenToGround(bx, by) { const sx = bx - OX, sy = by - OY; return [sy + sx / 2, sy - sx / 2]; }
 
@@ -535,12 +548,12 @@ function ovWork(budget, O = OV) {
       const j = i * 3, sky = SKY[i] * (1 / 255), sd = SUNB[i];
       let r = ALIN[ALB[j]] * (ar * sky + sr * sd + LD[j] * il) + LS[j] * il, g = ALIN[ALB[j + 1]] * (ag * sky + sg * sd + LD[j + 1] * il) + LS[j + 1] * il, b = ALIN[ALB[j + 2]] * (ab * sky + sb * sd + LD[j + 2] * il) + LS[j + 2] * il;
       const e0 = EMI[j]; if (e0 | EMI[j + 1] | EMI[j + 2]) { r += e0 * ie; g += EMI[j + 1] * ie; b += EMI[j + 2] * ie; }
-      const lk = LKM[rowL + Math.floor(px / 4)]; if (lk > 0.01) { const q = Math.min(1, lk) * 0.7;   /* Übersicht: Land unter dem Nebel bleibt erahnbar – Grenze zu den Wolken sichtbar */ r += (lr0 - r) * q; g += (lg0 - g) * q; b += (lb0 - b) * q; }
+      let lk = LKM[rowL + Math.floor(px / 4)]; if (lk > 0.01) { if (lk < 0.99) { const X = py - OY + (px - OX) / 2, Y = py - OY - (px - OX) / 2; lk = clamp(lk + (vnoise(X * 0.035, Y * 0.04, 43) - 0.5) * 2.4 * lk * (1 - lk), 0, 1); }   /* NEBELRAND: wolkiger Rand */ const q = Math.min(1, lk) * 0.7;   /* Übersicht: Land unter dem Nebel bleibt erahnbar – Grenze zu den Wolken sichtbar */ r += (lr0 - r) * q; g += (lg0 - g) * q; b += (lb0 - b) * q; }
       let ri = (r * ex * 1024) | 0, gi = (g * ex * 1024) | 0, bi = (b * ex * 1024) | 0; if (ri > 8191) ri = 8191; if (gi > 8191) gi = 8191; if (bi > 8191) bi = 8191; if (ri < 0) ri = 0; if (gi < 0) gi = 0; if (bi < 0) bi = 0;
       D[o] = 0xff000000 | ((TM[bi] | 0) << 16) | ((TM[gi] | 0) << 8) | (TM[ri] | 0);
     }
   }
-  if (O.y >= ye) { if (O.fine) { const R = O.R; O.x.putImageData(O.img, 0, 0, R[0], R[1], R[2] - R[0], R[3] - R[1]); O.done = R; O.busy = 0; } else O.x.putImageData(O.img, 0, 0); O.y = 0; O.ready = true; O.t = performance.now(); O.n = (O.n || 0) + 1; }
+  if (O.y >= ye) { if (O.fine) { const R = O.R; if (O.dsig !== O.sig) { O.x.clearRect(0, 0, O.ow, O.oh); O.dsig = O.sig; }   /* NEBELRAND: veraltete Bereiche (anderer Nebel-/Lichtstand) nie neben neuen zeigen */ O.x.putImageData(O.img, 0, 0, R[0], R[1], R[2] - R[0], R[3] - R[1]); O.done = R; O.busy = 0; } else O.x.putImageData(O.img, 0, 0); O.y = 0; O.ready = true; O.t = performance.now(); O.n = (O.n || 0) + 1; }
 }
 function ovCovers(O) { const R = O.done; if (!R) return false; const f = O.f; return cam.x / f >= R[0] && cam.y / f >= R[1] && (cam.x + innerWidth / SCALE) / f <= R[2] && (cam.y + innerHeight / SCALE) / f <= R[3]; }   // MITTEL
 let CLD = null;
@@ -802,8 +815,8 @@ function render(dt) {
       const k3 = ci * 3; lr += FLM[k3] * lamp * 0.16; lg += FLM[k3 + 1] * lamp * 0.16; lb += FLM[k3 + 2] * lamp * 0.16;
     }
     const sm = smk[y * fw + x]; if (sm > 0) d += sm;
-    const lk = inMap ? LKM[ci] : 1;
-    if (lk > 0.01) { const dn = lk * (0.84 + 0.14 * vnoise(X * 0.035 + Tm * 0.08, Y * 0.04 - Tm * 0.03, 43)); if (dn > d) { const q = clamp((dn - d) * 2, 0, 1); lr += (lockC[0] * 0.9 - lr) * q * lk; lg += (lockC[1] * 0.9 - lg) * q * lk; lb += (lockC[2] * 0.9 - lb) * q * lk; d = dn; } }
+    let lk = inMap ? LKM[ci] : 1;
+    if (lk > 0.01) { const nz = vnoise(X * 0.035 + Tm * 0.08, Y * 0.04 - Tm * 0.03, 43); if (lk < 0.99) lk = clamp(lk + (nz - 0.5) * 2.4 * lk * (1 - lk), 0, 1);   /* NEBELRAND: Rand wogt leicht */ const dn = lk * (0.84 + 0.14 * nz); if (dn > d) { const q = clamp((dn - d) * 2, 0, 1); lr += (lockC[0] * 0.9 - lr) * q * lk; lg += (lockC[1] * 0.9 - lg) * q * lk; lb += (lockC[2] * 0.9 - lb) * q * lk; d = dn; } }
     const j = (y * fw + x) * 4; fogD[j] = Math.min(0.94, d); fogD[j + 1] = lr; fogD[j + 2] = lg; fogD[j + 3] = lb;
   }
   }
@@ -1092,7 +1105,8 @@ const VIEW = window.VIEW = {
   requal() { zoomLimits(); zf = clamp(zf || SCALE, zMin, ZMAX); applyZoom(); },   // GRAFIK: Stufe gewechselt → Zoom-Grenze neu
   lift(a, fn) {   // GEBIET: Gebiet gekauft → Nebel hebt sich (3,5 s), Gebiet neu backen; fn = Kauf selbst (z. B. alter Ring über G.expand)
     const from = LKM.slice(); if (fn) fn(); bakeLock(); const to = LKM.slice(); LKM.set(from);
-    const b = tileBox(a.x0 - 1, a.y0 - 1, a.x1 + 1, a.y1 + 1), box = [Math.max(0, Math.floor(b[0] / 4) - 2), Math.max(0, Math.floor(b[1] / 4) - 2), Math.min(FW4 - 1, Math.ceil(b[2] / 4) + 2), Math.min(FH4 - 1, Math.ceil(b[3] / 4) + 2)];
+    const b = tileBox(a.x0 - 1, a.y0 - 1, a.x1 + 1, a.y1 + 1), box = [Math.max(0, Math.floor(b[0] / 4) - 14), Math.max(0, Math.floor(b[1] / 4) - 9), Math.min(FW4 - 1, Math.ceil(b[2] / 4) + 14), Math.min(FH4 - 1, Math.ceil(b[3] / 4) + 9)];   /* NEBELRAND: weicher Rand reicht weiter */
+    if (LIFT) { const P = LIFT.box; box[0] = Math.min(box[0], P[0]); box[1] = Math.min(box[1], P[1]); box[2] = Math.max(box[2], P[2]); box[3] = Math.max(box[3], P[3]); }   // NEBELRAND: zweiter Kauf während der Animation – alten Bereich mitnehmen, sonst bleibt ein halb gelichtetes Rechteck stehen
     LIFT = { a, from, to, box, t: 0, dur: 3.5 };
     queueBake(b[0] - 40, b[1] - 80, b[2] + 40, b[3] + 20, [b[0] - 40, b[1] - 80, b[2] + 40, b[3] + 20], true); bakeFogLights();
   },

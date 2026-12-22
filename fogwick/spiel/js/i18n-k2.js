@@ -171,4 +171,9 @@ window.K2TXT = {
     fest: L('Lantern Night (Stadtfest)', 'Lantern Night (town festival)'),
   },
 };
+// Gebäudenamen (4 Stufen) für sim.js (t('s_b_…'), t('s_d_…'))
+if (window.I18N) { Object.assign(I18N.de, { s_b_bahnsteig: 'Alter Bahnsteig', s_b_bahnsteig_2: 'Bahnsteig mit Vordach', s_b_bahnsteig_3: 'Bahnsteig mit Wartehäuschen', s_b_bahnsteig_4: 'Haltepunkt Fogwick', s_d_bahnsteig: 'Dach, Bank und eine Uhr, die immer auf 21:40 steht. Gehört neben die Bushaltestelle.',
+  s_b_sternwarte: 'Arthurs Sternwarte', s_b_sternwarte_2: 'Sternwarte mit Garten', s_b_sternwarte_3: 'Gepflegte Sternwarte', s_b_sternwarte_4: 'Sternwarte mit Terrasse', s_d_sternwarte: 'Arthurs Sternwarte mit der großen Signallampe. Sie zeigt hinunter zum Bahnsteig.' });
+  Object.assign(I18N.en, { s_b_bahnsteig: 'Old Platform', s_b_bahnsteig_2: 'Platform with Canopy', s_b_bahnsteig_3: 'Platform with Shelter', s_b_bahnsteig_4: 'Fogwick Halt', s_d_bahnsteig: 'A roof, a bench and a clock that always reads 9:40. Belongs next to the bus stop.',
+  s_b_sternwarte: 'Arthur’s Observatory', s_b_sternwarte_2: 'Observatory with Garden', s_b_sternwarte_3: 'Well-kept Observatory', s_b_sternwarte_4: 'Observatory with Terrace', s_d_sternwarte: 'Arthur’s observatory with the great signal lamp. It points down at the platform.' }); }
 })();

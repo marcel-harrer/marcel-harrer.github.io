@@ -112,7 +112,7 @@ const queue = []; let showing = null, pumpT = 0;
 function say(d) { queue.push(d); pump(); }
 function pump() {
   if (showing || !queue.length) return;
-  if (!queue[0].choices && uiBusy() && (queue[0]._w = (queue[0]._w || 0) + 1) < 1200) { clearTimeout(pumpT); pumpT = setTimeout(pump, 500); return; }   // erst zeigen, wenn Baumodus/Tafel zu ist
+  if ((!queue[0].choices || queue[0].auto) && uiBusy() && (queue[0]._w = (queue[0]._w || 0) + 1) < 1200) { clearTimeout(pumpT); pumpT = setTimeout(pump, 500); return; }   // erst zeigen, wenn Baumodus/Tafel zu ist
   const d = showing = queue.shift(); let closed = false;
   const fin = r => { if (closed) return; closed = true; showing = null; G.dialogOpen = false; clearTimeout(tm); const cb = d.after; if (r != null && d.choices && typeof r !== 'object') { const c = d.choices[r] || d.choices.find(x => x.id === r); if (c && !c._ran) c.fn(); } cb && cb(); setTimeout(pump, 250); };
   for (const c of d.choices || []) { const f = c.run; c._ran = 0; c.fn = c.onPick = c.action = c.cb = () => { if (c._ran) return; c._ran = 1; try { f && f(); } finally { fin(); } }; c.text = c.label; }
@@ -240,10 +240,10 @@ const LOOKK2 = {
 };
 const k2 = () => { const s = st(); if (!s.k2) s.k2 = { i: 0, done: {}, intro: {}, spur: {}, fall: {}, seen: {} }; return s.k2; };
 const k2who = key => { if (key === 'quill' || key === 'otto') return { who: K2T.names[key], portraitLook: LOOKK2[key] }; if (key === 'kind') return { who: tx(K2T.names.kind), portraitLook: LOOKK2.kind };
-  if (key === 'alle') return { who: tx(K2T.names.alle), portraitLook: null }; if (key === 'henry') return { who: tx(K2T.names.henry), portraitLook: null }; if (key === 'info') return { who: tx(K2T.names.info), portraitLook: null }; return whoOf(key); };
+  if (key === 'alle') return { who: tx(K2T.names.alle), portraitLook: null }; if (key === 'henry') return { who: tx(K2T.names.henry), portraitLook: null }; if (key === 'info') return { who: tx(K2T.names.info), portraitLook: null }; const mm = mains.find(x => x.key === key); if (mm && !main(key) && key !== R) return { who: mm.first + ' ' + mm.last, portraitLook: mm.look || null }; return whoOf(key); };   // noch nicht zugezogen: eigener Name statt Rosie
 // eine Folge von Sprecher-Blöcken {who, mood, lines} ins Dialog-Fenster; o.after nach dem letzten, o.choices am letzten
 function k2say(seq, o) { o = o || {}; seq = [].concat(seq || []).filter(Boolean); seq.forEach((D, i) => { const w = k2who(D.who), last = i === seq.length - 1;
-  say(Object.assign({ who: w.who, portraitLook: w.portraitLook, ghost: !!w.ghost, lines: D.lines.map(l => fill(tx(l), o.p)), mood: MOODK2[D.mood] || D.mood || 'nett', letter: D.who === 'henry' }, last && o.choices ? { choices: o.choices } : {}, last && o.after ? { after: o.after } : {})); }); }
+  say(Object.assign({ who: w.who, portraitLook: w.portraitLook, ghost: !!w.ghost, lines: D.lines.map(l => fill(tx(l), o.p)), mood: MOODK2[D.mood] || D.mood || 'nett', letter: D.who === 'henry' }, last && o.choices ? { choices: o.choices } : {}, last && o.after ? { after: o.after } : {}, o.auto ? { auto: 1 } : {})); }); }
 const k2line = (who, l, mood) => k2say([{ who, mood: mood || 'nett', lines: [l] }]);
 const gold2 = (g, key) => { if (!g) return; G.S.gold += g; const Ld = G.S.ledger; const k = key || 's_l_foerder'; Ld.today[k] = (Ld.today[k] || 0) + g; Ld.month[k] = (Ld.month[k] || 0) + g; };
 // Bank-Gebäude: kommt vom Agenten „Wirtschaft“ (sim.js). Ohne Bank-Gebäude: Spar-Ziel.
@@ -324,19 +324,19 @@ function placeStern() {
   const b = sternB(); if (b) { b.closed = G.S.flags.reno_sternwarte ? 0 : 1; b.v = G.S.flags.k2_finale ? 1 : 0; try { window.VIEW && VIEW.changed('b', b); } catch (e) { /* egal */ } } return b;
 }
 // ---------- Start: Brief im Rathaus-Postfach (auch alte Spielstände mit fertigem Kapitel 1, Freies Spiel ab Markt) ----------
-function k2letter() { const F = G.S.flags; if (F.k2brief) return; const ch1 = st().done.markt && F.kapEnd, free = F.free && G.S.stage >= 1; if (!ch1 && !free) return; if (showing || queue.length) return;
+function k2letter() { const F = G.S.flags; if (F.k2brief) return; const ch1 = !F.free && (st().done.markt || st().i >= quests.length), free = F.free && G.S.stage >= 1; if (!ch1 && !free) return; if (window.ui && ui.open === 'kend') return;
   F.k2brief = 1; window.SND && SND.play('brief'); const B = K2T.brief; G.post.add({ kind: 'story', k2start: 1, who: whoOf(R).who, key: R, title: tx(B.subj), lines: B.lines.map(l => tx(l)), mood: 'nett' }); window.ui && ui.toast && ui.toast(tx(B.subj)); }
 function k2begin(it) { const F = G.S.flags; if (it) it.done = 1; if ((+F.kapitel || 1) >= 2) return; F.kapitel = 2; k2(); window.SND && SND.jingle && SND.jingle('kapitel', 'aufgabe'); }
 // ---------- Ablauf ----------
 function k2intro(q) {
   const K = k2(), T = QT(q.id), F = G.S.flags; K.intro[q.id] = 1; K.qDay = G.S.day;
   if (q.id === 'zins') { K.rate0 = G.S.bankRate || null; K.bankSet0 = G.S.stat.bankSet || 0; }
-  if (q.id === 'gruender') return k2say(T.intro, { choices: T.choices.map((c, i) => ({ id: 'm' + i, label: tx(c), run: () => { K.miloDay = G.S.day + (i ? 1 : 0); k2say([T.answers[i]]); } })) });
-  if (q.id === 'fall2' && !K.almaPost) { K.almaPost = 1; const sp = K2T.FALL.licht.spuren[1]; G.post.add({ kind: 'story', k2spur: 'licht.alma', who: whoOf('alma').who, key: 'alma', title: tx(sp.t).slice(0, 60) + ' …', lines: [tx(sp.t), tx(sp.t2)], mood: 'idee' }); }
+  if (q.id === 'gruender') return k2say(T.intro, { auto: 1, choices: T.choices.map((c, i) => ({ id: 'm' + i, label: tx(c), run: () => { K.miloDay = G.S.day + (i ? 1 : 0); k2say([T.answers[i]]); } })) });
+  if (q.id === 'fall2' && !K.almaPost) { K.almaPost = 1; const sp = K2T.FALL.licht.spuren[1]; G.post.add({ kind: 'story', k2spur: 'licht.alma', who: k2who('alma').who, key: 'alma', title: tx(sp.t).slice(0, 60) + ' …', lines: [tx(sp.t), tx(sp.t2)], mood: 'idee' }); }
   if (q.id === 'lampe') K.cut0 = (G.S.flags.fundCut || {}).huegel || 0;
   if (q.id === 'bahnsteig') k2menu();
-  if (q.id === 'huegel') { const a = window.GEBIET && GEBIET.AREAS.find(x => x.id === 'huegel'); k2say(T.intro, { after: () => { if (a && G.S.gold < a.cost && !K.quillHill) { K.quillHill = 1; k2say(T.quill); window.ui && ui.toast && ui.toast(tx(T.tipp)); } } }); return; }
-  if (T.intro) k2say(T.intro);
+  if (q.id === 'huegel') { const a = window.GEBIET && GEBIET.AREAS.find(x => x.id === 'huegel'); k2say(T.intro, { auto: 1, after: () => { if (a && G.S.gold < a.cost && !K.quillHill) { K.quillHill = 1; k2say(T.quill, { auto: 1 }); window.ui && ui.toast && ui.toast(tx(T.tipp)); } } }); return; }
+  if (T.intro) k2say(T.intro, { auto: 1 });
 }
 function k2done(q) {
   const K = k2(), T = QT(q.id), F = G.S.flags; K.done[q.id] = 1; K.i++; G.S.goals['k2_' + q.id] = 1;
@@ -344,12 +344,12 @@ function k2done(q) {
   window.SND && SND.jingle && SND.jingle(K.i >= Q2.length ? 'kapitel' : 'aufgabe', 'aufgabe');
   window.ui && ui.toast && ui.toast(t('s_q_done', { q: tx(T.t) }) + (q.gold ? ' · ' + t('s_q_reward', { g: q.gold }) : '')); SIM.sfx('star');
   const after = () => { if (q.id === 'zins') window.ui && ui.toast && ui.toast(tx(T.tip)); if (q.id === 'wache') window.ui && ui.toast && ui.toast(tx(T.tip));
-    if (q.id === 'bank') G.post.add({ kind: 'info', who: whoOf('alma').who, key: 'alma', title: tx(K2T.letters.alma).slice(0, 60) + ' …', lines: [tx(K2T.letters.alma)] });
+    if (q.id === 'bank') G.post.add({ kind: 'info', who: k2who('alma').who, key: 'alma', title: tx(K2T.letters.alma).slice(0, 60) + ' …', lines: [tx(K2T.letters.alma)] });
     if (q.id === 'gruender') window.ui && ui.toast && ui.toast('Milo: ' + tx(K2T.letters.milo));
     if (q.id === 'fall1') G.post.add({ kind: 'info', who: K2T.names.otto, key: 'otto', title: tx(K2T.FALL.zwerge.notiz).slice(0, 60) + ' …', lines: [tx(K2T.FALL.zwerge.notiz)] });
     if (q.id === 'epilog') setTimeout(k2End, 400); };
-  if (q.id === 'kleinstadt') return k2say(T.outro, { choices: K2T.Q.kleinstadt.wappen.map((w, i) => ({ id: 'w' + i, label: tx(w), run: () => { F.wappen = i + 1; after(); } })) });
-  if (q.id === 'postfach' || q.id === 'epilog' || !T.outro) { if (T.outro) k2say(T.outro, { after }); else after(); } else k2say(T.outro, { after });
+  if (q.id === 'kleinstadt') return k2say(T.outro, { auto: 1, choices: K2T.Q.kleinstadt.wappen.map((w, i) => ({ id: 'w' + i, label: tx(w), run: () => { F.wappen = i + 1; after(); } })) });
+  if (q.id === 'postfach' || q.id === 'epilog' || !T.outro) { if (T.outro) k2say(T.outro, { auto: 1, after }); else after(); } else k2say(T.outro, { auto: 1, after });
   G.emit('event', { type: 'questDone', q: { id: 'k2_' + q.id } });
 }
 function k2update() {
@@ -363,7 +363,7 @@ function k2slow() {
   if (window.GEBIET && GEBIET.has && GEBIET.has('huegel') && !sternB()) placeStern();
   if (K.done.lampe || (q && Q2.indexOf(q) >= Q2.findIndex(x => x.id === 'bahnsteig'))) k2menu();
   if (q && q.id === 'gruender' && K.miloDay != null && S0.day >= K.miloDay && !K.founded) { K.founded = 1; S0.stat.founderLoans = (S0.stat.founderLoans || 0) + 1; const m = main('milo'); if (m) { m.geld = (m.geld || 0) + 120; m.glow = 3; } }
-  if (q && q.id === 'kleinstadt' && S0.people.length >= 100 && !K.hugo && !showing && !uiBusy()) { K.hugo = 1; k2say(QT('kleinstadt').hugo); }
+  if (q && q.id === 'kleinstadt' && S0.people.length >= 100 && !K.hugo && !showing && !uiBusy()) { K.hugo = 1; k2say(QT('kleinstadt').hugo, { auto: 1 }); }
   if (q && q.id === 'bahnsteig') k2bahnNight();
   if (q && q.id === 'stadtfest') k2festTick();
   if (K.done.stadtfest) { const b = sternB(); if (b && !(b.v & 1)) { b.v = 1; try { VIEW.changed('b', b); } catch (e) { /* egal */ } } }
@@ -373,6 +373,10 @@ G.on('event', e => { if (!G.S || (+G.S.flags.kapitel || 1) < 2) return; const K 
   if (e.type === 'built' && e.b && e.b.t === 'bahnsteig') { const bs = G.S.b.find(b => b.t === 'bushalt'); if (bs && Math.abs(e.b.x - bs.x) + Math.abs(e.b.y - bs.y) <= 6) K.bahnNah = 1; else if (q && q.id === 'bahnsteig') ui.toast && ui.toast(tx(QT('bahnsteig').nah)); }
   if (e.type === 'gebiet' && e.id === 'huegel') setTimeout(() => { const b = placeStern(); if (b && window.REGIE && REGIE.enabled) { const [x, y] = bCenter(b); REGIE.request('k2huegel', () => [['camTo', x, y, Math.min(6, Math.max(G.cine.get().z + 1, 4)), 2.2], ['text', QT('huegel').kauf, 4], ['back', 1.6]], {}); } }, 4200);
 });
+// Quills erster Monatsbericht (nach der Bank)
+function k2month() { if (!window.K2TXT || (+G.S.flags.kapitel || 1) < 2) return; const K = k2(); if (!K.done.bank || K.quillBrief) return; K.quillBrief = 1;
+  const sp = Math.round(G.S.people.reduce((a, p) => a + Math.max(0, p.geld || 0), 0)), kr = (G.S.stat.founderLoans || 0) + (G.S.stat.kredit || 0);
+  G.post.add({ kind: 'info', who: K2T.names.quill, key: 'quill', title: tx(K2T.letters.quill).replace('{s}', sp).replace('{k}', kr).slice(0, 60) + ' …', lines: [tx(K2T.letters.quill).replace('{s}', sp).replace('{k}', kr)] }); }
 // ---------- Krimi-Fälle: Lupen in der Stadt (DOM über dem Spielbild), Fall-Tafel ----------
 function spurPos(sp) {
   const rh = G.S.b.find(b => b.t === 'rathaus'), cen = b => b ? bCenter(b) : null, at = sp.at;
@@ -390,18 +394,22 @@ function lupenTick() { requestAnimationFrame(lupenTick); try { lupenDo(); } catc
 function lupenDo() {
   if (!G.S) return; const c = curCase(), K = c ? k2() : null, hide = !c || !!(window.REGIE && REGIE.busy) || showing || !!(window.ui && ui.open) || !!(G.ghost || G.tool) || !!document.getElementById('sfb-panel') || !!document.querySelector('.fd-card');
   const want = []; if (c && !hide) for (const sp of K2T.FALL[c].spuren) { if (sp.wo === 'post' || (K.spur[c] || {})[sp.id]) continue; const p = spurPos(sp); if (p) want.push([sp, p]); }
-  if (!lupeCss) { lupeCss = 1; const s = document.createElement('style'); s.textContent = '.k2-lupe{position:fixed;z-index:40;width:44px;height:44px;margin:-44px 0 0 -22px;padding:0;border:0;background:none;cursor:pointer;animation:k2b 1.2s ease-in-out infinite}.k2-lupe canvas{width:39px;height:39px;image-rendering:pixelated;filter:drop-shadow(0 2px 0 #3a2412aa)}@keyframes k2b{50%{transform:translateY(-5px)}}'
+  if (!lupeCss) { lupeCss = 1; const s = document.createElement('style'); s.textContent = '.k2-lupe{position:fixed;z-index:6;width:44px;height:44px;margin:-44px 0 0 -22px;padding:0;border:0;background:none;cursor:pointer;animation:k2b 1.2s ease-in-out infinite}.k2-lupe canvas{width:39px;height:39px;image-rendering:pixelated;filter:drop-shadow(0 2px 0 #3a2412aa)}@keyframes k2b{50%{transform:translateY(-5px)}}'
     + '.k2-tafel .k2-sp{max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:4px 0 8px}.k2-tafel .k2-c{border:2px solid var(--wood,#8a5228);border-radius:8px;background:#fff6dc;padding:4px 8px;font-size:16px;line-height:1.15}.k2-tafel .k2-c b{display:block;font-weight:400;color:#7a4a10}.k2-tafel .k2-c.no{background:#e9d6aa;color:#8a6a40}'
     + '.k2-tafel .k2-q{margin:4px 0}.k2-tafel .k2-a{display:flex;flex-direction:column;gap:6px}.k2-tafel .k2-a button{min-height:40px;font-family:inherit;text-align:left}.k2-tafel .k2-a button[disabled]{opacity:.5}'
+    + '@media (orientation:landscape) and (max-height:560px){.k2-tafel{display:grid;grid-template-columns:1.25fr 1fr;column-gap:10px;align-content:start}.k2-tafel>small{grid-column:1/3}.k2-tafel .k2-sp{grid-row:2/5;max-height:58vh;margin:0}.k2-tafel .k2-q{grid-column:2;margin:0}.k2-tafel .k2-a{grid-column:2}.k2-tafel .k2-a button{min-height:34px}.k2-tafel .row{grid-column:2}.k2-tafel .k2-c{font-size:14px}.k2-fest .k2-st{grid-template-columns:repeat(3,1fr);max-height:52vh}}'
     + '.k2-fest .k2-st{max-height:46vh;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:4px 0 8px}.k2-fest .k2-st button{min-height:52px;font-family:inherit;text-align:left;line-height:1.1}.k2-fest .k2-st button.on{outline:3px solid #6fd08a;background:#eaffdf}.k2-fest .k2-st small{display:block;font-size:13px;opacity:.75}';
     document.head.appendChild(s); }
   while (lupen.length > want.length) lupen.pop().remove();
   while (lupen.length < want.length) { const b = document.createElement('button'); b.className = 'k2-lupe'; b.setAttribute('aria-label', tx(K2T.misc.lupe)); b.appendChild(lupeIco()); b.addEventListener('pointerdown', e => e.stopPropagation()); b.onclick = () => spurTap(b._c, b._sp); document.body.appendChild(b); lupen.push(b); }
-  want.forEach(([sp, p], i) => { const b = lupen[i]; b._c = c; b._sp = sp; let xy = null; try { xy = G.clientOf(p[0], p[1], 0); } catch (e) { /* egal */ } if (!xy) { b.style.display = 'none'; return; } b.style.display = ''; b.style.left = Math.round(xy[0]) + 'px'; b.style.top = Math.round(xy[1]) + 'px'; });
+  const pts = [];   // Lupen nie übereinander: zu nahe rücken auseinander
+  want.forEach(([sp, p], i) => { const b = lupen[i]; b._c = c; b._sp = sp; let xy = null; try { xy = G.clientOf(p[0], p[1], 0); } catch (e) { /* egal */ } if (!xy) { b.style.display = 'none'; return; }
+    let [x, y] = xy; for (let k = 0; k < 4; k++) { const q = pts.find(o => Math.abs(o[0] - x) < 46 && Math.abs(o[1] - y) < 46); if (!q) break; x = q[0] + 48; } pts.push([x, y]);
+    b.style.display = ''; b.style.left = Math.round(x) + 'px'; b.style.top = Math.round(y) + 'px'; });
 }
 requestAnimationFrame(lupenTick);
 function spurFound(c, sp) { const K = k2(), m = K.spur[c] = K.spur[c] || {}; if (m[sp.id]) return; m[sp.id] = 1; window.SND && SND.play('aufgabe'); window.ui && ui.toast && ui.toast(tx(K2T.tafel.lupe).replace('{n}', tx(sp.n)));
-  if (Object.keys(m).length >= 3 && !K.fall[c]) setTimeout(() => k2say([{ who: 'otto', mood: 'idee', lines: [K2T.tafel.drei] }], { choices: [{ id: 'tafel', label: tx(K2T.tafel.zurTafel), run: () => setTimeout(() => tafel(c), 200) }, { id: 'later', label: t('s_ui_later'), run() { } }] }), 300); }
+  if (Object.keys(m).length >= 3 && !K.fall[c]) setTimeout(() => k2say([{ who: 'otto', mood: 'idee', lines: [K2T.tafel.drei] }], { auto: 1, choices: [{ id: 'tafel', label: tx(K2T.tafel.zurTafel), run: () => setTimeout(() => tafel(c), 200) }, { id: 'later', label: t('s_ui_later'), run() { } }] }), 300); }
 function spurTap(c, sp) { if (!sp) return; const lines = [sp.t].concat(sp.t2 ? [sp.t2] : []), after = () => spurFound(c, sp); if (sp.who) return k2say([{ who: sp.who, mood: 'idee', lines }], { after }); say({ who: tx(sp.n), portraitLook: null, lines: lines.map(l => tx(l)), mood: 'idee', after }); }
 function tafel(c) {
   c = c || curCase() || Object.keys(k2().spur).pop(); const Fa = K2T.FALL[c]; if (!Fa || !window.ui || !ui._sheet) return; const K = k2(), m = K.spur[c] || {}, n = Object.keys(m).length, solved = !!K.fall[c], esc2 = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
@@ -432,12 +440,12 @@ function sternTurm() {
   if (!left.length) { G.S.flags.reno_sternwarte = 1; return; }
   say({ who: tx(K2T.names.info), portraitLook: null, lines: [tx(T.turm)], mood: 'idee', choices: left.map(i => ({ id: 'd' + i, label: tx(T.dinge[i][0]), run: () => { seen['d' + i] = 1; say({ who: tx(T.dinge[i][0]), portraitLook: null, lines: [tx(T.dinge[i][1])], mood: 'idee', after: () => setTimeout(sternTurm, 200) }); } })) });
 }
-function beam(from, to, n, col) { for (let i = 0; i < (n || 46); i++) { const k = Math.random(); SIM.addP('spark', from[0] + (to[0] - from[0]) * k + (Math.random() - 0.5) * 4, from[1] + (to[1] - from[1]) * k + (Math.random() - 0.5) * 4, { z: 22 * (1 - k) + 6, vx: 0, vz: 2, g: 0, life: 1.6 + Math.random() * 1.2, col: col || (i % 3 ? '#ffe9a0' : '#fffbe6') }); } }
+function beam(from, to, n, col) { for (let i = 0; i < (n || 46); i++) { const k = Math.random(); SIM.addP('spark', from[0] + (to[0] - from[0]) * k + (Math.random() - 0.5) * 9, from[1] + (to[1] - from[1]) * k + (Math.random() - 0.5) * 7, { z: 22 * (1 - k) + 6 + (Math.random() - 0.5) * 5, vx: 0, vz: 2, g: 0, life: 1.6 + Math.random() * 1.2, col: col || (i % 3 ? '#ffe9a0' : '#fffbe6') }); } }
 const bahnB = () => { const bs = G.S.b.find(b => b.t === 'bushalt'); return G.S.b.filter(b => b.t === 'bahnsteig').sort((a, b) => bs ? (Math.abs(a.x - bs.x) + Math.abs(a.y - bs.y)) - (Math.abs(b.x - bs.x) + Math.abs(b.y - bs.y)) : 0)[0] || bs; };
 function k2bahnNight() {
   const K = k2(), F = G.S.flags, h = G.S.time * 24; if (!K.bahnNah || F.wm_henry || K.wmBusy) return; if (!(h >= 21.66 || h < 2.5)) return; if (showing || queue.length || uiBusy()) return;
   const b = bahnB(); if (!b) return; const [x, y] = bCenter(b), T = QT('bahnsteig'); K.wmBusy = 1;
-  const talk = () => k2say(T.wilma, { choices: T.choices.map((c, i) => ({ id: 'w' + i, label: tx(c), run: () => k2say([T.answers[i]].concat(T.riss), { after: () => { F.wm_henry = 1; K.wmBusy = 0; } }) })) });
+  const talk = () => k2say(T.wilma, { auto: 1, choices: T.choices.map((c, i) => ({ id: 'w' + i, label: tx(c), run: () => k2say([T.answers[i]].concat(T.riss), { auto: 1, after: () => { F.wm_henry = 1; K.wmBusy = 0; } }) })) });
   try { G.wilmaAt(x, y - 4, 90); } catch (e) { /* egal */ }
   if (window.REGIE && REGIE.enabled) { if (!REGIE.request('k2wilma', () => [['music', 'musik_spuk'], ['camTo', x, y - 6, Math.min(6, Math.max(G.cine.get().z + 1.5, 4)), 2.4], ['sfx', 'geist'], ['wait', 1.4], ['back', 1.6]], { done: talk })) talk(); setTimeout(() => { if (!F.wm_henry && !REGIE.busy && !REGIE.pending && !showing) K.wmBusy = 0; }, 70000); }
   else talk();
@@ -453,7 +461,7 @@ function festSheet() {
   document.getElementById('k2fs').onclick = () => { if (sel.length !== 3 || G.S.gold < cost) return; ui.close(); G.S.gold -= cost; const Ld = G.S.ledger; Ld.today.s_l_fest = (Ld.today.s_l_fest || 0) - cost; Ld.month.s_l_fest = (Ld.month.s_l_fest || 0) - cost;
     const g0 = G.S.gold; G.S.gold += 300; let ok = false; try { ok = G.startFest(); } catch (e) { /* egal */ } if (!ok) G.S.gold = g0;
     G.S.stat.stadtfest = 1; K.fest = { day: G.S.day, st: sel.slice() }; try { G.addHerz(sel.includes(3) ? 3 : 1); } catch (e) { /* egal */ } if (sel.includes(2)) gold2(150, 's_l_fest');
-    if (sel.includes(5)) G.post.add({ kind: 'info', who: whoOf('vesper').who, key: 'vesper', title: tx(K2T.letters.vesper).slice(0, 40) + ' …', lines: [tx(K2T.letters.vesper)] });
+    if (sel.includes(5)) G.post.add({ kind: 'info', who: k2who('vesper').who, key: 'vesper', title: tx(K2T.letters.vesper).slice(0, 40) + ' …', lines: [tx(K2T.letters.vesper)] });
     window.ui && ui.toast && ui.toast(tx(T.lauft)); window.SND && SND.jingle && SND.jingle('aufgabe', 'aufgabe'); };
 }
 let festVoiceT = 0;
@@ -461,18 +469,45 @@ function k2festTick() {
   const K = k2(), F = G.S.flags, T = QT('stadtfest'); if (!K.fest || F.k2_finale) return; const h = G.S.time * 24;
   if (performance.now() - festVoiceT > 14000 && !showing && !uiBusy()) { festVoiceT = performance.now(); const v = T.stimmen[(K.voice = ((K.voice || 0) + 1)) % T.stimmen.length]; const w = k2who(v[0]); window.ui && ui.toast && ui.toast((w.who || '') + ': ' + tx(v[1])); }
   const late = G.S.day > K.fest.day || h >= 21.63; if (!late || K.finBusy || showing || queue.length || uiBusy()) return;
-  K.finBusy = 1; k2say(T.f1, { choices: [{ id: 'lampe', label: tx(T.anzuenden), run: () => setTimeout(finale, 200) }] });
+  K.finBusy = 1; k2say(T.f1, { auto: 1, choices: [{ id: 'lampe', label: tx(T.anzuenden), run: () => setTimeout(finale, 200) }] });
+}
+// Szenen-Sperre: solange eine Story-Szene, Kamerafahrt oder Lantern Night läuft, hält lern.js seine Tipps zurück (STORY.scene)
+let sceneFlag = 0;
+const sceneOn = () => !!sceneFlag || !!(window.REGIE && REGIE.busy) || !!showing || !!document.getElementById('k2brief') || !!(G.S && G.S.story && G.S.story.k2 && G.S.story.k2.fest && !G.S.flags.k2_finale);
+{ const st3 = document.createElement('style'); st3.textContent = 'body.k2scene #klern{display:none!important}'
+    + '#k2brief{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-1.2deg);width:min(90vw,420px);max-height:90vh;overflow:auto;z-index:70;background:linear-gradient(#fbf3de,#f1e2bc);border:3px solid #8a5228;border-radius:6px;box-shadow:0 0 0 2px #5a3010,0 8px 24px rgba(20,10,4,.55);padding:14px 18px 12px;color:#3a2412;font-family:Jx,Px,ui-monospace,monospace;font-size:19px;line-height:1.25}'
+    + '#k2brief .pm{float:right;margin:-4px -6px 6px 10px;width:92px;height:92px;border:3px double #8a3a2a;border-radius:50%;color:#8a3a2a;font-size:12px;line-height:1.1;display:flex;align-items:center;justify-content:center;text-align:center;transform:rotate(12deg);opacity:.85}'
+    + '#k2brief h3{margin:0 0 6px;font-weight:400;font-size:17px;color:#7a4a10}#k2brief p{margin:8px 0 12px;font-style:italic}#k2brief .row{display:flex;justify-content:flex-end}#k2brief button{min-height:42px;font-family:inherit}';
+  document.head.appendChild(st3); setInterval(() => { try { document.body.classList.toggle('k2scene', !!(G.S && sceneOn())); } catch (e) { /* egal */ } }, 250); }
+// Henrys Brief als Karte (Poststempel), 0,5 s Tipp-Sperre
+function henryCard(done) {
+  const T = QT('stadtfest'), c = document.createElement('div'); c.id = 'k2brief'; const t0 = performance.now(); sceneFlag++;
+  const esc2 = x => String(x).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  c.innerHTML = '<div class="pm">MARROW<br>JUNCTION<br>· 1926 ·</div><h3>' + esc2(tx(K2T.names.henry)) + '</h3><p>' + esc2(tx(T.henry[0].lines[0])) + '</p><div class="row"><button class="pri">' + esc2(tx(T.uebergeben)) + '</button></div>';
+  c.addEventListener('pointerdown', e => e.stopPropagation()); document.body.appendChild(c); window.SND && SND.play('brief');
+  c.querySelector('button').onclick = () => { if (performance.now() - t0 < 500) return; c.remove(); sceneFlag = Math.max(0, sceneFlag - 1); done && done(); };
+}
+function fireworks(cx, cy, ms) {   // Raketen steigen auf und zerplatzen golden/bunt über der Stadt
+  const cols = [['#ffd27a', '#fff3c0'], ['#ff9ab0', '#ffe0ea'], ['#9fe8ff', '#ffffff'], ['#b6f59a', '#fffbd0']], n = Math.round((ms || 3000) / 260);
+  for (let k = 0; k < n; k++) setTimeout(() => { const x = cx + (Math.random() - 0.5) * 220, y = cy + (Math.random() - 0.5) * 120, z = 70 + Math.random() * 40, cc = cols[k % cols.length];
+    for (let i = 0; i < 6; i++) SIM.addP('spark', x, y, { z: z * i / 6, vx: 0, vz: 4, g: 0, life: 0.35, col: '#fff3c0' });
+    setTimeout(() => { try { window.SND && SND.play('klick'); } catch (e) { /* egal */ } for (let i = 0; i < 70; i++) { const a = i / 70 * Math.PI * 2, sp = 26 + Math.random() * 30, vx = Math.cos(a) * sp, vy = Math.sin(a) * sp * 0.5, vz = Math.sin(a * 3) * 10 + 4, life = 1.3 + Math.random() * 0.7, col = i % 2 ? cc[0] : cc[1]; for (const [ox, oz] of [[0, 0], [0.8, 0], [0, 0.8], [0.8, 0.8]]) SIM.addP('spark', x + ox, y, { z: z + oz, vx, vy, vz, life, col }); } }, 300);
+  }, k * 260);
 }
 function finale() {
   const K = k2(), F = G.S.flags, T = QT('stadtfest'), sb = sternB(), bb = bahnB(); const S1 = sb ? bCenter(sb) : [52 * 16, 3 * 16], B1 = bb ? bCenter(bb) : S1, z = Math.min(6, Math.max(G.cine.get().z + 1, 3.5));
-  const light = () => { if (sb) { sb.v = 1; try { VIEW.changed('b', sb); } catch (e) { /* egal */ } } beam(S1, B1, 70); setTimeout(() => beam(S1, B1, 60), 700); setTimeout(() => beam(S1, B1, 60), 1500); };
-  const east = [Math.min(SIM.MW - 4, (G.S.b.find(b => b.t === 'rathaus') || { x: 20 }).x + 34) * 16, 20 * 16];
-  const fire = () => { const c = G.cine.get(); for (let k = 0; k < 4; k++) setTimeout(() => { const x = B1[0] + (Math.random() - 0.5) * 140, y = B1[1] + (Math.random() - 0.5) * 80; for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2; SIM.addP('spark', x, y, { z: 60, vx: Math.cos(a) * 40, vy: Math.sin(a) * 20, vz: 10, life: 1.4, col: i % 2 ? '#ffd27a' : '#fff3c0' }); } }, k * 450); };
-  const end = () => { fire(); try { G.addHerz(10); } catch (e) { /* egal */ } window.ui && ui.toast && ui.toast(tx(T.f8)); F.k2_finale = 1; K.finBusy = 0; };
-  const hook2 = () => { const go = () => k2say(T.f7, { after: end }); if (window.REGIE && REGIE.enabled && REGIE.play([['camTo', east[0], east[1], z, 2.6], ['call', () => { for (let k = 0; k < 3; k++) setTimeout(() => beam(east, [east[0] + 2, east[1] + 2], 30, '#bfe6ff'), k * 700); }], ['text', T.f7t, 4], ['back', 2]], { done: go })) return; window.ui && ui.toast && ui.toast(tx(T.f7t)); go(); };
-  const talk = () => k2say(T.henry, { choices: [{ id: 'brief', label: tx(T.uebergeben), run: () => k2say(T.f5.concat(T.f6), { after: () => setTimeout(hook2, 300) }) }] });
-  try { G.wilmaAt(B1[0], B1[1] - 4, 160); } catch (e) { /* egal */ }
-  if (window.REGIE && REGIE.enabled && REGIE.play([['camTo', S1[0], S1[1] - 10, z, 2], ['call', light], ['sfx', 'aufwerten'], ['text', T.f2, 3], ['music', 'musik_spuk'], ['camTo', B1[0], B1[1] - 6, z, 2.6], ['call', () => beam(S1, B1, 60)], ['sfx', 'geist'], ['text', T.f3, 3.4], ['text', T.f4a, 3.8], ['back', 1.6]], { done: talk })) return;
+  const rh = G.S.b.find(b => b.t === 'rathaus'), C1 = rh ? bCenter(rh) : B1, mid = [(S1[0] + B1[0]) / 2, (S1[1] + B1[1]) / 2];
+  sceneFlag++; let beamT = 0; const beamOn = () => { clearInterval(beamT); beamT = setInterval(() => beam(S1, B1, 110), 180); }, beamOff = () => clearInterval(beamT);
+  const light = () => { if (sb) { sb.v = 1; try { VIEW.changed('b', sb); } catch (e) { /* egal */ } } beam(S1, B1, 160); beamOn(); try { window.SND && SND.jingle && SND.jingle('kapitel', 'aufgabe'); } catch (e) { /* egal */ } for (let i = 0; i < 40; i++) SIM.addP('spark', S1[0] + (Math.random() - 0.5) * 30, S1[1] + 20, { z: 18 + Math.random() * 10, vx: (Math.random() - 0.5) * 50, vz: 20 + Math.random() * 30, life: 1.2, col: i % 2 ? '#ffd27a' : '#ffffff' }); };
+  const east = [Math.min(SIM.MW - 4, (rh || { x: 20 }).x + 34) * 16, 20 * 16];
+  const end = () => { beamOff(); try { G.addHerz(10); } catch (e) { /* egal */ } F.k2_finale = 1; K.finBusy = 0; sceneFlag = Math.max(0, sceneFlag - 1);
+    const fin = () => window.ui && ui.toast && ui.toast(tx(T.f8));
+    if (window.REGIE && REGIE.enabled && REGIE.play([['camTo', C1[0], C1[1] - 30, Math.max(2.5, z - 1), 2], ['call', () => { fireworks(C1[0], C1[1] - 10, 3200); try { window.SND && SND.jingle && SND.jingle('kapitel', 'aufgabe'); } catch (e) { /* egal */ } }], ['text', T.f8, 3.4], ['back', 1.8]], { done: fin })) return;
+    fireworks(C1[0], C1[1] - 10, 3000); fin(); };
+  const hook2 = () => { const go = () => k2say(T.f7, { after: end }); if (window.REGIE && REGIE.enabled && REGIE.play([['camTo', east[0], east[1], z, 2.6], ['call', () => { for (let k = 0; k < 3; k++) setTimeout(() => beam(east, [east[0] + 2, east[1] + 2], 40, '#bfe6ff'), k * 700); }], ['text', T.f7t, 4], ['back', 2]], { done: go })) return; window.ui && ui.toast && ui.toast(tx(T.f7t)); go(); };
+  const talk = () => henryCard(() => k2say(T.f5.concat(T.f6), { after: () => setTimeout(hook2, 300) }));
+  try { G.wilmaAt(B1[0], B1[1] - 4, 200); } catch (e) { /* egal */ }
+  if (window.REGIE && REGIE.enabled && REGIE.play([['camTo', S1[0], S1[1] - 10, z, 2], ['wait', 0.4], ['call', light], ['sfx', 'aufwerten'], ['text', T.f2, 2.8], ['camTo', mid[0], mid[1] - 8, z, 1.6], ['camTo', B1[0], B1[1] - 6, z, 1.6], ['music', 'musik_spuk'], ['sfx', 'geist'], ['text', T.f3, 3.4], ['text', T.f4a, 3.8], ['back', 1.6]], { done: talk })) return;
   light(); window.ui && ui.toast && ui.toast(tx(T.f2)); talk();
 }
 function k2End() {
@@ -495,7 +530,7 @@ function k2tap(b) {
   }
   if (b.t === 'rathaus' && id === 'lampe' && !F.lamp_key && !b.closed) { k2say(QT('lampe').key, { after: () => { F.lamp_key = 1; } }); return true; }
   if (b.t === 'rathaus' && id === 'stadtfest' && !G.S.stat.stadtfest && !b.closed) { festSheet(); return true; }
-  const mi = main('milo'), miloShop = (mi && mi.job === b.id) || (!(mi && mi.job && SIM.bOf(mi.job)) && (b.t === 'gemischt' || b.t === 'kiosk'));
+  const mi = main('milo'), mjob = mi && mi.job && SIM.bOf(mi.job), shopCat = x => ['shops', 'food'].includes((G.BDEF[x.t] || {}).cat) && !x.closed, anyShop = G.S.b.some(shopCat), miloShop = mjob ? mjob.id === b.id : anyShop ? shopCat(b) : (b.t === 'rathaus' && F.lamp_key);   // Milos Laden – sonst jeder Laden, ohne Laden kommt Milo ins Rathaus
   if (id === 'lampe' && miloShop && !F.lamp_brenner) { k2say(QT('lampe').brenner, { after: () => k2say(QT('lampe').brenner2, { after: () => { F.lamp_brenner = 1; } }) }); return true; }
   if (b.t === 'polizei' && (b.lv || 1) >= 2 && (curCase() || Object.keys(K.fall).length)) { tafel(curCase() || Object.keys(K.fall).pop()); return true; }
   return false;
@@ -505,7 +540,7 @@ function k2read(it) {
   if (!window.K2TXT) return false;
   if (it.k2start) { const B = K2T.brief, w = whoOf(R); if (it.done || (+G.S.flags.kapitel || 1) >= 2) { say({ who: w.who, portraitLook: w.portraitLook, lines: it.lines, mood: 'nett' }); return true; }
     say({ who: w.who, portraitLook: w.portraitLook, lines: it.lines.concat([tx(B.note)]), mood: 'nett', choices: [{ id: 'k2go', label: tx(B.begin), run: () => k2begin(it) }, { id: 'later', label: tx(B.later), run: () => { it.read = 0; } }] }); return true; }
-  if (it.k2spur) { const [c, sid] = it.k2spur.split('.'), sp = K2T.FALL[c] && K2T.FALL[c].spuren.find(x => x.id === sid); const w = whoOf(it.key || 'alma'); say({ who: it.who || w.who, portraitLook: w.portraitLook, lines: it.lines, mood: 'idee', letter: true, after: () => { if (sp && !k2().fall[c]) spurFound(c, sp); } }); return true; }
+  if (it.k2spur) { const [c, sid] = it.k2spur.split('.'), sp = K2T.FALL[c] && K2T.FALL[c].spuren.find(x => x.id === sid); const w = k2who(it.key || 'alma'); say({ who: it.who || w.who, portraitLook: w.portraitLook, lines: it.lines, mood: 'idee', letter: true, after: () => { if (sp && !k2().fall[c]) spurFound(c, sp); } }); return true; }
   return false;
 }
 // ---------- Anträge im Postfach („Ich mache mir Sorgen um …“): immer lösbar, Weggezogene grau, Erledigte mit Haken ----------
@@ -526,7 +561,7 @@ new MutationObserver(() => { const sh = document.getElementById('sheet'); if (!s
   items.forEach(el => { el.dataset.k2 = 1; const it = (G.S.post || []).find(x => x.id === +el.dataset.po); const s = antragState(it); if (!s || s === 'open') return; el.classList.add('k2-erl');
     const b = el.querySelector('span b'); if (b) { const hk = document.createElement('i'); hk.className = 'k2-hk'; b.prepend(hk); } const sm = el.querySelector('small'); if (sm) sm.textContent = tx(s === 'gone' ? ANT.gone : ANT.done).replace('{n}', pnameOf(it)); }); }).observe(document.body, { childList: true, subtree: true });
 const K2 = window.K2 = {
-  Q2, get on() { return k2on(); }, get state() { return G.S ? k2() : null; }, tafel, festSheet, finale, placeStern, bankType, STUFE2,
+  Q2, get on() { return k2on(); }, get scene() { return sceneOn(); }, get state() { return G.S ? k2() : null; }, tafel, festSheet, finale, fireworks, placeStern, bankType, STUFE2,
   onCut(g, o) { const q = k2cur(); if (!q || q.id !== 'lampe' || g !== 'huegel' || !window.FUND || FUND.has('linse')) return; const n = ((G.S.flags.fundCut || {}).huegel || 0) - (k2().cut0 || 0); if (n >= 2) FUND.reveal('linse', o.x * 16 + 8, o.y * 16 + 8); },
   get current() { const q = k2cur(); if (!q) return null; const [a, b] = progress(q), h = k2hint(q); return { id: 'k2_' + q.id, title: tx(QT(q.id).t), goal: k2goal(q) + (h ? ' — ' + h : ''), hint: h, cur: a, max: b, gold: q.gold, index: k2().i, total: Q2.length, chapter: 2 }; },
   get list() { const K = k2(); return Q2.map((q, i) => ({ id: 'k2_' + q.id, title: tx(QT(q.id).t), goal: k2goal(q) + (i === K.i && k2hint(q) ? ' — ' + k2hint(q) : ''), done: !!K.done[q.id], active: i === K.i, gold: q.gold })); },
@@ -536,12 +571,12 @@ const STORY = window.STORY = {
   mains, quests, LETTERS, WM, LEGENDE, tx, say, dialog, letter, progress, chapterEnd,
   get current() { if (k2on()) return K2.current; const q = cur(); if (!q) return null; const [a, b] = progress(q); const h = hint(q); return { id: q.id, title: tx(q.title), goal: tx(q.goal) + (h ? ' — ' + h : ''), hint: h, cur: a, max: b, gold: q.gold, index: st().i, total: quests.length }; },
   get list() { if (k2on()) return K2.list; return quests.map((q, i) => ({ id: q.id, title: tx(q.title), goal: tx(q.goal) + (i === st().i && hint(q) ? ' — ' + hint(q) : ''), done: !!st().done[q.id], active: i === st().i, gold: q.gold })); },
-  get showing() { return showing; }, get tutorial() { return tutorial(); },
+  get showing() { return showing; }, get tutorial() { return tutorial(); }, get scene() { try { return sceneOn(); } catch (e) { return false; } },   // Story-Szene läuft (lern.js wartet)
   boot(fresh) { queue.length = 0; showing = null; const F = G.S.flags;
     if (fresh && F.free) { G.releaseRosie(); setTimeout(() => window.ui && ui.toast && ui.toast(t('s_free_hello')), 1800); }
     else if (fresh) { F.arrival = 1; setTimeout(() => { if (!window.REGIE || !REGIE.enabled || !REGIE.play(arrivalScript(), { done: () => { G.S.flags.arrival = 0; } })) F.arrival = 0; }, 900); setTimeout(() => { G.S.flags.arrival = 0; }, 16000); } for (const q of quests) { I18N.de['g_' + q.id] = q.title.de; I18N.en['g_' + q.id] = q.title.en; } I18N.de.allGoals = 'Kapitel 1 geschafft!'; I18N.en.allGoals = 'Chapter 1 complete!'; },
   update() { update(); slow(); try { k2update(); k2slow(); } catch (e) { console.warn('k2', e); } },
-  onMonth(rec) { if (tutorial()) return; const c = rec.sum < 0 ? 0 : rec.sum < 250 ? 1 : 2; letter('bilanz', { m: rec.name, s: (rec.sum > 0 ? '+' : '') + rec.sum, g: rec.gold, p: rec.pop, a: rec.ansehen, h: rec.herz, c: tx(BILANZ_C[c]) }, { balance: rec }); },
+  onMonth(rec) { try { k2month(); } catch (e) { /* egal */ } if (tutorial()) return; const c = rec.sum < 0 ? 0 : rec.sum < 250 ? 1 : 2; letter('bilanz', { m: rec.name, s: (rec.sum > 0 ? '+' : '') + rec.sum, g: rec.gold, p: rec.pop, a: rec.ansehen, h: rec.herz, c: tx(BILANZ_C[c]) }, { balance: rec }); },
   onPressure(p) { if (tutorial()) { p.warned = 0; return; } if (G.S.day - (G.S.flags.druckDay || -9) < 2) { p.warned = 0; return; } G.S.flags.druckDay = G.S.day; const d = G.person(p); letter('druck', { n: PEOPLE.name(p), w: d.pressureText.replace(/^[^:]*: /, '') }, { pid: p.id, choices: [{ id: 'help', label: t('s_helpBtn'), run: () => G.helpPerson(p.id) }, { id: 'file', label: t('s_ui_file'), run: () => STORY.openFile(p) }, { id: 'later', label: t('s_ui_later'), run() { } }] }); },
   openFile(p) { const d = G.person(p); if (!d) return; G.S.stat.fileOpen = (G.S.stat.fileOpen || 0) + 1; if (window.ui && ui.file) ui.file(d); },
   // Antippen: Rathaus-Menü, geschlossene Gebäude, leere Läden; true = erledigt (sonst normales Info-Fenster)
@@ -572,7 +607,7 @@ const STORY = window.STORY = {
     if (F.wm === 4 && window.FUND && FUND.wilmaTap()) return true;   // nach der Mission: Wilma führt zu einem Fundstück (js/fund.js)
     letter('wilmaTap', null); if (!F.wilmaTalk) { F.wilmaTalk = 1; G.debug.fame(5, 'wilma'); } return true;
   },
-  readPost(id) { const it = G.post.read(id); if (!it) return; if (it.board) { ui.post && ui.post('wish'); return; } if (k2read(it) || antragRead(it)) return; const w = whoOf(it.key || R); const d = { who: it.who || w.who, portraitLook: w.portraitLook, lines: it.lines, mood: it.mood || 'nett', letter: it.key !== R };
+  readPost(id) { const it = G.post.read(id); if (!it) return; if (it.board) { ui.post && ui.post('wish'); return; } if (k2read(it) || antragRead(it)) return; const w = window.K2TXT ? k2who(it.key || R) : whoOf(it.key || R); const d = { who: it.who || w.who, portraitLook: w.portraitLook, lines: it.lines, mood: it.mood || 'nett', letter: it.key !== R };
     const bc = it.bau ? SIM.antragChoices(it) : it.gruend ? SIM.gruendChoices(it) : null; if (bc) d.choices = bc.concat([{ id: 'later', label: t('s_ui_later'), run: () => { } }]);
     else if (it.help && it.pid) { const pp = SIM.personById(it.pid); if (pp && pp.stress > 60) d.choices = [{ id: 'help', label: t('s_helpBtn'), run: () => G.helpPerson(it.pid) }, { id: 'file', label: t('s_ui_file'), run: () => ui.file({ id: it.pid }) }, { id: 'later', label: t('s_ui_later'), run: () => { } }]; }
     else if (it.pid && SIM.personById(it.pid)) d.choices = [{ id: 'file', label: t('s_ui_file'), run: () => ui.file({ id: it.pid }) }, { id: 'ok', label: 'OK', run: () => { } }];
