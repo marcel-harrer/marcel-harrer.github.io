@@ -236,11 +236,16 @@ const MOODK2 = { verlegen: 'naja', muede: 'wolke', stolz: 'lachen' };
 const LOOKK2 = {
   quill: { body: 'slim', skin: 's1', hair: { style: 'seitenscheitel', color: 'grau' }, face: { shape: 'schmal', detail: 'brauen' }, glasses: 'rund:gold', top: 'hemd_krawatte:weiss:weinrot', jacket: 'blazer:navy', jAlways: true, bottom: 'stoffhose:anthrazit', shoes: 'halbschuhe:schwarz', accessory: ['uhr'], sex: 'm' },
   otto: { body: 'stout', skin: 's2', hair: { style: 'kurz', color: 'grau' }, face: { shape: 'kantig', detail: 'schnauzer' }, top: 'hemd_krawatte:himmel:navy', jacket: 'uniform:polizei', jAlways: true, bottom: 'stoffhose:polizei', shoes: 'halbschuhe:schwarz', head: 'polizeimuetze:polizei', sex: 'm' },
+  alma: { body: 'round', skin: 's2', hair: { style: 'dauerwelle', color: 'weiss' }, face: { shape: 'rund', detail: 'lachfalten', lashes: true }, glasses: 'gross:dunkelbraun', age: 71, top: 'bluse:flieder:weiss', bottom: 'rock:navy', shoes: 'halbschuhe:schwarz', accessory: ['halstuch'], tights: 'beige', sex: 'f' },
+  hugo: { body: 'stout', skin: 's3', hair: { style: 'halbglatze', color: 'grau' }, face: { shape: 'kantig', detail: 'schnauzer' }, top: 'karohemd:rot', bottom: 'latzhose:jeans', shoes: 'gummistiefel:dunkelgruen', head: 'strohhut:gelb:rot', sex: 'm' },
+  ida: { body: 'slim', skin: 's2', hair: { style: 'pferdeschwanz', color: 'braun', accent: 'koralle' }, face: { shape: 'oval', detail: 'sommersprossen', lashes: true }, top: 'bluse:weiss:koralle', bottom: 'rock:navy', shoes: 'halbschuhe:braun', sex: 'f' },
+  milo: { body: 'slim', skin: 's1', hair: { style: 'seitenscheitel', color: 'hellbraun' }, face: { shape: 'schmal' }, glasses: 'rund:dunkelbraun', top: 'strickpulli:senf', bottom: 'stoffhose:braun', shoes: 'halbschuhe:braun', sex: 'm' },
+  vesper: { body: 'slim', skin: 's1', hair: { style: 'toupiert', color: 'schwarz' }, face: { shape: 'schmal', lashes: true }, top: 'samtkleid:violett:schwarz', shoes: 'stiefel:schwarz', accessory: ['kreuzkette'], tights: 'schwarz', makeup: 'violett', sex: 'f' },
   kind: { body: 'slim', skin: 's2', hair: { style: 'zoepfe', color: 'blond', accent: 'rot' }, face: { shape: 'rund', detail: 'sommersprossen', lashes: true }, top: 'ringel:rot:weiss', bottom: 'rock:navy', shoes: 'turnschuhe:weiss:rot', sex: 'f', age: 8 },
 };
 const k2 = () => { const s = st(); if (!s.k2) s.k2 = { i: 0, done: {}, intro: {}, spur: {}, fall: {}, seen: {} }; return s.k2; };
 const k2who = key => { if (key === 'quill' || key === 'otto') return { who: K2T.names[key], portraitLook: LOOKK2[key] }; if (key === 'kind') return { who: tx(K2T.names.kind), portraitLook: LOOKK2.kind };
-  if (key === 'alle') return { who: tx(K2T.names.alle), portraitLook: null }; if (key === 'henry') return { who: tx(K2T.names.henry), portraitLook: null }; if (key === 'info') return { who: tx(K2T.names.info), portraitLook: null }; const mm = mains.find(x => x.key === key); if (mm && !main(key) && key !== R) return { who: mm.first + ' ' + mm.last, portraitLook: mm.look || null }; return whoOf(key); };   // noch nicht zugezogen: eigener Name statt Rosie
+  if (key === 'alle') return { who: tx(K2T.names.alle), portraitLook: null }; if (key === 'henry') return { who: tx(K2T.names.henry), portraitLook: null }; if (key === 'info') return { who: tx(K2T.names.info), portraitLook: null }; const mm = mains.find(x => x.key === key); if (mm && !main(key) && key !== R) return { who: mm.first + ' ' + mm.last, portraitLook: mm.look || LOOKK2[key] || null }; return whoOf(key); };   // noch nicht zugezogen: eigener Name statt Rosie
 // eine Folge von Sprecher-Blöcken {who, mood, lines} ins Dialog-Fenster; o.after nach dem letzten, o.choices am letzten
 function k2say(seq, o) { o = o || {}; seq = [].concat(seq || []).filter(Boolean); seq.forEach((D, i) => { const w = k2who(D.who), last = i === seq.length - 1;
   say(Object.assign({ who: w.who, portraitLook: w.portraitLook, ghost: !!w.ghost, lines: D.lines.map(l => fill(tx(l), o.p)), mood: MOODK2[D.mood] || D.mood || 'nett', letter: D.who === 'henry' }, last && o.choices ? { choices: o.choices } : {}, last && o.after ? { after: o.after } : {}, o.auto ? { auto: 1 } : {})); }); }
@@ -364,6 +369,7 @@ function k2slow() {
   if (K.done.lampe || (q && Q2.indexOf(q) >= Q2.findIndex(x => x.id === 'bahnsteig'))) k2menu();
   if (q && q.id === 'gruender' && K.miloDay != null && S0.day >= K.miloDay && !K.founded) { K.founded = 1; S0.stat.founderLoans = (S0.stat.founderLoans || 0) + 1; const m = main('milo'); if (m) { m.geld = (m.geld || 0) + 120; m.glow = 3; } }
   if (q && q.id === 'kleinstadt' && S0.people.length >= 100 && !K.hugo && !showing && !uiBusy()) { K.hugo = 1; k2say(QT('kleinstadt').hugo, { auto: 1 }); }
+  if (q && caseOf(q.id) && K.intro[q.id] && !K.tafelHint && !showing && !queue.length && !uiBusy()) { K.tafelHint = 1; k2say([{ who: R, mood: 'idee', lines: [K2T.tafel.hint] }], { auto: 1 }); }
   if (q && q.id === 'bahnsteig') k2bahnNight();
   if (q && q.id === 'stadtfest') k2festTick();
   if (K.done.stadtfest) { const b = sternB(); if (b && !(b.v & 1)) { b.v = 1; try { VIEW.changed('b', b); } catch (e) { /* egal */ } } }
@@ -408,9 +414,35 @@ function lupenDo() {
     b.style.display = ''; b.style.left = Math.round(x) + 'px'; b.style.top = Math.round(y) + 'px'; });
 }
 requestAnimationFrame(lupenTick);
-function spurFound(c, sp) { const K = k2(), m = K.spur[c] = K.spur[c] || {}; if (m[sp.id]) return; m[sp.id] = 1; window.SND && SND.play('aufgabe'); window.ui && ui.toast && ui.toast(tx(K2T.tafel.lupe).replace('{n}', tx(sp.n)));
-  if (Object.keys(m).length >= 3 && !K.fall[c]) setTimeout(() => k2say([{ who: 'otto', mood: 'idee', lines: [K2T.tafel.drei] }], { auto: 1, choices: [{ id: 'tafel', label: tx(K2T.tafel.zurTafel), run: () => setTimeout(() => tafel(c), 200) }, { id: 'later', label: t('s_ui_later'), run() { } }] }), 300); }
-function spurTap(c, sp) { if (!sp) return; const lines = [sp.t].concat(sp.t2 ? [sp.t2] : []), after = () => spurFound(c, sp); if (sp.who) return k2say([{ who: sp.who, mood: 'idee', lines }], { after }); say({ who: tx(sp.n), portraitLook: null, lines: lines.map(l => tx(l)), mood: 'idee', after }); }
+function spurFound(c, sp, quiet) { const K = k2(), m = K.spur[c] = K.spur[c] || {}; if (m[sp.id]) return; m[sp.id] = 1; window.SND && SND.play('aufgabe'); window.ui && ui.toast && ui.toast(tx(K2T.tafel.lupe).replace('{n}', tx(sp.n)));
+  if (!quiet && Object.keys(m).length >= 3 && !K.fall[c]) setTimeout(() => k2say([{ who: 'otto', mood: 'idee', lines: [K2T.tafel.drei] }], { auto: 1, choices: [{ id: 'tafel', label: tx(K2T.tafel.zurTafel), run: () => setTimeout(() => tafel(c), 200) }, { id: 'later', label: t('s_ui_later'), run() { } }] }), 300); }
+// jede Spur-Karte hat „Zur Fall-Tafel“ (Tafel öffnet nach dem Notieren der Spur)
+const spurChoices = (c, sp) => { const o = { go: 0 }; return { o, after: () => { spurFound(c, sp, o.go); if (o.go) setTimeout(() => tafel(c), 250); }, choices: [{ id: 'tafel', label: tx(K2T.tafel.zurTafel), run: () => { o.go = 1; } }, { id: 'ok', label: tx(K2T.misc.weiter), run() { } }] }; };
+function spurTap(c, sp) { if (!sp) return; const lines = [sp.t].concat(sp.t2 ? [sp.t2] : []), ch = spurChoices(c, sp); if (sp.who) return k2say([{ who: sp.who, mood: 'idee', lines }], { after: ch.after, choices: ch.choices }); say({ who: tx(sp.n), portraitLook: null, lines: lines.map(l => tx(l)), mood: 'idee', after: ch.after, choices: ch.choices }); }
+// ---------- Fall-Tafel immer erreichbar: Knopf links unter dem Postfach (nur bei laufendem Fall), Ziel-Zettel öffnet die Tafel ----------
+let fallBtn = null;
+function fallIco() { const c = document.createElement('canvas'), M = ['nnnnnnnnnnnnnn..', 'nsSsssSssssSsn..', 'nsrssssswwwssn..', 'nsssSssswNwSsn..', 'nSsssssswwwssn..', 'nsswwwsssssSsn..', 'nswNNwSsAAAAsn..', 'nswwwwsAaccaAn..', 'nsssssAccllcaA..', 'nsSsssAcllccaA..', 'nnnnnnAccccccA..', '......AaccccaAY.', '.......AAAAAAYYY', '.............YYY', '..............YY', '................'], pal = { n: '#8a5228', s: '#c99a5a', S: '#b4824a', w: '#fff6dc', N: '#5e3c22', r: '#e0303a', A: '#3a2412', a: '#c9973f', c: '#bfe6f0', l: '#ffffff', Y: '#6a4220' };
+  c.width = c.height = 48; const x = c.getContext('2d'); M.forEach((r, j) => [...r].forEach((ch, i) => { if (pal[ch]) { x.fillStyle = pal[ch]; x.fillRect(i * 3, j * 3, 3, 3); } })); return c; }
+function fallBtnTick() {
+  try {
+    if (!window.K2TXT || !G.S) return; const c = curCase();
+    if (!fallBtn) { if (!c) return; const st4 = document.createElement('style'); st4.textContent = '#k2fb{position:fixed;left:calc(env(safe-area-inset-left) + 12px);top:120px;z-index:6;width:50px;height:50px;min-height:0;padding:0;border-radius:12px;border:3px solid var(--wood,#8a5228);background:var(--pap,#f7e8c4);box-shadow:0 0 0 2px var(--woodD,#5a3010),inset 0 -4px 0 var(--papD,#e3c98f),0 4px 0 2px rgba(45,22,6,.45);display:flex;align-items:center;justify-content:center}#k2fb canvas{width:36px;height:36px;image-rendering:pixelated;pointer-events:none}#k2fb b{position:absolute;right:-8px;bottom:-8px;min-width:30px;padding:0 3px;font:400 14px/18px Jx,Px,monospace;background:#c8342c;color:#fff6dc;border:2px solid #5a1a10;border-radius:9px;pointer-events:none}#k2fb:active{transform:translateY(3px) scale(.94)}';
+      document.head.appendChild(st4); fallBtn = document.createElement('button'); fallBtn.id = 'k2fb'; fallBtn.type = 'button'; fallBtn.appendChild(fallIco()); fallBtn.appendChild(document.createElement('b')); fallBtn.addEventListener('pointerdown', e => e.stopPropagation()); fallBtn.onclick = e => { e.stopPropagation(); const cc = curCase(); if (cc) tafel(cc); }; document.body.appendChild(fallBtn); }
+    const busyB = !c || !!(window.ui && ui.open) || !!showing || !!(window.REGIE && REGIE.busy) || !!(G.ghost || G.tool) || !!document.getElementById('sfb-panel') || document.body.classList.contains('kregie');
+    fallBtn.hidden = busyB; if (busyB) return; fallBtn.title = fallBtn.ariaLabel = tx(K2T.tafel.title);
+    fallBtn.querySelector('b').textContent = Object.keys(k2().spur[c] || {}).length + '/3';
+    const now = performance.now(); if (now - (fallBtnTick.t || 0) < 900 && fallBtn.style.top) return; fallBtnTick.t = now;
+    // freie Lücke in der linken Spalte, direkt unter dem Postfach-Knopf (weicht Lupe/Zeitung usw. aus)
+    const pc = document.getElementById('kpost'), go = document.getElementById('goal'), ref = pc && !pc.hidden && pc.getBoundingClientRect().height ? pc : go && !go.hidden ? go : null;
+    let top = ref ? ref.getBoundingClientRect().bottom + 10 : 110; const skip = e => e === fallBtn || fallBtn.contains(e) || e.id === 'game' || e.tagName === 'CANVAS' || e === document.body || e === document.documentElement;
+    const iv = []; for (let y = top - 6; y < innerHeight - 56; y += 6) for (const xx of [20, 50]) { const hit = document.elementsFromPoint(xx, y).find(e => !skip(e) && e.getBoundingClientRect().height < 140 && getComputedStyle(e).pointerEvents !== 'none' && !(e.closest && e.closest('#toasts,#banner,#rot,.k2-lupe'))); if (hit) { const r = hit.getBoundingClientRect(); iv.push([r.top, r.bottom]); y = Math.max(y, r.bottom - 4); break; } }
+    for (let k = 0; k < 30; k++) { const cc2 = iv.find(([a, b2]) => a < top + 58 && b2 > top - 8); if (!cc2) break; top = cc2[1] + 10; }
+    fallBtn.style.top = Math.round(Math.min(top, innerHeight - 60)) + 'px';
+  } catch (e) { /* egal */ }
+}
+setInterval(fallBtnTick, 300);
+// Ziel-Zettel oben: bei Fall-Aufgaben öffnet er direkt die Tafel
+addEventListener('click', e => { try { const g = e.target && e.target.closest && e.target.closest('#goal'); if (!g || !window.K2TXT || !G.S) return; const c = curCase(); if (!c) return; e.stopImmediatePropagation(); e.preventDefault(); tafel(c); } catch (er) { /* egal */ } }, true);
 function tafel(c) {
   c = c || curCase() || Object.keys(k2().spur).pop(); const Fa = K2T.FALL[c]; if (!Fa || !window.ui || !ui._sheet) return; const K = k2(), m = K.spur[c] || {}, n = Object.keys(m).length, solved = !!K.fall[c], esc2 = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   let h = '<h2>' + esc2(tx(K2T.tafel.title)) + ' – ' + esc2(tx(Fa.title)) + '</h2><div class="body k2-tafel"><small class="mut">' + esc2(tx(K2T.tafel.spuren).replace('{n}', n)) + '</small><div class="k2-sp">';
@@ -540,7 +572,7 @@ function k2read(it) {
   if (!window.K2TXT) return false;
   if (it.k2start) { const B = K2T.brief, w = whoOf(R); if (it.done || (+G.S.flags.kapitel || 1) >= 2) { say({ who: w.who, portraitLook: w.portraitLook, lines: it.lines, mood: 'nett' }); return true; }
     say({ who: w.who, portraitLook: w.portraitLook, lines: it.lines.concat([tx(B.note)]), mood: 'nett', choices: [{ id: 'k2go', label: tx(B.begin), run: () => k2begin(it) }, { id: 'later', label: tx(B.later), run: () => { it.read = 0; } }] }); return true; }
-  if (it.k2spur) { const [c, sid] = it.k2spur.split('.'), sp = K2T.FALL[c] && K2T.FALL[c].spuren.find(x => x.id === sid); const w = k2who(it.key || 'alma'); say({ who: it.who || w.who, portraitLook: w.portraitLook, lines: it.lines, mood: 'idee', letter: true, after: () => { if (sp && !k2().fall[c]) spurFound(c, sp); } }); return true; }
+  if (it.k2spur) { const [c, sid] = it.k2spur.split('.'), sp = K2T.FALL[c] && K2T.FALL[c].spuren.find(x => x.id === sid); const w = k2who(it.key || 'alma'); const ch = sp && !k2().fall[c] ? spurChoices(c, sp) : null; say(Object.assign({ who: it.who || w.who, portraitLook: w.portraitLook, lines: it.lines, mood: 'idee', letter: true }, ch ? { after: ch.after, choices: ch.choices } : {})); return true; }
   return false;
 }
 // ---------- Anträge im Postfach („Ich mache mir Sorgen um …“): immer lösbar, Weggezogene grau, Erledigte mit Haken ----------
