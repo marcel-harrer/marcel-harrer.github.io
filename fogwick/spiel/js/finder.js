@@ -528,7 +528,7 @@
     const hide = !!card || busy(); btn.hidden = hide; if (hide) return;
     // freien Platz in der linken Spalte suchen: unter Ziel-Schild, Post-Knopf usw. (alles, was dort oben schon steht)
     const now = performance.now(); if (now - (syncBtn.t || 0) < 900 && btn.style.top) return; syncBtn.t = now;
-    const skip = e => e === btn || e.id === 'fi-mark' || e.id === 'game' || e.tagName === 'CANVAS' || e === document.body || e === document.documentElement || btn.contains(e);
+    const skip = e => e === btn || e.id === 'fi-mark' || (e.closest && e.closest('#mo-gzb,#nw-bell')) || e.id === 'game' || e.tagName === 'CANVAS' || e === document.body || e === document.documentElement || btn.contains(e);
     const iv = [];
     for (let y = 52; y < innerHeight - 56; y += 6) {
       for (const xx of [20, 50]) { const hit = document.elementsFromPoint(xx, y).find(e => !skip(e) && e.getBoundingClientRect().height < 140 && getComputedStyle(e).pointerEvents !== 'none' && !(e.closest && e.closest('#toasts,#banner,#rot'))); if (hit) { const r = hit.getBoundingClientRect(); iv.push([r.top, r.bottom]); y = Math.max(y, r.bottom - 4); break; } }

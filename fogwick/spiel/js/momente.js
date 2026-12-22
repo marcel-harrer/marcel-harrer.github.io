@@ -350,7 +350,7 @@ body.mo-foto #mo-fbar{display:flex}
 
   // freie Lücke in der linken Knopf-Spalte, immer unterhalb der Finder-Lupe (wie finder.js: Hindernisse per elementsFromPoint)
   function gzPlace() {
-    const b = gzBtn, skip = e => e === b || b.contains(e) || e.id === 'game' || e.id === 'mo-cv' || e.tagName === 'CANVAS' || e === document.body || e === document.documentElement, iv = [];
+    const b = gzBtn, skip = e => e === b || b.contains(e) || (e.closest && e.closest('#nw-bell')) || e.id === 'game' || e.id === 'mo-cv' || e.tagName === 'CANVAS' || e === document.body || e === document.documentElement, iv = [];
     for (let y = 52; y < innerHeight - 56; y += 6) for (const xx of [20, 50]) { const hit = document.elementsFromPoint(xx, y).find(e => !skip(e) && e.getBoundingClientRect().height < 140 && getComputedStyle(e).pointerEvents !== 'none' && !(e.closest && e.closest('#toasts,#banner,#rot'))); if (hit) { const r = hit.getBoundingClientRect(); iv.push([r.top, r.bottom]); y = Math.max(y, r.bottom - 4); break; } }
     const fi = $('fi-btn'), fr = fi && !fi.hidden ? fi.getBoundingClientRect() : null;
     let top = fr && fr.height ? fr.bottom + 10 : 60; for (let k = 0; k < 30; k++) { const c = iv.find(([a, b2]) => a < top + 58 && b2 > top - 8); if (!c) break; top = c[1] + 10; }

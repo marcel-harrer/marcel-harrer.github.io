@@ -288,7 +288,7 @@ function fallBtnTick() {
     const now = performance.now(); if (now - (fallBtnTick.t || 0) < 900 && fallBtn.style.top) return; fallBtnTick.t = now;
     // freie Lücke in der linken Spalte, direkt unter dem Postfach-Knopf (weicht Lupe/Zeitung usw. aus)
     const pc = document.getElementById('kpost'), go = document.getElementById('goal'), ref = pc && !pc.hidden && pc.getBoundingClientRect().height ? pc : go && !go.hidden ? go : null;
-    let top = ref ? ref.getBoundingClientRect().bottom + 10 : 110; const skip = e => e === fallBtn || fallBtn.contains(e) || e.id === 'game' || e.tagName === 'CANVAS' || e === document.body || e === document.documentElement;
+    let top = ref ? ref.getBoundingClientRect().bottom + 10 : 110; const skip = e => e === fallBtn || fallBtn.contains(e) || (e.closest && e.closest('#fi-btn,#mo-gzb,#nw-bell')) || e.id === 'game' || e.tagName === 'CANVAS' || e === document.body || e === document.documentElement;
     const iv = []; for (let y = top - 6; y < innerHeight - 56; y += 6) for (const xx of [20, 50]) { const hit = document.elementsFromPoint(xx, y).find(e => !skip(e) && e.getBoundingClientRect().height < 140 && getComputedStyle(e).pointerEvents !== 'none' && !(e.closest && e.closest('#toasts,#banner,#rot,.k2-lupe'))); if (hit) { const r = hit.getBoundingClientRect(); iv.push([r.top, r.bottom]); y = Math.max(y, r.bottom - 4); break; } }
     for (let k = 0; k < 30; k++) { const cc2 = iv.find(([a, b2]) => a < top + 58 && b2 > top - 8); if (!cc2) break; top = cc2[1] + 10; }
     fallBtn.style.top = Math.round(Math.min(top, innerHeight - 60)) + 'px';
