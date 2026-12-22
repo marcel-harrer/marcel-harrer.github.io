@@ -372,6 +372,7 @@ body.mo-foto #mo-fbar{display:flex}
     const show = () => { const v = +$('mo-ft').value, h = Math.floor(v / 4), mi = (v % 4) * 15; $('mo-ftv').textContent = String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0'); };
     show(); $('mo-ft').oninput = () => { G.setTime(+$('mo-ft').value / 96); show(); };
     $('mo-ffr').onclick = () => { foto.frame = !foto.frame; fotoUI(); drawFrame(); }; $('mo-fsv').onclick = () => fotoSave(); $('mo-fx').onclick = () => fotoOff();
+    if (window.AUFNAHME && AUFNAHME.flag) { const vb = document.createElement('button'); vb.className = 'ghost'; vb.id = 'mo-fvid'; vb.textContent = 'Video'; bar.querySelector('.mo-br').insertBefore(vb, $('mo-fx')); vb.onclick = () => { fotoOff(); AUFNAHME.open(); }; }   // AUFNAHME
   }
   function drawFrame() {
     const f = $('mo-frame'); if (!f) return; f.classList.toggle('on', foto.frame); if (!foto.frame) return; const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);

@@ -17,7 +17,7 @@ const TYPES = {
     t: L('Der erste Autohändler', 'The first car dealer'), g: L('Die Pendler träumen vom eigenen Wagen. Baue einen Autohändler.', 'The commuters dream of their own car. Build a car dealer.') },
   unfall: { kind: 'rosie', pick: c => c.pop >= 12 ? { n: 5, d0: S().day, u0: stat('unfall') } : null, prog: a => { if (stat('unfall') !== a.u0) { a.u0 = stat('unfall'); a.d0 = S().day; } return [Math.min(a.n, S().day - a.d0), a.n]; },
     t: L('Sicher durch die Woche', 'A safe week'), g: L('5 Tage ohne Unfall. Ein Arzt und gute Wege helfen.', '5 days without an accident. A doctor and good roads help.') },
-  pop: { kind: 'meilenstein', pick: c => { const z = [30, 50, 75, 100, 150, 200].find(v => v > c.pop + 3); return z ? { n: z } : null; }, prog: a => [S().people.length, a.n],
+  pop: { kind: 'meilenstein', pick: c => { const z = [30, 50, 75, 100, 150, 200].find(v => v > c.pop + 3 && !(window.DEMO && DEMO.on && v > DEMO.CAP)); /* DEMO */ return z ? { n: z } : null; }, prog: a => [S().people.length, a.n],
     t: L('Meilenstein: {n} Einwohner', 'Milestone: {n} residents'), g: L('Fogwick wächst! Erreiche {n} Einwohner.', 'Fogwick is growing! Reach {n} residents.') },
   gebiet: { kind: 'meilenstein', pick: () => window.GEBIET && GEBIET.count && GEBIET.count() < 1 ? { n: 1 } : null, prog: () => [window.GEBIET && GEBIET.count ? GEBIET.count() : 0, 1],
     t: L('Erstes Gebiet erweitern', 'Expand your first area'), g: L('Hinter dem Nebel liegt mehr Land. Erweitere das Gebiet zum ersten Mal.', 'There is more land beyond the fog. Expand the area for the first time.') },

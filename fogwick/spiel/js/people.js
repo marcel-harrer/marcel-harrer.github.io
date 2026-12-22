@@ -111,8 +111,9 @@ function fitHair(L, age, sex) {
 }
 // Einzigartigkeits-Prüfung: mindestens 3 Fächer Unterschied zu JEDEM anderen; Kopfbedeckung/Brille bleiben unangetastet (Anteile!)
 function uniqueLook(L, others, age) {
+  const OS = new Map();   // TEMPO: Fächer der anderen nur einmal je Aufruf bilden (die anderen ändern sich hier nicht), eigene einmal je Runde
   for (let t = 0; t < 200; t++) {
-    if (!others.some(o => o.look && o.look.face && lookDist(L, o.look) < 3)) break;
+    let x = null; if (!others.some(o => { if (!(o.look && o.look.face)) return false; let y = OS.get(o); if (!y) { y = sig(o.look); OS.set(o, y); } if (!x) x = sig(L); let n = 0; for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) n++; return n < 3; })) break;
     const k = pick(['hairColor', 'shape', 'detail', 'skin', 'hair', 'body']);
     if (k === 'hairColor') L.hair.color = age > 60 ? pick(FEATURES.hairOld) : pick(FEATURES.hairColor);
     else if (k === 'hair') { L.hair.style = pick((L.sex === 'f' ? HAIR_F : HAIR_M).filter(h => partList('hair').includes(h))); fitHair(L, age, L.sex); }
@@ -191,7 +192,7 @@ function repair(p) {
   if (archBad(p.arch, p.age || 30)) { p.arch = archFor(p.age || 30, ((p.seed >>> 0) % 997) / 997); if (p.look) fitHair(p.look, p.age, p.sex || p.look.sex); p._lk = null; }
   if (p._fam) { delete p._fam; if (p.look) fitHair(p.look, p.age, p.sex || p.look.sex); p._lk = null; }
   const r = roleFor(p.age || 30); if (p.role !== r) p.role = r;
-  if (p.role === 'schueler') { if (p.job) { const b = SIM.bOf && SIM.bOf(p.job); if (b && b.staff > 0) b.staff--; p.job = 0; } p.auto = null; p.pacht = 0; }
+  if (p.role === 'schueler') { if (p.job) { const b = SIM.bOf && SIM.bOf(p.job); if (b && b.staff > 0) b.staff--; p.job = 0; SIM.pDirty && SIM.pDirty(); /* TEMPO: Personal-Index */ } p.auto = null; p.pacht = 0; }
   const L = p.look; if (L && L.hair && L.hair.style) { const sx = p.sex || L.sex; if (sx === 'm' && !HAIR_M.includes(L.hair.style) && HAIR_F.includes(L.hair.style)) { L.hair.style = pick(HAIR_M); fitHair(L, p.age, 'm'); if (!HAIR_M.includes(L.hair.style)) { const ok = HAIR_M.filter(h => hairOk(h, p.age, 'm')); L.hair.style = ok.length ? pick(ok) : 'kurz'; } } if (sx === 'f' && !HAIR_F.includes(L.hair.style) && /glatze|halbglatze|igel/.test(L.hair.style)) { L.hair.style = pick(HAIR_F); fitHair(L, p.age, 'f'); } if (L.sex && p.sex && L.sex !== p.sex) L.sex = p.sex; p._lk = null; }
   return p;
 }
@@ -340,16 +341,20 @@ function shouldWork(p) {
 }
 // Freunde, die gerade dorthin unterwegs sind (soziale Anziehung → Cliquen und Stammlokale entstehen von selbst)
 function going(p, b) { let n = 0; for (const k in p.rel) if (p.rel[k] > 30) { const o = byId(+k); if (o && o.act.type === 'weg' && o.act.bid === b.id) n++; } return Math.min(n, 2); }
+// TEMPO: nur Gebäude, deren Art (irgendeine Stufe) Tags hat – Liste je S.b-Stand; Freunde-unterwegs je Ziel einmal zählen; eigene Position einmal
+let tagA = null, tagN = -1, tagL = [];
+function tagBs() { const a = B(); if (tagA !== a || tagN !== a.length) { const ok = {}, has = t => { if (ok[t] !== undefined) return ok[t]; const d = SIM.BDEF[t]; let r = !!(d && d.tags && d.tags.length); if (d && d.lvs) for (const e of d.lvs) if (e && e.tags && e.tags.length) r = true; return (ok[t] = r); }; tagL = a.filter(b => has(b.t)); tagA = a; tagN = a.length; } return tagL; }
+function goingMap(p) { let m = null; for (const k in p.rel) if (p.rel[k] > 30) { const o = byId(+k); if (o && o.act.type === 'weg') { if (!m) m = new Map(); m.set(o.act.bid, (m.get(o.act.bid) || 0) + 1); } } return m; }
 function bestPlace(p, neu) {
-  const s = p.stats, h = hour(); let best = null;
-  for (const b of B()) {
+  const s = p.stats, h = hour(); let best = null; const gm = goingMap(p), pt = posTile(p);   // TEMPO
+  for (const b of tagBs()) {
     const d = def(b); if (!d.tags || !d.tags.length || !open(b) || b.id === p.job) continue;
     if (p.age < (d.minAge || 0) || p.age > (d.maxAge || 999) || (d.price || 0) > p.inc + 1 || (d.price && p.geld < 0)) continue;   // WIRTSCHAFT (Welle 1): maxAge
     let fit = 0; for (const t of d.tags) if (p.interests.includes(t)) fit++; if (d.traits) for (const t of d.traits) if (p.traits.includes(t)) fit++; if (!fit) continue;   // WIRTSCHAFT: passende Eigenschaft zählt wie ein Interesse
     let fr = 0, foes = 0; for (const o of here(b)) { const v = relOf(p, o); if (v > 30) fr++; else if (v < -20) foes++; }
     const crowd = Math.log2(1 + b.inside.length), dark = d.outdoor && inWin(h, 21, 6) ? (p.interests.includes('duester') ? 1 : -3 + (s.mut - 5) * 0.3) : 0;
     const v = p.visits[b.t] || 0, rain = d.outdoor && S().rainT > 0 ? -4 : 0;
-    const sc = fit * 3 + (s.gesellig - 5) * 0.45 * crowd + Math.min(fr, 3) * 1.4 - foes * 2.5 + dark + rain + going(p, b) * 1.2 - distTo(p, b) * 0.2 * (1.6 - s.fleiss / 10)
+    const sc = fit * 3 + (s.gesellig - 5) * 0.45 * crowd + Math.min(fr, 3) * 1.4 - foes * 2.5 + dark + rain + (gm ? Math.min(gm.get(b.id) || 0, 2) : 0) * 1.2 - (dd => Math.abs(dd[0] - pt[0]) + Math.abs(dd[1] - pt[1]))(SIM.doorOf(b)) * 0.2 * (1.6 - s.fleiss / 10)
       + (neu ? -Math.min(v, 10) : Math.min(v, 30) / 10 * ((s.ordnung - 5) * 0.3 + p.mod.habit)) + R() * (1 + s.neugier * 0.45);
     if (!best || sc > best.sc) best = { b, sc };
   }
@@ -471,11 +476,14 @@ function encounters() {
   }
   // auf der Straße: wer sich begegnet, bleibt manchmal stehen und plaudert (sichtbar, mit Blasen)
   const out = S().people.filter(p => (p.st === 'walk' || (p.st === 'out' && !p.loc)) && p.cool <= now() && !p.talkT);
-  for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+  // TEMPO: Paare nur aus Nachbarzellen (32 px ≥ 26 px Abstand), in derselben Reihenfolge (i, dann j aufsteigend) wie vorher → gleiche Zufallszahlen
+  const GC = new Map(), gk = (x, y) => (x + 4096) * 8192 + (y + 4096), cx = out.map(p => Math.floor(p.x / 32)), cy = out.map(p => Math.floor(p.y / 32));
+  for (let i = 0; i < out.length; i++) { const k = gk(cx[i], cy[i]), l = GC.get(k); if (l) l.push(i); else GC.set(k, [i]); }
+  for (let i = 0; i < out.length; i++) { const js = []; for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const l = GC.get(gk(cx[i] + u, cy[i] + v)); if (l) for (const j of l) if (j > i) js.push(j); } if (!js.length) continue; js.sort((x, y) => x - y); for (const j of js) {
     const a = out[i], c = out[j]; if (a.talkT || c.talkT || Math.abs(a.x - c.x) + Math.abs(a.y - c.y) > 26) continue;
     const rel = relOf(a, c); let pr = 0.05 + (a.stats.gesellig + c.stats.gesellig) / 20 * 0.3; if (rel > 30) pr *= 2.2; if (rel < -30) pr *= 0.4; if (a.act.then && a.act.then.type === 'arbeit') pr *= 0.3;
     if (R() < pr && outside(a) && outside(c)) { a.talkT = c.talkT = 3.2; a.talkW = c.id; c.talkW = a.id; apart(a, c); talk(a, c, null); }
-  }
+  } }
 }
 
 // ---------- Kopf-Takt ----------
@@ -590,11 +598,13 @@ function move(dt) {
   }
   for (const q of Q) for (const p of q.members) if (p.path && p.path.length) walk(p, dt); else p.moving = 0;
 }
+// TEMPO: Math.hypot für 2 Werte, Bit-genau wie V8 (Kahan-Summe, Skalierung mit dem Maximum), aber ohne Aufruf-Overhead
+const hyp2 = (a, b) => { a = Math.abs(a); b = Math.abs(b); if (a !== a || b !== b) return a === Infinity || b === Infinity ? Infinity : NaN; const m = a > b ? a : b; if (m === Infinity) return Infinity; if (m === 0) return 0; let n = a / m, sum = n * n, c = (sum - 0) - n * n; n = b / m; const s = n * n - c; return Math.sqrt(sum + s) * m; };
 function walk(p, dt) {
   if (!p.path || !p.path.length) return;
   const k = SIM.ter((p.x / T) | 0, ((p.y - 3) / T) | 0); let spd = (p.age > 68 ? 15 : p.age < 14 ? 21 : 19) * (k === 4 || k === 5 ? 1.2 : k === 3 ? 1.08 : 0.9) * (p.act.then && p.act.then.type === 'arbeit' ? 1.12 : 1);
   let left = spd * dt;
-  while (left > 0 && p.path.length) { const [tx, ty] = p.path[0], dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy); if (d <= left) { p.x = tx; p.y = ty; left -= d; p.path.shift(); } else { p.x += dx / d * left; p.y += dy / d * left; left = 0; } }
+  while (left > 0 && p.path.length) { const [tx, ty] = p.path[0], dx = tx - p.x, dy = ty - p.y, d = hyp2(dx, dy); if (d <= left) { p.x = tx; p.y = ty; left -= d; p.path.shift(); } else { p.x += dx / d * left; p.y += dy / d * left; left = 0; } }
   p.moving = 1; p.anim += dt * 7;
 }
 

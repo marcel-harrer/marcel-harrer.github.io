@@ -274,8 +274,9 @@ function flushDirty() {
   // sichtbare Kacheln zuerst, je Bild höchstens ~4 ms (mindestens eine Kachel)
   const t0 = performance.now(), mx = cam.x + VW / 2, my = cam.y + VH / 2; let n = 0;
   const ks = [...bakeQ.values()].sort((a, b) => Math.hypot(a.tx * BQW - mx, (a.ty * BQH - my) * 2) - Math.hypot(b.tx * BQW - mx, (b.ty * BQH - my) * 2));
-  for (const q of ks) { if (n && performance.now() - t0 > BQ_MS) break; bakeQ.delete(q.tx + ',' + q.ty); bakeRegion(q.r[0], q.r[1], q.r[2], q.r[3], !!q.g, q.s); n++; }
-  VIEW.lastSlice = Math.round(performance.now() - t0); VIEW.bakeQ = bakeQ.size;
+  const lim = bootQ && performance.now() < bootQ ? 12 : BQ_MS;   // TEMPO: Start-Warteschlange schneller abarbeiten
+  for (const q of ks) { if (n && performance.now() - t0 > lim) break; bakeQ.delete(q.tx + ',' + q.ty); bakeRegion(q.r[0], q.r[1], q.r[2], q.r[3], !!q.g, q.s); n++; }
+  VIEW.lastSlice = Math.round(performance.now() - t0); VIEW.bakeQ = bakeQ.size; if (!bakeQ.size) bootQ = 0;
 }
 function tileBox(x0, y0, x1, y1) { const xs = [], ys = []; for (const [x, y] of [[x0, y0], [x1 + 1, y0], [x0, y1 + 1], [x1 + 1, y1 + 1]]) { xs.push(OX + (x - y) * 16); ys.push(OY + (x + y) * 8); } return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
 
@@ -760,36 +761,54 @@ function render(dt) {
       const ay = Y0 - 42 - Math.round(Math.abs(Math.sin(tt * 4)) * 5), AR = ['....#####....', '....#####....', '....#####....', '....#####....', '#############', '.###########.', '..#########..', '...#######...', '....#####....', '.....###.....', '......#......'], AW = AR[0].length; for (let y = -1; y <= AR.length; y++) for (let x = -1; x <= AW; x++) { const on = AR[y] && AR[y][x] === '#', nb = [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([u, v]) => AR[y + v] && AR[y + v][x + u] === '#'); if (on) pd(X0 + x - (AW >> 1), ay + y, x < 6 && y < 5 ? [2.6, 2.3, 0.9] : [2.3, 1.7, 0.3], 1); else if (nb) pd(X0 + x - (AW >> 1), ay + y, [0.08, 0.05, 0.02], 1); } } }
   if (ghost) {
     const d = SIM.PD(ghost.t), ok = SIM.canPlace(ghost.t, ghost.x, ghost.y), col = ok ? [0.25, 1.1, 0.35] : [1.3, 0.18, 0.15];
-    { // Lage-Wert: Boden als Wärmekarte (grün = gut, rot = störend) und die Einfluss-Kreise aller Gebäude
-      const LM = SIM.lageMap(), MWd = SIM.MW, MHd = SIM.MH, vis = (tx, ty) => { const sx = OX + (tx - ty) * 16 - cx, sy = OY + (tx + ty) * 8 - cy; return sx > -20 && sy > -20 && sx < VW + 20 && sy < VH + 4; };
-      for (let ty = 0; ty < MHd; ty++) for (let tx = 0; tx < MWd; tx++) { const v = LM[ty * MWd + tx]; if (!v || !vis(tx, ty) || !SIM.unlocked(tx, ty)) continue; tintTile(tx, ty, v > 0 ? [0.3, 1.2, 0.4] : [1.5, 0.28, 0.2], Math.min(0.42, 0.14 + Math.abs(v) * 0.05), cx, cy, 2); }
-      // Einfluss-Kreise: dünner Ring je Quelle (grün/rot) im Abstand r um das Gebäude, kleines Symbol an der Quelle. Quellen, die den Bau-Schatten erreichen, leuchten kräftiger.
+    { // BAU2: Bau-Modus neu – nur die EIGENE Ausstrahlung als weiche Fläche mit gestricheltem Rand; keine fremden Ringe; Wärmekarte nur über „Mehr“; Gesichter + 1 Symbol nur an betroffenen Häusern; Kombo-Partner golden; Nähe-Bereich (Laterne/Bahnsteig) zur Haltestelle
+      const B2 = (window.ui && ui.b2) || {}, tS = performance.now() / 1000;
       const dot = (vx, vy, c, a) => { vx = Math.round(vx); vy = Math.round(vy); if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) return; const o = vy * VW + vx; fR[o] = fR[o] * (1 - a) + c[0] * a; fG[o] = fG[o] * (1 - a) + c[1] * a; fB[o] = fB[o] * (1 - a) + c[2] * a; NOF[o] = 1; };
-      const ring = (s, c, a, thick) => { const R0 = s.r * 16, x0 = s.x * 16, y0 = s.y * 16, x1 = (s.x + s.w) * 16, y1 = (s.y + s.h) * 16, pts = [];
-        const arc = (ax, ay, a0) => { for (let k = 0; k <= 10; k++) { const t = a0 + k / 10 * Math.PI / 2; pts.push([ax + Math.cos(t) * R0, ay + Math.sin(t) * R0]); } };
-        arc(x1, y1, 0); arc(x0, y1, Math.PI / 2); arc(x0, y0, Math.PI); arc(x1, y0, Math.PI * 1.5); pts.push(pts[0]);
-        for (let i = 0; i < pts.length - 1; i++) { const p = toScreen(pts[i][0], pts[i][1], 0), q = toScreen(pts[i + 1][0], pts[i + 1][1], 0), n = Math.max(1, Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])))); for (let k = 0; k < n; k++) { const X = p[0] + (q[0] - p[0]) * k / n - cx, Y = p[1] + (q[1] - p[1]) * k / n - cy; dot(X, Y, c, a); if (thick) dot(X, Y + 1, c, a * 0.8); } } };
-      // Ausstrahlungen: Symbol der stärksten Art an der Quelle (Farbe der Art), Gesichter über den Häusern, die der Bau-Schatten trifft
-      const AUS = SIM.AUS, sym = (X0, Y0, k, ring2) => { const a = AUS[k]; if (!a) return; for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) { const dd = x * x + y * y; if (dd > 30) continue; dot(X0 + x, Y0 + y, dd > 20 ? (ring2 || a.rgb) : [1.9, 1.8, 1.5], 0.94); } for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) if (a.px[y][x] === '#') dot(X0 + x - 3, Y0 + y - 3, a.rgb.map(c => c * 0.55), 1); };
-      const badge = (s, c) => { const z = s.dec ? 14 : 34 + s.h * 4, p = toScreen((s.x + s.w / 2) * 16, (s.y + s.h / 2) * 16, z); sym(Math.round(p[0] - cx), Math.round(p[1] - cy), s.k, c); };
-      const gw = d.w, gh = d.h, hits = s => { const gx = Math.max(0, s.x - (ghost.x + gw), ghost.x - (s.x + s.w)), gy = Math.max(0, s.y - (ghost.y + gh), ghost.y - (s.y + s.h)); return Math.hypot(gx, gy) <= s.r; };
-      for (const s of SIM.lageSources()) { const near = hits(s), key = s.t + s.x + ',' + s.y, f = RFADE[key] = Math.max(0, Math.min(1, (RFADE[key] || 0) + (near ? 1 : -1) * dt * 5)), c = s.v > 0 ? [0.55, 1.9, 0.7] : s.v < 0 ? [2.1, 0.5, 0.35] : [1.9, 1.6, 0.5];   // nur Ringe, in denen der Bau-Schatten steht, leuchten farbig (sanft); alle anderen dezent cremefarben
-        if (f > 0.02) { ring(s, c, 0.35 + 0.6 * f, f > 0.5); badge(s, c); } else ring(s, [1.7, 1.6, 1.35], 0.16, false); }
-      if (d.lg && !(G.S.gruend && G.S.gruend.t === ghost.t)) ring({ x: ghost.x, y: ghost.y, w: d.w, h: d.h, r: d.lg[1] }, d.lg[0] > 0 ? [0.8, 2.1, 0.9] : d.lg[0] < 0 ? [2.3, 0.6, 0.4] : [2.1, 1.8, 0.6], 0.45, false);   // eigener Ring dezent
-      const E = window.ui && ui.ghostEff; if (E && E.homes) for (const h of E.homes) { const p = toScreen((h.x + h.w / 2) * 16, (h.y + h.h / 2) * 16, 30 + h.h * 6), X0 = Math.round(p[0] - cx), Y0 = Math.round(p[1] - cy), fc = h.face === 'g' ? [0.5, 1.9, 0.5] : h.face === 'r' ? [2.2, 0.45, 0.35] : [2.1, 1.8, 0.4], dk = [0.05, 0.04, 0.03];
+      if (window.ui && ui.lageMore) { const LM = SIM.lageMap(), MWd = SIM.MW, MHd = SIM.MH, vis = (tx, ty) => { const sx = OX + (tx - ty) * 16 - cx, sy = OY + (tx + ty) * 8 - cy; return sx > -20 && sy > -20 && sx < VW + 20 && sy < VH + 4; };   // BAU2: Wärmekarte nur auf Wunsch („Mehr“)
+        for (let ty = 0; ty < MHd; ty++) for (let tx = 0; tx < MWd; tx++) { const v = LM[ty * MWd + tx]; if (!v || !vis(tx, ty) || !SIM.unlocked(tx, ty)) continue; tintTile(tx, ty, v > 0 ? [0.3, 1.2, 0.4] : [1.5, 0.28, 0.2], Math.min(0.42, 0.14 + Math.abs(v) * 0.05), cx, cy, 2); } }
+      // Weiche Fläche: Boden leicht getönt, Rand gestrichelt (je Pixel, Abstand zum Grundstück in Welt-Pixeln)
+      const area = (s, c, fa, ea) => { const R0 = s.r * 16, x0 = s.x * 16, y0 = s.y * 16, x1 = (s.x + s.w) * 16, y1 = (s.y + s.h) * 16;
+        const P = [[x0 - R0, y0 - R0], [x1 + R0, y0 - R0], [x0 - R0, y1 + R0], [x1 + R0, y1 + R0]].map(p => toScreen(p[0], p[1], 0));
+        const vx0 = Math.max(0, Math.floor(Math.min(...P.map(p => p[0])) - cx)), vx1 = Math.min(VW - 1, Math.ceil(Math.max(...P.map(p => p[0])) - cx)), vy0 = Math.max(0, Math.floor(Math.min(...P.map(p => p[1])) - cy)), vy1 = Math.min(VH - 1, Math.ceil(Math.max(...P.map(p => p[1])) - cy));
+        for (let vy = vy0; vy <= vy1; vy++) { const v2 = (vy + cy - OY) * 2; for (let vx = vx0; vx <= vx1; vx++) { const u = vx + cx - OX, wx = (u + v2) / 2, wy = (v2 - u) / 2, dx = Math.max(0, x0 - wx, wx - x1), dy = Math.max(0, y0 - wy, wy - y1), dd = Math.sqrt(dx * dx + dy * dy); if (dd > R0) continue;
+          const o = vy * VW + vx, wi = (vy + cy) * W + vx + cx;
+          if (dd > R0 - 3.2) { if (((Math.floor((wx + wy) / 9) + Math.floor((wx - wy) / 9)) & 1) === 0) { fR[o] = fR[o] * (1 - ea) + c[0] * ea; fG[o] = fG[o] * (1 - ea) + c[1] * ea; fB[o] = fB[o] * (1 - ea) + c[2] * ea; } continue; }   // gestrichelter Rand (auch über Häusern sichtbar; im Nebel verdeckt)
+          if (KIND[wi] === 2) continue; fR[o] = fR[o] * (1 - fa) + c[0] * fa; fG[o] = fG[o] * (1 - fa) + c[1] * fa; fB[o] = fB[o] * (1 - fa) + c[2] * fa; } } };
+      if (d.lg && d.lg[1] && !(G.S.gruend && G.S.gruend.t === ghost.t) && ok) area({ x: ghost.x, y: ghost.y, w: d.w, h: d.h, r: d.lg[1] }, d.lg[0] > 0 ? [1.0, 2.2, 1.05] : d.lg[0] < 0 ? [2.3, 0.85, 0.65] : [2.1, 1.95, 1.35], d.lg[0] ? 0.16 : 0.1, 0.85);
+      // Nähe-Bereich zur Bushaltestelle (Laterne ≤ 4, Bahnsteig ≤ 6 Felder): Boden warm getönt + gestrichelter Feld-Umriss
+      const NB = B2.nah; if (NB && NB.set) { const inS = (x, y) => NB.set.has(x + ',' + y), gold = [2.5, 1.55, 0.2];   // durchgehender, warmer Feld-Umriss (anders als die gestrichelte eigene Fläche)
+        const seg = (ax, ay, bx2, by2) => { const p = toScreen(ax, ay, 0), q = toScreen(bx2, by2, 0), n = Math.max(1, Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])))); for (let k = 0; k <= n; k++) { const X = p[0] + (q[0] - p[0]) * k / n - cx, Y = p[1] + (q[1] - p[1]) * k / n - cy; dot(X, Y - 1, [2.9, 2.4, 0.9], 0.9); dot(X, Y, gold, 1); dot(X, Y + 1, [0.3, 0.16, 0.03], 0.75); } };
+        for (const k of NB.set) { const [x, y] = k.split(',').map(Number); tintTile(x, y, [2.3, 1.7, 0.35], 0.2, cx, cy, 2);
+          if (!inS(x, y - 1)) seg(x * 16, y * 16, (x + 1) * 16, y * 16); if (!inS(x, y + 1)) seg(x * 16, (y + 1) * 16, (x + 1) * 16, (y + 1) * 16); if (!inS(x - 1, y)) seg(x * 16, y * 16, x * 16, (y + 1) * 16); if (!inS(x + 1, y)) seg((x + 1) * 16, y * 16, (x + 1) * 16, (y + 1) * 16); } }
+      // Kombo-Partner: goldener Umriss um das Grundstück (Schild „Kombo +x %“ setzt ui.js als HTML)
+      for (const kb of B2.kombo || []) for (let j = 0; j < kb.h; j++) for (let i = 0; i < kb.w; i++) { tintTile(kb.x + i, kb.y + j, [2.7, 2.1, 0.5], 0.75, cx, cy, true); tintTile(kb.x + i, kb.y + j, [2.4, 1.9, 0.6], 0.2, cx, cy, 2); }
+      // Gesichter nur an betroffenen Häusern, dazu höchstens EIN Symbol (der Hauptgrund)
+      const AUS = SIM.AUS, sym = (X0, Y0, k) => { const a = AUS[k]; if (!a) return; for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) { const dd = x * x + y * y; if (dd > 30) continue; dot(X0 + x, Y0 + y, dd > 20 ? a.rgb : [1.9, 1.8, 1.5], 0.94); } for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) if (a.px[y][x] === '#') dot(X0 + x - 3, Y0 + y - 3, a.rgb.map(c => c * 0.55), 1); };
+      const E = ok && window.ui && ui.ghostEff; if (E && E.homes) for (const h of E.homes) { const p = toScreen((h.x + h.w / 2) * 16, (h.y + h.h / 2) * 16, 30 + h.h * 6), X0 = Math.round(p[0] - cx), Y0 = Math.round(p[1] - cy), fc = h.face === 'g' ? [0.5, 1.9, 0.5] : h.face === 'r' ? [2.2, 0.45, 0.35] : [2.1, 1.8, 0.4], dk = [0.05, 0.04, 0.03];
         for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const dd = x * x + y * y; if (dd > 42) continue; dot(X0 + x, Y0 + y, dd > 30 ? dk : fc, 1); }
         dot(X0 - 2, Y0 - 2, dk, 1); dot(X0 + 2, Y0 - 2, dk, 1); dot(X0 - 2, Y0 - 1, dk, 1); dot(X0 + 2, Y0 - 1, dk, 1);
         const mo = h.face === 'g' ? [[-3, 1], [-2, 2], [-1, 3], [0, 3], [1, 3], [2, 2], [3, 1]] : h.face === 'r' ? [[-3, 3], [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2], [3, 3], [-3, -4], [-2, -3], [3, -4], [2, -3]] : [[-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2]]; for (const [mx, my] of mo) dot(X0 + mx, Y0 + my, dk, 1);
-        h.ks.slice(0, 2).forEach((k, i) => sym(X0 + 12 + i * 12, Y0, k)); }
+        if (h.face !== 'n' && h.ks[0]) sym(X0 + 12, Y0, h.ks[0]); }
+      // Grundstück des Bau-Schattens: gültig = hell, sanft pulsierend; ungültig = rot schraffiert (auch ohne Farbe erkennbar)
+      const pu = 0.5 + 0.5 * Math.sin(tS * 3.2);
+      for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) { const tx = ghost.x + i, ty = ghost.y + j;
+        if (ok) { tintTile(tx, ty, [0.85, 1.9, 0.9], 0.42 + 0.14 * pu, cx, cy); tintTile(tx, ty, [2.4, 2.5, 2.3], 0.75, cx, cy, true); } }
     }
-    for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) { tintTile(ghost.x + i, ghost.y + j, ok ? [0.75, 1.7, 0.8] : [1.7, 0.3, 0.25], 0.62, cx, cy); tintTile(ghost.x + i, ghost.y + j, ok ? [1.9, 2.1, 1.9] : [2.2, 0.8, 0.7], 0.5, cx, cy, true); }   // Grundstück des Bau-Schattens: hell und klar umrandet, hebt sich von der Wärmekarte ab
+    const hatchG = () => { for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) { const tx = ghost.x + i, ty = ghost.y + j;   // BAU2: ungültig = rot schraffiert, ÜBER dem blassen Schatten (sonst verdeckt ihn das Haus)
+        const [sx, sy] = toScreen(tx * 16, ty * 16), X0 = Math.round(sx - cx), Y0 = Math.round(sy - cy);
+        for (let y = 0; y <= 16; y++) for (let x = -16; x <= 16; x++) { const q = Math.abs(x) / 16 + Math.abs(y - 8) / 8; if (q > 1.02) continue; const vx = X0 + x, vy = Y0 + y; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue;
+          const o = vy * VW + vx, st = ((vx + cx) + (vy + cy) * 2) % 10 < 4, edge = q > 0.86, c = edge ? [2.4, 0.3, 0.22] : st ? [1.9, 0.12, 0.08] : [0.9, 0.22, 0.18], a = edge ? 1 : st ? 0.9 : 0.45; fR[o] = fR[o] * (1 - a) + c[0] * a; fG[o] = fG[o] * (1 - a) + c[1] * a; fB[o] = fB[o] * (1 - a) + c[2] * a; NOF[o] = 1; } } };
     for (const gw of SIM.ghostWish(ghost.t, ghost.x, ghost.y)) {   // Wunsch-Reichweite: klare blaue Linie um das Haus der Wünschenden
       const wx = (gw.hx + 0.5) * 16, wy = (gw.hy + 0.5) * 16, K = (gw.r + 0.5) * 16, cor = [[wx + K, wy], [wx, wy + K], [wx - K, wy], [wx, wy - K], [wx + K, wy]];
       for (let e = 0; e < 4; e++) { const p = toScreen(cor[e][0], cor[e][1], 0), q = toScreen(cor[e + 1][0], cor[e + 1][1], 0), n = Math.max(1, Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])))); for (let k = 0; k < n; k++) for (let w2 = 0; w2 < 2; w2++) { const vx = Math.round(p[0] + (q[0] - p[0]) * k / n - cx), vy = Math.round(p[1] + (q[1] - p[1]) * k / n - cy) + w2; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const o = vy * VW + vx; fR[o] = 0.3; fG[o] = 0.9; fB[o] = 2.2; NOF[o] = 1; } }
       tintTile(gw.hx, gw.hy, [0.4, 0.9, 2], 0.6, cx, cy, true); }
     if (!d.decor) { const dr = SIM.doorOf(ghost); tintTile(dr[0], dr[1], ok ? [1.6, 1.2, 0.3] : [1.3, 0.3, 0.2], 0.45, cx, cy, true); }   // Eingang: nur ein gelber Rahmen
     const sp = modelOf(ghost.t, d.land ? (ghost.x * 7 + ghost.y * 13) & 3 : 0, null, SIM.rot), bounce = snapT > 0 ? Math.round(Math.sin(snapT / 0.14 * Math.PI) * 3) : 0;
-    drawSpriteLit(sp, OX + (ghost.x - ghost.y) * 16 - sp.ax, OY + (ghost.x + ghost.y) * 8 - sp.ay - bounce, 0.86, cx, cy);
+    { const gbx = OX + (ghost.x - ghost.y) * 16 - sp.ax, gby = OY + (ghost.x + ghost.y) * 8 - sp.ay - bounce; drawSpriteLit(sp, gbx, gby, ok ? 0.94 : 0.5, cx, cy);   // BAU2: Geist kräftiger + heller Umriss (hebt sich auch grau-auf-grau ab)
+      const oc = ok ? [2.7, 2.6, 2.1] : [2.8, 0.9, 0.7], sw = sp.w, sh = sp.h, F0 = (x, y) => x >= 0 && y >= 0 && x < sw && y < sh && sp.dep[y * sw + x] > -1e8;
+      for (let y = -1; y <= sh; y++) for (let x = -1; x <= sw; x++) { if (F0(x, y) || !(F0(x - 1, y) || F0(x + 1, y) || F0(x, y - 1) || F0(x, y + 1))) continue;
+        const vx = gbx + x - cx, vy = gby + y - cy; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const o = vy * VW + vx; fR[o] = oc[0]; fG[o] = oc[1]; fB[o] = oc[2]; NOF[o] = 1; } }
+    if (!ok) hatchG();
   }
   if (paintHover && tool) tintTile(paintHover[0], paintHover[1], SIM.canPaint(tool, paintHover[0], paintHover[1]) ? [1.4, 1.2, 0.5] : [1.2, 0.2, 0.2], 0.55, cx, cy, true);
   PR('rain+ghost');
@@ -930,7 +949,11 @@ function overlays(cx, cy) {
         const s = String(nO || nW), w = s.length * 4 + 5, by = Y - 38 + Math.round(pu * 2); ctx.fillStyle = '#12202a'; ctx.fillRect(X - (w >> 1) - 1, by - 1, w + 2, 11); ctx.fillStyle = 'rgb(' + col + ')'; ctx.fillRect(X - (w >> 1), by, w, 9); digits(X + 1, by + 2, s, '#12202a');
       } } }
   // Gefühlsblasen
-  for (const b of SIM.bubbles) {
+  { const st2 = ghost && window.ui && ui.b2 && ui.b2.nah && ui.b2.nah.star; if (st2) { const [sx, sy] = toScreen((st2[0] + st2[2] / 2) * 16, (st2[1] + st2[3] / 2) * 16, 0), X = Math.round(sx - cx), Y = Math.round(sy - cy) - 22 - Math.round(Math.abs(Math.sin(tk * 3)) * 3);   // BAU2: Story-Stern am besten Platz (Nähe-Regel Laterne/Bahnsteig)
+    const R = ['....#....', '....#....', '...###...', '#########', '.#######.', '..#####..', '..##.##..', '.##...##.', '.#.....#.'];
+    for (let y = -1; y <= R.length; y++) for (let x = -1; x <= 9; x++) { const on = R[y] && R[y][x] === '#', nb = !on && [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([u, v]) => R[y + v] && R[y + v][x + u] === '#'); if (!on && !nb) continue; ctx.fillStyle = on ? (y < 4 && x < 5 ? '#fff3a8' : '#ffc93a') : '#4a2a08'; ctx.fillRect(X + x - 4, Y + y, 1, 1); }
+    ctx.fillStyle = 'rgba(255,220,90,.55)'; ctx.fillRect(X - 1, Y + 11, 3, 1); ctx.fillRect(X, Y + 12, 1, 6); } }
+  if (!ghost) for (const b of SIM.bubbles) {   // BAU2: beim Platzieren keine Gefühlsblasen – Gesichter bedeuten dann nur „Wirkung des neuen Gebäudes“
     const [sx, sy] = toScreen(b.x, b.y - 3, b.z), k = b.t / b.life, im = bubbleImg(b.kind); if (!im) continue;
     const X = Math.round(sx - cx - im.width / 2), Y = Math.round(sy - cy - im.height - Math.min(1, b.t * 4) * 4 - k * 5); if (X < -20 || Y < -20 || X > VW + 10 || Y > VH + 10) continue;
     ctx.globalAlpha = k > 0.8 ? (1 - k) * 5 : Math.min(1, b.t * 6); ctx.drawImage(im, X, Y); ctx.globalAlpha = 1;
@@ -1091,6 +1114,16 @@ function thumb(id) {
 
 // ---------- Anbindung an Logik und Menü ----------
 function fullBake() { buildInst(); bakeRegion(0, 0, W - 1, H - 1, true); bakeFogLights(); bakeLock(); bakeFogMachines(); }
+// TEMPO: Start ohne 2-Sekunden-Hänger – Bildausschnitt (+Rand) sofort backen, übrige Kacheln in die Warteschlange (sichtbare zuerst, beim Start größeres Zeitfenster je Bild)
+let bootQ = 0;   // Zeitpunkt, bis zu dem die Start-Warteschlange mit größerem Zeitfenster läuft
+function bootBake() {
+  if (OVR || VW * VH > W * H * 0.5) { fullBake(); return; }
+  buildInst(); bakeQ.clear(); dirty = null; dirtyG = false; dirtyS = null;
+  const m = 96, x0 = Math.max(0, Math.floor(cam.x - m)), y0 = Math.max(0, Math.floor(cam.y - m)), x1 = Math.min(W - 1, Math.ceil(cam.x + VW + m)), y1 = Math.min(H - 1, Math.ceil(cam.y + VH + m));
+  bakeRegion(x0, y0, x1, y1, true); queueBake(0, 0, W - 1, H - 1, [0, 0, W - 1, H - 1], true);
+  for (const [k, q] of bakeQ) if (q.r[0] >= x0 && q.r[1] >= y0 && q.r[2] <= x1 && q.r[3] <= y1) bakeQ.delete(k);   // schon fertig
+  bootQ = bakeQ.size > 0 ? performance.now() + 6000 : 0; bakeFogLights(); bakeLock(); bakeFogMachines();
+}
 // Akte = sichtbarer Zustand: Stimmung mit konkretem Grund (PEOPLE.moodLine), „unterwegs“ statt Tätigkeit, solange jemand noch läuft
 { const gp = window.G && G.person; if (gp && !gp._akte) { const w = function (id) { const d = gp.apply(this, arguments); if (!d) return d; try {
   const p = id && typeof id === 'object' ? (id.ref || id) : SIM.personById(id), en = window.LANG === 'en';
@@ -1103,11 +1136,11 @@ const VIEW = window.VIEW = {
   boot(fresh) {
     ghost = null; tool = null; sel = null; vparts = [];
     resize();
-    const t0 = performance.now(); fullBake(); VIEW.bakeMs = Math.round(performance.now() - t0);
     const S = SIM.S;
     if (S.cam && S.cam.x !== undefined) { cam.x = S.cam.x - VW / 2; cam.y = S.cam.y - VH / 2; }
     else { const [sx, sy] = toScreen(21 * 16, 15 * 16); cam.x = sx - VW / 2; cam.y = sy - VH / 2; }
     clampCam();
+    const t0 = performance.now(); bootBake(); VIEW.bakeMs = Math.round(performance.now() - t0);   // TEMPO: nur der sichtbare Teil sofort, der Rest verteilt (flushDirty)
   },
   run() { requestAnimationFrame(frame); },
   requal() { zoomLimits(); zf = clamp(zf || SCALE, zMin, ZMAX); applyZoom(); },   // GRAFIK: Stufe gewechselt → Zoom-Grenze neu

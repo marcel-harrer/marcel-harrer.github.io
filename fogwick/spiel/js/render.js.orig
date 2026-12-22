@@ -1,0 +1,1208 @@
+// Nebeltal '85 – Darstellung: isometrische Pixelwelt mit berechnetem Licht.
+// Statisches (Boden, Gebäude, Bäume) wird einmal in einen Welt-Puffer „gebacken“ (Grundfarbe, Normale, Tiefe,
+// Sonnenschatten, Umgebungsverdeckung, Lampenlicht). Pro Bild: nur Summen + Figuren + Nebel + Regen + Tonwert.
+{
+'use strict';
+const { T, MW, MH, TER } = SIM;
+const A = WART, SUN = A.SUN, lin = A.lin, clamp = A.clamp, vnoise = A.vnoise, hash = A.hash;
+const W = (MW + MH) * 16, OX = MH * 16, OY = 112, H = (MW + MH) * 8 + OY + 24, N = W * H;
+const HMW = MW * 8, HMH = MH * 8;
+// ---------- Welt-Puffer ----------
+const ALB = new Uint8Array(N * 3), NRM = new Int8Array(N * 3), EMI = new Uint8Array(N * 3), DEP = new Float32Array(N).fill(-1e9);
+const SPC = new Uint8Array(N), SHN = new Uint8Array(N), WETB = new Uint8Array(N), KIND = new Uint8Array(N), SKY = new Uint8Array(N), SUNB = new Uint8Array(N);
+const LD = new Uint16Array(N * 3), LS = new Uint16Array(N * 3), GH = new Float32Array(N), HM = new Float32Array(HMW * HMH);
+// Boden-Zwischenspeicher (damit beim Bauen der Boden nicht neu berechnet werden muss)
+const GALB = new Uint8Array(N * 3), GNRM = new Int8Array(N * 3), GSPC = new Uint8Array(N), GSHN = new Uint8Array(N), GWET = new Uint8Array(N), GKIND = new Uint8Array(N);
+const ALIN = new Float32Array(256); for (let i = 0; i < 256; i++) ALIN[i] = (i / 255) ** 2;
+const enc = v => v <= 0 ? 0 : v >= 1 ? 255 : Math.round(Math.sqrt(v) * 255);
+const LSC = 2048, ESC = 48;
+const FW4 = Math.ceil(W / 4) + 1, FH4 = Math.ceil(H / 4) + 1;
+const FLM = new Float32Array(FW4 * FH4 * 3), LKM = new Float32Array(FW4 * FH4), FMM = new Float32Array(FW4 * FH4);
+let inst = [], LIGHTS = [];
+
+// ---------- Instanzen (Gebäude + Natur) ----------
+// Logik-Kennung → Grafik-Kennung (ART2 von Agent KUNST kennt die meisten deutschen Namen selbst)
+const LVC = { studentenheim: 'dorm', seniorenheim: 'senior', saegewerk: 'saw', schreinerei: 'join', moebelhaus: 'furn', steinbruch: 'quarry', baufirma: 'build', autohaendler: 'dealer', werkstatt: 'garage', taxi: 'taxi', eisdiele: 'ice', kino: 'cine', disco: 'disco', bowling: 'bowl', rollschuh: 'rink', spielhalle: 'arc', videothek: 'vid' };
+const ARTMAP = { studentenheim: 'dorm1', seniorenheim: 'senior1', schreinerei: 'join1', moebelhaus: 'furn1', steinbruch: 'quarry1', baufirma: 'build1', autohaendler: 'dealer1', werkstatt: 'garage1', taxi: 'taxi1', eisdiele: 'ice1', kino: 'cine1', disco: 'disco1', bowling: 'bowl1', rollschuh: 'rink1', muehle: 'mill1', molkerei: 'dairy1', metzgerei: 'butch1', spedition: 'cargo1', supermarkt: 'mart1', spielplatz: 'play1', kindergarten: 'kiga1', schule: 'school1', feuerwehr: 'fire1', wohnwagen: 'wagen1', huette: 'haus1', baeckerei: 'bak1', baumarkt: 'diy', bank: 'bench', baum: 'tree', brunnen: 'fountain', gemischt: 'general', huehner: 'henhouse', lamp: 'slamp', bushalt: 'busstop', arzt: 'med1', siedlung: 'apt1', polizei: 'pol1' };
+const ARTID = window.ARTID = id => { const k = ARTMAP[id] || id; if (k === 'busstop' && !A.has('busstop')) return A.has('bench') ? 'bench' : 'lamp'; if (k === 'slamp' && !A.has('slamp')) return 'lamp'; return k; };
+const closedC = new Map();
+function closedSpr(sp) { let c = closedC.get(sp); if (!c) { c = Object.assign({}, sp, { emi: new Float32Array(sp.emi.length), lights: [], smoke: [], steam: [] }); closedC.set(sp, c); } return c; } // geschlossen: dunkle Fenster, kein Rauch
+function modelOf(kind, v, ref, mirG) {
+  if (kind === 'dead') return A.model('dead', v & 1);
+  if (kind === 'pine' || kind === 'rock' || kind === 'bush') return A.model(kind, v & 3);
+  const mir = ref ? (ref.r ? SIM.rotOf(ref) : 0) : (mirG ? SIM.rotOf({ t: kind }) : 0), AM = (id, vv2) => A.model(id, vv2, mir), lv = ref && ref.lv || 1, g = ref && ref.garden || [], vv = v & 3; let sp;
+  if (kind === 'wohnwagen') sp = AM('wagen' + lv, vv | (ref && ref.id && SIM.tpSign(ref) ? 4 : 0) | (g[0] || 0) << 3 | (g[1] || 0) << 7);
+  else if (kind === 'huette') sp = AM('haus' + lv, vv | (g[0] || 0) << 2 | (g[1] || 0) << 6 | (g[2] || 0) << 10);
+  else if (kind === 'siedlung') sp = AM('apt' + lv, lv === 1 ? (ref ? SIM.unitMask(ref) : 15) : (ref ? SIM.litLevel(ref) : 3));
+  else if (LVC[kind]) sp = AM(LVC[kind] + lv, vv);
+  else if (kind === 'muehle') sp = AM('mill' + lv, vv); else if (kind === 'molkerei') sp = AM('dairy' + lv, vv); else if (kind === 'metzgerei') sp = AM('butch' + lv, vv); else if (kind === 'spedition') sp = AM('cargo' + lv, vv); else if (kind === 'supermarkt') sp = AM('mart' + lv, vv);
+  else if (kind === 'spielplatz') sp = AM('play' + lv, vv); else if (kind === 'kindergarten') sp = AM('kiga' + lv, vv); else if (kind === 'schule') sp = AM('school' + lv, vv); else if (kind === 'feuerwehr') sp = AM('fire' + lv, vv);
+  else if (kind === 'polizei') sp = AM('pol' + lv, vv); else if (kind === 'arzt') sp = AM('med' + lv, vv); else if (kind === 'baeckerei') sp = AM('bak' + lv, vv);
+  else if ((kind === 'bahnsteig' || kind === 'sternwarte') && A.has(kind + lv)) sp = AM(kind + lv, vv);   // K2: Kapitel-2-Gebäude mit 4 Stufen (js/art-k2.js)
+  else if (SIM.LVA && SIM.LVA[kind] && A.has(SIM.LVA[kind] + lv)) sp = AM(SIM.LVA[kind] + lv, vv);   // STUFEN: Grafik je Ausbaustufe (sim.js LVA; Stufe 1 = Grundbild bzw. savings1)
+  else sp = AM(ARTID(kind), vv);
+  return ref && (ref.closed || ref.betrieb === 'leer' || (ref.id && LITS.get(ref.id) === false)) ? closedSpr(sp) : sp;   // dunkel: geschlossen, leer, niemand (wach) zuhause / Betrieb zu
+}
+// ---------- Fensterlicht nach Bewohnern ----------
+// Wohnhaus: Licht nur, wenn ein Bewohner zuhause und wach ist (abends gehen die Lichter nach und nach an, beim Schlafengehen aus).
+// Betrieb: Licht nur, wenn geöffnet oder jemand drin ist. Rathaus/Haltestelle/Deko bleiben wie sie sind. Änderungen backen nur das betroffene Gebäude nach (verteilt).
+const LITS = new Map(); let litT = 0, OCC = null;
+function litOf(b) {
+  const d = SIM.DB(b); if (!d || d.decor || d.flat || d.land || b.t === 'rathaus' || b.t === 'bushalt') return true;
+  if (d.cap) return !!(OCC && OCC.has(b.id));   // Wohnhaus: Licht, sobald jemand dort wohnt (Marcel: auf einen Blick sehen, was bewohnt ist)
+  if (d.jobs) { try { return !!SIM.isOpen(b); } catch (e) { return true; } }   // Betrieb: Licht nach Öffnungszeit (nicht bei jedem Kunden umschalten – spart Neu-Backen)
+  return true;
+}
+function litPoll(real) {
+  litT -= real; if (litT > 0) return; litT = 0.6; const S = SIM.S; if (!S || !S.b) return;
+  OCC = new Set(); for (const q of S.people || []) if (q && q.home != null) OCC.add(q.home);
+  for (const b of S.b) { if (!b.id) continue; const v = litOf(b), o = LITS.get(b.id); if (o === v) continue; LITS.set(b.id, v); if (o !== undefined || !v) simCh.push(b); }
+}
+function mkInst(spr, tx, ty, ref, isB) {
+  const bx = Math.round(OX + (tx - ty) * 16 - spr.ax), by = Math.round(OY + (tx + ty) * 8 - spr.ay);   // STUFEN: ganze Pixel (Stufe-2-Grafiken haben ay = x,5 → sonst unsichtbar)
+  return { spr, tx, ty, bx, by, ref, isB, base: (tx + ty) * 16 };
+}
+function buildInst() {
+  inst = [];
+  for (const o of SIM.objs) inst.push(mkInst(modelOf(o.kind, o.v || 0), o.x, o.y, o, false));
+  for (const b of SIM.S.b) inst.push(mkInst(modelOf(b.t, b.v || 0, b), b.x, b.y, b, true));
+  HM.fill(0);
+  for (const s of inst) { const sp = s.spr; for (let cy = 0; cy < sp.hh; cy++) for (let cx = 0; cx < sp.hw; cx++) { const h = sp.hmap[cy * sp.hw + cx]; if (!h) continue; const X = s.tx * 8 + cx - 16, Y = s.ty * 8 + cy - 16; if (X < 0 || Y < 0 || X >= HMW || Y >= HMH) continue; const k = Y * HMW + X; if (h > HM[k]) HM[k] = h; } }
+  LIGHTS = [];
+  for (const s of inst) for (const l of s.spr.lights) LIGHTS.push({ X: s.tx * 16 + l.X, Y: s.ty * 16 + l.Y, Z: l.Z, r: l.r, c: l.c, kind: l.kind });
+}
+const instBox = s => [s.bx, s.by, s.bx + s.spr.w, s.by + s.spr.h];
+
+// ---------- Backen ----------
+function shadow(px, py, pz, dx, dy, dz, maxd) {
+  let vis = 1;
+  for (let t = 1; t < maxd; t += 1.5) {
+    const x = px + dx * t, y = py + dy * t, z = pz + dz * t; if (z > 62 || x < 0 || y < 0) break;
+    const cx = (x * 0.5) | 0, cy = (y * 0.5) | 0; if (cx >= HMW || cy >= HMH) break;
+    const h = HM[cy * HMW + cx] - z; if (h > 0.3) { vis = Math.min(vis, 1 - Math.min(1, h * 0.45)); if (vis <= 0) return 0; }
+  }
+  return vis;
+}
+const terrF = (x, y) => SIM.ter(x, y);
+const DL = new Uint8Array(MW * MH); let dlKey = '';
+function deepLock() {   // Felder, die samt 2 Feldern Umkreis gesperrt sind (dichter Nebel)
+  const k = SIM.S.ring + ',' + ((SIM.S.gebiete || []).join('|')); if (k === dlKey) return; dlKey = k;
+  const L = new Uint8Array(MW * MH); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) L[y * MW + x] = SIM.unlocked(x, y) ? 0 : 1;
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { let d = 1; for (let j = -2; j <= 2 && d; j++) for (let i = -2; i <= 2; i++) { const X = x + i, Y = y + j; if (X >= 0 && Y >= 0 && X < MW && Y < MH && !L[Y * MW + X]) { d = 0; break; } } DL[y * MW + x] = d; }
+}
+let bakeVer = 0; const WS = { sig: '', ver: 1, r: null }, FC = { k: '', n: 0 };   // WS: fertig beleuchtete Welt (Weltkoordinaten), gültig je Bildpunkt über Versionsnummer
+function bakeRegion(x0, y0, x1, y1, ground, sr) { bakeVer++;
+  x0 = Math.max(1, Math.floor(x0)); y0 = Math.max(1, Math.floor(y0)); x1 = Math.min(W - 2, Math.ceil(x1)); y1 = Math.min(H - 2, Math.ceil(y1));
+  if (x1 < x0 || y1 < y0) return;
+  if (window.NAH) NAH.dirty(x0, y0, x1, y1, ground);   // NAH: feine Ansicht dort neu aufbauen
+  if (WS.v) for (let y = y0; y <= y1; y++) WS.v.fill(0, y * W + x0, y * W + x1 + 1);
+  let _b = performance.now(); const BT = k => { const n = performance.now(); BPROF[k] = Math.round(n - _b); _b = n; };
+  // 1) Boden (neu berechnen oder aus dem Zwischenspeicher)
+  deepLock();
+  if (ground) {
+    // Boden mit 1 px Rand rechnen, damit die Neigung (Nachbarn) an Kachelgrenzen stimmt; tief im Nebel nur jeden 2. Punkt (Rest kopiert – unter dichtem Nebel unsichtbar, beim Freischalten neu)
+    const gx0 = Math.max(1, x0 - 1), gy0 = Math.max(1, y0 - 1), gx1 = Math.min(W - 2, x1 + 1), gy1 = Math.min(H - 2, y1 + 1);
+    for (let by = gy0; by <= gy1; by++) for (let bx = gx0; bx <= gx1; bx++) {
+      const i = by * W + bx, sx = bx - OX, sy = by - OY, X = sy + sx / 2, Y = sy - sx / 2, j = i * 3;
+      if (X < 0 || Y < 0 || X >= MW * 16 || Y >= MH * 16) { GKIND[i] = 0; GH[i] = 0; continue; }
+      if ((bx & 1 || by & 1) && bx > gx0 && by > gy0 && DL[Math.floor(Y / 16) * MW + Math.floor(X / 16)]) { const s2 = (by & ~1) * W + (bx & ~1), j2 = s2 * 3; if (GKIND[s2]) { GALB[j] = GALB[j2]; GALB[j + 1] = GALB[j2 + 1]; GALB[j + 2] = GALB[j2 + 2]; GH[i] = GH[s2]; GSPC[i] = GSPC[s2]; GSHN[i] = GSHN[s2]; GWET[i] = GWET[s2]; GKIND[i] = GKIND[s2]; continue; } }
+      const g = A.ground(X, Y, sx, sy, terrF);
+      GALB[j] = enc(g.c[0]); GALB[j + 1] = enc(g.c[1]); GALB[j + 2] = enc(g.c[2]);
+      GH[i] = g.h; GSPC[i] = Math.min(255, g.sp * 255); GSHN[i] = Math.min(255, g.sh); GWET[i] = Math.min(255, g.wet * 255); GKIND[i] = g.kind;
+    }
+    for (let by = y0; by <= y1; by++) for (let bx = x0; bx <= x1; bx++) {
+      const i = by * W + bx, j = i * 3; if (!GKIND[i]) continue;
+      if (GKIND[i] === 3) { GNRM[j] = 0; GNRM[j + 1] = 0; GNRM[j + 2] = 127; if (GH[i - W] > -1.5 || GH[i - 2 * W] > -1.5) { const up = GH[i - W] > -1.5; GALB[j] = up ? 66 : 50; GALB[j + 1] = up ? 56 : 46; GALB[j + 2] = up ? 42 : 38; GWET[i] = 90; GSPC[i] = 60; GSHN[i] = 20; GNRM[j + 1] = 100; GNRM[j + 2] = 78; } continue; }
+      const g0 = GH[i], gl = Math.max(GH[i - 1], g0 - 1), gr = Math.max(GH[i + 1], g0 - 1), gu = Math.max(GH[i - W], g0 - 1), gd = Math.max(GH[i + W], g0 - 1);
+      const a = (gr - gl) * 0.5, b = (gd - gu) * 0.5, hX = a + b / 2, hY = b / 2 - a, l = Math.hypot(hX, hY, 1);
+      GNRM[j] = (-hX / l * 127) | 0; GNRM[j + 1] = (-hY / l * 127) | 0; GNRM[j + 2] = (1 / l * 127) | 0;
+    }
+  }
+  for (let by = y0; by <= y1; by++) for (let bx = x0; bx <= x1; bx++) {
+    const i = by * W + bx, j = i * 3, k = GKIND[i];
+    EMI[j] = EMI[j + 1] = EMI[j + 2] = 0; KIND[i] = k;
+    if (!k) { DEP[i] = -1e9; continue; }
+    DEP[i] = 2 * (by - OY);
+    ALB[j] = GALB[j]; ALB[j + 1] = GALB[j + 1]; ALB[j + 2] = GALB[j + 2]; NRM[j] = GNRM[j]; NRM[j + 1] = GNRM[j + 1]; NRM[j + 2] = GNRM[j + 2];
+    SPC[i] = GSPC[i]; SHN[i] = GSHN[i]; WETB[i] = GWET[i];
+  }
+  BT('ground');
+  // 2) Gebäude und Natur stempeln
+  for (const s of inst) {
+    const sp = s.spr, ix0 = Math.max(x0, s.bx), iy0 = Math.max(y0, s.by), ix1 = Math.min(x1, s.bx + sp.w - 1), iy1 = Math.min(y1, s.by + sp.h - 1);
+    if (ix1 < ix0 || iy1 < iy0) continue;
+    for (let y = iy0; y <= iy1; y++) for (let x = ix0; x <= ix1; x++) {
+      const k = (y - s.by) * sp.w + (x - s.bx), d = sp.dep[k]; if (d < -1e8) continue;
+      const D = d + s.base, i = y * W + x; if (D < DEP[i] - 0.6) continue;
+      const j = i * 3, k3 = k * 3;
+      ALB[j] = enc(sp.alb[k3]); ALB[j + 1] = enc(sp.alb[k3 + 1]); ALB[j + 2] = enc(sp.alb[k3 + 2]);
+      NRM[j] = sp.nrm[k3] * 127; NRM[j + 1] = sp.nrm[k3 + 1] * 127; NRM[j + 2] = sp.nrm[k3 + 2] * 127;
+      EMI[j] = Math.min(255, sp.emi[k3] * ESC); EMI[j + 1] = Math.min(255, sp.emi[k3 + 1] * ESC); EMI[j + 2] = Math.min(255, sp.emi[k3 + 2] * ESC);
+      SPC[i] = Math.min(255, sp.sp[k] * 255); SHN[i] = Math.min(255, sp.sh[k]); WETB[i] = sp.wet[k] * 255; KIND[i] = 2; DEP[i] = D;
+    }
+  }
+  BT('stamp');
+  // 3) Sonne (mit Schatten) und Himmelslicht (mit Verdeckung)
+  const sx0 = sr ? Math.max(x0, sr[0]) : x0, sy0 = sr ? Math.max(y0, sr[1]) : y0, sx1 = sr ? Math.min(x1, sr[2]) : x1, sy1 = sr ? Math.min(y1, sr[3]) : y1;
+  for (let by = sy0; by <= sy1; by++) for (let bx = sx0; bx <= sx1; bx++) {
+    const i = by * W + bx, k = KIND[i]; if (!k) { SUNB[i] = 0; SKY[i] = 0; continue; }
+    const sx = bx - OX, sy = by - OY; let X, Y, Z;
+    if (k !== 2) { X = sy + sx / 2; Y = sy - sx / 2; Z = 0; } else { const s = (DEP[i] + sy) / 1.5; Z = DEP[i] - s; X = (s + sx) / 2; Y = (s - sx) / 2; }
+    const j = i * 3, nx = NRM[j] / 127, ny = NRM[j + 1] / 127, nz = NRM[j + 2] / 127;
+    const nl = nx * SUN[0] + ny * SUN[1] + nz * SUN[2];
+    { const tX = Math.floor(X / 16), tY = Math.floor(Y / 16); if (tX >= 0 && tY >= 0 && tX < MW && tY < MH && DL[tY * MW + tX]) { SUNB[i] = nl > 0 ? Math.min(255, nl * 235) : 0; SKY[i] = Math.min(255, (0.5 + 0.4 * nz) * 255); continue; } }   // tief im Nebel: ohne Schatten/Verdeckung (spart Ladezeit; wird beim Freischalten neu gebacken)
+    SUNB[i] = nl > 0 ? Math.min(255, nl * 255 * shadow(X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN[0], SUN[1], SUN[2], 130)) : 0;
+    let sky = 0.55 + 0.45 * nz;
+    if (Z < 4) {
+      let occ = 0;
+      for (let a = 0; a < 8; a++) { const dx = Math.cos(a * 0.785 + 0.3), dy = Math.sin(a * 0.785 + 0.3); for (let r = 3; r <= 15; r += 6) { const cx = Math.floor((X + dx * r) * 0.5), cy = Math.floor((Y + dy * r) * 0.5); if (cx < 0 || cy < 0 || cx >= HMW || cy >= HMH) continue; const h = HM[cy * HMW + cx] - Z; if (h > 0) occ += Math.min(1, h / r) / 8 / 1.7; } }
+      sky *= 1 - Math.min(0.7, occ);
+    }
+    if (k === 2 && Z < 7) sky *= 0.72 + 0.28 * Z / 7;
+    SKY[i] = Math.min(255, sky * 255);
+  }
+  BT('sun');
+  // 4) Lampen, Fenster, Feuer
+  for (let i = y0; i <= y1; i++) { const a = (i * W + x0) * 3; LD.fill(0, a, a + (x1 - x0 + 1) * 3); LS.fill(0, a, a + (x1 - x0 + 1) * 3); }
+  for (const L of LIGHTS) bakeLight(L, x0, y0, x1, y1);
+  BT('lights'); BPROF.px = (x1 - x0 + 1) * (y1 - y0 + 1);
+}
+const BPROF = {};
+const VX = 1 / Math.sqrt(3);
+function bakeLight(L, rx0, ry0, rx1, ry1) { bakeVer++;
+  const r = L.r, lsx = OX + L.X - L.Y, gy = OY + (L.X + L.Y) / 2, lsy = gy - L.Z;
+  const x0 = Math.max(rx0, Math.floor(lsx - r * 1.45)), x1 = Math.min(rx1, Math.ceil(lsx + r * 1.45));
+  const y0 = Math.max(ry0, Math.floor(gy - r * 0.75 - 64)), y1 = Math.min(ry1, Math.ceil(gy + r * 0.75 + L.Z + 24));
+  const c = L.c, ry = gy + L.Z;
+  for (let by = y0; by <= y1; by++) for (let bx = x0; bx <= x1; bx++) {
+    const i = by * W + bx, k = KIND[i]; if (!k) continue;
+    const sx = bx - OX, sy = by - OY; let X, Y, Z;
+    if (k !== 2) { X = sy + sx / 2; Y = sy - sx / 2; Z = 0; } else { const s = (DEP[i] + sy) / 1.5; Z = DEP[i] - s; X = (s + sx) / 2; Y = (s - sx) / 2; }
+    const j = i * 3; let addS = 0;
+    // Spiegelbild in Pfützen und Wasser
+    const wet = WETB[i]; if (wet > 60 && k !== 2) { const g = Math.exp(-((bx - lsx) ** 2) / 6 - ((by - ry) ** 2) / (30 + L.Z * 1.5)); addS = wet / 255 * g * 0.75; }
+    const dx = L.X - X, dy = L.Y - Y, dz = L.Z - Z, dist = Math.hypot(dx, dy, dz);
+    let dd = 0, ss = 0;
+    if (dist < r && dist > 0.01) {
+      const nx = NRM[j] / 127, ny = NRM[j + 1] / 127, nz = NRM[j + 2] / 127, ux = dx / dist, uy = dy / dist, uz = dz / dist;
+      const nl = nx * ux + ny * uy + nz * uz;
+      if (nl > 0) {
+        const att = (1 - dist / r) ** 2 / (1 + dist * dist / (r * r * 0.1));
+        const vis = shadow(X + nx * 1.2, Y + ny * 1.2, Z + nz * 1.2 + 0.3, ux, uy, uz, dist - 4);
+        if (vis > 0) {
+          dd = nl * att * vis;
+          const hx = ux + VX, hy = uy + VX, hz = uz + VX, hl = Math.hypot(hx, hy, hz), sp = SPC[i] / 255;
+          if (sp > 0.02) ss = Math.min(k === 2 ? 3 : 0.5, Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hl), SHN[i] || 1) * sp * att * vis * 1.3);
+        }
+      }
+    }
+    if (dd > 0) { LD[j] = Math.min(65535, LD[j] + c[0] * dd * LSC); LD[j + 1] = Math.min(65535, LD[j + 1] + c[1] * dd * LSC); LD[j + 2] = Math.min(65535, LD[j + 2] + c[2] * dd * LSC); }
+    ss += addS; if (ss > 0) { LS[j] = Math.min(65535, LS[j] + c[0] * ss * LSC); LS[j + 1] = Math.min(65535, LS[j + 1] + c[1] * ss * LSC); LS[j + 2] = Math.min(65535, LS[j + 2] + c[2] * ss * LSC); }
+  }
+}
+// Nebel-Karten (Auflösung 4 px): Lampenschein im Nebel, gesperrtes Land, Nebelmaschinen
+function bakeFogLights() {
+  FLM.fill(0);
+  for (const L of LIGHTS) {
+    const lsx = (OX + L.X - L.Y) / 4, lsy = (OY + (L.X + L.Y) / 2 - L.Z) / 4, R = L.r * 1.3 / 4;
+    for (let y = Math.max(0, Math.floor(lsy - R * 1.2)); y < Math.min(FH4, lsy + R * 1.2); y++) for (let x = Math.max(0, Math.floor(lsx - R * 1.2)); x < Math.min(FW4, lsx + R * 1.2); x++) {
+      const dd = Math.hypot(x - lsx, (y - lsy) * 1.15) / R; if (dd > 1.2) continue;
+      const v = Math.max(0, 1 - dd) ** 2.2 + 0.12 / (1 + dd * dd * 14), k = (y * FW4 + x) * 3;
+      FLM[k] += L.c[0] * v; FLM[k + 1] += L.c[1] * v; FLM[k + 2] += L.c[2] * v;
+    }
+  }
+}
+function bakeLock() {
+  const S = SIM.S, lk = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? 1 : SIM.unlocked(x, y) ? 0 : 1;
+  for (let y = 0; y < FH4; y++) for (let x = 0; x < FW4; x++) {
+    const sx = x * 4 + 2 - OX, sy = y * 4 + 2 - OY, X = sy + sx / 2, Y = sy - sx / 2;
+    const u = X / 16 - 0.5, v = Y / 16 - 0.5, i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0, s = t => t * t * (3 - 2 * t);
+    const a = lk(i0, j0) + (lk(i0 + 1, j0) - lk(i0, j0)) * s(fu), b = lk(i0, j0 + 1) + (lk(i0 + 1, j0 + 1) - lk(i0, j0 + 1)) * s(fu);
+    LKM[y * FW4 + x] = a + (b - a) * s(fv);
+  }
+  lockSoft();
+}
+// NEBELRAND: Nebelrand weich über ~1,5 Felder (2× Kastenfilter, einmal je Gebietsänderung – nicht pro Bild); Rand leicht ins gesperrte Land verschoben, damit eigenes Land frei bleibt
+let LKT = null;
+function lockSoft() {
+  if (!LKT || LKT.length !== LKM.length) LKT = new Float32Array(LKM.length);
+  const blur = (src, dst, r, dx, dy, n, m) => {   // n Linien zu je m Werten, Schritt dx in der Linie, dy zwischen Linien; Rand = gesperrt (1)
+    const w = 2 * r + 1;
+    for (let l = 0; l < n; l++) { const b0 = l * dy; let acc = 0; for (let k = -r; k <= r; k++) acc += k < 0 || k >= m ? 1 : src[b0 + k * dx];
+      for (let k = 0; k < m; k++) { dst[b0 + k * dx] = acc / w; const a = k - r, b = k + r + 1; acc += (b >= m ? 1 : src[b0 + b * dx]) - (a < 0 ? 1 : src[b0 + a * dx]); } }
+  };
+  for (let p = 0; p < 2; p++) { blur(LKM, LKT, 5, 1, FW4, FH4, FW4); blur(LKT, LKM, 3, FW4, 1, FW4, FH4); }
+  for (let i = 0; i < LKM.length; i++) { const v = (LKM[i] - 0.18) / 0.82; LKM[i] = v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v); }
+}
+function bakeFogMachines() {
+  FMM.fill(0);
+  for (const b of SIM.S.b) if (b.t === 'fog') {
+    const cx = b.x * 16 + 16, cy = b.y * 16 + 16;
+    for (let y = 0; y < FH4; y++) for (let x = 0; x < FW4; x++) { const sx = x * 4 + 2 - OX, sy = y * 4 + 2 - OY, X = sy + sx / 2, Y = sy - sx / 2, d = Math.hypot(X - cx, Y - cy) / 64; if (d < 1) FMM[y * FW4 + x] = Math.min(1.2, FMM[y * FW4 + x] + (1 - d) ** 1.5); }
+  }
+}
+let dirty = null, dirtyG = false, dirtyS = null;
+const uni = (a, b) => !a ? b.slice() : [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+function markDirty(x0, y0, x1, y1, ground, sunR) { dirty = uni(dirty, [x0, y0, x1, y1]); if (ground) dirtyG = true; dirtyS = uni(dirtyS, sunR || [x0, y0, x1, y1]); }
+// Änderungen aus der Simulation (Tageswechsel: Fensterlicht, Umzüge, Gärten …) werden gesammelt und in kleinen Kacheln über mehrere Bilder nachgebacken – kein Hänger um Mitternacht.
+// Änderungen durch den Spieler (Bauen, Abreißen) backen sofort wie bisher.
+let inSim = false; const simCh = [], bakeQ = new Map(); const BQW = 48, BQH = 24, BQ_MS = 4;
+function queueBake(x0, y0, x1, y1, sr, gr) {
+  x0 = Math.max(1, Math.floor(x0)); y0 = Math.max(1, Math.floor(y0)); x1 = Math.min(W - 2, Math.ceil(x1)); y1 = Math.min(H - 2, Math.ceil(y1)); if (x1 < x0 || y1 < y0) return;
+  for (let ty = Math.floor(y0 / BQH); ty <= Math.floor(y1 / BQH); ty++) for (let tx = Math.floor(x0 / BQW); tx <= Math.floor(x1 / BQW); tx++) {
+    const r = [Math.max(x0, tx * BQW), Math.max(y0, ty * BQH), Math.min(x1, tx * BQW + BQW - 1), Math.min(y1, ty * BQH + BQH - 1)], k = tx + ',' + ty, q = bakeQ.get(k);
+    if (q) { q.r = uni(q.r, r); q.s = uni(q.s, sr); if (gr) q.g = 1; } else bakeQ.set(k, { r, s: sr.slice(), tx, ty, g: gr ? 1 : 0 });
+  }
+}
+function simChanges() {
+  if (!simCh.length) return; const objs = [...new Set(simCh)]; simCh.length = 0;
+  const old = inst.filter(s => objs.includes(s.ref)).map(s => [s.ref, instBox(s)]);
+  // schneller Weg: nur Licht/Fenster eines bestehenden Gebäudes geändert (gleiche Form) → Bild tauschen statt alle Instanzen neu aufzubauen
+  let fast = old.length === objs.length && objs.every(o => SIM.S.b.includes(o));
+  if (fast) { const sw = []; for (const s of inst) if (objs.includes(s.ref)) { const ns = modelOf(s.ref.t, s.ref.v || 0, s.ref); if (ns.hmap !== s.spr.hmap || ns.w !== s.spr.w || ns.h !== s.spr.h || ns.ax !== s.spr.ax) { fast = false; break; } sw.push([s, ns]); } if (fast) { for (const [s, ns] of sw) s.spr = ns; LIGHTS = []; for (const s of inst) for (const l of s.spr.lights) LIGHTS.push({ X: s.tx * 16 + l.X, Y: s.ty * 16 + l.Y, Z: l.Z, r: l.r, c: l.c, kind: l.kind }); } }
+  if (!fast) buildInst();
+  const now = inst.filter(s => objs.includes(s.ref)).map(s => [s.ref, instBox(s)]);
+  for (const o of objs) { let bx = [1e9, 1e9, -1e9, -1e9]; for (const [r, q] of [...old, ...now]) if (r === o) bx = [Math.min(bx[0], q[0]), Math.min(bx[1], q[1]), Math.max(bx[2], q[2]), Math.max(bx[3], q[3])];
+    if (bx[0] > bx[2]) continue; const pad = 72; queueBake(bx[0] - pad, bx[1] - pad, bx[2] + pad, bx[3] + pad, [bx[0] - 20, bx[1] - 34, bx[2] + 70, bx[3] + 20]); }
+  bakeFogLights(); bakeFogMachines();
+}
+function flushDirty() {
+  simChanges();
+  if (dirty) { const d = dirty, g = dirtyG, sr = dirtyS; dirty = null; dirtyG = false; dirtyS = null; const t0 = performance.now(); bakeRegion(d[0], d[1], d[2], d[3], g, sr); VIEW.lastBake = Math.round(performance.now() - t0);
+    for (const [k, q] of bakeQ) if (q.r[0] >= d[0] && q.r[1] >= d[1] && q.r[2] <= d[2] && q.r[3] <= d[3]) bakeQ.delete(k); }   // schon mit erledigt
+  if (!bakeQ.size) return;
+  // sichtbare Kacheln zuerst, je Bild höchstens ~4 ms (mindestens eine Kachel)
+  const t0 = performance.now(), mx = cam.x + VW / 2, my = cam.y + VH / 2; let n = 0;
+  const ks = [...bakeQ.values()].sort((a, b) => Math.hypot(a.tx * BQW - mx, (a.ty * BQH - my) * 2) - Math.hypot(b.tx * BQW - mx, (b.ty * BQH - my) * 2));
+  for (const q of ks) { if (n && performance.now() - t0 > BQ_MS) break; bakeQ.delete(q.tx + ',' + q.ty); bakeRegion(q.r[0], q.r[1], q.r[2], q.r[3], !!q.g, q.s); n++; }
+  VIEW.lastSlice = Math.round(performance.now() - t0); VIEW.bakeQ = bakeQ.size;
+}
+function tileBox(x0, y0, x1, y1) { const xs = [], ys = []; for (const [x, y] of [[x0, y0], [x1 + 1, y0], [x0, y1 + 1], [x1 + 1, y1 + 1]]) { xs.push(OX + (x - y) * 16); ys.push(OY + (x + y) * 8); } return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; }
+
+// ---------- Kamera, Canvas ----------
+const cvs = document.getElementById('game'); let ctx = cvs.getContext('2d');   // NAH: let – die Anzeigen (overlays) werden für die Nah-Ebene ein zweites Mal auf deren Leinwand gezeichnet
+let VW = 320, VH = 180, SCALE = 3, img, buf, buf32, VXT, FROW, fR, fG, fB, NOF, bloomCv, bloomX, bloomImg, fogD, fw = 0, fh = 0, smk;
+const cam = { x: 0, y: 0 };
+// Bildpuffer mit Vorrat: Zoomen ändert nur die Ansicht (subarray) statt jedes Mal neue Großpuffer anzulegen – sonst sammelt sich Speicher-Müll an und die Müllabfuhr hält das Bild an (Ruckler beim Zoomen)
+const VB = { cap: 0, fcap: 0 };
+function viewBufs() {
+  const n = VW * VH; fw = Math.ceil(VW / 4) + 2; fh = Math.ceil(VH / 4) + 2; const nf = fw * fh;
+  if (n > VB.cap) { VB.cap = Math.ceil(n * 1.3); VB.r = new Float32Array(VB.cap); VB.g = new Float32Array(VB.cap); VB.b = new Float32Array(VB.cap); VB.nof = new Uint8Array(VB.cap); VB.px = new ArrayBuffer(VB.cap * 4); }
+  if (nf > VB.fcap) { VB.fcap = Math.ceil(nf * 1.3); VB.fog = new Float32Array(VB.fcap * 4); VB.smk = new Float32Array(VB.fcap); VB.blo = new ArrayBuffer(VB.fcap * 4); }
+  fR = VB.r.subarray(0, n); fG = VB.g.subarray(0, n); fB = VB.b.subarray(0, n); NOF = VB.nof.subarray(0, n);
+  buf = new Uint8ClampedArray(VB.px, 0, n * 4); buf32 = new Uint32Array(VB.px, 0, n); img = new ImageData(buf, VW, VH);
+  fogD = VB.fog.subarray(0, nf * 4); smk = VB.smk.subarray(0, nf);
+  if (!bloomCv) { bloomCv = A.cv(fw, fh); bloomX = bloomCv.getContext('2d'); } else { bloomCv.width = fw; bloomCv.height = fh; }
+  bloomImg = new ImageData(new Uint8ClampedArray(VB.blo, 0, nf * 4), fw, fh); drops.length = 0;
+}
+// Stufenloser Zoom: SCALE ist eine Kommazahl. Die Kamera wird auf ganze Bildpunkte des Spielbilds gerundet (kein Zittern);
+// in Ruhe rastet der Zoom sanft auf ein Vielfaches von 1/Gerätepixel ein, damit alle Pixel gleich groß und scharf sind.
+let zf = 0, zMin = 1, zFar = 0.3, OVR = false, zSettleT = 0; let ZMAX = 12, NAHQ = null;   // NAH: doppelt so weit hinein (vorher fest 6; Handy je nach Bildschirm, siehe zoomLimits); NAHQ = Liste der gezeichneten Figuren/Autos für js/nahdetail.js
+function zoomLimits() {
+  const sw = innerWidth, sh = innerHeight; const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), budget = window.GQ && GQ.budget ? GQ.budget(coarse) : coarse ? 100000 : 250000;   // GRAFIK: Bildschärfe/Zoom-Grenze je Stufe   // Handy: weniger Bildpunkte, damit es flüssig bleibt
+  zMin = Math.max(1, Math.sqrt(sw * sh / budget), sw / (W - 8), sh / (H - 8));
+  zFar = Math.min(zMin, Math.max(0.1, Math.min(sw / (W * 1.05), sh / ((H - OY - 24) * 1.05))));   // NEBELRAND: ganz heraus = ganze Karte (alle Gebiete) mit schmalem Wolkenrand (~5 %), je Format – nicht weiter
+  { const q = Math.max(1, Math.round(devicePixelRatio || 1)); ZMAX = Math.max(6, Math.floor(clamp(Math.min(sw, sh) / 36, 8, 12) * q / 2) * 2 / q); }   // NAH: Zoom-Obergrenze – am PC 12, am Handy so, dass noch gut ein Haus ins Bild passt; immer ein scharfer Schritt
+  return Math.max(2, Math.floor(Math.min(sw / 300, sh / 170))); }
+function resize(ax, ay) {
+  if (OVR) { OVR = false; VW = -1; ovLabels(false); }   // Übersicht verlassen (Fenstergröße geändert)
+  const sw = innerWidth, sh = innerHeight, base = zoomLimits();
+  if (!zf) zf = base;
+  const ns = clamp(zf, zMin, ZMAX);
+  // Ankerpunkt (Bildschirm) bleibt über demselben Weltpunkt
+  if (ax === undefined) { ax = sw / 2; ay = sh / 2; }
+  const wx = cam.w ? cam.x + ax / SCALE : null, wy = cam.w ? cam.y + ay / SCALE : null;
+  SCALE = ns;
+  const nVW = Math.ceil(sw / SCALE), nVH = Math.ceil(sh / SCALE);
+  if (nVW !== VW || nVH !== VH || !img) {
+    VW = nVW; VH = nVH;
+    cvs.width = VW; cvs.height = VH;
+    viewBufs();
+  }
+  cvs.style.width = VW * SCALE + 'px'; cvs.style.height = VH * SCALE + 'px';
+  if (wx !== null) { cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; }
+  cam.w = 1; clampCam();
+}
+// Zoom um einen Faktor an einer Bildschirmstelle; weich = darf die Grenzen leicht überziehen (federt zurück)
+function zoomBy(k, ax, ay, soft) { const lo = (ghost || tool ? zMin : zFar) * (soft ? 0.88 : 1), hi = ZMAX * (soft ? 1.1 : 1); zf = clamp(zf * k, lo, hi); applyZoom(ax, ay); zSettleT = 0.22; }
+function applyZoom(ax, ay) { const sw = innerWidth, sh = innerHeight; if (ax === undefined) { ax = sw / 2; ay = sh / 2; } const wx = cam.x + ax / SCALE, wy = cam.y + ay / SCALE, ns = clamp(zf, (ghost || tool ? zMin : zFar) * 0.88, ZMAX * 1.1); if (ns === SCALE) return; if (ns < zMin || OVR) { zfApply(ns, ax, ay, wx, wy); return; } SCALE = ns; const nVW = Math.ceil(sw / SCALE), nVH = Math.ceil(sh / SCALE); if (nVW !== VW || nVH !== VH) { const s = SCALE; VW = -1; zfApply(s, ax, ay, wx, wy); return; } cvs.style.width = VW * SCALE + 'px'; cvs.style.height = VH * SCALE + 'px'; cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; clampCam(); }
+function zfApply(s, ax, ay, wx, wy) {
+  const sw = innerWidth, sh = innerHeight; SCALE = s;
+  if (SCALE < zMin - 1e-6) {   // Übersicht: kein Pixel-Puffer, Bild aus dem Zwischenspeicher (renderOverview)
+    VW = Math.ceil(sw / SCALE); VH = Math.ceil(sh / SCALE);
+    if (!OVR) { OVR = true; const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), d = Math.min(1, Math.sqrt((coarse ? 420000 : 1000000) / (sw * sh)));   /* MITTEL: Übersicht in Bildschirmauflösung, damit das scharfe Zwischenbild nicht wieder grob wird */ /* Übersicht in kleiner Auflösung (wie das normale Bild), CSS skaliert hoch */ cvs.width = Math.round(sw * d); cvs.height = Math.round(sh * d); }
+    cvs.style.width = sw + 'px'; cvs.style.height = sh + 'px'; cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; clampCam(); return;
+  }
+  if (OVR) { OVR = false; VW = -1; ovLabels(false); }
+  VW = Math.min(W - 2, Math.ceil(sw / SCALE)); VH = Math.min(H - 2, Math.ceil(sh / SCALE));
+  cvs.width = VW; cvs.height = VH;
+  viewBufs();
+  cvs.style.width = VW * SCALE + 'px'; cvs.style.height = VH * SCALE + 'px'; cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; clampCam();
+}
+// nach der Geste: zurück in die Grenzen federn und auf scharfe Stufe (Vielfaches von 1/Gerätepixel) einrasten
+let cineOn = false, cineT = 0;
+function zoomSettle(real) {
+  if (cineOn) return;
+  if (gest && gest.mode === 'pan2') return; if (zSettleT > 0) { zSettleT -= real; return; }
+  const q0 = Math.max(1, Math.round(devicePixelRatio || 1)), q = window.NAH && zf >= NAH.z0 ? q0 / 2 : q0, /* NAH: in der Nahansicht nur gerade Schritte – dann sind auch die halb so großen Detail-Pixel alle gleich groß und scharf */ tgt = clamp(Math.round(clamp(zf, zMin, ZMAX) * q) / q, Math.ceil(zMin * q) / q, ZMAX);
+  if (zf < zMin && !ghost && !tool) { if (zf < zFar) { zf += (zFar - zf) * Math.min(1, real * 9); applyZoom(zAx, zAy); } return; }   // Übersicht: kein Einrasten
+  if (Math.abs(tgt - zf) < 0.0005) return;
+  zf += (tgt - zf) * Math.min(1, real * 9); if (Math.abs(tgt - zf) < 0.004) zf = tgt; applyZoom(zAx, zAy);
+}
+let zAx, zAy;
+function clampCam() { cam.x = VW > W ? (W - VW) / 2 : clamp(cam.x, 0, Math.max(0, W - VW)); cam.y = VH > H - OY - 24 ? OY + (H - OY - 24 - VH) / 2 : clamp(cam.y, 0, Math.max(0, H - VH)); }   // NEBELRAND: ganz heraus die Karten-Raute mittig
+const toScreen = (X, Y, Z) => [OX + X - Y, OY + (X + Y) / 2 - (Z || 0)];
+function screenToGround(bx, by) { const sx = bx - OX, sy = by - OY; return [sy + sx / 2, sy - sx / 2]; }
+
+// ---------- Figuren ----------
+const SQ = Math.SQRT1_2;
+function dirOf(e) {
+  const px = e._px === undefined ? e.x : e._px, py = e._py === undefined ? e.y : e._py; e._px = e.x; e._py = e.y;
+  let dx = e.x - px, dy = e.y - py;
+  if (e.talkT > 0 && e.talkW) { const o = SIM.personById(e.talkW); if (o) { dx = o.x - e.x; dy = o.y - e.y; } }
+  if (Math.abs(dx) + Math.abs(dy) > 0.01) e._dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 3) : (dy > 0 ? 1 : 2);
+  return e._dir || 0;
+}
+function lightsNear(X, Y, pad) { const out = []; for (const L of LIGHTS) if (Math.abs(L.X - X) < L.r + pad && Math.abs(L.Y - Y) < L.r + pad) out.push(L); return out; }
+const PROF = {}, RIP = new Float32Array(63); let F = null; // Lichtwerte des aktuellen Bildes
+// Ersatz-Figur, falls die Figuren-Grafik (PEOPLEART) fehlt: schlichte Gestalt in den Farben der Person
+const fbFig = {};
+function fallbackFig(e, fr) {
+  const L = e.look || {}, key = (L.color || '') + '|' + (L.hair ? L.hair.color : '') + '|' + (e.age < 14 ? 1 : 0) + '|' + (fr & 1); if (fbFig[key]) return fbFig[key];
+  const COL = { schwarz: '#2a2a30', violett: '#6a4a90', weinrot: '#7a2a3a', pink: '#e070a0', cyan: '#50c0d0', neongelb: '#d8e050', orange: '#d88040', braun: '#7a5a3e', blau: '#4a6aa0', mint: '#8ad0b0', creme: '#e8dcc0', senf: '#c8a040', grau: '#8a8a90', hellblau: '#90b8e0', gruen: '#5a8a4a', flieder: '#b8a0d0', beige: '#d0c0a0', koralle: '#e88070', weiss: '#f0f0f0', gold: '#d8b048', rot: '#c84038', gelb: '#e0c040', tuerkis: '#40b0a8' };
+  const HC = { schwarz: '#1a1a1e', braun: '#5a3a22', dunkelblond: '#9a7a48', blond: '#d8c070', rot: '#a8482a', grau: '#9a9a9a', weiss: '#e8e8e8', silber: '#c0c4c8' };
+  const kid = e.age < 14, w = 10, h = kid ? 15 : 19, n = w * h, s = { w, h, ax: 5, ay: h - 1, alb: new Float32Array(n * 3), nrm: new Float32Array(n * 3), emi: new Float32Array(n * 3), a: new Float32Array(n), spec: new Float32Array(n) };
+  const top = lin(COL[L.color] || '#8a8a90'), hair = lin(HC[L.hair && L.hair.color] || '#5a3a22'), skin = lin('#e8b890'), leg = lin('#3a4a6a'), hd = kid ? 5 : 6, bob = fr & 1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const yy = y + bob * (y < h - 4 ? 0 : 0), dx = x + 0.5 - 5; let c = null;
+    if (yy < hd) { if (Math.hypot(dx, yy + 0.5 - hd / 2) < hd / 2 + 0.2) c = yy < 2 ? hair : skin; }
+    else if (yy < h - 5) { if (Math.abs(dx) < 3.2) c = top; }
+    else if (Math.abs(dx) < 2.6 && (Math.abs(dx) > 0.6 || yy < h - 3) && !(bob && yy === h - 1 && dx < 0)) c = leg;
+    if (!c) continue; const i = y * w + x; s.alb.set(c, i * 3); s.nrm[i * 3] = dx / 4; s.nrm[i * 3 + 1] = 0.7; s.nrm[i * 3 + 2] = 0.4; s.a[i] = 1; s.spec[i] = 0.1;
+  }
+  return fbFig[key] = s;
+}
+// Bild einer Figur: Geist aus CHARS, Leute aus PEOPLEART.make(look) (4 Richtungen × 4 Laufbilder + idle + talk)
+function figFrame(e, dir, fr) {
+  if (e.kind === 'ghost') return window.CHARS ? CHARS.get('ghost', fr, dir) : null;
+  const PA = window.PEOPLEART; if (!PA || !PA.make) return fallbackFig(e, e.moving ? fr : 0);
+  const lk = PEOPLE.lookNow(e); let fig = e._fig; if (!fig || e._figL !== lk) { try { fig = PA.make(lk); } catch (er) { fig = null; } e._fig = fig; e._figL = lk; } if (!fig) return fallbackFig(e, e.moving ? fr : 0);
+  const state = e.talkT > 0 ? 'talk' : e.moving ? 'walk' : 'idle';
+  // Bilder entstehen erst bei Bedarf und kosten Rechenzeit: höchstens 1 neues Bild pro Frame, sonst kurz das letzte Bild der Person zeigen
+  const gk = (fig.key || '') + '|' + state + dir + (state === 'walk' ? fr : 0);
+  if (!figDone.has(gk)) { if (figBudget < 1 && e._spr) return e._spr; figBudget = 0; figDone.add(gk); }
+  let sp = null;
+  try {
+    if (typeof fig.get === 'function') sp = state === 'walk' ? fig.get(fr, dir) : (fig.get(state, dir, fr) || fig.get(0, dir));
+    else if (typeof fig.frame === 'function') sp = fig.frame(state === 'walk' ? fr : state, dir);
+    else { const pick = v => Array.isArray(v) ? (Array.isArray(v[dir]) ? v[dir][fr & 3] || v[dir][0] : v[dir] || v[0]) : v; sp = state !== 'walk' && fig[state] ? pick(fig[state]) : pick(fig.walk || fig.frames || fig.dirs || fig); }
+    if (sp && sp.alb === undefined && Array.isArray(sp)) sp = sp[0];
+  } catch (er) { sp = null; }
+  if (sp && sp.alb && !sp._nk) sp._nk = [fig, state, dir, state === 'walk' ? fr : 0];   // NAH: welches Bild das ist (für die feine Figur)
+  return e._spr = sp && sp.alb ? sp : fallbackFig(e, e.moving ? fr : 0);
+}
+const figDone = new Set(); let figBudget = 1;
+const NOL = []; let LTMP = new Float32Array(56);
+function drawChar(e, cx, cy) {
+  const knocked = false, dir = dirOf(e), fr = Math.floor(e.anim) & 3, ealpha = e.kind === 'ghost' ? Math.max(0, e.a) : 1;
+  const sp = figFrame(e, dir, fr); if (!sp) return;
+  const X = e.x, Y = e.y - 3, sxW = OX + X - Y, syW = OY + (X + Y) / 2;
+  let fx = Math.round(sxW - cx - sp.ax), fy = Math.round(syW - cy - sp.ay);
+  if (e.lunge > 0) { const d = dir; fx += d === 0 || d === 2 ? 2 : -2; fy += d < 2 ? 1 : -1; }
+  if (fx > VW || fy > VH || fx + sp.w < 0 || fy + sp.h < 0) return;
+  const feetD = X + Y, fwi = Math.round(syW) * W + Math.round(sxW); if (NAHQ) NAHQ.push(e, sp, fx, fy, feetD, fwi);   // NAH
+  const sunVis = fwi > 0 && fwi < N ? clamp(SUNB[fwi] / (255 * SUN[2] * 0.95), 0, 1) : 1, ao = fwi > 0 && fwi < N ? SKY[fwi] / 255 : 1;
+  // Schatten am Boden (bei Sonne leicht nach rechts versetzt)
+  const ghost = e.kind === 'ghost', shw = Math.max(4, sp.w * 0.32), shh = shw * 0.45, so = F.day * 2;
+  if (!window.GQ || GQ.shadow !== false) for (let y = -Math.ceil(shh); y <= Math.ceil(shh); y++) for (let x = -Math.ceil(shw) - 2; x <= Math.ceil(shw) + 2; x++) {   // GRAFIK: Figuren-Schatten
+    const q = ((x - so) / shw) ** 2 + (y / shh) ** 2; if (q > 1) continue;
+    const vx = Math.round(sxW - cx) + x, vy = Math.round(syW - cy) + y; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue;
+    const o = vy * VW + vx, k = 1 - (ghost ? 0.22 : 0.42) * (1 - q * 0.6); fR[o] *= k; fG[o] *= k; fB[o] *= k;
+  }
+  let Ls = F.lamp > 0.12 && !(window.GQ && GQ.charLights === false) ? lightsNear(X, Y, 12) : NOL; /* GRAFIK */ if (Ls.length) { let any = false; for (let k = 0; k < Ls.length; k++) { const L = Ls[k]; if (Math.hypot(L.X - X, L.Y - Y) < L.r) { any = true; break; } } if (!any) Ls = NOL; }   // keine Lampe reicht bis zur Figur → Zwischenspeicher nutzen
+  const lamp = F.lamp, amb = F.amb, sun = F.sun, ek = F.emiK;
+  const alb = sp.alb, nrm = sp.nrm, emi = sp.emi, al = sp.a, spec = sp.spec, w = sp.w, h = sp.h;
+  // Ohne Lampen in der Nähe: fertig beleuchtete Farben je Bild zwischenspeichern (neu nur, wenn sich Licht/Schatten merklich ändern)
+  let lit = null; const nL = Ls.length;
+  // Lampen: Abstand und Richtung einmal je Figur (statt je Bildpunkt) – die Figur ist viel kleiner als der Lichtkreis
+  if (nL) { if (LTMP.length < nL * 7) LTMP = new Float32Array(nL * 7 + 28); for (let k = 0; k < nL; k++) { const L = Ls[k], dx = L.X - X, dy = L.Y - Y, dz = L.Z - 8, dist = Math.hypot(dx, dy, dz) || 1, att = dist > L.r ? 0 : (1 - dist / L.r) ** 2 * lamp, k7 = k * 7; LTMP[k7] = dx / dist; LTMP[k7 + 1] = dy / dist; LTMP[k7 + 2] = dz / dist; LTMP[k7 + 3] = att; LTMP[k7 + 4] = L.c[0] * att; LTMP[k7 + 5] = L.c[1] * att; LTMP[k7 + 6] = L.c[2] * att; } }
+  {
+    const sq = Math.round(sunVis * 6), aq = Math.round(ao * 6), lk = F.ver * 64 + sq * 8 + aq;
+    lit = sp._lit; if (!lit) lit = sp._lit = { k: -1, c: new Float32Array(w * h * 3) };
+    if (lit.k !== lk) {
+      lit.k = lk; const c = lit.c, sv = sq / 6, a0 = aq / 6;
+      for (let j = 0, n = w * h; j < n; j++) {
+        if (al[j] <= 0.02) continue; const j3 = j * 3, nx = nrm[j3], ny = nrm[j3 + 1], nz = nrm[j3 + 2], wx = (nx + ny) * SQ, wy = (ny - nx) * SQ;
+        const nl = wx * SUN[0] + wy * SUN[1] + nz * SUN[2], sd = Math.max(0, (nl + 0.3) / 1.3) * sv, sk = (0.62 + 0.38 * Math.max(0, nz)) * a0;
+        const hl = spec[j] * Math.pow(Math.max(0, nl), 12) * sv * F.sunI * 0.6;
+        c[j3] = alb[j3] * (amb[0] * sk + sun[0] * sd) + emi[j3] * ek + hl; c[j3 + 1] = alb[j3 + 1] * (amb[1] * sk + sun[1] * sd) + emi[j3 + 1] * ek + hl; c[j3 + 2] = alb[j3 + 2] * (amb[2] * sk + sun[2] * sd) + emi[j3 + 2] * ek + hl;
+      }
+    }
+  }
+  for (let py = 0; py < h; py++) {
+    const vy = fy + py; if (vy < 0 || vy >= VH) continue; const z = sp.ay - py, Dc = feetD + z, wrow = (vy + cy) * W + cx;
+    for (let px = 0; px < w; px++) {
+      const j = py * w + px; const a = al[j] * ealpha; if (a <= 0.02) continue; const vx = fx + px; if (vx < 0 || vx >= VW) continue;
+      const wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > Dc + 3) continue;
+      const j3 = j * 3, o = vy * VW + vx; let r, g, b;
+      r = lit.c[j3]; g = lit.c[j3 + 1]; b = lit.c[j3 + 2];
+      if (nL) {
+        const nx = nrm[j3], ny = nrm[j3 + 1], nz = nrm[j3 + 2], wx = (nx + ny) * SQ, wy = (ny - nx) * SQ; let lr = 0, lg = 0, lb = 0, hs = 0;
+        for (let k = 0; k < nL; k++) { const k7 = k * 7, at = LTMP[k7 + 3]; if (at <= 0) continue; const d0 = wx * LTMP[k7] + wy * LTMP[k7 + 1] + nz * LTMP[k7 + 2], n2 = (d0 > 0 ? d0 : 0) * 0.75 + 0.25; lr += LTMP[k7 + 4] * n2; lg += LTMP[k7 + 5] * n2; lb += LTMP[k7 + 6] * n2; hs += at * n2 * n2; }
+        const hl = spec[j] * hs * 0.5; r += alb[j3] * lr + hl; g += alb[j3 + 1] * lg + hl; b += alb[j3 + 2] * lb + hl;
+      }
+      fR[o] = fR[o] * (1 - a) + r * a; fG[o] = fG[o] * (1 - a) + g * a; fB[o] = fB[o] * (1 - a) + b * a;
+    }
+  }
+}
+// Vorschau-Bild eines Modells (ohne Schatten) beleuchtet ins Bild legen
+function drawSpriteLit(sp, bx, by, alpha, cx, cy, occD) {
+  const amb = F.amb, sun = F.sun, lamp = F.lamp;
+  for (let y = 0; y < sp.h; y++) { const vy = by + y - cy; if (vy < 0 || vy >= VH) continue; for (let x = 0; x < sp.w; x++) {
+    const k = y * sp.w + x; if (sp.dep[k] < -1e8) continue; const vx = bx + x - cx; if (vx < 0 || vx >= VW) continue;
+    if (occD !== undefined) { const wi = (vy + cy) * W + vx + cx; if (KIND[wi] === 2 && DEP[wi] > occD + 3) continue; }   // fahrende Dinge verschwinden hinter Häusern
+    const k3 = k * 3, nx = sp.nrm[k3], ny = sp.nrm[k3 + 1], nz = sp.nrm[k3 + 2], nl = Math.max(0, nx * SUN[0] + ny * SUN[1] + nz * SUN[2]), sk = 0.55 + 0.45 * nz;
+    const l0 = amb[0] * sk + sun[0] * nl + lamp * 0.25, l1 = amb[1] * sk + sun[1] * nl + lamp * 0.2, l2 = amb[2] * sk + sun[2] * nl + lamp * 0.15;
+    const o = vy * VW + vx, r = sp.alb[k3] * l0 + sp.emi[k3] * F.emiK, g = sp.alb[k3 + 1] * l1 + sp.emi[k3 + 1] * F.emiK, b = sp.alb[k3 + 2] * l2 + sp.emi[k3 + 2] * F.emiK;
+    fR[o] = fR[o] * (1 - alpha) + r * alpha; fG[o] = fG[o] * (1 - alpha) + g * alpha; fB[o] = fB[o] * (1 - alpha) + b * alpha; NOF[o] = 1;
+  } }
+}
+// Autos/Lieferwagen: fertig beleuchtete Farben je Modell zwischenspeichern (neu nur, wenn sich das Tageslicht merklich ändert) – pro Bild wird dann nur noch kopiert
+const litC = new WeakMap();
+function drawSpriteFast(sp, bx, by, cx, cy, occD) {
+  const key = ((F.amb[0] * 48) | 0) + ',' + ((F.amb[1] * 48) | 0) + ',' + ((F.amb[2] * 48) | 0) + ',' + ((F.sun[0] * 48) | 0) + ',' + ((F.sun[2] * 48) | 0) + ',' + ((F.lamp * 24) | 0) + ',' + ((F.emiK * 12) | 0); let c = litC.get(sp);
+  if (!c || c.key !== key) { const n = sp.w * sp.h, buf = c ? c.buf : new Float32Array(n * 3), amb = F.amb, sun = F.sun, lamp = F.lamp; for (let k = 0; k < n; k++) { if (sp.dep[k] < -1e8) continue; const k3 = k * 3, nl = Math.max(0, sp.nrm[k3] * SUN[0] + sp.nrm[k3 + 1] * SUN[1] + sp.nrm[k3 + 2] * SUN[2]), sk = 0.55 + 0.45 * sp.nrm[k3 + 2]; buf[k3] = sp.alb[k3] * (amb[0] * sk + sun[0] * nl + lamp * 0.25) + sp.emi[k3] * F.emiK; buf[k3 + 1] = sp.alb[k3 + 1] * (amb[1] * sk + sun[1] * nl + lamp * 0.2) + sp.emi[k3 + 1] * F.emiK; buf[k3 + 2] = sp.alb[k3 + 2] * (amb[2] * sk + sun[2] * nl + lamp * 0.15) + sp.emi[k3 + 2] * F.emiK; } litC.set(sp, c = { key, buf }); }
+  const buf = c.buf, y0 = Math.max(0, cy - by), y1 = Math.min(sp.h, VH + cy - by), x0 = Math.max(0, cx - bx), x1 = Math.min(sp.w, VW + cx - bx); if (NAHQ && y1 > y0 && x1 > x0) NAHQ.push(null, sp, bx - cx, by - cy, occD, 0);   // NAH
+  for (let y = y0; y < y1; y++) { const vy = by + y - cy, row = y * sp.w, wrow = (vy + cy) * W + bx; for (let x = x0; x < x1; x++) { const k = row + x; if (sp.dep[k] < -1e8) continue; const wi = wrow + x; if (KIND[wi] === 2 && DEP[wi] > occD + 3) continue; const o = vy * VW + bx + x - cx, k3 = k * 3; fR[o] = buf[k3]; fG[o] = buf[k3 + 1]; fB[o] = buf[k3 + 2]; NOF[o] = 1; } }
+}
+// Raute einer Kachel einfärben (Bau-Vorschau)
+function tintTile(tx, ty, col, k, cx, cy, outline) {
+  const [sx, sy] = toScreen(tx * 16, ty * 16); const X0 = Math.round(sx - cx), Y0 = Math.round(sy - cy);
+  for (let y = 0; y <= 16; y++) for (let x = -16; x <= 16; x++) {
+    const q = Math.abs(x) / 16 + Math.abs(y - 8) / 8; if (q > 1.02) continue; const vx = X0 + x, vy = Y0 + y; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue;
+    if (outline >= 2 && KIND[(vy + cy) * W + cx + vx] === 2) continue;   // nur den Boden färben, Häuser und Bäume bleiben frei
+    const o = vy * VW + vx, edge = q > 0.86, kk = outline === 2 ? k : edge ? Math.min(1, k * 2.2) : k; if ((outline === true || outline === 3) && !edge) continue;
+    fR[o] = fR[o] * (1 - kk) + col[0] * kk; fG[o] = fG[o] * (1 - kk) + col[1] * kk; fB[o] = fB[o] * (1 - kk) + col[2] * kk; NOF[o] = 1;
+  }
+}
+
+// ---------- Effekt-Partikel (nur Darstellung) ----------
+let vparts = [], drops = [];
+function emitters(dt) {
+  if (dt <= 0) return;
+  const S = SIM.S, dark = F ? F.dark : 0;
+  for (const s of inst) {
+    const sp = s.spr; if (!sp.smoke.length && !sp.steam.length && !sp.fogE.length) continue;
+    const busy = s.isB && s.ref.inside && s.ref.inside.length;
+    for (const [X, Y, Z] of sp.smoke) if (Math.random() < dt * (busy ? 5 : 2.2)) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: 1.5, vy: -1, vz: 7, t: 0, life: 5 + Math.random() * 2, r: 2 });
+    for (const [X, Y, Z] of sp.steam) if (Math.random() < dt * (busy ? 3 : 1.2)) vparts.push({ k: 'smoke', x: s.tx * 16 + X + (Math.random() - 0.5) * 8, y: s.ty * 16 + Y + (Math.random() - 0.5) * 8, z: Z, vx: 0.5, vy: 0, vz: 5, t: 0, life: 3, r: 3, steam: 1 });
+    for (const [X, Y, Z] of sp.fogE) if (Math.random() < dt * 2) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, vz: 2, t: 0, life: 6, r: 6, fog: 1 });
+  }
+  let nf = 0; for (const p of vparts) if (p.k === 'fly') nf++;
+  if (dark > 0.4 && Math.random() < dt * 4 && nf < 26) {
+    const [gx, gy] = screenToGround(cam.x + Math.random() * VW, cam.y + Math.random() * VH);
+    const tx = Math.floor(gx / 16), ty = Math.floor(gy / 16);
+    if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) vparts.push({ k: 'fly', x: gx, y: gy, z: 3 + Math.random() * 10, vx: 0, vy: 0, vz: 0, t: 0, life: 6 + Math.random() * 4, ph: Math.random() * 6 });
+  }
+  for (const p of vparts) {
+    p.t += dt;
+    if (p.k === 'smoke') { const w = 3 + Math.sin(SIM.clockT * 0.05) * 2; p.vx += (w - p.vx) * dt * 0.4; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz *= 1 - dt * 0.15; }
+    else { p.vx += (Math.random() - 0.5) * 30 * dt; p.vy += (Math.random() - 0.5) * 30 * dt; p.vz += (Math.random() - 0.5) * 20 * dt; p.vx *= 0.97; p.vy *= 0.97; p.vz *= 0.95; p.x += p.vx * dt; p.y += p.vy * dt; p.z = clamp(p.z + p.vz * dt, 2, 18); }
+  }
+  vparts = vparts.filter(p => p.t < p.life);
+  if (vparts.length > 400) vparts.splice(0, vparts.length - 400);
+}
+
+// ---------- Bild ----------
+const TM = new Float32Array(8192); for (let i = 0; i < 8192; i++) TM[i] = 0; // Tonwert (x in 0..8) -> 0..255
+for (let i = 0; i < 8192; i++) { const x = i / 1024; TM[i] = Math.min(254.2, 255 * Math.pow(1 - Math.exp(-x), 1 / 2.2)) + 0.8; }
+const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v / 16 - 0.5) * 1.6);
+const hexLin = {}; const HX = h => hexLin[h] || (hexLin[h] = lin(h));
+const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+const MOON = lin('#7d93c8'), NOON = lin('#fff3e0'), WARMS = lin('#ffbe86'), AMBD = lin('#98a6b6'), AMBN = lin('#3a4c78'), FOGD = lin('#b8c4ce'), FOGN = lin('#2a3650'), LOCKD = lin('#9aa8b6'), LOCKN = lin('#1c2438'), BG = lin('#101814'), RAINC = lin('#7d8a96');
+let ghost = null, tool = null, sel = null, paintHover = null, snapT = 0, lastT = 0, paused = false, uiHold = false, uiT = 0, fps = 0, fpsA = 0, fpsN = 0;
+let lightSig = -1, lightVer = 0;
+function frameLight() {
+  const S = SIM.S, dl = SIM.dayLight(), dark = dl.dark, day = 1 - dark, warm = Math.max(dl.dusk, dl.dawn), rain = S.rainT > 0 ? 1 : 0, wet = S.wet || 0;
+  const rk = 1 - wet * 0.6;
+  const sunI = (0.34 + day * 1.75) * rk;
+  const sun = mix3(MOON, mix3(NOON, WARMS, warm * 0.85), Math.min(1, day * 1.3)).map(v => v * sunI);
+  const amb = mix3(mix3(AMBN, AMBD, day), RAINC, wet * 0.45 * day).map(v => v * (0.85 + day * 0.1) * (1 - wet * 0.1));
+  const lamp = 0.07 + dark * 1.05 + wet * 0.12 * (1 - dark), emiK = 0.32 + dark * 0.9;
+  const lsig = Math.round(sunI * 40) + Math.round(dark * 40) * 100 + Math.round(warm * 20) * 10000 + Math.round(wet * 10) * 1000000; if (lsig !== lightSig) { lightSig = lsig; lightVer++; }
+  return { dark, day, warm, rain, wet, sun, amb, lamp, emiK, sunI, exp: 1.2 + dark * 0.55 + wet * 0.15, ver: lightVer };
+}
+// ---------- Übersicht: ganze Stadt aus einem Zwischenbild (nur bei Änderungen neu, in Scheiben), Leute als Punkte, Wolkenrand ----------
+const OV = { cv: null, f: 0, y: 0, sig: '', ready: false, t: 0 }, OV1 = { cv: null, f: 1, y: 0, sig: '', ready: false, t: 0, fine: 1 };   // MITTEL: zweites Zwischenbild in voller Auflösung – mittlere Zoomstufe bleibt scharf
+function ovWork(budget, O = OV) {
+  if (!O.cv) { O.f = O.fine ? (N > 4.5e6 ? 2 : 1) : N > 2.2e6 ? 3 : 2; O.ow = Math.ceil(W / O.f); O.oh = Math.ceil(H / O.f); O.cv = A.cv(O.ow, O.oh); O.x = O.cv.getContext('2d'); O.img = O.x.createImageData(O.ow, O.oh); O.d = new Uint32Array(O.img.data.buffer); }
+  const sig = F.ver + '|' + bakeVer + '|' + dlKey + '|' + (LIFT ? Math.floor(performance.now() / 250) : '') + '|' + (SIM.S.ring || 0);
+  if (O.fine) {   // MITTEL: das scharfe Zwischenbild nur für den sichtbaren Ausschnitt (+30 % Rand) backen – sonst kostet es am Handy zu viel
+    if (!O.busy) { const vw = innerWidth / SCALE, vh = innerHeight / SCALE, f = O.f, R = [Math.max(0, Math.floor((cam.x - vw * 0.3) / f)), Math.max(0, Math.floor((cam.y - vh * 0.3) / f)), Math.min(O.ow, Math.ceil((cam.x + vw * 1.3) / f)), Math.min(O.oh, Math.ceil((cam.y + vh * 1.3) / f))];
+      if (O.ready && O.sig === sig && performance.now() - O.t < 5000 && ovCovers(O)) return; O.sig = sig; O.R = R; O.y = R[1]; O.busy = 1; } }
+  else if (O.y === 0) { if (O.ready && O.sig === sig && performance.now() - O.t < 5000) return; O.sig = sig; }
+  const t0 = performance.now(), f = O.f, ow = O.ow, oh = O.oh, D = O.d, amb = F.amb, sun = F.sun, ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = F.lamp / LSC, ie = F.emiK / ESC, ex = F.exp;
+  const lc = mix3(LOCKN, LOCKD, F.day), lr0 = lc[0] * 0.9, lg0 = lc[1] * 0.9, lb0 = lc[2] * 0.9;
+  const xs = O.fine ? O.R[0] : 0, xe = O.fine ? O.R[2] : ow, ye = O.fine ? O.R[3] : oh;
+  while (O.y < ye && (performance.now() - t0 < budget)) {
+    const y = O.y++, py = Math.min(H - 1, y * f), rowL = Math.floor(py / 4) * FW4;
+    for (let x = xs; x < xe; x++) {
+      const px = Math.min(W - 1, x * f), i = py * W + px, k = KIND[i], o = y * ow + x; if (!k) { D[o] = 0; continue; }
+      const j = i * 3, sky = SKY[i] * (1 / 255), sd = SUNB[i];
+      let r = ALIN[ALB[j]] * (ar * sky + sr * sd + LD[j] * il) + LS[j] * il, g = ALIN[ALB[j + 1]] * (ag * sky + sg * sd + LD[j + 1] * il) + LS[j + 1] * il, b = ALIN[ALB[j + 2]] * (ab * sky + sb * sd + LD[j + 2] * il) + LS[j + 2] * il;
+      const e0 = EMI[j]; if (e0 | EMI[j + 1] | EMI[j + 2]) { r += e0 * ie; g += EMI[j + 1] * ie; b += EMI[j + 2] * ie; }
+      let lk = LKM[rowL + Math.floor(px / 4)]; if (lk > 0.01) { if (lk < 0.99) { const X = py - OY + (px - OX) / 2, Y = py - OY - (px - OX) / 2; lk = clamp(lk + (vnoise(X * 0.035, Y * 0.04, 43) - 0.5) * 2.4 * lk * (1 - lk), 0, 1); }   /* NEBELRAND: wolkiger Rand */ const q = Math.min(1, lk) * 0.7;   /* Übersicht: Land unter dem Nebel bleibt erahnbar – Grenze zu den Wolken sichtbar */ r += (lr0 - r) * q; g += (lg0 - g) * q; b += (lb0 - b) * q; }
+      let ri = (r * ex * 1024) | 0, gi = (g * ex * 1024) | 0, bi = (b * ex * 1024) | 0; if (ri > 8191) ri = 8191; if (gi > 8191) gi = 8191; if (bi > 8191) bi = 8191; if (ri < 0) ri = 0; if (gi < 0) gi = 0; if (bi < 0) bi = 0;
+      D[o] = 0xff000000 | ((TM[bi] | 0) << 16) | ((TM[gi] | 0) << 8) | (TM[ri] | 0);
+    }
+  }
+  if (O.y >= ye) { if (O.fine) { const R = O.R; if (O.dsig !== O.sig) { O.x.clearRect(0, 0, O.ow, O.oh); O.dsig = O.sig; }   /* NEBELRAND: veraltete Bereiche (anderer Nebel-/Lichtstand) nie neben neuen zeigen */ O.x.putImageData(O.img, 0, 0, R[0], R[1], R[2] - R[0], R[3] - R[1]); O.done = R; O.busy = 0; } else O.x.putImageData(O.img, 0, 0); O.y = 0; O.ready = true; O.t = performance.now(); O.n = (O.n || 0) + 1; }
+}
+function ovCovers(O) { const R = O.done; if (!R) return false; const f = O.f; return cam.x / f >= R[0] && cam.y / f >= R[1] && (cam.x + innerWidth / SCALE) / f <= R[2] && (cam.y + innerHeight / SCALE) / f <= R[3]; }   // MITTEL
+let CLD = null;
+function cloudTex() {   // weiche, kachelbare Wolken (einmal erzeugt)
+  if (CLD) return CLD; const n = 128, c = A.cv(n, n), x = c.getContext('2d'); let s = 7; const R = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (let k = 0; k < 46; k++) { const cx = R() * n, cy = R() * n, rr = 10 + R() * 26; for (const ox of [-n, 0, n]) for (const oy of [-n, 0, n]) { const g = x.createRadialGradient(cx + ox, cy + oy, 0, cx + ox, cy + oy, rr); g.addColorStop(0, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(cx + ox - rr, cy + oy - rr, rr * 2, rr * 2); } }
+  return CLD = c;
+}
+let CLV = null;
+function drawClouds(sw, sh, tk) {   // Wolken außerhalb der Karte, weicher Übergang am Rand; leicht bewegt
+  const q = 4, w = Math.ceil(sw / q), h = Math.ceil(sh / q); if (!CLV || CLV.width !== w || CLV.height !== h) { CLV = A.cv(w, h); }
+  const x = CLV.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h);
+  const day = F ? F.day : 1, base = day > 0.5 ? 'rgba(226,232,238,' : 'rgba(70,82,104,';
+  x.fillStyle = base + '0.55)'; x.fillRect(0, 0, w, h);
+  const pat = x.createPattern(cloudTex(), 'repeat'); x.save(); x.translate((tk * 3) % 128, (tk * 1.3) % 128); x.fillStyle = pat; x.globalAlpha = day > 0.5 ? 0.9 : 0.45; x.fillRect(-128, -128, w + 256, h + 256); x.restore();
+  // Karte freischneiden (Raute), Rand weich in 5 Stufen
+  const P = [[0, 0], [MW * 16, 0], [MW * 16, MH * 16], [0, MH * 16]].map(([a, b]) => { const [sx, sy] = toScreen(a, b, 0); return [(sx - cam.x) * SCALE / q, (sy - cam.y) * SCALE / q]; }), cxm = (P[0][0] + P[2][0]) / 2, cym = (P[0][1] + P[2][1]) / 2;
+  x.globalCompositeOperation = 'destination-out';
+  for (let k = 0; k < 5; k++) { const sc = 1.02 - k * 0.035; x.globalAlpha = k === 4 ? 1 : 0.3; x.beginPath(); P.forEach(([a, b], i) => { const X = cxm + (a - cxm) * sc, Y = cym + (b - cym) * sc; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.closePath(); x.fill(); }
+  x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(CLV, 0, 0, w, h, 0, 0, w * q, h * q);
+}
+// Gebiets-Übersicht: Namen + Preis der noch nebligen Gebiete als scharfe Schilder (DOM, nur in der Übersicht)
+let OVL = null; const ovEl = {};
+function ovLabels(on) {
+  if (!on) { if (OVL) OVL.style.display = 'none'; return; }
+  if (!OVL) { OVL = document.createElement('div'); OVL.id = 'ov-lab'; OVL.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;z-index:5;pointer-events:none'; document.body.appendChild(OVL);
+    const st = document.createElement('style'); st.textContent = '.ovl{position:absolute;transform:translate(-50%,-50%);background:linear-gradient(#f7e8c4,#f1dcab);border:2px solid #8a5228;border-radius:6px;padding:1px 8px 2px;font:14px/1.15 Jx,Px,monospace;color:#4a2a12;text-align:center;white-space:nowrap;box-shadow:0 2px 0 rgba(40,20,5,.4)}.ovl.sp{background:linear-gradient(#ffe9b0,#f0cf80)}.ovl b{display:block;font-weight:400;color:#7a4a10}.ovl.lk b{color:#7a6a5a}'; document.head.appendChild(st); }
+  OVL.style.display = ''; const S = SIM.S, sw = innerWidth, sh = innerHeight, seen = new Set(), placed = [];
+  if (window.GEBIET) for (const a of GEBIET.list()) { if (a.owned || (a.ring && S.ring !== a.ring - 1)) continue; const bx = a.box, [sx, sy] = toScreen((bx[0] + bx[2] + 1) / 2 * 16, (bx[1] + bx[3] + 1) / 2 * 16, 0), X = (sx - cam.x) * SCALE, Y = (sy - cam.y) * SCALE; seen.add(a.id);
+    let e = ovEl[a.id]; if (!e) { e = ovEl[a.id] = document.createElement('div'); OVL.appendChild(e); }
+    const html = a.name + '<b>' + (a.locked ? '🔒' : a.cost.toLocaleString(LANG === 'en' ? 'en' : 'de') + ' G') + '</b>'; if (e._h !== html) { e._h = html; e.innerHTML = html; e.className = 'ovl' + (a.special ? ' sp' : '') + (a.locked ? ' lk' : ''); }
+    let vis = X > -60 && Y > -20 && X < sw + 60 && Y < sh + 20; const bw = 92, bh = 36; if (vis && placed.some(r => Math.abs(r[0] - X) < bw && Math.abs(r[1] - Y) < bh)) vis = false;   // keine Überlappung: dann bleibt das Schild weg (näher zoomen zeigt es)
+    if (vis) placed.push([X, Y]); e.style.display = vis ? '' : 'none'; if (vis) { e.style.left = Math.round(X) + 'px'; e.style.top = Math.round(Y) + 'px'; } }
+  for (const k in ovEl) if (!seen.has(k)) { ovEl[k].remove(); delete ovEl[k]; }
+  if (window.VIERTEL && VIERTEL.ovl) VIERTEL.ovl(OVL, placed, toScreen, cam, SCALE, SCALE < zMin * 0.5);   // VIERTEL: dezente Viertel-Namen nur in der Übersicht, überlappungsfrei
+}
+let ovKey = '', ovT = 0;
+function renderOverview(real) {
+  { const mid = SCALE >= zMin * 0.5, coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), dd = Math.min(1, Math.sqrt((mid ? (coarse ? 420000 : 1000000) : (coarse ? 110000 : 420000)) / (innerWidth * innerHeight))), cw = Math.round(innerWidth * dd);   // MITTEL: volle Auflösung nur in der mittleren Stufe, ganz weit heraus wie bisher klein
+    if (cvs.width !== cw) { cvs.width = cw; cvs.height = Math.round(innerHeight * dd); ovKey = ''; } }
+  F = frameLight(); const S = SIM.S, sw = innerWidth, sh = innerHeight, d = cvs.width / sw, tk = SIM.clockT;
+  const mid = SCALE >= zMin * 0.5, Q = mid ? OV1 : OV;   // MITTEL: bis halbe Zoom-Grenze das scharfe Zwischenbild, erst danach das grobe
+  const wasReady = Q.ready, n0 = Q.n; ovWork(Q.ready ? 4 : 40, Q); const under = mid && !(Q.ready && ovCovers(Q)); if (under || !Q.ready) ovWork(OV.ready ? 2 : 20, OV); const Src = Q.ready ? Q : OV;   // MITTEL: Lücken im scharfen Bild deckt das grobe ab
+  // nur neu zeichnen, wenn sich etwas geändert hat (Kamera/Zoom, neues Zwischenbild) oder alle 1/12 s (Punkte, Wolken)
+  const k = cam.x.toFixed(1) + ',' + cam.y.toFixed(1) + ',' + SCALE.toFixed(4) + ',' + cvs.width; ovT += real;
+  if (k === ovKey && ovT < 1 / 12 && wasReady && n0 === Q.n) return; const camMoved = k !== ovKey; ovKey = k; ovT = 0;
+  ctx.setTransform(d, 0, 0, d, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = F.day > 0.5 ? '#9fb1bb' : '#1c2533'; ctx.fillRect(0, 0, sw, sh);
+  if (under && Src !== OV && OV.ready) { ctx.imageSmoothingEnabled = SCALE * OV.f < 1.6; ctx.drawImage(OV.cv, 0, 0, OV.ow, OV.oh, -cam.x * SCALE, -cam.y * SCALE, OV.ow * OV.f * SCALE, OV.oh * OV.f * SCALE); }
+  if (Src.ready) { ctx.imageSmoothingEnabled = Src.fine ? SCALE < 1 : SCALE * Src.f < 1.6; ctx.drawImage(Src.cv, 0, 0, Src.ow, Src.oh, -cam.x * SCALE, -cam.y * SCALE, Src.ow * Src.f * SCALE, Src.oh * Src.f * SCALE); }
+  // Leute und Autos als kleine Punkte
+  const ds = Math.max(1.5, SCALE * 3); ctx.fillStyle = F.day > 0.5 ? '#3a2a1a' : '#ffe7a0';
+  for (const p of S.people) { if (p.st === 'in' || p.st === 'away') continue; const [sx, sy] = toScreen(p.x, p.y - 3, 0); ctx.fillRect((sx - cam.x) * SCALE - ds / 2, (sy - cam.y) * SCALE - ds, ds, ds); }
+  ctx.fillStyle = '#c8302a'; for (const c of SIM.cars || []) { const [sx, sy] = toScreen(c.x, c.y, 0); ctx.fillRect((sx - cam.x) * SCALE - ds / 2, (sy - cam.y) * SCALE - ds / 2, ds, ds * 0.7); }
+  if (mid && window.VIERTEL && VIERTEL.drawOv) VIERTEL.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);   // VIERTEL: Holzschilder auch in der mittleren Stufe
+  drawClouds(sw, sh, tk);
+  if (camMoved || !OVL || OVL.style.display === 'none') ovLabels(true);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
+}
+function finalPass(cx, cy, F) {
+  // 7) Zusammenführen: Nebel, Vignette, Tonwert, Dithering, Glanz-Schein
+  const ex = F.exp, night = F.dark, offx = cx & 3, offy = cy & 3;
+  const bd = bloomImg.data; bd.fill(0); const bth = 2.4 + F.day * 3.5;
+  const vk = 0.5 + night * 0.5, bnight = 1 + night * 0.05;
+  if (!VXT || VXT.length !== VW) { VXT = new Float32Array(VW); FROW = new Float32Array(fw * 4); }
+  for (let x = 0; x < VW; x++) { const vx = x / VW - 0.5; VXT[x] = vx * vx; }
+  for (let y = 0; y < VH; y++) {
+    const fy = (y + offy) / 4, y0 = fy | 0, ty = fy - y0, vy = y / VH - 0.5, vy2 = vy * vy;
+    // Nebelzeile zwischen zwei Gitterzeilen vorinterpolieren
+    const r0 = y0 * fw * 4, r1 = r0 + fw * 4;
+    for (let k = 0; k < fw * 4; k++) FROW[k] = fogD[r0 + k] + (fogD[r1 + k] - fogD[r0 + k]) * ty;
+    const dy4 = (y & 3) << 2, brow = (y & 3) === 0;
+    // Nebel je Zeile in Schritten fortschreiben (linear zwischen zwei Gitterspalten) statt je Bildpunkt neu zu interpolieren – gleiches Ergebnis, weniger Rechnen
+    let fd = 0, fcr = 0, fcg = 0, fcb = 0, dd = 0, dcr = 0, dcg = 0, dcb = 0; const vbase = (1 - vy2 * vk) * ex, vkx = vk * ex;
+    { const xo = offx, j0 = (xo >> 2) << 2, j1 = j0 + 4, tx = (xo & 3) * 0.25; dd = (FROW[j1] - FROW[j0]) * 0.25; dcr = (FROW[j1 + 1] - FROW[j0 + 1]) * 0.25; dcg = (FROW[j1 + 2] - FROW[j0 + 2]) * 0.25; dcb = (FROW[j1 + 3] - FROW[j0 + 3]) * 0.25; fd = FROW[j0] + (FROW[j1] - FROW[j0]) * tx; fcr = FROW[j0 + 1] + (FROW[j1 + 1] - FROW[j0 + 1]) * tx; fcg = FROW[j0 + 2] + (FROW[j1 + 2] - FROW[j0 + 2]) * tx; fcb = FROW[j0 + 3] + (FROW[j1 + 3] - FROW[j0 + 3]) * tx; }
+    for (let x = 0, o = y * VW; x < VW; x++, o++) {
+      if (x && !((x + offx) & 3)) { const j0 = ((x + offx) >> 2) << 2, j1 = j0 + 4; fd = FROW[j0]; fcr = FROW[j0 + 1]; fcg = FROW[j0 + 2]; fcb = FROW[j0 + 3]; dd = (FROW[j1] - fd) * 0.25; dcr = (FROW[j1 + 1] - fcr) * 0.25; dcg = (FROW[j1 + 2] - fcg) * 0.25; dcb = (FROW[j1 + 3] - fcb) * 0.25; }
+      let r = fR[o], g = fG[o], b = fB[o];
+      if (fd > 0.003 && !NOF[o]) { r += (fcr - r) * fd; g += (fcg - g) * fd; b += (fcb - b) * fd; }
+      fd += dd; fcr += dcr; fcg += dcg; fcb += dcb;
+      const vig = vbase - VXT[x] * vkx;
+      r *= vig; g *= vig; b *= vig * bnight;
+      if (brow && !(x & 3)) { const l = r + g + b; if (l > bth) { const k = Math.min(1, (l - bth) * 0.35), bi = ((y >> 2) * fw + (x >> 2)) * 4; bd[bi] = Math.min(255, r * 90 * k); bd[bi + 1] = Math.min(255, g * 90 * k); bd[bi + 2] = Math.min(255, b * 90 * k); bd[bi + 3] = 255; } }
+      const dth = BAY[dy4 | (x & 3)];
+      let ri = (r * 1024) | 0, gi = (g * 1024) | 0, bi2 = (b * 1024) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi2 > 8191) bi2 = 8191; else if (bi2 < 0) bi2 = 0;
+      buf32[o] = 0xff000000 | (((TM[bi2] + dth) | 0) << 16) | (((TM[gi] + dth) | 0) << 8) | ((TM[ri] + dth) | 0);
+    }
+  }
+}
+function render(dt) {
+  F = frameLight();
+  const S = SIM.S, cx = Math.round(cam.x), cy = Math.round(cam.y), Tm = SIM.clockT;
+  const amb = F.amb, sun = F.sun, lamp = F.lamp, emiK = F.emiK, wetAmt = 0.25 + 0.75 * F.wet;
+  const ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = lamp / LSC, ie = emiK / ESC;
+  const skyR = ar * 0.32 + sun[0] * 0.035, skyG = ag * 0.36 + sun[1] * 0.035, skyB = ab * 0.48 + sun[2] * 0.04;
+  if (F.rain) for (let q = 0; q < 63; q++) RIP[q] = 0.8 + 0.2 * Math.sin(Math.hypot(q % 9 - 4, ((q / 9) | 0) - 3) * 2.2 - Tm * 9);
+  NOF.fill(0); let _t = performance.now(); const PR = (k) => { const n = performance.now(); PROF[k] = (PROF[k] || 0) * 0.95 + (n - _t) * 0.05; _t = n; };
+  // 1) statische Welt – fertig beleuchtet zwischengespeichert, solange Kamera, Licht (fein gestuft) und gebackene Welt gleich bleiben; nur Wasser wird je Bild neu berechnet
+  const wsig = Math.round(F.sunI * 160) + ',' + Math.round(F.dark * 160) + ',' + Math.round(F.warm * 80) + ',' + Math.round(F.wet * 100) + (F.rain ? 'r' : '');
+  if (!WS.r) { WS.r = new Float32Array(N); WS.g = new Float32Array(N); WS.b = new Float32Array(N); WS.v = new Uint16Array(N); WS.a = new Uint8Array(N); }
+  if (WS.sig !== wsig) { WS.sig = wsig; if (++WS.ver > 65000) { WS.v.fill(0); WS.ver = 1; } }
+  const ver = WS.ver, WR = WS.r, WG = WS.g, WB = WS.b, WVv = WS.v, WA = WS.a, rn = F.rain;
+  for (let y = 0; y < VH; y++) {
+    const row = (y + cy) * W + cx; let o = y * VW;
+    for (let x = 0; x < VW; x++, o++) {
+      const i = row + x, k = KIND[i];
+      if (!k) { fR[o] = BG[0]; fG[o] = BG[1]; fB[o] = BG[2]; continue; }
+      let r, g, b;
+      if (WVv[i] === ver) { r = WR[i]; g = WG[i]; b = WB[i]; if (!WA[i]) { fR[o] = r; fG[o] = g; fB[o] = b; continue; } }
+      else {
+        const j = i * 3, sky = SKY[i] * (1 / 255), sd = SUNB[i];
+        const lr = ar * sky + sr * sd + LD[j] * il, lg = ag * sky + sg * sd + LD[j + 1] * il, lb = ab * sky + sb * sd + LD[j + 2] * il;
+        r = ALIN[ALB[j]] * lr + LS[j] * il; g = ALIN[ALB[j + 1]] * lg + LS[j + 1] * il; b = ALIN[ALB[j + 2]] * lb + LS[j + 2] * il;
+        const e0 = EMI[j]; if (e0 | EMI[j + 1] | EMI[j + 2]) { r += e0 * ie; g += EMI[j + 1] * ie; b += EMI[j + 2] * ie; }
+        WVv[i] = ver; WA[i] = 0;
+        const w = WETB[i]; let wk = w * (1 / 255); if (k === 1) wk *= wetAmt;
+        if (w && wk > 0.15) {
+          if (k === 3 || rn) { WA[i] = 1; WR[i] = r; WG[i] = g; WB[i] = b; }   // Wasser bewegt sich: Wert vor der Welle merken
+          else { r += skyR * wk; g += skyG * wk; b += skyB * wk; WR[i] = r; WG[i] = g; WB[i] = b; fR[o] = r; fG[o] = g; fB[o] = b; continue; }
+        } else { WR[i] = r; WG[i] = g; WB[i] = b; fR[o] = r; fG[o] = g; fB[o] = b; continue; }
+      }
+      // bewegtes Wasser / Regen-Pfützen: je Bild neu
+      let wk = WETB[i] * (1 / 255); if (k === 1) wk *= wetAmt;
+      let rip = 1;
+      if (k === 3) rip = 0.82 + 0.18 * Math.sin((x + cx) * 0.55 + (y + cy) * 1.3 + Tm * 2.2) * Math.sin((x + cx) * 0.21 - Tm * 1.1 + (y + cy) * 0.15);
+      if (rn) rip *= RIP[((y + cy) % 7) * 9 + (x + cx) % 9];
+      const sk2 = k === 3 ? wk * (0.42 + 0.25 * (rip - 0.82)) : wk;
+      fR[o] = r * rip + skyR * sk2; fG[o] = g * rip + skyG * sk2; fB[o] = b * rip + skyB * sk2;
+    }
+  }
+  PR('world');
+  // 2) Figuren (von hinten nach vorne)
+  const list = [];
+  { const hw = VW / 2, hh = VH / 2; for (const p of S.people) if (p.st !== 'in' && p.st !== 'away') { const Y = p.y - 3, sx = OX + p.x - Y - cx, sy = OY + (p.x + Y) / 2 - cy; if (sx < -32 || sy < -16 || sx > VW + 32 || sy > VH + 48) continue; p._sd = (sx - hw) * (sx - hw) + (sy - hh) * (sy - hh); list.push(p); }
+    { const inC = new Set(list); for (let i = 0, n = list.length; i < n; i++) { const e = list[i]; if (e.talkT > 0 && e.talkW) { const o = SIM.personById(e.talkW); if (o && !inC.has(o) && o.st !== 'in' && o.st !== 'away') { const Y = o.y - 3, sx = OX + o.x - Y - cx, sy = OY + (o.x + Y) / 2 - cy; o._sd = (sx - hw) * (sx - hw) + (sy - hh) * (sy - hh); list.push(o); inC.add(o); } } } }   // Gesprächspartner am Bildrand mitzeichnen
+    const MAXF = window.__MAXFIG || (window.GQ && GQ.maxFig) || 250; /* GRAFIK */ if (list.length > MAXF) { const fid = SIM.followId; list.sort((a, b) => (a.id === fid ? -1 : b.id === fid ? 1 : a._sd - b._sd)); list.length = MAXF; const inL = new Set(list); for (let i = 0, n = list.length; i < n; i++) { const e = list[i]; if (e.talkT > 0 && e.talkW) { const o = SIM.personById(e.talkW); if (o && !inL.has(o) && o.st !== 'in' && o.st !== 'away') { list.push(o); inL.add(o); } } } } }   // Gesprächspaare nie trennen   // nur Sichtbares; bei Grafikstufe höchstens MAXF Figuren (die nächsten zur Bildmitte)
+  for (const q of S.queue) for (const p of q.members) if (!p.hid) list.push(p);
+  if (SIM.wilma) list.push(SIM.wilma);
+  list.sort((a, b) => (a.x + a.y) - (b.x + b.y));
+  VIEW.drawn = list;   // für Prüfskripte: wer in diesem Bild gezeichnet wird
+  figBudget = Math.min(1, figBudget + 0.34);   // höchstens jedes 3. Bild ein neues Figuren-Bild erzeugen
+  for (const e of list) drawChar(e, cx, cy);
+  { const bu = SIM.bus; if (bu) { const sp = A.model('bus', (bu.dir & 1) | (bu.neg ? 4 : 0) | (SIM.dayLight && SIM.dayLight() < 0.5 ? 2 : 0)); drawSpriteFast(sp, Math.round(OX + (bu.x - 16) - (bu.y - 16) - sp.ax), Math.round(OY + (bu.x - 16 + bu.y - 16) / 2 - sp.ay), cx, cy, bu.x + bu.y - 6); } }   // Bus der Zuzügler (Tiefe = Mitte, damit das Wartehäuschen davor liegt)
+  for (const vn of SIM.vans || []) { const sp = A.model('van', (vn.dir & 1) | (vn.col << 1)); drawSpriteFast(sp, Math.round(OX + (vn.x - 8) - (vn.y - 8) - sp.ax), Math.round(OY + (vn.x - 8 + vn.y - 8) / 2 - sp.ay), cx, cy, vn.x + vn.y + 6); }   // Lieferwagen der Spedition
+  let nCar = 0; const maxCar = (window.GQ && GQ.cars) || 48;
+  for (const c of SIM.cars || []) { if (nCar >= maxCar) break; const sx = OX + (c.x - 8) - (c.y - 8) - cx, sy = OY + (c.x - 8 + c.y - 8) / 2 - cy; if (sx < -40 || sy < -40 || sx > VW + 20 || sy > VH + 20) continue; nCar++; const sp = A.model('pkw', (c.dir & 1) | c.v); drawSpriteFast(sp, Math.round(sx + cx - sp.ax), Math.round(sy + cy - sp.ay), cx, cy, c.x + c.y + 6); }   // Autos der Bewohner und Taxis
+  PR('chars');
+  // 3) Partikel, Geschosse, bewegte Lichter
+  const dyn = [];
+  for (const p of SIM.parts) {
+    if (p.kind === 'num') continue;
+    const [sx, sy] = toScreen(p.x, p.y - 3, p.z), vx = Math.round(sx - cx), vy = Math.round(sy - cy); if (vx < 1 || vy < 1 || vx >= VW - 1 || vy >= VH - 1) continue;
+    const o = vy * VW + vx, a = 1 - p.t / p.life;
+    if (p.kind === 'dust') { const c = p.col === 'w' ? [0.35, 0.45, 0.55] : [0.32, 0.24, 0.16], l = ar + sun[0] * 0.6 + lamp * 0.2; fR[o] = fR[o] * (1 - a) + c[0] * l * a; fG[o] = fG[o] * (1 - a) + c[1] * l * a; fB[o] = fB[o] * (1 - a) + c[2] * l * a; }
+    else if (p.kind === 'coin') { for (const d of [0, 1, VW, VW + 1]) { fR[o + d] = 1.6; fG[o + d] = 1.1; fB[o + d] = 0.25; } fR[o] = 3; fG[o] = 2.6; fB[o] = 1.4; }
+    else if (p.kind === 'spark') { const c = HX(p.col); fR[o] += c[0] * 2.5 * a; fG[o] += c[1] * 2.5 * a; fB[o] += c[2] * 2.5 * a; }
+  }
+  for (const s of SIM.shots) {
+    const [sx, sy] = toScreen(s.x, s.y - 3, s.z), vx = Math.round(sx - cx), vy = Math.round(sy - cy); if (vx < 2 || vy < 2 || vx >= VW - 2 || vy >= VH - 2) continue;
+    const o = vy * VW + vx;
+    if (s.kind === 'arrow') { for (const d of [-1, 0, 1]) { fR[o + d] = 0.75; fG[o + d] = 0.62; fB[o + d] = 0.4; } }
+    else { const c = s.kind === 'orb' ? [0.7, 0.45, 1.6] : [0.5, 1.2, 1.7]; for (const d of [0, 1, VW, VW + 1]) { fR[o + d] = c[0] * 1.6; fG[o + d] = c[1] * 1.6; fB[o + d] = c[2] * 1.6; } dyn.push([vx, vy + 9, 20, c, 0.9]); }
+  }
+  for (const p of vparts) if (p.k === 'fly') {
+    const [sx, sy] = toScreen(p.x, p.y, p.z), vx = Math.round(sx - cx), vy = Math.round(sy - cy); if (vx < 1 || vy < 1 || vx >= VW - 1 || vy >= VH - 1) continue;
+    const b = Math.max(0, Math.sin(p.t * 2.6 + p.ph)) * F.dark * Math.min(1, (p.life - p.t)); if (b < 0.05) continue; const o = vy * VW + vx;
+    fR[o] += 1.6 * b; fG[o] += 2.2 * b; fB[o] += 0.5 * b; for (const d of [-1, 1, -VW, VW]) { fR[o + d] += 0.35 * b; fG[o + d] += 0.5 * b; fB[o + d] += 0.1 * b; }
+  }
+  const wl = SIM.wilma; if (wl) { const [sx, sy] = toScreen(wl.x, wl.y - 3, 0); const fl = 0.75 + 0.25 * Math.sin(wl.ph * 9) * Math.sin(wl.ph * 3.1), born = wl.a < 1 && !wl.gone ? 1 + (1 - wl.a) * 1.6 : 1; dyn.push([Math.round(sx - cx), Math.round(sy - cy), 30 * born, [0.55, 0.8, 1.2], 0.55 * wl.a * fl * born]); }   // flackerndes Glühen, beim Erscheinen größer
+  if (window.FLICK) { const fk = window.FLICK, [sx, sy] = toScreen(fk.x, fk.y, 18), tt = (performance.now() - fk.t0) / 1000, on = Math.sin(tt * 7.3) * Math.sin(tt * 2.1 + 1) > -0.2 ? 1 : 0.15; dyn.push([Math.round(sx - cx), Math.round(sy - cy), 34, [1.25, 1.0, 0.55], 0.85 * on * Math.min(1, tt / 1.5)]); }   // erste Nacht: Wilmas Laterne flackert an der Haltestelle
+  for (const [lx, ly, r, c, I] of dyn) {
+    for (let y = Math.max(0, ly - r); y < Math.min(VH, ly + r); y++) for (let x = Math.max(0, lx - r); x < Math.min(VW, lx + r); x++) {
+      const qq = ((x - lx) * (x - lx) + (y - ly) * (y - ly) * 2.56) / (r * r); if (qq >= 1) continue; const d = Math.sqrt(qq); const at = (1 - d) ** 2 * I, o = y * VW + x, i = ((y + cy) * W + x + cx) * 3;
+      fR[o] += ALIN[ALB[i]] * c[0] * at * 1.6; fG[o] += ALIN[ALB[i + 1]] * c[1] * at * 1.6; fB[o] += ALIN[ALB[i + 2]] * c[2] * at * 1.6;
+    }
+  }
+  PR('parts');
+  // 4) Regen
+  if (F.rain) {
+    while (drops.length < Math.min(320, VW * VH / 300) * ((window.GQ && GQ.rainK) || 1)) drops.push({ x: Math.random() * VW, y: Math.random() * VH, z: Math.random() * 80, s: 150 + Math.random() * 60 });
+    const al = F.amb;
+    for (const d of drops) {
+      d.z -= d.s * dt; d.x += 14 * dt;
+      if (d.z <= 0) { const X = Math.round(d.x), Y = Math.round(d.y); if (X > 0 && Y > 0 && X < VW - 1 && Y < VH - 1) { const o = Y * VW + X; fR[o] += 0.22; fG[o] += 0.25; fB[o] += 0.3; for (const q of [-1, 1]) { fR[o + q] += 0.07; fG[o + q] += 0.08; fB[o + q] += 0.1; } } d.x = Math.random() * VW; d.y = Math.random() * VH; d.z = 60 + Math.random() * 30; continue; }
+      const X = Math.round(d.x), Y0 = Math.round(d.y - d.z);
+      for (let k = 0; k < 6; k++) { const Y = Y0 - k; if (X < 0 || Y < 0 || X >= VW || Y >= VH) continue; const o = Y * VW + X, a = 0.24 * (1 - k / 6); fR[o] = fR[o] * (1 - a) + (al[0] * 2.2 + 0.07 + lamp * 0.05) * a + fR[o] * 0.12; fG[o] = fG[o] * (1 - a) + (al[1] * 2.2 + 0.08 + lamp * 0.04) * a + fG[o] * 0.12; fB[o] = fB[o] * (1 - a) + (al[2] * 2.2 + 0.1) * a + fB[o] * 0.12; }
+    }
+  } else if (drops.length) drops.length = 0;
+  // 5) Bau-Vorschau
+  { const cb = ghost && SIM.PD(ghost.t).cover ? ghost : sel && sel.t && G.BDEF[sel.t] && G.BDEF[sel.t].cover && window.ui && ui.open === 'binfo' ? sel : null, cbD = cb ? SIM.DB(cb) : null;   // Abdeckungs-Ansicht: Ring der Reichweite, abgedeckte Häuser grün, andere rot
+    if (cb) { const R0 = cbD.cover;   // Reichweite wie beim Platzieren: isometrischer, abgerundeter Ring um das Grundstück (blau), dazu eigene Ausstrahlung und Grundstücksrahmen
+      rring({ x: cb.x, y: cb.y, w: cbD.w, h: cbD.h, r: R0 }, [0.25, 0.75, 2.8], 1, true, cx, cy);
+      if (!ghost) { for (const au of cbD.au || []) if (au[2]) rring({ x: cb.x, y: cb.y, w: cbD.w, h: cbD.h, r: au[2] }, au[1] > 0 ? [0.35, 2.4, 0.45] : [2.7, 0.45, 0.3], 0.95, true, cx, cy);   // Ausstrahlungen: grün = gut, rot = störend
+        for (let j = 0; j < cbD.h; j++) for (let i = 0; i < cbD.w; i++) tintTile(cb.x + i, cb.y + j, [1.9, 2.0, 2.1], 0.45, cx, cy, true); }
+      for (const hb of G.S.b) { const hd = G.BDEF[hb.t]; if (!hd.cap) continue; const inn = Math.abs(hb.x - cb.x) + Math.abs(hb.y - cb.y) <= R0; for (let j = 0; j < hd.h; j++) for (let i = 0; i < hd.w; i++) tintTile(hb.x + i, hb.y + j, inn ? [0.4, 1.3, 0.5] : [1.4, 0.4, 0.3], 0.35, cx, cy); } } }
+  { // Story „Wer ist da eingezogen?“: pulsierender Ring + hüpfender Pfeil über dem Zuzügler
+    const id = G.S.flags && G.S.flags.showP, sp = id && window.STORY && STORY.current && STORY.current.id === 'ankunft' ? S.people.find(p => p.id === id && p.st !== 'in' && p.st !== 'away') : null;
+    if (sp) { const tt = performance.now() / 1000, [sx, sy] = toScreen(sp.x, sp.y, 0), X0 = Math.round(sx - cx), Y0 = Math.round(sy - cy), pd = (x, y, c, a) => { if (x < 0 || y < 0 || x >= VW || y >= VH) return; const o = y * VW + x; fR[o] = fR[o] * (1 - a) + c[0] * a; fG[o] = fG[o] * (1 - a) + c[1] * a; fB[o] = fB[o] * (1 - a) + c[2] * a; NOF[o] = 1; };
+      for (const ph of [0, 0.5]) { const f = (tt * 1.2 + ph) % 1, R1 = 6 + f * 10, al = 1 - f; for (let k = 0; k < 72; k++) { const a = k / 72 * Math.PI * 2; for (const w of [0, 1]) pd(Math.round(X0 + Math.cos(a) * (R1 + w)), Math.round(Y0 + Math.sin(a) * (R1 + w) * 0.5), [2.4, 2.0, 0.4], al); } }
+      const ay = Y0 - 42 - Math.round(Math.abs(Math.sin(tt * 4)) * 5), AR = ['....#####....', '....#####....', '....#####....', '....#####....', '#############', '.###########.', '..#########..', '...#######...', '....#####....', '.....###.....', '......#......'], AW = AR[0].length; for (let y = -1; y <= AR.length; y++) for (let x = -1; x <= AW; x++) { const on = AR[y] && AR[y][x] === '#', nb = [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([u, v]) => AR[y + v] && AR[y + v][x + u] === '#'); if (on) pd(X0 + x - (AW >> 1), ay + y, x < 6 && y < 5 ? [2.6, 2.3, 0.9] : [2.3, 1.7, 0.3], 1); else if (nb) pd(X0 + x - (AW >> 1), ay + y, [0.08, 0.05, 0.02], 1); } } }
+  if (ghost) {
+    const d = SIM.PD(ghost.t), ok = SIM.canPlace(ghost.t, ghost.x, ghost.y), col = ok ? [0.25, 1.1, 0.35] : [1.3, 0.18, 0.15];
+    { // BAU2: Bau-Modus neu – nur die EIGENE Ausstrahlung als weiche Fläche mit gestricheltem Rand; keine fremden Ringe; Wärmekarte nur über „Mehr“; Gesichter + 1 Symbol nur an betroffenen Häusern; Kombo-Partner golden; Nähe-Bereich (Laterne/Bahnsteig) zur Haltestelle
+      const B2 = (window.ui && ui.b2) || {}, tS = performance.now() / 1000;
+      const dot = (vx, vy, c, a) => { vx = Math.round(vx); vy = Math.round(vy); if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) return; const o = vy * VW + vx; fR[o] = fR[o] * (1 - a) + c[0] * a; fG[o] = fG[o] * (1 - a) + c[1] * a; fB[o] = fB[o] * (1 - a) + c[2] * a; NOF[o] = 1; };
+      if (window.ui && ui.lageMore) { const LM = SIM.lageMap(), MWd = SIM.MW, MHd = SIM.MH, vis = (tx, ty) => { const sx = OX + (tx - ty) * 16 - cx, sy = OY + (tx + ty) * 8 - cy; return sx > -20 && sy > -20 && sx < VW + 20 && sy < VH + 4; };   // BAU2: Wärmekarte nur auf Wunsch („Mehr“)
+        for (let ty = 0; ty < MHd; ty++) for (let tx = 0; tx < MWd; tx++) { const v = LM[ty * MWd + tx]; if (!v || !vis(tx, ty) || !SIM.unlocked(tx, ty)) continue; tintTile(tx, ty, v > 0 ? [0.3, 1.2, 0.4] : [1.5, 0.28, 0.2], Math.min(0.42, 0.14 + Math.abs(v) * 0.05), cx, cy, 2); } }
+      // Weiche Fläche: Boden leicht getönt, Rand gestrichelt (je Pixel, Abstand zum Grundstück in Welt-Pixeln)
+      const area = (s, c, fa, ea) => { const R0 = s.r * 16, x0 = s.x * 16, y0 = s.y * 16, x1 = (s.x + s.w) * 16, y1 = (s.y + s.h) * 16;
+        const P = [[x0 - R0, y0 - R0], [x1 + R0, y0 - R0], [x0 - R0, y1 + R0], [x1 + R0, y1 + R0]].map(p => toScreen(p[0], p[1], 0));
+        const vx0 = Math.max(0, Math.floor(Math.min(...P.map(p => p[0])) - cx)), vx1 = Math.min(VW - 1, Math.ceil(Math.max(...P.map(p => p[0])) - cx)), vy0 = Math.max(0, Math.floor(Math.min(...P.map(p => p[1])) - cy)), vy1 = Math.min(VH - 1, Math.ceil(Math.max(...P.map(p => p[1])) - cy));
+        for (let vy = vy0; vy <= vy1; vy++) { const v2 = (vy + cy - OY) * 2; for (let vx = vx0; vx <= vx1; vx++) { const u = vx + cx - OX, wx = (u + v2) / 2, wy = (v2 - u) / 2, dx = Math.max(0, x0 - wx, wx - x1), dy = Math.max(0, y0 - wy, wy - y1), dd = Math.sqrt(dx * dx + dy * dy); if (dd > R0) continue;
+          const o = vy * VW + vx, wi = (vy + cy) * W + vx + cx;
+          if (dd > R0 - 3.2) { if (((Math.floor((wx + wy) / 9) + Math.floor((wx - wy) / 9)) & 1) === 0) { fR[o] = fR[o] * (1 - ea) + c[0] * ea; fG[o] = fG[o] * (1 - ea) + c[1] * ea; fB[o] = fB[o] * (1 - ea) + c[2] * ea; } continue; }   // gestrichelter Rand (auch über Häusern sichtbar; im Nebel verdeckt)
+          if (KIND[wi] === 2) continue; fR[o] = fR[o] * (1 - fa) + c[0] * fa; fG[o] = fG[o] * (1 - fa) + c[1] * fa; fB[o] = fB[o] * (1 - fa) + c[2] * fa; } } };
+      if (d.lg && d.lg[1] && !(G.S.gruend && G.S.gruend.t === ghost.t) && ok) area({ x: ghost.x, y: ghost.y, w: d.w, h: d.h, r: d.lg[1] }, d.lg[0] > 0 ? [1.0, 2.2, 1.05] : d.lg[0] < 0 ? [2.3, 0.85, 0.65] : [2.1, 1.95, 1.35], d.lg[0] ? 0.16 : 0.1, 0.85);
+      // Nähe-Bereich zur Bushaltestelle (Laterne ≤ 4, Bahnsteig ≤ 6 Felder): Boden warm getönt + gestrichelter Feld-Umriss
+      const NB = B2.nah; if (NB && NB.set) { const inS = (x, y) => NB.set.has(x + ',' + y), gold = [2.5, 1.55, 0.2];   // durchgehender, warmer Feld-Umriss (anders als die gestrichelte eigene Fläche)
+        const seg = (ax, ay, bx2, by2) => { const p = toScreen(ax, ay, 0), q = toScreen(bx2, by2, 0), n = Math.max(1, Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])))); for (let k = 0; k <= n; k++) { const X = p[0] + (q[0] - p[0]) * k / n - cx, Y = p[1] + (q[1] - p[1]) * k / n - cy; dot(X, Y - 1, [2.9, 2.4, 0.9], 0.9); dot(X, Y, gold, 1); dot(X, Y + 1, [0.3, 0.16, 0.03], 0.75); } };
+        for (const k of NB.set) { const [x, y] = k.split(',').map(Number); tintTile(x, y, [2.3, 1.7, 0.35], 0.2, cx, cy, 2);
+          if (!inS(x, y - 1)) seg(x * 16, y * 16, (x + 1) * 16, y * 16); if (!inS(x, y + 1)) seg(x * 16, (y + 1) * 16, (x + 1) * 16, (y + 1) * 16); if (!inS(x - 1, y)) seg(x * 16, y * 16, x * 16, (y + 1) * 16); if (!inS(x + 1, y)) seg((x + 1) * 16, y * 16, (x + 1) * 16, (y + 1) * 16); } }
+      // Kombo-Partner: goldener Umriss um das Grundstück (Schild „Kombo +x %“ setzt ui.js als HTML)
+      for (const kb of B2.kombo || []) for (let j = 0; j < kb.h; j++) for (let i = 0; i < kb.w; i++) { tintTile(kb.x + i, kb.y + j, [2.7, 2.1, 0.5], 0.75, cx, cy, true); tintTile(kb.x + i, kb.y + j, [2.4, 1.9, 0.6], 0.2, cx, cy, 2); }
+      // Gesichter nur an betroffenen Häusern, dazu höchstens EIN Symbol (der Hauptgrund)
+      const AUS = SIM.AUS, sym = (X0, Y0, k) => { const a = AUS[k]; if (!a) return; for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) { const dd = x * x + y * y; if (dd > 30) continue; dot(X0 + x, Y0 + y, dd > 20 ? a.rgb : [1.9, 1.8, 1.5], 0.94); } for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) if (a.px[y][x] === '#') dot(X0 + x - 3, Y0 + y - 3, a.rgb.map(c => c * 0.55), 1); };
+      const E = ok && window.ui && ui.ghostEff; if (E && E.homes) for (const h of E.homes) { const p = toScreen((h.x + h.w / 2) * 16, (h.y + h.h / 2) * 16, 30 + h.h * 6), X0 = Math.round(p[0] - cx), Y0 = Math.round(p[1] - cy), fc = h.face === 'g' ? [0.5, 1.9, 0.5] : h.face === 'r' ? [2.2, 0.45, 0.35] : [2.1, 1.8, 0.4], dk = [0.05, 0.04, 0.03];
+        for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const dd = x * x + y * y; if (dd > 42) continue; dot(X0 + x, Y0 + y, dd > 30 ? dk : fc, 1); }
+        dot(X0 - 2, Y0 - 2, dk, 1); dot(X0 + 2, Y0 - 2, dk, 1); dot(X0 - 2, Y0 - 1, dk, 1); dot(X0 + 2, Y0 - 1, dk, 1);
+        const mo = h.face === 'g' ? [[-3, 1], [-2, 2], [-1, 3], [0, 3], [1, 3], [2, 2], [3, 1]] : h.face === 'r' ? [[-3, 3], [-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2], [3, 3], [-3, -4], [-2, -3], [3, -4], [2, -3]] : [[-2, 2], [-1, 2], [0, 2], [1, 2], [2, 2]]; for (const [mx, my] of mo) dot(X0 + mx, Y0 + my, dk, 1);
+        if (h.face !== 'n' && h.ks[0]) sym(X0 + 12, Y0, h.ks[0]); }
+      // Grundstück des Bau-Schattens: gültig = hell, sanft pulsierend; ungültig = rot schraffiert (auch ohne Farbe erkennbar)
+      const pu = 0.5 + 0.5 * Math.sin(tS * 3.2);
+      for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) { const tx = ghost.x + i, ty = ghost.y + j;
+        if (ok) { tintTile(tx, ty, [0.85, 1.9, 0.9], 0.42 + 0.14 * pu, cx, cy); tintTile(tx, ty, [2.4, 2.5, 2.3], 0.75, cx, cy, true); } }
+    }
+    const hatchG = () => { for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) { const tx = ghost.x + i, ty = ghost.y + j;   // BAU2: ungültig = rot schraffiert, ÜBER dem blassen Schatten (sonst verdeckt ihn das Haus)
+        const [sx, sy] = toScreen(tx * 16, ty * 16), X0 = Math.round(sx - cx), Y0 = Math.round(sy - cy);
+        for (let y = 0; y <= 16; y++) for (let x = -16; x <= 16; x++) { const q = Math.abs(x) / 16 + Math.abs(y - 8) / 8; if (q > 1.02) continue; const vx = X0 + x, vy = Y0 + y; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue;
+          const o = vy * VW + vx, st = ((vx + cx) + (vy + cy) * 2) % 10 < 4, edge = q > 0.86, c = edge ? [2.4, 0.3, 0.22] : st ? [1.9, 0.12, 0.08] : [0.9, 0.22, 0.18], a = edge ? 1 : st ? 0.9 : 0.45; fR[o] = fR[o] * (1 - a) + c[0] * a; fG[o] = fG[o] * (1 - a) + c[1] * a; fB[o] = fB[o] * (1 - a) + c[2] * a; NOF[o] = 1; } } };
+    for (const gw of SIM.ghostWish(ghost.t, ghost.x, ghost.y)) {   // Wunsch-Reichweite: klare blaue Linie um das Haus der Wünschenden
+      const wx = (gw.hx + 0.5) * 16, wy = (gw.hy + 0.5) * 16, K = (gw.r + 0.5) * 16, cor = [[wx + K, wy], [wx, wy + K], [wx - K, wy], [wx, wy - K], [wx + K, wy]];
+      for (let e = 0; e < 4; e++) { const p = toScreen(cor[e][0], cor[e][1], 0), q = toScreen(cor[e + 1][0], cor[e + 1][1], 0), n = Math.max(1, Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])))); for (let k = 0; k < n; k++) for (let w2 = 0; w2 < 2; w2++) { const vx = Math.round(p[0] + (q[0] - p[0]) * k / n - cx), vy = Math.round(p[1] + (q[1] - p[1]) * k / n - cy) + w2; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const o = vy * VW + vx; fR[o] = 0.3; fG[o] = 0.9; fB[o] = 2.2; NOF[o] = 1; } }
+      tintTile(gw.hx, gw.hy, [0.4, 0.9, 2], 0.6, cx, cy, true); }
+    if (!d.decor) { const dr = SIM.doorOf(ghost); tintTile(dr[0], dr[1], ok ? [1.6, 1.2, 0.3] : [1.3, 0.3, 0.2], 0.45, cx, cy, true); }   // Eingang: nur ein gelber Rahmen
+    const sp = modelOf(ghost.t, d.land ? (ghost.x * 7 + ghost.y * 13) & 3 : 0, null, SIM.rot), bounce = snapT > 0 ? Math.round(Math.sin(snapT / 0.14 * Math.PI) * 3) : 0;
+    { const gbx = OX + (ghost.x - ghost.y) * 16 - sp.ax, gby = OY + (ghost.x + ghost.y) * 8 - sp.ay - bounce; drawSpriteLit(sp, gbx, gby, ok ? 0.94 : 0.5, cx, cy);   // BAU2: Geist kräftiger + heller Umriss (hebt sich auch grau-auf-grau ab)
+      const oc = ok ? [2.7, 2.6, 2.1] : [2.8, 0.9, 0.7], sw = sp.w, sh = sp.h, F0 = (x, y) => x >= 0 && y >= 0 && x < sw && y < sh && sp.dep[y * sw + x] > -1e8;
+      for (let y = -1; y <= sh; y++) for (let x = -1; x <= sw; x++) { if (F0(x, y) || !(F0(x - 1, y) || F0(x + 1, y) || F0(x, y - 1) || F0(x, y + 1))) continue;
+        const vx = gbx + x - cx, vy = gby + y - cy; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const o = vy * VW + vx; fR[o] = oc[0]; fG[o] = oc[1]; fB[o] = oc[2]; NOF[o] = 1; } }
+    if (!ok) hatchG();
+  }
+  if (paintHover && tool) tintTile(paintHover[0], paintHover[1], SIM.canPaint(tool, paintHover[0], paintHover[1]) ? [1.4, 1.2, 0.5] : [1.2, 0.2, 0.2], 0.55, cx, cy, true);
+  PR('rain+ghost');
+  // 6) Nebel: Bodennebel, gesperrtes Land, Nebelmaschinen, Rauch
+  const fkey = cx + ',' + cy + ',' + fw + ',' + fh; FC.n++;
+  if (FC.k !== fkey || FC.buf !== fogD || !(FC.n % ((window.GQ && GQ.fogEvery) || 2))) { FC.k = fkey; FC.buf = fogD;
+  smk.fill(0);
+  const ox4 = Math.floor(cx / 4), oy4 = Math.floor(cy / 4);
+  for (const p of vparts) if (p.k === 'smoke') {
+    const [sx, sy] = toScreen(p.x, p.y, p.z), gx = sx / 4 - ox4, gy = sy / 4 - oy4, rr = (p.r + p.t * (p.fog ? 3.5 : 2.2)) / 4, a = Math.sin(Math.PI * p.t / p.life) * (p.fog ? 0.5 : p.steam ? 0.36 : 0.42) * (1 - F.dark * 0.3);
+    for (let y = Math.max(0, Math.floor(gy - rr)); y <= Math.min(fh - 1, gy + rr); y++) for (let x = Math.max(0, Math.floor(gx - rr)); x <= Math.min(fw - 1, gx + rr); x++) { const q = Math.hypot(x - gx, (y - gy) * 1.2) / rr; if (q < 1) smk[y * fw + x] += (1 - q * q) * a; }
+  }
+  const S0 = SIM.S, dl = SIM.dayLight(), morning = S0.time > 0.16 && S0.time < 0.42 ? Math.sin((S0.time - 0.16) / 0.26 * Math.PI) : 0;
+  const fk = SIM.fogK, fogA = (0.035 + morning * 0.2 + F.dark * 0.16 + F.wet * 0.2) * fk + Math.max(0, fk - 0.55) * 0.3 * Math.max(F.dark, morning); // Herz des Tals lichtet den Nebel
+  const fb = mix3(FOGN, FOGD, F.day), lockC = mix3(LOCKN, LOCKD, F.day);
+  const fbr = fb[0] * 0.6 + sun[0] * 0.18, fbg = fb[1] * 0.6 + sun[1] * 0.18, fbb = fb[2] * 0.6 + sun[2] * 0.18;
+  const wnd = Tm * (0.05 + 0.02 * Math.sin(Tm * 0.02));
+  for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
+    const gx = x + ox4, gy = y + oy4, sx = gx * 4 + 2 - OX, sy = gy * 4 + 2 - OY, X = sy + sx / 2, Y = sy - sx / 2;
+    let n = vnoise(X * 0.016 + wnd * 0.9, Y * 0.022 - Tm * 0.012, 41) * 0.62 + vnoise(X * 0.045 - Tm * 0.03, Y * 0.05 + Tm * 0.02, 42) * 0.38;
+    let d = clamp((n - 0.3) * 1.9, 0, 1) * fogA;
+    let lr = fbr, lg = fbg, lb = fbb;
+    const inMap = gx >= 0 && gy >= 0 && gx < FW4 && gy < FH4, ci = gy * FW4 + gx;
+    if (inMap) {
+      const fm = FMM[ci]; if (fm > 0) d += fm * (0.35 + 0.45 * n);
+      const k3 = ci * 3; lr += FLM[k3] * lamp * 0.16; lg += FLM[k3 + 1] * lamp * 0.16; lb += FLM[k3 + 2] * lamp * 0.16;
+    }
+    const sm = smk[y * fw + x]; if (sm > 0) d += sm;
+    let lk = inMap ? LKM[ci] : 1;
+    if (lk > 0.01) { const nz = vnoise(X * 0.035 + Tm * 0.08, Y * 0.04 - Tm * 0.03, 43); if (lk < 0.99) lk = clamp(lk + (nz - 0.5) * 2.4 * lk * (1 - lk), 0, 1);   /* NEBELRAND: Rand wogt leicht */ const dn = lk * (0.84 + 0.14 * nz); if (dn > d) { const q = clamp((dn - d) * 2, 0, 1); lr += (lockC[0] * 0.9 - lr) * q * lk; lg += (lockC[1] * 0.9 - lg) * q * lk; lb += (lockC[2] * 0.9 - lb) * q * lk; d = dn; } }
+    const j = (y * fw + x) * 4; fogD[j] = Math.min(0.94, d); fogD[j + 1] = lr; fogD[j + 2] = lg; fogD[j + 3] = lb;
+  }
+  }
+  PR('fog');
+  finalPass(cx, cy, F); const night = F.dark, offx = cx & 3, offy = cy & 3;
+  PR('final');
+  ctx.putImageData(img, 0, 0);
+  bloomX.putImageData(bloomImg, 0, 0);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.32 + night * 0.22;
+  { const bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2;   // GRAFIK: Leuchten 0/1/2 Schichten
+    if (bl > 0) ctx.drawImage(bloomCv, -offx - 2, -offy - 2, fw * 4, fh * 4); ctx.globalAlpha = 0.18 + night * 0.12; if (bl > 1) ctx.drawImage(bloomCv, -offx - 8, -offy - 6, fw * 4 + 12, fh * 4 + 8); } ctx.restore();
+  ctx.imageSmoothingEnabled = false;
+  overlays(cx, cy); PR('put+bloom+ovl');
+}
+function digits(x, y, s, col) {
+  const Fn = { '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001', '5': '111100111001111', '6': '111100111101111', '7': '111001010010010', '8': '111101111101111', '9': '111101111001111', '+': '000010111010000', '-': '000000111000000' };
+  let X = Math.round(x - s.length * 2), Y = Math.round(y);
+  for (const ch of s) { const f = Fn[ch]; if (f) for (let i = 0; i < 15; i++) if (f[i] === '1') { ctx.fillStyle = '#000'; ctx.fillRect(X + i % 3 + 1, Y + ((i / 3) | 0) + 1, 1, 1); ctx.fillStyle = col; ctx.fillRect(X + i % 3, Y + ((i / 3) | 0), 1, 1); } X += 4; }
+}
+// kleine Ersatz-Symbole für Gefühlsblasen, falls BUBBLES (Agent KUNST) fehlt
+const fbBub = {};
+function bubbleImg(kind) {
+  const B = window.BUBBLES; if (B && (kind in B) && B[kind]) return B[kind];
+  if (fbBub[kind]) return fbBub[kind];
+  const c = A.cv(11, 11), x = c.getContext('2d'), R = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+  R(1, 0, 9, 10, '#f4ecda'); R(0, 1, 11, 8, '#f4ecda'); R(4, 10, 2, 1, '#f4ecda'); const ink = '#1d1b24', red = '#d0304a';
+  const heart = (col) => { R(2, 3, 3, 2, col); R(6, 3, 3, 2, col); R(2, 4, 7, 2, col); R(3, 6, 5, 1, col); R(4, 7, 3, 1, col); R(5, 8, 1, 1, col); };
+  if (kind === 'herz') heart(red); else if (kind === 'verknallt') { heart('#ff6aa0'); R(8, 1, 2, 2, '#ff6aa0'); }
+  else if (kind === 'lachen') { R(3, 3, 1, 2, ink); R(7, 3, 1, 2, ink); R(2, 6, 7, 1, ink); R(3, 7, 5, 1, ink); R(4, 8, 3, 1, '#d0681e'); }
+  else if (kind === 'nett') { R(3, 3, 1, 2, ink); R(7, 3, 1, 2, ink); R(3, 6, 1, 1, ink); R(4, 7, 3, 1, ink); R(7, 6, 1, 1, ink); }
+  else if (kind === 'naja') { R(2, 5, 2, 2, ink); R(5, 5, 2, 2, ink); R(8, 5, 2, 2, ink); }
+  else if (kind === 'genervt') { R(2, 3, 3, 1, ink); R(6, 3, 3, 1, ink); R(3, 4, 1, 1, ink); R(7, 4, 1, 1, ink); R(3, 7, 5, 1, ink); }
+  else if (kind === 'streit') { R(6, 1, 2, 3, '#e0a020'); R(4, 4, 4, 1, '#e0a020'); R(4, 5, 2, 3, '#e0a020'); R(3, 8, 2, 1, '#e0a020'); }
+  else if (kind === 'angst') { R(3, 2, 2, 3, ink); R(6, 2, 2, 3, ink); R(4, 6, 3, 3, ink); R(9, 2, 1, 3, '#50a0e0'); }
+  else if (kind === 'idee') { R(4, 1, 3, 1, '#e0b020'); R(3, 2, 5, 4, '#f0d040'); R(4, 6, 3, 1, '#e0b020'); R(4, 7, 3, 2, '#8a8a90'); }
+  else if (kind === 'wolke') { R(1, 0, 9, 10, '#d8d4cc'); R(0, 1, 11, 8, '#d8d4cc'); R(3, 3, 5, 3, '#4a4a58'); R(2, 4, 7, 2, '#4a4a58'); R(3, 7, 1, 2, '#50a0e0'); R(6, 7, 1, 2, '#50a0e0'); }
+  return fbBub[kind] = c;
+}
+// ---------- GEBIET: Schilder am Nebelrand, Sternwarte, Nebel hebt sich ----------
+function signPos(a) { const [sx, sy] = toScreen(a.sign[0] * 16 + 8, a.sign[1] * 16 + 8, 0); return [sx, sy]; }
+function signAreas() { const S = SIM.S, R = (window.GEBIET && GEBIET.RINGA) || []; return GEBIET.AREAS.concat(R.filter(r => S && S.ring === r.ring - 1)); }
+function signAt(bx, by) { if (!window.GEBIET) return null; for (const a of signAreas()) { if (GEBIET.has(a.id)) continue; const [sx, sy] = signPos(a); if (Math.abs(bx - sx) < Math.max(14, 24 / SCALE) && by > sy - 30 && by < sy + Math.max(4, 10 / SCALE)) return a; } return null; }
+function signText(x, y, s) {   // kleine Pixelschrift (Ziffern + Punkt) mit Schatten
+  const Fn = { '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001', '5': '111100111001111', '6': '111100111101111', '7': '111001010010010', '8': '111101111101111', '9': '111101111001111' };
+  let X = x; for (const ch of s) { if (ch === '.') { ctx.fillStyle = '#fff3c8'; ctx.fillRect(X, y + 4, 1, 1); X += 3; continue; } const f = Fn[ch]; if (f) for (let i = 0; i < 15; i++) if (f[i] === '1') { ctx.fillStyle = '#3a220c'; ctx.fillRect(X + i % 3 + 1, y + ((i / 3) | 0) + 1, 1, 1); ctx.fillStyle = '#fff3c8'; ctx.fillRect(X + i % 3, y + ((i / 3) | 0), 1, 1); } X += 4; }
+}
+function drawSigns(cx, cy) {
+  if (!window.GEBIET) return; const tk = SIM.clockT, night = F ? F.dark : 0;
+  // Sternwarte auf dem Hügel: Umriss über dem Nebel, nachts ein schwaches Licht in der Kuppel
+  { const h = GEBIET.AREAS.find(a => a.id === 'huegel'); if (h && !GEBIET.has('huegel')) { const [sx, sy] = toScreen(55 * 16, 3 * 16, 0), X = Math.round(sx - cx), Y = Math.round(sy - cy);
+    if (X > -40 && Y > -60 && X < VW + 40 && Y < VH + 20) { ctx.fillStyle = night > 0.4 ? '#1c2430' : '#4a5260'; ctx.fillRect(X - 9, Y - 16, 18, 16); for (let r = 0; r < 9; r++) { const w = Math.round(Math.sqrt(81 - r * r)); ctx.fillRect(X - w, Y - 16 - r, w * 2, 1); }
+      ctx.fillStyle = night > 0.4 ? '#141a22' : '#353c48'; ctx.fillRect(X + 1, Y - 24, 3, 9); ctx.fillRect(X + 3, Y - 27, 4, 3);
+      if (night > 0.3) { ctx.globalAlpha = 0.5 + 0.3 * Math.sin(tk * 1.7); ctx.fillStyle = '#9fd6ff'; ctx.fillRect(X - 2, Y - 21, 3, 3); ctx.globalAlpha = 1; } } } }
+  for (const a of signAreas()) {
+    if (GEBIET.has(a.id)) continue; const [sx, sy] = signPos(a), X = Math.round(sx - cx), Y = Math.round(sy - cy);
+    if (X < -30 || Y < -40 || X > VW + 30 || Y > VH + 10) continue;
+    const bob = Math.round(Math.sin(tk * 2 + a.sign[0]) * 0.6), lk = (a.lock || 0) > ((SIM.S.flags && +SIM.S.flags.kapitel) || 1);
+    ctx.fillStyle = '#2a1a0e'; ctx.fillRect(X - 1, Y - 12, 3, 13);   // Pfosten
+    const s = lk ? '' : String(a.cost).replace(/\B(?=(\d{3})+(?!\d))/g, '.'), w = lk ? 16 : s.length * 4 + 13, by = Y - 23 + bob, x0 = X - (w >> 1);
+    ctx.fillStyle = '#1a0f07'; ctx.fillRect(x0 - 1, by - 1, w + 2, 12); ctx.fillStyle = lk ? '#5a5a66' : '#9a6a32'; ctx.fillRect(x0, by, w, 10); ctx.fillStyle = lk ? '#70707c' : '#b88442'; ctx.fillRect(x0, by, w, 2);
+    if (lk) { ctx.fillStyle = '#e8d8a0'; ctx.fillRect(X - 2, by + 4, 5, 4); ctx.fillRect(X - 1, by + 2, 1, 2); ctx.fillRect(X + 1, by + 2, 1, 2); ctx.fillRect(X - 1, by + 2, 3, 1); }
+    else { ctx.fillStyle = '#ffd24a'; ctx.fillRect(x0 + 2, by + 3, 3, 5); ctx.fillStyle = '#c89a20'; ctx.fillRect(x0 + 3, by + 4, 1, 3); signText(x0 + 7, by + 3, s); }
+  }
+}
+let LIFT = null; const RFADE = {};   // Übergang der Ausstrahlungs-Ringe beim Platzieren
+function liftTick(real) {
+  if (!LIFT) return; const L = LIFT; L.t += real; const k = L.t / L.dur, [x0, y0, x1, y1] = L.box, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, R = Math.hypot(x1 - mx, (y1 - my) * 2) || 1;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * FW4 + x, d = Math.hypot(x - mx, (y - my) * 2) / R, q = clamp((k * 1.6 - d * 0.6), 0, 1), e = q * q * (3 - 2 * q); LKM[i] = L.from[i] + (L.to[i] - L.from[i]) * e; }
+  if (L.t < L.dur * 0.6 && Math.random() < real * 14) { const a = L.a, tx = a.x0 + Math.random() * (a.x1 - a.x0 + 1), ty = a.y0 + Math.random() * (a.y1 - a.y0 + 1); vparts.push({ k: 'smoke', x: tx * 16, y: ty * 16, z: 4, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, vz: 14, t: 0, life: 3.5, r: 9, fog: 1 }); }
+  if (k >= 1) { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) LKM[y * FW4 + x] = L.to[y * FW4 + x]; LIFT = null; }
+}
+// abgerundeter Ring um ein Grundstück (gleiche Form wie die Ausstrahlungs-Ringe beim Platzieren), direkt in den Lichtpuffer
+function rring(s0, c, a, thick, cx, cy) {
+  const dot = (vx, vy, al) => { vx = Math.round(vx); vy = Math.round(vy); if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) return; const o = vy * VW + vx; fR[o] = fR[o] * (1 - al) + c[0] * al; fG[o] = fG[o] * (1 - al) + c[1] * al; fB[o] = fB[o] * (1 - al) + c[2] * al; NOF[o] = 1; };
+  const R0 = s0.r * 16, x0 = s0.x * 16, y0 = s0.y * 16, x1 = (s0.x + s0.w) * 16, y1 = (s0.y + s0.h) * 16, pts = [];
+  const arc = (ax, ay, a0) => { for (let k = 0; k <= 12; k++) { const t = a0 + k / 12 * Math.PI / 2; pts.push([ax + Math.cos(t) * R0, ay + Math.sin(t) * R0]); } };
+  arc(x1, y1, 0); arc(x0, y1, Math.PI / 2); arc(x0, y0, Math.PI); arc(x1, y0, Math.PI * 1.5); pts.push(pts[0]);
+  for (let i = 0; i < pts.length - 1; i++) { const p = toScreen(pts[i][0], pts[i][1], 0), q = toScreen(pts[i + 1][0], pts[i + 1][1], 0), n = Math.max(1, Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])))); for (let k = 0; k < n; k++) { const X = p[0] + (q[0] - p[0]) * k / n - cx, Y = p[1] + (q[1] - p[1]) * k / n - cy; dot(X, Y, a); if (thick) dot(X, Y + 1, a * 0.8); } }
+}
+// Fundstücke: Lichtspur hinter Wilma, Glühwürmchen-Schwarm, Glitzer-Ring am Fundort
+function drawFund(cx, cy) {
+  const W = window.FUND && FUND.W; if (!W) return; const tk = SIM.clockT;
+  for (const p of W.trail) { const [sx, sy] = toScreen(p.x, p.y - 3, 10), X = Math.round(sx - cx), Y = Math.round(sy - cy), a = Math.max(0, 1 - p.t / 2.2); if (X < -4 || Y < -4 || X > VW + 4 || Y > VH + 4) continue; ctx.globalAlpha = a * 0.8; ctx.fillStyle = '#cfeeff'; ctx.fillRect(X, Y, 1, 1); ctx.globalAlpha = a * 0.35; ctx.fillRect(X - 1, Y, 3, 1); ctx.fillRect(X, Y - 1, 1, 3); }
+  ctx.globalAlpha = 1;
+  const g = W.glow; if (g) { const [sx, sy] = toScreen(g.x, g.y, 0); for (let i = 0; i < 14; i++) { const a = tk * (0.7 + i * 0.05) + i * 2.1, X = Math.round(sx - cx + Math.cos(a) * (6 + (i % 4) * 2.5)), Y = Math.round(sy - cy - 8 + Math.sin(a * 1.3) * (4 + (i % 3) * 2)), on = 0.5 + 0.5 * Math.sin(tk * 3 + i); ctx.globalAlpha = 0.35 + on * 0.65; ctx.fillStyle = '#f8ff9a'; ctx.fillRect(X, Y, 1, 1); ctx.globalAlpha = on * 0.3; ctx.fillRect(X - 1, Y, 3, 1); ctx.fillRect(X, Y - 1, 1, 3); } ctx.globalAlpha = 1; }
+  const k = W.spark; if (k) { const [sx, sy] = toScreen(k.x, k.y, 0), R = 4 + k.t * 14, a = Math.max(0, 1 - k.t / 2); ctx.globalAlpha = a; ctx.fillStyle = '#fff3b0'; for (let i = 0; i < 28; i++) { const q = i / 28 * Math.PI * 2; ctx.fillRect(Math.round(sx - cx + Math.cos(q) * R), Math.round(sy - cy + Math.sin(q) * R * 0.5), 1, 1); } ctx.globalAlpha = 1; }
+}
+function overlays(cx, cy) {
+  drawSigns(cx, cy); drawFund(cx, cy); if (window.BESONDER) BESONDER.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);   // BESONDER
+  if (window.VIERTEL && VIERTEL.draw) VIERTEL.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);   // VIERTEL: festes Holzschild je Viertel
+  const S = SIM.S, fid = SIM.followId, tk = SIM.clockT;
+  for (const b of S.b) {
+    const d = SIM.DB(b); if (d.land || d.flat) continue; const [sx, sy] = toScreen((b.x + d.w / 2) * 16, (b.y + d.h / 2) * 16); const X = Math.round(sx - cx), Y = Math.round(sy - cy);
+    if (X < -60 || Y < -60 || X > VW + 60 || Y > VH + 80) continue;
+    // Schild über leeren Läden („Pächter gesucht“) und geschlossenen Gebäuden
+    if ((b.betrieb === 'leer' || b.closed) && !b.hidden) { const yy = Y - 30 - d.h * 6 + Math.round(Math.sin(tk * 2 + b.id) * 1.5); ctx.fillStyle = '#2a1708'; ctx.fillRect(X - 6, yy - 1, 13, 11); ctx.fillStyle = b.closed ? '#c9b48a' : '#ffd27a'; ctx.fillRect(X - 5, yy, 11, 9); ctx.fillStyle = '#2a1708'; if (b.closed) { ctx.fillRect(X - 3, yy + 2, 7, 1); ctx.fillRect(X - 3, yy + 4, 7, 1); ctx.fillRect(X - 3, yy + 6, 5, 1); } else { ctx.fillRect(X - 2, yy + 1, 4, 1); ctx.fillRect(X + 1, yy + 2, 2, 2); ctx.fillRect(X - 1, yy + 4, 2, 1); ctx.fillRect(X - 1, yy + 6, 2, 2); } }
+    if (sel === b) { ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 1; ctx.beginPath(); const P = (x, y) => { const [a, c] = toScreen(x * 16, y * 16); return [Math.round(a - cx) + 0.5, Math.round(c - cy) + 0.5]; }; const p = [P(b.x, b.y), P(b.x + d.w, b.y), P(b.x + d.w, b.y + d.h), P(b.x, b.y + d.h)]; ctx.moveTo(...p[0]); for (const q of p.slice(1)) ctx.lineTo(...q); ctx.closePath(); ctx.stroke(); }
+  }
+  // Markierung: verfolgte Person (Ring + Pfeil), Auswahl
+  const mark = (e, col) => { const [sx, sy] = toScreen(e.x, e.y - 3, 0), X = Math.round(sx - cx), Y = Math.round(sy - cy); ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(X + 0.5, Y + 0.5, 8, 4, 0, 0, Math.PI * 2); ctx.stroke(); const b = Math.round(Math.sin(tk * 5) * 1.5); ctx.fillStyle = col; ctx.fillRect(X - 2, Y - 29 + b, 5, 2); ctx.fillRect(X - 1, Y - 27 + b, 3, 1); ctx.fillRect(X, Y - 26 + b, 1, 1); };
+  if (fid) { const p = SIM.personById(fid); if (p && p.st !== 'in' && p.st !== 'away') mark(p, '#7df0ff'); else if (p && p.st === 'in') { const b = SIM.bOf(p.loc); if (b) { const d = SIM.DB(b), [sx, sy] = toScreen((b.x + d.w / 2) * 16, (b.y + d.h / 2) * 16); ctx.fillStyle = '#7df0ff'; const X = Math.round(sx - cx), Y = Math.round(sy - cy) - 34 - d.h * 6 + Math.round(Math.sin(tk * 5) * 1.5); ctx.fillRect(X - 2, Y, 5, 2); ctx.fillRect(X - 1, Y + 2, 3, 1); ctx.fillRect(X, Y + 3, 1, 1); } } }
+  if (sel && sel.stats && sel.st !== 'in' && sel.id !== fid) mark(sel, '#ffd27a');
+  // Bushaltestelle leuchtet sanft, wenn Zuzügler auf eine Entscheidung warten (kleine Zahl); gelb = Angenommene brauchen Wohnraum
+  { const nO = G.arrivalsOpen, nW = G.arrivalsWaiting, bs = (nO || nW) && SIM.busStop();
+    if (bs) { const [sx, sy] = toScreen(bs.x * 16 + 8, bs.y * 16 + 8), X = Math.round(sx - cx), Y = Math.round(sy - cy), pu = 0.5 + 0.5 * Math.sin(tk * 2.4), col = nO ? '125,240,255' : '255,210,122';
+      if (X > -40 && Y > -40 && X < VW + 40 && Y < VH + 60) {
+        ctx.lineWidth = 1; for (let k = 0; k < 2; k++) { const rr = 15 + k * 5 + pu * 4; ctx.strokeStyle = 'rgba(' + col + ',' + (0.55 - k * 0.25) * (0.5 + pu * 0.5) + ')'; ctx.beginPath(); ctx.moveTo(X, Y - rr / 2 + 0.5); ctx.lineTo(X + rr, Y + 0.5); ctx.lineTo(X, Y + rr / 2 + 0.5); ctx.lineTo(X - rr, Y + 0.5); ctx.closePath(); ctx.stroke(); }
+        const s = String(nO || nW), w = s.length * 4 + 5, by = Y - 38 + Math.round(pu * 2); ctx.fillStyle = '#12202a'; ctx.fillRect(X - (w >> 1) - 1, by - 1, w + 2, 11); ctx.fillStyle = 'rgb(' + col + ')'; ctx.fillRect(X - (w >> 1), by, w, 9); digits(X + 1, by + 2, s, '#12202a');
+      } } }
+  // Gefühlsblasen
+  { const st2 = ghost && window.ui && ui.b2 && ui.b2.nah && ui.b2.nah.star; if (st2) { const [sx, sy] = toScreen((st2[0] + st2[2] / 2) * 16, (st2[1] + st2[3] / 2) * 16, 0), X = Math.round(sx - cx), Y = Math.round(sy - cy) - 22 - Math.round(Math.abs(Math.sin(tk * 3)) * 3);   // BAU2: Story-Stern am besten Platz (Nähe-Regel Laterne/Bahnsteig)
+    const R = ['....#....', '....#....', '...###...', '#########', '.#######.', '..#####..', '..##.##..', '.##...##.', '.#.....#.'];
+    for (let y = -1; y <= R.length; y++) for (let x = -1; x <= 9; x++) { const on = R[y] && R[y][x] === '#', nb = !on && [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([u, v]) => R[y + v] && R[y + v][x + u] === '#'); if (!on && !nb) continue; ctx.fillStyle = on ? (y < 4 && x < 5 ? '#fff3a8' : '#ffc93a') : '#4a2a08'; ctx.fillRect(X + x - 4, Y + y, 1, 1); }
+    ctx.fillStyle = 'rgba(255,220,90,.55)'; ctx.fillRect(X - 1, Y + 11, 3, 1); ctx.fillRect(X, Y + 12, 1, 6); } }
+  if (!ghost) for (const b of SIM.bubbles) {   // BAU2: beim Platzieren keine Gefühlsblasen – Gesichter bedeuten dann nur „Wirkung des neuen Gebäudes“
+    const [sx, sy] = toScreen(b.x, b.y - 3, b.z), k = b.t / b.life, im = bubbleImg(b.kind); if (!im) continue;
+    const X = Math.round(sx - cx - im.width / 2), Y = Math.round(sy - cy - im.height - Math.min(1, b.t * 4) * 4 - k * 5); if (X < -20 || Y < -20 || X > VW + 10 || Y > VH + 10) continue;
+    ctx.globalAlpha = k > 0.8 ? (1 - k) * 5 : Math.min(1, b.t * 6); ctx.drawImage(im, X, Y); ctx.globalAlpha = 1;
+  }
+  for (const p of SIM.parts) if (p.kind === 'num') { const [sx, sy] = toScreen(p.x, p.y - 3, p.z); digits(sx - cx, sy - cy, p.text, p.col); }
+}
+
+// NAH: was js/nahdetail.js vom Bild braucht (nur lesen). overlay(g) zeichnet die Anzeigen (Schilder, Markierungen, Blasen) noch einmal auf die Nah-Leinwand.
+const NAPI = { W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
+// ---------- Hauptschleife ----------
+function frame(ts) {
+  const ts0 = performance.now();
+  const real = Math.min(0.1, (ts - lastT) / 1000 || 0); lastT = ts;
+  const S = SIM.S;
+  liftTick(real);   // GEBIET
+  litPoll(real);
+  if (cineOn && performance.now() - cineT > 6000 && !(window.REGIE && REGIE.busy)) cineOn = false;   // Sicherung: Regie-Kamera ohne Regie hängt fest → Eingaben wieder frei
+  if (cineOn) SIM.cineTick(real);
+  { const t0 = performance.now(); if (!paused && !uiHold) { let dt = real * S.speed; inSim = true; try { while (dt > 0) { const d = Math.min(dt, 0.05); SIM.step(d); dt -= d; } } finally { inSim = false; } G._tick(real); } PROF.sim = (PROF.sim || 0) * 0.95 + (performance.now() - t0) * 0.05; }
+  if (pan.vx || pan.vy) { cam.x += pan.vx * real; cam.y += pan.vy * real; pan.vx *= 0.9; pan.vy *= 0.9; if (Math.abs(pan.vx) < 2) pan.vx = 0; if (Math.abs(pan.vy) < 2) pan.vy = 0; clampCam(); }
+  const fp = cineOn ? null : SIM.followPos(); if (fp && !gest) { const [sx, sy] = toScreen(fp[0], fp[1] - 3, 0), k = Math.min(1, real * 4); cam.x += (sx - VW / 2 - cam.x) * k; cam.y += (sy - VH / 2 - cam.y) * k; clampCam(); }
+  zoomSettle(real);
+  if (snapT > 0) snapT -= real;
+  { const t1 = performance.now(); if (!OVR) emitters(paused || uiHold ? 0 : real * S.speed);   // Übersicht: keine Rauch-/Funken-Erzeugung
+  flushDirty(); PROF.emit = (PROF.emit || 0) * 0.95 + (performance.now() - t1) * 0.05; }
+  if (OVR) renderOverview(real); else render(real);
+  if (window.NAH) NAH.frame(OVR ? null : NAPI, real);   // NAH: feine Detail-Ebene über dem Bild (js/nahdetail.js)
+  { const t1 = performance.now(); uiT += real; if (uiT > 0.25) { uiT = 0; ui.update(); } if (ghost && ui.lagePos) ui.lagePos(); PROF.ui = (PROF.ui || 0) * 0.95 + (performance.now() - t1) * 0.05; }
+  PROF.frame = (PROF.frame || 0) * 0.95 + (performance.now() - ts0) * 0.05;
+  fpsA += real; fpsN++; if (fpsA > 1) { fps = Math.round(fpsN / fpsA); fpsA = 0; fpsN = 0; }
+  requestAnimationFrame(frame);
+}
+
+// ---------- Eingabe ----------
+const pan = { vx: 0, vy: 0 }; const ptrs = new Map(); let gest = null;
+const toBuf = (cxp, cyp) => [cxp / SCALE + cam.x, cyp / SCALE + cam.y];
+function tileAt(cxp, cyp) { const [bx, by] = toBuf(cxp, cyp), [X, Y] = screenToGround(bx, by); return [Math.floor(X / 16), Math.floor(Y / 16), X, Y]; }
+function ghostAt(cxp, cyp) { const d = SIM.PD(ghost.t), [X, Y] = tileAt(cxp, cyp).slice(2); return SIM.clampGhost(ghost.t, Math.floor(X / 16 - d.w / 2 + 0.5), Math.floor(Y / 16 - d.h / 2 + 0.5)); }
+function moveGhost(cxp, cyp) { const [gx, gy] = ghostAt(cxp, cyp); if (gx !== ghost.x || gy !== ghost.y) { ghost.x = gx; ghost.y = gy; snapT = 0.14; SIM.sfx('snap'); ui.placing && ui.placing(); } }
+function onGhost(cxp, cyp) { const d = SIM.PD(ghost.t), [tx, ty] = tileAt(cxp, cyp); return tx >= ghost.x - 1 && tx <= ghost.x + d.w && ty >= ghost.y - 1 && ty <= ghost.y + d.h; }
+let lastPaint = null;
+function paintTo(tx, ty) {
+  if (!tool) return; const from = lastPaint || [tx, ty]; let [x, y] = from; let n = 0;
+  const step1 = () => { if (SIM.canPaint(tool, x, y)) { if (G.S.gold < G.BDEF[tool].cost) { if (!paintTo.warned) { paintTo.warned = 1; ui.toast(t('notEnough')); } } else SIM.paint(tool, x, y, true); } };
+  step1();
+  while ((x !== tx || y !== ty) && n++ < 60) { if (x !== tx && (Math.abs(tx - x) >= Math.abs(ty - y))) x += Math.sign(tx - x); else y += Math.sign(ty - y); step1(); }
+  lastPaint = [tx, ty]; paintHover = [tx, ty];
+}
+cvs.addEventListener('pointerdown', e => {
+  if (cineOn) return;
+  SIM.audio();
+  if (e.isPrimary && ptrs.size) { ptrs.clear(); gest = null; }   // erster Finger einer neuen Berührung: liegengebliebene Finger (verlorenes pointerup) vergessen – sonst wird Zoomen/Verschieben blockiert
+  try { cvs.setPointerCapture(e.pointerId); } catch (er) { /* egal */ }
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() });
+  pan.vx = pan.vy = 0;
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; gest = { mode: 'pan2', d: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; paintHover = null; lastPaint = null; return; }
+  if (ptrs.size > 2) return;
+  const right = e.button === 1 || e.button === 2;
+  if (!right && tool) { gest = { mode: 'paint' }; lastPaint = null; paintTo.warned = 0; const [tx, ty] = tileAt(e.clientX, e.clientY); paintTo(tx, ty); return; }
+  if (!right && ghost && onGhost(e.clientX, e.clientY)) { gest = { mode: 'ghost' }; return; }
+  gest = { mode: 'pan', drag: false };
+  { const g0 = gest, cx0 = e.clientX, cy0 = e.clientY; if (window.TIPP && !ghost && !tool && !right) setTimeout(() => { if (gest === g0 && !g0.drag && ptrs.size === 1 && TIPP.hold(hitsAt(cx0, cy0))) gest = { mode: 'ghost', hold: 1 }; }, 420); }   // TIPP: Halten (ohne Bewegung > 8 px) = Verschieben
+});
+cvs.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if (!p || !gest) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if (gest.mode === 'pan2') { const [a, b] = [...ptrs.values()]; if (!b) return; const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, d = Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)); if (SIM.followId) G.follow(0); cam.x -= (mx - gest.mx) / SCALE; cam.y -= (my - gest.my) / SCALE; gest.mx = mx; gest.my = my; if (Math.abs(d / gest.d - 1) > 0.004) { zoomBy(d / gest.d, mx, my, true); gest.d = d; } zAx = mx; zAy = my; clampCam(); return; }
+  if (gest.mode === 'paint') { const [tx, ty] = tileAt(e.clientX, e.clientY); paintTo(tx, ty); return; }
+  if (gest.mode === 'ghost') { moveGhost(e.clientX, e.clientY); return; }
+  if (!gest.drag && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 8) gest.drag = true;
+  if (gest.drag) { if (SIM.followId) G.follow(0); cam.x -= dx / SCALE; cam.y -= dy / SCALE; clampCam(); const now = performance.now(), dtt = Math.max(1, now - p.t) / 1000; pan.vx = -dx / SCALE / dtt * 0.5; pan.vy = -dy / SCALE / dtt * 0.5; p.t = now; }
+});
+function endPtr(e, cancel) {
+  const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); if (!p || !gest) return;
+  const g = gest; if (ptrs.size === 0) gest = null; else { if (g.mode === 'pan2') gest = { mode: 'none' }; return; }
+  if (cancel) return;
+  if (g.mode === 'paint') { lastPaint = null; setTimeout(() => { if (!gest) paintHover = null; }, 350); ui.update(); return; }
+  if (g.mode === 'ghost') { if (g.hold && window.TIPP) TIPP.drop(); return; }   // TIPP: loslassen = absetzen
+  if (g.mode === 'pan') { if (performance.now() - p.t > 80) pan.vx = pan.vy = 0; if (!g.drag) tap(e.clientX, e.clientY); }
+}
+cvs.addEventListener('pointerup', e => endPtr(e));
+cvs.addEventListener('pointercancel', e => endPtr(e, true));
+cvs.addEventListener('lostpointercapture', e => { if (ptrs.has(e.pointerId)) endPtr(e, true); });
+cvs.addEventListener('contextmenu', e => e.preventDefault());
+cvs.addEventListener('wheel', e => { e.preventDefault(); const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY; if (SIM.followId) G.follow(0); zAx = e.clientX; zAy = e.clientY; zoomBy(Math.exp(-clamp(dy, -240, 240) * (e.ctrlKey ? 0.012 : 0.0016)), e.clientX, e.clientY, true); zSettleT = 0.3; }, { passive: false });
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });   // Browser-Zoom der Seite verhindern (Safari)
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+cvs.style.touchAction = 'none';
+// TIPP (Agent Wirtschaft/UI, Logik in ui.js): alle Treffer unter dem Finger – Personen, Gebäude, Natur – für Auswahl-Fensterchen und Halten-zum-Verschieben
+function hitsAt(cxp, cyp) { const [bx, by] = toBuf(cxp, cyp), S = SIM.S, out = [], hb = [], seen = new Set(), pw = Math.max(9, 22 / SCALE), pd = Math.max(14, 30 / SCALE);
+  const cand = S.people.filter(p => p.st !== 'in' && p.st !== 'away'); for (const q of S.queue) for (const m of q.members) if (!m.hid) cand.push(m); if (SIM.wilma) cand.push(SIM.wilma);
+  const bigId = S.flags && S.flags.showP, tw = Math.max(12, 24 / SCALE), th = Math.max(18, 26 / SCALE);
+  for (const e of cand) { const [sx, sy] = toScreen(e.x, e.y - 3, 0), dx = bx - sx, dy = by - (sy - 10), hit = e.id === bigId ? Math.abs(dx) < tw && Math.abs(dy) < th : Math.abs(dx) < pw && dy < pd && dy > -Math.max(30, pd); if (hit) out.push({ k: 'p', ref: e, z: -(dx * dx + dy * dy) }); }
+  if (!out.length) for (const bu of SIM.bubbles) { const p = bu.pid && SIM.personById(bu.pid); if (!p || p.st === 'in' || p.st === 'away') continue; const im = bubbleImg(bu.kind); if (!im) continue; const [sx, sy] = toScreen(bu.x, bu.y - 3, bu.z), m = Math.max(2, 6 / SCALE); if (Math.abs(bx - sx) < im.width / 2 + m && by > sy - im.height - 14 - m && by < sy + m) { out.push({ k: 'p', ref: p, z: 0 }); break; } }   // Sprechblase zählt als Person
+  const ix = Math.round(bx), iy = Math.round(by);
+  for (const s of inst) { const r = s.ref; if (!r || r.bs || r.moving) continue; const isO = !s.isB && r.kind && r.n != null; if (!s.isB && !isO) continue; const sp = s.spr, x = ix - s.bx, y = iy - s.by; if (x < 0 || y < 0 || x >= sp.w || y >= sp.h) continue; const d = sp.dep[y * sp.w + x]; if (!(d > -1e8) || seen.has(r)) continue; seen.add(r); hb.push({ k: s.isB ? 'b' : 'o', ref: r, z: d + s.base }); }
+  const [tx, ty] = tileAt(cxp, cyp); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const id = SIM.occ[ty * MW + tx], b = id > 0 && SIM.bOf(id); if (b && !seen.has(b) && !(G.BDEF[b.t].flat && !(tx === b.x && ty === b.y))) hb.push({ k: 'b', ref: b, z: -1e9 }); if (!hb.length && SIM.isRoad(tx, ty) && SIM.unlocked(tx, ty)) hb.push({ k: 'r', x: tx, y: ty, z: -2e9 }); }
+  out.sort((a, b) => b.z - a.z); hb.sort((a, b) => b.z - a.z); return out.concat(hb).slice(0, 5); }
+function openHit(h) { const ST = window.STORY, e = h.ref; if (h.k === 'p') { if (e.kind === 'ghost') return ST && ST.tapWilma(); if (e.queue) return ui.arrivals ? ui.arrivals() : null; sel = e; if (ST) return ST.openFile(e); return ui.file && ui.file(G.person(e)); } if (h.k === 'b') { sel = e; if (ST && ST.tapBuilding(e)) return; return ui.binfo(e); } }
+function tap(cxp, cyp) {
+  if (ghost) { moveGhost(cxp, cyp); return; }
+  const [bx, by] = toBuf(cxp, cyp), S = SIM.S, ST = window.STORY;
+  if (window.FUND) { const [X, Y] = screenToGround(bx, by + 8); if (FUND.tapAt(X, Y)) return; }   // Glühwürmchen-Schwarm
+  if (window.TIPP && TIPP.tap(hitsAt(cxp, cyp), cxp, cyp, openHit)) return;   // TIPP: mehrere Treffer → Auswahl-Fensterchen, Natur → Baum-Fenster
+  let best = null, bd = 1e9;
+  const cand = S.people.filter(p => p.st !== 'in' && p.st !== 'away'); for (const q of S.queue) for (const m of q.members) if (!m.hid) cand.push(m); if (SIM.wilma) cand.push(SIM.wilma);
+  const bigId = G.S.flags && G.S.flags.showP, tw = Math.max(12, 24 / SCALE), th = Math.max(18, 26 / SCALE);   // gesuchter Zuzügler: Tipp-Fläche mind. 48×52 Bildschirmpunkte
+  // Personen haben Vorrang vor Gebäuden: Tipp-Fläche mind. ~44 Bildschirmpunkte breit, nach oben bis über den Kopf (Sprechblase) – Gebäude dahinter werden nicht mehr versehentlich getroffen
+  const pw = Math.max(9, 22 / SCALE), pd = Math.max(14, 30 / SCALE);
+  for (const e of cand) { const [sx, sy] = toScreen(e.x, e.y - 3, 0); const dx = bx - sx, dy = by - (sy - 10), big = e.id === bigId;
+    const hit = big ? (Math.abs(dx) < tw && Math.abs(dy) < th) : (Math.abs(dx) < pw && dy < pd && dy > -Math.max(30, pd)); if (hit) { const d = dx * dx + (dy < 0 ? dy * 0.5 : dy) ** 2; if (d < bd) { bd = d; best = e; } } }
+  // Sprechblasen zählen als Tipp auf ihre Person
+  if (!best) for (const b of SIM.bubbles) { const p = b.pid && SIM.personById(b.pid); if (!p || p.st === 'in' || p.st === 'away') continue; const im = bubbleImg(b.kind); if (!im) continue;
+    const [sx, sy] = toScreen(b.x, b.y - 3, b.z), m = Math.max(2, 6 / SCALE); if (Math.abs(bx - sx) < im.width / 2 + m && by > sy - im.height - 14 - m && by < sy + m) { best = p; break; } }
+  if (best) {
+    if (best.kind === 'ghost') return ST && ST.tapWilma();
+    if (best.queue) return ui.arrivals ? ui.arrivals() : null;
+    sel = best; if (ST) return ST.openFile(best); return ui.file && ui.file(G.person(best));
+  }
+  { const sg = window.GEBIET && signAt(bx, by); if (sg && !GEBIET.has(sg.id)) { sel = null; ui.close && ui.close(); return GEBIET.offer(sg.id); } }   // GEBIET: Schild
+  let bb = null, bD = -1e9; const ix = Math.round(bx), iy = Math.round(by); const BSf = window.BESONDER ? BESONDER.found() : [];   // BESONDER (Schleife darunter: Besonderheiten antippbar)
+  for (const s of inst) { if (!s.isB && !(s.ref && s.ref.bs && !s.ref.fill && BSf.includes(s.ref.bs))) continue; const sp = s.spr, x = ix - s.bx, y = iy - s.by; if (x < 0 || y < 0 || x >= sp.w || y >= sp.h) continue; const d = sp.dep[y * sp.w + x]; if (d > -1e8 && d + s.base > bD) { bD = d + s.base; bb = s.ref; } }
+  const [tx, ty] = tileAt(cxp, cyp);
+  { const bsId = bb && bb.bs ? bb.bs : (!bb && window.BESONDER && tx >= 0 && ty >= 0 && tx < MW && ty < MH ? BESONDER.at(tx, ty) : null); if (bsId) { sel = null; ui.close && ui.close(); return BESONDER.tap(bsId); } }   // BESONDER: Besonderheit antippen
+  if (!bb && tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const id = SIM.occ[ty * MW + tx]; if (id > 0) bb = SIM.bOf(id); }
+  if (bb && G.BDEF[bb.t].flat && !(tx >= bb.x && ty >= bb.y && tx < bb.x + 1 && ty < bb.y + 1)) bb = null;
+  if (bb) { sel = bb; if (ST && ST.tapBuilding(bb)) return; return ui.binfo(bb); }
+  { const ga = window.GEBIET && signAt(bx, by) || (window.GEBIET && tx >= 0 && ty >= 0 && tx < MW && ty < MH && !SIM.unlocked(tx, ty) ? GEBIET.areaAt(tx, ty) : null); if (ga && !GEBIET.has(ga.id)) { sel = null; ui.close && ui.close(); return GEBIET.offer(ga.id); } }   // GEBIET: Nebel-Gebiet → Kaufkarte
+  if (tx >= 0 && ty >= 0 && tx < MW && ty < MH && !SIM.unlocked(tx, ty)) { if (tx >= 44 || ty >= 30 || tx === 0 || ty === 0) { sel = null; return ui.close && ui.close(); } sel = null; return ui.expand(); }
+  sel = null; ui.close();
+}
+
+// ---------- Vorschaubilder ----------
+const thumbs = {};
+function litCanvas(w, h, get) {
+  const c = A.cv(w, h), x = c.getContext('2d'), im = x.createImageData(w, h), d = im.data;
+  const amb = AMBD.map(v => v * 1.05), sun = NOON.map(v => v * 1.75);
+  for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) {
+    const p = get(i, y); if (!p) continue; const [al, n, e, sp, a] = p;
+    const nl = Math.max(0, n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]), sk = 0.55 + 0.45 * n[2], hl = sp * Math.pow(nl, 10) * 0.4;
+    const o = (y * w + i) * 4; for (let c2 = 0; c2 < 3; c2++) { const v = (al[c2] * (amb[c2] * sk + sun[c2] * nl) + e[c2] * 0.5 + hl) * 1.25; d[o + c2] = 255 * Math.pow(1 - Math.exp(-v), 1 / 2.2); } d[o + 3] = a === undefined ? 255 : a * 255;
+  }
+  x.putImageData(im, 0, 0); return c;
+}
+function thumb(id) {
+  if (thumbs[id]) return thumbs[id];
+  const d = G.BDEF[id];
+  try { const A2 = window.ART2; if (A2 && A2.thumb) { if (d && d.paint && d.terr > 2) return thumbs[id] = A2.thumb(id === 'road_cross' ? 'crossing' : id, 0, 0); if (d && !d.paint && A2.has(ARTID(id))) return thumbs[id] = A2.thumb(ARTID(id), 0, 0); } } catch (e) { /* alter Weg unten */ }
+  if (d && d.paint) {
+    const tt = d.terr, w = 64, h = 34, terr = () => tt;
+    const c = litCanvas(w, h, (x, y) => { const sx = x - 32, sy = y - 1; if (Math.abs(sx) / 32 + Math.abs(sy - 16) / 16 > 1) return null; const X = 24 + sy + sx / 2, Y = 24 + sy - sx / 2; const g = A.ground(X, Y, x, y, terr); return [g.c.slice(), [0, 0, 1], [0, 0, 0], g.sp]; });
+    if (id === 'road_remove') { const x = c.getContext('2d'); x.strokeStyle = '#ff5a4a'; x.lineWidth = 3; x.beginPath(); x.moveTo(22, 9); x.lineTo(42, 25); x.moveTo(42, 9); x.lineTo(22, 25); x.stroke(); }
+    return thumbs[id] = c;
+  }
+  const sp = modelOf(id, 0);
+  return thumbs[id] = litCanvas(sp.w, sp.h, (x, y) => { const k = y * sp.w + x; if (sp.dep[k] < -1e8) return null; const k3 = k * 3; return [[sp.alb[k3], sp.alb[k3 + 1], sp.alb[k3 + 2]], [sp.nrm[k3], sp.nrm[k3 + 1], sp.nrm[k3 + 2]], [sp.emi[k3], sp.emi[k3 + 1], sp.emi[k3 + 2]], sp.sp[k]]; });
+}
+
+// ---------- Anbindung an Logik und Menü ----------
+function fullBake() { buildInst(); bakeRegion(0, 0, W - 1, H - 1, true); bakeFogLights(); bakeLock(); bakeFogMachines(); }
+// Akte = sichtbarer Zustand: Stimmung mit konkretem Grund (PEOPLE.moodLine), „unterwegs“ statt Tätigkeit, solange jemand noch läuft
+{ const gp = window.G && G.person; if (gp && !gp._akte) { const w = function (id) { const d = gp.apply(this, arguments); if (!d) return d; try {
+  const p = id && typeof id === 'object' ? (id.ref || id) : SIM.personById(id), en = window.LANG === 'en';
+  if (p && p.stats && window.PEOPLE && PEOPLE.moodLine) { const sat = d.satis || [], pct = sat.length ? Math.round(sat.reduce((q, x) => q + x.pct, 0) / sat.length) : d.mood; d.moodText = PEOPLE.moodLine(p, pct); if (PEOPLE.moodKeyOf) { d.moodKey = PEOPLE.moodKeyOf(pct); d.mood = pct; } }   // Wort = angezeigte Zufriedenheit
+  // „gerade“ = was man sieht: wer draußen ist, schläft/kocht/arbeitet nicht drinnen
+  if (p && p.st !== 'in' && p.st !== 'away' && !(p.talkT > 0) && p.act && !p.queue) { const a = p.act, b = a.bid ? SIM.bOf(a.bid) : null, bd = b ? SIM.DB(b) : null, outdoorOk = a.see || a.aussen || ['weg', 'fest', 'bus', 'warten'].includes(a.type) || (bd && (bd.outdoor || bd.land || bd.flat)) || (a.type === 'freizeit' && a.sub === 'helfen');
+    if (!outdoorOk) { const home = b && b.id === p.home, nm = b ? SIM.bn(b) : ''; d.doing = d.gerade = p.st === 'walk' ? (home ? (en ? 'on the way home' : 'auf dem Heimweg') : nm ? (en ? 'on the way to ' : 'auf dem Weg: ') + nm : (en ? 'out for a walk' : 'ist unterwegs')) : (en ? 'standing outside' : 'steht draußen'); } }
+} catch (e) { /* egal */ } return d; }; w._akte = 1; G.person = w; } }
+const VIEW = window.VIEW = {
+  boot(fresh) {
+    ghost = null; tool = null; sel = null; vparts = [];
+    resize();
+    const t0 = performance.now(); fullBake(); VIEW.bakeMs = Math.round(performance.now() - t0);
+    const S = SIM.S;
+    if (S.cam && S.cam.x !== undefined) { cam.x = S.cam.x - VW / 2; cam.y = S.cam.y - VH / 2; }
+    else { const [sx, sy] = toScreen(21 * 16, 15 * 16); cam.x = sx - VW / 2; cam.y = sy - VH / 2; }
+    clampCam();
+  },
+  run() { requestAnimationFrame(frame); },
+  requal() { zoomLimits(); zf = clamp(zf || SCALE, zMin, ZMAX); applyZoom(); },   // GRAFIK: Stufe gewechselt → Zoom-Grenze neu
+  lift(a, fn) {   // GEBIET: Gebiet gekauft → Nebel hebt sich (3,5 s), Gebiet neu backen; fn = Kauf selbst (z. B. alter Ring über G.expand)
+    const from = LKM.slice(); if (fn) fn(); bakeLock(); const to = LKM.slice(); LKM.set(from);
+    const b = tileBox(a.x0 - 1, a.y0 - 1, a.x1 + 1, a.y1 + 1), box = [Math.max(0, Math.floor(b[0] / 4) - 14), Math.max(0, Math.floor(b[1] / 4) - 9), Math.min(FW4 - 1, Math.ceil(b[2] / 4) + 14), Math.min(FH4 - 1, Math.ceil(b[3] / 4) + 9)];   /* NEBELRAND: weicher Rand reicht weiter */
+    if (LIFT) { const P = LIFT.box; box[0] = Math.min(box[0], P[0]); box[1] = Math.min(box[1], P[1]); box[2] = Math.max(box[2], P[2]); box[3] = Math.max(box[3], P[3]); }   // NEBELRAND: zweiter Kauf während der Animation – alten Bereich mitnehmen, sonst bleibt ein halb gelichtetes Rechteck stehen
+    LIFT = { a, from, to, box, t: 0, dur: 3.5 };
+    queueBake(b[0] - 40, b[1] - 80, b[2] + 40, b[3] + 20, [b[0] - 40, b[1] - 80, b[2] + 40, b[3] + 20], true); bakeFogLights();
+  },
+  changed(kind, o) {
+    if (kind === 'o' && window.FUND && !(o && o.bs)) try { FUND.cut(o); } catch (e) { /* egal */ }   // Fundstücke: Baum gefällt (BESONDER: Ausbau einer Besonderheit zählt nicht)
+    if (kind === 'ring') { bakeLock(); { const R = SIM.RINGS[Math.min(2, SIM.S.ring)], b = tileBox(R.x - 1, R.y - 1, R.x + R.w, R.y + R.h); queueBake(b[0], b[1] - 60, b[2], b[3], [b[0], b[1] - 60, b[2], b[3]], true); } return; }   // altes Tal neu backen (Schatten/Verdeckung, verteilt)
+    if (inSim && kind !== 't' && o) { simCh.push(o); return; }   // aus der Simulation: gesammelt und verteilt nachbacken (flushDirty)
+    if (kind === 't') { const b = tileBox(o.x - 1, o.y - 1, o.x + 1, o.y + 1); markDirty(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, true); return; }
+    // Gebäude/Objekt geändert: altes und neues Bild + Schatten/Lichtbereich neu backen
+    const old = inst.filter(s => s.ref === o).map(instBox);
+    buildInst();
+    const now = inst.filter(s => s.ref === o).map(instBox);
+    let bx = [1e9, 1e9, -1e9, -1e9];
+    for (const q of [...old, ...now]) bx = [Math.min(bx[0], q[0]), Math.min(bx[1], q[1]), Math.max(bx[2], q[2]), Math.max(bx[3], q[3])];
+    if (bx[0] > bx[2]) return;
+    const pad = 72; markDirty(bx[0] - pad, bx[1] - pad, bx[2] + pad, bx[3] + pad, false, [bx[0] - 20, bx[1] - 34, bx[2] + 70, bx[3] + 20]);
+    bakeFogLights(); bakeFogMachines();
+  },
+  unsel(e) { if (sel === e) { sel = null; } },
+  center() { const [X, Y] = screenToGround(cam.x + VW / 2, cam.y + VH / 2); return [X, Y + 3]; },
+  camSave() { return { x: cam.x + VW / 2, y: cam.y + VH / 2 }; },
+  get fps() { return fps; },
+};
+Object.defineProperties(G, Object.getOwnPropertyDescriptors({
+  setTool(id) {
+    if (!id) { tool = null; ghost = null; paintHover = null; SIM.relocEnd(); return; }
+    const d = G.BDEF[id]; if (!d) return;
+    if (d.paint || d.paintObj) { tool = id; ghost = null; return; }
+    tool = null; G.setGhost(id);
+  },
+  get tool() { return tool || (ghost ? ghost.t : null); },
+  ghostTo(x, y) { if (ghost) { ghost.x = x; ghost.y = y; const d = SIM.PD(ghost.t); G.focus((x + d.w / 2) * 16, (y + d.h / 2) * 16); } },
+  setGhost(tp) {
+    if (!tp) { ghost = null; tool = null; paintHover = null; SIM.relocEnd(); return; }
+    if (G.BDEF[tp].paint || G.BDEF[tp].paintObj) { tool = tp; ghost = null; return; }
+    tool = null; const [X, Y] = screenToGround(cam.x + VW / 2, cam.y + VH / 2); SIM.setRot(0);
+    let d = SIM.PD(tp), gc = SIM.clampGhost(tp, Math.floor(X / 16 - d.w / 2 + 0.5), Math.floor(Y / 16 - d.h / 2 + 0.5));
+    SIM.setRot(SIM.bestRot(tp, gc[0], gc[1]));
+    if (!SIM.canPlace(tp, gc[0], gc[1])) { let best = null, bd = 1e9, br = 0; for (const r of [0, 1]) { SIM.setRot(r); for (let dy = -12; dy <= 12; dy++) for (let dx = -12; dx <= 12; dx++) { const dd = Math.abs(dx) + Math.abs(dy); if (dd < bd && SIM.canPlace(tp, gc[0] + dx, gc[1] + dy)) { bd = dd; best = [gc[0] + dx, gc[1] + dy]; br = r; } } } SIM.setRot(best ? br : 0); if (best) gc = best; }   // der Bau-Schatten startet auf dem nächsten freien Platz, mit dem Eingang zur Straße   // der Bau-Schatten startet auf dem nächsten freien Platz
+    ghost = { t: tp, x: gc[0], y: gc[1] }; snapT = 0.14;
+  },
+  get ghost() { return ghost; },
+  // Drehen (Q/E, Dreh-Knopf): der Bau-Schatten bleibt um seine Mitte
+  rotGhost() { if (!ghost) return false; const a = SIM.PD(ghost.t), cxg = ghost.x + a.w / 2, cyg = ghost.y + a.h / 2; SIM.setRot(!SIM.rot); const kk = Math.trunc((a.w - a.h) / 2), gc = SIM.clampGhost(ghost.t, ghost.x + kk, ghost.y - kk); ghost.x = gc[0]; ghost.y = gc[1]; snapT = 0.14; SIM.sfx && SIM.sfx('tick'); return true; },
+  confirmGhost() { if (ghost && G.place(ghost.t, ghost.x, ghost.y)) { const tp = ghost.t; ghost = G.BDEF[tp].decor && G.S.gold >= G.BDEF[tp].cost ? ghost : null; return true; } return false; },
+  // Regie-Kamera: Mitte in Weltkoordinaten + Zoom frei setzen (Pinch-Grenzen gelten hier nicht), Eingaben ruhen
+  cine: {
+    get on() { return cineOn; },
+    start() { cineOn = true; gest = null; ptrs.clear(); cineT = performance.now(); },
+    stop() { cineOn = false; zSettleT = 0.3; },
+    get() { const [X, Y] = screenToGround(cam.x + VW / 2, cam.y + VH / 2); return { x: X, y: Y + 3, z: zf || SCALE }; },
+    set(x, y, z) { cineT = performance.now(); if (z) { zf = clamp(z, zMin, ZMAX * 1.1); applyZoom(); } const [sx, sy] = toScreen(x, y - 3, 0); cam.x = sx - VW / 2; cam.y = sy - VH / 2; clampCam(); },
+  },
+  canGhost() { return !!ghost && SIM.canPlace(ghost.t, ghost.x, ghost.y); }, ghostLage() { return ghost ? SIM.lageInfo(ghost.t, ghost.x, ghost.y) : null; },
+  clientOf(wx, wy, z) { const r = cvs.getBoundingClientRect(), s = toScreen(wx, wy, z || 0); return [r.left + (s[0] - cam.x) * r.width / VW, r.top + (s[1] - cam.y) * r.height / VH]; }, ghostWish() { return ghost ? SIM.ghostWish(ghost.t, ghost.x, ghost.y) : []; }, ghostWhy() { return ghost ? SIM.whyNot(ghost.t, ghost.x, ghost.y) : ''; },
+  thumb,
+  setSpeed(s) { if (s === 0) paused = true; else { paused = false; G.S.speed = s; } }, get paused() { return paused; }, hold(v) { uiHold = !!v; }, get held() { return uiHold; },
+  zoom(d) { zAx = innerWidth / 2; zAy = innerHeight / 2; zoomBy(Math.pow(1.3, d), zAx, zAy); zSettleT = 0; }, get zoomScale() { return SCALE; },
+  focus(x, y) { const [sx, sy] = toScreen(x, y - 3, 0); cam.x = sx - VW / 2; cam.y = sy - VH / 2; clampCam(); },
+  unselect() { sel = null; },
+  get fps() { return fps; },
+  view: { get cam() { return cam; }, get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, toScreen, W, H, OX, OY, bake: () => VIEW.bakeMs, bprof: () => BPROF, prof: () => Object.fromEntries(Object.entries(PROF).map(([k, v]) => [k, +v.toFixed(2)])), _dbg: () => ({ HM, SUNB, SKY, KIND, W, HMW, LD, LS, WETB, EMI }), _img(ch, x0, y0, w, h, sc) { const c = A.cv(w, h), x = c.getContext('2d'), im = x.createImageData(w, h); const B = { LD, LS, EMI }[ch]; for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const j = ((y + y0) * W + i + x0) * 3, o = (y * w + i) * 4; for (let k = 0; k < 3; k++) im.data[o + k] = Math.min(255, B[j + k] * sc); im.data[o + 3] = 255; } x.putImageData(im, 0, 0); return c.toDataURL(); }, tileScreen: (x, y) => { const [sx, sy] = toScreen(x * 16 + 8, y * 16 + 8); return [(sx - cam.x) * SCALE, (sy - cam.y) * SCALE]; } },
+}));
+addEventListener('resize', () => { img = null; resize(); });
+
+// Übergang für die alte Menü-Datei (ui.js aus 0.1): ART.bld/mon/hero liefern die neuen Vorschaubilder
+const ART = window.ART = { cv: A.cv, bld: {}, mon: {}, hero: {} };
+for (const k in G.BDEF) Object.defineProperty(ART.bld, k, { get: () => ({ get img() { return thumb(k); }, w: G.BDEF[k].w, h: G.BDEF[k].h }) });
+}

@@ -107,7 +107,7 @@ function targets() {
     if ((b.lv || 1) > 1) ups += (b.lv - 1); }
   const P = S.people, n = P.length, ad = P.filter(p => p.role === 'erwachsen'), jobR = ad.length ? ad.filter(p => p.job).length / ad.length : 0;
   const homes = live.filter(b => { const d = safe(() => DB(b), {}) || {}; return d.cap; });
-  let sec = 0; for (const h of homes) sec += (safe(() => window.SIM.coverOf('sicher', h.x, h.y), 0) + safe(() => window.SIM.coverOf('feuer', h.x, h.y), 0) + safe(() => window.SIM.coverOf('arzt', h.x, h.y), 0)) / 3;
+  let sec = 0; (window.SIM.batch || (f => f()))(() => { for (const h of homes) sec += (safe(() => window.SIM.coverOf('sicher', h.x, h.y), 0) + safe(() => window.SIM.coverOf('feuer', h.x, h.y), 0) + safe(() => window.SIM.coverOf('arzt', h.x, h.y), 0)) / 3; });   // TEMPO: Abdeckung als Stapel (nur lesen)
   sec = homes.length ? sec / homes.length : 0;
   const kids = P.filter(p => p.age < 14).length, festN = S.festN || 0, herz = G.herz || 0, tot = safe(() => window.FUND.TOTAL, 1) || 1, st = S.stat || {};
   return {

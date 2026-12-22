@@ -5,6 +5,7 @@
 // Test-Stadt: eigener Speicherplatz. Solange fogwick_dev_test=1 gilt, liest/schreibt das Spiel „fogwick_v1“ in Wahrheit unter
 // „fogwick_test_v1“ – der normale Spielstand bleibt unberührt (zusätzlich Sicherung „fogwick_v1_backup“).
 (() => {
+  if (window.FOGWICK_DEMO) return;   // DEMO: kein Entwickler-Menü in der Demo
   const CODE = 'nebel1985', K_ON = 'fogwick_dev', K_TEST = 'fogwick_dev_test', K_FPS = 'fogwick_dev_fps', K_ALL = 'fogwick_dev_all';
   const SAVE = 'fogwick_v1', SAVE_OLD = 'misthollow85_v1', TSAVE = 'fogwick_test_v1', TOLD = 'fogwick_test_old', BACKUP = 'fogwick_v1_backup';
   const SP = Storage.prototype, oGet = SP.getItem, oSet = SP.setItem, oDel = SP.removeItem;
@@ -321,7 +322,7 @@
       + H('s_people') + '<div class="dv-g">' + B('p10', tx('pop', { n: 10 })) + B('p50', tx('pop', { n: 50 })) + '</div>'
       + H('s_time') + '<div class="dv-g">' + B('sp1', tx('sp1')) + B('sp10', tx('sp10')) + B('sp30', tx('sp30')) + B('night', tx('night')) + B('morning', tx('morning')) + B('month', tx('month')) + '</div>'
       + H('s_story') + '<div class="dv-g">' + B('skip1', tx('skip1')) + B('wilma', tx('wilma')) + B('fund', tx('fund')) + '</div>'
-      + H('s_view') + '<div class="dv-g">' + B('fps', tx('fps') + ': ' + tx(fpsOn ? 'on' : 'offW'), fpsOn ? 'ghost on' : 'ghost') + ['auto', 'low', 'mid', 'high', 'ultra'].map(k => B('q_' + k, tx('gfx') + ': ' + tx(k), gq === k ? 'ghost on' : 'ghost')).join('') + '</div>'
+      + H('s_view') + '<div class="dv-g">' + B('fps', tx('fps') + ': ' + tx(fpsOn ? 'on' : 'offW'), fpsOn ? 'ghost on' : 'ghost') + ['auto', 'low', 'mid', 'high', 'ultra'].map(k => B('q_' + k, tx('gfx') + ': ' + tx(k), gq === k ? 'ghost on' : 'ghost')).join('') + (window.AUFNAHME ? B('video', window.LANG === 'en' ? 'Video recording' : 'Video-Aufnahme') : '') + '</div>'   // AUFNAHME
       + H('s_city') + '<div class="dv-w">' + esc(tx('cityWarn')) + '</div><div class="dv-g">' + [1, 2, 3, 5, 10].map(k => B('c' + k, cityAsk === k ? tx('cityAsk') : tx('fac', { n: k }), cityAsk === k ? 'pri' : 'ghost')).join('') + (test || rGet(BACKUP) && test ? B('restore', tx('restore'), 'pri') : '') + '</div>'
       + H('s_off') + '<div class="dv-g">' + B('off', tx('devOff')) + '</div>'
       + '</div><div class="dv-r"><button class="pri" id="dv-x">' + esc(tx('close')) + '</button></div>';
@@ -336,6 +337,7 @@
       skip1: skipCh1, wilma: wilmaNow, fund: fundNow,
       fps: () => { const on = rGet(K_FPS) !== '1'; fpsShow(on); toast(tx('t_fps', { s: tx(on ? 'on' : 'offW') })); },
       
+      video: () => { close(); window.AUFNAHME && AUFNAHME.open(); },   // AUFNAHME
       restore: restoreNormal, off: devOff,
     };
     c.querySelectorAll('button[data-a]').forEach(el => {
@@ -343,7 +345,7 @@
         if (a.startsWith('q_')) return gfx(a.slice(2));
         if (/^c\d+$/.test(a)) { const k = +a.slice(1); if (cityAsk !== k) { cityAsk = k; setTimeout(() => { if (cityAsk === k) { cityAsk = 0; if (document.getElementById('dv-card')) open(); } }, 6000); return open(); } cityAsk = 0; return bigCity(k); }
         const f = act[a]; if (!f) return; try { f(); } catch (e) { console.error(e); }
-        if (document.getElementById('dv-card') && ['skip1', 'wilma', 'fund', 'restore', 'off'].indexOf(a) < 0) open();
+        if (document.getElementById('dv-card') && ['skip1', 'wilma', 'fund', 'restore', 'off', 'video'].indexOf(a) < 0) open();
       };
     });
   }

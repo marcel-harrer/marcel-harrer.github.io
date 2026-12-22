@@ -118,10 +118,11 @@
   function discover(id, loud) {
     const sp = BY[id], r = rec(id); if (!sp || !r || r.f) return false; r.f = 1; apply(sp.fx);
     fx.push({ x: (r.x + sp.w / 2) * 16, y: (r.y + sp.h / 2) * 16, t: 0 });
-    if (loud !== false) setTimeout(() => { try {
+    const busy = () => !!(G.ghost || G.tool || (window.REGIE && REGIE.busy));   // POLISH: nie mitten im Bauen/Verschieben unterbrechen
+    if (loud !== false) { const go = () => { if (busy()) return setTimeout(go, 1500); try {
       if (window.STORY && STORY.dialog) { const dd = sp.de, ee = sp.en; STORY.dialog(sp.who, [{ de: dd[1], en: ee[1] }, { de: dd[2], en: ee[2] }], { p: { name: pn() }, mood: sp.mood }); }
       else if (window.ui && ui.toast) ui.toast(tx('got', { n: sp.name }));
-    } catch (e) { console.warn('besonder', e); } }, 3900);
+    } catch (e) { console.warn('besonder', e); } }; setTimeout(go, 3900); }
     return true;
   }
   function upgrade(id) {

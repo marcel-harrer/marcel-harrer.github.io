@@ -618,10 +618,10 @@ window.ui = {
   placing() {
     const G = GG(); if (!G.ghost) return;
     mode = 'ghost'; curTool = G.ghost.t; $('tbar').hidden = true;
-    $('place').hidden = false; const rl = safe(() => SIM.relocating, 0); $('placehint').textContent = bName(G.ghost.t) + ' · ' + (rl === 2 ? t('s_up_ask') : rl ? t('s_up_pick') : T('tapToPlace'));
-    { const sm = document.createElement('small'); sm.className = 'krot'; sm.textContent = tt('k_drehTip') || ''; $('placehint').appendChild(sm); if ($('rotb')) $('rotb').setAttribute('aria-label', tt('k_dreh') || 'Drehen'); }
+    $('place').hidden = false; const rl = safe(() => SIM.relocating, 0);   // BAU2: Text der Leiste setzt ui.lage (Ergebnis statt „Tippe auf einen freien Platz“)
+    if ($('rotb')) { $('rotb').setAttribute('aria-label', tt('k_dreh') || 'Drehen'); $('rotb').title = tt('k_drehTip') || ''; }
     $('placeimg').src = thumb(G.ghost.t);
-    { const gr = safe(() => G.S.gruend, null), sh = gr && gr.t === G.ghost.t ? gr.share : 0; $('okb').textContent = (rl === 2 ? t('s_up_yes') : T('place')) + ' (' + fmt(G.BDEF[G.ghost.t].cost - sh) + '\u00a0G)'; } ui.update(); ui.lage && ui.lage();
+    { const gr = safe(() => G.S.gruend, null), sh = gr && gr.t === G.ghost.t ? gr.share : 0; $('okb').textContent = (rl === 2 ? t('s_up_yes') : T('place')) + ' (' + fmt(G.BDEF[G.ghost.t].cost - sh) + '\u00a0G)'; } ui.update(); ui.lage && ui.lage(); setTimeout(() => ui.keepGhost && ui.keepGhost(), 0);   // BAU2
   },
   endPlacing() { toolOff(); },
   tool(id) { pickTool(id); },
@@ -765,21 +765,6 @@ try {
   let sig = '';
   const auC = {}, auImg = window.auImg = ui.auImg = k => { if (!auC[k]) { const A = SIM.AUS[k], c = document.createElement('canvas'); c.width = 11; c.height = 11; const x = c.getContext('2d'); x.fillStyle = A.hex; x.beginPath(); x.arc(5.5, 5.5, 5.5, 0, 7); x.fill(); x.fillStyle = '#fff8e6'; x.beginPath(); x.arc(5.5, 5.5, 4.4, 0, 7); x.fill(); x.fillStyle = A.hex; A.px.forEach((r, j) => [...r].forEach((ch, i) => { if (ch === '#') x.fillRect(i + 2, j + 2, 1, 1); })); auC[k] = c.toDataURL(); } return '<img class="kai" src="' + auC[k] + '" alt="">'; };
   const sgn = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v);
-  // Tafel immer neben dem Bau-Schatten (gegenüberliegende Seite, mit Abstand): Haus und Drehung bleiben sichtbar
-  ui.lagePos = () => {
-    ui.roadPos && ui.roadPos();
-    const el = $('klage'), G = GG(), g = el && !el.hidden && G.ghost; if (!g || !G.clientOf) return;
-    const d = (window.SIM && SIM.PD ? SIM.PD(g.t) : G.BDEF[g.t]), pts = safe(() => [[0, 0, 0], [d.w, 0, 0], [0, d.h, 0], [d.w, d.h, 0], [d.w / 2, d.h / 2, 26 + Math.max(d.w, d.h) * 14]].map(([i, j, z]) => G.clientOf((g.x + i) * 16, (g.y + j) * 16, z)), null); if (!pts) return;
-    const B = { l: Math.min(...pts.map(p => p[0])) - 6, r: Math.max(...pts.map(p => p[0])) + 6, t: Math.min(...pts.map(p => p[1])) - 6, b: Math.max(...pts.map(p => p[1])) + 6 }; ui.ghostRect = { left: B.l, right: B.r, top: B.t, bottom: B.b };
-    el.style.transform = 'none'; const w = el.offsetWidth, h = el.offsetHeight, gap = 10, R = id => { const n = $(id); if (!n || n.hidden) return null; const r = n.getBoundingClientRect(); return r.height ? r : null; };
-    const obs = ['top', 'goal', 'khud', 'place', 'tbar', 'dock', 'klern', 'speed'].map(R).filter(Boolean), tl = Math.max(4, ...['top'].map(R).filter(Boolean).map(r => r.bottom + 4)), bl = Math.min(innerHeight - 4, ...['place', 'tbar'].map(R).filter(Boolean).map(r => r.top - 4));
-    const cy = (B.t + B.b) / 2, cx = (B.l + B.r) / 2, land = innerWidth > innerHeight;
-    const cands = [[B.r + gap, cy - h / 2], [B.l - gap - w, cy - h / 2], [cx - w / 2, B.t - gap - h], [cx - w / 2, B.b + gap]], order = land ? [0, 1, 2, 3] : [2, 3, 0, 1];
-    const hit = (x, y, r) => !(x + w <= r.left || x >= r.right || y + h <= r.top || y >= r.bottom);
-    let best = null, bs = 1e9;
-    for (const k of order) { let [x, y] = cands[k]; x = Math.max(4, Math.min(innerWidth - w - 4, x)); y = Math.max(tl, Math.min(bl - h, y)); const sc = (hit(x, y, ui.ghostRect) ? 1000 : 0) + obs.filter(r => hit(x, y, r)).length * 10 + order.indexOf(k); if (sc < bs) { bs = sc; best = [x, y]; } }
-    el.style.left = Math.round(best[0]) + 'px'; el.style.top = Math.round(best[1]) + 'px';
-  };
   // Kein Straßenanschluss: Knopf „Straße anbauen (x G)“ + Vorschau des Feldwegs (gelbe Punkte auf den Feldern)
   ui.roadCheck = () => { const G = GG(), g = G.ghost && $('place') && !$('place').hidden ? G.ghost : null; let pl = null;
     if (g && safe(() => G.ghostWhy(), '') === 's_no_weg') pl = safe(() => SIM.roadPlan(g.t, g.x, g.y), null); ui.roadPl = pl;
@@ -787,31 +772,120 @@ try {
     if (rb) { rb.hidden = !pl; if (pl) rb.textContent = t('s_road_auto', { g: pl.cost }); }
     let pv = $('kroadpv'); if (!pv) { pv = document.createElement('div'); pv.id = 'kroadpv'; document.body.appendChild(pv); } pv.hidden = !pl; if (pl && pv._n !== pl.tiles.length) { pv.innerHTML = pl.tiles.map(() => '<i></i>').join(''); pv._n = pl.tiles.length; } ui.roadPos(); };
   ui.roadPos = () => { const pv = $('kroadpv'), G = GG(); if (!pv || pv.hidden || !ui.roadPl || !G.clientOf) return; ui.roadPl.tiles.forEach((tl, i) => { const p = G.clientOf(tl[0] * 16 + 8, tl[1] * 16 + 8, 0), d = pv.children[i]; if (d) { d.style.left = Math.round(p[0]) + 'px'; d.style.top = Math.round(p[1]) + 'px'; } }); };
+  // BAU2: Bau-Leiste zeigt das Ergebnis (die schwebende Tafel #klage und #kwhy sind abgeschafft): große Kachel „n froh / m grantig“, Kombo-Zeile, wichtigste Einzelzeile; ungültig = kurzer Grund am Feld + Satz mit Lösung in der Leiste
+  const B2S = {
+    de: { froh: '{n} froh', grantig: '{n} grantig', none: 'keine', noneS: 'Nachbarn in Reichweite', lage: 'Lage', fine: 'Guter Platz – tippe auf Bauen.', kombo: 'Kombo +{p} %',
+      x_strasse: 'Straße im Weg', x_belegt: 'Schon belegt', x_wasser: 'Wasser', x_land: 'Land fehlt', x_rand: 'Kartenrand', x_weg: 'Keine Straße am Eingang', x_stage: 'Stufe fehlt', x_rights: 'Baurecht fehlt', x_any: 'Geht hier nicht',
+      w_strasse: 'Hier liegt eine Straße – tippe auf freie Wiese.', w_belegt: 'Hier steht schon etwas – tippe auf einen freien Platz.', w_wasser: 'Hier ist Wasser – tippe auf festen Boden.', w_land: 'Dieses Land gehört noch nicht dazu – bau näher an der Stadt.', w_rand: 'Zu nah am Kartenrand – zieh es weiter hinein.', w_any: 'Hier geht es nicht – tippe auf einen freien Platz.',
+      nahOk: 'Nah genug an der Haltestelle.', nahFar: 'Zu weit weg – bau im gelben Bereich (höchstens {n} Felder zur Haltestelle).', nahStar: 'Der Stern zeigt einen guten Platz.' },
+    en: { froh: '{n} happy', grantig: '{n} grumpy', none: 'none', noneS: 'neighbours in reach', lage: 'Location', fine: 'Good spot – tap Build.', kombo: 'Combo +{p} %',
+      x_strasse: 'Road in the way', x_belegt: 'Already taken', x_wasser: 'Water', x_land: 'Not your land', x_rand: 'Map edge', x_weg: 'No road at the door', x_stage: 'Rank too low', x_rights: 'Needs building right', x_any: 'Not here',
+      w_strasse: 'There\u2019s a road here – tap on open grass.', w_belegt: 'Something already stands here – tap a free spot.', w_wasser: 'That\u2019s water – tap on solid ground.', w_land: 'This land isn\u2019t yours yet – build closer to town.', w_rand: 'Too close to the map edge – drag it further in.', w_any: 'Not possible here – tap a free spot.',
+      nahOk: 'Close enough to the bus stop.', nahFar: 'Too far – build inside the yellow area (at most {n} tiles from the bus stop).', nahStar: 'The star marks a good spot.' } };
+  const b2 = (k, o) => { const L0 = B2S[document.documentElement.lang === 'en' ? 'en' : 'de'], s = L0[k] || B2S.de[k] || k; return o ? s.replace(/\{(\w+)\}/g, (m, q) => o[q] != null ? o[q] : m) : s; };
+  const WHY = { s_no_strasse: 'strasse', s_no_belegt: 'belegt', s_no_wasser: 'wasser', s_no_land: 'land', s_no_rand: 'rand', s_no_weg: 'weg', s_needStage: 'stage', s_needRights: 'rights' };
+  const coarse = () => { try { return matchMedia('(pointer:coarse)').matches; } catch (e) { return false; } };
+  const b2dom = () => { const p = $('place'); if (!p || p.classList.contains('b2')) return; p.classList.add('b2');
+    const hd = document.createElement('div'); hd.className = 'b2head'; hd.innerHTML = '<b id="b2name"></b><span id="b2kinds"></span>';
+    const tl = document.createElement('div'); tl.id = 'b2tile'; tl.hidden = true; tl.innerHTML = '<b></b><small></small>';
+    const ph = $('placehint'), im = $('placeimg'); if (im) im.after(hd); else p.prepend(hd); hd.after(tl); if (ph) ph.textContent = '';
+    for (const id of ['kbwhy', 'kbkombo']) if (!$(id)) { const e = document.createElement('div'); e.id = id; e.hidden = true; document.body.appendChild(e); } };
+  const nahRule = tp => { const G = GG(), S = G.S; if (!S) return null;
+    if (tp === 'lamp' && S.flags && S.flags.wm === 2) return { n: 4, task: true };
+    if (tp === 'bahnsteig') { const k2 = S.story && S.story.k2; if (k2 && k2.bahnNah) return null; const q = safe(() => STORY.current, null); return { n: 6, task: !!(q && q.id === 'k2_bahnsteig') }; }
+    return null; };
+  const nahCalc = g => { const R = nahRule(g.t), bs = R && GG().S.b.find(b => b.t === 'bushalt'); if (!bs) return null; const d = SIM.PD(g.t), set = new Set(); let star = null, sd = 1e9;
+    for (let dy = -R.n; dy <= R.n; dy++) for (let dx = -R.n; dx <= R.n; dx++) { const m = Math.abs(dx) + Math.abs(dy); if (m > R.n) continue; const x = bs.x + dx, y = bs.y + dy;
+      for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) if (safe(() => SIM.unlocked(x + i, y + j), false)) set.add((x + i) + ',' + (y + j));
+      if (R.task && m < sd && safe(() => SIM.canPlace(g.t, x, y), false)) { sd = m; star = [x, y, d.w, d.h]; } }
+    return { set, star, n: R.n, task: R.task, inR: Math.abs(g.x - bs.x) + Math.abs(g.y - bs.y) <= R.n }; };
+  const komboPartners = (g, K) => { if (!K || !K.ids || !K.ids.length) return []; const d = SIM.PD(g.t), o = [];
+    for (const tp of K.ids) { let best = null, bd = 1e9; for (const b of GG().S.b) { if (b.t !== tp || b.closed) continue; const e = SIM.DB(b), gx = Math.max(0, b.x - (g.x + d.w), g.x - (b.x + e.w)), gy = Math.max(0, b.y - (g.y + d.h), g.y - (b.y + e.h)), gp = Math.hypot(gx, gy); if (gp <= 5 && gp < bd) { bd = gp; best = { x: b.x, y: b.y, w: e.w, h: e.h, t: b.t }; } } if (best) o.push(best); }
+    return o; };
+  let nahK = '', nahC = null;   // BAU2
+  ui.b2 = {};
   ui.lage = () => {
-    const G = GG(); let el = $('klage');
+    const G = GG(); b2dom();
     const g = G.ghost && $('place') && !$('place').hidden ? G.ghost : null, L = g ? safe(() => G.ghostLage(), null) : null;
     ui.roadCheck && ui.roadCheck();
     ui.ghostEff = L && L.eff && !(G.S.gruend && G.S.gruend.t === g.t) ? L.eff : null;
-    if (!L || (!L.home && !L.eff)) { if (el) el.hidden = true; sig = ''; return; }
-    if (!el) { el = document.createElement('div'); el.id = 'klage'; document.body.appendChild(el); el.addEventListener('pointerdown', e => { if (!e.target.closest('.kmore')) return; e.preventDefault(); e.stopPropagation(); ui.lageMore = !ui.lageMore; sig = ''; ui.lage(); }, true); }
-    const more = !!ui.lageMore, E = L.eff, au = E ? E.au : [], kn = k => esc(t('s_ak_' + k));
-    let h = '', cls = 'n';
-    const chipsOf = list => list.map(a => '<span class="kau ' + (a[1] > 0 ? 'p' : 'm') + '">' + auImg(a[0]) + kn(a[0]) + (more ? ' ' + sgn(a[1]) + '<small>' + esc((a[2] === 1 ? t('s_lt_feld1') : t('s_lt_feld', { n: a[2] }))) + (a[3] && tt('s_auy_' + a[3]) ? ' · ' + esc(t('s_auy_' + a[3])) : '') + '</small>' : '') + '</span>').join('');
-    if (L.home) {
-      cls = L.total >= 4 ? 'g' : L.total < -1 ? 'r' : 'n';
-      const ks = Object.keys(L.kinds || {}).map(k => [k, L.kinds[k]]).filter(x => Math.abs(x[1]) >= 0.5).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])), pos = ks.filter(x => x[1] > 0).slice(0, 3), neg = ks.filter(x => x[1] < 0).slice(0, 2);
-      h = '<b>' + esc(more ? t('s_lg_line', { l: L.label, v: sgn(L.total) }) : tt('s_lg_line').split('{l}')[0] + L.label) + '</b>' + (pos.length || neg.length ? '<div class="kaus">' + pos.map(x => '<span class="kau p">' + auImg(x[0]) + kn(x[0]) + '</span>').join('') + neg.map(x => '<span class="kau m">' + auImg(x[0]) + kn(x[0]) + '</span>').join('') + '</div>' : '<small>' + esc(t('s_lg_none')) + '</small>');
-      const d = G.BDEF[g.t]; if (d.zg) h += '<i class="p"><span>' + esc(t('s_lt_for', { g: t('s_grp_' + d.zg) })) + '</span></i>'; else if (L.best && L.worst && L.best.v - L.worst.v >= 1) h += '<small>' + esc(t('s_lt_best', { a: t('s_grp_' + L.best.g), b: t('s_grp_' + L.worst.g) })) + '</small>';
-      if (more) h += L.items.slice(0, 4).map(r => '<i class="' + (r.v > 0 ? 'p' : 'm') + '"><span>' + esc((r.n > 1 ? r.n + '× ' : '') + r.name) + '</span><u>' + sgn(r.v) + '</u></i>').join('');
-    } else {
-      cls = !E.n ? 'n' : E.bad > E.good ? 'r' : E.good ? 'g' : 'n';
-      h = '<div class="kaus">' + chipsOf(au.filter(a => a[1] > 0)) + chipsOf(au.filter(a => a[1] < 0)) + '</div>' + E.lines.slice(0, 2).map(o => '<i class="' + (o.v > 0.05 ? 'p' : o.v < -0.05 ? 'm' : '') + '"><span>' + esc(o.txt) + '</span></i>').join('') + '<small>' + esc(E.n ? t('s_lt_homes', { g: E.good, b: E.bad }) : t('s_lt_noHomes')) + '</small>';
+    { const ol = $('klage'); if (ol) ol.hidden = true; }
+    if (!g) { ui.b2 = {}; sig = ''; for (const id of ['kbwhy', 'kbkombo']) { const e = $(id); if (e) e.hidden = true; } return; }
+    const more = !!ui.lageMore, E = ui.ghostEff, kn = k => esc(t('s_ak_' + k)), valid = !!safe(() => G.canGhost(), false), why = safe(() => G.ghostWhy(), ''), d = G.BDEF[g.t] || {};
+    { const nk = g.t + g.x + ',' + g.y + SIM.rot + '|' + G.S.b.length; if (nk !== nahK) { nahK = nk; nahC = safe(() => nahCalc(g), null); } }
+    if (nahC && nahC.task && nahC.star && g !== ui._b2g && !safe(() => SIM.relocating, 0)) { ui._b2g = g; const s0 = nahC.star; if (s0[0] !== g.x || s0[1] !== g.y) { G.ghostTo(s0[0], s0[1]); nahK = ''; return ui.placing(); } }   // Story-Aufgabe: Schatten startet am Stern (bester Platz), Kamera dorthin
+    ui._b2g = g;
+    ui.b2 = { nah: nahC, kombo: valid && L ? komboPartners(g, L.kombo) : [], why: valid ? '' : why, pct: L && L.kombo && L.kombo.ids.length ? Math.round(L.kombo.pct / L.kombo.ids.length) : 0 };
+    // Kopf: Name + Wirkungs-Arten
+    let kinds = '';
+    if (L && L.home) { const ks = Object.keys(L.kinds || {}).map(k => [k, L.kinds[k]]).filter(x => Math.abs(x[1]) >= 0.5).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])); kinds = ks.filter(x => x[1] > 0).slice(0, 3).concat(ks.filter(x => x[1] < 0).slice(0, 2)).map(x => '<span class="b2k ' + (x[1] > 0 ? 'p' : 'm') + '">' + auImg(x[0]) + kn(x[0]) + '</span>').join(''); }
+    else if (E) kinds = E.au.filter(a => a[1] > 0).concat(E.au.filter(a => a[1] < 0)).map(a => '<span class="b2k ' + (a[1] > 0 ? 'p' : 'm') + '">' + auImg(a[0]) + kn(a[0]) + '</span>').join('');
+    // Ergebnis-Kachel
+    let tile = null;
+    if (valid && L && L.home) tile = { c: L.total >= 4 ? 'g' : L.total < -1 ? 'r' : 'n', b: L.label, s: b2('lage') + (more ? ' ' + (L.total > 0 ? '+' : L.total < 0 ? '−' : '±') + Math.abs(L.total) : '') };
+    else if (valid && E) tile = E.n ? { c: E.bad > E.good ? 'r' : E.good && !E.bad ? 'g' : 'n', b: b2('froh', { n: E.good }), s: b2('grantig', { n: E.bad }) } : { c: 'n', b: b2('none'), s: b2('noneS') };
+    // Info-Zeilen: ungültig = Satz mit Lösung; sonst Nähe-Regel/Wunsch/Geld, Kombo, wichtigste Einzelzeile
+    const lines = [];
+    if (!valid) { const w = WHY[why]; let s; if (w === 'weg') s = tt(coarse() ? 's_no_wegT' : 's_no_weg') || b2('w_any'); else if (w === 'stage') s = T('s_needStage', { s: stageNm(d.tier) }); else if (w === 'rights') s = T('s_needRights', { n: d.rights }); else s = b2('w_' + (w || 'any')); lines.push(['bad', s]); }
+    else {
+      if (nahC) lines.push([nahC.inR ? 'good' : 'warn', nahC.inR ? b2('nahOk') : b2('nahFar', { n: nahC.n }) + (nahC.star ? ' ' + b2('nahStar') : '')]);
+      const gw = safe(() => G.ghostWish(), []); if (gw.length) { const okN = gw.filter(x => x.ok); lines.push(okN.length ? ['good', t('s_gw_ok', { n: okN.map(x => x.name).join(', ') })] : ['warn', t('s_gw_far', { n: gw[0].name, d: gw[0].dist - gw[0].r })]); }
+      if (why === 's_no_geld') lines.push(['warn', T('s_no_geldX', { g: fmt((safe(() => SIM.relocating, 0) ? SIM.moveCost() : d.cost || 0) - G.S.gold) })]);
+      if (L && L.kombo && L.kombo.have.length) lines.push(['kb', t('s_kb_ring', { b: L.kombo.have.join(', '), p: L.kombo.pct })]);
+      if (L && L.home) { if (d.zg) lines.push(['', t('s_lt_for', { g: t('s_grp_' + d.zg) })]); else if (L.best && L.worst && L.best.v - L.worst.v >= 1) lines.push(['', t('s_lt_best', { a: t('s_grp_' + L.best.g), b: t('s_grp_' + L.worst.g) })]); }
+      else if (E && E.lines.length) { const o = ui._b2main = E.lines.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0]; lines.push([o.v > 0.05 ? 'good' : o.v < -0.05 ? 'warn' : '', o.txt]); }
+      if (safe(() => SIM.relocating, 0) && lines.length < 2) lines.push(['', t((x => x && (x.decor || x.land || x.paintObj || x.flat))(d) ? 's_mv_hintN' : 's_mv_hint')]);
+      if (!lines.length) lines.push(['good', b2('fine')]);
+      if (more) { if (L && L.home) for (const r of L.items.slice(0, 3)) lines.push(['m', (r.n > 1 ? r.n + '× ' : '') + r.name + ' ' + (r.v > 0 ? '+' : '−') + Math.abs(r.v)]); else if (E) for (const o of E.lines.filter(o => o !== ui._b2main).slice(0, 3)) lines.push(['m', o.txt]); }
     }
-    if (L.kombo) h += L.kombo.have.length ? '<i class="p"><span>' + esc(t('s_kb_ring', { b: L.kombo.have.join(', '), p: L.kombo.pct })) + '</span></i>' : L.kombo.want.length ? '<small>' + esc(t('s_kb_want', { b: L.kombo.want.slice(0, 3).join(', ') })) + '</small>' : '';   // WELLE 1: Kombo-Bonus im Platzier-Ring
-    { let mb = $('lmorb'); if (!mb && $('rotb')) { mb = document.createElement('button'); mb.id = 'lmorb'; mb.type = 'button'; mb.className = 'ghost'; $('rotb').after(mb); mb.onclick = e => { e.stopPropagation(); ui.lageMore = !ui.lageMore; sig = ''; ui.lage(); }; } if (mb) mb.textContent = t(more ? 's_lt_less' : 's_lt_more'); }   // „Mehr“ in der Bau-Leiste, nicht auf der Tafel (Tafel fängt keine Tipps ab)
-    const ns = cls + h; if (ns !== sig) { sig = ns; el.className = cls; el.innerHTML = h; }
-    el.hidden = false; ui.lagePos();
+    const show = more ? lines : lines.slice(0, 2);
+    { let mb = $('lmorb'); if (!mb && $('rotb')) { mb = document.createElement('button'); mb.id = 'lmorb'; mb.type = 'button'; mb.className = 'ghost'; $('rotb').after(mb); mb.onclick = e => { e.stopPropagation(); ui.lageMore = !ui.lageMore; sig = ''; ui.lage(); }; } if (mb) mb.textContent = t(more ? 's_lt_less' : 's_lt_more'); }   // „Mehr“: Einzelwerte + Wärmekarte
+    const ns = bName(g.t) + '|' + kinds + '|' + JSON.stringify(tile) + '|' + JSON.stringify(show) + valid;
+    if (ns !== sig) { sig = ns; $('b2name').textContent = bName(g.t); $('b2kinds').innerHTML = kinds; const te = $('b2tile'); te.hidden = !tile; if (tile) { te.className = tile.c; te.firstChild.textContent = tile.b; te.lastChild.textContent = tile.s; }
+      $('placehint').innerHTML = show.map(l => '<span class="b2l ' + l[0] + '">' + esc(l[1]) + '</span>').join(''); }
+    { const kw = $('kbwhy'), w = WHY[why]; if (kw) { kw.hidden = valid; if (!valid) kw.textContent = b2('x_' + (w || 'any')); } }
+    { const kk = $('kbkombo'); if (kk) { const n = ui.b2.kombo.length; kk.hidden = !n; if (n && kk.children.length !== n) kk.innerHTML = ui.b2.kombo.map(() => '<i></i>').join(''); for (const c of kk.children) c.textContent = b2('kombo', { p: ui.b2.pct }); } }
+    ui.lagePos();
   };
+  // Lage der Schildchen am Feld (Grund, Kombo) + Rechteck des Bau-Schattens (für lern.js), jedes Bild neu
+  ui.lagePos = () => {
+    ui.roadPos && ui.roadPos();
+    const G = GG(), g = G.ghost; if (!g || !G.clientOf || !$('place') || $('place').hidden) return;
+    const d = SIM.PD(g.t), pts = safe(() => [[0, 0, 0], [d.w, 0, 0], [0, d.h, 0], [d.w, d.h, 0], [d.w / 2, d.h / 2, 16 + Math.max(d.w, d.h) * 10]].map(([i, j, z]) => G.clientOf((g.x + i) * 16, (g.y + j) * 16, z)), null); if (!pts) return;
+    const B = { left: Math.min(...pts.map(p => p[0])) - 6, right: Math.max(...pts.map(p => p[0])) + 6, top: Math.min(...pts.map(p => p[1])) - 6, bottom: Math.max(...pts.map(p => p[1])) + 6 }; ui.ghostRect = B;
+    const R = id => { const n = $(id); if (!n || n.hidden) return null; const r = n.getBoundingClientRect(); return r.height ? r : null; }, pl = R('place'), topB = Math.max(4, ...['top', 'khud', 'goal'].map(R).filter(Boolean).map(r => r.bottom + 4)), botB = pl ? pl.top - 4 : innerHeight - 4;
+    const put = (el, x, y, y2) => { const w = el.offsetWidth, h = el.offsetHeight; let Y = y - h; if (Y < topB) Y = y2 + 2 + h <= botB ? y2 + 2 : topB;   // oben kein Platz (Kopfzeile) → unter das Feld, sonst an den Rand
+      const X = Math.max(4, Math.min(innerWidth - w - 4, x - w / 2)); el.style.visibility = y2 < topB || y > botB || x < 0 || x > innerWidth ? 'hidden' : ''; el.style.left = Math.round(X) + 'px'; el.style.top = Math.round(Math.max(topB, Math.min(botB - h, Y))) + 'px'; };   // nur verstecken, wenn das Feld selbst nicht zu sehen ist
+    const kw = $('kbwhy'); if (kw && !kw.hidden) put(kw, (B.left + B.right) / 2, B.top - 2, B.bottom);
+    const kk = $('kbkombo'); if (kk && !kk.hidden) [...kk.children].forEach((c, i) => { const p = ui.b2.kombo[i]; if (!p) return; const q = G.clientOf((p.x + p.w / 2) * 16, (p.y + p.h / 2) * 16, 20 + p.h * 10), q2 = G.clientOf((p.x + p.w) * 16, (p.y + p.h) * 16, 0); put(c, q[0], q[1], q2[1]); });
+  };
+  { const loop = () => { try { const G = window.G; if (G && G.ghost && $('place') && !$('place').hidden) ui.lagePos(); } catch (e) { /* egal */ } requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+  // Kamera hält den Bau-Schatten sichtbar (nicht hinter der Leiste oder der Kopfzeile) – nur nach dem Loslassen, sanft
+  let down = 0, camA = null;
+  let gAt = '';
+  addEventListener('pointerdown', () => { down++; camA = null; const g = GG().ghost; gAt = g ? g.x + ',' + g.y : ''; }, true);
+  const upF = () => { down = Math.max(0, down - 1); const g = GG().ghost; if (!down && g && g.x + ',' + g.y !== gAt) setTimeout(() => ui.keepGhost && ui.keepGhost(), 40); };   // nur wenn der Schatten bei dieser Berührung bewegt wurde (Karte frei verschieben bleibt möglich)
+  addEventListener('pointerup', upF, true); addEventListener('pointercancel', upF, true);
+  ui.keepGhost = () => { const G = GG(), g = G.ghost; if (down || !g || !G.view || !$('place') || $('place').hidden) return; ui.lagePos(); const B = ui.ghostRect; if (!B) return;
+    const R = id => { const n = $(id); if (!n || n.hidden) return null; const r = n.getBoundingClientRect(); return r.height ? r : null; }, pl = R('place'), top = Math.max(4, ...['top', 'khud', 'goal'].map(R).filter(Boolean).map(r => r.bottom + 6)), bot = (pl ? pl.top : innerHeight) - 14;
+    let dy = 0, dx = 0; const hb = B.bottom - B.top; if (B.bottom > bot) dy = B.bottom - bot; if (B.top - dy < top) dy = hb > bot - top ? B.bottom - bot : B.top - top; if (B.left < 8) dx = B.left - 8; else if (B.right > innerWidth - 8) dx = B.right - innerWidth + 8;
+    if (Math.abs(dy) < 2 && Math.abs(dx) < 2) return; const v = G.view, r = $('game').getBoundingClientRect(), k = v.VW / r.width, sx = v.cam.x, sy = v.cam.y, tx = dx * k, ty = dy * k, t0 = performance.now(), me = camA = {};
+    const st = () => { if (camA !== me || down || !GG().ghost) return; const q = Math.min(1, (performance.now() - t0) / 260), e = 1 - Math.pow(1 - q, 3); v.cam.x = sx + tx * e; v.cam.y = sy + ty * e; if (q < 1) requestAnimationFrame(st); }; requestAnimationFrame(st); };
+  { const st = document.createElement('style'); st.textContent = /* BAU2 */
+    '#klage,#kwhy{display:none!important}' +
+    'body #place.b2{display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-start!important;gap:6px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(560px,calc(100vw - 16px))!important;max-width:min(560px,calc(100vw - 16px))!important;box-sizing:border-box!important;padding:7px 8px 8px!important;bottom:calc(env(safe-area-inset-bottom) + 10px)!important}body #place.b2[hidden]{display:none!important}' +
+    'body #place.b2 #placeimg{flex:none;width:44px;height:44px;order:0}body #place.b2 .b2head{order:1;flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:1px;line-height:1.1}#b2name{font-weight:400;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    'body #place.b2 img.kai{width:16px!important;height:16px!important;border:0!important;background:none!important;border-radius:0!important;flex:none}#b2kinds{display:flex;flex-wrap:wrap;gap:0 8px;font-size:14px}#b2kinds:empty{display:none}.b2k{display:inline-flex;align-items:center;gap:2px;white-space:nowrap}.b2k.p{color:#2f7a2a}.b2k.m{color:#b0301e}' +
+    '#b2tile{order:2;flex:none;min-width:104px;max-width:46%;box-sizing:border-box;text-align:center;padding:2px 8px 3px;border:2px solid #9a7a4a;border-radius:7px;background:#f6ead0;color:#5a3a14;line-height:1.05}#b2tile[hidden]{display:none!important}#b2tile b{display:block;font-size:21px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#b2tile small{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '#b2tile.g{background:#d9f2c6;border-color:#3f8a3a;color:#1f5a1c}#b2tile.r{background:#f9d6cf;border-color:#b0301e;color:#8a1a10}' +
+    'body #place.b2 #placehint{order:5;flex:1 1 100%!important;max-width:none!important;font-size:14px!important;line-height:1.22;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;margin:0;display:flex;flex-direction:column;gap:2px}' +
+    '#placehint .b2l{display:block}#placehint .b2l.bad{background:#f9d6cf;border:2px solid #b0301e;color:#8a1a10;border-radius:6px;padding:2px 6px;text-align:center;font-size:15px}#placehint .b2l.good{color:#2f6a22}#placehint .b2l.warn{color:#9a4a0a}#placehint .b2l.kb{color:#7a5200}#placehint .b2l.m{font-size:13px;opacity:.85}' +
+    'body #place.b2 button{order:6;min-height:48px!important;height:48px!important;box-sizing:border-box}body #place.b2 #rotb{flex:0 0 48px!important;width:48px!important;max-width:48px!important;min-width:48px!important;height:48px!important}body #place.b2 #lmorb{flex:0 0 auto!important;min-width:64px!important;padding:2px 10px!important}body #place.b2 #nob{flex:1 1 0!important;min-width:0}body #place.b2 #roadb{flex:1 1 100%!important}body #place.b2 #roadb[hidden]{display:none!important}body #place.b2 #okb{order:7;flex:1 1 100%!important}' +
+    '@media (orientation:landscape) and (max-height:520px){body #place.b2{display:grid!important;grid-template-columns:40px minmax(0,1fr) auto 48px auto minmax(88px,.9fr);grid-auto-rows:auto;align-items:center!important;width:min(760px,calc(100vw - 16px))!important;max-width:min(760px,calc(100vw - 16px))!important;gap:4px 6px!important;padding:5px 8px 6px!important;bottom:calc(env(safe-area-inset-bottom) + 6px)!important}' +
+    'body #place.b2 #placeimg{width:38px;height:38px;grid-column:1;grid-row:1}body #place.b2 .b2head{grid-column:2;grid-row:1}#b2tile{grid-column:3;grid-row:1;max-width:none}#b2name{font-size:16px}#b2tile b{font-size:18px}body #place.b2 #placehint{grid-column:1/4;grid-row:2;font-size:13px!important;align-self:start}' +
+    'body #place.b2 #rotb{grid-column:4;grid-row:1}body #place.b2 #lmorb{grid-column:5;grid-row:1}body #place.b2 #nob{grid-column:6;grid-row:1}body #place.b2 #okb{grid-column:4/7;grid-row:2;align-self:start}body #place.b2 #roadb{grid-column:1/-1;grid-row:3}}' +
+    '#kbwhy,#kbkombo>i{position:fixed;z-index:19;pointer-events:none;white-space:nowrap;font-style:normal;font-size:14px;line-height:1.1;padding:2px 7px;border-radius:5px;box-shadow:0 2px 0 rgba(40,20,0,.35)}#kbwhy{color:#8a1a10;background:#fde3dc;border:2px solid #b0301e}#kbwhy[hidden],#kbkombo[hidden]{display:none!important}#kbkombo>i{color:#5a3a00;background:#fff1c2;border:2px solid #c99a2a}';
+    document.head.appendChild(st); }
 }
 }
 // ---------- Planen statt Malen (r29): Steuerung je Objekt-Art ----------
@@ -997,7 +1071,7 @@ try {
     { const d = G.BDEF[b.t], po = d.paintObj; if (po) d.paintObj = 0; try { G.setGhost(b.t); } finally { if (po) d.paintObj = po; } } SIM.setRot(r); /* TIPP: Pinsel-Deko (Bäume, Blumen, Felder) zum Verschieben als einzelner Schatten */ if (G.ghost) { G.ghost.x = b.x; G.ghost.y = b.y; } G.ghostTo && G.ghostTo(b.x, b.y); ui.placing(); };
   const boot = () => { const G = window.G; if (!G || !G.place || !ui.placing) return setTimeout(boot, 200);
     const op = G.place; G.place = function (tp, x, y) { const mb = SIM.movingB; if (mb && mb.t === tp) { const ok = SIM.moveTo(x, y); if (ok) setTimeout(() => { if (window.G.ghost && window.G.ghost.t === tp && !SIM.movingB) ui.endPlacing(); }, 0); return ok; } return op.apply(this, arguments); };   // TIPP: nach dem Versetzen Schatten weg (Deko würde sonst weiter „bauen“)
-    const pl = ui.placing; ui.placing = function () { pl.apply(this, arguments); if (SIM.relocating && window.G.ghost) { const c = SIM.moveCost(); $('okb').textContent = t('s_mv_ok', { g: c ? c + '\u00a0G' : t('s_mv_free') }); const h = $('placehint'); if (h && h.firstChild) h.firstChild.textContent = ui._bm.bName(G.ghost.t) + ' · ' + t((d => d && (d.decor || d.land || d.paintObj || d.flat))(G.BDEF[G.ghost.t]) ? 's_mv_hintN' : 's_mv_hint')   /* POLISH: Natur/Deko ohne Bewohner-Text */; } }; };
+    const pl = ui.placing; ui.placing = function () { pl.apply(this, arguments); if (SIM.relocating && window.G.ghost) { const c = SIM.moveCost(); $('okb').textContent = t('s_mv_ok', { g: c ? c + '\u00a0G' : t('s_mv_free') }); /* BAU2: Verschiebe-Hinweis kommt jetzt aus ui.lage (Leiste) */ } }; };
   boot();
 })();
 
