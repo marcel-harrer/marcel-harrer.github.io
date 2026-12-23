@@ -291,7 +291,7 @@
 
     { nr: 132, id: 'traktor', g: 'T', ic: 'tupfer', cool: 2, w: 0.6, demo: true, ruf: { gemuetlich: 0.5 },
       name: L('Traktor auf der Straße', 'Tractor on the road'),
-      when: H => H.season <= 2 && H.hour >= 7 && H.hour < 18 && H.blds(['hof', 'feld', 'dairyfarm', 'orchard']).length > 0,
+      when: H => H.season <= 2 && H.hour >= 7 && H.hour < 18 && H.blds(['hof', 'feld', 'dairyfarm', 'orchard']).length > 0 && H.blds(['landmaschinen']).length > 0 && (window.G && G.S && G.S.people.some(p => p.auto)),   // 31-FIX: Traktor erst mit Landmaschinen-Händler, Auto erst wenn jemand eins hat
       cast(H) { const ch = bF(H, HOMES().concat(SHOPS())); if (!ch) return null; return rd(H, ch.F, {}, {}, null, 12); },
       steps: [['prop', 'tr', 'tractor', 'vIn', { veh: 1, run: 1, trailer: 'hay' }], turn('tr', 'vIn', 'vOut'), ['move', 'tr', 'vOut', 16], ['wait', 3], ['prop', 'c0', 'car', 'vIn', { veh: 1, liv: 2, run: 1 }], turn('c0', 'vIn', 'vOut'), ['move', 'c0', 'vMid', 9], ['fx', 'dust', 'vIn', { dur: 3 }], ['wait', 5], ['sfx', 'hupe', 0.2], ['wait', 4],
         ['set', 'tr', 'wave', 1], ['wait', 4], ['move', 'c0', 'vOut', 4], ['unprop', 'tr'], ['wait', 4], ['unprop', 'c0']] },
@@ -435,7 +435,7 @@
     // =====================================================================================================
     { nr: 27, id: 'ernte', g: 'S', col: 'gelb', ic: 'ballen', cool: 8, w: 0.7, main: 'f', demo: true, ruf: { fleissig: 0.8, gemuetlich: 0.4 },
       name: L('Erntetag', 'Harvest day'), doing: { f: L('fährt die Ernte ein', 'bringing in the harvest'), '*': L('hilft bei der Ernte', 'helping with the harvest') },
-      when: H => H.cal && (H.cal.month === 7 || H.cal.month === 8) && H.hour >= 9 && H.hour < 18 && !H.rain,
+      when: H => H.cal && (H.cal.month === 7 || H.cal.month === 8) && H.hour >= 9 && H.hour < 18 && !H.rain && H.blds(['landmaschinen']).length > 0,   // 31-FIX: Erntetag mit Traktor erst mit Landmaschinen-Händler
       cast(H) { const ch = bF(H, ['feld']); if (!ch) return null; const hf = H.blds(['hof'])[0], f = (hf && H.workers(hf).find(p => H.free(p, { work: hf.id }))) || H.near(ch.F.at, 16, adult, 1)[0]; if (!f) return null;
         const ce = H.center(ch.b), B = mk(H, ch.F, { f: [0.6, 0], h0: [0.8, 1.2], h1: [0.9, -1.2], b0: [0.4, 1.8], b1: [0.4, -1.8] }, { f }); B.sp.t0 = [ce[0] - 20, ce[1]]; B.sp.t1 = [ce[0] + 20, ce[1]]; B.sp.t2 = B.sp.door; return B; },
       steps: [['prop', 'tr', 'tractor', 't0', { veh: 1, run: 1, trailer: 'empty' }], ['sfx', 'traktor', 0.4], turn('tr', 't0', 't1'), ['move', 'tr', 't1', 5], ['fx', 'dust', 't0', { dur: 5 }], ['go', 'f', 'f'], ['extras', 'x', 2, ['h0', 'h1'], { r: 14, f: p => p.age >= 12, face: 'f' }], ['prop', 'pf0', 'pitchfork', '@x0', { hold: 1 }], ['prop', 'pf1', 'pitchfork', '@x1', { hold: 1 }],
