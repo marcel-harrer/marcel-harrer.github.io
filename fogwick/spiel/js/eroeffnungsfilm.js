@@ -426,7 +426,8 @@ film('rathaus', () => { const J = [], A = { gl: [] }; common(J);
     if (k > 0) for (let y = 150; y < 180; y++) { const ww = (88 - 88 * (1 - k)) * (1 + (y - 150) / 40); dr(160 + ox - ww / 2, y, ww, 1, '#ffd890', 0.18 * k); }
     // Leute kommen dazu (links/rechts) und winken
     const L = A.leute; const walk = (fr, x0, x1, t0, y) => { const q = cl((t - t0) / 1.6, 0, 1); if (t < t0) return; const x = lerp(x0, x1, ss(0, 1, q)), f = q < 1 ? fr[((t * 6) | 0) % 2 ? 0 : 2] : fr[(t * 2 | 0) % 2 ? 1 : 0]; dimg(f, x, y - f.height + 1); };
-    walk(L[0], 330, 230, 1.3, 168); walk(L[1], -40, 40, 1.5, 172); walk(L[2], 350, 262, 1.9, 172);
+    const nL = (() => { try { return Math.max(1, Math.min(3, window.G && G.S ? G.S.people.filter(q => !q.main).length : 3)); } catch (e) { return 3; } })();   // 29-FIX: nur so viele Leute wie wirklich im Ort wohnen
+    walk(L[0], 330, 230, 1.3, 168); if (nL > 1) walk(L[1], -40, 40, 1.5, 172); if (nL > 2) walk(L[2], 350, 262, 1.9, 172);
     // Rosie mit dem großen Schlüssel vor der Tür
     const rx = 92 + ox, ry = 156 - A.rosieS.height + 1; dimg(A.rosieS, rx, ry); const kx = rx + A.rosieS.width / 2 + 14, ky = ry + 26, tw = t < AUF ? Math.sin(t * 8) * 0.5 : 0; dr(kx, ky + tw, 10, 2, '#d4a444'); dr(kx + 8, ky - 2 + tw, 4, 6, '#d4a444'); dr(kx + 9, ky - 1 + tw, 2, 4, '#7a5418'); dr(kx - 2, ky - 1, 3, 4, '#f0cc70');
     confetti(A.blat, t, AUF + 0.6); dynEnd(pan, 0);
