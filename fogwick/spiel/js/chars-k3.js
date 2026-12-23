@@ -220,6 +220,38 @@ const DEKO = {
       for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = y * S + x; if (rand[i]) { neu[i] = 1; continue; } if ((x > 0 && rand[i - 1]) || (x < S - 1 && rand[i + 1]) || (y > 0 && rand[i - S]) || (y < S - 1 && rand[i + S])) { neu[i] = 1; const o = i * 4; O[o] = 150; O[o + 1] = 190; O[o + 2] = 255; O[o + 3] = al; } }
       rand = neu; }
   },
+  // K3-P3 – Wilma in Farbe (wenn sie in Fogwick wohnt): dieselbe junge Frau von 1926, jetzt warm und deckend. Kastanienbraunes Haar mit
+  // Wasserwellen und Wangenlocken, rosa Haarband mit Perle und heller Feder, fliederfarbenes Kleid, runder cremeweißer Kragen, zartes Rouge.
+  wilmaf(O) {
+    const S = SZ, n = S * S, H = new Uint8Array(n), A = new Uint8Array(n), mix = (a, b, t) => a + (b - a) * t;
+    WHAAR.forEach((row, y) => { for (const [a, b] of row) for (let x = a; x <= b; x++) H[y * S + x] = 1; });
+    for (let y = 21; y <= 33; y++) for (let x = 33; x <= 35; x++) H[y * S + x] = 1;
+    for (let i = 0; i < n; i++) {
+      const o = i * 4; if (O[o + 3] < 20) continue; A[i] = 1;
+      const x = i % S, y = (i / S) | 0, R0 = O[o], G0 = O[o + 1], B0 = O[o + 2], l = (R0 * 3 + G0 * 6 + B0) / 2550;
+      let r, g, b;
+      if (H[i]) { const t = Math.min(1, l * 2.1); r = mix(58, 150, t); g = mix(34, 96, t); b = mix(24, 60, t);
+        const w = y < 20 ? (y + Math.round(1.4 * Math.sin(x * 0.55)) + 40) % 4 : (x + Math.round(Math.sin(y * 0.8)) + 40) % 3 === 0 ? 0 : 2;
+        if (w === 0) { r += 46; g += 34; b += 22; } else if (w === 1) { r -= 14; g -= 10; b -= 8; } }
+      else if (l < 0.2) { r = 52; g = 30; b = 34; }
+      else if (R0 > G0 * 1.5 && R0 > B0 * 1.4 && R0 > 120) { r = R0; g = G0; b = B0; }   // Zunge, Lippenrot bleiben
+      else if (B0 > R0 + 30) { const t = Math.min(1, l * 1.9); r = mix(118, 214, t); g = mix(102, 196, t); b = mix(168, 240, t); }
+      else { const t = Math.pow(Math.min(1, l * 1.35), 0.9); r = mix(188, 255, t); g = mix(132, 226, t); b = mix(112, 202, t); }   // Haut heller und wärmer als im Baukasten-Bild
+      O[o] = r; O[o + 1] = g; O[o + 2] = b; O[o + 3] = 255;
+    }
+    const P = (x, y, c, frei) => { const i = y * S + x, o = i * 4; if (x < 0 || y < 0 || x >= S || y >= S || (!frei && !A[i])) return; O[o] = c[0]; O[o + 1] = c[1]; O[o + 2] = c[2]; if (!A[i]) { O[o + 3] = 255; A[i] = 1; } };
+    const blend = (x, y, c, k) => { const i = y * S + x, o = i * 4; if (!A[i] || H[i]) return; O[o] = mix(O[o], c[0], k); O[o + 1] = mix(O[o + 1], c[1], k); O[o + 2] = mix(O[o + 2], c[2], k); };
+    const hell = [206, 150, 104], dunkel = [44, 26, 20], band = [240, 176, 190], band2 = [204, 132, 154], feder = [252, 246, 230], feder2 = [226, 212, 190];
+    for (const [x, y] of [[25, 6], [25, 7], [24, 8], [24, 9], [24, 10], [23, 11], [23, 12], [23, 13]]) P(x, y, hell);
+    for (const [cx, cy] of [[12, 31], [37, 30]]) { for (const [dx, dy] of [[-1, -1], [0, -2], [1, -1], [1, 0], [1, 1], [0, 2], [-1, 1]]) if (H[(cy + dy) * S + cx + dx]) P(cx + dx, cy + dy, hell); if (H[cy * S + cx]) P(cx, cy, dunkel); }
+    for (let x = 0; x < S; x++) { if (H[14 * S + x]) P(x, 14, band); if (H[15 * S + x]) P(x, 15, band2); if (H[13 * S + x] && x % 5 === 2) P(x, 13, [252, 214, 222]); }
+    P(14, 14, [255, 255, 255]); P(15, 14, [255, 244, 214]); P(14, 15, [250, 226, 160]); P(15, 15, [222, 180, 96]);
+    for (const [x, y] of [[13, 13], [12, 12], [12, 11], [11, 10], [11, 9], [10, 8], [10, 7]]) P(x, y, feder, 1);
+    for (const [x, y] of [[13, 11], [12, 9], [11, 7], [10, 10], [9, 8], [9, 6]]) P(x, y, feder2, 1);
+    for (const [y, a, b] of [[40, 15, 19], [41, 14, 19], [42, 15, 18], [43, 16, 17]]) for (let x = a; x <= b; x++) { P(x, y, [252, 246, 232]); P(49 - x, y, [252, 246, 232]); }
+    for (const [x, y] of [[14, 42], [15, 43], [16, 44], [17, 44], [18, 43], [19, 42]]) { P(x, y, [150, 128, 182]); P(49 - x, y, [150, 128, 182]); }
+    for (const [x, y, k] of [[18, 30, 0.34], [19, 30, 0.4], [18, 31, 0.26], [19, 31, 0.3], [30, 30, 0.4], [31, 30, 0.34], [30, 31, 0.3], [31, 31, 0.26]]) blend(x, y, [236, 132, 138], k);
+  },
 };
 const WHAAR = [[],[],[],[],[],[[20,27]],[[18,29]],[[16,31]],[[15,32]],[[14,33]],[[13,34]],[[12,35]],[[12,36]],[[11,36]],[[11,37]],[[10,37]],[[10,38]],[[9,38]],[[9,38]],[[9,38]],[[9,22],[29,39]],[[9,16],[36,39]],[[9,16],[36,39]],[[9,16],[36,39]],[[8,16],[36,39]],[[10,16],[36,39]],[[8,16],[36,39]],[[8,16],[36,40]],[[8,16],[36,40]],[[8,16],[36,39]],[[8,15],[36,39]],[[8,15],[36,39]],[[9,15],[36,38]],[[10,15],[36,37]],[[11,16],[36,36]],[[12,16]],[[13,16]],[[14,15],[32,33]],[],[],[],[],[],[],[],[],[],[]];   // Haar-Bereich von Wilmas Kopf, je Zeile [von, bis]
 
@@ -227,6 +259,8 @@ const WHAAR = [[],[],[],[],[],[[20,27]],[[18,29]],[[16,31]],[[15,32]],[[14,33]],
 // Im Dialog: eigenes Porträt (junge Frau von 1926). Der kleine Geist aus chars.js bleibt die Figur in der Spielwelt.
 const WMOOD = { nett: 'nett', lachen: 'lachen', angst: 'angst', nachdenklich: 'nachdenklich', traurig: 'naja', naja: 'naja', mies: 'naja', schlimm: 'naja', wolke: 'naja', ernst: 'ernst', stolz: 'stolz', verlegen: 'verlegen', idee: 'idee', frage: 'idee', ruf: 'idee', ueberrascht: 'idee', herz: 'nett', froh: 'nett', gut: 'nett', musik: 'nett', verknallt: 'nett', super: 'lachen', ok: 'nachdenklich', neutral: 'nachdenklich' };
 function wilma(mood, size) { return portrait(WILMA_LOOK, WMOOD[mood] || 'nett', size || SZ); }
+const WILMAF_LOOK = Object.assign({}, WILMA_LOOK, { k3: 'wilmaf' }); GEO.wilmaf = GEO.wilma;   // K3-P3: gleiches Grundbild wie der Geist → gleiche Maße
+function wilmaFarbe(mood, size) { return portrait(WILMAF_LOOK, WMOOD[mood] || 'nett', size || SZ); }   // K3-P3: Wilma in Farbe, 5 Stimmungen wie wilmaMoods
 try { const st = document.createElement('style'); st.textContent = '#kdlg.ghost .kd-port{background:radial-gradient(circle at 50% 36%,#3e5c94,#131d40 82%)!important;border-color:#27365e!important}'
   + '#kdlg .kd-port .kbub{right:-16px!important;top:-27px!important;width:26px!important;height:32px!important}'; (document.head || document.documentElement).appendChild(st); } catch (e) { /* ohne Nachtblau */ }
 
@@ -274,5 +308,5 @@ function ui(lookIn, mood, ghost, who) {
   } catch (e) { return null; }
 }
 
-window.CHARSK3 = { _haar: () => { const g = c => window.PEOPLEART.portrait(Object.assign({}, WILMA_LOOK, { hair: { style: 'bob', color: c } }), 'neutral', SZ).getContext('2d').getImageData(0, 0, SZ, SZ).data, A = g('dunkelbraun'), B = g('hellblond'), R = []; for (let y = 0; y < SZ; y++) { const r = []; let st = -1; for (let x = 0; x <= SZ; x++) { const o = (y * SZ + x) * 4, h = x < SZ && A[o + 3] > 20 && diff(A, B, o) > 24 && !(y >= 21 && y <= 36 && x >= 17 && x <= 35); if (h && st < 0) st = x; if (!h && st >= 0) { r.push([st, x - 1]); st = -1; } } R.push(r); } return R; }, _messen: k => { const L = basis(k === 'wilma' ? WILMA_LOOK : look(k)); return messen(m => window.PEOPLEART.portrait(L, m, SZ).getContext('2d').getImageData(0, 0, SZ, SZ).data); }, keys: KEYS, moods: MOODS, wilmaMoods: ['nett', 'lachen', 'angst', 'nachdenklich', 'traurig'], bubbles: Object.keys(BI), bubble: id => BI[id] ? bubble(id) : null, look, portrait, wilma, ui };
+window.CHARSK3 = { wilmaFarbe, /* K3-P3 */ _haar: () => { const g = c => window.PEOPLEART.portrait(Object.assign({}, WILMA_LOOK, { hair: { style: 'bob', color: c } }), 'neutral', SZ).getContext('2d').getImageData(0, 0, SZ, SZ).data, A = g('dunkelbraun'), B = g('hellblond'), R = []; for (let y = 0; y < SZ; y++) { const r = []; let st = -1; for (let x = 0; x <= SZ; x++) { const o = (y * SZ + x) * 4, h = x < SZ && A[o + 3] > 20 && diff(A, B, o) > 24 && !(y >= 21 && y <= 36 && x >= 17 && x <= 35); if (h && st < 0) st = x; if (!h && st >= 0) { r.push([st, x - 1]); st = -1; } } R.push(r); } return R; }, _messen: k => { const L = basis(k === 'wilma' ? WILMA_LOOK : look(k)); return messen(m => window.PEOPLEART.portrait(L, m, SZ).getContext('2d').getImageData(0, 0, SZ, SZ).data); }, keys: KEYS, moods: MOODS, wilmaMoods: ['nett', 'lachen', 'angst', 'nachdenklich', 'traurig'], bubbles: Object.keys(BI), bubble: id => BI[id] ? bubble(id) : null, look, portrait, wilma, ui };
 })();

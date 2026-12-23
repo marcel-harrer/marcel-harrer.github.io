@@ -315,6 +315,13 @@
         N('weiter', L('Wachstum ist gut', 'Growth is good'), L('Fogwick wächst weiter. Man wird sich schon aneinander gewöhnen.', 'Fogwick keeps growing. People will get used to one another.'), { ruf: { cozy: -2 }, laune: { haendler: 1, alte: -1.5 }, konto: 10 }),
         ST(L('Rosie strickt jetzt für jeden Neuen einen Topflappen. Sie kommt kaum hinterher.', 'Rosie now knits a pot holder for every newcomer. She can barely keep up.'), { laune: { alte: 0.3 }, konto: -10 })] })),
 
+    // ===== K3-P5 · Versammlung „auf dem Platz“ (Kapitel 3, Aufgabe 8): öffnet nur die Geschichte (js/k3-bau.js → ENTSCH.zwinge), nie der Zufall (sig = nie, nicht in WELLE1).
+    // Texte aus K3TXT.Q.versammlung.katalog. Stimmungsbild: {zahl} dafür · {zahl2} dagegen · {ort} wegen der Krapfen ({n} ist im Brief schon der Name) =====
+    ...((KT => KT ? [fall({ nr: 228, id: 'werkPlatz', art: 'versammlung', thema: null, gut: 1, g: 'S', szene: 'platz', col: 'blau', ic: 'saal', cool: 24, w: 0, ab: { pop: 0, kap: 3 }, lager: ['belegschaft', 'alte'], k3: 1,
+      name: KT.titel, sig: () => false }, () => ({
+      frist: 6, title: KT.titel, lines: [{ de: KT.bild.de.replace('{n}', '{ort}'), en: KT.bild.en.replace('{n}', '{ort}') }],
+      def: 'ok', still: KT.text, opts: [J('ok', KT.ok, KT.text, { herz: 1 })] }))] : [])(typeof window !== 'undefined' && window.K3TXT && window.K3TXT.Q && window.K3TXT.Q.versammlung && window.K3TXT.Q.versammlung.katalog)),
+
     // ===== C · Friedliche Proteste (4): sichtbar am Ort, blockieren nie eine Aktion des Spielers =====
     fall({ nr: 224, id: 'hangwald', art: 'protest', thema: 'wald', g: 'S', szene: 'decken', col: 'gruen', ic: 'schild', cool: 48, w: 1, ab: { pop: 80, kap: 2 }, ruf: { cozy: 0.3 },
       name: L('Decken am Waldrand', 'Blankets at the forest edge'), sig: H => s(H, 'wald.felderVerlorenJahr') >= 12 || s(H, 'konto.wald') >= 75 }, () => ({

@@ -39,7 +39,15 @@
       de: ['Mühlenweg', 'Wo der Mühlbach das Tal verlässt. Platz für Gewerbe und Werkstätten.'], en: ['Mill Lane', 'Where the brook leaves the valley. Room for trade and workshops.'] },
     { id: 'fernblick', nb: ['obst', 'muehle'], x0: 63, y0: 43, x1: 78, y1: 54, cost: 6000, sign: [64, 48], tree: 0.2, kind: ['pine', 'bush', 'rock', 'pine'],
       de: ['Fernblick', 'Die äußerste Ecke des Tals. Von hier sieht man an klaren Tagen bis zu den Bergen.'], en: ['Far View', 'The far corner of the valley. On clear days you can see the mountains.'] },
+    // ---- K3-P2: Ostband (Spalten 79–94, Karte 96×56), Kapitel 3. Namen/Beschreibung kommen aus K3TXT.gebiet (P6), Preise [S] ----
+    { id: 'werk', weg: 1, lock: 3, x0: 79, y0: 1, x1: 94, y1: 21, cost: 5000, special: 1, sign: [80, 20], tree: 0.2, kind: ['bush', 'dead', 'pine', 'rock'], k3: 'Works Gate' },
+    { id: 'trasse1', lock: 3, fest: 1, nb: ['werk'], x0: 79, y0: 22, x1: 93, y1: 33, cost: 3000, sign: [80, 27], tree: 0.42, kind: ['bush', 'bush', 'bush', 'dead'], k3: 'Old Line 1' },
+    { id: 'trasse2', lock: 3, fest: 1, nb: ['trasse1'], x0: 79, y0: 34, x1: 93, y1: 44, cost: 3500, sign: [80, 37], tree: 0.42, kind: ['bush', 'bush', 'dead', 'pine'], k3: 'Old Line 2' },
+    { id: 'trasse3', lock: 3, fest: 1, nb: ['trasse2'], x0: 79, y0: 45, x1: 93, y1: 54, cost: 4000, sign: [80, 49], tree: 0.42, kind: ['bush', 'bush', 'pine', 'dead'], k3: 'Old Line 3' },
   ];
+  // K3-P2: Texte der Ostband-Gebiete aus window.K3TXT.gebiet[id] = { name, desc } (je String oder { de, en }); ohne Text nur der Eigenname
+  for (const a of AREAS) if (a.k3) for (const l of ['de', 'en']) Object.defineProperty(a, l, { get() { const g = window.K3TXT && K3TXT.gebiet && K3TXT.gebiet[a.id], pick = v => v && typeof v === 'object' ? v[l] : v; return [(g && pick(g.name)) || a.k3, (g && pick(g.desc)) || '']; } });
+  const OSTW = 80;   // K3-P2: Breite der Karte 0.18–0.26; Baum-Nummern links davon bleiben 20000 + y·80 + x
   // Die alten Ringe (900 / 2600) sind jetzt ganz normale Gebiete: gleiche Karte, gleicher Kauf. Gespeichert bleibt S.ring.
   const RINGA = [
     { id: 'dorfrand', ring: 1, cost: 900, sign: [8, 14], de: ['Dorfrand', 'Das Land gleich hinter den ersten Häusern. Günstig und nah am Rathaus.'], en: ['Village Edge', 'The land just past the first houses. Cheap and close to the town hall.'] },
@@ -70,6 +78,7 @@
   const frei = () => { const S = Sr(); return !!(S && S.flags && S.flags.wegeFrei); };
   function terNeu(x, y) {   // WEG
     if (x < OLD_W && y < OLD_H) return null;
+    if (x >= 79 && window.K3WELT) { const k = K3WELT.ter(x, y); if (k != null) return k; }   // K3-P2: Fluss im Ostband
     if (((x - 33) / 5.2) ** 2 + ((y - 38) / 2.6) ** 2 <= 1) return 2;
     if (x === 70 && y === 22) return 6;   // alte Steinbrücke (Brücke = 6, Bild st_steinbruecke)
     if (y === 22 && x >= 63 && x <= 78) return 2;
@@ -82,6 +91,7 @@
   const ter = (x, y) => frei() ? terNeu(x, y) : terAlt(x, y);
   function terAlt(x, y) {
     if (x < OLD_W && y < OLD_H) return null;
+    if (x >= 79 && window.K3WELT) { const k = K3WELT.ter(x, y); if (k != null) return k; }   // K3-P2: Fluss im Ostband
     // See im Seeufer
     if (((x - 33) / 5.2) ** 2 + ((y - 38) / 2.6) ** 2 <= 1) return 2;
     // Mühlbach (mit Straßenbrücke = Straße)
@@ -111,7 +121,12 @@
     for (let y = 0; y < 44; y++) for (let x = 0; x < 64; x++) { const rr = r(), k = r(); n++; if (x < MW && y < MH) put(x, y, rr, k, n); }
     // 2) neue Fläche: eigener Zufall, Nummern ab 20000 nach Lage
     let s2 = 424242; const r2 = () => ((s2 = (s2 * 16807) % 2147483647) / 2147483647);
-    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const rr = r2(), k = r2(); if (x < 64 && y < 44) continue; put(x, y, rr, k, 20000 + y * MW + x); }
+    // K3-P2: läuft immer über 80 Spalten (Karte 0.18–0.26) → gleicher Zufall und gleiche Nummern, auch wenn die Karte breiter ist
+    for (let y = 0; y < MH; y++) for (let x = 0; x < OSTW; x++) { const rr = r2(), k = r2(); if (x < 64 && y < 44) continue; if (x < MW) put(x, y, rr, k, 20000 + y * OSTW + x); }
+    // 3) K3-P2: Ostband (ab Spalte 80): eigener Zufall, Nummern ab 30000; Gleis und feste Büsche bleiben frei
+    let s3 = 271985; const r3 = () => ((s3 = (s3 * 16807) % 2147483647) / 2147483647), K3 = window.K3WELT;
+    for (let y = 0; y < MH; y++) for (let x = OSTW; x < MW; x++) { const rr = r3(), k = r3(); if (K3 && K3.reserviert(x, y)) continue; put(x, y, rr, k, 30000 + y * 16 + (x - OSTW)); }
+    if (K3) try { K3.gen(objs, startTer, cut); } catch (e) { console.warn('k3welt', e); }   // K3-P2: Gleis, Orte, feste Büsche
     if (window.BESONDER) try { BESONDER.gen(objs, startTer); } catch (e) { console.warn('besonder', e); }   // BESONDER: eine Besonderheit pro Gebiet
   }
 
@@ -141,7 +156,7 @@
   }
   function close() { const c = document.getElementById('gb-card'); if (c) c.remove(); }
   const ringBlock = a => a.ring && Sr() && Sr().ring < a.ring - 1;
-  const nachbarFehlt = a => !!(frei() && !a.ring && !a.weg && a.nb && !a.nb.some(has));   // WEG: Kauf-Regel „grenzt an eigenes Land oder an einen Weg“
+  const nachbarFehlt = a => !!((frei() || a.fest) && !a.ring && !a.weg && a.nb && !a.nb.some(has));   // K3-P2: fest = feste Reihenfolge auch bei alten Ständen   // WEG: Kauf-Regel „grenzt an eigenes Land oder an einen Weg“
   const nbNamen = a => a.nb.map(n => BY[n] && BY[n][L()][0]).filter(Boolean).join(L() === 'en' ? ' or ' : ' oder ');
   function offer(id) {
     const a = BY[id]; if (!a || has(id)) return false; css(); close();

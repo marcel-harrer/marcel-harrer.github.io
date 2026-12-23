@@ -126,12 +126,21 @@
 
   // ---------- Stadtbus ----------
   function stopsNow() { const s = A.busStops ? A.busStops() : []; return s || []; }
+  // K3-P4: Linie statt Schleife – der Stadtbus pendelt Halt 1 → … → letzter Halt → zurück. Reihenfolge: ab Halt 1 (Bushaltestelle) immer der nächste Halt
+  // (Luftlinie), egal in welcher Reihenfolge gebaut wurde. Fahrzeit i→j = Summe der Teilstrecken dazwischen (beide Richtungen gleich).
+  function lineOrder(stops) {
+    if (!stops || stops.length < 3) return (stops || []).slice();
+    const rest = stops.slice(1), out = [stops[0]];
+    while (rest.length) { const z = out[out.length - 1]; let bi = 0, bd = 1e9; for (let i = 0; i < rest.length; i++) { const d = Math.abs(rest[i][0] - z[0]) + Math.abs(rest[i][1] - z[1]); if (d < bd) { bd = d; bi = i; } } out.push(rest.splice(bi, 1)[0]); }
+    return out;
+  }
   function busMatrix(stops) {
     const n = stops.length; if (n < 2) return null;
-    const cells = stops.map(cellOf), leg = [];
-    for (let i = 0; i < n; i++) { const a = cells[i], b = cells[(i + 1) % n]; const v = at(field(a, 1), b); leg.push(v === INF ? INF : v * CFG.busF + CFG.busDwell * U); }
-    const R = [];   // R[i][j] Fahrzeit i→j entlang der Schleife (Zehntel-Min.)
-    for (let i = 0; i < n; i++) { R[i] = new Float64Array(n); let s = 0; for (let k = 1; k < n; k++) { const j = (i + k) % n; s += leg[(i + k - 1) % n]; R[i][j] = s; } }
+    stops = lineOrder(stops);
+    const cells = stops.map(cellOf), pos = [0];   // pos[k] = Fahrzeit von Halt 1 bis Halt k (Zehntel-Min.), INF ab einer Lücke ohne Straße
+    for (let i = 0; i < n - 1; i++) { const v = at(field(cells[i], 1), cells[i + 1]); pos.push(v === INF || pos[i] === INF ? INF : pos[i] + v * CFG.busF + CFG.busDwell * U); }
+    const R = [];
+    for (let i = 0; i < n; i++) { R[i] = new Float64Array(n); for (let j = 0; j < n; j++) R[i][j] = i === j ? 0 : pos[i] === INF || pos[j] === INF ? INF : Math.abs(pos[j] - pos[i]); }
     return { cells, R, n };
   }
   function busFor(stops) {
@@ -312,7 +321,7 @@
 
   const api = {
     CFG, attach, rebuild: () => { ver = null; check(); }, check, minutes, commute, weight, level, offersFor, offerText,
-    jobScore, jobPen, pen, betterOpen, assignJobs, switchCands, commuteMood, cover, hints, busPreview, tx, TX,
+    jobScore, jobPen, pen, betterOpen, assignJobs, switchCands, commuteMood, cover, hints, busPreview, lineOrder, tx, TX,   // K3-P4: lineOrder
     // Vorrechnen: alle Angebots-Felder (Gehen; mit car=true auch Auto) sofort statt bei Bedarf
     warm(car) { check(); for (const o of offerList()) { field(o.cell, 0); if (car) field(o.cell, 1); } const m = busFor(); return fields.size; },
     // Vorrechnen in Häppchen (je Bild aufrufen): rechnet Gehen-Felder der Angebote, bis ms verbraucht sind; true = fertig

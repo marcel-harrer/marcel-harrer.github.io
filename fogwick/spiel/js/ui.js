@@ -4,7 +4,7 @@
 // Baumenü mit Kategorien + Unter-Reitern, Kopfzeile mit Kalender/Einwohner/Herz/Ansehen, Anheften von Personen.
 {
 const $ = id => document.getElementById(id);
-const GAME_VERSION = window.GAME_VERSION = '0.26b';   // Spielversion – nur hier ändern
+const GAME_VERSION = window.GAME_VERSION = '0.27a';   // Spielversion – nur hier ändern
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let sheetKind = null, sheetObj = null, newConfirm = false, sheetT = 0;
 const GG = () => window.G || {};
@@ -82,6 +82,7 @@ function portWho(d) {
     let p = d.pid ? ppl.find(x => x.id === d.pid) || null : null;
     if (!p && w) p = ppl.find(x => nmOf(x) === w) || null;
     if (!p && w && typeof t === 'function') { const tp = String(t('s_fam', { n: '\u0001' })).split('\u0001'); if (tp.length === 2 && w.startsWith(tp[0]) && w.endsWith(tp[1])) { const ln = w.slice(tp[0].length, w.length - tp[1].length); p = ppl.filter(x => x.last === ln).sort((a, b) => (b.age >= 18) - (a.age >= 18) || (b.age || 0) - (a.age || 0))[0] || null; } }
+    if (look && !(p && p.key)) { const N = [], add = o => { for (const k in (o || {})) if (typeof o[k] === 'string') N.push(o[k]); }; add((window.K2TXT || {}).names); add((window.K3TXT || {}).names); for (const m of ((window.STORY_IN || {}).mains || [])) N.push(m.first + ' ' + m.last); if (N.includes(w)) return { look, person }; }   // K3-P1 PORTRAET: Story-Figur mit eigenem Porträt geht immer vor einem gleichnamigen Bewohner
     if (p && !(p.key && look)) return { look: (window.PEOPLE && PEOPLE.lookNow) ? PEOPLE.lookNow(p) : p.look, person: { age: p.age, sex: p.sex } };   // Hauptfiguren mit eigenem Porträt-Aussehen (K2/K3) behalten es
     if (p && !person) person = { age: p.age, sex: p.sex };
     if (!p && !look && d.stranger && w && window.PEOPLEART && PEOPLEART.random) { let h = 7; for (const ch of w) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const fn = w.split(/\s+/)[0], fem = /(a|e|y|ie|ine|een|ice|th|ah|ey|elle|ette|ly|nn)$/i.test(fn) && !/^(Steve|George|Mike|Joe|Dave|Eddie|Jesse|Lee|Andy|Billy|Bobby|Jimmy|Danny|Harvey|Wayne|Neville|Clyde|Luke|Kyle|Jake|Shane|Lance|Bruce|Pete|Abe|Ike|Joshua|Ezra|Elijah|Luca|Nicola)$/i.test(fn); for (let k = 0; k < 24; k++) { look = PEOPLEART.random((h + k * 7717) % 100000); if (!!(look.face && look.face.lashes) === fem && (fem ? /^(dauerwelle|toupiert|pferdeschwanz|bob|lang|dutt|seitenzopf|zoepfe|hochsteck|locken)$/ : /^(vokuhila|seitenscheitel|kurz|popper|igel|glatze|halbglatze)$/).test(look.hair && look.hair.style) && !look.head) break; } if (/kid|teen/.test(look.body)) look.body = 'normal'; person = { age: 30 + h % 35, sex: fem ? 'f' : 'm' }; }
@@ -863,7 +864,8 @@ const rotNow = dir => { const G = GG(); if (mode !== 'ghost' || !G.ghost || !G.r
 let rotTapT = 0;   // DREH: Touch löst click ggf. doppelt aus → binnen 250 ms nur einmal drehen
 if ($('rotb')) $('rotb').onclick = e => { const n = performance.now(); if (n - rotTapT < 250) return; rotTapT = n; rotNow(1); };   // DREH
 addEventListener('keydown', ev => { if (ev.ctrlKey || ev.metaKey || ev.altKey) return; const k = (ev.key || '').toLowerCase(); if ((k === 'q' || k === 'e') && !/^(input|textarea|select)$/i.test((ev.target && ev.target.tagName) || '') && rotNow(k === 'q' ? -1 : 1)) ev.preventDefault(); });   // DREH
-$('okb').onclick = () => { const G = GG(), n0 = G.S.b.length; if (G.confirmGhost && G.confirmGhost()) { const nb = G.S.b.length > n0 ? G.S.b[G.S.b.length - 1] : null; if (!G.ghost) { toolOff(); if (G.mfEnde === 'geld' && !(nb && nb.ohneWeg)) ui.mfHinweis(); } else { ui.placing(); setTimeout(() => { if (GG().ghost && (safe(() => STORY.showing, null) || document.getElementById('kdlg'))) toolOff(); }, 60); }   // MEHRFACH: Schatten bleibt für das nächste gleiche Gebäude; kommt ein Story-Dialog, endet der Modus
+$('okb').onclick = () => { { const kb = safe(() => window.K3BUS ? K3BUS.ok() : false, false); if (kb) { if (kb === 'ende') toolOff(); else ui.placing(); ui.update(); return; } }   // K3BUS: Stadtbus-Paar (zwei Tipps, ein Preis)
+  const G = GG(), n0 = G.S.b.length; if (G.confirmGhost && G.confirmGhost()) { const nb = G.S.b.length > n0 ? G.S.b[G.S.b.length - 1] : null; if (!G.ghost) { toolOff(); if (G.mfEnde === 'geld' && !(nb && nb.ohneWeg)) ui.mfHinweis(); } else { ui.placing(); setTimeout(() => { if (GG().ghost && (safe(() => STORY.showing, null) || document.getElementById('kdlg'))) toolOff(); }, 60); }   // MEHRFACH: Schatten bleibt für das nächste gleiche Gebäude; kommt ein Story-Dialog, endet der Modus
     if (nb && nb.ohneWeg && G.setTool && window.PLAN) safe(() => { toolOff(); const dr = SIM.doorOf(nb); ui._bm && ui._bm.pickTool ? ui._bm.pickTool('road_street') : G.setTool('road_street'); setTimeout(() => safe(() => PLAN.set(dr)), 0); ui.toast(t('w_wartet', { b: SIM.bn(nb) })); }); }   // WEG: Haus hinklicken → Straße hinziehen (Start = Eingang)
   ui.update(); };
 $('nob').onclick = () => toolOff();
@@ -979,6 +981,7 @@ try {
       if (L && L.home) { if (d.zg) lines.push(['', t('s_lt_for', { g: t('s_grp_' + d.zg) })]); else if (L.best && L.worst && L.best.v - L.worst.v >= 1) lines.push(['', t('s_lt_best', { a: t('s_grp_' + L.best.g), b: t('s_grp_' + L.worst.g) })]); }
       else if (E && E.lines.length) { const o = ui._b2main = E.lines.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0]; lines.push([o.v > 0.05 ? 'good' : o.v < -0.05 ? 'warn' : '', o.txt]); }
       if (safe(() => SIM.relocating, 0) && lines.length < 2) lines.push(['', t((x => x && (x.decor || x.land || x.paintObj || x.flat))(d) ? 's_mv_hintN' : 's_mv_hint')]);
+      if (window.K3BUS) safe(() => K3BUS.lines(g, lines));   // K3BUS: Wirkung „18 → 7 Min. · hilft 34 Leuten“, Paar-Schritte
       if (!lines.length) lines.push(['good', b2('fine')]);
       if (more) { if (L && L.home) for (const r of L.items.slice(0, 3)) lines.push(['m', (r.n > 1 ? r.n + '× ' : '') + r.name + ' ' + (r.v > 0 ? '+' : '−') + Math.abs(r.v)]); else if (E) for (const o of E.lines.filter(o => o !== ui._b2main).slice(0, 3)) lines.push(['m', o.txt]); }
     }

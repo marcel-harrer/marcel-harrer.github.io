@@ -10,7 +10,7 @@
 //   Ereignisse: emit('event', { type: 'firmaWarn', b, stufe }) und { type: 'firmaEnde', b, name }
 {
 'use strict';
-const T = 16, MW = 80, MH = 56,   // GEBIET: Karte größer (altes Tal 44×30 links oben, Rest = Nebel-Gebiete, js/gebiet.js)
+const T = 16, MW = 96 /* K3KARTE K3-P2: Ostband, vorher 80 */, MH = 56,   // GEBIET: Karte größer (altes Tal 44×30 links oben, Rest = Nebel-Gebiete, js/gebiet.js)
   SAVE = 'fogwick_v1', SAVE_OLD = 'misthollow85_v1', TPD = 144;
 const SAVE_V = 3;   // FLAECHE: 3 = Parks/Felder als Flächen (js/flaechen.js, Migration in boot)                              // Versionsnummer des Speicherstands (migrate() hebt ältere Stände an)
 const ECO = 2.0;                               // Einnahmen-Faktor: etwa alle 1–2 Spieltage soll etwas Neues drin sein
@@ -337,6 +337,7 @@ function genMap() {
   }
   if (window.GEBIET) GEBIET.gen(objs, startTer, S.cut);   // GEBIET: Natur der neuen Gebiete
   if (S.ter && S.ter.length === MW * MH) for (let i = 0; i < MW * MH; i++) terrain[i] = S.ter.charCodeAt(i) - 48;
+  else if (S.ter && S.ter.length === 80 * 56) { for (let y = 0; y < MH; y++) for (let x = 0; x < 80; x++) { const v = S.ter.charCodeAt(y * 80 + x) - 48; if (x < 79 || v) terrain[y * MW + x] = v; } }   // K3KARTE K3-P2: Stand der Karte 80×56 – alles bleibt, Ostband (ab Spalte 79/80) kommt aus startTer dazu
   else if (S.ter && (S.ter.length === 44 * 30 || S.ter.length === 64 * 44)) { const ow = S.ter.length === 1320 ? 44 : 64, oh = ow === 44 ? 30 : 44; for (let y = 0; y < oh; y++) for (let x = 0; x < ow; x++) { const v = S.ter.charCodeAt(y * ow + x) - 48; if (x < 44 && y < 30 || v) terrain[y * MW + x] = v; } }   // GEBIET: alter Spielstand (44×30 oder 64×44); neue Straßen der größeren Karte bleiben. (44×30)
 }
 function saveTer() { let s = ''; for (let i = 0; i < MW * MH; i++) s += String.fromCharCode(48 + terrain[i]); S.ter = s; }
@@ -1576,10 +1577,12 @@ function bookDay(f) {   // f = Anteil des Tages: gebucht wird laufend (etwa jede
     }
     if (d.up && !b.closed && !b.ohneWeg) { up += d.up / MONTH_DAYS; bu += d.up / MONTH_DAYS; }   /* WEG: Rohbau ohne Weg kostet keinen Unterhalt */   // STAT
     if (d.rooms && !b.closed) { const g = (b.gaeste || 0) * d.rate * taxW() * komboF(b) * (b.staff ? 1 : 0.3); biz += g; bi += g; b.earned += g * ECO * f; }   // WELLE 1: Motel – Übernachtungen der Gäste (Durchreisende, keine Bewohner)
+    if (d.k3werk && window.K3BAU) { const g = K3BAU.tag(b); biz += g; bi += g; b.earned += g * ECO * f; }   // K3WERK K3-P5: fremde Firma zahlt nur Gewerbesteuer
     stAdd(b, bi * ECO, bu, f);   // STAT
   }
   for (let i = 0; i < MW * MH; i++) if (istStr(terrain[i])) roads++;   // WEG
   up += roads * 0.12 + (window.VERKEHR ? VERKEHR.ampelZahl() * 0.5 : 0);   /* VERKEHR: Ampel-Unterhalt */ up += flUp() / MONTH_DAYS; biz += flGewinn();   // FLAECHE: Unterhalt je Feld (gleiche Einheit wie d.up), Feld-Erträge
+  if (window.K3GAST) biz += K3GAST.kauf();   // K3GAST K3-P5: Gäste kaufen in den Läden in Gehweite ein
   rent *= ECO * f; biz *= ECO * f; pacht *= ECO * f; up *= f; firma *= ECO * f;
   if (WS) lohn = (S.wohl && S.wohl.g ? WS.lohnSteuer : lstEst()) * f; else { for (const p of S.people) lohn += wageOf(p) * LOHN_TAX; lohn *= f; }   // Gemeindesteuer auf Löhne · WOHL: Gemeindeanteil der echten Lohnsteuer
   if (bankOn()) { let dep = 0; for (const p of S.people) if (p.geld > 0) dep += p.geld; zins = WS ? window.WOHL.stadt(S, dep, bankR().dep, bankK()).bankGewinn * f : dep * bankR().dep * bankK() * f; }   // WOHL: Bank verdient nur ihre Marge   // Bank: Gewinn aus Spareinlagen
@@ -1939,7 +1942,7 @@ function events() {
   const h = S.time * 24, ev = S.ev;
   if (ev && ev.type === 'ritual') { const b = bOf(ev.bid); if (b) witness((b.x + 1.5) * T, (b.y + 1.5) * T, 'ritual', 5); if (S.tick >= ev.end) { const a = ev.actors.map(personById).filter(Boolean); for (const x of a) { for (const y of a) if (x !== y) P().relAdd(x, y, 6); P().mem(x, 'ritual'); P().relief(x, 10); } stat('rituals'); S.ev = null; } }
   // Geist Wilma: selten, nachts, beim Friedhof oder beim alten Hotel am Nebelrand
-  if (!wilma && S.day >= 1 && S.wilmaDay !== S.day && (h >= 22.5 || h < 2) && R() < 0.07 && S.day - (S.wilmaLast || -9) >= 2) spawnWilma();
+  if (!wilma && S.day >= 1 && S.wilmaDay !== S.day && (h >= 22.5 || h < 2) && R() < 0.07 && S.day - (S.wilmaLast || -9) >= 2 && !(window.K3FIN && K3FIN.wohnt()) /* K3-P7: nach dem Finale wohnt Wilma im Grand (Nacht-Weg in js/k3-finale.js) */) spawnWilma();
   if (wilma) { witness(wilma.x, wilma.y, 'spuk', 6); if (S.tick >= wilma.end || (h > 4 && h < 20)) wilma.gone = 1; }
   // Fest
   if (S.fest && S.tick >= S.fest.end) { for (const p of S.people) { if (p.act.type === 'fest') { p.mood = clamp(p.mood + 2.5, -10, 10); P().relief(p, 22); P().mem(p, 'fest'); } } S.festGlow = 2; if (S.fest.markt) S.flags.mtDone = 1; /* K1 NEU (C5) */ S.fest = null; S.festN++; S.rights += S.festN === 1 ? 1 : 0; fame(25, 'fest'); banner(t('s_festEnd'), '#ffd27a'); stat('fest'); for (const p of S.people) p.base = moodBase(p); emit('event', { type: 'festEnd' }); }
@@ -1981,7 +1984,8 @@ function saisonOk(d) { const m = (Math.floor(S.day / MONTH_DAYS) + MON0) % 12, s
 // WELLE 1: Motel-Gäste je Tag (Durchreisende, Vertreter, geheimnisvolle Fremde) – zählen nicht als Bewohner. Mehr Gäste mit Ansehen, Sommer, Festen und Kombo-Nachbarn.
 function gastDay() { const se = season(); for (const b of S.b) { const d = DB(b); if (!d.rooms || b.closed) continue;
   const occ = clamp(0.2 + S.ansehen / 800 + (se === 1 ? 0.12 : se === 3 ? -0.08 : 0) + komboN(b) * 0.06 + (S.festGlow > 0 ? 0.1 : 0), 0.1, 0.92) * (b.staff ? 1 : 0.4);
-  b.gaeste = Math.min(d.rooms, Math.round(d.rooms * occ * (0.85 + R() * 0.3))); b.gaesteSum = (b.gaesteSum || 0) + b.gaeste; stat('gaeste', b.gaeste); } }
+  b.gaeste = Math.min(d.rooms, Math.round(d.rooms * occ * (window.K3GAST ? K3GAST.occF(b) : 1) /* K3GAST K3-P5: Gäste-Sterne */ * (0.85 + R() * 0.3))); b.gaesteSum = (b.gaesteSum || 0) + b.gaeste; stat('gaeste', b.gaeste); }
+  if (window.K3GAST) try { K3GAST.tag(); } catch (e) { console.warn('K3GAST', e); } }   // K3GAST K3-P5: Sterne, Wochen-Zähler, Nells Bericht, Werk-Takt
 function accident(p) {
   S.krise = S.day; const e = P().hit(p, 32, 'unfall'); p.verletzt = e > 9 ? 3 : 2; { const hb = bOf(p.home), cv = coverOf('arzt', Math.round(p.x / T), Math.round(p.y / T)) || (hb ? coverOf('arzt', hb.x, hb.y) : 0); if (cv > 0) { p.verletzt = Math.max(1, p.verletzt - 1); P().relief(p, 8 * cv); p.arztHilfe = S.day; stat('arztHilfe'); } } p.talkT = 2.5; P().bubble(p, 'angst', true); P().mem(p, 'unfall');
   for (const o of S.people) { if (o === p || o.st === 'in' || o.st === 'away' || Math.hypot(o.x - p.x, o.y - p.y) > 5 * T) continue; if (o.stats.herz >= 6 || o.mod.help) { P().relAdd(p, o, 10); P().relAdd(o, p, 5); P().relief(p, 6); P().mem(p, 'hilfe', { w: o.id }); P().mem(o, 'geholfen', { w: p.id }); P().bubble(o, 'nett', true); break; } }
@@ -2178,7 +2182,7 @@ function person(id) {
   const q = p.queue ? S.queue.find(x => x.id === p.queue) : null, fv = Object.keys(p.visits).sort((a, b) => p.visits[b] - p.visits[a])[0];
   return {
     id: p.id, ref: p, name: P().name(p), first: p.first, last: p.last, age: p.age, sex: p.sex, arch: p.arch, archName: t('s_arch_' + archOf(p)), role: p.role, main: !!p.main,
-    job: p.main && p.first === 'Rosie' ? t('s_job_mayor') : p.role === 'schueler' ? t('s_job_schueler') : p.role === 'rentner' ? t('s_job_rentner') : p.pacht && j ? t('s_job_pacht', { b: bn(j) }) : j ? t('s_job', { b: bn(j) }) : t('s_job_ohne'), jobId: p.job, home: h ? bn(h) : '–', homeId: p.home,
+    job: p.main && p.first === 'Rosie' ? ((window.K3FIN && K3FIN.rosieJob()) /* K3-P7: nach der Amtsübergabe Bewohnerin */ || t('s_job_mayor')) : p.role === 'schueler' ? t('s_job_schueler') : p.role === 'rentner' ? t('s_job_rentner') : p.pacht && j ? t('s_job_pacht', { b: bn(j) }) : j ? t('s_job', { b: bn(j) }) : t('s_job_ohne'), jobId: p.job, home: h ? bn(h) : '–', homeId: p.home,
     doing: actText(p), gerade: actText(p), mood: Math.round(clamp((p.mood + 7.5) / 12, 0, 1) * 100), moodKey, moodText: t('s_mood_' + moodKey), form: p.form, formKey, formText: t('s_form_' + formKey),
     stress: Math.round(p.stress), puffer: Math.round(P().buffer(p) * 100), pressure: p.stress > 60, stufe: P().stufe(p), pressureText: p.stress > 60 ? t('s_druck', { w: why.map(k => t('s_why_' + k)).join(', ') || t('s_why_viel') }) : '',
     favColor: (c => c ? { id: c, name: t('s_c_' + c) } : null)(p.look.fav || String(p.look.top || '').split(':')[1] || p.look.color || ''), favWorn: String(p.look.top || '').split(':')[1] === (p.look.fav || String(p.look.top || '').split(':')[1]),
@@ -2343,6 +2347,7 @@ function boot(state, fresh) {
   window.STORY && STORY.boot(fresh);
 }
 const SIMAPI = window.SIM = {
+  k3Neu() { buildOcc(); }, k3Weg: (sx, sy, tx, ty) => pathFor(sx, sy, tx, ty),   /* K3-P7: Wilmas Nacht-Weg */   /* K3KARTE K3-P2: nach K3WELT.gib */
   flHs(id, hs) { const f = flOn() && FLAECHE.get(id); if (!f || f.typ !== 'sport' || !['fussball', 'football', 'baseball'].includes(hs)) return false; f.hs = hs; flChanged([[f.box[0], f.box[1]], [f.box[2], f.box[3]]]); saveSoon(); return true; },   /* SPORT: Hauptsport umstellen (kostenlos) */
   flMalen, flSetzen, flAbriss, flAusbau, flInfo, flSpot, flSpotNear, flCount, flCanStart, flFrei, flAt, flName, flUp, get flMigInfo() { return S.flMigInfo || null; },   // FLAECHE
   repChanged() { fxVer = -1; lgVer = -1; lmVer = ''; pathCache.clear(); },   // REPARATUR R8: Schaden neu/gerichtet → Wirkung + Wege neu rechnen
@@ -2350,7 +2355,7 @@ const SIMAPI = window.SIM = {
   T, MW, MH, RINGS, TER, BDEF, TPD, DAY_SEC, pairDay: {}, talkN: 0, MTYPE: {}, HTYPE: {}, CAVE: null,
   get S() { return S; }, get terrain() { return terrain; }, get objs() { return objs; }, get occ() { return occ; }, get occVer() { return occVer; },
   get heroes() { return []; }, get shots() { return []; }, get parts() { return parts; }, get clockT() { return clockT; }, get bubbles() { return bubbles; }, get wilma() { return wilma; }, get followId() { return followId; },
-  get fogK() { return clamp(1.45 - S.herz / 100 * 1.25, 0.2, 1.4); }, set side(v) { SIDE = v; pathCache.clear(); },
+  get fogK() { const k = clamp(1.45 - S.herz / 100 * 1.25, 0.2, 1.4); return window.K3FIN ? K3FIN.fogK(k) : k; /* K3-P7: Nebel-Hebel */ }, set side(v) { SIDE = v; pathCache.clear(); },
   pDirty, resOf, jobOf, batch,   // TEMPO
   bauaFertig, bauaPacht,   // BAUANTRAG
   hilfeChoices, wctx: p => wctx(p), hilfeCheck: p => hilfeCheck(p, wctx(p)), unlocked, ter, isRoad, canPlace, canPaint, paint, lageInfo, lageMap, lageSources, lageOf, AUS, AUK, AURA, GW, GRP, homeGroup, grpFeel, auPhrase, doorOf, DB, PD, get rot() { return rotG; }, setRot(r) { rotG = r === true ? 1 : (r | 0) & 3; return rotG; }   /* DREH: 0–3 */, bestRot, rotOf, bOf, addP, sfx, dayLight, step, save, whyNot, clampGhost, cineTick, ghostWish, unitMask, upgrade, upgradePlan, relocEnd() { moveCancel(); }, get relocating() { return movingB() ? 1 : 0; }, moveStart, moveCancel, moveTo, moveCost, get movingB() { return movingB(); }, DB, bn, nextLv, schoolFor, gruendChoices, get vans() { return vans; }, get bus() { return bus; }, dayRate() { return Math.round(netRate()); }, rateT() { return Object.assign({ rent: 0, biz: 0, pacht: 0, foer: 0, sale: 0, up: 0, firma: 0, lohn: 0, zins: 0, kredit: 0 }, S.rateT || {}); }, secRate() { return netRate() * Math.max(1, S.speed || 1) / DAY_SEC; }, bStat, flStat,   /* STAT */ betriebe,   /* FIRMEN */ wealthOf, takeLoan, repayLoan /* TILG */, setBankRate, LVA, artOf, KOMBO, KOMBO_P, komboOf, komboAt, W1IDS, gastDay, bankLv, objToB, fell, objOk, OBJB, bToObj, fellB, WOOD, NATB, get bankB() { return bankB(); }, get bankRate() { return S.bankRate || 'mittel'; }, get loan() { return S.loan || null; }, loanLimit, bankOn, BANK_R, firmaUp, firmaMult, FIRMA, FIRMA_LV, firmaL, firmaBuy, firmaBuyCost, firmaAntragDay, firmaInfo, firmaKann, firmaSchritt, firmaLage, firmaWerbung, /* FIRMA26 */ roadLoss, fixRoad, LOHN_TAX, roadPlan, buildRoad, canPlaceWeg, placeMitWeg, paintCost, treesAt, wegPruefen, wartetWeg, istStr, get terVer() { return terVer; }, RP_MAX,   /* WEG */ endMonth, get cars() { return carList; }, tpSign, litLevel, antragChoices, levelUp, coverOf, coverCount, reqLock, wohnSit, nm, isOpen, shiftOf, workDay, personById, bubble, seeSpot, standSpot, pathFor, findPath, sell, joinEvent, busStop, moodBase, note, season, calendar, followPos, emit, rentOf, perf, groupsOf,

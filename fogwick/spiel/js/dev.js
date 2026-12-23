@@ -32,7 +32,7 @@
       pop: '+{n} Zuzügler', city: 'Großstadt erzeugen', cityWarn: 'Erzeugt eine große Teststadt (×1 ≈ 160 Gebäude / 300 Einwohner) in einem eigenen Test-Spielstand. Dein normaler Spielstand wird nicht überschrieben (Sicherung: fogwick_v1_backup).',
       cityAsk: 'Wirklich? Tippe nochmal zum Bestätigen.', restore: 'Normalen Spielstand wiederherstellen', testNow: 'Gerade läuft der TEST-Spielstand.',
       sp10: 'Tempo 10×', sp30: 'Tempo 30×', sp1: 'Tempo 1×', night: 'Nächste Nacht', morning: 'Nächster Morgen', month: 'Nächster Monat',
-      skip1: 'Kapitel 1 überspringen', wilma: 'Wilma erscheinen lassen', fund: 'Zufälliges Fundstück',
+      skip1: 'Kapitel 1 überspringen', skip3: 'Kapitel 3 starten', k3next: 'Kapitel 3: Aufgabe erfüllen', t_skip3: 'Kapitel 3, Aufgabe {n}', t_k3no: 'Kapitel 3 läuft nicht',   /* K3-P1 */ wilma: 'Wilma erscheinen lassen', fund: 'Zufälliges Fundstück',
       fps: 'FPS-Zähler', on: 'an', offW: 'aus', gfx: 'Grafik erzwingen', auto: 'Auto', low: 'Niedrig', mid: 'Mittel', high: 'Hoch', ultra: 'Ultra',
       devOff: 'Entwickler aus (sperren)',
       t_gold: '+{n} G gutgeschrieben', t_fame: 'Ansehen +50', t_herz: 'Herz des Tals: 100 %', t_areas: '{n} Gebiete freigeschaltet', t_areasNone: 'Alles schon offen', t_hill: 'Die Sternwarte öffnet sich erst in Kapitel 2 – bleibt zu.',
@@ -53,7 +53,7 @@
       pop: '+{n} newcomers', city: 'Generate big city', cityWarn: 'Builds a large test town (×1 ≈ 160 buildings / 300 residents) in a separate test save. Your normal save is not overwritten (backup: fogwick_v1_backup).',
       cityAsk: 'Sure? Tap again to confirm.', restore: 'Restore normal save', testNow: 'The TEST save is running right now.',
       sp10: 'Speed 10×', sp30: 'Speed 30×', sp1: 'Speed 1×', night: 'Next night', morning: 'Next morning', month: 'Next month',
-      skip1: 'Skip chapter 1', wilma: 'Make Wilma appear', fund: 'Random find',
+      skip1: 'Skip chapter 1', skip3: 'Start chapter 3', k3next: 'Chapter 3: complete task', t_skip3: 'Chapter 3, task {n}', t_k3no: 'Chapter 3 is not running',   /* K3-P1 */ wilma: 'Make Wilma appear', fund: 'Random find',
       fps: 'FPS counter', on: 'on', offW: 'off', gfx: 'Force graphics', auto: 'Auto', low: 'Low', mid: 'Medium', high: 'High', ultra: 'Ultra',
       devOff: 'Developer off (lock)',
       t_gold: '+{n} G added', t_fame: 'Renown +50', t_herz: 'Heart of the Valley: 100 %', t_areas: '{n} areas unlocked', t_areasNone: 'Everything is open already', t_hill: 'The observatory only opens in chapter 2 – stays closed.',
@@ -188,6 +188,9 @@
     try { G.releaseRosie(); } catch (e) { /* egal */ }
     close(); upd(); toast(tx('t_skip1')); try { STORY.chapterEnd(); } catch (e) { /* egal */ }
   }
+  // K3-P1: Sprung „Kapitel 3“ (Kapitel 1 und 2 gelten als fertig) und „laufende Aufgabe erfüllen“ (js/story-k3.js)
+  function skipCh3(n) { const s = S(); if (!s || !window.K3) return toast(tx('t_k3no')); if (!s.flags.kapEnd && !s.flags.free) skipCh1(); K3.dev(n || 1); close(); upd(); toast(tx('t_skip3', { n: K3.state.i + 1 })); }
+  function k3Next() { if (!window.K3 || !K3.on) return toast(tx('t_k3no')); K3.devNext(); upd(); toast(tx('t_skip3', { n: K3.state.i + 1 })); }
   function wilmaNow() { try { const c = G.cine.get(); G.wilmaAt(c.x, c.y - 6, 90); close(); toast(tx('t_wilma')); } catch (e) { /* egal */ } }
   function fundNow() {
     if (!window.FUND) return; const open = FUND.LIST.filter(f => !FUND.has(f.id)); if (!open.length) return toast(tx('t_fundNone'));
@@ -328,7 +331,7 @@
       + H('s_land') + '<div class="dv-g">' + B('areas', tx('areas')) + (saved ? B('allOff', tx('allBOff'), 'ghost on') : B('all', tx('allB'))) + '</div>'
       + H('s_people') + '<div class="dv-g">' + B('p10', tx('pop', { n: 10 })) + B('p50', tx('pop', { n: 50 })) + '</div>'
       + H('s_time') + '<div class="dv-g">' + B('sp1', tx('sp1')) + B('sp10', tx('sp10')) + B('sp30', tx('sp30')) + B('night', tx('night')) + B('morning', tx('morning')) + B('month', tx('month')) + '</div>'
-      + H('s_story') + '<div class="dv-g">' + B('skip1', tx('skip1')) + B('wilma', tx('wilma')) + B('fund', tx('fund')) + '</div>'
+      + H('s_story') + '<div class="dv-g">' + B('skip1', tx('skip1')) + (window.K3 ? B('skip3', tx('skip3')) + B('k3next', tx('k3next')) : '') /* K3-P1 */ + B('wilma', tx('wilma')) + B('fund', tx('fund')) + '</div>'
       + H('s_view') + '<div class="dv-g">' + B('fps', tx('fps') + ': ' + tx(fpsOn ? 'on' : 'offW'), fpsOn ? 'ghost on' : 'ghost') + ['auto', 'low', 'mid', 'high', 'ultra'].map(k => B('q_' + k, tx('gfx') + ': ' + tx(k), gq === k ? 'ghost on' : 'ghost')).join('') + (window.AUFNAHME ? B('video', window.LANG === 'en' ? 'Video recording' : 'Video-Aufnahme') : '') + '</div>'   // AUFNAHME
       + H('s_city') + '<div class="dv-w">' + esc(tx('cityWarn')) + '</div><div class="dv-g">' + [1, 2, 3, 5, 10].map(k => B('c' + k, cityAsk === k ? tx('cityAsk') : tx('fac', { n: k }), cityAsk === k ? 'pri' : 'ghost')).join('') + (test || rGet(BACKUP) && test ? B('restore', tx('restore'), 'pri') : '') + '</div>'
       + (window.BENCH ? H('s_bench') + '<div class="dv-w">' + esc(tx('benchW')) + '</div><div class="dv-g">' + B('bench', tx('bench'), 'pri') + B('benchCmp', tx('benchCmp')) + '</div>' : '')   // BENCH
@@ -342,7 +345,7 @@
       areas: allAreas, all: () => { unlockAll(true); toast(tx('t_allB')); }, allOff: () => { unlockAll(false); toast(tx('t_allBOff')); },
       p10: () => addPeople(10), p50: () => addPeople(50),
       sp1: () => speed(1), sp10: () => speed(10), sp30: () => speed(30), night: nextNight, morning: nextMorning, month: nextMonth,
-      skip1: skipCh1, wilma: wilmaNow, fund: fundNow,
+      skip1: skipCh1, skip3: () => skipCh3(1), k3next: k3Next, /* K3-P1 */ wilma: wilmaNow, fund: fundNow,
       fps: () => { const on = rGet(K_FPS) !== '1'; fpsShow(on); toast(tx('t_fps', { s: tx(on ? 'on' : 'offW') })); },
       
       video: () => { close(); window.AUFNAHME && AUFNAHME.open(); },   // AUFNAHME
@@ -354,7 +357,7 @@
         if (a.startsWith('q_')) return gfx(a.slice(2));
         if (/^c\d+$/.test(a)) { const k = +a.slice(1); if (cityAsk !== k) { cityAsk = k; setTimeout(() => { if (cityAsk === k) { cityAsk = 0; if (document.getElementById('dv-card')) open(); } }, 6000); return open(); } cityAsk = 0; return bigCity(k); }
         const f = act[a]; if (!f) return; try { f(); } catch (e) { console.error(e); }
-        if (document.getElementById('dv-card') && ['skip1', 'wilma', 'fund', 'restore', 'off', 'video', 'bench', 'benchCmp'].indexOf(a) < 0) open();
+        if (document.getElementById('dv-card') && ['skip1', 'skip3', 'wilma', 'fund', 'restore', 'off', 'video', 'bench', 'benchCmp'].indexOf(a) < 0) open();
       };
     });
   }
@@ -386,5 +389,5 @@
     }
   }
   init();
-  window.DEV = { open, codeDlg, close, menuHook, get on() { return isOn(); }, get test() { return testOn(); }, restoreNormal, addGold, addPeople, allAreas, unlockAll, bigCity, get busy() { return cityBusy; }, putB, findSpot, quietly, nextNight, nextMorning, nextMonth, skipCh1, wilmaNow, fundNow, fpsShow, speed };
+  window.DEV = { open, codeDlg, close, menuHook, get on() { return isOn(); }, get test() { return testOn(); }, restoreNormal, addGold, addPeople, allAreas, unlockAll, bigCity, get busy() { return cityBusy; }, putB, findSpot, quietly, nextNight, nextMorning, nextMonth, skipCh1, skipCh3, k3Next, wilmaNow, fundNow, fpsShow, speed };
 })();

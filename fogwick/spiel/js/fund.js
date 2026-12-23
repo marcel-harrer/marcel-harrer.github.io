@@ -8,7 +8,7 @@
 // Speicher: S.flags.fund = { id: Tag }. API: window.FUND = { LIST, TOTAL, found(), open(), reveal(id, x, y), tapAt(X, Y), cut(o), … }
 (() => {
   const L = () => (window.LANG === 'en' ? 'en' : 'de');
-  const nm = s => String(s).split('{name}').join(((window.player && player()) || {}).name || (L() === 'en' ? 'dear' : 'Liebes'));
+  const nm = s => window.pName ? window.pName(String(s)) : String(s).split(', {name}').join('').split('{name}').join('');   // K3-P1: ohne Spielernamen fällt die Anrede weg (wie i18n.js)
   // gebiet: 'tal' = altes Tal (Start, nur durch Ausbau/Bäume am Rand), sonst GEBIET-id
   // 30 Stücke (Texte: konzept/Fundstuecke Texte.md). kette = kleine Geschichte (KETTEN unten), nach = erst nach diesem Stück findbar.
   const FD = (id, gebiet, how, n, ico, kette, reward, de, en, x) => Object.assign({ id, gebiet, how, n, ico, kette, reward, de, en }, x || {});
@@ -58,7 +58,9 @@
     werk: { de: 'Die Sternwarte / Das Werk', en: 'The Observatory / The Works', ids: ['linse', 'logbuch', 'rohrstueck', 'werksmarke'], bonus: { fame: 3 }, who: 'otto', say: ['Warmes Rohr, blanke Marke, Licht im Osten. Ich lege eine neue Akte an. Eine dicke.', 'Warm pipe, shiny tag, light in the east. I’m opening a new file. A thick one.'] },
     sommer: { de: 'Sommer ’85', en: 'Summer ’85', ids: ['mixtape', 'tapetrotter', 'rollschuh', 'wuerfel', 'spielmuenze'], bonus: { fame: 3, herz: 2 }, who: 'milo', say: ['Kassette, Rollschuh, Würfel … Das ist kein Müll. Das ist ein Schaufenster! Darf ich?', 'Tape, skate, cube … That’s not rubbish. That’s a shop window! May I?'] },
   };
-  const TOTAL = LIST.length;
+  const kap3 = () => ((window.G && G.S && +G.S.flags.kapitel) || 1) >= 3;   // K3-P1
+  const sicht = f => !f.k3 || kap3() || has(f.id);   // K3-P1: Stücke aus Kapitel 3 zählen erst ab Kapitel 3 mit (Altstände bleiben bei x/30)
+  const total = () => LIST.filter(sicht).length;
   const BY = {}; for (const f of LIST) BY[f.id] = f;
   const S = () => window.G && G.S, F = () => { const s = S(); if (!s) return {}; s.flags.fund = s.flags.fund || {}; return s.flags.fund; };
   const has = id => !!F()[id];
@@ -66,7 +68,7 @@
   const owns = g => g === 'tal' || g === '*' || (window.GEBIET && GEBIET.has(g));
   const W = { trail: [], spark: null, glow: null };   // für render.js
 
-  const ok = f => (!f.nach || has(f.nach)) && (!f.ab || ((S() && +S().flags.kapitel) || 1) >= f.ab);
+  const ok = f => (!f.nach || has(f.nach)) && (!f.ab || ((S() && +S().flags.kapitel) || 1) >= f.ab) && (!f.k3 || !!IMAP[f.ico]);   // K3-P1: ohne fertiges Symbol kein Fund (nie ein Platzhalter)
   const chainN = k => KETTEN[k].ids.filter(has).length;
   const chainTxt = k => KETTEN[k][L()] + ' ' + chainN(k) + '/' + KETTEN[k].ids.length;
   // nach dem Fund: kurzer Satz einer Figur (z. B. Rosie), volle Kette → Bonus + Dialog (über STORY, wartet auf eine ruhige Lücke)
@@ -125,7 +127,7 @@
   function card(f, n) {
     if (busyUI() && (n || 0) < 240) { setTimeout(() => card(f, (n || 0) + 1), 500); return; }
     css(); close(); const [t, d] = f[L()], c = document.createElement('div'); c.className = 'fd-card'; c.id = 'fd-found';
-    c.innerHTML = '<div class="fd-k">' + tx('found') + ' (' + found().length + '/' + TOTAL + ')</div><span class="fd-ico">' + ICO(f.ico) + '</span><h3>' + t + '</h3><p>' + nm(d) + '</p><div class="fd-rw">' + rewardText(f.reward || {}) + '</div>'
+    c.innerHTML = '<div class="fd-k">' + tx('found') + ' (' + found().length + '/' + total() + ')</div><span class="fd-ico">' + ICO(f.ico) + '</span><h3>' + t + '</h3><p>' + nm(d) + '</p><div class="fd-rw">' + rewardText(f.reward || {}) + '</div>'
       + '<div class="fd-row"><button class="fd-all">' + tx('all') + '</button><button class="pri fd-ok">' + tx('ok') + '</button></div>';
     document.body.appendChild(c); const t0 = performance.now(), lock = fn => ev => { if (performance.now() - t0 < 500) return; fn(ev); }; c.querySelector('.fd-ok').onclick = lock(close); c.querySelector('.fd-all').onclick = lock(open);
     c.addEventListener('pointerdown', e => e.stopPropagation());
@@ -133,14 +135,17 @@
   // Sammelseite „Fundstücke“ (x/30) – für das Notizbuch: FUND.open()
   function open() {
     css(); close(); const c = document.createElement('div'); c.className = 'fd-card'; c.id = 'fd-book';
-    let html = '<h3>' + tx('title') + ' · ' + found().length + '/' + TOTAL + '</h3><div class="fd-grid">';
-    for (let i = 0; i < TOTAL; i++) { const f = LIST[i]; if (f && has(f.id)) html += '<div class="fd-it" data-id="' + f.id + '"><b>' + ICO(f.ico) + '</b>' + f[L()][0] + '</div>'; else html += '<div class="fd-it no"><b>' + ICO('frage') + '</b>' + tx('unknown') + '</div>'; }
-    html += '</div><div class="fd-det">' + Object.keys(KETTEN).map(chainTxt).join(' · ') + '</div><div class="fd-row"><button class="pri fd-ok">' + tx('close') + '</button></div>';
+    let html = '<h3>' + tx('title') + ' · ' + found().length + '/' + total() + '</h3><div class="fd-grid">';
+    const VL = LIST.filter(sicht); for (let i = 0; i < VL.length; i++) { const f = VL[i]; if (f && has(f.id)) html += '<div class="fd-it" data-id="' + f.id + '"><b>' + ICO(f.ico) + '</b>' + f[L()][0] + '</div>'; else html += '<div class="fd-it no"><b>' + ICO('frage') + '</b>' + tx('unknown') + '</div>'; }
+    html += '</div><div class="fd-det">' + Object.keys(KETTEN).filter(k => !KETTEN[k].k3 || kap3()).map(chainTxt).join(' · ') + '</div><div class="fd-row"><button class="pri fd-ok">' + tx('close') + '</button></div>';
     c.innerHTML = html; document.body.appendChild(c);
     c.querySelector('.fd-ok').onclick = close; c.addEventListener('pointerdown', e => e.stopPropagation());
     c.querySelectorAll('.fd-it[data-id]').forEach(el => { el.onclick = () => { const f = BY[el.dataset.id], k = KETTEN[f.kette]; c.querySelector('.fd-det').textContent = nm(f[L()][1]) + (k ? ' — ' + chainTxt(f.kette) : ''); }; });
   }
   const found = () => LIST.filter(f => has(f.id));
+  // K3-P1: weitere Stücke, Ketten und Symbole anmelden (js/story-k3.js; Symbole kommen aus js/art-k3.js)
+  function add(list, ketten, icons) { for (const f of list || []) { if (!f || !f.id || BY[f.id]) continue; LIST.push(f); BY[f.id] = f; } for (const k in ketten || {}) if (!KETTEN[k]) KETTEN[k] = ketten[k]; for (const k in icons || {}) { IMAP[k] = icons[k]; delete icoC[k]; } }
+  function story(bei, stufe, x, y) { const f = LIST.find(f => f.how === 'story' && f.bei === bei && !has(f.id) && (f.stufe || 0) <= stufe && ok(f)); return f ? reveal(f.id, x, y) : false; }   // K3-P1: Fund an einem Story-Ort (z. B. Hotel Stufe 2)
 
   // ---------- Auslöser ----------
   function next(how, g) { return LIST.find(f => f.how === how && !has(f.id) && (f.gebiet === g || f.gebiet === '*') && owns(f.gebiet === '*' ? 'tal' : f.gebiet)); }
@@ -187,7 +192,7 @@
   addEventListener('pointerdown', () => { try { if (AC && AC.state === 'suspended') AC.resume(); } catch (e) { /* egal */ } }, true);   // iOS: Ton erst nach einer Berührung
   let guide = null;
   function wilmaNight() {   // nach der Wilma-Mission: ca. jede 6. Nacht; davon ~1/3 sichtbar, sonst nur Melodie
-    const s = S(); if (!s || !s.flags || s.flags.wm !== 4) return null; const h = s.time * 24, night = h >= 22.5 || h < 2;
+    const s = S(); if (!s || !s.flags || s.flags.wm !== 4) return null; if (window.K3FIN && K3FIN.wohnt()) return null;   /* K3-P7: Wilma wohnt im Grand – kein Geist, keine Melodie mehr (Fund „wilma“: sie antippen, js/k3-finale.js) */ const h = s.time * 24, night = h >= 22.5 || h < 2;
     const k = s.flags.wNight; if (!k || k.day !== s.day) { const r = ((s.day * 2654435761) >>> 0) % 1000 / 1000; s.flags.wNight = { day: s.day, mode: r < 1 / 6 ? (r < 1 / 18 ? 'sicht' : 'ton') : 'none' }; }
     return night ? s.flags.wNight.mode : null;
   }
@@ -222,5 +227,5 @@
   function loop(t) { const dt = last ? Math.min(0.1, (t - last) / 1000) : 0; last = t; try { guideTick(dt); for (const p of W.trail) p.t += dt; while (W.trail.length && W.trail[0].t > 2.2) W.trail.shift(); if (W.spark) { W.spark.t += dt; if (W.spark.t > 2) W.spark = null; } acc += dt; if (acc > 0.5) { acc = 0; if (S()) { wilmaTick(); glowTick(); } } } catch (e) { /* egal */ } requestAnimationFrame(loop); }
   requestAnimationFrame(loop);
   const hook = () => { if (window.G && G.on && !hook.done) { hook.done = 1; G.on('event', onEvent); } else if (!hook.done) setTimeout(hook, 300); }; hook();
-  window.FUND = { LIST, TOTAL, KETTEN, chainN, ausbau, W, found, has, reveal, open, close, card, cut, tapAt, wilmaTap, wilmaNight, get guiding() { return !!guide; } };
+  window.FUND = { LIST, get TOTAL() { return total(); }, add, story, hasIco: k => !!IMAP[k], KETTEN, chainN, ausbau, W, found, has, reveal, open, close, card, cut, tapAt, wilmaTap, wilmaNight, get guiding() { return !!guide; } };
 })();

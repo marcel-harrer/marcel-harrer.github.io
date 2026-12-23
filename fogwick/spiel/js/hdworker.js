@@ -25,6 +25,7 @@ try { importScripts('art-stadtleben2.js' + q); } catch (e) { /* STADTLEBEN2: Fah
 try { importScripts('art-sport.js' + q); } catch (e) { /* SPORT: Sportgelände-Teile auch im Bau-Thread */ }
 try { importScripts('art-nachbar.js' + q); } catch (e) { /* NA26: Talbaum, Laternen-Girlande */ }
 try { importScripts('art-dienste.js' + q); } catch (e) { /* REP: Bauhof/Handwerk/Dienstwagen auch im Bau-Thread (ohne Datei: wie bisher im Hauptprogramm) */ }
+try { importScripts('art-k3.js' + q, 'art-k3b.js' + q); } catch (e) { /* K3-P3: Kapitel-3-Gebäude und -Orte auch im Bau-Thread (Demo ohne Datei: nichts) */ }
 self.onmessage = ev => {
   const m = ev.data; let S = null, err = null;
   if (m.volk) { const v = m.volk; let z = null; try { z = self.SPART.zelleRechnen(v.id, v.vb0, v.vb1, v.rot, 1, v.nacht); } catch (e) { err = String(e && e.message || e); }   // NA26: Ränge-Füllbild (Zelle) fertig gerechnet

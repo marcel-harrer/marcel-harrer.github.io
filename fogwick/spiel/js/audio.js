@@ -467,7 +467,7 @@ function wake() { apply(); if (!AC) return; if (document.hidden) { for (const k 
 document.addEventListener('visibilitychange', wake); addEventListener('pageshow', wake); addEventListener('focus', wake);
 // leiser Klick bei jedem Knopf
 addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('button')) play('klick'); }, { passive: true, capture: true });
-window.AUDIO = { innen: (b, ev) => innen(b, ev) };   // ORTSTON: Schnittstelle für die Haus-Ansicht
+window.AUDIO = { innen: (b, ev) => innen(b, ev), moment(kind, nurLaden) { try { const b = momBuf(kind); if (nurLaden || !b) return false; return sceneBuf('mom_' + kind, b, MOMV); } catch (e) { return false; } } /* K3-P7: Moment-Stück für eine Story-Szene (feierlich, zart …); nurLaden = Datei vorab holen */ };   // ORTSTON: Schnittstelle für die Haus-Ansicht
 window.SND = {
   _rec() { return AC && master ? { AC, master } : null; },   // AUFNAHME: Ton fürs Video (js/aufnahme.js) abgreifen
   play, scene, sceneEnd, jingle, bus: busSeq, shopBell, get vol() { return { music: vol.music, sfx: vol.sfx, amb: vol.amb }; }, setAmb(v) { vol.amb = Math.max(0, Math.min(1, +v || 0)); apply(); save(); }, get amb() { return Object.assign({ scene: sceneOn }, ambDbg); }, get have() { return [...HAVE]; }, get audible() { const o = {}; for (const k in loops) { const L = loops[k]; if (L.el && !L.el.paused && L.gain.gain.value > 0.02) o[k] = +L.gain.gain.value.toFixed(2); } if (sceneEl && !sceneEl.paused) o['szene:' + sceneOn] = 1; return o; },   // für Tests: was gerade hörbar ist

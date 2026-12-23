@@ -803,6 +803,7 @@ function emitters(dt) {
     for (const [X, Y, Z] of sp.steam) if (Math.random() < dt * (busy ? 3 : 1.2)) vparts.push({ k: 'smoke', x: s.tx * 16 + X + (Math.random() - 0.5) * 8, y: s.ty * 16 + Y + (Math.random() - 0.5) * 8, z: Z, vx: 0.5, vy: 0, vz: 5, t: 0, life: 3, r: 3, steam: 1 });
     for (const [X, Y, Z] of sp.fogE) if (Math.random() < dt * 2) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, vz: 2, t: 0, life: 6, r: 6, fog: 1 });
   }
+  if (window.K3FIN && K3FIN.nebel) K3FIN.nebel(vparts, dt);   // K3-P7 (K3ZUG): Nebelwand und Dampf des Abendzugs
   let nf = 0; for (const p of vparts) if (p.k === 'fly') nf++;
   if (dark > 0.4 && Math.random() < dt * 4 && nf < 26) {
     const [gx, gy] = screenToGround(cam.x + Math.random() * VW, cam.y + Math.random() * VH);
@@ -1027,7 +1028,8 @@ function render(dt) {
   if (SIM.wilma) list.push(SIM.wilma);
   const spDyn = []; if (spPlan.size) spFrame(list, cx, cy, spDyn);   /* SPORT: Spieler, erste Reihe, Füllbilder, Flutlicht */
   if (window.REPARATUR && REPARATUR.figuren) REPARATUR.figuren(list);
-  if (window.BAUANTRAG && BAUANTRAG.figuren) BAUANTRAG.figuren(list);   // BAUANTRAG: Antragsteller mit Bauplan an der Absteckung, Spatenstich   // REPARATUR R12a: Arbeiter als Figuren (gleiches Licht, nach Tiefe sortiert)
+  if (window.BAUANTRAG && BAUANTRAG.figuren) BAUANTRAG.figuren(list);
+  if (window.K3GAST) K3GAST.figuren(list);   // K3-P5: Nell und Thorne warten (js/k3-gaeste.js)   // BAUANTRAG: Antragsteller mit Bauplan an der Absteckung, Spatenstich   // REPARATUR R12a: Arbeiter als Figuren (gleiches Licht, nach Tiefe sortiert)
   list.sort((a, b) => (a.x + a.y) - (b.x + b.y));
   VIEW.drawn = list;   // für Prüfskripte: wer in diesem Bild gezeichnet wird
   figBudget = Math.min(1, figBudget + 0.34);   // höchstens jedes 3. Bild ein neues Figuren-Bild erzeugen
@@ -1068,6 +1070,7 @@ function render(dt) {
     fR[o] += 1.6 * b; fG[o] += 2.2 * b; fB[o] += 0.5 * b; for (const d of [-1, 1, -VW, VW]) { fR[o + d] += 0.35 * b; fG[o + d] += 0.5 * b; fB[o + d] += 0.1 * b; }
   }
   const wl = SIM.wilma; if (wl) { const [sx, sy] = toScreen(wl.x, wl.y - 3, 0); const fl = 0.75 + 0.25 * Math.sin(wl.ph * 9) * Math.sin(wl.ph * 3.1), born = wl.a < 1 && !wl.gone ? 1 + (1 - wl.a) * 1.6 : 1; dyn.push([Math.round(sx - cx), Math.round(sy - cy), 30 * born, [0.55, 0.8, 1.2], 0.55 * wl.a * fl * born]); }   // flackerndes Glühen, beim Erscheinen größer
+  if (window.K3FIN && K3FIN.licht) K3FIN.licht((X, Y, Z, r, col, a) => { const [sx, sy] = toScreen(X, Y, Z); dyn.push([Math.round(sx - cx), Math.round(sy - cy), r, col, a]); });   // K3-P7 (K3ZUG): Lampen des Abendzugs
   if (window.FLICK) { const fk = window.FLICK, [sx, sy] = toScreen(fk.x, fk.y, 18), tt = (performance.now() - fk.t0) / 1000, on = Math.sin(tt * 7.3) * Math.sin(tt * 2.1 + 1) > -0.2 ? 1 : 0.15; dyn.push([Math.round(sx - cx), Math.round(sy - cy), 34, [1.25, 1.0, 0.55], 0.85 * on * Math.min(1, tt / 1.5)]); }   // erste Nacht: Wilmas Laterne flackert an der Haltestelle
   for (const [lx, ly, r, c, I] of dyn) {
     for (let y = Math.max(0, ly - r); y < Math.min(VH, ly + r); y++) for (let x = Math.max(0, lx - r); x < Math.min(VW, lx + r); x++) {
@@ -1505,6 +1508,7 @@ function tap(cxp, cyp) {
   { const oh = window.GEBIET && ovHit(cxp, cyp); if (oh) { sel = null; ui.close && ui.close(); return GEBIET.offer(oh); } }   // GEBIET: Schild in der Übersicht → Kaufkarte
   const [bx, by] = toBuf(cxp, cyp), S = SIM.S, ST = window.STORY;
   if (window.FUND) { const [X, Y] = screenToGround(bx, by + 8); if (FUND.tapAt(X, Y)) return; }   // Glühwürmchen-Schwarm
+  if (window.K3GAST) { const [X, Y] = screenToGround(bx, by + 8); if (K3GAST.tapAt(X, Y)) return; }   // K3-P5: wartende Figur antippen → Szene
   if (window.TIPP && TIPP.tap(hitsAt(cxp, cyp), cxp, cyp, openHit)) return;   // TIPP: mehrere Treffer → Auswahl-Fensterchen, Natur → Baum-Fenster
   let best = null, bd = 1e9;
   const cand = S.people.filter(p => p.st !== 'in' && p.st !== 'away'); for (const q of S.queue) for (const m of q.members) if (!m.hid) cand.push(m); if (SIM.wilma) cand.push(SIM.wilma);
@@ -1523,8 +1527,9 @@ function tap(cxp, cyp) {
   }
   if (window.BAUANTRAG && BAUANTRAG.offen) { const [X, Y] = screenToGround(bx, by + 8); if (BAUANTRAG.tapAt(X, Y)) return; }   // BAUANTRAG: Absteckung antippen → Brief
   { const sg = window.GEBIET && signAt(bx, by); if (sg && !GEBIET.has(sg.id)) { sel = null; ui.close && ui.close(); return GEBIET.offer(sg.id); } }   // GEBIET: Schild
-  let bb = null, bD = -1e9; const ix = Math.round(bx), iy = Math.round(by); const BSf = window.BESONDER ? BESONDER.found() : [];   // BESONDER (Schleife darunter: Besonderheiten antippbar)
-  for (const s of inst) { if (!s.isB && !(s.ref && s.ref.bs && !s.ref.fill && BSf.includes(s.ref.bs))) continue; const sp = s.spr, x = ix - s.bx, y = iy - s.by; if (x < 0 || y < 0 || x >= sp.w || y >= sp.h) continue; const d = sp.dep[y * sp.w + x]; if (d > -1e8 && d + s.base > bD) { bD = d + s.base; bb = s.ref; } }
+  let bb = null, bD = -1e9, bbB = null, bBD = -1e9;   /* TEST27 */ const ix = Math.round(bx), iy = Math.round(by); const BSf = window.BESONDER ? BESONDER.found() : [];   // BESONDER (Schleife darunter: Besonderheiten antippbar)
+  for (const s of inst) { if (!s.isB && !(s.ref && s.ref.bs && !s.ref.fill && BSf.includes(s.ref.bs))) continue; const sp = s.spr, x = ix - s.bx, y = iy - s.by; if (x < 0 || y < 0 || x >= sp.w || y >= sp.h) continue; const d = sp.dep[y * sp.w + x]; if (d > -1e8 && d + s.base > bD) { bD = d + s.base; bb = s.ref; } if (s.isB && d > -1e8 && d + s.base > bBD) { bBD = d + s.base; bbB = s.ref; } }
+  if (bb && bbB && bb.bs && /^k3_/.test(bb.bs)) bb = bbB;   // TEST27: ein Kapitel-3-Ort fängt nie den Tipp auf ein Gebäude darunter ab
   const [tx, ty] = tileAt(cxp, cyp);
   { const bsId = bb && bb.bs ? bb.bs : (!bb && window.BESONDER && tx >= 0 && ty >= 0 && tx < MW && ty < MH ? BESONDER.at(tx, ty) : null); if (bsId) { sel = null; ui.close && ui.close(); return BESONDER.tap(bsId); } }   // BESONDER: Besonderheit antippen
   if (!bb && tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const id = SIM.occ[ty * MW + tx]; if (id > 0) bb = SIM.bOf(id); }

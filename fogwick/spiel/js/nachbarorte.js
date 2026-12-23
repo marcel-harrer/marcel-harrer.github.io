@@ -305,9 +305,9 @@
     const sp = real ? Object.keys(TREES).filter(k => k !== OWN_TREE)[hash(t.real.sid) % 3] : o.tree;   // echte Freunde: Baumart fest aus ihrer Stadt-Kennung
     const grPool = !real && Array.isArray(o.gr) && o.gr.length ? o.gr.map(loc) : tx('gr');   // erfundener Ort: eigene Grüße; echter Freund: allgemeine
     if (x.k === 'karte') { const txt = x.d && Number.isFinite(x.d.beat) ? loc(o.beats[clamp(x.d.beat, 0, o.beats.length - 1)]) : grPool[Math.abs((x.d && x.d.greet) | 0) % grPool.length]; lines.push(tx('card_from', { m: who, t: tn }) + quo(txt)); nb.stat.cards++; t.rel = clamp(t.rel + 1, 0, 100); }
-    else if (x.k === 'setzling') { nb.trees.push({ sp, from: o.id, t: tn, d: S.day | 0 }); while (nb.trees.length > CFG.treesMax) nb.trees.shift(); lines.push(tx('card_from', { m: who, t: tn }) + quo(tx(x.d && x.d.dank ? 'thanks' : 'gift_in', { name }))); lines.push(tx('tree_in', { b: loc(TREES[sp]), t: tn })); ic = 'blume'; }
+    else if (x.k === 'setzling') { nb.trees.push({ sp, from: o.id, t: tn, d: S.day | 0 }); while (nb.trees.length > CFG.treesMax) nb.trees.shift(); lines.push(tx('card_from', { m: who, t: tn }) + quo(pN(tx(x.d && x.d.dank ? 'thanks' : 'gift_in', { name })))); lines.push(tx('tree_in', { b: loc(TREES[sp]), t: tn })); ic = 'blume'; }
     else if (x.k === 'blume') { nb.flowers.n++; nb.flowers.last = S.day | 0; lines.push(tx('flower_in', { t: tn, p: spotName(S) })); ic = 'blume'; for (const p of S.people || []) if (p && Number.isFinite(p.mood)) p.mood = Math.min(10, p.mood + 0.1); }
-    else if (x.k === 'dank') { lines.push(tx('card_from', { m: who, t: tn }) + quo(tx('thanks', { name }))); }
+    else if (x.k === 'dank') { lines.push(tx('card_from', { m: who, t: tn }) + quo(pN(tx('thanks', { name })))); }
     else if (x.k === 'brief') { const pp = nb.pen.find(y => y.pid === (x.d && x.d.pid)), p = pp && (S.people || []).find(q => q && q.id === pp.pid); if (!p) return null;
       pp.n++; nb.stat.letters++; if (Number.isFinite(p.mood)) p.mood = Math.min(10, p.mood + 0.3); memo(S, p, pp, tn); { const pv = tx('pen_in'); lines.push(fill(Array.isArray(pv) ? pv[(pp.n - 1) % pv.length] : pv, { a: p.first, b: pp.b, t: tn })); } ic = 'brief'; }
     else return null;
@@ -320,7 +320,8 @@
     // sim.js memText: Schlüssel s_m_brieffreund, {th} = t('s_th_' + m.th) → Ortsname (I18N-Zeilen setzt init()); m.w bleibt leer (wäre eine Personen-Nr.)
     if (p.mem.some(m => m && m.k === 'brieffreund' && m.d === d)) return; p.mem.push({ d, h: 8, k: 'brieffreund', th: pp.town === 'real' ? 'nb_real' : 'nb_' + pp.town, pal: pp.b }); if (p.mem.length > 14) p.mem.shift();
   }
-  function playerName() { try { const p = root.player && root.player(); if (p && p.name) return clip(p.name, 16); } catch (e) { /* egal */ } return lang() === 'en' ? 'dear' : 'Liebes'; }   // Kanon: nie ein Titel als Anrede; Ersatz ohne Namen „Liebes“ / “dear”
+  function playerName() { try { const p = root.player && root.player(); if (p && p.name) return clip(p.name, 16); } catch (e) { /* egal */ } return '{name}'; }   // K3-P1: kein Ersatzwort; pN() lässt die Anrede ohne Namen weg (wie i18n.js)
+  const pN = s => (root.pName ? root.pName(s) : String(s).split(', {name}').join('').split('{name}').join(''));   // Kanon: nie ein Titel als Anrede; Ersatz ohne Namen „Liebes“ / “dear”
   function spotName(S) {   // „schönster Ort“: größter Park/Teich/Platz, sonst Brunnen
     try { for (const k of ['pond', 'park', 'square', 'brunnen']) { const b = (S.b || []).find(x => x && x.t === k && !x.closed); if (b) { const n = root.G && root.G.name ? root.G.name(b.t) : ''; if (n && n !== 's_b_' + k) return n; } } } catch (e) { /* egal */ }   // sim.js: G.name = t('s_b_' + typ)
     return tx('spotDef');

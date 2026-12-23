@@ -337,7 +337,7 @@
     if (portQ.length && card && mode === 'bew') portRaf = requestAnimationFrame(portWork); else portQ.length = 0;
   }
   function jobOf(p, bm) {
-    if (p.main && p.first === 'Rosie') return tr('mayor'); if (isKid(p)) return tr('schule'); if (p.role === 'rentner') return tr('rente');
+    if (p.main && p.first === 'Rosie') return (window.K3FIN && K3FIN.rosieJob()) /* K3-P7 */ || tr('mayor'); if (isKid(p)) return tr('schule'); if (p.role === 'rentner') return tr('rente');
     const j = p.job && bm.get(p.job); return j ? bName(j) : tr('ohneJ');
   }
   function plist() {

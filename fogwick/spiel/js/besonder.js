@@ -6,7 +6,7 @@
 // API: window.BESONDER = { LIST, gen, blocks(x, y), blocksRect(x, y, w, h, door), at(x, y), tap(id), card(id), found(), vis(), fx, upgrade(id), discover(id) }
 (() => {
   const L = () => (window.LANG === 'en' ? 'en' : 'de');
-  const pn = () => { try { const p = window.player && player(); if (p && p.name) return p.name; } catch (e) { /* egal */ } return L() === 'en' ? 'Steward' : 'Verwalter'; };   // POLISH: Spieler = Verwalter/in des Tals
+  const pn = () => { try { const p = window.player && player(); if (p && p.name) return p.name; } catch (e) { /* egal */ } return ''; };   // K3-P1: kein Ersatz-Titel mehr; STORY.tx (pName) lässt die Anrede ohne Namen weg   // POLISH: Spieler = Verwalter/in des Tals
   const S = () => window.SIM && SIM.S;
   // ---------- Die 15 Besonderheiten ----------
   // at = Wunschplatz (links oben), mask = Zeilen: L Land, W Wasser. fx = einmalig beim Entdecken, day = G pro Tag (Ausflügler).
@@ -77,17 +77,19 @@
 
   // ---------- Platzierung (läuft in SIM.genMap über GEBIET.gen) ----------
   let GRID = null, OBJS = {}, MWc = 80, MHc = 56;
+  const k3 = () => window.K3WELT, k3b = (x, y) => !!(k3() && K3WELT.blocks(x, y));   // K3-P2: feste Orte von Kapitel 3 sperren und sind antippbar wie Besonderheiten
   function gen(objs, startTer) {
     const s = S(); if (!s) return; MWc = SIM.MW; MHc = SIM.MH; const MW = MWc, MH = MHc, st = store();
     GRID = new Uint8Array(MW * MH); OBJS = {};
     const T = (() => { const t = s.ter; if (t && t.length === MW * MH) return (x, y) => t.charCodeAt(y * MW + x) - 48;
+      if (t && t.length === 80 * 56 && MW > 80) return (x, y) => x < 79 ? t.charCodeAt(y * 80 + x) - 48 : startTer(x, y);   // K3-P2: Stand der Karte 80×56
       if (t && (t.length === 1320 || t.length === 64 * 44)) { const ow = t.length === 1320 ? 44 : 64, oh = ow === 44 ? 30 : 44; return (x, y) => { if (x < ow && y < oh) { const v = t.charCodeAt(y * ow + x) - 48; if (x < 44 && y < 30 || v) return v; } return startTer(x, y); }; }
       return startTer; })();
     const used = new Uint8Array(MW * MH);
     for (const b of s.b || []) { try { const d = SIM.DB(b); if (!d) continue; for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) { const X = b.x + i, Y = b.y + j; if (X >= 0 && Y >= 0 && X < MW && Y < MH) used[Y * MW + X] = 1; } if (!d.decor && !d.flat) { const dr = SIM.doorOf(b); if (dr && dr[0] >= 0 && dr[1] >= 0 && dr[0] < MW && dr[1] < MH) used[dr[1] * MW + dr[0]] = 1; } } catch (e) { /* egal */ } }
     const inArea = (sp, x, y) => { const a = window.GEBIET && GEBIET.areaAt(x, y); return !!a && a.id === sp.area; };
     const fits = (sp, x, y) => {
-      for (let j = 0; j < sp.h; j++) for (let i = 0; i < sp.w; i++) { const X = x + i, Y = y + j; if (X < 1 || Y < 1 || X >= MW - 1 || Y >= MH - 1 || !inArea(sp, X, Y) || used[Y * MW + X] || GRID[Y * MW + X]) return false;
+      for (let j = 0; j < sp.h; j++) for (let i = 0; i < sp.w; i++) { const X = x + i, Y = y + j; if (X < 1 || Y < 1 || X >= MW - 1 || Y >= MH - 1 || !inArea(sp, X, Y) || used[Y * MW + X] || GRID[Y * MW + X] || k3b(X, Y)) return false;
         const want = sp.mask ? sp.mask[j][i] : 'L', t = T(X, Y); if (want === 'W' ? t !== 2 : t !== 0) return false; }
       return true; };
     const isNew = !s.b || !s.b.length; const quiet = [];
@@ -107,9 +109,10 @@
     st._d = s.day;
     if (quiet.length) setTimeout(() => { try { if (G.S !== s) return; G.post.add({ kind: 'info', who: 'Rosie Crane', key: 'rosi', title: tx('post'), lines: [tx('postL', { n: quiet.join(', ') })] }); } catch (e) { /* egal */ } }, 2500);
   }
-  const blocks = (x, y) => !!GRID && x >= 0 && y >= 0 && x < MWc && y < MHc && GRID[y * MWc + x] > 0;
+  const blocks0 = (x, y) => !!GRID && x >= 0 && y >= 0 && x < MWc && y < MHc && GRID[y * MWc + x] > 0;
+  const blocks = (x, y) => blocks0(x, y) || k3b(x, y);   // K3-P2
   function blocksRect(x, y, w, h, door) { if (!GRID) return false; for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (blocks(x + i, y + j)) return true; return !!(door && blocks(door[0], door[1])); }
-  const at = (x, y) => { if (!blocks(x, y)) return null; const sp = LIST[GRID[y * MWc + x] - 1]; return sp && isFound(sp.id) ? sp.id : null; };
+  const at = (x, y) => { if (!blocks0(x, y)) return k3b(x, y) ? K3WELT.at(x, y) : null;   /* K3-P2 */ const sp = LIST[GRID[y * MWc + x] - 1]; return sp && isFound(sp.id) ? sp.id : null; };
 
   // ---------- Entdecken + Wirkung ----------
   const fx = [];   // Glitzer beim Entdecken (render.js)
@@ -178,7 +181,7 @@
     try { window.SND && SND.play('tick'); } catch (e) { /* egal */ }
     return true;
   }
-  const tap = id => card(id);
+  const tap = id => /^k3_/.test(id) && k3() ? K3WELT.tap(id) : card(id);   // K3-P2
 
   // ---------- Namensschilder (englisch) über den Besonderheiten, nur nah gezoomt ----------
   let layer = null; const els = {}; let lastT = 0;
@@ -230,5 +233,5 @@
     }
     ctx.globalAlpha = 1;
   }
-  window.BESONDER = { draw, LIST, gen, blocks, blocksRect, at, tap, card, close, discover, upgrade, vis, fx, found: () => LIST.filter(sp => isFound(sp.id)).map(sp => sp.id), get obj() { return OBJS; } };
+  window.BESONDER = { draw, LIST, gen, blocks, blocksRect, at, tap, card, close, discover, upgrade, vis, fx, found: () => LIST.filter(sp => isFound(sp.id)).map(sp => sp.id).concat(k3() ? K3WELT.tappbar() : []),   /* K3-P2 */ get obj() { return OBJS; } };
 })();

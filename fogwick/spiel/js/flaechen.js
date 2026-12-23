@@ -104,7 +104,9 @@ function rleDec(s, len) { const a = new Uint16Array(len); let p = 0;
 function speichern(S) { const list = {}; for (const k in D.list) list[k] = JSON.parse(JSON.stringify(D.list[k]));
   const o = { flR: rleEnc(FL), fl: { next: D.next, salt: D.salt, list } }; if (S) { S.flR = o.flR; S.fl = D; } return o; }
 function laden(S) { const fix = [];
-  try { FL = rleDec(S.flR, MW * MH); } catch (e) { fix.push(String(e.message)); FL = new Uint16Array(MW * MH); }
+  try { FL = rleDec(S.flR, MW * MH); } catch (e) {
+    try { if (MW <= 80) throw e; const alt = rleDec(S.flR, 80 * MH); FL = new Uint16Array(MW * MH); for (let y = 0; y < MH; y++) FL.set(alt.subarray(y * 80, y * 80 + 80), y * MW); }   // K3KARTE K3-P2: Stand der Karte 80×56 → Zeilen umsetzen
+    catch (e2) { fix.push(String(e.message)); FL = new Uint16Array(MW * MH); } }
   D = { next: S.fl.next || 1, salt: (S.fl.salt >>> 0) || 1985, list: {} };
   for (const k in S.fl.list || {}) { const f = S.fl.list[k]; if (FLDEF[f.typ]) D.list[k] = JSON.parse(JSON.stringify(f)); else fix.push('unbekannte Art ' + f.typ + ' (#' + k + ')'); }
   const cells = {}; for (let i = 0; i < FL.length; i++) { const v = FL[i]; if (!v) continue; if (!D.list[v]) { FL[i] = 0; fix.push('Feld ohne Fläche #' + v); continue; } (cells[v] || (cells[v] = [])).push(i); }

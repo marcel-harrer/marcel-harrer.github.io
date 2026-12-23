@@ -117,7 +117,7 @@ function targets() {
     chic: clamp(shops * 6 + fun * 9 + ups * 4 + fount * 3, 0, 100),
     safe: clamp(sec * 85 + Math.min(15, lamps * 1.5), 0, 100),
     live: clamp(n * 1.1 + kids * 2 + festN * 8 + fun * 5, 0, 100),
-    myst: clamp(foundN() / tot * 75 + Math.min(25, (st.wilmaSeen || 0) * 1.5 + (st.wilma || 0) * 2), 0, 100)
+    myst: clamp(foundN() / tot * 75 + Math.min(25, (st.wilmaSeen || 0) * 1.5 + (st.wilma || 0) * 2) + (window.K3FIN ? K3FIN.mystPlus() : 0) /* K3-P7: Nebel-Hebel „Thick Veil“ */, 0, 100)
   };
 }
 function tick() {

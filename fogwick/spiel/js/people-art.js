@@ -117,6 +117,7 @@ function norm(look) {
     top: item(look.top), bottom: item(look.bottom), shoes: item(look.shoes), jacket: item(look.jacket), head: item(look.head),
     glasses: look.glasses ? item(look.glasses === true ? 'rund' : look.glasses) : null, sun: look.sunglasses ? item(look.sunglasses === true ? 'aviator' : look.sunglasses) : null,
     acc: acc.map(a => item(a)).filter(Boolean), tights: look.tights ? colOf(look.tights) : null, makeup: look.makeup || null };
+  N.k3fig = look.k3fig || null;   // K3-P3: von Hand gebaute Zusatzteile (Wilma in Farbe)
   const noRed = c => (c[0] > c[1] * 1.7 && c[0] > c[2] * 1.3) ? lin('#4a3020') : c;   // Brillenrahmen nie rot (wirkt auf Haut wie eine Wunde)
   if (N.glasses) N.glasses.c = noRed(colOf(N.glasses.cn, 'dunkelbraun')); if (N.sun) N.sun.c = noRed(colOf(N.sun.cn, 'schwarz'));
   // Alter und Geschlecht (freiwillig: look.age, look.sex); sonst aus Statur und Haarfarbe geschätzt
@@ -386,6 +387,7 @@ function build(N, pose, f, hi, mood) {
   for (const p of hairPrims(N, hc, R, hat, hi)) P.push(p);
   if (hs === 'kopftuch') P.push(ell([0.6, hc[1] + R[1] * 0.55, hc[2] + R[2] * (hi ? 0.86 : 0.72)], [2.2, 1.2, hi ? 0.6 : 0.9], N.hair.m));
   for (const p of hatPrims(N, hc, R, hi)) P.push(p);
+  if (N.k3fig === 'wilma') wilmaTeile(P, PB, hc, R, tw, td, bob);   // K3-P3
   // --- Markenzeichen in 3D ---
   for (const a of N.acc) {
     const s = a.style, m1 = mk(a.c, 0.1, { tx: 0.2 });
@@ -396,6 +398,23 @@ function build(N, pose, f, hi, mood) {
     else if (s === 'rucksack') { const r = boxA([0, -(td + 1.3), 10.3 + bob], [2.3, 1.25, 2.7], 0.8, null), md = dark(m1, 0.7); r.m = l => l[2] > 1 ? md : (Math.abs(l[0]) < 1 && l[2] < 0 && l[2] > -1.6 && l[1] < -0.9 ? md : m1); PB.push(r); }
   }
   return scaled(scaled(PB, BK).concat(P), B.sc);
+}
+// K3-P3: Wilma in Farbe (junge Frau von 1926) – Teile, die der Baukasten nicht kennt: Wasserwellen im Bubikopf, Locken an den Wangen,
+// Haarband mit Perle und Feder, runder heller Kragen, tiefe Taille mit Schärpe, Faltenrock. P = Kopf-Teile, PB = Körper-Teile (vor dem Verkleinern).
+function wilmaTeile(P, PB, hc, R, tw, td, bob) {
+  const [rx, ry, rz] = R, hx = hc[0], hy = hc[1], hz = hc[2], creme = mk('#f6efdc', 0.12, { tx: 0.06 }), band = mk('#eeb4c0', 0.3, { tx: 0.05 }), welle = mk('#8a5c3a', 0.35, { tx: 0.2 }), locke = mk('#3e2618', 0.3, { tx: 0.25 });
+  const gesicht = [ell([hx, hy + ry * 1.0, hz - 1.2], [rx * 0.84, ry * 1.0, 3.4], null)];
+  for (const [z0, z1] of [[hz + rz * 0.62, hz + rz * 0.78], [hz - 0.2, hz + 0.45], [hz - 2.3, hz - 1.7]]) P.push(shell(ell([hx, hy - 0.3, hz - 1.0], [rx + 0.98, ry + 0.88, 3.72 + (z0 > hz + 1 ? rz * 0.55 : 0)], null), gesicht, z0, z1, welle));
+  for (const s of [-1, 1]) P.push(ell([s * (rx + 0.2), hy + ry * 0.55, hz - 2.6], [0.95, 0.95, 1.0], locke));
+  P.push(shell(ell([hx, hy - 0.1, hz + 0.2], [rx + 1.05, ry + 0.95, rz + 0.5], null), null, hz + rz * 0.24, hz + rz * 0.56, band));
+  P.push(ell([-(rx * 0.72), hy + ry * 0.74, hz + rz * 0.42], [0.62, 0.62, 0.62], mk('#fffaf0', 0.9, { tx: 0 })));
+  P.push(cap([-(rx * 0.8), hy + ry * 0.55, hz + rz * 0.45], [-(rx * 1.08), hy - 0.5, hz + rz * 1.6], 0.8, 0.3, creme));
+  // Kragen: flacher Ring um den Hals, vorne zwei runde Ecken
+  PB.push(ell([0, 0.3, 13.15 + bob], [2.75, 2.55, 0.62], creme)); for (const s of [-1, 1]) PB.push(ell([s * 1.15, td + 0.2, 12.45 + bob], [1.05, 0.55, 0.95], creme));
+  // Schärpe auf der Hüfte (tiefe Taille) mit Schleife links, darunter Faltenrock bis zum Knie
+  const ysq = tw / (td + 0.5), sch = mk('#7c6cb8', 0.3, { tx: 0.08 }), f1 = mk('#cdbfee', 0.08, { tx: 0.1 }), f2 = mk('#a898d6', 0.08, { tx: 0.1 });
+  const rock = frus(0, 0, 7.5 + bob, 3.9 + bob, tw * 0.98 + 0.12, tw * 1.24 + 0.12, ysq, null); rock.m = (l, Pp) => Math.floor(Math.atan2(Pp[1], Pp[0]) * 3.2 + 40) % 2 ? f1 : f2; PB.push(rock);
+  PB.push(frus(0, 0, 8.25 + bob, 7.35 + bob, tw * 0.98 + 0.22, tw * 1.0 + 0.24, ysq, sch)); PB.push(ell([-(tw * 0.78), td + 0.35, 7.6 + bob], [0.8, 0.55, 0.95], sch));
 }
 // ---------- Figur erzeugen (zwischengespeichert, Bilder entstehen erst bei Bedarf) ----------
 // Größe der Figuren in der Welt (HD-Phase 1, B): FIG0 = alte Grundgröße (Bezug für hires() und die Requisiten in aktivitaet-art.js),
