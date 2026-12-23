@@ -21,6 +21,7 @@ html body #sheet.bm2{position:fixed!important;transform:none!important;display:f
 #sheet.bm2 .bm-det>img{width:64px;height:64px;object-fit:contain;image-rendering:pixelated}#sheet.bm2 .bm-det .kai{width:15px;height:15px}#sheet.bm2 .bm-det b{font-size:18px;font-weight:400;color:#7a3d10}#sheet.bm2 .bm-det p{margin:1px 0;font-size:14px;line-height:1.15}
 #sheet.bm2 .bm-det .au{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:13px}#sheet.bm2 .bm-det .au span{display:inline-flex;align-items:center;gap:2px}#sheet.bm2 .bm-det .au .p{color:#2f7a2a}#sheet.bm2 .bm-det .au .m{color:#c0392b}
 #sheet.bm2 .bm-det .go{display:flex;flex-direction:column;gap:4px;align-items:stretch}#sheet.bm2 .bm-det .go button{min-height:46px;min-width:104px;font-size:17px}#sheet.bm2 .bm-det .star{min-height:34px!important;font-size:18px!important}#sheet.bm2 .bm-det.tip{display:block;font-size:14px;opacity:.85;min-height:0}
+#sheet.bm2 .bm-fn{grid-column:1/-1;min-height:44px;padding:6px 12px;font:inherit;font-size:16px;text-align:left;color:#4a2a12;background:#fbecc8;border:2px solid #c9a46a;border-radius:10px;box-shadow:inset 0 -3px 0 #e0c48c}
 #sheet.bm2 .cards{flex:1;min-height:0;overflow-y:auto;display:grid;align-content:start;gap:8px;padding:8px;background:#fff6da;border:2px solid #8a5228;border-radius:10px;overscroll-behavior:contain}
 #sheet.bm2 .cards h4{grid-column:1/-1;margin:2px 0 -2px;font-weight:400;font-size:15px;color:#7a4a10}
 #sheet.bm2 .card{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 5px 7px;background:#fbecc8;border:2px solid #c9a46a;border-radius:10px;box-shadow:0 3px 0 rgba(120,70,20,.25);color:#4a2a12;min-width:0;text-align:center}
@@ -61,10 +62,11 @@ function render(catId) {
   const TABS = special.concat(CS.map(c => ({ id: c.id, items: c.items, name: U.catName(c.id), icon: window.SKIN ? SKIN.icon(c.id) : '' })));
   if (!TABS.find(c => c.id === cur)) cur = TABS.find(c => c.id === CS[0].id).id; U.lastCat = cur.startsWith('_') ? U.lastCat : cur; SV('fogwick_bmcat', cur);
   const T = TABS.find(c => c.id === cur);
-  let items = query ? all.filter(id => (U.bName(id) + ' ' + id + ' ' + ['de', 'en'].map(l => ['s_b_', 'b_', 'w_b_', 'u_b_'].map(k => ((window.I18N || {})[l] || {})[k + id] || '').join(' ')).join(' ')).toLowerCase().includes(query.toLowerCase())) : T.items.slice();
+  const SW = window.SUCHWORT, fnHits = query && SW ? SW.fns(query) : [];   // SUCHE: Stichwörter DE+EN, Tippfehler, Funktions-Treffer
+  let items = query && SW ? SW.match(query, [...new Set(all)]) : query ? all.filter(id => (U.bName(id) + ' ' + id + ' ' + ['de', 'en'].map(l => ['s_b_', 'b_', 'w_b_', 'u_b_'].map(k => ((window.I18N || {})[l] || {})[k + id] || '').join(' ')).join(' ')).toLowerCase().includes(query.toLowerCase())) : T.items.slice();
   // Ordnung: gefragt zuerst, dann frei, dann gesperrt (nur die nächsten 3 zeigen)
   const free = items.filter(id => !U.lockOf(G.BDEF[id])), locked = items.filter(id => U.lockOf(G.BDEF[id])).sort((a, b) => (G.BDEF[a].tier || 0) - (G.BDEF[b].tier || 0) || G.BDEF[a].cost - G.BDEF[b].cost);
-  free.sort((a, b) => (wish[b] ? 1 : 0) - (wish[a] ? 1 : 0));
+  if (!query) free.sort((a, b) => (wish[b] ? 1 : 0) - (wish[a] ? 1 : 0));   // SUCHE: bei Suche Trefferfolge behalten
   const prog = d => { const n = d.need || {}; if (n.pop) return [S.people.length, n.pop]; if ((d.tier || 0) > S.stage) { const ns = G.nextStage; if (ns) return [ns.popNow, ns.pop]; } if (n.kids) return [S.people.filter(p => p.age < 14).length, n.kids]; return null; };
   const card = id => { const d = G.BDEF[id], lk = U.lockOf(d), road = U.isRoad(id), poor = !lk && S.gold < (d.cost || 0), pr = lk ? prog(d) : null;
     const au = d.au ? d.au.slice().sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3).map(a => window.auImg ? '<span title="' + esc(t('s_ak_' + a[0])) + '">' + auImg(a[0]) + '</span>' : '').join('') : '';
@@ -72,8 +74,9 @@ function render(catId) {
       '<span class="pic"><img src="' + U.thumb(id) + '" alt=""></span><b>' + esc(U.bName(id)) + '</b>' +
       (lk ? '<span class="lk">' + esc(lk) + '</span>' + (pr ? '<span class="bar"><i style="width:' + Math.min(100, Math.round(pr[0] / pr[1] * 100)) + '%"></i></span><em style="font-size:11px;font-style:normal">' + pr[0] + '/' + pr[1] + '</em>' : '') :
         '<span class="row2">' + au + (d.cap ? '<em>👤' + d.cap + '</em>' : d.jobs ? '<em>⚒' + d.jobs + '</em>' : '') + '</span><span class="cost">' + (d.cost ? U.fmt(d.cost) + '\u00a0G' + (road ? ' <small style="display:inline">' + tr('proFeld') + '</small>' : '') : tr('gratis')) + (poor ? '<small>' + esc(tr('fehlt', { g: U.fmt(d.cost - S.gold) })) + '</small>' : '') + '</span>') + '</button>'; };
-  let cards = free.map(card).join('') + locked.slice(0, 3).map(card).join('') + (locked.length > 3 ? '<div class="more">' + esc(tr('noch', { n: locked.length - 3 })) + '</div>' : '');
-  if (!items.length) cards = '<p class="more">' + esc(tr('leer')) + '</p>';
+  const LKN = query ? locked.length : 3;   // SUCHE: bei Suche alle gesperrten Treffer zeigen (mit „ab …“-Hinweis)
+  let cards = fnHits.map((f, i) => '<button class="bm-fn" data-fn="' + i + '">' + esc(SW.label(f)) + '</button>').join('') + free.map(card).join('') + locked.slice(0, LKN).map(card).join('') + (locked.length > LKN ? '<div class="more">' + esc(tr('noch', { n: locked.length - LKN })) + '</div>' : '');
+  if (!items.length && !fnHits.length) cards = '<p class="more">' + esc(tr('leer')) + '</p>';
   const tabs = TABS.map(c => '<button class="tab' + (c.id === cur && !query ? ' on' : '') + '" data-c="' + esc(c.id) + '">' + (c.icon ? '<img src="' + c.icon + '" alt="">' : window.SKIN ? '<img src="' + SKIN.iconUrl(c.ico).url + '" alt="">' : '') + '<span class="l">' + esc(c.name) + '</span>' + (c.items.some(isNew) ? '<i class="dot"></i>' : '') + '</button>').join('');
   const d = sel && G.BDEF[sel], lk = d && U.lockOf(d);
   const det = d ? '<div class="bm-det"><img src="' + U.thumb(sel) + '" alt=""><div><b>' + esc(U.bName(sel)) + '</b><p>' + esc(U.bDesc(sel)) + '</p><p class="mut">' + esc([d.w && !U.isRoad(sel) ? tr('groesse', { w: d.w, h: d.h }) : '', d.cap ? tr('pl', { n: d.cap }) : '', d.jobs ? tr('ma', { n: d.jobs }) : '', d.gewinn ? tr('gew', { n: d.gewinn }) : '', wish[sel] ? tr('gesucht', { n: wish[sel] }) : ''].filter(Boolean).join(' · ')) + '</p>' + (window.SIM && SIM.KOMBO_P && SIM.KOMBO_P[sel] ? '<p class="mut kb">' + esc(t('s_kb_want', { b: SIM.KOMBO_P[sel].slice(0, 3).map(k => U.bName(k)).join(', ') })) + '</p>' : '') +   // WELLE 1: Kombo-Partner
@@ -89,6 +92,7 @@ function render(catId) {
   for (const b of sh.querySelectorAll('.tab')) b.onclick = () => { query = ''; sel = null; render(b.dataset.c); };
   for (const c of sh.querySelectorAll('.card')) c.onclick = () => { const id = c.dataset.t; if (sel === id && !U.lockOf(G.BDEF[id])) { go(id); return; } sel = id; render(cur); };
   const gb = $('bmgo'); if (gb) gb.onclick = () => go(sel);
+  for (const b of sh.querySelectorAll('.bm-fn')) b.onclick = () => { const f = fnHits[+b.dataset.fn]; query = ''; if (f) f.go(); };   // SUCHE: Funktions-Treffer öffnen Fenster
   const fb = $('bmfav'); if (fb) fb.onclick = () => { const f = LS('fogwick_fav', []), i = f.indexOf(sel); if (i >= 0) f.splice(i, 1); else f.unshift(sel); SV('fogwick_fav', f.slice(0, 12)); render(cur); };
   $('bmgrip').onclick = () => { big = !big; render(cur); };
   const q = $('bmq'); if (q) q.oninput = () => { query = q.value; const p = q.selectionStart; render(cur); const n = $('bmq'); n.focus(); n.setSelectionRange(p, p); };

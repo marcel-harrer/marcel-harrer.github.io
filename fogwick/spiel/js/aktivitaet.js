@@ -128,7 +128,7 @@ const free = o => o && !AK.has(o) && !o.queue && o.st !== 'away' && !(o.verletzt
 function partnerFor(p, id) {
   const a = AKT[id]; let best = null, bs = 0;
   for (const k in p.rel) { const v = p.rel[k]; if (v < 30) continue; const o = SIM.personById(+k); if (!free(o) || !ageW(a, o.age) || (o.rel[p.id] || 0) < 20) continue;
-    if (id === 'laterne' && !(o.home === p.home || p.crush === o.id || o.crush === p.id || v > 60)) continue;
+    if (id === 'laterne' && !(o.home === p.home || ((p.crush === o.id || o.crush === p.id) && window.ALTER && ALTER.ok(p, o)) || v > 60)) continue;   // ALTER
     const sc = v + (o.home === p.home ? 20 : 0) + R() * 15; if (sc > bs) { bs = sc; best = o; } }
   return best;
 }

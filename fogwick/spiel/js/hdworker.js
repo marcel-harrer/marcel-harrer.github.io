@@ -5,6 +5,20 @@
 self.window = self;
 self.document = { createElement: () => (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1) : { getContext: () => null }), hidden: true };
 const q = (self.location && self.location.search) || '';
+// ZOOMSCHARF: eigener Figuren-Thread (?figw=1) – lädt nur people-art.js und rechnet feine Figuren (PEOPLEART.hires) samt Licht-Vorbereitung (wie compactFig in nahdetail.js).
+if (/[?&]figw=1/.test(q)) {
+  importScripts('people-art.js' + q.replace(/[?&]figw=1/, '').replace(/^&/, '?'));
+  const SQ = Math.SQRT1_2, enc = v => v <= 0 ? 0 : v >= 1 ? 255 : Math.round(Math.sqrt(v) * 255);
+  self.onmessage = ev => { const m = ev.data, f = m.fig, SUN = m.sun; let S = null;
+    try { S = self.PEOPLEART.hires(f.look, f.anim, f.dir, f.frame, f.K); } catch (e) { self.postMessage({ id: m.id, S: null, err: String(e && e.message || e) }); return; }
+    const n = S.w * S.h, rgb = new Uint32Array(n), sh = new Uint16Array(n); let emi = null;
+    for (let k = 0; k < n; k++) { const a = S.a[k]; if (a <= 0.02) continue; const k3 = k * 3, nx = S.nrm[k3], ny = S.nrm[k3 + 1], nz = S.nrm[k3 + 2], wx = (nx + ny) * SQ, wy = (ny - nx) * SQ, nl = wx * SUN[0] + wy * SUN[1] + nz * SUN[2];
+      rgb[k] = ((Math.min(255, Math.round(a * 255)) << 24) | (enc(S.alb[k3 + 2]) << 16) | (enc(S.alb[k3 + 1]) << 8) | enc(S.alb[k3])) >>> 0;
+      sh[k] = Math.min(255, Math.round(Math.max(0, (nl + 0.3) / 1.3) * 255)) | (Math.min(255, Math.round((0.62 + 0.38 * Math.max(0, nz)) * 255)) << 8);
+      const e0 = S.emi[k3], e1 = S.emi[k3 + 1], e2 = S.emi[k3 + 2]; if (e0 > 0.004 || e1 > 0.004 || e2 > 0.004) { if (!emi) emi = new Uint32Array(n); emi[k] = (Math.min(255, e2 * 48) << 16) | (Math.min(255, e1 * 48) << 8) | Math.min(255, e0 * 48); } }
+    const out = { w: S.w, h: S.h, ax: S.ax, ay: S.ay, rgb, sh, emi }, tr = [rgb.buffer, sh.buffer]; if (emi) tr.push(emi.buffer);
+    self.postMessage({ id: m.id, S: out }, tr); };
+} else {
 importScripts('world-art.js' + q, 'art-neu.js' + q, 'art-hd-a.js' + q, 'art-k2.js' + q, 'besonder-art.js' + q, 'art-hd-b.js' + q, 'art-hd-c.js' + q, 'art-hd-d.js' + q, 'flaechen-art.js' + q);
 try { importScripts('art-dienste.js' + q); } catch (e) { /* REP: Bauhof/Handwerk/Dienstwagen auch im Bau-Thread (ohne Datei: wie bisher im Hauptprogramm) */ }
 self.onmessage = ev => {
@@ -14,3 +28,4 @@ self.onmessage = ev => {
   const tr = [], out = {}; for (const k in S) { const v = S[k]; if (typeof v === 'function') continue; out[k] = v; if (v && v.buffer instanceof ArrayBuffer && ArrayBuffer.isView(v) && !tr.includes(v.buffer)) tr.push(v.buffer); }
   try { self.postMessage({ id: m.id, S: out }, tr); } catch (e) { self.postMessage({ id: m.id, S: null, err: 'clone: ' + e.message }); }
 };
+}   // ZOOMSCHARF: Ende Bau-Thread

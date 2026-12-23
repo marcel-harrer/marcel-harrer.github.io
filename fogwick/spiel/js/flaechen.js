@@ -114,12 +114,15 @@ function laden(S) { const fix = [];
 function pruefen(typ, ax, ay, bx, by, o) {
   o = o || {}; const def = FLDEF[typ]; if (!def) throw new Error('FLAECHE: unbekannte Art ' + typ);
   const x0 = clampI(Math.min(ax, bx), 0, MW - 1), x1 = clampI(Math.max(ax, bx), 0, MW - 1), y0 = clampI(Math.min(ay, by), 0, MH - 1), y1 = clampI(Math.max(ay, by), 0, MH - 1);
-  const frei = o.frei || (() => true), lvNeu = clampI(o.lv || 1, 1, 4), cand = [], blockiert = [], ab = [], zuTeuer = [], schmal = []; let schon = 0;
+  const frei = o.frei || (() => true), lvP = clampI(o.lvPlus || 0, 0, 3), lvNeu = clampI((o.lv || 1) + lvP, 1, 4),   // MARKTZUG: o.lvPlus = Vorschau „nach dem Ausbauen“
+    cand = [], blockiert = [], ab = [], zuTeuer = [], schmal = []; let schon = 0;
   const gleich = v => v && v !== TEMP && D.list[v] && D.list[v].typ === typ;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * MW + x, v = FL[i];
     if (v) { if (gleich(v)) schon++; else blockiert.push([x, y, 'flaeche']); continue; }
     if (!frei(x, y)) { blockiert.push([x, y, 'frei']); continue; } cand.push(i); }
-  const key = i => { const dx = Math.abs(i % MW - ax), dy = Math.abs(((i / MW) | 0) - ay); return Math.max(dx, dy) * 4096 + (dx + dy) * 64; };
+  const lang = x1 - x0 >= y1 - y0;   // MARKTZUG: bei Mindestbreite volle Reihen über die kurze Seite zuerst (3×3 auf Stufe 1 → 3×2 statt 2×2 + Reste)
+  const key = def.minBreite > 1 ? (i => { const dx = Math.abs(i % MW - ax), dy = Math.abs(((i / MW) | 0) - ay); return (lang ? dx * 4096 + dy : dy * 4096 + dx); })
+    : (i => { const dx = Math.abs(i % MW - ax), dy = Math.abs(((i / MW) | 0) - ay); return Math.max(dx, dy) * 4096 + (dx + dy) * 64; });
   cand.sort((a, b) => key(a) - key(b) || a - b);
   // Union-Find über bestehende Flächen ('e'+id) und neue Felder (Index) → Limit je zusammenwachsender Gruppe
   const par = new Map(), size = new Map(), lvG = new Map();
@@ -128,7 +131,7 @@ function pruefen(typ, ax, ay, bx, by, o) {
   const acc = new Set(), kf = def.kostenFeld;
   for (const i of cand) { const x = i % MW, y = (i / MW) | 0, roots = new Set();
     for (const [dx, dy] of DIRS) { const X = x + dx, Y = y + dy; if (!inMap(X, Y)) continue; const j = Y * MW + X;
-      if (acc.has(j)) roots.add(find(j)); else if (gleich(FL[j])) { const f = D.list[FL[j]]; roots.add(node('e' + FL[j], f.n, f.lv)); } }
+      if (acc.has(j)) roots.add(find(j)); else if (gleich(FL[j])) { const f = D.list[FL[j]]; roots.add(node('e' + FL[j], f.n, Math.min(4, f.lv + lvP))); } }
     // neue Felder übernehmen die Stufe der Fläche, an die sie wachsen; o.lv gilt nur für ganz neue Flächen
     let tot = 1, lv = 0; for (const r of roots) { tot += size.get(r); lv = Math.max(lv, lvG.get(r)); } if (!lv) lv = lvNeu;
     if (tot > def.max[lv - 1]) { ab.push([x, y]); continue; }
@@ -147,12 +150,12 @@ function pruefen(typ, ax, ay, bx, by, o) {
     for (const i of [...acc]) if (!seen.has(i)) { acc.delete(i); ab.push([i % MW, (i / MW) | 0]); } }
   // Anzeige „n / max“: Gruppe am Startfeld (sonst größte neue Gruppe) – nach dem Abschneiden neu gezählt
   const inn = j => acc.has(j) || gleich(FL[j]), si = ay * MW + ax; let start = inMap(ax, ay) && inn(si) ? si : -1;
-  const grp = s => { const seen = new Set([s]), st = [s]; let lv = 0, ids = new Set(); while (st.length) { const i = st.pop(); if (gleich(FL[i])) { ids.add(FL[i]); lv = Math.max(lv, D.list[FL[i]].lv); }
+  const grp = s => { const seen = new Set([s]), st = [s]; let lv = 0, ids = new Set(); while (st.length) { const i = st.pop(); if (gleich(FL[i])) { ids.add(FL[i]); lv = Math.max(lv, Math.min(4, D.list[FL[i]].lv + lvP)); }
       const x = i % MW, y = (i / MW) | 0; for (const [dx, dy] of DIRS) { const X = x + dx, Y = y + dy; if (!inMap(X, Y)) continue; const j = Y * MW + X; if (!seen.has(j) && inn(j)) { seen.add(j); st.push(j); } } }
     return { n: seen.size, lv: lv || lvNeu, ids, cells: seen }; };
   let g = null; if (start >= 0) g = grp(start); else { const seen = new Set(); for (const i of acc) { if (seen.has(i)) continue; const q = grp(i); for (const c of q.cells) seen.add(c); if (!g || q.n > g.n) g = q; } }
   const gn = g ? g.n : 0, gm = def.max[(g ? g.lv : lvNeu) - 1];
-  return { typ, felder: [...acc].map(i => [i % MW, (i / MW) | 0]), erlaubt: acc.size, n: gn, max: gm, text: gn + '/' + gm, voll: ab.length > 0,
+  return { typ, felder: [...acc].map(i => [i % MW, (i / MW) | 0]), erlaubt: acc.size, n: gn, max: gm, text: gn + '/' + gm, voll: ab.length > 0, gids: g ? [...g.ids] : [], glv: g ? g.lv : lvNeu,   // MARKTZUG: Flächen der Gruppe
     ab, schmal, zuTeuer, blockiert, schon, kosten: acc.size * kf, hinweis: ab.length ? 'ausbauen' : schmal.length ? 'mindestbreite' : zuTeuer.length ? 'geld' : null };
 }
 

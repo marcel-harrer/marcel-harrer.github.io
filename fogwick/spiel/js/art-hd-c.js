@@ -26,7 +26,7 @@ MF.Q = ['###', '# #', '# #', '###', '  #'];
 const mrows = s => { const r = ['', '', '', '', '']; [...s].forEach((ch, k) => { const g = MF[ch] || MF[' ']; for (let i = 0; i < 5; i++) r[i] += (k ? ' ' : '') + g[i]; }); return r; };
 // Große 6×10-Schrift aus world-art.js; das O hier bewusst runder (eindeutig kein D)
 const O8 = ['..####..', '.######.', '###..###', '##....##', '##....##', '##....##', '##....##', '###..###', '.######.', '..####..'].map(r => r.replace(/\./g, ' '));
-const brows = (s, roundO) => { const r = Array(10).fill(''); [...s].forEach((ch, k) => { const g = (roundO && ch === 'O') ? O8 : (HD.FONT6[ch] || HD.FONT6[' ']); for (let i = 0; i < 10; i++) r[i] += (k ? '  ' : '') + g[i]; }); return r; };
+const brows = (s, roundO) => { const r = Array(10).fill(''); [...s].forEach((ch, k) => { const g = (roundO && ch === 'O') ? O8 : (HD.FONT6[ch] || HD.FONT6[' ']); if (HD.add6) HD.add6(r, ch, g, '  '); /* SCHILD: M/W mit Mittelspitze */ else for (let i = 0; i < 10; i++) r[i] += (k ? '  ' : '') + g[i]; }); return r; };
 const glass = (o, iu, iv, nv, glow, lit, sd) => { let c = iv > nv * 0.55 ? GLAS_O : GLAS_U; const d = (iu + iv + (sd || 0)) % 11; if (d < 2 && iv > 1) c = mixc(c, HIGL, d ? 0.22 : 0.4); o.c = c; o.sp = 0.9; o.sh = 60; o.e = lit ? E(glow || P.warm, lit) : null; };
 const wrapAll = (id, fn) => { const old = FN[id]; if (!old) return; def(id, DIM[id][0], DIM[id][1], TOPS[id], (m, v) => { old(m, v); fn(m, v); }); };
 const wrap = (id, fn) => { const old = FN[id]; if (!old) return; def(id, DIM[id][0], DIM[id][1], TOPS[id], (m, v) => { old(m, v); if (m.K > 1) fn(m, v); }); };
@@ -154,6 +154,9 @@ for (let lv = 1; lv <= 4; lv++) wrap('disco' + lv, (m, v) => { const o = { x0: l
 function cylF(m, cx, cy, R, a0, a1, z0, z1, bias, fn) { if (m.rec) return; const da = 0.3 / R, na = Math.max(1, Math.round((a1 - a0) / da)), nz = R2(z1 - z0);
   for (let ia = 0; ia <= na; ia++) { const a = a0 + (a1 - a0) * ia / na, cs = Math.cos(a), sn = Math.sin(a); for (let iz = 0; iz <= nz; iz++) { const o = m.reset(); o.bias = bias; o.fine = true; o.noH = true; fn(o, ia, iz, na, nz, a); if (o.skip) continue; m.put(cx + cs * R, cy + sn * R, z0 + iz * 0.5, cs, sn, 0); } } }
 // Steh-Schild auf zwei Pfosten, von vorne und hinten lesbar (Zeilen in 3×5-Schrift)
+// SCHILD: dieselbe Tafel flach an einer Wand (f = 'Y' Rückwand, 'X' linke Wand)
+function wandTafel(m, f, pl, a, z, lines, bg, fg, rim) { const rws = []; lines.forEach((s, k) => { if (k) rws.push(''); mrows(s).forEach(r => rws.push(r)); }); const Wp = Math.max(...rws.map(r => r.length)) + 4, Hp = rws.length + 4;
+  face(m, f, pl, a, z, (Wp - 1) / 2, (Hp - 1) / 2, 0.9, (o, iu, iv, nu, nv) => { if (iu === 0 || iu === nu || iv === 0 || iv === nv) { o.c = rim; return; } const r = rws[nv - 2 - iv] || '', off = Math.floor((Wp - 4 - r.length) / 2); o.c = r[iu - 2 - off] === '#' ? fg : bg; o.sp = 0.2; o.e = E(o.c, 0.1); }); }
 function standSign(m, x, y, z, lines, bg, fg, rim, post) { const rws = []; lines.forEach((s, k) => { if (k) rws.push(''); mrows(s).forEach(r => rws.push(r)); }); const Wp = Math.max(...rws.map(r => r.length)) + 4, Hp = rws.length + 4, w = (Wp - 1) / 2, h = (Hp - 1) / 2;
   for (const px of [x + 0.5, x + w - 0.5]) m.tube([px, y, 0], [px, y, z + h], 0.3, o => { o.c = post; });
   if (!m.rec) m.box(x, y - 0.2, z, x + w, y + 0.2, z + h, o => { o.c = rim; }, o => { o.c = rim; });
@@ -165,6 +168,7 @@ B2.back(old => (m, rc, ax, FA, FB, sd) => { if (m.K > 1 && m._noBack) return; re
 // ====================== Seniorenheim (senior1–4): „ROSE HILL“-Gartenschild, feine Balkongitter, Handlauf an der Rampe, Seerosen ======================
 for (let lv = 1; lv <= 4; lv++) wrap('senior' + lv, (m, v) => { const F = lv, fh = 8.4, x0 = 4, x1 = lv >= 3 ? 34 : 32, y0 = 3, y1 = 16, dx = 18, wc = [P.creme, P.creme, P.senf, P.creme][lv - 1];
   standSign(m, 25.5, 30, 2, ['ROSE', 'HILL'], lin('#f3ead0'), lin('#2f6a3c'), lin('#2f6a3c'), P.weiss);
+  if (lv >= 2 && !m.rec && (m.rot === 1 || m.rot === 2)) wandTafel(m, 'Y', y0 - 0.3, 7, fh + 1, ['ROSE', 'HILL'], lin('#f3ead0'), lin('#2f6a3c'), lin('#2f6a3c'));   // SCHILD: von hinten verdeckt das Haus das Gartenschild → Tafel an der Rückwand
   bmp(m, 'y', 30.3, 34.5, 5, ['.r.', 'rRr', '.r.', '.g.', 'gg.'], { r: P.rot, R: lin('#ff8a8a'), g: P.gruen }, 0.5);
   for (let f = 1; f < F; f++) { const z = 3 + f * fh;   // Balkon: Handlauf, Stäbe, Blumenkästen, Bodenplatte mit Schattenkante
     face(m, 'y', y1 + 2.26, x0 + 1.5, z - 1.5, 11, 3, 0.3, (o, iu, iv, nu, nv) => { if (iv === 0) { o.c = mulc(P.stein, 0.72); return; } if (iv === 1) { o.c = mulc(P.stein, 1.12); return; }

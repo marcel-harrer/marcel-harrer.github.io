@@ -356,6 +356,7 @@ body.mo-foto #mo-fbar{display:flex}
 
   // freie Lücke in der linken Knopf-Spalte, immer unterhalb der Finder-Lupe (wie finder.js: Hindernisse per elementsFromPoint)
   function gzPlace() {
+    if (window.LRAIL) { LRAIL.tick(); return; }   // FEST: Zeitung steht auf festem Platz unter der Glocke (finder.js LRAIL)
     const b = gzBtn, skip = e => e === b || b.contains(e) || (e.closest && e.closest('#nw-bell')) || e.id === 'game' || e.id === 'mo-cv' || e.tagName === 'CANVAS' || e === document.body || e === document.documentElement, iv = [];
     for (let y = 52; y < innerHeight - 56; y += 6) for (const xx of [20, 50]) { const hit = document.elementsFromPoint(xx, y).find(e => !skip(e) && e.getBoundingClientRect().height < 140 && getComputedStyle(e).pointerEvents !== 'none' && !(e.closest && e.closest('#toasts,#banner,#rot'))); if (hit) { const r = hit.getBoundingClientRect(); iv.push([r.top, r.bottom]); y = Math.max(y, r.bottom - 4); break; } }
     const fi = $('fi-btn'), fr = fi && !fi.hidden ? fi.getBoundingClientRect() : null;

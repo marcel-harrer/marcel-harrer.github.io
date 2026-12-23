@@ -131,8 +131,9 @@ function work(cxw, cyw) {
   todo.sort((p, q) => p.d - q.d);
   for (const c of todo) { if (performance.now() > tEnd) break; if (c.needG) { if (!bakeGround(c, tEnd)) break; c.needG = false; c.needS = true; } if (c.needS) { stamp(c); c.needS = false; } }
   // Modelle kosten je 15–100 ms: nur wenn das Bild steht, höchstens eines alle paar Bilder (nächste zuerst). Figuren (je ~6 ms) in der übrigen Zeit
-  if (still && MQ.length && frameNo - lastBuild >= (co ? 20 : 4)) { buildModel(); lastBuild = frameNo; }
-  else if (FQ.length && (still || frameNo % (co ? 6 : 3) === 0)) { const tf = performance.now() + (still && !MQ.length ? (co ? 4 : 6) : 0.5); do buildFig(); while (FQ.length && performance.now() < tf); }
+  let bmd = false; if (still && MQ.length && frameNo - lastBuild >= (co ? 20 : 4)) { buildModel(); lastBuild = frameNo; bmd = true; }   // ZOOMSCHARF: bmd
+  if (FWK && FQ.length) while (FWN < 6) { let bq = null; for (const q of FQ) if (q.key && (!bq || q.pri < bq.pri)) bq = q; if (!bq) break; FQ.splice(FQ.indexOf(bq), 1); buildFig(bq); }   // ZOOMSCHARF: Figuren-Thread immer (kostet hier nichts), höchstens 6 unterwegs
+  if (!bmd && FQ.length && (still || frameNo % (co ? 6 : 3) === 0)) { const tf = performance.now() + (still && !MQ.length ? (co ? 4 : 6) : 0.5); do { const m = FWK ? FQ.filter(q => !q.key) : FQ; if (!m.length) break; let bi = 0; for (let i = 1; i < m.length; i++) if (m[i].pri < m[bi].pri) bi = i; FQ.splice(FQ.indexOf(m[bi]), 1); buildFig(m[bi]); } while (FQ.length && performance.now() < tf); }   // ohne Thread / Figuren mit Requisite: wie bisher im Hauptprogramm   // ohne Thread / Figuren mit Requisite: wie bisher im Hauptprogramm
   if (CH.size > (co ? 70 : 180)) { const old = [...CH.values()].filter(c => c.last < frameNo - 30).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && CH.size > (co ? 50 : 140); i++) CH.delete(old[i].key); }
   ST.bake = ST.bake * 0.9 + (performance.now() - t0) * 0.1;
 }
@@ -149,13 +150,40 @@ function compactFig(S) {
 }
 function figHi(sp, pri) {
   const h = sp._nh; if (h) { h.last = frameNo; return h; } if (h === null) return null;
-  if (h === undefined) { const nk = sp._nk, look = nk && nk[0] && nk[0].look; if (!look || look.__akt || /\}\|A[a-z]/.test(nk[0].key || '') /* Figur mit Requisite (Rad, Schirm …): grobes Bild behalten, sonst verschwindet die Requisite in der Nahansicht */ || !window.PEOPLEART || !PEOPLEART.hires) { sp._nh = null; return null; } sp._nh = 0; FQ.push({ sp, pri }); }
+  if (h === undefined) { const nk = sp._nk, look = nk && nk[0] && nk[0].look; if (!look || look.__akt || /\}\|A[a-z]/.test(nk[0].key || '') /* Figur mit Requisite (Rad, Schirm …): grobes Bild behalten, sonst verschwindet die Requisite in der Nahansicht */ || !window.PEOPLEART || !PEOPLEART.hires) { sp._nh = null; return null; }
+    // ZOOMSCHARF: plain Figuren (ohne Requisite/Werkzeug) im Figuren-Thread; Ergebnis je Look+Bild gemerkt (HK), die übrigen Schritt-Bilder gleich mitbestellt
+    const fw = FW(), plain = fw && !look.__sl2 && !look.__rep, key = plain ? nk[0].key + '|' + nk[1] + nk[2] + nk[3] : null, hk = key && HK.get(key);
+    if (hk) { sp._nh = hk; hk.sp = sp; hk.last = frameNo; return hk; } sp._nh = 0;
+    if (plain) { if (hk === undefined) { HK.set(key, 0); FQ.push({ sp, pri, key, look, anim: nk[1], dir: nk[2], frame: nk[3] }); } else WSP.push(sp);
+      if (nk[1] === 'walk' && PREF()) for (let f = 1; f < 4; f++) { const fr = (nk[3] + f) & 3, k2 = nk[0].key + '|walk' + nk[2] + fr; if (!HK.has(k2)) { HK.set(k2, 0); FQ.push({ sp: null, pri: pri + 4e6 * f, key: k2, look, anim: 'walk', dir: nk[2], frame: fr }); } } }
+    else FQ.push({ sp, pri }); }
   return null;
 }
-function buildFig() {
-  if (!FQ.length) return false; let bi = 0; for (let i = 1; i < FQ.length; i++) if (FQ[i].pri < FQ[bi].pri) bi = i; const q = FQ.splice(bi, 1)[0], sp = q.sp, nk = sp._nk;
+// ZOOMSCHARF: Figuren-Thread (js/hdworker.js?figw=1) – das Spielbild rechnet keine feinen Figuren mehr selbst (je ~4–6 ms); bis zur Antwort grobe Figur.
+const HK = new Map(), WSP = []; let FWK = null, FWN = 0, FWI = 0; const FWCB = new Map();
+const FWSRC = (document.currentScript && document.currentScript.src) || 'js/nahdetail.js';
+function FW() { if (FWK === false) return null; if (FWK) return FWK; if (!window.Worker || /[?&]figw=0/.test(location.search)) { FWK = false; return null; }
+  try { const src = FWSRC.replace(/nahdetail\.js/, 'hdworker.js'); FWK = new Worker(src + (src.indexOf('?') < 0 ? '?' : '&') + 'figw=1');
+    FWK.onmessage = ev => { const m = ev.data, q = FWCB.get(m.id); FWCB.delete(m.id); FWN--; if (q) figDone(q, m.S); };
+    FWK.onerror = er => { console.warn('NAH Figuren-Thread aus', er && er.message); FWK = false; const qs = [...FWCB.values()]; FWCB.clear(); FWN = 0; for (const q of qs) figDone(q, null); }; } catch (e) { FWK = false; }
+  return FWK || null; }
+const PREF = () => !coarse() && /^(high|ultra)$/.test((window.GQ && GQ.lvl) || 'high');   // Schritt-Bilder vorbestellen nur am PC auf hoher Stufe
+function figDone(q, S) {
+  if (!S) { HK.delete(q.key); if (q.sp && q.sp._nh === 0) q.sp._nh = FWK === false ? undefined : null; if (FWK === false) { for (const sp of WSP) if (sp._nh === 0) sp._nh = undefined; WSP.length = 0; } return; }
+  const h = { w: S.w, h: S.h, ax: S.ax, ay: S.ay, rgb: S.rgb, sh: S.sh, emi: S.emi || null, last: frameNo, key: q.key, sp: q.sp || null }; HK.set(q.key, h); FIGS.push(h); ST.figs++;
+  if (q.sp) q.sp._nh = h;
+  for (let i = WSP.length - 1; i >= 0; i--) { const sp = WSP[i], nk = sp._nk; if (nk && nk[0].key + '|' + nk[1] + nk[2] + nk[3] === q.key) { sp._nh = h; WSP.splice(i, 1); } }
+  if (WSP.length > 200) for (const sp of WSP.splice(0, 100)) if (sp._nh === 0) sp._nh = undefined;
+  if (FIGS.length > 900) evict();
+}
+function evict() { FIGS.sort((a, b) => a.last - b.last); for (const o of FIGS.splice(0, 300)) { if (o.sp) o.sp._nh = undefined; if (o.key) HK.delete(o.key); } }
+function buildFig(q0) {   // ZOOMSCHARF: q0 = bestimmter Eintrag (schon aus FQ genommen)
+  if (!q0 && !FQ.length) return false; let bi = 0; if (!q0) for (let i = 1; i < FQ.length; i++) if (FQ[i].pri < FQ[bi].pri) bi = i; const q = q0 || FQ.splice(bi, 1)[0], sp = q.sp;
+  if (q.key) { const w = FW(); if (w) { const id = ++FWI; FWCB.set(id, q); FWN++; try { w.postMessage({ id, sun: SUN, fig: { look: q.look, anim: q.anim, dir: q.dir, frame: q.frame, K: K * FS } }); return true; } catch (er) { FWCB.delete(id); FWN--; } }   // ZOOMSCHARF: an den Figuren-Thread
+    HK.delete(q.key); if (!sp) return true; }
+  const nk = sp._nk;
   try { const h = compactFig(PEOPLEART.hires(nk[0].look, nk[1], nk[2], nk[3], K * FS)); h.sp = sp; sp._nh = h; FIGS.push(h); ST.figs++; } catch (er) { sp._nh = null; }
-  if (FIGS.length > 900) { FIGS.sort((a, b) => a.last - b.last); for (const o of FIGS.splice(0, 300)) o.sp._nh = undefined; }
+  if (FIGS.length > 900) evict();   // ZOOMSCHARF: gemeinsame Aufräum-Regel
   return true;
 }
 
@@ -462,7 +490,7 @@ function drawFlat(it, cx, cy) {
 function frame(api, real) {
   frameNo++; if (!api) { P = P || null; hide(); return; }
   if (!P) { P = api; thresholds(); } P = api;
-  const z = api.SCALE, busy = api.busy || document.body.classList.contains('mo-foto'); if (++thrN > 90) { thrN = 0; thresholds(); }   // Grafikstufe kann sich ändern
+  const z = api.SCALE, busy = document.body.classList.contains('mo-foto') || (api.busy && !(window.matchMedia && matchMedia('(pointer:fine)').matches && innerWidth >= 1024 && /^(high|ultra)$/.test((window.GQ && GQ.lvl) || '')));   // ZOOMSCHARF: Bau-Werkzeuge (Straße, Gebäude, Flächen) schalten die feine Ebene nur noch am Handy/kleiner Grafikstufe ab (Leistung); am PC (Maus, ≥1024 breit, Stufe hoch) bleibt sie an – Vorschau/Raster kommen wie Markierungen aus dem normalen Bild darüber; neu gebaute Felder werden über NAH.dirty nur dort neu gerechnet if (++thrN > 90) { thrN = 0; thresholds(); }   // Grafikstufe kann sich ändern
   if (z > zLast + 1e-4) zT = performance.now(); zLast = z;   // wird gerade hineingezoomt? Dann schon kurz vor der Schwelle vorbereiten
   let tgt = OFF || busy ? 0 : smooth((z - zLo) / 0.6); if (FORCE != null && !OFF) tgt = FORCE;
   const r = Math.min(0.1, real || 0.016); alpha += (tgt - alpha) * Math.min(1, r * 9); if (Math.abs(tgt - alpha) < 0.012) alpha = tgt;

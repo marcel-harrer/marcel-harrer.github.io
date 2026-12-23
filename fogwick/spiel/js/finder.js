@@ -72,13 +72,13 @@
     ['freizeit spaß spass vergnügen unterhaltung fun leisure entertainment', 'freizeit'],
     ['betrieb betriebe industrie fabrik firma landwirtschaft works industry factory farmland business', 'betriebe'],
   ];
-  const norm = s => String(s || '').toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’'`´]/g, '').replace(/[^a-z0-9 ]+/g, ' ');
+  const norm = s => window.SUCHWORT ? SUCHWORT.norm(s) : String(s || '').toLowerCase().replace(/ä/g, 'a').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’'`´]/g, '').replace(/[^a-z0-9 ]+/g, ' ');
   let IDX = null;
   function index() {
     if (IDX) return IDX; IDX = {}; const I = window.I18N || {};
-    const ids = new Set(Object.keys(SYN)); for (const k in CH) for (const t of CH[k]) ids.add(t);
+    const ids = new Set(Object.keys(SYN)); for (const k in CH) for (const t of CH[k]) ids.add(t); const SW = window.SUCHWORT; if (SW) for (const k in SW.SYN) ids.add(k);   // SUCHE
     for (const id of ids) {
-      let w = (SYN[id] || '') + ' ' + id;
+      let w = (SYN[id] || '') + ' ' + id + ' ' + (SW && SW.SYN[id] || '');
       for (const l of ['de', 'en']) for (const p of ['s_b_', 'b_', 'w_b_', 'u_b_']) { const v = (I[l] || {})[p + id]; if (v) w += ' ' + v; }
       const d = window.G && G.BDEF && G.BDEF[id]; if (d && d.lvs) for (let i = 1; i <= d.lvs.length; i++) for (const l of ['de', 'en']) { const v = (I[l] || {})['s_b_' + id + '_' + i]; if (v) w += ' ' + v; }
       IDX[id] = norm(w).split(/\s+/).filter(Boolean);
@@ -92,6 +92,7 @@
       let tot = 0;
       for (const w of words) {
         let best = 0; for (const s of ix[id]) { if (s === w || (w.length >= 2 && s.startsWith(w))) { best = 3; break; } if (w.length >= 3 && s.includes(w)) best = Math.max(best, 2); }
+        if (!best && window.SUCHWORT && SUCHWORT.wordScore(w, ix[id])) best = 1;   // SUCHE: 1 Tippfehler
         if (!best) for (const [g, k] of GROUP) if (CH[k].includes(id) && norm(g).split(' ').some(s => s === w || (w.length >= 3 && s.startsWith(w)))) { best = 1; break; }
         if (!best) { tot = 0; break; } tot += best;
       }
@@ -189,6 +190,7 @@
       + '#fi-card .fi-sum{display:flex;align-items:center;gap:6px;flex:none;font-size:14px;color:#5a3a1a}#fi-card .fi-sum span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
       + '#fi-card .fi-sort{display:flex;flex:none;border:2px solid #c9a46a;border-radius:8px;overflow:hidden}#fi-card .fi-sort button{min-height:32px;padding:0 8px;font-size:13px;border:0;border-radius:0;background:#fbecc8;color:#4a2a12;box-shadow:none}#fi-card .fi-sort button+button{border-left:2px solid #c9a46a}#fi-card .fi-sort button.on{background:#7a4a10;color:#fff6da}'
       + '#fi-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;display:flex;flex-direction:column;gap:5px;padding:5px;background:#fff6da;border:2px solid #8a5228;border-radius:10px}'
+      + '#fi-list .fi-fn{flex:none;width:100%;min-height:44px;padding:6px 10px;text-align:left;font:inherit;font-size:15px;color:#4a2a12;border:2px solid #8a5228;border-radius:9px;background:#fff6da;box-shadow:0 2px 0 rgba(120,70,20,.22)}'   // SUCHE
       + '#fi-list .fi-r{display:grid;grid-template-columns:44px minmax(0,1fr) auto 34px;cursor:pointer;box-sizing:border-box;gap:2px 8px;align-items:center;width:100%;min-height:54px;padding:4px 6px;text-align:left;border:2px solid #c9a46a;border-radius:9px;background:#fbecc8;color:#4a2a12;box-shadow:0 2px 0 rgba(120,70,20,.22);font-size:14px;flex:none}'
       + '#fi-list .fi-r.sel{border-color:#7a4a10;background:#fff2c8;box-shadow:0 0 0 3px #f6c843}'
       + '#fi-list .fi-r .pic{grid-row:1/3;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:#6a9a55;border:2px solid #4a2a12;border-radius:6px;overflow:hidden}#fi-list .fi-r .pic img{max-width:40px;max-height:40px;image-rendering:pixelated}'
@@ -295,7 +297,8 @@
     for (const b of card.querySelectorAll('.fi-chips:not(.fi-pchips) button')) b.classList.toggle('on', b.dataset.c === chip);
     for (const b of card.querySelectorAll('.fi-sort:not(.fi-psort) button')) b.classList.toggle('on', b.dataset.s === sortK);
     const P = pins(), pd = out.filter(o => P.includes(o.b.id)), rest = out.filter(o => !P.includes(o.b.id));
-    let html = out.length ? '' : '<p class="fi-msg">' + esc(query ? tr('none') : tr('empty')) + '</p>';
+    const fnH = query && window.SUCHWORT ? SUCHWORT.fns(query) : [];   // SUCHE: Funktions-Treffer (Kredit → Bank öffnen)
+    let html = fnH.map((f, i) => '<button class="fi-fn" data-fn="' + i + '">' + esc(SUCHWORT.label(f)) + '</button>').join('') + (out.length ? '' : '<p class="fi-msg">' + esc(query ? tr('none') : tr('empty')) + '</p>');
     if (pd.length) html += '<h4><img src="' + pinImg() + '" alt="">' + esc(tr('pinned')) + ' (' + pd.length + ')</h4>' + pd.map(rowHtml).join('') + (rest.length ? '<h4>' + esc(tr('rest')) + '</h4>' : '');
     html += rest.map(rowHtml).join('');
     if (html !== lastHtml || force) { const ls = $('fi-list'), st = ls.scrollTop; ls.innerHTML = html; ls.scrollTop = st; lastHtml = html; }
@@ -519,7 +522,8 @@
     card.querySelector('.fi-chips:not(.fi-pchips)').onclick = e => { const b = e.target.closest('button'); if (!b) return; chip = b.dataset.c; typeSel = null; render(); $('fi-list').scrollTop = 0; };
     card.querySelector('.fi-sug').onclick = e => { const b = e.target.closest('button'); if (!b) return; typeSel = typeSel === b.dataset.t ? null : b.dataset.t; render(); $('fi-list').scrollTop = 0; };
     card.querySelector('.fi-sort:not(.fi-psort)').onclick = e => { const b = e.target.closest('button'); if (!b) return; sortK = b.dataset.s; LSs('fogwick_fisort', sortK); render(); $('fi-list').scrollTop = 0; };
-    $('fi-list').onclick = e => { const mo = e.target.closest('[data-more]'); if (mo) { plimit += 60; render(true); return; } const ak = e.target.closest('[data-akte]'); if (ak) { pselId = +ak.dataset.akte; pickP(pselId); return; } const pr = e.target.closest('[data-pid]'); if (pr) { pickP(+pr.dataset.pid); return; } const pn = e.target.closest('[data-pin]'); if (pn) { e.stopPropagation(); togglePin(+pn.dataset.pin); return; } const o = e.target.closest('[data-open]'); if (o) { const b = G.S.b.find(x => x.id === +o.dataset.open); if (b) openBuilding(b); return; } const r = e.target.closest('.fi-r'); if (r) pick(+r.dataset.id); };
+    $('fi-list').onclick = e => { const fb = e.target.closest('.fi-fn'); if (fb) { const f = SUCHWORT.fns(query)[+fb.dataset.fn]; if (f) { close(); f.go(); } return; }   // SUCHE
+      const mo = e.target.closest('[data-more]'); if (mo) { plimit += 60; render(true); return; } const ak = e.target.closest('[data-akte]'); if (ak) { pselId = +ak.dataset.akte; pickP(pselId); return; } const pr = e.target.closest('[data-pid]'); if (pr) { pickP(+pr.dataset.pid); return; } const pn = e.target.closest('[data-pin]'); if (pn) { e.stopPropagation(); togglePin(+pn.dataset.pin); return; } const o = e.target.closest('[data-open]'); if (o) { const b = G.S.b.find(x => x.id === +o.dataset.open); if (b) openBuilding(b); return; } const r = e.target.closest('.fi-r'); if (r) pick(+r.dataset.id); };
     lastHtml = ''; setMode(mode); syncBtn();
     clearInterval(refT); refT = setInterval(() => { if (!card) return clearInterval(refT); if (visible($('sheet')) || (window.STORY && STORY.showing)) { close(); return; } if (document.activeElement === q) return; if (mode === 'bew' && (performance.now() - lastScroll < 1500 || ++refN % 4)) return; render(); }, 1500);
     try { window.SND && SND.play && SND.play('klick'); } catch (e) { /* egal */ }
@@ -547,18 +551,66 @@
     if (!btn) { if (!document.body) return; css(); btn = document.createElement('button'); btn.id = 'fi-btn'; btn.innerHTML = '<img src="' + lupe() + '" alt="">'; btn.onclick = e => { e.stopPropagation(); open(); }; btn.addEventListener('pointerdown', e => e.stopPropagation()); document.body.appendChild(btn); }
     btn.setAttribute('aria-label', tr('open')); btn.title = tr('open');
     const hide = !!card || busy(); btn.hidden = hide; if (hide) return;
-    // freien Platz in der linken Spalte suchen: unter Ziel-Schild, Post-Knopf usw. (alles, was dort oben schon steht)
-    const now = performance.now(); if (now - (syncBtn.t || 0) < 900 && btn.style.top) return; syncBtn.t = now;
-    const skip = e => e === btn || e.id === 'fi-mark' || (e.closest && e.closest('#mo-gzb,#nw-bell')) || e.id === 'game' || e.tagName === 'CANVAS' || e === document.body || e === document.documentElement || btn.contains(e);
-    const iv = [];
-    for (let y = 52; y < innerHeight - 56; y += 6) {
-      for (const xx of [20, 50]) { const hit = document.elementsFromPoint(xx, y).find(e => !skip(e) && e.getBoundingClientRect().height < 140 && getComputedStyle(e).pointerEvents !== 'none' && !(e.closest && e.closest('#toasts,#banner,#rot'))); if (hit) { const r = hit.getBoundingClientRect(); iv.push([r.top, r.bottom]); y = Math.max(y, r.bottom - 4); break; } }
-    }
-    // erste Lücke von 50 px (+ je 8 px Abstand) unterhalb der obersten Leiste
-    let top = 60; for (let k = 0; k < 30; k++) { const c = iv.find(([a, b2]) => a < top + 58 && b2 > top - 8); if (!c) break; top = c[1] + 10; }
-    btn.style.top = Math.round(top) + 'px';
+    // FEST: Lupe steht auf einem festen Platz (CSS: top = --lr0), sie weicht nichts mehr aus – andere Dinge richten sich nach ihr (LRAIL unten)
+    if (btn.style.top) btn.style.removeProperty('top');
   }
   setInterval(syncBtn, 300);
+
+  // ---------- FEST: feste linke Knopf-Leiste (Marcel 22.12.: „Lupe und Glocke weichen ständig aus“) ----------
+  // Früher suchte jeder Knopf (Lupe, Glocke, Zeitung, Fall-Tafel) per elementsFromPoint selbst eine Lücke – Zähler, Personen-Karte,
+  // Viertel-Schilder (wandern mit der Karte!) und die Lern-Karte schoben ihn ständig hoch/runter. Jetzt: feste Plätze, nur vom Bildschirm abhängig.
+  // Platz 0 Lupe, Platz 1 Glocke (immer, auch wenn die Glocke gerade fehlt), ab Platz 2 Zeitung/Fall-Tafel; passt die Spalte nicht, zweite Spalte rechts daneben.
+  // Angeheftete Personen (#kpins) stehen in der zweiten Spalte, Liste scrollt. Der Aufgaben-Zettel wird bei Überlänge kleiner geschrieben, damit er nie in die Leiste ragt.
+  const LR_TOP = 160, LR_STEP = 60, LR_BTN = 50;
+  { const st = document.createElement('style'); st.id = 'lr-css';
+    st.textContent = ':root{--lr0:calc(env(safe-area-inset-top) + ' + LR_TOP + 'px)}'
+      + '#lr-probe{position:fixed;left:calc(env(safe-area-inset-left) + 12px);top:var(--lr0);width:0;height:0;visibility:hidden;pointer-events:none}'
+      + '#fi-btn{top:var(--lr0)!important;z-index:7!important}#nw-bell{top:calc(var(--lr0) + ' + LR_STEP + 'px)!important;z-index:7!important}'
+      + '#mo-gzb,#k2fb{top:calc(var(--lr0) + ' + 2 * LR_STEP + 'px);z-index:7!important}'
+      + 'body #kpins{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:0 4px 4px 0}';
+    (document.head || document.documentElement).appendChild(st); }
+  let lrProbe = null;
+  const lrVis = e => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+  function lrBase() {
+    if (!lrProbe) { if (!document.body) return null; lrProbe = document.createElement('div'); lrProbe.id = 'lr-probe'; document.body.appendChild(lrProbe); }
+    const r = lrProbe.getBoundingClientRect(); return { L: r.left, T: r.top };
+  }
+  // unterste freie Kante für eine Spalte [x0, x1]: Menüleiste, Ton-Hinweis usw.
+  function lrLimit(x0, x1) {
+    let lim = innerHeight - 8;
+    for (const id of ['dock', 'bBuild', 'ktone', 'zoom', 'tbar', 'place']) { const e = $(id); if (!lrVis(e)) continue; const r = e.getBoundingClientRect(); if (!r.width || !r.height || r.top < innerHeight * 0.4) continue; if (r.right > x0 && r.left < x1) lim = Math.min(lim, r.top - 8); }
+    return lim;
+  }
+  function lrTick() {
+    try {
+      const B = lrBase(); if (!B) return; const L = B.L, R = B.T, x2 = L + LR_BTN + 12;
+      // Aufgaben-Zettel + Zähler müssen über der Leiste bleiben: zu langer Zettel wird kleiner geschrieben
+      const g = $('goal'), kh = $('khud');
+      if (g && !g.hidden) {
+        const t = g.textContent; if (g._lrT !== t) { g._lrT = t; g.style.removeProperty('font-size'); }
+        const khH = kh && kh.getBoundingClientRect().height > 4 ? kh.getBoundingClientRect().height + 6 : 0, lim = R - 8 - khH;
+        let fs = parseFloat(getComputedStyle(g).fontSize) || 17;
+        for (let k = 0; k < 8 && g.getBoundingClientRect().bottom > lim && fs > 12; k++) { fs -= 1; g.style.setProperty('font-size', fs + 'px', 'important'); }
+      }
+      // Zeitung + Fall-Tafel: Plätze ab 2 (unter der Glocke), sonst zweite Spalte
+      const lim1 = lrLimit(L, L + LR_BTN); let slot = 2, col2 = 0;
+      for (const id of ['mo-gzb', 'k2fb']) {
+        const e = $(id); if (!lrVis(e)) continue; let top = R + slot * LR_STEP, left = L;
+        if (top + LR_BTN > lim1) { top = R + col2 * LR_STEP; left = x2; col2++; } else slot++;
+        e.style.setProperty('top', Math.round(top) + 'px', 'important'); e.style.setProperty('left', Math.round(left) + 'px', 'important');
+      }
+      // angeheftete Personen: zweite Spalte, rechts neben Lupe/Glocke; zu viele → Liste scrollt
+      const pn = $('kpins');
+      if (pn) {
+        const pw = Math.max(120, pn.getBoundingClientRect().width || 200); let left = x2, top = R + col2 * LR_STEP, lim2 = lrLimit(left, left + pw);
+        if (col2 && lim2 - top < 44) { left = x2 + LR_BTN + 12; top = R; lim2 = lrLimit(left, left + pw); }   // zweite Spalte voll (Querformat): eine Spalte weiter rechts
+        pn.style.setProperty('left', Math.round(left) + 'px', 'important'); pn.style.setProperty('top', Math.round(top) + 'px', 'important');
+        pn.style.setProperty('max-height', Math.max(44, Math.round(lim2 - top)) + 'px', 'important');
+      }
+    } catch (e) { /* egal */ }
+  }
+  setInterval(lrTick, 250); addEventListener('resize', () => setTimeout(lrTick, 50));
+  window.LRAIL = { tick: lrTick, base: lrBase, TOP: LR_TOP, STEP: LR_STEP };
   addEventListener('keydown', e => { if (card || e.target.matches && e.target.matches('input,textarea')) return; if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!busy()) { e.preventDefault(); open(); } } });
 
   window.FINDER = { open, close, get isOpen() { return !!card; }, matchTypes, search(q) { if (!card) open(); if (!card) return; $('fiq').value = q; query = q; typeSel = null; selId = 0; render(true); }, pick, get sel() { return selId; }, get psel() { return pselId; }, setMode, pickP, grenzen, get why() { return busy(); } };

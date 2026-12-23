@@ -1,3 +1,32 @@
+// ALTER: zentrale Altersregel für alles Romantische (Schwärmerei, Date, Mixtape, Paar, Verlobung, Hochzeit, Laternen-Spaziergang, Partner aus dem Nachbarort).
+// Unter 18: nie romantisch, nur Freundschaft. Erwachsene: Abstand höchstens 15 Jahre UND der/die Jüngere mindestens halbes Alter des/der Älteren + 7
+// (so gibt es kein 18 & 30, aber 30 & 45 oder 50 & 65 bleiben möglich). Jeder romantische Weg fragt ALTER.ok(a, b) – immer mit dem aktuellen Alter.
+window.ALTER = (() => {
+  const ADULT = 18, GAP = 15;
+  const minor = p => !p || !(p.age >= ADULT);
+  function ok(a, b) { if (!a || !b || a === b || minor(a) || minor(b)) return false; const lo = Math.min(a.age, b.age), hi = Math.max(a.age, b.age); return hi - lo <= GAP && lo >= hi / 2 + 7; }
+  const adultPair = (a, b) => !!a && !!b && a !== b && !minor(a) && !minor(b);   // bestehende Paare/Ehen: nur unter 18 zählt (Abstand nur für NEUE Romanzen)
+  function range(age) { return [Math.max(ADULT, age - GAP, Math.ceil(age / 2 + 7)), Math.min(age + GAP, Math.floor((age - 7) * 2))]; }   // erlaubte Partner-Alter
+  // Bereinigung (Laden alter Stände // MIG und jeden Tag): nur wo jemand unter 18 ist → still zu Freundschaft. Bestehende Paare/Ehen zweier Erwachsener bleiben immer.
+  function clean(S) {
+    if (!S || !Array.isArray(S.people)) return 0;
+    const by = new Map(S.people.map(p => [p.id, p])); let n = 0;
+    for (const p of S.people) {
+      if (p.crush) { const o = by.get(p.crush); if (!o || !adultPair(p, o)) { p.crush = 0; n++; } }   // Zuneigung (rel) bleibt = Freundschaft
+      const f = p.fam;
+      if (f && f.pa) { const o = by.get(f.pa); if (o && !adultPair(p, o)) { for (const [x, y] of [[p, o], [o, p]]) if (x.fam && x.fam.pa === y.id) { x.fam.pa = 0; x.fam.st = 's'; x.fam.wd = 0; x.single = true; } n++; } }
+      if (Array.isArray(p.mem)) for (const m of p.mem) if (m && (m.k === 'verknallt' || m.e === 'verknallt') && !adultPair(p, by.get(m.w))) { if (m.k === 'verknallt') { m.k = 'gespraech'; if (!m.th) m.th = 'wetter'; } m.e = 'nett'; n++; }
+      if (p.lastEmo === 'verknallt' && !adultPair(p, by.get(p.lastTalk))) p.lastEmo = 'nett';
+    }
+    const fol = S.sl && S.sl.fol;
+    if (fol && Array.isArray(fol.verlobt)) { const L = fol.verlobt.filter(v => v && adultPair(by.get(v.a), by.get(v.b))); n += fol.verlobt.length - L.length; fol.verlobt = L; }
+    return n;
+  }
+  // Einzelprüfung beim Altern (familie.js nach dem neuen Alter): Paar oder Schwärmerei, die nicht mehr passt, still lösen
+  function check(p, get) { if (!p) return; if (p.crush) { const o = get(p.crush); if (!o || !adultPair(p, o)) { if (o && o.crush === p.id) o.crush = 0; p.crush = 0; } }
+    const f = p.fam, o = f && f.pa && get(f.pa); if (o && o.fam && o.fam.pa === p.id && !adultPair(p, o)) { for (const x of [p, o]) { x.fam.pa = 0; x.fam.st = 's'; x.fam.wd = 0; x.single = true; } } }
+  return { ADULT, GAP, minor, ok, adultPair, range, clean, check };
+})();
 // Nebeltal '85 – Personen-Engine (Agent STADT), übernommen aus konzept/proto.
 // Kopf-Takt: 1 Takt = 10 Spielminuten (Bedürfnisse → Nutzen-Wahl → Tätigkeit, Gespräche, Klatsch, Stress).
 // Körper: jedes Bild (Figur läuft Feld für Feld über Gehsteige/Wege, geht in Gebäude hinein und kommt heraus).
@@ -432,7 +461,7 @@ function talk(a, b, where) {
   let chem = shared.length * 0.8 + (a.group && a.group === b.group ? 1.5 : 0) + rel / 30 - Math.abs(a.stats.ordnung - b.stats.ordnung) * 0.22 + (a.stats.herz + b.stats.herz) / 10 - 1.4
     + (a.mood + b.mood) * 0.12 - Math.max(0, Math.abs(a.age - b.age) - 25) * 0.03 + vm(va) + vm(vb) + (R() + R() - 1) * 3.2;
   const adult = x => x.age >= 18, teen = x => x.age >= 15 && x.age < 20;
-  const romance = (a.fam && b.fam && window.FAM ? !a.fam.pa && !b.fam.pa && !FAM.related(a, b) : a.single && b.single && a.last !== b.last) &&   /* FAM: Vergebene und Verwandte verlieben sich nicht */ Math.abs(a.age - b.age) <= 9 && ((adult(a) && adult(b)) || (teen(a) && teen(b))) && chem * a.mod.romance * b.mod.romance > 4 && rel > 30 && (a.crush === b.id || (!a.crush && !b.crush && R() < 0.4));
+  const romance = (a.fam && b.fam && window.FAM ? !a.fam.pa && !b.fam.pa && !FAM.related(a, b) : a.single && b.single && a.last !== b.last) &&   /* FAM: Vergebene und Verwandte verlieben sich nicht */ Math.abs(a.age - b.age) <= 9 && ALTER.ok(a, b) &&   /* ALTER: nur Erwachsene, passender Abstand (Jugendliche: nur Freundschaft) */ chem * a.mod.romance * b.mod.romance > 4 && rel > 30 && (a.crush === b.id || (!a.crush && !b.crush && R() < 0.4));
   let emo = romance ? 'verknallt' : EMO.find(e => chem >= e[0])[1]; if (emo === 'herz' && rel < 55 && a.last !== b.last) emo = 'lachen';   // Herz nur bei echter Zuneigung (beste Freunde, Familie)
   const k = Math.min(a.id, b.id) + '+' + Math.max(a.id, b.id), pd = SIM.pairDay, rep = pd[k] || 0; pd[k] = rep + 1;
   const d = Math.round(chem * 1.5 * (chem * rel > 0 ? 1 - Math.abs(rel) / 105 : 1) / (1 + rep));

@@ -56,12 +56,12 @@
   let TS = { n: 0, kids: 0.2, young: 0.25 };                       // Stadt-Blick, 1× pro Tag
   // Vorlieben: wen jemand lieben kann. Fest aus dem Seed; ein bestehendes Paar oder eine gegenseitige Schwärmerei gilt immer.
   function likes(p, sex) { const lv = p.fam && p.fam.lv; if (lv) return lv === 'b' || lv === sex; const u = seedU(p, 6); return u < CFG.likeSame ? sex === p.sex : u < CFG.likeSame + CFG.likeBoth ? true : sex !== p.sex; }
-  const match = (a, b) => (a.crush === b.id && b.crush === a.id) || (likes(a, b.sex) && likes(b, a.sex));
+  const match = (a, b) => !!window.ALTER && ALTER.ok(a, b) && ((a.crush === b.id && b.crush === a.id) || (likes(a, b.sex) && likes(b, a.sex)));   // ALTER
 
   // ---------- Grunddaten ----------
   function blank(p, d) { return { bd: d - p.age * YD() - Math.floor(seedU(p, 1) * YD()), el: [], ki: [], pa: 0, st: 's', sd: 0, gb: p.last, kw: (u => u < 0.25 ? 1 : u < 0.7 ? 2 : u < 0.95 ? 3 : 4)(seedU(p, 2)), lb: -999 }; }
   function link(par, kid) { if (!par.fam.ki.includes(kid.id)) par.fam.ki.push(kid.id); if (!kid.fam.el.includes(par.id)) kid.fam.el.push(par.id); }
-  function couple(a, b, st, d) { if (!likes(a, b.sex)) a.fam.lv = 'b'; if (!likes(b, a.sex)) b.fam.lv = 'b'; a.fam.pa = b.id; b.fam.pa = a.id; a.fam.st = b.fam.st = st; a.fam.sd = b.fam.sd = d; a.single = b.single = false; }
+  function couple(a, b, st, d, fest) { if (!window.ALTER || !(ALTER.ok(a, b) || ((fest || (a.fam.pa === b.id && b.fam.pa === a.id)) && ALTER.adultPair(a, b)))) return false;   /* ALTER: neue Paare mit Abstandsregel; vorgegebene/bestehende Paare nur 18+ */ if (!likes(a, b.sex)) a.fam.lv = 'b'; if (!likes(b, a.sex)) b.fam.lv = 'b'; a.fam.pa = b.id; b.fam.pa = a.id; a.fam.st = b.fam.st = st; a.fam.sd = b.fam.sd = d; a.single = b.single = false; return true; }
 
   // Migration: Familien aus Haushalten ableiten (alte Spielstände, Zuzügler aus PEOPLE.family()). Läuft nur für Personen ohne p.fam.
   function enroll(list) {
@@ -72,12 +72,12 @@
       const ad = g.filter(p => p.age >= CFG.adult), kids = g.filter(p => p.age < CFG.adult);
       let pair = null;
       for (let i = 0; i < ad.length && !pair; i++) for (let j = i + 1; j < ad.length; j++) if (Math.abs(ad[i].age - ad[j].age) <= 15 && ad[i].sex !== ad[j].sex) { pair = [ad[i], ad[j]]; break; }
-      if (pair) couple(pair[0], pair[1], 'e', d - Math.floor(Math.min(pair[0].age, pair[1].age) - 22) * YD());
+      if (pair) couple(pair[0], pair[1], 'e', d - Math.floor(Math.min(pair[0].age, pair[1].age) - 22) * YD(), 1);   // ALTER: vorgegebenes Haushalts-Paar
       const core = pair || (ad.length ? [ad.find(p => p.age >= 25 && p.age < 70) || ad[ad.length - 1]] : []);
       const cmin = core.length ? Math.min(...core.map(p => p.age)) : 0, cmax = core.length ? Math.max(...core.map(p => p.age)) : 0;
       for (const k of kids.concat(ad.filter(p => !core.includes(p) && p.age <= cmin - 18))) for (const c of core) link(c, k);
       const elders = ad.filter(p => !core.includes(p) && p.age >= cmax + 18);
-      if (elders.length && core.length) { const child = core.find(c => c.fam.gb === elders[0].last) || core[0]; for (const e of elders.slice(0, 2)) link(e, child); if (elders.length >= 2 && elders[0].sex !== elders[1].sex && Math.abs(elders[0].age - elders[1].age) <= 15) couple(elders[0], elders[1], 'e', d - 40 * YD()); }
+      if (elders.length && core.length) { const child = core.find(c => c.fam.gb === elders[0].last) || core[0]; for (const e of elders.slice(0, 2)) link(e, child); if (elders.length >= 2 && elders[0].sex !== elders[1].sex && Math.abs(elders[0].age - elders[1].age) <= 15) couple(elders[0], elders[1], 'e', d - 40 * YD(), 1); }
       for (const p of g) if (p.age < CFG.adult) p.single = true;
     }
     // verliebte Paare über Haushalte hinweg (people.js crush)
@@ -145,14 +145,15 @@
       const a = singles[(R() * singles.length) | 0]; if (!live(a.id)) return; let best = null, bs = CFG.pairRel - 1;
       for (const k in a.rel || {}) { if (a.rel[k] + 25 <= bs) continue; const b = live(+k); if (!b || !b.fam || b === a || isFix(b) || b.fam.pa || b.fam.st === 'p' || b.age < CFG.adult || Math.abs(a.age - b.age) > CFG.pairAge) continue; const v = Math.min(a.rel[k], (b.rel && b.rel[a.id]) || 0) + (a.crush === b.id ? 25 : 0); if (v > bs && match(a, b) && !related(a, b)) { bs = v; best = b; } }
       if (!best && R() < (a.age < 36 ? CFG.meetYoung : CFG.meet)) { const b = singles[(R() * singles.length) | 0]; if (b !== a && !b.fam.pa && Math.abs(a.age - b.age) <= 8 && match(a, b) && !related(a, b)) { best = b; relUp(a, b, 30); } }   // beim Tanzabend / Fest kennengelernt
-      if (best && !best.fam.pa && R() < 0.5) { couple(a, best, 'p', day()); ev('paar', { a: a.id, b: best.id, names: [nm(a), nm(best)] }); }
+      if (best && !best.fam.pa && R() < 0.5 && couple(a, best, 'p', day())) { ev('paar', { a: a.id, b: best.id, names: [nm(a), nm(best)] }); }
   }
   // Partner aus dem Nachbarort (Offline-Nachbarorte, Grundkonzept 37/6): hält kleine Orte lebendig
   function partnerFromAfar(a) {
     if (!H.create || !H.fits || !H.fits(a, 1) || !room(1)) return false;
     const other = a.sex === 'f' ? 'm' : 'f', sex = likes(a, other) ? (likes(a, a.sex) && R() < 0.5 ? a.sex : other) : a.sex;
-    const b = H.create({ sex, age: Math.max(CFG.adult + 2, Math.min(69, a.age + Math.round((R() - 0.6) * 8))), single: false });
-    b.fam = blank(b, day()); couple(a, b, 'p', day());
+    const rg = window.ALTER ? ALTER.range(a.age) : [CFG.adult, 69]; if (rg[0] > rg[1]) return false;   // ALTER
+    const b = H.create({ sex, age: Math.max(rg[0], Math.min(rg[1], Math.max(CFG.adult + 2, Math.min(69, a.age + Math.round((R() - 0.6) * 8))))), single: false });
+    b.fam = blank(b, day()); if (!couple(a, b, 'p', day())) b.single = true;   // ALTER
     H.add(b, a); ev('partnerAusNachbarort', { a: a.id, b: b.id, names: [nm(a), nm(b)], ort: NEIGH[(R() * NEIGH.length) | 0] }); return true;
   }
   function kinFromAfar(g) {
@@ -176,7 +177,7 @@
   }
   function wedding(a) {
     const b = live(a.fam.pa); a.fam.wd = 0; if (!b) return; b.fam.wd = 0;
-    couple(a, b, 'e', day());
+    if (!couple(a, b, 'e', day())) return;   // ALTER
     if (a.sex !== b.sex) { const w = a.sex === 'f' ? a : b, m = w === a ? b : a; w.last = m.last; }   // 1985: meist nimmt sie seinen Namen (Geburtsname bleibt in gb)
     moveTogether(a, b);
     ev('hochzeit', { a: a.id, b: b.id, names: a.last === b.last ? [a.first, nm(b)] : [nm(a), nm(b)], markt: 1 });   // FAM: „Rose und Gary Brandfield“
@@ -267,7 +268,7 @@
   function birthday(p) {
     const f = p.fam, d = day();
     if (isFix(p)) return;
-    p.age = ageOf(f.bd, d);
+    p.age = ageOf(f.bd, d); if (window.ALTER) ALTER.check(p, live);   // ALTER: mit neuem Alter neu prüfen
     // Rente & Familienbetrieb (vor dem Rollenwechsel, sonst ist der Betrieb schon weg)
     if (p.age >= CFG.retire && H.business && H.business(p)) { if (handOver(p, 'rente')) f.wk = 0; else if (p.age < CFG.keepWork) f.wk = 1; else { f.wk = 0; handOver(p, 'erbe'); } }
     if (H.roleFor) { const r = H.roleFor(p.age); if (r !== p.role && !(r === 'rentner' && f.wk)) { const was = p.role; p.role = r; if (H.roleChanged) H.roleChanged(p, was); } }
@@ -410,7 +411,7 @@
     tree, list, friends, kin: kinIds, related, siblings, ghosts,
     graves: () => S().gr.slice(), tafel: () => S().tf.slice(), buch: () => S().gb.slice(), stats: () => Object.assign({}, S().n),
     // Story-Hebel: Hauptfiguren (fix) werden nie automatisch verkuppelt/älter/verabschiedet; Story darf selbst:
-    marry(a, b) { if (!a.fam) enroll([a]); if (!b.fam) enroll([b]); couple(a, b, 'p', day()); a.fam.wd = b.fam.wd = day(); wedding(a); },
+    marry(a, b) { if (!a.fam) enroll([a]); if (!b.fam) enroll([b]); if (!couple(a, b, 'p', day())) return;   /* ALTER */ a.fam.wd = b.fam.wd = day(); wedding(a); },
     wantsVisit(p) { if (R() > 0.03) return null; const k = kinIds(p); return S().gr.find(g => k.has(g.id)) || null; },   // Grabbesuch: selten, still
     left(list, ort) { for (const p of list) ixDel(p.id); for (const p of list) if (p.fam && !S().a[p.id]) { archive(p, 'weg', ort || ''); const pa = live(p.fam.pa); if (pa && !list.includes(pa)) { pa.fam.pa = 0; pa.fam.st = 's'; } } },   // Wegzug über sim.js leaveTown (Miete etc.)
     _endChance: endChance,

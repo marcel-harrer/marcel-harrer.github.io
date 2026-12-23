@@ -28,7 +28,7 @@ const MF = {}; ('A ###/# #/###/# #/# #|B ## /# #/## /# #/## |C ###/#  /#  /#  /#
 const mrows = s => { const r = ['', '', '', '', '']; [...s].forEach((ch, k) => { const g = MF[ch] || MF[' ']; for (let i = 0; i < 5; i++) r[i] += (k ? ' ' : '') + g[i]; }); return r; };
 // Große 6×10-Schrift aus world-art.js; das O hier bewusst runder (eindeutig kein D)
 const O8 = ['..####..', '.######.', '###..###', '##....##', '##....##', '##....##', '##....##', '###..###', '.######.', '..####..'].map(r => r.replace(/\./g, ' '));
-const brows = (s, roundO) => { const r = Array(10).fill(''); [...s].forEach((ch, k) => { const g = (roundO && ch === 'O') ? O8 : (HD.FONT6[ch] || HD.FONT6[' ']); for (let i = 0; i < 10; i++) r[i] += (k ? '  ' : '') + g[i]; }); return r; };
+const brows = (s, roundO) => { const r = Array(10).fill(''); [...s].forEach((ch, k) => { const g = (roundO && ch === 'O') ? O8 : (HD.FONT6[ch] || HD.FONT6[' ']); if (HD.add6) HD.add6(r, ch, g, '  '); /* SCHILD: M/W mit Mittelspitze */ else for (let i = 0; i < 10; i++) r[i] += (k ? '  ' : '') + g[i]; }); return r; };
 const glass = (o, iu, iv, nv, glow, lit, sd) => { let c = iv > nv * 0.55 ? GLAS_O : GLAS_U; const d = (iu + iv + (sd || 0)) % 11; if (d < 2 && iv > 1) c = mixc(c, HIGL, d ? 0.22 : 0.4); o.c = c; o.sp = 0.9; o.sh = 60; o.e = lit ? E(glow || P.warm, lit) : null; };
 // eps: winziger Versatz in HD, damit Punkte, die rechnerisch genau auf einer Bildpunkt-Grenze liegen, nicht durch Rundungsfehler eine Spalte auslassen
 // (sonst fehlte bei vielen Grundstücken eine senkrechte Bildspalte im Boden – am deutlichsten bei den 3×3-Plätzen). Richtung je Drehung so, dass Bild-X und Bild-Y beide „knapp darüber“ liegen.
@@ -182,6 +182,7 @@ for (let lv = 1; lv <= 5; lv++) wrap('haus' + lv, (m, v) => { if (m.K < 2) retur
       face(m, 'x', x + 0.2, y, z - hgt, 1.6, hgt + 0.5, 0.4, (o, iu, iv, nu, nv) => { if (iv === nv) { if (iu !== 0 && iu !== nu) { o.skip = true; return; } o.c = P.braunD; return; } o.c = (iv === 1 || (k % 2 && iv === nv - 2)) ? c2 : mulc(c, iu === nu ? 0.85 : 1.05); if (iv === 0 && iu % 2) o.skip = true; }); } }
 });
 // ====================== Baumarkt (diy, diy2–4) ======================
+if (K.schild) K.schild.aus.add('diy');   // SCHILD: das HD-Dachschild hat hier seine eigene Rückseite (unten), die Grund-Datei legt keine zweite an
 wrap('diy', (m, v) => { if (m.K < 2) return; const x0 = 3, x1 = 31, y0 = 3, y1 = 20, wh = 15, oc = P.orange;
   // Eingang: zwei Schiebetüren zwischen festen Scheiben, Farbeimer und Plakat in der Auslage
   face(m, 'y', y1 + 0.3, 13, 0, 10, 9, 0.27, (o, iu, iv, nu, nv) => { const side = iu < 5 || iu > 15;
@@ -329,7 +330,8 @@ for (const id of ['bahnsteig', 'bahnsteig1', 'bahnsteig2', 'bahnsteig3', 'bahnst
   const roofX0 = lv >= 3 ? 2 : lv >= 2 ? 6 : 10, roofX1 = lv >= 2 ? 30 : 23, rz = lv >= 2 ? 15 : 13, cx = (roofX0 + roofX1) / 2 + 2, cz = rz - 3.4;
   if (m.K < 2) return;
   for (const f of ['y', 'Y']) clockHD(m, f, f === 'y' ? 13.62 : 11.9, cx, cz, 5, 21, 40, lin('#c8a046'), 0.45);
-  if (lv >= 4) for (const f of ['y', 'Y']) { const pl = f === 'y' ? 14.2 : 12.8;   // Ortsschild: weiße Emaille, blauer Rand, blaue Schrift – hängt vor den Pfosten
+  const hin = lv >= 4 && K.schild && K.schild.hinten ? K.schild.hinten(m, 'y', 14.2, 0.5, 15, 4.75, 4.5) : null;   // SCHILD: von hinten verdecken Dach und Rückwand das Schild → die Rückseite hängt an der hinteren Dachkante
+  if (lv >= 4) for (const f of ['y', 'Y']) { const pl = f === 'y' ? 14.2 : hin ? hin.p - 0.1 : 12.8;   // Ortsschild: weiße Emaille, blauer Rand, blaue Schrift – hängt vor den Pfosten
     face(m, f, pl, 0.5, 4.75, 15, 4.5, 0.5, (o, iu, iv, nu, nv) => { const e = iu === 0 || iu === nu || iv === 0 || iv === nv; o.c = e ? P.blau : P.weiss; o.sp = 0.5; o.sh = 40; o.e = E(o.c, 0.22); if (!e && (iu === 1 || iu === nu - 1) && (iv === 1 || iv === nv - 1)) o.c = P.blechD; });
     bmp(m, f, pl + (f === 'y' ? 0.06 : -0.06), 0.5 + 1.5, 5.75, mrows('FOGWICK'), { '#': lin('#1c3c80') }, 0.6); }
 }); }

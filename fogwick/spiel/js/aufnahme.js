@@ -41,7 +41,7 @@
 #au-panel .au-w{font-size:13px;color:#6a4020;margin-top:5px}
 #au-panel .au-r{display:flex;gap:8px;justify-content:flex-end;margin-top:8px;flex:none}#au-panel .au-r button{min-height:42px;min-width:110px;font-size:16px}
 @media (max-height:430px){#au-panel{width:min(96vw,720px);padding:6px 10px}#au-panel h4{margin:3px 0 2px}#au-panel .au-g button{flex:1 1 17%;min-height:34px}#au-panel .au-r{margin-top:5px}#au-panel .au-r button{min-height:36px}}
-body.au-rec>*:not(#game):not(#nah):not(#mo-cv):not(#sl-cv):not(#au-shield):not(#au-bar):not(script):not(style){visibility:hidden!important;opacity:0!important;pointer-events:none!important}
+body.au-rec>*:not(#game):not(#nah):not(#mo-cv):not(#sl-cv):not(#zs-blasen):not(#au-shield):not(#au-bar):not(script):not(style){visibility:hidden!important;opacity:0!important;pointer-events:none!important}
 #au-shield{position:fixed;inset:0;z-index:200;display:none;touch-action:none}body.au-rec #au-shield{display:block}
 #au-shield i{position:absolute;box-shadow:0 0 0 9999px rgba(0,0,0,.55);outline:2px dashed rgba(255,230,170,.7)}
 #au-bar{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 8px);z-index:201;display:none;align-items:center;gap:10px;padding:4px 6px 4px 12px;background:rgba(30,16,8,.85);border:2px solid #c8682a;border-radius:10px;color:#ffe9c0;font-family:Px,monospace;font-size:16px}
@@ -171,7 +171,7 @@ body.au-rec #au-bar{display:flex}#au-bar b{width:12px;height:12px;border-radius:
   // ---------- Bild zusammensetzen ----------
   function compose(R) {
     const x = R.x, OW = R.cv.width, OH = R.cv.height, C = R.C, k = OW / C.w; x.imageSmoothingEnabled = false; x.fillStyle = '#0b1414'; x.fillRect(0, 0, OW, OH);
-    for (const id of ['game', 'nah', 'mo-cv', 'sl-cv']) {
+    for (const id of ['game', 'nah', 'mo-cv', 'sl-cv', 'zs-blasen']) {   // ZOOMSCHARF: Blasen-Leinwand
       const el = $(id); if (!el || !el.width || el.style.display === 'none' || !el.isConnected) continue; const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
       try { x.drawImage(el, (r.left - C.x) * k, (r.top - C.y) * k, r.width * k, r.height * k); } catch (e) { /* egal */ }
     }

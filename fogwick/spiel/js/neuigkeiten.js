@@ -130,6 +130,7 @@
   }
   // freie Lücke in der linken Spalte, unterhalb von Lupe und Gazette (dieselbe Hindernis-Suche wie finder.js / momente.js)
   function place() {
+    if (window.LRAIL) { if (bell.style.top) bell.style.removeProperty('top'); return; }   // FEST: Glocke hat einen festen Platz (finder.js LRAIL), keine Lückensuche mehr
     const t = performance.now(); if (t - placeT < 700 && bell.style.top) return; placeT = t;
     const b = bell, skip = e => e === b || b.contains(e) || e.id === 'game' || e.tagName === 'CANVAS' || e === document.body || e === document.documentElement, iv = [];
     for (let y = 52; y < innerHeight - 56; y += 6) for (const xx of [20, 50]) { const hit = document.elementsFromPoint(xx, y).find(e => !skip(e) && e.getBoundingClientRect().height < 140 && getComputedStyle(e).pointerEvents !== 'none' && !(e.closest && e.closest('#toasts,#banner,#rot,#sl-bar'))); if (hit) { const r = hit.getBoundingClientRect(); iv.push([r.top, r.bottom]); y = Math.max(y, r.bottom - 4); break; } }

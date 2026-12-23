@@ -32,14 +32,15 @@ const wrap = (id, fn) => { const old = FN[id]; if (!old) return; def(id, DIM[id]
 const lvId = (b, lv) => lv > 1 ? b + lv : b, lit = (c, k) => ({ c, e: E(c, k) });
 const lvOf = m => { const d = m.st ? m.st.dh : 0; return d >= 8 ? 4 : d >= 5 ? 3 : d > 0 ? 2 : 1; };   // Stufe der aufgestockten Gebäude (farm, laundry, wholesale)
 // Tafel mit Schrift an einer Wand (Zeilen in 3×5-Schrift, Rand 1 Punkt, innen 1 Punkt Luft)
-function plate(m, f, pl, a, z, lines, bg, fg, rim, glow) { const rws = []; lines.forEach((s, k) => { if (k) rws.push(''); mrows(s).forEach(r => rws.push(r)); }); const Wp = Math.max(...rws.map(r => r.length)) + 4, Hp = rws.length + 4;
+function plate(m, f, pl, a, z, lines, bg, fg, rim, glow, nurVorn) { const rws = []; lines.forEach((s, k) => { if (k) rws.push(''); mrows(s).forEach(r => rws.push(r)); }); const Wp = Math.max(...rws.map(r => r.length)) + 4, Hp = rws.length + 4;
   face(m, f, pl, a, z, (Wp - 1) / 2, (Hp - 1) / 2, 0.5, (o, iu, iv, nu, nv) => { if (iu === 0 || iu === nu || iv === 0 || iv === nv) { o.c = rim; o.sp = 0.3; return; } const r = rws[nv - 2 - iv] || '', off = Math.floor((Wp - 4 - r.length) / 2); o.c = r[iu - 2 - off] === '#' ? fg : bg; o.sp = 0.2; o.e = E(o.c, glow === undefined ? 0.1 : glow); });
+  if (!nurVorn && (f === 'y' || f === 'x') && K.schild && K.schild.hinten) { const h = K.schild.hinten(m, f, pl, a, (Wp - 1) / 2, z, (Hp - 1) / 2); if (h && h.wand) plate(m, f === 'y' ? 'Y' : 'X', h.p - 0.06, a, h.z, lines, bg, fg, rim, glow, 1); }   // SCHILD: Wand-Tafel in den abgewandten Drehungen noch einmal an der Rückwand
   return (Wp - 1) / 2; }
 // Steh-Schild auf zwei Pfosten, von vorne und hinten lesbar
 function standSign(m, x, y, z, lines, bg, fg, rim, post, glow) { const rws = []; lines.forEach((s, k) => { if (k) rws.push(''); mrows(s).forEach(r => rws.push(r)); }); const Wp = Math.max(...rws.map(r => r.length)) + 4, Hp = rws.length + 4, w = (Wp - 1) / 2, h = (Hp - 1) / 2;
   for (const px of [x + 0.5, x + w - 0.5]) m.tube([px, y, 0], [px, y, z + h], 0.3, o => { o.c = post; });
   if (!m.rec) m.box(x, y - 0.2, z, x + w, y + 0.2, z + h, o => { o.c = rim; }, o => { o.c = rim; });
-  for (const f of ['y', 'Y']) plate(m, f, f === 'y' ? y + 0.26 : y - 0.26, x, z, lines, bg, fg, rim, glow);
+  for (const f of ['y', 'Y']) plate(m, f, f === 'y' ? y + 0.26 : y - 0.26, x, z, lines, bg, fg, rim, glow, 1);
   return w; }
 // Flaches Bildchen, von vorne und hinten zu sehen (Katze, Flamingo, Hängeschild)
 const flat2 = (m, y, a, z, rows, pal) => { bmp(m, 'y', y + 0.05, a, z, rows, pal, 0.3); bmp(m, 'Y', y - 0.05, a, z, rows.map(r => [...r].reverse().join('')), pal, 0.3); };

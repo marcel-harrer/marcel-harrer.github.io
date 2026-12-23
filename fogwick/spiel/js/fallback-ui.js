@@ -57,7 +57,8 @@ if (need.dialog) {
     if (el) el.remove(); clearInterval(tm);
     el = document.createElement('div'); el.id = 'sfb-dlg'; if (d.letter) el.className = 'letter'; document.body.classList.add('dlg-open');
     el.innerHTML = '<div class="pf"></div><div class="bx">' + (d.quest ? '<span class="q">◆ ' + esc(d.quest.title) + '</span>' : d.letter ? '<span class="q">✉ ' + esc(t('s_ui_letter')) + '</span>' : '') + '<b class="nm">' + esc(d.who || '') + '</b><div class="tx"></div><div class="ch"></div></div><span class="nx"></span>';
-    const pc = portrait(d.portraitLook, d.ghost); if (pc) el.querySelector('.pf').appendChild(pc); else el.querySelector('.pf').textContent = d.letter ? '✉' : '☺';
+    const pc = (d.spurBild && window.SPURBILD && SPURBILD.copy(d.spurBild)) || portrait(d.portraitLook, d.ghost);   // SPURBILD
+    if (pc) el.querySelector('.pf').appendChild(pc); else el.querySelector('.pf').textContent = d.letter ? '✉' : '☺';
     document.body.appendChild(el);
     const tx = el.querySelector('.tx'), ch = el.querySelector('.ch'), nx = el.querySelector('.nx'), lines = d.lines || [''];
     let i = 0, n = 0, full = false, shown = 0;

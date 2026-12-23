@@ -34,7 +34,7 @@ function CYL(m, cx, cy, r, z0, z1, mat, cap) { mat = fnOf(mat); const nt = Math.
 const F3 = {}; { const S = `A .#. #.# ### #.# #.#|B ##. #.# ##. #.# ##.|C .## #.. #.. #.. .##|D ##. #.# #.# #.# ##.|E ### #.. ##. #.. ###|F ### #.. ##. #.. #..|G .## #.. #.# #.# .##|H #.# #.# ### #.# #.#|I # # # # #|J ..# ..# ..# #.# .#.|K #.# #.# ##. #.# #.#|L #.. #.. #.. #.. ###|M #.# ### ### #.# #.#|N ##. #.# #.# #.# #.#|O ### #.# #.# #.# ###|P ##. #.# ##. #.. #..|Q ### #.# #.# ### ..#|R ##. #.# ##. #.# #.#|S .## #.. .#. ..# ##.|T ### .#. .#. .#. .#.|U #.# #.# #.# #.# ###|V #.# #.# #.# #.# .#.|W #.# #.# ### ### #.#|X #.# #.# .#. #.# #.#|Y #.# #.# .#. .#. .#.|Z ### ..# .#. #.. ###|0 ### #.# #.# #.# ###|1 .#. ##. .#. .#. ###|2 ##. ..# .#. #.. ###|3 ##. ..# .#. ..# ##.|4 #.# #.# ### ..# ..#|5 ### #.. ##. ..# ##.|6 .## #.. ### #.# ###|7 ### ..# .#. .#. .#.|8 ### #.# ### #.# ###|9 ### #.# ### ..# ##.|' # # . . .|. . . . . #|! # # # . #|: . # . # .|- ... ... ### ... ...|+ ... .#. ### .#. ...|* ... #.# .#. #.# ...|& .#.. #.#. .#.# #.#. .#.#|SP .. .. .. .. ..`;
   for (const q of S.split('|')) { const p = q.split(' '); F3[p[0] === 'SP' ? ' ' : p[0]] = p.slice(1).map(r => r.replace(/\./g, ' ')); } }
 const GC = {};
-function glyph(ch, res) { const k = ch + res; if (GC[k]) return GC[k]; const g3 = F3[ch] || F3[' ']; let g = g3; if (res > 1) { g = HD.FONT6[ch]; if (!g || !F3[ch] || g[0].length !== g3[0].length * 2) g = HD.epx(g3); if (res === 4) g = HD.epx(g); } return GC[k] = g; }
+function glyph(ch, res) { const k = ch + res; if (GC[k]) return GC[k]; const g3 = F3[ch] || F3[' ']; let g = g3; if (res > 1) { g = HD.FONT6[ch]; let off = 0; if (!g || !F3[ch] || g[0].length !== g3[0].length * 2) g = HD.epx(g3); else if (HD.FONT6W && HD.FONT6W[ch]) { g = HD.FONT6W[ch]; off = 1; }   /* SCHILD: M/W mit Mittelspitze, 1 Punkt in die Lücken */ if (res === 4) { g = HD.epx(g); off *= 2; } if (off) { g = g.slice(); g.off = off; } } return GC[k] = g; }
 const tw = (s, size) => { let w = 0; for (const ch of s) w += (F3[ch] || F3[' '])[0].length + 1; return (w - 1) * (size || 1); };
 function rotS(m, X, Y) { X += m.tx; Y += m.ty; const r = m.rot | 0; return r === 1 ? m.FB - Y + X : r === 2 ? m.FA - X + m.FB - Y : r === 3 ? Y + m.FA - X : X + Y; }
 // ein Bildpunkt auf einer Wandfläche, an der Iso-Treppe ausgerichtet (A = Weltkoordinate entlang der Fläche)
@@ -42,7 +42,7 @@ function dot(m, f, pl, A, Z, set) { const ya = f === 'y' || f === 'b', X = ya ? 
 const snapPl = (f, pl) => f === 'y' || f === 'x' ? Math.ceil(pl * 2 - 1e-6) / 2 : Math.floor(pl * 2 + 1e-6) / 2, snapZ = (m, z) => m.K > 1 ? Math.round(z * 2) / 2 : Math.round(z), snapA = a => Math.round(a * 2) / 2, tBias = m => m.K > 1 ? 1.5 : 2.2;
 // Schrift: size 1 = 3×5 Einheiten je Buchstabe (HD 6×10 Punkte), size 2 = doppelt. a = kleinste Weltkoordinate des Schriftzugs. op: glow, bias, hot
 function T(m, f, pl, a, z, str, col, op) { op = op || {}; if (!vis(m, f)) return; const size = op.size || 1, hd = m.K > 1, res = size * (hd ? 2 : 1), cell = hd ? 0.5 : 1, Wd = tw(str, size), fw = f === 'y' || f === 'l', glow = op.glow, hot = glow ? mixc(col, W1, op.hot === undefined ? 0.4 : op.hot) : col; pl = snapPl(f, pl); z = snapZ(m, z); a = snapA(a);
-  let c0 = 0; for (const ch of str) { const g = glyph(ch, res), gw = g[0].length, H = g.length; for (let r = 0; r < H; r++) for (let c = 0; c < gw; c++) { if (g[H - 1 - r][c] !== '#') continue; const u = (c0 + c) * cell; dot(m, f, pl, fw ? a + u : a + Wd - cell - u, z + r * cell, o => { o.c = hot; if (glow) o.e = E(col, glow); o.bias = Math.max(op.bias || 0, tBias(m)); o.sp = 0.1; }); } c0 += gw + res; } }
+  let c0 = 0; for (const ch of str) { const g = glyph(ch, res), off = g.off || 0, gw = g[0].length - 2 * off, H = g.length; for (let r = 0; r < H; r++) for (let c = -off; c < gw + off; c++) { if (g[H - 1 - r][c + off] !== '#') continue; const u = (c0 + c) * cell; dot(m, f, pl, fw ? a + u : a + Wd - cell - u, z + r * cell, o => { o.c = hot; if (glow) o.e = E(col, glow); o.bias = Math.max(op.bias || 0, tBias(m)); o.sp = 0.1; }); } c0 += gw + res; } }
 // winzige Schrift (nur HD lesbar: 3×5 Punkte je Zeichen); normal: kleine Leuchtstriche wie eine Anzeige
 function Tt(m, f, pl, a, z, str, col, glow, bias) { if (!vis(m, f)) return; const hd = m.K > 1, fw = f === 'y' || f === 'l', Wd = tw(str, 1) * 0.5, set = o => { o.c = glow ? mixc(col, W1, 0.3) : col; if (glow) o.e = E(col, glow); o.bias = Math.max(bias || 0, tBias(m)); }; pl = snapPl(f, pl); z = snapZ(m, z); a = snapA(a);
   let c0 = 0; for (const ch of str) { const g = F3[ch] || F3[' '], gw = g[0].length;
@@ -285,7 +285,10 @@ reg('snack', 1, 1, [80, 82, 84, 90], (m, v, lv) => {
   DOOR(m, 'b', y0, 4, 3.6, 9, { col: colD, fr: P.blech });
   CYL(m, 10.6, 1.4, 0.9, 0, 3.4, (o, u, vv) => { o.c = vv > 2.8 ? P.blechD : P.rot; o.sp = 0.4; }, P.blechD); CYL(m, 12.6, 1.5, 0.9, 0, 3.4, (o, u, vv) => { o.c = vv > 2.8 ? P.blechD : P.blech; o.sp = 0.4; }, P.blechD);
   B(m, 0.8, 4, 0, 2.3, 7, 1.6, (o, u, vv) => { o.c = (u % 1) < 0.4 ? mulc(P.gelb, 0.7) : P.gelb; }, (o, u, vv) => { o.c = ((u * 2) % 2 < 1) !== ((vv * 2) % 2 < 1) ? lin('#5a3a1c') : mulc(P.gelb, 0.8); });
-  F(m, 'l', x0, 5, 8, 6, 8.5, (o, u, vv) => { o.c = (vv % 1) < 0.5 ? P.blechD : P.blech; o.sp = 0.4; }, 0.25);
+  F(m, 'l', x0, 7.6, 10.1, 1.4, 3.6, (o, u, vv) => { o.c = (vv % 1) < 0.5 ? P.blechD : P.blech; o.sp = 0.4; }, 0.25);
+  // SCHILD: zweite Speisetafel links (Drehung 2/3 zeigt nur Rück- und linke Seite) – die Abluft sitzt dafür unten
+  F(m, 'l', x0, 3.3, 9.3, 5, 11.5, (o, u, vv, w, h) => { const e = u < 0.5 || u > w - 0.5 || vv < 0.5 || vv > h - 0.5; o.c = e ? P.holzH : lin('#22262a'); }, 0.25);
+  ['DOG', 'FRY'].forEach((s, i) => Tt(m, 'l', x0, VA('l', 3.3, 9.3, m.K > 1 ? 0.5 : 1, ttw(m, s)), m.K > 1 ? 8.5 - i * 3 : 9 - i * 3, s, i ? P.weiss : P.gelb, 0, 1.2));
   // Blech-Pultdach, Abzug mit Rauch
   SHED(m, 1.5, 1.5, 14.5, 13, wh + 0.6, wh + 3.6, (o, u, vv) => { const k = u % 2; o.c = mulc(col2, k < 0.5 ? 0.74 : 0.95 + hash(Math.floor(u / 2), Math.floor(vv / 5), 515) * 0.08); o.sp = 0.4; o.sh = 24; }, o => { o.c = colD; });
   TUBE(m, [12, 3.6, wh + 2.4], [12, 3.6, wh + 7.4], 0.6, P.blech, 0.6); CYL(m, 12, 3.6, 1, wh + 7.2, wh + 7.8, P.blechD); m.smoke.push([12, 3.6, wh + 8.6]);
@@ -299,7 +302,9 @@ reg('snack', 1, 1, [80, 82, 84, 90], (m, v, lv) => {
   if (lv >= 4) {   // Treffpunkt: Leuchtschrift HOT, zweiter Stehtisch, Blumen
     for (const px0 of [3, 13]) TUBE(m, [px0, 11.6, wh + 1], [px0, 11.6, wh + 3], 0.3, P.anthr);
     B(m, 1.6, 11.2, wh + 2.6, 14.4, 12, wh + 9.6, (o, u, vv, w, h) => { const e = u < 0.5 || u > w - 0.5 || vv < 0.5 || vv > h - 0.5; o.c = e ? P.nGelb : NAVY; if (e) o.e = E(P.nGelb, 1.5); }, o => { o.c = P.anthr; });
-    for (const f of 'yb') T(m, f, f === 'y' ? 12 : 11.2, 8 - tw('HOT') / 2, wh + 3.6, 'HOT', P.nRot, { glow: 2.4 }); m.light(8, 14, wh + 6, 30, P.nRot, 0.6, 'neon');
+    const hin = !m.rec && (m.rot === 1 || m.rot === 2);   // SCHILD: von hinten verdeckt die Pommes-Tüte das Schild → zweites HOT-Schild an der hinteren Dachkante
+    if (hin) { for (const px0 of [3, 13]) TUBE(m, [px0, 2.2, wh + 1], [px0, 2.2, wh + 5], 0.3, P.anthr); B(m, 1.6, 1.8, wh + 4.6, 14.4, 2.6, wh + 11.6, (o, u, vv, w, h) => { const e = u < 0.5 || u > w - 0.5 || vv < 0.5 || vv > h - 0.5; o.c = e ? P.nGelb : NAVY; if (e) o.e = E(P.nGelb, 1.5); }, o => { o.c = P.anthr; }); T(m, 'b', 1.8, 8 - tw('HOT') / 2, wh + 5.6, 'HOT', P.nRot, { glow: 2.4 }); }
+    for (const f of hin ? 'y' : 'yb') T(m, f, f === 'y' ? 12 : 11.2, 8 - tw('HOT') / 2, wh + 3.6, 'HOT', P.nRot, { glow: 2.4 }); m.light(8, 14, wh + 6, 30, P.nRot, 0.6, 'neon');
     STAND(m, 11.4, 14.4, P.weiss); TUB(m, 1.6, 1.8, 5, 1); }
   m.light(8, 13, 8, 40, P.warm, 1, 'lamp'); m.door = [8 / 16, 15.5 / 16];
 });
@@ -643,6 +648,9 @@ reg('minigolf', 3, 2, [80, 80, 84, 92], (m, v, lv) => {
     TUBE(m, [40, 5.5, wh + 3.6], [40, 5.5, wh + 6.4], 0.45, P.holzH); m.ell(40, 5.5, wh + 8.6, 2.5, 2.5, 2.5, (o, t, p, X, Y, Z) => { o.c = mulc(P.weiss, hash(Math.floor(X * 1.6), Math.floor(Z * 1.6 + Y), 469) > 0.78 ? 0.8 : 1); o.sp = 0.6; o.sh = 30; o.e = E(P.weiss, 0.1); });
     const s = 'PUTT', sw = tw(s), sx = 40 - sw / 2, bz = wh + 0.4, yb = y1 + 0.9; B(m, sx - 1.5, yb, bz, sx + sw + 1.5, yb + 0.6, bz + 6.6, (o, u, vv, w, h) => { const e = u < 0.5 || u > w - 0.5 || vv < 0.5 || vv > h - 0.5; o.c = e ? hc : lv >= 4 ? NAVY : P.weiss; }, o => { o.c = hc; });
     for (const f of 'yb') T(m, f, f === 'y' ? yb + 0.6 : yb, sx, bz + 1, s, lv >= 4 ? P.nGelb : hc, lv >= 4 ? { glow: 2.2 } : {}); if (lv >= 4) m.light(40, yb + 3, bz + 3, 30, P.nGelb, 0.6, 'neon');
+    if (!m.rec && (m.rot === 1 || m.rot === 2)) { const yr = y0 - 1.5;   // SCHILD: von hinten verdecken Dach und Golfball das Schild → zweites Schild an der hinteren Traufe
+      B(m, sx - 1.5, yr, bz, sx + sw + 1.5, yr + 0.6, bz + 6.6, (o, u, vv, w, h) => { const e = u < 0.5 || u > w - 0.5 || vv < 0.5 || vv > h - 0.5; o.c = e ? hc : lv >= 4 ? NAVY : P.weiss; }, o => { o.c = hc; }); for (const px0 of [sx - 0.6, sx + sw + 0.6]) TUBE(m, [px0, yr + 0.3, wh - 1], [px0, yr + 0.3, bz + 0.4], 0.3, P.holzH);
+      T(m, 'b', yr, sx, bz + 1, s, lv >= 4 ? P.nGelb : hc, lv >= 4 ? { glow: 2.2 } : {}); }
     if (lv >= 4) { AWN(m, 'y', y1, x0 + 1, x0 + 10, wh - 0.6, 2.4, 1.2, hc, P.weiss, 1.5); TABLE(m, 44.2, 11.6, hc, 'x'); FLAG(m, x1 - 1.5, y0 + 1.5, wh + 1, 9, hc, P.gelb); }
     m.light(39, 11, 6, 40, P.warm, 0.9, 'lamp'); m.sign = { X: 40, Y: 5.5, Z: wh + 8.6, c: 'white' }; }
   // Bank, Mülleimer, Laterne, Bäumchen

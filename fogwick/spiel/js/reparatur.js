@@ -411,6 +411,7 @@
   const SEASON_HERBST = 2;
   // R12b: alles, was am Boden liegt oder an der Wand klebt (vor den Figuren)
   function boden(api) {
+    if (api && api.modelOf) root.REPARATUR_MODELOF = api.modelOf;   // LEITER: Haus-Bilder für die Leiter-Szenen in stadtleben-katalog.js (Mauer + Dachkante)
     lastDraw = nowMs(); const A = api.A, r = st(), S = Gx().S; if (!A || !r || !S || !ART() || !ART().ready) return; const tk = nowMs() / 1000;
     const put = (id, v, X, Y, Z, occ) => { const sp = A.model(id, v); if (!sp) return; const bx = Math.round(api.OX + (X - 8) - (Y - 8) - sp.ax), by = Math.round(api.OY + (X - 8 + Y - 8) / 2 - (Z || 0) - sp.ay); if (bx - api.cx > api.VW + 8 || by - api.cy > api.VH + 8 || bx - api.cx + sp.w < -8 || by - api.cy + sp.h < -8) return; api.spr(sp, bx, by, api.cx, api.cy, X + Y + (occ == null ? 6 : occ)); };
     const herbst = season(S) === SEASON_HERBST ? 4 : 0; gwNow = new Map();

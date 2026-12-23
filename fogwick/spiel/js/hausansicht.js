@@ -828,6 +828,7 @@ function subline(st) {
   const b = st.pl.b, d = SIM.DB(b); let s = ''; try { s = G.calendar().clock; } catch (e) { /* egal */ }
   const a = []; if (s) a.push(s);
   if (b.closed) a.push(tx('closed')); else if (st.pl.home && !BIZ[b.t]) a.push(st.inside + '/' + st.pl.res.length + ' ' + tx('home')); else { a.push(b.betrieb === 'leer' ? tx('empty') : st.open ? tx('open') : tx('closed')); a.push(tx('inside', { n: st.inside })); }
+  try { const k = window.ui && ui.statKurz && ui.statKurz(b); if (k) a.push(k); } catch (e) { /* egal */ }   // STAT
   return a.join(' · ');
 }
 function refresh() {

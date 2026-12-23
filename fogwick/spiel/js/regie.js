@@ -24,8 +24,12 @@ function finish() {
   if (r.fol) G.follow(r.fol); if (!r.live) G.hold(false); el.classList.remove('in'); document.body.classList.remove('kregie'); el.querySelector('p').classList.remove('on');
   try { r.done && r.done(); } catch (e) { /* egal */ }
 }
+function tempoHinweis() { const sp = document.getElementById('speed'); if (!sp) return; sp.classList.remove('regie1x'); void sp.offsetWidth; sp.classList.add('regie1x'); setTimeout(() => sp.classList.remove('regie1x'), 4200); try { window.ui && ui.update && ui.update(); } catch (e) { /* egal */ } }
+css.textContent += '@keyframes regie1x{0%,100%{box-shadow:0 0 0 0 rgba(255,214,120,0)}50%{box-shadow:0 0 0 4px rgba(255,214,120,.9),0 0 14px 4px rgba(255,214,120,.7)}}#speed.regie1x{animation:regie1x .7s ease-in-out 6;border-radius:999px}';
 function start(script, opt) {
   const G = window.G; opt = opt || {};
+  const vorspulen = !!(G.S && G.S.story && G.S.story.k2 && G.S.story.k2.bahnFast);   // Bahnhof-Vorspulen (story-k2.js) behält sein Tempo bis 21:40, dann stellt es selbst auf 1×
+  if (opt.tempo !== 'halten' && !vorspulen) try { if (!G.paused && (G.S.speed || 1) > 1) { G.setSpeed(1); tempoHinweis(); } } catch (e) { /* egal */ }   // Regel: jede Szene schaltet auf 1× – und es bleibt danach 1× (Spieler stellt selbst wieder schneller)
   const r = run = { steps: script.slice(), i: -1, t: 0, dur: 0, home: G.cine.get(), from: null, fol: G.following || 0, done: opt.done, last: performance.now(), skip: false, born: performance.now() };
   r.live = !!opt.live; if (r.fol) G.follow(0); if (!r.live) G.hold(true); G.cine.start(); document.body.classList.add('kregie'); el.querySelector('small').textContent = tx({ de: 'Tippen: überspringen', en: 'Tap to skip' }); requestAnimationFrame(() => el.classList.add('in'));
   const p = el.querySelector('p');
@@ -82,8 +86,12 @@ const MOMENTS = {
     return [['music', 'musik_spuk'], ['camTo', w.ox, w.oy, z, 2.4], ['sfx', 'geist'], ['text', { de: 'Was schwebt da im Nebel …?', en: 'What is that, drifting in the fog …?' }, 2.6], ['follow', W, 7], ['text', { de: 'Wilma. Sie sucht etwas – schon sehr lange.', en: 'Wilma. She has been searching for something – for a very long time.' }, 3], ['back', 2]]; },
   // Die ersten Zuzügler stehen an der Bushaltestelle
   // Der Bus der Zuzügler: mitfahren, beim Halten kurz stehen bleiben, beim Wegfahren ein Stück folgen, zurück
-  bus() { const G = window.G, B = () => window.SIM && SIM.bus; if (!B()) return null; const z = Math.min(5, Math.max(G.cine.get().z + 1, 3.5));
-    return [['camTo', B().x, B().y - 10, z, 0.7], ['follow', () => { const b = B(); return b && b.ph === 'in' ? { x: b.x, y: b.y - 10 } : null; }, 5], ['text', { de: 'Der Bus ist da – jemand möchte nach Fogwick ziehen!', en: 'The bus is here – someone wants to move to Fogwick!' }, 2.6], ['follow', () => { const b = B(); return b ? { x: b.x, y: b.y - 10 } : null; }, 2.2], ['back', 1.5]]; },
+  // Bus-Ankunft: Kamera steht an der Haltestelle im Dorf, der Bus fährt ins Bild – nie hinaus in den Nebel (Ziel je Bild aus dem echten Bus, aber nur nahe der Haltestelle)
+  bus() { const G = window.G, B = () => window.SIM && SIM.bus, hs = G.S.b.find(b => b.t === 'bushalt'), rh = G.S.b.find(b => b.t === 'rathaus'); if (!B() || !hs) return null; const z = Math.min(5, Math.max(G.cine.get().z + 1, 3.5));
+    const H = { x: hs.x * 16 + 8, y: hs.y * 16 - 2 }; if (rh) { H.x += ((rh.x + 1.5) * 16 - H.x) * 0.3; H.y += ((rh.y + 1.5) * 16 - H.y) * 0.3; }   // etwas Richtung Dorf: kein Nebelrand unten im Bild
+    const nah = () => { const b = B(); if (!b) return H; const d = Math.hypot(b.x - H.x, b.y - H.y); if (d > 170) return H; const k = Math.max(0, 1 - d / 170) * 0.5; return { x: H.x + (b.x - H.x) * k, y: H.y + (b.y - 10 - H.y) * k }; };
+    const da = () => { const b = B(), S = hs.x * 16 + 8, T = hs.y * 16 + 8; if (!b || b.ph !== 'in' || Math.hypot(b.x - S, b.y - T) < 40) return null; return nah(); };   // wartet, bis der Bus an der Haltestelle ist (höchstens 7 s)
+    return [['camTo', H.x, H.y, z, 0.9], ['follow', da, 7], ['text', { de: 'Der Bus ist da – jemand möchte nach Fogwick ziehen!', en: 'The bus is here – someone wants to move to Fogwick!' }, 2.6], ['follow', nah, 1.2], ['back', 1.4]]; },
 };
 window.REGIE = { play: (script, opt) => { if (run) return false; start(script, opt); return true; }, request, skip: () => { if (run) run.skip = true; }, get busy() { return !!run; }, get pending() { return pending.length; },
   get enabled() { return enabled; }, set enabled(v) { enabled = !!v; try { localStorage.setItem(KEY, enabled ? 'on' : 'off'); } catch (e) { /* egal */ } if (!enabled) { pending = []; if (run) run.skip = true; } }, MOMENTS };

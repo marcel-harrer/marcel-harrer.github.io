@@ -22,6 +22,79 @@
     for (const k in sp) B.sp[k] = H.fix(H.spot(F, map(sp[k][0]), sp[k][1]), F); return B;
   }
   const homeF = (H, p) => { const h = H.homeOf(p); return h ? H.front(h) : null; };
+  // LEITER: Arbeitsplatz für Leiter-Szenen (Maler, Schornsteinfeger) direkt an einer SICHTBAREN Wand des Hauses – Seite +Y oder +X
+  // (zeigt zur Kamera, egal wie das Haus gedreht ist), auf einem freien Feld an der Mauer; nie vor Bäumen oder fremden Häusern.
+  // Kein freies Feld → an der Hauskante. Die Leiter wird wie der Maler immer gezeichnet (nie Maler ohne Leiter). Leiter-Höhe = Dachkante aus der Höhenkarte des Spielbilds.
+  // Gibt ein F wie H.front zurück (at = Feldmitte vor der Wand, o = nach außen, s = Bildschirm-rechts) + ld (Leiter-Fuß), lh (Höhe), ok (freies Feld).
+  function wallF(H, b) {
+    let d, dr; try { d = SIM.DB(b); dr = SIM.doorOf(b); } catch (e) { return null; } if (!d) return null;
+    const T = H.T, W = SIM.MW, MH = SIM.MH, oc = SIM.occ;
+    const blk = (x, y) => { if (x < 0 || y < 0 || x >= W || y >= MH) return true; const v = oc[y * W + x]; return v !== 0 && v !== b.id; };   // Baum, Fels, fremdes Haus
+    const doorF = dr[1] === b.y + d.h ? 'y' : dr[0] === b.x + d.w ? 'x' : '';
+    const C = []; for (let i = 0; i < d.w; i++) C.push({ x: b.x + i, y: b.y + d.h, f: 'y', k: i, n: d.w }); for (let j = 0; j < d.h; j++) C.push({ x: b.x + d.w, y: b.y + j, f: 'x', k: j, n: d.h });
+    const L = [];
+    for (const c of C) {
+      const ok = H.tileOk(c.x, c.y), dd = Math.abs(c.x - dr[0]) + Math.abs(c.y - dr[1]); let sc = ok ? 0 : -100;
+      if (dd === 0) sc -= 5; else if (dd === 1) sc += 2;                 // neben der Tür, nicht davor
+      if (c.f === doorF) sc += 2;
+      const [fx, fy] = c.f === 'y' ? [0, 1] : [1, 0], [sx, sy] = c.f === 'y' ? [1, 0] : [0, 1];
+      if (blk(c.x + fx, c.y + fy)) sc -= 8; if (blk(c.x + 1, c.y + 1)) sc -= 4;   // davor (zur Kamera) nichts Hohes
+      if (blk(c.x - sx, c.y - sy)) sc -= 3; if (blk(c.x + sx, c.y + sy)) sc -= 3;   // daneben keine Baumkrone/Nachbarwand
+      if (c.n > 2 && (c.k === 0 || c.k === c.n - 1)) sc -= 1; sc -= dd * 0.25 + Math.abs(c.k - (c.n - 1) / 2) * 0.01;
+      L.push(Object.assign({ sc, ok, vor: blk(c.x + fx, c.y + fy) }, c));
+    }
+    if (!L.length) return null; L.sort((a, b2) => b2.sc - a.sc);
+    if (!L[0].ok) { const f = doorF || 'y', n = f === 'y' ? d.w : d.h, k = n >> 1; L.unshift({ x: f === 'y' ? b.x + k : b.x + d.w, y: f === 'y' ? b.y + d.h : b.y + k, f, k, n, ok: false }); L.length = 1; }
+    // die besten Plätze nacheinander an der echten Mauer prüfen: der erste, vor dem nichts steht, gewinnt (L-förmige Häuser: nicht in die Nische)
+    let W2 = null;
+    for (const best of L.slice(0, 6)) {
+      if (best.ok === false && L.length > 1) break;
+      const o = best.f === 'y' ? [0, 1] : [1, 0], s = best.f === 'y' ? [1, 0] : [0, -1], at = [best.x * T + 8, best.y * T + 8];
+      const ld = [at[0] - o[0] * 0.34 * T, at[1] - o[1] * 0.34 * T];   // Leiter-Fuß knapp vor der Mauer (wallH rückt ihn an die echte Mauer)
+      const w = { b, at, o, s, d, ld, lh: 14, ok: best.ok }; wallH(w);
+      try { const u = STADTLEBEN.unit(); w.hid = !!best.vor || !!STADTLEBEN._dbg.hidden(w.ld[0] + o[0] * 7, w.ld[1] + o[1] * 7, 8 * u);   /* 7 px vor der Mauer: das eigene Vordach zählt nicht */ } catch (e) { w.hid = !!best.vor; }   // steht ein fremdes Haus/Baum davor: Szene nicht hier
+      if (!W2) W2 = w; if (!w.hid) { W2 = w; break; }
+    }
+    return W2;   // top: Leiter immer zeichnen wie den Maler selbst (der steht auch immer im Bild)
+  }
+  // LEITER: Dachkante = Höhe des Hauses 1,5 px hinter der Wand (Höhenkarte von render.js, 2 Weltpixel je Zelle); erst gebacken, wenn der Ort im Bild war
+  // LEITER: echte Mauer + Dachkante aus dem fertigen Haus-Bild (Tiefe/Normale je Pixel wie bei der Schmiererei in reparatur.js):
+  // Häuser stehen oft mit Vorgarten im Grundstück – die Leiter gehört an die Mauer, nicht an die Grundstücksgrenze.
+  function wallGeo(W2) {
+    const mo = window.REPARATUR_MODELOF, b = W2.b; if (!mo) return null; let S; try { S = mo(b.t, b.v, b); } catch (e) { return null; } if (!S || !S.dep || !S.nrm || (S.K || 1) !== 1) return null;
+    const fx = W2.o[0] ? 1 : 0, ox = b.x * 16, oy = b.y * 16, la = fx ? W2.ld[1] : W2.ld[0], Wd = S.w, Hd = S.h;
+    for (const span of [3, 8, 16]) {
+      const bins = new Map();
+      for (let y = 0; y < Hd; y++) for (let x = 0; x < Wd; x++) { const k = y * Wd + x, d0 = S.dep[k]; if (!(d0 > -1e8)) continue; const k3 = k * 3; if (!((fx ? S.nrm[k3] : S.nrm[k3 + 1]) > 0.85)) continue;
+        const sx0 = x - S.ax, sy0 = y - S.ay, t0 = (d0 + sy0) / 1.5, Z = d0 - t0, X = ox + (t0 + sx0) / 2, Y = oy + (t0 - sx0) / 2; if (Z < 5) continue;   // Zaun, Hecke, Beet zählen nicht als Mauer
+        if (Math.abs((fx ? Y : X) - la) > span) continue; const pl = Math.round(fx ? X : Y), e = bins.get(pl) || { n: 0, z: 0 }; e.n++; e.z = Math.max(e.z, Z); bins.set(pl, e); }
+      let mx = 0; for (const e of bins.values()) mx = Math.max(mx, e.n); let best = null; for (const [pl, e] of bins) if (e.n >= mx * 0.5 && (!best || pl > best.pl)) best = { pl, e };   // vorderste kräftige Mauer
+      if (best && best.e.n >= 6) { let z = best.e.z; for (const dp of [-1, 1]) { const e = bins.get(best.pl + dp); if (e && e.n >= 3) z = Math.max(z, e.z); }
+        // wie weit reicht diese Mauer? (Leiter nie neben das Haus stellen, wenn das Bild schmaler ist als das Grundstück)
+        let a0 = 1e9, a1 = -1e9; for (let y = 0; y < Hd; y++) for (let x = 0; x < Wd; x++) { const k = y * Wd + x, d0 = S.dep[k]; if (!(d0 > -1e8)) continue; const k3 = k * 3; if (!((fx ? S.nrm[k3] : S.nrm[k3 + 1]) > 0.85)) continue;
+          const sx0 = x - S.ax, sy0 = y - S.ay, t0 = (d0 + sy0) / 1.5, X = ox + (t0 + sx0) / 2, Y = oy + (t0 - sx0) / 2; if (d0 - t0 < 5 || Math.abs((fx ? X : Y) - best.pl) > 1.5) continue; const al = fx ? Y : X; if (al < a0) a0 = al; if (al > a1) a1 = al; }
+        return { pl: best.pl, z, a0, a1 }; }
+    }
+    return null;
+  }
+  function wallH(W2) {
+    if (W2.hOk) return W2.lh; const u = window.STADTLEBEN && STADTLEBEN.unit ? STADTLEBEN.unit() : 20 / 12;
+    const g = wallGeo(W2); if (g) { const lim = W2.o[0] ? [W2.b.x * 16 + 2, W2.at[0]] : [W2.b.y * 16 + 2, W2.at[1]], p = Math.max(lim[0], Math.min(lim[1], g.pl + 2.2));
+      if (W2.o[0]) W2.ld[0] = p; else W2.ld[1] = p;
+      if (g.a1 - g.a0 > 6) { const ai = W2.o[0] ? 1 : 0; W2.ld[ai] = Math.max(g.a0 + 3, Math.min(g.a1 - 3, W2.ld[ai])); } W2.lh = Math.max(10, Math.min(44, Math.round(g.z / u))); W2.hOk = 1; W2.geo = 1; return W2.lh; }
+    const o = W2.o, ld = W2.ld, b = W2.b, d = W2.d; let hp = 0;   // Ersatz: Höhenkarte von render.js (nicht pixelgenau)
+    try { const D = G.view._dbg && G.view._dbg(); if (D && D.HM) { const hw = D.HMW, HM = D.HM, at = (x, y) => { const X = (x * 0.5) | 0, Y = (y * 0.5) | 0; return X >= 0 && Y >= 0 && X < hw ? HM[Y * hw + X] || 0 : 0; };
+      for (let k = 2; k <= 20 && !hp; k += 1) { const v = at(ld[0] - o[0] * k, ld[1] - o[1] * k); if (v > 6) { hp = v; for (const k2 of [1, 2]) hp = Math.max(hp, at(ld[0] - o[0] * (k + k2), ld[1] - o[1] * (k + k2))); } }
+      if (!hp) { let mx = 0; for (let y = b.y * 16; y < (b.y + d.h) * 16; y += 2) for (let x = b.x * 16; x < (b.x + d.w) * 16; x += 2) mx = Math.max(mx, at(x, y)); if (mx > 6) hp = mx * 0.75; } } } catch (e) { hp = 0; }
+    if (hp > 6) { W2.lh = Math.max(11, Math.min(40, Math.round(hp / u))); W2.hOk = 1; } return W2.lh;
+  }
+  // LEITER: Leiter-Höhe/Steigen/Effekt nach der Dachkante dieses Hauses (Werte stehen erst nach der Besetzung fest)
+  const ladZ = B => Math.max(3, (B.lw ? wallH(B.lw) : B.lh || 14) - 13);   // Kopf knapp unter der Dachkante, Leiter-Fuß sichtbar
+  const ladH = k => ['call', (B, H, I) => { const pr = I.props.get(k); if (pr) { pr.o.h = B.lw ? wallH(B.lw) : B.lh || 14; pr.o.top = 1; } }];
+  const ladUp = (r, d) => ['call', (B, H, I) => { const st = I.stat[r], u = window.STADTLEBEN ? STADTLEBEN.unit() : 20 / 12; if (st) st.zt = { from: st.z, to: ladZ(B) * u, t: 0, d }; }];
+  const ladFx = (k, up, dur) => ['call', (B, H, I) => { const q = B.sp.ld; if (q) I.fx.push({ k, w: q.slice(), to: null, age: 0, dur, seed: (Math.random() * 1e6) | 0, dz: ladZ(B) + up, tz: 0 }); }];
+  window.SL_WALL = b => { try { const W = wallF(STADTLEBEN._H, b); return W ? { ld: W.ld.map(v => +(v / 16).toFixed(2)), f: W.o[0] ? 'x' : 'y', lh: W.lh, ok: W.ok, hid: W.hid, geo: !!W.geo } : null; } catch (e) { return String(e); } };   // LEITER: nur für Tests
+  function mkWall(H, W, sp, roles) { const B = mk(H, W, sp, roles); B.sp.ld = W.ld.slice(); B.lw = W; return B; }
   const yearOf = H => Math.floor(H.day / 48);
   const bname = b => { try { return SIM.nm(b.t); } catch (e) { return ''; } };
   // freie Lücke neben einem Punkt (Bildschirm-waagrecht = Welt (+1,−1) bzw. (−1,+1))
@@ -163,9 +236,9 @@
     { nr: 10, id: 'feger', g: 'S', col: 'gelb', ic: 'feger', cool: 2, w: 0.6, main: 'f', ruf: { gemuetlich: 0.4 },
       name: L('Der Schornsteinfeger', 'The chimney sweep'), doing: { a: L('holt sich Glück beim Schornsteinfeger', 'touching the sweep for luck') },
       when: H => H.season === 2 && H.hour >= 9 && H.hour < 16 && !H.rain,
-      cast(H) { const c = []; for (const p of H.people) { if (!adult(p) || !H.free(p)) continue; const F = homeF(H, p); if (!F) continue; const ld = H.spot(F, 0.12, 1.05); if (!H.okW(ld[0], ld[1])) continue; c.push({ at: F.at, p, F, w: p.stats ? p.stats.aberglaube : 0 }); } c.sort((a, b) => b.w - a.w); const ch = H.choose(c.slice(0, Math.max(4, c.length >> 1))); if (!ch) return null;
-        const B = mk(H, ch.F, { ld: [0.12, 1.05], tp: [0.55, 1.75], ex: [2.4, -1.2], st0: [2.6, 2.6] }, { a: ch.p }); B.stat = { f: { look: 'feger', at: B.sp.st0, hat: 'tophat' } }; return B; },
-      steps: [['prop', 'br', 'broom', '@f', { hold: 1 }], ['go', 'f', 'ld'], ['prop', 'ld', 'ladder', 'ld', { h: 15 }], ['face', 'f', 'in'], ['z', 'f', 4, 2.4], ['fx', 'soot', 'ld', { dz: 17, dur: 7 }], ['wait', 5], ['z', 'f', 0, 2], ['face', 'f', 'out'],
+      cast(H) { const c = []; for (const p of H.people) { if (!adult(p) || !H.free(p)) continue; const h = H.homeOf(p), F = h ? wallF(H, h) : null; if (!F || !F.ok || F.hid) continue; c.push({ at: F.at, p, F, w: p.stats ? p.stats.aberglaube : 0 }); } /* LEITER */ c.sort((a, b) => b.w - a.w); const ch = H.choose(c.slice(0, Math.max(4, c.length >> 1))); if (!ch) return null;
+        const B = mkWall(H, ch.F, { tp: [0.55, 0.7], ex: [2.4, -2.25], st0: [2.6, 1.55] }, { a: ch.p }); /* LEITER */ B.stat = { f: { look: 'feger', at: B.sp.st0, hat: 'tophat' } }; return B; },
+      steps: [['prop', 'br', 'broom', '@f', { hold: 1 }], ['go', 'f', 'ld'], ['prop', 'ld', 'ladder', 'ld', { h: 15 }], ladH('ld'), ['face', 'f', 'in'], ladUp('f', 2.4), ['wait', 2.4], ladFx('soot', 15, 7), ['wait', 5], /* LEITER */ ['z', 'f', 0, 2], ['face', 'f', 'out'],
         ['go', 'a', 'tp'], ['face', 'a', 'f'], ['bub', 'a', 'herz'], ['fx', 'sparkle', '@f', { dz: 7, dur: 2.2 }], ['wait', 2.5], ['bub', 'a', 'lachen'], ['unprop', 'ld'], ['rel', 'a', { home: 1 }], ['go', 'f', 'ex'], ['fade', 'f'], ['wait', 1.6]],
       line: B => L('Der Schornsteinfeger ist bei ' + B.roles.a.first + ' auf dem Dach', 'The chimney sweep is on ' + B.roles.a.first + '’s roof'),
       res: B => L(B.roles.a.first + ' hat ihn berührt – das bringt Glück', B.roles.a.first + ' touched him – that brings luck'),
@@ -174,7 +247,7 @@
     { nr: 13, id: 'date', g: 'S', col: 'gelb', ic: 'blume', cool: 1, w: 0.8, ruf: { gemuetlich: 0.3, lebendig: 0.3 },
       name: L('Erstes Date', 'First date'), doing: { '*': L('hat ein Date', 'on a date') },
       when: H => H.hour >= 14 && H.hour < 21 && !H.rain,
-      cast(H) { const c = []; for (const p of H.people) { if (p.age < 16 || p.age > 45 || !p.crush || !H.free(p) || p.single === false) continue; const o = H.byId(p.crush); if (!o || o.age < 16 || !H.free(o) || o.home === p.home) continue; if (!(o.crush === p.id || relOf(o, p) >= 25)) continue;
+      cast(H) { const c = []; for (const p of H.people) { if (p.age < 16 || p.age > 45 || !p.crush || !H.free(p) || p.single === false) continue; const o = H.byId(p.crush); if (!o || !window.ALTER || !ALTER.ok(p, o) || !H.free(o) || o.home === p.home) continue;   /* ALTER */ if (!(o.crush === p.id || relOf(o, p) >= 25)) continue;
           const at = [p.x || 0, (p.y || 0) - 3], F = placeF(H, ['eisdiele', 'cafe', 'park', 'brunnen'], at) || lakeF(H) || homeF(H, o); if (F) c.push({ at: F.at, p, o, F }); } const ch = H.choose(c); if (!ch) return null;
         return mk(H, ch.F, { A1: [1, -0.45], A2: [1, 0.55] }, { a: ch.p, b: ch.o }); },
       steps: [['prop', 'fl', 'bouquet', '@a', { hold: 1 }], ['go', 'a', 'A1', { nowait: 1 }], ['go', 'b', 'A2', { nowait: 1 }], ['waitgo'], ['face', 'a', 'b'], ['face', 'b', 'a'], ['talk', 'a', 'b', 3], ['bub', 'a', 'verknallt'], ['wait', 1.5],
@@ -187,7 +260,7 @@
       name: L('Heiratsantrag', 'Marriage proposal'), doing: { a: L('macht einen Heiratsantrag', 'proposing'), b: L('bekommt einen Heiratsantrag', 'being proposed to'), '*': L('klatscht beim Heiratsantrag', 'applauding a proposal') },
       when: H => H.hour >= 11 && H.hour < 20.5 && !H.rain,
       cast(H) { const done = (H.sl.fol.verlobt || []).flatMap(v => [v.a, v.b]), c = [];
-        for (const p of H.people) { if (p.age < 20 || p.age > 50 || !H.free(p) || done.includes(p.id)) continue; for (const k in p.rel) { if (p.rel[k] < 60) continue; const o = H.byId(+k); if (!o || o.age < 20 || o.age > 55 || !H.free(o) || done.includes(o.id) || relOf(o, p) < 55 || o.last === p.last && o.home === p.home && Math.abs(o.age - p.age) > 14) continue; const F = lakeF(H) || placeF(H, ['brunnen', 'park', 'square'], [p.x, p.y]) || homeF(H, p); if (F) c.push({ at: F.at, p, o, F }); } }
+        for (const p of H.people) { if (p.age < 20 || p.age > 50 || !H.free(p) || done.includes(p.id)) continue; for (const k in p.rel) { if (p.rel[k] < 60) continue; const o = H.byId(+k); if (!o || !window.ALTER || !ALTER.ok(p, o) || (p.fam && p.fam.pa && p.fam.pa !== o.id) || (o.fam && o.fam.pa && o.fam.pa !== p.id) || (window.FAM && FAM.related && p.fam && o.fam && FAM.related(p, o)) || o.age < 20 || o.age > 55 || !H.free(o) || done.includes(o.id) || relOf(o, p) < 55 || o.last === p.last && o.home === p.home && Math.abs(o.age - p.age) > 14) continue; const F = lakeF(H) || placeF(H, ['brunnen', 'park', 'square'], [p.x, p.y]) || homeF(H, p); if (F) c.push({ at: F.at, p, o, F }); } }
         const ch = H.choose(c); if (!ch) return null; return mk(H, ch.F, { A1: [1, -0.45], A2: [1, 0.55], c1: [1.6, -1.55], c2: [1.7, 1.65] }, { a: ch.p, b: ch.o }); },
       steps: [['go', 'a', 'A1', { nowait: 1 }], ['go', 'b', 'A2', { nowait: 1 }], ['waitgo'], ['face', 'a', 'b'], ['face', 'b', 'a'], ['talk', 'a', 'b', 3], ['prop', 'rg', 'ringbox', '@a', { hold: 1 }], ['bub', 'a', 'herz'], ['wait', 2.5],
         ['bub', 'b', 'verknallt'], ['fx', 'hearts', 'A2', { dz: 9.5, dur: 3.5 }], ['extras', 'x', 2, ['c1', 'c2'], { r: 10, face: 'a' }], ['bub', 'x0', 'lachen'], ['bub', 'x1', 'lachen'], ['fx', 'confetti', 'A1', { dz: 9.5, dur: 2 }], ['wait', 2.5],
@@ -295,9 +368,9 @@
       evOk: e => !!(e.b && G.BDEF[e.b.t] && G.BDEF[e.b.t].cap),
       when: H => H.hour >= 8 && H.hour < 17 && !H.rain,
       cast(H, seed) { let b = seed && seed.b, p = seed && seed.p; if (!b) { const c = []; for (const q of H.people) { if (!adult(q) || !H.free(q)) continue; const F = homeF(H, q); if (F) c.push({ at: F.at, p: q, b: F.b }); } const ch = H.choose(c); if (!ch) return null; b = ch.b; p = ch.p; }
-        if (!p || !H.free(p)) p = H.people.find(q => q.home === b.id && adult(q) && H.free(q)); if (!p) return null; const F = H.front(b); if (!F) return null;
-        const B = mk(H, F, { ld: [0.12, -1.0], bkt: [0.4, -0.55], wt: [0.85, 0.15], ex: [1.8, 0.4], st0: [2.6, 2.2] }, { a: p }); B.stat = { m: { look: 'maler', at: B.sp.st0 } }; return B; },
-      steps: [['go', 'm', 'ld'], ['prop', 'ld', 'ladder', 'ld', { h: 14 }], ['prop', 'bk', 'bucket', 'bkt', { v: 1 }], ['prop', 'br', 'brush', '@m', { hold: 1, v: 1 }], ['face', 'm', 'in'], ['z', 'm', 3, 2], ['fx', 'drops', 'ld', { dz: 12.5, dur: 11 }],
+        if (!p || !H.free(p)) p = H.people.find(q => q.home === b.id && adult(q) && H.free(q)); if (!p) return null; const F = wallF(H, b); if (!F || F.hid) return null; /* LEITER: sichtbare Wand dieses Hauses */
+        const B = mkWall(H, F, { bkt: [-0.2, 0.5], wt: [0.85, 1.1], ex: [1.8, 1.4], st0: [2.6, 3.2] }, { a: p }); B.stat = { m: { look: 'maler', at: B.sp.st0 } }; return B; },
+      steps: [['go', 'm', 'ld'], ['prop', 'ld', 'ladder', 'ld', { h: 14 }], ladH('ld'), ['prop', 'bk', 'bucket', 'bkt', { v: 1 }], ['prop', 'br', 'brush', '@m', { hold: 1, v: 1 }], ['face', 'm', 'in'], ladUp('m', 2), ['wait', 2], ladFx('drops', 10.5, 11), /* LEITER */
         ['go', 'a', 'wt'], ['face', 'a', 'm'], ['bub', 'a', 'idee'], ['wait', 7], ['bub', 'a', 'nett'], ['z', 'm', 0, 1.8], ['unprop', 'br'], ['unprop', 'ld'], ['unprop', 'bk'], ['face', 'm', 'out'], ['rel', 'a'], ['go', 'm', 'ex'], ['go', 'm', 'st0'], ['fade', 'm'], ['wait', 1.5]],
       line: B => L('Der Maler streicht bei ' + B.roles.a.first + ' die Fassade', 'The painter is doing ' + B.roles.a.first + '’s façade'),
       res: () => L('Frisch gestrichen', 'Freshly painted'),
@@ -353,7 +426,7 @@
     { nr: 80, id: 'mixtape', g: 'S', col: 'gelb', ic: 'kassette', cool: 1.5, w: 0.8, ruf: { lebendig: 0.4 },
       name: L('Mixtape-Übergabe', 'Mixtape delivery'), doing: { a: L('steckt heimlich eine Kassette in den Briefkasten', 'secretly posting a mixtape') },
       when: H => H.hour >= 9 && H.hour < 21,
-      cast(H) { const c = []; for (const p of H.people) { if (p.age < 13 || p.age > 21 || !p.crush || !H.free(p)) continue; const o = H.byId(p.crush); if (!o || o.home === p.home) continue; const F = homeF(H, o); if (F) c.push({ at: F.at, p, o, F }); } const ch = H.choose(c); if (!ch) return null;
+      cast(H) { const c = []; for (const p of H.people) { if (p.age < 13 || p.age > 21 || !p.crush || !H.free(p)) continue; const o = H.byId(p.crush); if (!o || !window.ALTER || !ALTER.ok(p, o) || o.home === p.home) continue;   /* ALTER */ const F = homeF(H, o); if (F) c.push({ at: F.at, p, o, F }); } const ch = H.choose(c); if (!ch) return null;
         return mk(H, ch.F, { mb: [0.35, -0.85], st: [0.15, -0.45], run: [3, -2.2] }, { a: ch.p, b: ch.o }, { loose: ['b'] }); },
       steps: [['prop', 'mb', 'mailbox', 'mb', { flag: 0 }], ['prop', 'tp', 'tape', '@a', { hold: 1 }], ['go', 'a', 'st'], ['face', 'a', 'mb'], ['bub', 'a', 'verknallt'], ['wait', 1.2], ['unprop', 'tp'], ['fx', 'arc', '@a', { to: 'mb', dz: 5.5, tz: 5, dur: 0.5, c: 'k' }], ['set', 'mb', 'flag', 1], ['wait', 0.6],
         ['go', 'a', 'run', { run: 1 }], ['bub', 'a', 'herz'], ['wait', 1], ['if', B => !!(B.roles.b && B.roles.b.st !== 'in' && B.roles.b.st !== 'away'), 1], ['bub', 'b', 'frage'], ['wait', 2], ['rel', 'a'], ['wait', 2]],

@@ -1,12 +1,16 @@
-// viertel.js – Viertel mit Namen und festem, gebautem Holzschild (wie das Trailer-Park-Schild)
+// viertel.js – Viertel mit Namen und kleinem Straßenschild (Pfosten mit ein oder zwei Namens-Tafeln, Grafik: js/viertel-art.js)   // VIERTEL
 // Ein Viertel entsteht erst ab Stadtstufe Markt und ab 6 gleichartigen, zusammenhängenden Gebäuden (Wohnen, Läden, Freizeit, Industrie, Höfe, Öffentliches).
 // Jedes Gebäude gehört höchstens zu einem Viertel; liegen zwei Viertel-Mitten näher als 10 Felder, werden sie zusammengelegt.
-// Das Schild steht fest auf einem freien Wiesenfeld am Rand des Viertels neben der Straße (nie auf Straße, Gebäude, Tür oder Besonderheit)
-// und wird in der Nahansicht als Pixel-Holzschild in die Welt gezeichnet (render.js ruft VIERTEL.draw). Keine schwebenden Text-Schilder mehr.
+// Das Schild ist ein echtes Welt-Objekt im Figuren-Maßstab (genau 1 Feld, die Tafel zeigt zum Betrachter und ragt nirgends über ihr Feld; render.js buildInst → VIERTEL.insts): Tiefe, Licht, Nacht und Nah-Detail wie jedes Gebäude.
+// Es wächst mit dem Viertel in 4 Stufen (6 / 10 / 16 / 24 Gebäude) und steht von selbst auf einer freien Wiese am Viertel-Rand, am liebsten an einer Straßenecke –
+// nie auf Straße, Gebäude, Baum, Türfeld oder Besonderheit; die Tafeln ragen in kein Haus und werden möglichst von nichts verdeckt.
+// Bedienung: Schild gedrückt halten → Menü (Verschieben / Umbenennen); halten und ziehen → verschieben. Erlaubt sind die hellen Felder im Bereich des Viertels
+// (höchstens 4 Felder von einem Viertel-Gebäude). Ein einfacher Tipp zeigt nur einen kurzen Hinweis – kein Fenster. Tipps auf Leiste/Knöpfe/Fenster gehen nie an die Welt.
 // Nur ganz weit heraus (halbe Übersichts-Grenze) zeigen die größten Viertel (max. 5, ab 10 Gebäuden) ein dezentes, überlappungsfreies Namensschild (render.js ruft VIERTEL.ovl).
 // Name bleibt stabil: Zuordnung über die gemerkten Mitglieds-Gebäude (größte Überschneidung), nicht über das „erste“ Gebäude.
-// Speicher: S.flags.viertel = { [Schlüssel]: { n: Name, c: Art, own: 1 wenn vom Spieler benannt, m: [Gebäude-IDs], s: [x, y] Schildfeld } }
-// API: window.VIERTEL = { list(), of(buildingId), rename(id, name), refresh(), draw(...), ovl(...), POOL }
+// Speicher: S.flags.viertel = { [Schlüssel]: { n: Name, c: Art, own: 1 wenn vom Spieler benannt, m: [Gebäude-IDs], s: [x, y] Schildfeld, r: Drehung 0–3, fix: 1 wenn vom Spieler gesetzt, st: Stufe, v: 2 } }
+// Alte Spielstände (v fehlt, großes Holzbogen-Schild): beim ersten Laden zieht das Schild einmal von selbst an einen guten Platz.
+// API: window.VIERTEL = { list(), of(buildingId), rename(id, name), refresh(), insts(), place(id, x, y), rotate(id), moveStart(id), moveEnd(), hold/drag/drop/tap (Haken render.js), draw(...), ovl(...), POOL }
 (() => {
   const POOL = {
     wohnen: ['Maple Row', 'Elm Court', 'Willow Heights', 'Rosewood Lane', 'Cedar Park', 'Birch Hollow', 'Lilac Gardens', 'Ivy Terrace', 'Primrose Close', 'Hazel Grove', 'Juniper Way', 'Orchard View'],
@@ -20,7 +24,7 @@
   const MIN = 6, STAGE_MIN = 1, MERGE_D = 10;   // ab 6 Gebäuden, ab Stadtstufe Markt, Mitten mind. 10 Felder auseinander
   const ART = { de: { wohnen: 'Wohnviertel', laeden: 'Einkaufsviertel', freizeit: 'Vergnügungsviertel', industrie: 'Gewerbeviertel', hoefe: 'Bauernland', oeffentlich: 'Stadtzentrum' }, en: { wohnen: 'Residential', laeden: 'Shopping', freizeit: 'Entertainment', industrie: 'Industry', hoefe: 'Farmland', oeffentlich: 'Civic' } };
   const L = () => (window.LANG === 'en' ? 'en' : 'de');
-  let catOf = null, cache = [], byB = {}, key = '';
+  let catOf = null, cache = [], byB = {}, key = '', NO = null; const gewachsen = [];
   function cats() { if (catOf) return catOf; catOf = {}; for (const c of (window.G && G.CATS) || []) for (const t of c.items) if (CATMAP[c.id]) catOf[t] = CATMAP[c.id]; delete catOf.wohnwagen; delete catOf.feld; return catOf; }   // Wohnwagen haben schon ihren Trailerpark
   const S = () => window.G && G.S;
   function store() { const s = S(); s.flags.viertel = s.flags.viertel || {}; return s.flags.viertel; }
@@ -28,36 +32,63 @@
   function centerOf(g) { let mx = 0, my = 0; for (const b of g) { const d = SIM.DB(b); mx += b.x + d.w / 2; my += b.y + d.h / 2; } return [mx / g.length, my / g.length]; }
   function gapTile(b, x, y) { const d = SIM.DB(b); return Math.max(Math.max(0, b.x - x, x - (b.x + d.w - 1)), Math.max(0, b.y - y, y - (b.y + d.h - 1))); }
 
-  // ---------- Schildfeld: frei, Wiese, neben der Straße, am Rand des Viertels ----------
+  // ---------- Schildfeld: frei, Wiese, am Rand des Viertels neben Straße/Kreuzung; die Tafeln ragen in kein Haus und keinen Baum ----------   // VIERTEL
+  const STUFE = n => n >= 24 ? 4 : n >= 16 ? 3 : n >= 10 ? 2 : 1;   // Schild wächst mit dem Viertel (6 / 10 / 16 / 24 Gebäude)
+  const ZONE = 4;                                                   // so weit (Felder) darf das Schild von einem Viertel-Gebäude entfernt stehen
   function blockedSet(s) {
     const no = new Set(); for (const b of s.b) { try { const d = SIM.doorOf(b); no.add(d[0] + ',' + d[1]); } catch (e) { /* egal */ } }
     if (window.GEBIET && GEBIET.AREAS) for (const a of GEBIET.AREAS) if (a.sign) no.add(a.sign[0] + ',' + a.sign[1]);
+    no.hoch = new Set(); for (const o of SIM.objs || []) no.hoch.add(o.x + ',' + o.y);   // Bäume, Büsche, Felsen
     return no;
   }
   function tileFree(x, y, no) {
     const MW = SIM.MW, MH = SIM.MH; if (x < 1 || y < 1 || x >= MW - 1 || y >= MH - 1) return false;
     if (SIM.terrain[y * MW + x] !== 0 || SIM.occ[y * MW + x] !== 0) return false; if (!SIM.unlocked(x, y)) return false;
-    if (no.has(x + ',' + y)) return false; if (window.BESONDER && BESONDER.blocks && BESONDER.blocks(x, y)) return false; return true;
+    if (no.has(x + ',' + y) || no.hoch.has(x + ',' + y)) return false; if (window.BESONDER && BESONDER.blocks && BESONDER.blocks(x, y)) return false;
+    if (window.ORTSSCHILD && ORTSSCHILD.belegt && ORTSSCHILD.belegt(x, y, 1, 1)) return false;
+    try { if (SIM.canPlace && !SIM.canPlace('lamp', x, y)) return false; } catch (e) { /* egal */ } return true;
   }
   const nearRoad = (x, y) => SIM.isRoad(x + 1, y) || SIM.isRoad(x - 1, y) || SIM.isRoad(x, y + 1) || SIM.isRoad(x, y - 1);
   const bldAt = (x, y) => x >= 0 && y >= 0 && x < SIM.MW && y < SIM.MH && SIM.occ[y * SIM.MW + x] > 0;
-  function signOk(v, xy, no, taken) {
-    if (!xy) return false; const [x, y] = xy; if (!tileFree(x, y, no) || !nearRoad(x, y)) return false;
-    if (taken.some(t => Math.abs(t[0] - x) + Math.abs(t[1] - y) < 4)) return false;
-    return v.g.some(b => gapTile(b, x, y) <= 2);
+  const hochAt = (x, y, no) => { if (no.hoch.has(x + ',' + y)) return true; if (!bldAt(x, y)) return false; const b = SIM.bOf && SIM.bOf(SIM.occ[y * SIM.MW + x]), d = b && SIM.DB(b); return !(d && (d.flat || d.land || d.paint)); };
+  // passen die Tafeln (Arme) bei dieser Drehung? Sie dürfen über Wiese und Straße ragen, aber in kein Haus und keinen Baum
+  function armFrei(name, x, y, r, no) {
+    const A = window.VIERTELART ? VIERTELART.arme(name, r) : [];
+    for (const [dx, dy, len] of A) { const n = len > 8.5 ? Math.ceil((len - 8) / 16) : 0; for (let k = 1; k <= n; k++) if (hochAt(x + dx * k, y + dy * k, no)) return false; }
+    return true;
   }
-  function pickSign(v, no, taken) {
+  const armWeg = (name, x, y, r) => { let n = 0; for (const [dx, dy, len] of window.VIERTELART ? VIERTELART.arme(name, r) : []) { const m = len > 8.5 ? Math.ceil((len - 8) / 16) : 0; for (let k = 1; k <= m; k++) if (SIM.isRoad(x + dx * k, y + dy * k)) n++; } return n; };   // Tafeln über der Fahrbahn
+  const drehFuer = (name, x, y, no, wunsch) => { for (let k = 0; k < 4; k++) { const r = ((wunsch | 0) + k) & 3; if (armFrei(name, x, y, r, no)) return r; } return -1; };
+  // wie viel vom Schild verdeckt ein Haus/Baum, das im Bild davor steht? (Pfostenfeld + Felder unter den Tafeln, jeweils die drei Felder davor)
+  function verdeckt(name, x, y, r, no) {
+    const T = [[x, y]]; for (const [dx, dy, len] of window.VIERTELART ? VIERTELART.arme(name, r) : []) { const n = len > 8.5 ? Math.ceil((len - 8) / 16) : 0; for (let k = 1; k <= n; k++) T.push([x + dx * k, y + dy * k]); }
+    const own = new Set(T.map(t => t[0] + ',' + t[1])); let n = 0; for (const [a, b] of T) for (const [i, j] of [[1, 0], [0, 1], [1, 1]]) if (!own.has((a + i) + ',' + (b + j)) && hochAt(a + i, b + j, no)) n++; return n;
+  }
+  const DREHLUST = [1.5, 0.6, 0, 0.6];   // am schönsten liest sich Drehung 0 (beide Tafeln fallen zum Betrachter hin ab)
+  const besteDreh = (name, x, y, no) => { let br = -1, bs = -1e9; for (let r = 0; r < 4; r++) { if (!armFrei(name, x, y, r, no)) continue; const sc = DREHLUST[r] - armWeg(name, x, y, r) - verdeckt(name, x, y, r, no) * 5; if (sc > bs) { bs = sc; br = r; } } return [br, bs]; };
+  const inZone = (v, x, y) => v.g.some(b => gapTile(b, x, y) <= ZONE);
+  function signOk(v, e, no, taken) {
+    const xy = e.s; if (!xy) return false; const [x, y] = xy; if (!tileFree(x, y, no) || !inZone(v, x, y)) return false;
+    if (!e.fix && !nearRoad(x, y)) return false;
+    if (taken.some(t => Math.abs(t[0] - x) + Math.abs(t[1] - y) < 3)) return false;
+    const r = drehFuer(e.n, x, y, no, e.r); if (r < 0) return false; e.r = r; return true;
+  }
+  function pickSign(v, name, no, taken) {
     let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (const b of v.g) { const d = SIM.DB(b); x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + d.w - 1); y1 = Math.max(y1, b.y + d.h - 1); }
-    let best = null, bs = -1e9;
-    for (let y = y0 - 2; y <= y1 + 2; y++) for (let x = x0 - 2; x <= x1 + 2; x++) {
-      if (!tileFree(x, y, no) || !nearRoad(x, y)) continue; let g = 9; for (const b of v.g) { g = Math.min(g, gapTile(b, x, y)); if (!g) break; } if (g > 2) continue;
-      if (taken.some(t => Math.abs(t[0] - x) + Math.abs(t[1] - y) < 4)) continue;
-      // am Rand (weit weg von der Mitte), nah an einem Viertel-Gebäude; seitlich (gleiche Bildzeile) und davor keine Gebäude, damit das Schild nichts verdeckt
-      let sc = Math.hypot(x + 0.5 - v.center[0], y + 0.5 - v.center[1]) * 0.6 - g * 1.5;
-      for (const [i, j] of [[1, -1], [-1, 1], [1, 0], [0, 1], [1, 1]]) if (bldAt(x + i, y + j)) sc -= 3;
-      for (const [i, j] of [[2, -2], [-2, 2], [-1, 0], [0, -1], [-1, -1]]) if (bldAt(x + i, y + j)) sc -= 1;   // dahinter: Schild verdeckt sonst die Fassade
-      if (sc > bs) { bs = sc; best = [x, y]; }
-    }
+    let best = null, bs = -1e9; const R = (x, y) => SIM.isRoad(x, y) ? 1 : 0;
+    for (const strasse of [1, 0]) { if (best) break;   // erst am Straßenrand suchen, nur zur Not irgendwo am Viertel
+      for (let y = y0 - 2; y <= y1 + 2; y++) for (let x = x0 - 2; x <= x1 + 2; x++) {
+        if (!tileFree(x, y, no) || (strasse && !nearRoad(x, y))) continue; let g = 9; for (const b of v.g) { g = Math.min(g, gapTile(b, x, y)); if (!g) break; } if (g > 2) continue;
+        if (taken.some(t => Math.abs(t[0] - x) + Math.abs(t[1] - y) < 3)) continue; const bd = besteDreh(name, x, y, no); if (bd[0] < 0) continue;
+        // am Viertel-Rand, nah an einem Viertel-Gebäude; am liebsten an einer Straßenecke/Kreuzung; nicht direkt vor Türen oder vor einer Fassade
+        let sc = Math.min(6, Math.hypot(x + 0.5 - v.center[0], y + 0.5 - v.center[1])) * 0.35 - g * 1.4 + bd[1];
+        const rx = R(x + 1, y) + R(x - 1, y), ry = R(x, y + 1) + R(x, y - 1), rd = R(x + 1, y + 1) + R(x - 1, y - 1) + R(x + 1, y - 1) + R(x - 1, y + 1);
+        if (rx && ry) sc += 3; else if ((rx || ry) && rd >= 3) sc += 1.5;                      // Ecke bzw. Einmündung
+        for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (no.has((x + i) + ',' + (y + j))) sc -= 2.5;   // Türfeld nebenan
+        for (const [i, j] of [[-1, 0], [0, -1], [-1, -1]]) if (bldAt(x + i, y + j)) sc -= 0.8;        // steht im Bild vor einer Fassade
+        for (const [i, j] of [[2, 1], [1, 2], [2, 2], [2, 0], [0, 2]]) if (hochAt(x + i, y + j, no)) sc -= 2;      // (direkt davor zählt schon besteDreh → verdeckt)
+        if (sc > bs) { bs = sc; best = [x, y]; }
+      } }
     return best;
   }
 
@@ -87,16 +118,20 @@
       taken.add(bk); v.key = bk; st[bk].m = [...ids]; if (!st[bk].own) st[bk].c = v.c;
     }
     for (const k in st) if (!taken.has(k) && !st[k].own) delete st[k];   // aufgelöste/zu kleine Viertel still vergessen (selbst benannte bleiben gemerkt)
-    // Schilder: gemerktes Feld behalten, solange es gültig ist; sonst neues Feld am Rand suchen
+    // Schilder: gemerktes Feld behalten, solange es gültig ist; sonst neues Feld am Rand suchen. Alte Spielstände (großes Holzbogen-Schild): einmal an einen guten Platz umziehen
     const no = blockedSet(s), spots = [], out = [];
     for (const v of groups) {
-      const e = st[v.key]; let sp = e.s && signOk(v, e.s, no, spots) ? e.s : pickSign(v, no, spots); if (sp) { spots.push(sp); e.s = sp; } else delete e.s;
-      const o = { id: +v.key, name: e.n, cat: v.c, art: ART[L()][v.c], buildings: v.g.map(b => b.id), center: v.center, sign: sp || null, own: !!e.own };
+      const e = st[v.key]; if (e.v !== 2) { delete e.s; delete e.r; delete e.fix; e.v = 2; }
+      let sp = null; if (e.s && signOk(v, e, no, spots)) sp = e.s; else { delete e.fix; sp = pickSign(v, e.n, no, spots); if (sp) { e.s = sp; e.r = Math.max(0, besteDreh(e.n, sp[0], sp[1], no)[0]); } else { delete e.s; delete e.r; } }
+      if (sp) spots.push(sp);
+      const stufe = STUFE(v.g.length); if (e.st && stufe > e.st && sp) gewachsen.push([e.n, stufe]); e.st = stufe;
+      const o = { id: +v.key, name: e.n, cat: v.c, art: ART[L()][v.c], buildings: v.g.map(b => b.id), center: v.center, sign: sp || null, rot: e.r | 0, stufe, fix: !!e.fix, own: !!e.own, g: v.g };
       out.push(o); for (const b of v.g) byB[b.id] = o;
     }
+    NO = no;
     cache = out;
   }
-  function check() { const s = S(); if (!s || !window.SIM) return; const k = s.b.length + ':' + SIM.occVer + ':' + (s.stage || 0) + ':' + s.b.reduce((n, b) => n + (b.closed ? 1 : 0), 0); if (k !== key) { key = k; rebuild(); } }
+  function check() { const s = S(); if (!s || !window.SIM) return; const k = s.b.length + ':' + SIM.occVer + ':' + (s.stage || 0) + ':' + s.b.reduce((n, b) => n + (b.closed ? 1 : 0), 0) + ':' + (SIM.objs ? SIM.objs.length : 0); if (k !== key) { key = k; rebuild(); } }
 
   // ---------- Pixelschrift: eigene Retro-Bitmap-Schrift (Groß/klein, Unterlängen), wie handgemalt ----------
   const UP = {
@@ -169,87 +204,157 @@
     }
     R(x0 + 1, y0 + 1, 1, 1, '#5a3418'); R(x0 + w - 2, y0 + h - 2, 1, 1, '#3a2010'); R(x0 + w - 3, y0 + h - 2, 1, 1, '#5a3418');   // abgewetzte Ecken
   }
-  const SPR = {};
-  function sprite(v) {
-    const k = v.name + '|' + v.cat; if (SPR[k]) return SPR[k];
-    const ls = lines(v.name), w0 = Math.max(...ls.map(tw)), W = Math.max(40, w0 + 14) | 0, d = hasDesc(ls[ls.length - 1]) ? 2 : 0, bh = ls.length * 10 + 4 + d, ah = 5, post = 8;
-    const top = ah + 7, by = top + 3, H = by + bh + post + 2, cv = document.createElement('canvas'); cv.width = W + 2; cv.height = H; const x = cv.getContext('2d'), R = (a, b, c, e, col) => { x.fillStyle = col; x.fillRect(a, b, c, e); };
-    const O = '#2a170a', seed = (v.id * 7) % 97, px0 = 2, px1 = W - 3;   // Pfosten (3 breit) links/rechts
-    // Rundholz-Pfosten mit Rinde, Kappe
-    for (const p of [px0, px1]) { R(p - 1, top - 3, 5, H - top + 1, O); R(p, top - 2, 3, H - top - 1, '#7a4a22'); R(p, top - 2, 1, H - top - 1, '#a06a34'); R(p + 2, top - 2, 1, H - top - 1, '#5a3416');
-      for (let y = top; y < H - 2; y += 3) if (hsh(p, y) < 0.5) R(p + 1, y, 1, 1, '#5a3416'); R(p - 1, top - 4, 5, 1, O); R(p, top - 4, 3, 1, '#8a5a2a'); }
-    // Bogenbalken über der Tafel (3 dick, mit Licht oben)
-    for (let i = px0; i <= px1 + 2; i++) { const u = (i - (px0 + px1 + 2) / 2) / ((px1 - px0 + 2) / 2), y = Math.round(top - 1 - ah * (1 - u * u)); R(i, y - 2, 1, 5, O); R(i, y - 1, 1, 3, '#7a4a22'); R(i, y - 1, 1, 1, '#b07a40'); if (hsh(i, 5) < 0.2) R(i, y, 1, 1, '#5a3416'); }
-    plank(x, 1, by - 1, W, bh + 2, seed, ls.length);
-    ls.forEach((s, i) => text(x, Math.round((W + 2 - tw(s)) / 2), by + 2 + i * 10, s, '#f4e2b0', '#2a1406', '#fff8e0'));
-    // Wappen auf dem Bogen
-    const ic = ICON[v.cat]; if (ic) { const ix = Math.round((W + 2) / 2 - 3.5), iy = 0; R(ix - 1, iy, 9, 8, O); R(ix, iy + 1, 7, 6, '#5a3416'); ic[0].forEach((row, r) => { for (let i = 0; i < 7; i++) if (row[i] === '#') R(ix + i, iy + 1 + r, 1, 1, ic[1]); }); for (const e of ic[2]) R(ix + e[0], iy + 1 + e[1], e[2], e[3], e[4]); }
-    // Fuß: Feldsteine, Grasbüschel, Blümchen
-    for (const p of [px0, px1]) { R(p - 2, H - 3, 7, 3, '#4e4e56'); R(p - 1, H - 3, 5, 1, '#8a8a92'); R(p - 2, H - 2, 1, 1, '#6a6a72'); R(p + 3, H - 2, 1, 1, '#6a6a72');
-      for (const [gx, gy] of [[-3, -1], [5, -1], [-2, -2], [4, -2]]) R(p + gx, H - 3 + gy, 1, 2, '#3e7a32'); }
-    const fl = [['#e86a8a', px0 + 6], ['#f0d040', px0 + 8], ['#9a7ae0', px1 - 6], ['#f4f0e0', px1 - 8]]; for (const [c, fx] of fl) { R(fx, H - 3, 1, 2, '#3e7a32'); R(fx, H - 4, 1, 1, c); }
-    return SPR[k] = { cv, W: W + 2, H, lx: px1 + 3, ly: by + 1 };
-  }
   // dezentes Weit-Schild: kleine Holztafel mit derselben Bitmap-Schrift (als Bild, keine Browser-Schrift)
   const OVS = {};
   function ovSprite(name) {
     if (OVS[name]) return OVS[name]; const ls = lines(name, 90), s = ls[0] + (ls[1] ? ' ' + ls[1] : ''), w = tw(s) + 10, h = 10 + (hasDesc(s) ? 3 : 1);
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'); plank(x, 0, 0, w, h, name.length, 1); text(x, 5, 2, s, '#f4e2b0', '#2a1406', '#fff8e0'); return OVS[name] = cv;
   }
-  // ---------- Zeichnen in der Nahansicht (aus render.js, Puffer-Pixel) ----------
-  let lastDraw = 0; const hits = {};
+  // ---------- Schild als echtes Welt-Objekt (render.js buildInst → VIERTEL.insts): Tiefe, Licht, Nacht, Nah-Detail wie jedes Gebäude ----------   // VIERTEL
+  function insts() {
+    const out = []; if (!window.VIERTELART) return out;
+    for (const v of cache) { if (!v.sign) continue; try { out.push({ spr: VIERTELART.modell(v.stufe, v.name, v.cat, v.rot), x: v.sign[0], y: v.sign[1], ref: { viertel: v.id, x: v.sign[0], y: v.sign[1] } }); } catch (e) { console.warn(e); } }
+    return out;
+  }
+  let sig = null, sigT = [];
+  function melde() {   // Schild neu/umgezogen/gedreht/umbenannt/gewachsen → nur diese Stellen neu backen
+    const L = cache.filter(v => v.sign), n = L.map(v => [v.id, v.sign[0], v.sign[1], v.rot, v.stufe, v.name, v.cat].join(',')).join('|'); if (n === sig) return;
+    if (!window.VIEW || !VIEW.viertel || !window.VIERTELART) return; const alt = sigT; sigT = L.map(v => [v.sign[0], v.sign[1]]); sig = n;
+    try { VIEW.viertel(alt.concat(sigT)); } catch (e) { console.warn(e); }
+  }
+  const en = () => L() === 'en', TX = (d, e) => en() ? e : d, toast = s => { try { window.ui && ui.toast && ui.toast(s); } catch (e) { /* egal */ } };
+  const sfx = k => { try { SIM.sfx && SIM.sfx(k); } catch (e) { /* egal */ } };
+  const uiAt = (cx, cy) => { const el = document.elementFromPoint(cx, cy); return !!el && el.id !== 'game'; };   // liegt dort Leiste/Knopf/Fenster? Dann gehört der Tipp nie der Welt
+  // Schild unter dem Finger (Fläche: Pfosten + Tafeln, mindestens fingerbreit)
+  function signAt(cx, cy) {
+    const G = window.G; if (!G || !G.clientOf || uiAt(cx, cy)) return null; let best = null, bd = 1e9;
+    for (const v of cache) { if (!v.sign) continue; const a = G.clientOf(v.sign[0] * 16 + 8, v.sign[1] * 16 + 8, 0), b = G.clientOf(v.sign[0] * 16 + 8, v.sign[1] * 16 + 8, 27), k = (a[1] - b[1]) / 27; if (k < 0.9) continue;   // in der Übersicht zu klein zum Greifen
+      const hw = Math.max(22, 13 * k), dx = Math.abs(cx - a[0]); if (dx > hw || cy > a[1] + Math.max(6, 3 * k) || cy < Math.min(b[1], a[1] - 44) - 4) continue; if (dx < bd) { bd = dx; best = v; } }
+    return best;
+  }
+  // ---------- Verschieben: erlaubte Felder im Bereich des Viertels ----------
+  function valid(v, x, y, r) {
+    if (!NO || !v) return -1; if (!tileFree(x, y, NO) || !inZone(v, x, y)) return -1;
+    for (const o of cache) if (o !== v && o.sign && Math.abs(o.sign[0] - x) + Math.abs(o.sign[1] - y) < 3) return -1;
+    return drehFuer(v.name, x, y, NO, r == null ? v.rot : r);
+  }
+  function felder(v) { const S0 = new Set(); let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; for (const b of v.g) { const d = SIM.DB(b); x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + d.w - 1); y1 = Math.max(y1, b.y + d.h - 1); }
+    for (let y = y0 - ZONE; y <= y1 + ZONE; y++) for (let x = x0 - ZONE; x <= x1 + ZONE; x++) if (valid(v, x, y) >= 0) S0.add(x + ',' + y); return S0; }
+  const byId = id => { check(); return cache.find(v => v.id === +id) || null; };
+  function place(id, x, y, r) {
+    const v = byId(id), st = store(); if (!v || !st[v.id]) return false; const rr = valid(v, x, y, r); if (rr < 0) return false;
+    const e = st[v.id]; e.s = [x, y]; e.r = rr; e.fix = 1; key = ''; check(); melde(); sfx('build'); try { SIM.saveSoon && SIM.saveSoon(); } catch (er) { /* egal */ } return true;
+  }
+  function rotate(id) {
+    const v = byId(id), st = store(); if (!v || !v.sign || !st[v.id]) return false; let r = -1; for (let k = 1; k < 4 && r < 0; k++) if (armFrei(v.name, v.sign[0], v.sign[1], (v.rot + k) & 3, NO)) r = (v.rot + k) & 3;   // nächste Drehung, die passt
+    if (r < 0) { toast(TX('Hier ist kein Platz zum Drehen – die Tafel würde in ein Haus ragen.', 'No room to turn here – the sign would poke into a house.')); return false; }
+    st[v.id].r = r; st[v.id].fix = 1; key = ''; check(); melde(); sfx('snap'); try { SIM.saveSoon && SIM.saveSoon(); } catch (er) { /* egal */ } return true;
+  }
+  let MV = null, HELD = null, bar = null;
+  function moveStart(id) {
+    const v = byId(id); if (!v || !v.sign) return false; closeMenu(); css(); MV = { id: v.id, mode: 'tap', gx: v.sign[0], gy: v.sign[1], ok: felder(v) };
+    if (!bar) { bar = document.createElement('div'); bar.id = 'vt-bar'; bar.innerHTML = '<div class="vb-t"></div><button type="button" class="pri vb-ok"></button>'; document.body.appendChild(bar);
+      bar.addEventListener('pointerdown', e => e.stopPropagation()); bar.querySelector('.vb-ok').onclick = e => { e.stopPropagation(); moveEnd(); }; }
+    bar.querySelector('.vb-t').innerHTML = '<b>' + esc(v.name) + '</b>' + esc(TX('Tippe auf ein helles Feld – oder halte das Schild und zieh es.', 'Tap a bright tile – or hold the sign and drag it.'));
+    bar.querySelector('.vb-ok').textContent = TX('Fertig', 'Done'); bar.hidden = false; document.body.classList.add('vtmove'); return true;
+  }
+  function moveEnd() { MV = null; HELD = null; if (bar) bar.hidden = true; document.body.classList.remove('vtmove'); }
+  // Haken aus render.js: Halten (420 ms ohne Bewegung) auf einem Schild
+  function hold(cx, cy) {
+    const G = window.G; if (!G || G.ghost || G.tool || document.getElementById('kdlg') || document.getElementById('vt-card') || (window.STORY && STORY.showing)) return false; check();
+    const v = signAt(cx, cy); if (!v || (MV && MV.id !== v.id)) return false; closeMenu();
+    HELD = { cx, cy, back: !!MV }; MV = { id: v.id, mode: 'drag', gx: v.sign[0], gy: v.sign[1], r: v.rot, moved: false, ok: (MV && MV.ok) || felder(v) };
+    try { navigator.vibrate && navigator.vibrate(15); } catch (e) { /* egal */ } return true;
+  }
+  function drag(cx, cy, tile) {
+    if (!MV || MV.mode !== 'drag' || !HELD) return; if (!MV.moved && Math.hypot(cx - HELD.cx, cy - HELD.cy) < 10) return; MV.moved = true;
+    if (tile && (tile[0] !== MV.gx || tile[1] !== MV.gy)) { MV.gx = tile[0]; MV.gy = tile[1]; sfx('snap'); }
+  }
+  function drop(cx, cy, cancel) {
+    const m = MV, h = HELD; HELD = null; if (!m || m.mode !== 'drag') return; const v = byId(m.id); MV = null;
+    if (!v) return moveEnd();
+    if (!m.moved) { if (h && h.back) moveStart(v.id); else if (!cancel) openMenu(v, h ? h.cx : cx, h ? h.cy : cy); return; }   // gehalten ohne Ziehen → Schild-Menü
+    if (!cancel && !(m.gx === v.sign[0] && m.gy === v.sign[1])) { if (!place(v.id, m.gx, m.gy)) toast(TX('Dort passt das Schild nicht – es bleibt, wo es war.', 'The sign does not fit there – it stays where it was.')); }
+    if (h && h.back) moveStart(v.id); else moveEnd();
+  }
+  // Haken aus render.js: einfacher Tipp. Im Verschiebe-Modus setzt er das Schild; sonst erklärt ein Tipp aufs Schild nur kurz das Halten (kein Fenster)
+  let hintT = 0;
+  function tap(cx, cy, tile) {
+    if (uiAt(cx, cy)) return true;   // Tipp liegt auf Leiste/Knopf/Fenster: nie an die Welt durchreichen
+    if (MV && MV.mode === 'tap') { const v = byId(MV.id); if (!v) { moveEnd(); return true; }
+      if (tile && tile[0] === v.sign[0] && tile[1] === v.sign[1]) return true;
+      if (tile && place(v.id, tile[0], tile[1])) { const c = byId(v.id); if (c && MV) { MV.gx = c.sign[0]; MV.gy = c.sign[1]; MV.ok = felder(c); } }
+      else toast(TX('Das Schild kann nur auf die hellen Felder im Viertel.', 'The sign can only go on the bright tiles in its district.')); return true; }
+    const v = signAt(cx, cy); if (!v) return false;
+    const now = performance.now(); if (now - hintT > 2500) { hintT = now; toast(TX('„' + v.name + '“ – Schild gedrückt halten: verschieben oder umbenennen.', '“' + v.name + '” – hold the sign to move or rename it.')); } return true;
+  }
+  // ---------- Zeichnen (aus render.js, Puffer-Pixel): nur die Hilfen beim Verschieben – das Schild selbst ist ein Welt-Objekt ----------
+  const LIT = {};
+  function litOf(v, r, dark) { const k = v.stufe + '|' + v.name + '|' + v.cat + '|' + r + '|' + (dark > 0.5 ? 1 : 0); if (!LIT[k]) { const S0 = VIERTELART.modell(v.stufe, v.name, v.cat, r); LIT[k] = { cv: ART2.lit(S0, dark > 0.5 ? 1 : 0), ax: S0.ax, ay: S0.ay }; } return LIT[k]; }
+  function raute(ctx, sx, sy, col, a) { sx = Math.round(sx); sy = Math.round(sy); ctx.fillStyle = col; for (let dy = -7; dy <= 7; dy++) { const hw = 15 - 2 * Math.abs(dy); ctx.globalAlpha = a; ctx.fillRect(sx - hw, sy + dy, hw * 2, 1); ctx.globalAlpha = Math.min(1, a + 0.4); ctx.fillRect(sx - hw, sy + dy, 2, 1); ctx.fillRect(sx + hw - 2, sy + dy, 2, 1); } ctx.globalAlpha = 1; }   // gefüllte Raute mit hellem Rand
   function draw(ctx, toScreen, cx, cy, VW, VH, dark, tk) {
-    check(); lastDraw = performance.now();
-    for (const v of cache) {
-      if (!v.sign) continue; const sp = sprite(v), [sx, sy] = toScreen(v.sign[0] * 16 + 8, v.sign[1] * 16 + 8, 0), X = Math.round(sx - cx - sp.W / 2), Y = Math.round(sy - cy - sp.H + 3);
-      v._bx = X; v._by = Y; if (X > VW + 4 || Y > VH + 4 || X + sp.W < -4 || Y + sp.H < -4) { v._vis = 0; continue; } v._vis = 1;
-      ctx.globalAlpha = 0.28; ctx.fillStyle = '#10160c'; ctx.fillRect(X + 2, Y + sp.H - 2, sp.W - 4, 2); ctx.fillRect(X + 4, Y + sp.H, sp.W - 8, 1); ctx.globalAlpha = 1;   // Schatten
-      ctx.drawImage(sp.cv, X, Y);
-      if (dark > 0.25) {   // Laterne am rechten Pfosten
-        const lx = X + sp.lx, ly = Y + sp.ly, f = 0.75 + 0.25 * Math.sin(tk * 3 + v.id); ctx.fillStyle = '#2a170a'; ctx.fillRect(lx, ly - 1, 3, 4); ctx.fillStyle = '#ffd86a'; ctx.fillRect(lx + 1, ly, 1, 2);
-        ctx.globalAlpha = Math.min(1, dark) * 0.35 * f; ctx.fillStyle = '#ffd27a'; ctx.fillRect(lx - 2, ly - 2, 7, 7); ctx.globalAlpha = Math.min(1, dark) * 0.2 * f; ctx.fillRect(lx - 4, ly - 3, 11, 9); ctx.globalAlpha = 1;
-      }
-    }
+    if (!MV || !window.VIERTELART) return; const v = cache.find(o => o.id === MV.id); if (!v || !v.sign) return;
+    const puls = 0.4 + 0.12 * Math.sin(performance.now() / 260), at = (x, y) => { const p = toScreen(x * 16 + 8, y * 16 + 8, 0); return [p[0] - cx, p[1] - cy]; };
+    for (const q of MV.ok) { const c = q.split(','), p = at(+c[0], +c[1]); if (p[0] < -20 || p[1] < -12 || p[0] > VW + 20 || p[1] > VH + 12) continue; raute(ctx, p[0], p[1], '#fff0b0', puls * 0.7); }
+    if (MV.mode === 'drag' && MV.moved) {
+      const r = valid(v, MV.gx, MV.gy, MV.r), gut = r >= 0 || (MV.gx === v.sign[0] && MV.gy === v.sign[1]), p = at(MV.gx, MV.gy); raute(ctx, p[0], p[1], gut ? '#8dff9a' : '#ff5a48', 0.6);
+      try { const S0 = litOf(v, r >= 0 ? r : v.rot, dark), c = toScreen(MV.gx * 16, MV.gy * 16, 0); ctx.globalAlpha = gut ? 0.92 : 0.55; ctx.drawImage(S0.cv, Math.round(c[0] - cx - S0.ax), Math.round(c[1] - cy - S0.ay)); ctx.globalAlpha = 1; } catch (e) { /* egal */ }
+    } else { const p = at(v.sign[0], v.sign[1]); raute(ctx, p[0], p[1], '#8dff9a', 0.35 + puls * 0.5); }
   }
-
-  // mittlere Zoomstufe (scharfes Zwischenbild in render.js): Schilder dort mitzeichnen, in Bildschirm-Koordinaten
+  // mittlere Zoomstufe (scharfes Zwischenbild in render.js): Hilfen dort mitzeichnen, in Bildschirm-Koordinaten
   function drawOv(ctx, toScreen, cam, SCALE, sw, sh, dark, tk) {
-    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.scale(SCALE, SCALE); draw(ctx, toScreen, cam.x, cam.y, sw / SCALE, sh / SCALE, dark, tk); ctx.restore();
+    if (!MV) return; ctx.save(); ctx.imageSmoothingEnabled = false; ctx.scale(SCALE, SCALE); draw(ctx, toScreen, cam.x, cam.y, sw / SCALE, sh / SCALE, dark, tk); ctx.restore();
   }
-  // ---------- Antippen (unsichtbare Fläche über dem Schild) + Umbenennen ----------
+  // ---------- Schild-Menü (nach Halten) + Umbenennen ----------
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   function css() {
     if (document.getElementById('vt-css')) return; const st = document.createElement('style'); st.id = 'vt-css';
-    st.textContent = '#vt-layer{position:fixed;left:0;top:0;width:0;height:0;z-index:6;pointer-events:none}'
-      + '.vt-h{position:absolute;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}'
-      + '.vt-o{position:absolute;transform:translate(-50%,-50%);image-rendering:pixelated;pointer-events:none;filter:drop-shadow(0 2px 0 rgba(30,15,5,.45));opacity:.92}'
-      + '#vt-card{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);width:min(90vw,360px);z-index:66;background:linear-gradient(var(--pap,#f7e8c4),#f1dcab);border:4px solid var(--wood,#8a5228);border-radius:14px;box-shadow:0 0 0 2px #5a3010,0 6px 0 2px rgba(45,22,6,.4);padding:10px 14px 12px;color:var(--ink,#4a2a12);font:19px/1.1 Jx,Px,monospace}'
-      + '#vt-card h3{margin:0 0 4px;font-size:22px;font-weight:400;color:var(--brass-hi,#7a4a10)}#vt-card input{width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;margin:6px 0 10px;border:2px solid #8a5228;border-radius:6px;background:#fffaf0;color:inherit}#vt-card .r{display:flex;gap:8px;justify-content:flex-end}#vt-card button{min-height:40px;min-width:90px;font-family:inherit}';
+    st.textContent = '.vt-o{position:absolute;transform:translate(-50%,-50%);image-rendering:pixelated;pointer-events:none;filter:drop-shadow(0 2px 0 rgba(30,15,5,.45));opacity:.92}'
+      + '#vt-card{position:fixed;left:50%;top:max(40%,calc(env(safe-area-inset-top) + 8px));transform:translate(-50%,-50%);width:min(90vw,360px);max-height:calc(100vh - 16px);overflow:auto;box-sizing:border-box;z-index:96;background:linear-gradient(var(--pap,#f7e8c4),#f1dcab);border:4px solid var(--wood,#8a5228);border-radius:14px;box-shadow:0 0 0 2px #5a3010,0 6px 0 2px rgba(45,22,6,.4);padding:10px 14px 12px;color:var(--ink,#4a2a12);font:19px/1.1 Jx,Px,monospace}'
+      + '#vt-card h3{margin:0 0 4px;font-size:22px;font-weight:400;color:var(--brass-hi,#7a4a10)}#vt-card small{display:block;font-size:14px;opacity:.75;margin:-4px 0 8px}#vt-card input{width:100%;box-sizing:border-box;font:inherit;padding:6px 8px;margin:6px 0 10px;border:2px solid #8a5228;border-radius:6px;background:#fffaf0;color:inherit}#vt-card .r{display:flex;gap:8px;justify-content:flex-end}#vt-card button{min-height:40px;min-width:90px;font-family:inherit}'
+      + '#vt-menu{position:fixed;z-index:95;width:min(250px,calc(100vw - 16px));box-sizing:border-box;padding:6px;background:linear-gradient(#fff6da,#f1dcab);border:3px solid #8a5228;border-radius:12px;box-shadow:0 0 0 2px #5a3414,0 6px 14px rgba(40,20,0,.45);font-size:15px;color:#4a2a12}'
+      + '#vt-menu .vm-h{font-size:17px;color:#7a4a10;margin:0 4px 1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#vt-menu .vm-p{margin:0 4px 5px;font-size:13px;line-height:1.25}'
+      + '#vt-menu button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:2px 0;padding:3px 8px;background:#fbecc8;border:2px solid #c9a46a;border-radius:9px;color:#4a2a12;font:inherit;text-align:left;box-shadow:none}#vt-menu button:active{background:#fff2c8;border-color:#8a5228}'
+      + '@media (max-height:520px){#vt-menu{width:min(440px,calc(100vw - 16px))}#vt-menu .vm-b{display:flex;gap:4px}#vt-menu .vm-b button{flex:1;min-width:0;padding:3px 5px;gap:5px}#vt-menu .vm-b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#vt-menu .vm-p br{display:none}#vt-menu .vm-p i{font-style:normal}#vt-menu .vm-p i:before{content:" · "}}#vt-menu .vm-p i{font-style:normal;display:block}@media (max-height:520px){#vt-menu .vm-p i{display:inline}}'
+      + '#vt-menu canvas{width:34px;height:34px;flex:none;image-rendering:pixelated;background:#6a9a55;border:2px solid #4a2a12;border-radius:6px}'
+      + '#vt-bar{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:8px;width:min(460px,calc(100vw - 16px));box-sizing:border-box;padding:8px 10px;background:linear-gradient(#fff6da,#f1dcab);border:3px solid #8a5228;border-radius:12px;box-shadow:0 0 0 2px #5a3414,0 6px 14px rgba(40,20,0,.45);color:#4a2a12}#vt-bar[hidden]{display:none}'
+      + '#vt-bar .vb-t{flex:1;min-width:0;font-size:14px;line-height:1.2}#vt-bar .vb-t b{display:block;font-size:16px;font-weight:400;color:#7a4a10;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#vt-bar button{flex:none;min-height:44px;min-width:76px;font-family:inherit}body.vtmove #dock,body.vtmove #klern,body.vtopen #klern{visibility:hidden}#vt-back{position:fixed;left:0;top:0;right:0;bottom:0;z-index:95;background:rgba(30,16,4,.4)}';
     document.head.appendChild(st);
   }
-  function rename(id, name) { const st = store(); if (!st[id]) return false; name = String(name || '').trim().slice(0, 28); if (!name) return false; st[id].n = name; st[id].own = 1; key = ''; check(); return true; }
+  // kleine gezeichnete Knopf-Bilder (keine System-Zeichen): das Schild selbst, ein Dreh-Pfeil, ein Stift
+  const PIX = { dreh: ['..#####...', '.#.....#..', '#.......#.', '#.......#.', '#.....#####', '#......###.', '.#......#..', '..###.....'], stift: ['.......##.', '......#oo#', '.....#oo#.', '....#oo#..', '...#oo#...', '..#oo#....', '.#ww#.....', '.###......'] };
+  function knopfBild(art, v) { const c = document.createElement('canvas'); c.width = c.height = 34; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+    if (art === 'schild') { try { const S0 = litOf(v, v.rot, 0), k = Math.min(34 / S0.cv.width, 34 / S0.cv.height, 1.5); x.drawImage(S0.cv, (34 - S0.cv.width * k) / 2, (34 - S0.cv.height * k) / 2, S0.cv.width * k, S0.cv.height * k); } catch (e) { /* egal */ } return c; }
+    x.fillStyle = '#f7e8c4'; x.fillRect(0, 0, 34, 34); const m = PIX[art]; m.forEach((row, j) => { for (let i = 0; i < row.length; i++) { const ch = row[i]; if (ch === '.') continue; x.fillStyle = ch === 'o' ? '#e0a83a' : ch === 'w' ? '#f4d8b0' : '#4a2a12'; x.fillRect(2 + i * 3, 5 + j * 3, 3, 3); } }); return c; }
+  let menu = null;
+  const offen = () => document.body.classList.toggle('vtopen', !!menu || !!document.getElementById('vt-card'));   // solange Menü/Namens-Karte offen ist, wartet die Lern-Karte unsichtbar
+  function closeMenu() { if (menu) { menu.remove(); menu = null; offen(); } }
+  addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target)) { closeMenu(); e.stopPropagation(); e.preventDefault(); } }, true);   // Tipp daneben schließt nur
+  addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); if (MV) moveEnd(); } });
+  function openMenu(v, cx, cy) {
+    css(); closeMenu(); const n = v.buildings.length, nx = [10, 16, 24][v.stufe - 1]; menu = document.createElement('div'); menu.id = 'vt-menu';
+    menu.innerHTML = '<div class="vm-h">' + esc(v.name) + '</div><p class="vm-p">' + esc(v.art + ' · ' + n + TX(' Gebäude', ' buildings')) + '<i>' + esc(nx ? TX('Das Schild wächst ab ' + nx + ' Gebäuden.', 'The sign grows at ' + nx + ' buildings.') : TX('Schönstes Schild der Stadt.', 'Finest sign in town.')) + '</i></p><div class="vm-b"></div>';
+    const mk = (id, bild, txt, fn) => { const bt = document.createElement('button'); bt.type = 'button'; bt.id = id; bt.appendChild(knopfBild(bild, v)); const sp = document.createElement('span'); sp.textContent = txt; bt.appendChild(sp); bt.onclick = ev => { ev.stopPropagation(); closeMenu(); fn(); }; menu.lastChild.appendChild(bt); };
+    mk('vt-mv', 'schild', TX('Verschieben', 'Move'), () => moveStart(v.id)); mk('vt-ren', 'stift', TX('Umbenennen', 'Rename'), () => { const c = byId(v.id); if (c) openCard(c); });
+    const t0 = performance.now(); menu.addEventListener('click', e => { if (performance.now() - t0 < 450) { e.stopPropagation(); e.preventDefault(); } }, true);   // das Loslassen nach dem Halten löst keinen Knopf aus
+    menu.addEventListener('pointerdown', e => e.stopPropagation()); document.body.appendChild(menu); offen();
+    const r = menu.getBoundingClientRect(), W = innerWidth, H = innerHeight, m = 8; let x = cx + 18, y = cy - r.height / 2; if (x + r.width > W - m) x = cx - 18 - r.width; if (x < m) { x = Math.max(m, Math.min(W - m - r.width, cx - r.width / 2)); y = cy + 30; if (y + r.height > H - m) y = cy - 40 - r.height; }
+    { let dr = null; for (const q of document.querySelectorAll('#dock button')) { if (q.offsetParent === null) continue; const t = q.getBoundingClientRect(); if (t.width < 4 || x + r.width <= t.left || x >= t.right) continue; dr = dr == null ? t.top : Math.min(dr, t.top); } const unten = dr != null && dr - m - r.height >= 104 ? dr - m : H - m; y = Math.max(Math.min(104, H - m - r.height), Math.min(unten - r.height, y)); }   // nicht über Leiste und Bau-Knöpfe, wenn es passt
+    menu.style.left = Math.round(Math.max(m, x)) + 'px'; menu.style.top = Math.round(Math.max(m, y)) + 'px';
+  }
+  function rename(id, name) { const st = store(); if (!st[id]) return false; name = String(name || '').trim().slice(0, 28); if (!name) return false; st[id].n = name; st[id].own = 1; key = ''; check(); melde(); try { SIM.saveSoon && SIM.saveSoon(); } catch (e) { /* egal */ } return true; }
   function openCard(v) {
-    css(); const old = document.getElementById('vt-card'); if (old) old.remove(); const c = document.createElement('div'); c.id = 'vt-card'; const en = L() === 'en';
-    c.innerHTML = '<h3>' + v.art + ' · ' + v.buildings.length + (en ? ' buildings' : ' Gebäude') + '</h3><div>' + (en ? 'Name of this district:' : 'Name dieses Viertels:') + '</div><input maxlength="28"><div class="r"><button class="vt-n">' + (en ? 'Cancel' : 'Abbrechen') + '</button><button class="pri vt-y">OK</button></div>';
-    document.body.appendChild(c); const inp = c.querySelector('input'); inp.value = v.name; c.addEventListener('pointerdown', e => e.stopPropagation());
-    c.querySelector('.vt-n').onclick = () => c.remove(); c.querySelector('.vt-y').onclick = () => { rename(v.id, inp.value); c.remove(); };
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { rename(v.id, inp.value); c.remove(); } e.stopPropagation(); });
+    css(); for (const id of ['vt-card', 'vt-back']) { const old = document.getElementById(id); if (old) old.remove(); }
+    const bk = document.createElement('div'); bk.id = 'vt-back'; const c = document.createElement('div'); c.id = 'vt-card'; const zu = () => { c.remove(); bk.remove(); offen(); };
+    c.innerHTML = '<h3>' + esc(v.art + ' · ' + v.buildings.length + TX(' Gebäude', ' buildings')) + '</h3><div>' + TX('Name dieses Viertels:', 'Name of this district:') + '</div><input maxlength="28" autocomplete="off"><small>' + TX('Lange Namen stehen in mehreren Zeilen auf dem Schild.', 'Long names are written on several lines.') + '</small><div class="r"><button type="button" class="vt-n">' + TX('Abbrechen', 'Cancel') + '</button><button type="button" class="pri vt-y">OK</button></div>';
+    document.body.appendChild(bk); document.body.appendChild(c); offen(); const inp = c.querySelector('input'); inp.value = v.name;
+    for (const el of [c, bk]) el.addEventListener('pointerdown', e => e.stopPropagation()); bk.onclick = zu;   // abgedunkelter Hintergrund: Tipp daneben schließt, nichts geht an die Welt
+    c.querySelector('.vt-n').onclick = zu; c.querySelector('.vt-y').onclick = () => { rename(v.id, inp.value); zu(); };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { rename(v.id, inp.value); zu(); } else if (e.key === 'Escape') zu(); e.stopPropagation(); });
   }
-  let layer = null, lastT = 0;
-  function tick(t) {
-    requestAnimationFrame(tick); if (t - lastT < 100) return; lastT = t;
-    const s = S(), V = window.G && G.view; if (!s || !V || !V.toScreen) return; check(); css();
-    if (!layer) { layer = document.createElement('div'); layer.id = 'vt-layer'; document.body.appendChild(layer); }
-    const sc = V.SCALE, near = performance.now() - lastDraw < 400, act = near && !G.ghost && !G.tool && !(window.STORY && STORY.showing), alive = new Set();
-    for (const v of cache) {
-      if (!v.sign) continue; alive.add(v.id); let e = hits[v.id];
-      if (!e) { e = hits[v.id] = document.createElement('div'); e.className = 'vt-h'; e.onclick = ev => { ev.stopPropagation(); const cur = cache.find(x => x.id === v.id); if (cur) openCard(cur); }; e.addEventListener('pointerdown', ev => ev.stopPropagation()); layer.appendChild(e); }
-      const sp = sprite(v), [sx, sy] = V.toScreen(v.sign[0] * 16 + 8, v.sign[1] * 16 + 8, 0), X = (sx - V.cam.x - sp.W / 2) * sc, Y = (sy - V.cam.y - sp.H + 3) * sc, w = sp.W * sc, h = (sp.H - 8) * sc;   // nur Tafel + Bogen, nicht die Pfostenfüße
-      const vis = act && X + w > 0 && Y + h > 0 && X < innerWidth && Y < innerHeight; e.style.display = vis ? '' : 'none';
-      if (vis) { e.style.left = Math.round(X) + 'px'; e.style.top = Math.round(Y) + 'px'; e.style.width = Math.round(w) + 'px'; e.style.height = Math.round(h) + 'px'; }
-    }
-    for (const k in hits) if (!alive.has(+k)) { hits[k].remove(); delete hits[k]; }
-  }
-  requestAnimationFrame(tick);
+  setInterval(() => { try { const s = S(); if (!s || !window.SIM || !SIM.occ) return; check(); melde();
+    if (gewachsen.length && !(window.REGIE && REGIE.busy) && !(window.STORY && STORY.showing)) { const g = gewachsen.shift(); gewachsen.length = 0; toast(TX('„' + g[0] + '“ ist gewachsen – das Viertel hat ein schöneres Schild bekommen.', '“' + g[0] + '” has grown – the district got a finer sign.')); }
+    if (MV && (window.G.ghost || window.G.tool || document.getElementById('kdlg') || (window.REGIE && REGIE.busy) || !cache.some(v => v.id === MV.id && v.sign))) moveEnd(); } catch (e) { console.warn(e); } }, 250);
 
   // ---------- Übersicht: dezente Namensschilder, keine Überlappung (aus render.js ovLabels) ----------
   const ovEl = {};
@@ -271,5 +376,6 @@
     for (const k in ovEl) if (!seen.has(+k)) { ovEl[k].remove(); delete ovEl[k]; }
   }
 
-  window.VIERTEL = { list() { check(); return cache.slice(); }, of(bid) { check(); return byB[bid] || null; }, rename, refresh() { key = ''; check(); }, draw, drawOv, ovl, POOL };
+  window.VIERTEL = { list() { check(); return cache.slice(); }, of(bid) { check(); return byB[bid] || null; }, rename, refresh() { key = ''; check(); }, draw, drawOv, ovl, POOL,
+    insts, hold, drag, drop, tap, moveStart, moveEnd, rotate, place, at: signAt, valid, get moving() { return !!MV; }, STUFE };   // VIERTEL: Haken in render.js (Instanzen, Halten/Ziehen/Tippen)
 })();

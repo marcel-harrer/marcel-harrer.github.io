@@ -22,10 +22,10 @@ const LOOKK2 = {
 };
 const k2 = () => { const s = st(); if (!s.k2) s.k2 = { i: 0, done: {}, intro: {}, spur: {}, fall: {}, seen: {} }; return s.k2; };
 const k2who = key => { if (key === 'quill' || key === 'otto') return { who: K2T.names[key], portraitLook: LOOKK2[key] }; if (key === 'kind') return { who: tx(K2T.names.kind), portraitLook: LOOKK2.kind };
-  if (key === 'alle') return { who: tx(K2T.names.alle), portraitLook: null }; if (key === 'henry') return { who: tx(K2T.names.henry), portraitLook: null }; if (key === 'info') return { who: tx(K2T.names.info), portraitLook: null }; const mm = mains.find(x => x.key === key); if (mm && !main(key) && key !== R) return { who: mm.first + ' ' + mm.last, portraitLook: mm.look || LOOKK2[key] || null }; return whoOf(key); };   // noch nicht zugezogen: eigener Name statt Rosie
+  if (key === 'alle') return { who: tx(K2T.names.alle), portraitLook: null, spurBild: 'alle' };   /* SPURBILD */ if (key === 'henry') return { who: tx(K2T.names.henry), portraitLook: null }; if (key === 'info') return { who: tx(K2T.names.info), portraitLook: null, spurBild: 'turm' }; const mm = mains.find(x => x.key === key); if (mm && !main(key) && key !== R) return { who: mm.first + ' ' + mm.last, portraitLook: mm.look || LOOKK2[key] || null }; return whoOf(key); };   // noch nicht zugezogen: eigener Name statt Rosie
 // eine Folge von Sprecher-Blöcken {who, mood, lines} ins Dialog-Fenster; o.after nach dem letzten, o.choices am letzten
 function k2say(seq, o) { o = o || {}; seq = [].concat(seq || []).filter(Boolean); seq.forEach((D, i) => { const w = k2who(D.who), last = i === seq.length - 1;
-  say(Object.assign({ who: w.who, portraitLook: w.portraitLook, ghost: !!w.ghost, lines: D.lines.map(l => fill(tx(l), o.p)), mood: MOODK2[D.mood] || D.mood || 'nett', letter: D.who === 'henry' }, last && o.choices ? { choices: o.choices } : {}, last && o.after ? { after: o.after } : {}, o.auto ? { auto: 1 } : {})); }); }
+  say(Object.assign({ who: w.who, portraitLook: w.portraitLook, spurBild: w.spurBild, ghost: !!w.ghost, lines: D.lines.map(l => fill(tx(l), o.p)), mood: MOODK2[D.mood] || D.mood || 'nett', letter: D.who === 'henry' }, last && o.choices ? { choices: o.choices } : {}, last && o.after ? { after: o.after } : {}, o.auto ? { auto: 1 } : {})); }); }
 const k2line = (who, l, mood) => k2say([{ who, mood: mood || 'nett', lines: [l] }]);
 const gold2 = (g, key) => { if (!g) return; G.S.gold += g; const Ld = G.S.ledger; const k = key || 's_l_foerder'; Ld.today[k] = (Ld.today[k] || 0) + g; Ld.month[k] = (Ld.month[k] || 0) + g; };
 // Bank-Gebäude: kommt vom Agenten „Wirtschaft“ (sim.js). Ohne Bank-Gebäude: Spar-Ziel.
@@ -207,8 +207,9 @@ function zielDo() {
   if (!zielCss) { zielCss = 1; const st5 = document.createElement('style'); st5.textContent = '.k2-ziel{position:fixed;z-index:6;width:40px;height:40px;margin:-46px 0 0 -20px;padding:0;border:0;background:none;cursor:pointer;animation:k2z 1.1s ease-in-out infinite}.k2-ziel canvas{width:33px;height:33px;image-rendering:pixelated;filter:drop-shadow(0 0 4px #ffd23c) drop-shadow(0 2px 0 #3a2412aa)}@keyframes k2z{50%{transform:translateY(-4px) scale(1.12);filter:brightness(1.25)}}.k2-ziel.fing::after{content:"";position:absolute;left:26px;top:30px;width:30px;height:30px;background:url(' + fingerUrl() + ') no-repeat center/contain;image-rendering:pixelated;pointer-events:none;transform:rotate(180deg);animation:k2f 1s ease-in-out infinite}@keyframes k2f{50%{transform:rotate(180deg) translate(4px,-6px)}}'; document.head.appendChild(st5); }
   while (ziele.length > want.length) ziele.pop().remove();
   while (ziele.length < want.length) { const b = document.createElement('button'); b.className = 'k2-ziel'; b.type = 'button'; b.appendChild(zielIco()); b.addEventListener('pointerdown', e => e.stopPropagation()); b.onclick = e => { e.stopPropagation(); b._run && b._run(); }; document.body.appendChild(b); ziele.push(b); }
-  const pts = []; want.forEach((z, i) => { const b = ziele[i]; b._run = z.run; b.classList.toggle('fing', !!z.finger); b.title = tx(HL().zur[z.k] || ''); let xy = null; try { xy = G.clientOf(z.p[0], z.p[1], 0); } catch (e) { /* egal */ } if (!xy) { b.style.display = 'none'; return; }
-    let [x, y] = xy; for (let k = 0; k < 4; k++) { const o = pts.find(p => Math.abs(p[0] - x) < 42 && Math.abs(p[1] - y) < 42); if (!o) break; x = o[0] + 44; } pts.push([x, y]); b.style.display = ''; b.style.left = Math.round(x) + 'px'; b.style.top = Math.round(y) + 'px'; });
+  const pts = [], occ = [...document.querySelectorAll('.rp-h')].filter(e => e.style.display !== 'none').map(e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });   // PCKONTEXT: Schadens-Schilder (reparatur.js) belegen ihren Platz
+  want.forEach((z, i) => { const b = ziele[i]; b._run = z.run; b.classList.toggle('fing', !!z.finger); b.title = tx(HL().zur[z.k] || ''); let xy = null; try { xy = G.clientOf(z.p[0], z.p[1], 0); } catch (e) { /* egal */ } if (!xy) { b.style.display = 'none'; return; }
+    let [x, y] = xy; for (let k = 0; k < 4; k++) { const o = pts.find(p => Math.abs(p[0] - x) < 42 && Math.abs(p[1] - y) < 42); if (!o) break; x = o[0] + 44; } for (let k = 0; k < 3; k++) { const o = occ.find(p => Math.abs(p[0] - x) < 40 && Math.abs(p[1] - (y - 26)) < 44); if (!o) break; x = o[0] + 46; } /* PCKONTEXT: Ziel-Zeichen neben das Schild, nicht darüber */ pts.push([x, y]); b.style.display = ''; b.style.left = Math.round(x) + 'px'; b.style.top = Math.round(y) + 'px'; });
 }
 // Hinfahren-/Abkürzungs-Knöpfe im Fenster „Ziele“ (ui.goals) für die Kapitel-2-Aufgabe
 function goList(q) {
@@ -272,7 +273,7 @@ function spurFound(c, sp, quiet) { const K = k2(), m = K.spur[c] = K.spur[c] || 
   if (!quiet && Object.keys(m).length >= 3 && !K.fall[c]) setTimeout(() => k2say([{ who: 'otto', mood: 'idee', lines: [K2T.tafel.drei] }], { auto: 1, choices: [{ id: 'tafel', label: tx(K2T.tafel.zurTafel), run: () => setTimeout(() => tafel(c), 200) }, { id: 'later', label: t('s_ui_later'), run() { } }] }), 300); }
 // jede Spur-Karte hat „Zur Fall-Tafel“ (Tafel öffnet nach dem Notieren der Spur)
 const spurChoices = (c, sp) => { const o = { go: 0 }; return { o, after: () => { spurFound(c, sp, o.go); if (o.go) setTimeout(() => tafel(c), 250); }, choices: [{ id: 'tafel', label: tx(K2T.tafel.zurTafel), run: () => { o.go = 1; } }, { id: 'ok', label: tx(K2T.misc.weiter), run() { } }] }; };
-function spurTap(c, sp) { if (!sp) return; const lines = [sp.t].concat(sp.t2 ? [sp.t2] : []), ch = spurChoices(c, sp); if (sp.who) return k2say([{ who: sp.who, mood: 'idee', lines }], { after: ch.after, choices: ch.choices }); say({ who: tx(sp.n), portraitLook: null, lines: lines.map(l => tx(l)), mood: 'idee', after: ch.after, choices: ch.choices }); }
+function spurTap(c, sp) { if (!sp) return; const lines = [sp.t].concat(sp.t2 ? [sp.t2] : []), ch = spurChoices(c, sp); if (sp.who) return k2say([{ who: sp.who, mood: 'idee', lines }], { after: ch.after, choices: ch.choices }); say({ who: tx(sp.n), portraitLook: null, spurBild: sp.id, lines: lines.map(l => tx(l)), mood: 'idee', after: ch.after, choices: ch.choices }); }
 // ---------- Fall-Tafel immer erreichbar: Knopf links unter dem Postfach (nur bei laufendem Fall), Ziel-Zettel öffnet die Tafel ----------
 let fallBtn = null;
 function fallIco() { const c = document.createElement('canvas'), M = ['nnnnnnnnnnnnnn..', 'nsSsssSssssSsn..', 'nsrssssswwwssn..', 'nsssSssswNwSsn..', 'nSsssssswwwssn..', 'nsswwwsssssSsn..', 'nswNNwSsAAAAsn..', 'nswwwwsAaccaAn..', 'nsssssAccllcaA..', 'nsSsssAcllccaA..', 'nnnnnnAccccccA..', '......AaccccaAY.', '.......AAAAAAYYY', '.............YYY', '..............YY', '................'], pal = { n: '#8a5228', s: '#c99a5a', S: '#b4824a', w: '#fff6dc', N: '#5e3c22', r: '#e0303a', A: '#3a2412', a: '#c9973f', c: '#bfe6f0', l: '#ffffff', Y: '#6a4220' };
@@ -285,6 +286,7 @@ function fallBtnTick() {
     const busyB = !c || !!(window.ui && ui.open) || !!I.showing || !!(window.REGIE && REGIE.busy) || !!(G.ghost || G.tool) || !!document.getElementById('sfb-panel') || document.body.classList.contains('kregie');
     fallBtn.hidden = busyB; if (busyB) return; fallBtn.title = fallBtn.ariaLabel = tx(K2T.tafel.title);
     fallBtn.querySelector('b').textContent = Object.keys(k2().spur[c] || {}).length + '/3';
+    if (window.LRAIL) { LRAIL.tick(); return; }   // FEST: Fall-Tafel steht auf festem Platz unter Lupe/Glocke (finder.js LRAIL), verschiebt die Lupe nicht mehr
     const now = performance.now(); if (now - (fallBtnTick.t || 0) < 900 && fallBtn.style.top) return; fallBtnTick.t = now;
     // freie Lücke in der linken Spalte, direkt unter dem Postfach-Knopf (weicht Lupe/Zeitung usw. aus)
     const pc = document.getElementById('kpost'), go = document.getElementById('goal'), ref = pc && !pc.hidden && pc.getBoundingClientRect().height ? pc : go && !go.hidden ? go : null;
@@ -324,7 +326,7 @@ function sternReno(b) {
 function sternTurm() {
   const K = k2(), T = QT('sternwarte'), seen = K.seen; const left = T.dinge.map((d, i) => i).filter(i => !seen['d' + i]);
   if (!left.length) { G.S.flags.reno_sternwarte = 1; return; }
-  say({ who: tx(K2T.names.info), portraitLook: null, lines: [tx(T.turm)], mood: 'idee', choices: left.map(i => ({ id: 'd' + i, label: tx(T.dinge[i][0]), run: () => { seen['d' + i] = 1; say({ who: tx(T.dinge[i][0]), portraitLook: null, lines: [tx(T.dinge[i][1])], mood: 'idee', after: () => setTimeout(sternTurm, 200) }); } })) });
+  say({ who: tx(K2T.names.info), portraitLook: null, spurBild: 'turm', lines: [tx(T.turm)], mood: 'idee', choices: left.map(i => ({ id: 'd' + i, label: tx(T.dinge[i][0]), run: () => { seen['d' + i] = 1; say({ who: tx(T.dinge[i][0]), portraitLook: null, spurBild: ['fernrohr', 'lampe', 'kassette'][i], lines: [tx(T.dinge[i][1])], mood: 'idee', after: () => setTimeout(sternTurm, 200) }); } })) });
 }
 function beam(from, to, n, col) { for (let i = 0; i < (n || 46); i++) { const k = Math.random(); SIM.addP('spark', from[0] + (to[0] - from[0]) * k + (Math.random() - 0.5) * 9, from[1] + (to[1] - from[1]) * k + (Math.random() - 0.5) * 7, { z: 22 * (1 - k) + 6 + (Math.random() - 0.5) * 5, vx: 0, vz: 2, g: 0, life: 1.6 + Math.random() * 1.2, col: col || (i % 3 ? '#ffe9a0' : '#fffbe6') }); } }
 const bahnB = () => { const bs = G.S.b.find(b => b.t === 'bushalt'); return G.S.b.filter(b => b.t === 'bahnsteig').sort((a, b) => bs ? (Math.abs(a.x - bs.x) + Math.abs(a.y - bs.y)) - (Math.abs(b.x - bs.x) + Math.abs(b.y - bs.y)) : 0)[0] || bs; };
@@ -332,7 +334,7 @@ function k2bahnNight() {
   const K = k2(), F = G.S.flags, h = G.S.time * 24; if (!K.bahnNah || F.wm_henry || K.wmBusy) return; if (!(h >= 21.66 || h < 2.5)) return; if (K.bahnFast) { K.bahnFast = 0; try { G.setSpeed(1); } catch (e) { /* egal */ } } if (I.showing || queue.length || uiBusy()) return;
   const b = bahnB(); if (!b) return; const [x, y] = bCenter(b), T = QT('bahnsteig'); K.wmBusy = 1;
   const talk = () => k2say(T.wilma, { auto: 1, choices: T.choices.map((c, i) => ({ id: 'w' + i, label: tx(c), run: () => k2say([T.answers[i]].concat(T.riss), { auto: 1, after: () => { F.wm_henry = 1; K.wmBusy = 0; } }) })) });
-  try { G.wilmaAt(x, y - 4, 90); } catch (e) { /* egal */ }
+  try { const fw = I.freiNahe ? I.freiNahe(x, y) : [x, y]; G.wilmaAt(fw[0], fw[1] - 4, 90); } catch (e) { /* egal */ }   // nie im Bahnsteig-Gebäude
   if (window.REGIE && REGIE.enabled) { if (!REGIE.request('k2wilma', () => [['music', 'musik_spuk'], ['camTo', x, y - 6, Math.min(6, Math.max(G.cine.get().z + 1.5, 4)), 2.4], ['sfx', 'geist'], ['wait', 1.4], ['back', 1.6]], { done: talk })) talk(); setTimeout(() => { if (!F.wm_henry && !REGIE.busy && !REGIE.pending && !I.showing) K.wmBusy = 0; }, 70000); }
   else talk();
 }
@@ -392,7 +394,7 @@ function finale() {
     fireworks(C1[0], C1[1] - 10, 3000); fin(); };
   const hook2 = () => { const go = () => k2say(T.f7, { after: end }); if (window.REGIE && REGIE.enabled && REGIE.play([['camTo', east[0], east[1], z, 2.6], ['call', () => { for (let k = 0; k < 3; k++) setTimeout(() => beam(east, [east[0] + 2, east[1] + 2], 40, '#bfe6ff'), k * 700); }], ['text', T.f7t, 4], ['back', 2]], { done: go })) return; window.ui && ui.toast && ui.toast(tx(T.f7t)); go(); };
   const talk = () => henryCard(() => k2say(T.f5.concat(T.f6), { after: () => setTimeout(hook2, 300) }));
-  try { G.wilmaAt(B1[0], B1[1] - 4, 200); } catch (e) { /* egal */ }
+  try { const fw = I.freiNahe ? I.freiNahe(B1[0], B1[1]) : B1; G.wilmaAt(fw[0], fw[1] - 4, 200); } catch (e) { /* egal */ }
   if (window.REGIE && REGIE.enabled && REGIE.play([['camTo', S1[0], S1[1] - 10, z, 2], ['wait', 0.4], ['call', light], ['sfx', 'aufwerten'], ['text', T.f2, 2.8], ['camTo', mid[0], mid[1] - 8, z, 1.6], ['camTo', B1[0], B1[1] - 6, z, 1.6], ['music', 'musik_spuk'], ['sfx', 'geist'], ['text', T.f3, 3.4], ['text', T.f4a, 3.8], ['back', 1.6]], { done: talk })) return;
   light(); window.ui && ui.toast && ui.toast(tx(T.f2)); talk();
 }

@@ -52,7 +52,7 @@ window.K2TXT = {
       quill: [D('quill', 'idee', L('Ein Stadtkredit für einen Hügel. Ungewöhnlich. Ich habe nachgerechnet. Zweimal. Es geht sich aus, {name}.', 'A town loan for a hill. Unusual. I did the sums. Twice. It works out, {name}.'))],
       kauf: L('Der Nebel gibt den Hang frei. Oben: eine Kuppel aus grünem Kupfer. Und ein Fenster, das nach Süden schaut.', 'The fog lets go of the slope. On top: a dome of green copper. And one window looking south.'),
       outro: [D('rosi', 'nett', L('Siehst du das Fenster? Es schaut nicht zu den Sternen. Es schaut hinunter. Genau auf die Bushaltestelle.', 'See that window? It doesn’t look at the stars. It looks down. Straight at the bus stop.'))],
-      tipp: L('Tipp: Die Bank gibt der Stadt einen Kredit. Oder warte zwei Morgen – Mieten und Pacht kommen täglich.', 'Tip: the bank can lend to the town. Or wait two mornings – rents and leases arrive daily.') },
+      tipp: L('Tipp: Die Bank gibt der Stadt einen Kredit. Oder warte ein wenig – Mieten und Pacht fließen laufend in die Kasse.', 'Tip: the bank can lend to the town. Or wait a little – rents and leases flow into the coffers all the time.') },
     sternwarte: { t: L('Arthurs Sternwarte', 'Arthur’s observatory'), g: L('Tippe die Sternwarte an und richte sie her.', 'Tap the observatory and restore it.'),
       intro: [D('rosi', 'naja', L('Sechs Jahre lang bin ich nur die Wendeltreppe hinauf. Zur Lampe und wieder hinunter. Alles andere habe ich nicht angerührt.', 'For six years I’ve only gone up the spiral stairs. To the lamp and down again. I touched nothing else.'), L('Geh du voraus, {name}. Ich komme nach. Langsam.', 'You go first, {name}. I’ll follow. Slowly.'))],
       reno: L('Staubtücher fliegen. Die Kuppel dreht sich mit einem Seufzer. Zum ersten Mal seit Jahren fällt Tageslicht aufs Fernrohr.', 'Dust sheets fly. The dome turns with a sigh. For the first time in years daylight falls on the telescope.'),
@@ -154,7 +154,7 @@ window.K2TXT = {
   // Hilfe je Aufgabe: wo/was (Aufgaben-Text, Rosies Tipp nach 2 Spieltagen ohne Fortschritt), Hinfahren-Knöpfe
   hilfe: {
     postfach: L('Tippe auf den Brief-Knopf links oben oder im Rathaus auf „Postfach“.', 'Tap the letter button at the top left, or “Mailbox” in the town hall.'),
-    bank: L('Bauen → Öffentlich → Bank. Am besten nahe den Läden.', 'Build → Public → Bank. Best near the shops.'), bankAlt: L('Spare 2.000 G – Mieten und Pacht kommen jeden Morgen.', 'Save 2,000 G – rents and leases arrive every morning.'),
+    bank: L('Bauen → Öffentlich → Bank. Am besten nahe den Läden.', 'Build → Public → Bank. Best near the shops.'), bankAlt: L('Spare 2.000 G – Mieten und Pacht fließen laufend herein.', 'Save 2,000 G – rents and leases keep flowing in.'),
     zins: L('Tippe die Bank an (oder Kasse → Bank) und wähle niedrig, mittel oder hoch.', 'Tap the bank (or Ledger → Bank) and pick low, middle or high.'),
     gruender: L('Milo überlegt noch – spätestens am nächsten Morgen unterschreibt er. Lass einfach die Zeit laufen.', 'Milo is still thinking – he’ll sign by the next morning at the latest. Just let time run.'),
     wachsen: L('Baue Wohnhäuser und nimm Leute an der Bushaltestelle auf. Ansehen steigt mit Wünschen, Festen und Grün.', 'Build homes and welcome people at the bus stop. Renown rises with wishes, festivals and greenery.'),

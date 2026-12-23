@@ -149,11 +149,11 @@ const K1 = {
   // ---------- Briefe ins Postfach (keine Aufgabe) → story.js, LETTERS + POSTED ('info') ----------
   briefe: {
     steuerKnapp: { who: 'rosi', mood: 'naja', lines: [
-      L('Die Kasse wird leicht, {name}. Im Rathaus kannst du die Steuern verstellen – ein wenig, nicht viel. Die Leute merken es.', 'The coffers are getting light, {name}. At the town hall you can adjust the taxes – a little, not a lot. People notice.'),
-      L('Und jedes bewohnte Haus zahlt Miete. Manchmal ist ein Haus mehr die beste Steuer.', 'And every lived-in home pays rent. Sometimes one more house is the best tax.')] },
+      L('Die Kasse wird leicht, {name}. Die Stadt verdient an jedem bewohnten Haus und jedem offenen Laden – laufend, Sekunde für Sekunde.', 'The coffers are getting light, {name}. The town earns from every lived-in home and every open shop – steadily, second by second.'),
+      L('Mehr Leute und Läden heißt mehr Geld. Im Rathaus unter „Steuern“ geht es auch höher – aber dann murren die Leute, und es ziehen weniger her.', 'More people and shops mean more money. Under “Taxes” at the town hall you can go higher – but people grumble, and fewer move here.')] },
     steuerVoll: { who: 'rosi', mood: 'lachen', lines: [
-      L('Die Kasse platzt! Du könntest die Steuern ein Stück senken (im Rathaus).', 'The coffers are bursting! You could lower the taxes a touch (at the town hall).'),
-      L('Zufriedene Leute erzählen es ihren Cousins – und Cousins ziehen her.', 'Happy people tell their cousins – and cousins move here.')] },
+      L('Die Kasse ist gut gefüllt! Im Rathaus unter „Steuern“ könntest du sie ein Stück senken.', 'The coffers are nicely full! At the town hall under “Taxes” you could lower them a little.'),
+      L('Niedrige Steuern machen die Leute zufriedener – und neue ziehen schneller her.', 'Low taxes make people happier – and newcomers arrive sooner.')] },
     // Zusatz-Zeile NUR für die allererste Monatsbilanz (hängt an LETTERS.bilanz an)
     bilanzErste: L('PS: Ein Monat hat bei uns vier Tage. Den Rest verschluckt der Nebel, sagt Alma.', 'PS: A month has four days here. The fog swallows the rest, Alma says.'),
     // Almas Brief „licht“ bleibt wie in story.js (kommt neu am Morgen nach dem ersten Flackern).

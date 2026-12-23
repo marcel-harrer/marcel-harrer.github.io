@@ -155,12 +155,23 @@
     try { window.G && G.emit && G.emit('event', { type: 'gebiet', id }); } catch (e) { /* egal */ }
     return true;
   }
+  // GEBIET: Kauf-Schild – nur kaufbare Gebiete zeigen; Platz = Mitte der noch freien Fläche (Ringe: Mitte je Randstreifen, nie über dem eigenen Dorf)
+  const kaufbar = a => !!a && !has(a.id) && !lockedByChapter(a) && !ringBlock(a) && (!a.ring || (Sr() && Sr().ring === a.ring - 1));   // GEBIET
+  function spots(a) {   // GEBIET: Kandidaten [x, y] in Feldern (Mitte), bevorzugte zuerst
+    if (!a.ring) return [[(a.x0 + a.x1 + 1) / 2, (a.y0 + a.y1 + 1) / 2]];
+    const R = SIMr() && SIM.RINGS, o = R && R[a.ring], i = R && R[a.ring - 1]; if (!o || !i) return [[a.sign[0] + 0.5, a.sign[1] + 0.5]];
+    const my = (i.y + i.y + i.h) / 2, mx = (i.x + i.x + i.w) / 2;
+    const rx = (i.x + i.w + o.x + o.w) / 2, by = (i.y + i.h + o.y + o.h) / 2, lx = (o.x + i.x) / 2, ty = (o.y + i.y) / 2, qx = i.w / 4, qy = i.h / 4, out = [];
+    for (const f of [0, -1, 1]) out.push([rx, my + f * qy], [mx + f * qx, by], [lx, my + f * qy], [mx + f * qx, ty]);   // rechts, unten, links, oben (Streifen zwischen altem und neuem Ring); erst Mitte, dann Viertel
+    return out;
+  }
   window.GEBIET = {
     AREAS, OLD_W, OLD_H,
     count: () => owned().length,
     RINGA,
-    list: () => RINGA.concat(AREAS).map(a => ({ id: a.id, name: a[L()][0], desc: a[L()][1], cost: a.cost, owned: has(a.id), locked: lockedByChapter(a), box: a.ring ? (R => [R.x, R.y, R.x + R.w - 1, R.y + R.h - 1])(SIM.RINGS[a.ring]) : [a.x0, a.y0, a.x1, a.y1], sign: a.sign, special: !!a.special, ring: a.ring || 0 })),
+    list: () => RINGA.concat(AREAS).map(a => ({ id: a.id, name: a[L()][0], desc: a[L()][1], cost: a.cost, owned: has(a.id), locked: lockedByChapter(a), box: a.ring ? (R => [R.x, R.y, R.x + R.w - 1, R.y + R.h - 1])(SIM.RINGS[a.ring]) : [a.x0, a.y0, a.x1, a.y1], sign: a.sign, special: !!a.special, ring: a.ring || 0 , buyable: kaufbar(a), spots: spots(a) })),   // GEBIET: buyable, spots
     has, buy, offer, close, areaAt, ter, gen,
+    kaufbar: id => kaufbar(BY[id]),   // GEBIET
     owned(x, y) { rebuild(); return grid[y * SIM.MW + x] === 1; },
     reset() { grid = null; gridRef = null; gridLen = -1; },
   };

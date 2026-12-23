@@ -463,7 +463,8 @@ body.sl-urgent #kpost{border-color:#f08a2a!important;box-shadow:0 0 0 2px #f08a2
   }
   function drawPbub(I, b, scr) {
     const p = roleP(I, b.r); if (!p || p.st === 'in' || hidden(p.x, p.y - 3, measure())) return; const [X, Y] = scr(p.x, p.y - 3, (p.z || 0) + measure() + 4), im = b.bub && window.BUBBLES ? BUBBLES[b.k] : SLART.symbol(b.k, 'gelb');
-    if (!im) return; const a = Math.min(1, b.t * 4, (b.life - b.t) * 3); cx.globalAlpha = a; cx.drawImage(im, Math.round(X - im.width * K / 2), Math.round(Y - im.height * K - Math.sin(Math.min(1, b.t * 3) * Math.PI) * 2 * K), im.width * K, im.height * K); cx.globalAlpha = 1;
+    if (!im) return; const a = Math.min(1, b.t * 4, (b.life - b.t) * 3); if (window.ZSBLASE) { ZSBLASE.push(im, p.x, p.y - 3, (p.z || 0) + measure() + 4, a, Math.sin(Math.min(1, b.t * 3) * Math.PI) * 2 - 3); return; }   // ZOOMSCHARF: Blase auf der Blasen-Leinwand (gedeckelte Größe, scharf)
+    cx.globalAlpha = a; cx.drawImage(im, Math.round(X - im.width * K / 2), Math.round(Y - im.height * K - Math.sin(Math.min(1, b.t * 3) * Math.PI) * 2 * K), im.width * K, im.height * K); cx.globalAlpha = 1;
   }
   function drawSym(I, scr) {
     const m = mainPos(I), p = roleP(I, I.def.main || 'a'), base = I.B.symAt || (p && p.st !== 'in' ? [p.x, p.y - 3] : I.anchor);

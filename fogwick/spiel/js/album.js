@@ -44,12 +44,25 @@ function seiteSetzen(id, text, opt, fotoKey, marke) { laden(); let s = SEITEN.fi
 function ausschnitt(src, mx, my) { const c = document.createElement('canvas'); c.width = FW; c.height = FH; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   const k = Math.min(1, src.width / FW, src.height / FH), sw = Math.round(FW * k), sh = Math.round(FH * k), sx = Math.max(0, Math.min(src.width - sw, Math.round(mx - sw / 2))), sy = Math.max(0, Math.min(src.height - sh, Math.round(my - sh / 2)));
   g.fillStyle = '#20301c'; g.fillRect(0, 0, FW, FH); g.drawImage(src, sx, sy, sw, sh, 0, 0, FW, FH); return c; }
+// ALBUM-FOTO: leeres/zu dunkles/nebliges Bild erkennen (Helligkeit und Kontrast auf 24×16 Punkten)
+function gutesBild(c) { try { const t = document.createElement('canvas'); t.width = 24; t.height = 16; const g = t.getContext('2d'); g.drawImage(c, 0, 0, 24, 16); const d = g.getImageData(0, 0, 24, 16).data; let s = 0, q = 0; const n = d.length / 4; for (let i = 0; i < d.length; i += 4) { const l = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]; s += l; q += l * l; } const m = s / n, sd = Math.sqrt(Math.max(0, q / n - m * m)); return m > 34 && sd > 14; } catch (e) { return true; } }
+// ALBUM-FOTO: Foto, sobald der Ort gut im Bild ist (kein Platzhalter mehr, wenn es irgendwann geht). Bis dahin zeigt die Seite Text + Zeichnung und merkt sich den Wunsch.
+function imBild(x, y) { const V = window.G && G.view, cv = document.getElementById('game'); if (!V || !cv || x == null) return false; const s = V.toScreen(x, y, 0), sx = s[0] - V.cam.x, sy = s[1] - V.cam.y - 14; const mx = Math.min(FW / 2, cv.width * 0.2), my = Math.min(FH / 2, cv.height * 0.15); return sx > mx && sy > my && sx < cv.width - mx && sy < cv.height - my; }   // Handy: Leinwand oft nur ~160 Punkte breit → Rand anteilig
+function ruhigFoto() { try { const G = window.G; if (!G || !G.S || WIN || G.ghost || G.tool || (G.cine && G.cine.on && !document.body.classList.contains('kregie'))) return false; const h = G.S.time * 24; return h >= 6.5 && h <= 20.5 || (G.S.day - (G._albW0 || G.S.day)) >= 2; } catch (e) { return false; } }
+// ALBUM: Aufnahme ohne Welt-Symbole – render.js lässt bei window.ALBUM_SAUBER die Overlays (Info-/Wunsch-Symbole, Blasen, Schilder, Raster, Auswahl) weg; nach 2 Bildern wird fotografiert
+let sauberLauf = 0;
+function sauber(fn) { if (sauberLauf) return; sauberLauf = 1; window.ALBUM_SAUBER = 1; const fertig = () => { try { fn(); } catch (e) { /* egal */ } window.ALBUM_SAUBER = 0; sauberLauf = 0; }; requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(fertig))); setTimeout(() => { if (sauberLauf) fertig(); }, 900); }
+function versuch(s) { sauber(() => { if (!imBild(s.wunsch[0], s.wunsch[1])) return; const r = snap(s.id, s.wunsch[0], s.wunsch[1], null, { mussGut: 1, datum: s.datum }); if (r && (r.fotos || []).filter(Boolean).length) { delete r.wunsch; sichern(); } }); }
+function wunsch(id, x, y, text, opt) { opt = opt || {}; laden(); const s0 = SEITEN.find(q => q.id === id); if (s0 && (s0.fotos || []).filter(Boolean).length) return s0;
+  const s = seiteSetzen(id, text, opt); if (x != null) { s.wunsch = [Math.round(x), Math.round(y)]; sichern(); if (imBild(x, y) && ruhigFoto()) versuch(s); } return s; }   // Seite sofort, Foto im nächsten sauberen Bild
+function wunschTick() { if (!SEITEN || !window.G || !G.S || sauberLauf) return; for (const s of SEITEN) { if (!s.wunsch || (s.fotos || []).filter(Boolean).length) continue; if (!ruhigFoto() || !imBild(s.wunsch[0], s.wunsch[1])) continue; versuch(s); break; } }
+setInterval(() => { try { laden(); wunschTick(); } catch (e) { /* egal */ } }, 1500);
 // Schnappschuss: x, y = Ort in Welt-Punkten (Mitte des Fotos). opt: { datum, quelle: Leinwand, mx, my, platz, marke }
 function snap(id, x, y, text, opt) { opt = opt || {};
   try { let src = opt.quelle, mx = opt.mx, my = opt.my;
     if (!src) { src = document.getElementById('game'); const V = window.G && G.view; if (V && x != null) { const s = V.toScreen(x, y, 0); mx = s[0] - V.cam.x; my = s[1] - V.cam.y - 14; } else { mx = src.width / 2; my = src.height / 2; } }
-    if (!src || !src.width) throw new Error('kein Bild'); const key = id + (opt.platz ? '#' + opt.platz : ''); ablegen(key, ausschnitt(src, mx, my)); return seiteSetzen(id, text, opt, key, opt.marke);
-  } catch (e) { return seiteSetzen(id, text, opt); }   // kein Foto möglich → Text-Seite
+    if (!src || !src.width) throw new Error('kein Bild'); const key = id + (opt.platz ? '#' + opt.platz : ''), bild = ausschnitt(src, mx, my); if (opt.mussGut && !gutesBild(bild)) return null; ablegen(key, bild); return seiteSetzen(id, text, opt, key, opt.marke);
+  } catch (e) { return opt.mussGut ? null : seiteSetzen(id, text, opt); }   // kein Foto möglich → Text-Seite (bei mussGut: später erneut)
 }
 // ganze Stadt: braucht eine Quelle (ALBUM.stadtQuelle = () => Leinwand der Übersicht, von render.js gesetzt). Verkleinert in Streifen, höchstens 3 ms je Bild.
 // opt.zu = Seite, an die das Foto gehängt wird (Vorher/Heute), opt.marke = 'vorher' | 'heute'
@@ -204,7 +217,7 @@ function klick(opt) { opt = opt || {}; stil(); TON('verschluss'); const ruhig = 
   setTimeout(() => { f.style.transform = 'translate(' + (r.left + r.width / 2 - x0 - 33) + 'px,' + (r.top + r.height / 2 - y0 - 26) + 'px) scale(.25) rotate(14deg)'; f.style.opacity = '.2'; }, 260); setTimeout(() => f.remove(), 1050);
 }
 const ALBUM = window.ALBUM = {
-  snap, stadt, text, open, close, mount, klick, stadtQuelle: null, onClose: null,
+  snap, stadt, text, open, close, mount, klick, wunsch, wunschSetzen(id, x, y) { laden(); const s = SEITEN.find(q => q.id === id); if (s && !(s.fotos || []).filter(Boolean).length && x != null && !s.wunsch) { s.wunsch = [Math.round(x), Math.round(y)]; sichern(); } }, stadtQuelle: null, onClose: null,
   count: () => laden().length, has: id => laden().some(s => s.id === id), get offen() { return !!WIN; }, get seiten() { return laden().map(s => Object.assign({}, s)); },
   // neues Spiel im selben Platz: Album dieses Platzes leeren
   leeren() { if (window.DEV && (DEV.busy || DEV.test) && slot() !== 'test') return Promise.resolve(false);   // Sicherheit: nie das Album des echten Spielstands

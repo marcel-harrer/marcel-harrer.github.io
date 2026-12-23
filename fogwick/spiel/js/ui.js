@@ -73,6 +73,22 @@ addEventListener('pointerdown', () => { try { AC = AC || new (window.AudioContex
 
 // ---------- Porträts ----------
 const MOOD2P = { lachen: 'froh', nett: 'froh', herz: 'froh', verknallt: 'froh', musik: 'froh', super: 'froh', gut: 'froh', froh: 'froh', naja: 'traurig', traurig: 'traurig', mies: 'traurig', schlimm: 'traurig', genervt: 'wuetend', streit: 'wuetend', wut: 'wuetend', angst: 'ueberrascht', idee: 'ueberrascht', frage: 'ueberrascht', ruf: 'ueberrascht', ueberrascht: 'ueberrascht', ok: 'neutral', neutral: 'neutral' };
+// PORTRAET: das Bild gehört immer der Person, die spricht/schreibt (pid oder Name, auch „Familie X“) – Rosie nur, wenn Rosie spricht; Fremde ohne Akte bekommen ein festes eigenes Gesicht
+function portWho(d) {
+  let look = d.portraitLook || d.look || null, person = d.person || null;
+  if (d.ghost) return { look, person };
+  try {
+    const G = GG(), ppl = (G && G.S && G.S.people) || [], nmOf = p => (window.PEOPLE && PEOPLE.name) ? PEOPLE.name(p) : ((p.first || '') + ' ' + (p.last || '')).trim(), w = String(d.who || '').trim();
+    let p = d.pid ? ppl.find(x => x.id === d.pid) || null : null;
+    if (!p && w) p = ppl.find(x => nmOf(x) === w) || null;
+    if (!p && w && typeof t === 'function') { const tp = String(t('s_fam', { n: '\u0001' })).split('\u0001'); if (tp.length === 2 && w.startsWith(tp[0]) && w.endsWith(tp[1])) { const ln = w.slice(tp[0].length, w.length - tp[1].length); p = ppl.filter(x => x.last === ln).sort((a, b) => (b.age >= 18) - (a.age >= 18) || (b.age || 0) - (a.age || 0))[0] || null; } }
+    if (p && !(p.key && look)) return { look: (window.PEOPLE && PEOPLE.lookNow) ? PEOPLE.lookNow(p) : p.look, person: { age: p.age, sex: p.sex } };   // Hauptfiguren mit eigenem Porträt-Aussehen (K2/K3) behalten es
+    if (p && !person) person = { age: p.age, sex: p.sex };
+    if (!p && !look && d.stranger && w && window.PEOPLEART && PEOPLEART.random) { let h = 7; for (const ch of w) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const fn = w.split(/\s+/)[0], fem = /(a|e|y|ie|ine|een|ice|th|ah|ey|elle|ette|ly|nn)$/i.test(fn) && !/^(Steve|George|Mike|Joe|Dave|Eddie|Jesse|Lee|Andy|Billy|Bobby|Jimmy|Danny|Harvey|Wayne|Neville|Clyde|Luke|Kyle|Jake|Shane|Lance|Bruce|Pete|Abe|Ike|Joshua|Ezra|Elijah|Luca|Nicola)$/i.test(fn); for (let k = 0; k < 24; k++) { look = PEOPLEART.random((h + k * 7717) % 100000); if (!!(look.face && look.face.lashes) === fem && (fem ? /^(dauerwelle|toupiert|pferdeschwanz|bob|lang|dutt|seitenzopf|zoepfe|hochsteck|locken)$/ : /^(vokuhila|seitenscheitel|kurz|popper|igel|glatze|halbglatze)$/).test(look.hair && look.hair.style) && !look.head) break; } if (/kid|teen/.test(look.body)) look.body = 'normal'; person = { age: 30 + h % 35, sex: fem ? 'f' : 'm' }; }
+  } catch (e) { /* wie bisher */ }
+  if (!person && d.who && /Ros/.test(d.who)) person = { age: 68 };
+  return { look, person };
+}
 function portrait(look, mood, ghost, who) {
   const c = document.createElement('canvas'); c.width = 48; c.height = 48; c.className = 'kpc'; const g = c.getContext('2d');
   try {
@@ -375,7 +391,7 @@ function pickTool(id) {
   const shake = () => { const c = document.querySelector('#sheet .card[data-t="' + id + '"]'); if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } try { navigator.vibrate && navigator.vibrate([12, 40, 12]); } catch (e) { /* egal */ } };
   if (lk) { shake(); return ui.toast(lockWhy(d)); }
   if (S.gold < (d.cost || 0)) { shake(); return ui.toast(T('k_poorX', { g: fmt((d.cost || 0) - Math.floor(S.gold)) })); }
-  ui.close(); curTool = id;
+  if (!(window.PCF && PCF.keepBuild())) ui.close(); curTool = id;   // PCFENSTER: am PC bleibt das Baumenü beim Bauen offen
   if (typeof G.setTool === 'function') G.setTool(id); else G.setGhost(id);
   if (G.ghost && !isRoad(id)) { mode = 'ghost'; ui.placing(); } else { mode = 'paint'; showTbar(); }
   try { navigator.vibrate && navigator.vibrate(8); } catch (e) { /* egal */ }
@@ -424,7 +440,7 @@ window.ui = {
       { const wy = $('kwhy'); if (wy) { const k = G.ghost && !$('place').hidden ? safe(() => G.ghostWhy(), '') : ''; const gw = !k && G.ghost && !$('place').hidden ? safe(() => G.ghostWish(), []) : []; wy.classList.toggle('good', !k && gw.length && gw.some(x => x.ok)); wy.classList.toggle('hint', !k && gw.length && !gw.some(x => x.ok)); if (k) { wy.textContent = tt(k) || T('cantPlace'); wy.hidden = false; } else if (gw.length) { const okN = gw.filter(x => x.ok); wy.textContent = okN.length ? t('s_gw_ok', { n: okN.map(x => x.name).join(', ') }) : t('s_gw_far', { n: gw[0].name, d: gw[0].dist - gw[0].r }); wy.hidden = false; } else wy.hidden = true; } }
       if (sheetKind === 'build') ui.buildRefresh();
       if (mode === 'paint') { if (!curTool || ('tool' in G && G.tool !== curTool && G.tool !== undefined)) { mode = null; $('tbar').hidden = true; } else $('tbtxt').classList.toggle('poor', S.gold < (G.BDEF[curTool].cost || 0)); }
-      if (G.ghost && !$('place').hidden) { $('okb').disabled = !G.canGhost() || S.gold < (safe(() => SIM.relocating, 0) ? SIM.moveCost() : (G.BDEF[G.ghost.t].cost || 0)) || safe(() => { const mb = SIM.movingB; return !!mb && mb.x === G.ghost.x && mb.y === G.ghost.y && (mb.r ? 1 : 0) === SIM.rot; }, false); }
+      if (G.ghost && !$('place').hidden) { $('okb').disabled = !G.canGhost() || S.gold < (safe(() => SIM.relocating, 0) ? SIM.moveCost() : (G.BDEF[G.ghost.t].cost || 0)) || safe(() => { const mb = SIM.movingB; return !!mb && mb.x === G.ghost.x && mb.y === G.ghost.y && SIM.rotOf(mb) === SIM.rot; /* DREH */ }, false); }
     } catch (e) { /* Logik noch nicht fertig geladen */ }
   },
   toast(s, minor, raw) {
@@ -452,8 +468,8 @@ window.ui = {
     el.id = 'kdlg'; el.className = (d.letter ? 'letter ' : '') + (d.ghost ? 'ghost' : ''); el.setAttribute('role', 'dialog'); el.dataset.dialogOpen = '1';
     const tag = d.questDone ? '<span class="kd-tag done">' + esc(T('k_questDone')) + ' ' + esc(d.questDone.title || '') + '</span>' : d.quest ? '<span class="kd-tag">' + esc(T('k_quest')) + ': ' + esc(d.quest.title || '') + '</span>' : d.letter ? '<span class="kd-tag mail">' + esc(T('k_letter')) + '</span>' : '';
     el.innerHTML = '<div class="kd-l"><div class="kd-port"></div><div class="kd-name"></div></div><div class="kd-paper">' + (tag ? tag + '<br>' : '') + '<div class="kd-tx"></div><div class="kd-goal" hidden></div><div class="kd-next" hidden><span></span><i></i></div></div><div class="kd-ch"></div>';
-    const pf = el.querySelector('.kd-port'); pf.appendChild(portrait(d.portraitLook || d.look, d.mood, d.ghost, d.person || (d.who && /Ros/.test(d.who) ? { age: 68 } : null))); const bb = d.mood && bubbleImg(d.mood); if (bb) pf.appendChild(bb);
-    const nm = el.querySelector('.kd-name'); nm.textContent = d.who || ''; nm.hidden = !d.who;
+    const pf = el.querySelector('.kd-port'); const pw = portWho(d); const sbc = d.spurBild && window.SPURBILD && SPURBILD.copy(d.spurBild, 'kpc'); pf.appendChild(sbc || portrait(pw.look, d.mood, d.ghost, pw.person));   // SPURBILD: Orts-Bild statt Platzhalter   // PORTRAET const bb = d.mood && bubbleImg(d.mood); if (bb) pf.appendChild(bb);
+    const nm = el.querySelector('.kd-name'); nm.textContent = d.who || ''; nm.hidden = !d.who; if (d.spurBild && /\S{12,}/.test(d.who || '')) nm.style.fontSize = '13px';   // SPURBILD: lange Ortsnamen passen ins Schild
     document.body.appendChild(el); document.body.classList.add('dlg-open');
     const tx = el.querySelector('.kd-tx'), ch = el.querySelector('.kd-ch'), nx = el.querySelector('.kd-next'), goal = el.querySelector('.kd-goal');
     let i = 0, n = 0, full = false, tm = 0, dead = false, chT = 0;
@@ -654,10 +670,10 @@ window.ui = {
     const auH = I.au && window.auImg ? '<h3>' + esc(t('s_bi_aus')) + '</h3><div class="klgl kaul">' + I.au.map(a => '<i class="' + (a[1] > 0 ? 'p' : 'm') + '"><span>' + auImg(a[0]) + ' ' + esc(t('s_ak_' + a[0])) + (a[3] && tt('s_auy_' + a[3]) ? ' <small>(' + esc(t('s_auy_' + a[3])) + ')</small>' : '') + '</span><u>' + (a[1] > 0 ? '+' : '−') + Math.abs(a[1]) + ' · ' + esc((a[2] === 1 ? t('s_lt_feld1') : t('s_lt_feld', { n: a[2] }))) + '</u></i>').join('') + '</div>' : '';
     const grH = I.lage && I.lage.grp && I.lage.grp !== 'alle' ? '<p class="sm mut">' + esc(t('s_bi_grp', { g: t('s_g1_' + I.lage.grp) })) + '</p>' : '';
     const lgH = I.lage ? grH + '<h3>' + esc(t('s_lg_line', { l: I.lage.label, v: (I.lage.total > 0 ? '+' : I.lage.total < 0 ? '−' : '±') + Math.abs(I.lage.total) })) + '</h3><div class="klgl">' + (I.lage.items.length ? I.lage.items.slice(0, 5).map(r => '<i class="' + (r.v > 0 ? 'p' : 'm') + '"><span>' + esc((r.n > 1 ? r.n + '× ' : '') + r.name) + '</span><u>' + (r.v > 0 ? '+' : '−') + Math.abs(r.v) + '</u></i>').join('') : '<small>' + esc(t('s_lg_none')) + '</small>') + '</div>' : '';
-    const h = '<div class="kbw"><div><div class="who"><img src="' + thumb(b.t) + '" alt=""><div><h2>' + esc(I.name || bName(b.t)) + '</h2><p class="sm mut">' + esc(bDesc(b.t)) + '</p></div></div>' + (I.lines || []).map(l => '<p>' + esc(l) + '</p>').join('') + (I.rent ? '<div class="krent"><span>' + esc(t('s_rentT')) + '</span>' + I.rent.opts.map(o => '<button class="ghost' + (o.lv === I.rent.lv ? ' on' + (I.rent.unmut >= 0.3 ? ' w' : '') : '') + '" data-rl="' + o.lv + '">' + esc(o.label) + '<small>' + fmt(o.g) + '\u00a0G</small></button>').join('') + '</div><p class="sm mut">' + esc(I.rent.opts[I.rent.lv].hint) + '</p>' : '') + (I.sort ? '<div class="krent"><span>' + esc(I.sort.label) + '</span>' + I.sort.opts.map(o => '<button class="ghost' + (o.id === I.sort.cur ? ' on' : '') + '" data-so="' + o.id + '">' + esc(o.label) + '</button>').join('') + '</div><p class="sm mut ksoh">' + esc(I.sort.hint) + '</p>' : '') +
-      '<div class="row">' + (I.closed && I.reno != null ? '<button id="renb" class="pri"' + (I.reno ? ' data-cost="' + I.reno + '"' : '') + '>' + esc(I.reno ? T('k_restore', { g: fmt(I.reno) }) : (tt('s_btnRenoFree') || T('k_restore', { g: 0 }))) + '</button>' : '') + ((I.actions || []).filter(a => a.id !== 'reno').map(a => '<button class="' + (a.id === 'stadt' || a.id === 'up' || a.id === 'reloc' ? 'pri' : 'ghost') + '" data-sa="' + esc(a.id) + '"' + (a.cost ? ' data-cost="' + a.cost + '"' : '') + '>' + esc(a.label) + '</button>').join('')) + (window.HAUS && HAUS.can(b) ? '<button class="ghost" data-haus="' + b.id + '">' + esc(HAUS.label()) + '</button>' : '') /* HAUS: Knopf „Ansehen“ (js/hausansicht.js) */ + (d.fixed ? '' : '<button id="delb" class="ghost">' + esc(T('k_tear')) + '</button>') + '</div></div><div>' + (I.units && lgH ? lgH : (lgH || auH || fx)) + (I.units ? '<h3>' + esc(T('k_flats')) + ' · ' + I.units.filter(x => x.people.length).length + '/' + I.units.length + '</h3><div class="kunits">' + (I.units.length > 4 ? I.units.filter(x => x.people.length).slice(0, 6) : I.units).map(x => '<span>' + esc(tt('s_u_whg') ? t('s_u_whg', { n: x.n }) : x.n) + '</span><b class="' + (x.people.length ? '' : 'fr') + '"' + (x.people[0] ? ' data-p="' + x.people[0].id + '"' : '') + '>' + esc(x.label) + '</b>').join('') + '</div>' : ppl(T('k_residents'), I.residents)) + ppl(T('k_staff'), I.staff) + '</div></div>';
+    const h = '<div class="kbw"><div><div class="who"><img src="' + thumb(b.t) + '" alt=""><div><h2>' + (() => { const n = String(I.name || bName(b.t)), i = I.lvMax ? n.lastIndexOf(' · ') : -1; return i < 0 ? esc(n) : esc(n.slice(0, i)) + ' <small class="kst-lv">' + esc(n.slice(i + 3)) + '</small>'; })() /* STAT: Stufe als eigenes Schildchen, nie getrennt */ + '</h2><p class="sm mut">' + esc(bDesc(b.t)) + '</p></div></div>' + (ui.statPh ? ui.statPh(b) : '') /* STAT */ + (ui.statLines ? ui.statLines(I.lines) : I.lines || []).map(l => '<p>' + esc(l) + '</p>').join('') + (I.rent ? '<div class="krent"><span>' + esc(t('s_rentT')) + '</span>' + I.rent.opts.map(o => '<button class="ghost' + (o.lv === I.rent.lv ? ' on' + (I.rent.unmut >= 0.3 ? ' w' : '') : '') + '" data-rl="' + o.lv + '">' + esc(o.label) + '<small>' + fmt(o.g) + '\u00a0G</small></button>').join('') + '</div><p class="sm mut">' + esc(I.rent.opts[I.rent.lv].hint) + '</p>' : '') + (I.sort ? '<div class="krent"><span>' + esc(I.sort.label) + '</span>' + I.sort.opts.map(o => '<button class="ghost' + (o.id === I.sort.cur ? ' on' : '') + '" data-so="' + o.id + '">' + esc(o.label) + '</button>').join('') + '</div><p class="sm mut ksoh">' + esc(I.sort.hint) + '</p>' : '') +
+      '<div class="row">' + (I.closed && I.reno != null ? '<button id="renb" class="pri"' + (I.reno ? ' data-cost="' + I.reno + '"' : '') + '>' + esc(I.reno ? T('k_restore', { g: fmt(I.reno) }) : (tt('s_btnRenoFree') || T('k_restore', { g: 0 }))) + '</button>' : '') + ((I.actions || []).filter(a => a.id !== 'reno' && !a.sub).map(a => '<button class="' + (a.id === 'stadt' || a.id === 'up' || a.id === 'reloc' || a.id === 'bank' /* BANKKNOPF */ ? 'pri' : 'ghost') + '" data-sa="' + esc(a.id) + '"' + (a.cost ? ' data-cost="' + a.cost + '"' : '') + '>' + esc(a.label) + '</button>').join('')) + (window.HAUS && HAUS.can(b) ? '<button class="ghost" data-haus="' + b.id + '">' + esc(HAUS.label()) + '</button>' : '') /* HAUS: Knopf „Ansehen“ (js/hausansicht.js) */ + (d.fixed ? '' : '<button id="delb" class="ghost">' + esc(T('k_tear')) + '</button>') + '</div>' + ((I.actions || []).some(a => a.sub) ? '<div class="row kft">' + I.actions.filter(a => a.sub).map(a => '<button class="' + (a.id === 'firmaBuy' ? 'pri' : 'ghost') + '" data-sa="' + esc(a.id) + '"' + (a.cost ? ' data-cost="' + a.cost + '"' : '') + '><b>' + esc(a.label) + '</b><small>' + esc(a.sub) + '</small></button>').join('') + '</div>' : '') /* FIRMTEXT: Firmen-Knöpfe mit Erklärzeile, eigene Reihe */ + '</div><div>' + (ui.statPh ? ui.statPh(b, 1) : '') /* STAT */ + (I.units && lgH ? lgH : (lgH || auH || fx)) + (I.units ? '<h3>' + esc(T('k_flats')) + ' · ' + I.units.filter(x => x.people.length).length + '/' + I.units.length + '</h3><div class="kunits">' + (I.units.length > 4 ? I.units.filter(x => x.people.length).slice(0, 6) : I.units).map(x => '<span>' + esc(tt('s_u_whg') ? t('s_u_whg', { n: x.n }) : x.n) + '</span><b class="' + (x.people.length ? '' : 'fr') + '"' + (x.people[0] ? ' data-p="' + x.people[0].id + '"' : '') + '>' + esc(x.label) + '</b>').join('') + '</div>' : ppl(T('k_residents'), I.residents)) + ppl(T('k_staff'), I.staff) + '</div></div>';
     if (refresh && sheetKind === 'binfo' && $('sheet').querySelector('.body')) { if (h === ui._bh) return; $('sheet').querySelector('.body').innerHTML = h; } else { ui._bt0 = performance.now(); sheet('binfo', '<div class="body">' + h + '</div>', b); sheetT = setInterval(() => sheetKind === 'binfo' && sheetObj === b ? ui.binfo(b, true) : clearInterval(sheetT), 1200); }
-    ui._bh = h;
+    ui._bh = h; if (ui.statFill) ui.statFill();   // STAT
     for (const ub of document.querySelectorAll('#sheet .kunits b[data-p]')) ub.onclick = () => ui.file({ id: +ub.dataset.p });
     for (const pb of document.querySelectorAll('#sheet .plist button')) pb.onclick = () => ui.file({ id: +pb.dataset.p });
     for (const ab of document.querySelectorAll('#sheet .row [data-sa]')) ab.onclick = ev => { if (ev && ev.isTrusted && performance.now() - (ui._bt0 || 0) < 450) return; const a = (safe(() => G.buildingInfo(b).actions, []) || []).find(x => x.id === ab.dataset.sa); if (a) safe(() => a.fn()); if (ab.dataset.sa === 'move' || ab.dataset.sa === 'firma') return; ui._bh = ''; ui.binfo(b, true); };
@@ -752,9 +768,10 @@ if ($('kfol')) $('kfol').onclick = () => { safe(() => GG().follow(0)); ui.update
 $('zin').onclick = () => safe(() => GG().zoom(1)); $('zout').onclick = () => safe(() => GG().zoom(-1));
 for (const b of document.querySelectorAll('#speed button')) b.onclick = () => { safe(() => GG().setSpeed(+b.dataset.s)); ui.update(); };
 // Drehen: Q/E am Rechner, runder Knopf am Handy
-const rotNow = () => { const G = GG(); if (mode !== 'ghost' || !G.ghost || !G.rotGhost) return false; G.rotGhost(); ui.placing(); return true; };
-if ($('rotb')) $('rotb').onclick = rotNow;
-addEventListener('keydown', ev => { if (ev.ctrlKey || ev.metaKey || ev.altKey) return; const k = (ev.key || '').toLowerCase(); if ((k === 'q' || k === 'e') && !/^(input|textarea|select)$/i.test((ev.target && ev.target.tagName) || '') && rotNow()) ev.preventDefault(); });
+const rotNow = dir => { const G = GG(); if (mode !== 'ghost' || !G.ghost || !G.rotGhost) return false; G.rotGhost(dir); ui.placing(); return true; };   // DREH: 4 Richtungen (Q links herum, E/Knopf rechts herum)
+let rotTapT = 0;   // DREH: Touch löst click ggf. doppelt aus → binnen 250 ms nur einmal drehen
+if ($('rotb')) $('rotb').onclick = e => { const n = performance.now(); if (n - rotTapT < 250) return; rotTapT = n; rotNow(1); };   // DREH
+addEventListener('keydown', ev => { if (ev.ctrlKey || ev.metaKey || ev.altKey) return; const k = (ev.key || '').toLowerCase(); if ((k === 'q' || k === 'e') && !/^(input|textarea|select)$/i.test((ev.target && ev.target.tagName) || '') && rotNow(k === 'q' ? -1 : 1)) ev.preventDefault(); });   // DREH
 $('okb').onclick = () => { const G = GG(); if (G.confirmGhost && G.confirmGhost()) { if (!G.ghost) toolOff(); else ui.placing(); } ui.update(); };
 $('nob').onclick = () => toolOff();
 $('tbdone').onclick = () => toolOff();
@@ -887,7 +904,7 @@ try {
   addEventListener('pointerup', upF, true); addEventListener('pointercancel', upF, true);
   ui.keepGhost = () => { const G = GG(), g = G.ghost; if (down || !g || !G.view || !$('place') || $('place').hidden) return; ui.lagePos(); const B = ui.ghostRect; if (!B) return;
     const R = id => { const n = $(id); if (!n || n.hidden) return null; const r = n.getBoundingClientRect(); return r.height ? r : null; }, pl = R('place'), top = Math.max(4, ...['top', 'khud', 'goal'].map(R).filter(Boolean).map(r => r.bottom + 6)), bot = (pl ? pl.top : innerHeight) - 14;
-    let dy = 0, dx = 0; const hb = B.bottom - B.top; if (B.bottom > bot) dy = B.bottom - bot; if (B.top - dy < top) dy = hb > bot - top ? B.bottom - bot : B.top - top; if (B.left < 8) dx = B.left - 8; else if (B.right > innerWidth - 8) dx = B.right - innerWidth + 8;
+    let dy = 0, dx = 0; const hb = B.bottom - B.top; if (B.bottom > bot) dy = B.bottom - bot; if (B.top - dy < top) dy = hb > bot - top ? B.bottom - bot : B.top - top; const RE = window.PCF ? PCF.rightEdge() : innerWidth; /* PCFENSTER: offenes Baumenü rechts */ if (B.left < 8) dx = B.left - 8; else if (B.right > RE - 8) dx = B.right - RE + 8;
     if (Math.abs(dy) < 2 && Math.abs(dx) < 2) return; const v = G.view, r = $('game').getBoundingClientRect(), k = v.VW / r.width, sx = v.cam.x, sy = v.cam.y, tx = dx * k, ty = dy * k, t0 = performance.now(), me = camA = {};
     const st = () => { if (camA !== me || down || !GG().ghost) return; const q = Math.min(1, (performance.now() - t0) / 260), e = 1 - Math.pow(1 - q, 3); v.cam.x = sx + tx * e; v.cam.y = sy + ty * e; if (q < 1) requestAnimationFrame(st); }; requestAnimationFrame(st); };
   { const st = document.createElement('style'); st.textContent = /* BAU2 */
@@ -925,7 +942,7 @@ try {
   const safe0 = f => { try { return f(); } catch (e) { console.warn(e); return null; } };
   function plan() { const a = P.start, b = P.cur || a, tp = window.G && G.tool; P.res = null; if (!a || !tp) return [];
     if (kind(tp) === 'fl' || kind(tp) === 'flab') { const c = [Math.max(a[0] - 15, Math.min(a[0] + 15, b[0])), Math.max(a[1] - 15, Math.min(a[1] + 15, b[1]))];   // FLAECHE: Vorschau aus FLAECHE.pruefen (n/max, rot abgeschnitten)
-      if (kind(tp) === 'fl') { const r = P.res = safe0(() => SIM.flMalen(flD(tp).fl, a[0], a[1], c[0], c[1], true)); return r ? r.felder : []; }
+      if (kind(tp) === 'fl') { const r = P.res = safe0(() => SIM.flMalen(flD(tp).fl, a[0], a[1], c[0], c[1], true)); safe0(() => zugAus(tp, a, c, r)); /* MARKTZUG */ return r ? r.felder : []; }
       const id = P.flId || 0, o = []; for (let y = Math.min(a[1], c[1]); y <= Math.max(a[1], c[1]); y++) for (let x = Math.min(a[0], c[0]); x <= Math.max(a[0], c[0]); x++) { const v = SIM.flAt(x, y); if (v && (!id || v === id)) o.push([x, y]); }
       P.res = o.length ? safe0(() => SIM.flAbriss(a[0], a[1], c[0], c[1], { id, nurPruefen: 1 })) : null; return o; }
     const o = [], push = (x, y) => { if (!o.some(t => t[0] === x && t[1] === y) && ok(tp, x, y)) o.push([x, y]); };
@@ -948,39 +965,68 @@ try {
     if (g.mode === 'pan') { const v = G.view, r = $('game').getBoundingClientRect(); v.cam.x -= dx * v.VW / r.width; v.cam.y -= dy * v.VH / r.height; return; }
     if (g.mode === 'end' || g.mode === 'start') { const t = tileAt(e.clientX, e.clientY); if (g.mode === 'end') P.cur = t; else { if (!P.cur) P.cur = P.start; P.start = t; } P.tiles = plan(); show(); } }, true);
   const up = e => { if (!g) { setTimeout(() => { if (!g) P.live = false; }, 0); return; } if (e.pointerId !== g.id) return; const m = g.mode; g = null; setTimeout(() => { P.live = false; }, 0);
-    if (m === 'wait') { const t = tileAt(e.clientX, e.clientY); if (!P.start) { P.start = t; P.cur = t; } else P.cur = t; P.tiles = plan(); show(); } };
+    if (m === 'wait') { const t = tileAt(e.clientX, e.clientY); if (!P.start && kind(G.tool) === 'fl' && zugStart(G.tool, t)) { /* MARKTZUG: erster Tipp = ganze erlaubte Größe bzw. vorhandene Fläche mit Griffen */ } else if (!P.start) { P.start = t; P.cur = t; } else P.cur = t; P.tiles = plan(); show(); } };
   addEventListener('pointerup', up, true); addEventListener('pointercancel', e => { if (g && e.pointerId === g.id) { g = null; P.live = false; } }, true);
   const pv = document.createElement('div'); pv.id = 'kfldpv'; pv.hidden = true; document.body.appendChild(pv);
-  const st = document.createElement('style'); st.textContent = '#kfldpv{position:fixed;inset:0;pointer-events:none;z-index:15}#kfldpv[hidden]{display:none}#kfldpv i{position:absolute;width:22px;height:12px;margin:-6px 0 0 -11px;border-radius:50%;background:#9be06a;box-shadow:0 0 0 2px #2f6a2a;opacity:.9}#kfldpv.line i{background:#ffe28a;box-shadow:0 0 0 2px #8a5a12}#kfldpv.rm i{background:#f08a7a;box-shadow:0 0 0 2px #8a2a1a}#kfldpv i.s,#kfldpv i.e{width:30px;height:16px;margin:-8px 0 0 -15px;background:#ffd84a;box-shadow:0 0 0 3px #6b4a12}#kfldpv i.rx{background:repeating-linear-gradient(45deg,#e8553f 0 3px,#f9d6cf 3px 6px);box-shadow:0 0 0 2px #8a1a10}#kfldpv b.cnt{position:absolute;z-index:2;transform:translateX(-50%);padding:1px 8px;font-weight:400;font-size:17px;color:#1f5a1c;background:#eaf7dc;border:2px solid #3f8a3a;border-radius:7px;white-space:nowrap}#kfldpv b.cnt.voll{color:#8a1a10;background:#fde3dc;border-color:#b0301e}#fldok[hidden]{display:none}'; document.head.appendChild(st);
+  const st = document.createElement('style'); st.textContent = '#kfldpv{position:fixed;inset:0;pointer-events:none;z-index:15}#kfldpv[hidden]{display:none}#kfldpv i{position:absolute;width:22px;height:12px;margin:-6px 0 0 -11px;border-radius:50%;background:#9be06a;box-shadow:0 0 0 2px #2f6a2a;opacity:.9}#kfldpv.line i{background:#ffe28a;box-shadow:0 0 0 2px #8a5a12}#kfldpv.rm i{background:#f08a7a;box-shadow:0 0 0 2px #8a2a1a}#kfldpv i.s,#kfldpv i.e{width:30px;height:16px;margin:-8px 0 0 -15px;background:#ffd84a;box-shadow:0 0 0 3px #6b4a12}#kfldpv i.rx{background:repeating-linear-gradient(45deg,#e8553f 0 3px,#f9d6cf 3px 6px);box-shadow:0 0 0 2px #8a1a10}#kfldpv b.cnt{position:absolute;z-index:2;transform:translateX(-50%);padding:1px 8px;font-weight:400;font-size:17px;color:#1f5a1c;background:#eaf7dc;border:2px solid #3f8a3a;border-radius:7px;white-space:nowrap}#kfldpv b.cnt.voll{color:#8a1a10;background:#fde3dc;border-color:#b0301e}#fldok[hidden],#flaus[hidden]{display:none}#flaus{padding-left:6px;padding-right:6px;letter-spacing:-.02em}'; document.head.appendChild(st);
+  // MARKTZUG: erster Tipp mit Flächen-Werkzeug → gleich die ganze erlaubte Größe vorschlagen (Griffe zum Anpassen); Tipp auf eigene Fläche → Griffe an ihren Ecken (Erweitern ohne Umweg)
+  const flBox = id => { const f = window.FLAECHE && FLAECHE.get(id); return f ? [[f.box[0], f.box[1]], [f.box[2], f.box[3]]] : null; };
+  function zugGreifen(id) { const bx = flBox(id); if (!bx) return false; P.start = bx[0]; P.cur = bx[1]; P.knick = false; P.tiles = plan(); show(); return true; }
+  function zugStart(tp, t) { const F = window.FLAECHE, typ = flD(tp).fl; if (!F || !typ) return false; const v = SIM.flAt(t[0], t[1]), f = v && F.get(v);
+    if (f) { if (f.typ !== typ) return false; const bx = flBox(v); P.start = bx[0]; P.cur = bx[1]; P.knick = false; return true; }
+    const d = F.FLDEF[typ], mb = Math.max(1, d.minBreite || 1), kf = d.kostenFeld || 1, gold = Math.max(0, G.S.gold);
+    let mx = typ === 'park' ? 4 : d.max[0]; mx = Math.max(mb * mb, Math.min(mx, Math.floor(gold / kf)));
+    let dim = null; for (let w = mb; w * mb <= mx; w++) { const h = Math.floor(mx / w); if (h < mb) continue; const q = [w, h]; if (!dim || w * h > dim[0] * dim[1] || (w * h === dim[0] * dim[1] && Math.abs(w - h) < Math.abs(dim[0] - dim[1]))) dim = q; }
+    if (!dim) return false; let best = null;
+    for (const [w, h] of dim[0] === dim[1] ? [dim] : [[Math.min(...dim), Math.max(...dim)], [Math.max(...dim), Math.min(...dim)]]) for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const c = [t[0] + sx * (w - 1), t[1] + sy * (h - 1)], r = safe0(() => F.pruefen(typ, t[0], t[1], c[0], c[1], { frei: SIM.flFrei, budget: gold })); if (!r) continue;
+      const sc = r.erlaubt * 100 - r.ab.length - r.schmal.length - r.zuTeuer.length - r.blockiert.length; if (!best || sc > best.sc) best = { sc, c, n: r.erlaubt }; }
+    if (!best || !best.n) return false; P.start = t; P.cur = best.c; P.knick = false; return true; }
+  // MARKTZUG: Grenze der Stufe beim Ziehen – wie viele Felder ein Ausbau sofort bringen würde (P.aus), „Ausbauen + bauen“ in einem Zug
+  function zugAus(tp, a, c, R) { P.aus = null; if (!R || !R.ab.length || !window.FLAECHE) return; const typ = flD(tp).fl, d = FLAECHE.FLDEF[typ], lv = R.glv || 1; if (lv >= 4) return;
+    if ((typ === 'sport' || typ === 'eis') && lv >= 2 && (+(G.S.flags && G.S.flags.kapitel) || 1) < lv) return;
+    const ids = (R.gids || []).slice().sort((p, q) => FLAECHE.get(q).lv - FLAECHE.get(p).lv), id = ids[0] || 0;
+    const ak = id ? FLAECHE.ausbauKosten(id) : Math.round(d.lvKosten[0] * Math.max(1, Math.sqrt(Math.min(R.n, d.max[0]) / d.wirk.nRef))); if (ak == null) return;
+    const R2 = safe0(() => FLAECHE.pruefen(typ, a[0], a[1], c[0], c[1], { frei: SIM.flFrei, budget: Math.max(0, G.S.gold - ak), lvPlus: 1 })); if (!R2 || R2.erlaubt <= R.erlaubt) return;
+    P.aus = { id, ak, R2, plus: R2.erlaubt - R.erlaubt, lv2: Math.min(4, lv + 1), kosten: ak + R2.kosten }; }
+  function commitAus() { const A = P.aus, tp = G.tool; if (!A || kind(tp) !== 'fl' || !P.start) return; const typ = flD(tp).fl, a = P.start, b = P.cur || a, c = [Math.max(a[0] - 15, Math.min(a[0] + 15, b[0])), Math.max(a[1] - 15, Math.min(a[1] + 15, b[1]))];
+    if (G.S.gold < A.kosten) return window.ui && ui.toast(t('s_no_geldX', { g: Math.ceil(A.kosten - G.S.gold) }));
+    let id = A.id; if (!id) { const r = safe0(() => SIM.flMalen(typ, a[0], a[1], c[0], c[1])); if (!r || !r.ids || !r.ids.length) return; id = r.ids[0]; }
+    if (safe0(() => SIM.flAusbau(id))) safe0(() => SIM.flMalen(typ, a[0], a[1], c[0], c[1]));
+    const nid = SIM.flAt(a[0], a[1]) || id, f = FLAECHE.get(nid) || FLAECHE.get(id); if (f) window.ui && ui.toast(L('{b} auf Stufe {l}: {n}/{m} Felder', '{b} now level {l}: {n}/{m} tiles').replace('{b}', SIM.flName(f.typ)).replace('{l}', f.lv).replace('{n}', f.n).replace('{m}', FLAECHE.maxOf(f.id || nid)), true);
+    P.aus = null; if (!(f && zugGreifen(f.id || nid))) { P.start = null; P.cur = null; P.tiles = []; P.res = null; show(); } window.ui && ui.update(); }
   function commit() { const tp = G.tool;
     if (kind(tp) === 'fl' || kind(tp) === 'flab') { const a = P.start, b = P.cur || a; if (!a) return; const c = [Math.max(a[0] - 15, Math.min(a[0] + 15, b[0])), Math.max(a[1] - 15, Math.min(a[1] + 15, b[1]))];   // FLAECHE
       const r = kind(tp) === 'fl' ? safe0(() => SIM.flMalen(flD(tp).fl, a[0], a[1], c[0], c[1])) : safe0(() => SIM.flAbriss(a[0], a[1], c[0], c[1], { id: P.flId || 0 }));
       if (r && kind(tp) === 'fl' && r.ids && r.ids.length) { const f = FLAECHE.get(r.ids[0]); window.ui && ui.toast(L('{b}: {n}/{m} Felder', '{b}: {n}/{m} tiles').replace('{b}', SIM.flName(f.typ)).replace('{n}', f.n).replace('{m}', FLAECHE.maxOf(r.ids[0])), true); }
       else if (r && kind(tp) === 'flab' && r.felder) window.ui && ui.toast(L('{n} Felder abgerissen · +{g}\u00a0G', '{n} tiles removed · +{g}\u00a0G').replace('{n}', r.felder + (r.mitEntfernt || 0)).replace('{g}', r.erstattung || 0), true);
+      if (r && kind(tp) === 'fl' && r.ids && r.ids.length && zugGreifen(r.ids[0])) { window.ui && ui.update(); return; }   // MARKTZUG: Griffe bleiben an der neuen Fläche → gleich weiterziehen
       P.start = null; P.cur = null; P.tiles = []; P.res = null; show(); window.ui && ui.update(); if (kind(tp) === 'flab') { P.flId = 0; G.setTool && G.setTool(null); } return; }
     if (tp === 'road_remove' && ui.roadWarn && !commit.ok) { const tl = P.tiles.slice(); return ui.roadWarn(tl, () => { commit.ok = 1; P.tiles = tl; G.setTool && G.setTool('road_remove'); commit(); commit.ok = 0; G.setTool && G.setTool(null); }); } const d = G.BDEF[tp]; let n = 0; for (const [x, y] of P.tiles) { if (G.S.gold < (d.cost || 0)) break; if (orig.call(SIM, tp, x, y, true)) n++; } if (n) SIM.sfx && SIM.sfx('tick'); P.start = null; P.cur = null; P.tiles = []; show(); window.ui && ui.update(); }
   function show() { const G = window.G, tool = G && G.tool; let b = $('fldok');
     if (!b && $('tbdone')) { b = document.createElement('button'); b.id = 'fldok'; b.className = 'pri'; b.type = 'button'; $('tbdone').before(b); b.onclick = e => { e.stopPropagation(); commit(); }; }
     if (!kind(tool)) { P.start = null; P.cur = null; P.tiles = []; }
     const on = !!kind(tool) && P.tiles.length > 0;
+    { let ba = $('flaus'); if (!ba && b) { ba = document.createElement('button'); ba.id = 'flaus'; ba.className = 'pri'; ba.type = 'button'; b.after(ba); ba.onclick = e => { e.stopPropagation(); commitAus(); }; }   // MARKTZUG: Ausbauen + bauen in einem Zug
+      const A = kind(tool) === 'fl' && P.start ? P.aus : null; if (ba) { ba.hidden = !A; if (A) { ba.textContent = L('Stufe {l} + bauen · {g}\u00a0G', 'Level {l} + build · {g}\u00a0G').replace('{l}', A.lv2).replace('{g}', String(A.kosten).replace(/\B(?=(\d{3})+(?!\d))/g, en() ? ',' : '.')); ba.disabled = G.S.gold < A.kosten; } } }
     const fk = kind(tool), R = (fk === 'fl' || fk === 'flab') ? P.res : null, red = fk === 'fl' && R ? R.ab.concat(R.schmal, R.zuTeuer) : fk === 'flab' && R && R.mit ? R.mit : [];   // FLAECHE
     if (b) { b.hidden = !on; if (on) { const c = fk === 'fl' && R ? R.kosten : P.tiles.length * (G.BDEF[tool].cost || 0);
       b.textContent = fk === 'flab' ? L('Abreißen', 'Remove') + ' (' + (P.tiles.length + red.length) + ')' : fk === 'fl' && R ? L('Bauen', 'Build') + ' (' + R.text + ' · ' + c + '\u00a0G)' : (tool === 'road_remove' ? L('Entfernen', 'Remove') : L('Bauen', 'Build')) + ' (' + P.tiles.length + ' · ' + c + '\u00a0G)'; b.disabled = fk !== 'flab' && G.S.gold < c; } }
     { const h = $('tbhint'); if (h && (fk === 'fl' || fk === 'flab')) h.textContent = flHint(tool, R); else if (h && kind(tool)) h.textContent = !P.start ? L('Startpunkt antippen', 'Tap the starting point') : kind(tool) === 'line' ? L('Vom gelben Punkt ziehen = Strecke · Tippen = Endpunkt', 'Drag from the yellow dot = route · tap = end point') : L('Vom gelben Punkt ziehen = Fläche', 'Drag from the yellow dot = area'); }
-    const on2 = on || (!!R && red.length > 0 && !!P.start);   // FLAECHE: auch nur rote (abgeschnittene) Felder zeigen
+    const on2 = on || (!!R && red.length > 0 && !!P.start) || (fk === 'line' && !!P.start) || (fk === 'fl' && !!P.start);   /* MARKTZUG: Griffe auch ohne neue Felder (fertige Fläche) */   /* WEGKARTE: gelber Startpunkt auch auf schon gebautem Weg */   // FLAECHE: auch nur rote (abgeschnittene) Felder zeigen
     pv.hidden = !on2; pv.className = kind(tool) === 'line' ? (tool === 'road_remove' ? 'line rm' : 'line') : fk === 'flab' ? 'line rm' : '';
-    P.red = on2 ? red : []; P.cnt = fk === 'fl' && R ? R.text : '';
+    P.red = on2 ? red : []; P.cnt = fk === 'fl' && R ? R.text + (P.aus ? L(' · +{n} mit Stufe {l}', ' · +{n} at level {l}').replace('{n}', P.aus.plus).replace('{l}', P.aus.lv2) : '') : '';   // MARKTZUG: Grenze am Griff
     if (on2) { const n = P.tiles.length + P.red.length + 2 + (P.cnt ? 1 : 0), sig = P.tiles.length + ',' + P.red.length + ',' + P.cnt; if (pv.children.length !== n || pv._sig !== sig) { pv._sig = sig; pv.innerHTML = '<i class="s"></i><i class="e"></i>' + P.tiles.map(() => '<i></i>').join('') + P.red.map(() => '<i class="rx"></i>').join('') + (P.cnt ? '<b class="cnt' + (R.voll || R.schmal.length ? ' voll' : '') + '">' + P.cnt + '</b>' : ''); } } pos(); }
-  function flHint(tool, R) { const d = flD(tool); if (!P.start) return d.flAb ? L('Ecke antippen – dann zur anderen Ecke ziehen', 'Tap a corner – then drag to the other corner') : L('Startpunkt antippen – dann am gelben Griff ziehen', 'Tap the starting point – then drag the yellow handle');
+  function flHint(tool, R) { const d = flD(tool); if (!P.start) return d.flAb ? L('Ecke antippen – dann zur anderen Ecke ziehen', 'Tap a corner – then drag to the other corner') : L('Platz antippen – die Fläche wird vorgeschlagen, Griffe ziehen = Größe', 'Tap a spot – the area is suggested, drag the handles to resize');   // MARKTZUG
     if (d.flAb) return R && R.mitEntfernt ? L('{n} schmale Reste gehen mit (mind. 2 Felder breit)', '{n} narrow leftovers go too (min. 2 tiles wide)').replace('{n}', R.mitEntfernt) : L('Rot = wird abgerissen · halbe Kosten zurück', 'Red = removed · half the cost back');
-    if (!R) return ''; const nm = SIM.flName(d.fl), w = R.hinweis === 'ausbauen' ? L(' · Rot: Ausbauen für mehr Fläche', ' · Red: upgrade for more space') : R.hinweis === 'mindestbreite' ? L(' · Rot: mind. 2 Felder breit', ' · Red: at least 2 tiles wide') : R.hinweis === 'geld' ? L(' · Rot: zu wenig Geld', ' · Red: not enough money') : R.blockiert.length && !R.erlaubt ? L(' · hier ist kein Platz', ' · no room here') : '';
+    if (!R) return ''; const nm = SIM.flName(d.fl), w = R.hinweis === 'ausbauen' ? (P.aus ? L(' · Rot: +{n} Felder ab Stufe {l} (Ausbau {g}\u00a0G)', ' · Red: +{n} tiles from level {l} (upgrade {g}\u00a0G)').replace('{n}', P.aus.plus).replace('{l}', P.aus.lv2).replace('{g}', P.aus.ak) : (R.glv || 1) >= 4 ? L(' · Rot: größer geht nicht', ' · Red: maximum size') : L(' · Rot: Ausbauen für mehr Fläche', ' · Red: upgrade for more space')) : R.hinweis === 'mindestbreite' ? L(' · Rot: mind. {b} Felder breit', ' · Red: at least {b} tiles wide').replace(/\{b\}/g, FLAECHE.FLDEF[d.fl].minBreite || 2) : R.hinweis === 'geld' ? L(' · Rot: zu wenig Geld', ' · Red: not enough money') : R.blockiert.length && !R.erlaubt && !R.schon ? L(' · hier ist kein Platz', ' · no room here') : !R.erlaubt ? L(' · Griff ziehen = erweitern', ' · drag a handle to expand') : ''   /* MARKTZUG */;
     const f0 = FLAECHE.get(SIM.flAt(P.start[0], P.start[1])), up = FLAECHE.FLDEF[d.fl].upFeld[(f0 && f0.typ === d.fl ? f0.lv : 1) - 1] * R.erlaubt; return nm + ': ' + R.text + L(' Felder', ' tiles') + (up ? ' · ' + L('Unterhalt', 'upkeep') + ' +' + Math.round(up) + '\u00a0G/' + L('Monat', 'month') : '') + w; }
   function pos() { if (pv.hidden || !window.G || !G.clientOf) return; const at = (d, t) => { if (!d || !t) return; const p = G.clientOf(t[0] * 16 + 8, t[1] * 16 + 8, 0); d.style.left = Math.round(p[0]) + 'px'; d.style.top = Math.round(p[1]) + 'px'; };
     at(pv.children[0], P.start); at(pv.children[1], P.cur || P.start); P.tiles.forEach((tl, i) => at(pv.children[i + 2], tl)); (P.red || []).forEach((tl, i) => at(pv.children[P.tiles.length + 2 + i], tl));
     if (P.cnt) { const c = pv.lastElementChild, e = P.cur || P.start; if (c && c.classList.contains('cnt')) { const p = G.clientOf(e[0] * 16 + 8, e[1] * 16 + 8, 0); c.style.left = Math.round(p[0]) + 'px'; c.style.top = Math.round(p[1] - 30) + 'px'; } } }   // FLAECHE: Zähler „23/25“ am Griff
   const loop = () => { if (window.G && G.tool !== undefined) { if (!kind(G.tool) && (P.start || !pv.hidden)) show(); else if (kind(G.tool)) pos(); } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   setInterval(() => { if (window.G && kind(G.tool)) { P.tiles = P.start ? plan() : []; show(); } }, 500);
-  window.PLAN = { get tiles() { return P.tiles; }, get start() { return P.start; }, get res() { return P.res; }, commit, kind, set flId(v) { P.flId = v || 0; }, set(a, b) { P.start = a; P.cur = b || a; P.tiles = plan(); show(); } };   // FLAECHE: set() für Tests/Flächen-Fenster
+  window.PLAN = { get tiles() { return P.tiles; }, get start() { return P.start; }, get res() { return P.res; }, commit, kind, set flId(v) { P.flId = v || 0; }, set(a, b) { P.start = a; P.cur = b || a; P.tiles = plan(); show(); }, greif: id => zugGreifen(id), get aus() { return P.aus; }, commitAus };   // MARKTZUG: greif(id) = Griffe an eine Fläche   // FLAECHE: set() für Tests/Flächen-Fenster
 })();
 
 // ---------- Bezahlen überall gleich: zu teure Knöpfe grau + „Es fehlen X G“ (live), Tipp darauf = Hinweis mit Ziel-Rechner ----------
@@ -1085,6 +1131,7 @@ try {
 
 // ---------- PC: Fenster am Titel verschiebbar (r29) – Position pro Fenster-Art gemerkt, Doppelklick = zurück; Handy unverändert ----------
 (() => {
+  return;   // PCFENSTER: ersetzt durch pcfenster.js (alle Fenster, Größe, Esc)
   const PC = () => matchMedia('(pointer:fine)').matches && innerWidth >= 900, KEY = 'fogwick_winpos';
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }, store = o => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* egal */ } };
   const kindOf = el => el.id === 'sfb-panel' ? 'ankunft' : (window.ui && ui.open) || '';
@@ -1107,7 +1154,7 @@ try {
 // ---------- Verschieben (r29): Knopf im Gebäudefenster → Platzieren mit Drehen/Lage; Bestätigen versetzt das Gebäude ----------
 (() => {
   const $ = id => document.getElementById(id);
-  ui.moveB = b => { const G = window.G; if (!G || !SIM.moveStart(b)) return; ui.close(); const r = b.r ? 1 : 0;
+  ui.moveB = b => { const G = window.G; if (!G || !SIM.moveStart(b)) return; ui.close(); const r = SIM.rotOf(b);   /* DREH */
     { const d = G.BDEF[b.t], po = d.paintObj; if (po) d.paintObj = 0; try { G.setGhost(b.t); } finally { if (po) d.paintObj = po; } } SIM.setRot(r); /* TIPP: Pinsel-Deko (Bäume, Blumen, Felder) zum Verschieben als einzelner Schatten */ if (G.ghost) { G.ghost.x = b.x; G.ghost.y = b.y; } G.ghostTo && G.ghostTo(b.x, b.y); ui.placing(); };
   const boot = () => { const G = window.G; if (!G || !G.place || !ui.placing) return setTimeout(boot, 200);
     const op = G.place; G.place = function (tp, x, y) { const mb = SIM.movingB; if (mb && mb.t === tp) { const ok = SIM.moveTo(x, y); if (ok) setTimeout(() => { if (window.G.ghost && window.G.ghost.t === tp && !SIM.movingB) ui.endPlacing(); }, 0); return ok; } return op.apply(this, arguments); };   // TIPP: nach dem Versetzen Schatten weg (Deko würde sonst weiter „bauen“)
@@ -1127,13 +1174,21 @@ try {
       h = '<div class="kbk"><div class="kbk-row"><span>' + esc(t('s_bk_dep')) + '</span><b>' + fmt(dep) + '\u00a0G</b></div>' +
         '<div class="kbk-w">' + Object.keys(cnt).map(k => '<span class="w-' + k + '">' + esc(t('s_wl_' + k)) + ' <b>' + cnt[k] + '</b></span>').join('') + '</div>' + (window.WOHLUI ? WOHLUI.bankNote() : '') +   /* WOHL */
         '<div class="kbk-row"><span>' + esc(t('s_bk_rate')) + '</span><span class="kbk-seg">' + ['niedrig', 'mittel', 'hoch'].map(k => '<button data-br="' + k + '" class="' + (k === r ? 'on' : '') + '">' + esc(t('s_bk_' + k)) + '</button>').join('') + '</span></div><p class="mut sm">' + esc(t('s_bk_rate_d')) + '</p>' +
-        '<h3>' + esc(t('s_bk_loan')) + '</h3>' + (L ? '<p>' + esc(t('s_bk_debt', { g: fmt(L.debt) })) + '</p>' + (L.debt > Math.max(1, net + SIM.rateT().kredit) * 4 ? '<p class="warn">' + esc(t('s_bk_warn')) + '</p>' : '') : '<p>' + esc(t('s_bk_none', { g: fmt(lim), z })) + '</p>') +
+        '<h3>' + esc(t('s_bk_loan')) + '</h3>' + (L ? '<p>' + esc(t('s_bk_debt', { g: fmt(L.debt) })) + '</p>' + (L.debt > Math.max(1, net + SIM.rateT().kredit) * 4 ? '<p class="warn">' + esc(t('s_bk_warn')) + '</p>' : '') + ui._tilgH(L) : '<p>' + esc(t('s_bk_none', { g: fmt(lim), z })) + '</p>') +
         '<div class="row">' + [500, 1000, 2500].filter(g => (L ? L.debt : 0) + g * (1 + SIM.BANK_R[r].loan) <= lim * 1.2).map(g => '<button class="ghost" data-loan="' + g + '">' + esc(t('s_bk_take', { g: fmt(g) })) + '</button>').join('') + '</div></div>'; }
-    { const bb = SIM.bankB; if (bb && SIM.bankOn()) { const I = window.G.buildingInfo(bb), up = (I.actions || []).find(a => a.id === 'up'); h = '<p class="mut sm">' + esc(SIM.bn(bb)) + ' · ' + esc(t('s_up_stufe2', { n: bb.lv || 1, m: 4 })) + '</p>' + h + (up ? '<div class="row"><button class="pri" id="kbkup"' + (S.gold < up.cost ? ' disabled' : '') + '>' + esc(up.label) + '</button></div>' : ''); } }   // STUFEN: Bank-Gebäude ausbauen
+    { const bb = SIM.bankB; if (bb && SIM.bankOn()) { const I = window.G.buildingInfo(bb), up = (I.actions || []).find(a => a.id === 'up'); h = '<p class="mut sm">' + esc(SIM.bn(bb)) + ' · ' + esc(t('s_bkg_typ')) /* BANKKNOPF */ + ' · ' + esc(t('s_up_stufe2', { n: bb.lv || 1, m: 4 })) + '</p>' + h + (up ? '<div class="row"><button class="pri" id="kbkup"' + (S.gold < up.cost ? ' disabled' : '') + '>' + esc(up.label) + '</button></div>' : ''); } }   // STUFEN: Bank-Gebäude ausbauen
     ui._sheet('bank', '<h2>' + esc(t('s_bk_title')) + '</h2><div class="body">' + h + '</div>', null, 'kfit kfirma');
     { const ub = $('kbkup'); if (ub) ub.onclick = () => { const bb = SIM.bankB, up = bb && (window.G.buildingInfo(bb).actions || []).find(a => a.id === 'up'); if (up) up.fn(); ui.bank(); }; }
     for (const b of document.querySelectorAll('#sheet [data-br]')) b.onclick = () => { SIM.setBankRate(b.dataset.br); ui.bank(); };
-    for (const b of document.querySelectorAll('#sheet [data-loan]')) b.onclick = () => { if (SIM.takeLoan(+b.dataset.loan)) { ui.toast('+' + fmt(+b.dataset.loan) + '\u00a0G'); ui.update && ui.update(); } ui.bank(); }; };
+    for (const b of document.querySelectorAll('#sheet [data-loan]')) b.onclick = () => { if (SIM.takeLoan(+b.dataset.loan)) { ui.toast('+' + fmt(+b.dataset.loan) + '\u00a0G'); ui.update && ui.update(); } ui.bank(); }
+    for (const b of document.querySelectorAll('#sheet [data-tilg]')) b.onclick = () => { if (b.disabled) return; const g = SIM.repayLoan(b.dataset.tilg === 'all' ? Infinity : +b.dataset.tilg); if (g > 0) { const L2 = SIM.loan; /* TILG 0.25a: kein Toast – er läge hier über dem Fenster; Rückmeldung steht als Zeile im Fenster */ ui.update && ui.update(); ui.bank(); const h3 = document.querySelector('#sheet .kbk h3'); if (h3) h3.insertAdjacentHTML('afterend', '<p class="ktg-ok' + (L2 ? '' : ' frei') + '">' + esc(L2 ? t('s_tg_rest', { g: fmt(g), r: fmt(Math.ceil(L2.debt)) }) : t('s_tg_frei') + ' ' + t('s_tg_rosie')) + '</p>'); return; } ui.bank(); }; };   // TILG: Rückmeldung auch im Fenster (Meldungen warten sonst, bis es zu ist)
+  // TILG: Sondertilgung – Teilbeträge (nur wenn ≤ Schuld) + „Alles zurückzahlen“; zu wenig Geld = ausgegraut mit Hinweis
+  ui._tilgH = L => { const gold = Math.floor(window.G.S.gold), d = Math.ceil(L.debt), parts = [500, 1000, 2500].filter(g => g < d); let poor = false;
+    const btn = (k, txt, need, cls) => { const off = gold < need; if (off) poor = true; return '<button class="' + cls + '" data-tilg="' + k + '"' + (off ? ' disabled title="' + esc(t('s_fehlt', { g: fmt(need - gold) })) + '"' : '') + '>' + esc(txt) + '</button>'; };
+    const h = '<div class="row ktg">' + parts.map(g => btn(g, t('s_tg_btn', { g: fmt(g) }), g, 'ghost')).join('') + btn('all', t('s_tg_all', { g: fmt(d) }), d, 'pri ktg-all') + '</div>';
+    return h + (poor ? '<p class="mut sm ktg-hint">' + esc(t(gold < (parts[0] || d) ? 's_tg_nix' : 's_tg_wenig', { g: fmt(gold), f: fmt(Math.max(0, d - gold)) })) + '</p>' : ''); };
+  { const st = document.createElement('style'); st.textContent = '.kbk .row.ktg{margin-top:2px}.kbk .row.ktg button{min-height:44px;flex:1 1 30%}.kbk .row.ktg .ktg-all{flex:1 1 100%}.kbk .row.ktg button:disabled{opacity:.45;filter:grayscale(.7);cursor:not-allowed}.kbk .ktg-hint{margin:0}.kbk .ktg-ok{margin:0;padding:4px 10px;border:2px solid #6a9a4a;border-radius:8px;background:#f0f8e0;color:#2f5a1e;animation:ktgPop .45s ease-out}.kbk .ktg-ok.frei{border-color:#d9951e;background:#fff0c0;color:#6a4210}@keyframes ktgPop{0%{transform:scale(.92);opacity:0}60%{transform:scale(1.04);opacity:1}100%{transform:scale(1)}}'; document.head.appendChild(st); }   // TILG
+  { const st = document.createElement('style'); st.textContent = 'html body #sheet.kfirma>.body{overflow-y:auto!important;min-height:0!important;flex:1 1 auto}@media (min-width:900px) and (min-height:560px){html body #sheet.kfirma:not(.pcf-sized){max-height:calc(100vh - env(safe-area-inset-top) - 88px)!important}}#sheet .kaul{max-width:460px}#sheet.kfirma .body>p.mut.sm:first-child{padding-right:54px}.kbk .row.ktg button{white-space:normal;line-height:1.15;padding:2px 6px}@media (max-width:440px){.kbk .row.ktg button{flex:1 1 40%}}#sheet .who{padding-right:52px!important;box-sizing:border-box}body:has(#sheet:not([hidden])) #ktone,body:has(#kdlg:not([hidden])) #ktone,body:has(#sfb-panel) #ktone,body:has(.nx-card) #ktone,body:has(#k2brief:not([hidden])) #ktone{visibility:hidden!important;pointer-events:none!important}'; document.head.appendChild(st); }   // BANKKNOPF: Bank-/Firmen-Fenster nie unter den Bildschirmrand (PC: top 80 + max-height), Inhalt scrollt; Ausstrahlungs-Werte nah an der Zeile
   // STUFEN: Rathaus und Bushaltestelle öffnen kein normales Gebäudefenster – Ausbau über das Rathaus-Menü
   ui.ausbauRH = () => { const S = window.G.S, G2 = window.G;
     const row = tp => { const b = S.b.find(x => x.t === tp); if (!b) return ''; const I = G2.buildingInfo(b), up = (I.actions || []).find(a => a.id === 'up'), lv = b.lv || 1;
@@ -1182,7 +1237,7 @@ try {
 (() => {
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const st = document.createElement('style');
-  st.textContent = '#tippwahl{position:fixed;z-index:95;min-width:190px;max-width:min(300px,92vw);padding:6px;background:linear-gradient(#fff6da,#f1dcab);border:3px solid #8a5228;border-radius:12px;box-shadow:0 0 0 2px #5a3414,0 6px 14px rgba(40,20,0,.45);font-size:15px;color:#4a2a12}' +
+  st.textContent = 'body.ktippon #klern{visibility:hidden!important}#tippwahl{position:fixed;z-index:95;min-width:190px;max-width:min(300px,92vw);padding:6px;background:linear-gradient(#fff6da,#f1dcab);border:3px solid #8a5228;border-radius:12px;box-shadow:0 0 0 2px #5a3414,0 6px 14px rgba(40,20,0,.45);font-size:15px;color:#4a2a12}' +
     '#tippwahl .tw-h{font-size:13px;color:#7a4a10;margin:0 4px 4px}#tippwahl .tw-p{margin:0 4px 6px;font-size:13px;line-height:1.25;white-space:normal}#tippwahl button{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:2px 0;padding:3px 8px;background:#fbecc8;border:2px solid #c9a46a;border-radius:9px;color:#4a2a12;font:inherit;text-align:left;box-shadow:none}' +
     '#tippwahl button:active{background:#fff2c8;border-color:#8a5228}#tippwahl img,#tippwahl canvas{width:34px;height:34px;flex:none;object-fit:contain;image-rendering:pixelated;background:#6a9a55;border:2px solid #4a2a12;border-radius:6px}#tippwahl span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#tippwahl i{font-style:normal;font-size:12px;opacity:.7;display:block}#sheet.kdeko .body>p:first-child{padding-right:64px}' +
     /* POLISH */ '#klage{max-width:min(230px,calc(100vw - 12px))!important}#klage i{white-space:normal!important}#klage i span{min-width:0;overflow-wrap:break-word}#klage i u{white-space:nowrap}' +
@@ -1196,9 +1251,9 @@ try {
     if (h.k === 'p') { const p = h.ref; return portrait(p.kind === 'ghost' ? null : (window.PEOPLE && PEOPLE.lookNow ? PEOPLE.lookNow(p) : p.look), 'nett', p.kind === 'ghost', p); }
     const im = document.createElement('img'); im.alt = ''; im.src = thumb(h.k === 'b' ? h.ref.t : h.k === 'r' ? 'road_street' : (SIM.OBJB[h.ref.kind] || h.ref.kind)); return im; } catch (e) { return document.createElement('span'); } };
   const label = h => h.k === 'p' ? pName(h.ref) : h.k === 'b' ? bLabel(h.ref) : h.k === 'r' ? t('s_tp_strasse') : t('s_ob_' + h.ref.kind);
-  const sub = h => h.k === 'p' ? t('s_tp_person') : h.k === 'b' ? (window.G.BDEF[h.ref.t].decor ? t('s_tp_deko') : t('s_tp_haus')) : h.k === 'r' ? t('s_tp_weg2') : t('s_tp_natur');
+  const sub = h => h.k === 'p' ? (h.ref.queue && t('k_queue') !== 'k_queue' ? t('k_queue') : t('s_tp_person'))   /* WAHL: Zuzügler heißen nicht „Bewohner“ */ : h.k === 'b' ? (window.G.BDEF[h.ref.t].decor ? t('s_tp_deko') : t('s_tp_haus')) : h.k === 'r' ? t('s_tp_weg2') : t('s_tp_natur');
   let box = null, last = null;
-  const close = () => { if (box) { box.remove(); box = null; } };
+  const close = () => { if (box) { box.remove(); box = null; } document.body.classList.remove('ktippon'); };   // AUTOKARTE: Lern-Karte kommt wieder
   addEventListener('pointerdown', e => { if (box && box.contains(e.target) && !(e.target.closest && e.target.closest('button'))) { close(); e.stopPropagation(); e.preventDefault(); return; }   // Tipp auf den Rand/Text schließt
     if (box && !box.contains(e.target)) { const pass = box.dataset.pass; close(); if (!pass) { e.stopPropagation(); e.preventDefault(); } } }, true);   // Straßen-Hinweis: Tipp daneben geht durch   // Tipp daneben schließt nur
   addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
@@ -1234,22 +1289,42 @@ try {
     const up = e => { if (!on || !g || e.pointerId !== g.id) return; e.stopPropagation(); g = null; }; addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true);
     setInterval(() => { if (on && (window.G.ghost || window.G.tool || document.getElementById('kdlg') || (window.REGIE && REGIE.busy))) stop(); }, 400);
     return { start, stop, get on() { return on; }, cut, add(r) { if (!r || !on) return; n++; if (typeof r === 'number') gold += r; upd(); } }; })();
+  // WEGKARTE: Karte nennt den echten Weg-Typ (Straße, Feldweg, Zebrastreifen, Brücke, Steg, Kreuzung/Einmündung/Ampel) – „… entfernen“ + „… bauen“; beide Werkzeuge starten am angetippten Feld
+  const wegTyp = h => { let k = -1, I = null; try { k = SIM.ter(h.x, h.y); } catch (e) { k = -1; } try { I = window.VERKEHR && h.x != null && VERKEHR.info(h.x, h.y); } catch (e) { I = null; }
+    const n = I ? (I.lv >= 3 ? 'ampel' : I.typ === 'T' ? 'tkz' : 'kz') : k === 5 ? 'zebra' : k === 6 ? 'bruecke' : k === 7 ? 'steg' : k === 3 ? 'feldweg' : 'strasse';
+    const bau = k === 3 || k === 7 ? 'road_dirt' : true && k === 5 && !I ? 'road_cross' : 'road_street'; return { n, I, bau }; };
+  const tw = (k, fb) => { const v = t(k); return v && v !== k ? v : fb; };   // WEGKARTE: fehlt ein Text, bleibt der alte
   function roadWin(h, cx, cy) {   // kleines Fensterchen am Tipp-Punkt (hält das Spiel nicht an, Tipp daneben schließt)
-    close(); box = document.createElement('div'); box.id = 'tippwahl'; box.dataset.pass = '1'; box.innerHTML = '<div class="tw-h">' + esc(t('s_tp_strasse')) + '</div><p class="tw-p">' + esc(t('s_tp_road_d')) + '</p>';
-    const bt = document.createElement('button'); bt.id = 'krdab'; bt.appendChild(icon(h)); const sp = document.createElement('span'); sp.textContent = t('s_tp_road_go'); bt.appendChild(sp);
-    bt.onclick = ev => { ev.stopPropagation(); close(); ui.close && ui.close(); ui._bm.pickTool('road_remove'); }; box.appendChild(bt); document.body.appendChild(box); placeBox(cx, cy); }
+    close(); box = document.createElement('div'); box.id = 'tippwahl'; box.dataset.pass = '1'; const W = wegTyp(h); box.dataset.weg = W.n; box.innerHTML = '<div class="tw-h">' + esc(tw('w_tk_' + W.n, t('s_tp_strasse'))) + '</div><p class="tw-p">' + esc(t('s_tp_road_d')) + '</p>';
+    { const I = W.I; if (I) box.innerHTML = '<div class="tw-h">' + esc(tw('w_tk_' + W.n, t(I.typ === 'T' ? 'w_kz_t' : 'w_kz'))) + '</div><p class="tw-p">' + esc(t('w_kz_stufe', { n: I.lv, s: t('w_kz_lv' + Math.min(4, I.lv)) })) + '<br>' + esc(t('w_kz_autos', { n: I.autosGestern || I.autosHeute || 0, f: I.fussGestern || 0 })) + '<br>' + esc(t('w_kz_wachs')) + '</p>'; }   // WEG: Kreuzungs-Karte (E3)
+    const at = id => setTimeout(() => { try { window.PLAN && h.x != null && window.G.tool === id && PLAN.set([h.x, h.y]); } catch (e) { /* egal */ } }, 0);   // WEGKARTE: Start = angetipptes Feld
+    const mk = (id, ic, txt, tool) => { const bt = document.createElement('button'); bt.id = id; const im = document.createElement('img'); im.alt = ''; try { im.src = thumb(ic); } catch (e) { /* egal */ } bt.appendChild(im); const sp = document.createElement('span'); sp.textContent = txt; bt.appendChild(sp);
+      bt.onclick = ev => { ev.stopPropagation(); close(); ui.close && ui.close(); ui._bm.pickTool(tool); at(tool); }; box.appendChild(bt); };
+    mk('krdab', 'road_remove', tw('w_tkw_' + W.n, t('s_tp_road_go')), 'road_remove');
+    mk('krdbau', W.bau, tw('w_tkb_' + W.bau, ui._bm.bName(W.bau)), W.bau);
+    document.body.appendChild(box); placeBox(cx, cy); }
   function chooser(hits, cx, cy, open) { close(); box = document.createElement('div'); box.id = 'tippwahl';
     box.innerHTML = '<div class="tw-h">' + esc(t('s_tp_wahl')) + '</div>';
     for (const h of hits) { const bt = document.createElement('button'); bt.appendChild(icon(h)); const sp = document.createElement('span'); sp.innerHTML = esc(label(h)) + '<i>' + esc(sub(h)) + '</i>'; bt.appendChild(sp);
-      bt.onclick = ev => { ev.stopPropagation(); close(); if (h.k === 'o' || natB(h)) objWin(h.ref, cx, cy); else if (h.k === 'r') roadWin(h, cx, cy); else open(h); }; box.appendChild(bt); }
+      bt.onclick = ev => { ev.stopPropagation(); close(); if (h.k === 'o' || natB(h)) objWin(h.ref, cx, cy); else if (h.k === 'r') roadWin(h, cx, cy); else open(h, 1); }; box.appendChild(bt); }   // WAHL: 1 = ausdrücklich gewählt – Zuzügler öffnen ihre Akte, nicht die Ankunfts-Tafel
     document.body.appendChild(box); placeBox(cx, cy); }
   const natB = h => h && h.k === 'b' && SIM.NATB && !!SIM.NATB[h.ref.t];   // POLISH: gepflanzte/verschobene Bäume
   let held = null, pd = [innerWidth / 2, innerHeight / 2]; addEventListener('pointerdown', e => { pd = [e.clientX, e.clientY]; }, true);   // POLISH: Halten ohne Ziehen
-  function placeBox(cx, cy) {
+  function placeBox(cx, cy) { document.body.classList.add('ktippon');   // AUTOKARTE: offene Lern-/Hinweis-Karte (#klern) solange ausblenden – nichts überlappt
     { const bx = box, t0 = performance.now(); bx.addEventListener('click', e => { if (performance.now() - t0 < 450) { e.stopPropagation(); e.preventDefault(); } }, true); }   // POLISH: der Klick vom Antippen selbst (Fenster liegt unter dem Finger) löst keinen Knopf aus – sonst verschob ein Tipp auf den Baum ihn sofort
-    const r = box.getBoundingClientRect(), W = innerWidth, H = innerHeight, m = 8;   // nie aus dem Bild: neben den Finger, an die Ränder gedrückt
-    let x = cx + 16, y = cy - r.height / 2; if (x + r.width > W - m) x = cx - 16 - r.width; x = Math.max(m, Math.min(W - m - r.width, x)); y = Math.max(Math.min(104, H - m - r.height), Math.min(H - m - r.height, y)); y = Math.max(m, y); if (x < cx + 12 && x + r.width > cx - 12) { const top = Math.min(104, H - m - r.height), up = cy - 44 - r.height, dn = cy + 28; const hud = [...document.querySelectorAll('button, #goal, #top')].filter(e => !box.contains(e) && e.offsetParent !== null).map(e => e.getBoundingClientRect()).filter(q => q.width > 4), hit = yy => hud.filter(q => !(x + r.width <= q.left || x >= q.right || yy + r.height <= q.top || yy >= q.bottom)).length; const c = [up >= top ? up : null, dn + r.height <= H - m ? dn : null].filter(v => v !== null); if (c.length) y = c.sort((a, b) => hit(a) - hit(b))[0]; }   // POLISH: passt es nicht daneben, über/unter den Finger statt auf ihn (Baum bleibt sichtbar)   // unter der Kopfleiste/Hinweisen
-    box.style.left = Math.round(x) + 'px'; box.style.top = Math.round(y) + 'px'; }
+    // WEGKARTE: feste Knöpfe (linke Leiste Lupe/Glocke/Zeitung/Fall-Tafel/angeheftete Personen, Pause/Tempo, Kopfleiste) nie überdecken – Karte daneben/darunter, notfalls schmaler; der Finger bleibt frei
+    const W = innerWidth, H = innerHeight, m = 8, vis = e => { if (!e || box.contains(e) || !e.getClientRects().length) return false; const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05; };   /* WEGKARTE: feste Knöpfe sind position:fixed (offsetParent = null) */
+    const hard = ['fi-btn', 'nw-bell', 'mo-gzb', 'k2fb', 'kpins', 'hpause', 'htempo', 'hband', 'hinfo', 'speed', 'top'].map(i => document.getElementById(i)).filter(vis).map(e => e.getBoundingClientRect()).filter(q => q.width > 4 && q.height > 4);
+    const soft = [...document.querySelectorAll('button, #goal')].filter(vis).map(e => e.getBoundingClientRect()).filter(q => q.width > 4);
+    const cut = (q, x, y, w, h, g) => !(x + w <= q.left - g || x >= q.right + g || y + h <= q.top - g || y >= q.bottom + g);
+    const rail = hard.filter(q => q.right < W / 2 && q.top > 60).reduce((a, q) => Math.max(a, q.right + 6), m);   // rechte Kante der linken Knopf-Spalte
+    const pick = () => { const r = box.getBoundingClientRect(), w = r.width, h = r.height, xs = [cx + 16, cx - 16 - w, rail, W - m - w, (W - w) / 2], ys = [cy - h / 2, cy - 44 - h, cy + 28, m, H - m - h, (H - h) / 2];
+      let best = null; for (const x0 of xs) for (const y0 of ys) { const x = Math.max(m, Math.min(W - m - w, x0)), y = Math.max(m, Math.min(H - m - h, y0)); if (hard.some(q => cut(q, x, y, w, h, 4))) continue;
+        const s = (cx > x - 12 && cx < x + w + 12 && cy > y - 12 && cy < y + h + 12 ? 1000 : 0) + soft.filter(q => cut(q, x, y, w, h, 0)).length * 50 + Math.abs(x - x0) / 20 + Math.hypot(x + w / 2 - cx, y + h / 2 - cy) / 40;
+        if (!best || s < best.s) best = { x, y, s }; } return best; };
+    let p = pick(); if (!p || p.s >= 50) { const r0 = box.getBoundingClientRect(), ww = Math.max(170, Math.min(r0.width, W - rail - m)); if (ww < r0.width - 1) { box.style.maxWidth = Math.round(ww) + 'px'; box.style.minWidth = '0'; const p2 = pick(); if (p2 && (!p || p2.s < p.s)) p = p2; } }
+    if (!p) { const r = box.getBoundingClientRect(); p = { x: Math.max(rail, Math.min(W - m - r.width, cx + 16)), y: Math.max(m, Math.min(H - m - r.height, cy + 28)) }; }
+    box.style.left = Math.round(p.x) + 'px'; box.style.top = Math.round(p.y) + 'px'; }
   window.TIPP = {
     tap(hits, cx, cy, open) { try { close(); hits = (hits || []).filter(h => h.k !== 'o' || SIM.objOk(h.ref)); if (hits.length > 1) hits = hits.filter(h => h.k !== 'r'); if (!hits.length) return false;
       if (hits.some(h => h.k === 'b' || h.k === 'o')) hint();
@@ -1270,4 +1345,139 @@ try {
     get open() { return !!box; }, close, fellO, many,   // POLISH
     pick(k, t) { const L = last; if (!box || !L) return false; const h = L.hits.find(x => x.k === k && (!t || (x.ref && x.ref.t === t))); if (!h) return false; close(); if (h.k === 'o') objWin(h.ref, L.cx, L.cy); else if (h.k === 'r') roadWin(h, L.cx, L.cy); else L.open(h); return true; },   // für Test-Bots
   };
+})();
+
+// STAT: Statistik-Block im Gebäude-Fenster (und Flächen-Fenster): Einnahmen, Unterhalt, Plus pro Sekunde, heute/gestern, Kunden, Auslastung, 7-Tage-Balken
+// Werte aus SIM.bStat / SIM.flStat (sim.js // STAT). Eigener Takt 2×/s, nur der Block wird neu geschrieben (Fenster bleibt ruhig).
+(() => {
+  const en = () => window.LANG === 'en' || document.documentElement.lang === 'en', L = (d, e) => en() ? e : d;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const loc = () => en() ? 'en' : 'de-AT';
+  const fS = v => { const a = Math.abs(v); if (a < 0.0005) return '0'; const n = a >= 0.95 ? 1 : a >= 0.0095 ? 2 : 3; return (v >= 0 ? '+' : '−') + a.toLocaleString(loc(), { minimumFractionDigits: n, maximumFractionDigits: n }); };
+  const fG = v => (v >= 0.5 ? '+' : v <= -0.5 ? '−' : '') + String(Math.round(Math.abs(v))).replace(/\B(?=(\d{3})+(?!\d))/g, en() ? ',' : '.') + '\u00a0G';
+  const coin = () => window.SKIN && SKIN.img ? SKIN.img('coin', 1.3, 'kst-c') : '<i class="kst-c kst-cc"></i>';
+  const css = () => { if (document.getElementById('kst-css')) return; const st = document.createElement('style'); st.id = 'kst-css';
+    st.textContent = '#sheet .kst{margin:5px 0 6px;padding:5px 7px 4px;border:2px solid rgba(74,42,18,.35);border-radius:8px;background:rgba(255,246,214,.55)}'
+      + '#sheet .kst-r{display:flex;align-items:flex-end;gap:4px 10px;flex-wrap:wrap}#sheet .kst-r>span{display:flex;flex-direction:column;min-width:0;line-height:1.05}'
+      + '#sheet .kst-r small{font-size:12px;opacity:.75;white-space:nowrap}#sheet .kst-r b{font-weight:400;font-size:16px;white-space:nowrap}#sheet .kst-r .kst-n b{font-size:19px;display:flex;align-items:center;gap:3px}'
+      + '#sheet .kst .p{color:#2f7a2a}#sheet .kst .m{color:#b0362a}#sheet .kst .o{color:#7a5a2a}'
+      + '#sheet .kst-c{flex:none;image-rendering:pixelated;vertical-align:-2px}#sheet .kst-cc{display:inline-block;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3a0,#f2c230 55%,#b07a10);box-shadow:0 0 0 1px #6b4a12}'
+      + '#sheet .kst-v{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end}#sheet .kst-b{display:flex;align-items:flex-end;gap:2px;height:22px;padding:0 1px;border-bottom:1px solid rgba(74,42,18,.45)}'
+      + '#sheet .kst-b i{display:block;width:6px;min-height:2px;border-radius:1px 1px 0 0;background:#5aa64a}#sheet .kst-b i.m{background:#c8503c}#sheet .kst-b i.h{opacity:.45}'
+      + '#sheet h2 .kst-lv{display:inline-block;white-space:nowrap;font-size:15px;line-height:1.2;padding:1px 7px;margin-left:2px;border:2px solid rgba(74,42,18,.4);border-radius:7px;background:rgba(255,236,170,.7);color:#7a4a10;text-shadow:none;vertical-align:3px}'
+      + '#sheet .kbw .row.kft{flex-wrap:wrap!important;margin-top:6px}#sheet .kbw .row.kft button{white-space:normal!important;width:100%;min-height:48px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:5px 10px!important}#sheet .row.kft b{font-weight:400;font-size:15px}#sheet .row.kft small{font-size:12px;line-height:1.25;opacity:.85}'   /* FIRMTEXT */
+      + '#sheet .kst-s{margin:3px 0 0!important;font-size:13px;line-height:1.25;opacity:.85}';
+    document.head.appendChild(st); };
+  const bars = v => { if (!v || !v.length) return ''; const a = v.slice(-7), mx = Math.max(1e-6, ...a.map(x => Math.abs(x[0]))); return '<span class="kst-v"><span class="kst-b" aria-hidden="true">' + a.map(x => '<i class="' + (x[0] < 0 ? 'm' : '') + (x[1] ? ' h' : '') + '" style="height:' + Math.max(2, Math.round(Math.abs(x[0]) / mx * 20)) + 'px"></i>').join('') + '</span><small>' + esc(L('Verlauf', 'History')) + '</small></span>'; };
+  function html(o) {
+    if (!o || o.kind === 'none') return '';
+    if (o.leer) return '';   // „Steht leer“ steht schon in den Zeilen darunter
+    const deko = o.kind === 'deko', home = o.kind === 'home', sp = window.G && G.S ? Math.max(1, G.S.speed || 1) : 1, ps = L('/s', '/s') + (sp > 1 ? ' (' + sp + '×)' : '');
+    const lIn = home ? L('Miete/Steuer', 'Rent/tax') : o.pacht ? L('Pacht', 'Lease') : L('Einnahmen', 'Income');
+    const cell = (lab, v, cls, extra) => '<span' + (extra ? ' class="' + extra + '"' : '') + '><small>' + esc(lab) + '</small><b class="' + cls + '">' + (extra ? coin() : '') + esc(fS(v)) + '</b></span>';
+    let r = '';
+    if (!deko) r += cell(lIn + ' ' + ps, o.inS, o.inS > 0 ? 'p' : 'o');
+    if (o.upS > 0 || deko && o.upD > 0) r += cell(L('Unterhalt', 'Upkeep') + ' ' + ps, -o.upS, 'm');
+    else if (deko) r += '<span><small>' + esc(L('Unterhalt', 'Upkeep')) + '</small><b class="p">' + esc(L('keiner', 'none')) + '</b></span>';
+    if (!deko) r += cell(o.netS >= 0 ? L('Plus', 'Profit') : L('Minus', 'Loss'), o.netS, o.netS >= 0 ? 'p' : 'm', 'kst-n');
+    if (deko && o.n != null) r += '<span><small>' + esc(L('Wirkt auf', 'Reaches')) + '</small><b class="p">' + esc(L(o.n + (o.n === 1 ? ' Haus · ' : ' Häuser · ') + o.p + ' Bew.', o.n + (o.n === 1 ? ' home · ' : ' homes · ') + o.p + ' res.')) + '</b></span>';
+    const v = (o.verlauf || []).map(x => [x, 0]); if (v.length && !o.fl) v.push([o.heute, 1]);
+    if (v.length >= 2) r += bars(v);
+    const s = [];
+    if (!o.fl && !(deko && !(o.upD > 0))) { s.push(L('Heute ', 'Today ') + fG(o.heute)); s.push(L('Gestern ', 'Yesterday ') + (o.gestern == null ? '–' : fG(o.gestern))); }
+    else if (o.fl) s.push(L('Pro Tag ', 'Per day ') + fG(-o.upD));
+    if (o.kunden != null) s.push(L('Kunden ' + o.kunden + ' (gestern ' + o.kundenY + ')', 'Customers ' + o.kunden + ' (yesterday ' + o.kundenY + ')'));
+    if (o.ausl != null) s.push(L('Auslastung ', 'Utilization ') + o.ausl + '\u00a0%');
+    if (home && o.cap) s.push(L('Bewohner ', 'Residents ') + o.bew + '/' + o.cap);
+    if (deko && o.anz) s.push(L('Anziehung +', 'Appeal +') + (+o.anz).toLocaleString(loc()) + ' · ' + L(o.rad + ' Felder', o.rad + ' tiles'));
+    if (o.zu) s.unshift(L('Steht still', 'Not running'));
+    if (o.firma) s.push(L('mit Firma', 'incl. company'));
+    return '<div class="kst-r">' + r + '</div><p class="kst-s">' + esc(s.map(x => x.replace(/ /g, '\u00a0')).join(' · ')) + '</p>';
+  }
+  let iv = 0;
+  const fill = () => { const el = document.querySelector('#sheet .kst[data-stk]'); if (!el) { clearInterval(iv); iv = 0; return; }
+    const k = el.dataset.stk, o = window.SIM ? (k[0] === 'f' ? (SIM.flStat && SIM.flStat(+k.slice(1))) : (SIM.bStat && SIM.bStat(+k))) : null, h0 = html(o), kk = h0 && k[0] !== 'f' && ui.ketteHtml ? ui.ketteHtml(+k) : '', h = h0 + kk;   // KETTE
+    ui._kkeOn = !!kk; if (kk && !el._kke && ui.ketteClick) { el._kke = 1; el.addEventListener('click', ui.ketteClick); }   // KETTE
+    if (el._h !== h) { el._h = h; el.innerHTML = h; } el.hidden = !h; };
+  const start = () => { css(); fill(); if (!iv) iv = setInterval(fill, 500); };
+  const prefix = () => { try { return t('s_bi_kunden', { n: 0, y: 0, e: 0 }).slice(0, 6); } catch (e) { return '\u0000'; } };
+  const boot = () => { if (!window.ui) return setTimeout(boot, 60);
+    const zwei = () => { try { return matchMedia('(max-height:480px) and (min-width:640px)').matches; } catch (e) { return false; } };   // wie .kbw: zwei Spalten nur im flachen Querformat → Block rechts oben, links bleibt Platz für Knöpfe
+    ui.statPh = (b, col) => { if (!!col !== zwei()) return ''; const o = window.SIM && SIM.bStat ? SIM.bStat(b) : null; return o && o.kind !== 'none' ? '<div class="kst" data-stk="' + b.id + '"></div>' : ''; };
+    ui.statFlPh = id => '<div class="kst" data-stk="f' + id + '"></div>';
+    ui.statLines = ls => { const pf = prefix(); return (ls || []).filter(l => String(l).indexOf(pf) !== 0); };
+    ui.statFill = start;
+    ui.statKurz = b => { const o = window.SIM && SIM.bStat ? SIM.bStat(b) : null; if (!o || o.kind === 'none' || o.leer) return ''; return o.kind === 'deko' ? L('Unterhalt ', 'Upkeep ') + fS(-o.upS) + '/s' : (o.netS >= 0 ? L('Plus ', 'Profit ') : L('Minus ', 'Loss ')) + fS(o.netS) + '\u00a0G/s'; };
+    ui._statHtml = html; };
+  boot();
+})();
+
+// KETTE: Zeile „Ware“ im STAT-Block (kleine gezeichnete Kette + Farbpunkt + Gewinn-Wirkung) und antippbare Ansicht „Lieferkette“ (woher, was fehlt, „… bauen“, Ort vs. Import)
+// Daten: G.ketteInfo (sim.js // KETTE, aus supply/supF/kette). Die alte Textzeile s_bi_ware entfällt, wenn die Zeile da ist.
+(() => {
+  const en = () => window.LANG === 'en' || document.documentElement.lang === 'en', L = (d, e) => en() ? e : d;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  let openId = null;
+  const css = () => { if (document.getElementById('kke-css')) return; const st = document.createElement('style'); st.id = 'kke-css';
+    st.textContent = '#sheet .kke-z{display:flex;align-items:center;gap:4px 7px;flex-wrap:wrap;width:100%;margin:5px 0 0;padding:4px 6px;border:2px solid rgba(74,42,18,.3);border-radius:7px;background:rgba(255,236,170,.55);font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:40px;box-shadow:none}'
+      + '#sheet .kke-z>small{font-size:12px;opacity:.75}#sheet .kke-z>b{font-weight:400;font-size:15px;white-space:nowrap}#sheet .kke-z .kke-mehr{margin-left:auto;font-size:13px;opacity:.7;white-space:nowrap}'
+      + '#sheet .kke-k{display:inline-flex;align-items:center;gap:2px}#sheet .kke-n{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:6px;border:2px solid #5aa64a;background:rgba(255,250,232,.9);flex:none}'
+      + '#sheet .kke-n img{width:22px;height:22px;image-rendering:pixelated;object-fit:contain}#sheet .kke-n.no{border:2px dashed #c8503c;background:rgba(255,220,205,.8)}#sheet .kke-n.no img{opacity:.45;filter:grayscale(.7)}'
+      + '#sheet .kke-n.opt{border:2px dashed rgba(74,42,18,.4)}#sheet .kke-n.opt img{opacity:.6}#sheet .kke-n.me{border-color:#7a4a10;background:#ffe9a8}'
+      + '#sheet .kke-a{display:inline-block;width:0;height:0;border-left:7px solid rgba(74,42,18,.6);border-top:5px solid transparent;border-bottom:5px solid transparent;margin:0 1px;flex:none}'
+      + '#sheet .kke-d{display:inline-block;width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 2px rgba(74,42,18,.55);flex:none}#sheet .kke-d.g{background:radial-gradient(circle at 35% 35%,#c8f5a8,#3f9a35 60%,#26641f)}#sheet .kke-d.y{background:radial-gradient(circle at 35% 35%,#fff3a0,#e0b020 60%,#9a7010)}#sheet .kke-d.r{background:radial-gradient(circle at 35% 35%,#ffb8a8,#c8402c 60%,#7a2016)}'
+      + '#sheet .kke-p{margin:5px 0 2px;padding:6px 7px;border:2px solid rgba(74,42,18,.3);border-radius:8px;background:rgba(255,250,232,.75)}#sheet .kke-p h4{margin:0 0 4px;font-size:16px;font-weight:400}'
+      + '#sheet .kke-c{display:flex;align-items:flex-start;gap:2px;flex-wrap:nowrap;margin:4px 0 1px}#sheet .kke-c>span.kke-col{display:flex;flex-direction:column;align-items:center;width:66px;min-width:0;flex:none}#sheet .kke-c>span.kke-col small{font-size:11px;line-height:1.1;text-align:center;max-width:66px;overflow-wrap:anywhere}#sheet .kke-c .kke-a{margin-top:9px}'
+      + '#sheet .kke-p p{margin:1px 0 5px!important;font-size:13px;line-height:1.3}#sheet .kke-p .kke-cmp{display:flex;gap:6px;flex-wrap:wrap;font-size:13px;margin:4px 0}#sheet .kke-p .kke-cmp span{padding:2px 6px;border-radius:6px;background:rgba(255,236,170,.8);white-space:normal}#sheet .kke-p .kke-cmp .p{color:#2f7a2a}#sheet .kke-p .kke-cmp .m{color:#b0362a}'
+      + '#sheet .kke-t{margin:0 0 5px;padding-left:16px;font-size:13px;line-height:1.3}#sheet .kke-t li{margin:1px 0}#sheet .kke-t li.kke-w{color:#b0362a}#sheet .kke-bt{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}#sheet .kke-bt button{display:flex;align-items:center;gap:5px;min-height:40px;padding:3px 9px!important;white-space:normal;text-align:left}#sheet .kke-bt button img{width:24px;height:24px;image-rendering:pixelated;object-fit:contain;flex:none}#sheet .kke-bt small{display:block;font-size:11px;opacity:.8}';
+    document.head.appendChild(st); };
+  const U = () => ui._bm, nm = tp => { try { return U().bName(tp); } catch (e) { return tp; } }, th = tp => { try { return U().thumb(tp); } catch (e) { return ''; } };
+  const node = (tp, st) => '<span class="kke-n ' + st + '"><img src="' + th(tp) + '" alt=""></span>', arr = '<i class="kke-a"></i>';
+  const tx = (k, o, fb) => { try { const v = t(k, o); return v && v !== k ? v : fb; } catch (e) { return fb; } };
+  // Ketten: je Gut Rohware → Erzeuger → Laden; ohne Gut die Grundware Hof → Großmarkt → Laden
+  const chains = I => { const c = I.goods.map(x => ({ x, n: [x.roh ? [x.roh, x.rohOk ? 'ok' : 'no'] : null, [x.von, x.vonOk ? 'ok' : 'no'], [I.t, 'me']].filter(Boolean) }));
+    c.push({ grund: 1, n: [['hof', I.farm ? 'ok' : 'no'], ['grossmarkt', I.gm ? 'ok' : 'opt'], [I.t, 'me']] }); return c; };
+  const pct = v => Math.round(v * 100);
+  const loss = I => Math.max(0, pct(1 - I.now / I.best)), effekt = I => loss(I) ? '−' + loss(I) + '\u00a0% ' + L('Gewinn', 'profit') : L('alles aus dem Ort', 'all local');   // KETTE: EINE Zahl in Zeile und Ansicht
+  function row(I) { const cs = chains(I), c = cs.find(k => k.x && !k.x.ok) || cs.find(k => k.x) || cs[cs.length - 1];
+    return '<button type="button" class="kke-z" data-kke="1"><small>' + esc(L('Ware', 'Goods')) + '</small><span class="kke-k">' + c.n.map(n => node(n[0], n[1])).join(arr) + '</span><i class="kke-d ' + I.col + '"></i><b>' + esc(effekt(I)) + '</b><span class="kke-mehr">' + esc(openId != null ? L('zu', 'close') : L('Lieferkette', 'Supply chain')) + '</span></button>'; }
+  function panel(I) { const cs = chains(I); let h = '<div class="kke-p"><h4>' + esc(L('Lieferkette', 'Supply chain')) + '</h4>';
+    for (const c of cs) { h += '<div class="kke-c">' + c.n.map(n => '<span class="kke-col">' + node(n[0], n[1]) + '<small>' + esc(nm(n[0])) + '</small></span>').join(arr) + '</div>';
+      let s; if (c.grund) s = L('Lieferant: ', 'Supplier: ') + (I.sup ? tx('s_sup_' + I.sup, null, I.sup) : '–');
+      else { const g = tx('s_gut_' + c.x.g, null, c.x.g); s = c.x.ok ? tx('s_ke_ok', { g }, g) : tx('s_ke_' + c.x.why, { g, b: nm(c.x.von) }, g); }
+      h += '<p>' + esc(s) + '</p>';
+      if (c.grund) { const tp = [!I.sup ? L('Noch keine Lieferung – kommt am nächsten Morgen', 'No delivery yet – arrives next morning') : I.need > 0 ? L('Bauern liefern ' + Math.min(I.prod, I.need) + ' von ' + I.need + ' (alle Läden)', 'Farmers supply ' + Math.min(I.prod, I.need) + ' of ' + I.need + ' (all shops)') : L('Bauern erzeugen ' + I.prod + ' · Läden haben genug', 'Farmers produce ' + I.prod + ' · shops are stocked')];   // KETTE: was fehlt, in klaren Worten
+        if (I.morgen) tp.push(L('Ab morgen aus dem Ort', 'Local from tomorrow')); if (I.knapp) tp.push(L('Mehr Höfe mit Feldern bauen', 'Build more farms with fields')); if (I.brach) tp.push(L('Felder ohne Hof liegen brach (' + I.brach + ')', 'Fields without a farm lie fallow (' + I.brach + ')'));
+        if (!I.gm) tp.push(L('Großmarkt bringt +15\u00a0%', 'Wholesaler gives +15\u00a0%')); if (!I.lm && I.knapp) tp.push(L('Landmaschinen +25\u00a0% Ernte', 'Farm machinery +25\u00a0% harvest'));
+        h += '<ul class="kke-t">' + tp.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>'; } }
+    { const br = [];   // KETTE: kurze Aufschlüsselung je fehlendem Glied (gleiche Faktoren wie sim.js)
+      for (const x of I.goods) if (!x.ok && x.f < 1.15) br.push(L(tx('s_gut_' + x.g, null, x.g) + ' fehlt', tx('s_gut_' + x.g, null, x.g) + ' missing') + ' −' + pct(1 - x.f / 1.15) + '\u00a0%');
+      if (I.sup === 'import') br.push(L('Ware von auswärts', 'Goods from out of town') + ' −' + pct(1 - 0.75 / 1.15) + '\u00a0%'); else if (I.sup === 'hof') br.push(L('ohne Großmarkt', 'no wholesaler') + ' −' + pct(1 - 1 / 1.15) + '\u00a0%');
+      h += '<div class="kke-cmp"><span><b class="' + (loss(I) ? 'm' : 'p') + '">' + esc(loss(I) ? L('Jetzt −' + loss(I) + '\u00a0% Gewinn gegenüber Ware aus dem Ort', 'Now −' + loss(I) + '\u00a0% profit vs. local goods') : L('Alles aus dem Ort – voller Gewinn', 'All local – full profit')) + '</b></span>' + br.map(x => '<span>' + esc(x) + '</span>').join('') + '<span>' + esc(L('Lager ', 'Stock ')) + I.stock + '</span></div>'; }
+    if (I.fehlt.length) { h += '<div class="kke-bt">'; for (const tp of I.fehlt) { let lk = ''; try { lk = U().lockOf(G.BDEF[tp]) || ''; } catch (e) { lk = ''; }
+      h += '<button type="button" class="ghost" data-kkeb="' + esc(tp) + '"><img src="' + th(tp) + '" alt=""><span>' + esc(L(nm(tp) + ' bauen', 'Build ' + nm(tp))) + (lk ? '<small>' + esc(lk) + '</small>' : '') + '</span></button>'; } h += '</div>'; }
+    return h + '</div>'; }
+  // KETTE: Erzeuger-Sicht – „Liefert“: Rohstoff → dieser Betrieb → Abnehmer, Absatz, Warnungen, „… bauen“
+  const wTxt = (w, I) => w === 'roh' ? (I.roh === 'feld' ? L('Kein Rohstoff – Felder mit Hof anlegen', 'No raw goods – lay out fields with a farm') : L('Kein Rohstoff – ' + nm(I.roh || 'hof') + ' bauen', 'No raw goods – build ' + nm(I.roh || 'hof')))
+    : w === 'brach' ? L('Feld liegt brach – Hof fehlt in 8 Feldern', 'Field lies fallow – no farm within 8 tiles') : L('Keine Abnehmer – ' + nm(I.fehlt.find(x => x !== I.roh && x !== 'hof' && x !== 'landmaschinen') || I.fehlt[0] || 'gemischt') + ' bauen', 'No buyers – build ' + nm(I.fehlt.find(x => x !== I.roh && x !== 'hof' && x !== 'landmaschinen') || I.fehlt[0] || 'gemischt'));
+  const eNodes = I => { const a = I.abn[0], sug = I.fehlt.find(x => x !== I.roh && x !== 'hof' && x !== 'landmaschinen'); return [I.roh ? [I.roh, I.rohOk ? 'ok' : 'no'] : null, [I.t, 'me'], a ? [a.t, a.ok ? 'ok' : 'opt'] : [sug || 'gemischt', 'no']].filter(Boolean); };
+  const absTxt = I => I.absatz != null ? L('Absatz ', 'Sales ') + pct(Math.min(1, I.absatz)) + '\u00a0%' : L('Erzeugung ', 'Output ') + I.prod;
+  function rowE(I) { return '<button type="button" class="kke-z" data-kke="1"><small>' + esc(L('Liefert', 'Supplies')) + '</small><span class="kke-k">' + eNodes(I).map(n => node(n[0], n[1])).join(arr) + '</span><i class="kke-d ' + I.col + '"></i><b>' + esc(absTxt(I)) + '</b><span class="kke-mehr">' + esc(openId != null ? L('zu', 'close') : L('Lieferkette', 'Supply chain')) + '</span></button>'; }
+  function panelE(I) { let h = '<div class="kke-p"><h4>' + esc(L('Lieferkette', 'Supply chain')) + '</h4><div class="kke-c">' + eNodes(I).map(n => '<span class="kke-col">' + node(n[0], n[1]) + '<small>' + esc(nm(n[0])) + '</small></span>').join(arr) + '</div>';
+    const ab = I.abn.length ? I.abn.map(a => nm(a.t) + (a.n > 1 ? ' (' + a.n + ')' : '') + (I.g && a.ok < a.n ? L(' – nicht alle beliefert', ' – not all supplied') : '')).join(', ') : '–';
+    const tp = [L('Erzeugung/Tag: ', 'Output/day: ') + I.prod + (I.verk != null ? L(' · verkauft ', ' · sold ') + I.verk : ''), L('Liefert an: ', 'Supplies: ') + ab];
+    if (I.absatz != null) tp.push(L('Absatz ', 'Sales ') + pct(Math.min(1, I.absatz)) + '\u00a0%');
+    h += '<ul class="kke-t">' + tp.map(x => '<li>' + esc(x) + '</li>').join('') + I.warn.map(w => '<li class="kke-w">' + esc(wTxt(w, I)) + '</li>').join('') + '</ul>';
+    if (I.fehlt.length) { h += '<div class="kke-bt">'; for (const tp2 of I.fehlt) { let lk = ''; try { lk = U().lockOf(G.BDEF[tp2]) || ''; } catch (e) { lk = ''; }
+      h += '<button type="button" class="ghost" data-kkeb="' + esc(tp2) + '"><img src="' + th(tp2) + '" alt=""><span>' + esc(L(nm(tp2) + ' bauen', 'Build ' + nm(tp2))) + (lk ? '<small>' + esc(lk) + '</small>' : '') + '</span></button>'; } h += '</div>'; }
+    return h + '</div>'; }
+  const info = id => { try { const b = G.S.b.find(x => x.id === id); return b && G.ketteInfo ? G.ketteInfo(b) : null; } catch (e) { return null; } };
+  const boot = () => { if (!window.ui || !ui.statLines || !ui._bm || !window.SIM) return setTimeout(boot, 80); css();
+    let lastT = 0; ui.ketteHtml = id => { const I = info(id), now = performance.now(); if (now - lastT > 1500) openId = null; lastT = now; if (!I) return ''; if (openId != null && openId !== id) openId = null; /* KETTE: Fenster neu geöffnet → Ansicht zu */ return I.erz ? rowE(I) + (openId === id ? panelE(I) : '') : row(I) + (openId === id ? panel(I) : ''); };
+    ui.ketteClick = ev => { const el = ev.currentTarget, id = +el.dataset.stk, bb = ev.target.closest && ev.target.closest('[data-kkeb]');
+      if (bb) { ev.stopPropagation(); const tp = bb.dataset.kkeb; ui.close(); setTimeout(() => ui._bm.pickTool(tp), 30); return; }
+      if (ev.target.closest && ev.target.closest('[data-kke]')) { ev.stopPropagation(); openId = openId === id ? null : id; try { window.SND && SND.play('klick'); } catch (e) { /* egal */ } el._h = ''; ui.statFill && ui.statFill(); } };
+    const pf = () => { try { return t('s_bi_ware', { n: 0, s: '' }).slice(0, 5); } catch (e) { return '\u0000'; } }, old = ui.statLines;
+    ui.statLines = ls => { const r = old(ls); if (!window.SIM || !G.ketteInfo) return r; const p = pf(); return r.filter(l => String(l).indexOf(p) !== 0); }; };
+  boot();
 })();

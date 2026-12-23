@@ -43,17 +43,17 @@ function open(id, refresh) {
   if (I.up) lines.push(L('Unterhalt: {g} G im Monat', 'Upkeep: {g} G a month').replace('{g}', fmt(I.up)));
   if (I.ertrag) lines.push(I.brach ? L('Liegt brach: kein Hof in der Nähe (höchstens 8 Felder).', 'Lying fallow: no farm nearby (8 tiles at most).') : L('Ertrag: {n} Ware im Monat', 'Yield: {n} goods a month').replace('{n}', fmt(I.ertrag)));
   const up = I.ausbau, poor = up != null && S.gold < up;
-  const h = '<div class="kbw kflw"><div><div class="who"><img src="' + thumb + '" alt=""><div><h2>' + esc(I.name) + '</h2><p class="sm mut">' + esc(t('s_d_' + (TOOL[I.typ] === 'park_mal' ? 'park' : TOOL[I.typ] || 'park'))) + '</p></div></div>' + lines.map(l => '<p>' + esc(l) + '</p>').join('') + au + '</div>' +
+  const h = '<div class="kbw kflw"><div><div class="who"><img src="' + thumb + '" alt=""><div><h2>' + esc(I.name) + '</h2><p class="sm mut">' + esc(t('s_d_' + (TOOL[I.typ] === 'park_mal' ? 'park' : TOOL[I.typ] || 'park'))) + '</p></div></div>' + lines.map(l => '<p>' + esc(l) + '</p>').join('') + (ui.statFlPh ? ui.statFlPh(id) : '') /* STAT */ + au + '</div>' +
     '<div class="row">' + (up != null ? '<button id="flup" class="pri" data-cost="' + up + '">' + esc(L('Ausbauen · {g} G', 'Upgrade · {g} G').replace('{g}', fmt(up))) + '</button>' : '<button class="ghost" disabled>' + esc(L('Höchste Stufe', 'Top level')) + '</button>') +
-    (TOOL[I.typ] ? '<button id="flgrow" class="ghost">' + esc(I.n >= I.max ? L('Erweitern (erst ausbauen)', 'Extend (upgrade first)') : L('Erweitern', 'Extend')) + '</button>' : '') +
+    (TOOL[I.typ] ? '<button id="flgrow" class="ghost">' + esc(I.n >= I.max && I.ausbau != null ? L('Erweitern (mit Ausbau)', 'Extend (with upgrade)') : L('Erweitern', 'Extend'))   /* MARKTZUG */ + '</button>' : '') +
     '<button id="flcut" class="ghost">' + esc(L('Teil abreißen', 'Remove part')) + '</button><button id="fldel" class="' + (sure ? 'pri' : 'ghost') + '">' + esc(sure ? L('Wirklich ganz abreißen?', 'Really remove all?') : L('Ganz abreißen', 'Remove all')) + '</button></div></div>';
   const body = $('sheet') && $('sheet').querySelector('.body');
   if (refresh && ui.open === 'fl' && body) { if (body._h === h) return; body.innerHTML = h; body._h = h; } else { t0 = performance.now(); ui._sheet('fl', '<div class="body">' + h + '</div>', { fl: id }, 'kfit'); const b2 = $('sheet').querySelector('.body'); if (b2) b2._h = h; }
-  cur = id;
+  cur = id; if (ui.statFill) ui.statFill();   // STAT
   const guard = f => ev => { if (ev && ev.isTrusted && performance.now() - t0 < 450) return; f(); };
   const B = (k, f) => { const e = $(k); if (e) e.onclick = guard(f); };
   B('flup', () => { if (SIM.flAusbau(id)) { window.SND && SND.play && SND.play('klick'); } open(id, true); });
-  B('flgrow', () => { const I2 = SIM.flInfo(id); if (!I2) return; if (I2.n >= I2.max) return ui.toast(L('Die Fläche ist voll – erst ausbauen.', 'The area is full – upgrade it first.')); ui.close(); const tl = TOOL[I2.typ]; setTimeout(() => { ui._bm.pickTool(tl); }, 30); });
+  B('flgrow', () => { const I2 = SIM.flInfo(id); if (!I2) return; if (I2.n >= I2.max && I2.ausbau == null) return ui.toast(L('Die Fläche hat schon die größte Stufe.', 'The area is already at its largest level.')); ui.close(); const tl = TOOL[I2.typ]; setTimeout(() => { ui._bm.pickTool(tl); setTimeout(() => { if (window.PLAN && PLAN.greif && window.G && G.tool === tl) PLAN.greif(id); }, 30); }, 30); });   // MARKTZUG
   B('flcut', () => { ui.close(); setTimeout(() => { ui._bm.pickTool('fl_ab'); if (window.PLAN) PLAN.flId = id; }, 30); });
   B('fldel', () => { if (!sure) { sure = 1; open(id, true); setTimeout(() => { if (sure) { sure = 0; if (ui.open === 'fl' && cur === id) open(id, true); } }, 4000); return; } sure = 0; const I2 = SIM.flInfo(id); if (!I2) return ui.close();
     const r = SIM.flAbriss(I2.box[0], I2.box[1], I2.box[2], I2.box[3], { id }); ui.close(); if (r && r.felder) ui.toast(L('{b} abgerissen · +{g}\u00a0G', '{b} removed · +{g}\u00a0G').replace('{b}', I2.name).replace('{g}', fmt(r.erstattung || 0)), true); });

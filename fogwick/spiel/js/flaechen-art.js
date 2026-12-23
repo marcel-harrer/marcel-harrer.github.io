@@ -685,7 +685,7 @@ const TEIL = { baum: 'fl_baum', busch: 'fl_busch', beet: 'fl_beet', bank: 'fl_ba
 const hq = (x, y, s) => Math.floor(hash(Math.round(x * 4), Math.round(y * 4), s) * 4096);   // auch Viertel-Felder bekommen eigene Varianten
 // ---------- Markttage (Wochenmarkt): Dienstag, Donnerstag, Samstag von 7 bis 16 Uhr; ein neu gebauter Markt hat am ersten Tag Eröffnung ----------
 const MARKTTAGE = [1, 3, 5], MARKT_VON = 7, MARKT_BIS = 16, EROEFF = new Map();
-function marktOffen(id) { if (API.markt != null) return !!API.markt; const S = window.SIM && SIM.S; if (!S || S.day == null) return true; const h = S.time * 24, e = EROEFF.get(id);
+function marktOffen(id) { if (API.markt != null) return !!API.markt; const S = window.SIM && SIM.S; if (!S || S.day == null) return true; if (S.fest && S.fest.fl === id) return true;   /* FESTORT: beim Markttag sind alle Stände offen */ const h = S.time * 24, e = EROEFF.get(id);
   if (e && S.day >= e[0] && S.day <= e[1]) return h >= 6 && h < 19; return MARKTTAGE.includes(((S.day % 7) + 7) % 7) && h >= MARKT_VON && h < MARKT_BIS; }
 // t = Eintrag aus plan.gross / plan.teile (nach FLAECHE.ansicht: dir schon gedreht). typ = plan.typ. wx, wy = Weltfeld vor dem Drehen (für feste Varianten), sonst t.x, t.y
 const QTEIL = { bank: 'fl_q_bank', beet: 'fl_q_beet', laterne: 'fl_q_laterne', baum: 'fl_baum' };
