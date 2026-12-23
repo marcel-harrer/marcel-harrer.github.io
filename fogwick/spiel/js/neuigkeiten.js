@@ -200,7 +200,7 @@
   }
   let lastN = 0, placeT = 0;
   function upd() {
-    const b = ensure(); if (!b) return; const L = F(); const n = unread(), hide = !L || !L.length || bellBusy() || document.body.classList.contains('kregie');
+    const b = ensure(); if (!b) return; const L = F(); const n = unread(), hide = !L || !L.length || (bellBusy() && !(window.LRKEEP && LRKEEP())) || document.body.classList.contains('kregie');   // 28-LINKS
     b.classList.toggle('on', !hide); b.classList.toggle('n', n > 0); b.querySelector('b').textContent = n > 99 ? '99' : String(n);
     b.setAttribute('aria-label', L2('Neuigkeiten', 'News') + (n ? ' (' + n + ')' : '')); b.title = L2('Neuigkeiten', 'News');
     b.classList.toggle('orange', !!(window.STADTLEBEN && STADTLEBEN.urgent));

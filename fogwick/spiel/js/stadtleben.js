@@ -288,6 +288,7 @@
   }
   function weatherWatch() {
     const r = (S().rainT || 0) > 0; if (lastRain === null) lastRain = r; if (r && !lastRain) onEvent({ type: 'rainStart' }); lastRain = r;
+    const sn = (S().snowT || 0) > 0; if (weatherWatch.sn == null) weatherWatch.sn = sn; if (sn && !weatherWatch.sn) onEvent({ type: 'snowStart' }); weatherWatch.sn = sn;   // 28-WINTER
     const gz = S().mom && S().mom.gz && S().mom.gz.iss ? S().mom.gz.iss.length : 0; if (lastGz < 0) lastGz = gz; if (gz > lastGz) onEvent({ type: 'gazette' }); lastGz = gz;
   }
 
@@ -371,7 +372,7 @@
   function watchFrame(rdt) {
     if (!watch) return; const W = watch; W.t += rdt;
     if (W.user) { watch = null; bar(false); return; }
-    if (W.back) { const q = ease(Math.min(1, W.t / 1.0)), F = W.from, H0 = W.home; G.cine.set(F.x + (H0.x - F.x) * q, F.y + (H0.y - F.y) * q, F.z + (H0.z - F.z) * q); if (q >= 1) watch = null; return; }
+    if (W.back) { const q = ease(Math.min(1, W.t / 1.0)), F = W.from, H0 = W.home; G.cine.set(F.x, F.y, F.z + (H0.z - F.z) * q);   /* 28-FLACKERN: am Ort bleiben, nur herauszoomen */ if (q >= 1) watch = null; return; }
     if (W.jump) { const q = ease(Math.min(1, W.t / W.glide)), F = W.from; G.cine.set(F.x + (W.jump[0] - F.x) * q, F.y + (W.jump[1] - F.y) * q, 0); if (q >= 1) watch = null; return; }
     const I = W.I; if (!I) { watch = null; bar(false); return; }
     const tg = mainPos(I);
@@ -509,7 +510,7 @@ body.sl-urgent #kpost{border-color:#f08a2a!important;box-shadow:0 0 0 2px #f08a2
   const HAPI = {
     pref: 'any', force: false, T, spot, front, inView, blds, homeOf, byId, free, age, rnd: R, pick, clamp, tileOk, okW, L: (de, e) => ({ de, en: e }),
     get hour() { return hour(); }, get day() { return G.S.day; }, get season() { return SIM.season(); }, get cal() { return SIM.calendar ? SIM.calendar() : null; },
-    get rain() { return (S().rainT || 0) > 0; }, get dark() { return SIM.dayLight().dark; }, get people() { return S().people; }, get sl() { return SL(); }, get pop() { return pop(); },
+    get rain() { return (S().rainT || 0) > 0; }, get snow() { return (S().snow || 0) >= 0.3; },   /* 28-WINTER: liegt Schnee */ get dark() { return SIM.dayLight().dark; }, get people() { return S().people; }, get sl() { return SL(); }, get pop() { return pop(); },
     name: p => p ? PE.name(p) : '', first: p => p ? p.first : '', pname,
     // freie Leute in der Nähe eines Punkts (nach Abstand), f = Filter
     near(at, r, f, n, I) { const out = []; for (const p of S().people) { if (!free(p) || (f && !f(p))) continue; if (I && Object.values(I.roles).includes(p)) continue; const d = near(p, at[0], at[1]); if (d <= r) out.push([d, p]); } out.sort((a, b) => a[0] - b[0]); return out.slice(0, n || 6).map(x => x[1]); },

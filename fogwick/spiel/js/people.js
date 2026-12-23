@@ -655,12 +655,14 @@ function walk(p, dt) {
 // ---------- Aktuelles Aussehen (Kleidung wechselt, feste Merkmale bleiben) ----------
 function lookNow(p) {
   const S0 = S(), sunny = S0.time > 0.33 && S0.time < 0.66 && !(S0.rainT > 0), outside = p.st !== 'in', cold = SIM.season() === 3 || S0.rainT > 0;
-  const key = (sunny && outside && p.look.sunglasses ? 1 : 0) + (p.markeAn ? 2 : 0) + (cold ? 4 : 0);
+  const muetze = cold && outside && ((S0.snowT || 0) > 0 || (S0.snow || 0) >= 0.3) && ((p.seed >>> 3) % 10) < 7;   // 28-WINTER: bei Schnee Wollmütze (wer keine eigene Kopfbedeckung trägt)
+  const key = (sunny && outside && p.look.sunglasses ? 1 : 0) + (p.markeAn ? 2 : 0) + (cold ? 4 : 0) + (muetze ? 8 : 0);
   if (p._lk && p._lkK === key) return p._lk;
   const L = p.look, o = { body: p.age < 12 ? 'kid' : p.age < 17 ? 'teen' : L.body, skin: L.skin, hair: L.hair, face: L.face, top: L.top, shoes: L.shoes, color: L.color };
   if (L.bottom) o.bottom = L.bottom; if (L.tights) o.tights = L.tights;
   if (L.jacket && (cold || L.jAlways)) o.jacket = L.jacket;
   if (L.head && p.markeAn) o.head = L.head;                    // Erkennungszeichen: meistens, nicht immer
+  if (muetze && !o.head) { const MC = [['rot', 'weiss'], ['senf', 'weinrot'], ['navy', 'weiss'], ['weinrot', 'creme'], ['dunkelgruen', 'rot'], ['tuerkis', 'navy'], ['creme', 'rot']], c = MC[(p.seed >>> 7) % MC.length]; o.head = 'haube:' + c[0] + ':' + c[1]; }   // 28-WINTER
   if (L.glasses) o.glasses = L.glasses;
   if (key & 1) o.sunglasses = L.sunglasses;                    // Sonnenbrille nur draußen bei Sonne
   if (L.accessory && (p.markeAn || p.main)) o.accessory = L.accessory;

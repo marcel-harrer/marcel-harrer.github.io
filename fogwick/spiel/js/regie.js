@@ -20,7 +20,7 @@ let run = null, pending = [];
 const quiet = () => { const G = window.G, u = window.ui; return G && G.S && !(u && u.open) && !G.ghost && !G.tool && !(window.STORY && STORY.showing) && !document.getElementById('sfb-panel') && !G.cine.on; };
 function finish() {
   if (!run) return; const r = run; run = null; cancelAnimationFrame(r.raf);
-  const G = window.G; G.cine.set(r.home.x, r.home.y, r.home.z); G.cine.stop(); try { window.SND && SND.force && SND.force(null); } catch (e) { /* egal */ }
+  const G = window.G; { const c = G.cine.get(); G.cine.set(c.x, c.y, r.home.z); } G.cine.stop();   // 28-FLACKERN: am Ereignis bleiben, nur auf den Zoom von vorher try { window.SND && SND.force && SND.force(null); } catch (e) { /* egal */ }
   if (r.fol) G.follow(r.fol); if (!r.live) G.hold(false); el.classList.remove('in'); document.body.classList.remove('kregie'); el.querySelector('p').classList.remove('on');
   try { r.done && r.done(); } catch (e) { /* egal */ }
 }
@@ -53,7 +53,7 @@ function start(script, opt) {
     if (r.skip) return finish();
     const s = r.steps[r.i], k = s && s[0], u = r.dur ? Math.min(1, r.t / r.dur) : 1, e = ease(u), F = r.from;
     if (k === 'camTo') G.cine.set(F.x + (s[1] - F.x) * e, F.y + (s[2] - F.y) * e, F.z + ((s[3] || F.z) - F.z) * e);
-    else if (k === 'back') G.cine.set(F.x + (r.home.x - F.x) * e, F.y + (r.home.y - F.y) * e, F.z + (r.home.z - F.z) * e);
+    else if (k === 'back') G.cine.set(F.x, F.y, F.z + (r.home.z - F.z) * e);   // 28-FLACKERN: nicht zurückfahren – am Ort sanft herauszoomen
     else if (k === 'follow') { let f = null; try { f = typeof s[1] === 'function' ? s[1]() : s[1]; } catch (e2) { /* egal */ } if (f) { const c = G.cine.get(), q = Math.min(1, dt * 3.5); G.cine.set(c.x + (f.x - c.x) * q, c.y + (f.y - c.y) * q, c.z); } else r.t = r.dur; }
     if (k === 'text' && u >= 1) p.classList.remove('on');
     if (u >= 1) next();

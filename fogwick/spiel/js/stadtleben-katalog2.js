@@ -463,7 +463,7 @@
     // =====================================================================================================
     { nr: 58, id: 'schnee', g: 'S', col: 'gelb', ic: 'schnee', cool: 3, w: 0.9, ev: ['snowStart'], main: 'k0', demo: true, ruf: { gemuetlich: 0.6, lebendig: 0.4 },
       name: L('Schneeballschlacht', 'Snowball fight'), doing: { '*': L('ist mitten in einer Schneeballschlacht', 'in the middle of a snowball fight'), e: L('kratzt das Auto frei', 'scraping the car clear') },
-      when: H => H.season === 3 && H.hour >= 8 && H.hour < 17 && !H.rain,
+      when: H => H.season === 3 && H.snow && H.hour >= 8 && H.hour < 17 && !H.rain,   // 28-WINTER: nur bei liegendem Schnee
       cast(H) { const ch = anyHome(H, kid); if (!ch) return null; const ks = H.near(ch.F.at, 14, p => kid(p) && p !== ch.p, 3); if (!ks.length) return null; const roles = { k0: ch.p, k1: ks[0] }; if (ks[1]) roles.k2 = ks[1]; if (ks[2]) roles.k3 = ks[2]; const e = H.near(ch.F.at, 10, p => adult(p) && p.auto, 1)[0]; if (e) roles.e = e;
         return mk(H, ch.F, { k0: [1.2, -1.5], k2: [1.6, -2.1], k1: [1.2, 1.5], k3: [1.6, 2.1], w0: [1.2, -0.9], w1: [1.2, 0.9], e: [0.7, 0] }, roles); },
       steps: [['go', 'k0', 'k0', { run: 1, nowait: 1 }], ['go', 'k1', 'k1', { run: 1, nowait: 1 }], ['go', 'k2', 'k2', { run: 1, nowait: 1 }], ['go', 'k3', 'k3', { run: 1, nowait: 1 }], ['go', 'e', 'e', { nowait: 1 }], ['waitgo'], ['prop', 'w0', 'snowwall', 'w0'], ['prop', 'w1', 'snowwall', 'w1'], ['prop', 'sc', 'scraper', '@e', { hold: 1 }],
@@ -475,7 +475,7 @@
 
     { nr: 41, id: 'schneepflug', g: 'S', col: 'blau', ic: 'schnee', cool: 2, w: 0.8, ev: ['snowStart'], main: 'a', demo: true, ruf: { sicher: 0.5, fleissig: 0.4 },
       name: L('Schneepflug', 'Snowplow'), doing: { a: L('schaufelt den Gehsteig frei', 'shoveling the sidewalk'), b: L('schaufelt den Gehsteig frei', 'shoveling the sidewalk') },
-      when: H => H.season === 3 && H.hour >= 5.5 && H.hour < 10 && !H.rain,
+      when: H => H.season === 3 && H.snow && H.hour >= 5.5 && H.hour < 10 && !H.rain,   // 28-WINTER
       // Pflug = Traktor mit Schild, sobald es Baufirma oder Landmaschinen-Betrieb gibt (ein eigener Bauhof ist noch kein Gebäude)
       cast(H) { const ch = anyHome(H, p => p.age >= 16 && p.age <= 70); if (!ch) return null; const n = H.near(ch.F.at, 10, p => p.age >= 16 && p.home !== ch.p.home, 1)[0]; return rd(H, ch.F, { a: [1.3, -0.5], b: [1.3, 1.6] }, n ? { a: ch.p, b: n } : { a: ch.p }, { hof: H.blds(['baufirma', 'landmaschinen']).length > 0 }, 11); },
       steps: [['prop', 'sh0', 'snowshovel', '@a', { hold: 1 }], ['prop', 'sh1', 'snowshovel', '@b', { hold: 1 }], ['go', 'a', 'a', { nowait: 1 }], ['go', 'b', 'b', { nowait: 1 }], ['waitgo'], ['fx', 'snowball', '@a', { to: 'door', dz: 3, tz: 2, dur: 0.6 }], ['wait', 1], ['fx', 'snowball', '@b', { to: 'door', dz: 3, tz: 2, dur: 0.6 }], ['wait', 1.2], ['bub', 'a', 'kalt'],

@@ -145,19 +145,25 @@ if (need.dialog || !ui.binfo || ui.binfoOld) {
 {
   const flt = {}; let openList = false, sure = 0;
   ui.arrivals = ui.queue = () => {
-    for (const k in flt) delete flt[k]; tab = 'arch'; pg = 0; sure = 0; arT = performance.now(); const box = openPanel('', draw); panel.classList.add('ar'); panel._sig = ''; draw(box);
+    for (const k in flt) delete flt[k]; tab = 'arch'; pg = 0; sure = 0; arT = performance.now(); try { spd0 = G.paused ? 0 : (G.S.speed || 1); } catch (e) { spd0 = 0; } const box = openPanel('', draw); panel.classList.add('ar'); panel._sig = ''; draw(box);   // 28-BUS: Tempo beim Öffnen merken (spd0)
   };
-  let tab = 'arch', pg = 0, arT = 0; const early = ev => ev && ev.isTrusted && performance.now() - arT < 450;   // der Tap, der die Tafel öffnet, löst darin nichts aus
+  let tab = 'arch', pg = 0, arT = 0, spd0 = 0;
+  // 28-BUS: wartet nach dem Annehmen/Ablehnen niemand mehr, schließt die Tafel ganz und die Zeit läuft im alten Tempo weiter (kein Fenster zum Wegklicken)
+  const fertig = () => { let n = 1; try { n = G.arrivalsOpen; } catch (e) { /* egal */ } if (n > 0 || !panel || !panel.classList.contains('ar')) return false;
+    let w = 0; try { w = Math.max(0, G.arrivalsWaiting - zzListe().reduce((k, z) => k + z.n, 0)); } catch (e) { /* egal */ }
+    closePanel(); try { if (spd0 && !G.paused && (G.S.speed || 1) < spd0 && !(window.REGIE && REGIE.busy)) G.setSpeed(spd0); } catch (e) { /* egal */ }
+    if (w) { try { ui.toast && ui.toast('⌂ ' + t('s_ar_wait', { n: w })); } catch (e) { /* egal */ } }   // Hinweis „brauchen Wohnraum“ bleibt sichtbar, bremst aber nicht
+    try { ui.update && ui.update(); } catch (e) { /* egal */ } return true; }; const early = ev => ev && ev.isTrusted && performance.now() - arT < 450;   // der Tap, der die Tafel öffnet, löst darin nichts aus
   const TABS = ['arch', 'life', 'interest', 'wish', 'risk', 'list'];
   function draw(box) {
-    const ZB = zzListe(), zn = ZB.reduce((n, z) => n + z.n, 0);   // ZUZUGBAU: wartende Haushalte, die selbst bauen wollen
+    const ZB = zzListe().filter(z => z && String(z.name || '').trim() && String(z.text || '').trim()), zn = ZB.reduce((n, z) => n + z.n, 0);   // 28-BAUPLATZ: nie leere Zeilen   // ZUZUGBAU: wartende Haushalte, die selbst bauen wollen
     const A = G.arrivalStats(flt), sig = JSON.stringify([A.people, A.groups, A.waiting, A.beds, A.sel, flt, tab, pg, sure, LANG, innerWidth > innerHeight, ZB.map(z => z.qid + z.k)]); if (panel._sig === sig) return; panel._sig = sig;
     const nP = n => t(n === 1 ? 's_ar_p1' : 's_ar_pN', { n }), nG = n => t(n === 1 ? 's_ar_g1' : 's_ar_gN', { n });
     const chip = (key, c) => '<button data-k="' + key + '" data-v="' + esc(c.id) + '" class="' + (flt[key] === c.id ? 'on' : '') + (key === 'risk' && c.id === 'unruhig' ? ' warn' : '') + '">' + esc(c.name) + ' <b>' + c.pct + ' %</b><i>' + c.n + '</i></button>';
     const chips = (key, arr, max) => arr.filter(c => c.n > 0).slice(0, max || 8).map(c => chip(key, c)).join('');
     let h = '<h2>' + esc(t('s_ar_title')) + '</h2>';
     if (A.waiting - zn > 0) h += '<div class="ar-wait">⌂ ' + esc(t('s_ar_wait', { n: A.waiting - zn })) + '</div>';   // ZUZUGBAU: Bauherren zählen nicht als „brauchen Wohnraum“
-    if (ZB.length) h += ZB.slice(0, 2).map(z => '<div class="ar-bau' + (z.post ? ' tap' : '') + '" data-post="' + (z.post || 0) + '"><img class="bp" alt="" src="' + bpIcon() + '"><span><b>' + esc(z.name) + (z.n > 1 ? ' (' + z.n + ')' : '') + '</b> ' + esc(z.text) + '</span></div>').join('') + (ZB.length > 2 ? '<div class="ar-bau mehr">+' + (ZB.length - 2) + '</div>' : '');   // ZUZUGBAU
+    if (ZB.length) h += ZB.slice(0, 2).map(z => '<div class="ar-bau' + (z.post ? ' tap' : '') + '" data-post="' + (z.post || 0) + '"><img class="bp" alt="" src="' + bpIcon() + '"><span><b>' + esc(z.name) + (z.n > 1 ? ' (' + z.n + ')' : '') + '</b> ' + esc(z.text) + '</span></div>').join('') + (ZB.length > 2 ? '<div class="ar-baum">' + esc((LANG === 'en' ? '+{n} more want to build – see the signs on the map' : '+{n} weitere wollen bauen – Schilder auf der Karte').replace('{n}', ZB.length - 2)) + '</div>' : '')   /* 28-BAUPLATZ: kein leerer Kasten */;   // ZUZUGBAU
     if (!A.waiting) { let ph = ''; try { ph = G.policyHint; } catch (e) { /* egal */ } if (ph) h += '<div class="ar-wait">⌂ ' + esc(ph) + '</div>'; }
     if (!A.groups) h += '<p class="mut">' + esc(ZB.length ? (LANG === 'en' ? 'Nobody else is waiting. More renown brings more people.' : 'Sonst wartet niemand. Mit mehr Ansehen kommen mehr Leute.') : t('s_ar_none')) + '</p>';   // ZUZUGBAU: kein Widerspruch zur Bauherren-Zeile
     else {
@@ -178,7 +184,7 @@ if (need.dialog || !ui.binfo || ui.binfoOld) {
     for (const b of box.querySelectorAll('[data-tab]')) b.onclick = ev => { if (early(ev)) return; tab = b.dataset.tab; pg = 0; sure = 0; draw(box); };
     for (const b of box.querySelectorAll('[data-pg]')) b.onclick = () => { pg = (pg + +b.dataset.pg + box._pages) % box._pages; draw(box); };
     const act = { take: () => G.acceptGroup(flt, false), fit: () => G.acceptGroup(flt, true), no: () => { if (!sure) { sure = 1; return; } sure = 0; G.rejectGroup(flt); } };
-    for (const b of box.querySelectorAll('[data-do]')) b.onclick = ev => { if (early(ev)) return; const d = b.dataset.do; if (d !== 'no') sure = 0; act[d](); panel._sig = ''; draw(box); ui.update && ui.update(); };
+    for (const b of box.querySelectorAll('[data-do]')) b.onclick = ev => { if (early(ev)) return; const d = b.dataset.do; if (d !== 'no') sure = 0; act[d](); if (fertig()) return; panel._sig = ''; draw(box); ui.update && ui.update(); };   // 28-BUS
     if (tab === 'list' && $('sfb-arl')) list($('sfb-arl'), A, box);
     { const pn = box.querySelector('.ar-pane'); if (pn && keepS) pn.scrollTop = keepS; }
   }
@@ -201,7 +207,7 @@ if (need.dialog || !ui.binfo || ui.binfoOld) {
       const it = document.createElement('div'); it.className = 'ar-it'; it.dataset.q = q.id;
       it.innerHTML = '<span class="pf"></span><span><b>' + esc(q.name) + (q.n > 1 ? ' (' + q.n + ')' : '') + '</b><span class="tag ' + (q.fits ? 'ok' : 'no') + '">' + esc(t(q.fits ? 's_ar_fit' : 's_ar_nofit')) + '</span><small>' + esc(q.who) + '</small><small>' + esc(q.wish) + ' · ' + q.savings + '\u00a0G' + (q.risk ? ' · ' + esc(t('s_risk_unruhig')) : '') + '</small></span><span class="bt"><button data-o="one">' + esc(t('s_ar_one')) + '</button><button data-o="file">' + esc(t('s_ar_file')) + '</button><button data-o="x">' + esc(t('s_ar_x')) + '</button></span>';
       const pc = portrait(q.look); if (pc) it.querySelector('.pf').appendChild(pc);
-      it.querySelector('[data-o="one"]').onclick = () => { G.acceptQueue(q.id); panel._sig = ''; draw(box); };
+      it.querySelector('[data-o="one"]').onclick = () => { G.acceptQueue(q.id); if (fertig()) return; panel._sig = ''; draw(box); };   // 28-BUS: nach dem letzten Annehmen zu
       it.querySelector('[data-o="x"]').onclick = () => { G.rejectImmigrant(q.id, true); panel._sig = ''; draw(box); };
       it.querySelector('[data-o="file"]').onclick = () => { closePanel(); ui.file({ id: q.pid }); };
       el.appendChild(it);
@@ -237,6 +243,84 @@ if (!G.started) G.start();
 
 // r29: Ankunfts-Tafel = Spalte: Kopf fest, nur die Liste scrollt (iOS-Finger), nie über Kopf- oder Knopfleiste
 { const st = document.createElement('style'); st.textContent = '#sfb-panel.ar{display:flex!important;flex-direction:column;overflow:hidden!important}#sfb-panel.ar>.in{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}' +
-  '#sfb-panel.ar .ar-pane{flex:1 1 auto;min-height:0!important;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}#sfb-panel.ar .ar-pane:has(#sfb-arl){min-height:120px!important}#sfb-panel .ar-sum span{white-space:nowrap}' +
+  '#sfb-panel.ar>.in>*{flex-shrink:0}#sfb-panel.ar .ar-bau:empty,#sfb-panel.ar .ar-it:empty,#sfb-panel.ar .ar-wait:empty{display:none!important}#sfb-panel.ar .ar-baum{margin:-2px 0 4px 34px;font-size:13px;color:#7a4a10;opacity:.9}' /* 28-BAUPLATZ */ + '#sfb-panel.ar .ar-pane{flex:1 1 auto;min-height:0!important;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain}#sfb-panel.ar .ar-pane:has(#sfb-arl){min-height:120px!important}#sfb-panel .ar-sum span{white-space:nowrap}' +
   '@media (max-width:560px){#sfb-panel.ar .ar-row{flex-wrap:nowrap;gap:4px;margin:4px 0}#sfb-panel.ar .ar-row button{flex:1 1 0;min-width:0;min-height:36px;font-size:13px;line-height:1.1;padding:2px 4px}#sfb-panel.ar .ar-tabs button{min-height:30px;font-size:13px;padding:1px 4px}#sfb-panel.ar .ar-tabs{margin:3px 0}#sfb-panel.ar h2{font-size:19px;margin:0}#sfb-panel.ar .ar-sum{margin:2px 0;font-size:14px}}' +
   '#sheet>.body,#sheet>.scroll,#sheet.kfit .body,#kfb,#sheet .cards,#kgeldb{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}#sheet.kfit .body{overflow-y:auto!important;touch-action:pan-y}'; document.head.appendChild(st); }
+// 28-TOAST: Meldungen nie über Knöpfen – #toasts wird in die freie Fläche zwischen linker/rechter Knopfspalte gelegt (unter Kopfzeile/Ziel/Post), Text bricht um
+(() => {
+  const box = () => document.getElementById('toasts'), PROPS = ['top', 'left', 'right', 'width', 'transform', 'max-height', 'align-items'];
+  const SEL = 'button,[role=button],a[href],input,select,#top,#goal,#khud,#dock,#kpins,#hband';
+  const fixedUI = el => { let e = el; while (e.offsetParent) e = e.offsetParent; if (e === document.body || e === document.documentElement) return false; const cs = getComputedStyle(e); return cs.position === 'fixed' || cs.position === 'sticky'; };
+  const rects = () => { const W = innerWidth, H = innerHeight, o = []; for (const el of document.querySelectorAll(SEL)) { if (el.closest('#toasts,#banner,#sheet,#sfb-panel,#kdlg')) continue; const r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4 || r.bottom <= 0 || r.top >= H || r.right <= 0 || r.left >= W) continue; if (r.width > W * 0.9 && r.height > H * 0.3) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue; if (!fixedUI(el) && cs.position !== 'fixed') continue; o.push(r); } return o; };
+  const clear = b => { for (const p of PROPS) b.style.removeProperty(p); };
+  let busyT = 0;
+  function place() {
+    const b = box(); if (!b) return; if (!b.children.length || document.body.classList.contains('ksheet') || document.getElementById('sfb-panel')) { clear(b); return; }
+    const W = innerWidth, H = innerHeight, R0 = rects(), sir = 8;
+    let T = 0; for (const id of ['top', 'goal', 'khud']) { const n = document.getElementById(id); if (!n || n.hidden) continue; const r = n.getBoundingClientRect(); if (r.height && r.top < H * 0.4) T = Math.max(T, r.bottom); } T = Math.round(T + 6);
+    let floor = H; for (const r of R0) if (r.top > H * 0.55) floor = Math.min(floor, r.top);   // unten: Menü/Bauen/Dock
+    let L = sir, R = W - sir, h = Math.max(48, b.getBoundingClientRect().height || 48);
+    for (let pass = 0; pass < 6; pass++) {
+      L = sir; R = W - sir; let lowL = 0, lowR = 0;
+      for (const r of R0) { if (r.bottom <= T || r.top >= T + h || r.top > H * 0.55) continue; if (r.left + r.width / 2 < W / 2) { if (r.right + 6 > L) { L = r.right + 6; lowL = Math.max(lowL, r.bottom); } } else if (r.left - 6 < R) { R = r.left - 6; lowR = Math.max(lowR, r.bottom); } }
+      if (R - L >= Math.min(220, W * 0.5)) break;
+      T = Math.round(Math.min(lowL || 1e9, lowR || 1e9) + 6); if (T + 40 > floor) break;   // zu eng: unter die störende Taste rutschen
+    }
+    const w = Math.max(120, Math.min(R - L, 460)), x = Math.round(L + (R - L - w) / 2);
+    b.style.setProperty('top', T + 'px', 'important'); b.style.setProperty('left', x + 'px', 'important'); b.style.setProperty('right', 'auto', 'important'); b.style.setProperty('width', w + 'px', 'important');
+    b.style.setProperty('transform', 'none', 'important'); b.style.setProperty('align-items', 'center', 'important'); b.style.setProperty('max-height', Math.max(40, floor - T - 6) + 'px', 'important');
+    const nh = b.getBoundingClientRect().height; if (Math.abs(nh - h) > 4 && !place._re) { place._re = 1; place(); place._re = 0; }
+  }
+  const st = document.createElement('style'); st.textContent = 'body:not(.ksheet):not(:has(#sfb-panel)) #toasts .toast{white-space:normal!important;overflow-wrap:anywhere;max-width:100%!important;box-sizing:border-box;text-overflow:clip!important}body:not(.ksheet):not(:has(#sfb-panel)) #toasts{overflow:hidden}'; document.head.appendChild(st);
+  const go = () => { const b = box(); if (!b) return setTimeout(go, 500); new MutationObserver(place).observe(b, { childList: true, characterData: true, subtree: true }); addEventListener('resize', place); setInterval(() => { const x = box(); if (x && x.children.length) place(); }, 400); place(); };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', go); else go();
+  window.TOASTPLATZ = place;
+})();
+// 28-LINKS (Marcel 23.12.): Lupe, Glocke, Zeitung, Fall-Tafel und angeheftete Personen bleiben bei offenem Fenster (#sheet) sichtbar und bedienbar.
+// Nichts überlappt: am Handy/Tablet rückt das Fenster rechts neben die Leiste (schmaler). Am PC schiebt pcfenster.js das Fenster weg (Sperrflächen).
+// Schmales Hochformat: Personen rutschen unter die Knöpfe (eine Spalte); bleibt das Fenster dann < 300 px breit (z. B. 360 px), wird die Leiste wie bisher ausgeblendet.
+// Tippen auf Lupe/Glocke/Pin bei offenem Fenster: das Ziel ersetzt das Fenster (ui._sheet) bzw. die Lupe schließt es vorher – nie gestapelt.
+(() => {
+  const $ = id => document.getElementById(id), MINW = 300, GAP = 6, M = 8, BTN = 50;
+  const vis = e => !!e && !e.hidden && e.isConnected && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+  const PC = () => matchMedia('(pointer: fine)').matches && innerWidth >= 1024;
+  const sheetOpen = () => { const s = $('sheet'); return !!s && !s.hidden && document.body.classList.contains('ksheet'); };
+  const blocked = () => { try { return !!(window.STORY && STORY.showing) || !!(window.REGIE && REGIE.busy) || !!(window.G && (G.ghost || G.tool)) || vis($('kdlg')) || !!$('sfb-panel') || document.body.classList.contains('mo-foto') || document.body.classList.contains('kregie'); } catch (e) { return true; } };
+  let one = false, mine = false;
+  window.LRKEEP = () => !!document.body && document.body.classList.contains('lrkeep') && sheetOpen() && !blocked();
+  window.LRKEEP_ONE = () => one && window.LRKEEP();
+  { const st = document.createElement('style'); st.id = 'lrkeep-css';
+    st.textContent = 'html body.lrkeep.ksheet #kpins{visibility:visible!important}body.ksheet:not(.lrkeep) #kpins{visibility:hidden}body.lrkeep #kpins .pl{display:none!important}';
+    (document.head || document.documentElement).appendChild(st); }
+  const PROPS = ['left', 'right', 'transform', 'translate', 'width', 'max-width', 'min-width', 'margin-left', 'margin-right'];
+  const free = s => { if (!mine || !s) return; for (const k of PROPS) s.style.removeProperty(k); mine = false; };
+  const cls = (b, on) => { if (b.classList.contains('lrkeep') !== on) b.classList.toggle('lrkeep', on); };   // nur bei Änderung (sonst weckt es den eigenen Beobachter)
+  function tick() {
+    const b = document.body; if (!b) return; const s = $('sheet');
+    if (!sheetOpen() || blocked()) { cls(b, false); one = false; free(s); return; }
+    if (PC()) { free(s); one = false; cls(b, true); return; }   // PC: pcfenster.js hält das Fenster von der Leiste fern
+    const B = window.LRAIL && LRAIL.base(); if (!B) return; const L = B.L, R = B.T, pn = $('kpins'), pins = pn ? pn.children.length : 0, ST = (LRAIL.STEP || 60);
+    // rechte Kante der Leiste: Spalte 1 = Knöpfe; Spalte 2 = Personen (oder Zeitung/Fall-Tafel im Querformat)
+    let col2 = 0, c1 = 2, bot = R + ST + BTN; for (const id of ['mo-gzb', 'k2fb']) { const e = $(id); if (!vis(e)) continue; const q = e.getBoundingClientRect(); bot = Math.max(bot, q.bottom); if (q.left > L + BTN) col2++; else c1++; }
+    const pw = pins ? Math.max(42, Math.min(220, Math.round(pn.getBoundingClientRect().width) || 46)) : 0, ph = pins ? pn.scrollHeight || pins * 46 : 0;
+    const rTwo = pins || col2 ? L + BTN + 12 + Math.max(pw, col2 ? BTN : 0) : L + BTN, rOne = L + BTN;
+    const bTwo = Math.max(bot, pins ? R + col2 * ST + ph : 0), bOne = Math.max(bot, R + c1 * ST + ph);
+    free(s); const nat = s.getBoundingClientRect(), W = innerWidth;
+    const clear = (r, bt) => nat.left >= r + GAP || nat.top >= bt + GAP;   // Fenster liegt neben oder unter der Leiste: nichts zu tun
+    const fit = r => W - Math.max(nat.left, r + GAP) - M >= Math.min(MINW, nat.width);
+    let r; if (clear(rTwo, bTwo)) { cls(b, true); one = false; return; }
+    if (fit(rTwo)) { r = rTwo; one = false; } else if (pins && !col2 && pn.classList.contains('kc') && (clear(rOne, bOne) || fit(rOne))) { r = rOne; one = true; } else { cls(b, false); one = false; return; }
+    cls(b, true); try { LRAIL.tick(); } catch (e) { /* egal */ }
+    if (clear(r, one ? bOne : bTwo)) return;
+    if (nat.left >= r + GAP) return;
+    const left = Math.round(r + GAP), w = Math.round(Math.min(nat.width, W - left - M)); mine = true;
+    const set = (k, v) => s.style.setProperty(k, v, 'important');
+    set('left', left + 'px'); set('right', 'auto'); set('transform', 'none'); set('translate', 'none'); set('margin-left', '0'); set('margin-right', '0'); set('width', w + 'px'); set('max-width', w + 'px'); set('min-width', '0');
+  }
+  window.LRKEEP_TICK = tick;
+  const go = () => { if (!document.body) return setTimeout(go, 300);
+    new MutationObserver(tick).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    const hook = () => { const s = $('sheet'); if (!s) return setTimeout(hook, 500); new MutationObserver(tick).observe(s, { attributes: true, attributeFilter: ['hidden', 'class'], childList: true }); };
+    hook(); setInterval(tick, 250); addEventListener('resize', () => setTimeout(tick, 60)); };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', go); else go();
+})();

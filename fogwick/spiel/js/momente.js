@@ -178,9 +178,10 @@ body.mo-foto #mo-fbar{display:flex}
   }
   function snowTick(gdt, season) {
     const m = M(), S = G.S; if (!m) return;
-    if (season === 3 && m.smDay !== S.day && S.time > 0.33 && S.time < 0.7) { m.smDay = S.day; if (Math.random() < 0.75) buildSnowman(); }
+    const lies = (S.snow || 0) >= 0.3, thaw = season !== 3 || (S.snow || 0) < 0.12 || (S.thaw && !(S.snowT > 0));   // 28-WINTER: nur bei liegendem Schnee bauen; ohne Schnee / bei Tauwetter schmelzen
+    if (season === 3 && lies && m.smDay !== S.day && S.time > 0.33 && S.time < 0.7) { m.smDay = S.day; if (Math.random() < 0.75) buildSnowman(); }
     const MW = SIM.MW, occ = SIM.occ;
-    for (const s of m.sm) { if (season !== 3) s.melt = (s.melt || 0) + gdt / 160; if (occ && occ[s.y * MW + s.x] !== 0 || SIM.ter(s.x, s.y) !== GRASS) s.melt = 9; }
+    for (const s of m.sm) { if (thaw) s.melt = (s.melt || 0) + gdt / (season !== 3 || (S.snow || 0) < 0.12 ? 160 : 260); else if (s.melt > 0 && s.melt < 0.35 && S.snowT > 0) s.melt = Math.max(0, s.melt - gdt / 200);   /* 28-WINTER: frischer Schnee flickt angetaute */ if (occ && occ[s.y * MW + s.x] !== 0 || SIM.ter(s.x, s.y) !== GRASS) s.melt = 9; }
     if (m.sm.some(s => s.melt >= 1)) m.sm = m.sm.filter(s => s.melt < 1);
   }
 
@@ -349,9 +350,9 @@ body.mo-foto #mo-fbar{display:flex}
   }
   let gzBtn = null;
   function gzBtnUpd(force) {
-    if (!gzBtn) { gzBtn = document.createElement('button'); gzBtn.id = 'mo-gzb'; gzBtn.type = 'button'; const c = document.createElement('canvas'), src = A().newsIcon(); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); gzBtn.appendChild(c); gzBtn.appendChild(document.createElement('i')); gzBtn.onclick = () => { if (!busy()) gzOpen(); }; document.body.appendChild(gzBtn); }
+    if (!gzBtn) { gzBtn = document.createElement('button'); gzBtn.id = 'mo-gzb'; gzBtn.type = 'button'; const c = document.createElement('canvas'), src = A().newsIcon(); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); gzBtn.appendChild(c); gzBtn.appendChild(document.createElement('i')); gzBtn.onclick = () => { if (!busy() || (window.LRKEEP && LRKEEP())) gzOpen(); };   /* 28-LINKS */ document.body.appendChild(gzBtn); }
     gzBtn.setAttribute('aria-label', L2('Neue Ausgabe der Fogwick Gazette', 'New issue of the Fogwick Gazette')); gzBtn.title = 'The Fogwick Gazette';
-    const m = M(), on = !!(m && m.gz.unread && m.gz.iss.length) && !busy(); gzBtn.classList.toggle('on', on); if (on) gzPlace();
+    const m = M(), on = !!(m && m.gz.unread && m.gz.iss.length) && (!busy() || !!(window.LRKEEP && LRKEEP()));   // 28-LINKS gzBtn.classList.toggle('on', on); if (on) gzPlace();
   }
 
   // freie Lücke in der linken Knopf-Spalte, immer unterhalb der Finder-Lupe (wie finder.js: Hindernisse per elementsFromPoint)
@@ -487,7 +488,7 @@ body.mo-foto #mo-fbar{display:flex}
   window.MOMENTE = {
     get state() { return { ducks: ducks.length, ponds: ponds.length, puffs: puffs.length, flies: flies.length, rb: !!rb, star: star ? { t: star.t } : null, feeds: feeds.length, crumbs: crumbs.length, sm: (M() || {}).sm, foto: foto.on, gz: (M() || {}).gz }; },
     force(kind) {
-      if (kind === 'rainbow') return !!rainbowStart(); if (kind === 'star') return !!starStart(); if (kind === 'snow') return buildSnowman(true);
+      if (kind === 'rainbow') return !!rainbowStart(); if (kind === 'star') return !!starStart(); if (kind === 'snow') return (G.S.snow || 0) >= 0.3 ? buildSnowman(true) : null;   // 28-WINTER
       if (kind === 'gazette') { const i = gzMake(); gzBtnUpd(); return i; } if (kind === 'wish') return wishCard(); return null;
     },
     starPoint() { if (!star) return null; const V = G.view, q = Math.min(1, star.t / star.fly) * star.L * 0.7; return [(star.x0 + star.dx * q - V.cam.x) * V.SCALE, (star.y0 + star.dy * q - V.cam.y) * V.SCALE]; },

@@ -12,6 +12,7 @@ const ALB = new Uint8Array(N * 3), NRM = new Int8Array(N * 3), EMI = new Uint8Ar
 const SPC = new Uint8Array(N), SHN = new Uint8Array(N), WETB = new Uint8Array(N), KIND = new Uint8Array(N), SKY = new Uint8Array(N), SUNB = new Uint8Array(N);
 const LD = new Uint16Array(N * 3), LS = new Uint16Array(N * 3), GH = new Float32Array(N), HM = new Float32Array(HMW * HMH);
 // Boden-Zwischenspeicher (damit beim Bauen der Boden nicht neu berechnet werden muss)
+const SNW = new Uint8Array(N);   // 28-WINTER: Schnee-Schwelle je Bildpunkt (0 = nie, 1–210 = ab dieser Schneehöhe ×255 weiß, 212–254 = Straße/Weg: nur grauer Matsch)
 const GALB = new Uint8Array(N * 3), GNRM = new Int8Array(N * 3), GSPC = new Uint8Array(N), GSHN = new Uint8Array(N), GWET = new Uint8Array(N), GKIND = new Uint8Array(N);
 const ALIN = new Float32Array(256); for (let i = 0; i < 256; i++) ALIN[i] = (i / 255) ** 2;
 const enc = v => v <= 0 ? 0 : v >= 1 ? 255 : Math.round(Math.sqrt(v) * 255);
@@ -87,10 +88,12 @@ function mkInst(spr, tx, ty, ref, isB) {
 // ---------- FLAECHE: Flächen (js/flaechen.js + js/flaechen-art.js) ----------
 // Boden-Zellen (FLART.bodenPlan) liegen in FLB und werden beim Backen statt des Geländes gezeichnet; Teile (Bäume, Bänke, Teich …) sind normale Instanzen
 // (Tiefe (tx+ty)·16, gebrochene tx/ty bei Viertel-Feld-Teilen, Licht/Schatten/HD wie Gebäude). Neu nur, wenn sich Flächen ändern oder die Jahreszeit wechselt.
-const FLB = new Array(MW * MH).fill(null); let flKey = -1, flJz = -1, flInst = [];
+const FLB = new Array(MW * MH).fill(null); let flKey = -1, flJz = -1, flInst = [], flSn = -1;
+// 28-WINTER: liegt Schnee? (mit Abstand zwischen Ein/Aus, damit Flächen nicht hin und her wechseln) – Felder/Bäume/Sportplätze zeigen Schnee nur dann
+let snowOnV = 0; const snowOn = () => { const v = (SIM.S && SIM.S.snow) || 0; if (v >= 0.3) snowOnV = 1; else if (v < 0.18) snowOnV = 0; return snowOnV; }, flSnOf = jz => jz === 3 ? snowOn() : 1;
 function flBuild(force) {
   const F = window.FLAECHE, R = window.FLART; if (!F || !R || F.MW !== MW) { flInst = []; return false; }
-  const jz = SIM.season ? SIM.season() : 1; if (!force && F.gver === flKey && jz === flJz) return false; flKey = F.gver; flJz = jz; R.jz = jz;
+  const jz = SIM.season ? SIM.season() : 1, sn = flSnOf(jz); if (!force && F.gver === flKey && jz === flJz && sn === flSn) return false; flKey = F.gver; flJz = jz; flSn = sn; R.jz = jz; R.sn = sn;   // 28-WINTER: sn
   FLB.fill(null); flInst = []; spPlan.clear();
   for (const id of F.liste()) { const plan = F.inhalt(id); if (!plan) continue; if ((plan.typ === 'sport' || plan.typ === 'eis') && window.SPART) { spBuild(id, plan); continue; }   /* SPORT */ const bp = R.bodenPlan(plan), ref = { fl: id, flT: plan.typ };
     const add = (q, tx, ty) => { if (!q) return; const sp = A.model(q.id, q.v, q.rot); if (sp) flInst.push(mkInst(sp, tx, ty, ref, false)); };
@@ -121,7 +124,7 @@ function spVorList(h) { const S = SIM.S, out = []; try { const d = S.day | 0, TK
     out.push({ ort: e.ort, art: e.art, fb: e.fb, tier: e.tier | 0, gross: e.gross ? 1 : 0, team: e.team || 'fussball', kader: e.kader || (tm && tm.sp) || [], gf: g && g.farbe }); } } catch (er) { /* egal */ } return out; }
 const spZ = () => { const now = performance.now(); if (spZt < 0 || now - spZt > 900) { spZt = now; try { const h = SIM.S.time * 24; spZc = window.TALENT && TALENT.an ? TALENT.zeichnen(h) : null; if (spZc) { const sl = TALENT.stadtleben(); spZc.bald = sl ? sl.heute.filter(e => e.heim && !e.fertig && e.std - h < 1.5 && e.std - h > -0.5).map(e => e.ort) : []; spZc.vor = spVorList(h); }   /* NA26 */ } catch (e) { spZc = null; } } return spZc; };
 function spOpt(id, f) { const Z = spZ(), gl = Z && Z.gelaende.find(g => g.id === 'f' + id), s = Z && Z.spiel && Z.spiel.ort === 'f' + id && Z.spiel.heim ? Z.spiel : null, jz = SIM.season ? SIM.season() : 1, dark = SIM.dayLight ? SIM.dayLight().dark : 0;
-  return { id, art: f.typ, lv: f.lv, hs: f.hs || 'fussball', box: f.box.slice(), modus: gl ? gl.modus : undefined, schnee: jz === 3 && !(f.typ === 'eis' && f.lv >= 4) ? 1 : 0, licht: dark > 0.45 ? 1 : 0,
+  return { id, art: f.typ, lv: f.lv, hs: f.hs || 'fussball', box: f.box.slice(), modus: gl ? gl.modus : undefined, schnee: snowOn() && !(f.typ === 'eis' && f.lv >= 4) ? 1 : 0,   /* 28-WINTER: nur bei liegendem Schnee */ licht: dark > 0.45 ? 1 : 0,
     team: gl && gl.team && gl.team.farbe != null ? gl.team.farbe : undefined, stand: s ? [s.stand[0] | 0, s.stand[1] | 0] : [0, 0], tor: 0, bild: 0, spiel: s ? 1 : 0, jz }; }
 // NA26: Flutlicht: je Mast ein Licht, dazu eines hoch über der Feldmitte (die Masten stehen nur noch links, rechts und hinten – die Spieler vorne sollen nicht im Dunkeln laufen)
 function spLichter(P) { const out = [], c = lin('#fff0d8').map(v => v * 1.5); let n = 0; for (const t of P.teile) if (t.k === 'flutlicht') { n++; out.push({ X: t.tx * 16 + 8, Y: t.ty * 16 + 8, Z: 44, r: 120, c, kind: 'lamp', sport: 1 }); }
@@ -225,15 +228,15 @@ const gAt = (X, Y, sx, sy) => { const tx = Math.floor(X / 16), ty = Math.floor(Y
 // Jahreszeit gewechselt → Flächen (Laub, Acker) neu und dort nachbacken (verteilt)
 let flPollT = 0;
 let flWarm = null;   // TEMPO: { jz, list, i } – Modelle der neuen Jahreszeit
-function flWarmList(jz) { const F = window.FLAECHE, R = window.FLART, out = [], seen = new Set(), j0 = R.jz; R.jz = jz;
+function flWarmList(jz, sn) { const F = window.FLAECHE, R = window.FLART, out = [], seen = new Set(), j0 = R.jz, s0 = R.sn; R.jz = jz; R.sn = sn;   // 28-WINTER: sn
   const add = q => { if (!q) return; const k = q.id + ':' + q.v + ':' + q.rot; if (!seen.has(k)) { seen.add(k); out.push([q.id, q.v, q.rot]); } };
   try { for (const id of F.liste()) { const plan = F.inhalt(id); if (!plan || plan.typ === 'sport' || plan.typ === 'eis') continue; const bp = R.bodenPlan(plan);   /* SPORT: eigener Weg (spPoll) */
     for (const z of bp.values()) if (z.k === 'acker') add(R.ackerTeil(z));
     for (const t of plan.teile.concat(plan.gross)) { const zc = bp.get(t.x + ',' + t.y); add(R.teil(t, plan.typ, null, null, { klein: !t.q && !!(zc && zc.rand) })); }
-    for (const k of plan.kanten) add(R.kante(k)); } } finally { R.jz = j0; }
+    for (const k of plan.kanten) add(R.kante(k)); } } finally { R.jz = j0; R.sn = s0; }
   return out; }
-function flPoll(real) { flPollT -= real; if (flPollT > 0) return; flPollT = 2; const F = window.FLAECHE; if (!F || !window.FLART || !SIM.season || SIM.season() === flJz || !F.liste().length) return;
-  { const jz = SIM.season(); if (!flWarm || flWarm.jz !== jz) flWarm = { jz, list: flWarmList(jz), i: 0 };
+function flPoll(real) { flPollT -= real; if (flPollT > 0) return; flPollT = 2; const F = window.FLAECHE; if (!F || !window.FLART || !SIM.season || (SIM.season() === flJz && flSnOf(flJz) === flSn) || !F.liste().length) return;   // 28-WINTER: auch beim Wechsel Schnee/kein Schnee
+  { const jz = SIM.season(), sn = flSnOf(jz); if (!flWarm || flWarm.jz !== jz || flWarm.sn !== sn) flWarm = { jz, sn, list: flWarmList(jz, sn), i: 0 };
     if (ARTW.ok && A.cached) { let wait = false; for (const w of flWarm.list) if (!A.cached(w[0], w[1], w[2]) && artReq(w)) wait = true; if (wait) { flPollT = 0.2; return; } }   // TEMPO: im Bau-Thread
     const t0 = performance.now(); while (flWarm.i < flWarm.list.length && performance.now() - t0 < 6) { const w = flWarm.list[flWarm.i++]; try { A.model(w[0], w[1], w[2]); } catch (e) { /* egal */ } }
     if (flWarm.i < flWarm.list.length) { flPollT = 0; return; } flWarm = null; }   // fertig vorbereitet → jetzt umschalten (wie bisher)
@@ -316,6 +319,22 @@ function deepLock() {   // Felder, die samt 2 Feldern Umkreis gesperrt sind (dic
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { let d = 1; for (let j = -2; j <= 2 && d; j++) for (let i = -2; i <= 2; i++) { const X = x + i, Y = y + j; if (X >= 0 && Y >= 0 && X < MW && Y < MH && !L[Y * MW + X]) { d = 0; break; } } DL[y * MW + x] = d; }
 }
 let bakeVer = 0; const WS = { sig: '', ver: 1, r: null }, FC = { k: '', n: 0 };   // WS: fertig beleuchtete Welt (Weltkoordinaten), gültig je Bildpunkt über Versionsnummer
+// 28-WINTER: wo Schnee liegen bleibt – einmal beim Backen (nicht je Bild). Wiese/Erde zuerst, flache Dächer und Kronen-Oberseiten je nach Neigung,
+// Straßen/Pflaster werden geräumt (nur grauer Rand-Matsch bei dicker Decke), Wasser, Fenster, Lampen und Sportplätze (eigener Schnee) nie.
+function snowMask(x0, y0, x1, y1) {
+  for (let by = y0; by <= y1; by++) for (let bx = x0; bx <= x1; bx++) {
+    const i = by * W + bx, k = KIND[i]; if (!k || k === 3 || WETB[i] > 200) { SNW[i] = 0; continue; }
+    const j = i * 3; if (EMI[j] | EMI[j + 1] | EMI[j + 2]) { SNW[i] = 0; continue; }
+    const nz = NRM[j + 2] * (1 / 127); if (nz < 0.42) { SNW[i] = 0; continue; }
+    const fine = ((Math.imul(bx >> 1, 73856093) ^ Math.imul(by, 19349663)) >>> 0) % 1000 * 0.001, n = vnoise(bx * 0.055, by * 0.1, 2801) * 0.72 + fine * 0.28;
+    let th;
+    if (k === 1) { const sx = bx - OX, sy = by - OY, tx = Math.floor((sy + sx / 2) / 16), ty = Math.floor((sy - sx / 2) / 16);
+      if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const z = FLB[ty * MW + tx]; if (z && z.k === 'sport') { SNW[i] = 0; continue; } }
+      const t = SIM.ter(tx, ty); th = t === TER.STREET || t === TER.CROSS || t === TER.COBBLE || t === TER.BRUECKE ? 222 + n * 32 : Math.min(205, t === TER.STEG ? 120 + n * 80 : (t === TER.DIRT ? 24 : 4) + n * 150 + (1 - nz) * 120); }
+    else th = 10 + (1 - nz) * 190 + n * 95;
+    SNW[i] = th >= 211 && k !== 1 ? 0 : Math.max(1, Math.min(254, th | 0));
+  }
+}
 function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
   x0 = Math.max(1, Math.floor(x0)); y0 = Math.max(1, Math.floor(y0)); x1 = Math.min(W - 2, Math.ceil(x1)); y1 = Math.min(H - 2, Math.ceil(y1));
   if (x1 < x0 || y1 < y0) return;
@@ -368,6 +387,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
     }
   }
   BT('stamp');
+  snowMask(x0, y0, x1, y1); BT('snow');   // 28-WINTER
   // 3) Sonne (mit Schatten) und Himmelslicht (mit Verdeckung)
   const sx0 = sr ? Math.max(x0, sr[0]) : x0, sy0 = sr ? Math.max(y0, sr[1]) : y0, sx1 = sr ? Math.min(x1, sr[2]) : x1, sy1 = sr ? Math.min(y1, sr[3]) : y1;
   for (let by = sy0; by <= sy1; by++) for (let bx = sx0; bx <= sx1; bx++) {
@@ -630,16 +650,27 @@ function zfApply(s, ax, ay, wx, wy) {
   const sw = innerWidth, sh = innerHeight; SCALE = s;
   if (SCALE < zMin - 1e-6) {   // Übersicht: kein Pixel-Puffer, Bild aus dem Zwischenspeicher (renderOverview)
     VW = Math.ceil(sw / SCALE); VH = Math.ceil(sh / SCALE);
-    if (!OVR) { OVR = true; const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), d = Math.min(1, Math.sqrt((coarse ? 420000 : 1000000) / (sw * sh)));   /* MITTEL: Übersicht in Bildschirmauflösung, damit das scharfe Zwischenbild nicht wieder grob wird */ /* Übersicht in kleiner Auflösung (wie das normale Bild), CSS skaliert hoch */ cvs.width = Math.round(sw * d); cvs.height = Math.round(sh * d); }
+    if (!OVR) { const kp = keepOld(); OVR = true; const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), d = Math.min(1, Math.sqrt((coarse ? 420000 : 1000000) / (sw * sh)));   /* MITTEL: Übersicht in Bildschirmauflösung, damit das scharfe Zwischenbild nicht wieder grob wird */ /* Übersicht in kleiner Auflösung (wie das normale Bild), CSS skaliert hoch */ cvs.width = Math.round(sw * d); cvs.height = Math.round(sh * d); if (kp) { putOld(0, 0, true); fadeOld(); } ovKey = ''; }   // 28-FLACKERN: Übergang in die Übersicht ohne leeres Bild
     cvs.style.width = sw + 'px'; cvs.style.height = sh + 'px'; cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; clampCam(); return;
   }
-  if (OVR) { OVR = false; VW = -1; ovLabels(false); }
+  let wasO = false; if (OVR) { OVR = false; VW = -1; ovLabels(false); wasO = true; }   // 28-FLACKERN: wasO
   const vw0 = VW, vh0 = VH; VW = Math.min(W - 2, Math.ceil(sw / SCALE)); VH = Math.min(H - 2, Math.ceil(sh / SCALE));
-  if (VW !== vw0 || VH !== vh0 || cvs.width !== VW || cvs.height !== VH) { cvs.width = VW; cvs.height = VH; viewBufs(); }   // SCHWARZ: gleiche Größe → Leinwand nicht neu setzen (Zuweisen leert sie; bei Kamerafahrten außerhalb des Bild-Takts blitzte sie schwarz)
+  const cx0 = cam.x, cy0 = cam.y; let kept = false;   // 28-FLACKERN
+  if (VW !== vw0 || VH !== vh0 || cvs.width !== VW || cvs.height !== VH) { kept = keepOld(wasO); cvs.width = VW; cvs.height = VH; viewBufs(); }   // SCHWARZ: gleiche Größe → Leinwand nicht neu setzen (Zuweisen leert sie; bei Kamerafahrten außerhalb des Bild-Takts blitzte sie schwarz)
   cvs.style.width = VW * SCALE + 'px'; cvs.style.height = VH * SCALE + 'px'; cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; clampCam();
+  if (kept) { putOld(cx0, cy0, wasO); if (wasO) fadeOld(); }   // 28-FLACKERN: Wechsel Übersicht → Pixelbild weich überblenden (Übersichtsbild ist heller, erstes Pixelbild braucht länger)
 }
+// 28-FLACKERN: Neue Leinwandgröße leert die Leinwand. Kamerafahrten (Regie, Finder …) zoomen außerhalb des Bild-Takts → bis zum nächsten Bild war sie schwarz (ca. 1/3 der Bilder).
+// Darum das alte Bild vorher sichern und sofort wieder hineinzeichnen (gestreckt als Rand, darüber pixelgenau an der neuen Kamera) – kein Schwarz mehr.
+let oldCv = null, oldX = null, oldW = 0, oldH = 0;
+function keepOld(ov) { const w = cvs.width, h = cvs.height; if ((OVR && !ov) || w < 2 || h < 2 || w > 4096 || h > 4096) return false; try { if (!oldCv) { oldCv = document.createElement('canvas'); oldX = oldCv.getContext('2d'); } if (oldCv.width < w || oldCv.height < h) { oldCv.width = Math.max(oldCv.width, w); oldCv.height = Math.max(oldCv.height, h); } oldX.clearRect(0, 0, w, h); oldX.drawImage(cvs, 0, 0); fdW = cvs.style.width; fdH = cvs.style.height; oldW = w; oldH = h; return true; } catch (e) { return false; } }
+let fdCv = null, fdW = '', fdH = '';   // 28-FLACKERN: Überblend-Leinwand (nur beim Wechsel Übersicht ↔ Pixelbild)
+function fadeOld() { try { if (!fdCv) { fdCv = document.createElement('canvas'); fdCv.id = 'game-fade'; fdCv.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges;opacity:0'; cvs.after(fdCv); }
+  fdCv.width = oldW; fdCv.height = oldH; const g = fdCv.getContext('2d'); g.drawImage(oldCv, 0, 0, oldW, oldH, 0, 0, oldW, oldH); fdCv.style.width = fdW; fdCv.style.height = fdH; fdCv.style.transition = 'none'; fdCv.style.opacity = '1'; void fdCv.offsetWidth;
+  fdCv.style.transition = 'opacity .35s ease-out'; requestAnimationFrame(() => requestAnimationFrame(() => { fdCv.style.opacity = '0'; })); } catch (e) { /* egal */ } }
+function putOld(cx0, cy0, stretchOnly) { try { const c = cvs.getContext('2d'); c.imageSmoothingEnabled = false; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.drawImage(oldCv, 0, 0, oldW, oldH, 0, 0, cvs.width, cvs.height); if (!stretchOnly) c.drawImage(oldCv, 0, 0, oldW, oldH, Math.round(cx0 - cam.x), Math.round(cy0 - cam.y), oldW, oldH); } catch (e) { /* egal */ } }
 // nach der Geste: zurück in die Grenzen federn und auf scharfe Stufe (Vielfaches von 1/Gerätepixel) einrasten
-let cineOn = false, cineT = 0;
+let cineOn = false, cineT = 0, cineZ0 = 1;   // 28-FLACKERN: cineZ0
 function zoomSettle(real) {
   if (cineOn) return;
   if (gest && gest.mode === 'pan2') return; if (zSettleT > 0) { zSettleT -= real; return; }
@@ -792,7 +823,7 @@ function tintTile(tx, ty, col, k, cx, cy, outline) {
 }
 
 // ---------- Effekt-Partikel (nur Darstellung) ----------
-let vparts = [], drops = [];
+let vparts = [], drops = [], flakes = [];   // 28-WINTER: flakes
 function emitters(dt) {
   if (dt <= 0) return;
   const S = SIM.S, dark = F ? F.dark : 0;
@@ -825,18 +856,22 @@ for (let i = 0; i < 8192; i++) { const x = i / 1024; TM[i] = Math.min(254.2, 255
 const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v / 16 - 0.5) * 1.6);
 const hexLin = {}; const HX = h => hexLin[h] || (hexLin[h] = lin(h));
 const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+const SNA = lin('#e6edf4');   // 28-WINTER: Schnee (Albedo)
 const MOON = lin('#7d93c8'), NOON = lin('#fff3e0'), WARMS = lin('#ffbe86'), AMBD = lin('#98a6b6'), AMBN = lin('#3a4c78'), FOGD = lin('#b8c4ce'), FOGN = lin('#2a3650'), LOCKD = lin('#9aa8b6'), LOCKN = lin('#1c2438'), BG = lin('#101814'), RAINC = lin('#7d8a96');
 let ghost = null, tool = null, sel = null, paintHover = null, snapT = 0, lastT = 0, paused = false, uiHold = false, uiT = 0, fps = 0, fpsA = 0, fpsN = 0;
-let lightSig = -1, lightVer = 0;
+let lightSig = -1, lightVer = 0, skyT = 0, snowSky = 0;   // 28-WINTER: snowSky
 function frameLight() {
-  const S = SIM.S, dl = SIM.dayLight(), dark = dl.dark, day = 1 - dark, warm = Math.max(dl.dusk, dl.dawn), rain = S.rainT > 0 ? 1 : 0, wet = S.wet || 0;
+  const S = SIM.S, dl = SIM.dayLight(), dark = dl.dark, day = 1 - dark, warm = Math.max(dl.dusk, dl.dawn), rain = S.rainT > 0 ? 1 : 0, wet0 = S.wet || 0;
+  // 28-WINTER: Schneefall = bedeckter Himmel (weich eingeblendet), liegender Schnee hellt das Umgebungslicht etwas auf; Stufe snowL (0–12) für die zwischengespeicherte Welt
+  { const nt = performance.now(), fdt = Math.min(0.25, Math.max(0, (nt - skyT) / 1000)); skyT = nt; snowSky += ((S.snowT > 0 ? 1 : 0) - snowSky) * Math.min(1, fdt * 0.3); if (snowSky < 0.002) snowSky = 0; }
+  const snowL = Math.round(Math.max(0, Math.min(1, S.snow || 0)) * 12), wet = Math.max(wet0, snowSky * 0.5), snowB = 1 + snowL * 0.009 * day;
   const rk = 1 - wet * 0.6;
   const sunI = (0.34 + day * 1.75) * rk;
   const sun = mix3(MOON, mix3(NOON, WARMS, warm * 0.85), Math.min(1, day * 1.3)).map(v => v * sunI);
-  const amb = mix3(mix3(AMBN, AMBD, day), RAINC, wet * 0.45 * day).map(v => v * (0.85 + day * 0.1) * (1 - wet * 0.1));
+  const amb = mix3(mix3(AMBN, AMBD, day), RAINC, wet * 0.45 * day).map(v => v * (0.85 + day * 0.1) * (1 - wet * 0.1) * snowB);   // 28-WINTER: snowB
   const lamp = 0.07 + dark * 1.05 + wet * 0.12 * (1 - dark), emiK = 0.32 + dark * 0.9;
-  const lsig = Math.round(sunI * 40) + Math.round(dark * 40) * 100 + Math.round(warm * 20) * 10000 + Math.round(wet * 10) * 1000000; if (lsig !== lightSig) { lightSig = lsig; lightVer++; }
-  return { dark, day, warm, rain, wet, sun, amb, lamp, emiK, sunI, exp: 1.2 + dark * 0.55 + wet * 0.15, ver: lightVer };
+  const lsig = Math.round(sunI * 40) + Math.round(dark * 40) * 100 + Math.round(warm * 20) * 10000 + Math.round(wet * 10) * 1000000 + snowL * 100000000; if (lsig !== lightSig) { lightSig = lsig; lightVer++; }
+  return { dark, day, warm, rain, wet, wet0, sun, amb, lamp, emiK, sunI, exp: 1.2 + dark * 0.55 + wet * 0.15, ver: lightVer, snowL, snowF: snowSky };   // 28-WINTER: wet0 = echte Nässe (Pfützen), wet = auch Schnee-Himmel
 }
 // ---------- Übersicht: ganze Stadt aus einem Zwischenbild (nur bei Änderungen neu, in Scheiben), Leute als Punkte, Wolkenrand ----------
 const OV = { cv: null, f: 0, y: 0, sig: '', ready: false, t: 0 }, OV1 = { cv: null, f: 1, y: 0, sig: '', ready: false, t: 0, fine: 1 };   // MITTEL: zweites Zwischenbild in voller Auflösung – mittlere Zoomstufe bleibt scharf
@@ -848,23 +883,24 @@ function ovWork(budget, O = OV) {
       if (O.ready && O.sig === sig && performance.now() - O.t < 5000 && ovCovers(O)) return; O.sig = sig; O.R = R; O.y = R[1]; O.busy = 1; O.dkB = F.dark; } }   /* 28-FLACKERN: dkB */
   else if (O.y === 0) { if (O.ready && O.sig === sig && performance.now() - O.t < 5000) return; O.sig = sig; O.dkB = F.dark; }   /* 28-FLACKERN: dkB */
   const t0 = performance.now(), f = O.f, ow = O.ow, oh = O.oh, D = O.d, amb = F.amb, sun = F.sun, ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = F.lamp / LSC, ie = F.emiK / ESC, ex = F.exp;
-  const lc = mix3(LOCKN, LOCKD, F.day), lr0 = lc[0] * 0.9, lg0 = lc[1] * 0.9, lb0 = lc[2] * 0.9;
+  const lc = mix3(LOCKN, LOCKD, F.day), lr0 = lc[0] * 0.9, lg0 = lc[1] * 0.9, lb0 = lc[2] * 0.9, osl = Math.round((F.snowL || 0) * 21.25);   // 28-WINTER: osl
   const xs = O.fine ? O.R[0] : 0, xe = O.fine ? O.R[2] : ow, ye = O.fine ? O.R[3] : oh;
   while (O.y < ye && (performance.now() - t0 < budget)) {
     const y = O.y++, py = Math.min(H - 1, y * f), rowL = Math.floor(py / 4) * FW4;
     for (let x = xs; x < xe; x++) {
       const px = Math.min(W - 1, x * f), i = py * W + px, k = KIND[i], o = y * ow + x; if (!k) { D[o] = 0; continue; }
       const j = i * 3, sky = SKY[i] * (1 / 255), sd = SUNB[i];
-      let r = ALIN[ALB[j]] * (ar * sky + sr * sd + LD[j] * il) + LS[j] * il, g = ALIN[ALB[j + 1]] * (ag * sky + sg * sd + LD[j + 1] * il) + LS[j + 1] * il, b = ALIN[ALB[j + 2]] * (ab * sky + sb * sd + LD[j + 2] * il) + LS[j + 2] * il;
+      let a0 = ALIN[ALB[j]], a1 = ALIN[ALB[j + 1]], a2 = ALIN[ALB[j + 2]]; if (osl) { const th = SNW[i]; if (th && th < osl) { let q = (osl - th) * 0.035; if (q > 1) q = 1; const v = th > 211 ? 0.42 : 0.95; if (th > 211) q *= 0.5; a0 += (SNA[0] * v - a0) * q; a1 += (SNA[1] * v - a1) * q; a2 += (SNA[2] * v * 1.03 - a2) * q; } }   // 28-WINTER: Schnee auch in der Übersicht
+      let r = a0 * (ar * sky + sr * sd + LD[j] * il) + LS[j] * il, g = a1 * (ag * sky + sg * sd + LD[j + 1] * il) + LS[j + 1] * il, b = a2 * (ab * sky + sb * sd + LD[j + 2] * il) + LS[j + 2] * il;
       const e0 = EMI[j]; if (e0 | EMI[j + 1] | EMI[j + 2]) { r += e0 * ie; g += EMI[j + 1] * ie; b += EMI[j + 2] * ie; }
       let lk = LKM[rowL + Math.floor(px / 4)]; if (lk > 0.01) { if (lk < 0.99) { const X = py - OY + (px - OX) / 2, Y = py - OY - (px - OX) / 2; lk = clamp(lk + (vnoise(X * 0.035, Y * 0.04, 43) - 0.5) * 2.4 * lk * (1 - lk), 0, 1); }   /* NEBELRAND: wolkiger Rand */ const q = Math.min(1, lk) * 0.7;   /* Übersicht: Land unter dem Nebel bleibt erahnbar – Grenze zu den Wolken sichtbar */ r += (lr0 - r) * q; g += (lg0 - g) * q; b += (lb0 - b) * q; }
       let ri = (r * ex * 1024) | 0, gi = (g * ex * 1024) | 0, bi = (b * ex * 1024) | 0; if (ri > 8191) ri = 8191; if (gi > 8191) gi = 8191; if (bi > 8191) bi = 8191; if (ri < 0) ri = 0; if (gi < 0) gi = 0; if (bi < 0) bi = 0;
       D[o] = 0xff000000 | ((TM[bi] | 0) << 16) | ((TM[gi] | 0) << 8) | (TM[ri] | 0);
     }
   }
-  if (O.y >= ye) { if (O.fine) { const R = O.R; if (O.dsig !== O.sig) { O.x.clearRect(0, 0, O.ow, O.oh); O.dsig = O.sig; }   /* NEBELRAND: veraltete Bereiche (anderer Nebel-/Lichtstand) nie neben neuen zeigen */ O.x.putImageData(O.img, 0, 0, R[0], R[1], R[2] - R[0], R[3] - R[1]); O.done = R; O.busy = 0; } else O.x.putImageData(O.img, 0, 0); O.y = 0; O.ready = true; O.t = performance.now(); O.n = (O.n || 0) + 1; O.dk = O.dkB; }   /* 28-FLACKERN */
+  if (O.y >= ye) { if (O.fine) { const R = O.R; if (O.dsig !== O.sig) { O.x.clearRect(0, 0, O.ow, O.oh); O.dsig = O.sig; }   /* NEBELRAND: veraltete Bereiche (anderer Nebel-/Lichtstand) nie neben neuen zeigen */ O.x.putImageData(O.img, 0, 0, R[0], R[1], R[2] - R[0], R[3] - R[1]); O.done = R; O.busy = 0; } else O.x.putImageData(O.img, 0, 0); O.y = 0; O.ready = true; O.t = performance.now(); O.n = (O.n || 0) + 1; O.dk = O.dkB; }   /* 28-FLACKERN: Helligkeit, mit der dieses Zwischenbild gebacken ist */
 }
-// 28-FLACKERN: Zwischenbild mit ganz anderem Licht (Tag gebacken, jetzt Nacht) nie zeigen – sofort fertig backen
+// 28-FLACKERN: Zwischenbild mit ganz anderem Licht (z. B. am Tag gebacken, jetzt Nacht) nie zeigen – sofort fertig backen statt kurz Tageslicht aufblitzen zu lassen
 function ovFresh(O) { if (O.ready && O.dk != null && Math.abs(O.dk - F.dark) > 0.08) { for (let i = 0; i < 3 && Math.abs(O.dk - F.dark) > 0.08; i++) ovWork(250, O); } }
 function ovCovers(O) { const R = O.done; if (!R) return false; const f = O.f; return cam.x / f >= R[0] && cam.y / f >= R[1] && (cam.x + innerWidth / SCALE) / f <= R[2] && (cam.y + innerHeight / SCALE) / f <= R[3]; }   // MITTEL
 let CLD = null;
@@ -942,7 +978,7 @@ function renderOverview(real) {
   for (const p of S.people) { if (p.st === 'in' || p.st === 'away') continue; const [sx, sy] = toScreen(p.x, p.y - 3, 0); ctx.fillRect((sx - cam.x) * SCALE - ds / 2, (sy - cam.y) * SCALE - ds, ds, ds); }
   ctx.fillStyle = '#c8302a'; for (const c of SIM.cars || []) { const [sx, sy] = toScreen(c.x, c.y, 0); ctx.fillRect((sx - cam.x) * SCALE - ds / 2, (sy - cam.y) * SCALE - ds / 2, ds, ds * 0.7); }
   if (mid && window.VIERTEL && VIERTEL.drawOv) VIERTEL.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);
-  if (mid && window.BAUANTRAG && BAUANTRAG.offen) BAUANTRAG.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);   // BAUANTRAG
+  if (mid && window.BAUANTRAG && BAUANTRAG.weltAn /* 28-BAUPLATZ */) BAUANTRAG.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);   // BAUANTRAG
   if (mid && window.REPARATUR) REPARATUR.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);   // REPARATUR R14: Schilder in der mittleren Stufe   // VIERTEL: Holzschilder auch in der mittleren Stufe
   drawClouds(sw, sh, tk);
   { const nw = performance.now(); if (camMoved || !OVL || OVL.style.display === 'none' || nw - ovLT > 500) { ovLT = nw; ovLabels(true); } }   // GEBIET: 2× je Sekunde neu prüfen (Fenster zu/auf, Gold, Kauf)
@@ -1009,10 +1045,10 @@ function fogPass(cx, cy, Tm, sun, lamp) {
 }
 // 27B-LEISTUNG: Welt-Durchgang (1) aus render() herausgelöst – gleicher Code, nur eigene Funktion
 function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB, wetAmt) {
-  const wsig = Math.round(F.sunI * 160) + ',' + Math.round(F.dark * 160) + ',' + Math.round(F.warm * 80) + ',' + Math.round(F.wet * 100) + (F.rain ? 'r' : '');
+  const wsig = Math.round(F.sunI * 160) + ',' + Math.round(F.dark * 160) + ',' + Math.round(F.warm * 80) + ',' + Math.round(F.wet * 100) + (F.rain ? 'r' : '') + 's' + F.snowL;   // 28-WINTER: Schneestufe
   if (!WS.r) { WS.r = new Float32Array(N); WS.g = new Float32Array(N); WS.b = new Float32Array(N); WS.v = new Uint16Array(N); WS.a = new Uint8Array(N); }
   if (WS.sig !== wsig) { WS.sig = wsig; if (++WS.ver > 65000) { WS.v.fill(0); WS.ver = 1; } }
-  const ver = WS.ver, WR = WS.r, WG = WS.g, WB = WS.b, WVv = WS.v, WA = WS.a, rn = F.rain;
+  const ver = WS.ver, WR = WS.r, WG = WS.g, WB = WS.b, WVv = WS.v, WA = WS.a, rn = F.rain, sl = Math.round(F.snowL * 21.25);   // 28-WINTER: sl = Schneehöhe ×255
   for (let y = 0; y < VH; y++) {
     const row = (y + cy) * W + cx; let o = y * VW;
     for (let x = 0; x < VW; x++, o++) {
@@ -1023,10 +1059,12 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
       else {
         const j = i * 3, sky = SKY[i] * (1 / 255), sd = SUNB[i];
         const lr = ar * sky + sr * sd + LD[j] * il, lg = ag * sky + sg * sd + LD[j + 1] * il, lb = ab * sky + sb * sd + LD[j + 2] * il;
-        r = ALIN[ALB[j]] * lr + LS[j] * il; g = ALIN[ALB[j + 1]] * lg + LS[j + 1] * il; b = ALIN[ALB[j + 2]] * lb + LS[j + 2] * il;
+        let a0 = ALIN[ALB[j]], a1 = ALIN[ALB[j + 1]], a2 = ALIN[ALB[j + 2]], w = WETB[i];
+        if (sl) { const th = SNW[i]; if (th && th < sl) { let q = (sl - th) * 0.035; if (q > 1) q = 1; const v = th > 211 ? 0.42 : 0.93 + (th & 7) * 0.011; if (th > 211) q *= 0.5; else if (q > 0.55) w = 0; a0 += (SNA[0] * v - a0) * q; a1 += (SNA[1] * v - a1) * q; a2 += (SNA[2] * v * 1.03 - a2) * q;   /* Straße: grauer Matsch */ } }   // 28-WINTER: Schneedecke
+        r = a0 * lr + LS[j] * il; g = a1 * lg + LS[j + 1] * il; b = a2 * lb + LS[j + 2] * il;
         const e0 = EMI[j]; if (e0 | EMI[j + 1] | EMI[j + 2]) { r += e0 * ie; g += EMI[j + 1] * ie; b += EMI[j + 2] * ie; }
         WVv[i] = ver; WA[i] = 0;
-        const w = WETB[i]; let wk = w * (1 / 255); if (k === 1) wk *= wetAmt;
+        let wk = w * (1 / 255); if (k === 1) wk *= wetAmt;
         if (w && wk > 0.15) {
           if (k === 3 || rn) { WA[i] = 1; WR[i] = r; WG[i] = g; WB[i] = b; }   // Wasser bewegt sich: Wert vor der Welle merken
           else { r += skyR * wk; g += skyG * wk; b += skyB * wk; WR[i] = r; WG[i] = g; WB[i] = b; fR[o] = r; fG[o] = g; fB[o] = b; continue; }
@@ -1045,7 +1083,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
 function render(dt) {
   F = frameLight();
   const S = SIM.S, cx = Math.round(cam.x), cy = Math.round(cam.y), Tm = SIM.clockT;
-  const amb = F.amb, sun = F.sun, lamp = F.lamp, emiK = F.emiK, wetAmt = 0.25 + 0.75 * F.wet;
+  const amb = F.amb, sun = F.sun, lamp = F.lamp, emiK = F.emiK, wetAmt = 0.25 + 0.75 * F.wet0;   // 28-WINTER: Pfützen nur bei echter Nässe
   const ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = lamp / LSC, ie = emiK / ESC;
   const skyR = ar * 0.32 + sun[0] * 0.035, skyG = ag * 0.36 + sun[1] * 0.035, skyB = ab * 0.48 + sun[2] * 0.04;
   if (F.rain) for (let q = 0; q < 63; q++) RIP[q] = 0.8 + 0.2 * Math.sin(Math.hypot(q % 9 - 4, ((q / 9) | 0) - 3) * 2.2 - Tm * 9);
@@ -1125,6 +1163,18 @@ function render(dt) {
       for (let k = 0; k < 6; k++) { const Y = Y0 - k; if (X < 0 || Y < 0 || X >= VW || Y >= VH) continue; const o = Y * VW + X, a = 0.24 * (1 - k / 6); fR[o] = fR[o] * (1 - a) + (al[0] * 2.2 + 0.07 + lamp * 0.05) * a + fR[o] * 0.12; fG[o] = fG[o] * (1 - a) + (al[1] * 2.2 + 0.08 + lamp * 0.04) * a + fG[o] * 0.12; fB[o] = fB[o] * (1 - a) + (al[2] * 2.2 + 0.1) * a + fB[o] * 0.12; }
     }
   } else if (drops.length) drops.length = 0;
+  // 28-WINTER: Schneeflocken – leise, langsam, leicht pendelnd (Anzahl blendet mit dem Schnee-Himmel ein und aus)
+  { const want = F.snowF > 0.01 ? Math.round(Math.min(420, VW * VH / 190) * F.snowF * ((window.GQ && GQ.rainK) || 1)) : 0;
+    if (want || flakes.length) {
+      while (flakes.length < want) flakes.push({ x: Math.random() * VW, y: Math.random() * (VH + 80), z: Math.random() * 80, v: 9 + Math.random() * 9, ph: Math.random() * 6.28, sw: 0.8 + Math.random() * 1.6, big: Math.random() < 0.3 ? 1 : 0 });
+      if (flakes.length > want) flakes.length = want;
+      const al = F.amb, sn = F.sun, cr = (al[0] + sn[0]) * 2.1 + 0.1 + lamp * 0.25, cg = (al[1] + sn[1]) * 2.15 + 0.12 + lamp * 0.24, cb = (al[2] + sn[2]) * 2.25 + 0.16 + lamp * 0.2, dd = Math.min(dt, 0.1);   // wie Schnee im Licht (Sonne + Himmel), nachts bläulich
+      for (const f of flakes) {
+        f.z -= f.v * dd; f.ph += dd * (1.1 + f.sw * 0.3); f.x += (2.2 + Math.sin(Tm * 0.13) * 1.5) * dd;
+        if (f.z <= 0 || f.x > VW + 4) { f.x = Math.random() * VW; f.y = Math.random() * (VH + 80); f.z = 40 + Math.random() * 40; continue; }
+        const X = Math.round(f.x + Math.sin(f.ph) * f.sw * 1.6), Y = Math.round(f.y - f.z); if (X < 1 || Y < 1 || X >= VW - 1 || Y >= VH - 1) continue;
+        const o = Y * VW + X, a = f.big ? 0.85 : 0.62; fR[o] = fR[o] * (1 - a) + cr * a; fG[o] = fG[o] * (1 - a) + cg * a; fB[o] = fB[o] * (1 - a) + cb * a;
+        if (f.big) for (const q of [-1, 1, -VW, VW]) { const p = o + q; fR[p] = fR[p] * 0.75 + cr * 0.25; fG[p] = fG[p] * 0.75 + cg * 0.25; fB[p] = fB[p] * 0.75 + cb * 0.25; } } } }
   // 5) Bau-Vorschau
   wirkung(cx, cy);   // WIRKUNG: einheitliche Wirkungs-Ansicht (Auswahl + Bau-Schatten) – ersetzt die alte Abdeckungs-Ansicht mit grünen Platten
   { // Story „Wer ist da eingezogen?“: pulsierender Ring + hüpfender Pfeil über dem Zuzügler
@@ -1409,7 +1459,7 @@ function overlays(cx, cy) {
 }
 
 // NAH: was js/nahdetail.js vom Bild braucht (nur lesen). overlay(g) zeichnet die Anzeigen (Schilder, Markierungen, Blasen) noch einmal auf die Nah-Leinwand.
-const NAPI = { ground: (X, Y, sx, sy) => gAt(X, Y, sx, sy), W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
+const NAPI = { ground: (X, Y, sx, sy) => gAt(X, Y, sx, sy), W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
 // ---------- Hauptschleife ----------
 // PRUEF26: Bildschleife läuft auch nach einem Fehler weiter
 function frame(ts) { try { frameIn(ts); } catch (e) { if (!frame.w) { frame.w = 1; console.error('frame', e); } } requestAnimationFrame(frame); }
@@ -1476,12 +1526,12 @@ cvs.addEventListener('pointerdown', e => {
 cvs.addEventListener('pointermove', e => {
   const p = ptrs.get(e.pointerId); if (!p || !gest) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-  if (gest.mode === 'pan2') { const [a, b] = [...ptrs.values()]; if (!b) return; const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, d = Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)); if (SIM.followId) G.follow(0); cam.x -= (mx - gest.mx) / SCALE; cam.y -= (my - gest.my) / SCALE; gest.mx = mx; gest.my = my; if (Math.abs(d / gest.d - 1) > 0.004) { zoomBy(d / gest.d, mx, my, true); gest.d = d; } zAx = mx; zAy = my; clampCam(); return; }
+  if (gest.mode === 'pan2') { const [a, b] = [...ptrs.values()]; if (!b) return; const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, d = Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)); if (SIM.followId) { const cx = innerWidth / 2, cy = innerHeight / 2; gest.mx = mx; gest.my = my; if (Math.abs(d / gest.d - 1) > 0.004) { zoomBy(d / gest.d, cx, cy, true); gest.d = d; } zAx = cx; zAy = cy; return; }   /* 28-FOLGEN: Pinch beendet das Verfolgen nicht, zoomt um die Person in der Bildmitte */ cam.x -= (mx - gest.mx) / SCALE; cam.y -= (my - gest.my) / SCALE; gest.mx = mx; gest.my = my; if (Math.abs(d / gest.d - 1) > 0.004) { zoomBy(d / gest.d, mx, my, true); gest.d = d; } zAx = mx; zAy = my; clampCam(); return; }
   if (gest.mode === 'paint') { const [tx, ty] = tileAt(e.clientX, e.clientY); paintTo(tx, ty); return; }
   if (gest.mode === 'viertel') { VIERTEL.drag(e.clientX, e.clientY, tileAt(e.clientX, e.clientY)); return; }   // VIERTEL: Schild ziehen
   if (gest.mode === 'ghost') { moveGhost(e.clientX, e.clientY); return; }
   if (!gest.drag && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 8) gest.drag = true;
-  if (gest.drag) { if (SIM.followId) G.follow(0); cam.x -= dx / SCALE; cam.y -= dy / SCALE; clampCam(); const now = performance.now(), dtt = Math.max(1, now - p.t) / 1000; pan.vx = -dx / SCALE / dtt * 0.5; pan.vy = -dy / SCALE / dtt * 0.5; p.t = now; }
+  if (gest.drag) { /* 28-FOLGEN: Ziehen beendet das Verfolgen nicht – nach dem Loslassen gleitet die Kamera zurück */ cam.x -= dx / SCALE; cam.y -= dy / SCALE; clampCam(); const now = performance.now(), dtt = Math.max(1, now - p.t) / 1000; pan.vx = -dx / SCALE / dtt * 0.5; pan.vy = -dy / SCALE / dtt * 0.5; p.t = now; }
 });
 function endPtr(e, cancel) {
   const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); if (!p || !gest) return;
@@ -1490,13 +1540,13 @@ function endPtr(e, cancel) {
   if (cancel) return;
   if (g.mode === 'paint') { lastPaint = null; setTimeout(() => { if (!gest) paintHover = null; }, 350); ui.update(); return; }
   if (g.mode === 'ghost') { if (g.hold && window.TIPP) TIPP.drop(); return; }   // TIPP: loslassen = absetzen
-  if (g.mode === 'pan') { if (performance.now() - p.t > 80) pan.vx = pan.vy = 0; if (!g.drag && !(performance.now() - e.timeStamp > 400)) tap(e.clientX, e.clientY); }   // 28-HAENGER: aufgestaute Tipps nach einer Blockade verwerfen
+  if (g.mode === 'pan') { if (performance.now() - p.t > 80 || SIM.followId) pan.vx = pan.vy = 0;   /* 28-FOLGEN: kein Nachschwung gegen das Zurückgleiten */ if (!g.drag && !(performance.now() - e.timeStamp > 400)) tap(e.clientX, e.clientY); }   // 28-HAENGER: aufgestaute Tipps nach einer Blockade verwerfen
 }
 cvs.addEventListener('pointerup', e => endPtr(e));
 cvs.addEventListener('pointercancel', e => endPtr(e, true));
 cvs.addEventListener('lostpointercapture', e => { if (ptrs.has(e.pointerId)) endPtr(e, true); });
 cvs.addEventListener('contextmenu', e => e.preventDefault());
-cvs.addEventListener('wheel', e => { e.preventDefault(); const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY; if (SIM.followId) G.follow(0); zAx = e.clientX; zAy = e.clientY; zoomBy(Math.exp(-clamp(dy, -240, 240) * (e.ctrlKey ? 0.012 : 0.0016)), e.clientX, e.clientY, true); zSettleT = 0.3; }, { passive: false });
+cvs.addEventListener('wheel', e => { e.preventDefault(); const dy = e.deltaMode === 1 ? e.deltaY * 30 : e.deltaY; const fo = !!SIM.followId, ax = fo ? innerWidth / 2 : e.clientX, ay = fo ? innerHeight / 2 : e.clientY; zAx = ax; zAy = ay; zoomBy(Math.exp(-clamp(dy, -240, 240) * (e.ctrlKey ? 0.012 : 0.0016)), ax, ay, true);   /* 28-FOLGEN: Mausrad beendet das Verfolgen nicht, zoomt um die Bildmitte (Person) */ zSettleT = 0.3; }, { passive: false });
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });   // Browser-Zoom der Seite verhindern (Safari)
 document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 cvs.style.touchAction = 'none';
@@ -1516,6 +1566,7 @@ function tap(cxp, cyp) {
   { const el = document.elementFromPoint(cxp, cyp); if (el && el !== cvs) return; }   // VIERTEL: liegt am Tipp-Punkt Leiste/Knopf/Fenster, geht der Tipp nie an die Welt
   if (window.VIERTEL && VIERTEL.tap && !ghost && VIERTEL.tap(cxp, cyp, tileAt(cxp, cyp))) return;   // VIERTEL: Schild setzen (Verschiebe-Modus) / Hinweis
   if (ghost) { moveGhost(cxp, cyp); return; }
+  if (SIM.followId) { const fid = SIM.followId; let selbst = false; try { selbst = hitsAt(cxp, cyp).some(h => h.k === 'p' && h.ref && h.ref.id === fid); } catch (e) { /* egal */ } if (!selbst) G.follow(0); }   // 28-FOLGEN: nur ein Tipp (ins Leere oder auf etwas anderes) beendet das Verfolgen
   { const oh = window.GEBIET && ovHit(cxp, cyp); if (oh) { sel = null; ui.close && ui.close(); return GEBIET.offer(oh); } }   // GEBIET: Schild in der Übersicht → Kaufkarte
   const [bx, by] = toBuf(cxp, cyp), S = SIM.S, ST = window.STORY;
   if (window.FUND) { const [X, Y] = screenToGround(bx, by + 8); if (FUND.tapAt(X, Y)) return; }   // Glühwürmchen-Schwarm
@@ -1537,7 +1588,7 @@ function tap(cxp, cyp) {
     if (best.queue) return ui.arrivals ? ui.arrivals() : null;
     sel = best; if (ST) return ST.openFile(best); return ui.file && ui.file(G.person(best));
   }
-  if (window.BAUANTRAG && BAUANTRAG.offen) { const [X, Y] = screenToGround(bx, by + 8); if (BAUANTRAG.tapAt(X, Y)) return; }   // BAUANTRAG: Absteckung antippen → Brief
+  if (window.BAUANTRAG && BAUANTRAG.weltAn /* 28-BAUPLATZ */) { const [X, Y] = screenToGround(bx, by + 8); if (BAUANTRAG.tapAt(X, Y)) return; }   // BAUANTRAG: Absteckung antippen → Brief
   { const sg = window.GEBIET && signAt(bx, by); if (sg && !GEBIET.has(sg.id)) { sel = null; ui.close && ui.close(); return GEBIET.offer(sg.id); } }   // GEBIET: Schild
   let bb = null, bD = -1e9, bbB = null, bBD = -1e9;   /* TEST27 */ const ix = Math.round(bx), iy = Math.round(by); const BSf = window.BESONDER ? BESONDER.found() : [];   // BESONDER (Schleife darunter: Besonderheiten antippbar)
   for (const s of inst) { if (!s.isB && !(s.ref && s.ref.bs && !s.ref.fill && BSf.includes(s.ref.bs))) continue; const sp = s.spr, x = ix - s.bx, y = iy - s.by; if (x < 0 || y < 0 || x >= sp.w || y >= sp.h) continue; const d = sp.dep[y * sp.w + x]; if (d > -1e8 && d + s.base > bD) { bD = d + s.base; bb = s.ref; } if (s.isB && d > -1e8 && d + s.base > bBD) { bBD = d + s.base; bbB = s.ref; } }
@@ -1678,19 +1729,20 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors({
   rotGhost(dir) { if (!ghost) return false; const a = SIM.PD(ghost.t), cxg = ghost.x + a.w / 2, cyg = ghost.y + a.h / 2; SIM.setRot((SIM.rot + (dir < 0 ? 3 : 1)) & 3); /* DREH: Eingang wandert reihum über alle 4 Seiten */ const kk = Math.trunc((a.w - a.h) / 2), gc = SIM.clampGhost(ghost.t, ghost.x + kk, ghost.y - kk); ghost.x = gc[0]; ghost.y = gc[1]; snapT = 0.14; SIM.sfx && SIM.sfx('tick'); return true; },
   confirmGhost() { const mw = ghost && wegModus(ghost);   // WEG: „Bauen + Weg“ bzw. „wartet auf Weg“ in einem Tipp
     const mv = !!SIM.movingB;   // MEHRFACH: Verschieben endet nach dem Setzen wie bisher
+    const einmal = !!ghost && ((() => { try { const M = window.BAUANTRAG && BAUANTRAG.modus; return !!(M && M.rec && M.rec.t === ghost.t); } catch (e) { return false; } })() || !!(G.S && G.S.gruend && G.S.gruend.t === ghost.t));   // 28-EIGEN: Bau, den ein Bewohner/Gründer bezahlt = genau ein Bau, danach kein MEHRFACH
     if (ghost && (mw ? SIM.placeMitWeg(ghost.t, ghost.x, ghost.y) : G.place(ghost.t, ghost.x, ghost.y))) { const tp = ghost.t;
       // MEHRFACH: gleiches Gebäude gleich nochmal – Schatten springt neben das eben gesetzte (Straßenrichtung bzw. zuletzt benutzte Richtung)
-      const px = ghost.x, py = ghost.y, w = mv ? 'aus' : mfWeiter(tp); G.mfEnde = w;
+      const px = ghost.x, py = ghost.y, w = mv || einmal ? 'aus' : mfWeiter(tp);   /* 28-EIGEN */ G.mfEnde = w;
       if (w) { ghost = null; mfS = null; } else { const n0 = mfS && mfS.t === tp ? mfS : { t: tp, n: 0, dir: null, last: null }; if (n0.last && (n0.last[0] !== px || n0.last[1] !== py)) { const dx = px - n0.last[0], dy = py - n0.last[1]; n0.dir = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]; } n0.n++; n0.last = [px, py]; mfS = n0; mfNext(px, py); }
       return true; } return false; },
   get mehrfach() { return mfS ? { t: mfS.t, n: mfS.n } : null; },   // MEHRFACH: für die Bau-Leiste (Zähler)
   // Regie-Kamera: Mitte in Weltkoordinaten + Zoom frei setzen (Pinch-Grenzen gelten hier nicht), Eingaben ruhen
   cine: {
     get on() { return cineOn; },
-    start() { cineOn = true; gest = null; ptrs.clear(); cineT = performance.now(); },
+    start() { cineOn = true; gest = null; ptrs.clear(); cineT = performance.now(); cineZ0 = Math.max(zFar, Math.min(zMin, zf || SCALE)); },   // 28-FLACKERN: so weit heraus, wie beim Start der Szene (Übersicht)
     stop() { cineOn = false; zSettleT = 0.3; },
     get() { const [X, Y] = screenToGround(cam.x + VW / 2, cam.y + VH / 2); return { x: X, y: Y + 3, z: zf || SCALE }; },
-    set(x, y, z) { cineT = performance.now(); if (z) { zf = clamp(z, zMin, ZMAX * 1.1); applyZoom(); } const [sx, sy] = toScreen(x, y - 3, 0); cam.x = sx - VW / 2; cam.y = sy - VH / 2; clampCam(); },
+    set(x, y, z) { cineT = performance.now(); if (z) { zf = clamp(z, cineOn ? Math.min(zMin, cineZ0) : zMin, ZMAX * 1.1); applyZoom(); }   /* 28-FLACKERN: Szene aus der Übersicht fährt sanft hinein und wieder hinaus (statt hartem Sprung auf zMin) */ const [sx, sy] = toScreen(x, y - 3, 0); cam.x = sx - VW / 2; cam.y = sy - VH / 2; clampCam(); },
   },
   canGhost() { return !!ghost && (SIM.canPlace(ghost.t, ghost.x, ghost.y) || (wegModus(ghost) && SIM.canPlaceWeg(ghost.t, ghost.x, ghost.y).ok)); },   /* WEG */ ghostLage() { return ghost ? SIM.lageInfo(ghost.t, ghost.x, ghost.y) : null; },
   clientOf(wx, wy, z) { const r = cvs.getBoundingClientRect(), s = toScreen(wx, wy, z || 0); return [r.left + (s[0] - cam.x) * r.width / VW, r.top + (s[1] - cam.y) * r.height / VH]; }, ghostWish() { return ghost ? SIM.ghostWish(ghost.t, ghost.x, ghost.y) : []; }, ghostWhy() { if (!ghost) return ''; const w = SIM.whyNot(ghost.t, ghost.x, ghost.y); return w === 's_no_weg' && wegModus(ghost) && SIM.canPlaceWeg(ghost.t, ghost.x, ghost.y).ok ? '' : w; },   // WEG

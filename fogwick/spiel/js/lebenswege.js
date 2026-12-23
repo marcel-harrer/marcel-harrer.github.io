@@ -123,6 +123,18 @@ const EN = {   // 27B-TEXT (Fable, 23.12.): Original-Ton Englisch; Zusatz-Schlü
   lw_a_jzb: 'Good question. I’ll know when I’m doing it.', lw_a_jz3b: 'Some days {b1}. Other days {b2}. Today I can’t tell.',
 };
 try { Object.assign(root.I18N.de, DE); Object.assign(root.I18N.en, EN); } catch (e) { /* ohne I18N: eigene Tabelle */ }
+// 28-STELLE: „Stelle vermitteln“ (Wunsch-Arbeit sichern)
+Object.assign(DE, { lw_a_jz4: 'Jetzt weiß ich’s: {b}. Ganz sicher.',
+  lw_st_h: 'Wunsch-Arbeit', lw_st_will: '{n} wünscht sich Arbeit: {b}.', lw_st_btn: 'Stelle vermitteln: {b}', lw_st_frage: 'Wechsel zu {b}? Kostet nichts.', lw_st_folge: '{a} hat dann 1 freie Stelle.',
+  lw_st_ja: 'Ja, vermitteln', lw_st_nein: 'Abbrechen', lw_st_voll: 'Alle Stellen sind besetzt: {b}.', lw_st_vm: 'Vormerken', lw_st_vmH: 'Bekommt die nächste freie Stelle.',
+  lw_st_vmIst: 'Vorgemerkt für: {b}', lw_st_vmX: 'Nicht mehr vormerken', lw_st_keins: 'Noch nicht im Ort: {b}.', lw_st_keinsH: 'Bekommt dort die erste Stelle, sobald es steht.', lw_st_brett: 'Steht auf dem Wunschbrett.',
+  lw_st_ok: 'Arbeitet jetzt, wo es passt: {b}.', lw_st_toast: '{n} hat die Wunsch-Arbeit: {b}.' });
+Object.assign(EN, { lw_a_jz4: 'Now I know: {b}. No doubt about it.',
+  lw_st_h: 'Dream job', lw_st_will: '{n} would love a job here: {b}.', lw_st_btn: 'Arrange a job: {b}', lw_st_frage: 'Switch to {b}? It’s free.', lw_st_folge: '{a} will then have 1 open position.',
+  lw_st_ja: 'Yes, arrange it', lw_st_nein: 'Cancel', lw_st_voll: 'All positions are taken: {b}.', lw_st_vm: 'Put on the list', lw_st_vmH: 'Gets the next open position.',
+  lw_st_vmIst: 'On the list for: {b}', lw_st_vmX: 'Take off the list', lw_st_keins: 'Not in town yet: {b}.', lw_st_keinsH: 'Gets the first job there once it’s built.', lw_st_brett: 'It’s on the wish board.',
+  lw_st_ok: 'Now works where it fits: {b}.', lw_st_toast: '{n} got the dream job: {b}.' });
+try { Object.assign(root.I18N.de, DE); Object.assign(root.I18N.en, EN); } catch (e) { /* egal */ }
 const tx = (k, o, l) => fill(((l || (en() ? 'en' : 'de')) === 'en' ? EN : DE)[k] || DE[k] || k, o);
 const tt = (k, o) => { try { return root.t ? root.t(k, o) : k; } catch (e) { return k; } };
 
@@ -300,7 +312,7 @@ function antwort(p, q, l) {
     if (p.role === 'schueler' || (p.age || 0) < 18) return tx('lw_a_jschule', { i: iName((p.interests || [])[0] || 'musik') }, l);
     if (p.job && jobPasst(p)) return tx('lw_a_jok', null, l);
     const w = wunschTyp(p); if (lv < 1 || !w) return tx('lw_a_j0', null, l); if (!L.zf) { const ol = root.LANG; root.LANG = l; try { return root.pName ? root.pName(tx('lw_a_j1', { b: nmT(w) }, l)) : tx('lw_a_j1', { b: nmT(w), name: '' }, l); } finally { root.LANG = ol; } }
-    if (lv < 3) return tx('lw_a_jz', null, l); const J = archJobs(p).filter(x => x !== w && BD(x)), a = J.length ? J[(hash(p.id, 13) * J.length) | 0] : attrappe(p, w, 13);
+    if (lv < 3) return tx('lw_a_jz', null, l); if (lv >= 4) return tx('lw_a_jz4', { b: nmT(w) }, l);   /* 28-STELLE: ab Stufe 4 eindeutig */ const J = archJobs(p).filter(x => x !== w && BD(x)), a = J.length ? J[(hash(p.id, 13) * J.length) | 0] : attrappe(p, w, 13);
     if (!a) return tx('lw_a_jz', null, l); const two = hash(p.id, 17) < 0.5 ? [w, a] : [a, w]; return tx('lw_a_jz3', { b1: nmT(two[0]), b2: nmT(two[1]) }, l);
   }
   if (lv < 3) return tx('lw_a_g0', null, l);
@@ -311,6 +323,7 @@ function fragen(id, q) {
   if (L.fq === d) return null; if (q === 'g' && lvlK(p) < 3) return null;
   const run = l => { const ol = root.LANG; root.LANG = l; try { return antwort(p, q, l); } finally { root.LANG = ol; } };   // jede Sprache mit ihren eigenen Namen
   L.fq = d; L.ans[q] = { d, de: run('de'), en: run('en') };
+  if (q === 'j' && p.role === 'erwachsen' && wunschTyp(p) && lvlK(p) >= (L.zf ? 4 : 1)) L.wk = 1;   // 28-STELLE: Wunschberuf jetzt bekannt
   if ((p.fav || 0) < CFG.rede) p.fav = Math.min(CFG.rede, (p.fav || 0) + CFG.frage); p.favMax = Math.max(p.favMax || 0, p.fav);
   try { root.PEOPLE.mem(p, 'lwFrage', { q, sx: p.sex }); } catch (e) { /* egal */ }
   try { SIM().bubble(p, lvlK(p) >= 1 ? 'nett' : 'idee', false); } catch (e) { /* egal */ }
@@ -348,6 +361,7 @@ function akte(id) {
   o.seals = [0, 1, 2].map(i => { const z = lv < 1 ? 'grau' : L.kap[i] ? 'siegel' : (lv >= 4 || (lv >= 3 && i === next)) ? 'bild' : 'grau', ic = L.zf && z === 'bild' ? 'frage' : BILD[art][i];
     return { st: z, img: sealImg(z, ic), title: z === 'siegel' ? tx('lw_k_' + art + i) : z === 'bild' ? tx('lw_bild') : tx('lw_grau'), when: L.kap[i] ? (L.done && !L.why[i] && L.kap[i] === L.done && (p.lwE || []).some(e => e.k === 'z' && e.alt) ? tx('lw_e_alt') : datum(L.kap[i])) : '', why: L.kap[i] && L.why[i] ? tx('lw_e_seit', { b: nmT(L.why[i]) }) : '' }; });
   o.sagtH = tx('lw_sagt', { n: name }); o.sagt = sagt(p, lv);
+  { const of = offen(p); if (of && of.c === 'wunsch' && lv >= 3 && !L.zf && wunschTyp(p)) L.wk = 1; }   // 28-STELLE: offen gesagt = bekannt
   const d = day(), heute = L.fq === d, arbeit = p.role === 'erwachsen' && !p.job && !p.pacht;
   o.fragen = { h: tx('lw_fr_h'), hint: heute ? tx('lw_fr_morgen') : tx('lw_fr_hint'), heute,
     q: (arbeit ? ['j', 'w', 'g'] : ['w', 'j', 'g']).map(q => ({ id: q, label: tx('lw_fr_' + q), lock: q === 'g' && lv < 3, lockT: tx('lw_fr_lock'), ans: L.ans[q] ? L.ans[q][en() ? 'en' : 'de'] : '', wann: L.ans[q] ? datum(L.ans[q].d) : '' })) };
@@ -399,5 +413,72 @@ function sealImg(st, ic) {
   return (imgC[k] = c.toDataURL());
 }
 
-root.LW = { CFG, tx, tag, pruefe, init, akte, dots, fragen, known, lvlK, wishText, onWish, memText, kasse, deckel, sealImg, artOf, hat, eigenheim, _antwort: antwort };
+// ------------------------------------------------------------------------------------------------ 28-STELLE: Stelle vermitteln (Wunsch-Arbeit sichern)
+// Sichtbar nur, wenn der Wunschberuf bekannt ist (Frage „Welche Arbeit …“ beantwortet; Zufall-Leute erst ab Stufe 4, dann eindeutig).
+// L.wk = Wunsch bekannt · L.vm = { t, d } vorgemerkt · L.vj = vermittelte Stelle (bleibt beim Tages-Wechsel nach Wegzeit)
+let stFrage = 0;   // Person, bei der gerade die Bestätigung offen ist
+const bnB = b => { try { return SIM().bn(b); } catch (e) { return nmT(b.t); } };
+const jobsOf = b => DB(b).jobs || 0;
+const stelleFrei = b => !!b && jobsOf(b) > 0 && !b.closed && !b.ohneWeg && b.betrieb !== 'leer' && (b.staff || 0) < jobsOf(b);
+function wkMig(p) {   // alte Stände: wer die Antwort schon offen bekommen hat, gilt als bekannt
+  const L = p.lw; if (L.wk != null) return; const a = L.ans && L.ans.j; L.wk = 0; if (!a || !wunschTyp(p)) return;
+  if (L.zf) { if (a.de && a.de === tx('lw_a_jz4', { b: '' }, 'de')) L.wk = 1; return; }
+  const nein = ['lw_a_j0', 'lw_a_jok', 'lw_a_jrente'].map(k => tx(k, null, 'de')); if (a.de && !nein.includes(a.de) && a.de.indexOf(tx('lw_a_jschule', { i: '' }, 'de').slice(0, 10)) !== 0) L.wk = 1;
+}
+const stelleOk = p => !!p && !kind(p) && p.role === 'erwachsen' && !p.main && !p.pacht && (p.age || 0) >= 18;
+function stelleInfo(p) {
+  if (!stelleOk(p) || !hat(p)) return null; const L = init(p); wkMig(p); if (!L.wk) return null;
+  const w = wunschTyp(p); if (!w || !BD(w) || !jobsOf({ t: w })) return null;
+  if (L.vm && L.vm.t !== w) L.vm = null;
+  const cur = bOf(p.job), s = S(); if (cur && cur.t === w) { if (L.vm) L.vm = null; return { w, ok: 1, b: cur, L }; }
+  const all = s.b.filter(b => b.t === w && !b.closed), h = bOf(p.home), dist = b => h ? Math.abs(b.x - h.x) + Math.abs(b.y - h.y) : 0;
+  const frei = all.filter(stelleFrei).sort((a, b) => dist(a) - dist(b))[0] || null;
+  return { w, L, cur, frei, voll: !frei && all.length > 0, keins: !all.length };
+}
+function stelleHtml(id) {
+  const p = pById(id), I = stelleInfo(p); if (!I) return ''; const e = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const W = nmT(I.w), btn = (k, cls, txt) => '<button class="' + cls + '" data-lwst="' + k + '">' + e(txt) + '</button>', row = x => '<div class="lw-st-row" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0">' + x + '</div>';
+  let h = '<h3>' + e(tx('lw_st_h')) + '</h3>';
+  if (I.ok) return I.L.vj === p.job ? h + '<p class="sm">' + e(tx('lw_st_ok', { b: bnB(I.b) })) + '</p>' : '';
+  h += '<p class="sm">' + e(tx('lw_st_will', { n: p.first, b: W })) + '</p>';
+  if (I.frei) {
+    if (stFrage === p.id) return h + '<p class="sm"><b>' + e(tx('lw_st_frage', { b: bnB(I.frei) })) + '</b>' + (I.cur ? '<br>' + e(tx('lw_st_folge', { a: bnB(I.cur) })) : '') + '</p>' + row(btn('ja', 'pri', tx('lw_st_ja')) + btn('nein', 'ghost', tx('lw_st_nein')));
+    return h + row(btn('frage', 'pri', tx('lw_st_btn', { b: bnB(I.frei) })));
+  }
+  if (I.keins) { h += '<p class="sm mut">' + e(tx('lw_st_keins', { b: W })) + (I.L.vm ? ' ' + e(tx('lw_st_brett')) : '') + '</p>'; }
+  else h += '<p class="sm mut">' + e(tx('lw_st_voll', { b: W })) + '</p>';
+  if (I.L.vm) return h + '<p class="sm"><b>' + e(tx('lw_st_vmIst', { b: W })) + '</b></p>' + row(btn('vmx', 'ghost', tx('lw_st_vmX')));
+  return h + row(btn('vm', 'pri', tx('lw_st_vm'))) + '<p class="sm mut">' + e(tx(I.keins ? 'lw_st_keinsH' : 'lw_st_vmH')) + '</p>';
+}
+function stelleGeschafft(p, b) {   // Laune +, kleiner Herz-Schritt, Lebensweg wie bei passender Arbeit
+  const L = p.lw, d = day(); L.vm = null; L.vj = b.id; L.jd = { id: b.id, s: d };
+  p.mood = clamp((p.mood || 0) + 2, -10, 10); p.fav = Math.max(p.fav || 0, Math.min(deckel(p), (p.fav || 0) + 4)); p.favMax = Math.max(p.favMax || 0, p.fav); p.glow = Math.max(p.glow || 0, 2);
+  try { SIM().bubble(p, 'herz', true); } catch (e) { /* egal */ }
+  if (hat(p) && !L.done) { const c = KAP[artOf(p)]; for (let i = 0; i < 3; i++) if (!L.kap[i] && (c[i] === 'job' || c[i] === 'wunsch') && cond(p, c[i], i).ok) siegeln(p, i, b, false); if (L.kap.every(Boolean)) abschluss(p); }
+  try { SIM().stat('stelleVermittelt'); } catch (e) { /* egal */ }
+}
+function stelle(id, act) {   // aus ui.js (Knöpfe data-lwst)
+  const p = pById(id), I = stelleInfo(p); if (!I) { stFrage = 0; return false; }
+  if (act === 'frage') { if (I.frei) stFrage = p.id; return true; }
+  if (act === 'nein') { stFrage = 0; return true; }
+  if (act === 'ja') { stFrage = 0; if (!I.frei) return false; let ok = false; try { ok = SIM().jobSetzen(p, I.frei); } catch (e) { ok = false; } if (!ok) return false; stelleGeschafft(p, I.frei); return true; }
+  if (act === 'vm') { if (I.frei) return false; I.L.vm = { t: I.w, d: day() }; try { SIM().bubble(p, 'nett', false); } catch (e) { /* egal */ } return true; }
+  if (act === 'vmx') { I.L.vm = null; return true; }
+  return false;
+}
+function vorrang() {   // aus sim.js hire(): vorgemerkte Leute bekommen eine frei gewordene Stelle ihrer Wunsch-Art zuerst
+  const s = S(); if (!s || !s.people) return;
+  for (const p of s.people) { const L = p.lw; if (!L || !L.vm) continue;
+    if (!stelleOk(p) || wunschTyp(p) !== L.vm.t) { L.vm = null; continue; }
+    const cur = bOf(p.job); if (cur && cur.t === L.vm.t) { L.vm = null; continue; }
+    const h = bOf(p.home), dist = b => h ? Math.abs(b.x - h.x) + Math.abs(b.y - h.y) : 0, b = s.b.filter(x => x.t === L.vm.t && stelleFrei(x)).sort((a, c) => dist(a) - dist(c))[0]; if (!b) continue;
+    let ok = false; try { ok = SIM().jobSetzen(p, b); } catch (e) { ok = false; } if (!ok) continue; stelleGeschafft(p, b);
+    try { if (root.ui && root.ui.toast && !s.fresh) root.ui.toast(tx('lw_st_toast', { n: p.first, b: bnB(b) })); } catch (e) { /* egal */ } }
+}
+const fest = p => !!(p && p.lw && p.lw.vj && p.lw.vj === p.job);
+function brett(add, built) {   // aus sim.js wishBoard(): Vorgemerkte ohne Gebäude stehen auf dem Wunschbrett
+  const s = S(); if (!s) return; for (const p of s.people) { const L = p.lw; if (L && L.vm && !built[L.vm.t] && BD(L.vm.t) && stelleOk(p)) add(L.vm.t, p, null, 1); }
+}
+
+root.LW = { CFG, tx, tag, pruefe, init, akte, dots, fragen, known, lvlK, wishText, onWish, memText, kasse, deckel, sealImg, artOf, hat, eigenheim, _antwort: antwort, stelleHtml, stelle, stelleInfo, vorrang, fest, brett };   // 28-STELLE
 })(typeof window !== 'undefined' ? window : globalThis);

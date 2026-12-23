@@ -130,99 +130,17 @@ function clock() {
 // ---------- Raum-Ton: Murmeln nach Leuten im Bild × Zoom, Orte mit eigenem Klang (nur im Bild, links/rechts), Wetter und Tageszeit immer gleich laut ----------
 const AMB = {};   // name -> { L (Schleife), pan, cur }
 function ambSet(name, v, pan) {
-  const syn = name.slice(0, 4) === 'syn_';   // ORTSTON: synthetische Schleife
-  let a = AMB[name]; if (!a) { if (v <= 0.005 || (!syn && !have(name))) return; const L = syn ? synLoop(name.slice(4), ambG) : loop(name, ambG); if (L.bad) return; a = AMB[name] = { L, cur: 0, pan: null, off: 0 };
+  const gtr = name.slice(0, 4) === 'gtr:';   // 28-TON2: Gitarre = Aufnahme als Puffer-Schleife, alles andere = Datei-Schleife
+  let a = AMB[name]; if (!a) { if (v <= 0.005 || (!gtr && !have(name))) return; const L = gtr ? gtrLoop(name.slice(4), ambG) : loop(name, ambG); if (L.bad) return; a = AMB[name] = { L, cur: 0, pan: null, off: 0 };
     if (AC.createStereoPanner) { try { a.pan = AC.createStereoPanner(); L.gain.disconnect(); L.gain.connect(a.pan); a.pan.connect(ambG); } catch (e) { a.pan = null; } } }
   const L = a.L, t = AC.currentTime; if (a.pan && pan != null) a.pan.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), t, 0.3);
   L.gain.gain.setTargetAtTime(v, t, 0.5); a.cur = v;
   if (L.syn) { if (v > 0.005) { a.off = 0; L.start(); L.on = true; } else if (L.running && ++a.off > 12) { L.stop(); L.on = false; } return; }
   if (v > 0.005) { a.off = 0; if (L.el.paused) { const p = L.el.play(); if (p && p.catch) p.catch(() => { }); } L.on = true; } else if (!L.el.paused && ++a.off > 12) { L.el.pause(); L.on = false; }
 }
-// ---------- ORTSTON: Klänge der Gebäude – alles per Synthese im Code (kurze Schleifen), keine Fremddateien ----------
-// Außen: je Klangart die nächste offene Quelle im Bild; lauter beim Heranzoomen (ganz nah ≈ 2× Grundlautstärke), links/rechts nach Lage; höchstens 3 gleichzeitig.
-// Innen (Haus-Ansicht „Ansehen“): Ton-Tabelle je Gebäudeart in voller Nah-Lautstärke; Tür/Glocke/Kasse an echte Ereignisse gekoppelt. Schnittstelle: AUDIO.innen(b, ereignis).
-const SR = 22050, SYNB = {};   // Name -> AudioBuffer | false
-const rnd = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const TAU = Math.PI * 2;
-function norm(a, pk) { let m = 0; for (let i = 0; i < a.length; i++) { const v = Math.abs(a[i]); if (v > m) m = v; } if (m > 0) { const k = pk / m; for (let i = 0; i < a.length; i++) a[i] *= k; } return a; }
-function lp(a, k) { let y = 0; for (let i = 0; i < a.length; i++) { y += (a[i] - y) * k; a[i] = y; } return a; }
-function hp(a, k) { let y = 0, x0 = 0; for (let i = 0; i < a.length; i++) { const x = a[i]; y = k * (y + x - x0); x0 = x; a[i] = y; } return a; }
-function seam(a, xf) { const n = a.length - xf, o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = a[i]; for (let i = 0; i < xf; i++) { const k = i / xf; o[i] = a[i] * k + a[n + i] * (1 - k); } return o; }   // nahtlose Schleife
-function hit(a, t0, dur, fn) { const i0 = (t0 * SR) | 0, n = Math.min(a.length - i0, (dur * SR) | 0); for (let i = 0; i < n; i++) a[i0 + i] += fn(i / SR); }
-function babble(a, voices, fLo, fHi, f0Lo, f0Hi, rate, r, amp) {   // Stimmengewirr: Silben aus Sägezahn+Rauschen durch wandernde Formanten
-  const n = a.length;
-  for (let v = 0; v < voices; v++) { let i = (r() * SR * 0.5) | 0, y1 = 0, y2 = 0, ph = 0; const f0 = f0Lo + (f0Hi - f0Lo) * r(), vv = amp * (0.5 + 0.5 * r());
-    while (i < n) { const len = (SR / (rate * (0.7 + 0.6 * r()))) | 0; if (r() < 0.28) { i += (len * (0.6 + r())) | 0; continue; }
-      const f = fLo + (fHi - fLo) * r(), w = TAU * f / SR, rr = 0.982, a1 = 2 * rr * Math.cos(w), a2 = rr * rr, p0 = f0 * (0.9 + 0.2 * r());
-      for (let k = 0; k < len && i < n; k++, i++) { const e = Math.sin(Math.PI * k / len); ph += p0 * (1 + 0.04 * Math.sin(k / len * 3)) / SR; ph -= ph | 0; const x = ((ph * 2 - 1) * 0.7 + (r() * 2 - 1) * 0.3) * e * e * vv; const y = a1 * y1 - a2 * y2 + x * 0.05; y2 = y1; y1 = y; a[i] += y; } } }
-  return a;
-}
-const bell = (f, d, parts) => t => { let s = 0; for (const [m, g, k] of parts) s += Math.sin(TAU * f * m * t) * g * Math.exp(-t * d * k); return s; };
-const SYN = {
-  beat() { const L = 4, n = L * SR, a = new Float32Array(n), r = rnd(7), BASS = [55, 55, 73.4, 65.4];
-    for (let i = 0; i < n; i++) { const t = i / SR, bt = t % 0.5, beat = (t / 0.5) | 0;
-      let s = Math.sin(TAU * (50 * bt + 4 * (1 - Math.exp(-25 * bt)))) * Math.exp(-bt * 9) * 0.9;
-      const ht = (t + 0.25) % 0.5; s += (r() * 2 - 1) * Math.exp(-ht * 70) * 0.18;
-      if (beat % 2 === 1) s += ((r() * 2 - 1) * 0.3 + Math.sin(TAU * 185 * bt) * 0.2) * Math.exp(-bt * 16);
-      const et = t % 0.25, bf = BASS[(t / 1) | 0 % 4] || 55; s += (Math.sin(TAU * bf * t) > 0 ? 0.16 : -0.16) * Math.exp(-et * 6);
-      const ct = t % 1; if (ct > 0.75) { const c = ct - 0.75; for (const f of [220, 277, 330]) s += ((f * c) % 1 - 0.5) * 0.09 * Math.exp(-c * 10); }
-      a[i] = s; }
-    return norm(lp(a, 0.35), 0.8); },
-  stimmen() { const r = rnd(11), a = babble(new Float32Array(6.3 * SR), 6, 400, 1100, 95, 210, 4.5, r, 1); norm(a, 0.6);
-    for (const t0 of [0.9, 2.7, 4.6]) hit(a, t0, 0.5, bell(3200 + r() * 900, 9, [[1, 0.25, 1], [1.37, 0.12, 1.4]])); return norm(seam(a, 0.3 * SR), 0.7); },
-  markt() { const r = rnd(13), a = babble(new Float32Array(6.3 * SR), 10, 350, 1000, 90, 230, 4, r, 1); norm(a, 0.6);
-    hit(a, 2.2, 0.4, bell(2400, 10, [[1, 0.2, 1], [1.5, 0.1, 1.3]])); return norm(seam(lp(a, 0.6), 0.3 * SR), 0.7); },
-  kinder() { const r = rnd(17), a = babble(new Float32Array(6.3 * SR), 7, 800, 2000, 230, 380, 6, r, 1); norm(a, 0.55);
-    for (const t0 of [1.5, 4.2]) hit(a, t0, 0.6, t => Math.sin(TAU * (700 * t + 600 * t * t + 6 * Math.sin(TAU * 7 * t))) * Math.sin(Math.PI * t / 0.6) * 0.25); return norm(seam(a, 0.3 * SR), 0.7); },
-  hammer() { const a = new Float32Array(4 * SR), r = rnd(19);
-    for (const t0 of [0.2, 0.55, 0.9, 2.1, 2.42, 3.25]) { const g = 0.7 + 0.3 * r(); hit(a, t0, 0.4, t => g * (Math.sin(TAU * 140 * t) * Math.exp(-t * 30) * 0.8 + (r() * 2 - 1) * Math.exp(-t * 200) * 0.6 + Math.sin(TAU * 1250 * t) * Math.exp(-t * 22) * 0.25 + Math.sin(TAU * 2710 * t) * Math.exp(-t * 30) * 0.12)); }
-    return norm(a, 0.8); },
-  glocke() { const a = new Float32Array(8 * SR); hit(a, 0.05, 7.9, bell(392, 1, [[0.5, 0.5, 0.5], [1, 1, 0.7], [1.2, 0.6, 0.9], [1.5, 0.4, 1.1], [2, 0.35, 1.3], [2.7, 0.2, 1.8], [3, 0.15, 2.2]])); return norm(a, 0.75); },
-  stadion() { const r = rnd(23), n = 8.4 * SR, a = babble(new Float32Array(n), 14, 300, 900, 90, 240, 3, r, 1); norm(a, 0.5); const b = new Float32Array(n); for (let i = 0; i < n; i++) b[i] = r() * 2 - 1; lp(b, 0.08);
-    for (let i = 0; i < n; i++) { const t = i / SR, sw = 0.6 + 0.3 * Math.sin(TAU * t / 8.4), ch = t > 5 && t < 7.4 ? Math.sin(Math.PI * (t - 5) / 2.4) : 0; a[i] = a[i] * sw + b[i] * (2.2 * sw + 5 * ch); }
-    return norm(seam(a, 0.4 * SR), 0.7); },
-  bus() { const r = rnd(29), n = 6.3 * SR, a = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / SR; a[i] = Math.sin(TAU * 48 * t) * 0.3 + Math.sin(TAU * 96 * t) * 0.12 + (r() * 2 - 1) * 0.25; } lp(a, 0.06);
-    hit(a, 2, 1.6, bell(659, 2, [[1, 0.5, 1], [2, 0.15, 1.5]])); hit(a, 2.6, 1.6, bell(523, 2, [[1, 0.5, 1], [2, 0.15, 1.5]])); return norm(seam(a, 0.3 * SR), 0.7); },
-  radio() { const n = 8.3 * SR, a = new Float32Array(n), CH = [[262, 330, 392], [220, 262, 330], [175, 220, 262], [196, 247, 294]], MEL = [523, 494, 440, 392, 440, 494, 523, 587];
-    for (let i = 0; i < n; i++) { const t = i / SR, c = CH[((t / 2) | 0) % 4]; let s = 0; for (const f of c) s += Math.sin(TAU * f * t) * 0.12; const mt = t % 0.5, mf = MEL[((t / 0.5) | 0) % 8]; s += ((mf * t) % 1 - 0.5) * 0.18 * Math.exp(-mt * 4); s += Math.sin(TAU * 98 * t) * 0.15 * Math.exp(-(t % 0.5) * 8); a[i] = s; }
-    return norm(seam(hp(lp(a, 0.4), 0.97), 0.3 * SR), 0.6); },   // klingt nach kleinem Lautsprecher
-  schnarch() { const r = rnd(31), n = 5 * SR, a = new Float32Array(n); let y1 = 0, y2 = 0; const w = TAU * 110 / SR, rr = 0.99, a1 = 2 * rr * Math.cos(w), a2 = rr * rr;
-    for (let i = 0; i < n; i++) { const t = i / SR, e = t > 0.4 && t < 2.0 ? Math.sin(Math.PI * (t - 0.4) / 1.6) : 0, ex = t > 2.6 && t < 3.6 ? Math.sin(Math.PI * (t - 2.6)) * 0.25 : 0; const x = (r() * 2 - 1) * (e * (0.6 + 0.4 * Math.sin(TAU * 32 * t)) + ex); const y = a1 * y1 - a2 * y2 + x * 0.03; y2 = y1; y1 = y; a[i] = y + x * ex * 0.3; }
-    return norm(a, 0.6); },
-  maschine() { const r = rnd(37), n = 4 * SR, a = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / SR, th = t % 0.5; a[i] = Math.sin(TAU * 60 * t) * 0.3 + Math.sin(TAU * 120 * t) * 0.15 + Math.sin(TAU * 180 * t) * 0.06 + (r() * 2 - 1) * 0.2 + Math.sin(TAU * 70 * th) * Math.exp(-th * 25) * 0.6; } return norm(lp(a, 0.2), 0.7); },
-  ofen() { const r = rnd(41), n = 6.3 * SR, a = new Float32Array(n), h = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / SR; a[i] = Math.sin(TAU * 90 * t) * 0.2 + (r() * 2 - 1) * 0.15; h[i] = r() * 2 - 1; } lp(a, 0.05); hp(h, 0.9);
-    for (let i = 0; i < n; i++) { const t = i / SR, e = t > 3 && t < 4.4 ? Math.sin(Math.PI * (t - 3) / 1.4) : 0; a[i] += h[i] * e * 0.25; } return norm(seam(a, 0.3 * SR), 0.6); },
-  arcade() { const r = rnd(43), n = 4 * SR, a = new Float32Array(n); for (let k = 0; k < 22; k++) { const t0 = r() * 3.8, f = 400 + ((r() * 8) | 0) * 150, d = 0.05 + r() * 0.08; hit(a, t0, d, t => (Math.sin(TAU * f * t) > 0 ? 0.25 : -0.25)); }
-    for (let i = 0; i < n; i++) { const bt = (i / SR) % 0.5; a[i] += Math.sin(TAU * 80 * bt) * Math.exp(-bt * 14) * 0.3; } return norm(a, 0.6); },
-  kino() { const r = rnd(47), n = 6.3 * SR, a = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / SR; a[i] = (r() * 2 - 1) * (0.3 + (t > 3.5 && t < 5 ? 2.2 * Math.exp(-(t - 3.5) * 2) : 0)) + (Math.sin(TAU * 110 * t) + Math.sin(TAU * 165 * t)) * 0.15 * (0.5 + 0.5 * Math.sin(TAU * t / 6.3)); } return norm(seam(lp(a, 0.04), 0.3 * SR), 0.7); },
-  tick() { const a = new Float32Array(2 * SR), r = rnd(53); hit(a, 0.01, 0.05, t => (r() * 2 - 1) * Math.exp(-t * 300) + Math.sin(TAU * 3000 * t) * Math.exp(-t * 200)); hit(a, 1.01, 0.05, t => (r() * 2 - 1) * Math.exp(-t * 300) * 0.8 + Math.sin(TAU * 2200 * t) * Math.exp(-t * 200)); return norm(a, 0.5); },
-  schreib() { const a = new Float32Array(4 * SR), r = rnd(59); let t = 0.1; while (t < 3.3) { hit(a, t, 0.04, x => (r() * 2 - 1) * Math.exp(-x * 250) + Math.sin(TAU * 1800 * x) * Math.exp(-x * 300) * 0.4); t += 0.07 + r() * 0.12 + (r() < 0.12 ? 0.4 : 0); }
-    hit(a, 3.6, 0.35, bell(2200, 8, [[1, 0.6, 1]])); return norm(a, 0.6); },
-  orgel() { const n = 8.4 * SR, a = new Float32Array(n), CH = [[131, 165, 196], [110, 131, 165]]; for (let i = 0; i < n; i++) { const t = i / SR, c = CH[t < 4.2 ? 0 : 1]; let s = 0; for (const f of c) for (const [m, g] of [[1, 1], [2, 0.5], [3, 0.3], [4, 0.2]]) s += Math.sin(TAU * f * m * t) * g * 0.08; a[i] = s; } return norm(seam(a, 0.4 * SR), 0.6); },
-  wasser() { const r = rnd(61), n = 6.3 * SR, a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = r() * 2 - 1; lp(a, 0.25); for (let i = 0; i < n; i++) { const t = i / SR; a[i] *= 0.5 + 0.35 * Math.sin(TAU * 0.7 * t) + 0.15 * Math.sin(TAU * 2.3 * t); }
-    for (let k = 0; k < 6; k++) { const t0 = r() * 5.6, f = 500 + r() * 700; hit(a, t0, 0.08, t => Math.sin(TAU * (f + 4000 * t) * t) * Math.exp(-t * 40) * 0.5); } return norm(seam(a, 0.3 * SR), 0.6); },
-  bowling() { const r = rnd(67), n = 6 * SR, a = babble(new Float32Array(n), 4, 400, 1100, 100, 200, 4, r, 1); norm(a, 0.25);
-    for (let i = 0; i < n; i++) { const t = i / SR; if (t > 1.2 && t < 3) a[i] += (r() * 2 - 1) * 0.25 * (t - 1.2) / 1.8 * (0.7 + 0.3 * Math.sin(TAU * 30 * t)); } lp(a, 0.3);
-    for (let k = 0; k < 10; k++) hit(a, 3 + r() * 0.25, 0.3, t => ((r() * 2 - 1) * 0.6 + Math.sin(TAU * (900 + k * 140) * t) * 0.5) * Math.exp(-t * 25)); return norm(a, 0.7); },
-  // kurze Einzel-Töne
-  tuer() { const a = new Float32Array(0.5 * SR), r = rnd(71); hit(a, 0.02, 0.06, t => (r() * 2 - 1) * Math.exp(-t * 150) * 0.5 + Math.sin(TAU * 1400 * t) * Math.exp(-t * 120) * 0.3); hit(a, 0.25, 0.25, t => Math.sin(TAU * 85 * t) * Math.exp(-t * 22) + (r() * 2 - 1) * Math.exp(-t * 90) * 0.3); return norm(a, 0.7); },
-  laden() { const a = new Float32Array(1 * SR); hit(a, 0, 0.95, bell(2637, 4, [[1, 0.6, 1], [1.26, 0.4, 1.2], [2.1, 0.15, 1.6]])); hit(a, 0.09, 0.9, bell(3136, 4, [[1, 0.5, 1], [1.26, 0.3, 1.2]])); return norm(a, 0.6); },
-  kasse() { const a = new Float32Array(0.8 * SR), r = rnd(73); hit(a, 0, 0.25, t => (r() * 2 - 1) * Math.exp(-t * 30) * 0.4); hit(a, 0.12, 0.65, bell(2093, 5, [[1, 0.7, 1], [1.5, 0.4, 1.3], [2.76, 0.2, 1.8]])); return norm(a, 0.7); },
-};
-// Klänge werden in einem Hintergrund-Arbeiter (Web Worker) erzeugt → kein Ruckeln; ohne Worker: höchstens ein Klang je 400 ms direkt
-let WK = null, wkFail = false, syncT = 0;
-function worker() {
-  if (WK || wkFail) return WK;
-  try { const parts = ['const SR = ' + SR + ', TAU = Math.PI * 2;', 'const rnd = ' + rnd + ';', 'const bell = ' + bell + ';', 'const MIDI = ' + MIDI + ';', ];
-    for (const f of [norm, lp, hp, seam, hit, babble]) parts.push(String(f));
-    parts.push('const SYN = {' + Object.keys(SYN).map(k => String(SYN[k])).join(',\n') + '};');
-    parts.push("onmessage = e => { const n = e.data; let d = null; try { d = SYN[n](); } catch (x) { d = null; } if (d) postMessage({ n, d }, [d.buffer]); else postMessage({ n, d: null }); };");
-    WK = new Worker(URL.createObjectURL(new Blob([parts.join('\n')], { type: 'text/javascript' })));
-    WK.onmessage = e => { const { n, d } = e.data; if (!d) { SYNB[n] = false; return; } try { const bf = AC.createBuffer(1, d.length, SR); bf.getChannelData(0).set(d); SYNB[n] = bf; } catch (x) { SYNB[n] = false; } };
-    WK.onerror = () => { wkFail = true; WK = null; for (const k in SYNB) if (SYNB[k] === 'p') delete SYNB[k]; };
-  } catch (e) { wkFail = true; WK = null; }
-  return WK;
-}
+// ---------- 28-TON2: Orts-Klänge nur noch aus echten Aufnahmen (audio/ort_*.mp3, amb_*.mp3, sfx_*.mp3, gitarre_*.mp3) – alle im Code erzeugten Klänge sind entfernt; ohne passende Datei bleibt es still ----------
+// Außen: je Datei die nächste offene Quelle im Bild; lauter beim Heranzoomen (ganz nah ≈ 2× Grundlautstärke), links/rechts nach Lage; höchstens 3 Gebäude gleichzeitig.
+// Innen (Haus-Ansicht „Ansehen“): dieselbe Aufnahme wie beim Hineinzoomen, etwas lauter (28-DISCO); Ladenglocke/Kasse an echte Ereignisse gekoppelt. Schnittstelle: AUDIO.innen(b, ereignis).
 // ORTSTON 0.26: Gitarre und Moment-Musik sind echte Aufnahmen (audio/gitarre_*.mp3, audio/moment_*.mp3), erst bei Bedarf geladen; fehlt eine Datei → still
 const FILEB = {};   // Dateiname -> AudioBuffer | 'p' (lädt) | false
 function fileBuf(f) {
@@ -231,126 +149,67 @@ function fileBuf(f) {
 }
 const GFILE = { rock: ['rock_1', 'rock_2'], newwave: ['newwave_1', 'newwave_2'], blues: ['blues_1', 'blues_2'], folk: ['folk_1', 'folk_2'], pop: ['pop_1', 'pop_2'], country: ['country_1'], klassik: ['klassik_1'] };   // E-Gitarre: rock, newwave (clean/Funk), blues_2
 const gtrFile = id => { const [g, k] = id.split(':'), L = GFILE[g] || GFILE.folk; return 'gitarre_' + L[(+k || 0) % L.length]; };
-function synBuf(name) {   // erzeugt den Klang beim ersten Bedarf (im Hintergrund), danach aus dem Speicher; null = noch nicht fertig
-  if (name.slice(0, 4) === 'gtr:') return fileBuf(gtrFile(name.slice(4)));   // ORTSTON 0.26: echte Gitarre
-  if (name in SYNB) return SYNB[name] === 'p' ? null : SYNB[name]; if (!SYN[name] || !AC) return null;
-  const w = worker(); if (w) { SYNB[name] = 'p'; w.postMessage(name); return null; }
-  const now = performance.now(); if (now - syncT < 400 || name.slice(0, 4) === 'mom_') return null; syncT = now;   // Moment-Musik nur im Hintergrund (zu groß fürs Bild-Budget)
-  try { const d = SYN[name](); if (!d) throw 0; const b = AC.createBuffer(1, d.length, SR); b.getChannelData(0).set(d); SYNB[name] = b; } catch (e) { SYNB[name] = false; } return SYNB[name];
-}
-function synLoop(kind, bus) {   // Schleifen-Quelle wie loop(), aber aus dem Puffer; Tiefpass für „durch die Wand“
+function gtrLoop(id, bus) {   // 28-TON2: Gitarren-Schleife aus der Aufnahme (Puffer), Tiefpass für „durch die Wand“
   const g = AC.createGain(); g.gain.value = 0; const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2000; f.connect(g); g.connect(bus);
-  let src = null; return { syn: kind, gain: g, filt: f, on: false, el: null,
-    start() { if (src) return; const b = synBuf(kind); if (!b) return; src = AC.createBufferSource(); src.buffer = b; src.loop = true; src.connect(f); try { src.start(0, kind.slice(0, 4) === 'gtr:' ? 0 : Math.random() * b.duration); } catch (e) { /* egal */ } },
+  let src = null; return { syn: id, gain: g, filt: f, on: false, el: null,
+    start() { if (src) return; const b = fileBuf(gtrFile(id)); if (!b) return; src = AC.createBufferSource(); src.buffer = b; src.loop = true; src.connect(f); try { src.start(0); } catch (e) { /* egal */ } },
     stop() { if (!src) return; try { src.stop(); } catch (e) { /* egal */ } src.disconnect(); src = null; }, get running() { return !!src; } };
 }
-function oneShot(kind, v, pan) {   // Tür, Ladenglocke, Kasse
-  if (!started || !AC || muted || document.hidden || AC.state !== 'running' || vol.amb <= 0) return false; const b = synBuf(kind); if (!b) return false;
-  const now = performance.now(); if (now - (last['o_' + kind] || -1e9) < 650) return false; last['o_' + kind] = now;
-  try { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = b; s.playbackRate.value = 0.95 + Math.random() * 0.1; g.gain.value = v; s.connect(g); if (AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = pan || 0; g.connect(p); p.connect(ambG); } else g.connect(ambG); s.start(); } catch (e) { return false; } return true;
+function fileShot(name, v, pan) {   // 28-TON2: kurzer Ereignis-Ton aus audio/sfx_<name>.mp3 auf der Raum-Spur (Ladenglocke, Kasse); ohne Datei still
+  if (!started || !AC || muted || document.hidden || AC.state !== 'running' || vol.amb <= 0 || !have('sfx_' + name)) return false;
+  const now = performance.now(); if (now - (last['o_' + name] || -1e9) < 650) return false; last['o_' + name] = now;
+  const go = b => { if (!b) return; try { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = b; g.gain.value = v; s.connect(g); if (AC.createStereoPanner) { const p = AC.createStereoPanner(); p.pan.value = pan || 0; g.connect(p); p.connect(ambG); } else g.connect(ambG); s.start(); } catch (e) { /* egal */ } };
+  const b = load(name); if (b && b.then) b.then(go); else go(b); return true;
 }
-// Außen: Gebäudeart → [Klang, Grundlautstärke]; ein vorhandener eigener Mitschnitt (ort_*.mp3) hat Vorrang
-const ORTK = { disco: ['beat', 0.55], rollschuh: ['beat', 0.4], hangout: ['beat', 0.3], spielhalle: ['arcade', 0.35], bowling: ['bowling', 0.4], kino: ['kino', 0.3],
-  wirtshaus: ['stimmen', 0.45], diner: ['stimmen', 0.35], pizzeria: ['stimmen', 0.3], cafe: ['stimmen', 0.3], imbiss: ['stimmen', 0.3], eisdiele: ['kinder', 0.3],
-  baeckerei: ['markt', 0.35], werkstatt: ['hammer', 0.45], schreinerei: ['hammer', 0.4], baufirma: ['hammer', 0.35], steinbruch: ['hammer', 0.45], saegewerk: ['maschine', 0.4], carwash: ['wasser', 0.35],
-  schule: ['kinder', 0.45], kindergarten: ['kinder', 0.4], spielplatz: ['kinder', 0.4], skatepark: ['kinder', 0.3], bmx: ['kinder', 0.3], lido: ['wasser', 0.4],
-  chapel: ['glocke', 0.4], square: ['markt', 0.4], grange: ['markt', 0.35], farmstand: ['markt', 0.3], supermarkt: ['markt', 0.3], grossmarkt: ['markt', 0.3],
-  sportsground: ['stadion', 0.45], bushalt: ['bus', 0.3], hof: ['maschine', 0.2] };
-const ORTMP3 = { disco: 'ort_disco', baeckerei: 'ort_baeckerei', hof: 'ort_hof', spielplatz: 'ort_spielplatz' };
+// Außen: Gebäudeart → [Aufnahme, Grundlautstärke] – nur wo es eine passende Datei gibt
+const ORTK = { disco: ['ort_disco', 0.65] /* 28-DISCO2: lauter */, rollschuh: ['ort_disco', 0.4], hangout: ['ort_disco', 0.3],
+  baeckerei: ['ort_baeckerei', 0.35], hof: ['ort_hof', 0.3], dairyfarm: ['ort_hof', 0.3], huehner: ['ort_hof', 0.25],
+  spielplatz: ['ort_spielplatz', 0.4], schule: ['ort_spielplatz', 0.35], kindergarten: ['ort_spielplatz', 0.35], skatepark: ['ort_spielplatz', 0.25], bmx: ['ort_spielplatz', 0.25] };
 const zoomOf = V => Math.max(0, Math.min(1, Math.log(Math.max(1, V.SCALE)) / Math.log(8)));   // 0 = weit weg (SCALE ≤ 1), 1 = ganz nah (SCALE 8+)
-const nahK = zk => 0.05 + 1.95 * Math.pow(zk, 1.13);   // Grundzoom (SCALE 3) ≈ 1×, ganz nah ≈ 2×, weit weg fast still
-let duckM = 1, inK = 1, ORTDBG = {};
-// Innen: Ton-Tabelle je Gebäudeart. Schleifen [Klang, Lautstärke, Bedingung]; Bedingung: n = nach Leuten drinnen, w = jemand wach, s = jemand schläft, o = nur offen, a = immer
-const WOHN = { loops: [['stimmen', 0.35, 'w'], ['radio', 0.45, 'w'], ['schnarch', 0.5, 's']], door: 'tuer' };
-const LADEN = { loops: [['markt', 0.6, 'n']], door: 'laden', kasse: 1 };
-const ESSEN = x => ({ loops: [['stimmen', 0.75, 'n']].concat(x || []), door: 'laden', kasse: 1 });
-const INNEN = {
-  wohnwagen: WOHN, huette: WOHN, siedlung: WOHN, bungalow: WOHN, reihenhaus: WOHN, studentenheim: WOHN, seniorenheim: { loops: [['stimmen', 0.3, 'w'], ['radio', 0.35, 'w'], ['tick', 0.4, 'a'], ['schnarch', 0.5, 's']], door: 'tuer' }, apartments: WOHN, villa: WOHN, motel: WOHN,
-  baeckerei: ESSEN([['ofen', 0.6, 'o']]), cafe: ESSEN([['ofen', 0.5, 'o'], ['radio', 0.3, 'o']]), wirtshaus: ESSEN([['radio', 0.55, 'o']]), diner: ESSEN([['radio', 0.55, 'o']]), pizzeria: ESSEN([['ofen', 0.5, 'o']]), imbiss: ESSEN([['ofen', 0.45, 'o']]), eisdiele: ESSEN([['kinder', 0.35, 'n']]),
-  disco: { loops: [['beat', 1, 'o'], ['stimmen', 0.4, 'n']], door: 'tuer', kasse: 1 }, rollschuh: { loops: [['beat', 0.8, 'o'], ['kinder', 0.4, 'n']], door: 'tuer', kasse: 1 }, spielhalle: { loops: [['arcade', 0.9, 'o'], ['kinder', 0.3, 'n']], door: 'tuer', kasse: 1 },
-  bowling: { loops: [['bowling', 0.9, 'o'], ['stimmen', 0.4, 'n']], door: 'tuer', kasse: 1 }, kino: { loops: [['kino', 0.9, 'o']], door: 'tuer', kasse: 1 }, minigolf: { loops: [['kinder', 0.5, 'n']], door: 'tuer', kasse: 1 }, hangout: { loops: [['beat', 0.35, 'o'], ['kinder', 0.5, 'n']], door: 'tuer' },
-  bmx: { loops: [['kinder', 0.6, 'n']], door: 'tuer' }, skatepark: { loops: [['kinder', 0.6, 'n']], door: 'tuer' },
-  werkstatt: { loops: [['hammer', 0.8, 'o'], ['maschine', 0.4, 'o']], door: 'tuer', kasse: 1 }, schreinerei: { loops: [['hammer', 0.7, 'o'], ['maschine', 0.5, 'o']], door: 'tuer', kasse: 1 }, saegewerk: { loops: [['maschine', 1, 'o']], door: 'tuer' },
-  baufirma: { loops: [['hammer', 0.6, 'o'], ['schreib', 0.35, 'o']], door: 'tuer' }, steinbruch: { loops: [['hammer', 0.8, 'o'], ['maschine', 0.6, 'o']], door: 'tuer' }, spedition: { loops: [['maschine', 0.5, 'o'], ['schreib', 0.35, 'o']], door: 'tuer' },
-  landmaschinen: { loops: [['maschine', 0.7, 'o']], door: 'tuer', kasse: 1 }, autohaendler: { loops: [['stimmen', 0.5, 'n'], ['schreib', 0.3, 'o']], door: 'laden', kasse: 1 }, muehle: { loops: [['maschine', 0.7, 'o']], door: 'tuer' }, molkerei: { loops: [['maschine', 0.6, 'o']], door: 'tuer' },
-  hof: { loops: [['maschine', 0.3, 'o'], ['stimmen', 0.3, 'n']], door: 'tuer' }, dairyfarm: { loops: [['maschine', 0.4, 'o'], ['stimmen', 0.3, 'n']], door: 'tuer' }, huehner: { loops: [['stimmen', 0.3, 'n']], door: 'tuer' }, feld: { loops: [['maschine', 0.25, 'o']], door: 'tuer' }, orchard: { loops: [['stimmen', 0.3, 'n']], door: 'tuer' },
-  grange: { loops: [['markt', 0.6, 'n']], door: 'laden', kasse: 1 }, farmstand: LADEN, carwash: { loops: [['wasser', 0.8, 'o'], ['maschine', 0.4, 'o']], door: 'tuer', kasse: 1 }, tankstelle: { loops: [['maschine', 0.3, 'o'], ['markt', 0.4, 'n']], door: 'laden', kasse: 1 },
-  waschsalon: { loops: [['maschine', 0.6, 'o'], ['markt', 0.35, 'n']], door: 'laden', kasse: 1 }, salon: { loops: [['ofen', 0.4, 'o'], ['stimmen', 0.5, 'n']], door: 'laden', kasse: 1 }, metzgerei: { loops: [['hammer', 0.3, 'o'], ['markt', 0.5, 'n']], door: 'laden', kasse: 1 },
-  videothek: { loops: [['radio', 0.45, 'o'], ['markt', 0.4, 'n']], door: 'laden', kasse: 1 }, records: { loops: [['radio', 0.6, 'o'], ['markt', 0.35, 'n']], door: 'laden', kasse: 1 }, computers: { loops: [['arcade', 0.3, 'o'], ['markt', 0.4, 'n']], door: 'laden', kasse: 1 },
-  postoffice: { loops: [['schreib', 0.5, 'o'], ['markt', 0.4, 'n']], door: 'laden', kasse: 1 }, kiosk: LADEN, gemischt: LADEN, supermarkt: LADEN, baumarkt: LADEN, grossmarkt: LADEN, moebelhaus: LADEN, flowers: LADEN, florist: LADEN, pharmacy: LADEN, comics: LADEN, photo: LADEN,
-  rathaus: { loops: [['stimmen', 0.5, 'n'], ['schreib', 0.6, 'o']], door: 'tuer' }, polizei: { loops: [['schreib', 0.7, 'o'], ['stimmen', 0.35, 'n']], door: 'tuer' }, arzt: { loops: [['tick', 0.6, 'a'], ['stimmen', 0.3, 'n']], door: 'tuer' }, vet: { loops: [['tick', 0.6, 'a'], ['stimmen', 0.3, 'n']], door: 'tuer' },
-  schule: { loops: [['kinder', 0.9, 'n']], door: 'tuer' }, kindergarten: { loops: [['kinder', 0.9, 'n']], door: 'tuer' }, feuerwehr: { loops: [['maschine', 0.3, 'o'], ['stimmen', 0.35, 'n']], door: 'tuer' },
-  sparkasse: { loops: [['stimmen', 0.4, 'n'], ['schreib', 0.4, 'o']], door: 'tuer', kasse: 1 }, bank: { loops: [['stimmen', 0.4, 'n'], ['schreib', 0.4, 'o']], door: 'tuer', kasse: 1 }, library: { loops: [['tick', 0.5, 'a'], ['stimmen', 0.15, 'n']], door: 'tuer' },
-  chapel: { loops: [['orgel', 0.8, 'a']], door: 'tuer' }, sportsground: { loops: [['stadion', 0.9, 'o']], door: 'tuer', kasse: 1 }, lido: { loops: [['wasser', 0.7, 'o'], ['kinder', 0.6, 'n']], door: 'tuer', kasse: 1 },
-  bushalt: { loops: [['bus', 0.7, 'a']] }, spielplatz: { loops: [['kinder', 0.7, 'n']] }, park: { loops: [['kinder', 0.3, 'n']] }, square: { loops: [['markt', 0.7, 'a']] },
-};
-const INNEN_STD = { loops: [['stimmen', 0.5, 'n']], door: 'tuer' };   // jede andere Gebäudeart: Murmeln nach Leuten drinnen
-let inB = null, inSet = null, inUses = 0, inDbg = {}, synOnly = false; const evN = {};
-const ISYN = {};   // Innen-Schleifen (eigene Quellen, nicht durch den Wand-Tiefpass gedämpft)
+let duckM = 1, inK = 1, inMur = 0; let inMp = null, inMpV = 0;   // 28-DISCO, 28-TON2
+// Innen: Ladenglocke beim Hereinkommen (Läden), Kasse beim Verkauf; Gebäude mit eigener Orts-Aufnahme spielen sie (28-DISCO)
+const LADEN_T = new Set(['baeckerei', 'cafe', 'wirtshaus', 'diner', 'pizzeria', 'imbiss', 'eisdiele', 'grange', 'farmstand', 'tankstelle', 'waschsalon', 'salon', 'metzgerei', 'videothek', 'records', 'computers', 'postoffice', 'kiosk', 'gemischt', 'supermarkt', 'baumarkt', 'grossmarkt', 'moebelhaus', 'flowers', 'florist', 'pharmacy', 'comics', 'photo', 'autohaendler']);
+let inB = null, inSet = null, inUses = 0, inDbg = {}; const evN = {};
 function innenTick(G, S, SIM) {
   const H = window.HAUS; let b = null; try { b = H && H.isOpen && H.state && H.state.pl && H.state.pl.b; } catch (e) { b = null; } if (b && !S.b.includes(b)) b = S.b.find(x => x.id === b.id) || null;
-  if (b !== inB) { inB = b; inSet = null; inUses = b ? b.uses || 0 : 0; if (b) for (const k of ['tuer', 'laden', 'kasse']) synBuf(k); }
-  const want = {};
-  if (b) { const T = INNEN[b.t] || INNEN_STD, ppl = S.people.filter(p => p.loc === b.id && p.st === 'in'), sl = ppl.filter(p => p.act && p.act.type === 'schlaf').length, aw = ppl.length - sl;
+  if (!b) { inMp = null; inMpV = 0; inMur = 0; }   // 28-DISCO
+  if (b !== inB) { inB = b; inSet = null; inUses = b ? b.uses || 0 : 0; if (b) { load('ladenglocke'); load('geld'); } }
+  if (b) { const ppl = S.people.filter(p => p.loc === b.id && p.st === 'in');
     let open = true; try { open = !b.closed && b.betrieb !== 'leer' && (SIM.DB(b).open ? SIM.isOpen(b) : true); } catch (e) { /* egal */ }
-    for (const [k, g, c] of T.loops) { let v = 0; if (c === 'a') v = g; else if (c === 'o') v = open ? g : 0; else if (c === 'n') v = g * Math.min(1, ppl.length / 5) * (ppl.length ? 1 : 0); else if (c === 'w') v = aw ? g * Math.min(1, 0.5 + aw / 4) : 0; else if (c === 's') v = sl ? g * Math.min(1, 0.6 + sl / 4) : 0; if (v > (want[k] || 0)) want[k] = v; }
-    // Ereignisse: wer kommt/geht → Tür bzw. Ladenglocke; verkauft → Kasse
-    const ids = new Set(ppl.map(p => p.id));
-    if (inSet) { let inn = 0, out = 0; for (const id of ids) if (!inSet.has(id)) inn++; for (const id of inSet) if (!ids.has(id)) out++; if (inn) innen(b, T.door === 'laden' && open ? 'glocke' : 'tuer'); else if (out && T.door) innen(b, 'tuer'); }
-    inSet = ids; const u = b.uses || 0; if (u > inUses && T.kasse) innen(b, 'kasse'); inUses = u;
-    inDbg = { b: b.t, n: ppl.length, wach: aw, schlaf: sl, open };
+    const kI = ORTK[b.t]; inMp = kI && have(kI[0]) && open ? kI[0] : null; inMpV = inMp ? Math.min(1.45, kI[1] * 2.4) : 0;   // 28-DISCO: echte Orts-Aufnahme, etwas lauter als ganz nah gezoomt
+    const ids = new Set(ppl.map(p => p.id)), laden = LADEN_T.has(b.t);
+    if (inSet && open && laden) { let inn = 0; for (const id of ids) if (!inSet.has(id)) inn++; if (inn) innen(b, 'glocke'); }
+    inSet = ids; const u = b.uses || 0; if (u > inUses && laden) innen(b, 'kasse'); inUses = u;
+    inMur = inMp || !ppl.length ? 0 : 0.5 * Math.min(1, 0.4 + ppl.length / 6);   // 28-TON2
+    inDbg = { b: b.t, n: ppl.length, open, mp: inMp, mur: +inMur.toFixed(2) };
   }
-  // höchstens 3 Innen-Schleifen, lauteste zuerst; volle Nah-Lautstärke (2×)
-  const top = Object.keys(want).filter(k => want[k] > 0.01).sort((x, y) => want[y] - want[x]).slice(0, 3), t = AC.currentTime;
-  for (const k of new Set(Object.keys(ISYN).concat(top))) { let L = ISYN[k]; const v = top.includes(k) ? want[k] * 2 : 0; if (!L) { if (v <= 0) continue; L = ISYN[k] = synLoop(k, ambG); L.filt.frequency.value = 12000; }
-    L.gain.gain.setTargetAtTime(v, t, v > 0 ? 0.35 : 0.6); if (v > 0) { L.start(); L.off = 0; } else if (L.running && ++L.off > 10) L.stop(); }
-  inDbg.loops = {}; for (const k of top) inDbg.loops[k] = +(want[k] * 2).toFixed(2);
   return !!b;
 }
 // Schnittstelle für die Haus-Ansicht: AUDIO.innen(b, 'auf'|'zu'|'tuer'|'glocke'|'kasse') – Öffnen/Schließen erkennt audio.js auch selbst (HAUS.isOpen)
 function innen(b, ev) {
   if (ev) evN[ev] = (evN[ev] || 0) + 1;
   if (ev === 'auf' || ev === 'zu') { setTimeout(() => { try { ambience(); } catch (e) { /* egal */ } }, 0); return true; }
-  if (ev === 'tuer') return oneShot('tuer', 0.9, (Math.random() - 0.5) * 0.6); if (ev === 'glocke') return oneShot('laden', 0.8, 0.2); if (ev === 'kasse') return oneShot('kasse', 0.8, -0.2); return false;
+  if (ev === 'glocke') return fileShot('ladenglocke', 0.7, 0.2); if (ev === 'kasse') return fileShot('geld', 0.45, -0.2); return false;   // 28-TON2: Tür hat keine Aufnahme → still
 }
-// ---------- ORTSTON Personen: Tätigkeiten der Figuren klingen (gleiche Zoom-/Abstandsregel, gemeinsame Stimmen-Grenze mit den Gebäuden) ----------
-// Gitarre (0.26): echte Aufnahmen je Musikrichtung (audio/gitarre_*.mp3, nur Gitarre, Schleife) – siehe GFILE/gtrFile oben.
-const MIDI = m => 440 * Math.pow(2, (m - 69) / 12);
+// ---------- ORTSTON Personen: Tätigkeiten der Figuren klingen – 28-TON2: nur noch mit Aufnahme (Gitarre, Kinderspiel) ----------
 function genreOf(p) {   // Lieblings-Musikrichtung aus Vorlieben und Wesen (feste Zuordnung je Person)
   if (p.musik && GFILE[p.musik]) return p.musik; const i = p.interests || [], tr = p.traits || [], has = x => i.includes(x);
   if (has('duester')) return 'newwave'; if (has('tanz') || has('shopping')) return 'pop'; if (has('tiere') || p.arch === 'bauer' || has('angeln')) return 'country';
   if (has('trinken') || has('kegeln')) return 'blues'; if (has('autos') || has('sport') || tr.includes('draufgaenger')) return 'rock'; if (has('lesen') || has('kunst')) return 'klassik'; if (has('natur') || has('ruhe')) return 'folk';
   return ['rock', 'pop', 'folk', 'country', 'newwave', 'blues'][(p.id | 0) % 6];
 }
-Object.assign(SYN, {
-  schach() { const a = babble(new Float32Array(6.3 * SR), 2, 400, 900, 90, 160, 3, rnd(83), 1); norm(a, 0.18); const r = rnd(89);
-    for (const t0 of [0.6, 2.3, 2.6, 4.4]) hit(a, t0, 0.12, t => ((r() * 2 - 1) * 0.5 * Math.exp(-t * 120) + Math.sin(TAU * 950 * t) * Math.exp(-t * 60) + Math.sin(TAU * 1730 * t) * Math.exp(-t * 90) * 0.5)); return norm(seam(a, 0.3 * SR), 0.6); },
-  schritte() { const a = new Float32Array(2.88 * SR), r = rnd(97); for (let k = 0; k < 8; k++) hit(a, k * 0.36, 0.12, t => Math.sin(TAU * 70 * t) * Math.exp(-t * 40) + (r() * 2 - 1) * Math.exp(-t * 90) * 0.4);
-    for (let i = 0; i < a.length; i++) { const t = i / SR; a[i] += (r() * 2 - 1) * 0.08 * Math.max(0, Math.sin(TAU * t / 1.44)); } return norm(a, 0.6); },
-  rasen() { const a = new Float32Array(4 * SR), r = rnd(103); let ph = 0; for (let i = 0; i < a.length; i++) { const t = i / SR, f = 55 * (1 + 0.03 * Math.sin(TAU * 0.5 * t)); ph += f / SR; ph -= ph | 0; a[i] = (ph < 0.2 ? 0.6 : -0.15) + (r() * 2 - 1) * 0.25; } return norm(lp(a, 0.25), 0.6); },
-  brutzeln() { const a = new Float32Array(4 * SR), r = rnd(107); for (let i = 0; i < a.length; i++) a[i] = (r() * 2 - 1) * 0.15; hp(a, 0.95); for (let k = 0; k < 40; k++) hit(a, r() * 3.9, 0.01, t => (r() * 2 - 1) * Math.exp(-t * 600)); return norm(a, 0.5); },
-  hund() { const a = new Float32Array(5 * SR); for (const t0 of [0.5, 0.82, 3.0]) { let y1 = 0, y2 = 0, z1 = 0, z2 = 0; const R1 = rr => [2 * rr * Math.cos(TAU * 700 / SR), rr * rr], R2 = [2 * 0.97 * Math.cos(TAU * 1500 / SR), 0.97 * 0.97], [c1, c2] = R1(0.98);
-      hit(a, t0, 0.18, t => { const x = ((t * 420 * (1 - t)) % 1 < 0.1 ? 1 : 0) * Math.sin(Math.PI * t / 0.18); const y = c1 * y1 - c2 * y2 + x * 0.1; y2 = y1; y1 = y; const z = R2[0] * z1 - R2[1] * z2 + x * 0.06; z2 = z1; z1 = z; return y + z * 0.6; }); } return norm(a, 0.7); },
-  rollen() { const a = new Float32Array(4 * SR), r = rnd(109); for (let i = 0; i < a.length; i++) a[i] = (r() * 2 - 1) * 0.4; lp(a, 0.05); for (const t0 of [0.3, 1.5, 2.7]) hit(a, t0, 0.05, t => (r() * 2 - 1) * Math.exp(-t * 200) * 0.6); return norm(a, 0.5); },
-  besen() { const a = new Float32Array(3.2 * SR), r = rnd(113); for (let i = 0; i < a.length; i++) { const t = i / SR, ph = (t % 0.8) / 0.8; a[i] = (r() * 2 - 1) * Math.pow(Math.sin(Math.PI * ph), 3) * 0.5; } return norm(hp(a, 0.9), 0.5); },
-  jingle() { const a = new Float32Array(4 * SR), M = [72, 76, 79, 84, 79, 76, 72, 74]; M.forEach((m, k) => hit(a, k * 0.45, 0.6, bell(MIDI(m), 6, [[1, 0.6, 1], [3, 0.15, 2]]))); return norm(a, 0.6); },
-});
 // Tätigkeit (aktivitaet.js: act.akt) → [Klang, Grundlautstärke]; Stadtleben-Szenen (act.sl → Szenen-id) eigene Zeile
-const PERSK = { gitarre: ['gtr', 0.5], schach: ['schach', 0.35], picknick: ['stimmen', 0.22], grill: ['brutzeln', 0.3], garten: ['rasen', 0.3], schrauben: ['hammer', 0.22], joggen: ['schritte', 0.3],
-  skate: ['rollen', 0.25], rollschuh: ['rollen', 0.22], bmx: ['kinder', 0.22], ball: ['kinder', 0.3], frisbee: ['kinder', 0.22], huepfen: ['kinder', 0.28], seil: ['kinder', 0.28], schlitten: ['kinder', 0.3], schneemann: ['kinder', 0.25], drachen: ['kinder', 0.22], eislauf: ['kinder', 0.22],
-  walkman: ['radio', 0.07], angeln: ['wasser', 0.15], enten: ['wasser', 0.15], ruder: ['wasser', 0.2], tret: ['wasser', 0.2], schwimmen: ['wasser', 0.25] };
-const SLK = { musiker: ['gtr', 0.6], rasen: ['rasen', 0.4], handwerker: ['hammer', 0.35], lehrling: ['hammer', 0.3], autowaschen: ['wasser', 0.35], waschstrasse: ['wasser', 0.35], feger: ['besen', 0.3], laub: ['besen', 0.3],
-  eiswagen: ['jingle', 0.4], haustier: ['hund', 0.35], entlaufen: ['hund', 0.4], tratsch: ['stimmen', 0.3], date: ['stimmen', 0.22], antrag: ['stimmen', 0.3], streit: ['stimmen', 0.4], versoehnung: ['stimmen', 0.25], geburtstag: ['stimmen', 0.35],
-  hochzeit: ['stimmen', 0.4], eroeffnung: ['stimmen', 0.35], wochenmarkt: ['markt', 0.4], flohmarkt: ['markt', 0.35], blaskapelle: ['radio', 0.45], video: ['radio', 0.2], mixtape: ['radio', 0.2], schulbus: ['kinder', 0.3], einschulung: ['kinder', 0.3] };
+const KIND = 'ort_spielplatz';
+const PERSK = { gitarre: ['gtr', 0.5], bmx: [KIND, 0.18], ball: [KIND, 0.22], frisbee: [KIND, 0.18], huepfen: [KIND, 0.2], seil: [KIND, 0.2], schlitten: [KIND, 0.22], schneemann: [KIND, 0.18], drachen: [KIND, 0.18], eislauf: [KIND, 0.18] };
+const SLK = { musiker: ['gtr', 0.6], schulbus: [KIND, 0.22], einschulung: [KIND, 0.22] };
 function persCand(S, scr, VW, VH, nk, cand) {   // trägt Personen-Klänge in dieselbe Kandidaten-Liste ein wie die Gebäude
   const SLR = {}, LEAD = new Set(); try { for (const I of (window.STADTLEBEN && STADTLEBEN._run) || []) if (!I.done) { SLR[I.nr] = I.def.id; if (I.def.id === 'musiker' && I.roles && I.roles.a) LEAD.add(I.roles.a.id || I.roles.a); } } catch (e) { /* egal */ }
   for (const p of S.people) { if (p.st === 'in' || p.st === 'away' || p.hid || !p.act) continue; const ak = p.act.akt; let K = null;
     if (ak === 'sl') { const id = SLR[p.act.sl]; K = SLK[id] || null; if (K && K[0] === 'gtr' && !LEAD.has(p.id)) K = null; } else if (ak) K = PERSK[ak] || null;
-    if (!K && p.talkT > 0) K = ['stimmen', 0.18];   // Gespräch auf der Straße
-    if (!K) continue; const s = scr(p.x, p.y); if (s[0] < -10 || s[1] < -10 || s[0] > VW + 10 || s[1] > VH + 10) continue;
+    if (!K || (K[0] !== 'gtr' && !have(K[0]))) continue; const s = scr(p.x, p.y); if (s[0] < -10 || s[1] < -10 || s[0] > VW + 10 || s[1] > VH + 10) continue;
     const d = Math.hypot((s[0] - VW / 2) / (VW / 2), (s[1] - VH / 2) / (VH / 2)), v = K[1] * Math.max(0, 1 - d * 0.75) * nk; if (v < 0.005) continue;
-    const name = 'syn_' + (K[0] === 'gtr' ? 'gtr:' + genreOf(p) + ':' + (((p.id | 0) + (S.day | 0)) % 2) : K[0]);
-    if (!cand[name] || v > cand[name].v) cand[name] = { v, pan: Math.max(-1, Math.min(1, (s[0] - VW / 2) / (VW / 2) * 0.85)), t: 'p:' + (ak === 'sl' ? SLR[p.act.sl] : ak || 'gespraech'), d, pers: 1 }; }
+    const name = K[0] === 'gtr' ? 'gtr:' + genreOf(p) + ':' + (((p.id | 0) + (S.day | 0)) % 2) : K[0];
+    if (!cand[name] || v > cand[name].v) cand[name] = { v, pan: Math.max(-1, Math.min(1, (s[0] - VW / 2) / (VW / 2) * 0.85)), t: 'p:' + (ak === 'sl' ? SLR[p.act.sl] : ak), d, pers: 1 }; }
 }
 // ---------- ORTSTON Moment-Musik: Lebensmomente, denen man zuschaut, bekommen eine eigene kurze Musik (0.26: echte Aufnahmen audio/moment_*.mp3) ----------
 // romantisch (Antrag, Date, Versöhnung) · feierlich (Hochzeit, Eröffnung, Beförderung, Einschulung) · zart (Geburt, Strampler, Geburtsbaum, Abschied, Regenbogen)
@@ -406,19 +265,20 @@ function ambience() {
   const scr = (x, y) => { const s = V.toScreen(x, y, 0); return [s[0] - cam.x, s[1] - cam.y]; };
   let n = 0; const ppl = S.people.concat(...S.queue.map(q => q.members));
   for (const p of ppl) { if (p.st === 'in' || p.st === 'away' || p.hid || (p.act && p.act.type === 'schlaf')) continue; const s = scr(p.x, p.y); if (s[0] > 0 && s[1] > 0 && s[0] < VW && s[1] < VH) n++; }
-  const mur = Math.min(0.5, Math.max(0, n - 1) / 12) * nahS(V) * 0.5; /* ORTSTON */ ambSet('amb_murmeln', mur * inK);
+  const mur = Math.min(0.5, Math.max(0, n - 1) / 12) * nahS(V) * 0.5; /* ORTSTON */ ambSet('amb_murmeln', Math.max(mur * inK, inMur));   // 28-TON2: drinnen Stimmengewirr aus der Aufnahme nach Leuten im Haus
   const dbg = { n, mur: +mur.toFixed(2), zoomK: +zoomK.toFixed(2) };
   // ORTSTON außen: je Klang die nächste offene Quelle im Bild; Zoom 0..1 → fast still .. ≈2× Grundlautstärke; höchstens 3 gleichzeitig (lauteste = nächste zuerst)
   const zk = zoomOf(V), nk = nahS(V), cand = {}; /* ORTSTON: nur beim Hineinzoomen hörbar */ let near = 9;
   for (const b of S.b) { const K = ORTK[b.t]; if (!K || b.closed) continue; let op = false; try { op = SIM.isOpen(b); } catch (e) { /* egal */ } if (!op || (b.t === 'spielplatz' && !day)) continue;
     const d0 = SIM.DB(b), s = scr((b.x + d0.w / 2) * 16, (b.y + d0.h / 2) * 16); if (s[0] < -20 || s[1] < -20 || s[0] > VW + 20 || s[1] > VH + 20) continue;
     const d = Math.hypot((s[0] - VW / 2) / (VW / 2), (s[1] - VH / 2) / (VH / 2)), v = K[1] * Math.max(0, 1 - d * 0.75) * nk; if (v < 0.005) continue;
-    const mp = ORTMP3[b.t], name = mp && have(mp) && !synOnly ? mp : 'syn_' + K[0]; if (d < near) near = d;
+    const name = K[0]; if (!have(name)) continue; if (d < near) near = d;   // 28-TON2: nur Aufnahmen
     if (!cand[name] || v > cand[name].v) cand[name] = { v, pan: Math.max(-1, Math.min(1, (s[0] - VW / 2) / (VW / 2) * 0.85)), t: b.t, d }; }
   if (!drin) persCand(S, scr, VW, VH, nk, cand);   // Personen-Tätigkeiten
   const top = [], ortN = []; let nb = 0; for (const k of Object.keys(cand).sort((x, y) => cand[y].v - cand[x].v)) { if (top.length >= 4) break; if (!cand[k].pers) { if (nb >= 3) continue; nb++; } else if (cand[k].d < near) near = cand[k].d; top.push(k); }   // höchstens 4 zusammen (Gebäude höchstens 3), die nächsten/lautesten zuerst
-  for (const k in AMB) if ((k.slice(0, 4) === 'syn_' || k.slice(0, 4) === 'ort_') && k !== 'ort_strasse' && !top.includes(k)) ambSet(k, 0);
-  for (const k of top) { const c = cand[k]; ambSet(k, drin ? 0 : c.v, c.pan); const A = AMB[k]; if (A && A.L.filt) A.L.filt.frequency.setTargetAtTime(700 + 6300 * zk * zk, AC.currentTime, 0.3); dbg[k] = [+c.v.toFixed(2), +c.pan.toFixed(2), c.t]; ortN.push(k); }
+  for (const k in AMB) if ((k.slice(0, 4) === 'gtr:' || k.slice(0, 4) === 'ort_') && k !== 'ort_strasse' && !top.includes(k) && !(drin && k === inMp)) ambSet(k, 0);   // 28-TON2
+  for (const k of top) { if (drin && k === inMp) continue; /* 28-TON2 */ const c = cand[k]; ambSet(k, drin ? 0 : c.v, c.pan); const A = AMB[k]; if (A && A.L.filt) A.L.filt.frequency.setTargetAtTime(700 + 6300 * zk * zk, AC.currentTime, 0.3); dbg[k] = [+c.v.toFixed(2), +c.pan.toFixed(2), c.t]; ortN.push(k); }
+  if (drin && inMp) { ambSet(inMp, inMpV, 0); dbg.innenMp = [inMp, +inMpV.toFixed(2)]; }   // 28-DISCO: in der Haus-Ansicht dieselbe Aufnahme wie beim Hineinzoomen
   if (have('ort_strasse')) { const T = SIM.TER, ter = SIM.terrain, MW = SIM.MW, pts = []; let moving = 0, best = null, bd = 1e9; for (const p of S.people) if (p.st === 'walk') moving++; if (moving > 1) for (let i = 0; i < ter.length; i++) if (ter[i] === T.CROSS) pts.push([(i % MW) * 16 + 8, ((i / MW) | 0) * 16 + 8]);
     for (const q of pts) { const s = scr(q[0], q[1]); if (s[0] < 0 || s[1] < 0 || s[0] > VW || s[1] > VH) continue; const d = Math.hypot((s[0] - VW / 2) / (VW / 2), (s[1] - VH / 2) / (VH / 2)); if (d < bd) { bd = d; best = s; } }
     const v = best ? (day ? 0.4 : 0.15) * Math.max(0, 1 - bd * 0.75) * nahS(V) * 0.5 * inK : 0; ambSet('ort_strasse', v, best ? (best[0] - VW / 2) / (VW / 2) * 0.85 : null); if (v > 0.005) dbg.ort_strasse = +v.toFixed(2); }
@@ -485,7 +345,7 @@ window.SND = {
   _rec() { return AC && master ? { AC, master } : null; },   // AUFNAHME: Ton fürs Video (js/aufnahme.js) abgreifen
   play, scene, sceneEnd, jingle, bus: busSeq, shopBell, get vol() { return { music: vol.music, sfx: vol.sfx, amb: vol.amb }; }, setAmb(v) { vol.amb = Math.max(0, Math.min(1, +v || 0)); apply(); save(); }, get amb() { return Object.assign({ scene: sceneOn }, ambDbg); }, get have() { return [...HAVE]; }, get audible() { const o = {}; for (const k in loops) { const L = loops[k]; if (L.el && !L.el.paused && L.gain.gain.value > 0.02) o[k] = +L.gain.gain.value.toFixed(2); } if (sceneEl && !sceneEl.paused) o['szene:' + sceneOn] = 1; if (mel && !mel.el.paused && mel.g.gain.value > 0.02) o['melodie:musik_spuk'] = +mel.g.gain.value.toFixed(2); return o; }, melodie /* 27B-TON */, get asleep() { return asleep; },   // für Tests: was gerade hörbar ist
   setMusic(v) { vol.music = Math.max(0, Math.min(1, +v || 0)); apply(); save(); }, setSfx(v) { vol.sfx = Math.max(0, Math.min(1, +v || 0)); apply(); save(); }, get hint() { return hintM; }, setHint(m) { if (m === 'an' || m === 'leise' || m === 'aus') { hintM = m; save(); } }, get hintCnt() { return Object.assign({}, hintCnt); },   // POPTON
-  mute(v) { muted = !!v; apply(); chipCheck(); }, _test() { fakeEnd = true; }, force(n) { forced = n || null; forcedT = performance.now(); if (started) clock(); }, _synOnly(v) { synOnly = !!v; }, _mom(k, x, y) { const b = momBuf(k); if (b && sceneBuf('mom_' + k, b, MOMV)) { mom = { name: 'mom_' + k, kind: k, why: 'test', pos: x != null ? [x, y] : null }; return true; } return false; }, _hold0() { mT = -1e9; mH = -1e9; }, get muted() { return muted; }, get started() { return started; }, get base() { return BASE; },
-  get state() { return { files: Object.keys(FILEB).map(k => k + ':' + (FILEB[k] === 'p' ? 'p' : FILEB[k] ? 1 : 0)).join(' '), dayN, mem: Object.keys(loops), pos: loops[curM] && loops[curM].el ? Math.round(loops[curM].el.currentTime) : 0, scene: sceneOn, ac: AC ? AC.state : 'none', syn: Object.keys(SYNB).map(k => k + ':' + (SYNB[k] === 'p' ? 'p' : SYNB[k] ? 1 : 0)).join(' '), wk: WK ? 1 : wkFail ? 'fail' : 0, music: curM, forced, gH: +gH.toFixed(2), gain: loops[curM] && loops[curM].gain ? +loops[curM].gain.gain.value.toFixed(2) : 0, amb: Object.keys(AMB).filter(k => AMB[k].cur > 0.005).join('+'), loaded: Object.keys(bufs).filter(k => bufs[k] && !bufs[k].then), failed: Object.keys(bufs).filter(k => bufs[k] === false).concat(Object.keys(loops).filter(k => loops[k].bad)) }; },
+  mute(v) { muted = !!v; apply(); chipCheck(); }, _test() { fakeEnd = true; }, force(n) { forced = n || null; forcedT = performance.now(); if (started) clock(); }, _mom(k, x, y) { const b = momBuf(k); if (b && sceneBuf('mom_' + k, b, MOMV)) { mom = { name: 'mom_' + k, kind: k, why: 'test', pos: x != null ? [x, y] : null }; return true; } return false; }, _hold0() { mT = -1e9; mH = -1e9; }, get muted() { return muted; }, get started() { return started; }, get base() { return BASE; },
+  get state() { return { files: Object.keys(FILEB).map(k => k + ':' + (FILEB[k] === 'p' ? 'p' : FILEB[k] ? 1 : 0)).join(' '), dayN, mem: Object.keys(loops), pos: loops[curM] && loops[curM].el ? Math.round(loops[curM].el.currentTime) : 0, scene: sceneOn, ac: AC ? AC.state : 'none', syn: '', /* 28-TON2: keine erzeugten Klänge mehr */ music: curM, forced, gH: +gH.toFixed(2), gain: loops[curM] && loops[curM].gain ? +loops[curM].gain.gain.value.toFixed(2) : 0, amb: Object.keys(AMB).filter(k => AMB[k].cur > 0.005).join('+'), loaded: Object.keys(bufs).filter(k => bufs[k] && !bufs[k].then), failed: Object.keys(bufs).filter(k => bufs[k] === false).concat(Object.keys(loops).filter(k => loops[k].bad)) }; },
 };
 })();

@@ -134,8 +134,8 @@
   // ---------- Kaufkarte ----------
   const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, L() === 'en' ? ',' : '.');
   const TX = {
-    de: { t: 'Neues Land', buy: 'Kaufen', later: 'Später', miss: 'Es fehlen {g} G', cap: 'Öffnet sich in Kapitel {k}', first: 'Erst {n} kaufen', road: 'Ein Weg führt hin – hier kannst du anfangen.', got: 'Der Nebel weicht: {n}' },
-    en: { t: 'New land', buy: 'Buy', later: 'Later', miss: '{g} G missing', cap: 'Opens in chapter {k}', first: 'Buy {n} first', road: 'A dirt path leads in – a good place to start.', got: 'The fog lifts: {n}' },
+    de: { t: 'Neues Land', buy: 'Kaufen', later: 'Später', miss: 'Es fehlen {g} G', cap: 'Öffnet sich in Kapitel {k}', first: 'Erst {n} kaufen', road: 'Ein Weg führt hin – hier kannst du anfangen.', got: 'Der Nebel weicht: {n}', via: 'Kaufen für {g} G (mit {n})', all: 'Alle kaufen', back: 'Zurück', sum: 'Summe', step: 'Dazwischen liegt Land, das du noch nicht hast. Alles auf einmal:' },   // 28-GEBIET
+    en: { t: 'New land', buy: 'Buy', later: 'Later', miss: '{g} G missing', cap: 'Opens in chapter {k}', first: 'Buy {n} first', road: 'A dirt path leads in – a good place to start.', got: 'The fog lifts: {n}', via: 'Buy for {g} G (with {n})', all: 'Buy all', back: 'Back', sum: 'Total', step: 'There is land in between you don\'t own yet. All at once:' },   // 28-GEBIET
   };
   const tx = (k, o) => { let s = TX[L()][k]; for (const q in (o || {})) s = s.split('{' + q + '}').join(o[q]); return s; };
   function css() {
@@ -144,7 +144,10 @@
       + '#gb-card h3{margin:0 0 4px;font-size:24px;font-weight:400;line-height:1.08;color:var(--brass-hi,#7a4a10)}#gb-card p{margin:4px 0 8px;font-size:19px;line-height:1.08}'
       + '#gb-card .gb-row{display:flex;gap:8px;justify-content:flex-end;align-items:center}#gb-card .gb-pr{margin-right:auto;font-size:21px;font-weight:400}'
       + '#gb-card button{min-height:42px;min-width:96px;font-family:inherit}#gb-card button:disabled{opacity:.5}'
-      + '#gb-card .gb-road{margin:-4px 0 6px;font-size:17px;color:var(--green,#3d7a2a)}#gb-card .gb-miss{font-size:17px;color:var(--red,#c0392b);margin-top:4px;text-align:right}';
+      + '#gb-card .gb-road{margin:-4px 0 6px;font-size:17px;color:var(--green,#3d7a2a)}#gb-card .gb-miss{font-size:17px;color:var(--red,#c0392b);margin-top:4px;text-align:right}'
+      + '#gb-card .gb-via{margin:-2px 0 6px;font-size:18px;color:var(--brass-hi,#7a4a10)}#gb-card .gb-ls{margin:2px 0 8px;padding:4px 8px;border-top:2px dashed rgba(90,48,16,.35);border-bottom:2px dashed rgba(90,48,16,.35)}'
+      + '#gb-card .gb-li{display:flex;justify-content:space-between;gap:8px;font-size:18px;line-height:1.25}#gb-card .gb-li b{font-weight:400;white-space:nowrap}#gb-card .gb-li.gb-sum{margin-top:3px;font-size:20px;color:var(--brass-hi,#7a4a10)}'
+      + '@media (max-height:460px){#gb-card .gb-stp{display:none}#gb-card .gb-li{font-size:16px;line-height:1.1}#gb-card .gb-li.gb-sum{font-size:17px}#gb-card .gb-ls{margin:0 0 4px}}';   // 28-GEBIET
     document.head.appendChild(st);
   }
   // über die Knopfleiste (Menü/Kasse/Ziele/Bauen) legen, nichts überdecken
@@ -162,6 +165,7 @@
   function offer(id) {
     const a = BY[id]; if (!a || has(id)) return false; css(); close();
     const [name, desc] = a[L()], S = Sr(), gold = S ? S.gold : 0, rb = ringBlock(a), nf = nachbarFehlt(a), lk = lockedByChapter(a) || rb || nf;   // WEG
+    const pf = lk && !lockedByChapter(a) ? pfad(a) : null; if (pf && pf.ids.length > 1) return offerPfad(a, pf);   // 28-GEBIET: nicht angrenzend → Zwischengebiete mitkaufen
     const c = document.createElement('div'); c.id = 'gb-card';
     c.innerHTML = '<h3>' + tx('t') + ': ' + name + '</h3><p>' + desc + '</p>' + (frei() && a.weg ? '<p class="gb-road">' + tx('road') + '</p>' : '')   // WEG
       + '<div class="gb-row"><span class="gb-pr">' + (lk ? '🔒 ' + (rb ? tx('first', { n: BY.dorfrand[L()][0] }) : nf ? tx('first', { n: nbNamen(a) }) : tx('cap', { k: a.lock })) : fmt(a.cost) + ' G') + '</span>'
@@ -173,21 +177,68 @@
     c.addEventListener('pointerdown', e => e.stopPropagation());
     return true;
   }
-  function buy(id) {
+  // 28-GEBIET: günstigster Weg über noch nicht gekaufte Zwischengebiete (Dijkstra nach Preis). Kapitel-gesperrte Gebiete werden nie übersprungen.
+  // Ergebnis { ids: [erstes … Ziel], sum } oder null (kein Weg → alter Hinweis)
+  function pfad(z) {
+    if (!z || has(z.id) || lockedByChapter(z)) return null; if (kaufbar(z)) return { ids: [z.id], sum: z.cost };
+    const N = RINGA.concat(AREAS).filter(a => !has(a.id) && !lockedByChapter(a)), dist = {}, prev = {}, done = {};
+    for (const a of N) if (kaufbar(a)) dist[a.id] = a.cost;
+    // Wer schaltet wen frei? Ring n → Ring n+1; Nachbar-Regel (nb) nur dort, wo sie gilt (sonst ist das Gebiet ohnehin direkt kaufbar)
+    const opens = (p, x) => x.ring ? (p.ring === x.ring - 1) : (!!x.nb && x.nb.includes(p.id) && !x.weg && (frei() || x.fest));
+    for (;;) {
+      let u = null; for (const a of N) if (!done[a.id] && dist[a.id] != null && (!u || dist[a.id] < dist[u.id])) u = a;
+      if (!u) break; done[u.id] = 1; if (u === z) break;
+      for (const x of N) if (!done[x.id] && x !== u && opens(u, x)) { const d = dist[u.id] + x.cost; if (dist[x.id] == null || d < dist[x.id]) { dist[x.id] = d; prev[x.id] = u.id; } }
+    }
+    if (dist[z.id] == null) return null; const ids = []; for (let k = z.id; k; k = prev[k]) ids.unshift(k); return { ids, sum: dist[z.id] };
+  }
+  function offerPfad(a, pf) {   // 28-GEBIET: Karte „Kaufen für X G (mit …)“ → Tipp → Liste mit Einzelpreisen und Summe → alle kaufen
+    const [name, desc] = a[L()], gold = Sr() ? Sr().gold : 0, zw = pf.ids.slice(0, -1).map(i => BY[i][L()][0]).join(' + '), arm = gold < pf.sum;
+    const c = document.createElement('div'); c.id = 'gb-card';
+    const miss = arm ? '<div class="gb-miss">' + tx('miss', { g: fmt(pf.sum - gold) }) + '</div>' : '';
+    const kurz = () => { c.innerHTML = '<h3>' + tx('t') + ': ' + name + '</h3><p>' + desc + '</p><p class="gb-via">' + tx('via', { g: fmt(pf.sum), n: zw }) + '</p>'
+      + '<div class="gb-row"><span class="gb-pr">' + fmt(pf.sum) + ' G</span><button class="gb-n">' + tx('later') + '</button><button class="gb-y pri">' + tx('buy') + '</button></div>' + miss;
+      c.querySelector('.gb-n').onclick = close; c.querySelector('.gb-y').onclick = lang; place(c); };
+    const lang = () => { c.innerHTML = '<h3>' + tx('t') + ': ' + name + '</h3><p class="gb-stp">' + tx('step') + '</p><div class="gb-ls">'
+      + pf.ids.map(i => '<div class="gb-li"><span>' + BY[i][L()][0] + '</span><b>' + fmt(BY[i].cost) + ' G</b></div>').join('')
+      + '<div class="gb-li gb-sum"><span>' + tx('sum') + '</span><b>' + fmt(pf.sum) + ' G</b></div></div>'
+      + '<div class="gb-row"><button class="gb-b">' + tx('back') + '</button><button class="gb-y pri"' + (arm ? ' disabled' : '') + '>' + tx('all') + '</button></div>' + miss;
+      c.querySelector('.gb-b').onclick = kurz; const y = c.querySelector('.gb-y'); if (!arm) y.onclick = () => { if (buyPfad(a.id)) close(); }; place(c); };
+    document.body.appendChild(c); kurz();
+    c.addEventListener('pointerdown', e => e.stopPropagation());
+    return true;
+  }
+  // 28-GEBIET: alle Gebiete des Weges nacheinander kaufen (jedes mit eigener Freischalt-Logik); Ereignisse gestaffelt, damit Fundstück-Karten sich nicht verdrängen
+  const EVQ = []; let evT = 0, evLast = 0;
+  function evPump() {
+    evT = 0; if (!EVQ.length) return;
+    if (document.getElementById('fd-found') || performance.now() - evLast < 5200) { evT = setTimeout(evPump, 600); return; }
+    evLast = performance.now(); const id = EVQ.shift(); try { window.G && G.emit && G.emit('event', { type: 'gebiet', id }); } catch (e) { /* egal */ }
+    if (EVQ.length) evT = setTimeout(evPump, 600);
+  }
+  function buyPfad(id) {
+    const z = BY[id], S = Sr(), pf = pfad(z); if (!S || !pf || S.gold < pf.sum) return false;
+    const got = [];
+    for (let i = 0; i < pf.ids.length; i++) { if (!buy(pf.ids[i], i < pf.ids.length - 1, true)) break; got.push(pf.ids[i]); }
+    if (!got.length) return false;
+    EVQ.push(...got); evLast = 0; if (!evT) evPump();
+    return has(id);
+  }
+  function buy(id, leise, ohneEv) {   // 28-GEBIET: leise = Zwischengebiet (kein Ton/Toast), ohneEv = Ereignis kommt gestaffelt aus buyPfad
     const a = BY[id], S = Sr(); if (!a || !S || has(id) || lockedByChapter(a) || nachbarFehlt(a) || S.gold < a.cost) return false;   // WEG
     if (a.ring) {   // alter Ring: über den bisherigen Ausbau (Kasse, Buchung, Ansehen) – nur in Reihenfolge
       if (ringBlock(a) || S.ring !== a.ring - 1) return false; const R = SIM.RINGS[a.ring], box = { x0: R.x, y0: R.y, x1: R.x + R.w - 1, y1: R.y + R.h - 1 };
       try { if (window.VIEW && VIEW.lift) VIEW.lift(box, () => G.expand()); else G.expand(); } catch (e) { G.expand(); }
-      try { window.SND && SND.play('aufwerten'); window.ui && ui.update && ui.update(); window.G && G.emit && G.emit('event', { type: 'gebiet', id }); } catch (e) { /* egal */ }
+      try { !leise && window.SND && SND.play('aufwerten'); window.ui && ui.update && ui.update(); !ohneEv && window.G && G.emit && G.emit('event', { type: 'gebiet', id }); } catch (e) { /* egal */ }   // 28-GEBIET
       return S.ring >= a.ring;
     }
     if (!Array.isArray(S.gebiete)) S.gebiete = [];
     S.gebiete.push(id); rebuild();
     if (SIM.buyLand) SIM.buyLand(a.cost); else S.gold -= a.cost;
     try { window.VIEW && VIEW.lift && VIEW.lift(a); } catch (e) { /* egal */ }
-    try { if (window.SND) { SND.play('aufwerten'); SND.scene && SND.scene('amb_wind', { gain: 0.7 }); setTimeout(() => { try { SND.sceneEnd && SND.sceneEnd(); } catch (e) { /* egal */ } }, 4200); } } catch (e) { /* egal */ }
-    try { window.ui && ui.toast && ui.toast(tx('got', { n: a[L()][0] })); window.ui && ui.update && ui.update(); } catch (e) { /* egal */ }
-    try { window.G && G.emit && G.emit('event', { type: 'gebiet', id }); } catch (e) { /* egal */ }
+    if (!leise) try { if (window.SND) { SND.play('aufwerten'); SND.scene && SND.scene('amb_wind', { gain: 0.7 }); setTimeout(() => { try { SND.sceneEnd && SND.sceneEnd(); } catch (e) { /* egal */ } }, 4200); } } catch (e) { /* egal */ }
+    if (!leise) try { window.ui && ui.toast && ui.toast(tx('got', { n: a[L()][0] })); window.ui && ui.update && ui.update(); } catch (e) { /* egal */ }
+    if (!ohneEv) try { window.G && G.emit && G.emit('event', { type: 'gebiet', id }); } catch (e) { /* egal */ }   // 28-GEBIET
     return true;
   }
   // GEBIET: Kauf-Schild – nur kaufbare Gebiete zeigen; Platz = Mitte der noch freien Fläche (Ringe: Mitte je Randstreifen, nie über dem eigenen Dorf)
@@ -205,7 +256,7 @@
     count: () => owned().length,
     RINGA,
     list: () => RINGA.concat(AREAS).map(a => ({ id: a.id, name: a[L()][0], desc: a[L()][1], cost: a.cost, owned: has(a.id), locked: lockedByChapter(a), box: a.ring ? (R => [R.x, R.y, R.x + R.w - 1, R.y + R.h - 1])(SIM.RINGS[a.ring]) : [a.x0, a.y0, a.x1, a.y1], sign: a.sign, special: !!a.special, ring: a.ring || 0, blocked: nachbarFehlt(a), weg: !!a.weg, buyable: kaufbar(a), spots: spots(a) })),   // WEG   // GEBIET: buyable, spots
-    has, buy, offer, close, areaAt, ter, gen, terAlt, terNeu, EINFAHRT, nachbarFehlt: id => !!BY[id] && nachbarFehlt(BY[id]),   // WEG
+    has, buy: id => buy(id), buyPfad, pfad: id => { const p = pfad(BY[id]); return p && { ids: p.ids.slice(), sum: p.sum }; }, offer, close, areaAt, ter, gen, terAlt, terNeu, EINFAHRT, nachbarFehlt: id => !!BY[id] && nachbarFehlt(BY[id]),   // WEG   // 28-GEBIET: buy/buyPfad/pfad
     kaufbar: id => kaufbar(BY[id]),   // GEBIET
     owned(x, y) { rebuild(); return grid[y * SIM.MW + x] === 1; },
     reset() { grid = null; gridRef = null; gridLen = -1; },

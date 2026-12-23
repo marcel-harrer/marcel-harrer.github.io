@@ -12,7 +12,7 @@ if (!window.PEOPLE || !window.SIM || !window.G) return;
 const PE = window.PEOPLE;
 const W_ = 2, T = 16, ROLL_T = [1, 3, 4, 5];   // TER: GRASS 0, COBBLE 1, WATER 2, DIRT 3, STREET 4, CROSS 5
 const R = Math.random, clamp = (v, a, b) => v < a ? a : v > b ? b : v, pick = a => a[(R() * a.length) | 0];
-const S = () => SIM.S, now = () => S().tick, hour = () => S().time * 24, raining = () => S().rainT > 0;
+const S = () => SIM.S, now = () => S().tick, hour = () => S().time * 24, raining = () => S().rainT > 0, snowLies = () => (S().snow || 0) >= 0.3;   // 28-WINTER
 const inWin = (h, a, b) => a < b ? h >= a && h < b : h >= a || h < b;
 const en = () => window.LANG === 'en';
 const ter = (x, y) => SIM.ter(x, y);
@@ -33,9 +33,9 @@ const AKT = {
   seil: { de: 'springt Seil', en: 'skipping rope', wde: 'Seil springen', wen: 'skip rope', age: [[6, 12, 1.2]], h: [[13, 19]], sea: [0, 1, 2], at: ['heim', 'spiel'], mode: 'stand', prop: 'seil', like: { sport: 1 }, female: 1.3, fun: 4 },
   ball: { de: 'kickt mit dem Ball', en: 'kicking a ball about', wde: 'Ball spielen', wen: 'play ball', age: [[7, 16, 1]], h: [[13, 19.5]], sea: [0, 1, 2], at: ['spiel', 'park'], mode: 'walk', v: 20, near: 2, prop: 'ball', like: { sport: 2.5 }, male: 1.4, fun: 4, contact: 1.5 },
   drachen: { de: 'lässt einen Drachen steigen', en: 'flying a kite', wde: 'Drachen steigen lassen', wen: 'fly a kite', age: [[6, 13, 1.2], [63, 85, 0.35]], h: [[11, 17]], sea: [2, 0], seaW: { 2: 3, 0: 0.5 }, at: ['park', 'see'], mode: 'stand', prop: 'drachen', like: { natur: 1 }, fun: 4, calm: 1 },
-  schneemann: { de: 'baut einen Schneemann', en: 'building a snowman', wde: 'Schneemann bauen', wen: 'build a snowman', age: [[5, 12, 2]], h: [[10, 16]], sea: [3], at: ['heim', 'park'], mode: 'stand', prop: 'schneemann', like: {}, fun: 4, contact: 1 },
-  schlitten: { de: 'fährt Schlitten', en: 'sledging', wde: 'Schlitten fahren', wen: 'sledging', age: [[5, 13, 2]], h: [[10, 17]], sea: [3], at: ['park', 'spiel'], mode: 'roll', v: 15, near: 3, prop: 'schlitten', like: { abenteuerlustig: 1 }, fun: 4 },
-  eislauf: { de: 'läuft Schlittschuh auf dem See', en: 'ice skating on the lake', wde: 'Eislaufen', wen: 'ice skating', age: [[8, 40, 1.4]], h: [[10, 20]], sea: [3], at: ['eis'], mode: 'ice', v: 20, prop: 'eislauf', like: { sport: 1.5, tanz: 1.5 }, fun: 4, contact: 1 },
+  schneemann: { snow: 1 /* 28-WINTER */, de: 'baut einen Schneemann', en: 'building a snowman', wde: 'Schneemann bauen', wen: 'build a snowman', age: [[5, 12, 2]], h: [[10, 16]], sea: [3], at: ['heim', 'park'], mode: 'stand', prop: 'schneemann', like: {}, fun: 4, contact: 1 },
+  schlitten: { snow: 1 /* 28-WINTER */, de: 'fährt Schlitten', en: 'sledging', wde: 'Schlitten fahren', wen: 'sledging', age: [[5, 13, 2]], h: [[10, 17]], sea: [3], at: ['park', 'spiel'], mode: 'roll', v: 15, near: 3, prop: 'schlitten', like: { abenteuerlustig: 1 }, fun: 4 },
+  eislauf: { snow: 1 /* 28-WINTER */, de: 'läuft Schlittschuh auf dem See', en: 'ice skating on the lake', wde: 'Eislaufen', wen: 'ice skating', age: [[8, 40, 1.4]], h: [[10, 20]], sea: [3], at: ['eis'], mode: 'ice', v: 20, prop: 'eislauf', like: { sport: 1.5, tanz: 1.5 }, fun: 4, contact: 1 },
   joggen: { de: 'geht joggen', en: 'out jogging', wde: 'joggen', wen: 'a jog', age: [[18, 62, 1]], h: [[6, 9.5], [17, 20]], sea: [0, 1, 2, 3], at: ['park', 'see', 'strasse'], mode: 'walk', v: 27, anim: 1.5, look: { head: 'stirnband' }, rain: 'ok', like: { sport: 3 }, arch: { sportler: 3 }, fun: 2, calm: 4 },
   angeln: { de: 'angelt am See', en: 'fishing at the lake', wde: 'angeln', wen: 'fishing', age: [[14, 82, 1]], h: [[5, 9.5], [15, 21]], sea: [0, 1, 2], at: ['see'], mode: 'stand', face: 1, prop: 'angeln', like: { angeln: 4, natur: 1, gelassen: 1, eigenbroetler: 1 }, arch: { landwirt: 1.5, arbeiter: 1.2 }, male: 1.3, fun: 1.5, calm: 4 },
   ruder: { de: 'rudert über den See', en: 'rowing on the lake', wde: 'Ruderboot fahren', wen: 'rowing', age: [[16, 70, 1]], h: [[10, 19]], sea: [1, 0], seaW: { 1: 1, 0: 0.4 }, at: ['wasser'], mode: 'boat', v: 8, prop: 'ruder', like: { natur: 1.2, sport: 1, romantisch: 1.5, abenteuerlustig: 1 }, fun: 3, calm: 3 },
@@ -107,6 +107,7 @@ function weight(p, id, kinds) {
   const a = AKT[id]; if (!a) return 0; let w = ageW(a, p.age); if (!w) return 0;
   const h = hour(), sea = SIM.season(), rn = raining();
   if (!hourOk(a, h) || !a.sea.includes(sea)) return 0;
+  if (a.snow && !snowLies()) return 0;   // 28-WINTER: Schneemann, Schlitten, Eislaufen nur bei liegendem Schnee
   if (rn ? !(a.rain === 'ok' || a.rain === 'only') : a.rain === 'only') return 0;
   if (p.age < 13 && (h >= 20 || h < 7)) return 0;
   if (kinds && !a.at.some(k => kinds.includes(k))) return 0;
@@ -252,7 +253,7 @@ function post() {
     const a = AKT[k.id], n = p.needs;
     n.spass = clamp(n.spass - (a.fun || 2), 0, 100); if (a.contact) n.kontakt = clamp(n.kontakt - a.contact, 0, 100);
     PE.relief(p, (a.calm || 1) * 0.35); p.mood = clamp(p.mood + 0.012 * (a.fun || 2), -10, 10);
-    if (rn ? !(a.rain === 'ok' || a.rain === 'only') : a.rain === 'only') { if (k.act.until > t + 1) k.act.until = t + 1; }
+    if ((rn ? !(a.rain === 'ok' || a.rain === 'only') : a.rain === 'only') || (a.snow && (S().snow || 0) < 0.15)) { if (k.act.until > t + 1) k.act.until = t + 1; }   // 28-WINTER: Schnee weg → aufhören
     if (p.age < 13 && (hour() >= 20.5 || hour() < 7) && k.act.until > t) k.act.until = t;
   }
 }

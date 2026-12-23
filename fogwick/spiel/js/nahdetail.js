@@ -203,6 +203,7 @@ function compose(real) {
   const fR = P.fR, fG = P.fG, fB = P.fB, NOF = P.NOF, KIND = P.KIND, DEP = P.DEP, ALB = P.ALB, EMI = P.EMI, SKY = P.SKY, SUNB = P.SUNB, LD = P.LD, ALIN = P.ALIN, TM = P.TM, BAY = P.BAY, WR = WS.r, WG = WS.g, WB = WS.b, WV = WS.v, ver = WS.ver, NRM = P.NRM, S0 = SUN[0] / 127, S1 = SUN[1] / 127, S2 = SUN[2] / 127;
   const amb = F.amb, sun = F.sun, ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = F.lamp / P.LSC, ie = F.emiK / P.ESC, su0 = sun[0], su1 = sun[1], su2 = sun[2];
   const ex = F.exp, night = F.dark, offx = cx & 3, offy = cy & 3, vk = 0.5 + night * 0.5, bnight = 1 + night * 0.05, t = performance.now();
+  const SNW = P.SNW, SNA = P.SNA, sl = SNW && SNA ? Math.round((F.snowL || 0) * 21.25) : 0;   // 28-WINTER: Schneedecke wie im normalen Bild (render.js worldPass)
   out.fill(0); MASK.fill(0, 0, VW * VH);
   // 1) welche Figuren/Autos gibt es fein? Deren Umriss im normalen Bild merken (dort zeigt die Ebene die Welt ohne die grobe Figur)
   DRAW.length = 0; let nP = 0;
@@ -238,7 +239,9 @@ function compose(real) {
       const wx = x + cx, c = VT[crow + (wx >> 6)]; if (!c || !c.t0) continue;
       const i = wrow + x; if (!KIND[i]) continue;
       const j = i * 3, sky = SKY[i] * (1 / 255), sd = SUNB[i], lr = ar * sky + sr * sd + LD[j] * il, lg = ag * sky + sg * sd + LD[j + 1] * il, lb = ab * sky + sb * sd + LD[j + 2] * il;
-      const b0r = ALIN[ALB[j]] * lr + EMI[j] * ie, b0g = ALIN[ALB[j + 1]] * lg + EMI[j + 1] * ie, b0b = ALIN[ALB[j + 2]] * lb + EMI[j + 2] * ie;
+      let sq = 0, s0 = 0, s1 = 0, s2 = 0, c0 = ALIN[ALB[j]], c1 = ALIN[ALB[j + 1]], c2 = ALIN[ALB[j + 2]];
+      if (sl) { const th = SNW[i]; if (th && th < sl) { sq = (sl - th) * 0.035; if (sq > 1) sq = 1; const v = th > 211 ? 0.42 : 0.93 + (th & 7) * 0.011; if (th > 211) sq *= 0.5; s0 = SNA[0] * v; s1 = SNA[1] * v; s2 = SNA[2] * v * 1.03; c0 += (s0 - c0) * sq; c1 += (s1 - c1) * sq; c2 += (s2 - c2) * sq; } }   // 28-WINTER
+      const b0r = c0 * lr + EMI[j] * ie, b0g = c1 * lg + EMI[j + 1] * ie, b0b = c2 * lb + EMI[j + 2] * ie;
       let Sr = b0r, Sg = b0g, Sb = b0b; if (WV[i] === ver) { Sr = WR[i]; Sg = WG[i]; Sb = WB[i]; }
       const adr = Sr - b0r, adg = Sg - b0g, adb = Sb - b0b;
       let mr = 1, mg = 1, mb = 1, dr = 0, dg = 0, db = 0;
@@ -250,8 +253,9 @@ function compose(real) {
       for (let s = 0; s < 4; s++) {
         const sx2 = s & 1, sy2 = s >> 1, ci = (ly + sy2) * CD + lx + sx2, pv = cr[ci]; if (pv < 0x1000000) continue;
         let r, gg, b;
-        if (pv < 0xff000000) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * shv, sk = (sv >> 8) * (1 / 255) * A0; r = ALIN[pv & 255] * (ar * sk + su0 * sn + Lr) + adr; gg = ALIN[(pv >> 8) & 255] * (ag * sk + su1 * sn + Lg) + adg; b = ALIN[(pv >> 16) & 255] * (ab * sk + su2 * sn + Lb) + adb; }
-        else { r = ALIN[pv & 255] * lr + adr; gg = ALIN[(pv >> 8) & 255] * lg + adg; b = ALIN[(pv >> 16) & 255] * lb + adb; }
+        let f0 = ALIN[pv & 255], f1 = ALIN[(pv >> 8) & 255], f2 = ALIN[(pv >> 16) & 255]; if (sq) { f0 += (s0 - f0) * sq; f1 += (s1 - f1) * sq; f2 += (s2 - f2) * sq; }   // 28-WINTER
+        if (pv < 0xff000000) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * shv, sk = (sv >> 8) * (1 / 255) * A0; r = f0 * (ar * sk + su0 * sn + Lr) + adr; gg = f1 * (ag * sk + su1 * sn + Lg) + adg; b = f2 * (ab * sk + su2 * sn + Lb) + adb; }
+        else { r = f0 * lr + adr; gg = f1 * lg + adg; b = f2 * lb + adb; }
         if (ce) { const ev = ce[ci]; if (ev) { r += (ev & 255) * ie; gg += ((ev >> 8) & 255) * ie; b += ((ev >> 16) & 255) * ie; } }
         r = r * mr + dr; gg = gg * mg + dg; b = b * mb + db;
         if (fd) { r += (fcr - r) * fd; gg += (fcg - gg) * fd; b += (fcb - b) * fd; }
@@ -407,9 +411,9 @@ const ART = {
   beet: s => gs('be' + s, () => SP(27, 15, 13, 8, (R, P, L, E, S) => { const soil = s === 3 ? '#dfe6ea' : '#6a4a30', so2 = s === 3 ? '#c8d2d8' : '#553a24';
     for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) { const x = 9 + i * 2 - j * 2, y = 1 + i + j; R(x, y, 4, 2, (i + j) & 1 ? soil : so2); }
     L(8, 1, 0, 5, WOOD); L(0, 6, 16, 14, WOODD); L(26, 9, 17, 14, WOODD); L(9, 0, 26, 8, WOOD);
-    if (s !== 3) for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i++) { const x = 9 + i * 2 - j * 2.4, y = 2 + i + j * 1.2, k = (i + j * 3) % 4, gcol = k === 0 ? '#4e9a48' : k === 1 ? '#7ac060' : k === 2 ? '#3e7a3a' : '#5aa850'; R(x, y - 1, 2, 2, gcol); P(x, y - 2, tone(gcol, 0.2)); if (k === 1 && s > 0) P(x + 1, y - 1, j === 1 ? '#c8302c' : '#e07a2c'); if (k === 3 && s === 2) P(x, y - 1, '#e0a030'); }
+    if (s !== 3 && s !== 4) for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i++) { const x = 9 + i * 2 - j * 2.4, y = 2 + i + j * 1.2, k = (i + j * 3) % 4, gcol = k === 0 ? '#4e9a48' : k === 1 ? '#7ac060' : k === 2 ? '#3e7a3a' : '#5aa850'; R(x, y - 1, 2, 2, gcol); P(x, y - 2, tone(gcol, 0.2)); if (k === 1 && s > 0) P(x + 1, y - 1, j === 1 ? '#c8302c' : '#e07a2c'); if (k === 3 && s === 2) P(x, y - 1, '#e0a030'); }
     R(24, 2, 1, 8, WOODD); R(23, 2, 3, 1, WOOD); })),
-  kuebel: (k, s) => gs('ku' + k + s, () => SP(7, 9, 3, 7, (R, P, L, E, S) => { S(3, 7.4, 3, 1.2); R(1, 4, 5, 4, '#b5623c'); R(1, 4, 5, 1, '#d07a4c'); R(5, 5, 1, 3, '#8a4628'); if (s === 3) { R(1, 3, 5, 1, SNOW); return; } R(1, 2, 5, 2, '#3e7a3a'); P(3, 1, '#4e9a48'); P(0, 3, '#4e9a48'); P(6, 3, '#3e7a3a'); if (s < 2) { const f = ['#e0509a', '#f0c82c', '#c8302c', '#f2efe6', '#7a4ab0'][k % 5]; P(1, 1, f); P(3, 0, f); P(5, 2, f); P(2, 3, tone(f, 0.3)); P(4, 1, f); } })),
+  kuebel: (k, s) => gs('ku' + k + s, () => SP(7, 9, 3, 7, (R, P, L, E, S) => { S(3, 7.4, 3, 1.2); R(1, 4, 5, 4, '#b5623c'); R(1, 4, 5, 1, '#d07a4c'); R(5, 5, 1, 3, '#8a4628'); if (s === 3) { R(1, 3, 5, 1, SNOW); return; } if (s === 4) { R(1, 3, 5, 1, '#5a3e2a'); P(2, 2, '#3e6a3a'); P(3, 1, '#2e5a34'); P(4, 2, '#3e6a3a'); P(3, 2, '#4a7a44'); return; }   /* 28-WINTER: Winter ohne Schnee */ R(1, 2, 5, 2, '#3e7a3a'); P(3, 1, '#4e9a48'); P(0, 3, '#4e9a48'); P(6, 3, '#3e7a3a'); if (s < 2) { const f = ['#e0509a', '#f0c82c', '#c8302c', '#f2efe6', '#7a4ab0'][k % 5]; P(1, 1, f); P(3, 0, f); P(5, 2, f); P(2, 3, tone(f, 0.3)); P(4, 1, f); } })),
   huhn: (k, f) => gs('hn' + k + f, () => SP(7, 7, 3, 6, (R, P, L, E, S) => { const c = ['#f2efe6', '#b8703c', '#3a2a20'][k % 3]; S(3, 6.2, 2.6, 1); R(1, 2, 4, 3, c); R(1, 4, 4, 1, tone(c, -0.25)); R(4, 0 + f, 2, 3, c); P(6, 1 + f, '#e0a030'); P(4, 0 + f - 0, '#c8302c'); P(5, 0 + f, '#1e1c22'); P(0, 1, c); P(2, 5, '#e0a030'); P(4, 5, '#e0a030'); })),
   flamingo: () => gs('fl', () => SP(7, 13, 3, 12, (R, P, L, E, S) => { S(3, 12.2, 2.4, 1); R(3, 7, 1, 5, '#e0509a'); E(3, 5.4, 2.6, 1.8, '#ff7ab0'); R(1, 6, 4, 1, '#e0509a'); R(5, 1, 1, 4, '#ff7ab0'); R(5, 0, 2, 1, '#ff7ab0'); P(6, 1, '#1e1c22'); P(5, 0, '#ffb0d0'); })),
   ball: k => gs('ba' + k, () => SP(5, 5, 2, 4, (R, P, L, E, S) => { S(2, 4.2, 2.2, 0.9); const c = ['#c8302c', '#2c58b0', '#f0c82c'][k % 3]; R(1, 0, 3, 4, c); R(0, 1, 5, 2, c); P(1, 1, WHT); P(2, 0, WHT); P(3, 3, tone(c, -0.3)); P(4, 2, tone(c, -0.3)); })),
@@ -431,7 +435,7 @@ function layout(b, s, info) {
     if (!cand.length) return null; cand.sort((p, q) => p[0] - q[0]); const [, i, j, t, a, c] = cand[0]; for (let y = -1; y <= c; y++) for (let x = -1; x <= a; x++) { const xx = i + x, yy = j + y; if (xx >= 0 && yy >= 0 && xx < cw && yy < ch && occ[yy * cw + xx] !== 1) occ[yy * cw + xx] = 4; }
     const it = Object.assign({ id, X: s.tx * 16 + (i + a / 2) * 2, Y: s.ty * 16 + (j + c / 2) * 2, t }, o || {}); items.push(it); return it; };
   const G0 = b.garden || [], has = c => G0.includes(c), win = info.season === 3, sd = seed >>> 3;
-  if (info.kids > 0) { if (win) place('schneemann', 2, 2, false, false); else if (!has(9) && place('schaukel', 6, 3, false, true)) { /* steht */ } else place('sand', 4, 4, false, false); if (!win) place('ball', 1, 1, true, false, { k: sd }); }
+  if (info.kids > 0) { if (win && info.snow) place('schneemann', 2, 2, false, false); else if (!has(9) && place('schaukel', 6, 3, false, true)) { /* steht */ } else place('sand', 4, 4, false, false); if (!win) place('ball', 1, 1, true, false, { k: sd }); }
   if (info.pet === 1 && !info.block) { place('huette', 4, 4, false, false); place('hund', 3, 2, true, false, { k: info.petSeed, m: sd & 1 }); } else if (info.pet === 2) place('katze', 2, 1, true, false, { k: info.petSeed, m: (sd >> 1) & 1 });
   if (info.n > 0 && !has(1)) place('leine', 7, 2, false, true);
   if (info.n > 0) { if (info.block) place('bank', 5, 2, true, true); else if (info.tier === 0 || info.trailer) place('klapp', 4, 2, true, false, { m: sd & 1 }); else if (info.tier === 1) place('sitz', 6, 5, true, false, { k: sd }) || place('klapp', 4, 2, true, false, { m: sd & 1 }); else { place('holly', 6, 4, true, false, { k: sd }) || place('sitz', 6, 5, true, false, { k: sd }); if (!has(5)) place('pool', 8, 7, false, false); } }
@@ -452,20 +456,20 @@ function gardens(cx, cy, list) {
   if (vis.length > MAXG) { vis.sort((p, q) => p[0] - q[0]); vis.length = MAXG; }
   let fresh = 0; layTick++;
   for (const [, s] of vis) { const b = s.ref; let L = LAY.get(b.id);
-    if (!L || L.spr !== s.spr || (layTick - L.tick > 150 && fresh < 3)) { let info = null; try { info = H.gartenInfo(b); } catch (er) { info = null; } if (!info) continue; fresh++;
-      const sig = [info.tier, info.kids, info.n, info.season, info.pet, (b.garden || []).join(''), info.tops.map(t => t[0] + t[1]).join('')].join('|');
+    if (!L || L.spr !== s.spr || (layTick - L.tick > 150 && fresh < 3)) { let info = null; try { info = H.gartenInfo(b); } catch (er) { info = null; } if (!info) continue; fresh++; info.snow = (S.snow || 0) >= 0.3 ? 1 : 0;   // 28-WINTER: Garten-Schneemann nur bei liegendem Schnee
+      const sig = [info.tier, info.kids, info.n, info.season, info.snow, info.pet, (b.garden || []).join(''), info.tops.map(t => t[0] + t[1]).join('')].join('|');
       if (!L || L.spr !== s.spr || L.sig !== sig) { let items = []; try { items = layout(b, s, info); } catch (er) { items = []; } L = { spr: s.spr, sig, items, info, tick: layTick }; LAY.set(b.id, L); } else { L.info = info; L.tick = layTick; } }
-    const info = L.info, win = info.season === 3 ? 1 : 0, day = hour >= 7.5 && hour < 20.5 && dark < 0.5, out = day && !info.rain; n++;
+    const info = L.info, winS = info.season === 3 ? 1 : 0, win = winS && (S.snow || 0) >= 0.25 ? 1 : 0, sea = win ? 3 : winS ? 4 : info.season, day = hour >= 7.5 && hour < 20.5 && dark < 0.5, out = day && !info.rain; n++;
     for (const it of L.items) { let sp = null, id = it.id;
-      if (id === 'zwerg') sp = ART.zwerg(it.k, win); else if (id === 'kuebel') sp = ART.kuebel(it.k, info.season);
-      else if (id === 'grill') { const on = !win && !info.rain && hour >= 17 && hour < 20.5 && info.home > 0 && ((info.seed >> 9) + (S.day | 0)) % 3 !== 0 ? 1 : 0; sp = ART.grill(info.tier > 0 ? 1 : 0, on, win); if (on) for (let q = 0; q < 3; q++) { const f = (tk * 1.6 + q * 0.37) % 1; list.push({ t: 2, h: ART.rauch(q & 1), X: it.X, Y: it.Y, z: it.X + it.Y + 0.5, zo: (info.tier > 0 ? 9 : 4) + f * 9, xo: Math.sin(f * 5 + q * 2) * 2 + f * 2, a: 1 - f, nosh: 1 }); } }
-      else if (id === 'leine') { const full = out && !win && info.tops.length ? info.tops : []; sp = ART.leine(full, full.length ? Math.floor(tk * 1.3 + info.seed) & 1 : 0, win); }
-      else if (id === 'schaukel') sp = ART.schaukel(out && !win && info.kidsHome > 0 ? Math.round(Math.sin(tk * 3)) : 0, win);
-      else if (id === 'sand') sp = ART.sand(); else if (id === 'schneemann') sp = ART.schneemann(); else if (id === 'ball') sp = ART.ball(it.k);
+      if (id === 'zwerg') sp = ART.zwerg(it.k, win); else if (id === 'kuebel') sp = ART.kuebel(it.k, sea);
+      else if (id === 'grill') { const on = !winS && !info.rain && hour >= 17 && hour < 20.5 && info.home > 0 && ((info.seed >> 9) + (S.day | 0)) % 3 !== 0 ? 1 : 0; sp = ART.grill(info.tier > 0 ? 1 : 0, on, win); if (on) for (let q = 0; q < 3; q++) { const f = (tk * 1.6 + q * 0.37) % 1; list.push({ t: 2, h: ART.rauch(q & 1), X: it.X, Y: it.Y, z: it.X + it.Y + 0.5, zo: (info.tier > 0 ? 9 : 4) + f * 9, xo: Math.sin(f * 5 + q * 2) * 2 + f * 2, a: 1 - f, nosh: 1 }); } }
+      else if (id === 'leine') { const full = out && !winS && info.tops.length ? info.tops : []; sp = ART.leine(full, full.length ? Math.floor(tk * 1.3 + info.seed) & 1 : 0, win); }
+      else if (id === 'schaukel') sp = ART.schaukel(out && !winS && info.kidsHome > 0 ? Math.round(Math.sin(tk * 3)) : 0, win);
+      else if (id === 'sand') sp = ART.sand(); else if (id === 'schneemann') { if (!win) continue; sp = ART.schneemann(); } else if (id === 'ball') sp = ART.ball(it.k);
       else if (id === 'huette') sp = ART.huette(win); else if (id === 'hund') { if (dark > 0.7 || info.rain) continue; sp = ART.hund(it.k, Math.floor(tk * 4 + info.seed) & 1); }
       else if (id === 'katze') { if (info.rain || (Math.floor(hour / 3) + info.seed) % 3 === 0) continue; sp = ART.katze(it.k, Math.floor(tk * 0.8 + info.seed) & 1); }
       else if (id === 'klapp') sp = ART.klapp(win); else if (id === 'sitz') sp = ART.sitz(win, it.k); else if (id === 'holly') sp = ART.holly(win, it.k); else if (id === 'pool') sp = ART.pool(Math.floor(tk * 1.5) & 1, win);
-      else if (id === 'beet') sp = ART.beet(info.season); else if (id === 'rad') { if (win && (it.k & 1)) continue; sp = ART.rad(it.k); } else if (id === 'huhn') { if (dark > 0.6) continue; sp = ART.huhn(it.k, Math.floor(tk * 2 + it.k * 1.7) % 4 === 0 ? 1 : 0); }
+      else if (id === 'beet') sp = ART.beet(sea); else if (id === 'rad') { if (winS && (it.k & 1)) continue; sp = ART.rad(it.k); } else if (id === 'huhn') { if (dark > 0.6) continue; sp = ART.huhn(it.k, Math.floor(tk * 2 + it.k * 1.7) % 4 === 0 ? 1 : 0); }
       else if (id === 'flamingo') sp = ART.flamingo(); else if (id === 'bank') sp = ART.bank(win);
       if (!sp) continue; if (it.t || it.m) sp = sp.f || (sp.f = flip(sp));
       list.push({ t: 2, h: sp, X: it.X, Y: it.Y, z: it.X + it.Y, zo: 0, xo: 0, a: 1 }); } }

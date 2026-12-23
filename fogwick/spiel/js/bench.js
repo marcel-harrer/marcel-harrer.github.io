@@ -147,7 +147,7 @@
     if (C.day0 != null && S() && S().day !== C.day0) { S().day = C.day0; }
     if (window.FLART) FLART.markt = null;
   }
-  function toWinter(C) { const s = S(); if (!s || !SIM.season) return; let g = 0; while (SIM.season() !== 3 && g++ < 400) s.day++; }
+  function toWinter(C) { const s = S(); if (!s || !SIM.season) return; let g = 0; while (SIM.season() !== 3 && g++ < 400) s.day++; s.snow = Math.max(s.snow || 0, 0.85); s.snowT = Math.max(s.snowT || 0, 120); s.thaw = 0; s.thawD = s.day; s.winA = 1; }   // 28-WINTER: Schneedecke + Schneefall für die Messung
   function spotsFor(C, n) {   // Bauplätze vorab suchen (nicht in der Messung): verschiedene Gebäude, nah an der Mitte, nicht überlappend
     const B = G.BDEF, tps = Object.keys(B).filter(k => { const d = B[k]; return !d.paint && !d.paintObj && !d.decor && (d.tier || 0) <= 1 && k !== 'rathaus' && k !== 'bushalt' && !(SIM.reqLock && SIM.reqLock(k)); });
     const out = [], used = [], cx = Math.round(C.T.x / 16), cy = Math.round(C.T.y / 16), MW = SIM.MW, MH = SIM.MH, r0 = SIM.rot;

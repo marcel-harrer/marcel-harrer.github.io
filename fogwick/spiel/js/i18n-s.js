@@ -3,7 +3,7 @@
 const DE = {
   title: "Fogwick", notEnough: 'Zu wenig Geld!', built: '{b} gebaut!', cantPlace: 'Hier geht das nicht.', day: 'Tag', fame: 'Ansehen', gold: 'Geld',
   expand: 'Land im Nebel kaufen', expandCost: 'Neues Land erschließen: {g}\u00a0G', expanded: 'Der Nebel gibt neues Land frei …', locked: 'ab Stufe Markt',
-  s_rain: 'Es fängt an zu regnen …', s_later: 'Ausbauen kommt in einer späteren Etappe.',
+  s_rain: 'Es fängt an zu regnen …', s_snow1: 'Der erste Schnee fällt über Fogwick.', /* 28-WINTER */ s_later: 'Ausbauen kommt in einer späteren Etappe.',
   // Gebäude
   s_b_wohnwagen: 'Wohnwagen', s_b_huette: 'Holzhütte', s_b_bungalow: 'Bungalow', s_b_reihenhaus: 'Reihenhaus', s_b_hof: 'Kleiner Hof', s_b_feld: 'Feld', s_b_huehner: 'Hühnerhof', s_b_landmaschinen: 'Landmaschinen-Händler',
   s_b_kiosk: 'Kiosk', s_b_gemischt: 'Gemischtwaren', s_b_baeckerei: 'Bäckerei', s_b_videothek: 'Videothek', s_b_grossmarkt: 'Großmarkt', s_b_imbiss: 'Imbissbude', s_b_cafe: 'Café', s_b_wirtshaus: 'Wirtshaus',
@@ -102,7 +102,7 @@ const DE = {
 const EN = {
   title: "Fogwick", notEnough: 'Not enough money!', built: '{b} built!', cantPlace: 'Can\u2019t build here.', day: 'Day', fame: 'Renown', gold: 'Money',
   expand: 'Buy land in the fog', expandCost: 'Claim new land: {g}\u00a0G', expanded: 'The fog gives up new land …', locked: 'needs Market rank',
-  s_rain: 'It starts to rain …', s_later: 'Upgrades arrive in a later stage.',
+  s_rain: 'It starts to rain …', s_snow1: 'The first snow is falling on Fogwick.', /* 28-WINTER */ s_later: 'Upgrades arrive in a later stage.',
   s_b_wohnwagen: 'Trailer', s_b_huette: 'Wooden cabin', s_b_bungalow: 'Bungalow', s_b_reihenhaus: 'Row house', s_b_hof: 'Small farm', s_b_feld: 'Field', s_b_huehner: 'Chicken coop', s_b_landmaschinen: 'Tractor dealer',
   s_b_kiosk: 'Newsstand', s_b_gemischt: 'General store', s_b_baeckerei: 'Bakery', s_b_videothek: 'Video store', s_b_grossmarkt: 'Wholesaler', s_b_imbiss: 'Snack stand', s_b_cafe: 'Café', s_b_wirtshaus: 'Tavern',
   s_b_spielhalle: 'Arcade', s_b_minigolf: 'Mini golf', s_b_tankstelle: 'Gas station', s_b_waschsalon: 'Laundromat', s_b_rathaus: 'Town hall', s_b_park: 'Park', s_b_friedhof: 'Graveyard', s_b_polizei: 'Police post', s_b_bushalt: 'Bus stop',

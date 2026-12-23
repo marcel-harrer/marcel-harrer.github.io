@@ -136,7 +136,7 @@ function gBeet(X, Y, u, v, z, d) { if (d < 0.3) return null; const n = hash(Math
 function gAcker(X, Y, u, v, z, d) { if (d < 0.3 + fbm(X * 0.5, Y * 0.5, 3171, 2) * 1.1) return null;
   const a = z.dir & 1 ? X : Y, k = ((a % 4) + 4) % 4 / 4, ridge = Math.sin(k * Math.PI), n = hash(Math.floor(X * 4), Math.floor(Y * 4), 3172), jz = z.jz == null ? API.jz : z.jz;
   let c = mulc(mixc(SOIL, SOIL2, ridge), 0.84 + n * 0.28); G.h = 0.2 + ridge * 1.1;
-  if (jz === 3) { if ((1 - ridge) * 0.8 + fbm(X * 0.22, Y * 0.22, 3173, 3) * 0.75 > 0.5) { c = mulc(SNOW, 0.88 + n * 0.1 + ridge * 0.04); G.sp = 0.3; } } else if (jz === 2 && n > 0.9) c = mulc(P.stroh, 0.85);
+  if (jz === 3 && API.sn !== 0) { if ((1 - ridge) * 0.8 + fbm(X * 0.22, Y * 0.22, 3173, 3) * 0.75 > 0.5) { c = mulc(SNOW, 0.88 + n * 0.1 + ridge * 0.04); G.sp = 0.3; } } else if (jz === 2 && n > 0.9) c = mulc(P.stroh, 0.85);
   if (d < 2) c = mixc(c, C.g2, 0.35 * (1 - d / 2)); G.c = c; return G; }
 const BOD = { rasen: gRasen, weg: gWeg, waldboden: gWaldboden, waldweg: gWaldweg, weide: gWeide, pflaster: gPflaster, beet: gBeet, acker: gAcker };
 function boden(X, Y, sx, sy, z) { const f = BOD[z.k]; if (!f) return null; const u = X - z.x * 16, v = Y - z.y * 16; G.h = 0; G.sp = 0.05; G.sh = 8; G.wet = 0; G.kind = 1; return f(X, Y, u, v, z, randD(z, u, v)); }
@@ -176,12 +176,12 @@ const LAUBJ = { linde: [[P.laub2, P.laubH, lin('#a4d060')], [P.laub, P.laub2, P.
   kirsche: [[P.rosaD, P.rosa, lin('#fbe6ea')], [P.hecke2, P.laub, P.laub2], [lin('#b8482a'), lin('#d86a30'), P.senf]],
   ahorn: [[lin('#8a3a34'), lin('#a85040'), lin('#c8724a')], [lin('#7a2a30'), lin('#9a3a38'), lin('#b85040')], [lin('#c8622a'), P.senf, lin('#e89a3c')]],
   birke: [[lin('#7ab048'), lin('#9cd05c'), lin('#c0e074')], [lin('#6aa040'), lin('#8cc054'), lin('#b4d86a')], [lin('#c8a830'), lin('#e0c040'), lin('#f0d860')]] };
-const kahlM = s => (o, t, p, X, Y, Z) => { const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), s); if (n < 0.5) { o.skip = true; return; } o.c = p < 0.95 && n > 0.62 ? mulc(SNOW, 0.94) : mulc(lin('#6a5848'), 0.8 + n * 0.3); o.dn = [(n - 0.5) * 0.9, 0, 0]; };
-const laubJ = (T, jz, seed, c) => jz === 3 ? kahlM(seed) : (c = (jz === 1 && T.c2) || LAUBJ[T.n][jz], laubM(c[0], c[1], c[2], seed));
-function baum(m, x, y, T, s, seed, jz) { jz = jz == null ? 1 : jz; stamm(m, x, y, T.h * s, (T.birke ? 0.7 : 0.92) * s * T.s, T.birke); if (!T.birke) { m.rod([x, y, T.h * s * 0.7], [x - 2.6 * s, y + 1.2 * s, T.h * s + 3 * s], 0.5 * s, o => { o.c = C.bark; }); m.rod([x, y, T.h * s * 0.75], [x + 2.4 * s, y - 0.6 * s, T.h * s + 3.4 * s], 0.5 * s, o => { o.c = C.bark; }); }
-  krone(m, x, y, T.h * s, s * T.s, T.bl, laubJ(T, jz, seed));
+const kahlM = (s, ns) => (o, t, p, X, Y, Z) => { const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), s); if (n < 0.5) { o.skip = true; return; } o.c = !ns && p < 0.95 && n > 0.62 ? mulc(SNOW, 0.94) : mulc(lin('#6a5848'), 0.8 + n * 0.3); o.dn = [(n - 0.5) * 0.9, 0, 0]; };
+const laubJ = (T, jz, seed, c, ns) => jz === 3 ? kahlM(seed, ns) :   /* 28-WINTER: ns = kahl ohne Schnee */ (c = (jz === 1 && T.c2) || LAUBJ[T.n][jz], laubM(c[0], c[1], c[2], seed));
+function baum(m, x, y, T, s, seed, jz, ns) { jz = jz == null ? 1 : jz; stamm(m, x, y, T.h * s, (T.birke ? 0.7 : 0.92) * s * T.s, T.birke); if (!T.birke) { m.rod([x, y, T.h * s * 0.7], [x - 2.6 * s, y + 1.2 * s, T.h * s + 3 * s], 0.5 * s, o => { o.c = C.bark; }); m.rod([x, y, T.h * s * 0.75], [x + 2.4 * s, y - 0.6 * s, T.h * s + 3.4 * s], 0.5 * s, o => { o.c = C.bark; }); }
+  krone(m, x, y, T.h * s, s * T.s, T.bl, laubJ(T, jz, seed, undefined, ns));
   if (jz === 1 && T.n === 'kirsche' && !T.c2) for (let k = 0; k < 16; k++) { const b = T.bl[k % T.bl.length], a = k * 2.4, r = b[3] * s * T.s; m.ell(x + b[0] * s * T.s + Math.cos(a) * r * 0.8, y + b[1] * s * T.s + Math.sin(a) * r * 0.8, T.h * s + b[2] * s * T.s + r * 0.45, 0.42, 0.42, 0.42, o => { o.c = P.rot; o.sp = 0.5; o.bias = 0.3; }); } }
-def('fl_baum', 1, 1, 64, (m, v) => { const T = BAUM[v & 3], [ox, oy] = VERS[(v >> 2) & 3], x = 8 + ox, y = 8 + oy, jz = (v >> 4) & 3, kl = (v >> 6) & 1; baum(m, x, y, T, kl ? 0.7 : 1.1, 3200 + (v & 15), jz);
+def('fl_baum', 1, 1, 64, (m, v) => { const T = BAUM[v & 3], [ox, oy] = VERS[(v >> 2) & 3], x = 8 + ox, y = 8 + oy, jz = (v >> 4) & 3, kl = (v >> 6) & 1; baum(m, x, y, T, kl ? 0.7 : 1.1, 3200 + (v & 15), jz, (v >> 12) & 1);   /* 28-WINTER */
   if ((T.n === 'kirsche' && jz === 0) || jz === 2) { const c = LAUBJ[T.n][jz]; gnd(m, x - 7, y - 7, x + 7, y + 7, (o, u, vv, X, Y) => { const h = hash(Math.floor(X * 2), Math.floor(Y * 2), 3210); if (h > 0.04 || Math.hypot(X - x, Y - y) > (kl ? 4.5 : 7)) { o.skip = true; return; } o.c = c[h > 0.02 ? 1 : 2]; }); }
   if (T.n === 'linde' && jz < 2 && !kl) { tuff(m, x + 2.4, y + 2.2, 5 + (v & 15), 3); } });
 def('fl_busch', 1, 1, 36, (m, v) => { const [ox, oy] = VERS[v & 3], x = 8 + ox, y = 8 + oy, vv = v & 3;
@@ -416,7 +416,7 @@ function schubkarre(m, x, y, c) { const w = holz(HOLZ, 3415, true);
 def('fl_heuballen', 1, 1, 30, (m, v) => { const jz = (v >> 2) & 3, vv = v & 3, end = (o, d, an) => { const sp = (d * 2.2 + an / TAU * 1) % 1; o.c = mulc(sp < 0.3 ? lin('#b8963c') : P.stroh, 0.9 + hash(Math.floor(d * 3), Math.floor(an * 3), 3411) * 0.14); };
   if (jz === 0) { schubkarre(m, 6, 8.6, lin('#3e8a5a')); sack(m, 11.4, 6.4, lin('#d8c8a0'), 1); sack(m, 12.6, 9, lin('#c8b488'), 0.85); if (vv & 1) sack(m, 10.2, 10.6, lin('#d8c8a0'), 0.7); }
   else if (jz === 1) { kiste(m, 3.4, 5.2, 0, 4, 3.2, 1.7, [P.rot, lin('#d8402c'), P.orange], 3417); kiste(m, 8, 6, 0, 4, 3.2, 1.7, [lin('#6aa83a'), lin('#8ab850')], 3418); if (vv & 1) kiste(m, 5.4, 5.6, 1.7, 4, 3, 1.5, [P.gelb, P.orange], 3419); giesskanne(m, 11, 11.6, lin('#4a8a6a')); eimer(m, 4.6, 11.4, P.blech); }
-  else { const sn = jz === 3, sm = s => (o, a, k) => { strohM(s)(o, a, k); if (sn && Math.sin(a) > 0.55) { o.c = mulc(SNOW, 0.94); o.dn = null; } };
+  else { const sn = jz === 3 && !(v & 4096), sm = s => (o, a, k) => { strohM(s)(o, a, k);   /* 28-WINTER */ if (sn && Math.sin(a) > 0.55) { o.c = mulc(SNOW, 0.94); o.dn = null; } };
     walze(m, 5.6, 10.4, 8, 3, 3, sm(3412), end); if (vv & 2) walze(m, 6, 10.8, 13, 1.9, 1.9, sm(3413), end); if (vv & 1 && !sn) { m.tube([12.6, 5, 0], [12.2, 6.6, 7.4], 0.2, o => { o.c = HOLZ; }); for (let k = -1; k <= 1; k++) m.rod([12.2, 6.6, 7.4], [12.2 + k * 0.5, 7.4, 6.4], 0.12, lack(IRON2, 0.5)); } } });
 // Leiterwagen (Stufe 4): Heuwagen mit Leitern, hohen Rädern und Deichsel
 def('fl_leiterwagen', 1, 1, 40, (m, v) => { const w = holz(lin('#8a6a48'), 3421, true), x0 = 3, x1 = 13, y0 = 5.6, y1 = 10.4, zb = 3;
@@ -491,12 +491,12 @@ def('fl_unterstand', 2, 2, 56, (m, v) => { const x0 = 4, x1 = 28, y0 = 5, y1 = 2
 
 // ====================== Forst ======================
 const LAUBF = [[P.hecke, P.laub, P.laub2], [lin('#2a5226'), P.hecke2, P.laub], [P.hecke2, P.laub, P.laubH], [lin('#3a6a2a'), P.laub2, lin('#8ab850')]], LS = [1.08, 0.9, 1.25, 0.68], KS = [1, 1.18, 0.84, 0.58];
-def('fl_laubbaum', 1, 1, 76, (m, v) => { const vv = v & 3, [ox, oy] = VERS[(v >> 2) & 3], jz = (v >> 4) & 3, T = Object.assign({}, BAUM[vv === 1 ? 2 : 0], { n: 'linde', c2: LAUBF[vv] }); baum(m, 8 + ox, 8 + oy, T, LS[vv], 3601 + (v & 15), jz); });
+def('fl_laubbaum', 1, 1, 76, (m, v) => { const vv = v & 3, [ox, oy] = VERS[(v >> 2) & 3], jz = (v >> 4) & 3, T = Object.assign({}, BAUM[vv === 1 ? 2 : 0], { n: 'linde', c2: LAUBF[vv] }); baum(m, 8 + ox, 8 + oy, T, LS[vv], 3601 + (v & 15), jz, (v >> 12) & 1); });   /* 28-WINTER */
 function kiefer(m, x, y, s, seed, schnee) { const H = 34 * s, R0 = 8.6 * s, tiers = s < 0.7 ? 3 : 5;
   kegel(m, x, y, 2 * s, 1.1 * s, 0, 2.4, o => { o.c = mulc(C.bark, 0.85); }); m.cyl(x, y, 1.15 * s, 0, 8 * s, (o, u, vv) => { o.c = mulc(lin('#5a3c28'), 0.8 + hash(Math.floor(u * 2), Math.floor(vv), 131) * 0.4); });
   for (let t = 0; t < tiers; t++) { const z0 = 6 * s + t * (H - 8 * s) / tiers * 0.96, r = R0 * (1 - t / (tiers + 0.55)), h = r * 1.4;
     kegel(m, x, y, r, 0.3, z0, h, (o, a, k, X, Y, Z) => { const nd = hash(Math.floor(X * 2), Math.floor(Z * 2), seed + t); if (k < 0.14 && nd < 0.45) { o.skip = true; return; } o.c = mulc(nd > 0.93 ? C.needle3 : nd > 0.62 ? C.needle2 : C.needle, 0.72 + nd * 0.5 + (1 - k) * 0.1); if (k < 0.16 && nd > 0.7) o.c = C.needle3; if (schnee && nd > 0.5 && k < 0.7) o.c = mulc(SNOW, 0.9 + nd * 0.08); o.sp = 0.04; o.dn = [(nd - 0.5) * 0.6, (hash(Math.floor(Y * 2), Math.floor(Z * 2), seed + 9) - 0.5) * 0.6, 0.2]; }); } }
-def('fl_kiefer', 1, 1, 84, (m, v) => { const vv = v & 3, [ox, oy] = VERS[(v >> 2) & 3]; const sn = ((v >> 4) & 3) === 3; kiefer(m, 8 + ox, 8 + oy, KS[vv], 3611 + (v & 15), sn); if (vv === 3) kiefer(m, 11.6 + ox, 11 + oy, 0.4, 3619, sn); });
+def('fl_kiefer', 1, 1, 84, (m, v) => { const vv = v & 3, [ox, oy] = VERS[(v >> 2) & 3]; const sn = ((v >> 4) & 3) === 3 && !(v & 4096); kiefer(m, 8 + ox, 8 + oy, KS[vv], 3611 + (v & 15), sn); if (vv === 3) kiefer(m, 11.6 + ox, 11 + oy, 0.4, 3619, sn); });
 def('fl_pilze', 1, 1, 20, (m, v) => { for (const [x, y, s, c] of [[7, 8, 1, P.rot], [9.4, 9.4, 0.7, P.rot], [5.6, 10.2, 0.55, lin('#b07a48')], [10.4, 6.6, 0.5, lin('#b07a48')]]) { m.tube([x, y, 0], [x, y, 1.7 * s], 0.42 * s, o => { o.c = CREAM; });
     m.ell(x, y, 1.7 * s, 1.5 * s, 1.5 * s, 1.15 * s, (o, t, p, X, Y, Z) => { o.c = c === P.rot && hash(Math.floor(X * 2.5), Math.floor(Y * 2.5 + Z * 2), 3621) > 0.78 ? P.weiss : c; o.sp = 0.35; }, null, 1.7 * s); } });
 const stammEnde = (o, d, an) => { o.c = d < 0.25 ? lin('#8a6a40') : mulc(lin('#d8b47c'), 0.9 + ((d * 3) % 1 < 0.3 ? -0.14 : 0.04)); };
@@ -691,7 +691,7 @@ function marktOffen(id) { if (API.markt != null) return !!API.markt; const S = w
 const QTEIL = { bank: 'fl_q_bank', beet: 'fl_q_beet', laterne: 'fl_q_laterne', baum: 'fl_baum' };
 // Viertel-Feld-Teil (t.q, ux/uy im Unterraster): tx, ty = Kachel-Ursprung des Sprites, so dass die Modell-Mitte (8, 8) auf der Viertel-Mitte ((ux + 0.5) / 2, (uy + 0.5) / 2) liegt
 function teilQ(t, wx, wy) { const id = QTEIL[t.k]; if (!id) return null; const X = wx == null ? t.ux : wx, Y = wy == null ? t.uy : wy, h = Math.floor(hash(X | 0, Y | 0, 79) * 4096); let v = (t.v == null ? h : t.v) & 3;
-  if (t.k === 'baum') v |= ((API.jz & 3) << 4) | (t.klein ? 64 : 0); else if (t.k === 'bank') v |= (h & 4); else if (t.k === 'laterne') v = 1;
+  if (t.k === 'baum') v |= ((API.jz & 3) << 4) | (t.klein ? 64 : 0) | (API.jz === 3 && API.sn === 0 ? 4096 : 0);   /* 28-WINTER */ else if (t.k === 'bank') v |= (h & 4); else if (t.k === 'laterne') v = 1;
   return { id, v, rot: ROT[(t.dir | 0) & 3], tx: t.ux / 2 - 0.25, ty: t.uy / 2 - 0.25, q: 1 }; }
 // Tier am Flächenrand: mittig aufs Feld und längs zum Zaun drehen (sonst ragt der Kopf durch die Latten). rand = Bitmaske der Außenkanten in den Richtungen 0 +y, 1 +x, 2 −y, 3 −x
 function amZaun(q, rand, h) { if (!rand) return q; q.v |= 64; const ns = rand & 5, ow = rand & 10, dir = ns && !ow ? (h & 16 ? 1 : 3) : ow && !ns ? (h & 16 ? 0 : 2) : ns === 5 ? (rand & 2 ? 3 : 1) : rand & 1 ? 2 : 0; q.rot = ROT[dir]; return q; }
@@ -699,8 +699,8 @@ function teil(t, typ, wx, wy, o) { if (t.q && QTEIL[t.k]) return teilQ(t, wx, wy
   const zc = LETZT.bp && LETZT.bp.get(t.x + ',' + t.y), lv = LETZT.lv || 1; let rot = ROT[(t.dir | 0) & 3];
   if (s === 2 && t.k === 'teich') id = 'fl_teich2'; if (s === 2 && t.k === 'brunnen') id = 'fl_brunnen2';
   switch (t.k) {
-    case 'baum': v |= (((h >> 4) & 3) << 2) | ((API.jz & 3) << 4) | ((t.klein || (o && o.klein)) ? 64 : 0); break;
-    case 'laubbaum': case 'kiefer': v |= (((h >> 4) & 3) << 2) | ((API.jz & 3) << 4); break;
+    case 'baum': v |= (((h >> 4) & 3) << 2) | ((API.jz & 3) << 4) | ((t.klein || (o && o.klein)) ? 64 : 0) | (API.jz === 3 && API.sn === 0 ? 4096 : 0); break;   /* 28-WINTER: 4096 = Winter ohne Schnee */
+    case 'laubbaum': case 'kiefer': v |= (((h >> 4) & 3) << 2) | ((API.jz & 3) << 4) | (API.jz === 3 && API.sn === 0 ? 4096 : 0); break;
     case 'busch': case 'farn': case 'stumpf': case 'reh': v |= ((h >> 4) & 3) << 2; break;
     case 'kuh': case 'schaf': { v |= (((h >> 4) & 3) << 2) | (lv >= 4 && (h & 192) === 0 ? 16 : 0) | (lv >= 3 && t.k === 'kuh' && (h & 256) ? 32 : 0); const q = amZaun({ id, v, rot, tx: t.x, ty: t.y }, typ === 'weide' && zc ? zc.rand | 0 : 0, h); return q; }
     case 'bank': if (gross) v = 1; else if (typ === 'markt') v = v & 1 ? 2 : 3; break;
@@ -709,7 +709,7 @@ function teil(t, typ, wx, wy, o) { if (t.q && QTEIL[t.k]) return teilQ(t, wx, wy
     case 'marktstand': { const pool = STANDPOOL[lv - 1], zu = !marktOffen(LETZT.id); v = pool[(h >> 2) % pool.length] | ((lv - 1) << 3) | (zu ? 32 : 0) | (!zu && (h >> 6) % 3 !== 0 ? 64 : 0); break; }
     case 'marktdeko': v = (h >> 3) % 5; break;
     case 'musikecke': v = marktOffen(LETZT.id) ? 1 : 0; break;
-    case 'heuballen': v = (h & 3) | ((Math.floor(phase() / 3) & 3) << 2); break;
+    case 'heuballen': v = (h & 3) | ((Math.floor(phase() / 3) & 3) << 2) | (API.sn === 0 ? 4096 : 0); break;   /* 28-WINTER */
     case 'heuraufe': case 'milchkannen': v = h & 1; break; }
   return { id, v, rot, tx: t.x, ty: t.y }; }
 // Kante: Zaun (v 0–3, +4 = Gatter der Weide) oder Tor
@@ -718,7 +718,7 @@ function kante(k, wx, wy) { const X = wx == null ? k.x : wx, Y = wy == null ? k.
   return { id: 'fl_zaun', v: gt ? 4 : (hq(X, Y, 91 + k.seite) % 11 === 0 ? 3 : hq(X, Y, 92) % 5 === 0 ? 1 : 0), rot: ROT[k.seite & 3] }; }
 // Acker-Feld: Kultur des Teilstücks (z.ku aus FLAECHE, sonst z.v) × Wuchs des Monats; frühe Teilstücke (z.fr) sind einen Monat voraus
 function ackerTeil(z) { const ph0 = z.ph == null ? (z.jz == null ? phase() : (z.jz & 3) * 3 + 1) : z.ph, ph = Math.min(11, ph0 + (z.fr && ph0 < 8 ? 1 : 0)), ku = z.ku == null ? [0, 1, 2, 3][z.v & 3] : z.ku % 6;
-  return { id: 'fl_acker', v: (z.dir & 1) | (ku << 1) | (WUCHS[ku][ph] << 4) | (z.kahl ? 128 : 0) | (ph0 >= 9 ? 256 : 0) | (((z.x * 7 + z.y * 3) & 1) << 9), rot: 0 }; }
+  return { id: 'fl_acker', v: (z.dir & 1) | (ku << 1) | (WUCHS[ku][ph] << 4) | (z.kahl ? 128 : 0) | (ph0 >= 9 && API.sn !== 0 ? 256 : 0) /* 28-WINTER */ | (((z.x * 7 + z.y * 3) & 1) << 9), rot: 0 }; }
 // ---------- Uhr: Monat (Wuchs auf den Feldern) und Markttag wechseln → betroffene Flächen neu zeichnen lassen ----------
 // Ohne Ruckeln: erst die neuen Bilder einzeln vorbereiten (wenige ms je Takt), dann eine Fläche je Takt über VIEW.flNeu verteilt nachbacken (Haken in render.js;
 // fehlt er, über VIEW.changed('fl') wie beim Bauen). Nie während der Spieler gerade eine Fläche zieht.
@@ -738,5 +738,5 @@ function uhrTakt() { const SIMx = window.SIM, F = window.FLAECHE, V = window.VIE
 if (typeof setInterval === 'function' && typeof document !== 'undefined') setInterval(uhrTakt, 300);
 // zuletzt geplante Fläche (bodenPlan läuft immer direkt vor teil()/kante() derselben Fläche): Stufe, Rand-Masken, Gatter
 const LETZT = { bp: null, lv: 1, id: 0, typ: '', gatter: null };
-const API = window.FLART = { jz: 1, ph: null, markt: null, boden, bodenPlan, teil, kante, ackerTeil, phase, marktOffen, MARKTTAGE, MARKT_VON, MARKT_BIS, KULTUR, ROT, GRUND, TEIL, ids: () => K.ids().filter(i => i.startsWith('fl_')) };
+const API = window.FLART = { jz: 1, sn: 1 /* 28-WINTER: 0 = Winter ohne liegenden Schnee */, ph: null, markt: null, boden, bodenPlan, teil, kante, ackerTeil, phase, marktOffen, MARKTTAGE, MARKT_VON, MARKT_BIS, KULTUR, ROT, GRUND, TEIL, ids: () => K.ids().filter(i => i.startsWith('fl_')) };
 })();

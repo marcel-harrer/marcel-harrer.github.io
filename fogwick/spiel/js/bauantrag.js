@@ -273,6 +273,39 @@ function zuzugListe() {   // Ankunfts-Panel (fallback-ui.js // ZUZUGBAU)
   return o.sort((x, y) => (y.post ? 1 : 0) - (x.post ? 1 : 0));
 }
 
+// ---------- 28-BAUPLATZ: wer bald selbst bauen will (Zuzug „fragt bald im Rathaus“, Gründer in 1–3 Tagen), steckt SOFORT ein Wunsch-Grundstück ab ----------
+// Holzschild mit Namen + Haus auf der Karte; Antippen = derselbe Antrag (Leiste Ja/Verschieben/Später/Nein/Drehen). Höchstens 5 Schilder, keine Überlappung.
+// Suche nur bei Ankunft/Bau-Ereignis (Signatur aus Tag, Warteschlange, Bau-Stand); überbaut → still neu suchen. Gespeichert in S.bauA.pl (alte Stände: leer = einfach neu).
+const PLAN_MAX = 5, PLW = new Map(); let plSig = '', plLand = '', plMehr = false; const plNie = {};   // plNie: Schlüssel → Bau-Stand, bei dem nichts frei war (erst nach dem nächsten Bau-Ereignis/Tag wieder suchen)
+const PLTXT = { offen: L('Erst den offenen Bauantrag von {n} entscheiden.', 'First decide on the open building request from {n}.') };
+const pkOf = c => c ? (c.zz ? 'z' + c.zz : c.art === 'gruender' ? 'g' + c.t : '') : '';
+function planWuensche() { const s = S(), B = st(), d = day(), o = [], ok = B.offen ? pkOf(B.offen) : ''; B.zw = B.zw || {};
+  for (const q of s.queue || []) { if (!q.ok) continue; const c = zzOk(q); if (!c) continue; if (B.zw[q.id] == null) B.zw[q.id] = d;   // sofort ab Ankunft (statt erst am nächsten Tag)
+    const k = 'z' + q.id; if (k !== ok) o.push({ k, c: Object.assign({ art: 'haus', zz: q.id, eng: false }, c), wer: c.p.last || q.members[0].last || pname(c.p) }); }
+  for (const tp in B.gr || {}) { const g = B.gr[tp], p = g && g.pid && pById(g.pid); if (!p || !BD(tp)) continue; const k = 'g' + tp; if (k !== ok) o.push({ k, c: { p, t: tp, art: 'gruender', it: g.it || [], fach: !!g.fach }, wer: p.last || pname(p) }); }
+  return o; }
+function planUeber(x, y, w, h, ich) { const B = st(), L2 = []; if (B.pl) for (const k in B.pl) if (k !== ich) L2.push(B.pl[k]); if (B.offen && B.offen.art !== 'pacht' && pkOf(B.offen) !== ich) L2.push(B.offen);
+  for (const o of L2) { const [ow, oh] = dims(o.t, o.r); if (x < o.x + ow + 4 && x + w + 4 > o.x && y < o.y + oh + 3 && y + h + 3 > o.y) return true; } return false; }   // Abstand für Band + Schild rechts daneben
+function planNimm(k) { const B = st(), pl = B.pl && B.pl[k]; if (!pl) return null; delete B.pl[k]; plSig = ''; return gueltig(pl) ? pl : null; }
+function planTakt() {
+  const B = st(), s = S(); B.pl = B.pl || {}; const lk = landKey(), sig = day() + '|' + (s.queue || []).map(q => q.id + (q.ok ? 'o' : '')).join(',') + '|' + lk + '|' + Object.keys(B.gr || {}).filter(k => B.gr[k].pid).join(',') + '|' + (B.offen ? B.offen.id : 0) + '|' + Object.keys(B.nein).length;
+  if (sig === plSig && !plMehr) return; if (job || wartet) { plMehr = true; return; } plSig = sig; plMehr = false;
+  const want = planWuensche(); for (const k in B.pl) if (!want.some(w => w.k === k)) delete B.pl[k];
+  if (lk !== plLand) { plLand = lk; for (const k in B.pl) if (!gueltig(B.pl[k]) || planUeber(B.pl[k].x, B.pl[k].y, ...dims(B.pl[k].t, B.pl[k].r), k)) delete B.pl[k]; }   // überbaut → neu suchen
+  const nk = lk + '|' + day(); for (const w of want) { if (B.pl[w.k] || plNie[w.k] === nk) continue; if (Object.keys(B.pl).length >= PLAN_MAX) break; const c = Object.assign({}, w.c, { _pk: w.k }); plMehr = true;
+    if (!suche(c, best => { plSig = ''; if (best && planWuensche().some(x => x.k === w.k)) st().pl[w.k] = { t: c.t, art: c.art, x: best.x, y: best.y, r: best.r, dist: best.dist, kund: best.kund, lage: best.lage, w2: best.w2 }; else if (!best) plNie[w.k] = nk; })) plMehr = true; return; }
+}
+function planOeffne(k) { const B = st(); if (B.offen) { const p = pById(B.offen.pid); toast(fill(tx(PLTXT.offen), { n: p ? pname(p) : '' })); return true; } if (job || wartet || G().ghost || G().tool) return false;
+  const w = planWuensche().find(x => x.k === k); if (!w) { delete B.pl[k]; return false; } const best = planNimm(k); if (!best) return false;
+  if (w.c.art === 'gruender' && B.gr && B.gr[w.c.t]) B.gr[w.c.t].pid = 0;   // wie gruenderTakt: Antrag jetzt gestellt
+  poste(w.c, best); const rec = st().offen; if (rec) { try { G().post.read(rec.id); } catch (e) { /* egal */ } zeige(rec); } return true; }
+const planName = s => { s = String(s || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z'&\-. ]/g, '').trim(); while (twd(s) > 44) s = s.slice(0, -1); return s; };
+function planListe() { const B = st(), o = []; if (!B || !B.pl) return o; let wer = null;
+  for (const k in B.pl) { const p = B.pl[k]; let w = PLW.get(k); if (!w || w._src !== p) { if (!wer) { wer = {}; for (const x of planWuensche()) wer[x.k] = x.wer; } if (!wer[k]) continue; w = { plan: 1, k, _src: p, id: 9000 + o.length, t: p.t, x: p.x, y: p.y, r: p.r, art: p.art, l1: planName(wer[k]), l2: schildName(p.t) }; PLW.set(k, w); } o.push(w); }
+  return o; }
+function steckListe() { const B = st(), o = []; if (!B) return o; const rec = B.offen; if (rec && rec.art !== 'pacht' && !rec.sucht && !rec.weg && !rec.spart && !(modus && modus.schieben)) o.push(rec); return o.concat(planListe()); }
+const spOf = (rec, dk) => rec.plan ? schildT(rec.l1, rec.l2, 'pl', dk) : schild(rec.t, dk);
+
 // ---------- Platzsuche (VIEW.idle-Häppchen) ----------
 let landC = null;   // { k, list }
 let job = null;     // laufende Suche
@@ -295,7 +328,7 @@ function schritt(ms, t0) {
     try { while (job.ok.length < CFG.gueltigMax && performance.now() - t0 < lim) {
       if (job.qi >= job.q.length) { job.q = []; job.qi = 0; while (job.bi < job.B.length && !(job.B[job.bi] && job.bj < job.B[job.bi].length)) { job.bi++; job.bj = 0; } if (job.bi >= job.B.length) break; lagenVon(E.MW, job.B[job.bi][job.bj++], d.w, d.h, job.seen, job.q); continue; }
       const [x, y, r] = job.q[job.qi++], [w, h] = dims(t, r); job.n++; let frei = true; for (let j = 0; j < h && frei; j++) for (let i = 0; i < w; i++) if (!E.frei(x + i, y + j)) { frei = false; break; }   // billige Prüfungen zuerst
-      if (!frei || verboten(E, x, y, w, h) || !gebietFrei(x, y)) continue; Sm.setRot(r); if (!Sm.canPlace(t, x, y)) continue; job.ok.push([x, y, r]); } }
+      if (!frei || verboten(E, x, y, w, h) || !gebietFrei(x, y) || planUeber(x, y, w, h, job.c._pk || pkOf(job.c))) continue;   /* 28-BAUPLATZ */ Sm.setRot(r); if (!Sm.canPlace(t, x, y)) continue; job.ok.push([x, y, r]); } }
     finally { Sm.setRot(r0); }
     if (job.ok.length < CFG.gueltigMax && (job.qi < job.q.length || job.bi < job.B.length)) return true; job.phase = 3; return true; }
   if (job.phase === 3) {   // grob bewerten (alle gültigen, billig), die besten 12 genau
@@ -461,21 +494,28 @@ function zeige(rec) {
   leiste();
 }
 function ende(keepRec) { ansicht = null; leiste(); }
+// 28-EIGEN: Drehen schon in der Leiste (Q/E, Knopf): Bau-Geist dreht um seine Mitte; ungültig → nächste Richtung, sonst bleibt es
+function drehe(dir) { const rec = ansicht && ansicht.rec; if (!rec || rec.art === 'pacht' || G().ghost) return false; const r0 = rec.r | 0, x0 = rec.x, y0 = rec.y, [w, h] = dims(rec.t, r0);
+  for (let i = 1; i <= 3; i++) { const r = (r0 + (dir < 0 ? 4 - i : i)) & 3, [w2, h2] = dims(rec.t, r), kx = Math.trunc((w - w2) / 2), ky = Math.trunc((h - h2) / 2);
+    for (const [x, y] of [[x0 + kx, y0 + ky], [x0, y0]]) { rec.r = r; rec.x = x; rec.y = y; if (gueltig(rec)) { try { SIM().sfx && SIM().sfx('tick'); } catch (e) { /* egal */ } return true; } } }
+  rec.r = r0; rec.x = x0; rec.y = y0; return false; }
+if (typeof addEventListener !== 'undefined') addEventListener('keydown', ev => { if (ev.ctrlKey || ev.metaKey || ev.altKey || !ansicht) return; const k = (ev.key || '').toLowerCase(); if ((k === 'q' || k === 'e') && !/^(input|textarea|select)$/i.test((ev.target && ev.target.tagName) || '') && drehe(k === 'q' ? -1 : 1)) ev.preventDefault(); });   // 28-EIGEN
 // ---------- Leiste (DOM, eigene Datei; ui.js zeigt sie über ui.update nicht an – sie hält sich selbst) ----------
 let bar = null;
 function css() { if (document.getElementById('kba-css')) return; const s = document.createElement('style'); s.id = 'kba-css';
   s.textContent = '#kbaleiste{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;width:min(520px,calc(100vw - 16px));box-sizing:border-box;padding:7px 8px 8px;background:linear-gradient(#fff6da,#f1dcab);border:3px solid #8a5228;border-radius:12px;box-shadow:0 0 0 2px #5a3414,0 6px 14px rgba(40,20,0,.45);color:#4a2a12;display:flex;flex-direction:column;gap:6px}'
     + '#kbaleiste[hidden]{display:none}#kbaleiste .kba-t{font-size:14px;line-height:1.2;min-width:0}#kbaleiste .kba-t b{display:block;font-size:17px;font-weight:400;color:#7a4a10;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '#kbaleiste .kba-r{display:grid;grid-template-columns:1.25fr 1.15fr 1fr .8fr;gap:5px}#kbaleiste button{min-height:48px;height:48px;min-width:0;padding:2px 4px;font-size:15px;line-height:1.05;white-space:normal;box-sizing:border-box}'
+    + '#kbaleiste .kba-r{display:grid;grid-template-columns:1.25fr 1.15fr 1fr .8fr 44px;gap:5px}#kbaleiste button{min-height:48px;height:48px;min-width:0;padding:2px 4px;font-size:15px;line-height:1.05;white-space:normal;box-sizing:border-box}'
+    + '#kbaleiste .kba-dreh{font-size:24px!important;padding:0!important}'   /* 28-EIGEN */
     + 'body.kbaon #dock,body.kbaon #klern{visibility:hidden}'
     + '@media (orientation:landscape) and (max-height:520px){#kbaleiste{flex-direction:row;align-items:center;width:min(760px,calc(100vw - 16px));bottom:calc(6px + env(safe-area-inset-bottom))}#kbaleiste .kba-t{flex:1 1 0}#kbaleiste .kba-r{flex:0 0 auto;width:min(440px,60vw)}}';
   document.head.appendChild(s); }
 function leiste() {
   if (typeof document === 'undefined') return; const zeig = !!ansicht && !G().ghost && !G().tool && !(W.ui && W.ui.open) && !(W.STORY && W.STORY.showing);
   if (!zeig) { if (bar) bar.hidden = true; document.body.classList.remove('kbaon'); return; }
-  css(); if (!bar) { bar = document.createElement('div'); bar.id = 'kbaleiste'; bar.innerHTML = '<div class="kba-t"></div><div class="kba-r"><button class="pri" data-k="ja" type="button"></button><button data-k="schieben" type="button"></button><button data-k="spaeter" type="button"></button><button data-k="nein" type="button"></button></div>'; document.body.appendChild(bar);
+  css(); if (!bar) { bar = document.createElement('div'); bar.id = 'kbaleiste'; bar.innerHTML = '<div class="kba-t"></div><div class="kba-r"><button class="pri" data-k="ja" type="button"></button><button data-k="schieben" type="button"></button><button data-k="spaeter" type="button"></button><button data-k="nein" type="button"></button><button data-k="dreh" class="kba-dreh" type="button">\u21bb</button></div>'   /* 28-EIGEN: Dreh-Knopf */; document.body.appendChild(bar);
     bar.addEventListener('click', e => { const k = e.target && e.target.dataset && e.target.dataset.k; if (!k) return; e.stopPropagation(); const rec = ansicht && ansicht.rec; if (!rec) return;
-      if (k === 'ja') { if (ja(rec)) ende(); } else if (k === 'schieben') schieben(rec); else if (k === 'spaeter') ende(); else if (k === 'nein') { ende(); nein(rec); } leiste(); }); }
+      if (k === 'dreh') { drehe(1); return; }   /* 28-EIGEN */ if (k === 'ja') { if (ja(rec)) ende(); } else if (k === 'schieben') schieben(rec); else if (k === 'spaeter') ende(); else if (k === 'nein') { ende(); nein(rec); } leiste(); }); }
   const rec = ansicht.rec, p = pById(rec.pid), g = geldJetzt(rec), sig = lang() + rec.id + ':' + g.zusch + ':' + g.eigen;
   if (bar.dataset.sig !== sig) { bar.dataset.sig = sig; bar.querySelector('.kba-t').innerHTML = '<b>' + esc(fill(tx(TXT.leiste), { n: p ? pname(p) : '' }) + ': ' + nameB(rec.t)) + '</b>' + esc(fill(tx(TXT.kosten), { e: fmt(g.eigen), k: fmt(g.kredit), z: fmt(g.zusch), s: steuerTag(rec.t) }));
     const B2 = bar.querySelectorAll('button'); B2[0].textContent = g.zusch > 0 ? fill(tx(TXT.jaZ), { g: fmt(g.zusch) }) : fill(tx(TXT.ja), { g: 0 }); B2[1].textContent = tx(TXT.schieben); B2[2].textContent = tx(TXT.spaeter); B2[3].textContent = tx(TXT.nein); }
@@ -497,7 +537,7 @@ function tagesArbeit() {
   const why = sperreJetzt(); diagW = why; if (why) return;
   if (s.gruend) return;   // alter Gründungs-Antrag wird gerade platziert
   if (zzWartet()) return;   // ZUZUGBAU: ein wartender Bauherr hat Vorrang – an seinen 1–2 Wartetagen keine normalen Anträge
-  { const zc = zuzugKandidat(); if (zc) { if (kapBrief()) return; wartet = zc; suche(zc, best => { if (!best) { wartet = null; B.zw[zc.zz] = d; B.last = d - CFG.abstand + 2; news('bauAs' + zc.p.id + d, { de: fill(TXT.newsSucht.de, { n: pname(zc.p), a: TXT.wo.de }), en: fill(TXT.newsSucht.en, { n: pname(zc.p), a: TXT.wo.en }) }, 'blau'); return; } wartet = { c: zc, best }; }); return; } }   // ZUZUGBAU: Wartende mit genug Geld vor normalen Anträgen (nicht vor Kapitel-Briefen)
+  { const zc = zuzugKandidat(); if (zc) { if (kapBrief()) return; { const pl = planNimm('z' + zc.zz); if (pl) { wartet = { c: zc, best: pl }; return; } }   /* 28-BAUPLATZ */ wartet = zc; suche(zc, best => { if (!best) { wartet = null; B.zw[zc.zz] = d; B.last = d - CFG.abstand + 2; news('bauAs' + zc.p.id + d, { de: fill(TXT.newsSucht.de, { n: pname(zc.p), a: TXT.wo.de }), en: fill(TXT.newsSucht.en, { n: pname(zc.p), a: TXT.wo.en }) }, 'blau'); return; } wartet = { c: zc, best }; }); return; } }   // ZUZUGBAU: Wartende mit genug Geld vor normalen Anträgen (nicht vor Kapitel-Briefen)
   if (Math.random() > CFG.chance) return; const c = kandidat(); if (!c) return;
   if (c.art === 'pacht') { poste(c, null); return; }
   wartet = c; suche(c, best => { if (!best) { wartet = null; const nm2 = nameB(c.t); news('bauAs' + c.p.id + d, { de: fill(TXT.newsSucht.de, { n: pname(c.p), a: c.art === 'haus' ? TXT.wo.de : nameB(c.t, 'de') }), en: fill(TXT.newsSucht.en, { n: pname(c.p), a: c.art === 'haus' ? TXT.wo.en : nameB(c.t, 'en') }) }, 'blau'); void nm2; B.last = d - CFG.abstand + 2; return; } wartet = { c, best }; });
@@ -512,6 +552,7 @@ function tick() {
   const d = day(); if (d !== lastDay) { const erst = lastDay < 0; lastDay = d; if (!erst) { try { tagesArbeit(); } catch (e) { console.warn('BAUANTRAG Tag', e); } } }
   try { milo(); } catch (e) { console.warn('BAUANTRAG milo', e); }
   try { gruenderTakt(); } catch (e) { console.warn('BAUANTRAG gruender', e); }
+  try { planTakt(); } catch (e) { console.warn('BAUANTRAG plan', e); }   // 28-BAUPLATZ
   if (wartet && wartet.best && !busy()) { const w = wartet; wartet = null; if (!B.offen && pById(w.c.p.id)) poste(w.c, w.best); }
   if (modus && modus.schieben && !G().ghost) { const rec = modus.rec; modus = null; if (st().offen === rec) { ansicht = { rec }; } }   // Verschieben abgebrochen → zurück zur Leiste
   if (ansicht && (G().ghost || G().tool)) ansicht = null;
@@ -549,7 +590,7 @@ function gruenderTakt() {   // je Tick: fällige Gründer-Anträge stellen (nur 
   const B = st(); if (!B.gr || B.offen || wartet || job) return;
   for (const tp in B.gr) { const g = B.gr[tp]; if (!g.pid) continue; if (day() < g.at) continue; const p = pById(g.pid);
     if (!p || p.pacht || S().b.some(b => b.t === tp && !b.closed)) { delete B.gr[tp]; continue; }
-    const c = { p, t: tp, art: 'gruender', it: g.it || [], fach: !!g.fach }; g.pid = 0; wartet = c; suche(c, best => { wartet = best ? { c, best } : null; if (!best) delete B.gr[tp]; }); return; }
+    const c = { p, t: tp, art: 'gruender', it: g.it || [], fach: !!g.fach }; g.pid = 0; { const pl = planNimm('g' + tp); if (pl) { wartet = { c, best: pl }; return; } }   /* 28-BAUPLATZ */ wartet = c; suche(c, best => { wartet = best ? { c, best } : null; if (!best) delete B.gr[tp]; }); return; }
 }
 function migriere() { const B = st(), s = S(); if (B.offen && !pById(B.offen.pid)) B.offen = null; for (const it of s.post || []) if (it.bauA && !it.done && (!B.offen || B.offen.id !== it.id)) { it.done = 1; it.read = 1; } }
 
@@ -562,6 +603,7 @@ const SCH = new Map();
 function schildName(t) { let s = String(nameB(t, 'en')).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z'&\-. ]/g, '').trim(); if (twd(s) > 44) s = s.split(' ').pop(); if (twd(s) > 44) s = s.slice(0, 11); return s; }   // zu lang: das Hauptwort (englisch meist das letzte)
 function schild(t, dunkel) { return schildT('PROPOSED', schildName(t), t, dunkel); }
 function schildT(l1, l2, key, dunkel) {   // Holzschild auf Pfosten mit zwei Zeilen (Bild je Text und Helligkeitsstufe)
+  if (key === 'pl') return schildPl(l1, l2, dunkel);   // 28-BAUPLATZ: kleines helles Wunsch-Schild
   dunkel = dunkel || 0; const k = key + ':' + l1 + l2 + ':' + dunkel; let o = SCH.get(k); if (o) return o; const Wd = Math.max(twd(l1), twd(l2)) + 6, Hb = key === 'milo' ? 17 : 15, post = key === 'milo' ? 22 : 7, Wc = Wd + 2, Hc = Hb + post + 2;   // MILO: hoher Mast wie ein 80er-Ladenschild
   const cv = document.createElement('canvas'); cv.width = Wc; cv.height = Hc; const x = cv.getContext('2d'), R = (a, b, c, e, col) => { x.fillStyle = col; x.fillRect(a, b, c, e); };
   const px = key === 'milo' ? (Wc >> 1) - 1 : 4; if (key === 'milo') { R(px - 1, Hb - 1, 4, post + 3, '#1a1a22'); R(px, Hb, 2, post + 1, '#8a8f9c'); R(px, Hb, 1, post + 1, '#c8ccd6'); }   // MILO: Stahlmast in der Mitte
@@ -579,10 +621,19 @@ function schildT(l1, l2, key, dunkel) {   // Holzschild auf Pfosten mit zwei Zei
   if (dunkel) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(14,18,40,' + (dunkel * 0.16).toFixed(2) + ')'; x.fillRect(0, 0, Wc, Hc); }
   o = { cv, W: Wc, H: Hc, px }; SCH.set(k, o); return o;
 }
+// 28-BAUPLATZ: kleines Wunsch-Schild (helles Brett, dunkle Schrift, kurzer Pflock) – passt in die vordere Ecke des eigenen Grundstücks
+function schildPl(l1, l2, dunkel) { dunkel = dunkel || 0; const k = 'pl:' + l1 + '|' + l2 + ':' + dunkel; let o = SCH.get(k); if (o) return o;
+  const Wc = Math.max(twd(l1), twd(l2)) + 4, Hb = 14, post = 3, Hc = Hb + post + 1, cv = document.createElement('canvas'); cv.width = Wc; cv.height = Hc; const x = cv.getContext('2d'), R = (a, b, c, e, col) => { x.fillStyle = col; x.fillRect(a, b, c, e); }, px = Wc >> 1;
+  R(px - 1, Hb - 1, 3, post + 2, '#3a2010'); R(px, Hb, 1, post, '#a8743c');   // Pflock
+  R(0, 0, Wc, Hb, '#4a2a12'); R(1, 1, Wc - 2, Hb - 2, '#f4e4bc'); R(1, 1, Wc - 2, 1, '#fff6dc'); R(1, 7, Wc - 2, 1, '#e2cc98');   // helles Brett, Fuge
+  schrift(x, (Wc - twd(l1)) >> 1, 1, l1, '#1e0e04', '#e8d4a4'); schrift(x, (Wc - twd(l2)) >> 1, 7, l2, '#6e2a14', '#e8d4a4');   // Name dunkel, Haus rotbraun – beides auf hellem Grund
+  R(px - 2, Hc - 1, 5, 1, '#3e7a32');
+  if (dunkel) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(14,18,40,' + (dunkel * 0.16).toFixed(2) + ')'; x.fillRect(0, 0, Wc, Hc); }
+  o = { cv, W: Wc, H: Hc, px }; SCH.set(k, o); return o; }
 const hex = h => [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)];
 const dim = (h, k) => { const c = hex(h); return 'rgb(' + Math.round(c[0] * k) + ',' + Math.round(c[1] * k) + ',' + Math.round(c[2] * k + (1 - k) * 18) + ')'; };
-function draw(ctx, toScreen, cx, cy, VW, VH, dark, tk) {
-  const rec = st() && st().offen; if (!rec || rec.art === 'pacht' || rec.sucht || rec.weg || rec.spart || (modus && modus.schieben)) return;
+function draw(ctx, toScreen, cx, cy, VW, VH, dark, tk) { for (const r of steckListe()) drawEin(ctx, toScreen, cx, cy, VW, VH, dark, tk, r); }   // 28-BAUPLATZ: offener Antrag + Wunsch-Grundstücke
+function drawEin(ctx, toScreen, cx, cy, VW, VH, dark, tk, rec) {
   const [w, h] = dims(rec.t, rec.r), k = 1 - Math.min(0.62, (dark || 0) * 0.7), x0 = rec.x * 16 + 2, y0 = rec.y * 16 + 2, x1 = (rec.x + w) * 16 - 2, y1 = (rec.y + h) * 16 - 2;
   const P = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => toScreen(q[0], q[1], 0));
   const minX = Math.min(...P.map(q => q[0])) - cx, maxX = Math.max(...P.map(q => q[0])) - cx, minY = Math.min(...P.map(q => q[1])) - cy - 30, maxY = Math.max(...P.map(q => q[1])) - cy;
@@ -594,7 +645,7 @@ function draw(ctx, toScreen, cx, cy, VW, VH, dark, tk) {
   pflock(0); kante(0, 1); kante(3, 0); pflock(1); pflock(3); kante(1, 2); kante(2, 3); pflock(2);
   if (ansicht && ansicht.rec === rec) return;   // in der Ansicht zeigt der Bau-Geist alles – kein Schild davor
   // Schild neben der rechten Ecke (nie über dem abgesteckten Feld oder der Person)
-  const sp = schild(rec.t, Math.round(Math.min(1, dark || 0) * 4)), [sx, sy] = toScreen(x1 + 4, y0 - 2, 0), X = Math.round(sx - cx - sp.px + 1), Y = Math.round(sy - cy - sp.H + 2);
+  const sp = spOf(rec, Math.round(Math.min(1, dark || 0) * 4)),   /* 28-BAUPLATZ */ [sx, sy] = rec.plan ? toScreen((rec.x + w / 2) * 16 + 4, (rec.y + h / 2) * 16 + 4, 0) : toScreen(x1 + 4, y0 - 2, 0), X = rec.plan ? Math.round(Math.max(toScreen(rec.x * 16, (rec.y + h) * 16, 0)[0] - cx + 1, Math.min(toScreen((rec.x + w) * 16, rec.y * 16, 0)[0] - cx - 1 - sp.W, sx - cx - sp.px))) : Math.round(sx - cx - sp.px + 1), Y = Math.round(sy - cy - sp.H + 2);   /* 28-BAUPLATZ: Wunsch-Schild in der vorderen Ecke, innerhalb des Grundstücks */
   ctx.globalAlpha = 0.25; ctx.fillStyle = '#10160c'; ctx.fillRect(X + 3, Y + sp.H - 1, sp.W - 6, 2); ctx.globalAlpha = 1; ctx.drawImage(sp.cv, X, Y); rec._sx = X + cx; rec._sy = Y + cy; rec._sw = sp.W; rec._sh = sp.H;
   if (dark > 0.3) { const f = 0.7 + 0.3 * Math.sin((tk || 0) * 3 + rec.id); ctx.globalAlpha = Math.min(1, dark) * 0.3 * f; ctx.fillStyle = '#ffd27a'; ctx.fillRect(X - 2, Y - 2, sp.W + 4, 9); ctx.globalAlpha = 1; }   // kleines Licht am Schild
 }
@@ -606,8 +657,8 @@ function linBild(sp) { let o = LINC.get(sp.cv); if (o) return o; const d = sp.cv
 const linHex = h => [1, 3, 5].map(i => Math.pow(parseInt(h.substr(i, 2), 16) / 255, 2.2));
 const LC2 = { rot: linHex('#d8402a'), weiss: linHex('#f4f0e6'), holz: linHex('#9a6a34'), holzL: linHex('#c89458'), holzD: linHex('#4a2a12'), schatten: linHex('#1e1a12') };
 function welt(A) {
-  miloSchild(A);
-  const rec = st() && st().offen; if (!rec || rec.art === 'pacht' || rec.sucht || rec.weg || rec.spart || (modus && modus.schieben)) return;
+  miloSchild(A); for (const r of steckListe()) weltEin(A, r); }   // 28-BAUPLATZ
+function weltEin(A, rec) {
   const { fR, fG, fB, KIND, DEP, W: WW, VW, VH, cx, cy, OX, OY, F } = A; if (!F || !fR) return;
   const Lt = [0, 1, 2].map(i => F.amb[i] * 0.85 + F.sun[i] * 0.55 + (F.lamp || 0) * 0.22);
   const ts = (X, Y, Z) => [OX + X - Y, OY + (X + Y) / 2 - (Z || 0)];
@@ -621,7 +672,7 @@ function welt(A) {
   for (let e = 0; e < 4; e++) { const a = C[e], b = C[(e + 1) & 3], pa = ts(a[0], a[1], 0), pb = ts(b[0], b[1], 0), n = Math.max(1, Math.round(Math.max(Math.abs(pb[0] - pa[0]), Math.abs(pb[1] - pa[1]))));
     for (let i = 1; i < n; i++) { const u = i / n, X = a[0] + (b[0] - a[0]) * u, Y = a[1] + (b[1] - a[1]) * u, z = tapeZ - Math.sin(u * Math.PI) * 1.6, [sx, sy] = ts(X, Y, z); put(sx - cx, sy - cy, ((i >> 1) & 1) ? LC2.weiss : LC2.rot, X + Y + z); } }
   if (ansicht && ansicht.rec === rec) return;   // in der Ansicht zeigt der Bau-Geist alles – kein Schild davor
-  const sp = schild(rec.t, 0), L2 = linBild(sp), ax = (rec.x + w) * 16 + 1, ay = rec.y * 16 + 1, [sx, sy] = ts(ax, ay, 0), X0 = Math.round(sx - cx - sp.px + 1), Y0 = Math.round(sy - cy - sp.H + 2), D0 = ax + ay;
+  const sp = spOf(rec, 0), L2 = linBild(sp),   /* 28-BAUPLATZ */ ax = rec.plan ? (rec.x + w / 2) * 16 + 4 : (rec.x + w) * 16 + 1, ay = rec.plan ? (rec.y + h / 2) * 16 + 4 : rec.y * 16 + 1, [sx, sy] = ts(ax, ay, 0), X0 = rec.plan ? Math.round(Math.max(ts(rec.x * 16, (rec.y + h) * 16, 0)[0] - cx + 1, Math.min(ts((rec.x + w) * 16, rec.y * 16, 0)[0] - cx - 1 - sp.W, sx - cx - sp.px))) : Math.round(sx - cx - sp.px + 1), Y0 = Math.round(sy - cy - sp.H + 2), D0 = ax + ay + (rec.plan ? 6 : 0);   /* 28-BAUPLATZ */
   for (let py = 0; py < sp.H; py++) for (let px = 0; px < sp.W; px++) { const i = py * sp.W + px; if (!L2.a[i]) continue; put(X0 + px, Y0 + py, [L2.c[i * 3], L2.c[i * 3 + 1], L2.c[i * 3 + 2]], D0 + (sp.H - py)); }
   if (F.dark > 0.3) { const f = 0.75 + 0.25 * Math.sin(performance.now() / 1000 * 3 + rec.id), k = Math.min(1, F.dark) * f, lx = X0 + sp.W - 3, ly = Y0 - 3;   // kleine Laterne auf der rechten Brett-Ecke (leuchtet selbst)
     for (let dy = -4; dy <= 5; dy++) for (let dx = -4; dx <= 5; dx++) { const vx = lx + dx, vy = ly + dy; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const r2 = (dx - 0.5) * (dx - 0.5) + (dy - 0.5) * (dy - 0.5); if (r2 > 22) continue; const o = vy * VW + vx, q = k * 0.22 * (1 - r2 / 22); fR[o] += 0.9 * q; fG[o] += 0.62 * q; fB[o] += 0.22 * q; }
@@ -684,10 +735,11 @@ function figuren(list) {
   } catch (e) { /* Bild nie wegen einer Figur stören */ }
 }
 // Antippen der Absteckung/des Schilds öffnet den Brief (render.js // BAUANTRAG, vor den Gebäuden)
-function tapAt(X, Y) { const rec = st() && st().offen; if (!rec || rec.art === 'pacht' || rec.sucht || rec.weg || rec.spart || ansicht) return false; const [w, h] = dims(rec.t, rec.r);
+function tapAt(X, Y) { if (ansicht) return false; for (const r of steckListe()) if (tapEin(X, Y, r)) return true; return false; }   // 28-BAUPLATZ
+function tapEin(X, Y, rec) { const [w, h] = dims(rec.t, rec.r);
   let inn = X >= rec.x * 16 - 6 && X <= (rec.x + w) * 16 + 6 && Y >= rec.y * 16 - 6 && Y <= (rec.y + h) * 16 + 6;
   if (!inn) { const ax = (rec.x + w) * 16, ay = rec.y * 16; inn = X >= ax - 4 && X <= ax + 36 && Y >= ay - 36 && Y <= ay + 6; }   // Schild rechts daneben (Boden dahinter)
-  if (!inn) return false; try { W.STORY.readPost(rec.id); } catch (e) { return false; } return true; }
+  if (!inn) return false; if (rec.plan) return planOeffne(rec.k);   /* 28-BAUPLATZ */ try { W.STORY.readPost(rec.id); } catch (e) { return false; } return true; }
 // sim.js ghostWish: Ring um den Traumplatz beim Verschieben
 function wunsch(tp, x, y) { if (!modus || !modus.schieben || modus.rec.t !== tp) return null; const r = modus.rec, p = pById(r.pid); if (!p) return null; const dist = Math.abs(x - r.wx) + Math.abs(y - r.wy); return { name: p.first, hx: r.wx, hy: r.wy, r: 3, ok: dist <= 3, dist }; }
 
@@ -695,8 +747,10 @@ function wunsch(tp, x, y) { if (!modus || !modus.schieben || modus.rec.t !== tp)
 const BAUANTRAG = {
   CFG, TXT,
   tick, lies, anteil, zahle, gebaut, draw, drawOv, welt, figuren, tapAt, wunsch,
+  drehe,   // 28-EIGEN
+  get plaetze() { const B = st(); return B && B.pl ? JSON.parse(JSON.stringify(B.pl)) : {}; }, planOeffne, planTakt() { plSig = ''; planTakt(); },   // 28-BAUPLATZ (Test)
   gruenderSuchen, gruenderStatus, GRTXT: () => ({ suchen: tx(TXT.grSuchen), gesucht: tx(TXT.grGesucht) }),   // GRUENDER (ui.js Lieferkette)
-  get vorschau() { return vorschau(); }, wohnHinweis: p => { try { return wohnHinweis(p); } catch (e) { return ''; } }, get weltAn() { try { const B = st(); return !!(B && B.offen) || miloListe().length > 0; } catch (e) { return false; } },
+  get vorschau() { return vorschau(); }, wohnHinweis: p => { try { return wohnHinweis(p); } catch (e) { return ''; } }, get weltAn() { try { const B = st(); return !!(B && B.offen) || !!(B && B.pl && Object.keys(B.pl).length) || miloListe().length > 0;   /* 28-BAUPLATZ */ } catch (e) { return false; } },
   erlaubt: tp => !!(modus && modus.rec.t === tp && modus.rec.art === 'milo'),   // MILO: Kapitel-Laden auch vor der nötigen Stadtstufe
   get offen() { const B = st(); return B ? B.offen : null; },
   belegt() { const B = st(); return !!(B && (B.offen || wartet || job)); },

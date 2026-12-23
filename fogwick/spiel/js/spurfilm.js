@@ -748,7 +748,7 @@ const busy = () => { try { const sh = document.getElementById('sheet'); return !
 const TX = { skip: { de: 'Tippen: überspringen', en: 'Tap to skip' }, spur: { de: 'Spur gefunden', en: 'Clue found' } };
 const tx = o => (o && (o[window.LANG] || o.de)) || '';
 function css() { if (CSS) return; CSS = 1; const s = document.createElement('style');
-  s.textContent = '#spf{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(6,4,10,0);transition:background .35s;touch-action:none;cursor:pointer}#spf.on{background:rgba(6,4,10,.72)}'
+  s.textContent = '#spf{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(6,4,10,0);transition:background .35s;touch-action:none;cursor:pointer}#spf.on{background:rgba(6,4,10,0)}'   // 28-FLACKERN: Spielwelt hinter dem Film nicht mehr abdunkeln
     + '#spf .spf-box{position:relative;width:min(94vw,calc((100vh - 70px)*1.7778),880px);aspect-ratio:16/9;border:4px solid var(--wood,#8a5228);border-radius:10px;box-shadow:0 0 0 3px var(--woodD,#5a3010),0 10px 0 2px rgba(20,8,2,.5);background:#000;overflow:hidden;opacity:0;transform:scale(.96);transition:opacity .35s,transform .35s}'
     + '#spf.on .spf-box{opacity:1;transform:none}#spf canvas{display:block;width:100%;height:100%;image-rendering:pixelated}'
     + '#spf .spf-cap{position:absolute;left:0;right:0;bottom:0;padding:6px 10px 8px;text-align:center;font-family:Px,monospace;color:#fff6dc;text-shadow:0 2px 0 #2a1406,0 0 6px #000;opacity:0;transition:opacity .4s;font-size:clamp(15px,3.6vmin,26px);line-height:1.1}'
@@ -770,7 +770,7 @@ function timeline(F) { let t = 0; F.at = F.scenes.map((s, i) => { const a = t; t
 // ein Bild des Films zur Zeit T (auch für Aufnahme/Prüfung)
 function frame(F, T, key) { X = XM; X.globalAlpha = 1; X.globalCompositeOperation = 'source-over'; X.fillStyle = '#000'; X.fillRect(0, 0, W * S, H * S);
   F.scenes.forEach((s, i) => { const a = F.at[i], e = a + s.d; if (T < a || T >= e + (i === F.scenes.length - 1 ? 99 : 0)) return; const last = i === F.scenes.length - 1, lt = last ? T - a : Math.min(T - a, s.d); if (i === 0) s.draw(lt); else drawFade(() => s.draw(lt), ss(a, a + XF, T)); });
-  black(1 - ss(0, 0.4, T)); if (T >= F.cardAt) card(T - F.cardAt, key); }
+  /* 28-FLACKERN: kein Einblenden aus Schwarz – der Rahmen blendet selbst weich ein */ if (T >= F.cardAt) card(T - F.cardAt, key); }
 function play(id, label, done) {
   const F = prep(id); if (!F || PLAY || busy()) return false;
   css(); const el = document.createElement('div'); el.id = 'spf'; el.innerHTML = '<div class="spf-box"><canvas width="' + W * S + '" height="' + H * S + '"></canvas><div class="spf-cap"></div><div class="spf-skip"></div></div>';
@@ -778,12 +778,13 @@ function play(id, label, done) {
   el.querySelector('.spf-skip').textContent = tx(TX.skip); const cap = el.querySelector('.spf-cap'); cap.innerHTML = '<small>' + esc(tx(TX.spur)) + '</small>' + esc(String(label || '').replace(/^(Ort|Place):\s*/, ''));
   const key = window.SPURBILD && SPURBILD.key ? SPURBILD.key(id) : id; let t0 = 0, raf = 0, end = false; const wasD = window.G && G.dialogOpen; if (window.G) G.dialogOpen = true;
   PLAY = { id, el, get t() { return t0 ? (performance.now() - t0) / 1000 : 0; } };
-  const fin = () => { if (end) return; end = true; cancelAnimationFrame(raf); el.classList.remove('on'); setTimeout(() => el.remove(), 320); PLAY = null; if (window.G) G.dialogOpen = !!wasD; try { done && done(); } catch (e) { console.error(e); } };
+  const snd = 'film_' + id; let sndOn = false;   // 28-TON2: eigener Film-Ton (audio/film_<id>.mp3) über den Szenen-Kanal, Musik duckt wie bei SND.scene
+  const fin = () => { if (end) return; end = true; cancelAnimationFrame(raf); try { if (sndOn && window.SND && SND.amb.scene === snd) SND.sceneEnd(); } catch (e) { /* egal */ } /* 28-TON2 */ el.classList.remove('on'); setTimeout(() => el.remove(), 320); PLAY = null; if (window.G) G.dialogOpen = !!wasD; try { done && done(); } catch (e) { console.error(e); } };
   const stop = e => { e.stopPropagation(); e.preventDefault(); };
   el.addEventListener('pointerdown', e => { stop(e); fin(); }); el.addEventListener('click', stop); el.addEventListener('pointerup', stop);
-  const tick = () => { if (end) return; if (!F.ready) { work(F, 8); raf = requestAnimationFrame(tick); return; } if (!F.at) timeline(F); if (!t0) t0 = performance.now(); const T = (performance.now() - t0) / 1000;
+  const tick = () => { if (end) return; if (!F.ready) { work(F, 8); raf = requestAnimationFrame(tick); return; } if (!F.at) timeline(F); if (!t0) { t0 = performance.now(); el.classList.add('on'); try { sndOn = !!(window.SND && SND.scene(snd, { max: F.total + 1 })); } catch (e) { /* egal */ } /* 28-TON2 */ } const T =   /* 28-FLACKERN: Rahmen erst zeigen, wenn der Film fertig gebaut ist (vorher stand kurz ein schwarzer Kasten da) */ (performance.now() - t0) / 1000;
     const f0 = performance.now(); try { frame(F, T, key); } catch (e) { console.warn('spurfilm', e); fin(); return; } const fd = performance.now() - f0; STAT.n++; STAT.sum += fd; if (fd > STAT.max) STAT.max = fd; if (fd > 50) STAT.over++; if (T >= F.cardAt + 0.3) cap.classList.add('on'); if (T >= F.total) { fin(); return; } raf = requestAnimationFrame(tick); };
-  requestAnimationFrame(() => el.classList.add('on')); raf = requestAnimationFrame(tick); return true; }
+  raf = requestAnimationFrame(tick); return true; }   // 28-FLACKERN: 'on' setzt tick()
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // Prüf-/Aufnahme-Zugang: Film fertig bauen und ein Einzelbild in eine eigene Leinwand zeichnen
 function still(id, T, cv) { const F = prep(id); if (!F) return null; while (!F.ready) work(F, 1000); if (!F.at) timeline(F); const key = window.SPURBILD && SPURBILD.key ? SPURBILD.key(id) : id; const keep = XM; XM = cv.getContext('2d'); XM.imageSmoothingEnabled = false; frame(F, T, key); XM = keep; X = keep; return F.total; }

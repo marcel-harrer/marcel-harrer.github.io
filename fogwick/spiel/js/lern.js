@@ -35,7 +35,7 @@ el.addEventListener('pointerup', e => { if (el._sx == null) return; const dx = e
 el.style.touchAction = 'pan-y'; el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const k = b.dataset.l;
   if (k === 'm') { more = !more; render(); } else if (k === 'x' || k === 'k') { const s = st(); s.later = s.later || {}; s.later[cur] = 1; cur = null; more = false; el.hidden = true; setTimeout(next, 600); } });
 // Platz suchen: unten links über der Leiste oder oben links unter dem Aufgaben-Zettel – nie über Fenstern, Tafeln, Meldungen
-const rects = () => { const o = []; { const g = G(); if (g && g.ghost && window.ui && ui.ghostRect) o.push(ui.ghostRect); } for (const s of ['#sheet', '#kdlg', '#klage', '#sfb-panel', '#place', '#tbar', '#dock', '#goal', '#top', '#toasts > *', '#banner > *', '#kwhy', '#zoom', '#bounty', '.ksnd, #tapsnd', 'button:not(#klern button):not(#sheet button):not(#kdlg button)']) for (const n of document.querySelectorAll(s)) {   /* K1 NEU: alle sichtbaren Knöpfe (Brief, Lupe, Glocke …) freihalten */ if (n.hidden || n.offsetParent === null && getComputedStyle(n).position !== 'fixed') continue; const r = n.getBoundingClientRect(); if (r.width > 2 && r.height > 2) o.push(r); } return o; };
+const rects = () => { const o = []; { const g = G(); if (g && g.ghost && window.ui && ui.ghostRect) o.push(ui.ghostRect); } for (const s of ['#sheet', '#kdlg', '#klage', '#sfb-panel', '#place', '#tbar', '#dock', '#goal', '#top', '#toasts > *', '#banner > *', '#kwhy', '#zoom', '#bounty', '#gb-card', '.fd-card',  '.ksnd, #tapsnd', 'button:not(#klern button):not(#sheet button):not(#kdlg button)']) for (const n of document.querySelectorAll(s)) {   /* K1 NEU: alle sichtbaren Knöpfe (Brief, Lupe, Glocke …) freihalten */ if (n.hidden || n.offsetParent === null && getComputedStyle(n).position !== 'fixed') continue; const r = n.getBoundingClientRect(); if (r.width > 2 && r.height > 2) o.push(r); } return o; };
 function place() {
   if (el.hidden && !cur) return; const bad = acting() /* POLISH: während Bau-/Verschieben-Leiste nur versteckt, danach wieder da */ || document.body.classList.contains('kregie') || !!$('kdlg') || ($('sheet') && !$('sheet').hidden); if (bad || hideUntil > performance.now()) { el.style.visibility = 'hidden'; return; }
   el.style.visibility = 'hidden'; el.hidden = false; const h = el.offsetHeight, w = el.offsetWidth, R = rects(), H = innerHeight;
@@ -129,4 +129,6 @@ function nb(page) {
   if (page === 0) $('nbc').appendChild(cycleCanvas());
   $('nbl').onclick = () => nb(nbPage - 1); $('nbr').onclick = () => nb(nbPage + 1);
 }
+// 28-UEBERLAPP: neue Karten (Gebiet-Kauf, Fundstück) erscheinen, während der Tipp schon steht → Platz regelmäßig neu prüfen
+setInterval(() => { if (cur && !el.hidden) try { place(); } catch (e) { /* egal */ } }, 600);
 })();
