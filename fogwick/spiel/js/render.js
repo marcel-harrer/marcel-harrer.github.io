@@ -1518,6 +1518,7 @@ function tap(cxp, cyp) {
   const [bx, by] = toBuf(cxp, cyp), S = SIM.S, ST = window.STORY;
   if (window.FUND) { const [X, Y] = screenToGround(bx, by + 8); if (FUND.tapAt(X, Y)) return; }   // Glühwürmchen-Schwarm
   if (window.K3GAST) { const [X, Y] = screenToGround(bx, by + 8); if (K3GAST.tapAt(X, Y)) return; }   // K3-P5: wartende Figur antippen → Szene
+  { const [hx, hy] = tileAt(cxp, cyp); if (window.K3WELT && K3WELT.at && hx >= 0 && hy >= 0 && hx < MW && hy < MH && K3WELT.at(hx, hy) === 'k3_hotel') { sel = null; ui.close && ui.close(); return K3WELT.tap('hotel'); } }   // HOTFIX-HOTEL: Tipp auf die Fläche der Hotel-Ruine hat Vorrang (Gebäude daneben/dahinter fangen ihn nicht ab)
   if (window.TIPP && TIPP.tap(hitsAt(cxp, cyp), cxp, cyp, openHit)) return;   // TIPP: mehrere Treffer → Auswahl-Fensterchen, Natur → Baum-Fenster
   let best = null, bd = 1e9;
   const cand = S.people.filter(p => p.st !== 'in' && p.st !== 'away'); for (const q of S.queue) for (const m of q.members) if (!m.hid) cand.push(m); if (SIM.wilma) cand.push(SIM.wilma);

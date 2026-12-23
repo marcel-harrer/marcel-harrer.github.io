@@ -184,6 +184,7 @@ function sichern() {
   if (f.k3_werk && TYP[f.k3_werk]) { const b = werkB(); if (!b || b.t !== TYP[f.k3_werk]) nachWahl(f.k3_werk, sw().tag == null); }
   if (f.reno_hotel && !hotelB() && bildDa('hotel')) { const W = window.K3WELT, p = W && W.feld('hotel'); if (p && !p.vor) { const pl = W.gib('hotel'), b = setze('hotel', pl.x, pl.y); if (b) hotelV(b); } else if (!f.k3_hotelStern) sternBrief(); }   // Dev-Sprung / fremder Stand: Flag ohne Haus
   if (sternNoetig()) sternBrief();
+  if (hotelB() && !f.reno_hotel) f.reno_hotel = 1;   // HOTFIX-HOTEL: Grand steht schon, Flag fehlt → Aufgabe nicht hängen lassen
   menue();
 }
 // ---------- Fenster: stilles Werk, Weiche (drei Karten), Besitz ändern ----------
@@ -257,7 +258,7 @@ function versWarte() {   // entschieden (oder Frist um)? Dann reden die sechs St
 }
 // ---------- Anschluss ----------
 function anschluss() {
-  const W = window.K3WELT; if (W && W.HOOK) { W.HOOK.hotel = () => { if (!hotelB()) ruineFenster(); }; W.HOOK.werk = () => { if (!werkB()) stillFenster(); }; }
+  const W = window.K3WELT; if (W && W.HOOK) { W.HOOK.hotel = () => { if (!hotelB()) ruineFenster(); else if (!F().reno_hotel) F().reno_hotel = 1; };   /* HOTFIX-HOTEL */ W.HOOK.werk = () => { if (!werkB()) stillFenster(); }; }
   if (window.K3) { K3.weiche = weicheFenster; K3.versammlung = versammlung; }
   const H = window.STORY_K3; if (H && !H._k3p5) { const r0 = H.read; H.read = it => (it && it.k3hotel ? sternLesen(it) : r0(it)); H._k3p5 = 1; }
 }
