@@ -126,7 +126,7 @@
   const vmIds = () => Object.keys(ARTEN).map(a => 'fo_' + a).concat(['fest', 'markttag']);
   function vorgemerkt() { const VM = window.VORMERK; return !!(VM && vmIds().some(i => VM.has(i))); }
   function zeitOk() { const s = S(); const h = s.time * 24; return h >= 9 && h <= 18; }
-  function ruhig() { return !(window.REGIE && (REGIE.busy || REGIE.pending)) && !(window.G && (G.ghost || G.tool)); }
+  function ruhig() { return !(window.REGIE && (REGIE.busy || REGIE.pending)) && !(window.G && (G.ghost || G.tool)) && !(window.FESTE && FESTE.heute()); }   // 29-FEST: kein Planer-Fest am Kalender-Festtag
   function kamera(pl) { if (!pl || !pl.mitte) return; const x = pl.mitte[0] * T, y = pl.mitte[1] * T;
     if (window.REGIE && REGIE.enabled && G.cine) { try { REGIE.play([['camTo', x, y, Math.min(5, Math.max(G.cine.get().z, 3.5)), 1.6], ['text', pl.banner, 3], ['back', 1.4]], { live: 1 }); return; } catch (e) { /* egal */ } }
     try { G.focus(x, y); } catch (e) { /* egal */ } }
@@ -135,19 +135,20 @@
   function verfuegbar(a) { const A = ARTEN[a]; if (A.ohne && ortVon(A.ohne)) return false; return true; }
   function eig(A, n) { const st = k => '+'.repeat(k) || '–'; const mag = A.mag.map(m => tx(INT[m] || L(m, m))).join(', ');
     return [A.kosten + '\u00a0G', Math.round(A.dauer / 6) + '\u00a0' + tx(L('Std.', 'h')), tx(L('Laune ', 'Mood ')) + st(A.laune), tx(L('Ansehen ', 'Renown ')) + st(A.ansehen), A.laeden ? tx(L('Läden ', 'Shops ')) + st(A.laeden) : '', n ? tx(L('bis {n} Gäste', 'up to {n} guests')).replace('{n}', n) : '', tx(L('mögen: ', 'liked by: ')) + mag].filter(Boolean).join(' · '); }
-  function planer() { const ui = window.ui; if (!ui || !ui._sheet) return false; const s = S(), nacht = !zeitOk(), VM = window.VORMERK, lauf = !!s.fest, vm = vorgemerkt();
+  function planer() { const ui = window.ui; if (!ui || !ui._sheet) return false; const s = S(), nacht = !zeitOk(), VM = window.VORMERK, lauf = !!s.fest, fh = window.FESTE && FESTE.heute(), vm = vorgemerkt();   // 29-FEST: fh = heute ist ein Kalender-Fest
     let h = '<h2>' + esc(tx(L('Fest planen', 'Plan a festival'))) + '</h2><div class="body kfo">';
     h += '<p class="mut sm">' + esc(tx(lauf ? L('Gerade läuft schon ein Fest.', 'A festival is already on.') : nacht ? L('Feste beginnen tagsüber (9–18 Uhr). Jetzt wird für morgen 9 Uhr vorgemerkt – sofort bezahlt, jederzeit stornierbar.', 'Festivals start by day (9 am–6 pm). Booking now for 9 am tomorrow – paid now, cancel any time.') : L('Wähle einen Ort und was dort passieren soll.', 'Pick a place and what should happen there.'))) + '</p>';
     if (VM) for (const v of (s.vormerk || [])) if (vmIds().includes(v.id)) h += '<div class="kfo-vm"><span>' + esc(VM.zeilen()[(s.vormerk || []).indexOf(v)] || VM.titel(v.id)) + '</span><button class="ghost" data-storno="' + esc(v.id) + '">' + esc(tx(L('Stornieren', 'Cancel'))) + '</button></div>';
+    if (fh && window.FESTTXT) h += '<p class="mut sm">' + esc(tx(FESTTXT.planerHeute).replace('{fest}', fh)) + '</p>'; if (window.FESTE) h += FESTE.planerHtml();   // 29-FEST: Feste im Jahr
     for (const o of ['markt', 'park', 'platz', 'sport']) { const r = ortVon(o), arten = Object.keys(ARTEN).filter(a => ARTEN[a].ort === o && verfuegbar(a));
       if (!arten.length && r) continue;
       const on = tx(ORTE[o].name), nn = r ? ortName(r) : ''; h += '<div class="kfo-ort' + (r ? '' : ' aus') + '"><b>' + esc(on) + (nn && nn !== on ? ' – ' + esc(nn) : '') + '</b>';
       if (!r) { h += '<small>' + esc(tx(ORTE[o].need)) + '</small></div>'; continue; }
       let n = 0; try { n = slots(r, platzDaten(r)).length; } catch (e) { n = 0; }
-      for (const a of arten) { const A = ARTEN[a], arm = s.gold < A.kosten, dis = lauf || vm || arm;
+      for (const a of arten) { const A = ARTEN[a], arm = s.gold < A.kosten, dis = lauf || vm || arm || !!fh;
         h += '<div class="kfo-art"><div><b>' + esc(tx(A.name)) + '</b><small>' + esc(tx(A.info)) + '</small><small class="kfo-eig">' + esc(eig(A, Math.min(n, s.people.length))) + '</small></div><button class="pri" data-art="' + a + '"' + (dis ? ' disabled' : '') + '>' + esc(tx(arm ? L('zu wenig Geld', 'not enough money') : nacht ? L('Für morgen vormerken', 'Book for tomorrow') : L('Starten', 'Start'))) + '</button></div>'; }
       h += '</div>'; }
-    h += '</div>'; const el = ui._sheet('festplan', h, null, 'kfit kpost');
+    h += '</div>'; const el = ui._sheet('festplan', h, null, 'kfit kpost'); if (window.FESTE) FESTE.planerBind(el);   // 29-FEST
     el.querySelectorAll('[data-art]').forEach(b => b.onclick = () => { const a = b.dataset.art; if (nacht) { if (VM && VM.add('fo_' + a)) ui.close(); return; } ui.close(); setTimeout(() => starte(a), 60); });
     el.querySelectorAll('[data-storno]').forEach(b => b.onclick = () => { VM && VM.storno(b.dataset.storno); planer(); });
     return true; }

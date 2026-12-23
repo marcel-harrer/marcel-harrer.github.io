@@ -40,6 +40,8 @@ const AKT = {
   angeln: { de: 'angelt am See', en: 'fishing at the lake', wde: 'angeln', wen: 'fishing', age: [[14, 82, 1]], h: [[5, 9.5], [15, 21]], sea: [0, 1, 2], at: ['see'], mode: 'stand', face: 1, prop: 'angeln', like: { angeln: 4, natur: 1, gelassen: 1, eigenbroetler: 1 }, arch: { landwirt: 1.5, arbeiter: 1.2 }, male: 1.3, fun: 1.5, calm: 4 },
   ruder: { de: 'rudert über den See', en: 'rowing on the lake', wde: 'Ruderboot fahren', wen: 'rowing', age: [[16, 70, 1]], h: [[10, 19]], sea: [1, 0], seaW: { 1: 1, 0: 0.4 }, at: ['wasser'], mode: 'boat', v: 8, prop: 'ruder', like: { natur: 1.2, sport: 1, romantisch: 1.5, abenteuerlustig: 1 }, fun: 3, calm: 3 },
   tret: { de: 'fährt Tretboot', en: 'on a pedal boat', wde: 'Tretboot fahren', wen: 'a pedal boat', age: [[8, 50, 1]], h: [[10, 18]], sea: [1], at: ['wasser'], mode: 'boat', v: 7, prop: 'tret', like: {}, fun: 4, calm: 1 },
+  segeln: { hafen: 1 /* 29-BOOTE */, de: 'segelt über den See', en: 'sailing on the lake', wde: 'segeln', wen: 'sailing', age: [[12, 72, 1]], h: [[10, 19]], sea: [0, 1, 2], at: ['wasser'], mode: 'boat', v: 11, prop: 'segeln', like: { natur: 1.5, sport: 1.5, abenteuerlustig: 1.5 }, fun: 4, calm: 3 },
+  bootangeln: { hafen: 1 /* 29-BOOTE */, anchor: 1, de: 'angelt draußen im Boot', en: 'fishing out on the lake', wde: 'im Boot angeln', wen: 'fishing from a boat', age: [[14, 80, 1]], h: [[6, 10], [15, 20.5]], sea: [0, 1, 2], at: ['wasser'], mode: 'boat', v: 7, prop: 'bootangeln', like: { angeln: 4, natur: 1, gelassen: 1 }, fun: 2, calm: 4 },
   schwimmen: { de: 'schwimmt im See', en: 'swimming in the lake', wde: 'schwimmen', wen: 'a swim', age: [[8, 60, 1.2]], h: [[11, 18]], sea: [1], at: ['wasser'], mode: 'swim', v: 6, prop: 'schwimmen', like: { sport: 2, draufgaenger: 1 }, fun: 4, calm: 2 },
   enten: { de: 'füttert die Enten', en: 'feeding the ducks', wde: 'Enten füttern', wen: 'feed the ducks', age: [[4, 10, 0.8], [60, 95, 1.2]], h: [[9, 17]], sea: [0, 1, 2, 3], at: ['see'], mode: 'stand', face: 1, prop: 'enten', like: { tiere: 3, tierlieb: 2 }, arch: { rentner: 2 }, fun: 2, calm: 2.5 },
   zeitung: { de: 'liest Zeitung im Grünen', en: 'reading the paper outdoors', wde: 'Zeitung lesen', wen: 'read the paper', age: [[40, 95, 1]], h: [[8, 18]], sea: [0, 1, 2], at: ['park', 'see'], mode: 'stand', prop: 'zeitung', like: { lesen: 2.5, klatsch: 1, gewohnheitstier: 1 }, arch: { rentner: 1.5, beamter: 1.5, wohlhabend: 1.3 }, fun: 1.5, calm: 2 },
@@ -68,11 +70,11 @@ const tileOf = p => [(p.x / T) | 0, ((p.y - 3) / T) | 0];
 const pxOf = (x, y) => [x * T + 8, y * T + 11];
 
 // ---------- See (Wasser-Kacheln und Ufer) ----------
-let lake = null, lakeK = null;
+let lake = null, lakeK = null, lakeV = -1;
 // größter See der Karte (Teiche zählen mit); Ziel = erreichbare Ufer-Kachel (SIM.seeSpot als Vorzug)
 function lakeData() {
-  const sp0 = SIM.seeSpot(); if (!sp0) return null; if (lakeK === sp0 && lake !== undefined) return lake;
-  lakeK = sp0; lake = null; const MW = SIM.MW || 60, MH = SIM.MH || 40, seen = new Uint8Array(MW * MH); let best = null;
+  const sp0 = SIM.seeSpot(); if (!sp0) return null; const tv = SIM.terVer || 0; if (lakeK === sp0 && lakeV === tv && lake !== undefined) return lake;   // 29-BOOTE: auch nach Geländeänderung (29-WASSER)
+  lakeK = sp0; lakeV = tv; lake = null; const MW = SIM.MW || 60, MH = SIM.MH || 40, seen = new Uint8Array(MW * MH); let best = null;
   for (let y0 = 0; y0 < MH; y0++) for (let x0 = 0; x0 < MW; x0++) {
     if (seen[y0 * MW + x0] || !wOk(x0, y0)) continue; const water = [], q = [[x0, y0]]; seen[y0 * MW + x0] = 1;
     while (q.length) { const c = q.pop(); water.push(c); for (const [dx, dy] of WV) { const x = c[0] + dx, y = c[1] + dy; if (x < 0 || y < 0 || x >= MW || y >= MH || seen[y * MW + x] || !wOk(x, y)) continue; seen[y * MW + x] = 1; q.push([x, y]); } }
@@ -88,6 +90,9 @@ function lakeData() {
 }
 const wOk = (x, y) => ter(x, y) === W_ && (!SIM.unlocked || SIM.unlocked(x, y));   // nur freigeschaltetes Tal (kein Nebel-Gebiet)
 const isWater = wOk;
+// 29-BOOTE: Punkt (Welt, ohne Figuren-Versatz) liegt mit Rand m im offenen Wasser – nicht am Ufer, nicht im Hafen/Steg
+const harb = (x, y) => !!(window.BESONDER && BESONDER.blocks && BESONDER.blocks(x, y));
+function deep(x, y, m) { for (const [dx, dy] of [[-m, -m], [m, -m], [-m, m], [m, m], [0, 0]]) { const X = Math.floor((x + dx) / T), Y = Math.floor((y + dy) / T); if (!wOk(X, Y) || harb(X, Y)) return false; } return true; }
 
 // ---------- Orte ----------
 function nearest(p, t) { const q = PE.posTile(p); let best = null, bd = 30; for (const b of S().b) { if (b.t !== t || b.closed || !SIM.isOpen(b)) continue; const d = SIM.doorOf(b), dd = Math.abs(d[0] - q[0]) + Math.abs(d[1] - q[1]); if (dd < bd) { bd = dd; best = b; } } return best; }
@@ -106,6 +111,8 @@ function kindOfAct(L) { if (L.fl) return 'park'; if (L.see) return 'see';   /* F
 function weight(p, id, kinds) {
   const a = AKT[id]; if (!a) return 0; let w = ageW(a, p.age); if (!w) return 0;
   const h = hour(), sea = SIM.season(), rn = raining();
+  if (a.hafen) return 0;   // 29-BOOTE: Segeln/Bootsangeln nur mit einem Boot vom Hafen (js/boote.js)
+  if (a.mode === 'boat' && (nBoat >= 2 || (window.BOOTE && BOOTE.da))) return 0;   // 29-BOOTE: mit Hafen kommen alle Boote vom Bootsverleih; ohne Hafen höchstens 2 eigene Boote
   if (!hourOk(a, h) || !a.sea.includes(sea)) return 0;
   if (a.snow && !snowLies()) return 0;   // 28-WINTER: Schneemann, Schlitten, Eislaufen nur bei liegendem Schnee
   if (rn ? !(a.rain === 'ok' || a.rain === 'only') : a.rain === 'only') return 0;
@@ -179,6 +186,9 @@ function init(p, k) {
     const q = tileOf(p), c = L.shore.filter(s => Math.abs(s[0] - L.sp.x) + Math.abs(s[1] - L.sp.y) < 10).sort(() => R() - 0.5);
     c.sort((a, b) => Math.abs(a[0] - q[0]) + Math.abs(a[1] - q[1]) - Math.abs(b[0] - q[0]) - Math.abs(b[1] - q[1]) + (R() - 0.5) * 6);
     for (let i = 0; i < Math.min(6, c.length); i++) { const s = c[i], path = SIM.pathFor(q[0], q[1], s[0], s[1]); if (path && path.length < 14) { const e = pxOf(s[0], s[1]); path.push([e[0] + s[2] * 4, e[1] + s[3] * 4]); k.walkTo = path; k.face = dirOfVec(s[2], s[3]); break; } }
+  } else if (L && k.boot) {   // 29-BOOTE: Boot vom Hafen – zu Fuß zum Steg, dort einsteigen (js/boote.js)
+    const q = tileOf(p), B = k.boot, path = SIM.pathFor(q[0], q[1], B.tile[0], B.tile[1]);
+    if (path && path.length < 40) { for (const w of B.walk) path.push(w.slice()); k.walkTo = path; k.wetGo = 1; k.shore = B.pier.slice(); } else { k.fail = 1; k.boot = null; }
   } else if (L) {
     const q = tileOf(p); let best = null, bd = 1e9; for (const w of L.water) { const d = Math.abs(w[0] - q[0]) + Math.abs(w[1] - q[1]); if (d < bd) { bd = d; best = w; } }
     k.shore = [p.x, p.y]; if (best && bd < 4) { const e = pxOf(best[0], best[1]); k.walkTo = [e]; k.wetGo = 1; } else { k.init = true; k.fail = 1; }
@@ -206,12 +216,16 @@ function roamLand(p, k, a) {
 }
 function roamWater(p, k) {
   const L = lakeData(); if (!L) return null; const q = tileOf(p);
-  for (let i = 0; i < 8; i++) { const w = L.water[(R() * L.water.length) | 0]; if (Math.abs(w[0] - q[0]) + Math.abs(w[1] - q[1]) > 6) continue;
-    let ok = true; for (let s = 1; s < 5; s++) { const t = s / 5, x = Math.round(q[0] + (w[0] - q[0]) * t), y = Math.round(q[1] + (w[1] - q[1]) * t); if (!isWater(x, y)) { ok = false; break; } }
-    if (!ok) continue; const e = pxOf(w[0], w[1]); return [[e[0] + (R() - 0.5) * 8, e[1] + (R() - 0.5) * 6]]; }
+  const boat = AKT[k.id] && AKT[k.id].mode === 'boat', mg = boat ? 4.5 : 1.5;   // 29-BOOTE: Abstand der Mitte zum Ufer (Rumpf)
+  for (let i = 0; i < 10; i++) { const w = L.water[(R() * L.water.length) | 0]; if (Math.abs(w[0] - q[0]) + Math.abs(w[1] - q[1]) > 6) continue;
+    const e = pxOf(w[0], w[1]), tx = e[0] + (R() - 0.5) * 8, ty = e[1] + (R() - 0.5) * 6, n = Math.max(2, Math.ceil(Math.hypot(tx - p.x, ty - p.y) / 3)); let ok = true;
+    for (let s = 1; s <= n; s++) { const t = s / n; if (!deep(p.x + (tx - p.x) * t, p.y - 3 + (ty - p.y) * t, mg)) { ok = false; break; } }   // dichte Prüfung: nie über Land, nie durch den Steg
+    if (ok) return [[tx, ty]]; }
   return null;
 }
+let nBoat = 0;   // 29-BOOTE: Boote gerade auf dem Wasser (für die Wahl)
 function moveAll(dt) {
+  { let n = 0; for (const p of ACTIVE) { const k = AK.get(p); if (k && AKT[k.id].mode === 'boat' && (k.wet || k.wetGo)) n++; } nBoat = n; }
   for (const p of ACTIVE) {
     const k = AK.get(p); if (!k) { ACTIVE.delete(p); continue; }
     if (p.act !== k.act) { if (!(p.act && p.act.type === 'weg' && p.act.then === k.act)) end(p, k); continue; }
@@ -223,15 +237,18 @@ function moveAll(dt) {
       if (a.pair === 'neben') { const sv = [-wv[1], wv[0]], tx = ld.x + sv[0] * 7 - wv[0] * 2, ty = ld.y + sv[1] * 7 - wv[1] * 2, dd = Math.hypot(tx - p.x, ty - p.y); if (dd > 40) { p.x = tx; p.y = ty; } else if (dd > 0.5) { const v = Math.min(dd, a.v * 1.6 * dt); p.x += (tx - p.x) / dd * v; p.y += (ty - p.y) / dd * v; } p.moving = ld.moving; p.anim = ld.anim + 2; continue; }
       if (!k.placed) { const off = PAIR_OFF[a.pair]; if (off) { p.x = ld.x + wv[0] * off; p.y = ld.y + wv[1] * off; setDir(p, 3 - d); } else { const sv = [-wv[1], wv[0]]; p.x = ld.x - sv[0] * 4 + wv[0] * 2; p.y = ld.y - sv[1] * 4 + wv[1] * 2; setDir(p, d); } k.placed = 1; k.act.until = ld.act.until; }
       p.moving = 0; continue; }
-    if (k.walkTo) { const done = step(p, k.walkTo, k.wetGo ? 12 : 17, dt); p.moving = 1; p.anim += dt * 7; if (done) { k.walkTo = null; p.moving = 0; if (k.wetGo) { k.wet = 1; k.wetGo = 0; } else if (k.face != null) setDir(p, k.face); if (k.act.until < now() + 5) k.act.until = now() + 5 + ((R() * 4) | 0); } continue; }
+    if (k.walkTo) { const done = step(p, k.walkTo, k.wetGo ? 12 : 17, dt); p.moving = 1; p.anim += dt * 7; if (done) { k.walkTo = null; p.moving = 0; if (k.wetGo) { k.wet = 1; k.wetGo = 0; if (k.boot) { const B = k.boot; p.x = B.board[0]; p.y = B.board[1]; k.path = B.out.map(w => w.slice()); if (k.act.until < now() + B.dur) k.act.until = now() + B.dur; } } else if (k.face != null) setDir(p, k.face); if (k.act.until < now() + 5) k.act.until = now() + 5 + ((R() * 4) | 0); } continue; }
     if (k.fail) { p.moving = 0; continue; }
     if (a.mode === 'stand') { p.moving = 0; continue; }
     const wetM = a.mode === 'boat' || a.mode === 'swim' || a.mode === 'ice';
-    if (wetM && now() >= k.act.until - 1 && !k.back) { k.back = 1; const s = k.shore; k.path = s ? [s.slice()] : null; }
+    if (k.wet && !isWater((p.x / T) | 0, ((p.y - 3) / T) | 0) && !(k.boot && k.boot.ok(p.x, p.y))) { end(p, k); continue; }   // 29-BOOTE/29-WASSER: Wasser zugeschüttet → still an Land
+    if (wetM && now() >= k.act.until - (k.boot ? 2 : 1) && !k.back) { k.back = 1; const s = k.shore; k.path = k.boot ? k.boot.out.slice().reverse().map(w => w.slice()).concat([k.boot.board.slice()]) : s ? [s.slice()] : null; if (k.boot) k.boot.back(p, k.path); }
     if (!k.path || !k.path.length) {
-      if (k.back) { k.wet = 0; k.fail = 1; p.moving = 0; continue; }
+      if (k.back) { if (k.boot && k.wet) { p.x = k.boot.pier[0]; p.y = k.boot.pier[1]; k.act.until = Math.min(k.act.until, now() + 1); } k.wet = 0; k.fail = 1; p.moving = 0; continue; }   // 29-BOOTE: angelegt, ausgestiegen
+      if (k.anchor) { p.moving = 0; continue; }   // 29-BOOTE: Angler liegt vor Anker
       if (k.wait > 0) { k.wait -= dt; p.moving = 0; continue; }
       k.path = wetM ? roamWater(p, k) : roamLand(p, k, a); if (!k.path) { k.wait = 1.5; p.moving = 0; continue; }
+      if (a.anchor && k.wet) k.anchor = 1;   // 29-BOOTE: eine Fahrt hinaus, dann Anker werfen
       if (wetM && a.mode !== 'ice' && R() < 0.4) k.wait = 2 + R() * 3;
       else if (a.mode === 'walk' && a.v < 15 && R() < 0.6) k.wait = 0.8 + R() * 2.2;   // beim Spazieren kurz stehen bleiben und schauen
     }
@@ -271,7 +288,8 @@ PE.lookNow = function (p) {
   if (!k || !k.init || k.walkTo || p.act !== k.act || p.st !== 'out' || !L) return L;
   try {
     const a = AKT[k.id], zs = G.zoomScale, far = typeof zs === 'number' && zs < ZFAR, AA = window.AKTART;
-    const prop = far || !AA || (k.fail && !k.wet) ? null : (k.wet || !(a.mode === 'boat' || a.mode === 'swim' || a.mode === 'ice') ? k.prop : null);
+    const inBoat = k.wet && a.mode === 'boat';   // 29-BOOTE: im Boot immer sitzend (Rumpf zeichnet js/boote.js), auch weit weg gezoomt
+    const prop = (far && !inBoat) || !AA || (k.fail && !k.wet) ? null : (k.wet || !(a.mode === 'boat' || a.mode === 'swim' || a.mode === 'ice') ? k.prop : null);
     const nph = prop ? AA.phases(prop) : 1, ph = nph > 1 ? Math.floor(SIM.clockT * (prop === 'drachen' ? 1.6 : prop === 'frisbee' ? 3.2 : 3)) % nph : 0;
     if (!prop && !a.look) return L;
     if (k.lb !== L) { k.lb = L; k.lc = {}; }
@@ -279,7 +297,7 @@ PE.lookNow = function (p) {
     o = Object.assign({}, L);
     if (a.look && a.look.acc) { const acc = Array.isArray(o.accessory) ? o.accessory.filter(x => !/^walkman/.test(x)) : o.accessory ? [o.accessory] : []; acc.push(a.look.acc); o.accessory = acc; }
     if (a.look && a.look.head && !o.head) o.head = 'stirnband:' + (['pink', 'tuerkis', 'weiss', 'gelb'][p.id % 4]);
-    if (prop) Object.defineProperty(o, '__akt', { value: { prop, ph, n: p.id, old: p.age >= 50, season: SIM.season() }, enumerable: false });
+    if (prop) Object.defineProperty(o, '__akt', { value: { prop, ph, n: p.id, old: p.age >= 50, season: SIM.season(), h3: inBoat && window.BOOTE ? 1 : 0 /* 29-BOOTE */ }, enumerable: false });
     return k.lc[key] = o;
   } catch (e) { return L; }
 };
@@ -289,11 +307,11 @@ function wrapMake() {
   const PA = window.PEOPLEART; if (!PA || !PA.make || PA.make._akt) return; const oMake = PA.make;
   const mk = function (look) {
     const base = oMake.apply(this, arguments), ak = look && look.__akt; if (!ak || !window.AKTART || !base || typeof base.get !== 'function') return base;
-    const key = base.key + '|A' + ak.prop + ak.ph + '|' + ak.n + (ak.old ? 'o' : '') + ak.season; let f = FIGS.get(key); if (f) return f;
+    const key = base.key + '|A' + ak.prop + ak.ph + '|' + ak.n + (ak.old ? 'o' : '') + ak.season + (ak.h3 ? 'h' : ''); let f = FIGS.get(key); if (f) return f;
     f = { look: base.look, key, w: base.w, h: base.h, ax: base.ax, ay: base.ay, frames: 4, norm: base.norm,
       get(anim, dir, frame) { if (typeof anim === 'number') { frame = anim; anim = 'walk'; } anim = anim === 'idle' || anim === 'talk' ? anim : 'walk'; dir = (dir | 0) & 3; frame = anim === 'walk' ? ((frame | 0) % 4 + 4) % 4 : 0;
         const sk = key + anim + frame + dir; let s = SPR.get(sk); if (s) return s; const b = base.get(anim, dir, frame); if (!b || !b.alb) return b;
-        try { s = AKTART.compose(b, ak.prop, dir, ak.ph, { n: ak.n, old: ak.old, season: ak.season }); } catch (e) { s = b; }
+        try { s = AKTART.compose(b, ak.prop, dir, ak.ph, { n: ak.n, old: ak.old, season: ak.season, h3: ak.h3 }); } catch (e) { s = b; }
         SPR.set(sk, s); if (SPR.size > MAXS) SPR.delete(SPR.keys().next().value); return s; } };
     FIGS.set(key, f); if (FIGS.size > MAXF) FIGS.delete(FIGS.keys().next().value); return f;
   };
@@ -318,5 +336,9 @@ window.AKT = {
   // erzwingt eine Aktivität (nur Test): Person geht sofort hin, Prüfungen zu Alter/Uhrzeit werden übersprungen
   force(pid, id, kind) { const p = SIM.personById(pid); if (!p || !AKT[id]) return false; const k0 = AK.get(p); if (k0) end(p, k0); const pl = kind ? Object.assign({ kind }, placeFor(p, kind)) : choosePlace(p, id); if (!pl || !pl.target) return false; return begin(p, id, pl, null); },
   weight, lakeData, perf: PERF,
+  // 29-BOOTE: Bootsverleih am Hafen (js/boote.js). frei(p) = hat gerade Freizeit; boot(pid, id, B) = mit Boot B hinausfahren; boote() = wer gerade im Boot sitzt
+  frei: p => !!free(p) || !!(p && !AK.has(p) && !p.queue && p.st !== 'away' && !(p.verletzt > 0) && !PE.shouldWork(p) && !inWin(hour(), p.bed, p.wake) && (A => A && A.type === 'freizeit' && !A.akt)(p.act && p.act.type === 'weg' ? p.act.then : p.act)), /* auch wer gerade zu einem Ausflug unterwegs ist */ ageOk: (p, id) => !!AKT[id] && ageW(AKT[id], p.age) > 0, deep,
+  boot(pid, id, B) { const p = SIM.personById(pid), a = AKT[id], L = lakeData(); if (!p || !a || !L || AK.has(p)) return false; if (!begin(p, id, { kind: 'wasser', target: { see: 1, x: B.tile[0], y: B.tile[1], t: 'see' } }, null)) return false; const k = AK.get(p); if (!k) return false; k.boot = B; return true; },
+  boote() { const out = []; for (const p of ACTIVE) { const k = AK.get(p); if (!k || p.act !== k.act || p.st !== 'out') continue; const a = AKT[k.id]; if (a.mode === 'boat' && k.wet) out.push({ p, id: k.id, slot: k.boot ? k.boot.slot : null, moving: !!(k.path && k.path.length) && !(k.wait > 0) }); else if (k.boot) out.push({ p, id: k.id, slot: k.boot.slot, land: 1 }); } return out; },
 };
 })();

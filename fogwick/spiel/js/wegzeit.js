@@ -143,16 +143,19 @@
     for (let i = 0; i < n; i++) { R[i] = new Float64Array(n); for (let j = 0; j < n; j++) R[i][j] = i === j ? 0 : pos[i] === INF || pos[j] === INF ? INF : Math.abs(pos[j] - pos[i]); }
     return { cells, R, n };
   }
+  let linesFn = null;   // 29-BUS: mehrere Linien (js/buslinien.js) – je Linie eigene Matrix, Wartezeit nach Takt
+  function busMulti(L) { const ms = []; for (const o of L || []) { const m = busMatrix(o.stops); if (m) { m.wait = o.wait; ms.push(m); } } return ms.length ? { multi: ms } : null; }
   function busFor(stops) {
-    if (stops === undefined) { if (!busC || busC.k !== ver) { const s = stopsNow(); busC = { k: ver, m: busMatrix(s) }; } return busC.m; }
+    if (stops === undefined) { const lk = linesFn ? linesFn.key() : ''; if (!busC || busC.k !== ver || busC.lk !== lk) { const L = linesFn ? linesFn.lines() : null; busC = { k: ver, lk, m: L ? busMulti(L) : busMatrix(stopsNow()) }; } return busC.m; }   // 29-BUS
     return busMatrix(stops);
   }
   // Bus-Zeit a→b in Zehntel-Min. (Gehen zur Haltestelle + Warten + Fahrt + Gehen); INF wenn kein Bus
   function busTime(a, b, m) {
     if (!m) return INF; let best = INF;
+    if (m.multi) { for (const x of m.multi) { const v = busTime(a, b, x); if (v < best) best = v; } return best; }   // 29-BUS
     const wa = [], wb = [];
     for (let i = 0; i < m.n; i++) { const f = field(m.cells[i], 0); wa[i] = at(f, a); wb[i] = at(f, b); }
-    for (let i = 0; i < m.n; i++) { if (wa[i] === INF) continue; for (let j = 0; j < m.n; j++) { if (i === j || wb[j] === INF) continue; const v = wa[i] + CFG.busWait * U + m.R[i][j] + wb[j]; if (v < best) best = v; } }
+    for (let i = 0; i < m.n; i++) { if (wa[i] === INF) continue; for (let j = 0; j < m.n; j++) { if (i === j || wb[j] === INF) continue; const v = wa[i] + (m.wait != null ? m.wait : CFG.busWait) * U + m.R[i][j] + wb[j]; if (v < best) best = v; } }
     return best;
   }
 
@@ -321,7 +324,7 @@
 
   const api = {
     CFG, attach, rebuild: () => { ver = null; check(); }, check, minutes, commute, weight, level, offersFor, offerText,
-    jobScore, jobPen, pen, betterOpen, assignJobs, switchCands, commuteMood, cover, hints, busPreview, lineOrder, tx, TX,   // K3-P4: lineOrder
+    jobScore, jobPen, pen, betterOpen, assignJobs, switchCands, commuteMood, cover, hints, busPreview, lineOrder, tx, TX, setLines(f) { linesFn = f || null; busC = null; }, busOnly(from, b) { check(); const m = busFor(); if (!m) return Infinity; const v = busTime(Array.isArray(from) ? cellOf(from) : bCell(from), bCell(b), m); return v === INF ? Infinity : Math.round(v / 2) / 10; },   // 29-BUS: nur Bus (Gehen zum Halt + Warten + Fahrt + Gehen)   // K3-P4: lineOrder
     // Vorrechnen: alle Angebots-Felder (Gehen; mit car=true auch Auto) sofort statt bei Bedarf
     warm(car) { check(); for (const o of offerList()) { field(o.cell, 0); if (car) field(o.cell, 1); } const m = busFor(); return fields.size; },
     // Vorrechnen in Häppchen (je Bild aufrufen): rechnet Gehen-Felder der Angebote, bis ms verbraucht sind; true = fertig

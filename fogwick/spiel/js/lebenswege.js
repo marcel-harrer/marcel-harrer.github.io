@@ -134,6 +134,38 @@ Object.assign(EN, { lw_a_jz4: 'Now I know: {b}. No doubt about it.',
   lw_st_ja: 'Yes, arrange it', lw_st_nein: 'Cancel', lw_st_voll: 'All positions are taken: {b}.', lw_st_vm: 'Put on the list', lw_st_vmH: 'Gets the next open position.',
   lw_st_vmIst: 'On the list for: {b}', lw_st_vmX: 'Take off the list', lw_st_keins: 'Not in town yet: {b}.', lw_st_keinsH: 'Gets the first job there once it’s built.', lw_st_brett: 'It’s on the wish board.',
   lw_st_ok: 'Now works where it fits: {b}.', lw_st_toast: '{n} got the dream job: {b}.' });
+// 29-LAGE: Ziel-Sätze und Kapitel nach Art × Lage, Sanduhr-Sätze, Pächter-Band (Fragen und Kennenlernen Konzept.md, D/G1)
+// {G}/{ga}/{gp} = Gebäude-Gattung (Die Werkstatt/die Werkstatt/sie …), EN {g} = workshop/shop/place/farm
+Object.assign(DE, {
+  lw_zl_ohne: 'Ein eigener Laden. Aber erst mal irgendwo anfangen.', lw_zl_fremd: 'Raus aus dem falschen Kittel. Rein in meinen eigenen Laden.', lw_zl_fach: 'Ich kann’s. Jetzt fehlt nur noch die eigene Tür.',
+  lw_z_pacht: '{G} läuft unter meinem Namen. Jetzt soll {gp} mir auch gehören.', lw_zl_eigner: 'Ein Laden ist gut. Ein Betrieb, der bleibt, ist besser.',
+  lw_zh_ohne: 'Ein eigenes Dach. Erst die Arbeit, dann die Ziegel.', lw_zh_rentner: 'Einmal im Leben keine Miete mehr zahlen.', lw_zh_student: 'Nach dem Wohnheim: eine Tür, die nur ich aufsperre.',
+  lw_zk_schueler: 'Die Schule fertig machen. Dann zeig ich’s allen.', lw_zk_student: 'Den Abschluss. Und danach bitte hier eine Stelle, nicht hinterm Tal.', lw_zk_ohne: 'Eine Arbeit. Dann die richtige. In der Reihenfolge.',
+  lw_zk_fremd: 'Ich hab eine Stelle. Ich hätte gern meine.', lw_zk_fach: 'Bleiben dürfen, wo ich hingehöre.',
+  lw_zf_paar: 'Zu zweit sind wir. Jetzt fehlt das Zimmer mit den Tapeten-Bärchen.', lw_zf_rentner: 'Dass sonntags wieder jemand klingelt.', lw_zr_arbeit: 'Feierabend, der seinen Namen verdient.',
+  lw_zt_schueler: 'Üben, bis mich einer hört. Hausaufgaben zählen nicht.',
+  lw_k_pacht0: 'Läuft rund', lw_k_pacht1: 'Der Kaufpreis', lw_k_pacht2: 'Mein Name im Grundbuch',
+  lw_s_zeit1: 'Eigentlich ist alles da. Es muss sich nur noch setzen.', lw_s_zeit2: 'Frag mich in ein paar Wochen. Ich glaub, dann hab ich gute Nachrichten.',
+  lw_s_zeit_fach: 'Das Handwerk hab ich. Jetzt muss es nur noch jeder merken.', lw_s_zeit_geld: 'Das Polster wächst. Langsam, aber es wächst.',
+  lw_s_rund1: 'Pacht zahlen und trotzdem was übrig haben. Das wär’s schon.', lw_s_rund2: 'An guten Tagen ist die Werkbank voll. An den anderen kehr ich zweimal.', lw_s_rund3: 'Mehr Häuser in der Gegend, mehr Kundschaft vor der Tür. So einfach ist das.',
+  lw_s_kaufgeld1: 'Jeden Monat überweis ich Pacht. Ich würd lieber abzahlen.', lw_s_kaufgeld2: 'Ich leg was zurück. Für den Tag, an dem ich mich traue zu fragen.', lw_s_kaufgeld3: 'Mit einer Sparkasse im Ort ginge das schneller. Die leiht einem den Rest.',
+  lw_s_kauf1: 'Ich hab {ga} schon dreimal im Kopf gekauft.', lw_s_kauf2: 'Das Geld liegt bereit. Der Brief ans Rathaus auch. Fast.', lw_s_kauf3: 'Wenn die Stadt verkauft, unterschreib ich noch am selben Tag.',
+  lw_m_lage: '{n} sieht die Dinge jetzt anders.' });
+Object.assign(EN, {
+  lw_zl_ohne: 'A shop of my own. First, a foot in any door.', lw_zl_fremd: 'Out of the wrong apron. Into a shop of my own.', lw_zl_fach: 'I know the trade. All I’m missing is my own door.',
+  lw_z_pacht: 'The {g} runs under my name. Now I want it to be mine.', lw_zl_eigner: 'A shop is good. A business that lasts is better.',
+  lw_zh_ohne: 'A roof of our own. Job first, shingles after.', lw_zh_rentner: 'Just once in my life, no more rent.', lw_zh_student: 'After the dorm: a door only I unlock.',
+  lw_zk_schueler: 'Finish school. Then I’ll show them.', lw_zk_student: 'The degree. And then a job here, please, not past the valley.', lw_zk_ohne: 'A job. Then the right one. In that order.',
+  lw_zk_fremd: 'I’ve got a job. I’d like mine.', lw_zk_fach: 'Getting to stay where I belong.',
+  lw_zf_paar: 'There’s two of us. Now for the room with the teddy-bear wallpaper.', lw_zf_rentner: 'Someone ringing the bell on Sundays again.', lw_zr_arbeit: 'An evening that’s actually mine.',
+  lw_zt_schueler: 'Practise till someone hears me. Homework doesn’t count.',
+  lw_k_pacht0: 'Running Smoothly', lw_k_pacht1: 'The Asking Price', lw_k_pacht2: 'My Name on the Deed',
+  lw_s_zeit1: 'It’s all there, really. It just has to settle.', lw_s_zeit2: 'Ask me in a few weeks. I think I’ll have good news.',
+  lw_s_zeit_fach: 'I’ve got the craft. Now people just have to notice.', lw_s_zeit_geld: 'The cushion’s growing. Slowly, but it’s growing.',
+  lw_s_rund1: 'Pay the lease and still have something left. That’d do.', lw_s_rund2: 'On good days the bench is full. On the others I sweep twice.', lw_s_rund3: 'More houses nearby, more customers at the door. Simple as that.',
+  lw_s_kaufgeld1: 'Every month I pay the lease. I’d rather be paying it off.', lw_s_kaufgeld2: 'I’m putting money aside. For the day I dare to ask.', lw_s_kaufgeld3: 'A savings bank in town would speed it up. They’d lend me the rest.',
+  lw_s_kauf1: 'I’ve bought the {g} three times over in my head.', lw_s_kauf2: 'The money’s ready. So’s the letter to Town Hall. Nearly.', lw_s_kauf3: 'If the town will sell, I’ll sign the very same day.',
+  lw_m_lage: '{n} sees things differently now.' });
 try { Object.assign(root.I18N.de, DE); Object.assign(root.I18N.en, EN); } catch (e) { /* egal */ }
 const tx = (k, o, l) => fill(((l || (en() ? 'en' : 'de')) === 'en' ? EN : DE)[k] || DE[k] || k, o);
 const tt = (k, o) => { try { return root.t ? root.t(k, o) : k; } catch (e) { return k; } };
@@ -143,9 +175,10 @@ const ARTEN = ['haus', 'laden', 'traum', 'familie', 'karriere', 'ruhe'];
 const KAP = {   // je Art 3 Bedingungen (intern) – der Spieler sieht nur Titel, Bild und Sätze
   haus: ['job', 'geld', 'platzH'], laden: ['fach', 'geld', 'platzL'], traum: ['traum', 'traum', 'traum'],
   familie: ['freunde', 'paar', 'zuhauseF'], karriere: ['schule', 'wunsch', 'dabei'], ruhe: ['ruhig', 'freunde', 'stille'],
+  pacht: ['rund', 'kaufgeld', 'kauf'],   // 29-LAGE: Pächter-Band „soll mir gehören“ (Laden/Karriere × Pächter)
 };
-const BILD = { haus: ['koffer', 'muenze', 'haus'], laden: ['hammer', 'muenze', 'schluessel'], traum: ['note', 'koepfe', 'stern'], familie: ['koepfe', 'herz', 'haus'], karriere: ['buch', 'koffer', 'stern'], ruhe: ['blatt', 'koepfe', 'bank'] };
-const CFG = { geldH: 120, geldL: 90, fachTage: 20, dabeiTage: 30, stilleTage: 20, spieler: 15, kap: 10, kapSp: 15, rede: 39, deckel: 79, deckel2: 99, frage: 2, antragChance: 0.35, ch: 0.04, /* 27B-PRUEF: 21%→Ziel 10–20% */ chSp: 0.25, reichHaus: ['wohlhabend', 'reich'] };
+const BILD = { haus: ['koffer', 'muenze', 'haus'], laden: ['hammer', 'muenze', 'schluessel'], traum: ['note', 'koepfe', 'stern'], familie: ['koepfe', 'herz', 'haus'], karriere: ['buch', 'koffer', 'stern'], ruhe: ['blatt', 'koepfe', 'bank'], pacht: ['hammer', 'muenze', 'buch'] };
+const CFG = { geldH: 120, geldL: 90, fachTage: 20, dabeiTage: 30, stilleTage: 20, spieler: 15, kap: 10, kapSp: 15, rede: 39, deckel: 79, deckel2: 99, frage: 2, antragChance: 0.35, ch: 0.04, /* 27B-PRUEF: 21%→Ziel 10–20% */ chSp: 0.25, reichHaus: ['wohlhabend', 'reich'], rundTage: 14, rundKu: 0.5, kaufAnteil: 0.3 /* 29-LAGE [S] */ };
 const day = () => (S() ? S().day || 0 : 0);
 const pById = id => { try { return SIM().personById(+id); } catch (e) { return null; } };
 const bOf = id => { try { return SIM().bOf(id); } catch (e) { return null; } };
@@ -161,6 +194,65 @@ const archJobs = p => { try { return ((root.PEOPLE && root.PEOPLE.ARCH[p.arch]) 
 const rel2 = p => { let n = 0; for (const k in p.rel || {}) if (p.rel[k] > 25 && pById(k)) { n++; if (n >= 2) break; } return n; };
 const bankBld = () => { try { const v = SIM().bankB; return (typeof v === 'function' ? v() : v) || null; } catch (e) { return null; } };
 const laerm = p => { const h = bOf(p.home); if (!h) return 9; try { return (SIM().effectsAt(h.x, h.y) || {}).laerm || 0; } catch (e) { return 0; } };
+
+// ------------------------------------------------------------------------------------------------ 29-LAGE: Lage × Art (Konzept D1–D4, G1)
+function lage(p) {   // eigner · paechter · student · ohne · fach · fremd · rentner · schueler
+  if (p.role === 'rentner') return 'rentner'; if (p.role === 'schueler' || (p.age || 0) < 18) return 'schueler';
+  const pb = p.pacht ? bOf(p.pacht) : null, jb = p.job ? bOf(p.job) : null;
+  if ((pb && pb.eigen === p.id) || (jb && jb.eigen === p.id && DB(jb).gewinn)) return 'eigner';
+  if (pb) return 'paechter';
+  const h = bOf(p.home); if (p.stu || ((p.age || 0) <= 24 && h && h.t === 'studentenheim')) return 'student';
+  if (!jb) return 'ohne';
+  return archJobs(p).includes(jb.t) || jobPasst(p) ? 'fach' : 'fremd';
+}
+const curSet = p => (p.lw && p.lw.ks === 'pacht' ? 'pacht' : artOf(p));   // welcher Kapitel-Satz gerade gilt
+const GAT = { w: { G: 'Die Werkstatt', ga: 'die Werkstatt', gp: 'sie', g: 'workshop' }, d: { G: 'Der Laden', ga: 'den Laden', gp: 'er', g: 'shop' }, l: { G: 'Das Lokal', ga: 'das Lokal', gp: 'es', g: 'place' }, h: { G: 'Der Hof', ga: 'den Hof', gp: 'er', g: 'farm' } };
+function gat(p) { const b = bOf(p.pacht || p.job), c = b ? DB(b).cat : ''; return GAT[c === 'industry' ? 'w' : c === 'food' ? 'l' : c === 'farm' ? 'h' : 'd']; }
+const TON = { angsthase: 's', vertraeumt: 's', eigenbroetler: 's', verschwiegen: 's', fenstergucker: 's', abenteuerlustig: 'f', reizbar: 'f', klatschmaul: 'f', gelassen: 't', geizig: 't', morgenmuffel: 't', gewohnheitstier: 't' };
+const ton = p => { for (const t of p.traits || []) if (TON[t]) return TON[t]; return ''; };   // fest je Person aus den Eigenschaften
+const istPaar = p => { const f = p.fam; return (p.age || 0) >= 18 && !!(f && f.pa && ['p', 'v', 'e'].includes(f.st)); };
+function zielKey(p) {   // Lage-Sätze haben Vorrang vor Ton-Sätzen; fertige Bücher behalten ihren Satz (Ton)
+  const L = p.lw, art = artOf(p), lg = (L && L.lage) || lage(p);
+  if (L && !L.done) {
+    if (curSet(p) === 'pacht') return 'lw_z_pacht';
+    const k = ({ laden: { ohne: 'lw_zl_ohne', fremd: 'lw_zl_fremd', fach: 'lw_zl_fach', eigner: 'lw_zl_eigner' }, haus: { ohne: 'lw_zh_ohne', rentner: 'lw_zh_rentner', student: 'lw_zh_student' },
+      karriere: { schueler: 'lw_zk_schueler', student: 'lw_zk_student', ohne: 'lw_zk_ohne', fremd: 'lw_zk_fremd', fach: 'lw_zk_fach' }, traum: { schueler: 'lw_zt_schueler' } }[art] || {})[lg];
+    if (k) return k;
+    if (art === 'familie') { if (lg === 'rentner') return 'lw_zf_rentner'; if (istPaar(p)) return 'lw_zf_paar'; }
+    if (art === 'ruhe' && p.job && lg !== 'rentner') return 'lw_zr_arbeit';
+  }
+  const t = ton(p); return 'lw_z_' + art + (t ? '_' + t : '');
+}
+const gatO = (p, l) => { const G = gat(p); return (l || (en() ? 'en' : 'de')) === 'en' ? { g: G.g } : { G: G.G, ga: G.ga, gp: G.gp }; };
+const zielSatz = (p, l) => tx(zielKey(p), gatO(p, l), l);
+const wert = b => { const d = BD(b.t) || {}; let w = d.cost || 0; for (let i = 0; i < Math.min((b.lv || 1) - 1, (d.lvs || []).length); i++) w += d.lvs[i].cost || 0; return w; };
+const kaufPreis = b => Math.round(wert(b) / 10) * 10;
+function kaufBereit(p) {   // vorbereitet für Etappe 6 (Kauf-Brief im Rathaus: Ja / Später / Nein ohne Strafe): wer darf jetzt fragen?
+  const L = p && p.lw, b = p && bOf(p.pacht); if (!L || L.done || L.ks !== 'pacht' || !b || b.eigen || !L.kap[0] || !L.kap[1] || L.kap[2]) return null; return { b, preis: kaufPreis(b) }; }
+function rundTag(p) {   // 1× je Tag: Läuft der gepachtete Betrieb? (gestern genug Kundschaft bzw. besetzt und versorgt) [S]
+  const L = p.lw, b = bOf(p.pacht); if (!b) return; const d = DB(b);
+  if (b.closed || b.ohneWeg || b.brach || b.betrieb === 'leer') { L.pl = 0; return; }
+  if (d.exp) { const y = b.custY || 0; if (!y) return; L.pl = y >= d.exp * CFG.rundKu ? (L.pl || 0) + 1 : 0; return; }   // 0 Kunden = Ruhetag, zählt nicht
+  L.pl = b.leistung == null || b.leistung >= 0.45 ? (L.pl || 0) + 1 : 0;
+}
+function wechsel(p, ks) {   // Kapitel-Satz wechseln: nichts geht verloren (alter Satz wird aufgehoben, Wahres vorher still gesiegelt)
+  const L = p.lw, old = curSet(p), kb = L.kb || (L.kb = {});
+  if (old !== 'pacht' && KAP[old]) { const c = KAP[old]; for (let i = 0; i < 3; i++) if (!L.kap[i]) { let r = null; try { r = cond(p, c[i], i); } catch (e) { r = null; } if (r && r.ok) siegeln(p, i, r.b, true); } }
+  kb[old] = { kap: L.kap.slice(), why: L.why.slice(), sp: L.sp.slice() };
+  const nx = kb[ks] || { kap: [0, 0, 0], why: ['', '', ''], sp: [0, 0, 0] }; delete kb[ks];
+  L.kap = nx.kap.slice(); L.why = nx.why.slice(); L.sp = nx.sp.slice(); if (ks === 'pacht') L.ks = 'pacht'; else delete L.ks;
+  p.lwF0 = Math.max(p.lwF0 || 0, p.fav || 0); L.st = day();   // kein Herz-Verlust durch weniger Siegel
+}
+function lageSync(p, still) {   // beim Tageswechsel und beim Öffnen der Akte
+  if (!hat(p)) return; const L = init(p), lg = lage(p), art = artOf(p); L.lage = lg;
+  let ks = art;
+  if (L.done) ks = curSet(p);
+  else if ((art === 'laden' || art === 'karriere') && p.pacht && bOf(p.pacht) && (L.ks === 'pacht' ? (lg === 'paechter' || lg === 'eigner') : (lg === 'paechter' && !p.zielOk))) ks = 'pacht';
+  let neu = false; if (curSet(p) !== ks) { wechsel(p, ks); neu = true; }
+  const zk = zielKey(p);
+  if (!still && !L.done && ((L.zk && L.zk !== zk) || neu)) { try { root.PEOPLE.mem(p, 'lwLage', { nm: p.first }); } catch (e) { /* egal */ } }
+  L.zk = zk;
+}
 
 function init(p) {   // still: alte Stände bekommen alles nachgetragen, niemand verliert etwas
   if (p.lw && p.lw.v === 1) return p.lw;
@@ -185,7 +277,7 @@ function cond(p, c, i) {   // → { ok, b: Gebäude (Ursache) }
   const L = p.lw, art = artOf(p);
   switch (c) {
     case 'job': return { ok: !!p.job || p.role === 'rentner', b: bOf(p.job) };
-    case 'geld': { const g = root.WOHL ? root.WOHL.zielGeld(p) : Math.max(0, p.geld || 0), sw = L.zf ? L.gs : art === 'laden' ? CFG.geldL : CFG.geldH; return { ok: g >= sw, b: bankBld() }; }
+    case 'geld': { const g = root.WOHL ? root.WOHL.zielGeld(p) : Math.max(0, p.geld || 0), sw = L.zf ? L.gs : art === 'laden' ? CFG.geldL : CFG.geldH; return { ok: g >= sw && (!root.FOERDER || root.FOERDER.eigenOk(p, sw)), b: bankBld() }; }   /* 29-FOERDER: Eigenanteil – höchstens die Hälfte aus Fördergeld */
     case 'platzH': case 'platzL': return { ok: !!p.zielOk, b: bOf(c === 'platzL' ? (p.pacht || p.job) : p.home) };
     case 'fach': { const j = bOf(p.job), fach = j && (archJobs(p).includes(j.t) || p.pacht || ['shops', 'food', 'services'].includes(DB(j).cat)); return { ok: !!p.pacht || (fach && jobTage(p) >= CFG.fachTage), b: j }; }
     case 'traum': { const st = (p.traum && p.traum.st) || 0; return { ok: st >= [2, 3, 4][i] || !!p.zielOk, b: null }; }
@@ -197,11 +289,15 @@ function cond(p, c, i) {   // → { ok, b: Gebäude (Ursache) }
     case 'dabei': { let pf = 0.7; try { pf = SIM().perf(p); } catch (e) { pf = 0.7; } return { ok: jobPasst(p) && jobTage(p) >= CFG.dabeiTage && pf >= 0.55, b: bOf(p.job) }; }
     case 'ruhig': return { ok: laerm(p) < (L.zf ? L.lr : 1), b: bOf(p.home) };
     case 'stille': return { ok: (L.rt || 0) >= CFG.stilleTage, b: null };
+    case 'rund': return { ok: (L.pl || 0) >= CFG.rundTage, b: bOf(p.pacht) };   // 29-LAGE: 14 Tage am Stück gut gelaufen [S]
+    case 'kaufgeld': { const b = bOf(p.pacht), need = b ? kaufPreis(b) * CFG.kaufAnteil : 1e9, W = root.WOHL;   // 29-LAGE: Erspartes ≥ 30 % des Gebäudewerts [S], Eigenanteil-Regel wie 'geld'
+      return { ok: (p.geld || 0) >= need && (!root.FOERDER || !W || !W.alt || root.FOERDER.eigenOk(p, W.alt(need))), b: bankBld() }; }
+    case 'kauf': { const b = bOf(p.pacht); return { ok: !!b && b.eigen === p.id, b }; }   // 29-LAGE: Kauf-Brief (Etappe 6) setzt b.eigen
   }
   return { ok: false, b: null };
 }
 function siegeln(p, i, b, still) {
-  const L = p.lw, d = day(), art = artOf(p); if (L.kap[i]) return; L.kap[i] = d; L.why[i] = b ? b.t : '';
+  const L = p.lw, d = day(), art = curSet(p); if (L.kap[i]) return; L.kap[i] = d; L.why[i] = b ? b.t : '';   // 29-LAGE: curSet
   const sp = !!(b && b.built != null && d - b.built <= CFG.spieler); L.sp[i] = sp ? 1 : 0;   // Ursachen-Merker: hat der Spieler das in den letzten 15 Tagen gebaut?
   p.lwE.push({ k: 'k', i, a: art, d, c: L.why[i], sp: sp ? 1 : 0 }); if (p.lwE.length > 24) p.lwE.splice(0, p.lwE.length - 24);
   const st = stadt(); if (st) st.lwK = (st.lwK || 0) + 1;
@@ -219,10 +315,10 @@ function abschluss(p) {
 }
 function pruefe(p) {   // 1 Person: Kapitel nachtragen (in beliebiger Reihenfolge), Abschluss
   if (!hat(p)) return; const L = init(p); if (L.done) return;
-  if (p.zielOk && ['haus', 'laden', 'traum'].includes(artOf(p))) { const c = KAP[artOf(p)]; for (let i = 0; i < 3; i++) if (!L.kap[i]) siegeln(p, i, cond(p, c[i], i).b, false); abschluss(p); return; }
-  const c = KAP[artOf(p)], d = day(); for (let i = 0; i < 3; i++) { if (L.kap[i]) continue; const r = cond(p, c[i], i); if (!r.ok) continue;
+  if (p.zielOk && L.ks !== 'pacht' && ['haus', 'laden', 'traum'].includes(artOf(p))) { const c = KAP[artOf(p)]; for (let i = 0; i < 3; i++) if (!L.kap[i]) siegeln(p, i, cond(p, c[i], i).b, false); abschluss(p); return; }
+  const c = KAP[curSet(p)], d = day(); for (let i = 0; i < 3; i++) { if (L.kap[i]) continue; const r = cond(p, c[i], i); if (!r.ok) continue;   // 29-LAGE: curSet
     // Zufall bleibt (Schicksal 6): ist die Grundlage da, braucht es noch Zeit und Willen. Hat der Spieler es in den letzten 15 Tagen gebaut, geht es deutlich schneller.
-    const sp = !!(r.b && r.b.built != null && d - r.b.built <= CFG.spieler), ch = c[i] === 'traum' ? 1 : sp ? CFG.chSp : CFG.ch;
+    const sp = !!(r.b && r.b.built != null && d - r.b.built <= CFG.spieler), ch = c[i] === 'traum' || c[i] === 'rund' || c[i] === 'kauf' || (c[i] === 'fach' && p.pacht) ? 1 : sp ? CFG.chSp : CFG.ch;   // 29-LAGE: Pächter hat das Fach → sofort; rund/kauf tragen ihre Zeit schon in sich
     if (Math.random() < ch) siegeln(p, i, r.b, false); }
   if (L.kap.every(Boolean)) abschluss(p);
 }
@@ -239,6 +335,8 @@ function tag() {
     const L = init(p);
     if (p.job) { if (!L.jd || L.jd.id !== p.job) L.jd = { id: p.job, s: d }; } else L.jd = null;
     L.rt = (p.stress || 0) < 20 ? (L.rt || 0) + 1 : Math.max(0, (L.rt || 0) - 2);
+    if (p.pacht) rundTag(p); else if (L.pl) L.pl = 0;   // 29-LAGE
+    try { lageSync(p); } catch (e) { console.warn('LW lage', e); }   // 29-LAGE
     if (!L.done && (p.id + d) % 2 === 0) pruefe(p);   // jede Person jeden 2. Tag (Leistung)
     herzTag(p);
   }
@@ -285,18 +383,28 @@ const lvlK = p => Math.min(5, Math.floor(Math.max(p.favMax || 0, p.fav || 0) / 2
 function known(p) { if (p.favMax == null) init(p); return lvlK(p) >= 1; }
 
 // ------------------------------------------------------------------------------------------------ „Was {Name} so sagt“
-function offen(p) { const L = p.lw; const c = KAP[artOf(p)]; for (let i = 0; i < 3; i++) if (!L.kap[i]) return { i, c: c[i] }; return null; }
+function offen(p) { const L = p.lw; const c = KAP[curSet(p)]; for (let i = 0; i < 3; i++) if (!L.kap[i]) return { i, c: c[i] }; return null; }
+function sagtInfo(p) {   // 29-LAGE: erste wirklich offene Bedingung (cond nicht ok); stimmt alles und fehlt nur das Siegel → Sanduhr
+  const L = p.lw, c = KAP[curSet(p)]; let f = -1;
+  for (let i = 0; i < 3; i++) { if (L.kap[i]) continue; if (f < 0) f = i; let ok = false; try { ok = cond(p, c[i], i).ok; } catch (e) { ok = false; } if (!ok) return { i, c: c[i], zeit: false }; }
+  return f < 0 ? null : { i: f, c: c[f], zeit: true };
+}
 function nennt(p, c) {   // Sache beim Namen (nur offene Leute ab Freund)
   if (c === 'job') { const j = archJobs(p).find(t => S().b.some(b => b.t === t && !b.closed)) || archJobs(p).find(BD); return j ? tx('lw_s_job3', { x: nmT(j) }) : tx('lw_s_job2'); }
   if (c === 'fach') { const j = archJobs(p).find(BD); return j ? tx('lw_s_fach3', { x: nmT(j) }) : tx('lw_s_fach2'); }
   if (c === 'wunsch') { const w = wunschTyp(p); return w ? tx('lw_s_wunsch3', { x: nmT(w) }) : tx('lw_s_wunsch2'); }
   if (c === 'geld') { const bk = !!bankBld(); return tx(bk ? 'lw_s_geld3b' : 'lw_s_geld3'); }
-  return tx('lw_s_' + c + '3');
+  if (c === 'kaufgeld') return bankBld() ? '' : tx('lw_s_kaufgeld3');   // 29-LAGE: Sparkasse steht schon → Satz stimmt nicht mehr
+  return tx('lw_s_' + c + '3', gatO(p));
+}
+function sagtKeys(p, lv) {   // 29-LAGE: Schlüssel der Sätze (für Prüf-Tabelle Satz ↔ Bedingung)
+  const o = sagtInfo(p); if (!o) return { o, k: ['lw_s_fertig'] };
+  const n = lv >= 3 ? 3 : lv >= 1 ? 2 : 1;
+  if (o.zeit) { const ks = (o.c === 'fach' ? ['lw_s_zeit_fach'] : o.c === 'geld' || o.c === 'kaufgeld' ? ['lw_s_zeit_geld'] : []).concat(['lw_s_zeit1', 'lw_s_zeit2']); return { o, k: ks.slice(0, n) }; }
+  const k = ['lw_s_' + o.c + '1']; if (n >= 2) k.push('lw_s_' + o.c + '2'); if (n >= 3) k.push(p.lw.zf ? 'lw_s_zf3' : 'nennt'); return { o, k };
 }
 function sagt(p, lv) {
-  const o = offen(p); if (!o) return [tx('lw_s_fertig')];
-  const n = lv >= 3 ? 3 : lv >= 1 ? 2 : 1, out = [tx('lw_s_' + o.c + '1')]; if (n >= 2) out.push(tx('lw_s_' + o.c + '2'));
-  if (n >= 3) out.push(p.lw.zf ? tx('lw_s_zf3') : nennt(p, o.c)); return out;
+  const r = sagtKeys(p, lv), G = gatO(p); return r.k.map(k => (k === 'nennt' ? nennt(p, r.o.c) : tx(k, G))).filter(Boolean);
 }
 
 // ------------------------------------------------------------------------------------------------ Fragen (1 je Person und Tag gratis, Antwort ins Tagebuch)
@@ -305,7 +413,7 @@ function antwort(p, q, l) {
   if (q === 'w') {
     if (p.wish) { const i = wishVague(p, p.wish) || (l === 'en' ? 'something new' : 'etwas Neues'); if (lv < 1) return tx('lw_a_w0', { i }, l); if (!L.zf) return tx('lw_a_w1', { b: nmT(p.wish) }, l);
       if (lv < 3) return tx('lw_a_wz', { i }, l); const a = attrappe(p, p.wish), two = hash(p.id, day()) < 0.5 ? [p.wish, a] : [a, p.wish]; return a ? tx('lw_a_wz3', { b1: nmT(two[0]), b2: nmT(two[1]) }, l) : tx('lw_a_wz', { i }, l); }
-    if (lv < 1) { const I = p.interests || [], fehlt = k => !S().b.some(b => !b.closed && b.betrieb !== 'leer' && (DB(b).tags || []).includes(k)), i0 = I.find(fehlt) || I[0];   /* dasselbe Interesse wie in „Aktuelle Wünsche“ */ return i0 ? tx('lw_a_w0', { i: iName(i0) }, l) : tx('lw_a_w0b', null, l); } return tx('lw_z_' + artOf(p), null, l);
+    if (lv < 1) { const I = p.interests || [], fehlt = k => !S().b.some(b => !b.closed && b.betrieb !== 'leer' && (DB(b).tags || []).includes(k)), i0 = I.find(fehlt) || I[0];   /* dasselbe Interesse wie in „Aktuelle Wünsche“ */ return i0 ? tx('lw_a_w0', { i: iName(i0) }, l) : tx('lw_a_w0b', null, l); } return zielSatz(p, l);   /* 29-LAGE */
   }
   if (q === 'j') {
     if (p.role === 'rentner') return tx('lw_a_jrente', null, l);
@@ -333,6 +441,7 @@ function fragen(id, q) {
 function memText(m) {   // aus sim.js memText (nur für lw-Einträge)
   if (m.k === 'lwFrage') { return tx('lw_m_frage', { x: tx('lw_mq_' + m.q + (m.sx === 'm' ? '_m' : '')) }); }
   if (m.k === 'lwKap') return tx('lw_m_kap', { x: tx('lw_k_' + (m.a || 'haus') + (m.i || 0)) });
+  if (m.k === 'lwLage') return tx('lw_m_lage', { n: m.nm || '' });   // 29-LAGE
   return '';
 }
 
@@ -355,8 +464,8 @@ function akte(id) {
   const p = typeof id === 'object' ? id : pById(id); if (!p) return null; const lv = lvlK(p), name = p.first;
   const E = erreicht(p).filter(e => lv >= 1 || e.ic !== 'k'), nw = (p.lwE || []).filter(e => e.k === 'w').length, nk = (p.lwE || []).filter(e => e.k === 'k').length;
   const o = { lvl: lv, name, erreicht: E, nW: nw, nK: nk, zaehl: lv >= 1 ? tx('lw_zaehl', { w: nw, k: nk }) : tx('lw_zaehl1', { w: nw }), tile: tx('lw_tile', { n: E.length }), kind: !hat(p) };
-  if (!hat(p)) return o; const L = init(p), art = artOf(p);
-  o.locked = lv < 1; o.kennen = tx('lw_kennen', { n: name }); o.satz = lv >= 1 ? tx('lw_z_' + art) : ''; o.wort = lv >= 2 ? wort(p) : ''; o.zf = !!L.zf && lv >= 1; o.zfText = tx('lw_zufall', { n: name });
+  if (!hat(p)) return o; const L = init(p); try { lageSync(p); } catch (e) { /* egal */ } const art = curSet(p);   // 29-LAGE: Satz und Kapitel nach Lage
+  o.locked = lv < 1; o.kennen = tx('lw_kennen', { n: name }); o.satz = lv >= 1 ? zielSatz(p) : ''; o.lage = L.lage; o.wort = lv >= 2 ? wort(p) : ''; o.zf = !!L.zf && lv >= 1; o.zfText = tx('lw_zufall', { n: name });
   let next = -1; for (let i = 0; i < 3; i++) if (!L.kap[i]) { next = i; break; }
   o.seals = [0, 1, 2].map(i => { const z = lv < 1 ? 'grau' : L.kap[i] ? 'siegel' : (lv >= 4 || (lv >= 3 && i === next)) ? 'bild' : 'grau', ic = L.zf && z === 'bild' ? 'frage' : BILD[art][i];
     return { st: z, img: sealImg(z, ic), title: z === 'siegel' ? tx('lw_k_' + art + i) : z === 'bild' ? tx('lw_bild') : tx('lw_grau'), when: L.kap[i] ? (L.done && !L.why[i] && L.kap[i] === L.done && (p.lwE || []).some(e => e.k === 'z' && e.alt) ? tx('lw_e_alt') : datum(L.kap[i])) : '', why: L.kap[i] && L.why[i] ? tx('lw_e_seit', { b: nmT(L.why[i]) }) : '' }; });
@@ -454,7 +563,7 @@ function stelleGeschafft(p, b) {   // Laune +, kleiner Herz-Schritt, Lebensweg w
   const L = p.lw, d = day(); L.vm = null; L.vj = b.id; L.jd = { id: b.id, s: d };
   p.mood = clamp((p.mood || 0) + 2, -10, 10); p.fav = Math.max(p.fav || 0, Math.min(deckel(p), (p.fav || 0) + 4)); p.favMax = Math.max(p.favMax || 0, p.fav); p.glow = Math.max(p.glow || 0, 2);
   try { SIM().bubble(p, 'herz', true); } catch (e) { /* egal */ }
-  if (hat(p) && !L.done) { const c = KAP[artOf(p)]; for (let i = 0; i < 3; i++) if (!L.kap[i] && (c[i] === 'job' || c[i] === 'wunsch') && cond(p, c[i], i).ok) siegeln(p, i, b, false); if (L.kap.every(Boolean)) abschluss(p); }
+  if (hat(p) && !L.done) { const c = KAP[curSet(p)]; for (let i = 0; i < 3; i++) if (!L.kap[i] && (c[i] === 'job' || c[i] === 'wunsch') && cond(p, c[i], i).ok) siegeln(p, i, b, false); if (L.kap.every(Boolean)) abschluss(p); }
   try { SIM().stat('stelleVermittelt'); } catch (e) { /* egal */ }
 }
 function stelle(id, act) {   // aus ui.js (Knöpfe data-lwst)
@@ -480,5 +589,6 @@ function brett(add, built) {   // aus sim.js wishBoard(): Vorgemerkte ohne Gebä
   const s = S(); if (!s) return; for (const p of s.people) { const L = p.lw; if (L && L.vm && !built[L.vm.t] && BD(L.vm.t) && stelleOk(p)) add(L.vm.t, p, null, 1); }
 }
 
-root.LW = { CFG, tx, tag, pruefe, init, akte, dots, fragen, known, lvlK, wishText, onWish, memText, kasse, deckel, sealImg, artOf, hat, eigenheim, _antwort: antwort, stelleHtml, stelle, stelleInfo, vorrang, fest, brett };   // 28-STELLE
+root.LW = { CFG, tx, tag, pruefe, init, akte, dots, fragen, known, lvlK, wishText, onWish, memText, kasse, deckel, sealImg, artOf, hat, eigenheim, _antwort: antwort, stelleHtml, stelle, stelleInfo, vorrang, fest, brett, datum,
+  lage, lageSync, curSet, zielKey, zielSatz, kaufPreis, kaufBereit, _sagtKeys: sagtKeys, _cond: (p, c, i) => cond(p, c, i), KAP };   // 29-LAGE   // 28-STELLE · 29-FOERDER: datum
 })(typeof window !== 'undefined' ? window : globalThis);

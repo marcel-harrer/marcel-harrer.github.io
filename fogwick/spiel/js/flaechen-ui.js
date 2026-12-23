@@ -36,11 +36,11 @@ if (window.I18N) { Object.assign(I18N.de, DE); Object.assign(I18N.en, EN); }
 // ---------- Flächen-Fenster ----------
 const $ = id => document.getElementById(id), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const en = () => window.LANG === 'en', L = (d, e) => en() ? e : d, fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, en() ? ',' : '.');
-const TOOL = { park: 'park_mal', feld: 'feld', weide: 'weide', forst: 'forst', markt: 'marktfl', beet: null, sport: 'sportfl', eis: 'eisfl' };   /* SPORT */
-const THUMB = { park: 'park', feld: 'feld', weide: 'weide', forst: 'forst', markt: 'marktfl', beet: 'flowers', sport: 'sportfl', eis: 'eisfl' };
+const TOOL = { park: 'park_mal', feld: 'feld', weide: 'weide', forst: 'forst', markt: 'marktfl', beet: null, sport: 'sportfl', eis: 'eisfl', campus: 'campusfl' };   /* SPORT */ /* 29-SCHULE */
+const THUMB = { park: 'park', feld: 'feld', weide: 'weide', forst: 'forst', markt: 'marktfl', beet: 'flowers', sport: 'sportfl', eis: 'eisfl', campus: 'campusfl' };
 const STUFE = typ => typ === 'park' ? [L('Wiese mit Brunnen', 'Lawn with fountain'), L('mit Blumenbeeten', 'with flower beds'), L('mit Laternen und Pavillon', 'with lamps and gazebo'), L('mit Tor', 'with a gate')]
   : typ === 'sport' ? [L('Bolzplatz', 'Kickabout field'), L('Sportplatz mit Vereinsheim', 'Sports ground with clubhouse'), L('Sportanlage mit Tribüne und Flutlicht', 'Sports park with stand and floodlights'), L('Tal-Stadion', 'Valley Stadium')]
-  : typ === 'eis' ? [L('Natureisplatz', 'Frozen meadow rink'), L('Eisplatz mit Bande', 'Ice rink with boards'), L('Kunsteisbahn', 'Refrigerated rink'), L('Eishalle „Frostlight Arena“', 'Ice arena “Frostlight Arena”')] : null;
+  : typ === 'eis' ? [L('Natureisplatz', 'Frozen meadow rink'), L('Eisplatz mit Bande', 'Ice rink with boards'), L('Kunsteisbahn', 'Refrigerated rink'), L('Eishalle „Frostlight Arena“', 'Ice arena “Frostlight Arena”')] : typ === 'campus' && window.CAMPUS ? CAMPUS.stufen() /* 29-SCHULE */ : null;
 const HS = { fussball: L0 => L0('Fußball', 'Soccer'), football: L0 => L0('Football', 'Football'), baseball: L0 => L0('Baseball', 'Baseball') };   /* SPORT: Hauptsport */
 let cur = 0, t0 = 0, sure = 0;
 function open(id, refresh) {
@@ -53,16 +53,18 @@ function open(id, refresh) {
   const fo = I.typ === 'sport' && window.FLAECHE ? FLAECHE.get(id) : null, hs = fo ? fo.hs || 'fussball' : '', kap = +(S.flags && S.flags.kapitel) || 1;   /* SPORT */
   const hsOk = ['fussball'].concat(kap >= 2 ? ['football'] : [], kap >= 3 ? ['baseball'] : []);
   if (fo) lines.push(L('Hauptsport: {s}', 'Main sport: {s}').replace('{s}', HS[hs](L)));
-  if (I.ertrag) lines.push(I.brach ? L('Liegt brach: kein Hof in der Nähe (höchstens 8 Felder).', 'Lying fallow: no farm nearby (8 tiles at most).') : L('Ertrag: {n} Ware im Monat', 'Yield: {n} goods a month').replace('{n}', fmt(I.ertrag)));
+  const hz = window.HOFFELD && HOFFELD.flZeilen(id, I);   // 29-H2: „Bestellt von Hof Hartley 36 (60 %) · …“, Brach-Rest
+  const cz = window.CAMPUS && CAMPUS.flZeilen(id); if (cz) lines.push(...cz);   // 29-SCHULE: Studenten, Halls, Studienjahr, nächste Stufe
+  if (hz) lines.push(...hz); else if (I.ertrag) lines.push(I.brach ? L('Liegt brach: kein Hof in der Nähe (höchstens 8 Felder).', 'Lying fallow: no farm nearby (8 tiles at most).') : L('Ertrag: {n} Ware im Monat', 'Yield: {n} goods a month').replace('{n}', fmt(I.ertrag)));
   const up = I.ausbau, poor = up != null && S.gold < up;
   const h = '<div class="kbw kflw"><div><div class="who"><img src="' + thumb + '" alt=""><div><h2>' + esc(I.name) + '</h2><p class="sm mut">' + esc(t('s_d_' + (TOOL[I.typ] === 'park_mal' ? 'park' : TOOL[I.typ] || 'park'))) + '</p></div></div>' + lines.map(l => '<p>' + esc(l) + '</p>').join('') + (ui.statFlPh ? ui.statFlPh(id) : '') /* STAT */ + au + '</div>' +
-    '<div class="row">' + (up != null ? '<button id="flup" class="pri" data-cost="' + up + '">' + esc(L('Ausbauen · {g} G', 'Upgrade · {g} G').replace('{g}', fmt(up))) + '</button>' : '<button class="ghost" disabled>' + esc(L('Höchste Stufe', 'Top level')) + '</button>') +
+    '<div class="row">' + (up != null ? '<button id="flup" class="pri" data-cost="' + up + '">' + esc(L('Ausbauen · {g} G', 'Upgrade · {g} G').replace('{g}', fmt(up))) + '</button>' : '<button class="ghost" disabled>' + esc(I.lv < 4 && I.typ === 'campus' ? L('Ausbau noch gesperrt', 'Upgrade locked for now') /* 29-SCHULE */ : L('Höchste Stufe', 'Top level')) + '</button>') +
     (TOOL[I.typ] ? '<button id="flgrow" class="ghost">' + esc(I.n >= I.max && I.ausbau != null ? L('Erweitern (mit Ausbau)', 'Expand (with upgrade)') : L('Erweitern', 'Expand'))   /* MARKTZUG */ + '</button>' : '') +
     (fo && hsOk.length > 1 ? '<button id="flhs" class="ghost">' + esc(L('Hauptsport wechseln', 'Change main sport')) + '</button>' : '') +   /* SPORT */
     '<button id="flcut" class="ghost">' + esc(L('Teil abreißen', 'Remove part')) + '</button><button id="fldel" class="' + (sure ? 'pri' : 'ghost') + '">' + esc(sure ? L('Wirklich ganz abreißen?', 'Really remove all?') : L('Ganz abreißen', 'Remove all')) + '</button></div></div>';
   const body = $('sheet') && $('sheet').querySelector('.body');
   if (refresh && ui.open === 'fl' && body) { if (body._h === h) return; body.innerHTML = h; body._h = h; } else { t0 = performance.now(); ui._sheet('fl', '<div class="body">' + h + '</div>', { fl: id }, 'kfit'); const b2 = $('sheet').querySelector('.body'); if (b2) b2._h = h; }
-  cur = id; if (ui.statFill) ui.statFill();   // STAT
+  cur = id; ui.flCur = id; /* 29-H2: Karte zeigt die Höfe dieser Fläche */ if (ui.statFill) ui.statFill();   // STAT
   const guard = f => ev => { if (ev && ev.isTrusted && performance.now() - t0 < 450) return; f(); };
   const B = (k, f) => { const e = $(k); if (e) e.onclick = guard(f); };
   B('flup', () => { if (SIM.flAusbau(id)) { window.SND && SND.play && SND.play('klick'); } open(id, true); });

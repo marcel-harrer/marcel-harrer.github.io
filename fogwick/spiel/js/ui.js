@@ -4,7 +4,7 @@
 // Baumenü mit Kategorien + Unter-Reitern, Kopfzeile mit Kalender/Einwohner/Herz/Ansehen, Anheften von Personen.
 {
 const $ = id => document.getElementById(id);
-const GAME_VERSION = window.GAME_VERSION = '0.28';   // Spielversion – nur hier ändern
+const GAME_VERSION = window.GAME_VERSION = '0.29';   // Spielversion – nur hier ändern
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let sheetKind = null, sheetObj = null, newConfirm = false, sheetT = 0;
 const GG = () => window.G || {};
@@ -97,7 +97,16 @@ function portrait(look, mood, ghost, who) {
     if (ghost && window.CHARS && CHARS.icon) { const i = CHARS.icon('ghost'); g.imageSmoothingEnabled = false; g.drawImage(i, 0, 0, i.width, i.height, 4, 4, 40, 40); return c; }
     if (look && window.PEOPLEART && PEOPLEART.portrait) { g.drawImage(PEOPLEART.portrait(look, MOOD2P[mood] || 'neutral', 48, who && who.age ? { age: who.age, sex: who.sex } : null), 0, 0); return c; }
   } catch (e) { /* Ersatz unten */ }
-  g.fillStyle = '#c9973f'; g.fillRect(16, 10, 16, 16); g.fillRect(10, 30, 28, 18); return c;
+  // 29-ERZAEHLER: statt Platzhalter-Klötzen ein gezeichnetes Erzähler-Bild (offenes Buch mit Feder, Kerzenlicht)
+  const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  R(0, 0, 48, 48, '#3a2a1c'); R(2, 2, 44, 44, '#4a3624'); g.fillStyle = 'rgba(255,210,130,.12)'; g.beginPath(); g.arc(38, 10, 12, 0, 7); g.fill();
+  R(37, 9, 3, 9, '#efe4c8'); R(38, 5, 1, 4, '#3a2a1c'); R(37, 3, 3, 3, '#ffd26a'); R(38, 2, 1, 2, '#fff2c0'); R(35, 18, 7, 2, '#8a6a3a');   // Kerze
+  R(6, 26, 36, 14, '#6a4426'); R(7, 25, 16, 13, '#f3ead2'); R(25, 25, 16, 13, '#efe4c8'); R(23, 24, 2, 15, '#b89a6a');            // Buch
+  R(7, 38, 34, 2, '#4a2e18'); R(22, 39, 4, 2, '#4a2e18');
+  for (let i = 0; i < 4; i++) { R(9, 27 + i * 3, 11 - (i === 3 ? 4 : 0), 1, '#8a7a62'); R(27, 27 + i * 3, 12 - (i === 2 ? 5 : 0), 1, '#8a7a62'); }
+  R(29, 16, 2, 2, '#e8e0d0'); R(28, 18, 2, 2, '#e8e0d0'); R(27, 20, 2, 2, '#dcd2be'); R(26, 22, 2, 2, '#cfc4ae'); R(25, 24, 1, 2, '#3a2a1c');   // Feder
+  R(30, 14, 2, 3, '#f4eee2'); R(31, 12, 1, 3, '#f4eee2'); R(32, 15, 1, 2, '#d8cfbd');
+  return c;
 }
 // FAM: kleine Bildchen für Familien-Chips ohne Porträt – Stein (1902–1979), Koffer (lebt in …), Bilderrahmen im Nebel (Kanon: „fort seit“)
 const FAMICO = {};
@@ -429,7 +438,7 @@ function pickTool(id) {
 function showTbar() {
   const id = curTool; if (!id) return; const d = GG().BDEF[id];
   $('tbimg').src = thumb(id);
-  $('tbhint').textContent = bName(id) + ' · ' + (id === 'road_remove' ? T('k_removeHint') : /^road_/.test(id) ? T('k_roadHint') : T('k_paintHint'));
+  $('tbhint').textContent = bName(id) + ' · ' + (id === 'road_remove' || id === 'water_fill' /* 29-WASSER */ ? T('k_removeHint') : /^road_/.test(id) ? T('k_roadHint') : T('k_paintHint'));
   $('tbcost').textContent = d.cost ? d.cost + '\u00a0G ' + T('k_perTile') : '';
   $('tbtxt').classList.toggle('poor', GG().S.gold < (d.cost || 0));
   $('tbdone').textContent = T('k_done'); $('tbar').hidden = false; $('place').hidden = true;
@@ -671,9 +680,9 @@ window.ui = {
         sat: () => lvK < 1 && LWA ? lwLock(LWA.kennen || '') : '<div class="kf-sat">' + sat.map(x => '<span>' + esc(x.name) + '</span>' + bar(x.pct, col(x.pct)) + '<small>' + esc(x.why) + '</small>').join('') + '</div>' + (d.pressure ? '<p class="warn">' + ico('cloud') + ' ' + esc(d.pressureText) + '</p>' : ''),
         home: () => H ? '<p class="kf-sit s-' + esc(H.sit || 'passt') + '"><b>' + esc(H.sitText || '') + '</b> – ' + esc(H.sitWhy || '') + '</p>' + (hmB() ? '<p class="kf-fl"><button class="ghost" id="kfhaus">' + ico('house') + ' ' + esc(LANG === 'en' ? (H.unit ? 'See flat ' + H.unit : 'See the home') : (H.unit ? 'Wohnung ' + H.unit + ' ansehen' : 'Zuhause ansehen')) + '</button></p>' : '') +   /* 28-WOHNEN */ kv([[T('k_tHome'), H.name + (H.unit ? ' · ' + (tt('s_u_whg') ? t('s_u_whg', { n: H.unit }) : H.unit) : '')], [T('k_rentL'), H.mieteM ? H.mieteM + '\u00a0G / ' + T('k_monthHH') : '–'], [T('k_mates'), H.mit.length ? H.mit.map(x => x.first).join(', ') : T('k_alone')]]) + '<div class="kfx">' + '<span>' + esc(T('k_noise')) + '</span>' + bar(H.fx.laerm / 3 * 100, '#ff9a5a') + '<span>' + esc(T('k_fumes')) + '</span>' + bar(H.fx.abgas / 3 * 100, '#b08a6a') + '<span>' + esc(T('k_charm')) + '</span>' + bar(H.fx.anziehung / 6 * 100, '#6fd08a') + '<span>' + esc(T('k_land')) + '</span>' + bar((H.land || 0) / 160 * 100, '#ffd27a') + '</div>' : '<p class="mut">' + esc(d.queue ? T('k_inQueue') : T('k_noHome')) + '</p>',
         wish: () => '<h3>' + esc(T('k_wNow')) + '</h3>' + (wishes.length ? '<ul class="kf-wl">' + wishes.map(x => '<li>' + ico('quest') + ' ' + esc(x) + '</li>').join('') + '</ul>' : '<p class="mut sm">' + esc(T('k_noWish')) + '</p>') +
-          (!LWA ? '<h3>' + esc(T('k_goal')) + '</h3><p>' + esc(String(d.zielText || '–').replace(/^(Ziel|Goal): /, '')) + '</p>' + (d.zielProgress !== undefined ? '<div class="kf-bar one">' + bar(d.zielProgress, '#ffd27a') + '<span>' + d.zielProgress + ' %</span></div>' : '') : lwPane()),   // 27B-MENSCHEN: Lebensweg statt Balken
+          (!LWA ? '<h3>' + esc(T('k_goal')) + '</h3><p>' + esc(String(d.zielText || '–').replace(/^(Ziel|Goal): /, '')) + '</p>' + (d.zielProgress !== undefined ? '<div class="kf-bar one">' + bar(d.zielProgress, '#ffd27a') + '<span>' + d.zielProgress + ' %</span></div>' : '') : lwPane() + (window.FOERDER ? safe(() => FOERDER.html(d.id), '') : '')),   // 27B-MENSCHEN: Lebensweg statt Balken · 29-FOERDER: Umschlag + Mut machen
         ask: () => askPane(),   // 27B-MENSCHEN: Auf ein Wort → Fragen
-        work: () => (window.WOHLUI && d.wohl ? WOHLUI.akte(d) : '') + kv([[T('k_work'), d.job],   /* WOHL */ [T('k_shift'), d.schichtText], [T('k_perf'), d.leistung ? d.leistung + ' %' : ''], [T('k_account'), d.konto !== undefined ? fmt(d.konto) + '\u00a0G' : ''], [T('k_form'), d.formText]]) + lwSt(),   /* 28-STELLE */   // 27B-MENSCHEN: Arbeit & Geld ab Vertrauter
+        work: () => (window.WOHLUI && d.wohl ? WOHLUI.akte(d) : '') + kv([[T('k_work'), d.job],   /* WOHL */ [T('k_shift'), d.schichtText], [T('k_perf'), d.leistung ? d.leistung + ' %' : ''], (window.BILDUNG ? safe(() => BILDUNG.akteRow(d.id), null) : null) /* 29-EDU */, [T('k_account'), d.konto !== undefined ? fmt(d.konto) + '\u00a0G' : ''], [T('k_form'), d.formText]]) + lwSt(),   /* 28-STELLE */   // 27B-MENSCHEN: Arbeit & Geld ab Vertrauter
         fam: () => { const F = d.fam; if (!F) return ''; const r = x => x.l.length ? '<h3>' + esc(x.h) + '</h3><div class="kf-fr kf-fam" data-fr="' + x.k + '"></div>' : '';   // FAM: Generationen alt → jung
           const any = F.rows.concat(F.after).some(x => x.l.length) || F.pa;
           return F.rows.map(r).join('') + '<h3>' + esc(!F.pa ? (window.LANG === 'en' ? 'Self' : 'Selbst') : window.FAM && F.paLine.indexOf(FAM.tx('rel_pa_p')) === 0 ? (window.LANG === 'en' ? 'Partner' : 'Paar') : (window.LANG === 'en' ? 'Married' : 'Ehe')) + '</h3><div class="kf-fr kf-fam" data-fr="ich"></div>'   /* FAM: Überschrift nach Status statt Vorname */ + '' + (F.paLine ? '<p class="kf-fl">' + ico('heart') + ' ' + esc(F.paLine) + '</p>' : '') + (F.gb ? '<p class="kf-fl mut">' + esc(F.gb) + '</p>' : '') + (F.baum ? '<p class="kf-fl"><button class="ghost" id="kfbaum">' + esc(F.baum.txt) + '</button></p>' : '') + F.after.map(r).join('') + (any ? '' : '<p class="mut sm">' + esc(window.FAM ? FAM.tx('leer') : '') + '</p>'); },
@@ -689,14 +698,17 @@ window.ui = {
           if (!LWA.locked) { if (LWA.zf) h += '<p class="sm mut">' + esc(LWA.zfText) + '</p>'; h += '<h3>' + esc(LWA.sagtH) + '</h3><p class="lw-sagt">' + esc(q1(LWA.sagt.join(' '))) + '</p>'; } }
         h += '<h3>' + esc(lwT('lw_erreicht')) + ' <small class="lw-wort">· ' + esc(LWA.zaehl) + '</small></h3>' + (LWA.erreicht.length ? '<ul class="lw-er">' + LWA.erreicht.map(x => '<li class="' + x.ic + '">' + ico(x.ic === 'z' ? 'star' : 'tick') + '<span>' + esc(x.t) + (x.wann ? ' <small>' + esc(x.wann) + '</small>' : '') + '</span></li>').join('') + '</ul>' : '<p class="mut sm">' + esc(lwT('lw_nichts')) + '</p>');
         return h; }
+      const gsGw = window.GESCH ? safe(() => GESCH.gewohnheit(d.id), null) : null;   // GESCH
       function askPane() { const F = LWA && LWA.fragen; if (!F) return '<p class="mut sm">' + esc(T('k_noWish')) + '</p>';
-        return '<p class="sm mut">' + esc(F.hint) + '</p><div class="lw-q">' + F.q.map(x => '<div class="lw-qi"><button class="' + (x.lock || F.heute ? 'ghost' : 'pri') + '" data-lwq="' + x.id + '"' + (x.lock || F.heute ? ' disabled' : '') + '>' + esc(x.label) + (x.lock ? ' <small>' + ico('lock') + ' ' + esc(x.lockT) + '</small>' : '') + '</button>' + (x.ans ? '<p class="lw-ans">' + esc(q1(x.ans)) + ' <small class="mut">' + esc(x.wann) + '</small></p>' : '') + '</div>').join('') + '</div>' + lwSt(); }   /* 28-STELLE */
+        return '<p class="sm mut">' + esc(F.hint) + '</p><div class="lw-q">' + F.q.map(x => '<div class="lw-qi"><button class="' + (x.lock || F.heute ? 'ghost' : 'pri') + '" data-lwq="' + x.id + '"' + (x.lock || F.heute ? ' disabled' : '') + '>' + esc(x.label) + (x.lock ? ' <small>' + ico('lock') + ' ' + esc(x.lockT) + '</small>' : '') + '</button>' + (x.ans ? '<p class="lw-ans">' + esc(q1(x.ans)) + ' <small class="mut">' + esc(x.wann) + '</small></p>' : '') + '</div>').join('') + gsQ(F) + '</div>' + lwSt(); }   /* 28-STELLE */
+      function gsQ(F) { const g = window.GESCH ? safe(() => GESCH.frageInfo(d.id), null) : null; if (!g) return ''; const off = F.heute || g.heute;   // GESCH: vierter Frage-Chip „Was machst du hier?“ – nur am Ort im Zeitfenster, teilt sich die 1 Frage am Tag
+        return '<div class="lw-qi"><button class="' + (off ? 'ghost' : 'pri') + '" data-gsq="1"' + (off ? ' disabled' : '') + '>' + esc(g.label) + '</button>' + (g.ans ? '<p class="lw-ans">' + esc(q1(g.ans)) + '</p>' : '') + '</div>'; }
       const right = ftab && pane[ftab] ? '<div class="kf-subh"><button class="ghost" id="kfback">‹ ' + esc(T('k_back')) + '</button><b>' + esc((TILES.find(x => x[0] === ftab) || [])[1] || (ftab === 'ask' && LWA && LWA.fragen ? LWA.fragen.h : '')) + '</b></div><div class="kf-pane" data-pane="' + ftab + '">' + pane[ftab]() + '</div>'
         : '<div class="kf-tiles">' + TILES.map(x => '<button class="ghost" data-tab="' + x[0] + '"><b>' + esc(x[1]) + '</b><small>' + esc(x[2] || '') + '</small></button>').join('') + '</div>';
       const html = '<div class="kf-grid"><div class="kf-l"><div class="kf-hd"><div class="kf-port"></div><div><h2>' + esc(d.name) + '</h2><div class="kf-sub">' + [d.age ? T('k_age', { n: d.age }) : '', d.job].filter(Boolean).map(esc).join(' · ') + '</div>' +
         '<div class="kf-sub"><i class="kf-dot" style="background:' + col(d.mood) + '"></i>' + esc(d.moodText || '') + (d.queue ? ' · ' + esc(T('k_inQueue')) : '') + '</div>' +
         '<div>' + hearts(d.hearts || 0) + ' <span class="sm mut">' + esc(d.heartsName || '') + '</span></div></div></div>' +
-        '<p class="kf-now"><b>' + esc(T('k_now')) + '</b> <span>' + esc(d.doing || d.gerade || '…') + '</span></p><div class="row" id="kfrow"></div></div>' +
+        '<p class="kf-now"><b>' + esc(T('k_now')) + '</b> <span>' + esc(d.doing || d.gerade || '…') + '</span></p>' + (gsGw ? '<p class="kf-now kf-gw" style="font-size:' + (innerHeight <= 480 ? 13 : 15) + 'px;line-height:1.2;margin:0 0 2px"><b>' + esc(gsGw.h) + '</b> <span>' + esc(gsGw.t) + '</span></p>' : '') + '<div class="row" id="kfrow"></div></div>' +   /* GESCH: Gewohnheit (erst nach Antippen am Ort) */
         '<div class="kf-r">' + right + '</div></div>';
       const ns = html + (d.actions || []).map(x => x.label).join('|') + pinned + (d.friends || []).map(f => f.id).join() + (d.fam ? d.fam.n + ':' + d.fam.rows.concat(d.fam.after).map(r => r.l.map(x => x.id + x.st + x.age).join()).join('/') : '') + (d.known2 ? d.known2.be.map(f => f.id).join() : '') + d.moodKey + d.following + memPg + ftab; if (ns === sig) return; sig = ns;
       const sc = box.scrollTop; box.innerHTML = html; box.scrollTop = sc;
@@ -711,10 +723,12 @@ window.ui = {
       }
       box.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { memPg = (memPg + +b.dataset.pg + pages) % pages; draw(); });
       box.querySelectorAll('[data-lwq]').forEach(b => b.onclick = () => { if (b.disabled) return; safe(() => LW.fragen(d.id, b.dataset.lwq)); window.SND && safe(() => SND.play('klick')); sig = ''; draw(); });   // 27B-MENSCHEN
+      box.querySelectorAll('[data-gsq]').forEach(b => b.onclick = () => { if (b.disabled) return; safe(() => GESCH.fragen(d.id)); window.SND && safe(() => SND.play('klick')); sig = ''; draw(); });   // GESCH
       if ($('kfhaus')) $('kfhaus').onclick = () => { const hb = hmB(); if (!hb) return; const pp = safe(() => SIM.personById(d.id), null), U = safe(() => SIM.DB(hb).units, 0) || 0, per = U <= 4 ? 6 : 9, pg = U && pp ? Math.floor((pp.unit || 0) / per) : 0;   // 28-WOHNEN
         ui.close(); try { const dd = SIM.DB(hb), cx = hb.x + (dd.w || 1) / 2, cy = hb.y + (dd.h || 1) / 2; window.STADTLEBEN && STADTLEBEN.jump ? STADTLEBEN.jump(cx, cy) : window.G && G.cine && G.cine.go && G.cine.go(cx, cy); } catch (e) { /* egal */ }
         if (safe(() => HAUS.open(hb, { page: pg, back: () => { try { ui.file({ id: d.id }); } catch (e) { /* egal */ } } })   /* 28-ZURUECK */, false) && HAUS.state && pp) { HAUS.state.sel = pp.id; HAUS.state.lkey = ''; HAUS.state.sig = ''; } };
       box.querySelectorAll('[data-lwst]').forEach(b => b.onclick = () => { safe(() => LW.stelle(d.id, b.dataset.lwst)); window.SND && safe(() => SND.play('klick')); sig = ''; draw(); });   // 28-STELLE
+      box.querySelectorAll('[data-foe]').forEach(b => b.onclick = () => { if (b.disabled) return; safe(() => FOERDER.act(d.id, b.dataset.foe)); window.SND && safe(() => SND.play('klick')); sig = ''; draw(); });   // 29-FOERDER
       const bigL = box.querySelector('.kf-big'); if (bigL) bigL.appendChild(portrait(d.look, d.moodKey, 0, d));
       const fr = $('kffr'), mkF = (f, foe) => { const b = document.createElement('button'); b.className = foe === true ? 'foe ghost' : 'ghost'; b.appendChild(portrait(f.look, foe === true ? 'wuetend' : 'froh')); const sp = document.createElement('span'); sp.innerHTML = esc(f.first || f.name) + (f.crush ? ' ' + ico('heart') : '') + (f.band ? '<small>' + esc(f.band) + '</small>' : ''); b.appendChild(sp); b.onclick = () => whGo({ k: 'p', id: d.id }, f.id) /* 28-WERHIER */; (foe === 2 ? $('kfbe') : fr).appendChild(b); };
       if (fr) { (d.friends || []).forEach(f => mkF(f)); if ((d.foes || []).length) { const h = document.createElement('h3'); h.textContent = T('k_foes'); h.style.flexBasis = '100%'; fr.appendChild(h); } (d.foes || []).forEach(f => mkF(f, true)); if (d.known2 && $('kfbe')) d.known2.be.forEach(f => mkF(f, 2)); }   /* FAM: Bekannte */ if (fr && !fr.children.length) fr.innerHTML = '<span class="mut sm">' + esc(T('k_noFriends')) + '</span>';
@@ -984,11 +998,13 @@ try {
   // Kein Straßenanschluss: Knopf „Straße anbauen (x G)“ + Vorschau des Feldwegs (gelbe Punkte auf den Feldern)
   // WEG: „Bauen + Weg“ in einem Tipp – der Schatten zeigt die Zufahrt (gelbe Punkte, Eingang als Pfeil), der grüne Knopf baut beides; ohne möglichen Weg „wartet auf Weg“
   ui.roadCheck = () => { const G = GG(), g = G.ghost && $('place') && !$('place').hidden ? G.ghost : null; let pl = null, w = null;
-    if (g && !safe(() => SIM.relocating, 0) && SIM.canPlaceWeg && !safe(() => SIM.canPlace(g.t, g.x, g.y), true)) { w = safe(() => SIM.canPlaceWeg(g.t, g.x, g.y), null); pl = w && w.ok ? w.plan || w.planZuTeuer || null : null; }
+    if (g && (!safe(() => SIM.relocating, 0) || SIM.moveMitWeg /* 29-H1 */) && SIM.canPlaceWeg &&!safe(() => SIM.canPlace(g.t, g.x, g.y), true)) { w = safe(() => SIM.canPlaceWeg(g.t, g.x, g.y), null); pl = w && w.ok ? w.plan || w.planZuTeuer || null : null; }
     ui.roadPl = pl; ui.wegW = w && w.ok ? w : null;
     { const rb = $('roadb'); if (rb) rb.remove(); }
     if (g && $('okb') && !safe(() => SIM.relocating, 0)) { const gr = safe(() => G.S.gruend, null), c = (G.BDEF[g.t].cost || 0) - (gr && gr.t === g.t ? gr.share : 0) - safe(() => window.BAUANTRAG ? BAUANTRAG.anteil(g.t) : 0, 0);   /* BAUANTRAG */
       $('okb').textContent = ui.wegW && ui.wegW.plan ? t('w_bau_weg', { g: fmt(c), w: fmt(ui.wegW.plan.cost) }) : ui.wegW && ui.wegW.warten ? t('w_bau_warten', { g: fmt(c) }) : T('place') + ' (' + fmt(c) + '\u00a0G)'; }
+    else if (g && $('okb') && SIM.moveMitWeg && safe(() => SIM.relocating, 0)) { const c = SIM.moveCost(), gs = c ? fmt(c) + '\u00a0G' : t('s_mv_free');   // 29-H1: „Verschieben · 150 G + Weg 14 G“
+      $('okb').textContent = ui.wegW && ui.wegW.plan ? t('h1_mv_weg', { g: gs, w: fmt(ui.wegW.plan.cost) }) : ui.wegW && ui.wegW.warten ? t('h1_mv_warten', { g: gs }) : t('s_mv_ok', { g: gs }); }
     let pv = $('kroadpv'); if (!pv) { pv = document.createElement('div'); pv.id = 'kroadpv'; document.body.appendChild(pv); } pv.hidden = !pl; pv.classList.toggle('warten', !!(ui.wegW && !ui.wegW.plan));
     if (pl && pv._n !== pl.tiles.length) { pv.innerHTML = pl.tiles.map((_, i) => '<i' + (i === pl.tiles.length - 1 ? ' class="tuer"' : '') + '></i>').join(''); pv._n = pl.tiles.length; } ui.roadPos(); };
   ui.roadPos = () => { const pv = $('kroadpv'), G = GG(); if (!pv || pv.hidden || !ui.roadPl || !G.clientOf) return; ui.roadPl.tiles.forEach((tl, i) => { const p = G.clientOf(tl[0] * 16 + 8, tl[1] * 16 + 8, 0), d = pv.children[i]; if (d) { d.style.left = Math.round(p[0]) + 'px'; d.style.top = Math.round(p[1]) + 'px'; } }); };
@@ -1041,7 +1057,7 @@ try {
     ui.roadCheck && ui.roadCheck();
     ui.ghostEff = L && L.eff && !(G.S.gruend && G.S.gruend.t === g.t) ? L.eff : null;
     { const ol = $('klage'); if (ol) ol.hidden = true; }
-    if (!g) { ui.b2 = {}; sig = ''; for (const id of ['kbwhy', 'kbkombo']) { const e = $(id); if (e) e.hidden = true; } return; }
+    if (!g) { ui.b2 = {}; sig = ''; for (const id of ['kbwhy', 'kbkombo', 'kblage' /* 29-EDU */]) { const e = $(id); if (e) e.hidden = true; } return; }
     const more = !!ui.lageMore, E = ui.ghostEff, kn = k => esc(t('s_ak_' + k)), valid = !!safe(() => G.canGhost(), false), why = safe(() => G.ghostWhy(), ''), d = G.BDEF[g.t] || {};
     { const nk = g.t + g.x + ',' + g.y + SIM.rot + '|' + G.S.b.length; if (nk !== nahK) { nahK = nk; nahC = safe(() => nahCalc(g), null); } }
     if (nahC && nahC.task && nahC.star && g !== ui._b2g && !safe(() => SIM.relocating, 0)) { ui._b2g = g; const s0 = nahC.star; if (s0[0] !== g.x || s0[1] !== g.y) { G.ghostTo(s0[0], s0[1]); nahK = ''; return ui.placing(); } }   // Story-Aufgabe: Schatten startet am Stern (bester Platz), Kamera dorthin
@@ -1060,12 +1076,15 @@ try {
     if (!valid) { const w = WHY[why]; let s; if (w === 'weg') s = tt(coarse() ? 's_no_wegT' : 's_no_weg') || b2('w_any'); else if (w === 'stage') s = T('s_needStage', { s: stageNm(d.tier) }); else if (w === 'rights') s = T('s_needRights', { n: d.rights }); else s = b2('w_' + (w || 'any')); lines.push(['bad', s]); }
     else {
       if (nahC) lines.push([nahC.inR ? 'good' : 'warn', nahC.inR ? b2('nahOk') : b2('nahFar', { n: nahC.n }) + (nahC.star ? ' ' + b2('nahStar') : '')]);
+      if (window.BILDUNG) safe(() => BILDUNG.lines(g, lines));   // 29-EDU: Lage-Summe „Einzug +70 % · Schule, Bus“
+      if (window.VERK) safe(() => VERK.lines(g, lines));   // 29-VERK: „Mühle: deckt 1 von 3 · 2 warten“
       const gw = safe(() => G.ghostWish(), []); if (gw.length) { const okN = gw.filter(x => x.ok); lines.push(okN.length ? ['good', t('s_gw_ok', { n: okN.map(x => x.name).join(', ') })] : ['warn', t('s_gw_far', { n: gw[0].name, d: gw[0].dist - gw[0].r })]); }
       if (why === 's_no_geld') lines.push(['warn', T('s_no_geldX', { g: fmt((safe(() => SIM.relocating, 0) ? SIM.moveCost() : d.cost || 0) - G.S.gold) })]);
       if (L && L.kombo && L.kombo.have.length) lines.push(['kb', t('s_kb_ring', { b: L.kombo.have.join(', '), p: L.kombo.pct })]);
       if (L && L.home) { if (d.zg) lines.push(['', t('s_lt_for', { g: t('s_grp_' + d.zg) })]); else if (L.best && L.worst && L.best.v - L.worst.v >= 1) lines.push(['', t('s_lt_best', { a: t('s_grp_' + L.best.g), b: t('s_grp_' + L.worst.g) })]); }
       else if (E && E.lines.length) { const o = ui._b2main = E.lines.slice().sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0]; lines.push([o.v > 0.05 ? 'good' : o.v < -0.05 ? 'warn' : '', o.txt]); }
       if (safe(() => SIM.relocating, 0) && lines.length < 2) lines.push(['', t((x => x && (x.decor || x.land || x.paintObj || x.flat))(d) ? 's_mv_hintN' : 's_mv_hint')]);
+      if (window.HOFFELD) safe(() => { const hl = []; HOFFELD.lines(g, hl); if (hl.length && safe(() => SIM.relocating, 0)) { const i = lines.findIndex(q => q[1] === t('s_mv_hint') || q[1] === t('s_mv_hintN')); if (i >= 0) lines.splice(i, 1); } lines.unshift(...hl); });   // 29-H1/H2: Weg-Zeile beim Verschieben, Felder des Hofs
       if (window.K3BUS) safe(() => K3BUS.lines(g, lines));   // K3BUS: Wirkung „18 → 7 Min. · hilft 34 Leuten“, Paar-Schritte
       if (!lines.length) lines.push(['good', b2('fine')]);
       if (more) { if (L && L.home) for (const r of L.items.slice(0, 3)) lines.push(['m', (r.n > 1 ? r.n + '× ' : '') + r.name + ' ' + (r.v > 0 ? '+' : '−') + Math.abs(r.v)]); else if (E) for (const o of E.lines.filter(o => o !== ui._b2main).slice(0, 3)) lines.push(['m', o.txt]); }
@@ -1082,6 +1101,8 @@ try {
   // Lage der Schildchen am Feld (Grund, Kombo) + Rechteck des Bau-Schattens (für lern.js), jedes Bild neu
   ui.lagePos = () => {
     ui.roadPos && ui.roadPos();
+    if (window.BILDUNG) safe(() => BILDUNG.pos());   // 29-EDU: Schildchen an den Lage-Partnern
+    if (window.VERK) safe(() => VERK.pos());   // 29-VERK: Schildchen an den Ketten-Partnern
     const G = GG(), g = G.ghost; if (!g || !G.clientOf || !$('place') || $('place').hidden) return;
     const d = SIM.PD(g.t), pts = safe(() => [[0, 0, 0], [d.w, 0, 0], [0, d.h, 0], [d.w, d.h, 0], [d.w / 2, d.h / 2, 16 + Math.max(d.w, d.h) * 10]].map(([i, j, z]) => G.clientOf((g.x + i) * 16, (g.y + j) * 16, z)), null); if (!pts) return;
     const B = { left: Math.min(...pts.map(p => p[0])) - 6, right: Math.max(...pts.map(p => p[0])) + 6, top: Math.min(...pts.map(p => p[1])) - 6, bottom: Math.max(...pts.map(p => p[1])) + 6 }; ui.ghostRect = B;
@@ -1126,7 +1147,7 @@ try {
 // Wischen, das NICHT am Start-/Endpunkt beginnt, verschiebt die Karte. Gebaut wird erst mit „Bauen“. render.js bleibt unverändert (SIM.paint wird abgefangen).
 (() => {
   const $ = id => document.getElementById(id), P = { start: null, cur: null, tiles: [] }, KEY = 'fogwick_planhint';
-  const LINE = ['road_street', 'road_dirt', 'road_cross', 'road_remove'], AREA = ['feld', 'pond', 'flowers', 'baum', 'pine', 'bush'], SPARSE = ['baum', 'pine', 'bush'];
+  const LINE = ['road_street', 'road_dirt', 'road_cross', 'road_remove', 'pond', 'water_fill'], AREA = ['feld', 'flowers', 'baum', 'pine', 'bush']   /* 29-WASSER: Wasser zieht man wie eine Straße */, SPARSE = ['baum', 'pine', 'bush'];
   const flD = tp => { const d = window.SIM && SIM.BDEF && SIM.BDEF[tp]; return d && d.paintObj && (d.fl || d.flAb) ? d : null; };   // FLAECHE: Flächen-Werkzeuge (Park-Start 2×2 bleibt Bau-Schatten)
   const kind = tp => flD(tp) ? (flD(tp).flAb ? 'flab' : 'fl') : LINE.includes(tp) ? 'line' : AREA.includes(tp) ? 'area' : null;
   const en = () => document.documentElement.lang === 'en', L = (d, e) => en() ? e : d;
@@ -1134,7 +1155,7 @@ try {
   const orig = SIM.paint;
   SIM.paint = function (tp, x, y, quiet) { if (kind(tp) && P.live) return false; return orig.apply(this, arguments); };   // Ziehen auf der Karte malt nicht mehr direkt
   const ok = (tp, x, y) => { try { return SIM.canPaint(tp, x, y); } catch (e) { return false; } };
-  const same = (tp, x, y) => { try { const d = SIM.BDEF[tp], k = SIM.ter(x, y); return tp === 'road_remove' ? !SIM.isRoad(x, y) : !!d && (k === d.terr || (d.terr === 4 && (k === 5 || k === 6)) || (d.terr === 3 && (k === 7 || k === 4 || k === 5 || k === 6))); } catch (e) { return true; } };   // WEG: liegt schon (nicht rot)
+  const same = (tp, x, y) => { try { const d = SIM.BDEF[tp], k = SIM.ter(x, y); if (tp === 'water_fill') return k !== 2 && k !== 6 && k !== 7; if (tp === 'pond') return k === 2 || k === 6 || k === 7;   /* 29-WASSER */ return tp === 'road_remove' ? !SIM.isRoad(x, y) : !!d && (k === d.terr || (d.terr === 4 && (k === 5 || k === 6)) || (d.terr === 3 && (k === 7 || k === 4 || k === 5 || k === 6))); } catch (e) { return true; } };   // WEG: liegt schon (nicht rot)
   const kost = (tp, x, y) => { try { return SIM.paintCost ? SIM.paintCost(tp, x, y) : (SIM.BDEF[tp].cost || 0); } catch (e) { return 0; } };   // WEG: Brücke/Steg/Überbauen
   const roadEnd = t => { if (!t || SIM.isRoad(t[0], t[1])) return t; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = t[0] + a, y = t[1] + b; if (!SIM.isRoad(x, y)) continue; let n = 0; for (const [c, d] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (SIM.isRoad(x + c, y + d)) n++; if (n <= 1) return [x, y]; } return t; };   // WEG: Start rastet am Straßen-Ende ein (1 Feld Fang)
   const hash = (x, y) => { const h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); };
@@ -1168,10 +1189,34 @@ try {
   const up = e => { if (!g) { setTimeout(() => { if (!g) P.live = false; }, 0); return; } if (e.pointerId !== g.id) return; const m = g.mode; g = null; setTimeout(() => { P.live = false; }, 0);
     if (m === 'wait') { const t = tileAt(e.clientX, e.clientY), tp = G.tool; if (P.start && kind(tp) === 'line' && P.knickT && t[0] === P.knickT[0] && t[1] === P.knickT[1]) { P.knick = !P.knick; P.tiles = plan(); show(); return; }   // WEG: Tipp auf den Knick dreht die Ecke
       if (!P.start && kind(tp) === 'fl' && zugStart(tp, t)) { /* MARKTZUG: erster Tipp = ganze erlaubte Größe bzw. vorhandene Fläche mit Griffen */ }
-      else if (!P.start) { const s0 = kind(tp) === 'line' && tp !== 'road_remove' ? roadEnd(t) : t; P.start = s0; P.cur = s0; P.knick = false; } else P.cur = t; P.tiles = plan(); show(); } };
+      else if (!P.start) { const s0 = kind(tp) === 'line' && /^road_/.test(tp) && tp !== 'road_remove' ? roadEnd(t) : t; P.start = s0; P.cur = s0; P.knick = false; } else P.cur = t; P.tiles = plan(); show(); if (tp === 'water_fill') schutzToast(); } };   /* 29-WASSER: kein Einrasten am Straßen-Ende, Hinweis bei geschütztem Wasser */
+  let schutzK = '';
+  function schutzToast() { let k = ''; for (const [x, y] of P.redL || []) { k = safe0(() => SIM.wasserSchutz(x, y)) || ''; if (k) break; } if (k && k + P.start !== schutzK) { schutzK = k + P.start; window.ui && ui.toast(t(k)); } }   // 29-WASSER
   addEventListener('pointerup', up, true); addEventListener('pointercancel', e => { if (g && e.pointerId === g.id) { g = null; P.live = false; } }, true);
   const pv = document.createElement('div'); pv.id = 'kfldpv'; pv.hidden = true; document.body.appendChild(pv);
-  const st = document.createElement('style'); st.textContent = '#kfldpv{position:fixed;inset:0;pointer-events:none;z-index:15}#kfldpv[hidden]{display:none}#kfldpv i{position:absolute;width:22px;height:12px;margin:-6px 0 0 -11px;border-radius:50%;background:#9be06a;box-shadow:0 0 0 2px #2f6a2a;opacity:.9}#kfldpv.line i{background:#ffe28a;box-shadow:0 0 0 2px #8a5a12}#kfldpv.rm i{background:#f08a7a;box-shadow:0 0 0 2px #8a2a1a}#kfldpv i.s,#kfldpv i.e{width:30px;height:16px;margin:-8px 0 0 -15px;background:#ffd84a;box-shadow:0 0 0 3px #6b4a12}#kfldpv i.rx{background:repeating-linear-gradient(45deg,#e8553f 0 3px,#f9d6cf 3px 6px);box-shadow:0 0 0 2px #8a1a10}#kfldpv b.cnt{position:absolute;z-index:2;transform:translateX(-50%);padding:1px 8px;font-weight:400;font-size:17px;color:#1f5a1c;background:#eaf7dc;border:2px solid #3f8a3a;border-radius:7px;white-space:nowrap}#kfldpv b.cnt.voll{color:#8a1a10;background:#fde3dc;border-color:#b0301e}#fldok[hidden],#flaus[hidden]{display:none}#flaus{padding-left:6px;padding-right:6px;letter-spacing:-.02em}'; document.head.appendChild(st);
+  // 29-RASTER: geplante Felder als Rauten-Raster mit kräftigem Umriss (statt Punkt je Feld). Eine Leinwand; neu gezeichnet nur bei anderer Kamera/Größe/Felderliste.
+  const RAS = { cv: document.createElement('canvas'), gs: '', m: '' }; RAS.cx = RAS.cv.getContext('2d');
+  const rasPat = () => { if (RAS.pat) return RAS.pat; const k = document.createElement('canvas'); k.width = k.height = 8; const q = k.getContext('2d'); q.fillStyle = 'rgba(249,214,207,.42)'; q.fillRect(0, 0, 8, 8); q.strokeStyle = 'rgba(232,85,63,.62)'; q.lineWidth = 3; q.beginPath(); for (let i = -8; i <= 16; i += 8) { q.moveTo(i, 8); q.lineTo(i + 8, 0); } q.stroke(); return (RAS.pat = RAS.cx.createPattern(k, 'repeat')); };
+  const RPAL = { fl: ['rgba(155,224,106,.30)', '31,90,28', '#1f5a1c', '#c9f59a'], line: ['rgba(255,226,138,.40)', '120,78,14', '#6b4a12', '#ffe9a6'], rm: ['rgba(240,138,122,.38)', '138,42,26', '#7a1a10', '#ffc9bd'], red: [null, '138,26,16', '#8a1a10', '#ff9c8a'] };
+  function rasDraw() { const cv = RAS.cv, c = RAS.cx; if (!c || !G.clientOf) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; RAS.m = ''; }
+    const o = G.clientOf(0, 0, 0), ax = G.clientOf(16, 0, 0), ay = G.clientOf(0, 16, 0), A = [ax[0] - o[0], ax[1] - o[1]], B = [ay[0] - o[0], ay[1] - o[1]];
+    const m = W + ',' + H + ',' + o[0].toFixed(2) + ',' + o[1].toFixed(2) + ',' + A[0].toFixed(3) + ',' + A[1].toFixed(3) + ',' + RAS.gs.length; if (m === RAS.m) return; RAS.m = m;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+    const S = (x, y) => [(o[0] + x * A[0] + y * B[0]) * dpr, (o[1] + x * A[1] + y * B[1]) * dpr], cls = pv.className, tw = Math.hypot(A[0], A[1]) * 1.41;   // tw ≈ Rautenbreite in px
+    const gA = Math.max(0.15, Math.min(1, (tw - 8) / 18)), mg = 40 * dpr;   // weit herausgezoomt: Raster leiser
+    const sets = [[P.red || [], RPAL.red], [P.tiles || [], cls.includes('rm') ? RPAL.rm : cls.includes('line') ? RPAL.line : RPAL.fl]], edges = [];
+    for (const [list, pal] of sets) { if (!list.length) { edges.push(null); continue; } const has = new Set(list.map(q => q[0] + ',' + q[1])), body = new Path2D(), rim = new Path2D();
+      for (const [x, y] of list) { const p0 = S(x, y), p1 = S(x + 1, y), p2 = S(x + 1, y + 1), p3 = S(x, y + 1);
+        if (Math.max(p0[0], p1[0], p2[0], p3[0]) < -mg || Math.min(p0[0], p1[0], p2[0], p3[0]) > W + mg || Math.max(p0[1], p1[1], p2[1], p3[1]) < -mg || Math.min(p0[1], p1[1], p2[1], p3[1]) > H + mg) continue;
+        body.moveTo(p0[0], p0[1]); body.lineTo(p1[0], p1[1]); body.lineTo(p2[0], p2[1]); body.lineTo(p3[0], p3[1]); body.closePath();
+        const sg = (u, v) => { rim.moveTo(u[0], u[1]); rim.lineTo(v[0], v[1]); };
+        if (!has.has(x + ',' + (y - 1))) sg(p0, p1); if (!has.has((x + 1) + ',' + y)) sg(p1, p2); if (!has.has(x + ',' + (y + 1))) sg(p2, p3); if (!has.has((x - 1) + ',' + y)) sg(p3, p0); }
+      c.fillStyle = pal[0] || rasPat(); c.fill(body); c.lineWidth = dpr; c.strokeStyle = 'rgba(' + pal[1] + ',' + (0.42 * gA).toFixed(3) + ')'; c.stroke(body); edges.push([rim, pal]); }
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    for (const e of edges) { if (!e) continue; c.strokeStyle = e[1][2]; c.lineWidth = 5 * dpr; c.stroke(e[0]); c.strokeStyle = e[1][3]; c.lineWidth = 2 * dpr; c.stroke(e[0]); } }
+  const st = document.createElement('style'); st.textContent = '#kfldpv{position:fixed;inset:0;pointer-events:none;z-index:15}#kfldpv[hidden]{display:none}#kfldpv i{position:absolute;width:22px;height:12px;margin:-6px 0 0 -11px;border-radius:50%;background:#9be06a;box-shadow:0 0 0 2px #2f6a2a;opacity:.9}#kfldpv.line i{background:#ffe28a;box-shadow:0 0 0 2px #8a5a12}#kfldpv.rm i{background:#f08a7a;box-shadow:0 0 0 2px #8a2a1a}#kfldpv i.s,#kfldpv i.e{width:30px;height:16px;margin:-8px 0 0 -15px;background:#ffd84a;box-shadow:0 0 0 3px #6b4a12}#kfldpv i.rx{background:repeating-linear-gradient(45deg,#e8553f 0 3px,#f9d6cf 3px 6px);box-shadow:0 0 0 2px #8a1a10}#kfldpv b.cnt{position:absolute;z-index:2;transform:translateX(-50%);padding:1px 8px;font-weight:400;font-size:17px;color:#1f5a1c;background:#eaf7dc;border:2px solid #3f8a3a;border-radius:7px;white-space:nowrap}#kfldpv b.cnt.voll{color:#8a1a10;background:#fde3dc;border-color:#b0301e}#fldok[hidden],#flaus[hidden]{display:none}#flaus{padding-left:6px;padding-right:6px;letter-spacing:-.02em}#kfldpv canvas{position:absolute;left:0;top:0;width:100%;height:100%}'; document.head.appendChild(st);   // 29-RASTER: Raster-Leinwand
   // MARKTZUG: erster Tipp mit Flächen-Werkzeug → gleich die ganze erlaubte Größe vorschlagen (Griffe zum Anpassen); Tipp auf eigene Fläche → Griffe an ihren Ecken (Erweitern ohne Umweg)
   const flBox = id => { const f = window.FLAECHE && FLAECHE.get(id); return f ? [[f.box[0], f.box[1]], [f.box[2], f.box[3]]] : null; };
   function zugGreifen(id) { const bx = flBox(id); if (!bx) return false; P.start = bx[0]; P.cur = bx[1]; P.knick = false; P.tiles = plan(); show(); return true; }
@@ -1214,14 +1259,15 @@ try {
       const A = kind(tool) === 'fl' && P.start ? P.aus : null; if (ba) { ba.hidden = !A; if (A) { ba.textContent = L('Stufe {l} + bauen · {g}\u00a0G', 'Level {l} + build · {g}\u00a0G').replace('{l}', A.lv2).replace('{g}', String(A.kosten).replace(/\B(?=(\d{3})+(?!\d))/g, en() ? ',' : '.')); ba.disabled = G.S.gold < A.kosten; } } }
     const fk = kind(tool), R = (fk === 'fl' || fk === 'flab') ? P.res : null, red = fk === 'fl' && R ? R.ab.concat(R.schmal, R.zuTeuer) : fk === 'flab' && R && R.mit ? R.mit : fk === 'line' && P.start ? (P.redL || []) : [];   // FLAECHE · WEG: rote Strecken-Stücke
     if (b) { b.hidden = !on; if (on) { const c = fk === 'fl' && R ? R.kosten : fk === 'line' ? P.tiles.reduce((a, q) => a + kost(tool, q[0], q[1]), 0) : P.tiles.length * (G.BDEF[tool].cost || 0);   // WEG
-      b.textContent = fk === 'flab' ? L('Abreißen', 'Remove') + ' (' + (P.tiles.length + red.length) + ')' : fk === 'fl' && R ? L('Bauen', 'Build') + ' (' + R.text + ' · ' + c + '\u00a0G)' : (tool === 'road_remove' ? L('Entfernen', 'Remove') : L('Bauen', 'Build')) + ' (' + P.tiles.length + ' · ' + c + '\u00a0G)'; b.disabled = fk !== 'flab' && G.S.gold < c; } }
+      b.textContent = fk === 'flab' ? L('Abreißen', 'Remove') + ' (' + (P.tiles.length + red.length) + ')' : fk === 'fl' && R ? L('Bauen', 'Build') + ' (' + R.text + ' · ' + c + '\u00a0G)' : (tool === 'road_remove' ? L('Entfernen', 'Remove') : tool === 'water_fill' ? t('s_wk_fillBtn') : tool === 'pond' ? L('Graben', 'Dig') : L('Bauen', 'Build'))   /* 29-WASSER */ + ' (' + P.tiles.length + ' · ' + c + '\u00a0G)'; b.disabled = fk !== 'flab' && G.S.gold < c; } }
     { const h = $('tbhint'); if (h && (fk === 'fl' || fk === 'flab')) h.textContent = flHint(tool, R); else if (h && kind(tool)) h.textContent = !P.start ? (kind(tool) === 'line' ? t('w_h_start') : L('Startpunkt antippen', 'Tap the starting point')) : kind(tool) === 'line' ? lineHint(tool) : L('Vom gelben Punkt ziehen = Fläche', 'Drag from the yellow dot = area'); }
     const on2 = on || (!!R && red.length > 0 && !!P.start) || (fk === 'line' && !!P.start) || (fk === 'fl' && !!P.start);   /* MARKTZUG: Griffe auch ohne neue Felder (fertige Fläche) */   /* WEGKARTE: gelber Startpunkt auch auf schon gebautem Weg */   // FLAECHE: auch nur rote (abgeschnittene) Felder zeigen
-    pv.hidden = !on2; pv.className = kind(tool) === 'line' ? (tool === 'road_remove' ? 'line rm' : 'line') : fk === 'flab' ? 'line rm' : '';
+    pv.hidden = !on2; pv.className = kind(tool) === 'line' ? (tool === 'road_remove' || tool === 'water_fill' ? 'line rm' : 'line')   /* 29-WASSER */ : fk === 'flab' ? 'line rm' : '';
     P.red = on2 ? red : []; P.cnt = fk === 'fl' && R ? R.text + (P.aus ? L(' · +{n} mit Stufe {l}', ' · +{n} at level {l}').replace('{n}', P.aus.plus).replace('{l}', P.aus.lv2) : '') : '';   // MARKTZUG: Grenze am Griff
-    if (on2) { const n = P.tiles.length + P.red.length + 2 + (P.cnt ? 1 : 0), sig = P.tiles.length + ',' + P.red.length + ',' + P.cnt; if (pv.children.length !== n || pv._sig !== sig) { pv._sig = sig; pv.innerHTML = '<i class="s"></i><i class="e"></i>' + P.tiles.map(() => '<i></i>').join('') + P.red.map(() => '<i class="rx"></i>').join('') + (P.cnt ? '<b class="cnt' + (R.voll || R.schmal.length ? ' voll' : '') + '">' + P.cnt + '</b>' : ''); } } pos(); }
+    if (on2) { const vo = P.cnt && R && (R.voll || R.schmal.length) ? 1 : 0, sig = P.cnt + '|' + vo; if (pv.children[0] !== RAS.cv || pv._sig !== sig) { pv._sig = sig; pv.innerHTML = '<i class="s"></i><i class="e"></i>' + (P.cnt ? '<b class="cnt' + (vo ? ' voll' : '') + '">' + P.cnt + '</b>' : ''); pv.prepend(RAS.cv); }   // 29-RASTER: nur Griffe + Zähler als DOM, Felder auf der Leinwand
+      const gs = pv.className + '|' + P.tiles.join(';') + '|' + P.red.join(';'); if (gs !== RAS.gs) { RAS.gs = gs; RAS.m = ''; } } pos(); }
   // WEG: Hinweis-Zeile beim Weg-Werkzeug: „fällt 3 Bäume · neue Kreuzung · verbindet 2 Häuser“
-  function lineHint(tool) { if (tool === 'road_remove' || !P.tiles.length) return (P.redL && P.redL.length ? t('w_h_rot') + ' · ' : '') + t('w_h_zieh');
+  function lineHint(tool) { if (tool === 'water_fill' && P.redL && P.redL.length) return t('s_wf_rot');   /* 29-WASSER */ if (tool === 'road_remove' || tool === 'water_fill' || !P.tiles.length) return (P.redL && P.redL.length ? t('w_h_rot') + ' · ' : '') + t('w_h_zieh');
     const a = [], set = new Set(P.tiles.map(q => q[1] * 4096 + q[0])), on = (x, y) => set.has(y * 4096 + x);
     let bm = 0, br = 0, st = 0; for (const [x, y] of P.tiles) { bm += safe0(() => SIM.treesAt ? SIM.treesAt(x, y) : 0) || 0; const k = SIM.ter(x, y); if (k === 2) (tool === 'road_street' ? br++ : st++); }
     if (bm) a.push(bm === 1 ? t('w_h_baum1') : t('w_h_baeume', { n: bm })); if (br) a.push(t('w_h_bruecke', { n: br })); if (st) a.push(t('w_h_steg', { n: st }));
@@ -1232,9 +1278,10 @@ try {
     if (d.flAb) return R && R.mitEntfernt ? L('{n} schmale Reste gehen mit (mind. 2 Felder breit)', '{n} narrow leftovers go too (min. 2 tiles wide)').replace('{n}', R.mitEntfernt) : L('Rot = wird abgerissen · halbe Kosten zurück', 'Red = removed · half the cost back');
     if (!R) return ''; const nm = SIM.flName(d.fl), w = R.hinweis === 'ausbauen' ? (P.aus ? L(' · Rot: +{n} Felder ab Stufe {l} (Ausbau {g}\u00a0G)', ' · Red: +{n} tiles from level {l} (upgrade {g}\u00a0G)').replace('{n}', P.aus.plus).replace('{l}', P.aus.lv2).replace('{g}', P.aus.ak) : (R.glv || 1) >= 4 ? L(' · Rot: größer geht nicht', ' · Red: maximum size') : L(' · Rot: Ausbauen für mehr Fläche', ' · Red: upgrade for more space')) : R.hinweis === 'mindestbreite' ? L(' · Rot: mind. {b} Felder breit', ' · Red: at least {b} tiles wide').replace(/\{b\}/g, FLAECHE.FLDEF[d.fl].minBreite || 2) : R.hinweis === 'geld' ? L(' · Rot: zu wenig Geld', ' · Red: not enough money') : R.blockiert.length && !R.erlaubt && !R.schon ? L(' · hier ist kein Platz', ' · no room here') : !R.erlaubt ? L(' · Griff ziehen = erweitern', ' · drag a handle to expand') : ''   /* MARKTZUG */;
     const f0 = FLAECHE.get(SIM.flAt(P.start[0], P.start[1])), up = FLAECHE.FLDEF[d.fl].upFeld[(f0 && f0.typ === d.fl ? f0.lv : 1) - 1] * R.erlaubt; return nm + ': ' + R.text + L(' Felder', ' tiles') + (up ? ' · ' + L('Unterhalt', 'upkeep') + ' +' + Math.round(up) + '\u00a0G/' + L('Monat', 'month') : '') + w; }
-  function pos() { if (pv.hidden || !window.G || !G.clientOf) return; const at = (d, t) => { if (!d || !t) return; const p = G.clientOf(t[0] * 16 + 8, t[1] * 16 + 8, 0); d.style.left = Math.round(p[0]) + 'px'; d.style.top = Math.round(p[1]) + 'px'; };
-    at(pv.children[0], P.start); at(pv.children[1], P.cur || P.start); P.tiles.forEach((tl, i) => at(pv.children[i + 2], tl)); (P.red || []).forEach((tl, i) => at(pv.children[P.tiles.length + 2 + i], tl));
-    if (P.cnt) { const c = pv.lastElementChild, e = P.cur || P.start; if (c && c.classList.contains('cnt')) { const p = G.clientOf(e[0] * 16 + 8, e[1] * 16 + 8, 0); c.style.left = Math.round(p[0]) + 'px'; c.style.top = Math.round(p[1] - 30) + 'px'; } } }   // FLAECHE: Zähler „23/25“ am Griff
+  function pos() { if (pv.hidden || !window.G || !G.clientOf) return; rasDraw();   // 29-RASTER: [0] = Leinwand; erst alles messen, dann schreiben (kein Layout-Zwang je Griff)
+    const cp = t => { const p = G.clientOf(t[0] * 16 + 8, t[1] * 16 + 8, 0); return [Math.round(p[0]), Math.round(p[1])]; }, e = P.cur || P.start, c = P.cnt ? pv.lastElementChild : null, w = [];
+    if (P.start) { const ps = cp(P.start), pe = cp(e); w.push([pv.children[1], ps[0], ps[1]], [pv.children[2], pe[0], pe[1]]); if (c && c.classList.contains('cnt')) w.push([c, pe[0], pe[1] - 30]); }   // FLAECHE: Zähler „23/25“ am Griff
+    for (const [d, x, y] of w) { if (!d || (d._x === x && d._y === y)) continue; d._x = x; d._y = y; d.style.left = x + 'px'; d.style.top = y + 'px'; } }
   const loop = () => { if (window.G && G.tool !== undefined) { if (!kind(G.tool) && (P.start || !pv.hidden)) show(); else if (kind(G.tool)) pos(); } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   setInterval(() => { if (window.G && kind(G.tool)) { P.tiles = P.start ? plan() : []; show(); } }, 500);
   window.PLAN = { get tiles() { return P.tiles; }, get start() { return P.start; }, get res() { return P.res; }, commit, kind, set flId(v) { P.flId = v || 0; }, set(a, b) { P.start = a; P.cur = b || a; P.tiles = plan(); show(); }, greif: id => zugGreifen(id), get aus() { return P.aus; }, commitAus };   // MARKTZUG: greif(id) = Griffe an eine Fläche   // FLAECHE: set() für Tests/Flächen-Fenster
@@ -1368,7 +1415,7 @@ try {
   ui.moveB = b => { const G = window.G; if (!G || !SIM.moveStart(b)) return; ui.close(); const r = SIM.rotOf(b);   /* DREH */
     { const d = G.BDEF[b.t], po = d.paintObj; if (po) d.paintObj = 0; try { G.setGhost(b.t); } finally { if (po) d.paintObj = po; } } SIM.setRot(r); /* TIPP: Pinsel-Deko (Bäume, Blumen, Felder) zum Verschieben als einzelner Schatten */ if (G.ghost) { G.ghost.x = b.x; G.ghost.y = b.y; } G.ghostTo && G.ghostTo(b.x, b.y); ui.placing(); };
   const boot = () => { const G = window.G; if (!G || !G.place || !ui.placing) return setTimeout(boot, 200);
-    const op = G.place; G.place = function (tp, x, y) { const mb = SIM.movingB; if (mb && mb.t === tp) { const ok = SIM.moveTo(x, y); if (ok) setTimeout(() => { if (window.G.ghost && window.G.ghost.t === tp && !SIM.movingB) ui.endPlacing(); }, 0); return ok; } return op.apply(this, arguments); };   // TIPP: nach dem Versetzen Schatten weg (Deko würde sonst weiter „bauen“)
+    const op = G.place; G.place = function (tp, x, y) { const mb = SIM.movingB; if (mb && mb.t === tp) { const ok = (SIM.moveMitWeg || SIM.moveTo)(x, y);   /* 29-H1: räumt auch den alten Stichweg ab */ if (ok) setTimeout(() => { if (window.G.ghost && window.G.ghost.t === tp && !SIM.movingB) ui.endPlacing(); }, 0); return ok; } return op.apply(this, arguments); };   // TIPP: nach dem Versetzen Schatten weg (Deko würde sonst weiter „bauen“)
     const pl = ui.placing; ui.placing = function () { pl.apply(this, arguments); if (SIM.relocating && window.G.ghost) { const c = SIM.moveCost(); $('okb').textContent = t('s_mv_ok', { g: c ? c + '\u00a0G' : t('s_mv_free') }); /* BAU2: Verschiebe-Hinweis kommt jetzt aus ui.lage (Leiste) */ } }; };
   boot();
 })();
@@ -1515,6 +1562,21 @@ try {
     mk('krdab', 'road_remove', tw('w_tkw_' + W.n, t('s_tp_road_go')), 'road_remove');
     mk('krdbau', W.bau, tw('w_tkb_' + W.bau, ui._bm.bName(W.bau)), W.bau);
     document.body.appendChild(box); placeBox(cx, cy); }
+  // 29-WASSER: Wasserfeld antippen (ohne Werkzeug) → kleine Karte „Bach“/„Teich“/„See“ mit Zuschütten / Verlängern
+  function wasserForm(x, y) { const MW = SIM.MW, MH = SIM.MH, W = k => k === 2 || k === 6 || k === 7, seen = new Set([y * MW + x]), st = [[x, y]]; let n = 0, x0 = x, x1 = x, y0 = y, y1 = y;
+    while (st.length && n < 4000) { const [a, b] = st.pop(); n++; x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b); y1 = Math.max(y1, b);
+      for (const [c, d] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = a + c, Y = b + d, k = Y * MW + X; if (X < 0 || Y < 0 || X >= MW || Y >= MH || seen.has(k) || !W(SIM.ter(X, Y))) continue; seen.add(k); st.push([X, Y]); } }
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, lang = Math.max(w, h) >= 2 * Math.min(w, h) && Math.max(w, h) >= 4, duenn = n / (w * h) < 0.45 && n >= 5;
+    return { n, art: n >= 40 && !(lang && Math.min(w, h) <= 3) ? 'see' : lang || duenn ? 'bach' : 'teich' }; }
+  function wasserWin(x, y, cx, cy) { close(); const f = wasserForm(x, y), C = id => (SIM.BDEF[id] && SIM.BDEF[id].cost) || 0;
+    box = document.createElement('div'); box.id = 'tippwahl'; box.dataset.pass = '1'; box.dataset.wasser = f.art;
+    box.innerHTML = '<div class="tw-h">' + esc(t('s_wk_' + f.art)) + '</div><p class="tw-p">' + esc(t('s_wk_n', { n: f.n })) + '<br>' + esc(t('s_wk_d')) + '</p>';
+    const schutz = SIM.wasserSchutz ? SIM.wasserSchutz(x, y) : null; if (schutz) { const p = document.createElement('p'); p.className = 'tw-p'; p.style.color = '#8a1a10'; p.textContent = t(schutz); box.appendChild(p); }
+    const mk = (id, ic, txt, tool) => { const bt = document.createElement('button'); bt.id = id; const im = document.createElement('img'); im.alt = ''; try { im.src = thumb(ic); } catch (e) { /* egal */ } bt.appendChild(im); const sp = document.createElement('span'); sp.textContent = txt; bt.appendChild(sp);
+      bt.onclick = ev => { ev.stopPropagation(); close(); ui.close && ui.close(); ui._bm.pickTool(tool); setTimeout(() => { try { window.PLAN && window.G.tool === tool && PLAN.set([x, y]); } catch (e) { /* egal */ } }, 0); }; box.appendChild(bt); };
+    mk('kwfill', 'water_fill', t('s_wk_fill', { g: C('water_fill') }), 'water_fill');
+    mk('kwmore', 'pond', t('s_wk_more', { g: C('pond') }), 'pond');
+    document.body.appendChild(box); placeBox(cx, cy); return true; }
   function chooser(hits, cx, cy, open) { close(); box = document.createElement('div'); box.id = 'tippwahl';
     box.innerHTML = '<div class="tw-h">' + esc(t('s_tp_wahl')) + '</div>';
     for (const h of hits) { const bt = document.createElement('button'); bt.appendChild(icon(h)); const sp = document.createElement('span'); sp.innerHTML = esc(label(h)) + '<i>' + esc(sub(h)) + '</i>'; bt.appendChild(sp);
@@ -1554,7 +1616,7 @@ try {
         if (hd.nat) objWin(hd.o && SIM.objOk(hd.o) ? hd.o : hd.b, hd.cx, hd.cy); else if (ui.binfo && G.S.b.includes(hd.b)) ui.binfo(hd.b); return false; }
       try { if (G.ghost && G.canGhost() && S().gold >= SIM.moveCost()) ok = !!G.confirmGhost(); } catch (e) { ok = false; }
       try { ui.endPlacing(); } catch (e) { /* egal */ } try { SIM.relocEnd(); } catch (e) { /* egal */ } if (!ok) ui.toast && ui.toast(t('s_tp_back')); ui.update && ui.update(); return ok; },
-    show(el, cx, cy) { close(); box = el; document.body.appendChild(box); placeBox(cx, cy); }, icon,   // AUTOKARTE: fremde Karte im selben Fensterchen
+    show(el, cx, cy) { close(); box = el; document.body.appendChild(box); placeBox(cx, cy); }, icon, wasser: (x, y, cx, cy) => { try { return wasserWin(x, y, cx, cy); } catch (e) { console.warn(e); close(); return false; } },   /* 29-WASSER */   // AUTOKARTE: fremde Karte im selben Fensterchen
     get open() { return !!box; }, close, fellO, many,   // POLISH
     pick(k, t) { const L = last; if (!box || !L) return false; const h = L.hits.find(x => x.k === k && (!t || (x.ref && x.ref.t === t))); if (!h) return false; close(); if (h.k === 'c') AUTOKARTE.karte(h, L.cx, L.cy); /* AUTOKARTE */ else if (h.k === 'o') objWin(h.ref, L.cx, L.cy); else if (h.k === 'r') roadWin(h, L.cx, L.cy); else L.open(h); return true; },   // für Test-Bots
   };
@@ -1612,7 +1674,7 @@ try {
   }
   let iv = 0;
   const fill = () => { const el = document.querySelector('#sheet .kst[data-stk]'); if (!el) { clearInterval(iv); iv = 0; return; }
-    const k = el.dataset.stk, o = window.SIM ? (k[0] === 'f' ? (SIM.flStat && SIM.flStat(+k.slice(1))) : (SIM.bStat && SIM.bStat(+k))) : null, h0 = html(o), kk = h0 && k[0] !== 'f' && ui.ketteHtml ? ui.ketteHtml(+k) : '', h = h0 + kk;   // KETTE
+    const k = el.dataset.stk, o = window.SIM ? (k[0] === 'f' ? (SIM.flStat && SIM.flStat(+k.slice(1))) : (SIM.bStat && SIM.bStat(+k))) : null, h0 = html(o), kk = h0 && k[0] !== 'f' && ui.ketteHtml ? ui.ketteHtml(+k) : '', h = h0 + kk + (h0 && k[0] !== 'f' && window.BILDUNG ? (() => { try { return BILDUNG.cardHtml(+k); } catch (e) { return ''; } })() : '') + (h0 && k[0] !== 'f' && window.VERK ? (() => { try { return VERK.cardHtml(+k); } catch (e) { return ''; } })() : '') /* 29-VERK */ + (h0 && k[0] !== 'f' && window.TANKEN ? TANKEN.cardHtml(+k) : '');   /* 29-TANK */   // KETTE · 29-EDU: Lage-Zeilen + Schlüsselstelle
     ui._kkeOn = !!kk; if (kk && !el._kke && ui.ketteClick) { el._kke = 1; el.addEventListener('click', ui.ketteClick); }   // KETTE
     if (el._h !== h) { el._h = h; el.innerHTML = h; } el.hidden = !h; };
   const start = () => { css(); fill(); if (!iv) iv = setInterval(fill, 500); };
@@ -1874,6 +1936,7 @@ try {
   function inhalt(scroll, glow) { const w = $('ladw'); if (!w) return; kopfSig = {}; lsH = 0; curTop = 0; w.className = 'lad-wrap t-' + tab;
     for (const b of document.querySelectorAll('#sheet .lad-tabs button')) { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); }
     if (tab === 'zus') { w.innerHTML = '<div class="body lad-list lad-zus" id="ladl"></div>'; zus(true); if (scroll) { const l2 = $('ladl'), sc = () => { if (l2.isConnected && l2.scrollTop < scroll - 1 && l2.scrollHeight - l2.clientHeight > l2.scrollTop + 1) { l2.scrollTop = scroll; requestAnimationFrame(sc); } }; l2.scrollTop = scroll; requestAnimationFrame(sc); } }
+    else if (tab === 'fir' && window.FIRMEN && FIRMEN.tab) { w.className = 'lad-wrap t-fi29'; FIRMEN.tab(w, { open: id => oeffne(id) }); }   // 29-FIRMA: Firmen als Einheit (eine Zeile je Firma, Firmenkarte)
     else if (tab === 'fir') { w.innerHTML = '<div class="lad-head"><div class="lad-sum"><div><b id="ladsum"></b><small id="ladcnt"></small></div><div class="lad-wk" id="ladwk"></div></div><div class="lad-fh" id="ladfh"></div></div><div class="body lad-list" id="ladl"></div>'; kopf(); ordne(scroll, glow); }
     else { w.innerHTML = kopfHtml() + '<div class="body lad-list" id="ladl"></div>'; kopf(); ordne(scroll, glow); }
     const ls = $('ladl'); ls.addEventListener('scroll', () => { lastScroll = performance.now(); if (tab !== 'zus') { curTop = ls.scrollTop; fenster(); } }, { passive: true }); lsH = 0;
@@ -1901,6 +1964,7 @@ try {
   const klick = () => { try { window.SND && SND.play('klick'); } catch (e) { /* egal */ } };
   // alle 2 s: Daten neu, Kopf, nur sichtbare Zeilen – nie neu ordnen, nie während des Scrollens (+1,5 s)
   function frisch() { if (!window.ui || ui.open !== 'laeden' || !$('ladl')) { clearInterval(iv); iv = 0; return; } if (performance.now() - lastScroll < 1500) return;
+    if (tab === 'fir' && window.FIRMEN && FIRMEN.tab) return;   // 29-FIRMA: eigene Ansicht, rechnet nur beim Öffnen/Tageswechsel
     try { daten(); } catch (e) { return; } if (tab === 'zus') return zus(); kopf(); const M = MP(), fm = tab === 'fir';
     const weg = order.some(id => !byId.has(id)), neu = rows.filter(fm ? passtF : passt).filter(o => !M.has(o.id) && !order.includes(o.id));   // neu gebaute Läden hängen unten an; die Reihenfolge ändert sich nie von selbst
     if (weg || neu.length) { for (const m of [els, elsF]) for (const id of [...m.keys()]) if (!byId.has(id)) { const e = m.get(id); e && e.remove(); m.delete(id); } order = order.filter(id => byId.has(id)).concat(neu.map(o => o.id)); return zeige(null); }

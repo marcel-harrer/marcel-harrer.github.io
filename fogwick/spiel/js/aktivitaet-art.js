@@ -93,10 +93,10 @@ function ripples(s, d, len, ph, rx) { const f = FW[d], sd = SD[d], k = ph & 1; f
 
 // ---------- Requisiten ----------
 const PAD = { skate: [4, 0, 4, 3], bmx: [6, 0, 6, 3], rad: [7, 0, 7, 3], rollschuh: [0, 0, 0, 2], ball: [6, 0, 6, 3], huepfen: [10, 0, 10, 7], seil: [3, 2, 3, 3],
-  drachen: [5, 20, 8, 2], schneemann: [11, 0, 11, 6], schlitten: [11, 0, 11, 7], eislauf: [9, 0, 9, 6], angeln: [12, 8, 12, 9], ruder: [13, 0, 13, 9], tret: [12, 0, 12, 9],
+  drachen: [5, 20, 8, 2], schneemann: [11, 0, 11, 6], schlitten: [11, 0, 11, 7], eislauf: [9, 0, 9, 6], angeln: [12, 8, 12, 9], ruder: [13, 0, 13, 9], tret: [12, 0, 12, 9], segeln: [13, 0, 13, 9], bootangeln: [16, 10, 16, 9] /* 29-BOOTE */,
   schwimmen: [6, 0, 6, 4], enten: [13, 0, 13, 8], zeitung: [2, 0, 2, 0], schach: [8, 0, 8, 5], stock: [3, 0, 3, 1], picknick: [10, 0, 10, 7], grill: [9, 0, 9, 4],
   garten: [10, 0, 10, 6], schrauben: [11, 0, 11, 6], gitarre: [3, 0, 3, 0], malen: [9, 0, 9, 4], sterne: [8, 2, 8, 4], frisbee: [16, 2, 16, 9], schirm: [4, 6, 4, 0] };
-const PH = { ball: 4, huepfen: 2, seil: 4, drachen: 2, ruder: 2, tret: 2, schwimmen: 2, enten: 2, grill: 3, garten: 2, frisbee: 6, schrauben: 2, bmx: 2, rad: 2, eislauf: 1, angeln: 2 };
+const PH = { segeln: 2, bootangeln: 2 /* 29-BOOTE */, ball: 4, huepfen: 2, seil: 4, drachen: 2, ruder: 2, tret: 2, schwimmen: 2, enten: 2, grill: 3, garten: 2, frisbee: 6, schrauben: 2, bmx: 2, rad: 2, eislauf: 1, angeln: 2 };
 
 function compose(base, prop, dir, ph, o) {
   KF = (window.PEOPLEART && PEOPLEART.FIG) || 1;
@@ -158,6 +158,11 @@ function compose(base, prop, dir, ph, o) {
       const b = [-f[0] * 2 - sd[0] * 4, -f[1] * 2 - sd[1] * 4]; ell(s, b[0], b[1] - 1.5, 1, 1, '#8a929c', { sp: 0.5, u: 1 }); px(s, b[0], b[1] - 2.5, '#5a626c', { u: 1 }); break; }
     case 'ruder': case 'tret': { const tr = prop === 'tret', len = tr ? 8 : 9.5, hw = tr ? 4.6 : 3.8;
       ripples(s, d, 1.6, ph, 6.5);
+      if (o.h3) {   // 29-BOOTE: Rumpf, Rückenlehne und Schaufelräder zeichnet js/boote.js (3D, wie die vertäuten Boote) – hier nur Person und Ruder
+        { const tp = topOf(base), hgt = base.ay - tp; blitTop(s, base, Math.round(hgt * 0.6), tr ? -3 : -2, null, -f[0] * (tr ? 1 : 0)); }
+        if (!tr) { const st = ph ? 1.8 : -1.8; for (const q of [-1, 1]) { const a = [sd[0] * q * 2.4, sd[1] * q * 2.4 - 4], b = [sd[0] * q * 9.5 + f[0] * st, sd[1] * q * 9.5 + f[1] * st + (ph ? 1.5 : 0)];
+          line(s, a[0], a[1], b[0], b[1], '#c8a070', { u: (sd[1] * q < 0) ? 1 : 0 }); px(s, b[0], b[1], '#9a6a3a'); px(s, b[0] + f[0], b[1] + f[1], '#9a6a3a'); if (ph) { px(s, b[0], b[1] + 1, '#f4fbff', { al: 0.7 }); px(s, b[0] - f[0], b[1] + 1, '#f4fbff', { al: 0.4 }); } } }
+        break; }
       if (tr) hull(s, d, len, hw, '#d8d4c8', '#f4f2ea', '#ece8de', '#c83a3a'); else hull(s, d, len, hw, '#6a4426', '#9a6a3a', '#b07a48', '#8a5a30');
       if (tr) { const bk = [-f[0] * 3, -f[1] * 3]; for (let v = -3; v <= 3; v += 0.5) for (let z = 0; z <= 3; z++) px(s, bk[0] + sd[0] * v, bk[1] + sd[1] * v - z - 1, '#3a6ac8', { u: 1 }); }
       { const tp = topOf(base), hgt = base.ay - tp; blitTop(s, base, Math.round(hgt * 0.6), -2, { rows: 2, k: 0.3, c: lin(tr ? '#d8d4c8' : '#6a4426') }, -f[0] * (tr ? 1 : 0)); }
@@ -165,6 +170,15 @@ function compose(base, prop, dir, ph, o) {
           line(s, a[0], a[1], b[0], b[1], '#c8a070', { u: (sd[1] * q < 0) ? 1 : 0 }); px(s, b[0], b[1], '#9a6a3a'); px(s, b[0] + f[0], b[1] + f[1], '#9a6a3a'); if (ph) px(s, b[0], b[1] + 1, '#f4fbff', { al: 0.7 }); } }
       else { const wl = [-f[0] * 6, -f[1] * 6]; for (const q of [-1, 1]) { const c = [wl[0] + sd[0] * q * 5, wl[1] + sd[1] * q * 5 - 1]; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + ph; px(s, c[0] + f[0] * Math.cos(a) * 1.6, c[1] + f[1] * Math.cos(a) * 1.6 - Math.sin(a) * 1.6, k & 1 ? '#f4f2ea' : '#c83a3a', { u: sd[1] * q < 0 ? 1 : 0 }); } } }
       break; }
+    case 'segeln': {   // 29-BOOTE: Segler sitzt hinten an der Pinne (Rumpf, Mast und Segel zeichnet js/boote.js)
+      ripples(s, d, 1.8, ph, 6); { const tp = topOf(base), hgt = base.ay - tp; blitTop(s, base, Math.round(hgt * 0.58), -2, null, -f[0] * 3); }
+      const hd = [-f[0] * 3 + sd[0] * 1.6, -f[1] * 3 + sd[1] * 1.6 - 4], tl = [-f[0] * 6.5, -f[1] * 6.5 - 2]; line(s, hd[0], hd[1], tl[0], tl[1], '#8a5a30', { sp: 0.3 }); break; }
+    case 'bootangeln': {   // 29-BOOTE: Angler sitzt im vertäuten Ruderboot, Rute über die Bordwand
+      ripples(s, d, 1.6, 0, 6.5); { const tp = topOf(base), hgt = base.ay - tp; blitTop(s, base, Math.round(hgt * 0.6), -2); }
+      const sg = sd[1] >= 0 ? 1 : -1, h = [sd[0] * 1.5 * sg, sd[1] * 1.5 * sg - 7], tip = [h[0] + sd[0] * 9 * sg + f[0] * 2, h[1] + sd[1] * 9 * sg - 7], bob = [sd[0] * 14 * sg + f[0] * 3, sd[1] * 14 * sg + 2 + (ph ? 0.6 : 0) + f[1] * 3];
+      line(s, h[0], h[1], tip[0], tip[1], t => t < 0.25 ? '#3a2a1a' : '#7a5a34', { sp: 0.3 }); line(s, tip[0], tip[1], bob[0], bob[1] - 1, '#e8e8e0', { al: 0.45 });
+      px(s, bob[0], bob[1] - 1, '#e83a2a', { sp: 0.4 }); px(s, bob[0], bob[1], '#f4f4f0', { sp: 0.4 });
+      for (let q = 0; q < 10; q++) { const a = q / 10 * Math.PI * 2; px(s, bob[0] + Math.cos(a) * 2.5, bob[1] + 0.5 + Math.sin(a) * 1.2, '#d8eef6', { n: N_UP, u: 1, al: ph ? 0.5 : 0.25 }); } break; }
     case 'schwimmen': { ripples(s, d, 1, ph, 4.5); { const tp = topOf(base), hgt = base.ay - tp; blitTop(s, base, Math.round(hgt * 0.45), 0, { rows: 2, k: 0.45, c: lin('#5a9ab8') }); }
       for (let q = 0; q < 16; q++) { const a = q / 16 * Math.PI * 2; px(s, Math.cos(a) * 4, -0.5 + Math.sin(a) * 1.6, '#e8f6fb', { n: N_UP, al: 0.65, sp: 0.9 }); }
       const sp2 = ph ? 1 : -1; px(s, sd[0] * 5 * sp2, sd[1] * 5 * sp2 - 2, '#f4fbff', { al: 0.8, sp: 1 }); px(s, sd[0] * 5 * sp2, sd[1] * 5 * sp2 - 3, '#f4fbff', { al: 0.5 }); break; }

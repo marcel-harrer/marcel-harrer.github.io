@@ -39,7 +39,7 @@ function quelle(key) { const m = MEM.get(key); if (m && m.getContext) return Pro
 function datum(opt) { if (opt && opt.datum) return String(opt.datum); try { const c = G.calendar(); return en() ? c.monthName + ' ' + c.dom + ', ' + c.year : c.dom + '. ' + c.monthName + ' ' + c.year; } catch (e) { try { return T('tag') + ' ' + (G.S.day + 1); } catch (e2) { return ''; } } }
 function ablegen(key, cv) { MEM.set(key, cv); idle(() => { try { cv.toBlob(b => { if (b) dbPut(key, b); }, 'image/jpeg', 0.9); } catch (e) { /* bleibt bis zum Neuladen im Speicher */ } }); }
 function seiteSetzen(id, text, opt, fotoKey, marke) { laden(); let s = SEITEN.find(q => q.id === id); if (!s) { s = { id, text: '', datum: datum(opt), tag: (() => { try { return G.S.day; } catch (e) { return 0; } })(), fotos: [], marken: [] }; SEITEN.push(s); }
-  if (text != null) s.text = String(text); if (opt && opt.bild) s.bild = String(opt.bild); if (fotoKey) { const i = opt && opt.platz != null ? opt.platz : s.fotos.indexOf(fotoKey) >= 0 ? s.fotos.indexOf(fotoKey) : s.fotos.length; s.fotos[i] = fotoKey; s.marken[i] = marke || ''; } sichern(); if (WIN) zeig(cur, 0); return s; }
+  if (text != null) s.text = String(text); if (opt && opt.bild) s.bild = String(opt.bild); if (opt && opt.gs) s.gs = opt.gs;   /* GESCH */ if (fotoKey) { const i = opt && opt.platz != null ? opt.platz : s.fotos.indexOf(fotoKey) >= 0 ? s.fotos.indexOf(fotoKey) : s.fotos.length; s.fotos[i] = fotoKey; s.marken[i] = marke || ''; } sichern(); if (WIN) { reiter(); cur = Math.min(cur, Math.max(0, LS().length - 1)); zeig(cur, 0); } return s; }
 // Ausschnitt aus einer Leinwand: Mitte (mx, my) in deren Bildpunkten; zu kleine Quelle → größter 3:2-Ausschnitt, hochgezogen ohne Weichzeichnen
 function ausschnitt(src, mx, my) { const c = document.createElement('canvas'); c.width = FW; c.height = FH; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   const k = Math.min(1, src.width / FW, src.height / FH), sw = Math.round(FW * k), sh = Math.round(FH * k), sx = Math.max(0, Math.min(src.width - sw, Math.round(mx - sw / 2))), sy = Math.max(0, Math.min(src.height - sh, Math.round(my - sh / 2)));
@@ -104,6 +104,7 @@ const CSS = `
 .alb-kopf{flex:none;height:38px;display:flex;align-items:center;gap:8px;padding:0 4px 0 10px;color:#ffeec0;text-shadow:0 2px 0 #3b2414;font-size:17px;font-weight:600;white-space:nowrap}
 .alb-kopf b{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;min-width:0}.alb-kopf small{flex:none;font-size:12px;opacity:.85;font-weight:400}
 .alb-x{flex:none;width:36px;height:36px;min-height:0;padding:0;border-radius:50%;border:3px solid #8a5228;background:#f7e8c4;box-shadow:0 0 0 2px #4a2a12;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.alb-reiter{flex:none;height:34px;display:flex;gap:6px;padding:0 2px 6px}.alb-reiter button{flex:1 1 0;min-width:0;min-height:0;height:28px;padding:0 8px;border-radius:7px;border:2px solid #3b2414;background:#a8743e;color:#f7e8c4;font:inherit;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-shadow:0 2px 0 rgba(45,22,6,.45)}.alb-reiter button.an{color:#4a2a12;background:linear-gradient(#fbf1d6,#f1dcab);box-shadow:0 2px 0 rgba(45,22,6,.45),inset 0 2px 0 #fffbe9;font-weight:600}
 .alb-buch{flex:1 1 auto;min-height:0;position:relative;border-radius:8px;background:#e9d6a4;box-shadow:inset 0 0 0 2px #c9a46a,inset 0 0 18px rgba(120,80,30,.25);overflow:hidden;perspective:1400px}
 .alb-seite{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:12px;padding:10px;background:linear-gradient(90deg,#d9c38c 0,#f3e4b8 14px,#f7e8c4 100%);transform-origin:0 50%;backface-visibility:hidden}
 .alb-seite.hoch{flex-direction:column}.alb-seite.quer{flex-direction:row}
@@ -135,6 +136,9 @@ const CSS = `
 @media (prefers-reduced-motion:reduce){.alb-flug{transition:none}}
 `;
 let WIN = null, cur = 0, busy = false, ownHold = false, HOST = null, styleEl = null;
+// GESCH: zwei Abschnitte – „Fogwick wächst“ (alle Seiten außer gs:…) und „Geschichten der Stadt“ (gs:…, am Ende immer ein leeres Polaroid mit „?“). Reiter erst ab der ersten Geschichte.
+let TEIL = 'stadt'; const isG = s => /^gs:/.test(s.id), gsN = () => laden().filter(isG).length, GT = k => window.GESCH ? GESCH.tx(k) : k;
+function LS() { const A = laden(); if (TEIL !== 'gesch' || !gsN()) return A.filter(s => !isG(s)); return A.filter(isG).concat([{ id: 'gs:?', frage: 1, text: '', fotos: [] }]); }
 function stil() { if (styleEl) return; styleEl = document.createElement('style'); styleEl.textContent = CSS + 'body.alb-offen #toasts,body.alb-offen #banner,body.alb-offen #klern{visibility:hidden!important}';   /* K1 NEU: keine Meldungen über dem offenen Album */ document.head.appendChild(styleEl); }
 // Größen ausrechnen: n Fotos (1 oder 2) in die Seite bw × bh, daneben oder darunter der Text. Liefert die Anordnung mit dem größten Foto.
 function plan(bw, bh, n) {
@@ -149,6 +153,8 @@ function plan(bw, bh, n) {
 function malFoto(cv, key) { quelle(key).then(src => { if (!src || !cv.isConnected) { if (!src && cv.isConnected) { const p = cv.closest('.alb-pol'); if (p) p.dataset.fehlt = 1; kaputt(); } return; } const g = cv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0, cv.width, cv.height); }); }
 let kaputtT = 0; function kaputt() { clearTimeout(kaputtT); kaputtT = setTimeout(() => { if (WIN && WIN.querySelector('.alb-pol[data-fehlt]')) zeig(cur, 0, true); }, 30); }   // Foto fehlt doch (Speicher geleert) → Seite als Text-Seite neu setzen
 function seiteHtml(s, bw, bh, ohneFoto) {
+  if (s.gs && window.GESCH) s = Object.assign({}, s, { text: GESCH.albumText(s) });   // GESCH: Titel · Name. „Satz“ – immer in der eingestellten Sprache
+  if (s.frage) return frageSeite(bw, bh);   // GESCH
   const el = document.createElement('div'), fotos = ohneFoto ? [] : (s.fotos || []).filter(Boolean).slice(0, 2);
   if (!fotos.length) { const quer = bh < 300 && bw > 440, sc = bh - (quer ? 80 : 190) >= 105 ? 5 : bh - (quer ? 80 : 190) >= 84 ? 4 : 3; el.className = 'alb-seite hoch'; el.innerHTML = '<div class="alb-nur' + (quer ? ' quer' : '') + '" style="max-width:' + Math.max(160, Math.min(bw - 40, quer ? 600 : 440)) + 'px"><span class="alb-kleb"></span><div><p style="margin:0 0 6px;font-size:16px">' + esc(s.text) + '</p><small style="color:#8a5a10">' + esc(s.datum || '') + '</small></div></div>'; el.querySelector('.alb-kleb').appendChild(zeichnung(zeichFuer(s), sc)); return el; }
   const p = plan(bw, bh, fotos.length), px = Math.round(FW * p.s), py = Math.round(FH * p.s), ganz = Math.abs(p.s - Math.round(p.s)) < 0.01;
@@ -157,23 +163,35 @@ function seiteHtml(s, bw, bh, ohneFoto) {
     '<div class="alb-text" style="' + (p.quer ? 'width:' + Math.floor(p.tw) + 'px;max-height:' + Math.floor(p.th) + 'px' : 'max-width:' + Math.floor(Math.min(p.tw, 460)) + 'px;max-height:' + Math.floor(p.th) + 'px') + '"><p>' + esc(s.text) + '</p>' + (fotos.length > 1 || (s.marken && s.marken[0]) ? '<small>' + esc(s.datum || '') + '</small>' : '') + '</div>';
   el.querySelectorAll('canvas[data-k]').forEach(c => malFoto(c, c.dataset.k)); return el;
 }
+function frageSeite(bw, bh) {   // GESCH: genau ein leeres Polaroid mit „?“ am Ende des Abschnitts
+  const el = document.createElement('div'), p = plan(bw, bh, 1), px = Math.round(FW * p.s), py = Math.round(FH * p.s); el.className = 'alb-seite ' + (p.quer ? 'quer' : 'hoch');
+  el.innerHTML = '<div class="alb-fotos"><div class="alb-pol" style="transform:rotate(1.4deg)"><span class="alb-fq"></span><i style="max-width:' + px + 'px">?</i></div></div><div class="alb-text" style="' + (p.quer ? 'width:' + Math.floor(p.tw) + 'px;max-height:' + Math.floor(p.th) + 'px' : 'max-width:' + Math.floor(Math.min(p.tw, 460)) + 'px;max-height:' + Math.floor(p.th) + 'px') + '"><p>' + esc(GT('g_album')) + '</p><small>' + esc(window.GESCH ? GESCH.albumZaehl() : '') + '</small></div>';
+  const c = window.GESCHART ? GESCHART.polaroidFrage(FW, FH) : document.createElement('canvas'); c.style.width = px + 'px'; c.style.height = py + 'px'; c.style.display = 'block'; el.querySelector('.alb-fq').replaceWith(c); return el;
+}
+function reiter() {   // GESCH: Reiter nur, wenn es schon eine Geschichte im Album gibt
+  const r = WIN && WIN.querySelector('.alb-reiter'); if (!r) return; const an = gsN() > 0; r.style.display = an ? '' : 'none'; if (!an) { TEIL = 'stadt'; const kb = WIN.querySelector('.alb-kopf b'); if (kb) kb.textContent = T('titel'); return; }
+  const [a, b] = r.querySelectorAll('button'); a.textContent = T('titel'); b.textContent = GT('g_album'); a.classList.toggle('an', TEIL !== 'gesch'); b.classList.toggle('an', TEIL === 'gesch');
+  const kb = WIN.querySelector('.alb-kopf b'); if (kb) kb.textContent = TEIL === 'gesch' ? GT('g_album') : T('titel');
+}
+function teil(t) { if (busy || !WIN || TEIL === t) return; TEIL = t; const n = LS().length; cur = t === 'gesch' ? Math.max(0, n - 2) : n - 1; bau(); }
 function passeText(el) { const t = el.querySelector('.alb-text'); if (!t) return; let fs = 15; const ph = () => { let h = 0; for (const c of t.children) h += c.offsetHeight; return h + 4 * (t.children.length - 1); }; while (fs > 11 && ph() > t.clientHeight + 1) { fs--; t.style.fontSize = fs + 'px'; t.style.lineHeight = Math.round(fs * 1.4) + 'px'; t.style.backgroundSize = '100% ' + Math.round(fs * 1.4) + 'px'; t.style.backgroundImage = 'none'; } }
 function masse() { const host = HOST || document.documentElement, vw = HOST ? HOST.clientWidth : innerWidth, vh = HOST ? HOST.clientHeight : innerHeight, cs = getComputedStyle(WIN), px = HOST ? 0 : parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight), py = HOST ? 0 : parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
   void host; return [Math.max(260, Math.min(vw - px, 760)), Math.max(230, Math.min(vh - py, 620))]; }
 function bau() {
   const [w, h] = masse(), box = WIN.querySelector('.alb'); box.style.width = w + 'px'; box.style.height = h + 'px';
-  laden(); cur = Math.max(0, Math.min(SEITEN.length - 1, cur)); zeig(cur, 0); leiste();
+  laden(); reiter(); cur = Math.max(0, Math.min(LS().length - 1, cur)); zeig(cur, 0); leiste();
 }
 function leiste() { const L = WIN.querySelector('.alb-leiste'); L.innerHTML = '';
-  SEITEN.forEach((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'alb-mini' + (i === cur ? ' an' : ''); b.setAttribute('aria-label', T('seite') + ' ' + (i + 1)); const k = (s.fotos || []).filter(Boolean)[0];
+  LS().forEach((s, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'alb-mini' + (i === cur ? ' an' : ''); b.setAttribute('aria-label', T('seite') + ' ' + (i + 1)); const k = (s.fotos || []).filter(Boolean)[0];
+    if (s.frage && window.GESCHART) { const c = GESCHART.polaroidFrage(54, 36); b.appendChild(c); } else   /* GESCH */
     if (k) { const c = document.createElement('canvas'); c.width = 54; c.height = 36; b.appendChild(c); quelle(k).then(src => { if (src) { const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.drawImage(src, 0, 0, 54, 36); } else b.innerHTML = ico('blatt', 3); }); } else b.innerHTML = ico('blatt', 3);
     b.onclick = () => geh(i); L.appendChild(b); });
   const a = L.querySelector('.an'); if (a && a.scrollIntoView) { const l = a.offsetLeft - (L.clientWidth - a.offsetWidth) / 2; L.scrollLeft = Math.max(0, l); } }
-function kopf() { const n = SEITEN.length; WIN.querySelector('.alb-kopf small').textContent = n ? T('seite') + ' ' + (cur + 1) + ' / ' + n : ''; const [p, q] = WIN.querySelectorAll('.alb-nav'); p.disabled = cur <= 0; q.disabled = cur >= n - 1; WIN.querySelectorAll('.alb-mini').forEach((b, i) => b.classList.toggle('an', i === cur)); }
+function kopf() { const n = LS().length; WIN.querySelector('.alb-kopf small').textContent = TEIL === 'gesch' && gsN() ? (window.GESCH ? GESCH.albumZaehl() : '') : n ? T('seite') + ' ' + (cur + 1) + ' / ' + n : '';   /* GESCH: „7 von ?“ */ const [p, q] = WIN.querySelectorAll('.alb-nav'); p.disabled = cur <= 0; q.disabled = cur >= n - 1; WIN.querySelectorAll('.alb-mini').forEach((b, i) => b.classList.toggle('an', i === cur)); }
 // Seite i zeigen; dir ±1 = umblättern (alte Seite klappt um den Falz weg), 0 = sofort
 function zeig(i, dir, ohneFoto) {
   const buch = WIN.querySelector('.alb-buch'), bw = buch.clientWidth, bh = buch.clientHeight, alt = buch.querySelector('.alb-seite:last-child');
-  let neu; if (!SEITEN.length) { neu = document.createElement('div'); neu.className = 'alb-seite hoch'; neu.innerHTML = '<div class="alb-nur" style="max-width:' + Math.max(160, bw - 40) + 'px"><p style="margin:0">' + esc(T('leer')) + '</p></div>'; } else neu = seiteHtml(SEITEN[i], bw, bh, ohneFoto);
+  const LL = LS(); let neu; if (!LL.length) { neu = document.createElement('div'); neu.className = 'alb-seite hoch'; neu.innerHTML = '<div class="alb-nur" style="max-width:' + Math.max(160, bw - 40) + 'px"><p style="margin:0">' + esc(T('leer')) + '</p></div>'; } else neu = seiteHtml(LL[i], bw, bh, ohneFoto);
   cur = i; const ruhig = !dir || !alt || (window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches) || !alt.animate;
   if (ruhig) { buch.innerHTML = ''; buch.appendChild(neu); passeText(neu); kopf(); return; }
   busy = true; TON('blatt');
@@ -181,11 +199,12 @@ function zeig(i, dir, ohneFoto) {
   else { buch.appendChild(neu); passeText(neu); const a = neu.animate([{ transform: 'rotateY(-96deg)', filter: 'brightness(.72)' }, { transform: 'rotateY(0deg)', filter: 'brightness(1)' }], { duration: 360, easing: 'cubic-bezier(.2,.4,.6,1)' }); a.onfinish = a.oncancel = () => { alt.remove(); busy = false; }; }
   setTimeout(() => { if (busy) { busy = false; [...buch.querySelectorAll('.alb-seite')].slice(0, -1).forEach(e => e !== neu && e.remove()); } }, 600); kopf();
 }
-function geh(i) { if (busy || !WIN || i === cur || i < 0 || i >= SEITEN.length) return; const d = i > cur ? 1 : -1; zeig(i, d); const L = WIN.querySelector('.alb-leiste'), a = L.querySelector('.an'); if (a) L.scrollTo ? L.scrollTo({ left: Math.max(0, a.offsetLeft - (L.clientWidth - a.offsetWidth) / 2), behavior: 'smooth' }) : 0; }
+function geh(i) { if (busy || !WIN || i === cur || i < 0 || i >= LS().length) return; const d = i > cur ? 1 : -1; zeig(i, d); const L = WIN.querySelector('.alb-leiste'), a = L.querySelector('.an'); if (a) L.scrollTo ? L.scrollTo({ left: Math.max(0, a.offsetLeft - (L.clientWidth - a.offsetWidth) / 2), behavior: 'smooth' }) : 0; }
 function geruest(host) {
   stil(); const el = document.createElement('div'); el.id = 'album'; if (host) { el.style.position = 'absolute'; el.style.background = 'none'; el.style.padding = '0'; }
-  el.innerHTML = '<div class="alb" role="dialog" aria-label="' + esc(T('titel')) + '"><div class="alb-kopf"><b>' + esc(T('titel')) + '</b><small></small>' + (host ? '' : '<button type="button" class="alb-x" aria-label="' + esc(T('zu')) + '">' + ico('zu', 2) + '</button>') + '</div><div class="alb-buch"></div><div class="alb-fuss"><button type="button" class="alb-nav" aria-label="' + esc(T('vor')) + '">' + ico('li', 3, '#f39a2e') + '</button><div class="alb-leiste"></div><button type="button" class="alb-nav" aria-label="' + esc(T('weiter')) + '">' + ico('re', 3, '#f39a2e') + '</button></div></div>';
-  const [p, q] = el.querySelectorAll('.alb-nav'); p.onclick = () => geh(cur - 1); q.onclick = () => geh(cur + 1); const x = el.querySelector('.alb-x'); if (x) x.onclick = close;
+  el.innerHTML = '<div class="alb" role="dialog" aria-label="' + esc(T('titel')) + '"><div class="alb-kopf"><b>' + esc(T('titel')) + '</b><small></small>' + (host ? '' : '<button type="button" class="alb-x" aria-label="' + esc(T('zu')) + '">' + ico('zu', 2) + '</button>') + '</div><div class="alb-reiter" style="display:none"><button type="button"></button><button type="button"></button></div><div class="alb-buch"></div><div class="alb-fuss"><button type="button" class="alb-nav" aria-label="' + esc(T('vor')) + '">' + ico('li', 3, '#f39a2e') + '</button><div class="alb-leiste"></div><button type="button" class="alb-nav" aria-label="' + esc(T('weiter')) + '">' + ico('re', 3, '#f39a2e') + '</button></div></div>';
+  const [p, q] = el.querySelectorAll('.alb-nav'); p.onclick = () => geh(cur - 1); q.onclick = () => geh(cur + 1);
+  { const [ra, rb] = el.querySelectorAll('.alb-reiter button'); ra.onclick = () => teil('stadt'); rb.onclick = () => teil('gesch'); }   // GESCH const x = el.querySelector('.alb-x'); if (x) x.onclick = close;
   if (!host) el.addEventListener('pointerdown', e => { if (e.target === el) close(); });
   // wischen zum Blättern
   let sx = null, sy = 0; const buch = el.querySelector('.alb-buch'); buch.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; }); buch.addEventListener('pointerup', e => { if (sx == null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null; if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.3) geh(cur + (dx < 0 ? 1 : -1)); }); buch.addEventListener('pointercancel', () => { sx = null; });
@@ -195,10 +214,11 @@ function taste(e) { if (!WIN || HOST) return; if (e.key === 'Escape') close(); e
 let rsT = 0; const neuMass = () => { clearTimeout(rsT); rsT = setTimeout(() => { if (WIN) bau(); }, 80); };
 // opt: { seite: id | Nummer, halt: false = Spielzeit läuft weiter }
 function open(opt) { opt = opt || {}; if (WIN) close(); laden(); HOST = null; WIN = geruest(null); document.body.appendChild(WIN); stil(); abfangen(); document.body.classList.add('alb-offen');
-  if (opt.seite != null) { const i = typeof opt.seite === 'number' ? opt.seite : SEITEN.findIndex(s => s.id === opt.seite); cur = i >= 0 ? i : SEITEN.length - 1; } else cur = SEITEN.length - 1;
+  TEIL = (typeof opt.seite === 'string' && /^gs:/.test(opt.seite)) || opt.teil === 'gesch' ? 'gesch' : 'stadt';   // GESCH
+  if (opt.seite != null) { const i = typeof opt.seite === 'number' ? opt.seite : LS().findIndex(s => s.id === opt.seite); cur = i >= 0 ? i : LS().length - 1; } else cur = LS().length - 1;
   try { if (opt.halt !== false && window.G && G.hold && !G.held) { G.hold(true); ownHold = true; } } catch (e) { /* egal */ }
   bau(); addEventListener('resize', neuMass); addEventListener('keydown', taste, true); return true; }
-function mount(host, opt) { if (WIN) close(); laden(); HOST = host; WIN = geruest(host); stil(); document.body.classList.add('alb-offen'); if (getComputedStyle(host).position === 'static') host.style.position = 'relative'; host.appendChild(WIN); cur = SEITEN.length - 1; if (opt && opt.seite != null) { const i = SEITEN.findIndex(s => s.id === opt.seite); if (i >= 0) cur = i; } bau(); addEventListener('resize', neuMass); return WIN; }
+function mount(host, opt) { if (WIN) close(); laden(); HOST = host; WIN = geruest(host); stil(); document.body.classList.add('alb-offen'); if (getComputedStyle(host).position === 'static') host.style.position = 'relative'; host.appendChild(WIN); TEIL = opt && typeof opt.seite === 'string' && /^gs:/.test(opt.seite) ? 'gesch' : 'stadt'; cur = LS().length - 1; if (opt && opt.seite != null) { const i = LS().findIndex(s => s.id === opt.seite); if (i >= 0) cur = i; }   /* GESCH */ bau(); addEventListener('resize', neuMass); return WIN; }
 // K1 NEU: Meldungen während das Album offen ist – Banner und wichtige Meldungen (Kapitel-Titel, Story) warten und kommen nach dem Schließen; Kleinkram („minor“) läuft still ab
 const WART = [];
 function abfangen() { const u = window.ui; if (!u || u._albWart) return; u._albWart = 1; const ob = u.banner, ot = u.toast;

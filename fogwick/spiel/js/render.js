@@ -55,6 +55,7 @@ function modelOf(kind, v, ref, mirG) {
   if (kind === 'wohnwagen') sp = AM('wagen' + lv, vv | (ref && ref.id && SIM.tpSign(ref) ? 4 : 0) | (g[0] || 0) << 3 | (g[1] || 0) << 7);
   else if (kind === 'huette') sp = AM('haus' + lv, vv | (g[0] || 0) << 2 | (g[1] || 0) << 6 | (g[2] || 0) << 10);
   else if (kind === 'siedlung') sp = AM('apt' + lv, lv === 1 ? (ref ? SIM.unitMask(ref) : 15) : (ref ? SIM.litLevel(ref) : 3));
+  else if (kind === 'studentenheim' && ref && ref.hall && A.has('hall' + lv)) sp = AM('hall' + lv, vv | ((ref.hall - 1) & 7) << 2);   // 29-SCHULE: Hall am College (Name, Farbe, Wimpel – js/art-campus.js)
   else if (LVC[kind]) sp = AM(LVC[kind] + lv, vv);
   else if (kind === 'muehle') sp = AM('mill' + lv, vv); else if (kind === 'molkerei') sp = AM('dairy' + lv, vv); else if (kind === 'metzgerei') sp = AM('butch' + lv, vv); else if (kind === 'spedition') sp = AM('cargo' + lv, vv); else if (kind === 'supermarkt') sp = AM('mart' + lv, vv);
   else if (kind === 'spielplatz') sp = AM('play' + lv, vv); else if (kind === 'kindergarten') sp = AM('kiga' + lv, vv); else if (kind === 'schule') sp = AM('school' + lv, vv); else if (kind === 'feuerwehr') sp = AM('fire' + lv, vv);
@@ -248,7 +249,7 @@ function bmStart(b) { const d = SIM.DB(b); if (!d || d.land || d.flat || d.paint
   BAUMOMENT.start({ id: b.id, tx: b.x, ty: b.y, w: d.w, h: d.h, dreh: b.r ? SIM.rotOf(b) : 0, spr: modelOf(b.t, b.v || 0, b), art: d.decor ? 'deko' : 'haus',
     warteAufFertig: true, onFinale: () => { try { window.BAUMOMENT && BAUMOMENT.jubel && BAUMOMENT.jubel(b); } catch (e) { /* egal */ } }, onDone: () => { BORN.delete(b); if (SIM.S.b.includes(b)) simCh.push(b); /* schneller Weg in simChanges: nur die Kacheln des Hauses nachbacken, verteilt */ } }); return true; }
 (function strHook() { if (!window.G || !G.on) return setTimeout(strHook, 300); G.on('event', e => { if (e && e.type === 'kreuzung' && e.back) for (const q of e.back) VIEW.changed('t', { x: q[0], y: q[1] }); }); })();   // WEG: Zebra/Schatten liegen im Boden
-const wegModus = g => !!(g && SIM.canPlaceWeg && !SIM.relocating && !SIM.canPlace(g.t, g.x, g.y));   // WEG: nur wenn das Haus selbst passt und nur der Anschluss fehlt
+const wegModus = g => !!(g && SIM.canPlaceWeg && (!SIM.relocating || SIM.moveMitWeg /* 29-H1: Verschieben mit Auto-Weg */) && !SIM.canPlace(g.t, g.x, g.y));   // WEG: nur wenn das Haus selbst passt und nur der Anschluss fehlt
 // MEHRFACH: nach dem Setzen bleibt der Bau-Schatten, wenn dasselbe Gebäude nochmal gebaut werden darf und das Geld reicht
 let mfS = null;
 const mfWeiter = tp => { const d = G.BDEF[tp]; if (!d || d.fixed || d.hidden || d.fl || d.flAb || d.paint || d.paintObj) return 'aus';
@@ -856,7 +857,7 @@ for (let i = 0; i < 8192; i++) { const x = i / 1024; TM[i] = Math.min(254.2, 255
 const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v / 16 - 0.5) * 1.6);
 const hexLin = {}; const HX = h => hexLin[h] || (hexLin[h] = lin(h));
 const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-const SNA = lin('#e6edf4');   // 28-WINTER: Schnee (Albedo)
+const SNA = lin('#e6edf4'), ICE = lin('#b8d2de');   // 29-BOOTE: ICE   // 28-WINTER: Schnee (Albedo)
 const MOON = lin('#7d93c8'), NOON = lin('#fff3e0'), WARMS = lin('#ffbe86'), AMBD = lin('#98a6b6'), AMBN = lin('#3a4c78'), FOGD = lin('#b8c4ce'), FOGN = lin('#2a3650'), LOCKD = lin('#9aa8b6'), LOCKN = lin('#1c2438'), BG = lin('#101814'), RAINC = lin('#7d8a96');
 let ghost = null, tool = null, sel = null, paintHover = null, snapT = 0, lastT = 0, paused = false, uiHold = false, uiT = 0, fps = 0, fpsA = 0, fpsN = 0;
 let lightSig = -1, lightVer = 0, skyT = 0, snowSky = 0;   // 28-WINTER: snowSky
@@ -1045,7 +1046,8 @@ function fogPass(cx, cy, Tm, sun, lamp) {
 }
 // 27B-LEISTUNG: Welt-Durchgang (1) aus render() herausgelöst – gleicher Code, nur eigene Funktion
 function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB, wetAmt) {
-  const wsig = Math.round(F.sunI * 160) + ',' + Math.round(F.dark * 160) + ',' + Math.round(F.warm * 80) + ',' + Math.round(F.wet * 100) + (F.rain ? 'r' : '') + 's' + F.snowL;   // 28-WINTER: Schneestufe
+  const ICEQ = window.BOOTE ? BOOTE.eisQ : 0;   // 29-BOOTE: zugefrorener See (0–1)
+  const wsig = Math.round(F.sunI * 160) + ',' + Math.round(F.dark * 160) + ',' + Math.round(F.warm * 80) + ',' + Math.round(F.wet * 100) + (F.rain ? 'r' : '') + 's' + F.snowL + 'i' + Math.round(ICEQ * 20);   // 28-WINTER: Schneestufe   // 29-BOOTE: Eis
   if (!WS.r) { WS.r = new Float32Array(N); WS.g = new Float32Array(N); WS.b = new Float32Array(N); WS.v = new Uint16Array(N); WS.a = new Uint8Array(N); }
   if (WS.sig !== wsig) { WS.sig = wsig; if (++WS.ver > 65000) { WS.v.fill(0); WS.ver = 1; } }
   const ver = WS.ver, WR = WS.r, WG = WS.g, WB = WS.b, WVv = WS.v, WA = WS.a, rn = F.rain, sl = Math.round(F.snowL * 21.25);   // 28-WINTER: sl = Schneehöhe ×255
@@ -1061,6 +1063,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
         const lr = ar * sky + sr * sd + LD[j] * il, lg = ag * sky + sg * sd + LD[j + 1] * il, lb = ab * sky + sb * sd + LD[j + 2] * il;
         let a0 = ALIN[ALB[j]], a1 = ALIN[ALB[j + 1]], a2 = ALIN[ALB[j + 2]], w = WETB[i];
         if (sl) { const th = SNW[i]; if (th && th < sl) { let q = (sl - th) * 0.035; if (q > 1) q = 1; const v = th > 211 ? 0.42 : 0.93 + (th & 7) * 0.011; if (th > 211) q *= 0.5; else if (q > 0.55) w = 0; a0 += (SNA[0] * v - a0) * q; a1 += (SNA[1] * v - a1) * q; a2 += (SNA[2] * v * 1.03 - a2) * q;   /* Straße: grauer Matsch */ } }   // 28-WINTER: Schneedecke
+        if (ICEQ && k === 3) { const ix = i % W, iy = (i / W) | 0, hh = ((Math.imul((ix + iy * 2) >> 3, 73856093) ^ Math.imul(iy >> 1, 19349663)) >>> 0) % 997 * 0.001, q = ICEQ * (0.8 + 0.2 * hh); a0 += (ICE[0] * (0.92 + 0.1 * hh) - a0) * q; a1 += (ICE[1] * (0.92 + 0.1 * hh) - a1) * q; a2 += (ICE[2] - a2) * q; if (ICEQ > 0.45) w = 0; }   // 29-BOOTE: zugefrorener See – matt, ohne Wellen
         r = a0 * lr + LS[j] * il; g = a1 * lg + LS[j + 1] * il; b = a2 * lb + LS[j + 2] * il;
         const e0 = EMI[j]; if (e0 | EMI[j + 1] | EMI[j + 2]) { r += e0 * ie; g += EMI[j + 1] * ie; b += EMI[j + 2] * ie; }
         WVv[i] = ver; WA[i] = 0;
@@ -1102,14 +1105,19 @@ function render(dt) {
   const spDyn = []; if (spPlan.size) spFrame(list, cx, cy, spDyn);   /* SPORT: Spieler, erste Reihe, Füllbilder, Flutlicht */
   if (window.REPARATUR && REPARATUR.figuren) REPARATUR.figuren(list);
   if (window.BAUANTRAG && BAUANTRAG.figuren) BAUANTRAG.figuren(list);
+  if (window.TANKEN) TANKEN.figuren(list);   // 29-TANK: Fahrer steigt an der Zapfsäule aus und zahlt
+  if (window.BUSLINIEN) BUSLINIEN.figuren(list, cx, cy, VW, VH, OX, OY);   // 29-BUS: wartende Fahrgäste, Aussteiger (js/buslinien.js)
   if (window.K3GAST) K3GAST.figuren(list);   // K3-P5: Nell und Thorne warten (js/k3-gaeste.js)   // BAUANTRAG: Antragsteller mit Bauplan an der Absteckung, Spatenstich   // REPARATUR R12a: Arbeiter als Figuren (gleiches Licht, nach Tiefe sortiert)
   list.sort((a, b) => (a.x + a.y) - (b.x + b.y));
   VIEW.drawn = list;   // für Prüfskripte: wer in diesem Bild gezeichnet wird
   figBudget = Math.min(1, figBudget + 0.34);   // höchstens jedes 3. Bild ein neues Figuren-Bild erzeugen
   const REPAPI = window.REPARATUR && REPARATUR.boden ? { spr: drawSpriteFast, lit: drawSpriteLit, A, modelOf, OX, OY, cx, cy, VW, VH, dark: F.dark } : null; if (REPAPI) REPARATUR.boden(REPAPI);   // REPARATUR R12b: Schäden am Boden / an der Wand
   const BM = window.BAUMOMENT && BAUMOMENT.n ? BAUMOMENT : null; if (BM) { BAPI = BAPI || { fR: null, W, KIND, DEP, OX, OY, SUN }; BAPI.fR = fR; BAPI.fG = fG; BAPI.fB = fB; BAPI.NOF = NOF; BAPI.VW = VW; BAPI.VH = VH; BAPI.cx = cx; BAPI.cy = cy; BAPI.F = F; BM.anfang(BAPI); }   // BAUMOMENT
-  for (const e of list) { if (BM) BM.vor(e.x, e.y); drawChar(e, cx, cy); }
-  if (BM) BM.vor(1e9, 1e9);
+  const FV = window.FESTE && FESTE.on ? FESTE.anfang({ spr: drawSpriteFast, lit: drawSpriteLit, OX, OY, cx, cy, VW, VH }) : null;   // 29-FEST: Tanne/Buden in Figuren-Tiefe
+  const BOA = window.BOOTE ? { spr: drawSpriteFast, lit: drawSpriteLit, A, OX, OY, cx, cy, VW, VH, dark: F.dark } : null; if (BOA) BOOTE.zeichne(BOA, 0);   // 29-BOOTE: Rümpfe/vertäute Boote vor den Figuren (Leute sitzen darin)
+  for (const e of list) { if (BM) BM.vor(e.x, e.y); if (FV) FV(e.x + e.y); drawChar(e, cx, cy); }
+  if (BOA) BOOTE.zeichne(BOA, 1);   // 29-BOOTE: Segel vor dem Segler
+  if (BM) BM.vor(1e9, 1e9); if (FV) FV(1e9);
   { const bu = SIM.bus; if (bu) { const sp = A.model('bus', (bu.dir & 1) | (bu.neg ? 4 : 0) | (SIM.dayLight && SIM.dayLight() < 0.5 ? 2 : 0)); drawSpriteFast(sp, Math.round(OX + (bu.x - 16) - (bu.y - 16) - sp.ax), Math.round(OY + (bu.x - 16 + bu.y - 16) / 2 - sp.ay), cx, cy, bu.x + bu.y - 6); } }   // Bus der Zuzügler (Tiefe = Mitte, damit das Wartehäuschen davor liegt)
   if (REPAPI) REPARATUR.wagenZ(REPAPI);
   if (window.STADTLEBEN && STADTLEBEN.modelle) STADTLEBEN.modelle(REPAPI || { spr: drawSpriteFast, lit: drawSpriteLit, A, modelOf, OX, OY, cx, cy, VW, VH, dark: F.dark });   // STADTLEBEN2 S2: Fahrzeuge, Tiere, Requisiten   // REPARATUR R12: Dienst-Wagen mit Rundumlicht
@@ -1143,6 +1151,7 @@ function render(dt) {
     fR[o] += 1.6 * b; fG[o] += 2.2 * b; fB[o] += 0.5 * b; for (const d of [-1, 1, -VW, VW]) { fR[o + d] += 0.35 * b; fG[o + d] += 0.5 * b; fB[o + d] += 0.1 * b; }
   }
   const wl = SIM.wilma; if (wl) { const [sx, sy] = toScreen(wl.x, wl.y - 3, 0); const fl = 0.75 + 0.25 * Math.sin(wl.ph * 9) * Math.sin(wl.ph * 3.1), born = wl.a < 1 && !wl.gone ? 1 + (1 - wl.a) * 1.6 : 1; dyn.push([Math.round(sx - cx), Math.round(sy - cy), 30 * born, [0.55, 0.8, 1.2], 0.55 * wl.a * fl * born]); }   // flackerndes Glühen, beim Erscheinen größer
+  if (window.FESTE && FESTE.on) FESTE.licht(dyn, toScreen, cx, cy, F.dark);   // 29-FEST: Schein von Tanne, Buden, Ketten, Kerzen
   if (window.K3FIN && K3FIN.licht) K3FIN.licht((X, Y, Z, r, col, a) => { const [sx, sy] = toScreen(X, Y, Z); dyn.push([Math.round(sx - cx), Math.round(sy - cy), r, col, a]); });   // K3-P7 (K3ZUG): Lampen des Abendzugs
   if (window.FLICK) { const fk = window.FLICK, [sx, sy] = toScreen(fk.x, fk.y, 18), tt = (performance.now() - fk.t0) / 1000, on = Math.sin(tt * 7.3) * Math.sin(tt * 2.1 + 1) > -0.2 ? 1 : 0.15; dyn.push([Math.round(sx - cx), Math.round(sy - cy), 34, [1.25, 1.0, 0.55], 0.85 * on * Math.min(1, tt / 1.5)]); }   // erste Nacht: Wilmas Laterne flackert an der Haltestelle
   for (const [lx, ly, r, c, I] of dyn) {
@@ -1419,10 +1428,13 @@ function drawFund(cx, cy) {
 }
 function overlays(cx, cy) {
   if (window.ALBUM_SAUBER) return;   // ALBUM: Album-Foto ohne Welt-Symbole (Info-/Wunsch-Symbole, Blasen, Schilder, Raster, Auswahl)
+  if (window.HOFFELD) HOFFELD.draw(ctx, toScreen, cx, cy, VW, VH, sel);   // 29-H2: Umriss der Felder eines gewählten Hofs (unter Schildern)
   drawSigns(cx, cy); drawFund(cx, cy); if (window.BAUMOMENT && BAUMOMENT.teilchen) BAUMOMENT.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0);   // BAUMOMENT
   if (window.BESONDER) BESONDER.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);   // BESONDER
   if (window.VIERTEL && VIERTEL.draw) VIERTEL.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);
-  if (window.REPARATUR) REPARATUR.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);   // REPARATUR R13: Schäden, Arbeiter, Schilder   // VIERTEL: festes Holzschild je Viertel
+  if (window.FESTE) FESTE.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0);   // 29-FEST: Funkeln, Lichterketten, Kerzen, Sprechzeile
+  if (window.REPARATUR) REPARATUR.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);
+  if (window.BUSLINIEN) BUSLINIEN.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);   // 29-BUS: gelbes Schild (Wartende), Schirme, Linien-Schild   // REPARATUR R13: Schäden, Arbeiter, Schilder   // VIERTEL: festes Holzschild je Viertel
   const S = SIM.S, fid = SIM.followId, tk = SIM.clockT;
   for (const b of S.b) {
     const d = SIM.DB(b); if (d.land || d.flat) continue; const [sx, sy] = toScreen((b.x + d.w / 2) * 16, (b.y + d.h / 2) * 16); const X = Math.round(sx - cx), Y = Math.round(sy - cy);
@@ -1570,6 +1582,7 @@ function tap(cxp, cyp) {
   { const oh = window.GEBIET && ovHit(cxp, cyp); if (oh) { sel = null; ui.close && ui.close(); return GEBIET.offer(oh); } }   // GEBIET: Schild in der Übersicht → Kaufkarte
   const [bx, by] = toBuf(cxp, cyp), S = SIM.S, ST = window.STORY;
   if (window.FUND) { const [X, Y] = screenToGround(bx, by + 8); if (FUND.tapAt(X, Y)) return; }   // Glühwürmchen-Schwarm
+  if (window.BUSLINIEN && BUSLINIEN.tapBuf(bx, by)) return;   // 29-BUS: gelbes Schild → Fahrplan
   if (window.K3GAST) { const [X, Y] = screenToGround(bx, by + 8); if (K3GAST.tapAt(X, Y)) return; }   // K3-P5: wartende Figur antippen → Szene
   { const [hx, hy] = tileAt(cxp, cyp); if (window.K3WELT && K3WELT.at && hx >= 0 && hy >= 0 && hx < MW && hy < MH && K3WELT.at(hx, hy) === 'k3_hotel') { sel = null; ui.close && ui.close(); return K3WELT.tap('hotel'); } }   // HOTFIX-HOTEL: Tipp auf die Fläche der Hotel-Ruine hat Vorrang (Gebäude daneben/dahinter fangen ihn nicht ab)
   if (window.TIPP && TIPP.tap(hitsAt(cxp, cyp), cxp, cyp, openHit)) return;   // TIPP: mehrere Treffer → Auswahl-Fensterchen, Natur → Baum-Fenster
@@ -1601,10 +1614,29 @@ function tap(cxp, cyp) {
   { const ga = window.GEBIET && signAt(bx, by) || (window.GEBIET && tx >= 0 && ty >= 0 && tx < MW && ty < MH && !SIM.unlocked(tx, ty) ? GEBIET.areaAt(tx, ty) : null); if (ga && !GEBIET.has(ga.id)) { sel = null; ui.close && ui.close(); return GEBIET.offer(ga.id); } }   // GEBIET: Nebel-Gebiet → Kaufkarte
   if (tx >= 0 && ty >= 0 && tx < MW && ty < MH && !SIM.unlocked(tx, ty)) { if (tx >= 44 || ty >= 30 || tx === 0 || ty === 0) { sel = null; return ui.close && ui.close(); } sel = null; return ui.expand(); }
   if (window.FLAECHE && tx >= 0 && ty >= 0 && tx < MW && ty < MH && FLAECHE.at(tx, ty) && ui.flInfo) { sel = null; wkFl = FLAECHE.at(tx, ty); return ui.flInfo(wkFl); }   /* WIRKUNG: Fläche merken */   // FLAECHE: Fläche antippen → Flächen-Fenster
+  if (tx >= 0 && ty >= 0 && tx < MW && ty < MH && SIM.ter(tx, ty) === SIM.TER.WATER && window.TIPP && TIPP.wasser) { sel = null; ui.close(); if (TIPP.wasser(tx, ty, cxp, cyp)) return; }   // 29-WASSER: Wasser antippen → Karte Bach/Teich
   sel = null; ui.close();
 }
 
 // ---------- Vorschaubilder ----------
+// 29-WASSER: Vorschaubild „Wasser zuschütten“: Wasser-Raute, hinten schon Wiese, vorne ein Erdhaufen mit Schaufel
+function fillThumb(w, h) {
+  const tile = tt => litCanvas(w, h, (x, y) => { const sx = x - 32, sy = y - 1; if (Math.abs(sx) / 32 + Math.abs(sy - 16) / 16 > 1) return null; const X = 24 + sy + sx / 2, Y = 24 + sy - sx / 2; const g = A.ground(X, Y, x, y, () => tt); return [g.c.slice(), [0, 0, 1], [0, 0, 0], g.sp]; });
+  const c = tile(2), g = c.getContext('2d'), gr = tile(0);
+  g.save(); g.beginPath(); g.moveTo(0, 17); g.lineTo(32, 1); g.lineTo(64, 17); g.lineTo(40, 21); g.lineTo(24, 13); g.closePath(); g.clip(); g.drawImage(gr, 0, 0); g.restore();   // hintere Hälfte schon Wiese
+  const P = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+  // Erdhaufen als Kuppel (links Licht, rechts Schatten), Krümel drumherum
+  const cx = 30, base = 24, rw = 15, rh = 13;
+  for (let x = -rw; x <= rw; x++) { const u = x / rw, top = Math.round(base - rh * Math.sqrt(Math.max(0, 1 - u * u)) * (1 - 0.15 * Math.abs(u)));
+    for (let y = top; y <= base + Math.round(2 * Math.sqrt(Math.max(0, 1 - u * u))); y++) { const v = (y - top) / Math.max(1, base - top + 2), l = 0.95 - u * 0.45 - v * 0.55 + (y === top ? 0.2 : 0);
+      P(cx + x, y, l > 0.9 ? '#c39a64' : l > 0.65 ? '#a5784a' : l > 0.4 ? '#865a34' : l > 0.15 ? '#684426' : '#4c301a'); } }
+  for (const [x, y] of [[cx - 6, base - 9], [cx - 2, base - 6], [cx + 3, base - 10], [cx - 9, base - 4]]) P(x, y, '#d8b07a');   // helle Erdkrumen
+  for (const [x, y] of [[13, 25], [12, 23], [47, 24], [49, 22], [20, 27], [42, 27]]) { P(x, y, '#6a4628'); P(x + 1, y, '#8a6038'); }
+  // Schaufel steckt schräg im Haufen: Stiel, Griff, Blatt
+  for (let k = 0; k < 13; k++) { P(44 - (k >> 2), 2 + k, '#8a5a30'); P(45 - (k >> 2), 2 + k, '#5e3c1e'); }
+  g.fillStyle = '#3e2814'; g.fillRect(42, 1, 6, 2); g.fillStyle = '#6e4a28'; g.fillRect(43, 1, 4, 1);
+  g.fillStyle = '#7d8791'; g.fillRect(39, 14, 5, 6); g.fillStyle = '#d2d9e0'; g.fillRect(39, 14, 1, 6); g.fillStyle = '#a9b2bb'; g.fillRect(40, 14, 2, 6); g.fillStyle = '#5a626b'; g.fillRect(43, 15, 1, 5); g.fillRect(40, 20, 3, 1);
+  return c; }
 const thumbs = {};
 function litCanvas(w, h, get) {
   const c = A.cv(w, h), x = c.getContext('2d'), im = x.createImageData(w, h), d = im.data;
@@ -1624,6 +1656,7 @@ function thumb(id) {
   if (d && d.paint) {
     const tt = d.terr, w = 64, h = 34, terr = () => tt;
     const c = litCanvas(w, h, (x, y) => { const sx = x - 32, sy = y - 1; if (Math.abs(sx) / 32 + Math.abs(sy - 16) / 16 > 1) return null; const X = 24 + sy + sx / 2, Y = 24 + sy - sx / 2; const g = A.ground(X, Y, x, y, terr); return [g.c.slice(), [0, 0, 1], [0, 0, 0], g.sp]; });
+    if (id === 'water_fill') return thumbs[id] = fillThumb(w, h);   // 29-WASSER
     if (id === 'road_remove') { const x = c.getContext('2d'); x.strokeStyle = '#ff5a4a'; x.lineWidth = 3; x.beginPath(); x.moveTo(22, 9); x.lineTo(42, 25); x.moveTo(42, 9); x.lineTo(22, 25); x.stroke(); }
     return thumbs[id] = c;
   }

@@ -106,7 +106,7 @@ body.mo-foto #mo-fbar{display:flex}
   // ---------- Enten ----------
   let ducks = [];
   function syncDucks() {
-    const ids = new Set(ponds.map(p => p.id)); ducks = ducks.filter(d => ids.has(d.pond));
+    const ids = new Set(ponds.map(p => p.id)); ducks = ducks.filter(d => ids.has(d.pond) && (d.st !== 'swim' || isWaterAt(d.x, d.y)));   // 29-WASSER: Ente auf zugeschüttetem Feld verschwindet
     let total = ducks.length;
     for (const p of ponds) {
       const want = Math.min(4, 1 + Math.floor(p.tiles.length / 4)); let have = ducks.filter(d => d.pond === p.id).length;

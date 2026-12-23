@@ -107,6 +107,7 @@
     bush: 'busch strauch hecke gebüsch bush shrub hedge',
     rock: 'felsen fels stein brocken findling boulder rock stone',
     pond: 'teich weiher see wasser tümpel pond lake water',
+    water_fill: 'zuschütten wasser weg bach füllen erde fill water remove',   // 29-WASSER
     forst: 'forst wald bäume holz forest woodland woods trees fläche',
     // Deko
     bank: 'parkbank sitzbank bank sitzen bench seat',

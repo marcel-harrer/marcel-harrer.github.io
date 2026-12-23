@@ -341,6 +341,7 @@ function baueInhalt(f, id) {
         if ((x % 3) !== (salt % 3) && (y % 2) === ((salt >>> 2) & 1)) T('marktstand', 0);
         else if (lv >= 2 && h > 0.86) T('laterne', h32(x, y, salt ^ 9) & 3); else if (h > 0.76) T('bank', h32(x, y, salt ^ 9) & 3); else if (h < 0.12 + 0.08 * lv) T('marktdeko', 0); break;
       case 'beet': out.boden.push({ x, y, k: 'beet', v }); T('blumen', 0); break;
+      default: if (def.zelle) def.zelle(out, T, x, y, h, v, lv, f);   // 29-SCHULE: Flächen-Arten aus anderen Dateien (College-Gelände, js/schulen.js)
     }
   }
   // Markt: mindestens zwei Stände bzw. knapp ein Drittel der Felder, auch wenn die Reihen ungünstig liegen (kleine Plätze)

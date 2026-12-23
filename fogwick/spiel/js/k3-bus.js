@@ -51,7 +51,8 @@ const lockText = k => (window.tt && tt(k)) || (window.t ? t(k) : k);
 let pair = null, sug = null;   // pair = { x, y, rot, door } · sug = [x, y] Vorschlag für den Partner-Halt
 const doorAt = (x, y) => { try { return SIM.doorOf({ t: 'stadtbus', x, y, lv: 1 }); } catch (e) { return [x, y + 1]; } };   // ohne id: Richtung = aktuelle Bau-Drehung
 const stopsNow = () => { const s = S(); if (!s || !s.b) return []; const a = bushalt(), L = a ? [SIM.doorOf(a)] : []; for (const b of s.b) if (b.t === 'stadtbus') L.push(SIM.doorOf(b)); return L; };   // wie der WEG-Adapter in sim.js (Halt 1 = Bushaltestelle)
-function stopsWith(extra) { const L = stopsNow(); for (const e of extra) L.push(e); return L; }
+function stopsWith(extra) { if (window.BUSLINIEN) return BUSLINIEN.previewStops(extra);   // 29-BUS: Linie, zu der der neue Halt käme
+  const L = stopsNow(); for (const e of extra) L.push(e); return L; }
 function people() { const s = S(); return s ? s.people : []; }
 // Vorschlag: Häuser/Arbeitsorte der Leute mit weitem Arbeitsweg, je ein freier Platz an der Straße daneben; der Platz mit der größten Ersparnis gewinnt (einmal, beim ersten Tipp)
 function suggest() {
@@ -94,7 +95,7 @@ function ok() {
   if (!G.place('stadtbus', g.x, g.y)) return 'bleib';
   gebaut(); return 'ende';
 }
-function gebaut() { prevC = null; BUS.neu = 1; setTimeout(() => toast(tx(BT().linie, { n: stopsWith([]).length })), 900); }
+function gebaut() { prevC = null; BUS.neu = 1; try { window.BUSLINIEN && BUSLINIEN.sync(true); } catch (e) { /* egal */ } /* 29-BUS */ setTimeout(() => toast(tx(BT().linie, { n: stopsWith([]).length })), 900); }
 // Abbruch: Bau-Schatten weg (Abbrechen, anderes Fenster, anderer Bau) → Halt A vergessen, nichts gebaut, nichts bezahlt
 let watchOn = false;
 function watch() { if (watchOn) return; watchOn = true; const f = () => { if (!pair) { watchOn = false; return; } const g = G.ghost; if (!g || g.t !== 'stadtbus') { pair = null; sug = null; watchOn = false; toast(tx(BT().abbruch)); return; } setTimeout(f, 150); }; setTimeout(f, 150); }
@@ -123,6 +124,7 @@ const BUS = { c: null, i: 0, d: 1, ph: 'halt', t: 0, fail: 0, neu: 0 };   // pen
 function busEnde() { const VK = window.VERKEHR; if (BUS.c && VK) try { VK.weg(BUS.c); } catch (e) { /* egal */ } BUS.c = null; BUS.ph = 'halt'; BUS.t = 0; BUS.fail = 0; }
 function busStep(dt) {
   const s = S(), VK = window.VERKEHR; if (!s || !VK || !s.b) return;
+  if (window.BUSLINIEN) { if (BUS.c) busEnde(); return; }   // 29-BUS: Busse fahren jetzt in js/buslinien.js (Linien, Fahrplan)
   if (!count() || !artOK()) { if (BUS.c) busEnde(); return; }
   const st0 = stopsNow(), st = window.WEG && WEG.lineOrder ? WEG.lineOrder(st0) : st0; if (st.length < 2) { if (BUS.c) busEnde(); return; }
   const h = s.time * 24, nacht = h < 5.5 || h >= 23.5;
@@ -143,9 +145,9 @@ const rotOfBus = c => c.r === 0 ? 0 : c.r === 1 ? 1 : c.r === 2 ? 2 : 3;
 function zeichne(api) {
   if (!api || !api.A || !api.A.model) return; const A = api.A;
   // Bus
-  const c = BUS.c; if (c && !c.hid && WART.has('k3_bus')) { const ro = rotOfBus(c), dl = SIM.dayLight ? SIM.dayLight() : 1, sp = A.model('k3_bus', dl < 0.5 ? 1 : 0, ro);
+  if (window.BUSLINIEN) { if (artOK()) BUSLINIEN.zeichne(api); } else { const c = BUS.c; if (c && !c.hid && WART.has('k3_bus')) { const ro = rotOfBus(c), dl = SIM.dayLight ? SIM.dayLight() : 1, sp = A.model('k3_bus', dl < 0.5 ? 1 : 0, ro);
     const w = ro & 1 ? 1 : 2, hh = ro & 1 ? 2 : 1, x0 = c.x - w * 8, y0 = c.y - hh * 8;
-    api.spr(sp, Math.round(api.OX + x0 - y0 - sp.ax), Math.round(api.OY + (x0 + y0) / 2 - sp.ay), api.cx, api.cy, c.x + c.y + 4); }
+    api.spr(sp, Math.round(api.OX + x0 - y0 - sp.ax), Math.round(api.OY + (x0 + y0) / 2 - sp.ay), api.cx, api.cy, c.x + c.y + 4); } }   // 29-BUS
   // Halt A des Paars (gemerkt, noch nicht gebaut): als heller Schatten an seinem Platz
   if (pair && api.lit && WART.has('stadtbus1')) { const sp = A.model('stadtbus1', 0, pair.rot & 3), x0 = pair.x * T16, y0 = pair.y * T16;
     api.lit(sp, Math.round(api.OX + x0 - y0 - sp.ax), Math.round(api.OY + (x0 + y0) / 2 - sp.ay), 0.72, api.cx, api.cy); }
@@ -156,7 +158,7 @@ function wrapSL() { const SLm = window.STADTLEBEN; if (!SLm || !SLm.modelle) ret
 wrapSL();
 
 // ---------- Gebäude-Karte: Linie und Halt 1 ----------
-{ const bi0 = G.buildingInfo; if (bi0 && !bi0._k3bus) { const f = function (b) { const o = bi0.apply(this, arguments); try { if (o && b && count()) { const B = BT(); o.lines = o.lines || [];
+{ const bi0 = G.buildingInfo; if (bi0 && !bi0._k3bus) { const f = function (b) { const o = bi0.apply(this, arguments); try { if (o && b && count() && !window.BUSLINIEN /* 29-BUS: Karte macht buslinien.js */) { const B = BT(); o.lines = o.lines || [];
       if (b.t === 'stadtbus') o.lines.unshift(tx(B.linie, { n: stopsWith([]).length })); else if (b.t === 'bushalt') o.lines.unshift(tx(B.halt1)); } } catch (e) { /* egal */ } return o; }; f._k3bus = 1; try { G.buildingInfo = f; } catch (e) { /* egal */ } } }
 
 window.K3BUS = { stops: () => stopsNow(), ok, lines, lockKey, artOK, suggest, cap: () => CAP(bahnLv()), get pair() { return pair; }, get sug() { return sug; }, get bus() { return BUS; }, busStep, _cancel() { pair = null; sug = null; } };

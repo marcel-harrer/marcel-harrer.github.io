@@ -1,0 +1,206 @@
+// Fogwick – 29-VERK Verknüpfungen Etappe 1 „Sehen“ (Konzept „Verknüpfungen“ A–D, Entscheidungen Haupt-Chat 1–7, 23.12.)
+// 4er-Regel: ein Lieferant beliefert so viele Betriebe, wie er Stufen hat (1/2/3/4; fehlendes Personal sperrt Plätze anteilig).
+// Wer schon Partner ist, bleibt es · sonst näher vor weiter. Ohne Lieferant: „von auswärts“ (Abzug wie bisher, nie Stillstand).
+// Fuhrhof (Spedition): keine Reichweiten-Grenze mehr, Plätze je Stufe, Abnehmer nach Nähe auf alle Fuhrhöfe verteilt; weite Wege kosten
+// etwas Bonus (sichtbar), nie Sperre. Landmaschinen/Tierarzt: Plätze für Höfe (nur gedeckte Höfe bekommen +25 % / +5 % Ernte).
+// Holz-Kette: Sägewerk → Baumarkt (neu, ohne Abzug, solange er fehlt) + Sägewerk → Schreinerei → Möbelhaus.
+// Die Prozentzahlen der Anzeige sind genau die Faktoren der Rechnung (Haken sim.js // 29-VERK: ecoDay, flEcoDay, ketteDay).
+// Rechnen nur bei Tageswechsel (ketteDay) bzw. für die Anzeige bei neuem Tag/Bauen (Schlüssel Tag+Version) oder Feldwechsel des Schattens.
+// Alte Spielstände: 30 Tage Bestandsschutz (alte Rechnung läuft weiter), Brief 5 Tage vorher, danach Ausgleichs-Kiste bei > 2 % Verlust.
+// Spielstand: S.verk = { v, a: {consumerId:gut → producerId}, h: {farmId:lm|vet → supId}, schutz, brief }.
+// Schnittstelle für Firmen (firmen.js): VERK.partner(b) → { plaetze, belegt, liefert: [{ id, t, g, d }], bekommt: [{ id, t, g, f }] }.
+(() => {
+'use strict';
+if (!window.G || !window.SIM) return;
+const S = () => G.S;
+const en = () => window.LANG === 'en' || document.documentElement.lang === 'en', L = (d, e) => en() ? e : d;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const safe = (f, d) => { try { return f(); } catch (e) { return d; } };
+const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, en() ? ',' : '.');
+const DB = b => SIM.DB(b), K = () => SIM.KETTE || G.KETTE || {};
+const bName = tp => safe(() => ui._bm.bName(tp), safe(() => SIM.nm(tp), tp));
+const thumb = tp => safe(() => ui._bm.thumb(tp), '');
+const gut = g => safe(() => window.t('s_gut_' + g), g);
+const md = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+const NEAR = 12, F_ORT = 1.15, F_AUS = 0.92, F_MIN = 1.08, DMIN = 0.80, DMAX = 1.45, SCHUTZ = 30;   // [S] wie bisher +15 % / −8 %, Deckel 0,80–1,45
+const HS = { landmaschinen: { an: ['hof', 'dairyfarm', 'orchard', 'huehner'], f: 0.25, k: 'lm' }, vet: { an: ['hof', 'dairyfarm', 'huehner'], f: 0.05, k: 'vet' } };
+const NEU = new Set(['holz:baumarkt']);   // neue Pflicht-Ware: zählt als Plus, fehlt sie, kein Abzug (Konzept E.2)
+const pct = f => (f >= 1 ? '+' : '−') + Math.round(Math.abs(f - 1) * 100) + '\u00a0%';
+const act = b => !b.closed && b.betrieb !== 'leer' && (!DB(b).jobs || b.staff > 0);
+
+// Holz-Kette: Baumarkt nimmt Bretter vom Sägewerk (Entscheidung 5)
+{ const H = K().holz; if (H && !H.an.includes('baumarkt')) H.an.push('baumarkt'); }
+
+function plaetze(b) { if (!b || !act(b)) return 0; const lv = Math.max(1, Math.min(4, b.lv || 1)), j = DB(b).jobs || 0; if (!j) return lv; return Math.max(1, Math.min(lv, Math.round(lv * Math.min(1, (b.staff || 0) / j)))); }
+const lvPl = b => Math.max(1, Math.min(4, b.lv || 1));
+function V() { const s = S(); if (!s.verk) { const alt = (s.day || 0) > 3 && (s.b.some(b => b.kette && Object.keys(b.kette).length) || s.b.some(b => b.t === 'landmaschinen' || b.t === 'spedition'));
+    s.verk = { v: 1, a: {}, h: {}, schutz: alt ? (s.day || 0) + SCHUTZ : 0, brief: 0 }; } return s.verk; }
+const schutz = () => { const v = V(); return !!v.schutz && S().day < v.schutz; };
+const braucht = tp => Object.keys(K()).filter(g => K()[g].an.includes(tp));
+const vonG = tp => Object.keys(K()).filter(g => K()[g].von === tp);
+
+// ---------- Plan: Waren (Lieferant → Abnehmer) ----------
+function spedOf(store) { if (store.sp) return store.sp; store.sp = []; for (const b of S().b) if (b.t === 'spedition' && act(b)) store.sp.push({ b, n: plaetze(b), used: new Set() }); return store.sp; }
+function planG(g, store, write) {
+  const KK = K()[g], s = S(), v = V(), res = new Map(); if (!KK) return (store[g] = { res, prod: [] });
+  const prod = s.b.filter(b => b.t === KK.von && act(b)).map(p => ({ p, n: p.rohFehlt || !((p.lager || 0) > 0) ? 0 : plaetze(p), used: [] }));
+  const cons = s.b.filter(c => KK.an.includes(c.t) && act(c)), sp = spedOf(store);
+  const reach = (pp, c) => { if (md(pp.p, c) <= NEAR) return { via: null }; for (const x of sp) if (x.used.has(c.id)) return { via: x };
+    let best = null, bd = 1e9; for (const x of sp) { if (x.used.size >= x.n) continue; const d = md(x.b, c); if (d < bd) { bd = d; best = x; } } return best ? { via: best } : null; };
+  const take = (pp, c, r) => { pp.used.push(c.id); if (r.via) r.via.used.add(c.id); const d = md(pp.p, c), f = d <= NEAR ? F_ORT : Math.max(F_MIN, +(F_ORT - 0.01 * Math.ceil((d - NEAR) / 8)).toFixed(2));
+    res.set(c.id, { got: pp.p, via: r.via ? r.via.b : null, f, d, need: Math.max(1, Math.round((pp.p.lager || 0) / Math.max(1, pp.n))) }); if (write) v.a[c.id + ':' + g] = pp.p.id; };
+  const left = [];
+  for (const c of cons) { const pid = v.a[c.id + ':' + g], pp = pid && prod.find(x => x.p.id === pid); let r; if (pp && pp.used.length < pp.n && (r = reach(pp, c))) take(pp, c, r); else left.push(c); }
+  const dmin = c => prod.reduce((m, x) => Math.min(m, md(x.p, c)), 1e9); left.sort((a, b) => dmin(a) - dmin(b) || a.id - b.id);
+  for (const c of left) { let done = false; const fv = pp => { try { return window.FIRMEN && FIRMEN.gleich && FIRMEN.gleich(pp.p, c) ? -1e6 : 0; } catch (e) { return 0; } };   // 29-FIRMA: gleiche Firma/Partner zuerst
+    for (const pp of prod.filter(x => x.used.length < x.n).sort((a, b) => (fv(a) + md(a.p, c)) - (fv(b) + md(b.p, c)))) { const r = reach(pp, c); if (r) { take(pp, c, r); done = true; break; } }
+    if (done) continue; if (write) delete v.a[c.id + ':' + g];
+    const frei = prod.some(x => x.used.length < x.n), voll = prod.length && !frei && prod.some(x => x.n > 0);
+    const why = !prod.length ? 'kein' : frei ? (sp.length ? 'weit2' : 'weit') : 'knapp';
+    res.set(c.id, { why, voll: !!voll, fern: frei, fm: NEU.has(g + ':' + c.t) ? 1 : F_AUS }); }
+  return (store[g] = { res, prod });
+}
+// Tages-Lauf (aus sim.js ketteDay): start() setzt zurück, pick() liefert je Abnehmer und Gut das Ergebnis
+let RUN = {};
+function start() { RUN = {}; try { hofPlan(true); } catch (e) { /* egal */ } }
+function pick(g, c) { if (schutz() && !NEU.has(g + ':' + c.t)) return null; if (!RUN[g]) planG(g, RUN, true); return RUN[g].res.get(c.id) || null; }
+const deckel = (b, f) => schutz() ? f : Math.max(DMIN, Math.min(DMAX, f));
+// Anzeige: eigener Plan, neu nur bei neuem Tag / Bauen (Version)
+let dK = '', D = null;
+const ver = () => safe(() => SIM.occVer, 0) + ':' + S().b.length + ':' + S().b.reduce((a, b) => a + (b.lv || 1) + (b.staff || 0) * 7 + (b.closed ? 3 : 0), 0) + ':' + (S().day | 0);   // Bauen/Ausbau/Personal → neu
+function disp() { const k = ver(); if (k === dK && D) return D; dK = k; D = {}; for (const g in K()) planG(g, D, false); return D; }
+
+// ---------- Plan: Höfe (Landmaschinen, Tierarzt) ----------
+let hK = '', HP = null;
+function hofPlan(force) { const s = S(), k = ver(); if (!force && k === hK && HP) return HP; hK = k; const v = V(), out = {};
+  for (const tp in HS) { const H = HS[tp], sup = s.b.filter(b => b.t === tp && act(b)).map(b => ({ b, n: plaetze(b), used: [] })), farms = s.b.filter(b => H.an.includes(b.t) && act(b)), m = new Map(), left = [];
+    for (const f of farms) { const sid = v.h[f.id + ':' + H.k], x = sid && sup.find(q => q.b.id === sid); if (x && x.used.length < x.n) { x.used.push(f.id); m.set(f.id, x.b); } else left.push(f); }
+    const dmin = f => sup.reduce((a, x) => Math.min(a, md(x.b, f)), 1e9); const PRI = { hof: 0, dairyfarm: 0, orchard: 1, huehner: 2 }; left.sort((a, b) => (PRI[a.t] || 0) - (PRI[b.t] || 0) || dmin(a) - dmin(b) || a.id - b.id);   // Bauern zuerst
+    for (const f of left) { const x = sup.filter(q => q.used.length < q.n).sort((a, b) => md(a.b, f) - md(b.b, f))[0]; if (x) { x.used.push(f.id); m.set(f.id, x.b); v.h[f.id + ':' + H.k] = x.b.id; } else delete v.h[f.id + ':' + H.k]; }
+    out[tp] = { m, sup, farms }; }
+  return (HP = out); }
+const hofCov = (b, tp) => { const P = hofPlan(); return !!(P[tp] && P[tp].m.get(b.id)); };
+function hofOf(feld) { let best = null, bd = 1e9; for (const h of S().b) { if (h.t !== 'hof' || !act(h)) continue; const d = Math.abs(h.x + 1 - feld.x) + Math.abs(h.y + 1 - feld.y); if (d <= 8 && d < bd) { bd = d; best = h; } } return best; }
+// echter Faktor auf die Ernte (sim.js ecoDay)
+function hofF(b, lm) { const vet = x => hofCov(x, 'vet') ? 1 + HS.vet.f : 1;
+  if (b.t === 'feld') { const h = hofOf(b); if (schutz()) return lm ? 1.25 : 1; return h ? (hofCov(h, 'landmaschinen') ? 1 + HS.landmaschinen.f : 1) * vet(h) : 1; }
+  if (schutz()) return (lm ? 1.25 : 1) * vet(b);
+  return (hofCov(b, 'landmaschinen') ? 1 + HS.landmaschinen.f : 1) * vet(b); }
+// Feld-/Weide-Flächen: Anteil der Felder, deren Hof gedeckt ist (hof-felder.js z: Fläche → [[hofId, Felder], …])
+function flF(id, lm) { if (schutz()) return lm ? 1.25 : 1; const z = safe(() => HOFFELD.z && HOFFELD.z[id], null); let tot = 0, a = 0, bv = 0;
+  if (z && z.length) for (const q of z) { const h = S().b.find(x => x.id === q[0]); if (!h) continue; tot += q[1]; if (hofCov(h, 'landmaschinen')) a += q[1]; if (hofCov(h, 'vet')) bv += q[1]; }
+  else { const h = S().b.find(x => (x.t === 'hof' || x.t === 'dairyfarm') && act(x) && safe(() => FLAECHE.abstand(id, x.x, x.y, 3, 3), 99) <= 8); if (h) { tot = 1; a = hofCov(h, 'landmaschinen') ? 1 : 0; bv = hofCov(h, 'vet') ? 1 : 0; } }
+  if (!tot) return 1; return (1 + HS.landmaschinen.f * a / tot) * (1 + HS.vet.f * bv / tot); }
+
+// ---------- Auswertung je Gebäude (für Karte, Firmen, Tests) ----------
+function info(b) { if (!b || b.closed) return null; const P = disp(), H = hofPlan(), o = { b, liefert: [], wartet: [], bekommt: [], plaetze: 0, belegt: 0, rolle: '' };
+  for (const g of vonG(b.t)) { const pl = P[g]; if (!pl) continue; const me = pl.prod.find(x => x.p === b); o.rolle = 'lief'; o.g = g; o.plaetze = me ? me.n : 0; o.lvPl = lvPl(b);
+    for (const [cid, r] of pl.res) { const c = S().b.find(x => x.id === cid); if (!c) continue; if (r.got === b) o.liefert.push({ id: c.id, t: c.t, g, d: md(b, c), via: r.via, f: r.f, abs: 0.75 / Math.max(1, me ? me.n : 1) }); else if (!r.got && (r.voll || r.fern)) o.wartet.push({ id: c.id, t: c.t, g, d: md(b, c), weit: !r.voll && r.fern }); }
+    o.roh = !!b.rohFehlt; }
+  if (HS[b.t]) { const x = H[b.t] && H[b.t].sup.find(q => q.b === b); o.rolle = 'hs'; o.plaetze = x ? x.n : 0; o.lvPl = lvPl(b);
+    for (const f of (H[b.t] ? H[b.t].farms : [])) { const s2 = H[b.t].m.get(f.id); if (s2 === b) o.liefert.push({ id: f.id, t: f.t, d: md(b, f), f: 1 + HS[b.t].f }); else if (!s2) o.wartet.push({ id: f.id, t: f.t, d: md(b, f) }); } }
+  if (b.t === 'spedition') { const sp = (P.sp || []).find(x => x.b === b); o.rolle = 'sped'; o.plaetze = sp ? sp.n : 0; o.lvPl = lvPl(b);
+    if (sp) for (const id of sp.used) { const c = S().b.find(x => x.id === id); if (c) o.liefert.push({ id, t: c.t, d: md(b, c) }); }
+    for (const g in K()) for (const [cid, r] of (P[g] ? P[g].res : [])) if (!r.got && r.fern && !o.wartet.some(w => w.id === cid)) { const c = S().b.find(x => x.id === cid); if (c) o.wartet.push({ id: cid, t: c.t, g, d: md(b, c), weit: 1 }); } }
+  for (const g of braucht(b.t)) { const r = P[g] && P[g].res.get(b.id); if (!r) continue; o.bekommt.push(r.got ? { g, id: r.got.id, t: r.got.t, d: r.d, f: r.f, via: r.via } : { g, t: K()[g].von, f: r.fm, no: 1, voll: r.voll, why: r.why, neu: NEU.has(g + ':' + b.t) }); }
+  for (const tp in HS) if (HS[tp].an.includes(b.t) && act(b)) { const s2 = H[tp] && H[tp].m.get(b.id); o.bekommt.push(s2 ? { hs: tp, id: s2.id, t: tp, d: md(b, s2), f: 1 + HS[tp].f } : { hs: tp, t: tp, f: 1 + HS[tp].f, no: 1, extra: 1, voll: !!(H[tp] && H[tp].sup.length) }); }
+  o.liefert.sort((a, c) => a.d - c.d); o.wartet.sort((a, c) => a.d - c.d); o.belegt = o.liefert.length;
+  if (!o.rolle && !o.bekommt.length) return null; return o; }
+function partner(b) { const o = info(typeof b === 'object' ? b : S().b.find(x => x.id === b)); if (!o) return { plaetze: 0, belegt: 0, liefert: [], bekommt: [] };
+  return { plaetze: o.plaetze, belegt: o.belegt, liefert: o.liefert.map(x => ({ id: x.id, t: x.t, g: x.g || null, d: x.d })), bekommt: o.bekommt.filter(x => !x.no).map(x => ({ id: x.id, t: x.t, g: x.g || x.hs, f: x.f })) }; }
+
+// ---------- Anzeige ----------
+const distS = d => d == null || d < 0 ? '' : d === 0 ? L('direkt daneben', 'next door') : L(d + ' Felder', d + ' tiles');
+const rolleN = o => o.rolle === 'sped' ? L('Fährt', 'Delivers') : L('Beliefert', 'Supplies');
+const kurz = s => s.length > 34 && innerWidth <= 380 ? s.replace(/ \(.*\)$/, '') : s;
+// gezeichnete Kiste (voll = Ware, mit Stern = Extra), 16×16 Pixel-Stil
+const KISTE = st => '<svg class="vk-ic" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><rect x="2" y="5" width="12" height="9" fill="' + (st === 'no' ? '#e8dcc4' : '#d89a4c') + '" stroke="#5a3a18" stroke-width="1.2"/><path d="M2 8.5 H14 M6 5 V14 M10 5 V14" stroke="#7a4a1c" stroke-width="1"/><path d="M3 5 L5 2.5 H11 L13 5" fill="' + (st === 'no' ? '#f0e6d0' : '#f2c46a') + '" stroke="#5a3a18" stroke-width="1"/>' + (st === 'x' ? '<path d="M12 0.8 L12.9 2.6 L14.9 2.9 L13.4 4.3 L13.8 6.2 L12 5.3 L10.2 6.2 L10.6 4.3 L9.1 2.9 L11.1 2.6 Z" fill="#ffe27a" stroke="#8a5a10" stroke-width=".7"/>' : '') + '</svg>';
+function rows(o) {   // höchstens 4 „bekommt“ + 4 „liefert/wartet“ Zeilen
+  const R = [];
+  for (const x of o.bekommt.slice(0, 4)) { const nmx = x.hs ? bName(x.hs) : gut(x.g) + ' · ' + bName(x.t);
+    if (!x.no) R.push({ ok: 1, tp: x.t, id: x.id, n: nmx, s: distS(x.d) + (x.via ? L(' · per Fuhrhof', ' · by haulier') : ''), v: pct(x.f) + (x.hs ? L(' Ernte', ' yield') : '') });
+    else R.push({ ok: 0, tp: x.t, n: nmx, s: x.extra ? (x.voll ? L('alle Plätze belegt', 'all slots taken') : L('fehlt', 'missing')) : x.neu ? L('noch ohne Abzug', 'no penalty yet') : x.voll ? L('Lieferant voll', 'supplier full') : x.why === 'kein' ? L('von auswärts', 'from outside') : x.why === 'knapp' ? L('Rohware fehlt', 'raw goods missing') : L('zu weit – Fuhrhof', 'too far – haulier'), v: x.extra ? pct(x.f) + L(' möglich', ' possible') : pct(x.f) }); }
+  const l = o.liefert.slice(0, 4); for (const x of l) R.push({ ok: 1, tp: x.t, id: x.id, n: bName(x.t), s: distS(x.d) + (x.via ? L(' · per Fuhrhof', ' · by haulier') : ''), v: o.rolle === 'lief' ? L('Absatz ', 'Sales ') + '+' + Math.round(x.abs * 100) + '\u00a0%' : o.rolle === 'hs' ? pct(x.f) + L(' Ernte', ' yield') : '' });
+  for (const x of o.wartet.slice(0, 2)) R.push({ ok: 0, tp: x.t, id: x.id, n: bName(x.t), s: distS(x.d), v: x.weit ? L('zu weit', 'too far') : L('wartet', 'waiting') });
+  return R; }
+function pillTxt(o) { if (o.rolle) return rolleN(o) + ' ' + o.belegt + '/' + o.plaetze; const ok = o.bekommt.filter(x => !x.no).length; return L('Bekommt ', 'Receives ') + ok + '/' + o.bekommt.length; }
+function wTxt(o) { if (o.rolle === 'lief' && o.roh) return L('Rohware fehlt', 'raw goods missing');
+  if (o.rolle && o.wartet.length) { const n = o.wartet.length, st = o.lvPl + n; return n + (n > 1 ? L(' warten', ' waiting') : L(' wartet', ' waiting')) + (o.wartet.every(w => w.weit) ? L(' · zu weit', ' · too far') : st <= 4 ? L(' · Stufe ' + st + ': alle', ' · level ' + st + ': all') : L(' · ausbauen oder zweiten bauen', ' · upgrade or build another')); }
+  if (o.rolle) return o.belegt ? o.liefert.slice(0, 2).map(x => bName(x.t)).join(', ') : L('kein Abnehmer', 'no customer');
+  return o.bekommt.slice(0, 3).map(x => (x.hs ? bName(x.hs) : gut(x.g)) + (x.no ? ' –' : ' \u2713')).join(' · '); }
+function pillCol(o) { if (o.rolle) return o.plaetze && o.belegt >= o.plaetze ? 'gold' : o.wartet.length && o.belegt < o.plaetze ? 'gelb' : o.belegt ? 'gruen' : 'grau';
+  return o.bekommt.some(x => x.no && !x.extra && !x.neu) ? 'gelb' : 'gruen'; }
+// Gebäude-Karte: Pille + Blatt „Womit verbunden?“
+let openId = null, lastT = 0, rowCache = [];
+function cardHtml(id) { const b = S().b.find(x => x.id === id); if (!b) return ''; const o = info(b); if (!o) return ''; const now = performance.now(); if (now - lastT > 1500) openId = null; lastT = now; if (openId !== id) openId = null;
+  let h = '<button type="button" class="kke-z edu-z vk-z vk-' + pillCol(o) + '" data-vkl="1"><small>' + esc(L('Kette', 'Chain')) + '</small>' + KISTE(o.bekommt.some(x => x.extra && !x.no) ? 'x' : '') + '<b>' + esc(pillTxt(o)) + '</b><span class="edu-w">' + esc(wTxt(o)) + '</span><span class="kke-mehr">' + esc(openId === id ? L('zu', 'close') : L('Womit verbunden?', 'Connected to?')) + '</span></button>';
+  if (openId === id) { rowCache = rows(o); h += '<div class="edu-p">' + rowCache.map((r, i) => '<button type="button" class="edu-r' + (r.ok ? '' : ' no') + '" data-vkr="' + i + '"><img src="' + thumb(r.tp) + '" alt=""><span>' + esc(r.n) + '</span><small>' + esc(r.s) + '</small><b>' + esc(r.v) + '</b></button>').join('') + '</div>';
+    if (schutz()) h += '<p class="edu-key">' + esc(L('Altverträge laufen bis Tag ' + V().schutz + ' – bis dahin wird wie früher geliefert.', 'Old contracts run until day ' + V().schutz + ' – deliveries stay as before until then.')) + '</p>';
+    else if (o.rolle === 'sped') h += '<p class="edu-key">' + esc(L('Keine Reichweiten-Grenze: weite Wege kosten etwas Bonus.', 'No range limit: long trips cost a little bonus.')) + '</p>'; }
+  return h; }
+function click(ev) { const z = ev.target.closest && ev.target.closest('[data-vkl],[data-vkr]'); if (!z) return; const el = z.closest('[data-stk]'); if (!el) return; ev.stopPropagation(); const id = +el.dataset.stk;
+  if (z.dataset.vkr != null) { const r = rowCache[+z.dataset.vkr], b = r && r.id && S().b.find(x => x.id === r.id); if (b) { const e = DB(b); safe(() => G.focus((b.x + e.w / 2) * 16, (b.y + e.h / 2) * 16)); } return; }
+  openId = openId === id ? null : id; safe(() => window.SND && SND.play('klick')); el._h = ''; safe(() => ui.statFill && ui.statFill()); }
+// Baukarte (Baumenü): eine Zeile
+function magHtml(tp) { const P = disp(), H = hofPlan(); let s = '';
+  const gs = vonG(tp); if (gs.length) { const g = gs[0], an = K()[g].an, w = P[g] ? [...P[g].res.values()].filter(r => !r.got).length : 0;
+    s = L('Beliefert ', 'Supplies ') + an.slice(0, 3).map(bName).join(', ') + L(' · je Stufe 1 Abnehmer', ' · 1 customer per level') + (w ? L(' · ' + w + ' warten', ' · ' + w + ' waiting') : ''); }
+  else if (HS[tp]) { const w = H[tp] ? H[tp].farms.filter(f => !H[tp].m.get(f.id)).length : 0; s = L('Beliefert Höfe: ', 'Supplies farms: ') + pct(1 + HS[tp].f) + L(' Ernte · je Stufe 1 Hof', ' yield · 1 farm per level') + (w ? L(' · ' + w + ' warten', ' · ' + w + ' waiting') : ''); }
+  else if (tp === 'spedition') s = L('Fährt Ware zu fernen Betrieben · je Stufe 1 Betrieb, ohne Reichweiten-Grenze', 'Hauls goods to far-away businesses · 1 per level, no range limit');
+  else { const b = braucht(tp), hs = Object.keys(HS).filter(k => HS[k].an.includes(tp)); if (!b.length && !hs.length) return '';
+    s = L('Bekommt: ', 'Receives: ') + b.map(g => gut(g) + ' ' + pct(F_ORT)).concat(hs.map(k => bName(k) + ' ' + pct(1 + HS[k].f))).slice(0, 4).join(' · '); }
+  return '<p class="mut kb vk-mag">' + esc(s) + '</p>'; }
+// Bau-Leiste: eine Zeile je Schatten + Schildchen an den Partnern (nur bei Feldwechsel gerechnet)
+let gK = '', gV = null, ghostRows = [];
+function ghostCalc(g) { const k = g.t + '|' + g.x + ',' + g.y + '|' + ver(); if (k === gK) return gV; gK = k; const P = disp(), H = hofPlan(), at = { x: g.x, y: g.y }, mv = safe(() => SIM.movingB, null); let o = null;
+  const spFrei = () => (P.sp || []).some(x => x.used.size < x.n), gs = vonG(g.t);
+  if (gs.length) { const gg = gs[0], wait = [], hier = []; for (const [cid, r] of (P[gg] ? P[gg].res : [])) { const c = S().b.find(x => x.id === cid); if (!c || r.got) continue; if (md(at, c) <= NEAR || spFrei()) hier.push(c); else wait.push(c); }
+    hier.sort((a, c) => md(at, a) - md(at, c)); const n = Math.min(1, hier.length), all = hier.length + wait.length;
+    if (all && !n) o = { cls: 'warn', txt: L(all + ' warten, alle zu weit – Fuhrhof hilft', all + ' waiting, all too far – a haulier helps'), ps: [] }; else
+    o = { cls: all ? 'good' : '', txt: all ? L('Deckt ', 'Covers ') + n + L(' von ', ' of ') + all + (all > n ? L(' · ' + (all - n) + ' warten', ' · ' + (all - n) + ' waiting') + (all <= 4 ? L(' (ab Stufe ' + all + ' alle)', ' (level ' + all + ': all)') : '') : '') : L('Noch kein Abnehmer wartet', 'No customer waiting yet'),
+      ps: hier.slice(0, 4).map((c, i) => ({ b: c, tx: i < n ? L('beliefert', 'supplied') : L('wartet', 'waiting') })) }; }
+  else if (HS[g.t]) { const H2 = H[g.t], wait = H2 ? H2.farms.filter(f => !H2.m.get(f.id)) : []; wait.sort((a, c) => md(at, a) - md(at, c)); const n = Math.min(1, wait.length);
+    o = { cls: wait.length ? 'good' : '', txt: wait.length ? L('Deckt ', 'Covers ') + n + L(' von ', ' of ') + wait.length + L(' Höfen ', ' farms ') + pct(1 + HS[g.t].f) : L('Alle Höfe sind schon versorgt', 'All farms already covered'), ps: wait.slice(0, 4).map((c, i) => ({ b: c, tx: i < n ? pct(1 + HS[g.t].f) : L('wartet', 'waiting') })) }; }
+  else if (g.t === 'spedition') { const fern = []; for (const gg in K()) for (const [cid, r] of (P[gg] ? P[gg].res : [])) if (!r.got && r.fern && !fern.some(c => c.id === cid)) { const c = S().b.find(x => x.id === cid); if (c) fern.push(c); }
+    fern.sort((a, c) => md(at, a) - md(at, c)); o = { cls: fern.length ? 'good' : '', txt: fern.length ? L('Fuhrhof: fährt 1 von ' + fern.length + ' wartenden Betrieben', 'Haulier: serves 1 of ' + fern.length + ' waiting businesses') : L('Fuhrhof: gerade wartet niemand', 'Haulier: nobody is waiting'), ps: fern.slice(0, 4).map((c, i) => ({ b: c, tx: i < 1 ? L('beliefert', 'supplied') : L('wartet', 'waiting') })) }; }
+  else { const parts = [], ps = [];
+    for (const gg of braucht(g.t)) { const pl = P[gg]; let best = null, bd = 1e9; for (const x of (pl ? pl.prod : [])) { if (x.p === mv || x.used.length >= x.n) continue; const d = md(at, x.p); if ((d <= NEAR || spFrei()) && d < bd) { bd = d; best = x.p; } }
+      if (best) { const f = bd <= NEAR ? F_ORT : Math.max(F_MIN, +(F_ORT - 0.01 * Math.ceil((bd - NEAR) / 8)).toFixed(2)); parts.push(gut(gg) + ' \u2713 ' + pct(f)); ps.push({ b: best, tx: gut(gg) + ' ' + pct(f) }); }
+      else parts.push(gut(gg) + ' – ' + (NEU.has(gg + ':' + g.t) ? L('später', 'later') : L('auswärts ', 'outside ') + pct(F_AUS))); }
+    for (const k in HS) if (HS[k].an.includes(g.t)) { const x = H[k] && H[k].sup.find(q => q.used.length < q.n); parts.push(bName(k) + (x ? ' \u2713 ' + pct(1 + HS[k].f) : ' –')); if (x) ps.push({ b: x.b, tx: pct(1 + HS[k].f) }); }
+    if (parts.length) o = { cls: ps.length ? 'good' : 'warn', txt: parts.slice(0, 3).join(' · '), ps: ps.slice(0, 4) }; }
+  return (gV = o); }
+function lines(g, out) { ghostRows = []; if (!g) return; const o = ghostCalc(g); if (!o) return; ghostRows = o.ps || []; out.push([o.cls, kurz(o.txt)]); }
+function pos() {
+  let box = document.getElementById('kbverk'); if (!box) { box = document.createElement('div'); box.id = 'kbverk'; box.hidden = true; document.body.appendChild(box); css(); }
+  const g = G.ghost, pl = document.getElementById('place'), bad = !g || !pl || pl.hidden || (window.ui && ui.b2 && ui.b2.why) || !G.clientOf; if (bad || !ghostRows.length) { box.hidden = true; return; }
+  box.hidden = false; if (box.children.length !== ghostRows.length) box.innerHTML = ghostRows.map(() => '<i></i>').join('');
+  const top = Math.max(4, ...['top', 'khud', 'goal'].map(id => document.getElementById(id)).filter(n => n && !n.hidden).map(n => n.getBoundingClientRect().bottom + 4)), bot = pl.getBoundingClientRect().top - 4;
+  [...box.children].forEach((c, i) => { const r = ghostRows[i], e = DB(r.b), q = G.clientOf((r.b.x + e.w / 2) * 16, (r.b.y + e.h / 2) * 16, 18 + e.h * 8); if (c.textContent !== r.tx) c.textContent = r.tx; c.className = /warte|wait/.test(r.tx) ? 'w' : '';
+    const w = c.offsetWidth, h = c.offsetHeight, X = Math.max(4, Math.min(innerWidth - w - 4, q[0] - w / 2)), Y = Math.max(top, Math.min(bot - h, q[1] - h - 34));
+    c.style.left = Math.round(X) + 'px'; c.style.top = Math.round(Y) + 'px'; c.style.visibility = q[1] < top - 40 || q[1] > bot + 40 || q[0] < -20 || q[0] > innerWidth + 20 ? 'hidden' : ''; }); }
+
+// ---------- Alte Spielstände: Brief + Ausgleichs-Kiste ----------
+function verlust() { const s = S(), P = {}; for (const g in K()) planG(g, P, false); let tag = 0, base = 0; const teile = [];
+  for (const b of s.b) { const d = DB(b); if (!act(b) || !d.gewinn) continue; base += d.gewinn / 30;
+    const gs = braucht(b.t); if (gs.length && b.ketteF) { let nf = 1; for (const g of gs) { const r = P[g] && P[g].res.get(b.id); if (r) nf *= r.got ? r.f : r.fm; } nf = Math.max(DMIN, Math.min(DMAX, nf)); const dv = b.ketteF - nf; if (dv > 0.001) { tag += dv * d.gewinn / 30 * 0.6; teile.push(b); } }
+    if (HS.landmaschinen.an.includes(b.t) && s.b.some(x => x.t === 'landmaschinen' && act(x)) && !hofCov(b, 'landmaschinen')) { tag += d.gewinn / 30 * 0.2; teile.push(b); } }
+  return { tag, base, teile }; }
+function tagLauf() { const s = S(); if (!s) return; const v = V(); if (!v.schutz) return;
+  if (!v.brief && s.day >= v.schutz - 5) { v.brief = 1; const x = verlust(); if (x.teile.length && G.post && G.post.add) G.post.add({ kind: 'info', who: 'Rosie Crane', key: 'rosi', title: L('Neue Lieferverträge', 'New supply contracts'), lines: [
+    L('Ab Tag ' + v.schutz + ' beliefert jeder Betrieb nur noch so viele Kunden, wie er Stufen hat (1 bis 4).', 'From day ' + v.schutz + ' each supplier serves only as many customers as it has levels (1 to 4).'),
+    L('Diese Betriebe brauchen dann einen Lieferanten: ', 'These businesses will need a supplier then: ') + [...new Set(x.teile.map(b => bName(b.t)))].slice(0, 4).join(', ') + '.',
+    L('Ausbauen oder einen zweiten Lieferanten bauen – unter „Womit verbunden?“ steht, wer wartet.', 'Upgrade or build a second supplier – “Connected to?” shows who is waiting.')] }); }
+  if (s.day >= v.schutz) { const x = verlust(); v.schutz = 0; dK = ''; hK = '';
+    if (x.base > 0 && x.tag > 0.02 * x.base) { const g = Math.round(20 * x.tag); s.gold += g; if (G.post && G.post.add) G.post.add({ kind: 'info', who: 'Rosie Crane', key: 'rosi', title: L('Ausgleich für die Lieferverträge', 'Compensation for supply contracts'), lines: [L('Weil einige Betriebe jetzt weniger beliefert werden, legt der Kreis einmalig ' + fmt(g) + '\u00a0G in die Stadtkasse.', 'Because some businesses now get fewer deliveries, the county pays ' + fmt(g) + '\u00a0G into the town fund once.')] }); } } }
+
+function css() { if (document.getElementById('vk-css')) return; const st = document.createElement('style'); st.id = 'vk-css';
+  st.textContent = '#sheet .vk-z .vk-ic{flex:none;image-rendering:pixelated}#sheet .vk-z.vk-gold{border-color:#c89a2a;background:rgba(255,236,170,.8)}#sheet .vk-z.vk-gruen{border-color:#5aa64a}#sheet .vk-z.vk-gelb{border-color:#d8a83a;background:rgba(255,246,214,.85)}#sheet .vk-z.vk-grau{border-style:dashed}'
+    + '.bm-det .vk-mag{color:#5a4a1a}'
+    + '#kbverk{position:fixed;left:0;top:0;width:0;height:0;z-index:30;pointer-events:none}#kbverk[hidden]{display:none!important}#kbverk i{position:fixed;font-style:normal;font-size:12px;line-height:1.1;padding:2px 6px;border-radius:7px;border:2px solid #b8862a;background:#fff1c8;color:#5a3a10;white-space:nowrap;box-shadow:0 1px 0 rgba(0,0,0,.25)}#kbverk i.w{border-style:dashed;background:#f4ecda;color:#6a5a4a}';
+  document.head.appendChild(st); }
+const boot = () => { if (!window.ui || !G.on || !S()) return setTimeout(boot, 150); css(); safe(V); document.addEventListener('click', click, true);
+  G.on('event', e => { if (e && e.type === 'day') safe(tagLauf); }); };
+window.VERK = { start, pick, deckel, verlust, tagLauf, hofF, flF, plaetze, info, partner, cardHtml, magHtml, lines, pos, disp, hofPlan, schutz, get st() { return V(); }, NEAR, F_ORT, F_AUS, HS };
+boot();
+})();

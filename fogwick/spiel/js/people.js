@@ -396,6 +396,7 @@ function choose(p) {
   if (p.verletzt > 0) return go(p, home, { type: 'zuhause', sub: 'krank', dur: 12 });
   if (p.age < 6 && !p.main && !p.key) return go(p, home, { type: 'zuhause', dur: 16 });   // FAM: Kleinkinder bleiben zu Hause bei der Familie (keine Schule, kein Stadtbummel)
   if (shouldWork(p)) return p.role === 'schueler' ? (sc => sc ? go(p, sc, { type: 'schule', until: 1e9 }) : go(p, SIM.busStop(), { type: 'schule', until: 1e9, aussen: 1 }))(SIM.schoolFor(p)) : go(p, SIM.bOf(p.job), { type: 'arbeit', until: 1e9 });
+  if (window.GESCH && !inWin(h, p.bed, p.wake) && !p.feier) { const gt = GESCH.termin(p, h); if (gt) return go(p, gt.ziel, gt.act); }   // GESCH: Versteckte Geschichte = fester Termin (Ort + Uhrzeit), Arbeit und Schlaf gehen vor
   const inSleep = inWin(h, p.bed, p.wake), opt = [];
   opt.push(['schlaf', inSleep ? n.schlaf * 1.6 + 25 : n.schlaf > 85 ? n.schlaf : 0]);
   opt.push(['essen', n.hunger < 45 ? 0 : n.hunger * 1.1 + (n.hunger > 70 ? 20 : 0)]);
@@ -582,6 +583,7 @@ function tick() {
     const b = a.bid ? SIM.bOf(a.bid) : null;
     if (t >= a.until || (a.bid && !b) || (ty === 'freizeit' && b && !def(b).outdoor && !def(b).home && !open(b) && a.sub !== 'helfen')) chooseQ(p);
   }
+  if (window.GESCH) try { GESCH.puls(); } catch (e) { /* egal */ }   // GESCH: höchstens 3 Personen, nur zu Beginn ihres Fensters
   if (SIM.inFrame) encP = true; else encounters();   // 27B-LEISTUNG: Begegnungen im nächsten Häppchen (drainQ)
 }
 // ---------- Stimmung mit Grund (für die Akte): statt „ganz okay“ etwas Konkretes, Persönliches ----------
@@ -591,12 +593,12 @@ const MOODR = {
   de: { talkGood: 'hat nett mit {n} geplaudert', talkBad: 'hat sich mit {n} gestritten', hilfe: '{n} hat geholfen', geholfen: 'hat {n} geholfen', garten: 'freut sich über den neuen Garten', auto: 'freut sich über das neue Auto',
     goennen: 'hat sich etwas gegönnt', fest: 'denkt noch ans Fest', einzug: 'hat ein neues Zuhause', umzug: 'ist gerade umgezogen', job: 'hat Arbeit gefunden', pacht: 'führt jetzt einen eigenen Laden', ziel: 'hat ein Lebensziel erreicht',
     einladung: 'wurde eingeladen', trost: 'hat sich Trost gesucht', ausverkauft: 'stand vor leeren Regalen', krank: 'war krank', jobweg: 'hat die Arbeit verloren', unfall: 'hatte einen Unfall', geruecht: 'hat Klatsch gehört von {n}',
-    w_unfall: 'hatte einen Unfall', w_streit: 'hatte Streit', w_geldnot: 'hat Geldsorgen', w_arbeitslos: 'sucht Arbeit', w_jobweg: 'hat die Arbeit verloren', w_hunger: 'findet nichts zu essen', w_keinladen: 'vermisst einen Laden im Ort', w_spuk: 'hatte nachts einen Schreck',
+    w_unfall: 'hatte einen Unfall', w_streit: 'hatte Streit', w_geldnot: 'hat Geldsorgen', w_arbeitslos: 'sucht Arbeit', w_jobweg: 'hat die Arbeit verloren', w_hunger: 'findet nichts zu essen', w_keinladen: 'vermisst einen Laden im Ort', w_spuk: 'hatte nachts einen Schreck', w_pass: 'musste zum Tanken über den Pass – wünscht sich eine Tankstelle' /* 29-TANK */,
     n_hunger: 'hat Hunger', n_schlaf: 'ist müde', n_kontakt: 'fühlt sich etwas einsam', n_spass: 'langweilt sich', n_ruhe: 'braucht Ruhe', calm: 'ein ruhiger Tag ohne Sorgen' },
   en: { talkGood: 'had a nice chat with {n}', talkBad: 'quarrelled with {n}', hilfe: '{n} helped out', geholfen: 'helped {n}', garten: 'loves the new garden', auto: 'loves the new car',
     goennen: 'treated themselves', fest: 'still thinks of the festival', einzug: 'has a new home', umzug: 'just moved', job: 'found work', pacht: 'now runs their own shop', ziel: 'reached a life goal',
     einladung: 'got invited', trost: 'looked for comfort', ausverkauft: 'found empty shelves', krank: 'was ill', jobweg: 'lost their job', unfall: 'had an accident', geruecht: 'heard gossip from {n}',
-    w_unfall: 'had an accident', w_streit: 'had a quarrel', w_geldnot: 'is short of money', w_arbeitslos: 'is looking for work', w_jobweg: 'lost their job', w_hunger: 'can’t find food', w_keinladen: 'misses a shop in town', w_spuk: 'had a fright at night',
+    w_unfall: 'had an accident', w_streit: 'had a quarrel', w_geldnot: 'is short of money', w_arbeitslos: 'is looking for work', w_jobweg: 'lost their job', w_hunger: 'can’t find food', w_keinladen: 'misses a shop in town', w_spuk: 'had a fright at night', w_pass: 'had to drive over the pass for gas – wants a gas station' /* 29-TANK */,
     n_hunger: 'is hungry', n_schlaf: 'is tired', n_kontakt: 'feels a bit lonely', n_spass: 'is bored', n_ruhe: 'needs some quiet', calm: 'a calm day without worries' },
 };
 const GOODM = ['hilfe', 'geholfen', 'garten', 'auto', 'goennen', 'fest', 'einzug', 'job', 'pacht', 'ziel', 'einladung'], BADM = ['ausverkauft', 'krank', 'jobweg', 'unfall'];

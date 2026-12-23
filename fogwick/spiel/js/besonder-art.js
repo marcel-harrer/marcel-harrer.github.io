@@ -119,10 +119,9 @@ function harbor(m, lv) {
   const y0 = lv >= 2 ? 3 : 12, z = 3.2;
   deck(19, y0, 27, 38, z); for (let y = y0 + 1; y < 34; y += 6) { post(19.3, y, z + 1.6); post(26.7, y, z + 1.6); }
   if (lv >= 2) { deck(9, 3, 39, 9, z); for (const x of [10, 16, 32, 38]) { post(x, 3.4, z + 1.6); post(x, 8.6, z + 1.6); } }
-  boat(m, 7, 19, 10, P.blau);
-  if (lv >= 2) { boat(m, 29, 15, 11, P.rot, lv >= 3); m.cyl(28, 11, 0.7, z, z + 1.8, mFlat(IRON)); m.tube([28, 11, z + 1.4], [31, 14, 3.2], 0.12, o => { o.c = C.rope; }); }
-  m.cyl(18.4, 20, 0.7, z, z + 1.8, mFlat(IRON)); m.tube([18.4, 20, z + 1.4], [15, 19.5, 3.2], 0.12, o => { o.c = C.rope; });
-  if (lv >= 3) boat(m, 2, 9, 8, P.gelb);
+  // 29-BOOTE: Boote liegen nicht mehr fest im Bild – js/boote.js zeichnet sie (vertäut, fahren los und kommen zurück); Poller bleiben
+  if (lv >= 2) m.cyl(28, 11, 0.7, z, z + 1.8, mFlat(IRON));
+  m.cyl(19.9, 13.5, 0.6, z, z + 1.6, mFlat(IRON)); m.cyl(26.1, 13.5, 0.6, z, z + 1.6, mFlat(IRON));
   // Rettungsring
   if (lv >= 2) { m.box(26.4, 30, z, 27, 30.6, z + 7, mFlat(C.woodD)); disc(m, 'x', 27.2, 30.3, z + 5, 1.8, (o, d, an) => { if (d < 1) { o.skip = true; return; } o.c = (Math.floor((an + 3.2) / 0.785) % 2) ? P.rot : P.weiss; }); }
   // Laterne am Steganfang

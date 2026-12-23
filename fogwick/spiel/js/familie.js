@@ -292,7 +292,7 @@
     // Auszug erwachsener Kinder
     if (p.age >= CFG.moveOut[0] && withParents(p) && R() < (p.age >= CFG.moveOut[1] ? 0.75 : p.age >= 23 ? 0.45 : 0.25)) { if (moveOut(p) === 2) return; }
     // Alt und allein → zu den Kindern
-    if (p.age >= 78 && !live(f.pa) && hhOf(p).length === 1 && R() < 0.4) toChildren(p);
+    if (p.age >= 78 && !live(f.pa) && hhOf(p).length === 1 && R() < (window.BILDUNG ? BILDUNG.altGate() : 0.4)) toChildren(p);   // 29-EDU: Lage des Seniorenheims = Faktor
     tendFriends(p);
   }
 

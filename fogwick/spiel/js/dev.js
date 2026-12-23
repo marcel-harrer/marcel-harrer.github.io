@@ -32,7 +32,7 @@
       pop: '+{n} Zuzügler', city: 'Großstadt erzeugen', cityWarn: 'Erzeugt eine große Teststadt (×1 ≈ 160 Gebäude / 300 Einwohner) in einem eigenen Test-Spielstand. Dein normaler Spielstand wird nicht überschrieben (Sicherung: fogwick_v1_backup).',
       cityAsk: 'Wirklich? Tippe nochmal zum Bestätigen.', restore: 'Normalen Spielstand wiederherstellen', testNow: 'Gerade läuft der TEST-Spielstand.',
       sp10: 'Tempo 10×', sp30: 'Tempo 30×', sp1: 'Tempo 1×', night: 'Nächste Nacht', morning: 'Nächster Morgen', month: 'Nächster Monat',
-      skip1: 'Kapitel 1 überspringen', skip3: 'Kapitel 3 starten', k3next: 'Kapitel 3: Aufgabe erfüllen', t_skip3: 'Kapitel 3, Aufgabe {n}', t_k3no: 'Kapitel 3 läuft nicht',   /* K3-P1 */ wilma: 'Wilma erscheinen lassen', fund: 'Zufälliges Fundstück',
+      skip1: 'Kapitel 1 überspringen', skip3: 'Kapitel 3 starten', k3next: 'Kapitel 3: Aufgabe erfüllen', t_skip3: 'Kapitel 3, Aufgabe {n}', t_k3no: 'Kapitel 3 läuft nicht', /* 29-DEVENDE */ skipAll: 'Story komplett überspringen → Endlos-Modus', skipAllAsk: 'Wirklich? Unumkehrbar für diesen Spielstand – nochmal tippen', t_skipAll: 'Story übersprungen – Endlos-Modus läuft', t_skipAllDone: 'Die Story ist schon fertig – Endlos-Modus läuft',   /* K3-P1 */ wilma: 'Wilma erscheinen lassen', fund: 'Zufälliges Fundstück',
       fps: 'FPS-Zähler', on: 'an', offW: 'aus', gfx: 'Grafik erzwingen', auto: 'Auto', low: 'Niedrig', mid: 'Mittel', high: 'Hoch', ultra: 'Ultra',
       devOff: 'Entwickler aus (sperren)',
       t_gold: '+{n} G gutgeschrieben', t_fame: 'Ansehen +50', t_herz: 'Herz des Tals: 100 %', t_areas: '{n} Gebiete freigeschaltet', t_areasNone: 'Alles schon offen', t_hill: 'Die Sternwarte öffnet sich erst in Kapitel 2 – bleibt zu.',
@@ -53,7 +53,7 @@
       pop: '+{n} newcomers', city: 'Generate big city', cityWarn: 'Builds a large test town (×1 ≈ 160 buildings / 300 residents) in a separate test save. Your normal save is not overwritten (backup: fogwick_v1_backup).',
       cityAsk: 'Sure? Tap again to confirm.', restore: 'Restore normal save', testNow: 'The TEST save is running right now.',
       sp10: 'Speed 10×', sp30: 'Speed 30×', sp1: 'Speed 1×', night: 'Next night', morning: 'Next morning', month: 'Next month',
-      skip1: 'Skip chapter 1', skip3: 'Start chapter 3', k3next: 'Chapter 3: complete task', t_skip3: 'Chapter 3, task {n}', t_k3no: 'Chapter 3 is not running',   /* K3-P1 */ wilma: 'Make Wilma appear', fund: 'Random find',
+      skip1: 'Skip chapter 1', skip3: 'Start chapter 3', k3next: 'Chapter 3: complete task', t_skip3: 'Chapter 3, task {n}', t_k3no: 'Chapter 3 is not running', /* 29-DEVENDE */ skipAll: 'Skip whole story → Endless', skipAllAsk: 'Sure? Cannot be undone for this save – tap again', t_skipAll: 'Story skipped – endless mode is on', t_skipAllDone: 'The story is already finished – endless mode is on',   /* K3-P1 */ wilma: 'Make Wilma appear', fund: 'Random find',
       fps: 'FPS counter', on: 'on', offW: 'off', gfx: 'Force graphics', auto: 'Auto', low: 'Low', mid: 'Medium', high: 'High', ultra: 'Ultra',
       devOff: 'Developer off (lock)',
       t_gold: '+{n} G added', t_fame: 'Renown +50', t_herz: 'Heart of the Valley: 100 %', t_areas: '{n} areas unlocked', t_areasNone: 'Everything is open already', t_hill: 'The observatory only opens in chapter 2 – stays closed.',
@@ -191,6 +191,48 @@
   // K3-P1: Sprung „Kapitel 3“ (Kapitel 1 und 2 gelten als fertig) und „laufende Aufgabe erfüllen“ (js/story-k3.js)
   function skipCh3(n) { const s = S(); if (!s || !window.K3) return toast(tx('t_k3no')); if (!s.flags.kapEnd && !s.flags.free) skipCh1(); K3.dev(n || 1); close(); upd(); toast(tx('t_skip3', { n: K3.state.i + 1 })); }
   function k3Next() { if (!window.K3 || !K3.on) return toast(tx('t_k3no')); K3.devNext(); upd(); toast(tx('t_skip3', { n: K3.state.i + 1 })); }
+  // 29-DEVENDE: ganze Geschichte still überspringen (Kapitel 1–3 fertig, wie nach echtem Durchspielen) → Endlos-Modus. Keine Dialoge/Filme, nur ein Toast.
+  function skipAll() {
+    const s = S(); if (!s || !window.K3 || !K3.dev) return toast(tx('t_k3no'));
+    if (G.dialogOpen) {   // offenes Story-Fenster: nichts mehr nachschieben, Sprung startet von selbst, sobald es zu ist
+      try { const I = window.STORY_IN; if (I && I.queue) I.queue.length = 0; } catch (e) { /* egal */ }
+      close(); toast(tx('t_dlg')); if (!skipAll.w) { skipAll.w = 1; let n = 0; const warte = () => { if (G.dialogOpen && n++ < 600) return void setTimeout(warte, 300); skipAll.w = 0; if (!G.dialogOpen) skipAll(); }; setTimeout(warte, 300); } return;
+    }
+    const F = s.flags, fertig = () => !!(F.k3end && K3.state && K3.state.i >= K3.Q3.length);
+    if (fertig()) { close(); return toast(tx('t_skipAllDone')); }
+    quietly(() => {
+      // Kapitel 1 (wie skipCh1 + chapterEnd, aber ohne Karte und ohne Rosie-Dialoge)
+      if (!F.free && !F.kapEnd && window.STORY) {
+        const st = s.story || (s.story = { i: 0, done: {}, intro: {} });
+        for (const q of STORY.quests) { st.done[q.id] = 1; st.intro[q.id] = 1; s.goals[q.id] = 1; } st.i = STORY.quests.length; st.base = 0; st.done.platz = 1; s.goals.platz = 1; st.v = 2;
+        if (s.stage < 1) { s.stage = 1; s.rights = (s.rights || 0) + 1; }
+        Object.assign(F, { reno_rathaus: 1, mieteOk: 1, rosiWait: 0, kapEnd: 1, kapEndDay: s.day, mtDone: 1 }); s.festN = Math.max(1, s.festN || 0);
+        for (const b of s.b) if ((b.t === 'rathaus' || b.t === 'baeckerei') && b.closed) { b.closed = 0; try { window.VIEW && VIEW.changed('b', b); } catch (e) { /* egal */ } }
+        try { G.releaseRosie(); } catch (e) { /* egal */ }
+      }
+      if (!F.free && !(F.wm >= 4)) F.wm = 4;   // Wilma-Mission aus Kapitel 1 abgeschlossen
+      F.legende = 1;   // Rosies Legende (Herz steigt) gehört zum Kapitel-1-Durchlauf
+      // Kapitel 2 + 3: der Dev-Weg aus story-k3.js (setzt Flags, Fälle, Zähler) bis zur letzten Aufgabe, dann den Epilog wie echt abschließen
+      K3.dev(K3.Q3.length); K3.devNext();
+      const K = K3.state, last = K3.Q3[K3.Q3.length - 1];
+      K.done[last.id] = 1; K.intro[last.id] = 1; s.goals['k3_' + last.id] = 1; K.i = K3.Q3.length; K.vorab = null; K.introSpaeter = null; K.nacht = [];
+      F.k3end = 1; F.k3_finale = 1; F.regie_wilma = 1; K.finTag = K.finTag == null ? s.day : K.finTag; K.zugTag = s.day; K.festGes = s.stat.stadtfest || 0; K.verpasst = 0; K.rosieBrief = 1;
+      // Land: alles kaufen, was Kapitel 3 freigibt (gratis, ohne Kauf-Ereignis → keine Kamerafahrten)
+      if (window.GEBIET) {
+        while (s.ring < 2 && G.RING_COST) { const c = G.RING_COST[s.ring], r0 = s.ring; s.gold += c; G.expand(); if (s.ring === r0) { s.gold -= c; break; } }
+        for (let pass = 0; pass < 6; pass++) { let n = 0; for (const a of GEBIET.list()) { if (a.ring || a.owned || a.locked || GEBIET.has(a.id)) continue; s.gold += a.cost; if (GEBIET.buy(a.id, true, true)) n++; else s.gold -= a.cost; } if (!n) break; }
+      }
+      // Bauten wie nach dem echten Abschluss: Orte, Grand Hotel, Werk (Wahl aus dem Dev-Weg), Sternwarte offen, Haltepunkt
+      try { window.K3WELT && K3WELT.start && K3WELT.start(); } catch (e) { /* egal */ }
+      const g0 = s.gold; try { window.K3BAU && K3BAU.sichern(); } catch (e) { console.warn('skipAll bau', e); } if (s.gold < g0) s.gold = g0;
+      const lvMin = (t, n) => { for (const b of s.b) if (b.t === t && (b.lv || 1) < n) { b.lv = n; b.closed = 0; try { window.VIEW && VIEW.changed('b', b); } catch (e) { /* egal */ } } };
+      lvMin('hotel', 2); lvMin('bushalt', 2); lvMin('motel', 2);
+      for (const b of s.b) if (b.t === 'sternwarte' && b.closed) { b.closed = 0; b.v = 1; try { window.VIEW && VIEW.changed('b', b); } catch (e) { /* egal */ } }
+      if (window.BRETT && !BRETT.on) try { BRETT.start(['pop', 'laeden', 'wunsch']); } catch (e) { /* egal */ }
+      try { SIM.k3Neu && SIM.k3Neu(); G.debug.hire && G.debug.hire(); } catch (e) { /* egal */ }
+    });
+    close(); upd(); toast(tx('t_skipAll'));
+  }
   function wilmaNow() { try { const c = G.cine.get(); G.wilmaAt(c.x, c.y - 6, 90); close(); toast(tx('t_wilma')); } catch (e) { /* egal */ } }
   function fundNow() {
     if (!window.FUND) return; const open = FUND.LIST.filter(f => !FUND.has(f.id)); if (!open.length) return toast(tx('t_fundNone'));
@@ -321,6 +363,7 @@
 
   // ---------- Entwickler-Menü ----------
   let cityAsk = 0;
+  let endAsk = 0;   // 29-DEVENDE: Sicherheitsabfrage (zweimal tippen)
   function open() {
     const fpsOn = rGet(K_FPS) === '1', gq = window.GRAFIK ? GRAFIK.choice : 'auto', test = testOn();
     const B = (id, label, cls) => '<button class="' + (cls || 'ghost') + '" data-a="' + id + '">' + esc(label) + '</button>';
@@ -331,7 +374,7 @@
       + H('s_land') + '<div class="dv-g">' + B('areas', tx('areas')) + (saved ? B('allOff', tx('allBOff'), 'ghost on') : B('all', tx('allB'))) + '</div>'
       + H('s_people') + '<div class="dv-g">' + B('p10', tx('pop', { n: 10 })) + B('p50', tx('pop', { n: 50 })) + '</div>'
       + H('s_time') + '<div class="dv-g">' + B('sp1', tx('sp1')) + B('sp10', tx('sp10')) + B('sp30', tx('sp30')) + B('night', tx('night')) + B('morning', tx('morning')) + B('month', tx('month')) + '</div>'
-      + H('s_story') + '<div class="dv-g">' + B('skip1', tx('skip1')) + (window.K3 ? B('skip3', tx('skip3')) + B('k3next', tx('k3next')) : '') /* K3-P1 */ + B('wilma', tx('wilma')) + B('fund', tx('fund')) + '</div>'
+      + H('s_story') + '<div class="dv-g">' + B('skip1', tx('skip1')) + (window.K3 ? B('skip3', tx('skip3')) + B('k3next', tx('k3next')) + B('skipAll', endAsk ? tx('skipAllAsk') : tx('skipAll'), endAsk ? 'pri' : 'ghost') : '') /* K3-P1 */ /* 29-DEVENDE */ + B('wilma', tx('wilma')) + B('fund', tx('fund')) + '</div>'
       + H('s_view') + '<div class="dv-g">' + B('fps', tx('fps') + ': ' + tx(fpsOn ? 'on' : 'offW'), fpsOn ? 'ghost on' : 'ghost') + ['auto', 'low', 'mid', 'high', 'ultra'].map(k => B('q_' + k, tx('gfx') + ': ' + tx(k), gq === k ? 'ghost on' : 'ghost')).join('') + (window.AUFNAHME ? B('video', window.LANG === 'en' ? 'Video recording' : 'Video-Aufnahme') : '') + '</div>'   // AUFNAHME
       + H('s_city') + '<div class="dv-w">' + esc(tx('cityWarn')) + '</div><div class="dv-g">' + [1, 2, 3, 5, 10].map(k => B('c' + k, cityAsk === k ? tx('cityAsk') : tx('fac', { n: k }), cityAsk === k ? 'pri' : 'ghost')).join('') + (test || rGet(BACKUP) && test ? B('restore', tx('restore'), 'pri') : '') + '</div>'
       + (window.BENCH ? H('s_bench') + '<div class="dv-w">' + esc(tx('benchW')) + '</div><div class="dv-g">' + B('bench', tx('bench'), 'pri') + B('benchCmp', tx('benchCmp')) + '</div>' : '')   // BENCH
@@ -356,6 +399,7 @@
       const a = el.dataset.a; el.onclick = () => {
         if (a.startsWith('q_')) return gfx(a.slice(2));
         if (/^c\d+$/.test(a)) { const k = +a.slice(1); if (cityAsk !== k) { cityAsk = k; setTimeout(() => { if (cityAsk === k) { cityAsk = 0; if (document.getElementById('dv-card')) open(); } }, 6000); return open(); } cityAsk = 0; return bigCity(k); }
+        if (a === 'skipAll') { if (!endAsk) { endAsk = 1; setTimeout(() => { if (endAsk) { endAsk = 0; if (document.getElementById('dv-card')) open(); } }, 6000); return open(); } endAsk = 0; try { skipAll(); } catch (e) { console.error(e); } return; }   // 29-DEVENDE
         const f = act[a]; if (!f) return; try { f(); } catch (e) { console.error(e); }
         if (document.getElementById('dv-card') && ['skip1', 'skip3', 'wilma', 'fund', 'restore', 'off', 'video', 'bench', 'benchCmp'].indexOf(a) < 0) open();
       };
@@ -389,5 +433,5 @@
     }
   }
   init();
-  window.DEV = { open, codeDlg, close, menuHook, get on() { return isOn(); }, get test() { return testOn(); }, restoreNormal, addGold, addPeople, allAreas, unlockAll, bigCity, get busy() { return cityBusy; }, putB, findSpot, quietly, nextNight, nextMorning, nextMonth, skipCh1, skipCh3, k3Next, wilmaNow, fundNow, fpsShow, speed };
+  window.DEV = { open, codeDlg, close, menuHook, get on() { return isOn(); }, get test() { return testOn(); }, restoreNormal, addGold, addPeople, allAreas, unlockAll, bigCity, get busy() { return cityBusy; }, putB, findSpot, quietly, nextNight, nextMorning, nextMonth, skipCh1, skipCh3, k3Next, skipAll /* 29-DEVENDE */, wilmaNow, fundNow, fpsShow, speed };
 })();
