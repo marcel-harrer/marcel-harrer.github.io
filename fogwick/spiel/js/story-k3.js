@@ -79,9 +79,11 @@ const FEST = ['werktor', 'stempeluhr', 'kreuzung'];
 const WID = { stempeluhr: 'pfoertner' };   // Name des Ortes in k3-welt.js
 function ort(id) {
   const W = window.K3WELT;
-  if (FEST.includes(id)) { try { if (!W || !W.spurPos || (W.sichtbar && !W.sichtbar(WID[id] || id))) return null; return W.spurPos(id) || null; } catch (e) { return null; } }   // erst, wenn der Ort mit Bild auf der Karte steht
+  if (FEST.includes(id)) { try { if (!W || !W.spurPos) return null; if (W.sichtbar && !W.sichtbar(WID[id] || id)) { if (id === 'kreuzung' && W.feld && !W.feld('kreuzung') && (+F_().kapitel || 1) >= 3) return W.spurPos(id) || null; return null; } return W.spurPos(id) || null; } catch (e) { return null; } }   // HOTFIX-FALL5: Altstadt ganz verbaut (kein Feld für den Wegweiser) → Lupe an der Kreuzung trotzdem   // erst, wenn der Ort mit Bild auf der Karte steht
   const b = bOfT(id === 'post' ? 'postoffice' : id); if (b) return bCenter(b);
-  try { return (W && W.spurPos && W.spurPos(id)) || null; } catch (e) { return null; }
+  let p = null; try { p = (W && W.spurPos && W.spurPos(id)) || null; } catch (e) { p = null; }
+  if (!p && (id === 'motel' || id === 'hotel')) { const e = bOfT('hotel') || bOfT('bushalt') || bOfT('rathaus'); if (e) { const c = bCenter(e); p = [c[0] + 14, c[1] + 6]; } }   // HOTFIX-FALL5: Motel abgerissen/übersprungen → Spur „Zimmer 4“ trotzdem erreichbar (Grand, sonst Bushalt/Rathaus), sonst hängt Fall 5 bei 2/3
+  return p;
 }
 const kennt = id => !!ort(id);
 const areaDa = id => !!(window.GEBIET && GEBIET.AREAS && GEBIET.AREAS.some(a => a.id === id));
@@ -117,7 +119,7 @@ function k3wo(q) {
     const see = areaDa('see') && !GEBIET.has('see'); return see && H.hotelSee ? x('hotelSee') : x('hotel'); }
   if (id === 'nell') return stufeOk(5) ? x('nell') : x('wachsen');
   if (id === 'stadtbus') return NEED.halte(3)[0] >= 3 ? x('wachsen') : x('stadtbus');
-  if (id === 'mittelstadt') return x('wachsen');
+  if (id === 'mittelstadt') { if (!bOfT('hotel') && H.hotelPlatz && window.K3BAU && K3BAU.sternOffen && K3BAU.sternOffen()) return x('hotelPlatz'); return x('wachsen'); }   // HOTFIX-FALL5: Grand fehlt (abgerissen) → Hinweis auf Rosies Bau-Stern
   if (id === 'schluessel') return [['key_rosie', 'keyR'], ['key_victor', 'keyV'], ['key_alma', 'keyA']].map(([f, k]) => (F[f] ? '✓ ' : '○ ') + x(k)).join(' · ');
   if (id === 'abendzug') return !festOffen() /* K3-P7 */ ? x('festNacht') : x('fest');
   return x(id);
@@ -328,6 +330,7 @@ function goList(q) {
   if (id === 'motel') bau('motel'); if (id === 'versammlung' && !platzDa()) bau('square'); if (id === 'stadtbus') bau('stadtbus');
   if (id === 'nell' || id === 'mittelstadt' || id === 'stadtbus') o.push({ label: tx(H2.wohnen), run: () => { ui.close(); setTimeout(() => ui.build && ui.build('living'), 40); } });
   if (id === 'abendzug' && festOffen() /* K3-P7 */) o.push({ label: tx(H2.festP), run: () => X.festSheet() });
+  if ((id === 'mittelstadt' || id === 'fall6') && !bOfT('hotel') && window.K3BAU && K3BAU.sternOffen && K3BAU.sternOffen() && T3.hotelUI && T3.hotelUI.setzen) o.push({ label: tx(T3.hotelUI.setzen), run: () => K3BAU.platzWaehlen() });   // HOTFIX-FALL5
   return o;
 }
 // ---------- Fundstücke Runde 2: 12 Stücke in eigenen Ketten (alte Ketten bleiben abgeschlossen) ----------

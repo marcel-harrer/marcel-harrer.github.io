@@ -128,7 +128,7 @@ function werkSetzen(wahl) {   // Gebäude zur Wahl hinstellen oder umstellen (ko
   const tp = TYP[wahl]; if (!tp || !bildDa(tp)) return null; let b = werkB();
   if (b) { if (b.t !== tp) { try { window.VIEW && VIEW.changed('b', b); } catch (e) { /* egal */ } b.t = tp; b.betrieb = 'stadt'; b.v = 0; b.earned = 0; b.stock = DB(b).ware ? DB(b).exp : 0; delete b.firma; delete b.kette; delete b.absatz; personalKuerzen(b); try { neuOcc(); window.VIEW && VIEW.changed('b', b); window.WEG && WEG.rebuild(); } catch (e) { /* egal */ } } return b; }
   const W = window.K3WELT, p = W && W.feld('werk'); if (!p || p.vor) return null;
-  const pl = W.gib('werk'); b = setze(tp, pl.x, pl.y); if (!b) { console.warn('k3 werk: kein Platz'); return null; }
+  const pl = W.gib('werk'); b = setze(tp, pl.x, pl.y); if (!b) { if (!werkSetzen.w) { werkSetzen.w = 1; console.warn('k3 werk: kein Platz', window.GEBIET && !GEBIET.has('werk') ? '(Gebiet werk nicht gekauft)' : ''); } return null; }   // HOTFIX-FALL5: nur einmal melden; sichern() versucht es jeden Tag neu (z. B. nach dem Gebietskauf)
   b.v = 0; b.betrieb = 'stadt'; return b;
 }
 // Preis eines Wechsels: > 0 kostet, < 0 bringt Geld (Thorne zahlt später nur noch die Hälfte)
@@ -182,7 +182,7 @@ function takt() {   // einmal je Spieltag (K3GAST.tag)
 function sichern() {
   if (!k3ab()) return; const f = F();
   if (f.k3_werk && TYP[f.k3_werk]) { const b = werkB(); if (!b || b.t !== TYP[f.k3_werk]) nachWahl(f.k3_werk, sw().tag == null); }
-  if (f.reno_hotel && !hotelB() && bildDa('hotel')) { const W = window.K3WELT, p = W && W.feld('hotel'); if (p && !p.vor) { const pl = W.gib('hotel'), b = setze('hotel', pl.x, pl.y); if (b) hotelV(b); } else if (!f.k3_hotelStern) sternBrief(); }   // Dev-Sprung / fremder Stand: Flag ohne Haus
+  if (f.reno_hotel && !hotelB() && bildDa('hotel')) { const W = window.K3WELT, p = W && W.feld('hotel'); let hb = null; if (p && !p.vor) { const pl = W.gib('hotel'); hb = setze('hotel', pl.x, pl.y); if (hb) hotelV(hb); } if (!hb) { if (!f.k3_hotelStern) sternBrief(); else if (f.k3_hotelStern !== 1) { f.k3_hotelStern = 1; menue(); } } }   // HOTFIX-FALL5: Grand abgerissen/Platz verbaut → Bau-Stern wieder offen (sonst hängen Fall 6 und Mittelstadt)   // Dev-Sprung / fremder Stand: Flag ohne Haus
   if (sternNoetig()) sternBrief();
   if (hotelB() && !f.reno_hotel) f.reno_hotel = 1;   // HOTFIX-HOTEL: Grand steht schon, Flag fehlt → Aufgabe nicht hängen lassen
   menue();
