@@ -79,7 +79,7 @@ const FEST = ['werktor', 'stempeluhr', 'kreuzung'];
 const WID = { stempeluhr: 'pfoertner' };   // Name des Ortes in k3-welt.js
 function ort(id) {
   const W = window.K3WELT;
-  if (FEST.includes(id)) { try { if (!W || !W.spurPos) return null; if (W.sichtbar && !W.sichtbar(WID[id] || id)) { if (id === 'kreuzung' && W.feld && !W.feld('kreuzung') && (+F_().kapitel || 1) >= 3) return W.spurPos(id) || null; return null; } return W.spurPos(id) || null; } catch (e) { return null; } }   // HOTFIX-FALL5: Altstadt ganz verbaut (kein Feld für den Wegweiser) → Lupe an der Kreuzung trotzdem   // erst, wenn der Ort mit Bild auf der Karte steht
+  if (FEST.includes(id)) { try { if (!W || !W.spurPos) return null; if (W.sichtbar && !W.sichtbar(WID[id] || id)) { if (id === 'kreuzung' && (+F_().kapitel || 1) >= 3) return W.spurPos(id) || null; /* HOTFIX-FALL5b: Feld reserviert/verbaut → Lupe trotzdem */ return null; } return W.spurPos(id) || null; } catch (e) { return null; } }   // HOTFIX-FALL5: Altstadt ganz verbaut (kein Feld für den Wegweiser) → Lupe an der Kreuzung trotzdem   // erst, wenn der Ort mit Bild auf der Karte steht
   const b = bOfT(id === 'post' ? 'postoffice' : id); if (b) return bCenter(b);
   let p = null; try { p = (W && W.spurPos && W.spurPos(id)) || null; } catch (e) { p = null; }
   if (!p && (id === 'motel' || id === 'hotel')) { const e = bOfT('hotel') || bOfT('bushalt') || bOfT('rathaus'); if (e) { const c = bCenter(e); p = [c[0] + 14, c[1] + 6]; } }   // HOTFIX-FALL5: Motel abgerissen/übersprungen → Spur „Zimmer 4“ trotzdem erreichbar (Grand, sonst Bushalt/Rathaus), sonst hängt Fall 5 bei 2/3
