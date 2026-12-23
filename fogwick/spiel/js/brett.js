@@ -4,7 +4,8 @@
 'use strict';
 const L = (de, en) => ({ de, en }), tx = o => window.pName((o && (o[window.LANG] || o.de)) || '');
 const G = () => window.G, S = () => G().S, stat = k => S().stat[k] || 0, cnt = ts => S().b.filter(b => ts.includes(b.t) && !b.closed).length + (window.SIM && SIM.flCount ? SIM.flCount(ts) : 0);   // FLAECHE
-const SHOPS = ['kiosk', 'gemischt', 'baeckerei', 'metzgerei', 'supermarkt', 'baumarkt', 'moebelhaus', 'videothek', 'imbiss', 'cafe', 'wirtshaus', 'eisdiele'];
+const SHOPS0 = ['kiosk', 'gemischt', 'baeckerei', 'metzgerei', 'supermarkt', 'baumarkt', 'moebelhaus', 'videothek', 'imbiss', 'cafe', 'wirtshaus', 'eisdiele'];
+const SHOPS = new Proxy(SHOPS0, { get(t, k) { if (k === 'includes') return tp => { try { const d = window.SIM && SIM.BDEF && SIM.BDEF[tp]; if (d && !d.hidden && (d.cat === 'shops' || d.cat === 'food')) return true; } catch (e) { /* egal */ } return t.includes(tp); }; return t[k]; } });   // 31-FIX: alle Läden und Lokale zählen (auch Blumenladen, Apotheke, Pizzeria …)
 // Arten: pick(stadt) → Parameter oder null (passt gerade nicht) · prog(a) → [jetzt, ziel] · Texte
 const TYPES = {
   wunsch: { kind: 'wunsch', pick: c => c.wishes ? { n: Math.min(3, 1 + (c.pop / 30 | 0)), base: stat('wishes') + stat('boardWishes') } : null, prog: a => [stat('wishes') + stat('boardWishes') - a.base, a.n],
