@@ -121,11 +121,15 @@ function rows(o) {   // höchstens 4 „bekommt“ + 4 „liefert/wartet“ Zeil
     if (!x.no) R.push({ ok: 1, tp: x.t, id: x.id, n: nmx, s: distS(x.d) + (x.via ? L(' · per Fuhrhof', ' · by haulier') : ''), v: pct(x.f) + (x.hs ? L(' Ernte', ' yield') : '') });
     else R.push({ ok: 0, tp: x.t, n: nmx, s: x.extra ? (x.voll ? L('alle Plätze belegt', 'all slots taken') : L('fehlt', 'missing')) : x.neu ? L('noch ohne Abzug', 'no penalty yet') : x.voll ? L('Lieferant voll', 'supplier full') : x.why === 'kein' ? L('von auswärts', 'from outside') : x.why === 'knapp' ? L('Rohware fehlt', 'raw goods missing') : L('zu weit – Fuhrhof', 'too far – haulier'), v: x.extra ? pct(x.f) + L(' möglich', ' possible') : pct(x.f) }); }
   const l = o.liefert.slice(0, 4); for (const x of l) R.push({ ok: 1, tp: x.t, id: x.id, n: bName(x.t), s: distS(x.d) + (x.via ? L(' · per Fuhrhof', ' · by haulier') : ''), v: o.rolle === 'lief' ? L('Absatz ', 'Sales ') + '+' + Math.round(x.abs * 100) + '\u00a0%' : o.rolle === 'hs' ? pct(x.f) + L(' Ernte', ' yield') : '' });
-  for (const x of o.wartet.slice(0, 2)) R.push({ ok: 0, tp: x.t, id: x.id, n: bName(x.t), s: distS(x.d), v: x.weit ? L('zu weit', 'too far') : L('wartet', 'waiting') });
+  for (const x of o.wartet.slice(0, 2)) R.push({ ok: 0, tp: x.t, id: x.id, n: bName(x.t), s: distS(x.d) + (x.weit ? ' · ' + weitHilfe() : ''), v: x.weit ? L('zu weit', 'too far') : L('wartet', 'waiting') });
   return R; }
+function weitHilfe() {   // 31-FIX: Lösung bei „zu weit“ gleich dazuschreiben
+  const sp = S().b.filter(b => b.t === 'spedition' && !b.closed), P = safe(() => disp(), null), frei = P && (P.sp || []).some(x => x.used.size < x.n);
+  if (!sp.length) return L('Fuhrhof bauen oder näher rücken', 'build a haulier or move closer');
+  return frei ? L('Fuhrhof übernimmt bald', 'haulier takes it soon') : L('Fuhrhof ausbauen oder näher rücken', 'upgrade the haulier or move closer'); }
 function pillTxt(o) { if (o.rolle) return rolleN(o) + ' ' + o.belegt + '/' + o.plaetze; const ok = o.bekommt.filter(x => !x.no).length; return L('Bekommt ', 'Receives ') + ok + '/' + o.bekommt.length; }
 function wTxt(o) { if (o.rolle === 'lief' && o.roh) return L('Rohware fehlt', 'raw goods missing');
-  if (o.rolle && o.wartet.length) { const n = o.wartet.length, st = o.lvPl + n; return n + (n > 1 ? L(' warten', ' waiting') : L(' wartet', ' waiting')) + (o.wartet.every(w => w.weit) ? L(' · zu weit', ' · too far') : st <= 4 ? L(' · Stufe ' + st + ': alle', ' · level ' + st + ': all') : L(' · ausbauen oder zweiten bauen', ' · upgrade or build another')); }
+  if (o.rolle && o.wartet.length) { const n = o.wartet.length, st = o.lvPl + n; return n + (n > 1 ? L(' warten', ' waiting') : L(' wartet', ' waiting')) + (o.wartet.every(w => w.weit) ? L(' · zu weit – ', ' · too far – ') + weitHilfe() : st <= 4 ? L(' · Stufe ' + st + ': alle', ' · level ' + st + ': all') : L(' · ausbauen oder zweiten bauen', ' · upgrade or build another')); }
   if (o.rolle) return o.belegt ? o.liefert.slice(0, 2).map(x => bName(x.t)).join(', ') : L('kein Abnehmer', 'no customer');
   return o.bekommt.slice(0, 3).map(x => (x.hs ? bName(x.hs) : gut(x.g)) + (x.no ? ' –' : ' \u2713')).join(' · '); }
 function pillCol(o) { if (o.rolle) return o.plaetze && o.belegt >= o.plaetze ? 'gold' : o.wartet.length && o.belegt < o.plaetze ? 'gelb' : o.belegt ? 'gruen' : 'grau';
