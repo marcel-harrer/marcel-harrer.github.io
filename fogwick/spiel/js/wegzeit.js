@@ -213,7 +213,7 @@
   // Punkte für Person p bei Gebäude b (ohne Zufall). Bestandteile wie im alten hire(), Abstand → Wegzeit.
   function jobScore(p, b, mm) {
     const d = A.def(b); const ar = A.arch ? A.arch(p) : null;
-    const min = mm !== undefined ? mm : (commute1(p, b));
+    let min = mm !== undefined ? mm : (commute1(p, b));   // FIX26b: wurde unten neu zugewiesen (const → let)
     if (min === Infinity && A.ersatz && A.ersatz()) min = luft(p, b);   // WEG2: alte Stände – kein Weg ist kein Job-Verbot (Luftlinie × 1,2 Min.)
     if (min > CFG.maxJob && !p.main && p.home !== b.id) return -1e9;
     let s = lohn(d, b);
