@@ -512,7 +512,7 @@ window.ui = {
       $('kherz').innerHTML = herz === null ? '' : ico('heart') + '<span class="hb"><i style="width:' + herz + '%"></i></span>' + herz + ' %'; $('kherz').hidden = herz === null;
       const sn = safe(() => G.stageName, ''); $('kstage').textContent = sn || ''; $('kstage').hidden = !sn || narrow;
       { const pc = $('kpost'), un = safe(() => (window.STORY && STORY.tutorial) ? 0 : G.post.unread, 0); if (pc) { pc.hidden = !un; if (un && pc.dataset.n !== String(un)) { pc.dataset.n = String(un); pc.innerHTML = '<svg viewBox="0 0 18 13"><rect x="1" y="1" width="16" height="11" fill="#fff3d6" stroke="#6b4a1c" stroke-width="1.5"/><path d="M1 1l8 6 8-6" fill="none" stroke="#6b4a1c" stroke-width="1.5"/></svg>' + un; } } }
-      const qn = safe(() => G.queue.length, 0); $('kq').hidden = !qn; if (qn) $('kq').innerHTML = ico('bag') + qn;
+      const qn = safe(() => G.queue.length, 0); $('kq').hidden = !qn; if (qn) { const kq = $('kq'), nb = kq.querySelector('b.kqn'); if (!nb) { kq.innerHTML = ico('bag') + '<b class="kqn"></b>'; } const nn = kq.querySelector('b.kqn'); if (nn.textContent !== String(qn)) nn.textContent = String(qn); }   // 28-TAP: Knoten behalten (Neubau je Takt hat Klicks verschluckt)
       const q = safe(() => window.STORY && STORY.current, null), go = $('goal');
       if (go) { if (q) { go.hidden = false; go.textContent = q.title + (q.max > 1 ? ' ' + q.cur + '/' + q.max : ''); } else if (window.STORY && STORY.side) { go.hidden = false; go.textContent = STORY.side.title + ' – ' + STORY.side.short; } else if (window.BRETT && BRETT.on && BRETT.list.length) { const v = BRETT.list[0]; go.hidden = false; go.textContent = v.title + (v.max > 1 ? ' ' + v.cur + '/' + v.max : ''); } else if (window.STORY && !(G.S.flags && G.S.flags.free)) { go.hidden = false; go.textContent = T('allGoals'); } else go.hidden = true; }
       drawPins();
@@ -569,7 +569,7 @@ window.ui = {
       if (d.quest && d.quest.goal) { goal.hidden = false; goal.textContent = '» ' + d.quest.goal; }
       if (d.questDone && d.questDone.gold) { goal.hidden = false; goal.textContent = T('k_reward', { g: fmt(d.questDone.gold) }); }
       let cs = d.choices && d.choices.length ? d.choices : null;
-      if (cs && d.menu === 'rathaus' && ui.ausbauRH && !cs.some(c => c.id === 'ausbau')) { cs = cs.slice(); cs.splice(Math.min(2, cs.length), 0, { id: 'ausbau', label: T('s_rh_ausbau'), run: () => ui.ausbauRH() }); }   // STUFEN: Rathaus & Haltestelle ausbauen
+      if (cs && d.menu === 'rathaus' && ui.ausbauRH && !cs.some(c => c.id === 'ausbau')) { cs = cs.slice(); cs.splice(Math.min(2, cs.length), 0, { id: 'ausbau', label: T('s_rh_ausbau'), run: () => { try { d.onClose && d.onClose(); } catch (e) { /* egal */ } ui.ausbauRH(); } }); }   // STUFEN: Rathaus & Haltestelle ausbauen   // 28-HAENGER: Rathaus-Dialog sauber beenden – sonst bleibt er unsichtbar „offen“ (Zeit steht, Tipps stauen sich bis zur 20-s-Notbremse)
       if (!cs) { nx.hidden = false; nx.firstChild.textContent = T(lines.length > 1 || d.quest ? 'k_ok' : 'k_close'); return; }
       nx.hidden = true; ch.innerHTML = '';
       cs.forEach((c, k) => { const b = document.createElement('button'); b.textContent = c.label || c.text || ''; b.dataset.id = c.id || ''; if (k === 0 && cs.length > 1) b.className = 'pri'; b.onclick = e => { e.stopPropagation(); if (performance.now() - chT < 400) return; finish(c); }; ch.appendChild(b); }); chT = performance.now();
@@ -876,6 +876,8 @@ $('goal').onclick = () => ui.goals();
 $('bMoney').onclick = () => sheetKind === 'fin' ? ui.close() : ui.finance('bal');
 $('bMenu').onclick = () => sheetKind === 'menu' ? ui.close() : ui.menu();
 $('kq').onclick = () => sheetKind === 'queue' ? ui.close() : ui.queue();
+// 28-TAP: Klicks an HUD-Knöpfen sicher – Kinder fangen keinen Zeiger (Ziel bleibt immer der Knopf), etwas größere Trefferfläche
+{ const st = document.createElement('style'); st.textContent = '#kq *,#kpost *,#nw-bell *,#k2fb *,#fi-btn *,#mo-gzb *{pointer-events:none}#kq b.kqn{font-weight:inherit;color:inherit}#khud #kq,#khud #kpost{position:relative}#khud #kq::after,#khud #kpost::after{content:"";position:absolute;inset:-7px -2px}'; document.head.appendChild(st); }
 if ($('kpost')) $('kpost').onclick = () => sheetKind === 'post' ? ui.close() : ui.post('post');
 if ($('kfol')) $('kfol').onclick = () => { safe(() => GG().follow(0)); ui.update(); };
 $('zin').onclick = () => safe(() => GG().zoom(1)); $('zout').onclick = () => safe(() => GG().zoom(-1));

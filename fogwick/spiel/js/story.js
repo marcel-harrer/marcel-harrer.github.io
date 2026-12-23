@@ -76,7 +76,8 @@ function hint(q) {
 function progress(q) { q = q || cur(); if (!q) return [1, 1]; const [k, ...a] = q.need; const r = NEED[k](...a); return [Math.min(r[0], r[1]), r[1]]; }
 // Dialog-Warteschlange: immer nur ein Fenster; solange es offen ist, steht die Spielzeit
 const queue = []; let showing = null, pumpT = 0;
-function say(d) { queue.push(d); pump(); }
+const sayKey = d => d ? (d.menu || '') + '|' + (d.who || '') + '|' + (d.lines || []).join('\u00a6') : '';   // 28-HAENGER
+function say(d) { const k = sayKey(d); if (k !== '||' && (sayKey(showing) === k || queue.some(q => sayKey(q) === k))) return; queue.push(d); pump(); }   // 28-HAENGER: gleiches Fenster nie stapeln (mehrfach angetippt → genau eins)
 function pump() {
   if (showing || !queue.length) return;
   if ((!queue[0].choices || queue[0].auto) && uiBusy() && (queue[0]._w = (queue[0]._w || 0) + 1) < 1200) { clearTimeout(pumpT); pumpT = setTimeout(pump, 500); return; }   // erst zeigen, wenn Baumodus/Tafel zu ist
