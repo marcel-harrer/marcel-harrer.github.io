@@ -179,6 +179,9 @@
   let AC = null, src = null, gain = null, pan = null, el = null;
   function melody(on, x, y) {
     try {
+      if (window.SND && SND.melodie) {   // 27B-TON: Melodie über audio.js (gemeinsamer Ton-Kontext: verstummt im Hintergrund, nie zusätzlich zur Spukmusik)
+        if (!on) { SND.melodie(0); return; } const v = G.view, cx = v.cam.x + v.VW / 2, cy = v.cam.y + v.VH / 2, [sx, sy] = v.toScreen(x, y, 0), dx = sx - cx, dy = sy - cy, d = Math.hypot(dx, dy * 1.6);
+        const zoom = Math.min(1, (G.zoomScale || 3) / 5); SND.melodie((SND.vol.music || 0.5) * Math.max(0.04, Math.min(0.8, 1 - d / 380)) * (0.55 + 0.45 * zoom), dx / 220); return; }
       if (!on) { if (gain && AC) gain.gain.setTargetAtTime(0, AC.currentTime, 0.6); return; }
       if (!window.SND || !SND.started || SND.muted) { if (gain && AC) gain.gain.setTargetAtTime(0, AC.currentTime, 0.3); return; }
       if (!AC) { AC = new (window.AudioContext || window.webkitAudioContext)(); el = new Audio(); el.src = (SND.base || 'audio/') + 'musik_spuk.mp3'; el.loop = true; el.crossOrigin = 'anonymous'; src = AC.createMediaElementSource(el); gain = AC.createGain(); gain.gain.value = 0; pan = AC.createStereoPanner ? AC.createStereoPanner() : null; src.connect(gain); if (pan) { gain.connect(pan); pan.connect(AC.destination); } else gain.connect(AC.destination); }

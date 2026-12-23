@@ -104,6 +104,16 @@
   const placeF = (H, types, at) => { let best = null, bd = 1e9; for (const b of H.blds(types)) { const F = H.front(b); if (!F) continue; const d = at ? Math.hypot(F.at[0] - at[0], F.at[1] - at[1]) : Math.random() * 1000; if (d < bd) { bd = d; best = F; } } return best; };
   const lakeF = H => { try { const s = SIM.seeSpot(); if (!s) return null; const at = [s.x * 16 + 8, s.y * 16 + 8]; return { b: null, at, o: [0, 1], s: [1, 0] }; } catch (e) { return null; } };
 
+  // 27B-FILM: Kapelle als Ort für Anträge. Steht eine (offene) Kapelle, findet etwa jeder vierte Antrag dort statt (Zufall 1/3, aber nie mehr als 1 von 4 insgesamt).
+  // Die Kapelle wird gemietet: die Stadt nimmt eine kleine Gebühr ein (je nach Ausbaustufe). Ohne Kapelle bleibt alles wie bisher. Test: H.sl.fol.kapNext = 1 erzwingt den nächsten.
+  const kapGeb = lv => 25 + 15 * Math.min(4, Math.max(1, lv || 1));
+  const kapelleF = H => { const b = H.blds(['chapel'])[0]; if (!b) return null; const f = H.sl.fol, n = f.antragN || 0, k = f.antragK || 0; if (!f.kapNext && !(H.rnd() < 1 / 3 && k < Math.ceil((n + 1) / 4))) return null; const F = H.front(b); return F ? { F, lv: b.lv || 1 } : null; };
+  function kapelleMiete(B) { try { const g = kapGeb(B.kap), Ld = G.S.ledger; G.S.gold += g; if (Ld) { Ld.today.s_l_kapelle = (Ld.today.s_l_kapelle || 0) + g; Ld.month.s_l_kapelle = (Ld.month.s_l_kapelle || 0) + g; } } catch (e) { /* egal */ } }
+  if (window.I18N) { if (I18N.de && I18N.de.s_l_kapelle == null) I18N.de.s_l_kapelle = 'Kapellen-Miete'; if (I18N.en && I18N.en.s_l_kapelle == null) I18N.en.s_l_kapelle = 'Chapel hire'; }
+  // Kerzenständer (drei Kerzen, Flammen flackern) – Requisit „kerzen“
+  if (window.SLART && SLART.P && !SLART.P.kerzen) SLART.P.kerzen = (R, o) => { const t = o.t || 0; R(-3, -1, 6, 1, '#5a3e10'); R(-1, -8, 2, 7, '#8a6420'); R(-1, -8, 1, 7, '#c89a3a'); R(-4, -9, 8, 1, '#c89a3a'); R(-4, -9, 1, 1, '#f6d880');
+    [[-4, 4], [-1, 6], [2, 4]].forEach(([x, h], i) => { R(x, -9 - h, 2, h, '#f4eedc'); R(x, -9 - h, 1, h, '#ffffff'); const f = Math.sin(t * 11 + i * 2.1) * Math.sin(t * 4.3 + i) > -0.3; R(x, -11 - h - (f ? 1 : 0), 2, 2 + (f ? 1 : 0), '#ffb040'); R(x + (f ? 0 : 1), -11 - h, 1, 1, '#fff6c8'); }); };
+
   const LIST = [
     // ===================== S0 =====================
     { nr: 9, id: 'limo', g: 'S', col: 'gelb', ic: 'limo', cool: 1.5, w: 0.8, ruf: { gemuetlich: 0.6 },
@@ -261,13 +271,16 @@
       when: H => H.hour >= 11 && H.hour < 20.5 && !H.rain,
       cast(H) { const done = (H.sl.fol.verlobt || []).flatMap(v => [v.a, v.b]), c = [];
         for (const p of H.people) { if (p.age < 20 || p.age > 50 || !H.free(p) || done.includes(p.id)) continue; for (const k in p.rel) { if (p.rel[k] < 60) continue; const o = H.byId(+k); if (!o || !window.ALTER || !ALTER.ok(p, o) || (p.fam && p.fam.pa && p.fam.pa !== o.id) || (o.fam && o.fam.pa && o.fam.pa !== p.id) || (window.FAM && FAM.related && p.fam && o.fam && FAM.related(p, o)) || o.age < 20 || o.age > 55 || !H.free(o) || done.includes(o.id) || relOf(o, p) < 55 || o.last === p.last && o.home === p.home && Math.abs(o.age - p.age) > 14) continue; const F = lakeF(H) || placeF(H, ['brunnen', 'park', 'square'], [p.x, p.y]) || homeF(H, p); if (F) c.push({ at: F.at, p, o, F }); } }
-        const ch = H.choose(c); if (!ch) return null; return mk(H, ch.F, { A1: [1, -0.45], A2: [1, 0.55], c1: [1.6, -1.55], c2: [1.7, 1.65] }, { a: ch.p, b: ch.o }); },
-      steps: [['go', 'a', 'A1', { nowait: 1 }], ['go', 'b', 'A2', { nowait: 1 }], ['waitgo'], ['face', 'a', 'b'], ['face', 'b', 'a'], ['talk', 'a', 'b', 3], ['prop', 'rg', 'ringbox', '@a', { hold: 1 }], ['bub', 'a', 'herz'], ['wait', 2.5],
+        const ch = H.choose(c); if (!ch) return null; const kap = kapelleF(H); if (kap) ch.F = kap.F;   // 27B-FILM: etwa jeder vierte Antrag als Überraschung in der Kapelle
+        return mk(H, ch.F, { A1: [1, -0.45], A2: [1, 0.55], c1: [1.6, -1.55], c2: [1.7, 1.65], k1: [0.35, -1.25], k2: [0.35, 1.3] }, { a: ch.p, b: ch.o }, kap ? { kap: kap.lv } : null); },
+      steps: [['if', B => !!B.kap, 3], ['prop', 'kz1', 'kerzen', 'k1'], ['prop', 'kz2', 'kerzen', 'k2', { flip: 1 }], ['prop', 'kgl', 'glow', 'door', { flick: 1, h: 7, rgb: '255,196,120', k: 0.6 }],   // 27B-FILM: Kerzen an der Kapellentür (Orgel: AUDIO-Moment kapelle)
+        ['go', 'a', 'A1', { nowait: 1 }], ['go', 'b', 'A2', { nowait: 1 }], ['waitgo'], ['face', 'a', 'b'], ['face', 'b', 'a'], ['talk', 'a', 'b', 3], ['prop', 'rg', 'ringbox', '@a', { hold: 1 }], ['bub', 'a', 'herz'], ['wait', 2.5],
         ['bub', 'b', 'verknallt'], ['fx', 'hearts', 'A2', { dz: 9.5, dur: 3.5 }], ['extras', 'x', 2, ['c1', 'c2'], { r: 10, face: 'a' }], ['bub', 'x0', 'lachen'], ['bub', 'x1', 'lachen'], ['fx', 'confetti', 'A1', { dz: 9.5, dur: 2 }], ['wait', 2.5],
-        ['unprop', 'rg'], ['talk', 'a', 'b', 3], ['rel', 'x0'], ['rel', 'x1'], ['call', (B, H, I) => { H.antrag(I.def, B, I.def.antrag.feier); }], ['wait', 2]],
-      line: B => L(B.roles.a.first + ' macht ' + B.roles.b.first + ' einen Heiratsantrag', B.roles.a.first + ' proposes to ' + B.roles.b.first),
-      res: () => L('Die Antwort war Ja – Antrag zur Feier im Rathaus', 'The answer was yes – party request at the town hall'),
-      fin(B, H) { H.rel(B.roles.a, B.roles.b, 15); H.mood(B.roles.a, 2); H.mood(B.roles.b, 2); const f = H.sl.fol; (f.verlobt || (f.verlobt = [])).push({ a: B.roles.a.id, b: B.roles.b.id, d: H.day }); },
+        ['unprop', 'rg'], ['talk', 'a', 'b', 3], ['rel', 'x0'], ['rel', 'x1'], ['call', (B, H, I) => { if (B.kap) kapelleMiete(B); H.antrag(I.def, B, I.def.antrag.feier); }], ['wait', 2],
+        ['if', B => !!B.kap, 3], ['unprop', 'kz1'], ['unprop', 'kz2'], ['unprop', 'kgl']],
+      line: B => B.kap ? L(B.roles.a.first + ' macht ' + B.roles.b.first + ' in der Kapelle einen Heiratsantrag', B.roles.a.first + ' proposes to ' + B.roles.b.first + ' in the chapel') : L(B.roles.a.first + ' macht ' + B.roles.b.first + ' einen Heiratsantrag', B.roles.a.first + ' proposes to ' + B.roles.b.first),
+      res: B => B && B.kap ? L('Die Antwort war Ja – bei Kerzenlicht. Die Kapelle war gemietet (' + kapGeb(B.kap) + ' G für die Stadt).', 'The answer was yes – by candlelight. The chapel was hired (' + kapGeb(B.kap) + ' G for the town).') : L('Die Antwort war Ja – Antrag zur Feier im Rathaus', 'The answer was yes – party request at the town hall'),
+      fin(B, H) { H.rel(B.roles.a, B.roles.b, 15); H.mood(B.roles.a, 2); H.mood(B.roles.b, 2); const f = H.sl.fol; (f.verlobt || (f.verlobt = [])).push({ a: B.roles.a.id, b: B.roles.b.id, d: H.day }); f.antragN = (f.antragN || 0) + 1; if (B.kap) f.antragK = (f.antragK || 0) + 1; delete f.kapNext; },   // 27B-FILM: Zähler für „etwa 1 von 4“
       antrag: { feier: { key: 'feier', who: 'a', title: L('{f} und {o} fragen: Dürfen wir auf dem Marktplatz feiern?', '{f} and {o} ask: may we celebrate on the market square?'),
         lines: [L('Wir haben uns verlobt! Die Hochzeit soll am Wochenende sein. Dürfen wir danach auf dem Marktplatz feiern, {name}?', 'We got engaged! The wedding is this weekend. May we celebrate on the market square afterward, {name}?')],
         def: 'wirt', still: L('Niemand hat geantwortet – also wird im Wirtshaus gefeiert.', 'Nobody answered – so the party will be at the tavern.'),

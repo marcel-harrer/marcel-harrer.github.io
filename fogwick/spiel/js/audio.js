@@ -43,7 +43,7 @@ function loop(name, bus) {
 function fade(name, bus, on, sec) {
   if (!AC) return; const L = loop(name, bus); if (L.bad || L.on === on) return; L.on = on;
   const t = AC.currentTime; L.gain.gain.cancelScheduledValues(t); L.gain.gain.setValueAtTime(L.gain.gain.value, t); L.gain.gain.linearRampToValueAtTime(on ? 1 : 0, t + sec);
-  if (on) { const p = L.el.play(); if (p && p.catch) p.catch(() => { L.on = false; }); } else { clearTimeout(L.stopT); L.stopT = setTimeout(() => { if (!L.on) L.el.pause(); }, sec * 1000 + 200); }
+  if (on) { if (asleep) return; /* 27B-TON: wake() startet es beim Zurückkommen */ const p = L.el.play(); if (p && p.catch) p.catch(() => { L.on = false; }); } else { clearTimeout(L.stopT); L.stopT = setTimeout(() => { if (!L.on) L.el.pause(); }, sec * 1000 + 200); }
 }
 function load(name) {
   if (name in bufs) return bufs[name];
@@ -111,9 +111,9 @@ function want(G, S) {
   return isDay(curM) ? curM : DAYSEQ[dayN % 3];
 }
 function drop(name) { const L = loops[name]; if (!L || L.on) return; try { L.el.pause(); L.el.removeAttribute('src'); L.el.load(); L.gain.disconnect(); } catch (e) { /* egal */ } delete loops[name]; }   // höchstens 2 Stücke gleichzeitig im Speicher
-function swap(m, sec) { const old = curM; if (old) { fade(old, musicG, false, sec); setTimeout(() => { if (curM !== old) drop(old); }, sec * 1000 + 400); } const N = loop(m, musicG); if (isDay(m) || m === 'musik_spuk' || m === 'musik_fest') { try { N.el.currentTime = 0; } catch (e) { /* egal */ } } fade(m, musicG, true, sec); curM = m; mT = performance.now(); mH = gH; try { curPh = phase(window.G.S.time * 24); } catch (e) { /* egal */ } }
+function swap(m, sec) { const old = curM; if (old) { fade(old, musicG, false, sec); setTimeout(() => { if (curM !== old) drop(old); }, sec * 1000 + 400); } const N = loop(m, musicG); if (isDay(m) || m === 'musik_spuk' || m === 'musik_fest') { try { N.el.currentTime = 0; } catch (e) { /* egal */ } } if (m === 'musik_spuk') melodie(0); /* 27B-TON */ fade(m, musicG, true, sec); curM = m; mT = performance.now(); mH = gH; try { curPh = phase(window.G.S.time * 24); } catch (e) { /* egal */ } }
 function clock() {
-  if (!started || !AC) return; const G = window.G, S = G && G.S; if (!S) return;
+  if (!started || !AC || asleep) return; /* 27B-TON: im Hintergrund nichts neu starten */ const G = window.G, S = G && G.S; if (!S) return;
   const h = S.time * 24, now = performance.now();
   if (isDay(curM)) {                                             // Durchlauf fast zu Ende → sanft ins nächste Tag-Stück
     const L = loops[curM], el = L && L.el;
@@ -395,7 +395,7 @@ function momHook() { try { if (window.G && G.on && !momHook.done) { momHook.done
 let ambDbg = {};
 const nahS = V => { const base = Math.max(2, Math.floor(Math.min(innerWidth / 300, innerHeight / 170))), r = V.SCALE / base, rf = Math.max(2.5, Math.min(4, (V.ZMAX || base * 4) / base)), x = Math.max(0, Math.min(1, (r - 1.1) / (rf - 1.1))); return 2 * Math.pow(x, 1.5); };   // ORTSTON: Grundzoom (je Gerät wie render.js) und weiter draußen still, ab ~2× leise, ganz nah 2×
 function ambience() {
-  if (!started || !AC || AC.state !== 'running') return; const G = window.G, S = G && G.S, V = G && G.view, SIM = window.SIM; if (!S || !V || !SIM) return;
+  if (!started || !AC || asleep || AC.state !== 'running') return; /* 27B-TON */ const G = window.G, S = G && G.S, V = G && G.view, SIM = window.SIM; if (!S || !V || !SIM) return;
   const h = S.time * 24, day = h >= 5 && h < 19.5, rain = S.rainT > 0, cam = V.cam, VW = V.VW, VH = V.VH, zoomK = Math.max(0, Math.min(1, (V.SCALE - 1.5) / 3.5));
   const drin = innenTick(G, S, SIM); inK = drin ? 0.3 : 1;   // ORTSTON: Haus-Ansicht offen → draußen leiser, Innen-Ton voll
   // immer gleich laut
@@ -461,16 +461,29 @@ addEventListener('load', () => { autoStart(); setTimeout(chipCheck, 1200); });
 // Neues Spiel: einmal die Intro-Musik, danach die normale Musik
 function introMusic() { try { const S = window.G && G.S; if (S && S.day === 0 && S.story && S.story.i === 0 && !S.flags.introMus) { S.flags.introMus = 1; scene('musik_intro', { max: 75 }); } } catch (e) { /* egal */ } }
 // Tab-/App-Wechsel: beim Zurückkommen Ton neu starten; klappt das nicht von selbst (iPhone), erscheint wieder „Tippen für Ton“
-function wake() { apply(); if (!AC) return; if (document.hidden) { for (const k in loops) loops[k].el && loops[k].el.pause(); if (sceneEl) sceneEl.pause(); return; }
-  const go = () => { for (const k in loops) if (loops[k].on && loops[k].el) { const p = loops[k].el.play(); if (p && p.catch) p.catch(() => { }); } if (sceneEl) { const p = sceneEl.play(); if (p && p.catch) p.catch(() => { }); } chipCheck(); };
+// 27B-TON: App im Hintergrund / Tab versteckt / Seite verlassen (auch zurück ins Menü) → ALLES still: Elemente pausieren + Ton-Kontext anhalten (auch erzeugte Klänge)
+let asleep = false;
+function sleep() { asleep = true; try { for (const k in loops) loops[k].el && loops[k].el.pause(); if (sceneEl) sceneEl.pause(); if (mel) mel.el.pause(); if (AC && AC.state === 'running') AC.suspend().catch(() => { }); } catch (e) { /* egal */ } }
+function wake(e) { if (document.hidden || (e && e.type === 'pagehide')) { sleep(); apply(); return; } asleep = false; apply(); if (!AC) return;
+  const go = () => { if (asleep) return; for (const k in loops) if (loops[k].on && loops[k].el) { const p = loops[k].el.play(); if (p && p.catch) p.catch(() => { }); } if (sceneEl) { const p = sceneEl.play(); if (p && p.catch) p.catch(() => { }); } if (mel && mel.on) { const p = mel.el.play(); if (p && p.catch) p.catch(() => { }); } chipCheck(); };
   if (AC.state !== 'running') { const p = AC.resume(); if (p && p.then) p.then(go, chipCheck); setTimeout(chipCheck, 700); } else go(); }
-document.addEventListener('visibilitychange', wake); addEventListener('pageshow', wake); addEventListener('focus', wake);
+// 27B-TON: Wilmas ferne Melodie (fund.js) über denselben Kontext – nie zusätzlich zur Spukmusik (nie 2× dasselbe Stück)
+let mel = null;
+function melodie(v, pan) {
+  v = +v || 0; if (!started || !AC || muted || asleep || curM === 'musik_spuk' || sceneOn === 'musik_spuk') v = 0;
+  if (!mel) { if (v <= 0 || !have('musik_spuk')) return false; const el = new Audio(); el.src = BASE + 'musik_spuk.mp3'; el.loop = true; el.crossOrigin = 'anonymous'; const g = AC.createGain(); g.gain.value = 0; let pn = null;
+    try { AC.createMediaElementSource(el).connect(g); } catch (e) { return false; } if (AC.createStereoPanner) { pn = AC.createStereoPanner(); g.connect(pn); pn.connect(master); } else g.connect(master); mel = { el, g, p: pn, on: false, stopT: 0 }; }
+  const t = AC.currentTime; mel.g.gain.setTargetAtTime(v, t, v > 0 ? 0.4 : 0.3); if (mel.p && pan != null) mel.p.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), t, 0.3);
+  if (v > 0) { clearTimeout(mel.stopT); mel.stopT = 0; mel.on = true; if (mel.el.paused && AC.state === 'running') { const p = mel.el.play(); if (p && p.catch) p.catch(() => { }); } } else { mel.on = false; if (!mel.stopT && !mel.el.paused) mel.stopT = setTimeout(() => { mel.stopT = 0; if (mel && !mel.on) mel.el.pause(); }, 1500); }
+  return true;
+}
+document.addEventListener('visibilitychange', wake); addEventListener('pageshow', wake); addEventListener('focus', wake); addEventListener('pagehide', wake); addEventListener('freeze', sleep); /* 27B-TON */
 // leiser Klick bei jedem Knopf
 addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('button')) play('klick'); }, { passive: true, capture: true });
 window.AUDIO = { innen: (b, ev) => innen(b, ev), moment(kind, nurLaden) { try { const b = momBuf(kind); if (nurLaden || !b) return false; return sceneBuf('mom_' + kind, b, MOMV); } catch (e) { return false; } } /* K3-P7: Moment-Stück für eine Story-Szene (feierlich, zart …); nurLaden = Datei vorab holen */ };   // ORTSTON: Schnittstelle für die Haus-Ansicht
 window.SND = {
   _rec() { return AC && master ? { AC, master } : null; },   // AUFNAHME: Ton fürs Video (js/aufnahme.js) abgreifen
-  play, scene, sceneEnd, jingle, bus: busSeq, shopBell, get vol() { return { music: vol.music, sfx: vol.sfx, amb: vol.amb }; }, setAmb(v) { vol.amb = Math.max(0, Math.min(1, +v || 0)); apply(); save(); }, get amb() { return Object.assign({ scene: sceneOn }, ambDbg); }, get have() { return [...HAVE]; }, get audible() { const o = {}; for (const k in loops) { const L = loops[k]; if (L.el && !L.el.paused && L.gain.gain.value > 0.02) o[k] = +L.gain.gain.value.toFixed(2); } if (sceneEl && !sceneEl.paused) o['szene:' + sceneOn] = 1; return o; },   // für Tests: was gerade hörbar ist
+  play, scene, sceneEnd, jingle, bus: busSeq, shopBell, get vol() { return { music: vol.music, sfx: vol.sfx, amb: vol.amb }; }, setAmb(v) { vol.amb = Math.max(0, Math.min(1, +v || 0)); apply(); save(); }, get amb() { return Object.assign({ scene: sceneOn }, ambDbg); }, get have() { return [...HAVE]; }, get audible() { const o = {}; for (const k in loops) { const L = loops[k]; if (L.el && !L.el.paused && L.gain.gain.value > 0.02) o[k] = +L.gain.gain.value.toFixed(2); } if (sceneEl && !sceneEl.paused) o['szene:' + sceneOn] = 1; if (mel && !mel.el.paused && mel.g.gain.value > 0.02) o['melodie:musik_spuk'] = +mel.g.gain.value.toFixed(2); return o; }, melodie /* 27B-TON */, get asleep() { return asleep; },   // für Tests: was gerade hörbar ist
   setMusic(v) { vol.music = Math.max(0, Math.min(1, +v || 0)); apply(); save(); }, setSfx(v) { vol.sfx = Math.max(0, Math.min(1, +v || 0)); apply(); save(); }, get hint() { return hintM; }, setHint(m) { if (m === 'an' || m === 'leise' || m === 'aus') { hintM = m; save(); } }, get hintCnt() { return Object.assign({}, hintCnt); },   // POPTON
   mute(v) { muted = !!v; apply(); chipCheck(); }, _test() { fakeEnd = true; }, force(n) { forced = n || null; forcedT = performance.now(); if (started) clock(); }, _synOnly(v) { synOnly = !!v; }, _mom(k, x, y) { const b = momBuf(k); if (b && sceneBuf('mom_' + k, b, MOMV)) { mom = { name: 'mom_' + k, kind: k, why: 'test', pos: x != null ? [x, y] : null }; return true; } return false; }, _hold0() { mT = -1e9; mH = -1e9; }, get muted() { return muted; }, get started() { return started; }, get base() { return BASE; },
   get state() { return { files: Object.keys(FILEB).map(k => k + ':' + (FILEB[k] === 'p' ? 'p' : FILEB[k] ? 1 : 0)).join(' '), dayN, mem: Object.keys(loops), pos: loops[curM] && loops[curM].el ? Math.round(loops[curM].el.currentTime) : 0, scene: sceneOn, ac: AC ? AC.state : 'none', syn: Object.keys(SYNB).map(k => k + ':' + (SYNB[k] === 'p' ? 'p' : SYNB[k] ? 1 : 0)).join(' '), wk: WK ? 1 : wkFail ? 'fail' : 0, music: curM, forced, gH: +gH.toFixed(2), gain: loops[curM] && loops[curM].gain ? +loops[curM].gain.gain.value.toFixed(2) : 0, amb: Object.keys(AMB).filter(k => AMB[k].cur > 0.005).join('+'), loaded: Object.keys(bufs).filter(k => bufs[k] && !bufs[k].then), failed: Object.keys(bufs).filter(k => bufs[k] === false).concat(Object.keys(loops).filter(k => loops[k].bad)) }; },

@@ -155,6 +155,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (WA.ctx) WA.ctx.suspend(); }
   else if (WA.ctx && AUDIO.unlocked) WA.ctx.resume();
 });
+addEventListener('pagehide', () => { if (WA.ctx) WA.ctx.suspend(); }); addEventListener('pageshow', () => { if (!document.hidden && WA.ctx && AUDIO.unlocked) WA.ctx.resume(); });   // 27B-TON: Seite verlassen → Menü-Ton still
 
 // ---------- Hinweis ----------
 let toastT = 0;

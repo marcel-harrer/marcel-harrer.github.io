@@ -539,7 +539,17 @@ function newDay(p, d) {
   p.base = SIM.moodBase(p);
   for (const k in p.rel) if (!byId(+k)) delete p.rel[k];
 }
+// 27B-LEISTUNG: Entscheidungen aus dem Kopf-Takt (bis 70 ms am gedrosselten Handy bei 300 Leuten) in Häppchen auf die nächsten Schritte verteilen.
+// Nur im Bild-Takt (SIM.inFrame); Prüfskripte mit eigener SIM.step-Schleife rechnen wie bisher sofort. Wer inzwischen schon etwas anderes tut, wird übersprungen.
+const CQ = []; let encP = false;
+function chooseQ(p) { if (SIM.inFrame) CQ.push(p, p.act); else choose(p); }
+function drainQ(all) {
+  if (!CQ.length && !encP) return; const t0 = performance.now(), P = S().people;
+  while (CQ.length) { const p = CQ.shift(), a = CQ.shift(); if (p.act === a && P.includes(p)) choose(p); if (!all && performance.now() - t0 > 5) return; }
+  if (encP) { encP = false; encounters(); }
+}
 function tick() {
+  drainQ(true);   // 27B-LEISTUNG: Rest vom letzten Takt zuerst
   const h = hour(), t = now(), P = S().people;
   for (const p of P) {
     const n = p.needs, s = p.stats, a = p.act, ty = a.type;
@@ -563,16 +573,16 @@ function tick() {
     if (ty === 'schlaf') {
       const sh = SIM.shiftOf(p), wd = SIM.workDay(p), mustWork = sh && wd && p.skip !== day() && inWin((h + 1) % 24, sh[0], sh[1]) && !inWin(h, sh[0], sh[1]) && sh[0] <= sh[1];
       const wk = (p.wake + (sh && wd ? 0 : 1 + (10 - s.fleiss) * 0.12)) % 24;
-      if (mustWork || (inWin(h, wk, p.bed) && n.schlaf < 45) || shouldWork(p)) { p.act = { type: 'warten', until: 0 }; choose(p); }
+      if (mustWork || (inWin(h, wk, p.bed) && n.schlaf < 45) || shouldWork(p)) { p.act = { type: 'warten', until: 0 }; chooseQ(p); }
       continue;
     }
-    if (ty === 'arbeit' || ty === 'schule') { if (!shouldWork(p)) { p.feier = p.role === 'erwachsen' ? variante(p, 'feierabend') : null; if (ty === 'schule' && p.st === 'away') p.st = 'out'; choose(p); } continue; }
-    if (ty === 'fest') { if (!S().fest) choose(p); continue; }
-    if (shouldWork(p) && ty !== 'drang') { choose(p); continue; }
+    if (ty === 'arbeit' || ty === 'schule') { if (!shouldWork(p)) { p.feier = p.role === 'erwachsen' ? variante(p, 'feierabend') : null; if (ty === 'schule' && p.st === 'away') { p.st = 'out'; choose(p); } else chooseQ(p); } continue; }
+    if (ty === 'fest') { if (!S().fest) chooseQ(p); continue; }
+    if (shouldWork(p) && ty !== 'drang') { chooseQ(p); continue; }
     const b = a.bid ? SIM.bOf(a.bid) : null;
-    if (t >= a.until || (a.bid && !b) || (ty === 'freizeit' && b && !def(b).outdoor && !def(b).home && !open(b) && a.sub !== 'helfen')) choose(p);
+    if (t >= a.until || (a.bid && !b) || (ty === 'freizeit' && b && !def(b).outdoor && !def(b).home && !open(b) && a.sub !== 'helfen')) chooseQ(p);
   }
-  encounters();
+  if (SIM.inFrame) encP = true; else encounters();   // 27B-LEISTUNG: Begegnungen im nächsten Häppchen (drainQ)
 }
 // ---------- Stimmung mit Grund (für die Akte): statt „ganz okay“ etwas Konkretes, Persönliches ----------
 const MOODW = { de: { super: 'überglücklich', gut: 'zufrieden', ok: 'gemischte Gefühle', mies: 'bedrückt', schlimm: 'am Boden' }, en: { super: 'over the moon', gut: 'content', ok: 'mixed feelings', mies: 'down', schlimm: 'devastated' } };
@@ -619,6 +629,7 @@ function talkOk(p, o) { return !!(o && o.talkW === p.id && o.talkT > 0 && outsid
 function endTalk(p, o) { p.talkT = 0; p.talkW = 0; if (o && o.talkW === p.id) { o.talkT = 0; o.talkW = 0; } }
 // ---------- Körper: jedes Bild ----------
 function move(dt) {
+  drainQ(false);   // 27B-LEISTUNG
   const P = S().people, Q = S().queue;
   for (const p of P) {
     if (p.talkT > 0) {   // Gespräch auf der Straße: nur solange beide draußen und nah beieinander sind (was in der Akte steht, sieht man auch)

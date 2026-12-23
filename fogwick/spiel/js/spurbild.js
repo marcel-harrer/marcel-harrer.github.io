@@ -3,7 +3,8 @@
 // API: window.SPURBILD = { has(k), get(k) -> Canvas 48×48 (zwischengespeichert), KEYS }
 // Schlüssel: halt, theke, hang, tisch, mantel (Orts-Spuren aus i18n-k2.js), alle (Festkasse gezählt),
 //            turm (Erzähler im Sternwarten-Turm), fernrohr, lampe, kassette (Dinge im Turm)
-//            K3-P3: werktor, stempeluhr, kreuzung, motel, post, hotel (Orts-Spuren Kapitel 3, Fälle 4–6)
+//            K3-P3: werktor, stempeluhr, kreuzung, motel, post, hotel (Orts-Spuren Kapitel 3, Fälle 4–6; 27B-FILM: auch über tor, uhr, kreuz, zimmer, karte, buch)
+//            27B-FILM: quill (Bankschalter, Schlussbild im Spuren-Filmchen)
 (() => {
   const W = 48, cache = {};
   function mk(fn) {
@@ -197,6 +198,18 @@
       R(21, 33, 6, 1, '#8a6420'); R(21, 30, 1, 4, '#8a6420'); R(26, 30, 1, 4, '#8a6420'); R(20, 34, 8, 7, '#c89a3a'); R(20, 34, 8, 1, '#f6d880'); R(23, 36, 2, 3, '#2a1808'); P(21, 35, '#fff0b0');
       glow(16, 10, 30, '255,200,120', 0.42); vig(); },
 
+    // 27B-FILM: Bankschalter (Spur „quill“, Schlussbild im Spuren-Filmchen): Messinggitter, grüner Marmor, Beleg 600, Münzen, Uhr 5:58
+    quill: D => { const { R, P, bands, line, glow, vig, ell } = D;
+      bands(0, 26, ['#3a2a1c', '#42301f', '#4a3622']); for (let x = 2; x < W; x += 6) R(x, 0, 1, 26, 'rgba(20,10,4,.25)');
+      ell(39, 8, 6, 6, '#8a6420'); ell(39, 8, 5, 5, '#f2ead2'); line(39, 8, 39, 4, '#1c1410'); line(39, 8, 36, 9, '#1c1410'); P(39, 8, '#c8342c');
+      for (let x = 1; x < W; x += 4) { R(x, 10, 1, 16, '#c89a3a'); P(x, 10, '#f6d880'); } R(0, 9, W, 2, '#8a6420'); R(0, 9, W, 1, '#f6d880'); for (let k = 0; k < 6; k++) { const x = 4 + k * 8; R(x, 6, 3, 3, '#c89a3a'); P(x + 1, 6, '#fff0b0'); }
+      bands(26, 48, ['#4e665c', '#46604f', '#3e5848', '#385042']); R(0, 26, W, 1, '#8aa290'); line(3, 33, 20, 30, '#6a8070'); line(20, 30, 34, 37, '#5e7464'); line(30, 44, 46, 40, '#5e7464');
+      R(5, 30, 24, 15, 'rgba(10,20,16,.45)'); R(4, 29, 24, 15, '#f2e8cc'); R(4, 29, 24, 1, '#fffbea'); R(5, 31, 22, 2, '#2e6a5a');
+      const dig = { 6: ['###', '#  ', '###', '# #', '###'], 0: ['###', '# #', '# #', '# #', '###'] }; [[6, 7], [0, 11], [0, 15]].forEach(([d, x]) => dig[d].forEach((r, j) => { for (let i = 0; i < 3; i++) if (r[i] === '#') P(x + i, 35 + j, '#1e2a5a'); })); R(20, 35, 1, 5, '#1e2a5a'); R(20, 35, 3, 1, '#1e2a5a'); R(20, 39, 3, 1, '#1e2a5a'); R(22, 37, 1, 3, '#1e2a5a');
+      for (let a = 0; a < 6.28; a += 0.3) P(22 + Math.round(Math.cos(a) * 4), 41 + Math.round(Math.sin(a) * 2), '#b82a2a');
+      for (const [x, n] of [[34, 5], [41, 7], [37, 3]]) for (let i = 0; i < n; i++) { const y = 44 - i * 2; R(x - 3, y - 1, 7, 2, i % 2 ? '#c8962e' : '#b8862a'); R(x - 2, y - 2, 5, 1, '#f0c860'); }
+      glow(39, 8, 12, '255,240,200', 0.2); glow(20, 20, 30, '255,206,128', 0.3); vig(); },
+
     // ===== K3-P3: Orts-Spuren Kapitel 3 (Schlüssel = ort aus i18n-k3.js) =====
     // Werkstor: Gitter, frisch geölte Kette mit Schloss, im Staub drei schmale Radspuren und Kohlenstaub
     werktor: D => { const { R, P, bands, line, glow, vig } = D;
@@ -303,6 +316,8 @@
       glow(14, 30, 11, '255,220,150', 0.18); glow(35, 30, 11, '255,220,150', 0.18); glow(24, 14, 26, '255,200,120', 0.26); vig(); },
   };
   const KEYS = Object.keys(SCENES);
-  window.SPURBILD = { KEYS, has: k => !!SCENES[k], get(k) { if (!SCENES[k]) return null; return cache[k] || (cache[k] = mk(SCENES[k])); },
+  // 27B-FILM: Kapitel-3-Spuren heißen im Spiel tor, uhr, kreuz, zimmer, karte, buch (sp.id) – Bilder liegen unter dem Ortsnamen
+  const ALIAS = { tor: 'werktor', uhr: 'stempeluhr', kreuz: 'kreuzung', zimmer: 'motel', karte: 'post', buch: 'hotel' }, key = k => SCENES[k] ? k : ALIAS[k] || k;
+  window.SPURBILD = { KEYS, key, has: k => !!SCENES[key(k)], get(k) { k = key(k); if (!SCENES[k]) return null; return cache[k] || (cache[k] = mk(SCENES[k])); },
     copy(k, cls) { const s = this.get(k); if (!s) return null; const c = document.createElement('canvas'); c.width = W; c.height = W; if (cls) c.className = cls; c.getContext('2d').drawImage(s, 0, 0); return c; } };
 })();

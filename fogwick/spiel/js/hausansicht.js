@@ -119,8 +119,9 @@ const slot = (roles, pose, x, o) => { M.slots.push(Object.assign({ roles: roles.
 const N = role => M.occ[role] || 0;
 const lampAt = (x, y, col, r, pend, kind) => M.lamps.push([x, y, col || '#ffd890', r || 34, pend || kind === 'cone' ? 0 : 1, kind || (pend ? 'pend' : '')]);   // INNEN: kind 'tv' flimmert (jedes Bild), 'pend'/'cone' = Raumlicht mit Lichtkegel
 const floorC = c => { R(M.x, M.fy, M.w, 1, c); R(M.x, M.fy + 1, M.w, 1, sh(c, -0.25)); if (!DRY) for (let i = M.x + 5; i < M.x + M.w; i += 9) P(i, M.fy, sh(c, -0.18)); };
-function wallp(base, style, c2) {
+function wallp(base, style, c2, c3) {   // 27B-DINGE: c3 = Akzent der neuen Tapeten (Baumarkt)
   const x = M.x, y = M.y, w = M.w, h = M.h; R(x, y, w, h, base); if (DRY) return; c2 = c2 || sh(base, -0.12);
+  if (style && style.charCodeAt(1) === 95) { wallNeu(x, y, w, h, base, style, c2, c3 || sh(c2, 0.3)); R(x, y, w, 1, sh(base, -0.22)); R(x, M.fy - 2, w, 2, sh(base, -0.38)); R(x, M.fy - 3, w, 1, sh(base, -0.2)); return; }
   if (style === 'stripe') for (let i = x + 2; i < x + w; i += 6) { R(i, y, 2, h, c2); }
   else if (style === 'dots') for (let j = y + 3; j < y + h - 3; j += 5) for (let i = x + 2 + ((j - y) % 10 ? 3 : 0); i < x + w - 1; i += 6) P(i, j, c2);
   else if (style === 'flower') for (let j = y + 3, k = 0; j < y + h - 4; j += 7, k++) for (let i = x + 3 + (k & 1 ? 4 : 0); i < x + w - 2; i += 8) { R(i - 1, j, 3, 1, c2); R(i, j - 1, 1, 3, c2); P(i, j, sh(base, 0.35)); }
@@ -140,6 +141,80 @@ function wallp(base, style, c2) {
   else if (style === 'check') { for (let j = y; j < y + h; j += 6) for (let i = x + ((j - y) / 6 & 1 ? 3 : 0); i < x + w; i += 6) R(i, j, 3, 3, c2); }
   else { const r = rnd(M.seed); for (let i = 0; i < 3; i++) R(x + 3 + r() * (w - 10), y + 4 + r() * (h - 14), 3 + r() * 3, 1, c2); }
   R(x, y, w, 1, sh(base, -0.22)); R(x, M.fy - 2, w, 2, sh(base, -0.38)); R(x, M.fy - 3, w, 1, sh(base, -0.2));
+}
+// 27B-DINGE: Wände nach dem Baumarkt-Einkauf – Farbe, Muster-Tapeten (Streifen, Blumen, Karo, 80er-Geometrie) und Themen (Musik, Sport, Natur, Kinder)
+function wallNeu(x, y, w, h, base, style, c2, c3) {
+  const yb = M.fy - 3, r = rnd((M.hs || M.seed) * 7 + style.length * 131 + 3), X1 = x + w;
+  let ox = 0, oy = 0; const PL = [];   // 27B-FIX: Verschiebung des aktuellen Motivs + schon gesetzte Motive
+  const clip = (i, j, ww, hh, c) => { i += ox; j += oy; if (i >= x && j >= y + 1 && i + ww <= X1 && j + hh <= yb) R(i, j, ww, hh, c); }, dot = (i, j, c) => clip(i, j, 1, 1, c);
+  // 27B-FIX: Motive nur ganz zeigen – nicht halb hinter Lampe/Möbeln/Fenster/Bildern (M.wob aus dem Trockenlauf) und nicht am Rand angeschnitten
+  //   kleine Ecke dahinter ist ok (wirkt wie „hinter dem Schrank“), mehr als ein Fünftel verdeckt → Motiv weglassen; an der Hängelampe nie
+  const OB = M.wob || [], ok = (a0, b0, a1, b1) => { if (a0 < x + 1 || b0 < y + 2 || a1 > X1 - 1 || b1 > yb - 1) return false; const A = (a1 - a0 + 1) * (b1 - b0 + 1); let cov = 0;
+    for (const o of OB) { const iw = Math.min(a1 + 1, o[1]) - Math.max(a0, o[0]), ih = Math.min(b1 + 1, o[3]) - Math.max(b0, o[2]); if (iw <= 0 || ih <= 0) continue; if (o[2] === y && o[3] === y + 10) return false; cov += iw * ih; }
+    for (const o of PL) if (a0 <= o[1] + 1 && a1 >= o[0] - 1 && b0 <= o[3] + 1 && b1 >= o[2] - 1) return false;
+    return cov <= A * 0.12; };
+  // 27B-FIX: Motiv an der Rasterstelle oder leicht verschoben in eine freie Lücke setzen (so bleibt das Muster auch in vollen Zimmern erkennbar)
+  const DX = [0, -2, 2, -4, 4, -6, 6], fit = (a0, b0, a1, b1, my) => { const DY = my === 0 ? [0] : my === 2 ? [0, -2, 2] : [0, -2, 2, -4, 4];
+    for (const dy of DY) for (const dx of DX) if (ok(a0 + dx, b0 + dy, a1 + dx, b1 + dy)) { ox = dx; oy = dy; PL.push([a0 + dx, a1 + dx, b0 + dy, b1 + dy]); return true; } return false; };
+  if (style === 'w_paint') {   // frisch gestrichen: ganz feine Rollspuren, sonst ruhig
+    const lt = sh(base, 0.05), dk = sh(base, -0.04); for (let i = x + 6; i < X1; i += 13) R(i, y + 1, 1, yb - y - 1, lt);
+    for (let i = 0; i < (w * h) / 46; i++) dot(x + ((r() * w) | 0), y + 1 + ((r() * (yb - y - 1)) | 0), r() < 0.5 ? lt : dk); R(x, y + 1, w, 1, sh(base, 0.07)); return; }
+  if (style === 'w_streifen') {   // breite 80er-Blockstreifen mit Begleitlinie
+    for (let i = x + 1; i < X1; i += 9) { R(i, y, Math.min(3, X1 - i), yb - y, c2); if (i + 3 < X1) R(i + 3, y, 1, yb - y, sh(c2, 0.3)); if (i + 6 < X1) R(i + 6, y, 1, yb - y, c3); } return; }
+  if (style === 'w_blumen') {   // Blüten mit Blättchen, versetzt
+    const lf = mix(c2, '#4e7a3e', 0.6), lf2 = sh(lf, -0.2);
+    for (let j = y + 5, k = 0; j < yb - 2; j += 10, k++) for (let i = x + 4 + (k & 1 ? 6 : 0); i < X1 - 3; i += 12) { if (!fit(i - 3, j - 2, i + 3, j + 3)) continue;   // 27B-FIX
+      dot(i, j - 2, c2); clip(i - 1, j - 1, 3, 1, c2); clip(i - 2, j, 5, 1, c2); clip(i - 1, j + 1, 3, 1, c2); dot(i, j + 2, c2); dot(i - 1, j - 1, sh(c2, 0.3)); dot(i, j, c3);
+      dot(i + 2, j + 2, lf); dot(i + 3, j + 3, lf); dot(i + 2, j + 3, lf2); dot(i - 3, j + 2, lf2); }
+    return; }
+  if (style === 'w_karo') {   // Karo (Schotten-Art): breite Bahnen, dunkle Kreuzungen, feiner Faden
+    const m = mix(base, c2, 0.45), fd = sh(base, -0.07);
+    for (let j = y + 3; j < yb; j += 10) R(x, j, w, Math.min(3, yb - j), m); for (let i = x + 3; i < X1; i += 10) R(i, y, Math.min(3, X1 - i), yb - y, m);
+    for (let j = y + 3; j < yb; j += 10) for (let i = x + 3; i < X1; i += 10) R(i, j, Math.min(3, X1 - i), Math.min(3, yb - j), c2);
+    for (let j = y + 8; j < yb; j += 10) R(x, j, w, 1, fd); for (let i = x + 8; i < X1; i += 10) R(i, y, 1, yb - y, fd);
+    for (let j = y + 4; j < yb; j += 10) for (let i = x; i < X1; i += 2) dot(i, j, c3); for (let i = x + 4; i < X1; i += 10) for (let j = y + 1; j < yb; j += 2) dot(i, j, c3);
+    return; }
+  if (style === 'w_geo') {   // Memphis-80er: Dreiecke, Zickzack, Ringe, Punkte-Raster, Striche – dicht gestreut
+    const c4 = sh(base, -0.42), cs = [c2, c3, mix(c2, c3, 0.5)];
+    for (let j = y + 3, k = 0; j < yb - 3; j += 7, k++) for (let i = x + 2 + (k % 3) * 3, n = 0; i < X1 - 6; i += 9, n++) {
+      const q = (r() * 6) | 0, c = cs[(k + n) % 3]; if (!fit(i, j, i + 6, j + 4)) continue;   // 27B-FIX
+      if (q === 0) { dot(i + 2, j, c); clip(i + 1, j + 1, 3, 1, c); clip(i, j + 2, 5, 1, sh(c, -0.2)); }
+      else if (q === 1) { const z = [2, 1, 0, 1, 2, 1]; for (let s2 = 0; s2 < 6; s2++) dot(i + s2, j + z[s2], c); }
+      else if (q === 2) { clip(i, j, 3, 1, c); clip(i, j + 2, 3, 1, c); dot(i, j + 1, c); dot(i + 2, j + 1, c); }
+      else if (q === 3) { for (let a = 0; a < 3; a++) for (let b2 = 0; b2 < 2; b2++) dot(i + a * 2, j + b2 * 2, c4); }
+      else if (q === 4) { for (let s2 = 0; s2 < 4; s2++) dot(i + s2, j + 3 - s2, c); dot(i + 4, j + 3, c4); }
+      else { clip(i, j, 2, 2, c); dot(i + 3, j + 2, cs[(k + n + 1) % 3]); } }
+    return; }
+  if (style === 't_musik') {   // Notenlinien mit Noten, ab und zu eine Schallplatte
+    const ln = sh(base, -0.08);   // 27B-FIX: vin weg
+    for (let j = y + 6, k = 0; j < yb - 5; j += 12, k++) { for (let s = 0; s < 3; s++) R(x, j + s * 2, w, 1, ln);
+      for (let i = x + 3 + (k & 1 ? 6 : 0), n = 0; i < X1 - 8; i += 12, n++) { const c = n & 1 ? c3 : c2, q = (n + k * 3) % 4, hy = j + ((n + k) % 3) * 2 - 1;
+        if (q === 3 ? !fit(i + 1, j - 3, i + 5, j + 7, 0) : !fit(i, hy - 5, i + (q === 1 ? 8 : 5), hy + 2, 2)) continue;   // 27B-FIX
+        if (q === 3) { const T = ['.X..', '.XX.', '.X.X', '.XX.', 'XX..', 'X.XX', 'X.X.', '.XX.', '..X.', 'XX..'];   // 27B-FIX: Violinschlüssel statt dunkler Schallplatte (wirkte halb verdeckt wie ein Klecks)
+          for (let a = 0; a < T.length; a++) for (let b = 0; b < 4; b++) if (T[a][b] === 'X') dot(i + 1 + b, j - 3 + a, c); }
+        else if (q === 1) { clip(i, hy, 2, 2, c); clip(i + 5, hy, 2, 2, c); clip(i + 2, hy - 5, 1, 6, c); clip(i + 7, hy - 5, 1, 6, c); clip(i + 2, hy - 5, 6, 1, c); clip(i + 2, hy - 4, 6, 1, sh(c, -0.15)); }
+        else { clip(i, hy, 2, 2, c); clip(i + 2, hy - 5, 1, 6, c); dot(i + 3, hy - 5, c); dot(i + 4, hy - 4, c); dot(i + 4, hy - 3, c); } } }
+    return; }
+  if (style === 't_sport') {   // Fußbälle, Tennisbälle, Wimpel
+    const W0 = '#f6f2e8', bk = '#2a2a30';
+    for (let j = y + 4, k = 0; j < yb - 5; j += 10, k++) for (let i = x + 3 + (k & 1 ? 6 : 0), n = 0; i < X1 - 6; i += 11, n++) { const q = (n + k) % 3; if (!fit(i, j - 1, i + 6, j + 7)) continue;   // 27B-FIX
+      if (q === 0) { clip(i + 1, j, 3, 1, W0); clip(i, j + 1, 5, 3, W0); clip(i + 1, j + 4, 3, 1, sh(W0, -0.2)); dot(i + 2, j + 2, bk); dot(i + 1, j + 1, bk); dot(i + 3, j + 1, bk); dot(i + 1, j + 3, sh(W0, -0.35)); dot(i + 3, j + 3, sh(W0, -0.35)); dot(i + 2, j, sh(W0, -0.15)); }
+      else if (q === 1) { clip(i + 1, j + 1, 3, 1, '#d8e04a'); clip(i, j + 2, 5, 2, '#d8e04a'); clip(i + 1, j + 4, 3, 1, '#a8b030'); dot(i, j + 2, W0); dot(i + 1, j + 3, W0); dot(i + 3, j + 2, W0); dot(i + 4, j + 3, W0); }
+      else { clip(i, j, 1, 7, '#8a5a34'); clip(i + 1, j, 5, 1, c2); clip(i + 1, j + 1, 4, 1, c3); clip(i + 1, j + 2, 3, 1, c2); dot(i + 1, j + 3, c2); dot(i, j - 1, '#e8c860'); } }
+    return; }
+  if (style === 't_natur') {   // Farnzweige, kleine Blüten und Vögel
+    const g1 = '#5e8e4a', g2 = '#86b060', g3 = '#3e6a36', vg = sh(base, -0.45);
+    for (let j = y + 4, k = 0; j < yb - 7; j += 12, k++) for (let i = x + 4 + (k & 1 ? 6 : 0), n = 0; i < X1 - 6; i += 12, n++) { const q = (n + k) % 3; if (!fit(i - 2, j - 1, i + 9, j + 7)) continue;   // 27B-FIX
+      if (q !== 2) { clip(i, j, 1, 7, g3); dot(i, j - 1, g2); for (let s = 0; s < 3; s++) { const yy = j + 1 + s * 2; clip(i - 2, yy, 2, 1, s & 1 ? g1 : g2); clip(i + 1, yy + 1, 2, 1, s & 1 ? g2 : g1); } if (q === 1) { dot(i + 3, j + 5, c3); dot(i + 4, j + 4, c3); dot(i + 4, j + 5, sh(c3, 0.3)); dot(i + 5, j + 5, c3); dot(i + 4, j + 6, c3); } }
+      else { const m = [1, 0, 1, 0, 1]; for (let s = 0; s < 5; s++) dot(i + s, j + 2 + m[s], vg); dot(i + 6, j + 6, vg); dot(i + 7, j + 5, vg); dot(i + 8, j + 6, vg); } }
+    return; }
+  if (style === 't_kinder') {   // Luftballons, Sterne, Wölkchen
+    const bal = ['#e8504a', '#3e8ad8', '#f0c82c', '#5ab85a', c2], ys = '#f0c82c', cl = '#fbf8f0', str = sh(base, -0.35);
+    for (let j = y + 4, k = 0; j < yb - 7; j += 11, k++) for (let i = x + 3 + (k & 1 ? 7 : 0), n = 0; i < X1 - 6; i += 13, n++) { const q = (n + k) % 3; if (!fit(i, j, i + 7, j + 8)) continue;   // 27B-FIX
+      if (q === 0) { const c = bal[(n + k * 2) % bal.length]; clip(i + 1, j, 2, 1, c); clip(i, j + 1, 4, 3, c); clip(i + 1, j + 4, 2, 1, sh(c, -0.25)); dot(i + 1, j + 1, '#ffffff'); dot(i + 2, j + 5, str); dot(i + 1, j + 6, str); dot(i + 2, j + 7, str); }
+      else if (q === 1) { dot(i + 2, j, ys); clip(i + 1, j + 1, 3, 1, ys); clip(i, j + 2, 5, 1, ys); clip(i + 1, j + 3, 3, 1, ys); dot(i + 1, j + 4, sh(ys, -0.2)); dot(i + 3, j + 4, sh(ys, -0.2)); dot(i + 2, j + 2, '#fff6c0'); }
+      else { clip(i + 2, j + 1, 3, 1, cl); clip(i, j + 2, 7, 2, cl); clip(i + 1, j + 4, 5, 1, sh(cl, -0.12)); } }
+    return; }
 }
 const wains = (c, hh) => { R(M.x, M.fy - hh, M.w, hh, c); R(M.x, M.fy - hh, M.w, 1, sh(c, 0.25)); if (!DRY) for (let i = M.x + 4; i < M.x + M.w; i += 7) R(i, M.fy - hh + 2, 1, hh - 3, sh(c, -0.2)); R(M.x, M.fy - 1, M.w, 1, sh(c, -0.35)); };
 function win(x, y, w, h, cur, style) {
@@ -261,6 +336,8 @@ function floorS(f) {   // Boden-Band mit Muster (Dielen, Parkett, Teppichboden, 
   else if (k === 'parkett') for (let i = x; i < x + w; i += 3) R(i, y, 2, 1, ((i - x) / 3) & 1 ? sh(c, 0.1) : sh(c, -0.1));
   else if (k === 'teppich') { for (let i = x + 1; i < x + w; i += 4) P(i, y, sh(c, 0.12)); for (let i = x + 3; i < x + w; i += 5) P(i, y, sh(c, -0.12)); }
   else if (k === 'lino') for (let i = x; i < x + w; i += 2) P(i, y, ((i - x) >> 1) & 1 ? sh(c, 0.12) : sh(c, -0.08));
+  else if (k === 'fliese') for (let i = x; i < x + w; i += 3) { const a = ((i - x) / 3) & 1; R(i, y, 3, 1, a ? sh(c, 0.14) : sh(c, -0.06)); R(i, y + 1, 3, 1, a ? sh(c, -0.3) : sh(c, -0.18)); P(i, y, sh(c, -0.22)); }   // 27B-DINGE
+  else if (k === 'lino2') for (let i = x; i < x + w; i += 4) { R(i, y, 2, 1, sh(c, 0.1)); P(i + 2, y, sh(c, -0.12)); P(i + 3, y, '#c8b878'); }   // 27B-DINGE: Linoleum mit 80er-Muster
   else for (let i = x + 4; i < x + w; i += 5) P(i, y, sh(c, -0.25));
 }
 // Hindernisse/Flächen im Raum (für das Platzieren der Dinge)
@@ -310,7 +387,7 @@ const STYLE_OF = () => M.sty || styleOf(M.seed, M.kind, M.tier, M.v);
 const ROOMS = {
   kitchen() {
     const { x, y, w, fy, tier: t } = M, S = STYLE_OF(), cab = [S.acc === '#c8642a' ? '#c89a6a' : '#b8ab8c', ['#d98a3c', '#c8a050', '#7a9a6a', '#e8dcc0'][M.hs & 3], ['#7a4a2a', '#e8e0d0', '#5a3a22'][M.hs % 3]][t], topC = ['#8a8474', '#f2e8d0', '#d8d2c8'][t];
-    wallp(S.w[0], S.w[1], S.w[2]); floorS(S.f);
+    wallp(S.w[0], S.w[1], S.w[2], S.w[3]); floorS(S.f);
     const cook = N('cook') > 0, eat = N('eat') > 0, r = rnd(M.seed);
     // Kühlschrank (arm: alter, runder; reich: Kühl-Gefrier-Kombi)
     const fc = t === 0 ? '#a8c8b8' : t === 1 ? '#f2efe6' : '#e8dcc0', fh = t === 2 ? 26 : 23; box(x + 2, fy - fh, 10, fh, fc, sh(fc, -0.4)); R(x + 3, fy - fh + 1, 8, 1, sh(fc, 0.15)); R(x + 3, fy - (t === 2 ? 15 : 16), 8, 1, sh(fc, -0.3)); R(x + 10, fy - fh + 2, 1, 4, '#8a8c92'); R(x + 10, fy - 13, 1, 5, '#8a8c92');
@@ -340,7 +417,7 @@ const ROOMS = {
     slot('idle', 'stand', cx + cw - 5, { st: 'home' });
   },
   living() {
-    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed), S = STYLE_OF(); wallp(S.w[0], S.w[1], S.w[2]); if (t === 2 && S.w[1] !== 'wood') wains('#7a5234', 9); floorS(S.f);
+    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed), S = STYLE_OF(); wallp(S.w[0], S.w[1], S.w[2], S.w[3]); if (t === 2 && S.w[1] !== 'wood') wains('#7a5234', 9); floorS(S.f);
     const tvI = takeG('tv'); M.tvOn = !!tvI && N('tv') + N('tvk') > 0 && !M.allAsleep;
     let tvx = x + w - 2, tvG = null; if (tvI) { tvx = x + w - tvI.k.w - 3; tvG = putAt(tvI, tvx, fy) || { x: tvx, w: tvI.k.w, top: fy - tvI.k.h, cab: fy - 8 }; ob(tvx, tvx + tvI.k.w, tvG.top - 6, fy); const v = takeG('tv2'); if (v) putAt(v, tvx, fy, tvG); }
     // Musik-Ecke links (was der Haushalt hat), sonst bleibt der Platz für Pflanze/Regal
@@ -360,7 +437,7 @@ const ROOMS = {
     slot('tvk|play|game', 'floor', tvx - 7, { st: 'tv' }); slot('idle', 'stand', sx + sw + 5, { st: 'home' }); slot('idle', 'stand', x + w - 30, { st: 'home', dir: -1 });
   },
   bedroom() {
-    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed), S = STYLE_OF(); wallp(S.w[0], S.w[1], S.w[2]); floorS(S.f);
+    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed), S = STYLE_OF(); wallp(S.w[0], S.w[1], S.w[2], S.w[3]); floorS(S.f);
     const col = t === 0 ? '#8a8c92' : S.acc, n = M.beds || 2, bw = n > 1 ? 34 : 28, bx = x + 4;
     winR(bx + 14, y + 6, 13, 11, t === 0 ? null : t === 1 ? '#f0e4c6' : sh(col, 0.2)); lampR(bx + bw + 6, t === 0 ? 0 : t === 2 ? 2 : 1);
     bed(bx, fy, bw, t, col, n); ob(bx, bx + bw, fy - 18, fy); nightstand(bx + bw + 1, fy, t, M.lit && NF > 0.4); ob(bx + bw + 1, bx + bw + 8, fy - 13, fy);
@@ -374,7 +451,7 @@ const ROOMS = {
     slot('idle', 'stand', wx - 4, { st: 'home', dir: -1 }); slot('idle', 'stand', bx + bw + 12, { st: 'home' });
   },
   kidroom() {
-    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed), S = STYLE_OF(); wallp(S.w[0], S.w[1], S.w[2]); floorS(t === 0 ? FL.arm[0] : ['#c8a468', 'dielen']);
+    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed), S = STYLE_OF(); wallp(S.w[0], S.w[1], S.w[2], S.w[3]); floorS(t === 0 ? FL.arm[0] : ['#c8a468', 'dielen']);
     const bx = x + 3, bw = 26, c1 = S.acc, wood = t === 0 ? '#7a7e86' : '#b8844a', bunk = (M.kids || 1) > 1;
     if (bunk) { bed(bx, fy, bw, t === 0 ? 0 : 1, c1, 1, { kid: 1, y: fy - 16 }); R(bx, fy - 31, 2, 31, wood); R(bx + bw - 2, fy - 26, 2, 26, wood); R(bx + bw - 5, fy - 16, 1, 16, wood); if (!DRY) for (let j = fy - 13; j < fy - 1; j += 4) R(bx + bw - 5, j, 3, 1, wood); ob(bx, bx + bw, fy - 32, fy); }
     else ob(bx, bx + bw, fy - 18, fy);
@@ -389,7 +466,7 @@ const ROOMS = {
     slot('play|idle', 'floor', bx + bw + 9, { st: 'play' }); slot('play|idle', 'floor', bx + bw + 22, { st: 'play' }); slot('idle', 'stand', x + (w >> 1) + 12, { st: 'home' });
   },
   study() {
-    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed), S = STYLE_OF(); wallp(S.w[0], S.w[1], S.w[2]); floorS(S.f);
+    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed), S = STYLE_OF(); wallp(S.w[0], S.w[1], S.w[2], S.w[3]); floorS(S.f);
     winR(x + 28, y + 6, 13, 11, t === 0 ? null : '#d8c4a0'); lampR(x + (w >> 1), t === 0 ? 0 : t === 2 ? 4 : 1);
     let bk = M.items && M.items.find(it => it.k.id === 'buecherregal' && !M.taken.has(it.k.id)); if (bk) { putAt(bk, x + 3, fy); ob(x + 3, x + 17, fy - 27, fy); } else { shelf(x + 3, fy, 14, t === 0 ? 14 : 20, 'books', t === 2 ? '#6a3e22' : '#9a6a3a'); ob(x + 3, x + 17, fy - (t === 0 ? 14 : 20), fy); if (t === 0) surf(x + 4, x + 16, fy - 14); }
     const pc = M.items && M.items.find(it => it.k.id === 'heimcomputer' && !M.taken.has(it.k.id)), dx = x + w - 24;
@@ -418,7 +495,7 @@ const ROOMS = {
   flat() {   // kleine Wohnung in einem Block: v = 0 Familie, 1 Student, 2 Senioren
     const { x, y, w, fy, tier: t } = M, r = rnd(M.seed), v = M.v || 0, S = STYLE_OF();
     if (M.vacant) { wallp('#d8d2c0', 'raufaser', '#c8c2ae'); floorS(['#a8a090', 'dielen']); win(x + (w >> 1) - 6, y + 5, 12, 10, null); R(x + 4, fy - 5, 7, 5, '#b08a54'); R(x + 13, fy - 3, 5, 3, '#c49a64'); R(x + 5, fy - 4, 5, 1, '#8a6a3a'); if (!DRY) { R(x + w - 12, y + 3, 1, 4, '#d8d8d0'); P(x + w - 13, y + 6, '#d8d8d0'); R(x + 3, fy - 2, 2, 2, '#e8e4d8'); } return; }
-    wallp(S.w[0], S.w[1], S.w[2]); floorS(v === 1 ? ['#9a9484', t ? 'teppich' : 'lino'] : S.f);
+    wallp(S.w[0], S.w[1], S.w[2], S.w[3]); floorS(v === 1 ? ['#9a9484', t ? 'teppich' : 'lino'] : S.f);
     const col = t === 0 ? '#8a8c92' : S.acc, n = M.beds || 1, bw = n > 1 ? 24 : 19;
     if (v === 1 && t === 0) { R(x + 2, fy - 4, bw, 4, '#d8d2c2'); R(x + 2, fy - 4, bw, 1, '#f2efe6'); R(x + 2, fy - 1, bw, 1, '#a8a294'); R(x + 3, fy - 7, 6, 3, '#fffdf4'); slot('sleep', 'lie', x + 7, { y: fy - 3, st: 'sleep' }); M.front.push(() => { if (M.used && M.slots.some((s2, i) => M.used[i] && s2.pose === 'lie')) { R(x + 9, fy - 6, bw - 8, 3, col); R(x + 9, fy - 6, 2, 3, '#fffdf4'); } else { R(x + 9, fy - 5, bw - 8, 2, col); } }); ob(x + 2, x + 2 + bw, fy - 8, fy); }   // Matratze auf dem Boden
     else { bed(x + 1, fy, bw, v === 2 ? 1 : Math.min(t, 1), col, n); ob(x + 1, x + 1 + bw, fy - 16, fy); }
@@ -692,8 +769,8 @@ function petOf(ps, b, hs) {
 function decorate(pl, res, b) {
   const groups = pl.units ? pl.rooms.filter(r => r.kind === 'flat' && !r.vacant).map(r => [r, res.filter(p => (p.unit || 0) === r.unit)]) : [[null, res]];
   for (const [rm0, ps] of groups) {
-    const rooms = rm0 ? [rm0] : pl.rooms.filter(r => HOMEK[r.kind]), hs = hhOf(ps) || ((b.id * 131 + 7 + (rm0 ? rm0.unit * 977 : 0)) | 0), its = hhItems(ps), pt = ps.length ? petOf(ps, b, hs) : null;
-    for (const r of rooms) { r.hs = hs; r.items = []; r.sty = styleOf(hs, r.kind, r.tier, r.v); r.pet = null; }
+    const rooms = rm0 ? [rm0] : pl.rooms.filter(r => HOMEK[r.kind]), hh0 = hhOf(ps), hs = hh0 || ((b.id * 131 + 7 + (rm0 ? rm0.unit * 977 : 0)) | 0), its = hhItems(ps), pt = ps.length ? petOf(ps, b, hs) : null;
+    for (const r of rooms) { r.hs = hs; r.items = []; r.sty = styleOf(hs, r.kind, r.tier, r.v); r.pet = null; if (window.EINKAUF && hh0) try { r.sty = EINKAUF.stil(hh0, r.kind, r.sty) || r.sty; } catch (e) { /* egal */ } }   // 27B-DINGE: gestrichen/tapeziert (Baumarkt)
     for (const it of its) { const tg = rooms.length === 1 ? rooms[0] : it.k.raum.map(k => rooms.find(r => r.kind === k)).find(Boolean); if (tg) tg.items.push(it); }
     // Probelauf: was im Wunsch-Raum keinen Platz findet, wandert in den nächsten passenden Raum des Haushalts
     if (rooms.length > 1) for (let pass = 0; pass < 2; pass++) { const left = []; DRY = 1; for (const r of rooms) { M = r; resetRoom(r); r.occ = r.occ || {}; try { ROOMS[r.kind](); } catch (e) { /* egal */ } for (const it of r.items) if (!r.taken.has(it.k.id)) left.push([it, r]); } DRY = 0; if (!left.length) break;
@@ -721,7 +798,7 @@ function wants(p, b, pl, ctx) {
 }
 function assign(st) {
   const pl = st.pl, b = pl.b, S = G.S;
-  for (const rm of pl.rooms) { M = rm; resetRoom(rm); rm.occ = {}; rm.used = {}; rm.ppl = 0; rm.awake = 0; DRY = 1; try { ROOMS[rm.kind](); } catch (e) { /* Raum bleibt leer */ } DRY = 0; }
+  for (const rm of pl.rooms) { M = rm; resetRoom(rm); rm.occ = {}; rm.used = {}; rm.ppl = 0; rm.awake = 0; DRY = 1; try { ROOMS[rm.kind](); } catch (e) { /* Raum bleibt leer */ } DRY = 0; rm.wob = rm.ob.slice(); }   // 27B-FIX: Möbel-/Lampenflächen für die Tapeten-Motive
   const inside = S.people.filter(p => p.loc === b.id && p.st === 'in').sort((x, y) => x.id - y.id), ctx = { staff: inside.some(p => p.job === b.id && p.act && p.act.type === 'arbeit'), cust: inside.filter(p => p.job !== b.id).length, open: st.open }, figs = []; let more = 0;
   // Personal zuerst, dann der Rest (damit Theke und Ofen besetzt sind)
   const order = inside.filter(p => p.job === b.id).concat(inside.filter(p => p.job !== b.id));

@@ -976,15 +976,37 @@ function finalPass(cx, cy, F) {
     }
   }
 }
-function render(dt) {
-  F = frameLight();
-  const S = SIM.S, cx = Math.round(cam.x), cy = Math.round(cam.y), Tm = SIM.clockT;
-  const amb = F.amb, sun = F.sun, lamp = F.lamp, emiK = F.emiK, wetAmt = 0.25 + 0.75 * F.wet;
-  const ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = lamp / LSC, ie = emiK / ESC;
-  const skyR = ar * 0.32 + sun[0] * 0.035, skyG = ag * 0.36 + sun[1] * 0.035, skyB = ab * 0.48 + sun[2] * 0.04;
-  if (F.rain) for (let q = 0; q < 63; q++) RIP[q] = 0.8 + 0.2 * Math.sin(Math.hypot(q % 9 - 4, ((q / 9) | 0) - 3) * 2.2 - Tm * 9);
-  NOF.fill(0); let _t = performance.now(); const PR = (k) => { const n = performance.now(); PROF[k] = (PROF[k] || 0) * 0.95 + (n - _t) * 0.05; _t = n; };
-  // 1) statische Welt – fertig beleuchtet zwischengespeichert, solange Kamera, Licht (fein gestuft) und gebackene Welt gleich bleiben; nur Wasser wird je Bild neu berechnet
+// 27B-LEISTUNG: Nebel-Durchgang (6) aus render() herausgelöst – gleicher Code
+function fogPass(cx, cy, Tm, sun, lamp) {
+  smk.fill(0);
+  const ox4 = Math.floor(cx / 4), oy4 = Math.floor(cy / 4);
+  for (const p of vparts) if (p.k === 'smoke') {
+    const [sx, sy] = toScreen(p.x, p.y, p.z), gx = sx / 4 - ox4, gy = sy / 4 - oy4, rr = (p.r + p.t * (p.fog ? 3.5 : 2.2)) / 4, a = Math.sin(Math.PI * p.t / p.life) * (p.fog ? 0.5 : p.steam ? 0.36 : 0.42) * (1 - F.dark * 0.3);
+    for (let y = Math.max(0, Math.floor(gy - rr)); y <= Math.min(fh - 1, gy + rr); y++) for (let x = Math.max(0, Math.floor(gx - rr)); x <= Math.min(fw - 1, gx + rr); x++) { const ex = x - gx, ey = (y - gy) * 1.2, q = Math.sqrt(ex * ex + ey * ey) / rr; if (q < 1) smk[y * fw + x] += (1 - q * q) * a; }
+  }
+  const S0 = SIM.S, dl = SIM.dayLight(), morning = S0.time > 0.16 && S0.time < 0.42 ? Math.sin((S0.time - 0.16) / 0.26 * Math.PI) : 0;
+  const fk = SIM.fogK, fogA = (0.035 + morning * 0.2 + F.dark * 0.16 + F.wet * 0.2) * fk + Math.max(0, fk - 0.55) * 0.3 * Math.max(F.dark, morning); // Herz des Tals lichtet den Nebel
+  const fb = mix3(FOGN, FOGD, F.day), lockC = mix3(LOCKN, LOCKD, F.day);
+  const fbr = fb[0] * 0.6 + sun[0] * 0.18, fbg = fb[1] * 0.6 + sun[1] * 0.18, fbb = fb[2] * 0.6 + sun[2] * 0.18;
+  const wnd = Tm * (0.05 + 0.02 * Math.sin(Tm * 0.02));
+  for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
+    const gx = x + ox4, gy = y + oy4, sx = gx * 4 + 2 - OX, sy = gy * 4 + 2 - OY, X = sy + sx / 2, Y = sy - sx / 2;
+    let n = vnoise(X * 0.016 + wnd * 0.9, Y * 0.022 - Tm * 0.012, 41) * 0.62 + vnoise(X * 0.045 - Tm * 0.03, Y * 0.05 + Tm * 0.02, 42) * 0.38;
+    let d = clamp((n - 0.3) * 1.9, 0, 1) * fogA;
+    let lr = fbr, lg = fbg, lb = fbb;
+    const inMap = gx >= 0 && gy >= 0 && gx < FW4 && gy < FH4, ci = gy * FW4 + gx;
+    if (inMap) {
+      const fm = FMM[ci]; if (fm > 0) d += fm * (0.35 + 0.45 * n);
+      const k3 = ci * 3; lr += FLM[k3] * lamp * 0.16; lg += FLM[k3 + 1] * lamp * 0.16; lb += FLM[k3 + 2] * lamp * 0.16;
+    }
+    const sm = smk[y * fw + x]; if (sm > 0) d += sm;
+    let lk = inMap ? LKM[ci] : 1;
+    if (lk > 0.01) { const nz = vnoise(X * 0.035 + Tm * 0.08, Y * 0.04 - Tm * 0.03, 43); if (lk < 0.99) lk = clamp(lk + (nz - 0.5) * 2.4 * lk * (1 - lk), 0, 1);   /* NEBELRAND: Rand wogt leicht */ const dn = lk * (0.84 + 0.14 * nz); if (dn > d) { const q = clamp((dn - d) * 2, 0, 1); lr += (lockC[0] * 0.9 - lr) * q * lk; lg += (lockC[1] * 0.9 - lg) * q * lk; lb += (lockC[2] * 0.9 - lb) * q * lk; d = dn; } }
+    const j = (y * fw + x) * 4; fogD[j] = Math.min(0.94, d); fogD[j + 1] = lr; fogD[j + 2] = lg; fogD[j + 3] = lb;
+  }
+}
+// 27B-LEISTUNG: Welt-Durchgang (1) aus render() herausgelöst – gleicher Code, nur eigene Funktion
+function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB, wetAmt) {
   const wsig = Math.round(F.sunI * 160) + ',' + Math.round(F.dark * 160) + ',' + Math.round(F.warm * 80) + ',' + Math.round(F.wet * 100) + (F.rain ? 'r' : '');
   if (!WS.r) { WS.r = new Float32Array(N); WS.g = new Float32Array(N); WS.b = new Float32Array(N); WS.v = new Uint16Array(N); WS.a = new Uint8Array(N); }
   if (WS.sig !== wsig) { WS.sig = wsig; if (++WS.ver > 65000) { WS.v.fill(0); WS.ver = 1; } }
@@ -1017,6 +1039,17 @@ function render(dt) {
       fR[o] = r * rip + skyR * sk2; fG[o] = g * rip + skyG * sk2; fB[o] = b * rip + skyB * sk2;
     }
   }
+}
+function render(dt) {
+  F = frameLight();
+  const S = SIM.S, cx = Math.round(cam.x), cy = Math.round(cam.y), Tm = SIM.clockT;
+  const amb = F.amb, sun = F.sun, lamp = F.lamp, emiK = F.emiK, wetAmt = 0.25 + 0.75 * F.wet;
+  const ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = lamp / LSC, ie = emiK / ESC;
+  const skyR = ar * 0.32 + sun[0] * 0.035, skyG = ag * 0.36 + sun[1] * 0.035, skyB = ab * 0.48 + sun[2] * 0.04;
+  if (F.rain) for (let q = 0; q < 63; q++) RIP[q] = 0.8 + 0.2 * Math.sin(Math.hypot(q % 9 - 4, ((q / 9) | 0) - 3) * 2.2 - Tm * 9);
+  NOF.fill(0); let _t = performance.now(); const PR = (k) => { const n = performance.now(); PROF[k] = (PROF[k] || 0) * 0.95 + (n - _t) * 0.05; _t = n; };
+  // 1) statische Welt – fertig beleuchtet zwischengespeichert, solange Kamera, Licht (fein gestuft) und gebackene Welt gleich bleiben; nur Wasser wird je Bild neu berechnet
+  worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB, wetAmt);   // 27B-LEISTUNG: eigene Funktion (wird vom Browser zuverlässig optimiert; in der Riesen-Funktion render() lief die Schleife je nach Stand bis 10× langsamer)
   PR('world');
   if (window.BAUANTRAG && BAUANTRAG.weltAn) BAUANTRAG.welt({ fR, fG, fB, KIND, DEP, W, VW, VH, cx, cy, OX, OY, F });   // BAUANTRAG: Absteckung (Pflöcke, Band, Schild) im Licht-Bild, Häuser davor verdecken sie
   // 2) Figuren (von hinten nach vorne)
@@ -1161,32 +1194,7 @@ function render(dt) {
   // 6) Nebel: Bodennebel, gesperrtes Land, Nebelmaschinen, Rauch
   const fkey = cx + ',' + cy + ',' + fw + ',' + fh; FC.n++;
   if (FC.k !== fkey || FC.buf !== fogD || !(FC.n % ((window.GQ && GQ.fogEvery) || 2))) { FC.k = fkey; FC.buf = fogD;
-  smk.fill(0);
-  const ox4 = Math.floor(cx / 4), oy4 = Math.floor(cy / 4);
-  for (const p of vparts) if (p.k === 'smoke') {
-    const [sx, sy] = toScreen(p.x, p.y, p.z), gx = sx / 4 - ox4, gy = sy / 4 - oy4, rr = (p.r + p.t * (p.fog ? 3.5 : 2.2)) / 4, a = Math.sin(Math.PI * p.t / p.life) * (p.fog ? 0.5 : p.steam ? 0.36 : 0.42) * (1 - F.dark * 0.3);
-    for (let y = Math.max(0, Math.floor(gy - rr)); y <= Math.min(fh - 1, gy + rr); y++) for (let x = Math.max(0, Math.floor(gx - rr)); x <= Math.min(fw - 1, gx + rr); x++) { const ex = x - gx, ey = (y - gy) * 1.2, q = Math.sqrt(ex * ex + ey * ey) / rr; if (q < 1) smk[y * fw + x] += (1 - q * q) * a; }
-  }
-  const S0 = SIM.S, dl = SIM.dayLight(), morning = S0.time > 0.16 && S0.time < 0.42 ? Math.sin((S0.time - 0.16) / 0.26 * Math.PI) : 0;
-  const fk = SIM.fogK, fogA = (0.035 + morning * 0.2 + F.dark * 0.16 + F.wet * 0.2) * fk + Math.max(0, fk - 0.55) * 0.3 * Math.max(F.dark, morning); // Herz des Tals lichtet den Nebel
-  const fb = mix3(FOGN, FOGD, F.day), lockC = mix3(LOCKN, LOCKD, F.day);
-  const fbr = fb[0] * 0.6 + sun[0] * 0.18, fbg = fb[1] * 0.6 + sun[1] * 0.18, fbb = fb[2] * 0.6 + sun[2] * 0.18;
-  const wnd = Tm * (0.05 + 0.02 * Math.sin(Tm * 0.02));
-  for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
-    const gx = x + ox4, gy = y + oy4, sx = gx * 4 + 2 - OX, sy = gy * 4 + 2 - OY, X = sy + sx / 2, Y = sy - sx / 2;
-    let n = vnoise(X * 0.016 + wnd * 0.9, Y * 0.022 - Tm * 0.012, 41) * 0.62 + vnoise(X * 0.045 - Tm * 0.03, Y * 0.05 + Tm * 0.02, 42) * 0.38;
-    let d = clamp((n - 0.3) * 1.9, 0, 1) * fogA;
-    let lr = fbr, lg = fbg, lb = fbb;
-    const inMap = gx >= 0 && gy >= 0 && gx < FW4 && gy < FH4, ci = gy * FW4 + gx;
-    if (inMap) {
-      const fm = FMM[ci]; if (fm > 0) d += fm * (0.35 + 0.45 * n);
-      const k3 = ci * 3; lr += FLM[k3] * lamp * 0.16; lg += FLM[k3 + 1] * lamp * 0.16; lb += FLM[k3 + 2] * lamp * 0.16;
-    }
-    const sm = smk[y * fw + x]; if (sm > 0) d += sm;
-    let lk = inMap ? LKM[ci] : 1;
-    if (lk > 0.01) { const nz = vnoise(X * 0.035 + Tm * 0.08, Y * 0.04 - Tm * 0.03, 43); if (lk < 0.99) lk = clamp(lk + (nz - 0.5) * 2.4 * lk * (1 - lk), 0, 1);   /* NEBELRAND: Rand wogt leicht */ const dn = lk * (0.84 + 0.14 * nz); if (dn > d) { const q = clamp((dn - d) * 2, 0, 1); lr += (lockC[0] * 0.9 - lr) * q * lk; lg += (lockC[1] * 0.9 - lg) * q * lk; lb += (lockC[2] * 0.9 - lb) * q * lk; d = dn; } }
-    const j = (y * fw + x) * 4; fogD[j] = Math.min(0.94, d); fogD[j + 1] = lr; fogD[j + 2] = lg; fogD[j + 3] = lb;
-  }
+  fogPass(cx, cy, Tm, sun, lamp);   // 27B-LEISTUNG: eigene Funktion (siehe worldPass)
   }
   PR('fog');
   finalPass(cx, cy, F); const night = F.dark, offx = cx & 3, offy = cy & 3;
@@ -1403,6 +1411,7 @@ const NAPI = { ground: (X, Y, sx, sy) => gAt(X, Y, sx, sy), W, H, OX, OY, MW, MH
 // ---------- Hauptschleife ----------
 // PRUEF26: Bildschleife läuft auch nach einem Fehler weiter
 function frame(ts) { try { frameIn(ts); } catch (e) { if (!frame.w) { frame.w = 1; console.error('frame', e); } } requestAnimationFrame(frame); }
+let simDebt = 0;   // 27B-LEISTUNG: Spielzeit, die noch nachgerechnet wird
 function frameIn(ts) {
   BMRUN = true;   // BAUMOMENT: erst ab dem ersten Bild (nicht beim Laden)
   const ts0 = performance.now();
@@ -1414,7 +1423,7 @@ function frameIn(ts) {
   litPoll(real); flPoll(real); spPoll(real);   // FLAECHE · SPORT
   if (cineOn && performance.now() - cineT > 6000 && !(window.REGIE && REGIE.busy)) cineOn = false;   // Sicherung: Regie-Kamera ohne Regie hängt fest → Eingaben wieder frei
   if (cineOn) SIM.cineTick(real);
-  { const t0 = performance.now(); if (!paused && !uiHold) { let dt = real * S.speed; inSim = true; SIM.inFrame = true; try { while (dt > 0) { const d = Math.min(dt, 0.05); SIM.step(d); dt -= d; } } finally { inSim = false; SIM.inFrame = false; } /* TEMPO: SIM.inFrame */ G._tick(real); } PROF.sim = (PROF.sim || 0) * 0.95 + (performance.now() - t0) * 0.05; }
+  { const t0 = performance.now(); if (!paused && !uiHold) { let dt = real * S.speed + simDebt; simDebt = 0; inSim = true; SIM.inFrame = true; try { while (dt > 0) { const d = Math.min(dt, 0.05); SIM.step(d); dt -= d; if (dt > 0 && performance.now() - t0 > 14) { simDebt = Math.min(dt, 0.6); break; } } } finally { inSim = false; SIM.inFrame = false; }   /* 27B-LEISTUNG: höchstens ~14 ms Simulation je Bild, der Rest kommt in den nächsten Bildern (vorher stapelten sich bei 3× nach einem schweren Schritt bis zu 6 Schritte in einem Bild) */ } else simDebt = 0; if (!paused && !uiHold) { /* TEMPO: SIM.inFrame */ G._tick(real); } PROF.sim = (PROF.sim || 0) * 0.95 + (performance.now() - t0) * 0.05; }
   if (pan.vx || pan.vy) { cam.x += pan.vx * real; cam.y += pan.vy * real; pan.vx *= 0.9; pan.vy *= 0.9; if (Math.abs(pan.vx) < 2) pan.vx = 0; if (Math.abs(pan.vy) < 2) pan.vy = 0; clampCam(); }
   const fp = cineOn ? null : SIM.followPos(); if (fp && !gest) { const [sx, sy] = toScreen(fp[0], fp[1] - 3, 0), k = Math.min(1, real * 4); cam.x += (sx - VW / 2 - cam.x) * k; cam.y += (sy - VH / 2 - cam.y) * k; clampCam(); }
   zoomSettle(real);

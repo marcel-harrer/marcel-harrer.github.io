@@ -4,7 +4,7 @@
 // Baumenü mit Kategorien + Unter-Reitern, Kopfzeile mit Kalender/Einwohner/Herz/Ansehen, Anheften von Personen.
 {
 const $ = id => document.getElementById(id);
-const GAME_VERSION = window.GAME_VERSION = '0.27a';   // Spielversion – nur hier ändern
+const GAME_VERSION = window.GAME_VERSION = '0.27b';   // Spielversion – nur hier ändern
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let sheetKind = null, sheetObj = null, newConfirm = false, sheetT = 0;
 const GG = () => window.G || {};
@@ -59,6 +59,7 @@ const PIX = {
   pop: ['..nnn..', '.nsssn.', '.sksks.', '.sssss.', '..sss..', '.BBBBB.', 'BBBBBBB'], star: ['...y...', '..yyy..', 'yyyyyyy', '.yyyyy.', '.yy.yy.', 'yy...yy'],
   bag: ['..NNN..', '.N...N.', 'nnnnnnn', 'nYnnnYn', 'nnnnnnn', 'nnnnnnn'], pin: ['..rrr..', '.rprrr.', '.rrrrr.', '..rrr..', '...k...', '...k...', '...k...'], eye: ['.kkkkk.', 'kwwBwwk', 'kwBkBwk', 'kwwBwwk', '.kkkkk.'],
   coin: ['.YYYYY.', 'YyyyyyY', 'YyyYyyY', 'YyyYyyY', 'YyyyyyY', '.YYYYY.'], cal: ['kRkkkRk', 'RRRRRRR', 'wwwwwww', 'wkwkwkw', 'wwwwwww', 'wkwkwww'], cloud: ['..www..', '.wwwww.', 'wwwwwww', '.b.b.b.', 'b.b.b..'], quest: ['...y...', '..yYy..', '.yYYYy.', 'yYYYYYy', '.yYYYy.', '..yYy..', '...y...'],
+  lock: ['..kkk..', '.k...k.', '.k...k.', 'YYYYYYY', 'YyyyyyY', 'YyykyyY', 'YyykyyY', 'YYYYYYY'], tick: ['......G', '.....Gg', 'G...Gg.', 'gG.Gg..', '.gGg...', '..g....'],   // 27B-MENSCHEN
   mail: ['wwwwwww', 'wRwwwRw', 'wwRwRww', 'wwwRwww', 'wwwwwww'], house: ['...r...', '..rrr..', '.rrrrr.', 'rrrrrrr', '.wwwww.', '.wnwbw.', '.wnwww.'],
 };
 const pixC = {};
@@ -230,6 +231,8 @@ body.dlg-open #dock{visibility:hidden}
 @media (max-height:480px) and (min-width:640px){.kf-grid{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:12px}.kf-l h2{font-size:22px;line-height:1}.kf-l .kf-sub{font-size:15px;line-height:1.15}.kf-l .kf-now{margin:3px 0}.kf-l .row{flex-wrap:wrap;gap:5px;margin-top:4px}.kf-l .row button{flex:1 1 40%;min-height:36px;font-size:15px;padding:2px 4px;white-space:nowrap}.kf-r{padding-right:50px}.kf-hd{padding-right:0}.kf-l .kf-port{width:72px;height:72px}.kf-l .kf-port .kpc{width:66px;height:66px}.kf-tiles{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0;gap:4px}.kf-tiles button{min-height:40px;padding:1px 8px}.kf-tiles b{font-size:16px}.kf-tiles small{font-size:13px}.kf-subh{margin-top:0}.kf-subh button{min-height:34px}.kf-tabs{margin-top:0;gap:2px}.kf-tabs button{font-size:13px;min-height:34px;padding:2px 2px;flex:0 1 auto}.kf-big .kpc{width:84px;height:84px}.kf-pane{min-height:0}}
 @media (max-width:420px){.kf-tabs button{font-size:14px;padding:2px 2px}}
 .kf-hd{display:flex;gap:10px;align-items:flex-start;padding-right:46px}
+/* 27B-MENSCHEN: Lebensweg, Siegel, Erreicht, Fragen, Chip-Punkte */.lw-satz{margin:2px 0 3px;font-size:18px;color:#5a300a;font-style:italic}.lw-wort{font-size:15px;color:var(--ink);opacity:.85}.lw-seals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:4px 0}.lw-s{display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.05;min-width:0}.lw-s img{width:48px;height:48px;image-rendering:pixelated}.lw-s b{font-weight:400;font-size:15px;color:var(--brass-hi);max-width:100%;overflow-wrap:anywhere}.lw-s small{font-size:13px;opacity:.8;max-width:100%;overflow-wrap:anywhere}.lw-s.grau b{opacity:.6;color:var(--ink)}.lw-sagt{font-size:17px;font-style:italic;margin:2px 0}.lw-lock{display:flex;align-items:center;gap:6px;margin:4px 0;padding:4px 8px;border:1px dashed #8a6a3a;background:#00000030;font-size:16px;opacity:.9}.lw-er{list-style:none;margin:2px 0;padding:0}.lw-er li{display:flex;gap:6px;align-items:flex-start;margin:2px 0;font-size:16px;line-height:1.1}.lw-er li .kico{margin-top:3px;flex:none}.lw-er small{opacity:.75;font-size:14px}.lw-er li.z span{color:#ffd27a}.lw-q{display:flex;flex-direction:column;gap:6px;margin-top:4px}.lw-qi button{width:100%;min-height:40px;text-align:left;font-size:17px}.lw-qi button small{font-size:13px;opacity:.8}.lw-qi button[disabled]{opacity:.6}.lw-ans{margin:3px 0 0 6px;font-size:16px;font-style:italic;line-height:1.12}.lw-kasse{margin:2px 0 0;opacity:.9}#kfrow button.on{border-color:#f5d88a}
+#kpins .lwd{position:absolute;left:3px;bottom:1px;display:flex;gap:2px;padding:1px 2px;background:#1a1008b8;border-radius:2px;pointer-events:none}#kpins .lwd i{display:block;width:7px;height:4px;background:#4a3a2c;border:1px solid #1a1008}#kpins .lwd i.on{background:#c8283a;box-shadow:inset 0 1px 0 #ff8a7a}#kpins.kc .lwd{left:5px;bottom:3px}#kpins.kc .lwd i{width:6px;height:3px}
 .kf-port{flex:none;width:100px;height:100px;border:3px solid var(--brass);border-radius:4px;background:radial-gradient(circle at 50% 40%,#5a4028,#22150b);box-shadow:inset 0 0 0 2px #1a0f08}
 .kf-port .kpc{width:94px;height:94px;display:block;image-rendering:pixelated}
 .kf-hd h2{padding-right:0!important;line-height:1}.kf-sub{font-size:17px;opacity:.85}
@@ -433,7 +436,9 @@ function showTbar() {
 }
 // ---------- Anheften ----------
 let pins = []; try { pins = JSON.parse(localStorage.getItem('nebeltal_pins') || '[]').filter(x => +x); } catch (e) { pins = []; }
-const savePins = () => { try { localStorage.setItem('nebeltal_pins', JSON.stringify(pins)); } catch (e) { /* egal */ } };
+let pinS = null;   // 27B-MENSCHEN: Pins im Spielstand (S.pins); alte Geräte-Pins werden beim ersten Laden übernommen
+const pinSync = () => { const S0 = safe(() => GG().S, null); if (!S0 || S0 === pinS) return; pinS = S0; if (Array.isArray(S0.pins)) pins = S0.pins.filter(x => +x).slice(0, 5); else S0.pins = pins.slice(); try { localStorage.setItem('nebeltal_pins', JSON.stringify(pins)); } catch (e) { /* egal */ } };
+const savePins = () => { try { localStorage.setItem('nebeltal_pins', JSON.stringify(pins)); } catch (e) { /* egal */ } const S0 = safe(() => GG().S, null); if (S0) { S0.pins = pins.slice(); pinS = S0; } };
 let pinSig = '';
 // MELD M3 (Meldungen-Konzept 5): Handy = nur Gesicht 36 px + ein Eck-Punkt (rot Antrag/Warnung > grün Szene läuft > gold neue Zeile);
 // höchstens ein Chip klappt nach rechts auf (nur rot/grün), mind. 4 s, Wechsel frühestens nach 10 s; Tipp = kurz aufklappen, 2. Tipp = Akte. PC: Text wechselt höchstens alle 10 s.
@@ -452,7 +457,7 @@ function pinDots(ds) {   // höchstens 1× je Sekunde
   return (pinX.dots = out);
 }
 function drawPins() {
-  const box = $('kpins'); if (!box) return; const G = GG(); if (!G.person) { box.innerHTML = ''; return; }
+  const box = $('kpins'); if (!box) return; const G = GG(); if (!G.person) { box.innerHTML = ''; return; } pinSync();   // 27B-MENSCHEN
   const ds = pins.map(id => safe(() => G.person(id), null)).filter(Boolean); if (ds.length !== pins.length && G.S && G.S.people) { pins = ds.map(d => d.id); savePins(); }
   const cm = pinCompact(), now = performance.now(), dots = pinDots(ds), st = id => (dots[id] || {}).dot || '';
   let lab = '';
@@ -465,9 +470,11 @@ function drawPins() {
     const od = ds.find(d => d.id === pinX.open); if (od) lab = pinX.why === 'tap' ? (od.doing || '') : ((dots[od.id] || {}).s || od.doing || '');
   } else for (const d of ds) { const o = pinX.txt[d.id]; if (!o || (o.s !== (d.doing || '') && now - o.t >= 10000)) pinX.txt[d.id] = { s: d.doing || '', t: now }; }
   const pinLab = () => { if (!cm) return; let w = 0; for (const c of box.children) w = Math.max(w, c.offsetLeft + c.offsetWidth); for (const s of box.querySelectorAll('.pl')) { const b = s.parentNode; s.style.left = Math.max(42, w - b.offsetLeft + 4) + 'px'; } };   // aufgeklappt rechts neben der ganzen Leiste (auch mit 3. Spalte)
-  const sig = (cm ? 'c' : 'p') + ds.map(d => d.id + st(d.id) + (d.following ? 'f' : '') + d.moodKey + (cm ? (d.id === pinX.open ? '!' + lab : '') : (pinX.txt[d.id] || {}).s)).join('|') + LANG; if (sig === pinSig) return pinLab(); pinSig = sig; box.innerHTML = ''; box.classList.toggle('kc', cm);
+  const lwD = id => window.LW ? safe(() => LW.dots(id), null) : null;   // 27B-MENSCHEN: 3 kleine Siegel-Punkte unter dem Gesicht
+  const sig = (cm ? 'c' : 'p') + ds.map(d => d.id + st(d.id) + String(lwD(d.id) || '') + (d.following ? 'f' : '') + d.moodKey + (cm ? (d.id === pinX.open ? '!' + lab : '') : (pinX.txt[d.id] || {}).s)).join('|') + LANG; if (sig === pinSig) return pinLab(); pinSig = sig; box.innerHTML = ''; box.classList.toggle('kc', cm);
   for (const d of ds) { const b = document.createElement('button'); b.className = (d.following ? 'fol' : ''); b.appendChild(portrait(d.look, d.moodKey, 0, d));
     const dt = st(d.id); if (dt) { const p = document.createElement('i'); p.className = 'pd ' + dt; b.appendChild(p); }
+    { const lw = lwD(d.id); if (lw) { const q = document.createElement('span'); q.className = 'lwd'; q.innerHTML = lw.map(x => '<i' + (x ? ' class="on"' : '') + '></i>').join(''); b.appendChild(q); } }   // 27B-MENSCHEN
     const s = document.createElement('span');
     if (cm) { if (d.id === pinX.open) { s.className = 'pl'; s.innerHTML = esc(d.first || d.name) + '<small>' + esc(lab) + '</small>'; b.appendChild(s); b.classList.add('auf'); } b.setAttribute('aria-label', d.first || d.name || ''); }
     else { s.innerHTML = esc(d.first || d.name) + '<small>' + esc((pinX.txt[d.id] || {}).s || '') + '</small>'; b.appendChild(s); }
@@ -583,6 +590,7 @@ window.ui = {
     let draw = () => {   // TEMPO1: let (wird unten für den Tempo-Check umhüllt)
       const box = $('kfb'); if (!box || sheetKind !== 'file') return clearInterval(sheetT);
       const d = safe(() => G.person(id), null) || (d0 && d0.name ? d0 : null); if (!d) return ui.close();
+      pinSync(); const LWA = window.LW ? safe(() => LW.akte(d.id), null) : null, lvK = d.lvK != null ? d.lvK : (d.hearts || 0), lwT = k => window.LW ? safe(() => LW.tx(k), k) : k, lwLock = s0 => '<p class="lw-lock">' + ico('lock') + ' ' + esc(s0) + '</p>', q1 = s0 => (LANG === 'en' ? '“' + s0 + '”' : '„' + s0 + '“');   // 27B-MENSCHEN
       const pinned = pins.includes(d.id), tr = d.traits || [], known = tr.filter(x => x.known !== false), hidden = tr.length - known.length;
       const mems = d.memories || [], MP = 5, pages = Math.max(1, Math.ceil(mems.length / MP)); if (memPg >= pages) memPg = 0;
       const wishes = (d.wishes && d.wishes.length ? d.wishes : d.wish ? [d.wish] : []), sat = d.satis || [], satAvg = sat.length ? Math.round(sat.reduce((s, x) => s + x.pct, 0) / sat.length) : d.mood;
@@ -592,10 +600,10 @@ window.ui = {
         ['char', T('k_tChar'), kn ? known.slice(0, 2).map(x => x.name).join(', ') : '?'],
         ['like', T('k_tLike'), (d.interests || []).slice(0, 2).map(x => x.name).join(', ')],
         ['dis', T('k_tDis'), kn ? (d.dislikes || []).slice(0, 2).map(x => x.name).join(', ') : '?'],
-        ['sat', T('k_tSat'), satAvg + ' %'],
+        ['sat', T('k_tSat'), lvK >= 1 ? satAvg + ' %' : '?'],   // 27B-MENSCHEN: ab Bekannter
         ['home', T('k_tHome'), H ? (H.sitText || H.name) : T('k_noHome')],
-        ['wish', T('k_tWish'), wishes.length ? String(wishes.length) : '–'],
-        ['work', T('k_tWork'), d.konto !== undefined ? fmt(d.konto) + '\u00a0G' + (d.wealth ? ' · ' + d.wealth : '') : ''],
+        ['wish', T('k_tWish'), (wishes.length ? String(wishes.length) : '–') + (LWA && LWA.erreicht.length ? ' · ' + LWA.tile : '')],   // 27B-MENSCHEN: Zähler „erreicht“
+        ['work', T('k_tWork'), lvK < 2 ? (d.job || '') : d.konto !== undefined ? fmt(d.konto) + '\u00a0G' + (d.wealth ? ' · ' + d.wealth : '') : ''],   // 27B-MENSCHEN: Konto ab Vertrauter
         ...(d.fam ? [['fam', T('k_fam'), String(d.fam.n)], ['fr', T('k_friends'), String((d.friends || []).length)]] : [['fr', T('k_tFr'), String((d.friends || []).length + fam.length)]]),   // FAM
         ['mem', T('k_mem'), String(mems.length)],
         ['look', T('k_tLook'), (d.marks || [])[0] ? partName(d.marks[0]) : ''],
@@ -604,11 +612,12 @@ window.ui = {
         char: () => '<h3>' + esc(T('k_typ')) + '</h3><div class="chips"><span class="chip mk">' + esc(d.typ || d.archName || '') + '</span>' + (d.group ? '<span class="chip mk">' + esc(d.group) + '</span>' : '') + '</div><h3>' + esc(T('k_traits')) + '</h3><div class="chips">' + known.map(x => '<span class="chip">' + esc(x.name) + '</span>').join('') + (hidden ? Q.repeat(Math.min(4, hidden)) : '') + '</div>' + (hidden ? '<p class="sm mut">' + esc(T('k_unknown')) + '</p>' : ''),
         like: () => (d.favColor ? '<div class="kf-kv"><span>' + esc(T('k_favCol')) + '</span><b>' + (kn ? '<i class="kf-sw" style="background:' + (SWATCH[d.favColor.id] || '#888') + '"></i>' + esc(cap1(d.favColor.name)) + (d.favWorn ? '' : ' <small class="mut">' + esc(T('k_favNot')) + '</small>') : '?') + '</b></div>' : '') + '<div class="chips">' + (d.interests || []).map(x => '<span class="chip int">' + esc(x.name) + '</span>').join('') + '</div>' + (d.lieblingsort ? kv([[T('k_favPlace'), d.lieblingsort]]) : ''),
         dis: () => '<div class="chips">' + (d.dislikes || []).map((x, n) => kn || n < 1 ? '<span class="chip no">' + esc(x.name) + '</span>' : Q).join('') + '</div>' + (kn ? '' : '<p class="sm mut">' + esc(T('k_unknown')) + '</p>'),
-        sat: () => '<div class="kf-sat">' + sat.map(x => '<span>' + esc(x.name) + '</span>' + bar(x.pct, col(x.pct)) + '<small>' + esc(x.why) + '</small>').join('') + '</div>' + (d.pressure ? '<p class="warn">' + ico('cloud') + ' ' + esc(d.pressureText) + '</p>' : ''),
+        sat: () => lvK < 1 && LWA ? lwLock(LWA.kennen || '') : '<div class="kf-sat">' + sat.map(x => '<span>' + esc(x.name) + '</span>' + bar(x.pct, col(x.pct)) + '<small>' + esc(x.why) + '</small>').join('') + '</div>' + (d.pressure ? '<p class="warn">' + ico('cloud') + ' ' + esc(d.pressureText) + '</p>' : ''),
         home: () => H ? '<p class="kf-sit s-' + esc(H.sit || 'passt') + '"><b>' + esc(H.sitText || '') + '</b> – ' + esc(H.sitWhy || '') + '</p>' + kv([[T('k_tHome'), H.name + (H.unit ? ' · ' + (tt('s_u_whg') ? t('s_u_whg', { n: H.unit }) : H.unit) : '')], [T('k_rentL'), H.mieteM ? H.mieteM + '\u00a0G / ' + T('k_monthHH') : '–'], [T('k_mates'), H.mit.length ? H.mit.map(x => x.first).join(', ') : T('k_alone')]]) + '<div class="kfx">' + '<span>' + esc(T('k_noise')) + '</span>' + bar(H.fx.laerm / 3 * 100, '#ff9a5a') + '<span>' + esc(T('k_fumes')) + '</span>' + bar(H.fx.abgas / 3 * 100, '#b08a6a') + '<span>' + esc(T('k_charm')) + '</span>' + bar(H.fx.anziehung / 6 * 100, '#6fd08a') + '<span>' + esc(T('k_land')) + '</span>' + bar((H.land || 0) / 160 * 100, '#ffd27a') + '</div>' : '<p class="mut">' + esc(d.queue ? T('k_inQueue') : T('k_noHome')) + '</p>',
         wish: () => '<h3>' + esc(T('k_wNow')) + '</h3>' + (wishes.length ? '<ul class="kf-wl">' + wishes.map(x => '<li>' + ico('quest') + ' ' + esc(x) + '</li>').join('') + '</ul>' : '<p class="mut sm">' + esc(T('k_noWish')) + '</p>') +
-          '<h3>' + esc(T('k_goal')) + '</h3><p>' + esc(String(d.zielText || '–').replace(/^(Ziel|Goal): /, '')) + '</p>' + (d.zielProgress !== undefined ? '<div class="kf-bar one">' + bar(d.zielProgress, '#ffd27a') + '<span>' + d.zielProgress + ' %</span></div>' : ''),
-        work: () => (window.WOHLUI && d.wohl ? WOHLUI.akte(d) : '') + kv([[T('k_work'), d.job],   /* WOHL */ [T('k_shift'), d.schichtText], [T('k_perf'), d.leistung ? d.leistung + ' %' : ''], [T('k_account'), d.konto !== undefined ? fmt(d.konto) + '\u00a0G' : ''], [T('k_form'), d.formText]]),
+          (!LWA ? '<h3>' + esc(T('k_goal')) + '</h3><p>' + esc(String(d.zielText || '–').replace(/^(Ziel|Goal): /, '')) + '</p>' + (d.zielProgress !== undefined ? '<div class="kf-bar one">' + bar(d.zielProgress, '#ffd27a') + '<span>' + d.zielProgress + ' %</span></div>' : '') : lwPane()),   // 27B-MENSCHEN: Lebensweg statt Balken
+        ask: () => askPane(),   // 27B-MENSCHEN: Auf ein Wort → Fragen
+        work: () => lvK < 2 && LWA && !LWA.kind ? kv([[T('k_work'), d.job], [T('k_shift'), d.schichtText]]) + lwLock(LWA.kennen || '') : (window.WOHLUI && d.wohl ? WOHLUI.akte(d) : '') + kv([[T('k_work'), d.job],   /* WOHL */ [T('k_shift'), d.schichtText], [T('k_perf'), d.leistung ? d.leistung + ' %' : ''], [T('k_account'), d.konto !== undefined ? fmt(d.konto) + '\u00a0G' : ''], [T('k_form'), d.formText]]),   // 27B-MENSCHEN: Arbeit & Geld ab Vertrauter
         fam: () => { const F = d.fam; if (!F) return ''; const r = x => x.l.length ? '<h3>' + esc(x.h) + '</h3><div class="kf-fr kf-fam" data-fr="' + x.k + '"></div>' : '';   // FAM: Generationen alt → jung
           const any = F.rows.concat(F.after).some(x => x.l.length) || F.pa;
           return F.rows.map(r).join('') + '<h3>' + esc(!F.pa ? (window.LANG === 'en' ? 'Self' : 'Selbst') : window.FAM && F.paLine.indexOf(FAM.tx('rel_pa_p')) === 0 ? (window.LANG === 'en' ? 'Partner' : 'Paar') : (window.LANG === 'en' ? 'Married' : 'Ehe')) + '</h3><div class="kf-fr kf-fam" data-fr="ich"></div>'   /* FAM: Überschrift nach Status statt Vorname */ + '' + (F.paLine ? '<p class="kf-fl">' + ico('heart') + ' ' + esc(F.paLine) + '</p>' : '') + (F.gb ? '<p class="kf-fl mut">' + esc(F.gb) + '</p>' : '') + (F.baum ? '<p class="kf-fl"><button class="ghost" id="kfbaum">' + esc(F.baum.txt) + '</button></p>' : '') + F.after.map(r).join('') + (any ? '' : '<p class="mut sm">' + esc(window.FAM ? FAM.tx('leer') : '') + '</p>'); },
@@ -616,7 +625,17 @@ window.ui = {
         mem: () => (mems.length ? '<ul class="kf-mem">' + mems.slice(memPg * MP, memPg * MP + MP).map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' + (pages > 1 ? '<div class="kf-pg"><button class="ghost" data-pg="-1">‹</button><span>' + (memPg + 1) + ' / ' + pages + '</span><button class="ghost" data-pg="1">›</button></div>' : '') : '<p class="mut sm">' + esc(T('k_noMem')) + '</p>'),
         look: () => (d.favColor && kn ? '<div class="kf-kv"><span>' + esc(T('k_favCol')) + '</span><b><i class="kf-sw" style="background:' + (SWATCH[d.favColor.id] || '#888') + '"></i>' + esc(cap1(d.favColor.name)) + '</b></div>' : '') + '<h3>' + esc(T('k_marks')) + '</h3>' + ((d.marks || []).length ? '<div class="chips">' + d.marks.map(x => '<span class="chip mk">' + esc(partName(x)) + '</span>').join('') + '</div>' : '') + '<div class="kf-big"></div>',
       };
-      const right = ftab && pane[ftab] ? '<div class="kf-subh"><button class="ghost" id="kfback">‹ ' + esc(T('k_back')) + '</button><b>' + esc((TILES.find(x => x[0] === ftab) || [])[1] || '') + '</b></div><div class="kf-pane" data-pane="' + ftab + '">' + pane[ftab]() + '</div>'
+      function lwPane() {   // 27B-MENSCHEN: Ziel-Satz + 3 Siegel + Was {Name} so sagt + Erreicht
+        let h = '';
+        if (!LWA.kind) { h += '<h3>' + esc(lwT('lw_h')) + (LWA.wort ? ' <small class="lw-wort">· ' + esc(LWA.wort) + '</small>' : '') + '</h3>';
+          if (LWA.locked) h += lwLock(LWA.kennen); else h += '<p class="lw-satz">' + esc(q1(LWA.satz)) + '</p>' + (d.ziel === 'traum' && d.zielText ? '<p class="sm mut">' + esc(String(d.zielText).replace(/^(Ziel|Goal): /, '')) + '</p>' : '');
+          h += '<div class="lw-seals">' + LWA.seals.map(x => '<div class="lw-s ' + x.st + '"><img src="' + x.img + '" alt=""><b>' + esc(x.title) + '</b>' + (x.when ? '<small>' + esc(x.when) + '</small>' : '') + (x.why ? '<small>' + esc(x.why) + '</small>' : '') + '</div>').join('') + '</div>';
+          if (!LWA.locked) { if (LWA.zf) h += '<p class="sm mut">' + esc(LWA.zfText) + '</p>'; h += '<h3>' + esc(LWA.sagtH) + '</h3><p class="lw-sagt">' + esc(q1(LWA.sagt.join(' '))) + '</p>'; } }
+        h += '<h3>' + esc(lwT('lw_erreicht')) + ' <small class="lw-wort">· ' + esc(LWA.zaehl) + '</small></h3>' + (LWA.erreicht.length ? '<ul class="lw-er">' + LWA.erreicht.map(x => '<li class="' + x.ic + '">' + ico(x.ic === 'z' ? 'star' : 'tick') + '<span>' + esc(x.t) + (x.wann ? ' <small>' + esc(x.wann) + '</small>' : '') + '</span></li>').join('') + '</ul>' : '<p class="mut sm">' + esc(lwT('lw_nichts')) + '</p>');
+        return h; }
+      function askPane() { const F = LWA && LWA.fragen; if (!F) return '<p class="mut sm">' + esc(T('k_noWish')) + '</p>';
+        return '<p class="sm mut">' + esc(F.hint) + '</p><div class="lw-q">' + F.q.map(x => '<div class="lw-qi"><button class="' + (x.lock || F.heute ? 'ghost' : 'pri') + '" data-lwq="' + x.id + '"' + (x.lock || F.heute ? ' disabled' : '') + '>' + esc(x.label) + (x.lock ? ' <small>' + ico('lock') + ' ' + esc(x.lockT) + '</small>' : '') + '</button>' + (x.ans ? '<p class="lw-ans">' + esc(q1(x.ans)) + ' <small class="mut">' + esc(x.wann) + '</small></p>' : '') + '</div>').join('') + '</div>'; }
+      const right = ftab && pane[ftab] ? '<div class="kf-subh"><button class="ghost" id="kfback">‹ ' + esc(T('k_back')) + '</button><b>' + esc((TILES.find(x => x[0] === ftab) || [])[1] || (ftab === 'ask' && LWA && LWA.fragen ? LWA.fragen.h : '')) + '</b></div><div class="kf-pane" data-pane="' + ftab + '">' + pane[ftab]() + '</div>'
         : '<div class="kf-tiles">' + TILES.map(x => '<button class="ghost" data-tab="' + x[0] + '"><b>' + esc(x[1]) + '</b><small>' + esc(x[2] || '') + '</small></button>').join('') + '</div>';
       const html = '<div class="kf-grid"><div class="kf-l"><div class="kf-hd"><div class="kf-port"></div><div><h2>' + esc(d.name) + '</h2><div class="kf-sub">' + [d.age ? T('k_age', { n: d.age }) : '', d.job].filter(Boolean).map(esc).join(' · ') + '</div>' +
         '<div class="kf-sub"><i class="kf-dot" style="background:' + col(d.mood) + '"></i>' + esc(d.moodText || '') + (d.queue ? ' · ' + esc(T('k_inQueue')) : '') + '</div>' +
@@ -635,11 +654,13 @@ window.ui = {
         const bb = $('kfbaum'); if (bb && d.fam.baum) bb.onclick = () => { ui.close(); try { window.STADTLEBEN && STADTLEBEN.jump ? STADTLEBEN.jump(d.fam.baum.x, d.fam.baum.y) : window.G && G.cine && G.cine.go && G.cine.go(d.fam.baum.x, d.fam.baum.y); } catch (e) { /* egal */ } };
       }
       box.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { memPg = (memPg + +b.dataset.pg + pages) % pages; draw(); });
+      box.querySelectorAll('[data-lwq]').forEach(b => b.onclick = () => { if (b.disabled) return; safe(() => LW.fragen(d.id, b.dataset.lwq)); window.SND && safe(() => SND.play('klick')); sig = ''; draw(); });   // 27B-MENSCHEN
       const bigL = box.querySelector('.kf-big'); if (bigL) bigL.appendChild(portrait(d.look, d.moodKey, 0, d));
       const fr = $('kffr'), mkF = (f, foe) => { const b = document.createElement('button'); b.className = foe === true ? 'foe ghost' : 'ghost'; b.appendChild(portrait(f.look, foe === true ? 'wuetend' : 'froh')); const sp = document.createElement('span'); sp.innerHTML = esc(f.first || f.name) + (f.crush ? ' ' + ico('heart') : '') + (f.band ? '<small>' + esc(f.band) + '</small>' : ''); b.appendChild(sp); b.onclick = () => ui.file({ id: f.id }); (foe === 2 ? $('kfbe') : fr).appendChild(b); };
       if (fr) { (d.friends || []).forEach(f => mkF(f)); if ((d.foes || []).length) { const h = document.createElement('h3'); h.textContent = T('k_foes'); h.style.flexBasis = '100%'; fr.appendChild(h); } (d.foes || []).forEach(f => mkF(f, true)); if (d.known2 && $('kfbe')) d.known2.be.forEach(f => mkF(f, 2)); }   /* FAM: Bekannte */ if (fr && !fr.children.length) fr.innerHTML = '<span class="mut sm">' + esc(T('k_noFriends')) + '</span>';
       const row = $('kfrow');
       for (const a of d.actions || []) { const b = document.createElement('button'); b.innerHTML = (a.id === 'follow' ? ico('eye') + ' ' : '') + esc(a.id === 'follow' ? T(d.following ? 'k_unfollow' : 'k_follow') : a.label); b.className = a.id === 'follow' ? 'pri' : 'ghost'; b.dataset.a = a.id; b.onclick = () => { safe(() => a.fn()); if (a.id === 'follow' && safe(() => G.following, 0)) ui.close(); else { sig = ''; draw(); } }; row.appendChild(b); }
+      if (!d.queue && LWA && !LWA.kind && LWA.fragen) { const b = document.createElement('button'); b.className = 'ghost' + (ftab === 'ask' ? ' on' : ''); b.dataset.a = 'fragen'; b.innerHTML = ico('quest') + ' ' + esc(lwT('lw_fr_btn')); b.onclick = () => { ftab = ftab === 'ask' ? '' : 'ask'; sig = ''; draw(); }; row.appendChild(b); }   // 27B-MENSCHEN: Knopf „Fragen“ neben Folgen/Anheften
       if (!d.queue) { const b = document.createElement('button'); b.className = 'ghost'; b.dataset.a = 'pin'; b.innerHTML = ico('pin') + ' ' + esc(T(pinned ? 'k_unpin' : 'k_pin')); b.onclick = () => { if (pinned) pins = pins.filter(x => x !== d.id); else { if (pins.length >= 5) return ui.toast(T('k_pinFull')); pins.push(d.id); } savePins(); pinSig = ''; sig = ''; drawPins(); draw(); }; row.appendChild(b); }
     };
     // TEMPO1: Akte einer Figur, die gerade in einer Stadtleben-Szene steckt → 1×; endet die Szene, zurück zum alten Tempo
@@ -661,7 +682,7 @@ window.ui = {
       box.innerHTML = '<p class="sm mut">' + esc(T('k_taxHint')) + '</p>' + keys.map(k => '<div class="ktax"><label for="kt_' + k + '">' + esc(tt('k_tax' + k[0].toUpperCase() + k.slice(1), 's_ui_' + k) || k) + '</label><b id="ktv_' + k + '"></b><input id="kt_' + k + '" type="range" min="0" max="30" step="1"><small id="kth_' + k + '"></small></div>').join('') + '<h3>' + esc(T('k_thisMonth')) + '</h3><div id="kled"></div>';
       for (const k of keys) { const i = $('kt_' + k), v = $('ktv_' + k), h = $('kth_' + k), show = x => { v.textContent = x + ' %'; h.textContent = T(x <= 7 ? 'k_taxLow' : x <= 16 ? 'k_taxMid' : x <= 23 ? 'k_taxHigh' : 'k_taxMax'); h.className = x > 23 ? 'warn' : ''; }; i.value = taxes[k] === undefined ? 10 : taxes[k]; show(+i.value); i.oninput = () => { const r = safe(() => G.setTax(k, +i.value), +i.value); show(r === undefined ? +i.value : r); }; }
     } else {
-      box.innerHTML = '<div class="kstat"><span>' + ico('coin') + ' ' + esc(T('k_cash')) + ' <b>' + fmt(S.gold) + '\u00a0G</b></span><span>' + ico('pop') + ' <b>' + fmt(safe(() => G.pop, 0)) + '</b></span><span>' + ico('heart') + ' <b>' + safe(() => G.herz, 0) + ' %</b></span><span>' + ico('star') + ' <b>' + safe(() => G.ansehen, 0) + '</b></span></div><h3>' + esc(T('k_today')) + ' · ' + esc(t('s_rate', { v: (safe(() => SIM.dayRate(), 0) >= 0 ? '+' : '−') + Math.abs(safe(() => SIM.dayRate(), 0)) })) + '</h3><div id="kday"></div><h3>' + esc(T('k_thisMonth')) + '</h3><div id="kled"></div><h3>' + esc(T('k_history')) + '</h3><canvas class="kchart" id="kchart" width="300" height="46"></canvas><div id="khist"></div>';
+      box.innerHTML = '<div class="kstat"><span>' + ico('coin') + ' ' + esc(T('k_cash')) + ' <b>' + fmt(S.gold) + '\u00a0G</b></span><span>' + ico('pop') + ' <b>' + fmt(safe(() => G.pop, 0)) + '</b></span><span>' + ico('heart') + ' <b>' + safe(() => G.herz, 0) + ' %</b></span><span>' + ico('star') + ' <b>' + safe(() => G.ansehen, 0) + '</b></span></div>' + (window.LW ? '<p class="sm lw-kasse">' + ico('tick') + ' ' + esc(safe(() => LW.kasse(), '')) + '</p>' : '') + '<h3>' + esc(T('k_today')) + ' · ' + esc(t('s_rate', { v: (safe(() => SIM.dayRate(), 0) >= 0 ? '+' : '−') + Math.abs(safe(() => SIM.dayRate(), 0)) })) + '</h3><div id="kday"></div><h3>' + esc(T('k_thisMonth')) + '</h3><div id="kled"></div><h3>' + esc(T('k_history')) + '</h3><canvas class="kchart" id="kchart" width="300" height="46"></canvas><div id="khist"></div>';
     }
     const fill = () => {
       if (sheetKind !== 'fin' || !$('kled')) return clearInterval(sheetT);
@@ -842,7 +863,7 @@ window.ui = {
   win() { sheet('win', '<h2>' + esc(T('winTitle')) + '</h2><div class="body"><p>' + esc(T('winText')) + '</p><div class="row"><button class="pri" id="wok">OK</button></div></div>'); $('wok').onclick = () => ui.close(); },
   lang(l) { LANG = l; try { localStorage.setItem('monsterspa_lang', l); localStorage.setItem('nebeltal_lang', l); } catch (e) { /* egal */ } document.documentElement.lang = l; document.title = T('k_title') + ' – ' + T('k_sub'); pinSig = ''; ui.labels(); ui.menu(); ui.update(); },
   labels() { for (const el of document.querySelectorAll('[data-i]')) el.textContent = T(el.dataset.i); if ($('rot')) $('rot').textContent = ''; if (!$('tbar').hidden) showTbar(); },
-  pin(id) { id = id && id.id !== undefined ? id.id : +id; if (id && !pins.includes(id) && pins.length < 5) { pins.push(id); savePins(); pinSig = ''; drawPins(); } },
+  pin(id) { pinSync(); id = id && id.id !== undefined ? id.id : +id; if (id && !pins.includes(id) && pins.length < 5) { pins.push(id); savePins(); pinSig = ''; drawPins(); } },
   portrait, pix,
 };
 

@@ -273,7 +273,18 @@ const kurz = n => { n = Math.round(+n || 0); const a = Math.abs(n), en = /^en/.t
 const uhr = c => { if (!/^en/.test(lang())) return c.clock; const h = c.hour % 12 || 12; return h + ':' + String(c.minute).padStart(2, '0') + (band && band.classList.contains('f4') ? (c.hour < 12 ? 'a' : 'p') : (c.hour < 12 ? '\u00a0am' : '\u00a0pm')); };
 let clkT = 0;
 function clk(c, force) { const e = $('hclk'); if (!e) return; const now = performance.now(); if (!force && now - clkT < 500) return; clkT = now; const tx = uhr(c); if (e.textContent !== tx) e.textContent = tx; }
-function fit() { if (!band) return; band.classList.remove('f1', 'f2', 'f3', 'f4', 'f5'); { const d = $('hday'); if (d && d.dataset.n && window.G) try { d.textContent = G.calendar().short; { const e = $('hclk'), x = uhr(G.calendar()); if (e.textContent !== x) e.textContent = x; } } catch (e) { /* egal */ } } for (let i = 1; i <= 5 && band.scrollWidth > band.clientWidth + 1; i++) { band.classList.add('f' + i); if (i === 4) try { { const e = $('hclk'), x = uhr(G.calendar()); if (e.textContent !== x) e.textContent = x; } } catch (e) { /* egal */ } if (i === 1) { const d = $('hday'); if (d && d.dataset.n) d.textContent = d.dataset.n; } /* UHR: zuerst Wochentag/Jahr weg */ if (i === 2) { try { const G = window.G; $('hgold').textContent = kurz(G.S.gold); $('hfame').textContent = kurz(G.ansehen); $('hpop').textContent = kurz(G.S.people.length); } catch (e) { /* egal */ } } } }
+// 27B-LEISTUNG: fit() misst nicht mehr ab Stufe 0 (bis 6 erzwungene Layouts je Gold-/Uhr-Änderung), sondern ab der letzten Stufe −1 und geht nur so weit wie nötig.
+// Ergebnis gleich wie vorher (kleinste Stufe, bei der das Band passt); gleiche Nebenwirkungen je Stufe (fitStep).
+let fitN = 0;
+const fitOver = () => band.scrollWidth > band.clientWidth + 1;
+function fitStep(i) { band.classList.add('f' + i); if (i === 4) try { { const e = $('hclk'), x = uhr(G.calendar()); if (e.textContent !== x) e.textContent = x; } } catch (e) { /* egal */ } if (i === 1) { const d = $('hday'); if (d && d.dataset.n) d.textContent = d.dataset.n; } /* UHR: zuerst Wochentag/Jahr weg */ if (i === 2) { try { const G = window.G; $('hgold').textContent = kurz(G.S.gold); $('hfame').textContent = kurz(G.ansehen); $('hpop').textContent = kurz(G.S.people.length); } catch (e) { /* egal */ } } }
+function fitAt(n) { band.classList.remove('f1', 'f2', 'f3', 'f4', 'f5'); { const d = $('hday'); if (d && d.dataset.n && window.G) try { d.textContent = G.calendar().short; { const e = $('hclk'), x = uhr(G.calendar()); if (e.textContent !== x) e.textContent = x; } } catch (e) { /* egal */ } }
+  if (n < 2 && window.G && G.S) try { $('hgold').textContent = short(G.S.gold); $('hfame').textContent = short(G.ansehen); $('hpop').textContent = short(G.S.people.length); } catch (e) { /* egal */ }
+  for (let i = 1; i <= n; i++) fitStep(i); }
+function fit() { if (!band) return; let n = Math.max(0, fitN - 1); fitAt(n);
+  if (n > 0 && !fitOver()) { while (n > 0) { fitAt(n - 1); if (fitOver()) { fitStep(n); break; } n--; } }
+  else while (n < 5 && fitOver()) { n++; fitStep(n); }
+  fitN = n; }
 addEventListener('resize', () => { sig = ''; });
 // Bauen-Knopf wippt und funkelt, wenn die aktuelle Aufgabe auf Bauen wartet (und gerade kein Fenster/Baumodus offen ist)
 function wip() {

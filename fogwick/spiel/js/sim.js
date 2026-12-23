@@ -1306,7 +1306,7 @@ const SOZ = ['siedlung', 'studentenheim', 'seniorenheim', 'wohnwagen'];
 function hilfeChoices(it) {   // WOHL: Postfach-Knöpfe eines Hilfe-Antrags (story.readPost)
   if (!it || !it.hilfe || it.done) return null; const p = personById(it.pid); if (!p) { it.done = 1; it.read = 1; return null; }
   const fin = ok => { it.done = 1; it.read = 1; it.ans = ok ? 'ja' : 'nein'; const mark = () => { it.title = t('wl_h_titel', { n: P().name(p) }) + ' – ' + t('wl_h_erl_' + it.ans); };
-    if (!ok) { if (it.hilfe === 'zuschuss') { p.mood = clamp(p.mood - 1.5, -10, 10); P().bubble(p, 'naja', true); } P().mem(p, 'antragNein'); stat('hilfeNein'); mark(); toast(t('wl_h_no', { n: p.first })); return; }
+    if (!ok) { if (it.hilfe === 'zuschuss') P().bubble(p, 'naja', true);   /* 27B-MENSCHEN: Nein ohne Laune-Abzug (GK 49/51b) */ P().mem(p, 'antragNein'); stat('hilfeNein'); mark(); toast(t('wl_h_no', { n: p.first })); return; }
     if (it.hilfe === 'job') { if (!p.job) { const hm = bOf(p.home); let bj = null, bd = 1e9; for (const b of S.b) { const d = DB(b); if (!d.jobs || b.closed || b.betrieb === 'leer' || jobOf(b.id).length >= d.jobs) continue; const dd = hm ? Math.abs(hm.x - b.x) + Math.abs(hm.y - b.y) : 0; if (dd < bd) { bd = dd; bj = b; } }   // nächste freie Stelle
       if (bj) { p.job = bj.id; pDirty(); bj.staff = jobOf(bj.id).length; P().init(p); P().relief(p, 15); p.why = p.why.filter(w => w.k !== 'arbeitslos' && w.k !== 'jobweg'); P().mem(p, 'job', { t: bj.t }); emit('event', { type: 'hired', p, b: bj }); } else { p.jobPrio = S.day; hire(); } } if (p.job) { toast(t('wl_h_jobOk', { n: p.first, b: bn(bOf(p.job)) })); } else toast(t('wl_h_jobWait', { n: p.first })); }
     else if (it.hilfe === 'sozialwohnung') { const r = sozialUmzug(p); if (!r) { it.done = 0; it.read = 0; toast(t('wl_h_keine')); return; } }
@@ -1860,9 +1860,10 @@ function wishBoard() {
   const rows = {}; const add = (k, p, why, strong) => { const r = rows[k] || (rows[k] = { t: k, people: [], why: {}, strong: 0, far: [] }); if (!r.people.includes(p)) r.people.push(p); if (why) r.why[why] = (r.why[why] || 0) + 1; if (strong) r.strong++; return r; };
   for (const w of S.wishes) { const p = personById(w.pid), h = p && bOf(p.home); if (p && DB(w)) { const r = add(w.t, p, null, 1), d = h ? wishNearest(w.t, h) : 1e9; if (d < 1e9 && d > wishRange(w.t)) r.far.push({ n: p.first, d: Math.round(d) }); } }   // WUNSCH: gibt es das schon, nur zu weit weg?
   for (const p of S.people) { if (p.age < 6) continue; for (const tg of p.interests) { if (openTag[tg]) continue; const k = cand.filter(c => BDEF[c].tags.includes(tg)).sort((a, b) => (BDEF[a].tier - BDEF[b].tier) || (BDEF[a].cost - BDEF[b].cost))[0]; if (k) { add(k, p, tg, 0); break; } } }
+  if (window.EINKAUF) try { EINKAUF.brett(add, built); } catch (e) { /* egal */ }   // 27B-DINGE: Dinge-Wünsche ohne passenden Laden
   return Object.values(rows).map(r => { const d = DB(r), why = Object.keys(r.why).sort((a, b) => r.why[b] - r.why[a]).slice(0, 2), g = {}; for (const p of r.people) for (const x of groupsOf(p)) g[x] = 1; const contra = d.gegner ? S.people.filter(p => !r.people.includes(p) && groupsOf(p).some(x => d.gegner.includes(x))).length : 0;
     return { t: r.t, name: bn(r), n: r.people.length, strong: r.strong, cost: d.cost, tier: d.tier || 0, locked: (d.tier || 0) > S.stage, poor: S.gold < d.cost, contra,
-      why: (r.strong ? t('s_wb_whyWish', { n: r.strong }) + ' ' : '') + (why.length ? t('s_wb_why', { i: why.map(x => t('s_i_' + x)).join(', ') }) : ''), warn: [r.far && r.far.length ? t('s_wb_far', { n: r.far[0].n, b: bn(r), d: r.far[0].d, r: wishRange(r.t) }) + ' ' + t(d.fl ? 's_wb_farFl' : 's_wb_farB', { b: bn(r) }) : '', contra ? t('s_wb_contra', { n: contra }) : ''].filter(Boolean).join(' '),
+      why: (r.strong ? t('s_wb_whyWish', { n: r.strong }) + ' ' : '') + (why.length ? t('s_wb_why', { i: why.map(x => t('s_i_' + x)).join(', ') }) : '') + (r.dg && window.EINKAUF ? (r.strong || why.length ? ' ' : '') + EINKAUF.brettZeile(r.dg) : ''),   /* 27B-DINGE */ warn: [r.far && r.far.length ? t('s_wb_far', { n: r.far[0].n, b: bn(r), d: r.far[0].d, r: wishRange(r.t) }) + ' ' + t(d.fl ? 's_wb_farFl' : 's_wb_farB', { b: bn(r) }) : '', contra ? t('s_wb_contra', { n: contra }) : ''].filter(Boolean).join(' '),
       faces: r.people.slice(0, 4).map(p => ({ id: p.id, first: p.first, look: P().lookNow(p) })) }; }).sort((a, b) => (b.strong - a.strong) || (b.n - a.n) || (a.cost - b.cost));
 }
 function boardReward(b) {   // gebaut, was sich Leute gewünscht haben → Freude, Ansehen
@@ -1880,7 +1881,7 @@ function wishNearest(tp, h) { const hd = DB(h), hw = hd.w || 1, hh = hd.h || 1; 
   return best; }
 const wishHave = (tp, h) => wishNearest(tp, h) <= wishRange(tp);
 // erfüllen: voll (gerade gebaut) oder klein (war schon da / beim Laden) – kein Geld, kleine Belohnung, kein doppelter Zähler
-function wishGrant(w, p, small) { S.wishes = S.wishes.filter(x => x !== w); p.wish = null; p.glow = 3; P().mem(p, 'wunsch', { t: w.t }); P().bubble(p, 'herz', true);
+function wishGrant(w, p, small) { S.wishes = S.wishes.filter(x => x !== w); p.wish = null; if (window.LW) try { LW.onWish(p, w, small); } catch (e) { /* egal */ }   /* 27B-MENSCHEN: Erreicht-Liste */ p.glow = 3; P().mem(p, 'wunsch', { t: w.t }); P().bubble(p, 'herz', true);
   if (small) { p.fav = Math.min(100, p.fav + 8); p.mood = clamp(p.mood + 1, -10, 10); P().relief(p, 8); }
   else { p.fav = Math.min(100, p.fav + 25); p.mood = clamp(p.mood + 3, -10, 10); P().relief(p, 20); fame(4); stat('wishes'); toast(t('s_wishDone', { n: p.first, b: bn(w) })); }
   for (const it of S.post || []) if (it.kind === 'wunsch' && it.pid === p.id && !it.done) { it.done = 1; it.read = 1; }
@@ -2029,6 +2030,8 @@ function dayParts() { const o = {}, P0 = [];
   add('alter', () => { if (window.ALTER) try { ALTER.clean(S); } catch (e) { console.warn('ALTER', e); } });   // ALTER: jeden Tag mit neuem Alter prüfen
   add('fam', () => { if (window.FAM) FAM.queue(); });   // FAM: Familien-Tag läuft in Häppchen (famStep je Bild)
   add('talent', () => { if (window.TALENT) try { TALENT.tag(); } catch (e) { console.warn('TALENT', e); } });   /* TALENT */
+  add('dinge', () => { if (window.EINKAUF) try { EINKAUF.tag(); } catch (e) { console.warn('EINKAUF', e); } });   // 27B-DINGE: Kauf-Gedanken des Tages (js/einkauf.js, in Häppchen)
+  add('lw', () => { if (window.LW) try { LW.tag(); } catch (e) { console.warn('LW', e); } });   // 27B-MENSCHEN: Lebenswege 1× je Tag
 
   add('rep', () => { if (window.REPARATUR && REPARATUR.tagPipe) REPARATUR.tagPipe(); });   // REP: Reparatur-Tag als eigenes Häppchen (nicht im 'ende'-Teil)
   add('month', () => { if (S.day % MONTH_DAYS === 0) endMonth(); }); add('firmaMonth', () => { if (S.day % MONTH_DAYS === 0) firmaMonth(); });
@@ -2095,7 +2098,7 @@ function stepRest(dt) {   // TEMPO: zweite Hälfte von step (nach dem Tageswechs
   if (S.time >= 1) S.time -= 1;
   if (wegDirty) wegPruefen();   // WEG: nach Gelände-Änderung (ein Durchlauf)
   const tk = Math.floor(S.time * TPD); let guard = 0;
-  while (S.tickOfDay !== tk && guard++ < 6) { S.tickOfDay = ((S.tickOfDay == null ? tk - 1 : S.tickOfDay) + 1) % TPD; S.tick++; P().tick(); events(); }
+  while (S.tickOfDay !== tk && guard++ < 6) { S.tickOfDay = ((S.tickOfDay == null ? tk - 1 : S.tickOfDay) + 1) % TPD; S.tick++; if (window.EINKAUF) EINKAUF.tick(); P().tick(); events(); }   // 27B-DINGE: vor P().tick, damit Angekommene erst einkaufen
   P().move(dt); vanTick(dt); carTick(dt); busTick(dt); if (window.REPARATUR) REPARATUR.step(dt);   // REPARATUR R4: Schäden, Trupps (Spielzeit)
   wilmaMove(dt); famStep();   // FAM
   if (window.TALENT) try { TALENT.uhr(S.time * 24); } catch (e) { /* egal */ }   /* TALENT: vergleicht nur die Stunde */
@@ -2118,13 +2121,14 @@ function actText(p) {
     case 'weg': { const tb = th.bid ? bOf(th.bid) : null; return th.type === 'arbeit' ? t('s_a_wegArbeit', { b: tb ? bnm(tb) : '' }) : th.type === 'schule' || th.type === 'bus' ? t('s_a_wegBus') : th.see ? t('s_a_wegSee') : th.type === 'fest' ? t('s_a_wegFest') : tb && tb.id === p.home ? t('s_a_wegHeim') : t('s_a_weg', { b: tb ? bnm(tb) : '' }); }
     case 'drang': return t('s_u_' + (a.urge || p.urge), { b: a.see ? t('s_see') : bn });
     case 'zuhause': return t(a.sub === 'essen' ? 's_a_kocht' : a.sub === 'krank' ? 's_a_krank' : a.sub === 'hobby' ? 's_a_hobby_' + (['lesen', 'film', 'basteln', 'musik', 'kunst'].find(i => p.interests.includes(i)) || 'tv') : a.sub === 'flucht' ? 's_a_flucht' : 's_a_ruht');
-    case 'freizeit': return a.sub === 'essen' ? t('s_a_isst', { b: bn }) : a.sub === 'einkauf' ? t('s_a_kauft', { b: bn }) : a.sub === 'trinken' ? t('s_a_trinkt', { b: bn }) : a.sub === 'helfen' ? t('s_a_hilft', { n: (personById(a.wem) || {}).first || '' }) : a.sub === 'kunde' ? t('s_a_kunde', { b: bn }) : a.see ? t('s_a_see') : t('s_a_frei', { b: bn });
+    case 'freizeit': return a.sub === 'essen' ? t('s_a_isst', { b: bn }) : a.sub === 'einkauf' || a.sub === 'dinge' /* 27B-DINGE */ ? t('s_a_kauft', { b: bn }) : a.sub === 'trinken' ? t('s_a_trinkt', { b: bn }) : a.sub === 'helfen' ? t('s_a_hilft', { n: (personById(a.wem) || {}).first || '' }) : a.sub === 'kunde' ? t('s_a_kunde', { b: bn }) : a.see ? t('s_a_see') : t('s_a_frei', { b: bn });
   }
   return t('s_a_wartet');
 }
 function memText(m) {
   const o = m.w ? personById(m.w) : null, n = o ? o.first : m.n || t('s_jemand'),   /* FAM: m.n */ b = m.t ? (m.t === 'see' ? t('s_see') : bn(m)) : '', d = S.day - m.d;
   const when = d <= 0 ? t('s_heute') : d === 1 ? t('s_gestern') : t('s_vorTagen', { n: d });
+  if (window.LW && (m.k === 'lwFrage' || m.k === 'lwKap')) return when + ': ' + LW.memText(m);   // 27B-MENSCHEN
   let k = 's_m_' + m.k; if (m.k === 'geruecht') k = 's_m_geruecht_' + m.r; if (m.k === 'einzug') k = m.ok ? 's_m_einzugOk' : 's_m_einzug'; if (m.k === 'gespraech') k = m.e === 'herz' ? 's_m_gespraechHerz' : 's_m_gespraech';
   const ab = (m.ab || []).map(personById).filter(Boolean).map(x => x.first).join(' & ');
   return when + ': ' + t(k, { n, b, th: m.th ? t('s_th_' + m.th) : '', ab: ab || t('s_jemand') });
@@ -2146,7 +2150,8 @@ function satisOf(p) {
   return o.slice(0, 6);
 }
 function ownWishes(p, q) {
-  const o = []; if (q) o.push(t('s_qw_' + q.wish, { b: q.lease ? nm(q.lease) : '' })); if (p.wish) o.push(t('s_wishText', { b: nm(p.wish) }));
+  const o = []; if (q) o.push(t('s_qw_' + q.wish, { b: q.lease ? nm(q.lease) : '' })); if (p.wish) o.push((window.LW && LW.wishText(p)) || t('s_wishText', { b: nm(p.wish) }));   // 27B-MENSCHEN
+  if (window.EINKAUF) { const x = EINKAUF.text(p); if (x) o.push(x); }   // 27B-DINGE: spart auf / hätte gern
   if (p.role === 'erwachsen' && !p.job && !p.queue && !(p.main && p.first === 'Rosie')) o.push(t('s_w_job'));
   const open = tg => S.b.some(b => !b.closed && b.betrieb !== 'leer' && DB(b).tags && DB(b).tags.includes(tg));
   for (const k of p.interests) { if (o.length >= 2) break; if (!open(k)) o.push(t('s_w_int', { i: t('s_i_' + k) })); }
@@ -2178,7 +2183,7 @@ function person(id) {
   const h = bOf(p.home), j = bOf(p.job), rel = Object.keys(p.rel).map(k => [personById(+k), p.rel[k]]).filter(x => x[0]).sort((a, b) => b[1] - a[1]);
   const mk = x => ({ id: x[0].id, name: P().name(x[0]), first: x[0].first, rel: x[1], look: P().lookNow(x[0]), crush: p.crush === x[0].id });
   const moodKey = p.mood > 3.5 ? 'super' : p.mood > 0.3 ? 'gut' : p.mood > -3.2 ? 'ok' : p.mood > -5 ? 'mies' : 'schlimm', formKey = p.form > 1.2 ? 'top' : p.form > 0.3 ? 'gut' : p.form > -0.8 ? 'ok' : 'mies';
-  const lvl = Math.min(5, Math.floor(p.fav / 20)), why = [...new Set(p.why.map(w => w.k))];
+  const lvl = Math.min(5, Math.floor(p.fav / 20)), why = [...new Set(p.why.map(w => w.k))], lwK = window.LW ? LW.known(p) : lvl >= 1 || p.mem.length > 3;   // 27B-MENSCHEN: Wissen bleibt (favMax), Erinnerungs-Hintertür raus
   const q = p.queue ? S.queue.find(x => x.id === p.queue) : null, fv = Object.keys(p.visits).sort((a, b) => p.visits[b] - p.visits[a])[0];
   return {
     id: p.id, ref: p, name: P().name(p), first: p.first, last: p.last, age: p.age, sex: p.sex, arch: p.arch, archName: t('s_arch_' + archOf(p)), role: p.role, main: !!p.main,
@@ -2188,12 +2193,12 @@ function person(id) {
     favColor: (c => c ? { id: c, name: t('s_c_' + c) } : null)(p.look.fav || String(p.look.top || '').split(':')[1] || p.look.color || ''), favWorn: String(p.look.top || '').split(':')[1] === (p.look.fav || String(p.look.top || '').split(':')[1]),
     zielProgress: zielPct(p), wishes: ownWishes(p, q), typ: t('s_arch_' + archOf(p)), dislikes: dislikesOf(p).map(k => ({ id: k, name: t('s_dl_' + k) })), satis: satisOf(p),
     housing: h ? { sit: wohnSit(p).id, sitText: t('s_ws_' + wohnSit(p).id), sitWhy: t(wohnSit(p).why) + ((window.BAUANTRAG && BAUANTRAG.wohnHinweis(p)) ? ' · ' + BAUANTRAG.wohnHinweis(p) : ''),   /* BAUANTRAG: Grund für eng ohne Umzug */ unit: DB(h).units ? (p.unit || 0) + 1 : 0, units: DB(h).units || 0, name: bn(h), wert: +wohnwert(h).toFixed(1), fx: effectsAt(h.x, h.y), miete: Math.round(rentOf(p)), mieteM: Math.round(rentDay(h, unitN(h.id, p.unit || 0)) * MONTH_DAYS), mit: unitOf(h.id, p.unit || 0).filter(o => o.id !== p.id).map(o => ({ id: o.id, first: o.first })), land: landValue(h.x, h.y) } : null,
-    family: S.people.filter(o => o.id !== p.id && o.last === p.last && o.home === p.home).map(o => ({ id: o.id, name: P().name(o), first: o.first, look: P().lookNow(o), age: o.age })), known: lvl >= 1 || p.mem.length > 3, schichtText: p.job ? (safe2(() => shiftText(p)) || '') : '',
+    family: S.people.filter(o => o.id !== p.id && o.last === p.last && o.home === p.home).map(o => ({ id: o.id, name: P().name(o), first: o.first, look: P().lookNow(o), age: o.age })), known: lwK, lvK: window.LW ? LW.lvlK(p) : lvl, schichtText: p.job ? (safe2(() => shiftText(p)) || '') : '',
     konto: Math.round(p.geld), wealth: t('s_wl_' + wealthOf(p)), wohl: window.WOHL && p.role !== 'schueler' && !window.WOHL.istKind(p) ? (() => { const c = Object.assign(wctx(p), { gearbeitet: true }), w = window.WOHL.wohlOf(p), hl = window.WOHL.hilfe(p, c); return { k: window.WOHL.wealthOf(p), lohn: Math.round(window.WOHL.lohnOf(p, c)), spar: Math.round(window.WOHL.sparquote(p, c) * 100), sach: Math.round(w.wv || 0), autoK: w.autoK != null ? w.autoK : p.auto ? p.auto.k : null, boot: !!w.boot, wunsch: window.WOHL.wunsch(p), hilfe: hl ? hl.art : null, sozial: !!p.sozial, miete: Math.round(window.WOHL.fixkosten(p, c).miete) }; })() : null,   /* WOHL */ ziel: p.ziel, zielText: (p.ziel === 'traum' && window.TALENT ? TALENT.zielText(p) : t('s_ziel_' + p.ziel)) + (p.zielOk ? ' ✓' : ''), leistung: p.job ? Math.round(perf(p) * 100) : null, lieblingsort: fv ? (fv === 'see' ? t('s_see') : nm(fv)) : '',
-    traits: p.traits.map(k => ({ id: k, name: t('s_tr_' + k), known: lvl >= 1 || p.mem.length > 3 })), interests: p.interests.map(k => ({ id: k, name: t('s_i_' + k) })), group: p.group ? t('s_grp_' + p.group) : '',
+    traits: p.traits.map(k => ({ id: k, name: t('s_tr_' + k), known: lwK })), interests: p.interests.map(k => ({ id: k, name: t('s_i_' + k) })), group: p.group ? t('s_grp_' + p.group) : '',
     friends: window.FAM && p.fam ? famFriends(p).fr : rel.filter(x => x[1] > 25).slice(0, 4).map(mk), known2: window.FAM && p.fam ? famFriends(p) : null, fam: famInfo(p),   /* FAM */ foes: rel.filter(x => x[1] < -15).slice(-3).reverse().map(mk), crush: p.crush ? (personById(p.crush) || {}).first || null : null,
     memories: p.mem.slice(-12).reverse().map(m => { m.fix = 1; return memText(m); }),   /* gezeigte Einträge sind ab jetzt unveränderlich */
-    wish: q ? t('s_qw_' + q.wish, { b: q.lease ? nm(q.lease) : '' }) : p.wish ? t('s_wishText', { b: nm(p.wish) }) : '', hearts: lvl, fav: p.fav, heartsName: t('s_fav' + lvl),
+    wish: q ? t('s_qw_' + q.wish, { b: q.lease ? nm(q.lease) : '' }) : p.wish ? ((window.LW && LW.wishText(p)) || t('s_wishText', { b: nm(p.wish) })) : '', hearts: lvl,   /* 27B-MENSCHEN: manche verraten den Wunsch nur ungefähr */ fav: p.fav, heartsName: t('s_fav' + lvl),
     needs: Object.assign({}, p.needs), look: P().lookNow(p), baseLook: p.look, x: p.x, y: p.y, inside: p.st === 'in' || p.st === 'away', following: followId === p.id, queue: p.queue || 0,
     marks: [t('s_p_' + p.look.hair.style) + ' (' + t('s_c_' + p.look.hair.color) + ')'].concat([p.look.head, p.look.glasses && 'brille_' + p.look.glasses, p.look.accessory && p.look.accessory[0]].filter(Boolean).map(x => t('s_p_' + String(x).split(':')[0]))),
     actions: (p.queue ? [] : [{ id: 'follow', label: t(followId === p.id ? 's_unfollow' : 's_follow'), fn: () => follow(followId === p.id ? 0 : p.id) }]).concat(p.stress > 60 && !p.queue ? [{ id: 'help', label: t('s_helpBtn'), fn: () => helpPerson(p.id) }] : []),

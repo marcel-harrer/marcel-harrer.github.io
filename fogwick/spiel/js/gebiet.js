@@ -128,6 +128,7 @@
     for (let y = 0; y < MH; y++) for (let x = OSTW; x < MW; x++) { const rr = r3(), k = r3(); if (K3 && K3.reserviert(x, y)) continue; put(x, y, rr, k, 30000 + y * 16 + (x - OSTW)); }
     if (K3) try { K3.gen(objs, startTer, cut); } catch (e) { console.warn('k3welt', e); }   // K3-P2: Gleis, Orte, feste Büsche
     if (window.BESONDER) try { BESONDER.gen(objs, startTer); } catch (e) { console.warn('besonder', e); }   // BESONDER: eine Besonderheit pro Gebiet
+    if (window.SPURFILM && SPURFILM.welt) try { SPURFILM.welt(objs, startTer, cut); } catch (e) { console.warn('allee', e); }   // 27B-FILM: Linden-Allee + Bank am Sternwarten-Weg (Hang-Film)
   }
 
   // ---------- Kaufkarte ----------
