@@ -1,0 +1,718 @@
+// Fogwick 1985 – Bauanträge mit Platz-Vorschlag, Prio A (window.BAUANTRAG). Grundkonzept Punkt 49, Spez. „Bauantraege Konzept.md“.
+// Ein Bewohner möchte bauen (Laden der Stufe 0, Betrieb der Kette, Investor-Bau, Eigenheim ab 40 Einwohnern), sucht selbst einen Platz
+// auf gekauftem Land mit Straßenanschluss und steckt ihn ab (Pflöcke, Band, Schild, er selbst mit Plan). Brief im Rathaus-Postfach.
+// „Platz ansehen“ → Kamera fährt hin (nur auf Tipp), Bau-Geist → Leiste Ja / Verschieben / Später / Nein.
+// Wer beantragt, zahlt: mind. 40 % Erspartes (höchstens 80 % des Kontos), Rest Sparkassen-Kredit (ohne Sparkasse: 70 % selbst, Rest freiwilliger
+// Zuschuss der Stadt). Das Gebäude gehört ihm (b.eigen), die Stadt bekommt Steuer. Nein ohne Strafe: fragt frühestens nach 20 Tagen wieder, höchstens 2×.
+// Leerstand zuerst: steht ein passender Laden leer, wird daraus ein Pacht-Antrag (kein Neubau).
+// Nie unterbrechen: Brief nur ins Postfach + eine Stapel-Zeile; nichts öffnet sich von selbst. Leiste nie, solange ein anderer Bau-Modus offen ist.
+// Leistung: Platzsuche in VIEW.idle-Häppchen (≤ 3 ms je Bild), Bauland-Liste gecacht, höchstens 12 Kandidaten werden genau bewertet.
+// Deckel: 1 offener Antrag, frühestens 6 Tage nach dem letzten (Kapitel 1/Demo: 8), nie am Tag eines Entscheidungs-Briefs, nie bei geschlossenem Rathaus.
+// Speicher: S.bauA (still angelegt, 6 Tage Schonzeit). Alte offene Gründungs-Briefe werden übernommen (gleicher Brief, neuer Platz-Vorschlag).
+// Kern ohne DOM-Pflicht: Platzregeln/Geld/Auswahl sind reine Funktionen (Node-Tests: test/bauantrag_test.js).
+(function (root) {
+'use strict';
+
+// ---------- Feste Werte ----------
+const CFG = {
+  abstand: 6, abstandK1: 8, schon: 6, geduld: 10, wieder: 20, neinMax: 2,
+  eigenMin: 0.4, kontoMax: 0.8, kreditMax: 0.6, ohneBank: 0.7, zuschussMax: 0.3,
+  popHaus: 40, gebietMax: 3, gebietTage: 30, ausbauAbstand: 2,
+  kandMax: 12, gueltigMax: 40, rollen: 60, chance: 0.55, ms: 3, sparMax: 30,
+  ladenSteuer: 0.4,   // Gewerbesteuer = 40 % dessen, was der Laden als Stadtbetrieb brächte
+  hausSteuer: 0.5,    // Grundsteuer = 50 % der Miete gleicher Stufe
+};
+const KETTE = ['muehle', 'molkerei', 'metzgerei', 'spedition', 'supermarkt', 'schreinerei', 'werkstatt'];
+const LADEN_CAT = ['shops', 'food', 'services', 'fun', 'farm', 'industry'];
+const HAUS = ['bungalow', 'huette', 'wohnwagen'];   // teuerstes zuerst
+
+// ---------- Texte (DE / US-EN; Schilder immer englisch) ----------
+const L = (de, en) => ({ de, en });
+const TXT = {
+  titelLaden: L('{n} möchte bauen: {b}', '{n} would like to build: {b}'),
+  titelHaus: L('{n} möchte ein eigenes Zuhause bauen', '{n} would like to build a home'),
+  titelPacht: L('{n} möchte den leeren Laden übernehmen', '{n} would like to take over the empty shop'),
+  wer: L('{name}, ich möchte gern ein eigenes Geschäft eröffnen: {a} – mit meinem eigenen Geld.', '{name}, I would love to open a place of my own: {a} – with my own money.'),
+  werHaus: L('{name}, wir möchten uns {a} bauen – und zahlen selbst.', '{name}, we would like to build {a} – and we will pay for it ourselves.'),
+  werPacht: L('{name}, der Laden {b} steht leer. Ich würde ihn gern übernehmen.', '{name}, {b} is standing empty. I would love to take it over.'),
+  werInv: L('{name}, ich habe das Kapital und baue es selbst: {a}.', '{name}, I have the capital and will build it myself: {a}.'),
+  warum: L('Warum: ', 'Why: '),
+  hier: L('Der Platz: ', 'The spot: '),
+  kosten: L('Zahlt selbst: {e} G · Kredit: {k} G · Stadt: {z} G · Steuer: ca. {s} G/Tag', 'Pays: {e} G · Loan: {k} G · Town: {z} G · Tax: about {s} G/day'),
+  kostenPacht: L('Pacht übernimmt {n} · Stadt: 0 G', '{n} takes over the lease · Town: 0 G'),
+  // Gründe
+  gTraum: L('es ist mein Lebenstraum', 'it has always been my dream'), gZiel: L('ich will auf eigenen Beinen stehen', 'I want to stand on my own two feet'),
+  gInt: L('ich liebe {i}', 'I love {i}'), gFach: L('ich kenne das Handwerk', 'I know the trade'), gFehlt: L('so etwas fehlt in Fogwick noch', 'Fogwick does not have one yet'),
+  gSelten: L('es gibt viel zu wenige davon', 'there are far too few of them'), gHaus: L('wir wollen etwas Eigenes', 'we want a place of our own'), gEng: L('es ist zu eng geworden', 'it has gotten too cramped'),
+  gGeld: L('wir haben lange gespart', 'we have been saving for a long time'), gKapital: L('ich habe das Kapital', 'I have the capital'), gLeer: L('der Laden steht schon leer', 'the shop is already empty'),
+  // Platz-Gründe
+  pNah: L('nah an meinem Zuhause', 'close to home'), pKunden: L('viel Kundschaft in der Nähe', 'plenty of customers nearby'), pRuhig: L('eine schöne, ruhige Lage', 'a lovely, quiet spot'),
+  pWagen: L('gleich neben den anderen Wohnwagen', 'right next to the other trailers'), pFrei: L('ein freies Stück an der Straße', 'a free lot by the road'),
+  // Knöpfe
+  ansehen: L('Platz ansehen', 'View the spot'), spaeter: L('Später', 'Later'), ja: L('Ja ({g} G)', 'Yes ({g} G)'), jaZ: L('Ja + {g} G Zuschuss', 'Yes + {g} G grant'),
+  schieben: L('Verschieben', 'Move'), nein: L('Nein', 'No'), jaPacht: L('Ja, gern', 'Yes, gladly'),
+  leiste: L('Vorschlag von {n}', 'Proposed by {n}'),
+  // Antworten
+  neinSatz: L('Schade. Vielleicht nächstes Jahr.', 'Too bad. Maybe next year.'), neinSatz2: L('Na gut. Ich überlege mir etwas anderes.', 'All right. I will think of something else.'),
+  jaSatz: L('Danke! Ich hole gleich den Spaten.', 'Thank you! I will go get my shovel.'), jaPachtSatz: L('Danke! Ich schließe morgen früh auf.', 'Thank you! I will open up first thing tomorrow.'),
+  keinGeld: L('Dafür fehlen der Stadt noch {g} G.', 'The town is still {g} G short.'), weg: L('Der Platz ist nicht mehr frei – {n} sucht einen neuen.', 'The spot is no longer free – {n} is looking for a new one.'),
+  // Stapel-Zeilen
+  newsNeu: L('Bauantrag im Rathaus: {n} – {b}', 'Building request at the town hall: {n} – {b}'),
+  newsSucht: L('{n} sucht einen Platz für {a}.', '{n} is looking for a spot for {a}.'),
+  newsPackt: L('{n} hat die Pflöcke wieder eingepackt.', '{n} packed up the stakes again.'),
+  newsUm: L('{n} hat den Platz neu abgesteckt.', '{n} staked out a new spot.'),
+  // Gegenangebot / Sparen (Marcel 22.12.)
+  angebot0: L('Ohne Zuschuss (0 G)', 'No grant (0 G)'), angebotH: L('Höchstens {g} G', 'At most {g} G'),
+  angebotSatz: L('{name}, das ist das Höchste, was die Stadt anbieten kann.', '{name}, that is the most the town can offer.'),
+  abgemacht: L('Abgemacht! Das reicht mir – ich fange an.', 'Deal! That is enough for me – I will get started.'),
+  sparen: L('Gut, dann spare ich noch. In etwa {n} Tagen melde ich mich wieder.', 'All right, then I will keep saving. I will get back to you in about {n} days.'),
+  sparenZuLang: L('Das würde zu lange dauern. Ich lege den Plan erst mal weg und frage später noch einmal.', 'That would take too long. I will put the plan aside for now and ask again later.'),
+  sparTitel: L('{n} spart für: {b} (noch ca. {t} Tage)', '{n} is saving up for: {b} (about {t} days left)'),
+  sparZeile: L('Angebot der Stadt: {g} G. Gespart: {s} G von {z} G.', 'Town offer: {g} G. Saved: {s} G of {z} G.'),
+  sparFertig: L('{name}, ich habe genug gespart! Mit deinem Angebot von {g} G kann ich jetzt bauen.', '{name}, I have saved enough! With your offer of {g} G I can build now.'),
+  sparTitelF: L('{n} hat genug gespart: {b}', '{n} has saved enough: {b}'),
+  sparAuf: L('{n} hat den Sparplan freundlich aufgegeben und fragt später neu.', '{n} gave up the savings plan for now and will ask again later.'),
+  zurueck: L('Antrag ablehnen', 'Decline request'),
+  // MILO: Kapitel 2 „Milos Mut“ – die Video Corner bekommt ein eigenes Haus
+  miloTitel: L('Milo steckt seine Video Corner ab', 'Milo stakes out his Video Corner'),
+  miloL1: L('{name}, ich habe unterschrieben! Die Video Corner soll nicht im Hinterzimmer bleiben – sie bekommt ein eigenes Haus.', '{name}, I signed! The Video Corner is not staying in a back room – it is getting a building of its own.'),
+  miloL2: L('Ich habe einen Platz abgesteckt. Die Bank gibt mir den Rest als Kredit, die Stadt zahlt nichts.', 'I staked out a spot. The bank is lending me the rest, the town pays nothing.'),
+  miloNein: L('Schon gut. Dann bleibt es erst mal beim Regal im Hinterzimmer. Frag mich, wenn du es dir anders überlegst.', 'That is fine. The shelf in the back room will do for now. Ask me if you change your mind.'),
+  miloJa: L('Wirklich? Die erste Kassette leihst du gratis!', 'Really? Your first tape rental is on the house!'),
+  miloAlbum: L('Milo’s Video Corner hat eröffnet', 'Milo’s Video Corner is open'),
+  // GRUENDER: „Gründer suchen“ aus der Lieferketten-Ansicht
+  grSuchen: L('Gründer suchen', 'Find a founder'), grGesucht: L('Gründer gesucht …', 'Looking for a founder …'),
+  grJa: L('{n} überlegt, {b} als eigene Firma zu gründen – der Antrag kommt in den nächsten Tagen ins Postfach.', '{n} is thinking about starting {b} as their own business – the request will arrive in the mailbox in the next few days.'),
+  grNiemand: L('Gerade niemand – du kannst selbst bauen.', 'Nobody right now – you can build it yourself.'),
+  grOffen: L('Für {b} wird schon ein Gründer gesucht.', 'A founder for {b} is already being found.'),
+  grL1: L('{name}, unseren Läden fehlt ein Lieferant. Ich würde {b} gern als meine eigene Firma gründen.', '{name}, our shops are missing a supplier. I would love to start {b} as my own business.'),
+  // Kurzformen „ein Café“
+  art: L('{b}', '{b}'), wo: L('ein Eigenheim', 'a home'),
+};
+const INT = { de: { essen: 'gutes Essen', musik: 'Musik', autos: 'Autos', basteln: 'Basteln', natur: 'die Natur', tiere: 'Tiere', lesen: 'Bücher', kunst: 'Kunst', film: 'Filme', klatsch: 'einen Plausch', shopping: 'Einkaufen', sport: 'Sport', tanz: 'Tanzen', trinken: 'gesellige Abende', kegeln: 'Kegeln', ruhe: 'Ruhe' },
+  en: { essen: 'good food', musik: 'music', autos: 'cars', basteln: 'tinkering', natur: 'nature', tiere: 'animals', lesen: 'books', kunst: 'art', film: 'movies', klatsch: 'a good chat', shopping: 'shopping', sport: 'sports', tanz: 'dancing', trinken: 'nights out', kegeln: 'bowling', ruhe: 'peace and quiet' } };
+
+const lang = () => (root.LANG === 'en' ? 'en' : 'de');
+const tx = o => (o ? o[lang()] || o.de : '');
+const fill = (s, o) => String(s).replace(/\{(\w+)\}/g, (m, k) => (o && o[k] != null ? o[k] : m));
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const i18n = (k, l) => { const I = root.I18N; const L2 = l || lang(); return (I && I[L2] && I[L2][k]) || (I && I.de && I.de[k]) || k; };
+
+// =====================================================================================================================
+// A) Reine Regeln (Node-testbar). E = { MW, MH, road(x,y), frei(x,y)?, blocked(x,y)? }
+// =====================================================================================================================
+const DX = [1, -1, 0, 0], DY = [0, 0, 1, -1];
+function roadN(E, x, y) { return (E.road(x + 1, y) ? 1 : 0) + (E.road(x - 1, y) ? 1 : 0) + (E.road(x, y + 1) ? 1 : 0) + (E.road(x, y - 1) ? 1 : 0); }
+// Feld (X,Y) liegt in der Verlängerung eines Straßen-Stumpfs (bis 3 Felder geradeaus) oder in einer Lücke zwischen zwei Straßenstücken auf einer Linie (≤ 3)
+function strassenFeld(E, X, Y) {
+  for (let q = 0; q < 4; q++) { const dx = DX[q], dy = DY[q];
+    for (let k = 1; k <= 3; k++) { const rx = X - dx * k, ry = Y - dy * k; if (!E.road(rx, ry)) continue;
+      if (E.road(rx - dx, ry - dy) && roadN(E, rx, ry) === 1) return 'stumpf';   // Stumpf zeigt auf uns
+      break; } }
+  for (let q = 0; q < 4; q += 2) { const dx = DX[q], dy = DY[q];
+    let a = 0, b = 0; for (let k = 1; k <= 3; k++) if (E.road(X - dx * k, Y - dy * k)) { a = k; break; } if (!a) continue;
+    for (let k = 1; k <= 4 - a; k++) if (E.road(X + dx * k, Y + dy * k)) { b = k; break; } if (!b) continue;
+    if (E.road(X - dx * (a + 1), Y - dy * (a + 1)) && E.road(X + dx * (b + 1), Y + dy * (b + 1))) return 'luecke'; }
+  return '';
+}
+// Grundstück (x,y,w,h) darf der Bewohner vorschlagen? (canPlace prüft das Spiel extra: frei, gekauft, Anschluss, Türen, Besonderheiten)
+function verboten(E, x, y, w, h) {
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const X = x + i, Y = y + j;
+    if (E.blocked && E.blocked(X, Y)) return 'gesperrt';
+    const s = strassenFeld(E, X, Y); if (s) return s; }
+  return '';
+}
+// Bauland: freie Felder mit Straße daneben (Ausgangspunkte der Suche)
+function bauland(E, y0, y1, out) { for (let y = y0; y < y1; y++) for (let x = 0; x < E.MW; x++) { if (E.road(x, y) || (E.frei && !E.frei(x, y))) continue; if (roadN(E, x, y)) out.push(x + y * E.MW); } return out; }
+// Kandidaten-Lagen eines Bauland-Felds f: alle (x,y,r), bei denen f im Grundstück liegt (ohne Doppel über seen)
+function lagenVon(MW, f, w, h, seen, out) { const fx = f % MW, fy = (f / MW) | 0;
+  for (let r = 0; r < 4; r++) { const W = r & 1 ? h : w, H = r & 1 ? w : h; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = fx - i, y = fy - j, k = (x + y * MW) * 4 + r; if (x < 0 || y < 0 || seen.has(k)) continue; seen.add(k); out.push([x, y, r]); } }
+  return out; }
+// Bauland nach Abstand zum Zuhause in Eimer sortieren (O(n), in Häppchen möglich)
+function eimer(MW, land, i0, i1, hx, hy, B) { for (let i = i0; i < i1 && i < land.length; i++) { const f = land[i], d = Math.abs(f % MW - hx) + Math.abs(((f / MW) | 0) - hy); (B[d] || (B[d] = [])).push(f); } return B; }
+// alle Lagen, nahe am Zuhause zuerst (nur für Tests/Werkzeuge – das Spiel geht die Eimer in Häppchen durch)
+function lagen(E, land, w, h, hx, hy) { const B = eimer(E.MW, land, 0, land.length, hx, hy, []), seen = new Set(), out = []; for (const b of B) if (b) for (const f of b) lagenVon(E.MW, f, w, h, seen, out); return out; }
+// Geld: wer zahlt was. bank = Sparkasse steht. Ergebnis null = kein Antrag möglich
+function geld(konto, kosten, bank, voll) {
+  konto = Math.max(0, konto || 0); if (voll) return konto >= kosten ? { eigen: kosten, kredit: 0, zusch: 0 } : null;
+  const eig = Math.floor(Math.min(konto * CFG.kontoMax, kosten) / 10) * 10;
+  if (bank) { if (eig < kosten * CFG.eigenMin) return null; const kr = kosten - eig; if (kr > kosten * CFG.kreditMax) return null; return { eigen: eig, kredit: kr, zusch: 0 }; }
+  if (eig < kosten * CFG.ohneBank) return null; return { eigen: eig, kredit: 0, zusch: kosten - eig };
+}
+// Abstand zwischen zwei Anträgen und andere Sperren. o = { day, last, schon, k1, demo, tutorial, offen, zu, entHeute, busy, ausbauD }
+function sperre(o) {
+  if (o.tutorial) return 'tutorial'; if (o.day < o.schon) return 'schonzeit'; if (o.offen) return 'offen'; if (o.zu) return 'zu';
+  if (o.day - o.last < (o.k1 || o.demo ? CFG.abstandK1 : CFG.abstand)) return 'abstand'; if (o.entHeute) return 'entscheidung';
+  if (o.ausbauD != null && o.day - o.ausbauD < CFG.ausbauAbstand) return 'ausbau';
+  return '';
+}
+
+// =====================================================================================================================
+// B) Spiel-Anbindung
+// =====================================================================================================================
+const W = root, G = () => W.G, S = () => W.G && W.G.S, SIM = () => W.SIM, PE = () => W.PEOPLE;
+const st = () => { const s = S(); if (!s) return null; if (!s.bauA) s.bauA = { v: 1, last: -99, schon: (s.day || 0) + CFG.schon, offen: null, log: [], nein: {}, sperre: {}, cur: 0, ausbauD: -99 }; return s.bauA; };
+const pById = id => { try { return SIM().personById(id) || qPerson(id); } catch (e) { return null; } };   // ZUZUGBAU: auch angenommene Zuzügler in der Warteschlange
+const qPerson = id => { const s = S(); if (!s || !s.queue) return null; for (const q of s.queue) for (const m of q.members) if (m.id === id) return m; return null; };   // ZUZUGBAU
+const bById = id => { try { return SIM().bOf(id); } catch (e) { return null; } };
+const BD = t => SIM().BDEF[t];
+const day = () => (S() ? S().day | 0 : 0);
+const nameB = (t, l) => i18n('s_b_' + t, l);
+const pname = p => { try { return PE().name(p); } catch (e) { return p.first; } };
+const pn = s => (W.pName ? W.pName(s) : String(s).split('{name}, ').join('').split('{name}').join(''));
+const ivals = p => p.interests || [];
+const bankOn = () => { try { return !!SIM().bankOn(); } catch (e) { return false; } };
+const zinsR = () => { try { return SIM().BANK_R[SIM().bankRate || 'mittel'].loan; } catch (e) { return 0.1; } };
+const news = (k, t, col) => { try { W.NEWS && W.NEWS.add({ k, cat: 'antrag', ic: 'brief', col: col || 'gelb', t }); } catch (e) { /* egal */ } };
+const ton = k => { try { W.SND && W.SND.play(k); } catch (e) { /* egal */ } };
+const toast = s => { try { W.ui && W.ui.toast ? W.ui.toast(s) : null; } catch (e) { /* egal */ } };
+const kapitel = () => { const s = S(); return +(s && s.flags && s.flags.kapitel) || 1; };
+const tutorial = () => { const s = S(); return !!((W.STORY && W.STORY.tutorial) || (s && s.flags && s.flags.arrival)); };
+const busy = () => { try { return !!(W.ui && W.ui.open) || !!G().ghost || !!G().tool || !!(W.STORY && W.STORY.showing) || !!(W.REGIE && W.REGIE.busy) || !!G().dialogOpen || !!(SIM().relocating); } catch (e) { return true; } };
+const anzahl = t => S().b.filter(b => b.t === t).length;
+const dims = (t, r) => { const d = BD(t); return r & 1 ? [d.h, d.w] : [d.w, d.h]; };
+// Spiel-Umgebung für die Regeln (Straße, frei, gesperrte Felder)
+let sperrSet = null, sperrK = '';
+function spielE() {
+  const Sm = SIM(), s = S(), MW = Sm.MW, MH = Sm.MH;
+  const k = Sm.occVer + ':' + s.b.length + ':' + s.ring + ':' + (W.VIERTEL ? 1 : 0); if (k !== sperrK) { sperrK = k; sperrSet = new Set();
+    try { if (W.VIERTEL) for (const v of W.VIERTEL.list()) if (v.sign) sperrSet.add(v.sign[0] + v.sign[1] * MW); } catch (e) { /* egal */ }
+    try { if (W.GEBIET && W.GEBIET.AREAS) for (const a of W.GEBIET.AREAS) if (a.sign) sperrSet.add(a.sign[0] + a.sign[1] * MW); } catch (e) { /* egal */ } }
+  const B = st();
+  return { MW, MH, road: (x, y) => x >= 0 && y >= 0 && x < MW && y < MH && Sm.isRoad(x, y),
+    frei: (x, y) => x >= 0 && y >= 0 && x < MW && y < MH && Sm.unlocked(x, y) && !(Sm.occ[y * MW + x] > 0) && !Sm.terrain[y * MW + x] && !(Sm.flAt && Sm.flAt(x, y)),
+    blocked: (x, y) => { if (sperrSet.has(x + y * MW)) return true; if (W.PARKEN && W.PARKEN.belegt && W.PARKEN.belegt(x, y)) return true; if (W.FUND && W.FUND.at && W.FUND.at(x, y)) return true;
+      const a = gebiet(x, y); return !!(a && B.sperre[a]); } };
+}
+const gebiet = (x, y) => { try { const a = W.GEBIET && W.GEBIET.areaAt(x, y); return a ? a.id : null; } catch (e) { return null; } };
+
+// ---------- Wer will was? ----------
+function questT() { try { const q = W.STORY && W.STORY.current; if (!q) return []; return Object.values(q).filter(v => typeof v === 'string'); } catch (e) { return []; } }
+function ladenTypen() {
+  const Sm = SIM(), s = S(), qt = questT(), pop = s.people.length, out = [];
+  for (const t in Sm.BDEF) { const d = Sm.BDEF[t]; if (!d.lease || d.tier !== 0 || !LADEN_CAT.includes(d.cat) || d.decor || d.flat || d.fl || d.paint || d.cap || d.rights || d.fixed || d.hidden) continue;
+    if (Sm.reqLock(t) || (d.tier || 0) > (s.stage || 0) || qt.includes(t)) continue; const n = anzahl(t); if (n && n >= Math.max(1, Math.floor(pop / 40))) continue; out.push(t); }
+  return out;
+}
+function arch(p) { try { return PE().ARCH[p.arch] || {}; } catch (e) { return {}; } }
+function idee(p, typen, bank) {   // passendster Laden für p (mit Gründen) oder null
+  let best = null, bs = 0; const jobs = arch(p).jobs || [];
+  for (const t of typen) { const d = BD(t), g = geld(p.geld, d.cost, bank, false); if (!g) continue; const it = (d.tags || []).filter(x => ivals(p).includes(x)), fach = jobs.includes(t) || (p.job && bById(p.job) && bById(p.job).t === t);
+    if (KETTE.includes(t) && !fach && !it.length) continue;
+    const sc = it.length * 2 + (fach ? 3 : 0) + (anzahl(t) ? 0 : 1.2) + Math.random() * 1.5; if (sc > bs) { bs = sc; best = { t, art: 'laden', g, it, fach }; } }
+  return best;
+}
+function haushalt(p) { const h = bById(p.home); if (!h) return [p]; return S().people.filter(o => o.home === h.id && (o.unit || 0) === (p.unit || 0) && (o.hh === p.hh || o === p)); }
+function hausIdee(p, bank) {
+  const s = S(), h = bById(p.home); if (!h) return null; const dh = SIM().DB(h); if (h.eigen || h.t === 'hof') return null; const ws = wohnLage(p);
+  if (s.people.length < CFG.popHaus && !(p.ziel === 'haus' && ws.eng)) return null;   // unter 40 Einwohnern nur, wer eng wohnt und ein eigenes Haus will (Marcel 22.12.)   // Mieter der Stadt (auch in Hütte/Wohnwagen: die gehören der Stadt)
+  const rang = t => (HAUS.length - HAUS.indexOf(t)) % (HAUS.length + 1), r0 = HAUS.includes(h.t) ? rang(h.t) : 0;   // nie schlechter wohnen als jetzt
+  const hh = haushalt(p); if (hh.some(o => o !== p && o.role === 'erwachsen' && o.age > p.age)) return null; const eng = ws.eng || hh.length >= (dh.cap || 2) / Math.max(1, dh.units || 1);
+  if (p.ziel !== 'haus' && !eng) return null;
+  for (const t of HAUS) { const d = BD(t); if (!d || rang(t) < r0 || (d.tier || 0) > (s.stage || 0) || SIM().reqLock(t) || hh.length > (d.cap || 2)) continue; const g = geld(p.geld, d.cost, bank, false); if (g) return { t, art: 'haus', g, eng }; }
+  return null;
+}
+// Wohnlage einer Person (sim.js wohnSit): eng/schlecht → Grund für einen Eigenheim-Antrag
+function wohnLage(p) { let w = null; try { w = SIM().wohnSit(p); } catch (e) { w = null; } return { id: w ? w.id : '', eng: !!w && (w.id === 'eng' || (w.id === 'not' && w.why === 's_ws_wagen')) }; }
+const HW = { plant: L('plant ein eigenes Haus (Bauantrag im Postfach)', 'is planning a home of their own (request in the mailbox)'), spart: L('spart für ein eigenes Haus (Bauantrag im Postfach)', 'is saving up for a home of their own (request in the mailbox)'),
+  sucht: L('möchte umziehen – kein freies Haus mit Platz', 'wants to move – no free home with room'), wartet: L('möchte ein eigenes Haus bauen – fragt bald im Rathaus', 'wants to build a home – will ask at the town hall soon') };
+// Personen-Karte (sim.js personInfo // BAUANTRAG): Grund, warum jemand trotz enger Wohnung (noch) nicht umzieht
+function wohnHinweis(p) {
+  const B = st(); if (!B) return ''; const r = B.offen; if (r && r.pid === p.id && (r.art === 'haus')) return tx(r.spart ? HW.spart : HW.plant);
+  if (p.ziel !== 'haus' && !wohnLage(p).eng) return ''; if (!wohnLage(p).eng) return '';
+  const hh = haushalt(p), frei = S().b.some(b => { const d = SIM().DB(b); return d.cap && !b.closed && b.id !== p.home && (d.cap || 0) / Math.max(1, d.units || 1) >= hh.length && !S().people.some(o => o.home === b.id); });
+  if (frei) return ''; return tx(p.ziel === 'haus' && geld(p.geld, BD('huette') ? BD('huette').cost : 300, bankOn(), false) ? HW.wartet : HW.sucht);
+}
+function leerFuer(t, p) {   // Leerstand zuerst: gleicher Typ oder ein leerer Laden, der zu den Interessen passt
+  const L2 = S().b.filter(b => SIM().DB(b).lease && b.betrieb === 'leer' && !b.closed && !b.ohneWeg); if (!L2.length) return null;
+  return L2.find(b => b.t === t) || L2.find(b => (BD(b.t).tags || []).some(x => ivals(p).includes(x))) || null;
+}
+function kandidat() {   // eine Person + Idee (rollierend höchstens 60 Personen je Tag)
+  const s = S(), B = st(), bank = bankOn(), d = day();
+  for (const p of s.people) if (p.invest && !p.pacht && bById(p.home) && BD(p.invest) && !anzahl(p.invest)) return { p, t: p.invest, art: 'invest', g: { eigen: BD(p.invest).cost, kredit: 0, zusch: 0 } };
+  const typen = ladenTypen(), L2 = s.people, n = L2.length; if (!n) return null; let best = null, bs = -1;
+  for (let k = 0; k < Math.min(CFG.rollen, n); k++) { const p = L2[(B.cur + k) % n];
+    if (p.role !== 'erwachsen' || p.main || p.pacht || p.age < 22 || p.invest || !bById(p.home)) continue; const nz = B.nein[p.id]; if (nz && d < nz.nach) continue;
+    const sc0 = (p.ziel === 'laden' ? 3 : 0) + (p.ziel === 'haus' ? 2 : 0) + (p.stats ? p.stats.fleiss * 0.2 : 0) + Math.random();
+    let id = null; const wl = p.ziel === 'laden' || (arch(p).jobs || []).some(j => typen.includes(j));
+    if (p.ziel === 'haus') { id = hausIdee(p, bank); if (id && id.eng) id.sc = 4; }   // Ziel „eigenes Haus“ zuerst – wer eng wohnt, ganz vorne
+    if (!id && wl) { id = idee(p, typen, bank); if (id) { const lb = leerFuer(id.t, p); if (lb) id = { t: lb.t, art: 'pacht', bid: lb.id, g: { eigen: 0, kredit: 0, zusch: 0 }, it: id.it }; } }
+    if (!id) id = hausIdee(p, bank); if (!id) continue;
+    if (nz && nz.t === id.t && nz.n >= CFG.neinMax) continue;
+    if (sc0 + (id.sc || 0) > bs) { bs = sc0 + (id.sc || 0); best = Object.assign({ p }, id); } }
+  B.cur = (B.cur + CFG.rollen) % Math.max(1, n); return best;
+}
+// ---------- ZUZUGBAU: angenommene Zuzügler, die auf Wohnraum warten, bauen selbst (mindestens Mittelstand, ≥ 40 % Eigenanteil, Rest Stadtbank) ----------
+const ZZ = { plant: L('möchte selbst bauen (Antrag im Postfach)', 'would like to build their own home (request in the mailbox)'),
+  spart: L('spart noch für das eigene Haus (Antrag im Postfach)', 'is still saving up for their own home (request in the mailbox)'),
+  bald: L('möchte selbst bauen – fragt bald im Rathaus', 'would like to build their own home – will ask at the town hall soon'),
+  gNeu: L('wir sind neu hier und warten noch auf eine Wohnung', 'we are new in town and still waiting for a home') };
+function zzKopf(q) { let k = null; for (const m of q.members) if (m.role !== 'schueler' && (m.age || 0) >= 18 && (!k || (m.geld || 0) > (k.geld || 0))) k = m; return k; }   // Erwachsener mit dem meisten Geld
+function zzRang(p) { const Wo = W.WOHL; if (!Wo || !Wo.wealthOf || !Wo.rang) return (p.geld || 0) >= 2000 ? 2 : 0; try { return Wo.rang(Wo.wealthOf(p)); } catch (e) { return 0; } }
+function zzHaus(q, p, bank) {   // Hausart nach Geld und Haushaltsgröße: Villa (nur wohlhabend + freigeschaltet), Bungalow, Reihenhaus (große Familien zuerst), Hütte
+  const s = S(), n = q.members.length, Sm = SIM(), L2 = n >= 5 ? ['reihenhaus', 'villa', 'bungalow', 'huette'] : ['villa', 'bungalow', 'reihenhaus', 'huette'];
+  for (const t of L2) { const d = BD(t); if (!d || (d.tier || 0) > (s.stage || 0) || Sm.reqLock(t) || n > (d.cap || 2)) continue; if (t === 'villa' && zzRang(p) < 3) continue;
+    const g = geld(p.geld, d.cost, bank, false); if (g) return { t, g }; }
+  return null;
+}
+function zzOk(q) {   // { p, t, g } oder null
+  if (!q || !q.ok || q.hh || q.members.some(m => m.main || m.invest)) return null; if (W.DEMO && W.DEMO.on && W.DEMO.room && !W.DEMO.room(q.members.length)) return null;
+  const p = zzKopf(q); if (!p || zzRang(p) < 2) return null; const B = st(), nz = B.nein[p.id]; if (nz && day() < nz.nach) return null;
+  const h = zzHaus(q, p, bankOn()); if (!h) return null; if (nz && nz.t === h.t && nz.n >= CFG.neinMax) return null; return { p, t: h.t, g: h.g };
+}
+function zzTag() { const s = S(), B = st(), d = day(); B.zw = B.zw || {}; for (const k in B.zw) if (!s.queue.some(q => q.id === +k && q.ok)) delete B.zw[k]; for (const q of s.queue) if (q.ok && B.zw[q.id] == null && zzOk(q)) B.zw[q.id] = d; }   // erster Wartetag mit genug Geld (still, auch für alte Stände)
+function zuzugKandidat() { const s = S(), B = st(), d = day(); if (!B.zw) return null;
+  for (const q of s.queue) { if (B.zw[q.id] == null || d - B.zw[q.id] < 1 + (q.id % 2)) continue; const c = zzOk(q); if (c) return Object.assign({ art: 'haus', zz: q.id, eng: false }, c); }   // nach 1–2 Wartetagen
+  return null; }
+function zzWartet() { const B = st(), d = day(); if (!B.zw) return false; for (const q of S().queue) if (B.zw[q.id] != null && d - B.zw[q.id] < 1 + (q.id % 2) && zzOk(q)) return true; return false; }   // ZUZUGBAU
+const kapBrief = () => (S().post || []).some(x => x.kind === 'story' && !x.read && !x.done);   // Kapitel-Briefe gehen vor
+function zuzugListe() {   // Ankunfts-Panel (fallback-ui.js // ZUZUGBAU)
+  const s = S(), B = st(); if (!s || !B || !s.queue) return []; const r = B.offen, o = [];
+  for (const q of s.queue) { if (!q.ok) continue; const mine = r && r.zz === q.id && pById(r.pid); const k = mine ? (r.spart ? 'spart' : 'plant') : (B.zw && B.zw[q.id] != null && zzOk(q) ? 'bald' : ''); if (!k) continue;
+    const a = q.members[0]; o.push({ qid: q.id, n: q.members.length, name: q.members.length > 1 ? fill(i18n('s_fam'), { n: a.last }) : pname(a), text: tx(ZZ[k]), k, post: mine ? r.id : 0 }); }
+  return o.sort((x, y) => (y.post ? 1 : 0) - (x.post ? 1 : 0));
+}
+
+// ---------- Platzsuche (VIEW.idle-Häppchen) ----------
+let landC = null;   // { k, list }
+let job = null;     // laufende Suche
+function landKey() { const Sm = SIM(), s = S(); return Sm.occVer + ':' + s.b.length + ':' + s.ring + ':' + (Sm.terVer || 0) + ':' + (W.GEBIET ? W.GEBIET.count() : 0); }
+function suche(c, fertig) {
+  if (job) return false; const s = S(), h = bById(c.p.home) || { x: s.b[0].x, y: s.b[0].y };
+  job = { c, fertig, phase: -1, start: landC && landC.k === landKey() ? 1 : 0, y: 0, list: [], i: 0, B: [], bi: 0, bj: 0, seen: new Set(), q: [], qi: 0, n: 0, ok: [], grob: null, gi: 0, hx: h.x, hy: h.y, t0: performance.now(), schritte: 0 };
+  const lauf = ms => { if (!job) return false; job.schritte++; const t0 = performance.now(), j = job, ph0 = job.phase; try { return schritt(ms, t0); } catch (e) { console.warn('BAUANTRAG suche', e); job = null; return false; } finally { const dt = performance.now() - t0; j.maxMs = Math.max(j.maxMs || 0, dt); j.pm = j.pm || {}; j.pm[ph0] = Math.max(j.pm[ph0] || 0, Math.round(dt * 10) / 10); if (letzte && letzte.j === j) { letzte.maxMs = Math.round(j.maxMs * 10) / 10; letzte.pm = j.pm; } } };
+  if (W.VIEW && W.VIEW.idle) { if (!W.VIEW.idle(lauf, 'bauA')) { job = null; return false; } } else { while (lauf(50)) { /* Node/ohne Bild */ } }
+  return true;
+}
+function schritt(ms, t0) {
+  const E = spielE(), lim = Math.min(CFG.ms, ms), Sm = SIM();
+  if (job.phase === -1) { job.phase = job.start; return true; }   // erstes Häppchen: nur die Sperr-Felder (Viertel-Schilder, Ortstafeln) – spielE() oben
+  if (job.phase === 0) { while (job.y < E.MH && performance.now() - t0 < lim) { bauland(E, job.y, job.y + 1, job.list); job.y += 1; } if (job.y < E.MH) return true; landC = { k: landKey(), list: job.list }; job.phase = 1; return true; }
+  const t = job.c.t, d = BD(t);
+  if (job.phase === 1) { const n = landC.list.length; while (job.i < n && performance.now() - t0 < lim) { eimer(E.MW, landC.list, job.i, job.i + 150, job.hx, job.hy, job.B); job.i += 150; } if (job.i < n) return true; job.phase = 1.5; return true; }
+  if (job.phase === 1.5) { try { SIM().doorOf({ id: -1, t, x: 0, y: 0, q: 0, lv: 1 }); } catch (e) { /* egal */ } job.phase = 2; return true; }   // Eingang des Typs einmal vorab (baut beim ersten Mal das Modell – eigenes Häppchen)
+  if (job.phase === 2) { const r0 = Sm.rot;   // Eimer von nah nach fern; je Bauland-Feld alle Lagen prüfen (canPlace + Regeln), bis 40 gültige
+    try { while (job.ok.length < CFG.gueltigMax && performance.now() - t0 < lim) {
+      if (job.qi >= job.q.length) { job.q = []; job.qi = 0; while (job.bi < job.B.length && !(job.B[job.bi] && job.bj < job.B[job.bi].length)) { job.bi++; job.bj = 0; } if (job.bi >= job.B.length) break; lagenVon(E.MW, job.B[job.bi][job.bj++], d.w, d.h, job.seen, job.q); continue; }
+      const [x, y, r] = job.q[job.qi++], [w, h] = dims(t, r); job.n++; let frei = true; for (let j = 0; j < h && frei; j++) for (let i = 0; i < w; i++) if (!E.frei(x + i, y + j)) { frei = false; break; }   // billige Prüfungen zuerst
+      if (!frei || verboten(E, x, y, w, h) || !gebietFrei(x, y)) continue; Sm.setRot(r); if (!Sm.canPlace(t, x, y)) continue; job.ok.push([x, y, r]); } }
+    finally { Sm.setRot(r0); }
+    if (job.ok.length < CFG.gueltigMax && (job.qi < job.q.length || job.bi < job.B.length)) return true; job.phase = 3; return true; }
+  if (job.phase === 3) {   // grob bewerten (alle gültigen, billig), die besten 12 genau
+    const s = S(), wagen = t === 'wohnwagen' ? s.b.filter(b => b.t === 'wohnwagen') : [];
+    job.grob = job.ok.map(([x, y, r]) => { const [w, h] = dims(t, r), cx = x + w / 2, cy = y + h / 2, dist = Math.abs(cx - job.hx) + Math.abs(cy - job.hy); let sc = -dist * 0.25, w2 = 0;
+      for (const o of wagen) if (Math.abs(o.x - cx) + Math.abs(o.y - cy) <= 4) w2++; sc += Math.min(3, w2) * 1.5; return { x, y, r, sc, dist, w2, kund: 0, lage: 0 }; }).sort((a, b) => b.sc - a.sc).slice(0, CFG.kandMax);
+    job.homes = job.c.art !== 'haus' ? s.b.filter(b => SIM().DB(b).cap) : []; job.phase = 4; return true; }
+  if (job.phase === 4) { const r0 = Sm.rot;   // je Kandidat einzeln (lageInfo kann teuer sein)
+    try { while (job.gi < job.grob.length && performance.now() - t0 < lim) { const k = job.grob[job.gi++]; let kund = 0; for (const hb of job.homes) if (Math.abs(hb.x - k.x) + Math.abs(hb.y - k.y) <= 8) kund++; k.kund = kund; k.sc += Math.min(10, kund) * 0.35;
+      if (job.c.art === 'haus') { Sm.setRot(k.r); let lg = null; try { lg = Sm.lageInfo(t, k.x, k.y); } catch (e) { lg = null; } k.lage = lg && typeof lg.total === 'number' ? lg.total : 0; k.sc += k.lage * 0.6; } } }
+    finally { Sm.setRot(r0); }
+    if (job.gi < job.grob.length) return true;
+    job.grob.sort((a, b) => b.sc - a.sc); const best = job.grob[0] || null, f = job.fertig; job.dauer = performance.now() - job.t0; letzte = { n: job.n, ok: job.ok.length, schritte: job.schritte, ms: Math.round(job.dauer), maxMs: 0 }; Object.defineProperty(letzte, 'j', { value: job, enumerable: false }); job = null; f(best); return false; }
+  return false;
+}
+let letzte = null;
+function gebietFrei(x, y) { const B = st(), a = gebiet(x, y); if (a && B.sperre[a]) return false; if (!a) return true; const d = day(); return B.log.filter(l => l.a === a && d - l.d <= CFG.gebietTage).length < CFG.gebietMax; }
+function gueltig(rec) { if (!rec || rec.art === 'pacht') return true; const Sm = SIM(), r0 = Sm.rot; try { Sm.setRot(rec.r); return Sm.canPlace(rec.t, rec.x, rec.y); } finally { Sm.setRot(r0); } }
+
+// ---------- Brief ----------
+function steuerTag(t) { const d = BD(t), md = (G().MONTH_DAYS || 4), eco = 2; if (d.cap) return Math.max(1, Math.round((d.miete || 0) / md * eco * CFG.hausSteuer)); return Math.max(1, Math.round((d.gewinn || 0) * (d.exp ? 0.4 : 1) * CFG.ladenSteuer / md * eco)); }
+function gruende(rec, p) {
+  const l = lang(), o = []; const g = k => tx(TXT[k]);
+  if (rec.art === 'invest') o.push(g('gKapital'), g('gFehlt'));
+  else if (rec.art === 'haus') { o.push(g('gHaus')); if (rec.zz) o.push(tx(ZZ.gNeu)); else if (rec.eng) o.push(g('gEng')); o.push(g('gGeld')); }   // ZUZUGBAU: Grund „neu hier“
+  else { if (rec.art === 'pacht') o.push(g('gLeer')); if (p.ziel === 'laden') o.push(g(p.traum ? 'gTraum' : 'gZiel')); if (rec.it && rec.it[0]) o.push(fill(g('gInt'), { i: INT[l][rec.it[0]] || rec.it[0] })); if (rec.fach) o.push(g('gFach'));
+    if (rec.art !== 'pacht') o.push(g(anzahl(rec.t) ? 'gSelten' : 'gFehlt')); }
+  return o.slice(0, 3);
+}
+function platzGrund(rec) { if (rec.art === 'pacht') return ''; if (rec.t === 'wohnwagen' && rec.w2) return tx(TXT.pWagen); if (rec.art !== 'haus' && rec.kund >= 4) return tx(TXT.pKunden); if (rec.dist <= 8 && !rec.zz) return tx(TXT.pNah);   /* ZUZUGBAU: Zuzügler haben noch kein Zuhause */ if (rec.lage > 1) return tx(TXT.pRuhig); return tx(TXT.pFrei); }
+function briefTexte(rec) {
+  const p = pById(rec.pid), b = nameB(rec.t), n = p ? p.first : '?', l = [];
+  if (rec.art === 'milo') { const g = geldJetzt(rec); return { title: tx(TXT.miloTitel), lines: [pn(tx(TXT.miloL1)), tx(TXT.miloL2), fill(tx(TXT.kosten), { e: fmt(g.eigen), k: fmt(g.kredit), z: 0, s: steuerTag(rec.t) })] }; }   // MILO
+  if (rec.art === 'gruender') l.push(pn(fill(tx(TXT.grL1), { b })));   // GRUENDER
+  else if (rec.art === 'pacht') l.push(pn(fill(tx(TXT.werPacht), { b }))); else if (rec.art === 'haus') l.push(pn(fill(tx(TXT.werHaus), { a: lang() === 'en' ? 'a ' + b.toLowerCase() : 'ein Eigenheim (' + b + ')' })));
+  else l.push(pn(fill(tx(rec.art === 'invest' ? TXT.werInv : TXT.wer), { a: b })));
+  const gr = p ? gruende(rec, p) : []; if (gr.length) l.push(tx(TXT.warum) + gr.join(', ') + '.');
+  const pg = platzGrund(rec); if (pg) l.push(tx(TXT.hier) + pg + '.');
+  const g = rec.art === 'pacht' ? null : geldJetzt(rec); l.push(rec.art === 'pacht' ? fill(tx(TXT.kostenPacht), { n }) : fill(tx(TXT.kosten), { e: fmt(g.eigen), k: fmt(g.kredit), z: fmt(g.zusch), s: steuerTag(rec.t) }));
+  const title = fill(tx(rec.art === 'pacht' ? TXT.titelPacht : rec.art === 'haus' ? TXT.titelHaus : TXT.titelLaden), { n: p ? pname(p) : '?', b });
+  return { title, lines: l };
+}
+const fmt = v => Math.round(v || 0).toLocaleString(lang() === 'en' ? 'en-US' : 'de-DE');
+function geldJetzt(rec) { const p = pById(rec.pid), d = BD(rec.t); if (!p || !d) return { eigen: 0, kredit: 0, zusch: 0, fehl: 0 }; if (rec.art === 'invest') return { eigen: d.cost, kredit: 0, zusch: 0, fehl: 0 };
+  if (rec.art === 'milo') { const e = Math.floor(Math.min(Math.max(0, p.geld) * CFG.kontoMax, d.cost) / 10) * 10; return { eigen: e, kredit: d.cost - e, zusch: 0, fehl: 0 }; }   // MILO: Bankkredit aus der Kapitel-Aufgabe
+  const cost = d.cost, bank = bankOn(), verf = (rec.fertigGespart ? 0 : Math.max(0, p.geld) * CFG.kontoMax) + (rec.topf || 0),   /* nach dem Sparen liegt der Eigenanteil fest im Topf */ eig = Math.floor(Math.min(verf, cost) / 10) * 10;   // Erspartes (höchstens 80 % des Kontos) + Spar-Topf
+  const kr = bank && eig >= cost * CFG.eigenMin ? Math.min(cost - eig, Math.round(cost * CFG.kreditMax)) : 0; let z = cost - eig - kr;
+  if (rec.angebot != null) z = Math.min(z, rec.angebot);   // Gegenangebot der Stadt: mehr gibt es nicht
+  return { eigen: eig, kredit: kr, zusch: z, fehl: Math.max(0, cost - eig - kr - z) }; }
+// Sparen: täglich ein Teil des Einkommens in den Topf (sparsam schneller, gönnerhaft langsamer)
+function sparRate(p) { const tr = p.traits || [], k = tr.some(x => /sparsam|geizig/.test(x)) ? 0.35 : tr.some(x => /geniesser|gönner|goenner|grosszuegig|großzügig/.test(x)) ? 0.12 : 0.2;
+  return Math.max(4, Math.round((3 + (p.inc || 1) * 2.2) * (W.WOHL ? 10 : 1) * k)); }
+function sparTage(rec) { const g = geldJetzt(rec), p = pById(rec.pid); return p ? Math.ceil(g.fehl / sparRate(p)) : 99; }
+function sparNotiz(rec) { const it = (S().post || []).find(x => x.id === rec.id), p = pById(rec.pid); if (!it || !p) return; const g = geldJetzt(rec), tot = (rec.topf || 0) + g.fehl;
+  it.title = fill(tx(TXT.sparTitel), { n: pname(p), b: nameB(rec.t), t: Math.max(1, sparTage(rec)) }); it.lines = [fill(tx(TXT.sparZeile), { g: fmt(rec.angebot || 0), s: fmt(rec.topf || 0), z: fmt(tot) })]; it.read = 1; }
+function angebot(rec, a) {   // Gegenangebot: „Das ist das Höchste, was ich anbieten kann“ – keine Laune-Strafe
+  const p = pById(rec.pid); if (!p) return; rec.angebot = Math.max(0, Math.round(a / 10) * 10); const g = geldJetzt(rec);
+  try { G().debug.stat('bauAngebot'); } catch (e) { /* egal */ }
+  if (g.fehl <= 0) { say(p, [tx(TXT.abgemacht)], 'lachen'); setTimeout(() => { if (st().offen === rec) ja(rec); }, 50); return; }
+  const tage = sparTage(rec);
+  if (tage > CFG.sparMax) { const B = st(); B.nein[rec.pid] = { t: rec.t, n: 0, nach: day() + CFG.wieder }; schliesse(rec, false); say(p, [tx(TXT.sparenZuLang)], 'naja'); return; }
+  rec.spart = { seit: day() }; rec.topf = rec.topf || 0; sparNotiz(rec); if (ansicht && ansicht.rec === rec) ende(); say(p, [fill(tx(TXT.sparen), { n: tage })], 'nett');
+}
+function sparTag(rec) {   // je Spieltag: zurücklegen; genug → neuer Brief; zu lange → freundlich aufgeben (Topf zurück aufs Konto)
+  const p = pById(rec.pid); if (!p) { schliesse(rec, true); return; } const s0 = sparRate(p); rec.topf = (rec.topf || 0) + s0;   // zurückgelegter Teil des Tageseinkommens (statt ihn auszugeben) – geht nicht vom bisherigen Konto ab
+  const g = geldJetzt(rec);
+  if (g.fehl <= 0) { const zu = Math.max(0, g.eigen - (rec.topf || 0)); p.geld -= zu; rec.topf = (rec.topf || 0) + zu;   // Eigenanteil festlegen (kann nicht mehr ausgegeben werden)
+    const B = st(), alt = (S().post || []).find(x => x.id === rec.id); if (alt) { alt.done = 1; alt.read = 1; } rec.spart = null; rec.lauf = 0;
+    const it = G().post.add({ kind: 'antrag', bauA: 1, who: pname(p), pid: p.id, title: fill(tx(TXT.sparTitelF), { n: pname(p), b: nameB(rec.t) }), lines: [pn(fill(tx(TXT.sparFertig), { g: fmt(rec.angebot || 0) }))] }); rec.id = it.id; rec.fertigGespart = 1; void B;
+    try { SIM().bubble(p, 'idee', true); } catch (e) { /* egal */ } ton('brief'); news('bauAf' + rec.id, { de: fill(TXT.sparTitelF.de, { n: pname(p), b: nameB(rec.t, 'de') }), en: fill(TXT.sparTitelF.en, { n: pname(p), b: nameB(rec.t, 'en') }) }, 'gelb');
+    if (!gueltig(rec)) neuSuchen(rec); return; }
+  if (day() - rec.spart.seit >= CFG.sparMax) { p.geld += rec.topf || 0; rec.topf = 0; st().nein[rec.pid] = { t: rec.t, n: 0, nach: day() + CFG.wieder }; const P2 = pname(p); schliesse(rec, false); news('bauAa' + rec.id, { de: fill(TXT.sparAuf.de, { n: P2 }), en: fill(TXT.sparAuf.en, { n: P2 }) }, 'blau'); return; }
+  sparNotiz(rec);
+}
+
+function poste(c, best) {
+  const B = st(), p = c.p, s = S(); if (!pById(p.id)) return;
+  const rec = { id: 0, pid: p.id, t: c.t, art: c.art, x: best ? best.x : 0, y: best ? best.y : 0, r: best ? best.r : 0, wx: best ? best.x : 0, wy: best ? best.y : 0, bid: c.bid || 0, tag: day(), lauf: 0,
+    it: c.it || [], fach: !!c.fach, eng: !!c.eng, dist: best ? best.dist : 0, kund: best ? best.kund : 0, lage: best ? best.lage : 0, w2: best ? best.w2 : 0 };
+  if (c.zz) rec.zz = c.zz;   // ZUZUGBAU: Antrag eines wartenden Zuzügler-Haushalts
+  if (c.art === 'invest') p.invest = null;
+  const bt = briefTexte(rec); let it = c.post ? (s.post || []).find(x => x.id === c.post) : null;
+  if (it) { delete it.gruend; delete it.invest; delete it.share; delete it.wx; delete it.wy; Object.assign(it, { bauA: 1, title: bt.title, lines: bt.lines, read: 0, done: 0 }); }
+  else it = G().post.add({ kind: 'antrag', bauA: 1, who: pname(p), pid: p.id, title: bt.title, lines: bt.lines });
+  rec.id = it.id; B.offen = rec; B.last = day(); if (rec.art !== 'pacht') B.log.push({ d: day(), a: gebiet(rec.x, rec.y) }); if (B.log.length > 30) B.log.splice(0, B.log.length - 30);
+  try { SIM().bubble(p, 'idee', true); } catch (e) { /* egal */ } ton('brief');
+  news('bauA' + rec.id, { de: fill(TXT.newsNeu.de, { n: pname(p), b: nameB(rec.t, 'de') }), en: fill(TXT.newsNeu.en, { n: pname(p), b: nameB(rec.t, 'en') }) }, 'gelb');
+  try { G().debug.stat('bauAntrag'); } catch (e) { /* egal */ }
+}
+function schliesse(rec, still) {   // Antrag fertig/eingepackt: Brief abhaken, Absteckung weg
+  const B = st(), it = (S().post || []).find(x => x.id === rec.id); if (it) { it.done = 1; it.read = 1; }
+  if (rec.topf > 0) { const pp = pById(rec.pid); if (pp) pp.geld += rec.topf; rec.topf = 0; }   /* Spar-Topf zurück aufs Konto */
+  if (B.offen === rec) B.offen = null; if (ansicht && ansicht.rec === rec) ende(); if (modus && modus.rec === rec) modus = null;
+  if (still) { const p = pById(rec.pid); news('bauAp' + rec.id, { de: fill(TXT.newsPackt.de, { n: p ? p.first : '' }), en: fill(TXT.newsPackt.en, { n: p ? p.first : '' }) }, 'blau'); }
+}
+
+// ---------- Entscheidungen ----------
+function nein(rec) {
+  const B = st(), p = pById(rec.pid);
+  if (rec.art === 'milo') { B.miloN = (B.miloN || 0) + 1; B.miloNach = day() + CFG.wieder; schliesse(rec, false); if (p) say(p, [tx(TXT.miloNein)], 'naja'); return; }   // MILO: ohne Strafe, fragt höchstens 2× nach
+  const nz = B.nein[rec.pid] || { t: rec.t, n: 0, nach: 0 }; if (nz.t !== rec.t) { nz.t = rec.t; nz.n = 0; } nz.n++; nz.nach = day() + CFG.wieder; B.nein[rec.pid] = nz;   // fragt frühestens in 20 Tagen wieder, höchstens 2× je Idee
+  schliesse(rec, false); if (p) { try { SIM().bubble(p, 'naja', true); } catch (e) { /* egal */ } say(p, [tx(nz.n >= CFG.neinMax ? TXT.neinSatz2 : TXT.neinSatz)], 'naja'); }
+  try { G().debug.stat('bauNein'); } catch (e) { /* egal */ }
+}
+let modus = null;   // { rec } – ein Bau aus dem Antrag läuft gerade (Ja oder Verschieben)
+function ja(rec) {
+  const p = pById(rec.pid); if (!p) { schliesse(rec, true); return false; }
+  if (rec.art === 'pacht') { const b = bById(rec.bid); let ok = false; try { ok = SIM().bauaPacht(b, p); } catch (e) { ok = false; } if (!ok) { schliesse(rec, true); return false; } schliesse(rec, false); say(p, [tx(TXT.jaPachtSatz)], 'lachen'); try { G().debug.stat('bauJa'); } catch (e) { /* egal */ } return true; }
+  const g = geldJetzt(rec); if (g.fehl > 0 || rec.spart) return false; if (g.zusch > 0 && S().gold < g.zusch) { toast(fill(tx(TXT.keinGeld), { g: fmt(g.zusch - S().gold) })); return false; }
+  if (!gueltig(rec)) { toast(fill(tx(TXT.weg), { n: p.first })); neuSuchen(rec); return false; }
+  const Sm = SIM(), r0 = Sm.rot, n0 = S().b.length; modus = { rec, g }; let ok = false;
+  try { Sm.setRot(rec.r); ok = G().place(rec.t, rec.x, rec.y); } catch (e) { console.warn('BAUANTRAG ja', e); ok = false; } finally { Sm.setRot(r0); }
+  if (modus && modus.rec === rec) modus = null;   // gebaut() setzt modus zurück; sonst ist nichts passiert
+  return ok && S().b.length > n0;
+}
+function schieben(rec) {
+  const g = geldJetzt(rec); if (g.zusch > 0 && S().gold < g.zusch) { toast(fill(tx(TXT.keinGeld), { g: fmt(g.zusch - S().gold) })); return; }
+  ende(true); modus = { rec, g, schieben: 1 }; const Gg = G();
+  try { Gg.setGhost(rec.t); SIM().setRot(rec.r); Gg.ghostTo(rec.x, rec.y); if (W.ui && W.ui.placing) W.ui.placing(); } catch (e) { console.warn('BAUANTRAG schieben', e); modus = null; }
+}
+// place()-Haken (sim.js // BAUANTRAG): Anteil, den der Antragsteller (+ Kredit) für diesen Bau beisteuert
+function anteil(tp) { if (!modus || modus.rec.t !== tp) return 0; const g = geldJetzt(modus.rec); modus.g = g; return g.eigen + g.kredit; }
+function zahle(tp) { if (!modus || modus.rec.t !== tp) return 0; const p = pById(modus.rec.pid), g = modus.g || geldJetzt(modus.rec); if (!p) return 0; const ausTopf = Math.min(g.eigen, modus.rec.topf || 0), eig = ausTopf + Math.min(g.eigen - ausTopf, Math.max(0, p.geld)); p.geld -= eig - ausTopf; modus.rec.topf = 0;   // Spar-Topf zuerst
+  if (g.kredit > 0) { const zins = zinsR(), tot = Math.round(g.kredit * (1 + zins)); p.baKredit = { rest: tot, tot, zinsT: tot - g.kredit, rate: Math.max(1, Math.round(tot / 24)) }; }   // Gründer-Kredit der Sparkasse: Rate über ~24 Tage
+  return eig + g.kredit; }
+let spaten = [];   // Spatenstich-Momente (nicht gespeichert)
+function gebaut(b) {
+  if (!modus || modus.rec.t !== b.t) return false; const rec = modus.rec, p = pById(rec.pid); modus = null; if (!p) return false;
+  try { SIM().bauaFertig(b, p, rec.art === 'milo' || rec.art === 'gruender' ? 'laden' : rec.art, rec.wx, rec.wy, rec.id); } catch (e) { console.warn('BAUANTRAG fertig', e); }
+  if (rec.art === 'milo') { b.milo = 1; b.schild = "Milo's Video Corner"; st().milo = 'fertig'; say(p, [tx(TXT.miloJa)], 'lachen');   // MILO: eigenes Schild, Album-Foto nach dem Bau-Moment
+    setTimeout(() => { try { const d = SIM().DB(b); if (W.ALBUM && W.ALBUM.snap) W.ALBUM.snap('milo_video', (b.x + d.w / 2) * 16, (b.y + d.h / 2) * 16, tx(TXT.miloAlbum)); } catch (e) { /* egal */ } }, 7000); }
+  schliesse(rec, false); spaten.push({ bid: b.id, pid: p.id, t0: performance.now() / 1000, seed: b.id });
+  try { G().debug.stat('bauJa'); } catch (e) { /* egal */ } return true;
+}
+function neuSuchen(rec) { if (rec.sucht) return; rec.sucht = 1; const p = pById(rec.pid); if (!p) return;
+  suche({ p, t: rec.t, art: rec.art }, best => { rec.sucht = 0; if (!best) { rec.weg = 1; return; } rec.weg = 0; Object.assign(rec, { x: best.x, y: best.y, r: best.r, wx: best.x, wy: best.y, dist: best.dist, kund: best.kund, lage: best.lage, w2: best.w2 });
+    const it = (S().post || []).find(x => x.id === rec.id); if (it) { const bt = briefTexte(rec); it.lines = bt.lines; }
+    news('bauAu' + rec.id + day(), { de: fill(TXT.newsUm.de, { n: p.first }), en: fill(TXT.newsUm.en, { n: p.first }) }, 'blau'); }); }
+
+// ---------- Dialog (Postfach) ----------
+function say(p, lines, mood, choices) { try { const look = PE().lookNow(p); W.STORY.say({ who: pname(p), portraitLook: look, lines, mood: mood || 'nett', choices: choices || [{ id: 'ok', label: 'OK', run: () => { } }] }); } catch (e) { /* egal */ } }
+function lies(id) {
+  const B = st(), it = (S().post || []).find(x => x.id === id); if (!it || !it.bauA) return false; try { G().post.read(id); } catch (e) { /* egal */ }
+  const rec = B && B.offen && B.offen.id === id ? B.offen : null, p = rec && pById(rec.pid);
+  if (!rec || !p) return false;
+  if (rec.spart) { sparNotiz(rec); say(p, it.lines, 'nett', [{ id: 'ok', label: 'OK', run: () => { } }, { id: 'nein', label: tx(TXT.zurueck), run: () => nein(rec) }]); return true; }
+  const bt = briefTexte(rec); if (!rec.fertigGespart) it.lines = bt.lines; const ch = [];
+  if (rec.art === 'pacht') ch.push({ id: 'ja', label: tx(TXT.jaPacht), run: () => ja(rec) }, { id: 'nein', label: tx(TXT.nein), run: () => nein(rec) });
+  else if (!rec.weg && !rec.sucht) ch.push({ id: 'ansehen', label: tx(TXT.ansehen), run: () => setTimeout(() => zeige(rec), 60) });
+  { const g = rec.art !== 'pacht' ? geldJetzt(rec) : null; if (g && g.zusch > 0 && rec.angebot == null) {   // Gegenangebot: 0 oder die Hälfte (der volle Betrag = „Ja + Zuschuss“ in der Leiste)
+    const h = Math.floor(g.zusch / 2 / 10) * 10; if (h > 0) ch.push({ id: 'halb', label: fill(tx(TXT.angebotH), { g: fmt(h) }), run: () => setTimeout(() => angebot(rec, h), 60) }); ch.push({ id: 'null', label: tx(TXT.angebot0), run: () => setTimeout(() => angebot(rec, 0), 60) }); } }
+  ch.push({ id: 'later', label: tx(TXT.spaeter), run: () => { } });
+  const L2 = rec.fertigGespart ? (it.lines || []).concat(bt.lines.slice(-1)) : bt.lines; if (rec.angebot != null && !rec.fertigGespart) L2.unshift(pn(tx(TXT.angebotSatz)));
+  say(p, L2, 'idee', ch); return true;
+}
+function wrapRead() { const St = W.STORY; if (!St || !St.readPost || St._bauA) return; const o = St.readPost; St._bauA = 1; St.readPost = function (id) { if (lies(id)) return; return o.apply(this, arguments); }; }
+
+// ---------- „Platz ansehen“: Kamera-Flug (0,8 s) + Bau-Geist + Leiste ----------
+let ansicht = null;   // { rec }
+function zeige(rec) {
+  if (!rec || st().offen !== rec || rec.spart) return; if (G().ghost || G().tool) return; ansicht = { rec }; const [w, h] = dims(rec.t, rec.r), tx2 = (rec.x + w / 2) * 16, ty2 = (rec.y + h / 2) * 16;
+  try { const c0 = G().cine.get(), t0 = performance.now(), D = 800, ease = k => k * k * (3 - 2 * k); const go = () => { if (!ansicht || ansicht.rec !== rec) return; const k = Math.min(1, (performance.now() - t0) / D), e = ease(k); G().focus(c0.x + (tx2 - c0.x) * e, c0.y + (ty2 - c0.y) * e); if (k < 1) requestAnimationFrame(go); }; requestAnimationFrame(go); } catch (e) { /* egal */ }
+  leiste();
+}
+function ende(keepRec) { ansicht = null; leiste(); }
+// ---------- Leiste (DOM, eigene Datei; ui.js zeigt sie über ui.update nicht an – sie hält sich selbst) ----------
+let bar = null;
+function css() { if (document.getElementById('kba-css')) return; const s = document.createElement('style'); s.id = 'kba-css';
+  s.textContent = '#kbaleiste{position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;width:min(520px,calc(100vw - 16px));box-sizing:border-box;padding:7px 8px 8px;background:linear-gradient(#fff6da,#f1dcab);border:3px solid #8a5228;border-radius:12px;box-shadow:0 0 0 2px #5a3414,0 6px 14px rgba(40,20,0,.45);color:#4a2a12;display:flex;flex-direction:column;gap:6px}'
+    + '#kbaleiste[hidden]{display:none}#kbaleiste .kba-t{font-size:14px;line-height:1.2;min-width:0}#kbaleiste .kba-t b{display:block;font-size:17px;font-weight:400;color:#7a4a10;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '#kbaleiste .kba-r{display:grid;grid-template-columns:1.25fr 1.15fr 1fr .8fr;gap:5px}#kbaleiste button{min-height:48px;height:48px;min-width:0;padding:2px 4px;font-size:15px;line-height:1.05;white-space:normal;box-sizing:border-box}'
+    + 'body.kbaon #dock,body.kbaon #klern{visibility:hidden}'
+    + '@media (orientation:landscape) and (max-height:520px){#kbaleiste{flex-direction:row;align-items:center;width:min(760px,calc(100vw - 16px));bottom:calc(6px + env(safe-area-inset-bottom))}#kbaleiste .kba-t{flex:1 1 0}#kbaleiste .kba-r{flex:0 0 auto;width:min(440px,60vw)}}';
+  document.head.appendChild(s); }
+function leiste() {
+  if (typeof document === 'undefined') return; const zeig = !!ansicht && !G().ghost && !G().tool && !(W.ui && W.ui.open) && !(W.STORY && W.STORY.showing);
+  if (!zeig) { if (bar) bar.hidden = true; document.body.classList.remove('kbaon'); return; }
+  css(); if (!bar) { bar = document.createElement('div'); bar.id = 'kbaleiste'; bar.innerHTML = '<div class="kba-t"></div><div class="kba-r"><button class="pri" data-k="ja" type="button"></button><button data-k="schieben" type="button"></button><button data-k="spaeter" type="button"></button><button data-k="nein" type="button"></button></div>'; document.body.appendChild(bar);
+    bar.addEventListener('click', e => { const k = e.target && e.target.dataset && e.target.dataset.k; if (!k) return; e.stopPropagation(); const rec = ansicht && ansicht.rec; if (!rec) return;
+      if (k === 'ja') { if (ja(rec)) ende(); } else if (k === 'schieben') schieben(rec); else if (k === 'spaeter') ende(); else if (k === 'nein') { ende(); nein(rec); } leiste(); }); }
+  const rec = ansicht.rec, p = pById(rec.pid), g = geldJetzt(rec), sig = lang() + rec.id + ':' + g.zusch + ':' + g.eigen;
+  if (bar.dataset.sig !== sig) { bar.dataset.sig = sig; bar.querySelector('.kba-t').innerHTML = '<b>' + esc(fill(tx(TXT.leiste), { n: p ? pname(p) : '' }) + ': ' + nameB(rec.t)) + '</b>' + esc(fill(tx(TXT.kosten), { e: fmt(g.eigen), k: fmt(g.kredit), z: fmt(g.zusch), s: steuerTag(rec.t) }));
+    const B2 = bar.querySelectorAll('button'); B2[0].textContent = g.zusch > 0 ? fill(tx(TXT.jaZ), { g: fmt(g.zusch) }) : fill(tx(TXT.ja), { g: 0 }); B2[1].textContent = tx(TXT.schieben); B2[2].textContent = tx(TXT.spaeter); B2[3].textContent = tx(TXT.nein); }
+  bar.hidden = false; document.body.classList.add('kbaon');
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---------- Takt ----------
+let lastDay = -1, wartet = null;
+function tagesArbeit() {
+  const B = st(), s = S(), d = day(), rec = B.offen;
+  // Kredite: Rate aus dem Ersparten, die Stadt bekommt den Zins-Anteil (Bank-Gewinn)
+  for (const p of s.people) { const k = p.baKredit; if (!k) continue; const pay = Math.min(k.rate, k.rest, Math.max(0, p.geld)); if (pay > 0) { p.geld -= pay; k.rest -= pay; const z = pay * k.zinsT / Math.max(1, k.tot); s.gold += z; buch('s_l_zins', z); } if (k.rest <= 0.5) delete p.baKredit; }
+  try { zzTag(); } catch (e) { console.warn('ZUZUGBAU', e); }   // ZUZUGBAU: Wartetage zählen
+  if (rec && rec.spart) { sparTag(rec); return; }
+  if (rec) { if (rec.art !== 'milo') rec.lauf++; if (!pById(rec.pid) || rec.lauf >= CFG.geduld) { schliesse(rec, true); return; } if (rec.art === 'pacht') { const b = bById(rec.bid); if (!b || b.betrieb !== 'leer') schliesse(rec, true); return; } if (!gueltig(rec) || rec.weg) { rec.weg = 0; neuSuchen(rec); } return; }
+  if (!B.offen && !wartet && !job && !s.gruend) { const alt = (s.post || []).find(x => x.gruend && !x.done && !x.bauA); if (alt) { const p = pById(alt.pid);   // alter Gründungs-/Investor-Brief → übernehmen (gleicher Brief, neuer Platz)
+    if (p && BD(alt.gruend)) { const c = { p, t: alt.gruend, art: alt.invest ? 'invest' : 'laden', post: alt.id }; wartet = c; suche(c, best => { wartet = best ? { c, best } : null; }); return; } alt.done = 1; alt.read = 1; } }
+  const why = sperreJetzt(); diagW = why; if (why) return;
+  if (s.gruend) return;   // alter Gründungs-Antrag wird gerade platziert
+  if (zzWartet()) return;   // ZUZUGBAU: ein wartender Bauherr hat Vorrang – an seinen 1–2 Wartetagen keine normalen Anträge
+  { const zc = zuzugKandidat(); if (zc) { if (kapBrief()) return; wartet = zc; suche(zc, best => { if (!best) { wartet = null; B.zw[zc.zz] = d; B.last = d - CFG.abstand + 2; news('bauAs' + zc.p.id + d, { de: fill(TXT.newsSucht.de, { n: pname(zc.p), a: TXT.wo.de }), en: fill(TXT.newsSucht.en, { n: pname(zc.p), a: TXT.wo.en }) }, 'blau'); return; } wartet = { c: zc, best }; }); return; } }   // ZUZUGBAU: Wartende mit genug Geld vor normalen Anträgen (nicht vor Kapitel-Briefen)
+  if (Math.random() > CFG.chance) return; const c = kandidat(); if (!c) return;
+  if (c.art === 'pacht') { poste(c, null); return; }
+  wartet = c; suche(c, best => { if (!best) { wartet = null; const nm2 = nameB(c.t); news('bauAs' + c.p.id + d, { de: fill(TXT.newsSucht.de, { n: pname(c.p), a: c.art === 'haus' ? TXT.wo.de : nameB(c.t, 'de') }), en: fill(TXT.newsSucht.en, { n: pname(c.p), a: c.art === 'haus' ? TXT.wo.en : nameB(c.t, 'en') }) }, 'blau'); void nm2; B.last = d - CFG.abstand + 2; return; } wartet = { c, best }; });
+}
+let diagW = '';
+function sperreJetzt() { const B = st(), d = day(); return sperre({ day: d, last: B.last, schon: B.schon, k1: kapitel() <= 1, demo: !!(W.DEMO && W.DEMO.on), tutorial: tutorial(), offen: !!B.offen || !!wartet || !!job, zu: !!(W.ENTSCH && W.ENTSCH.zu), entHeute: entHeute(), ausbauD: B.ausbauD }); }
+function entHeute() { try { const E = W.ENTSCH && W.ENTSCH.state; return !!(E && E.last === day()); } catch (e) { return false; } }
+function buch(k, v) { const Ld = S().ledger; if (!Ld || !v) return; Ld.today[k] = (Ld.today[k] || 0) + v; Ld.month[k] = (Ld.month[k] || 0) + v; }
+function tick() {
+  const s = S(); if (!s || !s.people || !s.b || !SIM() || !G().post) return; const B = st(); wrapRead();
+  if (!B._mig) { B._mig = 1; migriere(); }
+  const d = day(); if (d !== lastDay) { const erst = lastDay < 0; lastDay = d; if (!erst) { try { tagesArbeit(); } catch (e) { console.warn('BAUANTRAG Tag', e); } } }
+  try { milo(); } catch (e) { console.warn('BAUANTRAG milo', e); }
+  try { gruenderTakt(); } catch (e) { console.warn('BAUANTRAG gruender', e); }
+  if (wartet && wartet.best && !busy()) { const w = wartet; wartet = null; if (!B.offen && pById(w.c.p.id)) poste(w.c, w.best); }
+  if (modus && modus.schieben && !G().ghost) { const rec = modus.rec; modus = null; if (st().offen === rec) { ansicht = { rec }; } }   // Verschieben abgebrochen → zurück zur Leiste
+  if (ansicht && (G().ghost || G().tool)) ansicht = null;
+  if (ansicht && st().offen !== ansicht.rec) ansicht = null;
+  leiste();
+}
+// MILO: nach der Unterschrift (story.k2.founded) steckt Milo einen Platz für die Video Corner ab – auch für alte Stände (einmal nachgereicht)
+function milo() {
+  const s = S(), B = st(), K = s.story && s.story.k2; if (!K || !K.founded || B.milo === 'fertig' || B.offen || wartet || job) return;
+  if (s.b.some(b => b.milo)) { B.milo = 'fertig'; return; } if ((B.miloN || 0) >= CFG.neinMax || day() < (B.miloNach || 0)) return;
+  const p = s.people.find(o => o.key === 'milo'); if (!p || !bById(p.home) || !BD('videothek')) return;
+  const c = { p, t: 'videothek', art: 'milo', it: ['film'] }; wartet = c; suche(c, best => { wartet = best ? { c, best } : null; if (!best) B.miloNach = day() + 2; });
+}
+// GRUENDER: Lücke in der Lieferkette → passender Bewohner (Beruf/Lebensweg/Interesse) stellt in 1–3 Tagen einen Bauantrag für genau diesen Betrieb.
+// Höchstens ein Antrag je Lücke; wartet, solange ein anderer Antrag offen ist (keine Brief-Flut). Nein ohne Strafe, Förderung freiwillig (Leiste „Ja + Zuschuss“ / Gegenangebot).
+function gruenderPerson(tp) {
+  const d = BD(tp); if (!d) return null; const tags = d.tags && d.tags.length ? d.tags : d.cat === 'farm' ? ['natur', 'tiere'] : d.cat === 'industry' ? ['basteln'] : [], s = S(), bank = bankOn(); let best = null, bs = -1;
+  for (const p of s.people) { if (p.role !== 'erwachsen' || p.main || p.key || p.pacht || p.age < 22 || p.invest || !bById(p.home)) continue; const nz = st().nein[p.id]; if (nz && day() < nz.nach) continue;
+    const jobs = arch(p).jobs || [], jb = p.job && bById(p.job), fach = jobs.includes(tp) || (jb && (jb.t === tp || (KETTE_AN[tp] || []).includes(jb.t))), it = tags.filter(x => ivals(p).includes(x)), lw = p.ziel === 'laden';
+    if (!fach && !it.length && !lw) continue; const verf = Math.max(0, p.geld) * CFG.kontoMax; if (verf < d.cost * (bank ? CFG.eigenMin : 0.3)) continue;   // mit Förderung reicht auch weniger Eigenanteil
+    const sc = (fach ? 4 : 0) + it.length * 1.5 + (lw ? 2 : 0) + Math.min(2, verf / d.cost) + Math.random() * 0.5; if (sc > bs) { bs = sc; best = { p, it, fach }; } }
+  return best;
+}
+const KETTE_AN = { muehle: ['baeckerei', 'feld', 'hof'], molkerei: ['hof', 'eisdiele', 'cafe'], metzgerei: ['hof', 'imbiss', 'wirtshaus'], schreinerei: ['saegewerk', 'moebelhaus'], werkstatt: ['autohaendler', 'taxi'], steinbruch: ['baufirma'], orchard: ['farmstand', 'hof', 'huehner'], dairyfarm: ['hof', 'molkerei'] };   // verwandte Berufe (Bäcker → Mühle …)
+function gruenderSuchen(tp) {
+  const B = st(); if (!B || !BD(tp)) return { ok: false, text: tx(TXT.grNiemand) }; B.gr = B.gr || {};
+  if (B.gr[tp] && (B.gr[tp].pid || (B.offen && B.offen.t === tp))) return { ok: true, text: fill(tx(TXT.grOffen), { b: nameB(tp) }) };
+  if (S().b.some(b => b.t === tp && !b.closed)) return { ok: false, text: tx(TXT.grNiemand) }; { let lk = ''; try { lk = SIM().reqLock(tp); } catch (e) { lk = ''; } if (lk) return { ok: false, text: i18n(lk) }; }   // gesperrt: ehrlich den Grund nennen
+  const c = gruenderPerson(tp); if (!c) return { ok: false, text: tx(TXT.grNiemand) };
+  B.gr[tp] = { pid: c.p.id, at: day() + 1 + Math.floor(Math.random() * 3), it: c.it, fach: c.fach }; try { SIM().bubble(c.p, 'idee', true); } catch (e) { /* egal */ }
+  return { ok: true, text: fill(tx(TXT.grJa), { n: pname(c.p), b: nameB(tp) }) };
+}
+const gruenderStatus = tp => { const B = st(); return !!(B && B.gr && B.gr[tp] && B.gr[tp].pid); };
+function gruenderTakt() {   // je Tick: fällige Gründer-Anträge stellen (nur wenn nichts anderes offen ist)
+  const B = st(); if (!B.gr || B.offen || wartet || job) return;
+  for (const tp in B.gr) { const g = B.gr[tp]; if (!g.pid) continue; if (day() < g.at) continue; const p = pById(g.pid);
+    if (!p || p.pacht || S().b.some(b => b.t === tp && !b.closed)) { delete B.gr[tp]; continue; }
+    const c = { p, t: tp, art: 'gruender', it: g.it || [], fach: !!g.fach }; g.pid = 0; wartet = c; suche(c, best => { wartet = best ? { c, best } : null; if (!best) delete B.gr[tp]; }); return; }
+}
+function migriere() { const B = st(), s = S(); if (B.offen && !pById(B.offen.pid)) B.offen = null; for (const it of s.post || []) if (it.bauA && !it.done && (!B.offen || B.offen.id !== it.id)) { it.done = 1; it.read = 1; } }
+
+// ---------- Welt: Absteckung, Person mit Plan, Spatenstich, Bau-Geist ----------
+// 3×5-Schrift für das Holzschild (englisch, Großbuchstaben)
+const F3 = { A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111', F: '111100110100100', G: '011100101101011', H: '101101111101101', I: '111010010010111', J: '001001001101010', K: '101101110101101', L: '100100100100111', M: '101111111101101', N: '110101101101101', O: '010101101101010', P: '110101110100100', Q: '010101101110011', R: '110101110101101', S: '011100010001110', T: '111010010010010', U: '101101101101111', V: '101101101101010', W: '101101111111101', X: '101101010101101', Y: '101101010010010', Z: '111001010100111', "'": '010010000000000', '-': '000000111000000', '.': '000000000000010', ':': '000010000010000', '&': '010101010101011' };
+const twd = s => { let w = 0; for (const ch of s) w += ch === ' ' ? 2 : 4; return Math.max(0, w - 1); };
+function schrift(x, X, Y, s, col, sh) { let cx = X; for (const ch of s) { if (ch === ' ') { cx += 2; continue; } const g = F3[ch]; if (g) for (let r = 0; r < 5; r++) for (let i = 0; i < 3; i++) if (g[r * 3 + i] === '1') { x.fillStyle = sh; x.fillRect(cx + i, Y + r + 1, 1, 1); x.fillStyle = col; x.fillRect(cx + i, Y + r, 1, 1); } cx += 4; } }
+const SCH = new Map();
+function schildName(t) { let s = String(nameB(t, 'en')).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z'&\-. ]/g, '').trim(); if (twd(s) > 44) s = s.split(' ').pop(); if (twd(s) > 44) s = s.slice(0, 11); return s; }   // zu lang: das Hauptwort (englisch meist das letzte)
+function schild(t, dunkel) { return schildT('PROPOSED', schildName(t), t, dunkel); }
+function schildT(l1, l2, key, dunkel) {   // Holzschild auf Pfosten mit zwei Zeilen (Bild je Text und Helligkeitsstufe)
+  dunkel = dunkel || 0; const k = key + ':' + l1 + l2 + ':' + dunkel; let o = SCH.get(k); if (o) return o; const Wd = Math.max(twd(l1), twd(l2)) + 6, Hb = key === 'milo' ? 17 : 15, post = key === 'milo' ? 22 : 7, Wc = Wd + 2, Hc = Hb + post + 2;   // MILO: hoher Mast wie ein 80er-Ladenschild
+  const cv = document.createElement('canvas'); cv.width = Wc; cv.height = Hc; const x = cv.getContext('2d'), R = (a, b, c, e, col) => { x.fillStyle = col; x.fillRect(a, b, c, e); };
+  const px = key === 'milo' ? (Wc >> 1) - 1 : 4; if (key === 'milo') { R(px - 1, Hb - 1, 4, post + 3, '#1a1a22'); R(px, Hb, 2, post + 1, '#8a8f9c'); R(px, Hb, 1, post + 1, '#c8ccd6'); }   // MILO: Stahlmast in der Mitte
+  else { R(px - 1, Hb - 1, 4, post + 3, '#2a170a'); R(px, Hb, 2, post + 1, '#8a5a2a'); R(px, Hb, 1, post + 1, '#b07a40'); }   // Pfosten
+  if (key === 'milo') {   // MILO: 80er-Leuchtschild – dunkles Blech mit Chromrand, rosa und türkise Neon-Schrift (leuchtet nachts)
+    R(0, 0, Wc, Hb + 1, '#14121e'); R(1, 1, Wc - 2, Hb - 1, '#c8ccd6'); R(2, 2, Wc - 4, Hb - 3, '#1c1f3a'); R(2, 2, Wc - 4, 1, '#2c3058');
+    for (let i = 4; i < Wc - 4; i += 5) R(i, Hb - 2, 2, 1, '#f6d24a');   // Lämpchen unter der Schrift   // Lämpchen-Kante
+    schrift(x, (Wc - twd(l1)) >> 1, 3, l1, '#ff5fa2', '#4a1030'); schrift(x, (Wc - twd(l2)) >> 1, 9, l2, '#5ff0ff', '#0c3a48');
+  } else {
+  R(0, 0, Wc, Hb + 1, '#2a170a'); R(1, 1, Wc - 2, Hb - 1, '#c89458'); for (let y = 1; y < Hb; y += 4) R(1, y + 3, Wc - 2, 1, '#a87440'); R(1, 1, Wc - 2, 1, '#e8b878');   // Brett mit Fugen
+  for (let i = 0; i < 6; i++) R(2 + ((i * 37) % (Wc - 5)), 2 + ((i * 13) % (Hb - 3)), 1, 1, '#b27e46');   // Maserung
+  R(2, 2, 1, 1, '#5a3416'); R(Wc - 3, 2, 1, 1, '#5a3416'); R(2, Hb - 2, 1, 1, '#5a3416'); R(Wc - 3, Hb - 2, 1, 1, '#5a3416');   // Nägel
+  schrift(x, (Wc - twd(l1)) >> 1, 2, l1, '#c8382a', '#6e2a14'); schrift(x, (Wc - twd(l2)) >> 1, 8, l2, '#2a1406', '#a87440'); }
+  R(px - 3, Hc - 2, 8, 2, '#3e7a32'); R(px - 2, Hc - 3, 1, 1, '#5aa040'); R(px + 3, Hc - 3, 1, 1, '#5aa040');   // Gras am Fuß
+  if (dunkel) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(14,18,40,' + (dunkel * 0.16).toFixed(2) + ')'; x.fillRect(0, 0, Wc, Hc); }
+  o = { cv, W: Wc, H: Hc, px }; SCH.set(k, o); return o;
+}
+const hex = h => [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)];
+const dim = (h, k) => { const c = hex(h); return 'rgb(' + Math.round(c[0] * k) + ',' + Math.round(c[1] * k) + ',' + Math.round(c[2] * k + (1 - k) * 18) + ')'; };
+function draw(ctx, toScreen, cx, cy, VW, VH, dark, tk) {
+  const rec = st() && st().offen; if (!rec || rec.art === 'pacht' || rec.sucht || rec.weg || rec.spart || (modus && modus.schieben)) return;
+  const [w, h] = dims(rec.t, rec.r), k = 1 - Math.min(0.62, (dark || 0) * 0.7), x0 = rec.x * 16 + 2, y0 = rec.y * 16 + 2, x1 = (rec.x + w) * 16 - 2, y1 = (rec.y + h) * 16 - 2;
+  const P = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(q => toScreen(q[0], q[1], 0));
+  const minX = Math.min(...P.map(q => q[0])) - cx, maxX = Math.max(...P.map(q => q[0])) - cx, minY = Math.min(...P.map(q => q[1])) - cy - 30, maxY = Math.max(...P.map(q => q[1])) - cy;
+  if (maxX < -40 || minX > VW + 40 || maxY < -10 || minY > VH + 10) return;
+  const pegH = 6, red = dim('#d8402a', k), wht = dim('#f4f0e6', k), wd = dim('#9a6a34', k), wl = dim('#c89458', k), wk = dim('#4a2a12', k);
+  // Band: hinten zuerst (Kanten 0-1, 3-0), dann vorne; leicht durchhängend, rot-weiß gestreift
+  const kante = (a, b) => { const p = P[a], q = P[b], n = Math.max(1, Math.round(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])))); for (let i = 0; i <= n; i++) { const u = i / n, sag = Math.sin(u * Math.PI) * 1.6, X = Math.round(p[0] + (q[0] - p[0]) * u - cx), Y = Math.round(p[1] + (q[1] - p[1]) * u - cy - pegH + 2 + sag); ctx.fillStyle = ((i >> 1) & 1) ? wht : red; ctx.fillRect(X, Y, 1, 1); } };
+  const pflock = i => { const X = Math.round(P[i][0] - cx), Y = Math.round(P[i][1] - cy); ctx.fillStyle = 'rgba(20,14,8,0.35)'; ctx.fillRect(X - 1, Y, 3, 1); ctx.fillStyle = wk; ctx.fillRect(X - 1, Y - pegH, 3, pegH + 1); ctx.fillStyle = wd; ctx.fillRect(X, Y - pegH, 1, pegH); ctx.fillStyle = wl; ctx.fillRect(X, Y - pegH - 1, 1, 1); ctx.fillStyle = red; ctx.fillRect(X - 1, Y - pegH + 1, 3, 1); };
+  pflock(0); kante(0, 1); kante(3, 0); pflock(1); pflock(3); kante(1, 2); kante(2, 3); pflock(2);
+  if (ansicht && ansicht.rec === rec) return;   // in der Ansicht zeigt der Bau-Geist alles – kein Schild davor
+  // Schild neben der rechten Ecke (nie über dem abgesteckten Feld oder der Person)
+  const sp = schild(rec.t, Math.round(Math.min(1, dark || 0) * 4)), [sx, sy] = toScreen(x1 + 4, y0 - 2, 0), X = Math.round(sx - cx - sp.px + 1), Y = Math.round(sy - cy - sp.H + 2);
+  ctx.globalAlpha = 0.25; ctx.fillStyle = '#10160c'; ctx.fillRect(X + 3, Y + sp.H - 1, sp.W - 6, 2); ctx.globalAlpha = 1; ctx.drawImage(sp.cv, X, Y); rec._sx = X + cx; rec._sy = Y + cy; rec._sw = sp.W; rec._sh = sp.H;
+  if (dark > 0.3) { const f = 0.7 + 0.3 * Math.sin((tk || 0) * 3 + rec.id); ctx.globalAlpha = Math.min(1, dark) * 0.3 * f; ctx.fillStyle = '#ffd27a'; ctx.fillRect(X - 2, Y - 2, sp.W + 4, 9); ctx.globalAlpha = 1; }   // kleines Licht am Schild
+}
+// Hauptbild: direkt ins Licht-Bild (render.js // BAUANTRAG, vor den Figuren) – gleiches Licht, Häuser davor verdecken Pflöcke, Band und Schild
+const LINC = new Map();
+function linBild(sp) { let o = LINC.get(sp.cv); if (o) return o; const d = sp.cv.getContext('2d').getImageData(0, 0, sp.W, sp.H).data, n = sp.W * sp.H, c = new Float32Array(n * 3), a = new Uint8Array(n);
+  const e = new Uint8Array(n); for (let i = 0; i < n; i++) { a[i] = d[i * 4 + 3] > 128 ? 1 : 0; for (let k = 0; k < 3; k++) c[i * 3 + k] = Math.pow(d[i * 4 + k] / 255, 2.2); const r = d[i * 4], g = d[i * 4 + 1], bb = d[i * 4 + 2]; if ((r === 255 && g === 95) || (r === 95 && g === 240) || (r === 246 && g === 210 && bb === 74)) e[i] = 1; }   // Neon/Lämpchen leuchten
+  o = { c, a, e }; LINC.set(sp.cv, o); return o; }
+const linHex = h => [1, 3, 5].map(i => Math.pow(parseInt(h.substr(i, 2), 16) / 255, 2.2));
+const LC2 = { rot: linHex('#d8402a'), weiss: linHex('#f4f0e6'), holz: linHex('#9a6a34'), holzL: linHex('#c89458'), holzD: linHex('#4a2a12'), schatten: linHex('#1e1a12') };
+function welt(A) {
+  miloSchild(A);
+  const rec = st() && st().offen; if (!rec || rec.art === 'pacht' || rec.sucht || rec.weg || rec.spart || (modus && modus.schieben)) return;
+  const { fR, fG, fB, KIND, DEP, W: WW, VW, VH, cx, cy, OX, OY, F } = A; if (!F || !fR) return;
+  const Lt = [0, 1, 2].map(i => F.amb[i] * 0.85 + F.sun[i] * 0.55 + (F.lamp || 0) * 0.22);
+  const ts = (X, Y, Z) => [OX + X - Y, OY + (X + Y) / 2 - (Z || 0)];
+  const put = (vx, vy, c, D, a) => { vx = Math.round(vx); vy = Math.round(vy); if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) return; const wi = (vy + cy) * WW + vx + cx; if (KIND[wi] === 2 && DEP[wi] > D + 3) return; const o = vy * VW + vx, k = a == null ? 1 : a;
+    fR[o] = fR[o] * (1 - k) + c[0] * Lt[0] * k; fG[o] = fG[o] * (1 - k) + c[1] * Lt[1] * k; fB[o] = fB[o] * (1 - k) + c[2] * Lt[2] * k; };
+  const [w, h] = dims(rec.t, rec.r), x0 = rec.x * 16 + 2, y0 = rec.y * 16 + 2, x1 = (rec.x + w) * 16 - 2, y1 = (rec.y + h) * 16 - 2, C = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  { const P = C.map(q => ts(q[0], q[1], 0)); if (Math.max(...P.map(q => q[0])) - cx < -40 || Math.min(...P.map(q => q[0])) - cx > VW + 40 || Math.max(...P.map(q => q[1])) - cy < -10 || Math.min(...P.map(q => q[1])) - cy > VH + 40) return; }
+  const pegH = 6, tapeZ = 4;
+  for (const [X, Y] of C) { const [sx, sy] = ts(X, Y, 0), vx = sx - cx, vy = sy - cy, D = X + Y; put(vx - 1, vy, LC2.schatten, D, 0.35); put(vx + 1, vy, LC2.schatten, D, 0.35);
+    for (let z = 0; z < pegH; z++) { put(vx - 1, vy - z, LC2.holzD, D + z); put(vx, vy - z, z === pegH - 1 ? LC2.holzL : LC2.holz, D + z); put(vx + 1, vy - z, LC2.holzD, D + z); } put(vx, vy - pegH, LC2.holzD, D + pegH); put(vx - 1, vy - tapeZ, LC2.rot, D + tapeZ); put(vx + 1, vy - tapeZ, LC2.rot, D + tapeZ); }
+  for (let e = 0; e < 4; e++) { const a = C[e], b = C[(e + 1) & 3], pa = ts(a[0], a[1], 0), pb = ts(b[0], b[1], 0), n = Math.max(1, Math.round(Math.max(Math.abs(pb[0] - pa[0]), Math.abs(pb[1] - pa[1]))));
+    for (let i = 1; i < n; i++) { const u = i / n, X = a[0] + (b[0] - a[0]) * u, Y = a[1] + (b[1] - a[1]) * u, z = tapeZ - Math.sin(u * Math.PI) * 1.6, [sx, sy] = ts(X, Y, z); put(sx - cx, sy - cy, ((i >> 1) & 1) ? LC2.weiss : LC2.rot, X + Y + z); } }
+  if (ansicht && ansicht.rec === rec) return;   // in der Ansicht zeigt der Bau-Geist alles – kein Schild davor
+  const sp = schild(rec.t, 0), L2 = linBild(sp), ax = (rec.x + w) * 16 + 1, ay = rec.y * 16 + 1, [sx, sy] = ts(ax, ay, 0), X0 = Math.round(sx - cx - sp.px + 1), Y0 = Math.round(sy - cy - sp.H + 2), D0 = ax + ay;
+  for (let py = 0; py < sp.H; py++) for (let px = 0; px < sp.W; px++) { const i = py * sp.W + px; if (!L2.a[i]) continue; put(X0 + px, Y0 + py, [L2.c[i * 3], L2.c[i * 3 + 1], L2.c[i * 3 + 2]], D0 + (sp.H - py)); }
+  if (F.dark > 0.3) { const f = 0.75 + 0.25 * Math.sin(performance.now() / 1000 * 3 + rec.id), k = Math.min(1, F.dark) * f, lx = X0 + sp.W - 3, ly = Y0 - 3;   // kleine Laterne auf der rechten Brett-Ecke (leuchtet selbst)
+    for (let dy = -4; dy <= 5; dy++) for (let dx = -4; dx <= 5; dx++) { const vx = lx + dx, vy = ly + dy; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const r2 = (dx - 0.5) * (dx - 0.5) + (dy - 0.5) * (dy - 0.5); if (r2 > 22) continue; const o = vy * VW + vx, q = k * 0.22 * (1 - r2 / 22); fR[o] += 0.9 * q; fG[o] += 0.62 * q; fB[o] += 0.22 * q; }
+    for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 2; dx++) { const vx = lx + dx, vy = ly + dy; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const o = vy * VW + vx; fR[o] = 2.4 * k; fG[o] = 1.7 * k; fB[o] = 0.6 * k; } }
+}
+// MILO: freistehendes Ladenschild „MILO'S VIDEO CORNER“ an der rechten Ecke der Videothek (Bildschild, beleuchtet wie die Welt, Häuser davor verdecken es)
+let miloB = null, miloK = '';
+const miloListe = () => { const s = S(), k = s.b.length + ':' + (SIM().occVer || 0); if (k !== miloK) { miloK = k; miloB = s.b.filter(b => b.milo); } return miloB; };
+// KLEIN: Milos Leuchtschild als kleine Tafel mit 3 Zeilen (statt 54 px breit über dem Nachbarhaus): dunkles Blech, Chromrand, rosa/türkise Neon-Schrift, Lämpchen-Kante, kurzer Stahlmast
+let miloSp = null;
+function miloBild() { if (miloSp) return miloSp; const Z = ["MILO'S", 'VIDEO', 'CORNER'], Wc = Math.max(...Z.map(twd)) + 8, Hb = 23, post = 9, Hc = Hb + post + 2, cv = document.createElement('canvas'); cv.width = Wc; cv.height = Hc;
+  const x = cv.getContext('2d'), R = (a, b, c, e, col) => { x.fillStyle = col; x.fillRect(a, b, c, e); }, px = (Wc >> 1) - 1;
+  R(px - 1, Hb - 1, 4, post + 3, '#1a1a22'); R(px, Hb, 2, post + 1, '#8a8f9c'); R(px, Hb, 1, post + 1, '#c8ccd6');   // Stahlmast
+  R(0, 0, Wc, Hb + 1, '#14121e'); R(1, 1, Wc - 2, Hb - 1, '#c8ccd6'); R(2, 2, Wc - 4, Hb - 3, '#1c1f3a'); R(2, 2, Wc - 4, 1, '#2c3058');
+  for (let i = 4; i < Wc - 4; i += 5) R(i, Hb - 2, 2, 1, '#f6d24a');   // Lämpchen unter der Schrift
+  schrift(x, (Wc - twd(Z[0])) >> 1, 3, Z[0], '#ff5fa2', '#4a1030'); schrift(x, (Wc - twd(Z[1])) >> 1, 9, Z[1], '#5ff0ff', '#0c3a48'); schrift(x, (Wc - twd(Z[2])) >> 1, 15, Z[2], '#5ff0ff', '#0c3a48');
+  R(px - 3, Hc - 2, 8, 2, '#3e7a32'); R(px - 2, Hc - 3, 1, 1, '#5aa040'); R(px + 3, Hc - 3, 1, 1, '#5aa040');   // Gras am Fuß
+  return (miloSp = { cv, W: Wc, H: Hc, Hb, px }); }
+function miloSchild(A) {
+  const L = miloListe(); if (!L.length) return; const { fR, fG, fB, KIND, DEP, W: WW, VW, VH, cx, cy, OX, OY, F } = A, Lt = [0, 1, 2].map(i => F.amb[i] * 0.85 + F.sun[i] * 0.55 + (F.lamp || 0) * 0.22);
+  for (const b of L) { if (W.BAUMOMENT && W.BAUMOMENT.has && W.BAUMOMENT.has(b.id)) continue; const [bw, bh] = dims(b.t, b.r), sp = miloBild(), L2 = linBild(sp), ax = (b.x + bw) * 16 - 4, ay = (b.y + bh) * 16 - 5,   /* KLEIN: kleines Schild (3 Zeilen, kurzer Mast) vorn an der Ecke des eigenen Grundstücks (Vorplatz/Parkplatz), Maße aus dims() (DB(b) hat ab Stufe 2 kein w/h → Schild verschwand) */
+    sx = OX + ax - ay, sy = OY + (ax + ay) / 2, lotL = OX + (b.x - b.y - bh) * 16 - cx, lotR = OX + (b.x + bw - b.y) * 16 - cx,   // KLEIN: Bildschirm-Breite des eigenen Grundstücks – das Schild bleibt immer innerhalb (nie über Nachbarn/Straße)
+    X0 = Math.round(Math.max(lotL + 1, Math.min(lotR - 1 - sp.W, sx - cx - sp.px + 1))), Y0 = Math.round(sy - cy - sp.H + 2), D0 = ax + ay + 6; if (X0 > VW || Y0 > VH || X0 + sp.W < 0 || Y0 + sp.H < 0) continue;
+    for (let py = 0; py < sp.H; py++) for (let px = 0; px < sp.W; px++) { const i = py * sp.W + px; if (!L2.a[i]) continue; const vx = X0 + px, vy = Y0 + py; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const wi = (vy + cy) * WW + vx + cx; if (KIND[wi] === 2 && DEP[wi] > D0 + (sp.H - py) + 3) continue;
+      const o = vy * VW + vx, i3 = i * 3, neon = F.dark > 0.3 && L2.e && L2.e[i] ? 1.6 * Math.min(1, F.dark) : 0; fR[o] = L2.c[i3] * Lt[0] + neon * L2.c[i3]; fG[o] = L2.c[i3 + 1] * Lt[1] + neon * L2.c[i3 + 1]; fB[o] = L2.c[i3 + 2] * Lt[2] + neon * L2.c[i3 + 2]; }
+    if (F.dark > 0.3) { const k = Math.min(1, F.dark) * 0.09, gx0 = X0 - 3, gx1 = X0 + sp.W + 2, gy0 = Y0 - 3, gy1 = Y0 + sp.Hb + 3;   // KLEIN: nachts ein weicher Neon-Schein um die Tafel (bleibt am eigenen Schild, Häuser davor verdecken ihn)
+      for (let vy = gy0; vy <= gy1; vy++) for (let vx = gx0; vx <= gx1; vx++) { if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const wi = (vy + cy) * WW + vx + cx; if (KIND[wi] === 2 && DEP[wi] > D0 + sp.H + 3) continue;
+        const dx = vx < X0 ? X0 - vx : vx >= X0 + sp.W ? vx - X0 - sp.W + 1 : 0, dy = vy < Y0 ? Y0 - vy : vy > Y0 + sp.Hb ? vy - Y0 - sp.Hb : 0, q = k * Math.max(0, 1 - Math.max(dx, dy) / 4), o = vy * VW + vx, top = vy < Y0 + 8; fR[o] += (top ? 1.0 : 0.35) * q; fG[o] += (top ? 0.35 : 0.9) * q; fB[o] += (top ? 0.65 : 1.0) * q; } } }
+}
+function drawOv(ctx, toScreen, cam, SCALE, sw, sh, dark, tk) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.scale(SCALE, SCALE); draw(ctx, toScreen, cam.x, cam.y, sw / SCALE, sh / SCALE, dark, tk); ctx.restore(); }
+// Bau-Geist nur in der Ansicht („Platz ansehen“): render.js zeichnet ihn wie den Bau-Schatten
+const vorschau = () => { if (!ansicht || !ansicht.rec) return null; const r = ansicht.rec, [w, h] = dims(r.t, r.r); return { t: r.t, x: r.x, y: r.y, r: r.r, w, h }; };
+// Figuren (render.js // BAUANTRAG): Antragsteller mit Bauplan an der Absteckung (tagsüber, wenn er gerade drinnen ist), Spatenstich beim Bau
+function figMit(lk, holds, blau) {
+  const A2 = W.SLART2; if (!A2 || !A2.figur || !lk) return null; let m = FIG.get(lk); if (!m) { m = {}; FIG.set(lk, m); } const key = holds + (blau ? 'b' : ''); if (m[key]) return m[key];
+  let f = null; const base = A2.figur(lk, [holds]); if (!base) return null;
+  if (!blau) f = { fig: base, lk }; else {   // Bauplan statt Stadtplan: blaues Papier mit weißen Linien
+    const Lc = hx2 => [1, 3, 5].map(i => Math.pow(parseInt(hx2.substr(i, 2), 16) / 255, 2.2)), M = { '#f6f0dc': '#2f62b4', '#d8ccb0': '#8cb4e8', '#9ad0e8': '#eaf2fc', '#c8382a': '#eaf2fc', '#a8d08a': '#3a72c4' }, MC = Object.keys(M).map(h2 => [Lc(h2), Lc(M[h2])]), done = new WeakSet();
+    const fx = s => { if (!s || !s.alb || done.has(s)) return s; done.add(s); const n = s.w * s.h, A = s.alb, pap = MC[0][0]; let bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1;
+      for (let i = 0; i < n; i++) if (Math.abs(A[i * 3] - pap[0]) + Math.abs(A[i * 3 + 1] - pap[1]) + Math.abs(A[i * 3 + 2] - pap[2]) < 0.004) { const x = i % s.w, y = (i / s.w) | 0; if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+      if (bx1 < 0) return s; for (let y = by0 - 1; y <= by1 + 1; y++) for (let x = bx0 - 1; x <= bx1 + 1; x++) { if (x < 0 || y < 0 || x >= s.w || y >= s.h) continue; const i = y * s.w + x; for (const [a, b] of MC) if (Math.abs(A[i * 3] - a[0]) + Math.abs(A[i * 3 + 1] - a[1]) + Math.abs(A[i * 3 + 2] - a[2]) < 0.004) { A[i * 3] = b[0]; A[i * 3 + 1] = b[1]; A[i * 3 + 2] = b[2]; break; } }
+      return s; };
+    const fig = Object.assign({}, base, { key: base.key + '|bp', get(a, d, fr) { return fx(base.get(a, d, fr)); } }); f = { fig, lk }; }
+  m[key] = f; return f;
+}
+const FIG = new WeakMap(), ENT = new Map();
+// Figur-Eintrag wie reparatur.js: eigenes Objekt (nicht die echte Person), Bild = echte Kleidung + Requisite
+function ent(id, p, holds, blau, x, y, dir, anim) { let e = ENT.get(id); if (!e || e._p !== p.id) { e = { kind: 'bauA', id, st: 'out', talkT: 0, anim: 0, moving: false, age: p.age, look: p.look, _p: p.id }; if (ENT.size > 12) ENT.clear(); ENT.set(id, e); }
+  const lk = PE().lookNow(e), f = figMit(lk, holds, blau); if (!f) return null;
+  e.x = x; e.y = y + 3; e._px = e.x; e._py = e.y; e._dir = dir; e.anim = anim; e._fig = f.fig; e._figL = lk; return e; }
+function figuren(list) {
+  try {
+    const s = S(), rec = st() && st().offen, tk = performance.now() / 1000, h = (s.time || 0) * 24;
+    if (rec && rec.art !== 'pacht' && !rec.sucht && !rec.weg && !rec.spart && !(modus && modus.schieben) && h >= 8 && h < 18.5) { const p = pById(rec.pid);
+      if (p && (p.st === 'in' || p.st === 'away' || (p.queue && p.hid && !p.bus)) && !(p.act && p.act.type === 'schlaf')) { const [w, hh] = dims(rec.t, rec.r), ph = Math.floor(tk / 3.2 + rec.id) % 4, dir = [1, 0, 2, 1][ph];   // steht im abgesteckten Feld, schaut sich um, misst mit Schritten
+        const fx2 = (rec.x + w - 0.55 - (ph === 2 ? 0.35 : 0)) * 16, fy2 = (rec.y + hh - 0.55 - (ph === 1 ? Math.min(0.6, hh - 0.6) : 0)) * 16, e = ent('ba' + rec.id, p, 'map', true, fx2, fy2, dir, 0); if (e) list.push(e); } }
+    for (let i = spaten.length - 1; i >= 0; i--) { const m = spaten[i], b = bById(m.bid), p = pById(m.pid), dt = tk - m.t0; if (!b || !p || dt > 9) { if (p && b && dt > 9) { try { SIM().bubble(p, 'herz', true); } catch (e) { /* egal */ } } spaten.splice(i, 1); continue; }
+      if (p.st !== 'in' && p.st !== 'away') { if (!m.bl) { m.bl = 1; try { SIM().bubble(p, 'lachen', true); } catch (e) { /* egal */ } } continue; }
+      const d = SIM().DB(b), sx = (b.x + d.w) * 16 + 6, sy = (b.y + d.h) * 16 + 4, e = ent('bs' + m.bid, p, dt < 5 ? 'spade' : 'map', dt >= 5, sx, sy, 3, dt < 5 ? tk * 2.6 : 0); if (e) list.push(e); }
+  } catch (e) { /* Bild nie wegen einer Figur stören */ }
+}
+// Antippen der Absteckung/des Schilds öffnet den Brief (render.js // BAUANTRAG, vor den Gebäuden)
+function tapAt(X, Y) { const rec = st() && st().offen; if (!rec || rec.art === 'pacht' || rec.sucht || rec.weg || rec.spart || ansicht) return false; const [w, h] = dims(rec.t, rec.r);
+  let inn = X >= rec.x * 16 - 6 && X <= (rec.x + w) * 16 + 6 && Y >= rec.y * 16 - 6 && Y <= (rec.y + h) * 16 + 6;
+  if (!inn) { const ax = (rec.x + w) * 16, ay = rec.y * 16; inn = X >= ax - 4 && X <= ax + 36 && Y >= ay - 36 && Y <= ay + 6; }   // Schild rechts daneben (Boden dahinter)
+  if (!inn) return false; try { W.STORY.readPost(rec.id); } catch (e) { return false; } return true; }
+// sim.js ghostWish: Ring um den Traumplatz beim Verschieben
+function wunsch(tp, x, y) { if (!modus || !modus.schieben || modus.rec.t !== tp) return null; const r = modus.rec, p = pById(r.pid); if (!p) return null; const dist = Math.abs(x - r.wx) + Math.abs(y - r.wy); return { name: p.first, hx: r.wx, hy: r.wy, r: 3, ok: dist <= 3, dist }; }
+
+// ---------- Öffentliche Schnittstelle ----------
+const BAUANTRAG = {
+  CFG, TXT,
+  tick, lies, anteil, zahle, gebaut, draw, drawOv, welt, figuren, tapAt, wunsch,
+  gruenderSuchen, gruenderStatus, GRTXT: () => ({ suchen: tx(TXT.grSuchen), gesucht: tx(TXT.grGesucht) }),   // GRUENDER (ui.js Lieferkette)
+  get vorschau() { return vorschau(); }, wohnHinweis: p => { try { return wohnHinweis(p); } catch (e) { return ''; } }, get weltAn() { try { const B = st(); return !!(B && B.offen) || miloListe().length > 0; } catch (e) { return false; } },
+  erlaubt: tp => !!(modus && modus.rec.t === tp && modus.rec.art === 'milo'),   // MILO: Kapitel-Laden auch vor der nötigen Stadtstufe
+  get offen() { const B = st(); return B ? B.offen : null; },
+  belegt() { const B = st(); return !!(B && (B.offen || wartet || job)); },
+  heute() { const B = st(); return !!(B && B.last === day()); },
+  ausbauOk() { const B = st(); return !B || B.last !== day(); }, ausbauGepostet() { const B = st(); if (B) B.ausbauD = day(); },
+  sperreGebiet(id, an) { const B = st(); if (!B) return; if (an) B.sperre[id] = 1; else delete B.sperre[id]; },
+  get modus() { return modus; }, get ansicht() { return ansicht; },
+  // Test/Dev
+  zwinge(o) { const B = st(); if (!B || B.offen || job) return false; const c = o && o.p ? o : kandidat(); if (!c) return false; if (c.art === 'pacht') { poste(c, null); return true; } wartet = c; suche(c, best => { wartet = best ? { c, best } : null; }); return true; },
+  angebot: a => st().offen && angebot(st().offen, a), sparTag: () => st().offen && st().offen.spart && sparTag(st().offen),
+  zeige: () => { const B = st(); if (B && B.offen) zeige(B.offen); }, ende, ja: () => st().offen && ja(st().offen), nein: () => st().offen && nein(st().offen), schieben: () => st().offen && schieben(st().offen),
+  zuzugListe, zuzugDiag() { const B = st(); return { zw: B && B.zw, kand: (() => { const c = zuzugKandidat(); return c ? { pid: c.p.id, t: c.t, zz: c.zz } : null; })() }; },   // ZUZUGBAU
+  diag() { const c = kandidat(); return { sperre: sperreJetzt(), letzte: diagW, typen: ladenTypen(), kandidat: c ? { pid: c.p.id, t: c.t, art: c.art } : null, tutorial: tutorial(), kapitel: kapitel() }; },
+  get job() { return job ? { phase: job.phase, n: job.n, ok: job.ok.length, schritte: job.schritte } : null; }, get letzteSuche() { return letzte; },
+  _r: { strassenFeld, verboten, bauland, lagen, lagenVon, eimer, geld, sperre, roadN, schildName, twd },
+};
+if (typeof module !== 'undefined' && module.exports) module.exports = BAUANTRAG;
+else { root.BAUANTRAG = BAUANTRAG; setInterval(() => { try { tick(); } catch (e) { console.warn('BAUANTRAG', e); } }, 400); }
+})(typeof window !== 'undefined' ? window : globalThis);

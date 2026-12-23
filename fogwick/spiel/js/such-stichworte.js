@@ -118,6 +118,7 @@
   };
   // Funktionen ohne eigenes Gebäude → Fenster öffnen
   const FN = [
+    { w: 'läden laden geschäfte betriebe firmen statistik übersicht überblick gewinn umsatz auslastung kunden lieferkette ware shops businesses stats statistics overview profit customers supply', de: 'Läden-Übersicht öffnen', en: 'Open shop overview', go: () => window.ui && ui.laeden && ui.laeden() },   // LADEN
     { w: 'kredit kredite darlehen stadtkredit zinsen zins zinssatz schulden ausleihen leihen sparzinsen loan loans credit borrow debt interest', de: 'Kredit & Zinsen → Bank öffnen', en: 'Loan & interest → open bank', go: () => window.ui && ui.bank && ui.bank() },
     { w: 'steuer steuern abgaben grundsteuer gewerbesteuer tax taxes', de: 'Steuern → Kasse öffnen', en: 'Taxes → open cash book', go: () => window.ui && ui.finance && ui.finance('tax') },
     { w: 'kasse finanzen bilanz einnahmen ausgaben haushalt budget finance finances balance income expenses', de: 'Einnahmen & Ausgaben → Kasse öffnen', en: 'Income & costs → open cash book', go: () => window.ui && ui.finance && ui.finance('bal') },

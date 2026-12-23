@@ -83,6 +83,7 @@
     CTRL.set(p, { I, role, path: null, v: 19, face: null, act }); return true;
   }
   function release(p, o) {
+    if (p._sl2) delete p._sl2;   // STADTLEBEN2 S3: Hand-Requisite weg
     const c = CTRL.get(p); if (!c) return; CTRL.delete(p); p.moving = 0; if (p.talkT > 0 && c.talk) { p.talkT = 0; p.talkW = 0; }
     if (p.act !== c.act) return;
     try {
@@ -106,6 +107,9 @@
     maler: { body: 'normal', skin: 's3', hair: { style: 'kurz', color: 'braun' }, face: { shape: 'oval', detail: 'stoppeln' }, top: 'tshirt:weiss', bottom: 'latzhose:weiss', shoes: 'stiefel:braun', head: 'kappe:weiss:weiss' },
   };
 
+  if (window.SLART2 && SLART2.LOOKS) for (const k in SLART2.LOOKS) if (!LOOKS[k]) LOOKS[k] = SLART2.LOOKS[k];   // STADTLEBEN2 S1: Looks der Statisten (traeger, fahrer …)
+  const SL2HOLD = () => (window.SLART2 && SLART2.holds ? SLART2.holds() : []);
+  let SL2MOD = [];   // STADTLEBEN2 S2: 3D-Requisiten dieses Bildes (render.js zeichnet sie über STADTLEBEN.modelle)
   // ---------- Szenen-Instanzen ----------
   let SEQ = 1; const RUN = [];
   function H() { return HAPI; }
@@ -116,7 +120,7 @@
     for (const r in (B.roles || {})) { const p = B.roles[r]; if (!p) continue; if ((B.loose || []).includes(r)) { I.roles[r] = p; continue; } if (borrow(p, I, r)) I.roles[r] = p; }
     for (const r in (B.stat || {})) { const st = B.stat[r]; I.stat[r] = { look: LOOKS[st.look] || st.look, x: st.at[0], y: st.at[1] + 3, z: 0, dir: st.dir || 1, moving: 0, anim: 0, a: 1, path: null, v: 18, hat: st.hat }; }
     RUN.push(I); sl.cd[def.nr] = dayF() + (def.cool || 1); sl.seen[def.nr] = 1; sl.cnt[def.nr] = (sl.cnt[def.nr] || 0) + 1;
-    if (def.g === 'S' && window.NEWS) { const vis = NEWS.allowed(def.cat || 'szene'); if (vis) I.news = NEWS.add({ k: 'sl' + def.nr, cat: def.cat || 'szene', ic: def.ic, col: I.col, t: def.line ? def.line(B) : def.name, bun: def.bun || null, sid: I.sid, x: B.at[0], y: B.at[1] }); }
+    if (def.g === 'S' && window.NEWS) { const vis = NEWS.allowed(def.cat || 'szene'); if (vis) I.news = NEWS.add({ k: 'sl' + def.nr, cat: def.cat || 'szene', ic: def.ic, col: I.col, t: def.line ? def.line(B) : def.name, bun: def.bun || null, sid: I.sid, x: B.at[0], y: B.at[1], who: Object.values(B.roles || {}).filter(p => p && p.id).map(p => p.id) /* MELD: Personen für Faden, Filter „Leute“, Chip-Punkte */ }); }
     if (inView(B.at[0], B.at[1], -8) && !busy() && def.g === 'S' && NEWS.level !== 'ruhig') sfx('blase', B.at, 0.35);
     today.push({ nr: def.nr, w: def.w || 1, t: def.line ? def.line(B) : def.name, d: G.S.day });
     next(I); return I;
@@ -150,11 +154,13 @@
         case 'bub': { const p = roleP(I, A), k = typeof s[2] === 'function' ? s[2](I.B) : s[2]; if (p && !I.stat[A] && p.st !== 'in') SIM.bubble(p, k, true); else if (p && I.stat[A]) I.pbub.push({ r: A, k, t: 0, life: 2.6, bub: 1 }); return true; }
         case 'pbub': { if (roleP(I, A)) I.pbub.push({ r: A, k: s[2], t: 0, life: s[3] || 3 }); return true; }
         case 'wait': I.wait = A; return false;
-        case 'prop': { const o = Object.assign({}, s[4] || {}); I.props.set(A, { art: s[2], at: s[3], o, t: 0, a: 0 }); return true; }
+        case 'prop': { const o = Object.assign({}, s[4] || {}), pr = { art: s[2], at: s[3], o, t: 0, a: 0 }; I.props.set(A, pr);
+          if (o.hold && typeof s[3] === 'string' && s[3][0] === '@' && SL2HOLD().includes(s[2])) { const r = s[3].slice(1), p = I.stat[r] ? null : roleP(I, r); if (p) { p._sl2 = (p._sl2 || []).filter(h => h.art !== s[2]).concat([{ art: s[2], v: o.v }]); pr.fig = 1; } }   // STADTLEBEN2 S3: ins Figuren-Bild
+          return true; }
         case 'set': { const pr = I.props.get(A); if (pr) pr.o[s[2]] = typeof s[3] === 'function' ? s[3](pr.o[s[2]]) : s[3]; return true; }
         case 'tween': { const pr = I.props.get(A); if (pr) pr.tw = { k: s[2], from: pr.o[s[2]] || 0, to: s[3], t: 0, d: s[4] || 2 }; return true; }
         case 'move': { const pr = I.props.get(A); const q = posOf(I, s[2]); if (pr && q) { const q0 = posOf(I, pr.at) || q; pr.mv = { from: q0.slice(), to: q.slice(), t: 0, d: s[3] || 2, z0: (s[4] && s[4].z0) || 0, z1: (s[4] && s[4].z1) || 0 }; } return true; }
-        case 'unprop': { const pr = I.props.get(A); if (pr) pr.out = 1; return true; }
+        case 'unprop': { const pr = I.props.get(A); if (pr) { pr.out = 1; if (pr.fig) { const p = roleP(I, pr.at.slice(1)); if (p && p._sl2) { p._sl2 = p._sl2.filter(h => h.art !== pr.art); if (!p._sl2.length) delete p._sl2; } pr.fig = 0; } } return true; }   // STADTLEBEN2 S3
         case 'fx': { const q = posOf(I, s[2]), o = s[3] || {}; if (!q) return true; const to = o.to ? posOf(I, o.to) : null; I.fx.push({ k: A, w: q.slice(), to: to ? to.slice() : null, age: 0, dur: o.dur || 1.6, seed: (R() * 1e6) | 0, dz: o.dz || 0, tz: o.tz || 0, r: o.r }); return true; }
         case 'talk': { const a = roleP(I, A), b = roleP(I, s[2]); if (a && b && !I.stat[A] && !I.stat[s[2]]) { a.talkT = b.talkT = s[3] || 3; a.talkW = b.id; b.talkW = a.id; const ca = CTRL.get(a), cb = CTRL.get(b); if (ca) ca.talk = 1; if (cb) cb.talk = 1; } I.wait = s[3] || 3; return false; }
         case 'call': { s[1](I.B, HAPI, I); return true; }
@@ -230,7 +236,7 @@
   const calm = () => stress() > 55 || S().gold < 0;
   function running(g) { return RUN.filter(I => !I.done && (!g || I.def.g === g)); }
   function canStart(def, force) {
-    const sl = SL(); if (!sl) return false; if (force) return true;
+    const sl = SL(); if (!sl) return false; if (force) return true; if (def.demo === false && window.DEMO && DEMO.on) return false;   // STADTLEBEN2: greift Kapitel 2/3 vor
     if ((sl.cd[def.nr] || 0) > dayF()) return false; if (def.antrag && sl.ant.filter(a => !a.done).length >= 3) return false;
     if (def.bad && calm()) return false; if (running().some(I => I.def.nr === def.nr)) return false; return true;
   }
@@ -296,7 +302,7 @@
     const it = G.post.add({ kind: 'antrag', who: who ? PE.name(who) : L2('Bürger', 'Citizen'), pid: who ? who.id : 0, title: fill(A.title), lines: A.lines.map(fill), sl: 1 });
     rec.id = it.id; it.slBase = it.title; sl.ant.push(rec); updAnt();
     try { window.SND && SND.play('brief'); } catch (e) { /* egal */ }
-    if (window.NEWS) { NEWS.add({ k: 'ant' + rec.id, cat: 'antrag', ic: 'brief', col: 'orange', t: { de: 'Antrag im Rathaus: ' + fill(A.title), en: 'Request at the town hall: ' + fill(A.title) } }); NEWS.card(L2('Neuer Antrag im Rathaus-Postfach: ', 'New request in the town hall mailbox: ') + fill(A.title) + L2(' (Frist 3 Tage)', ' (3 days to decide)')); }
+    if (window.NEWS) { const I0 = RUN.find(x => x.B === B && x.news); /* MELD: Faden – Antrag hängt an der Szene */ NEWS.add({ nid: I0 ? I0.news.id : 0, k: 'ant' + rec.id, cat: 'antrag', ic: 'brief', col: 'orange', t: { de: 'Antrag im Rathaus: ' + fill(A.title), en: 'Request at the town hall: ' + fill(A.title) } }); NEWS.card(L2('Neuer Antrag im Rathaus-Postfach: ', 'New request in the town hall mailbox: ') + fill(A.title) + L2(' (Frist 3 Tage)', ' (3 days to decide)')); }
     return rec;
   }
   function antDef(rec) { const def = byNr(rec.nr); return def && def.antrag && def.antrag[rec.key] ? def.antrag[rec.key] : null; }
@@ -352,7 +358,8 @@
     return n ? [sx / n, sy / n] : c;
   }
   function watchStart(sid) {
-    const I = RUN.find(x => x.sid === sid && !x.done); if (!I || !G.cine) return false; try { window.ui && ui.open && ui.close(); } catch (e) { /* egal */ }
+    const I = RUN.find(x => x.sid === sid && !x.done); if (!I || !G.cine) return false; try { window.ui && ui.tempo1 && ui.tempo1('sl'); } catch (e) { /* egal */ }   // TEMPO1: vor dem Schließen der Akte, sonst springt das Tempo kurz zurück
+    try { window.ui && ui.open && ui.close(); } catch (e) { /* egal */ }
     if (SIM.followId) G.follow(0);
     const home = watch && watch.home ? watch.home : G.cine.get(), from = G.cine.get(), z1 = Math.max(from.z, 9);   // nah genug: Darsteller groß und mittig
     watch = { sid, home, from, t: 0, z1: Math.round(z1 * 2) / 2, user: false, glide: 1.1, back: 0, I };
@@ -375,10 +382,18 @@
   // jede eigene Bewegung beendet das Folgen (Wischen, Zoomen, Tippen auf die Karte)
   const userMove = e => { if (!watch || watch.back) return; const t = e.target; if (e.type === 'keydown' ? /Arrow|^[wasdqe+-]$/i.test(e.key) : (t && (t.id === 'game' || t.id === 'sl-cv' || t.tagName === 'CANVAS'))) { watch.user = true; bar(false); } };
   addEventListener('pointerdown', userMove, true); addEventListener('wheel', userMove, { capture: true, passive: true }); addEventListener('keydown', userMove, true);
+  // KLEIN: Leiste „Du schaust zu“ nie über Dock-Knöpfen, Lern-Karte, Zoom-Knöpfen: so weit nach oben, bis sie frei steht (390×844: Dock ist höher als 72 px)
+  function barPlace() { const b = $('sl-bar'); if (!b || !b.classList.contains('on')) return; b.style.bottom = ''; b.style.left = ''; const H = innerHeight;
+    const vis = e => { if (!e.getClientRects().length) return false; const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05; };
+    const R = [...document.querySelectorAll('#dock, #klern, #zoom button, #bounty, #place, #tbar, #nx-ban')].filter(vis).map(e => e.getBoundingClientRect()).filter(q => q.width > 4 && q.height > 4 && q.bottom > H * 0.45);
+    for (let k = 0; k < 6; k++) { const r = b.getBoundingClientRect(), hit = R.filter(q => r.left < q.right + 4 && q.left < r.right + 4 && r.top < q.bottom + 4 && q.top < r.bottom + 4); if (!hit.length) break;
+      { const l = Math.min(...hit.map(q => q.left)); if (!k && l - 8 - r.width >= 8) { b.style.left = Math.round(l - 8 - r.width / 2) + 'px'; continue; } }   // Querformat: erst links neben das Dock rücken
+      const top = Math.min(...hit.map(q => q.top)); if (top - 8 - r.height < H * 0.3) break; b.style.bottom = Math.round(H - top + 8) + 'px'; } }
   function bar(on) {
     let b = $('sl-bar'); if (!b) { b = document.createElement('div'); b.id = 'sl-bar'; b.innerHTML = '<span></span><button type="button"></button>'; document.body.appendChild(b); b.querySelector('button').onclick = e => { e.stopPropagation(); unwatch(true); }; b.addEventListener('pointerdown', e => e.stopPropagation()); }
     if (on && watch && watch.I) { b.querySelector('span').innerHTML = esc(L2('Du schaust zu: ', 'Watching: ')) + '<b>' + esc(tx(watch.I.def.name)) + '</b>'; b.querySelector('button').textContent = L2('Zurück', 'Back'); }
-    b.classList.toggle('on', !!on);
+    b.classList.toggle('on', !!on); if (on) { barPlace(); clearInterval(bar.iv); bar.iv = setInterval(() => { const e = $('sl-bar'); if (!e || !e.classList.contains('on')) return clearInterval(bar.iv); barPlace(); }, 500); }   // KLEIN
+    try { if (window.ui) { if (on && watch && watch.I) ui.tempo1 && ui.tempo1('sl'); else if (!on) ui.tempoZurueck && ui.tempoZurueck('sl'); } } catch (e) { /* egal */ }   // TEMPO1: Zuschauen = 1×, Ende/Zurück = altes Tempo
   }
 
   // ---------- Zeichnen (eigene Ebene über dem Spiel) ----------
@@ -425,11 +440,12 @@ body.sl-urgent #kpost{border-color:#f08a2a!important;box-shadow:0 0 0 2px #f08a2
     const cam = V.cam, ox = Math.round(cam.x), oy = Math.round(cam.y), ts = V.toScreen, u = unit(), s = u * K, lt = lightRGB(), g = { x, col: colFn(lt), a: 1 }, dark = SIM.dayLight().dark;
     const scr = (wx, wy, wz) => { const [a, b] = ts(wx, wy, wz || 0); return [(a - ox) * K, (b - oy) * K]; };
     const vis = (X, Y, m) => X > -m && Y > -m && X < cv.width + m && Y < cv.height + m;
-    const list = [];
+    const list = []; SL2MOD = [];   // STADTLEBEN2 S2
     for (const I of RUN) {
       if (!inView(I.anchor[0], I.anchor[1], -40) && !I.done && (I.col === 'orange' || I.col === 'rot') && !busy()) arrow(I, scr, g);   // Darsteller können verteilt sein: jedes Teil prüft selbst, ob es im Bild ist
       const fa = I.done ? Math.max(0, 1 - I.end / 1.4) : 1;
       for (const [k, pr] of I.props) {
+        if (pr.fig) continue;   // STADTLEBEN2 S3: steckt im Figuren-Bild
         if (pr.art === 'ribbon') { const a = posOf(I, pr.o.a), b = posOf(I, pr.o.b); if (!a || !b || hidden(a[0], a[1], 4 * u) || hidden(b[0], b[1], 4 * u)) continue; list.push({ dep: (a[0] + a[1] + b[0] + b[1]) / 2 + 1, f: () => { const [X0, Y0] = scr(a[0], a[1], 6 * u), [X1, Y1] = scr(b[0], b[1], 6 * u); g.x.globalAlpha = pr.a * fa; SLART.ribbon(g, X0, Y0, X1, Y1, s, pr.o.cut); } }); continue; }
         let q = posOf(I, pr.at); if (!q) continue; if (pr.mv) { const t = Math.min(1, pr.mv.t / pr.mv.d), e = ease(t); q = [pr.mv.from[0] + (pr.mv.to[0] - pr.mv.from[0]) * e, pr.mv.from[1] + (pr.mv.to[1] - pr.mv.from[1]) * e, (pr.mv.z0 + (pr.mv.z1 - pr.mv.z0) * e) * u]; }
         const held = typeof pr.at === 'string' && pr.at[0] === '@', who = held ? roleP(I, pr.at.slice(1)) : null; if (held && (!who || who.st === 'in' || who.st === 'away' || hidden(who.x, who.y - 3, 6 * u + (who.z || 0)))) continue;
@@ -437,6 +453,7 @@ body.sl-urgent #kpost{border-color:#f08a2a!important;box-shadow:0 0 0 2px #f08a2
         const wx = q[0] + (pr.o.dx || 0) * u * (held && (dd === 1 || dd === 3) ? -1 : 1) + (fw ? fw[0] * pr.o.fwd * u : 0), wy = q[1] + (pr.o.dy || 0) * u + (fw ? fw[1] * pr.o.fwd * u : 0), wz = (q[2] || 0) + (pr.o.z || 0) * u;
         if (!held && !pr.o.top && hidden(wx, wy, 4 * u)) continue;
         let flip = !!pr.o.flip; if (held && (pr.o.hold || pr.o.fwd)) flip = fw ? fw[0] - fw[1] < 0 : (dd === 1 || dd === 3);
+        if (window.SLART2 && SLART2.has(pr.art)) { if (pr.a * fa > 0.05) SL2MOD.push({ art: pr.art, o: Object.assign({ t: pr.t, run: pr.mv && pr.mv.t < pr.mv.d ? 1 : 0, lights: pr.o.veh && dark > 0.45 ? 1 : 0 }, pr.o), wx, wy, wz, a: pr.a * fa }); continue; }   // STADTLEBEN2 S2: 3D-Modell (render.js)
         if (pr.art === 'glow') { list.push({ dep: 1e9, f: () => { const [X, Y] = scr(wx, wy, pr.o.h || 18); const fl = pr.o.flick ? (Math.sin(I.t * 13) * Math.sin(I.t * 3.7 + 1) > -0.25 ? 1 : 0.18) : 1; SLART.glow(x, X, Y, 26 * K, pr.o.rgb || '255,214,140', (pr.o.k || 0.55) * fl * pr.a * fa * (0.4 + dark * 0.6)); } }); continue; }
         list.push({ dep: wx + wy + (held ? 0.5 : 0) + (pr.o.dep || 0), f: () => { const [X, Y] = scr(wx, wy, wz); if (!vis(X, Y, 60 * K)) return; g.x.globalAlpha = pr.a * fa; SLART.draw(g, pr.art, X, Y, s * hf, Object.assign({ t: pr.t }, pr.o, { flip })); } });
       }
@@ -531,12 +548,17 @@ body.sl-urgent #kpost{border-color:#f08a2a!important;box-shadow:0 0 0 2px #f08a2
   // ---------- Schnittstelle (auch für Tests) ----------
   window.STADTLEBEN = {
     get list() { return RUN.map(I => ({ sid: I.sid, nr: I.nr, g: I.def.g, t: +I.t.toFixed(1), si: I.si, done: I.done, why: I.endWhy || '', roles: Object.keys(I.roles), at: I.anchor, view: inView(I.anchor[0], I.anchor[1]) })); },
-    running: sid => RUN.some(I => I.sid === sid && !I.done), watch: watchStart, unwatch: () => unwatch(true), jump, get watching() { return watch ? { sid: watch.sid, user: watch.user, back: !!watch.back } : null; },
+    running: sid => RUN.some(I => I.sid === sid && !I.done), aktiv: id => { try { const p = byId(id); const c = p && CTRL.get(p); return !!(c && p.act === c.act && !c.I.done); } catch (e) { return false; } },   // TEMPO1
+    watch: watchStart, unwatch: () => unwatch(true), jump, get watching() { return watch ? { sid: watch.sid, user: watch.user, back: !!watch.back } : null; },
     get urgent() { return urgent; }, get symbols() { return symHits.slice(); }, get ms() { return +ms.toFixed(3); }, get off() { return off; }, set off(v) { off = !!v; },
     get ctrl() { return [...CTRL.keys()].map(p => p.id); }, budget, unit, measure,
     // Test: Szene sofort starten (Bedingungen/Abklingzeit übersprungen, Darsteller wie im Spiel gesucht)
     force(nr, seed) { const def = byNr(nr); if (!def) return 0; const B = tryCast(def, seed || null, 'view', true) || tryCast(def, seed || null, 'any', true); if (!B) return 0; const I = start(def, B, 'test'); return I ? I.sid : 0; },
     event: onEvent, decide: (id, opt) => { const rec = SL().ant.find(a => a.id === id); if (rec) decide(rec, opt, false); }, get antraege() { return SL().ant.slice(); }, updAnt,
+    modelle(api) { if (!window.SLART2 || !SL2MOD.length) return; const L = SL2MOD; SL2MOD = [];   // STADTLEBEN2 S2: Fahrzeuge, Tiere, Requisiten mit gleichem Licht/Verdeckung wie Lieferwagen
+      for (const m of L) { try { if (m.o.shadow) { const sh = SLART2.model(m.art, Object.assign({}, m.o, { sh: 1 })); if (sh) api.lit(sh, Math.round(api.OX + (m.wx - 8) - (m.wy - 8) - sh.ax), Math.round(api.OY + (m.wx - 8 + m.wy - 8) / 2 - sh.ay), 0.3 * m.a, api.cx, api.cy); }
+        const sp = SLART2.model(m.art, m.o); if (!sp) continue; const bx = Math.round(api.OX + (m.wx - 8) - (m.wy - 8) - sp.ax), by = Math.round(api.OY + (m.wx - 8 + m.wy - 8) / 2 - sp.ay) - Math.round(m.wz || 0);
+        if (m.a < 0.98) api.lit(sp, bx, by, m.a, api.cx, api.cy); else api.spr(sp, bx, by, api.cx, api.cy, m.wx + m.wy + 6); } catch (e) { /* egal */ } } },
     _H: HAPI, _run: RUN, _dbg: { hidden, posOf, inView, buildOccl: () => buildOccl() },
   };
 })();

@@ -30,7 +30,8 @@ const ARTW = window.ARTW = (() => { let w = null, n = 0; const cb = new Map();
   try { if (window.Worker && !/[?&]artw=0/.test(location.search)) { const src = (document.currentScript && document.currentScript.src) || 'js/render.js'; w = new Worker(src.replace(/render\.js/, 'hdworker.js'));
     w.onmessage = ev => { const m = ev.data, f = cb.get(m.id); cb.delete(m.id); if (f) try { f(m.S || null, m.err); } catch (e) { console.warn('ARTW', e); } };
     w.onerror = er => { console.warn('ARTW aus', er && er.message); w = null; const fs = [...cb.values()]; cb.clear(); for (const f of fs) try { f(null, 'worker'); } catch (e) { /* egal */ } }; } } catch (e) { w = null; }
-  return { get ok() { return !!w; }, get busy() { return cb.size; }, req(k, K, f) { if (!w) return false; const id = ++n; cb.set(id, f); try { w.postMessage({ id, k, K }); return true; } catch (e) { cb.delete(id); return false; } } }; })();
+  return { get ok() { return !!w; }, get busy() { return cb.size; }, req(k, K, f) { if (!w) return false; const id = ++n; cb.set(id, f); try { w.postMessage({ id, k, K }); return true; } catch (e) { cb.delete(id); return false; } },
+    reqV(v, f) { if (!w) return false; const id = ++n; cb.set(id, f); try { w.postMessage({ id, volk: v }); return true; } catch (e) { cb.delete(id); return false; } } }; })();   // NA26: Ränge-Füllbild im Bau-Thread
 const AWP = new Map();   // TEMPO: Modell-Schlüssel → 1 unterwegs, 2 = Worker konnte nicht (dann im Hauptprogramm)
 function artReq(k) { const key = k[0] + ':' + k[1] + ':' + k[2]; const st = AWP.get(key); if (st === 1) return true; if (st === 2 || !ARTW.ok || !A.put) return false;
   AWP.set(key, 1); if (!ARTW.req(k, 1, S => { if (S && A.put(k[0], k[1], k[2], S)) AWP.delete(key); else AWP.set(key, 2); })) { AWP.set(key, 2); return false; } return true; }
@@ -61,7 +62,7 @@ function modelOf(kind, v, ref, mirG) {
   else if (SIM.LVA && SIM.LVA[kind] && A.has(SIM.LVA[kind] + lv)) sp = AM(SIM.LVA[kind] + lv, vv);   // STUFEN: Grafik je Ausbaustufe (sim.js LVA; Stufe 1 = Grundbild bzw. savings1)
   else sp = AM(ARTID(kind), vv);
   if (!sp) return null;   // TEMPO: (nur bei MPROBE) Modell noch nicht gebaut
-  return ref && (ref.closed || ref.betrieb === 'leer' || (ref.id && LITS.get(ref.id) === false)) ? closedSpr(sp) : sp;   // dunkel: geschlossen, leer, niemand (wach) zuhause / Betrieb zu
+  return ref && (ref.closed || ref.ohneWeg || ref.betrieb === 'leer' || (ref.id && LITS.get(ref.id) === false)) ? closedSpr(sp) : sp;   // dunkel: geschlossen, leer, niemand (wach) zuhause / Betrieb zu
 }
 // ---------- Fensterlicht nach Bewohnern ----------
 // Wohnhaus: Licht nur, wenn ein Bewohner zuhause und wach ist (abends gehen die Lichter nach und nach an, beim Schlafengehen aus).
@@ -90,22 +91,143 @@ const FLB = new Array(MW * MH).fill(null); let flKey = -1, flJz = -1, flInst = [
 function flBuild(force) {
   const F = window.FLAECHE, R = window.FLART; if (!F || !R || F.MW !== MW) { flInst = []; return false; }
   const jz = SIM.season ? SIM.season() : 1; if (!force && F.gver === flKey && jz === flJz) return false; flKey = F.gver; flJz = jz; R.jz = jz;
-  FLB.fill(null); flInst = [];
-  for (const id of F.liste()) { const plan = F.inhalt(id); if (!plan) continue; const bp = R.bodenPlan(plan), ref = { fl: id, flT: plan.typ };
+  FLB.fill(null); flInst = []; spPlan.clear();
+  for (const id of F.liste()) { const plan = F.inhalt(id); if (!plan) continue; if ((plan.typ === 'sport' || plan.typ === 'eis') && window.SPART) { spBuild(id, plan); continue; }   /* SPORT */ const bp = R.bodenPlan(plan), ref = { fl: id, flT: plan.typ };
     const add = (q, tx, ty) => { if (!q) return; const sp = A.model(q.id, q.v, q.rot); if (sp) flInst.push(mkInst(sp, tx, ty, ref, false)); };
     for (const z of bp.values()) { if (z.x < 0 || z.y < 0 || z.x >= MW || z.y >= MH) continue; FLB[z.y * MW + z.x] = z; if (z.k === 'acker') add(R.ackerTeil(z), z.x, z.y); }
     for (const t of plan.teile.concat(plan.gross)) { const zc = bp.get(t.x + ',' + t.y), q = R.teil(t, plan.typ, null, null, { klein: !t.q && !!(zc && zc.rand) }); if (q) add(q, q.tx, q.ty); }
     for (const k of plan.kanten) add(R.kante(k), k.x, k.y); }
   return true;
 }
+// ---------- SPORT: Sportgelände/Eis-Gelände (js/art-sport.js SPART, Daten js/talente.js TALENT) ----------
+// Plan aus dem Rechteck der Fläche (SPART.plan), Teile als gebackene Instanzen, Boden über SPART.boden. Neu gebaut nur, wenn sich Fläche, Licht, Schnee, Modus oder Spielstand ändern
+// (fehlende Modelle vorher im Bau-Thread). Je Bild nur: Füllbilder der Ränge (Spieltag), Spieler + Ball, erste Reihe (≤ 20 echte Bewohner), Flutlicht-Schein.
+const spPlan = new Map(); let spKey = '', spT = 0, spMiss = 0, spZc = null, spZt = -1;
+// NA26: Füllbild-Modelle der Ränge im Bau-Thread rechnen (einmal abholen); 1 = unterwegs, 2 = Bau-Thread konnte nicht (dann wie bisher im Hauptprogramm)
+const SPQ = new Map();
+function spQuelle(id, v, rot, K) { if (K !== 1 || !ARTW.ok) return undefined; const k = id + ':' + v + ':' + rot, q = SPQ.get(k); if (q === 2) return undefined; if (q === 1) return null; if (q) { SPQ.delete(k); return q; }
+  if (SPQ.size > 240) { for (const [k2, q2] of SPQ) { if (q2 !== 1) SPQ.delete(k2); if (SPQ.size < 200) break; } if (SPQ.size > 240) return undefined; }
+  SPQ.set(k, 1); if (!ARTW.req([id, v, rot], 1, S => SPQ.set(k, S || 2))) { SPQ.set(k, 2); return undefined; } return null; }
+if (window.SPART && SPART.setQuelle) SPART.setQuelle(spQuelle);
+const SPZ = new Map();   // NA26: fertig gerechnete Atlas-Zellen aus dem Bau-Thread (einmal abholen)
+function spZelle(A, fr, vb1) { if (!ARTW.ok || !ARTW.reqV || A.K !== 1) return undefined; const k = A.id + ':' + vb1 + ':' + A.rot + ':' + A.nacht, q = SPZ.get(k); if (q === 2) return undefined; if (q === 1) return null; if (q) { SPZ.delete(k); return q; }
+  if (SPZ.size > 300) { for (const [k2, q2] of SPZ) { if (q2 !== 1) SPZ.delete(k2); if (SPZ.size < 240) break; } if (SPZ.size > 300) return undefined; }
+  SPZ.set(k, 1); if (!ARTW.reqV({ id: A.id, vb0: A.vb | (15 << 5), vb1, rot: A.rot, nacht: A.nacht }, z => SPZ.set(k, z && z.px ? z : 2))) { SPZ.set(k, 2); return undefined; } return null; }
+if (window.SPART && SPART.setZellQuelle) SPART.setZellQuelle(spZelle);
+// NA26: Heimspiele der nächsten 4 Stunden (für die Vorarbeit): Ort, Füllstufe (geschätzt, wenn noch offen), Kader, Gastfarbe
+function spVorList(h) { const S = SIM.S, out = []; try { const d = S.day | 0, TK = window.TALENTE;
+  for (const e of (S.tal && S.tal.plan) || []) { if (e.d !== d || !e.heim || e.fertig || !(e.std - h < 4 && e.std - h > -0.5)) continue; const tm = S.tal.teams && e.team && S.tal.teams[e.team];
+    const g = e.art === 'spiel' ? ((e.tier >= 2 ? window.TALENT && TALENT.LANDES : TK && TK.ORTE) || []).find(x => x.id === e.geg) : null;
+    out.push({ ort: e.ort, art: e.art, fb: e.fb, tier: e.tier | 0, gross: e.gross ? 1 : 0, team: e.team || 'fussball', kader: e.kader || (tm && tm.sp) || [], gf: g && g.farbe }); } } catch (er) { /* egal */ } return out; }
+const spZ = () => { const now = performance.now(); if (spZt < 0 || now - spZt > 900) { spZt = now; try { const h = SIM.S.time * 24; spZc = window.TALENT && TALENT.an ? TALENT.zeichnen(h) : null; if (spZc) { const sl = TALENT.stadtleben(); spZc.bald = sl ? sl.heute.filter(e => e.heim && !e.fertig && e.std - h < 1.5 && e.std - h > -0.5).map(e => e.ort) : []; spZc.vor = spVorList(h); }   /* NA26 */ } catch (e) { spZc = null; } } return spZc; };
+function spOpt(id, f) { const Z = spZ(), gl = Z && Z.gelaende.find(g => g.id === 'f' + id), s = Z && Z.spiel && Z.spiel.ort === 'f' + id && Z.spiel.heim ? Z.spiel : null, jz = SIM.season ? SIM.season() : 1, dark = SIM.dayLight ? SIM.dayLight().dark : 0;
+  return { id, art: f.typ, lv: f.lv, hs: f.hs || 'fussball', box: f.box.slice(), modus: gl ? gl.modus : undefined, schnee: jz === 3 && !(f.typ === 'eis' && f.lv >= 4) ? 1 : 0, licht: dark > 0.45 ? 1 : 0,
+    team: gl && gl.team && gl.team.farbe != null ? gl.team.farbe : undefined, stand: s ? [s.stand[0] | 0, s.stand[1] | 0] : [0, 0], tor: 0, bild: 0, spiel: s ? 1 : 0, jz }; }
+// NA26: Flutlicht: je Mast ein Licht, dazu eines hoch über der Feldmitte (die Masten stehen nur noch links, rechts und hinten – die Spieler vorne sollen nicht im Dunkeln laufen)
+function spLichter(P) { const out = [], c = lin('#fff0d8').map(v => v * 1.5); let n = 0; for (const t of P.teile) if (t.k === 'flutlicht') { n++; out.push({ X: t.tx * 16 + 8, Y: t.ty * 16 + 8, Z: 44, r: 120, c, kind: 'lamp', sport: 1 }); }
+  const f = P.feld; if (n && f) out.push({ X: f.mitte[0], Y: f.mitte[1], Z: 60, r: Math.max(90, Math.hypot(f.x1 - f.x0, f.y1 - f.y0) * 0.62), c: lin('#fff4e0').map(v => v * 1.1), kind: 'lamp', sport: 1 }); return out; }
+function spBuild(id, plan) { const F = window.FLAECHE, f = F.get(id); if (!f) return; const o = spOpt(id, f), P = SPART.plan(o), ref = { fl: id, flT: plan.typ }, cells = new Set(F.zellen(id)); spPlan.set(id, { P, o, gver: F.gver });
+  for (const z of P.boden) { const i = z.y * MW + z.x; if (z.x < 0 || z.y < 0 || z.x >= MW || z.y >= MH || !cells.has(i)) continue; FLB[i] = z; }
+  for (const t of P.teile) { if (t.dach === 'haut') continue;   // Hallendach-Haut bleibt weg: man sieht immer hinein (Binder bleiben)
+    if (ARTW.ok && A.cached && !A.cached(t.id, t.v, t.rot) && artReq([t.id, t.v, t.rot])) { spMiss = 1; continue; }
+    const sp = A.model(t.id, t.v, t.rot); if (!sp) continue; const I = mkInst(sp, t.tx, t.ty, ref, false); I.sp = t; if (t.gross) I.base += 8; if (t.id === 'sp_bande') I.base -= 4; flInst.push(I); } }
+function spKeyNow() { const F = window.FLAECHE; if (!F || !window.SPART) return ''; let k = F.gver + ''; for (const id of F.liste()) { const f = F.get(id); if (!f || (f.typ !== 'sport' && f.typ !== 'eis')) continue; const o = spOpt(id, f); k += '|' + id + ':' + o.hs + o.lv + (o.modus || '') + o.schnee + o.licht + o.team + o.stand + o.spiel; } return k; }
+function spPoll(real) { spT -= real; if (spT > 0) return; spT = 0.5; const F = window.FLAECHE; if (!F || !window.SPART || !F.liste().some(id => { const f = F.get(id); return f && (f.typ === 'sport' || f.typ === 'eis'); })) { spKey = ''; return; }
+  const k = spKeyNow(); if (k === spKey && !spMiss) return;
+  if (ARTW.ok && A.cached) { let wait = false; for (const id of F.liste()) { const f = F.get(id); if (!f || (f.typ !== 'sport' && f.typ !== 'eis')) continue; for (const t of SPART.plan(spOpt(id, f)).teile) if (t.dach !== 'haut' && !A.cached(t.id, t.v, t.rot) && artReq([t.id, t.v, t.rot])) wait = true; }
+    if (wait) { spT = 0.2; return; } }
+  if (!spMiss && spSwap()) { spKey = k; return; }   // nur Tafel/Bänke/Licht anders: einzelne Bilder tauschen statt alles neu
+  spKey = k; spMiss = 0; flBuild(true); buildInst();
+  for (const id of F.liste()) { const f = F.get(id); if (!f || (f.typ !== 'sport' && f.typ !== 'eis')) continue; const b = tileBox(f.box[0] - 1, f.box[1] - 1, f.box[2] + 1, f.box[3] + 1); queueBake(b[0] - 24, b[1] - 120, b[2] + 24, b[3] + 24, [b[0] - 40, b[1] - 130, b[2] + 90, b[3] + 30], true); } }
+function spSwap() { const F = window.FLAECHE, jobs = []; let lichtNeu = false;
+  for (const id of F.liste()) { const f = F.get(id); if (!f || (f.typ !== 'sport' && f.typ !== 'eis')) continue; const E = spPlan.get(id); if (!E || E.gver !== F.gver) return false; const o = spOpt(id, f);
+    if (o.lv !== E.o.lv || o.hs !== E.o.hs || o.schnee !== E.o.schnee || o.modus !== E.o.modus || String(o.box) !== String(E.o.box)) return false;
+    const P2 = SPART.plan(o), T1 = E.P.teile, T2 = P2.teile; if (T1.length !== T2.length) return false;
+    for (let i = 0; i < T1.length; i++) { const a = T1[i], b = T2[i]; if (a.id !== b.id || a.rot !== b.rot || a.tx !== b.tx || a.ty !== b.ty) return false; if (a.v !== b.v && b.dach !== 'haut') jobs.push([a, b]); }
+    if (o.licht !== E.o.licht) lichtNeu = true; jobs.push([E, { P: P2, o }]); }
+  const sw = new Map(); for (const I of flInst) if (I.sp) sw.set(I.sp, I);
+  for (const [a, b] of jobs) { if (a.P) continue; const sp = A.model(b.id, b.v, b.rot), I = sw.get(a); if (!sp || !I) continue; if (sp.w !== I.spr.w || sp.h !== I.spr.h || sp.ax !== I.spr.ax) return false; }
+  for (const [a, b] of jobs) { if (a.P) { a.P = b.P; a.o = b.o; continue; } const I = sw.get(a); if (!I) continue; I.spr = A.model(b.id, b.v, b.rot); I.sp = b; I.bx = Math.round(OX + (I.tx - I.ty) * 16 - I.spr.ax); I.by = Math.round(OY + (I.tx + I.ty) * 8 - I.spr.ay);
+    const bb = tileBox(Math.floor(b.tx) - 1, Math.floor(b.ty) - 1, Math.floor(b.tx) + (b.gross ? 2 : 1), Math.floor(b.ty) + 1); queueBake(bb[0] - 16, bb[1] - 90, bb[2] + 16, bb[3] + 16, [bb[0] - 30, bb[1] - 100, bb[2] + 60, bb[3] + 24], false); }
+  if (lichtNeu) { LIGHTS = LIGHTS.filter(l => !l.sport); for (const [, E] of spPlan) if (E.P.licht) LIGHTS.push(...spLichter(E.P));   // NA26: Masten + Feldlicht
+    for (const [, E] of spPlan) { const b = E.o.box, bb = tileBox(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2); queueBake(bb[0] - 24, bb[1] - 120, bb[2] + 24, bb[3] + 24, [bb[0] - 40, bb[1] - 130, bb[2] + 90, bb[3] + 30], true); } }
+  return true; }
+// Füllbilder: Bild aus einem Canvas-Atlas in den Licht-Puffer (Farben sind fertig beleuchtet → umgekehrter Tonwert, ohne Belichtung), Tiefe wie fahrende Dinge
+const PROFS = window.__spP = {}; let spGet = 0, spNew = 0, spTk = 0; const spPix = new WeakMap(), spInv = new Float32Array(256); for (let c = 0; c < 256; c++) { const v = Math.min(0.995, Math.pow(c / 255, 2.2)); spInv[c] = -Math.log(1 - v); }
+function spBlit(cv, sx, sy, w, h, bx, by, cx, cy, occD) { let M = spPix.get(cv); if (!M) spPix.set(cv, M = new Map()); const ck = sx + ',' + sy + ',' + w + ',' + h; let d = M.get(ck);   // je Zelle einmal auslesen (Atlas wächst häppchenweise)
+  if (!d) { if (spGet++ > 2) return; try { d = cv.getContext('2d').getImageData(sx, sy, w, h); } catch (e) { return; } M.set(ck, d); } sx = 0; sy = 0;
+  const px = d.data, cw = d.width, ik = 1 / (F.exp || 1.2);
+  for (let y = 0; y < h; y++) { const vy = by + y - cy; if (vy < 0 || vy >= VH) continue; const wrow = (vy + cy) * W; for (let x = 0; x < w; x++) { const vx = bx + x - cx; if (vx < 0 || vx >= VW) continue;
+    const q = ((sy + y) * cw + sx + x) * 4, a = px[q + 3] / 255; if (a < 0.05) continue; const wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > occD + 3) continue;
+    const o = vy * VW + vx; fR[o] = fR[o] * (1 - a) + spInv[px[q]] * ik * a; fG[o] = fG[o] * (1 - a) + spInv[px[q + 1]] * ik * a; fB[o] = fB[o] * (1 - a) + spInv[px[q + 2]] * ik * a; } } }
+const spEnt = new Map();   // Figuren am Spieltag (Spieler, erste Reihe) – bleiben zwischen den Bildern bestehen
+// NA26: Vorarbeit je Gelände (VIEW.idle, Häppchen): Füllbilder aller Ränge in der erwarteten Füllstufe, Spieler-Bilder beider Teams
+const spVorS = new Map(), spSp = (t, nacht) => (t._spv && t._spv.n === nacht ? t._spv : (t._spv = { n: nacht, sp: SPART.teilVolk(t, { K: 1, nacht }) })).sp;   // Füllbild-Angaben je Rang-Teil merken
+function spFbSchaetz(id, e, Z) { try { const gl = Z && Z.gelaende.find(g => g.id === 'f' + id), pl = (gl && gl.plaetze) || 40; let n = SIM.S.people.length * 0.16 * (0.6 + 0.15 * e.tier) * (e.gross ? 1.3 : 0.8); if ((SIM.S.flags.kapitel | 0) >= 3) n *= 1.25; n = Math.max(6, Math.min(pl, n)); return Math.round(Math.min(1, n / pl) * 8); } catch (er) { return 8; } }
+function spVor(id, P, e, nacht, Z) { const fb = e.fb != null ? e.fb | 0 : spFbSchaetz(id, e, Z), key = fb + '|' + nacht + '|' + P.raenge.length; let st = spVorS.get(id); if (st && st.key === key && (st.fertig || st.lauf)) return;
+  if (!st || st.key !== key) spVorS.set(id, st = { key, i: 0, fertig: 0, lauf: 0 }); if (!fb || !window.VIEW || !VIEW.idle) return; st.lauf = 1;
+  VIEW.idle(ms => { const t0 = performance.now(); let offen = 0;
+    for (const t of P.raenge) { if (!t.volk) continue; const sp = spSp(t, nacht); if (SPART.bereit(sp, fb)) continue; offen++; try { for (let b = 0; b < 4; b++) SPART.volk(sp, fb, b, 0); SPART.volk(sp, fb, 0, 1); SPART.volk(sp, fb, 1, 1); } catch (er) { /* egal */ } if (performance.now() - t0 > ms) return true; }
+    if (e.art === 'spiel') { const sport = e.team === 'eishockey' ? 'eishockey' : e.team || 'fussball', ids = (e.kader || []).slice(0, 6), nT = Math.min(6, Math.max(3, ids.length || 5));
+      while (st.i < nT * 2) { const side = st.i >= nT ? 1 : 0, i = st.i % nT, pid = side === 0 ? ids[i] : 0, pp = pid ? SIM.personById(pid) : null;   // je Aufruf nur einzelne Bilder (je ~3 ms), nie ein ganzer Spieler auf einmal
+        try { if (!st.fg) st.fg = SPART.figur({ sport, rolle: i === 0 ? 'torwart' : 'feld', team: side === 0 ? (P.tf != null ? P.tf : 0) : e.gf || 'rot', look: pp && window.PEOPLE ? PEOPLE.lookNow(pp) : undefined, nr: i + 1 });
+          const j = st.j | 0; if (st.fg) { if (j < 16) st.fg.get('lauf', j >> 2, j & 3, 1); else st.fg.get('steh', j - 16, 0, 1); } st.j = j + 1; } catch (er) { st.j = 99; }
+        if (!st.fg || st.j >= 20) { st.i++; st.j = 0; st.fg = null; }
+        if (performance.now() - t0 > ms) return true; } }
+    if (offen) return true; st.fertig = 1; st.lauf = 0; return false; }, 'spVor' + id); }
+function spFigWrap(fg, key) { return { key, look: fg.look, get: (a, d, f) => typeof a === 'number' ? fg.get('lauf', d, a, 1) : fg.get(a === 'idle' || a === 'talk' ? 'steh' : a, d, f | 0, 1) }; }
+// NA26: Aufstellung je Teamgröße [längs, quer] (eigenes Tor bei längs −0,5) und wie stark jeder dem Ball folgt
+const SP_FORM = { 3: [[-0.46, 0], [-0.22, 0], [0.14, 0]], 4: [[-0.46, 0], [-0.27, -0.22], [-0.27, 0.22], [0.12, 0]], 5: [[-0.46, 0], [-0.28, -0.24], [-0.28, 0.24], [-0.04, -0.06], [0.18, 0.14]], 6: [[-0.46, 0], [-0.29, -0.24], [-0.29, 0.24], [-0.07, -0.3], [-0.07, 0.3], [0.17, 0]] };
+const SP_ZUG = { 3: [0, 0.2, 0.3], 4: [0, 0.15, 0.15, 0.3], 5: [0, 0.12, 0.12, 0.25, 0.3], 6: [0, 0.12, 0.12, 0.22, 0.22, 0.3] };
+function spFrame(list, cx, cy, dyn) {
+  if (!spPlan.size || !window.SPART) return; spGet = 0; spNew = 0; const t0 = performance.now(), Z = spZ(), tk = performance.now() / 1000, nacht = F.dark > 0.45 ? 1 : 0, seen = new Set(); if (window.VIEW && VIEW.idle && SPART.wartend && SPART.wartend() > 0) VIEW.idle(ms => { if (spTk++ % 3) return SPART.wartend() > 0; try { SPART.takt(Math.min(2, ms)); } catch (e) { return false; } return SPART.wartend() > 0; }, 'spTakt');   // Füllbilder in Häppchen (höchstens jedes 3. Bild)
+  for (const [id, E] of spPlan) { const P = E.P, f = P.feld; if (!f) continue;
+    const [ax, ay] = toScreen(f.mitte[0], f.mitte[1], 0); if (ax - cx < -420 || ax - cx > VW + 420 || ay - cy < -320 || ay - cy > VH + 320) continue;   // Gelände nicht im Bild
+    if (P.licht && F.dark > 0.2) for (const t of P.teile) if (t.k === 'flutlicht') { const [sx, sy] = toScreen(t.tx * 16 + 8, t.ty * 16 + 8, 40); dyn.push([Math.round(sx - cx), Math.round(sy - cy), 18, [1.4, 1.35, 1.2], 0.9 * F.dark]); }   // Schein am Mast
+    const s = Z && Z.spiel && Z.spiel.ort === 'f' + id && Z.spiel.heim ? Z.spiel : null;
+    if (!s) { const vb = Z && Z.vor && Z.vor.find(e => e.ort === 'f' + id); if (vb) spVor(id, P, vb, nacht, Z); continue; }   // NA26: Füllbilder + Spieler-Bilder vor dem Anpfiff im Leerlauf vorbereiten (nie im Bild selbst)
+    // Ränge: Füllbilder
+    const fb = Math.max(0, Math.min(8, s.fuellBild | 0)), jubel = (s.tore || []).some(x => x.wir && Math.abs(x.t - s.fortschritt) < 0.012) ? 1 : 0;
+    const q0 = performance.now(); let qb = 0; if (fb > 0) for (const t of P.raenge) { if (!t.volk) continue; let v = null; try { const sp = spSp(t, nacht), fr = (window.GQ && GQ.low) ? 0 : ((tk * 3) | 0) & 3; v = SPART.volk(sp, fb, fr, jubel); if (!v && SPART.volkDa) for (const d of [-1, 1, -2, 2, -3, 3]) { v = SPART.volkDa(sp, fb + d, fr, jubel); if (v) break; } } catch (e) { v = null; } if (!v || !v.cv) continue;   // NA26: noch nicht fertig → nächste fertige Füllstufe
+      const kx = OX + (t.tx - t.ty) * 16, ky = OY + (t.tx + t.ty) * 8; const qb0 = performance.now(); spBlit(v.cv, v.sx, v.sy, v.w, v.h, Math.round(kx - v.ax), Math.round(ky - v.ay), cx, cy, (t.tx + t.ty + 1) * 16 + 8); qb += performance.now() - qb0; }
+    PROFS.volk = (PROFS.volk || 0) * 0.9 + (performance.now() - q0 - qb) * 0.1; PROFS.blit = (PROFS.blit || 0) * 0.9 + qb * 0.1; const q1 = performance.now();
+    if (!(s.fortschritt > 0 && s.fortschritt < 1)) continue;
+    // Spieler: je Seite bis 6, laufen um ihre Plätze dem Ball nach
+    const sport = s.sport === 'eishockey' ? 'eishockey' : (s.sport || 'fussball'), L = f.lang, B = f.breit, nT = Math.min(6, Math.max(3, (s.spieler || []).length || 5));
+    const loc = (u, v) => f.ax ? [f.mitte[0] + v * B, f.mitte[1] + u * L] : [f.mitte[0] + u * L, f.mitte[1] + v * B];   // u längs (−0,5 … 0,5), v quer
+    const bu = Math.sin(tk * 0.37) * 0.3 + Math.sin(tk * 1.3) * 0.06, bv = Math.sin(tk * 0.61 + 1) * 0.26, [bx, by] = loc(bu, bv);
+    // NA26: feste Positionen (Tor, Abwehr, Mitte, Sturm), Gast spiegelbildlich; die Mannschaft rückt mit dem Ball, je Team geht nur der Nächste richtig hin
+    const FORM = SP_FORM[nT], ZUG = SP_ZUG[nT], cl = (x, a) => Math.max(-a, Math.min(a, x)), jag = [-1, -1];
+    for (let side = 0; side < 2; side++) { const sg = side ? -1 : 1; let bd = 1e9; for (let i = 1; i < nT; i++) { const d = Math.hypot(sg * FORM[i][0] - bu, sg * FORM[i][1] - bv); if (d < bd) { bd = d; jag[side] = i; } } }
+    for (let side = 0; side < 2; side++) for (let i = 0; i < nT; i++) { const k = id + ':' + side + ':' + i; seen.add(k); let e = spEnt.get(k);
+      if (!e && spNew++ >= 2) continue;   // höchstens 2 neue Spieler-Figuren je Bild
+      if (!e) { const pid = side === 0 ? (s.spieler || [])[i] : 0, pp = pid ? SIM.personById(pid) : null; let fg = null; try { fg = SPART.figur({ sport, rolle: i === 0 ? 'torwart' : 'feld', team: side === 0 ? (P.tf != null ? P.tf : 0) : (s.gegner && s.gegner.farbe) || 'rot', look: pp && window.PEOPLE ? PEOPLE.lookNow(pp) : undefined, nr: i + 1 }); } catch (er) { fg = null; } if (!fg) continue;
+        const h0 = loc((side ? -1 : 1) * FORM[i][0], FORM[i][1]); e = { kind: 'sport', id: 'sp' + k, st: 'out', talkT: 0, anim: 0, moving: false, x: h0[0], y: h0[1], age: 25, look: fg.look || (pp && pp.look) }; e._fig = spFigWrap(fg, 'sp|' + k); e._figL = window.PEOPLE && PEOPLE.lookNow ? PEOPLE.lookNow(e) : null; spEnt.set(k, e); }
+      const sg = side ? -1 : 1, fu = sg * FORM[i][0] + bu * 0.3, fv = sg * FORM[i][1], zug = i === jag[side] ? 0.8 : ZUG[i], [tx, ty] = loc(i === 0 ? sg * -0.46 : cl(fu + (bu - fu) * zug, 0.46), cl(i === 0 ? bv * 0.25 : fv + (bv - fv) * zug, 0.42)), dx = tx - e.x, dy = ty - e.y, dd = Math.hypot(dx, dy);   // NA26
+      if (dd > 1.5) { const v = Math.min(dd, 0.5); e.x += dx / dd * v; e.y += dy / dd * v; e.moving = true; e.anim = tk * 8 + i; } else { e.moving = false; e._px = e.x; e._py = e.y; const [gx, gy] = [bx - e.x, by - e.y]; e._dir = Math.abs(gx) > Math.abs(gy) ? (gx > 0 ? 0 : 3) : (gy > 0 ? 1 : 2); }
+      list.push(e); }
+    PROFS.fig = (PROFS.fig || 0) * 0.9 + (performance.now() - q1) * 0.1; const q2 = performance.now();
+    // Ball
+    try { const b2 = SPART.ball(sport === 'eishockey' ? 'puck' : sport, ((tk * 8) | 0) & 3, 1); if (b2 && b2.alb) { const [sx, sy] = toScreen(bx, by, 0); drawSpriteFast(b2, Math.round(sx - b2.ax), Math.round(sy - b2.ay), cx, cy, bx + by); } } catch (e) { /* egal */ }
+    PROFS.ball = (PROFS.ball || 0) * 0.9 + (performance.now() - q2) * 0.1;
+    // erste Reihe: echte Bewohner auf den Plätzen (höchstens 20)
+    const R1 = (s.ersteReihe || []).slice(0, Math.min(20, P.sitze.length));
+    R1.forEach((pid, i) => { const pp = SIM.personById(pid), st = P.sitze[i]; if (!pp || !st) return; const k = id + ':r' + i + ':' + pid; seen.add(k); let e = spEnt.get(k);
+      if (!e && spNew++ >= 2) return;   // höchstens 2 neue Figuren je Bild
+      if (!e) { e = { kind: 'zuschauer', id: 'spr' + k, st: 'out', talkT: 0, anim: 0, moving: false, x: st.x, y: st.y + 3, look: pp.look, age: pp.age, sex: pp.sex, lift: st.z | 0 }; spEnt.set(k, e); }
+      e._px = e.x; e._py = e.y; e._dir = [1, 0, 2, 3][st.dir & 3]; e.anim = jubel ? tk * 6 : 0; e.talkT = jubel ? 1 : 0; list.push(e); });
+  }
+  for (const k of spEnt.keys()) if (!seen.has(k)) spEnt.delete(k);
+  PROFS.ges = (PROFS.ges || 0) * 0.9 + (performance.now() - t0) * 0.1;
+}
 // Boden an Weltpunkt (X, Y): Flächen-Boden, sonst Gelände (auch für js/nahdetail.js über NAPI.ground)
-const gAt = (X, Y, sx, sy) => { const tx = Math.floor(X / 16), ty = Math.floor(Y / 16); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const z = FLB[ty * MW + tx]; if (z) { const g = FLART.boden(X, Y, sx, sy, z); if (g) return g; } } return A.ground(X, Y, sx, sy, terrF); };
+const gAt = (X, Y, sx, sy) => { const tx = Math.floor(X / 16), ty = Math.floor(Y / 16); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const z = FLB[ty * MW + tx]; if (z) { const g = z.k === 'sport' && window.SPART ? SPART.boden(X, Y, sx, sy, z) : FLART.boden(X, Y, sx, sy, z); if (g) return g; }   /* SPORT */ } return A.ground(X, Y, sx, sy, terrF); };
 // Jahreszeit gewechselt → Flächen (Laub, Acker) neu und dort nachbacken (verteilt)
 let flPollT = 0;
 let flWarm = null;   // TEMPO: { jz, list, i } – Modelle der neuen Jahreszeit
 function flWarmList(jz) { const F = window.FLAECHE, R = window.FLART, out = [], seen = new Set(), j0 = R.jz; R.jz = jz;
   const add = q => { if (!q) return; const k = q.id + ':' + q.v + ':' + q.rot; if (!seen.has(k)) { seen.add(k); out.push([q.id, q.v, q.rot]); } };
-  try { for (const id of F.liste()) { const plan = F.inhalt(id); if (!plan) continue; const bp = R.bodenPlan(plan);
+  try { for (const id of F.liste()) { const plan = F.inhalt(id); if (!plan || plan.typ === 'sport' || plan.typ === 'eis') continue; const bp = R.bodenPlan(plan);   /* SPORT: eigener Weg (spPoll) */
     for (const z of bp.values()) if (z.k === 'acker') add(R.ackerTeil(z));
     for (const t of plan.teile.concat(plan.gross)) { const zc = bp.get(t.x + ',' + t.y); add(R.teil(t, plan.typ, null, null, { klein: !t.q && !!(zc && zc.rand) })); }
     for (const k of plan.kanten) add(R.kante(k)); } } finally { R.jz = j0; }
@@ -117,6 +239,26 @@ function flPoll(real) { flPollT -= real; if (flPollT > 0) return; flPollT = 2; c
     if (flWarm.i < flWarm.list.length) { flPollT = 0; return; } flWarm = null; }   // fertig vorbereitet → jetzt umschalten (wie bisher)
   flBuild(); buildInst(); for (const id of F.liste()) { const f = F.get(id), b = tileBox(f.box[0] - 1, f.box[1] - 1, f.box[2] + 1, f.box[3] + 1); queueBake(b[0] - 24, b[1] - 96, b[2] + 24, b[3] + 24, [b[0] - 40, b[1] - 110, b[2] + 90, b[3] + 30], true); } }
 let MPROBE = false;
+// BAUMOMENT: frisch gebaute Gebäude, deren Bau-Moment noch läuft (nie gespeichert – nach dem Laden gibt es keine laufenden Momente)
+const BORN = new WeakSet(); let BAPI = null, BMRUN = false;
+function bmStart(b) { const d = SIM.DB(b); if (!d || d.land || d.flat || d.paint) return false; BORN.add(b);
+  BAUMOMENT.start({ id: b.id, tx: b.x, ty: b.y, w: d.w, h: d.h, dreh: b.r ? SIM.rotOf(b) : 0, spr: modelOf(b.t, b.v || 0, b), art: d.decor ? 'deko' : 'haus',
+    warteAufFertig: true, onFinale: () => { try { window.BAUMOMENT && BAUMOMENT.jubel && BAUMOMENT.jubel(b); } catch (e) { /* egal */ } }, onDone: () => { BORN.delete(b); if (SIM.S.b.includes(b)) simCh.push(b); /* schneller Weg in simChanges: nur die Kacheln des Hauses nachbacken, verteilt */ } }); return true; }
+(function strHook() { if (!window.G || !G.on) return setTimeout(strHook, 300); G.on('event', e => { if (e && e.type === 'kreuzung' && e.back) for (const q of e.back) VIEW.changed('t', { x: q[0], y: q[1] }); }); })();   // WEG: Zebra/Schatten liegen im Boden
+const wegModus = g => !!(g && SIM.canPlaceWeg && !SIM.relocating && !SIM.canPlace(g.t, g.x, g.y));   // WEG: nur wenn das Haus selbst passt und nur der Anschluss fehlt
+// MEHRFACH: nach dem Setzen bleibt der Bau-Schatten, wenn dasselbe Gebäude nochmal gebaut werden darf und das Geld reicht
+let mfS = null;
+const mfWeiter = tp => { const d = G.BDEF[tp]; if (!d || d.fixed || d.hidden || d.fl || d.flAb || d.paint || d.paintObj) return 'aus';
+  try { if (window.ui && ui._bm && ui._bm.lockOf(d)) return 'aus'; if (SIM.reqLock && SIM.reqLock(tp)) return 'aus'; if ((d.rights || 0) > (G.S.rights || 0)) return 'aus'; } catch (e) { return 'aus'; }
+  return G.S.gold >= (d.cost || 0) ? '' : 'geld'; };
+const mfNext = (px, py) => { const tp = ghost.t, d = SIM.PD(tp), ok = (x, y) => { try { return SIM.canPlace(tp, x, y); } catch (e) { return false; } };
+  let ax = [1, 0]; if (!d.decor && !d.flat) { try { const dr = SIM.doorOf({ t: tp, x: px, y: py }), cx = px + d.w / 2, cy = py + d.h / 2; if (Math.abs(dr[0] + 0.5 - cx) > Math.abs(dr[1] + 0.5 - cy)) ax = [0, 1]; } catch (e) { /* egal */ } }   // Eingang unten/oben → Straße läuft waagrecht → entlang x
+  const dirs = []; const add = v => { if (!dirs.some(q => q[0] === v[0] && q[1] === v[1])) dirs.push(v); };
+  if (mfS.dir) add(mfS.dir); add(ax); add([-ax[0], -ax[1]]); add([ax[1], ax[0]]); add([-ax[1], -ax[0]]);
+  for (let gap = 0; gap <= 2; gap++) for (const [ux, uy] of dirs) { const x = px + ux * (d.w + gap), y = py + uy * (d.h + gap); if (ok(x, y)) { ghost.x = x; ghost.y = y; snapT = 0.14; return true; } }
+  let best = null, bd = 1e9; for (let dy = -8; dy <= 8; dy++) for (let dx = -8; dx <= 8; dx++) { const m = Math.abs(dx) + Math.abs(dy); if (m && m < bd && ok(px + dx, py + dy)) { bd = m; best = [px + dx, py + dy]; } }
+  if (best) { ghost.x = best[0]; ghost.y = best[1]; snapT = 0.14; return true; } return false; };   // nichts frei in der Nähe → Schatten bleibt (rot), bis man ihn verschiebt
+let strStand = 0, strWarm = 0;   /* STRASSEN G2 */
 function buildInst() {
   const prev = new Map(); for (const s of inst) if (s.ref) prev.set(s.ref, s.spr);   // TEMPO: alte Bilder (Ersatz, solange ein neues Modell noch fehlt)
   let mt = 0; const mo = (kind, v, ref) => {
@@ -125,11 +267,18 @@ function buildInst() {
   inst = []; flBuild();
   for (const o of SIM.objs) inst.push(mkInst(mo(o.kind, o.v || 0, o), o.x, o.y, o, false));
   for (const s of flInst) inst.push(s);   // FLAECHE
+  if (window.ORTSSCHILD) { const o = ORTSSCHILD.inst(); if (o && o.spr) inst.push(mkInst(o.spr, o.x, o.y, o, false)); }   // ORTSSCHILD: Tafel am Ortseingang (js/story.js + js/art-moment.js)
   if (window.VIERTEL && VIERTEL.insts) for (const o of VIERTEL.insts()) inst.push(mkInst(o.spr, o.x, o.y, o.ref, false));   // VIERTEL: kleines Viertel-Schild als Welt-Objekt (js/viertel.js + js/viertel-art.js)
   for (const b of SIM.S.b) inst.push(mkInst(mo(b.t, b.v || 0, b), b.x, b.y, b, true));
+  if (window.STRASSENART) { const R = STRASSENART, add = q => { const sp = A.model(q.id, q.v, q.rot); if (sp) inst.push(mkInst(sp, q.x, q.y, { strasse: q.id, x: q.x, y: q.y }, false)); };   /* STRASSEN G2 */ // WEG
+    for (const q of R.instanzen(window.VERKEHR)) add(q); strStand = window.VERKEHR ? VERKEHR.stand : 0;
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const t = SIM.ter(x, y); if (t === R.TER.BRUECKE || t === R.TER.STEG) add(R.bruecke(SIM.ter, x, y)); }
+    if (SIM.S.flags && SIM.S.flags.wegeFrei) for (const q of R.gatter()) if (SIM.ter(q.x, q.y) === 3) add(q);
+    for (const b of SIM.S.b) if (b.ohneWeg || b.keinWeg) { const d = SIM.DB(b), dr = SIM.doorOf(b); const q = R.keinWeg(b, null, SIM.rotOf(b), Math.min(d.w, d.h) < 2); q.x = dr[0]; q.y = dr[1]; add(q); } }   // WEG: Schild „NO ROAD YET“ (G6)
   hmUpdate();   // TEMPO: Höhenkarte nur im geänderten Bereich neu (gleiches Ergebnis)
   LIGHTS = [];
-  for (const s of inst) for (const l of s.spr.lights) LIGHTS.push({ X: s.tx * 16 + l.X, Y: s.ty * 16 + l.Y, Z: l.Z, r: l.r, c: l.c, kind: l.kind });
+  for (const s of inst) if (!(s.isB && s.ref.dark)) for (const l of s.spr.lights) LIGHTS.push({ X: s.tx * 16 + l.X, Y: s.ty * 16 + l.Y, Z: l.Z, r: l.r, c: l.c, kind: l.kind });
+  for (const [, E] of spPlan) if (E.P.licht) LIGHTS.push(...spLichter(E.P));   // NA26: Masten + Feldlicht   /* SPORT: Flutlicht beleuchtet Feld und Spieler */
 }
 // TEMPO: Höhenkarte HM = Maximum aller Teile. Neu nur im Rechteck der hinzugekommenen/weggefallenen Teile (Vergleich über Bild + Lage); Maximum ist reihenfolgefrei → bitgleich
 const HMID = new WeakMap(); let hmIdN = 0, hmPrev = null;
@@ -205,6 +354,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
   BT('ground');
   // 2) Gebäude und Natur stempeln
   for (const s of inst) {
+    if (s.isB && BORN.has(s.ref)) continue;   // BAUMOMENT: Haus wird erst nach dem Bau-Moment gebacken
     const sp = s.spr, ix0 = Math.max(x0, s.bx), iy0 = Math.max(y0, s.by), ix1 = Math.min(x1, s.bx + sp.w - 1), iy1 = Math.min(y1, s.by + sp.h - 1);
     if (ix1 < ix0 || iy1 < iy0) continue;
     for (let y = iy0; y <= iy1; y++) for (let x = ix0; x <= ix1; x++) {
@@ -385,6 +535,7 @@ function plChanges() {
   fogLightsSync(); bakeFogMachines();
 }
 function flushDirty() {
+  if (window.BAUMOMENT && BAUMOMENT.n && !simCh.length && !bakeQ.size && !dirty) for (const id of BAUMOMENT.wartend) BAUMOMENT.fertig(id);   // BAUMOMENT: gebackenes Bild steht → unser Haus-Bild blendet aus
   plChanges(); simChanges();
   if (dirty) { const d = dirty, g = dirtyG, sr = dirtyS; dirty = null; dirtyG = false; dirtyS = null; const t0 = performance.now(); bakeRegion(d[0], d[1], d[2], d[3], g, sr); VIEW.lastBake = Math.round(performance.now() - t0);
     for (const [k, q] of bakeQ) if (q.r[0] >= d[0] && q.r[1] >= d[1] && q.r[2] <= d[2] && q.r[3] <= d[3]) bakeQ.delete(k); }   // schon mit erledigt
@@ -451,7 +602,7 @@ function zoomLimits() {
   const sw = innerWidth, sh = innerHeight; const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), budget = window.GQ && GQ.budget ? GQ.budget(coarse) : coarse ? 100000 : 250000;   // GRAFIK: Bildschärfe/Zoom-Grenze je Stufe   // Handy: weniger Bildpunkte, damit es flüssig bleibt
   zMin = Math.max(1, Math.sqrt(sw * sh / budget), sw / (W - 8), sh / (H - 8));
   zFar = Math.min(zMin, Math.max(0.1, Math.min(sw / (W * 1.05), sh / ((H - OY - 24) * 1.05))));   // NEBELRAND: ganz heraus = ganze Karte (alle Gebiete) mit schmalem Wolkenrand (~5 %), je Format – nicht weiter
-  { const q = Math.max(1, Math.round(devicePixelRatio || 1)); ZMAX = Math.max(6, Math.floor(clamp(Math.min(sw, sh) / 36, 8, 12) * q / 2) * 2 / q); }   // NAH: Zoom-Obergrenze – am PC 12, am Handy so, dass noch gut ein Haus ins Bild passt; immer ein scharfer Schritt
+  { const q = Math.max(1, Math.round(devicePixelRatio || 1)); ZMAX = Math.max(6, Math.floor(clamp(Math.min(sw, sh) / 36, 8, 12) * 1.5 * q / 2) * 2 / q); }   // ZOOMSCHARF: größte Zoomstufe +50 % (PC 18, Handy ~15) – feine Ebene, feine Figuren und gedeckelte Blasen bleiben scharf   // NAH: Zoom-Obergrenze – am PC 12, am Handy so, dass noch gut ein Haus ins Bild passt; immer ein scharfer Schritt
   return Math.max(2, Math.floor(Math.min(sw / 300, sh / 170))); }
 function resize(ax, ay) {
   if (OVR) { OVR = false; VW = -1; ovLabels(false); }   // Übersicht verlassen (Fenstergröße geändert)
@@ -483,9 +634,8 @@ function zfApply(s, ax, ay, wx, wy) {
     cvs.style.width = sw + 'px'; cvs.style.height = sh + 'px'; cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; clampCam(); return;
   }
   if (OVR) { OVR = false; VW = -1; ovLabels(false); }
-  VW = Math.min(W - 2, Math.ceil(sw / SCALE)); VH = Math.min(H - 2, Math.ceil(sh / SCALE));
-  cvs.width = VW; cvs.height = VH;
-  viewBufs();
+  const vw0 = VW, vh0 = VH; VW = Math.min(W - 2, Math.ceil(sw / SCALE)); VH = Math.min(H - 2, Math.ceil(sh / SCALE));
+  if (VW !== vw0 || VH !== vh0 || cvs.width !== VW || cvs.height !== VH) { cvs.width = VW; cvs.height = VH; viewBufs(); }   // SCHWARZ: gleiche Größe → Leinwand nicht neu setzen (Zuweisen leert sie; bei Kamerafahrten außerhalb des Bild-Takts blitzte sie schwarz)
   cvs.style.width = VW * SCALE + 'px'; cvs.style.height = VH * SCALE + 'px'; cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; clampCam();
 }
 // nach der Geste: zurück in die Grenzen federn und auf scharfe Stufe (Vielfaches von 1/Gerätepixel) einrasten
@@ -540,7 +690,8 @@ function fallbackFig(e, fr) {
 function figFrame(e, dir, fr) {
   if (e.kind === 'ghost') return window.CHARS ? CHARS.get('ghost', fr, dir) : null;
   const PA = window.PEOPLEART; if (!PA || !PA.make) return fallbackFig(e, e.moving ? fr : 0);
-  const lk = PEOPLE.lookNow(e); let fig = e._fig; if (!fig || e._figL !== lk) { try { fig = PA.make(lk); } catch (er) { fig = null; } e._fig = fig; e._figL = lk; } if (!fig) return fallbackFig(e, e.moving ? fr : 0);
+  const lk = PEOPLE.lookNow(e); let fig = e._fig; if (!fig || e._figL !== lk || e._sl2k !== e._sl2) { try { fig = PA.make(lk); if (e._sl2 && window.SLART2) fig = SLART2.figur(lk, e._sl2) || fig; } catch (er) { fig = null; } e._fig = fig; e._figL = lk; e._sl2k = e._sl2; }
+  if (!fig) return fallbackFig(e, e.moving ? fr : 0);   // STADTLEBEN2 S3: Hand-Requisite (PRUEF26: Code war hinter //)
   const state = e.talkT > 0 ? 'talk' : e.moving ? 'walk' : 'idle';
   // Bilder entstehen erst bei Bedarf und kosten Rechenzeit: höchstens 1 neues Bild pro Frame, sonst kurz das letzte Bild der Person zeigen
   const gk = (fig.key || '') + '|' + state + dir + (state === 'walk' ? fr : 0);
@@ -560,7 +711,7 @@ const NOL = []; let LTMP = new Float32Array(56);
 function drawChar(e, cx, cy) {
   const knocked = false, dir = dirOf(e), fr = Math.floor(e.anim) & 3, ealpha = e.kind === 'ghost' ? Math.max(0, e.a) : 1;
   const sp = figFrame(e, dir, fr); if (!sp) return;
-  const X = e.x, Y = e.y - 3, sxW = OX + X - Y, syW = OY + (X + Y) / 2;
+  const X = e.x, Y = e.y - 3, sxW = OX + X - Y, syW = OY + (X + Y) / 2 - (e.lift || 0);   /* SPORT: lift = Sitzhöhe (erste Reihe) */
   let fx = Math.round(sxW - cx - sp.ax), fy = Math.round(syW - cy - sp.ay);
   if (e.lunge > 0) { const d = dir; fx += d === 0 || d === 2 ? 2 : -2; fy += d < 2 ? 1 : -1; }
   if (fx > VW || fy > VH || fx + sp.w < 0 || fy + sp.h < 0) return;
@@ -646,7 +797,7 @@ function emitters(dt) {
   if (dt <= 0) return;
   const S = SIM.S, dark = F ? F.dark : 0;
   for (const s of inst) {
-    const sp = s.spr; if (!sp.smoke.length && !sp.steam.length && !sp.fogE.length) continue;
+    const sp = s.spr; if (!sp.smoke.length && !sp.steam.length && !sp.fogE.length || (s.isB && BORN.has(s.ref))) continue;   // BAUMOMENT: kein Rauch während des Baus
     const busy = s.isB && s.ref.inside && s.ref.inside.length;
     for (const [X, Y, Z] of sp.smoke) if (Math.random() < dt * (busy ? 5 : 2.2)) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: 1.5, vy: -1, vz: 7, t: 0, life: 5 + Math.random() * 2, r: 2 });
     for (const [X, Y, Z] of sp.steam) if (Math.random() < dt * (busy ? 3 : 1.2)) vparts.push({ k: 'smoke', x: s.tx * 16 + X + (Math.random() - 0.5) * 8, y: s.ty * 16 + Y + (Math.random() - 0.5) * 8, z: Z, vx: 0.5, vy: 0, vz: 5, t: 0, life: 3, r: 3, steam: 1 });
@@ -788,6 +939,7 @@ function renderOverview(real) {
   for (const p of S.people) { if (p.st === 'in' || p.st === 'away') continue; const [sx, sy] = toScreen(p.x, p.y - 3, 0); ctx.fillRect((sx - cam.x) * SCALE - ds / 2, (sy - cam.y) * SCALE - ds, ds, ds); }
   ctx.fillStyle = '#c8302a'; for (const c of SIM.cars || []) { const [sx, sy] = toScreen(c.x, c.y, 0); ctx.fillRect((sx - cam.x) * SCALE - ds / 2, (sy - cam.y) * SCALE - ds / 2, ds, ds * 0.7); }
   if (mid && window.VIERTEL && VIERTEL.drawOv) VIERTEL.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);
+  if (mid && window.BAUANTRAG && BAUANTRAG.offen) BAUANTRAG.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);   // BAUANTRAG
   if (mid && window.REPARATUR) REPARATUR.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);   // REPARATUR R14: Schilder in der mittleren Stufe   // VIERTEL: Holzschilder auch in der mittleren Stufe
   drawClouds(sw, sh, tk);
   { const nw = performance.now(); if (camMoved || !OVL || OVL.style.display === 'none' || nw - ovLT > 500) { ovLT = nw; ovLabels(true); } }   // GEBIET: 2× je Sekunde neu prüfen (Fenster zu/auf, Gold, Kauf)
@@ -865,6 +1017,7 @@ function render(dt) {
     }
   }
   PR('world');
+  if (window.BAUANTRAG && BAUANTRAG.weltAn) BAUANTRAG.welt({ fR, fG, fB, KIND, DEP, W, VW, VH, cx, cy, OX, OY, F });   // BAUANTRAG: Absteckung (Pflöcke, Band, Schild) im Licht-Bild, Häuser davor verdecken sie
   // 2) Figuren (von hinten nach vorne)
   const list = [];
   { const hw = VW / 2, hh = VH / 2; for (const p of S.people) if (p.st !== 'in' && p.st !== 'away') { const Y = p.y - 3, sx = OX + p.x - Y - cx, sy = OY + (p.x + Y) / 2 - cy; if (sx < -32 || sy < -16 || sx > VW + 32 || sy > VH + 48) continue; p._sd = (sx - hw) * (sx - hw) + (sy - hh) * (sy - hh); list.push(p); }
@@ -872,20 +1025,28 @@ function render(dt) {
     const MAXF = window.__MAXFIG || (window.GQ && GQ.maxFig) || 250; /* GRAFIK */ if (list.length > MAXF) { const fid = SIM.followId; list.sort((a, b) => (a.id === fid ? -1 : b.id === fid ? 1 : a._sd - b._sd)); list.length = MAXF; const inL = new Set(list); for (let i = 0, n = list.length; i < n; i++) { const e = list[i]; if (e.talkT > 0 && e.talkW) { const o = SIM.personById(e.talkW); if (o && !inL.has(o) && o.st !== 'in' && o.st !== 'away') { list.push(o); inL.add(o); } } } } }   // Gesprächspaare nie trennen   // nur Sichtbares; bei Grafikstufe höchstens MAXF Figuren (die nächsten zur Bildmitte)
   for (const q of S.queue) for (const p of q.members) if (!p.hid) list.push(p);
   if (SIM.wilma) list.push(SIM.wilma);
-  if (window.REPARATUR && REPARATUR.figuren) REPARATUR.figuren(list);   // REPARATUR R12a: Arbeiter als Figuren (gleiches Licht, nach Tiefe sortiert)
+  const spDyn = []; if (spPlan.size) spFrame(list, cx, cy, spDyn);   /* SPORT: Spieler, erste Reihe, Füllbilder, Flutlicht */
+  if (window.REPARATUR && REPARATUR.figuren) REPARATUR.figuren(list);
+  if (window.BAUANTRAG && BAUANTRAG.figuren) BAUANTRAG.figuren(list);   // BAUANTRAG: Antragsteller mit Bauplan an der Absteckung, Spatenstich   // REPARATUR R12a: Arbeiter als Figuren (gleiches Licht, nach Tiefe sortiert)
   list.sort((a, b) => (a.x + a.y) - (b.x + b.y));
   VIEW.drawn = list;   // für Prüfskripte: wer in diesem Bild gezeichnet wird
   figBudget = Math.min(1, figBudget + 0.34);   // höchstens jedes 3. Bild ein neues Figuren-Bild erzeugen
   const REPAPI = window.REPARATUR && REPARATUR.boden ? { spr: drawSpriteFast, lit: drawSpriteLit, A, modelOf, OX, OY, cx, cy, VW, VH, dark: F.dark } : null; if (REPAPI) REPARATUR.boden(REPAPI);   // REPARATUR R12b: Schäden am Boden / an der Wand
-  for (const e of list) drawChar(e, cx, cy);
+  const BM = window.BAUMOMENT && BAUMOMENT.n ? BAUMOMENT : null; if (BM) { BAPI = BAPI || { fR: null, W, KIND, DEP, OX, OY, SUN }; BAPI.fR = fR; BAPI.fG = fG; BAPI.fB = fB; BAPI.NOF = NOF; BAPI.VW = VW; BAPI.VH = VH; BAPI.cx = cx; BAPI.cy = cy; BAPI.F = F; BM.anfang(BAPI); }   // BAUMOMENT
+  for (const e of list) { if (BM) BM.vor(e.x, e.y); drawChar(e, cx, cy); }
+  if (BM) BM.vor(1e9, 1e9);
   { const bu = SIM.bus; if (bu) { const sp = A.model('bus', (bu.dir & 1) | (bu.neg ? 4 : 0) | (SIM.dayLight && SIM.dayLight() < 0.5 ? 2 : 0)); drawSpriteFast(sp, Math.round(OX + (bu.x - 16) - (bu.y - 16) - sp.ax), Math.round(OY + (bu.x - 16 + bu.y - 16) / 2 - sp.ay), cx, cy, bu.x + bu.y - 6); } }   // Bus der Zuzügler (Tiefe = Mitte, damit das Wartehäuschen davor liegt)
-  if (REPAPI) REPARATUR.wagenZ(REPAPI);   // REPARATUR R12: Dienst-Wagen mit Rundumlicht
+  if (REPAPI) REPARATUR.wagenZ(REPAPI);
+  if (window.STADTLEBEN && STADTLEBEN.modelle) STADTLEBEN.modelle(REPAPI || { spr: drawSpriteFast, lit: drawSpriteLit, A, modelOf, OX, OY, cx, cy, VW, VH, dark: F.dark });   // STADTLEBEN2 S2: Fahrzeuge, Tiere, Requisiten   // REPARATUR R12: Dienst-Wagen mit Rundumlicht
   for (const vn of SIM.vans || []) { const sp = A.model('van', (vn.dir & 1) | (vn.col << 1)); drawSpriteFast(sp, Math.round(OX + (vn.x - 8) - (vn.y - 8) - sp.ax), Math.round(OY + (vn.x - 8 + vn.y - 8) / 2 - sp.ay), cx, cy, vn.x + vn.y + 6); }   // Lieferwagen der Spedition
   let nCar = 0; const maxCar = (window.GQ && GQ.cars) || 48;
-  for (const c of SIM.cars || []) { if (nCar >= maxCar) break; const sx = OX + (c.x - 8) - (c.y - 8) - cx, sy = OY + (c.x - 8 + c.y - 8) / 2 - cy; if (sx < -40 || sy < -40 || sx > VW + 20 || sy > VH + 20) continue; nCar++; const sp = A.model('pkw', (c.dir & 1) | c.v); drawSpriteFast(sp, Math.round(sx + cx - sp.ax), Math.round(sy + cy - sp.ay), cx, cy, c.x + c.y + 6); }   // Autos der Bewohner und Taxis
+  for (const c of SIM.cars || []) { if (nCar >= maxCar) break; const sx = OX + (c.x - 8) - (c.y - 8) - cx, sy = OY + (c.x - 8 + c.y - 8) / 2 - cy; if (sx < -40 || sy < -40 || sx > VW + 20 || sy > VH + 20) continue; nCar++; const sp = window.STRASSENART ? STRASSENART.auto(c) : A.model('pkw', (c.dir & 1) | c.v); drawSpriteFast(sp, Math.round(sx + cx - sp.ax), Math.round(sy + cy - sp.ay), cx, cy, c.x + c.y + 6); }   /* STRASSEN G3 */
+  if (window.STRASSENART && window.VERKEHR) STRASSENART.zeichne({ spr: drawSpriteFast, A, OX, OY, cx, cy, VW, VH }, VERKEHR, performance.now() / 1000);   /* STRASSEN G4: Ampel-Lichter */   // Autos der Bewohner und Taxis
   PR('chars');
   // 3) Partikel, Geschosse, bewegte Lichter
   const dyn = [];
+  if (window.STRASSENART && window.VERKEHR) STRASSENART.lichter(dyn, toScreen, cx, cy, F.dark, VERKEHR, 0, VW, VH);   /* STRASSEN G5 */
+  for (const q of spDyn) dyn.push(q);   /* SPORT: Flutlicht-Schein */
   if (window.REPARATUR && REPARATUR.lichter) REPARATUR.lichter(dyn, toScreen, cx, cy, F.dark);   // REPARATUR R12d: Schein des Rundumlichts
   for (const p of SIM.parts) {
     if (p.kind === 'num') continue;
@@ -927,19 +1088,14 @@ function render(dt) {
     }
   } else if (drops.length) drops.length = 0;
   // 5) Bau-Vorschau
-  { const cb = ghost && SIM.PD(ghost.t).cover ? ghost : sel && sel.t && G.BDEF[sel.t] && G.BDEF[sel.t].cover && window.ui && ui.open === 'binfo' ? sel : null, cbD = cb ? SIM.DB(cb) : null;   // Abdeckungs-Ansicht: Ring der Reichweite, abgedeckte Häuser grün, andere rot
-    if (cb) { const R0 = cbD.cover;   // Reichweite wie beim Platzieren: isometrischer, abgerundeter Ring um das Grundstück (blau), dazu eigene Ausstrahlung und Grundstücksrahmen
-      rring({ x: cb.x, y: cb.y, w: cbD.w, h: cbD.h, r: R0 }, [0.25, 0.75, 2.8], 1, true, cx, cy);
-      if (!ghost) { for (const au of cbD.au || []) if (au[2]) rring({ x: cb.x, y: cb.y, w: cbD.w, h: cbD.h, r: au[2] }, au[1] > 0 ? [0.35, 2.4, 0.45] : [2.7, 0.45, 0.3], 0.95, true, cx, cy);   // Ausstrahlungen: grün = gut, rot = störend
-        for (let j = 0; j < cbD.h; j++) for (let i = 0; i < cbD.w; i++) tintTile(cb.x + i, cb.y + j, [1.9, 2.0, 2.1], 0.45, cx, cy, true); }
-      for (const hb of G.S.b) { const hd = G.BDEF[hb.t]; if (!hd.cap) continue; const inn = Math.abs(hb.x - cb.x) + Math.abs(hb.y - cb.y) <= R0; for (let j = 0; j < hd.h; j++) for (let i = 0; i < hd.w; i++) tintTile(hb.x + i, hb.y + j, inn ? [0.4, 1.3, 0.5] : [1.4, 0.4, 0.3], 0.35, cx, cy); } } }
+  wirkung(cx, cy);   // WIRKUNG: einheitliche Wirkungs-Ansicht (Auswahl + Bau-Schatten) – ersetzt die alte Abdeckungs-Ansicht mit grünen Platten
   { // Story „Wer ist da eingezogen?“: pulsierender Ring + hüpfender Pfeil über dem Zuzügler
     const id = G.S.flags && G.S.flags.showP, sp = id && window.STORY && STORY.current && STORY.current.id === 'ankunft' ? S.people.find(p => p.id === id && p.st !== 'in' && p.st !== 'away') : null;
     if (sp) { const tt = performance.now() / 1000, [sx, sy] = toScreen(sp.x, sp.y, 0), X0 = Math.round(sx - cx), Y0 = Math.round(sy - cy), pd = (x, y, c, a) => { if (x < 0 || y < 0 || x >= VW || y >= VH) return; const o = y * VW + x; fR[o] = fR[o] * (1 - a) + c[0] * a; fG[o] = fG[o] * (1 - a) + c[1] * a; fB[o] = fB[o] * (1 - a) + c[2] * a; NOF[o] = 1; };
       for (const ph of [0, 0.5]) { const f = (tt * 1.2 + ph) % 1, R1 = 6 + f * 10, al = 1 - f; for (let k = 0; k < 72; k++) { const a = k / 72 * Math.PI * 2; for (const w of [0, 1]) pd(Math.round(X0 + Math.cos(a) * (R1 + w)), Math.round(Y0 + Math.sin(a) * (R1 + w) * 0.5), [2.4, 2.0, 0.4], al); } }
       const ay = Y0 - 42 - Math.round(Math.abs(Math.sin(tt * 4)) * 5), AR = ['....#####....', '....#####....', '....#####....', '....#####....', '#############', '.###########.', '..#########..', '...#######...', '....#####....', '.....###.....', '......#......'], AW = AR[0].length; for (let y = -1; y <= AR.length; y++) for (let x = -1; x <= AW; x++) { const on = AR[y] && AR[y][x] === '#', nb = [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([u, v]) => AR[y + v] && AR[y + v][x + u] === '#'); if (on) pd(X0 + x - (AW >> 1), ay + y, x < 6 && y < 5 ? [2.6, 2.3, 0.9] : [2.3, 1.7, 0.3], 1); else if (nb) pd(X0 + x - (AW >> 1), ay + y, [0.08, 0.05, 0.02], 1); } } }
   if (ghost) {
-    const d = SIM.PD(ghost.t), ok = SIM.canPlace(ghost.t, ghost.x, ghost.y), col = ok ? [0.25, 1.1, 0.35] : [1.3, 0.18, 0.15];
+    const d = SIM.PD(ghost.t), ok = G.canGhost(), col = ok ? [0.25, 1.1, 0.35] : [1.3, 0.18, 0.15];   /* WEG: auch „Bauen + Weg“ ist gültig */
     { // BAU2: Bau-Modus neu – nur die EIGENE Ausstrahlung als weiche Fläche mit gestricheltem Rand; keine fremden Ringe; Wärmekarte nur über „Mehr“; Gesichter + 1 Symbol nur an betroffenen Häusern; Kombo-Partner golden; Nähe-Bereich (Laterne/Bahnsteig) zur Haltestelle
       const B2 = (window.ui && ui.b2) || {}, tS = performance.now() / 1000;
       const dot = (vx, vy, c, a) => { vx = Math.round(vx); vy = Math.round(vy); if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) return; const o = vy * VW + vx; fR[o] = fR[o] * (1 - a) + c[0] * a; fG[o] = fG[o] * (1 - a) + c[1] * a; fB[o] = fB[o] * (1 - a) + c[2] * a; NOF[o] = 1; };
@@ -953,7 +1109,7 @@ function render(dt) {
           const o = vy * VW + vx, wi = (vy + cy) * W + vx + cx;
           if (dd > R0 - 3.2) { if (((Math.floor((wx + wy) / 9) + Math.floor((wx - wy) / 9)) & 1) === 0) { fR[o] = fR[o] * (1 - ea) + c[0] * ea; fG[o] = fG[o] * (1 - ea) + c[1] * ea; fB[o] = fB[o] * (1 - ea) + c[2] * ea; } continue; }   // gestrichelter Rand (auch über Häusern sichtbar; im Nebel verdeckt)
           if (KIND[wi] === 2) continue; fR[o] = fR[o] * (1 - fa) + c[0] * fa; fG[o] = fG[o] * (1 - fa) + c[1] * fa; fB[o] = fB[o] * (1 - fa) + c[2] * fa; } } };
-      if (d.lg && d.lg[1] && !(G.S.gruend && G.S.gruend.t === ghost.t) && ok) area({ x: ghost.x, y: ghost.y, w: d.w, h: d.h, r: d.lg[1] }, d.lg[0] > 0 ? [1.0, 2.2, 1.05] : d.lg[0] < 0 ? [2.3, 0.85, 0.65] : [2.1, 1.95, 1.35], d.lg[0] ? 0.16 : 0.1, 0.85);
+      // WIRKUNG: frühere weiche Fläche (area) ersetzt durch wirkung() – Ringe je Wirkung + umrandete Häuser
       // Nähe-Bereich zur Bushaltestelle (Laterne ≤ 4, Bahnsteig ≤ 6 Felder): Boden warm getönt + gestrichelter Feld-Umriss
       const NB = B2.nah; if (NB && NB.set) { const inS = (x, y) => NB.set.has(x + ',' + y), gold = [2.5, 1.55, 0.2];   // durchgehender, warmer Feld-Umriss (anders als die gestrichelte eigene Fläche)
         const seg = (ax, ay, bx2, by2) => { const p = toScreen(ax, ay, 0), q = toScreen(bx2, by2, 0), n = Math.max(1, Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])))); for (let k = 0; k <= n; k++) { const X = p[0] + (q[0] - p[0]) * k / n - cx, Y = p[1] + (q[1] - p[1]) * k / n - cy; dot(X, Y - 1, [2.9, 2.4, 0.9], 0.9); dot(X, Y, gold, 1); dot(X, Y + 1, [0.3, 0.16, 0.03], 0.75); } };
@@ -989,6 +1145,14 @@ function render(dt) {
         const vx = gbx + x - cx, vy = gby + y - cy; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const o = vy * VW + vx; fR[o] = oc[0]; fG[o] = oc[1]; fB[o] = oc[2]; NOF[o] = 1; } }
     if (!ok) hatchG();
   }
+  { const bv = !ghost && window.BAUANTRAG && BAUANTRAG.vorschau; if (bv) {   // BAUANTRAG: Bau-Geist nur nach „Platz ansehen“ – hell, mit Umriss, eigener weicher Ring, Eingang
+    const pu = 0.5 + 0.5 * Math.sin(performance.now() / 1000 * 3.2), d0 = G.BDEF[bv.t];
+    if (d0.lg && d0.lg[1]) { const R0 = (d0.lg[1] + 0.5) * 16, cxw = (bv.x + bv.w / 2) * 16, cyw = (bv.y + bv.h / 2) * 16, n = Math.ceil(R0 * 6.3); for (let k = 0; k < n; k += 2) { const a = k / n * Math.PI * 2, p = toScreen(cxw + Math.cos(a) * R0, cyw + Math.sin(a) * R0, 0), vx = Math.round(p[0] - cx), vy = Math.round(p[1] - cy); if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const o = vy * VW + vx; fR[o] = fR[o] * 0.2 + 2.2; fG[o] = fG[o] * 0.2 + 2.0; fB[o] = fB[o] * 0.2 + 1.3; NOF[o] = 1; } }
+    for (let j = 0; j < bv.h; j++) for (let i = 0; i < bv.w; i++) { tintTile(bv.x + i, bv.y + j, [0.9, 1.8, 2.2], 0.3 + 0.12 * pu, cx, cy); tintTile(bv.x + i, bv.y + j, [2.4, 2.5, 2.3], 0.7, cx, cy, true); }
+    { const dr = SIM.doorOf({ id: -1, t: bv.t, x: bv.x, y: bv.y, q: bv.r, lv: 1 }); tintTile(dr[0], dr[1], [1.6, 1.2, 0.3], 0.45, cx, cy, true); }
+    const sp = modelOf(bv.t, 0, null, bv.r); if (sp) { const gbx = OX + (bv.x - bv.y) * 16 - sp.ax, gby = OY + (bv.x + bv.y) * 8 - sp.ay; drawSpriteLit(sp, gbx, gby, 0.9, cx, cy);
+      const sw = sp.w, sh = sp.h, F0 = (x, y) => x >= 0 && y >= 0 && x < sw && y < sh && sp.dep[y * sw + x] > -1e8;
+      for (let y = -1; y <= sh; y++) for (let x = -1; x <= sw; x++) { if (F0(x, y) || !(F0(x - 1, y) || F0(x + 1, y) || F0(x, y - 1) || F0(x, y + 1))) continue; const vx = gbx + x - cx, vy = gby + y - cy; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const o = vy * VW + vx; fR[o] = 2.6; fG[o] = 2.7; fB[o] = 2.9; NOF[o] = 1; } } } }
   if (paintHover && tool) tintTile(paintHover[0], paintHover[1], SIM.canPaint(tool, paintHover[0], paintHover[1]) ? [1.4, 1.2, 0.5] : [1.2, 0.2, 0.2], 0.55, cx, cy, true);
   PR('rain+ghost');
   // 6) Nebel: Bodennebel, gesperrtes Land, Nebelmaschinen, Rauch
@@ -1041,6 +1205,7 @@ function digits(x, y, s, col, flat) {   // WAHL: flat = ohne Schatten (sonst dop
 const fbBub = {};
 function bubbleImg(kind) {
   const B = window.BUBBLES; if (B && (kind in B) && B[kind]) return B[kind];
+  if (window.SLART2 && SLART2.PICT && /^(baby|kalt|heiss|eis|schnee)$/.test(kind)) { const b2 = SLART2.bubble(kind); if (b2) return b2; }   // STADTLEBEN2: neue Blasen
   if (fbBub[kind]) return fbBub[kind];
   const c = A.cv(11, 11), x = c.getContext('2d'), R = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
   R(1, 0, 9, 10, '#f4ecda'); R(0, 1, 11, 8, '#f4ecda'); R(4, 10, 2, 1, '#f4ecda'); const ink = '#1d1b24', red = '#d0304a';
@@ -1112,6 +1277,61 @@ function drawSigns(cx, cy) {
   }
 }
 let LIFT = null; const RFADE = {};   // Übergang der Ausstrahlungs-Ringe beim Platzieren
+// WIRKUNG: Wirkungs-Ansicht für ALLE Gebäude mit Ausstrahlung (angetippt oder als Bau-Schatten).
+// Je Wirkung ein dünner Ring in deren Farbe (Plus durchgezogen, Minus gestrichelt) + kleines Symbol am Ring (wie in der Liste „Ausstrahlung“);
+// betroffene Häuser nur dezent umrandet (grün = spürt Plus, rot = Minus, beides = gestreift). Einzugsgebiet (cover) als feine Punktlinie.
+// Häuser werden nur beim Wechsel von Auswahl/Platz/Stadt neu berechnet (Cache), je Bild nur Linien zeichnen.
+let wkKey = '', wkC = null, wkFl = 0, wkQ = null;
+function wirkCalc(src, dw, dh, au, gx) {
+  const out = []; if (!au || !au.length) return out;
+  for (const h of SIM.S.b) { if (h === gx) continue; const hd = SIM.DB(h); if (!hd || !hd.cap || h.closed) continue;
+    const dx = Math.max(0, h.x - (src.x + dw), src.x - (h.x + hd.w)), dy = Math.max(0, h.y - (src.y + dh), src.y - (h.y + hd.h)), gap = Math.hypot(dx, dy); let p = 0, m = 0;
+    for (const a of au) if (gap <= a[2]) { if (a[1] > 0) p = 1; else if (a[1] < 0) m = 1; }
+    if (p || m) out.push({ x: h.x, y: h.y, w: hd.w, h: hd.h, p, m }); }
+  return out;
+}
+function wirkung(cx, cy) {
+  const UI = window.ui; let src = null, d = null, homes = true;
+  if (UI && UI.flInfo && !UI.flInfo._wk) { const f0 = UI.flInfo; UI.flInfo = id => { wkFl = id; return f0(id); }; UI.flInfo._wk = 1; }   // Flächen-Fenster merken (auch aus Listen geöffnet)
+  if (ghost) { d = SIM.PD(ghost.t); if (!d || d.paint || (G.S.gruend && G.S.gruend.t === ghost.t)) return; src = ghost; homes = !!G.canGhost(); }
+  else if (UI && UI.open === 'binfo') { const b = UI.wkB && UI.wkB.t ? UI.wkB : sel; if (!b || !b.t || !G.BDEF[b.t] || !SIM.S.b.includes(b)) return; d = SIM.DB(b); if (!d || d.cap) return; src = b; }   // Wohnhäuser zeigen statt Ausstrahlung ihre Lage
+  else if (UI && UI.open === 'fl' && wkFl && window.FLAECHE) { const f0 = FLAECHE.get && FLAECHE.get(+wkFl), qk = wkFl + '|' + (SIM.S.day || 0) + '|' + (f0 ? f0.n + ',' + f0.lv : ''); if (!wkQ || wkQ.k !== qk) wkQ = { k: qk, q: (FLAECHE.quellen() || []).find(q => q.fl === +wkFl) }; const q = wkQ.q; if (!q || !q.au) return; src = { id: 'fl' + q.fl, lv: q.lv + ',' + q.n, x: q.x, y: q.y }; d = { w: q.w, h: q.h, au: q.au }; }   // Flächen (Park …): Ausstrahlung ab dem Rechteck, wie sim.js rechnet
+  if (!src) return;
+  const au = d.au || [], cov = d.cover || 0; if (!au.length && !cov) return;
+  const key = (ghost ? 'g' + ghost.t + ',' + ghost.x + ',' + ghost.y + ',' + SIM.rot + ',' + homes : 'b' + src.id + ',' + (src.lv || 1)) + '|' + SIM.S.b.length + '|' + (SIM.S.day || 0);
+  if (key !== wkKey) { wkKey = key; wkC = { homes: homes ? wirkCalc(src, d.w, d.h, au, ghost ? null : src) : [] }; }
+  const put = (vx, vy, c, al) => { vx = Math.round(vx); vy = Math.round(vy); if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) return; const o = vy * VW + vx; fR[o] = fR[o] * (1 - al) + c[0] * al; fG[o] = fG[o] * (1 - al) + c[1] * al; fB[o] = fB[o] * (1 - al) + c[2] * al; NOF[o] = 1; };
+  const GRN = [0.45, 2.1, 0.55], RED = [2.5, 0.45, 0.3], DK = [0.06, 0.05, 0.04], CR = [2.0, 1.9, 1.6];
+  // 1) betroffene Häuser: Grundstücks-Umriss (1 px) + ganz leichte Bodentönung
+  for (const h of wkC.homes) { const both = h.p && h.m, c1 = h.p ? GRN : RED;
+    for (let j = 0; j < h.h; j++) for (let i = 0; i < h.w; i++) tintTile(h.x + i, h.y + j, c1, 0.1, cx, cy, 2);
+    const C = [[h.x, h.y], [h.x + h.w, h.y], [h.x + h.w, h.y + h.h], [h.x, h.y + h.h], [h.x, h.y]];
+    let k0 = 0; for (let e = 0; e < 4; e++) { const p = toScreen(C[e][0] * 16, C[e][1] * 16, 0), q = toScreen(C[e + 1][0] * 16, C[e + 1][1] * 16, 0), n = Math.max(1, Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1]))));
+      for (let k = 0; k < n; k++, k0++) { const X = p[0] + (q[0] - p[0]) * k / n - cx, Y = p[1] + (q[1] - p[1]) * k / n - cy; put(X, Y, both ? ((k0 >> 2) & 1 ? RED : GRN) : c1, 0.85); } } }
+  // 2) Einzugsgebiet (Raute, wie die Abdeckung zählt): feine helle Punktlinie
+  if (cov) { const mx = (src.x + 0.5) * 16, my = (src.y + 0.5) * 16, K = (cov + 0.5) * 16, cor = [[mx + K, my], [mx, my + K], [mx - K, my], [mx, my - K], [mx + K, my]];
+    for (let e = 0; e < 4; e++) { const p = toScreen(cor[e][0], cor[e][1], 0), q = toScreen(cor[e + 1][0], cor[e + 1][1], 0), n = Math.max(1, Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1]))));
+      for (let k = 0; k < n; k += 3) put(p[0] + (q[0] - p[0]) * k / n - cx, p[1] + (q[1] - p[1]) * k / n - cy, CR, 0.55); } }
+  // 3) je Wirkung ein Ring (abgerundet um das Grundstück, Reichweite ab Kante); gleicher Radius → zweiter Ring leicht nach innen
+  const AUS = SIM.AUS, used = [], marks = [];
+  const order = au.slice().sort((p, q) => (q[1] > 0) - (p[1] > 0) || q[2] - p[2]);
+  order.forEach((a, ix) => { const A = AUS[a[0]]; if (!A || !a[2]) return; let R0 = a[2] * 16; while (used.some(u => Math.abs(u - R0) < 3)) R0 -= 4; used.push(R0);
+    const x0 = src.x * 16, y0 = src.y * 16, x1 = (src.x + d.w) * 16, y1 = (src.y + d.h) * 16, pts = [];
+    const arc = (ax, ay, t0) => { for (let k = 0; k <= 12; k++) { const t = t0 + k / 12 * Math.PI / 2; pts.push([ax + Math.cos(t) * R0, ay + Math.sin(t) * R0]); } };
+    arc(x1, y1, 0); arc(x0, y1, Math.PI / 2); arc(x0, y0, Math.PI); arc(x1, y0, Math.PI * 1.5); pts.push(pts[0]);
+    const plus = a[1] > 0, col = A.rgb; let L = 0, best = null;
+    const want = [[0, -1], [1, 0], [-1, 0], [0, 1]][ix % 4];   // Symbol-Platz: oben, rechts, links, unten am Ring
+    for (let i = 0; i < pts.length - 1; i++) { const p = toScreen(pts[i][0], pts[i][1], 0), q = toScreen(pts[i + 1][0], pts[i + 1][1], 0), n = Math.max(1, Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1]))));
+      for (let k = 0; k < n; k++, L++) { const X = p[0] + (q[0] - p[0]) * k / n - cx, Y = p[1] + (q[1] - p[1]) * k / n - cy; const sc = X * want[0] + Y * want[1]; if (!best || sc > best[2]) best = [X, Y, sc];
+        if (plus || (L % 8) < 5) { put(X, Y, col, 0.9); put(X, Y + 1, DK, 0.35); } } }
+    if (best) marks.push([best[0], best[1], A, plus]); });
+  // 4) Symbol-Plakette am Ring (gleich wie das Symbol in der Liste), kleiner Plus/Minus-Punkt
+  for (const [X0r, Y0r, A, plus] of marks) { const X0 = Math.round(X0r), Y0 = Math.round(Y0r);
+    for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) { const dd = x * x + y * y; if (dd > 40) continue; put(X0 + x, Y0 + y, dd > 30 ? DK : dd > 20 ? A.rgb : CR, 0.95); }
+    for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) if (A.px[y][x] === '#') put(X0 + x - 3, Y0 + y - 3, A.rgb.map(c => c * 0.6), 1);
+    const sx = X0 + 5, sy = Y0 - 5, sc = plus ? GRN : RED; for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) { const dd = x * x + y * y; if (dd > 10) continue; put(sx + x, sy + y, dd > 5 ? DK : sc, 1); }
+    put(sx - 1, sy, CR, 1); put(sx, sy, CR, 1); put(sx + 1, sy, CR, 1); if (plus) { put(sx, sy - 1, CR, 1); put(sx, sy + 1, CR, 1); } }
+}
 function liftTick(real) {
   if (!LIFT) return; const L = LIFT; L.t += real; const k = L.t / L.dur, [x0, y0, x1, y1] = L.box, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, R = Math.hypot(x1 - mx, (y1 - my) * 2) || 1;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * FW4 + x, d = Math.hypot(x - mx, (y - my) * 2) / R, q = clamp((k * 1.6 - d * 0.6), 0, 1), e = q * q * (3 - 2 * q); LKM[i] = L.from[i] + (L.to[i] - L.from[i]) * e; }
@@ -1136,7 +1356,8 @@ function drawFund(cx, cy) {
 }
 function overlays(cx, cy) {
   if (window.ALBUM_SAUBER) return;   // ALBUM: Album-Foto ohne Welt-Symbole (Info-/Wunsch-Symbole, Blasen, Schilder, Raster, Auswahl)
-  drawSigns(cx, cy); drawFund(cx, cy); if (window.BESONDER) BESONDER.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);   // BESONDER
+  drawSigns(cx, cy); drawFund(cx, cy); if (window.BAUMOMENT && BAUMOMENT.teilchen) BAUMOMENT.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0);   // BAUMOMENT
+  if (window.BESONDER) BESONDER.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);   // BESONDER
   if (window.VIERTEL && VIERTEL.draw) VIERTEL.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);
   if (window.REPARATUR) REPARATUR.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);   // REPARATUR R13: Schäden, Arbeiter, Schilder   // VIERTEL: festes Holzschild je Viertel
   const S = SIM.S, fid = SIM.followId, tk = SIM.clockT;
@@ -1163,9 +1384,12 @@ function overlays(cx, cy) {
     const R = ['....#....', '....#....', '...###...', '#########', '.#######.', '..#####..', '..##.##..', '.##...##.', '.#.....#.'];
     for (let y = -1; y <= R.length; y++) for (let x = -1; x <= 9; x++) { const on = R[y] && R[y][x] === '#', nb = !on && [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([u, v]) => R[y + v] && R[y + v][x + u] === '#'); if (!on && !nb) continue; ctx.fillStyle = on ? (y < 4 && x < 5 ? '#fff3a8' : '#ffc93a') : '#4a2a08'; ctx.fillRect(X + x - 4, Y + y, 1, 1); }
     ctx.fillStyle = 'rgba(255,220,90,.55)'; ctx.fillRect(X - 1, Y + 11, 3, 1); ctx.fillRect(X, Y + 12, 1, 6); } }
-  if (!ghost && ctx === cvs0ctx) for (const b of SIM.bubbles) {   // BAU2: beim Platzieren keine Gefühlsblasen – Gesichter bedeuten dann nur „Wirkung des neuen Gebäudes“   // ZOOMSCHARF: nur einmal sammeln (nicht für die Nah-Ebene), gezeichnet in zsDraw
+  // MELD: höchstens 3 Blasen im Bild am Handy, 5 am PC; angeheftete Personen zuerst, dann starke (Wunsch-Blasen zählen mit)
+  let bubN = 0; const bubCap = innerWidth <= 480 || innerHeight <= 430 ? 3 : 5, bubPP = window.NEWS && NEWS.pinList ? NEWS.pinList().map(p => p.id) : [], bubRk = b => (bubPP.includes(b.pid) ? 2 : 0) + (b.strong ? 1 : 0);
+  if (!ghost && ctx === cvs0ctx) for (const b of SIM.bubbles.slice().sort((a, c) => bubRk(c) - bubRk(a))) {   // BAU2: beim Platzieren keine Gefühlsblasen – Gesichter bedeuten dann nur „Wirkung des neuen Gebäudes“   // ZOOMSCHARF: nur einmal sammeln (nicht für die Nah-Ebene), gezeichnet in zsDraw
     const [sx, sy] = toScreen(b.x, b.y - 3, b.z), k = b.t / b.life, im = bubbleImg(b.kind); if (!im) continue;
     if (sx - cx < -40 || sy - cy < -10 || sx - cx > VW + 40 || sy - cy > VH + 60) continue;
+    if (++bubN > bubCap) break;   // MELD
     ZSQ.push({ im, sx, sy, a: k > 0.8 ? (1 - k) * 5 : Math.min(1, b.t * 6), lift: Math.min(1, b.t * 4) * 2 + k * 3 });
   }
   for (const p of SIM.parts) if (p.kind === 'num') { const [sx, sy] = toScreen(p.x, p.y - 3, p.z); digits(sx - cx, sy - cy, p.text, p.col); }
@@ -1174,12 +1398,17 @@ function overlays(cx, cy) {
 // NAH: was js/nahdetail.js vom Bild braucht (nur lesen). overlay(g) zeichnet die Anzeigen (Schilder, Markierungen, Blasen) noch einmal auf die Nah-Leinwand.
 const NAPI = { ground: (X, Y, sx, sy) => gAt(X, Y, sx, sy), W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
 // ---------- Hauptschleife ----------
-function frame(ts) {
+// PRUEF26: Bildschleife läuft auch nach einem Fehler weiter
+function frame(ts) { try { frameIn(ts); } catch (e) { if (!frame.w) { frame.w = 1; console.error('frame', e); } } requestAnimationFrame(frame); }
+function frameIn(ts) {
+  BMRUN = true;   // BAUMOMENT: erst ab dem ersten Bild (nicht beim Laden)
   const ts0 = performance.now();
   const real = Math.min(0.1, (ts - lastT) / 1000 || 0); lastT = ts;
   const S = SIM.S;
   liftTick(real);   // GEBIET
-  litPoll(real); flPoll(real);   // FLAECHE
+  if (window.STRASSENART && window.VERKEHR && VERKEHR.stand !== strStand) buildInst();   // WEG: Schilder/Ampeln/Brücken neu (Gelände- oder Stufen-Wechsel)
+  if (!strWarm && window.STRASSENART && STRASSENART.vorwaermen) { strWarm = 1; VIEW.idle(() => STRASSENART.vorwaermen(2) > 0, 'strWarm'); }   // WEG G9: Auto-/Ampel-Bilder vorab (gegen Stocken beim ersten Auto)
+  litPoll(real); flPoll(real); spPoll(real);   // FLAECHE · SPORT
   if (cineOn && performance.now() - cineT > 6000 && !(window.REGIE && REGIE.busy)) cineOn = false;   // Sicherung: Regie-Kamera ohne Regie hängt fest → Eingaben wieder frei
   if (cineOn) SIM.cineTick(real);
   { const t0 = performance.now(); if (!paused && !uiHold) { let dt = real * S.speed; inSim = true; SIM.inFrame = true; try { while (dt > 0) { const d = Math.min(dt, 0.05); SIM.step(d); dt -= d; } } finally { inSim = false; SIM.inFrame = false; } /* TEMPO: SIM.inFrame */ G._tick(real); } PROF.sim = (PROF.sim || 0) * 0.95 + (performance.now() - t0) * 0.05; }
@@ -1198,7 +1427,6 @@ function frame(ts) {
   runIdle(ts0);   // TEMPO: Häppchen anderer Module (VIEW.idle)
   PROF.frame = (PROF.frame || 0) * 0.95 + (performance.now() - ts0) * 0.05;
   fpsA += real; fpsN++; if (fpsA > 1) { fps = Math.round(fpsN / fpsA); fpsA = 0; fpsN = 0; }
-  requestAnimationFrame(frame);
 }
 
 // ---------- Eingabe ----------
@@ -1267,6 +1495,7 @@ function hitsAt(cxp, cyp) { const [bx, by] = toBuf(cxp, cyp), S = SIM.S, out = [
   const ix = Math.round(bx), iy = Math.round(by);
   for (const s of inst) { const r = s.ref; if (!r || r.bs || r.moving) continue; const isO = !s.isB && r.kind && r.n != null; if (!s.isB && !isO) continue; const sp = s.spr, x = ix - s.bx, y = iy - s.by; if (x < 0 || y < 0 || x >= sp.w || y >= sp.h) continue; const d = sp.dep[y * sp.w + x]; if (!(d > -1e8) || seen.has(r)) continue; seen.add(r); hb.push({ k: s.isB ? 'b' : 'o', ref: r, z: d + s.base }); }
   const [tx, ty] = tileAt(cxp, cyp); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const id = SIM.occ[ty * MW + tx], b = id > 0 && SIM.bOf(id); if (b && !seen.has(b) && !(G.BDEF[b.t].flat && !(tx === b.x && ty === b.y))) hb.push({ k: 'b', ref: b, z: -1e9 }); if (!hb.length && SIM.isRoad(tx, ty) && SIM.unlocked(tx, ty)) hb.push({ k: 'r', x: tx, y: ty, z: -2e9 }); }
+  if (window.AUTOKARTE) AUTOKARTE.hits(cxp, cyp, out);   // AUTOKARTE: Autos/Lieferwagen/Bus unter dem Finger (nur beim Tipp)
   out.sort((a, b) => b.z - a.z); hb.sort((a, b) => b.z - a.z); return out.slice(0, hb.length ? 4 : 5).concat(hb).slice(0, 5); }   // WAHL: Gebäude bleibt in der Liste, auch wenn viele Leute davor stehen
 function openHit(h, pick) { const ST = window.STORY, e = h.ref; if (h.k === 'p') { if (e.kind === 'ghost') return ST && ST.tapWilma(); if (e.queue && !pick) return ui.arrivals ? ui.arrivals() : null; sel = e; if (ST) return ST.openFile(e); return ui.file && ui.file(G.person(e)); } if (h.k === 'b') { sel = e; if (ST && ST.tapBuilding(e)) return; return ui.binfo(e); } }
 function tap(cxp, cyp) {
@@ -1292,6 +1521,7 @@ function tap(cxp, cyp) {
     if (best.queue) return ui.arrivals ? ui.arrivals() : null;
     sel = best; if (ST) return ST.openFile(best); return ui.file && ui.file(G.person(best));
   }
+  if (window.BAUANTRAG && BAUANTRAG.offen) { const [X, Y] = screenToGround(bx, by + 8); if (BAUANTRAG.tapAt(X, Y)) return; }   // BAUANTRAG: Absteckung antippen → Brief
   { const sg = window.GEBIET && signAt(bx, by); if (sg && !GEBIET.has(sg.id)) { sel = null; ui.close && ui.close(); return GEBIET.offer(sg.id); } }   // GEBIET: Schild
   let bb = null, bD = -1e9; const ix = Math.round(bx), iy = Math.round(by); const BSf = window.BESONDER ? BESONDER.found() : [];   // BESONDER (Schleife darunter: Besonderheiten antippbar)
   for (const s of inst) { if (!s.isB && !(s.ref && s.ref.bs && !s.ref.fill && BSf.includes(s.ref.bs))) continue; const sp = s.spr, x = ix - s.bx, y = iy - s.by; if (x < 0 || y < 0 || x >= sp.w || y >= sp.h) continue; const d = sp.dep[y * sp.w + x]; if (d > -1e8 && d + s.base > bD) { bD = d + s.base; bb = s.ref; } }
@@ -1302,7 +1532,7 @@ function tap(cxp, cyp) {
   if (bb) { sel = bb; if (ST && ST.tapBuilding(bb)) return; return ui.binfo(bb); }
   { const ga = window.GEBIET && signAt(bx, by) || (window.GEBIET && tx >= 0 && ty >= 0 && tx < MW && ty < MH && !SIM.unlocked(tx, ty) ? GEBIET.areaAt(tx, ty) : null); if (ga && !GEBIET.has(ga.id)) { sel = null; ui.close && ui.close(); return GEBIET.offer(ga.id); } }   // GEBIET: Nebel-Gebiet → Kaufkarte
   if (tx >= 0 && ty >= 0 && tx < MW && ty < MH && !SIM.unlocked(tx, ty)) { if (tx >= 44 || ty >= 30 || tx === 0 || ty === 0) { sel = null; return ui.close && ui.close(); } sel = null; return ui.expand(); }
-  if (window.FLAECHE && tx >= 0 && ty >= 0 && tx < MW && ty < MH && FLAECHE.at(tx, ty) && ui.flInfo) { sel = null; return ui.flInfo(FLAECHE.at(tx, ty)); }   // FLAECHE: Fläche antippen → Flächen-Fenster
+  if (window.FLAECHE && tx >= 0 && ty >= 0 && tx < MW && ty < MH && FLAECHE.at(tx, ty) && ui.flInfo) { sel = null; wkFl = FLAECHE.at(tx, ty); return ui.flInfo(wkFl); }   /* WIRKUNG: Fläche merken */   // FLAECHE: Fläche antippen → Flächen-Fenster
   sel = null; ui.close();
 }
 
@@ -1334,7 +1564,7 @@ function thumb(id) {
 }
 
 // FLAECHE: Vorschaubild einer Fläche: Rauten-Kachel mit Flächen-Boden + ein typisches Teil darauf
-const FLTH = { feld: ['acker', 'fl_vogelscheuche', 0], weide: ['weide', 'fl_kuh', 1], forst: ['waldboden', 'fl_laubbaum', 2], markt: ['pflaster', 'fl_marktstand', 0], park: ['rasen', 'fl_baum', 1] };
+const FLTH = { sport: ['rasen', 'sp_tor', 2], eis: ['rasen', 'sp_tonne', 1], /* SPORT */ feld: ['acker', 'fl_vogelscheuche', 0], weide: ['weide', 'fl_kuh', 1], forst: ['waldboden', 'fl_laubbaum', 2], markt: ['pflaster', 'fl_marktstand', 0], park: ['rasen', 'fl_baum', 1] };
 function flThumb(id, d) {
   const th = FLTH[d.fl] || ['rasen', null, 0], w = 64, h = 34, R = FLART;
   const g = litCanvas(w, h, (x, y) => { const sx = x - 32, sy = y - 1; if (Math.abs(sx) / 32 + Math.abs(sy - 16) / 16 > 1) return null; const X = 24 + sy + sx / 2, Y = 24 + sy - sx / 2, z = { x: Math.floor(X / 16), y: Math.floor(Y / 16), k: th[0], v: 1, dir: 0, rand: 0, mask: 15, jz: 1 };
@@ -1386,7 +1616,12 @@ const VIEW = window.VIEW = {
   },
   flNeu(o) { flBuild(true); buildInst(); const b = tileBox(o.x0 - 1, o.y0 - 1, o.x1 + 1, o.y1 + 1); queueBake(b[0] - 24, b[1] - 96, b[2] + 24, b[3] + 24, [b[0] - 40, b[1] - 110, b[2] + 90, b[3] + 30], true); fogLightsSync(); },   // FLAECHE: Fläche aus der Uhr neu (Markttag, Monat) – verteilt nachbacken, kein Hänger (flaechen-art.js uhrTakt)
   viertel(L) { buildInst(); for (const o of L || []) { const b = tileBox(o[0] - 4, o[1] - 4, o[0] + 4, o[1] + 4); queueBake(b[0] - 24, b[1] - 96, b[2] + 24, b[3] + 24, [b[0] - 40, b[1] - 110, b[2] + 90, b[3] + 30], true); } bakeFogLights(); },   // VIERTEL: Schild neu/umgezogen – nur diese Stücke verteilt nachbacken
+  ortsschild() { buildInst(); const o = window.ORTSSCHILD && ORTSSCHILD.spot && ORTSSCHILD.spot(); if (!o) return; const b = tileBox(o.x - 1, o.y - 1, o.x + 3, o.y + 3); queueBake(b[0] - 24, b[1] - 96, b[2] + 24, b[3] + 24, [b[0] - 40, b[1] - 110, b[2] + 90, b[3] + 30], true); bakeFogLights(); },   // ORTSSCHILD: Tafel neu (Stufe, Einwohnerzahl einmal je Tag) – nur dieses Stück verteilt nachbacken
   changed(kind, o) {
+    if (kind === 'b' && o && window.BAUMOMENT && !window.__BM_AUS) {   // BAUMOMENT
+      if (BORN.has(o) && !SIM.S.b.includes(o)) { BORN.delete(o); BAUMOMENT.abbruch(o.id); }
+      else if (!BORN.has(o) && SIM.S.b.includes(o) && !inst.some(s => s.ref === o) && BMRUN) bmStart(o);
+    }
     if (kind === 'fl') { flBuild(true); buildInst(); const b = tileBox(o.x0 - 1, o.y0 - 1, o.x1 + 1, o.y1 + 1); markDirty(b[0] - 24, b[1] - 96, b[2] + 24, b[3] + 24, true, [b[0] - 40, b[1] - 110, b[2] + 90, b[3] + 30]); fogLightsSync(); return; }   // FLAECHE: Fläche gemalt/ausgebaut/abgerissen
     if (kind === 'o' && window.FUND && !(o && o.bs)) try { FUND.cut(o); } catch (e) { /* egal */ }   // Fundstücke: Baum gefällt (BESONDER: Ausbau einer Besonderheit zählt nicht)
     if (kind === 'ring') { bakeLock(); { const R = SIM.RINGS[Math.min(2, SIM.S.ring)], b = tileBox(R.x - 1, R.y - 1, R.x + R.w, R.y + R.h); queueBake(b[0], b[1] - 60, b[2], b[3], [b[0], b[1] - 60, b[2], b[3]], true); } return; }   // altes Tal neu backen (Schatten/Verdeckung, verteilt)
@@ -1412,6 +1647,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors({
   get tool() { return tool || (ghost ? ghost.t : null); },
   ghostTo(x, y) { if (ghost) { ghost.x = x; ghost.y = y; const d = SIM.PD(ghost.t); G.focus((x + d.w / 2) * 16, (y + d.h / 2) * 16); } },
   setGhost(tp) {
+    mfS = null;   // MEHRFACH: neuer Bau-Schatten (Menü/Ende) → Zähler von vorn
     if (!tp) { ghost = null; tool = null; paintHover = null; SIM.relocEnd(); return; }
     if (G.BDEF[tp].paint || G.BDEF[tp].paintObj) { tool = tp; ghost = null; return; }
     tool = null; const [X, Y] = screenToGround(cam.x + VW / 2, cam.y + VH / 2); SIM.setRot(0);
@@ -1423,7 +1659,14 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors({
   get ghost() { return ghost; },
   // Drehen (Q/E, Dreh-Knopf): der Bau-Schatten bleibt um seine Mitte
   rotGhost(dir) { if (!ghost) return false; const a = SIM.PD(ghost.t), cxg = ghost.x + a.w / 2, cyg = ghost.y + a.h / 2; SIM.setRot((SIM.rot + (dir < 0 ? 3 : 1)) & 3); /* DREH: Eingang wandert reihum über alle 4 Seiten */ const kk = Math.trunc((a.w - a.h) / 2), gc = SIM.clampGhost(ghost.t, ghost.x + kk, ghost.y - kk); ghost.x = gc[0]; ghost.y = gc[1]; snapT = 0.14; SIM.sfx && SIM.sfx('tick'); return true; },
-  confirmGhost() { if (ghost && G.place(ghost.t, ghost.x, ghost.y)) { const tp = ghost.t; ghost = G.BDEF[tp].decor && G.S.gold >= G.BDEF[tp].cost ? ghost : null; return true; } return false; },
+  confirmGhost() { const mw = ghost && wegModus(ghost);   // WEG: „Bauen + Weg“ bzw. „wartet auf Weg“ in einem Tipp
+    const mv = !!SIM.movingB;   // MEHRFACH: Verschieben endet nach dem Setzen wie bisher
+    if (ghost && (mw ? SIM.placeMitWeg(ghost.t, ghost.x, ghost.y) : G.place(ghost.t, ghost.x, ghost.y))) { const tp = ghost.t;
+      // MEHRFACH: gleiches Gebäude gleich nochmal – Schatten springt neben das eben gesetzte (Straßenrichtung bzw. zuletzt benutzte Richtung)
+      const px = ghost.x, py = ghost.y, w = mv ? 'aus' : mfWeiter(tp); G.mfEnde = w;
+      if (w) { ghost = null; mfS = null; } else { const n0 = mfS && mfS.t === tp ? mfS : { t: tp, n: 0, dir: null, last: null }; if (n0.last && (n0.last[0] !== px || n0.last[1] !== py)) { const dx = px - n0.last[0], dy = py - n0.last[1]; n0.dir = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]; } n0.n++; n0.last = [px, py]; mfS = n0; mfNext(px, py); }
+      return true; } return false; },
+  get mehrfach() { return mfS ? { t: mfS.t, n: mfS.n } : null; },   // MEHRFACH: für die Bau-Leiste (Zähler)
   // Regie-Kamera: Mitte in Weltkoordinaten + Zoom frei setzen (Pinch-Grenzen gelten hier nicht), Eingaben ruhen
   cine: {
     get on() { return cineOn; },
@@ -1432,8 +1675,8 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors({
     get() { const [X, Y] = screenToGround(cam.x + VW / 2, cam.y + VH / 2); return { x: X, y: Y + 3, z: zf || SCALE }; },
     set(x, y, z) { cineT = performance.now(); if (z) { zf = clamp(z, zMin, ZMAX * 1.1); applyZoom(); } const [sx, sy] = toScreen(x, y - 3, 0); cam.x = sx - VW / 2; cam.y = sy - VH / 2; clampCam(); },
   },
-  canGhost() { return !!ghost && SIM.canPlace(ghost.t, ghost.x, ghost.y); }, ghostLage() { return ghost ? SIM.lageInfo(ghost.t, ghost.x, ghost.y) : null; },
-  clientOf(wx, wy, z) { const r = cvs.getBoundingClientRect(), s = toScreen(wx, wy, z || 0); return [r.left + (s[0] - cam.x) * r.width / VW, r.top + (s[1] - cam.y) * r.height / VH]; }, ghostWish() { return ghost ? SIM.ghostWish(ghost.t, ghost.x, ghost.y) : []; }, ghostWhy() { return ghost ? SIM.whyNot(ghost.t, ghost.x, ghost.y) : ''; },
+  canGhost() { return !!ghost && (SIM.canPlace(ghost.t, ghost.x, ghost.y) || (wegModus(ghost) && SIM.canPlaceWeg(ghost.t, ghost.x, ghost.y).ok)); },   /* WEG */ ghostLage() { return ghost ? SIM.lageInfo(ghost.t, ghost.x, ghost.y) : null; },
+  clientOf(wx, wy, z) { const r = cvs.getBoundingClientRect(), s = toScreen(wx, wy, z || 0); return [r.left + (s[0] - cam.x) * r.width / VW, r.top + (s[1] - cam.y) * r.height / VH]; }, ghostWish() { return ghost ? SIM.ghostWish(ghost.t, ghost.x, ghost.y) : []; }, ghostWhy() { if (!ghost) return ''; const w = SIM.whyNot(ghost.t, ghost.x, ghost.y); return w === 's_no_weg' && wegModus(ghost) && SIM.canPlaceWeg(ghost.t, ghost.x, ghost.y).ok ? '' : w; },   // WEG
   thumb,
   setSpeed(s) { if (s === 0) paused = true; else { paused = false; G.S.speed = s; } }, get paused() { return paused; }, hold(v) { uiHold = !!v; }, get held() { return uiHold; },
   zoom(d) { zAx = innerWidth / 2; zAy = innerHeight / 2; zoomBy(Math.pow(1.3, d), zAx, zAy); zSettleT = 0; }, get zoomScale() { return SCALE; },

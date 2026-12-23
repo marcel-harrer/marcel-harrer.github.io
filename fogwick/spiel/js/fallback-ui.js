@@ -150,14 +150,16 @@ if (need.dialog || !ui.binfo || ui.binfoOld) {
   let tab = 'arch', pg = 0, arT = 0; const early = ev => ev && ev.isTrusted && performance.now() - arT < 450;   // der Tap, der die Tafel öffnet, löst darin nichts aus
   const TABS = ['arch', 'life', 'interest', 'wish', 'risk', 'list'];
   function draw(box) {
-    const A = G.arrivalStats(flt), sig = JSON.stringify([A.people, A.groups, A.waiting, A.beds, A.sel, flt, tab, pg, sure, LANG, innerWidth > innerHeight]); if (panel._sig === sig) return; panel._sig = sig;
+    const ZB = zzListe(), zn = ZB.reduce((n, z) => n + z.n, 0);   // ZUZUGBAU: wartende Haushalte, die selbst bauen wollen
+    const A = G.arrivalStats(flt), sig = JSON.stringify([A.people, A.groups, A.waiting, A.beds, A.sel, flt, tab, pg, sure, LANG, innerWidth > innerHeight, ZB.map(z => z.qid + z.k)]); if (panel._sig === sig) return; panel._sig = sig;
     const nP = n => t(n === 1 ? 's_ar_p1' : 's_ar_pN', { n }), nG = n => t(n === 1 ? 's_ar_g1' : 's_ar_gN', { n });
     const chip = (key, c) => '<button data-k="' + key + '" data-v="' + esc(c.id) + '" class="' + (flt[key] === c.id ? 'on' : '') + (key === 'risk' && c.id === 'unruhig' ? ' warn' : '') + '">' + esc(c.name) + ' <b>' + c.pct + ' %</b><i>' + c.n + '</i></button>';
     const chips = (key, arr, max) => arr.filter(c => c.n > 0).slice(0, max || 8).map(c => chip(key, c)).join('');
     let h = '<h2>' + esc(t('s_ar_title')) + '</h2>';
-    if (A.waiting) h += '<div class="ar-wait">⌂ ' + esc(t('s_ar_wait', { n: A.waiting })) + '</div>';
-    else { let ph = ''; try { ph = G.policyHint; } catch (e) { /* egal */ } if (ph) h += '<div class="ar-wait">⌂ ' + esc(ph) + '</div>'; }
-    if (!A.groups) h += '<p class="mut">' + esc(t('s_ar_none')) + '</p>';
+    if (A.waiting - zn > 0) h += '<div class="ar-wait">⌂ ' + esc(t('s_ar_wait', { n: A.waiting - zn })) + '</div>';   // ZUZUGBAU: Bauherren zählen nicht als „brauchen Wohnraum“
+    if (ZB.length) h += ZB.slice(0, 2).map(z => '<div class="ar-bau' + (z.post ? ' tap' : '') + '" data-post="' + (z.post || 0) + '"><img class="bp" alt="" src="' + bpIcon() + '"><span><b>' + esc(z.name) + (z.n > 1 ? ' (' + z.n + ')' : '') + '</b> ' + esc(z.text) + '</span></div>').join('') + (ZB.length > 2 ? '<div class="ar-bau mehr">+' + (ZB.length - 2) + '</div>' : '');   // ZUZUGBAU
+    if (!A.waiting) { let ph = ''; try { ph = G.policyHint; } catch (e) { /* egal */ } if (ph) h += '<div class="ar-wait">⌂ ' + esc(ph) + '</div>'; }
+    if (!A.groups) h += '<p class="mut">' + esc(ZB.length ? (LANG === 'en' ? 'Nobody else is waiting. More renown brings more people.' : 'Sonst wartet niemand. Mit mehr Ansehen kommen mehr Leute.') : t('s_ar_none')) + '</p>';   // ZUZUGBAU: kein Widerspruch zur Bauherren-Zeile
     else {
       const nf = Object.keys(flt).length, land = innerWidth > innerHeight, PER = tab === 'list' ? 999 : land || innerHeight < 700 ? 2 : 3, pages = Math.max(1, Math.ceil(A.list.length / PER)); if (pg >= pages) pg = pages - 1;
       const names = { arch: 's_arch_', scene: 's_arch_', life: 's_life_', interest: 's_i_', wish: 's_qwk_', risk: 's_risk_' };
@@ -172,6 +174,7 @@ if (need.dialog || !ui.binfo || ui.binfoOld) {
     const keepS = (box.querySelector('.ar-pane') || {}).scrollTop || 0;   // Scroll-Position bleibt beim Neuzeichnen
     box.innerHTML = h;
     for (const b of box.querySelectorAll('.ar-chips button, .ar-flt button')) b.onclick = ev => { if (early(ev)) return; const k = b.dataset.k, v = b.dataset.v; if (flt[k] === v) delete flt[k]; else flt[k] = v; sure = 0; pg = 0; draw(box); };
+    for (const b of box.querySelectorAll('.ar-bau.tap')) b.onclick = ev => { if (early(ev)) return; const id = +b.dataset.post; closePanel(); setTimeout(() => { try { STORY.readPost(id); } catch (e) { /* egal */ } }, 60); };   // ZUZUGBAU: Antrag öffnen
     for (const b of box.querySelectorAll('[data-tab]')) b.onclick = ev => { if (early(ev)) return; tab = b.dataset.tab; pg = 0; sure = 0; draw(box); };
     for (const b of box.querySelectorAll('[data-pg]')) b.onclick = () => { pg = (pg + +b.dataset.pg + box._pages) % box._pages; draw(box); };
     const act = { take: () => G.acceptGroup(flt, false), fit: () => G.acceptGroup(flt, true), no: () => { if (!sure) { sure = 1; return; } sure = 0; G.rejectGroup(flt); } };
@@ -179,6 +182,18 @@ if (need.dialog || !ui.binfo || ui.binfoOld) {
     if (tab === 'list' && $('sfb-arl')) list($('sfb-arl'), A, box);
     { const pn = box.querySelector('.ar-pane'); if (pn && keepS) pn.scrollTop = keepS; }
   }
+  // ZUZUGBAU: Liste + kleines gezeichnetes Bauplan-Symbol (blaues Papier, weißer Hausriss, eingerollter Rand)
+  function zzListe() { try { return window.BAUANTRAG && BAUANTRAG.zuzugListe ? BAUANTRAG.zuzugListe() : []; } catch (e) { return []; } }
+  let bpUrl = '';
+  function bpIcon() { if (bpUrl) return bpUrl; const c = document.createElement('canvas'); c.width = 16; c.height = 14; const x = c.getContext('2d'), r = (col, a, b, w, h) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+    r('#1b3566', 2, 1, 13, 12); r('#2f62b4', 3, 2, 11, 10); r('#3a6fc0', 3, 2, 11, 1);   // Blatt mit dunklem Rand
+    for (let i = 5; i < 14; i += 3) r('#4d80cc', i, 2, 1, 10); for (let j = 4; j < 12; j += 3) r('#4d80cc', 3, j, 11, 1);   // Raster
+    r('#1b3566', 0, 1, 3, 12); r('#8cb4e8', 1, 2, 1, 10); r('#5b8ed6', 2, 2, 1, 10); r('#d6e6fa', 1, 3, 1, 2);   // eingerollter linker Rand
+    const wl = '#eaf2fc'; r(wl, 6, 7, 1, 4); r(wl, 11, 7, 1, 4); r(wl, 6, 10, 6, 1); r(wl, 8, 8, 2, 3);   // Wände + Tür
+    r(wl, 8, 4, 2, 1); r(wl, 7, 5, 1, 1); r(wl, 10, 5, 1, 1); r(wl, 6, 6, 1, 1); r(wl, 11, 6, 1, 1); r(wl, 5, 7, 1, 1); r(wl, 12, 7, 1, 1);   // Dach
+    r('#f2c14e', 13, 11, 1, 1);   // Maßstab-Punkt
+    bpUrl = c.toDataURL(); return bpUrl; }
+  { const st = document.createElement('style'); st.textContent = '.ar-bau{display:flex;align-items:center;gap:8px;margin:6px 0;padding:5px 8px;background:#fff0c0;border:2px solid #d9951e;border-radius:8px;color:#4a2a12;font-size:14px;line-height:1.2}.ar-bau.tap{cursor:pointer}.ar-bau.mehr{justify-content:center;padding:2px 8px}.ar-bau .bp{width:32px;height:28px;flex:0 0 auto;image-rendering:pixelated}.ar-bau b{font-weight:700}'; document.head.appendChild(st); }
   // einzelne Steckbriefe: eigener Reiter, alle untereinander – nur diese Liste scrollt (r29)
   function list(el, A, box) {
     el.innerHTML = '';

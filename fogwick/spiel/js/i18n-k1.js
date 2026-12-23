@@ -18,7 +18,7 @@ const K1 = {
       goal: L('Tippe das Rathaus an und lass es herrichten – Rosie zahlt.', 'Tap the town hall and have it restored – Rosie pays.'),
       intro: [
         L('Da bist du ja, {name}! Der Bus ist nie pünktlich, aber der Kuchen ist noch warm.', 'There you are, {name}! The bus is never on time, but the cake is still warm.'),
-        L('Das ist unser altes Rathaus. Tippe es an – ein bisschen Farbe, und hier brennt wieder Licht.', 'That’s our old town hall. Tap it – a lick of paint, and the lights are on again.')],
+        L('Das ist unser altes Rathaus. Tippe es an – ein bisschen Farbe, und hier brennt wieder Licht.', 'That’s our old town hall. Tap it – a coat of paint, and the lights are on again.')],
       outro: [
         L('Riechst du das? Frische Farbe! Alles Amtliche wohnt ab jetzt hier drin. Ich zeig es dir, wenn du es brauchst.', 'Smell that? Fresh paint! Everything official lives in here from now on. I’ll show you when you need it.')] },
 
@@ -26,7 +26,7 @@ const K1 = {
       title: L('Ein Zuhause für jemanden', 'A home for someone'),
       goal: L('Baue ein Wohnhaus (Bauen → Wohnen).', 'Build one home (Build → Housing).'),
       intro: [
-        L('Heute früh hat jemand angerufen. Ob es Fogwick noch gibt. Ich hab gesagt: Komm und schau.', 'Someone rang this morning. Asked if Fogwick still exists. I said: come and see.'),
+        L('Heute früh hat jemand angerufen. Ob es Fogwick noch gibt. Ich hab gesagt: Komm und schau.', 'Someone called this morning. Asked if Fogwick still exists. I said: come and see.'),
         L('Also brauchen wir ein Zuhause. Tippe auf „Bauen“ → „Wohnen“ und stell eines dorthin, wo du selbst gern wohnen würdest.', 'So we need a home. Tap “Build” → “Housing” and put one where you’d like to live yourself.')],
       outro: [
         L('Na sieh mal – ein Schornstein, der wieder rauchen wird. Und da, hörst du? Der Bus!', 'Look at that – a chimney that will smoke again. And there, hear it? The bus!')] },
@@ -43,7 +43,7 @@ const K1 = {
       title: L('Wer ist da eingezogen?', 'Who has moved in?'),
       goal: L('Tippe die Person an und sieh dir ihre Akte an.', 'Tap the person and look at their file.'),
       intro: [
-        L('Na los, tippe unseren Neuzugang an. Für alle in Fogwick gibt es eine Akte – darin steht, wie es jemandem geht, und warum.', 'Go on, tap our newcomer. Everyone in Fogwick has a file – it tells you how they are doing, and why.')],
+        L('Na los, tippe unseren Neuzugang an. Für alle in Fogwick gibt es eine Akte – darin steht, wie es jemandem geht, und warum.', 'Go on, tap our newcomer. Everyone in Fogwick has a file – it tells you how they’re doing, and why.')],
       outro: [
         L('Siehst du? Ein ganzes Leben hinter einer Haustür.', 'See? A whole life behind one front door.'),
         L('Du baust die Bühne, {name}. Was die Leute darauf tun, entscheiden sie selbst. Das ist das Schöne.', 'You build the stage, {name}. What people do on it is up to them. That’s the nice part.')] },
@@ -61,25 +61,25 @@ const K1 = {
       title: L('Vom Feld in den Laden', 'From field to shop'),
       goal: L('Baue einen Kleinen Hof und lege 10 Felder an (Bauen → Land → Hof, dann Feld ziehen).', 'Build a small farm and lay out 10 fields (Build → Farming → Farm, then drag Field).'),
       intro: [
-        L('Mehl von weit her kostet ein Vermögen. Hugo Tannrow würde hier gern wieder Bauer sein – er braucht nur einen Hof und Felder.', 'Flour from far away costs a fortune. Hugo Tannrow would love to farm here again – all he needs is a yard and fields.'),
+        L('Mehl von weit her kostet ein Vermögen. Hugo Tannrow würde hier gern wieder Bauer sein – er braucht nur einen Hof und Felder.', 'Flour from far away costs a fortune. Hugo Tannrow would love to farm here again – all he needs is a farmhouse and fields.'),
         L('Das Land gibt uns 1.500 G für den ersten Hof. Liegt schon in der Kasse!', 'The county gives us 1,500 G for the first farm. It’s already in the coffers!')],
       outro: [
         L('Hugo hat genickt. Bei Hugo heißt das: Er ist begeistert.', 'Hugo nodded. With Hugo, that means he’s thrilled.')] },
 
     park: { need: ['count', ['park'], 1], gold: 200, ansehen: 8, mood: 'lachen',
       title: L('Ein Platz zum Verweilen', 'A place to linger'),
-      goal: L('Lege einen Park an.', 'Lay out a park.'),
+      goal: L('Lege einen Park an.', 'Build a park.'),
       intro: [
-        L('Die Leute brauchen einen Ort, an dem man sich über den Weg läuft. Auf Parkbänken beginnen Freundschaften – und manche Ehe.', 'People need a place to bump into each other. Friendships start on park benches – and the odd marriage.')],
+        L('Die Leute brauchen einen Ort, an dem man sich über den Weg läuft. Auf Parkbänken beginnen Freundschaften – und manche Ehe.', 'People need a place to bump into each other. Friendships start on park benches – and now and then a marriage.')],
       outro: [
         L('Schau, wie sie dort zusammenstehen! Achte auf die kleinen Blasen über den Köpfen – so siehst du, wie es ihnen geht.', 'Look at them standing together! Watch the little bubbles above their heads – they show how people feel.')] },
 
     arbeit: { need: ['any', ['built', ['huehner', 'imbiss', 'kiosk', 'hof', 'saegewerk', 'gemischt', 'baeckerei'], 1], ['jobless', 2]], gold: 200, ansehen: 5, mood: 'idee',
       title: L('Jemand braucht Arbeit', 'Someone needs work'),
-      goal: L('Baue einen Betrieb, der Arbeit gibt (z. B. Kiosk, Imbissbude, Hühnerhof) – oder sorge dafür, dass höchstens 2 Leute Arbeit suchen.', 'Build a business that gives work (e.g. kiosk, snack stand, hen house) – or get the job seekers down to 2 at most.'),
+      goal: L('Baue einen Betrieb, der Arbeit gibt (z. B. Kiosk, Imbissbude, Hühnerhof) – oder sorge dafür, dass höchstens 2 Leute Arbeit suchen.', 'Build a business that creates jobs (e.g. newsstand, snack stand, chicken coop) – or get the number of job seekers down to 2.'),
       intro: [
         L('Mit neuen Leuten kommt eine neue Sorge: Jemand hier hat noch keine Arbeit. Es steht in der Akte.', 'With new people comes a new worry: someone here has no work yet. It’s in their file.'),
-        L('Jeder Betrieb hat Stellen. Bau einen, der zum Tal passt – ein Kiosk, eine Imbissbude, ein Hühnerhof …', 'Every business has jobs. Build one that suits the valley – a kiosk, a snack stand, a hen house …')],
+        L('Jeder Betrieb hat Stellen. Bau einen, der zum Tal passt – ein Kiosk, eine Imbissbude, ein Hühnerhof …', 'Every business has jobs. Build one that suits the valley – a newsstand, a snack stand, a chicken coop …')],
       outro: [
         L('Wunderbar. Arbeit, ein Dach, etwas Grün und ein bisschen Klatsch – mehr braucht ein Mensch fast nicht.', 'Wonderful. Work, a roof, some green and a bit of gossip – a person needs little more.')] },
 
@@ -87,8 +87,8 @@ const K1 = {
       title: L('Das Herz des Tals', 'The heart of the valley'),
       goal: L('Wachse auf 20 Einwohner und halte das Herz des Tals bei mindestens 62 % (Wünsche erfüllen, Arbeit, Park, Läden).', 'Grow to 20 residents and keep the Heart of the Valley at 62 % or more (grant wishes, jobs, park, shops).'),
       intro: [
-        L('Spürst du es? Wenn es den Leuten gut geht, wird der Nebel dünner. Das ist das Herz des Tals.', 'Can you feel it? When people are well, the fog thins. That is the heart of the valley.'),
-        L('Erfülle kleine Wünsche, gib den Leuten Arbeit, Läden und Grün. Und schau nach denen, über denen eine dunkle Wolke hängt.', 'Grant small wishes, give people work, shops and green. And look after those with a dark cloud above them.')],
+        L('Spürst du es? Wenn es den Leuten gut geht, wird der Nebel dünner. Das ist das Herz des Tals.', 'Can you feel it? When people are doing well, the fog thins. That is the heart of the valley.'),
+        L('Erfülle kleine Wünsche, gib den Leuten Arbeit, Läden und Grün. Und schau nach denen, über denen eine dunkle Wolke hängt.', 'Grant small wishes, give people work, shops and greenery. And look after those with a dark cloud above them.')],
       outro: [
         L('Sieh nur, {name} – man kann fast bis zum Waldrand schauen! So klar war es seit Arthurs Zeiten nicht.', 'Just look, {name} – you can almost see the forest’s edge! It hasn’t been this clear since Arthur’s days.')] },
 
@@ -106,7 +106,7 @@ const K1 = {
       goal: L('Erreiche 30 Einwohner und 100 Ansehen. Dann eröffne im Rathaus den Markttag (tagsüber).', 'Reach 30 residents and 100 renown. Then open the market day at the town hall (by day).'),
       intro: [
         L('Dreißig Leute, und wir dürfen uns wieder „Markt“ nennen. Dann feiern wir den ersten Markttag seit vielen Jahren.', 'Thirty of us, and we may call ourselves a market town again. Then we hold the first market day in many years.'),
-        L('Ich stricke derweil einen Wärmer fürs Ortsschild. Er muss ja zu einem längeren Namen passen.', 'Meanwhile I’ll knit a cosy for the town sign. It has to fit a longer name, after all.')],
+        L('Ich stricke derweil einen Wärmer fürs Ortsschild. Er muss ja zu einem längeren Namen passen.', 'Meanwhile I’ll knit a cozy for the town sign. It has to fit a longer name, after all.')],
       // „outro“ entfällt: Das Ende ist das Finale (Block „finale“ unten).
       outro: [] },
   },
@@ -114,7 +114,7 @@ const K1 = {
   // ---------- Hinweise unter der Aufgabe → story.js, function hint(q) ----------
   hints: {
     wohnen: L('neue Plätze: {a} / {b}', 'new places: {a} / {b}'),
-    herzWunsch: L('{p}/20 Einwohner · Herz {n}/62 % – {w} wünscht sich: {x}', '{p}/20 residents · heart {n}/62 % – {w} wishes for: {x}'),
+    herzWunsch: L('{p}/20 Einwohner · Herz {n}/62 % – {w} wünscht sich: {x}', '{p}/20 residents · heart {n}/62 % – {w} wants: {x}'),
     marktWachsen: L('{p}/30 Einwohner · {a}/100 Ansehen – hilft: mehr Häuser, Wünsche, Park', '{p}/30 residents · {a}/100 renown – helps: more homes, wishes, park'),
     marktBereit: L('Alles bereit: Rathaus antippen → „Markttag eröffnen“ (9 bis 18 Uhr).', 'All set: tap the town hall → “Open the market day” (9 am to 6 pm).'),
     marktLaeuft: L('Der Markt läuft – schau zu!', 'The market is on – enjoy the view!'),
@@ -129,19 +129,19 @@ const K1 = {
       short: L('Arztpraxis bauen', 'build a doctor’s office'),
       start: [
         L('Ach herrje – {n} ist gestürzt. Nichts gebrochen, glaube ich. Aber der nächste Arzt sitzt zwei Täler weiter.', 'Oh dear – {n} has taken a tumble. Nothing broken, I think. But the nearest doctor is two valleys away.'),
-        L('Eine kleine Praxis würde reichen. Dann ist Hilfe da, bevor der Tee kalt wird.', 'A small practice would do. Then help is there before the tea goes cold.')],
+        L('Eine kleine Praxis würde reichen. Dann ist Hilfe da, bevor der Tee kalt wird.', 'A small doctor’s office would do. Then help is there before the coffee goes cold.')],
       done: [
         L('{n} wird schon verbunden – und schimpft dabei, also ist es nichts Ernstes.', '{n} is already being bandaged – and grumbling, so it can’t be serious.')],
       doneOhne: [   // die Person ist inzwischen gesund oder weggezogen
-        L('Eine eigene Praxis! Jetzt darf wieder gestolpert werden. Aber bitte nur ein bisschen.', 'A practice of our own! Now people may stumble again. But only a little, please.')] },
+        L('Eine eigene Praxis! Jetzt darf wieder gestolpert werden. Aber bitte nur ein bisschen.', 'A doctor of our own! Now people may stumble again. But only a little, please.')] },
 
     wache: { need: ['built', ['polizei'], 1], gold: 350, ansehen: 3, mood: 'idee',
-      title: L('Jemand, der die Runde dreht', 'Someone to do the rounds'),
+      title: L('Jemand, der die Runde dreht', 'Someone to walk the beat'),
       goal: L('Baue einen Polizeiposten (Bauen → Öffentlich).', 'Build a police post (Build → Public).'),
       short: L('Polizeiposten bauen', 'build a police post'),
       start: [
         L('Die Nächte im Nebel sind lang. Die halbe Straße schläft bei Licht.', 'The nights are long in the fog. Half the street sleeps with the light on.'),
-        L('Nichts, was ein helles Fenster und eine Nachtrunde nicht richten. Ein kleiner Polizeiposten würde alle beruhigen.', 'Nothing a lit window and a night round can’t mend. A small police post would calm everyone down.')],
+        L('Nichts, was ein helles Fenster und eine Nachtrunde nicht richten. Ein kleiner Polizeiposten würde alle beruhigen.', 'Nothing a lit window and a night patrol can’t fix. A small police post would calm everyone down.')],
       done: [
         L('Eine Lampe im Fenster und Stiefel auf der Straße. Ich schlafe auch besser – sag es keinem.', 'A lamp in the window and boots on the street. I’ll sleep better too – don’t tell anyone.')] },
   },
@@ -170,7 +170,7 @@ const K1 = {
   // ---------- Finale: Markttag → Stadtstufe → Marktnacht → Karte → story.js, neuer Block „FINALE“ ----------
   finale: {
     // Rathaus-Menü: ersetzt „Fest ausrichten (300 G)“, bis der erste Markttag vorbei ist
-    menue: L('Markttag eröffnen', 'Open the market day'),
+    menue: L('Zum Markttag', 'Open market'),
     menueZeit: L('Der Markt beginnt tagsüber – zwischen 9 und 18 Uhr.', 'The market starts by day – between 9 am and 6 pm.'),
     // Rosie, sobald 30 Einwohner und 100 Ansehen erreicht sind (wartet auf eine ruhige Lücke)
     bereit: [
@@ -187,8 +187,8 @@ const K1 = {
       L('Rosie hat das neue Schild selbst getragen. Den ganzen Weg.', 'Rosie carried the new sign herself. All the way.'),
       L('„Halt die Leiter, Liebes. … So. Markt Fogwick!“', '“Hold the ladder, dear. … There. Fogwick, market town!”')],
     album: L('Neu im Album: Der erste Markttag', 'New in the album: The first market day'),
-    paket: L('Ein Paket vom Land: neue Bauten liegen bereit!', 'A parcel from the county: new buildings are waiting!'),
-    paketListe: L('Im Paket: {l}', 'In the parcel: {l}'),
+    paket: L('Ein Paket vom Land: neue Bauten liegen bereit!', 'A package from the county: new buildings are waiting!'),
+    paketListe: L('Im Paket: {l}', 'In the package: {l}'),
     // Rosie am Abend (nach dem Markt)
     abend: [
       L('Markt Fogwick! Ach, wenn Arthur das sehen könnte …', 'Fogwick, market town! Oh, if only Arthur could see this …'),
@@ -209,7 +209,7 @@ const K1 = {
     // Wilma, beim Antippen in der Marktnacht: EINE Staun-Zeile vor den vorhandenen Zeilen WM.told (story.js)
     wilmaVor: L('… Musik ohne Kapelle? Aus diesem kleinen Kasten?', '… Music without a band? From that little box?'),
     // Rosie, wenn die Laterne noch in derselben Nacht steht (ersetzt WM.lit nur in der Marktnacht)
-    laterneSofort: [L('Da brennt sie! Schau – sie kommt.', 'There it burns! Look – she’s coming.')],
+    laterneSofort: [L('Da brennt sie! Schau – sie kommt.', 'It’s lit! Look – she’s coming.')],
     // Wilma im Licht: WM.thanks bleibt wie in story.js. Danach Rosie (WM.rosieEnd + eine Zeile aus dem alten Markt-Schluss):
     rosieSchluss: [
       L('Sie hat recht. Als ich ein Mädchen war, schien hier die Sonne.', 'She’s right. When I was a girl, the sun shone here.'),
@@ -240,7 +240,7 @@ const K1 = {
     leer: L('Hier klebt Rosie ein, was wichtig war.', 'This is where Rosie pastes in what mattered.'),
     s1: L('Der erste Tag. Frische Farbe am Rathaus.', 'Day one. Fresh paint on the town hall.'),
     s2: L('{n} zieht ein. Unser erster Zuzug.', '{n} moves in. Our first newcomer.'),
-    s3: L('Die ersten Semmeln. Halb Fogwick stand an.', 'The first rolls. Half of Fogwick queued.'),
+    s3: L('Die ersten Semmeln. Halb Fogwick stand an.', 'The first rolls. Half of Fogwick lined up.'),
     s4: L('Der erste Markttag. {p} Leute, ein Platz.', 'The first market day. {p} people, one square.'),
     s5: L('Ein kleines Licht an der Haltestelle. Für Wilma.', 'A small light at the bus stop. For Wilma.'),
     sAlt: L('Als das Album begann: Fogwick mit {p} Leuten.', 'When the album began: Fogwick with {p} people.'),   // nur alte Spielstände
@@ -259,8 +259,8 @@ const K1 = {
     gewitterG: L('Das Gewitter hat {n} Laternen erwischt. Tippe die dunklen Laternen an und lass sie richten.', 'The storm caught {n} street lamps. Tap the dark lamps and have them fixed.'),
     laterneDunkel: L('Diese Laterne ist seit dem Gewitter dunkel.', 'This lamp has been dark since the storm.'),
     laterneRichten: L('Richten (20 G)', 'Fix it (20 G)'),
-    laterneHell: L('Sie brennt wieder.', 'It burns again.'),
-    nachbarn: L('Die Nachbarn haben die letzte Laterne selbst gerichtet.', 'The neighbours fixed the last lamp themselves.'),
+    laterneHell: L('Sie brennt wieder.', 'It’s shining again.'),
+    nachbarn: L('Die Nachbarn haben die letzte Laterne selbst gerichtet.', 'The neighbors fixed the last lamp themselves.'),
   },
 
   // ---------- Umzug alter Spielstände → story.js (einmalig, nur wenn eine Aufgabe weggefallen ist) ----------

@@ -121,7 +121,7 @@ function targets() {
   };
 }
 function tick() {
-  const r = ruf(); if (!r) return; const tg = safe(targets, null); if (!tg) return;
+  const r = ruf(); if (!r) return; const tg = safe(targets, null); if (!tg) return; if (window.ENTSCH) safe(() => ENTSCH.rufZiel(tg), null);   /* ENTSCH: abklingender Ruf-Zuschlag */
   for (const x of RUFE) { const v = r.v[x.k]; r.v[x.k] = v < 0 ? tg[x.k] : v + (tg[x.k] - v) * 0.25; }
   checkStufe(); dayBonus();
 }
@@ -145,11 +145,31 @@ function checkStufe() {
 }
 const busy = () => { const sh = $('sheet'), pl = $('place');
   return !!((sh && !sh.hidden) || (pl && !pl.hidden) || safe(() => G.ghost || G.tool || window.SIM.relocating, 0) || safe(() => window.STORY && STORY.showing, 0) || safe(() => window.HAUS && HAUS.isOpen, 0) || safe(() => window.FINDER && FINDER.isOpen, 0) || document.querySelector('#fd-found, .fd-card, #sfb-panel, #rf-ban') || safe(() => window.ui && ui.open, null)); };
+// KLEIN: Stadtstufen-Karte neben oder unter die festen Knöpfe setzen (Chips links, Ziel, Glocke, Lupe, Postfach, Kopfleiste) – auf allen Größen ohne Überlappung
+function banPlace(el) {
+  const W = innerWidth, H = innerHeight, m = 8, vis = e => { if (!e || e === el || el.contains(e) || !e.getClientRects().length) return false; const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05; };
+  const els = ['top', 'khud', 'hband', 'hpause', 'htempo', 'hinfo', 'speed', 'goal', 'kpost', 'fi-btn', 'nw-bell', 'mo-gzb', 'k2fb', 'sl-bar', 'dock', 'bBuild'].map(i => $(i)).concat([...document.querySelectorAll('#kpins button, #kpins .pl, #goal, .kgoal, #klern')]);
+  const R = [...new Set(els)].filter(vis).map(e => e.getBoundingClientRect()).filter(q => q.width > 4 && q.height > 4 && q.height < H * 0.6);
+  el.style.width = 'max-content'; el.style.maxWidth = ''; const w0 = el.offsetWidth, h = el.offsetHeight, topMin = R.filter(q => q.top < 70 && q.width > W * 0.4).reduce((a, q) => Math.max(a, q.bottom + 6), m);
+  const cut = (x, y, w) => R.some(q => !(x + w <= q.left - 4 || x >= q.right + 4 || y + h <= q.top - 4 || y >= q.bottom + 4));
+  const ys = [...new Set([topMin, ...R.map(q => q.bottom + 6)])].filter(y => y >= topMin && y + h < H * 0.7).sort((a, b) => a - b);
+  let best = null;
+  for (const y of ys) { const row = R.filter(q => !(y + h <= q.top - 4 || y >= q.bottom + 4)), xs = [(W - w0) / 2, ...row.map(q => q.right + 6), ...row.map(q => q.left - 6 - w0), W - m - w0, m];
+    for (const x0 of xs) { const x = Math.max(m, Math.min(W - m - w0, x0)); if (!cut(x, y, w0)) { best = { x, y, w: w0 }; break; } }
+    if (best) break; }
+  if (!best) for (const y of ys) { const row = R.filter(q => !(y + h <= q.top - 4 || y >= q.bottom + 4));
+    { const rail = row.filter(q => q.left < W / 2).reduce((a, q) => Math.max(a, q.right + 6), m), ww = Math.min(w0, W - m - rail); if (ww >= 190 && !cut(rail, y, ww)) best = { x: rail, y, w: ww }; }   // rechts daneben, notfalls schmaler
+    if (best) break; }
+  if (!best) return;   // kein freier Platz gefunden: Platz aus dem Stylesheet bleibt
+  if (best.w < w0) el.style.maxWidth = Math.floor(best.w) + 'px';
+  el.style.left = Math.round(best.x + best.w / 2) + 'px'; el.style.top = Math.round(best.y) + 'px';
+}
 function showBanner() {
   if (!pend.length || busy() || document.hidden) return; const o = pend.shift(), s = STUFEN[o.i];
   const el = document.createElement('div'); el.id = 'rf-ban';
   el.innerHTML = '<div class="rf-bi">' + px('sign', 3) + '</div><div class="rf-bt"><small>' + esc(L('Neue Stadtstufe', 'New town stage')) + ' ' + (o.i + 1) + '/17</small><b>' + esc(L(s[0], s[1])) + '</b><span>' + px('coin', 2) + '+' + fmt(o.g) + ' G · +' + o.an + ' ' + esc(L('Ansehen', 'renown')) + '</span></div>';
-  document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
+  document.body.appendChild(el); banPlace(el); requestAnimationFrame(() => el.classList.add('on'));   // KLEIN: nie über Personen-Chips, Ziel-Karte, Glocke …
+  { const iv = setInterval(() => { if (!el.isConnected) return clearInterval(iv); banPlace(el); }, 400); }   // KLEIN: Chips klappen auf/zu, Handy wird gedreht
   safe(() => window.SND && SND.play('star'));
   el.onclick = () => end(); let done = 0; const end = () => { if (done) return; done = 1; el.classList.remove('on'); setTimeout(() => el.remove(), 400); };
   setTimeout(end, 4200);

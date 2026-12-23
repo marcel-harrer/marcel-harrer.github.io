@@ -244,13 +244,13 @@ const TXT = {
     wl_grenzen: 'Classes: modest from {a} G · middle class from {b} G · well-off from {c} G · rich from {d} G',
     wl_ort: 'Where do they live?', wl_ort_zeile: '{n} adults · avg {g} G', wl_lohn: 'Wage {g} G/day', wl_spar: 'saves {q} %', wl_sach: 'Belongings {g} G',
     wl_ev_erbschaft: '{n} received an inheritance: {g} G', wl_ev_befoerderung: '{n} got a promotion', wl_ev_reparatur: '{n} had to pay for a repair ({g} G)',
-    wl_ev_anschaffung: '{n} bought something new for the home', wl_ev_urlaub: '{n} is on holiday by the sea', wl_ev_auto: '{n} bought a car',
+    wl_ev_anschaffung: '{n} bought something new for the home', wl_ev_urlaub: '{n} is on vacation at the beach', wl_ev_auto: '{n} bought a car',
     wl_ev_boot: '{n} bought a boat', wl_ev_lotto: '{n} won the lottery: {g} G',
     wl_w_gruenden: 'wants to start a business', wl_w_villa: 'dreams of a villa', wl_w_boot: 'dreams of a boat', wl_w_haus: 'wants a house of their own',
-    wl_w_auto: 'is saving for a car', wl_w_lohn: 'hopes for a raise', wl_w_job: 'is looking for work', wl_w_guenstig: 'is looking for a cheaper flat',
+    wl_w_auto: 'is saving for a car', wl_w_lohn: 'hopes for a raise', wl_w_job: 'is looking for work', wl_w_guenstig: 'is looking for a cheaper place',
     wl_auf_knapp: '{n} is now getting by', wl_auf_normal: '{n} is now middle class', /* WLTEXT */ wl_auf_wohlhabend: '{n} is now well-off', wl_auf_reich: '{n} is now one of the richest people in Fogwick',
     wl_migr: 'New wealth system: savings converted to real G – nobody got poorer.',
-    wl_h_job: '{n} is looking for work, ideally close to home.', wl_h_sozialwohnung: '{n} can barely pay the rent and asks for a cheaper flat.', wl_h_zuschuss: '{n} has slipped into debt with the kids and asks for {g} G of support.',
+    wl_h_job: '{n} is looking for work, ideally close to home.', wl_h_sozialwohnung: '{n} can barely pay the rent and asks for a cheaper place.', wl_h_zuschuss: '{n} has slipped into debt with the kids and is asking for {g} G of support.',
     wl_h_ja: 'Help', wl_h_nein: 'Decline', wl_h_titel: 'Request for help: {n}' }
 };
 
@@ -271,14 +271,14 @@ Object.assign(TXT.de, {
 Object.assign(TXT.en, {
   wl_h_l2: 'Rosie says: “A little help now saves a lot of grief later, {name}.”', wl_h_news: 'Request for help at the town hall: {n}',
   wl_h_no: 'Declined – {n} has to manage alone.', wl_h_jobOk: '{n} found work: {b}', wl_h_jobWait: 'No job free right now – {n} gets the next one.',
-  wl_h_keine: 'No cheap flat free. Build an estate or a trailer park.', wl_migrT: 'New wealth system',
+  wl_h_keine: 'No cheap housing free. Build a fourplex or a trailer park.', wl_migrT: 'New wealth system',
   wl_bun_erbschaft: '{n} inheritances', wl_bun_lotto: '{n} lottery wins', wl_bun_boot: '{n} new boats', wl_bun_befoerderung: '{n} promotions', wl_bun_auf: '{n} residents moved up',
   s_m_wl_erbschaft: 'inherited money – hard to believe', s_m_wl_lotto: 'won the lottery!', s_m_wl_boot: 'bought a boat', s_m_wl_befoerderung: 'got a promotion',
-  s_m_wl_reparatur: 'an expensive repair', s_m_wl_anschaffung: 'bought something nice for the home', s_m_wl_urlaub: 'holiday by the sea', s_m_wl_auto: 'bought a car',
+  s_m_wl_reparatur: 'an expensive repair', s_m_wl_anschaffung: 'bought something nice for the home', s_m_wl_urlaub: 'vacation at the beach', s_m_wl_auto: 'bought a car',
   s_m_wl_auf_knapp: 'finally getting by', s_m_wl_auf_normal: 'middle class now', s_m_wl_auf_wohlhabend: 'finally well-off', s_m_wl_auf_reich: 'rich now – who would have thought',
-  wl_hg_job: 'looking for work', wl_hg_sozialwohnung: 'rent too high', wl_hg_zuschuss: 'in debt', wl_hg_sozial: 'cheap flat',
-  wl_a_klasse: 'Wealth', wl_a_lohn: 'Income', wl_a_lohnV: '{g} G a day', wl_a_spar: 'Saves', wl_a_sparV: '{q} % of wage', wl_a_miete: 'Rent (share)', wl_a_mieteV: '{g} G a day',
-  wl_a_besitz: 'Owns', wl_a_auto0: 'small car', wl_a_auto1: 'family car', wl_a_auto2: 'luxury car', wl_a_boot: 'boat', wl_a_moebel: 'nice furniture', wl_a_traum: 'Dream',
+  wl_hg_job: 'looking for work', wl_hg_sozialwohnung: 'rent too high', wl_hg_zuschuss: 'in debt', wl_hg_sozial: 'cheap housing',
+  wl_a_klasse: 'Wealth', wl_a_lohn: 'Income', wl_a_lohnV: '{g} G a day', wl_a_spar: 'Saves', wl_a_sparV: '{q} % of wages', wl_a_miete: 'Rent (share)', wl_a_mieteV: '{g} G a day',
+  wl_a_besitz: 'Owns', wl_a_auto0: 'compact car', wl_a_auto1: 'family car', wl_a_auto2: 'luxury car', wl_a_boot: 'boat', wl_a_moebel: 'nice furniture', wl_a_traum: 'Dream',
   wl_bk_note: 'The savings belong to the residents. The town only earns the bank’s margin.',
   wl_k_hilfe: 'Needs help: {w}', wl_h_erl_ja: 'helped', wl_h_erl_nein: 'declined', wl_h_erl_still: 'no answer', s_l_hilfe: 'Help for residents' });
 const WOHL = { istKind, KLASSEN, RANG, P, LOHN_CAT, LOHN_T, AUTO_PREIS, EREIGNIS, EREIGNIS_ID, TXT, BODEN, MAP,

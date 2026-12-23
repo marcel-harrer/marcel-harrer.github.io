@@ -6,16 +6,21 @@
 const W = 168, H = 132, GY = 124;
 const TX = {
   de: { look: 'Ansehen', close: 'Schließen', file: 'Akte', nobody: 'Gerade ist niemand da.', more: '+{n} weitere im Haus', tap: 'Tippe eine Figur an.', home: 'zu Hause', open: 'geöffnet', closed: 'geschlossen', empty: 'steht leer', page: 'Wohnungen {a}–{b}', flat: 'Whg. {n}', inside: '{n} drinnen', v_in: 'Innen', v_out: 'Garten', gnobody: 'Gerade ist niemand im Garten.', st_garden: 'ist im Garten', st_sun: 'sitzt im Garten', st_swing: 'schaukelt', st_grill: 'grillt', st_laundry: 'hängt Wäsche auf', st_gardening: 'gärtnert', st_snow: 'baut am Schneemann',
-    st_sleep: 'schläft', st_sick: 'liegt krank im Bett', st_eat: 'isst', st_cook: 'kocht', st_tv: 'sieht fern', st_read: 'liest', st_play: 'spielt', st_music: 'hört Musik', st_desk: 'sitzt am Computer', st_home: 'ist zu Hause', st_work: 'arbeitet', st_shop: 'kauft ein', st_guest: 'ist zu Gast', st_learn: 'lernt', st_wait: 'wartet', st_treat: 'wird untersucht', st_fun: 'hat Spaß', st_film: 'sieht einen Film', st_dance: 'tanzt', st_drink: 'sitzt am Tresen', st_wash: 'wäscht Wäsche', st_visit: 'ist zu Besuch', st_bake: 'bäckt', st_teach: 'unterrichtet', st_doc: 'untersucht', st_serve: 'bedient' },
+    st_sleep: 'schläft', st_sick: 'liegt krank im Bett', st_eat: 'isst', st_cook: 'kocht', st_tv: 'sieht fern', st_read: 'liest', st_play: 'spielt', st_music: 'hört Musik', st_desk: 'sitzt am Computer', st_home: 'ist zu Hause', st_work: 'arbeitet', st_shop: 'kauft ein', st_guest: 'ist zu Gast', st_learn: 'lernt', st_wait: 'wartet', st_treat: 'wird untersucht', st_fun: 'hat Spaß', st_film: 'sieht einen Film', st_dance: 'tanzt', st_drink: 'sitzt am Tresen', st_wash: 'wäscht Wäsche', st_visit: 'ist zu Besuch', st_bake: 'bäckt', st_teach: 'unterrichtet', st_doc: 'untersucht', st_serve: 'bedient', st_knit: 'strickt', st_guitar: 'spielt Gitarre', st_keys: 'spielt Keyboard', st_game: 'spielt Videospiele' },
   en: { look: 'Look inside', close: 'Close', file: 'File', nobody: 'Nobody is here right now.', more: '+{n} more inside', tap: 'Tap a figure.', home: 'at home', open: 'open', closed: 'closed', empty: 'stands empty', page: 'Flats {a}–{b}', flat: 'Flat {n}', inside: '{n} inside', v_in: 'Inside', v_out: 'Garden', gnobody: 'Nobody is in the garden right now.', st_garden: 'is in the garden', st_sun: 'sits in the garden', st_swing: 'is on the swing', st_grill: 'is grilling', st_laundry: 'hangs up laundry', st_gardening: 'is gardening', st_snow: 'is building a snowman',
-    st_sleep: 'is asleep', st_sick: 'is sick in bed', st_eat: 'is eating', st_cook: 'is cooking', st_tv: 'is watching TV', st_read: 'is reading', st_play: 'is playing', st_music: 'is listening to music', st_desk: 'is at the computer', st_home: 'is at home', st_work: 'is working', st_shop: 'is shopping', st_guest: 'is a guest', st_learn: 'is learning', st_wait: 'is waiting', st_treat: 'is being examined', st_fun: 'is having fun', st_film: 'is watching a film', st_dance: 'is dancing', st_drink: 'sits at the bar', st_wash: 'is doing laundry', st_visit: 'is visiting', st_bake: 'is baking', st_teach: 'is teaching', st_doc: 'is examining', st_serve: 'is serving' },
+    st_sleep: 'is asleep', st_sick: 'is sick in bed', st_eat: 'is eating', st_cook: 'is cooking', st_tv: 'is watching TV', st_read: 'is reading', st_play: 'is playing', st_music: 'is listening to music', st_desk: 'is at the computer', st_home: 'is at home', st_work: 'is working', st_shop: 'is shopping', st_guest: 'is a guest', st_learn: 'is learning', st_wait: 'is waiting', st_treat: 'is being examined', st_fun: 'is having fun', st_film: 'is watching a film', st_dance: 'is dancing', st_drink: 'sits at the bar', st_wash: 'is doing laundry', st_visit: 'is visiting', st_bake: 'is baking', st_teach: 'is teaching', st_doc: 'is examining', st_serve: 'is serving', st_knit: 'is knitting', st_guitar: 'is playing guitar', st_keys: 'is playing the keyboard', st_game: 'is playing video games' },
 };
 const LG = () => (window.LANG === 'en' ? 'en' : 'de');
 const tx = (k, o) => { let s = TX[LG()][k] || k; if (o) for (const q in o) s = s.replace('{' + q + '}', o[q]); return s; };
 
 // ---------- Zeichen-Helfer (alles über diese Funktionen, damit der Probelauf DRY nichts malt) ----------
 let g = null, DRY = 0, T = 0, NF = 0, HOUR = 12, SKY = ['#8ec8e8', '#d4ecf4'];
-let R = (x, y, w, h, c) => { if (DRY) return; g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+// INNEN: Ebenen – LAY 0 alles (Betriebe), 1 nur Stehendes (wird einmal in Offscreen-Bilder gecacht), 2 nur Bewegtes (jedes Bild); Bewegtes steht in an(() => …)
+let LAY = 0, INA = 0;
+const skipL = () => LAY && (LAY === 1) === (INA > 0);
+let ASINK = null;   // beim Cachen gesammelte Bewegt-Teile (werden dann jedes Bild nur noch aufgerufen)
+const an = fn => { if (DRY) return; if (LAY === 1) { if (ASINK) ASINK.push(fn); return; } INA++; try { fn(); } finally { INA--; } };
+let R = (x, y, w, h, c) => { if (DRY || skipL()) return; g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
 const P = (x, y, c) => R(x, y, 1, 1, c);
 const hx = c => { if (c[0] === 'r') return c.slice(c.indexOf('(') + 1).split(',').slice(0, 3).map(v => parseInt(v, 10)); c = c.replace('#', ''); if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2]; return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)]; };
 const shC = new Map(), mixC = new Map();
@@ -30,7 +35,7 @@ const glyph = (ch, x, y, c, k) => { const f = FONT[ch]; if (!f) return; const w 
 const txt = (s, x, y, c) => { if (DRY) return; s = String(s).toUpperCase(); for (const ch of s) { glyph(ch, x, y, c, 1); x += gw(ch) + 1; } };
 const txtW = s => { let n = 0; for (const ch of String(s).toUpperCase()) n += gw(ch) + 1; return n - 1; };
 function scaled(k, ox, oy, fn) { if (DRY) return; const R0 = R; R = (x, y, w, h, c) => { const x1 = ox + Math.round((x - ox) * k), y1 = oy + Math.round((y - oy) * k), x2 = ox + Math.round((x + w - ox) * k), y2 = oy + Math.round((y + h - oy) * k); R0(x1, y1, Math.max(1, x2 - x1), Math.max(1, y2 - y1), c); }; try { fn(); } finally { R = R0; } }
-const glow = (x, y, r, col, a) => { if (DRY || a <= 0) return; const gr = g.createRadialGradient(x, y, 0, x, y, r), c = hx(col); gr.addColorStop(0, 'rgba(' + c + ',' + a + ')'); gr.addColorStop(1, 'rgba(' + c + ',0)'); g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); };
+const glow = (x, y, r, col, a) => { if (DRY || a <= 0 || skipL()) return; const gr = g.createRadialGradient(x, y, 0, x, y, r), c = hx(col); gr.addColorStop(0, 'rgba(' + c + ',' + a + ')'); gr.addColorStop(1, 'rgba(' + c + ',0)'); g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore(); };
 const blink = (n, ph) => Math.floor(T * (n || 2) + (ph || 0));   // Bildzähler für kleine Bewegungen
 
 // ---------- Figuren (eigene Seitenansicht, Farben aus dem echten Aussehen der Person) ----------
@@ -108,10 +113,11 @@ function drawFig(F, pose, x, y, dir, fr, outfit) { if (DRY) return 0; const s = 
 
 // ---------- Raum-Grundlage ----------
 let M = null;   // aktueller Raum beim Zeichnen
-const mkRoom = (kind, x, y, w, h, o) => Object.assign({ kind, x, y, w, h, fy: y + h, tier: 1, unit: -1, seed: 7, slots: [], front: [], lamps: [], occ: {}, lit: false, biz: 0 }, o || {});
+const mkRoom = (kind, x, y, w, h, o) => Object.assign({ kind, x, y, w, h, fy: y + h, tier: 1, unit: -1, seed: 7, slots: [], front: [], lamps: [], occ: {}, lit: false, biz: 0, hs: 7, ob: [], surf: [], wins: [], taken: new Set() }, o || {});
+const resetRoom = rm => { rm.slots = []; rm.front = []; rm.lamps = []; rm.ob = []; rm.surf = []; rm.wins = []; rm.taken = new Set(); };   // INNEN
 const slot = (roles, pose, x, o) => { M.slots.push(Object.assign({ roles: roles.split('|'), pose, x, y: M.fy, dir: 0 }, o || {})); };
 const N = role => M.occ[role] || 0;
-const lampAt = (x, y, col, r, pend) => M.lamps.push([x, y, col || '#ffd890', r || 34, pend ? 0 : 1]);
+const lampAt = (x, y, col, r, pend, kind) => M.lamps.push([x, y, col || '#ffd890', r || 34, pend || kind === 'cone' ? 0 : 1, kind || (pend ? 'pend' : '')]);   // INNEN: kind 'tv' flimmert (jedes Bild), 'pend'/'cone' = Raumlicht mit Lichtkegel
 const floorC = c => { R(M.x, M.fy, M.w, 1, c); R(M.x, M.fy + 1, M.w, 1, sh(c, -0.25)); if (!DRY) for (let i = M.x + 5; i < M.x + M.w; i += 9) P(i, M.fy, sh(c, -0.18)); };
 function wallp(base, style, c2) {
   const x = M.x, y = M.y, w = M.w, h = M.h; R(x, y, w, h, base); if (DRY) return; c2 = c2 || sh(base, -0.12);
@@ -124,6 +130,14 @@ function wallp(base, style, c2) {
   else if (style === 'panel') { for (let j = y + 5; j < y + h; j += 6) { R(x, j, w, 1, c2); R(x, j + 1, w, 1, sh(base, 0.12)); } }
   else if (style === 'tile') { for (let j = y + 1; j < y + h; j += 4) R(x, j, w, 1, c2); for (let i = x + 1; i < x + w; i += 4) R(i, y, 1, h, c2); }
   else if (style === 'diamond') for (let j = y + 2, k = 0; j < y + h - 3; j += 4, k++) for (let i = x + 2 + (k & 1 ? 3 : 0); i < x + w - 1; i += 6) { P(i, j, c2); P(i - 1, j + 1, c2); P(i + 1, j + 1, c2); P(i, j + 2, c2); }
+  // INNEN: 80er-Tapeten
+  else if (style === 'raufaser' || style === 'stain') { const r = rnd(M.seed + 11); for (let i = 0; i < (w * h) / 14; i++) P(x + r() * w, y + r() * (h - 3), r() < 0.5 ? c2 : sh(base, 0.06));
+    if (style === 'stain') { const sx = x + 6 + r() * (w - 20), sy = y + 2; R(sx, sy, 7, 3, sh(base, -0.07)); R(sx + 1, sy + 3, 5, 2, sh(base, -0.07)); R(sx + 2, sy + 5, 2, 1, sh(base, -0.07)); R(sx, sy + 1, 1, 2, sh(base, -0.13)); R(x + w - 9, y + h - 12, 4, 3, sh(base, -0.1)); P(x + w - 8, y + h - 13, sh(base, 0.12)); } }
+  else if (style === 'orange') for (let j = y + 4, k = 0; j < y + h - 4; j += 9, k++) for (let i = x + 3 + (k & 1 ? 5 : 0); i < x + w - 3; i += 10) { R(i - 2, j - 1, 5, 3, c2); R(i - 1, j - 2, 3, 5, c2); R(i - 1, j - 1, 3, 3, sh(base, 0.12)); P(i, j, c2); }
+  else if (style === 'geo') for (let j = y + 3, k = 0; j < y + h - 4; j += 7, k++) for (let i = x + 2 + (k & 1 ? 4 : 0); i < x + w - 3; i += 9) { const q = (i * 7 + j * 3) % 3; if (q === 0) { P(i + 1, j, c2); R(i, j + 1, 3, 1, c2); } else if (q === 1) { P(i, j, c2); P(i + 1, j + 1, c2); P(i + 2, j, c2); P(i + 3, j + 1, c2); } else { R(i, j, 2, 2, sh(c2, 0.15)); } }
+  else if (style === 'damask') for (let j = y + 3, k = 0; j < y + h - 5; j += 8, k++) for (let i = x + 3 + (k & 1 ? 5 : 0); i < x + w - 3; i += 10) { P(i, j, c2); R(i - 1, j + 1, 3, 1, c2); R(i - 2, j + 2, 5, 1, c2); R(i - 1, j + 3, 3, 1, c2); P(i, j + 4, c2); P(i, j + 2, sh(base, 0.12)); }
+  else if (style === 'stars') for (let j = y + 4, k = 0; j < y + h - 4; j += 7, k++) for (let i = x + 3 + (k & 1 ? 4 : 0); i < x + w - 2; i += 8) { P(i, j, c2); P(i - 1, j + 1, c2); P(i + 1, j + 1, c2); P(i, j + 2, c2); P(i, j + 1, k & 1 ? '#f0c82c' : c2); }
+  else if (style === 'check') { for (let j = y; j < y + h; j += 6) for (let i = x + ((j - y) / 6 & 1 ? 3 : 0); i < x + w; i += 6) R(i, j, 3, 3, c2); }
   else { const r = rnd(M.seed); for (let i = 0; i < 3; i++) R(x + 3 + r() * (w - 10), y + 4 + r() * (h - 14), 3 + r() * 3, 1, c2); }
   R(x, y, w, 1, sh(base, -0.22)); R(x, M.fy - 2, w, 2, sh(base, -0.38)); R(x, M.fy - 3, w, 1, sh(base, -0.2));
 }
@@ -142,7 +156,8 @@ function lamp(x, k) {
   else { const c = k === 4 ? '#3c8a5a' : '#e07a2c'; R(x - 2, y + 4, 5, 1, sh(c, -0.2)); R(x - 3, y + 5, 7, 2, c); R(x - 4, y + 7, 9, 1, sh(c, -0.15)); R(x - 1, y + 8, 3, 1, on ? '#fff6c0' : '#d8d2b8'); }
   lampAt(x, y + 8, k === 3 ? '#e8fff0' : '#ffd890', k === 3 ? 44 : 36, 1);
 }
-function clock(x, y) { R(x - 3, y - 2, 7, 5, '#4a3020'); R(x - 2, y - 3, 5, 7, '#4a3020'); R(x - 2, y - 2, 5, 5, '#f6f0dc'); if (DRY) return; const D = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]], hd = D[Math.round((HOUR % 12) / 12 * 8) % 8], md = D[Math.round((HOUR % 1) * 8) % 8]; P(x + md[0], y + md[1], '#8a8a8a'); P(x + md[0] * 2, y + md[1] * 2, '#8a8a8a'); P(x + hd[0], y + hd[1], '#2a2020'); P(x, y, '#c8302c'); }
+function clock(x, y) { R(x - 3, y - 2, 7, 5, '#4a3020'); R(x - 2, y - 3, 5, 7, '#4a3020'); R(x - 2, y - 2, 5, 5, '#f6f0dc'); if (DRY) return; an(() => clockH(x, y)); }
+function clockH(x, y) { const D = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]], hd = D[Math.round((HOUR % 12) / 12 * 8) % 8], md = D[Math.round((HOUR % 1) * 8) % 8]; P(x + md[0], y + md[1], '#8a8a8a'); P(x + md[0] * 2, y + md[1] * 2, '#8a8a8a'); P(x + hd[0], y + hd[1], '#2a2020'); P(x, y, '#c8302c'); }
 function poster(x, y, k) {
   k = ((k % 7) + 7) % 7; R(x - 1, y - 1, 11, 13, '#f4f0e4');
   if (k === 0) { R(x, y, 9, 11, '#2a1848'); R(x + 2, y + 2, 5, 4, '#ff8a3c'); R(x + 3, y + 1, 3, 1, '#ffc23c'); R(x + 2, y + 4, 5, 1, '#2a1848'); R(x, y + 7, 9, 4, '#48206a'); R(x, y + 7, 9, 1, '#ff4fa6'); R(x, y + 9, 9, 1, '#ff4fa6'); R(x + 2, y + 7, 1, 4, '#ff4fa6'); R(x + 6, y + 7, 1, 4, '#ff4fa6'); }
@@ -161,10 +176,12 @@ function plant(x, fy, k) {
   else { for (const [a, b, c, d] of [[-3, -9, 2, 4], [2, -10, 2, 5], [-1, -11, 3, 6], [-4, -7, 1, 2], [4, -8, 1, 2]]) R(x + a, fy + b, c, d, '#3c8a4a'); P(x, fy - 12, '#5cb060'); P(x - 3, fy - 10, '#5cb060'); }
 }
 const rug = (x, fy, w, c) => { R(x, fy - 1, w, 1, c); R(x + 2, fy - 1, w - 4, 1, sh(c, 0.25)); P(x - 1, fy - 1, sh(c, -0.3)); P(x + w, fy - 1, sh(c, -0.3)); if (!DRY) for (let i = x + 4; i < x + w - 3; i += 5) P(i, fy - 1, sh(c, -0.25)); };
-function cat(x, y, s) { const c = ['#e08a3c', '#8a8c92', '#2a2420', '#f0e4c6'][s & 3], d = sh(c, -0.3); R(x, y - 3, 7, 3, c); R(x + 5, y - 5, 3, 3, c); P(x + 5, y - 6, c); P(x + 7, y - 6, c); P(x + 6, y - 4, '#2a1c18'); R(x - 2 + (blink(1, s) % 4 === 0 ? 1 : 0), y - 1, 2, 1, d); R(x + 1, y - 3, 2, 1, d); if (s & 4) R(x + 3, y - 2, 2, 2, '#fff'); }
+function cat(x, y, s) { const c = ['#e08a3c', '#8a8c92', '#2a2420', '#f0e4c6'][s & 3], d = sh(c, -0.3); R(x, y - 3, 7, 3, c); R(x + 5, y - 5, 3, 3, c); P(x + 5, y - 6, c); P(x + 7, y - 6, c); P(x + 6, y - 4, '#2a1c18'); an(() => R(x - 2 + (blink(1, s) % 4 === 0 ? 1 : 0), y - 1, 2, 1, d)); R(x + 1, y - 3, 2, 1, d); if (s & 4) R(x + 3, y - 2, 2, 2, '#fff'); }
 function boombox(x, y) { R(x + 2, y - 7, 6, 1, '#4a4c54'); R(x, y - 6, 11, 6, '#3a3c44'); R(x + 1, y - 5, 3, 4, '#8a8c92'); R(x + 7, y - 5, 3, 4, '#8a8c92'); P(x + 2, y - 3, '#1e1c22'); P(x + 8, y - 3, '#1e1c22'); R(x + 4, y - 5, 3, 2, '#c8ccd0'); R(x + 4, y - 2, 3, 1, '#e0509a'); R(x + 10, y - 10, 1, 4, '#c4ccd4'); }
 function screen(x, y, w, h, on, ph) {
   if (DRY) return; if (!on) { R(x, y, w, h, '#26302e'); P(x + 1, y + 1, '#4a5a56'); P(x + 2, y + 1, '#3a4a46'); return; }
+  an(() => screen0(x, y, w, h, ph)); }
+function screen0(x, y, w, h, ph) {
   const f = blink(0.55, ph || 0) % 4;
   if (f === 0) { R(x, y, w, h, '#7ab4dc'); R(x, y + h - (h >> 1) + 1, w, (h >> 1) - 1, '#3c8a4a'); R(x + w - 3, y + 1, 2, 2, '#fff2a0'); R(x + 1 + blink(2) % 3, y + (h >> 1), 2, 2, '#c8302c'); }
   else if (f === 1) { R(x, y, w, h, '#3a4a78'); R(x + (w >> 1) - 1, y + 1, 3, 2, '#eab890'); R(x + (w >> 1) - 2, y + 3, 5, h - 3, '#2a2a34'); P(x + (w >> 1), y + 3, '#f0f0f0'); R(x, y + h - 1, w, 1, '#c8302c'); }
@@ -175,7 +192,7 @@ function screen(x, y, w, h, on, ph) {
 function tvset(x, fy, t, on) {   // liefert die Mitte des Bildschirms (für das Flimmerlicht)
   if (t === 0) { box(x, fy - 7, 12, 7, '#a8825a'); R(x + 2, fy - 5, 8, 1, '#7a5a3a'); R(x + 2, fy - 3, 8, 1, '#7a5a3a'); box(x + 1, fy - 16, 10, 9, '#d8d2c2'); screen(x + 2, fy - 15, 6, 7, on, x); P(x + 9, fy - 14, '#4a4c54'); P(x + 9, fy - 12, '#4a4c54'); R(x + 3, fy - 20, 1, 4, '#8a8c92'); R(x + 8, fy - 21, 1, 5, '#8a8c92'); P(x + 2, fy - 21, '#8a8c92'); P(x + 9, fy - 22, '#8a8c92'); if (on) lampAt(x + 5, fy - 12, '#a8c8ff', 26); return; }
   const ww = t === 2 ? 20 : 16, wood = t === 2 ? '#6a3e22' : '#9a6a3a';
-  box(x, fy - 8, ww, 8, wood); R(x + 2, fy - 6, ww - 4, 3, '#1e1c22'); R(x + 3, fy - 5, 5, 1, '#3a3c44'); if (!DRY) R(x + ww - 8, fy - 5, 5, 1, blink(1) & 1 ? '#5de870' : '#2a7a38'); R(x + 1, fy - 2, 2, 2, sh(wood, -0.4)); R(x + ww - 3, fy - 2, 2, 2, sh(wood, -0.4));
+  box(x, fy - 8, ww, 8, wood); R(x + 2, fy - 6, ww - 4, 3, '#1e1c22'); R(x + 3, fy - 5, 5, 1, '#3a3c44'); if (!DRY) an(() => R(x + ww - 8, fy - 5, 5, 1, blink(1) & 1 ? '#5de870' : '#2a7a38')); R(x + 1, fy - 2, 2, 2, sh(wood, -0.4)); R(x + ww - 3, fy - 2, 2, 2, sh(wood, -0.4));
   const th = t === 2 ? 14 : 12; box(x + 1, fy - 8 - th, ww - 2, th, wood); screen(x + 2, fy - 7 - th, ww - 8, th - 2, on, x); R(x + ww - 5, fy - 7 - th, 3, th - 2, sh(wood, -0.25)); P(x + ww - 4, fy - 5 - th, '#e8dcc0'); P(x + ww - 4, fy - 3 - th, '#e8dcc0'); R(x + ww - 5, fy - 12, 3, 2, '#3a2a1a');
   if (t === 2) { R(x + 7, fy - 9 - th - 3, 6, 3, '#c8a040'); P(x + 9, fy - 9 - th - 4, '#c8a040'); }
   if (on) lampAt(x + ww / 2 - 2, fy - 8 - th / 2, '#a8c8ff', 30);
@@ -204,117 +221,222 @@ function bed(x, fy, w, t, col, n, o) {
   for (let i = 0; i < n; i++) { R(x + 3 + i * 7, y0 - 10, 7, 2, '#fffdf4'); R(x + 3 + i * 7, y0 - 9, 7, 1, '#e4dece'); slot(kid ? 'sleepK|sleep' : (o && o.roles) || 'sleep', 'lie', x + 7 + i * 7, { y: y0 - 8, bedN: M.slots.length, st: 'sleep' }); }
   const first = M.slots.length - n, room = M;
   M.front.push(() => { let last = -1; for (let i = 0; i < n; i++) if (room.used && room.used[first + i]) last = i; const c2 = sh(col, 0.22);
-    if (last >= 0) { const bx = x + 12 + last * 7; R(bx, y0 - 12, w - 2 - (bx - x), 6, col); R(bx, y0 - 12, w - 2 - (bx - x), 1, c2); R(bx, y0 - 12, 2, 6, '#fffdf4'); R(bx + 2, y0 - 7, w - 4 - (bx - x), 1, sh(col, -0.2)); if (!DRY) for (let i = bx + 5; i < x + w - 3; i += 5) P(i, y0 - 10, c2); R(x + w - 5, y0 - 13, 3, 1, col);
-      if (!DRY && NF > 0.2) { const f = blink(1.2) % 3; const zx = bx - 4 + f * 2, zy = y0 - 19 - f * 3, zc = 'rgba(255,255,255,' + (0.9 - f * 0.25) + ')'; R(zx, zy, 3, 1, zc); P(zx + 1, zy + 1, zc); R(zx, zy + 2, 3, 1, zc); } }
+    if (last >= 0) { const bx = x + 12 + last * 7; R(bx, y0 - 12, w - 2 - (bx - x), 6, col); R(bx, y0 - 12, w - 2 - (bx - x), 1, c2); R(bx, y0 - 12, 2, 6, '#fffdf4'); R(bx + 2, y0 - 7, w - 4 - (bx - x), 1, sh(col, -0.2)); if (!DRY) for (let i = bx + 5; i < x + w - 3; i += 5) P(i, y0 - 10, c2); R(x + w - 5, y0 - 13, 3, 1, col); an(() => { if (blink(0.55, x + last * 3) & 1) R(bx + 3, y0 - 13, w - 7 - (bx - x), 1, col); });   // INNEN: Decke hebt sich beim Atmen
+      if (!DRY && NF > 0.2) an(() => { const f = blink(1.2) % 3; const zx = bx - 4 + f * 2, zy = y0 - 19 - f * 3, zc = 'rgba(255,255,255,' + (0.9 - f * 0.25) + ')'; R(zx, zy, 3, 1, zc); P(zx + 1, zy + 1, zc); R(zx, zy + 2, 3, 1, zc); }); }
     else { R(x + 11, y0 - 9, w - 13, 3, col); R(x + 11, y0 - 9, w - 13, 1, c2); if (!DRY) for (let i = x + 14; i < x + w - 3; i += 4) P(i, y0 - 8, c2); } });
 }
 function wardrobe(x, fy, w, h, c) { box(x, fy - h, w, h, c); R(x + (w >> 1), fy - h + 1, 1, h - 3, sh(c, -0.35)); P(x + (w >> 1) - 1, fy - (h >> 1), '#e8d090'); P(x + (w >> 1) + 1, fy - (h >> 1), '#e8d090'); R(x + 1, fy - h + 1, w - 2, 1, sh(c, 0.2)); R(x + 1, fy - 2, w - 2, 1, sh(c, -0.3)); R(x + 2, fy - h + 3, (w >> 1) - 3, h - 8, sh(c, 0.08)); R(x + (w >> 1) + 2, fy - h + 3, (w >> 1) - 3, h - 8, sh(c, 0.08)); }
-function nightstand(x, fy, t, lampOn) { const c = t === 2 ? '#6a3e22' : '#9a6a3a'; box(x, fy - 7, 7, 7, c); P(x + 3, fy - 4, '#e8d090'); R(x + 1, fy - 9, 4, 2, '#1e1c22'); if (!DRY) { P(x + 2, fy - 8, '#ff5040'); if (blink(1) & 1) P(x + 3, fy - 8, '#ff5040'); P(x + 4, fy - 8, '#ff5040'); } if (t > 0) { R(x + 5, fy - 10, 1, 3, '#c8a040'); R(x + 4, fy - 13, 3, 3, lampOn ? '#fff2b0' : '#e8c890'); if (lampOn) lampAt(x + 5, fy - 11, '#ffd890', 20); } }
-function computer(x, y, on) { box(x, y - 8, 9, 7, '#d8d0b8'); R(x + 1, y - 7, 6, 5, on ? '#143a24' : '#26302e'); if (on && !DRY) { R(x + 2, y - 6, 3, 1, '#5de870'); R(x + 2, y - 4, 4, 1, '#5de870'); if (blink(2) & 1) P(x + 5, y - 6, '#5de870'); } P(x + 7, y - 3, '#c8302c'); R(x + 2, y - 1, 5, 1, '#b8b098'); R(x + 10, y - 2, 7, 2, '#c8c0a8'); if (!DRY) for (let i = 0; i < 3; i++) P(x + 11 + i * 2, y - 2, '#8a8474'); }
+function nightstand(x, fy, t, lampOn) { const c = t === 2 ? '#6a3e22' : '#9a6a3a'; box(x, fy - 7, 7, 7, c); P(x + 3, fy - 4, '#e8d090'); R(x + 1, fy - 9, 4, 2, '#1e1c22'); if (!DRY) { P(x + 2, fy - 8, '#ff5040'); an(() => { if (blink(1) & 1) P(x + 3, fy - 8, '#ff5040'); }); P(x + 4, fy - 8, '#ff5040'); } if (t > 0) { R(x + 5, fy - 10, 1, 3, '#c8a040'); R(x + 4, fy - 13, 3, 3, lampOn ? '#fff2b0' : '#e8c890'); if (lampOn) lampAt(x + 5, fy - 11, '#ffd890', 20); } }
+function computer(x, y, on) { box(x, y - 8, 9, 7, '#d8d0b8'); R(x + 1, y - 7, 6, 5, on ? '#143a24' : '#26302e'); if (on && !DRY) { R(x + 2, y - 6, 3, 1, '#5de870'); R(x + 2, y - 4, 4, 1, '#5de870'); an(() => { if (blink(2) & 1) P(x + 5, y - 6, '#5de870'); }); } P(x + 7, y - 3, '#c8302c'); R(x + 2, y - 1, 5, 1, '#b8b098'); R(x + 10, y - 2, 7, 2, '#c8c0a8'); if (!DRY) for (let i = 0; i < 3; i++) P(x + 11 + i * 2, y - 2, '#8a8474'); }
 function desk(x, fy, w, c, roles, dir, o) { const cx = dir > 0 ? x - 4 : x + w + 4; chair(cx, fy, dir, '#6a4a2a'); slot(roles, 'sitS', cx, Object.assign({ dir }, o)); table(x, fy, w, c, 10); M.front.push(() => { R(dir > 0 ? x + w - 6 : x + 1, fy - 7, 5, 6, sh(c, -0.12)); P(dir > 0 ? x + w - 4 : x + 3, fy - 5, '#e8d090'); P(dir > 0 ? x + w - 4 : x + 3, fy - 3, '#e8d090'); }); }
 function crate(x, fy, w, h, c) { c = c || '#b08a54'; box(x, fy - h, w, h, c); R(x + 1, fy - h + 2, w - 2, 1, sh(c, -0.2)); R(x + 1, fy - 3, w - 2, 1, sh(c, -0.2)); R(x + (w >> 1), fy - h + 1, 1, h - 2, sh(c, -0.25)); }
 function toys(x, fy, s) { const r = rnd(s); R(x, fy - 3, 3, 3, '#c8302c'); R(x + 3, fy - 3, 3, 3, '#f0c82c'); R(x + 1, fy - 6, 3, 3, '#3a6ad8'); P(x + 2, fy - 5, '#fff'); const bx = x + 9 + ((r() * 4) | 0); R(bx, fy - 3, 6, 2, '#2e8a44'); R(bx + 1, fy - 4, 3, 1, '#bfe4f4'); P(bx + 1, fy - 1, '#1e1c22'); P(bx + 4, fy - 1, '#1e1c22'); }
 function teddy(x, fy) { R(x, fy - 5, 5, 5, '#b07a44'); R(x + 1, fy - 8, 3, 3, '#b07a44'); P(x, fy - 9, '#b07a44'); P(x + 4, fy - 9, '#b07a44'); P(x + 1, fy - 7, '#1e1c22'); P(x + 3, fy - 7, '#1e1c22'); R(x + 1, fy - 3, 3, 2, '#e0b888'); P(x - 1, fy - 4, '#b07a44'); P(x + 5, fy - 4, '#b07a44'); }
-function stereo(x, fy, t) { const c = t === 2 ? '#2a2a30' : '#8a6a44'; box(x, fy - 18, 12, 18, c); R(x + 1, fy - 17, 10, 3, '#1e1c22'); R(x + 3, fy - 16, 6, 1, '#4a4c54'); P(x + 5 + (blink(2) % 2), fy - 16, '#c4ccd4'); R(x + 1, fy - 13, 10, 3, '#3a3c44'); R(x + 2, fy - 12, 3, 1, '#c8ccd0'); if (!DRY) for (let i = 0; i < 4; i++) P(x + 6 + i, fy - 12, (blink(4, i) + i) % 3 ? '#5de870' : '#f2ee40'); R(x + 1, fy - 9, 10, 2, '#4a4c54'); R(x + 1, fy - 6, 10, 5, '#3a2a1a'); if (!DRY) for (let i = 0; i < 9; i++) P(x + 2 + i, fy - 5 + (i % 2), ['#c8302c', '#f0c82c', '#2c58b0', '#f2efe6'][i % 4]); R(x - 6, fy - 12, 5, 12, c); R(x - 5, fy - 10, 3, 3, '#1e1c22'); R(x - 5, fy - 6, 3, 4, '#1e1c22'); }
+function stereo(x, fy, t) { const c = t === 2 ? '#2a2a30' : '#8a6a44'; box(x, fy - 18, 12, 18, c); R(x + 1, fy - 17, 10, 3, '#1e1c22'); R(x + 3, fy - 16, 6, 1, '#4a4c54'); an(() => P(x + 5 + (blink(2) % 2), fy - 16, '#c4ccd4')); R(x + 1, fy - 13, 10, 3, '#3a3c44'); R(x + 2, fy - 12, 3, 1, '#c8ccd0'); if (!DRY) an(() => { for (let i = 0; i < 4; i++) P(x + 6 + i, fy - 12, (blink(4, i) + i) % 3 ? '#5de870' : '#f2ee40'); }); R(x + 1, fy - 9, 10, 2, '#4a4c54'); R(x + 1, fy - 6, 10, 5, '#3a2a1a'); if (!DRY) for (let i = 0; i < 9; i++) P(x + 2 + i, fy - 5 + (i % 2), ['#c8302c', '#f0c82c', '#2c58b0', '#f2efe6'][i % 4]); R(x - 6, fy - 12, 5, 12, c); R(x - 5, fy - 10, 3, 3, '#1e1c22'); R(x - 5, fy - 6, 3, 4, '#1e1c22'); }
 
-// ---------- Wohnräume ----------
-const TW = { kitchen: [['#d6cfb4', 'plain'], ['#f0deA0', 'tile'], ['#efe6d2', 'tile']], living: [['#cdbb94', 'plain'], ['#dba25e', 'flower'], ['#b9c7a6', 'stripe']], bed: [['#bcb9a8', 'plain'], ['#c9b3d0', 'dots'], ['#a8b8cc', 'diamond']], kid: [['#c2d2d8', 'plain'], ['#a8d4e8', 'dots'], ['#a8d4e8', 'dots']] };
-const FLOOR = ['#a88a62', '#c49a5c', '#b0703c'];
+// ---------- Wohnräume ---------- // INNEN
+// Jede Wohnung ist eigen: Tapete und Boden fest je Haushalt (Seed), Möbel und Deko aus dem Besitz des Haushalts (js/dinge-katalog.js, DINGE),
+// Wohlstand bestimmt die Grundausstattung (arm karg … reich gemütlich), freie Wand- und Bodenflächen füllen sich mit dem, was die Leute haben.
+const WP = {   // Tapeten [Grund, Muster, Musterfarbe]
+  arm: [['#c8c0a8', 'raufaser', '#b4ac94'], ['#bcb6a2', 'stain', '#a8a28e'], ['#c4b898', 'raufaser', '#b0a47e'], ['#b0b8a8', 'stain', '#9ca494'], ['#d0c4a4', 'stripe', '#c6ba9a']],
+  mid: [['#e0b070', 'orange', '#c88a40'], ['#d8c890', 'diamond', '#bca858'], ['#b8c49c', 'stripe', '#a6b28a'], ['#e8c8b8', 'dots', '#cfa898'], ['#c8d4dc', 'stripe', '#b4c2cc'], ['#dcc08c', 'flower', '#c09a5a'], ['#e8d8b0', 'geo', '#c8a060'], ['#cfd8b8', 'flower', '#a8b888']],
+  rich: [['#b9c7a6', 'stripe', '#a8b896'], ['#c8b4a0', 'damask', '#b09a84'], ['#c8b8d4', 'damask', '#b2a2c0'], ['#e8dcc0', 'damask', '#d2c2a0'], ['#a8b8c8', 'stripe', '#98a8ba'], ['#d8c4a0', 'wood', '#c0a880']],
+  kid: [['#a8d4e8', 'dots', '#e8f6ff'], ['#f4d0dc', 'stars', '#fff4f8'], ['#c8e4b8', 'stars', '#f4fff0'], ['#f0e0a0', 'geo', '#e0c070'], ['#c8c0e8', 'dots', '#f0ecff']],
+  kitchen: [['#efe6d2', 'tile', '#dcd0b6'], ['#f0dea0', 'tile', '#e2c878'], ['#d8e8d8', 'tile', '#c0d6c0'], ['#f2e2c8', 'check', '#e2cca6'], ['#e8d8c8', 'tile', '#d8bca6']],
+  kitchen0: [['#d6cfb4', 'raufaser', '#c4bc9e'], ['#d0ccb8', 'stain', '#bcb8a2']],
+  senior: [['#d0c4a8', 'flower', '#b8a888'], ['#d8c8b0', 'flower', '#c2aa92'], ['#c8d0b8', 'damask', '#b4bca2']],
+  student: [['#b8b4a4', 'raufaser', '#a8a494'], ['#c8c0a0', 'plain', '#b4ac8c'], ['#a8b8c8', 'geo', '#8a9cb0'], ['#d0c8b8', 'raufaser', '#bab2a2']] };
+const FL = { arm: [['#8a8474', 'lino'], ['#9a8a6a', 'dielen'], ['#7a7466', 'teppich']], mid: [['#c49a5c', 'dielen'], ['#b07a4a', 'parkett'], ['#8a5a3a', 'teppich'], ['#a86a3a', 'teppich'], ['#6a7438', 'teppich']],
+  rich: [['#9a5a2c', 'parkett'], ['#b0703c', 'parkett'], ['#5a2a2a', 'teppich'], ['#7a4a2a', 'dielen']], kitchen: [['#d8c8a0', 'lino'], ['#c8c0b0', 'fliese'], ['#b8a888', 'lino']] };
+const ACC = ['#c8642a', '#2e6a8a', '#b84a6a', '#6a7438', '#b8862c', '#7a4ab0', '#3c8a6a', '#8a3a2a'];
+function styleOf(hs, kind, tier, v) {
+  const r = rnd((hs * 31 + kind.length * 977 + kind.charCodeAt(0) * 13) | 0), r2 = rnd((hs * 17 + 5) | 0);
+  const grp = kind === 'kitchen' ? (tier === 0 ? 'kitchen0' : 'kitchen') : kind === 'kidroom' ? 'kid' : v === 2 ? 'senior' : v === 1 ? 'student' : tier === 0 ? 'arm' : tier === 2 ? 'rich' : 'mid', w = WP[grp][(r() * WP[grp].length) | 0];
+  const fg = kind === 'kitchen' ? 'kitchen' : tier === 0 ? 'arm' : tier === 2 ? 'rich' : 'mid', f = kind === 'kitchen' || kind === 'kidroom' ? FL[fg][(r() * FL[fg].length) | 0] : FL[fg][(r2() * FL[fg].length) | 0];
+  return { w, f, acc: ACC[(r2() * ACC.length) | 0], acc2: ACC[(r2() * ACC.length) | 0] };
+}
+function floorS(f) {   // Boden-Band mit Muster (Dielen, Parkett, Teppichboden, Linoleum, Fliesen)
+  const c = f[0], k = f[1], x = M.x, w = M.w, y = M.fy; R(x, y, w, 1, c); R(x, y + 1, w, 1, sh(c, -0.25)); if (DRY) return;
+  if (k === 'dielen') for (let i = x + 4; i < x + w; i += 9) { P(i, y, sh(c, -0.22)); P(i + 4, y + 1, sh(c, -0.4)); }
+  else if (k === 'parkett') for (let i = x; i < x + w; i += 3) R(i, y, 2, 1, ((i - x) / 3) & 1 ? sh(c, 0.1) : sh(c, -0.1));
+  else if (k === 'teppich') { for (let i = x + 1; i < x + w; i += 4) P(i, y, sh(c, 0.12)); for (let i = x + 3; i < x + w; i += 5) P(i, y, sh(c, -0.12)); }
+  else if (k === 'lino') for (let i = x; i < x + w; i += 2) P(i, y, ((i - x) >> 1) & 1 ? sh(c, 0.12) : sh(c, -0.08));
+  else for (let i = x + 4; i < x + w; i += 5) P(i, y, sh(c, -0.25));
+}
+// Hindernisse/Flächen im Raum (für das Platzieren der Dinge)
+const ob = (x0, x1, y0, y1) => { if (M.ob) M.ob.push([x0, x1, y0, y1]); };
+const surf = (x0, x1, y, front) => { if (M.surf) M.surf.push({ x0, x1, y, front: !!front, u: x0 }); };
+const hitO = (x0, x1, y0, y1) => { for (const o of M.ob) if (x0 < o[1] && x1 > o[0] && y0 < o[3] && y1 > o[2]) return true; return false; };
+function fitX(w, y0, y1, xa, xb) { for (let x = xa; x + w <= xb; x++) if (!hitO(x - 1, x + w + 1, y0, y1)) return x; return null; }
+function notes(x, y) { const f = (T * 0.9) % 1; for (let i = 0; i < 2; i++) { const k = (f + i * 0.5) % 1, nx = Math.round(x + Math.sin(k * 6 + i) * 2 + i * 3), ny = Math.round(y - k * 8); if (k > 0.85) continue; const c = 'rgba(255,250,220,' + (0.95 - k).toFixed(2) + ')'; R(nx, ny, 1, 3, c); R(nx - 1, ny + 2, 1, 1, c); P(nx + 1, ny, c); } }
+function sparkle(x, y) { const f = blink(3, x) % 6; if (f > 3) return; const c = f === 1 ? '#ffffff' : '#fff2a0', k = f === 1 ? 2 : 1; R(x - k, y, k * 2 + 1, 1, c); R(x, y - k, 1, k * 2 + 1, c); if (f === 1) { P(x - 1, y - 1, 'rgba(255,255,255,.6)'); P(x + 1, y + 1, 'rgba(255,255,255,.6)'); } }
+// Zeichen-Helfer für den Katalog (js/dinge-katalog.js)
+const A = { R: (x, y, w, h, c) => R(x, y, w, h, c), P: (x, y, c) => R(x, y, 1, 1, c), sh, mix, box: (x, y, w, h, c, o) => box(x, y, w, h, c, o), an, blink: (n, p) => blink(n, p), T: () => T, rnd, lampAt: (x, y, c, r, p, k) => lampAt(x, y, c, r, p, k), slot: (r, p, x, o) => slot(r, p, x, o),
+  N: r => N(r), front: fn => M.front.push(fn), screen: (x, y, w, h, on, ph) => screen(x, y, w, h, on, ph), poster: (x, y, k) => poster(x, y, k), shelf: (x, fy, w, h, k, c) => shelf(x, fy, w, h, k, c), stereo: (x, fy, t) => stereo(x, fy, t), boombox: (x, y) => boombox(x, y), teddy: (x, fy) => teddy(x, fy), toysAt: (x, fy, s) => toys(x, fy, s),
+  toolwall: (x, y, w, h) => toolwall(x, y, w, h), desk: (x, fy, w, c, r, d, o) => desk(x, fy, w, c, r, d, o), notes: (x, y) => notes(x, y), room: null, seed: 0, tier: 1 };
+function putAt(it, x, y, extra) {   // ein Ding zeichnen (Position x/y je nach Platz-Art) und merken
+  M.taken.add(it.k.id); A.room = M; A.seed = (M.hs * 7 + it.k.n * 131) >>> 0; A.tier = M.tier; let res = null;
+  try { res = it.k.draw(A, x, y, extra); } catch (e) { /* ein kaputtes Ding stört den Raum nicht */ }
+  const k = it.k, top = k.platz === 'boden' || k.platz === 'tv' ? y - k.h : k.platz === 'tisch' ? y - k.h : y;
+  if (k.grp === 'musik' && k.platz === 'boden' && k.id !== 'keyboard') slot('music', 'back', x + (k.w >> 1), { st: 'music' });
+  if (window.DINGE && DINGE.isNew(it.e)) { const sx = x + k.w - 1, sy = top + 1; an(() => sparkle(sx, sy)); }
+  return res;
+}
+function takeG(grp, platz) { if (!M.items) return null; for (const it of M.items) if (it.k.grp === grp && !M.taken.has(it.k.id) && (!platz || it.k.platz === platz)) { M.taken.add(it.k.id); return it; } return null; }
+function rugAt(x, w, defC) { const it = takeG('teppich'); if (it) { putAt(it, x, M.fy, w); return; } if (defC) rug(x, M.fy, w, defC); }
+function fill() {   // freie Plätze mit dem Rest füllen: Boden, Decke, Wand, Tische
+  if (!M.items) return; const { x, y, w, fy } = M, x0 = x + 2, x1 = x + w - 2;
+  for (const it of M.items) { const k = it.k; if (M.taken.has(k.id)) continue; let px = null, py = 0;
+    if (k.platz === 'boden') { px = fitX(k.w, fy - k.h, fy, x0, x1); py = fy; if (px != null) ob(px, px + k.w, fy - k.h, fy); }
+    else if (k.platz === 'decke') { if (k.h > M.h - 18) continue; px = fitX(k.w, y, y + k.h, x0 + 2, x1 - 2); py = y; if (px != null) ob(px, px + k.w, y, y + k.h); }
+    else if (k.platz === 'wand') { const yy = y + 3 + (k.h <= 11 ? 2 : 0); if (yy + k.h > fy - 4) continue; px = fitX(k.w, yy, yy + k.h, x0 + 1, x1 - 1); py = yy; if (px != null) ob(px, px + k.w, yy, yy + k.h); }
+    else if (k.platz === 'tisch') { for (const s of M.surf) if (s.x1 - s.u >= k.w && !hitO(s.u, s.u + k.w, s.y - k.h, s.y - 1)) { px = s.u; py = s.y; s.u += k.w + 1; ob(px, px + k.w, py - k.h, py); if (s.front) { const a = px, b = py; M.taken.add(k.id); M.front.push(() => putAt(it, a, b)); px = null; } break; } }
+    if (px != null) putAt(it, px, py); }
+}
+function wallDeco(w, h, fn) { const y0 = M.y + 5, px = fitX(w, y0, y0 + h, M.x + 3, M.x + M.w - 3); if (px == null) return false; ob(px, px + w, y0, y0 + h); fn(px, y0); return true; }
+function lampR(x, k) { ob(x - 5, x + 6, M.y, M.y + 10); lamp(x, k); }
+function winR(x, y, w, h, cur, style) { ob(x - 3, x + w + 3, y - 3, y + h + 3); if (M.wins) M.wins.push([x, y, w, h]); win(x, y, w, h, cur, style); }
+function pet(x, fy, onBed) {   // Haustier des Haushalts: Katze (rollt sich nachts ein) oder Hund im Korb
+  const p = M.pet; if (!p) return; const s = M.hs >> 3;
+  if (p === 'dog') { const c = ['#b8844a', '#f2efe6', '#3a2a20', '#d8b070'][s & 3], d = sh(c, -0.25); R(x - 1, fy - 3, 14, 3, '#a8744a'); R(x - 1, fy - 4, 14, 1, '#c8945a'); R(x, fy - 2, 12, 1, '#c8302c');
+    R(x + 1, fy - 6, 8, 3, c); R(x + 8, fy - 7, 4, 4, c); P(x + 11, fy - 5, '#1e1c22'); R(x + 8, fy - 8, 2, 2, d); const zz = NF > 0.6; if (!zz) P(x + 10, fy - 6, '#1e1c22'); else R(x + 9, fy - 6, 2, 1, sh(c, -0.4));
+    an(() => { const wg = blink(zz ? 0.4 : 3, s) & 1; R(x - 1, fy - 6 - wg, 2, 1, c); P(x - 2, fy - 7 + wg * 0, d); }); return; }
+  const c = ['#e08a3c', '#8a8c92', '#2a2420', '#f0e4c6'][s & 3], d = sh(c, -0.3);
+  if (onBed || NF > 0.6) { R(x, fy - 3, 7, 3, c); R(x + 1, fy - 4, 5, 1, c); R(x + 5, fy - 5, 3, 3, c); P(x + 5, fy - 6, c); P(x + 7, fy - 6, c); R(x + 6, fy - 4, 2, 1, sh(c, -0.4)); R(x - 1, fy - 1, 4, 1, d); if (s & 4) R(x + 2, fy - 2, 2, 1, '#fff');
+    an(() => { const b = blink(0.5, s) & 1; R(x + 1, fy - 4 - b, 4, 1, b ? c : 'rgba(0,0,0,0)'); }); }
+  else cat(x, fy, s);
+}
+const STYLE_OF = () => M.sty || styleOf(M.seed, M.kind, M.tier, M.v);
 const ROOMS = {
   kitchen() {
-    const { x, y, w, fy, tier: t } = M, cab = ['#b8ab8c', '#d98a3c', '#7a4a2a'][t], topC = ['#8a8474', '#f2e8d0', '#d8d2c8'][t]; wallp(TW.kitchen[t][0], TW.kitchen[t][1], t === 1 ? '#e2c878' : null); floorC(t === 0 ? '#a89a82' : '#d8c8a0');
+    const { x, y, w, fy, tier: t } = M, S = STYLE_OF(), cab = [S.acc === '#c8642a' ? '#c89a6a' : '#b8ab8c', ['#d98a3c', '#c8a050', '#7a9a6a', '#e8dcc0'][M.hs & 3], ['#7a4a2a', '#e8e0d0', '#5a3a22'][M.hs % 3]][t], topC = ['#8a8474', '#f2e8d0', '#d8d2c8'][t];
+    wallp(S.w[0], S.w[1], S.w[2]); floorS(S.f);
     const cook = N('cook') > 0, eat = N('eat') > 0, r = rnd(M.seed);
-    // Kühlschrank
-    const fc = t === 0 ? '#a8c8b8' : t === 1 ? '#f2efe6' : '#e8dcc0'; box(x + 2, fy - 23, 10, 23, fc, sh(fc, -0.4)); R(x + 3, fy - 16, 8, 1, sh(fc, -0.3)); R(x + 10, fy - 21, 1, 4, '#8a8c92'); R(x + 10, fy - 13, 1, 5, '#8a8c92'); P(x + 5, fy - 12, '#c8302c'); R(x + 6, fy - 9, 3, 3, '#fff8d0'); P(x + 7, fy - 8, '#e0509a'); if (t === 0) { P(x + 4, fy - 3, '#8a6a4a'); P(x + 5, fy - 2, '#8a6a4a'); } R(x + 4, fy - 26, 4, 3, '#e07a2c'); R(x + 9, fy - 25, 2, 2, '#2c58b0');
-    // Unterschrank mit Herd und Spüle
-    const cx = x + 14, cw = Math.min(30, w - 44); box(cx, fy - 10, cw, 10, cab); R(cx, fy - 11, cw, 2, topC); R(cx + 11, fy - 9, 1, 9, sh(cab, -0.3)); if (!DRY) for (let i = cx + 14; i < cx + cw - 3; i += 7) { R(i, fy - 7, 5, 5, sh(cab, 0.1)); P(i + 2, fy - 6, '#e8d090'); }
-    box(cx + 1, fy - 9, 10, 9, t === 0 ? '#d8d2c2' : '#f2efe6'); R(cx + 3, fy - 6, 6, 4, '#2a2420'); if (cook) R(cx + 4, fy - 5, 4, 2, '#ff9a3c'); P(cx + 3, fy - 8, '#c8302c'); P(cx + 5, fy - 8, '#1e1c22'); P(cx + 7, fy - 8, '#1e1c22');
-    R(cx + 2, fy - 14, 6, 3, '#8a8c92'); R(cx + 1, fy - 14, 8, 1, '#c4ccd4'); P(cx + 9, fy - 13, '#1e1c22'); if (cook && !DRY) { const f = blink(3) % 3; P(cx + 3 + f, fy - 16 - f, 'rgba(255,255,255,.8)'); P(cx + 6 - f, fy - 17 - (f ^ 1), 'rgba(255,255,255,.6)'); P(cx + 4, fy - 19 - f, 'rgba(255,255,255,.35)'); }
+    // Kühlschrank (arm: alter, runder; reich: Kühl-Gefrier-Kombi)
+    const fc = t === 0 ? '#a8c8b8' : t === 1 ? '#f2efe6' : '#e8dcc0', fh = t === 2 ? 26 : 23; box(x + 2, fy - fh, 10, fh, fc, sh(fc, -0.4)); R(x + 3, fy - fh + 1, 8, 1, sh(fc, 0.15)); R(x + 3, fy - (t === 2 ? 15 : 16), 8, 1, sh(fc, -0.3)); R(x + 10, fy - fh + 2, 1, 4, '#8a8c92'); R(x + 10, fy - 13, 1, 5, '#8a8c92');
+    if (t === 0) { R(x + 2, fy - fh, 1, 1, '#000'); R(x + 11, fy - fh, 1, 1, '#000'); P(x + 4, fy - 3, '#8a6a4a'); P(x + 5, fy - 2, '#8a6a4a'); } else { P(x + 5, fy - 12, '#c8302c'); R(x + 6, fy - 9, 3, 3, '#fff8d0'); P(x + 7, fy - 8, '#e0509a'); R(x + 4, fy - 20, 2, 2, '#f0c82c'); }
+    ob(x + 2, x + 12, fy - fh, fy); surf(x + 2, x + 12, fy - fh);
+    // Unterschrank mit Herd und Spüle, Fliesenspiegel
+    const cx = x + 14, cw = Math.min(30, w - 44); if (t > 0 && !DRY) { R(cx, fy - 20, cw, 9, S.w[2]); for (let i = cx + 2; i < cx + cw; i += 4) R(i, fy - 20, 1, 9, sh(S.w[2], -0.12)); R(cx, fy - 16, cw, 1, sh(S.w[2], -0.12)); }
+    box(cx, fy - 10, cw, 10, cab); R(cx, fy - 11, cw, 2, topC); R(cx, fy - 11, cw, 1, sh(topC, 0.2)); R(cx + 11, fy - 9, 1, 9, sh(cab, -0.3)); if (!DRY) for (let i = cx + 14; i < cx + cw - 3; i += 7) { R(i, fy - 7, 5, 5, sh(cab, 0.1)); P(i + 2, fy - 6, '#e8d090'); }
+    box(cx + 1, fy - 9, 10, 9, t === 0 ? '#d8d2c2' : '#f2efe6'); R(cx + 3, fy - 6, 6, 4, '#2a2420'); R(cx + 3, fy - 6, 6, 1, '#4a4440'); if (cook) an(() => R(cx + 4, fy - 5, 4, 2, blink(4) & 1 ? '#ff9a3c' : '#ffb85a')); P(cx + 3, fy - 8, '#c8302c'); P(cx + 5, fy - 8, '#1e1c22'); P(cx + 7, fy - 8, '#1e1c22');
+    // Topf auf dem Herd: Deckel hüpft und dampft beim Kochen
+    R(cx + 2, fy - 14, 6, 3, t === 2 ? '#c8302c' : '#8a8c92'); R(cx + 1, fy - 14, 8, 1, t === 2 ? '#e0504c' : '#c4ccd4'); P(cx + 9, fy - 13, '#1e1c22');
+    if (cook) an(() => { const f = blink(3) % 3; P(cx + 4, fy - 15 - (blink(2) & 1), '#5a5c64'); P(cx + 3 + f, fy - 16 - f, 'rgba(255,255,255,.8)'); P(cx + 6 - f, fy - 17 - (f ^ 1), 'rgba(255,255,255,.6)'); P(cx + 4, fy - 19 - f, 'rgba(255,255,255,.35)'); });
     if (cw >= 22) { R(cx + 15, fy - 12, 6, 1, '#c4ccd4'); R(cx + 19, fy - 15, 1, 3, '#c4ccd4'); R(cx + 17, fy - 15, 3, 1, '#c4ccd4'); }
-    if (t === 2 && cw >= 28) { box(cx + cw - 8, fy - 17, 7, 6, '#e8e0d0'); R(cx + cw - 7, fy - 16, 4, 4, '#2a3430'); }
-    // Hängeschränke, Uhr
-    box(cx, y + 6, cw, 9, cab); if (!DRY) for (let i = cx + 1; i < cx + cw - 3; i += 7) { R(i, y + 7, 6, 7, sh(cab, 0.12)); P(i + 4, y + 12, '#e8d090'); } R(cx + 12, y + 17, 9, 1, '#8a8c92'); if (!DRY) for (let i = 0; i < 3; i++) R(cx + 13 + i * 3, y + 18, 1, 3, ['#c4ccd4', '#7a4e2c', '#c8302c'][i]);
-    clock(x + 7, y + 6);
+    ob(cx, cx + cw, fy - 20, fy); if (cw >= 26) surf(cx + 22, cx + cw - 1, fy - 11);
+    // Hängeschränke
+    box(cx, y + 6, cw, 9, cab); if (!DRY) for (let i = cx + 1; i < cx + cw - 3; i += 7) { R(i, y + 7, 6, 7, sh(cab, 0.12)); P(i + 4, y + 12, '#e8d090'); } R(cx + 12, y + 17, 9, 1, '#8a8c92'); if (!DRY) for (let i = 0; i < 3; i++) R(cx + 13 + i * 3, y + 18, 1, 3, ['#c4ccd4', '#7a4e2c', '#c8302c'][i]); ob(cx - 1, cx + cw + 1, y + 5, y + 21);
     slot('cook', 'back', cx + 6, { st: 'cook' });
-    // Essplatz
-    const tw = 16, tx0 = x + w - tw - 9; win(tx0 + 2, y + 7, 12, 11, t === 1 ? '#c8302c' : t === 2 ? '#f0e4c6' : null, 'cafe'); lamp(tx0 + 8, t === 0 ? 0 : t === 2 ? 2 : 1);
-    chair(tx0 - 3, fy, 1, t === 2 ? '#6a3e22' : '#9a6a3a'); chair(tx0 + tw + 3, fy, -1, t === 2 ? '#6a3e22' : '#9a6a3a'); slot('eat|idle', 'sitS', tx0 - 3, { dir: 1, st: 'eat' }); slot('eat|idle', 'sitS', tx0 + tw + 3, { dir: -1, st: 'eat' }); slot('eat', 'sitF', tx0 + 8, { st: 'eat' });
-    table(tx0, fy, tw, t === 2 ? '#7a4a2a' : '#b8844a', 9); if (t > 0) M.front.push(() => { R(tx0 + 1, fy - 9, tw - 2, 1, t === 1 ? '#f2efe6' : '#e8dcc0'); if (t === 1 && !DRY) for (let i = tx0 + 2; i < tx0 + tw - 1; i += 2) P(i, fy - 9, '#c8302c'); });
-    M.front.push(() => { if (eat) { R(tx0 + 2, fy - 10, 4, 1, '#f2efe6'); R(tx0 + tw - 6, fy - 10, 4, 1, '#f2efe6'); R(tx0 + 7, fy - 12, 3, 2, '#c8302c'); R(tx0 + 6, fy - 12, 5, 1, '#8a8c92'); if (!DRY) P(tx0 + 8, fy - 14 - (blink(3) & 1), 'rgba(255,255,255,.7)'); } else { R(tx0 + 6, fy - 11, 5, 2, '#8a5a34'); P(tx0 + 7, fy - 12, '#c8302c'); P(tx0 + 9, fy - 12, '#f0c82c'); P(tx0 + 8, fy - 13, '#2e8a44'); } });
-    if (w > 70) { picture(cx + cw + 4, y + 9, 6, 5, (r() * 4) | 0); }
+    // Essplatz mit Fenster
+    const tw = 16, tx0 = x + w - tw - 9; winR(tx0 + 2, y + 7, 12, 11, t === 1 ? S.acc : t === 2 ? '#f0e4c6' : null, 'cafe'); lampR(tx0 + 8, t === 0 ? 0 : t === 2 ? 2 : 1);
+    const chc = t === 2 ? '#6a3e22' : t === 0 ? '#8a8c92' : '#9a6a3a'; chair(tx0 - 3, fy, 1, chc); chair(tx0 + tw + 3, fy, -1, chc); slot('eat|idle', 'sitS', tx0 - 3, { dir: 1, st: 'eat' }); slot('eat|idle', 'sitS', tx0 + tw + 3, { dir: -1, st: 'eat' }); slot('eat', 'sitF', tx0 + 8, { st: 'eat' });
+    ob(tx0 - 7, tx0 + tw + 7, fy - 14, fy);
+    table(tx0, fy, tw, t === 2 ? '#7a4a2a' : t === 0 ? '#c8c0a8' : '#b8844a', 9); if (t > 0) M.front.push(() => { R(tx0 + 1, fy - 9, tw - 2, 1, t === 1 ? '#f2efe6' : '#e8dcc0'); if (t === 1 && !DRY) for (let i = tx0 + 2; i < tx0 + tw - 1; i += 2) P(i, fy - 9, S.acc); });
+    M.front.push(() => { if (eat) { R(tx0 + 2, fy - 10, 4, 1, '#f2efe6'); R(tx0 + tw - 6, fy - 10, 4, 1, '#f2efe6'); R(tx0 + 7, fy - 12, 3, 2, S.acc); R(tx0 + 6, fy - 12, 5, 1, '#8a8c92'); an(() => P(tx0 + 8, fy - 14 - (blink(3) & 1), 'rgba(255,255,255,.7)')); } else { R(tx0 + 6, fy - 11, 5, 2, '#8a5a34'); P(tx0 + 7, fy - 12, '#c8302c'); P(tx0 + 9, fy - 12, '#f0c82c'); P(tx0 + 8, fy - 13, '#2e8a44'); } });
+    if (!M.items || !M.items.some(it => it.k.id === 'kuckucksuhr')) { clock(x + 7, y + 6); ob(x + 3, x + 11, y + 2, y + 10); }   // Küchenuhr nur ohne Kuckucksuhr
+    fill();
+    if (w > 70) wallDeco(8, 7, (px, py) => picture(px + 1, py + 1, 6, 5, (r() * 4) | 0));
     slot('idle', 'stand', cx + cw - 5, { st: 'home' });
   },
   living() {
-    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed); wallp(TW.living[t][0], TW.living[t][1], t === 1 ? '#c07a34' : t === 2 ? '#a9b996' : null); if (t === 2) wains('#7a5234', 9); floorC(FLOOR[t]);
-    const tvOn = N('tv') + N('tvk') > 0 && !M.allAsleep, sc = [['#8a6a4a'], ['#c8642a', '#6a7438', '#b8862c'], ['#5a2a2a', '#22305a', '#3a5a4a']][t], col = sc[(r() * sc.length) | 0];
-    const tvw = t === 0 ? 12 : t === 2 ? 20 : 16, tvx = x + w - tvw - 3; tvset(tvx, fy, t, tvOn);
-    let sx = x + 3; if (t > 0) { stereo(x + 8, fy, t); sx = x + 23; slot('music', 'back', x + 13, { st: 'music' }); } else { crate(x + 2, fy, 10, 7); boombox(x + 2, fy - 7); sx = x + 15; slot('music', 'back', x + 7, { st: 'music' }); }
-    const room = tvx - sx - 4, n = room >= 46 ? 3 : room >= 30 ? 3 : 2; rug(sx - 1, fy, n * 8 + 14, t === 2 ? '#7c1c30' : t === 1 ? '#6a7438' : '#8a7a5a');
-    win(sx + n * 4 - 5, y + 6, 14, 11, t === 0 ? '#b0a888' : t === 1 ? '#e8c060' : '#7c1c30'); lamp(sx + n * 4 + 2 + 14, t === 0 ? 0 : t === 2 ? 2 : 1);
-    sofa(sx, fy, n, col, 'tv|read|idle|nap', { patch: t === 0, cush: t === 2 ? '#c8a040' : t === 1 ? '#f0e4c6' : null, so: { st: 'tv' } });
-    let ax = sx + n * 8 + 7; if (tvx - ax >= 16 && t > 0) { armchair(ax, fy, sh(col, -0.1), 'read|tv|idle', { st: 'read' }); ax += 14; }
-    if (tvx - ax >= 7) plant(ax + 3, fy, t === 0 ? 0 : 1);
-    picture(x + 4, y + 8, 7, 6, (r() * 8) | 0); if (w > 66) picture(tvx + 2, y + 9, 8, 6, 1 + ((r() * 3) | 0) * 2 + (t === 2 ? 4 : 0)); if (t === 2) clock(x + 16, y + 10);
-    if ((M.seed >> 3) % 3 !== 0) { const cs = M.seed >> 5; M.front.push(() => { if (N('tv') < n) cat(sx + n * 8 - 6, fy - 6, cs); else cat(tvx - 9, fy, cs); }); }
-    slot('tvk|play', 'floor', tvx - 7, { st: 'tv' }); slot('idle', 'stand', sx + n * 8 + 9, { st: 'home' }); slot('idle', 'stand', x + w - 30, { st: 'home', dir: -1 });
+    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed), S = STYLE_OF(); wallp(S.w[0], S.w[1], S.w[2]); if (t === 2 && S.w[1] !== 'wood') wains('#7a5234', 9); floorS(S.f);
+    const tvI = takeG('tv'); M.tvOn = !!tvI && N('tv') + N('tvk') > 0 && !M.allAsleep;
+    let tvx = x + w - 2, tvG = null; if (tvI) { tvx = x + w - tvI.k.w - 3; tvG = putAt(tvI, tvx, fy) || { x: tvx, w: tvI.k.w, top: fy - tvI.k.h, cab: fy - 8 }; ob(tvx, tvx + tvI.k.w, tvG.top - 6, fy); const v = takeG('tv2'); if (v) putAt(v, tvx, fy, tvG); }
+    // Musik-Ecke links (was der Haushalt hat), sonst bleibt der Platz für Pflanze/Regal
+    let sx = x + 4; const mu = takeG('musik', 'boden'); if (mu) { putAt(mu, x + 3, fy); ob(x + 3, x + 3 + mu.k.w, fy - mu.k.h, fy); sx = x + 6 + mu.k.w; }
+    else if (t === 0) { crate(x + 2, fy, 10, 7); ob(x + 2, x + 12, fy - 7, fy); surf(x + 3, x + 11, fy - 7); sx = x + 15; }
+    const seat = takeG('sitz'), space = tvx - sx - 4 - (seat ? seat.k.w + 2 : t > 0 ? 14 : 0), n = space >= 28 ? 3 : 2, sw = n * 8 + 4, col = t === 0 ? '#8a6a4a' : S.acc2 === S.acc ? sh(S.acc, -0.15) : S.acc2;
+    rugAt(sx - 1, sw + 10, t === 2 ? '#7c1c30' : t === 1 ? '#6a7438' : null);
+    winR(sx + (sw >> 1) - 7, y + 6, 14, 11, t === 0 ? '#b0a888' : sh(S.acc, 0.25)); lampR(sx + sw + 4, t === 0 ? 0 : t === 2 ? 2 : 1);
+    sofa(sx, fy, n, col, tvI ? 'tv|read|idle|nap' : 'read|idle|nap', { patch: t === 0, cush: t === 2 ? '#c8a040' : t === 1 ? '#f0e4c6' : null, so: { st: tvI ? 'tv' : 'read' } }); ob(sx - 1, sx + sw + 1, fy - 15, fy);
+    // Couchtisch vorn (verdeckt die Füße, trägt Kleinkram)
+    if (t > 0) { const cx0 = sx + 3, cw0 = sw - 6; M.front.push(() => { R(cx0, fy - 5, cw0, 1, t === 2 ? '#5a2a14' : '#9a6a3a'); R(cx0, fy - 5, cw0, 1, sh(t === 2 ? '#7a4a2a' : '#b8844a', 0.1)); R(cx0 + 1, fy - 4, 1, 4, '#5a3a22'); R(cx0 + cw0 - 2, fy - 4, 1, 4, '#5a3a22'); R(cx0 + 2, fy - 4, cw0 - 4, 1, t === 2 ? '#e8dcc0' : 'rgba(0,0,0,0)'); }); surf(cx0 + 1, cx0 + cw0 - 1, fy - 5, true); }
+    let ax = sx + sw + 3; if (seat && tvx - ax >= seat.k.w) { putAt(seat, ax, fy); ob(ax, ax + seat.k.w, fy - seat.k.h, fy); ax += seat.k.w + 1; } else if (t > 0 && tvx - ax >= 13) { armchair(ax, fy, sh(col, -0.1), 'read|tv|idle', { st: 'read' }); ob(ax, ax + 12, fy - 17, fy); ax += 13; }
+    if (M.pet) { const onS = N('tv') + N('read') + N('idle') + N('nap') < n; if (onS && M.pet === 'cat' && NF < 0.6) M.front.push(() => pet(sx + sw - 10, fy - 6)); else { const px = fitX(M.pet === 'dog' ? 14 : 9, fy - 7, fy, sx, tvx); if (px != null) { ob(px, px + 10, fy - 7, fy); M.front.push(() => pet(px + 1, fy)); } } }
+    fill();
+    if (!M.items || !M.items.some(it => it.k.platz === 'wand' && M.taken.has(it.k.id))) wallDeco(9, 8, (px, py) => picture(px + 1, py + 1, 7, 6, (r() * 8) | 0));
+    if (t === 2) wallDeco(8, 8, (px, py) => clock(px + 4, py + 4));
+    slot('tvk|play|game', 'floor', tvx - 7, { st: 'tv' }); slot('idle', 'stand', sx + sw + 5, { st: 'home' }); slot('idle', 'stand', x + w - 30, { st: 'home', dir: -1 });
   },
   bedroom() {
-    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed); wallp(TW.bed[t][0], TW.bed[t][1], t === 1 ? '#b79cc0' : t === 2 ? '#96a8be' : null); floorC(FLOOR[t]);
-    const bc = [['#8a8c92'], ['#c8642a', '#2e6a8a', '#b84a6a'], ['#7c1c30', '#22305a', '#2a5a48']][t], col = bc[(r() * bc.length) | 0], n = M.beds || 2, bw = n > 1 ? 34 : 28, bx = x + 4;
-    win(bx + 14, y + 6, 13, 11, t === 0 ? null : t === 1 ? '#f0e4c6' : sh(col, 0.2)); lamp(bx + bw + 6, t === 0 ? 0 : t === 2 ? 2 : 1);
-    bed(bx, fy, bw, t, col, n); nightstand(bx + bw + 1, fy, t, M.lit && NF > 0.4);
-    const wx = x + w - 19; if (t === 0) { R(wx, fy - 22, 15, 1, '#8a8c92'); R(wx, fy - 22, 1, 22, '#8a8c92'); R(wx + 14, fy - 22, 1, 22, '#8a8c92'); if (!DRY) for (let i = 0; i < 4; i++) R(wx + 2 + i * 3, fy - 21, 2, 9 + (i & 1) * 2, ['#c8302c', '#3e68a4', '#6a7438', '#d8c4a0'][i]); crate(wx + 2, fy, 10, 6); } else wardrobe(wx, fy, 16, t === 2 ? 30 : 27, t === 2 ? '#6a3e22' : '#a87444');
-    rug(bx + 4, fy, bw - 2, t === 2 ? '#c8a040' : '#9a8a6a'); picture(x + 5, y + 7, 6, 5, (r() * 8) | 0);
-    if (t === 2 && wx - (bx + bw + 9) >= 14) { const vx = bx + bw + 11; box(vx, fy - 9, 11, 9, '#6a3e22'); R(vx + 2, fy - 20, 7, 10, '#c8a040'); R(vx + 3, fy - 19, 5, 8, '#cfe4ea'); P(vx + 4, fy - 18, '#fff'); R(vx + 2, fy - 11, 2, 2, '#e0509a'); R(vx + 6, fy - 11, 1, 2, '#3fd8f0'); } else if (wx - (bx + bw + 9) >= 8) plant(bx + bw + 13, fy, 2);
+    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed), S = STYLE_OF(); wallp(S.w[0], S.w[1], S.w[2]); floorS(S.f);
+    const col = t === 0 ? '#8a8c92' : S.acc, n = M.beds || 2, bw = n > 1 ? 34 : 28, bx = x + 4;
+    winR(bx + 14, y + 6, 13, 11, t === 0 ? null : t === 1 ? '#f0e4c6' : sh(col, 0.2)); lampR(bx + bw + 6, t === 0 ? 0 : t === 2 ? 2 : 1);
+    bed(bx, fy, bw, t, col, n); ob(bx, bx + bw, fy - 18, fy); nightstand(bx + bw + 1, fy, t, M.lit && NF > 0.4); ob(bx + bw + 1, bx + bw + 8, fy - 13, fy);
+    const wx = x + w - 19; if (t === 0) { R(wx, fy - 22, 15, 1, '#8a8c92'); R(wx, fy - 22, 1, 22, '#8a8c92'); R(wx + 14, fy - 22, 1, 22, '#8a8c92'); if (!DRY) for (let i = 0; i < 4; i++) R(wx + 2 + i * 3, fy - 21, 2, 9 + (i & 1) * 2, ['#c8302c', '#3e68a4', '#6a7438', '#d8c4a0'][i]); crate(wx + 2, fy, 10, 6); } else wardrobe(wx, fy, 16, t === 2 ? 30 : 27, t === 2 ? '#6a3e22' : '#a87444'); ob(wx, wx + 16, fy - 31, fy);
+    // Kommode mit Spiegel (ab mittlerem Wohlstand, wenn Platz ist)
+    const kx = bx + bw + 10; if (t > 0 && wx - kx >= 15) { const c = t === 2 ? '#6a3e22' : '#b8844a'; box(kx, fy - 9, 13, 9, c); R(kx + 1, fy - 6, 11, 1, sh(c, -0.3)); P(kx + 6, fy - 4, '#e8d090'); P(kx + 6, fy - 7, '#e8d090'); R(kx + 3, fy - 19, 7, 9, t === 2 ? '#c8a040' : '#8a5a34'); R(kx + 4, fy - 18, 5, 7, '#cfe4ea'); P(kx + 5, fy - 17, '#fff'); P(kx + 7, fy - 13, '#b8d4dc'); ob(kx, kx + 13, fy - 20, fy); surf(kx + 1, kx + 3, fy - 9); surf(kx + 10, kx + 12, fy - 9); }
+    rugAt(bx + 4, bw - 2, t === 2 ? '#c8a040' : '#9a8a6a');
+    if (M.pet === 'cat' && NF > 0.6 && N('sleep') > 0) M.front.push(() => pet(bx + bw - 11, fy - 9, 1));
+    fill();
+    if (!M.items || !M.items.some(it => it.k.platz === 'wand' && M.taken.has(it.k.id))) wallDeco(8, 7, (px, py) => picture(px + 1, py + 1, 6, 5, (r() * 8) | 0));
     slot('idle', 'stand', wx - 4, { st: 'home', dir: -1 }); slot('idle', 'stand', bx + bw + 12, { st: 'home' });
   },
   kidroom() {
-    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed); wallp(TW.kid[t][0], TW.kid[t][1], '#f4fbff'); floorC(t === 0 ? FLOOR[0] : '#c8a468');
-    const bx = x + 3, bw = 26, c1 = ['#3e68a4', '#c8302c', '#2e8a44', '#e0509a'][(r() * 4) | 0], wood = t === 0 ? '#7a7e86' : '#b8844a', bunk = (M.kids || 1) > 1;
-    if (bunk) { bed(bx, fy, bw, t === 0 ? 0 : 1, c1, 1, { kid: 1, y: fy - 16 }); R(bx, fy - 31, 2, 31, wood); R(bx + bw - 2, fy - 26, 2, 26, wood); R(bx + bw - 5, fy - 16, 1, 16, wood); if (!DRY) for (let j = fy - 13; j < fy - 1; j += 4) R(bx + bw - 5, j, 3, 1, wood); }
+    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed), S = STYLE_OF(); wallp(S.w[0], S.w[1], S.w[2]); floorS(t === 0 ? FL.arm[0] : ['#c8a468', 'dielen']);
+    const bx = x + 3, bw = 26, c1 = S.acc, wood = t === 0 ? '#7a7e86' : '#b8844a', bunk = (M.kids || 1) > 1;
+    if (bunk) { bed(bx, fy, bw, t === 0 ? 0 : 1, c1, 1, { kid: 1, y: fy - 16 }); R(bx, fy - 31, 2, 31, wood); R(bx + bw - 2, fy - 26, 2, 26, wood); R(bx + bw - 5, fy - 16, 1, 16, wood); if (!DRY) for (let j = fy - 13; j < fy - 1; j += 4) R(bx + bw - 5, j, 3, 1, wood); ob(bx, bx + bw, fy - 32, fy); }
+    else ob(bx, bx + bw, fy - 18, fy);
     bed(bx, fy, bw, t === 0 ? 0 : 1, bunk ? sh(c1, 0.25) : c1, 1, { kid: 1 });
-    poster(bx + bw + 3, y + 5, (r() * 7) | 0); if (w > 58) poster(bx + bw + 16, y + 7, 1 + ((r() * 6) | 0)); if (!bunk) { poster(bx + 3, y + 4, 3 + ((r() * 3) | 0)); if (t > 0) R(bx + 15, y + 6, 7, 5, '#f4f0e4'), R(bx + 16, y + 7, 5, 3, ['#e0509a', '#f0c82c', '#3fd8f0'][(r() * 3) | 0]); }
-    const rx = x + w - 3; win(rx - 15, y + 6, 11, 10, t === 0 ? null : '#f0c82c'); lamp(x + (w >> 1) + 4, t === 0 ? 0 : 1);
-    if (t === 2 && w >= 62) { desk(rx - 17, fy, 17, '#b8844a', 'desk|game', 1, { st: 'desk' }); const on = N('desk') > 0; M.front.push(() => computer(rx - 16, fy - 10, on)); }
-    else if (t >= 1) { shelf(rx - 13, fy, 12, 20, 'toys', '#b8844a'); R(rx - 12, fy - 26, 8, 6, '#3a3c44'); screen(rx - 11, fy - 25, 5, 4, N('game') > 0, 3); slot('game', 'floor', rx - 20, { st: 'play' }); }
-    else crate(rx - 12, fy, 10, 7, '#9a7444');
-    rug(bx + bw + 2, fy, 20, ['#e07a2c', '#3fd8f0', '#f0c82c'][(r() * 3) | 0]); toys(bx + bw + 4, fy, M.seed); if (t > 0) teddy(bx + bw + 24, fy);
-    if (!DRY && NF > 0.3) { R(bx + bw + 1, fy - 5, 3, 3, '#fff2a0'); } if (NF > 0.3) lampAt(bx + bw + 2, fy - 4, '#ffe890', 14);
+    const rx = x + w - 3; winR(rx - 15, y + 6, 11, 10, t === 0 ? null : '#f0c82c'); lampR(x + (w >> 1) + 4, t === 0 ? 0 : 1);
+    if (!bunk) { wallDeco(9, 12, (px, py) => poster(px, py, 3 + ((r() * 3) | 0))); }
+    rugAt(bx + bw + 2, 20, ['#e07a2c', '#3fd8f0', '#f0c82c'][(r() * 3) | 0]);
+    if (!DRY && NF > 0.3) { R(bx + bw + 1, fy - 5, 3, 3, '#fff2a0'); } if (NF > 0.3) lampAt(bx + bw + 2, fy - 4, '#ffe890', 14); ob(bx + bw, bx + bw + 4, fy - 6, fy);
+    fill();
+    const posters = M.items ? M.items.filter(it => it.k.id.startsWith('poster') && M.taken.has(it.k.id)).length : 0; if (!posters) wallDeco(11, 13, (px, py) => poster(px, py, (r() * 7) | 0));
+    if (t >= 1 && !(M.items && M.items.some(it => it.k.id === 'heimcomputer' && M.taken.has(it.k.id)))) { const px = fitX(13, fy - 20, fy, x + 3, x + w - 3); if (px != null) { ob(px, px + 13, fy - 20, fy); shelf(px, fy, 12, 20, 'toys', '#b8844a'); } }
     slot('play|idle', 'floor', bx + bw + 9, { st: 'play' }); slot('play|idle', 'floor', bx + bw + 22, { st: 'play' }); slot('idle', 'stand', x + (w >> 1) + 12, { st: 'home' });
   },
   study() {
-    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed); wallp(['#c4bca4', '#c8b48a', '#8a9a8a'][t], t === 2 ? 'stripe' : 'plain', t === 2 ? '#7c8c7c' : null); floorC(FLOOR[t]);
-    shelf(x + 3, fy, 18, t === 0 ? 16 : 28, 'books', t === 2 ? '#6a3e22' : '#9a6a3a'); if (t === 0) { boombox(x + 5, fy - 16); }
-    win(x + 28, y + 6, 13, 11, t === 0 ? null : '#d8c4a0'); lamp(x + (w >> 1), t === 0 ? 0 : t === 2 ? 4 : 1);
-    const dx = x + w - 22; if (w >= 72) armchair(x + 24, fy, ['#8a6a4a', '#6a7438', '#5a2a2a'][t], 'read|idle|nap', { st: 'read' }); else slot('read|idle', 'back', x + 12, { st: 'read' });
-    if (t > 0) { desk(dx, fy, 18, t === 2 ? '#6a3e22' : '#b8844a', 'desk|idle', 1, { st: 'desk' }); const on = N('desk') > 0; M.front.push(() => computer(dx + 1, fy - 10, on)); poster(dx + 5, y + 6, 2 + ((r() * 4) | 0)); }
-    else { crate(dx + 4, fy, 12, 8); R(dx + 6, fy - 12, 8, 4, '#d8d0b8'); R(dx + 7, fy - 14, 6, 2, '#f2efe6'); picture(dx + 5, y + 8, 7, 6, 2); slot('desk|idle', 'stand', dx, { st: 'home', dir: 1 }); }
-    if (dx - (x + 40) >= 10) { const gx = x + 41; R(gx + 2, fy - 20, 1, 12, '#7a4e2c'); R(gx, fy - 9, 5, 7, '#c8642a'); R(gx + 1, fy - 10, 3, 1, '#c8642a'); P(gx + 2, fy - 6, '#2a1c18'); R(gx + 1, fy - 22, 3, 2, '#4a3020'); }
+    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed), S = STYLE_OF(); wallp(S.w[0], S.w[1], S.w[2]); floorS(S.f);
+    winR(x + 28, y + 6, 13, 11, t === 0 ? null : '#d8c4a0'); lampR(x + (w >> 1), t === 0 ? 0 : t === 2 ? 4 : 1);
+    let bk = M.items && M.items.find(it => it.k.id === 'buecherregal' && !M.taken.has(it.k.id)); if (bk) { putAt(bk, x + 3, fy); ob(x + 3, x + 17, fy - 27, fy); } else { shelf(x + 3, fy, 14, t === 0 ? 14 : 20, 'books', t === 2 ? '#6a3e22' : '#9a6a3a'); ob(x + 3, x + 17, fy - (t === 0 ? 14 : 20), fy); if (t === 0) surf(x + 4, x + 16, fy - 14); }
+    const pc = M.items && M.items.find(it => it.k.id === 'heimcomputer' && !M.taken.has(it.k.id)), dx = x + w - 24;
+    if (pc) { putAt(pc, dx - 2, fy); ob(dx - 2, dx + 24, fy - 20, fy); }
+    else if (t > 0) { desk(dx + 4, fy, 18, t === 2 ? '#6a3e22' : '#b8844a', 'desk|read|idle', 1, { st: 'read' }); ob(dx - 2, dx + 22, fy - 14, fy); surf(dx + 5, dx + 21, fy - 10, true); }
+    else { crate(dx + 6, fy, 12, 8); ob(dx + 6, dx + 18, fy - 8, fy); surf(dx + 7, dx + 17, fy - 8); slot('desk|idle', 'stand', dx + 2, { st: 'home', dir: 1 }); }
+    const seat = takeG('sitz'); if (seat && dx - (x + 19) >= seat.k.w) { putAt(seat, x + 19, fy); ob(x + 19, x + 19 + seat.k.w, fy - 20, fy); } else if (w >= 72) { armchair(x + 20, fy, ['#8a6a4a', '#6a7438', '#5a2a2a'][t], 'read|idle|nap', { st: 'read' }); ob(x + 20, x + 32, fy - 17, fy); } else slot('read|idle', 'back', x + 12, { st: 'read' });
+    fill();
+    if (!M.items || !M.items.some(it => it.k.platz === 'wand' && M.taken.has(it.k.id))) wallDeco(8, 7, (px, py) => picture(px + 1, py + 1, 6, 5, 2 + ((r() * 4) | 0)));
     slot('idle', 'stand', w >= 72 ? x + 42 : x + 26, { st: 'home' });
   },
   trailer() {
-    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed); wallp(t === 0 ? '#c8ac7c' : '#d8b478', 'panel', t === 0 ? '#b0946a' : '#c09a5c'); floorC(t === 0 ? '#8a8474' : '#b89a6a');
-    const col = ['#8a8c92', '#c8642a', '#2e6a8a'][t]; bed(x + 2, fy, 30, t === 0 ? 0 : 1, col, 2); win(x + 10, y + 5, 12, 8, t === 0 ? '#b0a888' : '#e8c060');
-    const kx = x + 36, cab = t === 0 ? '#b8ab8c' : '#d98a3c', cook = N('cook') > 0; box(kx, fy - 10, 20, 10, cab); R(kx, fy - 11, 20, 2, '#e8e0d0'); R(kx + 2, fy - 7, 6, 5, '#2a2420'); if (cook) R(kx + 3, fy - 6, 4, 2, '#ff9a3c'); R(kx + 2, fy - 14, 5, 3, '#8a8c92'); if (cook && !DRY) P(kx + 4, fy - 16 - (blink(3) & 1), 'rgba(255,255,255,.7)'); R(kx + 12, fy - 12, 5, 1, '#c4ccd4'); R(kx + 15, fy - 14, 1, 2, '#c4ccd4'); box(kx, y + 4, 20, 7, cab); R(kx + 10, y + 5, 1, 5, sh(cab, -0.3)); slot('cook', 'back', kx + 5, { st: 'cook' });
-    lamp(kx + 28, t === 0 ? 0 : 1); const tx0 = kx + 30; chair(tx0 - 3, fy, 1); chair(tx0 + 14, fy, -1); slot('eat|idle', 'sitS', tx0 - 3, { dir: 1, st: 'eat' }); slot('eat|idle', 'sitS', tx0 + 14, { dir: -1, st: 'eat' }); table(tx0, fy, 11, '#b8844a', 9); win(tx0, y + 5, 11, 8, t === 0 ? null : '#c8302c', 'cafe');
+    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed), S = STYLE_OF(); wallp(t === 0 ? '#c8ac7c' : '#d8b478', 'panel', t === 0 ? '#b0946a' : '#c09a5c'); floorS(t === 0 ? ['#8a8474', 'lino'] : ['#b89a6a', 'teppich']);
+    const col = t === 0 ? '#8a8c92' : S.acc; bed(x + 2, fy, 30, t === 0 ? 0 : 1, col, 2); ob(x + 2, x + 32, fy - 16, fy); winR(x + 10, y + 5, 12, 8, t === 0 ? '#b0a888' : '#e8c060');
+    const kx = x + 36, cab = t === 0 ? '#b8ab8c' : '#d98a3c', cook = N('cook') > 0; box(kx, fy - 10, 20, 10, cab); R(kx, fy - 11, 20, 2, '#e8e0d0'); R(kx + 2, fy - 7, 6, 5, '#2a2420'); if (cook) an(() => R(kx + 3, fy - 6, 4, 2, blink(4) & 1 ? '#ff9a3c' : '#ffb85a')); R(kx + 2, fy - 14, 5, 3, '#8a8c92'); R(kx + 1, fy - 14, 7, 1, '#c4ccd4');
+    if (cook) an(() => { const f = blink(3) % 3; P(kx + 4, fy - 16 - (blink(3) & 1), 'rgba(255,255,255,.7)'); P(kx + 3 + f, fy - 18 - f, 'rgba(255,255,255,.4)'); });
+    R(kx + 12, fy - 12, 5, 1, '#c4ccd4'); R(kx + 15, fy - 14, 1, 2, '#c4ccd4'); box(kx, y + 4, 20, 7, cab); R(kx + 10, y + 5, 1, 5, sh(cab, -0.3)); slot('cook', 'back', kx + 5, { st: 'cook' }); ob(kx, kx + 20, y + 3, fy); surf(kx + 8, kx + 19, fy - 11);
+    lampR(kx + 28, t === 0 ? 0 : 1); const tx0 = kx + 30; chair(tx0 - 3, fy, 1); chair(tx0 + 14, fy, -1); slot('eat|idle', 'sitS', tx0 - 3, { dir: 1, st: 'eat' }); slot('eat|idle', 'sitS', tx0 + 14, { dir: -1, st: 'eat' }); table(tx0, fy, 11, '#b8844a', 9); winR(tx0, y + 5, 11, 8, t === 0 ? null : S.acc, 'cafe'); ob(tx0 - 7, tx0 + 18, fy - 14, fy);
     const eat = N('eat') > 0; M.front.push(() => { if (eat) { R(tx0 + 2, fy - 10, 3, 1, '#f2efe6'); R(tx0 + 6, fy - 10, 3, 1, '#f2efe6'); } else { R(tx0 + 4, fy - 11, 3, 2, '#2e8a44'); P(tx0 + 5, fy - 12, '#f0c82c'); } });
-    const sx = tx0 + 20, n = w - (sx - x) - 16 >= 20 ? 2 : 1; sofa(sx, fy, n, t === 0 ? '#8a6a4a' : '#6a7438', 'tv|idle|nap|sleep', { patch: t === 0, so: { st: 'tv' } });
-    const tvx = x + w - 13; tvset(tvx, fy, 0, N('tv') > 0 && !M.allAsleep); poster(sx + 3, y + 3, (r() * 7) | 0);
-    if ((M.seed >> 3) % 2) { const cs = M.seed >> 5; M.front.push(() => cat(kx + 22, fy, cs)); }
+    const tvI = takeG('tv'); M.tvOn = !!tvI && N('tv') > 0 && !M.allAsleep; let tvx = x + w - 2; if (tvI) { tvx = x + w - tvI.k.w - 2; const gq = putAt(tvI, tvx, fy) || { top: fy - tvI.k.h }; ob(tvx, tvx + tvI.k.w, gq.top - 6, fy); const v = takeG('tv2'); if (v) putAt(v, tvx, fy, gq); }
+    const sx = tx0 + 20, n = tvx - sx - 4 >= 20 ? 2 : 1; sofa(sx, fy, n, t === 0 ? '#8a6a4a' : '#6a7438', (tvI ? 'tv|' : '') + 'idle|nap|sleep|read', { patch: t === 0, so: { st: tvI ? 'tv' : 'read' } }); ob(sx - 1, sx + n * 8 + 5, fy - 15, fy);
+    if (M.pet) { const px = fitX(10, fy - 7, fy, kx + 20, x + w - 2); if (px != null) { ob(px, px + 10, fy - 7, fy); M.front.push(() => pet(px, fy)); } }
+    fill(); if (!M.items || !M.items.some(it => it.k.platz === 'wand' && M.taken.has(it.k.id))) wallDeco(11, 13, (px, py) => poster(px, py, (r() * 7) | 0));
     slot('idle|play', 'floor', sx - 6, { st: 'home' }); slot('idle', 'stand', kx + 14, { st: 'home' });
   },
   flat() {   // kleine Wohnung in einem Block: v = 0 Familie, 1 Student, 2 Senioren
-    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed), v = M.v || 0, wc = v === 1 ? ['#b8b4a4', '#c8c0a0', '#a8b8c8'][t] : v === 2 ? ['#d0c4a8', '#d8c8b0', '#c8d0b8'][t] : ['#c8bc9c', '#e0b878', '#c0c8a8'][t];
-    wallp(wc, v === 2 ? 'flower' : v === 1 ? 'plain' : t === 0 ? 'plain' : 'stripe', sh(wc, -0.1)); floorC(v === 1 ? '#9a9484' : FLOOR[Math.min(t, 1)]);
-    if (M.vacant) { win(x + (w >> 1) - 6, y + 5, 12, 10, null); R(x + 4, fy - 5, 7, 5, '#b08a54'); R(x + 13, fy - 3, 5, 3, '#c49a64'); if (!DRY) { R(x + w - 12, y + 3, 1, 4, '#d8d8d0'); P(x + w - 13, y + 6, '#d8d8d0'); } return; }
-    const col = ['#8a8c92', '#c8642a', '#2e6a8a', '#b84a6a', '#6a7438'][(r() * 5) | 0], n = M.beds || 1, bw = n > 1 ? 24 : 19; bed(x + 1, fy, bw, v === 2 ? 1 : Math.min(t, 1), col, n);
-    win(x + 5, y + 5, 11, 9, v === 2 ? '#f0e4c6' : v === 1 ? null : '#e8c060'); lamp(x + bw + 6, v === 1 ? 0 : 1);
-    let ax = x + bw + 2; const tvx = x + w - 12;
-    if (v === 1) { poster(x + bw + 1, y + 4, (r() * 7) | 0); if (tvx - ax >= 20) { table(ax + 7, fy, 12, '#9a8a6a', 9); chair(ax + 3, fy, 1); slot('desk|eat|tv|read|idle', 'sitS', ax + 3, { dir: 1, st: 'learn' }); const on = N('desk') > 0; M.front.push(() => { R(ax + 9, fy - 13, 6, 4, '#d8d0b8'); R(ax + 10, fy - 12, 4, 2, on ? '#143a24' : '#26302e'); R(ax + 16, fy - 10, 2, 1, '#c8302c'); }); } boombox(tvx, fy); R(tvx + 2, fy - 12, 7, 4, '#e8dcc0'); R(tvx + 3, fy - 11, 5, 2, '#c8302c'); slot('music|idle', 'stand', tvx - 3, { st: 'music', dir: 1 }); }
-    else { armchair(ax, fy, v === 2 ? '#a86a6a' : sh(col, -0.15), 'tv|eat|read|idle', { st: 'tv' }); ax += 13; if (v === 2) { R(ax - 12, fy - 16, 10, 1, '#f6f0e0'); if (tvx - ax >= 5 && w < 60) plant(ax + 1, fy, 2); R(tvx, fy - 8, 10, 8, '#8a5a34'); R(tvx + 1, fy - 14, 8, 6, '#b8844a'); R(tvx + 2, fy - 13, 4, 4, '#3a2a1a'); P(tvx + 7, fy - 12, '#e8d090'); P(tvx + 7, fy - 10, '#e8d090'); if (w < 60) picture(tvx - 9, y + 6, 6, 5, 1 + ((r() * 2) | 0) * 2); if ((M.seed >> 2) & 1) { const cs = M.seed >> 4; M.front.push(() => cat(tvx + 1, fy - 14, cs)); } }
-      else { tvset(tvx, fy, 0, N('tv') > 0 && !M.allAsleep); if (M.kids && w < 60) { toys(ax + 1, fy, M.seed); } if (w < 60) picture(tvx - 9, y + 6, 6, 5, (r() * 4) | 0); } }
-    if (w >= 60) { const kx = tvx - 18, cab = v === 2 ? '#b8ab8c' : '#d98a3c', cook = N('cook') > 0; box(kx, fy - 10, 15, 10, cab); R(kx, fy - 11, 15, 2, '#e8e0d0'); R(kx + 2, fy - 7, 6, 5, '#2a2420'); if (cook) R(kx + 3, fy - 6, 4, 2, '#ff9a3c'); R(kx + 2, fy - 14, 5, 3, '#8a8c92'); if (cook && !DRY) P(kx + 4, fy - 16 - (blink(3) & 1), 'rgba(255,255,255,.7)'); P(kx + 11, fy - 6, '#e8d090'); box(kx, y + 9, 15, 7, cab); R(kx + 7, y + 10, 1, 5, sh(cab, -0.3)); slot('cook', 'back', kx + 5, { st: 'cook' }); }
-    slot('idle|cook|eat|play', 'stand', x + bw + 16, { st: 'home' }); slot('idle|play|sleepK', 'floor', x + w - 18, { st: 'home' });
+    const { x, y, w, fy, tier: t } = M, r = rnd(M.seed), v = M.v || 0, S = STYLE_OF();
+    if (M.vacant) { wallp('#d8d2c0', 'raufaser', '#c8c2ae'); floorS(['#a8a090', 'dielen']); win(x + (w >> 1) - 6, y + 5, 12, 10, null); R(x + 4, fy - 5, 7, 5, '#b08a54'); R(x + 13, fy - 3, 5, 3, '#c49a64'); R(x + 5, fy - 4, 5, 1, '#8a6a3a'); if (!DRY) { R(x + w - 12, y + 3, 1, 4, '#d8d8d0'); P(x + w - 13, y + 6, '#d8d8d0'); R(x + 3, fy - 2, 2, 2, '#e8e4d8'); } return; }
+    wallp(S.w[0], S.w[1], S.w[2]); floorS(v === 1 ? ['#9a9484', t ? 'teppich' : 'lino'] : S.f);
+    const col = t === 0 ? '#8a8c92' : S.acc, n = M.beds || 1, bw = n > 1 ? 24 : 19;
+    if (v === 1 && t === 0) { R(x + 2, fy - 4, bw, 4, '#d8d2c2'); R(x + 2, fy - 4, bw, 1, '#f2efe6'); R(x + 2, fy - 1, bw, 1, '#a8a294'); R(x + 3, fy - 7, 6, 3, '#fffdf4'); slot('sleep', 'lie', x + 7, { y: fy - 3, st: 'sleep' }); M.front.push(() => { if (M.used && M.slots.some((s2, i) => M.used[i] && s2.pose === 'lie')) { R(x + 9, fy - 6, bw - 8, 3, col); R(x + 9, fy - 6, 2, 3, '#fffdf4'); } else { R(x + 9, fy - 5, bw - 8, 2, col); } }); ob(x + 2, x + 2 + bw, fy - 8, fy); }   // Matratze auf dem Boden
+    else { bed(x + 1, fy, bw, v === 2 ? 1 : Math.min(t, 1), col, n); ob(x + 1, x + 1 + bw, fy - 16, fy); }
+    winR(x + 5, y + 5, 11, 9, v === 2 ? '#f0e4c6' : v === 1 ? null : sh(S.acc, 0.25)); lampR(x + bw + 7, v === 1 || t === 0 ? 0 : 1);
+    const tvI = takeG('tv'); M.tvOn = !!tvI && N('tv') > 0 && !M.allAsleep; let tvx = x + w - 2;
+    if (tvI && tvI.k.w <= 16) { tvx = x + w - tvI.k.w - 2; const gq = putAt(tvI, tvx, fy) || { top: fy - tvI.k.h }; ob(tvx, tvx + tvI.k.w, gq.top - 6, fy); const vv = takeG('tv2'); if (vv) putAt(vv, tvx, fy, gq); }
+    else if (tvI) { tvx = x + w - 18; const gq = putAt(Object.assign({}, tvI, { k: DINGE.get('tv_farb') }), tvx, fy) || { top: fy - 24 }; ob(tvx, tvx + 16, gq.top - 6, fy); }
+    let ax = x + bw + 3; const seat = takeG('sitz'); let kx = 0;
+    if (w >= 60 && !(v === 1 && t === 0) && (tvx - 17) - ax >= 12) { kx = tvx - 17; const cab = v === 2 ? '#b8ab8c' : t === 2 ? '#e8dcc0' : '#d98a3c', cook = N('cook') > 0; box(kx, fy - 10, 15, 10, cab); R(kx, fy - 11, 15, 2, '#e8e0d0'); R(kx + 2, fy - 7, 6, 5, '#2a2420'); if (cook) an(() => R(kx + 3, fy - 6, 4, 2, blink(4) & 1 ? '#ff9a3c' : '#ffb85a')); R(kx + 2, fy - 14, 5, 3, '#8a8c92'); R(kx + 1, fy - 14, 7, 1, '#c4ccd4'); if (cook) an(() => P(kx + 4, fy - 16 - (blink(3) & 1), 'rgba(255,255,255,.7)')); P(kx + 11, fy - 6, '#e8d090'); box(kx, y + 9, 15, 7, cab); R(kx + 7, y + 10, 1, 5, sh(cab, -0.3)); slot('cook', 'back', kx + 5, { st: 'cook' }); ob(kx, kx + 15, y + 8, fy); surf(kx + 9, kx + 14, fy - 11); }
+    const lim = kx || tvx;
+    if (v === 1 && t === 0) { const dx2 = ax + 1; if (tvx - dx2 >= 22) { table(dx2 + 6, fy, 12, '#9a8a6a', 9); chair(dx2 + 2, fy, 1); slot('desk|eat|tv|read|idle', 'sitS', dx2 + 2, { dir: 1, st: 'learn' }); surf(dx2 + 7, dx2 + 17, fy - 9, true); ob(dx2 - 2, dx2 + 18, fy - 13, fy); M.front.push(() => { R(dx2 + 13, fy - 11, 4, 2, '#f2efe6'); R(dx2 + 13, fy - 12, 3, 1, '#e8e4d8'); }); } }
+    else if (seat && lim - ax >= seat.k.w) { putAt(seat, ax, fy); ob(ax, ax + seat.k.w, fy - 20, fy); }
+    else if (lim - ax >= 12) { armchair(ax, fy, v === 2 ? '#a86a6a' : sh(col, -0.15), (tvI ? 'tv|' : '') + 'eat|read|idle|knit', { st: tvI ? 'tv' : 'read' }); ob(ax, ax + 12, fy - 17, fy); if (v === 2) R(ax + 2, fy - 17, 8, 2, '#f6f0e0'); }
+    if (M.kids && w >= 60) { const px = fitX(14, fy - 9, fy, x + 3, x + w - 3); if (px != null) { ob(px, px + 14, fy - 9, fy); R(px, fy - 9, 1, 9, '#b8844a'); R(px + 13, fy - 9, 1, 9, '#b8844a'); for (let i = px + 2; i < px + 13; i += 2) R(i, fy - 8, 1, 4, '#b8844a'); R(px + 1, fy - 4, 12, 2, '#f2ede0'); R(px + 1, fy - 2, 12, 1, '#b8844a'); R(px, fy - 9, 14, 1, '#d8a46a'); slot('sleepK', 'lie', px + 4, { y: fy - 3, st: 'sleep' }); const cc = S.acc; M.front.push(() => { if (M.used && M.slots.some((s2, i) => M.used[i] && s2.roles[0] === 'sleepK' && s2.pose === 'lie')) { R(px + 5, fy - 5, 8, 2, cc); } for (let i = px + 2; i < px + 13; i += 2) R(i, fy - 8, 1, 4, '#b8844a'); }); } }
+    if (M.pet) { const px = fitX(10, fy - 7, fy, x + 2, x + w - 2); if (px != null) { ob(px, px + 10, fy - 7, fy); M.front.push(() => pet(px, fy)); } }
+    fill();
+    if (!M.items || !M.items.some(it => it.k.platz === 'wand' && M.taken.has(it.k.id))) wallDeco(8, 7, (px, py) => (v === 1 ? poster(px - 1, py - 1, (r() * 7) | 0) : picture(px + 1, py + 1, 6, 5, (r() * 4) | 0)));
+    slot('idle|eat|play', 'stand', x + bw + 16, { st: 'home' }); slot('idle|play|sleepK|game', 'floor', x + w - 18, { st: 'home' });
   },
 };
 
@@ -499,7 +621,7 @@ Object.assign(ROOMS, {
     for (let i = 0; i < 6 && x + 30 + i * 11 < x + w - 50; i++) slot('pupil|cust', 'floor', x + 30 + i * 11, { st: 'play' });
     const sx = x + w - 44; R(sx, fy - 14, 3, 14, '#c8302c'); R(sx + 3, fy - 14, 4, 2, '#c8302c'); if (!DRY) for (let i = 0; i < 14; i++) R(sx + 7 + i, fy - 13 + i, 2, 2, '#f0c82c'); R(sx - 3, fy - 2, 2, 2, '#8a8c92'); win(x + w - 20, y + 10, 14, 12, '#f0c82c'); slot('staff', 'stand', x + 24, { st: 'work', dir: 1 }); slot('staff', 'stand', sx - 8, { st: 'work' }); slot('staff', 'stand', x + w - 12, { st: 'work', dir: -1 }); slot('staff', 'floor', x + 76, { st: 'play' }); slot('staff', 'stand', x + 60, { st: 'work' }); },
   stall() { const { x, y, w, fy } = M; wallp('#b07c50', 'boards', '#8e5e38'); floorC('#c8a860'); if (!DRY) { const r = rnd(M.seed); for (let i = 0; i < 12; i++) R(x + r() * (w - 3), fy - 1, 3, 1, '#e8c870'); } lamp(x + (w >> 1), 0);
-    const cow = (cx, c2) => { R(cx, fy - 12, 16, 8, '#f2efe6'); R(cx + 3, fy - 12, 5, 4, c2); R(cx + 10, fy - 9, 4, 4, c2); R(cx + 14, fy - 15, 6, 6, '#f2efe6'); R(cx + 17, fy - 12, 3, 3, '#f0c0b8'); P(cx + 16, fy - 13, '#1e1c22'); P(cx + 14, fy - 16, '#d8d2c2'); P(cx + 19, fy - 16, '#d8d2c2'); R(cx + 1, fy - 4, 2, 4, '#f2efe6'); R(cx + 5, fy - 4, 2, 4, '#f2efe6'); R(cx + 11, fy - 4, 2, 4, '#f2efe6'); R(cx + 14, fy - 4, 2, 4, '#f2efe6'); R(cx + 7, fy - 4, 3, 2, '#f0c0b8'); R(cx - 1, fy - 11 + (blink(1, cx) % 3 === 0 ? 1 : 0), 1, 5, '#d8d2c2'); };
+    const cow = (cx, c2) => { R(cx, fy - 12, 16, 8, '#f2efe6'); R(cx + 3, fy - 12, 5, 4, c2); R(cx + 10, fy - 9, 4, 4, c2); R(cx + 14, fy - 15, 6, 6, '#f2efe6'); R(cx + 17, fy - 12, 3, 3, '#f0c0b8'); P(cx + 16, fy - 13, '#1e1c22'); P(cx + 14, fy - 16, '#d8d2c2'); P(cx + 19, fy - 16, '#d8d2c2'); R(cx + 1, fy - 4, 2, 4, '#f2efe6'); R(cx + 5, fy - 4, 2, 4, '#f2efe6'); R(cx + 11, fy - 4, 2, 4, '#f2efe6'); R(cx + 14, fy - 4, 2, 4, '#f2efe6'); R(cx + 7, fy - 4, 3, 2, '#f0c0b8'); an(() => R(cx - 1, fy - 11 + (blink(1, cx) % 3 === 0 ? 1 : 0), 1, 5, '#d8d2c2')); };
     cow(x + 4, '#3a2a20'); if (w > 56) cow(x + 30, '#8a5a34'); M.front.push(() => { R(x + 1, fy - 9, w > 56 ? 54 : 26, 1, '#6a4428'); for (let i = x + 2; i < x + (w > 56 ? 54 : 26); i += 12) R(i, fy - 9, 1, 9, '#6a4428'); });
     const hx0 = x + w - 16; R(hx0, fy - 8, 13, 8, '#e0b850'); R(hx0, fy - 6, 13, 1, '#b89030'); R(hx0 + 6, fy - 8, 1, 8, '#b89030'); R(hx0 - 4, fy - 20, 1, 20, '#7a5430'); R(hx0 - 6, fy - 22, 5, 2, '#8a8c92'); R(hx0 - 9, fy - 5, 4, 5, '#8a8c92');
     slot('staff', 'stand', hx0 - 10, { st: 'work', dir: -1 }); slot('staff', 'stand', x + (w > 56 ? 56 : 28), { st: 'work', dir: -1 }); },
@@ -555,7 +677,29 @@ function plan(b, page) {
     for (let r = 0; r < rows; r++) { let x = 12; for (let c = 0; c < cols; c++) { const u = first + r * cols + c, fy = 124 - r * 36; if (u < U) { const oc = res.filter(p => (p.unit || 0) === u), k = oc.filter(p => p.age < 13).length; add('flat', x, fy - 33, ws[c], 33, { unit: u, v: t === 'studentenheim' ? 1 : t === 'seniorenheim' ? 2 : 0, vacant: !oc.length, kids: k, beds: Math.max(1, Math.min(2, oc.length - k)), tier: Math.min(tierOf(oc, t), t === 'siedlung' ? 2 : 1) }); } else add('treppe', x, fy - 33, ws[c], 33); x += ws[c] + 2; } }
     pl.first = first; pl.last = Math.min(U, first + per); pl.units = U; pl.shell = { kind: 'block', x0: 12, x1: 156, top: 124 - (rows - 1) * 36 - 33, wall: t === 'seniorenheim' ? '#e0d4b8' : t === 'studentenheim' ? '#b8a898' : '#c8c0b0', roof: '#6a6c74' }; }
   else { const z = BIZ[t], tot = z[2].reduce((s, r) => s + r[1], 0) + 2 * (z[2].length - 1); let x = Math.round((W - tot) / 2); const x0 = x; for (const r of z[2]) { add(r[0], x, 76, r[1], 48, { v: r[2], biz: 1, tier: 1 }); x += r[1] + 2; } pl.shell = { kind: 'shop', x0, x1: x - 2, top: 76, sign: z[0], signC: z[1], wall: '#d8ccb0', roof: sh(z[1], -0.2) }; }
+  if (pl.home) decorate(pl, res, b);   // INNEN
+  pl.fa = facade(b);
   return pl;
+}
+// INNEN: Haushalt, Besitz (DINGE), Stil und Haustier je Wohnraum
+const HOMEK = { kitchen: 1, living: 1, bedroom: 1, kidroom: 1, study: 1, trailer: 1, flat: 1 };
+const hhOf = ps => { const c = {}; let best = 0, n = 0; for (const p of ps) if (p.hh) { c[p.hh] = (c[p.hh] || 0) + 1; if (c[p.hh] > n) { n = c[p.hh]; best = +p.hh; } } return best; };
+function hhItems(ps) { const out = [], seen = new Set(); if (!window.DINGE) return out; for (const h of [...new Set(ps.map(p => p.hh).filter(Boolean))]) for (const e of DINGE.of(h)) { const k = DINGE.get(e.i); if (k && !seen.has(e.i)) { seen.add(e.i); out.push({ k, e }); } } const pr = it => it.k.prio + (it.k.grp !== 'tv' && DINGE.isNew(it.e) ? 40 : 0); return out.sort((a, c) => pr(c) - pr(a) || a.k.n - c.k.n); }   // neu Gekauftes bekommt zuerst einen Platz
+function petOf(ps, b, hs) {
+  try { const f = G.S.sl && G.S.sl.fol && G.S.sl.fol.pets, d = f && f[b.id]; if (d && d.kind === 'dog' && (!d.own || ps.some(p => p.id === d.own))) return 'dog'; } catch (e) { /* egal */ }
+  const lover = ps.some(p => (p.interests || []).includes('tiere') || (p.traits || []).includes('tierlieb')); return lover || (hs >> 3) % 4 === 0 ? ((hs >> 5) % 4 === 0 ? 'dog' : 'cat') : null;
+}
+function decorate(pl, res, b) {
+  const groups = pl.units ? pl.rooms.filter(r => r.kind === 'flat' && !r.vacant).map(r => [r, res.filter(p => (p.unit || 0) === r.unit)]) : [[null, res]];
+  for (const [rm0, ps] of groups) {
+    const rooms = rm0 ? [rm0] : pl.rooms.filter(r => HOMEK[r.kind]), hs = hhOf(ps) || ((b.id * 131 + 7 + (rm0 ? rm0.unit * 977 : 0)) | 0), its = hhItems(ps), pt = ps.length ? petOf(ps, b, hs) : null;
+    for (const r of rooms) { r.hs = hs; r.items = []; r.sty = styleOf(hs, r.kind, r.tier, r.v); r.pet = null; }
+    for (const it of its) { const tg = rooms.length === 1 ? rooms[0] : it.k.raum.map(k => rooms.find(r => r.kind === k)).find(Boolean); if (tg) tg.items.push(it); }
+    // Probelauf: was im Wunsch-Raum keinen Platz findet, wandert in den nächsten passenden Raum des Haushalts
+    if (rooms.length > 1) for (let pass = 0; pass < 2; pass++) { const left = []; DRY = 1; for (const r of rooms) { M = r; resetRoom(r); r.occ = r.occ || {}; try { ROOMS[r.kind](); } catch (e) { /* egal */ } for (const it of r.items) if (!r.taken.has(it.k.id)) left.push([it, r]); } DRY = 0; if (!left.length) break;
+      for (const [it, r0] of left) { const ks = it.k.raum, i0 = ks.indexOf(r0.kind), nx = ks.slice(i0 + 1).map(k => rooms.find(r => r.kind === k)).find(r => r && r !== r0); if (nx) { r0.items = r0.items.filter(q => q !== it); nx.items.push(it); nx.items.sort((a, c) => c.k.prio - a.k.prio); } } }
+    if (pt) { const pr = rooms.find(r => r.kind === 'living' || r.kind === 'flat' || r.kind === 'trailer'), bd = rooms.find(r => r.kind === 'bedroom'); if (pr) { pr.pet = pt; pr.bedRm = pt === 'cat' ? bd : null; } if (bd && pt === 'cat') bd.pet = 'cat'; }
+  }
 }
 
 // ---------- Wer ist drin und wo? ----------
@@ -568,13 +712,16 @@ function wants(p, b, pl, ctx) {
   if (!home) return { roles: ['eat', 'tv', 'idle', 'read'], st: 'visit' };
   if (a.sub === 'essen') { if (!kid && !ctx.cook && (p.kochlust || 0) >= 4) { ctx.cook = 1; return { roles: ['cook', 'eat', 'idle'] }; } return { roles: ['eat', 'idle', 'tv', 'cook'], st: 'eat' }; }
   if (kid) return { roles: HOUR >= 18 ? ['tvk', 'game', 'play', 'tv', 'idle'] : ['play', 'game', 'tvk', 'tv', 'idle'] };
-  const k = ((p.seed || p.id) >>> 3) % 4, hob = [['read', 'tv'], ['desk', 'read', 'tv'], ['music', 'tv'], ['tv', 'read']][k];
+  // INNEN: Hobby aus den Interessen (und was der Haushalt dafür hat: Gitarre, Keyboard, Konsole, Strickkorb …)
+  const I = p.interests || [], z = (p.seed || p.id) >>> 0, k = (z >>> 3) % 4, hob = [];
+  if (p.age >= 58 && (z & 1)) hob.push('knit'); if (I.includes('musik')) hob.push(z & 2 ? 'guitar' : 'keys', 'guitar', 'keys', 'music'); if (I.includes('lesen')) hob.push('read'); if (I.includes('arcade')) hob.push('game', 'desk'); if (I.includes('tanz')) hob.push('music');
+  hob.push(...[['read', 'tv'], ['desk', 'read', 'tv'], ['music', 'tv'], ['tv', 'read']][k]);
   if (a.sub === 'hobby') return { roles: hob.concat(['idle', 'eat']) };
-  return { roles: (HOUR >= 17 || HOUR < 6 ? ['tv', 'read'] : hob).concat(['idle', 'eat', 'desk']) };
+  return { roles: (HOUR >= 17 || HOUR < 6 ? ((z >>> 2) & 1 ? hob.slice(0, 2).concat(['tv', 'read']) : ['tv', 'read'].concat(hob)) : hob).concat(['idle', 'eat', 'desk']) };
 }
 function assign(st) {
   const pl = st.pl, b = pl.b, S = G.S;
-  for (const rm of pl.rooms) { M = rm; rm.slots = []; rm.front = []; rm.lamps = []; rm.occ = {}; rm.used = {}; rm.ppl = 0; rm.awake = 0; DRY = 1; try { ROOMS[rm.kind](); } catch (e) { /* Raum bleibt leer */ } DRY = 0; }
+  for (const rm of pl.rooms) { M = rm; resetRoom(rm); rm.occ = {}; rm.used = {}; rm.ppl = 0; rm.awake = 0; DRY = 1; try { ROOMS[rm.kind](); } catch (e) { /* Raum bleibt leer */ } DRY = 0; }
   const inside = S.people.filter(p => p.loc === b.id && p.st === 'in').sort((x, y) => x.id - y.id), ctx = { staff: inside.some(p => p.job === b.id && p.act && p.act.type === 'arbeit'), cust: inside.filter(p => p.job !== b.id).length, open: st.open }, figs = []; let more = 0;
   // Personal zuerst, dann der Rest (damit Theke und Ofen besetzt sind)
   const order = inside.filter(p => p.job === b.id).concat(inside.filter(p => p.job !== b.id));
@@ -585,7 +732,7 @@ function assign(st) {
     for (const role of w.roles) { for (const rm of rooms) { for (let i = 0; i < rm.slots.length; i++) { if (rm.used[i] || !rm.slots[i].roles.includes(role)) continue; if (role === 'sleep' && p.age < 13 && rm.kind !== 'kidroom' && rooms.some(r => r.kind === 'kidroom' && r.slots.some((s, j) => !r.used[j] && s.roles.includes('sleep')))) continue; got = { p, rm, si: i, role }; break; } if (got) break; } if (got) break; }
     if (!got) { more++; continue; }
     const s = got.rm.slots[got.si]; got.rm.used[got.si] = 1; got.rm.occ[got.role] = (got.rm.occ[got.role] || 0) + 1; got.rm.ppl++; if (!w.zz) got.rm.awake++;
-    got.zz = !!w.zz; got.st = w.st || (got.role === 'cook' ? 'cook' : got.role === 'eat' ? 'eat' : got.role === 'tv' || got.role === 'tvk' ? 'tv' : got.role === 'read' ? 'read' : got.role === 'music' ? 'music' : got.role === 'desk' ? (s.st || 'desk') : got.role === 'play' || got.role === 'game' ? 'play' : got.role === 'doc' ? 'doc' : s.st || 'home'); figs.push(got);
+    got.zz = !!w.zz; got.st = w.st || (got.role === 'cook' ? 'cook' : got.role === 'eat' ? 'eat' : got.role === 'tv' || got.role === 'tvk' ? 'tv' : got.role === 'read' ? 'read' : got.role === 'music' ? 'music' : got.role === 'desk' ? (s.st || 'desk') : got.role === 'play' ? 'play' : got.role === 'game' ? 'game' : got.role === 'knit' ? 'knit' : got.role === 'guitar' ? 'guitar' : got.role === 'keys' ? 'keys' : got.role === 'doc' ? 'doc' : s.st || 'home'); figs.push(got);
   }
   for (const rm of pl.rooms) rm.allAsleep = rm.ppl > 0 && !rm.awake;
   st.figs = figs; st.more = more; st.inside = inside.length;
@@ -624,7 +771,85 @@ const txt2W = s => { let n = 0; for (const ch of String(s).toUpperCase()) n += c
 function shopSign(st, lit) { const s = st.pl.shell, cx = (s.x0 + s.x1) >> 1, top = s.top, sw = txt2W(s.sign) + 10, sx = cx - (sw >> 1);
   R(sx + 4, top - 10, 2, 4, '#4a4c54'); R(sx + sw - 6, top - 10, 2, 4, '#4a4c54'); R(sx - 1, top - 26, sw + 2, 17, '#3a2a1a'); R(sx, top - 25, sw, 15, s.signC); R(sx, top - 25, sw, 1, sh(s.signC, 0.3)); R(sx, top - 11, sw, 1, sh(s.signC, -0.3)); txt2(s.sign, sx + 5, top - 23, lit ? '#fffbe0' : '#f4ecd0');
   if (!DRY) for (let i = sx + 2; i < sx + sw - 1; i += 4) { const l = lit && (blink(3) + i) % 3 !== 0; P(i, top - 26, l ? '#fff2a0' : '#c8a040'); P(i, top - 10, l ? '#fff2a0' : '#c8a040'); } if (lit) glow(cx, top - 18, sw * 0.62, '#ffd890', 0.28 * NF); }
+// ---------- Wohnhäuser von außen: Farben wie das Gebäude in der Stadt (world-art.js: Putz, Klinker, Ziegel je Variante) // INNEN ----------
+const FP = { creme: '#f0e4c6', rosa: '#e9a8b6', mint: '#a6d8be', himmel: '#8fc0dc', senf: '#dcab3c', koralle: '#ea7f68', weiss: '#f2efe6', beton: '#b4b0a4', flieder: '#b8a2d8', tuerkis: '#46b4ac', rosaD: '#c97f92', klinker: '#aa553c', klinker2: '#8c4232' };
+const TIL = [['#b4533a', '#9a4230', '#c6654a'], ['#6e4a36', '#5c3c2c', '#7e5840'], ['#4e545e', '#424851', '#5c6470'], ['#4e6e58', '#426050', '#5c7e66']];
+function facade(b) {
+  const t = b.t, vv = (b.v || 0) & 3, lv = b.lv || 1;
+  if (t === 'reihenhaus') { const c = [[FP.creme, FP.rosa, FP.mint], [FP.senf, FP.himmel, FP.creme], [FP.koralle, FP.creme, FP.flieder], [FP.mint, FP.weiss, FP.senf]][vv]; return { wall: c[1], nb: [c[0], c[2]], tiles: TIL[vv], plaster: 1, door: ['#2e8a3e', '#8a5a34', '#2c5cb0', '#c8342c'][vv] }; }
+  if (t === 'huette') return { wall: '#9a6a3e', logs: 1, tiles: [['#6a5a4a', '#5a4a3c', '#7a6a58'], TIL[3], TIL[0], TIL[2]][vv], door: ['#4e6e58', '#a83a2e', '#2c5cb0', '#b4842a'][vv] };
+  if (t === 'bungalow') return { wall: [FP.creme, FP.rosa, FP.mint, FP.himmel][vv], plaster: 1, flat: 1, frame: ['#8a5a34', '#5e3c22', '#3a3e46', '#6e4a36'][vv], door: ['#dc7a32', '#2c8a86', '#c75d4a', '#dcab3c'][vv] };
+  if (t === 'hof') return { wall: '#f0e8d8', plaster: 1, tiles: [['#a83a2e', '#7e2a22', '#b84a3c'], TIL[0], TIL[1], TIL[0]][vv] };
+  if (t === 'wohnwagen') return { stripe: [FP.tuerkis, FP.koralle, FP.senf, FP.rosaD][vv], door: ['#2c8a86', '#c75d4a', '#b4842a', '#c97f92'][vv] };
+  if (t === 'siedlung') return { wall: [FP.creme, FP.creme, FP.weiss, FP.beton][Math.min(3, lv - 1)], plaster: 1, tiles: TIL[0], gable: 1, balc: [FP.koralle, FP.tuerkis, FP.senf, FP.rosa] };
+  if (t === 'seniorenheim') return { wall: lv === 3 ? FP.senf : FP.creme, plaster: 1, tiles: TIL[0], gable: 1, balc: [FP.rosa, FP.mint, FP.creme, FP.himmel] };
+  if (t === 'studentenheim') return { wall: FP.klinker, brick: 1, tiles: TIL[2], gable: 1, balc: [FP.koralle, FP.tuerkis, FP.weiss, FP.senf] };
+  return { wall: '#c8c0b0', plaster: 1, tiles: TIL[2], gable: 0, balc: [FP.koralle, FP.tuerkis, FP.senf, FP.rosa] };
+}
+function wallTex(f, x, y, w, h) {   // Putz (fein gesprenkelt), Klinker oder Holzbohlen
+  const c = f.wall; R(x, y, w, h, c); if (DRY) return; const r = rnd(x * 7 + y * 3 + w);
+  if (f.logs) { for (let j = y + 2; j < y + h; j += 3) { R(x, j, w, 1, sh(c, -0.28)); R(x, j - 1, w, 1, sh(c, 0.08)); } for (let j = y; j < y + h; j += 3) { P(x, j, sh(c, 0.2)); P(x + w - 1, j + 1, sh(c, -0.35)); } return; }
+  if (f.brick) { for (let j = y + 2, k = 0; j < y + h; j += 3, k++) { R(x, j, w, 1, sh(c, -0.25)); for (let i = x + (k & 1 ? 2 : 0); i < x + w; i += 4) P(i, j - 1, sh(c, -0.25)); } return; }
+  for (let i = 0; i < (w * h) / 9; i++) P(x + r() * w, y + r() * h, r() < 0.5 ? sh(c, -0.07) : sh(c, 0.07));
+}
+function plinth(x, w) { const c = FP.klinker; R(x, GY - 3, w, 3, c); if (!DRY) { R(x, GY - 2, w, 1, FP.klinker2); for (let i = x + 1; i < x + w; i += 4) P(i, GY - 3, FP.klinker2); for (let i = x + 3; i < x + w; i += 4) P(i, GY - 1, FP.klinker2); } R(x, GY - 4, w, 1, sh(c, 0.2)); }
+function tileRoof(cx, half0, yTop, rh, tl, snow) {   // Satteldach mit Ziegelreihen, Traufe und Rinne
+  for (let j = 0; j < rh; j++) { const half = Math.round(half0 * (j + 1) / rh), y = yTop + j, row = j % 3; R(cx - half, y, half * 2, 1, row === 2 ? tl[1] : tl[0]);
+    if (!DRY && row === 0) for (let i = cx - half + ((j / 3) & 1 ? 2 : 0); i < cx + half; i += 4) P(i, y, tl[2]);
+    if (!DRY && row === 1) for (let i = cx - half + ((j / 3) & 1 ? 0 : 2); i < cx + half; i += 4) P(i, y, sh(tl[1], -0.1));
+    if (snow && j < rh - 3) R(cx - half, y, half * 2, 1, row === 2 ? '#dfe6ea' : '#f4f8fa'); }
+  R(cx - half0 - 1, yTop + rh, half0 * 2 + 2, 2, sh(tl[1], -0.25)); R(cx - half0 - 1, yTop + rh + 2, half0 * 2 + 2, 1, '#8a8c92');   // Traufe + Dachrinne
+}
+function antenna(x, y) { R(x, y - 10, 1, 10, '#8a8c92'); R(x - 4, y - 9, 9, 1, '#8a8c92'); R(x - 3, y - 6, 7, 1, '#8a8c92'); R(x - 2, y - 3, 5, 1, '#8a8c92'); P(x - 4, y - 10, '#8a8c92'); P(x + 4, y - 10, '#8a8c92'); }
+function drawShellHome(st) {
+  const pl = st.pl, s = pl.shell, x0 = s.x0, x1 = s.x1, top = s.top, w = x1 - x0, cx = (x0 + x1) >> 1, any = st.inside > 0, b = pl.b, f = pl.fa || facade(b);
+  let seas = 1; try { seas = G.calendar().season | 0; } catch (e) { /* Sommer */ } const snow = seas === 3;
+  ground(pl);
+  if (s.kind === 'trailer') {   // Wohnwagen: weiß mit Zierstreifen in der Farbe des Wagens, Markise, Gasflasche, Lichterkette
+    const sc = f.stripe || FP.tuerkis;
+    R(8, GY - 9, 10, 2, '#5a5c64'); R(6, GY - 9, 3, 5, '#5a5c64'); for (const wx of [46, 112]) { R(wx, GY - 7, 9, 7, '#1e1c22'); R(wx - 1, GY - 6, 11, 5, '#1e1c22'); R(wx + 2, GY - 5, 5, 3, '#8a8c92'); P(wx + 4, GY - 4, '#3a3c44'); R(wx - 3, GY - 9, 15, 2, sh(sc, -0.2)); }
+    R(24, GY - 5, 6, 5, '#8a8478'); R(138, GY - 5, 6, 5, '#8a8478');
+    R(17, 81, 134, 39, '#f2efe6'); R(16, 83, 136, 35, '#f2efe6'); R(15, 85, 138, 31, '#f2efe6'); R(17, 81, 134, 2, '#d8d2c2'); R(16, 100, 136, 3, sc); R(16, 104, 136, 1, sh(sc, -0.25)); R(16, 112, 136, 4, sh('#f2efe6', -0.12));
+    R(18, 84, 132, 35, '#4a3424'); R(60, 78, 14, 3, '#c4ccd4'); R(61, 77, 12, 1, '#e0e6ea'); R(100, 77, 1, 4, '#8a8c92'); R(97, 75, 7, 1, '#8a8c92'); R(98, 73, 5, 1, '#8a8c92'); if (snow) R(17, 80, 134, 1, '#f4f8fa');
+    // Markise rechts mit Lichterkette
+    R(152, 84, 15, 2, sh(sc, -0.25)); for (let i = 0; i < 15; i += 2) R(152 + i, 86, 1, 4, i % 4 ? '#f2efe6' : sc); R(165, 86, 1, GY - 86, '#8a8c92');
+    an(() => { if (NF > 0.3 && any) for (let i = 0; i < 4; i++) P(153 + i * 4, 91 + (i & 1), ['#ff6a5a', '#ffe070', '#6ae0a0', '#6ab8ff'][(i + blink(1)) % 4]); });
+    R(153, GY - 7, 4, 7, '#c8302c'); R(154, GY - 8, 2, 1, '#8a8c92'); R(158, GY - 3, 8, 3, '#8a6a44'); R(159, GY - 6, 5, 3, '#a8845a');
+    R(2, GY - 12, 5, 12, '#d8d8d0'); R(3, GY - 14, 3, 2, '#8a8c92'); return;
+  }
+  const kindH = s.kind === 'house' || s.kind === 'cabin' || s.kind === 'farm';
+  // Nachbarhäuser beim Reihenhaus (links und rechts, in ihren Farben)
+  if (b.t === 'reihenhaus' && f.nb) for (const [nx, nw, c] of [[0, x0 - 4, f.nb[0]], [x1 + 4, W - x1 - 4, f.nb[1]]]) { if (nw <= 0) continue; wallTex({ wall: c, plaster: 1 }, nx, top + 2, nw, GY - top - 2); R(nx, top + 2, nw, 2, f.tiles[1]); R(nx, top, nw, 2, f.tiles[0]);
+    for (const wy of [top + 10, top + 50]) { const wx = nx + (nw >> 1) - 3; R(wx - 1, wy - 1, 8, 10, '#f4ecd8'); R(wx, wy, 6, 8, NF > 0.5 && ((wy + nx) & 2) ? '#ffe9a0' : NF > 0.5 ? '#1c2444' : SKY[0]); R(wx + 3, wy, 1, 8, '#f4ecd8'); R(wx - 2, wy + 9, 10, 1, '#d8ccb0'); } plinth(nx, nw); }
+  // Schornstein (Klinker) + Rauch, wenn jemand da ist
+  if (kindH || (s.kind === 'block' && f.gable)) { const chx = x1 - 30, ct = s.kind === 'block' ? top - 18 : top - 22; R(chx, ct, 7, top - 6 - ct, FP.klinker); if (!DRY) for (let j = ct + 2; j < top - 6; j += 3) R(chx, j, 7, 1, FP.klinker2); R(chx - 1, ct - 1, 9, 2, '#6a3424'); if (snow) R(chx - 1, ct - 2, 9, 1, '#f4f8fa');
+    if (any && !DRY) an(() => { for (let i = 0; i < 4; i++) { const k = (T * 3 + i * 5) % 20; g.globalAlpha = 0.5 * (1 - k / 20); R(chx + 2 + Math.sin(k * 0.5 + i) * 2 + k * 0.25, ct - 3 - k, 3 + (k > 8 ? 1 : 0), 2, '#f2efe6'); g.globalAlpha = 1; } }); }
+  // Außenwand (Rahmen um den Schnitt)
+  wallTex(f, x0 - 3, top - 3, w + 6, 3); wallTex(f, x0 - 3, top, 3, GY - top); wallTex(f, x1, top, 3, GY - top); R(x0 - 3, top - 3, 1, GY - top + 3, sh(f.wall, 0.2)); R(x1 + 2, top - 3, 1, GY - top + 3, sh(f.wall, -0.25));
+  if (s.kind !== 'cabin') plinth(x0 - 3, w + 6);
+  R(x0 - 1, top - 1, w + 2, GY - top + 1, '#4a3424');
+  // Dach
+  if (kindH) { const rh = s.kind === 'farm' ? 26 : 24, hw = Math.round(w / 2 + 6); tileRoof(cx, hw, top - 3 - rh, rh - 1, f.tiles || TIL[0], snow);
+    R(cx - 5, top - 16, 11, 10, sh(f.wall, -0.1)); R(cx - 4, top - 15, 9, 8, '#5e4226'); R(cx - 3, top - 14, 7, 6, any && NF > 0.3 ? '#ffe9a0' : SKY[0]); R(cx, top - 14, 1, 6, '#5e4226'); R(cx - 3, top - 11, 7, 1, '#5e4226'); R(cx - 6, top - 17, 13, 2, (f.tiles || TIL[0])[1]);
+    if (s.kind !== 'farm') antenna(cx - 22, top - 3 - Math.round(rh * 0.55));
+    if (s.kind === 'farm') { R(cx - 1, top - 3 - rh - 5, 1, 6, '#3a3c44'); R(cx - 4, top - 3 - rh - 6, 7, 1, '#3a3c44'); R(cx + 1, top - 3 - rh - 9, 3, 3, '#3a3c44'); }
+    // Fallrohr links, Außenlampe neben dem Eingang rechts
+    R(x0 - 5, top - 2, 2, GY - top, '#8a8c92'); R(x0 - 6, GY - 3, 3, 2, '#8a8c92'); R(x1 + 3, GY - 22, 3, 4, '#3a3c44'); R(x1 + 3, GY - 21, 3, 2, NF > 0.3 ? '#fff2b0' : '#d8d2c2'); if (NF > 0.3) glow(x1 + 4, GY - 20, 12, '#ffd890', 0.35 * NF); }
+  else if (s.kind === 'modern') { const fr = f.frame || '#8a5a34'; R(x0 - 9, top - 8, w + 18, 5, '#e8e4d8'); R(x0 - 9, top - 8, w + 18, 1, '#c8c2b2'); R(x0 - 9, top - 4, w + 18, 1, fr); if (!DRY) for (let i = x0 - 8; i < x1 + 8; i += 3) P(i, top - 7, '#b0a68e'); if (snow) R(x0 - 9, top - 9, w + 18, 1, '#f4f8fa');
+    R(x0 + 20, top - 14, 26, 6, '#e8e4d8'); R(x0 + 20, top - 15, 26, 1, '#c8c2b2'); R(x0 + 22, top - 13, 22, 4, '#5a8ea8'); R(x0 + 22, top - 13, 22, 1, '#8ab8d0'); antenna(x1 - 30, top - 8); R(x1 + 3, GY - 22, 3, 4, '#3a3c44'); R(x1 + 3, GY - 21, 3, 2, NF > 0.3 ? '#fff2b0' : '#d8d2c2'); if (NF > 0.3) glow(x1 + 4, GY - 20, 12, '#ffd890', 0.35 * NF); }
+  else if (s.kind === 'block') {
+    if (f.gable) { const rh = Math.max(8, Math.min(18, top - 4)), hw = Math.round(w / 2 + 6); tileRoof(cx, hw, top - 3 - rh, rh - 1, f.tiles, snow); antenna(x0 + 30, top - 3 - Math.round(rh * 0.5)); if (rh > 12) antenna(x1 - 46, top - 3 - Math.round(rh * 0.6)); }
+    else { R(x0 - 5, top - 7, w + 10, 4, '#6a6c74'); R(x0 - 5, top - 7, w + 10, 1, '#8a8c92'); antenna(x0 + 18, top - 7); R(x1 - 40, top - 12, 12, 5, '#8a8478'); R(x1 - 39, top - 13, 10, 1, '#6a6458'); }
+    let k = 0; for (const rm of pl.rooms) if (rm.x + rm.w > x1 - 4) { const bc = f.balc[(k++ + (b.id & 3)) % 4]; R(x1 + 3, rm.fy - 9, 7, 1, '#5a5c64'); R(x1 + 3, rm.fy - 1, 7, 2, '#8a8478'); R(x1 + 4, rm.fy - 8, 5, 6, bc); R(x1 + 4, rm.fy - 8, 5, 1, sh(bc, 0.2)); R(x1 + 9, rm.fy - 9, 1, 9, '#5a5c64');
+      if ((rm.seed >> 2) & 1) { R(x1 + 4, rm.fy - 12, 3, 3, '#b0603c'); P(x1 + 5, rm.fy - 13, '#e0509a'); P(x1 + 6, rm.fy - 14, '#3e8a48'); } else if ((rm.seed >> 3) & 1) { R(x1 + 6, rm.fy - 11, 3, 4, ['#3e68a4', '#f2efe6', '#e0509a'][rm.seed % 3]); } }
+    R(x0 - 5, top - 2, 2, GY - top, '#8a8c92'); }
+  // Garten / Straße
+  if (s.kind === 'cabin') { pine(8); pine(158); R(x0 - 12, GY - 6, 7, 6, '#8a5a34'); R(x0 - 12, GY - 4, 7, 1, '#6a4428'); R(x0 - 11, GY - 9, 5, 3, '#a8744a'); if (!DRY) for (let i = 0; i < 3; i++) R(x0 - 13 + i * 2, GY - 10 - i, 1, 1, '#c8a060'); }
+  else if (s.kind === 'block') { R(2, GY - 8, 6, 8, '#3e7a48'); R(1, GY - 6, 8, 4, '#3e7a48'); R(3, GY - 9, 3, 1, '#56a258'); R(160, GY - 9, 6, 9, '#2e8a3e'); R(160, GY - 9, 6, 1, '#3e9a4e'); R(161, GY - 7, 4, 1, '#1e6a2e'); }
+  else if (b.t !== 'reihenhaus') { for (let i = 1; i < x0 - 6; i += 3) { R(i, GY - 6, 2, 6, '#f2efe6'); P(i, GY - 7, '#f2efe6'); } R(0, GY - 4, Math.max(0, x0 - 6), 1, '#d8d2c2'); for (let i = x1 + 7; i < W; i += 3) { R(i, GY - 6, 2, 6, '#f2efe6'); P(i, GY - 7, '#f2efe6'); } R(x1 + 6, GY - 4, W - x1 - 6, 1, '#d8d2c2'); }
+}
 function drawShell(st) {
+  if (st.pl.home && st.pl.shell.kind !== 'shop') return drawShellHome(st);   // INNEN
   const pl = st.pl, s = pl.shell, x0 = s.x0, x1 = s.x1, top = s.top, w = x1 - x0, cx = (x0 + x1) >> 1, any = st.inside > 0, b = pl.b;
   ground(pl);
   if (s.kind === 'trailer') {
@@ -635,7 +860,7 @@ function drawShell(st) {
     R(2, GY - 12, 5, 12, '#d8d8d0'); R(3, GY - 14, 3, 2, '#8a8c92'); return;
   }
   // Schornstein + Rauch (wenn jemand da ist)
-  if (s.kind === 'house' || s.kind === 'cabin' || s.kind === 'farm') { const chx = x1 - 30; R(chx, top - 22, 7, 16, '#8a4630'); R(chx - 1, top - 23, 9, 2, '#6a3424'); if (any && !DRY) for (let i = 0; i < 4; i++) { const f = (T * 3 + i * 5) % 20; g.globalAlpha = 0.5 * (1 - f / 20); R(chx + 2 + Math.sin(f * 0.5 + i) * 2 + f * 0.25, top - 25 - f, 3 + (f > 8 ? 1 : 0), 2, '#f2efe6'); g.globalAlpha = 1; } }
+  if (s.kind === 'house' || s.kind === 'cabin' || s.kind === 'farm') { const chx = x1 - 30; R(chx, top - 22, 7, 16, '#8a4630'); R(chx - 1, top - 23, 9, 2, '#6a3424'); if (any && !DRY) an(() => { for (let i = 0; i < 4; i++) { const f = (T * 3 + i * 5) % 20; g.globalAlpha = 0.5 * (1 - f / 20); R(chx + 2 + Math.sin(f * 0.5 + i) * 2 + f * 0.25, top - 25 - f, 3 + (f > 8 ? 1 : 0), 2, '#f2efe6'); g.globalAlpha = 1; } }); }
   R(x0 - 3, top - 3, w + 6, GY - top + 3, s.wall); R(x0 - 3, top - 3, 1, GY - top + 3, sh(s.wall, 0.2)); R(x1 + 2, top - 3, 1, GY - top + 3, sh(s.wall, -0.25));
   if (!DRY && (s.kind === 'house')) for (let j = top; j < GY; j += 4) { R(x0 - 3, j, 2, 1, sh(s.wall, -0.2)); R(x1 + 1, j, 2, 1, sh(s.wall, -0.2)); }
   R(x0 - 1, top - 1, w + 2, GY - top + 1, '#4a3424');
@@ -657,7 +882,70 @@ function drawShell(st) {
 function selMark(st) {
   if (st.sel) { const h = st.hits.find(q => q.p.id === st.sel); if (h) { const bx = h.x + 6, by = Math.max(6, h.y - 3 - (blink(3) & 1)); R(bx - 3, by - 5, 7, 3, '#3a2210'); R(bx - 2, by - 2, 5, 1, '#3a2210'); R(bx - 1, by - 1, 3, 1, '#3a2210'); P(bx, by, '#3a2210'); R(bx - 2, by - 4, 5, 2, '#ffd27a'); R(bx - 1, by - 2, 3, 1, '#ffd27a'); P(bx, by - 1, '#ffd27a'); } }
 }
+// ---------- Wohnhäuser: Bild aus Zwischenspeichern (INNEN) ----------
+// Stehendes (Hülle, Räume, Möbel, Licht) wird nur neu gemalt, wenn sich etwas ändert (Bewohner, Uhrzeit je 15 Min., Besitz); jedes Bild malt nur Bewegtes und die Figuren.
+function figProps(F, f, s, x, y) {   // Tätigkeit sichtbar machen: Buch, Strickzeug, Gitarre, Spielkonsole
+  const th = F.kid === 2 ? 5 : F.kid ? 6 : 7, lh = F.kid === 2 ? 3 : F.kid ? 4 : 5, ph = f.p.id;
+  if ((f.role === 'read' || (f.st === 'read' && s.pose === 'sitF')) && s.pose === 'sitF') { const by = y - 3 - th + 2, c = ['#c8302c', '#2c58b0', '#2e8a44', '#7a4ab0'][ph & 3]; R(x - 4, by, 9, 5, c); R(x - 3, by, 3, 4, '#f6f2e8'); R(x + 1, by, 3, 4, '#f6f2e8'); R(x, by, 1, 5, sh(c, -0.3)); P(x - 2, by + 1, '#b8b0a0'); P(x + 2, by + 2, '#b8b0a0');
+    const fl = blink(0.35, ph) % 6; if (fl === 0) R(x - 1 + (blink(6) % 3), by - 1, 1, 4, '#ffffff'); }
+  else if (f.role === 'knit' && s.pose === 'sitF') { const by = y - 3 - th + 2, yc = ['#c8302c', '#3e68a4', '#e0509a', '#6a7438'][ph & 3], o = blink(3, ph) & 1; R(x - 2, by + 2, 5, 3, yc); R(x - 2, by + 4, 5, 1, sh(yc, -0.2)); P(x - 4 + o, by, '#c4ccd4'); P(x - 3 + o, by + 1, '#c4ccd4'); P(x + 4 - o, by, '#c4ccd4'); P(x + 3 - o, by + 1, '#c4ccd4'); P(x + 3, by + 5, yc); P(x + 4, by + 6, yc); }
+  else if (f.role === 'guitar') { const hy = y - 1 - lh, c = (M.hs * 7 + 75 * 131) & 1 ? '#c8302c' : '#d8842c'; R(x - 4, hy - 4, 5, 4, c); R(x - 3, hy - 5, 3, 1, c); P(x - 2, hy - 3, '#2a1c14'); R(x - 3, hy - 2, 3, 1, '#e8dcc0'); for (let i = 0; i < 7; i++) P(x + 1 + i, hy - 5 - (i >> 1), '#6a3e22'); R(x + 7, hy - 9, 2, 2, '#2a1c14'); P(x - 1 + (blink(4, ph) & 1), hy - 3 - (blink(4, ph) & 1), F.skin); notes(x + 4, hy - 16); }
+  else if (f.role === 'game' && s.pose === 'floor') { const hy = y - 4; R(x - 2, hy, 5, 2, '#2a2a30'); P(x - 1, hy, '#c8302c'); P(x + 2, hy + (blink(5, ph) & 1), '#f0c82c'); }
+}
+function roomKey(st, rm) { let k = (rm.lit ? 1 : 0) + (rm.tvOnly ? 't' : '') + (rm.allAsleep ? 'z' : '') + '|' + Math.floor(HOUR) + '|' + Math.round(NF * 10) + '|' + (window.DINGE ? DINGE.ver : 0) + '|' + (st.pl.b.closed ? 1 : 0) + '|' + st.dirtyN + '|' + LG(); for (const i in rm.used) k += ',' + i; for (const q in rm.occ) k += q[0] + q[1] + rm.occ[q]; return k; }
+function prepLit(st) { const closed = !!st.pl.b.closed, late = HOUR >= 21.5 || HOUR < 5;
+  for (const rm of st.pl.rooms) { const tvw = (rm.occ.tv || 0) + (rm.occ.tvk || 0); rm.tvOnly = !closed && late && NF > 0.5 && rm.awake > 0 && tvw >= rm.awake; rm.lit = !closed && NF > 0.15 && (rm.biz && !st.pl.home ? (st.open || rm.ppl > 0) : rm.awake > 0) && !rm.tvOnly; } }
+function cv0(st, k) { let c = st[k]; if (!c) { c = st[k] = document.createElement('canvas'); c.width = W; c.height = H; } return c.getContext('2d'); }
+function beam(x0, y0, w, x1, y1, col, a0, a1) {   // Lichtstreifen vom Fenster schräg auf den Boden
+  const gr = g.createLinearGradient(0, y0, 0, y1), c = hx(col); gr.addColorStop(0, 'rgba(' + c + ',' + a0 + ')'); gr.addColorStop(1, 'rgba(' + c + ',' + a1 + ')');
+  g.fillStyle = gr; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + w, y0); g.lineTo(x1 + w + 4, y1); g.lineTo(x1 - 2, y1); g.closePath(); g.fill(); }
+function cone(x, y, fy, col, a) { const gr = g.createLinearGradient(0, y, 0, fy), c = hx(col); gr.addColorStop(0, 'rgba(' + c + ',' + a + ')'); gr.addColorStop(1, 'rgba(' + c + ',' + (a * 0.25) + ')'); g.fillStyle = gr; g.beginPath(); g.moveTo(x - 2, y); g.lineTo(x + 3, y); g.lineTo(x + 19, fy); g.lineTo(x - 18, fy); g.closePath(); g.fill();
+  const e = g.createRadialGradient(x, fy, 0, x, fy, 20); e.addColorStop(0, 'rgba(' + c + ',' + (a * 0.9) + ')'); e.addColorStop(1, 'rgba(' + c + ',0)'); g.fillStyle = e; g.fillRect(x - 20, fy - 4, 40, 6); }
+const clipR = rm => { g.save(); g.beginPath(); g.rect(rm.x, rm.y, rm.w, rm.h + 2); g.clip(); };
+function buildShell(st) { const g0 = g; LAY = 1; g = cv0(st, 'cShell'); g.clearRect(0, 0, W, H); ASINK = st.animS = []; try { drawShell(st); } catch (e) { if (!st.err) { st.err = 1; console.error('HAUS Hülle', e); } } ASINK = null; LAY = 0; g = g0; }
+function buildRoom(st, rm) {   // einen Raum in die vier Zwischenspeicher malen (Hinten, Vorn, Dunkel, Licht)
+  const g0 = g, closed = !!st.pl.b.closed; M = rm; resetRoom(rm); LAY = 1;
+  for (const k of ['cBack', 'cFront', 'cDark', 'cGlow']) cv0(st, k).clearRect(rm.x, rm.y, rm.w, rm.h + 2);
+  g = cv0(st, 'cBack'); clipR(rm); ASINK = rm.animB = []; try { ROOMS[rm.kind](); } catch (e) { if (!st.err) { st.err = 1; console.error('HAUS', rm.kind, e); } } g.restore();
+  const frS = rm.front; rm.front = []; g = cv0(st, 'cFront'); clipR(rm); ASINK = rm.animF = []; for (const fn of frS) { try { fn(); } catch (e) { /* egal */ } }
+  if (rm.unit >= 0) { const n = String(rm.unit + 1); R(rm.x + rm.w - txtW(n) - 5, rm.y + 2, txtW(n) + 4, 7, '#f2efe6'); R(rm.x + rm.w - txtW(n) - 5, rm.y + 8, txtW(n) + 4, 1, '#c8c0a8'); txt(n, rm.x + rm.w - txtW(n) - 3, rm.y + 3, '#4a3424'); }
+  g.restore(); ASINK = null; LAY = 0; rm.front = frS;
+  g = cv0(st, 'cDark'); const dk = rm.lit ? 0 : rm.tvOnly ? 0.5 * NF : 0.58 * NF; if (dk > 0) { g.fillStyle = 'rgba(10,12,40,' + dk.toFixed(3) + ')'; g.fillRect(rm.x, rm.y, rm.w, rm.h + 2); } if (closed) { g.fillStyle = 'rgba(70,64,56,.45)'; g.fillRect(rm.x, rm.y, rm.w, rm.h + 2); }
+  g = cv0(st, 'cGlow'); clipR(rm); const day = NF < 0.3 && HOUR > 6.5 && HOUR < 18.5, moon = NF > 0.6;
+  for (const wn of rm.wins) { const [wx, wy, ww, wh] = wn, d = day ? (HOUR < 12 ? 1 : -1) * Math.round(8 + Math.abs(HOUR - 12) * 1.5) : 9;
+    if (day) beam(wx, wy + wh, ww, wx + d, rm.fy, '#fff0c0', 0.16, 0.05); else if (moon && !rm.lit) { beam(wx, wy + wh, ww, wx + d, rm.fy, '#9ab4ff', 0.1, 0.03); glow(wx + ww / 2, wy + wh / 2, ww, '#8aa4ff', 0.1); } }
+  for (const l of rm.lamps) { if (l[5] === 'tv') continue; const always = l[4];
+    if (rm.lit) { if (l[5] === 'pend' || l[5] === 'cone') cone(l[0], l[1], rm.fy, l[2], 0.13 * Math.max(NF, 0.25)); glow(l[0], l[1], l[3], l[2], (always ? 0.24 : 0.27) * Math.max(NF, 0.25)); }
+    else if (always) glow(l[0], l[1], l[3], l[2], 0.45 * Math.max(NF, 0.3)); }
+  if (rm.lit) { g.fillStyle = 'rgba(255,196,110,' + (0.07 * NF).toFixed(3) + ')'; g.fillRect(rm.x, rm.y, rm.w, rm.h + 2); }
+  g.restore(); g = g0; rm.tvL = rm.lamps.filter(l => l[5] === 'tv');
+}
+const callA = L => { if (!L) return; LAY = 2; INA++; for (const fn of L) { try { fn(); } catch (e) { /* egal */ } } INA--; LAY = 0; };
+function renderHome(st) {
+  const pl = st.pl; g = st.bctx; DRY = 0; setTime(); g.clearRect(0, 0, W, H); const t0 = performance.now();
+  if (!st.skyCv) { st.skyCv = document.createElement('canvas'); st.skyCv.width = W; st.skyCv.height = H; st.skyT = -9; } if (T - st.skyT > 1.2 || T < st.skyT) { st.skyT = T; g = st.skyCv.getContext('2d'); LAY = 0; sky(); g = st.bctx; } g.drawImage(st.skyCv, 0, 0);
+  prepLit(st); let seas = 1; try { seas = G.calendar().season | 0; } catch (e) { /* egal */ }
+  const sk = st.sig + '|' + Math.round(NF * 10) + '|' + Math.floor(HOUR) + '|' + (st.inside > 0) + '|' + seas + '|' + st.dirtyN; if (sk !== st.sk || !st.cShell) { st.sk = sk; buildShell(st); }
+  // geänderte Räume neu cachen (beim Öffnen alle, danach höchstens so viele, wie in ~6 ms passen)
+  const first = !st.cBack || st.ckPl !== pl; st.ckPl = pl; let n = 0;
+  for (const rm of pl.rooms) { const k = roomKey(st, rm); if (k === rm.ck) continue; if (!first && n > 0 && performance.now() - t0 > 6) break; rm.ck = k; buildRoom(st, rm); n++; }
+  g = st.bctx;
+  g.drawImage(st.cShell, 0, 0); callA(st.animS);
+  if (NF > 0) { g.fillStyle = 'rgba(14,18,52,' + (0.5 * NF) + ')'; g.fillRect(0, 0, W, H); }
+  g.drawImage(st.cBack, 0, 0); st.hits = [];
+  for (const rm of pl.rooms) { if (!rm.animB) continue; M = rm; clipR(rm); callA(rm.animB);
+    const fs = st.figs.filter(f => f.rm === rm).sort((a, c) => (rm.slots[a.si] ? rm.slots[a.si].y : 0) - (rm.slots[c.si] ? rm.slots[c.si].y : 0));
+    for (const f of fs) { const s = rm.slots[f.si]; if (!s) continue; const F = figOf(f.p), moving = (f.st === 'cook' || f.st === 'play' || f.st === 'game') ? (blink(1.6, f.p.id) % 3 === 0 ? 1 : 0) : 0;
+      const hgt = drawFig(F, s.pose, s.x, s.y, s.dir, moving, f.zz ? (s.pose === 'lie' ? '' : 'zz') : s.outfit || ''); figProps(F, f, s, s.x, s.y); st.hits.push({ p: f.p, x: s.x - 6, y: s.y - hgt, w: 13, h: hgt, st: f.st, rm }); }
+    g.restore(); }
+  g.drawImage(st.cFront, 0, 0);
+  for (const rm of pl.rooms) if (rm.animF && rm.animF.length) { M = rm; clipR(rm); callA(rm.animF); g.restore(); }
+  g.drawImage(st.cDark, 0, 0); g.globalCompositeOperation = 'lighter'; g.drawImage(st.cGlow, 0, 0); g.globalCompositeOperation = 'source-over';
+  for (const rm of pl.rooms) if (rm.tvL && rm.tvL.length) { clipR(rm); for (const l of rm.tvL) { const fl = 0.78 + 0.22 * Math.sin(T * 9 + l[0]) * Math.sin(T * 3.7 + l[1]), col = ['#a8c8ff', '#c8d8ff', '#90b0f0', '#b8c0ff'][blink(0.55, l[0]) % 4]; glow(l[0], l[1], l[3] * (rm.tvOnly ? 1.25 : 1), col, (rm.tvOnly ? 0.5 : 0.2) * fl * Math.max(NF, 0.35)); } g.restore(); }
+  selMark(st); st.frMs = performance.now() - t0; st.frN = n;
+}
 function renderScene(st) {
+  if (st.mode !== 'garden' && st.pl.home) return renderHome(st);   // INNEN
   const pl = st.pl; g = st.bctx; DRY = 0; setTime(); g.clearRect(0, 0, W, H);
   if (st.mode === 'garden') { if (!st.skyCv) { st.skyCv = document.createElement('canvas'); st.skyCv.width = W; st.skyCv.height = H; st.skyT = -9; } if (T - st.skyT > 1.2 || T < st.skyT) { st.skyT = T; g = st.skyCv.getContext('2d'); sky(); g = st.bctx; } g.drawImage(st.skyCv, 0, 0); try { renderGarden(st); } catch (e) { if (!st.err) { st.err = 1; console.error('HAUS Garten', e); } } selMark(st); return; }
   const p0 = performance.now(); if (!st.skyCv) { st.skyCv = document.createElement('canvas'); st.skyCv.width = W; st.skyCv.height = H; st.skyT = -9; } if (T - st.skyT > 1.2 || T < st.skyT) { st.skyT = T; g = st.skyCv.getContext('2d'); sky(); g = st.bctx; } g.drawImage(st.skyCv, 0, 0); const p1 = performance.now(); drawShell(st); st.prof = [p1 - p0, performance.now() - p1, 0, {}];
@@ -701,22 +989,24 @@ function gDog(x, y, s) { const c = ['#b8844a', '#f2efe6', '#3a2a20', '#d8b070'][
 function gHut(x, y) { R(x, y - 9, 12, 9, '#a8744a'); R(x - 1, y - 12, 14, 3, '#7c1c30'); R(x + 1, y - 14, 10, 2, '#7c1c30'); R(x + 4, y - 6, 4, 6, '#2a1c18'); R(x + 4, y - 7, 4, 1, '#2a1c18'); if (SEAS === 3) R(x + 1, y - 15, 10, 1, '#f4f8fa'); }
 function gSwing(x, y, occ) { const c = '#c8302c'; for (let i = 0; i < 20; i++) { P(x + i * 0.3, y - i, c); P(x + 26 - i * 0.3, y - i, c); } R(x + 5, y - 20, 17, 2, c); const sw = occ && !DRY ? Math.round(Math.sin(T * 3) * 3) : 0; if (SEAS === 3 && !DRY) R(x + 6, y - 21, 15, 1, '#f4f8fa'); return sw; }
 function gHouse(st, any, awake) {
-  const pl = st.pl, s = pl.shell, t = pl.t, r = rnd(pl.b.id * 31 + 5), lit = NF > 0.3 && awake > 0, wl = c => (lit && r() < Math.min(0.8, 0.22 * awake + 0.08) ? '#ffe9a0' : NF > 0.5 ? '#1c2444' : SKY[0]);
+  const pl = st.pl, f = pl.fa || facade(pl.b), s = Object.assign({}, pl.shell, { wall: f.wall || pl.shell.wall, roof: f.tiles ? f.tiles[0] : pl.shell.roof }),   // INNEN: Farben wie in der Stadt
+  t = pl.t, r = rnd(pl.b.id * 31 + 5), lit = NF > 0.3 && awake > 0, wl = c => (lit && r() < Math.min(0.8, 0.22 * awake + 0.08) ? '#ffe9a0' : NF > 0.5 ? '#1c2444' : SKY[0]);
   const winF = (x, y, w, h, cur) => { R(x - 1, y - 1, w + 2, h + 2, '#f4ecd8'); const c = wl(); R(x, y, w, h, c); if (c === '#ffe9a0') lampAt(x + w / 2, y + h / 2, '#ffd890', 10); R(x + (w >> 1), y, 1, h, '#f4ecd8'); R(x, y + (h >> 1), w, 1, '#f4ecd8'); if (cur) { R(x, y, 2, h, cur); R(x + w - 2, y, 2, h, cur); } R(x - 2, y + h + 1, w + 4, 1, '#d8ccb0'); if (SEAS === 3) R(x - 2, y + h, w + 4, 1, '#f4f8fa'); else if (SEAS < 2 && (x & 1)) { R(x - 1, y + h - 1, w + 2, 2, '#8a5a34'); for (let i = x; i < x + w; i += 2) P(i, y + h - 2, ['#e0509a', '#c8302c', '#f0c82c'][i % 3]); } };
   const door = (x, c) => { R(x - 1, GH - 19, 11, 19, '#4a3020'); R(x, GH - 18, 9, 18, c); R(x + 1, GH - 16, 7, 5, lit ? '#ffe9a0' : '#3a4a66'); P(x + 7, GH - 8, '#e8d090'); R(x - 3, GH - 1, 15, 2, '#a8a498'); R(x + 3, GH - 23, 3, 3, lit || NF > 0.3 ? '#fff2b0' : '#d8d2c2'); if (NF > 0.3) lampAt(x + 4, GH - 21, '#ffd890', 16); };
   M = { lamps: st.glamps };
-  if (s.kind === 'trailer') { const x0 = 34, x1 = 134, top = GH - 30; R(x0 + 12, GH - 5, 9, 7, '#1e1c22'); R(x1 - 24, GH - 5, 9, 7, '#1e1c22'); R(x0 - 8, GH - 7, 9, 2, '#5a5c64'); R(x0 + 1, top, x1 - x0 - 2, 27, '#f0ece0'); R(x0, top + 2, x1 - x0, 23, '#f0ece0'); R(x0 + 1, top, x1 - x0 - 2, 2, '#d8d2c2'); R(x0, top + 15, x1 - x0, 3, '#3fa8a0'); R(x0, top + 19, x1 - x0, 1, '#e07a2c'); winF(x0 + 10, top + 5, 14, 8, '#e8c060'); winF(x0 + 34, top + 5, 12, 8, '#c8302c'); winF(x1 - 24, top + 5, 14, 8, null); R(x0 + 56, top + 4, 11, 23, '#4a3020'); R(x0 + 57, top + 5, 9, 22, '#d8d2c2'); R(x0 + 59, top + 7, 5, 6, lit ? '#ffe9a0' : '#3a4a66'); R(x0 + 54, GH - 3, 15, 3, '#8a6a44'); R(x0 + 56, GH - 6, 11, 3, '#a8845a'); R(x0 + 70, top - 3, 12, 3, '#c4ccd4');
+  if (s.kind === 'trailer') { const x0 = 34, x1 = 134, top = GH - 30; R(x0 + 12, GH - 5, 9, 7, '#1e1c22'); R(x1 - 24, GH - 5, 9, 7, '#1e1c22'); R(x0 - 8, GH - 7, 9, 2, '#5a5c64'); R(x0 + 1, top, x1 - x0 - 2, 27, '#f0ece0'); R(x0, top + 2, x1 - x0, 23, '#f0ece0'); R(x0 + 1, top, x1 - x0 - 2, 2, '#d8d2c2'); R(x0, top + 15, x1 - x0, 3, f.stripe || '#3fa8a0'); R(x0, top + 19, x1 - x0, 1, sh(f.stripe || '#3fa8a0', -0.25)); winF(x0 + 10, top + 5, 14, 8, '#e8c060'); winF(x0 + 34, top + 5, 12, 8, '#c8302c'); winF(x1 - 24, top + 5, 14, 8, null); R(x0 + 56, top + 4, 11, 23, '#4a3020'); R(x0 + 57, top + 5, 9, 22, '#d8d2c2'); R(x0 + 59, top + 7, 5, 6, lit ? '#ffe9a0' : '#3a4a66'); R(x0 + 54, GH - 3, 15, 3, '#8a6a44'); R(x0 + 56, GH - 6, 11, 3, '#a8845a'); R(x0 + 70, top - 3, 12, 3, '#c4ccd4');
     if (!DRY) for (let i = x0 + 2, k = 0; i < x1 - 2; i += 6, k++) { P(i, top - 1 + (k & 1), '#5a5c64'); const on = NF > 0.3 && any; P(i + 3, top + (k & 1), on ? ['#ff6a5a', '#ffe070', '#6ae0a0', '#6ab8ff'][(k + blink(1)) % 4] : ['#a84a40', '#a89040', '#4a9070', '#4a78a8'][k % 4]); } if (NF > 0.3 && any) lampAt(84, top + 2, '#ffd0a0', 26);
     if (SEAS === 3) R(x0 + 2, top - 1, x1 - x0 - 4, 2, '#f4f8fa'); return; }
-  if (s.kind === 'block') { const x0 = 22, x1 = 146, rows = Math.min(4, Math.max(2, Math.ceil((pl.units || 4) / 4))), top = GH - rows * 16 - 4; R(x0, top, x1 - x0, GH - top, s.wall); R(x0, top, 2, GH - top, sh(s.wall, 0.15)); R(x1 - 2, top, 2, GH - top, sh(s.wall, -0.2)); R(x0 - 3, top - 4, x1 - x0 + 6, 4, s.roof); R(x0 - 3, top - 4, x1 - x0 + 6, 1, sh(s.roof, 0.2)); R(x0 + 14, top - 10, 1, 6, '#8a8c92'); R(x0 + 10, top - 10, 9, 1, '#8a8c92'); if (SEAS === 3) R(x0 - 3, top - 5, x1 - x0 + 6, 1, '#f4f8fa');
-    for (let j = 0; j < rows; j++) for (let i = 0; i < 6; i++) { const wx = x0 + 8 + i * 19, wy = top + 5 + j * 16; if (j === rows - 1 && i === 3) continue; winF(wx, wy, 10, 8, r() < 0.5 ? ['#e8c060', '#c8302c', '#f0e4c6', '#7ab4dc'][(r() * 4) | 0] : null); if (i % 3 === 2) { R(wx - 3, wy + 10, 16, 1, '#5a5c64'); for (let k = wx - 3; k < wx + 13; k += 3) R(k, wy + 6, 1, 4, '#5a5c64'); } }
+  if (s.kind === 'block') { const x0 = 22, x1 = 146, rows = Math.min(4, Math.max(2, Math.ceil((pl.units || 4) / 4))), top = GH - rows * 16 - 4; R(x0, top, x1 - x0, GH - top, s.wall); R(x0, top, 2, GH - top, sh(s.wall, 0.15)); R(x1 - 2, top, 2, GH - top, sh(s.wall, -0.2)); if (f.gable) { const rh = Math.max(6, Math.min(16, top - 3)); tileRoof((x0 + x1) >> 1, ((x1 - x0) >> 1) + 5, top - rh - 1, rh - 1, f.tiles, SEAS === 3); antenna(x0 + 26, top - Math.round(rh * 0.5)); } else { R(x0 - 3, top - 4, x1 - x0 + 6, 4, s.roof); R(x0 - 3, top - 4, x1 - x0 + 6, 1, sh(s.roof, 0.2)); R(x0 + 14, top - 10, 1, 6, '#8a8c92'); R(x0 + 10, top - 10, 9, 1, '#8a8c92'); if (SEAS === 3) R(x0 - 3, top - 5, x1 - x0 + 6, 1, '#f4f8fa'); } wallTex(f, x0 + 2, top, x1 - x0 - 4, GH - top - 3);
+    for (let j = 0; j < rows; j++) for (let i = 0; i < 6; i++) { const wx = x0 + 8 + i * 19, wy = top + 5 + j * 16; if (j === rows - 1 && i === 3) continue; winF(wx, wy, 10, 8, r() < 0.5 ? ['#e8c060', '#c8302c', '#f0e4c6', '#7ab4dc'][(r() * 4) | 0] : null); if (i % 3 === 2) { R(wx - 3, wy + 6, 16, 4, f.balc ? f.balc[(i + j) & 3] : '#a8a8a0'); R(wx - 3, wy + 6, 16, 1, '#5a5c64'); R(wx - 3, wy + 10, 16, 1, '#5a5c64'); for (let k = wx - 3; k < wx + 13; k += 3) R(k, wy + 6, 1, 4, '#5a5c64'); } }
     door(x0 + 8 + 3 * 19, '#5a6a7a'); return; }
   const x0 = 36, x1 = 132, top = 44, w = x1 - x0, cx = (x0 + x1) >> 1, rc = s.roof, rd = sh(rc, -0.22), rl = sh(rc, 0.16);
+  if (pl.b.t === 'reihenhaus' && f.nb) for (const [nx, nw, c] of [[0, x0 - 1, f.nb[0]], [x1 + 1, W - x1 - 1, f.nb[1]]]) { wallTex({ wall: c, plaster: 1 }, nx, top + 2, nw, GH - top - 2); R(nx, top - 3, nw, 5, f.tiles[0]); R(nx, top + 1, nw, 1, f.tiles[1]); if (SEAS === 3) R(nx, top - 4, nw, 1, '#f4f8fa'); R(nx, GH - 3, nw, 3, '#8a8478'); const wx = nx + (nw >> 1) - 7; winF(wx, top + 8, 13, 10, null); winF(wx, top + 27, 13, 10, c === FP.weiss ? '#c8302c' : null); }   // INNEN: Nachbarhäuser der Reihe
   if (s.kind !== 'modern') { const chx = x1 - 26; R(chx, top - 22, 7, 16, '#8a4630'); R(chx - 1, top - 23, 9, 2, '#6a3424'); if (SEAS === 3) R(chx - 1, top - 24, 9, 1, '#f4f8fa'); if (any && !DRY) for (let i = 0; i < 4; i++) { const f = (T * 3 + i * 5) % 20; g.globalAlpha = 0.5 * (1 - f / 20); R(chx + 2 + Math.sin(f * 0.5 + i) * 2 + f * 0.25, top - 25 - f, 3, 2, '#f2efe6'); g.globalAlpha = 1; } }
-  R(x0, top, w, GH - top, s.wall); R(x0, top, 2, GH - top, sh(s.wall, 0.18)); R(x1 - 2, top, 2, GH - top, sh(s.wall, -0.22)); R(x0, GH - 3, w, 3, '#8a8478');
-  if (!DRY) { if (s.kind === 'cabin') for (let j = top + 3; j < GH - 3; j += 4) R(x0, j, w, 1, sh(s.wall, -0.25)); else if (s.kind === 'house') for (let j = top + 3, k = 0; j < GH - 3; j += 4, k++) { R(x0, j, w, 1, sh(s.wall, -0.14)); for (let i = x0 + 4 + (k & 1) * 4; i < x1; i += 8) R(i, j - 3, 1, 3, sh(s.wall, -0.14)); } else if (s.kind === 'farm') { R(x0, top + 20, w, 2, '#6a4428'); for (let i = x0 + 10; i < x1; i += 21) R(i, top, 2, 20, '#6a4428'); } }
+  wallTex(Object.assign({}, f, { wall: s.wall }), x0, top, w, GH - top); R(x0, top, 2, GH - top, sh(s.wall, 0.18)); R(x1 - 2, top, 2, GH - top, sh(s.wall, -0.22)); R(x0, GH - 3, w, 3, '#8a8478');
+  if (!DRY) { if (s.kind === 'cabin') for (let j = top + 3; j < GH - 3; j += 4) R(x0, j, w, 1, sh(s.wall, -0.25)); else if (s.kind === 'house' && !f.plaster) for (let j = top + 3, k = 0; j < GH - 3; j += 4, k++) { R(x0, j, w, 1, sh(s.wall, -0.14)); for (let i = x0 + 4 + (k & 1) * 4; i < x1; i += 8) R(i, j - 3, 1, 3, sh(s.wall, -0.14)); } else if (s.kind === 'farm') { R(x0, top + 20, w, 2, '#6a4428'); for (let i = x0 + 10; i < x1; i += 21) R(i, top, 2, 20, '#6a4428'); } }
   if (s.kind === 'modern') { R(x0 - 8, top - 6, w + 16, 5, '#f4f0e6'); R(x0 - 8, top - 6, w + 16, 1, '#c8c2b2'); R(x0 - 8, top - 2, w + 16, 1, '#a8a292'); R(x1 - 20, top - 20, 1, 14, '#8a8c92'); R(x1 - 24, top - 19, 9, 1, '#8a8c92'); if (SEAS === 3) R(x0 - 8, top - 7, w + 16, 1, '#f4f8fa'); }
-  else { const rh = 24, hw = w / 2 + 6; for (let j = 0; j < rh; j++) { const half = hw * (j + 1) / rh; R(cx - half, top - rh + j, half * 2, 1, SEAS === 3 && j < 15 ? (j % 4 === 3 ? '#dfe6ea' : '#f4f8fa') : j % 4 === 3 ? rd : j % 4 === 0 ? rl : rc); } R(cx - hw, top - 1, hw * 2, 2, rd); R(cx - 4, top - 13, 9, 8, '#5e4226'); R(cx - 3, top - 12, 7, 6, lit ? '#ffe9a0' : SKY[0]); R(cx, top - 12, 1, 6, '#5e4226'); }
+  else { const rh = 24, hw = Math.round(w / 2 + 6); tileRoof(cx, hw, top - rh, rh - 3, f.tiles || [rc, rd, rl], SEAS === 3); if (s.kind !== 'farm') antenna(cx - 22, top - 12); R(cx - 4, top - 13, 9, 8, '#5e4226'); R(cx - 3, top - 12, 7, 6, lit ? '#ffe9a0' : SKY[0]); R(cx, top - 12, 1, 6, '#5e4226'); }
   winF(x0 + 10, top + 6, 13, 10, '#f0e4c6'); winF(x0 + 40, top + 6, 13, 10, null); winF(x1 - 24, top + 6, 13, 10, '#e8c060'); winF(x0 + 10, top + 25, 15, 11, '#c8302c'); winF(x1 - 26, top + 25, 15, 11, null); door(x0 + 44, s.kind === 'modern' ? '#3c7a6a' : s.kind === 'farm' ? '#3e6a3a' : '#7c1c30');
   if (s.kind === 'farm') { R(x1 - 2, top + 8, 26, GH - top - 8, '#a83a2c'); for (let j = 0; j < 9; j++) R(x1 - 4 + j, top + 8 - 9 + j, 30 - j * 2 + (j > 4 ? (j - 4) * 2 : 0), 1, SEAS === 3 ? '#f4f8fa' : '#6a3a30'); R(x1 + 4, GH - 20, 14, 20, '#7a2a20'); R(x1 + 10, GH - 20, 1, 20, '#f2efe6'); R(x1 + 4, GH - 20, 14, 1, '#f2efe6'); }
 }
@@ -893,5 +1183,5 @@ function gartenInfo(b) {
   return { id: b.id, t, seed, tier: tierOf(res, t), kids, n: res.length, block, trailer, hof: t === 'hof', season: seas, rain: G.S.rainT > 0 && seas !== 3 ? 1 : 0, pet: block ? 2 : pet, petSeed: seed >> 6, tops: res.slice(0, 5).map(p => { const F = figOf(p); return [F.top, F.kid === 2 ? 1 : 0]; }),
     home: G.S.people.filter(p => p.loc === b.id && p.st === 'in' && !(p.act && p.act.type === 'schlaf')).length, kidsHome: G.S.people.filter(p => p.loc === b.id && p.st === 'in' && p.age < 13 && !(p.act && p.act.type === 'schlaf')).length };
 }
-window.HAUS = { open, close, can, hasGarden, gartenInfo, /* NAH */ setMode: m => cur && cur.setMode(m), _frame: () => frame(true), _forget: p => figC.delete(p), label: () => tx('look'), get isOpen() { return !!cur; }, get state() { return cur; }, kinds: () => Object.keys(BIZ).concat(Object.keys(HOUSE), ['wohnwagen', 'siedlung', 'studentenheim', 'seniorenheim']) };
+window.HAUS = { open, close, can, hasGarden, gartenInfo, /* NAH */ dirty: () => { if (cur) { cur.sig = ''; cur.ck = ''; cur.dirtyN = (cur.dirtyN || 0) + 1; cur.lkey = ''; } }, /* DINGE: Besitz geändert → neu zeichnen */ setMode: m => cur && cur.setMode(m), _frame: () => frame(true), _forget: p => figC.delete(p), label: () => tx('look'), get isOpen() { return !!cur; }, get state() { return cur; }, kinds: () => Object.keys(BIZ).concat(Object.keys(HOUSE), ['wohnwagen', 'siedlung', 'studentenheim', 'seniorenheim']) };
 })();

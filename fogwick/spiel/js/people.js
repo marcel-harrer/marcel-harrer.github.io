@@ -535,6 +535,7 @@ function newDay(p, d) {
   if (p.role === 'erwachsen' && !p.job && !p.jobT) hit(p, 2.5, 'arbeitslos');
   relief(p, 4 + Math.min(4, friendsOf(p)) * 0.6 + (p.needs.schlaf < 30 ? 2 : 0));
   p.why = p.why.filter(w => w.d >= d - 4);
+  p.wegM = window.WEG && G.S && d - ((G.S.flags || {}).wegAb || 0) >= 3 ? WEG.commuteMood(p) : 0;   // WEG2: Arbeitsweg-Laune (Schonfrist 3 Tage nach dem Update)
   p.base = SIM.moodBase(p);
   for (const k in p.rel) if (!byId(+k)) delete p.rel[k];
 }
@@ -633,7 +634,8 @@ function move(dt) {
 const hyp2 = (a, b) => { a = Math.abs(a); b = Math.abs(b); if (a !== a || b !== b) return a === Infinity || b === Infinity ? Infinity : NaN; const m = a > b ? a : b; if (m === Infinity) return Infinity; if (m === 0) return 0; let n = a / m, sum = n * n, c = (sum - 0) - n * n; n = b / m; const s = n * n - c; return Math.sqrt(sum + s) * m; };
 function walk(p, dt) {
   if (!p.path || !p.path.length) return;
-  const k = SIM.ter((p.x / T) | 0, ((p.y - 3) / T) | 0); let spd = (p.age > 68 ? 15 : p.age < 14 ? 21 : 19) * (k === 4 || k === 5 ? 1.2 : k === 3 ? 1.08 : 0.9) * (p.act.then && p.act.then.type === 'arbeit' ? 1.12 : 1);
+  if (window.VERKEHR) { const q = p.path[0], ax = (p.x / T) | 0, ay = ((p.y - 3) / T) | 0, bx = (q[0] / T) | 0, by = ((q[1] - 3) / T) | 0; if ((ax !== bx || ay !== by) && !VERKEHR.fussDarf(ax, ay, bx, by) && (p.vkW = (p.vkW || 0) + dt) < 4) { p.moving = 0; return; } p.vkW = 0; }   /* VERKEHR/WEG: an der Mast-Ampel auf WALK warten (höchstens 4 s) */
+  const k = SIM.ter((p.x / T) | 0, ((p.y - 3) / T) | 0); let spd = (p.age > 68 ? 15 : p.age < 14 ? 21 : 19) * (k === 4 || k === 5 || k === 6 ? 1.2 : k === 3 || k === 7 ? 1.08 : 0.9) * (p.act.then && p.act.then.type === 'arbeit' ? 1.12 : 1);
   let left = spd * dt;
   while (left > 0 && p.path.length) { const [tx, ty] = p.path[0], dx = tx - p.x, dy = ty - p.y, d = hyp2(dx, dy); if (d <= left) { p.x = tx; p.y = ty; left -= d; p.path.shift(); } else { p.x += dx / d * left; p.y += dy / d * left; left = 0; } }
   p.moving = 1; p.anim += dt * 7;

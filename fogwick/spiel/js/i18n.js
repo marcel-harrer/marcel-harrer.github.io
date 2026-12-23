@@ -81,7 +81,9 @@ window.player = () => { try { const S = window.G && G.S; const P = (S && S.playe
 window.pName = s => { if (typeof s !== 'string' || s.indexOf('{') < 0) return s; const P = window.player(), en = LANG === 'en', n = P ? P.name : '';
   const gen = !n ? (en ? 'Your' : 'Dein') : en ? n + '\u2019s' : /[sxzß]$/i.test(n) ? n + '\u2019' : n + 's';
   const greet = !n ? (en ? 'Dear mayor' : 'Liebe Stadtverwaltung') : (en ? (P.anrede === 'hallo' ? 'Hi ' : 'Dear ') : (P.anrede === 'lieber' ? 'Lieber ' : P.anrede === 'liebe' ? 'Liebe ' : 'Hallo ')) + n;
-  return s.split('{nameGen}').join(gen).split('{greet}').join(greet).split(', {name}').join(n ? ', ' + n : '').split('{name}').join(n || (en ? 'dear' : 'mein Schatz')); };
+  s = s.split('{nameGen}').join(gen).split('{greet}').join(greet); if (n) return s.split('{name}').join(n);
+  // KLEIN: ohne Spielernamen keine Ersatz-Anrede („mein Schatz“) mehr – die Anrede fällt weg; stand {name} am Satzanfang, beginnt der Satz groß
+  return s.split(', {name}').join('').replace(/(^|[.!?…:]["“”„»«’']*\s+|[“„»«"]\s*)\{name\}[,!:]?\s+(\p{L})/gu, (m, pre, ch) => pre + ch.toUpperCase()).replace(/\s*\{name\}/g, '').replace(/…\s*\.(?=\s|$)/g, '…').replace(/^\s*[,!.:]\s*/, '').replace(/ {2,}/g, ' '); };
 
 // ---- Texte Agent MENÜ (u_) ----
 Object.assign(window.I18N.de, {

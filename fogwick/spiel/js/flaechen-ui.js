@@ -13,39 +13,52 @@ const DE = {
   s_d_park_mal: 'Vom Park aus ziehen: neue Felder wachsen an den Park an.', s_d_fl_ab: 'Rechteck über eine Fläche ziehen: diese Felder werden wieder Wiese.',
   s_fl_park: 'Park', s_fl_feld: 'Feld', s_fl_weide: 'Weide', s_fl_forst: 'Forst', s_fl_markt: 'Wochenmarkt', s_fl_beet: 'Blumenbeet',
   s_fl_neu: '{b} angelegt ({n}/{m} Felder).', s_fl_an: '{b} wächst: {n}/{m} Felder.',
+  s_b_sportfl: 'Sportgelände', s_d_sportfl: 'Zwei Tipps, mindestens 3 breit: ein Bolzplatz, der zum Tal-Stadion wächst. Hier entsteht ein Verein.',   /* SPORT */
+  s_b_eisfl: 'Eis-Gelände', s_d_eisfl: 'Zwei Tipps, mindestens 3 breit: Natureisplatz im Winter, später Kunsteisbahn und Eishalle.',
+  s_fl_sport: 'Sportgelände', s_fl_eis: 'Eis-Gelände', s_sp_kap2: 'Diese Stufe gibt es ab Kapitel 2.', s_sp_kap3: 'Diese Stufe gibt es ab Kapitel 3.',
 };
 const EN = {
-  s_b_weide: 'Pasture', s_b_forst: 'Woodland', s_b_marktfl: 'Market stalls', s_b_park_mal: 'Extend park', s_b_fl_ab: 'Remove area',
+  s_b_weide: 'Pasture', s_b_forst: 'Woodland', s_b_marktfl: 'Market stalls', s_b_park_mal: 'Expand park', s_b_fl_ab: 'Remove area',
   s_d_park: 'Starter park 2×2. Then it grows as you add on – benches, pond, gazebo. Makes everyone nearby happier.',
   s_d_feld: 'Two taps: starting point, then drag the handle. Needs a farm nearby.',
   s_d_weide: 'Cows or sheep on a fenced meadow. Supplies the farm, smells a little.',
-  s_d_forst: 'A patch of woodland: trees, mushrooms, later a hunting stand and log piles. Green and quiet.',
+  s_d_forst: 'A patch of woodland: trees, mushrooms, later a deer stand and log piles. Green and quiet.',
   s_d_marktfl: 'A paved square with market stalls. Brings life – and a little noise.',
-  s_d_park_mal: 'Drag out from the park: new tiles grow onto it.', s_d_fl_ab: 'Drag a rectangle over an area: those tiles turn back into meadow.',
+  s_d_park_mal: 'Drag out from the park: new tiles grow onto it.', s_d_fl_ab: 'Drag a rectangle over an area: those tiles turn back into grass.',
   s_fl_park: 'Park', s_fl_feld: 'Field', s_fl_weide: 'Pasture', s_fl_forst: 'Woodland', s_fl_markt: 'Market stalls', s_fl_beet: 'Flower bed',
   s_fl_neu: '{b} laid out ({n}/{m} tiles).', s_fl_an: '{b} grows: {n}/{m} tiles.',
+  s_b_sportfl: 'Sports ground', s_d_sportfl: 'Two taps, at least 3 wide: a kickabout field that grows into a valley stadium. A club starts here.',   /* SPORT */
+  s_b_eisfl: 'Ice rink', s_d_eisfl: 'Two taps, at least 3 wide: a frozen meadow in winter, later a refrigerated rink and an ice arena.',
+  s_fl_sport: 'Sports ground', s_fl_eis: 'Ice rink', s_sp_kap2: 'This level unlocks in Chapter 2.', s_sp_kap3: 'This level unlocks in Chapter 3.',
 };
 if (window.I18N) { Object.assign(I18N.de, DE); Object.assign(I18N.en, EN); }
 
 // ---------- Flächen-Fenster ----------
 const $ = id => document.getElementById(id), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const en = () => window.LANG === 'en', L = (d, e) => en() ? e : d, fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, en() ? ',' : '.');
-const TOOL = { park: 'park_mal', feld: 'feld', weide: 'weide', forst: 'forst', markt: 'marktfl', beet: null };
-const THUMB = { park: 'park', feld: 'feld', weide: 'weide', forst: 'forst', markt: 'marktfl', beet: 'flowers' };
-const STUFE = typ => typ === 'park' ? [L('Wiese mit Brunnen', 'Lawn with fountain'), L('mit Blumenbeeten', 'with flower beds'), L('mit Laternen und Pavillon', 'with lamps and gazebo'), L('mit Tor', 'with a gate')] : null;
+const TOOL = { park: 'park_mal', feld: 'feld', weide: 'weide', forst: 'forst', markt: 'marktfl', beet: null, sport: 'sportfl', eis: 'eisfl' };   /* SPORT */
+const THUMB = { park: 'park', feld: 'feld', weide: 'weide', forst: 'forst', markt: 'marktfl', beet: 'flowers', sport: 'sportfl', eis: 'eisfl' };
+const STUFE = typ => typ === 'park' ? [L('Wiese mit Brunnen', 'Lawn with fountain'), L('mit Blumenbeeten', 'with flower beds'), L('mit Laternen und Pavillon', 'with lamps and gazebo'), L('mit Tor', 'with a gate')]
+  : typ === 'sport' ? [L('Bolzplatz', 'Kickabout field'), L('Sportplatz mit Vereinsheim', 'Sports ground with clubhouse'), L('Sportanlage mit Tribüne und Flutlicht', 'Sports park with stand and floodlights'), L('Tal-Stadion', 'Valley Stadium')]
+  : typ === 'eis' ? [L('Natureisplatz', 'Frozen meadow rink'), L('Eisplatz mit Bande', 'Ice rink with boards'), L('Kunsteisbahn', 'Refrigerated rink'), L('Eishalle „Frostlight Arena“', 'Ice arena “Frostlight Arena”')] : null;
+const HS = { fussball: L0 => L0('Fußball', 'Soccer'), football: L0 => L0('Football', 'Football'), baseball: L0 => L0('Baseball', 'Baseball') };   /* SPORT: Hauptsport */
 let cur = 0, t0 = 0, sure = 0;
 function open(id, refresh) {
   const I = window.SIM && SIM.flInfo && SIM.flInfo(id); if (!I) { if (refresh) ui.close(); return; }
   const S = window.G.S, ex = (window.ui && ui._bm) || null, thumb = ex ? ex.thumb(THUMB[I.typ] || 'park') : '';
-  const au = I.au.length && window.auImg ? '<h3>' + esc(t('s_bi_aus')) + '</h3><div class="klgl kaul">' + I.au.map(a => '<i class="' + (a[1] > 0 ? 'p' : 'm') + '"><span>' + auImg(a[0]) + ' ' + esc(t('s_ak_' + a[0])) + '</span><u>' + (a[1] > 0 ? '+' : '−') + Math.abs(+a[1].toFixed(1)) + ' · ' + esc(L(a[2] + ' Felder', a[2] + ' tiles')) + '</u></i>').join('') + '</div>' : '';
+  const au = I.au.length && window.auImg ? '<h3>' + esc(t('s_bi_aus')) + '</h3><div class="klgl kaul">' + I.au.map(a => '<i class="' + (a[1] > 0 ? 'p' : 'm') + '"><span>' + auImg(a[0]) + ' ' + esc(t('s_ak_' + a[0])) + '</span><u>' + (a[1] > 0 ? '+' : '−') + Math.abs(+a[1].toFixed(1)) + ' · ' + esc(L(a[2] + ' Felder', a[2] + ' tiles')) + '</u></i>').join('') + '</div>' + (window.I18N && I18N.de.s_wk_leg ? '<p class="sm mut kwkleg">' + esc(t('s_wk_leg')) + '</p>' : '') : '';   // KLEIN: Legende zur Karten-Ansicht wie bei Gebäuden (ui.js // WIRKUNG)
   const lines = [L('Größe: {n} von {m} Feldern', 'Size: {n} of {m} tiles').replace('{n}', I.n).replace('{m}', I.max) + (I.alt ? L(' (alter Bestand)', ' (grandfathered)') : ''),
     L('Stufe {l} von 4', 'Level {l} of 4').replace('{l}', I.lv) + (STUFE(I.typ) ? ' · ' + STUFE(I.typ)[I.lv - 1] : '')];
   if (I.up) lines.push(L('Unterhalt: {g} G im Monat', 'Upkeep: {g} G a month').replace('{g}', fmt(I.up)));
+  const fo = I.typ === 'sport' && window.FLAECHE ? FLAECHE.get(id) : null, hs = fo ? fo.hs || 'fussball' : '', kap = +(S.flags && S.flags.kapitel) || 1;   /* SPORT */
+  const hsOk = ['fussball'].concat(kap >= 2 ? ['football'] : [], kap >= 3 ? ['baseball'] : []);
+  if (fo) lines.push(L('Hauptsport: {s}', 'Main sport: {s}').replace('{s}', HS[hs](L)));
   if (I.ertrag) lines.push(I.brach ? L('Liegt brach: kein Hof in der Nähe (höchstens 8 Felder).', 'Lying fallow: no farm nearby (8 tiles at most).') : L('Ertrag: {n} Ware im Monat', 'Yield: {n} goods a month').replace('{n}', fmt(I.ertrag)));
   const up = I.ausbau, poor = up != null && S.gold < up;
   const h = '<div class="kbw kflw"><div><div class="who"><img src="' + thumb + '" alt=""><div><h2>' + esc(I.name) + '</h2><p class="sm mut">' + esc(t('s_d_' + (TOOL[I.typ] === 'park_mal' ? 'park' : TOOL[I.typ] || 'park'))) + '</p></div></div>' + lines.map(l => '<p>' + esc(l) + '</p>').join('') + (ui.statFlPh ? ui.statFlPh(id) : '') /* STAT */ + au + '</div>' +
     '<div class="row">' + (up != null ? '<button id="flup" class="pri" data-cost="' + up + '">' + esc(L('Ausbauen · {g} G', 'Upgrade · {g} G').replace('{g}', fmt(up))) + '</button>' : '<button class="ghost" disabled>' + esc(L('Höchste Stufe', 'Top level')) + '</button>') +
-    (TOOL[I.typ] ? '<button id="flgrow" class="ghost">' + esc(I.n >= I.max && I.ausbau != null ? L('Erweitern (mit Ausbau)', 'Extend (with upgrade)') : L('Erweitern', 'Extend'))   /* MARKTZUG */ + '</button>' : '') +
+    (TOOL[I.typ] ? '<button id="flgrow" class="ghost">' + esc(I.n >= I.max && I.ausbau != null ? L('Erweitern (mit Ausbau)', 'Expand (with upgrade)') : L('Erweitern', 'Expand'))   /* MARKTZUG */ + '</button>' : '') +
+    (fo && hsOk.length > 1 ? '<button id="flhs" class="ghost">' + esc(L('Hauptsport wechseln', 'Change main sport')) + '</button>' : '') +   /* SPORT */
     '<button id="flcut" class="ghost">' + esc(L('Teil abreißen', 'Remove part')) + '</button><button id="fldel" class="' + (sure ? 'pri' : 'ghost') + '">' + esc(sure ? L('Wirklich ganz abreißen?', 'Really remove all?') : L('Ganz abreißen', 'Remove all')) + '</button></div></div>';
   const body = $('sheet') && $('sheet').querySelector('.body');
   if (refresh && ui.open === 'fl' && body) { if (body._h === h) return; body.innerHTML = h; body._h = h; } else { t0 = performance.now(); ui._sheet('fl', '<div class="body">' + h + '</div>', { fl: id }, 'kfit'); const b2 = $('sheet').querySelector('.body'); if (b2) b2._h = h; }
@@ -53,7 +66,8 @@ function open(id, refresh) {
   const guard = f => ev => { if (ev && ev.isTrusted && performance.now() - t0 < 450) return; f(); };
   const B = (k, f) => { const e = $(k); if (e) e.onclick = guard(f); };
   B('flup', () => { if (SIM.flAusbau(id)) { window.SND && SND.play && SND.play('klick'); } open(id, true); });
-  B('flgrow', () => { const I2 = SIM.flInfo(id); if (!I2) return; if (I2.n >= I2.max && I2.ausbau == null) return ui.toast(L('Die Fläche hat schon die größte Stufe.', 'The area is already at its largest level.')); ui.close(); const tl = TOOL[I2.typ]; setTimeout(() => { ui._bm.pickTool(tl); setTimeout(() => { if (window.PLAN && PLAN.greif && window.G && G.tool === tl) PLAN.greif(id); }, 30); }, 30); });   // MARKTZUG
+  B('flgrow', () => { const I2 = SIM.flInfo(id); if (!I2) return; if (I2.n >= I2.max && I2.ausbau == null) return ui.toast(L('Die Fläche hat schon die größte Stufe.', 'The area is already at its largest level.')); ui.close(); const tl = TOOL[I2.typ]; setTimeout(() => { ui._bm.pickTool(tl); setTimeout(() => { if (window.PLAN && PLAN.greif && window.G && G.tool === tl) PLAN.greif(id); }, 30); }, 30); });   // MARKTZUG: gleich Griffe an der Fläche – ziehen, Stufen-Grenze wird beim Ziehen gezeigt
+  B('flhs', () => { const o = window.FLAECHE && FLAECHE.get(id); if (!o) return; const i = hsOk.indexOf(o.hs || 'fussball'); SIM.flHs(id, hsOk[(i + 1) % hsOk.length]); open(id, true); });   /* SPORT */
   B('flcut', () => { ui.close(); setTimeout(() => { ui._bm.pickTool('fl_ab'); if (window.PLAN) PLAN.flId = id; }, 30); });
   B('fldel', () => { if (!sure) { sure = 1; open(id, true); setTimeout(() => { if (sure) { sure = 0; if (ui.open === 'fl' && cur === id) open(id, true); } }, 4000); return; } sure = 0; const I2 = SIM.flInfo(id); if (!I2) return ui.close();
     const r = SIM.flAbriss(I2.box[0], I2.box[1], I2.box[2], I2.box[3], { id }); ui.close(); if (r && r.felder) ui.toast(L('{b} abgerissen · +{g}\u00a0G', '{b} removed · +{g}\u00a0G').replace('{b}', I2.name).replace('{g}', fmt(r.erstattung || 0)), true); });

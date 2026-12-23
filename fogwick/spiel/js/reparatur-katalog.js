@@ -35,7 +35,7 @@ const DIENSTE = {
   handwerk:  { neu: 1, typen: ['handwerk'], name: L('Elektro & Installateur', 'Plumbing & Electric'), kost: [0.6, 0.5, 0.4, 0.3], tempo: [0.7, 0.55, 0.45, 0.35], trupps: [1, 1, 2, 2], vorsorge: [0.2, 0.3, 0.4, 0.5], col: 1,
                wagen: ['kastenwagen', 'kastenwagen', 'kastenwagen+hubsteiger', 'kastenwagen+hubsteiger'], zahlt: 'stadt' },
   forst:     { neu: 0, typen: ['saegewerk'], name: L('Sägewerk', 'Sawmill'), kost: [0, 0, 0, 0], tempo: [1.2, 1, 0.9, 0.8], trupps: [1, 1, 1, 1], vorsorge: [0, 0, 0, 0], col: 0, wagen: ['holzlaster'], zahlt: 'niemand', cover: [14, 20, 28, 38] },   // nimmt das Holz als Lohn
-  feuerwehr: { neu: 0, typen: ['feuerwehr', 'fireshed'], name: L('Feuerwehr', 'Fire Brigade'), kost: [0.8, 0.8, 0.8, 0.8], tempo: [1.2, 1.1, 1, 0.9], trupps: [1, 1, 1, 1], vorsorge: [0, 0, 0, 0], col: 3, wagen: ['loeschwagen'], zahlt: 'stadt' },
+  feuerwehr: { neu: 0, typen: ['feuerwehr', 'fireshed'], name: L('Feuerwehr', 'Fire Department'), kost: [0.8, 0.8, 0.8, 0.8], tempo: [1.2, 1.1, 1, 0.9], trupps: [1, 1, 1, 1], vorsorge: [0, 0, 0, 0], col: 3, wagen: ['loeschwagen'], zahlt: 'stadt' },
 };
 
 // ---------- Schäden ----------
@@ -53,11 +53,11 @@ const SCHAEDEN = {
                 fertig: L('Die Straße ist wieder frei.', 'The road is clear again.') },
   muell:      { prio: 'A', ziel: 'gehsteig', n: [1, 2], hand: 8, std: 0.5, wer: ['bauhof'], quelle: ['alltag', 'fest'], abPop: 40,
                 wirkung: { fx: { P: -0.5, r: 2 } }, bild: 'muell', einsatz: 'besen', pict: 'sack',
-                t: L('Müll liegt herum', 'Litter piling up'), warum: L('Die Tonnen quellen über. Die Nachbarn rümpfen die Nase.', 'The bins are overflowing. The neighbours are wrinkling their noses.'),
-                fertig: L('Blitzsauber. Die Nachbarn atmen auf.', 'Spick and span. The neighbours breathe easy.') },
+                t: L('Müll liegt herum', 'Trash piling up'), warum: L('Die Tonnen quellen über. Die Nachbarn rümpfen die Nase.', 'The trash cans are overflowing. The neighbors are wrinkling their noses.'),
+                fertig: L('Blitzsauber. Die Nachbarn atmen auf.', 'Spick and span. The neighbors breathe easy.') },
   strom:      { prio: 'B', ziel: 'viertel', n: [1, 1], hand: 0, std: 2, wer: ['handwerk'], quelle: ['gewitter'], vonSelbstStd: 8, r: 4, abPop: 25,
                 wirkung: { dunkel: 1 }, bild: 'kerzen', einsatz: 'kabel', pict: 'blitz',
-                t: L('Stromausfall im Viertel', 'Power cut in the neighbourhood'), warum: L('Der Blitz hat eine Leitung erwischt. In den Fenstern flackern Kerzen. In ein paar Stunden kommt der Strom von selbst zurück.', 'Lightning caught a power line. Candles flicker in the windows. The power comes back by itself in a few hours.'),
+                t: L('Stromausfall im Viertel', 'Power outage in the neighborhood'), warum: L('Der Blitz hat eine Leitung erwischt. In den Fenstern flackern Kerzen. In ein paar Stunden kommt der Strom von selbst zurück.', 'Lightning hit a power line. Candles flicker in the windows. The power comes back on by itself in a few hours.'),
                 fertig: L('Die Lichter gehen wieder an.', 'The lights are coming back on.') },
   rohr:       { prio: 'C', ziel: 'strasse', n: [1, 1], hand: 40, std: 3, wer: ['handwerk', 'bauhof'], quelle: ['frost'],
                 wirkung: { wegzeit: 1.5 }, bild: 'pfuetze', einsatz: 'schaufel', pict: 'tropfen',
@@ -65,7 +65,7 @@ const SCHAEDEN = {
                 fertig: L('Das Rohr ist wieder dicht.', 'The pipe is watertight again.') },
   schlagloch: { prio: 'B', ziel: 'strasse', n: [1, 2], hand: 25, std: 2, wer: ['bauhof'], quelle: ['frost'], rabatt: { steinbruch: 0.8 },
                 wirkung: { wegzeit: 1.3 }, bild: 'loch', einsatz: 'schaufel', pict: 'loch',
-                t: L('Schlagloch', 'Pothole'), warum: L('Der Frost hat den Asphalt aufgerissen. Die Autos holpern im Schritttempo drüber.', 'Frost has cracked the tarmac. Cars bump over it at a crawl.'),
+                t: L('Schlagloch', 'Pothole'), warum: L('Der Frost hat den Asphalt aufgerissen. Die Autos holpern im Schritttempo drüber.', 'Frost has cracked the asphalt. Cars bump over it at a crawl.'),
                 fertig: L('Geflickt – die Straße ist wieder glatt.', 'Patched – the road is smooth again.') },
   graffiti:   { prio: 'B', ziel: 'wand', n: [1, 1], hand: 15, std: 1, wer: ['bauhof'], quelle: ['alltag'], abPop: 80, seltener: { hangout: 0.5 },
                 wirkung: { fx: { P: -0.5, r: 2 } }, bild: 'graffiti', einsatz: 'rolle', pict: 'spray',
@@ -95,13 +95,13 @@ const BDEF_NEU = {
 const AURA_NEU = { bauhof: [['sicher', 1, 3, 'gepflegt'], ['laerm', -1, 2, 'werkhof']], handwerk: [['leben', 1, 2, 'arbeit'], ['laerm', -1, 1, 'werkzeug']] };
 const STUFEN_NAMEN = {   // Stufe 1 = Name im Baumenü (verständlich), 2–4 = Ausbau
   bauhof: [L('Bauhof', 'Works Yard'), L('Großer Bauhof', 'Town Works Yard'), L('Stadtbetriebe', 'Valley Works'), L('Tal-Betriebshof', 'Valley Works Depot')],
-  handwerk: [L('Elektro & Installateur', 'Plumbing & Electric'), L('Handwerksbetrieb', 'Trade Workshop'), L('Stördienst', 'Service Depot'), L('Stördienst-Zentrale', 'Valley Service Co.')],
+  handwerk: [L('Elektro & Installateur', 'Plumbing & Electric'), L('Handwerksbetrieb', 'Trades Workshop'), L('Stördienst', 'Service Depot'), L('Stördienst-Zentrale', 'Valley Service Co.')],
 };
 const BESCHREIBUNG = {
   bauhof: L('Der Trupp rückt von selbst aus und richtet Laternen, Äste und Müll – günstiger als von Hand. In der Nähe geht weniger kaputt. Ab etwa 150 Einwohnern trägt ihn die Müllgebühr.',
-            'The crew heads out on its own to fix lamps, branches and litter – cheaper than doing it by hand. Less goes wrong nearby. From about 150 residents the refuse fee pays for it.'),
+            'The crew heads out on its own to fix lamps, branches and trash – cheaper than doing it by hand. Less goes wrong nearby. From about 150 residents on, the trash fee pays for it.'),
   handwerk: L('Elektriker und Installateur unter einem Dach: kümmert sich in der Nähe um Laternen, Stromausfälle und Rohre. Als Pacht-Betrieb verdient er sein eigenes Geld.',
-              'Electrician and plumber under one roof: looks after lamps, power cuts and pipes nearby. As a leased business it earns its own money.'),
+              'Electrician and plumber under one roof: looks after lamps, power outages and pipes nearby. As a leased business it earns its own money.'),
 };
 
 // ---------- Brett: Hand-Aufträge (nur wenn KEIN passender Dienst da ist; Typ-Name = brett.js TYPES-Schlüssel) ----------
@@ -113,7 +113,7 @@ const BRETT = {
   frostschaden: { schaden: ['schlagloch', 'rohr'], t: L('Frostschäden', 'Frost damage'), g: L('Der Winter hat an {n} Stellen genagt. Flick die Straßen wieder.', 'Winter has nibbled at {n} spots. Patch the roads up again.') },
 };
 const ROSIE_TIPP = { t: L('Ein Gedanke von Rosie', 'A thought from Rosie'),
-  z: [L('Hallo {name},', 'Dear {name},'), L('du flickst unser Fogwick mit eigenen Händen – das rührt mich. Ein Bauhof würde dir das abnehmen, und die Müllgebühr trägt ihn bald von selbst.', 'you’ve been patching up our Fogwick with your own hands – that touches me. A works yard would take it off your shoulders, and the refuse fee will soon pay for it.'), L('Deine Rosie', 'Yours, Rosie')] };
+  z: [L('Hallo {name},', 'Dear {name},'), L('du flickst unser Fogwick mit eigenen Händen – das rührt mich. Ein Bauhof würde dir das abnehmen, und die Müllgebühr trägt ihn bald von selbst.', 'you’ve been patching up our Fogwick with your own hands – that touches me. A works yard would take it off your shoulders, and the trash fee will soon pay for it.'), L('Deine Rosie', 'Yours, Rosie')] };
 
 // ---------- Neuigkeiten-Stapel: eine Zeile je Dienst und Tag (wird beim nächsten Einsatz fortgeschrieben) ----------
 const NEWS = {
@@ -121,10 +121,10 @@ const NEWS = {
   einzel0: L('{b} hat „{t}“ gerichtet.', '{b} fixed “{t}”.'),
   buendel: L('{b} hat heute {n} Schäden gerichtet (−{g} G).', '{b} fixed {n} problems today (−{g} G).'),
   buendel0: L('{b} hat heute {n} Schäden gerichtet.', '{b} fixed {n} problems today.'),
-  selbst:  L('Die Nachbarn haben selbst mit angepackt ({n}×).', 'The neighbours rolled up their sleeves ({n}×).'),
-  kasse:   L('{b} wartet: Die Stadtkasse ist gerade leer.', '{b} is waiting: the town purse is empty right now.'),
+  selbst:  L('Die Nachbarn haben selbst mit angepackt ({n}×).', 'The neighbors rolled up their sleeves ({n}×).'),
+  kasse:   L('{b} wartet: Die Stadtkasse ist gerade leer.', '{b} is waiting: the town coffers are empty right now.'),
   neu:     L('{t}: {n}× in der Stadt.', '{t}: {n}× around town.'),
-  gebuehr: L('Müllgebühren: +{g} G.', 'Refuse fees: +{g} G.'),
+  gebuehr: L('Müllgebühren: +{g} G.', 'Trash fees: +{g} G.'),
   ledger: 's_l_reparatur', ledgerG: 's_l_gebuehr',
 };
 // ---------- Texte der Info-Leiste ----------
@@ -133,8 +133,8 @@ const UI = {
   hand: L('Noch kümmert sich niemand darum. Du kannst es gleich selbst richten.', 'Nobody is looking after it yet. You can fix it yourself right away.'),
   weg: L('{b} ist unterwegs · ca. {h}', '{b} is on the way · about {h}'), arbeit: L('{b} arbeitet gerade · noch ca. {h}', '{b} is at work · about {h} left'),
   wartet: L('{b} kommt, sobald ein Trupp frei ist.', '{b} will come as soon as a crew is free.'), nacht: L('{b} kommt morgen früh.', '{b} will come first thing in the morning.'),
-  kasse: L('{b} wartet noch: Die Stadtkasse ist gerade leer.', '{b} is waiting: the town purse is empty just now.'),
-  selbst: L('Sonst packen in {d} Tagen die Nachbarn mit an.', 'Otherwise the neighbours will pitch in within {d} days.'), selbst1: L('Sonst packen morgen die Nachbarn mit an.', 'Otherwise the neighbours will pitch in tomorrow.'),
+  kasse: L('{b} wartet noch: Die Stadtkasse ist gerade leer.', '{b} is waiting: the town coffers are empty right now.'),
+  selbst: L('Sonst packen in {d} Tagen die Nachbarn mit an.', 'Otherwise the neighbors will pitch in within {d} days.'), selbst1: L('Sonst packen morgen die Nachbarn mit an.', 'Otherwise the neighbors will pitch in tomorrow.'),
   strom: L('Kommt von selbst zurück · ca. {h}', 'Comes back by itself · about {h}'),
   std: L('{n} Std.', '{n} h'), min: L('{n} Min.', '{n} min'), erledigt: L('Erledigt!', 'Done!'), danke: L('Danke, {name}!', 'Thanks, {name}!'),
   kostet: L('Kostet die Stadt {g} G.', 'Costs the town {g} G.'), gratis: L('Kostet nichts.', 'Free of charge.'),

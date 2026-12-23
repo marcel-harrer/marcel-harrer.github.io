@@ -130,6 +130,7 @@
         if (d.jobs && !st) { note = tr('noStaff'); kind = 'idle'; }
       }
     } else if (b.closed) { note = tr('zu'); kind = 'idle'; }
+    if (d.gewinn && !b.closed && b.betrieb !== 'leer' && SIM.bStat) { try { const s2 = SIM.bStat(b); if (s2 && (s2.inD || s2.upD)) inc = (s2.inD || 0) - (s2.upD || 0); } catch (e) { /* egal */ } }   // LADEN: gleiche Zahl wie „Läden & Betriebe“ (STAT)
     const amp = inc == null ? '' : kind === 'idle' || pot <= 0 ? 'bad' : inc / pot >= 0.6 ? 'ok' : inc / pot >= 0.3 ? 'mid' : 'bad';
     const vn = vName(b.id);
     return { b, d, name: bName(b), type: typeName(b.t), lv: b.lv || 1, lvMax: (G.BDEF[b.t] && G.BDEF[b.t].lvs ? G.BDEF[b.t].lvs.length : 1), res, cap: d.cap || 0, st, jobs: d.jobs || 0, inc, amp, note, up: d.up ? d.up / MD : 0, viertel: vn };
@@ -286,6 +287,7 @@
     return '<div role="button" tabindex="0" class="fi-r' + (o.b.id === selId ? ' sel' : '') + (pd ? ' pd' : '') + '" data-id="' + o.b.id + '"><button class="pin' + (pd ? ' on' : '') + '" data-pin="' + o.b.id + '" aria-label="' + esc(tr(pd ? 'unpin' : 'pin')) + '" title="' + esc(tr(pd ? 'unpin' : 'pin')) + '"><img src="' + pinImg() + '" alt=""></button><span class="pic">' + (th ? '<img src="' + th + '" alt="">' : '') + '</span><b>' + esc(o.name) + '</b><small>' + esc(sub2 ? sub2 + ' · ' + sub : sub) + '</small><span class="inc">' + inc + '</span></div>';
   }
 
+  const UEB = { laeden: 'laeden', essen: 'essen', freizeit: 'freizeit', betriebe: 'betriebe' };   // LADEN: Finder-Chip → Art-Filter der Übersicht
   function render(force) {
     if (!card) return; if (mode === 'bew') return renderP(force); const { out, sug } = list();
     const withInc = out.filter(o => o.inc != null), avg = withInc.length ? withInc.reduce((s, o) => s + o.inc, 0) / withInc.length : null;
@@ -298,7 +300,8 @@
     for (const b of card.querySelectorAll('.fi-sort:not(.fi-psort) button')) b.classList.toggle('on', b.dataset.s === sortK);
     const P = pins(), pd = out.filter(o => P.includes(o.b.id)), rest = out.filter(o => !P.includes(o.b.id));
     const fnH = query && window.SUCHWORT ? SUCHWORT.fns(query) : [];   // SUCHE: Funktions-Treffer (Kredit → Bank öffnen)
-    let html = fnH.map((f, i) => '<button class="fi-fn" data-fn="' + i + '">' + esc(SUCHWORT.label(f)) + '</button>').join('') + (out.length ? '' : '<p class="fi-msg">' + esc(query ? tr('none') : tr('empty')) + '</p>');
+    const ueb = !typeSel && UEB[chip] && window.ui && ui.laeden ? '<button class="fi-fn" data-ueb="' + UEB[chip] + '">' + esc(L() === 'en' ? 'Overview of this group ›' : 'Übersicht dieser Gruppe ›') + '</button>' : '';   // LADEN
+    let html = ueb + fnH.map((f, i) => '<button class="fi-fn" data-fn="' + i + '">' + esc(SUCHWORT.label(f)) + '</button>').join('') + (out.length ? '' : '<p class="fi-msg">' + esc(query ? tr('none') : tr('empty')) + '</p>');
     if (pd.length) html += '<h4><img src="' + pinImg() + '" alt="">' + esc(tr('pinned')) + ' (' + pd.length + ')</h4>' + pd.map(rowHtml).join('') + (rest.length ? '<h4>' + esc(tr('rest')) + '</h4>' : '');
     html += rest.map(rowHtml).join('');
     if (html !== lastHtml || force) { const ls = $('fi-list'), st = ls.scrollTop; ls.innerHTML = html; ls.scrollTop = st; lastHtml = html; }
@@ -522,7 +525,7 @@
     card.querySelector('.fi-chips:not(.fi-pchips)').onclick = e => { const b = e.target.closest('button'); if (!b) return; chip = b.dataset.c; typeSel = null; render(); $('fi-list').scrollTop = 0; };
     card.querySelector('.fi-sug').onclick = e => { const b = e.target.closest('button'); if (!b) return; typeSel = typeSel === b.dataset.t ? null : b.dataset.t; render(); $('fi-list').scrollTop = 0; };
     card.querySelector('.fi-sort:not(.fi-psort)').onclick = e => { const b = e.target.closest('button'); if (!b) return; sortK = b.dataset.s; LSs('fogwick_fisort', sortK); render(); $('fi-list').scrollTop = 0; };
-    $('fi-list').onclick = e => { const fb = e.target.closest('.fi-fn'); if (fb) { const f = SUCHWORT.fns(query)[+fb.dataset.fn]; if (f) { close(); f.go(); } return; }   // SUCHE
+    $('fi-list').onclick = e => { const fb = e.target.closest('.fi-fn'); if (fb && fb.dataset.ueb) { const a = fb.dataset.ueb; close(); ui.laeden({ art: a }); return; }   /* LADEN */ if (fb) { const f = SUCHWORT.fns(query)[+fb.dataset.fn]; if (f) { close(); f.go(); } return; }   // SUCHE
       const mo = e.target.closest('[data-more]'); if (mo) { plimit += 60; render(true); return; } const ak = e.target.closest('[data-akte]'); if (ak) { pselId = +ak.dataset.akte; pickP(pselId); return; } const pr = e.target.closest('[data-pid]'); if (pr) { pickP(+pr.dataset.pid); return; } const pn = e.target.closest('[data-pin]'); if (pn) { e.stopPropagation(); togglePin(+pn.dataset.pin); return; } const o = e.target.closest('[data-open]'); if (o) { const b = G.S.b.find(x => x.id === +o.dataset.open); if (b) openBuilding(b); return; } const r = e.target.closest('.fi-r'); if (r) pick(+r.dataset.id); };
     lastHtml = ''; setMode(mode); syncBtn();
     clearInterval(refT); refT = setInterval(() => { if (!card) return clearInterval(refT); if (visible($('sheet')) || (window.STORY && STORY.showing)) { close(); return; } if (document.activeElement === q) return; if (mode === 'bew' && (performance.now() - lastScroll < 1500 || ++refN % 4)) return; render(); }, 1500);
@@ -613,5 +616,5 @@
   window.LRAIL = { tick: lrTick, base: lrBase, TOP: LR_TOP, STEP: LR_STEP };
   addEventListener('keydown', e => { if (card || e.target.matches && e.target.matches('input,textarea')) return; if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!busy()) { e.preventDefault(); open(); } } });
 
-  window.FINDER = { open, close, get isOpen() { return !!card; }, matchTypes, search(q) { if (!card) open(); if (!card) return; $('fiq').value = q; query = q; typeSel = null; selId = 0; render(true); }, pick, get sel() { return selId; }, get psel() { return pselId; }, setMode, pickP, grenzen, get why() { return busy(); } };
+  window.FINDER = { flyTo, markB, /* LADEN: Hinzoomen aus der Übersicht */ open, close, get isOpen() { return !!card; }, matchTypes, search(q) { if (!card) open(); if (!card) return; $('fiq').value = q; query = q; typeSel = null; selId = 0; render(true); }, pick, get sel() { return selId; }, get psel() { return pselId; }, setMode, pickP, grenzen, get why() { return busy(); } };
 })();

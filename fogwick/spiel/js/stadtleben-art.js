@@ -149,6 +149,7 @@
   // f = { k: Art, x, y (Bildschirm), age, dur, seed } – jede Art malt sich selbst aus Alter und Zufallswert (kein Zustand nötig)
   const hash = n => { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); n = n ^ (n >>> 15); return (n >>> 0) / 4294967296; };
   function fx(g, f, s) {
+    if (window.SLART2 && SLART2.FX && SLART2.FX.includes(f.k) && SLART2.fx(g, f, s) !== false) return;   // STADTLEBEN2: neue Partikel
     const a = f.age, q = clamp(a / f.dur, 0, 1), x = g.x, sd = f.seed || 1, S = Math.max(1, Math.round(s));
     const P2 = (X, Y, c, w, h) => dot(g, X, Y, w || S, h || S, c);
     switch (f.k) {
@@ -222,7 +223,7 @@
     R(3, 2, 9, 11, '#fffaf0'); R(2, 3, 11, 9, '#fffaf0'); R(3, 12, 9, 1, '#e8dcc8');                     // Papier
     R(6, 15, 3, 2, '#2a2430'); R(7, 17, 1, 1, '#2a2430'); R(7, 15, 1, 1, rc[0]);                         // Spitze
     R(4, 1, 3, 1, '#ffffffaa'); R(11, 12, 2, 1, rc[1]); R(12, 11, 1, 1, rc[1]);
-    x.drawImage(pict(id), 3, 3); SC.set(k, c); return c;
+    x.drawImage(window.SLART2 && SLART2.PICT && SLART2.PICT[id] ? SLART2.pict(id) : pict(id), 3, 3); SC.set(k, c); return c;   // STADTLEBEN2: neue Bildchen
   }
   // Glocken-Knopf (32×32), gleiche Machart wie die Zeitung der Gazette
   let bellC = null;

@@ -208,7 +208,19 @@
     end() { safe(() => G.setSpeed(1)); safe(() => G.setRain(false)); } });
   // später: Verkehr und Stadien – werden übersprungen, solange es sie im Spiel nicht gibt
   add({ id: 'verkehr', dur: 18, ok: () => !!window.VERKEHR, setup(C) { base(C, 0.33); safe(() => G.setSpeed(2)); }, step: (C, dt, q) => cam(C.T.x - 200 + 400 * ease(q), C.T.y, C.zmid * 1.6) });
-  add({ id: 'stadion', dur: 18, ok: () => !!window.STADION, setup(C) { base(C, 0.8); safe(() => G.setSpeed(2)); }, step: (C, dt, q) => cam(C.T.x, C.T.y, C.zmid * (1 + q)) });
+  // SPORT: Stadion (Tal-Stadion Stufe 4, Heimspiel unter Flutlicht, volle Ränge, Spieler) – fehlt eines, wird es vor der Messung gebaut (Spielstand wird danach ohnehin neu geladen)
+  function ensureStadion(C) { const F = window.FLAECHE, s = S(); if (!F || !s || !SIM.flMalen) return null; let best = null;
+    for (const id of F.liste()) { const f = F.get(id); if (f && f.typ === 'sport' && (!best || f.lv > best.lv)) best = f; }
+    if (!best || best.lv < 4) { const k0 = s.flags.kapitel, g0 = s.gold; s.flags.kapitel = 3; s.gold = 1e7; const cx = Math.round(C.T.x / 16), cy = Math.round(C.T.y / 16); let hit = null, bd = 1e9;
+      for (let y = 1; y < SIM.MH - 7; y++) for (let x = 1; x < SIM.MW - 9; x++) { const dd = Math.abs(x - cx) + Math.abs(y - cy); if (dd >= bd) continue; let ok = true; for (let yy = y; yy < y + 6 && ok; yy++) for (let xx = x; xx < x + 8 && ok; xx++) if (!SIM.flFrei(xx, yy)) ok = false; if (ok) { hit = [x, y]; bd = dd; } }
+      if (hit) { const r = SIM.flMalen('sport', hit[0], hit[1], hit[0] + 3, hit[1] + 2), id = r && r.ids && r.ids[0]; if (id) { for (let i = 0; i < 3; i++) SIM.flAusbau(id); SIM.flMalen('sport', hit[0], hit[1], hit[0] + 7, hit[1] + 5); best = F.get(id); } }
+      s.flags.kapitel = k0; s.gold = g0; }
+    if (!best) return null; const id = F.liste().find(i => F.get(i) === best); return { id, x: (best.box[0] + best.box[2] + 1) * 8, y: (best.box[1] + best.box[3] + 1) * 8 }; }
+  function stadionSpiel(C) { const s = S(); if (!C.sta || !s || !s.tal || !s.tal.plan) return; s.tal.plan = s.tal.plan.filter(e => e.id !== 'bench'); const er = s.people.filter(p => p.role === 'erwachsen');
+    s.tal.plan.push({ id: 'bench', art: 'spiel', team: 'fussball', d: s.day, std: s.time * 24 - 0.2, dauer: 3, heim: 1, geg: 0, ort: 'f' + C.sta.id, lauf: 1, kader: er.slice(0, 6).map(p => p.id), reihe: s.people.slice(8, 28).map(p => p.id), fb: 8, z: 1200, pl: 1200, erg: { tore: [{ t: 0.3, wir: 1 }], a: 1, b: 0 } }); }
+  add({ id: 'stadion', dur: 18, ok: () => !!(window.SPART && window.TALENT && window.FLAECHE), prep(C) { base(C, 0.8); C.sta = ensureStadion(C); },
+    setup(C) { base(C, 0.8); safe(() => G.setSpeed(1)); stadionSpiel(C); const t = C.sta || C.T; cam(t.x, t.y, C.zmid * 1.2); },
+    step: (C, dt, q) => { const t = C.sta || C.T; cam(t.x - 80 + 160 * ease(q), t.y + 20 * Math.sin(q * 6.28), C.zmid * (1.1 + 0.6 * q)); } });
 
   // ---------- Messung ----------
   const FRAMES = [];   // Verlauf für den Graphen (letzte 96 Bildzeiten)

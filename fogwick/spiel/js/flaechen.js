@@ -42,6 +42,11 @@ const FLDEF = {
   markt: { welle: 3, max: [6, 12, 20, 30], minBreite: 2, kostenFeld: 60, upFeld: [1.5, 1.8, 2.1, 2.5], lvKosten: [600, 1100, 1800], begehbar: 1,
     wirk: { nRef: 9, rRef: 4, k: 0.6, au: [['leben', 3, 4, 'markt'], ['laerm', -1, 2, 'markt']], fx: { P: 2, r: 4 }, stufe: [1, 1.15, 1.3, 1.5] },
     gross: [{ k: 'brunnen', ok: n => n >= 9, s: n => n >= 25 ? 2 : 1 }, { k: 'musikecke', ok: (n, lv) => n >= 12 && lv >= 4, s: () => 1, rand: 1 }] },
+  // SPORT: Sportgelände (Rasen, Hauptsport f.hs) und Eis-Gelände (work61 Abschnitt 1/1a). Inhalt (Tribünen, Tore …) baut art-sport.js SPART.plan aus dem Rechteck → gross leer.
+  sport: { welle: 3, max: [12, 24, 40, 60], minBreite: 3, start: 3, kostenFeld: 120, upFeld: [2, 3, 4.5, 6], lvKosten: [600, 1400, 3200], begehbar: 1,
+    wirk: { nRef: 9, rRef: 5, k: 0.8, au: [['leben', 2, 4, 'sport'], ['laerm', -2, 3, 'jubel']], fx: { P: 1, r: 4 }, stufe: [1, 1.15, 1.3, 1.5] }, gross: [] },
+  eis: { welle: 3, max: [12, 24, 40, 60], minBreite: 3, start: 3, kostenFeld: 140, upFeld: [1.5, 3, 6, 8], lvKosten: [700, 1800, 3800], begehbar: 1,
+    wirk: { nRef: 9, rRef: 5, k: 0.8, au: [['leben', 2, 4, 'sport'], ['laerm', -2, 3, 'jubel']], fx: { P: 1, r: 4 }, stufe: [1, 1.15, 1.3, 1.5] }, gross: [] },
   // nur Migration (Option deko:'flaeche'): zusammenhängende gemalte Blumen ≥ 4 Felder
   beet: { welle: 0, max: [9, 16, 25, 36], minBreite: 1, kostenFeld: 20, upFeld: [0, 0, 0, 0], lvKosten: [100, 200, 300],
     wirk: { nRef: 1, rRef: 2, k: 0.3, au: [['gruen', 1, 2], ['geruch', -1, 1, 'pollen']], fx: { P: 1, r: 2 }, stufe: [1, 1, 1, 1] }, gross: [] }

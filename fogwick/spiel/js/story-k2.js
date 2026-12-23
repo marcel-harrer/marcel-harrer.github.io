@@ -208,7 +208,7 @@ function zielDo() {
   while (ziele.length > want.length) ziele.pop().remove();
   while (ziele.length < want.length) { const b = document.createElement('button'); b.className = 'k2-ziel'; b.type = 'button'; b.appendChild(zielIco()); b.addEventListener('pointerdown', e => e.stopPropagation()); b.onclick = e => { e.stopPropagation(); b._run && b._run(); }; document.body.appendChild(b); ziele.push(b); }
   const pts = [], occ = [...document.querySelectorAll('.rp-h')].filter(e => e.style.display !== 'none').map(e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });   // PCKONTEXT: Schadens-Schilder (reparatur.js) belegen ihren Platz
-  want.forEach((z, i) => { const b = ziele[i]; b._run = z.run; b.classList.toggle('fing', !!z.finger); b.title = tx(HL().zur[z.k] || ''); let xy = null; try { xy = G.clientOf(z.p[0], z.p[1], 0); } catch (e) { /* egal */ } if (!xy) { b.style.display = 'none'; return; }
+  want.forEach((z, i) => { const b = ziele[i]; b._run = z.run; b._wp = z.p; /* PFEIL */ b.classList.toggle('fing', !!z.finger); b.title = tx(HL().zur[z.k] || ''); let xy = null; try { xy = G.clientOf(z.p[0], z.p[1], 0); } catch (e) { /* egal */ } if (!xy) { b.style.display = 'none'; return; }
     let [x, y] = xy; for (let k = 0; k < 4; k++) { const o = pts.find(p => Math.abs(p[0] - x) < 42 && Math.abs(p[1] - y) < 42); if (!o) break; x = o[0] + 44; } for (let k = 0; k < 3; k++) { const o = occ.find(p => Math.abs(p[0] - x) < 40 && Math.abs(p[1] - (y - 26)) < 44); if (!o) break; x = o[0] + 46; } /* PCKONTEXT: Ziel-Zeichen neben das Schild, nicht darüber */ pts.push([x, y]); b.style.display = ''; b.style.left = Math.round(x) + 'px'; b.style.top = Math.round(y) + 'px'; });
 }
 // Hinfahren-/Abkürzungs-Knöpfe im Fenster „Ziele“ (ui.goals) für die Kapitel-2-Aufgabe
@@ -238,12 +238,41 @@ function baumTick() {
 function k2stall(q) { const K = k2(), fp = JSON.stringify([q.id, progress(q), k2wo(q)]); if (K.fp !== fp) { K.fp = fp; K.fpDay = G.S.day + G.S.time; return; }
   K.tipp = K.tipp || {}; if (K.tipp[q.id] || G.S.day + G.S.time - (K.fpDay || 0) < 2 || I.showing || queue.length || uiBusy()) return; K.tipp[q.id] = 1; const wo = k2wo(q); if (wo) k2say([{ who: R, mood: 'idee', lines: [{ de: tx(HL().tipp) + wo, en: tx(HL().tipp) + wo }] }], { auto: 1 }); }
 // ---------- Krimi-Fälle: Lupen in der Stadt (DOM über dem Spielbild), Fall-Tafel ----------
+// PFEIL: Spur „hang“ (Fall 2) liegt am Anfang des Weges vom Dorf zum Hügel: Straßenfeld am Rand der bebauten Stadt, das dem Hügel am nächsten ist.
+// Ohne Straße: freies Feld 2–4 Felder außerhalb, Richtung Hügel. Ohne Gebietskauf erreichbar. Platz bleibt gespeichert (K.hangP), damit die Lupe nicht wandert;
+// wird er verbaut, sucht sie neu. Gefundene Spuren (K.spur) bleiben unberührt.
+let hangT = 0, hangC = null;
+function hangPos() {
+  const now = performance.now(); if (hangC && now - hangT < 2000) return hangC; hangT = now; hangC = null;
+  try {
+    const a = window.GEBIET && GEBIET.AREAS && GEBIET.AREAS.find(x => x.id === 'huegel'); if (!a || !SIM.isRoad || !SIM.DB) return null;
+    const K = k2(), T = a.sign || [(a.x0 + a.x1) / 2, a.y1], inH = (x, y) => x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1;
+    const bs = G.S.b.filter(b => !inH(b.x, b.y)).map(b => { const d = SIM.DB(b); return [b.x, b.y, b.x + d.w - 1, b.y + d.h - 1]; }); if (!bs.length) return null;
+    const inB = (x, y) => bs.some(r => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]), nah = (x, y, n) => bs.some(r => x >= r[0] - n && x <= r[2] + n && y >= r[1] - n && y <= r[3] + n);
+    const dT = (x, y) => Math.hypot(x - T[0], y - T[1]), wasser = (x, y) => { try { return SIM.ter(x, y) === 2; } catch (e) { return false; } };
+    const ok = (x, y) => !inB(x, y) && !inH(x, y) && (SIM.isRoad(x, y) || !wasser(x, y));
+    let p = K.hangP; if (p && !(ok(p[0], p[1]) && (SIM.isRoad(p[0], p[1]) === !!p[2]))) p = null;
+    if (!p) {
+      let bd = 1e9; const x0 = Math.min(...bs.map(r => r[0])) - 3, x1 = Math.max(...bs.map(r => r[2])) + 3, y0 = Math.min(...bs.map(r => r[1])) - 3, y1 = Math.max(...bs.map(r => r[3])) + 3;
+      for (let y = Math.max(0, y0); y <= y1; y++) for (let x = Math.max(0, x0); x <= x1; x++) { if (!SIM.isRoad(x, y) || inB(x, y) || inH(x, y) || !nah(x, y, 3)) continue; const d = dT(x, y); if (d < bd) { bd = d; p = [x, y, 1]; } }
+      if (!p) {   // keine Straße: vom hügelnächsten Haus 2–4 Felder Richtung Hügel
+        let r = null, rd = 1e9; for (const q of bs) { const d = dT((q[0] + q[2]) / 2, (q[1] + q[3]) / 2); if (d < rd) { rd = d; r = q; } }
+        const cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2, L0 = Math.hypot(T[0] - cx, T[1] - cy) || 1, ux = (T[0] - cx) / L0, uy = (T[1] - cy) / L0; let erst = null;
+        for (let s = 1; s < 14 && !p; s += 0.5) { const x = Math.round(cx + ux * s), y = Math.round(cy + uy * s); if (nah(x, y, 1) || !ok(x, y)) continue; erst = erst || [x, y, 0]; if (SIM.canWalk(x, y) || !nah(x, y, 4)) p = [x, y, 0]; }
+        p = p || erst;
+      }
+      if (p) K.hangP = p;
+    }
+    if (p) hangC = [p[0] * 16 + 8, p[1] * 16 + 8];
+  } catch (e) { /* egal */ }
+  return hangC;
+}
 function spurPos(sp) {
   const rh = G.S.b.find(b => b.t === 'rathaus'), cen = b => b ? bCenter(b) : null, at = sp.at;
   if (sp.wo === 'person') { const p = main(sp.who); if (p && (p.st === 'out' || p.st === 'walk')) return [p.x, p.y - 4]; const b = p && SIM.bOf(p.loc || p.home); return cen(b) || (rh && [cen(rh)[0] + (sp.who === 'alma' ? 18 : -18), cen(rh)[1]]); }
   if (at === 'bushalt') return cen(G.S.b.find(b => b.t === 'bushalt'));
   if (at === 'milo') { const m = main('milo'), b = (m && SIM.bOf(m.job)) || G.S.b.find(b => b.t === 'gemischt') || G.S.b.find(b => b.t === 'kiosk'); return cen(b) || cen(rh); }
-  if (at === 'hang') { const a = window.GEBIET && GEBIET.list && GEBIET.list().find(x => x.id === 'huegel'); return a && a.sign ? [a.sign[0] * 16 + 8, a.sign[1] * 16 + 8] : cen(rh); }
+  if (at === 'hang') { const h = hangPos(); if (h) return h; const a = window.GEBIET && GEBIET.list && GEBIET.list().find(x => x.id === 'huegel'); return a && a.sign ? [a.sign[0] * 16 + 8, a.sign[1] * 16 + 8] : cen(rh); }   // PFEIL: Spur am Anfang des Weges zum Hügel (nah am Dorf), Gebietsschild nur noch Notlösung
   if (at === 'bank') return cen(bankB()) || (rh && [cen(rh)[0] + 20, cen(rh)[1] + 6]);
   if (rh) { const c = cen(rh); return at === 'rathaus2' ? [c[0] + 14, c[1] + 10] : [c[0] - 14, c[1] + 4]; } return null;
 }
@@ -264,7 +293,7 @@ function lupenDo() {
   while (lupen.length > want.length) lupen.pop().remove();
   while (lupen.length < want.length) { const b = document.createElement('button'); b.className = 'k2-lupe'; b.setAttribute('aria-label', tx(K2T.misc.lupe)); b.appendChild(lupeIco()); b.addEventListener('pointerdown', e => e.stopPropagation()); b.onclick = () => spurTap(b._c, b._sp); document.body.appendChild(b); lupen.push(b); }
   const pts = [];   // Lupen nie übereinander: zu nahe rücken auseinander
-  want.forEach(([sp, p], i) => { const b = lupen[i]; b._c = c; b._sp = sp; let xy = null; try { xy = G.clientOf(p[0], p[1], 0); } catch (e) { /* egal */ } if (!xy) { b.style.display = 'none'; return; }
+  want.forEach(([sp, p], i) => { const b = lupen[i]; b._c = c; b._sp = sp; b._wp = p; /* PFEIL */ let xy = null; try { xy = G.clientOf(p[0], p[1], 0); } catch (e) { /* egal */ } if (!xy) { b.style.display = 'none'; return; }
     let [x, y] = xy; for (let k = 0; k < 4; k++) { const q = pts.find(o => Math.abs(o[0] - x) < 46 && Math.abs(o[1] - y) < 46); if (!q) break; x = q[0] + 48; } pts.push([x, y]);
     b.style.display = ''; b.style.left = Math.round(x) + 'px'; b.style.top = Math.round(y) + 'px'; });
 }

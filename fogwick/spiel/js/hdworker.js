@@ -20,9 +20,15 @@ if (/[?&]figw=1/.test(q)) {
     self.postMessage({ id: m.id, S: out }, tr); };
 } else {
 importScripts('world-art.js' + q, 'art-neu.js' + q, 'art-hd-a.js' + q, 'art-k2.js' + q, 'besonder-art.js' + q, 'art-hd-b.js' + q, 'art-hd-c.js' + q, 'art-hd-d.js' + q, 'flaechen-art.js' + q);
+try { importScripts('art-strassen.js' + q); } catch (e) { /* WEG: Schilder, Ampeln, Brücken, Autos auch im Bau-Thread */ }
+try { importScripts('art-stadtleben2.js' + q); } catch (e) { /* STADTLEBEN2: Fahrzeuge/Tiere/Requisiten (fein) auch im Bau-Thread */ }
+try { importScripts('art-sport.js' + q); } catch (e) { /* SPORT: Sportgelände-Teile auch im Bau-Thread */ }
+try { importScripts('art-nachbar.js' + q); } catch (e) { /* NA26: Talbaum, Laternen-Girlande */ }
 try { importScripts('art-dienste.js' + q); } catch (e) { /* REP: Bauhof/Handwerk/Dienstwagen auch im Bau-Thread (ohne Datei: wie bisher im Hauptprogramm) */ }
 self.onmessage = ev => {
   const m = ev.data; let S = null, err = null;
+  if (m.volk) { const v = m.volk; let z = null; try { z = self.SPART.zelleRechnen(v.id, v.vb0, v.vb1, v.rot, 1, v.nacht); } catch (e) { err = String(e && e.message || e); }   // NA26: Ränge-Füllbild (Zelle) fertig gerechnet
+    if (!z) { self.postMessage({ id: m.id, S: null, err: err || 'null' }); return; } try { self.postMessage({ id: m.id, S: z }, [z.px.buffer]); } catch (e) { self.postMessage({ id: m.id, S: null, err: 'clone: ' + e.message }); } return; }
   try { S = self.WART.modelK(m.k[0], m.k[1], m.k[2], m.K); } catch (e) { err = String(e && e.message || e); S = null; }
   if (!S) { self.postMessage({ id: m.id, S: null, err: err || 'null' }); return; }
   const tr = [], out = {}; for (const k in S) { const v = S[k]; if (typeof v === 'function') continue; out[k] = v; if (v && v.buffer instanceof ArrayBuffer && ArrayBuffer.isView(v) && !tr.includes(v.buffer)) tr.push(v.buffer); }

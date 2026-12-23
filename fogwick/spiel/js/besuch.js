@@ -18,7 +18,7 @@
   // ---------- Texte ----------
   const TX = {
     de: {
-      btn: 'Nachbarn', title: 'Nachbarn', hello: 'Hallo {name}! Teile deine Stadt mit Freunden, besuche ihre Städte und schickt euch Postkarten.',
+      btn: 'Nachbarn', title: 'Nachbarn', nbBtn: 'Nachbarorte',   /* NACHBAR */ hello: 'Hallo {name}! Teile deine Stadt mit Freunden, besuche ihre Städte und schickt euch Postkarten.',
       share: 'Meine Stadt teilen', visit: 'Stadt besuchen', redeem: 'Postkarte einlösen', friends: 'Deine Nachbarn', none: 'Noch keine Nachbarn. Besuche eine Stadt – dann steht sie hier.',
       go: 'Besuchen', del: 'Entfernen', delAsk: 'Sicher?', noCode: 'kein Code – bitte neuen Link schicken lassen', seen: 'zuletzt {d}', close: 'Schließen', back: 'Zurück',
       shareT: 'Meine Stadt teilen', shareW: 'Dein Stadt-Code enthält die Karte, Gebäude, Viertel, deinen Spielernamen und die Namen und das Aussehen deiner Bewohner – keine Geschichte, kein Postfach.',
@@ -35,15 +35,16 @@
       gr0: 'Liebe Grüße aus {t}!', gr1: 'Deine Stadt ist wunderschön geworden.', gr2: 'Bei euch im Nebel fühlt man sich gleich wohl.', gr3: 'Danke für den Besuch – komm bald wieder!', gr4: 'Ein kleines Geschenk für deine Stadtkasse.', gr5: 'Pass gut auf deine Leute auf!',
       p_title: 'Postkarte aus {t}', p_from: 'Von {n} aus {t}:', p_gold: 'Beigelegt: {g} G für die Stadtkasse.', p_blumen: 'Beigelegt: ein Blumenpaket. Die Leute freuen sich (+4 Ansehen).',
       out: 'Postkarte an {n} bezahlt: −{g} G', outB: 'Postkarte an {n} verschickt', tagAge: '{a} Jahre', mayor: 'Verwalter',
-      sent: 'Verschickte Karten', resend: 'Code', vis: 'Besuch', err: 'Die Stadt konnte nicht geöffnet werden.',
+      sent: 'Verschickte Postkarten', resend: 'Zeigen', vis: 'Besuch', err: 'Die Stadt konnte nicht geöffnet werden.',
+      /* KLEIN */ cardLink: 'Karte fertig! Schick {n} diesen Link: Antippen öffnet Fogwick und legt die Karte ins Postfach. Das Geschenk wird beim Heimkehren aus deiner Kasse bezahlt.', cardNote: 'Link für {n}: Antippen öffnet Fogwick und löst die Karte ein. Der Code allein geht auch (Nachbarn → Postkarte einlösen).', cardShare: 'Postkarte aus {t} von {n}', cardAgain: 'Karte nochmal zeigen', sentPaid: 'bezahlt', sentOpen: 'wird beim Heimkehren bezahlt', sentNone: 'Noch keine Postkarte verschickt. Besuche eine Stadt und tippe dort auf „Postkarte“.', sentMore: 'Alle {n} zeigen',
       pt: 'Partnerstädte', pBtn: 'Partnerstädte', pHello: 'Verbundene Städte schicken sich Ausflügler: deine Leute fahren mit dem Bus dorthin, wo es etwas gibt, das bei dir fehlt – und Gäste von dort kaufen bei dir ein. Beide Städte gewinnen ein wenig, niemand verliert etwas.',
       pNone: 'Noch keine Partnerstadt. Besuche eine Stadt und verbinde sie hier.', pCan: 'Verbinden', pMax: 'Höchstens {n} Partnerstädte.', pCut: 'Trennen', pCon: 'Verbinden', pFree: 'Besuchte Städte',
       pOffer: 'Bietet dir: {l}', pOfferNone: 'Bietet nichts, was dir fehlt – Gäste kommen trotzdem.', pGets: 'Ihre Gäste besuchen: {l}', pDay: 'etwa +{g} G am Tag', pOld: 'Code ist {d} Tage alt – Wirkung halbiert. Bitte um einen neuen Link.',
       pDone: '{t} von {n} ist jetzt deine Partnerstadt!', pTrip: '{k} Leute fahren mit dem Bus nach {t} ({n}): {l}', pBack: 'Die Ausflügler sind zurück aus {t} – gut gelaunt.', pInc: 'Gäste aus den Partnerstädten: +{g} G', pLedger: 'Partnerstädte', pSum: 'Zusammen etwa +{g} G am Tag',
     },
     en: {
-      btn: 'Neighbours', title: 'Neighbours', hello: 'Hello {name}! Share your town with friends, visit theirs and send each other postcards.',
-      share: 'Share my town', visit: 'Visit a town', redeem: 'Redeem postcard', friends: 'Your neighbours', none: 'No neighbours yet. Visit a town – then it shows up here.',
+      btn: 'Neighbors', title: 'Neighbors', nbBtn: 'Neighbor towns',   /* NACHBAR */ hello: 'Hello {name}! Share your town with friends, visit theirs and send each other postcards.',
+      share: 'Share my town', visit: 'Visit a town', redeem: 'Redeem postcard', friends: 'Your neighbors', none: 'No neighbors yet. Visit a town – then it shows up here.',
       go: 'Visit', del: 'Remove', delAsk: 'Sure?', noCode: 'no code – ask for a new link', seen: 'last {d}', close: 'Close', back: 'Back',
       shareT: 'Share my town', shareW: 'Your town code contains the map, buildings, districts, your player name and your residents\u2019 names and looks – no story, no mailbox.',
       copy: 'Copy link', copyC: 'Copy code only', send: 'Share …', copied: 'Copied!', copyFail: 'Copying didn\u2019t work – please select the text above and copy it.', len: '{n} characters',
@@ -59,7 +60,8 @@
       gr0: 'Warm greetings from {t}!', gr1: 'Your town has grown so lovely.', gr2: 'Your foggy little town feels like home.', gr3: 'Thanks for having me – see you soon!', gr4: 'A little gift for your town treasury.', gr5: 'Take good care of your people!',
       p_title: 'Postcard from {t}', p_from: 'From {n} in {t}:', p_gold: 'Enclosed: {g} G for the town treasury.', p_blumen: 'Enclosed: a flower parcel. Everyone is delighted (+4 renown).',
       out: 'Postcard to {n} paid: −{g} G', outB: 'Postcard to {n} sent', tagAge: '{a} years', mayor: 'Steward',
-      sent: 'Sent cards', resend: 'Code', vis: 'Visit', err: 'The town couldn\u2019t be opened.',
+      sent: 'Sent postcards', resend: 'Show', vis: 'Visit', err: 'The town couldn\u2019t be opened.',
+      /* KLEIN */ cardLink: 'Card ready! Send {n} this link: a tap opens Fogwick and drops the card in the mailbox. The gift is paid from your treasury when you get home.', cardNote: 'Link for {n}: a tap opens Fogwick and redeems the card. The code alone works too (Neighbors → Redeem postcard).', cardShare: 'Postcard from {t}, sent by {n}', cardAgain: 'Show card again', sentPaid: 'paid', sentOpen: 'paid when you get home', sentNone: 'No postcard sent yet. Visit a town and tap “Postcard” there.', sentMore: 'Show all {n}',
       pt: 'Partner towns', pBtn: 'Partner towns', pHello: 'Linked towns send each other day-trippers: your people take the bus to whatever your town is missing – and guests from there shop with you. Both towns gain a little, nobody loses anything.',
       pNone: 'No partner town yet. Visit a town and link it here.', pCan: 'Link', pMax: 'At most {n} partner towns.', pCut: 'Unlink', pCon: 'Link', pFree: 'Visited towns',
       pOffer: 'Offers you: {l}', pOfferNone: 'Offers nothing you lack – guests still come.', pGets: 'Their guests visit: {l}', pDay: 'about +{g} G a day', pOld: 'Code is {d} days old – effect halved. Ask for a new link.',
@@ -129,7 +131,7 @@
     const F = S.flags || {}, s = {};
     for (const k in S) { const v = S[k]; if (typeof v === 'function') continue; s[k] = v; }
     Object.assign(s, {
-      people: S.people.map(cp), queue: [], post: [], letters: [], wishes: [], rumors: [], goals: [], mainsLeft: [], story: { i: 0, done: {}, intro: {} }, player: null, cam: round(cam), speed: 1, partner: undefined, partnerTrip: undefined,
+      people: S.people.map(cp), queue: [], post: [], letters: [], wishes: [], rumors: [], goals: [], mainsLeft: [], story: { i: 0, done: {}, intro: {} }, player: null, cam: round(cam), speed: 1, partner: undefined, partnerTrip: undefined, nb: undefined,   /* NACHBAR */
       flags: Object.assign({ free: 1 }, keepFlags(F)),
     });
     if (s.ledger && typeof s.ledger === 'object') s.ledger = Object.assign({}, s.ledger, { hist: [] });
@@ -137,10 +139,11 @@
   }
   async function shareCode() { try { if (window.SIM && SIM.save) { /* Gelände (S.ter) aktuell halten */ } } catch (e) { /* egal */ } const o = extract(); return o ? pack('F1', o) : null; }
   const linkOf = code => LINK + '?besuch=' + code;
+  const cardLinkOf = code => LINK + '?karte=' + code;   // KLEIN: Postkarte als Link – Antippen öffnet das Spiel und löst die Karte ein (zu Hause)
 
   // eingehende Stadt prüfen (fremde Daten!)
   function cleanTown(o) {
-    if (!o || o.v !== 1 || !o.s || typeof o.s !== 'object') return null; const s = o.s, B = G.BDEF || {};
+    if (!o || o.v !== 1 || !o.s || typeof o.s !== 'object') return null; const s = o.s, B = G.BDEF || {}; delete s.nb;   /* NACHBAR */
     if (!Array.isArray(s.people) || !Array.isArray(s.b) || s.people.length > 800 || s.b.length > 2500 || typeof s.ter !== 'string') return null;
     s.b = s.b.filter(b => b && typeof b === 'object' && B[b.t] && Number.isFinite(b.x) && Number.isFinite(b.y) && Number.isFinite(b.id));
     for (const b of s.b) { if (!Array.isArray(b.inside)) b.inside = []; }
@@ -179,7 +182,7 @@
       + '.nx-card textarea{display:block;width:100%;box-sizing:border-box;height:76px;resize:none;font:13px/1.25 ui-monospace,monospace;padding:6px 8px;border:3px solid var(--wood,#8a5228);border-radius:8px;background:#fffaf0;color:#3a2410;word-break:break-all;user-select:text;-webkit-user-select:text}'
       + '.nx-card .nx-msg{min-height:18px;font-size:14px;color:var(--red,#b0301c);margin-top:4px}.nx-card .nx-ok{color:#2f6a2a}'
       + '.nx-fr{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(138,82,40,.25)}.nx-fr div{flex:1 1 auto;min-width:0}.nx-fr b{display:block;font-weight:400;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nx-fr small{display:block;font-size:12px;opacity:.8}'
-      + '.nx-fr button{flex:none;min-width:84px}.nx-fr button.ghost{min-width:64px}'
+      + '.nx-fr button{flex:none;min-width:84px}.nx-fr button.ghost{min-width:64px}.nx-card .nx-l>h4:first-child{margin-top:10px}.nx-card .nx-all{display:block;width:100%;margin:6px 0 0}'   /* KLEIN */
       + '#nx-ban{position:fixed;z-index:70;left:calc(env(safe-area-inset-left) + 108px);right:calc(env(safe-area-inset-right) + 8px);bottom:calc(env(safe-area-inset-bottom) + 8px);max-width:520px;margin-left:auto;background:linear-gradient(var(--pap,#f7e8c4),#f1dcab);border:3px solid var(--wood,#8a5228);border-radius:12px;box-shadow:0 0 0 2px var(--woodD,#5a3010),0 4px 0 2px rgba(45,22,6,.4);padding:6px 8px;color:var(--ink,#3a2410);display:flex;flex-direction:column;gap:5px;box-sizing:border-box}'
       + '#nx-ban b{font-weight:400;font-size:15px;line-height:1.15;text-align:center;overflow-wrap:anywhere}#nx-ban div{display:flex;gap:6px}#nx-ban button{flex:1 1 0;min-height:42px;font-family:inherit;font-size:15px;padding:2px 6px}'
       + '#nx-tag{position:fixed;z-index:72;pointer-events:none;background:linear-gradient(var(--pap,#f7e8c4),#f1dcab);border:3px solid var(--wood,#8a5228);border-radius:9px;padding:4px 10px;color:var(--ink,#3a2410);font-size:15px;line-height:1.15;max-width:70vw;text-align:center;box-shadow:0 3px 0 rgba(45,22,6,.4);transition:opacity .3s}#nx-tag small{display:block;font-size:12px;opacity:.8}'
@@ -211,23 +214,27 @@
 
   // ---------- Fenster „Nachbarn“ ----------
   function home() {
-    if (VISIT) return; const f = friends(), out = (lsGet(K_OUT, []) || []).filter(x => x && x.code).slice(-5).reverse();
+    if (VISIT) return; const f = friends(), outAll = (lsGet(K_OUT, []) || []).filter(x => x && x.code).reverse(), out = home.all ? outAll : outAll.slice(0, 3);   // KLEIN
     const rows = f.length ? f.map((x, i) => '<div class="nx-fr"><div><b>' + esc(x.n) + ' · ' + esc(x.t) + '</b><small>' + esc(x.code ? tx('seen', { d: dstr(x.d) }) : tx('noCode')) + '</small></div>'
       + (x.code ? '<button class="pri" data-go="' + i + '">' + esc(tx('go')) + '</button>' : '') + '<button class="ghost" data-del="' + i + '">' + esc(tx('del')) + '</button></div>').join('') : '<p class="nx-s">' + esc(tx('none')) + '</p>';
-    const sent = out.length ? '<h4>' + esc(tx('sent')) + '</h4>' + out.map((x, i) => '<div class="nx-fr"><div><b>' + esc(x.to) + '</b><small>' + esc(dstr(x.d)) + ' · ' + esc(tx('g_' + x.gift)) + '</small></div><button class="ghost" data-re="' + i + '">' + esc(tx('resend')) + '</button></div>').join('') : '';
-    const c = card('<h3>' + esc(tx('title')) + '</h3><p>' + esc(tx('hello', { name: myName() })) + '</p><div class="nx-g"><button class="pri" id="nx-sh">' + esc(tx('share')) + '</button><button id="nx-vi">' + esc(tx('visit')) + '</button><button id="nx-re">' + esc(tx('redeem')) + '</button><button id="nx-pt">' + esc(tx('pBtn')) + '</button></div>'
-      + '<h4>' + esc(tx('friends')) + '</h4><div class="nx-l">' + rows + sent + '</div><div class="nx-r"><button class="ghost" id="nx-bk">' + esc(tx('back')) + '</button></div>');
-    $(c, '#nx-sh').onclick = shareDlg; $(c, '#nx-vi').onclick = () => visitDlg(); $(c, '#nx-re').onclick = () => redeemDlg(); $(c, '#nx-pt').onclick = partnerDlg; $(c, '#nx-bk').onclick = backMenu; c.querySelector('#nx-x').onclick = close;
+    // KLEIN: „Verschickte Postkarten“ steht oben in der Liste (vor den Nachbarn), jede Karte mit „Link kopieren“ und „Zeigen“
+    const sent = '<h4>' + esc(tx('sent')) + '</h4>' + (out.length ? out.map((x, i) => '<div class="nx-fr nx-sc"><div><b>' + esc(x.to) + '</b><small>' + esc(dstr(x.d)) + ' · ' + esc(tx('g_' + x.gift)) + (x.g ? ' · ' + esc(tx(x.paid ? 'sentPaid' : 'sentOpen')) : '') + '</small></div><button class="pri" data-cpk="' + i + '">' + esc(tx('copy')) + '</button><button class="ghost" data-re="' + i + '">' + esc(tx('resend')) + '</button></div>').join('')
+      + (outAll.length > out.length ? '<button class="ghost nx-all" id="nx-all">' + esc(tx('sentMore', { n: outAll.length })) + '</button>' : '') : '<p class="nx-s">' + esc(tx('sentNone')) + '</p>');
+    const c = card('<h3>' + esc(tx('title')) + '</h3><p>' + esc(tx('hello', { name: myName() })) + '</p><div class="nx-g"><button class="pri" id="nx-sh">' + esc(tx('share')) + '</button><button id="nx-vi">' + esc(tx('visit')) + '</button><button id="nx-re">' + esc(tx('redeem')) + '</button><button id="nx-pt">' + esc(tx('pBtn')) + '</button>' + (window.NACHBAR && NACHBAR.unlocked(G.S) ? '<button id="nx-nb" style="grid-column:1/-1">' + esc(tx('nbBtn')) + '</button>' : '') + '</div>'   /* NACHBAR */
+      + '<div class="nx-l">' + sent + '<h4>' + esc(tx('friends')) + '</h4>' + rows + '</div><div class="nx-r"><button class="ghost" id="nx-bk">' + esc(tx('back')) + '</button></div>');   // KLEIN
+    $(c, '#nx-sh').onclick = shareDlg; $(c, '#nx-vi').onclick = () => visitDlg(); $(c, '#nx-re').onclick = () => redeemDlg(); $(c, '#nx-pt').onclick = partnerDlg; { const nb = c.querySelector('#nx-nb'); if (nb) nb.onclick = () => { close(); window.NACHBAR && NACHBAR.open(); }; }   /* NACHBAR */ $(c, '#nx-bk').onclick = backMenu; c.querySelector('#nx-x').onclick = close;
     c.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => { const x = friends()[+b.dataset.go]; if (x && x.code) startVisit(x.code); }; });
     c.querySelectorAll('[data-del]').forEach(b => { b.onclick = () => { if (!b.dataset.ask) { b.dataset.ask = 1; b.textContent = tx('delAsk'); return; } delFriend(+b.dataset.del); home(); }; });
-    c.querySelectorAll('[data-re]').forEach(b => { b.onclick = () => { const x = out[+b.dataset.re]; if (x) showCode(tx('cardT', { n: x.to }), '', x.code, false); }; });
+    c.querySelectorAll('[data-re]').forEach(b => { b.onclick = () => { const x = out[+b.dataset.re]; if (x) showCode(tx('cardT', { n: x.to }), tx('cardNote', { n: x.to }), x.code, false, true); }; });   // KLEIN
+    c.querySelectorAll('[data-cpk]').forEach(b => { b.onclick = async () => { const x = out[+b.dataset.cpk]; if (!x) return; const ok = await copy(cardLinkOf(x.code), null), t0 = tx('copy'); b.textContent = ok ? tx('copied') : '!'; if (!ok) showCode(tx('cardT', { n: x.to }), tx('copyFail'), x.code, false, true); else setTimeout(() => { if (b.isConnected) b.textContent = t0; }, 1600); }; });   // KLEIN
+    { const al = c.querySelector('#nx-all'); if (al) al.onclick = () => { home.all = 1; home(); }; }   // KLEIN
   }
-  function showCode(title, note, code, isTown) {
-    const text = isTown ? linkOf(code) : code;
+  function showCode(title, note, code, isTown, isCard) {   // KLEIN: isCard = Postkarte als Link (?karte=CODE), „Nur Code kopieren“ bleibt
+    const text = isTown ? linkOf(code) : isCard ? cardLinkOf(code) : code; const asLink = isTown || isCard;
     const c = card('<h3>' + esc(title) + '</h3>' + (note ? '<p class="nx-s">' + esc(note) + '</p>' : '') + '<textarea id="nx-ta" readonly>' + esc(text) + '</textarea><p class="nx-s">' + esc(tx('len', { n: fmt(text.length) })) + '</p><div class="nx-msg" id="nx-msg"></div>'
-      + '<div class="nx-r">' + (navigator.share ? '<button id="nx-sd">' + esc(tx('send')) + '</button>' : '') + (isTown ? '<button id="nx-cc">' + esc(tx('copyC')) + '</button>' : '') + '<button class="pri" id="nx-cp">' + esc(isTown ? tx('copy') : tx('copyC')) + '</button><button class="ghost" id="nx-bk">' + esc(tx('back')) + '</button></div>');
-    const msg = $(c, '#nx-msg'); $(c, '#nx-cp').onclick = () => copy(text, msg); if (isTown) $(c, '#nx-cc').onclick = () => copy(code, msg);
-    if (navigator.share) $(c, '#nx-sd').onclick = () => { navigator.share(isTown ? { title: 'Fogwick', text: tx('ban', { t: townOf(), n: myName() }), url: text } : { title: 'Fogwick', text: code }).catch(() => { /* abgebrochen */ }); };
+      + '<div class="nx-r">' + (navigator.share ? '<button id="nx-sd">' + esc(tx('send')) + '</button>' : '') + (asLink ? '<button id="nx-cc">' + esc(tx('copyC')) + '</button>' : '') + '<button class="pri" id="nx-cp">' + esc(asLink ? tx('copy') : tx('copyC')) + '</button><button class="ghost" id="nx-bk">' + esc(tx('back')) + '</button></div>');
+    const msg = $(c, '#nx-msg'); $(c, '#nx-cp').onclick = () => copy(text, msg); if (asLink) $(c, '#nx-cc').onclick = () => copy(code, msg);
+    if (navigator.share) $(c, '#nx-sd').onclick = () => { navigator.share(isTown ? { title: 'Fogwick', text: tx('ban', { t: townOf(), n: myName() }), url: text } : isCard ? { title: 'Fogwick', text: tx('cardShare', { t: townOf(), n: VISIT ? VISIT.me.name : myName() }), url: text } : { title: 'Fogwick', text: code }).catch(() => { /* abgebrochen */ }); };
     $(c, '#nx-ta').onfocus = e => { try { e.target.select(); } catch (er) { /* egal */ } };
     $(c, '#nx-bk').onclick = () => (VISIT ? close() : home()); return c;
   }
@@ -323,19 +330,21 @@
     const sel = (box, attr, set) => box.querySelectorAll('[' + attr + ']').forEach(b => { b.onclick = () => { box.querySelectorAll('[' + attr + ']').forEach(x => x.classList.remove('on')); b.classList.add('on'); set(+b.getAttribute(attr)); }; });
     sel($(c, '#nx-gr'), 'data-gr', v => { gr = v; }); sel($(c, '#nx-gi'), 'data-gi', v => { gi = v; });
     $(c, '#nx-bk').onclick = close;
+    { const last = lim ? (lsGet(K_OUT, []) || []).filter(x => x && x.code && (x.sid === VISIT.sid || (!x.sid && x.to === VISIT.n))).pop() : null;   // KLEIN: schon geschrieben → die Karte (Link) nochmal zeigen
+      if (last) { const ok = $(c, '#nx-ok'); ok.disabled = false; ok.textContent = tx('cardAgain'); ok.onclick = () => showCode(tx('cardT', { n: VISIT.n }), tx('cardNote', { n: VISIT.n }), last.code, false, true); return; } }
     $(c, '#nx-ok').onclick = async () => {
       const D2 = dayRec(), G0 = GIFTS[gi]; if (D2.outN >= LIM.cardsOut || (D2.outTo || []).includes(VISIT.sid)) return; if (G0.g > Math.max(0, VISIT.me.gold - pendingOut())) return;
       const o = { v: 1, id: rnd36(12), from: { n: VISIT.me.name, t: townOf(), sid: VISIT.me.sid }, to: VISIT.sid, gr, gift: G0.id, d: Date.now() };
       const code = await pack('K1', o);
       D2.outN++; D2.outTo = (D2.outTo || []).concat(VISIT.sid); lsSet(K_DAY, D2);
-      const out = lsGet(K_OUT, []) || []; out.push({ id: o.id, to: VISIT.n, gift: G0.id, g: G0.g, d: o.d, code, paid: 0 }); lsSet(K_OUT, out.slice(-30));
-      showCode(tx('cardT', { n: VISIT.n }), tx('cardDone', { n: VISIT.n }), code, false);
+      const out = lsGet(K_OUT, []) || []; out.push({ id: o.id, to: VISIT.n, sid: VISIT.sid /* KLEIN */, gift: G0.id, g: G0.g, d: o.d, code, paid: 0 }); lsSet(K_OUT, out.slice(-30));
+      showCode(tx('cardT', { n: VISIT.n }), tx('cardLink', { n: VISIT.n }), code, false, true);   // KLEIN
     };
   }
 
   // ---------- Postkarte einlösen (zu Hause) ----------
   function redeemDlg(pre) { const c = pasteDlg(tx('redeemT'), tx('redeemP'), tx('redeemGo'), async v => redeem(v)); if (pre) $(c, '#nx-in').value = pre; }
-  async function redeem(code) {
+  async function redeem(code, quiet) {   // KLEIN: quiet = über den Link ?karte= (kein Nachbarn-Fenster danach, nur Meldung + Brief im Postfach)
     if (VISIT) return { msg: tx('r_visit') };
     const r = await unpack('K1', code); if (r.err) return { msg: tx(r.err === 'old' ? 'old' : 'r_bad') };
     const o = r.obj, G0 = GIFTS.find(g => g.id === o.gift);
@@ -357,7 +366,7 @@
     if (typeof o.from.sid === 'string' && /^[a-z0-9]{10}$/.test(o.from.sid)) addFriend({ sid: o.from.sid, n, t });
     try { window.SND && SND.play && SND.play(gold ? 'geld' : 'brief'); } catch (e) { /* egal */ }
     try { G.save(); window.ui && ui.update && ui.update(); } catch (e) { /* egal */ }
-    toast(tx('r_ok', { n })); setTimeout(home, 50); return { ok: 1, msg: tx('r_ok', { n }) };
+    toast(tx('r_ok', { n })); if (!quiet) setTimeout(home, 50); return { ok: 1, msg: tx('r_ok', { n }) };
   }
 
   // ---------- Zu Hause: verschickte Geschenke abbuchen ----------
@@ -376,7 +385,7 @@
   const typesOf = bs => [...new Set((bs || []).filter(b => b && !b.closed && b.betrieb !== 'leer' && venue(b.t)).map(b => b.t))];
   const ownTypes = () => typesOf(G.S.b);
   function summary(T, d) { return { sid: T.sid, n: T.n, t: T.t, d: Number.isFinite(d) ? d : Date.now(), pop: T.s.people.length, has: typesOf(T.s.b).slice(0, 60) }; }
-  function refreshPartner(T, d) { const L0 = pList(), i = L0.findIndex(x => x.sid && x.sid === T.sid); if (i >= 0) L0[i] = Object.assign(summary(T, d), { since: L0[i].since }); }
+  function refreshPartner(T, d) { const L0 = pList(), i = L0.findIndex(x => x.sid && x.sid === T.sid); if (i >= 0) { L0[i] = Object.assign(summary(T, d), { since: L0[i].since }); try { window.NACHBAR && NACHBAR.link(G.S, null, summary(T, d)); } catch (e) { /* NACHBAR */ } } }
   const ageDays = x => Math.max(0, Math.floor((Date.now() - (x.d || 0)) / 864e5));
   const nm = k => { try { return G.name(k); } catch (e) { return k; } };
   function pCalc() {   // Ertrag je Partner (immer ≥ 0): Größe der kleineren Stadt + Angebote beider Seiten, gedeckelt, ab Partner 3 abnehmend, alter Code halbiert
@@ -395,14 +404,14 @@
     const free = fr.length ? '<h4>' + esc(tx('pFree')) + '</h4>' + fr.map((f, i) => '<div class="nx-fr"><div><b>' + esc(f.n) + ' · ' + esc(f.t) + '</b><small>' + esc(tx('seen', { d: dstr(f.d) })) + '</small></div><button class="pri" data-con="' + i + '"' + (full ? ' disabled' : '') + '>' + esc(tx('pCon')) + '</button></div>').join('') + (full ? '<p class="nx-s">' + esc(tx('pMax', { n: P_MAX })) + '</p>' : '') : '';
     const c = card('<h3>' + esc(tx('pt')) + '</h3><p class="nx-s">' + esc(tx('pHello')) + '</p><div class="nx-l">' + list + (rows.length ? '<p class="nx-sum">' + esc(tx('pSum', { g: fmt(sum) })) + '</p>' : '') + free + '</div><div class="nx-msg" id="nx-msg"></div><div class="nx-r"><button class="ghost" id="nx-bk">' + esc(tx('back')) + '</button></div>');
     $(c, '#nx-bk').onclick = home; c.querySelector('#nx-x').onclick = close;
-    c.querySelectorAll('[data-cut]').forEach(b => { b.onclick = () => { if (!b.dataset.ask) { b.dataset.ask = 1; b.textContent = tx('delAsk'); return; } const r = rows[+b.dataset.cut]; G.S.partner = pList().filter(x => x !== r.x); try { G.save(); } catch (e) { /* egal */ } partnerDlg(); }; });
+    c.querySelectorAll('[data-cut]').forEach(b => { b.onclick = () => { if (!b.dataset.ask) { b.dataset.ask = 1; b.textContent = tx('delAsk'); return; } const r = rows[+b.dataset.cut]; G.S.partner = pList().filter(x => x !== r.x); try { window.NACHBAR && r.x.sid && NACHBAR.unlink(G.S, r.x.sid); } catch (e) { /* NACHBAR */ } try { G.save(); } catch (e) { /* egal */ } partnerDlg(); }; });
     c.querySelectorAll('[data-con]').forEach(b => { b.onclick = async () => { const f = fr[+b.dataset.con]; if (!f || pList().length >= P_MAX) return; b.disabled = true;
       const r = await unpack('F1', f.code), T = r.err ? null : cleanTown(r.obj); if (!T || !T.sid) { $(c, '#nx-msg').textContent = tx('bad'); b.disabled = false; return; }
-      pList().push(Object.assign(summary(T, r.obj.d), { since: Date.now() })); try { G.save(); } catch (e) { /* egal */ } toast(tx('pDone', { t: T.t, n: T.n })); partnerDlg(); }; });
+      pList().push(Object.assign(summary(T, r.obj.d), { since: Date.now() })); try { window.NACHBAR && NACHBAR.link(G.S, null, summary(T, r.obj.d)); } catch (e) { /* NACHBAR */ } try { G.save(); } catch (e) { /* egal */ } toast(tx('pDone', { t: T.t, n: T.n })); partnerDlg(); }; });
   }
   // Tagesertrag (beim Tageswechsel) – nur zu Hause
   function pDay() {
-    if (VISIT || !G.S || !pList().length) return; const g = pCalc().reduce((a, r) => a + r.g, 0); if (!g) return;
+    if (VISIT || !G.S || !pList().length) return; let g = pCalc().reduce((a, r) => a + r.g, 0); if (!g) return; if (window.NACHBAR) { g = NACHBAR.spend(G.S, g); if (!g) return; }   /* NACHBAR: gemeinsamer Deckel */
     const S = G.S; S.gold += g; try { const Ld = S.ledger; for (const k of ['today', 'month']) if (Ld && Ld[k]) Ld[k].s_l_partner = (Ld[k].s_l_partner || 0) + g; } catch (e) { /* egal */ }
     setTimeout(() => { try { window.ui && ui.toast && ui.toast(tx('pInc', { g: fmt(g) }), true); } catch (e) { /* egal */ } }, 2500);
   }
@@ -449,12 +458,29 @@
     if (!c) return ''; let seen = ''; try { seen = sessionStorage.getItem('fogwick_besuch_seen') || ''; } catch (e) { /* egal */ }
     return seen && c.slice(-24) === seen ? '' : c;
   }
+  // KLEIN: Link ?karte=CODE – Spiel öffnet sich, die Postkarte wird zu Hause eingelöst (einmal; der Link-Teil wird danach aus der Adresse genommen)
+  function linkCard() {
+    const find = w => { try { const q = new URLSearchParams(w.location.search), h = new URLSearchParams(String(w.location.hash || '').replace(/^#/, '')); return q.get('karte') || h.get('karte') || ''; } catch (e) { return ''; } };
+    let c = find(window); if (!c) { try { if (window.parent && window.parent !== window) c = find(window.parent); } catch (e) { c = ''; } }
+    if (!c || !/^K1[zj]\./.test(c)) return ''; let seen = ''; try { seen = sessionStorage.getItem('fogwick_karte_seen') || ''; } catch (e) { /* egal */ }
+    return seen && c.slice(-24) === seen ? '' : c;
+  }
+  function stripCard() { const strip = w => { try { const u = new URL(w.location.href); if (!u.searchParams.has('karte') && !/karte=/.test(u.hash)) return; u.searchParams.delete('karte'); if (/karte=/.test(u.hash)) u.hash = ''; w.history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { /* egal */ } };
+    strip(window); try { if (window.parent && window.parent !== window) strip(window.parent); } catch (e) { /* egal */ } }
+  function cardInit() {
+    const k = linkCard(); if (!k) return; let n = 0;
+    const go = () => { if (!(window.G && G.started && G.S) || VISIT) { if (++n < 3000) setTimeout(go, 300); return; }   // erst wenn das Spiel läuft (auch nach „Weiterspielen“ im Menü) und man zu Hause ist
+      try { sessionStorage.setItem('fogwick_karte_seen', k.slice(-24)); } catch (e) { /* egal */ } stripCard();
+      redeem(k, true).then(r => { if (r && r.msg && !r.ok) toast(r.msg); }).catch(() => { /* egal */ }); };
+    setTimeout(go, 1500);
+  }
   function init() {
+    cardInit();   // KLEIN
     const c = linkCode();
     if (c) { const go = () => { if (!(window.G && G.started && G.S)) return setTimeout(go, 200); startVisit(c).then(r => { if (r && r.msg) { toast(r.msg); try { sessionStorage.setItem('fogwick_besuch_seen', c.slice(-24)); } catch (e) { /* egal */ } payOut(); } }); }; go(); return; }
     const pay = () => { if (window.G && G.started && G.S) { payOut(); pInit(); } else setTimeout(pay, 300); }; pay();
   }
   init();
 
-  window.BESUCH = { partners: partnerDlg, pCalc, pDay, pTrips, open: home, share: shareDlg, visit: startVisit, visitDlg, redeem, redeemDlg, goHome, shareCode, friends, get visiting() { return VISIT ? { n: VISIT.n, t: VISIT.t, sid: VISIT.sid } : null; }, get sid() { return mySid(); }, LIM, menuHook };
+  window.BESUCH = { partners: partnerDlg, pCalc, pDay, pTrips, open: home, share: shareDlg, visit: startVisit, visitDlg, redeem, redeemDlg, goHome, shareCode, friends, cardLink: cardLinkOf, /* KLEIN */ get visiting() { return VISIT ? { n: VISIT.n, t: VISIT.t, sid: VISIT.sid } : null; }, get sid() { return mySid(); }, LIM, menuHook };
 })();

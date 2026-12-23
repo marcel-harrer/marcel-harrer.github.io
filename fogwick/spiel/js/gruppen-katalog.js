@@ -24,11 +24,11 @@
 
   // Treff-Formen = 5 Szenen-Vorlagen für den Stadtleben-Regisseur (Besetzung = echte Mitglieder)
   const FORMEN = {
-    runde: { g: 'T', dur: 40, bild: L('Stuhlkreis, Thermoskanne, einer redet', 'Circle of chairs, a flask, one person talking') },
-    probe: { g: 'S', dur: 60, bild: L('Notenständer, Musik im Raum-Ton', 'Music stands, music in the room sound') },
+    runde: { g: 'T', dur: 40, bild: L('Stuhlkreis, Thermoskanne, einer redet', 'Circle of chairs, a thermos, one person talking') },
+    probe: { g: 'S', dur: 60, bild: L('Notenständer, Musik im Raum-Ton', 'Music stands, music drifting from the room') },
     ausflug: { g: 'S', dur: 60, bild: L('Gruppe zieht mit Wimpel los und kommt zurück', 'Group sets off with a pennant and returns') },
-    einsatz: { g: 'S', dur: 60, bild: L('Arbeitseinsatz: harken, flicken, pflanzen', 'Work party: raking, mending, planting') },
-    nachtwache: { g: 'T', dur: 40, bild: L('Klappstühle, Fernglas, Taschenlampe mit rotem Tuch', 'Folding chairs, binoculars, a torch under a red cloth') },
+    einsatz: { g: 'S', dur: 60, bild: L('Arbeitseinsatz: harken, flicken, pflanzen', 'Work crew: raking, fixing, planting') },
+    nachtwache: { g: 'T', dur: 40, bild: L('Klappstühle, Fernglas, Taschenlampe mit rotem Tuch', 'Folding chairs, binoculars, a flashlight under a red cloth') },
   };
 
   // fit: interests/traits zählen je 1 · stats = [von, bis] je 1 · age = Pflicht · jobs/arch je 1
@@ -54,7 +54,7 @@
       kurz: L('Samstag ist erst vorbei, wenn Tilda sie heimfährt.', 'Saturday isn’t over until Tilda drives them home.'),
       treff: ['disco', 'rollschuh', 'cafe', 'records'], tag: 5, uhr: [19, 24], urge: 'bummeln', form: 'ausflug',
       fit: { interests: ['tanz', 'musik', 'shopping'], traits: ['nachtaktiv', 'geniesser'], age: [16, 32], arch: ['nachtschwaermer'] }, ab: { pop: 0 },
-      wirk: { ruf: { lebendig: 0.8 }, umsatzTreff: 1 }, hilft: L('macht die Musik beim Stadtfest', 'runs the music at the town fair'), antrag: ['disco', 'nachtbus'] },
+      wirk: { ruf: { lebendig: 0.8 }, umsatzTreff: 1 }, hilft: L('macht die Musik beim Stadtfest', 'runs the music at the town festival'), antrag: ['disco', 'nachtbus'] },
     { id: 'nachtkreis', alt: 1, art: 'clique', strom: 'nachtvolk', ic: 'mond', name: L('Nachtkreis', 'Night Circle'), namen: ['Night Circle', 'The Quiet Hour', 'Moth Club'],
       kurz: L('Schwarz angezogen, höflich, lesen sich Gedichte vor.', 'Dressed in black, polite, reading poems to each other.'),
       treff: ['friedhof', 'records', 'library'], tag: 6, uhr: [21, 24], urge: 'ritual', form: 'runde',
@@ -63,7 +63,7 @@
 
     // ── Neu: Vereine (entstehen aus Interessen + Freundschaften + Treffpunkt) ──
     { id: 'nebelgucker', art: 'verein', strom: 'nachtvolk', ic: 'fernglas', name: L('Die Nebelgucker', 'The Fog Watchers'), namen: ['The Fog Watchers', 'Fogwick Lights Society', 'The Lantern Spotters'],
-      kurz: L('Klappstühle, Thermoskanne, ein Heft. Sie schreiben alles auf, was flackert.', 'Folding chairs, a flask, a notebook. They write down everything that flickers.'),
+      kurz: L('Klappstühle, Thermoskanne, ein Heft. Sie schreiben alles auf, was flackert.', 'Folding chairs, a thermos, a notebook. They write down everything that flickers.'),
       treff: ['friedhof', 'bushalt', 'park'], heim: 'grange', tag: 4, uhr: [21, 24], form: 'nachtwache',
       fit: { interests: ['duester', 'lesen', 'klatsch'], traits: ['scharfe_augen', 'fenstergucker', 'nachtaktiv'], stats: { aberglaube: [6, 10], neugier: [6, 10] }, age: [16, 85] },
       ab: { pop: 12, flag: 'flick' }, // Story-Schalter G.S.flags.flick (erstes Laternen-Flackern, story.js flickSlow) – schon in der Demo
@@ -74,7 +74,7 @@
       fit: { interests: ['lesen', 'ruhe', 'natur'], traits: ['vertraeumt', 'gelassen'], stats: { neugier: [7, 10] }, age: [10, 85] }, // K23
       ab: { pop: 60, flag: 'sternwarteOffen' }, // erst Kapitel 2 – in der Demo unsichtbar, kein Hinweis darauf // K23
       wirk: { ruf: { geheimnisvoll: 0.4, gemuetlich: 0.3 } }, hilft: L('zeigt Schulklassen den Himmel', 'shows school classes the sky'), antrag: ['laternen_dunkler'] }, // K23
-    { id: 'strickrunde', art: 'verein', strom: 'alteingesessene', ic: 'wolle', name: L('Strickrunde', 'Knit & Natter'), namen: ['Knit & Natter', 'The Purl Girls', 'Stitch & Story'],
+    { id: 'strickrunde', art: 'verein', strom: 'alteingesessene', ic: 'wolle', name: L('Strickrunde', 'Stitch & Chatter'), namen: ['Stitch & Chatter', 'The Purl Girls', 'Stitch & Story'],
       kurz: L('Rosies Runde. Es wird gestrickt, vor allem aber berichtet.', 'Rosie’s circle. There is knitting, but mostly there is news.'),
       treff: ['grange', 'cafe', 'seniorenheim', 'rathaus'], tag: 1, uhr: [14, 17], form: 'runde',
       fit: { interests: ['klatsch', 'basteln', 'ruhe'], traits: ['klatschmaul', 'gewohnheitstier', 'hilfsbereit'], age: [45, 99], arch: ['rentner'] }, ab: { pop: 20 }, fix: ['rosie', 'alma'],
@@ -88,7 +88,7 @@
       kurz: L('Üben jeden Monat. Danach gibt es Würstel.', 'They drill every month. Sausages afterwards.'),
       treff: ['fireshed', 'feuerwehr'], tag: 0, uhr: [18, 21], form: 'einsatz',
       fit: { interests: ['sport', 'autos', 'basteln'], traits: ['hilfsbereit', 'pflichtbewusst', 'draufgaenger'], stats: { mut: [6, 10] }, age: [16, 60] }, ab: { pop: 30, b: ['fireshed', 'feuerwehr'] },
-      wirk: { ruf: { fleissig: 0.6 }, dienst: 'feuerwehr' }, hilft: L('räumt nach Sturm auf, Löschhütte wirkt weiter', 'clears up after storms, the fire shed reaches further'), antrag: ['feuerwehr_ausbau', 'fest_umzug'] },
+      wirk: { ruf: { fleissig: 0.6 }, dienst: 'feuerwehr' }, hilft: L('räumt nach Sturm auf, Löschhütte wirkt weiter', 'cleans up after storms, the fire shed reaches farther'), antrag: ['feuerwehr_ausbau', 'fest_umzug'] },
     { id: 'chor', art: 'verein', strom: 'alteingesessene', ic: 'note', name: L('Talchor', 'The Valley Voices'), namen: ['The Valley Voices', 'Chapel Lane Choir'],
       kurz: L('Vierstimmig geplant. Meistens zweieinhalb.', 'Four parts on paper. Usually two and a half.'),
       treff: ['chapel', 'grange', 'schule'], tag: 2, uhr: [18, 20], form: 'probe',
@@ -100,12 +100,12 @@
       fit: { interests: ['lesen', 'kunst', 'essen'], traits: ['vertraeumt', 'geniesser', 'eigenbroetler'], age: [16, 99] }, ab: { pop: 40, b: ['library', 'cafe'] },
       wirk: { ruf: { gemuetlich: 0.4 }, umsatzTreff: 1 }, hilft: L('liest im Kindergarten vor', 'reads aloud at the kindergarten'), antrag: ['library', 'buecherspende'] },
     { id: 'eltern', art: 'verein', strom: 'alteingesessene', ic: 'ranzen', name: L('Eltern-Initiative', 'Schoolyard Parents'), namen: ['Schoolyard Parents', 'Fogwick PTA'],
-      kurz: L('Backen für alles. Kämpfen für den Zebrastreifen.', 'They bake for everything. They fight for the crossing.'),
+      kurz: L('Backen für alles. Kämpfen für den Zebrastreifen.', 'They bake for everything. They fight for the crosswalk.'),
       treff: ['schule', 'kindergarten', 'spielplatz'], heim: 'grange', tag: 1, uhr: [18, 20], form: 'runde',
       fit: { traits: ['hilfsbereit', 'pflichtbewusst'], stats: { herz: [6, 10] }, age: [22, 55], braucht: 'kind' }, ab: { pop: 60, b: ['schule', 'kindergarten'] },
-      wirk: { ruf: { gemuetlich: 0.4 } }, hilft: L('Schulweg-Lotsen am Morgen', 'crossing patrol in the morning'), antrag: ['spielplatz', 'zebrastreifen', 'kindergarten'] },
+      wirk: { ruf: { gemuetlich: 0.4 } }, hilft: L('Schulweg-Lotsen am Morgen', 'crossing guard duty in the morning'), antrag: ['spielplatz', 'zebrastreifen', 'kindergarten'] },
     { id: 'waldfreunde', art: 'verein', strom: 'naturfreunde', ic: 'tanne', name: L('Waldfreunde', 'Friends of the Woods'), namen: ['Friends of the Woods', 'Hangwood Ramblers'],
-      kurz: L('Wandern sonntags. Zählen dabei die Bäume nach.', 'They ramble on Sundays and count the trees while they’re at it.'),
+      kurz: L('Wandern sonntags. Zählen dabei die Bäume nach.', 'They hike on Sundays and count the trees while they’re at it.'),
       treff: ['pine', 'park'], heim: 'grange', tag: 6, uhr: [9, 13], form: 'ausflug',
       fit: { interests: ['natur', 'tiere', 'sport', 'kunst'], traits: ['tierlieb', 'abenteuerlustig'], age: [10, 85] }, ab: { pop: 60, braucht: 'forst' },
       wirk: { ruf: { gemuetlich: 0.4 } }, hilft: L('pflanzt Setzlinge am Waldrand', 'plants saplings at the forest edge'), antrag: ['save_the_woods', 'schutzgebiet', 'waldlehrpfad'] },
@@ -113,9 +113,9 @@
       kurz: L('Nichts wird weggeworfen. Irgendwer hat das passende Teil.', 'Nothing gets thrown away. Somebody has the right part.'),
       treff: ['baumarkt', 'werkstatt', 'schreinerei', 'landmaschinen'], heim: 'grange', tag: 5, uhr: [14, 18], form: 'einsatz',
       fit: { interests: ['basteln', 'autos'], traits: ['geizig', 'hilfsbereit', 'gewohnheitstier'], stats: { fleiss: [6, 10] }, age: [14, 85] }, ab: { pop: 60, b: ['baumarkt', 'werkstatt', 'schreinerei'] },
-      wirk: { ruf: { fleissig: 0.6 }, reparatur: 'langsam_gratis' }, hilft: L('flickt Laternen und Bänke: gratis, aber gemächlich', 'mends lamps and benches: free, but unhurried'), antrag: ['werkstatt', 'baumarkt'] },
+      wirk: { ruf: { fleissig: 0.6 }, reparatur: 'langsam_gratis' }, hilft: L('flickt Laternen und Bänke: gratis, aber gemächlich', 'fixes lamps and benches: free, but in no hurry'), antrag: ['werkstatt', 'baumarkt'] },
     { id: 'rollcrew', art: 'verein', strom: 'jugend', ic: 'brett', name: L('Bordstein-Crew', 'The Curb Kids'), namen: ['The Curb Kids', 'Ramp Rats', 'Fogwick Freewheelers'],
-      kurz: L('Aufgeschlagene Knie als Mitgliedsausweis.', 'Grazed knees are the membership card.'),
+      kurz: L('Aufgeschlagene Knie als Mitgliedsausweis.', 'Skinned knees are the membership card.'),
       treff: ['skatepark', 'bmx', 'rollschuh', 'hangout'], tag: 4, uhr: [15, 19], form: 'ausflug',
       fit: { interests: ['sport', 'musik', 'arcade'], traits: ['draufgaenger', 'abenteuerlustig', 'rebell'], age: [9, 22] }, ab: { pop: 60, b: ['skatepark', 'bmx', 'rollschuh'] },
       wirk: { ruf: { lebendig: 0.7 } }, hilft: L('zeigt beim Fest Kunststücke', 'does a trick show at festivals'), antrag: ['skatepark', 'jugendtreff'] },
@@ -123,9 +123,9 @@
       kurz: L('Gewinnen selten. Feiern trotzdem.', 'They rarely win. They celebrate anyway.'),
       treff: ['sportsground', 'lido'], tag: 5, uhr: [15, 18], form: 'ausflug',
       fit: { interests: ['sport', 'trinken', 'essen'], traits: ['pflichtbewusst', 'abenteuerlustig'], stats: { gesellig: [6, 10] }, age: [8, 50], arch: ['sportler', 'arbeiter'] }, ab: { pop: 80, b: ['sportsground'] },
-      wirk: { ruf: { lebendig: 0.6 }, umsatzTreff: 1 }, hilft: L('Spieltag füllt Imbiss und Wirtshaus', 'match day fills the snack bar and the inn'), antrag: ['sportsground_ausbau', 'flutlicht'] },
+      wirk: { ruf: { lebendig: 0.6 }, umsatzTreff: 1 }, hilft: L('Spieltag füllt Imbiss und Wirtshaus', 'game day fills the snack stand and the tavern'), antrag: ['sportsground_ausbau', 'flutlicht'] },
     { id: 'hofrunde', art: 'verein', strom: 'landleute', ic: 'aehre', name: L('Hofrunde', 'Valley Growers'), namen: ['Valley Growers', 'The Furrow Club'],
-      kurz: L('Hugos Runde. Es geht ums Wetter. Immer.', 'Hugo’s lot. It’s about the weather. Always.'),
+      kurz: L('Hugos Runde. Es geht ums Wetter. Immer.', 'Hugo’s crowd. It’s about the weather. Always.'),
       treff: ['farmstand', 'landmaschinen', 'wirtshaus'], heim: 'grange', tag: 0, uhr: [19, 22], form: 'runde',
       fit: { interests: ['tiere', 'natur', 'trinken'], traits: ['fruehaufsteher', 'gewohnheitstier'], age: [18, 85], arch: ['landwirt'], jobs: ['hof', 'huehner', 'dairyfarm', 'orchard'] }, ab: { pop: 60, b: ['hof', 'dairyfarm'] }, fix: ['hugo'],
       wirk: { ruf: { fleissig: 0.5 }, fest: 'stand' }, hilft: L('beliefert den Wochenmarkt, richtet den Kürbis-Wettbewerb aus', 'supplies the weekly market, runs the pumpkin contest'), antrag: ['wochenmarkt', 'feldweg'] },
@@ -133,7 +133,7 @@
       kurz: L('Frühstücken einmal im Monat und reden über Schaufenster.', 'Breakfast once a month, shop windows on the agenda.'),
       treff: ['cafe', 'diner', 'sparkasse', 'bank'], heim: 'grange', tag: 0, uhr: [7, 9], form: 'runde',
       fit: { interests: ['shopping', 'essen', 'klatsch'], traits: ['pflichtbewusst', 'geizig'], stats: { fleiss: [7, 10] }, age: [25, 75], arch: ['ladenbesitzer', 'wohlhabend'], braucht: 'paechter' }, ab: { pop: 100 },
-      wirk: { ruf: { fleissig: 0.5 }, fest: 'zuschuss' }, hilft: L('zahlt die Lichterketten zum Winterfest', 'pays for the fairy lights at the winter fair'), antrag: ['parken', 'ladenzeiten', 'fest_zuschuss'] },
+      wirk: { ruf: { fleissig: 0.5 }, fest: 'zuschuss' }, hilft: L('zahlt die Lichterketten zum Winterfest', 'pays for the string lights at the winter fair'), antrag: ['parken', 'ladenzeiten', 'fest_zuschuss'] },
     { id: 'werkskapelle', art: 'verein', strom: 'arbeiter', ic: 'horn', name: L('Werkskapelle', 'Hollow Works Brass Band'), namen: ['Hollow Works Brass Band'], // K23
       kurz: L('1958 Dritter von dreien. Der Ehrgeiz ist geblieben.', 'Third of three in 1958. The ambition remains.'), // K23
       treff: ['grange', 'wirtshaus'], tag: 3, uhr: [19, 21], form: 'probe', // K23
@@ -148,13 +148,13 @@
     { ab: 'k1b', t: L('22:40, am Friedhof. Jemand geht am Zaun entlang, sehr leise. {m} sagt: eine Katze. Es war keine Katze.', '10:40 pm, by the graveyard. Someone walks along the fence, very quietly. {m} says: a cat. It was not a cat.') },
     { ab: 'k1b', t: L('Drei Nächte, derselbe Weg: altes Hotel, Friedhof, Haltestelle. Wir haben einen Klappstuhl dazugestellt.', 'Three nights, the same path: old hotel, graveyard, bus stop. We have put out one more folding chair.') },
     { ab: 'k1c', t: L('Ein kleines Licht an der Haltestelle. Die Gestalt bleibt darin stehen. Wir sind auch geblieben. Niemand hat geredet.', 'A small light at the bus stop. The figure stays inside it. So did we. Nobody spoke.') },
-    { ab: 'k2a', t: L('21:40. Licht oben am Hügel. Der Strahl reicht nur bis zum Waldrand. Im Tal sagt man, früher ging er weiter.', '9:40 pm. A light up on the hill. The beam only reaches the edge of the wood. In the valley they say it used to go further.') }, // K23
+    { ab: 'k2a', t: L('21:40. Licht oben am Hügel. Der Strahl reicht nur bis zum Waldrand. Im Tal sagt man, früher ging er weiter.', '9:40 pm. A light up on the hill. The beam only reaches the edge of the woods. In the valley they say it used to go farther.') }, // K23
     { ab: 'k2z', t: L('Lantern Night. Der Strahl reicht bis zum Bahnsteig. Im Heft steht heute nur ein Wort: „Endlich.“', 'Lantern Night. The beam reaches the platform. Tonight the log holds one word: “Finally.”') }, // K23
     { ab: 'k2z', t: L('Nachtrag: Im Osten hat etwas zurückgeblinkt. Dreimal. {m} will es nicht gewesen sein.', 'Addendum: something blinked back in the east. Three times. {m} insists it wasn’t them.') }, // K23
     { ab: 'k3fall4', t: L('5:58, Werkstor. Jeden Morgen derselbe Mann. Kein Spuk. Nur pünktlicher als wir.', '5:58 am, the works gate. The same man every morning. No haunting. Just more punctual than us.') }, // K23
     { ab: 'k3z', t: L('21:40. Der Abendzug. Wir haben jetzt nichts mehr zu beobachten. Wir treffen uns trotzdem.', '9:40 pm. The evening train. We now have nothing left to watch for. We are meeting anyway.') }, // K23
     { ab: 'k3z', t: L('Neues Ehrenmitglied: Miss Wilma, Zimmer 13. Sie findet, wir schauen in die falsche Richtung.', 'New honorary member: Miss Wilma, Room 13. She feels we have been looking the wrong way.') }, // K23
-    { ab: 'endlos', t: L('Ruhige Nacht. Tee war gut. {m} hat einen Igel gesehen. Zählt nicht, kommt aber ins Heft.', 'Quiet night. Tea was good. {m} saw a hedgehog. Doesn’t count, goes in the log anyway.') }, // K23
+    { ab: 'endlos', t: L('Ruhige Nacht. Tee war gut. {m} hat einen Igel gesehen. Zählt nicht, kommt aber ins Heft.', 'Quiet night. Coffee was good. {m} saw a raccoon. Doesn’t count, goes in the log anyway.') }, // K23
     { ab: 'endlos', t: L('Eine Schaukel hat sich bewegt. {m} hat „Guten Abend“ gesagt. Sicher ist sicher.', 'A swing moved. {m} said “good evening”. Better safe than sorry.') }, // K23
   ];
 
@@ -172,7 +172,7 @@
     ruht: L('{g} ruht. Das Schild bleibt hängen.', '{g} is dormant. The sign stays up.'),
     warumDabei: L('passt, weil: {o}', 'fits because: {o}'),
     antragKopf: L('{g} bittet ({n} Mitglieder)', '{g} asks ({n} members)'),
-    wunschBuendel: L('{n} Mitglieder von {g} wünschen sich: {o}', '{n} members of {g} are wishing for: {o}'),
+    wunschBuendel: L('{n} Mitglieder von {g} wünschen sich: {o}', '{n} members of {g} would like: {o}'),
     hilfe: L('{g} hilft: {o}', '{g} is helping: {o}'),
     wimpel: L('Wimpelwand: {n} Vereine', 'Pennant wall: {n} clubs'),
     register: L('Idas Vereinsregister', 'Ida’s club register'),

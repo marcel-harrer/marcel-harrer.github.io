@@ -171,10 +171,10 @@
       res: () => L('Die Zuhörer gehen beschwingt weiter', 'The listeners walk on with a spring in their step'),
       fin(B, H) { const p = B.roles.a; if (p) { p.geld = (p.geld || 0) + (window.WOHL ? 50 : 5); H.mood(p, 1.5);   /* WOHL */ } const f = H.sl.fol; if (!f.musikAsk && p) { f.musikAsk = 1; H.antrag(this, B, this.antrag.platz); } },
       antrag: { platz: { key: 'platz', who: 'a', title: L('{f} fragt: Darf ich samstags auf dem Marktplatz spielen?', '{f} asks: may I play on the market square on Saturdays?'),
-        lines: [L('{greet}, ich spiele so gern für die Leute. Darf ich jeden Samstag am Marktplatz spielen? Der Hut geht nur für mich herum.', '{greet}, I love playing for people. May I play on the market square every Saturday? The hat only goes round for me.')],
+        lines: [L('{greet}, ich spiele so gern für die Leute. Darf ich jeden Samstag am Marktplatz spielen? Der Hut geht nur für mich herum.', '{greet}, I love playing for people. May I play on the market square every Saturday? I’ll just pass the hat – it costs the town nothing.')],
         def: 'rand', still: L('Keine Antwort aus dem Rathaus – {f} spielt einfach ab und zu am Rand weiter.', 'No answer from the town hall – {f} simply keeps playing at the edge now and then.'),
         opts: [{ id: 'ja', label: L('Ja, gern!', 'Yes, gladly!'), res: L('{f} spielt jetzt öfter in der Stadt.', '{f} now plays in town more often.'), eff: (B, H) => { H.sl.fol.musik = 2; H.herz(1); H.mood(B.roles.a, 2); } },
-          { id: 'nein', label: L('Lieber nicht', 'Rather not'), res: L('{f} spielt nur noch selten.', '{f} rarely plays now.'), eff: (B, H) => { H.sl.fol.musik = 0.4; H.mood(B.roles.a, -1); } },
+          { id: 'nein', label: L('Lieber nicht', 'Better not'), res: L('{f} spielt nur noch selten.', '{f} rarely plays now.'), eff: (B, H) => { H.sl.fol.musik = 0.4; H.mood(B.roles.a, -1); } },
           { id: 'rand', label: L('Nur am Rand, ohne Erlaubnis', 'Only at the edge, no permit'), res: L('{f} spielt ab und zu am Rand, wie bisher.', '{f} plays now and then at the edge, as before.'), eff: (B, H) => { H.sl.fol.musik = 1; } }] } } },
 
     { nr: 83, id: 'wilma', g: 'T', ic: 'geist', cool: 1, w: 0.35, main: 'w', ruf: { geheimnisvoll: 1.5 },
@@ -190,7 +190,7 @@
 
     // ===================== S1 „Zu Fuß“ =====================
     { nr: 3, id: 'post', g: 'T', ic: 'brief', cat: 'routine', cool: 1, w: 0.7,
-      name: L('Briefträger-Runde', 'Postal round'), doing: { a: L('trägt die Post aus', 'delivering the mail') },
+      name: L('Briefträger-Runde', 'Mail route'), doing: { a: L('trägt die Post aus', 'delivering the mail') },
       when: H => H.hour >= 8 && H.hour < 11.5 && H.cal && H.cal.wd < 6,
       cast(H) { const po = H.blds(['postoffice'])[0]; if (!po && Math.random() < 0.6 && !H.force) return null;
         let cs = po ? H.workers(po).filter(p => H.free(p, { work: po.id })) : []; if (!cs.length) cs = H.people.filter(p => p.age >= 20 && p.age <= 62 && H.free(p)).sort(() => Math.random() - 0.5).slice(0, 4);
@@ -209,7 +209,7 @@
         ['go', 'a', 't2', { run: 1 }], ['face', 'a', 'd2'], ['fx', 'arc', '@a', { to: 'd2', dz: 6, dur: 0.6, c: 'p' }], ['wait', 0.6], ['prop', 'p2', 'paper', 'd2'], ['bub', 'a', 'lachen'], ['wait', 6]] },
 
     { nr: 6, id: 'rasen', g: 'T', ic: 'tupfer', cool: 1, w: 0.8, ruf: { gemuetlich: 0.5, fleissig: 0.3 },
-      name: L('Rasenmäher-Samstag', 'Lawn-mowing Saturday'), doing: { '*': L('mäht den Rasen', 'mowing the lawn'), w: L('schaut kritisch über den Zaun', 'eyeing the neighbour’s lawn') },
+      name: L('Rasenmäher-Samstag', 'Lawn-mowing Saturday'), doing: { '*': L('mäht den Rasen', 'mowing the lawn'), w: L('schaut kritisch über den Zaun', 'eyeing the neighbor’s lawn') },
       when: H => H.cal && H.cal.wd === 5 && H.hour >= 9 && H.hour < 12.5 && !H.rain && H.season <= 2,
       cast(H) {
         const lawn = F => { const t0 = [Math.floor(F.at[0] / 16), Math.floor(F.at[1] / 16)]; for (const [a, b] of [[1, 1], [1, -1], [0, 1], [2, 1], [1, 2]]) { const x = t0[0] + F.o[0] * a + F.s[0] * b, y = t0[1] + F.o[1] * a + F.s[1] * b; for (const d of [[1, -1], [-1, 1]]) if (H.tileOk(x, y) && H.tileOk(x + d[0], y + d[1]) && SIM.ter(x, y) === 0 && SIM.ter(x + d[0], y + d[1]) === 0) return [[x * 16 + 8, y * 16 + 8], [(x + d[0]) * 16 + 8, (y + d[1]) * 16 + 8]]; } return null; };
@@ -224,7 +224,7 @@
       fin(B, H) { for (const r in B.roles) H.mood(B.roles[r], 0.4); } },
 
     { nr: 8, id: 'waesche', g: 'T', ic: 'tupfer', cool: 0.5, w: 0.7, ev: ['rainStart'],
-      name: L('Wäschetag', 'Washing day'), doing: { a: L('kümmert sich um die Wäsche', 'seeing to the laundry') },
+      name: L('Wäschetag', 'Laundry day'), doing: { a: L('kümmert sich um die Wäsche', 'hanging out the laundry') },
       when: (H, seed) => (seed && seed.type === 'rainStart') || (H.hour >= 8 && H.hour < 16 && !H.rain && H.season <= 2),
       cast(H, seed) { const rain = !!(seed && seed.type === 'rainStart') || H.rain; const c = []; for (const p of H.people) { if (!adult(p) || !H.free(p)) continue; const F = homeF(H, p); if (!F) continue; const ln = H.spot(F, 0.6, 1.45); if (!H.okW(ln[0], ln[1])) continue; c.push({ at: F.at, p, F }); } const ch = H.choose(c); if (!ch) return null;
         return mk(H, ch.F, { ln: [0.6, 1.45], st: [0.22, 1.45], bk: [0.3, 0.7] }, { a: ch.p }, { rain }); },
@@ -269,14 +269,14 @@
       res: () => L('Die Antwort war Ja – Antrag zur Feier im Rathaus', 'The answer was yes – party request at the town hall'),
       fin(B, H) { H.rel(B.roles.a, B.roles.b, 15); H.mood(B.roles.a, 2); H.mood(B.roles.b, 2); const f = H.sl.fol; (f.verlobt || (f.verlobt = [])).push({ a: B.roles.a.id, b: B.roles.b.id, d: H.day }); },
       antrag: { feier: { key: 'feier', who: 'a', title: L('{f} und {o} fragen: Dürfen wir auf dem Marktplatz feiern?', '{f} and {o} ask: may we celebrate on the market square?'),
-        lines: [L('Wir haben uns verlobt! Die Hochzeit soll am Wochenende sein. Dürfen wir danach auf dem Marktplatz feiern, {name}?', 'We got engaged! The wedding will be at the weekend. May we celebrate on the market square afterwards, {name}?')],
-        def: 'wirt', still: L('Niemand hat geantwortet – also wird im Wirtshaus gefeiert.', 'Nobody answered – so the party will be at the inn.'),
+        lines: [L('Wir haben uns verlobt! Die Hochzeit soll am Wochenende sein. Dürfen wir danach auf dem Marktplatz feiern, {name}?', 'We got engaged! The wedding is this weekend. May we celebrate on the market square afterward, {name}?')],
+        def: 'wirt', still: L('Niemand hat geantwortet – also wird im Wirtshaus gefeiert.', 'Nobody answered – so the party will be at the tavern.'),
         opts: [{ id: 'ja', label: L('Ja, feiert auf dem Platz!', 'Yes, celebrate on the square!'), res: L('{f} und {o} feiern auf dem Marktplatz.', '{f} and {o} will celebrate on the market square.'), eff: (B, H) => { (H.sl.fol.feier || (H.sl.fol.feier = {}))[B.roles.a ? B.roles.a.id : 0] = 'platz'; H.herz(1); H.mood(B.roles.a, 1.5); H.mood(B.roles.b, 1.5); } },
           { id: 'geld', label: L('Ja, mit 150 G Zuschuss', 'Yes, with a 150 G grant'), res: L('Feier auf dem Marktplatz – die Stadt gibt 150 G dazu.', 'Party on the market square – the town adds 150 G.'), eff: (B, H) => { const ok = G.S.gold >= 150; if (ok) G.S.gold -= 150; (H.sl.fol.feier || (H.sl.fol.feier = {}))[B.roles.a ? B.roles.a.id : 0] = ok ? 'zuschuss' : 'platz'; H.herz(ok ? 2 : 1); H.mood(B.roles.a, 2.5); H.mood(B.roles.b, 2.5); } },
-          { id: 'wirt', label: L('Lieber im Wirtshaus', 'Better at the inn'), res: L('Die Feier findet im Wirtshaus statt.', 'The party will be at the inn.'), eff: (B, H) => { (H.sl.fol.feier || (H.sl.fol.feier = {}))[B.roles.a ? B.roles.a.id : 0] = 'wirt'; } }] } } },
+          { id: 'wirt', label: L('Lieber im Wirtshaus', 'Better at the tavern'), res: L('Die Feier findet im Wirtshaus statt.', 'The party will be at the tavern.'), eff: (B, H) => { (H.sl.fol.feier || (H.sl.fol.feier = {}))[B.roles.a ? B.roles.a.id : 0] = 'wirt'; } }] } } },
 
     { nr: 17, id: 'geburtstag', g: 'S', col: 'gelb', ic: 'torte', cat: 'familie', cool: 0.5, w: 1,
-      name: L('Kindergeburtstag', 'Children’s birthday'), doing: { a: L('feiert Geburtstag', 'celebrating a birthday'), '*': L('ist zum Geburtstag eingeladen', 'invited to a birthday party') },
+      name: L('Kindergeburtstag', 'Kid’s birthday party'), doing: { a: L('feiert Geburtstag', 'celebrating a birthday'), '*': L('ist zum Geburtstag eingeladen', 'invited to a birthday party') },
       when: H => H.hour >= 13 && H.hour < 18.5 && !H.rain,
       cast(H) { const y = yearOf(H), d = H.day % 48, f = H.sl.fol.bday || (H.sl.fol.bday = {}), c = [];
         for (const p of H.people) { if (p.age < 4 || p.age > 12 || !H.free(p) || f[p.id] === y) continue; if (!H.force && ((p.seed >>> 0) % 48) !== d) continue; const F = homeF(H, p); if (F && H.okW(...H.spot(F, 0.85, 1.25))) c.push({ at: F.at, p, F }); }
@@ -287,8 +287,8 @@
         ['unprop', 'gf0'], ['bub', 'a', 'herz'], ['wait', 1.2], ['unprop', 'gf1'], ['wait', 1], ['unprop', 'gf2'], ['fx', 'confetti', 'k', { dz: 8.5 }], ['bub', 'x1', 'lachen'],
         ['pace', 'x0', 'pp', 'g0', 2], ['wait', 4], ['bub', 'x0', 'idee'], ['fx', 'sparkle', 'pot', { dz: 3, dur: 2 }], ['bub', 'a', 'lachen'], ['bub', 'x2', 'lachen'], ['wait', 3],
         ['call', (B, H, I) => { for (const r of ['x0', 'x1', 'x2']) if (I.roles[r]) { H.rel(B.roles.a, I.roles[r], 8); H.mood(I.roles[r], 1); } }], ['rel', 'x0'], ['rel', 'x1'], ['rel', 'x2'], ['wait', 2], ['unprop', 'pt']],
-      line: B => L(B.roles.a.first + ' wird ' + Math.round(B.roles.a.age) + ' – Kindergeburtstag im Garten', B.roles.a.first + ' turns ' + Math.round(B.roles.a.age) + ' – birthday party in the garden'),
-      res: () => L('Topf gefunden, alle satt und glücklich', 'Pot found, everyone full and happy'),
+      line: B => L(B.roles.a.first + ' wird ' + Math.round(B.roles.a.age) + ' – Kindergeburtstag im Garten', B.roles.a.first + ' turns ' + Math.round(B.roles.a.age) + ' – birthday party in the yard'),
+      res: () => L('Topf gefunden, alle satt und glücklich', 'Games played, cake gone, everyone happy'),
       fin(B, H) { const f = H.sl.fol.bday || (H.sl.fol.bday = {}); f[B.roles.a.id] = yearOf(H); H.mood(B.roles.a, 2.5); } },
 
     { nr: 18, id: 'einschulung', g: 'S', col: 'gelb', ic: 'tuete', cat: 'familie', cool: 6, w: 1,
@@ -305,12 +305,12 @@
         ['face', 'k0', 'out'], ['face', 'k1', 'out'], ['face', 'k2', 'out'], ['face', 'p1', 'out'], ['face', 'p2', 'out'], ['face', 'p0', 'k1'], ['wait', 1.2],
         ['fx', 'flash', '@p0', { dz: 9, dur: 0.6 }], ['bub', 'k0', 'lachen'], ['bub', 'k1', 'lachen'], ['wait', 2], ['fx', 'flash', '@p0', { dz: 9, dur: 0.6 }], ['bub', 'p1', 'herz'], ['wait', 2],
         ['go', 'k0', 'door', { nowait: 1 }], ['go', 'k1', 'door', { nowait: 1 }], ['go', 'k2', 'door', { nowait: 1 }], ['waitgo'], ['unprop', 'c0'], ['unprop', 'c1'], ['unprop', 'c2'], ['rel', 'k0'], ['rel', 'k1'], ['rel', 'k2'], ['bub', 'p0', 'herz'], ['wait', 2]],
-      line: () => L('Einschulung: die Erstklässler mit Schultüte vor der Schule', 'First day of school: the new pupils with their cones outside school'),
+      line: () => L('Einschulung: die Erstklässler mit Schultüte vor der Schule', 'First day of school: the first-graders with their lunch boxes outside the school'),
       res: () => L('Klassenfoto im Kasten', 'Class photo taken'),
       fin(B, H) { for (const r in B.roles) H.mood(B.roles[r], 1.2); } },
 
     { nr: 19, id: 'auszug', g: 'S', col: 'blau', ic: 'koffer', cat: 'familie', cool: 0.5, w: 1, ev: ['moved'], evOnly: true,
-      name: L('Auszug von daheim', 'Leaving home'), doing: { a: L('zieht von daheim aus', 'leaving home'), m: L('winkt zum Abschied', 'waving goodbye') },
+      name: L('Auszug von daheim', 'Moving out'), doing: { a: L('zieht von daheim aus', 'moving out'), m: L('winkt zum Abschied', 'waving goodbye') },
       evOk: e => !!(e.people && e.people.length === 1 && e.people[0].age >= 17 && e.people[0].age <= 27 && e.from),
       cast(H, seed) { let p, from; if (seed && seed.people) { p = seed.people[0]; from = seed.from; } else { for (const q of H.people) { if (q.age < 17 || q.age > 26 || !H.free(q)) continue; const h = H.homeOf(q); if (h && H.people.some(o => o.home === q.home && o.age >= q.age + 16)) { p = q; from = h; break; } } }
         if (!p || !from || !H.free(p)) return null; const m = H.people.find(o => o.home === from.id && o !== p && o.age >= p.age + 15 && H.free(o)); const F = H.front(from); if (!F) return null;
@@ -364,7 +364,7 @@
       fin(B, H) { const p = B.roles.a; if (p) { p.geld = (p.geld || 0) + (window.WOHL ? 400 : 40); H.mood(p, 2);   /* WOHL */ H.rel(p, B.roles.bo, 5); } } },
 
     { nr: 32, id: 'handwerker', g: 'S', col: 'blau', ic: 'leiter', cool: 0.3, w: 0.6, ev: ['upgraded', 'garden', 'renovated'], main: 'm', ruf: { fleissig: 0.5 },
-      name: L('Handwerker am Haus', 'Builders at the house'), doing: { a: L('schaut dem Maler zu', 'watching the painter') },
+      name: L('Handwerker am Haus', 'Painters at the house'), doing: { a: L('schaut dem Maler zu', 'watching the painter') },
       evOk: e => !!(e.b && G.BDEF[e.b.t] && G.BDEF[e.b.t].cap),
       when: H => H.hour >= 8 && H.hour < 17 && !H.rain,
       cast(H, seed) { let b = seed && seed.b, p = seed && seed.p; if (!b) { const c = []; for (const q of H.people) { if (!adult(q) || !H.free(q)) continue; const F = homeF(H, q); if (F) c.push({ at: F.at, p: q, b: F.b }); } const ch = H.choose(c); if (!ch) return null; b = ch.b; p = ch.p; }
@@ -386,7 +386,7 @@
         ['wait', 2.5], ['bub', 'a', 'naja'], ['wait', 3], ['go', 'a', 'door'], ['rel', 'a'], ['unprop', 'tr2'], ['wait', 1.5], ['move', 'pg0', 'f0', 1.5, { z0: 0, z1: 18 }], ['move', 'pg1', 'f1', 1.5, { z0: 0, z1: 18 }], ['move', 'pg2', 'f2', 1.5, { z0: 0, z1: 18 }], ['wait', 1.3], ['unprop', 'pg0'], ['unprop', 'pg1'], ['unprop', 'pg2']] },
 
     { nr: 43, id: 'sturz', g: 'S', col: 'orange', ic: 'pflaster', cool: 0.2, w: 1, ev: ['accident'], evOnly: true,
-      name: L('Sturz mit dem Rad', 'Fall from the bike'), doing: { a: L('hat sich das Knie aufgeschürft', 'grazed a knee'), h: L('hilft mit einem Pflaster', 'helping with a plaster') },
+      name: L('Sturz mit dem Rad', 'Bike spill'), doing: { a: L('hat sich das Knie aufgeschürft', 'skinned a knee'), h: L('hilft mit einem Pflaster', 'helping with a bandage') },
       evOk: e => !!e.p,
       cast(H, seed) { let p = seed && seed.p; if (!p) p = H.people.find(q => q.age >= 7 && q.age <= 16 && H.free(q) && (q.st === 'out' || q.st === 'walk')) || H.people.find(q => q.age >= 7 && q.age <= 16 && H.free(q)); if (!p || !H.free(p, { hurt: 1 })) return null;
         let at = p.st === 'out' || p.st === 'walk' ? [Math.floor(p.x / 16) * 16 + 8, Math.floor((p.y - 3) / 16) * 16 + 8] : null; let F; if (at && H.okW(at[0], at[1])) F = { at, o: [0, 1], s: [1, 0], b: null }; else F = homeF(H, p); if (!F) return null;
@@ -394,7 +394,7 @@
         const B = mk(H, F, { st: [0.3, 0] }, h ? { a: p, h } : { a: p }); B.sp.bk = beside(H, B.sp.st, 12); B.sp.hp = beside(H, B.sp.st, -15); return B; },
       steps: [['go', 'a', 'st'], ['prop', 'bk', 'bike', 'bk'], ['face', 'a', 'out'], ['bub', 'a', 'traurig'], ['wait', 2], ['go', 'h', 'hp', { run: 1 }], ['face', 'h', 'a'], ['face', 'a', 'h'], ['bub', 'h', 'nett'], ['talk', 'a', 'h', 2.5], ['pbub', 'a', 'pflaster', 2.6], ['wait', 1], ['bub', 'a', 'lachen'], ['wait', 2], ['rel', 'h'], ['unprop', 'bk'], ['wait', 1]],
       line: B => L(B.roles.a.first + ' ist vom Rad gefallen', B.roles.a.first + ' fell off the bike'),
-      res: B => B.roles.h ? L(B.roles.h.first + ' hat ein Pflaster geklebt – alles halb so wild', B.roles.h.first + ' stuck on a plaster – no harm done') : L('Nur ein Kratzer', 'Just a scratch'),
+      res: B => B.roles.h ? L(B.roles.h.first + ' hat ein Pflaster geklebt – alles halb so wild', B.roles.h.first + ' put on a bandage – no harm done') : L('Nur ein Kratzer', 'Just a scratch'),
       fin(B, H) { if (B.roles.h) H.rel(B.roles.a, B.roles.h, 10); } },
 
     { nr: 54, id: 'laub', g: 'T', ic: 'tupfer', cool: 1, w: 0.8, ruf: { gemuetlich: 0.5 },
@@ -407,7 +407,7 @@
         ['rel', 'x0'], ['rel', 'x1'], ['tween', 'lv', 'h', 0.9, 4], ['wait', 4], ['unprop', 'rk'], ['rel', 'a'], ['wait', 3]] },
 
     { nr: 74, id: 'video', g: 'T', ic: 'tupfer', cool: 0.8, w: 1,
-      name: L('Videothek-Freitag', 'Video store Friday'), doing: { '*': L('steht an der Videothek an', 'queueing at the video store') },
+      name: L('Videothek-Freitag', 'Video store Friday'), doing: { '*': L('steht an der Videothek an', 'waiting in line at the video store') },
       when: H => H.cal && H.cal.wd === 4 && H.hour >= 18 && H.hour < 22,
       cast(H) { const v = H.blds(['videothek'])[0]; if (!v) return null; const F = H.front(v); if (!F) return null; if (!H.force && H.pref === 'view' && !H.inView(F.at[0], F.at[1], 10)) return null;
         const pool = H.near(F.at, 8, p => p.age >= 12, 2); return mk(H, F, { q0: [0.75, 0.6], q1: [1.15, 1.2], q2: [1.55, 1.8], o1: [1.2, -1.0], o2: [1.5, -0.4] }, pool.length >= 2 ? { a: pool[0], b: pool[1] } : {}, { main: 'x0' }); },
@@ -416,7 +416,7 @@
         ['prop', 'vh', 'vhs', '@b', { hold: 1 }], ['go', 'b', 'o2'], ['bub', 'b', 'lachen'], ['bub', 'x1', 'genervt'], ['wait', 3], ['rel', 'a', { home: 1 }], ['rel', 'b', { home: 1 }], ['rel', 'x0', { into: 'b', sub: 'kauf' }], ['wait', 2], ['rel', 'x1'], ['rel', 'x2'], ['wait', 2]] },
 
     { nr: 77, id: 'telefon', g: 'T', ic: 'tupfer', cool: 0.6, w: 1,
-      name: L('Schlange an der Telefonzelle', 'Queue at the phone box'), doing: { a: L('telefoniert ewig', 'on the phone forever'), '*': L('wartet auf die Telefonzelle', 'waiting for the phone box') },
+      name: L('Schlange an der Telefonzelle', 'Line at the phone booth'), doing: { a: L('telefoniert ewig', 'on the phone forever'), '*': L('wartet auf die Telefonzelle', 'waiting for the phone booth') },
       when: H => H.hour >= 17 && H.hour < 22,
       cast(H) { const c = []; for (const b of H.blds(['phonebox'])) { const F = H.front(b); if (F) c.push({ at: F.at, F }); } const ch = H.choose(c); if (!ch) return null; const a = H.near(ch.F.at, 16, p => p.age >= 12 && p.age <= 20, 1)[0]; if (!a) return null;
         return mk(H, ch.F, { ph: [0.25, 0], w0: [0.8, 0.65], w1: [1.25, 1.25], w2: [1.7, 1.85] }, { a }); },
@@ -424,7 +424,7 @@
         ['rel', 'a'], ['go', 'x0', 'ph'], ['face', 'x0', 'in'], ['wait', 1], ['rel', 'x0'], ['rel', 'x1'], ['rel', 'x2'], ['wait', 1]] },
 
     { nr: 80, id: 'mixtape', g: 'S', col: 'gelb', ic: 'kassette', cool: 1.5, w: 0.8, ruf: { lebendig: 0.4 },
-      name: L('Mixtape-Übergabe', 'Mixtape delivery'), doing: { a: L('steckt heimlich eine Kassette in den Briefkasten', 'secretly posting a mixtape') },
+      name: L('Mixtape-Übergabe', 'Mixtape delivery'), doing: { a: L('steckt heimlich eine Kassette in den Briefkasten', 'secretly dropping off a mixtape') },
       when: H => H.hour >= 9 && H.hour < 21,
       cast(H) { const c = []; for (const p of H.people) { if (p.age < 13 || p.age > 21 || !p.crush || !H.free(p)) continue; const o = H.byId(p.crush); if (!o || !window.ALTER || !ALTER.ok(p, o) || o.home === p.home) continue;   /* ALTER */ const F = homeF(H, o); if (F) c.push({ at: F.at, p, o, F }); } const ch = H.choose(c); if (!ch) return null;
         return mk(H, ch.F, { mb: [0.35, -0.85], st: [0.15, -0.45], run: [3, -2.2] }, { a: ch.p, b: ch.o }, { loose: ['b'] }); },
