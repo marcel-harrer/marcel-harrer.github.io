@@ -209,7 +209,8 @@ const curSet = p => (p.lw && p.lw.ks === 'pacht' ? 'pacht' : artOf(p));   // wel
 const GAT = { w: { G: 'Die Werkstatt', ga: 'die Werkstatt', gp: 'sie', g: 'workshop' }, d: { G: 'Der Laden', ga: 'den Laden', gp: 'er', g: 'shop' }, l: { G: 'Das Lokal', ga: 'das Lokal', gp: 'es', g: 'place' }, h: { G: 'Der Hof', ga: 'den Hof', gp: 'er', g: 'farm' } };
 function gat(p) { const b = bOf(p.pacht || p.job), c = b ? DB(b).cat : ''; return GAT[c === 'industry' ? 'w' : c === 'food' ? 'l' : c === 'farm' ? 'h' : 'd']; }
 const TON = { angsthase: 's', vertraeumt: 's', eigenbroetler: 's', verschwiegen: 's', fenstergucker: 's', abenteuerlustig: 'f', reizbar: 'f', klatschmaul: 'f', gelassen: 't', geizig: 't', morgenmuffel: 't', gewohnheitstier: 't' };
-const ton = p => { for (const t of p.traits || []) if (TON[t]) return TON[t]; return ''; };   // fest je Person aus den Eigenschaften
+const ton = p => { if (root.STIMME) { try { const s = root.STIMME.ton(p); return 'sft'.includes(s) && s ? s : ''; } catch (e) { /* alt */ } }   // 30-STIMME: fester Ton aus stimme.js (Ziel-Sätze gibt es für s/f/t, sonst neutral)
+  for (const t of p.traits || []) if (TON[t]) return TON[t]; return ''; };   // fest je Person aus den Eigenschaften
 const istPaar = p => { const f = p.fam; return (p.age || 0) >= 18 && !!(f && f.pa && ['p', 'v', 'e'].includes(f.st)); };
 function zielKey(p) {   // Lage-Sätze haben Vorrang vor Ton-Sätzen; fertige Bücher behalten ihren Satz (Ton)
   const L = p.lw, art = artOf(p), lg = (L && L.lage) || lage(p);
@@ -439,6 +440,7 @@ function fragen(id, q) {
   return L.ans[q][en() ? 'en' : 'de'];
 }
 function memText(m) {   // aus sim.js memText (nur für lw-Einträge)
+  if (m.k === 'lwFrage' && m.n && root.FRAGEN) return root.FRAGEN.memText(m);   // 30-FRAGEN
   if (m.k === 'lwFrage') { return tx('lw_m_frage', { x: tx('lw_mq_' + m.q + (m.sx === 'm' ? '_m' : '')) }); }
   if (m.k === 'lwKap') return tx('lw_m_kap', { x: tx('lw_k_' + (m.a || 'haus') + (m.i || 0)) });
   if (m.k === 'lwLage') return tx('lw_m_lage', { n: m.nm || '' });   // 29-LAGE
@@ -590,5 +592,5 @@ function brett(add, built) {   // aus sim.js wishBoard(): Vorgemerkte ohne Gebä
 }
 
 root.LW = { CFG, tx, tag, pruefe, init, akte, dots, fragen, known, lvlK, wishText, onWish, memText, kasse, deckel, sealImg, artOf, hat, eigenheim, _antwort: antwort, stelleHtml, stelle, stelleInfo, vorrang, fest, brett, datum,
-  lage, lageSync, curSet, zielKey, zielSatz, kaufPreis, kaufBereit, _sagtKeys: sagtKeys, _cond: (p, c, i) => cond(p, c, i), KAP };   // 29-LAGE   // 28-STELLE · 29-FOERDER: datum
+  lage, lageSync, curSet, zielKey, zielSatz, kaufPreis, kaufBereit, _sagtKeys: sagtKeys, _cond: (p, c, i) => cond(p, c, i), KAP, sagt /* 30-FRAGEN */ };   // 29-LAGE   // 28-STELLE · 29-FOERDER: datum
 })(typeof window !== 'undefined' ? window : globalThis);

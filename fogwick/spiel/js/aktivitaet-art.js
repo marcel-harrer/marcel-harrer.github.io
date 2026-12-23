@@ -238,9 +238,12 @@ function compose(base, prop, dir, ph, o) {
       line(s, cx, top, sd[0] * 2.5, -10, '#3a3a40', { u: fr ? 0 : 1 }); px(s, sd[0] * 2.5 - 0.6, -9.5, '#3a2414');
       for (let y = 0; y <= 4; y++) { const w = Math.round(Math.sqrt(1 - ((4 - y) / 4.6) ** 2) * 7); for (let x = -w; x <= w; x++) px(s, cx + x, top + y, (((x + 8) / 2.5) | 0) & 1 ? c1 : c2, { n: [x / 9, 0.4, 0.8], sp: 0.4 }); }
       for (let x = -7; x <= 7; x += 2) px(s, cx + x, top + 5, (((x + 8) / 2.5) | 0) & 1 ? c1 : c2); px(s, cx, top - 1, '#3a3a40'); break; }
-    default: blit(s, base, 0, 0);
+    default: if (EXT[prop]) EXT[prop](s, base, d, ph, o, HX); else blit(s, base, 0, 0);   // 29-LEBEN: Requisiten aus Erweiterungen (js/eigenes-leben-art.js)
   }
   return s;
 }
-window.AKTART = { compose, phases: prop => PH[prop] || 1, props: Object.keys(PAD), FW, SD };
+// 29-LEBEN: Erweiterungen melden eigene Requisiten an (gleiche Helfer, gleiches Maß KF)
+const EXT = {}, HX = { blit, blitTop, px, line, ground, ell, wheel, bike, lin, pickC, hsh, topOf, sampleC, front, FW, SD, N_UP, N_FR, N_SIDE, get KF() { return KF; } };
+function ext(prop, pad, nph, fn) { PAD[prop] = pad; if (nph > 1) PH[prop] = nph; EXT[prop] = fn; }
+window.AKTART = { compose, phases: prop => PH[prop] || 1, props: Object.keys(PAD), FW, SD, ext };
 })();

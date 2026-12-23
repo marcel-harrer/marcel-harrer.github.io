@@ -2532,7 +2532,7 @@ function populate() {
   // 29-START: eine Familie im Bungalow etwas abseits (Marcel: am Anfang mehr Leute, passend zum Rathaus-Film)
   try { const rh = S.b.find(b => b.t === 'rathaus'), cand = []; for (let x = 4; x <= 34; x++) for (const y of [13, 16]) { const dx = Math.abs(x - (rh ? rh.x : 20)); if (dx >= 6 && dx <= 12 && canPlace('bungalow', x, y)) cand.push([x, y, dx]); }
     cand.sort((a, b) => Math.abs(a[2] - 9) - Math.abs(b[2] - 9)); const c = cand[0];
-    if (c && Pm.family) { const bb = mkB('bungalow', c[0], c[1]); S.b.push(bb); buildOcc(); const fam = Pm.family(); const hhN = 2; for (const q of fam.slice(0, 4)) { all.push(q); addPerson(q, bb); q.hh = hhN; q.unit = 0; } pDirty(); } } catch (e) { console.warn('START-BUNGALOW', e); }
+    if (c && Pm.family) { const bb = mkB('bungalow', c[0], c[1]); S.b.push(bb); buildOcc(); const cap = DB(bb).cap || 4; let fam = Pm.family(); for (let i = 0; i < 40 && fam.length < Math.min(4, cap); i++) fam = Pm.family(); const hhN = 2; for (const q of fam.slice(0, cap)) { all.push(q); addPerson(q, bb); q.hh = hhN; q.unit = 0; } pDirty(); } } catch (e) { console.warn('START-BUNGALOW', e); }
   S.mainsLeft = [['milo'], ['viktor', 'rico', 'vesper'], ['hugo'], ['alma']].filter(g => g.every(k => MS.some(x => x.key === k)));
   Pm.seedRelations(S.people); hire(); leaseDay(true); hire();
   for (const p of S.people) { Pm.init(p); p.base = moodBase(p); p.mood = p.base + (R() - 0.5) * 2; p.act = { type: 'schlaf', bid: p.home, until: 1e9 }; }

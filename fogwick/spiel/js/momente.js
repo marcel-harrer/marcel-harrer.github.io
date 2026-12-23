@@ -323,6 +323,7 @@ body.mo-foto #mo-fbar{display:flex}
     for (const o of c) { const key = o.k === 'old' || o.k === 'kid' || o.k === 'work' || o.k === 'gnome' || o.k === 'cat' || o.k === 'radio' ? 'filler' + o.k : o.k; if (used.has(key) || (o.n && items.some(i => i.n === o.n))) continue; used.add(key); delete o.w; delete o.d; items.push(o); if (items.length >= 3) break; }
     const cal = SIM.calendar(); m.gz.n = (m.gz.n || 0) + 1;
     const iss = { nr: m.gz.n, day: S.day, date: [cal.dom, cal.month, cal.year], items, ad: Math.floor(Math.random() * ADS.length), wx: cal.season };
+    if (window.FRAGEN) try { iss.kl = FRAGEN.kleinanzeigen(); } catch (e) { /* egal */ }   // 30-FRAGEN: Kleinanzeigen
     m.gz.iss.push(iss); if (m.gz.iss.length > 3) m.gz.iss.splice(0, m.gz.iss.length - 3); m.gz.unread = 1;
     m.wk = { rain: 0, rb: 0, wish: '', feed: 0, sm: 0, pop0: S.people.length, b0: S.b.length, d0: S.day || 0 };
     m.log = m.log.filter(o => o.d >= (S.day || 0) - 1);
@@ -341,7 +342,7 @@ body.mo-foto #mo-fbar{display:flex}
     const tabs = list.length > 1 ? '<div class="mo-gzt">' + list.map((s, j) => '<button class="' + (j === i ? 'pri' : 'ghost') + '" data-gz="' + j + '">' + esc(L2('Nr. ', 'No. ') + s.nr) + '</button>').join('') + '</div>' : '';
     const arts = iss.items.map((o, j) => { const T = GZ[o.k] && GZ[o.k][o.v % GZ[o.k].length]; if (!T) return ''; return '<article class="' + (j ? '' : 'lead') + '"><span data-eng="' + (ICON[o.k] || 'haus') + '"></span><div><h4>' + esc(fill(en() ? T[2] : T[0], o)) + '</h4><p>' + esc(fill(en() ? T[3] : T[1], o)) + '</p></div></article>'; }).join('');
     const html = '<div class="body">' + tabs + '<div class="mo-np"><div class="mo-mh"><h3>The Fogwick Gazette</h3><small>' + esc(L2('Die Wochenzeitung des Nebeltals · seit 1902', 'The valley\u2019s weekly paper · since 1902')) + '</small></div><div class="mo-ln"><span>' + esc(L2('Nr. ', 'No. ') + iss.nr) + '</span><span>' + esc(gzDate(iss)) + '</span><span>1 G</span></div>' + arts +
-      '<div class="mo-ad">' + esc(L2(ADS[iss.ad % ADS.length][0], ADS[iss.ad % ADS.length][1])) + '</div><div class="mo-wx">' + esc(L2(WX[iss.wx % 4][0], WX[iss.wx % 4][1])) + ' ' + esc(L2('Frisch gedruckt für ' + nm + '.', 'Fresh off the press for ' + nm + '.')) + '</div></div></div>';
+      (window.FRAGEN && iss.kl ? (() => { try { return FRAGEN.klHtml(iss.kl); } catch (e) { return ''; } })() : '') /* 30-FRAGEN */ + '<div class="mo-ad">' + esc(L2(ADS[iss.ad % ADS.length][0], ADS[iss.ad % ADS.length][1])) + '</div><div class="mo-wx">' + esc(L2(WX[iss.wx % 4][0], WX[iss.wx % 4][1])) + ' ' + esc(L2('Frisch gedruckt für ' + nm + '.', 'Fresh off the press for ' + nm + '.')) + '</div></div></div>';
     const sh = ui._sheet('gazette', html, null, 'kfit mo-gz');
     sh.querySelectorAll('[data-eng]').forEach(sp => { const src = A().engraving(sp.dataset.eng), c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); sp.replaceWith(c); });
     sh.querySelectorAll('[data-gz]').forEach(b => { b.onclick = () => gzOpen(+b.dataset.gz); });

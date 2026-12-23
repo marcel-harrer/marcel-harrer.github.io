@@ -65,6 +65,7 @@
     if (!p || p.st === 'away' || p.queue || p.main || CTRL.has(p) || p.verletzt > 0 && !(o && o.hurt)) return false;
     const a = p.act; if (!a) return false; const ty = a.type === 'weg' && a.then ? a.then.type : a.type;
     if (a.sub === 'sl' || (a.then && a.then.sub === 'sl')) return false;
+    if (a.runde || a.elr || (a.then && (a.then.runde || a.then.elr))) return false;   // 30-LEBEN: Freundesrunde/Abholen nicht ausleihen (js/eigenes-leben.js)
     if (o && o.work && (a.bid === o.work || (a.then && a.then.bid === o.work)) && (ty === 'arbeit')) return true;
     if (o && o.school && p.role === 'schueler' && (ty === 'schule' || FREE_ACT[ty]) && p.st !== 'away') return true;   // Einschulung: Schulkinder auf dem Schulweg
     if (!FREE_ACT[ty]) return false; if (ty === 'zuhause' && (a.sub === 'schlaf')) return false;

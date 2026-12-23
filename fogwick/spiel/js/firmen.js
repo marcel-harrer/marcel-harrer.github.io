@@ -175,7 +175,7 @@ function kaufChoices(it, fin) { const p = pOf(it.pid), b = bOf(it.bau); if (!p |
   return [{ id: 'ok', label: fill(L('Ja, verkaufen ({g} G)', 'Yes, sell ({g} G)'), { g: fmt(it.preis) }), run: () => fin(1, () => {
       if ((p.geld || 0) < it.preis) { toast(fill(L('{n} fehlen noch {g} G – sie fragt später wieder.', '{n} is still {g} G short – will ask again later.'), { n: p.first, g: fmt(it.preis - (p.geld || 0)) })); return; }
       p.geld -= it.preis; S().gold += it.preis; safe(() => G.S.ledger && G.S.ledger.today && (G.S.ledger.today.s_l_verkauf = (G.S.ledger.today.s_l_verkauf || 0) + it.preis));
-      b.eigen = p.id; b.betrieb = 'pacht'; b.paechter = p.id; p.mood = Math.min(10, (p.mood || 0) + 3); p.glow = 3; safe(() => SIM.bubble(p, 'herz', true));
+      b.eigen = p.id; b.betrieb = 'pacht'; b.paechter = p.id; safe(() => window.GED && GED.tat(p, 'pa', { t: b.t }));   /* 30-STIMME: Kauf-Brief Ja = große Tat */ p.mood = Math.min(10, (p.mood || 0) + 3); p.glow = 3; safe(() => SIM.bubble(p, 'herz', true));
       safe(() => window.LW && LW.pruefe && LW.pruefe(p)); safe(() => window.SND && SND.play('geld')); cache.k = '';
       toast(fill(L('„{b}“ gehört jetzt {n}. Im Grundbuch steht ein neuer Name.', '“{b}” now belongs to {n}. A new name in the land register.'), { b: bn(b), n: p.first }));
       news(fill(L('{n} hat „{b}“ gekauft – ihr eigener Laden.', '{n} has bought “{b}” – a shop of their own.'), { n: pName(p), b: bn(b) })); }) },

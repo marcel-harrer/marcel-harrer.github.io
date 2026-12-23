@@ -56,6 +56,12 @@ const AKT = {
   gitarre: { de: 'spielt Gitarre', en: 'playing guitar', wde: 'Gitarre spielen', wen: 'play guitar', age: [[14, 35, 1]], h: [[17, 22.5]], sea: [0, 1, 2], at: ['park', 'see'], mode: 'stand', prop: 'gitarre', like: { musik: 3, kunst: 1, romantisch: 1, nachtaktiv: 1 }, arch: { gothic: 1.3, kuenstler: 1.5, nachtschwaermer: 1.2 }, fun: 3, calm: 2 },
   malen: { de: 'malt an der Staffelei', en: 'painting at an easel', wde: 'malen', wen: 'painting', age: [[16, 85, 1]], h: [[10, 19]], sea: [0, 1, 2], at: ['park', 'see'], mode: 'stand', prop: 'malen', like: { kunst: 4 }, arch: { kuenstler: 3 }, fun: 2, calm: 4 },
   sterne: { de: 'schaut durchs Fernrohr in die Sterne', en: 'stargazing through a telescope', wde: 'Sterne gucken', wen: 'stargazing', age: [[13, 85, 1]], h: [[21, 1]], sea: [0, 1, 2, 3], at: ['park', 'see'], mode: 'stand', prop: 'sterne', like: { vertraeumt: 2, duester: 1, natur: 0.5 }, base: 0.5, fun: 2, calm: 3 },
+  // 29-LEBEN: Runden-Aktivitäten – nur als Verabredung (js/eigenes-leben.js), nie zufällig gewürfelt
+  lampe: { runde: 1, de: 'streift mit der Taschenlampe durch den Wald', en: 'roaming the woods with a torch', wde: 'Taschenlampen-Wald', wen: 'torches in the woods', age: [[12, 20, 1]], h: [[18.5, 23]], sea: [0, 1, 2, 3], at: ['wald'], mode: 'walk', v: 10, prop: 'lampe', like: {}, fun: 4, contact: 2 },
+  band: { runde: 1, de: 'probt mit der Band in der Garage', en: 'band practice in the garage', wde: 'Bandprobe', wen: 'band practice', age: [[13, 40, 1]], h: [[15, 21.5]], sea: [0, 1, 2, 3], at: ['heim'], mode: 'stand', prop: 'egit', like: {}, fun: 4, calm: 2, contact: 2 },
+  kassette: { runde: 1, de: 'tauscht Kassetten', en: 'swapping tapes', wde: 'Kassetten tauschen', wen: 'swapping tapes', age: [[11, 32, 1]], h: [[10, 20]], sea: [0, 1, 2, 3], at: ['laden'], mode: 'stand', prop: 'kassette', like: {}, fun: 3, contact: 3 },
+  brett: { runde: 1, de: 'spielt Brettspiele', en: 'playing board games', wde: 'Brettspielabend', wen: 'board-game night', age: [[9, 95, 1]], h: [[16, 22.5]], sea: [0, 1, 2], at: ['heim'], mode: 'stand', prop: 'brett', like: {}, fun: 3, calm: 2, contact: 3 },
+  radtour: { runde: 1, de: 'ist auf Radtour', en: 'on a bike tour', wde: 'Radtour', wen: 'a bike tour', age: [[9, 72, 1]], h: [[8, 20]], sea: [0, 1, 2], at: ['see', 'strasse'], mode: 'roll', v: 24, prop: 'rad', like: {}, fun: 3, calm: 2, contact: 2 },
   frisbee: { de: 'wirft Frisbee', en: 'throwing a frisbee', wde: 'Frisbee werfen', wen: 'frisbee', age: [[13, 30, 1]], h: [[13, 19]], sea: [0, 1], at: ['park'], mode: 'stand', prop: 'frisbee', pair: 'weit', solo: 'walkman', like: { sport: 2 }, fun: 3, contact: 2 },
 };
 const URGE = { joggen: ['joggen', 'schirm'], angeln: ['angeln', 'enten', 'spazieren'], spaziergang: ['spazieren', 'laterne', 'schirm', 'enten', 'zeitung'], skizzen: ['malen', 'zeitung'] };
@@ -98,6 +104,7 @@ function deep(x, y, m) { for (const [dx, dy] of [[-m, -m], [m, -m], [-m, m], [m,
 function nearest(p, t) { const q = PE.posTile(p); let best = null, bd = 30; for (const b of S().b) { if (b.t !== t || b.closed || !SIM.isOpen(b)) continue; const d = SIM.doorOf(b), dd = Math.abs(d[0] - q[0]) + Math.abs(d[1] - q[1]); if (dd < bd) { bd = dd; best = b; } } return best; }
 function placeFor(p, kind) {
   if (kind === 'heim' || kind === 'strasse') { const h = homeOf(p); return h ? { target: h, aussen: 1 } : null; }
+  if ((kind === 'park' || kind === 'spiel') && window.ELEBEN) { const st = ELEBEN.stamm(p, kind); if (st) return { target: st }; }   // 29-LEBEN: eigener Stamm-Ort
   if (kind === 'park') { const b = nearest(p, 'park'); if (b) return { target: b }; const q = PE.posTile(p), s = SIM.flSpotNear && SIM.flSpotNear('park', q[0], q[1]); return s ? { target: s } : null; }   // FLAECHE: Park-Fläche
   if (kind === 'spiel') { const b = nearest(p, 'spielplatz'); return b ? { target: b } : null; }
   const L = lakeData(); if (!L) return null;
@@ -111,6 +118,7 @@ function kindOfAct(L) { if (L.fl) return 'park'; if (L.see) return 'see';   /* F
 function weight(p, id, kinds) {
   const a = AKT[id]; if (!a) return 0; let w = ageW(a, p.age); if (!w) return 0;
   const h = hour(), sea = SIM.season(), rn = raining();
+  if (a.runde) return 0;   // 29-LEBEN
   if (a.hafen) return 0;   // 29-BOOTE: Segeln/Bootsangeln nur mit einem Boot vom Hafen (js/boote.js)
   if (a.mode === 'boat' && (nBoat >= 2 || (window.BOOTE && BOOTE.da))) return 0;   // 29-BOOTE: mit Hafen kommen alle Boote vom Bootsverleih; ohne Hafen höchstens 2 eigene Boote
   if (!hourOk(a, h) || !a.sea.includes(sea)) return 0;
@@ -124,6 +132,7 @@ function weight(p, id, kinds) {
   if (a.male && p.sex === 'm') w *= a.male; if (a.female && p.sex === 'f') w *= a.female;
   if (p.stress > 50 && (a.calm || 0) >= 3) w *= 1.5;
   if (p.form < -1 && a.mode !== 'stand') w *= 0.6;
+  if (window.ELEBEN) w *= ELEBEN.hobbyF(p, id);   // 29-LEBEN: festes Haupt-/Neben-Hobby, Rest nur selten
   return w;
 }
 function choosePlace(p, id, kinds) { for (const k of AKT[id].at) { if (kinds && !kinds.includes(k)) continue; const pl = placeFor(p, k); if (pl) return Object.assign({ kind: k }, pl); } return null; }
@@ -181,6 +190,7 @@ function init(p, k) {
   const a = AKT[k.id]; k.init = true; k.t0 = now(); k.prop = a.prop || null;
   if (k.id === 'spazieren' && p.age >= 72) k.prop = 'stock';
   if (k.role === 'b') k.prop = null;
+  if (k.role === 'c') k.prop = k.cprop !== undefined ? k.cprop : a.prop;   // 29-LEBEN: Runde (eigenes Requisit je Platz)
   const L = (k.kind === 'see' || k.kind === 'wasser' || k.kind === 'eis') ? lakeData() : null;
   if (L && k.kind === 'see') {   // eigener Platz am Ufer (nicht alle auf einer Kachel)
     const q = tileOf(p), c = L.shore.filter(s => Math.abs(s[0] - L.sp.x) + Math.abs(s[1] - L.sp.y) < 10).sort(() => R() - 0.5);
@@ -223,6 +233,48 @@ function roamWater(p, k) {
     if (ok) return [[tx, ty]]; }
   return null;
 }
+// 29-LEBEN: Mitglieder einer Runde (role 'c'): im Stand rund um den Anführer, beim Gehen/Fahren im Gänsemarsch auf seiner Spur
+const RING = [[0, 10, 3], [-7, 5, 0], [7, 5, 0]];   // [seitlich, vorwärts, Blick] relativ zum Anführer
+function moveC(p, k, a, dt) {
+  const ld = SIM.personById(k.lead), lk = ld && AK.get(ld);
+  if (!ld || !lk || lk.id !== k.id) { fuehrerWeg(p, k); return; }   // 30-LEBEN: Anführer ist weg → nächstes Mitglied übernimmt, sonst löst sich die Runde auf
+  if (!lk.init || ld.st !== 'out' || ld.act !== lk.act) { p.moving = 0; return; }
+  if (!k.init) init(p, k);
+  if (k.act.until !== ld.act.until) k.act.until = ld.act.until;
+  if (a.mode === 'stand') { if (lk.walkTo) { p.moving = 0; return; }
+    if (!k.placed) { const d = ld._dir || 0, wv = WV[d], sv = [-wv[1], wv[0]], r = RING[(k.idx - 1) % 3] || RING[0], side = k.line ? [0, 10, -10, 20][k.idx] || 0 : r[0], fw = k.line ? -2 : r[1];
+      p.x = ld.x + sv[0] * side + wv[0] * fw; p.y = ld.y + sv[1] * side + wv[1] * fw; setDir(p, k.line ? d : dirOfVec(ld.x - p.x, ld.y - p.y)); k.placed = 1; }
+    p.moving = 0; return; }
+  const tr = lk.trail; if (!tr || tr.length < 2) { p.moving = 0; return; }
+  let need = k.idx * 10, i = tr.length - 1; for (; i > 0 && need > 0; i--) need -= Math.hypot(tr[i][0] - tr[i - 1][0], tr[i][1] - tr[i - 1][1]);
+  const tx = tr[i][0], ty = tr[i][1], dd = Math.hypot(tx - p.x, ty - p.y);
+  if (dd > 60) { p.x = tx; p.y = ty; } else if (dd > 0.6) { const v = Math.min(dd, a.v * 1.5 * dt); p._dir = dirOfVec(tx - p.x, ty - p.y); p.x += (tx - p.x) / dd * v; p.y += (ty - p.y) / dd * v; }
+  p.moving = dd > 0.6 ? 1 : 0; p.anim += dt * 7 * (a.mode === 'walk' ? (a.anim || a.v / 17) : 0);
+}
+// 30-LEBEN: Anführer weg – übrige Mitglieder (gleiche Runde) sortiert; das erste wird Anführer, bei nur einem Rest geht er normal weiter (nie stillstehen)
+function fuehrerWeg(p, k) {
+  const rest = []; for (const q of ACTIVE) { const kq = AK.get(q); if (kq && kq.role === 'c' && kq.lead === k.lead && q.act === kq.act) rest.push(q); }
+  rest.sort((a, b) => AK.get(a).idx - AK.get(b).idx);
+  if (rest.length < 2) { for (const q of rest) { const kq = AK.get(q); end(q, kq); if (q.act) q.act.until = now(); q.moving = 0; } return; }
+  const nl = rest[0], kn = AK.get(nl); kn.role = 'a'; kn.grp = 1; kn.trail = []; kn.path = null; delete kn.lead; delete kn.placed;
+  rest.slice(1).forEach((q, i) => { const kq = AK.get(q); kq.lead = nl.id; kq.idx = i + 1; kq.placed = 0; });
+  p.moving = 0;
+}
+// 29-LEBEN: eine Runde starten – ps[0] führt, die anderen gehen selbst hin und schließen sich an (ring/spur) oder machen dasselbe daneben (solo)
+function gruppe(ps, id, pl, o) {
+  o = o || {}; const a = AKT[id]; if (!a || !ps.length || !pl || !pl.target) return false; const L = ps[0];
+  for (const q of ps) { const k0 = AK.get(q); if (k0) end(q, k0); }
+  const act = { type: 'freizeit', sub: null, dur: o.dur || 10, akt: id, runde: o.rid || 1 }; if (pl.aussen) act.aussen = 1; if (o.wald) act.wald = 1;
+  PE.go(L, pl.target, act); AK.set(L, { id, act, kind: pl.kind, role: 'a', init: false, grp: 1 }); ACTIVE.add(L);
+  const solo = o.solo || pl.kind === 'see' || a.mode === 'boat' || a.mode === 'swim' || a.mode === 'ice';
+  ps.slice(1).forEach((q, n) => {
+    const act2 = { type: 'freizeit', sub: null, dur: act.dur, akt: id, runde: act.runde }; if (pl.aussen) act2.aussen = 1; if (o.wald) act2.wald = 1;
+    PE.go(q, pl.target, act2); const k = solo ? { id, act: act2, kind: pl.kind, role: 'a', init: false } : { id, act: act2, kind: pl.kind, role: 'c', lead: L.id, idx: n + 1, init: false, line: !!o.line };
+    if (!solo && o.props) k.cprop = o.props[n] === undefined ? null : o.props[n]; else if (!solo && a.mode === 'stand' && !o.props) k.cprop = a.pair ? null : a.prop;
+    AK.set(q, k); ACTIVE.add(q); SEEN.set(q, q.act);
+  });
+  SEEN.set(L, L.act); return true;
+}
 let nBoat = 0;   // 29-BOOTE: Boote gerade auf dem Wasser (für die Wahl)
 function moveAll(dt) {
   { let n = 0; for (const p of ACTIVE) { const k = AK.get(p); if (k && AKT[k.id].mode === 'boat' && (k.wet || k.wetGo)) n++; } nBoat = n; }
@@ -232,6 +284,7 @@ function moveAll(dt) {
     if (p.st !== 'out' || p.talkT > 0 || p.queue) continue;
     if (!k.init) init(p, k);
     const a = AKT[k.id];
+    if (k.role === 'c') { moveC(p, k, a, dt); continue; }   // 29-LEBEN
     if (k.role === 'b') { const ld = SIM.personById(k.lead), lk = ld && AK.get(ld); if (!lk || !lk.init || lk.walkTo || ld.st !== 'out') continue;
       const d = ld._dir || 0, wv = WV[d];
       if (a.pair === 'neben') { const sv = [-wv[1], wv[0]], tx = ld.x + sv[0] * 7 - wv[0] * 2, ty = ld.y + sv[1] * 7 - wv[1] * 2, dd = Math.hypot(tx - p.x, ty - p.y); if (dd > 40) { p.x = tx; p.y = ty; } else if (dd > 0.5) { const v = Math.min(dd, a.v * 1.6 * dt); p.x += (tx - p.x) / dd * v; p.y += (ty - p.y) / dd * v; } p.moving = ld.moving; p.anim = ld.anim + 2; continue; }
@@ -253,6 +306,7 @@ function moveAll(dt) {
       else if (a.mode === 'walk' && a.v < 15 && R() < 0.6) k.wait = 0.8 + R() * 2.2;   // beim Spazieren kurz stehen bleiben und schauen
     }
     step(p, k.path, a.v * (k.back ? 1.2 : 1), dt);
+    if (k.grp) { const tr = k.trail || (k.trail = []), l = tr[tr.length - 1]; if (!l || Math.hypot(l[0] - p.x, l[1] - p.y) > 1.5) { tr.push([p.x, p.y, p._dir | 0]); if (tr.length > 60) tr.shift(); } }   // 29-LEBEN: Spur für die Runde
     if (a.mode === 'walk') { p.moving = 1; p.anim += dt * 7 * (a.anim || a.v / 17); } else p.moving = 0;
   }
 }
@@ -322,7 +376,7 @@ wrapMake();
 { const gp = G.person; if (gp && !gp._akt) { const w = function (id) { const d = gp.apply(this, arguments); if (!d) return d; try {
     const p = id && typeof id === 'object' ? (id.ref || id) : SIM.personById(id); if (!p || p.talkT > 0 || p.queue) return d; const E = en();
     const k = AK.get(p);
-    if (k && p.act === k.act && p.st === 'out') { const a = AKT[k.id], o = k.role === 'b' ? SIM.personById(k.lead) : k.partner ? SIM.personById(k.partner) : null;
+    if (k && p.act === k.act && p.st === 'out') { const a = AKT[k.id], o = k.role === 'b' || k.role === 'c' ? SIM.personById(k.lead) : k.partner ? SIM.personById(k.partner) : null;   // 29-LEBEN: auch Runde
       let s = k.walkTo && !k.wetGo ? (E ? 'heading off – ' + a.wen : 'sucht sich einen Platz – ' + a.wde) : (E ? a.en : a.de); if (o && !k.walkTo) s += (E ? ' with ' : ' mit ') + o.first; d.doing = d.gerade = s; }
     else if (p.act && p.act.type === 'weg' && p.act.then && p.act.then.akt && AKT[p.act.then.akt]) { const a = AKT[p.act.then.akt]; d.doing = d.gerade = E ? 'on the way – ' + a.wen : 'unterwegs – ' + a.wde; }
   } catch (e) { /* egal */ } return d; }; w._akt = 1; G.person = w; } }
@@ -336,6 +390,7 @@ window.AKT = {
   // erzwingt eine Aktivität (nur Test): Person geht sofort hin, Prüfungen zu Alter/Uhrzeit werden übersprungen
   force(pid, id, kind) { const p = SIM.personById(pid); if (!p || !AKT[id]) return false; const k0 = AK.get(p); if (k0) end(p, k0); const pl = kind ? Object.assign({ kind }, placeFor(p, kind)) : choosePlace(p, id); if (!pl || !pl.target) return false; return begin(p, id, pl, null); },
   weight, lakeData, perf: PERF,
+  gruppe, placeFor, free: o => !!free(o), ageW: (p, id) => AKT[id] ? ageW(AKT[id], p.age) : 0, hourOk: (id, h) => !!AKT[id] && hourOk(AKT[id], h),   // 29-LEBEN
   // 29-BOOTE: Bootsverleih am Hafen (js/boote.js). frei(p) = hat gerade Freizeit; boot(pid, id, B) = mit Boot B hinausfahren; boote() = wer gerade im Boot sitzt
   frei: p => !!free(p) || !!(p && !AK.has(p) && !p.queue && p.st !== 'away' && !(p.verletzt > 0) && !PE.shouldWork(p) && !inWin(hour(), p.bed, p.wake) && (A => A && A.type === 'freizeit' && !A.akt)(p.act && p.act.type === 'weg' ? p.act.then : p.act)), /* auch wer gerade zu einem Ausflug unterwegs ist */ ageOk: (p, id) => !!AKT[id] && ageW(AKT[id], p.age) > 0, deep,
   boot(pid, id, B) { const p = SIM.personById(pid), a = AKT[id], L = lakeData(); if (!p || !a || !L || AK.has(p)) return false; if (!begin(p, id, { kind: 'wasser', target: { see: 1, x: B.tile[0], y: B.tile[1], t: 'see' } }, null)) return false; const k = AK.get(p); if (!k) return false; k.boot = B; return true; },

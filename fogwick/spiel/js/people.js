@@ -457,6 +457,7 @@ function startUrge(p, u, place, invited) {
 // ---------- Begegnungen mit Gefühlsblasen ----------
 const EMO = [[4.2, 'herz'], [2.4, 'lachen'], [0.6, 'nett'], [-1.2, 'naja'], [-3, 'genervt'], [-99, 'streit']];
 function talk(a, b, where) {
+  if (window.MEIN && MEIN.meidet(a, b)) return;   // 30-STIMME: verstimmt / Funkstille – man redet nicht
   const rel = relOf(a, b), shared = a.interests.filter(i => b.interests.includes(i));
   const va = variante(a, 'gespraech'), vb = variante(b, 'gespraech'), vm = v => v === 'kurz' ? -1.3 : v === 'gereizt' ? -2.6 : v === 'herzlich' ? 0.9 : 0;
   let chem = shared.length * 0.8 + (a.group && a.group === b.group ? 1.5 : 0) + rel / 30 - Math.abs(a.stats.ordnung - b.stats.ordnung) * 0.22 + (a.stats.herz + b.stats.herz) / 10 - 1.4
@@ -481,6 +482,7 @@ function talk(a, b, where) {
     if (obs && (romance || (emo === 'streit' && R() < 0.35))) rumor(romance ? 'liebe' : 'streit', [a.id, b.id], obs, romance ? 6 : 5);
   }
   if (chem > 0) gossip(a, b) || gossip(b, a);
+  if (window.MEIN) try { MEIN.talk(a, b, emo, chem); } catch (e) { /* egal */ }   // 30-STIMME: Meinung mit Grund (nur bei starken Gesprächen)
   SIM.talkN++;
 }
 // ---------- Klatsch ----------
