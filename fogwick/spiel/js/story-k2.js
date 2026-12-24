@@ -26,8 +26,10 @@ const FALLOF = c => K2T.FALL[c] || ((window.K3TXT || {}).FALL || {})[c];   // K3
 const k2who = key => { { const h3 = k3h(), r3 = h3 && h3.whoX && h3.whoX(key); if (r3) return r3; }   /* K3-P1 */ if (key === 'quill' || key === 'otto') return { who: K2T.names[key], portraitLook: LOOKK2[key] }; if (key === 'kind') return { who: tx(K2T.names.kind), portraitLook: LOOKK2.kind };
   if (key === 'alle') return { who: tx(K2T.names.alle), portraitLook: null, spurBild: 'alle' };   /* SPURBILD */ if (key === 'henry') return { who: tx(K2T.names.henry), portraitLook: null }; if (key === 'info') return { who: tx(K2T.names.info), portraitLook: null, spurBild: 'turm' }; const mm = mains.find(x => x.key === key); if (mm && !main(key) && key !== R) return { who: mm.first + ' ' + mm.last, portraitLook: mm.look || LOOKK2[key] || null }; return whoOf(key); };   // noch nicht zugezogen: eigener Name statt Rosie
 // eine Folge von Sprecher-Blöcken {who, mood, lines} ins Dialog-Fenster; o.after nach dem letzten, o.choices am letzten
-function k2say(seq, o) { o = o || {}; seq = [].concat(seq || []).filter(Boolean); seq.forEach((D, i) => { const w = k2who(D.who), last = i === seq.length - 1;
-  say(Object.assign({ who: w.who, portraitLook: w.portraitLook, spurBild: w.spurBild, ghost: !!w.ghost, stranger: w.stranger /* K3-P1 */, lines: D.lines.map(l => fill(tx(l), o.p)), mood: MOODK2[D.mood] || D.mood || 'nett', letter: D.who === 'henry' || D.who === 'arthur' /* K3-P1 */ }, last && o.choices ? { choices: o.choices } : {}, last && o.after ? { after: o.after } : {}, o.auto ? { auto: 1 } : {})); }); }
+// 31-KARTE: eine Folge = eine Szene (gleiche seq → „Überspringen“ für alle Fenster) oder eine Rosie-Karte · o.szene/o.sofort/o.tbk (Tagebuch-Schlüssel)/o.quest (Ziel-Zeile)/o.kurz
+function k2say(seq, o) { o = o || {}; seq = [].concat(seq || []).filter(Boolean); const sq = I.newSeq ? I.newSeq() : undefined, ws = seq.map(D => k2who(D.who)), sz = !!(o.szene || (o.choices && o.choices.length) || seq.some((D, i) => D.who === 'henry' || D.who === 'arthur' || ws[i].ghost)), kz = o.kurz || (o.tbk && I.kurzK ? I.kurzK([].concat(o.tbk)[0]) : undefined);
+  seq.forEach((D, i) => { const w = ws[i], last = i === seq.length - 1;
+  say(Object.assign({ who: w.who, portraitLook: w.portraitLook, spurBild: w.spurBild, ghost: !!w.ghost, stranger: w.stranger /* K3-P1 */, lines: D.lines.map(l => fill(tx(l), o.p)), mood: MOODK2[D.mood] || D.mood || 'nett', letter: D.who === 'henry' || D.who === 'arthur' /* K3-P1 */, seq: sq, seqI: i, seqN: seq.length }, sz ? { szene: 1 } : {}, o.sofort ? { sofort: 1 } : {}, i === 0 && o.tbk ? { tbk: o.tbk } : {}, last && o.quest ? { quest: o.quest } : {}, last && kz ? { kurz: kz } : {}, last && o.choices ? { choices: o.choices } : {}, last && o.after ? { after: o.after } : {}, o.auto ? { auto: 1 } : {})); }); }
 const k2line = (who, l, mood) => k2say([{ who, mood: mood || 'nett', lines: [l] }]);
 const gold2 = (g, key) => { if (!g) return; G.S.gold += g; const Ld = G.S.ledger; const k = key || 's_l_foerder'; Ld.today[k] = (Ld.today[k] || 0) + g; Ld.month[k] = (Ld.month[k] || 0) + g; };
 // Bank-Gebäude: kommt vom Agenten „Wirtschaft“ (sim.js). Ohne Bank-Gebäude: Spar-Ziel.
@@ -126,12 +128,13 @@ function k2begin(it) { const F = G.S.flags; if (it) it.done = 1; if ((+F.kapitel
 function k2intro(q) {
   const K = k2(), T = QT(q.id), F = G.S.flags; K.intro[q.id] = 1; K.qDay = G.S.day;
   if (q.id === 'zins') { K.rate0 = G.S.bankRate || null; K.bankSet0 = G.S.stat.bankSet || 0; }
-  if (q.id === 'gruender') return k2say(T.intro, { auto: 1, choices: T.choices.map((c, i) => ({ id: 'm' + i, label: tx(c), run: () => { K.miloDay = G.S.day + (i ? 1 : 0); k2say([T.answers[i]]); } })) });
+  const qz = { quest: { id: q.id, title: tx(T.t), goal: k2goal(q) }, tbk: 'K2.' + q.id + '.intro' };   // 31-KARTE: Ziel-Zeile + Tagebuch
+  if (q.id === 'gruender') return k2say(T.intro, { auto: 1, tbk: qz.tbk, choices: T.choices.map((c, i) => ({ id: 'm' + i, label: tx(c), run: () => { K.miloDay = G.S.day + (i ? 1 : 0); k2say([T.answers[i]]); } })) });
   if (q.id === 'fall2' && !K.almaPost) { K.almaPost = 1; const sp = K2T.FALL.licht.spuren[1]; G.post.add({ kind: 'story', k2spur: 'licht.alma', who: k2who('alma').who, key: 'alma', title: tx(sp.t).slice(0, 60) + ' …', lines: [tx(sp.t), tx(sp.t2)], mood: 'idee' }); }
   if (q.id === 'lampe') K.cut0 = (G.S.flags.fundCut || {}).huegel || 0;
   if (q.id === 'bahnsteig') k2menu();
-  if (q.id === 'huegel') { const a = window.GEBIET && GEBIET.AREAS.find(x => x.id === 'huegel'); k2say(T.intro, { auto: 1, after: () => { if (a && G.S.gold < a.cost && !K.quillHill) { K.quillHill = 1; k2say(T.quill, { auto: 1 }); window.ui && ui.toast && ui.toast(tx(T.tipp)); } } }); return; }
-  if (T.intro) k2say(T.intro, { auto: 1 });
+  if (q.id === 'huegel') { const a = window.GEBIET && GEBIET.AREAS.find(x => x.id === 'huegel'); k2say(T.intro, Object.assign({ auto: 1, after: () => { if (a && G.S.gold < a.cost && !K.quillHill) { K.quillHill = 1; k2say(T.quill, { auto: 1 }); window.ui && ui.toast && ui.toast(tx(T.tipp)); } } }, qz)); return; }
+  if (T.intro) k2say(T.intro, Object.assign({ auto: 1 }, qz));
 }
 function k2done(q) {
   const K = k2(), T = QT(q.id), F = G.S.flags; K.done[q.id] = 1; K.i++; G.S.goals['k2_' + q.id] = 1;
@@ -143,8 +146,9 @@ function k2done(q) {
     if (q.id === 'gruender') window.ui && ui.toast && ui.toast('Milo: ' + tx(K2T.letters.milo));
     if (q.id === 'fall1') G.post.add({ kind: 'info', who: K2T.names.otto, key: 'otto', title: tx(K2T.FALL.zwerge.notiz).slice(0, 60) + ' …', lines: [tx(K2T.FALL.zwerge.notiz)] });
     if (q.id === 'epilog') setTimeout(k2End, 400); };
-  if (q.id === 'kleinstadt') return k2say(T.outro, { auto: 1, choices: K2T.Q.kleinstadt.wappen.map((w, i) => ({ id: 'w' + i, label: tx(w), run: () => { F.wappen = i + 1; after(); } })) });
-  if (q.id === 'postfach' || q.id === 'epilog' || !T.outro) { if (T.outro) k2say(T.outro, { auto: 1, after }); else after(); } else k2say(T.outro, { auto: 1, after });
+  const tbk = 'K2.' + q.id + '.outro';   // 31-KARTE
+  if (q.id === 'kleinstadt') return k2say(T.outro, { auto: 1, tbk, choices: K2T.Q.kleinstadt.wappen.map((w, i) => ({ id: 'w' + i, label: tx(w), run: () => { F.wappen = i + 1; after(); } })) });
+  if (q.id === 'postfach' || q.id === 'epilog' || !T.outro) { if (T.outro) k2say(T.outro, { auto: 1, tbk, after }); else after(); } else k2say(T.outro, { auto: 1, tbk, after });
   G.emit('event', { type: 'questDone', q: { id: 'k2_' + q.id } });
 }
 function k2update() {
@@ -346,9 +350,9 @@ function tafel(c) {
 function solveCase(c) {
   const K = k2(), Fa = FALLOF(c); window.SND && SND.play('aufgabe');
   if (!K2T.FALL[c] && k3h()) return k3h().solve(c);   // K3-P1
-  if (c === 'zwerge') return k2say(Fa.loesung, { choices: Fa.wahl.map((w, i) => ({ id: 'z' + i, label: tx(w), run: () => { if (i) { try { G.addHerz(3); } catch (e) { /* egal */ } G.S.flags.zwergWache = 1; } else G.debug.fame(3, 'fall'); window.ui && ui.toast && ui.toast(tx(i ? K2T.misc.zwergB : K2T.misc.zwergA)); K.fall[c] = 1; } })) });
-  if (c === 'licht') return k2say(Fa.loesung.concat(QT('fall2').scene), { after: () => { G.S.flags.stern_key = 1; K.fall[c] = 1; } });
-  if (c === 'festkasse') return k2say(QT('fall3').loesung, { after: () => { K.festkasse = 612; K.fall[c] = 1; } });
+  if (c === 'zwerge') return k2say(Fa.loesung, { szene: 1, tbk: 'K2F.zwerge.loesung', choices: Fa.wahl.map((w, i) => ({ id: 'z' + i, label: tx(w), run: () => { if (i) { try { G.addHerz(3); } catch (e) { /* egal */ } G.S.flags.zwergWache = 1; } else G.debug.fame(3, 'fall'); window.ui && ui.toast && ui.toast(tx(i ? K2T.misc.zwergB : K2T.misc.zwergA)); K.fall[c] = 1; } })) });
+  if (c === 'licht') return k2say(Fa.loesung.concat(QT('fall2').scene), { szene: 1, tbk: ['K2F.licht.loesung', 'K2.fall2.scene'], after: () => { G.S.flags.stern_key = 1; K.fall[c] = 1; } });
+  if (c === 'festkasse') return k2say(QT('fall3').loesung, { szene: 1, tbk: 'K2.fall3.loesung', after: () => { K.festkasse = 612; K.fall[c] = 1; } });
 }
 // ---------- Sternwarte, Lampe, Bahnsteig, Fest, Finale ----------
 function sternReno(b) {
@@ -369,7 +373,7 @@ const bahnB = () => { const bs = G.S.b.find(b => b.t === 'bushalt'); return G.S.
 function k2bahnNight() {
   const K = k2(), F = G.S.flags, h = G.S.time * 24; if (!K.bahnNah || F.wm_henry || K.wmBusy) return; if (!(h >= 21.66 || h < 2.5)) return; if (K.bahnFast) { K.bahnFast = 0; try { G.setSpeed(1); } catch (e) { /* egal */ } } if (I.showing || queue.length || uiBusy()) return;
   const b = bahnB(); if (!b) return; const [x, y] = bCenter(b), T = QT('bahnsteig'); K.wmBusy = 1;
-  const talk = () => k2say(T.wilma, { auto: 1, choices: T.choices.map((c, i) => ({ id: 'w' + i, label: tx(c), run: () => k2say([T.answers[i]].concat(T.riss), { auto: 1, after: () => { F.wm_henry = 1; K.wmBusy = 0; } }) })) });
+  const talk = () => k2say(T.wilma, { auto: 1, szene: 1, tbk: 'K2.bahnsteig.wilma', choices: T.choices.map((c, i) => ({ id: 'w' + i, label: tx(c), run: () => k2say([T.answers[i]].concat(T.riss), { auto: 1, after: () => { F.wm_henry = 1; K.wmBusy = 0; } }) })) });
   try { const fw = I.freiNahe ? I.freiNahe(x, y) : [x, y]; G.wilmaAt(fw[0], fw[1] - 4, 90); } catch (e) { /* egal */ }   // nie im Bahnsteig-Gebäude
   if (window.REGIE && REGIE.enabled) { if (!REGIE.request('k2wilma', () => [['music', 'musik_spuk'], ['camTo', x, y - 6, Math.min(6, Math.max(G.cine.get().z + 1.5, 4)), 2.4], ['sfx', 'geist'], ['wait', 1.4], ['back', 1.6]], { done: talk })) talk(); setTimeout(() => { if (!F.wm_henry && !REGIE.busy && !REGIE.pending && !I.showing) K.wmBusy = 0; }, 70000); }
   else talk();
@@ -393,7 +397,7 @@ function k2festTick() {
   const K = k2(), F = G.S.flags, T = QT('stadtfest'); if (!K.fest || F.k2_finale) return; const h = G.S.time * 24;
   if (performance.now() - festVoiceT > 14000 && !I.showing && !uiBusy()) { festVoiceT = performance.now(); const v = T.stimmen[(K.voice = ((K.voice || 0) + 1)) % T.stimmen.length]; const w = k2who(v[0]); window.ui && ui.toast && ui.toast((w.who || '') + ': ' + tx(v[1])); }
   const late = G.S.day > K.fest.day || h >= 21.63; if (!late || K.finBusy || I.showing || queue.length || uiBusy()) return;
-  K.finBusy = 1; k2say(T.f1, { auto: 1, choices: [{ id: 'lampe', label: tx(T.anzuenden), run: () => setTimeout(finale, 200) }] });
+  K.finBusy = 1; k2say(T.f1, { auto: 1, szene: 1, tbk: 'K2.stadtfest.f1', choices: [{ id: 'lampe', label: tx(T.anzuenden), run: () => setTimeout(finale, 200) }] });
 }
 // Szenen-Sperre: solange eine Story-Szene, Kamerafahrt oder Lantern Night läuft, hält lern.js seine Tipps zurück (STORY.scene)
 let sceneFlag = 0;
@@ -428,8 +432,8 @@ function finale() {
     const fin = () => window.ui && ui.toast && ui.toast(tx(T.f8));
     if (window.REGIE && REGIE.enabled && REGIE.play([['camTo', C1[0], C1[1] - 30, Math.max(2.5, z - 1), 2], ['call', () => { fireworks(C1[0], C1[1] - 10, 3200); try { window.SND && SND.jingle && SND.jingle('kapitel', 'aufgabe'); } catch (e) { /* egal */ } }], ['text', T.f8, 3.4], ['back', 1.8]], { done: fin })) return;
     fireworks(C1[0], C1[1] - 10, 3000); fin(); };
-  const hook2 = () => { const go = () => k2say(T.f7, { after: end }); if (window.REGIE && REGIE.enabled && REGIE.play([['camTo', east[0], east[1], z, 2.6], ['call', () => { for (let k = 0; k < 3; k++) setTimeout(() => beam(east, [east[0] + 2, east[1] + 2], 40, '#bfe6ff'), k * 700); }], ['text', T.f7t, 4], ['back', 2]], { done: go })) return; window.ui && ui.toast && ui.toast(tx(T.f7t)); go(); };
-  const talk = () => henryCard(() => k2say(T.f5.concat(T.f6), { after: () => setTimeout(hook2, 300) }));
+  const hook2 = () => { const go = () => k2say(T.f7, { szene: 1, sofort: 1, tbk: 'K2.stadtfest.f7', after: end }); if (window.REGIE && REGIE.enabled && REGIE.play([['camTo', east[0], east[1], z, 2.6], ['call', () => { for (let k = 0; k < 3; k++) setTimeout(() => beam(east, [east[0] + 2, east[1] + 2], 40, '#bfe6ff'), k * 700); }], ['text', T.f7t, 4], ['back', 2]], { done: go })) return; window.ui && ui.toast && ui.toast(tx(T.f7t)); go(); };
+  const talk = () => henryCard(() => k2say(T.f5.concat(T.f6), { szene: 1, sofort: 1, tbk: ['K2.stadtfest.f5', 'K2.stadtfest.f6'], after: () => setTimeout(hook2, 300) }));
   try { const fw = I.freiNahe ? I.freiNahe(B1[0], B1[1]) : B1; G.wilmaAt(fw[0], fw[1] - 4, 200); } catch (e) { /* egal */ }
   if (window.REGIE && REGIE.enabled && REGIE.play([['camTo', S1[0], S1[1] - 10, z, 2], ['wait', 0.4], ['call', light], ['sfx', 'aufwerten'], ['text', T.f2, 2.8], ['camTo', mid[0], mid[1] - 8, z, 1.6], ['camTo', B1[0], B1[1] - 6, z, 1.6], ['music', 'musik_spuk'], ['sfx', 'geist'], ['text', T.f3, 3.4], ['text', T.f4a, 3.8], ['back', 1.6]], { done: talk })) return;
   light(); window.ui && ui.toast && ui.toast(tx(T.f2)); talk();
@@ -449,13 +453,13 @@ function k2tap(b) {
     if (b.closed) { if (!F.stern_key) { dialog(R, [M.sternZu], { mood: 'naja' }); return true; } dialog(R, [M.sternwarte], { mood: 'idee', choices: [{ id: 'reno', label: tx(M.herrichten).replace('{g}', 600), run: () => sternReno(b) }, { id: 'later', label: tx(M.spaeter), run() { } }] }); return true; }
     if (!F.reno_sternwarte) { sternTurm(); return true; }
     if (id === 'lampe' && window.FUND && !FUND.has('linse') && G.S.day >= (K.qDay || 0) + 2) { const [x, y] = bCenter(b); FUND.reveal('linse', x, y + 20); return true; }
-    if (id === 'epilog') { k2say(QT('epilog').scene, { after: () => { F.k2_epilog = 1; } }); return true; }
+    if (id === 'epilog') { k2say(QT('epilog').scene, { szene: 1, tbk: 'K2.epilog.scene', after: () => { F.k2_epilog = 1; } }); return true; }
     return false;
   }
-  if (b.t === 'rathaus' && id === 'lampe' && !F.lamp_key && !b.closed) { k2say(QT('lampe').key, { after: () => { F.lamp_key = 1; } }); return true; }
+  if (b.t === 'rathaus' && id === 'lampe' && !F.lamp_key && !b.closed) { k2say(QT('lampe').key, { szene: 1, tbk: 'K2.lampe.key', after: () => { F.lamp_key = 1; } }); return true; }
   if (b.t === 'rathaus' && id === 'stadtfest' && !G.S.stat.stadtfest && !b.closed) { festSheet(); return true; }
   const mi = main('milo'), mjob = mi && mi.job && SIM.bOf(mi.job), shopCat = x => ['shops', 'food'].includes((G.BDEF[x.t] || {}).cat) && !x.closed, anyShop = G.S.b.some(shopCat), miloShop = mjob ? mjob.id === b.id : anyShop ? shopCat(b) : (b.t === 'rathaus' && F.lamp_key);   // Milos Laden – sonst jeder Laden, ohne Laden kommt Milo ins Rathaus
-  if (id === 'lampe' && miloShop && !F.lamp_brenner) { k2say(QT('lampe').brenner, { after: () => k2say(QT('lampe').brenner2, { after: () => { F.lamp_brenner = 1; } }) }); return true; }
+  if (id === 'lampe' && miloShop && !F.lamp_brenner) { k2say(QT('lampe').brenner, { szene: 1, tbk: 'K2.lampe.brenner', after: () => k2say(QT('lampe').brenner2, { szene: 1, tbk: 'K2.lampe.brenner2', after: () => { F.lamp_brenner = 1; } }) }); return true; }
   if (b.t === 'polizei' && (b.lv || 1) >= 2 && (curCase() || Object.keys(K.fall).length)) { tafel(curCase() || Object.keys(K.fall).pop()); return true; }
   return false;
 }

@@ -15,6 +15,8 @@ const K1 = {
   quests: {
     rathaus: { need: ['flag', 'reno_rathaus'], gold: 250, ansehen: 8, mood: 'nett',
       title: L('Das Rathaus herrichten', 'Restore the town hall'),
+      kurz: { intro: L('Tippe unser altes Rathaus an – ein bisschen Farbe, und hier brennt wieder Licht.', 'Tap our old town hall – a coat of paint, and the lights are on again.'),
+        outro: L('Frische Farbe! Alles Amtliche findest du ab jetzt im Rathaus.', 'Fresh paint! From now on, everything official lives in the town hall.') },
       goal: L('Tippe das Rathaus an und lass es herrichten – Rosie zahlt.', 'Tap the town hall and have it restored – Rosie pays.'),
       intro: [
         L('Da bist du ja, {name}! Der Bus ist nie pünktlich, aber der Kuchen ist noch warm.', 'There you are, {name}! The bus is never on time, but the cake is still warm.'),
@@ -24,6 +26,8 @@ const K1 = {
 
     wohnen: { need: ['platz', 3], gold: 300, ansehen: 5, mood: 'idee',
       title: L('Ein Zuhause für jemanden', 'A home for someone'),
+      kurz: { intro: L('Jemand möchte herziehen. Bau ein Wohnhaus – dort, wo du selbst gern wohnen würdest.', 'Someone wants to move here. Build a home – where you’d like to live yourself.'),
+        outro: L('Ein Schornstein, der wieder rauchen wird. Und hörst du? Der Bus kommt!', 'A chimney that will smoke again. And hear that? The bus is coming!') },
       goal: L('Baue ein Wohnhaus (Bauen → Wohnen).', 'Build one home (Build → Housing).'),
       intro: [
         L('Heute früh hat jemand angerufen. Ob es Fogwick noch gibt. Ich hab gesagt: Komm und schau.', 'Someone called this morning. Asked if Fogwick still exists. I said: come and see.'),
@@ -33,6 +37,8 @@ const K1 = {
 
     zuzug: { need: ['stat', 'accepted', 1], gold: 200, ansehen: 5, mood: 'lachen',
       title: L('Der erste Zuzug', 'The first newcomer'),
+      kurz: { intro: L('Jemand mit Koffer wartet an der Haltestelle! Tippe sie an und sag Hallo.', 'Someone with a suitcase is waiting at the bus stop! Tap it and say hello.'),
+        outro: L('Willkommen in Fogwick! Unser erster Zuzug seit Jahren.', 'Welcome to Fogwick! Our first newcomer in years.') },
       goal: L('Tippe die leuchtende Bushaltestelle an und nimm auf, wer dort wartet.', 'Tap the glowing bus stop and welcome whoever is waiting.'),
       intro: [
         L('Da! Jemand mit Koffer an der Haltestelle. Na los, tippe die Haltestelle an und sag Hallo.', 'There! Someone with a suitcase at the bus stop. Go on, tap the stop and say hello.')],
@@ -41,6 +47,8 @@ const K1 = {
 
     ankunft: { need: ['stat', 'fileOpen', 1], gold: 100, ansehen: 3, mood: 'lachen',
       title: L('Wer ist da eingezogen?', 'Who has moved in?'),
+      kurz: { intro: L('Tippe unseren Neuzugang an – in der Akte steht, wie es jemandem geht, und warum.', 'Tap our newcomer – the file tells you how they’re doing, and why.'),
+        outro: L('Du baust die Bühne. Was die Leute darauf tun, entscheiden sie selbst.', 'You build the stage. What people do on it is up to them.') },
       goal: L('Tippe die Person an und sieh dir ihre Akte an.', 'Tap the person and look at their file.'),
       intro: [
         L('Na los, tippe unseren Neuzugang an. Für alle in Fogwick gibt es eine Akte – darin steht, wie es jemandem geht, und warum.', 'Go on, tap our newcomer. Everyone in Fogwick has a file – it tells you how they’re doing, and why.')],
@@ -50,6 +58,8 @@ const K1 = {
 
     baeckerei: { need: ['open', 'baeckerei'], gold: 300, ansehen: 10, mood: 'idee',
       title: L('Der Duft von frischen Semmeln', 'The smell of fresh rolls'),
+      kurz: { intro: L('Mir fehlt der Duft von frischen Semmeln. Richte die alte Bäckerei her!', 'I miss the smell of fresh rolls. Restore the old bakery!'),
+        outro: L('Mmmh! So duftet ein Dorf, das wieder aufwacht.', 'Mmmh! That’s what a village smells like when it wakes up.') },
       goal: L('Richte die alte Bäckerei her (500 G). Danach kommt jemand für den Ofen mit dem Bus – nimm ihn an der Haltestelle auf.', 'Restore the old bakery (500 G). Then someone for the oven arrives by bus – welcome them at the stop.'),
       intro: [
         L('Weißt du, was ich am meisten vermisse? Den Duft von frischen Semmeln am Morgen.', 'Do you know what I miss most? The smell of fresh rolls in the morning.'),
@@ -59,6 +69,8 @@ const K1 = {
 
     felder: { need: ['all', ['count', ['hof'], 1], ['count', ['feld'], 10]], gold: 700, ansehen: 5, mood: 'idee',
       title: L('Vom Feld in den Laden', 'From field to shop'),
+      kurz: { intro: L('Hugo möchte wieder Bauer sein: ein Hof und zehn Felder. 1.500 G liegen schon bereit.', 'Hugo wants to farm again: a farm and ten fields. 1,500 G is already waiting.'),
+        outro: L('Hugo hat genickt. Bei Hugo heißt das: Er ist begeistert.', 'Hugo nodded. With Hugo, that means he’s thrilled.') },
       goal: L('Baue einen Kleinen Hof und lege 10 Felder an (Bauen → Land → Hof, dann Feld ziehen).', 'Build a small farm and lay out 10 fields (Build → Farming → Farm, then drag Field).'),
       intro: [
         L('Mehl von weit her kostet ein Vermögen. Hugo Tannrow würde hier gern wieder Bauer sein – er braucht nur einen Hof und Felder.', 'Flour from far away costs a fortune. Hugo Tannrow would love to farm here again – all he needs is a farmhouse and fields.'),
@@ -68,6 +80,8 @@ const K1 = {
 
     park: { need: ['count', ['park'], 1], gold: 200, ansehen: 8, mood: 'lachen',
       title: L('Ein Platz zum Verweilen', 'A place to linger'),
+      kurz: { intro: L('Leg einen Park an. Auf Parkbänken beginnen Freundschaften – und manche Ehe.', 'Build a park. Friendships start on park benches – and now and then a marriage.'),
+        outro: L('Achte auf die kleinen Blasen über den Köpfen – so siehst du, wie es allen geht.', 'Watch the little bubbles above their heads – they show how people feel.') },
       goal: L('Lege einen Park an.', 'Build a park.'),
       intro: [
         L('Die Leute brauchen einen Ort, an dem man sich über den Weg läuft. Auf Parkbänken beginnen Freundschaften – und manche Ehe.', 'People need a place to bump into each other. Friendships start on park benches – and now and then a marriage.')],
@@ -76,6 +90,8 @@ const K1 = {
 
     arbeit: { need: ['any', ['built', ['huehner', 'imbiss', 'kiosk', 'hof', 'saegewerk', 'gemischt', 'baeckerei'], 1], ['jobless', 2]], gold: 200, ansehen: 5, mood: 'idee',
       title: L('Jemand braucht Arbeit', 'Someone needs work'),
+      kurz: { intro: L('Jemand hier hat noch keine Arbeit. Bau einen Betrieb, der zum Tal passt.', 'Someone here has no work yet. Build a business that suits the valley.'),
+        outro: L('Arbeit, ein Dach, etwas Grün und ein bisschen Klatsch – mehr braucht fast keiner.', 'Work, a roof, some green and a bit of gossip – a person needs little more.') },
       goal: L('Baue einen Betrieb, der Arbeit gibt (z. B. Kiosk, Imbissbude, Hühnerhof) – oder sorge dafür, dass höchstens 2 Leute Arbeit suchen.', 'Build a business that creates jobs (e.g. newsstand, snack stand, chicken coop) – or get the number of job seekers down to 2.'),
       intro: [
         L('Mit neuen Leuten kommt eine neue Sorge: Jemand hier hat noch keine Arbeit. Es steht in der Akte.', 'With new people comes a new worry: someone here has no work yet. It’s in their file.'),
@@ -85,6 +101,8 @@ const K1 = {
 
     herz: { need: ['all', ['pop', 20], ['herz', 62]], gold: 250, ansehen: 10, mood: 'idee',
       title: L('Das Herz des Tals', 'The heart of the valley'),
+      kurz: { intro: L('Geht es den Leuten gut, wird der Nebel dünner. Erfülle Wünsche, gib Arbeit und Grün.', 'When people do well, the fog thins. Grant wishes, give them work and greenery.'),
+        outro: L('Man sieht fast bis zum Waldrand! So klar war es seit Arthurs Zeiten nicht.', 'You can almost see the forest’s edge! It hasn’t been this clear since Arthur’s days.') },
       goal: L('Wachse auf 20 Einwohner und halte das Herz des Tals bei mindestens 62 % (Wünsche erfüllen, Arbeit, Park, Läden).', 'Grow to 20 residents and keep the Heart of the Valley at 62 % or more (grant wishes, jobs, park, shops).'),
       intro: [
         L('Spürst du es? Wenn es den Leuten gut geht, wird der Nebel dünner. Das ist das Herz des Tals.', 'Can you feel it? When people are doing well, the fog thins. That is the heart of the valley.'),
@@ -94,6 +112,8 @@ const K1 = {
 
     platz: { need: ['any', ['count', ['markt'], 1], ['count', ['square'], 1]], gold: 300, ansehen: 5, mood: 'lachen',
       title: L('Ein Platz für den Markt', 'A square for the market'),
+      kurz: { intro: L('Früher war jeden Samstag Markt. Leg einen Marktplatz an, wo alle vorbeikommen.', 'We used to have a market every Saturday. Lay out a square where everyone passes by.'),
+        outro: L('Kopfsteinpflaster! Jetzt müssen wir nur noch genug sein, um den Platz zu füllen.', 'Cobblestones! Now there just need to be enough of us to fill the square.') },
       goal: L('Lege einen Marktplatz an (Bauen → Öffentlich → Wochenmarkt, mindestens 6 Felder).', 'Lay out a market square (Build → Public → Market stalls, at least 6 tiles).'),
       intro: [
         L('Früher war in Fogwick jeden Samstag Markt. Äpfel, Eier, Tratsch – vor allem Tratsch.', 'Fogwick used to have a market every Saturday. Apples, eggs, gossip – mostly gossip.'),
@@ -103,6 +123,7 @@ const K1 = {
 
     markt: { need: ['stage', 1], gold: 500, ansehen: 0, mood: 'idee',
       title: L('Der erste Markttag', 'The first market day'),
+      kurz: { intro: L('Mit dreißig Leuten feiern wir den ersten Markttag seit vielen Jahren.', 'With thirty of us, we hold the first market day in many years.') },
       goal: L('Erreiche 30 Einwohner und 100 Ansehen. Dann eröffne im Rathaus den Markttag (tagsüber).', 'Reach 30 residents and 100 renown. Then open the market day at the town hall (by day).'),
       intro: [
         L('Dreißig Leute, und wir dürfen uns wieder „Markt“ nennen. Dann feiern wir den ersten Markttag seit vielen Jahren.', 'Thirty of us, and we may call ourselves a market town again. Then we hold the first market day in many years.'),

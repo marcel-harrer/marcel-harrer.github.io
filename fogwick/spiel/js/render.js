@@ -708,11 +708,22 @@ function dirOf(e) {
   return e._dir || 0;
 }
 let LGR = null, LGS = null; const LGC = 64;   // TEMPO: Lampen-Raster (64 Welt-Punkte), neu wenn LIGHTS neu ist
-function lightsNear(X, Y, pad) { const out = [];
-  if (pad > 16) { for (const L of LIGHTS) if (Math.abs(L.X - X) < L.r + pad && Math.abs(L.Y - Y) < L.r + pad) out.push(L); return out; }
-  if (LGS !== LIGHTS) { LGS = LIGHTS; LGR = new Map(); for (let i = 0; i < LIGHTS.length; i++) { const L = LIGHTS[i], R = L.r + 16; for (let cy = Math.floor((L.Y - R) / LGC); cy <= Math.floor((L.Y + R) / LGC); cy++) for (let cx = Math.floor((L.X - R) / LGC); cx <= Math.floor((L.X + R) / LGC); cx++) { const k = (cy + 1000) * 4096 + cx + 1000; let a = LGR.get(k); if (!a) LGR.set(k, a = []); a.push(i); } } }
+// 31-PERF3: Raster in Häppchen – neues LIGHTS → neues Raster stückweise (LGN, je Bild höchstens LGB Lampen, lgrStep einmal je Bild);
+// bis es fertig ist, gilt das alte Raster (es enthält Lampen-Objekte statt Nummern, bleibt also gültig). Reihenfolge je Zelle = LIGHTS-Reihenfolge (wie vorher).
+let LGN = null, LGI = 0, LGT = null; const LGB = 500, LNO = [];
+function lgrStep(all) {
+  if (LGS === LIGHTS && !LGN) return;
+  if (LGT !== LIGHTS || !LGN) { LGT = LIGHTS; LGN = new Map(); LGI = 0; }
+  const n = LGR && !all ? Math.min(LIGHTS.length, LGI + LGB) : LIGHTS.length;
+  for (; LGI < n; LGI++) { const L = LIGHTS[LGI], R = L.r + 16; for (let cy = Math.floor((L.Y - R) / LGC); cy <= Math.floor((L.Y + R) / LGC); cy++) for (let cx = Math.floor((L.X - R) / LGC); cx <= Math.floor((L.X + R) / LGC); cx++) { const k = (cy + 1000) * 4096 + cx + 1000; let a = LGN.get(k); if (!a) LGN.set(k, a = []); a.push(L); } }
+  if (LGI >= LIGHTS.length) { LGR = LGN; LGS = LIGHTS; LGN = null; }
+}
+function lightsNear(X, Y, pad) {
+  if (pad > 16) { const out = []; for (const L of LIGHTS) if (Math.abs(L.X - X) < L.r + pad && Math.abs(L.Y - Y) < L.r + pad) out.push(L); return out; }
+  const out = LNO; out.length = 0;   // 31-PERF3: eine wiederverwendete Liste (nur drawChar ruft hier, nutzt sie sofort)
+  if (!LGR) lgrStep(true);
   const a = LGR.get((Math.floor(Y / LGC) + 1000) * 4096 + Math.floor(X / LGC) + 1000); if (!a) return out;
-  for (const i of a) { const L = LIGHTS[i]; if (Math.abs(L.X - X) < L.r + pad && Math.abs(L.Y - Y) < L.r + pad) out.push(L); } return out; }
+  for (const L of a) { if (Math.abs(L.X - X) < L.r + pad && Math.abs(L.Y - Y) < L.r + pad) out.push(L); } return out; }
 const PROF = {}, PRAW = {}, RIP = new Float32Array(63); let F = null;   // 31-PERF: PRAW = Rohwerte des letzten Bildes (Prüfskripte) // Lichtwerte des aktuellen Bildes
 // Ersatz-Figur, falls die Figuren-Grafik (PEOPLEART) fehlt: schlichte Gestalt in den Farben der Person
 const fbFig = {};
@@ -739,8 +750,11 @@ function figFrame(e, dir, fr) {
   if (!fig) return fallbackFig(e, e.moving ? fr : 0);   // STADTLEBEN2 S3: Hand-Requisite (PRUEF26: Code war hinter //)
   const state = e.talkT > 0 ? 'talk' : e.moving ? 'walk' : 'idle';
   // Bilder entstehen erst bei Bedarf und kosten Rechenzeit: höchstens 1 neues Bild pro Frame, sonst kurz das letzte Bild der Person zeigen
-  const gk = (fig.key || '') + '|' + state + dir + (state === 'walk' ? fr : 0);
-  if (!figDone.has(gk)) { if (figBudget < 1 && e._spr) return e._spr; figBudget = 0; figDone.add(gk); }
+  // 31-PERF3: „schon erzeugt?“ und das fertige Bild je Figur-Objekt merken (fd/fs, Platz = Zustand·Richtung·Schritt) – spart je Figur und Bild den langen Schlüssel-Text (fig.key = ganzes Aussehen) und die Set-Suche; get() von PEOPLEART/SLART2 merkt sich seine Bilder selbst, Ergebnis gleich
+  const fi = (state === 'walk' ? 0 : state === 'idle' ? 16 : 32) + (dir & 3) * 4 + (fr & 3); let fd = fig._d31; if (!fd) { fd = new Uint8Array(48); fig._d31 = fd; fig._s31 = []; }
+  if (!fd[fi]) { const gk = (fig.key || '') + '|' + state + dir + (state === 'walk' ? fr : 0);
+    if (!figDone.has(gk)) { if (figBudget < 1 && e._spr) return e._spr; figBudget = 0; figDone.add(gk); } fd[fi] = 1; }
+  { const c = fig._s31 && fig._s31[fi]; if (c) return e._spr = c; }
   let sp = null;
   try {
     if (typeof fig.get === 'function') sp = state === 'walk' ? fig.get(fr, dir) : (fig.get(state, dir, fr) || fig.get(0, dir));
@@ -749,6 +763,7 @@ function figFrame(e, dir, fr) {
     if (sp && sp.alb === undefined && Array.isArray(sp)) sp = sp[0];
   } catch (er) { sp = null; }
   if (sp && sp.alb && !sp._nk) sp._nk = [fig, state, dir, state === 'walk' ? fr : 0];   // NAH: welches Bild das ist (für die feine Figur)
+  if (sp && sp.alb && typeof fig.get === 'function' && fig._s31) fig._s31[fi] = sp;   // 31-PERF3
   return e._spr = sp && sp.alb ? sp : fallbackFig(e, e.moving ? fr : 0);
 }
 const figDone = new Set(); let figBudget = 1;
@@ -764,46 +779,110 @@ function drawChar(e, cx, cy) {
   const sunVis = fwi > 0 && fwi < N ? clamp(SUNB[fwi] / (255 * SUN[2] * 0.95), 0, 1) : 1, ao = fwi > 0 && fwi < N ? SKY[fwi] / 255 : 1;
   // Schatten am Boden (bei Sonne leicht nach rechts versetzt)
   const ghost = e.kind === 'ghost', shw = Math.max(4, sp.w * 0.32), shh = shw * 0.45, so = F.day * 2;
-  if (!window.GQ || GQ.shadow !== false) for (let y = -Math.ceil(shh); y <= Math.ceil(shh); y++) for (let x = -Math.ceil(shw) - 2; x <= Math.ceil(shw) + 2; x++) {   // GRAFIK: Figuren-Schatten
-    const q = ((x - so) / shw) ** 2 + (y / shh) ** 2; if (q > 1) continue;
-    const vx = Math.round(sxW - cx) + x, vy = Math.round(syW - cy) + y; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue;
-    const o = vy * VW + vx, k = 1 - (ghost ? 0.22 : 0.42) * (1 - q * 0.6); fR[o] *= k; fG[o] *= k; fB[o] *= k;
+  if (!window.GQ || GQ.shadow !== false) {   // GRAFIK: Figuren-Schatten   // 31-PERF3: Form fertig aus shadowT (gleiche Punkte, gleiche Werte, gleiche Reihenfolge)
+    figShadow(shadowT(shw, shh, so, ghost), Math.round(sxW - cx), Math.round(syW - cy));
   }
-  let Ls = F.lamp > 0.12 && !(window.GQ && GQ.charLights === false) ? lightsNear(X, Y, 12) : NOL; /* GRAFIK */ if (Ls.length) { let any = false; for (let k = 0; k < Ls.length; k++) { const L = Ls[k]; if (Math.hypot(L.X - X, L.Y - Y) < L.r) { any = true; break; } } if (!any) Ls = NOL; }   // keine Lampe reicht bis zur Figur → Zwischenspeicher nutzen
+  let Ls = F.lamp > 0.12 && !(window.GQ && GQ.charLights === false) ? lightsNear(X, Y, 12) : NOL; /* GRAFIK */   // 31-PERF3: Vorprüfung „reicht keine Lampe?“ entfällt – unten zählen ohnehin nur Lampen mit Wirkung (att > 0)
   const lamp = F.lamp, amb = F.amb, sun = F.sun, ek = F.emiK;
   const alb = sp.alb, nrm = sp.nrm, emi = sp.emi, al = sp.a, spec = sp.spec, w = sp.w, h = sp.h;
   // Ohne Lampen in der Nähe: fertig beleuchtete Farben je Bild zwischenspeichern (neu nur, wenn sich Licht/Schatten merklich ändern)
-  let lit = null; const nL = Ls.length;
+  // 31-PERF3: Lampen ohne Wirkung (att 0) gar nicht erst in die Liste (trugen nichts bei) → nL = wirksame Lampen
+  const nL = Ls.length ? figLamps(Ls, X, Y, lamp) : 0;
   // Lampen: Abstand und Richtung einmal je Figur (statt je Bildpunkt) – die Figur ist viel kleiner als der Lichtkreis
-  if (nL) { if (LTMP.length < nL * 7) LTMP = new Float32Array(nL * 7 + 28); for (let k = 0; k < nL; k++) { const L = Ls[k], dx = L.X - X, dy = L.Y - Y, dz = L.Z - 8, dist = Math.hypot(dx, dy, dz) || 1, att = dist > L.r ? 0 : (1 - dist / L.r) ** 2 * lamp, k7 = k * 7; LTMP[k7] = dx / dist; LTMP[k7 + 1] = dy / dist; LTMP[k7 + 2] = dz / dist; LTMP[k7 + 3] = att; LTMP[k7 + 4] = L.c[0] * att; LTMP[k7 + 5] = L.c[1] * att; LTMP[k7 + 6] = L.c[2] * att; } }
-  {
-    const sq = Math.round(sunVis * 6), aq = Math.round(ao * 6), lk = F.ver * 64 + sq * 8 + aq;
-    lit = sp._lit; if (!lit) lit = sp._lit = { k: -1, c: new Float32Array(w * h * 3) };
-    if (lit.k !== lk) {
-      lit.k = lk; const c = lit.c, sv = sq / 6, a0 = aq / 6;
-      for (let j = 0, n = w * h; j < n; j++) {
-        if (al[j] <= 0.02) continue; const j3 = j * 3, nx = nrm[j3], ny = nrm[j3 + 1], nz = nrm[j3 + 2], wx = (nx + ny) * SQ, wy = (ny - nx) * SQ;
-        const nl = wx * SUN[0] + wy * SUN[1] + nz * SUN[2], sd = Math.max(0, (nl + 0.3) / 1.3) * sv, sk = (0.62 + 0.38 * Math.max(0, nz)) * a0;
-        const hl = spec[j] * Math.pow(Math.max(0, nl), 12) * sv * F.sunI * 0.6;
-        c[j3] = alb[j3] * (amb[0] * sk + sun[0] * sd) + emi[j3] * ek + hl; c[j3 + 1] = alb[j3 + 1] * (amb[1] * sk + sun[1] * sd) + emi[j3 + 1] * ek + hl; c[j3 + 2] = alb[j3 + 2] * (amb[2] * sk + sun[2] * sd) + emi[j3 + 2] * ek + hl;
-      }
-    }
-  }
+  // (figLamps: Abstand und Richtung einmal je Figur, nur wirksame Lampen)
+  // 31-PERF3: Figuren-Atlas (faOf/faLit): nur die deckenden Punkte, beleuchtete Farben je Lichtstand + Sonnen-/Himmelsstufe in mehreren Plätzen
+  const sq = Math.round(sunVis * 6), aq = Math.round(ao * 6), fa = faOf(sp), lc = faLit(sp, fa, F.ver * 64 + sq * 8 + aq, sq, aq);
+  // 31-PERF3: Bildpunkte in eigenen kleinen Funktionen (ohne / mit Lampen) – laufen so deutlich schneller als mitten in drawChar; Rechnung und Reihenfolge wie vorher
+  const inside = fx >= 0 && fy >= 0 && fx + w <= VW && fy + h <= VH;
+  if (nL) figPxL(fx, fy, cx, cy, feetD, ealpha, inside, fa, lc, sp.ay, h, nL, LTMP, sp.nrm, sp.alb, sp.spec);
+  else figPx0(fx, fy, cx, cy, feetD, ealpha, inside, fa, lc, sp.ay, h);
+}
+// Zeile für Zeile, nur über die deckenden Punkte der Zeile (RS); deckend (a = 1): fR·0 + r·1 = r (bitgleich)
+function figPx0(fx, fy, cx, cy, feetD, ealpha, inside, f, lc, ay, h) {
+  const FX = f.PX, RS = f.RS, A = f.A, R = fR, G = fG, B = fB, Wd = W, vw = VW, vh = VH;
   for (let py = 0; py < h; py++) {
-    const vy = fy + py; if (vy < 0 || vy >= VH) continue; const z = sp.ay - py, Dc = feetD + z, wrow = (vy + cy) * W + cx;
-    for (let px = 0; px < w; px++) {
-      const j = py * w + px; const a = al[j] * ealpha; if (a <= 0.02) continue; const vx = fx + px; if (vx < 0 || vx >= VW) continue;
-      const wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > Dc + 3) continue;
-      const j3 = j * 3, o = vy * VW + vx; let r, g, b;
-      r = lit.c[j3]; g = lit.c[j3 + 1]; b = lit.c[j3 + 2];
-      if (nL) {
-        const nx = nrm[j3], ny = nrm[j3 + 1], nz = nrm[j3 + 2], wx = (nx + ny) * SQ, wy = (ny - nx) * SQ; let lr = 0, lg = 0, lb = 0, hs = 0;
-        for (let k = 0; k < nL; k++) { const k7 = k * 7, at = LTMP[k7 + 3]; if (at <= 0) continue; const d0 = wx * LTMP[k7] + wy * LTMP[k7 + 1] + nz * LTMP[k7 + 2], n2 = (d0 > 0 ? d0 : 0) * 0.75 + 0.25; lr += LTMP[k7 + 4] * n2; lg += LTMP[k7 + 5] * n2; lb += LTMP[k7 + 6] * n2; hs += at * n2 * n2; }
-        const hl = spec[j] * hs * 0.5; r += alb[j3] * lr + hl; g += alb[j3 + 1] * lg + hl; b += alb[j3 + 2] * lb + hl;
-      }
-      fR[o] = fR[o] * (1 - a) + r * a; fG[o] = fG[o] * (1 - a) + g * a; fB[o] = fB[o] * (1 - a) + b * a;
+    const i0 = RS[py], i1 = RS[py + 1]; if (i0 === i1) continue;
+    const vy = fy + py; if (vy < 0 || vy >= vh) continue; const Dc = feetD + (ay - py), D3 = Dc + 3, wrow = (vy + cy) * Wd + cx, orow = vy * vw;
+    for (let i = i0; i < i1; i++) {
+      const a = A[i] * ealpha; if (a <= 0.02) continue; const vx = fx + FX[i]; if (!inside && (vx < 0 || vx >= vw)) continue;
+      const wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > D3) continue;
+      const i3 = i * 3, o = orow + vx, r = lc[i3], g = lc[i3 + 1], b = lc[i3 + 2];
+      if (a === 1) { R[o] = r; G[o] = g; B[o] = b; } else { R[o] = R[o] * (1 - a) + r * a; G[o] = G[o] * (1 - a) + g * a; B[o] = B[o] * (1 - a) + b * a; }
     }
   }
+}
+function figPxL(fx, fy, cx, cy, feetD, ealpha, inside, f, lc, ay, h, nL, LT, nrm, alb, spec) {
+  const FJ = f.J, FX = f.PX, RS = f.RS, A = f.A, R = fR, G = fG, B = fB, Wd = W, vw = VW, vh = VH, k7e = nL * 7;
+  for (let py = 0; py < h; py++) {
+    const i0 = RS[py], i1 = RS[py + 1]; if (i0 === i1) continue;
+    const vy = fy + py; if (vy < 0 || vy >= vh) continue; const Dc = feetD + (ay - py), D3 = Dc + 3, wrow = (vy + cy) * Wd + cx, orow = vy * vw;
+    for (let i = i0; i < i1; i++) {
+      const a = A[i] * ealpha; if (a <= 0.02) continue; const vx = fx + FX[i]; if (!inside && (vx < 0 || vx >= vw)) continue;
+      const wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > D3) continue;
+      const i3 = i * 3, o = orow + vx; let r = lc[i3], g = lc[i3 + 1], b = lc[i3 + 2];
+      const j = FJ[i], j3 = j * 3, nx = nrm[j3], ny = nrm[j3 + 1], nz = nrm[j3 + 2], wx = (nx + ny) * SQ, wy = (ny - nx) * SQ; let lr = 0, lg = 0, lb = 0, hs = 0;
+      for (let k7 = 0; k7 < k7e; k7 += 7) { const at = LT[k7 + 3], d0 = wx * LT[k7] + wy * LT[k7 + 1] + nz * LT[k7 + 2], n2 = (d0 > 0 ? d0 : 0) * 0.75 + 0.25; lr += LT[k7 + 4] * n2; lg += LT[k7 + 5] * n2; lb += LT[k7 + 6] * n2; hs += at * n2 * n2; }
+      const hl = spec[j] * hs * 0.5; r += alb[j3] * lr + hl; g += alb[j3 + 1] * lg + hl; b += alb[j3 + 2] * lb + hl;
+      if (a === 1) { R[o] = r; G[o] = g; B[o] = b; } else { R[o] = R[o] * (1 - a) + r * a; G[o] = G[o] * (1 - a) + g * a; B[o] = B[o] * (1 - a) + b * a; }
+    }
+  }
+}
+// 31-PERF3: Figuren-Atlas. Je Figuren-Bild (Aussehen + Pose + Richtung + Schritt = ein sp, unveränderlich) einmal die Liste der deckenden Punkte (J, PX, Zeilen-Anfänge RS).
+// Beleuchtete Farben ohne Lampen je Lichtstand (F.ver) + Sonnen-/Himmelsstufe (je 7 Stufen) in bis zu FA_S Plätzen je Bild (vorher 1 Platz → Hin-und-her,
+// wenn Leute mit gleichem Bild in Sonne und Schatten stehen). Alle Plätze zusammen höchstens FA.cap Werte (≈ 12 MB), die am längsten unbenutzten fliegen raus (LRU, faTrim).
+// Lichtwechsel: je Bild werden höchstens FA.BUD Punkte neu beleuchtet; wer warten muss, zeigt so lange den letzten Lichtschritt (gleiche Sonnenstufe, ≤ 4 Schritte alt)
+// → die Spitze (alle Figuren auf einmal, bis 37 ms) verteilt sich auf wenige Bilder. Gleiche Formeln wie vorher (Float32 wie vorher).
+const FA = { used: 0, cap: 3e6, all: new Set(), fr: 0, bud: 0, BUD: 3500, n: 0, stale: 0, ev: 0 }, FA_S = 4;
+function faOf(sp) {
+  let f = sp._fa; if (f) return f;
+  const w = sp.w, h = sp.h, al = sp.a; let m = 0; for (let j = 0, n = w * h; j < n; j++) if (al[j] > 0.02) m++;
+  f = { J: new Uint32Array(m), PX: new Uint16Array(m), RS: new Uint32Array(h + 1), A: new Float32Array(m), m, s: [] }; m = 0;
+  for (let py = 0; py < h; py++) { f.RS[py] = m; for (let px = 0; px < w; px++) { const j = py * w + px; if (al[j] > 0.02) { f.J[m] = j; f.PX[m] = px; f.A[m] = al[j]; m++; } } } f.RS[h] = m;
+  return sp._fa = f;
+}
+function faLit(sp, f, lk, sq, aq) {
+  const S = f.s, lo = lk % 64; let old = null, lru = null;
+  for (let q = 0; q < S.length; q++) { const s = S[q]; if (s.k === lk) { s.t = FA.fr; return s.c; } if (s.k % 64 === lo && (!old || s.k > old.k)) old = s; if (!lru || s.t < lru.t) lru = s; }
+  if (old && FA.bud <= 0 && lk - old.k <= 256) { old.t = FA.fr; FA.stale++; return old.c; }
+  let s = old || (S.length < FA_S ? null : lru);
+  if (!s) { s = { k: -1, t: 0, c: new Float32Array(f.m * 3) }; S.push(s); FA.used += f.m * 3; FA.all.add(sp); }
+  s.k = lk; s.t = FA.fr; FA.bud -= f.m; FA.n++;
+  const c = s.c, sv = sq / 6, a0 = aq / 6, J = f.J, alb = sp.alb, nrm = sp.nrm, emi = sp.emi, spec = sp.spec, amb = F.amb, sun = F.sun, ek = F.emiK, si = F.sunI;
+  for (let i = 0, m = f.m; i < m; i++) {
+    const j = J[i], j3 = j * 3, i3 = i * 3, nx = nrm[j3], ny = nrm[j3 + 1], nz = nrm[j3 + 2], wx = (nx + ny) * SQ, wy = (ny - nx) * SQ;
+    const nl = wx * SUN[0] + wy * SUN[1] + nz * SUN[2], sd = Math.max(0, (nl + 0.3) / 1.3) * sv, sk = (0.62 + 0.38 * Math.max(0, nz)) * a0;
+    const hl = spec[j] * Math.pow(Math.max(0, nl), 12) * sv * si * 0.6;
+    c[i3] = alb[j3] * (amb[0] * sk + sun[0] * sd) + emi[j3] * ek + hl; c[i3 + 1] = alb[j3 + 1] * (amb[1] * sk + sun[1] * sd) + emi[j3 + 1] * ek + hl; c[i3 + 2] = alb[j3 + 2] * (amb[2] * sk + sun[2] * sd) + emi[j3 + 2] * ek + hl;
+  }
+  return c;
+}
+// einmal je Bild (vor den Figuren): Zähler, Budget, Speicher-Deckel
+function faFrame() {
+  FA.fr++; FA.bud = FA.BUD;
+  if (FA.used <= FA.cap) return;
+  const L = []; for (const sp of FA.all) for (const s of sp._fa.s) L.push(s.t);
+  L.sort((a, b) => a - b); const cut = L[Math.floor(L.length * 0.3)];
+  for (const sp of FA.all) { const f = sp._fa, S = f.s; for (let q = S.length - 1; q >= 0; q--) if (S[q].t <= cut && S[q].t < FA.fr - 1) { FA.used -= f.m * 3; S.splice(q, 1); FA.ev++; } if (!S.length) FA.all.delete(sp); }
+}
+function figLamps(Ls, X, Y, lamp) { let nL = 0;
+  if (LTMP.length < Ls.length * 7) LTMP = new Float32Array(Ls.length * 7 + 28); for (let k = 0; k < Ls.length; k++) { const L = Ls[k], dx = L.X - X, dy = L.Y - Y; if (dx * dx + dy * dy > L.r * L.r * 1.000001) continue; /* 31-PERF3: sicher außer Reichweite (att wäre 0) – ohne das langsame Math.hypot */ const dz = L.Z - 8, dist = Math.hypot(dx, dy, dz) || 1, att = dist > L.r ? 0 : (1 - dist / L.r) ** 2 * lamp, k7 = nL * 7; LTMP[k7 + 3] = att; if (!(LTMP[k7 + 3] > 0)) continue; LTMP[k7] = dx / dist; LTMP[k7 + 1] = dy / dist; LTMP[k7 + 2] = dz / dist; LTMP[k7 + 4] = L.c[0] * att; LTMP[k7 + 5] = L.c[1] * att; LTMP[k7 + 6] = L.c[2] * att; nL++; }
+  return nL;
+}
+function figShadow(T, bx, by) {
+  const TX = T.x, TY = T.y, TK = T.k, R = fR, G = fG, B = fB, vw = VW, vh = VH;
+  for (let q = 0, n = T.n; q < n; q++) { const vx = bx + TX[q], vy = by + TY[q]; if (vx < 0 || vy < 0 || vx >= vw || vy >= vh) continue; const o = vy * vw + vx, k = TK[q]; R[o] *= k; G[o] *= k; B[o] *= k; }
+}
+// 31-PERF3: Schatten-Form je Größe (shw) und Geist/Person – gleiche Rechnung wie vorher, nur einmal statt je Figur und Bild; neu, wenn sich der Sonnen-Versatz so ändert
+const SHT = new Map(); let shtSo = NaN;
+function shadowT(shw, shh, so, ghost) {
+  if (so !== shtSo) { SHT.clear(); shtSo = so; }
+  const key = ghost ? -shw : shw; let T = SHT.get(key); if (T) return T;
+  const xs = [], ys = [], ks = [];
+  for (let y = -Math.ceil(shh); y <= Math.ceil(shh); y++) for (let x = -Math.ceil(shw) - 2; x <= Math.ceil(shw) + 2; x++) {
+    const q = ((x - so) / shw) ** 2 + (y / shh) ** 2; if (q > 1) continue;
+    xs.push(x); ys.push(y); ks.push(1 - (ghost ? 0.22 : 0.42) * (1 - q * 0.6));
+  }
+  T = { n: xs.length, x: Int16Array.from(xs), y: Int16Array.from(ys), k: Float64Array.from(ks) }; SHT.set(key, T); return T;
 }
 // Vorschau-Bild eines Modells (ohne Schatten) beleuchtet ins Bild legen
 function drawSpriteLit(sp, bx, by, alpha, cx, cy, occD) {
@@ -1124,11 +1203,12 @@ function render(dt) {
   list.sort((a, b) => (a.x + a.y) - (b.x + b.y));
   VIEW.drawn = list;   // für Prüfskripte: wer in diesem Bild gezeichnet wird
   figBudget = Math.min(1, figBudget + 0.34);   // höchstens jedes 3. Bild ein neues Figuren-Bild erzeugen
+  faFrame(); lgrStep();   // 31-PERF3: Figuren-Atlas (Budget, Speicher-Deckel) + Lampen-Raster in Häppchen
   const REPAPI = window.REPARATUR && REPARATUR.boden ? { spr: drawSpriteFast, lit: drawSpriteLit, A, modelOf, OX, OY, cx, cy, VW, VH, dark: F.dark } : null; if (REPAPI) REPARATUR.boden(REPAPI);   // REPARATUR R12b: Schäden am Boden / an der Wand
   const BM = window.BAUMOMENT && BAUMOMENT.n ? BAUMOMENT : null; if (BM) { BAPI = BAPI || { fR: null, W, KIND, DEP, OX, OY, SUN }; BAPI.fR = fR; BAPI.fG = fG; BAPI.fB = fB; BAPI.NOF = NOF; BAPI.VW = VW; BAPI.VH = VH; BAPI.cx = cx; BAPI.cy = cy; BAPI.F = F; BM.anfang(BAPI); }   // BAUMOMENT
   const FV = window.FESTE && FESTE.on ? FESTE.anfang({ spr: drawSpriteFast, lit: drawSpriteLit, OX, OY, cx, cy, VW, VH }) : null;   // 29-FEST: Tanne/Buden in Figuren-Tiefe
   const BOA = window.BOOTE ? { spr: drawSpriteFast, lit: drawSpriteLit, A, OX, OY, cx, cy, VW, VH, dark: F.dark } : null; if (BOA) BOOTE.zeichne(BOA, 0);   // 29-BOOTE: Rümpfe/vertäute Boote vor den Figuren (Leute sitzen darin)
-  for (const e of list) { if (BM) BM.vor(e.x, e.y); if (FV) FV(e.x + e.y); drawChar(e, cx, cy); }
+  { const tf = performance.now(); for (const e of list) { if (BM) BM.vor(e.x, e.y); if (FV) FV(e.x + e.y); drawChar(e, cx, cy); } PROF.figs = (PROF.figs || 0) * 0.95 + (performance.now() - tf) * 0.05; }   // 31-PERF3: PROF.figs = nur die Figuren (Prüfskripte)
   if (BOA) BOOTE.zeichne(BOA, 1);   // 29-BOOTE: Segel vor dem Segler
   if (BM) BM.vor(1e9, 1e9); if (FV) FV(1e9);
   { const bu = SIM.bus; if (bu) { const sp = A.model('bus', (bu.dir & 1) | (bu.neg ? 4 : 0) | (SIM.dayLight && SIM.dayLight() < 0.5 ? 2 : 0)); drawSpriteFast(sp, Math.round(OX + (bu.x - 16) - (bu.y - 16) - sp.ax), Math.round(OY + (bu.x - 16 + bu.y - 16) / 2 - sp.ay), cx, cy, bu.x + bu.y - 6); } }   // Bus der Zuzügler (Tiefe = Mitte, damit das Wartehäuschen davor liegt)
@@ -1730,6 +1810,7 @@ const VIEW = window.VIEW = {
   run() { requestAnimationFrame(frame); },
   requal() { zoomLimits(); zf = clamp(zf || SCALE, zMin, ZMAX); applyZoom(); },
   dynRes(l) { l = Math.max(0, l | 0); if (l === dynL) return; dynL = l; zoomLimits(); },   // 31-PERF: Stufe der dynamischen Auflösung (grafik.js)
+  fa31() { return { used: FA.used, mb: +(FA.used * 4 / 1048576).toFixed(1), sprites: FA.all.size, n: FA.n, stale: FA.stale, ev: FA.ev, lights: LIGHTS.length, lgrBusy: !!LGN }; },   // 31-PERF3: Figuren-Atlas (Prüfskripte)
   dynInfo() { const q = Math.max(1, Math.round(devicePixelRatio || 1)), s0 = Math.ceil(zMin1 * q - 1e-6) / q, s = l => s0 + l / q; return { lvl: dynL, ovr: OVR, scale: SCALE, zMin, zMin1, atLimit: !OVR && !cineOn && SCALE <= Math.ceil(zMin * q - 1e-6) / q + 0.5 / q, canDown: (s0 / s(dynL + 1)) ** 2 >= 0.6, ratioUp: dynL ? (s(dynL - 1) / s(dynL)) ** 2 : 1 }; },   // GRAFIK: Stufe gewechselt → Zoom-Grenze neu
   lift(a, fn) {   // GEBIET: Gebiet gekauft → Nebel hebt sich (3,5 s), Gebiet neu backen; fn = Kauf selbst (z. B. alter Ring über G.expand)
     const from = LKM.slice(); if (fn) fn(); bakeLock(); const to = LKM.slice(); LKM.set(from);

@@ -508,6 +508,29 @@ function naHold(s, minor, k) { if (k === 's_dawn') for (let i = NAQ.length - 1; 
 function naTick() { const box = $('toasts'); if (!box || (!NAQ.length && !box.children.length)) { if (box) box.style.visibility = ''; return; } const zu = naZu(); box.style.visibility = zu ? 'hidden' : '';
   if (zu) naT = performance.now();   /* MELD: erst 2 s nach dem Schließen */
   if (!zu && NAQ.length && performance.now() - naT > 2000) { naT = performance.now(); const a = NAQ.shift(); safe(() => window.ui.toast(a.s, a.minor, true)); } }
+// ---------- 31-KARTE: Texte und Aussehen von Rosie-Karte, Tagebuch und Fenster-Punkten ----------
+Object.assign(I18N.de, { k_tb: 'Tagebuch', k_tbSo: 'Was bisher geschah', k_tbLeer: 'Noch keine Einträge. Was Rosie und die anderen erzählen, steht hier zum Nachlesen.', k_tbKap: 'Kapitel {n}', k_tbTag: 'Tag {n}', k_tbFrueher: 'früher', k_tbNeu: '{n} neu', k_flMehr: 'lesen' });
+Object.assign(I18N.en, { k_tb: 'Journal', k_tbSo: 'The story so far', k_tbLeer: 'No entries yet. What Rosie and the others tell you is kept here to read again.', k_tbKap: 'Chapter {n}', k_tbTag: 'Day {n}', k_tbFrueher: 'earlier', k_tbNeu: '{n} new', k_flMehr: 'read' });
+let kflOn = 0;
+function kflCss() { if (kflOn) return; kflOn = 1; const st = document.createElement('style'); st.id = 'k31karte'; st.textContent =
+  '#toasts .kfl{pointer-events:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 8px;width:100%;max-width:400px;box-sizing:border-box;padding:5px 8px 5px 5px;background:linear-gradient(#fff6dc,#f1dcab);border:3px solid #7a4a1c;border-radius:10px;box-shadow:0 0 0 1px #3b2414,inset 0 2px 0 #fffbea,0 3px 0 rgba(45,22,6,.45);color:#3b2414;transition:opacity .4s,transform .4s;animation:kflIn .35s ease-out}' +
+  '#toasts .kfl.out{opacity:0;transform:translateY(-8px)}@keyframes kflIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}' +
+  '#toasts .kfl.ghost{background:linear-gradient(#eef3f4,#cfdde0);border-color:#4a6670}' +
+  '.kfl-p{width:44px;height:44px;border:2px solid #7a4a1c;border-radius:6px;background:#e9d2a0;overflow:hidden;align-self:start}.kfl-p canvas{width:40px;height:40px;image-rendering:pixelated;display:block;margin:0}' +
+  '.kfl-t{min-width:0;line-height:1.15}.kfl-w{font-size:14px;color:#7a4a10;font-weight:400}.kfl-n{display:inline-block;margin-left:6px;min-width:16px;padding:0 4px;border-radius:8px;background:#b0306a;color:#fff;font-size:12px;line-height:16px;text-align:center;vertical-align:1px}' +
+  '.kfl-k{margin:1px 0 0;font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.kfl-g{display:block;margin-top:1px;line-height:1.35;font-size:13px;color:#7a5a2c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+  '.kfl-p,.kfl-m{pointer-events:auto;cursor:pointer}.kfl-m{font-style:normal;font-size:12px;color:#fff8e6;background:#6a4a24;border:2px solid #3a2410;border-radius:3px;padding:2px 6px;align-self:center}' +
+  '@media (max-height:520px){#toasts .kfl{padding:3px 8px 3px 4px}.kfl-p{width:34px;height:34px}.kfl-p canvas{width:30px;height:30px}.kfl-w{font-size:13px}.kfl-k{font-size:14px;-webkit-line-clamp:1}.kfl-g{font-size:12px}}' +   /* 31-KARTE: quer ist #toasts nur 78 px hoch – Karte kompakt, nichts abgeschnitten */
+  'body.dlg-open #toasts .kfl,body.ksheet #toasts .kfl,body:has(#sfb-panel) #toasts .kfl{display:none}' +
+  '.kd-dots{position:absolute;left:10px;bottom:7px;display:flex;gap:4px;pointer-events:none}.kd-dots[hidden]{display:none}.kd-dots i{width:7px;height:7px;border-radius:50%;border:1.5px solid #8a6a34;box-sizing:border-box}.kd-dots i.on{background:#8a6a34}' +
+  '#sheet.ktbs .body.ktb{overflow:auto;min-height:0;flex:1 1 auto;-webkit-overflow-scrolling:touch}.ktb-so{background:#fff3d0;border:2px solid #c9a46a;border-radius:6px;padding:4px 8px;margin:0 0 6px}.ktb-so small{color:#7a5a2c}.ktb-so p{margin:2px 0 0;font-size:14px;line-height:1.3}' +
+  '.ktb h3{margin:8px 0 3px;font-size:16px;color:#7a4a10}.ktb-l{list-style:none;margin:0;padding:0}.ktb-l li{border-bottom:1px solid #d8bc86}' +
+  '.ktb-e{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:0 6px;align-items:baseline;width:100%;padding:6px 2px;font-size:15px;color:#3b2414}.ktb-e small{color:#8a6a34;font-size:13px;white-space:nowrap}' +
+  '.ktb-dot{width:8px;height:8px;border-radius:50%;align-self:center}.ktb-l li.neu .ktb-dot{background:#b0306a}.ktb-l li.auf .ktb-e span{color:#7a4a10}' +
+  '.ktb-full{padding:0 4px 8px 20px;font-size:14px;line-height:1.3}.ktb-full p{margin:3px 0}.ktb-full b{font-weight:400;color:#7a4a10}' +
+  '#sheet h2 .ktb-go{float:right;margin:0 40px 0 6px;min-height:0;padding:3px 9px;font-size:15px;line-height:1.1}.ktb-n{display:inline-block;margin-left:5px;min-width:16px;padding:0 4px;border-radius:8px;background:#b0306a;color:#fff;font-size:12px;line-height:16px;font-weight:400;text-align:center}';
+  document.head.appendChild(st); }
+function ktopSet() { let y = 0; for (const id of ['top', 'goal', 'khud']) { const n = $(id); if (!n || n.hidden) continue; const r = n.getBoundingClientRect(); if (r.height && r.top < innerHeight * 0.4) y = Math.max(y, r.bottom); } document.documentElement.style.setProperty('--ktop', Math.round(y + 6) + 'px'); }   // 31-KARTE: auch für die Rosie-Karte
 function naInit() { if (naOn) return; naOn = 1; setInterval(naTick, 500); }
 // ---------- 28-WERHIER: „Wer ist hier?“ in der Gebäude-Karte + Zurück-Stapel Gebäude → Akte → Akte ----------
 const whL = (de, en) => (window.LANG === 'en' ? en : de);
@@ -596,8 +619,8 @@ window.ui = {
     const k = naKey(s); if (naZu()) return naHold(s, minor, k);   // NA26: nie über einem offenen Fenster – warten, bis es zu ist
     const el = document.createElement('div'); el.className = 'toast' + (minor ? ' minor' : ''); el.textContent = s; if (k) el.dataset.k = k;
     const box = $('toasts'); if (k === 's_dawn') for (const o of box.querySelectorAll('[data-k="s_dawn"]')) o.remove();   // NA26: Tages-Meldung nie gestapelt – nur die neueste
-    box.prepend(el); while (box.children.length > 2) box.lastChild.remove();
-    { let y = 0; for (const id of ['top', 'goal', 'khud']) { const n = $(id); if (!n || n.hidden) continue; const r = n.getBoundingClientRect(); if (r.height && r.top < innerHeight * 0.4) y = Math.max(y, r.bottom); } document.documentElement.style.setProperty('--ktop', Math.round(y + 6) + 'px'); }   // Meldungen unter Ziel-Zettel und Post-Symbol, nie darüber
+    { const fl = box.querySelector('.kfl'); if (fl) fl.after(el); else box.prepend(el); const ts = box.querySelectorAll('.toast'); for (let k = 2; k < ts.length; k++) ts[k].remove(); }   // 31-KARTE: Rosie-Karte bleibt oben, nur Meldungen zählen
+    ktopSet();   // Meldungen unter Ziel-Zettel und Post-Symbol, nie darüber
     setTimeout(() => el.classList.add('out'), minor ? 2600 : 3600); setTimeout(() => el.remove(), minor ? 3200 : 4200);
   },
   banner(s, col) { const b = $('banner'); b.textContent = s; b.style.color = col || '#ffefc2'; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); },
@@ -615,17 +638,19 @@ window.ui = {
 
   // ---------- Questfenster wie in Dungeon Village: Porträt, Name, Schreibmaschinen-Text, antippen = weiter ----------
   dialog(d) {
-    d = d || {}; const old = $('kdlg'); if (old) { old._kill && old._kill(); }
-    const lines = (Array.isArray(d.lines) ? d.lines : [d.text || d.lines || '']).map(x => String(x == null ? '' : x)), el = document.createElement('div');
+    d = d || {}; kflCss(); const old = $('kdlg'); if (old) { old._kill && old._kill(); }
+    const lines = (Array.isArray(d.lines) ? d.lines : [d.text || d.lines || '']).map(x => String(x == null ? '' : x)), el = document.createElement('div'), hasCh = !!(d.choices && d.choices.length);
+    if (d._skipEnd && d.kurz && !hasCh) lines[lines.length - 1] = String(d.kurz);   // 31-KARTE: übersprungen → Kurz-Satz statt letzter Blase (Antworten behalten die Frage)
+    const seqMehr = () => !!(d.seqRest && d.seqRest());
     el.id = 'kdlg'; el.className = (d.letter ? 'letter ' : '') + (d.ghost ? 'ghost' : ''); el.setAttribute('role', 'dialog'); el.dataset.dialogOpen = '1';
     const tag = d.questDone ? '<span class="kd-tag done">' + esc(T('k_questDone')) + ' ' + esc(d.questDone.title || '') + '</span>' : d.quest ? '<span class="kd-tag">' + esc(T('k_quest')) + ': ' + esc(d.quest.title || '') + '</span>' : d.letter ? '<span class="kd-tag mail">' + esc(T('k_letter')) + '</span>' : '';
-    el.innerHTML = '<div class="kd-l"><div class="kd-port"></div><div class="kd-name"></div></div><div class="kd-paper">' + (lines.length > 1 ? '<button class="kd-skip" type="button">' + esc(LANG === 'en' ? 'Skip »' : 'Überspringen »') + '</button>' : '') + (tag ? tag + '<br>' : '') + '<div class="kd-tx"></div><div class="kd-goal" hidden></div><div class="kd-next" hidden><span></span><i></i></div></div><div class="kd-ch"></div>';
+    el.innerHTML = '<div class="kd-l"><div class="kd-port"></div><div class="kd-name"></div></div><div class="kd-paper">' + (lines.length > 1 || seqMehr() ? '<button class="kd-skip" type="button">' + esc(LANG === 'en' ? 'Skip »' : 'Überspringen »') + '</button>' : '') + (tag ? tag + '<br>' : '') + '<div class="kd-tx"></div><div class="kd-goal" hidden></div><div class="kd-dots" aria-hidden="true"></div><div class="kd-next" hidden><span></span><i></i></div></div><div class="kd-ch"></div>';
     const pf = el.querySelector('.kd-port'); const pw = portWho(d); const sbc = d.spurBild && window.SPURBILD && SPURBILD.copy(d.spurBild, 'kpc'); pf.appendChild(sbc || portrait(pw.look, d.mood, d.ghost, pw.person));   // SPURBILD: Orts-Bild statt Platzhalter   // PORTRAET const bb = d.mood && bubbleImg(d.mood); if (bb) pf.appendChild(bb);
     const nm = el.querySelector('.kd-name'); nm.textContent = d.who || ''; nm.hidden = !d.who; if (d.spurBild && /\S{12,}/.test(d.who || '')) nm.style.fontSize = '13px';   // SPURBILD: lange Ortsnamen passen ins Schild
     document.body.appendChild(el); document.body.classList.add('dlg-open');
     const skB = el.querySelector('.kd-skip');
     const tx = el.querySelector('.kd-tx'), ch = el.querySelector('.kd-ch'), nx = el.querySelector('.kd-next'), goal = el.querySelector('.kd-goal');
-    let i = 0, n = 0, full = false, tm = 0, dead = false, chT = 0;
+    let i = 0, n = 0, full = false, tm = 0, dead = false, chT = 0, sperre = 0; const dotsEl = el.querySelector('.kd-dots');   // 31-KARTE
     let bk = $('kdlgbk'); if (!bk) { bk = document.createElement('div'); bk.id = 'kdlgbk'; document.body.appendChild(bk); for (const evn of ['pointerdown', 'pointerup', 'click', 'touchstart']) bk.addEventListener(evn, e => { e.preventDefault(); e.stopPropagation(); }, { passive: false }); }
     const kill = () => { if (dead) return; dead = true; clearInterval(tm); el.remove(); if (!$('kdlg')) { document.body.classList.remove('dlg-open'); const b2 = $('kdlgbk'); b2 && b2.remove(); } };
     el._kill = kill;
@@ -642,14 +667,44 @@ window.ui = {
       cs.forEach((c, k) => { const b = document.createElement('button'); b.textContent = c.label || c.text || ''; b.dataset.id = c.id || ''; if (k === 0 && cs.length > 1) b.className = 'pri'; b.onclick = e => { e.stopPropagation(); if (performance.now() - chT < 400) return; finish(c); }; ch.appendChild(b); }); chT = performance.now();
     };
     const showLine = () => {
-      n = 0; full = false; ch.innerHTML = ''; nx.hidden = true; goal.hidden = true; clearInterval(tm); tx.textContent = ''; if (skB) skB.hidden = i >= lines.length - 1;   // 31-SKIP
+      n = 0; full = false; ch.innerHTML = ''; nx.hidden = true; goal.hidden = true; clearInterval(tm); tx.textContent = ''; if (skB) skB.hidden = i >= lines.length - 1 && !seqMehr();   // 31-SKIP · 31-KARTE: auch beim letzten Satz, wenn noch Fenster der Folge warten
+      { const D = d.dots || {}, tot = (D.vor || 0) + lines.length + (D.rest || 0), at = (D.vor || 0) + i; dotsEl.hidden = tot < 2; if (tot >= 2) { let h = ''; for (let k = 0; k < Math.min(tot, 12); k++) h += '<i class="' + (k <= at ? 'on' : '') + '"></i>'; dotsEl.innerHTML = h; } }   // 31-KARTE: Punkte „● ● ○“ für noch kommende Blasen
       let t0 = performance.now(), hold = 0, lastTick = 0; const cps = d.fast ? 160 : 110;   /* 31-ROSIE: schneller tippen (vorher 60) */ tm = setInterval(() => { const s = lines[i], now = performance.now(); if (now < hold) { t0 += now - (lastTick || now); lastTick = now; return; } lastTick = now; const want = Math.min(s.length, Math.max(n + 1, Math.floor((now - t0) / 1000 * cps))); let stop = want; for (let k = n; k < want; k++) if ('.!?…'.includes(s[k]) && k < s.length - 1) { stop = k + 1; hold = now + 110; t0 = now - stop / cps * 1000; break; } n = stop; tx.textContent = s.slice(0, n); const c = s[n - 1]; if (c && c !== ' ') tick(); if (n >= s.length) done(); }, 16);
     };
-    if (skB) skB.onclick = ev => { ev.stopPropagation(); if (dead) return; ui._skipT = performance.now(); i = lines.length - 1; showLine(); done(); };   // 31-SKIP: gleich zum letzten Satz + Antworten
-    el.onclick = ev => { if (dead || !(ev.target.closest && ev.target.closest('.kd-paper'))) return; if (!full) return done(); if (i < lines.length - 1) { i++; showLine(); return; } if (!(d.choices && d.choices.length)) finish(null); };
+    if (skB) skB.onclick = ev => { ev.stopPropagation(); if (dead) return; if (seqMehr() && d.onSkipAll && d.onSkipAll()) { kill(); return; } ui._skipT = d.seq == null ? performance.now() : 0; if (d.kurz && !hasCh) lines[lines.length - 1] = String(d.kurz); i = lines.length - 1; showLine(); done(); };   // 31-SKIP: gleich zum letzten Satz + Antworten · 31-KARTE: über die echte Folge (onSkipAll in story.js)
+    el.onclick = ev => { if (dead || !(ev.target.closest && ev.target.closest('.kd-paper'))) return; if (performance.now() < sperre) return; if (!full) { sperre = performance.now() + 250; return done(); }   /* 31-KARTE: Tipp beim Schreiben = Text fertig + 250 ms Sperre gegen Doppel-Tipp */ if (i < lines.length - 1) { i++; showLine(); return; } if (!(d.choices && d.choices.length)) finish(null); };
     showLine();
-    if (performance.now() - (ui._skipT || -1e9) < 2500) { ui._skipT = performance.now(); i = lines.length - 1; showLine(); done(); }   // 31-ROSIE: Überspringen gilt für die ganze Folge (nächstes Fenster gleich beim letzten Satz)
+    if (d._skipEnd || (d.seq == null && performance.now() - (ui._skipT || -1e9) < 2500)) { if (d.seq == null) ui._skipT = performance.now(); i = lines.length - 1; showLine(); done(); }   // 31-KARTE: Folge übersprungen → gleich ans Ende · 31-ROSIE (nur noch ohne Folgen-ID): Überspringen gilt für die ganze Folge (nächstes Fenster gleich beim letzten Satz)
     return { close: kill, el };
+  },
+
+  // ---------- 31-KARTE: Stufe B „Rosie-Karte“ – klein, im Platz der Meldungen, sperrt nichts (Zeit läuft) ----------
+  fluester(d) {
+    d = d || {}; kflCss(); const box = $('toasts'); if (!box) return; const F = ui._fl || (ui._fl = { last: -1e9, pend: null, t: 0 }), now = performance.now();
+    const merge = (a, b) => Object.assign({}, b, { items: (a.items || []).concat(b.items || []), keys: (a.keys || []).concat(b.keys || []), goal: b.goal || '', n: (a.n || 1) + (b.n || 1), t0: a.t0 || now });   // Ziel nur von der neuesten (sonst stünde ein altes Ziel da)
+    let el = box.querySelector('.kfl');
+    if (el && el._d && !el.classList.contains('out')) { d = merge(el._d, d); }   // mehrere werden gesammelt: die neueste oben, alle beim Antippen
+    else if (!d._now && now - F.last < 20000) { F.pend = F.pend ? merge(F.pend, d) : d; clearTimeout(F.t); F.t = setTimeout(() => { const p = F.pend; F.pend = null; if (p) ui.fluester(Object.assign(p, { _now: 1 })); }, 20000 - (now - F.last)); return; }   // höchstens eine Karte alle 20 s
+    else { if (el) el.remove(); el = document.createElement('div'); el.className = 'kfl'; el.setAttribute('role', 'button'); el.tabIndex = 0; box.prepend(el); F.last = now; }
+    if (!d.t0) d.t0 = now; el._d = d; el.classList.toggle('ghost', !!d.ghost);
+    el.innerHTML = '<div class="kfl-p"></div><div class="kfl-t"><b class="kfl-w"></b>' + ((d.n || 1) > 1 ? '<span class="kfl-n">' + (d.n | 0) + '</span>' : '') + '<p class="kfl-k"></p>' + (d.goal ? '<small class="kfl-g"></small>' : '') + '</div><i class="kfl-m">' + esc(T('k_flMehr')) + '</i>';
+    const pw = portWho(d), sb = d.spurBild && window.SPURBILD && safe(() => SPURBILD.copy(d.spurBild, 'kpc'), null); el.querySelector('.kfl-p').appendChild(sb || portrait(pw.look, d.mood, d.ghost, pw.person));
+    el.querySelector('.kfl-w').textContent = d.who || ''; el.querySelector('.kfl-k').textContent = d.kurz || ''; if (d.goal) el.querySelector('.kfl-g').textContent = '» ' + d.goal;
+    ktopSet(); let life = 6000 + 60 * (String(d.kurz || '').length + String(d.goal || '').length); clearInterval(el._t);
+    el._t = setInterval(() => { if (!el.isConnected) return clearInterval(el._t); const g0 = GG(), bau = !!(g0 && (g0.ghost || g0.tool)) || !!ui.open, zu = bau || box.style.visibility === 'hidden' || document.body.classList.contains('dlg-open') || document.body.classList.contains('ksheet'); el.style.display = bau ? 'none' : ''; if (!zu) life -= 250; if (life > 0 && performance.now() - d.t0 < 60000) return; clearInterval(el._t); el.classList.add('out'); setTimeout(() => el.remove(), 450); }, 250);   // Lesezeit zählt nur, solange sie zu sehen ist
+    el.onclick = ev => { if (!(ev.target.closest && ev.target.closest('.kfl-p,.kfl-m'))) return; ev.stopPropagation(); if (el.classList.contains('out')) return;   /* nur Bild und „lesen“ fangen Tipps – der Rest lässt sie zur Karte durch */ clearInterval(el._t); el.remove(); safe(() => window.SND && SND.play('klick')); safe(() => d.open && d.open(d.items, d.keys)); };   // Tipp → voller Text als Szene (tap: 1)
+  },
+  // ---------- 31-KARTE: Stufe C „Tagebuch“ – alles zum Nachlesen, neueste oben, nach Kapitel ----------
+  tagebuch() {
+    kflCss(); const L = safe(() => STORY.tagebuch ? STORY.tagebuch() : [], []) || [], kz = x => { x = String(x || ''); if (x.length <= 90) return x; const c = x.slice(0, 89), k = c.lastIndexOf(' '); return (k > 50 ? c.slice(0, k) : c) + ' …'; }, so = L.slice(0, 3).reverse().map(e => kz(e.kurz)).filter(Boolean);   // „Was bisher geschah“: die letzten 3 Kurz-Sätze, je höchstens 90 Zeichen
+    let h = '<h2>' + esc(T('k_tb')) + '</h2><div class="body ktb">';
+    if (!L.length) h += '<p class="mut">' + esc(T('k_tbLeer')) + '</p>';
+    else { h += '<div class="ktb-so"><small>' + esc(T('k_tbSo')) + '</small><p>' + esc(so.join(' ')) + '</p></div>'; let kap = null;
+      for (const e of L) { if (e.kap !== kap) { if (kap !== null) h += '</ul>'; kap = e.kap; h += '<h3>' + esc(T('k_tbKap', { n: kap })) + '</h3><ul class="ktb-l">'; }
+        h += '<li class="' + (e.neu ? 'neu' : '') + '"><button class="ktb-e" data-tb="' + e.i + '" type="button"><i class="ktb-dot"></i><span>' + esc(e.kurz) + '</span><small>' + esc(e.day < 0 ? T('k_tbFrueher') : T('k_tbTag', { n: e.day + 1 })) + '</small></button><div class="ktb-full" hidden>' + e.blocks.map(b => '<p>' + (b.who ? '<b>' + esc(b.who) + ':</b> ' : '') + b.lines.map(esc).join(' ') + '</p>').join('') + '</div></li>'; }
+      h += '</ul>'; }
+    sheet('tagebuch', h + '</div>', null, 'ktbs');
+    for (const b of document.querySelectorAll('#sheet [data-tb]')) b.onclick = () => { const li = b.parentNode, f = li.querySelector('.ktb-full'); f.hidden = !f.hidden; li.classList.toggle('auf', !f.hidden); if (li.classList.contains('neu')) { li.classList.remove('neu'); safe(() => STORY.tbRead(+b.dataset.tb)); } safe(() => window.SND && SND.play('klick')); };
   },
 
   // ---------- Akte ----------
@@ -911,7 +966,7 @@ window.ui = {
     for (const b of document.querySelectorAll('#sheet [data-zl]')) b.onclick = () => { const o = {}; o[b.dataset.zl] = z.life[b.dataset.zl] ? 0 : 1; safe(() => G.setPolicy({ life: o })); ui.policy(); };
     for (const b of document.querySelectorAll('#sheet [data-zr]')) b.onclick = () => { safe(() => G.setPolicy({ noRisk: !z.noRisk })); ui.policy(); };
   },
-  goals() {
+  goals() { kflCss();
     const L = safe(() => window.STORY && STORY.list, null), cur = safe(() => STORY.current, null);
     let body = '<p class="mut">–</p>';
     if (L) {
@@ -922,7 +977,9 @@ window.ui = {
         (next.length ? '<small class="mut">' + esc(T('k_qNext')) + '</small><ol class="goals">' + next.map(q => '<li><span>·</span><span>' + esc(q.title) + '</span>' + (q.gold ? '<em>+' + fmt(q.gold) + '\u00a0G</em>' : '') + '</li>').join('') + '</ol>' : '');
     }
     { const BL = safe(() => window.BRETT && BRETT.on ? BRETT.list : null, null); if (BL) { if (!L || !cur) body = ''; body += '<div class="kbrett"><h3>' + ico('quest') + ' ' + esc(t('s_brett_t')) + '</h3>' + (BL.length ? BL.map(v => '<div class="kg-act brett ' + v.kind + '"><small>' + esc(t('s_brett_' + v.kind)) + '</small><b>' + esc(v.title) + (v.max > 1 ? ' (' + v.cur + '/' + v.max + ')' : '') + '</b><span>' + esc(v.goal) + '</span><span class="kbar"><i style="width:' + Math.round(v.cur / v.max * 100) + '%;background:#6fd08a"></i></span><em>' + (v.gold ? '+' + fmt(v.gold) + '\u00a0G · ' : '') + '+' + v.an + ' ★</em></div>').join('') : '<p class="mut">' + esc(t('s_brett_leer')) + '</p>') + '</div>'; } }
-    sheet('goals', '<h2>' + esc(T('k_quests')) + '</h2><div class="body">' + body + '</div>', null, 'kfit');
+    const nn = safe(() => STORY.tbNeu ? STORY.tbNeu() : -1, -1), tbB = nn >= 0 ? '<button id="ktbb" class="ghost ktb-go" type="button">' + esc(T('k_tb')) + (nn ? '<b class="ktb-n">' + nn + '</b>' : '') + '</button>' : '';   // 31-KARTE: Einstieg ins Tagebuch am Aufgaben-Kärtchen
+    sheet('goals', '<h2>' + esc(T('k_quests')) + tbB + '</h2><div class="body">' + body + '</div>', null, 'kfit');
+    { const tb = $('ktbb'); if (tb) tb.onclick = () => ui.tagebuch(); }
   },
   menu() {
     const G = GG(); newConfirm = false;

@@ -155,10 +155,11 @@ const GAP = { ms: 8000 };
 let quiet0 = 0, finBusy = 0;
 const ruhig = () => !I.showing && !queue.length && !uiBusy() && !(window.ui && ui.open) && !F_().arrival && !(window.REGIE && (REGIE.busy || REGIE.pending)) && !G.dialogOpen && !finBusy;
 const brief = (key, text, kind) => { if (!text) return; const w = X.k2who(key); G.post.add({ kind: kind || 'info', who: w.who, key, title: tx(text).slice(0, 60) + ' …', lines: [tx(text)] }); };
+const qz3 = (q, o) => { const T = QT(q.id); return Object.assign({ quest: { id: q.id, title: tx(T.t), goal: tx(T.g) }, tbk: 'K3.' + q.id + '.intro', szene: q.id === 'werktor' ? 1 : 0 /* 31-KARTE: Kapitel-Start */ }, o); };   // 31-KARTE: Ziel-Zeile + Tagebuch
 function k3intro(q) {
   const K = k3(), T = QT(q.id); K.intro[q.id] = 1; K.qDay = G.S.day;
   if (q.id === 'fall6' && !K.almaPost) { K.almaPost = 1; const sp = T3.FALL.zimmer13.spuren.find(x => x.wo === 'post'); if (sp) G.post.add({ kind: 'story', k2spur: 'zimmer13.' + sp.id, who: X.k2who(sp.who || 'alma').who, key: sp.who || 'alma', title: tx(sp.t).slice(0, 60) + ' …', lines: [tx(sp.t)].concat(sp.t2 ? [tx(sp.t2)] : []), mood: 'idee' }); }
-  if (T.intro && reach(q)) k3say(T.intro, { auto: 1 }); else if (T.intro) K.introSpaeter = q.id;   // Einleitung erst, wenn der Ort im Spiel ist
+  if (T.intro && reach(q)) k3say(T.intro, qz3(q, { auto: 1 })); else if (T.intro) K.introSpaeter = q.id;   // Einleitung erst, wenn der Ort im Spiel ist
 }
 function nach(q) {   // Briefe und Tipps nach dem Abschluss (Briefe unterbrechen nie: sie liegen im Postfach)
   const T = QT(q.id), Lt = T3.letters || {}, id = q.id;
@@ -178,7 +179,7 @@ function k3done(q) {
   if (vorab) { const e0 = (T.intro || [])[0], anlass = e0 && e0.lines && e0.lines[0] ? [{ who: e0.who, mood: e0.mood, lines: [e0.lines[0]] }] : [];   // war beim Start schon erfüllt: nur die kurze Fassung (Anlass in einer Blase + einmal „Das hast du ja schon“), die lange Einleitung entfällt
     if (!K.altSatz && T3.alt) { K.altSatz = 1; seq = anlass.concat(T3.alt); } else { seq = anlass; if (T3.altKurz) toast(tx(T3.altKurz)); } }
   const after = () => nach(q);
-  if (seq.length) k3say(seq, { auto: 1, after }); else after();
+  if (seq.length) k3say(seq, { auto: 1, after, tbk: vorab ? undefined : 'K3.' + q.id + '.outro', szene: q.id === 'brief3' ? 1 : 0 }); else after();   // 31-KARTE
   G.emit('event', { type: 'questDone', q: { id: 'k3_' + q.id } });
 }
 function k3update() {
@@ -188,7 +189,7 @@ function k3update() {
   if (!K.intro[q.id]) { if (!lang) return; quiet0 = 0;
     if (full && q.id !== 'brief3') { K.intro[q.id] = 1; K.qDay = G.S.day; K.vorab = q.id; k3done(q); return; }   // schon erfüllt: ein kurzer Block statt Einleitung + Abschluss; die nächste Aufgabe wartet wieder auf eine ruhige Lücke
     K.vorab = null; k3intro(q); return; }
-  if (K.introSpaeter === q.id && reach(q)) { if (!lang) return; quiet0 = 0; K.introSpaeter = null; const T = QT(q.id); if (T.intro) k3say(T.intro, { auto: 1 }); return; }
+  if (K.introSpaeter === q.id && reach(q)) { if (!lang) return; quiet0 = 0; K.introSpaeter = null; const T = QT(q.id); if (T.intro) k3say(T.intro, qz3(q, { auto: 1 })); return; }
   if (!full) return;
   if (K.vorab === q.id && !lang) return;   // schon vorher erfüllt: eigene ruhige Lücke abwarten, keine Kette
   quiet0 = 0; k3done(q);
@@ -199,7 +200,7 @@ function k3slow() {
   if ((+F.kapitel || 1) === 2 && !F.k2end && window.K2 && !K2.on && X.k2().done.epilog && ruhig()) { try { X.k2End(); } catch (e) { /* egal */ } }   // Kapitel 2 fertig, Karte noch nicht gesehen
   if (!fundOk) try { fundReg(); } catch (e) { fundOk = 1; console.warn('k3 fund', e); }
   k3letter(); if ((+F.kapitel || 1) < 3) return; const K = k3(), q = k3cur(), id = aktiv(), h = S0.time * 24, nacht = h >= 21.5 || h < 3;
-  if (K.nacht && K.nacht.length && nacht && ruhig() && quiet0 && performance.now() - quiet0 >= GAP.ms) { const nid = K.nacht.shift(); quiet0 = 0; const sq = QT(nid).nacht; if (sq) k3say(sq, { auto: 1 }); return; }
+  if (K.nacht && K.nacht.length && nacht && ruhig() && quiet0 && performance.now() - quiet0 >= GAP.ms) { const nid = K.nacht.shift(); quiet0 = 0; const sq = QT(nid).nacht; if (sq) k3say(sq, { auto: 1, szene: 1, tbk: 'K3.' + nid + '.nacht' }); return; }
   if (K.vers && K.vers.n < 6 && performance.now() - stimmeT > 6000 && ruhig()) { stimmeT = performance.now(); const v = QT('versammlung').stimmen[K.vers.n++]; if (v) toast((X.k2who(v[0]).who || '') + ': ' + tx(v[1])); if (K.vers.n >= 6) { S0.stat.versammlung = (S0.stat.versammlung || 0) + 1; K.vers = null; } }
   if (id === 'abendzug') festTick();
   if (K.rosieTag && S0.day >= K.rosieTag && F.k3end && !K.rosieBrief) { K.rosieBrief = 1; brief(R, (T3.letters || {}).rosie); }
@@ -216,14 +217,14 @@ function solve(c) {
       if (i === 0 && G.S.gold < 1200) { toast(t('s_no_geldX', { g: Math.ceil(1200 - G.S.gold) })); setTimeout(() => say({ who: NM('victor'), portraitLook: whoX('victor').portraitLook, lines: [tx(T.wahl[1])], mood: 'nett', choices: wahl() }), 200); return; }
       if (i === 0) { gold2(-1200, 's_l_bau'); try { G.addHerz(5); } catch (e) { /* egal */ } } else try { G.addHerz(3); } catch (e) { /* egal */ }
       F.k3_fall4 = i + 1; toast(tx(i ? T.wahlB : T.wahlA)); Kf[c] = 1; if (T.loesung2) k3say(T.loesung2, { auto: 1 }); } }));
-    return k3say(T.loesung, { choices: wahl() }); }
-  if (c === 'wegweiser') return k3say(QT('fall5').loesung, { after: () => { Kf[c] = 1; } });
-  if (c === 'zimmer13') return k3say(QT('fall6').loesung, { after: () => { Kf[c] = 1; } });
+    return k3say(T.loesung, { szene: 1, tbk: 'K3.fall4.loesung', choices: wahl() }); }
+  if (c === 'wegweiser') return k3say(QT('fall5').loesung, { szene: 1, tbk: 'K3.fall5.loesung', after: () => { Kf[c] = 1; } });
+  if (c === 'zimmer13') return k3say(QT('fall6').loesung, { szene: 1, tbk: 'K3.fall6.loesung', after: () => { Kf[c] = 1; } });
 }
 // ---------- Szenen (leise Dialog-Form; P5/P7 dürfen sie über K3.<name> ersetzen) ----------
 const thorneDa = () => aktiv() === 'thorne' && !F_().k3_thorne;   // wartet ohne Frist an der Haltestelle
-function thorne() { const T = QT('thorne'); k3say(T.scene, { after: () => { F_().k3_thorne = 1; } }); }
-function nell() { const T = QT('nell'); k3say(T.scene, { choices: T.choices.map((c, i) => ({ id: 'n' + i, label: tx(c), run: () => k3say([T.answers[i]], { after: () => { F_().k3_nell = 1; k3().nellWahl = i; G.emit('event', { type: 'k3nell', wahl: i }); } }) })) }); }
+function thorne() { const T = QT('thorne'); k3say(T.scene, { szene: 1, tbk: 'K3.thorne.scene', after: () => { F_().k3_thorne = 1; } }); }
+function nell() { const T = QT('nell'); k3say(T.scene, { szene: 1, tbk: 'K3.nell.scene', choices: T.choices.map((c, i) => ({ id: 'n' + i, label: tx(c), run: () => k3say([T.answers[i]], { after: () => { F_().k3_nell = 1; k3().nellWahl = i; G.emit('event', { type: 'k3nell', wahl: i }); } }) })) }); }
 const WERK = ['thorne', 'genoss', 'kultur'];
 function weiche() {
   const T = QT('weiche'), spaeter = { id: 'later', label: t('s_ui_later'), run() { } };
@@ -234,20 +235,20 @@ function weiche() {
 function versammlung() { const K = k3(); if (K.vers || G.S.stat.versammlung) return; K.vers = { n: 0 }; stimmeT = performance.now(); window.SND && SND.jingle && SND.jingle('aufgabe', 'aufgabe'); }
 function versFrage() { const T = QT('versammlung'), w = I.whoOf(R); say({ who: w.who, portraitLook: w.portraitLook, lines: [tx(T.g)], mood: 'idee', choices: [{ id: 'vers', label: tx(T.sheet), run: () => (K3.versammlung || versammlung)() }, { id: 'later', label: t('s_ui_later'), run() { } }] }); }
 const KEYS = ['rosie', 'victor', 'alma'];
-function key(k) { const T = QT('schluessel'); k3say(T[k], { after: () => { F_()['key_' + k] = 1; toast(tx(T.teile[KEYS.indexOf(k)])); window.SND && SND.play('aufgabe'); } }); }
+function key(k) { const T = QT('schluessel'); k3say(T[k], { szene: 1, tbk: 'K3.schluessel.' + k, after: () => { F_()['key_' + k] = 1; toast(tx(T.teile[KEYS.indexOf(k)])); window.SND && SND.play('aufgabe'); } }); }
 function keller() {
   const T = QT('keller'), K = k3(), seen = K.seen;
   const look = () => { const left = T.look.map((d, i) => i).filter(i => !seen['k' + i]);
-    if (!left.length) return k3say(T.seite, { after: () => { F_().k3_keller = 1; } });
+    if (!left.length) return k3say(T.seite, { szene: 1, tbk: 'K3.keller.seite', after: () => { F_().k3_keller = 1; } });
     say({ who: tx(HL().zur.keller), portraitLook: null, lines: [tx(T.keller)], mood: 'idee', choices: left.map(i => ({ id: 'k' + i, label: tx(T.look[i][0]), run: () => { seen['k' + i] = 1; say({ who: tx(T.look[i][0]), portraitLook: null, lines: [tx(T.look[i][1])], mood: 'idee', after: () => setTimeout(look, 200) }); } })) }); };
-  if (!seen.kIn) { seen.kIn = 1; k3say(T.scene, { after: () => setTimeout(look, 200) }); } else look();
+  if (!seen.kIn) { seen.kIn = 1; k3say(T.scene, { szene: 1, tbk: 'K3.keller.scene', after: () => setTimeout(look, 200) }); } else look();
 }
 const HEBEL = ['dicht', 'morgen'];
 function hebel() {
   const T = QT('epilog3'), F = F_(), M = M3(), erst = !F.k3_hebel;
   const setz = i => { F.k3_hebel = HEBEL[i]; G.emit('event', { type: 'k3hebel', wahl: HEBEL[i] }); toast(tx((M.hebelSatz || T.info)[i])); if (erst) k3say([T.answers[i]], { auto: 1 }); };
   const ch = T.choices.map((c, i) => ({ id: 'h' + i, label: tx(c), run: () => setz(i) }));
-  if (erst) return k3say(T.scene, { choices: ch });
+  if (erst) return k3say(T.scene, { szene: 1, tbk: 'K3.epilog3.scene', choices: ch });
   say({ who: tx(M.hebel), portraitLook: null, lines: [tx(M.hebelJetzt).replace('{h}', tx(T.choices[HEBEL.indexOf(F.k3_hebel)] || T.choices[0])), tx(M.hebelWo)], mood: 'idee', choices: ch.concat([{ id: 'later', label: t('s_ui_later'), run() { } }]) });
 }
 // Zweite Lantern Night: Fest wie in Kapitel 2 (drei Stände), in der Nacht kommt der Zug. Leise Fassung ohne Kamerafahrt – P7 ersetzt K3.finale.
@@ -264,10 +265,10 @@ function finale() {
   const T = QT('abendzug'), F = F_(); finBusy = 1; X.scene(1);
   const ende = () => { F.k3_finale = 1; finBusy = 0; X.scene(-1); const P = window.player && player(), an = (P && P.greet) || 'hallo', ti = ((T3.amt || {}).nach || {})[an] || ((T3.amt || {}).nach || {}).hallo; if (T3.amt && T3.amt.ein && ti) toast(tx(T3.amt.ein).replace('{titel}', tx(ti)));
     try { const rh = bOfT('rathaus'); if (rh) { const [x, y] = bCenter(rh); X.fireworks(x, y - 10, 3000); } } catch (e) { /* egal */ } };
-  const teil3 = () => k3say([].concat(T.f8, T.f9, [erz(T.f10, T.f11)]), { after: ende });
-  const teil2 = () => k3say([].concat(T.f6, [erz(T.f7)]), { after: () => setTimeout(teil3, 300) });
+  const teil3 = () => k3say([].concat(T.f8, T.f9, [erz(T.f10, T.f11)]), { szene: 1, sofort: 1, after: ende });
+  const teil2 = () => k3say([].concat(T.f6, [erz(T.f7)]), { szene: 1, sofort: 1, after: () => setTimeout(teil3, 300) });
   try { window.SND && SND.jingle && SND.jingle('kapitel', 'aufgabe'); } catch (e) { /* egal */ }
-  k3say([].concat([erz(T.f1, T.f2)], T.f3, [erz(T.f4)], T.f4n, [erz(T.f5)], T.karte), { choices: [{ id: 'karte', label: tx(T.uebergeben), run: () => setTimeout(teil2, 300) }] });
+  k3say([].concat([erz(T.f1, T.f2)], T.f3, [erz(T.f4)], T.f4n, [erz(T.f5)], T.karte), { szene: 1, sofort: 1, choices: [{ id: 'karte', label: tx(T.uebergeben), run: () => setTimeout(teil2, 300) }] });
 }
 function k3End() {
   const S0 = G.S, F = S0.flags; if (F.k3end) return; if (!ruhig()) return void setTimeout(k3End, 600); F.k3end = 1; const M = K2T.misc, T = QT('epilog3');
@@ -363,7 +364,7 @@ function devNext() { const q = k3cur(); if (!q) return false; k3().intro[q.id] =
 
 const K3 = window.K3 = {
   Q3, STUFE3, GAP, get on() { return k3on(); }, get state() { return G.S ? k3() : null; }, reach, ort, tapOrt, begin: k3begin, dev, devNext, _t: { thorne, nell, weiche, keller, hebel, finale, solve, key, versammlung, versFrage, k3End },
-  _p7: { k3say, ruhig, erz, k3, QT, HL, M3, aktiv, busy(v) { if (v != null) finBusy = v ? 1 : 0; return finBusy; } },   // K3-P7: Helfer für js/k3-finale.js
+  _p7: { k3say: (sq, o) => k3say(sq, Object.assign({ szene: 1, sofort: 1 }, o)) /* 31-KARTE: Finale bleibt Szene und wartet nicht */, ruhig, erz, k3, QT, HL, M3, aktiv, busy(v) { if (v != null) finBusy = v ? 1 : 0; return finBusy; } },   // K3-P7: Helfer für js/k3-finale.js
   get current() { const q = k3cur(); if (!q) return null; const [a, b] = prog(q), h = k3hint(q), T = QT(q.id); return { id: 'k3_' + q.id, title: tx(T.t), goal: tx(T.g) + (h ? ' — ' + h : ''), hint: h, cur: a, max: b, gold: q.gold, index: k3().i, total: Q3.length, chapter: 3, akt: q.akt }; },
   get list() { const K = k3(); return Q3.map((q, i) => { const T = QT(q.id), h = i === K.i ? k3hint(q) : ''; return { id: 'k3_' + q.id, title: tx(T.t), goal: tx(T.g) + (h ? ' — ' + h : ''), done: !!K.done[q.id], active: i === K.i, gold: q.gold }; }); },
 };
