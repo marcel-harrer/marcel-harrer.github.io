@@ -37,7 +37,11 @@ const NEB = { mehl: ['gemischt', 'pizzeria', 'cafe', 'diner', 'wirtshaus', 'gros
   eier: ['diner', 'cafe', 'baeckerei', 'gemischt', 'supermarkt', 'eisdiele', 'farmstand', 'grossmarkt'],
   /* 32-NEU: Brauerei → Lokale, Getränkemarkt → Lokale/Freizeit, Gärtnerei → Küchen/Läden, Imkerei → Bäckerei/Café … (alles Zusatz-Ware, ohne Abzug, Deckel +15 %) */
   bier: ['wirtshaus', 'diner', 'pizzeria', 'disco', 'bowling', 'grossmarkt'], getraenke: ['wirtshaus', 'diner', 'pizzeria', 'imbiss', 'cafe', 'kiosk', 'disco', 'bowling', 'kino', 'eisdiele', 'lido', 'supermarkt', 'gemischt', 'spielhalle', 'rollschuh', 'sportsground', 'minigolf'],
-  gemuese: ['pizzeria', 'diner', 'wirtshaus', 'imbiss', 'gemischt', 'supermarkt', 'farmstand', 'cafe', 'grossmarkt'], blumen: ['supermarkt', 'cafe', 'gemischt', 'wirtshaus'], honig: ['baeckerei', 'cafe', 'farmstand', 'gemischt', 'supermarkt', 'brauerei', 'kiosk', 'eisdiele'] };
+  gemuese: ['pizzeria', 'diner', 'wirtshaus', 'imbiss', 'gemischt', 'supermarkt', 'farmstand', 'cafe', 'grossmarkt'], blumen: ['supermarkt', 'cafe', 'gemischt', 'wirtshaus'], honig: ['baeckerei', 'cafe', 'farmstand', 'gemischt', 'supermarkt', 'brauerei', 'kiosk', 'eisdiele'],
+  /* 32-NEU Etappe 1b: Fisch → Küchen und Läden · Strickwaren → Läden, Sportplatz-Trikots · Kaffee → Lokale, Bäckerei, Tankstelle · Drucksachen → Kino-Plakate, Hefte, Schule, Rathaus, Bücherei, Post */
+  fisch: ['wirtshaus', 'imbiss', 'supermarkt', 'diner', 'gemischt', 'grossmarkt', 'hotel'], strick: ['supermarkt', 'farmstand', 'grossmarkt', 'sportsground'],
+  kaffee: ['diner', 'baeckerei', 'supermarkt', 'gemischt', 'tankstelle', 'kiosk', 'wirtshaus', 'imbiss', 'grossmarkt', 'hotel'],
+  druck: ['comics', 'kino', 'videothek', 'records', 'supermarkt', 'gemischt', 'schule', 'library', 'rathaus', 'postoffice'] };
 { const add = (g, l) => { if (NEB[g]) for (const t of l) if (!NEB[g].includes(t)) NEB[g].push(t); }; add('obst', ['brauerei', 'getraenkemarkt']); add('milch', ['getraenkemarkt']); }   /* 32-NEU: Saft/Limo aus Obst, Milch im Getränkemarkt */
 const ABZ0 = new Set(safe(() => window.GEB32 && GEB32.ABZ0, null) || []);   /* 32-NEU: Stamm-Abnehmer ohne Abzug (bier:getraenkemarkt, blumen:florist) – zuerst bedient, fehlt die Ware, kostet es nichts */
 const NEBMAX = 1.15;
@@ -128,7 +132,7 @@ function info(b) { if (!b || b.closed) return null; const P = disp(), H = hofPla
   if (b.t === 'spedition') { const sp = (P.sp || []).find(x => x.b === b); o.rolle = 'sped'; o.plaetze = sp ? sp.n : 0; o.lvPl = lvPl(b);
     if (sp) for (const id of sp.used) { const c = S().b.find(x => x.id === id); if (c) o.liefert.push({ id, t: c.t, d: md(b, c) }); }
     for (const g in K()) for (const [cid, r] of (P[g] ? P[g].res : [])) if (!r.got && r.fern && !o.wartet.some(w => w.id === cid)) { const c = S().b.find(x => x.id === cid); if (c) o.wartet.push({ id: cid, t: c.t, g, d: md(b, c), weit: 1 }); } }
-  for (const g of braucht(b.t)) { const r = P[g] && P[g].res.get(b.id); if (!r) continue; o.bekommt.push(r.got ? { g, id: r.got.id, t: r.got.t, d: r.d, f: r.f, via: r.via } : { g, t: K()[g].von, f: r.fm, no: 1, voll: r.voll, why: r.why, neu: NEU.has(g + ':' + b.t) }); }
+  for (const g of braucht(b.t)) { const r = P[g] && P[g].res.get(b.id); if (!r) continue; o.bekommt.push(r.got ? { g, id: r.got.id, t: r.got.t, d: r.d, f: r.f, via: r.via } : { g, t: K()[g].von, f: r.fm, no: 1, voll: r.voll, why: r.why, neu: NEU.has(g + ':' + b.t), abz: ABZ0.has(g + ':' + b.t) ? 1 : 0 }); }   /* 32-NEU: abz */
   for (const tp in HS) if (HS[tp].an.includes(b.t) && act(b)) { const s2 = H[tp] && H[tp].m.get(b.id); o.bekommt.push(s2 ? { hs: tp, id: s2.id, t: tp, d: md(b, s2), f: 1 + HS[tp].f } : { hs: tp, t: tp, f: 1 + HS[tp].f, no: 1, extra: 1, voll: !!(H[tp] && H[tp].sup.length) }); }
   o.liefert.sort((a, c) => a.d - c.d); o.wartet.sort((a, c) => a.d - c.d); o.belegt = o.liefert.length;
   if (!o.rolle && !o.bekommt.length) return null; return o; }
@@ -162,14 +166,15 @@ function wTxt(o) { if (o.rolle === 'lief' && o.roh) return L('Rohware fehlt', 'r
   if (o.rolle && o.wartet.length) { const n = o.wartet.length, st = o.lvPl + n; return n + (n > 1 ? L(' warten', ' waiting') : L(' wartet', ' waiting')) + (o.wartet.every(w => w.weit) ? L(' · zu weit – ', ' · too far – ') + weitHilfe() : st <= 4 ? L(' · Stufe ' + st + ': alle', ' · level ' + st + ': all') : L(' · ausbauen oder zweiten bauen', ' · upgrade or build another')); }
   if (o.rolle) return o.belegt ? o.liefert.slice(0, 2).map(x => bName(x.t)).join(', ') : L('kein Abnehmer', 'no customer');
   return o.bekommt.slice(0, 3).map(x => (x.hs ? bName(x.hs) : gut(x.g)) + (x.no ? ' –' : ' \u2713')).join(' · '); }
+const gesperrt = tp => !S().b.some(q => q.t === tp) && !!safe(() => ui._bm.lockOf(G.BDEF[tp]), '');   /* 32-NEU */
 function pillCol(o) { if (o.rolle) return o.plaetze && o.belegt >= o.plaetze ? 'gold' : o.wartet.length && o.belegt < o.plaetze ? 'gelb' : o.belegt ? 'gruen' : 'grau';
-  return o.bekommt.some(x => x.no && !x.extra && !x.neu) ? 'gelb' : 'gruen'; }
+  return o.bekommt.some(x => x.no && !x.extra && !x.neu && !(x.abz && gesperrt(x.t))) ? 'gelb' : 'gruen'; }   /* 32-NEU */
 // Gebäude-Karte: Pille + Blatt „Womit verbunden?“
 let openId = null, lastT = 0, rowCache = [];
 /* 31-KETTE2: Abnehmer-Karte = EIN Kasten: Bildkette der echten Lieferanten + Ampel (Gut versorgt / Fehlt: … / Ware kommt von auswärts). Keine Liste möglicher Lieferanten. */
 const HAKEN = ok => '<svg class="vk-hk" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="' + (ok ? '#4f9a3e' : '#fff6e0') + '" stroke="' + (ok ? '#2f6a24' : '#a8803a') + '" stroke-width="1.4"/>' + (ok ? '<path d="M3.4 6.2 L5.2 8 L8.7 4.2" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>' : '') + '</svg>';
 function kunde(b) { const I = safe(() => G.ketteInfo(b), null), K0 = I && !I.erz ? I : null, o = info(b) || { bekommt: [] };
-  const con = o.bekommt.filter(x => !x.no), fehl = o.bekommt.filter(x => x.no && !x.neu && !x.extra), sup = K0 ? K0.sup : null;
+  const con = o.bekommt.filter(x => !x.no), fehl = o.bekommt.filter(x => x.no && !x.neu && !x.extra && !(x.abz && gesperrt(x.t))), sup = K0 ? K0.sup : null;   /* 32-NEU: Stamm ohne Abzug erst melden, wenn der Lieferant baubar ist */
   const gl = []; if (sup === 'gm' || sup === 'hof') { const q = S().b.filter(x => (sup === 'gm' ? x.t === 'grossmarkt' : !!DB(x).farm && x.t !== 'feld') && act(x)).sort((a, c) => md(a, b) - md(c, b))[0];   /* nur echte Gebäude zeigen (nächster Hof/Großmarkt) */
     if (q) gl.push({ t: q.t, id: q.id, w: L('Grundware', 'basic goods') }); }
   const by = new Map(); for (const x of con) { const e0 = gl.find(y => y.t === (x.hs || x.t)); if (e0 && x.g) { e0.w += ', ' + gut(x.g); continue; } }
