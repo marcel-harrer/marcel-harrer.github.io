@@ -236,12 +236,22 @@
   }
 
   // ---------- Statist (Figur ohne Bewohner, z. B. Schornsteinfeger) als Bild ----------
-  const STC = new Map();
-  function statist(look, anim, dir, frame) {
+  const STC = new Map(); let hdT = 0;
+  // 31-HDFIG: hd = feine Fassung (PEOPLEART.hires, 2× so fein wie die Welt-Figur) für die Nahansicht; höchstens eine neue je ~10 ms (sonst null → solange grob)
+  function statistHD(look, anim, dir, frame) {
+    const PA = window.PEOPLEART; if (!PA || !PA.hires || !PA.shade) return null; const k = 'H' + JSON.stringify(look) + anim + dir + frame; let c = STC.get(k); if (c !== undefined) return c;
+    const t = performance.now(); if (t - hdT < 10) return null; hdT = t;
+    try { const sp = PA.hires(look, anim, dir, frame, 2 * (PA.FIG || 1)); c = { img: PA.shade(sp, null, null, 0, 0, 1), ax: sp.ax, ay: sp.ay, hd: 1 }; } catch (e) { c = null; }
+    if (STC.size > 160) STC.clear(); STC.set(k, c); return c;
+  }
+  // 31-HDFIG: vorbacken (ein Bild je Aufruf): stehen + 4 Schrittbilder in Blickrichtung
+  function statistPre(look, dir) { if (statistHD(look, 'idle', dir, 0) === null) return; for (let f = 0; f < 4; f++) if (statistHD(look, 'walk', dir, f) === null) return; }
+  function statist(look, anim, dir, frame, hd) {
+    if (hd) { const h = statistHD(look, anim, dir, frame); if (h) return h; }   // 31-HDFIG
     const PA = window.PEOPLEART; if (!PA || !PA.make || !PA.shade) return null; const k = JSON.stringify(look) + anim + dir + frame; let c = STC.get(k); if (c) return c;
     try { const f = PA.make(look), sp = f.get(anim, dir, frame); const img = PA.shade(sp, null, null, 0, 0, 1); c = { img, ax: sp.ax, ay: sp.ay }; } catch (e) { c = null; }
     if (STC.size > 120) STC.clear(); STC.set(k, c); return c;
   }
 
-  window.SLART = { pen, dot, K, P, has: n => !!P[n], draw(g, name, X, Y, s, o) { const f = P[name]; if (!f) return; o = o || {}; f(pen(g, X, Y, s, !!o.flip), o); }, ribbon, fx, glow, footprint, pict, symbol, bell, statist, PICTS: Object.keys(PICT) };
+  window.SLART = { pen, dot, K, P, has: n => !!P[n], draw(g, name, X, Y, s, o) { const f = P[name]; if (!f) return; o = o || {}; f(pen(g, X, Y, s, !!o.flip), o); }, ribbon, fx, glow, footprint, pict, symbol, bell, statist, statistPre /* 31-HDFIG */, PICTS: Object.keys(PICT) };
 })();

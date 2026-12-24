@@ -44,7 +44,12 @@ function blitTop(s, base, n, yb, tint, dx) { if (KF !== 1) { const t = topOf(bas
   const t = topOf(base), last = t + n - 1; blit(s, base, dx || 0, yb - (last - base.ay), base.ay - last, tint); }
 // ein Bildpunkt relativ zu den Füßen; m: 0 = drüber, 1 = nur wo keine Figur ist (dahinter)
 function px(s, x, y, col, o) {
-  const X = Math.round(s.ax + x * KF), Y = Math.round(s.ay + y * KF); if (X < 0 || Y < 0 || X >= s.w || Y >= s.h) return;
+  const X = Math.round(s.ax + x * KF), Y = Math.round(s.ay + y * KF);
+  if (KF > 1) { const X1 = Math.max(X + 1, Math.round(s.ax + (x + 1) * KF)), Y1 = Math.max(Y + 1, Math.round(s.ay + (y + 1) * KF)); for (let yy = Y; yy < Y1; yy++) for (let xx = X; xx < X1; xx++) px0(s, xx, yy, col, o); return; }   // 31-HDFIG: in der HD-Fassung (KF > 1) die ganze Fläche des alten Punktes füllen, sonst bleiben Lücken
+  px0(s, X, Y, col, o);
+}
+function px0(s, X, Y, col, o) {   // 31-HDFIG: ein Bildpunkt in Bild-Koordinaten
+  if (X < 0 || Y < 0 || X >= s.w || Y >= s.h) return;
   const i = Y * s.w + X; o = o || {}; if (o.u && s.a[i] > 0.5) return;
   const c = typeof col === 'string' ? lin(col) : col, n = o.n || N_FR, al = o.al == null ? 1 : o.al, i3 = i * 3;
   if (al < 1 && s.a[i] > 0) { for (let k = 0; k < 3; k++) s.alb[i3 + k] = s.alb[i3 + k] * (1 - al) + c[k] * al; s.a[i] = Math.max(s.a[i], al); return; }
@@ -99,7 +104,7 @@ const PAD = { skate: [4, 0, 4, 3], bmx: [6, 0, 6, 3], rad: [7, 0, 7, 3], rollsch
 const PH = { segeln: 2, bootangeln: 2 /* 29-BOOTE */, ball: 4, huepfen: 2, seil: 4, drachen: 2, ruder: 2, tret: 2, schwimmen: 2, enten: 2, grill: 3, garten: 2, frisbee: 6, schrauben: 2, bmx: 2, rad: 2, eislauf: 1, angeln: 2 };
 
 function compose(base, prop, dir, ph, o) {
-  KF = (window.PEOPLEART && PEOPLEART.FIG) || 1;
+  KF = (o && o.kf) || (window.PEOPLEART && PEOPLEART.FIG) || 1;   // 31-HDFIG: o.kf = Maßstab der HD-Figur (PEOPLEART.hires K)
   o = o || {}; const p = PAD[prop] || [4, 4, 4, 4], s = canvas(base, p[0], p[1], p[2], p[3]), d = dir & 3, f = FW[d], sd = SD[d], fr = front(d);
   ph = ph | 0; o.ph = ph; const n = o.n | 0;
   switch (prop) {
@@ -109,8 +114,8 @@ function compose(base, prop, dir, ph, o) {
     case 'bmx': case 'rad': { const tp = topOf(base), hgt = base.ay - tp, legC = sampleC(base, 0, -4), shoe = sampleC(base, 1, -1); blitTop(s, base, Math.round(hgt * 0.62), prop === 'bmx' ? -6 : -8); bike(s, d, prop, o);
       const ped = [0, prop === 'bmx' ? -2.1 : -2.7]; for (const q of [-1, 1]) { const k = [ped[0] + sd[0] * q * 1.5 + f[0] * q * 1.2, ped[1] + sd[1] * q * 1.5]; line(s, k[0], k[1] - (prop === 'bmx' ? 4.5 : 5.5), k[0], k[1], legC, { u: q * sd[1] < 0 ? 1 : 0 }); px(s, k[0], k[1] + 0.5, shoe); } break; }
     case 'rollschuh': { blit(s, base, 0, -2); const boot = pickC(['#f4f0e8', '#ff7ab0', '#8ad8f0'], n, 2), wh = pickC(['#ff3a7a', '#ffd23a', '#3ad8c8'], n, 4);
-      for (let y = -4; y <= -2; y++) for (let x = -6; x <= 6; x++) { const X = s.ax + x, Y = s.ay + y, i = Y * s.w + X; if (s.a[i] > 0.5) px(s, x, y, boot, { n: N_FR, sp: 0.3 }); }
-      for (let x = -6; x <= 6; x++) { const i = (s.ay - 2) * s.w + s.ax + x; if (s.a[i] > 0.5 && (x & 1)) px(s, x, -1, wh, { sp: 0.4 }); } break; }
+      for (let y = -4; y <= -2; y++) for (let x = -6; x <= 6; x++) { const X = s.ax + Math.round(x * KF), Y = s.ay + Math.round(y * KF), i = Y * s.w + X; if (s.a[i] > 0.5) px(s, x, y, boot, { n: N_FR, sp: 0.3 }); }   // 31-HDFIG: Prüfpunkt im selben Maß wie px
+      for (let x = -6; x <= 6; x++) { const i = (s.ay - Math.round(2 * KF)) * s.w + s.ax + Math.round(x * KF); if (s.a[i] > 0.5 && (x & 1)) px(s, x, -1, wh, { sp: 0.4 }); } break; }
     case 'ball': { blit(s, base, 0, 0); const q = (ph % 4) / 4, t = 3.5 + q * 3, y = -Math.abs(Math.sin(q * Math.PI)) * 3;
       px(s, f[0] * t, f[1] * t + 1, '#000', { n: N_UP, al: 0.25, u: 1 });
       ell(s, f[0] * t, f[1] * t + y - 0.5, 1, 1, (x, yy) => (x + yy + ph) & 1 ? '#f4f4f0' : '#26262a', { sp: 0.3, u: fr ? 0 : 1 }); break; }
@@ -245,5 +250,14 @@ function compose(base, prop, dir, ph, o) {
 // 29-LEBEN: Erweiterungen melden eigene Requisiten an (gleiche Helfer, gleiches Maß KF)
 const EXT = {}, HX = { blit, blitTop, px, line, ground, ell, wheel, bike, lin, pickC, hsh, topOf, sampleC, front, FW, SD, N_UP, N_FR, N_SIDE, get KF() { return KF; } };
 function ext(prop, pad, nph, fn) { PAD[prop] = pad; if (nph > 1) PH[prop] = nph; EXT[prop] = fn; }
-window.AKTART = { compose, phases: prop => PH[prop] || 1, props: Object.keys(PAD), FW, SD, ext };
+// 31-HDFIG: HD-Fassung (Nahansicht, js/nahdetail.js + Figuren-Thread js/hdworker.js): PEOPLEART.hires(look mit __akt …) = dieselbe Figur fein MIT Requisite,
+// gleiche Zeichnung wie oben, nur im Maß der feinen Figur (kf = K). Ohne Haken blieb jede Freizeit-Figur (Angeln, Rad, Zeitung, Schirm …) in der groben Fassung.
+let hdOn = false;
+function hookHires() { const PA = window.PEOPLEART; if (hdOn) return true; if (!PA || !PA.hires) return false; const h0 = PA.hires;
+  const h = function (look, anim, dir, frame, Kx, hi) { const ak = look && look.__akt; if (!ak || hi) return h0.apply(this, arguments);
+    const b = h0.call(this, look, anim, dir, frame, Kx); if (!b || !b.alb) return b;
+    try { return compose(b, ak.prop, (dir | 0) & 3, ak.ph | 0, { n: ak.n, old: ak.old, season: ak.season, h3: ak.h3, kf: Kx || 2 }); } catch (e) { return b; } };
+  for (const k of ['_sl2', '_rep']) if (h0[k]) h[k] = h0[k]; h._akt = 1; PA.hires = h; hdOn = true; return true; }
+try { hookHires(); } catch (e) { /* ohne PEOPLEART: grobe Fassung */ }
+window.AKTART = { compose, phases: prop => PH[prop] || 1, props: Object.keys(PAD), FW, SD, ext, get hd() { return hdOn || hookHires(); } };   // 31-HDFIG: hd
 })();

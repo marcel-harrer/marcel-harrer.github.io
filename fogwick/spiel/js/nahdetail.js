@@ -16,7 +16,7 @@ const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 const SUN = A.SUN, SQ = Math.SQRT1_2;
 let P = null, cv = null, g = null, img = null, out = null, outW = 0, outH = 0, capO = 0, bufO = null;
 let alpha = 0, zLo = 4, FORCE = null, OFF = false, frameNo = 0, lastBuild = 0, zLast = 0, zT = 0, thrN = 0;
-const REC = [], ST = { chunks: 0, models: 0, figs: 0, ms: 0, bake: 0, drawnP: 0, drawnG: 0 };
+const REC = [], ST = { chunks: 0, models: 0, figs: 0, ms: 0, bake: 0, drawnP: 0, drawnG: 0, coarseP: 0, fallP: 0, coarseK: [] };   // 31-HDFIG: coarseP/fallP/coarseK
 let MASK = new Uint8Array(0), FV = new Float32Array(0), FROW = new Float32Array(0), VXT = new Float32Array(0);
 
 // ---------- Leinwand ----------
@@ -133,7 +133,8 @@ function work(cxw, cyw) {
   // Modelle kosten je 15–100 ms: nur wenn das Bild steht, höchstens eines alle paar Bilder (nächste zuerst). Figuren (je ~6 ms) in der übrigen Zeit
   let bmd = false; if (still && MQ.length && frameNo - lastBuild >= (co ? 20 : 4)) { buildModel(); lastBuild = frameNo; bmd = true; }   // ZOOMSCHARF: bmd
   if (FWK && FQ.length) while (FWN < 6) { let bq = null; for (const q of FQ) if (q.key && (!bq || q.pri < bq.pri)) bq = q; if (!bq) break; FQ.splice(FQ.indexOf(bq), 1); buildFig(bq); }   // ZOOMSCHARF: Figuren-Thread immer (kostet hier nichts), höchstens 6 unterwegs
-  if (!bmd && FQ.length && (still || frameNo % (co ? 6 : 3) === 0)) { const tf = performance.now() + (still && !MQ.length ? (co ? 4 : 6) : 0.5); do { const m = FWK ? FQ.filter(q => !q.key) : FQ; if (!m.length) break; let bi = 0; for (let i = 1; i < m.length; i++) if (m[i].pri < m[bi].pri) bi = i; FQ.splice(FQ.indexOf(m[bi]), 1); buildFig(m[bi]); } while (FQ.length && performance.now() < tf); }   // ohne Thread / Figuren mit Requisite: wie bisher im Hauptprogramm   // ohne Thread / Figuren mit Requisite: wie bisher im Hauptprogramm
+  const urg = URG; URG = 0;   // 31-HDFIG
+  if (!bmd && FQ.length && (still || urg || frameNo % (co ? 6 : 3) === 0)) { const tf = performance.now() + (still && !MQ.length ? (co ? 4 : 6) : 0.5); do { const m = FWK ? FQ.filter(q => !q.key) : FQ; if (!m.length) break; let bi = 0; for (let i = 1; i < m.length; i++) if (m[i].pri < m[bi].pri) bi = i; FQ.splice(FQ.indexOf(m[bi]), 1); buildFig(m[bi]); } while (FQ.length && performance.now() < tf); }   // ohne Thread / Figuren mit Requisite: wie bisher im Hauptprogramm   // ohne Thread / Figuren mit Requisite: wie bisher im Hauptprogramm
   if (CH.size > (co ? 70 : 180)) { const old = [...CH.values()].filter(c => c.last < frameNo - 30).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && CH.size > (co ? 50 : 140); i++) CH.delete(old[i].key); }
   ST.bake = ST.bake * 0.9 + (performance.now() - t0) * 0.1;
 }
@@ -150,15 +151,32 @@ function compactFig(S) {
 }
 function figHi(sp, pri) {
   const h = sp._nh; if (h) { h.last = frameNo; return h; } if (h === null) return null;
-  if (h === undefined) { const nk = sp._nk, look = nk && nk[0] && nk[0].look; if (!look || look.__akt || /\}\|A[a-z]/.test(nk[0].key || '') /* Figur mit Requisite (Rad, Schirm …): grobes Bild behalten, sonst verschwindet die Requisite in der Nahansicht */ || !window.PEOPLEART || !PEOPLEART.hires) { sp._nh = null; return null; }
+  if (h === undefined) { const nk = sp._nk, look = nk && nk[0] && nk[0].look; const akOk = !!(window.AKTART && AKTART.hd);   // 31-HDFIG: Freizeit-Requisiten (Angel, Rad, Schirm …) gibt es jetzt auch fein (aktivitaet-art.js) – nur ohne diesen Haken bleibt das grobe Bild
+    if (!look || (!akOk && (look.__akt || /\}\|A[a-z]/.test(nk[0].key || ''))) || !window.PEOPLEART || !PEOPLEART.hires) { sp._nh = null; return null; }
     // ZOOMSCHARF: plain Figuren (ohne Requisite/Werkzeug) im Figuren-Thread; Ergebnis je Look+Bild gemerkt (HK), die übrigen Schritt-Bilder gleich mitbestellt
     const fw = FW(), plain = fw && !look.__sl2 && !look.__rep, key = plain ? nk[0].key + '|' + nk[1] + nk[2] + nk[3] : null, hk = key && HK.get(key);
     if (hk) { sp._nh = hk; hk.sp = sp; hk.last = frameNo; return hk; } sp._nh = 0;
     if (plain) { if (hk === undefined) { HK.set(key, 0); FQ.push({ sp, pri, key, look, anim: nk[1], dir: nk[2], frame: nk[3] }); } else WSP.push(sp);
-      if (nk[1] === 'walk' && PREF()) for (let f = 1; f < 4; f++) { const fr = (nk[3] + f) & 3, k2 = nk[0].key + '|walk' + nk[2] + fr; if (!HK.has(k2)) { HK.set(k2, 0); FQ.push({ sp: null, pri: pri + 4e6 * f, key: k2, look, anim: 'walk', dir: nk[2], frame: fr }); } } }
-    else FQ.push({ sp, pri }); }
+      if (nk[1] === 'walk' || !coarse() || PREF()) for (let f = 1; f < 4; f++) { const fr = (nk[3] + f) & 3, k2 = nk[0].key + '|walk' + nk[2] + fr; if (!HK.has(k2)) { HK.set(k2, 0); FQ.push({ sp: null, pri: pri + 4e6 * f, key: k2, look, anim: 'walk', dir: nk[2], frame: fr }); } }   // 31-HDFIG: Schrittbilder immer vorbestellen (Figuren-Thread), nicht nur am PC auf hoher Stufe
+      for (const an of ['idle', 'talk', 'walk']) if (an !== nk[1] || (an === 'walk' && nk[3])) preq(nk[0].key + '|' + an + nk[2] + 0, look, an, nk[2], 0, pri + 5e6);   // 31-HDFIG: stehen/reden/losgehen auch gleich – ein Wechsel zeigt dann sofort die feine Figur
+    }
+    else FQ.push({ sp, pri });
+    if (fw) try { pre(look, nk, pri); } catch (er) { /* 31-HDFIG: Vorbestellen ist nur ein Plus */ } }
   return null;
 }
+// 31-HDFIG: vorbestellen, damit beim Wechsel nichts grob aufblitzt: die anderen Bewegungsbilder einer Freizeit-Requisite (Angel wippt, Rad dreht …)
+// und die Figur ohne Requisite (Ende einer Szene/Freizeit: sofort fein weiter). Alles im Figuren-Thread, niedrige Wichtigkeit.
+function preq(key, look, anim, dir, frame, pri) { if (HK.has(key)) return; HK.set(key, 0); FQ.push({ sp: null, pri, key, look, anim, dir, frame }); }
+function pre(look, nk, pri) {
+  const ak = look.__akt, dir = nk[2];
+  if (ak && window.AKTART) { const n = AKTART.phases(ak.prop); for (let p2 = 0; p2 < n; p2++) { if (p2 === (ak.ph | 0)) continue; const k0 = nk[0].key, tag = '|A' + ak.prop + (ak.ph | 0) + '|'; if (k0.indexOf(tag) < 0) break;
+    const l2 = Object.assign({}, look); Object.defineProperty(l2, '__akt', { value: Object.assign({}, ak, { ph: p2 }), enumerable: false }); preq(k0.replace(tag, '|A' + ak.prop + p2 + '|') + '|' + nk[1] + dir + nk[3], l2, nk[1], dir, nk[3], pri + 2e6 * (p2 + 1)); } }
+  if (ak || look.__sl2) { const lp = Object.assign({}, look), bf = PEOPLEART.make(lp), bk = bf && bf.key; if (!bk) return;   // nur die sichtbaren Merkmale – ohne Requisite
+    preq(bk + '|idle' + dir + '0', lp, 'idle', dir, 0, pri + 6e6); for (let f = 0; f < 4; f++) preq(bk + '|walk' + dir + f, lp, 'walk', dir, f, pri + 7e6 + f); }
+}
+// 31-HDFIG: solange das neue feine Bild einer Person noch entsteht, ihr letztes feines Bild weiterzeigen (kurz), statt grob aufzublitzen
+const LASTH = new WeakMap(); let URG = 0;
+function urgent(sp) { URG = 1; for (const q of FQ) if (q.sp === sp) { q.pri = -1; break; } }
 // ZOOMSCHARF: Figuren-Thread (js/hdworker.js?figw=1) – das Spielbild rechnet keine feinen Figuren mehr selbst (je ~4–6 ms); bis zur Antwort grobe Figur.
 const HK = new Map(), WSP = []; let FWK = null, FWN = 0, FWI = 0; const FWCB = new Map();
 const FWSRC = (document.currentScript && document.currentScript.src) || 'js/nahdetail.js';
@@ -179,7 +197,7 @@ function figDone(q, S) {
 function evict() { FIGS.sort((a, b) => a.last - b.last); for (const o of FIGS.splice(0, 300)) { if (o.sp) o.sp._nh = undefined; if (o.key) HK.delete(o.key); } }
 function buildFig(q0) {   // ZOOMSCHARF: q0 = bestimmter Eintrag (schon aus FQ genommen)
   if (!q0 && !FQ.length) return false; let bi = 0; if (!q0) for (let i = 1; i < FQ.length; i++) if (FQ[i].pri < FQ[bi].pri) bi = i; const q = q0 || FQ.splice(bi, 1)[0], sp = q.sp;
-  if (q.key) { const w = FW(); if (w) { const id = ++FWI; FWCB.set(id, q); FWN++; try { w.postMessage({ id, sun: SUN, fig: { look: q.look, anim: q.anim, dir: q.dir, frame: q.frame, K: K * FS } }); return true; } catch (er) { FWCB.delete(id); FWN--; } }   // ZOOMSCHARF: an den Figuren-Thread
+  if (q.key) { const w = FW(); if (w) { const id = ++FWI; FWCB.set(id, q); FWN++; try { w.postMessage({ id, sun: SUN, fig: { look: q.look, anim: q.anim, dir: q.dir, frame: q.frame, K: K * FS, akt: (q.look && q.look.__akt) || null /* 31-HDFIG */ } }); return true; } catch (er) { FWCB.delete(id); FWN--; } }   // ZOOMSCHARF: an den Figuren-Thread
     HK.delete(q.key); if (!sp) return true; }
   const nk = sp._nk;
   try { const h = compactFig(PEOPLEART.hires(nk[0].look, nk[1], nk[2], nk[3], K * FS)); h.sp = sp; sp._nh = h; FIGS.push(h); ST.figs++; } catch (er) { sp._nh = null; }
@@ -206,14 +224,14 @@ function compose(real) {
   const SNW = P.SNW, SNA = P.SNA, sl = SNW && SNA ? Math.round((F.snowL || 0) * 21.25) : 0;   // 28-WINTER: Schneedecke wie im normalen Bild (render.js worldPass)
   out.fill(0); MASK.fill(0, 0, VW * VH);
   // 1) welche Figuren/Autos gibt es fein? Deren Umriss im normalen Bild merken (dort zeigt die Ebene die Welt ohne die grobe Figur)
-  DRAW.length = 0; let nP = 0;
+  DRAW.length = 0; let nP = 0; ST.coarseP = 0; ST.fallP = 0; ST.coarseK = [];   // 31-HDFIG: Zähler für Tests (grob gezeichnete / mit letztem feinem Bild überbrückte Figuren)
   { const hw = VW / 2, hh = VH / 2, cand = [];
     for (let k = 0; k < REC.length; k += 6) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3];
       if (e) { if (e.kind === 'ghost' || !sp._nk || !sp.a) continue; const dx = x + sp.ax - hw, dy = y + sp.ay - hh; cand.push([dx * dx + dy * dy, k]); }
       else { const h = hiOf(sp, 1); if (!h || !h.sh) continue; const d = REC[k + 4]; DRAW.push({ t: 1, sp, h, x, y, d, z: d });
         const y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x); for (let py = y0; py < y1; py++) { const wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x; for (let px = x0; px < x1; px++) { if (sp.dep[py * sp.w + px] < -1e8) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > d + 3) continue; MASK[orow + px] = 1; } } } }
     if (cand.length > MAXP) { cand.sort((p, q) => p[0] - q[0]); cand.length = MAXP; }
-    for (const [dist, k] of cand) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3], d = REC[k + 4], h = figHi(sp, dist); if (!h) continue; nP++; DRAW.push({ t: 0, sp, h, x, y, d, z: d + 0.01, fwi: REC[k + 5], e });
+    for (const [dist, k] of cand) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3], d = REC[k + 4], h0 = figHi(sp, dist); let h = h0; if (h) LASTH.set(e, [h, frameNo]); else { const L = LASTH.get(e); if (L && frameNo - L[1] < 50) { h = L[0]; urgent(sp); ST.fallP++; } else { ST.coarseP++; if (ST.coarseK.length < 8) ST.coarseK.push(((sp._nk && sp._nk[0] && sp._nk[0].key) || '?').slice(-24) + '|' + (sp._nk ? sp._nk[1] : '') + '@' + x + ',' + y); continue; } } nP++;   /* 31-HDFIG: Übergang ohne groben Zwischenschritt */ DRAW.push({ t: 0, sp, h, x, y, d, z: d + 0.01, fwi: REC[k + 5], e });
       const al = sp.a, y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x); for (let py = y0; py < y1; py++) { const wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x, Dc = d + sp.ay - py + 3; for (let px = x0; px < x1; px++) { if (al[py * sp.w + px] <= 0.02) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > Dc) continue; MASK[orow + px] = 1; } }
       { const fx = x + sp.ax, fy = y + sp.ay, rw = Math.ceil(Math.max(4, sp.w * 0.32)) + 4, rh = Math.ceil(Math.max(4, sp.w * 0.32) * 0.45) + 1; for (let py = Math.max(0, fy - rh); py <= Math.min(VH - 1, fy + rh); py++) for (let px = Math.max(0, fx - rw); px <= Math.min(VW - 1, fx + rw); px++) MASK[py * VW + px] = 1; } } }   // auch der große Bodenschatten der normalen Figur – die feine bekommt ihren eigenen
   ST.drawnP = nP;
@@ -505,6 +523,6 @@ function frame(api, real) {
   catch (er) { hide(); if (!frame.err) { frame.err = 1; console.error('NAH', er); } }
   REC.length = 0; ST.ms = ST.ms * 0.9 + (performance.now() - t0) * 0.1;
 }
-window.NAH = { frame, dirty, _art: ART, _lay: LAY, _probe: (x, y) => { const cx = Math.round(P.cam.x), cy = Math.round(P.cam.y), i = (y + cy) * P.W + x + cx, o = y * P.VW + x, c = VT[(((y + cy) >> 6) - vtB) * vtW - vtA + ((x + cx) >> 6)], ly = ((y + cy) & 63) * K, lx = ((x + cx) & 63) * K; return { kind: P.KIND[i], alb: [P.ALB[i * 3], P.ALB[i * 3 + 1], P.ALB[i * 3 + 2]], B: [P.fR[o], P.fG[o], P.fB[o]], S: [P.WS.r[i], P.WS.g[i], P.WS.b[i]], wv: P.WS.v[i] === P.WS.ver, mask: MASK[o], ch: c ? [0, 1, 2, 3].map(q => (c.rgb[(ly + (q >> 1)) * CD + lx + (q & 1)] >>> 0).toString(16)) : null, miss: c && c.miss, out: [0, 1, 2, 3].map(q => (out[(y * K + (q >> 1)) * outW + x * K + (q & 1)] >>> 0).toString(16)) }; }, _inst: () => (P ? P.inst : []), _dbg: () => ({ view: VT.map(c => c ? [c.a, c.b, c.t0 ? 1 : 0, c.needG ? 1 : 0, c.needS ? 1 : 0, (IDX.get(c.key) || []).filter(s => !HIW.get(s.spr)).map(s => (s.spr._k || ['?']).join(':'))] : null), mq: MQ.map(e => e.key) }), get z0() { return zLo; }, get alpha() { return alpha; }, get stats() { return Object.assign({ queueM: MQ.length, queueF: FQ.length, held: CH.size }, ST); },
+window.NAH = { frame, dirty, want(sp, x, y) { if (alpha > 0 && P && sp && sp._nk && sp.a && sp._nh === undefined) { const dx = x + sp.ax - P.VW / 2, dy = y + sp.ay - P.VH / 2; figHi(sp, 1e5 + dx * dx + dy * dy); } },   /* 31-HDFIG: Figur knapp außerhalb des Bildes – feine Fassung schon bestellen */ _art: ART, _lay: LAY, _probe: (x, y) => { const cx = Math.round(P.cam.x), cy = Math.round(P.cam.y), i = (y + cy) * P.W + x + cx, o = y * P.VW + x, c = VT[(((y + cy) >> 6) - vtB) * vtW - vtA + ((x + cx) >> 6)], ly = ((y + cy) & 63) * K, lx = ((x + cx) & 63) * K; return { kind: P.KIND[i], alb: [P.ALB[i * 3], P.ALB[i * 3 + 1], P.ALB[i * 3 + 2]], B: [P.fR[o], P.fG[o], P.fB[o]], S: [P.WS.r[i], P.WS.g[i], P.WS.b[i]], wv: P.WS.v[i] === P.WS.ver, mask: MASK[o], ch: c ? [0, 1, 2, 3].map(q => (c.rgb[(ly + (q >> 1)) * CD + lx + (q & 1)] >>> 0).toString(16)) : null, miss: c && c.miss, out: [0, 1, 2, 3].map(q => (out[(y * K + (q >> 1)) * outW + x * K + (q & 1)] >>> 0).toString(16)) }; }, _inst: () => (P ? P.inst : []), _dbg: () => ({ view: VT.map(c => c ? [c.a, c.b, c.t0 ? 1 : 0, c.needG ? 1 : 0, c.needS ? 1 : 0, (IDX.get(c.key) || []).filter(s => !HIW.get(s.spr)).map(s => (s.spr._k || ['?']).join(':'))] : null), mq: MQ.map(e => e.key) }), get z0() { return zLo; }, get alpha() { return alpha; }, get stats() { return Object.assign({ queueM: MQ.length, queueF: FQ.length, held: CH.size }, ST); },
   get off() { return OFF; }, set off(v) { OFF = !!v; }, force(v) { FORCE = v == null ? null : +v; }, clear() { CH.clear(); idxDirty = true; } };
 })();

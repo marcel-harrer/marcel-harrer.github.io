@@ -362,7 +362,7 @@ function wrapMake() {
   const mk = function (look) {
     const base = oMake.apply(this, arguments), ak = look && look.__akt; if (!ak || !window.AKTART || !base || typeof base.get !== 'function') return base;
     const key = base.key + '|A' + ak.prop + ak.ph + '|' + ak.n + (ak.old ? 'o' : '') + ak.season + (ak.h3 ? 'h' : ''); let f = FIGS.get(key); if (f) return f;
-    f = { look: base.look, key, w: base.w, h: base.h, ax: base.ax, ay: base.ay, frames: 4, norm: base.norm,
+    f = { look, key, w: base.w,   /* 31-HDFIG: look MIT __akt – die Nahansicht (PEOPLEART.hires) braucht die Requisite */ h: base.h, ax: base.ax, ay: base.ay, frames: 4, norm: base.norm,
       get(anim, dir, frame) { if (typeof anim === 'number') { frame = anim; anim = 'walk'; } anim = anim === 'idle' || anim === 'talk' ? anim : 'walk'; dir = (dir | 0) & 3; frame = anim === 'walk' ? ((frame | 0) % 4 + 4) % 4 : 0;
         const sk = key + anim + frame + dir; let s = SPR.get(sk); if (s) return s; const b = base.get(anim, dir, frame); if (!b || !b.alb) return b;
         try { s = AKTART.compose(b, ak.prop, dir, ak.ph, { n: ak.n, old: ak.old, season: ak.season, h3: ak.h3 }); } catch (e) { s = b; }

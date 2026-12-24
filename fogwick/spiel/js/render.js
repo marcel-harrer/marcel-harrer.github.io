@@ -746,7 +746,7 @@ function drawChar(e, cx, cy) {
   const X = e.x, Y = e.y - 3, sxW = OX + X - Y, syW = OY + (X + Y) / 2 - (e.lift || 0);   /* SPORT: lift = Sitzhöhe (erste Reihe) */
   let fx = Math.round(sxW - cx - sp.ax), fy = Math.round(syW - cy - sp.ay);
   if (e.lunge > 0) { const d = dir; fx += d === 0 || d === 2 ? 2 : -2; fy += d < 2 ? 1 : -1; }
-  if (fx > VW || fy > VH || fx + sp.w < 0 || fy + sp.h < 0) return;
+  if (fx > VW || fy > VH || fx + sp.w < 0 || fy + sp.h < 0) { if (NAHQ && window.NAH && NAH.want && e.kind !== 'ghost') NAH.want(sp, fx, fy); return; }   // 31-HDFIG: knapp außerhalb schon fein vorbereiten (kommt die Person ins Bild, ist sie gleich HD)
   const feetD = X + Y, fwi = Math.round(syW) * W + Math.round(sxW); if (NAHQ) NAHQ.push(e, sp, fx, fy, feetD, fwi);   // NAH
   const sunVis = fwi > 0 && fwi < N ? clamp(SUNB[fwi] / (255 * SUN[2] * 0.95), 0, 1) : 1, ao = fwi > 0 && fwi < N ? SKY[fwi] / 255 : 1;
   // Schatten am Boden (bei Sonne leicht nach rechts versetzt)

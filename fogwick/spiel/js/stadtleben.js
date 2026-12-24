@@ -468,9 +468,10 @@ body.sl-urgent #kpost{border-color:#f08a2a!important;box-shadow:0 0 0 2px #f08a2
     list.sort((a, b) => a.dep - b.dep); for (const it of list) { try { it.f(); } catch (e) { if (errN++ < 5) console.warn('STADTLEBEN draw', e); } } x.globalAlpha = 1;
   }
   function drawStat(I, st, scr, g, lt, fa) {
-    const fr = Math.floor(st.anim) & 3, im = SLART.statist(st.look, st.moving ? 'walk' : 'idle', st.dir & 3, st.moving ? fr : 0); if (!im) return;
-    const [X, Y] = scr(st.x, st.y - 3, st.z); const img = tintImg(im.img, lt); g.x.globalAlpha = st.a * fa;
-    g.x.drawImage(img, Math.round(X - im.ax * K), Math.round(Y - im.ay * K), im.img.width * K, im.img.height * K);
+    const fr = Math.floor(st.anim) & 3, hd = K === 2 && !!SLART.statistPre, im = SLART.statist(st.look, st.moving ? 'walk' : 'idle', st.dir & 3, st.moving ? fr : 0, hd); if (!im) return;   // 31-HDFIG: in der Nahansicht feine Fassung
+    if (hd) try { SLART.statistPre(st.look, st.dir & 3); } catch (e) { /* egal */ }
+    const [X, Y] = scr(st.x, st.y - 3, st.z); const img = tintImg(im.img, lt); g.x.globalAlpha = st.a * fa; const q = im.hd ? 1 : K;
+    g.x.drawImage(img, Math.round(X - im.ax * q), Math.round(Y - im.ay * q), im.img.width * q, im.img.height * q);
     if (st.hat) SLART.draw(g, st.hat, X, Math.round(Y - measure() * K), unit() * K, { t: I.t });
     g.x.globalAlpha = 1;
   }
