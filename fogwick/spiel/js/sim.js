@@ -428,7 +428,7 @@ function doorOf(b) { // Türfeld: aus der Grafik (ART2 … door), sonst unten in
   if (!q) return [b.x + r[0], b.y + r[1]];
   return q === 1 ? [b.x + d.h - 1 - r[1], b.y + r[0]] : q === 2 ? [b.x + d.w - 1 - r[0], b.y + d.h - 1 - r[1]] : [b.x + r[1], b.y + d.w - 1 - r[0]];   /* DREH: echte Vierteldrehung wie WART (Tür-Feld liegt außen am Grundriss) */
 }
-const dayOk = days => { const wd = S.day % 7; return !days || days === 'all' ? true : days === 'mofr' ? wd < 5 : days === 'mosa' ? wd < 6 : true; };
+const dayOk = days => { const wd = S.day % 7; return !days || days === 'all' ? true : days === 'mofr' ? wd < 5 : days === 'mosa' ? wd < 6 : days === 'frso' ? wd >= 4 : days === 'frsoS' ? wd >= 4 || season() === 1 : true; };   /* 32-GROSS: Jahrmarkt Fr–So (Stufe 2: im Sommer täglich) */
 const isOpenH = (o, days) => { if (!o) return false; const h = S.time * 24; if (!(o[0] === 0 && o[1] === 24) && !P().inWin(h, o[0], o[1])) return false; return dayOk(days); };
 const staffOf = b => jobOf(b.id).slice();   // TEMPO
 function isOpen(b) { const d = DB(b); if (b.closed || b.ohneWeg || b.betrieb === 'leer') return false;   /* WEG */ if (d.saison && !saisonOk(d)) return false; if (d.outdoor) return true; if (!d.open) return false; if (d.jobs && !b.staff) return false; return isOpenH(d.open, d.days); }
@@ -953,6 +953,7 @@ function ecoDay() {
   if (gm) gm.absatz = clamp(0.4 + buyers.length * 0.12, 0.4, 1.3) * (need ? clamp(0.5 + 0.5 * prod / need, 0.5, 1) : 0.5);
   for (const b of S.b) if (b.t === 'landmaschinen') b.absatz = clamp(farmU / 3, 0.25, 1.4);
   ketteDay();
+  if (window.GROSS32B) GROSS32B.nachEco();   /* 32-GROSS: Herden (Viehmarkt), Markttag, Fernsehen, Zirkus auf dem Jahrmarkt (ohne Großbau: nichts) */
 }
 // ---------- Lebensmittel-Kette: Mehl (Mühle ← Felder), Milch (Molkerei ← Hof), Fleisch (Metzgerei ← Hof) ----------
 // Abnehmer bekommen das Gut, wenn ein Erzeuger genug hat UND er nah ist (≤ 12 Felder) oder eine Spedition den Abnehmer in Reichweite hat.
@@ -1560,7 +1561,7 @@ const firmaOwner = b => { const F = b.firma; if (!F) return null; return (F.owne
 const firmaInc = b => { const F = b.firma, L = F && (firmaL(b, F.lv - 1) || FIRMA_LV[F.lv - 1]); return L ? L.inc : 0; };
 const firmaFix = b => firmaInc(b) * FIRMA_FIX * ECO;   // Fixkosten in G je Tag
 const firmaEin = b => { let c = 0; for (let i = 0; i < (b.firma ? b.firma.lv : 0); i++) c += (firmaL(b, i) || { cost: 0 }).cost; return c; };
-const ydayOk = days => { const wd = (S.day + 6) % 7; return !days || days === 'all' ? true : days === 'mofr' ? wd < 5 : days === 'mosa' ? wd < 6 : true; };
+const ydayOk = days => { const wd = (S.day + 6) % 7; return !days || days === 'all' ? true : days === 'mofr' ? wd < 5 : days === 'mosa' ? wd < 6 : days === 'frso' ? wd >= 4 : days === 'frsoS' ? wd >= 4 || season() === 1 : true; };   /* 32-GROSS: Jahrmarkt Fr–So (Stufe 2: im Sommer täglich) */
 // Voraussetzungen – eine Regel für alle (Knopf des Spielers und Antrag eines Pächters): volle Ausbaustufe, Stellen ≥ 75 %, 10 Tage in Betrieb, Deckel
 function firmaKann(b) { const d = DB(b), no = t => ({ ok: false, t });
   if (!FIRMA[b.t] || b.firma || b.closed || b.betrieb === 'leer') return no('');
@@ -1777,7 +1778,7 @@ function bookDay(f) {   // f = Anteil des Tages: gebucht wird laufend (etwa jede
     if (d.gewinn && !b.closed && !b.ohneWeg && b.betrieb !== 'leer') {   /* WEG */
       const L = leistung(b); b.leistung = L;
       if (b.betrieb === 'pacht') { const g = d.gewinn * (b.eigen ? (d.exp ? 0.4 : 1) * 0.4 : 0.55 * PACHT[pachtLv(b)]) / MONTH_DAYS * taxW();   /* BAUANTRAG: eigener Laden = Gewerbesteuer (40 % des Stadtbetrieb-Ertrags) */ pacht += g; bi += g; b.earned += g * ECO * f; }   // earned nur mit Tagesanteil f (vorher ~600× zu groß)
-      else { const base = d.exp ? (d.werbe ? 0.5 : 0.4) : 1; const g = d.gewinn / MONTH_DAYS * base * L * (kF !== 1 && (d.cat === 'shops' || d.cat === 'food' || d.cat === 'fun') ? kF : 1) * (b.brach ? 0 : 1) * (b.absatz != null ? b.absatz : 1) * taxW() * komboF(b) * (d.saison && !saisonOk(d) ? 0.15 : 1); biz += g; bi += g; b.earned += g * ECO * f; if (d.lease) { up += d.gewinn * 0.12 / MONTH_DAYS; bu += d.gewinn * 0.12 / MONTH_DAYS; }   // STAT
+      else { const base = d.exp ? (d.werbe ? 0.5 : 0.4) : 1; const g = d.gewinn / MONTH_DAYS * base * L * (kF !== 1 && (d.cat === 'shops' || d.cat === 'food' || d.cat === 'fun') ? kF : 1) * (b.brach ? 0 : 1) * (b.absatz != null ? b.absatz : 1) * taxW() * komboF(b) * (d.saison && !saisonOk(d) ? 0.15 : 1) * (window.GROSS32B ? GROSS32B.kundF(b) : 1) /* 32-GROSS: Werbeblock, Markttag, Buden, Zirkus */; biz += g; bi += g; b.earned += g * ECO * f; if (d.lease) { up += d.gewinn * 0.12 / MONTH_DAYS; bu += d.gewinn * 0.12 / MONTH_DAYS; }   // STAT
         }
       if (b.firma) { const g = firmaBook(b, f); firma += g; if (g >= 0) bi += g; else bu -= g * ECO; }   // FIRMA26: Firma zählt für jede Besitz-Art (auch Pacht), Minus ist möglich
     }
