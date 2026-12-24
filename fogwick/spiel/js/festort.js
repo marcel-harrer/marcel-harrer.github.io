@@ -87,8 +87,8 @@
   function artAuto(o) { if (o && o.art && ARTEN[o.art]) return o.art; if (o && o.markt) return ortVon('markt') ? 'wochenmarkt' : 'platzmarkt';
     const s = S(); if (s && s.b.some(b => b.t === 'square' && !b.closed)) return 'stadtfest'; return ortVon('park') ? 'parkfest' : 'stadtfest'; }
   let LAST = null;
-  function plan(o) { if (!window.SIM || !S()) return null; const art = artAuto(o), A = ARTEN[art]; let r = ortVon(A.ort); if (!r && A.ort === 'markt') r = ortVon('platz'); if (!r) return null;   // Markt ohne Fläche → Platz; Park/Sport ohne Ort → kein Fest dort
-    const D = platzDaten(r), SL = slots(r, D), name = ortName(r);
+  function plan(o) { if (!window.SIM || !S()) return null; const art = artAuto(o), A = ARTEN[art]; let r = ortVon(A.ort), ersatz = false; if (!r && A.ort === 'markt') { r = ortVon('platz'); ersatz = !!r; } if (!r) return null;   // 31-FEST: Ersatzort im Banner sagen   // Markt ohne Fläche → Platz; Park/Sport ohne Ort → kein Fest dort
+    const D = platzDaten(r), SL = slots(r, D), name = ortName(r) + (ersatz ? tx(L(' (noch keine Wochenmarkt-Fläche)', ' (no market area yet)')) : '');
     return { art, ort: r.o, fl: r.fl || 0, bid: r.bid || 0, kosten: A.kosten, dauer: A.dauer, name, mitte: D.mitte,
       banner: tx(L('{a} – {o}!', '{a} – {o}!')).replace('{a}', tx(A.name)).replace('{o}', name),
       ziele(leute) {   // Haushalte zusammen, je Feld bis 3; wer keinen Platz hat, bleibt daheim
