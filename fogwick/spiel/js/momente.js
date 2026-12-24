@@ -135,7 +135,7 @@ body.mo-foto #mo-fbar{display:flex}
   let feeds = [], crumbs = [], feedCheck = 0;
   function feedTick(gdt, hour, rain) {
     const m = M(); feedCheck -= gdt;
-    if (feedCheck <= 0 && ponds.length && hour > 8 && hour < 18.5 && !rain && feeds.length < 2) {
+    if (feedCheck <= 0 && ponds.length && !(window.BOOTE && BOOTE.eisQ > 0.35) /* 31-BUG: kein Füttern auf dem Eis */ && hour > 8 && hour < 18.5 && !rain && feeds.length < 2) {
       feedCheck = 2; const now = SIM.clockT;
       for (const p of G.S.people) {
         if (!(p.age < 14) || p.st === 'in' || p.st === 'away' || (p._moFeed && now - p._moFeed < 240)) continue;
@@ -431,7 +431,8 @@ body.mo-foto #mo-fbar{display:flex}
     if (m) for (const s of m.sm) { const [sx, sy] = ts(s.x * 16 + 8, s.y * 16 + 8, 0), X = Math.round(sx - ox), Y = Math.round(sy - oy); if (!vis(X, Y, 40)) continue; const sz = (s.melt || 0) < 0.35 ? 1 : s.melt < 0.7 ? 0.6 : 0.3, P = A().tint(A().snowPatch(), lt), im = A().tint(A().snowman(s.v, sz), lt); x.globalAlpha = 1 - Math.max(0, (s.melt || 0) - 0.7) * 2; x.drawImage(P, X - 10, Y - 5); x.drawImage(im, X - 7, Y - 21); x.globalAlpha = 1; }
     // Enten + Wellen + Küken
     const wc = dl.dark > 0.5 ? 'rgba(150,175,210,' : 'rgba(225,240,250,';
-    for (const d of ducks) {
+    const eisZu = window.BOOTE && BOOTE.eisQ > 0.35;   /* 31-BUG: zugefrorener See – keine Enten auf dem Eis */
+    if (!eisZu) for (const d of ducks) {
       const [sx, sy] = ts(d.x, d.y, 0), X = Math.round(sx - ox), Y = Math.round(sy - oy); if (!vis(X, Y, 20)) continue;
       if (d.ring > 0) { const r = (1.2 - d.ring) * 7 + 2, a = d.ring / 1.2 * 0.6; x.strokeStyle = wc + a + ')'; x.lineWidth = 1; x.beginPath(); x.ellipse(X + 0.5, Y + 0.5, r, r / 2, 0, 0, Math.PI * 2); x.stroke(); }
       if (d.st === 'dive') { const im = A().tint(A().duck(d.sex === 'm' ? 'md' : 'fd', d.right), lt); x.drawImage(im, X - 5, Y - 3); continue; }

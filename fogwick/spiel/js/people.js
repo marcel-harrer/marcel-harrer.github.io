@@ -544,15 +544,19 @@ function newDay(p, d) {
 }
 // 27B-LEISTUNG: Entscheidungen aus dem Kopf-Takt (bis 70 ms am gedrosselten Handy bei 300 Leuten) in Häppchen auf die nächsten Schritte verteilen.
 // Nur im Bild-Takt (SIM.inFrame); Prüfskripte mit eigener SIM.step-Schleife rechnen wie bisher sofort. Wer inzwischen schon etwas anderes tut, wird übersprungen.
-const CQ = []; let encP = false;
+const CQ = []; let encP = false, cqH = 0;   /* 31-PERF4: cqH = Kopf der Warteschlange (statt shift) */
 function chooseQ(p) { if (SIM.inFrame) CQ.push(p, p.act); else choose(p); }
-function drainQ(all) {
-  if (!CQ.length && !encP) return; const t0 = performance.now(), P = S().people;
-  while (CQ.length) { const p = CQ.shift(), a = CQ.shift(); if (p.act === a && P.includes(p)) choose(p); if (!all && performance.now() - t0 > 5) return; }
-  if (encP) { encP = false; encounters(); }
+/* 31-PERF4: Häppchen höchstens lim ms (Standard 3,5); „noch in der Stadt?“ über eine Menge statt P.includes je Person; Begegnungen erst, wenn die Schlange leer ist und noch Zeit bleibt */
+function drainQ(all, lim) {
+  if (cqH >= CQ.length && !encP) return; const t0 = performance.now(), P = S().people, L = lim || 3.5; let live = null, nP = -1;
+  while (cqH < CQ.length) { const p = CQ[cqH], a = CQ[cqH + 1]; CQ[cqH] = CQ[cqH + 1] = null; cqH += 2;
+    if (p.act === a) { if (!live || nP !== P.length) { live = new Set(P); nP = P.length; } if (live.has(p)) choose(p); }
+    if (!all && performance.now() - t0 > L) break; }
+  if (cqH >= CQ.length) { CQ.length = 0; cqH = 0; } else { if (cqH > 400) { CQ.splice(0, cqH); cqH = 0; } return; }
+  if (encP && (all || performance.now() - t0 < L)) { encP = false; encounters(); }
 }
 function tick() {
-  drainQ(true);   // 27B-LEISTUNG: Rest vom letzten Takt zuerst
+  drainQ((CQ.length - cqH) / 2 > S().people.length, 4);   /* 27B-LEISTUNG: Rest vom letzten Takt zuerst – 31-PERF4: nur ein Häppchen (4 ms); ganz leeren erst, wenn mehr als eine Entscheidung je Person wartet */
   const h = hour(), t = now(), P = S().people;
   for (const p of P) {
     const n = p.needs, s = p.stats, a = p.act, ty = a.type;

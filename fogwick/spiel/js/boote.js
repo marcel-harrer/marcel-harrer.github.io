@@ -162,8 +162,8 @@ function winter(m, v) {
   const st = 0.4 / (m.K || 1);
   for (let l = -hl - 0.3; l <= hl + 0.3 + 1e-6; l += st) { const u = l / hl, w = hw * Math.sqrt(Math.max(0.05, 1 - Math.pow(Math.abs(u), 2.4))) + 0.25;
     for (let a = 0; a <= Math.PI + 1e-6; a += st / Math.max(1, w)) { const q = Math.cos(a) * w, z = 1.7 + Math.sin(a) * 1.9 * (0.55 + 0.45 * Math.sqrt(Math.max(0, 1 - u * u))), p = P3(l, q, z);
-      const rope = Math.abs(((l + 20) % 3.2) - 1.6) < 0.18, top = Math.sin(a) > 0.72;
-      let c = rope ? L('#d8c8a0') : mulc(tc, 0.85 + 0.15 * hash(Math.floor(l * 2), Math.floor(a * 4), 821)); if (snow && top && hash(Math.floor(l * 3), Math.floor(a * 9), 822) > 0.18) c = SNOW;
+      const rope = Math.abs(((l + 20) % 3.2) - 1.6) < 0.18, top = Math.sin(a) > 0.9;   /* 31-BUG: nur ein Schnee-Streifen am First, die Plane bleibt farbig sichtbar */
+      let c = rope ? L('#d8c8a0') : mulc(tc, 0.85 + 0.15 * hash(Math.floor(l * 2), Math.floor(a * 4), 821)); if (snow && top && hash(Math.floor(l * 3), Math.floor(a * 9), 822) > 0.4) c = SNOW;
       pt(m, p[0], p[1], p[2], s[0] * Math.cos(a), s[1] * Math.cos(a), Math.sin(a) + 0.2, c, snow && top ? 0.35 : 0.12, 20); } }
   // Plane hängt an den Enden etwas herab
   for (const sg of [-1, 1]) for (let q = -hw; q <= hw; q += st) for (let z = 0.4; z <= 1.8; z += st) { const p = P3(sg * (hl + 0.3), q * 0.9, z); pt(m, p[0], p[1], p[2], f[0] * sg, f[1] * sg, 0.1, mulc(tc, 0.78), 0.1); }
@@ -184,14 +184,14 @@ const S = () => SIM.S;
 const MDIR = [0, 1, 3, 2];   // Figuren-Richtung (0 +x, 1 +y, 2 −y, 3 −x) → Modell-Richtung (0 Ost, 1 Süd, 2 West, 3 Nord)
 // Liegeplätze relativ zur linken oberen Ecke des Hafens (Modell-Einheiten, 16 je Feld). dir = Bug-Richtung am Steg.
 // Ruderboote liegen im geschützten Becken südlich des Querstegs und fahren seitlich hinaus, Tretboot/Jollen mit dem Bug zum See am Quersteg.
-const SLOTS = [
-  { id: 'r1', typ: 'ruder', mod: 'bo_ruder', col: 0, lv: 1, berth: [13, 11.5], dir: 2, board: [20.6, 12.4], walk: [[24, 30], [24, 12.4]], out: [[4.5, 11.5], [4.5, -10]] },
-  { id: 'r2', typ: 'ruder', mod: 'bo_ruder', col: 1, lv: 2, berth: [33, 11.5], dir: 0, board: [25.4, 12.4], walk: [[24, 30], [24, 12.4]], out: [[43.5, 11.5], [43.5, -10]] },
-  { id: 't1', typ: 'tret', mod: 'bo_tret', col: 0, lv: 2, berth: [12.5, 22.5], dir: 2, board: [20.6, 22.5], walk: [[24, 30], [24, 22.5]], out: [[4.5, 22.5], [4.5, -10]] },
-  { id: 'j1', typ: 'jolle', mod: 'bo_jolle', col: 0, lv: 3, berth: [34.5, 22.5], dir: 0, board: [25.4, 22.5], walk: [[24, 30], [24, 22.5]], out: [[43.5, 22.5], [43.5, -10]] },
-  { id: 'j2', typ: 'jolle', mod: 'bo_jolle', col: 1, lv: 4, berth: [12, -4.2], dir: 3, board: [12, 5.6], walk: [[24, 30], [24, 5.6]], out: [[12, -14]] },
+const SLOTS = [   /* 31-BUG: Liegeplätze mit Abstand – längs am Hauptsteg (West: Ruderboot, Tretboot; Ost: Ruderboot), Jolle quer im Ostbecken, nichts unter dem Leuchtfeuer */
+  { id: 'r1', typ: 'ruder', mod: 'bo_ruder', col: 0, lv: 1, berth: [12, 20], dir: 3, board: [20.6, 20], walk: [[24, 30], [24, 20]], out: [[12, 13], [4, 12], [3, -12]] },
+  { id: 'r2', typ: 'ruder', mod: 'bo_ruder', col: 1, lv: 2, berth: [30, 25], dir: 3, board: [25.4, 25], walk: [[24, 30], [24, 25]], out: [[30, 22], [45.8, 22], [45.8, -12]] },
+  { id: 't1', typ: 'tret', mod: 'bo_tret', col: 0, lv: 2, berth: [6, 24.5], dir: 3, board: [20.6, 24.5], walk: [[24, 30], [24, 24.5]], out: [[5, 12], [2, -12]] },
+  { id: 'j1', typ: 'jolle', mod: 'bo_jolle', col: 0, lv: 3, berth: [40, 16], dir: 2, board: [25.4, 16], walk: [[24, 30], [24, 16]], out: [[45.8, 16], [45.8, -12]] },
+  { id: 'j2', typ: 'jolle', mod: 'bo_jolle', col: 1, lv: 4, berth: [9, -4.5], dir: 3, board: [10.5, 5.6], walk: [[24, 30], [24, 5.6]], out: [[9, -16]] },
 ];
-const WINTER = { r1: [9, 36, 0], r2: [38, 47, 0], t1: [9, 59.5, 2], j1: [38, 58, 0], j2: [24, 52, 0] };   // Lagerplatz an Land (Mitte, Richtung)
+const WINTER = { r1: [22, 49, 1], r2: [30, 47, 1], t1: [6, 60, 0], j1: [41, 59.5, 0], j2: [40, 37, 0] };   /* 31-BUG: Lagerplatz an Land (Mitte, Richtung) – frei sichtbar, nicht hinter Hütte oder Netz-Gestell */
 const WK = { ruder: 0, tret: 1, jolle: 2 };
 // Dampfer: Liegeplatz westlich vor dem Hafen, feste Runde gegen den Uhrzeigersinn um den See
 const DAMPF = { berth: [-8, 1], route: [[-8, 1], [-8, -33], [84, -33], [84, -19], [-8, -19], [-8, 1]] };   // Liegeplatz längs am Westrand vor dem Becken (Bug nach Norden)

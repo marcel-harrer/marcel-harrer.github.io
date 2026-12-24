@@ -52,12 +52,12 @@ const reward = a => { if (a.type === 'ent_wort') return { g: 0, an: 2, h: 0 };  
 const view = a => { const T = TYPES[a.type], pr = T.prog(a), r = reward(a), rep = s => { const r = tx(s).split('{n}').join(a.n); return r.charAt(0).toUpperCase() + r.slice(1); }; return { id: a.id, type: a.type, kind: T.kind, title: rep(T.t), goal: rep(typeof T.g === 'function' ? T.g(a) : T.g).split('{s}').join((a.lv || 0) + 1), cur: Math.max(0, Math.min(pr[0], pr[1])), max: pr[1], gold: r.g, an: r.an, herz: r.h }; };
 function check() { const g = G(); if (!g || !g.S) return; const B = st(); try { gewitterSlow(); } catch (e) { /* egal */ } if (!B.on) { if (S().flags.free && S().day >= 1) { B.on = 1; fill(['wunsch', 'laeden', 'baeume']); } else return; }
   for (const a of B.open.slice()) { if (a.type === 'einbruch' && a.lv >= polMax()) { const i = B.open.indexOf(a), n = make('streife'); if (n) B.open[i] = n; else B.open.splice(i, 1); continue; }   // alter Spielstand: Polizei war schon voll ausgebaut
-    if (!TYPES[a.type]) { B.open.splice(B.open.indexOf(a), 1); continue; } const v = view(a); if (v.cur < v.max) continue; B.open = B.open.filter(x => x !== a); B.done++; B.last = a.type; S().gold += v.gold; const Ld = S().ledger; Ld.today.s_l_foerder = (Ld.today.s_l_foerder || 0) + v.gold; Ld.month.s_l_foerder = (Ld.month.s_l_foerder || 0) + v.gold; g.debug.fame(v.an, 'brett'); g.addHerz && g.addHerz(v.herz);
+    if (!TYPES[a.type]) { B.open.splice(B.open.indexOf(a), 1); continue; } const v = view(a); if (v.cur < v.max) continue; B.open = B.open.filter(x => x !== a); B.done++; B.last = a.type; (B.hist || (B.hist = [])).unshift({ type: a.type, title: v.title, gold: v.gold, day: S().day }); if (B.hist.length > 5) B.hist.length = 5;   /* 31-HAKEN: erledigte Aufträge merken */ S().gold += v.gold; const Ld = S().ledger; Ld.today.s_l_foerder = (Ld.today.s_l_foerder || 0) + v.gold; Ld.month.s_l_foerder = (Ld.month.s_l_foerder || 0) + v.gold; g.debug.fame(v.an, 'brett'); g.addHerz && g.addHerz(v.herz);
     window.ui && ui.toast && ui.toast(window.pName(tx(L('Auftrag erledigt: {t} · +{g}\u00a0G – danke, {name}!', 'Task done: {t} · +{g}\u00a0G – thank you, {name}!')).split('{t}').join(v.title).split('{g}').join(v.gold))); window.SND && SND.play('aufgabe'); setTimeout(() => fill(), 900); }
   if (B.open.length < 3 && !B._f) { B._f = 1; setTimeout(() => { B._f = 0; fill(); }, 1500); } }
 setInterval(check, 1000);
 window.BRETT = {
-  get on() { const g = G(); return !!(g && g.S && st().on); }, get list() { return G() && G().S ? st().open.map(view) : []; }, get done() { return st().done; },
+  get on() { const g = G(); return !!(g && g.S && st().on); }, get list() { return G() && G().S ? st().open.map(view) : []; }, get done() { return st().done; }, get hist() { return G() && G().S ? (st().hist || []) : []; },
   start(prefer) { const B = st(); if (B.on) return; B.on = 1; fill(prefer); },
   TYPES, L, tx,
 };

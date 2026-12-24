@@ -33,6 +33,13 @@
       wn_drin: 'already live there', wn_jung: 'under 58 and not retired – the home is for seniors only', wn_hh: 'household too big – a flat there fits at most 2', wn_kein: 'no retirement home built', wn_voll: 'home full – no free flat', wn_teuer: 'rent there too high for their money', wn_bleibt: 'stay at home – people only move in at 78+, living alone (first to their children)', wn_kann: 'could move in – happens on the next birthday (40 %) if no child has room',
       wSit: 'Housing', wArb: 'Work', wArbL: '{n} looking for work · {f} open jobs in town', wArb0: 'All adults in the filter have work.', wArbK: 'Nobody of working age in the filter.', wZuf: 'Happiness', wZufL: '{n} are downcast or at rock bottom', wZuf0: 'Nobody is downcast.', wGrund: 'main reasons: {g}', wFam: 'Family', wFamL: '{n} of {b} without family in town (no parents, children or partner here)', wFam0: 'Everyone has family in town.', wFamK: '{n} children without an adult at home – Rosie is looking for a foster family' },
   };
+  /* 31-WUNSCH2: Reiter „Firma“ */
+  Object.assign(TX.de, { tFir: 'Firma', firLock: 'Gründe zuerst eine Firma – dann siehst du hier alles über sie.', phF: 'Firma suchen …', fSum: '{n} Firmen', fSum1: '1 Firma', fHeute: 'heute', fGestern: 'gestern', fWoche: '7 Tage',
+    fUms: 'Umsatz', fGew: 'Gewinn', fBetr: '{n} Betriebe', fBetr1: '1 Betrieb', fMa: '{n}/{c} Mitarbeiter', fStufe: 'Firma Stufe {n}', fRang: '', fLief: 'Lieferkette', fPart: 'Partner-Firma', fKeine: 'keine Lieferkette', fNpc: 'Firmen der Bewohner (Vergleich)', fNpc0: 'Noch keine Bewohner-Firma im Ort.',
+    fInh: 'Inhaber: {n}', fProTag: '{g} G/Tag', fWarn: 'Warnung', fTip: 'Tippen: hinfahren · nochmal tippen: öffnen', fStadt: 'Anteil Stadt', fVon: 'bezieht von', fAn: 'liefert an' });
+  Object.assign(TX.en, { tFir: 'Company', firLock: 'Found a company first – then you will see everything about it here.', phF: 'Search company …', fSum: '{n} companies', fSum1: '1 company', fHeute: 'today', fGestern: 'yesterday', fWoche: '7 days',
+    fUms: 'Turnover', fGew: 'Profit', fBetr: '{n} businesses', fBetr1: '1 business', fMa: '{n}/{c} staff', fStufe: 'Company level {n}', fRang: '', fLief: 'Supply chain', fPart: 'Partner company', fKeine: 'no supply chain', fNpc: 'Residents\u2019 companies (comparison)', fNpc0: 'No resident company in town yet.',
+    fInh: 'Owner: {n}', fProTag: '{g} G/day', fWarn: 'Warning', fTip: 'Tap: go there · tap again: open', fStadt: 'Town share', fVon: 'buys from', fAn: 'supplies' });
   const tr = (k, p) => { let s = TX[L()][k] || TX.de[k] || k; for (const q in (p || {})) s = s.split('{' + q + '}').join(p[q]); return s; };
   const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, L() === 'en' ? ',' : '.');
 
@@ -180,10 +187,12 @@
   }
 
   // Reiter-Bildchen (Pixel): Häuschen und Kopf
-  let icoH = '', icoP = '';
+  let icoH = '', icoP = '', icoF = '', icoL = '';   /* 31-WUNSCH2: icoF Firma (Fabrik), icoL Schloss */
   function icons() {
     if (icoH) return; const mk = f => { const c = document.createElement('canvas'); c.width = c.height = 12; const x = c.getContext('2d'); f((a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); }); return c.toDataURL(); };
     icoH = mk(p => { p(5, 0, 2, 1, '#5a3010'); p(3, 1, 6, 1, '#5a3010'); p(1, 2, 10, 1, '#5a3010'); p(0, 3, 12, 1, '#5a3010'); p(2, 1, 8, 2, '#c8502a'); p(1, 3, 10, 1, '#a83a1c'); p(1, 4, 10, 8, '#5a3010'); p(2, 4, 8, 7, '#f1dcab'); p(5, 7, 2, 4, '#8a5228'); p(3, 5, 2, 2, '#6fb0d0'); p(7, 5, 2, 2, '#6fb0d0'); });
+    icoF = mk(p => { p(0, 5, 12, 7, '#5a3010'); p(1, 6, 10, 5, '#d8b070'); p(1, 1, 3, 5, '#5a3010'); p(2, 2, 1, 4, '#a83a1c'); p(4, 3, 4, 3, '#5a3010'); p(8, 3, 4, 3, '#5a3010'); p(5, 4, 2, 2, '#d8b070'); p(9, 4, 2, 2, '#d8b070'); p(2, 7, 2, 2, '#6fb0d0'); p(5, 7, 2, 2, '#6fb0d0'); p(8, 7, 2, 2, '#6fb0d0'); p(5, 9, 2, 2, '#8a5228'); p(2, 0, 2, 1, '#9a9a9a'); });
+    icoL = mk(p => { p(3, 0, 6, 1, '#5a4a30'); p(2, 1, 2, 4, '#5a4a30'); p(8, 1, 2, 4, '#5a4a30'); p(1, 5, 10, 7, '#5a3010'); p(2, 6, 8, 5, '#e0b040'); p(5, 7, 2, 3, '#5a3010'); });
     icoP = mk(p => { p(3, 0, 6, 1, '#3a2410'); p(2, 1, 8, 2, '#6a3a18'); p(2, 3, 8, 4, '#3a2410'); p(3, 3, 6, 4, '#f0c8a0'); p(4, 4, 1, 1, '#3a2410'); p(7, 4, 1, 1, '#3a2410'); p(5, 6, 2, 1, '#c06050'); p(1, 8, 10, 4, '#3a2410'); p(2, 8, 8, 4, '#4f7ab0'); p(5, 8, 2, 2, '#f0c8a0'); });
   }
 
@@ -237,7 +246,12 @@
       + 'body.fikbd #fi-card .fi-tip,body.fikbd #fi-card .fi-sum{display:none!important}'
       + '#fi-mark{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none}'
       + '@media (orientation:portrait) and (max-height:700px){#fi-card{height:56vh;height:56dvh;gap:4px;padding:6px}#fi-card .fi-tip{display:none}#fi-card .fi-chips button{min-height:32px;font-size:14px}#fi-card .fi-sug button{min-height:28px;font-size:13px}#fi-list .fi-r{min-height:50px;padding:2px 5px}#fi-card .fi-sort button{min-height:30px}#fi-pw{width:32px;height:32px}}';
-    s.textContent += '#fi-card .fi-frow{display:none;gap:5px;align-items:center;flex:none;min-width:0}#fi-card.m-bew .fi-frow{display:flex}'   // 28-FILTER
+    s.textContent += '#fi-card.m-fir .fi-pchips,#fi-card.m-fir .fi-psort,#fi-card.m-fir .fi-chips,#fi-card.m-fir .fi-sort,#fi-card.m-fir .fi-sug,#fi-card.m-fir #fi-pw,#fi-card.m-fir .fi-frow{display:none!important}'   /* 31-WUNSCH2: Reiter Firma */
+      + '#fi-card .fi-tabs button .fi-lk{display:none;width:14px;height:14px}#fi-card .fi-tabs button.lk{opacity:.6}#fi-card .fi-tabs button.lk .fi-lk{display:inline-block}#fi-card .fi-tabs-i button{position:relative}#fi-card .fi-tabs-i button.lk .fi-lk{position:absolute;right:1px;bottom:1px;width:12px;height:12px}'
+      + '#fi-list .fi-fc{display:flex;flex-direction:column;gap:4px;padding:5px;border:2px solid #c9a46a;border-radius:9px;background:#fbecc8}#fi-list .fi-fh{display:flex;gap:7px;align-items:center}#fi-list .fi-fh img{width:32px;height:32px;image-rendering:pixelated;flex:none;border:2px solid #4a2a12;border-radius:5px;background:#fff6da}#fi-list .fi-fh span{display:flex;flex-direction:column;min-width:0}#fi-list .fi-fh b{font-weight:400;font-size:17px;color:#3a2410;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fi-list .fi-fh small{font-size:12.5px;color:#6b4a28}'
+      + '#fi-list .fi-fz{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:1px 8px;font-size:13px;color:#5a3a1a;padding:3px 6px;background:#fff6da;border-radius:6px}#fi-list .fi-fz i{font-style:normal;opacity:.8}#fi-list .fi-fz u{text-decoration:none;text-align:right;white-space:nowrap;color:#3a2410}#fi-list .fi-fz u.pos{color:#2f7a2a}#fi-list .fi-fz u.neg{color:#b0301e}#fi-list .fi-fz i:nth-child(-n+4){text-align:right}#fi-list .fi-fz i:first-child{text-align:left}'
+      + '#fi-list .fi-fl{font-size:12.5px;line-height:1.2;color:#5a3a1a}#fi-list .fi-fl b{font-weight:400;color:#3a2410}#fi-list h4.fi-fn2{margin:6px 2px 0;font-weight:400;font-size:15px;color:#5a3010}#fi-list .fi-fnpc .pic{background:#fff6da}#fi-list .fi-fnpc .pic img{image-rendering:pixelated;width:32px;height:32px}#fi-list .fi-r .inc .pos{color:#2f7a2a}'
+      + '#fi-card .fi-frow{display:none;gap:5px;align-items:center;flex:none;min-width:0}#fi-card.m-bew .fi-frow{display:flex}'   // 28-FILTER
       + '#fi-card .fi-frow>button{flex:none;min-height:34px;padding:1px 10px;font-size:14px;border-radius:9px;border:2px solid #8a5228;background:#fbecc8;color:#4a2a12;box-shadow:0 2px 0 rgba(120,70,20,.25);white-space:nowrap}#fi-card .fi-frow>button.on{background:#7a4a10;border-color:#5a3010;color:#fff6da}'
       + '#fi-card .fi-fact{flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}#fi-card .fi-fact::-webkit-scrollbar{display:none}'
       + '#fi-card .fi-fact button{flex:none;min-height:30px;padding:0 4px 0 9px;font-size:13px;border-radius:15px;border:2px solid #7a4a10;background:#f6e0a0;color:#3a2410;box-shadow:none;white-space:nowrap;display:flex;align-items:center;gap:4px}#fi-card .fi-fact button b{font-weight:400;display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;border-radius:50%;background:#7a4a10;color:#fff6da;font-size:12px}'
@@ -255,7 +269,8 @@
   // ---------- Zustand ----------
   let lastScroll = 0, refN = 0;
   let pview = 'list', pf = { amin: null, amax: null, rolle: [], wohl: [], wart: [], sit: [], arb: [], zuf: [], viertel: [] };   // 28-FILTER: Ansicht list|filter|warum, Mehrfach-Filter
-  let mode = LSg('fogwick_fimode', 'geb') === 'bew' ? 'bew' : 'geb', pchip = 'all', pquery = '', pselId = 0, psort = LSg('fogwick_fipsort', 'geld'), plimit = 60;
+  let fquery = '';   /* 31-WUNSCH2 */
+  let mode = ['bew', 'fir'].includes(LSg('fogwick_fimode', 'geb')) ? LSg('fogwick_fimode', 'geb') : 'geb', pchip = 'all', pquery = '', pselId = 0, psort = LSg('fogwick_fipsort', 'geld'), plimit = 60;
   let card = null, chip = 'all', query = '', typeSel = null, selId = 0, sortK = LSg('fogwick_fisort', 'inc'), lastHtml = '', refT = 0;
   const visible = el => el && !el.hidden && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0;
   function busy() {
@@ -314,7 +329,7 @@
 
   const UEB = { laeden: 'laeden', essen: 'essen', freizeit: 'freizeit', betriebe: 'betriebe' };   // LADEN: Finder-Chip → Art-Filter der Übersicht
   function render(force) {
-    if (!card) return; if (mode === 'bew') return renderP(force); const { out, sug } = list();
+    if (!card) return; firLock(); if (mode === 'fir') return renderF(force); if (mode === 'bew') return renderP(force); const { out, sug } = list();
     const withInc = out.filter(o => o.inc != null), avg = withInc.length ? withInc.reduce((s, o) => s + o.inc, 0) / withInc.length : null;
     const isShop = chip === 'laeden' || (query && GROUP[0][0].split(' ').includes(norm(query).trim()));
     const sum = (out.length === 1 ? tr(isShop ? 'sumL1' : 'sum1') : tr(isShop ? 'sumL' : 'sum', { n: out.length })) + (avg != null ? ' · ' + tr('avg', { g: (avg >= 0.5 ? '+' : '') + fmt(avg) }) : '');
@@ -524,10 +539,11 @@
   let fAgeT = 0;
   function setView(v) { pview = v; lastHtml = ''; if (card) { render(true); $('fi-list').scrollTop = 0; } }   // 28-FILTER
   function setMode(m) {
-    mode = m; LSs('fogwick_fimode', m); if (!card) return; card.classList.toggle('m-bew', m === 'bew');
+    if (m === 'fir' && !firOffen()) m = 'geb';   /* 31-WUNSCH2 */
+    mode = m; LSs('fogwick_fimode', m); if (!card) return; card.classList.toggle('m-bew', m === 'bew'); card.classList.toggle('m-fir', m === 'fir'); firLock();
     for (const b of card.querySelectorAll('.fi-tabs button')) b.setAttribute('aria-selected', b.dataset.m === m);
-    const q = $('fiq'); q.value = m === 'bew' ? pquery : query; q.placeholder = tr(m === 'bew' ? 'phP' : 'ph');
-    card.querySelector('.fi-tip').textContent = tr(m === 'bew' ? 'tipP' : 'tip'); lastHtml = ''; render(true); $('fi-list').scrollTop = 0;
+    const q = $('fiq'); q.value = m === 'bew' ? pquery : m === 'fir' ? fquery : query; q.placeholder = tr(m === 'bew' ? 'phP' : m === 'fir' ? 'phF' : 'ph');
+    card.querySelector('.fi-tip').textContent = tr(m === 'bew' ? 'tipP' : m === 'fir' ? 'fTip' : 'tip'); lastHtml = ''; render(true); $('fi-list').scrollTop = 0;
   }
   function personTarget(p) {
     const B = id => G.S.b.find(x => x.id === id);
@@ -622,6 +638,40 @@
   let pinCv = null; function pinSprite() { if (pinCv) return pinCv; pinCv = new Image(); pinCv.src = pinImg(); return pinCv; }
   setInterval(() => { if (!ovRaf && window.G && G.S && (mark || (pins().length && pinWorld()))) overlay(); }, 1000);   // nach Laden eines Spielstands mit Stecknadeln
 
+  // ---------- 31-WUNSCH2: Reiter „Firma“ (FIRMEN nur lesen) ----------
+  const firAlle = () => { try { return window.FIRMEN && FIRMEN.liste ? FIRMEN.liste() : []; } catch (e) { return []; } };
+  const thumbOf = b => { try { return ui._bm.thumb(b.t) || ''; } catch (e) { return ''; } };
+  const firOffen = () => firAlle().some(f => !f.own && f.mem && f.mem.length);
+  function firLock() { if (!card) return; const off = firOffen(); for (const b of card.querySelectorAll('.fi-tabs [data-m=fir]')) { b.classList.toggle('lk', !off); b.setAttribute('aria-disabled', off ? 'false' : 'true'); } if (!off && mode === 'fir') setMode('geb'); }
+  const sgn = v => (Math.round(v) > 0 ? '+' : '') + gStr(v);
+  const kl = v => Math.round(v) < 0 ? ' class="neg"' : Math.round(v) > 0 ? ' class="pos"' : '';
+  function firZahlen(f) { let ums = 0, gh = 0, gg = 0, gy = 0, wo = 0, st = 0, jb = 0, sh = 0; const rows = [];
+    for (const b of f.mem) { let I = null, B = null; try { I = G.firmaInfo(b); } catch (e) { /* egal */ } try { B = SIM.bStat(b); } catch (e) { /* egal */ } const d = D(b);
+      const r = { b, lv: (I && I.lv) || (b.firma && b.firma.lv) || 1, gh: I ? I.gewinnHeute || 0 : 0, gg: I && I.gewinnGestern != null ? I.gewinnGestern : null, ums: B ? B.hIn || 0 : 0, wo: B ? (B.verlauf || []).reduce((a, x) => a + (+x || 0), 0) + (B.heute || 0) : 0, st: b.staff || 0, jb: d.jobs || 0, pt: I ? I.proTag || 0 : 0, warn: I && I.warnung ? I.warnung.t : '' };
+      ums += r.ums; gh += r.gh; if (r.gg != null) { gg += r.gg; gy = 1; } wo += r.wo; st += r.st; jb += r.jb; sh += I ? I.stadtHeute || 0 : 0; rows.push(r); }
+    return { ums, gh, gg: gy ? gg : null, wo, st, jb, sh, rows }; }
+  function firLief(f) { const out = []; try { const K = (window.G && G.KETTE) || SIM.KETTE || {}; const mt = new Set(f.mem.map(b => b.t));
+      for (const g in K) { const k = K[g]; if (!k) continue; if (mt.has(k.von)) for (const a of k.an || []) out.push([tr('fAn'), typeName(a)]); for (const a of k.an || []) if (mt.has(a) && k.von) out.push([tr('fVon'), typeName(k.von)]); for (const r of [k.roh, k.roh2]) { if (!r || r === 'frei') continue; if (mt.has(r)) out.push([tr('fAn'), typeName(k.von)]); if (mt.has(k.von) && r !== 'feld') out.push([tr('fVon'), typeName(r)]); } } } catch (e) { /* egal */ }
+    const seen = new Set(); const u = out.filter(x => { const k = x.join('|'); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 6);
+    return u; }
+  function renderF(force) {
+    const all = firAlle(), nq = norm(fquery || '').trim(), mine = all.filter(f => !f.own && (!nq || norm(f.name).includes(nq))), npc = all.filter(f => f.own && (!nq || norm(f.name).includes(nq) || norm(f.inhaber || '').includes(nq)));
+    { const sp = card.querySelector('.fi-sum span'), t = mine.length === 1 ? tr('fSum1') : tr('fSum', { n: mine.length }); if (sp.textContent !== t) sp.textContent = t; }
+    let h = '';
+    for (const f of mine) { const Z = firZahlen(f), lf = firLief(f);
+      h += '<div class="fi-fc"><div class="fi-fh"><img src="' + f.logo + '" alt=""><span><b>' + esc(f.name) + '</b><small>' + esc(tr('fStufe', { n: f.stufe }) + ' · ' + (f.mem.length === 1 ? tr('fBetr1') : tr('fBetr', { n: f.mem.length })) + ' · ' + tr('fMa', { n: Z.st, c: Z.jb })) + '</small></span></div>'
+        + '<div class="fi-fz"><i></i><i>' + esc(tr('fHeute')) + '</i><i>' + esc(tr('fGestern')) + '</i><i>' + esc(tr('fWoche')) + '</i>'
+        + '<i>' + esc(tr('fUms')) + '</i><u>' + gStr(Z.ums) + '</u><u>–</u><u>–</u>'
+        + '<i>' + esc(tr('fGew')) + '</i><u' + kl(Z.gh) + '>' + sgn(Z.gh) + '</u><u' + (Z.gg == null ? '' : kl(Z.gg)) + '>' + (Z.gg == null ? '–' : sgn(Z.gg)) + '</u><u' + kl(Z.wo) + '>' + sgn(Z.wo) + '</u></div>'
+        + '<div class="fi-fl"><b>' + esc(tr('fLief')) + ':</b> ' + (lf.length ? lf.map(x => esc(x[0] + ' ' + x[1])).join(' · ') : esc(tr('fKeine'))) + (f.fpartner && f.fpartner.length ? ' · <b>' + esc(tr('fPart')) + ':</b> ' + f.fpartner.map(x => esc(x.f.name)).join(', ') : '') + '</div>'
+        + Z.rows.map(r => '<div role="button" tabindex="0" class="fi-r fi-fb' + (r.b.id === selId ? ' sel' : '') + '" data-id="' + r.b.id + '"><span class="pic">' + (thumbOf(r.b) ? '<img src="' + thumbOf(r.b) + '" alt="">' : '') + '</span><b>' + esc(bName(r.b)) + '</b><small>' + esc(tr('lv', { n: r.lv }) + ' · ' + tr('fMa', { n: r.st, c: r.jb }) + (r.warn ? ' · ' + r.warn : '')) + '</small><span class="inc"><span' + kl(r.gh) + '>' + sgn(r.gh) + '</span><span class="mut">' + esc(tr('fProTag', { g: sgn(r.pt) })) + '</span></span></div>').join('')
+        + '</div>'; }
+    h += '<h4 class="fi-fn2">' + esc(tr('fNpc')) + '</h4>';
+    h += npc.length ? npc.map(f => { let gh = 0; for (const b of f.mem) { try { const I = G.firmaInfo(b); gh += I ? I.gewinnHeute || 0 : 0; } catch (e) { /* egal */ } } const b0 = f.mem[0];
+      return '<div role="button" tabindex="0" class="fi-r fi-fnpc" data-id="' + (b0 ? b0.id : 0) + '"><span class="pic"><img src="' + f.logo + '" alt=""></span><b>' + esc(f.name) + '</b><small>' + esc(tr('fInh', { n: f.inhaber }) + ' · ' + (f.mem.length === 1 ? tr('fBetr1') : tr('fBetr', { n: f.mem.length })) + ' · ' + tr('fStufe', { n: f.stufe })) + '</small><span class="inc"><span' + kl(gh) + '>' + sgn(gh) + '</span><span class="mut">' + esc(tr('fProTag', { g: sgn(f.erg || 0) })) + '</span></span></div>'; }).join('') : '<p class="fi-msg">' + esc(tr('fNpc0')) + '</p>';
+    const sig = h.replace(/<img src="data:[^"]*" alt="">/g, '');
+    if (sig !== lastHtml || force) { const ls = $('fi-list'), st = ls.scrollTop; ls.innerHTML = h; ls.scrollTop = st; lastHtml = sig; }
+  }
   function openBuilding(b) {
     close(); try { ui.close(); } catch (e) { /* egal */ }
     setTimeout(() => { try { if (!(window.STORY && STORY.tapBuilding && STORY.tapBuilding(b))) ui.binfo(b); } catch (e) { console.error(e); } }, 40);
@@ -639,8 +689,8 @@
     if (card) return; if (busy() && window.LRKEEP && LRKEEP()) { try { ui.close(); } catch (e) { /* egal */ } }   // 28-LINKS: offenes Fenster erst zu (kein Stapeln)
     if (busy()) return; css(); index(); icons();
     card = document.createElement('div'); card.id = 'fi-card'; card.setAttribute('role', 'dialog');
-    card.innerHTML = '<div class="fi-top"><img src="' + lupe() + '" alt=""><input id="fiq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="' + esc(tr('ph')) + '"><div class="fi-tabs fi-tabs-i" role="tablist"><button data-m="geb" role="tab" title="' + esc(tr('tGeb')) + '" aria-label="' + esc(tr('tGeb')) + '"><img src="' + icoH + '" alt=""></button><button data-m="bew" role="tab" title="' + esc(tr('tBew')) + '" aria-label="' + esc(tr('tBew')) + '"><img src="' + icoP + '" alt=""></button></div><button id="fi-x" aria-label="' + esc(tr('close')) + '">✕</button></div>'
-      + '<div class="fi-tabs" role="tablist"><button data-m="geb" role="tab"><img src="' + icoH + '" alt="">' + esc(tr('tGeb')) + '</button><button data-m="bew" role="tab"><img src="' + icoP + '" alt="">' + esc(tr('tBew')) + '</button></div>'
+    card.innerHTML = '<div class="fi-top"><img src="' + lupe() + '" alt=""><input id="fiq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="' + esc(tr('ph')) + '"><div class="fi-tabs fi-tabs-i" role="tablist"><button data-m="geb" role="tab" title="' + esc(tr('tGeb')) + '" aria-label="' + esc(tr('tGeb')) + '"><img src="' + icoH + '" alt=""></button><button data-m="bew" role="tab" title="' + esc(tr('tBew')) + '" aria-label="' + esc(tr('tBew')) + '"><img src="' + icoP + '" alt=""></button><button data-m="fir" role="tab" title="' + esc(tr('tFir')) + '" aria-label="' + esc(tr('tFir')) + '"><img src="' + icoF + '" alt=""><img class="fi-lk" src="' + icoL + '" alt=""></button></div><button id="fi-x" aria-label="' + esc(tr('close')) + '">✕</button></div>'
+      + '<div class="fi-tabs" role="tablist"><button data-m="geb" role="tab"><img src="' + icoH + '" alt="">' + esc(tr('tGeb')) + '</button><button data-m="bew" role="tab"><img src="' + icoP + '" alt="">' + esc(tr('tBew')) + '</button><button data-m="fir" role="tab"><img src="' + icoF + '" alt="">' + esc(tr('tFir')) + '<img class="fi-lk" src="' + icoL + '" alt=""></button></div>'
       + '<div class="fi-chips fi-pchips">' + ['all'].concat(CLS).map(c => '<button data-pc="' + c + '">' + (c === 'all' ? '' : '<i style="background:' + CCOL[c] + '"></i>') + esc(c === 'all' ? tr('pAll') : tr(c)) + '<em>0</em></button>').join('') + '</div>'
       + '<div class="fi-frow"><button data-fopen="1">' + esc(tr('fBtn')) + '</button><button data-wopen="1">' + esc(tr('wBtn')) + '</button><div class="fi-fact"></div></div>'   // 28-FILTER
       + '<div class="fi-chips">' + CHIPS.map(c => '<button data-c="' + c + '">' + esc(tr(c)) + '</button>').join('') + '</div><div class="fi-sug"></div>'
@@ -650,8 +700,8 @@
     const q = $('fiq'); q.value = query;
     for (const ev of ['pointerdown', 'touchstart', 'wheel', 'mousedown']) card.addEventListener(ev, e => e.stopPropagation(), { passive: true });
     card.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') close(); }, true);
-    q.oninput = () => { if (mode === 'bew') { pquery = q.value; pselId = 0; plimit = 60; } else { query = q.value; typeSel = null; selId = 0; } render(); $('fi-list').scrollTop = 0; };
-    for (const tb of card.querySelectorAll('.fi-tabs')) tb.onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.m !== mode) setMode(b.dataset.m); };
+    q.oninput = () => { if (mode === 'fir') { fquery = q.value; } else if (mode === 'bew') { pquery = q.value; pselId = 0; plimit = 60; } else { query = q.value; typeSel = null; selId = 0; } render(); $('fi-list').scrollTop = 0; };
+    for (const tb of card.querySelectorAll('.fi-tabs')) tb.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.m === 'fir' && !firOffen()) { try { ui.toast(tr('firLock')); } catch (x) { /* egal */ } return; } if (b.dataset.m !== mode) setMode(b.dataset.m); };   /* 31-WUNSCH2: Firma gesperrt bis zur ersten eigenen Firma */
     card.querySelector('.fi-pchips').onclick = e => { const b = e.target.closest('button'); if (!b) return; pf.wohl = b.dataset.pc === 'all' ? [] : [b.dataset.pc]; plimit = 60; lastHtml = ''; render(true); $('fi-list').scrollTop = 0; };   // 28-FILTER
     card.querySelector('.fi-psort').onclick = e => { const b = e.target.closest('button'); if (!b) return; psort = b.dataset.s; LSs('fogwick_fipsort', psort); plimit = 60; render(); $('fi-list').scrollTop = 0; };
     card.querySelector('.fi-frow').onclick = e => { const b = e.target.closest('button'); if (!b) return;   // 28-FILTER
@@ -670,6 +720,7 @@
       if (e.target.closest('[data-fback]')) { setView('list'); return; } if (e.target.closest('[data-freset]')) { pf.amin = pf.amax = null; for (const k of FK) pf[k] = []; render(true); return; }
       const mo = e.target.closest('[data-more]'); if (mo) { plimit += 60; render(true); return; } const ak = e.target.closest('[data-akte]'); if (ak) { pselId = +ak.dataset.akte; pickP(pselId); return; } const pr = e.target.closest('[data-pid]'); if (pr) { pickP(+pr.dataset.pid); return; } const pn = e.target.closest('[data-pin]'); if (pn) { e.stopPropagation(); togglePin(+pn.dataset.pin); return; } const o = e.target.closest('[data-open]'); if (o) { const b = G.S.b.find(x => x.id === +o.dataset.open); if (b) openBuilding(b); return; } const r = e.target.closest('.fi-r'); if (r) pick(+r.dataset.id); };
     lastHtml = ''; setMode(mode); syncBtn();
+    hoehe(); requestAnimationFrame(hoehe);   /* 31-WUNSCH2 */
     clearInterval(refT); refT = setInterval(() => { if (!card) return clearInterval(refT); if (visible($('sheet')) || (window.STORY && STORY.showing)) { close(); return; } if (document.activeElement === q) return; if (mode === 'bew' && (performance.now() - lastScroll < 1500 || ++refN % 4)) return; render(); }, 1500);
     try { window.SND && SND.play && SND.play('klick'); } catch (e) { /* egal */ }
   }
@@ -681,6 +732,10 @@
 
   // ---------- iPhone-Tastatur: Panel sitzt über der Tastatur (wie baumenu.js) ----------
   let kbOn = false, kbOff = 0; const vv = window.visualViewport;
+  // 31-WUNSCH2: Fenster nie höher als der Bildschirm (Rand 8 px) – auch wenn es am PC verschoben wurde (pcfenster.js merkt dann nur die Lage, Höhe = auto).
+  // Nur die Liste scrollt (Mausrad, Touch, Balken). Größe ziehen am Griff unten rechts (pcfenster.js, gespeichert).
+  function hoehe() { if (!card || kbOn) return; const r = card.getBoundingClientRect(), lim = Math.max(160, Math.floor(innerHeight - 8 - Math.max(0, r.top))), v = lim + 'px'; if (card.style.getPropertyValue('max-height') !== v) card.style.setProperty('max-height', v, 'important'); }
+  setInterval(hoehe, 250); addEventListener('resize', () => setTimeout(hoehe, 30));
   const kbFit = () => { if (!kbOn || !card || !vv) return; const kb = Math.max(0, innerHeight - vv.height - vv.offsetTop); if (window.scrollY || document.documentElement.scrollTop) window.scrollTo(0, 0);
     if (kb < 80) { for (const k of ['bottom', 'top', 'height', 'max-height', 'min-height']) card.style.removeProperty(k); document.body.classList.remove('fikbd'); return; } document.body.classList.add('fikbd');
     card.style.setProperty('bottom', kb + 6 + 'px', 'important'); card.style.setProperty('top', 'auto', 'important'); card.style.setProperty('height', 'auto', 'important'); card.style.setProperty('max-height', Math.max(170, vv.height - 12) + 'px', 'important'); if (innerWidth > innerHeight) card.style.setProperty('min-height', Math.min(vv.height - 12, 220) + 'px', 'important'); else card.style.setProperty('min-height', Math.min(vv.height - 12, 300) + 'px', 'important'); };

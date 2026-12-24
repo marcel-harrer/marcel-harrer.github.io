@@ -384,7 +384,7 @@ film('theke', () => { const J = [], A = {};
     light: t => { dglow(80, -10, 170, '#ffb060', 0.32 * flick(t), 1.5); } });
   return { jobs: J, scenes: [s1, s2, s3, s4] }; });
 // ------------------------------------------------------------------------------------------------------
-// TISCH – Idas Schreibtisch im Rathaus (Fall 3): Rathaus in der Dämmerung → Schlüssel dreht sich im Schloss → Schloss ohne Kratzer → feuchter Tintenfleck
+// TISCH – Idas Schreibtisch im Rathaus (Fall 3): Rathaus in der Dämmerung → Schloss ohne Kratzer (Taschenlampe) → Schlüssel dreht sich, Lade geht auf → feuchter Tintenfleck
 // ------------------------------------------------------------------------------------------------------
 function brassPlate(B, cx, cy, w, h) { const br = P('#3a2408 #6a4a14 #a87a28 #d8aa48 #f6d880 #fff4c0'); for (let y = -h; y <= h; y++) for (let x = -w; x <= w; x++) { const e = Math.abs(x) === w || Math.abs(y) === h; B.set(cx + x, cy + y, pick(br, e ? 0.2 : 0.55 + (-x - y) / (w + h) * 0.35 + (N2((cx + x) * 0.5, (cy + y) * 0.5) - 0.5) * 0.12, x, y)); }
   for (const [sx, sy] of [[-w + 3, -h + 3], [w - 3, -h + 3], [-w + 3, h - 3], [w - 3, h - 3]]) { ell(B, cx + sx, cy + sy, 1.6, 1.6, br[1]); B.set(cx + sx - 1, cy + sy - 1, br[5]); B.set(cx + sx, cy + sy, br[0]); } }
@@ -403,17 +403,29 @@ film('tisch', () => { const J = [], A = {};
     fg: B => { for (let x = 0; x < B.w; x++) { const hh = 4 + N1(x * 0.3, 3) * 9; for (let j = 0; j < hh; j++) B.set(x + (j / hh) * Math.sin(x) * 2, H - 1 - j, pick(GRASSD, 0.05 + j / hh * 0.4, x, j)); } clump(B, 10, 150, 30, { seed: 81, dim: 0.55, pal: LEAFD, maxi: 4 }); clump(B, W + 54, 140, 30, { seed: 82, dim: 0.55, pal: LEAFD, maxi: 4 }); },
     parts: A => { A.bird = pts(5, 3, R => [R() * 300, 20 + R() * 30, R() * 6.28]); }, top: (t, A) => { for (const [x, y, ph] of A.bird) { const xx = (x + t * 18) % 340 - 10, yy = y + Math.sin(t + ph) * 3, up = Math.sin(t * 8 + ph) > 0; dp(xx, yy, '#1a1420'); dp(xx - 1, yy + (up ? -1 : 0), '#1a1420'); dp(xx + 1, yy + (up ? -1 : 0), '#1a1420'); } } });
   // Schublade: der Schlüssel dreht sich, die Lade gleitet auf
-  const s2 = closeup(J, A, 'lade', { d: 2.7, paint: (J, B, A) => { const light = (x, y) => cl(1 - Math.hypot(x - 40, y + 30) / 300, 0, 1) * 0.5;
+  const s2 = closeup(J, A, 'lade', { d: 2.2,   /* 31-BUG: kürzer, Film bleibt gleich lang */ paint: (J, B, A) => { const light = (x, y) => cl(1 - Math.hypot(x - 40, y + 30) / 300, 0, 1) * 0.5;
       fillJobs(J, B, (x, y) => { const pan = y > 30 && y < 150 && x > 30 && x < W - 14; let v = 0.12 + light(x, y) + (N2(x * 0.5, y * 0.03) - 0.5) * 0.2; if (pan) v += 0.12 + ((x - 30) % 60 < 2 ? -0.2 : 0); if (y === 30 || y === 149) v -= 0.3; return pick(WOOD, v, x, y); }, 0, H, 45);
       J.push(() => { brassPlate(B, 168, 92, 16, 20); keyhole(B, 168, 88, 1.5); for (const hx of [90, 246]) { for (let i = -14; i <= 14; i++) for (let j = 0; j < 5; j++) B.set(hx + i, 70 + j, pick(P('#3a2408 #6a4a14 #a87a28 #d8aa48 #f6d880'), 0.6 - j * 0.12, i, j)); } }); },
-    anim: (t, A) => { const r = ss(0.4, 1.5, t), bw = Math.max(1, Math.round(9 * Math.abs(Math.cos(r * Math.PI / 2)))), y = 88; // Schlüsselbart (sichtbar) + Reide (dreht sich: Breite schwankt)
+    anim: (t, A) => { const r = ss(0.25, 1.05, t), bw = Math.max(1, Math.round(9 * Math.abs(Math.cos(r * Math.PI / 2)))), y = 88; // Schlüsselbart (sichtbar) + Reide (dreht sich: Breite schwankt)
       for (let j = 0; j < 16; j++) dr(167, y - 16 + j, 3, 1, '#c89a3a'); dr(166, y - 16, 5, 1, '#f6d880'); for (let j = -6; j <= 6; j++) { const w = Math.round(bw * Math.sqrt(1 - (j * j) / 40)); dr(168 - w, y - 26 + j, w * 2 + 1, 1, j < -3 ? '#f6d880' : j > 3 ? '#8a6420' : '#d8aa48'); } if (bw > 3) dr(167, y - 27, 3, 3, '#3a2408');
-      const o = Math.round(ss(1.7, 2.4, t) * 4); if (o > 0) { dr(32, 30, W - 48, o, '#0a0604'); } },
-    light: t => { dglow(40, -20, 190, '#ffcf80', 0.3, 1.5); dglow(168, 70, 30, '#fff0b0', 0.15 + 0.15 * ss(0.4, 1.5, t), 1.2); } });
-  // Schloss nah: blank, kein Kratzer – eine Lupe gleitet darüber
-  const s3 = closeup(J, A, 'schloss', { d: 2.4, paint: (J, B, A) => { fillJobs(J, B, (x, y) => pick(WOOD, 0.2 + cl(1 - Math.hypot(x - 60, y + 30) / 320, 0, 1) * 0.45 + (N2(x * 0.4, y * 0.02) - 0.5) * 0.25, x, y), 0, H, 45); J.push(() => { brassPlate(B, 168, 92, 52, 64); keyhole(B, 168, 80, 5); }); },
-    anim: (t, A) => { const u = ss(0.2, 2.2, t), x = lerp(110, 230, u), y = 92 + Math.sin(u * 3) * 10; for (let a = 0; a < 6.28; a += 0.02) { const r = 26; dp(x + Math.cos(a) * r, y + Math.sin(a) * r, '#3a2412'); dp(x + Math.cos(a) * (r + 1), y + Math.sin(a) * (r + 1), '#c9973f'); dp(x + Math.cos(a) * (r + 2), y + Math.sin(a) * (r + 2), '#3a2412'); } for (let k = 0; k < 14; k++) dr(x + 18 + k, y + 18 + k, 4, 4, k < 2 ? '#3a2412' : '#8a5228'); dr(x - 14, y - 14, 4, 2, '#ffffff', 0.7); dr(x - 16, y - 11, 2, 4, '#ffffff', 0.7); },
-    light: t => { const g = ss(0.3, 1.8, t); dglow(lerp(100, 240, g), lerp(40, 140, g), 26, '#fff6d0', 0.45, 1.2); } });
+      const o = Math.round(ss(1.15, 1.7, t) * 4); if (o > 0) { dr(32, 30, W - 48, o, '#0a0604'); } },
+    light: t => { dglow(40, -20, 190, '#ffcf80', 0.3, 1.5); dglow(168, 70, 30, '#fff0b0', 0.15 + 0.15 * ss(0.25, 1.05, t), 1.2); } });
+  // Schloss nah (31-BUG): eine Taschenlampe streift das Schloss von außen – glattes Messing, kein einziger Kratzer am Schlüsselloch → jemand hatte den Schlüssel
+  const s3 = closeup(J, A, 'schloss', { d: 2.9, paint: (J, B, A) => { fillJobs(J, B, (x, y) => pick(WOOD, 0.2 + cl(1 - Math.hypot(x - 60, y + 30) / 320, 0, 1) * 0.45 + (N2(x * 0.4, y * 0.02) - 0.5) * 0.25, x, y), 0, H, 45); J.push(() => { brassPlate(B, 168, 92, 52, 64); keyhole(B, 168, 80, 5); }); },
+    anim: (t, A) => { const u = ss(0.15, 1.4, t), sx = lerp(124, 212, u), sy = 70 + Math.sin(u * Math.PI) * 8;
+      // Taschenlampe unten links (rotes Gehäuse, Chromkopf), zeigt auf den Lichtfleck
+      const hx = 62, hy = 146, an = Math.atan2(sy - hy, sx - hx), ca = Math.cos(an), sa = Math.sin(an);
+      for (let k = -46; k <= 0; k++) for (let w = -6; w <= 6; w++) { const hw = k > -12 ? 6 : 4.5; if (Math.abs(w) > hw) continue; const x = hx + ca * k - sa * w, y = hy + sa * k + ca * w, head = k > -12, ed = Math.abs(w) > hw - 1.2; dp(x, y, head ? (ed ? '#4a4e56' : w < -2 ? '#eef2f6' : '#a8b0b8') : (ed ? '#3a0c0a' : w < -1 ? '#c8463a' : (k + 30) % 9 === 0 ? '#5a1a14' : '#8a2a22')); }
+      for (let w = -5; w <= 5; w++) { dp(hx - sa * w + ca, hy + ca * w + sa, '#fff6d0'); dp(hx - sa * w, hy + ca * w, '#ffe8a0'); }
+      // Rand des Schlüssellochs: glatt poliert, glänzt dort, wo das Licht gerade ist (keine Kerben)
+      for (let a = 0; a < 6.283; a += 0.03) { const x = 168 + Math.cos(a) * 11.5, y = 80 + Math.sin(a) * 11.5; if (y > 86 && Math.abs(x - 168) < 7) continue; const g = cl(1 - Math.hypot(x - sx, y - sy) / 46, 0, 1); if (g > 0.05) dp(x, y, '#fff2b8', g * 0.9); }
+      for (let j = 0; j < 26; j++) for (const sd of [-1, 1]) { const x = 168 + sd * (5.5 + j / 26 * 3.5), y = 87 + j, g = cl(1 - Math.hypot(x - sx, y - sy) / 46, 0, 1); if (g > 0.05) dp(x + sd, y, '#fff2b8', g * 0.85); }
+      // Glanzstreifen im Lichtfleck (blankes Messing)
+      for (let k = -14; k <= 14; k++) { const x = sx + k, y = sy + k * 0.35; if (Math.hypot(x - 168, y - 80) < 10.5) continue; dp(x, y, '#fffbe6', 0.55 * (1 - Math.abs(k) / 15)); }
+      // Bildtext
+      const c = ss(1.45, 1.75, t); if (c > 0) { const s = tx({ de: 'KEIN KRATZER.', en: 'NOT A SCRATCH.' }), w = textW(s, 2), x0 = Math.round(168 - w / 2), y0 = 160;
+        dr(x0 - 6, y0 - 4, w + 12, 18, '#140c08', 0.72 * c); let x = x0; for (const ch of s) { const g = FONT[ch] || FONT[' ']; for (let j = 0; j < 5; j++) for (let i = 0; i < g[j].length; i++) if (g[j][i] === '#') dr(x + i * 2, y0 + j * 2, 2, 2, '#f6d880', c); x += (g[0].length + 1) * 2; } } },
+    light: t => { const u = ss(0.15, 1.4, t), sx = lerp(124, 212, u), sy = 70 + Math.sin(u * Math.PI) * 8; for (let k = 1; k <= 8; k++) { const f = k / 9; dglow(lerp(62, sx, f), lerp(146, sy, f), lerp(7, 26, f), '#fff6d0', 0.11, 1.4); } dglow(sx, sy, 36, '#fff6d0', 0.6, 1.2); } });
   // Tintenfleck, noch feucht: breitet sich aus und glänzt
   const s4 = closeup(J, A, 'tinte', { d: 2.6, paint: (J, B, A) => { const light = (x, y) => cl(1 - Math.hypot(x - 60, y + 20) / 300, 0, 1) * 0.45; planks(J, B, 0, H, 40, WOOD, light, 5);
       J.push(() => { for (let y = 26; y < 160; y++) for (let x = 40; x < 210; x++) { const e = x === 40 || y === 26; B.set(x + Math.round((y - 26) * 0.06), y, pick(PAPER, 0.7 + light(x, y) * 0.4 - (e ? 0.2 : 0) - (N1(x * 0.1, y * 0.1) - 0.5) * 0.1, x, y)); } for (let y = 44; y < 140; y += 12) for (let x = 56; x < 190; x++) if ((x * 7 + y) % 23 > 2) B.set(x + Math.round((y - 26) * 0.06), y, hex('#a89878'), 0.7);
@@ -422,7 +434,7 @@ film('tisch', () => { const J = [], A = {};
     anim: (t, A) => { const g = ss(0.2, 1.9, t), cx = 150, cy = 104, R0 = 4 + g * 26; for (let y = -R0 - 8; y <= R0 + 8; y++) for (let x = -R0 - 10; x <= R0 + 10; x++) { const an = Math.atan2(y, x), r = R0 * (0.82 + (N2(Math.cos(an) * 2 + 9, Math.sin(an) * 2) - 0.5) * 0.6) * (x > 0 ? 1.15 : 1); const d = Math.hypot(x * 0.9, y * 1.2); if (d > r) continue; dp(cx + x, cy + y, d > r - 1.5 ? '#1e2a5a' : '#0c1230'); }
       for (const [an, k] of A.blot) { const d = R0 * (1.1 + k), x = cx + Math.cos(an) * d, y = cy + Math.sin(an) * d * 0.8; if (g > 0.3) dp(x, y, '#18264e'); } dr(cx - R0 * 0.4, cy - R0 * 0.35, Math.max(1, R0 * 0.3), 1, '#5a7ac8'); dp(cx - R0 * 0.4 + 1, cy - R0 * 0.35 - 1, '#9ab4f0'); },
     light: t => { dglow(60, -10, 180, '#ffcf80', 0.3, 1.5); } });
-  return { jobs: J, scenes: [s1, s2, s3, s4] }; });
+  return { jobs: J, scenes: [s1, s3, s2, s4] }; });   /* 31-BUG: erst das Schloss prüfen, dann geht die Lade auf */
 function clockFace(B, cx, cy, r, hh, mm) { ell(B, cx, cy, r + 1, r + 1, hex('#3a2a14')); ell(B, cx, cy, r, r, hex('#c89a3a')); ell(B, cx, cy, r - 1.5, r - 1.5, hex('#f2ead2')); for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; B.set(cx + Math.round(Math.cos(a) * (r - 3)), cy + Math.round(Math.sin(a) * (r - 3)), hex('#5a4a3a')); }
   if (hh != null) { const ah = ((hh % 12) + mm / 60) / 12 * 6.283 - 1.5708, am = mm / 60 * 6.283 - 1.5708; line(B, cx, cy, cx + Math.cos(ah) * r * 0.5, cy + Math.sin(ah) * r * 0.5, hex('#1c1410')); line(B, cx, cy, cx + Math.cos(am) * r * 0.78, cy + Math.sin(am) * r * 0.78, hex('#1c1410')); B.set(cx, cy, hex('#c8342c')); } }
 // ------------------------------------------------------------------------------------------------------

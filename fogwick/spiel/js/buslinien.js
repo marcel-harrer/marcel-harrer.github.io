@@ -127,7 +127,7 @@ function naechsteFahrt(L, bu, m) { const P = L.plan; if (!P) return -1; for (let
 function busStep(L, R, bu, dt, m) {
   const n = R.halte.length, last = 2 * n - 2, P = L.plan, VK = window.VERKEHR;
   if (n < 2 || !VK) { if (!bu.c.hid) busReset(bu); return; }
-  if (m >= ZU || m < OPEN) { if (bu.ph !== 'depot') { for (const tr of bu.load) { tr.on = 0; tr.fertig = 1; aussteigen(R, tr, posStop(0, n)); } busReset(bu); } return; }   // Nacht: Depot (ausgeblendet an Halt 1)
+  if (m >= ZU || m < OPEN) { if (bu.ph !== 'depot') { for (const tr of bu.load) { tr.on = 0; tr.fertig = 1; } busReset(bu); } return; }   /* 31-BUG: kein Aussteigen ohne Bus am Halt */ // Nacht: Depot (ausgeblendet an Halt 1)
   bu.tw -= dt;
   if (!P) {   // Probefahrt (Bus 1), andere Busse warten an Halt 1
     if (bu.k > 0 || m > LAST) { if (bu.ph === 'depot' || bu.c.hid) { bu.ph = 'park'; parken(L, bu); } return; }

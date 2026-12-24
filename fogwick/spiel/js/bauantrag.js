@@ -50,7 +50,7 @@ const TXT = {
   pWagen: L('gleich neben den anderen Wohnwagen', 'right next to the other trailers'), pFrei: L('ein freies Stück an der Straße', 'a free lot by the road'),
   // Knöpfe
   ansehen: L('Platz ansehen', 'View the spot'), spaeter: L('Später', 'Later'), ja: L('Ja ({g} G)', 'Yes ({g} G)'), jaZ: L('Ja + {g} G Zuschuss', 'Yes + {g} G grant'),
-  schieben: L('Verschieben', 'Move'), nein: L('Nein', 'No'), jaPacht: L('Ja, gern', 'Yes, gladly'),
+  schieben: L('Platzieren', 'Place'), /* 31-WUNSCH2 */ nein: L('Nein', 'No'), jaPacht: L('Ja, gern', 'Yes, gladly'),
   leiste: L('Vorschlag von {n}', 'Proposed by {n}'),
   // Antworten
   neinSatz: L('Schade. Vielleicht nächstes Jahr.', 'Too bad. Maybe next year.'), neinSatz2: L('Na gut. Ich überlege mir etwas anderes.', 'All right. I will think of something else.'),
@@ -445,10 +445,10 @@ function ja(rec) {
   return ok && S().b.length > n0;
 }
 function schieben(rec) {
-  const g = geldJetzt(rec); if (g.zusch > 0 && S().gold < g.zusch) { toast(fill(tx(TXT.keinGeld), { g: fmt(g.zusch - S().gold) })); return; }
+  const g = geldJetzt(rec); if (g.zusch > 0 && S().gold < g.zusch) { toast(fill(tx(TXT.keinGeld), { g: fmt(g.zusch - S().gold) })); return false; }
   ende(true); modus = { rec, g, schieben: 1 }; const Gg = G();
   try { Gg.setGhost(rec.t); SIM().setRot(rec.r); Gg.ghostTo(rec.x, rec.y); if (W.ui && W.ui.placing) W.ui.placing(); } catch (e) { console.warn('BAUANTRAG schieben', e); modus = null; }
-}
+  return !!modus; }
 // place()-Haken (sim.js // BAUANTRAG): Anteil, den der Antragsteller (+ Kredit) für diesen Bau beisteuert
 function anteil(tp) { if (!modus || modus.rec.t !== tp) return 0; const g = geldJetzt(modus.rec); modus.g = g; return g.eigen + g.kredit; }
 function zahle(tp) { if (!modus || modus.rec.t !== tp) return 0; const p = pById(modus.rec.pid), g = modus.g || geldJetzt(modus.rec); if (!p) return 0; const ausTopf = Math.min(g.eigen, modus.rec.topf || 0), eig = ausTopf + Math.min(g.eigen - ausTopf, Math.max(0, p.geld)); p.geld -= eig - ausTopf; modus.rec.topf = 0;   // Spar-Topf zuerst
@@ -490,8 +490,8 @@ function wrapRead() { const St = W.STORY; if (!St || !St.readPost || St._bauA) r
 let ansicht = null;   // { rec }
 function zeige(rec) {
   if (!rec || st().offen !== rec || rec.spart) return; if (G().ghost || G().tool) return; ansicht = { rec }; const [w, h] = dims(rec.t, rec.r), tx2 = (rec.x + w / 2) * 16, ty2 = (rec.y + h / 2) * 16;
-  try { const c0 = G().cine.get(), t0 = performance.now(), D = 800, ease = k => k * k * (3 - 2 * k); const go = () => { if (!ansicht || ansicht.rec !== rec) return; const k = Math.min(1, (performance.now() - t0) / D), e = ease(k); G().focus(c0.x + (tx2 - c0.x) * e, c0.y + (ty2 - c0.y) * e); if (k < 1) requestAnimationFrame(go); }; requestAnimationFrame(go); } catch (e) { /* egal */ }
-  leiste();
+  try { const c0 = G().cine.get(), t0 = performance.now(), D = 800, ease = k => k * k * (3 - 2 * k); const go = () => { if (!ansicht || ansicht.rec !== rec) return; const k = Math.min(1, (performance.now() - t0) / D), e = ease(k); G().focus(c0.x + (tx2 - c0.x) * e, c0.y + (ty2 - c0.y) * e); if (k < 1) requestAnimationFrame(go); else if (rec.art !== 'pacht' && !G().ghost && !G().tool && !schieben(rec)) { ansicht = { rec }; leiste(); } }; requestAnimationFrame(go); } catch (e) { /* egal */ }
+  leiste();   /* 31-WUNSCH2: nach dem Flug sofort im Platzieren-Modus (Gebäude hängt am Finger, Kosten in der Bau-Leiste, „Bauen“ = Ja); Abbrechen → zurück zum Vorschlag */
 }
 function ende(keepRec) { ansicht = null; leiste(); }
 // 28-EIGEN: Drehen schon in der Leiste (Q/E, Knopf): Bau-Geist dreht um seine Mitte; ungültig → nächste Richtung, sonst bleibt es
@@ -740,13 +740,18 @@ function tapEin(X, Y, rec) { const [w, h] = dims(rec.t, rec.r);
   let inn = X >= rec.x * 16 - 6 && X <= (rec.x + w) * 16 + 6 && Y >= rec.y * 16 - 6 && Y <= (rec.y + h) * 16 + 6;
   if (!inn) { const ax = (rec.x + w) * 16, ay = rec.y * 16; inn = X >= ax - 4 && X <= ax + 36 && Y >= ay - 36 && Y <= ay + 6; }   // Schild rechts daneben (Boden dahinter)
   if (!inn) return false; if (rec.plan) return planOeffne(rec.k);   /* 28-BAUPLATZ */ try { W.STORY.readPost(rec.id); } catch (e) { return false; } return true; }
+// 31-WUNSCH2: in der Umschau (render.js, nur OVR) – Treffer-Fläche mind. ~22 Bildschirmpunkte um Feld + Schild, gleicher Brief wie nah
+function tapOv(X, Y, sc) { if (ansicht) return false; const m = Math.max(6, 22 / Math.max(0.05, sc || 1));
+  for (const r of steckListe()) { const [w, h] = dims(r.t, r.r), x0 = r.x * 16 - m, x1 = (r.x + w) * 16 + 36 + m, y0 = r.y * 16 - 36 - m, y1 = (r.y + h) * 16 + m;
+    if (X >= x0 && X <= x1 && Y >= y0 && Y <= y1) { if (r.plan) return planOeffne(r.k); try { W.STORY.readPost(r.id); } catch (e) { return false; } return true; } }
+  return false; }
 // sim.js ghostWish: Ring um den Traumplatz beim Verschieben
-function wunsch(tp, x, y) { if (!modus || !modus.schieben || modus.rec.t !== tp) return null; const r = modus.rec, p = pById(r.pid); if (!p) return null; const dist = Math.abs(x - r.wx) + Math.abs(y - r.wy); return { name: p.first, hx: r.wx, hy: r.wy, r: 3, ok: dist <= 3, dist }; }
+function wunsch(tp, x, y) { if (!modus || !modus.schieben || modus.rec.t !== tp) return null; const r = modus.rec, p = pById(r.pid); if (!p) return null; const dist = Math.abs(x - r.wx) + Math.abs(y - r.wy); return { name: p.first, hx: r.wx, hy: r.wy, r: 6, ok: dist <= 6, dist }; }   /* 31-WUNSCH2: Bereich doppelt so groß (sim.js bauaFertig: Bonus bis 6) */
 
 // ---------- Öffentliche Schnittstelle ----------
 const BAUANTRAG = {
   CFG, TXT,
-  tick, lies, anteil, zahle, gebaut, draw, drawOv, welt, figuren, tapAt, wunsch,
+  tick, lies, anteil, zahle, gebaut, draw, drawOv, welt, figuren, tapAt, tapOv /* 31-WUNSCH2 */, wunsch,
   drehe,   // 28-EIGEN
   get plaetze() { const B = st(); return B && B.pl ? JSON.parse(JSON.stringify(B.pl)) : {}; }, planOeffne, planTakt() { plSig = ''; planTakt(); },   // 28-BAUPLATZ (Test)
   gruenderSuchen, gruenderStatus, GRTXT: () => ({ suchen: tx(TXT.grSuchen), gesucht: tx(TXT.grGesucht) }),   // GRUENDER (ui.js Lieferkette)

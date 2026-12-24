@@ -242,7 +242,7 @@ body.dlg-open #dock{visibility:hidden}
 @media (max-height:480px) and (min-width:640px){.kf-grid{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:12px}.kf-l h2{font-size:22px;line-height:1}.kf-l .kf-sub{font-size:15px;line-height:1.15}.kf-l .kf-now{margin:3px 0}.kf-l .row{flex-wrap:wrap;gap:5px;margin-top:4px}.kf-l .row button{flex:1 1 40%;min-height:36px;font-size:15px;padding:2px 4px;white-space:nowrap}.kf-r{padding-right:50px}.kf-hd{padding-right:0}.kf-l .kf-port{width:72px;height:72px}.kf-l .kf-port .kpc{width:66px;height:66px}.kf-tiles{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0;gap:4px}.kf-tiles button{min-height:40px;padding:1px 8px}.kf-tiles b{font-size:16px}.kf-tiles small{font-size:13px}.kf-subh{margin-top:0}.kf-subh button{min-height:34px}.kf-tabs{margin-top:0;gap:2px}.kf-tabs button{font-size:13px;min-height:34px;padding:2px 2px;flex:0 1 auto}.kf-big .kpc{width:84px;height:84px}.kf-pane{min-height:0}}
 @media (max-width:420px){.kf-tabs button{font-size:14px;padding:2px 2px}}
 .kf-hd{display:flex;gap:10px;align-items:flex-start;padding-right:46px}
-/* 27B-MENSCHEN: Lebensweg, Siegel, Erreicht, Fragen, Chip-Punkte */.lw-satz{margin:2px 0 3px;font-size:18px;color:#5a300a;font-style:italic}.lw-wort{font-size:15px;color:var(--ink);opacity:.85}.lw-seals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:4px 0}.lw-s{display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.05;min-width:0}.lw-s img{width:48px;height:48px;image-rendering:pixelated}.lw-s b{font-weight:400;font-size:15px;color:var(--brass-hi);max-width:100%;overflow-wrap:anywhere}.lw-s small{font-size:13px;opacity:.8;max-width:100%;overflow-wrap:anywhere}.lw-s.grau b{opacity:.6;color:var(--ink)}.lw-sagt{font-size:17px;font-style:italic;margin:2px 0}.lw-lock{display:flex;align-items:center;gap:6px;margin:4px 0;padding:4px 8px;border:1px dashed #8a6a3a;background:#00000030;font-size:16px;opacity:.9}.lw-er{list-style:none;margin:2px 0;padding:0}.lw-er li{display:flex;gap:6px;align-items:flex-start;margin:2px 0;font-size:16px;line-height:1.1}.lw-er li .kico{margin-top:3px;flex:none}.lw-er small{opacity:.75;font-size:14px}.lw-er li.z span{color:#ffd27a}.lw-q{display:flex;flex-direction:column;gap:6px;margin-top:4px}.lw-qi button{width:100%;min-height:40px;text-align:left;font-size:17px}.lw-qi button small{font-size:13px;opacity:.8}.lw-qi button[disabled]{opacity:.6}.lw-ans{margin:3px 0 0 6px;font-size:16px;font-style:italic;line-height:1.12}.lw-kasse{margin:2px 0 0;opacity:.9}#kfrow button.on{border-color:#f5d88a}
+/* 27B-MENSCHEN: Lebensweg, Siegel, Erreicht, Fragen, Chip-Punkte */.lw-satz{margin:2px 0 3px;font-size:18px;color:#5a300a;font-style:italic}.lw-wort{font-size:15px;color:var(--ink);opacity:.85}.lw-seals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:4px 0}.lw-s{display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.05;min-width:0}.lw-s img{width:48px;height:48px;image-rendering:pixelated}.lw-s b{font-weight:400;font-size:15px;color:var(--brass-hi);max-width:100%;overflow-wrap:anywhere}.lw-s small{font-size:13px;opacity:.8;max-width:100%;overflow-wrap:anywhere}.lw-s.grau b{opacity:.6;color:var(--ink)}.lw-s small.lw-weg{color:#9a3018;opacity:1}.kf-tiles button.kf-neu{position:relative;background:linear-gradient(#fff1b8,#ffd97a);border-color:#c8901e;box-shadow:0 0 0 2px rgba(240,190,60,.55)}.kf-tiles button.kf-neu small{color:#5a3a0a;opacity:1}.kf-stern{position:absolute;right:6px;top:50%;margin-top:-9px;width:18px;height:18px;image-rendering:pixelated}.kf-tiles button.kf-neu b{padding-right:20px}.lw-sagt{font-size:17px;font-style:italic;margin:2px 0}.lw-lock{display:flex;align-items:center;gap:6px;margin:4px 0;padding:4px 8px;border:1px dashed #8a6a3a;background:#00000030;font-size:16px;opacity:.9}.lw-er{list-style:none;margin:2px 0;padding:0}.lw-er li{display:flex;gap:6px;align-items:flex-start;margin:2px 0;font-size:16px;line-height:1.1}.lw-er li .kico{margin-top:3px;flex:none}.lw-er small{opacity:.75;font-size:14px}.lw-er li.z span{color:#8a5200;font-weight:bold}.lw-q{display:flex;flex-direction:column;gap:6px;margin-top:4px}.lw-qi button{width:100%;min-height:40px;text-align:left;font-size:17px}.lw-qi button small{font-size:13px;opacity:.8}.lw-qi button[disabled]{opacity:.6}.lw-ans{margin:3px 0 0 6px;font-size:16px;font-style:italic;line-height:1.12}.lw-kasse{margin:2px 0 0;opacity:.9}#kfrow button.on{border-color:#f5d88a}
 #kpins .lwd{position:absolute;left:3px;bottom:1px;display:flex;gap:2px;padding:1px 2px;background:#1a1008b8;border-radius:2px;pointer-events:none}#kpins .lwd i{display:block;width:7px;height:4px;background:#4a3a2c;border:1px solid #1a1008}#kpins .lwd i.on{background:#c8283a;box-shadow:inset 0 1px 0 #ff8a7a}#kpins.kc .lwd{left:5px;bottom:3px}#kpins.kc .lwd i{width:6px;height:3px}
 .kf-port{flex:none;width:100px;height:100px;border:3px solid var(--brass);border-radius:4px;background:radial-gradient(circle at 50% 40%,#5a4028,#22150b);box-shadow:inset 0 0 0 2px #1a0f08}
 .kf-port .kpc{width:94px;height:94px;display:block;image-rendering:pixelated}
@@ -407,14 +407,26 @@ function postZTick() {
 addEventListener('pointerdown', e => { if (postZ && e.target && e.target.tagName === 'CANVAS' && !$('kdlg') && !sheetKind) postZStop(); }, true);   // Spieler tippt selbst in die Welt → nichts aufdrängen
 // ---------- Hilfen ----------
 function sheet(kind, html, obj, cls) {
-  clearInterval(sheetT); sheetKind = kind; sheetObj = obj || null;
+  clearInterval(sheetT); sheetKind = kind; sheetObj = obj || null; clearTimeout(akT);
+  const pinF = kind === 'file' && !!akPin;   // 31-WUNSCH2: angeheftete Akte – kein Halt, kein Abbruch des Bau-Schattens, Karte bleibt bedienbar
   if (document.getElementById('sfb-panel')) safe(() => ui.closeArrivals && ui.closeArrivals());   // nie Ankunfts-Tafel und Fenster zugleich
-  if (kind !== 'build' && (mode || safe(() => GG().ghost, null))) toolOff();   // kein Bau-Schatten unter anderen Fenstern
-  safe(() => GG().hold(kind !== 'build'));                                      // Spielzeit steht, solange Akte/Tafel offen ist
-  const s = $('sheet'); s.className = cls || '';
-  document.body.classList.add('ksheet'); s.innerHTML = '<button class="x" id="sx" aria-label="' + esc(T('close')) + '">✕</button>' + html; s.hidden = false; $('sx').onclick = () => ui.close();
+  if (!pinF && kind !== 'build' && (mode || safe(() => GG().ghost, null))) toolOff();   // kein Bau-Schatten unter anderen Fenstern
+  safe(() => GG().hold(!pinF && kind !== 'build'));                                      // Spielzeit steht, solange Akte/Tafel offen ist
+  const s = $('sheet'); s.className = cls || ''; if (pinF) s.classList.add('kpinned');
+  document.body.classList.toggle('ksheet', !pinF); document.body.classList.toggle('kakpin', pinF); s.innerHTML = '<button class="x" id="sx" aria-label="' + esc(T('close')) + '">✕</button>' + html; s.hidden = false; $('sx').onclick = () => { if (sheetKind === 'file' && akPin) akLoesen(true); else ui.close(); };
   return s;
 }
+// 31-WUNSCH2: Akte angeheftet offen lassen (Knopf mit Pin oben in der Akte, Leertaste). Andere Fenster legen sich kurz darüber; sind sie zu, kommt die Akte zurück.
+let akPin = 0, akT = 0;
+function akApply() { const s = $('sheet'); if (!s || sheetKind !== 'file') return; const on = !!akPin; s.classList.toggle('kpinned', on); document.body.classList.toggle('ksheet', !on); document.body.classList.toggle('kakpin', on); safe(() => GG().hold(!on)); akBtn(); }
+function akBtn() { const s = $('sheet'); if (!s || sheetKind !== 'file') return; let b = $('kakpb'); if (!b) { b = document.createElement('button'); b.id = 'kakpb'; b.type = 'button'; b.className = 'ghost'; s.appendChild(b); b.onclick = e => { e.stopPropagation(); akToggle(); }; }
+  const on = !!akPin, tx = t(on ? 'w2_akLos' : 'w2_akAuf'); b.innerHTML = akIco() + '<span>' + esc(tx) + '</span>'; b.title = tx + ' (' + t('w2_akTaste') + ')'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+let akIcoU = ''; const akIco = () => { if (!akIcoU) { const c = document.createElement('canvas'); c.width = c.height = 12; const x = c.getContext('2d'), P = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+  P(4, 0, 5, 1, '#7a1a10'); P(3, 1, 7, 4, '#7a1a10'); P(4, 1, 5, 3, '#e04a38'); P(5, 1, 2, 1, '#ff9a88'); P(2, 5, 9, 1, '#7a1a10'); P(5, 6, 2, 5, '#6a6a72'); P(5, 6, 1, 5, '#b8b8c0'); akIcoU = c.toDataURL(); } return '<img class="kakico" alt="" src="' + akIcoU + '">'; };
+function akToggle() { const o = sheetObj, id = o && (o.id !== undefined ? o.id : o); if (sheetKind !== 'file' || id == null) return false; akPin = akPin ? 0 : id; akApply(); safe(() => ui.update()); return true; }
+function akLoesen(zu) { akPin = 0; if (zu) ui.close(); else akApply(); }
+addEventListener('keydown', e => { if (e.code !== 'Space' && e.key !== ' ') return; if (e.ctrlKey || e.metaKey || e.altKey) return; const tg = e.target; if (tg && (/^(input|textarea|select)$/i.test(tg.tagName) || tg.isContentEditable)) return;
+  if (sheetKind !== 'file') return; e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; akToggle(); }, true);   // Leertaste in der Akte = anheften/lösen (sonst Pause wie bisher)
 function bar(v, col) { return '<span class="kbar"><i style="width:' + Math.max(0, Math.min(100, v || 0)) + '%;background:' + col + '"></i></span>'; }
 let lastCat = null, lastSub = {};
 try { lastCat = localStorage.getItem('nebeltal_cat'); } catch (e) { /* kein Speicher */ }
@@ -468,6 +480,12 @@ function pinDots(ds) {   // höchstens 1× je Sekunde
     out[d.id] = { dot, s }; }
   return (pinX.dots = out);
 }
+// 31-WUNSCH2: Baumenü – welche angehefteten Personen wünschen sich dieses Gebäude (Porträt + Vorname wie die Anheft-Schilder)
+const bmPort = {};
+function bmWishers(t0) { const S0 = safe(() => GG().S, null); if (!S0) return []; pinSync(); const o = [], seen = new Set();
+  for (const w of S0.wishes || []) { if (w.t !== t0 || seen.has(w.pid)) continue; const p = safe(() => SIM.personById(w.pid), null); if (!p) continue; seen.add(w.pid); o.push({ id: p.id, first: p.first || '', pin: pins.includes(p.id) }); }
+  return o.sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0)); }
+function bmPinWish(t0) { return bmWishers(t0).filter(x => x.pin).map(x => { const d = safe(() => GG().person(x.id), null); if (!d) return null; const k = x.id + ':' + d.moodKey; let u = bmPort[k]; if (!u) { const c = safe(() => portrait(d.look, d.moodKey, 0, d), null); u = bmPort[k] = c ? c.toDataURL() : ''; } return Object.assign({ url: u }, x); }).filter(Boolean); }
 function drawPins() {
   const box = $('kpins'); if (!box) return; const G = GG(); if (!G.person) { box.innerHTML = ''; return; } pinSync();   // 27B-MENSCHEN
   const ds = pins.map(id => safe(() => G.person(id), null)).filter(Boolean); if (ds.length !== pins.length && G.S && G.S.people) { pins = ds.map(d => d.id); savePins(); }
@@ -512,6 +530,75 @@ function naTick() { const box = $('toasts'); if (!box || (!NAQ.length && !box.ch
 Object.assign(I18N.de, { k_tb: 'Tagebuch', k_tbSo: 'Was bisher geschah', k_tbLeer: 'Noch keine Einträge. Was Rosie und die anderen erzählen, steht hier zum Nachlesen.', k_tbKap: 'Kapitel {n}', k_tbTag: 'Tag {n}', k_tbFrueher: 'früher', k_tbNeu: '{n} neu', k_flMehr: 'lesen' });
 Object.assign(I18N.en, { k_tb: 'Journal', k_tbSo: 'The story so far', k_tbLeer: 'No entries yet. What Rosie and the others tell you is kept here to read again.', k_tbKap: 'Chapter {n}', k_tbTag: 'Day {n}', k_tbFrueher: 'earlier', k_tbNeu: '{n} new', k_flMehr: 'read' });
 let kflOn = 0;
+// 31-WUNSCH2: erledigte Aufgaben – sichtbar, abgeschlossen (grüner Pixel-Haken, ausgegraut, kein Knopf), einklappbar „Erledigt (n)“.
+// Gerade fertig gewordene erscheinen kurz als Karte mit Haken-Effekt, dann rutschen sie in den Block. Offenes Fenster prüft jede Sekunde auf neu Erledigtes.
+let hakURL = ''; const haken = () => { if (!hakURL) { const c = document.createElement('canvas'); c.width = c.height = 12; const x = c.getContext('2d'), P = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+  P(0, 0, 12, 12, '#2f7a2a'); P(1, 1, 10, 10, '#6fd08a'); const pts = [[2, 6], [3, 7], [4, 8], [5, 7], [6, 6], [7, 5], [8, 4], [9, 3]]; for (const [a, b] of pts) { P(a, b, 2, 2, '#fff8e6'); } P(1, 1, 10, 1, '#9ff0b0'); hakURL = c.toDataURL(); } return '<img class="khak" alt="" src="' + hakURL + '">'; };
+const gSeen = new Set(); let gSeenInit = false, gNeu = [], gOpen = { story: false, brett: false }, gTimer = 0, gSig = '';
+function gDoneHtml(art, list) { if (!list.length) return ''; const neu = gSeenInit ? list.filter(o => !gSeen.has(o.k)) : []; for (const o of neu) gNeu.push(o.k);
+  const fertig = neu.map(o => '<div class="kg-act kfertig"><b>' + haken() + ' ' + esc(o.title) + '</b><em>' + esc(t('w2_erl', { g: fmt(o.gold) })) + '</em></div>').join('');
+  const rest = list.filter(o => !neu.includes(o));
+  return fertig + (rest.length ? '<details class="kdone" data-art="' + art + '"' + (gOpen[art] ? ' open' : '') + '><summary>' + haken() + ' ' + esc(t('w2_erlN', { n: rest.length })) + '</summary><ul>' + rest.map(o => '<li>' + haken() + '<span>' + esc(o.title) + '</span><em>' + esc(o.gold ? t('w2_erl', { g: fmt(o.gold) }) : t('w2_erl0')) + '</em></li>').join('') + '</ul></details>' : ''); }
+function gSigNow() { return safe(() => (window.STORY && STORY.list ? STORY.list.filter(q => q.done).length : 0) + ':' + (window.BRETT && BRETT.on ? BRETT.done + ':' + BRETT.list.map(v => v.cur).join(',') : ''), ''); }
+function gDoneWire() { gDoneCss(); const sh = $('sheet'); if (!sh) return;
+  for (const d of sh.querySelectorAll('details.kdone')) d.addEventListener('toggle', () => { gOpen[d.dataset.art] = d.open; });
+  /* alles jetzt Gezeigte gilt als gesehen; neu Erledigtes wird nach dem Effekt (1,8 s) in den Block geschoben */
+  const merken = () => { safe(() => { for (const q of (STORY.list || [])) if (q.done) gSeen.add('s:' + q.title); }); safe(() => { for (const h of (BRETT.hist || [])) gSeen.add('b:' + h.type + ':' + h.day + ':' + h.title); }); gSeenInit = true; };
+  const hatte = gNeu.length; gNeu = []; merken(); gSig = gSigNow();
+  if (hatte) setTimeout(() => { if (sheetKind === 'goals') { const b = sh.querySelector('.body'), st = b ? b.scrollTop : 0; ui.goals(); const b2 = $('sheet').querySelector('.body'); if (b2) b2.scrollTop = st; } }, 1800);
+  clearInterval(gTimer); gTimer = setInterval(() => { if (sheetKind !== 'goals') { clearInterval(gTimer); return; } const s2 = gSigNow(); if (s2 !== gSig) { gSig = s2; const b = sh.querySelector('.body'), st = b ? b.scrollTop : 0; gSeenInit = true; ui.goals(); const b2 = $('sheet').querySelector('.body'); if (b2) b2.scrollTop = st; } }, 1000); }
+// 31-WUNSCH2: Bau-Schatten in der Umschau (render.js renderOverview ruft OVGHOST): Grundriss mit Außenlinie (gültig warm-gold, ungültig sanft rot),
+// Eingang, Wunschplatz-Bereich und Haus-Bild; Weg-Plan zeichnet ui.roadCheck wie nah (gelbe Punkte, G.clientOf stimmt in jeder Zoomstufe).
+// 31-WUNSCH2: Boden-Hervorhebung beim Platzieren (render.js ruft BAUBODEN im Licht-Bild): saubere, leicht leuchtende Außenlinie um den Grundriss
+// (gültig warm-weiß/gold, ungültig sanftes Rot nur an der Linie), innen nur ein Hauch Tönung; Wunschbereich = zart getönte Fläche + weiche Randlinie.
+window.BAUBODEN = o => { const { ghost: g, d, ok, cx, cy, VW, VH, fR, fG, fB, NOF, toScreen, tintTile, tS } = o, pu = 0.5 + 0.5 * Math.sin(tS * 2.6);
+  const px = (vx, vy, c, a) => { vx = Math.round(vx); vy = Math.round(vy); if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) return; const q = vy * VW + vx; fR[q] = fR[q] * (1 - a) + c[0] * a; fG[q] = fG[q] * (1 - a) + c[1] * a; fB[q] = fB[q] * (1 - a) + c[2] * a; NOF[q] = 1; };
+  const seg = (ax, ay, bx, by, c, a, glow) => { const p = toScreen(ax, ay, 0), q = toScreen(bx, by, 0), n = Math.max(1, Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1]))));
+    for (let k = 0; k <= n; k++) { const X = p[0] + (q[0] - p[0]) * k / n - cx, Y = p[1] + (q[1] - p[1]) * k / n - cy; px(X, Y, c, a); px(X, Y - 1, c, a * 0.85); if (glow) { px(X, Y + 1, glow, 0.35); px(X, Y - 2, glow, 0.35); px(X - 1, Y, glow, 0.25); px(X + 1, Y, glow, 0.25); } } };
+  /* Wunschbereich: Felder mit Manhattan-Abstand ≤ r um den Wunschplatz, nur Boden, Randlinie an den Außenkanten */
+  for (const w of o.wish || []) { const r = w.r || 3, inA = (x, y) => Math.abs(x - w.hx) + Math.abs(y - w.hy) <= r, fc = w.ok ? [1.0, 1.9, 1.15] : [2.0, 1.75, 1.05], lc = w.ok ? [1.5, 2.6, 1.6] : [2.6, 2.25, 1.35];
+    for (let y = w.hy - r; y <= w.hy + r; y++) for (let x = w.hx - r; x <= w.hx + r; x++) { if (!inA(x, y)) continue; tintTile(x, y, fc, 0.13, cx, cy, 2);
+      if (!inA(x, y - 1)) seg(x * 16, y * 16, (x + 1) * 16, y * 16, lc, 0.7); if (!inA(x, y + 1)) seg(x * 16, (y + 1) * 16, (x + 1) * 16, (y + 1) * 16, lc, 0.7); if (!inA(x - 1, y)) seg(x * 16, y * 16, x * 16, (y + 1) * 16, lc, 0.7); if (!inA(x + 1, y)) seg((x + 1) * 16, y * 16, (x + 1) * 16, (y + 1) * 16, lc, 0.7); }
+    tintTile(w.hx, w.hy, lc, 0.35, cx, cy, 2); }
+  /* Grundriss */
+  const x0 = g.x * 16, y0 = g.y * 16, x1 = (g.x + d.w) * 16, y1 = (g.y + d.h) * 16, lc = ok ? [2.9, 2.55, 1.7] : [2.6, 0.85, 0.7], gl = ok ? [2.2, 1.7, 0.7] : [1.8, 0.4, 0.3], a = ok ? 0.8 + 0.2 * pu : 0.95;
+  for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) tintTile(g.x + i, g.y + j, ok ? [2.3, 2.1, 1.5] : [1.6, 0.6, 0.5], ok ? 0.1 + 0.05 * pu : 0.08, cx, cy, 2);
+  seg(x0, y0, x1, y0, lc, a, gl); seg(x1, y0, x1, y1, lc, a, gl); seg(x1, y1, x0, y1, lc, a, gl); seg(x0, y1, x0, y0, lc, a, gl);
+  return true; };
+const ovImg = {};
+window.OVGHOST = (ctx, toScreen, cam, SC, g) => { const d = safe(() => SIM.PD(g.t), null); if (!d) return; const ok = safe(() => GG().canGhost(), false), warten = !!(ui.wegW && ui.wegW.warten && !ui.wegW.plan);
+  const P = (X, Y) => { const s0 = toScreen(X * 16, Y * 16, 0); return [(s0[0] - cam.x) * SC, (s0[1] - cam.y) * SC]; };
+  const poly = (x0, y0, w, h) => { const a = [P(x0, y0), P(x0 + w, y0), P(x0 + w, y0 + h), P(x0, y0 + h)]; ctx.beginPath(); ctx.moveTo(a[0][0], a[0][1]); for (let i = 1; i < 4; i++) ctx.lineTo(a[i][0], a[i][1]); ctx.closePath(); return a; };
+  ctx.save();
+  for (const w of safe(() => GG().ghostWish(), []) || []) { const r = w.r || 3, c = P(w.hx + 0.5, w.hy + 0.5), ex = P(w.hx + 0.5 + r, w.hy + 0.5)[0] - c[0], ey = P(w.hx + 0.5 + r, w.hy + 0.5 + r)[1] - c[1];
+    const rx = Math.max(8, Math.hypot(ex, ey) * 1.05), ry = rx / 2; ctx.beginPath(); ctx.ellipse(c[0], c[1], rx, ry, 0, 0, 7); ctx.fillStyle = w.ok ? 'rgba(120,220,140,.18)' : 'rgba(255,214,120,.16)'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = w.ok ? 'rgba(160,240,170,.85)' : 'rgba(255,224,150,.8)'; ctx.stroke(); }
+  const col = ok ? (warten ? '#ffd27a' : '#fff0c0') : '#ff8a78';
+  poly(g.x, g.y, d.w, d.h); ctx.fillStyle = ok ? 'rgba(255,240,190,.22)' : 'rgba(255,120,100,.18)'; ctx.fill();
+  ctx.shadowColor = ok ? 'rgba(255,220,140,.9)' : 'rgba(255,90,70,.8)'; ctx.shadowBlur = 6; ctx.lineWidth = Math.max(1.5, Math.min(3, SC * 2)); ctx.strokeStyle = col; ctx.stroke(); ctx.shadowBlur = 0;
+  { const c = P(g.x + d.w / 2, g.y + d.h / 2), rx = Math.max(20, Math.abs(P(g.x + d.w, g.y)[0] - P(g.x, g.y + d.h)[0]) * 0.75), t0 = performance.now() / 1000;   /* weit draußen: pulsierender Ring, damit der kleine Schatten auffällt */
+    ctx.beginPath(); ctx.ellipse(c[0], c[1], rx * (1 + 0.08 * Math.sin(t0 * 4)), rx * 0.5 * (1 + 0.08 * Math.sin(t0 * 4)), 0, 0, 7); ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.stroke(); ctx.setLineDash([]); }
+  { const u = thumb(g.t); let im = ovImg[g.t]; if (!im && u) { im = ovImg[g.t] = new Image(); im.src = u; } const c = P(g.x + d.w / 2, g.y + d.h / 2), wd = Math.max(14, Math.abs(P(g.x + d.w, g.y)[0] - P(g.x, g.y + d.h)[0]) * 0.9);
+    if (im && im.complete && im.naturalWidth) { ctx.globalAlpha = ok ? 0.95 : 0.6; ctx.imageSmoothingEnabled = false; const hh = wd * im.naturalHeight / im.naturalWidth; ctx.drawImage(im, c[0] - wd / 2, c[1] - hh * 0.8, wd, hh); ctx.globalAlpha = 1; } }
+  { const dr = safe(() => SIM.doorOf({ t: g.t, x: g.x, y: g.y }), null); if (dr) { const c = P(dr[0] + 0.5, dr[1] + 0.5), r = Math.max(2.5, SC * 4); ctx.beginPath(); ctx.arc(c[0], c[1], r, 0, 7); ctx.fillStyle = '#ffd24a'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = '#5a3010'; ctx.stroke(); } }
+  ctx.restore(); };
+function akCss() { if ($('k31akte')) return; const st = document.createElement('style'); st.id = 'k31akte';
+  st.textContent = '#kakpb{position:absolute;top:6px;right:54px;z-index:3;min-height:40px;height:40px;padding:2px 10px;display:flex;align-items:center;gap:5px;font-size:15px;white-space:nowrap}#kakpb img.kakico{width:20px;height:20px;image-rendering:pixelated}#kakpb.on{background:#e8c878!important;border-color:#8a5a1c!important;color:#3a2408!important}#kakpb.on img.kakico{transform:rotate(-30deg)}@media (orientation:portrait){#sheet.kbig .kf-hd{padding-right:92px}#kakpb span{display:none}}'
+    + '#sheet.kpinned #kfb{padding-top:2px}body.kakpin #sheet.kpinned{box-shadow:0 0 0 2px var(--woodD,#5a3010),0 6px 0 2px rgba(45,22,6,.35),0 0 0 5px #e8c878!important}'
+    /* Handy hochkant: oben rechts neben der linken Knopf-Leiste, kompakt; unten bleiben Leiste und Bau-Leiste frei */
+    + '@media (orientation:portrait){body.kakpin #sheet.kpinned{top:calc(env(safe-area-inset-top) + 122px)!important;bottom:auto!important;left:68px!important;right:6px!important;width:auto!important;max-width:none!important;transform:none!important;height:auto!important;max-height:min(40vh,360px)!important;z-index:25}body.kakpin #sheet.kpinned .kf-grid{display:block!important}body.kakpin #sheet.kpinned .kf-tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important}#sheet.kpinned #kakpb span{display:none}}'
+    /* quer: rechts angedockt, über dem Bau-Knopf */
+    + '@media (orientation:landscape) and (max-height:520px){body.kakpin:has(#place:not([hidden])) #sheet.kpinned{bottom:calc(env(safe-area-inset-bottom) + 132px)!important}body.kakpin #sheet.kpinned{top:calc(env(safe-area-inset-top) + 64px)!important;bottom:calc(env(safe-area-inset-bottom) + 96px)!important;left:auto!important;right:calc(env(safe-area-inset-right) + 6px)!important;width:min(48vw,400px)!important;max-width:none!important;transform:none!important;height:auto!important;max-height:none!important;z-index:25}body.kakpin #sheet.kpinned .kf-grid{display:block!important}#sheet.kpinned #kakpb span{display:none}}'
+    /* PC: schwebend rechts (verschiebbar über pcfenster.js) */
+    + '@media (orientation:landscape) and (min-height:521px){body.kakpin #sheet.kpinned{top:calc(env(safe-area-inset-top) + 60px);bottom:auto;left:auto;right:12px;transform:none;width:min(440px,44vw);max-height:calc(100vh - 190px)!important;z-index:25}body.kakpin:has(#place:not([hidden])) #sheet.kpinned{max-height:calc(100vh - 260px)!important}body.kakpin #sheet.kpinned .kf-grid{display:block}}';
+  document.head.appendChild(st); }
+function gDoneCss() { if ($('k31erl')) return; const st = document.createElement('style'); st.id = 'k31erl';
+  st.textContent = 'img.khak{width:18px;height:18px;image-rendering:pixelated;vertical-align:-3px;flex:none}'
+    + '#sheet details.kdone{margin:8px 0 2px;border:2px solid #b8a888;border-radius:8px;background:#ece4d2;color:#6a6050}#sheet details.kdone summary{cursor:pointer;padding:5px 8px;font-size:16px;list-style:none;display:flex;align-items:center;gap:6px;min-height:34px}#sheet details.kdone summary::-webkit-details-marker{display:none}'
+    + '#sheet details.kdone summary::after{content:"";margin-left:auto;border:6px solid transparent;border-top-color:#8a7a5a;transform:translateY(3px)}#sheet details.kdone[open] summary::after{transform:rotate(180deg) translateY(3px)}'
+    + '#sheet details.kdone ul{margin:0;padding:0 8px 6px;list-style:none;max-height:none}#sheet details.kdone li{display:flex;align-items:center;gap:6px;padding:3px 0;border-top:1px dashed #c8b898;font-size:14px;line-height:1.15}#sheet details.kdone li span{flex:1;min-width:0;text-decoration:line-through;text-decoration-color:#9a8a6a;opacity:.85}#sheet details.kdone li em{font-style:normal;font-size:13px;color:#3f7a3a;white-space:nowrap}'
+    + '#sheet .kg-act.kfertig{background:#dff3d6!important;border-color:#3f8a3a!important;animation:kfertig 1.8s ease forwards;overflow:hidden}#sheet .kg-act.kfertig b{display:flex;align-items:center;gap:6px}#sheet .kg-act.kfertig img.khak{width:24px;height:24px;animation:khakpop .5s ease-out}#sheet .kg-act.kfertig em{color:#2f6a22}'
+    + '@keyframes khakpop{0%{transform:scale(.2)}60%{transform:scale(1.35)}100%{transform:scale(1)}}@keyframes kfertig{0%,70%{opacity:1;max-height:120px}100%{opacity:.35;max-height:120px;filter:grayscale(.6)}}';
+  document.head.appendChild(st); }
 function kflCss() { if (kflOn) return; kflOn = 1; const st = document.createElement('style'); st.id = 'k31karte'; st.textContent =
   '#toasts .kfl{pointer-events:none;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 8px;width:100%;max-width:400px;box-sizing:border-box;padding:5px 8px 5px 5px;background:linear-gradient(#fff6dc,#f1dcab);border:3px solid #7a4a1c;border-radius:10px;box-shadow:0 0 0 1px #3b2414,inset 0 2px 0 #fffbea,0 3px 0 rgba(45,22,6,.45);color:#3b2414;transition:opacity .4s,transform .4s;animation:kflIn .35s ease-out}' +
   '#toasts .kfl.out{opacity:0;transform:translateY(-8px)}@keyframes kflIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}' +
@@ -624,16 +711,18 @@ window.ui = {
     setTimeout(() => el.classList.add('out'), minor ? 2600 : 3600); setTimeout(() => el.remove(), minor ? 3200 : 4200);
   },
   banner(s, col) { const b = $('banner'); b.textContent = s; b.style.color = col || '#ffefc2'; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show'); },
-  close() { safe(() => ui.tempoZurueck && ui.tempoZurueck('karte'));   // TEMPO1
+  close() { if (akPin && sheetKind === 'file') { if (safe(() => GG().person(akPin), null)) return; akPin = 0; }   /* 31-WUNSCH2: angeheftete Akte schließt nur über ✕ oder Leertaste */
+    safe(() => ui.tempoZurueck && ui.tempoZurueck('karte'));   // TEMPO1
     whStk = [];   // 28-WERHIER: X schließt ganz und leert den Stapel
-    safe(() => GG().hold(false)); clearInterval(sheetT); document.body.classList.remove('ksheet'); $('sheet').hidden = true; $('sheet').className = ''; sheetKind = null; sheetObj = null; safe(() => GG().unselect && GG().unselect()); },
+    safe(() => GG().hold(false)); clearInterval(sheetT); document.body.classList.remove('ksheet'); $('sheet').hidden = true; $('sheet').className = ''; document.body.classList.remove('kakpin'); sheetKind = null; sheetObj = null; safe(() => GG().unselect && GG().unselect());
+    if (akPin) { clearTimeout(akT); akT = setTimeout(() => { if (!akPin || sheetKind) return; if (safe(() => GG().person(akPin), null)) ui.file(akPin); else akPin = 0; }, 80); } },   /* 31-WUNSCH2: angeheftete Akte kommt nach anderen Fenstern zurück */
   // Spielername ändern (auch für alte Spielstände): Name + Anrede, gespeichert im Spielstand und für neue Spiele
   nameCard() { const G = GG(), P = G.S.player || {}; let an = P.anrede || 'hallo';
     sheet('pname', '<h2>' + esc(t('s_pn_title')) + '</h2><div class="body kpname"><p class="mut">' + esc(t('s_pn_hint')) + '</p><input id="kpnin" maxlength="16" autocomplete="off" placeholder="' + esc(t('s_pn_ph')) + '" value="' + esc(P.name || '') + '"><div class="row kpnan">' + ['lieber', 'liebe', 'hallo'].map(k => '<button data-an="' + k + '" class="' + (k === an ? 'pri' : 'ghost') + '">' + esc(t('s_pn_' + k)) + '</button>').join('') + '</div><div class="row"><button id="kpnok" class="pri">' + esc(t('s_pn_ok')) + '</button></div></div>', null, 'kfit');
     for (const b of document.querySelectorAll('.kpnan button')) b.onclick = () => { an = b.dataset.an; for (const x of document.querySelectorAll('.kpnan button')) x.className = x === b ? 'pri' : 'ghost'; };
     const ok = () => { const n = $('kpnin').value.trim().slice(0, 16); if (!n) { $('kpnin').focus(); return; } G.S.player = { name: n, anrede: an }; try { localStorage.setItem('fogwick_player', JSON.stringify(G.S.player)); } catch (e) { } safe(() => G.save()); ui.close(); ui.toast(t('s_pn_saved')); };
     $('kpnok').onclick = ok; $('kpnin').onkeydown = e => { if (e.key === 'Enter') ok(); }; },
-  _bm: { lockOf: d => lockOf(d), lockWhy: d => lockWhy(d), thumb: id => thumb(id), bName: id => bName(id), bDesc: id => bDesc(id), pickTool: id => pickTool(id), cats: () => cats(), catName: id => catName(id), isRoad: id => isRoad(id), fmt: n => fmt(n), get lastCat() { return lastCat; }, set lastCat(v) { lastCat = v; } },   // für js/baumenu.js
+  _bm: { pinWish: t0 => bmPinWish(t0), wishers: t0 => bmWishers(t0), /* 31-WUNSCH2 */ lockOf: d => lockOf(d), lockWhy: d => lockWhy(d), thumb: id => thumb(id), bName: id => bName(id), bDesc: id => bDesc(id), pickTool: id => pickTool(id), cats: () => cats(), catName: id => catName(id), isRoad: id => isRoad(id), fmt: n => fmt(n), get lastCat() { return lastCat; }, set lastCat(v) { lastCat = v; } },   // für js/baumenu.js
   get open() { return sheetKind; }, _sheet: (k, h, o, c) => sheet(k, h, o, c),
 
   // ---------- Questfenster wie in Dungeon Village: Porträt, Name, Schreibmaschinen-Text, antippen = weiter ----------
@@ -710,7 +799,8 @@ window.ui = {
   // ---------- Akte ----------
   file(d0) {
     const G = GG(), id = d0 && (d0.id !== undefined ? d0.id : d0); let sig = '', ftab = '', memPg = 0; const openT = performance.now();   // der Tap, der die Akte öffnet, darf keine Kachel auslösen
-    const s = sheet('file', '<div class="body" id="kfb"></div>', d0, 'kbig');
+    if (akPin && id != null) akPin = id;   /* 31-WUNSCH2: andere Person angetippt → angeheftete Akte wechselt */
+    const s = sheet('file', '<div class="body" id="kfb"></div>', d0, 'kbig'); akBtn(); akCss();
     safe(() => whNav(id));   // 28-WERHIER: „‹ Wirtshaus“ / „‹ Joyce“
     let draw = () => {   // TEMPO1: let (wird unten für den Tempo-Check umhüllt)
       const box = $('kfb'); if (!box || sheetKind !== 'file') return clearInterval(sheetT);
@@ -757,7 +847,7 @@ window.ui = {
         let h = '';
         if (!LWA.kind) { h += '<h3>' + esc(lwT('lw_h')) + (LWA.wort ? ' <small class="lw-wort">· ' + esc(LWA.wort) + '</small>' : '') + '</h3>';
           if (LWA.locked) h += lwLock(LWA.kennen); else h += '<p class="lw-satz">' + esc(q1(LWA.satz)) + '</p>' + (d.ziel === 'traum' && d.zielText ? '<p class="sm mut">' + esc(String(d.zielText).replace(/^(Ziel|Goal): /, '')) + '</p>' : '');
-          h += '<div class="lw-seals">' + LWA.seals.map(x => '<div class="lw-s ' + x.st + '"><img src="' + x.img + '" alt=""><b>' + esc(x.title) + '</b>' + (x.when ? '<small>' + esc(x.when) + '</small>' : '') + (x.why ? '<small>' + esc(x.why) + '</small>' : '') + '</div>').join('') + '</div>';
+          h += '<div class="lw-seals">' + LWA.seals.map(x => '<div class="lw-s ' + x.st + '"><img src="' + x.img + '" alt=""><b>' + esc(x.title) + '</b>' + (x.when ? '<small>' + esc(x.when) + '</small>' : '') + (x.why ? '<small>' + esc(x.why) + '</small>' : '') + (x.weg ? '<small class="lw-weg">' + esc(x.weg) + '</small>' : '') /* 31-BUG */ + '</div>').join('') + '</div>';
           if (!LWA.locked) { if (LWA.zf) h += '<p class="sm mut">' + esc(LWA.zfText) + '</p>'; h += '<h3>' + esc(LWA.sagtH) + '</h3><p class="lw-sagt">' + esc(q1(LWA.sagt.join(' '))) + '</p>'; } }
         h += '<h3>' + esc(lwT('lw_erreicht')) + ' <small class="lw-wort">· ' + esc(LWA.zaehl) + '</small></h3>' + (LWA.erreicht.length ? '<ul class="lw-er">' + LWA.erreicht.map(x => '<li class="' + x.ic + '">' + ico(x.ic === 'z' ? 'star' : 'tick') + '<span>' + esc(x.t) + (x.wann ? ' <small>' + esc(x.wann) + '</small>' : '') + '</span></li>').join('') + '</ul>' : '<p class="mut sm">' + esc(lwT('lw_nichts')) + '</p>');
         return h; }
@@ -768,7 +858,8 @@ window.ui = {
       function gsQ(F) { const g = window.GESCH ? safe(() => GESCH.frageInfo(d.id), null) : null; if (!g) return ''; const off = F.heute || g.heute;   // GESCH: vierter Frage-Chip „Was machst du hier?“ – nur am Ort im Zeitfenster, teilt sich die 1 Frage am Tag
         return '<div class="lw-qi"><button class="' + (off ? 'ghost' : 'pri') + '" data-gsq="1"' + (off ? ' disabled' : '') + '>' + esc(g.label) + '</button>' + (g.ans ? '<p class="lw-ans">' + esc(q1(g.ans)) + '</p>' : '') + '</div>'; }
       const right = ftab && pane[ftab] ? '<div class="kf-subh"><button class="ghost" id="kfback">‹ ' + esc(T('k_back')) + '</button><b>' + esc((TILES.find(x => x[0] === ftab) || [])[1] || (ftab === 'ask' && LWA && LWA.fragen ? LWA.fragen.h : '')) + '</b></div><div class="kf-pane" data-pane="' + ftab + '">' + pane[ftab]() + '</div>'
-        : '<div class="kf-tiles">' + TILES.map(x => '<button class="ghost" data-tab="' + x[0] + '"><b>' + esc(x[1]) + '</b><small>' + esc(x[2] || '') + '</small></button>').join('') + '</div>';
+        : '<div class="kf-tiles">' + TILES.map(x => { const nu = x[0] === 'wish' && window.LW && LW.neuErreicht && safe(() => LW.neuErreicht(d.id), false);   /* 31-BUG: neu Erreichtes – warm-gelb + Stern */
+          return '<button class="ghost' + (nu ? ' kf-neu' : '') + '" data-tab="' + x[0] + '"><b>' + esc(x[1]) + '</b><small>' + esc(x[2] || '') + '</small>' + (nu ? '<img class="kf-stern" alt="" src="' + LW.sternImg() + '">' : '') + '</button>'; }).join('') + '</div>';
       const html = '<div class="kf-grid"><div class="kf-l"><div class="kf-hd"><div class="kf-port"></div><div><h2>' + esc(d.name) + '</h2><div class="kf-sub">' + [d.age ? T('k_age', { n: d.age }) : '', d.job].filter(Boolean).map(esc).join(' · ') + '</div>' +
         '<div class="kf-sub"><i class="kf-dot" style="background:' + col(d.mood) + '"></i>' + esc(d.moodText || '') + (d.queue ? ' · ' + esc(T('k_inQueue')) : '') + '</div>' +
         '<div>' + hearts(d.hearts || 0) + ' <span class="sm mut">' + esc(d.heartsName || '') + '</span></div></div></div>' +
@@ -777,7 +868,7 @@ window.ui = {
       const ns = html + (d.actions || []).map(x => x.label).join('|') + pinned + (d.friends || []).map(f => f.id).join() + (d.fam ? d.fam.n + ':' + d.fam.rows.concat(d.fam.after).map(r => r.l.map(x => x.id + x.st + x.age).join()).join('/') : '') + (d.known2 ? d.known2.be.map(f => f.id).join() : '') + d.moodKey + d.following + memPg + ftab; if (ns === sig) return; sig = ns;
       const sc = box.scrollTop; box.innerHTML = html; box.scrollTop = sc;
       box.querySelector('.kf-port').appendChild(portrait(d.look, d.moodKey, 0, d));
-      box.querySelectorAll('[data-tab]').forEach(b => b.onclick = ev => { if (ev && ev.isTrusted && performance.now() - openT < 450) return; ftab = b.dataset.tab; memPg = 0; draw(); }); if ($('kfback')) $('kfback').onclick = () => { ftab = ''; draw(); };
+      box.querySelectorAll('[data-tab]').forEach(b => b.onclick = ev => { if (ev && ev.isTrusted && performance.now() - openT < 450) return; ftab = b.dataset.tab; memPg = 0; if (ftab === 'wish' && window.LW && LW.gesehen) safe(() => LW.gesehen(d.id)); /* 31-BUG */ draw(); }); if ($('kfback')) $('kfback').onclick = () => { ftab = ''; draw(); };
       const fa = $('kffa'); if (fa) for (const f of fam) { const b = document.createElement('button'); b.className = 'ghost'; b.appendChild(portrait(f.look, 'froh')); const sp = document.createElement('span'); sp.textContent = f.first + ' (' + f.age + ')'; b.appendChild(sp); b.onclick = () => whGo({ k: 'p', id: d.id }, f.id) /* 28-WERHIER */; fa.appendChild(b); }
       if (d.fam) {   // FAM: Chips – lebend mit Bild und antippbar, sonst still (Stein / Koffer / Rahmen)
         const chip = (box2, f, self) => { if (f.tap || self) { const b = document.createElement('button'); b.className = 'ghost' + (self ? ' self' : ''); b.appendChild(portrait(f.look, 'froh', 0, { age: f.age, sex: f.s })); const sp = document.createElement('span'); sp.textContent = f.first + (f.age != null ? ' (' + f.age + ')' : ''); b.appendChild(sp); if (!self) b.onclick = () => whGo({ k: 'p', id: d.id }, f.id) /* 28-WERHIER */; else b.disabled = true; box2.appendChild(b); return; }
@@ -968,18 +1059,20 @@ window.ui = {
   },
   goals() { kflCss();
     const L = safe(() => window.STORY && STORY.list, null), cur = safe(() => STORY.current, null);
-    let body = '<p class="mut">–</p>';
+    let body = '<p class="mut">–</p>', sDone = '';   /* 31-WUNSCH2 */
     if (L) {
       const dn = L.filter(q => q.done).length, ai = L.findIndex(q => q.active), act = L[ai], next = ai >= 0 ? L.slice(ai + 1, ai + (safe(() => STORY.side, null) ? 3 : 4)) : [], hint = safe(() => STORY.hint && STORY.hint(), '');
       body = '<p class="kg-prog"><span class="kbar"><i style="width:' + Math.round(dn / L.length * 100) + '%;background:#6fd08a"></i></span><span>' + esc(T('k_qDone', { n: dn, m: L.length })) + '</span></p>' +
         (act ? '<div class="kg-act"><small>' + esc(T('k_qNow')) + '</small><b>' + ico('quest') + ' ' + esc(act.title) + (cur && cur.max > 1 ? ' (' + cur.cur + '/' + cur.max + ')' : '') + '</b><span>' + esc(act.goal || '') + '</span>' + (hint ? '<span class="mut sm">' + esc(hint) + '</span>' : '') + (act.gold ? '<em>+' + fmt(act.gold) + '\u00a0G</em>' : '') + '</div>' : '<p>' + esc(G.S.flags && G.S.flags.free ? t('s_free_hello') : T('allGoals')) + '</p>') +
         (safe(() => STORY.side, null) ? (sd => '<div class="kg-act side"><small>' + esc(T('k_qSide')) + ' ' + sd.step + '/' + sd.max + '</small><b>' + ico('quest') + ' ' + esc(sd.title) + '</b><span>' + esc(sd.goal) + '</span></div>')(STORY.side) : '') +
         (next.length ? '<small class="mut">' + esc(T('k_qNext')) + '</small><ol class="goals">' + next.map(q => '<li><span>·</span><span>' + esc(q.title) + '</span>' + (q.gold ? '<em>+' + fmt(q.gold) + '\u00a0G</em>' : '') + '</li>').join('') + '</ol>' : '');
+      sDone = gDoneHtml('story', L.filter(q => q.done).map(q => ({ k: 's:' + q.title, title: q.title, gold: q.gold || 0 })).reverse()); body += sDone;   /* 31-WUNSCH2: erledigte Story-Aufgaben (neueste oben) */
     }
-    { const BL = safe(() => window.BRETT && BRETT.on ? BRETT.list : null, null); if (BL) { if (!L || !cur) body = ''; body += '<div class="kbrett"><h3>' + ico('quest') + ' ' + esc(t('s_brett_t')) + '</h3>' + (BL.length ? BL.map(v => '<div class="kg-act brett ' + v.kind + '"><small>' + esc(t('s_brett_' + v.kind)) + '</small><b>' + esc(v.title) + (v.max > 1 ? ' (' + v.cur + '/' + v.max + ')' : '') + '</b><span>' + esc(v.goal) + '</span><span class="kbar"><i style="width:' + Math.round(v.cur / v.max * 100) + '%;background:#6fd08a"></i></span><em>' + (v.gold ? '+' + fmt(v.gold) + '\u00a0G · ' : '') + '+' + v.an + ' ★</em></div>').join('') : '<p class="mut">' + esc(t('s_brett_leer')) + '</p>') + '</div>'; } }
+    { const BL = safe(() => window.BRETT && BRETT.on ? BRETT.list : null, null); if (BL) { if (!L || !cur) body = sDone; body += '<div class="kbrett"><h3>' + ico('quest') + ' ' + esc(t('s_brett_t')) + '</h3>' + (BL.length ? BL.map(v => '<div class="kg-act brett ' + v.kind + '"><small>' + esc(t('s_brett_' + v.kind)) + '</small><b>' + esc(v.title) + (v.max > 1 ? ' (' + v.cur + '/' + v.max + ')' : '') + '</b><span>' + esc(v.goal) + '</span><span class="kbar"><i style="width:' + Math.round(v.cur / v.max * 100) + '%;background:#6fd08a"></i></span><em>' + (v.gold ? '+' + fmt(v.gold) + '\u00a0G · ' : '') + '+' + v.an + ' ★</em></div>').join('') : '<p class="mut">' + esc(t('s_brett_leer')) + '</p>') + gDoneHtml('brett', safe(() => BRETT.hist || [], []).map(h => ({ k: 'b:' + h.type + ':' + h.day + ':' + h.title, title: h.title, gold: h.gold || 0 }))) + '</div>'; } }   /* 31-WUNSCH2: erledigte Brett-Aufträge */
     const nn = safe(() => STORY.tbNeu ? STORY.tbNeu() : -1, -1), tbB = nn >= 0 ? '<button id="ktbb" class="ghost ktb-go" type="button">' + esc(T('k_tb')) + (nn ? '<b class="ktb-n">' + nn + '</b>' : '') + '</button>' : '';   // 31-KARTE: Einstieg ins Tagebuch am Aufgaben-Kärtchen
     sheet('goals', '<h2>' + esc(T('k_quests')) + tbB + '</h2><div class="body">' + body + '</div>', null, 'kfit');
     { const tb = $('ktbb'); if (tb) tb.onclick = () => ui.tagebuch(); }
+    gDoneWire();   /* 31-WUNSCH2 */
   },
   menu() {
     const G = GG(); newConfirm = false;
@@ -1032,7 +1125,7 @@ let rotTapT = 0;   // DREH: Touch löst click ggf. doppelt aus → binnen 250 ms
 if ($('rotb')) $('rotb').onclick = e => { const n = performance.now(); if (n - rotTapT < 250) return; rotTapT = n; rotNow(1); };   // DREH
 addEventListener('keydown', ev => { if (ev.ctrlKey || ev.metaKey || ev.altKey) return; const k = (ev.key || '').toLowerCase(); if ((k === 'q' || k === 'e') && !/^(input|textarea|select)$/i.test((ev.target && ev.target.tagName) || '') && rotNow(k === 'q' ? -1 : 1)) ev.preventDefault(); });   // DREH
 $('okb').onclick = () => { { const kb = safe(() => window.K3BUS ? K3BUS.ok() : false, false); if (kb) { if (kb === 'ende') toolOff(); else ui.placing(); ui.update(); return; } }   // K3BUS: Stadtbus-Paar (zwei Tipps, ein Preis)
-  const G = GG(), n0 = G.S.b.length; if (G.confirmGhost && G.confirmGhost()) { const nb = G.S.b.length > n0 ? G.S.b[G.S.b.length - 1] : null; if (!G.ghost) { toolOff(); if (G.mfEnde === 'geld' && !(nb && nb.ohneWeg)) ui.mfHinweis(); } else { ui.placing(); setTimeout(() => { if (GG().ghost && (safe(() => STORY.showing, null) || document.getElementById('kdlg'))) toolOff(); }, 60); }   // MEHRFACH: Schatten bleibt für das nächste gleiche Gebäude; kommt ein Story-Dialog, endet der Modus
+  const G = GG(), n0 = G.S.b.length; if (G.confirmGhost && (SIM.mitSelbst ? SIM.mitSelbst(() => G.confirmGhost()) : G.confirmGhost())) {   /* 31-WUNSCH2 */ const nb = G.S.b.length > n0 ? G.S.b[G.S.b.length - 1] : null; if (!G.ghost) { toolOff(); if (G.mfEnde === 'geld' && !(nb && nb.ohneWeg)) ui.mfHinweis(); } else { ui.placing(); setTimeout(() => { if (GG().ghost && (safe(() => STORY.showing, null) || document.getElementById('kdlg'))) toolOff(); }, 60); }   // MEHRFACH: Schatten bleibt für das nächste gleiche Gebäude; kommt ein Story-Dialog, endet der Modus
     if (nb && nb.ohneWeg && G.setTool && window.PLAN) safe(() => { toolOff(); const dr = SIM.doorOf(nb); ui._bm && ui._bm.pickTool ? ui._bm.pickTool('road_street') : G.setTool('road_street'); setTimeout(() => safe(() => PLAN.set(dr)), 0); ui.toast(t('w_wartet', { b: SIM.bn(nb) })); }); }   // WEG: Haus hinklicken → Straße hinziehen (Start = Eingang)
   ui.update(); };
 $('nob').onclick = () => toolOff();
@@ -1066,15 +1159,20 @@ try {
   // Kein Straßenanschluss: Knopf „Straße anbauen (x G)“ + Vorschau des Feldwegs (gelbe Punkte auf den Feldern)
   // WEG: „Bauen + Weg“ in einem Tipp – der Schatten zeigt die Zufahrt (gelbe Punkte, Eingang als Pfeil), der grüne Knopf baut beides; ohne möglichen Weg „wartet auf Weg“
   ui.roadCheck = () => { const G = GG(), g = G.ghost && $('place') && !$('place').hidden ? G.ghost : null; let pl = null, w = null;
-    if (g && (!safe(() => SIM.relocating, 0) || SIM.moveMitWeg /* 29-H1 */) && SIM.canPlaceWeg &&!safe(() => SIM.canPlace(g.t, g.x, g.y), true)) { w = safe(() => SIM.canPlaceWeg(g.t, g.x, g.y), null); pl = w && w.ok ? w.plan || w.planZuTeuer || null : null; }
-    ui.roadPl = pl; ui.wegW = w && w.ok ? w : null;
+    if (g && (!safe(() => SIM.relocating, 0) || SIM.moveMitWeg /* 29-H1 */) && SIM.canPlaceWeg &&!safe(() => SIM.canPlace(g.t, g.x, g.y), true)) { w = safe(() => SIM.mitSelbst ? SIM.mitSelbst(() => SIM.canPlaceWeg(g.t, g.x, g.y)) : SIM.canPlaceWeg(g.t, g.x, g.y), null); pl = w && w.ok && !w.selbst ? w.plan || w.planZuTeuer || null : null; }   /* 31-WUNSCH2: mitSelbst = Vorliebe „Weg selbst“ gilt */
+    ui.roadPl = pl; ui.wegW = w && w.ok ? w : null; ui._wegb(g);   /* 31-WUNSCH2 */
     { const rb = $('roadb'); if (rb) rb.remove(); }
     if (g && $('okb') && !safe(() => SIM.relocating, 0)) { const gr = safe(() => G.S.gruend, null), c = (G.BDEF[g.t].cost || 0) - (gr && gr.t === g.t ? gr.share : 0) - safe(() => window.BAUANTRAG ? BAUANTRAG.anteil(g.t) : 0, 0);   /* BAUANTRAG */
-      $('okb').textContent = ui.wegW && ui.wegW.plan ? t('w_bau_weg', { g: fmt(c), w: fmt(ui.wegW.plan.cost) }) : ui.wegW && ui.wegW.warten ? t('w_bau_warten', { g: fmt(c) }) : T('place') + ' (' + fmt(c) + '\u00a0G)'; }
+      $('okb').textContent = ui.wegW && ui.wegW.plan ? t('w_bau_weg', { g: fmt(c), w: fmt(ui.wegW.plan.cost) }) : ui.wegW && ui.wegW.selbst ? t('w2_bau_selbst', { g: fmt(c) }) : ui.wegW && ui.wegW.warten ? t('w_bau_warten', { g: fmt(c) }) : T('place') + ' (' + fmt(c) + '\u00a0G)'; }
     else if (g && $('okb') && SIM.moveMitWeg && safe(() => SIM.relocating, 0)) { const c = SIM.moveCost(), gs = c ? fmt(c) + '\u00a0G' : t('s_mv_free');   // 29-H1: „Verschieben · 150 G + Weg 14 G“
-      $('okb').textContent = ui.wegW && ui.wegW.plan ? t('h1_mv_weg', { g: gs, w: fmt(ui.wegW.plan.cost) }) : ui.wegW && ui.wegW.warten ? t('h1_mv_warten', { g: gs }) : t('s_mv_ok', { g: gs }); }
+      $('okb').textContent = ui.wegW && ui.wegW.plan ? t('h1_mv_weg', { g: gs, w: fmt(ui.wegW.plan.cost) }) : ui.wegW && ui.wegW.selbst ? t('w2_mv_selbst', { g: gs }) : ui.wegW && ui.wegW.warten ? t('h1_mv_warten', { g: gs }) : t('s_mv_ok', { g: gs }); }
     let pv = $('kroadpv'); if (!pv) { pv = document.createElement('div'); pv.id = 'kroadpv'; document.body.appendChild(pv); } pv.hidden = !pl; pv.classList.toggle('warten', !!(ui.wegW && !ui.wegW.plan));
     if (pl && pv._n !== pl.tiles.length) { pv.innerHTML = pl.tiles.map((_, i) => '<i' + (i === pl.tiles.length - 1 ? ' class="tuer"' : '') + '></i>').join(''); pv._n = pl.tiles.length; } ui.roadPos(); };
+  // 31-WUNSCH2: Umschalter „Weg: Auto / selbst“ in der Bau-Leiste (Vorliebe am Gerät). Nur bei Gebäuden mit Eingang (nicht Deko, Flächen, Wege).
+  ui._wegb = g => { const p = $('place'); if (!p) return; let b = $('wegb'); const d = g ? safe(() => SIM.PD(g.t), null) : null, zeig = !!(d && SIM.mitSelbst && !d.decor && !d.flat && !d.land && !d.paintObj && !d.paint && !d.fl && !d.flAb && !safe(() => window.K3BUS && K3BUS.pair, null));
+    if (!b) { if (!zeig) return; b = document.createElement('button'); b.id = 'wegb'; b.type = 'button'; b.className = 'ghost'; const vor = $('nob'); if (vor) vor.before(b); else p.appendChild(b);
+      b.onclick = e => { e.stopPropagation(); const an = SIM.setWegSelbst(!SIM.wegSelbst); ui.toast(t(an ? 'w2_tSelbst' : 'w2_tAuto')); ui.roadCheck(); ui.update && ui.update(); }; }
+    b.hidden = !zeig; if (!zeig) return; const an = !!SIM.wegSelbst, tx = t(an ? 'w2_weg_selbst' : 'w2_weg_auto'); if (b.textContent !== tx) b.textContent = tx; b.classList.toggle('on', an); b.title = t('w2_weg_tip'); b.setAttribute('aria-pressed', an ? 'true' : 'false'); };
   ui.roadPos = () => { const pv = $('kroadpv'), G = GG(); if (!pv || pv.hidden || !ui.roadPl || !G.clientOf) return; ui.roadPl.tiles.forEach((tl, i) => { const p = G.clientOf(tl[0] * 16 + 8, tl[1] * 16 + 8, 0), d = pv.children[i]; if (d) { d.style.left = Math.round(p[0]) + 'px'; d.style.top = Math.round(p[1]) + 'px'; } }); };
   // BAU2: Bau-Leiste zeigt das Ergebnis (die schwebende Tafel #klage und #kwhy sind abgeschafft): große Kachel „n froh / m grantig“, Kombo-Zeile, wichtigste Einzelzeile; ungültig = kurzer Grund am Feld + Satz mit Lösung in der Leiste
   const B2S = {
@@ -1201,10 +1299,10 @@ try {
     '#b2tile.g{background:#d9f2c6;border-color:#3f8a3a;color:#1f5a1c}#b2tile.r{background:#f9d6cf;border-color:#b0301e;color:#8a1a10}' +
     'body #place.b2 #placehint{order:5;flex:1 1 100%!important;max-width:none!important;font-size:14px!important;line-height:1.22;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;margin:0;display:flex;flex-direction:column;gap:2px}' +
     '#placehint .b2l{display:block}#placehint .b2l.bad{background:#f9d6cf;border:2px solid #b0301e;color:#8a1a10;border-radius:6px;padding:2px 6px;text-align:center;font-size:15px}#placehint .b2l.good{color:#2f6a22}#placehint .b2l.warn{color:#9a4a0a}#placehint .b2l.kb{color:#7a5200}#placehint .b2l.m{font-size:13px;opacity:.85}' +
-    'body #place.b2 button{order:6;min-height:48px!important;height:48px!important;box-sizing:border-box}body #place.b2 #rotb{flex:0 0 48px!important;width:48px!important;max-width:48px!important;min-width:48px!important;height:48px!important}body #place.b2 #lmorb{flex:0 0 auto!important;min-width:64px!important;padding:2px 10px!important}body #place.b2 #nob{flex:1 1 0!important;min-width:0}body #place.b2 #roadb{flex:1 1 100%!important}body #place.b2 #roadb[hidden]{display:none!important}body #place.b2 #okb{order:7;flex:1 1 100%!important}' +
-    '@media (orientation:landscape) and (max-height:520px){body #place.b2{display:grid!important;grid-template-columns:40px minmax(0,1fr) auto 48px auto minmax(88px,.9fr);grid-auto-rows:auto;align-items:center!important;width:min(760px,calc(100vw - 16px))!important;max-width:min(760px,calc(100vw - 16px))!important;gap:4px 6px!important;padding:5px 8px 6px!important;bottom:calc(env(safe-area-inset-bottom) + 6px)!important}' +
+    'body #place.b2 button{order:6;min-height:48px!important;height:48px!important;box-sizing:border-box}body #place.b2 #rotb{flex:0 0 48px!important;width:48px!important;max-width:48px!important;min-width:48px!important;height:48px!important}body #place.b2 #lmorb{flex:0 0 auto!important;min-width:64px!important;padding:2px 10px!important}body #place.b2 #nob{flex:1 1 0!important;min-width:0}body #place.b2 #wegb{flex:0 0 auto!important;min-width:64px!important;padding:2px 10px!important;white-space:nowrap}body #place.b2 #wegb[hidden]{display:none!important}body #place.b2 #wegb.on{background:#e8c878!important;border-color:#8a5a1c!important;color:#3a2408!important}body #place.b2 #roadb{flex:1 1 100%!important}body #place.b2 #roadb[hidden]{display:none!important}body #place.b2 #okb{order:7;flex:1 1 100%!important}' +
+    '@media (orientation:landscape) and (max-height:520px){body #place.b2{display:grid!important;grid-template-columns:40px minmax(0,1fr) auto 48px auto auto minmax(88px,.9fr);grid-auto-rows:auto;align-items:center!important;width:min(760px,calc(100vw - 16px))!important;max-width:min(760px,calc(100vw - 16px))!important;gap:4px 6px!important;padding:5px 8px 6px!important;bottom:calc(env(safe-area-inset-bottom) + 6px)!important}' +
     'body #place.b2 #placeimg{width:38px;height:38px;grid-column:1;grid-row:1}body #place.b2 .b2head{grid-column:2;grid-row:1}#b2tile{grid-column:3;grid-row:1;max-width:none}#b2name{font-size:16px}#b2tile b{font-size:18px}body #place.b2 #placehint{grid-column:1/4;grid-row:2;font-size:13px!important;align-self:start}' +
-    'body #place.b2 #rotb{grid-column:4;grid-row:1}body #place.b2 #lmorb{grid-column:5;grid-row:1}body #place.b2 #nob{grid-column:6;grid-row:1}body #place.b2 #okb{grid-column:4/7;grid-row:2;align-self:start}body #place.b2 #roadb{grid-column:1/-1;grid-row:3}}' +
+    'body #place.b2 #rotb{grid-column:4;grid-row:1}body #place.b2 #lmorb{grid-column:5;grid-row:1}body #place.b2 #wegb{grid-column:6;grid-row:1}body #place.b2 #nob{grid-column:7;grid-row:1}body #place.b2 #okb{grid-column:4/8;grid-row:2;align-self:start}body #place.b2 #roadb{grid-column:1/-1;grid-row:3}}' +
     '#kbwhy,#kbkombo>i{position:fixed;z-index:19;pointer-events:none;white-space:nowrap;font-style:normal;font-size:14px;line-height:1.1;padding:2px 7px;border-radius:5px;box-shadow:0 2px 0 rgba(40,20,0,.35)}#kbwhy{color:#8a1a10;background:#fde3dc;border:2px solid #b0301e}#kbwhy[hidden],#kbkombo[hidden]{display:none!important}#kbkombo>i{color:#5a3a00;background:#fff1c2;border:2px solid #c99a2a}';
     document.head.appendChild(st); }
 }
@@ -1267,12 +1365,14 @@ try {
   const rasPat = () => { if (RAS.pat) return RAS.pat; const k = document.createElement('canvas'); k.width = k.height = 8; const q = k.getContext('2d'); q.fillStyle = 'rgba(249,214,207,.42)'; q.fillRect(0, 0, 8, 8); q.strokeStyle = 'rgba(232,85,63,.62)'; q.lineWidth = 3; q.beginPath(); for (let i = -8; i <= 16; i += 8) { q.moveTo(i, 8); q.lineTo(i + 8, 0); } q.stroke(); return (RAS.pat = RAS.cx.createPattern(k, 'repeat')); };
   const RPAL = { fl: ['rgba(155,224,106,.30)', '31,90,28', '#1f5a1c', '#c9f59a'], line: ['rgba(255,226,138,.40)', '120,78,14', '#6b4a12', '#ffe9a6'], rm: ['rgba(240,138,122,.38)', '138,42,26', '#7a1a10', '#ffc9bd'], red: [null, '138,26,16', '#8a1a10', '#ff9c8a'] };
   function rasDraw() { const cv = RAS.cv, c = RAS.cx; if (!c || !G.clientOf) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(innerWidth * dpr), H = Math.round(innerHeight * dpr);
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; RAS.m = ''; }
+    const dpr = Math.min(2, window.devicePixelRatio || 1), PX = Math.round(innerWidth / 4), PY = Math.round(innerHeight / 4), W = Math.round((innerWidth + 2 * PX) * dpr), H = Math.round((innerHeight + 2 * PY) * dpr);   /* 31-PERF4: Rand PX/PY je Seite */
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; RAS.m = ''; cv.style.cssText = 'left:' + (-PX) + 'px;top:' + (-PY) + 'px;width:' + (innerWidth + 2 * PX) + 'px;height:' + (innerHeight + 2 * PY) + 'px'; }
     const o = G.clientOf(0, 0, 0), ax = G.clientOf(16, 0, 0), ay = G.clientOf(0, 16, 0), A = [ax[0] - o[0], ax[1] - o[1]], B = [ay[0] - o[0], ay[1] - o[1]];
-    const m = W + ',' + H + ',' + o[0].toFixed(2) + ',' + o[1].toFixed(2) + ',' + A[0].toFixed(3) + ',' + A[1].toFixed(3) + ',' + RAS.gs.length; if (m === RAS.m) return; RAS.m = m;
+    const m = W + ',' + H + ',' + A[0].toFixed(3) + ',' + A[1].toFixed(3) + ',' + RAS.gs.length;   /* 31-PERF4: ohne Lage – reines Schwenken verschiebt nur */
+    if (m === RAS.m && RAS.o0) { const dx = o[0] - RAS.o0[0], dy = o[1] - RAS.o0[1]; if (Math.abs(dx) < PX * 0.9 && Math.abs(dy) < PY * 0.9) { const tf = dx || dy ? 'translate(' + dx.toFixed(2) + 'px,' + dy.toFixed(2) + 'px)' : ''; if (cv.style.transform !== tf) cv.style.transform = tf; return; } }
+    RAS.m = m; RAS.o0 = o; cv.style.transform = '';
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
-    const S = (x, y) => [(o[0] + x * A[0] + y * B[0]) * dpr, (o[1] + x * A[1] + y * B[1]) * dpr], cls = pv.className, tw = Math.hypot(A[0], A[1]) * 1.41;   // tw ≈ Rautenbreite in px
+    const S = (x, y) => [(o[0] + PX + x * A[0] + y * B[0]) * dpr, (o[1] + PY + x * A[1] + y * B[1]) * dpr], cls = pv.className, tw = Math.hypot(A[0], A[1]) * 1.41;   // tw ≈ Rautenbreite in px
     const gA = Math.max(0.15, Math.min(1, (tw - 8) / 18)), mg = 40 * dpr;   // weit herausgezoomt: Raster leiser
     const sets = [[P.red || [], RPAL.red], [P.tiles || [], cls.includes('rm') ? RPAL.rm : cls.includes('line') ? RPAL.line : RPAL.fl]], edges = [];
     for (const [list, pal] of sets) { if (!list.length) { edges.push(null); continue; } const has = new Set(list.map(q => q[0] + ',' + q[1])), body = new Path2D(), rim = new Path2D();
@@ -1682,7 +1782,7 @@ try {
       if (hd && G.ghost && G.ghost.x === hd.x && G.ghost.y === hd.y && SIM.rot === hd.r) {   // POLISH: gehalten ohne Ziehen → nichts verschieben (kostet nichts), bei Natur das Baum-Fenster
         try { ui.endPlacing(); } catch (e) { /* egal */ } try { SIM.relocEnd(); } catch (e) { /* egal */ } if (hd.o) SIM.bToObj(hd.b, hd.o); ui.update && ui.update();
         if (hd.nat) objWin(hd.o && SIM.objOk(hd.o) ? hd.o : hd.b, hd.cx, hd.cy); else if (ui.binfo && G.S.b.includes(hd.b)) ui.binfo(hd.b); return false; }
-      try { if (G.ghost && G.canGhost() && S().gold >= SIM.moveCost()) ok = !!G.confirmGhost(); } catch (e) { ok = false; }
+      try { if (G.ghost && G.canGhost() && S().gold >= SIM.moveCost()) ok = !!(SIM.mitSelbst ? SIM.mitSelbst(() => G.confirmGhost()) : G.confirmGhost()); }   /* 31-WUNSCH2 */ catch (e) { ok = false; }
       try { ui.endPlacing(); } catch (e) { /* egal */ } try { SIM.relocEnd(); } catch (e) { /* egal */ } if (!ok) ui.toast && ui.toast(t('s_tp_back')); ui.update && ui.update(); return ok; },
     show(el, cx, cy) { close(); box = el; document.body.appendChild(box); placeBox(cx, cy); }, icon, wasser: (x, y, cx, cy) => { try { return wasserWin(x, y, cx, cy); } catch (e) { console.warn(e); close(); return false; } },   /* 29-WASSER */   // AUTOKARTE: fremde Karte im selben Fensterchen
     get open() { return !!box; }, close, fellO, many,   // POLISH

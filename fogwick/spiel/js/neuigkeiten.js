@@ -94,8 +94,22 @@
   for (const ev of ['pointerdown', 'keydown', 'click']) addEventListener(ev, () => { lastIn = performance.now(); }, true);
   // Text → Schlüssel aus den Sprachtabellen ({x} = Platzhalter), damit „Familie Hale zieht ein!“ und „Ida zieht ein!“ gleich sind
   let TPL = null, TPLL = '';
+  /* 31-PERF4: Vorlagen-Liste vorab in Häppchen (VIEW.idle) bauen – sonst kostet die erste Meldung je Sitzung 50–160 ms (gedrosselt), z. B. Welcome Week am Campus.
+     Ergebnis gleich wie unten: gleiche Schlüssel-Reihenfolge, später dazugekommene Schlüssel werden angehängt, geänderte Texte → wie bisher ganz neu bauen. */
+  let PRE = null;
+  const tplAdd = (L, k, v) => { if (typeof v !== 'string' || v.length > 160) return; const lit = v.replace(/\{[a-z]+\}/g, '').length; if (lit < 7) return;
+    try { const re = new RegExp('^' + v.split(/\{[a-z]+\}/).map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.{1,60}?)') + '$'); re.exec('#'); re.exec('#'); L.push([k, re, lit]); } catch (e) { /* egal */ } };   /* exec einmal: der Browser übersetzt den Ausdruck erst beim ersten Gebrauch – das war der eigentliche Hänger */
+  function preTpl(ms) { const lang = en() ? 'en' : 'de', D = window.I18N && I18N[lang]; if (!D || (TPL && TPLL === lang)) return false; if (!PRE || PRE.lang !== lang) { const ks = Object.keys(D); PRE = { lang, ks, vs: ks.map(k => D[k]), i: 0, L: [] }; }
+    const t0 = performance.now(); while (PRE.i < PRE.ks.length && performance.now() - t0 < ms) { const i = PRE.i++; tplAdd(PRE.L, PRE.ks[i], PRE.vs[i]); }
+    return PRE.i < PRE.ks.length; }
+  setTimeout(function preGo() { if (window.VIEW && VIEW.idle) VIEW.idle(preTpl, 'newsTpl'); else setTimeout(preGo, 2000); }, 6000);
+  function preUse(lang) { const D = window.I18N && I18N[lang], P = PRE; PRE = null; if (!P || P.lang !== lang || P.i < P.ks.length || !D) return null; const ks = Object.keys(D); if (ks.length < P.ks.length) return null;
+    for (let i = 0; i < P.ks.length; i++) if (ks[i] !== P.ks[i] || D[ks[i]] !== P.vs[i]) return null;
+    for (let i = P.ks.length; i < ks.length; i++) tplAdd(P.L, ks[i], D[ks[i]]); P.L.sort((a, b) => b[2] - a[2]); return P.L; }
   function tpl() {
-    const lang = en() ? 'en' : 'de'; if (TPL && TPLL === lang) return TPL; TPLL = lang; TPL = [];
+    const lang = en() ? 'en' : 'de'; if (TPL && TPLL === lang) return TPL;
+    { const L = preUse(lang); if (L) { TPLL = lang; TPL = L; return TPL; } }   /* 31-PERF4 */
+    TPLL = lang; TPL = [];
     const D = window.I18N && I18N[lang]; if (!D) return TPL;
     for (const k in D) { const v = D[k]; if (typeof v !== 'string' || v.length > 160) continue; const lit = v.replace(/\{[a-z]+\}/g, '').length; if (lit < 7) continue;
       try { TPL.push([k, new RegExp('^' + v.split(/\{[a-z]+\}/).map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.{1,60}?)') + '$'), lit]); } catch (e) { /* egal */ } }

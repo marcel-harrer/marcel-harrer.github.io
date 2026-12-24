@@ -122,6 +122,7 @@ function weight(p, id, kinds) {
   if (a.hafen) return 0;   // 29-BOOTE: Segeln/Bootsangeln nur mit einem Boot vom Hafen (js/boote.js)
   if (a.mode === 'boat' && (nBoat >= 2 || (window.BOOTE && BOOTE.da))) return 0;   // 29-BOOTE: mit Hafen kommen alle Boote vom Bootsverleih; ohne Hafen höchstens 2 eigene Boote
   if (!hourOk(a, h) || !a.sea.includes(sea)) return 0;
+  if (id === 'enten' && window.BOOTE && BOOTE.eisQ > 0.35) return 0;   /* 31-BUG: See zugefroren – keine Enten zum Füttern */
   if (a.snow && !snowLies()) return 0;   // 28-WINTER: Schneemann, Schlitten, Eislaufen nur bei liegendem Schnee
   if (rn ? !(a.rain === 'ok' || a.rain === 'only') : a.rain === 'only') return 0;
   if (p.age < 13 && (h >= 20 || h < 7)) return 0;

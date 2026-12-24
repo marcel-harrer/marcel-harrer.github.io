@@ -62,6 +62,7 @@ i[data-ico]{display:inline-block;width:22px;height:22px;flex:none;background:cen
 .row label{flex:1 1 auto;color:var(--brass-hi)}
 .row output{width:2.6em;text-align:right;font-family:Vt,monospace}
 .seg{display:flex;gap:6px}.seg button{min-height:44px;min-width:92px;padding:2px 10px}
+#pMode .diffw{display:flex;align-items:center;gap:4px 8px;margin:0 0 10px;flex-wrap:wrap}@media (max-height:700px){#pMode .diffw{margin-bottom:6px}#segDiff button{min-height:44px;padding:1px 6px}}#pMode .diffl{font-size:1em;opacity:.95}#segDiff{flex:1 1 260px}#segDiff button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;padding:3px 6px}#segDiff b{font-weight:400}#segDiff small{font-size:.9em;opacity:.9;margin-top:2px}/* 31-WUNSCH2 */
 .seg button.on,.tog.on{background:linear-gradient(#f0c468,#b27a2c);border-color:#f8e09a;color:#2a1708;text-shadow:none}
 .tog{min-height:44px;min-width:92px;padding:2px 10px}
 input[type=range]{-webkit-appearance:none;appearance:none;flex:0 1 220px;height:44px;background:none;margin:0;cursor:pointer}

@@ -201,8 +201,24 @@ function szeneTick() { if (!SZ) return; const t = performance.now() - SZ.t0; if 
 function albumSeite(A, p, foto) {
   const AL = root.ALBUM; if (!AL) return; const id = 'gs:' + A.id, w = ortWelt(A), gs = { id: A.id, n: p ? (p.first + (p.last ? ' ' + p.last : '')) : '', d: day() }, txt = albumText({ gs }), bild = A.id === 'laterne' ? 'laterne' : A.pk ? 'marke' : 'blume';   // Zeichnung, solange das Foto noch fehlt
   if (foto && AL.snap && imBild(w[0], w[1])) { setTimeout(() => safe(() => { AL.snap(id, w[0], w[1], txt, { gs, bild }); AL.klick({ seite: id }); }), 160); }   // 2 Bilder warten: Andenken ist dann schon im Spielbild
-  else safe(() => { AL.wunsch(id, w[0], w[1], txt, { gs, bild }); if (foto) AL.klick({ seite: id }); });
+  else { safe(() => { AL.wunsch(id, w[0], w[1], txt, { gs, bild }); }); fotoFahrt(id, w, foto); }   /* 31-BUG: nicht im Bild → kurze Kamerafahrt hin, dann echtes Foto (wie „Fogwick wächst“) */
 }
+// 31-BUG: echtes Foto vom Ort der Geschichte – wie bei „Fogwick wächst“ fährt die Kamera in einer ruhigen Lücke kurz hin (REGIE), dann fotografiert ALBUM.wunsch den Ort (ohne Symbole, nur bei Tag)
+const FAHRT = new Map();   // Seite → Spieltag des letzten Versuchs (nicht im Spielstand)
+function fotoFahrt(id, w, klick) {
+  const RG = root.REGIE, AL = root.ALBUM; if (!AL || !w) return false; if (!RG || !RG.enabled || !RG.request) { if (klick) safe(() => AL.klick({ seite: id })); return false; }
+  const h = S().time * 24; if (h < 7 || h > 19.5) return false; FAHRT.set(id, day());
+  const hat = () => { const s = AL.seiten.find(q => q.id === id); return !s || (s.fotos || []).filter(Boolean).length > 0; }, gid = id.slice(3), T = l => ((root.GESCHTXT || {})[l] || {})['g_' + gid + '_t'] || '';
+  return RG.request('gsfoto:' + id, () => { if (hat()) return null; const z = Math.min(5, Math.max(G().cine.get().z + 1, 3.5));
+    return [['camTo', w[0], w[1], z, 1.6], ['text', { de: 'Fürs Album: ' + T('de'), en: 'For the album: ' + T('en') }, 1.4], ['call', () => safe(() => AL.wunsch(id, w[0], w[1]))], ['wait', 0.6], ['call', () => safe(() => AL.klick({ seite: id }))], ['wait', 0.9], ['back', 1.2]]; }, { live: 1, valid: () => !hat() });
+}
+function fotoNachholen() {   // Seiten ohne Foto (z. B. nach einer Postkarte, alte Stände) und das gemalte Film-Bild der Hexe bekommen ein echtes Foto vom Ort – höchstens eine Fahrt je Seite und Spieltag
+  const AL = root.ALBUM; if (!AL || !AL.seiten || SZ || (root.REGIE && (REGIE.busy || REGIE.pending)) || hour() < 7 || hour() > 19.5) return; const d = day();
+  for (const s of AL.seiten) { if (!/^gs:/.test(s.id) || s.id === 'gs:?' || FAHRT.get(s.id) === d) continue; const n = (s.fotos || []).filter(Boolean).length;
+    if (s.id === 'gs:hexe' && n && !s.echt) { const A = rec('hexe'); if (A && A.x != null && AL.neuFoto) { AL.neuFoto(s.id, (A.x + 3) * 16, (A.y + 3) * 16); if (fotoFahrt(s.id, [(A.x + 3) * 16, (A.y + 3) * 16])) return; } continue; }
+    if (!n && s.wunsch && fotoFahrt(s.id, s.wunsch)) return; }
+}
+setInterval(() => safe(() => { if (G() && G().S && !G().paused) fotoNachholen(); }), 20000);
 function imBild(x, y) { const V = G() && G().view, c = document.getElementById('game'); if (!V || !c) return false; const s = V.toScreen(x, y, 0), sx = s[0] - V.cam.x, sy = s[1] - V.cam.y; return sx > 40 && sy > 40 && sx < c.width - 40 && sy < c.height - 40; }
 function belohnen(A, still) {
   const p = person(A), d = day(); A.st = 3; A.ld = d; delete A.dl; rollen();

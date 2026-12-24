@@ -976,6 +976,7 @@ function backDeco(m, rc, ax, FA, FB, sd) { const n = rc.n, hf = rc.hf, H = (a, b
   bq(du, du + 4.5, 0.5, 8.5, (o, a, b) => { const fr = a < 0.6 || a > 3.9 || b > 7.4; o.c = fr ? P.cremeD : (Math.abs(b - 3.8) < 0.3 || Math.abs(a - 2.25) < 0.3) ? P.braunD : P.braun; if (!fr && a > 3 && Math.abs(b - 4) < 0.6) { o.c = P.gold; o.sp = 0.8; } });
   bq(dA - 0.5, dA + 0.5, 9.6, 10.4, o => { o.c = P.warm; o.e = mulc(P.warm, 2.2); o.bias = 0.5; }); if (ax) m.light(pl - 2.5, dA, 8, 26, P.warm, 0.55, 'lamp'); else m.light(dA, pl - 2.5, 8, 26, P.warm, 0.55, 'lamp');
   for (const f of wu) { const u = a0 + L * f - 2; if (u < a0 + 1.5 || u + 4 > a0 + L - 1.5 || (u < du + 6 && u + 4 > du - 1.5)) continue; win(u, 4); }
+  if (m.rueck) return;   /* 31-BUG: Modell zeichnet seine Rückseiten-Geschosse selbst (m.rueck) */
   if (hh >= 20) for (const f of [0.2, 0.5, 0.8]) { const u = a0 + L * f - 2; if (u >= a0 + 1.5 && u + 4 <= a0 + L - 1.5) win(u, Math.min(hh - 7, 14.5)); }
   if (hh >= 12 && L >= 16) { const u = a0 + L * (sd < 0.5 ? 0.9 : 0.06), z = hh >= 20 ? 9.5 : hh - 4.2; if (u + 3 < a0 + L - 0.5 && !(u < du + 5.5 && u + 3 > du - 1)) bq(u, u + 3, z, z + 2, (o, a, b) => { o.c = (Math.round(b * 2) % 2) ? P.blechD : P.blech; o.sp = 0.4; if (a < 0.4 || a > 2.6) o.c = P.blechD; }); }
   if (pl >= 3.2) { const u = du + (sd < 0.5 ? -3 : 7.6); if (u > 1.5 && u < (ax ? FB : FA) - 1.5) { if (ax) bin(m, pl - 2, u, sd < 0.3 ? P.zGruen : null); else bin(m, u, pl - 2, sd < 0.3 ? P.zGruen : null); } }
@@ -988,7 +989,7 @@ function backFill(m, rc) { const n = rc.n, hf = rc.hf, o = m.o;
 const TOPS = {};
 const def = (id, fw, fh, top, fn) => { FN[id] = fn; DIM[id] = [fw, fh]; TOPS[id] = top; BUILD[id] = (v, rot) => { rot = (rot | 0) & 3; const od = rot & 1, m = new Model(od ? fh : fw, od ? fw : fh, top + (rot ? 12 : 0)); m.rot = rot; m.FA = fw * 16; m.FB = fh * 16;
   let rec = null; if (rot) { const r0 = new Model(1, 1, 8); rec = r0.rec = { n: Math.max(fw, fh) * 32 + 2 * RO, wy: new Map(), wx: new Map() }; r0.rec.hf = new Float32Array(r0.rec.n * r0.rec.n); FN[id](r0, v | 0); m.door = null; }
-  m.recS = rec; m.sid = id;   /* SCHILD: Höhenfeld für Rückwand-Schilder */ FN[id](m, v | 0); if (rot) { backFill(m, rec); if (m.door && Math.max(fw, fh) >= 2) backDeco(m, rec, m.door[0] >= fw ? 1 : 0, fw * 16, fh * 16, hash(fw * 7 + id.length, fh * 3 + id.charCodeAt(0), 5)); }
+  m.recS = rec; m.sid = id;   /* SCHILD: Höhenfeld für Rückwand-Schilder */ FN[id](m, v | 0); if (rot) { backFill(m, rec); if (m.door && Math.max(fw, fh) >= 2) backDeco(m, rec, m.door[0] >= fw ? 1 : 0, fw * 16, fh * 16, hash(fw * 7 + id.length, fh * 3 + id.charCodeAt(0), 5)); if (m.rueck) m.rueck(m); }   /* 31-BUG: m.rueck */
   const S = m.finish(); S.door = m.door || [fw / 2, fh + 0.2]; S.sign = m.sign || null; S.id = id; S.variant = v | 0; S.rot = rot;
   if (rot) { const T = (x, y, k) => rot === 1 ? [fh * k - y, x] : rot === 2 ? [fw * k - x, fh * k - y] : [y, fw * k - x]; for (const l of S.lights) { const q = T(l.X, l.Y, 16); l.X = q[0]; l.Y = q[1]; } for (const a of [S.smoke, S.steam, S.fogE]) for (let k = 0; k < a.length; k++) { const q = T(a[k][0], a[k][1], 16); a[k] = [q[0], q[1], a[k][2]]; } S.door = T(S.door[0], S.door[1], 1); if (S.sign) { const q = T(S.sign.X, S.sign.Y, 16); S.sign = Object.assign({}, S.sign, { X: q[0], Y: q[1], back: rot === 1 || rot === 2 }); } }
   return S; }; };
@@ -2176,6 +2177,15 @@ function aptPlot(lv) { return (m, v) => {
     for (let f = 0; f < F; f++) for (const wy of [y0 + 3, y0 + 10]) { const l2 = hash(f, wy, 882) < frac * 0.7; win(m, 'x', x1, wy, 3.6 + f * fh, 3.4, 4.8, { bars: 1, fr: P.weiss, sill: 0, lit: l2 ? 0.8 : 0.05, light: 0 }); }
     for (let k = 0; k < 4; k++) m.box(dx + 4 + (k % 2) * 1.5, sy - 1.6, 5 + (k >> 1) * 1.7, dx + 5.2 + (k % 2) * 1.5, sy - 1, 6.3 + (k >> 1) * 1.7, o => { o.c = bc[k]; o.sp = 0.4; });
     m.light(dx, sy + 1.6, 8.4, 30, P.warm, 0.8, 'lamp'); fy = sy;
+    // 31-BUG: Rückseiten in den Drehungen – jedes Geschoss mit Fensterreihe (lange und kurze Rückwand), ab Stufe 3 Balkone, Licht nur in bewohnten Fenstern
+    m.rueck = mm => { const o = mm.o, HDF = mm.K > 1, st = HDF ? 0.25 : 0.5;
+      const put = (ax, pl, u, Z, fn) => { mm.reset(); o.bias = 0.35; o.fine = HDF; fn(o); if (ax) mm.put(pl, u, Z, -1, 0, 0); else mm.put(u, pl, Z, 0, -1, 0); };
+      const fenster = (ax, pl, u0, z0, w, lit, c) => { for (let a = 0; a <= w + 1e-6; a += st) for (let b = 0; b <= 4.8 + 1e-6; b += st) put(ax, pl, u0 + a, z0 + b, q => { if (b < 0.5) { q.c = mulc(P.betonD, 0.85); return; } if (a < 0.4 || a > w - 0.4 || b > 4.4 || (Math.abs(a - w / 2) < 0.15 && b > 2.6)) { q.c = lin('#e8e4da'); q.sp = 0.3; return; } if (b > 3.5 && (a < 1.0 || a > w - 1.0)) { q.c = c; if (lit) q.e = E(P.warm, 0.4); return; } q.c = lit ? lin('#ffe0a0') : lin('#3a4452'); q.sp = 0.35; q.sh = 20; if (lit) q.e = E(P.warm, 0.9); }); };
+      for (let f = 0; f < F; f++) { const z = 3.6 + f * fh, c = bc[(f * 3 + 1) % 8];
+        if (f > 0) for (let a = x0 + 2.2, k = 0; a + 4.2 < x1 - 1.4; a += 6.4, k++) { const lit = hash(f * 11 + k, 7, 890 + lv) < frac * 0.8; fenster(0, y0 - 0.05, a, z, 4.2, lit, c);
+          if (lv >= 3 && (k + f) % 2 === 0) { const ua = a - 0.8, ub = a + 5; for (let u = ua; u <= ub + 1e-6; u += st) for (let Z = z - 1.8; Z <= z + 0.9 + 1e-6; Z += st) put(0, y0 - 1.8, u, Z, q => { q.c = Z > z + 0.5 ? lin('#e8e4da') : Z < z - 1.4 ? mulc(P.betonD, 0.8) : mulc(c, (Math.floor(u * 2) % 3) < 1 ? 0.82 : 1); q.sp = 0.2; });
+            for (const u of [ua, ub]) for (let y = y0 - 1.8; y <= y0 + 1e-6; y += st) for (let Z = z - 1.8; Z <= z + 0.9 + 1e-6; Z += st) { mm.reset(); o.bias = 0.35; o.fine = HDF; o.c = mulc(c, 0.7); mm.put(u, y, Z, u === ua ? -1 : 1, 0, 0); } } }
+        for (const wy of [y0 + 3, y0 + 10]) { const lit = hash(f, wy, 891 + lv) < frac * 0.7; fenster(1, x0 - 0.05, wy, z, 4, lit, c); } } };
   }
   // Hof: Weg, Parkplatz mit Autos, Fahrradständer, Wäschestangen / Sandkasten / Bank – wächst mit dem Haus
   path(m, dx, fy + 1.2, H - 0.4, 3.4); frontFence(m, W, H, dx, 5, 'hecke');

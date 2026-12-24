@@ -17,20 +17,24 @@
       d_mid: 'Für die meisten Handys: etwas schwächeres Leuchten, bis zu 120 Leute gleichzeitig zu sehen.',
       d_high: 'Volle Lichteffekte, bis zu 250 Leute gleichzeitig zu sehen – für neuere Handys und PCs.',
       d_ultra: 'Alles an, alle Leute zu sehen, weiter herauszoomen – für starke PCs.',
-      dyn: 'Bild\u00adausschnitt anpassen', d_dyn: 'Ruckelt es ganz weit draußen, rückt das Bild ein kleines Stück heran – flüssiger, gleich scharf.', on: 'An', off: 'Aus' },   // 31-PERF
+      dyn: 'Bild\u00adausschnitt anpassen', d_dyn: 'Ruckelt es ganz weit draußen, rückt das Bild ein kleines Stück heran – flüssiger, gleich scharf.', on: 'An', off: 'Aus',   // 31-PERF
+      emp: 'Empfohlen', d_emp: 'Gerät kurz prüfen (2 Sekunden) und die passende Stufe setzen.', empIst: 'Empfohlen für dein Gerät: {s}', mess: 'Gerät wird geprüft …', kerne: '{n} Kerne', gb: '{n} GB' },   // 31-WUNSCH2
     en: { title: 'Graphics', auto: 'Automatic', low: 'Low', mid: 'Medium', high: 'High', ultra: 'Ultra', now: 'now', close: 'Done',
       d_auto: 'The game picks for you and quietly steps down one level if it stutters.',
       d_low: 'For older phones: fewer people visible at once, simpler light – the town keeps living anyway.',
       d_mid: 'For most phones: slightly softer glow, up to 120 people visible at once.',
       d_high: 'Full light effects, up to 250 people visible at once – for newer phones and PCs.',
       d_ultra: 'Everything on, everyone visible, zoom out further – for strong PCs.',
-      dyn: 'Adapt view', d_dyn: 'If it stutters when fully zoomed out, the view moves in a little – smoother, just as sharp.', on: 'On', off: 'Off' },   // 31-PERF
+      dyn: 'Adapt view', d_dyn: 'If it stutters when fully zoomed out, the view moves in a little – smoother, just as sharp.', on: 'On', off: 'Off',   // 31-PERF
+      emp: 'Recommended', d_emp: 'Check your device briefly (2 seconds) and pick the matching level.', empIst: 'Recommended for your device: {s}', mess: 'Checking your device …', kerne: '{n} cores', gb: '{n} GB' },   // 31-WUNSCH2
   };
   const L = () => (window.LANG === 'en' ? 'en' : 'de'), tx = k => TX[L()][k] || k;
   const touch = () => !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
   let choice = 'auto'; try { choice = localStorage.getItem(KEY) || 'auto'; } catch (e) { /* egal */ }
   if (choice !== 'auto' && !P[choice]) choice = 'auto';
-  function startLevel() {
+  const EKEY = 'fogwick_empf';   /* 31-WUNSCH2: Geräte-Empfehlung { lv, dyn, fps } */
+  const empfAlt = () => { try { const o = JSON.parse(localStorage.getItem(EKEY) || 'null'); return o && P[o.lv] ? o : null; } catch (e) { return null; } };
+  function startLevel() { { const e = empfAlt(); if (e) return e.lv; }
     const c = navigator.hardwareConcurrency || 4, m = navigator.deviceMemory || 4;
     if (touch()) return (c <= 4 || m <= 2) ? 'low' : 'mid';
     return c >= 8 && m >= 8 ? 'high' : 'mid';
@@ -86,23 +90,52 @@
     else if (dFast >= 4 && dynL > 0 && dSince > 6000 && now > dLock && jsMs / I.ratioUp < 14) { dUpAt = now; dynSet(dynL - 1); }
   }
 
+  // ---------- 31-WUNSCH2: Geräte-Erkennung (erster Start + Knopf „Empfohlen“) ----------
+  // Gerät: Bildschirm × devicePixelRatio, Kerne, Speicher, Touch; dazu 2 s Bildrate messen (gedeckelt durch die Bildwiederholrate).
+  // Erster Start: Automatik startet auf der Empfehlung (bleibt „Automatisch“, regelt weiter still nach), kurzer Hinweis ohne Unterbrechung.
+  // Knopf: setzt die Stufe fest auf die Empfehlung. Eine selbst gewählte Stufe wird beim ersten Start nie überschrieben.
+  function geraet() { const n = navigator, sc = window.screen || {}, dpr = Math.min(4, window.devicePixelRatio || 1), w = Math.round((sc.width || innerWidth) * dpr), h = Math.round((sc.height || innerHeight) * dpr);
+    return { kerne: n.hardwareConcurrency || 0, gb: n.deviceMemory || 0, dpr, w, h, touch: touch(), px: w * h }; }
+  function messen(ms) { return new Promise(res => { let n = 0, t0 = 0, worst = 0, lt = 0; const f = t => { if (!t0) { t0 = lt = t; } else { n++; worst = Math.max(worst, t - lt); lt = t; } if (t - t0 < ms) requestAnimationFrame(f); else res({ fps: n * 1000 / Math.max(1, t - t0), worst }); }; requestAnimationFrame(f); }); }
+  function empfehlen(d, m) { const c = d.kerne || 4, g = d.gb || 4; let p = 0;
+    p += c >= 8 ? 2 : c >= 6 ? 1 : 0; p += g >= 8 ? 2 : g >= 4 ? 1 : 0; if (!d.touch) p += 1; if (d.px > 5e6) p -= 1;   // sehr viele Bildpunkte (4K, große Retina) kosten
+    let i = p >= 5 ? 3 : p >= 3 ? 2 : p >= 1 ? 1 : 0; if (d.touch) i = Math.min(i, 2);   // Handy/Tablet höchstens „Hoch“
+    const f = m ? m.fps : 60; if (f < 24) i = 0; else if (f < 40) i = Math.min(i, 1); else if (f < 52) i = Math.min(i, 2);
+    const lv = LV[i]; return { lv, dyn: lv !== 'ultra', fps: Math.round(f), d }; }
+  let messLauf = null;
+  function pruefen() { if (messLauf) return messLauf; const d = geraet(); messLauf = messen(2000).then(m => { messLauf = null; const e = empfehlen(d, m); try { localStorage.setItem(EKEY, JSON.stringify({ lv: e.lv, dyn: e.dyn, fps: e.fps })); } catch (x) { /* egal */ } return e; }); return messLauf; }
+  const empfText = e => tx('empIst').replace('{s}', tx(e.lv));
+  function dynSetzen(v) { dynOn = !!v; try { localStorage.setItem(DKEY, dynOn ? '1' : '0'); } catch (x) { /* egal */ } if (!dynOn && dynL) dynSet(0); }
+  let letzte = empfAlt();
+  function empfKnopf() {
+    return pruefen().then(e => { letzte = e; set(e.lv); dynSetzen(e.dyn); if (document.getElementById('gq-card')) open(); hinweis(empfText(e)); return e; }); }
+  function hinweis(s) { try { if (window.ui && ui.toast) ui.toast(s); } catch (x) { /* egal */ } }
+  (function ersterStart() { if (window.FOGWICK_DEMO) return; let neu = false; try { neu = localStorage.getItem(EKEY) === null; } catch (x) { return; } if (!neu) return;
+    const t0 = performance.now(), warte = () => { if (document.hidden || !window.G || !G.started || !quiet() || performance.now() - t0 < 6000) { setTimeout(warte, 1500); return; }   // erst, wenn das Spiel ruhig läuft
+      pruefen().then(e => { letzte = e; if (choice !== 'auto') return; autoLv = autoTop = e.lv; apply(); let dk = null; try { dk = localStorage.getItem(DKEY); } catch (x) { /* egal */ } if (dk === null) dynSetzen(e.dyn); hinweis(empfText(e)); }); };
+    setTimeout(warte, 1500); })();
+
   // ---------- Einstellung (kleines Fenster aus dem Spielmenü) ----------
   function css() {
     if (document.getElementById('gq-css')) return; const st = document.createElement('style'); st.id = 'gq-css';
     st.textContent = '#gq-card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,420px);max-height:94vh;overflow:auto;z-index:70;background:linear-gradient(var(--pap,#f7e8c4),#f1dcab);border:4px solid var(--wood,#8a5228);border-radius:14px;box-shadow:0 0 0 2px #5a3010,0 6px 0 2px rgba(45,22,6,.4);padding:8px 12px 10px;color:var(--ink,#4a2a12);font:15px/1.3 Px,ui-monospace,monospace}'
       + '#gq-card h3{margin:0 0 6px;font-size:18px}#gq-card .gq-o{display:flex;gap:8px;align-items:flex-start;padding:5px 6px;border:2px solid transparent;border-radius:8px;cursor:pointer;margin-bottom:2px}'
       + '#gq-card .gq-o.on{border-color:var(--wood,#8a5228);background:#fff3d0}#gq-card .gq-o b{min-width:104px;display:inline-block}#gq-card .gq-o span{font-size:13px;line-height:1.2;opacity:.85}#gq-card .gq-dyn{margin-top:6px;background:rgba(138,82,40,.08)}'   /* 31-PERF */
-      + '#gq-card .gq-r{display:flex;justify-content:flex-end;margin-top:6px}#gq-card button{min-height:40px;min-width:92px}'
+      + '#gq-card .gq-r{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}#gq-card button{min-height:40px;min-width:92px}#gq-card #gq-emp{white-space:nowrap;padding:2px 10px}'   /* 31-WUNSCH2 */
+      + '@media (max-height:700px) and (max-width:480px){#gq-card{padding:6px 10px 8px}#gq-card h3{margin-bottom:3px}#gq-card .gq-o{padding:3px 6px}#gq-card .gq-o span{font-size:12px}#gq-card .gq-o b{min-width:96px}}'
       + '@media (max-height:480px){#gq-card{width:min(96vw,720px)}#gq-card .gq-l{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}#gq-card .gq-o span{font-size:12px}}';
     document.head.appendChild(st);
   }
+  const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+  const geraetZeile = e => { const d = e.d, a = []; if (d.kerne) a.push(tx('kerne').replace('{n}', d.kerne)); if (d.gb) a.push(tx('gb').replace('{n}', d.gb)); a.push(d.w + '×' + d.h); a.push(e.fps + ' FPS'); return a.join(' · '); };   // 31-WUNSCH2
   const label = () => tx('title') + ': ' + tx(choice) + (choice === 'auto' ? ' (' + tx(autoLv) + ')' : '');
   function open() {
     css(); close(); const c = document.createElement('div'); c.id = 'gq-card';
-    c.innerHTML = '<h3>' + tx('title') + '</h3><div class="gq-l">' + ['auto'].concat(LV).map(k => '<div class="gq-o' + (k === choice ? ' on' : '') + '" data-k="' + k + '"><b>' + tx(k) + (k === 'auto' ? ' <small>(' + tx('now') + ': ' + tx(autoLv) + ')</small>' : '') + '</b><span>' + tx('d_' + k) + '</span></div>').join('') + '</div><div class="gq-o gq-dyn" id="gq-dyn"><b>' + tx('dyn') + ': ' + tx(dynOn ? 'on' : 'off') + '</b><span>' + tx('d_dyn') + '</span></div><div class="gq-r"><button class="pri" id="gq-ok">' + tx('close') + '</button></div>';   // 31-PERF: Zeile „Bildausschnitt anpassen“
+    c.innerHTML = '<h3>' + tx('title') + '</h3><div class="gq-l">' + ['auto'].concat(LV).map(k => '<div class="gq-o' + (k === choice ? ' on' : '') + '" data-k="' + k + '"><b>' + tx(k) + (k === 'auto' ? ' <small>(' + tx('now') + ': ' + tx(autoLv) + ')</small>' : '') + '</b><span>' + tx('d_' + k) + '</span></div>').join('') + '</div><div class="gq-o gq-dyn" id="gq-dyn"><b>' + tx('dyn') + ': ' + tx(dynOn ? 'on' : 'off') + '</b><span>' + tx('d_dyn') + '</span></div><div class="gq-r"><button class="ghost" id="gq-emp" title="' + esc(letzte && letzte.d ? geraetZeile(letzte) : tx('d_emp')) + '">' + tx('emp') + (letzte ? ': ' + tx(letzte.lv) : '') + '</button><button class="pri" id="gq-ok">' + tx('close') + '</button></div>';   // 31-PERF: Zeile „Bildausschnitt anpassen“
     document.body.appendChild(c);
     c.querySelectorAll('.gq-o[data-k]').forEach(el => { el.onclick = () => { set(el.dataset.k); open(); }; });   // 31-PERF: [data-k]
     { const d = c.querySelector('#gq-dyn'); if (d) d.onclick = () => { dynOn = !dynOn; try { localStorage.setItem(DKEY, dynOn ? '1' : '0'); } catch (e) { /* egal */ } if (!dynOn && dynL) dynSet(0); open(); }; }   // 31-PERF
+    { const em = c.querySelector('#gq-emp'); if (em) em.onclick = () => { if (messLauf) return; em.textContent = tx('mess'); em.disabled = true; empfKnopf(); }; }   // 31-WUNSCH2: Knopf „Empfohlen“ (2 s messen, dann Stufe setzen)
     c.querySelector('#gq-ok').onclick = () => { close(); try { window.ui && ui.menu && ui.menu(); } catch (e) { /* egal */ } };
   }
   function close() { const c = document.getElementById('gq-card'); if (c) c.remove(); }
@@ -114,5 +147,6 @@
     snd.insertAdjacentElement('afterend', b);
   }
   window.GRAFIK = { get choice() { return choice; }, get level() { return level(); }, set, open, close, menuHook, levels: LV, P,
+    empfehlen: empfKnopf, pruefen, get empf() { return letzte; },   /* 31-WUNSCH2 */
     get dyn() { return { on: dynOn, lvl: dynL, slow: dSlow, fast: dFast, since: dSince, lock: Math.max(0, Math.round(dLock - performance.now())) }; }, dynOff(v) { dynTestOff = !!v; if (v && dynL) dynSet(0); } };   // 31-PERF: dynOff nur für Prüfskripte (nicht gespeichert)
 })();

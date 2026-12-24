@@ -12,6 +12,7 @@ const TX = {
     chooseMode: 'How would you like to play?', story: 'With Rosie', storyDesc: 'Mayor Rosie Crane needs your help. Wake the sleepy town – and find out what the fog is hiding.', start: 'Start',
     endless: 'Free play', endlessDesc: 'No tasks – just the learning helper. Your valley, your pace.', soon: 'Coming soon', lockedMsg: 'Endless Mode is still wrapped in fog. Coming soon!',
     saveWarn: 'Note: a new game replaces your saved town.',
+    diffL: 'Starting money', dLeicht: 'Easy', dNormal: 'Normal', dSchwer: 'Hard', gLeicht: '25,000\u00a0G', gNormal: '15,000\u00a0G', gSchwer: '8,000\u00a0G', /* 31-WUNSCH2 */
     language: 'Language', fullscreen: 'Fullscreen', on: 'On', off: 'Off', music: 'Music', sound: 'Sound', bigText: 'Larger text', speed: 'Game speed',
     speedHint: 'You set the pace in the game, at the top right: pause, 1×, 2× or 3×. Take your time – Fogwick isn\'t going anywhere.',
     fsHint: 'Fullscreen isn\'t available in this browser. Tip: use “Add to Home Screen” – then the game opens in fullscreen.', fsBack: 'Tap anywhere to return to fullscreen.', fsEnter: 'Fullscreen', fsExit: 'Exit fullscreen',
@@ -37,6 +38,7 @@ const TX = {
     chooseMode: 'Wie möchtest du spielen?', story: 'Mit Rosie', storyDesc: 'Bürgermeisterin Rosie Crane braucht deine Hilfe. Weck das verschlafene Städtchen auf – und finde heraus, was der Nebel verbirgt.', start: 'Starten',
     endless: 'Freies Spiel', endlessDesc: 'Keine Aufträge – nur der Lern-Helfer. Dein Tal, dein Tempo.', soon: 'Bald', lockedMsg: 'Der Endlos-Modus liegt noch im Nebel. Kommt bald!',
     saveWarn: 'Hinweis: Ein neues Spiel ersetzt deine gespeicherte Stadt.',
+    diffL: 'Startkapital', dLeicht: 'Leicht', dNormal: 'Normal', dSchwer: 'Schwer', gLeicht: '25.000\u00a0G', gNormal: '15.000\u00a0G', gSchwer: '8.000\u00a0G', /* 31-WUNSCH2 */
     language: 'Sprache', fullscreen: 'Vollbild', on: 'An', off: 'Aus', music: 'Musik', sound: 'Ton', bigText: 'Größere Schrift', speed: 'Spieltempo',
     speedHint: 'Das Tempo stellst du im Spiel oben rechts ein: Pause, 1×, 2× oder 3×. Lass dir Zeit – Fogwick läuft dir nicht davon.',
     fsHint: 'Vollbild geht in diesem Browser nicht. Tipp: „Zum Home-Bildschirm hinzufügen“ – dann öffnet sich das Spiel im Vollbild.', fsBack: 'Tippe irgendwohin, um wieder ins Vollbild zu wechseln.', fsEnter: 'Vollbild', fsExit: 'Vollbild verlassen',
@@ -246,7 +248,7 @@ async function go(fresh, mode) {
   if (fresh && slotHas(n)) { const e = firstEmpty(); if (!e) { toast(T('allFull'), 5000); if (intro.on) intro.stop(); return; } n = e; }
   if (!fresh && !slotHas(n)) { const f = firstUsed(); if (f) n = f; }
   setAct(n);
-  blip('go'); AUDIO.stop(2); INTRO_MUS.stop(1.5); const url = GAME + '?slot=' + n + (fresh ? '&new=1&mode=' + (mode || 'story') : ''); MH.goUrl = url;
+  blip('go'); AUDIO.stop(2); INTRO_MUS.stop(1.5); const url = GAME + '?slot=' + n + (fresh ? '&new=1&mode=' + (mode || 'story') + '&diff=' + diffSel : '');   /* 31-WUNSCH2 */ MH.goUrl = url;
   veil.show(true); await wait(q.has('fast') ? 0 : 450);
   if (q.has('nogo')) return;
   if (true) { // Spiel immer im Rahmen laden: Ton bleibt freigeschaltet, Vollbild bleibt erhalten, Dateien sind schon vorgeladen
@@ -396,6 +398,11 @@ let modeT = 0; const bootT = performance.now(), calm = () => performance.now() -
 on('bNew', () => { if (!calm()) return; blip(); refreshSave(); if (firstUsed()) { openCities('new'); return; } pendingSlot = firstEmpty() || ACT; nameCard(); });
 on('bCities', () => { if (!calm()) return; blip(); openCities(); });
 let anSel = 'hallo';
+/* 31-WUNSCH2: Startkapital (leicht 25.000 / normal 15.000 / schwer 8.000 G), gemerkt als Vorliebe, geht per ?diff= an das neue Spiel */
+const K_DIFF = 'fogwick_diff', DIFFS = ['leicht', 'normal', 'schwer']; let diffSel = DIFFS.includes(ls.get(K_DIFF)) ? ls.get(K_DIFF) : 'normal';
+const diffMal = () => { for (const b of $('segDiff').children) { b.classList.toggle('on', b.dataset.d === diffSel); b.setAttribute('aria-pressed', b.dataset.d === diffSel ? 'true' : 'false'); } };
+for (const b of $('segDiff').children) b.addEventListener('click', () => { blip(); diffSel = b.dataset.d; ls.set(K_DIFF, diffSel); diffMal(); });
+diffMal();
 function nameCard() { open('pName'); const i = $('iName'); i.value = ''; i.placeholder = LANG === 'en' ? 'Your name' : 'Dein Name'; for (const b of $('segAn').children) { b.textContent = T('an' + b.dataset.an[0].toUpperCase() + b.dataset.an.slice(1)); b.classList.toggle('on', b.dataset.an === anSel); } $('bNameOk').disabled = true; }
 $('iName').addEventListener('input', () => { $('bNameOk').disabled = !$('iName').value.trim(); });
 $('iName').addEventListener('focus', () => document.body.classList.add('kbd')); $('iName').addEventListener('blur', () => setTimeout(() => document.body.classList.remove('kbd'), 150));

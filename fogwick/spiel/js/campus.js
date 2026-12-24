@@ -47,15 +47,19 @@ function welcome(cal) { const c = st(); if (c.welc === cal.year) return; c.welc 
     .map(p => [p, ((BI ? BI.eduOf(p) : 1) >= 2 ? 2 : 0) + (p.ziel === 'karriere' ? 2 : 0) + (p.job ? 0 : 0.5) + ((p.seed >>> 5) % 100) / 100]).filter(q => q[1] >= 2.4).sort((a, b) => b[1] - a[1]);   // Matura oder Ziel Karriere (Campus Konzept 8)
   let lok = 0; for (const [p] of kand) { if (lok >= lokPl || frei <= 0) break; p.stu = { y: cal.year }; lok++; frei--; }
   // Auswärtige: brauchen ein freies Hall-Zimmer, kommen mit dem Bus
-  let aus = 0; const fr = rooms().free, ausPl = Math.max(0, k.a - now.filter(p => p.stu.aus).length), PM = window.PEOPLE;
-  const add = host && host.addPerson, bs = safe(() => SIMX().busStop(), null);
-  for (const [h, u] of fr) { if (aus >= Math.min(ausPl, c.bew) || frei <= 0 || !add || !PM || !PM.create) break;
+  /* 31-PERF4: Auswärtige nicht alle im selben Bild anlegen (je Person mehrere ms, bei 30+ Neuen über 100 ms Hänger) – Plan im Spielstand (c.wq), angelegt in Häppchen über VIEW.idle, Meldung danach */
+  const ausPl = Math.max(0, k.a - now.filter(p => p.stu.aus).length);
+  c.wq = { y: cal.year, lok, frei, max: Math.min(ausPl, c.bew), aus: 0, r: rooms().free.map(([h, u]) => [h.id, u]) }; c.bew = null;
+  welcomeGo(); }
+function welcomeStep(ms) { const c = st(), q = c.wq, s = S(); if (!q || !s) return false; const host = window.SCHULEN_DEF && SCHULEN_DEF.host, PM = window.PEOPLE, add = host && host.addPerson, bs = safe(() => SIMX().busStop(), null), t0 = performance.now();
+  while (q.r.length && q.aus < q.max && q.frei > 0 && add && PM && PM.create) { const [hid, u] = q.r.shift(), h = s.b.find(b => b.id === hid); if (!h || h.closed) continue;
     const p = PM.create({ age: 18 + ((s.nextId * 7) % 4), role: 'erwachsen', single: true, ziel: 'karriere' }, s.people); if (p.role !== 'erwachsen') continue;
-    p.edu = 2; p.stu = { y: cal.year, aus: 1, von: NACHBAR[(s.nextId + aus) % 3] }; p.unit = u; p.hh = s.nextId++; add(p, h);
-    if (bs) { const d = SIMX().doorOf(bs); h.inside = (h.inside || []).filter(i => i !== p.id); p.loc = 0; p.st = 'out'; p.x = d[0] * 16 + 8 + (aus % 3) * 4; p.y = d[1] * 16 + 11; p.act = { type: 'warten', until: 0 }; }
-    p.glow = 3; aus++; frei--; }
-  safe(() => SIMX().pDirty && SIMX().pDirty()); c.bew = null;
-  const n = lok + aus; safe(() => ui.toast(n ? X('welcome', { n, c: collegeName(), a: aus, l: lok }) : X('welcome0'), true)); }
+    p.edu = 2; p.stu = { y: q.y, aus: 1, von: NACHBAR[(s.nextId + q.aus) % 3] }; p.unit = u; p.hh = s.nextId++; add(p, h);
+    if (bs) { const d = SIMX().doorOf(bs); h.inside = (h.inside || []).filter(i => i !== p.id); p.loc = 0; p.st = 'out'; p.x = d[0] * 16 + 8 + (q.aus % 3) * 4; p.y = d[1] * 16 + 11; p.act = { type: 'warten', until: 0 }; }
+    p.glow = 3; q.aus++; q.frei--; if (performance.now() - t0 > ms) return true; }
+  delete c.wq; safe(() => SIMX().pDirty && SIMX().pDirty());
+  const n = q.lok + q.aus; safe(() => ui.toast(n ? X('welcome', { n, c: collegeName(), a: q.aus, l: q.lok }) : X('welcome0'), true)); return false; }
+function welcomeGo() { if (!st().wq) return; if (window.VIEW && VIEW.idle) VIEW.idle(ms => welcomeStep(Math.max(2, ms)), 'cpWelc'); else while (welcomeStep(1e9)); }   /* 31-PERF4 */
 function abschluss(cal) { const c = st(); if (c.abs === cal.year) return; const L = studs().filter(p => p.stu.y < cal.year); if (!L.length) return; c.abs = cal.year; const host = window.SCHULEN_DEF && SCHULEN_DEF.host;
   let stay = 0; const geh = [];
   for (const p of L) { p.edu = 3; p.eduJ = cal.year; p.eduN = 'college'; const aus = p.stu.aus; delete p.stu; if (!aus || p.job || p.pacht) stay++; else geh.push(p); }
@@ -88,7 +92,7 @@ function akte(p) { if (!p || !p.stu) return null; return p.stu.aus ? X('stuAus',
 // ---------- Anschluss ----------
 const boot = () => { if (!window.SIM || !window.G || !G.on || !S() || !F()) return setTimeout(boot, 120);
   const a0 = F().ausbauKosten; if (!a0._cp) { F().ausbauKosten = id => { const f = F().get(id); if (f && f.typ === 'campus' && S() && gate(f)) return null; return a0(id); }; F().ausbauKosten._cp = 1; }
-  safe(hallsDay); G.on('event', e => { if (!e) return; if (e.type === 'day') { safe(tag); safe(briefCheck); } else if (e.type === 'built' && e.b && e.b.t === 'studentenheim') safe(hallsDay); }); };
+  safe(hallsDay); safe(welcomeGo); /* 31-PERF4: angefangene Welcome Week nach dem Laden fertig */ G.on('event', e => { if (!e) return; if (e.type === 'day') { safe(tag); safe(briefCheck); } else if (e.type === 'built' && e.b && e.b.t === 'studentenheim') safe(hallsDay); }); };
 window.CAMPUS = { gate, stufen, flZeilen, akte, hallsDay, halls, rooms, cap, studs, tag, termine, collegeName, lvl, HALLNAME, bewerber, welcome, abschluss, tafel };
 boot();
 })();
