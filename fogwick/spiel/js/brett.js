@@ -5,12 +5,13 @@
 const L = (de, en) => ({ de, en }), tx = o => window.pName((o && (o[window.LANG] || o.de)) || '');
 const G = () => window.G, S = () => G().S, stat = k => S().stat[k] || 0, cnt = ts => S().b.filter(b => ts.includes(b.t) && !b.closed).length + (window.SIM && SIM.flCount ? SIM.flCount(ts) : 0);   // FLAECHE
 const SHOPS0 = ['kiosk', 'gemischt', 'baeckerei', 'metzgerei', 'supermarkt', 'baumarkt', 'moebelhaus', 'videothek', 'imbiss', 'cafe', 'wirtshaus', 'eisdiele'];
+const cntL = () => S().b.filter(b => SHOPS.includes(b.t) && !b.abriss).length + (window.SIM && SIM.flCount ? SIM.flCount(SHOPS) : 0);   /* 32-LAEDEN */
 const SHOPS = new Proxy(SHOPS0, { get(t, k) { if (k === 'includes') return tp => { try { const d = window.SIM && SIM.BDEF && SIM.BDEF[tp]; if (d && !d.hidden && (d.cat === 'shops' || d.cat === 'food')) return true; } catch (e) { /* egal */ } return t.includes(tp); }; return t[k]; } });   // 31-FIX: alle Läden und Lokale zählen (auch Blumenladen, Apotheke, Pizzeria …)
 // Arten: pick(stadt) → Parameter oder null (passt gerade nicht) · prog(a) → [jetzt, ziel] · Texte
 const TYPES = {
   wunsch: { kind: 'wunsch', pick: c => c.wishes ? { n: Math.min(3, 1 + (c.pop / 30 | 0)), base: stat('wishes') + stat('boardWishes') } : null, prog: a => [stat('wishes') + stat('boardWishes') - a.base, a.n],
     t: L('Wünsche erfüllen', 'Grant wishes'), g: L('Die Leute hoffen auf dich: Erfülle {n} Bewohner-Wünsche (Wunschbrett im Rathaus).', 'People are counting on you: grant {n} residents\u2019 wishes (wish board at the town hall).') },
-  laeden: { kind: 'rosie', pick: c => c.pop >= 8 ? { n: c.pop >= 40 ? 3 : 2, base: cnt(SHOPS) } : null, prog: a => [cnt(SHOPS) - a.base, a.n],
+  laeden: { kind: 'rosie', pick: c => c.pop >= 8 && cntL() < Math.max(3, c.pop / 10) ? { n: c.pop >= 40 ? 3 : 2, base: cntL(), v2: 1 } : null, prog: a => [Math.max(0, cntL() - a.base), a.n],   /* 32-LAEDEN: auch Läden mit „Pächter gesucht“ zählen; bei schon vielen Läden kommt die Aufgabe nicht */
     t: L('Mehr Läden', 'More shops'), g: L('Rosie: „Ein Ort lebt von seinen Läden.“ Eröffne {n} neue Läden oder Lokale.', 'Rosie: “A town lives on its shops.” Open {n} new shops or eateries.') },
   baeume: { kind: 'rosie', pick: () => ({ n: 20, base: stat('built_baum') + stat('built_pine') + stat('built_bush') }), prog: a => [stat('built_baum') + stat('built_pine') + stat('built_bush') - a.base, a.n],
     t: L('Grünes Fogwick', 'Green Fogwick'), g: L('Die Kinder fragen nach Schatten zum Spielen: Pflanze {n} Bäume oder Büsche.', 'The children are asking for shade to play in: plant {n} trees or bushes.') },
