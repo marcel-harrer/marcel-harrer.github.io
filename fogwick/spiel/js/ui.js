@@ -454,7 +454,8 @@ let pinSig = '';
 // MELD M3 (Meldungen-Konzept 5): Handy = nur Gesicht 36 px + ein Eck-Punkt (rot Antrag/Warnung > grün Szene läuft > gold neue Zeile);
 // höchstens ein Chip klappt nach rechts auf (nur rot/grün), mind. 4 s, Wechsel frühestens nach 10 s; Tipp = kurz aufklappen, 2. Tipp = Akte. PC: Text wechselt höchstens alle 10 s.
 const pinX = { open: 0, t0: -1e9, why: '', tap: 0, tapT: -1e9, txt: {}, dotT: -1e9, dots: {} };
-const pinCompact = () => innerWidth <= 480 || innerHeight <= 430;
+const VP31 = { w: innerWidth, h: innerHeight, n: 0 }; addEventListener('resize', () => { VP31.w = innerWidth; VP31.h = innerHeight; VP31.n++; });   // 31-PERF: Fenstergröße merken – innerWidth nach DOM-Änderungen erzwingt sonst jedes Mal ein Layout
+const pinCompact = () => VP31.w <= 480 || VP31.h <= 430;
 function pinDots(ds) {   // höchstens 1× je Sekunde
   const now = performance.now(); if (now - pinX.dotT < 900) return pinX.dots; pinX.dotT = now; const out = {}, N = window.NEWS, SL = window.STADTLEBEN, lv = N ? N.level : 'normal';
   const tt = o => o == null ? '' : typeof o === 'string' ? o : (LANG === 'en' ? o.en : o.de) || o.de || '';
@@ -482,7 +483,7 @@ function drawPins() {
   } else for (const d of ds) { const o = pinX.txt[d.id]; if (!o || (o.s !== (d.doing || '') && now - o.t >= 10000)) pinX.txt[d.id] = { s: d.doing || '', t: now }; }
   const pinLab = () => { if (!cm) return; let w = 0; for (const c of box.children) w = Math.max(w, c.offsetLeft + c.offsetWidth); for (const s of box.querySelectorAll('.pl')) { const b = s.parentNode; s.style.left = Math.max(42, w - b.offsetLeft + 4) + 'px'; } };   // aufgeklappt rechts neben der ganzen Leiste (auch mit 3. Spalte)
   const lwD = id => window.LW ? safe(() => LW.dots(id), null) : null;   // 27B-MENSCHEN: 3 kleine Siegel-Punkte unter dem Gesicht
-  const sig = (cm ? 'c' : 'p') + ds.map(d => d.id + st(d.id) + String(lwD(d.id) || '') + (d.following ? 'f' : '') + d.moodKey + (cm ? (d.id === pinX.open ? '!' + lab : '') : (pinX.txt[d.id] || {}).s)).join('|') + LANG; if (sig === pinSig) return pinLab(); pinSig = sig; box.innerHTML = ''; box.classList.toggle('kc', cm);
+  const sig = (cm ? 'c' : 'p') + ds.map(d => d.id + st(d.id) + String(lwD(d.id) || '') + (d.following ? 'f' : '') + d.moodKey + (cm ? (d.id === pinX.open ? '!' + lab : '') : (pinX.txt[d.id] || {}).s)).join('|') + LANG + '|' + VP31.n; if (sig === pinSig) { if (now - (pinX.labT || 0) > 2000) { pinX.labT = now; pinLab(); } return; } /* 31-PERF: nichts geändert → Etiketten nur alle 2 s nachmessen (pinLab las sonst 4×/s Layout-Maße) */ pinSig = sig; box.innerHTML = ''; box.classList.toggle('kc', cm);
   for (const d of ds) { const b = document.createElement('button'); b.className = (d.following ? 'fol' : ''); b.appendChild(portrait(d.look, d.moodKey, 0, d));
     const dt = st(d.id); if (dt) { const p = document.createElement('i'); p.className = 'pd ' + dt; b.appendChild(p); }
     { const lw = lwD(d.id); if (lw) { const q = document.createElement('span'); q.className = 'lwd'; q.innerHTML = lw.map(x => '<i' + (x ? ' class="on"' : '') + '></i>').join(''); b.appendChild(q); } }   // 27B-MENSCHEN
@@ -564,20 +565,21 @@ window.ui = {
   muted: false,
   update() {
     const G = GG(), S = G.S; if (!S) return;
+    const sT = (e, v) => { if (e && e.textContent !== String(v)) e.textContent = v; }, sH = (e, h) => { if (e && e._h31 !== h) { e._h31 = h; e.innerHTML = h; } }, sV = (e, v) => { if (e && e.hidden !== !!v) e.hidden = !!v; };   // 31-PERF: nur schreiben, was sich geändert hat (jedes Schreiben = Stil/Layout neu, 4×/s)
     try {
-      $('gold').textContent = fmt(S.gold);
-      const cal = safe(() => G.calendar(), null), narrow = innerWidth < 560;
-      if ($('fame')) $('fame').textContent = safe(() => G.ansehen, Math.floor(S.fame || 0));
-      if ($('day')) $('day').textContent = cal ? (narrow ? (cal.narrow || cal.dom + '. ' + String(cal.monthName).slice(0, 3)) + ' ' + cal.clock : cal.short + ' · ' + cal.clock) : T('day') + ' ' + S.day;
+      sT($('gold'), fmt(S.gold));
+      const cal = safe(() => G.calendar(), null), narrow = VP31.w < 560;   // 31-PERF
+      if ($('fame')) sT($('fame'), safe(() => G.ansehen, Math.floor(S.fame || 0)));
+      if ($('day')) sT($('day'), cal ? (narrow ? (cal.narrow || cal.dom + '. ' + String(cal.monthName).slice(0, 3)) + ' ' + cal.clock : cal.short + ' · ' + cal.clock) : T('day') + ' ' + S.day);
       for (const b of document.querySelectorAll('#speed button')) b.classList.toggle('on', G.paused ? b.dataset.s === '0' : (+b.dataset.s === S.speed));
       const pop = safe(() => G.pop, null), herz = safe(() => G.herz, null);
-      $('kpop').innerHTML = pop === null ? '' : ico('pop') + fmt(pop); $('kpop').hidden = pop === null;
-      $('kherz').innerHTML = herz === null ? '' : ico('heart') + '<span class="hb"><i style="width:' + herz + '%"></i></span>' + herz + ' %'; $('kherz').hidden = herz === null;
-      const sn = safe(() => G.stageName, ''); $('kstage').textContent = sn || ''; $('kstage').hidden = !sn || narrow;
+      sH($('kpop'), pop === null ? '' : ico('pop') + fmt(pop)); sV($('kpop'), pop === null);
+      sH($('kherz'), herz === null ? '' : ico('heart') + '<span class="hb"><i style="width:' + herz + '%"></i></span>' + herz + ' %'); sV($('kherz'), herz === null);
+      const sn = safe(() => G.stageName, ''); sT($('kstage'), sn || ''); sV($('kstage'), !sn || narrow);   // 31-PERF
       { const pc = $('kpost'), un = safe(() => (window.STORY && STORY.tutorial) ? 0 : G.post.unread, 0); if (pc) { pc.hidden = !un; if (un && pc.dataset.n !== String(un)) { pc.dataset.n = String(un); pc.innerHTML = '<svg viewBox="0 0 18 13"><rect x="1" y="1" width="16" height="11" fill="#fff3d6" stroke="#6b4a1c" stroke-width="1.5"/><path d="M1 1l8 6 8-6" fill="none" stroke="#6b4a1c" stroke-width="1.5"/></svg>' + un; } } }
       const qn = safe(() => G.queue.length, 0); $('kq').hidden = !qn; if (qn) { const kq = $('kq'), nb = kq.querySelector('b.kqn'); if (!nb) { kq.innerHTML = ico('bag') + '<b class="kqn"></b>'; } const nn = kq.querySelector('b.kqn'); if (nn.textContent !== String(qn)) nn.textContent = String(qn); }   // 28-TAP: Knoten behalten (Neubau je Takt hat Klicks verschluckt)
       const q = safe(() => window.STORY && STORY.current, null), go = $('goal');
-      if (go) { if (q) { go.hidden = false; go.textContent = q.title + (q.max > 1 ? ' ' + q.cur + '/' + q.max : ''); } else if (window.STORY && STORY.side) { go.hidden = false; go.textContent = STORY.side.title + ' – ' + STORY.side.short; } else if (window.BRETT && BRETT.on && BRETT.list.length) { const v = BRETT.list[0]; go.hidden = false; go.textContent = v.title + (v.max > 1 ? ' ' + v.cur + '/' + v.max : ''); } else if (window.STORY && !(G.S.flags && G.S.flags.free)) { go.hidden = false; go.textContent = T('allGoals'); } else go.hidden = true; }
+      if (go) { if (q) { sV(go, false); sT(go, q.title + (q.max > 1 ? ' ' + q.cur + '/' + q.max : '')); } else if (window.STORY && STORY.side) { sV(go, false); sT(go, STORY.side.title + ' – ' + STORY.side.short); } else if (window.BRETT && BRETT.on && BRETT.list.length) { const v = BRETT.list[0]; sV(go, false); sT(go, v.title + (v.max > 1 ? ' ' + v.cur + '/' + v.max : '')); } else if (window.STORY && !(G.S.flags && G.S.flags.free)) { sV(go, false); sT(go, T('allGoals')); } else sV(go, true); }   // 31-PERF: sT/sV
       drawPins();
       { const bk = $('kdlgbk'); if (bk && !$('kdlg')) bk.remove(); }
       { const dl = $('kdlg'); if (dl && window.STORY && !STORY.showing) { dl._orph = (dl._orph || 0) + 1; if (dl._orph >= 2) { console.warn('verwaister Dialog entfernt: ' + String(dl.textContent || '').slice(0, 70)); dl._kill ? dl._kill() : dl.remove(); const b2 = $('kdlgbk'); b2 && b2.remove(); } } }   // Sicherheitsnetz: ein Dialog ohne Besitzer darf das Spiel nie blockieren   // Sicherheitsnetz: nie eine unsichtbare Sperre ohne Dialog

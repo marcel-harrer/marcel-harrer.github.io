@@ -16,13 +16,15 @@
       d_low: 'Für ältere Handys: weniger Leute gleichzeitig zu sehen, einfacheres Licht – die Stadt lebt trotzdem weiter.',
       d_mid: 'Für die meisten Handys: etwas schwächeres Leuchten, bis zu 120 Leute gleichzeitig zu sehen.',
       d_high: 'Volle Lichteffekte, bis zu 250 Leute gleichzeitig zu sehen – für neuere Handys und PCs.',
-      d_ultra: 'Alles an, alle Leute zu sehen, weiter herauszoomen – für starke PCs.' },
+      d_ultra: 'Alles an, alle Leute zu sehen, weiter herauszoomen – für starke PCs.',
+      dyn: 'Bild\u00adausschnitt anpassen', d_dyn: 'Ruckelt es ganz weit draußen, rückt das Bild ein kleines Stück heran – flüssiger, gleich scharf.', on: 'An', off: 'Aus' },   // 31-PERF
     en: { title: 'Graphics', auto: 'Automatic', low: 'Low', mid: 'Medium', high: 'High', ultra: 'Ultra', now: 'now', close: 'Done',
       d_auto: 'The game picks for you and quietly steps down one level if it stutters.',
       d_low: 'For older phones: fewer people visible at once, simpler light – the town keeps living anyway.',
       d_mid: 'For most phones: slightly softer glow, up to 120 people visible at once.',
       d_high: 'Full light effects, up to 250 people visible at once – for newer phones and PCs.',
-      d_ultra: 'Everything on, everyone visible, zoom out further – for strong PCs.' },
+      d_ultra: 'Everything on, everyone visible, zoom out further – for strong PCs.',
+      dyn: 'Adapt view', d_dyn: 'If it stutters when fully zoomed out, the view moves in a little – smoother, just as sharp.', on: 'On', off: 'Off' },   // 31-PERF
   };
   const L = () => (window.LANG === 'en' ? 'en' : 'de'), tx = k => TX[L()][k] || k;
   const touch = () => !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
@@ -55,6 +57,7 @@
       if (document.hidden) { slow = fast = 0; }
       else { if (fps < target * 0.8) { slow++; fast = 0; } else if (fps > target * 1.4) { fast++; slow = 0; } else { slow = 0; fast = 0; } }
       GQ.fps = Math.round(fps);
+      try { dynTick(fps); } catch (e) { /* 31-PERF: nur ein Plus */ }
       if (choice === 'auto' && sinceChange > 4000 && quiet()) {
         const i = LV.indexOf(autoLv);
         if (slow >= 5 && i > 0) { autoLv = LV[i - 1]; slow = 0; sinceChange = 0; apply(); }
@@ -65,12 +68,30 @@
   }
   requestAnimationFrame(tick);
 
+  // ---------- 31-PERF: Dynamische Auflösung ----------
+  // Ganz weit draußen (Zoom-Untergrenze) und ≥ 2 s unter 40 Bildern/s → render.js hebt die Untergrenze um einen scharfen Schritt an (weniger Bildpunkte, gleich scharf).
+  // Zurück erst, wenn es 4 s lang ≥ 55 läuft und die Rechenzeit auch mit mehr Bildpunkten unter 14 ms bliebe; springt es gleich wieder herunter, Sperre 90 s, 180 s … (kein Hin und Her).
+  // Nur in ruhigen Momenten, nie während einer Kamerafahrt oder im Bau-Modus. Abschaltbar im Grafik-Fenster (localStorage fogwick_dynres = '0').
+  const DKEY = 'fogwick_dynres'; let dynOn = true; try { dynOn = localStorage.getItem(DKEY) !== '0'; } catch (e) { /* egal */ }
+  let dynTestOff = false, dynL = 0, dSlow = 0, dFast = 0, dSince = 1e9, dUpAt = -1e9, dLock = 0, dLockN = 0; const dT0 = performance.now();
+  function dynSet(l) { dynL = l; dSince = 0; dSlow = 0; dFast = 0; try { window.VIEW && VIEW.dynRes && VIEW.dynRes(l); } catch (e) { /* egal */ } }
+  function dynTick(fps) {
+    const V = window.VIEW; if (!V || !V.dynInfo) return; dSince += 1000;
+    if (!dynOn || dynTestOff) { if (dynL) dynSet(0); return; }
+    const I = V.dynInfo(), G = window.G; if (I.lvl !== dynL) dynL = I.lvl;
+    if (document.hidden || !quiet() || (G && G.cine && G.cine.on) || I.ovr || !I.atLimit || (V.bakeQ || 0) > 0 || performance.now() < dT0 + 10000) { dSlow = 0; dFast = 0; return; }   // nicht beim Laden/Nachbacken (kurzes Ruckeln, kein Dauerzustand)
+    if (fps < 40) { dSlow++; dFast = 0; } else if (fps >= 55) { dFast++; dSlow = 0; } else { dSlow = 0; dFast = 0; }
+    const now = performance.now(), jsMs = (G && G.view && G.view.prof && G.view.prof().frame) || 99;   // Rechenzeit je Bild (Mittel) – die Bildrate selbst ist bei 60 gedeckelt
+    if (dSlow >= 2 && dSince > 4000 && I.canDown) { if (now - dUpAt < 15000) { dLockN++; dLock = now + 90000 * dLockN; } dynSet(dynL + 1); }
+    else if (dFast >= 4 && dynL > 0 && dSince > 6000 && now > dLock && jsMs / I.ratioUp < 14) { dUpAt = now; dynSet(dynL - 1); }
+  }
+
   // ---------- Einstellung (kleines Fenster aus dem Spielmenü) ----------
   function css() {
     if (document.getElementById('gq-css')) return; const st = document.createElement('style'); st.id = 'gq-css';
     st.textContent = '#gq-card{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,420px);max-height:94vh;overflow:auto;z-index:70;background:linear-gradient(var(--pap,#f7e8c4),#f1dcab);border:4px solid var(--wood,#8a5228);border-radius:14px;box-shadow:0 0 0 2px #5a3010,0 6px 0 2px rgba(45,22,6,.4);padding:8px 12px 10px;color:var(--ink,#4a2a12);font:15px/1.3 Px,ui-monospace,monospace}'
       + '#gq-card h3{margin:0 0 6px;font-size:18px}#gq-card .gq-o{display:flex;gap:8px;align-items:flex-start;padding:5px 6px;border:2px solid transparent;border-radius:8px;cursor:pointer;margin-bottom:2px}'
-      + '#gq-card .gq-o.on{border-color:var(--wood,#8a5228);background:#fff3d0}#gq-card .gq-o b{min-width:104px;display:inline-block}#gq-card .gq-o span{font-size:13px;line-height:1.2;opacity:.85}'
+      + '#gq-card .gq-o.on{border-color:var(--wood,#8a5228);background:#fff3d0}#gq-card .gq-o b{min-width:104px;display:inline-block}#gq-card .gq-o span{font-size:13px;line-height:1.2;opacity:.85}#gq-card .gq-dyn{margin-top:6px;background:rgba(138,82,40,.08)}'   /* 31-PERF */
       + '#gq-card .gq-r{display:flex;justify-content:flex-end;margin-top:6px}#gq-card button{min-height:40px;min-width:92px}'
       + '@media (max-height:480px){#gq-card{width:min(96vw,720px)}#gq-card .gq-l{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}#gq-card .gq-o span{font-size:12px}}';
     document.head.appendChild(st);
@@ -78,9 +99,10 @@
   const label = () => tx('title') + ': ' + tx(choice) + (choice === 'auto' ? ' (' + tx(autoLv) + ')' : '');
   function open() {
     css(); close(); const c = document.createElement('div'); c.id = 'gq-card';
-    c.innerHTML = '<h3>' + tx('title') + '</h3><div class="gq-l">' + ['auto'].concat(LV).map(k => '<div class="gq-o' + (k === choice ? ' on' : '') + '" data-k="' + k + '"><b>' + tx(k) + (k === 'auto' ? ' <small>(' + tx('now') + ': ' + tx(autoLv) + ')</small>' : '') + '</b><span>' + tx('d_' + k) + '</span></div>').join('') + '</div><div class="gq-r"><button class="pri" id="gq-ok">' + tx('close') + '</button></div>';
+    c.innerHTML = '<h3>' + tx('title') + '</h3><div class="gq-l">' + ['auto'].concat(LV).map(k => '<div class="gq-o' + (k === choice ? ' on' : '') + '" data-k="' + k + '"><b>' + tx(k) + (k === 'auto' ? ' <small>(' + tx('now') + ': ' + tx(autoLv) + ')</small>' : '') + '</b><span>' + tx('d_' + k) + '</span></div>').join('') + '</div><div class="gq-o gq-dyn" id="gq-dyn"><b>' + tx('dyn') + ': ' + tx(dynOn ? 'on' : 'off') + '</b><span>' + tx('d_dyn') + '</span></div><div class="gq-r"><button class="pri" id="gq-ok">' + tx('close') + '</button></div>';   // 31-PERF: Zeile „Bildausschnitt anpassen“
     document.body.appendChild(c);
-    c.querySelectorAll('.gq-o').forEach(el => { el.onclick = () => { set(el.dataset.k); open(); }; });
+    c.querySelectorAll('.gq-o[data-k]').forEach(el => { el.onclick = () => { set(el.dataset.k); open(); }; });   // 31-PERF: [data-k]
+    { const d = c.querySelector('#gq-dyn'); if (d) d.onclick = () => { dynOn = !dynOn; try { localStorage.setItem(DKEY, dynOn ? '1' : '0'); } catch (e) { /* egal */ } if (!dynOn && dynL) dynSet(0); open(); }; }   // 31-PERF
     c.querySelector('#gq-ok').onclick = () => { close(); try { window.ui && ui.menu && ui.menu(); } catch (e) { /* egal */ } };
   }
   function close() { const c = document.getElementById('gq-card'); if (c) c.remove(); }
@@ -91,5 +113,6 @@
     b.onclick = () => { try { window.ui && ui.close && ui.close(); } catch (e) { /* egal */ } open(); };
     snd.insertAdjacentElement('afterend', b);
   }
-  window.GRAFIK = { get choice() { return choice; }, get level() { return level(); }, set, open, close, menuHook, levels: LV, P };
+  window.GRAFIK = { get choice() { return choice; }, get level() { return level(); }, set, open, close, menuHook, levels: LV, P,
+    get dyn() { return { on: dynOn, lvl: dynL, slow: dSlow, fast: dFast, since: dSince, lock: Math.max(0, Math.round(dLock - performance.now())) }; }, dynOff(v) { dynTestOff = !!v; if (v && dynL) dynSet(0); } };   // 31-PERF: dynOff nur für Prüfskripte (nicht gespeichert)
 })();

@@ -281,7 +281,10 @@ function fitStep(i) { band.classList.add('f' + i); if (i === 4) try { { const e 
 function fitAt(n) { band.classList.remove('f1', 'f2', 'f3', 'f4', 'f5'); { const d = $('hday'); if (d && d.dataset.n && window.G) try { d.textContent = G.calendar().short; { const e = $('hclk'), x = uhr(G.calendar()); if (e.textContent !== x) e.textContent = x; } } catch (e) { /* egal */ } }
   if (n < 2 && window.G && G.S) try { $('hgold').textContent = short(G.S.gold); $('hfame').textContent = short(G.ansehen); $('hpop').textContent = short(G.S.people.length); } catch (e) { /* egal */ }
   for (let i = 1; i <= n; i++) fitStep(i); }
-function fit() { if (!band) return; let n = Math.max(0, fitN - 1); fitAt(n);
+// 31-PERF: gleiche Textlängen wie beim letzten Messen → gleiche Stufe ohne erneutes Messen (jede Messung erzwingt ein Layout); spätestens alle 2 s doch messen
+let fitK = '', fitT = 0, fitW = innerWidth; addEventListener('resize', () => { fitW = innerWidth; fitK = ''; });
+function fit() { if (!band) return; { const k = band.textContent.length + '|' + fitW + '|' + band.className.replace(/\bf\d\b/g, '').trim() + '|' + lang(), now = performance.now(); if (k === fitK && now - fitT < 2000) { fitAt(fitN); return; } fitK = k; fitT = now; }
+  let n = Math.max(0, fitN - 1); fitAt(n);
   if (n > 0 && !fitOver()) { while (n > 0) { fitAt(n - 1); if (fitOver()) { fitStep(n); break; } n--; } }
   else while (n < 5 && fitOver()) { n++; fitStep(n); }
   fitN = n; }
