@@ -84,7 +84,7 @@ function anschluss() { if (!window.G || !G.buildingInfo) return false;
 
 // ---------- Texte DE/EN ----------
 const DE = { s_b_landhandel: 'Landhandel', s_b_landhandel_2: 'Landhandel mit Vordach', s_b_landhandel_3: 'Landhandel mit Ladenanbau', s_b_landhandel_4: 'Landhandel mit Siloturm',
-  s_d_landhandel: '„Seed & Feed“ – Futter und Saatgut für Höfe, Ställe, Weiden, Gärtnerei und Fischteich. Kleie von der Mühle macht ihn besser. Treffpunkt der Bauern.',
+  s_d_landhandel: '„Seed & Feed“ – Futter und Saatgut für Höfe, Weiden, Gärtnerei und Fischteich. Bestellt Tiere von auswärts günstiger mit. Kleie von der Mühle macht ihn besser. Treffpunkt der Bauern.',   /* 32-HOF */
   s_b_suesswaren: 'Süßwarenladen', s_b_suesswaren_2: 'Süßwarenladen mit Popcornwagen', s_b_suesswaren_3: 'Süßwarenladen mit Zuckerküche', s_b_suesswaren_4: 'Süßwaren-Paradies',
   s_d_suesswaren: '„Honeydrop Sweets & Popcorn“ – Bonbons, Popcorn und Zuckerwatte. Braucht Honig, gern auch Milch, Mehl, Eier und Obst. Beliefert Kino, Café, Jahrmarkt und Kaufhaus.',
   s_b_modeladen: 'Modeladen', s_b_modeladen_2: 'Modeladen mit Markise', s_b_modeladen_3: 'Modeladen mit Laufsteg-Fenster', s_b_modeladen_4: 'Mode-Palast',
@@ -97,7 +97,7 @@ const DE = { s_b_landhandel: 'Landhandel', s_b_landhandel_2: 'Landhandel mit Vor
   s_g32c_fut: 'Futter & Saat vom Landhandel: +8\u00a0% Absatz', s_g32c_sw: 'Zutaten aus dem Ort: {a}', s_g32c_sw0: 'Honig (Imkerei), Milch, Mehl, Eier und Obst aus dem Ort machen die Süßwaren besser.',
   s_g32b_bude_honig: 'Zuckerwatte (Honig oder Süßwaren)', s_g32b_fair: 'Offen: Freitag bis Sonntag abends · Unterhalt nur an offenen Tagen', s_g32b_fair2: 'Offen: im Sommer täglich, sonst Freitag bis Sonntag · Unterhalt nur an offenen Tagen' };
 const EN = { s_b_landhandel: 'Feed store', s_b_landhandel_2: 'Feed store with canopy', s_b_landhandel_3: 'Feed store with shop wing', s_b_landhandel_4: 'Feed store with silo tower',
-  s_d_landhandel: '“Seed & Feed” – feed and seed for farms, barns, pastures, the market garden and the fish pond. Bran from the mill makes it better. Where the farmers meet.',
+  s_d_landhandel: '“Seed & Feed” – feed and seed for farms, pastures, the market garden and the fish pond. Orders animals from out of town for less. Bran from the mill makes it better. Where the farmers meet.',   /* 32-HOF */
   s_b_suesswaren: 'Candy shop', s_b_suesswaren_2: 'Candy shop with popcorn cart', s_b_suesswaren_3: 'Candy shop with sugar kitchen', s_b_suesswaren_4: 'Candy paradise',
   s_d_suesswaren: '“Honeydrop Sweets & Popcorn” – candy, popcorn and cotton candy. Needs honey, and likes milk, flour, eggs and fruit. Supplies the cinema, café, fair and department store.',
   s_b_modeladen: 'Fashion boutique', s_b_modeladen_2: 'Fashion boutique with awning', s_b_modeladen_3: 'Fashion boutique with runway window', s_b_modeladen_4: 'Fashion palace',

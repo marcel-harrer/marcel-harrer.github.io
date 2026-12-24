@@ -576,7 +576,7 @@ function gruenderPerson(tp) {
     const sc = (fach ? 4 : 0) + it.length * 1.5 + (lw ? 2 : 0) + Math.min(2, verf / d.cost) + Math.random() * 0.5; if (sc > bs) { bs = sc; best = { p, it, fach }; } }
   return best;
 }
-const KETTE_AN = { muehle: ['baeckerei', 'feld', 'hof'], molkerei: ['hof', 'eisdiele', 'cafe'], metzgerei: ['hof', 'imbiss', 'wirtshaus'], schreinerei: ['saegewerk', 'moebelhaus'], werkstatt: ['autohaendler', 'taxi'], steinbruch: ['baufirma'], orchard: ['farmstand', 'hof', 'huehner'], dairyfarm: ['hof', 'molkerei'] };   // verwandte Berufe (Bäcker → Mühle …)
+const KETTE_AN = { muehle: ['baeckerei', 'feld', 'hof'], molkerei: ['hof', 'eisdiele', 'cafe'], metzgerei: ['hof', 'imbiss', 'wirtshaus'], schreinerei: ['saegewerk', 'moebelhaus'], werkstatt: ['autohaendler', 'taxi'], steinbruch: ['baufirma'], orchard: ['farmstand', 'hof', 'huehner'], dairyfarm: ['hof', 'molkerei'], hof: ['hof', 'molkerei'] /* 32-HOF: Hof übernimmt die Kuhstall-Liste */ };   // verwandte Berufe (Bäcker → Mühle …)
 function gruenderSuchen(tp) {
   const B = st(); if (!B || !BD(tp)) return { ok: false, text: tx(TXT.grNiemand) }; B.gr = B.gr || {};
   if (B.gr[tp] && (B.gr[tp].pid || (B.offen && B.offen.t === tp))) return { ok: true, text: fill(tx(TXT.grOffen), { b: nameB(tp) }) };

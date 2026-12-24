@@ -42,7 +42,7 @@ for (const g in NEB) { const L = GR.NEB[g] || (GR.NEB[g] = []); for (const t of 
 const DE = { s_b_spielfabrik: 'Spielzeugfabrik', s_b_spielfabrik_2: 'Spielzeugfabrik mit Laderampe', s_b_spielfabrik_3: 'Spielzeugfabrik mit Wasserturm', s_b_spielfabrik_4: 'Spielzeugfabrik mit Werksladen',
   s_d_spielfabrik: '„Tumbledown Toy Works“ – Holz, Drucksachen und Strickwaren werden zu Spielwaren für Kaufhaus, Läden und Jahrmarkt. Im Winter Sonderschichten.',
   s_b_viehmarkt: 'Viehmarkthalle', s_b_viehmarkt_2: 'Viehmarkthalle mit Schafpferch', s_b_viehmarkt_3: 'Viehmarkthalle mit Café', s_b_viehmarkt_4: 'Große Viehmarkthalle',
-  s_d_viehmarkt: '„Valley Stockyard & Auction“ – hier kauft die Stadt Kühe, Schafe und Hühner für Ställe und Weiden. Samstags ist Markttag.',
+  s_d_viehmarkt: '„Valley Stockyard & Auction“ – Kühe und Schafe für die Weiden billiger und sofort, Zuchttiere bringen bis +35 % Ertrag, Hühner für den Hühnerhof. Samstags ist Markttag.',
   s_b_tvsender: 'Fernsehsender', s_b_tvsender_2: 'Fernsehsender mit Satelliten', s_b_tvsender_3: 'Fernsehsender mit Nachrichtenstudio', s_b_tvsender_4: 'Fernsehsender mit Großmast',
   s_d_tvsender: '„Valley Vision Channel 6“ – Lokalfernsehen fürs ganze Tal. Macht Fogwick bekannt und bringt Läden, Lokalen oder Freizeit mehr Kunden.',
   s_b_jahrmarkt: 'Festwiese', s_b_jahrmarkt_2: 'Jahrmarkt', s_b_jahrmarkt_3: 'Vergnügungspark', s_b_jahrmarkt_4: 'Freizeitpark „Mistland“',
@@ -50,8 +50,8 @@ const DE = { s_b_spielfabrik: 'Spielzeugfabrik', s_b_spielfabrik_2: 'Spielzeugfa
   s_req_pop250: 'ab 250 Einwohnern', s_req_pop450: 'ab 450 Einwohnern', s_req_pop700: 'ab 700 Einwohnern', s_req_pop800: 'ab 800 Einwohnern', s_gut_spielwaren: 'Spielwaren',
   s_auy_spielzeug: 'Spielzeug aus dem Ort', s_auy_maschinen: 'Maschinen', s_auy_lkw: 'Lastwagen', s_auy_markttag: 'Markttag', s_auy_stall: 'Stallgeruch', s_auy_viehtransport: 'Viehtransporter', s_auy_fernsehen: 'Lokalfernsehen', s_auy_technik: 'Sendetechnik', s_auy_rummel: 'Rummel', s_auy_besucher: 'Besucher',
   s_g32b_winter: 'Weihnachtszeit: Sonderschichten (+20\u00a0% Ertrag)', s_g32b_export: 'Was die Läden nicht brauchen, geht per Bahn nach auswärts.', s_g32b_ein: 'Rohstoffe aus dem Ort: {a}', s_g32b_ein0: 'Holz, Drucksachen und Strickwaren aus dem Ort machen die Fabrik besser.',
-  s_g32b_herde: '{k}: {n} von {p} Plätzen', s_g32b_kuh: 'Kühe', s_g32b_schaf: 'Schafe', s_g32b_huhn: 'Hühner', s_g32b_platz0: '{k}: noch kein Platz – {w}', s_g32b_w_kuh: 'Kuhstall, Hof oder Kuhweide bauen', s_g32b_w_schaf: 'Schafweide anlegen', s_g32b_w_huhn: 'Hühnerhof bauen',
-  s_g32b_bonus: 'Mehr Tiere = mehr Ertrag: Ställe und Weiden bis +{p}\u00a0%', s_g32b_jetzt: 'Jetzt: Kühe +{k}\u00a0% · Schafe +{s}\u00a0% · Hühner +{h}\u00a0%',
+  s_g32b_herde: '{k}: {n} von {p} Plätzen', s_g32b_kuh: 'Kühe', s_g32b_schaf: 'Schafe', s_g32b_huhn: 'Hühner', s_g32b_platz0: '{k}: noch kein Platz – {w}', s_g32b_w_kuh: 'Kuhweide anlegen', s_g32b_w_schaf: 'Schafweide anlegen', s_g32b_w_huhn: 'Hühnerhof bauen',
+  s_g32b_bonus: 'Zuchttiere aus der Halle: volle Weiden bis +{p}\u00a0% Ertrag', s_g32b_jetzt: 'Jetzt: Kühe +{k}\u00a0% · Schafe +{s}\u00a0% · Hühner +{h}\u00a0%',
   s_g32b_markt: 'Markttag ist samstags (in {n} Tagen): Nachwuchs wird versteigert.', s_g32b_markt0: 'Heute ist Markttag! Bester Preis, die Halle ist voll.', s_g32b_mletzt: 'Letzter Markttag: {j} Jungtiere, +{g}\u00a0G',
   s_g32b_kauf: '{n} {k} kaufen', s_g32b_kaufS: '{g}\u00a0G · frei: {f}', s_g32b_kaufV: 'kein Platz frei', s_g32b_verk: 'Ein Viertel verkaufen', s_g32b_verkS: '+{g}\u00a0G (Markttag: bester Preis)', s_g32b_verkS2: '+{g}\u00a0G · samstags mehr',
   s_g32b_gekauft: '{n} {k} gekauft und auf Ställe und Weiden verteilt.', s_g32b_verkauft: 'Tiere verkauft: +{g}\u00a0G', s_g32b_geld: 'Dafür fehlen noch {g}\u00a0G.', s_g32b_voll: 'Kein Platz mehr – {w}.',
@@ -66,7 +66,7 @@ const DE = { s_b_spielfabrik: 'Spielzeugfabrik', s_b_spielfabrik_2: 'Spielzeugfa
 const EN = { s_b_spielfabrik: 'Toy factory', s_b_spielfabrik_2: 'Toy factory with loading dock', s_b_spielfabrik_3: 'Toy factory with water tower', s_b_spielfabrik_4: 'Toy factory with factory store',
   s_d_spielfabrik: '“Tumbledown Toy Works” – turns wood, printed goods and knitwear into toys for the department store, shops and the fair. Extra shifts in winter.',
   s_b_viehmarkt: 'Livestock hall', s_b_viehmarkt_2: 'Livestock hall with sheep pen', s_b_viehmarkt_3: 'Livestock hall with café', s_b_viehmarkt_4: 'Grand livestock hall',
-  s_d_viehmarkt: '“Valley Stockyard & Auction” – where the town buys cows, sheep and hens for its barns and pastures. Saturday is market day.',
+  s_d_viehmarkt: '“Valley Stockyard & Auction” – cows and sheep for the pastures, cheaper and right away; breeding stock brings up to +35 % yield; hens for the henhouse. Saturday is market day.',
   s_b_tvsender: 'TV station', s_b_tvsender_2: 'TV station with dishes', s_b_tvsender_3: 'TV station with newsroom', s_b_tvsender_4: 'TV station with tall mast',
   s_d_tvsender: '“Valley Vision Channel 6” – local TV for the whole valley. Makes Fogwick known and brings shops, eateries or leisure more customers.',
   s_b_jahrmarkt: 'Fairground', s_b_jahrmarkt_2: 'Funfair', s_b_jahrmarkt_3: 'Amusement park', s_b_jahrmarkt_4: 'Theme park “Mistland”',
@@ -74,8 +74,8 @@ const EN = { s_b_spielfabrik: 'Toy factory', s_b_spielfabrik_2: 'Toy factory wit
   s_req_pop250: 'needs 250 residents', s_req_pop450: 'needs 450 residents', s_req_pop700: 'needs 700 residents', s_req_pop800: 'needs 800 residents', s_gut_spielwaren: 'toys',
   s_auy_spielzeug: 'toys made in town', s_auy_maschinen: 'machines', s_auy_lkw: 'trucks', s_auy_markttag: 'market day', s_auy_stall: 'barn smell', s_auy_viehtransport: 'cattle trucks', s_auy_fernsehen: 'local TV', s_auy_technik: 'broadcast gear', s_auy_rummel: 'fairground fun', s_auy_besucher: 'visitors',
   s_g32b_winter: 'Christmas season: extra shifts (+20\u00a0% income)', s_g32b_export: 'Whatever the shops don’t need leaves by rail.', s_g32b_ein: 'Local materials: {a}', s_g32b_ein0: 'Wood, printed goods and knitwear from town make the factory better.',
-  s_g32b_herde: '{k}: {n} of {p} places', s_g32b_kuh: 'Cows', s_g32b_schaf: 'Sheep', s_g32b_huhn: 'Hens', s_g32b_platz0: '{k}: no room yet – {w}', s_g32b_w_kuh: 'build a dairy barn, farm or cow pasture', s_g32b_w_schaf: 'lay out a sheep pasture', s_g32b_w_huhn: 'build a henhouse',
-  s_g32b_bonus: 'More animals = more income: barns and pastures up to +{p}\u00a0%', s_g32b_jetzt: 'Now: cows +{k}\u00a0% · sheep +{s}\u00a0% · hens +{h}\u00a0%',
+  s_g32b_herde: '{k}: {n} of {p} places', s_g32b_kuh: 'Cows', s_g32b_schaf: 'Sheep', s_g32b_huhn: 'Hens', s_g32b_platz0: '{k}: no room yet – {w}', s_g32b_w_kuh: 'lay out a cow pasture', s_g32b_w_schaf: 'lay out a sheep pasture', s_g32b_w_huhn: 'build a henhouse',
+  s_g32b_bonus: 'Breeding stock from the stockyard: full pastures up to +{p}\u00a0% yield', s_g32b_jetzt: 'Now: cows +{k}\u00a0% · sheep +{s}\u00a0% · hens +{h}\u00a0%',
   s_g32b_markt: 'Market day is Saturday (in {n} days): young animals go to auction.', s_g32b_markt0: 'Market day today! Best prices, the hall is packed.', s_g32b_mletzt: 'Last market day: {j} young animals, +{g}\u00a0G',
   s_g32b_kauf: 'Buy {n} {k}', s_g32b_kaufS: '{g}\u00a0G · room: {f}', s_g32b_kaufV: 'no room left', s_g32b_verk: 'Sell a quarter', s_g32b_verkS: '+{g}\u00a0G (market day: best price)', s_g32b_verkS2: '+{g}\u00a0G · more on Saturday',
   s_g32b_gekauft: 'Bought {n} {k} and spread them over barns and pastures.', s_g32b_verkauft: 'Animals sold: +{g}\u00a0G', s_g32b_geld: 'You still need {g}\u00a0G.', s_g32b_voll: 'No room left – {w}.',
@@ -114,36 +114,41 @@ const fame = (n, k) => { try { G.debug.fame(n, k); } catch (e) { /* egal */ } };
 const led = g => { const s = S(); if (!s || !g) return; s.gold += g; const L = s.ledger; if (L) { L.today.s_l_betrieb = (L.today.s_l_betrieb || 0) + g; L.month.s_l_betrieb = (L.month.s_l_betrieb || 0) + g; } };
 
 // ---------- Viehmarkthalle: Herden der Stadt ----------
-const ARTEN = ['kuh', 'schaf', 'huhn'], PREIS = { kuh: 120, schaf: 35, huhn: 5 }, PACK = { kuh: 5, schaf: 10, huhn: 25 }, WAS = { kuh: ['dairyfarm', 'hof'], schaf: [], huhn: ['huehner'] };
-function vieh() { const s = S(); if (!s.vieh32) s.vieh32 = { kuh: 0, schaf: 0, huhn: 0, md: -1, mj: 0, mg: 0 }; return s.vieh32; }
-function weiden(kuh) { const FL = window.FLAECHE, out = []; if (!FL || !FL.liste) return out; for (const id of FL.liste('weide')) { const f = FL.get(id); if (f && !!((f.seed >>> 5) & 1) === kuh) out.push([id, f]); } return out; }
-function plaetze() { const s = S(), P = { kuh: 0, schaf: 0, huhn: 0 };
-  for (const b of s.b) { if (b.closed) continue; const l = lvOf(b); if (b.t === 'dairyfarm') P.kuh += 12 * l; else if (b.t === 'hof') P.kuh += 4 * l; else if (b.t === 'huehner') P.huhn += 30 * l; }
-  for (const [, f] of weiden(true)) P.kuh += Math.floor((f.n || 0) / 2); for (const [, f] of weiden(false)) P.schaf += f.n || 0; return P; }
+const ARTEN = ['kuh', 'schaf', 'huhn'], PREIS = { kuh: 120, schaf: 35, huhn: 5 }, PACK = { kuh: 5, schaf: 10, huhn: 25 }, WAS = { kuh: [], schaf: [], huhn: ['huehner'] };
+// 32-HOF: Kühe und Schafe zählen nur noch je Weide (fl.tier / fl.h, js/hof-tiere.js) – die Halle macht sie billiger, sofort und ertragreicher. Hühner bleiben Stadt-Herde (Hühnerhof).
+const TI = () => window.TIERE || null, HERDE_W = k => k === 'kuh' || k === 'schaf';
+function vieh() { const s = S(); if (!s.vieh32) s.vieh32 = { kuh: 0, schaf: 0, huhn: 0, md: -1, mj: 0, mg: 0 }; const V = s.vieh32, T0 = TI(); if (T0) { V.kuh = T0.summe('kuh').n; V.schaf = T0.summe('schaf').n; } return V; }
+function weiden(kuh) { const FL = window.FLAECHE, out = []; if (!FL || !FL.liste) return out; for (const id of FL.liste('weide')) { const f = FL.get(id); if (f && f.tier === (kuh ? 'kuh' : 'schaf')) out.push([id, f]); } return out; }   /* 32-HOF: Tierart statt Bild-Bit */
+function plaetze() { const s = S(), P = { kuh: 0, schaf: 0, huhn: 0 }, FL = window.FLAECHE;
+  for (const b of s.b) { if (b.closed) continue; const l = lvOf(b); if (b.t === 'huehner') P.huhn += 30 * l; }
+  for (const [, f] of weiden(true)) P.kuh += FL.plaetze(f); for (const [, f] of weiden(false)) P.schaf += FL.plaetze(f); return P; }
 const vmB = () => one('viehmarkt'), vmLv = () => { const b = vmB(); return b ? lvOf(b) : 1; };
 const voll = () => 0.2 + 0.05 * (vmLv() - 1);   // [S] Bonus bei voller Herde: Stufe 1 +20 % … Stufe 4 +35 %
 function fuell(k, P) { const V = vieh(), p = (P || plaetze())[k]; return p > 0 ? clamp(V[k] / p, 0, 1) : 0; }
 const bonus = (k, P) => fuell(k, P) * voll();
 const preisK = k => PREIS[k];   // Einkauf: fester Preis
 const preisV = k => Math.round(PREIS[k] * ((wd() === 5 ? 0.85 : 0.65) + 0.03 * (vmLv() - 1)));   // Verkauf: werktags 65 %, Markttag 85 % (+3 % je Stufe, höchstens 94 %) – nie über dem Einkauf, Gewinn nur aus Nachwuchs und Ertrag
-function kaufen(k) { const s = S(), b = vmB(); if (!b || !act(b)) { toast(tt('s_g32b_ruht')); return false; } const V = vieh(), P = plaetze(), frei = Math.max(0, P[k] - V[k]), n = Math.min(PACK[k], frei);
+function kaufen(k) { const s = S(), b = vmB(); if (!b || !act(b)) { toast(tt('s_g32b_ruht')); return false; } if (HERDE_W(k) && TI()) return TI().fuelleAlle().n > 0;   /* 32-HOF */ const V = vieh(), P = plaetze(), frei = Math.max(0, P[k] - V[k]), n = Math.min(PACK[k], frei);
   if (n <= 0) { toast(tt('s_g32b_voll', { w: tt('s_g32b_w_' + k) })); return false; } const g = n * preisK(k); if (s.gold < g) { toast(tt('s_g32b_geld', { g: fmt(g - s.gold) })); return false; }
   s.gold -= g; const L = s.ledger; if (L) { L.today.s_l_bau = (L.today.s_l_bau || 0) - g; L.month.s_l_bau = (L.month.s_l_bau || 0) - g; } V[k] += n; neuF(); try { window.SND && SND.play('geld'); } catch (e) { /* egal */ }
   toast(tt('s_g32b_gekauft', { n, k: tt('s_g32b_' + k) })); return true; }
-function verkaufen() { const V = vieh(); let g = 0; for (const k of ARTEN) { const n = Math.ceil(V[k] / 4); if (!n) continue; V[k] -= n; g += n * preisV(k); } if (!g) return false; led(g); neuF(); toast(tt('s_g32b_verkauft', { g: fmt(g) })); return true; }
-const verkWert = () => { const V = vieh(); let g = 0; for (const k of ARTEN) g += Math.ceil(V[k] / 4) * preisV(k); return g; };
+function verkaufen() { const V = vieh(); let g = 0; for (const k of ARTEN) { if (HERDE_W(k) && TI()) continue;   /* 32-HOF: Herden auf den Weiden verkauft man dort (Tierart wechseln) */ const n = Math.ceil(V[k] / 4); if (!n) continue; V[k] -= n; g += n * preisV(k); } if (!g) return false; led(g); neuF(); toast(tt('s_g32b_verkauft', { g: fmt(g) })); return true; }
+const verkWert = () => { const V = vieh(); let g = 0; for (const k of ARTEN) if (!(HERDE_W(k) && TI())) g += Math.ceil(V[k] / 4) * preisV(k); return g; };
 // Markttag (Samstag): Nachwuchs +10 % je Herde (mind. 1 ab 2 Tieren), passt in die Ställe → bleibt, Rest wird versteigert (Markttagspreis)
 function markttag(b) { const s = S(), V = vieh(); if (V.md === s.day) return; V.md = s.day; const P = plaetze(); let j = 0, g = 0;
-  for (const k of ARTEN) { const n = V[k] >= 2 ? Math.max(1, Math.round(V[k] * 0.1)) : 0; if (!n) continue; j += n; const rein = Math.min(n, Math.max(0, P[k] - V[k])); V[k] += rein; g += (n - rein) * preisV(k); }
-  V.mj = j; V.mg = g; if (g) led(g); fame(1 + lvOf(b) * 0.3, 'markttag'); toast(!j ? tt('s_g32b_mT0') : g ? tt('s_g32b_mT', { j, g: fmt(g) }) : tt('s_g32b_mTj', { j })); }
+  for (const k of ARTEN) { if (HERDE_W(k) && TI()) continue; /* 32-HOF: Weiden-Nachwuchs rechnet hof-tiere.js (schon gebucht) */ const n = V[k] >= 2 ? Math.max(1, Math.round(V[k] * 0.1)) : 0; if (!n) continue; j += n; const rein = Math.min(n, Math.max(0, P[k] - V[k])); V[k] += rein; g += (n - rein) * preisV(k); }
+  if (g) led(g); { const nw = TI() && TI().st && TI().st.nw; if (nw && nw.d === s.day) { j += nw.j; g += nw.g; } } V.mj = j; V.mg = g; fame(1 + lvOf(b) * 0.3, 'markttag'); toast(!j ? tt('s_g32b_mT0') : g ? tt('s_g32b_mT', { j, g: fmt(g) }) : tt('s_g32b_mTj', { j })); }
 // zu viele Tiere (Weide/Stall abgerissen): Überzählige gehen zum Werktagspreis weg – nie ins Minus
-function kappen() { const V = vieh(), P = plaetze(); let g = 0; for (const k of ARTEN) if (V[k] > P[k]) { g += (V[k] - P[k]) * Math.round(PREIS[k] * 0.65); V[k] = P[k]; } if (g) led(g); }
+function kappen() { const V = vieh(), P = plaetze(); let g = 0; for (const k of ARTEN) if (!(HERDE_W(k) && TI()) && V[k] > P[k]) { g += (V[k] - P[k]) * Math.round(PREIS[k] * 0.65); V[k] = P[k]; } if (g) led(g); }
 // Wirkung nach ecoDay: Absatz der Ställe und Weiden × (1 + Bonus); Hof bekommt den halben Kuh-Bonus
-function herdenWirkung() { const s = S(); if (!s.vieh32) return; kappen(); const P = plaetze(), bk = bonus('kuh', P), bs = bonus('schaf', P), bh = bonus('huhn', P);
+function herdenWirkung() { const s = S(); if (TI()) { if (!vmB()) return; if (s.vieh32) kappen(); const v = voll(), T0 = TI(), FL = window.FLAECHE, bh = s.vieh32 ? bonus('huhn') : 0;   /* 32-HOF: Bonus je Weide nach ihrer Füllung, Hof nach seinen Kuhweiden (Stallkühe voll, umgebauter Kuhstall ganzer Bonus) */
+    for (const b of s.b) { if (b.absatz == null || b.closed) continue; if (b.t === 'hof') b.absatz *= 1 + v * (b.skin === 'stall' ? 1 : 0.5) * T0.hofF(b); else if (b.t === 'huehner') b.absatz *= 1 + bh; }
+    const E = s.flEco || {}; for (const [id, f] of weiden(true).concat(weiden(false))) if (E[id] && E[id].absatz != null) E[id].absatz *= 1 + v * FL.fuell(f); return; }
+  if (!s.vieh32) return; kappen(); const P = plaetze(), bk = bonus('kuh', P), bs = bonus('schaf', P), bh = bonus('huhn', P);
   for (const b of s.b) { if (b.absatz == null || b.closed) continue; if (b.t === 'dairyfarm') b.absatz *= 1 + bk; else if (b.t === 'hof') b.absatz *= 1 + bk * 0.5; else if (b.t === 'huehner') b.absatz *= 1 + bh; }
   const E = s.flEco || {}; for (const [id] of weiden(true)) if (E[id] && E[id].absatz != null) E[id].absatz *= 1 + bk; for (const [id] of weiden(false)) if (E[id] && E[id].absatz != null) E[id].absatz *= 1 + bs; }
 // Strickerei: gekaufte Schafe = mehr Wolle (zur Weide-Wolle dazu, höchstens volle Leistung)
-{ const E = window.GEB32; if (E && E.rohF) { const o = E.rohF; E.rohF = (p, g) => { const r = o(p, g); if (g !== 'strick' || !S() || !S().vieh32) return r; try { return Math.min(1, r + 0.25 * fuell('schaf')); } catch (e) { return r; } }; } }
+{ const E = window.GEB32; if (E && E.rohF) { const o = E.rohF; E.rohF = (p, g) => { const r = o(p, g); if (g !== 'strick' || !S() || (TI() ? !vmB() : !S().vieh32)) return r; try { return Math.min(1, r + 0.25 * (TI() ? TI().fuellArt('schaf') : fuell('schaf'))); } catch (e) { return r; } };   /* 32-HOF: Füllung der Schafweiden */ } }
 
 // ---------- Fernsehsender: Ruf, Abendprogramm, Werbeblock ----------
 const SHOWS = ['Valley Tonight', 'Fogwick Morning Show', 'Harvest Hour', 'The Mayor Answers', 'Kitchen Corner with Peg', 'Friday Fright Flick', 'Rovers Sports Desk', 'Weather with Wanda', 'Fog Patrol', 'Saturday Cartoon Club'];
@@ -197,12 +202,14 @@ function nachEco() { const s = S(); if (!s) return;
 function karte(b, o) { o.lines = o.lines || []; const L = []; const lv = lvOf(b);
   if (b.t === 'spielfabrik') { const ein = ['holz', 'druck', 'strick'].filter(g => b.kette && b.kette[g] === 1).map(g => tt('s_gut_' + g)); L.push(ein.length ? tt('s_g32b_ein', { a: ein.join(', ') }) : tt('s_g32b_ein0')); if (saison() === 3) L.push(tt('s_g32b_winter')); L.push(tt('s_g32b_export')); }
   if (b.t === 'viehmarkt') { const V = vieh(), P = plaetze(); if (!act(b)) L.push(tt('s_g32b_ruht'));
-    for (const k of ARTEN) L.push(P[k] > 0 ? tt('s_g32b_herde', { k: tt('s_g32b_' + k), n: fmt(V[k]), p: fmt(P[k]) }) : tt('s_g32b_platz0', { k: tt('s_g32b_' + k), w: tt('s_g32b_w_' + k) }));
+    for (const k of ARTEN) { if (HERDE_W(k) && TI()) { const q = TI().summe(k); L.push(q.w ? tt('s_32h_vmW', { k: tt('s_g32b_' + k), n: fmt(q.n), p: fmt(q.p), w: q.w }) : tt('s_32h_vmW0', { k: tt('s_g32b_' + k), ww: tt('s_32h_' + k + 'W') })); continue; }   /* 32-HOF */
+      L.push(P[k] > 0 ? tt('s_g32b_herde', { k: tt('s_g32b_' + k), n: fmt(V[k]), p: fmt(P[k]) }) : tt('s_g32b_platz0', { k: tt('s_g32b_' + k), w: tt('s_g32b_w_' + k) })); }
     L.push(tt('s_g32b_bonus', { p: Math.round(voll() * 100) })); if (V.kuh || V.schaf || V.huhn) L.push(tt('s_g32b_jetzt', { k: Math.round(bonus('kuh', P) * 100), s: Math.round(bonus('schaf', P) * 100), h: Math.round(bonus('huhn', P) * 100) }));
     L.push(wd() === 5 ? tt('s_g32b_markt0') : tt('s_g32b_markt', { n: (5 - wd() + 7) % 7 })); if (V.md >= 0 && V.mj) L.push(tt('s_g32b_mletzt', { j: V.mj, g: fmt(V.mg) }));
-    o.actions = o.actions || []; for (const k of ARTEN) { const fr = Math.max(0, P[k] - V[k]), n = Math.min(PACK[k], fr) || PACK[k];
+    o.actions = o.actions || []; if (TI()) { const w = TI().fuelleAlleWert(); o.actions.push({ id: 'v32fill', label: tt('s_32h_vmFill'), sub: w.n ? tt('s_32h_vmFillS', { n: fmt(w.n), g: fmt(w.g) }) : tt('s_32h_vmFillV'), fn: () => { if (!act(b)) { toast(tt('s_g32b_ruht')); return false; } return TI().fuelleAlle().n > 0; } }); }   /* 32-HOF: Sammel-Knopf */
+    for (const k of ARTEN) { if (HERDE_W(k) && TI()) continue; const fr = Math.max(0, P[k] - V[k]), n = Math.min(PACK[k], fr) || PACK[k];
       o.actions.push({ id: 'v32' + k, label: tt('s_g32b_kauf', { n, k: tt('s_g32b_' + k) }), sub: fr ? tt('s_g32b_kaufS', { g: fmt(n * preisK(k)), f: fmt(fr) }) : tt('s_g32b_kaufV'), fn: () => kaufen(k) }); }
-    const vw = verkWert(); if (vw) o.actions.push({ id: 'v32verk', label: tt('s_g32b_verk'), sub: tt(wd() === 5 ? 's_g32b_verkS' : 's_g32b_verkS2', { g: fmt(vw) }), fn: () => verkaufen() }); }
+    const vw = verkWert(); if (vw) o.actions.push({ id: 'v32verk', label: tt(TI() ? 's_32h_vmVerk' : 's_g32b_verk'), sub: tt(wd() === 5 ? 's_g32b_verkS' : 's_g32b_verkS2', { g: fmt(vw) }), fn: () => verkaufen() }); }
   if (b.t === 'tvsender') { const T = tv(); L.push(tt('s_g32b_tvRuf'), tt('s_g32b_tvHeute', { s: show() })); if (!act(b)) L.push(tt('s_g32b_ruht'));
     const g = S().people.find(p => p.id === T.gast); if (g) L.push(tt('s_g32b_tvGast', { n: (() => { try { return PEOPLE.name(g); } catch (e) { return g.first || ''; } })() }));
     const p = Math.round((0.06 + 0.03 * lv) * 100);

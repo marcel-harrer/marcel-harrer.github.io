@@ -49,6 +49,7 @@ function prewarm() {
 const closedC = new Map();
 function closedSpr(sp) { let c = closedC.get(sp); if (!c) { c = Object.assign({}, sp, { emi: new Float32Array(sp.emi.length), lights: [], smoke: [], steam: [] }); closedC.set(sp, c); } return c; } // geschlossen: dunkle Fenster, kein Rauch
 function modelOf(kind, v, ref, mirG) {
+  if (kind === 'hof' && ref && ref.skin === 'stall') kind = 'dairyfarm';   /* 32-HOF: umgebauter Kuhstall behält sein Bild */
   if (kind === 'dead') return A.model('dead', v & 1);
   if (kind === 'pine' || kind === 'rock' || kind === 'bush') return A.model(kind, v & 3);
   const mir = ref ? (ref.r || ref.q ? SIM.rotOf(ref) : 0) : (mirG ? SIM.rotOf({ t: kind }) : 0), /* DREH: b.q = Richtung 0–3 */ AM = (id, vv2) => MPROBE && A.cached && !A.cached(id, vv2, mir) ? (MISS = [id, vv2, mir], null) : A.model(id, vv2, mir), /* TEMPO: MPROBE = nur Fertiges, MISS = was fehlt */ lv = ref && ref.lv || 1, g = ref && ref.garden || [], vv = v & 3; let sp;
@@ -1763,6 +1764,7 @@ function litCanvas(w, h, get) {
 }
 function thumb(id) {
   if (thumbs[id]) return thumbs[id];
+  if (id === 'tier_kuh' || id === 'tier_schaf') { try { return thumbs[id] = tierThumb(id === 'tier_kuh' ? 'fl_kuh' : 'fl_schaf'); } catch (e) { return null; } }   /* 32-HOF: Bild-Knöpfe Tierwahl */
   const d = G.BDEF[id];
   try { const A2 = window.ART2; if (A2 && A2.thumb) { if (d && d.paint && d.terr > 2) return thumbs[id] = A2.thumb(id === 'road_cross' ? 'crossing' : id, 0, 0); if (d && !d.paint && A2.has(ARTID(id))) return thumbs[id] = A2.thumb(ARTID(id), 0, 0); } } catch (e) { /* alter Weg unten */ }
   if (d && (d.fl || d.flAb) && window.FLART && !(d.fl === 'park' && !d.paintObj)) return thumbs[id] = flThumb(id, d);   // FLAECHE: Vorschaubild Boden + typisches Teil
@@ -1779,6 +1781,16 @@ function thumb(id) {
 
 // FLAECHE: Vorschaubild einer Fläche: Rauten-Kachel mit Flächen-Boden + ein typisches Teil darauf
 const FLTH = { sport: ['rasen', 'sp_tor', 2], eis: ['rasen', 'sp_tonne', 1], /* SPORT */ feld: ['acker', 'fl_vogelscheuche', 0], weide: ['weide', 'fl_kuh', 1], forst: ['waldboden', 'fl_laubbaum', 2], markt: ['pflaster', 'fl_marktstand', 0], park: ['rasen', 'fl_baum', 1] };
+// 32-HOF: kleine Herde auf einem Stück Weide (2×2 Felder) für die Bild-Knöpfe der Tierwahl – drei Tiere in verschiedenen Farben, eins mit Jungtier
+function tierThumb(mid) { const w = 64, h = 34, R = FLART, sp0 = [], P = mid === 'fl_kuh' ? [[0, 1, 64 | 0, 3], [1, 0, 64 | 1, 1], [1, 1, 64 | 16 | 2, 0]] : [[0, 1, 64 | 0, 3], [1, 0, 64 | 3, 1], [1, 1, 64 | 16 | 0, 0]];
+  const g = litCanvas(w, h, (x, y) => { const sx = x - 32, sy = y - 1; if (Math.abs(sx) / 32 + Math.abs(sy - 16) / 16 > 1) return null; const X = 24 + sy + sx / 2, Y = 24 + sy - sx / 2, z = { x: Math.floor(X / 16), y: Math.floor(Y / 16), k: 'weide', v: 1, dir: 0, rand: 0, mask: 15, jz: 1 };
+    const q = R.boden(X, Y, x, y, z) || A.ground(X, Y, x, y, () => 0); return [q.c.slice(), [0, 0, 1], [0, 0, 0], q.sp || 0]; });
+  for (const [i, j, v, r] of P) { const sp = A.model(mid, v, r); if (!sp) continue; sp0.push([sp, 32 + (i - j) * 16, 1 + (i + j) * 8]); }
+  let top = 0; for (const [sp, , y0] of sp0) top = Math.max(top, sp.ay - y0 + 1);
+  const c = A.cv(w, h + top), x = c.getContext('2d'); x.drawImage(g, 0, top);
+  for (const [sp, x0, y0] of sp0.sort((a, b) => a[2] - b[2])) { const s = litCanvas(sp.w, sp.h, (px, py) => { const k = py * sp.w + px; if (sp.dep[k] < -1e8) return null; const k3 = k * 3; return [[sp.alb[k3], sp.alb[k3 + 1], sp.alb[k3 + 2]], [sp.nrm[k3], sp.nrm[k3 + 1], sp.nrm[k3 + 2]], [sp.emi[k3], sp.emi[k3 + 1], sp.emi[k3 + 2]], sp.sp[k]]; });
+    x.drawImage(s, Math.round(x0 - sp.ax), Math.round(top + y0 - sp.ay)); }
+  return c; }
 function flThumb(id, d) {
   const th = FLTH[d.fl] || ['rasen', null, 0], w = 64, h = 34, R = FLART;
   const g = litCanvas(w, h, (x, y) => { const sx = x - 32, sy = y - 1; if (Math.abs(sx) / 32 + Math.abs(sy - 16) / 16 > 1) return null; const X = 24 + sy + sx / 2, Y = 24 + sy - sx / 2, z = { x: Math.floor(X / 16), y: Math.floor(Y / 16), k: th[0], v: 1, dir: 0, rand: 0, mask: 15, jz: 1 };

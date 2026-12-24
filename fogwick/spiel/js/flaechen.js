@@ -56,6 +56,7 @@ const ALT = { park: { typ: 'park', w: 2, h: 2, up: [10, 12, 14, 17] }, feld: { t
 const DEKO = { flowers: 'beet', baum: 'forst', pine: 'forst', bush: 'forst' };
 const DIRS = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // Welt-Richtungen: 0 = +y (vorne), 1 = +x, 2 = −y, 3 = −x
 const TEMP = 0xFFFF;
+const TIER = { kuh: { je: 0.5, bild: 0.3 }, schaf: { je: 1, bild: 0.4 } }, HEU = 0.25;   /* 32-HOF [S] Heuwiese 25 % */
 
 // ---------- Hilfen ----------
 const h32 = (a, b, c) => { let h = (Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663) ^ Math.imul(c | 0, 83492791)) >>> 0;
@@ -179,7 +180,7 @@ function malen(typ, ax, ay, bx, by, o) {
     let id;
     if (alt.size) { const a = [...alt].sort((p, q) => p - q); id = a[0]; const f = D.list[id];   // ältere ID bleibt, höchste Stufe, Name, Mittelpunkt der ältesten
       for (const k of a.slice(1)) { const g = D.list[k]; f.lv = Math.max(f.lv, g.lv); if (!f.name && g.name) f.name = g.name; if (g.herkunft) f.herkunft = mischHerkunft(f.herkunft, g.herkunft);
-        f.an = Object.assign({}, g.an || {}, f.an || {}); if (g.q) f.q = (f.q || []).concat(g.q); delete D.list[k]; CACHE.delete(k); VER.delete(k); versch.push([id, k]); }
+        f.an = Object.assign({}, g.an || {}, f.an || {}); if (g.q) f.q = (f.q || []).concat(g.q); herdeMisch(f, g); delete D.list[k]; CACHE.delete(k); VER.delete(k); versch.push([id, k]); }
     } else { id = neueFlaeche(typ, lvNeu, h32(D.next, D.salt, 7)); neu.push(id); }
     for (const i of comp) FL[i] = id; setStats(D.list[id], comp); ankerPruefen(id); touch(id); ids.push(id); }
   return Object.assign(p, { ids, neu, verschmolzen: versch });
@@ -188,6 +189,9 @@ function malen(typ, ax, ay, bx, by, o) {
 function setzen(typ, x, y, o) { const s = FLDEF[typ].start || 2, p = pruefen(typ, x, y, x + s - 1, y + s - 1, o);
   if (p.erlaubt < s * s) return Object.assign(p, { ok: false, ids: [], neu: [], verschmolzen: [], grund: p.blockiert.length ? 'blockiert' : p.zuTeuer.length ? 'geld' : 'limit' });
   return Object.assign(malen(typ, x, y, x + s - 1, y + s - 1, o), { ok: true }); }
+// 32-HOF: zwei Weiden wachsen zusammen – gleiche Art addiert, fremde Art wartet in fl.hX (wird verkauft, hof-tiere.js), Weide ohne Art übernimmt die andere
+function herdeMisch(f, g) { if (f.typ !== 'weide' || !g.tier) return; if (!f.tier) { f.tier = g.tier; f.h = g.h || 0; f.hNeu = g.hNeu || 0; return; }
+  if (f.tier === g.tier) { f.h = (f.h || 0) + (g.h || 0); if (g.hNeu) f.hNeu = (f.hNeu || 0) + g.hNeu; return; } f.hX = (f.hX || []).concat([[g.tier, (g.h || 0) + (g.hNeu || 0)]]); }
 function mischHerkunft(a, b) { if (!a) return b; return { bids: (a.bids || []).concat(b.bids || []), earned: +((a.earned || 0) + (b.earned || 0)).toFixed(2), built: Math.min(a.built ?? 1e9, b.built ?? 1e9) }; }
 
 // ---------- Entfernen (Rechteck) + Teilen per Flood-Fill ----------
@@ -217,8 +221,10 @@ function teilen(id) {
       for (const [dx, dy] of DIRS) { const X = x + dx, Y = y + dy; if (!inMap(X, Y)) continue; const j = Y * MW + X; if (set.has(j) && !seen.has(j)) { seen.add(j); st.push(j); } } }
     comps.push(c); }
   comps.sort((a, b) => b.length - a.length || Math.min(...a) - Math.min(...b));
+  const h0 = f.h || 0, tot = cells.length;   /* 32-HOF: Herde nach Feldern aufteilen */
   setStats(f, comps[0]); ankerPruefen(id); touch(id); const neu = [];
   for (const c of comps.slice(1)) { const nid = neueFlaeche(f.typ, f.lv, f.seed), g = D.list[nid]; if (f.an) g.an = JSON.parse(JSON.stringify(f.an)); if (f.q) g.q = JSON.parse(JSON.stringify(f.q)); if (f.alt) g.alt = 1;
+    if (f.tier) { g.tier = f.tier; g.h = Math.floor(h0 * c.length / tot); f.h = Math.max(0, (f.h || 0) - g.h); }   /* 32-HOF */
     for (const i of c) FL[i] = nid; setStats(g, c); ankerPruefen(nid); touch(nid); neu.push(nid); }
   return { weg: 0, neu };
 }
@@ -316,7 +322,7 @@ function baueInhalt(f, id) {
   // Richtung zum nächsten Weg-Rasterstrich (weltfest, unabhängig von Flächenform)
   const zumWeg = (x, y) => { for (let d = 0; d < 4; d++) if (gridWeg(x + DIRS[d][0], y + DIRS[d][1])) return d; return h32(x, y, salt ^ 5) & 3; };
   const zaunK = def.zaunK || 'zaun', zaun = def.zaunAb && lv >= def.zaunAb;
-  const furche = (f.seed >>> 3) & 1, herde = (f.seed >>> 5) & 1 ? 'kuh' : 'schaf', laubAnteil = 0.35 + ((f.seed >>> 7) & 3) * 0.15;
+  const furche = (f.seed >>> 3) & 1, herde = f.typ === 'weide' && TIER[f.tier] && (f.h || 0) > 0 ? f.tier : null, wFrei = [], laubAnteil = 0.35 + ((f.seed >>> 7) & 3) * 0.15;
   // Feld: Teilstücke (2 Felder breit quer zur Furche, 3–5 Felder lang) mit eigener Kultur ku 0–5 (Stufe schaltet weitere frei, bestehende bleiben); fr = einen Monat voraus
   const stueck = (s, l) => { const L = 3 + h32(s, 11, f.seed) % 3, g = Math.floor((l + h32(s, 12, f.seed) % L) / L), q = h32(s, g, f.seed ^ 0x6b); let ku = q % 3;
     if (lv >= 2 && (q >>> 8) % 4 === 0) ku = 3; if (lv >= 3 && (q >>> 12) % 4 === 0) ku = 4; if (lv >= 4 && (q >>> 16) % 4 === 0) ku = 5; return [ku, (q >>> 20) % 3 === 0 ? 1 : 0]; };
@@ -333,7 +339,7 @@ function baueInhalt(f, id) {
         else if (lv >= 2 && h < 0.24 + 0.06 * lv) T('beet', 0); else if (h > 0.78) T('baum', 0);   // ~22 % Bäume
         break;
       case 'feld': { const ku = kultur(x, y); out.boden.push({ x, y, k: 'acker', dir: furche, v: (f.seed + lv) & 3, ku: ku[0], fr: ku[1] }); if (lv >= 3 && h < (lv >= 4 ? 0.045 : 0.03)) T('heuballen', furche); break; }
-      case 'weide': out.boden.push({ x, y, k: 'weide', v }); if (h < 0.10 + 0.03 * lv) T(herde, h32(x, y, f.seed) & 3); else if (h > 0.97) T('busch', 0); break;
+      case 'weide': out.boden.push({ x, y, k: 'weide', v }); if (h > 0.97) T('busch', 0); else wFrei.push(i); break;   /* 32-HOF: Herde nach Tierart und Füllung (unten), leere Weide = Heuwiese mit ein paar Ballen */
       case 'forst': out.boden.push({ x, y, k: 'waldboden', v }); if (h < 0.66) T(hf(x, y, salt ^ 0x51) < laubAnteil ? 'laubbaum' : 'kiefer', 0); else if (h < 0.74) T('busch', 0); else if (h < 0.8) T('farn', 0);
         else if (h < 0.83) T('stumpf', 0); else if (h < 0.855) T('totholz', h32(x, y, salt ^ 9) & 3); else if (lv >= 3 && h < 0.875) T('reh', h32(x, y, salt ^ 9) & 3); else if (h > 0.975) T('pilze', 0); break;
       case 'markt': out.boden.push({ x, y, k: 'pflaster', v });
@@ -344,6 +350,12 @@ function baueInhalt(f, id) {
       default: if (def.zelle) def.zelle(out, T, x, y, h, v, lv, f);   // 29-SCHULE: Flächen-Arten aus anderen Dateien (College-Gelände, js/schulen.js)
     }
   }
+  // 32-HOF: sichtbare Herde = Tierart der Weide, Anzahl nach Füllung (voll ≈ 30 % der freien Felder Kühe, 40 % Schafe), feste Plätze (mehr Tiere = dieselben + neue)
+  if (f.typ === 'weide' && !herde && n >= 4 && wFrei.length) { const ord = wFrei.slice().sort((a, b) => h32(b % MW, (b / MW) | 0, f.seed ^ 0x4e1) - h32(a % MW, (a / MW) | 0, f.seed ^ 0x4e1));   // Heuwiese: ein paar Heuballen (≈ 8 %)
+    for (const i of ord.slice(0, Math.max(1, Math.round(wFrei.length * 0.08)))) { const x = i % MW, y = (i / MW) | 0; out.teile.push({ k: 'heuballen', x, y, dir: h32(x, y, f.seed) & 1, v: h32(x, y, salt) & 3 }); } }
+  if (herde && wFrei.length) { const fu = fuell(f), N = Math.max(1, Math.min(wFrei.length, Math.round(wFrei.length * TIER[herde].bild * fu)));
+    const ord = wFrei.slice().sort((a, b) => h32(b % MW, (b / MW) | 0, f.seed ^ 0x51ed) - h32(a % MW, (a / MW) | 0, f.seed ^ 0x51ed));
+    for (const i of ord.slice(0, N)) { const x = i % MW, y = (i / MW) | 0; out.teile.push({ k: herde, x, y, dir: h32(x, y, f.seed) & 3, v: (h32(x, y, f.seed ^ 0x77) >>> 9) & 3 }); } }
   // Markt: mindestens zwei Stände bzw. knapp ein Drittel der Felder, auch wenn die Reihen ungünstig liegen (kleine Plätze)
   if (f.typ === 'markt') { let nS = out.teile.filter(t => t.k === 'marktstand').length; const frei = cells.filter(i => !grossSet.has(i) && !out.teile.some(t => t.k === 'marktstand' && t.y * MW + t.x === i)).sort((a, b) => h32(b % MW, (b / MW) | 0, salt ^ 0x4d) - h32(a % MW, (a / MW) | 0, salt ^ 0x4d));
     const soll = Math.max(2, Math.round(n * 0.3)); while (nS < soll && frei.length) { const i = frei.shift(), x = i % MW, y = (i / MW) | 0; out.teile = out.teile.filter(t => t.y * MW + t.x !== i); out.teile.push({ k: 'marktstand', x, y, dir: 0, v: h32(x, y, salt) & 3 }); nS++; } }
@@ -374,7 +386,11 @@ function quellen() { const o = []; for (const k in D.list) { const f = D.list[k]
   o.push(Object.assign({ fl: +k, t: 'fl_' + f.typ, typ: f.typ, lv: f.lv, n: f.n, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1, cx: f.cx, cy: f.cy, mp: f.mp }, wirkung(+k))); } return o; }
 function unterhalt(id) { const f = get(id); return f ? +(FLDEF[f.typ].upFeld[f.lv - 1] * f.n).toFixed(2) : 0; }
 function unterhaltGesamt() { let s = 0; const je = {}; for (const k in D.list) { const u = unterhalt(+k), t = D.list[k].typ; s += u; je[t] = +((je[t] || 0) + u).toFixed(2); } return { summe: +s.toFixed(2), je }; }
-function ertrag(id) { const f = get(id), d = f && FLDEF[f.typ]; return d && d.farm ? +(f.n * d.farm * d.ertragStufe[f.lv - 1]).toFixed(2) : 0; }
+function ertrag(id) { const f = get(id), d = f && FLDEF[f.typ]; return d && d.farm ? +(f.n * d.farm * d.ertragStufe[f.lv - 1] * faktor(f)).toFixed(2) : 0; }   /* 32-HOF: Weide × Füllung (leer = Heuwiese 25 %) */
+// 32-HOF: Herde je Weide (fl.tier 'kuh'/'schaf', fl.h Tiere, fl.hNeu bestellt, fl.hX Rest fremder Art nach Verschmelzen). Plätze aus der Größe: Kuh 1 je 2 Felder, Schaf 1 je Feld.
+function plaetze(f) { if (typeof f !== 'object') f = get(f); if (!f || f.typ !== 'weide' || !TIER[f.tier]) return 0; return f.n ? Math.max(1, Math.floor(f.n * TIER[f.tier].je)) : 0; }
+function fuell(f) { if (typeof f !== 'object') f = get(f); const p = plaetze(f); return p ? Math.min(1, (f.h || 0) / p) : 0; }
+function faktor(f) { if (!f || f.typ !== 'weide') return 1; return TIER[f.tier] ? HEU + (1 - HEU) * fuell(f) : HEU; }
 function abstand(id, x, y, w, h) { let best = 1e9; for (const i of zellen(id)) { const X = i % MW, Y = (i / MW) | 0, dx = Math.max(0, x - X, X - (x + (w || 1) - 1)), dy = Math.max(0, y - Y, Y - (y + (h || 1) - 1)); if (dx + dy < best) best = dx + dy; } return best; }
 function liste(typ) { const o = []; for (const k in D.list) if (!typ || D.list[k].typ === typ) o.push(+k); return o; }
 const ersteVon = typ => { const l = liste(typ); return l.length ? Math.min(...l) : 0; };
@@ -443,7 +459,7 @@ const AUFRUFER = [
 ];
 
 const API = { FLDEF, ALT, DIRS, init, pruefen, malen, setzen, entfernen, teilen, ausbauen, ausbauKosten, inhalt, ansicht, dreheDir, wirkung, quellen, unterhalt, unterhaltGesamt,
-  ertrag, abstand, liste, ersteVon, mittelpunkt, arten, speichern, laden, migrieren, rleEnc, rleDec, hash: h32,
+  ertrag, plaetze, fuell, faktor, TIER, HEU, beruehren: id => touch(id), /* 32-HOF */ abstand, liste, ersteVon, mittelpunkt, arten, speichern, laden, migrieren, rleEnc, rleDec, hash: h32,
   at, get, zellen, maxOf: id => { const f = get(id); return f ? maxOf(f) : 0; }, version: id => VER.get(id) || 0,
   get gver() { return gver; }, get FL() { return FL; }, get D() { return D; }, get MW() { return MW; }, get MH() { return MH; } };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.FLAECHE = API;

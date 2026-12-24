@@ -15,15 +15,14 @@
     apartments: 'mehrfamilienhaus wohnhaus wohnblock mietshaus wohnung wohnungen hochhaus apartment apartments flats block wohnen haus',
     villa: 'villa pool swimmingpool schwimmbecken luxus reich luxury mansion rich wohnen haus',
     // Bauernhof
-    hof: 'hof bauernhof bauer bäuerin landwirt landwirtschaft farm farmer barn scheune',
+    hof: 'hof bauernhof bauer bäuerin landwirt landwirtschaft farm farmer barn scheune kuhstall stall milchhof kühe kuh rinder dairy cows cattle',   /* 32-HOF: Kuhstall → Hof + Weide */
     feld: 'feld acker getreide weizen korn mais ernte field fields crop crops wheat corn harvest fläche',
     huehner: 'hühner huhn hühnerhof hühnerstall eier hen hens chicken chickens eggs coop',
     muehle: 'mühle windmühle mehl müller mill windmill flour',
     molkerei: 'molkerei hofmolkerei milch käse butter dairy milk cheese creamery',
     landmaschinen: 'landmaschinen traktor trecker mähdrescher tractor machinery dealer farm equipment',
     orchard: 'obstgarten obst apfel äpfel birnen obstbäume streuobst orchard fruit apples',
-    dairyfarm: 'kuhstall kühe kuh rinder stall milch dairy farm cows cow cattle barn',
-    weide: 'weide wiese koppel schafe kühe pasture meadow paddock grazing sheep fläche',
+    weide: 'weide wiese koppel schafe schaf kühe kuh kuhweide schafweide kuhstall herde tiere vieh rinder wolle milch pasture meadow paddock grazing sheep cows cow herd cattle livestock fläche',   /* 32-HOF */
     // Läden
     kiosk: 'kiosk zeitung zeitungen zeitschrift zeitschriften trafik tabak zigaretten newsstand news newspaper magazine magazines',
     gemischt: 'gemischtwaren gemischtwarenladen krämer greißler greissler tante emma dorfladen general store corner shop laden',

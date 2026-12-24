@@ -71,7 +71,7 @@ const DE = { s_b_getraenkemarkt: 'Getränkemarkt', s_b_getraenkemarkt_2: 'Geträ
   s_d_druckerei: '„Inkwell & Sons Press“ – Zeitungen, Hefte, Plakate. Für Kiosk, Schule, Rathaus, Bücherei, Kino und mehr.',
   s_gut_fisch: 'Fisch', s_gut_strick: 'Strickwaren', s_gut_kaffee: 'Kaffee', s_gut_druck: 'Drucksachen',
   s_ke_roh_teich: 'Es fehlt Wasser – lege mit dem Teich-Werkzeug einen Teich daneben an.', s_ke_roh_schafweide: 'Es fehlt Wolle – lege eine Schafweide in der Nähe an.',
-  s_g32_teich: 'Teich: {n} Wasserfelder (Stufe {lv} schafft {m}) – Fang {p}\u00a0%', s_g32_wolle: 'Wolle von {n} Feldern Schafweide – Strickerei {p}\u00a0%', s_g32_wolle0: 'Wolle kommt von auswärts ({p}\u00a0%) – eine Schafweide in der Nähe bringt mehr',
+  s_g32_teich: 'Teich: {n} Wasserfelder (Stufe {lv} schafft {m}) – Fang {p}\u00a0%', s_g32_wolle: 'Wolle von {n} Schafen auf Weiden in der Nähe – Strickerei {p}\u00a0%', s_g32_wolle0: 'Wolle kommt von auswärts ({p}\u00a0%) – eine Schafweide in der Nähe bringt mehr',
   s_auy_teich: 'Teich', s_auy_raeucher: 'Räucherrauch', s_auy_kaffee: 'Kaffeeduft', s_auy_roest: 'Röstgeruch', s_auy_presse: 'Druckpresse', s_auy_tinte: 'Druckfarbe' };
 const EN = { s_b_getraenkemarkt: 'Drinks market', s_b_getraenkemarkt_2: 'Drinks market with bottle return', s_b_getraenkemarkt_3: 'Drinks market with loading dock', s_b_getraenkemarkt_4: 'Drinks warehouse',
   s_d_getraenkemarkt: '“Fizz & Barrel” – crates full of soda, juice and beer. Supplies eateries nearby.',
@@ -93,7 +93,7 @@ const EN = { s_b_getraenkemarkt: 'Drinks market', s_b_getraenkemarkt_2: 'Drinks 
   s_d_druckerei: '“Inkwell & Sons Press” – newspapers, comics, posters. For the kiosk, school, town hall, library, cinema and more.',
   s_gut_fisch: 'fish', s_gut_strick: 'knitwear', s_gut_kaffee: 'coffee', s_gut_druck: 'printed goods',
   s_ke_roh_teich: 'No water – use the pond tool to dig a pond next to it.', s_ke_roh_schafweide: 'No wool – lay out a sheep pasture nearby.',
-  s_g32_teich: 'Pond: {n} water tiles (level {lv} uses {m}) – catch {p}\u00a0%', s_g32_wolle: 'Wool from {n} tiles of sheep pasture – mill at {p}\u00a0%', s_g32_wolle0: 'Wool comes from out of town ({p}\u00a0%) – a sheep pasture nearby brings more',
+  s_g32_teich: 'Pond: {n} water tiles (level {lv} uses {m}) – catch {p}\u00a0%', s_g32_wolle: 'Wool from {n} sheep on pastures nearby – mill at {p}\u00a0%', s_g32_wolle0: 'Wool comes from out of town ({p}\u00a0%) – a sheep pasture nearby brings more',
   s_auy_teich: 'pond', s_auy_raeucher: 'smokehouse smoke', s_auy_kaffee: 'smell of coffee', s_auy_roest: 'roasting smell', s_auy_presse: 'printing press', s_auy_tinte: 'printing ink' };
 if (window.I18N) { for (const k in DE) if (I18N.de[k] == null) I18N.de[k] = DE[k]; for (const k in EN) if (I18N.en[k] == null) I18N.en[k] = EN[k]; }
 // Brief-Grammatik („einen Getränkemarkt“, „eine Brauerei“) – artB (i18n-n.js) kennt die neuen Gebäude noch nicht
@@ -121,12 +121,12 @@ const lvOf = b => Math.max(1, Math.min(4, b.lv || 1));
 function wasser(b) { const SI = window.SIM || {}, T = SI.terrain || (window.G && G.terrain), W = SI.MW || (window.G && G.MW) || 96; if (!T) return 0; const d = dbOf(b), H = Math.floor(T.length / W); let n = 0;
   for (let y = b.y - 3; y < b.y + d.h + 3; y++) for (let x = b.x - 3; x < b.x + d.w + 3; x++) { if (x < 0 || y < 0 || x >= W || y >= H) continue; if (T[y * W + x] === TW) n++; } return n; }
 function schafe(b, mark) { const FL = window.FLAECHE; if (!FL || !FL.liste) return 0; const d = dbOf(b); let n = 0;
-  for (const id of FL.liste('weide')) { const f = FL.get(id); if (!f || ((f.seed >>> 5) & 1)) continue; let a = 99; try { a = FL.abstand(id, b.x, b.y, d.w, d.h); } catch (e) { /* egal */ } if (a > 12) continue; n += f.n || 0;
+  for (const id of FL.liste('weide')) { const f = FL.get(id); if (!f || f.tier !== 'schaf') continue; let a = 99; try { a = FL.abstand(id, b.x, b.y, d.w, d.h); } catch (e) { /* egal */ } if (a > 12) continue; n += (f.n || 0) * (FL.fuell ? FL.fuell(f) : 1);   /* 32-HOF: nur Schafweiden (fl.tier), Wolle × Füllung */
     if (mark) { const E = G.S.flEco && G.S.flEco[id]; if (E && E.str !== G.S.day) { E.str = G.S.day; E.absatz = Math.min(1.1, (E.absatz != null ? E.absatz : 1) * 1.15); } } } return n; }
 function rohF(p, g) { if (g === 'fisch') return Math.max(0, Math.min(1, (4 + wasser(p)) / NEEDW[lvOf(p) - 1]));
   if (g === 'strick') return 0.55 + 0.45 * Math.min(1, schafe(p, true) / NEEDS[lvOf(p) - 1]); return 1; }
 function rohLine(b) { const tt = (k, o) => { try { return window.t(k, o); } catch (e) { return ''; } };
   if (b.t === 'fischteich') { const n = 4 + wasser(b), m = NEEDW[lvOf(b) - 1]; return tt('s_g32_teich', { n, lv: lvOf(b), m, p: Math.round(Math.min(1, n / m) * 100) }); }
-  if (b.t === 'strickerei') { const n = schafe(b, false), p = Math.round((0.55 + 0.45 * Math.min(1, n / NEEDS[lvOf(b) - 1])) * 100); return tt(n ? 's_g32_wolle' : 's_g32_wolle0', { n, p }); } return ''; }
+  if (b.t === 'strickerei') { const n = Math.round(schafe(b, false)), /* 32-HOF */ p = Math.round((0.55 + 0.45 * Math.min(1, n / NEEDS[lvOf(b) - 1])) * 100); return tt(n ? 's_g32_wolle' : 's_g32_wolle0', { n, p }); } return ''; }
 window.GEB32 = { IDS, BDEF, AURA, KOMBO, GUETER, ABZ0, DEMO_AUS, reg, kette, rohF, rohLine, wasser, schafe };
 })();
