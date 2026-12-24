@@ -448,7 +448,7 @@ function canPlace(tp, x, y) {
 }
 // ---------- Verschieben (r29): Gebäude mit allem (Stufe, Bewohner, Pächter, Personal, Lager) an einen neuen Platz ----------
 const movingB = () => S.b.find(b => b.moving);
-function moveCost(b) { b = b || movingB(); if (!b) return 0; if (b.eigen) return 0;   /* 28-EIGEN: von Bewohnern selbst gebaut → Verschieben/Drehen gratis */ const ch1 = window.STORY && !S.flags.free && !(S.story && S.story.done && S.story.done.markt); return ch1 ? 0 : Math.round((BDEF[b.t].cost || 0) * 0.1); }
+function moveCost(b) { return 0; /* 31-GRATIS: Marcel – Verschieben immer gratis */ b = b || movingB(); if (!b) return 0; if (b.eigen) return 0;   /* 28-EIGEN: von Bewohnern selbst gebaut → Verschieben/Drehen gratis */ const ch1 = window.STORY && !S.flags.free && !(S.story && S.story.done && S.story.done.markt); return ch1 ? 0 : Math.round((BDEF[b.t].cost || 0) * 0.1); }
 function moveStart(b) { if (!b || BDEF[b.t].paint) return false; for (const o of S.b) delete o.moving; b.moving = 1; buildOcc(); rotG = rotOf(b); return true; }   // DREH
 function moveCancel() { let n = 0; for (const o of S.b) if (o.moving) { delete o.moving; n++; } if (n) buildOcc(); }
 function moveTo(x, y) { const b = movingB(); if (!b) return false; const c = moveCost(b);
