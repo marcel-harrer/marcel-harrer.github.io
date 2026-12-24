@@ -641,11 +641,12 @@ window.ui = {
     };
     const showLine = () => {
       n = 0; full = false; ch.innerHTML = ''; nx.hidden = true; goal.hidden = true; clearInterval(tm); tx.textContent = ''; if (skB) skB.hidden = i >= lines.length - 1;   // 31-SKIP
-      let t0 = performance.now(), hold = 0, lastTick = 0; const cps = d.fast ? 140 : 60; tm = setInterval(() => { const s = lines[i], now = performance.now(); if (now < hold) { t0 += now - (lastTick || now); lastTick = now; return; } lastTick = now; const want = Math.min(s.length, Math.max(n + 1, Math.floor((now - t0) / 1000 * cps))); let stop = want; for (let k = n; k < want; k++) if ('.!?…'.includes(s[k]) && k < s.length - 1) { stop = k + 1; hold = now + 110; t0 = now - stop / cps * 1000; break; } n = stop; tx.textContent = s.slice(0, n); const c = s[n - 1]; if (c && c !== ' ') tick(); if (n >= s.length) done(); }, 16);
+      let t0 = performance.now(), hold = 0, lastTick = 0; const cps = d.fast ? 160 : 110;   /* 31-ROSIE: schneller tippen (vorher 60) */ tm = setInterval(() => { const s = lines[i], now = performance.now(); if (now < hold) { t0 += now - (lastTick || now); lastTick = now; return; } lastTick = now; const want = Math.min(s.length, Math.max(n + 1, Math.floor((now - t0) / 1000 * cps))); let stop = want; for (let k = n; k < want; k++) if ('.!?…'.includes(s[k]) && k < s.length - 1) { stop = k + 1; hold = now + 110; t0 = now - stop / cps * 1000; break; } n = stop; tx.textContent = s.slice(0, n); const c = s[n - 1]; if (c && c !== ' ') tick(); if (n >= s.length) done(); }, 16);
     };
-    if (skB) skB.onclick = ev => { ev.stopPropagation(); if (dead) return; i = lines.length - 1; showLine(); done(); };   // 31-SKIP: gleich zum letzten Satz + Antworten
+    if (skB) skB.onclick = ev => { ev.stopPropagation(); if (dead) return; ui._skipT = performance.now(); i = lines.length - 1; showLine(); done(); };   // 31-SKIP: gleich zum letzten Satz + Antworten
     el.onclick = ev => { if (dead || !(ev.target.closest && ev.target.closest('.kd-paper'))) return; if (!full) return done(); if (i < lines.length - 1) { i++; showLine(); return; } if (!(d.choices && d.choices.length)) finish(null); };
     showLine();
+    if (performance.now() - (ui._skipT || -1e9) < 2500) { ui._skipT = performance.now(); i = lines.length - 1; showLine(); done(); }   // 31-ROSIE: Überspringen gilt für die ganze Folge (nächstes Fenster gleich beim letzten Satz)
     return { close: kill, el };
   },
 

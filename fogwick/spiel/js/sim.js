@@ -2251,6 +2251,16 @@ function dayParts() { const o = {}, P0 = [];
     fame(Math.min(3, ap * 0.04) + (S.herz > 60 ? 2 : S.herz > 50 ? 1 : S.herz < 30 ? -1 : 0) + (S.tax.gewerbe < 12 ? 0.5 : 0) - (S.tax.grund > 18 ? 1 : 0));
     if (S.festGlow > 0) S.festGlow--; });
   addR('move', moveDayIt()); add('auszug', () => { studAuszugDay(); if (S.people.some(famAlone)) famKids(); }); /* 28-AUSZUG · 28-FAMILIE: wartende Kinder täglich neu versuchen */ add('unmut', () => rentUnmutDay()); add('queue', () => queueDay()); add('wish', () => { wishSweep(0); wishDay(); });   // WUNSCH: erst schon Erfülltes schließen add('antrag', () => antragDay());
+  add('seniorZug', () => {   // 31-SENIOR: allein lebende Rentner ab 72 (oder Rentner-Paare) ziehen von sich aus ins Seniorenheim – höchstens 1 Haushalt je Tag, nie unter Zwang
+    const heime = S.b.filter(b => b.t === 'seniorenheim' && !b.closed && !b.ohneWeg && freeIn(b) > 0); if (!heime.length || R() > 0.35) return;
+    const seen = new Set();
+    for (const p of S.people) { if (p.role !== 'rentner' || p.age < 72 || p.main || !p.home || seen.has(p.id)) continue; const h = bOf(p.home); if (!h || h.t === 'seniorenheim' || h.t === 'hof' || h.eigen === p.id && R() < 0.5) continue;
+      const hh = resOf(h.id).filter(o => (o.unit || 0) === (p.unit || 0) && o.hh === p.hh); for (const o of hh) seen.add(o.id); if (!hh.length || hh.length > 2 || !hh.every(o => o.role === 'rentner')) continue;
+      if (S.day - (p.umzT || -99) < 30 || R() > 0.25) continue;
+      const best = heime.filter(b => freeIn(b) >= hh.length && wantsHome(hh, b)).sort((a, b) => wohnwert(b) - wohnwert(a))[0]; if (!best) continue;
+      const un = Math.max(0, unitFor(best, hh)); for (const o of hh) { o.unit = un; o.home = best.id; o.umzT = S.day; P().mem(o, 'umzug', { t: best.t }); o.glow = 2; P().relief(o, 10); o.base = moodBase(o); } pDirty();
+      for (const hb of [h, best]) if (DB(hb).units) V() && V().changed('b', hb);
+      toast(t('s_seniorZug', { n: P().name(p), b: bn(best) })); emit('event', { type: 'moved', people: hh, from: h, to: best }); return; } });
   add('pachtNot', () => { for (const b of S.b) { if (b.betrieb !== 'pacht' || b.eigen || pachtLv(b) < 2) continue; const o = personById(b.paechter); if (!o) continue; if (o.geld < 0 || o.mood < -4) o.pachtNot = (o.pachtNot || 0) + 1; else o.pachtNot = Math.max(0, (o.pachtNot || 0) - 1);   // 31-PACHT: sanft, mit Warnungen
     if (o.pachtNot === 3 || o.pachtNot === 10) toast(t('s_pachtW', { n: P().name(o), b: bn(b) })); if (o.pachtNot >= 18) { o.pachtNot = 0; toast(t('s_pachtWeg', { n: P().name(o), b: bn(b) })); try { famHostObj().freeBusiness(b.id); } catch (e) { b.betrieb = 'leer'; b.paechter = 0; o.pacht = 0; if (o.job === b.id) o.job = 0; pDirty(); } } } });
   add('notf', () => { if (S.start5k && !S.notF && S.gold < 1000) { S.notF = 1; S.gold += 3000; led('s_l_hilfe', 3000); toast(t('s_notF')); } });   // 29-START: einmalige Landesförderung unter 1.000 G (nur neue Spiele)
