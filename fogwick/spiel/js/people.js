@@ -515,7 +515,8 @@ function encounters() {
   for (let i = 0; i < out.length; i++) { const js = []; for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const l = GC.get(gk(cx[i] + u, cy[i] + v)); if (l) for (const j of l) if (j > i) js.push(j); } if (!js.length) continue; js.sort((x, y) => x - y); for (const j of js) {
     const a = out[i], c = out[j]; if (a.talkT || c.talkT || Math.abs(a.x - c.x) + Math.abs(a.y - c.y) > 26) continue;
     const rel = relOf(a, c); let pr = 0.05 + (a.stats.gesellig + c.stats.gesellig) / 20 * 0.3; if (rel > 30) pr *= 2.2; if (rel < -30) pr *= 0.4; if (a.act.then && a.act.then.type === 'arbeit') pr *= 0.3;
-    if (R() < pr && outside(a) && outside(c)) { a.talkT = c.talkT = 3.2; a.talkW = c.id; c.talkW = a.id; apart(a, c); talk(a, c, null); }
+    if (R() < pr && outside(a) && outside(c)) { const evW = q => q.st === 'walk' && q.act && (q.act.type === 'fest' || q.act.see || q.act.aussen); if (evW(a) || evW(c)) { talk(a, c, null); continue; }   /* 32-FESTWEG: auf dem Weg zum Fest im Gehen plaudern, nicht stehen bleiben */
+      a.talkT = c.talkT = 3.2; a.talkW = c.id; c.talkW = a.id; apart(a, c); talk(a, c, null); }
   } }
 }
 
