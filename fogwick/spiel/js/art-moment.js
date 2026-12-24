@@ -1,7 +1,7 @@
 // Fogwick 1985 – Grafik für die großen Momente (js/art-moment.js). Nur Zeichnen, keine Logik.
 //  · Bau-Gerüst: Holzgerüst mit Planen, Leiter, Eimer am Seilzug, Bau-Laterne – für jede Grundfläche (1×1 bis 6×6) und 1–4 Etagen,
 //    getrennt in „hinten“ und „vorn“ (das Haus liegt dazwischen), 4 Anordnungen je Drehung des Gebäudes.
-//  · Ortsschild „FOGWICK – Pop. N“ in 4 Stufen (Holzschild → bemalt → mit Blumenkasten → beleuchtet), beidseitig lesbar, alle 4 Drehungen.
+//  · Ortsschild „FOGWICK – Pop. N“ in 6 Stufen (Holzschild → bemalt → Blumenkasten → Emaille mit Wappen → Steinsockel mit Laternen → leuchtende Ziegelmauer), beidseitig lesbar, alle 4 Drehungen.
 //  · Markttag-Deko: Wimpelkette, Lichterkette, Lampion-Kette, Banner „MARKET DAY“ – Farben wie die Marktstände (flaechen-art.js).
 // Alles sind normale Modelle des Bau-Werkzeugs WART.K2 (wie art-k2.js / flaechen-art.js): Licht, Nacht, Nah-Detail (2× fein) kommen von selbst.
 // Schnittstelle: window.MOMENTART (siehe unten). Braucht world-art.js davor.
@@ -220,7 +220,146 @@ function ortsschild(m, v, st) {
     m.light(x, y + sg * 4, zt + 0.4, 34, P.warm, 1.05, 'lamp'); }
   m.sign = { X: 24, Y: y, Z: 16, c: 'warm' };
 }
-for (let st = 1; st <= 4; st++) def('ortsschild' + st, 3, 1, 52, (m, v) => ortsschild(m, v, st));
+// ---------- 31-ORT: drei neue, immer schönere Stufen (4 Kleinstadt · 5 Große Kleinstadt · 6 Mittelstadt) ----------
+// v wie oben, dazu Bit 21–22 = Wappen (0 keins gewählt → Laterne, 1 Laterne, 2 Stern, 3 Semmel – Wahl am Ende von Kapitel 2, F.wappen)
+const BLAU = lin('#224a88'), BLAUD = lin('#1a3766'), WEISS = lin('#f7f3e8'), ROT2 = lin('#9c2c24');
+const ZIEGEL = lin('#a5482f'), ZIEGEL2 = lin('#8b3a27'), ZIEGELH = lin('#bd5e3d'), MOERTEL = lin('#bfae90'), GRANIT = lin('#a8a196'), GRANIT2 = lin('#8c867c'), GRANITH = lin('#c4beb0');
+const STRICK6 = [P.koralle, P.senf, P.tuerkis, P.flieder, lin('#e86a8a'), lin('#7cc0e8')];
+const WICON = [   // 5 breit × 7 hoch, oberste Zeile zuerst
+  ['..#..', '.###.', '#...#', '#.#.#', '#...#', '.###.', '.#.#.'],   // Laterne
+  ['..#..', '..#..', '#####', '.###.', '.###.', '.#.#.', '#...#'],   // Stern
+  ['.....', '.###.', '##.##', '#.#.#', '##.##', '.###.', '.....'],   // Semmel
+];
+// Wappen-Schild (10 breit, 12 hoch): u, vv im Schild (vv von unten) → Farbe oder null
+function wappenC(u, vv, w) { const half = vv >= 4.5 ? 5 : 5 * Math.pow(Math.max(0, vv) / 4.5, 0.62); if (vv < 0 || vv > 12 || Math.abs(u - 5) > half) return null;
+  if (Math.abs(u - 5) > half - 0.8 || vv > 11.2 || vv < 0.8) return GOLDL;
+  const I = WICON[(w > 0 ? w : 1) - 1], i = Math.floor(u - 2.5), j = 6 - Math.floor(vv - 3);
+  if (i >= 0 && i < 5 && j >= 0 && j < 7 && I[j][i] === '#') return lin('#ffe9a8');
+  return vv > 9.6 ? mulc(ROTL, 1.12) : ROTL; }
+// Rosies Strick-Wärmer: je Stadtstufe ein Streifen (an einem senkrechten Pfosten bei x, y; ab z0)
+function strickW(m, x, y, z0, n, r) { for (let k = 0; k < n; k++) m.tube([x, y, z0 + k * 0.95], [x, y, z0 + k * 0.95 + 0.9], r, (o, t, kk, X, Y, Z) => { o.c = mulc(STRICK6[k % 6], 0.86 + 0.2 * ((Math.floor(t * 3) + Math.floor(Z * 2)) & 1)); o.sp = 0.02; }); }
+// Blumenkasten (grün) wie Stufe 3 – xa…xb, um y
+function kasten(m, xa, xb, y, sd2, farbe) { const BL = [P.rot, P.gelb, P.weiss, P.rosa, P.koralle, P.flieder], kc = farbe || GRUEN, kd = mulc(kc, 0.75);
+  B(m, xa, y - 3.6, 0, xb, y + 3.6, 2.6, (o, u, vv) => { o.c = mulc((u % 2.8) < 0.4 ? kd : kc, vv > 2.1 ? 1.18 : 0.95); o.sp = 0.15; }, (o, u, vv) => { o.c = u < 0.6 || vv < 0.6 || u > xb - xa - 0.6 || vv > 6.6 ? kc : P.erde; });
+  const ni = Math.max(2, Math.round((xb - xa - 1.6) / 1.3)); for (let i = 0; i < ni; i++) for (let j = 0; j < 5; j++) { const x = xa + 1 + i * 1.3, yy = y - 2.8 + j * 1.4; if (Math.hypot(x - (xa + xb) / 2, yy - y) < 1.5) continue; const hh = hash(i, j, 823 + sd2); m.ell(x, yy, 3, 0.8, 0.8, 0.6, o => { o.c = mulc((i + j) & 1 ? P.laub : P.laub2, 0.95); }); if (hh > 0.25) blume(m, x, yy, 3.8 + hh * 0.7, BL[Math.floor(hh * 97) % 6], 0.6); }
+  for (let k = 0; k < Math.floor((xb - xa) / 2.1); k++) for (const sg of [1, -1]) { const x = xa + 1.4 + k * 2; m.rod([x, y + sg * 3.6, 2.7], [x + 0.3, y + sg * 4.1, 1 + (k % 2) * 0.5], 0.26, o => { o.c = P.laubH; }); } }
+// flaches Blumenbeet mit Steinkante (z 0…1.6) – xa…xb, ya…yb
+function beet(m, xa, xb, ya, yb, sd) { const BL = [P.rot, P.gelb, P.weiss, P.rosa, P.koralle, P.flieder];
+  B(m, xa, ya, 0, xb, yb, 1.1, (o, u, vv) => { o.c = mulc(GRANIT, 0.86 + 0.22 * hash(Math.floor(u / 1.6), Math.floor(vv), sd)); }, (o, u, vv) => { const rd = u < 0.6 || vv < 0.6 || u > xb - xa - 0.6 || vv > yb - ya - 0.6; o.c = rd ? GRANITH : P.erde; });
+  for (let x = xa + 1; x <= xb - 1; x += 1.25) for (let yy = ya + 1; yy <= yb - 0.9; yy += 1.3) { const hh = hash(Math.floor(x * 3), Math.floor(yy * 3), sd + 1); m.ell(x, yy, 1.6, 0.75, 0.75, 0.6, o => { o.c = mulc(hh > 0.5 ? P.laub : P.laub2, 0.95); }); if (hh > 0.3) blume(m, x + 0.2, yy, 2.3 + hh * 0.6, BL[Math.floor(hh * 61) % 6], 0.55); } }
+// Laterne (gusseisern, Glas leuchtet warm) auf Höhe z bei x, y
+function laterne(m, x, y, z, gross) { const r = gross ? 1.55 : 1.25, hg = gross ? 3.4 : 2.8;
+  zyl(m, x, y, r * 0.75, z, z + 0.7, flach(EISEN, 0.4), flach(EISEN, 0.4));
+  B(m, x - r, y - r, z + 0.7, x + r, y + r, z + 0.7 + hg, (o, u, vv, X, Y) => { const kante = (Math.abs(X - x) > r - 0.45 && Math.abs(Y - y) > r - 0.45) || vv < 0.35 || vv > hg - 0.35; if (kante) { o.c = EISEN; o.sp = 0.5; return; } o.c = lin('#fff1c4'); o.e = E(P.warm, 2.4); o.sp = 0.6; }, o => { o.c = EISEN; });
+  m.cone(x, y, r + 0.55, 0.2, z + 0.7 + hg, gross ? 2 : 1.6, flach(EISEN, 0.5)); m.ell(x, y, z + 0.9 + hg + (gross ? 2 : 1.6), 0.45, 0.45, 0.45, o => { o.c = MESSING; o.sp = 0.85; o.sh = 40; });
+  m.light(x, y, z + 0.7 + hg / 2, gross ? 40 : 34, P.warm, gross ? 1.15 : 1, 'lamp'); }
+// zweite Zeile: „POP. N“ (oder Rang) als Schrift-Objekt in Schriftgröße f
+function popT(v, f) { const pop = v & 0xffff, rang = (v >> 16) & 3, modus = (v >> 20) & 1; if (modus) return schrift(RANG[rang], 3); const z = schrift(String(pop), f); if (f === 3) return neben(schrift('POP.', 3), z, 2); return pop > 9999 ? neben(POPT, z, 2) : neben(POP5, z, pop > 999 ? 2 : 4); }
+
+// Stufe 4 – Kleinstadt: blaues Emaille-Schild mit weißem Rand, Wappen obenauf, Stahlpfosten, Blumenkästen
+function ortsschild4(m, v) {
+  const y = 8, xL = 4, xR = 44, bx0 = 2, bx1 = 46, bz0 = 15, bz1 = 27, bw = bx1 - bx0, bh = bz1 - bz0, wp = (v >> 21) & 3, T1 = schrift('FOGWICK', 5), T2 = popT(v, 5);
+  for (const x of [xL, xR]) zyl(m, x, y, 2.2, 0, 0.3, flach(P.erde), (o, X, Y) => { o.c = mulc(P.erde2, 0.85 + hash(Math.floor(X * 2), Math.floor(Y * 2), 841) * 0.3); o.noH = true; });
+  for (const x of [xL, xR]) { m.tube([x, y, 0], [x, y, 31], 0.85, (o, t, k) => { o.c = mulc(GRUEND, 0.9 + 0.12 * Math.sin(k * 3)); o.sp = 0.45; o.sh = 34; }); zyl(m, x, y, 1.25, 0, 1.6, flach(GRUEND, 0.35), flach(GRUEN, 0.3)); m.ell(x, y, 31.7, 1.05, 1.05, 1.05, o => { o.c = MESSING; o.sp = 0.85; o.sh = 40; }); }
+  strickW(m, xL, y, 27.5, 4, 1.25);
+  // Emaille-Tafel: runde Ecken, weißer Rand + feine weiße Linie, Schrift weiß mit dunklem Schatten, kleine abgeplatzte Stelle unten rechts
+  const tu0 = (bw - T1.w) / 2, tv0 = 2.5;   // halbe Punkte wie Stufe 2: jede Schrift-Zeile trifft gleich viele Bildpunkte
+  tuch(m, 'x', y, bx0, bx1, bz0, bz1, (o, u, vv) => { const cx = Math.min(u, bw - u), cz = Math.min(vv, bh - vv); if (cx < 1.4 && cz < 1.4 && Math.hypot(1.4 - cx, 1.4 - cz) > 1.4) { o.skip = true; return; }
+    let c = mulc(WEISS, 0.98); const rd = Math.min(cx, cz);
+    if (rd < 1) c = BLAU;   // blauer Emaille-Rand
+    if (T1.at(u - tu0, vv - tv0)) c = BLAUD;   // klare dunkelblaue Blockbuchstaben auf weißer Emaille
+    if (Math.hypot(u - (bw - 3.2), vv - 1.6) < 0.7) c = lin('#202428');   // abgeplatzt
+    o.c = c; o.sp = c === WEISS ? 0.12 : 0.2; o.sh = 44; }, 1.2);
+  B(m, bx0 + 1.3, y - 1.2, bz0 - 0.4, bx1 - 1.3, y + 1.2, bz0, flach(BLAU, 0.3)); B(m, bx0 + 1.3, y - 1.2, bz1, bx1 - 1.3, y + 1.2, bz1 + 0.01, flach(BLAU, 0.3));
+  // Wappen obenauf: Schild über der Tafelmitte, mit kleinem goldenen Lorbeer links/rechts
+  tuch(m, 'x', y, 19, 29, bz1 + 0.4, bz1 + 12.4, (o, u, vv) => { const c = wappenC(u, vv, wp); if (!c) { o.skip = true; return; } o.c = c; o.sp = c === GOLDL ? 0.7 : 0.3; o.sh = 40; }, 1.55);
+  // zweite Tafel: weiße Emaille, blaue Schrift, an zwei Ketten
+  { const w2 = T2.w + 4, x0 = 24 - w2 / 2, x1 = 24 + w2 / 2, th2 = T2.h + 2.6, z1 = 13.8, z0 = z1 - th2;
+    for (const x of [x0 + 2.6, x1 - 2.6]) for (let zz = z1; zz < bz0 - 0.4; zz += 0.7) m.ell(x, y, zz + 0.3, 0.28, 0.28, 0.3, flach(EISEN, 0.5));
+    tuch(m, 'x', y, x0, x1, z0, z1, (o, u, vv) => { const cx = Math.min(u, w2 - u), cz = Math.min(vv, th2 - vv); if (cx < 1 && cz < 1 && Math.hypot(1 - cx, 1 - cz) > 1) { o.skip = true; return; }
+      o.c = Math.min(cx, cz) < 0.7 ? BLAU : T2.at(u - 2, vv - 1.3) ? BLAUD : mulc(WEISS, 0.98); o.sp = 0.12; o.sh = 44; }, 1.2); }
+  kasten(m, 0.8, 9.2, y, 3); kasten(m, 38.8, 47.2, y, 7);
+  // zwei kleine Schwanenhals-Lampen je Seite: nachts ist die Tafel lesbar
+  for (const x of [11, 37]) for (const sg of [1, -1]) { const zt = bz1;
+    m.poly([[x, y, zt - 0.2], [x, y + sg * 0.5, zt + 2.8], [x, y + sg * 1.8, zt + 3.6], [x, y + sg * 2.6, zt + 3.1]], 0.2, flach(EISEN, 0.5));   // kurzer Arm: der Schirm hängt über der Tafel, nie vor der Schrift
+    m.cone(x, y + sg * 2.7, 1.2, 0.35, zt + 1.9, 1.3, flach(BLAUD, 0.4)); m.ell(x, y + sg * 2.7, zt + 1.9, 0.6, 0.6, 0.5, o => { o.c = lin('#fff0c8'); o.e = E(P.warm, 2.4); });
+    m.light(x, y + sg * 3.4, zt + 1, 32, P.warm, 0.95, 'lamp'); }
+  m.sign = { X: 24, Y: y, Z: 18, c: 'warm' };
+}
+// Stufe 5 – Große Kleinstadt: großes Schild auf Steinsockel, Laternen auf beiden Enden, Blumenbeete davor und dahinter
+function ortsschild5(m, v) {
+  const y = 8, wp = (v >> 21) & 3, T0 = schrift('WELCOME TO', 3), T1 = schrift('FOGWICK', 5), T2 = popT(v, 3), TE = schrift('EST. 1902', 3);
+  // Sockel aus Granit-Quadern, Deckplatte, Inschrift „EST. 1902“ auf beiden Seiten
+  const sx0 = 3, sx1 = 45, sz1 = 7;
+  B(m, sx0, y - 3, 0, sx1, y + 3, sz1, (o, u, vv, X, Y, Z, f) => { const row = Math.floor(vv / 2.35), off = row & 1 ? 2.6 : 0, n = hash(Math.floor((u + off) / 5.2), row, 851); let c = mulc(mixc(GRANIT, GRANIT2, n * 0.6), 0.9 + 0.14 * hash(Math.floor(u * 1.4), Math.floor(vv * 1.4), 852));
+    if ((vv % 2.35) < 0.4 || ((u + off) % 5.2) < 0.4) c = mulc(GRANIT2, 0.78); o.c = c; o.sp = 0.08; });
+  B(m, sx0 - 0.6, y - 3.6, sz1, sx1 + 0.6, y + 3.6, sz1 + 1, (o, u, vv) => { o.c = mulc(GRANITH, 0.95 + 0.08 * hash(Math.floor(u / 3), Math.floor(vv), 853)); o.sp = 0.12; });
+  { const tu = (sx1 - sx0 - TE.w) / 2; tuch(m, 'x', y, sx0 + tu - 1, sx1 - tu + 1, 1.6, 5.6, (o, u, vv) => { if (!TE.at(u - 1, vv - 0.4)) { o.skip = true; return; } o.c = mulc(GRANIT2, 0.62); o.sp = 0.05; }, 3.05); }
+  // Tafel auf dem Sockel: creme, dunkelgrüner Rahmen mit Goldlinie, oben leicht gewölbt
+  const bx0 = 2, bx1 = 46, bz0 = 9, bz1 = 32, bw = bx1 - bx0, bogen = X => Math.max(0, 2.2 * (1 - ((X - 24) / 21) ** 2));
+  for (const x of [5, 43]) B(m, x - 0.8, y - 0.8, sz1 + 1, x + 0.8, y + 0.8, bz0 + 0.4, flach(EISEN, 0.4));
+  tuch(m, 'x', y, bx0, bx1, bz0, bz1 + 2.2, (o, u, vv, front, X) => { const top = bz1 - bz0 + bogen(X); if (vv > top) { o.skip = true; return; }
+    const rd = Math.min(u, bw - u, vv, top - vv); let c = mulc(CREME, 0.96 + 0.05 * hash(Math.floor(u * 0.5), Math.floor(vv * 0.5), 854));
+    if (rd < 1.1) c = GRUEN; else if (rd < 1.5) c = GOLDL;
+    if (T0.at(u - (bw - T0.w) / 2, vv - 16.3)) c = GRUEND;
+    if (T1.at(u - (bw - T1.w) / 2, vv - 8)) c = ROTL;
+    if (T2.at(u - (bw - T2.w) / 2, vv - 1.6)) c = GRUEND;
+    if (Math.abs(vv - 7.1) < 0.3 && u > 6 && u < bw - 6) c = GOLDL; if (Math.abs(vv - 15.5) < 0.3 && u > 4 && u < bw - 4) c = GOLDL;
+    o.c = c; o.sp = 0.16; o.sh = 26; }, 1.2);
+  B(m, bx0, y - 1.2, bz0 - 0.5, bx1, y + 1.2, bz0, flach(GRUEND));
+  for (let X = bx0; X <= bx1; X += 0.5) for (let Y = y - 1.2; Y <= y + 1.2; Y += 0.5) { const o = m.reset(); o.c = GRUEN; m.put(X, Y, bz1 + bogen(X), 0, 0, 1); }
+  // Wappen in der Mitte oben auf dem Bogen
+  tuch(m, 'x', y, 19, 29, bz1 + 0.6, bz1 + 12.6, (o, u, vv) => { const c = wappenC(u, vv, wp); if (!c) { o.skip = true; return; } o.c = c; o.sp = c === GOLDL ? 0.7 : 0.3; o.sh = 40; }, 1.55);
+  // Laternen auf kurzen Eisen-Masten an beiden Enden des Sockels, Strick-Wärmer am linken Mast
+  for (const x of [1.6, 46.4]) { B(m, x - 1.4, y - 1.4, 0, x + 1.4, y + 1.4, 2.2, (o, u, vv) => { o.c = mulc(GRANIT, 0.9 + 0.1 * hash(Math.floor(u * 2), Math.floor(vv * 2), 855)); }, flach(GRANITH)); m.tube([x, y, 2.2], [x, y, 27], 0.6, (o, t, k) => { o.c = mulc(EISEN, 1 + 0.25 * Math.sin(k * 3)); o.sp = 0.5; o.sh = 34; }); for (const zz of [6, 26.2]) zyl(m, x, y, 0.95, zz, zz + 0.6, flach(MESSING, 0.7)); laterne(m, x, y, 27, 1); }
+  strickW(m, 1.6, y, 9, 5, 0.95);
+  // Beete vorn und hinten am Sockel
+  beet(m, 4, 44, y + 3.6, y + 7.4, 856); beet(m, 4, 44, y - 7.4, y - 3.6, 857);
+  m.sign = { X: 24, Y: y, Z: 18, c: 'warm' };
+}
+// Stufe 6 – Mittelstadt: Ziegelmauer mit Bogen, „WELCOME TO“ + leuchtende Messing-Buchstaben, Ziegel-Pfeiler mit Kugel-Laternen, Strahler, Beete
+function ortsschild6(m, v) {
+  const y = 8, wp = (v >> 21) & 3, T0 = schrift('WELCOME TO', 3), T1 = schrift('FOGWICK', 5), T2 = popT(v, 3), TE = schrift('EST. 1902', 3);
+  const wx0 = 4.5, wx1 = 43.5, wh = 23.6, hump = X => Math.max(0, 5 * (1 - ((X - 24) / 17) ** 2)), wt = 1.7;
+  const ziegel = (o, u, vv, X) => { const row = Math.floor(vv / 1.5), off = row & 1 ? 1.7 : 0, n = hash(Math.floor((X + off) / 3.4), row, 861); let c = mulc(mixc(ZIEGEL, n > 0.7 ? ZIEGELH : ZIEGEL2, n * 0.8), 0.9 + 0.12 * hash(Math.floor(X * 2), row, 862)); if ((vv % 1.5) < 0.3 || ((X + off) % 3.4) < 0.3) c = MOERTEL; o.c = c; o.sp = 0.05; };
+  // Mauerkörper (oben gewölbt) + Deckstein
+  for (let X = wx0; X <= wx1 + 1e-6; X += 0.5) { const top = wh + hump(X); for (let Z = 0; Z <= top + 1e-6; Z += 0.5) for (const Y of [y - wt, y + wt]) { const o = m.reset(); ziegel(o, X - wx0, Z, X); m.put(X, Y, Z, 0, Y > y ? 1 : -1, 0); }
+    for (let Y = y - wt - 0.4; Y <= y + wt + 0.4 + 1e-6; Y += 0.5) { const o = m.reset(); o.c = mulc(GRANIT, 0.95 + 0.06 * hash(Math.floor(X / 2.4), 3, 863)); o.sp = 0.12; m.put(X, Y, top + 0.8, 0, 0, 1); }
+    for (const sg of [-1, 1]) for (let Z = top; Z <= top + 0.8; Z += 0.4) { const o = m.reset(); o.c = mulc(GRANIT2, 0.95); m.put(X, y + sg * (wt + 0.4), Z, 0, sg, 0); } }
+  // Schrift-Band (dunkler Schiefer, Messing-Rahmen): „WELCOME TO“ creme, „FOGWICK“ in leuchtenden Messing-Buchstaben; darunter Messing-Tafel „POP. N“
+  const band0 = 8, band1 = 23, bh = band1 - band0, bw = 42.8, ba = 24 - bw / 2;
+  tuch(m, 'x', y, ba, ba + bw, band0, band1, (o, u, vv) => { const rd = Math.min(u, bw - u, vv, bh - vv); let c = mulc(lin('#26332e'), 0.92 + 0.1 * hash(Math.floor(u / 2.2), Math.floor(vv / 1.6), 864));
+    if (rd < 0.7) { o.c = MESSING; o.sp = 0.85; o.sh = 44; return; }
+    if (T1.at(u - (bw - T1.w) / 2, vv - 2.6)) { o.c = mixc(MESSING, GOLDL, 0.55); o.sp = 0.9; o.sh = 46; o.e = E(lin('#ffcf6a'), 1.0); return; }
+    if (T0.at(u - (bw - T0.w) / 2, vv - 10.6)) { o.c = WEISS; o.sp = 0.2; o.e = E(lin('#fff0c8'), 0.6); return; }
+    if (Math.abs(vv - 10) < 0.25 && u > 6 && u < bw - 6) c = mulc(MESSING, 0.8);
+    o.c = c; o.sp = 0.1; }, 2.5);   // vor den Pfeilern: die Tafel ist quer über die Mauer geschraubt
+  { const w2 = T2.w + 3.4, x0 = 24 - w2 / 2; tuch(m, 'x', y, x0, x0 + w2, 2, 8, (o, u, vv) => { const rd = Math.min(u, w2 - u, vv, 6 - vv); o.c = rd < 0.5 ? mulc(MESSING, 0.75) : T2.at(u - 1.7, vv - 0.5) ? lin('#3a2a14') : MESSING; o.sp = 0.85; o.sh = 44; }, wt + 0.5); }
+  // Wappen vorn auf der Bogen-Mitte (über dem Band)
+  tuch(m, 'x', y, 20.2, 27.8, band1 - 0.2, band1 + 9, (o, u, vv) => { const c = wappenC(u * 10 / 7.6, vv * 12 / 9.2, wp); if (!c) { o.skip = true; return; } o.c = c; o.sp = c === GOLDL ? 0.7 : 0.3; o.sh = 40; }, wt + 0.9);
+  // Pfeiler aus Ziegel mit Steinkappe und Kugel-Laterne
+  for (const [x0, x1] of [[0.6, 5.4], [42.6, 47.4]]) { B(m, x0, y - 2.1, 0, x1, y + 2.1, 26, (o, u, vv, X, Y, Z, f) => ziegel(o, u, vv, f === 'x' ? Y * 1.3 : X)); B(m, x0 - 0.5, y - 2.7, 26, x1 + 0.5, y + 2.7, 27.2, (o, u, vv) => { o.c = mulc(GRANITH, 0.95 + 0.06 * hash(Math.floor(u), Math.floor(vv), 865)); o.sp = 0.14; });
+    const cx = (x0 + x1) / 2; zyl(m, cx, y, 1, 27.2, 28.4, flach(EISEN, 0.5), flach(EISEN, 0.5)); m.ell(cx, y, 30.4, 2.05, 2.05, 2.05, o => { o.c = lin('#fff4d6'); o.e = E(P.warm, 2.2); o.sp = 0.6; }); m.ell(cx, y, 32.6, 0.4, 0.4, 0.4, flach(EISEN)); m.light(cx, y, 30.4, 46, P.warm, 1.2, 'lamp'); }
+  // Rosies Strick-Wärmer: hier als bunte Bänder um den linken Pfeiler, je Stufe eins
+  for (let k = 0; k < 6; k++) B(m, 0.4, y - 2.3, 2.6 + k * 0.95, 5.6, y + 2.3, 2.6 + k * 0.95 + 0.85, (o, u, vv, X, Y, Z) => { o.c = mulc(STRICK6[k], 0.86 + 0.2 * ((Math.floor(u * 1.5) + Math.floor(Z * 2)) & 1)); o.sp = 0.02; });
+  // Strahler im Beet, Beete vorn und hinten
+  beet(m, 6, 42, y + 3, y + 7.4, 866); beet(m, 6, 42, y - 7.4, y - 3, 867);
+  for (const x of [14, 34]) for (const sg of [1, -1]) { B(m, x - 0.8, y + sg * 4.6 - 0.7, 1.1, x + 0.8, y + sg * 4.6 + 0.7, 2.4, flach(EISEN, 0.5)); m.ell(x, y + sg * 4.0, 2.2, 0.55, 0.3, 0.5, o => { o.c = lin('#fff6dc'); o.e = E(P.warm, 2); }); m.light(x, y + sg * 3.4, 6, 30, P.warm, 0.85, 'lamp'); }
+  m.sign = { X: 24, Y: y, Z: 16, c: 'warm' };
+}
+// 31-ORT: Farbrolle für den Streich-Moment (Rolle quer zur Tafel bei (8, 8, 12), Bügel + langer Holzstiel zum Betrachter hin), v = neue Stufe → Farbe
+const ROLLF = [CREME, HOLZ, CREME, CREME, WEISS, CREME, lin('#26332e')];
+function ortsrolle(m, v) { const c = ROLLF[clamp(v | 0, 0, 6)], z = 12;
+  m.tube([4.6, 8, z], [11.4, 8, z], 1.6, (o, t, k) => { o.c = mulc(c, 0.92 + 0.12 * Math.sin(k * 5 + t)); o.sp = 0.35; o.sh = 30; });   // frisch getränkte Rolle
+  for (const x of [4.4, 11.6]) zyl(m, x, 8, 0.6, z - 0.4, z + 0.4, flach(EISEN, 0.5));
+  m.poly([[11.8, 8, z], [12.4, 8.4, z], [12.4, 9.8, z - 0.8], [8, 10.6, z - 1.6]], 0.2, flach(lin('#9aa0a6'), 0.7));   // Bügel
+  m.tube([8, 10.4, z - 1.4], [8, 15.4, 1.2], 0.42, holzM(HOLZ, HOLZ2, 871));   // Stiel
+  m.tube([8, 10.2, z - 1.2], [8, 11.6, z - 3], 0.62, flach(lin('#d24a2e'), 0.3));   // roter Griff-Ring
+  for (let k = 0; k < 3; k++) m.ell(6.4 + k * 2.2, 8.3, z - 1.6 - k * 0.5, 0.3, 0.3, 0.45, o => { o.c = c; o.sp = 0.5; });   // Tropfen
+}
+def('ortsrolle', 1, 1, 30, (m, v) => ortsrolle(m, v));
+def('ortsschild4', 3, 1, 52, (m, v) => ortsschild4(m, v)); def('ortsschild5', 3, 1, 52, (m, v) => ortsschild5(m, v)); def('ortsschild6', 3, 1, 52, (m, v) => ortsschild6(m, v));
+for (let st = 1; st <= 3; st++) def('ortsschild' + st, 3, 1, 52, (m, v) => ortsschild(m, v, st));
 def('ortsschild', 3, 1, 52, (m, v) => ortsschild(m, v, 1));
 
 // ====================== Markttag-Deko ======================
@@ -288,8 +427,11 @@ window.MOMENTART = {
   // einmal nach dem Laden aufrufen (macht die Datei 3 s nach dem Start selbst): baut die häufigsten Gerüste im Leerlauf vor – das erste echte Gerüst stockt dann nicht
   vorwaermen(liste) { for (const q of liste || [[1, 1, 1, 0], [2, 2, 2, 0], [2, 2, 3, 0], [3, 2, 2, 0], [3, 3, 3, 0], [2, 2, 2, 1], [3, 2, 2, 1]]) this.bereite(q[0], q[1], q[2], q[3]); },
   // Ortsschild: stufe 1–4, pop, dreh 0–3, opt { rang 0–3, zeigeRang }. Nicht im großen Modell-Speicher (sonst bliebe jede Einwohnerzahl für immer liegen)
-  schildV(pop, opt) { opt = opt || {}; return (clamp(pop | 0, 0, 65535)) | ((opt.rang | 0) & 3) << 16 | (opt.zeigeRang ? 1 : 0) << 20; },
-  schild(stufe, pop, dreh, opt, K2) { const id = 'ortsschild' + clamp(stufe | 0, 1, 4), v = this.schildV(pop, opt), k = (K2 || 1) + ':' + (dreh & 3), c = schildC[k]; if (c && c.id === id && c.v === v) return c.s;
+  schildV(pop, opt) { opt = opt || {}; return (clamp(pop | 0, 0, 65535)) | ((opt.rang | 0) & 3) << 16 | (opt.zeigeRang ? 1 : 0) << 20 | ((opt.wappen | 0) & 3) << 21; },   // 31-ORT: Wappen-Bits
+  STUFEN: 6,   // 31-ORT: 1 Dorf · 2 Markt · 3 Marktgemeinde · 4 Kleinstadt · 5 Große Kleinstadt · 6 Mittelstadt
+  // 31-ORT: Modell ohne Zwischenspeicher (für den Streich-Moment: altes und neues Schild gleichzeitig)
+  schildModell(stufe, pop, dreh, opt, K2) { return WA.modelK('ortsschild' + clamp(stufe | 0, 1, 6), this.schildV(pop, opt), dreh & 3, K2 || 1); },
+  schild(stufe, pop, dreh, opt, K2) { const id = 'ortsschild' + clamp(stufe | 0, 1, 6), v = this.schildV(pop, opt), k = (K2 || 1) + ':' + (dreh & 3), c = schildC[k]; if (c && c.id === id && c.v === v) return c.s;
     const s = WA.modelK(id, v, dreh & 3, K2 || 1); s._k = [id, v, dreh & 3]; schildC[k] = { id, v, s }; return s; },
   markt: { wimpel: n => 'mt_wimpel' + (n >= 3 ? 3 : 2), lichter: n => 'mt_lichter' + (n >= 3 ? 3 : 2), lampion: n => 'mt_lampion' + (n >= 3 ? 3 : 2), banner: 'mt_banner' },
   modell: (id, v, dreh) => WA.model(id, v | 0, dreh | 0),
