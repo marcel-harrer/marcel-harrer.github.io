@@ -67,7 +67,8 @@ function busSeq(withJingle) {
   const now = performance.now(); if (now - (last.busSeq || -1e9) < 9000) return false; last.busSeq = now;
   const at = (name, sec, vol2, shape) => { const b = load(name), go = buf => { if (!buf) return; try { const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf; const t0 = AC.currentTime + sec; if (shape) shape(s, g, t0, buf.duration); else { g.gain.value = vol2; s.connect(g); } g.connect(sfxG); s.start(t0); } catch (e) { /* egal */ } }; if (b && b.then) b.then(go); else go(b); };
   at('bus_motor', 0, 1, (s, g, t0, dur) => { const f = AC.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(350, t0); f.frequency.exponentialRampToValueAtTime(5000, t0 + 2.2); g.gain.setValueAtTime(0.03, t0); g.gain.exponentialRampToValueAtTime(0.9, t0 + 2.2); g.gain.setTargetAtTime(0, t0 + 2.5, 0.35); s.connect(f); f.connect(g); });
-  at('bus_bremse', 2.3, 0.8); at('bus_tuer', 3.5, 0.8); at('schritte', 4.4, 0.7);
+  /* 31-BUG: Bremse und Tür erst, wenn der Bus wirklich am Halt steht (SIM.bus.ph 'halt'); Schritte kommen von busUnload in sim.js */
+  const t0 = performance.now(), wb = () => { const b = window.SIM && SIM.bus; if (!b || performance.now() - t0 > 90000) return; if (b.ph === 'halt' && !b.hid) { at('bus_bremse', 0, 0.8); at('bus_tuer', 1.1, 0.8); return; } if (b.ph === 'out') return; setTimeout(wb, 120); }; setTimeout(wb, 120);
   if (withJingle) setTimeout(() => scene('jingle_bus'), 600); return true;
 }
 function play(name, gain) {
@@ -170,9 +171,10 @@ let duckM = 1, inK = 1, inMur = 0; let inMp = null, inMpV = 0;   // 28-DISCO, 28
 // Innen: Ladenglocke beim Hereinkommen (Läden), Kasse beim Verkauf; Gebäude mit eigener Orts-Aufnahme spielen sie (28-DISCO)
 const LADEN_T = new Set(['baeckerei', 'cafe', 'wirtshaus', 'diner', 'pizzeria', 'imbiss', 'eisdiele', 'grange', 'farmstand', 'tankstelle', 'waschsalon', 'salon', 'metzgerei', 'videothek', 'records', 'computers', 'postoffice', 'kiosk', 'gemischt', 'supermarkt', 'baumarkt', 'grossmarkt', 'moebelhaus', 'flowers', 'florist', 'pharmacy', 'comics', 'photo', 'autohaendler']);
 let inB = null, inSet = null, inUses = 0, inDbg = {}; const evN = {};
+let inSchn = 0;   /* 31-SCHNARCH */
 function innenTick(G, S, SIM) {
   const H = window.HAUS; let b = null; try { b = H && H.isOpen && H.state && H.state.pl && H.state.pl.b; } catch (e) { b = null; } if (b && !S.b.includes(b)) b = S.b.find(x => x.id === b.id) || null;
-  if (!b) { inMp = null; inMpV = 0; inMur = 0; }   // 28-DISCO
+  if (!b) { inMp = null; inMpV = 0; inMur = 0; inSchn = 0; }   // 28-DISCO
   if (b !== inB) { inB = b; inSet = null; inUses = b ? b.uses || 0 : 0; if (b) { load('ladenglocke'); load('geld'); } }
   if (b) { const ppl = S.people.filter(p => p.loc === b.id && p.st === 'in');
     let open = true; try { open = !b.closed && b.betrieb !== 'leer' && (SIM.DB(b).open ? SIM.isOpen(b) : true); } catch (e) { /* egal */ }
@@ -180,7 +182,8 @@ function innenTick(G, S, SIM) {
     const ids = new Set(ppl.map(p => p.id)), laden = LADEN_T.has(b.t);
     if (inSet && open && laden) { let inn = 0; for (const id of ids) if (!inSet.has(id)) inn++; if (inn) innen(b, 'glocke'); }
     inSet = ids; const u = b.uses || 0; if (u > inUses && laden) innen(b, 'kasse'); inUses = u;
-    inMur = inMp || !ppl.length ? 0 : 0.5 * Math.min(1, 0.4 + ppl.length / 6);   // 28-TON2
+    const wach = ppl.filter(p => !(p.act && p.act.type === 'schlaf')), schlaf = ppl.length - wach.length;   /* 31-SCHNARCH: Schlafende murmeln nicht, sie schnarchen leise */
+    inMur = inMp || !wach.length ? 0 : 0.5 * Math.min(1, 0.4 + wach.length / 6); inSchn = !inMp && schlaf ? Math.min(0.75, 0.35 + schlaf * 0.08) * (wach.length ? 0.5 : 1) : 0;   // 28-TON2
     inDbg = { b: b.t, n: ppl.length, open, mp: inMp, mur: +inMur.toFixed(2) };
   }
   return !!b;
@@ -265,7 +268,7 @@ function ambience() {
   const scr = (x, y) => { const s = V.toScreen(x, y, 0); return [s[0] - cam.x, s[1] - cam.y]; };
   let n = 0; const ppl = S.people.concat(...S.queue.map(q => q.members));
   for (const p of ppl) { if (p.st === 'in' || p.st === 'away' || p.hid || (p.act && p.act.type === 'schlaf')) continue; const s = scr(p.x, p.y); if (s[0] > 0 && s[1] > 0 && s[0] < VW && s[1] < VH) n++; }
-  const mur = Math.min(0.5, Math.max(0, n - 1) / 12) * nahS(V) * 0.5; /* ORTSTON */ ambSet('amb_murmeln', Math.max(mur * inK, inMur));   // 28-TON2: drinnen Stimmengewirr aus der Aufnahme nach Leuten im Haus
+  const mur = Math.min(0.5, Math.max(0, n - 1) / 12) * nahS(V) * 0.5; /* ORTSTON */ ambSet('amb_murmeln', Math.max(mur * inK, inMur)); if (have('amb_schnarchen')) ambSet('amb_schnarchen', drin ? inSchn : 0);   // 28-TON2: drinnen Stimmengewirr aus der Aufnahme nach Leuten im Haus
   const dbg = { n, mur: +mur.toFixed(2), zoomK: +zoomK.toFixed(2) };
   // ORTSTON außen: je Klang die nächste offene Quelle im Bild; Zoom 0..1 → fast still .. ≈2× Grundlautstärke; höchstens 3 gleichzeitig (lauteste = nächste zuerst)
   const zk = zoomOf(V), nk = nahS(V), cand = {}; /* ORTSTON: nur beim Hineinzoomen hörbar */ let near = 9;
