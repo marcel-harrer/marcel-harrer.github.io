@@ -588,8 +588,8 @@
     { nr: 44, id: 'ballon', g: 'T', ic: 'tupfer', cool: 10, w: 0.4, main: 'k', demo: true,
       name: L('Heißluftballon', 'Hot-air balloon'), doing: { k: L('zeigt auf den Ballon', 'pointing at the balloon') },
       when: H => H.season === 1 && H.hour >= 17 && H.hour < 20 && !H.rain,
-      cast(H) { const ch = anyHome(H, kid); if (!ch) return null; const B = mk(H, ch.F, { k: [1.2, 0] }, { k: ch.p }); B.sp.s0 = [ch.F.at[0] - 220, ch.F.at[1] - 60, 90]; B.sp.s1 = [ch.F.at[0] + 240, ch.F.at[1] + 20, 105]; return B; },
-      steps: [['prop', 'bl', 'hotairballoon', 's0', { shadow: 1, v: 0 }], ['move', 'bl', 's1', 26], ['wait', 6], ['go', 'k', 'k'], ['face', 'k', 'out'], ['pbub', 'k', 'zeigen', 3], ['sfx', 'brenner', 0.25], ['set', 'bl', 'burn', 1], ['wait', 2], ['set', 'bl', 'burn', 0], ['bub', 'k', 'lachen'], ['rel', 'k'], ['wait', 16], ['unprop', 'bl']] },
+      cast(H) { const ch = anyHome(H, kid); if (!ch) return null; const B = mk(H, ch.F, { k: [1.2, 0] }, { k: ch.p }); B.sp.s0 = [ch.F.at[0] - 220, ch.F.at[1] - 60, 90]; B.sp.s1 = [ch.F.at[0] + 240, ch.F.at[1] + 20, 105]; B.sp.s2 = [ch.F.at[0] + 760, ch.F.at[1] + 120, 150]; return B; },
+      steps: [['prop', 'bl', 'hotairballoon', 's0', { shadow: 1, v: 0 }], ['move', 'bl', 's1', 26], ['wait', 6], ['go', 'k', 'k'], ['face', 'k', 'out'], ['pbub', 'k', 'zeigen', 3], ['sfx', 'brenner', 0.25], ['set', 'bl', 'burn', 1], ['wait', 2], ['set', 'bl', 'burn', 0], ['bub', 'k', 'lachen'], ['rel', 'k'], ['move', 'bl', 's2', 30], ['unprop', 'bl']] },   // 31-BALLON: fliegt steigend aus dem Bild statt mitten in der Luft zu verschwinden
   ];
 
   const S2 = [1, 2, 4, 7, 139, 15, 16, 140, 134, 35, 36, 37, 38, 39, 40, 42, 73, 101, 104, 116, 130, 131, 132, 135], S3 = [30, 141, 133, 138, 23, 50, 136, 47, 45, 28, 27, 33, 58, 41, 61, 62, 59, 64, 65, 66, 67, 68, 44];

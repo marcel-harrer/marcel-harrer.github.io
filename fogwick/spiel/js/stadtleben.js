@@ -560,7 +560,7 @@ body.sl-urgent #kpost{border-color:#f08a2a!important;box-shadow:0 0 0 2px #f08a2
     modelle(api) { if (!window.SLART2 || !SL2MOD.length) return; const L = SL2MOD; SL2MOD = [];   // STADTLEBEN2 S2: Fahrzeuge, Tiere, Requisiten mit gleichem Licht/Verdeckung wie Lieferwagen
       for (const m of L) { try { if (m.o.shadow) { const sh = SLART2.model(m.art, Object.assign({}, m.o, { sh: 1 })); if (sh) api.lit(sh, Math.round(api.OX + (m.wx - 8) - (m.wy - 8) - sh.ax), Math.round(api.OY + (m.wx - 8 + m.wy - 8) / 2 - sh.ay), 0.3 * m.a, api.cx, api.cy); }
         const sp = SLART2.model(m.art, m.o); if (!sp) continue; const bx = Math.round(api.OX + (m.wx - 8) - (m.wy - 8) - sp.ax), by = Math.round(api.OY + (m.wx - 8 + m.wy - 8) / 2 - sp.ay) - Math.round(m.wz || 0);
-        if (m.a < 0.98) api.lit(sp, bx, by, m.a, api.cx, api.cy); else api.spr(sp, bx, by, api.cx, api.cy, m.wx + m.wy + 6); } catch (e) { /* egal */ } } },
+        if (m.a < 0.98) api.lit(sp, bx, by, m.a, api.cx, api.cy); else api.spr(sp, bx, by, api.cx, api.cy, (m.wz || 0) > 40 ? 1e7 : m.wx + m.wy + 6); /* 31-BALLON: hoch in der Luft immer vor den Häusern */ } catch (e) { /* egal */ } } },
     _H: HAPI, _run: RUN, _dbg: { hidden, posOf, inView, buildOccl: () => buildOccl() },
   };
 })();
