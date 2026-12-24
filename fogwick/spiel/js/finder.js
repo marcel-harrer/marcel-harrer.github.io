@@ -157,7 +157,7 @@
 
   // ---------- Stecknadeln (S.pins im aktiven Spielstand, max. 12, gelöschte Gebäude fallen still weg) ----------
   const PMAX = 12;
-  let pinChk = ''; function pins() { const S = G.S; if (!S) return []; if (!Array.isArray(S.pins)) S.pins = []; const sig = S.b.length + ':' + S.nextId + ':' + S.pins.length; if (sig === pinChk) return S.pins; pinChk = sig; const ok = new Set(S.b.map(b => b.id)); if (S.pins.some(id => !ok.has(id))) S.pins = S.pins.filter(id => ok.has(id)); return S.pins; }
+  let pinChk = ''; function pins() { const S = G.S; if (!S) return []; if (!Array.isArray(S.pinB)) { const ok0 = new Set(S.b.map(b => b.id)), pp = new Set((S.people || []).map(p => p.id)); S.pinB = Array.isArray(S.pins) ? S.pins.filter(id => ok0.has(id) && !pp.has(id)) : []; }   /* 32-PINFIX: Gebäude-Nadeln eigen (S.pinB), S.pins gehört den angehefteten Personen */  const sig = S.b.length + ':' + S.nextId + ':' + S.pinB.length; if (sig === pinChk) return S.pinB; pinChk = sig; const ok = new Set(S.b.map(b => b.id)); if (S.pinB.some(id => !ok.has(id))) S.pinB = S.pinB.filter(id => ok.has(id)); return S.pinB; }
   function togglePin(id) { const P = pins(), i = P.indexOf(id); if (i >= 0) P.splice(i, 1); else { if (P.length >= PMAX) { try { ui.toast(tr('pinMax')); } catch (e) { /* egal */ } return; } P.push(id); } try { window.SND && SND.play && SND.play('klick'); } catch (e) { /* egal */ } render(true); overlay(); }
   const pinWorld = () => LSg('fogwick_fipinw', '1') === '1';
   let pinUrl = '';
