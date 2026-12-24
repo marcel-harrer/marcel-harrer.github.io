@@ -954,6 +954,7 @@ function ecoDay() {
   for (const b of S.b) if (b.t === 'landmaschinen') b.absatz = clamp(farmU / 3, 0.25, 1.4);
   ketteDay();
   if (window.GROSS32B) GROSS32B.nachEco();   /* 32-GROSS: Herden (Viehmarkt), Markttag, Fernsehen, Zirkus auf dem Jahrmarkt (ohne Großbau: nichts) */
+  if (window.GEB32C) GEB32C.nachEco();   /* 32-NEU: Landhandel – Futter & Saat hebt den Absatz belieferter Höfe, Ställe, Weiden (ohne Landhandel: nichts) */
 }
 // ---------- Lebensmittel-Kette: Mehl (Mühle ← Felder), Milch (Molkerei ← Hof), Fleisch (Metzgerei ← Hof) ----------
 // Abnehmer bekommen das Gut, wenn ein Erzeuger genug hat UND er nah ist (≤ 12 Felder) oder eine Spedition den Abnehmer in Reichweite hat.
@@ -1782,7 +1783,7 @@ function bookDay(f) {   // f = Anteil des Tages: gebucht wird laufend (etwa jede
         }
       if (b.firma) { const g = firmaBook(b, f); firma += g; if (g >= 0) bi += g; else bu -= g * ECO; }   // FIRMA26: Firma zählt für jede Besitz-Art (auch Pacht), Minus ist möglich
     }
-    if (d.up && !b.closed && !b.ohneWeg) { up += d.up / MONTH_DAYS; bu += d.up / MONTH_DAYS; }   /* WEG: Rohbau ohne Weg kostet keinen Unterhalt */   // STAT
+    if (d.up && !b.closed && !b.ohneWeg && (!(d.days === 'frso' || d.days === 'frsoS') || dayOk(d.days))) { up += d.up / MONTH_DAYS; bu += d.up / MONTH_DAYS; }   /* WEG: Rohbau ohne Weg kostet keinen Unterhalt */ /* 32-NEU: Jahrmarkt (Fr–So) zahlt Unterhalt nur an offenen Tagen */   // STAT
     if (d.rooms && !b.closed && !b.ohneWeg /* 28-GAST */) { const g = (b.gaeste || 0) * d.rate * taxW() * komboF(b) * (b.staff ? 1 : 0.3); biz += g; bi += g; b.earned += g * ECO * f; }   // WELLE 1: Motel – Übernachtungen der Gäste (Durchreisende, keine Bewohner)
     if (d.k3werk && window.K3BAU) { const g = K3BAU.tag(b); biz += g; bi += g; b.earned += g * ECO * f; }   // K3WERK K3-P5: fremde Firma zahlt nur Gewerbesteuer
     stAdd(b, bi * ECO, bu, f);   // STAT

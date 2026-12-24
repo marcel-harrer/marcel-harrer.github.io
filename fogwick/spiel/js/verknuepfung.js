@@ -44,6 +44,7 @@ const NEB = { mehl: ['gemischt', 'pizzeria', 'cafe', 'diner', 'wirtshaus', 'gros
   druck: ['comics', 'kino', 'videothek', 'records', 'supermarkt', 'gemischt', 'schule', 'library', 'rathaus', 'postoffice'] };
 { const add = (g, l) => { if (NEB[g]) for (const t of l) if (!NEB[g].includes(t)) NEB[g].push(t); }; add('obst', ['brauerei', 'getraenkemarkt']); add('milch', ['getraenkemarkt']); }   /* 32-NEU: Saft/Limo aus Obst, Milch im Getränkemarkt */
 { const X = safe(() => window.GROSS32 && GROSS32.NEB, null); if (X) for (const g in X) { if (!NEB[g]) NEB[g] = []; for (const t of X[g]) if (!NEB[g].includes(t)) NEB[g].push(t); } }   /* 32-GROSS: Kaufhaus und Theater als Zusatz-Abnehmer (ohne Abzug, Deckel +15 %) */
+{ const X = safe(() => window.GEB32 && GEB32.NEB, null); if (X) for (const g in X) { if (!NEB[g]) NEB[g] = []; for (const t of X[g]) if (!NEB[g].includes(t)) NEB[g].push(t); } }   /* 32-NEU Etappe 3: Futter & Saat, Süßwaren, neue Läden als Zusatz-Abnehmer (ohne Abzug, Deckel +15 %) */
 const ABZ0 = new Set(safe(() => window.GEB32 && GEB32.ABZ0, null) || []);   /* 32-NEU: Stamm-Abnehmer ohne Abzug (bier:getraenkemarkt, blumen:florist) – zuerst bedient, fehlt die Ware, kostet es nichts */
 const NEBMAX = 1.15;
 { const KK = K(), BD = safe(() => G.BDEF, {}) || {}; if (!KK.eier && BD.huehner) KK.eier = { von: 'huehner', roh: 'frei', an: [], keep: 1 };   /* 31-KETTE2: keep = Hühnerhof-Absatz bleibt wie bisher (ecoDay) */

@@ -157,7 +157,8 @@ function tvTag(b) { const s = S(), T = tv(); if (T.d === s.day) return; T.d = s.
 
 // ---------- Jahrmarkt: Buden, Zirkus ----------
 const BUDEN = ['honig', 'fleisch', 'getraenke', 'spielwaren'];
-const budenOk = b => BUDEN.filter(g => b.kette && b.kette[g] === 1).length;
+const budeOk = (b, g) => !!b.kette && (b.kette[g] === 1 || (g === 'honig' && b.kette.suess === 1));   /* 32-NEU: Zuckerwatte-Bude auch mit Süßwaren vom Süßwarenladen */
+const budenOk = b => BUDEN.filter(g => budeOk(b, g)).length;
 function fair() { const s = S(); if (!s.fair32) s.fair32 = { zb: -1, zd: -1 }; return s.fair32; }
 const zirkusDa = () => { const s = S(), F = s && s.fair32; return !!F && F.zb >= s.day; };
 function zirkusPruefen(b) { const s = S(), F = fair(), H = (s.brett && s.brett.hist) || []; const z = H.find(h => h.type === 'zirkus' && h.day > F.zd);
@@ -207,7 +208,7 @@ function karte(b, o) { o.lines = o.lines || []; const L = []; const lv = lvOf(b)
     const p = Math.round((0.06 + 0.03 * lv) * 100);
     o.sort = { cur: T.wb, label: tt('s_g32b_wb'), opts: WB.map(k => ({ id: k, label: tt('s_g32b_wb_' + k) })), hint: tt('s_g32b_wbH', { k: tt('s_g32b_wb_' + T.wb), p }), set: k => { if (WB.includes(k)) { tv().wb = k; neuF(); } } }; }
   if (b.t === 'jahrmarkt') { L.push(tt(lv >= 2 ? 's_g32b_fair2' : 's_g32b_fair')); if (zirkusDa()) L.push(tt('s_g32b_zirkus', { n: Math.max(1, fair().zb - S().day + 1) }));
-    const n = budenOk(b); L.push(tt('s_g32b_buden', { n, p: n * 6 })); for (const g of BUDEN) L.push(tt(b.kette && b.kette[g] === 1 ? 's_g32b_budeOk' : 's_g32b_budeNo', { b: tt('s_g32b_bude_' + g) }));
+    const n = budenOk(b); L.push(tt('s_g32b_buden', { n, p: n * 6 })); for (const g of BUDEN) L.push(tt(budeOk(b, g) ? 's_g32b_budeOk' : 's_g32b_budeNo', { b: tt('s_g32b_bude_' + g) }));   /* 32-NEU: budeOk */
     if (!zirkusDa()) L.push(tt('s_g32b_zirkusH')); if (lv >= 2) { L.push(tt('s_g32b_spaeter')); if (o.actions) o.actions = o.actions.filter(a => a.id !== 'up'); } }
   o.lines.unshift(...L); }
 function anschluss() {

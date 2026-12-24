@@ -31,6 +31,7 @@ try { importScripts('art-dienste.js' + q); } catch (e) { /* REP: Bauhof/Handwerk
 try { importScripts('art-neu32.js' + q); } catch (e) { /* 32-NEU: Getränkemarkt, Brauerei, Gärtnerei, Imkerei auch im Bau-Thread */ }
 try { importScripts('art-gross32.js' + q); } catch (e) { /* 32-GROSS: Getreidespeicher, Kaufhaus, Theater auch im Bau-Thread */ }
 try { importScripts('art-gross32b.js' + q); } catch (e) { /* 32-GROSS: Spielzeugfabrik, Viehmarkt, Fernsehsender, Jahrmarkt auch im Bau-Thread */ }
+try { importScripts('art-neu32c.js' + q); } catch (e) { /* 32-NEU: Landhandel, Süßwaren, Modeladen, Spielwaren auch im Bau-Thread */ }
 try { importScripts('art-k3.js' + q, 'art-k3b.js' + q); } catch (e) { /* K3-P3: Kapitel-3-Gebäude und -Orte auch im Bau-Thread (Demo ohne Datei: nichts) */ }
 try { importScripts('boote.js' + q); } catch (e) { /* 29-BOOTE: Boot-Modelle (fein) auch im Bau-Thread */ }
 self.onmessage = ev => {
