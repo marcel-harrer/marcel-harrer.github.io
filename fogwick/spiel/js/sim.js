@@ -944,7 +944,9 @@ function ecoDay() {
   const gm = S.b.find(b => b.t === 'grossmarkt' && act(b)); let need = 0, avail = prod; const buyers = [];
   for (const b of S.b) { const d = DB(b); if (!d.ware || !act(b)) continue; const soll = Math.round(d.exp * 1.5 + 4), q = Math.max(0, soll - b.stock); need += q; buyers.push([b, q]); }
   if (window.GROSS32) avail += GROSS32.eco(need, prod);   /* 32-GROSS: Getreidespeicher gibt Vorrat aus, wenn die Bauern zu wenig liefern (ohne Speicher 0) */
+  const gx = window.VERK && VERK.grund ? VERK.grund() : 0; avail += gx;   /* 32-LUECKE Punkt 6: Gemüse, Fisch, Honig aus dem Ort zählen zur Grundware (wird zuletzt verbraucht) */
   for (const [b, q] of buyers) { const got = Math.min(q, avail); avail -= got; b.stock += q; b.supply = got >= q * 0.6 ? (gm ? 'gm' : 'hof') : 'import'; b.supF = b.supply === 'gm' ? 1.15 : b.supply === 'hof' ? 1 : 0.75; }
+  avail -= Math.min(gx, avail);   /* 32-LUECKE: unverbrauchter Rest davon zählt nicht als Bauern-Überschuss (Höfe verkaufen nie weniger) */
   if (window.GROSS32) avail -= GROSS32.ecoEin(avail);   /* 32-GROSS: Rest kauft die Genossenschaft (ohne Speicher 0) */
   const sold = prod > 0 ? clamp((prod - avail) / prod, 0, 1) : 0;
   S.eco = { prod: Math.round(prod), need: Math.round(need), sold: +sold.toFixed(2), gm: !!gm, lm, farmU: +farmU.toFixed(2), kunden: buyers.length, imp: buyers.filter(x => x[0].supply === 'import').length };
@@ -971,7 +973,7 @@ function ketteDay() {
   for (const b of S.b) { if (braucht(b.t).length) { b.kette = {}; b.ketteF = 1; } if (b.t === 'spedition') b.tour = 0; }
   lieferQ = []; if (window.VERK) VERK.start();   // 29-VERK: 4er-Regel, Plan je Tag
   const abs2 = new Map(), mac2 = new Map(), rf2 = new Map();   /* 32-NEU */
-  for (const g in KETTE) { const K = KETTE[g], prod = S.b.filter(b => b.t === K.von && act(b)); let roh = K.roh === 'frei' ? 999 : 0; for (const b of S.b) { if ((b.t !== K.roh && b.t !== K.roh2) || b.closed) continue; if (K.roh === 'feld') { if (!b.brach) roh += 5; } else if (act(b)) roh += 40; } if (K.roh === 'feld') roh += S.flRoh || 0;   /* FLAECHE: Feld-Flächen */
+  for (const g in KETTE) { const K = KETTE[g], prod = S.b.filter(b => b.t === K.von && act(b)); let roh = K.roh === 'frei' ? 999 : 0; for (const b of S.b) { if ((b.t !== K.roh && b.t !== K.roh2 && b.t !== K.roh3 /* 32-LUECKE */) || b.closed) continue; if (K.roh === 'feld') { if (!b.brach) roh += 5; } else if (act(b)) roh += 40; } if (K.roh === 'feld') roh += S.flRoh || 0;   /* FLAECHE: Feld-Flächen */
     if (K.roh === 'feld' && window.GROSS32) roh = GROSS32.feld(g, roh, prod, p => DB(p).prodCap * clamp(leistung(p), 0.4, 1.1));   /* 32-GROSS: Korn aus dem Speicher / Überschuss einlagern */
     for (const p of prod) { p.lager = Math.round(Math.min(DB(p).prodCap * clamp(leistung(p), 0.4, 1.1), roh / prod.length)); p.rohFehlt = roh < 1 ? 1 : 0; p.verkauft = 0; if (K.rohF && window.GEB32) { const rf = GEB32.rohF(p, g); rf2.set(p, rf); p.lager = Math.round(p.lager * rf); if (rf <= 0) p.rohFehlt = 1; } }   /* 32-NEU: Rohware aus der Umgebung (Teich-Wasser, Schafweide) */
     for (const c of S.b) { if (!K.an.includes(c.t) || !act(c)) continue; let need = Math.max(3, Math.round((DB(c).exp || 8) * 0.5)); let why = prod.length ? 'knapp' : 'kein', got = null, via = null; const vk = window.VERK ? VERK.pick(g, c) : null;   // 29-VERK
@@ -983,7 +985,8 @@ function ketteDay() {
 }
 function ketteLines(b) { const o = [], d = DB(b); if (b.closed || b.betrieb === 'leer') return o;
   if (d.macht) { const K = KETTE[d.macht]; o.push(b.rohFehlt ? t('s_ke_roh_' + (K.rohT || K.roh)) : t('s_ke_lager', { g: t('s_gut_' + d.macht), n: b.lager || 0, v: b.verkauft || 0 })); const x = K.rohF && window.GEB32 && GEB32.rohLine ? GEB32.rohLine(b) : ''; if (x) o.push(x); }   /* 32-NEU: rohT/rohLine */
-  if (b.kette) { const grp = {}; for (const g in b.kette) { const v = b.kette[g]; if (v !== 1 && !ketteOffen(g)) continue; (grp[v] = grp[v] || []).push(g); } for (const v in grp) { const gs = grp[v].map(g => t('s_gut_' + g)).join(', '); o.push(v === '1' ? t('s_ke_ok', { g: gs }) : t('s_ke_' + v, { g: gs, b: grp[v].map(g => nm(KETTE[g].von)).join(', ') })); } }
+  if (b.kette) { const grp = {}; for (const g in b.kette) { const v = b.kette[g]; if (v !== 1 && !ketteOffen(g)) continue; (grp[v] = grp[v] || []).push(g); } for (const v in grp) { const gs = grp[v].map(g => t('s_gut_' + g)).join(', '); if (v === '1' && window.VERK && VERK.istNeu) { const st = grp[v].filter(g => !VERK.istNeu(g, b.t)), ne = grp[v].filter(g => VERK.istNeu(g, b.t)); if (st.length) o.push(t('s_ke_ok', { g: st.map(g => t('s_gut_' + g)).join(', ') })); if (ne.length) o.push(t('s_ke_ok2', { g: ne.map(g => t(g === 'bier' ? 's_gut_fassbier' : 's_gut_' + g)).join(', ') })); continue; }   /* 32-LUECKE Punkt 4: Stamm je +15 %, Zusatz zusammen +15 % */
+    o.push(v === '1' ? t('s_ke_ok', { g: gs }) : t('s_ke_' + v, { g: gs, b: grp[v].map(g => nm(KETTE[g].von)).join(', ') })); } }
   if (d.liefert) o.push(t('s_ke_tour', { n: b.tour || 0 }));
   return o; }
 // KETTE: Daten für Zeile „Ware“ + Ansicht „Lieferkette“ im Gebäude-Fenster (ui.js // KETTE). Nur lesen – Faktoren wie in ecoDay/ketteDay (Großmarkt 1,15 · Hof 1 · Import 0,75 · je Gut aus dem Ort 1,15)
@@ -992,7 +995,8 @@ function erzInfo(b, d) { if (!(d.farm || d.macht) || b.closed) return null;   //
   let g = null, roh = null, rohOk = true, prod, verk = null, abn = [];
   const grp = (list, ok) => { const m = {}; for (const x of list) { const e = m[x.t] = m[x.t] || { t: x.t, n: 0, ok: 0 }; e.n++; if (ok(x)) e.ok++; } return Object.values(m); };
   if (d.macht && KETTE[d.macht]) { g = d.macht; const K = KETTE[g]; roh = K.roh === 'frei' ? null : K.roh; rohOk = !b.rohFehlt; prod = b.lager || 0; verk = b.verkauft || 0;
-    abn = grp(S.b.filter(x => K.an.includes(x.t) && act(x)), x => x.kette && x.kette[g] === 1);
+    const gs2 = Object.keys(KETTE).filter(k => KETTE[k].von === b.t);   /* 32-LUECKE Punkt 9: Abnehmer aller Waren des Betriebs (Gärtnerei: Gemüse UND Blumen) */
+    abn = grp(S.b.filter(x => gs2.some(k => KETTE[k].an.includes(x.t)) && act(x)), x => !!x.kette && gs2.some(k => x.kette[k] === 1));
     if (!rohOk) { warn.push('roh'); add(roh); } if (!abn.length) { warn.push('keinAbn'); add(K.an[0]); } }
   else { prod = b.t === 'feld' && b.brach ? 0 : (b.prod || 0); if (b.t === 'feld' && b.brach) { warn.push('brach'); add('hof'); }
     const vonT = Object.keys(KETTE).filter(k => KETTE[k].roh === b.t || KETTE[k].roh2 === b.t || (b.t === 'feld' && KETTE[k].roh === 'feld')).map(k => KETTE[k].von);

@@ -46,7 +46,7 @@ const DE = { s_b_spielfabrik: 'Spielzeugfabrik', s_b_spielfabrik_2: 'Spielzeugfa
   s_b_tvsender: 'Fernsehsender', s_b_tvsender_2: 'Fernsehsender mit Satelliten', s_b_tvsender_3: 'Fernsehsender mit Nachrichtenstudio', s_b_tvsender_4: 'Fernsehsender mit Großmast',
   s_d_tvsender: '„Valley Vision Channel 6“ – Lokalfernsehen fürs ganze Tal. Macht Fogwick bekannt und bringt Läden, Lokalen oder Freizeit mehr Kunden.',
   s_b_jahrmarkt: 'Festwiese', s_b_jahrmarkt_2: 'Jahrmarkt', s_b_jahrmarkt_3: 'Vergnügungspark', s_b_jahrmarkt_4: 'Freizeitpark „Mistland“',
-  s_d_jahrmarkt: '„Lantern Fair“ – Buden, Karussell und Lichterketten. Die Buden brauchen Honig, Fleisch, Getränke und Spielwaren aus dem Ort. Hier schlägt auch der Zirkus sein Zelt auf.',
+  s_d_jahrmarkt: '„Lantern Fair“ – Buden, Karussell und Lichterketten. Die Buden brauchen Süßwaren oder Honig, Fleisch, Getränke und Spielwaren aus dem Ort. Hier schlägt auch der Zirkus sein Zelt auf.',
   s_req_pop250: 'ab 250 Einwohnern', s_req_pop450: 'ab 450 Einwohnern', s_req_pop700: 'ab 700 Einwohnern', s_req_pop800: 'ab 800 Einwohnern', s_gut_spielwaren: 'Spielwaren',
   s_auy_spielzeug: 'Spielzeug aus dem Ort', s_auy_maschinen: 'Maschinen', s_auy_lkw: 'Lastwagen', s_auy_markttag: 'Markttag', s_auy_stall: 'Stallgeruch', s_auy_viehtransport: 'Viehtransporter', s_auy_fernsehen: 'Lokalfernsehen', s_auy_technik: 'Sendetechnik', s_auy_rummel: 'Rummel', s_auy_besucher: 'Besucher',
   s_g32b_winter: 'Weihnachtszeit: Sonderschichten (+20\u00a0% Ertrag)', s_g32b_export: 'Was die Läden nicht brauchen, geht per Bahn nach auswärts.', s_g32b_ein: 'Rohstoffe aus dem Ort: {a}', s_g32b_ein0: 'Holz, Drucksachen und Strickwaren aus dem Ort machen die Fabrik besser.',
@@ -70,7 +70,7 @@ const EN = { s_b_spielfabrik: 'Toy factory', s_b_spielfabrik_2: 'Toy factory wit
   s_b_tvsender: 'TV station', s_b_tvsender_2: 'TV station with dishes', s_b_tvsender_3: 'TV station with newsroom', s_b_tvsender_4: 'TV station with tall mast',
   s_d_tvsender: '“Valley Vision Channel 6” – local TV for the whole valley. Makes Fogwick known and brings shops, eateries or leisure more customers.',
   s_b_jahrmarkt: 'Fairground', s_b_jahrmarkt_2: 'Funfair', s_b_jahrmarkt_3: 'Amusement park', s_b_jahrmarkt_4: 'Theme park “Mistland”',
-  s_d_jahrmarkt: '“Lantern Fair” – stalls, a carousel and strings of lights. The stalls need honey, meat, drinks and toys from town. The circus pitches its tent here too.',
+  s_d_jahrmarkt: '“Lantern Fair” – stalls, a carousel and strings of lights. The stalls need sweets or honey, meat, drinks and toys from town. The circus pitches its tent here too.',
   s_req_pop250: 'needs 250 residents', s_req_pop450: 'needs 450 residents', s_req_pop700: 'needs 700 residents', s_req_pop800: 'needs 800 residents', s_gut_spielwaren: 'toys',
   s_auy_spielzeug: 'toys made in town', s_auy_maschinen: 'machines', s_auy_lkw: 'trucks', s_auy_markttag: 'market day', s_auy_stall: 'barn smell', s_auy_viehtransport: 'cattle trucks', s_auy_fernsehen: 'local TV', s_auy_technik: 'broadcast gear', s_auy_rummel: 'fairground fun', s_auy_besucher: 'visitors',
   s_g32b_winter: 'Christmas season: extra shifts (+20\u00a0% income)', s_g32b_export: 'Whatever the shops don’t need leaves by rail.', s_g32b_ein: 'Local materials: {a}', s_g32b_ein0: 'Wood, printed goods and knitwear from town make the factory better.',
@@ -157,7 +157,7 @@ function tvTag(b) { const s = S(), T = tv(); if (T.d === s.day) return; T.d = s.
 
 // ---------- Jahrmarkt: Buden, Zirkus ----------
 const BUDEN = ['honig', 'fleisch', 'getraenke', 'spielwaren'];
-const budeOk = (b, g) => !!b.kette && (b.kette[g] === 1 || (g === 'honig' && b.kette.suess === 1));   /* 32-NEU: Zuckerwatte-Bude auch mit Süßwaren vom Süßwarenladen */
+const budeOk = (b, g) => !!b.kette && (b.kette[g] === 1 || (g === 'honig' && b.kette.suess === 1) || (g === 'getraenke' && b.kette.bier === 1) /* 32-LUECKE: Bierzelt mit Fassbier */);   /* 32-NEU: Zuckerwatte-Bude auch mit Süßwaren vom Süßwarenladen */
 const budenOk = b => BUDEN.filter(g => budeOk(b, g)).length;
 function fair() { const s = S(); if (!s.fair32) s.fair32 = { zb: -1, zd: -1 }; return s.fair32; }
 const zirkusDa = () => { const s = S(), F = s && s.fair32; return !!F && F.zb >= s.day; };

@@ -47,9 +47,30 @@ const NEB = { mehl: ['gemischt', 'pizzeria', 'cafe', 'diner', 'wirtshaus', 'gros
 { const X = safe(() => window.GEB32 && GEB32.NEB, null); if (X) for (const g in X) { if (!NEB[g]) NEB[g] = []; for (const t of X[g]) if (!NEB[g].includes(t)) NEB[g].push(t); } }   /* 32-NEU Etappe 3: Futter & Saat, Süßwaren, neue Läden als Zusatz-Abnehmer (ohne Abzug, Deckel +15 %) */
 const ABZ0 = new Set(safe(() => window.GEB32 && GEB32.ABZ0, null) || []);   /* 32-NEU: Stamm-Abnehmer ohne Abzug (bier:getraenkemarkt, blumen:florist) – zuerst bedient, fehlt die Ware, kostet es nichts */
 const NEBMAX = 1.15;
+// 32-LUECKE (Ketten-Lücken 32, Punkte 2/5/7/8): ERSATZ = verarbeitete Ware ersetzt die Rohware beim selben Abnehmer (nur bei Zusatz-Ware).
+// Wer die Ersatz-Ware schon voll (+15 %) bekommt, stellt sich bei der Rohware hinten an – Platz nur frei, wenn ein anderer wartet (Lieferant verliert nie Absatz).
+const ERSATZ = { getraenke: { mit: ['bier'] }, mehl: { mit: ['brot'] }, honig: { mit: ['suess'], nur: ['jahrmarkt', 'kiosk', 'eisdiele', 'kaufhaus'] } };
+const BUDE = { jahrmarkt: ['honig', 'fleisch', 'getraenke', 'spielwaren', 'suess', 'bier'] };   // 32-LUECKE: eigene Wirkung je Ware (Buden) – nie „satt“
+{ const add = (g, l) => { if (!NEB[g]) NEB[g] = []; for (const t of l) if (!NEB[g].includes(t)) NEB[g].push(t); };   /* 32-LUECKE Punkt 8: fehlende Abnehmer (alle Zusatz, ohne Abzug) */
+  add('bier', ['jahrmarkt', 'hotel']); add('getraenke', ['hotel', 'motel', 'tankstelle', 'grossmarkt']); add('druck', ['tankstelle', 'sparkasse', 'hotel']); add('suess', ['tankstelle', 'bowling', 'minigolf']);
+  add('fleisch', ['farmstand', 'hotel']); add('gemuese', ['hotel']); add('milch', ['hotel']); add('eier', ['hotel', 'wirtshaus', 'pizzeria']); add('blumen', ['hotel', 'friedhof']); add('fisch', ['farmstand', 'pizzeria']);
+  add('wartung', ['tankstelle', 'spedition', 'landmaschinen']);
+  /* 32-LUECKE Punkt 5: Brot & Gebäck von der Bäckerei (statt Mehl direkt von der Mühle) */ add('brot', ['imbiss', 'diner', 'wirtshaus', 'cafe', 'hotel', 'farmstand', 'supermarkt', 'jahrmarkt']); }
+{ const KK = K(), BD = safe(() => G.BDEF, {}) || {}; if (!KK.brot && BD.baeckerei) { KK.brot = { von: 'baeckerei', roh: 'frei', an: [], keep: 1 };   /* 32-LUECKE: keep = Bäckerei-Ertrag bleibt wie bisher */
+    const d = BD.baeckerei; if (d.prodCap == null) { d.prodCap = 16; const PC = [16, 22, 30, 40]; if (d.lvs) d.lvs.forEach((x, i) => { x.prodCap = PC[Math.min(i, 3)]; }); } }
+  if (KK.fleisch && !KK.fleisch.roh3 && BD.viehmarkt) KK.fleisch.roh3 = 'viehmarkt'; }   /* 32-LUECKE Punkt 8: Schlachtvieh aus der Viehmarkthalle zählt wie ein Hof */
+const T = (k, de, en) => safe(() => { if (I18N.de[k] == null) I18N.de[k] = de; if (I18N.en[k] == null) I18N.en[k] = en; });   /* 32-LUECKE: Texte DE/EN */
+T('s_gut_brot', 'Brot & Gebäck', 'bread & pastries'); T('s_gut_fassbier', 'Getränke (Fassbier)', 'drinks (draught beer)'); T('s_ke_ok2', 'Frische Zusatz-Ware: {g} (zusammen höchstens +15 % Ertrag)', 'Extra fresh goods: {g} (+15 % income at most, together)');
+safe(() => { I18N.de.s_d_getraenkemarkt = '„Fizz & Barrel“ – Kisten voller Limo, Saft und Bier. Limo und Saft kommen von auswärts, Bier von der Brauerei im Ort bringt +15\u00a0%. Beliefert Lokale in der Nähe.';
+  I18N.en.s_d_getraenkemarkt = '“Fizz & Barrel” – crates full of soda, juice and beer. Soda and juice come from out of town, beer from the local brewery adds +15\u00a0%. Supplies eateries nearby.'; });   /* 32-LUECKE Punkt 10 Kleinkram */
 { const KK = K(), BD = safe(() => G.BDEF, {}) || {}; if (!KK.eier && BD.huehner) KK.eier = { von: 'huehner', roh: 'frei', an: [], keep: 1 };   /* 31-KETTE2: keep = Hühnerhof-Absatz bleibt wie bisher (ecoDay) */
   for (const g in NEB) { const x = KK[g]; if (!x) continue; for (const tp of NEB[g]) { if (!BD[tp]) continue; NEU.add(g + ':' + tp); if (!x.an.includes(tp)) x.an.push(tp); } }
   if (KK.fleisch && !KK.fleisch.roh2) KK.fleisch.roh2 = 'dairyfarm'; }   /* 31-KETTE: Kuhstall liefert Schlachtvieh an die Metzgerei wie ein Hof */
+{ const KK = K(), ks = Object.keys(KK), ord = ks.filter(k => k !== 'brot');   /* 32-LUECKE: Ersatz-Ware vor der Rohware planen (Brot vor allem, Honig hinter Süßwaren); Korn-Waren (Mehl, Bier) behalten ihre Reihenfolge */
+  if (KK.brot) ord.unshift('brot'); const ih = ord.indexOf('honig'), is = ord.indexOf('suess'); if (ih >= 0 && is > ih) { ord.splice(ih, 1); ord.splice(ord.indexOf('suess') + 1, 0, 'honig'); }
+  if (ord.join() !== ks.join()) { const tmp = {}; for (const k of ks) { tmp[k] = KK[k]; delete KK[k]; } for (const k of ord) KK[k] = tmp[k]; } }
+const nutzt = (c, g) => g === 'futter' || !!(BUDE[c.t] && BUDE[c.t].includes(g)) || !!(DB(c).exp || DB(c).kfAbs);   /* 32-LUECKE Punkt 3: Ware wirkt beim Abnehmer (Verkauf, Absatz, Bude, Futter) */
+const eigenW = (c, g) => g === 'futter' || !!(BUDE[c.t] && BUDE[c.t].includes(g));
 
 function plaetze(b) { if (!b || !act(b)) return 0; const lv = Math.max(1, Math.min(4, b.lv || 1)), j = DB(b).jobs || 0; if (!j) return lv; return Math.max(1, Math.min(lv, Math.round(lv * Math.min(1, (b.staff || 0) / j)))); }
 const lvPl = b => Math.max(1, Math.min(4, b.lv || 1));
@@ -60,25 +81,44 @@ const braucht = tp => Object.keys(K()).filter(g => K()[g].an.includes(tp));
 const vonG = tp => Object.keys(K()).filter(g => K()[g].von === tp);
 
 // ---------- Plan: Waren (Lieferant → Abnehmer) ----------
-function spedOf(store) { if (store.sp) return store.sp; store.sp = []; for (const b of S().b) if (b.t === 'spedition' && act(b)) store.sp.push({ b, n: plaetze(b), used: new Set() }); return store.sp; }
+function spedOf(store) { if (store.sp) return store.sp; store.sp = []; for (const b of S().b) if (b.t === 'spedition' && act(b)) store.sp.push({ b, n: plaetze(b), used: new Set(), res: new Set() });
+  if (store.sp.length) safe(() => spedRes(store));   /* 32-LUECKE Punkt 10 */
+  return store.sp; }
+// 32-LUECKE Punkt 10: Fuhrhof-Fahrten vorab vergeben – erst Stamm-Ware, dann Zusatz mit Nutzen, dann Rest; innerhalb nach Nähe zum Fuhrhof (nie 54 Felder vor 9 Feldern).
+function spedRes(store) { const s = S(), sp = store.sp, cand = new Map();
+  for (const g in K()) { const KK = K()[g], pr = s.b.filter(b => b.t === KK.von && act(b) && !b.rohFehlt && (b.lager || 0) > 0 && plaetze(b) > 0); if (!pr.length) continue;
+    const cs = s.b.filter(c => KK.an.includes(c.t) && act(c)), nah = (p, alle) => cs.filter(c => md(p, c) <= NEAR && (alle || !NEU.has(g + ':' + c.t))).length;   // geschätzt: Plätze, die nahe Abnehmer schon brauchen
+    const raum = [pr.some(p => plaetze(p) > nah(p, 0)), pr.some(p => plaetze(p) > nah(p, 1))];
+    for (const c of cs) { if (pr.some(p => md(p, c) <= NEAR)) continue; const z = NEU.has(g + ':' + c.t); if (!raum[z ? 1 : 0]) continue; const st = !z ? 0 : nutzt(c, g) ? 1 : 2, o = cand.get(c.id); if (!o || st < o.st) cand.set(c.id, { c, st }); } }
+  const dsp = c => sp.reduce((m, x) => Math.min(m, md(x.b, c)), 1e9);
+  for (const o of [...cand.values()].sort((a, b) => a.st - b.st || dsp(a.c) - dsp(b.c) || a.c.id - b.c.id)) { const x = sp.filter(q => q.res.size < q.n).sort((a, b) => md(a.b, o.c) - md(b.b, o.c) || a.b.id - b.b.id)[0]; if (!x) break; x.res.add(o.c.id); } }
+const spFrei = x => new Set([...x.used, ...x.res]).size < x.n;   /* 32-LUECKE: freie, nicht vergebene Fahrt */
+function ersatzVon(g, c, store, write) { const E = ERSATZ[g]; if (!E || !NEU.has(g + ':' + c.t) || (E.nur && !E.nur.includes(c.t))) return null;   /* 32-LUECKE: Ersatz-Ware voll da? */
+  for (const e of E.mit) { if (!K()[e] || !K()[e].an.includes(c.t)) continue; if (!store[e]) planG(e, store, write); const r = store[e] && store[e].res.get(c.id); if (r && r.got && r.f >= F_ORT) return e; } return null; }
+function nebSo(c, g, store) { let f = 1; for (const k in store) { if (k === g || k === 'sp' || !store[k] || !store[k].res || !NEU.has(k + ':' + c.t)) continue; const r = store[k].res.get(c.id); if (r && r.got && r.f) f *= r.f; } return f; }   /* 32-LUECKE: Zusatz-Bonus, den c in diesem Lauf schon hat */
 function planG(g, store, write) {
   const KK = K()[g], s = S(), v = V(), res = new Map(); if (!KK) return (store[g] = { res, prod: [] });
   const prod = s.b.filter(b => b.t === KK.von && act(b)).map(p => ({ p, n: p.rohFehlt || !((p.lager || 0) > 0) ? 0 : plaetze(p), used: [] }));
   const cons = s.b.filter(c => KK.an.includes(c.t) && act(c)), sp = spedOf(store);
-  const reach = (pp, c) => { if (md(pp.p, c) <= NEAR) return { via: null }; for (const x of sp) if (x.used.has(c.id)) return { via: x };
-    let best = null, bd = 1e9; for (const x of sp) { if (x.used.size >= x.n) continue; const d = md(x.b, c); if (d < bd) { bd = d; best = x; } } return best ? { via: best } : null; };
-  const take = (pp, c, r) => { pp.used.push(c.id); if (r.via) r.via.used.add(c.id); const d = md(pp.p, c), f = d <= NEAR ? F_ORT : Math.max(F_MIN, +(F_ORT - 0.01 * Math.ceil((d - NEAR) / 8)).toFixed(2));
+  const reach = (pp, c) => { if (md(pp.p, c) <= NEAR) return { via: null }; for (const x of sp) if (x.used.has(c.id) || x.res.has(c.id)) return { via: x };   /* 32-LUECKE: vorab vergebene Fahrt */
+    let best = null, bd = 1e9; for (const x of sp) { if (!spFrei(x)) continue; const d = md(x.b, c); if (d < bd) { bd = d; best = x; } } return best ? { via: best } : null; };
+  const take = (pp, c, r) => { pp.used.push(c.id); if (r.via) { r.via.used.add(c.id); r.via.res.add(c.id); } const d = md(pp.p, c), f = d <= NEAR ? F_ORT : Math.max(F_MIN, +(F_ORT - 0.01 * Math.ceil((d - NEAR) / 8)).toFixed(2));
     res.set(c.id, { got: pp.p, via: r.via ? r.via.b : null, f, d, need: Math.max(1, Math.round((pp.p.lager || 0) / Math.max(1, pp.n))) }); if (write) v.a[c.id + ':' + g] = pp.p.id; };
   const dmin = c => prod.reduce((m, x) => Math.min(m, md(x.p, c)), 1e9), nb = c => NEU.has(g + ':' + c.t) ? 1 : 0;
-  for (const grp of [cons.filter(c => !nb(c)), cons.filter(c => nb(c))]) { const left = [];   /* 31-KETTE2: erst alle Stamm-Abnehmer (alte Partner zuerst), dann Zusatz-Abnehmer – Zusatz nimmt nie einem Stamm-Abnehmer den Platz */
+  /* 32-LUECKE Punkt 3: Zusatz-Abnehmer in Stufen – (0) Nutzen und noch kein Zusatz-Bonus, (1) schon satt (+15 %), (2) Ersatz-Ware schon da, (3) ohne Nutzen. Alte Partner zuerst je Stufe. */
+  /* Nachbarn zuerst: ein satter Betrieb direkt nebenan (≤ 12 Felder) kommt vor einem hungrigen, der nur per Fuhrhof erreichbar ist (Spielgefühl, spart Fahrten). Stufen: 0 hungrig nah · 1 satt nah · 2 hungrig fern · 3 satt fern · 4 Ersatz da · 5 ohne Nutzen */
+  const ers = new Map(), tier = c => { if (!nutzt(c, g)) return 5; const e = ersatzVon(g, c, store, write); if (e) { ers.set(c.id, e); return 4; } const sa = !eigenW(c, g) && nebSo(c, g, store) >= NEBMAX - 1e-9 ? 1 : 0; return (dmin(c) <= NEAR ? 0 : 2) + sa; };
+  const zus = cons.filter(c => nb(c)), tz = new Map(zus.map(c => [c.id, tier(c)]));
+  for (const grp of [cons.filter(c => !nb(c))].concat([0, 1, 2, 3, 4, 5].map(k => zus.filter(c => tz.get(c.id) === k)))) { const left = [];   /* 31-KETTE2: erst alle Stamm-Abnehmer (alte Partner zuerst), dann Zusatz-Abnehmer – Zusatz nimmt nie einem Stamm-Abnehmer den Platz */
   for (const c of grp) { const pid = v.a[c.id + ':' + g], pp = pid && prod.find(x => x.p.id === pid); let r; if (pp && pp.used.length < pp.n && (r = reach(pp, c))) take(pp, c, r); else left.push(c); }
   left.sort((a, b) => dmin(a) - dmin(b) || a.id - b.id);
   for (const c of left) { let done = false; const fv = pp => { try { return window.FIRMEN && FIRMEN.gleich && FIRMEN.gleich(pp.p, c) ? -1e6 : 0; } catch (e) { return 0; } };   // 29-FIRMA: gleiche Firma/Partner zuerst
     for (const pp of prod.filter(x => x.used.length < x.n).sort((a, b) => (fv(a) + md(a.p, c)) - (fv(b) + md(b.p, c)))) { const r = reach(pp, c); if (r) { take(pp, c, r); done = true; break; } }
     if (done) continue; if (write) delete v.a[c.id + ':' + g];
+    if (ers.has(c.id)) { res.set(c.id, { why: 'ersatz', ers: ers.get(c.id), fm: 1 }); continue; }   /* 32-LUECKE: durch Ersatz-Ware gedeckt – nicht „fehlt“ */
     const frei = prod.some(x => x.used.length < x.n), voll = prod.length && !frei && prod.some(x => x.n > 0);
     const why = !prod.length ? 'kein' : frei ? (sp.length ? 'weit2' : 'weit') : 'knapp';
-    res.set(c.id, { why, voll: !!voll, fern: frei, fm: NEU.has(g + ':' + c.t) || ABZ0.has(g + ':' + c.t) ? 1 : F_AUS }); } }   /* 32-NEU: ABZ0 */
+    res.set(c.id, { why, voll: !!voll, fern: frei, satt: tz.get(c.id) === 1 || tz.get(c.id) === 3 ? 1 : 0 /* 32-LUECKE */, fm: NEU.has(g + ':' + c.t) || ABZ0.has(g + ':' + c.t) ? 1 : F_AUS }); } }   /* 32-NEU: ABZ0 */
   return (store[g] = { res, prod });
 }
 // Tages-Lauf (aus sim.js ketteDay): start() setzt zurück, pick() liefert je Abnehmer und Gut das Ergebnis
@@ -86,15 +126,17 @@ let RUN = {};
 function start() { RUN = {}; try { hofPlan(true); } catch (e) { /* egal */ } }
 function pick(g, c) { if (schutz() && !NEU.has(g + ':' + c.t) && !ABZ0.has(g + ':' + c.t)) return null;   /* 32-NEU: ABZ0 */ if (!RUN[g]) planG(g, RUN, true); return RUN[g].res.get(c.id) || null; }
 function deckel(b, f) { let fn = 1;   /* 31-KETTE: fehlende Zusatz-Ware nicht als Lücke führen (Firmen, Baufirma), Nebenwaren zusammen höchstens +15 % */
-  for (const g of braucht(b.t)) { if (!NEU.has(g + ':' + b.t) || !b.kette) continue; if (b.kette[g] !== 1) { delete b.kette[g]; continue; } const r = RUN[g] && RUN[g].res.get(b.id); if (r && r.got && r.f) fn *= r.f; }
+  for (const g of braucht(b.t)) { const k = g + ':' + b.t; if (!(NEU.has(k) || ABZ0.has(k)) || !b.kette) continue; if (b.kette[g] !== 1) { delete b.kette[g]; continue; } if (!NEU.has(k)) continue; const r = RUN[g] && RUN[g].res.get(b.id); if (r && r.got && r.f) fn *= r.f; }   /* 32-LUECKE Punkt 1: fehlende Stamm-Ware ohne Abzug (ABZ0) nicht als Lücke führen (Firmen-Auslastung, Übersicht, Karten-Text) */
   if (fn > NEBMAX) f = f / fn * NEBMAX;
   return schutz() ? f : Math.max(DMIN, Math.min(DMAX, f)); }
 /* 31-KETTE: Lieferketten-Ansicht (ui.js) – Zusatz-Waren hinten, richtiger Grund, Bestwert mit Deckel */
 function fixInfo(b, I) { if (!b || !I || !I.goods || !I.goods.length) return I; const P = disp(); let core = 1, nn = 0;
+  for (const x of I.goods) if (!x.ok && ABZ0.has(x.g + ':' + b.t)) { x.f = 1; x.abz = 1; }   /* 32-LUECKE Punkt 1: Stamm ohne Abzug fehlt = kein Abzug, keine Kern-Lücke */
   for (const x of I.goods) { if (!NEU.has(x.g + ':' + b.t)) { core *= F_ORT; continue; } nn++; x.neu = 1; if (!x.ok) { const r = P[x.g] && P[x.g].res.get(b.id); if (r && !r.got) x.why = r.voll ? 'knapp' : r.why || 'kein'; } }
-  if (!nn) return I; I.goods.sort((a, c) => (a.neu ? 1 : 0) - (c.neu ? 1 : 0));
+  if (!nn) { if (I.goods.some(x => x.abz)) { const cOk = I.goods.every(x => x.ok || x.abz), aOk = I.goods.some(x => x.ok); I.col = I.sup !== 'import' && cOk ? 'g' : I.sup === 'import' && !aOk ? 'r' : 'y'; } return I; }   /* 32-LUECKE */
+  I.goods.sort((a, c) => (a.neu ? 1 : 0) - (c.neu ? 1 : 0));
   const neuOk = I.goods.some(x => x.neu && x.ok); let erst = !neuOk; for (const x of I.goods) if (x.neu && !x.ok) { x.f = erst ? 1 : F_ORT; erst = false; }
-  I.best = 1.15 * Math.min(DMAX, core * NEBMAX); const coreOk = I.goods.every(x => x.neu || x.ok), anyOk = I.goods.some(x => x.ok);
+  I.best = 1.15 * Math.min(DMAX, core * NEBMAX); const coreOk = I.goods.every(x => x.neu || x.ok || x.abz) /* 32-LUECKE */, anyOk = I.goods.some(x => x.ok);
   I.col = I.sup !== 'import' && coreOk ? 'g' : I.sup === 'import' && !anyOk ? 'r' : 'y'; return I; }
 { const o0 = G.ketteInfo; if (typeof o0 === 'function' && !o0.v31) { const w = function (b) { const I = o0.apply(this, arguments); return safe(() => fixInfo(b, I), I); }; w.v31 = 1; G.ketteInfo = w; } }
 // Anzeige: eigener Plan, neu nur bei neuem Tag / Bauen (Version)
@@ -127,7 +169,7 @@ function flF(id, lm) { if (schutz()) return lm ? 1.25 : 1; const z = safe(() => 
 // ---------- Auswertung je Gebäude (für Karte, Firmen, Tests) ----------
 function info(b) { if (!b || b.closed) return null; const P = disp(), H = hofPlan(), o = { b, liefert: [], wartet: [], bekommt: [], plaetze: 0, belegt: 0, rolle: '' };
   for (const g of vonG(b.t)) { const pl = P[g]; if (!pl) continue; const me = pl.prod.find(x => x.p === b); o.plaetze = (o.rolle === 'lief' ? o.plaetze : 0) + (me ? me.n : 0); /* 32-NEU: 2 Waren = Plätze je Ware */ o.rolle = 'lief'; o.g = o.g || g; o.lvPl = lvPl(b);
-    for (const [cid, r] of pl.res) { const c = S().b.find(x => x.id === cid); if (!c) continue; if (r.got === b) o.liefert.push({ id: c.id, t: c.t, g, d: md(b, c), via: r.via, f: r.f, abs: 0.75 / Math.max(1, me ? me.n : 1) }); else if (!r.got && (r.voll || r.fern)) o.wartet.push({ id: c.id, t: c.t, g, d: md(b, c), weit: !r.voll && r.fern }); }
+    for (const [cid, r] of pl.res) { const c = S().b.find(x => x.id === cid); if (!c) continue; if (r.got === b) o.liefert.push({ id: c.id, t: c.t, g, d: md(b, c), via: r.via, f: r.f, abs: 0.75 / Math.max(1, me ? me.n : 1) }); else if (!r.got && (r.voll || r.fern) && !o.wartet.some(w => w.id === c.id) /* 32-LUECKE: je Betrieb einmal */) o.wartet.push({ id: c.id, t: c.t, g, d: md(b, c), weit: !r.voll && r.fern, satt: r.satt }); }
     o.roh = !!b.rohFehlt; }
   if (HS[b.t]) { const x = H[b.t] && H[b.t].sup.find(q => q.b === b); o.rolle = 'hs'; o.plaetze = x ? x.n : 0; o.lvPl = lvPl(b);
     for (const f of (H[b.t] ? H[b.t].farms : [])) { const s2 = H[b.t].m.get(f.id); if (s2 === b) o.liefert.push({ id: f.id, t: f.t, d: md(b, f), f: 1 + HS[b.t].f }); else if (!s2) o.wartet.push({ id: f.id, t: f.t, d: md(b, f) }); } }
@@ -150,22 +192,29 @@ const KISTE = st => '<svg class="vk-ic" viewBox="0 0 16 16" width="18" height="1
 function rows(o) {   // höchstens 4 „bekommt“ + 4 „liefert/wartet“ Zeilen
   const R = [];
   const has = tp => S().b.some(q => q.t === tp && !q.closed);
+  const zf = new Map(); { let cum = 1; for (const x of o.bekommt.filter(y => !y.no && y.g && NEU.has(y.g + ':' + o.b.t)).sort((a, c) => c.f - a.f)) { const nx = Math.min(NEBMAX, cum * x.f); zf.set(x, nx > cum + 1e-6 ? pct(nx / cum) : L('\u2713 inklusive', '\u2713 included')); cum = nx; } }   /* 32-LUECKE Punkt 4: Zusatz-Waren zusammen +15 % – erste zeigt den Bonus, weitere „inklusive“ */
   for (const x of o.bekommt.filter(y => !(y.no && y.neu)).slice(0, 6)) { const nmx = x.hs ? bName(x.hs) : bName(x.t) + ' \u2192 ' + gut(x.g);   /* 31-KETTE: echte Lieferanten je Ware (bis 6) */
     if (x.no && !has(x.t)) { R.push({ ok: 0, tp: x.t, bau: x.t, n: nmx, s: L('fehlt – tippen: bauen', 'missing – tap to build'), v: pct(x.extra ? x.f : F_ORT) + L(' möglich', ' possible') }); continue; }
-    if (!x.no) R.push({ ok: 1, tp: x.t, id: x.id, n: nmx, s: distS(x.d) + (x.via ? L(' · per Fuhrhof', ' · by haulier') : ''), v: pct(x.f) + (x.hs ? L(' Ernte', ' yield') : '') });
-    else R.push({ ok: 0, tp: x.t, n: nmx, s: x.extra ? (x.voll ? L('alle Plätze belegt', 'all slots taken') : L('fehlt', 'missing')) : x.neu ? L('optional, ohne Abzug', 'optional, no penalty') : x.voll ? L('Lieferant voll', 'supplier full') : x.why === 'kein' ? L('von auswärts', 'from outside') : x.why === 'knapp' ? L('Rohware fehlt', 'raw goods missing') : L('zu weit – Fuhrhof', 'too far – haulier'), v: x.extra || x.neu ? pct(x.extra ? x.f : F_ORT) + L(' möglich', ' possible') : pct(x.f) }); }   /* 31-KETTE: Zusatz-Ware zeigt den möglichen Bonus */
+    if (!x.no) R.push({ ok: 1, tp: x.t, id: x.id, n: nmx, s: distS(x.d) + (x.via ? L(' · per Fuhrhof', ' · by haulier') : ''), v: zf.has(x) ? zf.get(x) : pct(x.f) + (x.hs ? L(' Ernte', ' yield') : '') });
+    else R.push({ ok: 0, tp: x.t, n: nmx, s: x.extra ? (x.voll ? L('alle Plätze belegt', 'all slots taken') : L('fehlt', 'missing')) : x.neu || x.abz /* 32-LUECKE */ ? L('optional, ohne Abzug', 'optional, no penalty') : x.voll ? L('Lieferant voll', 'supplier full') : x.why === 'kein' ? L('von auswärts', 'from outside') : x.why === 'knapp' ? L('Rohware fehlt', 'raw goods missing') : L('zu weit – Fuhrhof', 'too far – haulier'), v: x.extra || x.neu || x.abz ? pct(x.extra ? x.f : F_ORT) + L(' möglich', ' possible') : pct(x.f) }); }   /* 31-KETTE: Zusatz-Ware zeigt den möglichen Bonus */
   if (!o.rolle && DB(o.b).ware) { const su = o.b.supply, tp = su === 'gm' ? 'grossmarkt' : 'hof';   /* 31-KETTE: Grundware als ein Weg von mehreren (Hof direkt / Großmarkt / auswärts) */
     R.push(su === 'import' ? { ok: 0, tp: 'hof', bau: has('hof') ? null : 'hof', n: L('Grundware', 'Basic goods'), s: L('von auswärts', 'from outside'), v: '\u221225\u00a0%' } : { ok: 1, tp, n: bName(tp) + ' \u2192 ' + L('Grundware', 'basic goods'), s: su === 'gm' ? L('über den Großmarkt', 'via wholesaler') : L('direkt vom Hof', 'straight from the farm'), v: su === 'gm' ? '+15\u00a0%' : '\u00b10\u00a0%' }); }
-  const l = o.liefert.slice(0, 4); for (const x of l) R.push({ ok: 1, tp: x.t, id: x.id, n: bName(x.t), s: distS(x.d) + (x.via ? L(' · per Fuhrhof', ' · by haulier') : ''), v: o.rolle === 'lief' ? L('Absatz ', 'Sales ') + '+' + Math.round(x.abs * 100) + '\u00a0%' : o.rolle === 'hs' ? pct(x.f) + L(' Ernte', ' yield') : '' });
-  for (const x of o.wartet.slice(0, 2)) R.push({ ok: 0, tp: x.t, id: x.id, n: bName(x.t), s: distS(x.d) + (x.weit ? ' · ' + weitHilfe() : ''), v: x.weit ? L('zu weit', 'too far') : L('wartet', 'waiting') });
+  const l = o.liefert.slice(0, 4); for (const x of l) R.push({ ok: 1, tp: x.t, id: x.id, n: bName(x.t), s: distS(x.d) + (x.via ? L(' · per Fuhrhof', ' · by haulier') : '') + (x.g && !NEU.has(x.g + ':' + x.t) && vonG(x.t).length ? L(' · verteilt weiter', ' · passes it on') : ''),   /* 32-LUECKE Punkt 2C: Getränkemarkt verteilt das Bier weiter */ v: o.rolle === 'lief' ? L('Absatz ', 'Sales ') + '+' + Math.round(x.abs * 100) + '\u00a0%' : o.rolle === 'hs' ? pct(x.f) + L(' Ernte', ' yield') : '' });
+  for (const x of o.wartet.slice(0, 2)) R.push({ ok: 0, tp: x.t, id: x.id, n: bName(x.t), s: distS(x.d) + (x.satt ? L(' · hat schon frische Zusatz-Ware', ' · already has fresh extra goods') /* 32-LUECKE */ : x.weit ? ' · ' + weitHilfe() : ''), v: x.weit && o.rolle !== 'sped' /* 32-LUECKE Punkt 10: beim Fuhrhof gibt es kein „zu weit“ */ ? L('zu weit', 'too far') : L('wartet', 'waiting') });
   return R; }
 function weitHilfe() {   // 31-FIX: Lösung bei „zu weit“ gleich dazuschreiben
-  const sp = S().b.filter(b => b.t === 'spedition' && !b.closed), P = safe(() => disp(), null), frei = P && (P.sp || []).some(x => x.used.size < x.n);
+  const sp = S().b.filter(b => b.t === 'spedition' && !b.closed), P = safe(() => disp(), null), frei = P && (P.sp || []).some(x => spFrei(x));
   if (!sp.length) return L('Fuhrhof bauen oder näher rücken', 'build a haulier or move closer');
-  return frei ? L('Fuhrhof übernimmt bald', 'haulier takes it soon') : L('Fuhrhof ausbauen oder näher rücken', 'upgrade the haulier or move closer'); }
+  if (frei) return L('Fuhrhof übernimmt bald', 'haulier takes it soon');
+  /* 32-LUECKE Punkt 10: ganz ausgebaut = nie „ausbauen“; fehlt Personal, das sagen */
+  if (sp.some(b => (b.lv || 1) < 4)) return L('Fuhrhof ausbauen oder zweiten bauen', 'upgrade the haulier or build a second');
+  if (sp.some(b => plaetze(b) < lvPl(b))) return L('alle Fahrten belegt – Fuhrhof braucht Personal', 'all trips taken – haulier needs staff');
+  return L('alle Fahrten belegt – zweiter Fuhrhof hilft', 'all trips taken – a second haulier helps'); }
 function pillTxt(o) { if (o.rolle) return rolleN(o) + ' ' + o.belegt + '/' + o.plaetze; const ok = o.bekommt.filter(x => !x.no).length; return L('Bekommt ', 'Receives ') + ok + '/' + o.bekommt.length; }
-function wTxt(o) { if (o.rolle === 'lief' && o.roh) return L('Rohware fehlt', 'raw goods missing');
-  if (o.rolle && o.wartet.length) { const n = o.wartet.length, st = o.lvPl + n; return n + (n > 1 ? L(' warten', ' waiting') : L(' wartet', ' waiting')) + (o.wartet.every(w => w.weit) ? L(' · zu weit – ', ' · too far – ') + weitHilfe() : st <= 4 ? L(' · Stufe ' + st + ': alle', ' · level ' + st + ': all') : L(' · ausbauen oder zweiten bauen', ' · upgrade or build another')); }
+function wTxt(o) { const v0 = o.rolle === 'lief' && !DB(o.b).ware ? o.bekommt.filter(x => !x.no && x.g && !NEU.has(x.g + ':' + o.b.t)).slice(0, 1).map(x => bName(x.t) + ' \u2713 · ').join('') : '';   /* 32-LUECKE Punkt 2C: „Bier von der Brauerei ✓“ in der Kopfzeile */
+  return v0 + wTxt0(o); }
+function wTxt0(o) { if (o.rolle === 'lief' && o.roh) return L('Rohware fehlt', 'raw goods missing');
+  if (o.rolle && o.wartet.length) { const n = o.wartet.length, st = o.lvPl + n; return n + (n > 1 ? L(' warten', ' waiting') : L(' wartet', ' waiting')) + (o.rolle === 'sped' ? ' · ' + weitHilfe() /* 32-LUECKE Punkt 10 */ : o.wartet.every(w => w.weit) ? L(' · zu weit – ', ' · too far – ') + weitHilfe() : st <= 4 ? L(' · Stufe ' + st + ': alle', ' · level ' + st + ': all') : L(' · ausbauen oder zweiten bauen', ' · upgrade or build another')); }
   if (o.rolle) return o.belegt ? o.liefert.slice(0, 2).map(x => bName(x.t)).join(', ') : L('kein Abnehmer', 'no customer');
   return o.bekommt.slice(0, 3).map(x => (x.hs ? bName(x.hs) : gut(x.g)) + (x.no ? ' –' : ' \u2713')).join(' · '); }
 const gesperrt = tp => !S().b.some(q => q.t === tp) && !!safe(() => ui._bm.lockOf(G.BDEF[tp]), '');   /* 32-NEU */
@@ -179,20 +228,32 @@ function kunde(b) { const I = safe(() => G.ketteInfo(b), null), K0 = I && !I.erz
   const con = o.bekommt.filter(x => !x.no), fehl = o.bekommt.filter(x => x.no && !x.neu && !x.extra && !(x.abz && gesperrt(x.t))), sup = K0 ? K0.sup : null;   /* 32-NEU: Stamm ohne Abzug erst melden, wenn der Lieferant baubar ist */
   const gl = []; if (sup === 'gm' || sup === 'hof') { const q = S().b.filter(x => (sup === 'gm' ? x.t === 'grossmarkt' : !!DB(x).farm && x.t !== 'feld') && act(x)).sort((a, c) => md(a, b) - md(c, b))[0];   /* nur echte Gebäude zeigen (nächster Hof/Großmarkt) */
     if (q) gl.push({ t: q.t, id: q.id, w: L('Grundware', 'basic goods') }); }
-  const by = new Map(); for (const x of con) { const e0 = gl.find(y => y.t === (x.hs || x.t)); if (e0 && x.g) { e0.w += ', ' + gut(x.g); continue; } }
-  for (const x of con.filter(y => !gl.some(z => z.t === (y.hs || y.t)))) { const tp = x.hs || x.t, e = by.get(tp) || { t: tp, id: x.id, gs: [], d: x.d, via: x.via }; e.gs.push(x.g ? gut(x.g) : ''); by.set(tp, e); }
+  /* 32-LUECKE Punkt 2B/2C: Bier & Limo + Getränke = EINE Sache „Getränke“ – Fassbier direkt oder Kisten vom Getränkemarkt; Kette Brauerei → Getränkemarkt sichtbar */
+  let dr = null; const xb = con.find(x => x.g === 'bier' && !gl.some(z => z.t === x.t)), xg = con.find(x => x.g === 'getraenke' && !gl.some(z => z.t === x.t));
+  if (xb || xg) { const P = disp(), gm = xg && S().b.find(q => q.id === xg.id), rb = gm && P.bier && P.bier.res.get(gm.id), pg = rb && rb.got ? rb.got : null, pre = xb ? { t: xb.t, id: xb.id, d: xb.d } : pg ? { t: pg.t, id: pg.id, d: md(pg, b), ueber: 1 } : null;
+    dr = xg ? { t: xg.t, id: xg.id, d: xg.d, via: xg.via, pre, xb: !!xb, w: xb ? L('Getränke (Kisten)', 'drinks (crates)') : pg ? L('Getränke · Bier von der Brauerei', 'drinks · beer from the brewery') : L('Getränke', 'drinks') }
+      : { t: xb.t, id: xb.id, d: xb.d, via: xb.via, w: L('Getränke (Fassbier, direkt)', 'drinks (draught beer, direct)') }; }
+  const con2 = con.filter(x => x !== xb && x !== xg);
+  const by = new Map(); for (const x of con2) { const e0 = gl.find(y => y.t === (x.hs || x.t)); if (e0 && x.g) { e0.w += ', ' + gut(x.g); continue; } }
+  for (const x of con2.filter(y => !gl.some(z => z.t === (y.hs || y.t)))) { const tp = x.hs || x.t, e = by.get(tp) || { t: tp, id: x.id, gs: [], d: x.d, via: x.via }; e.gs.push(x.g ? gut(x.g) : ''); by.set(tp, e); }
   for (const e of by.values()) gl.push({ t: e.t, id: e.id, w: e.gs.filter(Boolean).join(', '), d: e.d, via: e.via });
+  if (dr) { const e = gl.find(y => y.t === dr.t); if (e) { e.w += ', ' + dr.w; if (dr.pre && !e.pre) e.pre = dr.pre; } else gl.push(dr); }   /* 32-LUECKE: Getränke-Kette zuletzt – liest sich Brauerei → Getränkemarkt → Betrieb */
+  const fAbz = fehl.filter(x => x.abz), fHart = fehl.filter(x => !x.abz);   /* 32-LUECKE Punkt 1: Stamm ohne Abzug = Hinweis, nie „fehlt“ */
   const ex = NEU.size && braucht(b.t).some(g => NEU.has(g + ':' + b.t)), exOk = con.some(x => x.neu || (x.g && NEU.has(x.g + ':' + b.t)));
   let col, txt; if (sup === 'import' && !con.length) { col = 'r'; txt = L('Ware kommt von auswärts', 'Goods come from out of town'); }
-  else if (fehl.length) { col = 'y'; txt = L('Fehlt: ', 'Missing: ') + fehl.slice(0, 2).map(x => gut(x.g)).join(', '); }
-  else if (sup === 'import') { col = 'y'; txt = L('Fehlt: Grundware', 'Missing: basic goods'); }
+  else if (fHart.length) { col = 'y'; txt = L('Fehlt: ', 'Missing: ') + fHart.slice(0, 2).map(x => gut(x.g)).join(', '); }
+  else if (sup === 'import') { col = 'y'; txt = L('Grundware reicht nicht – mehr Höfe oder Felder', 'Not enough basic goods – more farms or fields'); }   /* 32-LUECKE Punkt 6 */
+  else if (fAbz.length) { col = 'y'; txt = L('Möglich: ', 'Possible: ') + fAbz.slice(0, 2).map(x => gut(x.g)).join(', ') + L(' aus dem Ort (+15\u00a0%)', ' from town (+15\u00a0%)'); }   /* 32-LUECKE Punkt 1 */
   else if (K0 && !sup) { col = 'y'; txt = L('Erste Lieferung kommt morgen', 'First delivery comes tomorrow'); }
   else { col = 'g'; txt = L('Gut versorgt', 'Well supplied'); }
-  const auf = openId === b.id, ch = gl.length ? '<span class="vk-ch">' + gl.map(x => '<span class="vk-n"><img src="' + thumb(x.t) + '" alt="">' + HAKEN(1) + '</span>').join('') + '<i class="kke-a"></i><span class="vk-n me"><img src="' + thumb(b.t) + '" alt=""></span></span>'
+  const auf = openId === b.id, nd = t => '<span class="vk-n"><img src="' + thumb(t) + '" alt="">' + HAKEN(1) + '</span>', ch = gl.length ? '<span class="vk-ch">' + gl.map(x => x.pre && x.pre.t !== x.t ? '<span class="vk-grp">' + nd(x.pre.t) + '<i class="kke-a"></i>' + nd(x.t) + '</span>' : nd(x.t)).join('') /* 32-LUECKE: Unterkette */ + '<i class="kke-a"></i><span class="vk-n me"><img src="' + thumb(b.t) + '" alt=""></span></span>'
     : '<span class="vk-leer">' + esc(L('Noch kein Lieferant aus dem Ort', 'No local supplier yet')) + '</span>';
   let h = '<button type="button" class="vk-k" data-vkl="1"><span class="vk-l1"><small>' + esc(L('Lieferkette', 'Supply chain')) + '</small>' + ch + '</span><span class="vk-l2"><i class="vk-a ' + col + '"></i><b>' + esc(txt) + '</b><span class="kke-mehr">' + esc(auf ? L('zu', 'close') : L('Details', 'Details')) + '</span></span>'
+    + (o.rolle === 'lief' && (o.plaetze || o.wartet.length) ? '<span class="vk-tip vk-lf">' + esc(L('Beliefert ', 'Supplies ') + o.belegt + '/' + o.plaetze + ': ' + (o.belegt ? o.liefert.slice(0, 3).map(x => bName(x.t)).join(', ') : L('noch niemand', 'nobody yet')) + (o.wartet.length ? L(' · ' + o.wartet.length + ' warten', ' · ' + o.wartet.length + ' waiting') : '')) + '</span>' : '')   /* 32-LUECKE Punkt 5: Bäckerei liefert Brot */
     + (ex && !exOk && col === 'g' ? '<span class="vk-tip">' + esc(L('Tipp: Passende Betriebe in der Nähe können frische Ware liefern.', 'Tip: suitable businesses nearby can deliver fresh goods.')) + '</span>' : '') + '</button>';
-  if (auf) { rowCache = gl.map(x => ({ id: x.id, tp: x.t, n: bName(x.t), s: [x.w, distS(x.d), x.via ? L('per Fuhrhof', 'by haulier') : ''].filter(Boolean).join(' · '), ok: 1 }))
+  if (auf) { rowCache = [].concat(...gl.map(x => { const r = { id: x.id, tp: x.t, n: bName(x.t), s: [x.w, distS(x.d), x.via ? L('per Fuhrhof', 'by haulier') : ''].filter(Boolean).join(' · '), ok: 1 };
+      if (!x.pre || x.pre.t === x.t) return [r];   /* 32-LUECKE: Getränke-Kette als zwei Zeilen */
+      return [{ id: x.pre.id, tp: x.pre.t, n: bName(x.pre.t), s: (x.pre.ueber ? L('Bier \u2192 ', 'beer \u2192 ') + bName(x.t) : L('Getränke (Fassbier, direkt)', 'drinks (draught beer, direct)') + ' · ' + distS(x.pre.d)), ok: 1 }, r]; }))
       .concat(fehl.map(x => { const da = S().b.some(q => q.t === x.t && !q.closed); return { tp: x.t, bau: da ? null : x.t, n: gut(x.g) + L(' fehlt', ' missing'), s: da ? (x.voll ? L('Lieferant ist voll – ausbauen', 'supplier is full – upgrade') : x.why === 'knapp' ? L('Rohware fehlt', 'raw goods missing') : weitHilfe()) : L('tippen: ', 'tap: ') + L(bName(x.t) + ' bauen', 'build ' + bName(x.t)), ok: 0 }; }));
     h += '<div class="edu-p vk-p">' + (rowCache.length ? rowCache.map((r, i) => '<button type="button" class="edu-r' + (r.ok ? '' : ' no') + '" data-vkr="' + i + '"><img src="' + thumb(r.tp) + '" alt=""><span>' + HAKEN(r.ok) + esc(r.n) + '</span><small>' + esc(r.s) + '</small></button>').join('') : '<p class="edu-key">' + esc(L('Ware kommt mit dem Lieferwagen von auswärts – das kostet Gewinn.', 'Goods arrive by truck from out of town – that costs profit.')) + '</p>') + '</div>';
     if (schutz()) h += '<p class="edu-key">' + esc(L('Altverträge laufen bis Tag ' + V().schutz + ' – bis dahin wird wie früher geliefert.', 'Old contracts run until day ' + V().schutz + ' – deliveries stay as before until then.')) + '</p>'; }
@@ -213,7 +274,8 @@ function click(ev) { const z = ev.target.closest && ev.target.closest('[data-vkl
 // Baukarte (Baumenü): eine Zeile
 function magHtml(tp) { const P = disp(), H = hofPlan(); let s = '';
   const gs = vonG(tp); if (gs.length) { const g = gs[0], w = P[g] ? [...P[g].res.values()].filter(r => !r.got && r.fm < 1).length : 0;   /* 31-KETTE2: keine Abnehmer-Liste mehr – der Spieler findet selbst heraus, wer die Ware brauchen kann */
-    s = L('Liefert ', 'Supplies ') + gut(g) + L(' an Betriebe in der Nähe · je Stufe 1 Abnehmer', ' to nearby businesses · 1 customer per level') + (w ? L(' · ' + w + ' warten', ' · ' + w + ' waiting') : ''); }
+    s = L('Liefert ', 'Supplies ') + gut(g) + L(' an Betriebe in der Nähe · je Stufe 1 Abnehmer', ' to nearby businesses · 1 customer per level') + (w ? L(' · ' + w + ' warten', ' · ' + w + ' waiting') : '');
+    const bk = braucht(tp).filter(x => !NEU.has(x + ':' + tp)); if (bk.length) s += ' · ' + L('Bekommt: ', 'Receives: ') + bk.map(x => gut(x) + ' ' + pct(F_ORT)).slice(0, 2).join(' · '); }   /* 32-LUECKE: Bäckerei liefert und bekommt */
   else if (HS[tp]) { const w = H[tp] ? H[tp].farms.filter(f => !H[tp].m.get(f.id)).length : 0; s = L('Beliefert Höfe: ', 'Supplies farms: ') + pct(1 + HS[tp].f) + L(' Ernte · je Stufe 1 Hof', ' yield · 1 farm per level') + (w ? L(' · ' + w + ' warten', ' · ' + w + ' waiting') : ''); }
   else if (tp === 'spedition') s = L('Fährt Ware zu fernen Betrieben · je Stufe 1 Betrieb, ohne Reichweiten-Grenze', 'Hauls goods to far-away businesses · 1 per level, no range limit');
   else { const b = braucht(tp), hs = Object.keys(HS).filter(k => HS[k].an.includes(tp)), ro = [...new Set(Object.keys(K()).filter(g => K()[g].roh === tp || K()[g].roh2 === tp).map(g => K()[g].von))];   /* 31-KETTE: Rohware-Lieferanten */
@@ -275,11 +337,14 @@ function css() { if (document.getElementById('vk-css')) return; const st = docum
     + '#sheet .vk-n{position:relative;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:6px;border:2px solid #5aa64a;background:rgba(255,250,232,.9);flex:none}#sheet .vk-n img{width:22px;height:22px;image-rendering:pixelated;object-fit:contain}#sheet .vk-n.me{border-color:#7a4a10;background:#ffe9a8}'
     + '#sheet .vk-n .vk-hk{position:absolute;right:-5px;bottom:-5px}#sheet .vk-hk{flex:none;vertical-align:-1px;margin-right:4px}#sheet .vk-leer{font-size:13px;opacity:.85}'
     + '#sheet .vk-a{display:inline-block;width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 2px rgba(74,42,18,.55);flex:none}#sheet .vk-a.g{background:radial-gradient(circle at 35% 35%,#c8f5a8,#3f9a35 60%,#26641f)}#sheet .vk-a.y{background:radial-gradient(circle at 35% 35%,#ffd9a0,#e08a20 60%,#9a5a10)}#sheet .vk-a.r{background:radial-gradient(circle at 35% 35%,#ffb8a8,#c8402c 60%,#7a2016)}'
-    + '#sheet .vk-l2>b{font-weight:400;font-size:15px}#sheet .vk-l2 .kke-mehr{margin-left:auto;font-size:13px;opacity:.7;white-space:nowrap}#sheet .vk-tip{font-size:12px;line-height:1.25;opacity:.8}'
+    + '#sheet .vk-l2>b{font-weight:400;font-size:15px}#sheet .vk-l2 .kke-mehr{margin-left:auto;font-size:13px;opacity:.7;white-space:nowrap}#sheet .vk-tip{font-size:12px;line-height:1.25;opacity:.8}#sheet .vk-tip.vk-lf{opacity:1;font-size:13px}#sheet .vk-grp{display:inline-flex;align-items:center;gap:1px;padding:1px 2px;border-radius:7px;background:rgba(90,166,74,.14)}'   /* 32-LUECKE */
     + '#kbverk{position:fixed;left:0;top:0;width:0;height:0;z-index:30;pointer-events:none}#kbverk[hidden]{display:none!important}#kbverk i{position:fixed;font-style:normal;font-size:12px;line-height:1.1;padding:2px 6px;border-radius:7px;border:2px solid #b8862a;background:#fff1c8;color:#5a3a10;white-space:nowrap;box-shadow:0 1px 0 rgba(0,0,0,.25)}#kbverk i.w{border-style:dashed;background:#f4ecda;color:#6a5a4a}';
   document.head.appendChild(st); }
 const boot = () => { if (!window.ui || !G.on || !S()) return setTimeout(boot, 150); css(); safe(V); document.addEventListener('click', click, true);
   G.on('event', e => { if (e && e.type === 'day') safe(tagLauf); }); };
-window.VERK = { start, pick, deckel, verlust, tagLauf, hofF, flF, plaetze, info, partner, cardHtml, magHtml, lines, pos, disp, hofPlan, schutz, get st() { return V(); }, NEAR, F_ORT, F_AUS, HS };
+const GRUND = { gaertnerei: 0.5, fischteich: 0.5, imkerei: 0.5 };   /* 32-LUECKE Punkt 6: Anteil der Tagesmenge, der als Grundware zählt */
+function grund() { let q = 0; for (const b of S().b) if (GRUND[b.t] && act(b) && !b.rohFehlt) q += (b.lager || 0) * GRUND[b.t]; return q; }
+const istNeu = (g, tp) => NEU.has(g + ':' + tp);
+window.VERK = { grund, istNeu, ERSATZ, /* 32-LUECKE */ start, pick, deckel, verlust, tagLauf, hofF, flF, plaetze, info, partner, cardHtml, magHtml, lines, pos, disp, hofPlan, schutz, get st() { return V(); }, NEAR, F_ORT, F_AUS, HS };
 boot();
 })();
