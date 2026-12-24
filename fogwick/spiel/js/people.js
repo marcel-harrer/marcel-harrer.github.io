@@ -383,7 +383,7 @@ function bestPlace(p, neu) {
     let fr = 0, foes = 0; for (const o of here(b)) { const v = relOf(p, o); if (v > 30) fr++; else if (v < -20) foes++; }
     const crowd = Math.log2(1 + b.inside.length), dark = d.outdoor && inWin(h, 21, 6) ? (p.interests.includes('duester') ? 1 : -3 + (s.mut - 5) * 0.3) : 0;
     const v = p.visits[b.t] || 0, rain = d.outdoor && S().rainT > 0 ? -4 : 0;
-    const sc = fit * 3 + (s.gesellig - 5) * 0.45 * crowd + Math.min(fr, 3) * 1.4 - foes * 2.5 + dark + rain + (gm ? Math.min(gm.get(b.id) || 0, 2) : 0) * 1.2 - (dd => Math.abs(dd[0] - pt[0]) + Math.abs(dd[1] - pt[1]))(SIM.doorOf(b)) * 0.2 * (1.6 - s.fleiss / 10)
+    const sc = fit * 3 + (s.gesellig - 5) * 0.45 * crowd + Math.min(fr, 3) * 1.4 - foes * 2.5 + dark + rain + (gm ? Math.min(gm.get(b.id) || 0, 2) : 0) * 1.2 - (dd => Math.abs(dd[0] - pt[0]) + Math.abs(dd[1] - pt[1]))(SIM.doorOf(b)) * 0.2 * (1.6 - s.fleiss / 10) * (d.weit || 1) /* 32-GROSS: Kaufhaus/Theater ziehen aus der ganzen Stadt */
       + (neu ? -Math.min(v, 10) : Math.min(v, 30) / 10 * ((s.ordnung - 5) * 0.3 + p.mod.habit)) + R() * (1 + s.neugier * 0.45);
     if (!best || sc > best.sc) best = { b, sc };
   }

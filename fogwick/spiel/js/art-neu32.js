@@ -410,9 +410,9 @@ const inGarn = (o, u, vv) => { const r = vv % 2.4, k = u % 1.4; if (r < 0.4) { o
 // Schaf als kleines Bild: 6×4 (normal) / 12×8 (HD)
 const SCHAF = { n: [' wwww ', 'wwwwwk', 'wwwwww', ' k  k '], h: ['   wwwwww   ', ' wwwwwwwwww ', 'wwwwwwwwwwkk', 'wwwwwwwwwkek', 'wwwwwwwwwwkk', ' wwwwwwwwww ', '  k  k k  k ', '  k  k k  k '] }, SCHAFP = { w: lin('#f2efe6'), k: lin('#2a2a2e'), e: P.weiss };
 function woolBale(m, x, y, z) { B(m, x, y, z, x + 2.6, y + 2, z + 1.8, (o, u, vv, w, h, f) => { o.c = mulc(lin('#e8e0cc'), 0.88 + H2(u, vv, 761) * 0.18); if (Math.abs(vv - 0.9) < 0.2 || Math.abs(u - w / 2) < 0.15) o.c = lin('#8a6a3a'); }, (o, u, vv) => { o.c = mulc(lin('#f0e8d4'), 0.9 + H2(u, vv, 762) * 0.15); }); }
-reg('strickerei', 2, 2, [52, 54, 58, 66], (m, v, lv) => {
+reg('strickerei', 2, 2, [58, 58, 64, 66], (m, v, lv) => {
   const wc = pick(v, [lin('#e8dcc4'), lin('#d8c0a8'), lin('#c8d4d8'), lin('#e0d0e0')]), ac = pick(v, [lin('#8a3a5a'), lin('#2c5c8a'), lin('#3a7a5a'), lin('#c86a2a')]);
-  const x0 = lv >= 3 ? 2.5 : 5.5, x1 = lv >= 3 ? 29.5 : 26.5, y0 = 5, y1 = 19, wh = 8.5, n = lv >= 3 ? 3 : 2, rise = 3.6;
+  const x0 = lv >= 3 ? 2.5 : 4.5, x1 = lv >= 3 ? 29.5 : 27.5, y0 = 5, y1 = 19, wh = 10, n = lv >= 3 ? 3 : 2, rise = 3.6;
   G(m, 0.5, 0.5, 31.5, 31.5, (o, u, vv, X, Y) => { if (Y > y1 && Y < y1 + 3.5 && X > x0 && X < x1) { gTile(lin('#c8b8a0'), lin('#b8a890'), 2, 763)(o, u, vv, X, Y); return; } gLawn(764)(o, u, vv, X, Y); });
   const wall = (o, u, vv, w, h) => { mKlink(lin('#b86a4a'), lin('#9a5238'), 765)(o, u, vv); if (vv > 3.2 && vv < 3.8) o.c = mulc(wc, 0.9); if (vv >= 3.8) { mPutz(wc, 766)(o, u, vv); } if (vv > h - 0.8) o.c = ac; };
   B(m, x0, y0, 0, x1, y1, wh, wall, 0);
@@ -423,11 +423,17 @@ reg('strickerei', 2, 2, [52, 54, 58, 66], (m, v, lv) => {
     for (const [f, pl] of [['x', x1], ['l', x0]]) F(m, f, pl, ya, yb, wh, wh + rise, (o, u, vv, w) => { const Y = f === 'x' ? yb - u : ya + u, top = rise * (Y - ya) / L; if (vv > top + 0.01) { o.skip = true; return; } wall(o, u, vv + wh, w, 99); }); }
   // Front: Schaufenster mit Garnkegeln, Tür, Firmenschild über dem Eingang
   WIN(m, 'y', y1, x0 + 1.6, 1.4, 9, 4.6, { fr: P.weiss, mx: 3, inner: inGarn, light: 0.5 });
-  DOOR(m, 'y', y1, x1 - 6.5, 3.6, 7, { col: ac, fr: P.weiss, glass: 1, mat: ac });
+  DOOR(m, 'y', y1, x1 - 6.5, 3.6, 6.4, { col: ac, fr: P.weiss, glass: 1, mat: ac });
   WIN(m, 'y', y1, x1 - 2.2 - (lv >= 3 ? 0 : 0), 2.6, 1.4, 3, { fr: P.weiss, lit: 0.5 });
-  { const bx0 = 0.6, bx1 = 31.4, zt = boardY(m, bx0, bx1, y1 + 0.6, wh + 0.3, ['LOOM &', 'LAMB'], { bg: lv >= 2 ? lin('#2a2236') : ac, rim: lv >= 2 ? ac : P.weiss, fg: [P.creme, lv >= 2 ? lin('#f0b8c8') : P.creme], glow: lv >= 4 ? 1.4 : 0 });
-    for (const px of [bx0 + 1.2, bx1 - 1.2]) post(m, px, y1 + 0.6, wh + 0.4, P.anthr, 0.3); for (const f of 'yb') BMP(m, f, y1 + (f === 'y' ? 1.1 : 0.1), VA(f, bx0, bx1, 23, 6), wh + 1.6, SCHAF, SCHAFP, 1.6);
-    m.sign = { X: (bx0 + bx1) / 2, Y: y1, Z: zt - 4, c: 'pink' }; if (lv >= 4) m.light((bx0 + bx1) / 2, y1 + 3, zt - 4, 36, lin('#ff8ab0'), 0.6, 'neon'); }
+  /* 32-GROSS: Schild kleiner – Firmenband an der Fassade (vorn und hinten) + Schaf-Ausleger an der Tür statt Dachtafel über das ganze Grundstück */
+  { const fbg = lv >= 2 ? lin('#2a2236') : ac, frim = lv >= 2 ? ac : P.weiss, fz0 = 7.2, fz1 = wh - 0.2, band = (o, u, vv, w, h) => { const e = u < 0.5 || u > w - 0.5 || vv < 0.5 || vv > h - 0.5; o.c = e ? frim : fbg; o.sp = 0.15; if (!e && lv >= 4) o.e = E(fbg, 0.5); };
+    F(m, 'y', y1 + 0.3, x0 + 0.5, x1 - 0.5, fz0, fz1, band, 0.35); F(m, 'b', y0 - 0.3, x0 + 0.5, x1 - 0.5, fz0, fz1, band, 0.35);
+    for (const [f, pl] of [['y', y1 + 0.3], ['b', y0 - 0.3]]) TCt(m, f, pl, x0, x1, fz0 + 0.4, 'LOOM & LAMB', lv >= 2 ? lin('#f0b8c8') : P.creme, lv >= 4 ? 1.6 : 0, 1.5);
+    const sx = x1 - 1.6, sy0 = y1 + 0.6, sy1 = y1 + 6.4, sz0 = 6.6, sz1 = 12.2;
+    TUBE(m, [sx, y1 + 0.3, sz1 + 0.6], [sx, sy1, sz1 + 0.6], 0.2, P.anthr, 0.4); for (const yy of [sy0 + 0.8, sy1 - 0.8]) TUBE(m, [sx, yy, sz1], [sx, yy, sz1 + 0.6], 0.12, P.anthr);
+    B(m, sx - 0.4, sy0, sz0, sx + 0.4, sy1, sz1, (o, u, vv, w, h, f) => { const e = u < 0.5 || u > w - 0.5 || vv < 0.5 || vv > h - 0.5; o.c = e || f === 'y' || f === 'b' ? frim : fbg; o.sp = 0.15; if (!e && lv >= 4 && (f === 'x' || f === 'l')) o.e = E(fbg, 0.5); }, frim);
+    for (const f of 'xl') BMP(m, f, f === 'x' ? sx + 0.4 : sx - 0.4, sy0 + 0.4, sz0 + 1, SCHAF, SCHAFP, 1.6);
+    m.sign = { X: (x0 + x1) / 2, Y: y1, Z: fz1, c: 'pink' }; if (lv >= 4) m.light((x0 + x1) / 2, y1 + 3, fz1, 36, lin('#ff8ab0'), 0.6, 'neon'); }
   // Seiten und Rückseite: Fenster, Ladetor mit Wollballen, Wäscheleine mit Probestücken
   for (const f of 'xl') WIN(m, f, f === 'x' ? x1 : x0, y0 + 4.5, 2, 4, 3.6, { fr: P.weiss, lit: 0.6, mx: 2 });
   for (let wx = x0 + 2; wx + 3.4 < x1 - 6; wx += 5.4) WIN(m, 'b', y0, wx, 2.4, 3.4, 3.6, { fr: P.weiss, lit: 0.5 });
@@ -435,13 +441,13 @@ reg('strickerei', 2, 2, [52, 54, 58, 66], (m, v, lv) => {
   woolBale(m, x1 - 5.8, 1.4, 0); if (lv >= 2) { woolBale(m, x1 - 2.8, 1.6, 0); woolBale(m, x1 - 4.3, 1.5, 1.8); }
   { const lx0 = x0 + 0.6, lx1 = x0 + 12; for (const px of [lx0, lx1]) post(m, px, 1.4, 5.2, HOLZD, 0.25); TUBE(m, [lx0, 1.4, 5], [lx1, 1.4, 4.8], 0.08, P.weiss);
     for (let k = 0; k < (lv >= 2 ? 4 : 3); k++) { const cx = lx0 + 1.4 + k * 2.6, c = pick(k + v, GARN); for (const f of 'yb') F(m, f, f === 'y' ? 1.5 : 1.3, cx, cx + 1.8, 2.6, 4.8, (o, u, vv) => { o.c = mulc(c, ((Math.floor(u * 2) + Math.floor(vv * 2)) % 2) ? 0.85 : 1.05); if ((Math.floor(vv / 0.8)) % 3 === 1) o.c = mulc(mixc(c, P.weiss, 0.6), 1); }, 0.2); } }
-  BIN(m, 1.6, 22, P.zGruen);
+  BIN(m, 1.6, 27.5, P.zGruen);   /* 32-GROSS: Platz für die Laterne */
   if (lv >= 2) { AWN(m, 'y', y1, x0 + 1, x0 + 11.2, 6.8, 2.2, 1, ac, P.weiss, 1.5); for (let k = 0; k < 2; k++) CYL(m, x0 + 2 + k * 1.6, y1 + 2.2, 0.6, 0, 1.4 + k * 0.3, pick(k + 2, GARN), mulc(pick(k + 2, GARN), 1.1)); }
   if (lv >= 3) boxvan(m, 6, 26.6, pick(v, [P.weiss, lin('#e9d0d8'), lin('#c8d8e0'), P.weiss]), ac, 'KNITS', 0);
   if (lv >= 4) {   // Strick-Baum (bunte Banderolen am Stamm), Bank, Lichterkette
     TREE(m, 26.5, 26.5, 0.8, 768); for (let k = 0; k < 4; k++) CYL(m, 26.5, 26.5, 0.75, 0.6 + k * 1.1, 1.5 + k * 1.1, pick(k + v, GARN), 0);
     BENCH(m, 17.5, 27.4, 'x', ac, 'b'); CHAIN(m, [x0, y1 + 0.6, wh], [x1, y1 + 0.6, wh], 1, 0, [P.nPink, P.nGelb, P.nCyan]); }
-  LAMP(m, x1 + 1, y1 + 2, 7, P.warm, 0.6); m.light(x1 - 4.7, y1 + 3, 6, 34, P.warm, 0.7, 'lamp'); m.door = [(x1 - 4.7) / 16, (y1 + 1) / 16];
+  LAMP(m, x0 - 0.6, y1 + 2.4, 7, P.warm, 0.6); m.light(x1 - 4.7, y1 + 3, 6, 34, P.warm, 0.7, 'lamp'); m.door = [(x1 - 4.7) / 16, (y1 + 1) / 16];   /* 32-GROSS: Laterne links, damit der Schaf-Ausleger frei bleibt */
 });
 
 // =====================================================================================================

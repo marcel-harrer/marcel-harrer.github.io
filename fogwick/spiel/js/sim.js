@@ -186,6 +186,7 @@ const CATS = [
   for (const id in RK.BDEF_NEU) if (!BDEF[id]) { BDEF[id] = JSON.parse(JSON.stringify(RK.BDEF_NEU[id])); if (!(A && A.has(id + '1'))) { BDEF[id].hidden = 1; delete BDEF[id].tags; } }   // ohne fertige Grafik: nicht baubar, nicht wünschbar (alte Stände laufen trotzdem)
   if (A && A.has('bauhof1')) { pub.items.push('bauhof'); pub.subs.find(s => s.id === 'dienste').items.push('bauhof'); } if (A && A.has('handwerk1')) srv.items.push('handwerk'); } }
 if (window.GEB32) GEB32.reg(BDEF, CATS);   /* 32-NEU: Getränkemarkt, Brauerei, Gärtnerei, Imkerei (js/gebaeude32.js) */
+if (window.GROSS32) GROSS32.reg(BDEF, CATS);   /* 32-GROSS: Getreidespeicher, Kaufhaus, Theater (js/gross32.js) */
 if (window.SCHULEN_DEF) SCHULEN_DEF.reg(BDEF, CATS, { addPerson, leaveTown, unitFor });   // 29-SCHULE: Hauptschule + College-Gelände (js/schulen.js), Helfer für Studenten (Einzug/Heimfahrt)
 for (const k in BDEF) {
   const d = BDEF[k]; d.id = k; d.stufe = d.tier; d.house = d.cap || 0; d.home = d.cap ? 1 : 0; d.appeal = d.fx && d.fx.P || 0;
@@ -209,6 +210,7 @@ const LVA = { bungalow: 'bungalow', reihenhaus: 'rowhouse', hof: 'farm', huehner
 for (const k of W1IDS) LVA[k] = k;
 LVA.bauhof = 'bauhof'; LVA.handwerk = 'handwerk'; LVA.talbaum = 'talbaum'; LVA.girlande = 'girlande';   // NA26: js/art-nachbar.js   // REPARATUR R2: Grafik bauhof1…4 / handwerk1…4 (Welt/Grafik-Agent)   // WELLE 1: Stufe 1 = <id>, dann <id>2…4 (js/art-neu.js)
 if (window.GEB32) for (const k of GEB32.IDS) LVA[k] = k;   /* 32-NEU: Stufe 1 = <id>, dann <id>2…4 (js/art-neu32.js) */
+if (window.GROSS32) for (const k of GROSS32.IDS) LVA[k] = k;   /* 32-GROSS: Stufe 1 = <id>, dann <id>2…4 (js/art-gross32.js) */
 const artOf = (tp, lv) => { lv = lv || 1; if (LVART[tp]) return LVART[tp] + lv; const A = window.ART2, k = LVA[tp]; if (k && A && A.has(k + lv)) return k + lv; return window.ARTID ? ARTID(tp) : tp; };
 for (const c of CATS) { Object.defineProperty(c, 'name', { get: () => t('s_cat_' + c.id) }); if (c.subs) for (const s of c.subs) Object.defineProperty(s, 'name', { get: () => t('s_sub_' + s.id) }); }
 const BORDER = [].concat(...CATS.map(c => c.items));
@@ -271,6 +273,7 @@ const GW = { alle: { laerm: 1, gruen: 1, geruch: 1, verkehr: 1, sicher: 1, leben
 AURA.talbaum = [['gruen', 1, 2]]; AURA.girlande = [['leben', 1, 2], ['licht', -1, 1, 'licht2']];   // NA26
 if (window.REPARATUR_KATALOG) for (const k in REPARATUR_KATALOG.AURA_NEU) if (!AURA[k]) AURA[k] = REPARATUR_KATALOG.AURA_NEU[k];   // REPARATUR R3
 if (window.GEB32) for (const k in GEB32.AURA) if (!AURA[k]) AURA[k] = GEB32.AURA[k];   /* 32-NEU */
+if (window.GROSS32) for (const k in GROSS32.AURA) if (!AURA[k]) AURA[k] = GROSS32.AURA[k];   /* 32-GROSS */
 for (const k in AURA) if (BDEF[k]) { const a = AURA[k]; BDEF[k].au = a; BDEF[k].lg = [Math.round(a.reduce((s, e) => s + e[1], 0)), Math.max(...a.map(e => e[2]))]; }
 { const FD = window.FLAECHE && FLAECHE.FLDEF; for (const k in BDEF) { const d = BDEF[k]; if (!d.fl && !d.flAb || d.au) continue; const a = d.flAb ? [] : FD && FD[d.fl] ? FD[d.fl].wirk.au.map(x => x.slice()) : [];   // FLAECHE: Ausstrahlung der Flächen-Werkzeuge = Eichgröße aus FLDEF
   d.au = a; d.lg = a.length ? [Math.round(a.reduce((s2, e) => s2 + e[1], 0)), Math.max(...a.map(e => e[2]))] : [0, 0]; } }
@@ -940,7 +943,9 @@ function ecoDay() {
   { const fe = flEcoDay(hofs, lm); prod += fe.prod; farmU += fe.farmU; S.flRoh = fe.roh; }   // FLAECHE: Feld-/Weide-Flächen
   const gm = S.b.find(b => b.t === 'grossmarkt' && act(b)); let need = 0, avail = prod; const buyers = [];
   for (const b of S.b) { const d = DB(b); if (!d.ware || !act(b)) continue; const soll = Math.round(d.exp * 1.5 + 4), q = Math.max(0, soll - b.stock); need += q; buyers.push([b, q]); }
+  if (window.GROSS32) avail += GROSS32.eco(need, prod);   /* 32-GROSS: Getreidespeicher gibt Vorrat aus, wenn die Bauern zu wenig liefern (ohne Speicher 0) */
   for (const [b, q] of buyers) { const got = Math.min(q, avail); avail -= got; b.stock += q; b.supply = got >= q * 0.6 ? (gm ? 'gm' : 'hof') : 'import'; b.supF = b.supply === 'gm' ? 1.15 : b.supply === 'hof' ? 1 : 0.75; }
+  if (window.GROSS32) avail -= GROSS32.ecoEin(avail);   /* 32-GROSS: Rest kauft die Genossenschaft (ohne Speicher 0) */
   const sold = prod > 0 ? clamp((prod - avail) / prod, 0, 1) : 0;
   S.eco = { prod: Math.round(prod), need: Math.round(need), sold: +sold.toFixed(2), gm: !!gm, lm, farmU: +farmU.toFixed(2), kunden: buyers.length, imp: buyers.filter(x => x[0].supply === 'import').length };
   for (const b of farms) b.absatz = 0.6 + 0.4 * sold;
@@ -965,6 +970,7 @@ function ketteDay() {
   lieferQ = []; if (window.VERK) VERK.start();   // 29-VERK: 4er-Regel, Plan je Tag
   const abs2 = new Map(), mac2 = new Map(), rf2 = new Map();   /* 32-NEU */
   for (const g in KETTE) { const K = KETTE[g], prod = S.b.filter(b => b.t === K.von && act(b)); let roh = K.roh === 'frei' ? 999 : 0; for (const b of S.b) { if ((b.t !== K.roh && b.t !== K.roh2) || b.closed) continue; if (K.roh === 'feld') { if (!b.brach) roh += 5; } else if (act(b)) roh += 40; } if (K.roh === 'feld') roh += S.flRoh || 0;   /* FLAECHE: Feld-Flächen */
+    if (K.roh === 'feld' && window.GROSS32) roh = GROSS32.feld(g, roh, prod, p => DB(p).prodCap * clamp(leistung(p), 0.4, 1.1));   /* 32-GROSS: Korn aus dem Speicher / Überschuss einlagern */
     for (const p of prod) { p.lager = Math.round(Math.min(DB(p).prodCap * clamp(leistung(p), 0.4, 1.1), roh / prod.length)); p.rohFehlt = roh < 1 ? 1 : 0; p.verkauft = 0; if (K.rohF && window.GEB32) { const rf = GEB32.rohF(p, g); rf2.set(p, rf); p.lager = Math.round(p.lager * rf); if (rf <= 0) p.rohFehlt = 1; } }   /* 32-NEU: Rohware aus der Umgebung (Teich-Wasser, Schafweide) */
     for (const c of S.b) { if (!K.an.includes(c.t) || !act(c)) continue; let need = Math.max(3, Math.round((DB(c).exp || 8) * 0.5)); let why = prod.length ? 'knapp' : 'kein', got = null, via = null; const vk = window.VERK ? VERK.pick(g, c) : null;   // 29-VERK
       if (vk) { got = vk.got || null; via = vk.via || null; if (vk.why) why = vk.why; if (vk.need) need = vk.need; } else for (const p of prod) { if (p.lager - p.verkauft < need) continue; const sp = spedHat(c); if (near(p, c)) { got = p; via = sp || null; break; } if (sp) { got = p; via = sp; break; } why = sped.length ? 'weit2' : 'weit'; }
@@ -2179,6 +2185,7 @@ const KOMBO = [['orchard', 'farmstand'], ['dairyfarm', 'molkerei'], ['dairyfarm'
   ['bmx', 'skatepark'], ['skatepark', 'hangout'], ['carwash', 'tankstelle'], ['carwash', 'autohaendler'], ['photo', 'square'], ['salon', 'photo'], ['square', 'cafe'], ['square', 'grange'], ['postoffice', 'rathaus'],
   ['sportsground', 'lido'], ['villa', 'lido'], ['phonebox', 'square'], ['phonebox', 'motel'], ['grange', 'chapel'], ['apartments', 'supermarkt'], ['salon', 'florist']];
 if (window.GEB32) KOMBO.push(...GEB32.KOMBO);   /* 32-NEU */
+if (window.GROSS32) KOMBO.push(...GROSS32.KOMBO);   /* 32-GROSS */
 const KOMBO_P = {}; for (const [a, b] of KOMBO) { (KOMBO_P[a] = KOMBO_P[a] || []).push(b); (KOMBO_P[b] = KOMBO_P[b] || []).push(a); }
 const KOMBO_R = 5, KOMBO_V = 0.08;
 let komboK = '', komboC = new Map(), wohlSet = new Set();
