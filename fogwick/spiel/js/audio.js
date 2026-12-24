@@ -30,7 +30,7 @@ function init() {
   musicG = AC.createGain(); musicG.connect(master); sfxG = AC.createGain(); sfxG.connect(master); ambG = AC.createGain(); ambG.connect(master); sceneG = AC.createGain(); sceneG.connect(master);
   apply(); return true;
 }
-function apply() { if (!AC) return; const t = AC.currentTime; musicG.gain.setTargetAtTime(vol.music * 0.55 * duckM * (sceneOn ? 0 : 1), t, sceneOn ? 0.25 : 0.6); sceneG.gain.setTargetAtTime(vol.music * 0.6, t, 0.08); sfxG.gain.setTargetAtTime(vol.sfx, t, 0.05); ambG.gain.setTargetAtTime(vol.amb * 0.5, t, 0.2); master.gain.setTargetAtTime(muted || document.hidden ? 0 : 1, t, 0.06); }
+function apply() { if (!AC) return; const t = AC.currentTime; musicG.gain.setTargetAtTime(vol.music * 0.55 * duckM * (sceneOn ? (/^film_/.test(sceneOn) ? 0.35 : 0) : 1), t, sceneOn ? 0.25 : 0.6);   /* 31-FILMTON: Musik läuft leise unter dem Film weiter */ sceneG.gain.setTargetAtTime(Math.max(vol.music, vol.sfx) * 0.6, t, 0.08);   /* 31-FILMTON: Filme auch bei leiser Musik hörbar */ sfxG.gain.setTargetAtTime(vol.sfx, t, 0.05); ambG.gain.setTargetAtTime(vol.amb * 0.5 * (sceneOn && /^film_/.test(sceneOn) ? 0.35 : 1), t, 0.2); master.gain.setTargetAtTime(muted || document.hidden ? 0 : 1, t, 0.06); }
 function loop(name, bus) {
   if (loops[name]) return loops[name];
   if (!have(name)) return (loops[name] = { bad: 1, on: false });
@@ -55,7 +55,7 @@ let sceneOn = null, sceneEl = null, sceneT = 0;
 function sceneEnd() { if (!sceneOn) return; const el = sceneEl; sceneOn = null; sceneEl = null; clearTimeout(sceneT); if (el) { const g = el._g; try { g.gain.setTargetAtTime(0, AC.currentTime, 0.3); } catch (e) { /* egal */ } setTimeout(() => { try { el.pause(); el.removeAttribute('src'); el.load(); g.disconnect(); } catch (e) { /* egal */ } }, 1500); } apply(); }
 function scene(name, o) {
   o = o || {}; if (!started || !AC || !have(name) || AC.state !== 'running') return false; if (sceneOn === name) return true; if (sceneOn) sceneEnd();
-  const el = new Audio(); el.src = BASE + name + '.mp3' + (name === 'musik_nacht' ? '?v=2' : ''); el.loop = !!o.loop; el.crossOrigin = 'anonymous'; const g = AC.createGain(); g.gain.value = o.gain || 1; g.connect(sceneG); try { AC.createMediaElementSource(el).connect(g); } catch (e) { return false; } el._g = g;
+  const el = new Audio(); el.src = BASE + name + '.mp3' + (name === 'musik_nacht' ? '?v=2' : ''); el.loop = !!o.loop; el.crossOrigin = 'anonymous'; const g = AC.createGain(); g.gain.value = o.gain || (/^film_/.test(name) ? 1.4 : 1); g.connect(sceneG);   /* 31-FILMTON: Film-Dateien sind leiser abgemischt (≈ −27 dB) */ try { AC.createMediaElementSource(el).connect(g); } catch (e) { return false; } el._g = g;
   sceneOn = name; sceneEl = el; apply(); el.addEventListener('ended', () => { if (sceneEl === el) sceneEnd(); }); el.addEventListener('error', () => { if (sceneEl === el) sceneEnd(); });
   const p = el.play(); if (p && p.catch) p.catch(() => { if (sceneEl === el) sceneEnd(); });
   if (o.max) sceneT = setTimeout(() => { if (sceneEl === el) sceneEnd(); }, o.max * 1000); return true;

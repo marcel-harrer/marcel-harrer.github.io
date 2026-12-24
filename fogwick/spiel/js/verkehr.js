@@ -211,18 +211,80 @@ function route(r) { const n = r.length, hi = new Uint8Array(n), ho = new Uint8Ar
   for (let i = 0; i < n; i++) { ho[i] = i + 1 < n ? rich(r[i], r[i + 1]) : (n > 1 ? rich(r[n - 2], r[n - 1]) : 0); hi[i] = i > 0 ? rich(r[i - 1], r[i]) : ho[i]; }
   return { r, hi, ho }; }
 
+// ---------- Parken (// 31-PARK) ----------
+// Regel: Autos der Bewohner parken nie auf einer Fahrspur (Straße, Feldweg, Kreuzung, Zebra-Arm), nie auf einer Tür und nie zu zweit auf einem Feld.
+// Platz-Wahl: (1) Feld am eigenen Grundstück neben der Straße (Hof/Einfahrt), (2) Seitenstreifen neben der Straße nahe der Tür,
+// (3) nächster freier Platz bis PARK_MAX Felder (Rest zu Fuß), (4) nichts frei → das Auto fährt nicht (los = false, Person geht zu Fuß / Bus).
+// Das Auto fährt bis zur Straße neben dem Platz und biegt dann ein; geparkt steht es parallel zur Straße am Rand des Felds.
+// Alte Stände/Start: Autos werden nicht gespeichert; parkCheck() setzt falsch stehende Autos (auch neu erzeugte) jede Sekunde um.
+const PARK_MAX = 6, PARK_RAND = 1.5;
+const parkBel = new Map();   // Feld → Auto (geparkt oder auf dem Weg dorthin)
+let parkT = 0, parkN = -1, tuerV = '', tuerSet = new Set();
+function tueren() { const v = env.tuerVer ? env.tuerVer() : ''; if (v !== tuerV || !env.tuerVer) { tuerV = v; tuerSet = new Set(env.tueren ? env.tueren() : []); } return tuerSet; }
+// Feld f als Parkplatz für Auto c? Gibt Richtung zur Straße (0–3) zurück, sonst −1
+function parkFeld(f, c) {
+  if (f < 0 || f >= N || typ[f] || zeb[f]) return -1; const x = f % W, y = (f / W) | 0;
+  if (env.parkOk && !env.parkOk(x, y)) return -1; if (tueren().has(f)) return -1;
+  const o = parkBel.get(f); if (o && o !== c) return -1;
+  for (let d = 0; d < 4; d++) { const nx = x + DX[d], ny = y + DY[d]; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue; const nf = ny * W + nx;
+    if (typ[nf] === 1 && !kz[nf] && armOf[nf] < 0 && !zeb[nf]) return d; }   // nur an einer normalen Straßenkachel (keine Kreuzung, kein Zebra)
+  return -1;
+}
+const parkPx = (f, d) => [(f % W) * T + MITTE + DX[d] * PARK_RAND, ((f / W) | 0) * T + MITTE + DY[d] * PARK_RAND];
+const parkR = (d, alt) => { const a = (d & 1) ? 0 : 1; return alt != null && (alt & 1) === a ? alt : a; };   // parallel zur Straße
+// Kandidaten um die Tür (tx, ty), sortiert: eigenes Grundstück zuerst, dann Nähe
+function parkSuche(tx, ty, c, max) {
+  const bid = env.gebAn ? env.gebAn(tx, ty) : 0, out = [];
+  for (let j = -PARK_MAX; j <= PARK_MAX; j++) for (let i = -PARK_MAX; i <= PARK_MAX; i++) { const dist = Math.abs(i) + Math.abs(j); if (dist > PARK_MAX) continue;
+    const x = tx + i, y = ty + j; if (x < 0 || y < 0 || x >= W || y >= H) continue; const f = y * W + x, d = parkFeld(f, c); if (d < 0) continue;
+    let eigen = false; if (bid) for (let e = 0; e < 4 && !eigen; e++) eigen = env.gebAn1 ? env.gebAn1(x + DX[e], y + DY[e]) === bid : false;
+    out.push({ f, d, s: dist - (eigen ? 2.5 : 0) }); }
+  out.sort((a, b) => a.s - b.s); return out.slice(0, max || 4);
+}
+function parkSetz(c, f, d) { const p = parkPx(f, d); c.x = p[0]; c.y = p[1]; setzeR(c, parkR(d, c.r)); c.brems = 0; c._pk = { f, d }; parkBel.set(f, c); c._pkWeg = 0; }
+const amPlatz = c => c._pk && Math.abs(c.x - parkPx(c._pk.f, c._pk.d)[0]) < 2 && Math.abs(c.y - parkPx(c._pk.f, c._pk.d)[1]) < 2;
+const privat = c => c && c.pid != null && !c.taxi;
+// Jede Sekunde: Belegung neu, falsch stehende Autos umsetzen (Laden alter Stände, neu erzeugte Autos, Gelände geändert)
+function parkCheck() {
+  if (!env.cars) return; const L = env.cars(); parkBel.clear(); const fix = [];
+  for (const c of L) { if (!privat(c)) continue; if (c._pk) parkBel.set(c._pk.f, c); }
+  for (const c of L) { if (!privat(c) || c._tk || (c.vk && c.vk.ph !== 3) || c.pts) continue;
+    if (c._pkWeg) { if ((c._pkWeg = (c._pkWeg | 0) + 1) % 5) continue; }   // ohne Platz: alle 5 s neu versuchen
+    else if (c._pk && amPlatz(c) && parkFeld(c._pk.f, c) >= 0) continue;
+    if (c._pk && parkBel.get(c._pk.f) === c) parkBel.delete(c._pk.f); c._pk = null; fix.push(c); }
+  for (const c of fix) { const dr = env.tuerVon ? env.tuerVon(c.at) : null, tx = dr ? dr[0] : Math.floor(c.x / T), ty = dr ? dr[1] : Math.floor(c.y / T);
+    const k = parkSuche(tx, ty, c, 1)[0]; if (k) parkSetz(c, k.f, k.d); else { c.x = c.y = -9999; c._pkWeg = c._pkWeg || 1; } }
+}
+// Prüfskript/Test: Zahl geparkter Privat-Autos auf einer Fahrspur-Kachel
+function parkFehler() { if (!env || !env.cars || !typ) return -1; let n = 0;
+  for (const c of env.cars()) { if (!privat(c) || (c.vk && c.vk.ph !== 3) || c.pts || c.x < -1000) continue; const x = Math.floor(c.x / T), y = Math.floor(c.y / T); if (x < 0 || y < 0 || x >= W || y >= H) continue; const f = y * W + x; if (typ[f] || tueren().has(f)) n++; }
+  return n; }
+
 // ---------- Auto fahren ----------
 // los(c, von, nach, parkA, parkB, opt): von/nach = Tür-Felder [x, y]; parkA/parkB = Parkplatz in Pixeln. false = kein Straßen-Weg (Auto bleibt stehen).
+// 31-PARK: Privat-Auto mit Ziel-Parkplatz (parkB, nicht opt.fest) → eigener Platz nach parkSuche; kein Platz → false (Person geht zu Fuß).
 function los(c, von, nach, parkA, parkB, opt) {
-  pruefe(0); weg(c); const r = pfad(von[0], von[1], nach[0], nach[1]); if (!r) return false;
+  pruefe(0);
+  let pk = null;
+  if (privat(c)) {
+    if (amPlatz(c)) { const o = c._pk, rx = o.f % W + DX[o.d], ry = ((o.f / W) | 0) + DY[o.d]; von = [rx, ry]; parkA = [c.x, c.y]; }   // ausparken über die Straße neben dem Platz
+    else if (c.x < -1000) parkA = null;   // Auto hatte keinen Platz: erscheint auf der Spur
+    if (parkB && !(opt && opt.fest)) {
+      for (const k of parkSuche(nach[0], nach[1], c, 3)) { const rx = k.f % W + DX[k.d], ry = ((k.f / W) | 0) + DY[k.d]; if (pfad(von[0], von[1], rx, ry)) { pk = k; nach = [rx, ry]; parkB = parkPx(k.f, k.d); break; } }
+      if (!pk) return false;
+    }
+  }
+  weg(c); const r = pfad(von[0], von[1], nach[0], nach[1]); if (!r) return false;
+  if (privat(c)) { if (c._pk && parkBel.get(c._pk.f) === c) parkBel.delete(c._pk.f); c._pk = null; c._pkWeg = 0; if (pk) { c._pk = { f: pk.f, d: pk.d }; parkBel.set(pk.f, c); } }
   const v = route(r); v.i = 0; v.u = 0; v.v = 0; v.ph = 0; v.hat = 0; v.cl = -1e9; v.hold = -1e9; v.ncl = 0; v.nx = 0; v.w = 0; v.wq = 0; v.stopT = 0;
   v.A = parkA || mitte(r[0], v, 0); v.B = parkB || mitte(r[r.length - 1], v, r.length - 1);
   if (r.length > 1) { const g = GEO[v.hi[0] * 4 + v.ho[0]]; v.u = g.L / 2; }
+  v.pr = pk ? pk.d : -1;   // 31-PARK: Straßen-Richtung am Ziel-Platz (geparkt parallel)
   c.vk = v; c.vor = opt && opt.vor ? 1 : 0; c.x = v.A[0]; c.y = v.A[1]; c.brems = 0; setzeR(c, v.ho[0]); aktiv.add(c); return true;
 }
 function mitte(f, v, i) { const o = [0, 0, 0, 0], g = GEO[v.hi[i] * 4 + v.ho[i]]; geoPunkt(g, g.L / 2, o); return [(f % W) * T + MITTE + o[0], ((f / W) | 0) * T + MITTE + o[1]]; }
 function setzeR(c, r) { c.r = r; c.dir = r & 1; c.neg = r >= 2; }
-function ende(c, sofort) { const v = c.vk; if (!v) return; gib(v.cl); gib(v.hold); if (v.ncl) gib(v.nc); v.cl = v.hold = -1e9; v.ncl = 0; v.ph = 3; aktiv.delete(c); if (sofort) { c.x = v.B[0]; c.y = v.B[1]; } c.brems = 0; }
+function ende(c, sofort) { const v = c.vk; if (!v) return; gib(v.cl); gib(v.hold); if (v.ncl) gib(v.nc); v.cl = v.hold = -1e9; v.ncl = 0; v.ph = 3; aktiv.delete(c); if (sofort) { c.x = v.B[0]; c.y = v.B[1]; } c.brems = 0; if (v.pr >= 0 && Math.abs(c.x - v.B[0]) < 1 && Math.abs(c.y - v.B[1]) < 1) setzeR(c, parkR(v.pr, c.r)); }   /* 31-PARK */
 function weg(c) { if (c && c.vk) { ende(c, false); c.vk = null; } aktiv.delete(c); }
 const lin = (c, Z0, dt, sp) => { const dx = Z0[0] - c.x, dy = Z0[1] - c.y, d = Math.hypot(dx, dy), s = sp * dt; if (d < 1e-6) { c.x = Z0[0]; c.y = Z0[1]; return true; } if (Math.abs(dx) > 0.3 || Math.abs(dy) > 0.3) setzeR(c, Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3)); if (d <= s) { c.x = Z0[0]; c.y = Z0[1]; return true; } c.x += dx / d * s; c.y += dy / d * s; return false; };
 const pt = [0, 0, 0, 0];
@@ -332,17 +394,23 @@ function spurSumme() { let s = 0; if (spur) for (let i = 0; i < spur.length; i++
 // anSpiel(SIM): am Anfang von carTick aufrufen – verbindet beim ersten Mal und nach jedem Laden (S wechselt). Kostet sonst 2 Vergleiche.
 function anSpiel(SIM) { if (env && simV === SIM && simS === SIM.S) return; simV = SIM; simS = SIM.S; verbinde(spielEnv(SIM)); }
 function verbinde(e) { env = e; typ = null; aktiv.clear(); cache.clear(); offOf.clear(); uhr = 0; baue(); return API; }
-function tick(dt) { if (!(dt >= 0)) dt = 0; uhr += dt; pruefe(dt); fussT -= dt; if (fussT <= 0 && env.leute) { fussT = 0.25; fussZaehlen(); } }
+function tick(dt) { if (!(dt >= 0)) dt = 0; uhr += dt; pruefe(dt); parkT -= dt; if (env.cars && (parkT <= 0 || env.cars().length !== parkN)) { parkT = 1; parkN = env.cars().length; parkCheck(); }   /* 31-PARK */ fussT -= dt; if (fussT <= 0 && env.leute) { fussT = 0.25; fussZaehlen(); } }
 // Spiel-Anbindung (Browser): liest SIM direkt, ohne sim.js-Interna zu ändern
 function spielEnv(SIM) { const S = () => SIM.S;
   return { get W() { return SIM.MW; }, get H() { return SIM.MH; }, ter: (x, y) => SIM.ter(x, y), terVer: SIM.terVer != null ? () => SIM.terVer : null,
     zeit: () => (S().day + S().time) * SIM.DAY_SEC, stunde: () => S().time * 24, stufe: () => S().stage || 0, autoZahl: () => S().people.filter(p => p.auto).length,
-    speicher: () => S(), leute: () => S().people }; }
+    speicher: () => S(), leute: () => S().people,
+    // 31-PARK: Parkplatz-Daten (nur lesen)
+    cars: () => SIM.cars || [], parkOk: (x, y) => { const t = SIM.ter(x, y), o = SIM.occ; return (t === 0 || t === 1) && SIM.unlocked(x, y) && (!o || o[y * SIM.MW + x] === 0) && !(SIM.flAt && SIM.flAt(x, y)); },
+    tuerVer: () => SIM.occVer + ':' + S().b.length, tueren: () => { const o = []; for (const b of S().b) { try { const d = SIM.doorOf(b); o.push(d[1] * SIM.MW + d[0]); } catch (e) { /* egal */ } } return o; },
+    gebAn1: (x, y) => { const o = SIM.occ; return x < 0 || y < 0 || x >= SIM.MW || y >= SIM.MH || !o ? 0 : o[y * SIM.MW + x]; },
+    gebAn: (x, y) => { const o = SIM.occ; if (!o) return 0; for (let d = 0; d < 4; d++) { const X = x + DX[d], Y = y + DY[d]; if (X < 0 || Y < 0 || X >= SIM.MW || Y >= SIM.MH) continue; const v = o[Y * SIM.MW + X]; if (v > 0) return v; } return 0; },
+    tuerVon: id => { const b = id != null ? SIM.bOf(id) : null; return b ? SIM.doorOf(b) : null; } }; }
 
 function ampelZahl() { let n = 0; for (const k of liste) if (k.lv >= 3) n++; return n; }
 const API = { verbinde, anSpiel, spielEnv, ampelZahl, get stand() { return stand; }, tick, baue, pfad, spurPunkte, los, schritt, weg, darf: (c, i) => c && c.vk ? darf(c, c.vk, i == null ? c.vk.i + 1 : i) === 0 : true, GRUND,
   fuss, fussDarf, tag, ausbauen, info, lichter, kreuzungen, zebraArm, istKreuzung, spurSumme, Z, KONFLIKT, GEO, REGEL,
   get kz() { return kz; }, get kzLv() { return kzLv; }, get spur() { return spur; }, get zebraN() { return zebraN; }, get W() { return W; }, get H() { return H; },
-  get aktiv() { return aktiv.size; }, get autos() { return aktiv; }, achsLicht, ZYKLUS, V_STR, V_DIRT };
+  parkFehler, parkCheck, parkSuche: (x, y) => parkSuche(x, y, null, 4), PARK_MAX, get aktiv() { return aktiv.size; }, get autos() { return aktiv; }, achsLicht, ZYKLUS, V_STR, V_DIRT };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.VERKEHR = API;
 })(typeof window !== 'undefined' ? window : this);

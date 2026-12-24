@@ -68,19 +68,20 @@ function verbrauch(c, ok) { if (!ok || !c.vk || !c.vk.r) return; const o = besit
   if (o.p) o.p.auto.tank = Math.max(0, tankOf(o.p) - a); else { const f = st().f; f[o.f] = Math.max(0, firmTank(o.f) - a); } }
 
 // ---------- Entscheidung beim Losfahren ----------
+const fest = o => Object.assign({}, o || {}, { fest: 1 });   // 31-PARK: Halt an Säule/Rand ist kein Parkplatz-Wunsch
 function planen(c, von, nach, pA, pB, opt) {
   const o = besitzer(c); if (!o) return null;
   const t = o.p ? tankOf(o.p) : firmTank(o.f); if (t >= LOW) return null;
   if (o.van) { const b = naechste(von[0], von[1]); if (b) kasse(b, null, 4, true); st().f[o.f] = 100; return null; }   // Spedition: still als Firmenkunde
   const b = naechste(von[0], von[1]);
   if (b) { const k = nimm(b, c); if (k < 0) return null; const dr = SIM.doorOf(b), pos = platz(b, k);
-    if (!oLos.call(VK, c, von, dr, pA, pos, opt)) { gib(b.id, c); return null; }
+    if (!oLos.call(VK, c, von, dr, pA, pos, fest(opt))) { gib(b.id, c); return null; }
     c._tk = { b: b.id, k, ph: 'hin', park: pB, t: 0 }; c.legs = c.legs || []; c.legs.unshift([dr, nach]); verbrauch(c, true); return true; }
   if (o.f) { st().f[o.f] = 100; return null; }            // Taxi ohne Tankstelle: tankt unterwegs, ohne Folgen
   if (stationen().length) return null;                     // Tankstelle da, aber zu → später
   const e = rand(von[0], von[1]); if (!e) { pass(o.p); return null; }
   const out = [e[0] * T + 8 + e[2] * 48, e[1] * T + 8 + e[3] * 48];
-  if (!oLos.call(VK, c, von, [e[0], e[1]], pA, out, opt)) { pass(o.p); return null; }
+  if (!oLos.call(VK, c, von, [e[0], e[1]], pA, out, fest(opt))) { pass(o.p); return null; }
   c._tk = { ph: 'pass', park: pB, out, t: 0 }; c.legs = c.legs || []; c.legs.unshift([[e[0], e[1]], nach]); verbrauch(c, true); return true;
 }
 function los(c, von, nach, pA, pB, opt) {

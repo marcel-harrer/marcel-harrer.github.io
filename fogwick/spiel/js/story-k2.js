@@ -35,7 +35,7 @@ const bankType = () => { const D = G.BDEF; try { if (window.BANK && (BANK.type |
   for (const k of ['sparkasse', 'bankhaus', 'geldbank', 'bankfiliale', 'kreditbank', 'bank_geb', 'bankgebaeude', 'stadtbank', 'bank2']) if (D[k]) return k;
   return Object.keys(D).find(k => k !== 'bank' && (D[k].bankhaus || D[k].isBank || (/bank/.test(k) && !D[k].decor))) || null; };
 const bankB = () => { const t = bankType(); return t ? G.S.b.find(b => b.t === t && !b.closed) : null; };
-const STUFE2 = { 2: { pop: 50, ans: 150 }, 3: { pop: 80, ans: 180 }, 4: { pop: 130, ans: 220 } };   // Figuren im Tal + Ansehen (Leistung: Kleinstadt-Zahl hier anpassen)
+const STUFE2 = { 2: { pop: 50, ans: 200 }, 3: { pop: 80, ans: 280 }, 4: { pop: 130, ans: 360 } };   // 31-BAL: Marcel 409 bei 80 Leuten, Freundin 318 bei 55 – vorher 150/180/220   // Figuren im Tal + Ansehen (Leistung: Kleinstadt-Zahl hier anpassen)
 Object.assign(NEED, {
   flagmin: (k, n) => [(+G.S.flags[k] || 0) >= n ? 1 : 0, 1],
   gebiet: id => [window.GEBIET && GEBIET.has && GEBIET.has(id) ? 1 : 0, 1],
