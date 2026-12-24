@@ -45,8 +45,10 @@ function icon(k, blass) {
 function naechste(h, test) { const hd = DB(h), hw = hd.w || 1, hh = hd.h || 1; let best = 1e9, bb = null;
   for (const b of S().b) { if (b === h || !test(b)) continue; const d = DB(b), g = gap(h.x, h.y, hw, hh, b.x, b.y, d.w || 1, d.h || 1); if (g < best) { best = g; bb = b; } } return { g: best, b: bb }; }
 const ringOf = (h, r, tb) => { const d = DB(h); return { x: h.x, y: h.y, w: d.w || 1, h: d.h || 1, r, t: tb ? { x: tb.x, y: tb.y, w: DB(tb).w || 1, h: DB(tb).h || 1 } : null }; };
+function busNah(h, z) { try { const BL = window.BUSLINIEN; if (!BL || !BL.linienAm || !z) return false; const H = S().b.filter(b => (b.t === 'stadtbus' || b.t === 'bushalt') && BL.linienAm(b).length);   /* 32-NAH */
+  const L1 = new Set(), L2 = new Set(); for (const b of H) { if (gapB(h, b) <= 5) for (const L of BL.linienAm(b)) L1.add(L); if (gapB(z, b) <= 5) for (const L of BL.linienAm(b)) L2.add(L); } for (const L of L1) if (L2.has(L)) return true; return false; } catch (e) { return false; } }
 function naheZeile(h, test, r, txt, named) { const n = naechste(h, test); if (!n.b) return { ic: 'kreis', t: txt, ring: ringOf(h, r) };
-  if (n.g <= r) return { ic: 'ok', t: named ? bnB(n.b) : txt, ring: ringOf(h, r, n.b), sub: named ? '' : '' };
+  if (n.g <= r * 1.6 || busNah(h, n.b)) return { ic: 'ok', t: named ? bnB(n.b) : txt, ring: ringOf(h, r, n.b), sub: n.g > r * 1.6 ? tx('fr_zt_bus') : '' };   /* 32-NAH: „in der Nähe“ etwas weiter gefasst, Stadtbus verbindet */
   return { ic: 'fuss', t: named ? bnB(n.b) : txt, sub: tx('fr_zt_weit'), ring: ringOf(h, r, n.b) }; }
 const wohnSit = p => { try { return SIM().wohnSit(p) || {}; } catch (e) { return {}; } };
 const laerm = p => { const h = bOf(p.home); if (!h) return 0; try { return (SIM().effectsAt(h.x, h.y) || {}).laerm || 0; } catch (e) { return 0; } };
