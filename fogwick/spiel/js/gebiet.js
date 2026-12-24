@@ -57,7 +57,25 @@
   const L = () => (window.LANG === 'en' ? 'en' : 'de');
   const SIMr = () => window.SIM, Sr = () => window.SIM && SIM.S;
   let grid = null, gridRef = null, gridLen = -1;
-  const NONE = []; const owned = () => { const S = Sr(); return (S && Array.isArray(S.gebiete)) ? S.gebiete : NONE; };
+  const NONE = []; const owned = () => { const S = Sr(); if (S) land31(S); return (S && Array.isArray(S.gebiete)) ? S.gebiete : NONE; };
+  // 31-LAND: Staffelpreis nach Anzahl gekaufter Gebiete (Ringe zählen mit). Story-Gebiete fest außerhalb der Staffel:
+  // Hügel 3.000 (Zuschuss fürs Denkmal), Ostband (K3) beim alten Preis, Seeufer höchstens 4.500.
+  // Alte Stände (S.flags.land31 = 'alt'): je Gebiet nie teurer als der alte Lagepreis; nichts wird zurückgezahlt.
+  const STAFFEL = [500, 900, 1500, 2200, 3000, 3800, 4600, 5400, 6000], STAFFEL_END = 6500, FEST = { huegel: 3000 }, DECKEL = { see: 4500 };   // 31-LAND
+  const imStaffel = a => !!a && !(a.id in FEST) && a.lock !== 3;   // 31-LAND
+  function land31(S) {   // 31-LAND: Stand einordnen (einmal) + Ring-Preise in G.RING_COST durchreichen (sim.js expand / ui.expand lesen dort)
+    if (!S.flags) S.flags = {};
+    if (!S.flags.land31) S.flags.land31 = (S.fresh || (!S.day && !S.ring && !(Array.isArray(S.gebiete) && S.gebiete.length))) ? 'neu' : 'alt';
+    const RC = window.G && G.RING_COST; if (RC && !RC.l31) { try { Object.defineProperty(RC, 'l31', { value: 1 }); for (const a of RINGA) Object.defineProperty(RC, a.ring - 1, { get: () => a.cost, set() {}, enumerable: true, configurable: true }); } catch (e) { /* egal */ } }
+  }
+  function zahl() { const S = Sr(); if (!S) return 0; let n = Math.min(2, S.ring || 0); for (const id of owned()) if (BY[id] && !BY[id].ring && imStaffel(BY[id])) n++; return n; }   // 31-LAND: Kauf-Zähler
+  function preis(a, k) {   // 31-LAND: Preis des Gebiets, wenn vorher k Staffel-Gebiete gekauft sind
+    if (a.id in FEST) return FEST[a.id]; if (!imStaffel(a)) return a.alt;
+    let p = k < STAFFEL.length ? STAFFEL[k] : STAFFEL_END; if (DECKEL[a.id]) p = Math.min(p, DECKEL[a.id]);
+    const S = Sr(); if (S && S.flags && S.flags.land31 === 'alt') p = Math.min(p, a.alt);
+    return p;
+  }
+  for (const a of RINGA.concat(AREAS)) { a.alt = a.cost; Object.defineProperty(a, 'cost', { get: () => preis(a, zahl()), set() {}, enumerable: true, configurable: true }); }   // 31-LAND: alle Leser (Schilder, Story, dev) sehen den aktuellen Preis
   function rebuild() {
     const own = owned(); if (grid && own === gridRef && own.length === gridLen) return; gridRef = own; gridLen = own.length;
     const MW = SIMr() ? SIM.MW : 64, MH = SIMr() ? SIM.MH : 44; grid = new Uint8Array(MW * MH);
@@ -134,8 +152,8 @@
   // ---------- Kaufkarte ----------
   const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, L() === 'en' ? ',' : '.');
   const TX = {
-    de: { t: 'Neues Land', buy: 'Kaufen', later: 'Später', miss: 'Es fehlen {g} G', cap: 'Öffnet sich in Kapitel {k}', first: 'Erst {n} kaufen', road: 'Ein Weg führt hin – hier kannst du anfangen.', got: 'Der Nebel weicht: {n}', via: 'Kaufen für {g} G (mit {n})', all: 'Alle kaufen', back: 'Zurück', sum: 'Summe', step: 'Dazwischen liegt Land, das du noch nicht hast. Alles auf einmal:' },   // 28-GEBIET
-    en: { t: 'New land', buy: 'Buy', later: 'Later', miss: '{g} G missing', cap: 'Opens in chapter {k}', first: 'Buy {n} first', road: 'A dirt path leads in – a good place to start.', got: 'The fog lifts: {n}', via: 'Buy for {g} G (with {n})', all: 'Buy all', back: 'Back', sum: 'Total', step: 'There is land in between you don\'t own yet. All at once:' },   // 28-GEBIET
+    de: { t: 'Neues Land', buy: 'Kaufen', later: 'Später', miss: 'Es fehlen {g} G', cap: 'Öffnet sich in Kapitel {k}', first: 'Erst {n} kaufen', road: 'Ein Weg führt hin – hier kannst du anfangen.', got: 'Der Nebel weicht: {n}', via: 'Kaufen für {g} G (mit {n})', all: 'Alle kaufen', back: 'Zurück', sum: 'Summe', step: 'Dazwischen liegt Land, das du noch nicht hast. Alles auf einmal:', mehr: 'Jedes weitere Land kostet etwas mehr.', zusch: 'Das Land gibt einen Zuschuss für das alte Denkmal.' },   // 28-GEBIET   // 31-LAND: mehr, zusch
+    en: { t: 'New land', buy: 'Buy', later: 'Later', miss: '{g} G missing', cap: 'Opens in chapter {k}', first: 'Buy {n} first', road: 'A dirt path leads in – a good place to start.', got: 'The fog lifts: {n}', via: 'Buy for {g} G (with {n})', all: 'Buy all', back: 'Back', sum: 'Total', step: 'There is land in between you don\'t own yet. All at once:', mehr: 'Each new piece of land costs a little more.', zusch: 'The county pays part of it to save the old monument.' },   // 28-GEBIET   // 31-LAND: mehr, zusch
   };
   const tx = (k, o) => { let s = TX[L()][k]; for (const q in (o || {})) s = s.split('{' + q + '}').join(o[q]); return s; };
   function css() {
@@ -144,10 +162,10 @@
       + '#gb-card h3{margin:0 0 4px;font-size:24px;font-weight:400;line-height:1.08;color:var(--brass-hi,#7a4a10)}#gb-card p{margin:4px 0 8px;font-size:19px;line-height:1.08}'
       + '#gb-card .gb-row{display:flex;gap:8px;justify-content:flex-end;align-items:center}#gb-card .gb-pr{margin-right:auto;font-size:21px;font-weight:400}'
       + '#gb-card button{min-height:42px;min-width:96px;font-family:inherit}#gb-card button:disabled{opacity:.5}'
-      + '#gb-card .gb-road{margin:-4px 0 6px;font-size:17px;color:var(--green,#3d7a2a)}#gb-card .gb-miss{font-size:17px;color:var(--red,#c0392b);margin-top:4px;text-align:right}'
+      + '#gb-card .gb-road{margin:-4px 0 6px;font-size:17px;color:var(--green,#3d7a2a)}#gb-card .gb-mehr{margin:-4px 0 6px;font-size:16px;opacity:.8}#gb-card .gb-miss{font-size:17px;color:var(--red,#c0392b);margin-top:4px;text-align:right}'
       + '#gb-card .gb-via{margin:-2px 0 6px;font-size:18px;color:var(--brass-hi,#7a4a10)}#gb-card .gb-ls{margin:2px 0 8px;padding:4px 8px;border-top:2px dashed rgba(90,48,16,.35);border-bottom:2px dashed rgba(90,48,16,.35)}'
       + '#gb-card .gb-li{display:flex;justify-content:space-between;gap:8px;font-size:18px;line-height:1.25}#gb-card .gb-li b{font-weight:400;white-space:nowrap}#gb-card .gb-li.gb-sum{margin-top:3px;font-size:20px;color:var(--brass-hi,#7a4a10)}'
-      + '@media (max-height:460px){#gb-card .gb-stp{display:none}#gb-card .gb-li{font-size:16px;line-height:1.1}#gb-card .gb-li.gb-sum{font-size:17px}#gb-card .gb-ls{margin:0 0 4px}}';   // 28-GEBIET
+      + '@media (max-height:460px){#gb-card .gb-stp{display:none}#gb-card .gb-mehr{display:none}#gb-card .gb-li{font-size:16px;line-height:1.1}#gb-card .gb-li.gb-sum{font-size:17px}#gb-card .gb-ls{margin:0 0 4px}}';   // 28-GEBIET
     document.head.appendChild(st);
   }
   // über die Knopfleiste (Menü/Kasse/Ziele/Bauen) legen, nichts überdecken
@@ -167,7 +185,7 @@
     const [name, desc] = a[L()], S = Sr(), gold = S ? S.gold : 0, rb = ringBlock(a), nf = nachbarFehlt(a), lk = lockedByChapter(a) || rb || nf;   // WEG
     const pf = lk && !lockedByChapter(a) ? pfad(a) : null; if (pf && pf.ids.length > 1) return offerPfad(a, pf);   // 28-GEBIET: nicht angrenzend → Zwischengebiete mitkaufen
     const c = document.createElement('div'); c.id = 'gb-card';
-    c.innerHTML = '<h3>' + tx('t') + ': ' + name + '</h3><p>' + desc + '</p>' + (frei() && a.weg ? '<p class="gb-road">' + tx('road') + '</p>' : '')   // WEG
+    c.innerHTML = '<h3>' + tx('t') + ': ' + name + '</h3><p>' + desc + '</p>' + (frei() && a.weg ? '<p class="gb-road">' + tx('road') + '</p>' : '') + (lk || !(a.id in FEST || imStaffel(a)) ? '' : '<p class="gb-mehr">' + tx(a.id in FEST ? 'zusch' : 'mehr') + '</p>')   // WEG   // 31-LAND
       + '<div class="gb-row"><span class="gb-pr">' + (lk ? '🔒 ' + (rb ? tx('first', { n: BY.dorfrand[L()][0] }) : nf ? tx('first', { n: nbNamen(a) }) : tx('cap', { k: a.lock })) : fmt(a.cost) + ' G') + '</span>'
       + '<button class="gb-n">' + tx('later') + '</button>' + (lk ? '' : '<button class="gb-y pri"' + (gold < a.cost ? ' disabled' : '') + '>' + tx('buy') + '</button>') + '</div>'
       + (!lk && gold < a.cost ? '<div class="gb-miss">' + tx('miss', { g: fmt(a.cost - gold) }) + '</div>' : '');
@@ -179,18 +197,21 @@
   }
   // 28-GEBIET: günstigster Weg über noch nicht gekaufte Zwischengebiete (Dijkstra nach Preis). Kapitel-gesperrte Gebiete werden nie übersprungen.
   // Ergebnis { ids: [erstes … Ziel], sum } oder null (kein Weg → alter Hinweis)
-  function pfad(z) {
-    if (!z || has(z.id) || lockedByChapter(z)) return null; if (kaufbar(z)) return { ids: [z.id], sum: z.cost };
-    const N = RINGA.concat(AREAS).filter(a => !has(a.id) && !lockedByChapter(a)), dist = {}, prev = {}, done = {};
-    for (const a of N) if (kaufbar(a)) dist[a.id] = a.cost;
+  function pfad(z) {   // 31-LAND: Dijkstra über (Gebiet, Anzahl Staffel-Gebiete im Weg) – jedes Zwischengebiet kostet den nächsten Staffelpreis
+    if (!z || has(z.id) || lockedByChapter(z)) return null; const k0 = zahl(); if (kaufbar(z)) { const c = preis(z, k0); return { ids: [z.id], pr: [c], sum: c }; }
+    const N = RINGA.concat(AREAS).filter(a => !has(a.id) && !lockedByChapter(a)), dist = {}, prev = {}, done = {}, node = {};
+    const st = a => (imStaffel(a) ? 1 : 0);
+    for (const a of N) if (kaufbar(a)) { const k = a.id + '|' + st(a); dist[k] = preis(a, k0); node[k] = [a, st(a), preis(a, k0)]; }
     // Wer schaltet wen frei? Ring n → Ring n+1; Nachbar-Regel (nb) nur dort, wo sie gilt (sonst ist das Gebiet ohnehin direkt kaufbar)
     const opens = (p, x) => x.ring ? (p.ring === x.ring - 1) : (!!x.nb && x.nb.includes(p.id) && !x.weg && (frei() || x.fest));
+    const inWeg = (k, id) => { for (; k; k = prev[k]) if (node[k][0].id === id) return true; return false; };
+    let ziel = null;
     for (;;) {
-      let u = null; for (const a of N) if (!done[a.id] && dist[a.id] != null && (!u || dist[a.id] < dist[u.id])) u = a;
-      if (!u) break; done[u.id] = 1; if (u === z) break;
-      for (const x of N) if (!done[x.id] && x !== u && opens(u, x)) { const d = dist[u.id] + x.cost; if (dist[x.id] == null || d < dist[x.id]) { dist[x.id] = d; prev[x.id] = u.id; } }
+      let u = null; for (const k in dist) if (!done[k] && (u == null || dist[k] < dist[u])) u = k;
+      if (u == null) break; done[u] = 1; const [ua, uj] = node[u]; if (ua === z) { ziel = u; break; }
+      for (const x of N) if (x !== ua && opens(ua, x) && !inWeg(u, x.id)) { const c = preis(x, k0 + uj), nk = x.id + '|' + (uj + st(x)), d = dist[u] + c; if (!done[nk] && (dist[nk] == null || d < dist[nk])) { dist[nk] = d; prev[nk] = u; node[nk] = [x, uj + st(x), c]; } }
     }
-    if (dist[z.id] == null) return null; const ids = []; for (let k = z.id; k; k = prev[k]) ids.unshift(k); return { ids, sum: dist[z.id] };
+    if (ziel == null) return null; const ids = [], pr = []; for (let k = ziel; k; k = prev[k]) { ids.unshift(node[k][0].id); pr.unshift(node[k][2]); } return { ids, pr, sum: dist[ziel] };
   }
   function offerPfad(a, pf) {   // 28-GEBIET: Karte „Kaufen für X G (mit …)“ → Tipp → Liste mit Einzelpreisen und Summe → alle kaufen
     const [name, desc] = a[L()], gold = Sr() ? Sr().gold : 0, zw = pf.ids.slice(0, -1).map(i => BY[i][L()][0]).join(' + '), arm = gold < pf.sum;
@@ -200,7 +221,7 @@
       + '<div class="gb-row"><span class="gb-pr">' + fmt(pf.sum) + ' G</span><button class="gb-n">' + tx('later') + '</button><button class="gb-y pri">' + tx('buy') + '</button></div>' + miss;
       c.querySelector('.gb-n').onclick = close; c.querySelector('.gb-y').onclick = lang; place(c); };
     const lang = () => { c.innerHTML = '<h3>' + tx('t') + ': ' + name + '</h3><p class="gb-stp">' + tx('step') + '</p><div class="gb-ls">'
-      + pf.ids.map(i => '<div class="gb-li"><span>' + BY[i][L()][0] + '</span><b>' + fmt(BY[i].cost) + ' G</b></div>').join('')
+      + pf.ids.map((i, n) => '<div class="gb-li"><span>' + BY[i][L()][0] + '</span><b>' + fmt(pf.pr ? pf.pr[n] : BY[i].cost) + ' G</b></div>').join('')   // 31-LAND: Staffelpreis je Schritt
       + '<div class="gb-li gb-sum"><span>' + tx('sum') + '</span><b>' + fmt(pf.sum) + ' G</b></div></div>'
       + '<div class="gb-row"><button class="gb-b">' + tx('back') + '</button><button class="gb-y pri"' + (arm ? ' disabled' : '') + '>' + tx('all') + '</button></div>' + miss;
       c.querySelector('.gb-b').onclick = kurz; const y = c.querySelector('.gb-y'); if (!arm) y.onclick = () => { if (buyPfad(a.id)) close(); }; place(c); };
@@ -233,8 +254,9 @@
       return S.ring >= a.ring;
     }
     if (!Array.isArray(S.gebiete)) S.gebiete = [];
+    const c = a.cost;   // 31-LAND: Preis vor dem Eintragen festhalten (sonst zählt die Staffel das neue Gebiet schon mit)
     S.gebiete.push(id); rebuild();
-    if (SIM.buyLand) SIM.buyLand(a.cost); else S.gold -= a.cost;
+    if (SIM.buyLand) SIM.buyLand(c); else S.gold -= c;
     try { window.VIEW && VIEW.lift && VIEW.lift(a); } catch (e) { /* egal */ }
     if (!leise) try { if (window.SND) { SND.play('aufwerten'); SND.scene && SND.scene('amb_wind', { gain: 0.7 }); setTimeout(() => { try { SND.sceneEnd && SND.sceneEnd(); } catch (e) { /* egal */ } }, 4200); } } catch (e) { /* egal */ }
     if (!leise) try { window.ui && ui.toast && ui.toast(tx('got', { n: a[L()][0] })); window.ui && ui.update && ui.update(); } catch (e) { /* egal */ }
@@ -256,7 +278,7 @@
     count: () => owned().length,
     RINGA,
     list: () => RINGA.concat(AREAS).map(a => ({ id: a.id, name: a[L()][0], desc: a[L()][1], cost: a.cost, owned: has(a.id), locked: lockedByChapter(a), box: a.ring ? (R => [R.x, R.y, R.x + R.w - 1, R.y + R.h - 1])(SIM.RINGS[a.ring]) : [a.x0, a.y0, a.x1, a.y1], sign: a.sign, special: !!a.special, ring: a.ring || 0, blocked: nachbarFehlt(a), weg: !!a.weg, buyable: kaufbar(a), spots: spots(a) })),   // WEG   // GEBIET: buyable, spots
-    has, buy: id => buy(id), buyPfad, pfad: id => { const p = pfad(BY[id]); return p && { ids: p.ids.slice(), sum: p.sum }; }, offer, close, areaAt, ter, gen, terAlt, terNeu, EINFAHRT, nachbarFehlt: id => !!BY[id] && nachbarFehlt(BY[id]),   // WEG   // 28-GEBIET: buy/buyPfad/pfad
+    has, buy: id => buy(id), buyPfad, pfad: id => { const p = pfad(BY[id]); return p && { ids: p.ids.slice(), pr: p.pr.slice(), sum: p.sum }; }, zahl, preis: (id, k) => BY[id] && preis(BY[id], k == null ? zahl() : k), STAFFEL, /* 31-LAND */ offer, close, areaAt, ter, gen, terAlt, terNeu, EINFAHRT, nachbarFehlt: id => !!BY[id] && nachbarFehlt(BY[id]),   // WEG   // 28-GEBIET: buy/buyPfad/pfad
     kaufbar: id => kaufbar(BY[id]),   // GEBIET
     owned(x, y) { rebuild(); return grid[y * SIM.MW + x] === 1; },
     reset() { grid = null; gridRef = null; gridLen = -1; },
