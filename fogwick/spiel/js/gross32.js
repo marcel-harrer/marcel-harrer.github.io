@@ -76,6 +76,7 @@ function sperre(tp) { if (!IDS.includes(tp) || !window.G || !G.S) return ''; con
 // ---------- Getreidespeicher: Stadt-Vorrat ----------
 const KAP = [300, 500, 750, 1000], EIN = [30, 45, 60, 80], AUS = [25, 40, 55, 70];   // [S] Fassung, Einlagern/Ausgeben je Tag
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rp = (k, d) => { try { const v = window.KRAFT32 && KRAFT32.rp ? KRAFT32.rp(k) : null; return v == null ? d : v; } catch (e) { return d; } };   /* 32-KRAFT: Speicher-Regel (Sparen / Ausgewogen = diese Werte / Verkaufen) */
 const DB = b => { try { return SIM.DB(b); } catch (e) { return BDEF[b.t] || {}; } };
 const lvOf = b => clamp(b.lv || 1, 1, 4);
 const act = b => !b.closed && !b.ohneWeg && b.betrieb !== 'leer' && (!DB(b).jobs || b.staff > 0);
@@ -83,40 +84,41 @@ const speicherB = () => { try { return G.S.b.find(b => b.t === 'kornspeicher'); 
 const saison = () => { try { return SIM.season(); } catch (e) { return 0; } };
 function st() { const s = G.S; if (!s.korn32) s.korn32 = { v: 0, d: s.day, ein: 0, aus: 0, exp: 0, h: [] }; return s.korn32; }
 const einF = () => saison() === 2 ? 1.5 : 1, ausF = () => saison() === 3 ? 1.5 : 1;
-const einFrei = (k, lv) => Math.max(0, EIN[lv - 1] * einF() - k.ein);
+const einFrei = (k, lv) => Math.max(0, EIN[lv - 1] * einF() * rp('einF', 1) /* 32-KRAFT */ - k.ein);
 // Ausgeben je Abnehmer-Gruppe mit eigenem Tagesdeckel: Läden (eco) voller Deckel, Mühle/Brauerei (feld_<Ware>) je der halbe – so bekommt die Mühle auch etwas, wenn die Läden zuerst dran sind
 const ausFrei = (k, lv, ch) => { const A = k.ac || (k.ac = {}); return Math.max(0, AUS[lv - 1] * ausF() * (ch === 'eco' ? 1 : 0.5) - (A[ch] || 0)); };
 // Tageswechsel des Speichers (einmal je Spieltag, aus ecoDay): gestern merken, Ertrag (Absatz) aus Umschlag und Füllstand, bei fast voll ein wenig Export
 function tag(b, k) { if (k.d === G.S.day) return; const lv = lvOf(b), cap = KAP[lv - 1];
   k.h.push([Math.round(k.ein), Math.round(k.aus), Math.round(k.v)]); if (k.h.length > 14) k.h.shift();
   const um = clamp((k.ein + k.aus) / (EIN[lv - 1] + AUS[lv - 1]) * 1.6, 0, 1), fill = clamp(k.v / cap, 0, 1);
-  k.exp = 0; if (fill > 0.85) { k.exp = Math.round(k.v * 0.03); k.v -= k.exp; }
+  k.exp = 0; if (fill > rp('expAb', 0.85)) { k.exp = Math.round(k.v * rp('expAnt', 0.03)); k.v -= k.exp; }   /* 32-KRAFT: Regel */
   b.absatz = clamp(0.55 + 0.3 * fill + 0.45 * um + (k.exp ? 0.1 : 0), 0.55, 1.2);
   k.d = G.S.day; k.ein = 0; k.aus = 0; k.ac = {}; }
 // Ausgeben (einfach): fällt die Lieferung unter den gewohnten Schnitt der letzten Tage (Missernte, Hof zu, Personal fehlt), deckt der Speicher die Lücke.
 // Ist er mehr als halb voll, hilft er auch bei Dauer-Mangel mit (so bleibt immer eine Reserve für schlechte Tage).
 const schnitt = (k, ch, x) => { const A = k.avg || (k.avg = {}), o = A[ch]; if (!o || o.d !== G.S.day) A[ch] = { d: G.S.day, v: o ? o.v * 0.75 + x * 0.25 : x, alt: o ? o.v : x }; return A[ch].alt; };
 function ausgeben(k, lv, ch, hat, braucht) { const alt = schnitt(k, ch, hat), fill = k.v / KAP[lv - 1]; if (braucht <= hat) return 0;
-  const luecke = Math.max(0, Math.min(braucht, alt) - hat), dauer = fill > 0.5 ? (braucht - hat) * (fill - 0.5) * 2 : 0;
+  const luecke = Math.max(0, Math.min(braucht, alt) - hat), th = rp('dauer', 0.5), dauer = fill > th ? (braucht - hat) * (fill - th) / (1 - th) : 0;   /* 32-KRAFT: Regel (0,5 = wie bisher) */
   const x = Math.floor(Math.min(Math.max(luecke, dauer), k.v, ausFrei(k, lv, ch))); if (x <= 0) return 0; k.v -= x; k.aus += x; k.ac[ch] = (k.ac[ch] || 0) + x; return x; }
 // Haken ecoDay (vor der Verteilung an die Läden): Rückgabe = zusätzliche Bauernware aus dem Vorrat
 function eco(need, prod) { try { theaterTag(); } catch (e) { console.warn('gross32 theater', e); }
   const b = speicherB(); if (!b) return 0; const k = st(); tag(b, k); if (!act(b)) return 0; return ausgeben(k, lvOf(b), 'eco', prod, need); }
 // Haken ecoDay (nach der Verteilung): übrig gebliebene Bauernware kauft die Genossenschaft (Bauern verkaufen mehr). Rückgabe = eingelagerte Menge.
 function ecoEin(avail) { const b = speicherB(); if (!b || !act(b) || !(avail > 0)) return 0; const k = st(), lv = lvOf(b);
-  const x = Math.floor(Math.min(avail * 0.6, KAP[lv - 1] - k.v, einFrei(k, lv))); if (x <= 0) return 0; k.v += x; k.ein += x; return x; }
+  const x = Math.floor(Math.min(avail * rp('ein', 0.6) /* 32-KRAFT */, KAP[lv - 1] - k.v, einFrei(k, lv))); if (x <= 0) return 0; k.v += x; k.ein += x; return x; }
 // Haken ketteDay (Rohware „Korn vom Feld“ für Mühle und Brauerei): fehlt Korn → aus dem Vorrat; Überschuss → zur Hälfte einlagern
 function feld(g, roh, prod, capF) { const b = speicherB(); if (!b || !act(b)) return roh; const k = st(), lv = lvOf(b); let dem = 0; for (const p of prod) dem += capF(p);
   if (roh < dem) return roh + ausgeben(k, lv, 'feld_' + g, roh, dem);
-  schnitt(k, 'feld_' + g, roh); const x = Math.floor(Math.min((roh - dem) * 0.5, KAP[lv - 1] - k.v, einFrei(k, lv))); if (x > 0) { k.v += x; k.ein += x; } return roh; }
+  schnitt(k, 'feld_' + g, roh); const x = Math.floor(Math.min((roh - dem) * rp('feldEin', 0.5) /* 32-KRAFT */, KAP[lv - 1] - k.v, einFrei(k, lv))); if (x > 0) { k.v += x; k.ein += x; } return roh; }
 // ---------- Theater: Ansehen jeden Abend, alle 14 Tage Premiere ----------
 const STUECKE = ['The Fog Over Miller\u2019s Pond', 'A Ghost in Row Thirteen', 'Harvest Moon Follies', 'The Mayor\u2019s Lost Hat', 'Love at the Lantern Fair', 'Thunder Over Hollow Works', 'Our Little Valley', 'The Brass Band Mystery'];
-const stueck = () => STUECKE[Math.floor(((G.S && G.S.day) || 0) / 14) % STUECKE.length];
+const stueck = () => { try { const x = window.KRAFT32 && KRAFT32.titel && KRAFT32.titel(); if (x) return x; } catch (e) { /* egal */ } return STUECKE[Math.floor(((G.S && G.S.day) || 0) / 14) % STUECKE.length]; };   /* 32-KRAFT: gewählte Sparte bestimmt das Stück */
 const bisPremiere = () => { const d = (G.S && G.S.day) || 0; return (6 - d % 14 + 14) % 14; };
 function theaterTag() { const s = G.S, b = s && s.b.find(x => x.t === 'theater'); if (!b || !act(b)) return; const t32 = s.thea32 || (s.thea32 = { d: -1 }); if (t32.d === s.day) return; t32.d = s.day;
   try { G.debug.fame(0.7 + 0.15 * lvOf(b), 'kultur'); } catch (e) { /* egal */ }
-  if (bisPremiere() === 0) { try { G.debug.fame(2 + lvOf(b) * 0.5, 'kultur'); G.addHerz && G.addHerz(1); } catch (e) { /* egal */ }
-    try { window.ui && ui.toast && ui.toast(window.t('s_g32_premT', { s: stueck() })); } catch (e) { /* egal */ } } }
+  if (bisPremiere() === 0) { let kr = false; try { kr = !!(window.KRAFT32 && KRAFT32.premiere && KRAFT32.premiere(b)); } catch (e) { console.warn('kraft32 premiere', e); }   /* 32-KRAFT: Besetzung, Sparte, Album (eigene Meldung) */
+    try { G.debug.fame(2 + lvOf(b) * 0.5, 'kultur'); G.addHerz && G.addHerz(1); } catch (e) { /* egal */ }
+    if (!kr) try { window.ui && ui.toast && ui.toast(window.t('s_g32_premT', { s: stueck() })); } catch (e) { /* egal */ } } }
 // ---------- Gebäudekarte: Füllstand (Zeilen + Balken), Theater-Programm, Kaufhaus-Abteilungen ----------
 const tt = (k, o) => { try { return window.t(k, o); } catch (e) { return k; } };
 const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, window.LANG === 'en' ? ',' : '.');
@@ -138,5 +140,5 @@ function anschluss() {
     document.head.appendChild(s); }
   return true; }
 { let n = 0; (function an() { let ok = false; try { ok = anschluss(); } catch (e) { /* egal */ } if (!ok && ++n < 120) setTimeout(an, 250); })(); }
-window.GROSS32 = { IDS, BDEF, AURA, KOMBO, NEB, KAP, EIN, AUS, reg, sperre, eco, ecoEin, feld, st, karte, balken, stueck, bisPremiere };
+window.GROSS32 = { IDS, BDEF, AURA, KOMBO, NEB, KAP, EIN, AUS, reg, sperre, eco, ecoEin, feld, st, karte, balken, stueck, bisPremiere, STUECKE, speicherB, act };   /* 32-KRAFT: STUECKE, speicherB, act */
 })();
