@@ -185,6 +185,7 @@ const CATS = [
 { const RK = window.REPARATUR_KATALOG; if (RK) { const A = window.ART2, pub = CATS.find(c => c.id === 'public'), srv = CATS.find(c => c.id === 'services');   // REPARATUR R1: Bauhof + Plumbing & Electric
   for (const id in RK.BDEF_NEU) if (!BDEF[id]) { BDEF[id] = JSON.parse(JSON.stringify(RK.BDEF_NEU[id])); if (!(A && A.has(id + '1'))) { BDEF[id].hidden = 1; delete BDEF[id].tags; } }   // ohne fertige Grafik: nicht baubar, nicht wünschbar (alte Stände laufen trotzdem)
   if (A && A.has('bauhof1')) { pub.items.push('bauhof'); pub.subs.find(s => s.id === 'dienste').items.push('bauhof'); } if (A && A.has('handwerk1')) srv.items.push('handwerk'); } }
+if (window.GEB32) GEB32.reg(BDEF, CATS);   /* 32-NEU: Getränkemarkt, Brauerei, Gärtnerei, Imkerei (js/gebaeude32.js) */
 if (window.SCHULEN_DEF) SCHULEN_DEF.reg(BDEF, CATS, { addPerson, leaveTown, unitFor });   // 29-SCHULE: Hauptschule + College-Gelände (js/schulen.js), Helfer für Studenten (Einzug/Heimfahrt)
 for (const k in BDEF) {
   const d = BDEF[k]; d.id = k; d.stufe = d.tier; d.house = d.cap || 0; d.home = d.cap ? 1 : 0; d.appeal = d.fx && d.fx.P || 0;
@@ -207,6 +208,7 @@ const LVART = { studentenheim: 'dorm', seniorenheim: 'senior', wohnwagen: 'wagen
 const LVA = { bungalow: 'bungalow', reihenhaus: 'rowhouse', hof: 'farm', huehner: 'henhouse', landmaschinen: 'farmshop', kiosk: 'kiosk', gemischt: 'general', grossmarkt: 'wholesale', imbiss: 'snack', cafe: 'cafe', wirtshaus: 'inn', baumarkt: 'diy', waschsalon: 'laundry', tankstelle: 'gas', minigolf: 'minigolf', rathaus: 'townhall', park: 'park', friedhof: 'cemetery', bushalt: 'busstop', sparkasse: 'savings' };
 for (const k of W1IDS) LVA[k] = k;
 LVA.bauhof = 'bauhof'; LVA.handwerk = 'handwerk'; LVA.talbaum = 'talbaum'; LVA.girlande = 'girlande';   // NA26: js/art-nachbar.js   // REPARATUR R2: Grafik bauhof1…4 / handwerk1…4 (Welt/Grafik-Agent)   // WELLE 1: Stufe 1 = <id>, dann <id>2…4 (js/art-neu.js)
+if (window.GEB32) for (const k of GEB32.IDS) LVA[k] = k;   /* 32-NEU: Stufe 1 = <id>, dann <id>2…4 (js/art-neu32.js) */
 const artOf = (tp, lv) => { lv = lv || 1; if (LVART[tp]) return LVART[tp] + lv; const A = window.ART2, k = LVA[tp]; if (k && A && A.has(k + lv)) return k + lv; return window.ARTID ? ARTID(tp) : tp; };
 for (const c of CATS) { Object.defineProperty(c, 'name', { get: () => t('s_cat_' + c.id) }); if (c.subs) for (const s of c.subs) Object.defineProperty(s, 'name', { get: () => t('s_sub_' + s.id) }); }
 const BORDER = [].concat(...CATS.map(c => c.items));
@@ -268,6 +270,7 @@ const GW = { alle: { laerm: 1, gruen: 1, geruch: 1, verkehr: 1, sicher: 1, leben
   rentner: { laerm: 1.8, gruen: 1.6, geruch: 1, verkehr: 1.2, sicher: 1.5, leben: 0.4, licht: 1.6 }, pendler: { laerm: 1, gruen: 0.9, geruch: 1, verkehr: -0.6, sicher: 1, leben: 1, licht: 1 } };
 AURA.talbaum = [['gruen', 1, 2]]; AURA.girlande = [['leben', 1, 2], ['licht', -1, 1, 'licht2']];   // NA26
 if (window.REPARATUR_KATALOG) for (const k in REPARATUR_KATALOG.AURA_NEU) if (!AURA[k]) AURA[k] = REPARATUR_KATALOG.AURA_NEU[k];   // REPARATUR R3
+if (window.GEB32) for (const k in GEB32.AURA) if (!AURA[k]) AURA[k] = GEB32.AURA[k];   /* 32-NEU */
 for (const k in AURA) if (BDEF[k]) { const a = AURA[k]; BDEF[k].au = a; BDEF[k].lg = [Math.round(a.reduce((s, e) => s + e[1], 0)), Math.max(...a.map(e => e[2]))]; }
 { const FD = window.FLAECHE && FLAECHE.FLDEF; for (const k in BDEF) { const d = BDEF[k]; if (!d.fl && !d.flAb || d.au) continue; const a = d.flAb ? [] : FD && FD[d.fl] ? FD[d.fl].wirk.au.map(x => x.slice()) : [];   // FLAECHE: Ausstrahlung der Flächen-Werkzeuge = Eichgröße aus FLDEF
   d.au = a; d.lg = a.length ? [Math.round(a.reduce((s2, e) => s2 + e[1], 0)), Math.max(...a.map(e => e[2]))] : [0, 0]; } }
@@ -952,6 +955,7 @@ const KETTE = { mehl: { von: 'muehle', roh: 'feld', an: ['baeckerei', 'supermark
   holz: { von: 'saegewerk', roh: 'frei', an: ['schreinerei', 'baufirma'] }, moebel: { von: 'schreinerei', roh: 'frei', an: ['moebelhaus'] }, ziegel: { von: 'steinbruch', roh: 'frei', an: ['baufirma'] }, wartung: { von: 'werkstatt', roh: 'frei', an: ['autohaendler', 'taxi'] },
   obst: { von: 'orchard', roh: 'frei', an: ['farmstand'], min: 0.6 } };   // WELLE 1: Obstgarten → Hofladen (Obst verdirbt nicht ganz: Absatz mind. 60 %)
 KETTE.milch.roh2 = 'dairyfarm';   // WELLE 1: Kuhstall liefert Rohmilch an die Molkerei wie ein Hof
+if (window.GEB32) GEB32.kette(KETTE);   /* 32-NEU: Bier & Limo, Getränke, Gemüse, Blumen, Honig */
 const braucht = tp => Object.keys(KETTE).filter(g => KETTE[g].an.includes(tp));
 const ketteOffen = g => !window.STORY || !!S.story.done.felder;
 function ketteDay() {
@@ -959,13 +963,15 @@ function ketteDay() {
   const sped = S.b.filter(b => b.t === 'spedition' && act(b)), spedHat = c => sped.find(s => Math.abs(s.x - c.x) + Math.abs(s.y - c.y) <= DB(s).cover);
   for (const b of S.b) { if (braucht(b.t).length) { b.kette = {}; b.ketteF = 1; } if (b.t === 'spedition') b.tour = 0; }
   lieferQ = []; if (window.VERK) VERK.start();   // 29-VERK: 4er-Regel, Plan je Tag
+  const abs2 = new Map(), mac2 = new Map();   /* 32-NEU */
   for (const g in KETTE) { const K = KETTE[g], prod = S.b.filter(b => b.t === K.von && act(b)); let roh = K.roh === 'frei' ? 999 : 0; for (const b of S.b) { if ((b.t !== K.roh && b.t !== K.roh2) || b.closed) continue; if (K.roh === 'feld') { if (!b.brach) roh += 5; } else if (act(b)) roh += 40; } if (K.roh === 'feld') roh += S.flRoh || 0;   /* FLAECHE: Feld-Flächen */
     for (const p of prod) { p.lager = Math.round(Math.min(DB(p).prodCap * clamp(leistung(p), 0.4, 1.1), roh / prod.length)); p.rohFehlt = roh < 1 ? 1 : 0; p.verkauft = 0; }
     for (const c of S.b) { if (!K.an.includes(c.t) || !act(c)) continue; let need = Math.max(3, Math.round((DB(c).exp || 8) * 0.5)); let why = prod.length ? 'knapp' : 'kein', got = null, via = null; const vk = window.VERK ? VERK.pick(g, c) : null;   // 29-VERK
       if (vk) { got = vk.got || null; via = vk.via || null; if (vk.why) why = vk.why; if (vk.need) need = vk.need; } else for (const p of prod) { if (p.lager - p.verkauft < need) continue; const sp = spedHat(c); if (near(p, c)) { got = p; via = sp || null; break; } if (sp) { got = p; via = sp; break; } why = sped.length ? 'weit2' : 'weit'; }
       if (got) { got.verkauft += need; c.kette[g] = 1; c.ketteF *= vk && vk.f ? vk.f : 1.15; /* 29-VERK */ if (via) { via.tour++; lieferQ.push({ s: via.id, a: got.id, b: c.id, g }); } } else { c.kette[g] = why; if (ketteOffen(g) && (why !== 'kein' || S.stage >= 1)) c.ketteF *= vk && vk.fm != null ? vk.fm : 0.92; } }   /* im Dorf nur ein Hinweis, solange es den Erzeuger noch gar nicht gibt */
-    if (!K.keep) /* 31-KETTE2: Eier – Hühnerhof-Absatz bleibt */ { const mn = K.min || 0.35; for (const p of prod) p.absatz = p.lager > 0 ? clamp(mn + 0.75 * p.verkauft / p.lager, mn, 1.1) : Math.min(0.2, mn); } }
-  for (const b of S.b) { if (b.ketteF && window.VERK) b.ketteF = VERK.deckel(b, b.ketteF);   /* 29-VERK: Deckel 0,80–1,45 */ if (b.ketteF) b.supF = (DB(b).ware ? (b.supF || 1) : 1) * b.ketteF;   /* WELLE 1: ohne Ware-Lieferung nicht mehr Tag für Tag aufmultiplizieren */ if (b.t === 'spedition') b.absatz = clamp(0.3 + b.tour * 0.18, 0.3, 1.3); }
+    if (!K.keep) /* 31-KETTE2: Eier – Hühnerhof-Absatz bleibt */ { const mn = K.min || 0.35; for (const p of prod) { const a = p.lager > 0 ? clamp(mn + 0.75 * p.verkauft / p.lager, mn, 1.1) : Math.min(0.2, mn); p.absatz = abs2.has(p) ? Math.max(abs2.get(p), a) : a; abs2.set(p, p.absatz); if (DB(p).macht === g) mac2.set(p, [p.lager, p.verkauft, p.rohFehlt]); } } }   /* 32-NEU: Betrieb mit 2 Waren (Gärtnerei) – der bessere Absatz zählt, Lager/Verkauf zeigt die Hauptware */
+  for (const [p, x] of mac2) { p.lager = x[0]; p.verkauft = x[1]; p.rohFehlt = x[2]; }   /* 32-NEU */
+  for (const b of S.b) { if (b.ketteF && window.VERK) b.ketteF = VERK.deckel(b, b.ketteF);   /* 29-VERK: Deckel 0,80–1,45 */ if (b.ketteF && b.absatz != null && DB(b).kfAbs) b.absatz = clamp(b.absatz * b.ketteF, 0, 1.25);   /* 32-NEU: Brauerei – Obst/Honig aus dem Ort heben den Absatz */ if (b.ketteF) b.supF = (DB(b).ware ? (b.supF || 1) : 1) * b.ketteF;   /* WELLE 1: ohne Ware-Lieferung nicht mehr Tag für Tag aufmultiplizieren */ if (b.t === 'spedition') b.absatz = clamp(0.3 + b.tour * 0.18, 0.3, 1.3); }
 }
 function ketteLines(b) { const o = [], d = DB(b); if (b.closed || b.betrieb === 'leer') return o;
   if (d.macht) { const K = KETTE[d.macht]; o.push(b.rohFehlt ? t('s_ke_roh_' + K.roh) : t('s_ke_lager', { g: t('s_gut_' + d.macht), n: b.lager || 0, v: b.verkauft || 0 })); }
@@ -2172,6 +2178,7 @@ const KOMBO = [['orchard', 'farmstand'], ['dairyfarm', 'molkerei'], ['dairyfarm'
   ['spielhalle', 'comics'], ['comics', 'pizzeria'], ['spielhalle', 'pizzeria'], ['computers', 'comics'], ['computers', 'spielhalle'], ['florist', 'chapel'], ['florist', 'friedhof'], ['pharmacy', 'arzt'], ['vet', 'dairyfarm'], ['vet', 'hof'],
   ['bmx', 'skatepark'], ['skatepark', 'hangout'], ['carwash', 'tankstelle'], ['carwash', 'autohaendler'], ['photo', 'square'], ['salon', 'photo'], ['square', 'cafe'], ['square', 'grange'], ['postoffice', 'rathaus'],
   ['sportsground', 'lido'], ['villa', 'lido'], ['phonebox', 'square'], ['phonebox', 'motel'], ['grange', 'chapel'], ['apartments', 'supermarkt'], ['salon', 'florist']];
+if (window.GEB32) KOMBO.push(...GEB32.KOMBO);   /* 32-NEU */
 const KOMBO_P = {}; for (const [a, b] of KOMBO) { (KOMBO_P[a] = KOMBO_P[a] || []).push(b); (KOMBO_P[b] = KOMBO_P[b] || []).push(a); }
 const KOMBO_R = 5, KOMBO_V = 0.08;
 let komboK = '', komboC = new Map(), wohlSet = new Set();

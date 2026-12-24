@@ -199,7 +199,7 @@ function rentDay(mig) { const s = S(); let n = 0;
 
 // ---------------------------------------------------------------- Brauerei macht auch Saft/Limo (Entscheidung 2) – greift, sobald es die Brauerei gibt
 const WAREN = { brauerei: ['bier', 'saft', 'limo'] };
-function brauerei() { const K = KET(); if (!G.BDEF.brauerei || !K || K.saft) return; K.saft = { von: 'orchard', roh: 'frei', an: ['brauerei'], extra: 1, min: 0.6 }; }
+function brauerei() { /* 32-NEU: Saft/Limo läuft über Obst → Brauerei (Zusatz-Ware in verknuepfung.js); eine eigene Ware „saft“ vom Obstgarten würde dessen Obst-Absatz überschreiben */ }
 
 // ---------------------------------------------------------------- Ansicht: Reiter „Firmen“ (Liste → Firmenkarte → Auswahl)
 let host = null, ansicht = { k: 'liste' }, cb = null;

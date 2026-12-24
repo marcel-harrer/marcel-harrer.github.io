@@ -34,7 +34,12 @@ const act = b => !b.closed && b.betrieb !== 'leer' && (!DB(b).jobs || b.staff > 
 /* 31-KETTE2: Gastronomie wie in echt – Brötchen (Imbiss), Milch (Wirtshaus, Hofladen), Obst (Diner-Kuchen, Kiosk-Saft, Wirtshaus-Most), Eier vom Hühnerhof (Frühstück, Kuchen, Eis) */
 const NEB = { mehl: ['gemischt', 'pizzeria', 'cafe', 'diner', 'wirtshaus', 'grossmarkt', 'imbiss'], milch: ['gemischt', 'baeckerei', 'pizzeria', 'diner', 'kiosk', 'grossmarkt', 'wirtshaus', 'farmstand'],
   fleisch: ['gemischt', 'pizzeria', 'diner', 'grossmarkt'], obst: ['gemischt', 'supermarkt', 'eisdiele', 'baeckerei', 'cafe', 'grossmarkt', 'diner', 'kiosk', 'wirtshaus'], ziegel: ['baumarkt'],
-  eier: ['diner', 'cafe', 'baeckerei', 'gemischt', 'supermarkt', 'eisdiele', 'farmstand', 'grossmarkt'] };
+  eier: ['diner', 'cafe', 'baeckerei', 'gemischt', 'supermarkt', 'eisdiele', 'farmstand', 'grossmarkt'],
+  /* 32-NEU: Brauerei → Lokale, Getränkemarkt → Lokale/Freizeit, Gärtnerei → Küchen/Läden, Imkerei → Bäckerei/Café … (alles Zusatz-Ware, ohne Abzug, Deckel +15 %) */
+  bier: ['wirtshaus', 'diner', 'pizzeria', 'disco', 'bowling', 'grossmarkt'], getraenke: ['wirtshaus', 'diner', 'pizzeria', 'imbiss', 'cafe', 'kiosk', 'disco', 'bowling', 'kino', 'eisdiele', 'lido', 'supermarkt', 'gemischt', 'spielhalle', 'rollschuh', 'sportsground', 'minigolf'],
+  gemuese: ['pizzeria', 'diner', 'wirtshaus', 'imbiss', 'gemischt', 'supermarkt', 'farmstand', 'cafe', 'grossmarkt'], blumen: ['supermarkt', 'cafe', 'gemischt', 'wirtshaus'], honig: ['baeckerei', 'cafe', 'farmstand', 'gemischt', 'supermarkt', 'brauerei', 'kiosk', 'eisdiele'] };
+{ const add = (g, l) => { if (NEB[g]) for (const t of l) if (!NEB[g].includes(t)) NEB[g].push(t); }; add('obst', ['brauerei', 'getraenkemarkt']); add('milch', ['getraenkemarkt']); }   /* 32-NEU: Saft/Limo aus Obst, Milch im Getränkemarkt */
+const ABZ0 = new Set(safe(() => window.GEB32 && GEB32.ABZ0, null) || []);   /* 32-NEU: Stamm-Abnehmer ohne Abzug (bier:getraenkemarkt, blumen:florist) – zuerst bedient, fehlt die Ware, kostet es nichts */
 const NEBMAX = 1.15;
 { const KK = K(), BD = safe(() => G.BDEF, {}) || {}; if (!KK.eier && BD.huehner) KK.eier = { von: 'huehner', roh: 'frei', an: [], keep: 1 };   /* 31-KETTE2: keep = Hühnerhof-Absatz bleibt wie bisher (ecoDay) */
   for (const g in NEB) { const x = KK[g]; if (!x) continue; for (const tp of NEB[g]) { if (!BD[tp]) continue; NEU.add(g + ':' + tp); if (!x.an.includes(tp)) x.an.push(tp); } }
@@ -67,13 +72,13 @@ function planG(g, store, write) {
     if (done) continue; if (write) delete v.a[c.id + ':' + g];
     const frei = prod.some(x => x.used.length < x.n), voll = prod.length && !frei && prod.some(x => x.n > 0);
     const why = !prod.length ? 'kein' : frei ? (sp.length ? 'weit2' : 'weit') : 'knapp';
-    res.set(c.id, { why, voll: !!voll, fern: frei, fm: NEU.has(g + ':' + c.t) ? 1 : F_AUS }); } }
+    res.set(c.id, { why, voll: !!voll, fern: frei, fm: NEU.has(g + ':' + c.t) || ABZ0.has(g + ':' + c.t) ? 1 : F_AUS }); } }   /* 32-NEU: ABZ0 */
   return (store[g] = { res, prod });
 }
 // Tages-Lauf (aus sim.js ketteDay): start() setzt zurück, pick() liefert je Abnehmer und Gut das Ergebnis
 let RUN = {};
 function start() { RUN = {}; try { hofPlan(true); } catch (e) { /* egal */ } }
-function pick(g, c) { if (schutz() && !NEU.has(g + ':' + c.t)) return null; if (!RUN[g]) planG(g, RUN, true); return RUN[g].res.get(c.id) || null; }
+function pick(g, c) { if (schutz() && !NEU.has(g + ':' + c.t) && !ABZ0.has(g + ':' + c.t)) return null;   /* 32-NEU: ABZ0 */ if (!RUN[g]) planG(g, RUN, true); return RUN[g].res.get(c.id) || null; }
 function deckel(b, f) { let fn = 1;   /* 31-KETTE: fehlende Zusatz-Ware nicht als Lücke führen (Firmen, Baufirma), Nebenwaren zusammen höchstens +15 % */
   for (const g of braucht(b.t)) { if (!NEU.has(g + ':' + b.t) || !b.kette) continue; if (b.kette[g] !== 1) { delete b.kette[g]; continue; } const r = RUN[g] && RUN[g].res.get(b.id); if (r && r.got && r.f) fn *= r.f; }
   if (fn > NEBMAX) f = f / fn * NEBMAX;
@@ -115,7 +120,7 @@ function flF(id, lm) { if (schutz()) return lm ? 1.25 : 1; const z = safe(() => 
 
 // ---------- Auswertung je Gebäude (für Karte, Firmen, Tests) ----------
 function info(b) { if (!b || b.closed) return null; const P = disp(), H = hofPlan(), o = { b, liefert: [], wartet: [], bekommt: [], plaetze: 0, belegt: 0, rolle: '' };
-  for (const g of vonG(b.t)) { const pl = P[g]; if (!pl) continue; const me = pl.prod.find(x => x.p === b); o.rolle = 'lief'; o.g = g; o.plaetze = me ? me.n : 0; o.lvPl = lvPl(b);
+  for (const g of vonG(b.t)) { const pl = P[g]; if (!pl) continue; const me = pl.prod.find(x => x.p === b); o.plaetze = (o.rolle === 'lief' ? o.plaetze : 0) + (me ? me.n : 0); /* 32-NEU: 2 Waren = Plätze je Ware */ o.rolle = 'lief'; o.g = o.g || g; o.lvPl = lvPl(b);
     for (const [cid, r] of pl.res) { const c = S().b.find(x => x.id === cid); if (!c) continue; if (r.got === b) o.liefert.push({ id: c.id, t: c.t, g, d: md(b, c), via: r.via, f: r.f, abs: 0.75 / Math.max(1, me ? me.n : 1) }); else if (!r.got && (r.voll || r.fern)) o.wartet.push({ id: c.id, t: c.t, g, d: md(b, c), weit: !r.voll && r.fern }); }
     o.roh = !!b.rohFehlt; }
   if (HS[b.t]) { const x = H[b.t] && H[b.t].sup.find(q => q.b === b); o.rolle = 'hs'; o.plaetze = x ? x.n : 0; o.lvPl = lvPl(b);

@@ -1,0 +1,337 @@
+// Fogwick – Grafik „Neue Gebäude 32“, Etappe 1a (Stil wie HD-Phase 2 / js/art-hd-a.js): Getränkemarkt „Fizz & Barrel“ (3×2),
+// Brauerei „Old Fogger Brewing Co.“ (3×3), Gärtnerei „Dewleaf Market Garden“ (3×2), Imkerei „Humblebee Apiary“ (2×2).
+// Je 4 Ausbaustufen (<id> = Stufe 1, <id>2 … <id>4), Grundstück von Anfang an in Endgröße. Alle vier Seiten sind von Hand gezeichnet
+// (kein nachträglicher Rückwand-Ersatz), Schilder vorne und hinten lesbar. Eine Geometrie für normal (1) und HD (2).
+// Werkzeug: WART.K2.HDA (js/art-hd-a.js, // 32-NEU). Lädt nach art-hd-a.js; auch im Bau-Thread (js/hdworker.js).
+(() => {
+'use strict';
+const K = window.WART && WART.K2, H = K && K.HDA; if (!K || !H) { console.warn('art-neu32: WART.K2.HDA fehlt'); return; }
+const { def, P, C, E, lin, mulc, mixc, hash, fbm, pick } = K, HD = K.hd;
+const { F, TOP, G, B, CYL, T, Tt, BMP, WIN, DOOR, AWN, NEON, TUBE, LAMP, CHAIN, TUB, BED, HEDGE, BUSH, TREE, BENCH, BIN, PARASOL, TABLE, FLAG, CAR, BIKE, SHED, STAND, DISCY, GABLE, ARCHWIN, BARREL, FENCE, FLAT, LIGHT,
+  gAsph, gBet, gLawn, gKies, gTile, mPutz, mSiding, mVSid, mKlink, rKies, mLeaf, VA, ttw, tw, vis, FXY, PL, NRM, H2, px, fnOf, BLOOM, GLO, GLU, HIGL, NAVY, TYRE, TERRA, DARK, W1 } = H;
+const reg = (id, fw, fh, tops, fn) => tops.forEach((t, i) => def(i ? id + (i + 1) : id, fw, fh, t, (m, v) => { if (m.rec) return; fn(m, v, i + 1); }));
+const HONIG = lin('#e8a62a'), HONIGD = lin('#b8741a'), HONIGH = lin('#ffd36a'), WACHS = lin('#f2dc8c'), HOLZ = lin('#b88a52'), HOLZD = lin('#7a5632'), LAV = lin('#9a7ad0'), SALAT = lin('#8cc85a'), KOHL = lin('#5a9a5a'),
+  TOM = lin('#d8402a'), MOEHRE = lin('#e8822a'), KUPF = lin('#c8763c'), KUPFD = lin('#8a4a24'), STAHL = lin('#c8d0d6'), BIER = lin('#e0a028'), KRONE = lin('#d8b048');
+const ZZ = m => m.K > 1 ? 0.5 : 1;   // ein Bildpunkt (Schritt der feinen Bauteile)
+// Text mittig auf einer Fläche (a0…a1 = Weltbereich), beidseitig nutzbar
+function TC(m, f, pl, a0, a1, z, s, col, op) { const w = tw(s, (op && op.size) || 1); T(m, f, pl, (a0 + a1) / 2 - w / 2, z, s, col, op); }
+function TCt(m, f, pl, a0, a1, z, s, col, glow, bias) { const w = ttw(m, s); Tt(m, f, pl, Math.round(((a0 + a1) / 2 - w / 2) * 2) / 2, z, s, col, glow, bias); }
+// Schildtafel quer zur Y-Achse (vorne/hinten lesbar), mit Rahmen; lines: Zeilen von oben; op: bg, fg, rim, glow, size
+function boardY(m, x0, x1, y, z0, lines, op) { op = op || {}; const sz = op.size || 1, lh = 6 * sz, h = lines.length * lh + 2, bg = op.bg || P.anthr, rim = op.rim || HOLZD;
+  B(m, x0, y - 0.5, z0, x1, y + 0.5, z0 + h, (o, u, vv, w, hh, f) => { const e = u < 0.6 || u > w - 0.6 || vv < 0.6 || vv > hh - 0.6; o.c = e || f === 'x' || f === 'l' ? rim : bg; o.sp = 0.15; if (!e && op.glow && (f === 'y' || f === 'b')) o.e = E(bg, op.glow * 0.25); }, o => { o.c = rim; });
+  lines.forEach((s, i) => { const fg = Array.isArray(op.fg) ? op.fg[i % op.fg.length] : op.fg || P.creme; for (const f of 'yb') TC(m, f, f === 'y' ? y + 0.5 : y - 0.5, x0, x1, z0 + 1.5 + (lines.length - 1 - i) * lh, s, fg, { size: sz, glow: op.glow, bias: 1.4 }); });
+  return z0 + h; }
+// dasselbe quer zur X-Achse (rechts/links lesbar)
+function boardX(m, y0, y1, x, z0, lines, op) { op = op || {}; const sz = op.size || 1, lh = 6 * sz, h = lines.length * lh + 2, bg = op.bg || P.anthr, rim = op.rim || HOLZD;
+  B(m, x - 0.5, y0, z0, x + 0.5, y1, z0 + h, (o, u, vv, w, hh, f) => { const e = u < 0.6 || u > w - 0.6 || vv < 0.6 || vv > hh - 0.6; o.c = e || f === 'y' || f === 'b' ? rim : bg; o.sp = 0.15; if (!e && op.glow && (f === 'x' || f === 'l')) o.e = E(bg, op.glow * 0.25); }, o => { o.c = rim; });
+  lines.forEach((s, i) => { const fg = Array.isArray(op.fg) ? op.fg[i % op.fg.length] : op.fg || P.creme; for (const f of 'xl') TC(m, f, f === 'x' ? x + 0.5 : x - 0.5, y0, y1, z0 + 1.5 + (lines.length - 1 - i) * lh, s, fg, { size: sz, glow: op.glow, bias: 1.4 }); });
+  return z0 + h; }
+// kleine Punkte (Bienen, Glühwürmchen-Lichter): immer sichtbar, kein Schatten
+function dots(m, cx, cy, cz, n, rad, sd, cols, glow) { for (let k = 0; k < n; k++) { const a = hash(k, 1, sd) * 6.283, r = rad * (0.3 + 0.7 * hash(k, 2, sd)), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, z = cz + (hash(k, 3, sd) - 0.5) * rad * 0.8, c = cols[k % cols.length];
+  const o = m.reset(); o.c = c; o.fine = true; o.noH = true; o.bias = 2; if (glow) o.e = E(c, glow); m.put(x, y, z, 0, 0, 1); if (m.K > 1) { const o2 = m.reset(); o2.c = P.schwarz; o2.fine = true; o2.noH = true; o2.bias = 2; m.put(x + 0.25, y, z, 0, 0, 1); } } }
+// Pfosten (eckig, rundum)
+const post = (m, x, y, h, col, r) => { r = r || 0.5; B(m, x - r, y - r, 0, x + r, y + r, h, (o, u, vv) => { o.c = mulc(col, 0.9 + (vv % 2 < 0.5 ? 0.1 : 0)); }, mulc(col, 1.1)); };
+// Holzkiste / Steige (offen oben), fill = Inhalt (Farbe oder Funktion)
+function crate(m, x, y, z, w, d, h, col, fill) { B(m, x, y, z, x + w, y + d, z + h, (o, u, vv, ww, hh) => { o.c = mulc(col, (vv % 1.2) < 0.4 ? 0.72 : 0.95 + H2(u, vv, 7) * 0.1); if (u < 0.4 || u > ww - 0.4) o.c = mulc(col, 0.78); }, (o, u, vv, X, Y) => { const e = u < 0.5 || vv < 0.5 || u > w - 0.5 || vv > d - 0.5; if (e) { o.c = mulc(col, 1.05); return; } if (typeof fill === 'function') fill(o, u, vv, X, Y); else o.c = fill || mulc(col, 0.6); }); }
+
+// =====================================================================================================
+// ---------- Imkerei „HUMBLEBEE APIARY“ (2×2): 3 Kästen + Schleuderhütte → Honigstand, 5 Kästen → Anbau mit Honigfenster, Strohkörbe → Bienenhaus, Honigglas-Schild, Lichter ----------
+// =====================================================================================================
+const HIVE = [lin('#f0c84a'), lin('#9fd0b8'), lin('#e9a0b0'), lin('#8fbfdc'), lin('#f2efe6'), lin('#e08a4a')];
+// Bienenkasten (Magazin) auf Bock: Breite 4,4 (X) · Tiefe 4 (Y), n Zargen à 2,2; Flugloch vorne (+Y) mit Anflugbrett
+function hive(m, x, y, col, n, sd) { const w = 4.4, d = 4, z0 = 2;
+  for (const [px, py] of [[x + 0.6, y + 0.6], [x + w - 0.6, y + 0.6], [x + 0.6, y + d - 0.6], [x + w - 0.6, y + d - 0.6]]) post(m, px, py, z0, HOLZD, 0.35);
+  B(m, x - 0.2, y - 0.2, z0, x + w + 0.2, y + d + 0.6, z0 + 0.6, mulc(HOLZ, 0.9), (o, u, vv) => { o.c = vv > d + 0.2 ? mulc(HOLZ, 1.12) : HOLZ; });
+  const zt = z0 + 0.6 + n * 2.2;
+  B(m, x, y, z0 + 0.6, x + w, y + d, zt, (o, u, vv, ww, hh, f) => { const k = vv % 2.2; o.c = mulc(col, k < 0.4 ? 0.72 : 0.94 + H2(u, vv, sd) * 0.1); o.sp = 0.12;
+    if (f === 'y' && vv < 0.6 && u > 1 && u < ww - 1) { o.c = DARK; }
+    if ((f === 'x' || f === 'l') && Math.abs(u - ww / 2) < 0.9 && k > 1.2 && k < 1.8) o.c = mulc(col, 0.6); }, 0);
+  B(m, x - 0.35, y - 0.35, zt, x + w + 0.35, y + d + 0.35, zt + 0.9, (o, u, vv) => { o.c = vv > 0.5 ? mulc(P.blech, 0.85) : P.blechD; o.sp = 0.35; o.sh = 24; }, (o, u, vv) => { o.c = mulc(mixc(P.blech, P.blechD, 0.45), 0.92 + H2(u, vv, sd + 1) * 0.1); o.sp = 0.3; o.sh = 24; });
+  if (n >= 2) F(m, 'y', y + d, x + 1.6, x + 2.8, zt - 1.3, zt - 0.8, o => { o.c = P.weiss; }, 0.4);   // Nummernschildchen
+  return zt + 0.9; }
+// Strohkorb (Bienenkorb) auf Brett
+function skep(m, x, y, z, r) { m.ell(x, y, z, r, r, r * 1.25, (o, t, p, X, Y, Z) => { const ring = Math.floor((Z - z) / 0.6); o.c = mulc(P.stroh, (ring % 2 ? 0.86 : 1.02) * (0.94 + hash(Math.floor(t * 6), ring, 31) * 0.1)); o.sp = 0.06; if (Z - z < 0.9 && Math.abs(Math.sin(t)) > 0.9 && Math.cos(t) > 0) o.c = DARK; }, null, z); }
+// Honigglas (mit Deckel); sc 1 = klein
+function jar(m, x, y, z, sc, lid) { CYL(m, x, y, 0.55 * sc, z, z + 1.2 * sc, (o, u, vv) => { o.c = vv > 0.9 * sc ? WACHS : HONIG; o.sp = 0.8; o.sh = 50; o.e = E(HONIG, 0.12); }, HONIGH); CYL(m, x, y, 0.6 * sc, z + 1.2 * sc, z + 1.5 * sc, lid || P.rot, lid || P.rot); }
+// Glas-Inhalt im Fenster: Regale voller Honiggläser
+const inJars = (o, u, vv) => { const r = vv % 2.5; if (r < 0.5) { o.c = HOLZD; o.e = null; return; } if (r > 2.1) return; const k = u % 1.5; if (k < 1) { o.c = r > 1.6 ? pick(Math.floor(u / 1.5) + Math.floor(vv / 2.5), [P.rot, P.weiss, lin('#5a8a3a'), P.rot]) : mixc(HONIG, HONIGH, hash(Math.floor(u * 2), Math.floor(vv * 2), 5) * 0.6); o.e = E(HONIG, 0.7); o.sp = 0.7; } };
+// Biene als kleines Bild (Schild): 5×4
+const BEE = { n: [' w w ', 'ykyky', 'kykyk', ' y y '], h: ['  ww  ww  ', ' wwww wwww', '  ww  ww  ', 'yykkyykkyy', 'ykkyykkyyk', 'kyykkyykky', ' yykkyykk ', '  y    y  '] }, BEEP = { y: HONIGH, k: P.schwarz, w: lin('#e8f2f6') };
+// Wildblumen-Streifen
+function meadow(m, x0, y0, x1, y1, sd) { BED(m, x0, y0, x1, y1, sd, [P.gelb, P.weiss, LAV, P.rosa, P.koralle, lin('#5a7ad8')]); }
+reg('imkerei', 2, 2, [56, 58, 62, 74], (m, v, lv) => {
+  const sc = pick(v, [HOLZ, lin('#8aa874'), lin('#c8946a'), lin('#a8b4bc')]), roofC = pick(v, [P.zGruen, P.zRot, P.zBraun, P.zGrau]), roof2 = pick(v, [P.zGruen2, P.zRot2, P.zBraun2, P.zGrau2]), roof3 = pick(v, [P.zGruen3, P.zRot3, P.zBraun3, P.zGrau3]);
+  const sx0 = 3, sx1 = lv >= 3 ? 19.5 : 14.5, sy0 = 2.5, sy1 = 11.5, wh = 8, d0 = 4.4, doorC = pick(v, [lin('#3a6a4a'), lin('#8a3a2a'), lin('#2a4a6a'), lin('#6a4a2a')]);
+  // Boden: Wiese, Kiesweg vom vorderen Rand zur Hüttentür
+  G(m, 0.5, 0.5, 31.5, 31.5, (o, u, vv, X, Y) => { gLawn(661)(o, u, vv, X, Y); const px = d0 + 1.7 + Math.sin(Y * 0.25) * 0.9; if (Y > sy1 && Math.abs(X - px) < 1.5) gKies(662)(o, u, vv, X, Y); });
+  // Schleuderhütte: senkrechte Bretter auf Steinsockel, Satteldach; ab Stufe 3 breiter mit Schaufenster
+  const wall = (o, u, vv, w, h, f) => { mVSid(sc, 663, 1.5)(o, u, vv); if (vv < 1) o.c = mulc(P.steinD, 0.9 + H2(u, vv, 664) * 0.15); };
+  B(m, sx0, sy0, 0, sx1, sy1, wh, wall, 0);
+  GABLE(m, sx0, sy0, sx1, sy1, wh, 4.2, 0.9, (o, u, vv, X, Y) => K.slate(o, u, vv, X, Y, 665 + v, roofC, roof2, roof3, -1), (o, u, vv) => wall(o, u, vv + 99, 1, 1), P.creme);
+  DOOR(m, 'y', sy1, d0, 3.4, 6.8, { col: doorC, fr: P.creme, glass: 1, lit: 0.7, mat: HONIGD });
+  WIN(m, 'y', sy1, 9.4, 2.8, 3.6, 3.4, { fr: P.creme, inner: inJars, glow: HONIG, light: 0.4, sill: HOLZD });
+  for (const [f, pl] of [['x', sx1], ['l', sx0]]) BMP(m, f, pl, (sy0 + sy1) / 2 - 2.5, wh + 0.6, BEE, BEEP, 1.5);   // gemalte Biene in beiden Giebeln
+  WIN(m, 'x', sx1, 4.4, 3, 2.6, 3, { fr: P.creme, lit: 0.6, glow: HONIG });
+  // Rückseite: Fenster, Imkeranzug am Haken, Regentonne; links: Fenster + gestapelte leere Zargen
+  WIN(m, 'b', sy0, sx0 + 2.2, 3, 3.2, 3.2, { fr: P.creme, lit: 0.5 });
+  F(m, 'b', sy0, sx0 + 7.2, sx0 + 8.8, 2.2, 6.2, (o, u, vv) => { o.c = vv > 3 ? mixc(P.weiss, P.schwarz, (Math.floor(u * 2) + Math.floor(vv * 2)) % 2 ? 0.35 : 0.1) : P.weiss; if (vv < 0.5) o.c = mulc(P.weiss, 0.85); }, 0.4);
+  CYL(m, sx1 - 2, sy0 - 1.4, 1.1, 0, 3, (o, u, vv) => { o.c = mulc(HOLZD, (vv % 1.4) < 0.3 ? 0.6 : 1); }, o => { o.c = P.blau; o.sp = 0.9; });
+  WIN(m, 'l', sx0, 6.4, 3, 2.6, 3, { fr: P.creme, lit: 0.5 });
+  for (let k = 0; k < 2 + (lv >= 2 ? 1 : 0); k++) B(m, 0.8, 4 + (k % 2) * 0.3, k * 2.2, sx0 - 0.3, 8.2 + (k % 2) * 0.3, k * 2.2 + 2.1, (o, u, vv) => { o.c = mulc(pick(k + v + 2, HIVE), (vv % 2.1) < 0.3 ? 0.7 : 0.95); }, mulc(HOLZ, 0.8));
+  if (lv >= 3) {   // Anbau mit Schaufenster (Honig-Regal), Markise, Strohkörbe auf der Bank
+    WIN(m, 'y', sy1, 14.4, 2.2, 4, 4.4, { fr: P.creme, inner: inJars, glow: HONIG, light: 0.5 }); AWN(m, 'y', sy1, 13.8, 19, 7.4, 1.8, 1, HONIG, P.creme, 1.3);
+    B(m, 15.6, 0.8, 0, 19.6, 2.4, 2, HOLZ, mulc(HOLZ, 1.08)); skep(m, 16.6, 1.6, 2, 0.95); skep(m, 18.7, 1.6, 2, 0.9); }
+  // Bienenkästen: Stufe 1 drei in einer Reihe, Stufe 2 fünf, Stufe 3 sechs (höher), Stufe 4 vier + Bienenhaus
+  const hv = lv === 1 ? [[17.5, 15.5], [23, 15.5], [26.5, 23]] : lv === 2 ? [[17, 15], [22, 15], [27, 15], [22, 22.5], [27, 22.5]] : lv === 3 ? [[22.5, 14], [27, 14], [18, 21.5], [22.5, 21.5], [27, 21.5]] : [[17.5, 22.5], [22, 22.5], [26.5, 22.5]];
+  hv.forEach(([x, y], i) => { hive(m, x, y, pick(i + v, HIVE), lv >= 3 && i % 2 === 0 ? 3 : 2, 670 + i); dots(m, x + 2.2, y + 5, 3.2 + (i % 2), 3 + lv, 2.2, 671 + i, [HONIGH]); });
+  // Wildblumen hinten rechts (Bienenweide) und vorne
+  meadow(m, sx1 + 1.5, 1, 31, 3.4, 672); if (lv >= 2) meadow(m, 9, 28.8, 16.5, 31, 673); if (lv >= 3) BED(m, 9.6, 13.4, 13.6, 15.2, 675, [LAV, LAV, lin('#b89ae0')]);
+  dots(m, 25, 2.2, 2.4, 5 + lv, 4, 674, [HONIGH]);
+  // Wegschild am linken Rand (quer zur X-Achse, von rechts und links lesbar): HONEY groß, darunter klein HUMBLEBEE, dazu die Biene
+  { const sx = 1.4, y0 = 11.2, y1 = 31, zb = 1.2, hh = 10.5, bg = lv >= 2 ? lin('#3a2a18') : HOLZD; post(m, sx, y0 + 1.5, zb + 0.5, HOLZD); post(m, sx, y1 - 1.5, zb + 0.5, HOLZD);
+    B(m, sx - 0.5, y0, zb, sx + 0.5, y1, zb + hh, (o, u, vv, w, h, f) => { const e = u < 0.6 || u > w - 0.6 || vv < 0.6 || vv > h - 0.6; o.c = e || f === 'y' || f === 'b' ? HONIGD : bg; o.sp = 0.15; }, HONIGD);
+    for (const f of 'xl') { const pl = f === 'x' ? sx + 0.5 : sx - 0.5; T(m, f, pl, VA(f, y0, y1, 1.6, tw('HONEY')), zb + 4.4, 'HONEY', HONIGH, { bias: 1.4, glow: lv >= 4 ? 0.8 : 0 }); BMP(m, f, pl, VA(f, y0, y1, 12.4, 5), zb + 4.8, BEE, BEEP, 1.6);
+      Tt(m, f, pl, VA(f, y0, y1, 1, ttw(m, 'HUMBLEBEE')), zb + 1.2, 'HUMBLEBEE', P.creme, 0, 1.4); }
+    m.sign = { X: sx, Y: (y0 + y1) / 2, Z: zb + hh - 3, c: 'yellow' }; if (lv >= 4) m.light(sx + 3, (y0 + y1) / 2, zb + 6, 26, HONIG, 0.45, 'neon'); }
+  if (lv >= 2) {   // Honigtisch am Weg: Gläser, Kasse (Blechdose), vorne HONEY
+    B(m, 8.4, 19.4, 0, 14, 21.8, 3, (o, u, vv) => { o.c = mulc(HOLZ, (vv % 1) < 0.3 ? 0.7 : 1); }, (o, u, vv) => { o.c = mulc(P.weiss, (Math.floor(u) + Math.floor(vv)) % 2 ? 0.92 : 1.02); });
+    for (let k = 0; k < 4; k++) jar(m, 9.2 + k * 1.25, 20.1 + (k % 2) * 0.9, 3, 1, pick(k, [P.rot, lin('#4a7a3a'), P.weiss, lin('#d8a020')])); CYL(m, 13.3, 20.8, 0.45, 3, 4, P.blech, P.blechD);
+    if (lv >= 4) PARASOL(m, 11.2, 20.6, HONIG, P.weiss, 7.6); }
+  if (lv >= 4) {   // Bienenhaus: Kästen auf zwei Etagen unter Pultdach · großes Honigglas auf dem Dach · Lichterkette · Bank
+    const bx0 = 20.5, bx1 = 31, by0 = 6, by1 = 15;
+    for (const [px, py] of [[bx0 + 0.5, by0 + 0.5], [bx1 - 0.5, by0 + 0.5], [bx0 + 0.5, by1 - 0.5], [bx1 - 0.5, by1 - 0.5]]) post(m, px, py, 10.5, HOLZD, 0.45);
+    B(m, bx0, by0, 0, bx1, by0 + 0.6, 10.5, wall, 0);
+    for (let r = 0; r < 2; r++) { B(m, bx0 + 0.5, by0 + 0.6, r * 5 + 0.2, bx1 - 0.5, by1 - 0.4, r * 5 + 0.7, HOLZ, mulc(HOLZ, 1.08)); for (let k = 0; k < 3; k++) { const hx = bx0 + 0.9 + k * 3.3, c = pick(k + r * 3 + v, HIVE);
+        B(m, hx, by0 + 2, r * 5 + 0.7, hx + 2.8, by1 - 1, r * 5 + 4.3, (o, u, vv, ww, hh, f) => { o.c = mulc(c, (vv % 1.8) < 0.3 ? 0.72 : 0.96); if (f === 'y' && vv < 0.6 && u > 0.6 && u < ww - 0.6) o.c = DARK; }, mulc(c, 1.05)); } }
+    SHED(m, bx0 - 0.6, by0 - 0.6, bx1 + 0.4, by1 + 1.2, 10.5, 12.2, (o, u, vv, X, Y) => K.slate(o, u, vv, X, Y, 676, roofC, roof2, roof3, -1), roof2);
+    dots(m, (bx0 + bx1) / 2, by1 + 1.5, 4, 10, 3.6, 677, [HONIGH]);
+    { const jx = (sx0 + sx1) / 2 + 1.5, jy = (sy0 + sy1) / 2, jz = wh + 3.4;   // Honigglas mit Holzlöffel auf dem First
+      CYL(m, jx, jy, 2.4, jz, jz + 5.6, (o, u, vv) => { o.c = vv > 4.2 ? WACHS : mixc(HONIG, HONIGH, 0.15 + 0.4 * Math.max(0, Math.sin(u * 0.7))); o.sp = 0.8; o.sh = 50; o.e = E(HONIG, 0.5); }, HONIGH);
+      CYL(m, jx, jy, 2.6, jz + 5.6, jz + 6.8, P.rot, P.rot); m.ell(jx, jy, jz + 7.2, 1.1, 1.1, 0.6, o => { o.c = mulc(P.rot, 1.1); }); TUBE(m, [jx + 0.8, jy + 0.4, jz + 5], [jx + 2.6, jy + 1.2, jz + 9.4], 0.35, HOLZ);
+      for (const f of 'yb') BMP(m, f, f === 'y' ? jy + 2.45 : jy - 2.45, jx - 2.5, jz + 1.4, BEE, BEEP, 1.6);
+      m.light(jx, jy + 4, jz + 3, 30, HONIG, 0.6, 'neon'); }
+    CHAIN(m, [sx1 + 0.4, sy1 + 0.6, wh + 0.4], [bx1, by1 + 1.2, 9.6], 1, 0, [P.nGelb, P.warm, P.nGelb]); CHAIN(m, [1.4, 11.2, zbTop()], [sx0, sy1 + 0.6, wh], 0.8, 2, [P.nGelb, P.warm, P.nGelb]);
+    BENCH(m, 16.5, 27.4, 'x', HOLZ, 'b'); TUB(m, 29.6, 29.6, 3); }
+  if (lv >= 2) LAMP(m, d0 - 1.4, sy1 + 4, 7, P.warm, 0.6);
+  m.light(d0 + 1.7, sy1 + 3, 5, 30, P.warm, 0.6, 'lamp'); m.door = [(d0 + 1.7) / 16, (sy1 + 1) / 16];
+  function zbTop() { return 11.7; }
+});
+
+// =====================================================================================================
+// ---------- Getränkemarkt „FIZZ & BARREL“ (3×2): Flachbau mit Kistenstapeln → Leergut-Annahme + Markise + Lieferwagen → Laderampe, Fässer, Neon-Flasche → Büro-Etage, Dachtafel, Lastwagen ----------
+// =====================================================================================================
+const KISTE = [lin('#c8342c'), lin('#f0c82c'), lin('#2c6cc0'), lin('#2e8a3e'), lin('#e07a2a')], KAP = [lin('#e8e0c8'), lin('#c8a838'), lin('#d0d8e0'), lin('#8a2a20')];
+// Getränkekiste 2,6 × 1,8 × 1,3 (Länge entlang X bzw. Y), oben Flaschen mit Kronkorken
+function bcrate(m, x, y, z, col, cap, ax) { const w = ax === 'y' ? 1.8 : 2.6, d = ax === 'y' ? 2.6 : 1.8;
+  B(m, x, y, z, x + w, y + d, z + 1.3, (o, u, vv, ww, hh, f) => { o.c = mulc(col, vv < 0.3 ? 0.7 : 0.96); o.sp = 0.3; o.sh = 20; const lng = ww > 2; if (lng && vv > 0.6 && vv < 1 && Math.abs(u - ww / 2) < 0.6) o.c = mulc(col, 0.45); }, (o, u, vv) => { const a = u % 0.65, b = vv % 0.6; if (a > 0.15 && a < 0.5 && b > 0.1 && b < 0.45) { o.c = cap; o.sp = 0.7; o.sh = 40; } else o.c = mulc(lin('#2a3a24'), 0.8); }); }
+// Stapel: n Kisten übereinander, leicht versetzt
+function cstack(m, x, y, n, sd, ax) { for (let k = 0; k < n; k++) { const c = pick(sd + k * 3, KISTE), j = (hash(k, sd, 81) - 0.5) * 0.3; bcrate(m, x + j, y + (ax === 'y' ? 0 : j), k * 1.3, c, pick(sd + k, KAP), ax); } }
+// Palette mit 2×2 Stapeln
+function cpallet(m, x, y, h, sd) { B(m, x, y, 0, x + 5.6, y + 4, 0.6, (o, u, vv, w, hh, f) => { o.c = mulc(HOLZ, (u % 1.4) < 0.4 && (f === 'y' || f === 'b') ? 0.45 : 0.95); }, HOLZ); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { const n = Math.max(1, h - ((i + j + sd) % 2)); for (let k = 0; k < n; k++) bcrate(m, x + 0.1 + i * 2.7, y + 0.1 + j * 1.95, 0.6 + k * 1.3, pick(sd + i * 2 + j + k, KISTE), pick(sd + k + i, KAP)); } }
+// Holzfass (liegend gestapelt nicht nötig) – stehendes Fass mit Reifen; steel = Edelstahl-Fass
+function keg(m, x, y, z, r, h, steel) { const c = steel ? STAHL : HOLZ; CYL(m, x, y, r, z, z + h, (o, u, vv) => { const hoop = Math.abs(vv - h * 0.15) < 0.25 || Math.abs(vv - h * 0.85) < 0.25 || (!steel && Math.abs(vv - h * 0.5) < 0.2); o.c = hoop ? (steel ? mulc(STAHL, 0.75) : P.anthr) : mulc(c, steel ? 1 : 0.88 + 0.2 * Math.sin(vv / h * Math.PI) + (Math.floor(u * 1.3) % 2 ? 0.06 : 0)); o.sp = steel ? 0.8 : 0.15; o.sh = steel ? 50 : 10; }, (o, dx, dy) => { const d = Math.hypot(dx, dy); o.c = steel ? (d < r * 0.3 ? P.anthr : STAHL) : mulc(HOLZD, d > r - 0.4 ? 0.7 : 1); o.sp = steel ? 0.7 : 0.1; }); }
+// Kastenwagen (Länge 9,8 entlang X, Front +X), Schrift auf beiden Längsseiten
+function boxvan(m, x, y, col, st, txt, night) { const yw = 3.8, L = 9.8;
+  B(m, x, y, 1.1, x + 7, y + yw, 6.4, (o, u, vv, w, h, f) => { o.c = col; o.sp = 0.45; o.sh = 30; if (vv > 0.5 && vv < 1.2) o.c = st; if (f === 'l') { if (Math.abs(u - w / 2) < 0.15) o.c = mulc(col, 0.7); if (vv < 1.6 && (u < 0.8 || u > w - 0.8)) { o.c = P.nRot; o.e = E(P.nRot, night ? 1.2 : 0.3); } } }, mulc(col, 1.06));
+  B(m, x + 7, y + 0.1, 1.1, x + L, y + yw - 0.1, 4.9, (o, u, vv, w, h, f) => { o.c = col; o.sp = 0.45; o.sh = 30; if (vv > 0.5 && vv < 1.2) o.c = st; if (vv > 2 && vv < 3.4 && (f === 'x' || ((f === 'y' || f === 'b') && u > 0.4 && u < w - 0.7))) { o.c = mixc(GLU, GLO, (vv - 2) / 1.4); o.sp = 0.9; o.sh = 60; }
+    if (f === 'x' && vv < 1.4 && vv > 0.6 && (u < 0.9 || u > w - 0.9)) { o.c = P.nGelb; o.e = E(P.warm, night ? 2 : 0.4); } if (f === 'x' && vv <= 0.5) { o.c = P.chrom; o.sp = 0.8; } }, mulc(col, 1.05));
+  for (const wx of [1.8, 8]) for (const wy of [y - 0.1, y + yw - 0.5]) B(m, x + wx - 1, wy, 0, x + wx + 1, wy + 0.6, 1.9, (o, u, vv, w, h, f) => { o.c = (f === 'y' || f === 'b') && Math.abs(u - 1) < 0.5 && Math.abs(vv - 0.95) < 0.5 ? P.chrom : TYRE; }, TYRE);
+  if (txt) for (const f of 'yb') { const pl = f === 'y' ? y + yw : y; TCt(m, f, pl, x, x + 7, 3.2, txt, st, 0, 1.2); }
+  if (night) m.light(x + L + 3, y + yw / 2, 2, 24, P.warm, 0.6, 'lamp'); }
+// Neon-Flasche (Umriss im Raum, rundum sichtbar) mit Schrift-Band: Grundlinie z, Breite 2r
+function neonBottle(m, cx, cy, z, hgt, col) { const r = hgt * 0.2, nk = hgt * 0.62, pts = [[cx - r * 0.35, cy, z + hgt], [cx - r * 0.35, cy, z + nk + r * 0.5], [cx - r, cy, z + nk - r * 0.4], [cx - r, cy, z + 0.4], [cx + r, cy, z + 0.4], [cx + r, cy, z + nk - r * 0.4], [cx + r * 0.35, cy, z + nk + r * 0.5], [cx + r * 0.35, cy, z + hgt]];
+  NEON(m, pts, col, 0.4, 3); NEON(m, [[cx - r * 0.45, cy, z + hgt], [cx + r * 0.45, cy, z + hgt]], P.nRot, 0.45, 3); NEON(m, [[cx - r, cy, z + nk * 0.45], [cx + r, cy, z + nk * 0.45]], P.weiss, 0.3, 2.4); m.light(cx, cy + 3, z + hgt * 0.5, 40, col, 0.6, 'neon'); }
+const inCrates = (o, u, vv) => { if (vv > 4.4) return; const r = vv % 1.5, k = u % 2.8; if (r < 0.3 || k < 0.25) { o.c = mulc(lin('#3a3030'), 1); o.e = null; return; } const c = pick(Math.floor(u / 2.8) * 3 + Math.floor(vv / 1.5) * 2, KISTE); o.c = r > 1.05 && (k % 0.6) < 0.35 ? pick(Math.floor(u * 2), KAP) : c; o.e = E(o.c, 0.35); o.sp = 0.3; };
+reg('getraenkemarkt', 3, 2, [60, 64, 74, 86], (m, v, lv) => {
+  const wc = pick(v, [lin('#e8e0c8'), lin('#d8e8e0'), lin('#f0dcc4'), lin('#e0e4ec')]), ac = pick(v, [lin('#2c8a86'), lin('#c8342c'), lin('#2c5cb0'), lin('#3a7a3a')]), ac2 = pick(v, [P.rot, P.gelb, P.gelb, P.rot]);
+  const x0 = 3, x1 = lv >= 3 ? 32 : 28, y0 = 3, y1 = 16.5, wh = 11, dx = 19.5, night = 0;
+  // Boden: Beton-Vorplatz, ab Stufe 3 Parkstreifen; hinten Kies; links ein Grünstreifen
+  G(m, 0.5, 0.5, 47.5, 31.5, (o, u, vv, X, Y) => { if (Y > 29.6 || (X < 2.4 && Y > 17)) { gLawn(681)(o, u, vv, X, Y); return; } if (Y < y0 - 0.5) { gKies(682)(o, u, vv, X, Y); return; }
+    if (Y > y1 + 0.5 && Y < y1 + 3 && X < x1 + 0.5) { gTile(lin('#c8b8a0'), lin('#b8a890'), 2, 688)(o, u, vv, X, Y); return; } gAsph(683)(o, u, vv, X, Y);
+    if (Y > 20.5 && Y < 29.6 && X > 29 && ((X - 29) % 6) < 0.5) o.c = mixc(o.c, P.weiss, 0.8); if (Y > 20.3 && Y < 20.8 && X > 29) o.c = mixc(o.c, P.weiss, 0.8); });
+  // Halle: Putz, farbiges Band, Sockel; Flachdach mit Attika in Akzentfarbe
+  const wall = (o, u, vv, w, h, f) => { mPutz(wc, 684, mulc(ac, 0.7))(o, u, vv); if (vv > 6.6 && vv < 7.6) o.c = ac; if (vv > h - 1.2) o.c = mulc(ac, 0.9); };
+  B(m, x0, y0, 0, x1, y1, wh, wall, 0); FLAT(m, x0, y0, x1, y1, wh, 1, rKies(P.kies2, 685), o => { o.c = ac; o.sp = 0.25; });
+  DOOR(m, 'y', y1, dx, 5, 8.2, { col: P.blech, fr: P.chrom, frsp: 0.7, glass: 2, dbl: 1, glow: P.warm, mat: ac });
+  WIN(m, 'y', y1, 4.5, 1.6, 13.5, 4.8, { fr: P.weiss, mx: 4.5, inner: inCrates, light: 0.6 });
+  Tt(m, 'y', y1, 5.5, 4.8, 'COLD DRINKS', P.nCyan, lv >= 2 ? 1.6 : 0.6, 1.5);
+  // rechte Seite: Fenster + Leergut-Klappe; Rückseite: Ladetor, Kistenberg, Regenrohr; links: gemaltes Fass
+  WIN(m, 'x', x1, 5, 3.4, 4, 3.4, { fr: P.weiss, lit: 0.6 });
+  F(m, 'b', y0, x0 + 4, x0 + 11, 0, 8, (o, u, vv, w, h) => { if (u < 0.5 || u > w - 0.5 || vv > h - 0.5) { o.c = P.betonD; return; } o.c = mulc(P.blech, (vv % 1) < 0.5 ? 0.78 : 1.02); o.sp = 0.4; o.sh = 20; }, 0.25);
+  DOOR(m, 'b', y0, x1 - 7, 3.4, 8, { col: mulc(ac, 0.8), fr: P.weiss }); WIN(m, 'b', y0, x0 + 14, 4.5, 4, 3, { fr: P.weiss, lit: 0.4 });
+  TUBE(m, [x0 + 12.5, y0 - 0.4, 0], [x0 + 12.5, y0 - 0.4, wh + 0.5], 0.3, P.blech, 0.5);
+  cstack(m, x0 + 1, 0.8, 3, 1); cstack(m, x0 + 13.5, 0.6, 2, 4); BIN(m, x1 - 2, 1.4, P.zGruen);
+  { const r = 3.2, cz = 5.5, cxl = 9.5; F(m, 'l', x0, cxl - r - 1, cxl + r + 1, cz - r - 1, cz + r + 1, (o, u, vv) => { const du = u - r - 1, dv = vv - r - 1, k = Math.abs(du) / (r * (0.82 + 0.18 * Math.cos(dv / r * 1.5))); if (Math.abs(dv) > r || k > 1) { o.skip = true; return; } o.c = mulc(HOLZ, 0.85 + 0.25 * Math.cos(du / r * 1.4)); if (Math.abs(Math.abs(dv) - r * 0.6) < 0.35) o.c = P.anthr; if (k > 0.9) o.c = HOLZD; }, 0.3); }
+  WIN(m, 'l', x0, 4, 4, 3, 3, { fr: P.weiss, lit: 0.5 });
+  // Dachschild: zwei Zeilen FIZZ & / BARREL, vorne und hinten lesbar
+  const sx0 = 4.5, sx1 = sx0 + 26, sy = lv >= 4 ? 12 : y1 - 2.2, sz = lv >= 4 ? wh + 8 : wh + 0.2;
+  for (const px of [sx0 + 2, sx1 - 2]) TUBE(m, [px, sy - 0.6, sz], [px, sy - 0.6, sz + 1.4], 0.35, P.anthr, 0.3);
+  const ztop = boardY(m, sx0, sx1, sy, sz + 1.2, ['FIZZ &', 'BARREL'], { bg: lv >= 3 ? lin('#1c2a3a') : mulc(ac, 0.7), rim: lv >= 2 ? ac2 : P.creme, fg: [P.weiss, lv >= 3 ? ac2 : P.gelb], glow: lv >= 3 ? 1.6 : 0 });
+  m.sign = { X: (sx0 + sx1) / 2, Y: sy, Z: ztop - 4, c: lv >= 3 ? 'cyan' : 'white' };
+  // Kistenstapel vor dem Laden
+  cpallet(m, 4.5, 19.5, lv >= 2 ? 3 : 2, 2 + v); cstack(m, 12, 19.6, 4, 7); cstack(m, 12.3, 21.6, 2, 9);
+  if (lv === 1) { cstack(m, 26, 19.3, 3, 11); keg(m, 24, 19.6, 0, 1.1, 2.6); }
+  if (lv <= 2) CAR(m, lv === 1 ? 36.5 : 30.5, 22.5, pick(v, [P.rot, lin('#3a6aa8'), lin('#d8b040'), lin('#4a7a4a')]), 'y', 1);   // Kunde auf dem Parkplatz
+  { const A = [P.weiss, P.anthr]; B(m, 16.5, 23, 0, 17, 25.6, 4.4, (o, u, vv, w, h, f) => { o.c = HOLZD; if ((f === 'x' || f === 'l') && vv > 1 && u > 0.3 && u < w - 0.3) o.c = mulc(P.anthr, 0.9); }, HOLZD); for (const f of 'xl') TCt(m, f, f === 'x' ? 17 : 16.5, 23, 25.6, 2.6, 'SALE', P.weiss, 0, 1.3); void A; }   // Aufsteller
+  if (lv >= 2) for (const [hx0, hx1] of [[3, 14], [22, 28]]) HEDGE(m, hx0, 30, hx1, 31.4, 1.6, 689);
+  if (lv >= 2) {   // Leergut-Annahme rechts (Rolltor), Markise über dem Fenster, Lieferwagen, Kühlschrank
+    const ax0 = x1, ax1 = x1 + 8, ay0 = 6, ay1 = 15.5, ah = 7.5;
+    B(m, ax0, ay0, 0, ax1, ay1, ah, wall, 0); FLAT(m, ax0, ay0, ax1, ay1, ah, 0.8, rKies(P.kies, 686), o => { o.c = mulc(ac, 0.9); });
+    F(m, 'y', ay1, ax0 + 1, ax1 - 1, 0, 5.6, (o, u, vv, w, h) => { if (u < 0.5 || u > w - 0.5 || vv > h - 0.5) { o.c = P.betonD; return; } o.c = mulc(P.blech, (vv % 0.8) < 0.3 ? 0.75 : 1); o.sp = 0.4; }, 0.25);
+    TCt(m, 'y', ay1, ax0, ax1, 6, 'EMPTIES', P.weiss, 0, 1.4); TCt(m, 'b', ay0, ax0, ax1, 4, 'EMPTIES', P.weiss, 0, 1.4); WIN(m, 'x', ax1, 8.5, 2.5, 4, 3, { fr: P.weiss, lit: 0.4 }); DOOR(m, 'b', ay0, ax0 + 2, 3, 6.6, { col: P.blechD, fr: P.betonD });
+    AWN(m, 'y', y1, 4, 18, 7.4, 2.6, 1.3, ac2, P.weiss, 2);
+    B(m, 25.5, y1, 0, 27.8, y1 + 1.6, 6.8, (o, u, vv, w, h, f) => { o.c = P.weiss; o.sp = 0.5; if (f === 'y' && vv > 1.2 && vv < 6 && u > 0.3 && u < w - 0.3) { o.c = mixc(GLU, P.nCyan, 0.25); o.e = E(P.kalt, 0.8); if ((vv % 1.2) < 0.25) o.c = P.blech; else if ((u % 0.6) < 0.3) { o.c = pick(Math.floor(vv / 1.2), [P.rot, P.gelb, P.gruen, P.blau]); o.e = E(o.c, 0.6); } } }, P.weiss);
+    boxvan(m, 34, 21, pick(v, [P.weiss, lin('#e8d8a0'), P.weiss, lin('#c8e0e8')]), ac, lv >= 4 ? 'FIZZ' : null, night); }
+  if (lv >= 3) {   // Laderampe mit Rolltor rechts hinten, Fässer, Neon-Flasche auf dem Dach
+    const rx0 = 33, rx1 = 46, ry0 = 1.5, ry1 = 6; B(m, rx0, ry0, 0, rx1, ry1, 1.6, (o, u, vv) => { o.c = mulc(P.beton, (u % 3) < 0.3 ? 0.8 : 0.96); }, (o, u, vv) => { o.c = mulc(P.beton, 1.04); if (vv > 4) o.c = (Math.floor(u / 1.5) % 2) ? P.gelb : P.anthr; });
+    for (let k = 0; k < 3; k++) keg(m, 36 + k * 2.4, 3.8, 1.6, 1, 2.6, k === 1); for (let k = 0; k < 2; k++) keg(m, 42.5 + k * 2.2, 3.6, 1.6, 1, 2.6, true); keg(m, 43.6, 3.6, 4.2, 1, 2.6, true);
+    neonBottle(m, x1 + 4, 10.5, 8.3, 11, lv >= 4 ? P.nGruen : P.nCyan); }
+  if (lv >= 4) {   // Obergeschoss (Büro + Lager) über der ganzen Halle, zurückgesetzt; Fenster ringsum
+    const oy1 = 13.5;
+    B(m, x0, y0, wh + 1, x1, oy1, wh + 8, wall, 0); FLAT(m, x0, y0, x1, oy1, wh + 8, 1, rKies(P.kies2, 687), o => { o.c = ac; });
+    for (let wx = x0 + 1.6; wx + 3.6 < x1 - 1; wx += 5.4) WIN(m, 'y', oy1, wx, wh + 2.8, 3.6, 3.6, { fr: P.weiss, lit: hash(Math.round(wx), 3, 690) < 0.7 ? 0.9 : 0.25, light: 0.25 });
+    for (let wx = x0 + 2; wx + 4 < x1 - 1; wx += 7) WIN(m, 'b', y0, wx, wh + 2.8, 4, 3.6, { fr: P.weiss, lit: 0.6 });
+    WIN(m, 'x', x1, y0 + 3, wh + 2.8, 4, 3.6, { fr: P.weiss, lit: 0.8 }); WIN(m, 'l', x0, y0 + 3, wh + 2.8, 4, 3.6, { fr: P.weiss, lit: 0.6 });
+    FLAG(m, 1.6, 17.8, 0, 13, ac, ac2); CHAIN(m, [x0, y1 + 0.4, wh - 0.5], [1.6, 17.8, 11], 1, 1); CHAIN(m, [x1 + 8, 15.8, 7], [46.5, 30.5, 7.6], 1.2, 2); post(m, 46.5, 30.5, 7.8, P.anthr, 0.35);
+    BENCH(m, 6, 28.4, 'x', ac, 'b'); TUB(m, 13.6, 29.6, 2); }
+  if (lv >= 2) LAMP(m, 23.6, 29.6, 9, P.warm, 0.7);
+  m.light(dx + 2.5, y1 + 4, 7, 46, P.warm, 0.8, 'lamp'); m.door = [(dx + 2.5) / 16, (y1 + 1) / 16];
+});
+
+// =====================================================================================================
+// ---------- Brauerei „OLD FOGGER BREWING CO.“ (3×3): Backstein-Sudhaus mit Kupferkessel → Gärtanks + Hopfen → Malzturm, Bierwagen → Bierkeller-Garten, Leuchtschild ----------
+// =====================================================================================================
+// Kupferkessel hinter dem Bogenfenster (Fenster-Inhalt)
+const inKessel = (o, u, vv, w, h) => { const cx = w / 2, r = w * 0.36, k = vv - 1.2; if (k < 0) { o.c = mulc(P.anthr, 1.2); o.e = E(P.warm, 0.2); return; } const dome = k < r * 1.6 ? Math.abs(u - cx) < r * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, k - r * 0.6) / (r * 1.1), 2))) : false;
+  if (dome) { o.c = mixc(KUPF, lin('#f0b070'), Math.max(0, 0.6 - Math.abs(u - cx - r * 0.3) / r)); o.e = E(lin('#ff9a40'), 0.75); o.sp = 0.9; } else if (Math.abs(u - cx) < 0.4 && k > r * 1.5) { o.c = KUPFD; o.e = E(KUPF, 0.4); } };
+// Edelstahl-Gärtank: Zylinder mit Kuppel, Ringe, Leiter
+function tank(m, x, y, r, z0, h, sd) { CYL(m, x, y, r, z0, z0 + h, (o, u, vv) => { o.c = mulc(STAHL, (vv % 4) < 0.35 ? 0.72 : 0.86 + 0.2 * Math.cos(u / r * 1.3 + 0.6)); o.sp = 0.85; o.sh = 60; }, 0); m.ell(x, y, z0 + h, r, r, r * 0.55, o => { o.c = mulc(STAHL, 1.04); o.sp = 0.85; o.sh = 60; }, null, z0 + h);
+  for (const [dx, dy] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) TUBE(m, [x + dx * r, y + dy * r, 0], [x + dx * r, y + dy * r, z0 + 0.6], 0.3, P.blechD, 0.5); m.cone(x, y, r, 0.6, z0 - 1.2, 1.2, o => { o.c = mulc(STAHL, 0.8); o.sp = 0.7; }); void sd; }
+// Hopfengerüst: Masten, Draht, grüne Ranken mit Dolden
+function hops(m, x0, x1, y, h, sd) { for (let x = x0; x <= x1 + 1e-6; x += (x1 - x0) / 3) TUBE(m, [x, y, 0], [x, y, h], 0.3, HOLZD, 0.1); TUBE(m, [x0, y, h], [x1, y, h], 0.1, P.anthr);
+  for (let x = x0 + 1; x < x1; x += 2.2) for (let z = 0.5; z < h - 0.3; z += 1) { const n = hash(Math.round(x * 3), Math.round(z * 2), sd); if (n < 0.25) continue; m.ell(x + (n - 0.5) * 0.8, y + (n - 0.5) * 0.4, z, 0.7, 0.6, 0.6, (o, t, pp, X, Y, Z) => { const q = hash(Math.floor(X * 3), Math.floor(Z * 3), sd + 1); o.c = q > 0.82 ? lin('#c8e07a') : mulc(q > 0.4 ? P.laub2 : P.laub, 0.8 + q * 0.4); o.noH = true; }); } }
+// Bierbank-Garnitur (Tisch + 2 Bänke), Länge entlang X
+function beerset(m, x, y, col) { B(m, x, y + 1.1, 2.9, x + 7, y + 2.9, 3.3, mulc(col, 0.85), col); for (const yy of [y, y + 3.4]) B(m, x, yy, 1.7, x + 7, yy + 0.7, 2, mulc(col, 0.85), mulc(col, 1.05)); for (const xx of [x + 0.8, x + 6]) { B(m, xx, y + 1.3, 0, xx + 0.3, y + 2.7, 2.9, P.anthr, 0); B(m, xx, y + 0.1, 0, xx + 0.3, y + 0.6, 1.7, P.anthr, 0); B(m, xx, y + 3.5, 0, xx + 0.3, y + 4, 1.7, P.anthr, 0); }
+  for (const [bx, by] of [[x + 2, y + 1.6], [x + 4.6, y + 2.2]]) { CYL(m, bx, by, 0.4, 3.3, 4.5, (o, u, vv) => { o.c = vv > 0.9 ? P.weiss : BIER; o.sp = 0.8; o.e = E(BIER, 0.15); }, P.weiss); } }
+// Ziegel-Schornstein (rund) mit Rauch
+function stack(m, x, y, r, h, sd) { CYL(m, x, y, r, 0, h, (o, u, vv) => { const rw = Math.floor(vv / 0.8), b = Math.floor((u + (rw % 2) * 0.8) / 1.6); o.c = mulc(mixc(P.klinker, P.klinker2, hash(b, rw, sd)), (vv % 0.8) < 0.25 ? 0.75 : 0.95); if (vv > h - 1.6) o.c = mulc(P.anthr, 1.2); }, o => { o.c = DARK; }); CYL(m, x, y, r + 0.3, h - 2.2, h - 1.6, mulc(P.klinker2, 0.9), 0); m.smoke.push([x, y, h + 1]); }
+reg('brauerei', 3, 3, [80, 84, 92, 100], (m, v, lv) => {
+  const roofC = pick(v, [P.zGrau, P.zRot, P.zGruen, P.zBraun]), roof2 = pick(v, [P.zGrau2, P.zRot2, P.zGruen2, P.zBraun2]), roof3 = pick(v, [P.zGrau3, P.zRot3, P.zGruen3, P.zBraun3]), trim = pick(v, [lin('#2c4a3a'), lin('#3a2a5a'), lin('#5a2a22'), lin('#2a3a5a')]);
+  const kl1 = pick(v, [P.klinker, lin('#9a4a36'), P.klinker, lin('#b0604a')]), kl2 = pick(v, [P.klinker2, lin('#7c3a2c'), lin('#8c4836'), P.klinker2]);
+  const x0 = 3.5, x1 = 44.5, y0 = 14, y1 = 28, wh = 17.5, rise = 6, band = [10.4, 16.4];
+  // Boden: Kopfsteinpflaster vorne, Kies hinten, Wiese am Rand
+  G(m, 0.5, 0.5, 47.5, 47.5, (o, u, vv, X, Y) => { if (X < 1.8 || X > 46.2 || Y > 45.8 || Y < 1.5) { gLawn(701)(o, u, vv, X, Y); return; } if (Y < y0) { gKies(702)(o, u, vv, X, Y); return; }
+    if (HD.on()) { HD.pave(o, X, Y); return; } const e = (Math.floor(X) + Math.floor(Y * 0.5) * 3) % 3 === 0; o.c = mulc(P.stein, (e ? 0.82 : 0.95) + H2(X, Y, 703) * 0.1); });
+  // Sudhaus: Backstein, Sockel, gemaltes Namensband (vorne + hinten), Satteldach, Bogenfenster mit Kupferkessel, Holztor
+  const wall = (o, u, vv, w, h, f) => { mKlink(kl1, kl2, 704)(o, u, vv); if (vv < 1.5) o.c = mulc(P.steinD, 0.88 + H2(u, vv, 705) * 0.14); if (vv > h - 1 && vv <= h) o.c = mulc(P.creme, 0.92);
+    if ((f === 'y' || f === 'b') && vv >= band[0] && vv <= band[1] && u > 1.5 && u < w - 1.5) { o.c = mulc(trim, 0.92 + H2(u, vv, 712) * 0.1); if (vv < band[0] + 0.5 || vv > band[1] - 0.5) o.c = KRONE; } };
+  B(m, x0, y0, 0, x1, y1, wh, wall, 0);
+  GABLE(m, x0, y0, x1, y1, wh, rise, 1, (o, u, vv, X, Y) => K.slate(o, u, vv, X, Y, 706 + v, roofC, roof2, roof3, -1), (o, u, vv) => wall(o, u, vv, 1, 99, 'x'), P.creme);
+  for (const f of 'yb') TC(m, f, f === 'y' ? y1 : y0, x0, x1, band[0] + 1, 'OLD FOGGER', lv >= 4 ? lin('#ffd870') : KRONE, { bias: 1.5, glow: lv >= 4 ? 1.6 : 0 });
+  for (const ax of [x0 + 3, x0 + 10, x1 - 16, x1 - 9]) ARCHWIN(m, 'y', y1, ax, 2, 5.4, 8, { fr: P.creme, inner: inKessel, glow: lin('#ff9a40'), light: 0.4, sill: P.steinD });
+  DOOR(m, 'y', y1, 20.5, 7, 9, { col: lin('#6a3a1c'), fr: trim, dbl: 1, glass: 0, lit: 0.4 }); F(m, 'y', y1, 20, 28, 9.2, 10.2, trim, 0.3);
+  for (const f of 'xl') { const pl = f === 'x' ? x1 : x0; ARCHWIN(m, f, pl, y0 + 2, 2.4, 4, 7, { fr: P.creme, lit: 0.7, glow: P.warm }); ARCHWIN(m, f, pl, y1 - 6, 2.4, 4, 7, { fr: P.creme, inner: inKessel, lit: 0.7, glow: lin('#ff9a40') }); WIN(m, f, pl, (y0 + y1) / 2 - 1.5, 11.5, 3, 3.4, { fr: P.creme, lit: 0.5 }); }
+  for (const wx of [x0 + 3, x0 + 11, x1 - 15]) WIN(m, 'b', y0, wx, 2.4, 4, 5.6, { fr: P.creme, lit: 0.55, mx: 2 });
+  DOOR(m, 'b', y0, x1 - 8, 4, 8.6, { col: trim, fr: P.creme });
+  // Schornstein hinten mit Rauch; Leergut-Kisten hinten rechts
+  stack(m, 22, y0 - 2.6, 1.8, lv >= 3 ? 34 : 28, 707);
+  for (let k = 0; k < 1 + lv; k++) cstack(m, 40 - (k % 3) * 3, 9.6 - Math.floor(k / 3) * 2.4, 2 + (k % 2), 30 + k);
+  // Fassrampe vor dem Tor
+  B(m, 13, y1, 0, 35, y1 + 4, 1.4, mulc(P.steinD, 0.95), (o, u, vv) => { o.c = mulc(HOLZ, (Math.floor(u / 1.2) % 2 ? 0.9 : 1.02)); });
+  for (let k = 0; k < (lv >= 2 ? 4 : 3); k++) keg(m, 14.5 + k * 2.6 + (k >= 2 ? 11 : 0), y1 + 2, 1.4, 1.15, 2.8); keg(m, 15.8, y1 + 2, 4.2, 1.1, 2.6);
+  m.sign = { X: (x0 + x1) / 2, Y: y1, Z: band[0] + 3, c: lv >= 4 ? 'gold' : 'white' };
+  LAMP(m, 11, y1 + 6, 8, P.warm, 0.7); TUB(m, 37, y1 + 1.6, 3); TUB(m, 11, y1 + 1.4, 5);
+  if (lv >= 2) {   // Gärtanks hinten rechts (über das Dach sichtbar), Hopfengerüst hinten links, Rohre
+    for (const [tx, ty, th] of [[33, 6.5, 19], [40, 6.5, 17], [26.5, 6.5, 16]].slice(0, lv >= 3 ? 3 : 2)) tank(m, tx, ty, 2.7, 2, th, 708);
+    TUBE(m, [33, 9.2, 11], [33, y0, 11], 0.45, STAHL, 0.8); TUBE(m, [40, 9.2, 9], [40, y0, 9], 0.45, STAHL, 0.8);
+    hops(m, lv >= 3 ? 12.5 : 3, 19.5, 4, 9, 709); }
+  if (lv >= 3) {   // Malzturm hinten links (über das Dach sichtbar, eigenes Dach, grüne Lüftungshaube), Bierwagen im Hof
+    const tx0 = 2.5, tx1 = 11.5, ty0 = 2.5, ty1 = 12.5, th = 29;
+    B(m, tx0, ty0, 0, tx1, ty1, th, wall, 0); GABLE(m, tx0, ty0, tx1, ty1, th, 4.4, 0.8, (o, u, vv, X, Y) => K.slate(o, u, vv, X, Y, 710, roofC, roof2, roof3, -1), (o, u, vv) => wall(o, u, vv, 1, 99, 'x'), P.creme);
+    for (const f of 'yblx') { const ya = f === 'y' || f === 'b', pl = f === 'y' ? ty1 : f === 'b' ? ty0 : f === 'x' ? tx1 : tx0, a0 = ya ? tx0 : ty0, a1 = ya ? tx1 : ty1;
+      WIN(m, f, pl, (a0 + a1) / 2 - 1.6, 19.5, 3.2, 3.6, { fr: P.creme, lit: 0.7, mx: 1.6 }); WIN(m, f, pl, (a0 + a1) / 2 - 1.6, 8, 3.2, 3.6, { fr: P.creme, lit: 0.5 });
+      if (f !== 'x') TCt(m, f, pl, a0, a1, th - 4, 'MALT', P.creme, 0, 1.4); else if (lv >= 4) TCt(m, f, pl, a0, a1, th - 4, '1885', KRONE, 0, 1.4); }
+    DOOR(m, 'l', tx0, ty0 + 2.5, 4, 7.4, { col: trim, fr: P.creme, glass: 1 });
+    const cx = (tx0 + tx1) / 2, cy = (ty0 + ty1) / 2; CYL(m, cx, cy, 1.1, th + 3.6, th + 6.4, (o, u, vv) => { o.c = mulc(lin('#5ea890'), vv % 0.8 < 0.3 ? 0.8 : 1); o.sp = 0.5; }, 0); m.cone(cx, cy, 1.7, 0.2, th + 6.4, 1.6, o => { o.c = lin('#5ea890'); o.sp = 0.5; });
+    boxvan(m, 34.5, 37.5, pick(v, [lin('#2a4a3a'), lin('#5a2a22'), lin('#2a3a5a'), lin('#3a3a3a')]), KRONE, 'LAGER', 0); }
+  if (lv >= 4) {   // Biergarten vorne links: Bänke, Schirme, Lichterketten, Kastanie, Fahne
+    beerset(m, 3, 35, HOLZ); beerset(m, 14, 35, HOLZ); beerset(m, 8.5, 41, HOLZ); PARASOL(m, 6.5, 37, KRONE, P.weiss, 9); PARASOL(m, 17.5, 37, trim, P.weiss, 9);
+    TREE(m, 27, 41.5, 1.1, 711); CHAIN(m, [2, 33.6, 8.5], [25, 33.6, 9], 1.4, 0, [P.nGelb, P.warm, P.nGelb]); CHAIN(m, [2, 45.6, 8], [25, 45.6, 8.5], 1.4, 1, [P.warm, P.nGelb]); for (const [px, py] of [[2, 33.6], [25, 33.6], [2, 45.6], [25, 45.6]]) post(m, px, py, 9, HOLZD, 0.35);
+    FENCE(m, 25, 34, 25, 45.6, 2.4, HOLZ); FLAG(m, 46, 31, 0, 14, trim, KRONE);
+    for (const [fx, fy] of [[9, 31.5], [38, 31.5]]) { CYL(m, fx, fy, 0.5, 0, 1.2, P.anthr); m.light(fx, fy + 1, 3, 40, P.warm, 0.6, 'lamp'); } }
+  m.light(24, y1 + 5, 8, 50, P.warm, 0.8, 'lamp'); m.door = [24 / 16, (y1 + 1.5) / 16];
+});
+
+// =====================================================================================================
+// ---------- Gärtnerei „DEWLEAF MARKET GARDEN“ (3×2): Glashaus + Beete → längeres Glashaus, Frühbeete, Blumenreihen → Folientunnel, Verkaufstisch, Vogelscheuche → Hofladen-Hütte, Pritschenwagen, Sonnenblumen ----------
+// =====================================================================================================
+// Beet-Reihe entlang X: typ 0 Salat, 1 Möhren, 2 Tomaten an Stäben, 3 Kohl, 4 Blumen, 5 Sonnenblumen
+function vegRow(m, x0, x1, y, typ, sd) { TOP(m, x0, y - 0.9, x1, y + 0.9, 0.45, (o, u, vv, X, Y) => { o.c = mulc(mixc(P.erde, P.erde2, H2(X, Y, sd)), 0.85 + H2(X, Y, sd + 1) * 0.25); }, 1);
+  for (let x = x0 + 0.8; x < x1 - 0.5; x += typ === 2 ? 2.4 : typ === 5 ? 2.6 : 1.4) { const n = hash(Math.round(x * 5), typ, sd);
+    if (typ === 0) m.ell(x, y, 0.9, 0.75, 0.7, 0.55, (o, t, pp, X, Y, Z) => { const q = H2(X * 2, Z * 2, sd); o.c = mulc(SALAT, 0.75 + q * 0.45); o.noH = true; });
+    else if (typ === 1) { for (const dx of [-0.3, 0.3]) TUBE(m, [x + dx, y, 0.5], [x + dx * 1.6, y + (n - 0.5) * 0.4, 1.7 + n * 0.5], 0.22, mulc(P.laub2, 0.9 + n * 0.3)); if (n > 0.6) m.ell(x, y + 0.2, 0.5, 0.3, 0.3, 0.25, o => { o.c = MOEHRE; o.noH = true; }); }
+    else if (typ === 2) { TUBE(m, [x, y, 0], [x, y, 4.2], 0.15, HOLZ); m.ell(x, y, 2.4, 0.9, 0.8, 1.6, (o, t, pp, X, Y, Z) => { const q = hash(Math.floor(X * 3), Math.floor(Z * 3), sd + 2); o.c = q > 0.84 ? TOM : mulc(P.laub, 0.75 + q * 0.4); o.noH = true; }); }
+    else if (typ === 3) m.ell(x, y, 0.9, 0.7, 0.7, 0.65, (o, t, pp) => { o.c = mulc(KOHL, pp < 0.9 ? 1.15 : 0.85); o.noH = true; });
+    else if (typ === 4) { const c = pick(Math.floor(n * 40), BLOOM); TUBE(m, [x, y, 0.5], [x, y, 1.6], 0.15, P.laub); m.ell(x, y, 1.9, 0.6, 0.6, 0.45, (o, t, pp) => { o.c = pp < 1.2 ? c : P.laub; o.noH = true; }); }
+    else { TUBE(m, [x, y, 0], [x, y, 6 + n * 1.4], 0.22, P.laub); m.ell(x + 0.4, y + 0.3, 6.4 + n * 1.4, 0.4, 1.3, 1.3, (o, t, pp, X, Y, Z) => { const d = Math.hypot(Y - y - 0.3, Z - 6.4 - n * 1.4); o.c = d < 0.55 ? lin('#5a3a1a') : P.gelb; o.noH = true; }); m.ell(x - 0.4, y, 3.6, 0.8, 0.5, 0.3, o => { o.c = P.laub2; o.noH = true; }); } } }
+// Glashaus: Glaswände (beschlagen, innen grün), Glas-Satteldach; open = Lüftungsklappen oben
+const mGlas = (sd, mist) => (o, u, vv) => { const e = (u % 2.4) < 0.45 || (vv % 3) < 0.45; if (e) { o.c = lin('#dfe6dc'); o.sp = 0.3; return; } const plant = vv < 3.2 + 1.4 * hash(Math.floor(u * 1.2), 1, sd);
+  let c = plant ? mulc(pick(Math.floor(u * 1.7), [P.laub, P.laub2, P.laubH, P.laub]), 0.9) : mixc(lin('#7eaaa2'), lin('#b8d8d0'), vv / 8); if (plant && hash(Math.floor(u * 2), Math.floor(vv * 2), sd + 3) > 0.9) c = pick(Math.floor(u), [TOM, P.gelb, P.rosa]); o.c = mixc(c, lin('#d8ece4'), mist); o.sp = 0.85; o.sh = 50; o.e = E(P.warm, 0.1); };
+function glasshouse(m, x0, y0, x1, y1, wh, rise, sd) { const g = mGlas(sd, 0.18); B(m, x0, y0, 0, x1, y1, wh, (o, u, vv, w, h) => { if (vv < 1) { o.c = mulc(P.steinD, 0.95); return; } g(o, u, vv); }, 0);
+  GABLE(m, x0, y0, x1, y1, wh, rise, 0.3, (o, u, vv) => { const e = (u % 2.2) < 0.4 || (vv % 2.4) < 0.4; o.c = e ? lin('#d4dcd2') : mixc(lin('#3a6662'), lin('#8ab8b0'), 0.1 + 0.25 * hash(Math.floor(u), Math.floor(vv), sd)); o.sp = 0.45; o.sh = 40; if (!e) o.e = E(P.warm, 0.05); }, (o, u, vv) => g(o, u, vv), lin('#dfe6dc')); }
+// Schubkarre (grün) mit Erde/Gemüse
+function barrow2(m, x, y, fill) { B(m, x, y, 1.3, x + 3.6, y + 2.4, 2.6, P.zGruen, (o, u, vv) => { const e = u < 0.4 || vv < 0.4 || u > 3.2 || vv > 2; o.c = e ? P.zGruen2 : fill; }); CYL(m, x + 4.2, y + 1.2, 0.8, 0.8, 0.8, P.anthr, 0);
+  B(m, x + 3.9, y + 0.9, 0, x + 4.5, y + 1.5, 1.6, TYRE, TYRE); TUBE(m, [x, y + 0.3, 2.2], [x - 2.2, y + 0.3, 2.9], 0.2, HOLZ); TUBE(m, [x, y + 2.1, 2.2], [x - 2.2, y + 2.1, 2.9], 0.2, HOLZ); for (const yy of [y + 0.3, y + 2.1]) TUBE(m, [x + 0.6, yy, 0], [x + 0.6, yy, 1.3], 0.18, P.anthr); }
+// Vogelscheuche
+function scarecrow(m, x, y) { TUBE(m, [x, y, 0], [x, y, 7.4], 0.25, HOLZD); TUBE(m, [x - 2.6, y, 5.6], [x + 2.6, y, 5.6], 0.22, HOLZD); B(m, x - 1.2, y - 0.6, 3.2, x + 1.2, y + 0.6, 6, (o, u, vv) => { o.c = (Math.floor(u * 1.5) + Math.floor(vv * 1.5)) % 2 ? P.rot : lin('#8a2a20'); }, P.rot);
+  m.ell(x, y, 6.9, 0.8, 0.8, 0.8, o => { o.c = P.stroh; }); CYL(m, x, y, 1.4, 7.4, 7.6, P.stroh, P.stroh); CYL(m, x, y, 0.8, 7.6, 8.6, P.stroh, lin('#b89a50')); for (const s of [-1, 1]) m.ell(x + s * 2.7, y, 5.6, 0.4, 0.4, 0.4, o => { o.c = P.stroh; }); }
+reg('gaertnerei', 3, 2, [50, 54, 60, 66], (m, v, lv) => {
+  const acc = pick(v, [lin('#3a7a4a'), lin('#2c6c8a'), lin('#8a4a2a'), lin('#6a5a2a')]), sc = pick(v, [lin('#c8a878'), lin('#a8b890'), lin('#d0b090'), lin('#b8b0a0')]);
+  const gx0 = 3, gx1 = lv >= 2 ? 22 : 16, gy0 = 3, gy1 = 13.5, gwh = 7, grise = 4.2;
+  // Boden: Gras, Kieswege zwischen den Beeten, vorne Rasenrand
+  G(m, 0.5, 0.5, 47.5, 31.5, (o, u, vv, X, Y) => { if ((X > 23 && X < 25.4) || (Y > 14.5 && Y < 17.5 && X < 23.5) || (Y > 27.6 && Y < 29.6)) { gKies(721)(o, u, vv, X, Y); return; } gLawn(722)(o, u, vv, X, Y); });
+  glasshouse(m, gx0, gy0, gx1, gy1, gwh, grise, 723);
+  DOOR(m, 'y', gy1, gx0 + 2, 3, 6.4, { col: P.weiss, fr: P.weiss, glass: 2, lit: 0.3 }); DOOR(m, 'b', gy0, gx1 - 5, 3, 6.4, { col: P.weiss, fr: P.weiss, glass: 2, lit: 0.3 });
+  m.light((gx0 + gx1) / 2, gy1 + 2, 5, 36, P.warm, 0.5, 'win');
+  // Beete rechts (Reihen entlang X), Stufe 3: Folientunnel hinten rechts
+  const rows = lv >= 3 ? [[17, 0], [19.6, 4], [22.2, 1], [24.8, 2]] : [[4, 0], [6.6, 1], [9.2, 3], [11.8, 2], [14.4, 4], [17, 0], [19.6, 1], [22.2, 4], [24.8, 3]];
+  for (const [y, typ] of rows.slice(0, lv === 1 ? 6 : 99)) vegRow(m, 26, 46.5, y, typ, 724 + y);
+  if (lv === 1) for (const [y, typ] of [[19.6, 3], [22.2, 0], [24.8, 1]]) vegRow(m, 26, 40, y, typ, 730 + y);
+  // Kompost und Regentonne hinten, Gießkanne
+  B(m, 17.5, 0.8, 0, 22, 3.8, 2.4, (o, u, vv, w, h, f) => { o.c = mulc(HOLZ, (vv % 0.8) < 0.3 ? 0.6 : 0.9); if ((f === 'y' || f === 'b') && (u % 1.5) < 0.3) o.c = HOLZD; }, (o, u, vv, X, Y) => { o.c = mulc(mixc(P.erde, P.laub, H2(X, Y, 725) * 0.5), 0.8 + H2(X, Y, 726) * 0.3); });
+  CYL(m, 1.6, 5, 1.1, 0, 3.2, (o, u, vv) => { o.c = mulc(lin('#3a5a8a'), (vv % 1.2) < 0.3 ? 0.7 : 1); o.sp = 0.4; }, o => { o.c = lin('#2a4a6a'); o.sp = 0.9; }); TUBE(m, [1.6, 5, 3.2], [1.6, 5, 7.2], 0.2, P.blech);
+  CYL(m, 21, 15.8, 0.6, 0, 1.4, lin('#2a7a4a'), lin('#2a7a4a')); TUBE(m, [21.4, 15.8, 1.1], [22.6, 15.8, 1.8], 0.15, lin('#2a7a4a'));
+  barrow2(m, 6, 15.4, mulc(P.erde, 1.1));
+  // Schild am vorderen Rand: DEWLEAF groß, MARKET GARDEN klein (vorne + hinten lesbar)
+  { const bx0 = 3.5, bx1 = 32.5, by = 30.4, zb = 1.6, hh = 8, bg = lv >= 2 ? lin('#264a30') : HOLZD; post(m, bx0 + 2, by, zb + 0.5, HOLZD); post(m, bx1 - 2, by, zb + 0.5, HOLZD);
+    B(m, bx0, by - 0.5, zb, bx1, by + 0.5, zb + hh, (o, u, vv, w, h, f) => { const e = u < 0.5 || u > w - 0.5 || vv < 0.5 || vv > h - 0.5; o.c = e || f === 'x' || f === 'l' ? (lv >= 2 ? lin('#c8b888') : HOLZ) : bg; o.sp = 0.15; }, lv >= 2 ? lin('#c8b888') : HOLZ);
+    for (const f of 'yb') { const pl = f === 'y' ? by + 0.5 : by - 0.5; TC(m, f, pl, bx0, bx1, zb + 2.6, 'DEWLEAF', lv >= 2 ? lin('#c8f0a0') : P.creme, { bias: 1.4, glow: lv >= 4 ? 0.8 : 0 }); TCt(m, f, pl, bx0, bx1, zb + 0.6, 'MARKET GARDEN', lv >= 2 ? P.creme : lin('#f0e0a0'), 0, 1.4); }
+    m.sign = { X: (bx0 + bx1) / 2, Y: by, Z: zb + hh - 3, c: 'white' }; }
+  if (lv >= 2) {   // Frühbeete vor dem Glashaus, Schlauchtrommel, Blumen-Eimer
+    for (const fx of [9.5, 15]) B(m, fx, 15, 0, fx + 4.8, 17.6, 1.6, (o, u, vv) => { o.c = mulc(HOLZ, 0.85); }, (o, u, vv) => { const e = u < 0.4 || u > 4.4 || vv < 0.4 || vv > 2.2; o.c = e ? P.weiss : mixc(SALAT, lin('#c8e8e0'), 0.45); o.sp = 0.9; o.sh = 50; });
+    CYL(m, 24.2, 1.8, 1, 0.6, 1.4, lin('#2a7a4a'), lin('#2a7a4a')); B(m, 23.2, 1.2, 0, 25.2, 2.4, 1.6, P.anthr, 0); }
+  if (lv >= 3) {   // Folientunnel hinten rechts, Verkaufstisch unter Markise, Vogelscheuche
+    const tx0 = 26, tx1 = 46.5, ty0 = 2, ty1 = 13.5;
+    BARREL(m, tx0, tx1, ty0, ty1, 0, 6.6, (o, u, vv) => { const rib = (u % 3) < 0.45, side = 1 - Math.sin(vv * Math.PI); o.c = rib ? lin('#e8ece4') : mixc(lin('#d4e2d6'), P.laub, 0.12 + side * 0.45 * (0.6 + 0.4 * hash(Math.floor(u * 0.8), Math.floor(vv * 6), 727))); o.sp = 0.5; o.sh = 30; o.e = E(P.warm, 0.08); }, null);
+    for (const f of 'xl') F(m, f, f === 'x' ? tx1 : tx0, ty0, ty1, 0, 6.6, (o, u, vv, w) => { const r = w / 2, d = Math.hypot((u - r) / r, vv / 6.6); if (d > 1) { o.skip = true; return; } o.c = Math.abs(u - r) < 1.6 && vv < 5 ? mulc(P.laub, 0.7) : mixc(lin('#e8f0e8'), P.weiss, 0.2); o.sp = 0.6; if (Math.abs(u - r) < 1.6 && vv < 5) { o.c = DARK; o.e = E(P.warm, 0.25); } }, 0.2);
+    scarecrow(m, 40, 23.5);
+    B(m, 27, 26.4, 0, 35, 28.2, 2.8, (o, u, vv) => { o.c = mulc(HOLZ, (vv % 0.9) < 0.3 ? 0.7 : 1); }, HOLZ);
+    for (let k = 0; k < 3; k++) crate(m, 27.4 + k * 2.6, 26.6, 2.8, 2.3, 1.4, 1, HOLZ, pick(k, [TOM, SALAT, MOEHRE]));
+    for (let k = 0; k < 3; k++) { const bx = 36.4 + k * 1.6; CYL(m, bx, 27.3, 0.7, 0, 1.6, P.blech, P.laub); m.ell(bx, 27.3, 2.4, 0.9, 0.9, 0.9, (o, t, pp) => { o.c = pp < 1.2 ? pick(k + v, BLOOM) : P.laub; o.noH = true; }); }
+    AWN(m, 'y', 26, 26.5, 35.5, 6, 2.8, 1.2, acc, P.weiss, 1.5); for (const px of [27, 35]) TUBE(m, [px, 28.6, 0], [px, 28.6, 4.8], 0.25, P.weiss); }
+  if (lv >= 4) {   // Hofladen-Hütte vorne links, Pritschenwagen, Sonnenblumen, Lichterkette
+    const hx0 = 3, hx1 = 15, hy0 = 18.2, hy1 = 26.4, hh = 7.4;
+    B(m, hx0, hy0, 0, hx1, hy1, hh, (o, u, vv) => { mVSid(sc, 728, 1.5)(o, u, vv); if (vv < 0.8) o.c = mulc(P.steinD, 0.9); }, 0);
+    GABLE(m, hx0, hy0, hx1, hy1, hh, 3.6, 0.8, (o, u, vv, X, Y) => K.slate(o, u, vv, X, Y, 729, P.zGruen, P.zGruen2, P.zGruen3, -1), (o, u, vv) => mVSid(sc, 728, 1.5)(o, u, vv + 99), P.creme);
+    WIN(m, 'y', hy1, hx0 + 1.2, 1.6, 6, 3.6, { fr: P.creme, mx: 2, inner: (o, u, vv) => { if (vv < 1.6) { o.c = pick(Math.floor(u * 1.4), [TOM, SALAT, MOEHRE, KOHL]); o.e = E(o.c, 0.4); } }, light: 0.4 });
+    DOOR(m, 'y', hy1, hx1 - 3.8, 3, 6, { col: acc, fr: P.creme, glass: 1 }); for (const f of 'xl') WIN(m, f, f === 'x' ? hx1 : hx0, hy0 + 2.6, 2.4, 3, 3, { fr: P.creme, lit: 0.6 }); WIN(m, 'b', hy0, hx0 + 4, 2.4, 3.4, 3, { fr: P.creme, lit: 0.5 });
+    AWN(m, 'y', hy1, hx0 + 0.5, hx1 - 4.4, 6.2, 2, 1, acc, P.weiss, 1.5); for (const f of 'yb') TCt(m, f, f === 'y' ? hy1 : hy0, hx0, hx1, 6.4, 'FRESH', lin('#f0f0d0'), 0, 1.4);
+    vegRow(m, 16.5, 23, 19.6, 5, 731); vegRow(m, 16.5, 23, 24.8, 5, 732);
+    { const px = 37.5, py = 27.8; B(m, px, py, 1.2, px + 6.6, py + 3.4, 2.8, (o, u, vv, w, h, f) => { o.c = acc; o.sp = 0.4; }, (o, u, vv) => { const e = u < 0.4 || vv < 0.4 || u > 6.2 || vv > 3; o.c = e ? acc : pick(Math.floor(u * 0.8) + Math.floor(vv), [TOM, SALAT, KOHL, MOEHRE]); });
+      B(m, px + 6.6, py, 1.2, px + 9.4, py + 3.4, 4.8, (o, u, vv, w, h, f) => { o.c = acc; o.sp = 0.4; if (vv > 2.2 && vv < 3.3 && (f === 'x' || u > 0.3)) { o.c = mixc(GLU, GLO, 0.5); o.sp = 0.9; } }, mulc(acc, 1.08));
+      for (const wx of [px + 1.6, px + 7.8]) for (const wy of [py - 0.1, py + 2.9]) B(m, wx - 0.9, wy, 0, wx + 0.9, wy + 0.6, 1.8, TYRE, TYRE); }
+    CHAIN(m, [hx1, hy1 + 0.4, hh], [26, 26, 5.8], 1, 0, [P.nGelb, P.warm, P.nPink]); }
+  m.door = [(gx0 + 3.5) / 16, (gy1 + 1) / 16];
+});
+
+})();

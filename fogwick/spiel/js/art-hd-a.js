@@ -659,4 +659,6 @@ reg('minigolf', 3, 2, [80, 80, 84, 92], (m, v, lv) => {
   m.door = [39 / 16, 12.5 / 16];
 });
 
+WART.K2.HDA = { F, TOP, G, B, CYL, T, Tt, BMP, WIN, DOOR, AWN, NEON, TUBE, LAMP, CHAIN, TUB, BED, HEDGE, BUSH, TREE, BENCH, BIN, PARASOL, TABLE, FLAG, CAR, BIKE, SHED, STAND, DISCY, GABLE, ARCHWIN, BARREL, FENCE, FLAT, LIGHT, gAsph, gBet, gLawn, gKies, gTile, mPutz, mSiding, mVSid, mKlink, rKies, mLeaf, VA, ttw, tw, vis, FXY, PL, NRM, H2, px, fnOf, tyres, drum, BLOOM, GLO, GLU, HIGL, NAVY, TYRE, TERRA, DARK, W1 };   /* 32-NEU: Werkzeug für js/art-neu32.js (Getränkemarkt, Brauerei, Gärtnerei, Imkerei) */
+
 })();
