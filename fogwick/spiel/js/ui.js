@@ -196,6 +196,7 @@ button.neon{border-color:var(--pink);box-shadow:0 2px 0 #0a0603,0 0 8px #ff4fa66
 #tbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 70px);display:flex;gap:8px;align-items:center;padding:6px 8px;max-width:calc(100vw - 16px);z-index:20}
 #tbar img,#place img{width:38px;height:38px;image-rendering:pixelated;object-fit:contain}
 #tbar .txt{display:flex;flex-direction:column;font-size:17px;line-height:1.05;min-width:0}#tbar .txt small{color:var(--gold);font-size:16px}#tbar .txt.poor small{color:var(--red)}
+.kfol-pin{display:inline-flex;align-items:center;gap:3px;margin:0 6px;padding:1px 7px;border:2px solid #8a6a34;border-radius:3px;background:#fff6dc;color:#4a2a12;font-size:.85em}.kfol-pin.on{background:#ffd98a}
 #place{padding:6px 8px;max-width:calc(100vw - 16px);z-index:20}#placehint{font-size:17px}
 /* Questfenster */
 body.dlg-open #dock{visibility:hidden}
@@ -580,7 +581,7 @@ window.ui = {
       drawPins();
       { const bk = $('kdlgbk'); if (bk && !$('kdlg')) bk.remove(); }
       { const dl = $('kdlg'); if (dl && window.STORY && !STORY.showing) { dl._orph = (dl._orph || 0) + 1; if (dl._orph >= 2) { console.warn('verwaister Dialog entfernt: ' + String(dl.textContent || '').slice(0, 70)); dl._kill ? dl._kill() : dl.remove(); const b2 = $('kdlgbk'); b2 && b2.remove(); } } }   // Sicherheitsnetz: ein Dialog ohne Besitzer darf das Spiel nie blockieren   // Sicherheitsnetz: nie eine unsichtbare Sperre ohne Dialog
-      { const fid = safe(() => G.following, 0), fb = $('kfol'); if (fb) { if (fid && !sheetKind) { const fp = safe(() => G.person(fid), null); if (fp) { const sg = fid + LANG; if (fb.dataset.sg !== sg) { fb.dataset.sg = sg; fb.innerHTML = ico('eye') + ' ' + esc(T('k_folBar')) + ' <b>' + esc(fp.name) + '</b> ✕'; } fb.hidden = false; } else fb.hidden = true; } else fb.hidden = true; } }
+      { const fid = safe(() => G.following, 0), fb = $('kfol'); if (fb) { if (fid && !sheetKind) { const fp = safe(() => G.person(fid), null); if (fp) { const pnd = pins.includes(fid), sg = fid + LANG + (pnd ? 'p' : ''); if (fb.dataset.sg !== sg) { fb.dataset.sg = sg; fb.innerHTML = ico('eye') + ' ' + esc(T('k_folBar')) + ' <b>' + esc(fp.name) + '</b> <span class="kfol-pin' + (pnd ? ' on' : '') + '" data-pin="1">' + ico('pin') + ' ' + esc(T(pnd ? 'k_unpin' : 'k_pin')) + '</span> ✕'; }   /* 31-FOLPIN */ fb.hidden = false; } else fb.hidden = true; } else fb.hidden = true; } }
       ui.lage && ui.lage();
       { const wy = $('kwhy'); if (wy) { const k = G.ghost && !$('place').hidden ? safe(() => G.ghostWhy(), '') : ''; const gw = !k && G.ghost && !$('place').hidden ? safe(() => G.ghostWish(), []) : []; wy.classList.toggle('good', !k && gw.length && gw.some(x => x.ok)); wy.classList.toggle('hint', !k && gw.length && !gw.some(x => x.ok)); if (k) { wy.textContent = tt(k) || T('cantPlace'); wy.hidden = false; } else if (gw.length) { const okN = gw.filter(x => x.ok); wy.textContent = okN.length ? t('s_gw_ok', { n: okN.map(x => x.name).join(', ') }) : t('s_gw_far', { n: gw[0].name, d: gw[0].dist - gw[0].r }); wy.hidden = false; } else wy.hidden = true; } }
       if (sheetKind === 'build') ui.buildRefresh();
@@ -962,7 +963,7 @@ $('kq').onclick = () => sheetKind === 'queue' ? ui.close() : ui.queue();
 // 28-TAP: Klicks an HUD-Knöpfen sicher – Kinder fangen keinen Zeiger (Ziel bleibt immer der Knopf), etwas größere Trefferfläche
 { const st = document.createElement('style'); st.textContent = '#kq *,#kpost *,#nw-bell *,#k2fb *,#fi-btn *,#mo-gzb *{pointer-events:none}#kq b.kqn{font-weight:inherit;color:inherit}#khud #kq,#khud #kpost{position:relative}#khud #kq::after,#khud #kpost::after{content:"";position:absolute;inset:-7px -2px}'; document.head.appendChild(st); }
 if ($('kpost')) $('kpost').onclick = () => sheetKind === 'post' ? ui.close() : ui.post('post');
-if ($('kfol')) $('kfol').onclick = () => { safe(() => GG().follow(0)); ui.update(); };
+if ($('kfol')) $('kfol').onclick = e => { const pe = e && e.target && e.target.closest && e.target.closest('[data-pin]'); if (pe) { e.stopPropagation(); const fid = safe(() => GG().following, 0); if (fid) { if (pins.includes(fid)) pins = pins.filter(x => x !== fid); else { if (pins.length >= 5) return ui.toast(T('k_pinFull')); pins.push(fid); } savePins(); pinSig = ''; drawPins(); } ui.update(); return; } safe(() => GG().follow(0)); ui.update(); };   // 31-FOLPIN: Stecknadel in der Folgen-Leiste
 $('zin').onclick = () => safe(() => GG().zoom(1)); $('zout').onclick = () => safe(() => GG().zoom(-1));
 for (const b of document.querySelectorAll('#speed button')) b.onclick = () => { safe(() => GG().setSpeed(+b.dataset.s)); ui.update(); };
 // Drehen: Q/E am Rechner, runder Knopf am Handy
