@@ -2207,31 +2207,7 @@ try {
   const U = () => ui._bm, nm = tp => { try { return U().bName(tp); } catch (e) { return tp; } }, th = tp => { try { return U().thumb(tp); } catch (e) { return ''; } };
   const node = (tp, st) => '<span class="kke-n ' + st + '"><img src="' + th(tp) + '" alt=""></span>', arr = '<i class="kke-a"></i>';
   const tx = (k, o, fb) => { try { const v = t(k, o); return v && v !== k ? v : fb; } catch (e) { return fb; } };
-  // Ketten: je Gut Rohware → Erzeuger → Laden; ohne Gut die Grundware Hof → Großmarkt → Laden
-  const chains = I => { const c = I.goods.map(x => ({ x, n: [x.roh ? [x.roh, x.rohOk ? 'ok' : 'no'] : null, [x.von, x.vonOk ? 'ok' : 'no'], [I.t, 'me']].filter(Boolean) }));
-    c.push({ grund: 1, n: [['hof', I.farm ? 'ok' : 'no'], ['grossmarkt', I.gm ? 'ok' : 'opt'], [I.t, 'me']] }); return c; };
-  const pct = v => Math.round(v * 100);
-  const loss = I => Math.max(0, pct(1 - I.now / I.best)), effekt = I => loss(I) ? '−' + loss(I) + '\u00a0% ' + L('Gewinn', 'profit') : L('alles aus dem Ort', 'all local');   // KETTE: EINE Zahl in Zeile und Ansicht
-  function row(I) { const cs = chains(I), c = cs.find(k => k.x && !k.x.ok) || cs.find(k => k.x) || cs[cs.length - 1];
-    return '<button type="button" class="kke-z" data-kke="1"><small>' + esc(L('Ware', 'Goods')) + '</small><span class="kke-k">' + c.n.map(n => node(n[0], n[1])).join(arr) + '</span><i class="kke-d ' + I.col + '"></i><b>' + esc(effekt(I)) + '</b><span class="kke-mehr">' + esc(openId != null ? L('zu', 'close') : L('Lieferkette', 'Supply chain')) + '</span></button>'; }
-  function panel(I) { const cs = chains(I); let h = '<div class="kke-p"><h4>' + esc(L('Lieferkette', 'Supply chain')) + '</h4>';
-    for (const c of cs) { h += '<div class="kke-c">' + c.n.map(n => '<span class="kke-col">' + node(n[0], n[1]) + '<small>' + esc(nm(n[0])) + '</small></span>').join(arr) + '</div>';
-      let s; if (c.grund) s = L('Lieferant: ', 'Supplier: ') + (I.sup ? tx('s_sup_' + I.sup, null, I.sup) : '–');
-      else { const g = tx('s_gut_' + c.x.g, null, c.x.g); s = c.x.ok ? tx('s_ke_ok', { g }, g) : tx('s_ke_' + c.x.why, { g, b: nm(c.x.von) }, g); }
-      h += '<p>' + esc(s) + '</p>';
-      if (c.grund) { const tp = [!I.sup ? L('Noch keine Lieferung – kommt am nächsten Morgen', 'No delivery yet – arrives next morning') : I.need > 0 ? L('Bauern liefern ' + Math.min(I.prod, I.need) + ' von ' + I.need + ' (alle Läden)', 'Farmers supply ' + Math.min(I.prod, I.need) + ' of ' + I.need + ' (all shops)') : L('Bauern erzeugen ' + I.prod + ' · Läden haben genug', 'Farmers produce ' + I.prod + ' · shops are stocked')];   // KETTE: was fehlt, in klaren Worten
-        if (I.morgen) tp.push(L('Ab morgen aus dem Ort', 'Local from tomorrow')); if (I.knapp) tp.push(L('Mehr Höfe mit Feldern bauen', 'Build more farms with fields')); if (I.brach) tp.push(L('Felder ohne Hof liegen brach (' + I.brach + ')', 'Fields without a farm lie fallow (' + I.brach + ')'));
-        if (!I.gm) tp.push(L('Großmarkt bringt +15\u00a0%', 'Wholesaler gives +15\u00a0%')); if (!I.lm && I.knapp) tp.push(L('Landmaschinen +25\u00a0% Ernte', 'Farm machinery +25\u00a0% harvest'));
-        h += '<ul class="kke-t">' + tp.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>'; } }
-    { const br = [];   // KETTE: kurze Aufschlüsselung je fehlendem Glied (gleiche Faktoren wie sim.js)
-      for (const x of I.goods) if (!x.ok && x.f < 1.15) br.push(L(tx('s_gut_' + x.g, null, x.g) + ' fehlt', tx('s_gut_' + x.g, null, x.g) + ' missing') + ' −' + pct(1 - x.f / 1.15) + '\u00a0%');
-      if (I.sup === 'import') br.push(L('Ware von auswärts', 'Goods from out of town') + ' −' + pct(1 - 0.75 / 1.15) + '\u00a0%'); else if (I.sup === 'hof') br.push(L('ohne Großmarkt', 'no wholesaler') + ' −' + pct(1 - 1 / 1.15) + '\u00a0%');
-      h += '<div class="kke-cmp"><span><b class="' + (loss(I) ? 'm' : 'p') + '">' + esc(loss(I) ? L('Jetzt −' + loss(I) + '\u00a0% Gewinn gegenüber Ware aus dem Ort', 'Now −' + loss(I) + '\u00a0% profit vs. local goods') : L('Alles aus dem Ort – voller Gewinn', 'All local – full profit')) + '</b></span>' + br.map(x => '<span>' + esc(x) + '</span>').join('') + '<span>' + esc(L('Lager ', 'Stock ')) + I.stock + '</span></div>'; }
-    if (I.fehlt.length) { h += '<div class="kke-bt">'; for (const tp of I.fehlt) { let lk = ''; try { lk = U().lockOf(G.BDEF[tp]) || ''; } catch (e) { lk = ''; }
-      h += '<button type="button" class="ghost" data-kkeb="' + esc(tp) + '"><img src="' + th(tp) + '" alt=""><span>' + esc(L(nm(tp) + ' bauen', 'Build ' + nm(tp))) + (lk ? '<small>' + esc(lk) + '</small>' : '') + '</span></button>';
-        if (!lk && window.BAUANTRAG && BAUANTRAG.gruenderSuchen) { const gs = BAUANTRAG.gruenderStatus(tp), gt = BAUANTRAG.GRTXT(); h += '<button type="button" class="ghost" data-kkeg="' + esc(tp) + '"' + (gs ? ' disabled' : '') + '><span>' + esc(gs ? gt.gesucht : gt.suchen) + '</span></button>'; } }   // GRUENDER: Bewohner gründet den fehlenden Betrieb
-      h += '</div>'; }
-    return h + '</div>'; }
+  const pct = v => Math.round(v * 100);   /* 31-KETTE2: Abnehmer-Sicht (alte Kette Hof → Großmarkt → Laden, Prozent-Zeile) entfernt – ein Kasten in verknuepfung.js (VERK.cardHtml) */
   // KETTE: Erzeuger-Sicht – „Liefert“: Rohstoff → dieser Betrieb → Abnehmer, Absatz, Warnungen, „… bauen“
   const wTxt = (w, I) => w === 'roh' ? (I.roh === 'feld' ? L('Kein Rohstoff – Felder mit Hof anlegen', 'No raw goods – lay out fields with a farm') : L('Kein Rohstoff – ' + nm(I.roh || 'hof') + ' bauen', 'No raw goods – build ' + nm(I.roh || 'hof')))
     : w === 'brach' ? L('Feld liegt brach – Hof fehlt in 8 Feldern', 'Field lies fallow – no farm within 8 tiles') : L('Keine Abnehmer – ' + nm(I.fehlt.find(x => x !== I.roh && x !== 'hof' && x !== 'landmaschinen') || I.fehlt[0] || 'gemischt') + ' bauen', 'No buyers – build ' + nm(I.fehlt.find(x => x !== I.roh && x !== 'hof' && x !== 'landmaschinen') || I.fehlt[0] || 'gemischt'));
@@ -2248,12 +2224,13 @@ try {
     return h + '</div>'; }
   const info = id => { try { const b = G.S.b.find(x => x.id === id); return b && G.ketteInfo ? G.ketteInfo(b) : null; } catch (e) { return null; } };
   const boot = () => { if (!window.ui || !ui.statLines || !ui._bm || !window.SIM) return setTimeout(boot, 80); css();
-    let lastT = 0; ui.ketteHtml = id => { const I = info(id), now = performance.now(); if (now - lastT > 1500) openId = null; lastT = now; if (!I) return ''; if (openId != null && openId !== id) openId = null; /* KETTE: Fenster neu geöffnet → Ansicht zu */ return I.erz ? rowE(I) + (openId === id ? panelE(I) : '') : row(I) + (openId === id ? panel(I) : ''); };
+    let lastT = 0; ui.ketteHtml = id => { const I = info(id), now = performance.now(); if (now - lastT > 1500) openId = null; lastT = now; if (!I) return ''; if (openId != null && openId !== id) openId = null; /* KETTE: Fenster neu geöffnet → Ansicht zu */ return I.erz ? rowE(I) + (openId === id ? panelE(I) : '') : ''; };   /* 31-KETTE2: Abnehmer zeigt nur VERK.cardHtml */
     ui.ketteClick = ev => { const el = ev.currentTarget, id = +el.dataset.stk, bb = ev.target.closest && ev.target.closest('[data-kkeb]');
       if (bb) { ev.stopPropagation(); const tp = bb.dataset.kkeb; ui.close(); setTimeout(() => ui._bm.pickTool(tp), 30); return; }
       { const bg = ev.target.closest && ev.target.closest('[data-kkeg]'); if (bg) { ev.stopPropagation(); if (bg.disabled || !window.BAUANTRAG) return; const r = BAUANTRAG.gruenderSuchen(bg.dataset.kkeg); ui.toast(r.text); el._h = ''; ui.statFill && ui.statFill(); return; } }   // GRUENDER
       if (ev.target.closest && ev.target.closest('[data-kke]')) { ev.stopPropagation(); openId = openId === id ? null : id; try { window.SND && SND.play('klick'); } catch (e) { /* egal */ } el._h = ''; ui.statFill && ui.statFill(); } };
     const pf = () => { try { return t('s_bi_ware', { n: 0, s: '' }).slice(0, 5); } catch (e) { return '\u0000'; } }, old = ui.statLines;
-    ui.statLines = ls => { const r = old(ls); if (!window.SIM || !G.ketteInfo) return r; const p = pf(); return r.filter(l => String(l).indexOf(p) !== 0); }; };
+    const kp = () => ['ok', 'kein', 'weit', 'weit2', 'knapp'].map(k => { try { const v = t('s_ke_' + k, { g: '\u0001', b: '\u0001' }); return v && v !== 's_ke_' + k ? v.split('\u0001')[0] : null; } catch (e) { return null; } }).filter(x => x && x.length > 3);   /* 31-KETTE2: Waren-Zeilen der Abnehmer stehen im Lieferketten-Kasten */
+    ui.statLines = ls => { const r = old(ls); if (!window.SIM || !G.ketteInfo) return r; const p = pf(), q = kp(); return r.filter(l => String(l).indexOf(p) !== 0 && !q.some(x => String(l).indexOf(x) === 0)); }; };
   boot();
 })();

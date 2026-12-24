@@ -60,7 +60,7 @@ const DE = {
   s_d_villa: '„Pool Villa“ – hohe Miete, feine Leute.',
   s_b_lido: 'Freibad', s_b_lido_2: 'Freibad mit Kabinen', s_b_lido_3: 'Freibad mit Sprungturm', s_b_lido_4: 'Freibad mit Kinderbecken',
   s_d_lido: '„Lake Lido“ – Frühling bis Sommer offen.',
-  s_sub_gemeinschaft: 'Gemeinschaft', s_gut_obst: 'Obst',
+  s_sub_gemeinschaft: 'Gemeinschaft', s_gut_obst: 'Obst', s_gut_eier: 'Eier', /* 31-KETTE2 */
   s_req_pop12: 'ab 12 Einwohnern', s_req_pop20: 'ab 20 Einwohnern', s_req_pop30: 'ab 30 Einwohnern', s_req_pop50: 'ab 50 Einwohnern', s_req_pop80: 'ab 80 Einwohnern', s_req_pop130: 'ab 130 Einwohnern', s_req_pop200: 'ab 200 Einwohnern', s_req_pop300: 'ab 300 Einwohnern',
   s_kb_line: 'Kombo mit {b}: +{p} %', s_kb_none: 'Kombo möglich mit {b}', s_kb_ring: 'Kombo: {b} (+{p} %)', s_kb_want: 'Passt zu: {b}',
   s_bi_gaeste: 'Gäste heute: {n} von {m} Zimmern · bisher {s} Nächte', s_bi_saison: 'Jetzt geschlossen – öffnet im Frühling',
@@ -127,7 +127,7 @@ const EN = {
   s_d_villa: '“Pool Villa” – high rent, fancy folks.',
   s_b_lido: 'Town pool', s_b_lido_2: 'Town pool with cabanas', s_b_lido_3: 'Town pool with high dive', s_b_lido_4: 'Town pool with wading pool',
   s_d_lido: '“Lake Lido” – open spring to summer.',
-  s_sub_gemeinschaft: 'Community', s_gut_obst: 'fruit',
+  s_sub_gemeinschaft: 'Community', s_gut_obst: 'fruit', s_gut_eier: 'eggs', /* 31-KETTE2 */
   s_req_pop12: 'needs 12 residents', s_req_pop20: 'needs 20 residents', s_req_pop30: 'needs 30 residents', s_req_pop50: 'needs 50 residents', s_req_pop80: 'needs 80 residents', s_req_pop130: 'needs 130 residents', s_req_pop200: 'needs 200 residents', s_req_pop300: 'needs 300 residents',
   s_kb_line: 'Combo with {b}: +{p} %', s_kb_none: 'Combo possible with {b}', s_kb_ring: 'Combo: {b} (+{p} %)', s_kb_want: 'Goes well with: {b}',
   s_bi_gaeste: 'Guests today: {n} of {m} rooms · {s} nights so far', s_bi_saison: 'Closed now – opens in spring',

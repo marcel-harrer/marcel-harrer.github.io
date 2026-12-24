@@ -41,7 +41,7 @@ const BDEF = {
   // Land
   hof: { w: 3, h: 3, cost: 1500, tier: 0, cat: 'farm', cap: 4, miete: 0, gewinn: 60, jobs: 4, shift: [5, 12], days: 'all', farm: 30, fx: { A: 0.5, r: 3 }, natur: 1, fans: ['land'] , lvs: [{ cost: 900, gewinn: 75, farm: 34 }, { cost: 1500, gewinn: 92, farm: 38, jobs: 5 }, { cost: 2400, gewinn: 115, farm: 44, jobs: 5 }] },
   feld: { w: 1, h: 1, cost: 20, tier: 0, cat: 'farm', gewinn: 3, paintObj: 1, flat: 1, farm: 3 },
-  huehner: { w: 2, h: 2, cost: 900, tier: 0, cat: 'farm', gewinn: 45, jobs: 2, shift: [6, 13], days: 'all', farm: 14 , lvs: [{ cost: 500, gewinn: 56, farm: 16 }, { cost: 850, gewinn: 70, farm: 19, jobs: 3 }, { cost: 1300, gewinn: 86, farm: 22, jobs: 3 }] },
+  huehner: { w: 2, h: 2, cost: 900, tier: 0, cat: 'farm', gewinn: 45, jobs: 2, shift: [6, 13], days: 'all', farm: 14, prodCap: 20 /* 31-KETTE2: Eier */, lvs: [{ cost: 500, gewinn: 56, farm: 16, prodCap: 30 }, { cost: 850, gewinn: 70, farm: 19, jobs: 3, prodCap: 42 }, { cost: 1300, gewinn: 86, farm: 22, jobs: 3, prodCap: 56 }] },
   landmaschinen: { w: 3, h: 2, cost: 5000, tier: 1, cat: 'farm', gewinn: 240, jobs: 4, shift: [8, 17], open: [8, 17], days: 'mosa', tags: ['basteln', 'autos'], lease: 1, fx: { L: 1, r: 3 }, fans: ['land'] , lvs: [{ cost: 2500, gewinn: 285 }, { cost: 4000, gewinn: 340, jobs: 5 }, { cost: 6000, gewinn: 405, jobs: 6 }] },
   // Läden
   kiosk: { w: 1, h: 1, cost: 400, tier: 0, cat: 'shops', gewinn: 20, jobs: 1, open: [6, 19], days: 'all', tags: ['klatsch', 'lesen'], price: 1, exp: 9, ware: 1, lease: 1, fx: { P: 1, r: 3 }, fans: ['alt', 'jung'] , lvs: [{ cost: 250, gewinn: 26, exp: 11 }, { cost: 450, gewinn: 33, exp: 13 }, { cost: 750, gewinn: 42, exp: 16, jobs: 2 }] },
@@ -964,7 +964,7 @@ function ketteDay() {
     for (const c of S.b) { if (!K.an.includes(c.t) || !act(c)) continue; let need = Math.max(3, Math.round((DB(c).exp || 8) * 0.5)); let why = prod.length ? 'knapp' : 'kein', got = null, via = null; const vk = window.VERK ? VERK.pick(g, c) : null;   // 29-VERK
       if (vk) { got = vk.got || null; via = vk.via || null; if (vk.why) why = vk.why; if (vk.need) need = vk.need; } else for (const p of prod) { if (p.lager - p.verkauft < need) continue; const sp = spedHat(c); if (near(p, c)) { got = p; via = sp || null; break; } if (sp) { got = p; via = sp; break; } why = sped.length ? 'weit2' : 'weit'; }
       if (got) { got.verkauft += need; c.kette[g] = 1; c.ketteF *= vk && vk.f ? vk.f : 1.15; /* 29-VERK */ if (via) { via.tour++; lieferQ.push({ s: via.id, a: got.id, b: c.id, g }); } } else { c.kette[g] = why; if (ketteOffen(g) && (why !== 'kein' || S.stage >= 1)) c.ketteF *= vk && vk.fm != null ? vk.fm : 0.92; } }   /* im Dorf nur ein Hinweis, solange es den Erzeuger noch gar nicht gibt */
-    { const mn = K.min || 0.35; for (const p of prod) p.absatz = p.lager > 0 ? clamp(mn + 0.75 * p.verkauft / p.lager, mn, 1.1) : Math.min(0.2, mn); } }
+    if (!K.keep) /* 31-KETTE2: Eier – Hühnerhof-Absatz bleibt */ { const mn = K.min || 0.35; for (const p of prod) p.absatz = p.lager > 0 ? clamp(mn + 0.75 * p.verkauft / p.lager, mn, 1.1) : Math.min(0.2, mn); } }
   for (const b of S.b) { if (b.ketteF && window.VERK) b.ketteF = VERK.deckel(b, b.ketteF);   /* 29-VERK: Deckel 0,80–1,45 */ if (b.ketteF) b.supF = (DB(b).ware ? (b.supF || 1) : 1) * b.ketteF;   /* WELLE 1: ohne Ware-Lieferung nicht mehr Tag für Tag aufmultiplizieren */ if (b.t === 'spedition') b.absatz = clamp(0.3 + b.tour * 0.18, 0.3, 1.3); }
 }
 function ketteLines(b) { const o = [], d = DB(b); if (b.closed || b.betrieb === 'leer') return o;
