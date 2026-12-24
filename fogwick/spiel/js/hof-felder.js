@@ -25,18 +25,20 @@ const TX = {
     h2_behaelt: 'Behält {a}', h2_verliert: 'Verliert {a} (zu weit)', h2_nutzt: 'Nutzt {a}', h2_keins: 'Kein Feld in Reichweite (8 Felder)',
     h2_hofZ: 'Bestellt {n}/{c} Felder', h2_wieseZ: 'Weiden {n}/{c}', h2_stallZ: 'Beweidet {n}/{c} Felder', h2_voll: ' – voll genutzt', h2_leer: 'Noch kein Feld in Reichweite (8 Felder)',
     h2_aus: 'Stufe {l}: schafft {c} statt {a} Felder – {b} liegen gerade brach', h2_alt: 'Altbestand: voller Ertrag bis Tag {d}',
-    h2_flVon: 'Bestellt von: {l}', h2_wVon: 'Beweidet von: {l}', h2_brach: '{n} brach – Hof ausbauen, zweiten Hof bauen oder Feld verkleinern', h2_kein: 'Liegt brach: kein Hof in der Nähe (höchstens 8 Felder).',
+    h2_flVon: 'Bestellt von: {l}', h2_wVon: 'Beweidet von: {l}', h2_brach: '{n} brach – Hof ausbauen, zweiten Hof derselben Firma daneben oder Feld verkleinern', h2_kein: 'Liegt brach: kein Hof in der Nähe (höchstens 8 Felder).',
     h2_wKein: 'Weide frei: kein Hof mit freiem Weide-Platz in der Nähe (höchstens 8 Felder)', h2_ertrag: 'Ertrag: {n} Ware im Monat',
-    h2_briefT: 'Höfe schaffen nicht alle Felder', h2_brief1: 'Ein Hof kann nur so viele Felder bestellen, wie seine Stufe hergibt (25 / 49 / 81 / 144).', h2_brief2: 'Ab Tag {d} liegen diese Teile brach: {l}.', h2_brief3: 'Hof ausbauen, einen zweiten Hof daneben bauen oder das Feld verkleinern – ein zweiter Hof übernimmt den Rest von selbst.',
+    h2_briefT: 'Höfe schaffen nicht alle Felder', h2_brief1: 'Ein Hof kann nur so viele Felder bestellen, wie seine Stufe hergibt (25 / 49 / 81 / 144).', h2_brief2: 'Ab Tag {d} liegen diese Teile brach: {l}.', h2_brief3: 'Hof ausbauen, einen zweiten Hof derselben Firma daneben bauen oder das Feld verkleinern – ein zweiter Hof derselben Firma übernimmt den Rest von selbst.',
+    h32_firma: '{b} ist in Reichweite, gehört aber zu keiner gemeinsamen Firma – teilen geht nur in derselben Firma (Firmen-Menü).',
     h2_kisteT: 'Ausgleich für die Höfe', h2_kiste1: 'Weil die Höfe jetzt weniger Felder schaffen, legt der Kreis einmalig {g}\u00a0G in die Stadtkasse.' },
   en: { h1_mv_weg: 'Move · {g} + road {w}\u00a0G', h1_mv_warten: 'Move (waits for a road) · {g}', h1_weg: 'New road: {n} tiles · {w}\u00a0G', h1_baum: ' · fells {n} trees',
     h1_alt: 'Old road ({n} tiles) gets cleared', h1_warten: 'No road possible – the building keeps running, build a road later', h1_teuer: 'Road costs {w}\u00a0G, {f}\u00a0G missing',
     h2_behaelt: 'Keeps {a}', h2_verliert: 'Loses {a} (too far)', h2_nutzt: 'Uses {a}', h2_keins: 'No field in reach (8 tiles)',
     h2_hofZ: 'Tills {n}/{c} tiles', h2_wieseZ: 'Pastures {n}/{c}', h2_stallZ: 'Grazes {n}/{c} tiles', h2_voll: ' – fully used', h2_leer: 'No field in reach yet (8 tiles)',
     h2_aus: 'Level {l}: handles {c} instead of {a} tiles – {b} lie fallow right now', h2_alt: 'Grandfathered: full yield until day {d}',
-    h2_flVon: 'Tilled by: {l}', h2_wVon: 'Grazed by: {l}', h2_brach: '{n} fallow – upgrade the farm, build a second farm or shrink the field', h2_kein: 'Lying fallow: no farm nearby (8 tiles at most).',
+    h2_flVon: 'Tilled by: {l}', h2_wVon: 'Grazed by: {l}', h2_brach: '{n} fallow – upgrade the farm, add a second farm of the same company or shrink the field', h2_kein: 'Lying fallow: no farm nearby (8 tiles at most).',
     h2_wKein: 'Free pasture: no farm with a free pasture slot nearby (8 tiles at most)', h2_ertrag: 'Yield: {n} goods a month',
-    h2_briefT: 'The farms can’t work every field', h2_brief1: 'A farm can only till as many tiles as its level allows (25 / 49 / 81 / 144).', h2_brief2: 'From day {d} these parts lie fallow: {l}.', h2_brief3: 'Upgrade the farm, build a second farm next to it or shrink the field – a second farm takes over the rest by itself.',
+    h2_briefT: 'The farms can’t work every field', h2_brief1: 'A farm can only till as many tiles as its level allows (25 / 49 / 81 / 144).', h2_brief2: 'From day {d} these parts lie fallow: {l}.', h2_brief3: 'Upgrade the farm, build a second farm of the same company next to it or shrink the field – a second farm of the same company takes over the rest by itself.',
+    h32_firma: '{b} is in reach but not in the same company – only farms of one company share a field (company menu).',
     h2_kisteT: 'Compensation for the farms', h2_kiste1: 'Because the farms now work fewer tiles, the county pays {g}\u00a0G into the town fund once.' } };
 const T = (k, o) => fx((en() ? TX.en : TX.de)[k] || k, o);
 
@@ -53,6 +55,9 @@ const dist = (id, b, x, y) => FL().abstand(id, x != null ? x : b.x, y != null ? 
 function rechne(force) { if (!on()) return null; const S = St(), H = ensure(); const farms = farmsNow(S), key = keyNow(S, farms);
   if (!force && C.S === S && C.key === key && C.z) return C;
   const prior = H.z || {}, rest = new Map(), nFl = new Map(), z = {}, use = {};
+  if (!H.f32) { H.f32 = 1; H.alt32 = {}; for (const id in prior) if ((prior[id] || []).length > 1) H.alt32[id] = prior[id].map(q => q[0]); }   /* 32-FIRMA: heute geteilte Felder behalten ihre Höfe (Bestandsschutz ohne Ablauf) */
+  const teilOk = (id, b) => z[id].every(q => { if (q[0] === b.id) return true; const h = S.b.find(x => x.id === q[0]); if (!h) return true; const A = H.alt32 && H.alt32[id]; if (A && A.includes(h.id) && A.includes(b.id)) return true;
+    try { return !!(window.FIRMEN && FIRMEN.gleich && FIRMEN.gleich(h, b)); } catch (e) { return false; } });   /* 32-FIRMA: ein Feld teilen nur Höfe derselben Firma (oder Partner-Firma); Liefern bleibt offen */
   for (const b of farms) { rest.set(b.id + 'feld', capOf(b, 'feld')); rest.set(b.id + 'weide', capOf(b, 'weide')); nFl.set(b.id, 0); use[b.id] = { feld: 0, weide: 0, ids: [] }; }
   const ids = FL().liste().filter(id => { const f = FL().get(id); return f && (f.typ === 'feld' || f.typ === 'weide'); }).sort((a, b) => a - b);
   const cand = {}, frei = {};
@@ -63,7 +68,7 @@ function rechne(force) { if (!on()) return null; const S = St(), H = ensure(); c
     frei[id] = f.n; z[id] = []; }
   const nimm = (id, b, wie) => { const f = FL().get(id), k = b.id + f.typ, cap = rest.get(k) || 0; if (cap <= 0 || frei[id] <= 0) return;
     if (f.typ === 'weide') { if (z[id].length || nFl.get(b.id) >= MAX_FL + 3) return; rest.set(k, cap - 1); frei[id] = 0; z[id].push([b.id, f.n]); nFl.set(b.id, nFl.get(b.id) + 1); use[b.id].ids.push(id); use[b.id].weide++; return; }   /* 32-HOF: ganze Weide, 1 Platz */
-    const schon = z[id].find(q => q[0] === b.id); if (!schon && (z[id].length >= MAX_HOF || nFl.get(b.id) >= MAX_FL)) return;
+    const schon = z[id].find(q => q[0] === b.id); if (!schon && (z[id].length >= MAX_HOF || nFl.get(b.id) >= MAX_FL)) return; if (!schon && z[id].length && !teilOk(id, b)) return;   /* 32-FIRMA */
     const n = Math.min(cap, frei[id], wie == null ? 1e9 : wie); if (n <= 0) return; rest.set(k, cap - n); frei[id] -= n;
     if (schon) schon[1] += n; else { z[id].push([b.id, n]); nFl.set(b.id, nFl.get(b.id) + 1); use[b.id].ids.push(id); } use[b.id][f.typ] += n; };
   // 1. Wer schon zugeteilt ist, bleibt es (höchstens so viel wie bisher) – kein tägliches Springen
@@ -96,6 +101,7 @@ function flZeilen(id, I) { const c = rechne(); if (!c || !I) return null; const 
   if (!z.length && a <= 0) { out.push(T('h2_kein')); return out; }
   if (z.length) out.push(T('h2_flVon', { l: liste }));
   if (n < f.n) { if (a >= 1) out.push(T('h2_alt', { d: S.hofF.schutz })); else out.push(T('h2_brach', { n: f.n - n })); }
+  if (n < f.n && z.length) { const h0 = S.b.find(x => x.id === z[0][0]), al = S.hofF.alt32 && S.hofF.alt32[id], fr = h0 && (c.cand[id] || []).map(q => q.b).find(b => b.t === 'hof' && !z.some(q => q[0] === b.id) && !(al && al.includes(b.id)) && !(window.FIRMEN && FIRMEN.gleich && FIRMEN.gleich(h0, b))); if (fr) out.push(T('h32_firma', { b: bName(fr) })); }   /* 32-FIRMA */
   out.push(T('h2_ertrag', { n: fmt(I.ertrag * a) })); return out; }
 
 // Hof-/Stall-Karte (G.buildingInfo): „Bestellt 36/49 Felder“, Ausbau-Hinweis

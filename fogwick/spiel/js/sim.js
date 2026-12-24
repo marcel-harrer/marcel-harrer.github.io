@@ -374,14 +374,14 @@ function findPath(sx, sy, tx, ty) {
   const G = k => st[k] === gen ? g[k] : 1e9, setG = (k, v, f0) => { if (st[k] !== gen) { st[k] = gen; from[k] = -1; } g[k] = v; from[k] = f0; };
   const push = (n, f) => { if (hl >= hf.length) { const a = new Float64Array(hf.length * 2), b = new Int32Array(hf.length * 2); a.set(hf); b.set(hn); FP.hf = hf = a; FP.hn = hn = b; } let i = hl++; hf[i] = f; hn[i] = n; while (i > 0) { const p = (i - 1) >> 1; if (hf[p] <= hf[i]) break; const tf = hf[p], tn = hn[p]; hf[p] = hf[i]; hn[p] = hn[i]; hf[i] = tf; hn[i] = tn; i = p; } };
   const pop = () => { const top = hn[0]; hl--; if (hl) { hf[0] = hf[hl]; hn[0] = hn[hl]; let i = 0; for (; ;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < hl && hf[l] < hf[m]) m = l; if (r < hl && hf[r] < hf[m]) m = r; if (m === i) break; const tf = hf[m], tn = hn[m]; hf[m] = hf[i]; hn[m] = hn[i]; hf[i] = tf; hn[i] = tn; i = m; } } return top; };
-  const s = sy * MW + sx, goal = ty * MW + tx; setG(s, 0, -1); push(s, 0); const RW = window.REPARATUR ? REPARATUR.weg : null;   // REPARATUR R9
+  const s = sy * MW + sx, goal = ty * MW + tx; setG(s, 0, -1); push(s, 0); const RW = window.REPARATUR ? REPARATUR.weg : null, WK = window.WEGE32 ? WEGE32.fussK() : null; /* 32-WEG */   // REPARATUR R9
   while (hl) {
     const n = pop(); if (cl[n] === gen) continue; cl[n] = gen; if (n === goal) break;
     const x = n % MW, y = (n / MW) | 0, gn = G(n);
     for (let q = 0; q < 4; q++) {
       const nx = x + (q === 0 ? 1 : q === 1 ? -1 : 0), ny = y + (q === 2 ? 1 : q === 3 ? -1 : 0), k = ny * MW + nx;
       if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue; if (k !== goal && !canWalk(nx, ny)) continue;
-      const tt = terrain[k], c = (istStr(tt) ? 0.5 : istFw(tt) ? 0.8 : 1.7)   /* WEG: Feldweg 0,8 */ * (RW ? RW[k] : 1);   // REPARATUR R10: Ast/Rohr/Loch = Umweg
+      const tt = terrain[k], c = (istStr(tt) ? 0.5 : istFw(tt) ? 0.8 : 1.7)   /* WEG: Feldweg 0,8 */ * (RW ? RW[k] : 1) * (WK ? WK[k] : 1);   // REPARATUR R10: Ast/Rohr/Loch = Umweg
       const ng = gn + c;
       if (ng < G(k)) { setG(k, ng, n); push(k, ng + (Math.abs(nx - tx) + Math.abs(ny - ty)) * 0.5); }
     }
@@ -474,23 +474,23 @@ function moveTo(x, y) { const b = movingB(); if (!b) return false; const c = mov
 // Bäume kosten in der Suche +2 (lieber außen herum), Wasser wird zum Steg (teurer). Gesucht wird nur, wenn der Schatten das Feld wechselt (gedeckelt auf 600 Felder).
 const RP_MAX = 24;
 function roadPlan(tp, x, y) { const d = PD(tp); if (!d || !needRoad(d) || !footFree(d, x, y)) return null; const [dx, dy] = doorOf({ t: tp, x, y }); if (atRoad(dx, dy)) return null;
-  const inFoot = (X, Y) => X >= x && X < x + d.w && Y >= y && Y < y + d.h, ok = (X, Y) => X >= 0 && Y >= 0 && X < MW && Y < MH && !inFoot(X, Y) && canPaint('road_dirt', X, Y) && !(window.HEXE && HEXE.zone(X, Y));   /* 29-HEXE: Auto-Weg umgeht die Zone */
+  const inFoot = (X, Y) => X >= x && X < x + d.w && Y >= y && Y < y + d.h, wtp = window.WEGE32 ? WEGE32.autoTp() : 'road_dirt' /* 32-WEG */, ok = (X, Y) => X >= 0 && Y >= 0 && X < MW && Y < MH && !inFoot(X, Y) && canPaint(wtp, X, Y) && !(window.HEXE && HEXE.zone(X, Y));   /* 29-HEXE: Auto-Weg umgeht die Zone */
   if (!ok(dx, dy)) return null; const key = (X, Y) => Y * MW + X, prev = new Map(), g = new Map(), len = new Map(), q = [];
   const kost = (X, Y) => 1 + (terrain[key(X, Y)] === TER.WATER ? 4 : 0) + (occ[key(X, Y)] === -1 ? 2 : 0);
   const push = (k, v) => { q.push([v, k]); let i = q.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (q[p][0] <= q[i][0]) break; [q[p], q[i]] = [q[i], q[p]]; i = p; } };
   const pop = () => { const top = q[0], e = q.pop(); if (q.length) { q[0] = e; let i = 0; for (; ;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < q.length && q[l][0] < q[m][0]) m = l; if (r < q.length && q[r][0] < q[m][0]) m = r; if (m === i) break; [q[m], q[i]] = [q[i], q[m]]; i = m; } } return top; };
   const k0 = key(dx, dy); prev.set(k0, -1); g.set(k0, kost(dx, dy)); len.set(k0, 1); push(k0, g.get(k0)); let seen = 0;
   while (q.length) { const [v, k] = pop(); if (v > g.get(k)) continue; const X = k % MW, Y = (k / MW) | 0;
-    if (isRoad(X + 1, Y) || isRoad(X - 1, Y) || isRoad(X, Y + 1) || isRoad(X, Y - 1)) { const tiles = []; let c = 0, kk = k; while (kk !== -1) { const tx = kk % MW, ty = (kk / MW) | 0; tiles.push([tx, ty]); c += paintCost('road_dirt', tx, ty); kk = prev.get(kk); } return { tiles, cost: c, baeume: tiles.reduce((a, q2) => a + treesAt(q2[0], q2[1]), 0) }; }
+    if (isRoad(X + 1, Y) || isRoad(X - 1, Y) || isRoad(X, Y + 1) || isRoad(X, Y - 1)) { const tiles = []; let c = 0, kk = k; while (kk !== -1) { const tx = kk % MW, ty = (kk / MW) | 0; tiles.push([tx, ty]); c += paintCost(wtp, tx, ty); kk = prev.get(kk); } return { tiles, cost: c, baeume: tiles.reduce((a, q2) => a + treesAt(q2[0], q2[1]), 0) }; }
     if (++seen > 600) break; if (len.get(k) >= RP_MAX) continue;
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X2 = X + a, Y2 = Y + b; if (!ok(X2, Y2)) continue; const k2 = key(X2, Y2), ng = v + kost(X2, Y2); if (g.has(k2) && g.get(k2) <= ng) continue; g.set(k2, ng); prev.set(k2, k); len.set(k2, len.get(k) + 1); push(k2, ng); } }
   return null; }
-function buildRoad(plan) { if (!plan || S.gold < plan.cost) return false; let n = 0; for (const [X, Y] of plan.tiles) if (paint('road_dirt', X, Y, true)) n++; if (n) emit('event', { type: 'weg', n }); return n === plan.tiles.length; }   // WEG: Ereignis für Lern-Karte „Straße“
+function buildRoad(plan) { if (!plan || S.gold < plan.cost) return false; let n = 0; const wtp = window.WEGE32 ? WEGE32.autoTp() : 'road_dirt'; /* 32-WEG */ for (const [X, Y] of plan.tiles) if (paint(wtp, X, Y, true)) n++; if (n) emit('event', { type: 'weg', n }); return n === plan.tiles.length; }   // WEG: Ereignis für Lern-Karte „Straße“
 // WEG: Bauen + Weg in einem Tipp. canPlaceWeg → { ok, plan, warten, grund }: gültig, wenn canPlace gilt oder nur der Anschluss fehlt
 // (plan = Zufahrt bis 24 Felder; ohne Plan wartet das Haus auf einen Weg). canPlace selbst bleibt streng (Bots, Verschieben, Anträge).
 const rpMemo = { k: '', v: null };
 /* 31-WUNSCH2: Spieler-Vorliebe „Weg: automatisch / selbst“ (Gerät, nicht Spielstand); gilt nur für Bauen aus der Bau-Leiste (mitSelbst), Story-Bauten legen den Weg weiter selbst */
-let selbstAn = 0; const wegSelbst = () => { try { return localStorage.getItem('fogwick_wegSelbst') === '1'; } catch (e) { return false; } };
+let selbstAn = 0; const wegSelbst = () => { if (window.WEGE32) return WEGE32.modus === 'selbst'; /* 32-WEG: Knöpfe „Bauen“ / „Bauen + Weg“ statt Umschalter */ try { return localStorage.getItem('fogwick_wegSelbst') === '1'; } catch (e) { return false; } };
 function mitSelbst(fn) { selbstAn = 1; try { return fn(); } finally { selbstAn = 0; } }
 function canPlaceWeg(tp, x, y) { const d = PD(tp); if (!d || d.paint) return { ok: false, grund: '' };
   if (canPlace(tp, x, y)) return { ok: true, plan: null };
@@ -498,7 +498,7 @@ function canPlaceWeg(tp, x, y) { const d = PD(tp); if (!d || d.paint) return { o
   ohneWegOk = 1; let ok = false; try { ok = canPlace(tp, x, y); } finally { ohneWegOk = 0; pcache.k = ''; }
   if (!ok) return { ok: false, grund: whyNot(tp, x, y) };
   if (selbstAn && wegSelbst()) return { ok: true, plan: null, warten: 1, selbst: 1 };   /* 31-WUNSCH2: Weg selbst bauen – frei setzen, Schild „wartet auf Weg“ */
-  const pk = tp + ',' + x + ',' + y + ',' + occVer + ',' + terVer + ',' + rotG + ',' + S.ring + ',' + ((S.gebiete || []).length); if (rpMemo.k !== pk) { rpMemo.k = pk; rpMemo.v = roadPlan(tp, x, y); }   // nur suchen, wenn der Schatten das Feld wechselt
+  const pk = tp + ',' + x + ',' + y + ',' + occVer + ',' + terVer + ',' + rotG + ',' + S.ring + ',' + ((S.gebiete || []).length) + (window.WEGE32 ? ',' + WEGE32.wahlKey() : '') /* 32-WEG */; if (rpMemo.k !== pk) { rpMemo.k = pk; rpMemo.v = roadPlan(tp, x, y); }   // nur suchen, wenn der Schatten das Feld wechselt
   const mb0 = movingB(), c0 = mb0 && mb0.t === tp ? moveCost(mb0) : (d.cost || 0);   // 29-H1: beim Verschieben zählt der Verschiebe-Preis
   const plan = rpMemo.v; if (plan && S.gold >= c0 + plan.cost) return { ok: true, plan };
   return { ok: true, plan: null, warten: 1, planZuTeuer: plan || null }; }
@@ -712,7 +712,7 @@ function canPaint(tp, x, y) {
   if (x < 0 || y < 0 || x >= MW || y >= MH || !unlocked(x, y) || occ[y * MW + x] > 0 || flAt(x, y)) return false;   // FLAECHE: keine Straße/Wasser auf Flächen
   if (window.BESONDER && BESONDER.blocks(x, y)) return false;   // BESONDER
   if (window.HEXE && !HEXE.malOk(tp, x, y)) return false;   // 29-HEXE: in der Zone nur Feldweg (baumfrei)
-  const cur = terrain[y * MW + x], nt = terrZiel(d, cur); if (nt < 0 || cur === nt) return false;   // WEG: Straße/Feldweg über Wasser = Brücke/Steg
+  const cur = terrain[y * MW + x], nt = terrZiel(d, cur); if (nt < 0 || (cur === nt && !(window.WEGE32 && WEGE32.anders(tp, x, y)))) return false;   /* 32-WEG: gleiche Gelände-Art, andere Weg-Art = umwandeln */   // WEG: Straße/Feldweg über Wasser = Brücke/Steg
   if (d.fill && wasserSchutz(x, y)) return false;   // 29-WASSER: Brücke/Steg/Orte am Wasser bleiben
   if (d.terr === TER.WATER) { for (const b of S.b) { if (DB(b).decor) continue; const [a, c] = doorOf(b); if (a === x && c === y) return false; } if (cur) return false; }
   return true;
@@ -733,7 +733,7 @@ function terrZiel(d, cur) { if (d.terr === TER.STREET) return cur === TER.WATER 
   return d.terr; }
 const PREIS = { 6: 40, 7: 12 };   // WEG: Brücke/Steg je Feld
 function paintCost(tp, x, y) { const d = BDEF[tp]; if (!d || !d.paint || x < 0 || y < 0 || x >= MW || y >= MH) return d ? d.cost : 0; const cur = terrain[y * MW + x], nt = terrZiel(d, cur);   // WEG
-  if (PREIS[nt]) return PREIS[nt]; if (nt === TER.STREET && cur === TER.DIRT) return 6; return d.cost; }
+  if (PREIS[nt]) return PREIS[nt]; if (d.wa && window.WEGE32) return WEGE32.kosten(tp, x, y, cur, nt); /* 32-WEG */ if (nt === TER.STREET && cur === TER.DIRT) return 6; return d.cost; }
 function treesAt(x, y) { let n = 0; for (const o of objs) if (o.x === x && o.y === y && o.block && (o.kind === 'pine' || o.kind === 'dead' || o.kind === 'bush' || o.kind === 'rock')) n++; return n; }
 function paint(tp, x, y, quiet) {
   const d = BDEF[tp]; if (d && d.flAb) { const r = flAbriss(x, y, x, y); return !!(r && r.felder); }   // FLAECHE
@@ -744,7 +744,7 @@ function paint(tp, x, y, quiet) {
   if (S.gold < cost) { if (!quiet) toast(t('notEnough')); return false; }
   S.gold -= cost; if (cost) led('s_l_bau', -cost);
   { let wood = 0; for (const o of objs) if (o.x === x && o.y === y) wood += WOOD[o.kind] || 0; if (clearNature(x, y, 1, 1)) { stat('gefaellt'); if (wood) { S.gold += wood; led('s_l_bau', wood); } } }   // WEG: Bäume auf der Strecke = Fällen (Holzgeld, Fundstück-Zähler über VIEW.changed)
-  terrain[y * MW + x] = nt; saveTer(); occVer++; terVer++; pathCache.clear(); seeC = null; fxVer = -1; wegSoon();   // WEG
+  terrain[y * MW + x] = nt; if (window.WEGE32) WEGE32.gesetzt(tp, x, y, nt); /* 32-WEG */ saveTer(); occVer++; terVer++; pathCache.clear(); seeC = null; fxVer = -1; wegSoon();   // WEG
   for (let i = 0; i < 5; i++) addP('dust', x * T + 8 + (R() - 0.5) * 10, y * T + 8 + (R() - 0.5) * 10, { vx: (R() - 0.5) * 20, vy: (R() - 0.5) * 20, vz: 6 + R() * 10, g: 60, life: 0.5, col: d.terr === TER.WATER ? 'w' : '' });
   sfx(d.terr === TER.WATER || d.fill ? 'splash' : 'tick'); if (istStr(nt) || istFw(nt)) stat('roads');   // WEG
   V() && V().changed('t', { x, y });
@@ -776,6 +776,7 @@ function calcFx() {
   if (flOn()) for (const q of FLAECHE.quellen()) if (q.fx) add(q.x + q.w / 2, q.y + q.h / 2, q.fx.r + (q.typ === 'park' && q.lv >= 3 ? 1 : 0) + Math.max(q.w, q.h) / 2, q.fx.L || 0, q.fx.A || 0, q.fx.P || 0);   // FLAECHE
   if (window.REPARATUR) for (const q of REPARATUR.fxQuellen) add(q.x + 0.5, q.y + 0.5, q.r, q.L || 0, 0, q.P);   // REPARATUR R6: Müll/Schmiererei stören die Nachbarn
   for (const o of objs) if (o.kind === 'pine' || o.kind === 'bush') add(o.x + 0.5, o.y + 0.5, 2, 0, 0, 0.25);
+  if (window.WEGE32) for (const q of WEGE32.fxQuellen()) add(q.x + 0.5, q.y + 0.5, q.r, q.L, 0, q.P);   /* 32-WEG: kleine Wirkung je Weg-Art */
   for (let i = 0; i < MW * MH; i++) if (terrain[i] === TER.WATER) add(i % MW + 0.5, ((i / MW) | 0) + 0.5, 3, 0, 0, 0.3);
 }
 function effectsAt(x, y) { calcFx(); const i = clamp(y, 0, MH - 1) * MW + clamp(x, 0, MW - 1); return { laerm: +FXL[i].toFixed(2), abgas: +FXA[i].toFixed(2), anziehung: +Math.min(6, FXP[i]).toFixed(2) }; }
@@ -1636,7 +1637,7 @@ function firmaUp(b, name) { const F = b.firma, lv = F ? F.lv : 0, L = firmaL(b, 
   { const X = F && window.FIRMEN && FIRMEN.stufeOk ? FIRMEN.stufeOk(b, lv + 1) : null; if (X && !X.ok) { toast(X.t); return false; } }   // 29-FIRMA: Bildung (Schlüsselstelle)
   if (S.gold < L.cost) { toast(t('s_no_geldX', { g: Math.ceil(L.cost - S.gold) })); return false; }
   S.gold -= L.cost; led('s_l_bau', -L.cost); b.firma = Object.assign(F || { werbung: 0, gd: S.day, ws: 0 }, { name: (name || (F && F.name) || t('s_fi_name_' + FIRMA[b.t].kind)).slice(0, 28), lv: lv + 1 });
-  sfx('aufwerten'); fame(4, 'firma'); stat('firma'); emit('event', { type: 'firma', b }); toast(t('s_fi_done', { n: b.firma.name, l: b.firma.lv })); return true; }
+  sfx('aufwerten'); if (!b.fi32aus) fame(4, 'firma'); /* 32-FIRMA: nach Herausnehmen kein zweites Ansehen */ stat('firma'); emit('event', { type: 'firma', b }); toast(t('s_fi_done', { n: b.firma.name, l: b.firma.lv })); return true; }
 // Abkaufen: Preis nach Zustand, nie unter dem Gründungspreis, nie ohne Zustimmung
 function firmaKauf(b) { const F = b.firma, o = firmaOwner(b); if (!F || !o) return null; const n = o.first;
   if (b.eigen) return { ok: false, preis: 0, t: ftx('Gebäude und Firma gehören {n} – kein Abkaufen.', 'Building and company belong to {n} – not for sale.', { n }) };
@@ -1719,7 +1720,7 @@ function firmaSchritt(b) { const F = b.firma, d = DB(b), m = BDEF[b.t].lvs ? BDE
   if (pa) return auf ? ftx('Nächster Schritt: {n} baut selbst aus und fragt dich dann.', 'Next step: {n} upgrades on their own and asks you then.', { n: pa.first }) + (ab2 ? ftx(' Firma ab Stufe {m}.', ' Company from level {m}.', { m }) : '') : K.ok ? ftx('Nächster Schritt: {n} kann eine Firma gründen und fragt dich dann.', 'Next step: {n} can start a company and will ask you then.', { n: pa.first }) : K.t ? ftx('Noch keine Firma: ', 'No company yet: ') + K.t : '';
   if (auf && !fiLvOk(b, 1)) return ftx('Nächster Schritt: Ausbauen.', 'Next step: upgrade.') + (ab2 ? ftx(' Ab Stufe {m} kann hier eine Firma entstehen.', ' From level {m} a company can grow here.', { m: fiNeed(b, 1) }) : '');   // 29-FIRMA
   if (K.ok && L) { const g = firmaLage(b, 1), w = firmaBremse(g.r); if (w && g.a < 0.6) return ftx('Zuerst: ', 'First: ') + fgT(FG_W, w) + ftx(' Dann lohnt die Firma.', ' Then a company pays off.'); }
-  return K.ok && L ? ftx('Nächster Schritt: Firma gründen ({g}\u00a0G).', 'Next step: start a company ({g}\u00a0G).', { g: fmtG(L.cost) }) : K.t ? ftx('Noch keine Firma: ', 'No company yet: ') + K.t : ''; }
+  return K.ok && L ? ftx('Bereit für eine Firma – gründen im Firmen-Menü (Firmenschild oben links).', 'Ready to become a company – found it in the company menu (company sign, top left).') /* 32-FIRMA */ : K.t ? ftx('Noch keine Firma: ', 'No company yet: ') + K.t : ''; }
 function firmaInfo(b) { if (typeof b !== 'object') b = bOf(b); const F = b && b.firma; if (!F) return null; const E = firmaErg(b), o = E.o, ws = F.ws || 0, K = firmaKauf(b);
   const gruende = E.r.map(x => ({ k: x.k, t: fgT(FG_T, x), p: Math.round((x.f - 1) * 100) })), tage = o && E.erg < 0 ? Math.floor((F.rl || 0) / (-E.erg * ECO)) : null;
   return { name: F.name, owner: o ? { id: o.id, name: P().name(o) } : null, art: o ? 'bew' : 'stadt', lv: F.lv, lvMax: 3, gewinnHeute: Math.round(F.gh || 0), gewinnGestern: F.gg != null ? F.gg : null, stadtHeute: Math.round(F.sh || 0), stadtGestern: F.sg != null ? F.sg : null,
@@ -2554,10 +2555,11 @@ function buildingInfo(b) {
     fzeile(o, (ow ? ftx('Firma von {n}: „{f}“', 'Company of {n}: “{f}”', { n: ow.name.split(' ')[0], f: F.name }) : ftx('Stadt-Firma „{f}“', 'Town company “{f}”', { f: F.name })) + ' · ' + F.lv + '/3 · ' + ftx('heute {h}\u00a0G', 'today {h}\u00a0G', { h: sg(I.gewinnHeute) }) + (I.gewinnGestern != null ? ftx(' · gestern {g}\u00a0G', ' · yesterday {g}\u00a0G', { g: sg(I.gewinnGestern) }) : ''));
     if (o.lines.length > 6) { const pf = [t('s_bi_fans', { f: '' }).slice(0, 6), t('s_bi_gegner', { f: '' }).slice(0, 6)]; o.lines = o.lines.filter(l => !pf.some(q => l.indexOf(q) === 0)); }   // Handy: Karte kurz halten
     if (ow) { const K = I.kauf; if (K && K.ok) o.actions.push({ id: 'firmaBuy', cost: K.preis, label: ftx('Firma abkaufen ({g}\u00a0G an {n})', 'Buy the company ({g}\u00a0G to {n})', { g: fmtG(K.preis), n: ow.name.split(' ')[0] }), sub: ftx('Danach Stadt-Firma: Gewinn und Risiko bei dir.', 'Then a town company: profit and risk are yours.') + (b.betrieb === 'pacht' ? ftx(' Die Pacht endet. ', ' The lease ends. ') : ' ') + K.t, fn: () => firmaBuy(b) }); }
-    else { if (L && !I.bestand) o.actions.push({ id: 'firma', cost: L.cost, label: ftx('Firma vergrößern ({g}\u00a0G)', 'Enlarge the company ({g}\u00a0G)', { g: fmtG(L.cost) }), sub: firmaSub(b, L), fn: () => window.ui && ui.firmaDlg ? ui.firmaDlg(b) : firmaUp(b) });
+    else { { const fz = window.FIRMEN && FIRMEN.ofB ? FIRMEN.ofB(b) : null; if (fz && FIRMEN.menu) o.actions.push({ id: 'fimenu', label: ftx('Zur Firma „{f}“', 'To the company “{f}”', { f: fz.name }), fn: () => setTimeout(() => FIRMEN.menu({ fid: fz.id }), 0) }); }   /* 32-FIRMA */
+      if (L && !I.bestand) o.actions.push({ id: 'firma', cost: L.cost, label: ftx('Firma vergrößern ({g}\u00a0G)', 'Enlarge the company ({g}\u00a0G)', { g: fmtG(L.cost) }), sub: firmaSub(b, L), fn: () => window.ui && ui.firmaDlg ? ui.firmaDlg(b) : firmaUp(b) });
       if (!I.werbung && firmaWbHilft(firmaLage(b).r)) { const wc = firmaWbCost(b), hilft = true; o.actions.push({ id: 'werbung', cost: hilft ? wc : 0, label: ftx('Werbung {d} Tage ({g}\u00a0G)', 'Advertise for {d} days ({g}\u00a0G)', { d: FT.wb, g: fmtG(wc) }), sub: hilft ? ftx('Hilft gerade: +20\u00a0% Aufträge, solange Kunden oder Abnehmer fehlen.', 'Helps right now: +20\u00a0% orders while customers or buyers are missing.') : ftx('Bringt gerade nichts – die Bremse liegt woanders.', 'Would not help right now – the brake is elsewhere.'), fn: () => firmaWerbung(b) }); } } }
   else if (FIRMA[b.t] && !b.firma && !b.closed && b.betrieb !== 'leer') { const z = firmaSchritt(b), L = firmaL(b, 0); if (z) { if (b.betrieb === 'pacht') { const q = t('s_up_selbstP', { b: '\u0001' }).split('\u0001')[0].slice(0, 14); if (q) o.lines = o.lines.filter(l => l.indexOf(q) !== 0); } fzeile(o, z); }   // FIRMA26: genau ein nächster Schritt (alte Pächter-Zeile entfällt dann)
-    if (L && b.betrieb === 'stadt' && firmaKann(b).ok) o.actions.push({ id: 'firma', cost: L.cost, label: ftx('Firma gründen ({g}\u00a0G)', 'Start a company ({g}\u00a0G)', { g: fmtG(L.cost) }), sub: firmaSub(b, L), fn: () => window.ui && ui.firmaDlg ? ui.firmaDlg(b) : firmaUp(b) }); }
+    /* 32-FIRMA: kein „Firma gründen“ mehr auf der Karte – gegründet wird nur im Firmen-Menü (Firmenschild oben links) */ }
   if (!d.paint) { const mc = moveCost(b); o.actions.push({ id: 'move', cost: mc, label: t('s_mv_btn') + (mc ? ' (' + mc + '\u00a0G)' : ''), fn: () => window.ui && ui.moveB && ui.moveB(b) }); }
   if (b.closed) o.actions.push({ id: 'reno', cost: o.reno || 0, label: o.reno ? t('s_btnReno', { g: o.reno }) : t('s_btnRenoFree'), fn: () => renovate(b) });
   if (d.lease && !b.closed) { if (b.betrieb !== 'stadt' && !(b.eigen && b.betrieb === 'pacht')) o.actions.push({ id: 'stadt', label: b.betrieb === 'pacht' ? ftx('Pacht kündigen', 'End the lease') : t('s_btnStadt'), fn: () => setBetrieb(b, 'stadt') });   /* FIRMA26: klarer Name; eigener Laden (BAUANTRAG) kann nicht gekündigt werden */ if (b.betrieb === 'stadt') o.actions.push({ id: 'pacht', label: t('s_btnPacht'), fn: () => setBetrieb(b, 'pacht') }); }

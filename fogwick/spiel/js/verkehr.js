@@ -74,7 +74,7 @@ function alloc() {
 }
 function baue() {
   if (!typ || env.W !== W || env.H !== H) alloc();
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = env.ter(x, y), f = y * W + x; typ[f] = istStr(k) ? 1 : k === TER_DIRT ? 2 : 0; zeb[f] = k === TER_CROSS ? 1 : 0; }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = env.ter(x, y), f = y * W + x; typ[f] = istStr(k) ? 1 : k === TER_DIRT ? 2 : 0; if (typ[f] === 2 && root.WEGE32 && root.WEGE32.nurFuss(x, y)) typ[f] = 0; /* 32-WEG: Fußweg-Arten nur für Leute */ zeb[f] = k === TER_CROSS ? 1 : 0; }
   const S = (x, y) => x >= 0 && y >= 0 && x < W && y < H && typ[y * W + x] === 1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const f = y * W + x; achs[f] = typ[f] !== 1 ? 0 : ((S(x - 1, y) || S(x + 1, y)) ? 1 : 0) | ((S(x, y - 1) || S(x, y + 1)) ? 2 : 0) || 3; }
   const block = (x, y) => (S(x - 1, y) && S(x, y - 1) && S(x - 1, y - 1)) || (S(x + 1, y) && S(x, y - 1) && S(x + 1, y - 1)) || (S(x - 1, y) && S(x, y + 1) && S(x - 1, y + 1)) || (S(x + 1, y) && S(x, y + 1) && S(x + 1, y + 1));
@@ -309,7 +309,7 @@ function schritt(c, dt) {
     schl = (gr === 2 || gr === 8) && schlange(v, v.i + 1);
     if (gr === 0 || (gr > 0 && gr !== 4 && (v.w > maxW || v.wq > WARTE_SCHLANGE))) { if (gr > 0) { if (globalThis.VK_DEBUG) globalThis.VK_DEBUG(c, v, gr);  Z.erzwungen++; Z.grund[GRUND[gr]] = (Z.grund[GRUND[gr]] || 0) + 1; } v.nc = belege(v, v.i + 1); v.ncl = 1; v.nx = 1; v.w = v.wq = 0; }
     else stopD = Math.max(0, d); }   // ohne Freigabe nie über die Haltelinie (auch bei großem dt)
-  const f = r[v.i], vm = (typ[f] === 2 ? V_DIRT : (g.kurve || kz[f]) ? V_KURVE : V_STR) * (c.vf || 1);   // WEG: c.vf = Tempo-Faktor (Bus)
+  const f = r[v.i], vm = (typ[f] === 2 ? V_DIRT : (g.kurve || kz[f]) ? V_KURVE : V_STR) * (c.vf || 1) * (root.WEGE32 ? root.WEGE32.tempoF(f) : 1) /* 32-WEG: Tempo je Art */;   // WEG: c.vf = Tempo-Faktor (Bus)
   const vz = Math.min(vm, Math.sqrt(2 * ACC * Math.max(0, stopD)));
   v.v = v.v < vz ? Math.min(vz, v.v + ACC * dt) : vz;
   let adv = v.v * dt; if (adv > stopD) adv = Math.max(0, stopD);

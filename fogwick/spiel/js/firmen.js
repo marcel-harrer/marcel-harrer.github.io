@@ -7,7 +7,7 @@
 // Ja/Nein und Vorlauf, Nein kostet nichts.
 // Spielstand: S.fi29 = { v, n, l: [{ id, name, own (0 = Stadt, sonst Person-ID), logo, mem: [bid], gd, pa: [{ f, ab }] }], ask: [], bd, ad }
 //             b.firma.fid = Firmen-ID · p.rentAuf = 1 (arbeitet noch trotz Rente, nur Anzeige)
-// Schnittstelle: window.FIRMEN = { liste, ofB, info, kann, stufeOk, npcOk, choices, tab, gleich, partnerOf, erbeJung, rentAufT, dbg }
+// Schnittstelle: window.FIRMEN = { menu, hud, frei, ideen, raus, aufloesen, einsatz, icon, /* 32-FIRMA */ liste, ofB, info, kann, stufeOk, npcOk, choices, tab, gleich, partnerOf, erbeJung, rentAufT, dbg }
 (() => {
 'use strict';
 if (!window.G || !window.SIM) return;
@@ -23,7 +23,8 @@ const klick = () => safe(() => window.SND && SND.play('klick'));
 const news = (t, col) => safe(() => window.NEWS && NEWS.add({ k: 'firma29', cat: 'antrag', ic: 'brief', col: col || 'gruen', t }));
 
 const CFG = { stadtMax: 3, bewMax: 3, memStadt: [[650, 6], [300, 4], [0, 2]], fusVor: 10, partVor: 5, antwort: 2, takt: 30, briefTage: 6, fusAb: 4 };   // [S]
-const D = () => { const s = S(); if (!s) return null; if (!s.fi29) s.fi29 = { v: 1, n: 1, l: [], ask: [], bd: -99, ad: -99 }; return s.fi29; };
+let naL = 0;   /* 32-FIRMA: Neuanfang einmal je Spielstand, gleich beim ersten Zugriff */
+const D = () => { const s = S(); if (!s) return null; if (!s.fi29) s.fi29 = { v: 1, n: 1, l: [], ask: [], bd: -99, ad: -99 }; if (!s.fi29.f32 && !naL && s.b) { naL = 1; try { neuAnfang(); } finally { naL = 0; } } return s.fi29; };
 const bOf = id => S().b.find(b => b.id === id), pOf = id => id ? safe(() => SIM.personById(id), null) : null;
 const ownerP = b => { const F = b.firma; if (!F) return null; return (F.owner && pOf(F.owner)) || (b.betrieb === 'pacht' ? pOf(b.paechter) : null); };   // wie sim.js firmaOwner
 const ownId = b => { const o = ownerP(b); return o ? o.id : 0; };
@@ -78,10 +79,35 @@ function sync(mig) { const d = D(); if (!d) return; const s = S(), wasN = d.l.le
   for (const f of d.l) f.mem = f.mem.filter(id => { const b = bOf(id); if (!b || !b.firma || b.firma.fid !== f.id) return false; if (ownId(b) !== f.own) { delete b.firma.fid; return false; } return true; });
   for (const b of s.b) if (b.firma && (!b.firma.fid || !fOf(b.firma.fid) || !fOf(b.firma.fid).mem.includes(b.id))) { const was = b.firma.fid; delete b.firma.fid; const f = assign(b, mig); if (!mig && !was && f.mem.length === 1 && f.own) { const p = pOf(f.own); news(fill(L('{n} gründet die Firma „{f}“.', '{n} founds the company “{f}”.'), { n: pName(p), f: f.name })); } }
   const weg = d.l.filter(f => !f.mem.length); d.l = d.l.filter(f => f.mem.length);
+  for (const b of s.b) if (b.vb != null) { const f = fOf(b.vb); if (!f || f.own || b.firma || b.betrieb !== 'stadt' || b.eigen) vbWeg(b); }   /* Anschluss-Betrag zurück */   /* 32-FIRMA: Angeschlossene prüfen (Firma weg, verpachtet, selbst Firma geworden) */
   for (const f of d.l) f.pa = (f.pa || []).filter(x => fOf(x.f));
   if (!mig) for (const f of weg) news(fill(L('Die Firma „{f}“ ist erloschen – die Betriebe laufen weiter.', 'The company “{f}” has dissolved – the businesses carry on.'), { f: f.name }), 'gelb');
   void wasN; }
-function migrate() { const d = D(); if (!d || d.mig) return; sync(true); d.mig = 1; rentDay(true); brauerei(); }
+function migrate() { const d = D(); if (!d) return; neuAnfang(); if (d.mig) return; sync(true); d.mig = 1; rentDay(true); brauerei(); }
+// 32-FIRMA (Marcel 24.12.): Neuer Anfang – beim ersten Laden mit dem Firmen-Menü werden ALLE bestehenden Firmen aufgelöst. Gebäude, Pacht, Personal,
+// Besitz (b.eigen) und Lebenswege bleiben. Ausgleich: der Spieler bekommt alle bezahlten Firmen-Stufen zurück + 10 Tage des bisherigen Firmen-Gewinns der Stadt
+// (höchstens 15.000 G), Bewohner bekommen Einlage + Rücklage zurück. Offene Firmen-Briefe laufen still ab. Bewohner-Gründer dürfen neu anfragen (Ideen im Menü).
+function neuAnfang() { const d = D(), s = S(); if (!d || d.f32 || !s || !s.b) return; d.f32 = 1; let gE = 0, gB = 0, n = 0; const bew = [];
+  for (const b of s.b) { const F = b.firma; if (!F) continue; n++; const o = ownerP(b);
+    if (o) { o.geld = (o.geld || 0) + (F.ein || einsatz(b)) + (F.rl || 0); bew.push(o.id); b.fi32w = o.id; }
+    else { gE += einsatz(b); const I = safe(() => G.firmaInfo(b), null), st = I && I.stadtProTag != null ? I.stadtProTag : 0; if (st > 0) gB += st * 10; }
+    delete b.firma; delete b.firmaAus; delete b.firmaNein; delete b.vb; }
+  for (const it of s.post || []) if ((it.fi29 ? it.fi29 !== 'kauf' : it.firma) && !it.done) { it.done = 1; it.read = 1; }
+  d.l = []; d.ask = []; d.mig = 1; if (!n) return;
+  const g = Math.round(gE + Math.min(15000, Math.round(gB / 10) * 10)); if (g > 0) { s.gold += g; safe(() => { const T = s.ledger.today; T.s_l_foerder = (T.s_l_foerder || 0) + g; }); }
+  d.f32a = { n, g, e: Math.round(gE), bew: bew.length, day: s.day }; if (s.firmaAD != null) s.firmaAD = s.day - 4;
+  safe(() => setTimeout(() => { if (G.S !== s || !G.post || !G.post.add) return; G.post.add({ kind: 'info', who: 'Rosie Crane', key: 'rosi', title: L('Neuer Anfang für die Firmen', 'A fresh start for the companies'),
+    lines: [fill(L('Die alten Firmen sind aufgelöst – die Läden und Höfe laufen ganz normal weiter. Gegründet wird jetzt im Firmen-Menü: das Firmenschild oben links neben Brief und Tasche.', 'The old companies have been dissolved – the shops and farms carry on as usual. Companies are now founded in the company menu: the company sign top left, next to the letter and the bag.'), {}),
+      g > 0 ? fill(L('Als Ausgleich liegen {g} G in der Stadtkasse: alles, was du für Gründungen bezahlt hast, dazu der Firmen-Gewinn von 10 Tagen.', 'As compensation there are {g} G in the town fund: everything you paid for founding, plus 10 days of company profit.'), { g: fmt(g) }) : L('Neu gründen kostet so viel wie bisher.', 'Founding again costs the same as before.'),
+      bew.length ? L('Pächter mit eigener Firma haben ihre Einlage zurück und dürfen wieder anfragen – Ideen dazu stehen im Firmen-Menü.', 'Tenants who had a company got their stake back and may ask again – ideas for that are in the company menu.') : L('Kein Muss – ohne Firma läuft alles genauso.', 'No pressure – everything runs just the same without one.')] }); }, 1500)); }
+// Bewohner-Gründer (alte Firma) fragen auf Wunsch neu an: derselbe Brief wie sim.js firmaAntragDay (Ja/Nein, Nein kostet nichts)
+function neuAnfrage(bid) { const b = bOf(bid), p = b && pOf(b.paechter), Lc = b && safe(() => SIM.firmaL(b, 0), null); if (!b || !p || !Lc || b.firma) return false;
+  if ((S().post || []).some(x => x.firma && !x.fi29 && !x.done)) { toast(L('Ein Firmen-Brief liegt schon im Postfach.', 'A company letter is already in the mailbox.')); return false; }
+  const name = safe(() => (en() ? I18N.en : I18N.de)['s_fi_name_' + SIM.FIRMA[b.t].kind], '') || bn(b), cost = Math.max(10, Math.min(Lc.cost, Math.round((p.geld || 0) * 0.9 / 10) * 10)), o = { n: p.first, b: bn(b), f: name, g: fmt(cost) };
+  G.post.add({ kind: 'antrag', bau: b.id, firma: 1, pid: p.id, who: pName(p), fname: name, fcost: cost, title: fill(L('{n} möchte aus „{b}“ wieder die Firma „{f}“ machen', '{n} wants to turn “{b}” into the company “{f}” again'), o),
+    lines: [fill(L('{n} führt „{b}“ und würde wieder eine Firma daraus machen. {n} zahlt die {g} G selbst und trägt das Risiko.', '{n} runs “{b}” and would like to make it a company again. {n} pays the {g} G personally and carries the risk.'), o),
+      L('Am Besitz ändert sich nichts. Die Stadt bekommt ihren Anteil am Laden, dazu Gewerbesteuer vom Firmengewinn. Ein Nein kostet nichts.', 'Ownership stays the same. The town keeps its share of the shop plus business tax on the company profit. Saying no costs nothing.')] });
+  delete b.fi32w; IC.k = ''; klick(); toast(fill(L('{n} schreibt dir – der Brief liegt im Postfach.', '{n} is writing to you – the letter is in the mailbox.'), { n: p.first })); return true; }
 
 // ---------------------------------------------------------------- Regeln für sim.js (Haken)
 function kann(b) { const d = D(); if (!d) return null; if (!d.mig) migrate();
@@ -111,10 +137,23 @@ function info(f) { if (typeof f === 'number') f = fOf(f); if (!f) return null; c
   for (const b of ms) { const I = safe(() => G.firmaInfo(b), null); if (I) { erg += I.proTag || 0; if (I.warnung) warn = Math.max(warn, I.warnung.stufe); } }
   const own = pOf(f.own), pa = new Set(); for (const b of ms) for (const o of partnerB(b)) if (!ms.includes(o)) pa.add(o);
   for (const x of f.pa || []) if (S().day >= x.ab) { const g = fOf(x.f); if (g) for (const id of g.mem) { const o = bOf(id); if (o) pa.add(o); } }
-  return { id: f.id, name: f.name, logo: logo(f.logo), own: f.own, inhaber: f.own ? pName(own) || L('Bewohner', 'resident') : L('Stadt Fogwick', 'Town of Fogwick'), mem: ms, cap: memCap(f), stufe: stufe(f), rang: rang(f), erg, warn, partner: [...pa], gd: f.gd,
+  return { an: f.own ? [] : anL(f), /* 32-FIRMA */ id: f.id, name: f.name, logo: logo(f.logo), own: f.own, inhaber: f.own ? pName(own) || L('Bewohner', 'resident') : L('Stadt Fogwick', 'Town of Fogwick'), mem: ms, cap: memCap(f), stufe: stufe(f), rang: rang(f), erg, warn, partner: [...pa], gd: f.gd,
     fpartner: (f.pa || []).map(x => ({ f: fOf(x.f), ab: x.ab })).filter(x => x.f), foerder: !!(own && own.lwF) }; }
 function liste() { const d = D(); if (!d) return []; if (!d.mig) migrate(); const k = S().day + ':' + d.l.length + ':' + d.l.map(f => f.mem.length).join(''); if (cache.k === k) return cache.v; sync(false); const v = d.l.map(info).filter(Boolean); cache = { k, v }; return v; }
-const ofB = b => { const id = b && b.firma && b.firma.fid; return id ? fOf(id) : null; };
+const ofB = b => { const id = b && (b.firma ? b.firma.fid : b.vb); return id ? fOf(id) : null; };   /* 32-FIRMA: angeschlossene Betriebe (b.vb) zählen für Teilen und Liefer-Vorrang mit */
+// 32-FIRMA: „angeschlossen“ = gehört zur Stadt-Firma ohne Firmen-Stufe, ohne Kosten und ohne Geldweg (auch Stufe 1). Teilt Felder, bekommt Lieferungen zuerst. Deckel 4/8/12 je Firma.
+const AN_CAP = [[650, 12], [300, 8], [0, 4]];
+const anCap = () => AN_CAP.find(x => S().people.length >= x[0])[1];
+const anL = f => S().b.filter(b => b.vb === f.id && !b.firma);
+const anRoom = f => !!f && !f.own && anL(f).length < anCap();
+const anOk = b => !!b && !b.firma && !b.closed && b.betrieb === 'stadt' && !b.eigen && istF(b);
+// Anschluss kostet einmalig etwas je Stufe (8 % der Baukosten × Stufe, mind. 50 G) – kommt beim Lösen/Aufnehmen/Auflösen voll zurück (b.vbG)   [S]
+const anKost = b => Math.max(50, Math.round(((G.BDEF[b.t] || {}).cost || 600) * 0.08 * Math.max(1, b.lv || 1) / 10) * 10);
+function vbWeg(b) { if (!b) return; const g = b.vbG || 0; if (g > 0) { S().gold += g; led(g); } delete b.vb; delete b.vbG; return g; }
+function anschl(bid, fid) { const b = bOf(bid), f = fOf(fid); if (!anOk(b) || !f || f.own) return false; if (b.vb === f.id) return true; const c = anKost(b);
+  if (S().gold < c) { toast(fill(L('Dafür fehlen {g} G.', 'You are {g} G short.'), { g: fmt(c - S().gold) })); return false; } if (!anRoom(f)) { toast(fill(L('„{f}“ hat schon {n} angeschlossene Betriebe.', '“{f}” already has {n} linked businesses.'), { f: f.name, n: anCap() })); return false; }
+  if (b.vb) vbWeg(b); S().gold -= c; led(-c); b.vb = f.id; b.vbG = c; cache.k = ''; IC.k = ''; klick(); toast(fill(L('„{b}“ gehört jetzt zu „{f}“ ({g} G, ohne Firmen-Stufe).', '“{b}” now belongs to “{f}” ({g} G, without a company level).'), { b: bn(b), f: f.name, g: fmt(c) })); return true; }
+function abkop(bid) { const b = bOf(bid); if (!b || !b.vb) return false; const g = vbWeg(b); cache.k = ''; IC.k = ''; klick(); toast(fill(L('„{b}“ gehört zu keiner Firma mehr – {g} G zurück.', '“{b}” no longer belongs to a company – {g} G back.'), { b: bn(b), g: fmt(g || 0) })); return true; }
 const gleich = (a, b) => { const x = ofB(a), y = ofB(b); return !!(x && y && (x === y || (x.pa || []).some(q => q.f === y.id && S().day >= q.ab))); };   // für Verknüpfungen: „gleiche Firma“-Vorrang
 const partnerOf = b => { const f = ofB(b); return f ? (f.pa || []).filter(q => S().day >= q.ab).map(q => q.f) : []; };
 
@@ -203,7 +242,7 @@ function brauerei() { /* 32-NEU: Saft/Limo läuft über Obst → Brauerei (Zusat
 
 // ---------------------------------------------------------------- Ansicht: Reiter „Firmen“ (Liste → Firmenkarte → Auswahl)
 let host = null, ansicht = { k: 'liste' }, cb = null;
-function css() { /* 31-BUG: lange Namen (Karte, Liste, Partner) brechen um statt abgeschnitten zu werden */ if (document.getElementById('fi29-css')) return; const s = document.createElement('style'); s.id = 'fi29-css';
+function css() { /* 31-BUG: lange Namen (Karte, Liste, Partner) brechen um statt abgeschnitten zu werden */ css32(); if (document.getElementById('fi29-css')) return; const s = document.createElement('style'); s.id = 'fi29-css';
   s.textContent = '#sheet .t-fi29{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}#sheet .fi29in{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;gap:6px}#sheet .fi-k{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}#sheet .fi-k b{font-weight:400;font-size:17px}#sheet .fi-k small{opacity:.85;font-size:13px}'
   + '#sheet .fi-bt{display:flex;flex-wrap:wrap;gap:6px}#sheet .fi-bt button{min-height:44px;padding:2px 12px;font-size:15px;flex:1 1 auto}#sheet .fi-bt button[disabled]{opacity:.5}'
   + '#sheet .fi-l{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;border-top:2px solid rgba(74,42,18,.3)}'
@@ -217,60 +256,246 @@ function css() { /* 31-BUG: lange Namen (Karte, Liste, Partner) brechen um statt
   + '#sheet .fi-mn{display:flex;gap:6px;flex-wrap:wrap;padding:4px;border:2px solid #6b4a24;border-radius:6px;background:#fff6da}#sheet .fi-mn button{min-height:40px;flex:1 1 auto}#sheet .fi-h{font-size:13px;opacity:.85;margin:0}'
   + '@media (orientation:landscape) and (max-height:520px){#sheet .fi29in.fi-kv{display:grid;grid-template-columns:230px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:6px 10px}#sheet .fi29in.fi-kv .fi-kp{grid-column:1;grid-row:1/3;overflow-y:auto}#sheet .fi29in.fi-kv .fi-l{grid-column:2;grid-row:1/3;border-top:0}#sheet .fi-bt button{min-height:40px}}';
   document.head.appendChild(s); }
+// 32-FIRMA: Firmen-Menü (4 Reiter, Abschnitte, Namens-/Zeichen-Wahl, Ideen) – Rahmen wie „Läden & Betriebe“ (klad, lad-tabs)
+function css32() { if (document.getElementById('fi32-css')) return; const s = document.createElement('style'); s.id = 'fi32-css';
+  s.textContent = '#sheet .fi-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}#sheet .fi-tabs b{font-weight:400;font-size:12px;background:#5a3a1a;color:#fff6da;border-radius:8px;padding:0 5px;vertical-align:1px}'
+  + '#sheet .fi-sh{display:flex;align-items:center;gap:6px;margin:10px 0 2px;padding:0 2px;font-size:15px;font-weight:400;line-height:1.15}#sheet .fi-sh[data-fid]{cursor:pointer}#sheet .fi-sh img{width:20px;height:20px;image-rendering:pixelated;flex:none}#sheet .fi-sh span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}#sheet .fi-sh small{font-size:12px;opacity:.8;white-space:nowrap}#sheet .fi-l>.fi-sh:first-child{margin-top:4px}'
+  + '#sheet .fi-r small.w{color:#9a3a20;opacity:1}#sheet .fi-r.on{background:rgba(255,224,122,.45)}#sheet .fi-x.on{box-shadow:0 0 0 2px #c89a1e}#sheet .fi-l>.fi-mn{margin:2px 0 6px}#sheet .fi-mn .fi-h{flex:1 1 100%}'
+  + '#sheet .fi-in{display:block;width:100%;box-sizing:border-box;min-height:44px;font:inherit;font-size:17px;padding:4px 10px;margin:6px 0 2px;border:2px solid #6b4a24;border-radius:6px;background:#fffaf0;color:#3a2410}'
+  + '#sheet .fi-lgw{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:2px 0 6px}#sheet .fi-lgw button{min-height:44px;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:none}#sheet .fi-lgw button.on{background:linear-gradient(#ffe9a8,#f3cf74);border-color:#7a4a10}#sheet .fi-lgw img{width:32px;height:32px;image-rendering:pixelated}'
+  + '#sheet .fi-id{border:2px solid #6b4a24;border-radius:6px;background:#fff6da;padding:6px 8px;margin:6px 0;display:flex;flex-direction:column;gap:6px}#sheet .fi-id p{margin:0;font-size:14px;line-height:1.25}#sheet .fi-id>button{min-height:44px;align-self:flex-start;padding:2px 12px;font-size:15px;max-width:100%;white-space:normal}'
+  + '#sheet .fi-ch span.a{cursor:pointer;background:#fff3d0}#sheet .fi-ch span.a.on{box-shadow:0 0 0 2px #c89a1e}#sheet .fi-ch span.n{border-style:dashed;color:#6b4a24}#sheet .fi-on{opacity:.55;border:2px dashed rgba(74,42,18,.4);border-radius:6px;margin-top:8px}#sheet .fi-ic{width:16px;height:16px;image-rendering:pixelated;vertical-align:-2px}#sheet .fi-bt button.pri{flex:1 1 auto}'
+  + '@media (orientation:landscape) and (max-height:520px){#sheet .fi-tabs button{min-height:36px}#sheet .fi-lgw{grid-template-columns:repeat(12,minmax(0,1fr))}#sheet .fi-lgw button{min-height:40px}#sheet .fi-lgw img{width:24px;height:24px}}';
+  document.head.appendChild(s); }
 const thumb = tp => safe(() => ui._bm.thumb(tp), '');
 function zeile(I) { const sub = [I.inhaber, fill(L('{n}/{m} Betriebe', '{n}/{m} businesses'), { n: I.mem.length, m: I.cap }), fill(L('Stufe {s}/3', 'Level {s}/3'), { s: I.stufe })].join(' · ');
   return '<div class="fi-r" role="button" tabindex="0" data-fid="' + I.id + '"><img src="' + I.logo + '" alt=""><span><b>' + esc(I.name) + '</b><small>' + esc(sub) + '</small></span><em class="' + (I.erg <= -0.5 ? 'm' : '') + '">' + esc(sg(I.erg)) + '<small>' + esc(L('G/Tag', 'G/day')) + '</small></em></div>'; }
 function kandidaten(fid) { const f = fid && fOf(fid), out = []; for (const b of S().b) { if (!safe(() => SIM.FIRMA[b.t], null) || b.closed || b.betrieb !== 'stadt' || b.firma) continue; const K = safe(() => SIM.firmaKann(b), { ok: false, t: '' }), Lc = safe(() => SIM.firmaL(b, 0), null);
     let ok = K.ok && !!Lc, t = K.t || ''; if (ok && f && !room(f)) { ok = false; t = L('Firma ist voll', 'company is full'); } out.push({ b, ok, t, cost: Lc ? Lc.cost : 0 }); }
   return out.sort((a, c) => (c.ok ? 1 : 0) - (a.ok ? 1 : 0) || (c.b.lv || 1) - (a.b.lv || 1)); }
-function render() { if (!host || !host.isConnected) return; css(); const R = liste(), w = host; w.classList.toggle('fi-kv', ansicht.k !== 'liste');
-  if (ansicht.k === 'liste') { const own = R.filter(x => !x.own), sum = R.reduce((s, x) => s + (x.own ? 0 : x.erg), 0), kan = kandidaten(0).some(x => x.ok);
-    R.sort((a, c) => (c.warn - a.warn) || ((a.own ? 1 : 0) - (c.own ? 1 : 0)) || c.erg - a.erg);
-    w.innerHTML = '<div class="fi-kp"><div class="fi-k"><b>' + esc(fill(L('{n} Firmen', '{n} companies'), { n: R.length })) + '</b><small>' + esc(fill(L('Stadt-Firmen {a}/{m} · {g} G/Tag', 'Town companies {a}/{m} · {g} G/day'), { a: own.length, m: CFG.stadtMax, g: sg(sum) })) + '</small></div>'
-      + '<div class="fi-bt"><button class="ghost" data-fa="gruend"' + (kan ? '' : ' disabled') + '>' + esc(L('Firma gründen / aufnehmen', 'Found / add a company')) + '</button></div></div>'
-      + '<div class="fi-l body" id="ladl">' + (R.length ? R.map(zeile).join('') : '<p class="lad-msg">' + esc(L('Noch keine Firma. Ab Gebäude-Stufe 2 kann ein Betrieb eine Firma werden.', 'No company yet. From building level 2 a business can become a company.')) + '</p>') + '</div>'; return; }
-  if (ansicht.k === 'wahl') { const f = ansicht.fid && fOf(ansicht.fid), C = kandidaten(ansicht.fid);
-    w.innerHTML = '<div class="fi-kp"><div class="fi-bt"><button class="ghost" data-fa="zur">‹ ' + esc(f ? f.name : L('Firmen', 'Companies')) + '</button></div><p class="fi-h">' + esc(f ? L('Welcher Betrieb kommt dazu? Gleicher Preis wie eine Gründung.', 'Which business joins? Same price as founding.') : L('Welcher Betrieb wird eine Firma? Ab Gebäude-Stufe 2.', 'Which business becomes a company? From building level 2.')) + '</p></div>'
-      + '<div class="fi-l body" id="ladl">' + (C.length ? C.map(x => '<div class="fi-r' + (x.ok ? '' : ' no') + '" data-fw="' + x.b.id + '"><img src="' + thumb(x.b.t) + '" alt=""><span><b>' + esc(bn(x.b)) + '</b><small>' + esc(x.ok ? fill(L('Stufe {l}/{m}', 'Level {l}/{m}'), { l: x.b.lv || 1, m: lvMax(x.b) }) : x.t) + '</small></span><em>' + (x.ok ? esc(fmt(x.cost)) + '<small>G</small>' : '') + '</em></div>').join('') : '<p class="lad-msg">' + esc(L('Kein Stadtbetrieb ohne Firma.', 'No town business without a company.')) + '</p>') + '</div>'; return; }
-  const I = info(ansicht.fid); if (!I) { ansicht = { k: 'liste' }; return render(); }
+// ---------------------------------------------------------------- 32-FIRMA: Firmen-Menü (eigenes Symbol oben links neben Brief und Tasche)
+// Gründen nur noch hier (nicht mehr auf der Laden-Karte). Reiter: Betriebe (alle eigenen Stadtgebäude) · Firmen (eigene) · Andere (Bewohner-Firmen,
+// später Partnerstädte) · Ideen (Vorschläge). Herausnehmen/Auflösen ohne Strafe: der Einsatz (alle bezahlten Firmen-Stufen) kommt zurück, keine Wartezeit.
+// Symbol gesperrt, bis eine Firma möglich ist (Kapitel 2 + ein Betrieb auf Stufe 2) – dann einmal Brief von Rosie. Alte Firmen: sofort offen.
+const ab2 = () => { const s = S(), fl = (s && s.flags) || {}; return !(window.DEMO && DEMO.on) && ((+fl.kapitel || 1) >= 2 || !!fl.free || !window.STORY); };
+const need1 = b => (G.BDEF[b.t] && G.BDEF[b.t].lvs ? Math.min(2, G.BDEF[b.t].lvs.length + 1) : 1);
+const istF = b => !!safe(() => SIM.FIRMA[b.t], null);
+const pn = () => safe(() => (window.player && player() || {}).name, '') || '';
+const led = g => safe(() => { const T = S().ledger.today; T.s_l_bau = (T.s_l_bau || 0) + g; });
+let frT = 0, frV = null;
+function frei() { const d = D(); if (!d) return { ok: false, t: '' }; if (d.frei) return { ok: true };
+  const now = performance.now(); if (frV && now - frT < 1500) return frV; frT = now; if (!d.mig) migrate();
+  const alt = stadtL().length > 0, ok = alt || (ab2() && (d.l.length > 0 || S().b.some(b => istF(b) && !b.closed && b.betrieb === 'stadt' && (b.lv || 1) >= need1(b))));
+  if (ok) { d.frei = 1; frV = null; if (!alt) { d.frNeu = 1; const n = pn(); if (!d.f32a)   /* nach dem Neuanfang genügt Rosies Brief „Neuer Anfang“ */
+      safe(() => G.post && G.post.add && G.post.add({ kind: 'info', who: 'Rosie Crane', key: 'rosi', title: L('Zeit für ein eigenes Firmenschild', 'Time for a company sign of your own'),
+        lines: [(n ? n + ', o' : 'O') + L('ben links neben Brief und Tasche hängt jetzt dein Firmenschild. Dort gründest du Firmen und siehst alle deine Betriebe auf einen Blick.', 'n the top left, next to the letter and the bag, hangs your company sign now. That is where you found companies and see all your businesses at a glance.'),
+          L('Kein Muss – deine Läden laufen ohne Firma genauso weiter.', 'No pressure – your shops run just the same without one.')] })); }
+    return { ok: true }; }
+  return (frV = { ok: false, t: !ab2() ? L('Firmen gibt es ab Kapitel 2.', 'Companies arrive in chapter 2.') : L('Eine Firma kannst du gründen, sobald ein Betrieb, den die Stadt selbst führt, Stufe 2 hat.', 'You can found a company once a business the town runs itself reaches level 2.') }); }
+// Einsatz = alle bezahlten Firmen-Stufen (wie sim.js firmaEin) · Herausnehmen ohne Strafe (keine 20-Tage-Sperre)
+function einsatz(b) { let c = 0; for (let i = 0; i < (b.firma ? b.firma.lv || 1 : 0); i++) c += (safe(() => SIM.firmaL(b, i), null) || { cost: 0 }).cost; return c; }
+function rausB(b) { if (!b || !b.firma || ownId(b)) return 0; const g = einsatz(b); S().gold += g; led(g); delete b.firma; delete b.firmaAus; b.fi32aus = 1; return g; }
+function raus(bid) { const b = bOf(bid), f = b && ofB(b); if (!f || f.own) return false; const g = rausB(b); sync(false); cache.k = ''; IC.k = ''; klick();
+  toast(fill(L('„{b}“ gehört zu keiner Firma mehr – {g} G zurück in die Kasse.', '“{b}” no longer belongs to a company – {g} G back in the town fund.'), { b: bn(b), g: fmt(g) })); return true; }
+function aufloesen(fid) { const f = fOf(fid); if (!f || f.own) return false; const n = f.name; let g = 0; for (const id of f.mem.slice()) g += rausB(bOf(id)); f.mem = []; sync(false); cache.k = ''; IC.k = ''; klick();
+  toast(fill(L('„{f}“ ist aufgelöst. Die Betriebe laufen weiter, {g} G kommen zurück in die Kasse.', '“{f}” is dissolved. The businesses carry on, {g} G go back into the town fund.'), { f: n, g: fmt(g) })); return true; }
+
+// Symbol: gezeichnetes Firmenschild (Balken, zwei Ketten, Schild mit Haus), gesperrt grau mit Schloss · 16×16, einmal je Sitzung
+const SCH = ['................', '.KKKKKKKKKKKKKK.', '.KWWWWWWWWWWWWK.', '.KKKKKKKKKKKKKK.', '...c........c...', '...c........c...', '.KKKKKKKKKKKKKK.', '.KPPPPPPPPPPPPK.',
+  '.KPPPPPRPPPPPPK.', '.KPPPPRRRPPPPPK.', '.KPPPRRRRRPPPPK.', '.KPPPPwdwPPPPPK.', '.KPPPPwdwPPPPPK.', '.KPPPPPPPPPPPPK.', '.KKKKKKKKKKKKKK.', '................'];
+const SCHL = ['..kkkk.', '.k....k', '.k....k', 'kYYYYYk', 'kYyyyYk', 'kYykyYk', 'kYykyYk', 'kYYYYYk', '.kkkkk.'];
+const icC = {};
+function icon(lock) { const k = lock ? 1 : 0; if (icC[k]) return icC[k]; const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d');
+  const pal = lock ? { K: '#2a2420', W: '#7a7068', c: '#8a8a90', P: '#b8b0a0', R: '#8a8078', w: '#d8d2c8', d: '#5a544c' } : { K: '#3a2410', W: '#c08040', c: '#a8a8b0', P: '#f6e2a8', R: '#c0392b', w: '#fff6da', d: '#6b4a24' };
+  SCH.forEach((r, j) => { for (let i = 0; i < 16; i++) { const ch = r[i]; if (ch === '.') continue; x.fillStyle = pal[ch]; x.fillRect(i, j, 1, 1); } });
+  if (lock) { const lp = { k: '#1a120c', Y: '#e0a830', y: '#ffd860' }; SCHL.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const ch = r[i]; if (ch === '.') continue; x.fillStyle = lp[ch]; x.fillRect(9 + i, 7 + j, 1, 1); } }); }
+  try { return (icC[k] = c.toDataURL()); } catch (e) { return (icC[k] = ''); } }
+function hud() { const d = D(); if (!d || !S().b) return null; const F = frei(); if (!F.ok) return { lock: 1, t: F.t, src: icon(1), n: 0 };
+  const f0 = stadtL()[0]; return { lock: 0, t: L('Firmen', 'Companies'), src: f0 ? logo(f0.logo) : icon(0), n: ideen().length, neu: d.frNeu ? 1 : 0 }; }
+
+// ---------------------------------------------------------------- Ideen (höchstens 5, je ein Knopf, kein Bonus fürs Folgen, kein Abzug fürs Ignorieren)
+let IC = { k: '', v: [] };
+const kost = b => (safe(() => SIM.firmaL(b, 0), null) || { cost: 0 }).cost;
+const kannF = b => safe(() => SIM.firmaKann(b), { ok: false, t: '' }) || { ok: false, t: '' };
+function ideen() { const d = D(); if (!d || !d.frei) return []; const s = S(), k = s.day + ':' + s.b.length + ':' + d.l.map(f => f.id + '.' + f.mem.length).join(',');
+  if (IC.k === k) return IC.v; IC.k = k; const out = [], own = stadtL();
+  // 1) Feld teilen: zwei Höfe in Reichweite, Feld liegt teils brach – geht nur in derselben Firma
+  const c = window.HOFFELD ? safe(() => HOFFELD.rechne(), null) : null, seen = new Set();
+  if (c && c.z) for (const id in c.z) { const z = c.z[id], fr = c.frei && c.frei[id]; if (!z || !z.length || !(fr > 0)) continue;
+    const hs = z.map(q => bOf(q[0])).filter(Boolean), h = hs[0]; if (!h) continue;
+    for (const q of (c.cand && c.cand[id]) || []) { const o = q.b; if (!o || o.t !== 'hof' || hs.includes(o)) continue; const key = Math.min(h.id, o.id) + '-' + Math.max(h.id, o.id); if (seen.has(key)) continue; seen.add(key);
+      const fh = ofB(h), fo = ofB(o); let A = null;
+      if (fh && !fh.own && anOk(o) && anRoom(fh)) A = { fid: fh.id, bids: [o.id] }; else if (fo && !fo.own && anOk(h) && anRoom(fo)) A = { fid: fo.id, bids: [h.id] };
+      else if (!fh && !fo && anOk(h) && anOk(o)) { const t = own.find(x => anL(x).length + 2 <= anCap()); if (t) A = { fid: t.id, bids: [h.id, o.id] }; }
+      if (!A && (fh || fo || !anOk(h) || !anOk(o))) continue;   // verschiedene Firmen / verpachtet: dafür gibt es „Zusammenlegen“ bzw. Partnerschaft
+      const wer = bn(h) === bn(o) ? L('Zwei Höfe', 'Two farms') : fill(L('„{a}“ und „{b}“', '“{a}” and “{b}”'), { a: bn(h), b: bn(o) }), fA = A && fOf(A.fid);
+      out.push({ t: fill(L('{w} könnten ein Feld gemeinsam bestellen – {n} Felder liegen brach. Dafür gehören beide zur selben Firma.', '{w} could work a field together – {n} tiles lie fallow. For that both need to belong to the same company.'), { w: wer, n: fr }),
+        bt: A ? (A.bids.length > 1 ? fill(L('Beide an „{f}“ anschließen · {g} G', 'Link both to “{f}” · {g} G'), { f: fA.name, g: fmt(A.bids.reduce((a, id) => a + anKost(bOf(id)), 0)) }) : fill(L('„{b}“ an „{f}“ anschließen · {g} G', 'Link “{b}” to “{f}” · {g} G'), { b: bn(bOf(A.bids[0])), f: fA.name, g: fmt(anKost(bOf(A.bids[0]))) })) : L('Firma gründen', 'Found a company'),
+        a: A ? 'an' : 'gruend', fid: A ? A.fid : 0, bids: A ? A.bids : [], bid: h.id }); } }
+  // 2) Erste Firma
+  if (!own.length && !out.some(x => x.a === 'gruend') && s.b.some(b => istF(b) && b.betrieb === 'stadt' && !b.firma && kannF(b).ok)) out.push({ t: L('Ein Betrieb ist bereit für eine Firma. Eine Firma verdient mit, wenn er gut läuft – und trägt das Risiko, wenn nicht.', 'A business is ready to become a company. A company earns more when things go well – and carries the risk when they don’t.'), bt: L('Firma gründen', 'Found a company'), a: 'gruend', fid: 0, bid: 0 });
+  // 3) Ketten-Partner in die Firma holen
+  for (const f of own) { if (!room(f)) continue; const ms = f.mem.map(bOf).filter(Boolean); let hit = null;
+    for (const b of s.b) { if (b.firma || b.closed || b.betrieb !== 'stadt' || !istF(b) || !kannF(b).ok) continue; const m = ms.find(x => partnerB(x).includes(b)); if (m) { hit = [b, m]; break; } }
+    if (hit) out.push({ t: fill(L('„{b}“ arbeitet schon mit „{m}“ zusammen. In derselben Firma bekommt es zuerst einen Lieferplatz.', '“{b}” already works with “{m}”. In the same company it gets first pick of delivery slots.'), { b: bn(hit[0]), m: bn(hit[1]) }),
+      bt: fill(L('In „{f}“ aufnehmen · {g} G', 'Add to “{f}” · {g} G'), { f: f.name, g: fmt(kost(hit[0])) }), a: 'auf', fid: f.id, bid: hit[0].id }); }
+  // 4) Zwei eigene Firmen, die sich beliefern
+  for (let i = 0; i < own.length; i++) for (let j = i + 1; j < own.length; j++) { const A = own[i], B = own[j]; if (A.mem.length + B.mem.length <= memCap(A) && verbunden(A, B))
+    out.push({ t: fill(L('„{a}“ und „{b}“ beliefern sich schon. Zusammen sind sie eine Kette und teilen Felder.', '“{a}” and “{b}” already supply each other. Together they form a chain and share fields.'), { a: A.name, b: B.name }), bt: L('Zusammenlegen', 'Merge'), a: 'zus', fid: A.id, ff: B.id }); }
+  // 4b) Bewohner, die vor dem Neuanfang eine Firma hatten, dürfen neu anfragen
+  for (const b of s.b) { if (!b.fi32w || b.firma || b.betrieb !== 'pacht' || b.paechter !== b.fi32w) continue; const p = pOf(b.paechter); if (!p || !kannF(b).ok) continue;
+    out.push({ t: fill(L('{n} hatte mit „{b}“ eine eigene Firma. Auf Wunsch fragt {n} neu an – du entscheidest im Brief mit Ja oder Nein.', '{n} used to have a company with “{b}”. If you like, {n} asks again – you decide in the letter with yes or no.'), { n: p.first, b: bn(b) }), bt: fill(L('{n} fragen lassen', 'Let {n} ask'), { n: p.first }), a: 'npc', bid: b.id }); break; }
+  // 5) Verpachten statt selbst führen (nur Hinweis)
+  for (const b of s.b) { if (b.firma || b.closed || b.betrieb !== 'stadt' || b.eigen || !DB(b).lease || !DB(b).gewinn || DB(b).farm) continue; if (partnerB(b).length) continue;
+    out.push({ t: fill(L('„{b}“ hängt an keiner deiner Lieferketten. Verpachten bringt eine sichere Pacht – zurücknehmen geht jederzeit.', '“{b}” is not part of any of your supply chains. Leasing it out brings a steady rent – you can take it back any time.'), { b: bn(b) }), bt: L('Verpachten', 'Lease out'), a: 'pacht', bid: b.id }); break; }
+  return (IC.v = out.slice(0, 5)); }
+
+// ---------------------------------------------------------------- Ansicht
+let tOpen = 0;
+const RT = { betr: ['Betriebe', 'Businesses'], fir: ['Firmen', 'Companies'], andere: ['Andere', 'Others'], ideen: ['Ideen', 'Ideas'] };
+const act = (b, id) => b ? ((safe(() => G.buildingInfo(b).actions, []) || []).find(a => a.id === id) || null) : null;
+const kp = (h, back) => '<div class="fi-kp">' + (back ? '<div class="fi-bt"><button class="ghost" data-fa="zur">‹ ' + esc(back) + '</button></div>' : '') + (h || '') + '</div>';
+const leer = t => '<p class="lad-msg">' + esc(t) + '</p>';
+function bRow(o, b, F) { const fm = ofB(b), g = Math.round((o.plusTag || 0) + (o.firmaTag || 0)), pb = ((o.gruendeT || []).find(t => / −\d/.test(t)) || '').replace(/\s[+−]\d+\s%$/, '') || ((o.gruende || []).includes('personal') ? L('Stellen unbesetzt', 'Jobs unfilled') : '');
+  const voll = !!(b.firma && fm && !fm.own), anF = !b.firma && fm && !fm.own ? fm : null;
+  const sub = [fill(L('Stufe {l}/{m}', 'Level {l}/{m}'), { l: o.lv, m: o.lvMax }), o.art === 'pacht' || o.art === 'firma_bew' ? fill(L('Pacht: {n}', 'Lease: {n}'), { n: o.owner ? o.owner.name.split(' ')[0] : '' }) : voll ? fill(L('Firma {l}/3', 'Company {l}/3'), { l: o.flv || 1 }) : anF ? L('angeschlossen', 'linked') : ''].filter(Boolean).join(' · ');
+  let h = '<div class="fi-r' + (ansicht.mb === b.id ? ' on' : '') + '" role="button" tabindex="0" data-bb="' + b.id + '"><img src="' + thumb(b.t) + '" alt=""><span><b>' + esc(bn(b)) + '</b><small>' + esc(sub) + '</small>' + (pb && typeof pb === 'string' ? '<small class="w">' + esc(pb) + '</small>' : '') + '</span><em class="' + (g <= -0.5 ? 'm' : '') + '">' + esc(sg(g)) + '<small>' + esc(L('G/Tag', 'G/day')) + '</small></em></div>';
+  if (ansicht.mb !== b.id) return h; const bt = [], hin = [];
+  bt.push('<button class="ghost" data-ba="sehen" data-b="' + b.id + '">' + esc(L('Ansehen', 'View')) + '</button>');
+  if (voll) bt.push('<button class="ghost" data-ba="raus" data-b="' + b.id + '">' + esc(fill(L('Aus der Firma nehmen (+{g} G)', 'Take out of the company (+{g} G)'), { g: fmt(einsatz(b)) })) + '</button>');
+  else if (!b.firma && b.betrieb === 'stadt' && istF(b)) { const K = kannF(b);
+    if (anF) bt.push('<button class="ghost" data-ba="abk" data-b="' + b.id + '">' + esc(fill(L('Von „{f}“ lösen', 'Unlink from “{f}”'), { f: anF.name })) + '</button>');
+    else { const an = stadtL().filter(anRoom); for (const f of an) bt.push('<button class="ghost" data-ba="an" data-b="' + b.id + '" data-f="' + f.id + '">' + esc(fill(L('An „{f}“ anschließen · {g} G', 'Link to “{f}” · {g} G'), { f: f.name, g: fmt(anKost(b)) })) + '</button>'); if (an.length) hin.push(L('Angeschlossen: teilt Felder, bekommt Lieferungen zuerst. Der Betrag kommt beim Lösen zurück.', 'Linked: shares fields, gets deliveries first. You get the amount back when unlinking.')); }
+    if (K.ok) { for (const f of stadtL().filter(room)) bt.push('<button class="ghost" data-ba="auf" data-b="' + b.id + '" data-f="' + f.id + '">' + esc(fill(L('Zu „{f}“ · {g} G', 'To “{f}” · {g} G'), { f: f.name, g: fmt(kost(b)) })) + '</button>');
+      if (stadtL().length < CFG.stadtMax) bt.push('<button class="ghost" data-ba="neu" data-b="' + b.id + '">' + esc(L('Neue Firma gründen', 'Found a new company')) + '</button>'); }
+    else if (K.t) hin.push(fill(L('Firma: {t}', 'Company: {t}'), { t: K.t })); }
+  if (!b.firma && act(b, 'pacht')) bt.push('<button class="ghost" data-ba="pacht" data-b="' + b.id + '">' + esc(L('Verpachten', 'Lease out')) + '</button>');
+  if (act(b, 'stadt') && b.betrieb === 'pacht') bt.push('<button class="ghost" data-ba="stadt" data-b="' + b.id + '">' + esc(L('Pacht kündigen', 'End the lease')) + '</button>');
+  if (fm && !fm.own && act(b, 'pacht')) hin.push(L('Verpachten geht erst ohne Firma.', 'Leasing out only works without a company.'));
+  return h + '<div class="fi-mn">' + bt.join('') + (hin.length ? '<p class="fi-h">' + esc(hin.join(' · ')) + '</p>' : '') + '</div>'; }
+function vBetr() { liste(); const R = safe(() => SIM.betriebe(), []) || [], by = new Map(R.map(o => [o.id, o])), used = new Set(); let h = '';
+  const sec = (head, ids) => { const rs = ids.map(id => { const o = by.get(id), b = bOf(id); if (!o || !b) return ''; used.add(id); return bRow(o, b); }).join(''); if (rs) h += head + rs; };
+  for (const f of stadtL()) sec('<h3 class="fi-sh" data-fid="' + f.id + '"><img src="' + logo(f.logo) + '" alt=""><span>' + esc(f.name) + '</span><small>' + esc(fill(L('{n}/{m} Betriebe ›', '{n}/{m} businesses ›'), { n: f.mem.length, m: memCap(f) })) + '</small></h3>', f.mem.concat(anL(f).map(b => b.id)));
+  sec('<h3 class="fi-sh">' + esc(L('Ohne Firma', 'No company')) + '</h3>', R.filter(o => o.art === 'stadt' && !used.has(o.id)).map(o => o.id));
+  sec('<h3 class="fi-sh">' + esc(L('Verpachtet', 'Leased out')) + '</h3>', R.filter(o => (o.art === 'pacht' || o.art === 'firma_bew') && !o.eigen && !used.has(o.id)).map(o => o.id));
+  return '<div class="fi-l body" id="ladl">' + (h || leer(L('Noch keine Betriebe. Bau einen Laden – dann steht er hier.', 'No businesses yet. Build a shop and it shows up here.'))) + '</div>'; }
+function vFir() { const R = liste().filter(x => !x.own), F = frei(), voll = stadtL().length >= CFG.stadtMax, sum = R.reduce((s, x) => s + x.erg, 0);
+  const hin = !F.ok ? F.t : voll ? L('Schon 3 Firmen – neue Betriebe nimmst du in eine Firma auf (Firma antippen, dann „+“).', 'Already 3 companies – add new businesses to one of them (tap a company, then “+”).') : '';
+  return kp('<div class="fi-k"><b>' + esc(fill(L('{n} von {m} Firmen', '{n} of {m} companies'), { n: R.length, m: CFG.stadtMax })) + '</b>' + (R.length ? '<small>' + esc(fill(L('zusammen {g} G/Tag', 'together {g} G/day'), { g: sg(sum) })) + '</small>' : '') + '</div>'
+      + '<div class="fi-bt"><button class="pri" data-fa="gruend"' + (F.ok && !voll ? '' : ' disabled') + '>' + esc(L('Firma gründen', 'Found a company')) + '</button></div>' + (hin ? '<p class="fi-h">' + esc(hin) + '</p>' : ''))
+    + '<div class="fi-l body" id="ladl">' + (R.length ? R.map(zeile).join('') : leer(L('Noch keine Firma. Eine Firma bündelt Betriebe: Höfe einer Firma bestellen Felder gemeinsam, Lieferungen gehen zuerst an die eigene Firma.', 'No company yet. A company bundles businesses: farms of one company work fields together, deliveries go to your own company first.'))) + '</div>'; }
+function vAndere() { const R = liste().filter(x => x.own);
+  return '<div class="fi-l body" id="ladl">' + (R.length ? R.map(zeile).join('') : leer(L('Noch keine Bewohner-Firma. Pächter gründen eigene Firmen, wenn ihr Laden voll ausgebaut ist und gut läuft.', 'No resident company yet. Tenants found companies of their own once their shop is fully upgraded and doing well.')))
+    + '<div class="fi-r no fi-on"><img src="' + icon(1) + '" alt=""><span><b>' + esc(L('Firmen anderer Städte', 'Companies from other towns')) + '</b><small>' + esc(L('kommt mit dem Online-Teil (Partnerstädte)', 'comes with the online part (partner towns)')) + '</small></span><em></em></div></div>'; }
+function vIdeen() { const I = ideen();
+  return '<div class="fi-l body" id="ladl">' + (I.length ? I.map((x, i) => '<div class="fi-id"><p>' + esc(x.t) + '</p><button class="ghost" data-ia="' + i + '">' + esc(x.bt) + '</button></div>').join('') : leer(L('Gerade keine Idee – alles läuft. Neue Vorschläge kommen, wenn du baust oder ausbaust.', 'No ideas right now – everything is running. New suggestions come when you build or upgrade.'))) + '</div>'; }
+function vWahl() { const f = ansicht.fid && fOf(ansicht.fid);
+  if (ansicht.an && f) { const C = S().b.filter(b => anOk(b) && b.vb !== f.id).sort((a, c) => (a.t === 'hof' ? 0 : 1) - (c.t === 'hof' ? 0 : 1) || (c.lv || 1) - (a.lv || 1));
+    return kp('<p class="fi-h">' + esc(fill(L('Welcher Betrieb soll zu „{f}“ gehören? Ohne Firmen-Stufe, kleiner Betrag je Stufe, beim Lösen zurück.', 'Which business should belong to “{f}”? No company level, a small amount per level, refunded when unlinking.'), { f: f.name })) + '</p>', f.name)
+      + '<div class="fi-l body" id="ladl">' + (C.length ? C.map(b => { const o = ofB(b); return '<div class="fi-r" data-fan="' + b.id + '"><img src="' + thumb(b.t) + '" alt=""><span><b>' + esc(bn(b)) + '</b><small>' + esc(fill(L('Stufe {l}/{m}', 'Level {l}/{m}'), { l: b.lv || 1, m: lvMax(b) }) + (o ? ' · ' + fill(L('jetzt bei „{f}“', 'now with “{f}”'), { f: o.name }) : '')) + '</small></span><em>' + esc(fmt(anKost(b))) + '<small>G</small></em></div>'; }).join('') : leer(L('Kein freier Stadtbetrieb.', 'No free town business.'))) + '</div>'; }
+  const C = kandidaten(ansicht.fid);
+  return kp('<p class="fi-h">' + esc(f ? L('Welcher Betrieb kommt dazu? Gleicher Preis wie eine Gründung.', 'Which business joins? Same price as founding.') : L('Welcher Betrieb wird die neue Firma? Ab Gebäude-Stufe 2.', 'Which business becomes the new company? From building level 2.')) + '</p>', f ? f.name : L('Firmen', 'Companies'))
+    + '<div class="fi-l body" id="ladl">' + (C.length ? C.map(x => '<div class="fi-r' + (x.ok ? '' : ' no') + '" data-fw="' + x.b.id + '"><img src="' + thumb(x.b.t) + '" alt=""><span><b>' + esc(bn(x.b)) + '</b><small>' + esc(x.ok ? fill(L('Stufe {l}/{m}', 'Level {l}/{m}'), { l: x.b.lv || 1, m: lvMax(x.b) }) : x.t) + '</small></span><em>' + (x.ok ? esc(fmt(x.cost)) + '<small>G</small>' : '') + '</em></div>').join('') : leer(L('Kein Stadtbetrieb ohne Firma.', 'No town business without a company.'))) + '</div>'; }
+function vName() { const f = ansicht.fid && fOf(ansicht.fid), b = !f && bOf(ansicht.bid); if (!f && !b) { ansicht = { r: 'fir', k: 'liste' }; return vFir(); }
+  const nm = ansicht.nm != null ? ansicht.nm : f ? f.name : safe(() => (en() ? I18N.en : I18N.de)['s_fi_name_' + SIM.FIRMA[b.t].kind], '') || bn(b);
+  const zs = ZE.map((_, i) => '<button class="ghost' + (i === ansicht.lz ? ' on' : '') + '" data-lz="' + i + '" aria-label="' + ZE_N[i] + '"><img src="' + logo({ z: i, c: ansicht.lc }) + '" alt=""></button>').join('');
+  const cs = FARB.map((_, i) => '<button class="ghost' + (i === ansicht.lc ? ' on' : '') + '" data-lc="' + i + '"><img src="' + logo({ z: ansicht.lz, c: i }) + '" alt=""></button>').join('');
+  return kp('<p class="fi-h">' + esc(f ? L('Name und Zeichen der Firma', 'Name and sign of the company') : fill(L('Neue Firma mit „{b}“', 'New company with “{b}”'), { b: bn(b) })) + '</p>', L('Zurück', 'Back'))
+    + '<div class="fi-l body" id="ladl"><input class="fi-in" maxlength="28" value="' + esc(nm) + '" aria-label="' + esc(L('Name', 'Name')) + '"><p class="fi-h">' + esc(L('Zeichen', 'Sign')) + '</p><div class="fi-lgw">' + zs + '</div><p class="fi-h">' + esc(L('Farbe', 'Colour')) + '</p><div class="fi-lgw">' + cs + '</div>'
+    + '<div class="fi-bt"><button class="pri" data-fa="ok">' + esc(f ? L('Speichern', 'Save') : fill(L('Gründen · {g} G', 'Found · {g} G'), { g: fmt(kost(b)) })) + '</button></div>' + (f ? '' : '<p class="fi-h">' + esc(L('Die Firma rechnet wie bisher: Gewinn und Risiko liegen bei der Stadt. Auflösen geht jederzeit, der Einsatz kommt zurück.', 'The company works as before: profit and risk stay with the town. You can dissolve it any time and get the stake back.')) + '</p>') + '</div>'; }
+function vKarte() { const I = info(ansicht.fid); if (!I) { ansicht = { r: ansicht.r || 'fir', k: 'liste' }; return null; }
   const eigen = !I.own, rows = [[], [], []]; for (const b of I.mem) rows[reihe(b)].push(b);
-  const box = b => { const F = b.firma || {}, k = safe(() => BILDUNG.keyOf(b), null); return '<div class="fi-x' + ((F.lv || 1) >= 3 ? ' g' : '') + '" data-fb="' + b.id + '" title="' + esc(bn(b)) + '"><i style="background-image:url(' + thumb(b.t) + ')"></i><b lang="' + (window.LANG === 'en' ? 'en' : 'de') + '">' + esc(bn(b)) + '</b><u>' + esc(fill(L('Firma {f}/3', 'Co. {f}/3'), { f: F.lv || 1 })) + (k && !k.ok ? ' !' : '') + '</u></div>'; };
+  const box = b => { const F = b.firma || {}, k = safe(() => BILDUNG.keyOf(b), null); return '<div class="fi-x' + ((F.lv || 1) >= 3 ? ' g' : '') + (ansicht.mb === b.id ? ' on' : '') + '" data-fb="' + b.id + '" title="' + esc(bn(b)) + '"><i style="background-image:url(' + thumb(b.t) + ')"></i><b lang="' + (window.LANG === 'en' ? 'en' : 'de') + '">' + esc(bn(b)) + '</b><u>' + esc(fill(L('Firma {f}/3', 'Co. {f}/3'), { f: F.lv || 1 })) + (k && !k.ok ? ' !' : '') + '</u></div>'; };
   const RN = [L('Roh', 'Raw'), L('Macht', 'Makes'), L('Verkauft', 'Sells')];
   let pl = '<div class="fi-pl">'; for (let i = 0; i < 3; i++) { const r = rows[i]; if (!r.length && !(eigen && i === 2 && I.mem.length < I.cap)) continue; pl += '<span>' + esc(RN[i]) + '</span><div class="fi-rw">' + r.slice(0, 3).map(box).join('') + (eigen && i === 2 && I.mem.length < I.cap ? '<div class="fi-x y" data-fa="auf"><b>+</b><u>' + esc(L('aufnehmen', 'add')) + '</u></div>' : '') + '</div>'; }
+  if (eigen) pl += '<span>' + esc(L('Dabei', 'Linked')) + '</span><div class="fi-ch">' + I.an.map(b => '<span class="a' + (ansicht.mb === b.id ? ' on' : '') + '" data-fb="' + b.id + '">' + esc(bn(b)) + '</span>').join('') + (I.an.length < anCap() ? '<span class="a n" data-fa="anw">+ ' + esc(L('anschließen', 'link')) + '</span>' : '') + '</div>';   /* 32-FIRMA */
   const pa = I.partner; pl += '<span>' + esc(L('Partner', 'Partners')) + '</span><div class="fi-ch">' + (pa.length ? [...new Map(pa.map(o => [bn(o), o])).values()].slice(0, 3).map(o => '<span' + (I.fpartner.some(x => x.f.mem.includes(o.id)) ? ' class="p"' : '') + '>' + esc(bn(o)) + '</span>').join('') + (new Set(pa.map(bn)).size > 3 ? '<span>+' + (new Set(pa.map(bn)).size - 3) + '</span>' : '') : '<span>' + esc(L('noch keine', 'none yet')) + '</span>') + '</div></div>';
-  const mn = ansicht.mb ? (() => { const b = bOf(ansicht.mb); return b ? '<div class="fi-mn"><button class="ghost" data-fa="sehen">' + esc(L('Ansehen', 'View')) + '</button>' + (eigen && I.mem.length > 1 ? '<button class="ghost" data-fa="los">' + esc(L('Aus der Firma lösen', 'Remove from company')) + '</button>' : '') + '</div>' : ''; })() : '';
+  const mb = ansicht.mb && bOf(ansicht.mb), mn = mb ? '<div class="fi-mn"><button class="ghost" data-fa="sehen">' + esc(fill(L('„{b}“ ansehen', 'View “{b}”'), { b: bn(mb) })) + '</button>' + (eigen && mb.firma ? '<button class="ghost" data-fa="los">' + esc(fill(L('Aus der Firma nehmen (+{g} G)', 'Take out of the company (+{g} G)'), { g: fmt(einsatz(mb)) })) + '</button>' : eigen ? '<button class="ghost" data-fa="abk">' + esc(L('Von der Firma lösen', 'Unlink from the company')) + '</button>' : '') + '</div>' : '';
   const andere = stadtL().filter(x => x.id !== I.id), fp = I.fpartner.map(x => x.f.name + (S().day < x.ab ? ' (' + fill(L('ab Tag {d}', 'from day {d}'), { d: x.ab }) + ')' : '')).join(', ');
-  let bt = '<div class="fi-bt">'; if (eigen) { bt += '<button class="ghost" data-fa="name">' + esc(L('Umbenennen', 'Rename')) + '</button>'; if (andere.length) bt += '<button class="ghost" data-fa="zus" data-ff="' + andere[0].id + '">' + esc(fill(L('Mit „{f}“ zusammenlegen', 'Merge with “{f}”'), { f: andere[0].name })) + '</button>'; }
+  let bt = '<div class="fi-bt">'; if (eigen) { bt += '<button class="ghost" data-fa="name">' + esc(L('Name & Zeichen', 'Name & sign')) + '</button>'; const zu = andere.find(x => I.mem.length + x.mem.length <= I.cap); if (zu) bt += '<button class="ghost" data-fa="zus" data-ff="' + zu.id + '">' + esc(fill(L('Mit „{f}“ zusammenlegen', 'Merge with “{f}”'), { f: zu.name })) + '</button>'; bt += '<button class="ghost" data-fa="aufl">' + esc(L('Auflösen', 'Dissolve')) + '</button>'; }
   else { let preis = 0; for (const b of I.mem) preis += safe(() => SIM.firmaBuyCost(b), 0); if (stadtL().length) bt += '<button class="ghost" data-fa="anfr"' + (I.fpartner.some(x => !x.f.own) ? ' disabled' : '') + '>' + esc(L('Partnerschaft anfragen', 'Ask for partnership')) + '</button>'; bt += '<button class="ghost" data-fa="kauf">' + esc(fill(L('Übernahme anbieten ({g} G)', 'Offer takeover ({g} G)'), { g: fmt(preis) })) + '</button>'; }
   bt += '</div>';
-  w.innerHTML = '<div class="fi-kp"><div class="fi-bt"><button class="ghost" data-fa="zur">‹ ' + esc(L('Firmen', 'Companies')) + '</button></div><div class="fi-k"><img class="fi-lg" src="' + I.logo + '" alt=""><b>' + esc(I.name) + '</b></div>'
+  if (eigen && ansicht.conf) { let g = 0; for (const b of I.mem) g += einsatz(b); bt = '<div class="fi-id"><p>' + esc(fill(L('„{f}“ auflösen? Alle Betriebe laufen weiter wie vorher, {g} G Einsatz kommen zurück in die Kasse.', 'Dissolve “{f}”? All businesses carry on as before, {g} G of stake go back into the town fund.'), { f: I.name, g: fmt(g) })) + '</p><div class="fi-bt"><button class="ghost" data-fa="nein">' + esc(L('Nein, behalten', 'No, keep it')) + '</button><button class="pri" data-fa="aufl2">' + esc(L('Ja, auflösen', 'Yes, dissolve')) + '</button></div></div>'; }
+  return '<div class="fi-kp"><div class="fi-bt"><button class="ghost" data-fa="zur">‹ ' + esc(L(RT[ansicht.r || 'fir'][0], RT[ansicht.r || 'fir'][1])) + '</button></div><div class="fi-k"><img class="fi-lg" src="' + I.logo + '" alt=""><b>' + esc(I.name) + '</b></div>'
     + '<p class="fi-h">' + esc([fill(L('Inhaber: {n}', 'Owner: {n}'), { n: I.inhaber }), fill(L('Stufe {s}/3', 'Level {s}/3'), { s: I.stufe }), L(RANG[I.rang][0], RANG[I.rang][1]), fill(L('{n}/{m} Betriebe', '{n}/{m} businesses'), { n: I.mem.length, m: I.cap })].join(' · ')) + '</p>'
     + '<p class="fi-h">' + esc(fill(L('Ergebnis: {g} G/Tag', 'Result: {g} G/day'), { g: sg(I.erg) }) + (fp ? ' · ' + L('Partner-Firma: ', 'Partner company: ') + fp : '') + (I.foerder ? ' · ' + L('mit Fördergeld der Stadt', 'with town support money') : '')) + '</p>'
-    + '<p class="fi-h">' + esc(L('Firma 1 ab Gebäude-Stufe 2 · 2 ab 3 · 3 ab 4. Ab Firma 2 braucht jeder Betrieb eine Schlüsselkraft.', 'Company 1 from building level 2 · 2 from 3 · 3 from 4. From company 2 each business needs a key worker.')) + '</p>' + bt + mn + '</div>'
+    + (eigen ? '<p class="fi-h">' + esc(L('Höfe einer Firma bestellen Felder gemeinsam. Lieferungen gehen zuerst an die eigene Firma. „Dabei“ = angeschlossen, ohne Firmen-Stufe.', 'Farms of one company work fields together. Deliveries go to your own company first. “Linked” = joined without a company level.')) + '</p>' : '') + bt + mn + '</div>'
     + '<div class="fi-l body" id="ladl">' + pl + '</div>'; }
-function onClick(ev) { const T = s => ev.target.closest && ev.target.closest(s); let e; ev.stopPropagation();
-  if ((e = T('[data-fid]'))) { klick(); ansicht = { k: 'karte', fid: +e.dataset.fid }; return render(); }
+function render() { if (!host || !host.isConnected) return; css(); liste(); const w = host; if (!ansicht.r) ansicht.r = 'fir';
+  for (const t of document.querySelectorAll('#sheet .fi-tabs [data-rt]')) { const on = t.dataset.rt === ansicht.r; t.classList.toggle('on', on); t.setAttribute('aria-selected', on); }
+  const it = document.querySelector('#sheet .fi-tabs [data-rt="ideen"] b'), nI = ideen().length; if (it) it.textContent = String(nI);
+  let h = null; if (ansicht.k === 'karte') h = vKarte(); else if (ansicht.k === 'wahl') h = vWahl(); else if (ansicht.k === 'name') h = vName();
+  if (h == null) { ansicht.k = 'liste'; h = ansicht.r === 'betr' ? vBetr() : ansicht.r === 'andere' ? vAndere() : ansicht.r === 'ideen' ? vIdeen() : vFir(); }
+  const sc = ansicht.k === 'liste' && w._r === ansicht.r && w.querySelector('#ladl') ? w.querySelector('#ladl').scrollTop : 0; w._r = ansicht.r;
+  w.classList.toggle('fi-kv', ansicht.k !== 'liste' || ansicht.r === 'fir'); w.innerHTML = h; if (sc) { const l = w.querySelector('#ladl'); if (l) l.scrollTop = sc; } }
+function sehen(id) { const b = bOf(id); if (!b || !window.ui || !ui.binfo) return; const mem = Object.assign({}, ansicht); ui.binfo(b);
+  safe(() => { const s = document.getElementById('sheet'), bd = s && s.querySelector('.body'); if (!bd || s.querySelector('#finav')) return; const n = document.createElement('div'); n.className = 'lad-nav'; n.id = 'finav';
+    n.innerHTML = '<button type="button" class="ghost">‹ ' + esc(L('Firmen', 'Companies')) + '</button>'; s.insertBefore(n, bd); const t0 = performance.now(); n.onclick = ev => { if (ev.isTrusted && performance.now() - t0 < 350) return; ansicht = mem; menu({ keep: 1 }); }; }); }
+function idee(x) { if (!x) return; const b = x.bid && bOf(x.bid), f = x.fid && fOf(x.fid);
+  if (x.a === 'auf' && b && f) { const K = kannF(b); if (!K.ok) { if (K.t) toast(K.t); return render(); } ziel = f.id; const ok = safe(() => SIM.firmaUp(b, f.name), false); ziel = 0; if (ok) { sync(false); cache.k = ''; IC.k = ''; ansicht = { r: 'fir', k: 'karte', fid: f.id }; } return render(); }
+  if (x.a === 'gruend') { if (b && kannF(b).ok && stadtL().length < CFG.stadtMax) return nameV(b); ansicht = { r: 'fir', k: 'wahl', fid: 0 }; return render(); }
+  if (x.a === 'an' && f) { for (const id of x.bids || []) anschl(id, f.id); IC.k = ''; ansicht = { r: 'fir', k: 'karte', fid: f.id }; return render(); }
+  if (x.a === 'npc' && b) { neuAnfrage(b.id); return render(); }
+  if (x.a === 'zus') { mergeStadt(x.fid, x.ff); IC.k = ''; return render(); }
+  if (x.a === 'pacht' && b) { const a = act(b, 'pacht'); if (a) { a.fn(); IC.k = ''; } return render(); } }
+function nameV(b) { const lg = logoFor(b, D().n); ansicht = { r: 'fir', k: 'name', bid: b.id, fid: 0, lz: lg.z, lc: lg.c, nm: null }; render(); }
+function onClick(ev) { const T = s => ev.target.closest && ev.target.closest(s); let e; ev.stopPropagation(); if (ev.isTrusted && performance.now() - tOpen < 350) return;
+  const inp = host && host.querySelector('.fi-in'); if (inp) ansicht.nm = inp.value;
+  if ((e = T('[data-lz]'))) { ansicht.lz = +e.dataset.lz; klick(); return render(); }
+  if ((e = T('[data-lc]'))) { ansicht.lc = +e.dataset.lc; klick(); return render(); }
+  if ((e = T('[data-ia]'))) { klick(); return idee(ideen()[+e.dataset.ia]); }
+  if ((e = T('[data-fid]'))) { klick(); ansicht = { r: ansicht.r === 'betr' ? 'betr' : fOf(+e.dataset.fid) && fOf(+e.dataset.fid).own ? 'andere' : 'fir', k: 'karte', fid: +e.dataset.fid }; return render(); }
+  if ((e = T('[data-ba]'))) { const a = e.dataset.ba, b = bOf(+e.dataset.b); if (!b) return; klick();
+    if (a === 'sehen') return sehen(b.id);
+    if (a === 'raus') { raus(b.id); ansicht.mb = 0; return render(); }
+    if (a === 'neu') return nameV(b);
+    if (a === 'an') { anschl(b.id, +e.dataset.f); return render(); }
+    if (a === 'abk') { abkop(b.id); return render(); }
+    if (a === 'auf') { const f = fOf(+e.dataset.f); if (!f) return; ziel = f.id; const ok = safe(() => SIM.firmaUp(b, f.name), false); ziel = 0; if (ok) { sync(false); cache.k = ''; IC.k = ''; } return render(); }
+    if (a === 'pacht' || a === 'stadt') { const x = act(b, a); if (x) { x.fn(); IC.k = ''; } return render(); } return; }
+  if ((e = T('[data-bb]'))) { klick(); ansicht.mb = ansicht.mb === +e.dataset.bb ? 0 : +e.dataset.bb; return render(); }
+  if ((e = T('[data-fan]'))) { const f = fOf(ansicht.fid); if (f && anschl(+e.dataset.fan, f.id)) ansicht = { r: 'fir', k: 'karte', fid: f.id }; return render(); }
   if ((e = T('[data-fw]'))) { if (e.classList.contains('no')) return; const b = bOf(+e.dataset.fw); if (!b) return; klick(); const f = ansicht.fid && fOf(ansicht.fid);
-    if (f) { ziel = f.id; const ok = safe(() => SIM.firmaUp(b, f.name), false); ziel = 0; if (ok) { sync(false); cache.k = ''; ansicht = { k: 'karte', fid: f.id }; } return render(); }
-    ziel = 0; if (window.ui && ui.firmaDlg) return ui.firmaDlg(b); if (safe(() => SIM.firmaUp(b), false)) { sync(false); ansicht = { k: 'liste' }; } return render(); }
+    if (f) { ziel = f.id; const ok = safe(() => SIM.firmaUp(b, f.name), false); ziel = 0; if (ok) { sync(false); cache.k = ''; IC.k = ''; ansicht = { r: 'fir', k: 'karte', fid: f.id }; } return render(); }
+    return nameV(b); }
   if ((e = T('[data-fb]'))) { klick(); ansicht.mb = ansicht.mb === +e.dataset.fb ? 0 : +e.dataset.fb; return render(); }
   if (!(e = T('[data-fa]')) || e.disabled) return; const a = e.dataset.fa, f = ansicht.fid && fOf(ansicht.fid); klick();
-  if (a === 'zur') { ansicht = ansicht.k === 'wahl' && ansicht.fid ? { k: 'karte', fid: ansicht.fid } : { k: 'liste' }; return render(); }
-  if (a === 'gruend') { ansicht = { k: 'wahl', fid: 0 }; return render(); }
-  if (a === 'auf' && f) { ansicht = { k: 'wahl', fid: f.id }; return render(); }
-  if (a === 'sehen' && ansicht.mb && cb && cb.open) return cb.open(ansicht.mb);
-  if (a === 'los' && ansicht.mb) { if (loesen(ansicht.mb)) ansicht.mb = 0; return render(); }
-  if (a === 'zus' && f) { if (mergeStadt(f.id, +e.dataset.ff)) { /* bleibt auf der Karte */ } return render(); }
-  if (a === 'name' && f) { const n = safe(() => window.prompt(L('Neuer Name der Firma', 'New company name'), f.name), null); if (n && n.trim()) { f.name = n.trim().slice(0, 28); for (const id of f.mem) { const b = bOf(id); if (b && b.firma) b.firma.name = f.name; } cache.k = ''; } return render(); }
+  if (a === 'zur') { ansicht = ansicht.k === 'wahl' && ansicht.fid ? { r: 'fir', k: 'karte', fid: ansicht.fid } : ansicht.k === 'name' && ansicht.fid ? { r: 'fir', k: 'karte', fid: ansicht.fid } : { r: ansicht.r || 'fir', k: 'liste' }; return render(); }
+  if (a === 'gruend') { ansicht = { r: 'fir', k: 'wahl', fid: 0 }; return render(); }
+  if (a === 'auf' && f) { ansicht = { r: 'fir', k: 'wahl', fid: f.id }; return render(); }
+  if (a === 'sehen' && ansicht.mb) return sehen(ansicht.mb);
+  if (a === 'los' && ansicht.mb) { raus(ansicht.mb); ansicht.mb = 0; return render(); }
+  if (a === 'abk' && ansicht.mb) { abkop(ansicht.mb); ansicht.mb = 0; return render(); }
+  if (a === 'anw' && f) { ansicht = { r: 'fir', k: 'wahl', fid: f.id, an: 1 }; return render(); }
+  if (a === 'zus' && f) { mergeStadt(f.id, +e.dataset.ff); IC.k = ''; return render(); }
+  if (a === 'name' && f) { ansicht = { r: 'fir', k: 'name', fid: f.id, lz: f.logo ? f.logo.z : 0, lc: f.logo ? f.logo.c : 0, nm: null }; return render(); }
+  if (a === 'aufl' && f) { ansicht.conf = 1; return render(); }
+  if (a === 'nein') { ansicht.conf = 0; return render(); }
+  if (a === 'aufl2' && f) { aufloesen(f.id); ansicht = { r: 'fir', k: 'liste' }; return render(); }
+  if (a === 'ok') { const name = String(ansicht.nm || '').trim().slice(0, 28);
+    if (f) { if (name) { f.name = name; for (const id of f.mem) { const b = bOf(id); if (b && b.firma) b.firma.name = name; } } f.logo = { z: ansicht.lz | 0, c: ansicht.lc | 0 }; cache.k = ''; ansicht = { r: 'fir', k: 'karte', fid: f.id }; return render(); }
+    const b = bOf(ansicht.bid); if (!b) return; ziel = 0; const ok = safe(() => SIM.firmaUp(b, name || undefined), false);
+    if (ok) { sync(false); cache.k = ''; IC.k = ''; const g = ofB(b); if (g) { g.logo = { z: ansicht.lz | 0, c: ansicht.lc | 0 }; if (name) g.name = name; } ansicht = g ? { r: 'fir', k: 'karte', fid: g.id } : { r: 'fir', k: 'liste' }; } return render(); }
   if (a === 'anfr' && f) { anfragen(f.id); return render(); }
-  if (a === 'kauf' && f) { const z = stadtL().find(room); uebernehmen(f.id, z ? z.id : 0); ansicht = { k: 'liste' }; return render(); } }
-function tab(w, o) { css(); w.innerHTML = '<div class="fi29in"></div>'; host = w.firstElementChild; cb = o || null; if (ansicht.k !== 'karte' || !fOf(ansicht.fid)) ansicht = { k: 'liste' }; ansicht.mb = 0; host.addEventListener('click', onClick); render(); }
+  if (a === 'kauf' && f) { const z = stadtL().find(room); uebernehmen(f.id, z ? z.id : 0); IC.k = ''; ansicht = { r: 'andere', k: 'liste' }; return render(); } }
+function menu(o) { o = o || {}; if (!window.ui || !ui._sheet || !S()) return; const F = frei(); if (!F.ok) { toast(F.t); return; } css(); D().frNeu = 0;
+  if (o.fid && fOf(o.fid)) ansicht = { r: fOf(o.fid).own ? 'andere' : 'fir', k: 'karte', fid: o.fid }; else if (o.r && RT[o.r]) ansicht = { r: o.r, k: 'liste' }; else if (!o.keep || !ansicht.r) ansicht = { r: stadtL().length ? 'fir' : 'betr', k: 'liste' };
+  tOpen = performance.now(); const nI = ideen().length;
+  ui._sheet('firmen', '<h2>' + esc(L('Deine Firmen', 'Your companies')) + '</h2><div class="lad-tabs fi-tabs" role="tablist">' + Object.keys(RT).map(k => '<button class="ghost" role="tab" data-rt="' + k + '">' + esc(L(RT[k][0], RT[k][1])) + (k === 'ideen' ? ' <b>' + nI + '</b>' : '') + '</button>').join('') + '</div><div class="lad-wrap t-fi29"><div class="fi29in"></div></div>', null, 'kfit klad kfi32');
+  const s = document.getElementById('sheet'); host = s.querySelector('.fi29in'); host.addEventListener('click', onClick);
+  s.querySelector('.fi-tabs').onclick = ev => { const b = ev.target.closest('[data-rt]'); if (!b || (ev.isTrusted && performance.now() - tOpen < 350)) return; klick(); ansicht = { r: b.dataset.rt, k: 'liste' }; render(); };
+  render(); }
+// Reiter „Firmen“ im Fenster „Läden & Betriebe“: nur noch Übersicht, alles Weitere im Firmen-Menü
+function tab(w) { css(); const F = frei(), R = F.ok ? liste() : [];
+  w.innerHTML = '<div class="fi29in"><div class="fi-kp"><div class="fi-bt"><button class="pri" data-fa="menu"' + (F.ok ? '' : ' disabled') + '><img class="fi-ic" src="' + icon(F.ok ? 0 : 1) + '" alt=""> ' + esc(L('Firmen-Menü öffnen', 'Open the company menu')) + '</button></div>' + (F.ok ? '' : '<p class="fi-h">' + esc(F.t) + '</p>') + '</div>'
+    + '<div class="fi-l body" id="ladl">' + (R.length ? R.map(zeile).join('') : leer(L('Noch keine Firma. Gründen kannst du im Firmen-Menü (Firmenschild oben links).', 'No company yet. You can found one in the company menu (company sign, top left).'))) + '</div></div>';
+  w.firstElementChild.addEventListener('click', ev => { ev.stopPropagation(); const T = s => ev.target.closest && ev.target.closest(s); let e; if ((e = T('[data-fid]'))) { klick(); return menu({ fid: +e.dataset.fid }); } if ((e = T('[data-fa="menu"]')) && !e.disabled) { klick(); menu(); } }); }
 
 // ---------------------------------------------------------------- Tageslauf + Ereignisse
 let sv = null;
-function tag() { const s = S(); if (!s) return; if (sv !== s) { sv = s; cache.k = ''; } migrate(); sync(false); safe(askDay); safe(kaufDay); safe(() => rentDay(false)); cache.k = ''; if (host && host.isConnected && window.ui && ui.open === 'laeden') safe(render); }
+function tag() { const s = S(); if (!s) return; if (sv !== s) { sv = s; cache.k = ''; } migrate(); sync(false); safe(askDay); safe(kaufDay); safe(() => rentDay(false)); cache.k = ''; IC.k = ''; /* 32-FIRMA */ safe(frei); if (host && host.isConnected && window.ui && ui.open === 'firmen') safe(render); }
 const boot = () => { if (!G.on) return setTimeout(boot, 200); G.on('event', e => { if (!e || !S()) return; if (e.type === 'day') safe(tag); else if (e.type === 'firma' || e.type === 'firmaEnde') { safe(() => { migrate(); sync(false); cache.k = ''; }); } }); safe(() => { if (S() && S().b) migrate(); }); };
 boot();
-window.FIRMEN = { liste, ofB, info, kann, stufeOk, npcOk, choices, tab, gleich, partnerOf, erbeJung, rentAufT, WAREN, CFG, logo, merge: mergeStadt, loesen, anfragen, uebernehmen,
+window.FIRMEN = { menu, hud, frei, ideen, raus, aufloesen, einsatz, icon, anschl, abkop, anL, anKost, neuAnfang, neuAnfrage, /* 32-FIRMA */ liste, ofB, info, kann, stufeOk, npcOk, choices, tab, gleich, partnerOf, erbeJung, rentAufT, WAREN, CFG, logo, merge: mergeStadt, loesen, anfragen, uebernehmen,
   dbg: { sync: () => { sync(false); cache.k = ''; }, migrate, rentDay, askDay, stark, D, setZiel: id => { ziel = id; }, partner: (a, b) => partner(fOf(a), fOf(b), 0), kaufDay: () => { D().kd = -99; kaufDay(); }, kaufChoices, fusionBrief: () => { D().ad = -99; D().bd = -99; askDay(); } } };
 })();

@@ -70,12 +70,17 @@ safe(() => { I18N.de.s_d_getraenkemarkt = '„Fizz & Barrel“ – Kisten voller
   if (KK.brot) ord.unshift('brot'); const ih = ord.indexOf('honig'), is = ord.indexOf('suess'); if (ih >= 0 && is > ih) { ord.splice(ih, 1); ord.splice(ord.indexOf('suess') + 1, 0, 'honig'); }
   if (ord.join() !== ks.join()) { const tmp = {}; for (const k of ks) { tmp[k] = KK[k]; delete KK[k]; } for (const k of ord) KK[k] = tmp[k]; } }
 const nutzt = (c, g) => g === 'futter' || !!(BUDE[c.t] && BUDE[c.t].includes(g)) || !!(DB(c).exp || DB(c).kfAbs);   /* 32-LUECKE Punkt 3: Ware wirkt beim Abnehmer (Verkauf, Absatz, Bude, Futter) */
+const gl = (a, b) => { try { return !!(window.FIRMEN && FIRMEN.gleich && FIRMEN.gleich(a, b)); } catch (e) { return false; } };   /* 32-FIRMA: gleiche Firma oder Partner-Firma */
 const eigenW = (c, g) => g === 'futter' || !!(BUDE[c.t] && BUDE[c.t].includes(g));
 
 function plaetze(b) { if (!b || !act(b)) return 0; const lv = Math.max(1, Math.min(4, b.lv || 1)), j = DB(b).jobs || 0; if (!j) return lv; return Math.max(1, Math.min(lv, Math.round(lv * Math.min(1, (b.staff || 0) / j)))); }
 const lvPl = b => Math.max(1, Math.min(4, b.lv || 1));
 function V() { const s = S(); if (!s.verk) { const alt = (s.day || 0) > 3 && (s.b.some(b => b.kette && Object.keys(b.kette).length) || s.b.some(b => b.t === 'landmaschinen' || b.t === 'spedition'));
     s.verk = { v: 1, a: {}, h: {}, schutz: alt ? (s.day || 0) + SCHUTZ : 0, brief: 0 }; } return s.verk; }
+/* 32-FIRMA: Lieferziel selbst wählen – Stecknadeln (ohne Nadel = automatisch). v.pin['cid:g']=pid · v.ex['cid:g']=pid (ausgelassen) · Fuhrhof v.spP/v.spX[cid]=sid · Hof-Dienste v.hP/v.hX['fid:k']=sid */
+const PN = () => { const v = V(); if (!v.pn) v.pn = { v: 1, pin: {}, ex: {}, spP: {}, spX: {}, hP: {}, hX: {} }; return v.pn; };
+const exB = (k, pid) => { const v = V(); return !!(v.pn && v.pn.ex[k] === pid); };
+const pinV = () => { const v = V(); return v.pn ? v.pn.v : 0; };
 const schutz = () => { const v = V(); return !!v.schutz && S().day < v.schutz; };
 const braucht = tp => Object.keys(K()).filter(g => K()[g].an.includes(tp));
 const vonG = tp => Object.keys(K()).filter(g => K()[g].von === tp);
@@ -90,8 +95,9 @@ function spedRes(store) { const s = S(), sp = store.sp, cand = new Map();
     const cs = s.b.filter(c => KK.an.includes(c.t) && act(c)), nah = (p, alle) => cs.filter(c => md(p, c) <= NEAR && (alle || !NEU.has(g + ':' + c.t))).length;   // geschätzt: Plätze, die nahe Abnehmer schon brauchen
     const raum = [pr.some(p => plaetze(p) > nah(p, 0)), pr.some(p => plaetze(p) > nah(p, 1))];
     for (const c of cs) { if (pr.some(p => md(p, c) <= NEAR)) continue; const z = NEU.has(g + ':' + c.t); if (!raum[z ? 1 : 0]) continue; const st = !z ? 0 : nutzt(c, g) ? 1 : 2, o = cand.get(c.id); if (!o || st < o.st) cand.set(c.id, { c, st }); } }
-  const dsp = c => sp.reduce((m, x) => Math.min(m, md(x.b, c)), 1e9);
-  for (const o of [...cand.values()].sort((a, b) => a.st - b.st || dsp(a.c) - dsp(b.c) || a.c.id - b.c.id)) { const x = sp.filter(q => q.res.size < q.n).sort((a, b) => md(a.b, o.c) - md(b.b, o.c) || a.b.id - b.b.id)[0]; if (!x) break; x.res.add(o.c.id); } }
+  const dsp = c => sp.reduce((m, x) => Math.min(m, md(x.b, c)), 1e9), P = V().pn;
+  if (P) for (const cid in P.spP) { const x = sp.find(q => q.b.id === P.spP[cid]); if (x && x.res.size < x.n && cand.has(+cid)) { x.res.add(+cid); cand.delete(+cid); } }   /* 32-FIRMA: gewählte Fahrten zuerst */
+  for (const o of [...cand.values()].sort((a, b) => a.st - b.st || dsp(a.c) - dsp(b.c) || a.c.id - b.c.id)) { const x = sp.filter(q => q.res.size < q.n && !(P && P.spX[o.c.id] === q.b.id)).sort((a, b) => md(a.b, o.c) - md(b.b, o.c) || a.b.id - b.b.id)[0]; if (!x) break; x.res.add(o.c.id); } }
 const spFrei = x => new Set([...x.used, ...x.res]).size < x.n;   /* 32-LUECKE: freie, nicht vergebene Fahrt */
 function ersatzVon(g, c, store, write) { const E = ERSATZ[g]; if (!E || !NEU.has(g + ':' + c.t) || (E.nur && !E.nur.includes(c.t))) return null;   /* 32-LUECKE: Ersatz-Ware voll da? */
   for (const e of E.mit) { if (!K()[e] || !K()[e].an.includes(c.t)) continue; if (!store[e]) planG(e, store, write); const r = store[e] && store[e].res.get(c.id); if (r && r.got && r.f >= F_ORT) return e; } return null; }
@@ -101,7 +107,7 @@ function planG(g, store, write) {
   const prod = s.b.filter(b => b.t === KK.von && act(b)).map(p => ({ p, n: p.rohFehlt || !((p.lager || 0) > 0) ? 0 : plaetze(p), used: [] }));
   const cons = s.b.filter(c => KK.an.includes(c.t) && act(c)), sp = spedOf(store);
   const reach = (pp, c) => { if (md(pp.p, c) <= NEAR) return { via: null }; for (const x of sp) if (x.used.has(c.id) || x.res.has(c.id)) return { via: x };   /* 32-LUECKE: vorab vergebene Fahrt */
-    let best = null, bd = 1e9; for (const x of sp) { if (!spFrei(x)) continue; const d = md(x.b, c); if (d < bd) { bd = d; best = x; } } return best ? { via: best } : null; };
+    let best = null, bd = 1e9; for (const x of sp) { if (!spFrei(x) || (v.pn && v.pn.spX[c.id] === x.b.id)) continue; const d = md(x.b, c) - (gl(x.b, c) ? 1e6 : 0); if (d < bd) { bd = d; best = x; } } return best ? { via: best } : null; };   /* 32-FIRMA: Fuhrhof der eigenen Firma zuerst */
   const take = (pp, c, r) => { pp.used.push(c.id); if (r.via) { r.via.used.add(c.id); r.via.res.add(c.id); } const d = md(pp.p, c), f = d <= NEAR ? F_ORT : Math.max(F_MIN, +(F_ORT - 0.01 * Math.ceil((d - NEAR) / 8)).toFixed(2));
     res.set(c.id, { got: pp.p, via: r.via ? r.via.b : null, f, d, need: Math.max(1, Math.round((pp.p.lager || 0) / Math.max(1, pp.n))) }); if (write) v.a[c.id + ':' + g] = pp.p.id; };
   const dmin = c => prod.reduce((m, x) => Math.min(m, md(x.p, c)), 1e9), nb = c => NEU.has(g + ':' + c.t) ? 1 : 0;
@@ -109,11 +115,14 @@ function planG(g, store, write) {
   /* Nachbarn zuerst: ein satter Betrieb direkt nebenan (≤ 12 Felder) kommt vor einem hungrigen, der nur per Fuhrhof erreichbar ist (Spielgefühl, spart Fahrten). Stufen: 0 hungrig nah · 1 satt nah · 2 hungrig fern · 3 satt fern · 4 Ersatz da · 5 ohne Nutzen */
   const ers = new Map(), tier = c => { if (!nutzt(c, g)) return 5; const e = ersatzVon(g, c, store, write); if (e) { ers.set(c.id, e); return 4; } const sa = !eigenW(c, g) && nebSo(c, g, store) >= NEBMAX - 1e-9 ? 1 : 0; return (dmin(c) <= NEAR ? 0 : 2) + sa; };
   const zus = cons.filter(c => nb(c)), tz = new Map(zus.map(c => [c.id, tier(c)]));
+  if (v.pn) for (const c of cons) { const pid = v.pn.pin[c.id + ':' + g], pp = pid && prod.find(x => x.p.id === pid); let r; if (pp && pp.used.length < pp.n && (r = reach(pp, c))) take(pp, c, r); }   /* 32-FIRMA: Stecknadel zuerst (der Spieler entscheidet) */
   for (const grp of [cons.filter(c => !nb(c))].concat([0, 1, 2, 3, 4, 5].map(k => zus.filter(c => tz.get(c.id) === k)))) { const left = [];   /* 31-KETTE2: erst alle Stamm-Abnehmer (alte Partner zuerst), dann Zusatz-Abnehmer – Zusatz nimmt nie einem Stamm-Abnehmer den Platz */
-  for (const c of grp) { const pid = v.a[c.id + ':' + g], pp = pid && prod.find(x => x.p.id === pid); let r; if (pp && pp.used.length < pp.n && (r = reach(pp, c))) take(pp, c, r); else left.push(c); }
-  left.sort((a, b) => dmin(a) - dmin(b) || a.id - b.id);
-  for (const c of left) { let done = false; const fv = pp => { try { return window.FIRMEN && FIRMEN.gleich && FIRMEN.gleich(pp.p, c) ? -1e6 : 0; } catch (e) { return 0; } };   // 29-FIRMA: gleiche Firma/Partner zuerst
-    for (const pp of prod.filter(x => x.used.length < x.n).sort((a, b) => (fv(a) + md(a.p, c)) - (fv(b) + md(b.p, c)))) { const r = reach(pp, c); if (r) { take(pp, c, r); done = true; break; } }
+  const vor = new Set(); for (const c of grp) { if (res.has(c.id)) { vor.add(c.id); continue; } const pp = prod.filter(x => x.used.length < x.n && gl(x.p, c) && !exB(c.id + ':' + g, x.p.id)).sort((p, q) => md(p.p, c) - md(q.p, c))[0]; let r; if (pp && (r = reach(pp, c))) { take(pp, c, r); vor.add(c.id); } }   /* 32-FIRMA: eigene Firma zuerst – sicherer Platz bei knapper Ware, auch vor alten Partnern (ohne Firma: unverändert) */
+  for (const c of grp) { if (vor.has(c.id)) continue; const pid = v.a[c.id + ':' + g], pp = pid && prod.find(x => x.p.id === pid); let r; if (pp && pp.used.length < pp.n && !exB(c.id + ':' + g, pp.p.id) && (r = reach(pp, c))) take(pp, c, r); else left.push(c); }
+  const fk = c => prod.some(x => x.used.length < x.n && gl(x.p, c)) ? 0 : 1;   /* 32-FIRMA: Abnehmer der eigenen Firma bekommen freie Plätze zuerst (ohne Firma: unverändert) */
+  left.sort((a, b) => fk(a) - fk(b) || dmin(a) - dmin(b) || a.id - b.id);
+  for (const c of left) { let done = false; const fv = pp => gl(pp.p, c) ? -1e6 : 0;   // 29-FIRMA: gleiche Firma/Partner zuerst
+    for (const pp of prod.filter(x => x.used.length < x.n && !exB(c.id + ':' + g, x.p.id)).sort((a, b) => (fv(a) + md(a.p, c)) - (fv(b) + md(b.p, c)))) { const r = reach(pp, c); if (r) { take(pp, c, r); done = true; break; } }
     if (done) continue; if (write) delete v.a[c.id + ':' + g];
     if (ers.has(c.id)) { res.set(c.id, { why: 'ersatz', ers: ers.get(c.id), fm: 1 }); continue; }   /* 32-LUECKE: durch Ersatz-Ware gedeckt – nicht „fehlt“ */
     const frei = prod.some(x => x.used.length < x.n), voll = prod.length && !frei && prod.some(x => x.n > 0);
@@ -141,16 +150,18 @@ function fixInfo(b, I) { if (!b || !I || !I.goods || !I.goods.length) return I; 
 { const o0 = G.ketteInfo; if (typeof o0 === 'function' && !o0.v31) { const w = function (b) { const I = o0.apply(this, arguments); return safe(() => fixInfo(b, I), I); }; w.v31 = 1; G.ketteInfo = w; } }
 // Anzeige: eigener Plan, neu nur bei neuem Tag / Bauen (Version)
 let dK = '', D = null;
-const ver = () => safe(() => SIM.occVer, 0) + ':' + S().b.length + ':' + S().b.reduce((a, b) => a + (b.lv || 1) + (b.staff || 0) * 7 + (b.closed ? 3 : 0), 0) + ':' + (S().day | 0);   // Bauen/Ausbau/Personal → neu
+const ver = () => pinV() + ':' + safe(() => SIM.occVer, 0) + ':' + S().b.length + ':' + S().b.reduce((a, b) => a + (b.lv || 1) + (b.staff || 0) * 7 + (b.closed ? 3 : 0), 0) + ':' + (S().day | 0);   // Bauen/Ausbau/Personal → neu
 function disp() { const k = ver(); if (k === dK && D) return D; dK = k; D = {}; for (const g in K()) planG(g, D, false); return D; }
 
 // ---------- Plan: Höfe (Landmaschinen, Tierarzt) ----------
 let hK = '', HP = null;
 function hofPlan(force) { const s = S(), k = ver(); if (!force && k === hK && HP) return HP; hK = k; const v = V(), out = {};
   for (const tp in HS) { const H = HS[tp], sup = s.b.filter(b => b.t === tp && act(b)).map(b => ({ b, n: plaetze(b), used: [] })), farms = s.b.filter(b => H.an.includes(b.t) && act(b)), m = new Map(), left = [];
-    for (const f of farms) { const sid = v.h[f.id + ':' + H.k], x = sid && sup.find(q => q.b.id === sid); if (x && x.used.length < x.n) { x.used.push(f.id); m.set(f.id, x.b); } else left.push(f); }
-    const dmin = f => sup.reduce((a, x) => Math.min(a, md(x.b, f)), 1e9); const PRI = { hof: 0, dairyfarm: 0, orchard: 1, huehner: 2 }; left.sort((a, b) => (PRI[a.t] || 0) - (PRI[b.t] || 0) || dmin(a) - dmin(b) || a.id - b.id);   // Bauern zuerst
-    for (const f of left) { const x = sup.filter(q => q.used.length < q.n).sort((a, b) => md(a.b, f) - md(b.b, f))[0]; if (x) { x.used.push(f.id); m.set(f.id, x.b); v.h[f.id + ':' + H.k] = x.b.id; } else delete v.h[f.id + ':' + H.k]; }
+    const hp = v.pn ? v.pn.hP : {}, hx = v.pn ? v.pn.hX : {}, hk = f => f.id + ':' + H.k;   /* 32-FIRMA: gewählter Dienst zuerst, Ausgelassene nicht */
+    for (const f of farms) { const x = hp[hk(f)] && sup.find(q => q.b.id === hp[hk(f)]); if (x && x.used.length < x.n) { x.used.push(f.id); m.set(f.id, x.b); } }
+    for (const f of farms) { if (m.has(f.id)) continue; const sid = v.h[f.id + ':' + H.k], x = sid && sup.find(q => q.b.id === sid); if (x && x.used.length < x.n && hx[hk(f)] !== x.b.id) { x.used.push(f.id); m.set(f.id, x.b); } else left.push(f); }
+    const dmin = f => sup.reduce((a, x) => Math.min(a, md(x.b, f)), 1e9); const PRI = { hof: 0, dairyfarm: 0, orchard: 1, huehner: 2 }; const fh = f => sup.some(x => gl(x.b, f)) ? 0 : 1; left.sort((a, b) => (PRI[a.t] || 0) - (PRI[b.t] || 0) || fh(a) - fh(b) || dmin(a) - dmin(b) || a.id - b.id);   // Bauern zuerst · 32-FIRMA: dann eigene Firma
+    for (const f of left) { const x = sup.filter(q => q.used.length < q.n && hx[hk(f)] !== q.b.id).sort((a, b) => (gl(b.b, f) - gl(a.b, f)) || md(a.b, f) - md(b.b, f))[0];   /* 32-FIRMA */ if (x) { x.used.push(f.id); m.set(f.id, x.b); v.h[f.id + ':' + H.k] = x.b.id; } else delete v.h[f.id + ':' + H.k]; }
     out[tp] = { m, sup, farms }; }
   return (HP = out); }
 const hofCov = (b, tp) => { const P = hofPlan(); return !!(P[tp] && P[tp].m.get(b.id)); };
@@ -199,7 +210,7 @@ function rows(o) {   // höchstens 4 „bekommt“ + 4 „liefert/wartet“ Zeil
     else R.push({ ok: 0, tp: x.t, n: nmx, s: x.extra ? (x.voll ? L('alle Plätze belegt', 'all slots taken') : L('fehlt', 'missing')) : x.neu || x.abz /* 32-LUECKE */ ? L('optional, ohne Abzug', 'optional, no penalty') : x.voll ? L('Lieferant voll', 'supplier full') : x.why === 'kein' ? L('von auswärts', 'from outside') : x.why === 'knapp' ? L('Rohware fehlt', 'raw goods missing') : L('zu weit – Fuhrhof', 'too far – haulier'), v: x.extra || x.neu || x.abz ? pct(x.extra ? x.f : F_ORT) + L(' möglich', ' possible') : pct(x.f) }); }   /* 31-KETTE: Zusatz-Ware zeigt den möglichen Bonus */
   if (!o.rolle && DB(o.b).ware) { const su = o.b.supply, tp = su === 'gm' ? 'grossmarkt' : 'hof';   /* 31-KETTE: Grundware als ein Weg von mehreren (Hof direkt / Großmarkt / auswärts) */
     R.push(su === 'import' ? { ok: 0, tp: 'hof', bau: has('hof') ? null : 'hof', n: L('Grundware', 'Basic goods'), s: L('von auswärts', 'from outside'), v: '\u221225\u00a0%' } : { ok: 1, tp, n: bName(tp) + ' \u2192 ' + L('Grundware', 'basic goods'), s: su === 'gm' ? L('über den Großmarkt', 'via wholesaler') : L('direkt vom Hof', 'straight from the farm'), v: su === 'gm' ? '+15\u00a0%' : '\u00b10\u00a0%' }); }
-  const l = o.liefert.slice(0, 4); for (const x of l) R.push({ ok: 1, tp: x.t, id: x.id, n: bName(x.t), s: distS(x.d) + (x.via ? L(' · per Fuhrhof', ' · by haulier') : '') + (x.g && !NEU.has(x.g + ':' + x.t) && vonG(x.t).length ? L(' · verteilt weiter', ' · passes it on') : ''),   /* 32-LUECKE Punkt 2C: Getränkemarkt verteilt das Bier weiter */ v: o.rolle === 'lief' ? L('Absatz ', 'Sales ') + '+' + Math.round(x.abs * 100) + '\u00a0%' : o.rolle === 'hs' ? pct(x.f) + L(' Ernte', ' yield') : '' });
+  const fe = new Set(safe(() => pinsOf(o.b).filter(x => /pin|P$/.test(x.m)).map(x => x.cid), [])), l = o.liefert.slice(0, 4); for (const x of l) R.push({ ok: 1, tp: x.t, id: x.id, n: bName(x.t), s: (fe.has(x.id) ? L('fest gewählt · ', 'fixed · ') : '') /* 32-FIRMA */ + distS(x.d) + (x.via ? L(' · per Fuhrhof', ' · by haulier') : '') + (x.g && !NEU.has(x.g + ':' + x.t) && vonG(x.t).length ? L(' · verteilt weiter', ' · passes it on') : ''),   /* 32-LUECKE Punkt 2C: Getränkemarkt verteilt das Bier weiter */ v: o.rolle === 'lief' ? L('Absatz ', 'Sales ') + '+' + Math.round(x.abs * 100) + '\u00a0%' : o.rolle === 'hs' ? pct(x.f) + L(' Ernte', ' yield') : '' });
   for (const x of o.wartet.slice(0, 2)) R.push({ ok: 0, tp: x.t, id: x.id, n: bName(x.t), s: distS(x.d) + (x.satt ? L(' · hat schon frische Zusatz-Ware', ' · already has fresh extra goods') /* 32-LUECKE */ : x.weit ? ' · ' + weitHilfe() : ''), v: x.weit && o.rolle !== 'sped' /* 32-LUECKE Punkt 10: beim Fuhrhof gibt es kein „zu weit“ */ ? L('zu weit', 'too far') : L('wartet', 'waiting') });
   return R; }
 function weitHilfe() {   // 31-FIX: Lösung bei „zu weit“ gleich dazuschreiben
@@ -256,18 +267,64 @@ function kunde(b) { const I = safe(() => G.ketteInfo(b), null), K0 = I && !I.erz
       return [{ id: x.pre.id, tp: x.pre.t, n: bName(x.pre.t), s: (x.pre.ueber ? L('Bier \u2192 ', 'beer \u2192 ') + bName(x.t) : L('Getränke (Fassbier, direkt)', 'drinks (draught beer, direct)') + ' · ' + distS(x.pre.d)), ok: 1 }, r]; }))
       .concat(fehl.map(x => { const da = S().b.some(q => q.t === x.t && !q.closed); return { tp: x.t, bau: da ? null : x.t, n: gut(x.g) + L(' fehlt', ' missing'), s: da ? (x.voll ? L('Lieferant ist voll – ausbauen', 'supplier is full – upgrade') : x.why === 'knapp' ? L('Rohware fehlt', 'raw goods missing') : weitHilfe()) : L('tippen: ', 'tap: ') + L(bName(x.t) + ' bauen', 'build ' + bName(x.t)), ok: 0 }; }));
     h += '<div class="edu-p vk-p">' + (rowCache.length ? rowCache.map((r, i) => '<button type="button" class="edu-r' + (r.ok ? '' : ' no') + '" data-vkr="' + i + '"><img src="' + thumb(r.tp) + '" alt=""><span>' + HAKEN(r.ok) + esc(r.n) + '</span><small>' + esc(r.s) + '</small></button>').join('') : '<p class="edu-key">' + esc(L('Ware kommt mit dem Lieferwagen von auswärts – das kostet Gewinn.', 'Goods arrive by truck from out of town – that costs profit.')) + '</p>') + '</div>';
-    if (schutz()) h += '<p class="edu-key">' + esc(L('Altverträge laufen bis Tag ' + V().schutz + ' – bis dahin wird wie früher geliefert.', 'Old contracts run until day ' + V().schutz + ' – deliveries stay as before until then.')) + '</p>'; }
+    if (schutz()) h += '<p class="edu-key">' + esc(L('Altverträge laufen bis Tag ' + V().schutz + ' – bis dahin wird wie früher geliefert.', 'Old contracts run until day ' + V().schutz + ' – deliveries stay as before until then.')) + '</p>';
+    else h += safe(() => wahlKunde(b), '') + (o.rolle ? safe(() => wahlHtml(o), '') : '');   /* 32-FIRMA: Lieferant wählen (und als Lieferant: Abnehmer wählen) */ }
   return h; }
 const istKunde = (b, o) => { const I = safe(() => G.ketteInfo(b), null); if (I && !I.erz) return true; return !!(o && !o.rolle && o.bekommt.some(x => x.g)); };
+
+/* 32-FIRMA: Lieferziel wählen – Knöpfe auf Lieferanten- und Abnehmer-Karte, gezeichnete Stecknadel, „Automatisch“ löst sie. Nie Zwang, keine Fehler-Texte. */
+let pk = null, pCache = [], aCache = [], cCache = [];
+const NADEL = '<svg class="vk-pin" viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><path d="M6 7.5 L6 13.5" stroke="#5a5a62" stroke-width="1.4"/><path d="M6 13.5 L6 12" stroke="#9a9aa4" stroke-width="1"/><circle cx="6" cy="4.5" r="3.6" fill="#c8402c" stroke="#6a1a10" stroke-width="1"/><circle cx="4.9" cy="3.4" r="1.1" fill="#ffb8a8"/></svg>';
+const kindOf = o => o.rolle === 'sped' ? 'sped' : o.rolle === 'hs' ? 'hs' : 'lief';
+function setPin(kind, sup, want, g, drop) { const P = PN(), k = HS[sup.t] ? HS[sup.t].k : '';
+  if (kind === 'lief') { P.pin[want + ':' + g] = sup.id; delete P.ex[want + ':' + g]; if (drop) P.ex[drop + ':' + g] = sup.id; }
+  else if (kind === 'sped') { P.spP[want] = sup.id; delete P.spX[want]; if (drop) P.spX[drop] = sup.id; }
+  else { P.hP[want + ':' + k] = sup.id; delete P.hX[want + ':' + k]; if (drop) P.hX[drop + ':' + k] = sup.id; }
+  P.v++; pk = null; safe(start); safe(() => window.SND && SND.play('klick')); }
+function pinsOf(sup) { const P = V().pn, out = []; if (!P) return out; const k = HS[sup.t] ? HS[sup.t].k : '';
+  for (const key in P.pin) if (P.pin[key] === sup.id) out.push({ m: 'pin', key, cid: +key.split(':')[0] });
+  for (const key in P.ex) if (P.ex[key] === sup.id) out.push({ m: 'ex', key, cid: +key.split(':')[0] });
+  for (const key in P.spP) if (P.spP[key] === sup.id) out.push({ m: 'spP', key, cid: +key });
+  for (const key in P.spX) if (P.spX[key] === sup.id) out.push({ m: 'spX', key, cid: +key });
+  for (const key in P.hP) if (P.hP[key] === sup.id && key.endsWith(':' + k)) out.push({ m: 'hP', key, cid: +key.split(':')[0] });
+  for (const key in P.hX) if (P.hX[key] === sup.id && key.endsWith(':' + k)) out.push({ m: 'hX', key, cid: +key.split(':')[0] });
+  return out.filter(x => S().b.some(q => q.id === x.cid)); }
+function lose(list) { const P = PN(); for (const x of list) delete P[x.m === 'pin' ? 'pin' : x.m][x.key]; P.v++; safe(start); safe(() => window.SND && SND.play('klick')); }
+const bN = id => { const q = S().b.find(x => x.id === id); return q ? bName(q.t) : '?'; };
+function wahlHtml(o) { const b = o.b, kind = kindOf(o), ps = pinsOf(b); let h = '';
+  if (pk && pk.sup === b.id) { const ls = o.liefert.filter(x => kind !== 'lief' || !pk.g || x.g === pk.g);
+    return '<div class="vk-w"><p>' + esc(L('Wen lässt ' + bName(b.t) + ' dafür aus?', 'Who does ' + bName(b.t) + ' skip instead?')) + '</p><div class="vk-wb">' + ls.map(x => '<button type="button" class="ghost" data-vkx="' + x.id + '">' + esc(bName(x.t) + ' · ' + distS(x.d)) + '</button>').join('') + '<button type="button" class="ghost" data-vkq="1">' + esc(L('Abbrechen', 'Cancel')) + '</button></div></div>'; }
+  const spDa = S().b.some(q => q.t === 'spedition' && act(q)), erreich = x => kind !== 'lief' || spDa || x.d <= NEAR;   /* nur anbieten, was auch klappt */
+  pCache = o.wartet.filter(erreich).slice(0, 3).map(x => ({ kind, sup: b.id, want: x.id, g: x.g, d: x.d }));
+  if (pCache.length) h += '<div class="vk-wb">' + pCache.map((x, i) => '<button type="button" class="ghost" data-vkp="' + i + '">' + esc(L('Lieber ' + bN(x.want) + ' (' + distS(x.d) + ') beliefern', 'Supply ' + bN(x.want) + ' (' + distS(x.d) + ') instead')) + '</button>').join('') + '</div>';
+  if (ps.length) { aCache = [ps]; h += '<div class="vk-w"><p>' + NADEL + esc(ps.filter(x => /pin|P$/.test(x.m)).map(x => L('fest: ', 'fixed: ') + bN(x.cid)).concat(ps.filter(x => /ex|X$/.test(x.m)).map(x => L('ausgelassen: ', 'skipped: ') + bN(x.cid))).join(' · ')) + '</p><div class="vk-wb"><button type="button" class="ghost" data-vka="0">' + esc(L('Automatisch', 'Automatic')) + '</button></div></div>'; }
+  return h; }
+function wahlKunde(b) { const P = disp(), Pn = V().pn; let h = ''; cCache = []; const aus = [];
+  for (const g of braucht(b.t)) { const pl = P[g]; if (!pl || pl.prod.filter(x => x.n > 0).length < 2) continue; const r = pl.res.get(b.id), cur = r && r.got;
+    const fest = Pn && Pn.pin[b.id + ':' + g]; if (fest) aus.push({ m: 'pin', key: b.id + ':' + g, cid: b.id, g, sup: fest });
+    const spDa = S().b.some(q => q.t === 'spedition' && act(q));
+    for (const x of pl.prod) if (x.n > 0 && x.p !== cur && (spDa || md(x.p, b) <= NEAR)) cCache.push({ sup: x.p.id, g, frei: x.used.length < x.n }); }
+  if (pk && pk.from === b.id) { const sb = S().b.find(x => x.id === pk.sup), ls = sb ? [...P[pk.g].res].filter(([, r]) => r.got === sb).map(([cid]) => cid) : [];
+    return '<div class="vk-w"><p>' + esc(L('Wen lässt ' + bN(pk.sup) + ' dafür aus?', 'Who does ' + bN(pk.sup) + ' skip instead?')) + '</p><div class="vk-wb">' + ls.map(cid => '<button type="button" class="ghost" data-vkx="' + cid + '">' + esc(bN(cid)) + '</button>').join('') + '<button type="button" class="ghost" data-vkq="1">' + esc(L('Abbrechen', 'Cancel')) + '</button></div></div>'; }
+  if (cCache.length) h += '<div class="vk-wb">' + cCache.slice(0, 4).map((x, i) => '<button type="button" class="ghost" data-vkc="' + i + '">' + esc(L(gut(x.g).replace(/^./, c => c.toUpperCase()) + ' lieber von ' + bN(x.sup), gut(x.g).replace(/^./, c => c.toUpperCase()) + ' from ' + bN(x.sup) + ' instead')) + '</button>').join('') + '</div>';
+  if (aus.length) { aCache = [aus]; h += '<div class="vk-w"><p>' + NADEL + esc(aus.map(x => gut(x.g) + ': ' + bN(x.sup)).join(' · ')) + '</p><div class="vk-wb"><button type="button" class="ghost" data-vka="0">' + esc(L('Automatisch', 'Automatic')) + '</button></div></div>'; }
+  return h; }
 function cardHtml(id) { const b = S().b.find(x => x.id === id); if (!b) return ''; const o = info(b); const now = performance.now(); if (now - lastT > 1500) openId = null; lastT = now; if (openId !== id) openId = null;
   if (istKunde(b, o)) return kunde(b); if (!o) return '';
   let h = '<button type="button" class="kke-z edu-z vk-z vk-' + pillCol(o) + '" data-vkl="1"><small>' + esc(L('Kette', 'Chain')) + '</small>' + KISTE(o.bekommt.some(x => x.extra && !x.no) ? 'x' : '') + '<b>' + esc(pillTxt(o)) + '</b><span class="edu-w">' + esc(wTxt(o)) + '</span><span class="kke-mehr">' + esc(openId === id ? L('zu', 'close') : L('Womit verbunden?', 'Connected to?')) + '</span></button>';
   if (openId === id) { rowCache = rows(o); h += '<div class="edu-p vk-p">' + rowCache.map((r, i) => '<button type="button" class="edu-r' + (r.ok ? '' : ' no') + '" data-vkr="' + i + '"><img src="' + thumb(r.tp) + '" alt=""><span>' + (o.rolle ? '' : '<i class="vk-m' + (r.ok ? '' : ' o') + '"></i>') + esc(r.n) + '</span><small>' + esc(r.s) + '</small><b>' + esc(r.v) + '</b></button>').join('') + '</div>';
+    if (o.rolle && !schutz()) h += safe(() => wahlHtml(o), '');   /* 32-FIRMA */
     if (!o.rolle && o.bekommt.filter(x => x.g && NEU.has(x.g + ':' + b.t)).length > 1) h += '<p class="edu-key">' + esc(L('Zusatz-Waren bringen zusammen höchstens +15\u00a0%.', 'Extra goods add at most +15\u00a0% together.')) + '</p>';   /* 31-KETTE */
     if (schutz()) h += '<p class="edu-key">' + esc(L('Altverträge laufen bis Tag ' + V().schutz + ' – bis dahin wird wie früher geliefert.', 'Old contracts run until day ' + V().schutz + ' – deliveries stay as before until then.')) + '</p>';
     else if (o.rolle === 'sped') h += '<p class="edu-key">' + esc(L('Keine Reichweiten-Grenze: weite Wege kosten etwas Bonus.', 'No range limit: long trips cost a little bonus.')) + '</p>'; }
   return h; }
-function click(ev) { const z = ev.target.closest && ev.target.closest('[data-vkl],[data-vkr]'); if (!z) return; const el = z.closest('[data-stk]'); if (!el) return; ev.stopPropagation(); const id = +el.dataset.stk;
+function click(ev) { const z = ev.target.closest && ev.target.closest('[data-vkl],[data-vkr],[data-vkp],[data-vkx],[data-vkq],[data-vka],[data-vkc]'); if (!z) return; const el = z.closest('[data-stk]'); if (!el) return; ev.stopPropagation(); const id = +el.dataset.stk;
+  { const re = () => { el._h = ''; safe(() => ui.statFill && ui.statFill()); }, me = S().b.find(x => x.id === id);   /* 32-FIRMA: Lieferziel wählen */
+    if (z.dataset.vkp != null) { const x = pCache[+z.dataset.vkp], sb = x && S().b.find(q => q.id === x.sup), o = sb && info(sb); if (!x || !o) return; if (o.belegt < o.plaetze || !o.liefert.length) setPin(x.kind, sb, x.want, x.g, 0); else { pk = { sup: sb.id, kind: x.kind, g: x.g, want: x.want, from: 0 }; safe(() => window.SND && SND.play('klick')); } return re(); }
+    if (z.dataset.vkc != null) { const x = cCache[+z.dataset.vkc], sb = x && S().b.find(q => q.id === x.sup); if (!x || !sb || !me) return; if (x.frei) setPin('lief', sb, me.id, x.g, 0); else { pk = { sup: sb.id, kind: 'lief', g: x.g, want: me.id, from: me.id }; safe(() => window.SND && SND.play('klick')); } return re(); }
+    if (z.dataset.vkx != null) { const sb = pk && S().b.find(q => q.id === pk.sup); if (sb) setPin(pk.kind, sb, pk.want, pk.g, +z.dataset.vkx); return re(); }
+    if (z.dataset.vkq != null) { pk = null; return re(); }
+    if (z.dataset.vka != null) { const l = aCache[+z.dataset.vka]; if (l) lose(l); return re(); } }
   if (z.dataset.vkr != null && rowCache[+z.dataset.vkr] && rowCache[+z.dataset.vkr].bau) { const tp = rowCache[+z.dataset.vkr].bau; safe(() => ui.close()); setTimeout(() => safe(() => ui._bm.pickTool(tp)), 30); return; }   /* 31-KETTE: fehlender Lieferant → gleich bauen */
   if (z.dataset.vkr != null) { const r = rowCache[+z.dataset.vkr], b = r && r.id && S().b.find(x => x.id === r.id); if (b) { const e = DB(b); safe(() => G.focus((b.x + e.w / 2) * 16, (b.y + e.h / 2) * 16)); } return; }
   openId = openId === id ? null : id; safe(() => window.SND && SND.play('klick')); el._h = ''; safe(() => ui.statFill && ui.statFill()); }
@@ -338,13 +395,13 @@ function css() { if (document.getElementById('vk-css')) return; const st = docum
     + '#sheet .vk-n .vk-hk{position:absolute;right:-5px;bottom:-5px}#sheet .vk-hk{flex:none;vertical-align:-1px;margin-right:4px}#sheet .vk-leer{font-size:13px;opacity:.85}'
     + '#sheet .vk-a{display:inline-block;width:12px;height:12px;border-radius:50%;box-shadow:0 0 0 2px rgba(74,42,18,.55);flex:none}#sheet .vk-a.g{background:radial-gradient(circle at 35% 35%,#c8f5a8,#3f9a35 60%,#26641f)}#sheet .vk-a.y{background:radial-gradient(circle at 35% 35%,#ffd9a0,#e08a20 60%,#9a5a10)}#sheet .vk-a.r{background:radial-gradient(circle at 35% 35%,#ffb8a8,#c8402c 60%,#7a2016)}'
     + '#sheet .vk-l2>b{font-weight:400;font-size:15px}#sheet .vk-l2 .kke-mehr{margin-left:auto;font-size:13px;opacity:.7;white-space:nowrap}#sheet .vk-tip{font-size:12px;line-height:1.25;opacity:.8}#sheet .vk-tip.vk-lf{opacity:1;font-size:13px}#sheet .vk-grp{display:inline-flex;align-items:center;gap:1px;padding:1px 2px;border-radius:7px;background:rgba(90,166,74,.14)}'   /* 32-LUECKE */
-    + '#kbverk{position:fixed;left:0;top:0;width:0;height:0;z-index:30;pointer-events:none}#kbverk[hidden]{display:none!important}#kbverk i{position:fixed;font-style:normal;font-size:12px;line-height:1.1;padding:2px 6px;border-radius:7px;border:2px solid #b8862a;background:#fff1c8;color:#5a3a10;white-space:nowrap;box-shadow:0 1px 0 rgba(0,0,0,.25)}#kbverk i.w{border-style:dashed;background:#f4ecda;color:#6a5a4a}';
+    + '#sheet .vk-wb{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0 0}#sheet .vk-wb button{min-height:40px;padding:2px 10px;font-size:14px;flex:1 1 auto;max-width:100%;white-space:normal;box-shadow:none}#sheet .vk-w{margin:6px 0 0;padding:5px 7px;border:2px dashed rgba(74,42,18,.4);border-radius:7px;background:rgba(255,246,214,.7)}#sheet .vk-w p{margin:0;font-size:13px;line-height:1.3}#sheet .vk-pin{vertical-align:-2px;margin-right:4px}#kbverk{position:fixed;left:0;top:0;width:0;height:0;z-index:30;pointer-events:none}#kbverk[hidden]{display:none!important}#kbverk i{position:fixed;font-style:normal;font-size:12px;line-height:1.1;padding:2px 6px;border-radius:7px;border:2px solid #b8862a;background:#fff1c8;color:#5a3a10;white-space:nowrap;box-shadow:0 1px 0 rgba(0,0,0,.25)}#kbverk i.w{border-style:dashed;background:#f4ecda;color:#6a5a4a}';
   document.head.appendChild(st); }
 const boot = () => { if (!window.ui || !G.on || !S()) return setTimeout(boot, 150); css(); safe(V); document.addEventListener('click', click, true);
   G.on('event', e => { if (e && e.type === 'day') safe(tagLauf); }); };
 const GRUND = { gaertnerei: 0.5, fischteich: 0.5, imkerei: 0.5 };   /* 32-LUECKE Punkt 6: Anteil der Tagesmenge, der als Grundware zählt */
 function grund() { let q = 0; for (const b of S().b) if (GRUND[b.t] && act(b) && !b.rohFehlt) q += (b.lager || 0) * GRUND[b.t]; return q; }
 const istNeu = (g, tp) => NEU.has(g + ':' + tp);
-window.VERK = { grund, istNeu, ERSATZ, /* 32-LUECKE */ start, pick, deckel, verlust, tagLauf, hofF, flF, plaetze, info, partner, cardHtml, magHtml, lines, pos, disp, hofPlan, schutz, get st() { return V(); }, NEAR, F_ORT, F_AUS, HS };
+window.VERK = { setPin, pinsOf, lose, PN, /* 32-FIRMA */ grund, istNeu, ERSATZ, /* 32-LUECKE */ start, pick, deckel, verlust, tagLauf, hofF, flF, plaetze, info, partner, cardHtml, magHtml, lines, pos, disp, hofPlan, schutz, get st() { return V(); }, NEAR, F_ORT, F_AUS, HS };
 boot();
 })();
