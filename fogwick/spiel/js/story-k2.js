@@ -460,7 +460,7 @@ function k2tap(b) {
   if (b.t === 'rathaus' && id === 'stadtfest' && !G.S.stat.stadtfest && !b.closed) { festSheet(); return true; }
   const mi = main('milo'), mjob = mi && mi.job && SIM.bOf(mi.job), shopCat = x => ['shops', 'food'].includes((G.BDEF[x.t] || {}).cat) && !x.closed, anyShop = G.S.b.some(shopCat), miloShop = mjob ? mjob.id === b.id : anyShop ? shopCat(b) : (b.t === 'rathaus' && F.lamp_key);   // Milos Laden – sonst jeder Laden, ohne Laden kommt Milo ins Rathaus
   if (id === 'lampe' && miloShop && !F.lamp_brenner) { k2say(QT('lampe').brenner, { szene: 1, tbk: 'K2.lampe.brenner', after: () => k2say(QT('lampe').brenner2, { szene: 1, tbk: 'K2.lampe.brenner2', after: () => { F.lamp_brenner = 1; } }) }); return true; }
-  if (b.t === 'polizei' && (b.lv || 1) >= 2 && (curCase() || Object.keys(K.fall).length)) { tafel(curCase() || Object.keys(K.fall).pop()); return true; }
+  if (b.t === 'polizei' && (b.lv || 1) >= 2 && curCase()) { tafel(curCase()); return true; }   /* 32-TAFEL: nur bei offenem Fall – gelöste Fälle blockieren die Gebäudekarte (Ausbau) nicht mehr */
   return false;
 }
 // Postfach im Kapitel 2: Startbrief, Almas Spur-Brief
