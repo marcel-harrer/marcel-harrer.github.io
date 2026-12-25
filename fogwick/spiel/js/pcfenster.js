@@ -26,7 +26,7 @@
   const blocks = () => { const o = [];
     const add = e => { if (!vis(e)) return; const r = e.getBoundingClientRect(); if (r.width > 2 && r.height > 2) o.push(r); };
     const top = $('top'); if (top) for (const c of top.children) add(c);
-    for (const id of ['speed', 'fi-btn', 'nw-bell', 'mo-gzb', 'k2fb']) add($(id));
+    for (const id of ['speed', 'fi-btn', 'nw-bell', 'mo-gzb', 'k2fb', 'aksheet' /* 32-FIX: angeheftete Akte als Seitenleiste */]) add($(id));
     { const pn = $('kpins'); if (vis(pn)) add(pn); }   // 28-LINKS: angeheftete Personen bleiben bei offenem Fenster sichtbar – nicht überdecken
     try { const L = window.LRAIL && LRAIL.base(); if (L) o.push({ left: L.L - 2, top: L.T - 2, right: L.L + 52, bottom: L.T + LRAIL.STEP + 52 }); } catch (e) { /* egal */ }   // Lupe + Glocke: fester Platz, auch wenn sie gerade versteckt sind
     return o; };

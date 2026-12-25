@@ -409,6 +409,7 @@ function postZTick() {
 addEventListener('pointerdown', e => { if (postZ && e.target && e.target.tagName === 'CANVAS' && !$('kdlg') && !sheetKind) postZStop(); }, true);   // Spieler tippt selbst in die Welt → nichts aufdrängen
 // ---------- Hilfen ----------
 function sheet(kind, html, obj, cls) {
+  { const self = kind === 'file' && !!akPin && akIdOf(obj) === akPin; if (self) akSeiteWeg(); else if (akMine() && akWide()) safe(() => akSeiteAuf()); }   /* 32-FIX: PC – angeheftete Akte bleibt voll als Seitenleiste */
   clearInterval(sheetT); sheetKind = kind; sheetObj = obj || null; clearTimeout(akT);
   const pinF = kind === 'file' && !!akPin && akIdOf(obj) === akPin;   /* 32-FIX: nur die angeheftete Person selbst */ // 31-WUNSCH2: angeheftete Akte – kein Halt, kein Abbruch des Bau-Schattens, Karte bleibt bedienbar
   if (document.getElementById('sfb-panel')) safe(() => ui.closeArrivals && ui.closeArrivals());   // nie Ankunfts-Tafel und Fenster zugleich
@@ -448,6 +449,39 @@ function kfixCss() { if ($('kfixcss')) return; const st = document.createElement
   + '#kfix.kx-card{width:216px}#kfix.kx-h{width:auto;max-width:150px}#kfix.kx-h .kx-t small,#kfix.kx-h .kx-t i,#kfix.kx-v .kx-t small,#kfix.kx-v .kx-t i,#kfix.kx-m .kx-t{display:none}'
   + '#kfix.kx-v{flex-direction:column;gap:2px;width:62px;padding:4px 3px}#kfix.kx-v .kx-t b{font-size:13px;max-width:54px;text-align:center}#kfix.kx-m{padding:2px;border-radius:8px}#kfix:active{transform:translateY(1px)}';
   document.head.appendChild(st); }
+
+// 32-FIX (Nachbesserung): breiter Bildschirm → die VOLLE angeheftete Akte bleibt als Seitenleiste rechts (#aksheet, eigene Zeichen-Schleife), andere Fenster rücken links daneben.
+const akWide = () => innerWidth >= 1150 && innerHeight >= 560;
+let akCssN = -1;
+function akCloneCss() { const out = [], RX = /#sheet(?![\w-])/g, walk = (rules, o) => { for (const r of rules) { if (r.selectorText && RX.test(r.selectorText)) { RX.lastIndex = 0; const sel = r.selectorText.split(',').filter(x => /#sheet(?![\w-])/.test(x)).map(x => x.replace(/body\.kakpin\s+/g, '').replace(/#sheet(?![\w-])/g, '#aksheet')).join(','); if (sel) o.push(sel + '{' + r.style.cssText + '}'); }
+      else if (r.cssRules && r.media) { const sub = []; walk(r.cssRules, sub); if (sub.length) o.push('@media ' + r.media.mediaText + '{' + sub.join('') + '}'); } RX.lastIndex = 0; } };
+  let n = 0; for (const sh of document.styleSheets) { try { n += sh.cssRules.length; } catch (e) { /* fremd */ } } if (n === akCssN && $('akclone')) return; akCssN = n;
+  for (const sh of document.styleSheets) { if (sh.ownerNode && sh.ownerNode.id === 'akclone') continue; try { walk(sh.cssRules, out); } catch (e) { /* fremd */ } }
+  let st = $('akclone'); if (!st) { st = document.createElement('style'); st.id = 'akclone'; document.head.appendChild(st); }
+  st.textContent = out.join('\n') + '\n#aksheet{position:fixed!important;top:calc(env(safe-area-inset-top) + 64px)!important;bottom:calc(env(safe-area-inset-bottom) + 96px)!important;right:calc(env(safe-area-inset-right) + 6px)!important;left:auto!important;width:min(30vw,400px)!important;max-width:none!important;transform:none!important;translate:none!important;margin:0!important;height:auto!important;max-height:none!important;z-index:25!important;display:flex;flex-direction:column;overflow:hidden}'
+    + '#aksheet>.body{flex:1 1 auto;min-height:0;overflow:auto}#aksheet #akpb2{position:absolute;top:6px;right:54px;z-index:3;min-height:40px;height:40px;padding:2px 10px;display:flex;align-items:center;gap:5px;font-size:15px;white-space:nowrap;background:#e8c878!important;border-color:#8a5a1c!important;color:#3a2408!important}#aksheet #akpb2 img.kakico{width:20px;height:20px;image-rendering:pixelated;transform:rotate(-30deg)}#aksheet .kf-hd{padding-right:120px}'; }
+function akSeiteHost(id) { akSeiteWeg(true); akCloneCss(); const a = document.createElement('div'); a.id = 'aksheet'; a.className = 'kbig kpinned'; a._id = id;
+  a.innerHTML = '<button class="x" id="aksx" aria-label="' + esc(T('close')) + '">✕</button><button type="button" class="ghost" id="akpb2" title="' + esc(t('w2_akLos')) + '">' + akIco() + '<span>' + esc(t('w2_akLos')) + '</span></button><div class="body" id="kfb"></div>';
+  document.body.appendChild(a); const los = e => { e.stopPropagation(); safe(() => window.SND && SND.play('klick')); akPin = 0; akSeiteWeg(); }; a.querySelector('#aksx').onclick = los; a.querySelector('#akpb2').onclick = los;
+  for (const evn of ['pointerdown', 'wheel', 'touchstart']) a.addEventListener(evn, e => e.stopPropagation(), { passive: true });
+  document.body.classList.add('akside'); return a; }
+function akSeiteWeg(still) { const a = $('aksheet'); if (a) { clearInterval(a._t); a.remove(); }
+  document.body.classList.remove('akside'); if (still) return;
+  for (const e of document.querySelectorAll('[data-akpl]')) { for (const k of ['left', 'top', 'right', 'bottom', 'transform', 'translate', 'margin', 'width', 'max-width']) e.style.removeProperty(k); delete e.dataset.akpl; if (e.dataset.pcf) { e._pcfK = null; e.classList.toggle('akx'); e.classList.toggle('akx'); } } }
+function akSeiteAuf() { if (!akPin || !akWide() || !safe(() => GG().person(akPin), null)) return false; let ft = '', sc = {}; if (akMine()) { ft = akNow ? akNow.ftab || '' : ''; const sh = $('sheet'); for (const q of AKSC) { const e = q === '#sheet' ? sh : sh.querySelector(q); if (e && e.scrollTop) sc[q] = e.scrollTop; } }
+  const a = ui.file({ id: akPin, ftab: ft, _side: 1 }); const rs = () => { for (const q in sc) { const e = q === '#sheet' ? a : a.querySelector(q); if (e) e.scrollTop = sc[q]; } }; rs(); requestAnimationFrame(rs); return true; }
+function akSeiteZurueck() { const a = $('aksheet'); if (!a) return false; const sc = {}; for (const q of AKSC) { const e = q === '#sheet' ? a : a.querySelector(q); if (e && e.scrollTop) sc[q] = e.scrollTop; } const ft = a._ftab ? a._ftab() : '';
+  akSeiteWeg(); return ui.akteZurueck({ id: akPin, ftab: ft, sc, wh: [] }); }
+const AKWIN = ['sheet', 'fi-card', 'sfb-panel', 'tippwahl', 'kdlg', 'nx-card', 'k2brief', 'rp-card', 'bs-card', 'gb-card'];
+function akPlatz() { const a = $('aksheet'); if (!a) return;
+  { let bt = 0; const dk = $('dock'); if (dk && getComputedStyle(dk).visibility !== 'hidden' && getComputedStyle(dk).display !== 'none') { const r = dk.getBoundingClientRect(); if (r.width > 8 && r.height > 8 && r.right > innerWidth - 420) bt = innerHeight - r.top + 8; }
+    const want = bt ? Math.round(bt) + 'px' : ''; if (a._bt !== want) { a._bt = want; if (want) a.style.setProperty('bottom', want, 'important'); else a.style.removeProperty('bottom'); } }   // untere Leiste sichtbar (z. B. bei der Suche) → darüber enden
+  const A = a.getBoundingClientRect(), setI = (e, k, v) => e.style.setProperty(k, v, 'important');
+  for (const id of AKWIN) { const e = $(id); if (!e || e.hidden || !e.isConnected || getComputedStyle(e).display === 'none') continue; const r = e.getBoundingClientRect(); if (r.width < 2) continue;
+    if (!(r.right > A.left - 8 && r.left < A.right && r.bottom > A.top && r.top < A.bottom)) continue;
+    const R0 = A.left - 8; let w = r.width; if (w > R0 - 6) { w = R0 - 6; setI(e, 'width', Math.round(w) + 'px'); setI(e, 'max-width', 'none'); }
+    setI(e, 'left', Math.round(Math.max(6, R0 - w)) + 'px'); setI(e, 'top', Math.round(r.top) + 'px'); setI(e, 'right', 'auto'); setI(e, 'bottom', 'auto'); setI(e, 'transform', 'none'); setI(e, 'translate', 'none'); setI(e, 'margin', '0'); e.dataset.akpl = '1'; } }
+{ const hk = () => { const sh = $('sheet'); if (!sh) return setTimeout(hk, 400); new MutationObserver(() => { if ($('aksheet')) { akPlatz(); requestAnimationFrame(akPlatz); } }).observe(sh, { attributes: true, childList: true, attributeFilter: ['hidden', 'class', 'style'] }); }; setTimeout(hk, 0); }
 const KX_SH = ['kx-card', 'kx-h', 'kx-v', 'kx-m'];
 function kfixFrei(el, x, y) { let L; try { L = document.elementsFromPoint(x, y); } catch (e) { return false; } const tb = $('toasts');
   for (const e of L) { if (el.contains(e) || (tb && tb.contains(e))) continue; if (e === document.documentElement || e === document.body || e.tagName === 'CANVAS') return true; const r = e.getBoundingClientRect(); if (r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9) continue; return false; } return true; }
@@ -460,8 +494,9 @@ function kfixPlatz(el) { const W = innerWidth, H = innerHeight, M = 6;
   return false; }
 function kfixTick() { const G = GG(); if (!G || !G.S || !G.S.people) return; let el = $('kfix');
   if (akPin && !safe(() => G.person(akPin), null)) akPin = 0;
-  if (akPin && !sheetKind && !akAnders() && $('sheet') && $('sheet').hidden) { if (++kfixRu >= 2) { kfixRu = 0; safe(() => ui.file(akPin)); } } else kfixRu = 0;   // nichts anderes offen → volle Akte zurück
-  const zeig = !!akPin && !akMine();
+  { const a = $('aksheet'); if (a && (!akPin || a._id !== akPin || !akWide() || akMine())) { akSeiteWeg(); } else if (!a && akPin && akWide() && !akMine() && (sheetKind || akAnders())) safe(() => akSeiteAuf()); if ($('aksheet')) akPlatz(); }   /* 32-FIX: Seitenleiste */
+  if (akPin && !sheetKind && !akAnders() && $('sheet') && $('sheet').hidden) { if (++kfixRu >= 2) { kfixRu = 0; if (!akSeiteZurueck()) safe(() => ui.file(akPin)); } } else kfixRu = 0;   // nichts anderes offen → volle Akte zurück
+  const zeig = !!akPin && !akMine() && !$('aksheet');
   let film = false; if (zeig) { try { for (const e of document.elementsFromPoint(innerWidth / 2, innerHeight / 2)) { if (e.tagName === 'CANVAS' || e === document.body || e === document.documentElement) break; if (e.id === 'kdlgbk' || e.id === 'kfix' || (el && el.contains(e))) continue; const r = e.getBoundingClientRect(); if (r.width >= innerWidth * 0.9 && r.height >= innerHeight * 0.9) { film = true; break; } } } catch (e) { /* egal */ } }   // Filme/Vollbild: nicht drüber
   if (!zeig || film) { if (el) el.hidden = true; kfixPl = ''; return; }
   kfixCss(); if (!el) { el = document.createElement('div'); el.id = 'kfix'; el.setAttribute('role', 'button'); el.tabIndex = 0; document.body.appendChild(el);
@@ -781,7 +816,7 @@ window.ui = {
     const ok = () => { const n = $('kpnin').value.trim().slice(0, 16); if (!n) { $('kpnin').focus(); return; } G.S.player = { name: n, anrede: an }; try { localStorage.setItem('fogwick_player', JSON.stringify(G.S.player)); } catch (e) { } safe(() => G.save()); ui.close(); ui.toast(t('s_pn_saved')); };
     $('kpnok').onclick = ok; $('kpnin').onkeydown = e => { if (e.key === 'Enter') ok(); }; },
   _lupe: () => akLupe(),
-  _akFixRaum: () => { if (!akMine()) return false; akRaum = 1; try { ui.close(); } finally { akRaum = 0; } return true; },   /* 32-FIX: Suche & Co. – angeheftete Akte wird zur Karte (finder.js) */   /* 32-PORTRAIT: für firmen.js */
+  _akFixRaum: () => { if (!akMine()) return false; if (akWide()) safe(() => akSeiteAuf()); akRaum = 1; try { ui.close(); } finally { akRaum = 0; } return true; },   /* 32-FIX: Suche & Co. – angeheftete Akte wird zur Karte (finder.js) */   /* 32-PORTRAIT: für firmen.js */
   _bm: { pinWish: t0 => bmPinWish(t0), wishers: t0 => bmWishers(t0), /* 31-WUNSCH2 */ lockOf: d => lockOf(d), lockWhy: d => lockWhy(d), thumb: id => thumb(id), bName: id => bName(id), bDesc: id => bDesc(id), pickTool: id => pickTool(id), cats: () => cats(), catName: id => catName(id), isRoad: id => isRoad(id), fmt: n => fmt(n), get lastCat() { return lastCat; }, set lastCat(v) { lastCat = v; } },   // für js/baumenu.js
   get open() { return sheetKind; }, _sheet: (k, h, o, c) => sheet(k, h, o, c),
 
@@ -868,13 +903,13 @@ window.ui = {
 
   // ---------- Akte ----------
   file(d0) {
-    const G = GG(), id = d0 && (d0.id !== undefined ? d0.id : d0); let sig = '', ftab = (d0 && typeof d0.ftab === 'string') ? d0.ftab : '', memPg = 0; akNow = { id, get ftab() { return ftab; } }; /* 32-NAH2 */ const openT = performance.now();   // der Tap, der die Akte öffnet, darf keine Kachel auslösen
+    const G = GG(), id = d0 && (d0.id !== undefined ? d0.id : d0); let sig = '', ftab = (d0 && typeof d0.ftab === 'string') ? d0.ftab : '', memPg = 0; const SIDE = !!(d0 && d0._side); let AKH = null; const AKQ = k => AKH ? AKH.querySelector('#' + k) : null; /* 32-FIX: SIDE = angeheftete Akte als Seitenleiste neben anderen Fenstern */ if (!SIDE) akNow = { id, get ftab() { return ftab; } }; /* 32-NAH2 */ const openT = performance.now();   // der Tap, der die Akte öffnet, darf keine Kachel auslösen
     /* 32-FIX: andere Person angetippt → eigene Akte; die angeheftete bleibt als Karte sichtbar (früher: angeheftete wechselte) */
-    const s = sheet('file', '<div class="body" id="kfb"></div>', d0, 'kbig'); akBtn(); akCss();
-    safe(() => whNav(id));   // 28-WERHIER: „‹ Wirtshaus“ / „‹ Joyce“
+    const s = SIDE ? akSeiteHost(id) : sheet('file', '<div class="body" id="kfb"></div>', d0, 'kbig'); AKH = s; if (SIDE) s._ftab = () => ftab; else akBtn(); akCss();   /* 32-FIX */
+    if (!SIDE) safe(() => whNav(id));   // 28-WERHIER: „‹ Wirtshaus“ / „‹ Joyce“
     let draw = () => {   // TEMPO1: let (wird unten für den Tempo-Check umhüllt)
-      const box = $('kfb'); if (!box || sheetKind !== 'file') return clearInterval(sheetT);
-      const d = safe(() => G.person(id), null) || (d0 && d0.name ? d0 : null); if (!d) return ui.close();
+      const box = AKQ('kfb'); if (!box || (SIDE ? !AKH.isConnected : sheetKind !== 'file')) return SIDE ? clearInterval(AKH._t) : clearInterval(sheetT);   /* 32-FIX */
+      const d = safe(() => G.person(id), null) || (d0 && d0.name ? d0 : null); if (!d) return SIDE ? akSeiteWeg() : ui.close();
       pinSync(); const LWA = window.LW ? safe(() => LW.akte(d.id), null) : null, lvK = d.lvK != null ? d.lvK : (d.hearts || 0), lwT = k => window.LW ? safe(() => LW.tx(k), k) : k, lwLock = s0 => '<p class="lw-lock">' + ico('lock') + ' ' + esc(s0) + '</p>', q1 = s0 => (LANG === 'en' ? '“' + s0 + '”' : '„' + s0 + '“');   // 27B-MENSCHEN
       const pinned = pins.includes(d.id), tr = d.traits || [], known = tr.filter(x => x.known !== false), hidden = tr.length - known.length;
       const mems = d.memories || [], MP = 5, pages = Math.max(1, Math.ceil(mems.length / MP)); if (memPg >= pages) memPg = 0;
@@ -938,35 +973,35 @@ window.ui = {
       const ns = html + (d.actions || []).map(x => x.label).join('|') + pinned + (d.friends || []).map(f => f.id).join() + (d.fam ? d.fam.n + ':' + d.fam.rows.concat(d.fam.after).map(r => r.l.map(x => x.id + x.st + x.age).join()).join('/') : '') + (d.known2 ? d.known2.be.map(f => f.id).join() : '') + d.moodKey + d.following + memPg + ftab; if (ns === sig) return; sig = ns;
       const sc = box.scrollTop; box.innerHTML = html; box.scrollTop = sc;
       box.querySelector('.kf-port').appendChild(portrait(d.look, d.moodKey, 0, d));
-      box.querySelectorAll('[data-tab]').forEach(b => b.onclick = ev => { if (ev && ev.isTrusted && performance.now() - openT < 450) return; ftab = b.dataset.tab; memPg = 0; if (ftab === 'wish' && window.LW && LW.gesehen) safe(() => LW.gesehen(d.id)); /* 31-BUG */ draw(); }); if ($('kfback')) $('kfback').onclick = () => { ftab = ''; draw(); };
-      const fa = $('kffa'); if (fa) for (const f of fam) { const b = document.createElement('button'); b.className = 'ghost'; b.appendChild(portrait(f.look, 'froh')); const sp = document.createElement('span'); sp.textContent = f.first + ' (' + f.age + ')'; b.appendChild(sp); b.onclick = () => whGo({ k: 'p', id: d.id }, f.id) /* 28-WERHIER */; fa.appendChild(b); }
+      box.querySelectorAll('[data-tab]').forEach(b => b.onclick = ev => { if (ev && ev.isTrusted && performance.now() - openT < 450) return; ftab = b.dataset.tab; memPg = 0; if (ftab === 'wish' && window.LW && LW.gesehen) safe(() => LW.gesehen(d.id)); /* 31-BUG */ draw(); }); if (AKQ('kfback')) AKQ('kfback').onclick = () => { ftab = ''; draw(); };
+      const fa = AKQ('kffa'); if (fa) for (const f of fam) { const b = document.createElement('button'); b.className = 'ghost'; b.appendChild(portrait(f.look, 'froh')); const sp = document.createElement('span'); sp.textContent = f.first + ' (' + f.age + ')'; b.appendChild(sp); b.onclick = () => whGo({ k: 'p', id: d.id }, f.id) /* 28-WERHIER */; fa.appendChild(b); }
       if (d.fam) {   // FAM: Chips – lebend mit Bild und antippbar, sonst still (Stein / Koffer / Rahmen)
         const chip = (box2, f, self) => { if (f.tap || self) { const b = document.createElement('button'); b.className = 'ghost' + (self ? ' self' : ''); b.appendChild(portrait(f.look, 'froh', 0, { age: f.age, sex: f.s })); const sp = document.createElement('span'); sp.textContent = f.first + (f.age != null ? ' (' + f.age + ')' : ''); b.appendChild(sp); if (!self) b.onclick = () => whGo({ k: 'p', id: d.id }, f.id) /* 28-WERHIER */; else b.disabled = true; box2.appendChild(b); return; }
           const el = document.createElement('span'); el.className = 'kf-fx ' + (f.st === 'fort' ? 'st' : f.st === 'seit' ? 'se' : 'we'); el.appendChild(famIco(f.st)); const sp = document.createElement('span'); sp.innerHTML = esc(f.first) + '<small>' + esc(f.lab || '') + '</small>'; el.appendChild(sp); box2.appendChild(el); };
         box.querySelectorAll('[data-fr]').forEach(el => { const k = el.dataset.fr; if (k === 'ich') { chip(el, { first: d.first, age: d.age, look: d.look, s: d.sex }, true); if (d.fam.pa) chip(el, d.fam.pa); return; } const r = d.fam.rows.concat(d.fam.after).find(x => x.k === k); if (r) for (const f of r.l) chip(el, f); });
-        const bb = $('kfbaum'); if (bb && d.fam.baum) bb.onclick = () => { ui.close(); try { window.STADTLEBEN && STADTLEBEN.jump ? STADTLEBEN.jump(d.fam.baum.x, d.fam.baum.y) : window.G && G.cine && G.cine.go && G.cine.go(d.fam.baum.x, d.fam.baum.y); } catch (e) { /* egal */ } };
+        const bb = AKQ('kfbaum'); if (bb && d.fam.baum) bb.onclick = () => { ui.close(); try { window.STADTLEBEN && STADTLEBEN.jump ? STADTLEBEN.jump(d.fam.baum.x, d.fam.baum.y) : window.G && G.cine && G.cine.go && G.cine.go(d.fam.baum.x, d.fam.baum.y); } catch (e) { /* egal */ } };
       }
       box.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { memPg = (memPg + +b.dataset.pg + pages) % pages; draw(); });
       if (window.FRAGEN) safe(() => FRAGEN.bind(box, d.id, () => { sig = ''; draw(); }));   // 30-FRAGEN
       box.querySelectorAll('[data-lwq]').forEach(b => b.onclick = () => { if (b.disabled) return; safe(() => LW.fragen(d.id, b.dataset.lwq)); window.SND && safe(() => SND.play('klick')); sig = ''; draw(); });   // 27B-MENSCHEN
       box.querySelectorAll('[data-gsq]').forEach(b => b.onclick = () => { if (b.disabled) return; safe(() => GESCH.fragen(d.id)); window.SND && safe(() => SND.play('klick')); sig = ''; draw(); });   // GESCH
-      if ($('kfhaus')) $('kfhaus').onclick = () => { const hb = hmB(); if (!hb) return; const pp = safe(() => SIM.personById(d.id), null), U = safe(() => SIM.DB(hb).units, 0) || 0, per = U <= 4 ? 6 : 9, pg = U && pp ? Math.floor((pp.unit || 0) / per) : 0;   // 28-WOHNEN
+      if (AKQ('kfhaus')) AKQ('kfhaus').onclick = () => { const hb = hmB(); if (!hb) return; const pp = safe(() => SIM.personById(d.id), null), U = safe(() => SIM.DB(hb).units, 0) || 0, per = U <= 4 ? 6 : 9, pg = U && pp ? Math.floor((pp.unit || 0) / per) : 0;   // 28-WOHNEN
         ui.close(); try { const dd = SIM.DB(hb), cx = hb.x + (dd.w || 1) / 2, cy = hb.y + (dd.h || 1) / 2; window.STADTLEBEN && STADTLEBEN.jump ? STADTLEBEN.jump(cx, cy) : window.G && G.cine && G.cine.go && G.cine.go(cx, cy); } catch (e) { /* egal */ }
         if (safe(() => HAUS.open(hb, { page: pg, back: () => { try { ui.file({ id: d.id }); } catch (e) { /* egal */ } } })   /* 28-ZURUECK */, false) && HAUS.state && pp) { HAUS.state.sel = pp.id; HAUS.state.lkey = ''; HAUS.state.sig = ''; } };
       box.querySelectorAll('[data-lwst]').forEach(b => b.onclick = () => { safe(() => LW.stelle(d.id, b.dataset.lwst)); window.SND && safe(() => SND.play('klick')); sig = ''; draw(); });   // 28-STELLE
       box.querySelectorAll('[data-foe]').forEach(b => b.onclick = () => { if (b.disabled) return; safe(() => FOERDER.act(d.id, b.dataset.foe)); window.SND && safe(() => SND.play('klick')); sig = ''; draw(); });   // 29-FOERDER
       const bigL = box.querySelector('.kf-big'); if (bigL) bigL.appendChild(portrait(d.look, d.moodKey, 0, d));
-      const fr = $('kffr'), mkF = (f, foe) => { const b = document.createElement('button'); b.className = foe === true ? 'foe ghost' : 'ghost'; b.appendChild(portrait(f.look, foe === true ? 'wuetend' : 'froh')); const sp = document.createElement('span'); sp.innerHTML = esc(f.first || f.name) + (f.crush ? ' ' + ico('heart') : '') + (f.band ? '<small>' + esc(f.band) + '</small>' : ''); b.appendChild(sp); b.onclick = () => whGo({ k: 'p', id: d.id }, f.id) /* 28-WERHIER */; (foe === 2 ? $('kfbe') : fr).appendChild(b); };
-      if (fr) { (d.friends || []).forEach(f => mkF(f)); if ((d.foes || []).length) { const h = document.createElement('h3'); h.textContent = T('k_foes'); h.style.flexBasis = '100%'; fr.appendChild(h); } (d.foes || []).forEach(f => mkF(f, true)); if (d.known2 && $('kfbe')) d.known2.be.forEach(f => mkF(f, 2)); }   /* FAM: Bekannte */ if (fr && !fr.children.length) fr.innerHTML = '<span class="mut sm">' + esc(T('k_noFriends')) + '</span>';
-      const row = $('kfrow');
+      const fr = AKQ('kffr'), mkF = (f, foe) => { const b = document.createElement('button'); b.className = foe === true ? 'foe ghost' : 'ghost'; b.appendChild(portrait(f.look, foe === true ? 'wuetend' : 'froh')); const sp = document.createElement('span'); sp.innerHTML = esc(f.first || f.name) + (f.crush ? ' ' + ico('heart') : '') + (f.band ? '<small>' + esc(f.band) + '</small>' : ''); b.appendChild(sp); b.onclick = () => whGo({ k: 'p', id: d.id }, f.id) /* 28-WERHIER */; (foe === 2 ? AKQ('kfbe') : fr).appendChild(b); };
+      if (fr) { (d.friends || []).forEach(f => mkF(f)); if ((d.foes || []).length) { const h = document.createElement('h3'); h.textContent = T('k_foes'); h.style.flexBasis = '100%'; fr.appendChild(h); } (d.foes || []).forEach(f => mkF(f, true)); if (d.known2 && AKQ('kfbe')) d.known2.be.forEach(f => mkF(f, 2)); }   /* FAM: Bekannte */ if (fr && !fr.children.length) fr.innerHTML = '<span class="mut sm">' + esc(T('k_noFriends')) + '</span>';
+      const row = AKQ('kfrow');
       for (const a of d.actions || []) { const b = document.createElement('button'); b.innerHTML = (a.id === 'follow' ? ico('eye') + ' ' : '') + esc(a.id === 'follow' ? T(d.following ? 'k_unfollow' : 'k_follow') : a.label); b.className = a.id === 'follow' ? 'pri' : 'ghost'; b.dataset.a = a.id; b.onclick = () => { safe(() => a.fn()); if (a.id === 'follow' && safe(() => G.following, 0)) ui.close(); else { sig = ''; draw(); } }; row.appendChild(b); }
       if (!d.queue && LWA && !LWA.kind && LWA.fragen) { const b = document.createElement('button'); b.className = 'ghost' + (ftab === 'ask' ? ' on' : ''); b.dataset.a = 'fragen'; b.innerHTML = ico('quest') + ' ' + esc(lwT('lw_fr_btn')); b.onclick = () => { ftab = ftab === 'ask' ? '' : 'ask'; sig = ''; draw(); }; row.appendChild(b); }   // 27B-MENSCHEN: Knopf „Fragen“ neben Folgen/Anheften
       if (!d.queue) { const b = document.createElement('button'); b.className = 'ghost'; b.dataset.a = 'pin'; b.innerHTML = ico('pin') + ' ' + esc(T(pinned ? 'k_unpin' : 'k_pin')); b.onclick = () => { if (pinned) pins = pins.filter(x => x !== d.id); else { if (pins.length >= 5) return ui.toast(T('k_pinFull')); pins.push(d.id); } savePins(); pinSig = ''; sig = ''; drawPins(); draw(); }; row.appendChild(b); }
     };
     // TEMPO1: Akte einer Figur, die gerade in einer Stadtleben-Szene steckt → 1×; endet die Szene, zurück zum alten Tempo
-    const tAkt = () => !!safe(() => window.STADTLEBEN && STADTLEBEN.aktiv && STADTLEBEN.aktiv(id), false); let tK = tAkt(); if (tK) ui.tempo1('karte');
+    const tAkt = () => !!safe(() => window.STADTLEBEN && STADTLEBEN.aktiv && STADTLEBEN.aktiv(id), false); let tK = !SIDE && tAkt(); if (tK) ui.tempo1('karte');
     const draw0 = draw; draw = () => { draw0(); if (tK && sheetKind === 'file' && !tAkt()) { tK = false; ui.tempoZurueck('karte'); } };   // TEMPO1
-    draw(); sheetT = setInterval(draw, 700); return s;
+    draw(); if (SIDE) s._t = setInterval(draw, 700); else sheetT = setInterval(draw, 700); return s;   /* 32-FIX */
   },
   info(e) { if (e && e.stats) return ui.file(e); },
   akteMerk() { if (sheetKind !== 'file' || !akNow) return null; const sh = $('sheet'), sc = {}; if (sh) for (const q of AKSC) { const e = q === '#sheet' ? sh : sh.querySelector(q); if (e && e.scrollTop) sc[q] = e.scrollTop; } return { id: akNow.id, ftab: akNow.ftab, sc, wh: whStk.slice() }; },   // 32-NAH2: Stand der Akte (Person, Reiter, Scroll, Zurück-Stapel)
