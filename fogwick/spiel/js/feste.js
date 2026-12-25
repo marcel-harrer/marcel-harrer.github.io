@@ -47,6 +47,7 @@ function read(it) { if (!it || !it.fest) return false; const id = it.fest, B = (
 // ---------- Ort: Tanne, Buden, Masten am Rathausplatz ----------
 let TA = null;   // { y, tx, ty, size, buden: [[x, y, art]], masten: [[x, y]], slots, key, cx, cy (Welt-Mitte), trak: [x, y, dir] }
 function planOrt() { const s = S(); if (!window.FESTORT || !rathausOk()) return null; const r = FESTORT.ortVon('platz'); if (!r) return null; let D; try { D = FESTORT.platzDaten(r); } catch (e) { return null; }
+  { const hp = r.fl && window.HPLATZ ? safe(() => HPLATZ.festOrt(r, D), null) : null; if (hp) return Object.assign(hp, { key: ortKey(r) }); } /* HPLATZ: Tanne im Fest-Kern des Hauptplatzes */
   const frei = new Set(), MW = SIM.MW || 64; for (const f of D.felder) if (!(f[2] | 0) && !f[3]) frei.add(f[1] * MW + f[0]); const has = (x, y) => frei.has(y * MW + x);
   const m = D.mitte || [0, 0], tuer = safe(() => { const b = SIM.bOf(r.bid); return b ? SIM.doorOf(b) : null; }, null) || [m[0], m[1]];
   const nahTuer = (x, y) => Math.abs(x - tuer[0]) <= 1 && Math.abs(y - tuer[1]) <= 1;
@@ -66,7 +67,7 @@ function planOrt() { const s = S(); if (!window.FESTORT || !rathausOk()) return 
   // Traktor (nur am Baum-Tag): nächstes Straßenfeld
   let trak = null; { let bd = 1e9; for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) { const x = cx + dx, y = cy + dy; const road = safe(() => !!(SIM.istStr && SIM.istStr(SIM.ter(x, y))) || !!(SIM.isRoad && SIM.isRoad(x, y)), false); if (!road) continue; const d = Math.hypot(dx, dy); if (d < bd) { bd = d; const h = safe(() => !!(SIM.istStr(SIM.ter(x + 1, y)) || SIM.istStr(SIM.ter(x - 1, y))), false); trak = [x, y, h ? 0 : 1]; } } }
   return { tx: tx0, ty: ty0, cx: cx * T, cy: cy * T, buden, masten, slots, trak, key: ortKey(r) }; }
-const ortKey = r => safe(() => r.bid + ':' + (SIM.terVer | 0) + ':' + (SIM.occVer | 0) + ':' + S().b.length, '');
+const ortKey = r => safe(() => r.bid + ':' + (SIM.terVer | 0) + ':' + (SIM.occVer | 0) + ':' + S().b.length + (r.fl && window.FLAECHE ? ':f' + r.fl + ':' + FLAECHE.version(r.fl) : '') /* HPLATZ */, '');
 // ---------- Ablauf je Tag ----------
 // Frostlight-Phasen (Tag im Jahr dj, Stunde h): 36 vor 13 Uhr: nichts · 36 13–16 Uhr: Aufstellen · 36 ab 16 Uhr bis 40: steht · 38 17 Uhr: Lichter
 function frostPhase(dj, h) { if (dj < 36 || dj > 40) return null; if (dj === 36 && h < 13) return 'brief'; if (dj === 36 && h < 16) return 'auf'; return 'steht'; }
@@ -189,7 +190,7 @@ function rueckblick(y) { const s = S(), f = st(), a = f.jahrStart && f.jahrStart
 function jahrStart() { const s = S(), f = st(), y = jahr(s.day); if (!f.jahrStart || f.jahrStart.y !== y) f.jahrStart = { y, pop: s.people.length, b: s.b.length, fest: s.festN || 0 }; }
 // ---------- Läden: Frostlight 1.–3. Dez. +20 %, Last Night Lokale am Abend (Anteil am Tagesumsatz) ----------
 function ladenBonus(e) { const s = S(), dj = dJ(s.day - 1), bk = s.lastBk; if (!bk || !rathausOk()) return; let k = 0;
-  if (dj >= 36 && dj <= 38 && st().lauf['frostlight' + fj(s.day - 1)]) k = 0.2; if (dj === 39 && st().lauf['lastnight' + fj(s.day - 1)] && st().lauf['lastnight' + fj(s.day - 1)].geholt) k = 0.12;
+  if (dj >= 36 && dj <= 38 && st().lauf['frostlight' + fj(s.day - 1)]) k = window.FKAL ? 0 : 0.2; /* HPLATZ: Frostlight-Umsatz rechnet festkalender.js (Buden + übrige Läden) */ if (dj === 39 && st().lauf['lastnight' + fj(s.day - 1)] && st().lauf['lastnight' + fj(s.day - 1)].geholt) k = 0.12;
   const g = Math.round((bk.biz || 0) * k); if (g > 0) { s.gold += g; led(g); } void e; }
 // ---------- Haupt-Takt ----------
 let hookOk = false;
@@ -220,7 +221,7 @@ function sammeln() { const s = S(); ITEMS = []; if (!TA || !window.FESTART) retu
     if (TA.trak && h < 15.5 && window.SLART2) ITEMS.push({ sl: 'tractor', o: { dir: TA.trak[2], trailer: 'empty', lights: nacht ? 1 : 0, wave: 0 }, wx: TA.trak[0] * T + 8, wy: TA.trak[1] * T + 8, d: TA.trak[0] * T + TA.trak[1] * T + 22 }); }
   else if (ph === 'steht') { ITEMS.push({ id: 'fest_tanne', v: size | (an ? 4 : 0) | (sn << 3), ox: bx, oy: by, d: bx + by + 32, sh: 1 });
     if (dj <= 39) for (const [x, y, art] of TA.buden) ITEMS.push({ id: 'fest_bude', v: (art & 1) | (sn << 1) | ((nacht || h >= 16.5) && h > 9 ? 4 : 0), ox: x * T, oy: y * T, d: x * T + y * T + 16 });
-    if (size === 2) for (const [x, y] of TA.masten) ITEMS.push({ id: 'fest_mast', v: sn | (an && (nacht || h >= 16.5) ? 2 : 0), ox: x * T, oy: y * T, d: x * T + y * T + 16 }); }
+    if (size === 2 || TA.ketten) /* HPLATZ */ for (const [x, y] of TA.masten) ITEMS.push({ id: 'fest_mast', v: sn | (an && (nacht || h >= 16.5) ? 2 : 0), ox: x * T, oy: y * T, d: x * T + y * T + 16 }); }
   ITEMS.sort((a, b) => a.d - b.d); }
 function zeichne(it, api) { try {
   if (it.sl) { const sp = SLART2.model(it.sl, it.o); if (!sp) return; api.spr(sp, Math.round(api.OX + (it.wx - 8) - (it.wy - 8) - sp.ax), Math.round(api.OY + (it.wx - 8 + it.wy - 8) / 2 - sp.ay), api.cx, api.cy, it.d); return; }
@@ -235,8 +236,8 @@ const BW = {}; function birnenW(size) { const k = size + ':' + TA.tx + ':' + TA.
   return BW[k] = FESTART.birnen(size).filter(q => q[4] + q[5] > -0.2).map(q => [bx + q[0], by + q[1], q[2], q[3]]); }
 function kette(a, b, n, sag) { const out = []; for (let i = 0; i <= n; i++) { const k = i / n; out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k - Math.sin(k * Math.PI) * sag]); } return out; }
 let KET = null, ketK = '';
-function ketten() { const k = TA.tx + ':' + TA.ty + ':' + TA.masten.join(';'); if (KET && ketK === k) return KET; ketK = k; KET = []; const g = FESTART.GR[2], top = [TA.cx, TA.cy, g.H * 0.78];
-  for (const [x, y] of TA.masten) { const mp = [x * T + 8, y * T + 8, FESTART.MAST_Z + 1]; KET.push(kette(top, mp, 26, 4)); }
+function ketten() { const k = TA.tx + ':' + TA.ty + ':' + TA.masten.join(';') + ':' + TA.size /* HPLATZ */; if (KET && ketK === k) return KET; ketK = k; KET = []; const g = FESTART.GR[2], top = [TA.cx, TA.cy, g.H * 0.78];
+  if (TA.size === 2) /* HPLATZ: zur Spitze nur bei der großen Tanne */ for (const [x, y] of TA.masten) { const mp = [x * T + 8, y * T + 8, FESTART.MAST_Z + 1]; KET.push(kette(top, mp, 26, 4)); }
   for (let i = 0; i < TA.masten.length; i++) { const a = TA.masten[i], b = TA.masten[(i + 1) % TA.masten.length]; if (TA.masten.length < 3) break; KET.push(kette([a[0] * T + 8, a[1] * T + 8, FESTART.MAST_Z + 1], [b[0] * T + 8, b[1] * T + 8, FESTART.MAST_Z + 1], 22, 3.2)); }
   return KET; }
 const HX = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
@@ -245,12 +246,12 @@ function licht(dyn, toScreen, cx, cy, dark) { if (!TA || !TA.L) return; const s 
   const an = TA.L.an, nk = Math.min(1, dark || 0); if (!an || nk < 0.08) return; const g = FESTART.GR[TA.size], cols = BC();
   // warmer Schein um die Tanne + einige Birnchen-Schimmer
   const [sx, sy] = toScreen(TA.cx, TA.cy, g.H * 0.45); dyn.push([Math.round(sx - cx), Math.round(sy - cy), TA.size ? 46 : 26, [1.5, 1.05, 0.55], 0.5 * nk]);
-  const B = birnenW(TA.size); for (let i = 0; i < B.length; i += TA.size ? 5 : 4) { const q = B[i], [bx, by] = toScreen(q[0], q[1], q[2]); dyn.push([Math.round(bx - cx), Math.round(by - cy), 7, cols[q[3]].map(v => v * 1.6), 0.35 * nk]); }
+  const LK = window.FESTLICHT_SPAR !== 0; /* HPLATZ: weniger, dafür größere Lichtpunkte (Leistung) */ const B = birnenW(TA.size); for (let i = 0; i < B.length; i += TA.size ? (LK ? 12 : 5) : (LK ? 8 : 4)) { const q = B[i], [bx, by] = toScreen(q[0], q[1], q[2]); dyn.push([Math.round(bx - cx), Math.round(by - cy), LK ? 10 : 7, cols[q[3]].map(v => v * 1.6), 0.35 * nk]); }
   if (dj <= 39) for (const [x, y] of TA.buden) { const [bx, by] = toScreen(x * T + 8, y * T + 13, 6); dyn.push([Math.round(bx - cx), Math.round(by - cy), 20, [1.5, 0.95, 0.45], 0.45 * nk]); }
-  if (TA.size === 2) { for (const [x, y] of TA.masten) { const [mx, my] = toScreen(x * T + 8, y * T + 8, FESTART.MAST_Z + 1); dyn.push([Math.round(mx - cx), Math.round(my - cy), 16, [1.5, 1.1, 0.6], 0.5 * nk]); }
-    for (const K0 of ketten()) for (let i = 2; i < K0.length - 1; i += 4) { const q = K0[i], [kx, ky] = toScreen(q[0], q[1], q[2]); dyn.push([Math.round(kx - cx), Math.round(ky - cy), 6, cols[i % cols.length].map(v => v * 1.5), 0.3 * nk]); } }
+  if (TA.size === 2 || TA.ketten) /* HPLATZ */ { for (const [x, y] of TA.masten) { const [mx, my] = toScreen(x * T + 8, y * T + 8, FESTART.MAST_Z + 1); dyn.push([Math.round(mx - cx), Math.round(my - cy), 16, [1.5, 1.1, 0.6], 0.5 * nk]); }
+    for (const K0 of ketten()) for (let i = 2; i < K0.length - 1; i += LK ? 8 : 4) /* HPLATZ */ { const q = K0[i], [kx, ky] = toScreen(q[0], q[1], q[2]); dyn.push([Math.round(kx - cx), Math.round(ky - cy), LK ? 8 : 6, cols[i % cols.length].map(v => v * 1.5), 0.3 * nk]); } }
   // Kerzen in den Fenstern (Schein)
-  for (const k of kerzen()) { const [kx, ky] = toScreen(k[0], k[1], 7); const X = Math.round(kx - cx), Y = Math.round(ky - cy); if (X < -10 || Y < -10 || X > 4000 || Y > 4000) continue; dyn.push([X, Y, 6, [1.5, 0.9, 0.35], 0.4 * nk * (0.85 + 0.15 * Math.sin(performance.now() / 160 + k[2]))]); } }
+  for (const k of kerzen()) { if (LK && k[2] % 3) continue; /* HPLATZ: nur jede dritte Kerze mit Schein */ const [kx, ky] = toScreen(k[0], k[1], 7); const X = Math.round(kx - cx), Y = Math.round(ky - cy); if (X < -10 || Y < -10 || X > 4000 || Y > 4000) continue; dyn.push([X, Y, 6, [1.5, 0.9, 0.35], 0.4 * nk * (0.85 + 0.15 * Math.sin(performance.now() / 160 + k[2]))]); } }
 let KZ = [], kzT = 0;
 function kerzen() { const now = performance.now(); if (now - kzT < 3000) return KZ; kzT = now; KZ = []; if (!TA || !TA.L || !TA.L.an) return KZ; const s = S();
   for (const b of s.b) { const d = safe(() => SIM.DB(b), null); if (!d || !d.cap || b.closed || !d.home && d.cap && d.jobs) continue; const dr = safe(() => SIM.doorOf(b), null); if (!dr) continue; const sd = ((b.id * 7) % 2) ? 1 : -1;
@@ -262,7 +263,7 @@ function draw(g, toScreen, cx, cy, VW, VH, dark) { sayDom(); if (!TA || !TA.L) r
   if (lauf >= 0) { const zz = g0.zb + lauf * (g0.H - g0.zb + 2); for (const q of B) { if (q[2] > zz) continue; const [bx, by] = toScreen(q[0], q[1], q[2]), X = Math.round(bx - cx), Y = Math.round(by - cy); if (X < 0 || Y < 0 || X >= VW || Y >= VH) continue; g.fillStyle = cols[q[3]]; g.fillRect(X, Y, 1, 1); g.globalAlpha = 0.5; g.fillRect(X - 1, Y, 3, 1); g.fillRect(X, Y - 1, 1, 3); g.globalAlpha = 1; } }
   else if (TA.L.an) { const ph2 = Math.floor(now / 380); for (let i = 0; i < B.length; i++) { if (((i * 37 + ph2 * 11) % 23) !== 0) continue; const q = B[i], [bx, by] = toScreen(q[0], q[1], q[2]), X = Math.round(bx - cx), Y = Math.round(by - cy); if (X < 1 || Y < 1 || X >= VW - 1 || Y >= VH - 1) continue; g.globalAlpha = 0.55 + 0.45 * nk; g.fillStyle = '#fffbe8'; g.fillRect(X, Y, 1, 1); g.fillStyle = cols[q[3]]; g.globalAlpha = 0.35 + 0.4 * nk; g.fillRect(X - 1, Y, 1, 1); g.fillRect(X + 1, Y, 1, 1); g.fillRect(X, Y - 1, 1, 1); g.fillRect(X, Y + 1, 1, 1); g.globalAlpha = 1; } }
   // Lichterketten über den Platz (große Stufe)
-  if (TA.size === 2) for (const K0 of ketten()) { let px = null, py = null; for (let i = 0; i < K0.length; i++) { const q = K0[i], [kx, ky] = toScreen(q[0], q[1], q[2]), X = Math.round(kx - cx), Y = Math.round(ky - cy);
+  if (TA.size === 2 || TA.ketten) /* HPLATZ */ for (const K0 of ketten()) { let px = null, py = null; for (let i = 0; i < K0.length; i++) { const q = K0[i], [kx, ky] = toScreen(q[0], q[1], q[2]), X = Math.round(kx - cx), Y = Math.round(ky - cy);
       if (px != null && X > -2 && Y > -2 && X < VW + 2 && Y < VH + 2) { g.globalAlpha = 0.7; g.fillStyle = '#2a2420'; const n = Math.max(Math.abs(X - px), Math.abs(Y - py)); for (let k = 0; k < n; k++) g.fillRect(Math.round(px + (X - px) * k / n), Math.round(py + (Y - py) * k / n), 1, 1); g.globalAlpha = 1; }
       if (i > 0 && i < K0.length - 1 && i % 2 === 0 && X >= 0 && Y >= 0 && X < VW && Y < VH) { const on = TA.L.an && (lauf < 0 || lauf > 0.8), tw = on && ((i * 13 + Math.floor(now / 520)) % 9 === 0); g.fillStyle = on ? (tw ? '#ffffff' : cols[i % cols.length]) : '#5a5048'; g.globalAlpha = on ? 0.6 + 0.4 * nk : 0.9; g.fillRect(X, Y + 1, 1, 1); g.globalAlpha = 1; }
       px = X; py = Y; } }

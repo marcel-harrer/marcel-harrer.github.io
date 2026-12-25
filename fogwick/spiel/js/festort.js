@@ -37,7 +37,7 @@
     if (o === 'markt') { const id = flGroesste('markt', 1); return id ? { o, fl: id } : null; }
     if (o === 'sport') { const id = flGroesste('sport', 1); return id ? { o, fl: id } : null; }
     if (o === 'park') { const id = flGroesste('park', 4); if (id) return { o, fl: id }; const b = s.b.find(b => b.t === 'park' && !b.closed); return b ? { o, bid: b.id } : null; }
-    if (o === 'platz') { const b = s.b.find(b => b.t === 'square' && !b.closed) || s.b.find(b => b.t === 'rathaus'); return b ? { o, bid: b.id } : null; }
+    if (o === 'platz') { const hp = window.HPLATZ && HPLATZ.ortPlatz(); if (hp) return hp; /* HPLATZ: zuerst Hauptplatz-Fläche (mit Fest-Kern), dann square, dann Rathaus */ const b = s.b.find(b => b.t === 'square' && !b.closed) || s.b.find(b => b.t === 'rathaus'); return b ? { o, bid: b.id } : null; }
     return null; }
   function ortName(r) { if (!r) return ''; try { if (r.fl) { const I = SIM.flInfo(r.fl); return I ? I.name : tx(ORTE[r.o].name); } const b = SIM.bOf(r.bid); if (b && b.t === 'square') return G.name('square'); } catch (e) { /* egal */ } return tx(ORTE[r.o].name); }
   // Stehplätze (gecacht): felder = [[x, y]] Reihenfolge nach Nähe + Lücken, fronten = [[x, y, sx, sy]] Feld vor einem Marktstand, mitte = [x, y] in Feldern
@@ -57,7 +57,7 @@
     const hinterBaum = (x, y) => hinten.has(y * MW + x);
     if (r.fl) { const F = FL(), plan = F.inhalt(r.fl); mitte = F.mittelpunkt(r.fl) || [F.get(r.fl).cx, F.get(r.fl).cy];
       const zellen = F.zellen(r.fl); for (const i of zellen) inArea.add(i);
-      if (plan) { for (const g of plan.gross) { for (let j = 0; j < g.s; j++) for (let i = 0; i < g.s; i++) sp((g.y + j) * MW + g.x + i, 15); hint(g.x, g.y); }
+      if (plan) { for (const g of plan.gross) { if (g.k === 'kern') continue; /* HPLATZ: Fest-Kern bleibt frei */ for (let j = 0; j < g.s; j++) for (let i = 0; i < g.s; i++) sp((g.y + j) * MW + g.x + i, 15); hint(g.x, g.y); }
         for (const t of plan.teile) { if (t.ux != null) { const qx = t.ux & 1, qy = t.uy & 1, i = (t.uy >> 1) * MW + (t.ux >> 1);
             if (HOCH.test(t.k)) { let m = 0; for (let q = 0; q < 4; q++) if ((q & 1) + (q >> 1) <= qx + qy) m |= 1 << q; sp(i, m); if (qx + qy === 0) hint(t.ux >> 1, t.uy >> 1); }   // hohe Dinge: nur Viertel davor bleiben frei
             else sp(i, 1 << (qx + 2 * qy)); }
@@ -135,8 +135,8 @@
   function verfuegbar(a) { const A = ARTEN[a]; if (A.ohne && ortVon(A.ohne)) return false; return true; }
   function eig(A, n) { const st = k => '+'.repeat(k) || '–'; const mag = A.mag.map(m => tx(INT[m] || L(m, m))).join(', ');
     return [A.kosten + '\u00a0G', Math.round(A.dauer / 6) + '\u00a0' + tx(L('Std.', 'h')), tx(L('Laune ', 'Mood ')) + st(A.laune), tx(L('Ansehen ', 'Renown ')) + st(A.ansehen), A.laeden ? tx(L('Läden ', 'Shops ')) + st(A.laeden) : '', n ? tx(L('bis {n} Gäste', 'up to {n} guests')).replace('{n}', n) : '', tx(L('mögen: ', 'liked by: ')) + mag].filter(Boolean).join(' · '); }
-  function planer() { const ui = window.ui; if (!ui || !ui._sheet) return false; const s = S(), nacht = !zeitOk(), VM = window.VORMERK, lauf = !!s.fest, fh = window.FESTE && FESTE.heute(), vm = vorgemerkt();   // 29-FEST: fh = heute ist ein Kalender-Fest
-    let h = '<h2>' + esc(tx(L('Fest planen', 'Plan a festival'))) + '</h2><div class="body kfo">';
+  function planer() { const ui = window.ui; if (!ui || !ui._sheet) return false; if (window.FKUI && FKUI.zeige()) return true; /* HPLATZ: Reiter „Jahr“ zuerst */ const s = S(), nacht = !zeitOk(), VM = window.VORMERK, lauf = !!s.fest, fh = window.FESTE && FESTE.heute(), vm = vorgemerkt();   // 29-FEST: fh = heute ist ein Kalender-Fest
+    let h = '<h2>' + esc(tx(L('Fest planen', 'Plan a festival'))) + '</h2>' + (window.FKUI ? FKUI.tabs('jetzt') : '') /* HPLATZ */ + '<div class="body kfo">';
     h += '<p class="mut sm">' + esc(tx(lauf ? L('Gerade läuft schon ein Fest.', 'A festival is already on.') : nacht ? L('Feste beginnen tagsüber (9–18 Uhr). Jetzt wird für morgen 9 Uhr vorgemerkt – sofort bezahlt, jederzeit stornierbar.', 'Festivals start by day (9 am–6 pm). Booking now for 9 am tomorrow – paid now, cancel any time.') : L('Wähle einen Ort und was dort passieren soll.', 'Pick a place and what should happen there.'))) + '</p>';
     if (VM) for (const v of (s.vormerk || [])) if (vmIds().includes(v.id)) h += '<div class="kfo-vm"><span>' + esc(VM.zeilen()[(s.vormerk || []).indexOf(v)] || VM.titel(v.id)) + '</span><button class="ghost" data-storno="' + esc(v.id) + '">' + esc(tx(L('Stornieren', 'Cancel'))) + '</button></div>';
     if (fh && window.FESTTXT) h += '<p class="mut sm">' + esc(tx(FESTTXT.planerHeute).replace('{fest}', fh)) + '</p>'; if (window.FESTE) h += FESTE.planerHtml();   // 29-FEST: Feste im Jahr
@@ -148,7 +148,7 @@
       for (const a of arten) { const A = ARTEN[a], arm = s.gold < A.kosten, dis = lauf || vm || arm || !!fh;
         h += '<div class="kfo-art"><div><b>' + esc(tx(A.name)) + '</b><small>' + esc(tx(A.info)) + '</small><small class="kfo-eig">' + esc(eig(A, Math.min(n, s.people.length))) + '</small></div><button class="pri" data-art="' + a + '"' + (dis ? ' disabled' : '') + '>' + esc(tx(arm ? L('zu wenig Geld', 'not enough money') : nacht ? L('Für morgen vormerken', 'Book for tomorrow') : L('Starten', 'Start'))) + '</button></div>'; }
       h += '</div>'; }
-    h += '</div>'; const el = ui._sheet('festplan', h, null, 'kfit kpost'); if (window.FESTE) FESTE.planerBind(el);   // 29-FEST
+    h += '</div>'; const el = ui._sheet('festplan', h, null, 'kfit kpost'); if (window.FESTE) FESTE.planerBind(el); if (window.FKUI) FKUI.nachJetzt(el); /* HPLATZ */   // 29-FEST
     el.querySelectorAll('[data-art]').forEach(b => b.onclick = () => { const a = b.dataset.art; if (nacht) { if (VM && VM.add('fo_' + a)) ui.close(); return; } ui.close(); setTimeout(() => starte(a), 60); });
     el.querySelectorAll('[data-storno]').forEach(b => b.onclick = () => { VM && VM.storno(b.dataset.storno); planer(); });
     return true; }

@@ -55,6 +55,7 @@ function open(id, refresh) {
   if (fo) lines.push(L('Hauptsport: {s}', 'Main sport: {s}').replace('{s}', HS[hs](L)));
   const hz = window.HOFFELD && HOFFELD.flZeilen(id, I);   // 29-H2: „Bestellt von Hof Hartley 36 (60 %) · …“, Brach-Rest
   const cz = window.CAMPUS && CAMPUS.flZeilen(id); if (cz) lines.push(...cz);   // 29-SCHULE: Studenten, Halls, Studienjahr, nächste Stufe
+  const pz = I.typ === 'markt' && window.HPLATZ && HPLATZ.flZeilen(id); if (pz) lines.push(...pz);   /* HPLATZ: Platz-Stufe, Tanne, Einwohner */
   if (hz) lines.push(...hz); else if (I.ertrag) lines.push(I.brach ? L('Liegt brach: kein Hof in der Nähe (höchstens 8 Felder).', 'Lying fallow: no farm nearby (8 tiles at most).') : L('Ertrag: {n} Ware im Monat', 'Yield: {n} goods a month').replace('{n}', fmt(I.ertrag)));
   const up = I.ausbau, poor = up != null && S.gold < up;
   const h = '<div class="kbw kflw"><div><div class="who"><img src="' + thumb + '" alt=""><div><h2>' + esc((window.TIERE && TIERE.tierName(window.FLAECHE && FLAECHE.get(id))) || I.name) /* 32-HOF */ + '</h2><p class="sm mut">' + esc(t('s_d_' + (TOOL[I.typ] === 'park_mal' ? 'park' : TOOL[I.typ] || 'park'))) + '</p></div></div>' + lines.map(l => '<p>' + esc(l) + '</p>').join('') + (I.typ === 'weide' && window.TIERE ? TIERE.karte(id) : '') /* 32-HOF */ + (ui.statFlPh ? ui.statFlPh(id) : '') /* STAT */ + au + '</div>' +
@@ -92,7 +93,7 @@ const fx = (s, o) => { for (const k in o) s = s.split('{' + k + '}').join(o[k]);
 const sum = a => a.reduce((p, q) => p + q, 0);
 const bName = b => { try { return SIM.bn(b); } catch (e) { return ''; } };
 function plan(typ, a, c, R) { const F = window.FLAECHE; if (!F || !R || !typ || typ === 'campus' || typ === 'beet') return null; const d = F.FLDEF[typ]; if (!d || !d.lvKosten) return null;
-  const S = G.S, kap = +(S.flags && S.flags.kapitel) || 1, maxLv = typ === 'sport' || typ === 'eis' ? Math.min(4, Math.max(2, kap + 1)) : 4;
+  const S = G.S, kap = +(S.flags && S.flags.kapitel) || 1, maxLv = typ === 'sport' || typ === 'eis' ? Math.min(4, Math.max(2, kap + 1)) : typ === 'markt' && window.HPLATZ ? HPLATZ.maxLv() /* HPLATZ: Einwohner-Grenze */ : 4;
   const P = k => F.pruefen(typ, a[0], a[1], c[0], c[1], { frei: SIM.flFrei, lvPlus: k });
   const R0 = P(0), lv0 = R0.glv || 1, kMax = Math.max(0, maxLv - lv0), Rf = kMax ? P(kMax) : R0; let k = 0, Rk = R0; while (k < kMax && Rk.erlaubt < Rf.erlaubt) { k++; Rk = k === kMax ? Rf : P(k); }
   const ids = (Rk.gids || []).slice().sort((p, q) => F.get(q).lv - F.get(p).lv), id = ids[0] || 0, f = id && F.get(id), n0 = f ? f.n : Math.min(R0.erlaubt, d.max[0]), lvS = f ? f.lv : 1;
@@ -102,11 +103,12 @@ function plan(typ, a, c, R) { const F = window.FLAECHE; if (!F || !R || !typ || 
   const zeig = k > 0 || hofUp, plus = Rk.erlaubt - R.erlaubt;
   // Hinweis-Text für die Leiste (ehrlich: was fehlt, warum)
   const h = []; if (k > 0) h.push(fx(L('Rot: +{n} Felder brauchen Stufe {l}', 'Red: +{n} tiles need level {l}'), { n: Math.max(0, plus), l: lv0 + k }));
-  else if (R.ab.length && lv0 >= maxLv) h.push(lv0 >= 4 ? L('Rot: größer geht nicht', 'Red: maximum size') : L('Rot: nächste Stufe erst im nächsten Kapitel', 'Red: next level in the next chapter'));
+  else if (R.ab.length && lv0 >= maxLv) h.push(lv0 >= 4 ? L('Rot: größer geht nicht', 'Red: maximum size') : typ === 'markt' && window.HPLATZ ? HPLATZ.popText(lv0 + 1) /* HPLATZ */ : L('Rot: nächste Stufe erst im nächsten Kapitel', 'Red: next level in the next chapter'));
   if (B) { const hn = B.b ? bName(B.b) : ''; if (B.kein) h.push(typ === 'feld' ? L('kein Hof in der Nähe (8 Felder) – Feld liegt brach', 'no farm nearby (8 tiles) – field lies fallow') : L('kein Hof/Kuhstall in der Nähe (8 Felder)', 'no farm/dairy nearby (8 tiles)'));
     else if (B.gesperrt) h.push(typ === 'feld' ? fx(L('{b} schafft nicht alles und baut selbst aus (Pächter) – Rest liegt brach', '{b} can’t till it all and upgrades itself (tenant) – the rest lies fallow'), { b: hn }) : fx(L('{b} hat keinen freien Weide-Platz', '{b} has no free pasture slot'), { b: hn }));
     else if (hofUp) h.push(typ === 'feld' ? fx(L('{b} bestellt nur {c} → Stufe {l}', '{b} only tills {c} → level {l}'), { b: hn, c: HOFFELD.CAP[B.von - 1], l: B.bis }) : fx(L('{b} braucht Stufe {l} für einen Weide-Platz', '{b} needs level {l} for a pasture slot'), { b: hn, l: B.bis }));
     if (B.rest > 0 && !B.kein && !B.gesperrt && typ === 'feld') h.push(fx(L('{n} Felder bleiben trotzdem brach (zweiter Hof nötig)', '{n} tiles still lie fallow (second farm needed)'), { n: B.rest })); }
+  if (typ === 'markt' && window.HPLATZ) h.push(HPLATZ.vorschau(Rk.n));   /* HPLATZ: Stufen-Zeile beim Ziehen */
   return { f32: 1, zeig, id, k, lv2: lv0 + k, plus: Math.max(0, plus), ak: flK, akL: ak, hk, B: hofUp ? B : null, felder: Rk.erlaubt, fk, kosten: flK + hk + fk, hint: h.length ? ' · ' + h.join(' · ') : '',
     cnt: zeig ? fx(L(' · +{n} mit Ausbau', ' · +{n} with upgrade'), { n: Math.max(0, plus) }) : '' }; }
 // Beschriftung: Kombi-Knopf zweizeilig, Preis aufgeschlüsselt; zu teuer → data-cost (grau + „Es fehlen X G“, Tipp = Ziel-Rechner)

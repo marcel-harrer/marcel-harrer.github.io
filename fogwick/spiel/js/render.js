@@ -1221,6 +1221,7 @@ function render(dt) {
   { const tf = performance.now(); for (const e of list) { if (BM) BM.vor(e.x, e.y); if (FV) FV(e.x + e.y); drawChar(e, cx, cy); } PROF.figs = (PROF.figs || 0) * 0.95 + (performance.now() - tf) * 0.05; }   // 31-PERF3: PROF.figs = nur die Figuren (Prüfskripte)
   if (BOA) BOOTE.zeichne(BOA, 1);   // 29-BOOTE: Segel vor dem Segler
   if (BM) BM.vor(1e9, 1e9); if (FV) FV(1e9);
+  if (window.FKAL && FKAL.wagen) FKAL.wagen(drawSpriteFast, OX, OY, cx, cy);   // HPLATZ: Lieferwagen am Vortag eines eigenen Festes / Aufbau Weihnachtsmarkt
   { const bu = SIM.bus; if (bu) { const sp = A.model('bus', (bu.dir & 1) | (bu.neg ? 4 : 0) | (SIM.dayLight && SIM.dayLight() < 0.5 ? 2 : 0)); drawSpriteFast(sp, Math.round(OX + (bu.x - 16) - (bu.y - 16) - sp.ax), Math.round(OY + (bu.x - 16 + bu.y - 16) / 2 - sp.ay), cx, cy, bu.x + bu.y - 6); } }   // Bus der Zuzügler (Tiefe = Mitte, damit das Wartehäuschen davor liegt)
   if (REPAPI) REPARATUR.wagenZ(REPAPI);
   if (window.STADTLEBEN && STADTLEBEN.modelle) STADTLEBEN.modelle(REPAPI || { spr: drawSpriteFast, lit: drawSpriteLit, A, modelOf, OX, OY, cx, cy, VW, VH, dark: F.dark });   // STADTLEBEN2 S2: Fahrzeuge, Tiere, Requisiten   // REPARATUR R12: Dienst-Wagen mit Rundumlicht

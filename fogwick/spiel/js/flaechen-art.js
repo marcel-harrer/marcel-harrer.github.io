@@ -695,7 +695,7 @@ function teilQ(t, wx, wy) { const id = QTEIL[t.k]; if (!id) return null; const X
   return { id, v, rot: ROT[(t.dir | 0) & 3], tx: t.ux / 2 - 0.25, ty: t.uy / 2 - 0.25, q: 1 }; }
 // Tier am Flächenrand: mittig aufs Feld und längs zum Zaun drehen (sonst ragt der Kopf durch die Latten). rand = Bitmaske der Außenkanten in den Richtungen 0 +y, 1 +x, 2 −y, 3 −x
 function amZaun(q, rand, h) { if (!rand) return q; q.v |= 64; const ns = rand & 5, ow = rand & 10, dir = ns && !ow ? (h & 16 ? 1 : 3) : ow && !ns ? (h & 16 ? 0 : 2) : ns === 5 ? (rand & 2 ? 3 : 1) : rand & 1 ? 2 : 0; q.rot = ROT[dir]; return q; }
-function teil(t, typ, wx, wy, o) { if (t.q && QTEIL[t.k]) return teilQ(t, wx, wy); let id = TEIL[t.k]; if (!id) return null; const s = t.s || 1, gross = t.s != null, X = wx == null ? t.x : wx, Y = wy == null ? t.y : wy, h = hq(X, Y, 77); let v = t.v == null ? h & 3 : t.v & 3;
+function teil(t, typ, wx, wy, o) { if (t.q && QTEIL[t.k]) return teilQ(t, wx, wy); if (typ === 'markt' && window.HPLATZ && !t.q) { const hq = HPLATZ.teil(t, LETZT.id, ROT[(t.dir | 0) & 3]); if (hq) return hq; } /* HPLATZ: Fest-Buden, Platz-Teile */ let id = TEIL[t.k]; if (!id) return null; const s = t.s || 1, gross = t.s != null, X = wx == null ? t.x : wx, Y = wy == null ? t.y : wy, h = hq(X, Y, 77); let v = t.v == null ? h & 3 : t.v & 3;
   const zc = LETZT.bp && LETZT.bp.get(t.x + ',' + t.y), lv = LETZT.lv || 1; let rot = ROT[(t.dir | 0) & 3];
   if (s === 2 && t.k === 'teich') id = 'fl_teich2'; if (s === 2 && t.k === 'brunnen') id = 'fl_brunnen2';
   switch (t.k) {
@@ -723,12 +723,13 @@ function ackerTeil(z) { const ph0 = z.ph == null ? (z.jz == null ? phase() : (z.
 // Ohne Ruckeln: erst die neuen Bilder einzeln vorbereiten (wenige ms je Takt), dann eine Fläche je Takt über VIEW.flNeu verteilt nachbacken (Haken in render.js;
 // fehlt er, über VIEW.changed('fl') wie beim Bauen). Nie während der Spieler gerade eine Fläche zieht.
 const UHR = { S: null, ph: -1, markt: new Map(), q: [], warm: [], bekannt: null };
+const mkKey = id => marktOffen(id) + (window.HPLATZ ? HPLATZ.key(id) : '');   /* HPLATZ: Fest-Schmuck wechselt → Fläche neu backen (wie Markttag) */
 function vorwaermen(F, fid) { const plan = F.inhalt(fid); if (!plan) return; const bp = bodenPlan(plan), seen = new Set(), add = q => { if (!q) return; const k = q.id + ':' + q.v + ':' + q.rot; if (!seen.has(k)) { seen.add(k); UHR.warm.push([q.id, q.v, q.rot]); } };
   for (const z of bp.values()) if (z.k === 'acker') add(ackerTeil(z)); for (const t of plan.teile.concat(plan.gross)) add(teil(t, plan.typ)); }
 function uhrTakt() { const SIMx = window.SIM, F = window.FLAECHE, V = window.VIEW; if (!SIMx || !F || !V || !V.changed || !SIMx.S || SIMx.S.day == null || !F.liste) return;
   const S = SIMx.S, ph = phase(), an = id => { if (!UHR.q.includes(id)) { UHR.q.push(id); vorwaermen(F, id); } };
-  if (UHR.S !== S) { UHR.S = S; UHR.ph = ph; UHR.markt.clear(); UHR.q.length = 0; UHR.warm.length = 0; UHR.bekannt = new Set(F.liste('markt')); EROEFF.clear(); for (const id of UHR.bekannt) UHR.markt.set(id, marktOffen(id)); return; }
-  for (const id of F.liste('markt')) { if (!UHR.bekannt.has(id)) { UHR.bekannt.add(id); EROEFF.set(id, [S.day, S.day + (S.time * 24 >= 15 ? 1 : 0)]); UHR.markt.set(id, marktOffen(id)); continue; } const a = marktOffen(id); if (UHR.markt.get(id) !== a) { UHR.markt.set(id, a); an(id); } }
+  if (UHR.S !== S) { UHR.S = S; UHR.ph = ph; UHR.markt.clear(); UHR.q.length = 0; UHR.warm.length = 0; UHR.bekannt = new Set(F.liste('markt')); EROEFF.clear(); for (const id of UHR.bekannt) UHR.markt.set(id, mkKey(id)); return; }
+  for (const id of F.liste('markt')) { if (!UHR.bekannt.has(id)) { UHR.bekannt.add(id); EROEFF.set(id, [S.day, S.day + (S.time * 24 >= 15 ? 1 : 0)]); UHR.markt.set(id, mkKey(id)); continue; } const a = mkKey(id); if (UHR.markt.get(id) !== a) { UHR.markt.set(id, a); an(id); } }
   if (ph !== UHR.ph) { const jzW = Math.floor(ph / 3) !== Math.floor(UHR.ph / 3); UHR.ph = ph; if (!jzW) for (const id of F.liste('feld')) an(id); }   // den Jahreszeitenwechsel zeichnet render.js selbst neu
   if (typeof document !== 'undefined' && document.hidden) return;
   if (UHR.warm.length) { const t0 = performance.now(); while (UHR.warm.length && performance.now() - t0 < 5) { const w = UHR.warm.pop(); try { WART.model(w[0], w[1], w[2]); } catch (e) { /* egal */ } } return; }
