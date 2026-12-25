@@ -32,7 +32,7 @@ const neu = g => lin(+g || 0, 0, 1);          // alter Betrag → neuer Betrag
 const alt = g => lin(+g || 0, 1, 0);          // neuer Betrag → alte Skala (für alte Schwellen im Code: p.geld > 60 → WOHL.altG(p) > 60)
 
 // Kind = Schüler, Kleinkind (FAM-Rolle 'klein'/'kind') oder unter 16: kein Lohn, keine Fixkosten, keine Ereignisse (PRUEFUNG)
-const istKind = p => p.role === 'schueler' || p.role === 'klein' || p.role === 'kind' || (p.age != null && p.age < 16);
+const istKind = p => !(root.WG && root.WG.lehrling(p)) /* LW3-1: Lehrlinge (Etappe 2) verdienen */ && (p.role === 'schueler' || p.role === 'klein' || p.role === 'kind' || (p.age != null && p.age < 16));
 
 // ---------- Löhne ----------
 // Grundlohn je Spieltag nach Gebäude-Art (cat) bzw. Sonder-Gebäude; dann Stufe des Arbeitsplatzes, Einkommensklasse inc, Stadtstufe, Erfahrung, Beförderung
@@ -74,6 +74,7 @@ function sparquote(p, c) {
   for (const t of p.traits || []) q += TR_SPAR[t] || 0;
   if ((p.inc || 0) >= 4) q += 0.14; if ((p.age || 30) > 45) q += 0.04; if (c && c.kinder) q -= 0.05; if (p.ziel === 'haus' || p.ziel === 'laden') q += 0.06;
   if (root.ZL) q += root.ZL.sparPlus(p);   // 32-ZIEL: Haus fürs Alter ab 50 (+8 %)
+  if (root.WG) q += root.WG.sparPlus(p);   /* LW3-1: Antrieb – arm + fleißig spart mehr, reich + bequem gibt mehr aus */
   return Math.max(P.sparMin, Math.min(P.sparMax, q)); }
 
 // ---------- Fixkosten ----------
@@ -136,10 +137,11 @@ function tag(p, c) {
   if ((p.job || 0) !== (w.jobAlt || 0)) { if (w.jobAlt) w.jt = 0; w.jobAlt = p.job || 0; }   // neuer Job → Erfahrung beginnt neu (Beförderung bleibt)
   if (p.job && c.gearbeitet !== false) w.jt = (w.jt || 0) + 1;
   const lohn = lohnOf(p, c), steuer = lohn * P.steuer, fx = fixkosten(p, Object.assign({}, c, { lohn }));
-  const netto = lohn - steuer - fx.sum, q = sparquote(p, c);
+  const kg = root.WG && lohn > 0 ? root.WG.kostgeld(p, lohn - steuer) : 0;   /* LW3-1: Kostgeld an den Haushalt */
+  const netto = lohn - steuer - fx.sum - kg, q = sparquote(p, c);
   const budget = Math.max(0, netto * (1 - q)), schon = w.aus || 0, rest = Math.max(0, budget - schon);
   const stil = Math.max(0, (p.geld || 0) - P.lebensFrei - Math.max((p.inc || 0) >= 4 || c.unternehmer ? P.lebensFreiReich : 0, w.fr || 0)) * P.lebensstil;   // wer viel hat, lebt auch besser (Endlos-Bremse)
-  p.geld = (p.geld || 0) + lohn - steuer - fx.sum - rest - stil; w.aus = 0;
+  p.geld = (p.geld || 0) + lohn - steuer - fx.sum - kg /* LW3-1 */ - rest - stil; w.aus = 0;
   if (root.WIRT && c.ereignisse !== false) p.geld += root.WIRT.gelegenheit(p, r);   /* 32-WIRT: Gelegenheitsjob für Fleißige ohne Arbeit */
   let zins = 0; if (c.bank && p.geld > 0) { zins = p.geld * c.bank * P.zinsF; p.geld += zins; }
   w.wv = (w.wv || 0) * (1 - P.wvVerfall);

@@ -984,7 +984,7 @@ function sell(b, p, mult) {
   const d = DB(b);
   if (d.ware) { if (b.stock < mult) { b.leer = S.day; if (p) (p.soldOut = p.soldOut || {})[b.id] = S.day; return false; } b.stock -= mult; }
   b.uses++; b.cust++; if (p && p.st !== 'away' && d.cat === 'shops' && window.SND && SND.shopBell) SND.shopBell(b);
-  const pay = (d.price || 1) * 2.2 * mult; if (p) { const zp = (window.WOHL ? window.WOHL.ladenPreis(pay) : pay) * (d.food && nearHof(p) ? 0.8 : 1); p.geld -= zp; if (window.WOHL) window.WOHL.ausgabe(p, zp); if (p.geld < 0 && window.WOHL && (window.WOHL.istKind(p) || (p.age || 0) < 18)) kindKosten(p);   /* 32-LEBFIX */   /* WOHL: Kunde zahlt echte G */ if ((b.pq || 1) > 1.05) /* PQ */ p.mood = clamp(p.mood + 0.2, -10, 10); }
+  const pay = (d.price || 1) * 2.2 * mult; if (p) { const zp = (window.WOHL ? window.WOHL.ladenPreis(pay) : pay) * (d.food && nearHof(p) ? 0.8 : 1); p.geld -= zp; if (window.WOHL) window.WOHL.ausgabe(p, zp); if (p.geld < (window.WG ? WG.kBoden(p) : 0) /* LW3-1 */ && window.WOHL && (window.WOHL.istKind(p) || (p.age || 0) < 18)) kindKosten(p);   /* 32-LEBFIX */   /* WOHL: Kunde zahlt echte G */ if ((b.pq || 1) > 1.05) /* PQ */ p.mood = clamp(p.mood + 0.2, -10, 10); }
   if (b.betrieb === 'pacht') { const o = personById(b.paechter); if (o) { let pg = (window.WOHL ? window.WOHL.ladenPreis(pay) : pay) * (b.eigen ? 0.35 : PANT[pachtLv(b)]); if (b.nfA && window.NF) pg = NF.abl(b, pg); /* 32-NACHF: Ablöse an den Rentner */ o.geld += pg; } }   // WOHL · 31-PACHT
   else if (d.gewinn && d.exp) { const g = d.gewinn * 0.6 / (MONTH_DAYS * d.exp) * mult * taxW() * (b.supF || 1) * komboF(b) * ECO; S.gold += g; b.earned += g; led('s_l_betrieb', g); S.saleAcc = (S.saleAcc || 0) + g; stSale.set(b.id, (stSale.get(b.id) || 0) + g);   /* STAT */ if (S.dayBk) S.dayBk.biz += g; }
   if (p && p.st !== 'away' && d.exp) coinP(doorOf(b)[0] * T + 8, doorOf(b)[1] * T + 6);
@@ -1358,6 +1358,7 @@ function famOut() {
 function famEmit(e) {   // in der Stadt sofort (Herzchen, Erinnerung, Funkeln), Glocke/Karte/Gazette danach über famQ
   try {
     const a = personById(e.a || e.p), b = personById(e.b), at = a && famDoor(a.home); e._at = at; famQ.push(e); if (famQ.length > 40) famQ.shift();
+    if (e.k === 'auszug' && window.WG && !window.WG_AUS) try { WG.auszug(e); } catch (er) { /* egal */ }   /* LW3-1: Auszug als Moment (sofort, nicht erst über famQ) */
     const nmn = x => x ? x.first + ' ' + x.last : '';
     if ((e.k === 'hochzeit' || e.k === 'verlobt' || e.k === 'paar') && a && b) { const mk = e.k === 'hochzeit' ? 'famHochzeit' : e.k === 'verlobt' ? 'famVerlobt' : 'famPaar'; P().mem(a, mk, { n: nmn(b) }); P().mem(b, mk, { n: nmn(a) }); for (const o of [a, b]) { P().bubble(o, 'herz', true); o.glow = 3; o.mood = clamp(o.mood + (e.k === 'paar' ? 1 : 2.5), -10, 10); }
       if (e.k === 'hochzeit' && at) for (let i = 0; i < 24; i++) { const w = R() * Math.PI * 2; addP('spark', at[0] + Math.cos(w) * 10, at[1] - 6 + Math.sin(w) * 6, { col: i % 3 ? '#ffd27a' : '#ff9ac0', vx: Math.cos(w) * 26, vy: Math.sin(w) * 16, vz: 20 + R() * 22, g: 50, life: 0.9 + R() * 0.5 }); } }
@@ -1440,6 +1441,7 @@ function famKids(brief) {
   return lines.length; }
 function famBoot() {   // beim Laden/Neustart (Ladebildschirm): Host anmelden, alte Stände einmalig übernehmen
   if (!S.flags.leb32) { S.flags.leb32 = 1; for (const p of S.people) if ((p.geld || 0) < 0 && (p.age || 0) < 18) p.geld = 0; }   /* 32-LEBFIX: alte Stände – Kinder/Jugendliche im Minus einmalig auf 0 */
+  if (window.WG) try { WG.boot(S); } catch (e) { console.warn('LW3-1', e); }   /* LW3-1: Migration Teil 1 (S.lw3) – Herkunft, Vorbild, Kinder-Konten */
   if (!S.flags.wm30) { S.flags.wm30 = 1; for (const p of S.people) p.umzT = (S.day || 0) - 6; }   // 29-MARKT E2: alte Stände 6 Tage Schonzeit (Sperre 12 Tage ab „vor 6 Tagen“)
   if (window.ALTER) try { ALTER.clean(S); } catch (e) { console.warn('ALTER', e); }   // ALTER // MIG: alte Romanzen mit unter 18 / zu großem Abstand still zu Freundschaft
   if (!window.FAM) return; const t0 = performance.now();
@@ -1618,18 +1620,18 @@ function hilfeDay() {   // WOHL: Fristen wie Bau-Anträge (6 Tage); ohne Antwort
   for (const it of S.post || []) if (it.hilfe && !it.done && (S.day - it.day > 6 || !personById(it.pid))) { it.done = 1; it.read = 1; it.ans = 'still'; const p = personById(it.pid); if (p) it.title = t('wl_h_titel', { n: P().name(p) }) + ' – ' + t('wl_h_erl_still'); }
 }
 /* 32-LEBFIX: Kosten eines Kindes (Einkäufe im Laden) zahlt der Erwachsene im Haushalt mit dem meisten Geld (Wohnheim: wer das Zimmer zahlt) */
-function kindKosten(k) { const g = -(k.geld || 0); k.geld = 0; if (!(g > 0)) return; let z = k.internat ? personById(k.internat) : null;
+function kindKosten(k) { if (window.WG && !window.WG_AUS) { const h0 = bOf(k.home); return WG.kindKosten(k, h0 ? unitOf(h0.id, k.unit || 0) : null); }   /* LW3-1: Boden = eingefrorenes Taschengeld (werdegang.js) */ const g = -(k.geld || 0); k.geld = 0; if (!(g > 0)) return; let z = k.internat ? personById(k.internat) : null;
   if (!z) { const h = bOf(k.home); if (h) for (const o of unitOf(h.id, k.unit || 0)) if (o !== k && (o.age || 0) >= 18 && o.hh === k.hh && (!z || (o.geld || 0) > (z.geld || 0))) z = o; }
   if (!z) { const el = (k.fam && k.fam.el) || []; for (const id of el) { const o = personById(id); if (o && (!z || (o.geld || 0) > (z.geld || 0))) z = o; } }
   if (z) { z.geld = (z.geld || 0) - g; if (window.WOHL) window.WOHL.ausgabe(z, 0); } }
 /* 32-LEBFIX: Starthilfe mit 18 – Kind startet bei ≥ 0, die Eltern geben etwas mit, wenn sie Erspartes haben */
-function starthilfe(p) { if (window.WOHL && (p.geld || 0) < 0) p.geld = 0; const h = bOf(p.home); if (!h) return; let z = null, sum = 0;
+function starthilfe(p) { if (window.WG && !window.WG_AUS) { const h0 = bOf(p.home); return WG.starthilfe(p, h0 ? unitOf(h0.id, p.unit || 0) : null); }   /* LW3-1: Starthilfe nach Herkunft (werdegang.js) */ if (window.WOHL && (p.geld || 0) < 0) p.geld = 0; const h = bOf(p.home); if (!h) return; let z = null, sum = 0;
   for (const o of unitOf(h.id, p.unit || 0)) { if (o === p || (o.age || 0) < 18 || o.hh !== p.hh || !(o.age >= p.age + 16 || ((p.fam && p.fam.el) || []).includes(o.id))) continue; sum += Math.max(0, o.geld || 0); if (!z || (o.geld || 0) > (z.geld || 0)) z = o; }
   if (!z) return; const g = Math.min(window.WOHL ? 800 : 20, Math.floor(Math.max(0, sum - (window.WOHL ? 2000 : 60)) * 0.1 / 10) * 10); if (!(g > 0) || (z.geld || 0) < g) return;
   z.geld -= g; p.geld = (p.geld || 0) + g; p.leb32h = g; }
 function personDay(p) {   // nach people.newDay: Steuer auf den Lohn, Fleiß spart dazu, Faule geben mehr aus
   if (window.WOHL) { const c = wctx(p), o = window.WOHL.tag(p, c); for (const e of o.ev) wohlEv(p, e);   // WOHL: Lohn, Steuer, Fixkosten, Konsum, Sparen, Zinsen, Ereignisse
-    if ((p.geld || 0) < 0 && (window.WOHL.istKind(p) || (p.age || 0) < 18)) kindKosten(p);   /* 32-LEBFIX: Kinder haben kein eigenes Minus – der Haushalt trägt die Kosten */
+    if ((p.geld || 0) < (window.WG ? WG.kBoden(p) : 0) /* LW3-1 */ && (window.WOHL.istKind(p) || (p.age || 0) < 18)) kindKosten(p);   /* 32-LEBFIX: Kinder haben kein eigenes Minus – der Haushalt trägt die Kosten */
     if (o.aufstieg && !p.main) { P().mem(p, 'wl_auf_' + o.aufstieg); wohlNews('wl_auf_' + o.aufstieg, 'urkunde', tBoth('wl_auf_' + o.aufstieg, { n: p.first }), tBoth('wl_bun_auf')); }
     if ((p.id + S.day) % 7 === 0) hilfeCheck(p, c);
     if (p.sozial) { if (hhK(p.hh ? hhOf(p.hh) : [p]) >= 2) { if ((p.sozT = (p.sozT || 0) + 1) >= 12) { delete p.sozial; delete p.sozT; } } else if (p.sozT) delete p.sozT; }   // 29-MARKT B7: Sozial-Miete endet nach 12 Tagen Mittelstand

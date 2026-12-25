@@ -124,7 +124,7 @@ function alterF(p) { const a = p.age || 30;
   return a < 25 ? 0.8 : a <= 45 ? 1 : a <= 58 ? 0.85 : 0.6; }
 function drang(p) { if (!p) return 2; const s = p.stats || {}, v0 = (s.fleiss != null ? s.fleiss : 5) * 0.3 + (s.mut != null ? s.mut : 5) * 0.2 + (s.neugier != null ? s.neugier : 5) * 0.15;
   let v = v0; for (const t of p.traits || []) v += TRD[t] || 0; v += (hz(seedOf(p), 3) * 2 - 1) * 1.5;
-  return Math.round(clamp(2 + v * alterF(p), 2, 10) * 10) / 10; }
+  return Math.round(clamp(2 + v * alterF(p) + (W.WG ? W.WG.drangPlus(p) : 0) /* LW3-1: Antrieb (Herkunft × Fleiß, Vorbild) */, 2, 10) * 10) / 10; }
 const glueck = p => (p ? hz(seedOf(p), 11) * 2 - 1 : 0);
 
 // ---------- 2. Sprossen ----------
@@ -329,6 +329,7 @@ function akteHtml(id) {
   if (!zeilen.length) h += '<div class="zl-r"><b>' + esc(tx(T.ruhig)) + '</b></div>';
   for (const z of zeilen) h += '<div class="zl-r"><span>' + esc(z[0]) + '</span><b' + (z[2] ? ' class="zl-ok"' : '') + '>' + esc(z[1]) + '</b></div>';
   if (W.NF && W.NF.akteHtml) h += safe(() => W.NF.akteHtml(p), '');   /* 32-NACHF: Nachfolger / Ablöse */
+  if (W.WG && W.WG.akteHtml) h += safe(() => W.WG.akteHtml(p), '');   /* LW3-1: Herkunft, Vorbild, Antrieb */
   if (r.z) { const hh = haushalt(p), have = Math.max(0, Math.min(r.z.g, /^haus|villa/.test(r.z.k) ? hhGeld(hh) : Math.max(0, p.geld || 0))), pc = Math.round(100 * have / Math.max(1, r.z.g));
     h += '<div class="zl-sp"><small>' + esc(tx(T.spart, { z: tx(T['z_' + r.z.k]), a: fmt(have), b: fmt(r.z.g) })) + '</small><i class="zl-bar" aria-hidden="true"><i style="width:' + pc + '%"></i></i></div>';
     if (lvl(p) >= 3) { const src = [r.bn, r.pn].find(x => x && (x.zk || x.k) === r.z.k) || {}; const f = src.fehlt === 'leer' ? 'f_leer' : have < r.z.g ? (r.z.k === 'pacht' && (p.geld || 0) >= r.z.g / 1.5 ? 'f_polster' : 'f_geld') : (/^haus/.test(r.z.k) && !(r.pn && r.pn.kauf) ? 'f_platz' : 'f_bald');
