@@ -25,7 +25,9 @@ const DEF = {
       B(1, ['hof', 'orchard'], 0.6, L('Kürbisse', 'Pumpkins')), B(2, ['videothek', 'kino'], 0.5, L('Grusel-Videos', 'Spooky videos')), B(3, ['modeladen'], 0.5, L('Masken', 'Masks')), B(0, ['suesswaren', 'kiosk'], 0.8, L('Zuckerwatte', 'Candy floss'))] },
   bell: { tage: [33], hp: [33, 18, 20], th: 3, minP: 0, pop: 50, kosten: null, buden: [], nur: { gaertnerei: 0.4, florist: 0.4 } },
 };
-const IDS = Object.keys(DEF), FK = () => window.FKAL, T0 = () => window.FHTXT || {};
+const IDS = Object.keys(DEF);   /* HPLATZ5: weitere Feste melden sich über FHERBST.register an (feste-sommer.js) */
+function register(id, D) { DEF[id] = D; if (!IDS.includes(id)) IDS.push(id); }
+const FK = () => window.FKAL, T0 = () => window.FHTXT || {};
 function st() { const s = S(); if (!s) return null; const f = s.fherbst || (s.fherbst = {}); for (const k of ['hw', 'bez', 'done', 'brief', 'trad']) if (!f[k] || typeof f[k] !== 'object') f[k] = {}; if (!Array.isArray(f.gz)) f.gz = []; return f; }
 const rathausOk = () => safe(() => S().b.some(b => b.t === 'rathaus' && !b.closed), false);
 const aktiv = id => { const s = S(), D = DEF[id]; return !!(s && D && !window.FOGWICK_DEMO && rathausOk() && s.people.length >= D.pop); };
@@ -47,6 +49,7 @@ const wahlJahr = (id, y) => { const w = st().hw[id + y]; return w == null ? 0 : 
 // ---------- Schmuck am Platz (für HPLATZ.teil über FKAL.schmuck) ----------
 function schmuck(pid) { const s = S(); if (!s) return null; const fa = festAm(dJ(s.day)); if (!fa || !aktiv(fa.id) || pid !== FK().platzId()) return null; const D = DEF[fa.id], y = fj(s.day), w = wahlJahr(fa.id, y), P = platzStufe();
   const arten = hatBuden(fa.id) ? zuordnung(fa.id).map(z => z.art) : [];
+  if (D.kernFn) { const K = D.kernFn(w, P, y); return Object.assign({ fest: fa.id, th: D.th, zu: fa.ph === 'aufbau' ? 1 : 0, arten, an: 1, sn: D.sn ? 1 : 0, deko: D.deko || null }, K); }   /* HPLATZ5 */
   let kern = null; if (fa.id === 'harvest') kern = w >= 2 ? 1 : 0; else if (fa.id === 'hollow') kern = P >= 3 ? 3 : 2; else if (fa.id === 'bell') kern = 4;
   if (fa.id === 'hollow' && P < 2) return { fest: fa.id, th: D.th, zu: 1, arten: [], kern, an: w >= 1 ? 1 : 0, nurKern: 1 };
   return { fest: fa.id, th: D.th, zu: fa.ph === 'aufbau' ? 1 : 0, arten, kern, an: fa.id === 'hollow' ? (w >= 1 ? 1 : 0) : 1 }; }
@@ -56,7 +59,7 @@ function abrechnung(dj, y) { const fa = festAm(dj); if (!fa || fa.ph !== 'markt'
   return { id: fa.id, Z: hatBuden(fa.id) ? zuordnung(fa.id, true) : [], halb: w < 1 ? 0.5 : 1, uebrig: D.uebrigTag != null && D.uebrigTag !== dj ? 0 : (D.uebrig || 0), nur: D.nur || null }; }
 const marktTag = dj => { const fa = festAm(dj); return !!(fa && fa.ph === 'markt' && fa.id !== 'bell' && aktiv(fa.id) && hatBuden(fa.id)); };
 // ---------- Höhepunkt ----------
-const name = id => tx((T0().name || {})[id]) || id;
+const name = id => { const D = DEF[id]; if (D && D.nameFn) { const n = D.nameFn(zielJahr(id)); if (n) return n; } return tx((T0().name || {})[id]) || id; };
 function holen(id, bis, kinder) { const s = S(); if (!window.PEOPLE || !window.FESTORT) return 0; const r = FESTORT.ortVon('platz'); if (!r) return 0; let sl = []; try { sl = FESTORT.slots(r, FESTORT.platzDaten(r)); } catch (e) { return 0; }
   const frei = p => p.st !== 'away' && !p.verletzt && (p.age | 0) >= (kinder ? 4 : 6) && !(p.act && (p.act.type === 'schule' || p.act.type === 'bus' || p.act.type === 'fest' || p.act.fest === id)) && (!kinder || (p.age | 0) < 13);
   { const pid = FK() && FK().platzId(), I = pid && window.HPLATZ ? HPLATZ.info(pid) : null, kd = I && I.kern, frei2 = q => !(kd && id !== 'harvest' && q.x >= kd[0] && q.x < kd[0] + 3 && q.y >= kd[1] && q.y < kd[1] + 3); sl = sl.filter(frei2); }   // nicht in den Kürbisberg/Kerzenkreis stellen
@@ -65,19 +68,19 @@ function holen(id, bis, kinder) { const s = S(); if (!window.PEOPLE || !window.F
 const landleute = new Set(['hof', 'farmstand', 'orchard', 'dairyfarm', 'huehner', 'muehle', 'landhandel', 'imkerei']);
 function hoehepunkt() { const s = S(), f = st(), dj = dJ(s.day), h = stunde(), y = fj(s.day);
   for (const id of IDS) { const D = DEF[id]; if (dj !== D.hp[0] || !aktiv(id)) continue; const k = id + y, d = f.done[k] || (f.done[k] = {});
-    if (h >= D.hp[1] - 0.6 && h < D.hp[2] && !d.geholt) { d.geholt = 1; d.n = holen(id, D.hp[2]); }   /* HPLATZ4: Kinder gehen bei Hollow's Eve von Tür zu Tür (runde) */
+    if (h >= D.hp[1] - 0.6 && h < D.hp[2] && !d.geholt) { d.geholt = 1; d.n = holen(id, D.hp[2]); if (D.kinder) holen(id, D.hp[2], 1); }   /* HPLATZ4: Kinder gehen bei Hollow's Eve von Tür zu Tür (runde) */
     if (h >= D.hp[1] && h < D.hp[2] && !d.wirk) { d.wirk = 1; const w = wahlJahr(id, y);
-      if (D.laune) { for (const p of s.people) { let v = D.laune[w]; if (id === 'harvest') { const b = p.job && safe(() => SIM.bOf(p.job), null); if (b && landleute.has(b.t)) v += 1; } p.mood = Math.max(-10, Math.min(10, (p.mood || 0) + v)); } ruhm(D.ansehen[w]); s.festGlow = Math.max(s.festGlow || 0, 2); }
+      if (D.laune) { for (const p of s.people) { let v = D.laune[w] + (D.launePlus ? D.launePlus(p) : 0); if (id === 'harvest') { const b = p.job && safe(() => SIM.bOf(p.job), null); if (b && landleute.has(b.t)) v += 1; } p.mood = Math.max(-10, Math.min(10, (p.mood || 0) + v)); } ruhm(Math.round(D.ansehen[w] * (D.ansehenK ? D.ansehenK(y) : 1))); if (D.beiWirk) safe(() => D.beiWirk(w, y)); s.festGlow = Math.max(s.festGlow || 0, 2); }
       if (id === 'bell') for (const p of s.people) if (typeof p.stress === 'number') p.stress = Math.max(0, p.stress - 10);
-      safe(() => ui.banner(tx((T0().banner || {})[id]), id === 'hollow' ? '#ffb060' : id === 'bell' ? '#e8e0c8' : '#ffe08a'));
+      safe(() => ui.banner(D.bannerFn ? D.bannerFn(y) : tx((T0().banner || {})[id]), id === 'hollow' ? '#ffb060' : id === 'bell' ? '#e8e0c8' : '#ffe08a'));
       try { window.SND && (SND.jingle && id !== 'bell' ? SND.jingle('fest') : SND.play('star')); } catch (e) { /* egal */ }
-      f.gz.push({ d: s.day + 1, id, w, y, sieger: id === 'harvest' ? sieger() : null }); } } }
+      f.gz.push({ d: s.day + 1, id, w, y, sieger: id === 'harvest' ? sieger() : D.gzName ? safe(() => D.gzName(w, y), null) : null, z: D.gzZeile ? safe(() => D.gzZeile(y), null) : null }); } } }
 function ruhm(v) { const s = S(); if (window.G && G.debug && G.debug.fame) { try { G.debug.fame(v, 'fest'); return; } catch (e) { /* egal */ } } s.ansehen = (s.ansehen || 0) + v; }
 function sieger() { const s = S(); const hf = s.people.filter(p => { const b = p.job && safe(() => SIM.bOf(p.job), null); return b && (b.t === 'hof' || b.t === 'orchard' || b.t === 'farmstand'); }); if (!hf.length) return null; const p = hf[(Math.random() * hf.length) | 0]; return safe(() => PEOPLE.name(p), p.first); }
 function zeitung() { const s = S(), f = st(); if (!f.gz.length || !window.NEWS) return; const h = stunde();
   for (const g of f.gz.slice()) { if (s.day < g.d || (s.day === g.d && h < 7)) continue; f.gz.splice(f.gz.indexOf(g), 1); const Z = (T0().gz || {})[g.id]; if (!Z) continue; const kopf = tx(T0().gzKopf) + ': ';
     const add = t => safe(() => NEWS.add({ k: 'fest_gz', cat: 'meldung', ic: 'fest', col: 'blau', t }));
-    add(kopf + tx(Z.w[Math.min(g.w, Z.w.length - 1)])); if (g.sieger && Z.sieger) add(kopf + fill(tx(Z.sieger), { n: g.sieger })); if (Z.wilma) add(kopf + tx(Z.wilma)); } }
+    add(kopf + (g.z || tx(Z.w[Math.min(g.w, Z.w.length - 1)]))); if (g.sieger && Z.sieger) add(kopf + fill(tx(Z.sieger), { n: g.sieger })); if (Z.wilma) add(kopf + tx(Z.wilma)); } }
 // ---------- Briefe (2 Tage vorher, nie als Fenster) ----------
 function rosie() { return safe(() => { const p = S().people.find(q => q.main && q.first === 'Rosie'); return p ? PEOPLE.name(p) : 'Rosie Crane'; }, 'Rosie Crane'); }
 function brief(k, B0, p) { const f = st(); if (!B0 || f.brief[k] || !window.G || !G.post || !G.post.add) return; f.brief[k] = 1; try { window.SND && SND.play('brief'); } catch (e) { /* egal */ }
@@ -107,13 +110,23 @@ function laternenListe() { const s = S(), y = fj(s.day), k = y + ':' + (SIM.terV
     if (!(road(x + 1, y0) || road(x - 1, y0) || road(x, y0 + 1) || road(x, y0 - 1))) continue; if (LZ.some(q => Math.abs(q[0] - x) + Math.abs(q[1] - y0) < 3)) continue; LZ.push([x, y0, (x * 7 + y0) & 3]); if (LZ.length >= 40) break; }
   LZ.sort((a, b) => a[0] + a[1] - b[0] - b[1]); return LZ; }
 // ---------- HPLATZ4: Wilma um 21:40 (Hollow's Eve) – eine stille sechste Gestalt am Platzrand, ohne Schatten; um 21:40 ist sie fort ----------
-function wilmaPos() { const pid = FK().platzId(), I = pid && window.HPLATZ ? HPLATZ.info(pid) : null; if (!I || !I.kern) return null; return [(I.kern[0] - 0.5) * T, (I.kern[1] + 3.5) * T]; }   // vorn links am Kern, zur Kamera hin
+let WP = null, wpK = '';
+function wilmaPos() { const pid = FK().platzId(), I = pid && window.HPLATZ ? HPLATZ.info(pid) : null; if (!I || !I.kern) return null; const k = pid + ':' + I.kern + ':' + (SIM.occVer | 0) + ':' + S().day; if (wpK === k) return WP; wpK = k; WP = null;   /* HPLATZ5: freies Feld am Kern, nicht hinter einer Bude */
+  const bu0 = new Set(safe(() => HPLATZ.budenPlaetze(pid), []).map(q => q[0] + ',' + q[1])), F = window.FLAECHE, PL = F && safe(() => F.inhalt(pid), null), bu1 = new Set(bu0);
+  if (PL) for (const t of [].concat(PL.teile || [], PL.gross || [])) { if (t.x == null || t.k === 'pflaster') continue; const w = t.w || t.s || 1, hh = t.h || t.s || 1; for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) bu1.add((t.x + i) + ',' + (t.y + j)); }   // auch Laternen, Bänke, Pavillon, Bühne
+  const k0 = I.kern;
+  const cw = (x, y) => safe(() => SIM.canWalk(x, y), false), innen = (x, y) => !!(F && F.at && F.at(x, y) === pid);
+  for (const pass of [0, 1, 2]) { const bu = pass === 2 ? bu0 : bu1, C = []; for (let dy = -3; dy <= 6; dy++) for (let dx = -3; dx <= 6; dx++) { const x = k0[0] + dx, y = k0[1] + dy;
+      if (bu.has(x + ',' + y) || (x >= k0[0] && x < k0[0] + 3 && y >= k0[1] && y < k0[1] + 3) || !cw(x, y) || (pass !== 1) !== innen(x, y)) continue;
+      const vorn = [[x + 1, y], [x, y + 1], [x + 1, y + 1]]; if (vorn.some(([a, b]) => bu.has(a + ',' + b) || (pass === 1 && !innen(a, b) && !cw(a, b)))) continue; C.push([x, y, dx + dy - Math.abs(dx - dy) * 0.6]); }
+    if (C.length) { C.sort((a, b) => b[2] - a[2]); WP = [C[0][0] * T + 8, C[0][1] * T + 10]; break; } }   // 0: frei im Platz · 1: am Platzrand · 2: Notfall
+  return WP; }
 // Zeichnen (render.js-Haken über FKAL.wagen, Figuren-Tiefe): Laternen der Kinder, Straßen-Kürbisse, Wilma
 function zeichne(spr, lit, OX, OY, cx, cy, VW, VH) { const s = S(); if (!s || !window.WART) return; const dj = dJ(s.day), h = stunde(), y = fj(s.day); if (dj < 29 || dj > 31 || !aktiv('hollow')) return;
   const put = (sp, wx, wy, d, a) => { if (!sp) return; const X = Math.round(OX + (wx - 8) - (wy - 8) - sp.ax), Y = Math.round(OY + (wx - 8 + wy - 8) / 2 - sp.ay); if (X - cx > (VW || 4000) + 8 || Y - cy > (VH || 4000) + 8 || X + sp.w - cx < -8 || Y + sp.h - cy < -8) return; if (a != null && lit) lit(sp, X, Y, a, cx, cy, d); else spr(sp, X, Y, cx, cy, d); };
   if (wahlJahr('hollow', y) >= 2) for (const [x, y0, v] of laternenListe()) put(WART.model('hp_kuerbislicht', v), x * T + 8, y0 * T + 8, x * T + y0 * T + 14);
   if (dj === 31 && h >= 17.8 && h < 22) for (const p of s.people) { const a = p.act; if (!a || p.st === 'in' || p.st === 'away' || !(a.fest === 'hollow' || (a.then && a.then.fest === 'hollow')) || (p.age | 0) >= 13) continue; put(WART.model('hp_kind', (p.id % 4)), p.x, p.y, p.x + p.y + 2); }
-  if (dj === 31 && h >= 21 && h < 21 + 40 / 60) { const w = wilmaPos(); if (w) put(WART.model('hp_gestalt', 0), w[0], w[1], w[0] + w[1] + 40, 0.72 + 0.08 * Math.sin(performance.now() / 900)); } }
+  if (dj === 31 && h >= 21 && h < 21 + 40 / 60) { const w = wilmaPos(); if (w) put(WART.model('hp_gestalt', 0), w[0], w[1], w[0] + w[1] + 40, (window.G && G.zoomScale || 1) >= 3.9 ? null : 0.72 + 0.08 * Math.sin(performance.now() / 900)); }   /* HPLATZ5: ganz nah (Nah-Detail-Ebene ab Zoom 4) deckend, sonst durchscheinend */ }
 // ---------- HPLATZ4: Lantern Fair am Erntefest: ganztägig offen, +30 % (als Fest-Öffnung gutgeschrieben) ----------
 function fairBonus(dj) { const s = S(), f = st(), y = fj(s.day - 1); if (!DEF.harvest.tage.includes(dj) || !aktiv('harvest')) return 0; const k = 'fair' + y + ':' + dj; if (f.brief[k]) return 0; f.brief[k] = 1; let g = 0;
   for (const b of s.b) { if (b.t !== 'jahrmarkt' || b.closed) continue; const d = safe(() => SIM.DB(b), null); if (!d || !d.gewinn) continue; const v = Math.round(d.gewinn / ((G.MONTH_DAYS) || 30) * 1.3 * 100) / 100; b.earned = (b.earned || 0) + v; g += v; }
@@ -121,5 +134,5 @@ function fairBonus(dj) { const s = S(), f = st(), y = fj(s.day - 1); if (!DEF.ha
 // ---------- Takt ----------
 function takt() { const s = S(); if (!s || !s.b || !st() || !FK()) return; anwenden(); vorbriefe(); hoehepunkt(); zeitung(); tradition(); runde(); }
 setInterval(() => { try { takt(); } catch (e) { console.warn('FHERBST', e); } }, 500);
-window.FHERBST = { zeichne, laternenListe, tradOk, DEF, IDS, festAm, schmuck, zuordnung, abrechnung, marktTag, waehle, wahlAnzeige, jedesJahr, planVon, hatBuden, aktiv, name, zielJahr, wahlFest, get state() { return st(); }, takt, test: { hoehepunkt, anwenden, zeitung, holen, tradition, runde, fairBonus, get ru() { return RU; } } };
+window.FHERBST = { register, ruhm, holen: (id, bis, k) => holen(id, bis, k), wahlJahr, zeichne, laternenListe, tradOk, DEF, IDS, festAm, schmuck, zuordnung, abrechnung, marktTag, waehle, wahlAnzeige, jedesJahr, planVon, hatBuden, aktiv, name, zielJahr, wahlFest, get state() { return st(); }, takt, test: { wilmaPos, hoehepunkt, anwenden, zeitung, holen, tradition, runde, fairBonus, get ru() { return RU; } } };
 })();

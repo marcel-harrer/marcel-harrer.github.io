@@ -18,14 +18,14 @@ const dJ = d => ((d % JAHR) + JAHR) % JAHR, fj = d => 1985 + Math.floor(d / JAHR
 const rathausOk = () => safe(() => S().b.some(b => b.t === 'rathaus' && !b.closed), false);
 // ---------- Kalender-Feste (Daten, alle 8) ----------
 const KAL = [
-  { id: 'bloom', tage: [6, 7], hp: 7, marke: 'bluete', aktiv: 0 },
-  { id: 'founders', tage: [13], hp: 13, marke: 'fahne', aktiv: 0 },
-  { id: 'rock', tage: [18, 19], hp: 19, marke: 'gitarre', aktiv: 0 },
+  { id: 'bloom', tage: [6, 7], hp: 7, aufbau: 5, marke: 'bluete', aktiv: 1 },   /* HPLATZ5: H4 */
+  { id: 'founders', tage: [13], hp: 13, aufbau: 12, marke: 'fahne', aktiv: 1 },
+  { id: 'rock', tage: [18, 19], hp: 19, aufbau: 17, marke: 'gitarre', aktiv: 1 },
   { id: 'harvest', tage: [24, 25], hp: 25, aufbau: 23, marke: 'aehre', aktiv: 1 },   /* H3 */
   { id: 'hollow', tage: [29, 30, 31], hp: 31, aufbau: 28, marke: 'kuerbis', aktiv: 1 },
   { id: 'bell', tage: [33], hp: 33, marke: 'kerze', aktiv: 1 },
   { id: 'frostlight', tage: [36, 37, 38, 39], hp: 38, aufbau: 35, marke: 'tanne', aktiv: 1 },
-  { id: 'mask', tage: [46, 47], hp: 47, marke: 'maske', aktiv: 0 },
+  { id: 'mask', tage: [46, 47], hp: 47, aufbau: 45, marke: 'maske', aktiv: 1 },
 ];
 // Frostlight-Buden in Reihenfolge (Platz-Stufe nimmt die ersten 2/4/7/10). art = Budenbild in platz-art.js (0 Punsch, 1 Lebkuchen, 2 Mandeln, 3 Spielzeug, 4 Strick, 5 Bratwurst, 6 Tannen)
 const FROST = [
@@ -63,7 +63,7 @@ function zuordnung(force) { return zuordnen('frost', FROST, budenZahl(), (st().t
 const bName = b => safe(() => SIM.bn(b), '') || safe(() => G.name(b.t), b.t);
 // Schmuck für den Platz (hauptplatz.js / flaechen-art.js): Aufbau 4. Nov. (zu), Markt 1.–4. Dez. (offen)
 function phase(dj) { if (dj === 35) return 'aufbau'; if (dj >= 36 && dj <= 39) return 'markt'; return null; }
-function schmuck(id) { const s = S(); if (!s || !aktivFest() || id !== platzId()) return null; const ph = phase(dJ(s.day)); if (!ph) return window.FHERBST ? safe(() => FHERBST.schmuck(id), null) : null;   /* H3 */
+function schmuck(id) { const s = S(); if (!s || !aktivFest() || id !== platzId()) return null; const ph = phase(dJ(s.day)); if (!ph) return (window.FHERBST ? safe(() => FHERBST.schmuck(id), null) : null) || (window.FSOMMER ? safe(() => FSOMMER.schmuck(id), null) : null);   /* H3 · HPLATZ5 */
   return { fest: 'frostlight', zu: ph === 'aufbau' ? 1 : 0, arten: zuordnung().map(z => z.art) }; }
 // ---------- Wahl (Tanne / Feuerwerk): direkt, wenn FESTE offen ist, sonst vormerken ----------
 const FE = () => window.FESTE && FESTE.test;
@@ -100,7 +100,7 @@ function rechne(Z, halb, uebrig, nur, snap, rec) { const s = S(); let bude = 0, 
   if (gast) s.gold += gast; const sum = bude + gast + laeden; if (sum) led(sum); rec.gast = gast; rec.laeden = +laeden.toFixed(2); rec.summe = +sum.toFixed(2); return rec; }
 function tagAbrechnung() { const s = S(), f = st(); if (!s || !f) return; const dj = dJ(s.day - 1), y = fj(s.day - 1), snap = f.snap, neu = {};
   if (phase(dj) === 'markt' && aktivFest()) { const w = safe(() => (s.feste.wahl || {})['frostlight' + y], -1); f.log = rechne(zuordnung(true), w == null || w < 1 ? 0.5 : 1, UEBRIG, null, snap, { dj, y, fest: 'frostlight', bude: [] }); }
-  else { const H = window.FHERBST && safe(() => FHERBST.abrechnung(dj, y), null); if (H) f.log = rechne(H.Z, H.halb, H.uebrig, H.nur, snap, { dj, y, fest: H.id, bude: [] }); }   /* H3 */
+  else { let H = window.FHERBST && safe(() => FHERBST.abrechnung(dj, y), null); if (!H && window.FSOMMER) H = safe(() => FSOMMER.abrechnung(dj, y, s.day - 1), null); /* HPLATZ5 */ if (H) f.log = rechne(H.Z, H.halb, H.uebrig, H.nur, snap, { dj, y, fest: H.id, bude: [] }); }   /* H3 */
   for (const b of s.b) if (b.earned != null) neu[b.id] = +(+b.earned).toFixed(3); f.snap = neu; }
 // ---------- Leute schlendern über den Markt (jeder Erwachsene einmal, wenn ein Weg hinführt) ----------
 let lastBes = -1;
@@ -120,7 +120,7 @@ function kosten(art, n) { const A = A0(art); if (!A) return 0; let g = 0; for (l
 const platzArt = art => { const A = A0(art); return A && (A.ort === 'platz' || A.ort === 'markt'); };
 function belegtAm(tag) { const f = st(); return f.eig.filter(e => tag >= e.tag && tag < e.tag + e.dauer); }
 function kannTag(tag, art) { const s = S(); if (tag <= s.day) return 'vorbei'; const dj = dJ(tag); if (platzArt(art) && KAL.some(k => k.aktiv && k.tage.includes(dj)) && aktivFest()) return 'kalender';
-  if (belegtAm(tag).length) return 'belegt'; return null; }
+  if (belegtAm(tag).length) return 'belegt'; { const A = A0(art); if (A && A.minP >= 2 && safe(() => HPLATZ.info(platzId()).stufe, 0) < A.minP) return 'stufe' + Math.min(3, A.minP); }   /* HPLATZ5 */ return null; }
 function satt(tag) { const f = st(); return f.eig.some(e => e.tag < tag && tag - (e.tag + e.dauer - 1) < 4 && tag > e.tag + e.dauer - 1) || (f.letztEnde != null && tag > f.letztEnde && tag - f.letztEnde < 4); }   // nur frühere eigene Feste zählen
 function eintragen(art, tag, dauer) { const s = S(), f = st(); const A = A0(art); if (!A || f.eig.length >= MAXEIG) return 'voll'; dauer = Math.max(1, Math.min(DAUER[art] || 1, dauer | 0));
   for (let i = 0; i < dauer; i++) { const g = kannTag(tag + i, art); if (g) return g; } const g = kosten(art, dauer); if (s.gold < g) return 'geld';
@@ -131,10 +131,10 @@ function eigTakt() { const s = S(), f = st(), h = stunde();
   for (const e of f.eig.slice()) { const i = s.day - e.tag;
     if (i === -2 || (i === -1 && !e.br)) { if (!e.br) { e.br = 1; const A = A0(e.art); if (A) brief('eig', e.tag - s.day === 1 ? T0().erinnerung1 : T0().erinnerung, { fest: tx(A.name), n: e.tag - s.day }); } }
     if (i < 0) continue; if (i >= e.dauer) { f.eig.splice(f.eig.indexOf(e), 1); continue; }
-    if (e.ok[i]) continue; const teil = Math.round((A0(e.art) || { kosten: 0 }).kosten * PREIS[i]);
-    if (h >= 13.5) { e.ok[i] = 'aus'; if (teil) { s.gold += teil; led(teil, 's_l_fest'); } continue; }   // nicht zustande gekommen (z. B. anderes Fest lief): Tagesanteil zurück
-    if (h < 9 || s.fest || safe(() => FESTE.heute(), null) || safe(() => REGIE.busy || REGIE.pending, false)) continue;
-    const g0 = s.gold; let ok = false; try { ok = G.startFest({ art: e.art }); } catch (x) { ok = false; } if (!ok) continue;
+    if (e.ok[i]) continue; const teil = Math.round((A0(e.art) || { kosten: 0 }).kosten * PREIS[i]), AH = A0(e.art) || {}, hpA = !!(AH.hp && window.FSOMMER);   /* HPLATZ5: Planer-Feste mit eigener Uhrzeit */
+    if (h >= (hpA ? AH.von + 2.5 : 13.5)) { e.ok[i] = 'aus'; if (teil) { s.gold += teil; led(teil, 's_l_fest'); } continue; }   // nicht zustande gekommen (z. B. anderes Fest lief): Tagesanteil zurück
+    if (h < (hpA ? AH.von : 9) || s.fest || safe(() => FESTE.heute(), null) || safe(() => REGIE.busy || REGIE.pending, false)) continue;
+    const g0 = s.gold; let ok = false; try { ok = hpA ? FSOMMER.eigStart(e.art) : G.startFest({ art: e.art }); } catch (x) { ok = false; } if (!ok) continue;
     const d = Math.round(g0 - s.gold); if (d > 0) { s.gold += d; led(d, 's_l_fest'); } e.ok[i] = 1; if (s.fest) s.fest.hpEig = { satt: satt(e.tag) && i === 0, idx: i }; if (i === e.dauer - 1) f.letztEnde = e.tag + e.dauer - 1; } }
 // ---------- Briefe (nie als Fenster) ----------
 const T0 = () => window.FKTXT || {};

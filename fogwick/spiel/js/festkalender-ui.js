@@ -10,7 +10,7 @@ const S = () => window.G && G.S, safe = (f, d) => { try { return f(); } catch (e
 const tx = o => { const v = o == null ? '' : typeof o === 'string' ? o : (o[window.LANG] || o.de || ''); return window.pName ? window.pName(v) : v; };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const fill = (s, p) => { if (p) for (const k in p) s = s.split('{' + k + '}').join(p[k]); return s; };
-const en = () => window.LANG === 'en', U = k => tx(((window.FKTXT || {}).ui || {})[k]), N = id => tx(((window.FKTXT || {}).name || {})[id]) || id;
+const en = () => window.LANG === 'en', U = k => tx(((window.FKTXT || {}).ui || {})[k]), N = id => (window.FHERBST && FHERBST.DEF[id] && FHERBST.DEF[id].nameFn ? FHERBST.name(id) : '') || tx(((window.FKTXT || {}).name || {})[id]) || id;   /* HPLATZ5: Centennial */
 const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, en() ? ',' : '.');
 let TAB = 'jahr', VIEW = null; const DUR = {};
 // ---------- Bilder (einmal gebacken) ----------
@@ -69,12 +69,12 @@ function karteFest(id) { const s = S(), Z = FKAL.zuordnung(), pid = FKAL.platzId
 // ---------- Karte: Herbst-Fest (H3) ----------
 function karteHerbst(id) { const s = S(), FH = window.FHERBST, D = FH.DEF[id], H = window.FHTXT || {}, pid = FKAL.platzId(), I = pid && window.HPLATZ ? HPLATZ.info(pid) : null, W = FH.wahlAnzeige(id), bud = FH.hatBuden(id), Z = bud ? FH.zuordnung(id) : [], halb = W.w < 1 ? 0.5 : 1;
   const quer = safe(() => matchMedia('(orientation:landscape)').matches, false), marke = (FKAL.KAL.find(k => k.id === id) || {}).marke;
-  let h = '<div class="fk-karte"><div class="fk-l"><div class="fk-kk"><img alt="" src="' + ic(marke) + '"><div><b>' + esc(N(id)) + '</b>' + (en() ? '' : ' <small>(' + esc(tx(H.zusatz[id])) + ')</small>') + '<small>' + esc(tx(H.datum[id])) + '</small></div><button class="ghost fk-zu" data-fkback="1">' + esc(U('zurueck')) + '</button></div>';
-  const kern = id === 'harvest' ? (W.w >= 2 ? 1 : 0) : id === 'hollow' ? ((I && I.stufe >= 3) ? 3 : 2) : 4;
-  const bild = '<div class="fk-bild fk-herbst"><img alt="" src="' + modelBild('hp_hkern', kern | 8) + '">' + Z.slice(0, 2).map(z => '<img alt="" src="' + modelBild('hp_bude', (z.art & 7) | 32 | (D.th << 6)) + '">').join('') + '</div>'
+  let h = '<div class="fk-karte"><div class="fk-l"><div class="fk-kk"><img alt="" src="' + ic(marke) + '"><div><b>' + esc(FH.name(id)) + '</b>' + (en() ? '' : ' <small>(' + esc(tx(H.zusatz[id])) + ')</small>') + '<small>' + esc(tx(H.datum[id])) + '</small></div><button class="ghost fk-zu" data-fkback="1">' + esc(U('zurueck')) + '</button></div>';
+  const K = D.kernFn ? safe(() => D.kernFn(Math.max(0, W.w), I ? I.stufe : 0, FKAL.fj(s.day)), {}) || {} : null, kern = K ? K.kern : id === 'harvest' ? (W.w >= 2 ? 1 : 0) : id === 'hollow' ? ((I && I.stufe >= 3) ? 3 : 2) : 4;   /* HPLATZ5 */
+  const bild = '<div class="fk-bild fk-herbst">' + (kern != null ? '<img alt="" src="' + modelBild(K && K.kernM || 'hp_hkern', kern | 8) + '">' : K && K.deko ? '<img alt="" src="' + modelBild(K.deko.m, K.deko.ks[0] | 8) + '">' : '') + Z.slice(0, 2).map(z => '<img alt="" src="' + modelBild('hp_bude', (z.art & 7) | 32 | (D.th << 6)) + '">').join('') + '</div>'
     + '<small class="fk-ort">' + esc(id === 'bell' ? tx(H.still) : bud ? fill(U('ortPlatz'), { p: I.name, n: Z.length }) : tx((H.ohneBuden || {})[id] || '')) + '</small>';
   if (!quer) h += bild;
-  if (D.kosten) { const lab = tx(H.wahl[id]); h += '<div class="fk-wahl"><small>' + esc(tx(H.wahlKopf[id])) + '</small><div class="fk-b3">' + [0, 1, 2].map(i => '<button class="' + (W.w === i || (W.w < 0 && i === 0) ? 'pri' : 'ghost') + '" data-fkw="' + id + ':' + i + '"' + (W.bezahlt ? ' disabled' : '') + '>' + esc(lab[i]) + '</button>').join('') + '</div></div>';
+  if (D.kosten) { const lab = tx(H.wahl[id]); h += '<div class="fk-wahl"><small>' + esc(tx(H.wahlKopf[id])) + '</small><div class="fk-b3"' + (lab.length === 2 ? ' style="grid-template-columns:repeat(2,minmax(0,1fr))"' : '') + '>' + lab.map((t0, i) => '<button class="' + (W.w === i || (W.w < 0 && i === 0) ? 'pri' : 'ghost') + '" data-fkw="' + id + ':' + i + '"' + (W.bezahlt ? ' disabled' : '') + '>' + esc(lab[i]) + '</button>').join('') + '</div></div>';
     h += '<small class="fk-hin">' + esc(W.bezahlt ? (en() ? 'Set for this year.' : 'Für dieses Jahr festgelegt.') : (en() ? 'Paid on the morning of the first day. Change it any time until then.' : 'Wird am Morgen des ersten Festtags bezahlt. Bis dahin jederzeit änderbar.')) + '</small>'; }
   if (id === 'hollow') h += '<small class="fk-hin">' + esc(tx(H.gruselHin)) + '</small>';
   const pl = FKAL.state.plan[id], jj = D.kosten ? '<label class="fk-jj"><input type="checkbox" data-fkjj="' + id + '"' + (pl && pl.jedes ? ' checked' : '') + '> ' + esc(U('jedes')) + '</label>' : ''; if (!quer) h += jj;
@@ -92,10 +92,10 @@ function karteTag(abs) { const s = S(), dj = FKAL.dJ(abs), drin = FKAL.belegtAm(
   if (FKAL.satt(abs)) h += '<small class="fk-hin">' + esc(U('satt')) + '</small>';
   h += '<small class="fk-hin">' + esc(U('anzahlung')) + '</small></div><div class="fk-r"><ul class="fk-arten">';
   const AR = safe(() => FESTORT.ARTEN, {}); let n = 0;
-  for (const art in AR) { const A = AR[art]; if (A.ohne && safe(() => FESTORT.ortVon(A.ohne), null)) continue; const ort = safe(() => FESTORT.ortVon(A.ort), null) || (A.ort === 'markt' ? safe(() => FESTORT.ortVon('platz'), null) : null);
+  for (const art in AR) { const A = AR[art]; if (A.ohne && !A.hp && safe(() => FESTORT.ortVon(A.ohne), null)) continue; const ort = safe(() => FESTORT.ortVon(A.ort), null) || (A.ort === 'markt' ? safe(() => FESTORT.ortVon('platz'), null) : null);
     const mx = FKAL.DAUER[art] || 1, d = Math.max(1, Math.min(mx, DUR[art] || 1)), g = FKAL.kosten(art, d); let grund = vor ? 'vorbei' : FKAL.state.eig.length >= FKAL.MAXEIG ? 'voll' : null; if (!grund) for (let i = 0; i < d && !grund; i++) grund = FKAL.kannTag(abs + i, art);
     if (!grund && s.gold < g) grund = 'geld'; n++;
-    h += '<li class="fk-art' + (ort ? '' : ' aus') + '"><div><b>' + esc(tx(A.name)) + '</b><small>' + esc(ort ? safe(() => FESTORT.ortText(art), '') + ' · ' + fmt(A.kosten) + '\u00a0G ' + (en() ? 'a day' : 'je Tag') : fill(U('braucht'), { x: tx((FESTORT.ORTE[A.ort] || {}).need) })) + '</small>' + (ort && grund ? '<small class="fk-warn">' + esc(U(grund)) + '</small>' : '') + '</div>';
+    h += '<li class="fk-art' + (ort ? '' : ' aus') + '"><div><b>' + esc(tx(A.name)) + '</b><small>' + esc(ort ? safe(() => FESTORT.ortText(art), '') + ' · ' + fmt(A.kosten) + '\u00a0G ' + (en() ? 'a day' : 'je Tag') : ((n0) => /^(braucht|needs)/i.test(n0) ? n0 : fill(U('braucht'), { x: n0 }))(tx((FESTORT.ORTE[A.ort] || {}).need))) + '</small>' + (ort && grund ? '<small class="fk-warn">' + esc(U(grund)) + '</small>' : '') + '</div>';
     if (ort) h += '<div class="fk-da">' + (mx > 1 ? '<button class="ghost" data-fkd="' + art + ':-1"' + (d <= 1 ? ' disabled' : '') + '>−</button><span>' + esc(d === 1 ? U('einTag') : fill(U('tage'), { n: d })) + '</span><button class="ghost" data-fkd="' + art + ':1"' + (d >= mx ? ' disabled' : '') + '>+</button>' : '<span>' + esc(U('einTag')) + '</span>') +
       '<button class="pri" data-fkein="' + art + ':' + d + '"' + (grund ? ' disabled' : '') + '>' + esc(fill(U('eintragen'), { g: fmt(g) })) + '</button></div>';
     h += '</li>'; }
