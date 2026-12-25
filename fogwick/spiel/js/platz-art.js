@@ -327,5 +327,23 @@ def('hp_hkern', 3, 3, 46, (m, v) => { const k = v & 7, an = (v >> 3) & 1, c = 24
   else { for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, x = c + Math.cos(a) * 9, y = c + Math.sin(a) * 9; m.cyl(x, y, 0.7, 0, 1.8, o => { o.c = mixc(lin('#c8dce0'), C.weiss, 0.3); o.sp = 0.8; }); m.cyl(x, y, 0.4, 0, 1.2, o => { o.c = C.creme; }); pk(m, x, y, 1.9, 0, 0, 1, lin('#ffd050'), o => { if (an) o.e = E(lin('#ffb040'), 2.4); o.bias = 1; }); }
     m.cyl(c, c, 2.2, 0, 1.2, o => { o.c = C.stein; }, o => { o.c = C.steinD; }); for (let a = 0; a < Math.PI * 2; a += 0.06) for (let r = 1.6; r <= 2.6; r += 0.4) pk(m, c + Math.cos(a) * r, c + Math.sin(a) * r, 1.4 + (r - 1.6) * 0.2, 0, 0, 1, hash(a * 30 | 0, r * 3 | 0, 256) > 0.2 ? lin('#2c5a34') : C.rot);
     if (an) m.light(c, c, 2, 50, C.warm, 0.7, 'lamp'); } });
-window.PLATZART = { ids: ['hp_bude', 'hp_feuerkorb', 'hp_krippe', 'hp_chor', 'hp_fahnenmast', 'hp_uhr', 'hp_buehne', 'hp_fahnen', 'hp_pavillon', 'hp_hdeko', 'hp_hkern'] };
+// ====================== HPLATZ4: Hollow's-Eve-Kleinteile ======================
+//  hp_kind      1×1  Kinder-Ausrüstung über der Figur: v 0 Kürbis-Laterne am Stab, 1 + Hexenhut, 2 + Pappkrone, 3 Lampion am Stab
+//  hp_kuerbislicht 1×1  Kürbis mit Kerze am Straßenrand (Laternen entlang der Hauptstraße)
+//  hp_gestalt   1×1  Wilma als Mädchen von damals (blass, altmodisch, Laterne) – leise, nie gruselig; wird halb durchsichtig und ohne Schatten gelegt
+def('hp_kind', 1, 1, 16, (m, v) => { const k = v & 3, x = 10, y = 8;
+  m.rod([x - 1.4, y, 4.2], [x, y, 6.8], 0.14, o => { o.c = C.holzD; }); m.rod([x, y, 6.8], [x + 0.4, y, 5.6], 0.06, o => { o.c = C.creme; });
+  if (k === 3) kugel(m, x + 0.4, y, 5, 1, o => { o.c = mixc(C.rot, C.weiss, 0.2); o.e = E(lin('#ff7040'), 1.8); o.bias = 1; });
+  else { m.ell(x + 0.4, y, 4.9, 1.1, 1, 0.9, (o, t, p, X, Y, Z) => { const f = Y > y + 0.35 && Math.abs(X - x - 0.4) < 0.45 && Math.abs(Z - 4.95) < 0.3; o.c = f ? lin('#ffd050') : OR; o.e = f ? E(lin('#ffb030'), 2.2) : E(OR, 0.4); o.bias = 1; }); }
+  if (k === 1) { m.cyl(8, 8, 1.3, 8.6, 8.85, o => { o.c = SW; }, o => { o.c = SW; }); m.cone(8, 8, 0.75, 0.05, 8.85, 2.6, o => { o.c = SW; }); pk(m, 8.4, 8.6, 10.6, 0.3, 0.6, 0.6, lin('#7a3a8a')); }
+  if (k === 2) for (let a = 0; a < Math.PI * 2; a += 0.3) { const z = 8.8 + (Math.floor(a / 0.6) % 2 ? 0.7 : 0); pk(m, 8 + Math.cos(a) * 0.8, 8 + Math.sin(a) * 0.8, z, Math.cos(a), Math.sin(a), 0.3, C.gold, o => { o.bias = 0.8; }); }
+  m.light(x + 0.4, y, 5, 14, lin('#ffa040'), 0.6, 'lamp'); });
+def('hp_kuerbislicht', 1, 1, 18, (m, v) => { ballen(m, 8, 8, 0, 1); kuerbis(m, 7.4, 8.2, 1.8, 2.4, v & 3, 1, 1); if (v & 1) kuerbis(m, 11, 10.6, 0, 1.3, (v + 1) % 3, 0, 0); m.light(7.4, 9.5, 3.5, 22, lin('#ffa030'), 0.85, 'lamp'); });   /* HPLATZ4: größer, auf Strohballen */
+def('hp_gestalt', 1, 1, 16, (m, v) => { const x = 8, y = 8, KL = lin('#c8d4e8'), KL2 = lin('#9aa8c4'), HT = lin('#e8ecf4');
+  for (const dx of [-0.4, 0.4]) m.rod([x + dx, y, 0], [x + dx, y, 2], 0.3, o => { o.c = KL2; o.e = E(KL, 0.7); });
+  m.cone(x, y, 1.6, 0.8, 1.4, 4, (o, t, k) => { o.c = mixc(KL, KL2, k * 0.5); o.e = E(KL, 0.8); }); m.ell(x, y, 5.6, 0.9, 0.7, 0.9, o => { o.c = KL; o.e = E(KL, 0.8); });
+  kugel(m, x, y, 6.9, 0.75, o => { o.c = lin('#e8e4ec'); o.e = E(HT, 0.9); }); m.cyl(x, y, 1.25, 7.3, 7.45, o => { o.c = KL2; }, o => { o.c = KL2; }); m.ell(x, y, 7.6, 0.75, 0.75, 0.45, o => { o.c = KL2; o.e = E(KL, 0.2); });
+  m.rod([x + 0.9, y, 4.6], [x + 1.4, y + 0.2, 3.4], 0.2, o => { o.c = KL; }); m.box(x + 1, y - 0.3, 2.2, x + 1.8, y + 0.5, 3.2, (o, u, z) => { const fr = u < 0.2 || u > 0.6 || z < 0.2 || z > 0.8; o.c = fr ? KL2 : lin('#fff4d8'); if (!fr) o.e = E(lin('#ffe8b0'), 1.6); }, o => { o.c = KL2; });
+  m.light(x + 1.4, y, 2.8, 12, lin('#fff0c8'), 0.5, 'lamp'); });
+window.PLATZART = { ids: ['hp_bude', 'hp_feuerkorb', 'hp_krippe', 'hp_chor', 'hp_fahnenmast', 'hp_uhr', 'hp_buehne', 'hp_fahnen', 'hp_pavillon', 'hp_hdeko', 'hp_hkern', 'hp_kind', 'hp_kuerbislicht', 'hp_gestalt'] };
 })();

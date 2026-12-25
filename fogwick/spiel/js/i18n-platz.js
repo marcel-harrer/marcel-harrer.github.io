@@ -78,6 +78,7 @@ window.FHTXT = {
   vor: { harvest: { t: L('Bald: {fest}', '{fest} soon'), x: [L('In zwei Tagen ist Erntefest. Im Fest-Planer kannst du die Ausstattung wählen – oder es klein lassen, das ist auch schön.', 'The harvest fair is in two days. You can choose the set-up in the festival planner – or keep it small, that’s lovely too.')] },
     hollow: { t: L('Bald: {fest}', '{fest} soon'), x: [L('Übermorgen stellen wir Kürbisse auf. Laternen am Platz? Steht im Fest-Planer.', 'The day after tomorrow the pumpkins come out. Lanterns on the square? It’s in the festival planner.')] },
     bell: { t: L('Der Glockentag', 'Bell evening'), x: [L('Am 2. November läutet abends die Glocke. Nichts zu planen – komm einfach vorbei.', 'On November 2nd the bell tolls in the evening. Nothing to plan – just come by.')] } },
+  trad: { t: L('Eine Tradition', 'A tradition'), x: [L('Drei Jahre in Folge – {fest} gehört jetzt einfach zu Fogwick. Die Buden laufen ein bisschen besser, und die Leute bauen selbst mit auf. Das spart uns ein Viertel.', 'Three years running – {fest} simply belongs to Fogwick now. The stalls do a little better, and folks help put things up. That saves us a quarter.')] },
   arm: { t: L('Kleiner diesmal', 'Small this time'), x: [L('Für {fest} reicht die Kasse gerade nicht – wir machen es klein. Keiner nimmt uns das übel.', 'The till won’t quite stretch for {fest} – we’ll keep it small. Nobody minds.')] },
 };
 })();

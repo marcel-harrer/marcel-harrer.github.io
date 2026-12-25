@@ -159,7 +159,7 @@ function wagenTakt() { const s = S(), z = wagenZiel(); if (!z) { WG = null; wgK 
   const H = s.people.filter(p => (p.age | 0) >= 18 && (p.age | 0) < 65 && p.st !== 'away' && !p.verletzt && p.act && (p.act.type === 'zuhause' || (p.act.type === 'freizeit' && !p.act.fest))).slice(0, 2), m = z.m;
   H.forEach((p, i) => { const x = Math.round(m[0]) + (i ? 1 : -1), y = Math.round(m[1]); if (!safe(() => SIM.canWalk(x, y), false)) return; try { PEOPLE.go(p, { see: 1, x, y }, { type: 'freizeit', see: 1, aussen: 1, until: s.tick + 3 * TPH, fx: x * T + 6, fy: y * T + 8, fest: 'aufbau' }); } catch (e) { /* egal */ } }); }
 // render.js-Haken (// HPLATZ): Lieferwagen als ein Sprite in Figuren-Tiefe
-function wagen(spr, OX, OY, cx, cy) { if (!WG || !window.SLART2) return; const nacht = safe(() => SIM.dayLight().dark > 0.4, false), sp = safe(() => SLART2.model('van', { dir: WG.dir, liv: 'ware', lights: nacht ? 1 : 0, open: 1 }), null); if (!sp) return;
+function wagen(spr, OX, OY, cx, cy, lit, VW, VH) { if (window.FHERBST && FHERBST.zeichne) safe(() => FHERBST.zeichne(spr, lit, OX, OY, cx, cy, VW, VH));   /* HPLATZ4 */ if (!WG || !window.SLART2) return; const nacht = safe(() => SIM.dayLight().dark > 0.4, false), sp = safe(() => SLART2.model('van', { dir: WG.dir, liv: 'ware', lights: nacht ? 1 : 0, open: 1 }), null); if (!sp) return;
   const wx = WG.x * T + 8, wy = WG.y * T + 8; spr(sp, Math.round(OX + (wx - 8) - (wy - 8) - sp.ax), Math.round(OY + (wx - 8 + wy - 8) / 2 - sp.ay), cx, cy, wx + wy - 10); }
 // ---------- Kalenderblatt über dem Rathaus (2 Tage vor einem Fest, nicht modal; Tipp öffnet den Kalender) ----------
 let MK = null;
