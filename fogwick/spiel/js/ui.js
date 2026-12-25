@@ -8,6 +8,30 @@ const GAME_VERSION = window.GAME_VERSION = '0.30';   // Spielversion – nur hie
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let sheetKind = null, sheetObj = null, newConfirm = false, sheetT = 0;
 const GG = () => window.G || {};
+// 32-SCHRIFT: „Größere Schrift“ (Hauptmenü menu.js bzw. Spiel-Menü, localStorage fogwick_settings.big) gilt im ganzen Spiel.
+// Zentral: <html class="fw-big"> setzt --fzg (1,18; kleine Bildschirme 1,15). Jede Schriftgröße/Zeilenhöhe in px aus allen Stylesheets
+// (auch später nachgeladenen) wird einmal zu calc(Npx * var(--fzg, 1)) – AUS = 1 = genau wie vorher. Firmen-Menü (firmen.js) rechnet mit --fz = --fzg.
+const SCHRIFT = window.SCHRIFT = (() => {
+  const K = 'fogwick_settings', RX = /^(-?\d*\.?\d+)px$/, done = new WeakSet();
+  const get = () => { try { return !!JSON.parse(localStorage.getItem(K) || '{}').big; } catch (e) { return false; } };
+  const fix = rules => { for (const r of rules) { const s = r.style; if (s && r.type === 1) for (const p of ['font-size', 'line-height']) { const v = s.getPropertyValue(p), m = v && RX.exec(v.trim()); if (m && +m[1]) s.setProperty(p, 'calc(' + m[1] + 'px * var(--fzg, 1))', s.getPropertyPriority(p)); }
+    if (r.cssRules && r.cssRules.length) fix(r.cssRules); } };
+  const scan = () => { for (const sh of document.styleSheets) { if (done.has(sh)) continue; let rs = null; try { rs = sh.cssRules; } catch (e) { /* fremde Datei */ } done.add(sh); if (rs) try { fix(rs); } catch (e) { /* egal */ } } };
+  let q = 0; const bald = () => { if (q) return; q = 1; Promise.resolve().then(() => { q = 0; scan(); }); };
+  const css = document.createElement('style'); css.id = 'k32schrift';
+  css.textContent = ':root{--fzg:1}html.fw-big{--fzg:1.18}@media (max-width:420px),(max-height:460px){html.fw-big{--fzg:1.15}}'
+    + 'html.fw-big #sheet .row,html.fw-big #sheet .kgo-r,html.fw-big .tabs{flex-wrap:wrap}';   /* Knopfreihen brechen um statt überzulaufen */
+  document.head.appendChild(css);
+  const apply = () => { document.documentElement.classList.toggle('fw-big', get()); };
+  const set = v => { let o = {}; try { o = JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (e) { o = {}; } o.big = !!v; try { localStorage.setItem(K, JSON.stringify(o)); } catch (e) { /* egal */ } apply(); };
+  apply(); scan();
+  try { new MutationObserver(bald).observe(document.head, { childList: true, subtree: true, characterData: true }); } catch (e) { /* egal */ }
+  const boot = () => { try { new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeName === 'STYLE' || n.nodeName === 'LINK') return bald(); }).observe(document.body, { childList: true }); } catch (e) { /* egal */ } scan(); };
+  if (document.body) boot(); else document.addEventListener('DOMContentLoaded', boot);
+  setInterval(scan, 2000);   /* Sicherheitsnetz (kostet fast nichts: nur neue Stylesheets) */
+  addEventListener('storage', e => { if (e.key === K) apply(); });
+  return { get on() { return get(); }, set, apply, scan };
+})();
 const has = k => (I18N[LANG] && I18N[LANG][k] !== undefined) || I18N.de[k] !== undefined;
 const tt = (...ks) => { for (const k of ks) if (has(k)) return t(k); return null; };
 const T = (k, p) => { try { return t(k, p); } catch (e) { return k; } };
@@ -628,6 +652,64 @@ function gDoneHtml(art, list) { if (!list.length) return ''; const neu = gSeenIn
   const fertig = neu.map(o => '<div class="kg-act kfertig"><b>' + haken() + ' ' + esc(o.title) + '</b><em>' + esc(t('w2_erl', { g: fmt(o.gold) })) + '</em></div>').join('');
   const rest = list.filter(o => !neu.includes(o));
   return fertig + (rest.length ? '<details class="kdone" data-art="' + art + '"' + (gOpen[art] ? ' open' : '') + '><summary>' + haken() + ' ' + esc(t('w2_erlN', { n: rest.length })) + '</summary><ul>' + rest.map(o => '<li>' + haken() + '<span>' + esc(o.title) + '</span><em>' + esc(o.gold ? t('w2_erl', { g: fmt(o.gold) }) : t('w2_erl0')) + '</em></li>').join('') + '</ul></details>' : ''); }
+// 32-KAP: Kapitel-Block oben im Aufgaben-Fenster – Kapitel 1/2/3 mit Haken bzw. „jetzt: …“, Schritte je Kapitel zum Aufklappen (Liste scrollt selbst).
+// Nach Kapitel 3: „Fogwick gehört dir – freies Spiel“ mit Rückblick und „Was dich noch erwartet“ (Großbauten mit Einwohner-Schwelle, Firmen, Busnetz, Fundstücke). Demo: nur Kapitel 1.
+const KK = { de: { kap: 'Kapitel {n}', kw: 'Kapitel', ks: 'Kap.', jetzt: 'jetzt: {t}', bald: 'Startet mit einem Brief im Rathaus', zu: 'kommt noch', schritt: 'Schritt {a}/{b}', fertig: 'geschafft',
+    frei: 'Fogwick gehört dir – freies Spiel', freiP: 'Die Geschichte ist erzählt. Fogwick wächst weiter, so weit du willst.', rb: 'Rückblick', einw: 'Einwohner', jahre: 'Jahre', alb: 'Album-Seiten', fund: 'Fundstücke', gross: 'Großbauten',
+    ew: 'Was dich noch erwartet', abE: 'ab {n} Einwohnern', nochE: 'noch {n} Einwohner', geht: 'jetzt möglich', gebaut: 'gebaut', firma: 'Firmen mit bis zu {m} Mitgliedern', bus: 'Busnetz mit bis zu {m} Linien', busN: '{n}/{m} Linien', alleF: 'Alle Fundstücke finden',
+    t1: 'Neuer Anfang', t2: 'Das Licht in der Sternwarte', t3: 'Das Signal aus den Hollow Works' },
+  en: { kap: 'Chapter {n}', kw: 'Chapter', ks: 'Ch.', jetzt: 'now: {t}', bald: 'Begins with a letter at the town hall', zu: 'still to come', schritt: 'Step {a}/{b}', fertig: 'complete',
+    frei: 'Fogwick is yours – free play', freiP: 'The story has been told. Fogwick keeps growing, as far as you like.', rb: 'Looking back', einw: 'Residents', jahre: 'Years', alb: 'Album pages', fund: 'Finds', gross: 'Landmarks',
+    ew: 'Still ahead', abE: 'from {n} residents', nochE: '{n} more residents', geht: 'available now', gebaut: 'built', firma: 'Companies with up to {m} members', bus: 'Bus network with up to {m} lines', busN: '{n}/{m} lines', alleF: 'Find every find',
+    t1: 'A New Beginning', t2: 'The Light in the Observatory', t3: 'The Signal from the Hollow Works' } };
+const kkT = (k, o) => { let s = (KK[LANG] || KK.de)[k] || KK.de[k] || k; if (o) for (const n in o) s = s.split('{' + n + '}').join(o[n]); return s; };
+let kkOpen = 0;   /* aufgeklapptes Kapitel (0 = keins) */
+function kkData() { const G = GG(), S0 = G.S; if (!S0 || !window.STORY) return null; const F = S0.flags || {}, demo = !!window.FOGWICK_DEMO, kap = +F.kapitel || 1;
+  const st1 = S0.story || { i: 0, done: {} }, Q1 = safe(() => STORY.quests, []) || [];
+  const l1 = Q1.map((q, i) => ({ title: safe(() => STORY.tx(q.title), q.id), done: !!(st1.done || {})[q.id], active: i === st1.i && !F.kapEnd && !F.free }));
+  const l2 = demo ? [] : safe(() => window.K2 ? K2.list : [], []) || [], l3 = demo ? [] : safe(() => window.K3 ? K3.list : [], []) || [];
+  const c = [{ n: 1, list: l1, ok: !!(F.kapEnd || F.free || (Q1.length && st1.i >= Q1.length)), on: kap < 2 }];
+  if (!demo && window.K2) c.push({ n: 2, list: l2, ok: !!(F.k2end || kap >= 3), on: kap === 2 });
+  if (!demo && window.K3) c.push({ n: 3, list: l3, ok: !!F.k3end, on: kap >= 3 });
+  for (const k of c) { k.t = kkT('t' + k.n); k.dn = k.list.filter(q => q.done).length; }
+  const cu = safe(() => STORY.current, null), ak = c.find(k => !k.ok);
+  return { c, frei: !demo && c.length === 3 && c.every(k => k.ok), ak, cu }; }
+function kkHtml(D) { if (!D) return '';
+  const chip = k => { const st = k.ok ? 'ok' : k === D.ak ? 'now' : 'zu', klick = k.ok || (k === D.ak && k.list.some(q => q.done));
+    return '<span class="kk-c ' + st + (kkOpen === k.n ? ' auf' : '') + (klick ? ' kl" role="button" tabindex="0" data-kk="' + k.n + '"' : '"') + '>' + (k.ok ? haken() : '<i class="kk-d"></i>') + '<span><b class="kk-w">' + esc(kkT('kw')) + '</b><b class="kk-k">' + esc(kkT('ks')) + '</b> ' + k.n + (k === D.ak && k.list.length ? ' · ' + Math.min(k.list.length, k.dn + 1) + '/' + k.list.length : '') + '</span>' + (klick ? '<i class="kk-v"></i>' : '') + '</span>'; };
+  let h = '<div class="kkap"><div class="kk-row">' + D.c.map(chip).join('') + '</div>';
+  if (D.ak) { const k = D.ak, run = k.on && D.cu && (k.n === 1 ? !D.cu.chapter : D.cu.chapter === k.n);
+    h += '<p class="kk-now"><b>' + esc(kkT('kap', { n: k.n })) + ' · ' + esc(k.t) + '</b><span>' + (run ? esc(kkT('jetzt', { t: D.cu.title })) : esc(kkT('bald'))) + '</span></p>'; }
+  const o = D.c.find(k => k.n === kkOpen);
+  if (o) h += '<ul class="kk-l"><li class="kk-h">' + esc(kkT('kap', { n: o.n }) + ' · ' + o.t) + '<em>' + o.dn + '/' + o.list.length + '</em></li>' + o.list.map(q => '<li class="' + (q.done ? 'dn' : q.active ? 'ak' : 'of') + '">' + (q.done ? haken() : '<i class="kk-d"></i>') + '<span>' + esc(q.title) + '</span></li>').join('') + '</ul>';
+  return h + '</div>'; }
+function kkFrei() { const G = GG(), S0 = G.S, pop = S0.people.length, B = G.BDEF || {}, bm = t => safe(() => ui._bm.bName(t), t), hat = t => S0.b.some(b => b.t === t);
+  const gross = Object.keys(B).filter(k => B[k] && B[k].gross && B[k].need && B[k].need.pop).sort((a, b) => B[a].need.pop - B[b].need.pop);
+  const y = safe(() => G.calendar().year, 1985), alb = safe(() => ALBUM.count(), 0), fn = safe(() => FUND.found().length, 0), ft = safe(() => FUND.TOTAL, 0), gb = gross.filter(hat).length;
+  const cell = (k, v) => '<div><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>';
+  const it = (name, sub, ok) => '<li class="' + (ok ? 'dn' : '') + '">' + (ok ? haken() : '<i class="kk-d"></i>') + '<span>' + esc(name) + '</span><em>' + esc(sub) + '</em></li>';
+  const pS = n => pop >= n ? kkT('geht') : kkT('nochE', { n: n - pop });
+  let L = gross.map(k => { const n = B[k].need.pop; return { n, h: it(bm(k), hat(k) ? kkT('gebaut') : kkT('abE', { n }) + ' · ' + pS(n), hat(k)) }; });
+  const mem = 6, mPop = 650; L.push({ n: mPop, h: it(kkT('firma', { m: mem }), pop >= mPop ? kkT('geht') : kkT('abE', { n: mPop }) + ' · ' + pS(mPop), pop >= mPop) });
+  { const nl = safe(() => (S0.busnetz && S0.busnetz.linien || []).length, 0); L.push({ n: 0, h: it(kkT('bus', { m: 4 }), kkT('busN', { n: nl, m: 4 }), nl >= 4) }); }
+  if (ft) L.push({ n: 1e9, h: it(kkT('alleF'), fn + '/' + ft, fn >= ft) });
+  L = L.sort((a, b) => a.n - b.n);
+  return '<div class="kfrei"><h3>' + haken() + ' ' + esc(kkT('frei')) + '</h3><p class="mut sm">' + esc(kkT('freiP')) + '</p><small class="mut">' + esc(kkT('rb')) + '</small><div class="kf-rb">' + cell(kkT('einw'), pop) + cell(kkT('jahre'), y > 1985 ? '1985–' + y : '1985') + cell(kkT('alb'), alb) + cell(kkT('fund'), fn + '/' + ft) + cell(kkT('gross'), gb + '/' + gross.length) + '</div>'
+    + '<small class="mut">' + esc(kkT('ew')) + '</small><ul class="kf-ew">' + L.map(o => o.h).join('') + '</ul></div>'; }
+function kkCss() { if ($('k32kap')) return; const st = document.createElement('style'); st.id = 'k32kap';
+  st.textContent = '#sheet.kgoals .body{overflow-y:auto;overscroll-behavior:contain}'
+    + '#sheet .kkap{margin:0 0 8px}#sheet .kk-row{display:flex;flex-wrap:wrap;gap:6px}#sheet .kk-c{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:3px 10px;border-radius:8px;border:2px solid #b8a888;background:#ece4d2;color:#6a6050;font-size:15px;line-height:1.1;cursor:default;box-sizing:border-box}#sheet .kk-c.kl{cursor:pointer}'
+    + '#sheet .kk-c.ok{border-color:#3f8a3a;background:#dff3d6;color:#2f5a22}#sheet .kk-c.now{border-color:#b8741a;background:#fff1cf;color:#5a3a10}#sheet .kk-c.zu{opacity:.6}#sheet .kk-c.auf{box-shadow:inset 0 0 0 2px rgba(90,60,20,.25)}'
+    + '#sheet .kk-v{border:5px solid transparent;border-top-color:currentColor;transform:translateY(3px);opacity:.7}#sheet .kk-c.auf .kk-v{transform:rotate(180deg) translateY(3px)}'
+    + '#sheet i.kk-d{flex:none;display:inline-block;width:10px;height:10px;margin:0 4px;border-radius:2px;background:#b8a888;box-shadow:0 0 0 2px #ece4d2,0 0 0 3px #b8a888}#sheet .kk-c.now i.kk-d{background:#e8a030;box-shadow:0 0 0 2px #fff1cf,0 0 0 3px #b8741a}'
+    + '#sheet .kk-now{margin:6px 0 0;display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline;font-size:15px;line-height:1.25}#sheet .kk-now b{font-size:15px}#sheet .kk-now span{min-width:0}#sheet .kk-now em{font-style:normal;font-size:13px;color:#7a5a2c;white-space:nowrap}'
+    + '#sheet ul.kk-l,#sheet ul.kf-ew{list-style:none;margin:6px 0 0;padding:0 8px 4px;border:2px solid #b8a888;border-radius:8px;background:#f4eddd;max-height:min(34vh,240px);overflow-y:auto;overscroll-behavior:contain}'
+    + '#sheet ul.kk-l li,#sheet ul.kf-ew li{display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px dashed #c8b898;font-size:14px;line-height:1.2}#sheet ul.kk-l li:first-child,#sheet ul.kf-ew li:first-child{border-top:0}'
+    + '#sheet ul.kk-l li span,#sheet ul.kf-ew li span{flex:1;min-width:0}#sheet ul.kk-l li.dn span{opacity:.8}#sheet ul.kk-l li.of{opacity:.55}#sheet ul.kk-l li.ak span{font-weight:700;color:#5a3a10}#sheet ul.kk-l li.kk-h{font-size:13px;color:#7a5a2c;position:sticky;top:0;background:#f4eddd}#sheet ul.kk-l em,#sheet ul.kf-ew em{margin-left:auto;font-style:normal;font-size:13px;color:#7a5a2c;text-align:right}#sheet ul.kf-ew li.dn em{color:#3f7a3a}'
+    + '#sheet .kfrei{margin:4px 0 8px;padding:8px 10px;border:2px solid #3f8a3a;border-radius:10px;background:#eef6e4}#sheet .kfrei h3{margin:0 0 2px;display:flex;align-items:center;gap:6px;font-size:18px;color:#2f5a22}#sheet .kfrei p{margin:0 0 6px}'
+    + '#sheet .kf-rb{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:4px 6px;margin:2px 0 8px}#sheet .kf-rb div{display:flex;flex-direction:column;padding:3px 6px;border-radius:6px;background:#f7f1e2;border:1px solid #c8b898;min-width:0}#sheet .kf-rb span{font-size:12px;color:#7a5a2c}#sheet .kf-rb b{font-size:17px}'
+    + '#sheet .kfrei ul.kf-ew{max-height:none;overflow:visible;background:#f7f1e2}#sheet ul.kf-ew li{flex-wrap:wrap;gap:0 6px}#sheet ul.kf-ew li span{flex:1 1 60%}#sheet ul.kf-ew li em{flex:1 0 100%;margin:0;padding-left:30px;text-align:left;box-sizing:border-box}#sheet ul.kf-ew li.dn em{flex:0 0 auto;padding-left:0;margin-left:auto}#sheet ul.kf-ew li.dn{flex-wrap:nowrap}@media (min-width:700px){#sheet ul.kf-ew li{flex-wrap:nowrap}#sheet ul.kf-ew li em{flex:0 1 auto;padding-left:0;margin-left:auto;text-align:right}}' + '#sheet .kk-row{gap:5px}#sheet .kk-c{padding:3px 8px}#sheet .kk-c b{font-weight:inherit}#sheet .kk-k{display:none}@media (max-width:480px){#sheet .kk-w{display:none}#sheet .kk-k{display:inline}#sheet .kk-c{padding:3px 6px;gap:4px}}';
+  document.head.appendChild(st); }
 function gSigNow() { return safe(() => (window.STORY && STORY.list ? STORY.list.filter(q => q.done).length : 0) + ':' + (window.BRETT && BRETT.on ? BRETT.done + ':' + BRETT.list.map(v => v.cur).join(',') : ''), ''); }
 function gDoneWire() { gDoneCss(); const sh = $('sheet'); if (!sh) return;
   for (const d of sh.querySelectorAll('details.kdone')) d.addEventListener('toggle', () => { gOpen[d.dataset.art] = d.open; });
@@ -830,7 +912,7 @@ window.ui = {
     const tag = d.questDone ? '<span class="kd-tag done">' + esc(T('k_questDone')) + ' ' + esc(d.questDone.title || '') + '</span>' : d.quest ? '<span class="kd-tag">' + esc(T('k_quest')) + ': ' + esc(d.quest.title || '') + '</span>' : d.letter ? '<span class="kd-tag mail">' + esc(T('k_letter')) + '</span>' : '';
     el.innerHTML = '<div class="kd-l"><div class="kd-port"></div><div class="kd-name"></div></div><div class="kd-paper">' + (lines.length > 1 || seqMehr() ? '<button class="kd-skip" type="button">' + esc(LANG === 'en' ? 'Skip »' : 'Überspringen »') + '</button>' : '') + (tag ? tag + '<br>' : '') + '<div class="kd-tx"></div><div class="kd-goal" hidden></div><div class="kd-dots" aria-hidden="true"></div><div class="kd-next" hidden><span></span><i></i></div></div><div class="kd-ch"></div>';
     const pf = el.querySelector('.kd-port'); const pw = portWho(d); const sbc = d.spurBild && window.SPURBILD && SPURBILD.copy(d.spurBild, 'kpc'); pf.appendChild(sbc || portrait(pw.look, d.mood, d.ghost, pw.person));   // SPURBILD: Orts-Bild statt Platzhalter   // PORTRAET const bb = d.mood && bubbleImg(d.mood); if (bb) pf.appendChild(bb);
-    const nm = el.querySelector('.kd-name'); nm.textContent = d.who || ''; nm.hidden = !d.who; if (d.spurBild && /\S{12,}/.test(d.who || '')) nm.style.fontSize = '13px';   // SPURBILD: lange Ortsnamen passen ins Schild
+    const nm = el.querySelector('.kd-name'); nm.textContent = d.who || ''; nm.hidden = !d.who; if (d.spurBild && /\S{12,}/.test(d.who || '')) nm.style.fontSize = 'calc(13px * var(--fzg, 1))';   // SPURBILD: lange Ortsnamen passen ins Schild
     document.body.appendChild(el); document.body.classList.add('dlg-open');
     const skB = el.querySelector('.kd-skip');
     // 32-PORTRAIT: Porträt/Namensschild eines echten Bewohners antippen → seine Akte; der Dialog ruht unsichtbar (gleiche Zeile, Antworten bleiben) und kommt zurück, sobald die Akte zu ist
@@ -968,7 +1050,7 @@ window.ui = {
       const html = '<div class="kf-grid"><div class="kf-l"><div class="kf-hd"><div class="kf-port"></div><div><h2>' + esc(d.name) + '</h2><div class="kf-sub">' + [d.age ? T('k_age', { n: d.age }) : '', d.job].filter(Boolean).map(esc).join(' · ') + '</div>' +
         '<div class="kf-sub"><i class="kf-dot" style="background:' + col(d.mood) + '"></i>' + esc(d.moodText || '') + (d.queue ? ' · ' + esc(T('k_inQueue')) : '') + '</div>' +
         '<div>' + hearts(d.hearts || 0) + ' <span class="sm mut">' + esc(d.heartsName || '') + '</span></div></div></div>' +
-        '<p class="kf-now"><b>' + esc(T('k_now')) + '</b> <span>' + esc(d.doing || d.gerade || '…') + '</span></p>' + (gsGw ? '<p class="kf-now kf-gw" style="font-size:' + (innerHeight <= 480 ? 13 : 15) + 'px;line-height:1.2;margin:0 0 2px"><b>' + esc(gsGw.h) + '</b> <span>' + esc(gsGw.t) + '</span></p>' : '') + '<div class="row" id="kfrow"></div></div>' +   /* GESCH: Gewohnheit (erst nach Antippen am Ort) */
+        '<p class="kf-now"><b>' + esc(T('k_now')) + '</b> <span>' + esc(d.doing || d.gerade || '…') + '</span></p>' + (gsGw ? '<p class="kf-now kf-gw" style="font-size:calc(' + (innerHeight <= 480 ? 13 : 15) + 'px * var(--fzg, 1));line-height:1.2;margin:0 0 2px"><b>' + esc(gsGw.h) + '</b> <span>' + esc(gsGw.t) + '</span></p>' : '') + '<div class="row" id="kfrow"></div></div>' +   /* GESCH: Gewohnheit (erst nach Antippen am Ort) */
         '<div class="kf-r">' + right + '</div></div>';
       const ns = html + (d.actions || []).map(x => x.label).join('|') + pinned + (d.friends || []).map(f => f.id).join() + (d.fam ? d.fam.n + ':' + d.fam.rows.concat(d.fam.after).map(r => r.l.map(x => x.id + x.st + x.age).join()).join('/') : '') + (d.known2 ? d.known2.be.map(f => f.id).join() : '') + d.moodKey + d.following + memPg + ftab; if (ns === sig) return; sig = ns;
       const sc = box.scrollTop; box.innerHTML = html; box.scrollTop = sc;
@@ -1165,10 +1247,10 @@ window.ui = {
     for (const b of document.querySelectorAll('#sheet [data-zl]')) b.onclick = () => { const o = {}; o[b.dataset.zl] = z.life[b.dataset.zl] ? 0 : 1; safe(() => G.setPolicy({ life: o })); ui.policy(); };
     for (const b of document.querySelectorAll('#sheet [data-zr]')) b.onclick = () => { safe(() => G.setPolicy({ noRisk: !z.noRisk })); ui.policy(); };
   },
-  goals() { kflCss();
+  goals() { kflCss(); kkCss(); const KD = safe(() => kkData(), null), KF = !!(KD && KD.frei);   /* 32-KAP */
     const L = safe(() => window.STORY && STORY.list, null), cur = safe(() => STORY.current, null);
-    let body = '<p class="mut">–</p>', sDone = '';   /* 31-WUNSCH2 */
-    if (L) {
+    let body = KF ? safe(() => kkFrei(), '') : '<p class="mut">–</p>', sDone = '';   /* 31-WUNSCH2 */
+    if (L && !KF) {
       const dn = L.filter(q => q.done).length, ai = L.findIndex(q => q.active), act = L[ai], next = ai >= 0 ? L.slice(ai + 1, ai + (safe(() => STORY.side, null) ? 3 : 4)) : [], hint = safe(() => STORY.hint && STORY.hint(), '');
       body = '<p class="kg-prog"><span class="kbar"><i style="width:' + Math.round(dn / L.length * 100) + '%;background:#6fd08a"></i></span><span>' + esc(T('k_qDone', { n: dn, m: L.length })) + '</span></p>' +
         (act ? '<div class="kg-act"><small>' + esc(T('k_qNow')) + '</small><b>' + ico('quest') + ' ' + esc(act.title) + (cur && cur.max > 1 ? ' (' + cur.cur + '/' + cur.max + ')' : '') + '</b><span>' + esc(act.goal || '') + '</span>' + (hint ? '<span class="mut sm">' + esc(hint) + '</span>' : '') + (act.gold ? '<em>+' + fmt(act.gold) + '\u00a0G</em>' : '') + '</div>' : '<p>' + esc(G.S.flags && G.S.flags.free ? t('s_free_hello') : T('allGoals')) + '</p>') +
@@ -1176,9 +1258,11 @@ window.ui = {
         (next.length ? '<small class="mut">' + esc(T('k_qNext')) + '</small><ol class="goals">' + next.map(q => '<li><span>·</span><span>' + esc(q.title) + '</span>' + (q.gold ? '<em>+' + fmt(q.gold) + '\u00a0G</em>' : '') + '</li>').join('') + '</ol>' : '');
       sDone = gDoneHtml('story', L.filter(q => q.done).map(q => ({ k: 's:' + q.title, title: q.title, gold: q.gold || 0 })).reverse()); body += sDone;   /* 31-WUNSCH2: erledigte Story-Aufgaben (neueste oben) */
     }
-    { const BL = safe(() => window.BRETT && BRETT.on ? BRETT.list : null, null); if (BL) { if (!L || !cur) body = sDone; body += '<div class="kbrett"><h3>' + ico('quest') + ' ' + esc(t('s_brett_t')) + '</h3>' + (BL.length ? BL.map(v => '<div class="kg-act brett ' + v.kind + '"><small>' + esc(t('s_brett_' + v.kind)) + '</small><b>' + esc(v.title) + (v.max > 1 ? ' (' + v.cur + '/' + v.max + ')' : '') + '</b><span>' + esc(v.goal) + '</span><span class="kbar"><i style="width:' + Math.round(v.cur / v.max * 100) + '%;background:#6fd08a"></i></span><em>' + (v.gold ? '+' + fmt(v.gold) + '\u00a0G · ' : '') + '+' + v.an + ' ★</em></div>').join('') : '<p class="mut">' + esc(t('s_brett_leer')) + '</p>') + gDoneHtml('brett', safe(() => BRETT.hist || [], []).map(h => ({ k: 'b:' + h.type + ':' + h.day + ':' + h.title, title: h.title, gold: h.gold || 0 }))) + '</div>'; } }   /* 31-WUNSCH2: erledigte Brett-Aufträge */
+    { const BL = safe(() => window.BRETT && BRETT.on ? BRETT.list : null, null); if (BL) { if ((!L || !cur) && !KF) body = sDone; body += '<div class="kbrett"><h3>' + ico('quest') + ' ' + esc(t('s_brett_t')) + '</h3>' + (BL.length ? BL.map(v => '<div class="kg-act brett ' + v.kind + '"><small>' + esc(t('s_brett_' + v.kind)) + '</small><b>' + esc(v.title) + (v.max > 1 ? ' (' + v.cur + '/' + v.max + ')' : '') + '</b><span>' + esc(v.goal) + '</span><span class="kbar"><i style="width:' + Math.round(v.cur / v.max * 100) + '%;background:#6fd08a"></i></span><em>' + (v.gold ? '+' + fmt(v.gold) + '\u00a0G · ' : '') + '+' + v.an + ' ★</em></div>').join('') : '<p class="mut">' + esc(t('s_brett_leer')) + '</p>') + gDoneHtml('brett', safe(() => BRETT.hist || [], []).map(h => ({ k: 'b:' + h.type + ':' + h.day + ':' + h.title, title: h.title, gold: h.gold || 0 }))) + '</div>'; } }   /* 31-WUNSCH2: erledigte Brett-Aufträge */
     const nn = safe(() => STORY.tbNeu ? STORY.tbNeu() : -1, -1), tbB = nn >= 0 ? '<button id="ktbb" class="ghost ktb-go" type="button">' + esc(T('k_tb')) + (nn ? '<b class="ktb-n">' + nn + '</b>' : '') + '</button>' : '';   // 31-KARTE: Einstieg ins Tagebuch am Aufgaben-Kärtchen
-    sheet('goals', '<h2>' + esc(T('k_quests')) + tbB + '</h2><div class="body">' + body + '</div>', null, 'kfit');
+    body = safe(() => kkHtml(KD), '') + body;   /* 32-KAP */
+    sheet('goals', '<h2>' + esc(T('k_quests')) + tbB + '</h2><div class="body">' + body + '</div>', null, 'kfit kgoals');
+    for (const b of document.querySelectorAll('#sheet [data-kk]')) b.onclick = b.onkeydown = ev => { if (ev.type === 'keydown' && ev.key !== 'Enter') return; const n = +b.dataset.kk, bd = $('sheet').querySelector('.body'), sc = bd ? bd.scrollTop : 0; kkOpen = kkOpen === n ? 0 : n; ui.goals(); const b2 = $('sheet').querySelector('.body'); if (b2) b2.scrollTop = sc; };   /* 32-KAP */
     { const tb = $('ktbb'); if (tb) tb.onclick = () => ui.tagebuch(); }
     gDoneWire();   /* 31-WUNSCH2 */
   },
@@ -1187,7 +1271,7 @@ window.ui = {
     sheet('menu', '<h2>' + esc(T('k_menu')) + '</h2><div class="body kmenu"><div class="row"><span>' + esc(T('k_lang')) + '</span><button id="lde" class="' + (LANG === 'de' ? 'pri' : 'ghost') + '">Deutsch</button><button id="len" class="' + (LANG === 'en' ? 'pri' : 'ghost') + '">English</button></div>' +
       '<div class="kvol"><span>' + esc(T('k_volM')) + '</span><input type="range" id="vm" min="0" max="100" step="5" value="' + Math.round(safe(() => SND.vol.music, 0.5) * 100) + '"><b id="vmv"></b><span>' + esc(T('k_volS')) + '</span><input type="range" id="vs" min="0" max="100" step="5" value="' + Math.round(safe(() => SND.vol.sfx, 0.7) * 100) + '"><b id="vsv"></b><span>' + esc(t('s_volA')) + '</span><input type="range" id="va" min="0" max="100" step="5" value="' + Math.round(safe(() => SND.vol.amb, 0.6) * 100) + '"><b id="vav"></b>' +
       /* POPTON */ (() => { const de = LANG === 'de', h = safe(() => SND.hint, 'leise'); return '<span>' + (de ? 'Hinweis-Töne' : 'Alert sounds') + '</span><div class="khint">' + [['an', de ? 'an' : 'on'], ['leise', de ? 'leise' : 'soft'], ['aus', de ? 'aus' : 'off']].map(([k, l]) => '<button data-hint="' + k + '" class="' + (h === k ? 'pri' : 'ghost') + '">' + l + '</button>').join('') + '</div>'; })() + '</div>' +
-      '<div class="row"><button id="kreg" class="ghost">' + esc(T('k_regie')) + ': ' + esc(T(safe(() => REGIE.enabled, true) ? 'k_on' : 'k_off')) + '</button><button id="klh" class="ghost">' + esc(t('s_lh_off')) + ': ' + esc(T(safe(() => !LERN.off, true) ? 'k_on' : 'k_off')) + '</button><button id="knbk" class="ghost">' + esc(t('s_nb_title')) + '</button><button id="kpn" class="ghost">' + esc(t('s_pn_btn')) + '</button></div>' +
+      '<div class="row"><button id="kreg" class="ghost">' + esc(T('k_regie')) + ': ' + esc(T(safe(() => REGIE.enabled, true) ? 'k_on' : 'k_off')) + '</button><button id="klh" class="ghost">' + esc(t('s_lh_off')) + ': ' + esc(T(safe(() => !LERN.off, true) ? 'k_on' : 'k_off')) + '</button><button id="knbk" class="ghost">' + esc(t('s_nb_title')) + '</button><button id="kpn" class="ghost">' + esc(t('s_pn_btn')) + '</button><button id="kbigs" class="ghost">' + esc(LANG === 'en' ? 'Larger text' : 'Größere Schrift') + ': ' + esc(T(SCHRIFT.on ? 'k_on' : 'k_off')) + '</button></div>' +   /* 32-SCHRIFT */
       '<div class="row"><button id="snd" class="ghost">' + esc(T('k_sound')) + ': ' + esc(T(ui.muted ? 'k_off' : 'k_on')) + '</button><button id="kqm" class="ghost">' + ico('bag') + ' ' + esc(T('k_queue')) + '</button><button id="newg" class="ghost">' + esc(T('newGame')) + '</button><button id="kmain" class="ghost">' + esc(T('k_main')) + '</button></div><p class="mut sm kver">' + esc(T('k_version')) + ' · ' + esc(T('k_fonts')) + '</p></div>', null, 'kfit');
     $('lde').onclick = () => ui.lang('de'); $('len').onclick = () => ui.lang('en'); $('kqm').onclick = () => ui.queue();
     const vshow = () => { $('vmv').textContent = $('vm').value + ' %'; $('vsv').textContent = $('vs').value + ' %'; $('vav').textContent = $('va').value + ' %'; }; vshow(); $('va').oninput = () => { safe(() => SND.setAmb($('va').value / 100)); vshow(); };
@@ -1196,7 +1280,7 @@ window.ui = {
     $('kreg').onclick = () => { safe(() => { REGIE.enabled = !REGIE.enabled; }); ui.menu(); };
     $('snd').onclick = () => { ui.muted = !ui.muted; safe(() => G.mute(ui.muted)); ui.menu(); };
     $('kmain').onclick = () => { safe(() => G.save()); try { if (window.parent !== window) { window.parent.postMessage({ fogwick: 'mainmenu' }, '*'); return; } } catch (e) { } location.href = '../index.html'; };
-    $('klh').onclick = () => { safe(() => { LERN.off = !LERN.off; }); ui.menu(); }; $('knbk').onclick = () => safe(() => LERN.notebook(0)); $('kpn').onclick = () => ui.nameCard();
+    $('klh').onclick = () => { safe(() => { LERN.off = !LERN.off; }); ui.menu(); }; $('kbigs').onclick = () => { SCHRIFT.set(!SCHRIFT.on); ui.menu(); };   /* 32-SCHRIFT */ $('knbk').onclick = () => safe(() => LERN.notebook(0)); $('kpn').onclick = () => ui.nameCard();
     $('newg').onclick = () => { if (!newConfirm) { newConfirm = true; $('newg').textContent = T('confirmNew'); return; } const row = $('newg').parentElement; row.innerHTML = '<button id="ngr" class="pri">' + esc(t('s_ng_rosie')) + '</button><button id="ngf" class="ghost">' + esc(t('s_ng_frei')) + '</button>'; $('ngr').onclick = () => { safe(() => G.reset(false)); ui.close(); }; $('ngf').onclick = () => { safe(() => G.reset(true)); ui.close(); }; };
     safe(() => window.GRAFIK && GRAFIK.menuHook());   // GRAFIK: Knopf „Grafik“ neben „Ton“ (js/grafik.js)
   },
