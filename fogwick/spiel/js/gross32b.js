@@ -88,7 +88,7 @@ const EN = { s_b_spielfabrik: 'Toy factory', s_b_spielfabrik_2: 'Toy factory wit
   s_g32b_spaeter: 'Level 3 (ghost train) and 4 (roller coaster) arrive in a later update.', s_g32b_zirkus: 'The circus is in town! {n} more days (+40\u00a0% visitors).', s_g32b_zirkusT: 'The circus has pitched its big top at the Lantern Fair and stays for a week!',
   s_g32b_zirkusH: 'When the circus comes (task board), it pitches its tent here and stays a week.' };
 // 32-JAHR34: Texte Stufe 3–4
-Object.assign(DE, { s_jm34_lock3: 'Die Geisterbahn kommt ab 500 Einwohnern.', s_jm34_lock4: 'Mistland öffnet ab 800 Einwohnern.', s_jm34_st3: 'Geisterbahn', s_jm34_st4: 'Mistland mit Achterbahn „Mist Runner“',
+Object.assign(DE, { s_jm34_fair4: 'Offen: täglich', s_jm34_lock3: 'Die Geisterbahn kommt ab 500 Einwohnern.', s_jm34_lock4: 'Mistland öffnet ab 800 Einwohnern.', s_jm34_st3: 'Geisterbahn', s_jm34_st4: 'Mistland mit Achterbahn „Mist Runner“',
   s_jm34_naechst: 'Nächste Stufe: {s} – jetzt möglich.', s_jm34_naechstP: 'Nächste Stufe: {s} ab {n} Einwohnern (jetzt {j}).', s_jm34_gb: 'Geisterbahn: {n} Mutproben bestanden',
   s_jm34_foto: 'Am Ausgang hängt ein neues Foto. Darauf ist jemand zu viel.', s_jm34_fotoB: 'Foto ansehen', s_jm34_fotoS: 'Am Ausgang der Geisterbahn', s_jm34_fotoT: 'Geisterbahn: Am Ausgang hängt ein Foto mit einem Fahrgast zu viel.',
   s_jm34_fj: 'Ferienjobs diesen Sommer: {n}', s_jm34_fj0: 'Im Sommer: Ferienjobs für {n} Jugendliche', s_jm34_fjT: '{n} und {m} haben einen Ferienjob auf der Lantern Fair – das erste eigene Geld!', s_jm34_fjT1: '{m} hat einen Ferienjob auf der Lantern Fair – das erste eigene Geld!',
@@ -100,7 +100,7 @@ Object.assign(DE, { s_jm34_lock3: 'Die Geisterbahn kommt ab 500 Einwohnern.', s_
   s_jm34_mkH_fuchs: 'Rusty der Fuchs, blaues Halstuch, immer als Erster in der Schlange. Am Tor, auf dem Schild, in der Andenkenbude. Wechseln kostet nichts.',
   s_jm34_mkH_nebel: 'Misty, das Nebelwölkchen mit Hut – so freundlich ist Nebel nur in Fogwick. Am Tor, auf dem Schild, in der Andenkenbude. Wechseln kostet nichts.',
   s_m_jm34mut: 'die Mutprobe in der Geisterbahn bestanden – fast ohne Augenzukneifen', s_m_jm34job: 'auf der Lantern Fair das erste eigene Geld verdient' });
-Object.assign(EN, { s_jm34_lock3: 'The ghost train arrives at 500 residents.', s_jm34_lock4: 'Mistland opens at 800 residents.', s_jm34_st3: 'ghost train', s_jm34_st4: 'Mistland with the “Mist Runner” coaster',
+Object.assign(EN, { s_jm34_fair4: 'Open: daily', s_jm34_lock3: 'The ghost train arrives at 500 residents.', s_jm34_lock4: 'Mistland opens at 800 residents.', s_jm34_st3: 'ghost train', s_jm34_st4: 'Mistland with the “Mist Runner” coaster',
   s_jm34_naechst: 'Next level: {s} – possible now.', s_jm34_naechstP: 'Next level: {s} from {n} residents (now {j}).', s_jm34_gb: 'Ghost train: {n} dares braved',
   s_jm34_foto: 'A new photo hangs at the exit. There is one rider too many in it.', s_jm34_fotoB: 'Look at the photo', s_jm34_fotoS: 'At the ghost train exit', s_jm34_fotoT: 'Ghost train: a photo at the exit shows one rider too many.',
   s_jm34_fj: 'Summer jobs this year: {n}', s_jm34_fj0: 'In summer: jobs for {n} teenagers', s_jm34_fjT: '{n} and {m} have summer jobs at the Lantern Fair – a very first wage!', s_jm34_fjT1: '{m} has a summer job at the Lantern Fair – a very first wage!',
@@ -322,7 +322,7 @@ function karte(b, o) { o.lines = o.lines || []; const L = []; const lv = lvOf(b)
     const g = S().people.find(p => p.id === T.gast); if (g) L.push(tt('s_g32b_tvGast', { n: (() => { try { return PEOPLE.name(g); } catch (e) { return g.first || ''; } })() }));
     const p = Math.round((0.06 + 0.03 * lv) * 100);
     o.sort = { cur: T.wb, label: tt('s_g32b_wb'), opts: WB.map(k => ({ id: k, label: tt('s_g32b_wb_' + k) })), hint: tt('s_g32b_wbH', { k: tt('s_g32b_wb_' + T.wb), p }), set: k => { if (WB.includes(k)) { tv().wb = k; neuF(); } } }; }
-  if (b.t === 'jahrmarkt') { L.push(tt(lv >= 2 ? 's_g32b_fair2' : 's_g32b_fair')); if (zirkusDa()) L.push(tt('s_g32b_zirkus', { n: Math.max(1, fair().zb - S().day + 1) }));
+  if (b.t === 'jahrmarkt') { L.push(tt(lv >= 4 ? 's_jm34_fair4' : lv >= 2 ? 's_g32b_fair2' : 's_g32b_fair'));   /* 32-JAHR34 */ if (zirkusDa()) L.push(tt('s_g32b_zirkus', { n: Math.max(1, fair().zb - S().day + 1) }));
     const n = budenOk(b); L.push(tt('s_g32b_buden', { n, p: n * 6 })); for (const g of BUDEN) L.push(tt(budeOk(b, g) ? 's_g32b_budeOk' : 's_g32b_budeNo', { b: tt('s_g32b_bude_' + g) }));   /* 32-NEU: budeOk */
     if (!zirkusDa()) L.push(tt('s_g32b_zirkusH')); karte34(b, o, L); }   /* 32-JAHR34: Stufe 3–4 freigeschaltet (Einwohner-Grenze über upLock) */
   o.lines.unshift(...L); }
