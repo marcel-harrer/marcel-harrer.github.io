@@ -64,6 +64,7 @@ function lohnOf(p, c) {
   if (p.pacht) l *= P.paechterF;
   if (p.edu >= 2) l *= p.edu >= 3 ? P.eduF3 : P.eduF2;   /* 32-LEBFIX: Bildung zahlt sich aus (Matura +8 %, College +18 %) */
   if (root.WIRT) l *= root.WIRT.lohnF(p);   /* 32-WIRT: Fleiß-Zulage (Fleiß 10 = +10 %) */
+  if (root.WG && root.WG.lohnF) l *= root.WG.lohnF(p);   /* LW3-2: Lehrlings-Lohn ×0,45 */
   if (c.gearbeitet === false) l *= P.krankF;     // Fehltag: nur Lohnfortzahlung
   return l * P.lohnK; }
 

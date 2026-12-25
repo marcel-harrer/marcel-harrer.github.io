@@ -923,6 +923,7 @@ const leistung = b => { const d = DB(b); if (!d.jobs) return 1; let s = 0; for (
 function hire() { hireN++;   // TEMPO: Stapel für newDay neu
   for (const b of S.b) b.staff = jobOf(b.id).length;   // TEMPO: Index statt Filter je Gebäude
   if (window.LW && LW.vorrang) try { LW.vorrang(); } catch (e) { /* egal */ }   // 28-STELLE: vorgemerkte Wunsch-Arbeit zuerst
+  if (window.WG && WG.vorrang) try { WG.vorrang(); } catch (e) { /* egal */ }   /* LW3-2: Lehrlinge (16–17) bekommen freie Lehrstellen zuerst */
   if (window.WEG) { hireWeg(); return; }   // WEG2: Jobwahl nach Wegzeit (beste Paare zuerst)
   // TEMPO: Kandidaten (arbeitslose Erwachsene, S.people-Reihenfolge) und vorhandene Gebäudearten einmal sammeln; Bedingungen werden weiter live geprüft → gleiche Wahl, gleiche Zufallszahlen
   let cand = null, tps = null;
@@ -930,7 +931,7 @@ function hire() { hireN++;   // TEMPO: Stapel für newDay neu
     const d = DB(b); if (!d.jobs || b.closed || b.ohneWeg || b.betrieb === 'leer') continue;   /* WEG */
     while (b.staff < d.jobs) {
       let best = null, bs = -1e9;
-      if (!cand) { cand = S.people.filter(p => p.role === 'erwachsen' && !p.job); tps = new Set(); for (const x of S.b) tps.add(x.t); }
+      if (!cand) { cand = S.people.filter(p => p.role === 'erwachsen' && !p.job && !p.wgFort /* LW3-2: auswärts */); tps = new Set(); for (const x of S.b) tps.add(x.t); }
       for (const p of cand) { if (p.role !== 'erwachsen' || p.job) continue; if (p.jobT && p.jobT !== b.t && tps.has(p.jobT)) continue; const h = bOf(p.home); const sc = (P().ARCH[p.arch].jobs.includes(b.t) ? 4 : 0) + (p.home === b.id ? 9 : 0) + p.stats.fleiss * 0.2 - (h ? (Math.abs(h.x - b.x) + Math.abs(h.y - b.y)) * 0.06 : 0) + (p.main && p.jobT === b.t ? 20 : 0) + (p.jobPrio != null && S.day - p.jobPrio < 10 ? 15 - (h ? (Math.abs(h.x - b.x) + Math.abs(h.y - b.y)) * 0.3 : 0) : 0) /* WOHL: Hilfe-Antrag Arbeit, nahe Stelle zuerst */ + jobVorteil(p, b) /* 32-LEBFIX */ + R(); if (sc > bs) { bs = sc; best = p; } }
       if (!best) break;
       best.job = b.id; pDirty(); b.staff++; P().init(best); P().relief(best, 15); best.why = best.why.filter(w => w.k !== 'arbeitslos' && w.k !== 'jobweg'); P().mem(best, 'job', { t: b.t }); if (!S.fresh) emit('event', { type: 'hired', p: best, b });
@@ -944,7 +945,7 @@ function jobVorteil(p, b) { if (!p || p.main || p.role !== 'erwachsen') return 0
 // WEG2: freie Stellen (free live) und Einstellung wie im alten hire()
 function wegOpen() { const o = []; for (const b of S.b) { const d = DB(b); if (!d.jobs || b.closed || b.ohneWeg || b.betrieb === 'leer' || b.staff >= d.jobs) continue; o.push({ b, free: d.jobs - b.staff }); } return o; }
 function hired(p, b) { p.job = b.id; pDirty(); b.staff++; P().init(p); P().relief(p, 15); p.why = p.why.filter(w => w.k !== 'arbeitslos' && w.k !== 'jobweg'); P().mem(p, 'job', { t: b.t }); if (!S.fresh) emit('event', { type: 'hired', p, b }); }
-function hireWeg() { const cand = S.people.filter(p => p.role === 'erwachsen' && !p.job); if (!cand.length) return; const open = wegOpen(); if (!open.length) return;
+function hireWeg() { const cand = S.people.filter(p => p.role === 'erwachsen' && !p.job && !p.wgFort /* LW3-2: auswärts */); if (!cand.length) return; const open = wegOpen(); if (!open.length) return;
   for (const [p, b] of WEG.assignJobs(cand, open, R)) hired(p, b); }
 function wegWechsel() { if (!window.WEG) return; const open = wegOpen(); if (!open.length) return;   // WEG2: höchstens 3 Wechsel am Tag, nur bei ≥ 10 Min. Ersparnis
   for (const [p, b] of WEG.switchCands(window.LW && LW.fest ? S.people.filter(p => !LW.fest(p)) : S.people, open, 3))   /* 28-STELLE: vermittelte Wunsch-Arbeit bleibt */ { const o = bOf(p.job); if (o) o.staff = Math.max(0, (o.staff || 1) - 1); hired(p, b); } }
@@ -1224,7 +1225,7 @@ function bauaPacht(b, p) {
 const rentDay = (b, n) => { const d = DB(b); return n > 0 ? (d.miete || 0) / (d.units || 1) / MONTH_DAYS * (n >= 2 ? 1 : 0.8) * (b.mf || 1) : 0; };
 const rentHouse = b => { let s = 0; for (let u = 0; u < (DB(b).units || 1); u++) s += rentDay(b, unitN(b.id, u)); return s; };
 function unitN(id, u) { let n = 0; for (const p of resOf(id)) if ((p.unit || 0) === u) n++; return n; }   // TEMPO
-const rentOf = p => { const b = bOf(p.home); if (!b || p.role === 'schueler' || p.gast) return 0; const hh = unitOf(b.id, p.unit || 0).filter(o => !o.gast) /* 32-ABRISS: Gäste zahlen keine Miete */, ad = hh.filter(o => o.role !== 'schueler').length || 1; return rentDay(b, hh.length) / ad * 0.5 * (b.eigen ? 0.5 : 1); };   // BAUANTRAG: Eigentümer zahlt nur Grundsteuer
+const rentOf = p => { const b = bOf(p.home); if (!b || p.role === 'schueler' || p.gast || (window.WG && WG.lehrKind(p)) /* LW3-2: Lehrling bis 18 – Kostgeld statt Miete */) return 0; const hh = unitOf(b.id, p.unit || 0).filter(o => !o.gast) /* 32-ABRISS: Gäste zahlen keine Miete */, ad = hh.filter(o => o.role !== 'schueler' && !(window.WG && WG.lehrKind(o)) /* LW3-2 */).length || 1; return rentDay(b, hh.length) / ad * 0.5 * (b.eigen ? 0.5 : 1); };   // BAUANTRAG: Eigentümer zahlt nur Grundsteuer
 const budgetOf = list => list.reduce((s, p) => s + (p.role === 'schueler' ? 0 : p.role === 'rentner' ? 5 : 3 + p.inc * 2.2) + (window.WOHL ? window.WOHL.alt(Math.max(0, p.geld)) : Math.max(0, p.geld)) / 12, 0);   // WOHL
 function canAfford(list, b) { return budgetOf(list) * 0.45 >= rentDay(b, list.length) * 0.5; }
 function wantsHome(list, b) { const a = list[0], zg = DB(b).zg; if (b.t === 'studentenheim' && b.hall && !list.every(m => m.stu || m.internat)) return false;   /* 32-NAH3: Campus-Wohnheim nur, wer gerade studiert (oder Internat) */ if (zg === 'jugend' && !list.every(m => (m.age < 30 || m.stu) && (m.role !== 'schueler' || m.internat))) return false; if (zg === 'rentner' && !list.every(m => m.role === 'rentner' || m.age >= 58)) return false; const fein = window.WOHL ? hhK(list) >= 3 && !list.some(einfach) : a.inc >= 4; /* 29-MARKT: echte Klasse statt Geburts-Einkommen, „lebt gern einfach“ ausgenommen */ if (fein && wohnwert(b) < -1.5) return false; if (fein && b.t === 'wohnwagen') return false; return true; }
@@ -1372,7 +1373,7 @@ function famHostObj() {
     S: () => S, day: () => S.day, rng: R, people: () => S.people, byId: personById,
     year: d => 1985 + Math.floor((Math.floor(d / MONTH_DAYS) + MON0) / 12), wd: d => d % 7,
     roleFor: a => P().roleFor(a), isMain: p => !!(p.main || p.key),
-    roleChanged(p, was) { if (p.role === 'rentner' && p.job) { const b = bOf(p.job); if (b && b.staff > 0) b.staff--; if (p.pacht) { if (b && b.paechter === p.id) { b.betrieb = 'leer'; b.paechter = 0; delete b.schild; } p.pacht = 0; } p.job = 0; pDirty(); P().init(p); hire(); } else if (was === 'schueler' && p.role === 'erwachsen') { try { starthilfe(p); } catch (e) { /* 32-LEBFIX */ } P().init(p); hire(); } },
+    roleChanged(p, was) { if (was === 'erwachsen' && p.role === 'schueler' && window.WG && WG.rolle && WG.rolle(p, 'schueler') === 'erwachsen') { p.role = 'erwachsen'; return; }   /* LW3-2: Lehrling (16–17) bleibt beim Geburtstag im Betrieb */ if (p.role === 'rentner' && p.job) { const b = bOf(p.job); if (b && b.staff > 0) b.staff--; if (p.pacht) { if (b && b.paechter === p.id) { b.betrieb = 'leer'; b.paechter = 0; delete b.schild; } p.pacht = 0; } p.job = 0; pDirty(); P().init(p); hire(); } else if (was === 'schueler' && p.role === 'erwachsen') { try { starthilfe(p); } catch (e) { /* 32-LEBFIX */ } P().init(p); hire(); } },
     create: rec => P().create(rec, famOthers()), add: famAdd, move: famMove, findHome: famHome,
     fits: (p, n) => { const b = bOf(p.home); return !!b && unitOf(b.id, p.unit || 0).length + n <= unitCap(b); },
     remove: (p, w) => leaveTown([p], w === 'fort' ? 'fort' : 'familie', true),
@@ -1630,6 +1631,7 @@ function starthilfe(p) { if (window.WG && !window.WG_AUS) { const h0 = bOf(p.hom
   if (!z) return; const g = Math.min(window.WOHL ? 800 : 20, Math.floor(Math.max(0, sum - (window.WOHL ? 2000 : 60)) * 0.1 / 10) * 10); if (!(g > 0) || (z.geld || 0) < g) return;
   z.geld -= g; p.geld = (p.geld || 0) + g; p.leb32h = g; }
 function personDay(p) {   // nach people.newDay: Steuer auf den Lohn, Fleiß spart dazu, Faule geben mehr aus
+  if (p.wgFort && window.WG) return;   /* LW3-2: auswärts zum Studieren – Konto ruht */
   if (window.WOHL) { const c = wctx(p), o = window.WOHL.tag(p, c); for (const e of o.ev) wohlEv(p, e);   // WOHL: Lohn, Steuer, Fixkosten, Konsum, Sparen, Zinsen, Ereignisse
     if ((p.geld || 0) < (window.WG ? WG.kBoden(p) : 0) /* LW3-1 */ && (window.WOHL.istKind(p) || (p.age || 0) < 18)) kindKosten(p);   /* 32-LEBFIX: Kinder haben kein eigenes Minus – der Haushalt trägt die Kosten */
     if (o.aufstieg && !p.main) { P().mem(p, 'wl_auf_' + o.aufstieg); wohlNews('wl_auf_' + o.aufstieg, 'urkunde', tBoth('wl_auf_' + o.aufstieg, { n: p.first }), tBoth('wl_bun_auf')); }

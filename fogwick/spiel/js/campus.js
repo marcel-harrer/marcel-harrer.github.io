@@ -26,7 +26,7 @@ function gate(f) { const s = S(), lv = f.lv || 1, pop = s.people.length; if (lv 
 const nextName = f => X(['g2', 'g3', 'g4'][Math.min(3, f.lv || 1) - 1]);
 // 32-NAH3: Studium später im Leben – Ziel „Karriere“, noch kein Abschluss, genug gespart für 2 Semester (+ Polster); zahlt jedes Semester selbst, sonst Abbruch
 const SEM = 800;
-const spaet = p => (p.age || 0) >= 25 && (p.age || 0) <= 50 && p.ziel === 'karriere' && !p.main && !p.key && !p.pacht && (p.geld || 0) >= SEM * 2 + 400 && (window.BILDUNG ? BILDUNG.eduOf(p) < 3 : true);
+const spaet = p => (p.age || 0) >= 25 && (p.age || 0) <= 50 && (p.ziel === 'karriere' || (window.WG && window.ZL && safe(() => ZL.drang(p), 0) >= 6)) /* LW3-2: spätes College auch bei Drang ≥ 6 */ && !p.wgFort && !p.kurs && !p.main && !p.key && !p.pacht && (p.geld || 0) >= SEM * 2 + 400 && (window.BILDUNG ? BILDUNG.eduOf(p) < 3 : true);
 function semester2(cal) { const c = st(); if (c.sem2 === cal.year) return; c.sem2 = cal.year;
   for (const p of studs()) { if (!p.stu.selbst) continue; if ((p.geld || 0) >= SEM) { p.geld -= SEM; c.semG = (c.semG || 0) + SEM; } else { delete p.stu; p.stuAb = cal.year; } } }   // Abbruch → zieht nach der Wohnheim-Frist aus (sim.js)
 // ---------- Halls ----------
@@ -48,8 +48,8 @@ function welcome(cal) { const c = st(); if (c.welc === cal.year) return; c.welc 
   let frei = Math.max(0, k.n - now.length); if (c.bew == null) c.bew = bewerber();
   // Einheimische 18–24 mit Abschluss (Matura zuerst, Ziel Karriere bevorzugt), höchstens die Plätze für Einheimische
   const lokPl = Math.max(0, k.n - k.a - now.filter(p => !p.stu.aus).length), BI = window.BILDUNG;
-  const kand = s.people.filter(p => p.role === 'erwachsen' && !p.stu && (p.age || 0) >= 18 && ((p.age || 0) <= 24 || spaet(p)) /* 32-NAH3: auch später, wer studieren will und es selbst zahlt */ && !p.main && !p.key && !p.pacht && !p.queue && (BI ? BI.eduOf(p) : 1) >= 1 && (BI ? BI.eduOf(p) : 1) < 3)
-    .map(p => [p, ((BI ? BI.eduOf(p) : 1) >= 2 ? 2 : 0) + (p.ziel === 'karriere' ? 2 : 0) + (p.job ? 0 : 0.5) + ((p.seed >>> 5) % 100) / 100]).filter(q => q[1] >= 2.4).sort((a, b) => b[1] - a[1]);   // Matura oder Ziel Karriere (Campus Konzept 8)
+  const kand = s.people.filter(p => p.role === 'erwachsen' && !p.stu && (p.age || 0) >= 18 && ((p.age || 0) <= 24 || spaet(p)) /* 32-NAH3: auch später, wer studieren will und es selbst zahlt */ && !p.main && !p.key && !p.pacht && !p.queue && !p.wgFort && !p.lehre && !p.kurs /* LW3-2 */ && (BI ? BI.eduOf(p) : 1) >= 1 && (BI ? BI.eduOf(p) : 1) < 3 && !(p.wg18 && p.wg18.w !== 'col' && !spaet(p)) /* LW3-2: wer sich mit 18 gegen das College entschieden hat, nur noch spät */)
+    .map(p => [p, ((BI ? BI.eduOf(p) : 1) >= 2 ? 2 : 0) + (p.ziel === 'karriere' ? 2 : 0) + (p.job ? 0 : 0.5) + ((p.seed >>> 5) % 100) / 100 + (p.wg18 && p.wg18.w === 'col' ? 3 : 0) /* LW3-2 */]).filter(q => q[1] >= 2.4).sort((a, b) => b[1] - a[1]);   // Matura oder Ziel Karriere (Campus Konzept 8)
   let lok = 0; for (const [p] of kand) { if (lok >= lokPl || frei <= 0) break; p.stu = { y: cal.year }; if ((p.age || 0) > 24) { p.stu.selbst = 1; p.geld = (p.geld || 0) - SEM; c.semG = (c.semG || 0) + SEM; } lok++; frei--; }   /* 32-NAH3: Ältere zahlen das 1. Semester selbst */
   // Auswärtige: brauchen ein freies Hall-Zimmer, kommen mit dem Bus
   /* 31-PERF4: Auswärtige nicht alle im selben Bild anlegen (je Person mehrere ms, bei 30+ Neuen über 100 ms Hänger) – Plan im Spielstand (c.wq), angelegt in Häppchen über VIEW.idle, Meldung danach */
@@ -67,7 +67,9 @@ function welcomeStep(ms) { const c = st(), q = c.wq, s = S(); if (!q || !s) retu
 function welcomeGo() { if (!st().wq) return; if (window.VIEW && VIEW.idle) VIEW.idle(ms => welcomeStep(Math.max(2, ms)), 'cpWelc'); else while (welcomeStep(1e9)); }   /* 31-PERF4 */
 function abschluss(cal) { const c = st(); if (c.abs === cal.year) return; const L = studs().filter(p => p.stu.y < cal.year); if (!L.length) return; c.abs = cal.year; const host = window.SCHULEN_DEF && SCHULEN_DEF.host;
   let stay = 0; const geh = [];
-  for (const p of L) { p.edu = 3; p.eduJ = cal.year; p.eduN = 'college'; const aus = p.stu.aus; delete p.stu; if (!aus || p.job || p.pacht) stay++; else geh.push(p); }
+  for (const p of L) { const dr = p.stu.dr; p.edu = dr ? 4 : Math.max(3, p.edu || 0); p.eduJ = cal.year; p.eduN = 'college'; const aus = p.stu.aus; delete p.stu;   /* LW3-2: Doktor-Jahr (ab Stufe 3) → edu 4 */
+    if (!dr && !aus && window.WG && WG.nachCollege && safe(() => WG.nachCollege(p, cal), false)) { stay++; continue; }   /* LW3-2: Doktor am Ort oder auswärts (State University) */
+    if (!aus || p.job || p.pacht) stay++; else geh.push(p); }
   c.grads = (c.grads || 0) + L.length; (c.cls = c.cls || []).push({ y: cal.year, n: L.length, s: stay }); if (c.cls.length > 12) c.cls.shift();
   if (geh.length && host && host.leaveTown) safe(() => host.leaveTown(geh, 'campus', true));
   const y = yr2(cal.year); safe(() => ui.toast(X('absToast', { n: L.length, s: stay }), true));

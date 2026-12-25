@@ -93,7 +93,7 @@ function migrate() {
     if (s.flags.hsGutschein === 1) setTimeout(() => brief(X('gutT'), [X('gut1'), X('gut2')]), 4000); }
   s.schulV = 1; }
 function tag() {
-  const s = S(); if (!s) return; migrate(); names(); assign(true);
+  const s = S(); if (!s) return; migrate(); names(); if (window.WG && WG.schulTag) safe(() => WG.schulTag());   /* LW3-2: mit 16 Lehre oder High School – Lehrlinge geben den Schulplatz frei (Rolle erwachsen) */ assign(true);
   // Überlast nach der Schonfrist: einmal Brief (nie mitten in einer Aktion – nur Postfach)
   if (s.schulGnade && s.day === s.schulGnade - 29 && [...WANT.values()].some(v => v > 0) && !s.flags.schulKapBrief) { s.flags.schulKapBrief = 1; brief(X('kapT'), [X('kap1'), X('kap2')]); }
   if (!s.flags.hsBrief && !hasHS() && !lock('hauptschule')) { s.flags.hsBrief = 1; brief(X('hsBriefT'), [X('hsBrief1', { n: jugend() }), X('hsBrief2')]); }

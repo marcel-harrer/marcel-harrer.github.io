@@ -220,7 +220,7 @@ function repair(p) {
   { const S = SIM.S; if (S && S.people && !famDone.has(S)) { famDone.add(S); fixFamilies(S); } }   // einmal pro geladenem/neuem Spielstand
   if (archBad(p.arch, p.age != null ? p.age : 30)) { p.arch = archFor(p.age != null ? p.age : 30,   /* FAM: Babys (Alter 0) bleiben Babys */ ((p.seed >>> 0) % 997) / 997); if (p.look) fitHair(p.look, p.age, p.sex || p.look.sex); p._lk = null; }
   if (p._fam) { delete p._fam; if (p.look) fitHair(p.look, p.age, p.sex || p.look.sex); p._lk = null; }
-  const r = roleFor(p.age != null ? p.age : 30); if (p.role !== r) p.role = r;   // FAM
+  const r = window.WG && WG.rolle ? WG.rolle(p, roleFor(p.age != null ? p.age : 30)) /* LW3-2: Lehrling 16–17 bleibt erwachsen */ : roleFor(p.age != null ? p.age : 30); if (p.role !== r) p.role = r;   // FAM
   if (p.role === 'schueler') { if (p.job) { const b = SIM.bOf && SIM.bOf(p.job); if (b && b.staff > 0) b.staff--; p.job = 0; SIM.pDirty && SIM.pDirty(); /* TEMPO: Personal-Index */ } p.auto = null; p.pacht = 0; }
   const L = p.look; if (L && L.hair && L.hair.style) { const sx = p.sex || L.sex; if (sx === 'm' && !HAIR_M.includes(L.hair.style) && HAIR_F.includes(L.hair.style)) { L.hair.style = pick(HAIR_M); fitHair(L, p.age, 'm'); if (!HAIR_M.includes(L.hair.style)) { const ok = HAIR_M.filter(h => hairOk(h, p.age, 'm')); L.hair.style = ok.length ? pick(ok) : 'kurz'; } } if (sx === 'f' && !HAIR_F.includes(L.hair.style) && /glatze|halbglatze|igel/.test(L.hair.style)) { L.hair.style = pick(HAIR_F); fitHair(L, p.age, 'f'); } if (L.sex && p.sex && L.sex !== p.sex) L.sex = p.sex; p._lk = null; }
   return p;

@@ -21,7 +21,7 @@ const bName = tp => safe(() => ui._bm.bName(tp), safe(() => SIM.nm(tp), tp));
 const thumb = tp => safe(() => ui._bm.thumb(tp), '');
 
 // ---------- Bildungsstand ----------
-const EDU_DE = ['noch in der Schule', 'Schulabschluss', 'Matura', 'College-Abschluss'], EDU_EN = ['in school', 'School Diploma', 'High School Diploma', 'College Degree'];
+const EDU_DE = ['noch in der Schule', 'Schulabschluss', 'Matura', 'College-Abschluss', 'Doktortitel'], EDU_EN = ['in school', 'School Diploma', 'High School Diploma', 'College Degree', 'Doctorate'];   /* LW3-2: 4 = Doktor */
 const eduName = (n, kind) => n === 0 && !kind ? L('ohne Abschluss', 'no diploma') : (en() ? EDU_EN : EDU_DE)[n] || '';
 const kind = p => (p.age || 0) < 18 || p.role === 'schueler';
 function derive(p) {   // fest aus der Person: meist 1, wohlhabend/fein 2, wenige 3 (Konzept E.1)
@@ -119,14 +119,14 @@ function tag() {
         p.eduS = sc ? 1 : (p.eduS || 2); } continue; }
     if (p.edu === 0 && p.eduK) {   // 18. Geburtstag: Zeugnis
       const lv4 = (p.eduL || 0) >= 4, h = hash(p.id, 11) + ((p.ziel === 'karriere' || p.arch === 'beamter') ? -0.2 : 0);
-      p.edu = lv4 && h < 0.5 ? 2 : 1; p.eduJ = yr; delete p.eduK;
+      p.edu = lv4 && h < 0.5 ? 2 : 1; if (window.WG && WG.zeugnis) p.edu = safe(() => WG.zeugnis(p, lv4, hash(p.id, 11), p.edu), p.edu);   /* LW3-2: Lehre → Schulabschluss, High School → Matura (ohne eigene High School: Bus, Chance halbiert) */ p.eduJ = yr; delete p.eduK;
       safe(() => { if (window.ui && ui.toast && !s.fresh) ui.toast(L('{n} hat das Zeugnis in der Hand: ', '{n} has the diploma in hand: ').replace('{n}', p.first || '') + eduName(p.edu, 0)); }); } }
   // Schlüsselkraft: Lohn-Plus (zahlt der Betrieb) · freie Schlüsselstelle → wer den Anspruch erfüllt und Arbeit sucht, zuerst (1 je Tag)
   let hired = 0; const W = window.WOHL ? 10 : 1;
   for (const b of s.b) { const o = keyOf(b); if (!o) continue;
     if (o.p && o.ok) { const k = Math.max(0, eduOf(o.p) - 1); if (k && o.req >= 2) { o.p.geld = (o.p.geld || 0) + k * W; s.gold -= k; if (b.earned != null) b.earned -= k; } continue; }
     if (hired || o.ok || (b.staff || 0) >= (DB(b).jobs || 0)) continue;
-    const c = s.people.find(p => p.role === 'erwachsen' && !p.job && !p.pacht && !p.main && !p.queue && eduOf(p) >= o.req);
+    const c = s.people.find(p => p.role === 'erwachsen' && !p.job && !p.pacht && !p.main && !p.queue && !p.wgFort /* LW3-2 */ && eduOf(p) >= o.req);
     if (c && safe(() => SIM.jobSetzen(c, b), false)) { hired = 1; kC.delete(b.id); } }
 }
 
@@ -162,17 +162,19 @@ function cardHtml(id) { const b = S().b.find(x => x.id === id); if (!b) return '
     if (openId === id) h += '<div class="edu-p">' + shown(o).map((r, i) => '<button type="button" class="edu-r' + (r.ok ? '' : ' no') + '" data-edur="' + i + '"><img src="' + thumb(r.tp) + '" alt=""><span>' + esc(rName(r.k)) + '</span><small>' + esc(distS(r)) + '</small><b>' + esc(r.ok ? pctS(r.v) : pctS(r.v) + L(' möglich', ' possible')) + '</b></button>').join('') + '</div>'; }
   const k = keyOf(b); if (k && k.req >= 2) { const nm = k.p ? (k.p.first || '') + ' ' + (k.p.last || '') : '';
     h += '<p class="edu-key' + (k.ok ? '' : ' no') + '">' + esc(L('Schlüsselstelle: ', 'Key position: ') + eduName(k.req, 1) + ' · ' + (!k.p ? L('noch niemand', 'nobody yet') : k.ok ? nm + ' \u2713' : L('fehlt – Betrieb 90\u00a0%', 'missing – runs at 90\u00a0%'))) + '</p>'; }
-  { const sl = window.SCHULEN && SCHULEN.cardLines(b); if (sl) h += sl.map(x => '<p class="edu-key">' + esc(x) + '</p>').join(''); }   // 29-SCHULE: Plätze, Pendler, Altersgruppe, Matura-Bilanz
+  { const sl = window.SCHULEN && SCHULEN.cardLines(b); if (sl) h += sl.map(x => '<p class="edu-key">' + esc(x) + '</p>').join(''); }
+  { const wl = window.WG && WG.karte ? safe(() => WG.karte(b), []) : []; if (wl.length) h += wl.map(x => '<p class="edu-key">' + esc(x) + '</p>').join(''); }   /* LW3-2: Vertretung mit dem Bus, Lehrlinge */   // 29-SCHULE: Plätze, Pendler, Altersgruppe, Matura-Bilanz
   return h; }
 function click(ev) { const z = ev.target.closest && ev.target.closest('[data-edul],[data-edur]'); if (!z) return; const el = z.closest('[data-stk]'); if (!el) return; ev.stopPropagation(); const id = +el.dataset.stk;
   if (z.dataset.edur != null) { const b = S().b.find(x => x.id === id), o = b && lageB(b), r = o && shown(o)[+z.dataset.edur]; if (r && r.b) { const e = DB(r.b); safe(() => G.focus((r.b.x + e.w / 2) * 16, (r.b.y + e.h / 2) * 16)); } else if (r && r.fid) { const f = safe(() => FLAECHE.get(r.fid), null); if (f) safe(() => G.focus(f.cx * 16, f.cy * 16)); } return; }   /* 29-SCHULE: Fläche */
   openId = openId === id ? null : id; safe(() => window.SND && SND.play('klick')); el._h = ''; safe(() => ui.statFill && ui.statFill()); }
 // Akte: eine Zeile „Bildung“
 function akteRow(pid) { const p = safe(() => SIM.personById(pid), null); if (!p) return null; const e = eduOf(p);
-  const SC = window.SCHULEN, NM = { school: 'Fogwick School', junior: 'Fogwick Junior High', high: 'Fogwick High School', bus: BUSSCH, college: 'Fogwick Valley College' };   // 29-SCHULE: Schule nach Alter/Abschluss
+  const SC = window.SCHULEN, NM = { school: 'Fogwick School', junior: 'Fogwick Junior High', high: 'Fogwick High School', bus: BUSSCH, college: 'Fogwick Valley College', state: 'State University', abend: 'Fogwick Night School' };   /* LW3-2 */   // 29-SCHULE: Schule nach Alter/Abschluss
   let v; if (kind(p)) { const sc = SC && (p.age || 0) >= 6 ? safe(() => SIM.schoolFor(p), null) : null; v = (p.age || 0) < 6 ? L('noch zu klein für die Schule', 'too young for school') : eduName(0, 1) + ' · ' + (SC ? (sc ? SC.nameOf(sc) : BUSSCH + L(' (Bus)', ' (bus)')) : p.eduS === 2 ? BUSSCH + L(' (Bus)', ' (bus)') : SCHOOL()); }
   else v = eduName(e, 0) + (p.eduJ ? ' · ' + (NM[p.eduN] || SCHOOL()) + ', Class of \u2019' + String(p.eduJ).slice(2) : '');
   { const cs = window.CAMPUS && CAMPUS.akte(p); if (cs) v = cs + ' · ' + eduName(e, 0); }
+  { const w = window.WG && WG.weg ? safe(() => WG.weg(p), '') : ''; if (w) v = (kind(p) && p.lehre && p.lehre.b ? '' : v + ' · ') + w; }   /* LW3-2: Lehre, Brief, Kurs, auswärts */
   const j = p.job && safe(() => SIM.bOf(p.job), null), k = j && keyOf(j); if (k && k.ok && k.p === p && k.req >= 2) v += L(' · Schlüsselkraft', ' · key worker');
   return [L('Bildung', 'Education'), v]; }
 function css() { if (document.getElementById('edu-css')) return; const st = document.createElement('style'); st.id = 'edu-css';
