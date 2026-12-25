@@ -420,6 +420,8 @@ on('mStory', () => { if (performance.now() - modeT < 700) return; blip('go'); cl
 on('mEndless', () => { if (performance.now() - modeT < 700) return; close(true); go(true, 'free'); });
 on('iSeal', e => { e.stopPropagation(); intro.openSeal(); });
 on('tBig', () => { blip(); SET.big = !SET.big; saveSet(); applySet(); });
+/* 32-SCHRIFT2: „Größere Schrift“ aus dem Spiel (anderes Fenster/iframe) sofort übernehmen */
+window.addEventListener('storage', e => { if (e.key !== K_SET) return; try { SET.big = !!JSON.parse(e.newValue || '{}').big; } catch (err) { return; } applySet(); if (intro.on) intro.text(true); placeSub(); });
 on('bNext', e => { e.stopPropagation(); intro.next(); });
 on('bSkip', e => { e.stopPropagation(); go(true); });
 on('shade', () => close());

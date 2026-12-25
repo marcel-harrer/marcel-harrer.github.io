@@ -43,7 +43,7 @@
 
   function endCard() { const s = S(); if (!s || !window.ui || !ui._sheet) return; s.flags.demoEnd = 1;
     const url = window.FOGWICK_WISHLIST_URL || '', row = (k, v) => '<div><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>';
-    ui._sheet('demoend', '<div class="body kend demoend"><h2>' + esc(tx(TX.endH)) + '<small style="display:block;font-size:17px">' + esc(tx(TX.endSub)) + '</small></h2>'
+    ui._sheet('demoend', '<div class="body kend demoend"><h2>' + esc(tx(TX.endH)) + '<small style="display:block;font-size:calc(17px * var(--fzg, 1))">' + esc(tx(TX.endSub)) + '</small></h2>'
       + '<p class="mut">' + esc(tx(TX.endP)) + '</p><div class="kstats">' + row(tx(TX.einw), s.people.length) + row(tx(TX.ans), Math.round(s.ansehen)) + row(tx(TX.herz), Math.round(s.herz) + ' %') + row(tx(TX.tage), s.day + 1) + '</div>'
       + '<p class="mut" style="font-size:.9em">' + esc(tx(TX.endP2)) + '</p>'
       + '<div class="row" style="flex-wrap:wrap;justify-content:center;gap:8px"><button id="dmbau" class="ghost">' + esc(tx(TX.bauen)) + '</button><button id="dmwish" class="pri"' + (url ? '' : ' disabled') + '>' + esc(tx(url ? TX.wish : TX.wishSoon)) + '</button></div></div>', null, 'kfit kendc');

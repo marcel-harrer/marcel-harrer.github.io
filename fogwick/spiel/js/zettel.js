@@ -229,7 +229,7 @@ function platz(el) {   // 32-NAH2: freien Platz suchen (unten bevorzugt, Mitte z
     if (!best) best = [Math.round((W - w) / 2), H - h - 100]; el.style.left = best[0] + 'px'; el.style.top = best[1] + 'px'; } catch (e) { /* egal */ } el.style.visibility = ''; }
 function knopf(on) { if (typeof document === 'undefined') return; if (!on) { if (BTN) BTN.remove(); BTN = null; return; } if (BTN && BTN.isConnected) return;
   const T = en() ? 'Back to file' : 'Zurück zur Akte'; BTN = document.createElement('button'); BTN.id = 'fr-back'; BTN.type = 'button'; BTN.className = 'pri'; BTN.textContent = '‹ ' + T; BTN.setAttribute('aria-label', T);
-  BTN.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);' + unten() + ';z-index:30;min-height:44px;padding:6px 16px;font-size:16px;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.35)';
+  BTN.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);' + unten() + ';z-index:30;min-height:44px;padding:6px 16px;font-size:calc(16px * var(--fzg, 1));white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.35)';   /* 32-SCHRIFT2 */
   BTN.onclick = ev => { ev.stopPropagation(); RING = null; zurueck(true); }; document.body.appendChild(BTN); platz(BTN); }
 function zurueck(sofort) { const m = BACK; if (!m) return knopf(false);
   if (!ruhig() && !(sofort && root.ui && !root.ui.open)) { BACK = null; return knopf(false); }   // Spieler macht gerade etwas anderes → nicht dazwischenfunken
@@ -258,9 +258,9 @@ function netz(b) { const BL = root.BUSLINIEN; if (!b || !BL || !BL.linienAm || !
   try { root.ui && ui.close(); } catch (e) { /* egal */ } BACK = null; knopf(false);
   ring({ net: 1, r: Z, bus, sel: box4(b) }); const bx = [1e9, 1e9, -1e9, -1e9]; for (const B of alle) bxAdd(bx, box4(B), Z); fit(bx, innerHeight <= 480 ? 0.5 : 0.58);
   const el = document.createElement('div'); el.id = 'fr-netz'; const T = en() ? { a: 'Covered: {x} of {y} homes', w: 'Continue', l: 'Line {n}' } : { a: 'Abgedeckt: {x} von {y} Häusern', w: 'Weiter', l: 'Linie {n}' };
-  el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);' + unten() + ';z-index:30;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:6px 8px 6px 12px;background:#fbf4df;border:2px solid #5a3414;box-shadow:0 2px 0 rgba(0,0,0,.35);color:#3a2410;font-size:15px;line-height:1.15';
+  el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);' + unten() + ';z-index:30;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:6px 8px 6px 12px;background:#fbf4df;border:2px solid #5a3414;box-shadow:0 2px 0 rgba(0,0,0,.35);color:#3a2410;font-size:calc(15px * var(--fzg, 1));line-height:1.15';   /* 32-SCHRIFT2 */
   const sw = Ls.map(x => '<i style="display:inline-block;width:12px;height:12px;margin:0 4px -1px 0;background:' + BUSF[(x.L.farbe || 0) % BUSF.length] + ';border:2px solid #1e140a"></i>' + fill(T.l, { n: x.L.id })).join(' &nbsp;');
-  el.innerHTML = '<span style="min-width:0"><b style="display:block">' + fill(T.a, { x: ab, y: hs.length }) + '</b><small style="opacity:.8">' + sw + '</small></span><button class="pri" type="button" style="min-height:44px;flex:none;padding:4px 16px;font-size:16px">' + T.w + '</button>';
+  el.innerHTML = '<span style="min-width:0"><b style="display:block">' + fill(T.a, { x: ab, y: hs.length }) + '</b><small style="opacity:.8">' + sw + '</small></span><button class="pri" type="button" style="min-height:44px;flex:none;padding:4px 16px;font-size:calc(16px * var(--fzg, 1))">' + T.w + '</button>';   /* 32-SCHRIFT2 */
   el.querySelector('button').onclick = ev => { ev.stopPropagation(); try { root.SND && SND.play('klick'); } catch (e) { /* egal */ } netZu(true); };
   document.body.appendChild(el); platz(el); NET = { b, el, ab, n: hs.length }; return true; }
 { const inst = () => { const bi0 = root.G && G.buildingInfo; if (!bi0 || bi0._nah2) return; const f = function (b) { const o = bi0.apply(this, arguments);   // 32-NAH2: Knopf „Busnetz zeigen“ auf der Haltestellen-Karte
