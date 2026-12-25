@@ -256,7 +256,7 @@
   function bigCity(f, o) {
     const bench = !!(o && o.bench);
     if (!window.SIM || !window.G || cityBusy) return Promise.resolve(null); f = Math.max(1, +f || 1);
-    if (!bench && !testOn()) { const cur = rGet(SAVE); if (cur) rSet(BACKUP, cur); try { G.save(); const c2 = rGet(SAVE); if (c2) rSet(BACKUP, c2); } catch (e) { /* egal */ } rSet(K_TEST, '1'); }
+    if (!bench && !testOn()) { const cur = rGet(SAVE); if (cur) rSet(BACKUP, cur); try { G.save(true); /* 32-SPEICHER */ const c2 = rGet(SAVE); if (c2) rSet(BACKUP, c2); } catch (e) { /* egal */ } rSet(K_TEST, '1'); }
     if (!bench) TM = true; close(); cityBusy = true;
     const u = window.ui, ot = u && u.toast, sp = window.SND && SND.play; let done = false;
     const mute = () => { if (u) u.toast = () => { }; if (sp) SND.play = () => { }; }, unmute = () => { if (u) u.toast = ot; if (sp) SND.play = sp; };
@@ -350,7 +350,7 @@
     s.gold = 250000 * f; G.setTime(0.45); s.day = Math.max(s.day, 8);
     progress(0.98, tx('t_pV')); await pause(); await pause();
     if (bench) return { full: s.b.length < wantB * 0.95 || s.people.length < wantP * 0.95, saved: false };   // BENCH: nichts speichern
-    rDel(TSAVE); try { G.save(); } catch (e) { /* egal */ }
+    rDel(TSAVE); try { G.save(true); /* 32-SPEICHER */ } catch (e) { /* egal */ }
     return { full: s.b.length < wantB * 0.95 || s.people.length < wantP * 0.95, saved: rGet(TSAVE) !== null };
   }
   function zoomOut() { try { G.focus(SIM.MW * 8, SIM.MH * 8); G.zoom(-5); G.focus(SIM.MW * 8, SIM.MH * 8); } catch (e) { /* egal */ } }
@@ -428,7 +428,7 @@
     if (rGet(K_FPS) === '1') fpsShow(true);
     if (testOn()) {
       const raw = rGet(TSAVE);
-      if (raw && window.SIM && window.G && G.started) { try { const st = JSON.parse(raw); st.speed = 1; G.boot(st, false); } catch (e) { console.error(e); } }
+      if (raw && window.SIM && window.G && G.started) { try { const st = window.FWSPEICHER ? FWSPEICHER.lesen(raw) : JSON.parse(raw); /* 32-SPEICHER */ st.speed = 1; G.boot(st, false); } catch (e) { console.error(e); } }
       setTimeout(() => toast(tx('t_test')), 2500);
     }
   }

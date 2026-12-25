@@ -2639,15 +2639,15 @@ function buildingInfo(b) {
 // Leistung: Auto-Speichern im Leerlauf (requestIdleCallback), alle 60 s und beim Tageswechsel
 let saveP = 0; const saveSoon = () => { if (saveP) return; saveP = 1; let w = 0; const go = () => { if (((window.FAM && FAM.busy()) || dayPipe) && w++ < 30) { setTimeout(go, 120); return; }   /* TEMPO: auch der Tageswechsel */ saveP = 0; save(); };   /* FAM: erst speichern, wenn der Familien-Tag fertig ist (sonst flush = Ruckler) */ if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2000 }); else setTimeout(go, 0); };
 let dayQ = [], dayN = 0;
-function save() {
-  try {
+function save(sofort) {   // 32-SPEICHER: gepackt über js/speicher.js (gestaffelt, sofort=true packt sofort); ohne speicher.js wie früher
+  const mach = () => {
     dayFlush(); baseFlush();   // TEMPO: angefangener Tageswechsel / Stimmungs-Häppchen zuerst fertig
     if (window.FAM && FAM.busy()) try { FAM.flush(); } catch (e) { try { FAM.reset(); } catch (e2) { /* egal */ } }   // FAM: Rest des Familien-Tags vor dem Speichern
     saveTer(); if (flOn()) FLAECHE.speichern(S); const c = V() ? V().camSave() : null;   // FLAECHE: Flächen-Karte als Lauflängen-Text (S.flR) + S.fl
-    const cp = p => { const o = Object.assign({}, p); delete o.mod; delete o._lk; delete o._lkK; delete o._px; delete o._py; delete o._dir; delete o._spr; delete o._fig; delete o._figL; o.path = null; return o; };
-    const o = Object.assign({}, S, { people: S.people.map(cp), queue: S.queue.map(q => Object.assign({}, q, { members: q.members.map(cp) })), cam: c });
-    localStorage.setItem(SAVE, JSON.stringify(o));
-  } catch (e) { /* kein Speicher */ }
+    const cp = p => { const o = Object.assign({}, p); delete o.mod; delete o._lk; delete o._lkK; delete o._px; delete o._py; delete o._dir; delete o._spr; delete o._fig; delete o._figL; delete o._sd; /* 32-SPEICHER: _sd = Zeichen-Reihenfolge (render) */ o.path = null; return o; };
+    return Object.assign({}, S, { people: S.people.map(cp), queue: S.queue.map(q => Object.assign({}, q, { members: q.members.map(cp) })), cam: c }); };
+  if (window.FWSPEICHER) { try { FWSPEICHER.schreiben(SAVE, mach, sofort === true); } catch (e) { console.warn(e); } return; }   // 32-SPEICHER: Fehler beim Schreiben → Hinweis kommt aus speicher.js
+  try { localStorage.setItem(SAVE, JSON.stringify(mach())); } catch (e) { /* kein Speicher */ }
 }
 function migrateEarned(s) {   // alte Stände: b.earned war ~600× zu groß → einmalig auf eine ehrliche Schätzung deckeln (Geld selbst bleibt unverändert)
   s.flags = s.flags || {}; if (s.flags.earnFix) return; s.flags.earnFix = 1;
@@ -2658,8 +2658,8 @@ function migrateBank(s) {   // Bank braucht jetzt das Gebäude „Fogwick Saving
   s.flags.bankAlt = 1; s.post = s.post || []; s.post.push({ id: s.nextId++, day: s.day || 0, read: 0, kind: 'info', who: 'Rosie Crane', title: t('s_bkg_mig_t'), lines: [t('s_bkg_mig1'), t('s_bkg_mig2')] }); }
 function pqDreh() { for (const b of S.b) { if (!b._pqd) continue; delete b._pqd; const c0 = rotOf(b), cs = b.r ? [1, 3] : [0, 2], sc = r => { b.q = r; const [dx, dy] = doorOf(b); let n = 99; for (let j = -6; j <= 6; j++) for (let i = -6; i <= 6; i++) if (Math.abs(i) + Math.abs(j) < n && isRoad(dx + i, dy + j)) n = Math.abs(i) + Math.abs(j); return n; }; let best = c0, bs = sc(c0); for (const r of cs) { const n = sc(r); if (n < bs) { bs = n; best = r; } } b.q = best; } }   // PQ: verlorene Drehung wiederherstellen – gleiche Achse wie b.r, Tür zur nächsten Straße
 function migrate(s) { for (const b of s.b || []) { delete b.moving; if (b.q != null && !(Number.isInteger(b.q) && b.q >= 0 && b.q <= 3)) { if (b.pq == null && typeof b.q === 'number') b.pq = b.q; delete b.q; b._pqd = 1; } }   /* PQ: alte Stände – Qualität stand in b.q (Drehung) → b.pq, Drehung fällt auf b.r/Türlogik zurück */ if (s.flags && s.flags.wegAb == null) s.flags.wegAb = s.day || 0;   /* WEG2: Schonfrist Arbeitsweg-Laune */ try { migrateBank(s); } catch (e) { /* egal */ } try { migrateEarned(s); } catch (e) { /* egal */ } try { if (window.WOHL && !(s.flags && s.flags.wohl2)) { const r = window.WOHL.migrieren(s); if (r.n) { s.post = s.post || []; s.post.push({ id: s.nextId++, day: s.day, read: 0, kind: 'info', who: 'Rosie Crane', key: 'rosi', title: t('wl_migrT'), lines: [t('wl_migr')] }); } } } catch (e) { console.warn('WOHL migr', e); }   /* WOHL */ if (s.v < 2) { s.old1 = 1; for (const b of s.b) { if (b.t === 'polizei2') { b.t = 'polizei'; b.lv = 2; } else if (b.t === 'arzt2') { b.t = 'arzt'; b.lv = 2; } else b.lv = 1; } s.flags = s.flags || {}; s.flags.mieteOk = 1; } for (const p of s.people.concat(...s.queue.map(q => q.members))) { if (!p.seed) p.seed = (R() * 4294967296) >>> 0; if (!p.schicht) p.schicht = p.main ? 'A' : p.role === 'schueler' ? 'C' : 'M'; } s.v = SAVE_V; return s; }
-function load() { try { if (localStorage.getItem(SAVE) === null && localStorage.getItem(SAVE_OLD) !== null) { localStorage.setItem(SAVE, localStorage.getItem(SAVE_OLD)); localStorage.removeItem(SAVE_OLD); } } catch (e) { } try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && s.v >= 1 && s.v <= SAVE_V && s.people) { s.speed = 1; return migrate(s); } } catch (e) { } return null; }
-function reset(free) { try { localStorage.removeItem(SAVE); localStorage.removeItem(SAVE_OLD); } catch (e) { } const ns = newState(S && S.diff); if (free) ns.flags.free = 1; try { ns.player = (S && S.player) || JSON.parse(localStorage.getItem('fogwick_player') || 'null'); } catch (e) { } boot(ns, true); }
+function load() { try { if (localStorage.getItem(SAVE) === null && localStorage.getItem(SAVE_OLD) !== null) { localStorage.setItem(SAVE, localStorage.getItem(SAVE_OLD)); localStorage.removeItem(SAVE_OLD); } } catch (e) { } try { const raw = localStorage.getItem(SAVE), s = window.FWSPEICHER ? FWSPEICHER.lesen(raw) : JSON.parse(raw); /* 32-SPEICHER: alt (JSON) und neu (FWZ1) */ if (s && s.v >= 1 && s.v <= SAVE_V && s.people) { s.speed = 1; return migrate(s); } } catch (e) { } return null; }
+function reset(free) { try { window.FWSPEICHER && FWSPEICHER.abbrechen(); /* 32-SPEICHER */ localStorage.removeItem(SAVE); localStorage.removeItem(SAVE_OLD); } catch (e) { } const ns = newState(S && S.diff); if (free) ns.flags.free = 1; try { ns.player = (S && S.player) || JSON.parse(localStorage.getItem('fogwick_player') || 'null'); } catch (e) { } boot(ns, true); }
 function populate() {
   // Start-Dorf bauen und die ersten Bewohner erzeugen (Rosi + Hauptfiguren + Leute aus dem Charakter-System)
   for (const [k, x, y] of START_B) { const b = mkB(k, x, y); if (k === 'rathaus' || k === 'baeckerei') b.closed = 1; if (k === 'saegewerk') b.betrieb = 'stadt'; S.b.push(b); }
@@ -2765,7 +2765,7 @@ window.G = {
 G.start = () => {
   if (G.started) return; G.started = 1;
   let fresh = false, free = false, diff = ''; try { const q = new URLSearchParams(location.search); if (q.get('new') === '1') { fresh = true; free = q.get('mode') === 'free'; diff = q.get('diff') || ''; q.delete('new'); q.delete('mode'); q.delete('diff'); const r = q.toString(); history.replaceState(null, '', location.pathname + (r ? '?' + r : '') + location.hash); } } catch (e) { }
-  if (fresh) { try { localStorage.removeItem(SAVE); localStorage.removeItem(SAVE_OLD); } catch (e) { } }
+  if (fresh) { try { window.FWSPEICHER && FWSPEICHER.abbrechen(); /* 32-SPEICHER */ localStorage.removeItem(SAVE); localStorage.removeItem(SAVE_OLD); } catch (e) { } }
   const s = fresh ? null : load(), ns = s || newState(diff); if (!s && free) ns.flags.free = 1; if (!s) { try { ns.player = JSON.parse(localStorage.getItem('fogwick_player') || 'null'); } catch (e) { } } boot(ns, !s); V() && V().run(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden && S) save(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && S) save(true); /* 32-SPEICHER: sofort */ });
 }

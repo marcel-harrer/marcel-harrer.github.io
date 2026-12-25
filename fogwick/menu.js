@@ -290,9 +290,9 @@ const fill = (s, o) => { for (const k in o) s = s.split('{' + k + '}').join(o[k]
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function slotInfo(n) {
   const raw = slotRaw(n); if (!raw) return null; const M = slotMeta(n), o = { n, name: M.name, c: M.c, ok: false };
-  try { const s = JSON.parse(raw); if (s && s.people) { const d = Math.max(0, s.day | 0), mi = Math.floor(d / 4) + 2;   // Kalender wie sim.js: 4 Tage je Monat, Start März 1985
+  try { const s = (window.FWSPEICHER && FWSPEICHER.kopf(raw)) || JSON.parse(raw); /* 32-SPEICHER: neuer Stand → kleiner Kopf, alt → JSON */ if (s && (s.people || s.pop != null)) { const d = Math.max(0, s.day | 0), mi = Math.floor(d / 4) + 2;   // Kalender wie sim.js: 4 Tage je Monat, Start März 1985
     o.ok = true; o.player = s.player && s.player.name ? String(s.player.name).slice(0, 16) : ''; o.day = d + 1; o.date = T('months').split('|')[mi % 12] + ' ' + (1985 + Math.floor(mi / 12));
-    o.pop = s.people.length; o.kap = Math.max(1, +(s.flags && s.flags.kapitel) || 1); o.free = !!(s.flags && s.flags.free); } } catch (e) { /* unlesbar: bleibt trotzdem belegt */ }
+    o.pop = s.pop != null ? s.pop : s.people.length; o.kap = Math.max(1, +(s.flags && s.flags.kapitel) || 1); o.free = !!(s.flags && s.flags.free); } } catch (e) { /* unlesbar: bleibt trotzdem belegt */ }
   return o;
 }
 let citiesMode = '', citiesMsg = '', freshN = 0;

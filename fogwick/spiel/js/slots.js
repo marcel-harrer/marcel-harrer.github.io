@@ -31,7 +31,7 @@
 
   // ---------- Spielmenü: „Stadt wechseln“ ----------
   function leave() {
-    try { window.G && G.save && G.save(); } catch (e) { /* egal */ }
+    try { window.G && G.save && G.save(true); /* 32-SPEICHER: sofort */ } catch (e) { /* egal */ }
     try { if (window.parent !== window) { window.parent.postMessage({ fogwick: 'mainmenu', cities: 1 }, '*'); return; } } catch (e) { /* egal */ }
     location.href = '../index.html?screen=cities';
   }

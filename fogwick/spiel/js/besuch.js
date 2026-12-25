@@ -295,7 +295,7 @@
       if (T.sid && T.sid === mySid()) return { msg: tx('self') };
       const m = String(code).match(/F1[zj]\.[0-9a-z]+\.[A-Za-z0-9_-]+/), pure = m ? m[0] : code;
       // eigener Spielstand: vorher sichern, Kasse/Name merken – ab hier wird nichts mehr geschrieben
-      try { G.save(); } catch (e) { /* egal */ }
+      try { G.save(true); /* 32-SPEICHER: sofort */ } catch (e) { /* egal */ }
       const me = { gold: Math.max(0, Math.floor((G.S && G.S.gold) || 0)), name: myName(), sid: mySid() };
       addFriend({ sid: T.sid, n: T.n, t: T.t, code: pure }); try { refreshPartner(T, r.obj.d); } catch (e) { /* egal */ }
       VISIT = { n: T.n, t: T.t, sid: T.sid, code: pure, me, s: T.s };
