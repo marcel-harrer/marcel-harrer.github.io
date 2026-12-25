@@ -232,6 +232,8 @@
     for (const [id, v] of list) { const o = byId(id); if (o && t.wer.some(w => (o.interests || []).includes(w)) && v > bv) { bv = v; best = id; } }
     p.traum.fr = best || 0; p.traum.frD = day(); const el = p.fam && p.fam.el; p.traum.el = el && el.some(e => byId(e)) ? 1 : 0;
   }
+  /* 32-LEBFIX: „es fehlt ein Ort“ als Meldung höchstens 1× je Spieljahr und Person (vorher alle 20 Tage); T().fehltN = { pid: { o|m: Tag } } */
+  function fehltNeu(p, k, d) { const N = T().fehltN || (T().fehltN = {}), e = N[p.id] || (N[p.id] = {}), j = ((root.G && root.G.MONTH_DAYS) || 4) * 12; if (e[k] != null && d - e[k] < j) return false; e[k] = d; return true; }
   function personTag(p, d) {
     const tr = p.traum, t = trDef(tr.id); if (!t || tr.st >= 5) return;
     if (tr.z) { if (d < tr.z) return; tr.z = 0; const f = tr.fr && byId(tr.fr); ev(f ? 'zurueck' : 'zurueck0', { n: nm(p), f: f ? nm(f) : '' }, { pid: p.id }); }
@@ -239,13 +241,13 @@
     if ((p.stress || 0) >= CFG.zweifel.abStress && R() < CFG.zweifel.chance && d - (tr.zd || -99) > CFG.zweifel.ruhe) { tr.z = d + CFG.zweifel.tage; tr.zd = d; cnt('zweifel'); ev('zweifel', { n: nm(p) }, { pid: p.id }); return; }   // Pause, nie Rückschritt
     if (!tr.frD || d - tr.frD >= 8) freundSuchen(p);
     const o = ortFuer(tr.id, d);
-    if (!o) { if (d - (T().fehlt[p.id] || -99) >= 20) { T().fehlt[p.id] = d; ev('fehltOrt', { n: nm(p), b: fehltName(tr.id) }, { pid: p.id, braucht: fehltName(tr.id) }); } return; }
+    if (!o) { if (d - (T().fehlt[p.id] || -99) >= 20) { T().fehlt[p.id] = d; if (fehltNeu(p, 'o', d)) ev('fehltOrt', { n: nm(p), b: fehltName(tr.id) }, { pid: p.id, braucht: fehltName(tr.id) }); } return; }   /* 32-LEBFIX: Wunsch bleibt aktiv, Meldung höchstens 1× je Spieljahr */
     const role = p.role || (p.age < 18 ? 'schueler' : p.age >= 63 ? 'rentner' : 'erwachsen');
     if (R() > (CFG.ueben[role] || 0.6)) return;
     let g = CFG.xpBasis * o.f * (1 + hilfen(p, d));
     if ((p.stress || 0) >= KAT().REGELN.xp.stressAb) g *= KAT().REGELN.xp.stressFaktor;
     const ST = KAT().STUFEN, cap = o.max < 5 ? ST[Math.min(5, o.max + 1)].xp - 0.01 : Infinity;   // Ort reicht nur bis Stufe max
-    if (tr.xp >= cap) { if (d - (T().fehlt[p.id] || -99) >= 20) { T().fehlt[p.id] = d; ev('fehltMehr', { n: nm(p), b: fehltName(tr.id) }, { pid: p.id, braucht: fehltName(tr.id) }); } return; }
+    if (tr.xp >= cap) { if (d - (T().fehlt[p.id] || -99) >= 20) { T().fehlt[p.id] = d; if (fehltNeu(p, 'm', d)) ev('fehltMehr', { n: nm(p), b: fehltName(tr.id) }, { pid: p.id, braucht: fehltName(tr.id) }); } return; }
     if (tr.st === 3 && !tr.tag && tr.xp + g >= ST[4].xp) g = Math.max(0, ST[4].xp - 0.01 - tr.xp);   // Stufe 4 kommt nur über den großen Tag
     tr.xp = Math.min(cap, tr.xp + g); tr.uebt = d; tr.ort = o.o.id;
     const ns = KAT().stufeVon(tr.xp);
@@ -494,7 +496,7 @@
     S0.plan = S0.plan.filter(e => !e.fertig || e.rueck || d - e.d < 3);
     for (const w in S0.woche) if (+w < woche(d) - 1) delete S0.woche[w];
     // Personen mit Traum (höchstens 12 aktive + Legenden)
-    S0.tr = S0.tr.filter(id => { const p = byId(id); if (!p || !p.traum) { delete S0.fehlt[id]; return false; } return true; });
+    S0.tr = S0.tr.filter(id => { const p = byId(id); if (!p || !p.traum) { delete S0.fehlt[id]; if (S0.fehltN) delete S0.fehltN[id]; /* 32-LEBFIX */ return false; } return true; });
     for (const id of S0.tr) personTag(byId(id), d);
     vergeben(d);
     teamTag(d);

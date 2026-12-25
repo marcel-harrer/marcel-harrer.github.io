@@ -18,7 +18,7 @@ const W = root, G = () => W.G, S = () => W.G && W.G.S, SIM = () => W.SIM, PE = (
 const CFG = {
   deckel: 60000, rollen: 60, ruhe: 12, vorrang: 6, takt: 6, wieder: 20, neinMax: 2, still: 20,
   alterHaus: 50, sparAlter: 0.08, incMax: 2, ohneArbeit: 30,
-  pachtDrang: 5, pachtTage: 24, kaufDrang: 5, firmaDrang: 6,
+  pachtDrang: 5, pachtTage: 24, pachtWarte: 24 /* 32-LEBFIX */, kaufDrang: 5, firmaDrang: 6,
   villaPop: 200, villaJe: 60, villaEigen: 0.6, villaAlter: 30, villaDrang: 7, villaVerm: 7000,
   heimAlter: 80, heimGesellig: 7, popFremd: 40
 };
@@ -33,11 +33,13 @@ const T = {
   b_arbeit: L('Arbeit finden', 'find work'), b_passend: L('Arbeit, die passt', 'a job that fits'), b_befoerdert: L('eine Beförderung', 'a promotion'),
   b_pacht: L('eigener Laden (Pacht)', 'a shop of their own (lease)'), b_kauf: L('den Laden kaufen', 'buy the shop'), b_firma: L('eine eigene Firma', 'a company of their own'),
   b_ausbau: L('den Betrieb ausbauen', 'grow the business'),
+  b_bauen: L('einen eigenen Laden bauen (Bauantrag)', 'build a shop of their own (planning request)'), b_sparen: L('auf einen eigenen Laden sparen', 'save up for a shop of their own'),   /* 32-LEBFIX */
   p_wohnung: L('eine eigene Wohnung', 'a place of their own'), p_haus: L('ein eigenes Haus', 'a house of their own'), p_hausAlter: L('ein Haus fürs Alter', 'a house to grow old in'),
   p_hauskauf: L('das Haus kaufen, in dem sie wohnen', 'buy the house they live in'), p_villa: L('eine Villa', 'a villa'), p_ruhestand: L('Ruhestand im eigenen Haus – geschafft', 'retired in their own home – made it'),
   ruhig: L('Ist zufrieden, so wie es ist.', 'Content with life just as it is.'),
   spart: L('Spart auf: {z} – {a} von {b} G', 'Saving for: {z} – {a} of {b} G'),
-  z_pacht: L('Pacht-Einlage', 'lease deposit'), z_kauf: L('Kaufpreis des Ladens', 'buying the shop'), z_firma: L('Firmen-Gründung', 'starting a company'),
+  z_pacht: L('Pacht-Einlage', 'lease deposit'), z_bauen: L('Eigenanteil für den eigenen Laden', 'own share for the new shop'), z_sparen: L('eigener Laden', 'a shop of their own'),   /* 32-LEBFIX */
+  z_kauf: L('Kaufpreis des Ladens', 'buying the shop'), z_firma: L('Firmen-Gründung', 'starting a company'),
   z_haus: L('eigenes Haus', 'a home of their own'), z_hausAlter: L('Haus fürs Alter', 'a house for old age'), z_hauskauf: L('Kauf des Hauses', 'buying the house'), z_villa: L('Villa', 'villa'),
   fehlt: L('Fehlt noch: {f}', 'Still needed: {f}'), f_geld: L('noch etwas Erspartes', 'a little more put by'), f_leer: L('ein freier Laden', 'an empty shop'),
   f_polster: L('ein Polster für schlechte Monate', 'a cushion for slow months'), f_platz: L('ein freies Haus oder ein Bauplatz', 'a free house or a building lot'), f_bald: L('nur noch ein wenig Geduld', 'only a little patience'),
@@ -163,6 +165,13 @@ function villaWill(p) { const a = p.age || 0, s = S(); if (!BD('villa') || s.peo
   return top && drang(p) >= CFG.villaDrang && verm(p) >= CFG.villaVerm * 0.7; }
 const villaZahl = () => S().b.filter(b => b.t === 'villa' && b.eigen).length;
 
+/* 32-LEBFIX: Ausweg aus „Pacht“ – eigener kleiner Laden per Bauantrag, wenn das Geld reicht (wie bauantrag.js geld()), sonst sparen. p.zl.pw = Tage im Plan „Pacht“ */
+function eigenTyp(p) { const t = archJobs(p).find(x => BD(x) && BD(x).lease && !(BD(x).tier > 0)); return t || 'kiosk'; }
+function eigenPlan(p, pachtG) { const t = eigenTyp(p), d = BD(t) || { cost: 300 }, bank = safe(() => SIM().bankOn(), false), BA = W.BAUANTRAG;
+  const g = BA && BA._r && BA._r.geld ? safe(() => BA._r.geld(p.geld, d.cost, bank, false), null) : null;
+  if (g) return { k: 'bauen', g: g.eigen, t };
+  const need = Math.round(d.cost * (bank ? 0.4 : 0.7) / 0.8 / 10) * 10; return { k: 'sparen', g: pachtG ? Math.min(pachtG, need) : need, t }; }
+const bauWill = p => !aus() && !!p && !p.pacht && !!p.zl && (p.zl.pw || 0) > CFG.pachtWarte;   // bauantrag.js kandidat: darf mit einem eigenen Laden kommen
 // ---------- Plan je Person: nächster Schritt Beruf + Privat, ein Sparziel ----------
 const cache = new Map();
 function plan(p, frisch) {
@@ -171,7 +180,8 @@ function plan(p, frisch) {
   // Beruf
   if (bs === 0) r.bn = { k: 'arbeit' };
   else if (bs === 1 || bs === 2) {
-    if (willPacht(p)) { const lb = leerFuer(p), g = lb ? leaseG(lb) : typPacht(p); r.bn = { k: 'pacht', g: Math.round(g * ((s.ordnung || 5) >= 6 ? 1.5 : 1.3) / 10) * 10, fehlt: lb ? '' : 'leer' }; }
+    if (willPacht(p) && !(zl(p).pa > d)) { const lb = leerFuer(p), g = lb ? leaseG(lb) : typPacht(p); r.bn = { k: 'pacht', g: Math.round(g * ((s.ordnung || 5) >= 6 ? 1.5 : 1.3) / 10) * 10, fehlt: lb ? '' : 'leer' };
+      if ((zl(p).pw || 0) > CFG.pachtWarte && !(lb && (p.geld || 0) >= r.bn.g)) r.bn = eigenPlan(p, lb ? r.bn.g : 0); }   /* 32-LEBFIX: wer lange auf einen freien Laden wartet, plant um (Bauantrag oder sparen) */
     else if (bs === 1 && dr >= 3) r.bn = { k: 'passend' };
     else if (dr >= 3 && ((p.wohl && p.wohl.bef) || 0) < 2) r.bn = { k: 'befoerdert' };
   } else if (bs === 3 && dr >= CFG.kaufDrang) { const pb = bOf(p.pacht); if (pb) r.bn = { k: 'kauf', g: kaufPreis(pb) }; }
@@ -199,6 +209,7 @@ function incTag(p) {
   const z = zl(p), f = z.ic || (z.ic = {}), fi = firmaVon(p);
   if (z.i0 == null) { z.i0 = p.inc == null ? 2 : p.inc; if (p.eduN === 'college') f.c = 1; if (fi && firmaStufe(fi) >= 2) f.f = 1; }   // erster Blick: nichts rückwirkend
   if (p.role === 'erwachsen' && !p.job && !p.pacht && !p.stu) z.oa = (z.oa || 0) + 1; else if (z.oa) z.oa = 0;
+  { const bs = p.pacht ? 3 : bSprosse(p), d = day(); if ((bs === 1 || bs === 2) && willPacht(p) && !(z.pa > d)) { z.pw = (z.pw || 0) + 1; if (z.pw > CFG.pachtWarte * 3) { z.pa = d + 48; delete z.pw; cache.delete(p.id); } } else if (z.pw) delete z.pw; }   /* 32-LEBFIX: Tage im Plan „Pacht“; nach 72 Tagen ohne Erfolg 1 Spieljahr Pause (Plan wieder „Beförderung“/„passende Arbeit“) */
   const lim = v => clamp(v, Math.max(0, z.i0 - CFG.incMax), Math.min(5, z.i0 + CFG.incMax)), cur = p.inc == null ? 2 : p.inc;
   if (!f.c && p.eduN === 'college') { f.c = 1; p.inc = lim(cur + 1); return; }
   if (!f.f && fi && firmaStufe(fi) >= 2) { f.f = 1; p.inc = lim(cur + 1); return; }
@@ -334,7 +345,7 @@ function anbinden() {
   const LW = W.LW; if (LW && LW.tag && !LW._zl) { const o = LW.tag; LW._zl = 1; LW.tag = function () { const v = o.apply(this, arguments); try { tag(); } catch (e) { console.warn('ZL tag', e); } return v; }; }
   const WU = W.WOHLUI; if (WU && WU.akte && !WU._zl) { const o = WU.akte; WU._zl = 1; WU.akte = function (d) { let h = o.apply(this, arguments); try { h += akteHtml(d && d.id); } catch (e) { console.warn('ZL akte', e); } return h; }; }
 }
-const ZL = { CFG, T, drang, glueck, plan, bSprosse, pSprosse, willPacht, fremdOk, sparPlus, bleibt, heimWunsch, kaufStatt, hausAlter, grund, kaufOpt, akteHtml, tag, setFr,
+const ZL = { CFG, T, drang, glueck, plan, bauWill, /* 32-LEBFIX */ bSprosse, pSprosse, willPacht, fremdOk, sparPlus, bleibt, heimWunsch, kaufStatt, hausAlter, grund, kaufOpt, akteHtml, tag, setFr,
   _kaufJa: kaufJa, _kaufNein: kaufNein, _kaufBrief: kaufBrief, _briefOk: briefOk, _villaBereit: villaBereit, _villaAlt: villaAlt, _incTag: incTag, tx: k => tx(T[k]) };
 root.ZL = ZL;
 if (W.document) { anbinden(); setInterval(() => { try { anbinden(); } catch (e) { /* egal */ } }, 500); }

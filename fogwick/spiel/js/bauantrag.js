@@ -233,8 +233,8 @@ function kandidat() {   // eine Person + Idee (rollierend höchstens 60 Personen
   const typen = ladenTypen(), L2 = s.people, n = L2.length; if (!n) return null; let best = null, bs = -1;
   for (let k = 0; k < Math.min(CFG.rollen, n); k++) { const p = L2[(B.cur + k) % n];
     if (p.role !== 'erwachsen' || p.main || p.pacht || p.age < 22 || p.invest || !bById(p.home)) continue; const nz = B.nein[p.id]; if (nz && d < nz.nach) continue;
-    const sc0 = (p.ziel === 'laden' ? 3 : 0) + (p.ziel === 'haus' ? 2 : 0) + (p.stats ? p.stats.fleiss * 0.2 : 0) + Math.random();
-    let id = null; const wl = p.ziel === 'laden' || (arch(p).jobs || []).some(j => typen.includes(j)) || !!(W.WIRT && W.WIRT.willLaden(p));   /* 32-WIRT */
+    const sc0 = (p.ziel === 'laden' ? 3 : 0) + (W.ZL && W.ZL.bauWill && W.ZL.bauWill(p) ? 3 : 0) /* 32-LEBFIX */ + (p.ziel === 'haus' ? 2 : 0) + (p.stats ? p.stats.fleiss * 0.2 : 0) + Math.random();
+    let id = null; const wl = p.ziel === 'laden' || (arch(p).jobs || []).some(j => typen.includes(j)) || !!(W.WIRT && W.WIRT.willLaden(p)) || !!(W.ZL && W.ZL.bauWill && W.ZL.bauWill(p));   /* 32-WIRT · 32-LEBFIX: lange Pacht-Warter */
     if (p.ziel === 'haus') { id = hausIdee(p, bank); if (id && id.eng) id.sc = 4; }   // Ziel „eigenes Haus“ zuerst – wer eng wohnt, ganz vorne
     if (!id && wl) { id = idee(p, typen, bank); if (id) { const lb = leerFuer(id.t, p); if (lb) id = { t: lb.t, art: 'pacht', bid: lb.id, g: { eigen: 0, kredit: 0, zusch: 0 }, it: id.it }; } }
     if (!id) id = hausIdee(p, bank); if (!id) continue;

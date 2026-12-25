@@ -931,12 +931,16 @@ function hire() { hireN++;   // TEMPO: Stapel für newDay neu
     while (b.staff < d.jobs) {
       let best = null, bs = -1e9;
       if (!cand) { cand = S.people.filter(p => p.role === 'erwachsen' && !p.job); tps = new Set(); for (const x of S.b) tps.add(x.t); }
-      for (const p of cand) { if (p.role !== 'erwachsen' || p.job) continue; if (p.jobT && p.jobT !== b.t && tps.has(p.jobT)) continue; const h = bOf(p.home); const sc = (P().ARCH[p.arch].jobs.includes(b.t) ? 4 : 0) + (p.home === b.id ? 9 : 0) + p.stats.fleiss * 0.2 - (h ? (Math.abs(h.x - b.x) + Math.abs(h.y - b.y)) * 0.06 : 0) + (p.main && p.jobT === b.t ? 20 : 0) + (p.jobPrio != null && S.day - p.jobPrio < 10 ? 15 - (h ? (Math.abs(h.x - b.x) + Math.abs(h.y - b.y)) * 0.3 : 0) : 0) /* WOHL: Hilfe-Antrag Arbeit, nahe Stelle zuerst */ + R(); if (sc > bs) { bs = sc; best = p; } }
+      for (const p of cand) { if (p.role !== 'erwachsen' || p.job) continue; if (p.jobT && p.jobT !== b.t && tps.has(p.jobT)) continue; const h = bOf(p.home); const sc = (P().ARCH[p.arch].jobs.includes(b.t) ? 4 : 0) + (p.home === b.id ? 9 : 0) + p.stats.fleiss * 0.2 - (h ? (Math.abs(h.x - b.x) + Math.abs(h.y - b.y)) * 0.06 : 0) + (p.main && p.jobT === b.t ? 20 : 0) + (p.jobPrio != null && S.day - p.jobPrio < 10 ? 15 - (h ? (Math.abs(h.x - b.x) + Math.abs(h.y - b.y)) * 0.3 : 0) : 0) /* WOHL: Hilfe-Antrag Arbeit, nahe Stelle zuerst */ + jobVorteil(p, b) /* 32-LEBFIX */ + R(); if (sc > bs) { bs = sc; best = p; } }
       if (!best) break;
       best.job = b.id; pDirty(); b.staff++; P().init(best); P().relief(best, 15); best.why = best.why.filter(w => w.k !== 'arbeitslos' && w.k !== 'jobweg'); P().mem(best, 'job', { t: b.t }); if (!S.fresh) emit('event', { type: 'hired', p: best, b });
     }
   }
 }
+/* 32-LEBFIX: Berufsanfänger (18–22) leicht vorn bei einfachen Stellen · Matura/College zieht es zu besser bezahlten Stellen (Lohn-Gewicht 0–3) */
+const jvC = new Map();
+function jobVorteil(p, b) { if (!p || p.main || p.role !== 'erwachsen') return 0; const d = DB(b); if (!d) return 0; const k = b.t + ':' + (b.lv || 1); let w = jvC.get(k); if (w == null) { w = window.WOHL && WOHL.wegLohn ? WOHL.wegLohn(b, d) : 1.5; jvC.set(k, w); } const a = p.age || 0; let v = 0;
+  if (a >= 18 && a <= 22 && !p.stu) v += w < 1.8 ? 4 : 1.5; const e = p.edu || 0; if (e >= 2) v += (e - 1) * Math.max(0, w - 1.5) * 2; return v; }
 // WEG2: freie Stellen (free live) und Einstellung wie im alten hire()
 function wegOpen() { const o = []; for (const b of S.b) { const d = DB(b); if (!d.jobs || b.closed || b.ohneWeg || b.betrieb === 'leer' || b.staff >= d.jobs) continue; o.push({ b, free: d.jobs - b.staff }); } return o; }
 function hired(p, b) { p.job = b.id; pDirty(); b.staff++; P().init(p); P().relief(p, 15); p.why = p.why.filter(w => w.k !== 'arbeitslos' && w.k !== 'jobweg'); P().mem(p, 'job', { t: b.t }); if (!S.fresh) emit('event', { type: 'hired', p, b }); }
@@ -980,7 +984,7 @@ function sell(b, p, mult) {
   const d = DB(b);
   if (d.ware) { if (b.stock < mult) { b.leer = S.day; if (p) (p.soldOut = p.soldOut || {})[b.id] = S.day; return false; } b.stock -= mult; }
   b.uses++; b.cust++; if (p && p.st !== 'away' && d.cat === 'shops' && window.SND && SND.shopBell) SND.shopBell(b);
-  const pay = (d.price || 1) * 2.2 * mult; if (p) { const zp = (window.WOHL ? window.WOHL.ladenPreis(pay) : pay) * (d.food && nearHof(p) ? 0.8 : 1); p.geld -= zp; if (window.WOHL) window.WOHL.ausgabe(p, zp);   /* WOHL: Kunde zahlt echte G */ if ((b.pq || 1) > 1.05) /* PQ */ p.mood = clamp(p.mood + 0.2, -10, 10); }
+  const pay = (d.price || 1) * 2.2 * mult; if (p) { const zp = (window.WOHL ? window.WOHL.ladenPreis(pay) : pay) * (d.food && nearHof(p) ? 0.8 : 1); p.geld -= zp; if (window.WOHL) window.WOHL.ausgabe(p, zp); if (p.geld < 0 && window.WOHL && (window.WOHL.istKind(p) || (p.age || 0) < 18)) kindKosten(p);   /* 32-LEBFIX */   /* WOHL: Kunde zahlt echte G */ if ((b.pq || 1) > 1.05) /* PQ */ p.mood = clamp(p.mood + 0.2, -10, 10); }
   if (b.betrieb === 'pacht') { const o = personById(b.paechter); if (o) { let pg = (window.WOHL ? window.WOHL.ladenPreis(pay) : pay) * (b.eigen ? 0.35 : PANT[pachtLv(b)]); if (b.nfA && window.NF) pg = NF.abl(b, pg); /* 32-NACHF: Ablöse an den Rentner */ o.geld += pg; } }   // WOHL · 31-PACHT
   else if (d.gewinn && d.exp) { const g = d.gewinn * 0.6 / (MONTH_DAYS * d.exp) * mult * taxW() * (b.supF || 1) * komboF(b) * ECO; S.gold += g; b.earned += g; led('s_l_betrieb', g); S.saleAcc = (S.saleAcc || 0) + g; stSale.set(b.id, (stSale.get(b.id) || 0) + g);   /* STAT */ if (S.dayBk) S.dayBk.biz += g; }
   if (p && p.st !== 'away' && d.exp) coinP(doorOf(b)[0] * T + 8, doorOf(b)[1] * T + 6);
@@ -1367,7 +1371,7 @@ function famHostObj() {
     S: () => S, day: () => S.day, rng: R, people: () => S.people, byId: personById,
     year: d => 1985 + Math.floor((Math.floor(d / MONTH_DAYS) + MON0) / 12), wd: d => d % 7,
     roleFor: a => P().roleFor(a), isMain: p => !!(p.main || p.key),
-    roleChanged(p, was) { if (p.role === 'rentner' && p.job) { const b = bOf(p.job); if (b && b.staff > 0) b.staff--; if (p.pacht) { if (b && b.paechter === p.id) { b.betrieb = 'leer'; b.paechter = 0; delete b.schild; } p.pacht = 0; } p.job = 0; pDirty(); P().init(p); hire(); } else if (was === 'schueler' && p.role === 'erwachsen') { P().init(p); hire(); } },
+    roleChanged(p, was) { if (p.role === 'rentner' && p.job) { const b = bOf(p.job); if (b && b.staff > 0) b.staff--; if (p.pacht) { if (b && b.paechter === p.id) { b.betrieb = 'leer'; b.paechter = 0; delete b.schild; } p.pacht = 0; } p.job = 0; pDirty(); P().init(p); hire(); } else if (was === 'schueler' && p.role === 'erwachsen') { try { starthilfe(p); } catch (e) { /* 32-LEBFIX */ } P().init(p); hire(); } },
     create: rec => P().create(rec, famOthers()), add: famAdd, move: famMove, findHome: famHome,
     fits: (p, n) => { const b = bOf(p.home); return !!b && unitOf(b.id, p.unit || 0).length + n <= unitCap(b); },
     remove: (p, w) => leaveTown([p], w === 'fort' ? 'fort' : 'familie', true),
@@ -1435,6 +1439,7 @@ function famKids(brief) {
   if (lines.length && brief !== false) { S.post = S.post || []; S.post.push({ id: S.nextId++, day: S.day, read: 0, kind: 'info', who: 'Rosie Crane', key: 'rosi', title: t('s_fam28T'), lines: lines.concat([t('s_fam28A')]) }); }
   return lines.length; }
 function famBoot() {   // beim Laden/Neustart (Ladebildschirm): Host anmelden, alte Stände einmalig übernehmen
+  if (!S.flags.leb32) { S.flags.leb32 = 1; for (const p of S.people) if ((p.geld || 0) < 0 && (p.age || 0) < 18) p.geld = 0; }   /* 32-LEBFIX: alte Stände – Kinder/Jugendliche im Minus einmalig auf 0 */
   if (!S.flags.wm30) { S.flags.wm30 = 1; for (const p of S.people) p.umzT = (S.day || 0) - 6; }   // 29-MARKT E2: alte Stände 6 Tage Schonzeit (Sperre 12 Tage ab „vor 6 Tagen“)
   if (window.ALTER) try { ALTER.clean(S); } catch (e) { console.warn('ALTER', e); }   // ALTER // MIG: alte Romanzen mit unter 18 / zu großem Abstand still zu Freundschaft
   if (!window.FAM) return; const t0 = performance.now();
@@ -1612,8 +1617,19 @@ if (window.I18N) { Object.assign(I18N.en, { s_m_umzugW_billiger: 'moved into the
 function hilfeDay() {   // WOHL: Fristen wie Bau-Anträge (6 Tage); ohne Antwort bleibt alles beim Alten
   for (const it of S.post || []) if (it.hilfe && !it.done && (S.day - it.day > 6 || !personById(it.pid))) { it.done = 1; it.read = 1; it.ans = 'still'; const p = personById(it.pid); if (p) it.title = t('wl_h_titel', { n: P().name(p) }) + ' – ' + t('wl_h_erl_still'); }
 }
+/* 32-LEBFIX: Kosten eines Kindes (Einkäufe im Laden) zahlt der Erwachsene im Haushalt mit dem meisten Geld (Wohnheim: wer das Zimmer zahlt) */
+function kindKosten(k) { const g = -(k.geld || 0); k.geld = 0; if (!(g > 0)) return; let z = k.internat ? personById(k.internat) : null;
+  if (!z) { const h = bOf(k.home); if (h) for (const o of unitOf(h.id, k.unit || 0)) if (o !== k && (o.age || 0) >= 18 && o.hh === k.hh && (!z || (o.geld || 0) > (z.geld || 0))) z = o; }
+  if (!z) { const el = (k.fam && k.fam.el) || []; for (const id of el) { const o = personById(id); if (o && (!z || (o.geld || 0) > (z.geld || 0))) z = o; } }
+  if (z) { z.geld = (z.geld || 0) - g; if (window.WOHL) window.WOHL.ausgabe(z, 0); } }
+/* 32-LEBFIX: Starthilfe mit 18 – Kind startet bei ≥ 0, die Eltern geben etwas mit, wenn sie Erspartes haben */
+function starthilfe(p) { if (window.WOHL && (p.geld || 0) < 0) p.geld = 0; const h = bOf(p.home); if (!h) return; let z = null, sum = 0;
+  for (const o of unitOf(h.id, p.unit || 0)) { if (o === p || (o.age || 0) < 18 || o.hh !== p.hh || !(o.age >= p.age + 16 || ((p.fam && p.fam.el) || []).includes(o.id))) continue; sum += Math.max(0, o.geld || 0); if (!z || (o.geld || 0) > (z.geld || 0)) z = o; }
+  if (!z) return; const g = Math.min(window.WOHL ? 800 : 20, Math.floor(Math.max(0, sum - (window.WOHL ? 2000 : 60)) * 0.1 / 10) * 10); if (!(g > 0) || (z.geld || 0) < g) return;
+  z.geld -= g; p.geld = (p.geld || 0) + g; p.leb32h = g; }
 function personDay(p) {   // nach people.newDay: Steuer auf den Lohn, Fleiß spart dazu, Faule geben mehr aus
   if (window.WOHL) { const c = wctx(p), o = window.WOHL.tag(p, c); for (const e of o.ev) wohlEv(p, e);   // WOHL: Lohn, Steuer, Fixkosten, Konsum, Sparen, Zinsen, Ereignisse
+    if ((p.geld || 0) < 0 && (window.WOHL.istKind(p) || (p.age || 0) < 18)) kindKosten(p);   /* 32-LEBFIX: Kinder haben kein eigenes Minus – der Haushalt trägt die Kosten */
     if (o.aufstieg && !p.main) { P().mem(p, 'wl_auf_' + o.aufstieg); wohlNews('wl_auf_' + o.aufstieg, 'urkunde', tBoth('wl_auf_' + o.aufstieg, { n: p.first }), tBoth('wl_bun_auf')); }
     if ((p.id + S.day) % 7 === 0) hilfeCheck(p, c);
     if (p.sozial) { if (hhK(p.hh ? hhOf(p.hh) : [p]) >= 2) { if ((p.sozT = (p.sozT || 0) + 1) >= 12) { delete p.sozial; delete p.sozT; } } else if (p.sozT) delete p.sozT; }   // 29-MARKT B7: Sozial-Miete endet nach 12 Tagen Mittelstand
@@ -2742,7 +2758,7 @@ if (window.WEG) WEG.attach({   // WEG2: Wegzeit-Adapter (cover bleibt aus)
   arch: p => P().ARCH[p.arch], family: p => p.last, lang: () => window.LANG === 'en' ? 'en' : 'de',
   wage: window.WOHL && WOHL.wegLohn ? (b, d) => WOHL.wegLohn(b, d) : undefined,
   ersatz: () => !(S.flags && S.flags.wegStrikt),
-  bonus: (p, b, min) => p.jobPrio != null && S.day - p.jobPrio < 10 ? Math.max(0, 15 - min * 0.75) : 0,   // WOHL: Hilfe-Antrag Arbeit, nahe Stelle zuerst
+  bonus: (p, b, min) => (p.jobPrio != null && S.day - p.jobPrio < 10 ? Math.max(0, 15 - min * 0.75) : 0) + jobVorteil(p, b),   // WOHL: Hilfe-Antrag Arbeit, nahe Stelle zuerst · 32-LEBFIX: Berufsanfänger + Bildung
 });
 window.G = {
   get S() { return S; }, BDEF, BORDER, CATS, STARS, STAGE, RING_COST, RENO, MONTH_DAYS, get GOALS() { return window.STORY ? STORY.quests.map(q => [q.id, q.gold || 0]) : []; }, get heroes() { return []; },

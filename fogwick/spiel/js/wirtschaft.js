@@ -107,8 +107,8 @@ function zuzugNein(members, wish) {
 // ---------- 4) Wohlstand: Gelegenheitsjobs, Fleiß-Zulage, Beförderungen ----------
 function lohnF(p) { if (aus() || !p || (!p.job && !p.pacht)) return 1; const f = (p.stats && p.stats.fleiss) || 5; return 1 + CFG.zulageF * Math.max(0, f - 5); }   // Fleiß 10 = +10 %
 function gelegenheit(p, r) {   // Tagelohn für Fleißige ohne Arbeit (Aushilfe, Ernte, Umzugshilfe) – kein Arbeitsplatz, nur Geld
-  if (aus() || !p || p.job || p.pacht || p.role !== 'erwachsen' || p.stu || story(p)) return 0; const f = (p.stats && p.stats.fleiss) || 5; if (f < CFG.gjFleiss) return 0;
-  if ((r || Math.random)() >= CFG.gjCh + CFG.gjChF * (f - CFG.gjFleiss)) return 0;
+  if (aus() || !p || p.job || p.pacht || p.role !== 'erwachsen' || p.stu || story(p)) return 0; const f = (p.stats && p.stats.fleiss) || 5, anf = (p.age || 0) >= 18 && (p.age || 0) <= 22; if (f < CFG.gjFleiss && !anf) return 0;   /* 32-LEBFIX: Berufsanfänger bekommen Tagelohn auch ohne hohen Fleiß */
+  if ((r || Math.random)() >= CFG.gjCh + CFG.gjChF * Math.max(0, f - CFG.gjFleiss)) return 0;
   const Wo = W.WOHL; if (!Wo) return 0; const g = (Wo.LOHN_CAT.shops || 64) * CFG.gjLohn * Wo.P.lohnK * (0.8 + f / 25); const z = pw(p); z.gj = (z.gj || 0) + 1; return g; }
 function wohlAnpassen() {   // Beförderung: bis 4 Stufen, etwas häufiger, ab Fleiß 5 (Erfahrung ≥ 8 Tage wie bisher)
   const Wo = W.WOHL; if (!Wo || Wo._w32) return; Wo._w32 = 1; const E = Wo.EREIGNIS_ID && Wo.EREIGNIS_ID.befoerderung; if (!E) return; const P = Wo.P, ch0 = E.ch, max0 = P.befMax, w0 = E.wann;

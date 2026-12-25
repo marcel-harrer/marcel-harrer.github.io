@@ -131,7 +131,7 @@ function dayBonus() {
   const lv = k => (RUFE.find(x => x.k === k).hidden && !mystOn()) ? 0 : lvOf(r.v[k]);
   let gold = lv('busy') * BON.busy + lv('chic') * BON.chic + lv('myst') * BON.myst;
   const hol = holidayToday(); if (hol) gold += 10;
-  for (const p of S.people) { p.mood = clamp(p.mood + lv('cozy') * BON.cozy + (hol ? 0.5 : 0), -10, 10); if (typeof p.stress === 'number') p.stress = Math.max(0, p.stress - lv('safe') * BON.safe); }
+  for (const p of S.people) { p.mood = clamp(p.mood + lv('cozy') * BON.cozy + (hol ? 0.5 : 0), -10, 10); if (typeof p.stress === 'number') p.stress = Math.max(0, p.stress - Math.min(lv('safe') * BON.safe, p.stress * lv('safe') * 0.03)); }   /* 32-LEBFIX: Sicherheit senkt Stress anteilig (3 % je Stufe) statt ihn jeden Tag ganz zu löschen */
   S.ansehen += lv('live') * BON.live;
   if (gold > 0) { S.gold += gold; const Lg = S.ledger; if (Lg) { if (Lg.today) Lg.today.s_l_ruf = (Lg.today.s_l_ruf || 0) + gold; if (Lg.month) Lg.month.s_l_ruf = (Lg.month.s_l_ruf || 0) + gold; } }
 }

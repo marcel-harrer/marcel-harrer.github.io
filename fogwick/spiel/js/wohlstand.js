@@ -47,7 +47,8 @@ const P = {   // alle Stellschrauben an einem Ort (Simulation sim_wohlstand.js p
   sparBasis: 0.16, sparMin: 0, sparMax: 0.5,
   zinsF: 0.5, bankMarge: 0.03,                     // Sparzins an Bewohner = Satz × 0,5 · Stadt bekommt nur 3 % davon-Basis (sonst Kassen-Explosion)
   zuschussMax: 1200, antragAb: 1.5, antragMax: 0.4, gruenderMax: 0.3, erbeStadtMax: 1500, erbChMitFam: 0.0003, erbChOhneFam: 0.0006,
-  wvVerfall: 0.0025, konsumRef: 140, konsumMin: 0.9, konsumMax: 1.2, konsumK: 0.25
+  wvVerfall: 0.0025, konsumRef: 140, konsumMin: 0.9, konsumMax: 1.2, konsumK: 0.25,
+  eduF2: 1.08, eduF3: 1.18   /* 32-LEBFIX */
 };
 const AUTO_PREIS = [1500, 4200, 11000];           // klein / Mittelklasse / Luxus (alt 120/320/750 → Stadt-Anteil bleibt alt)
 
@@ -61,6 +62,7 @@ function lohnOf(p, c) {
   const w = p.wohl || {}, erf = Math.min(P.erfMax, (w.jt || 0) * P.erfF), bef = Math.min(P.befMax, w.bef || 0);
   let l = base * (1 + P.lvF * ((c.jobLv || 1) - 1)) * inc * (1 + P.stufeF * st) * (1 + erf) * (1 + P.befF * bef);
   if (p.pacht) l *= P.paechterF;
+  if (p.edu >= 2) l *= p.edu >= 3 ? P.eduF3 : P.eduF2;   /* 32-LEBFIX: Bildung zahlt sich aus (Matura +8 %, College +18 %) */
   if (root.WIRT) l *= root.WIRT.lohnF(p);   /* 32-WIRT: Fleiß-Zulage (Fleiß 10 = +10 %) */
   if (c.gearbeitet === false) l *= P.krankF;     // Fehltag: nur Lohnfortzahlung
   return l * P.lohnK; }

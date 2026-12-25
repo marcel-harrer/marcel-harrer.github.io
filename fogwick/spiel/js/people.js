@@ -268,7 +268,7 @@ const byId = id => SIM.personById(id);
 const name = p => p.first + ' ' + p.last;
 function mem(p, k, o) { const d0 = day(), w = o && o.w; if (p.mem.some(m => m.k === k && m.d === d0 && m.w === w)) return; p.mem.push(Object.assign({ d: day(), h: Math.floor(hour()), k }, o)); if (p.mem.length > 14) { const i = p.mem.findIndex(m => !m.fix); p.mem.splice(i < 0 || i > 8 ? 0 : i, 1); } }
 const relOf = (a, b) => a.rel[b.id] || 0;
-function relAdd(a, b, d) { a.rel[b.id] = clamp(relOf(a, b) + d, -100, 100); }
+function relAdd(a, b, d) { if (d > 0 && a.zank && a.zank[b.id] > day()) d *= 0.35; /* 32-LEBFIX: nach einem Streit erholt sich die Beziehung nur langsam */ a.rel[b.id] = window.NETZ ? NETZ.rel(a, b, relOf(a, b), d) : clamp(relOf(a, b) + d, -100, 100); /* LW3-5: Deckel, Narbe, Bruch, Hauptfiguren (netz.js) */ }
 const friendsOf = p => Object.keys(p.rel).filter(k => p.rel[k] > 30).length;
 function bubble(p, kind, strong) { SIM.bubble(p, kind, strong); }
 
@@ -276,6 +276,7 @@ function bubble(p, kind, strong) { SIM.bubble(p, kind, strong); }
 // Wirkung = Schwere × (1 − Puffer). Puffer aus Stimmung/Tagesform + gelassen/reizbar + Rückhalt (Freunde, Familie).
 function buffer(p) { const fam = S().people.some(o => o !== p && o.home === p.home && relOf(p, o) > 40) ? 0.12 : 0; return clamp(0.25 + p.mood * 0.03 + p.form * 0.1 + p.mod.calm + Math.min(4, friendsOf(p)) * 0.06 + fam, 0, 0.85); }
 function hit(p, sev, why) { const e = sev * (1 - buffer(p)); p.stress = clamp(p.stress + e, 0, 100); p.mood = clamp(p.mood - e * 0.08, -10, 10); if (why) { p.why.push({ k: why, d: day() }); if (p.why.length > 4) p.why.shift(); } return e; }
+const STRESS = { job: 3, pacht: 4, rate: 0.13, flat: 0, schlaf: 0.04, talk: 0.5 };   /* 32-LEBFIX: Stress-Stellschrauben (Alltagsdruck, Abbau je Tag, Abbau je gutem Gespräch) */
 function relief(p, v) { p.stress = clamp(p.stress - v, 0, 100); }
 // Schwellen statt Zufall: je höher der Stress, desto mehr (riskantere) Möglichkeiten werden überhaupt wählbar
 const STUFEN = [{ ab: 35, id: 'kurz' }, { ab: 50, id: 'streit' }, { ab: 62, id: 'trinken' }, { ab: 78, id: 'vergehen' }, { ab: 92, id: 'verbrechen', need: p => p.geld < 0 && p.stats.ordnung < 4 }];
@@ -470,8 +471,9 @@ function talk(a, b, where) {
   relAdd(a, b, d); relAdd(b, a, d);
   for (const [p, o] of [[a, b], [b, a]]) {
     p.needs.kontakt = Math.max(0, p.needs.kontakt - 22); p.cool = now() + 2; p.lastTalk = o.id; p.lastEmo = emo;
-    if (chem >= 0) { p.mood = clamp(p.mood + chem * 0.15, -10, 10); relief(p, chem * 0.5); if (o.mood > 3 && chem > 2) p.form = Math.min(2.5, p.form + 0.15); } // gute Stimmung steckt an
+    if (chem >= 0) { p.mood = clamp(p.mood + chem * 0.15, -10, 10); relief(p, chem * STRESS.talk * Math.min(1, p.stress / 40));   /* 32-LEBFIX: anteilig */ if (o.mood > 3 && chem > 2) p.form = Math.min(2.5, p.form + 0.15); } // gute Stimmung steckt an
     else hit(p, -chem * 1.6, emo === 'streit' ? 'streit' : null);
+    if (emo === 'streit') { relAdd(p, o, -Math.round(6 + Math.min(8, -chem))); (p.zank || (p.zank = {}))[o.id] = day() + 8; }   /* 32-LEBFIX: Streit senkt die Beziehung merklich (8 Tage gekränkt) */
     bubble(p, emo, Math.abs(chem) > 3.6 || romance);
   }
   if (romance) { const old = a.crush === b.id; a.crush = b.id; b.crush = a.id; if (!old) SIM.note('verknallt', a, b); }
@@ -537,11 +539,13 @@ function newDay(p, d) {
   else p.geld += (p.role === 'rentner' ? 9 : works ? 7 + p.inc * 3 : p.role === 'schueler' ? 6 : p.job ? 2 : 5) - 5 - SIM.rentOf(p) * (1 + (S().tax.grund - 10) / 40);
   if (p.geld < 0 && p.role !== 'schueler') { hit(p, 6, 'geldnot'); p.geld = Math.max(p.geld, window.WOHL ? WOHL.BODEN : -60); }
   if (p.role === 'erwachsen' && !p.job && !p.jobT) hit(p, 2.5, 'arbeitslos');
-  relief(p, 4 + Math.min(4, friendsOf(p)) * 0.6 + (p.needs.schlaf < 30 ? 2 : 0));
+  { const fr = Math.min(4, friendsOf(p)), C = STRESS; if (works) p.stress = clamp(p.stress + (p.pacht ? C.pacht : C.job) * (1 - fr * 0.06), 0, 100);   /* 32-LEBFIX: Alltag (Arbeit, eigener Laden) macht etwas Druck */
+    relief(p, p.stress * C.rate + Math.max(0, p.stress - 40) * 0.1 + C.flat + (p.needs.schlaf < 30 ? p.stress * C.schlaf : 0)); }   /* 32-LEBFIX: Stress baut sich langsam ab (vorher jeden Tag fast ganz weg → Wert stand immer bei 0) */
   p.why = p.why.filter(w => w.d >= d - 4);
   p.wegM = window.WEG && G.S && d - ((G.S.flags || {}).wegAb || 0) >= 3 ? WEG.commuteMood(p) : 0;   // WEG2: Arbeitsweg-Laune (Schonfrist 3 Tage nach dem Update)
-  p.base = SIM.moodBase(p);
+  p.base = SIM.moodBase(p) + (window.NETZ ? NETZ.laune(p) : 0);   /* LW3-5: Freunde, Clique, Bruch, einsam */
   for (const k in p.rel) if (!byId(+k)) delete p.rel[k];
+  if (p.zank) { for (const k in p.zank) if (p.zank[k] <= d) delete p.zank[k]; if (!Object.keys(p.zank).length) delete p.zank; }   /* 32-LEBFIX */
 }
 // 27B-LEISTUNG: Entscheidungen aus dem Kopf-Takt (bis 70 ms am gedrosselten Handy bei 300 Leuten) in Häppchen auf die nächsten Schritte verteilen.
 // Nur im Bild-Takt (SIM.inFrame); Prüfskripte mit eigener SIM.step-Schleife rechnen wie bisher sofort. Wer inzwischen schon etwas anderes tut, wird übersprungen.
@@ -678,5 +682,5 @@ function lookNow(p) {
   p._lkK = key; return p._lk = o;
 }
 
-window.PEOPLE = { archFits, archBad, archFor, fixFamilies, moodLine, moodKeyOf, talkOk, roleFor, repair, dayRng, hairOk, fitHair, TPH, TPD, TRAITS, GROUPS, URGES, ARCH, FEATURES, ANTEILE, VARIANTEN, STUFEN, create, init, family, bond, seedRelations, lookDist, tick, move, newDay, choose, go, start, leave, mem, hit, relief, buffer, stufe, rumor, bubble, lookNow, name, relOf, relAdd, friendsOf, shouldWork, inWin, talk, posTile };
+window.PEOPLE = { STRESS, /* 32-LEBFIX */ archFits, archBad, archFor, fixFamilies, moodLine, moodKeyOf, talkOk, roleFor, repair, dayRng, hairOk, fitHair, TPH, TPD, TRAITS, GROUPS, URGES, ARCH, FEATURES, ANTEILE, VARIANTEN, STUFEN, create, init, family, bond, seedRelations, lookDist, tick, move, newDay, choose, go, start, leave, mem, hit, relief, buffer, stufe, rumor, bubble, lookNow, name, relOf, relAdd, friendsOf, shouldWork, inWin, talk, posTile };
 }

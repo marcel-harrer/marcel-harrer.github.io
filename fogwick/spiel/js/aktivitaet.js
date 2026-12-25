@@ -324,7 +324,7 @@ function post() {
     if (k.walkTo) continue;
     const a = AKT[k.id], n = p.needs;
     n.spass = clamp(n.spass - (a.fun || 2), 0, 100); if (a.contact) n.kontakt = clamp(n.kontakt - a.contact, 0, 100);
-    PE.relief(p, (a.calm || 1) * 0.35); p.mood = clamp(p.mood + 0.012 * (a.fun || 2), -10, 10);
+    PE.relief(p, (a.calm || 1) * 0.35 * Math.min(1, (p.stress || 0) / 60));   /* 32-LEBFIX: Freizeit baut Stress anteilig ab (vorher je Takt fest → Stress stand immer bei 0) */ p.mood = clamp(p.mood + 0.012 * (a.fun || 2), -10, 10);
     if ((rn ? !(a.rain === 'ok' || a.rain === 'only') : a.rain === 'only') || (a.snow && (S().snow || 0) < 0.15)) { if (k.act.until > t + 1) k.act.until = t + 1; }   // 28-WINTER: Schnee weg → aufhören
     if (p.age < 13 && (hour() >= 20.5 || hour() < 7) && k.act.until > t) k.act.until = t;
   }
