@@ -981,7 +981,7 @@ function sell(b, p, mult) {
   if (d.ware) { if (b.stock < mult) { b.leer = S.day; if (p) (p.soldOut = p.soldOut || {})[b.id] = S.day; return false; } b.stock -= mult; }
   b.uses++; b.cust++; if (p && p.st !== 'away' && d.cat === 'shops' && window.SND && SND.shopBell) SND.shopBell(b);
   const pay = (d.price || 1) * 2.2 * mult; if (p) { const zp = (window.WOHL ? window.WOHL.ladenPreis(pay) : pay) * (d.food && nearHof(p) ? 0.8 : 1); p.geld -= zp; if (window.WOHL) window.WOHL.ausgabe(p, zp);   /* WOHL: Kunde zahlt echte G */ if ((b.pq || 1) > 1.05) /* PQ */ p.mood = clamp(p.mood + 0.2, -10, 10); }
-  if (b.betrieb === 'pacht') { const o = personById(b.paechter); if (o) o.geld += (window.WOHL ? window.WOHL.ladenPreis(pay) : pay) * (b.eigen ? 0.35 : PANT[pachtLv(b)]); }   // WOHL · 31-PACHT
+  if (b.betrieb === 'pacht') { const o = personById(b.paechter); if (o) { let pg = (window.WOHL ? window.WOHL.ladenPreis(pay) : pay) * (b.eigen ? 0.35 : PANT[pachtLv(b)]); if (b.nfA && window.NF) pg = NF.abl(b, pg); /* 32-NACHF: Ablöse an den Rentner */ o.geld += pg; } }   // WOHL · 31-PACHT
   else if (d.gewinn && d.exp) { const g = d.gewinn * 0.6 / (MONTH_DAYS * d.exp) * mult * taxW() * (b.supF || 1) * komboF(b) * ECO; S.gold += g; b.earned += g; led('s_l_betrieb', g); S.saleAcc = (S.saleAcc || 0) + g; stSale.set(b.id, (stSale.get(b.id) || 0) + g);   /* STAT */ if (S.dayBk) S.dayBk.biz += g; }
   if (p && p.st !== 'away' && d.exp) coinP(doorOf(b)[0] * T + 8, doorOf(b)[1] * T + 6);
   return true;
@@ -1339,7 +1339,7 @@ function famTree(mo) {   // Geburtsbaum: Setzling auf einem freien Feld am Haus 
       const b = mkB('baum', X, Y); b.geb = 1; S.b.push(b); buildOcc(); V() && V().changed('b', b); for (let i = 0; i < 10; i++) addP('spark', X * T + 8, Y * T + 4, { col: '#9ae07a', vx: (R() - 0.5) * 30, vy: (R() - 0.5) * 20, vz: 14 + R() * 14, g: 50, life: 0.8 + R() * 0.4 }); return b.id; }
   } catch (e) { /* egal: dann ohne Setzling */ } finally { rotG = r0; } return null;
 }
-const FAM_IC = { paar: 'herz', verlobt: 'ring', hochzeit: 'ring', geburt: 'herz', abschied: 'blume', hundert: 'torte', silberhochzeit: 'torte', goldhochzeit: 'torte', auszug: 'haus', sucheWohnung: 'haus', zuKindern: 'haus', seniorenheim: 'haus', erbeHaus: 'haus', enkelZiehtHer: 'koffer', wegzugFamilie: 'koffer', partnerAusNachbarort: 'koffer', erbeFirma: 'urkunde', uebergabe: 'urkunde', nachfolgerGesucht: 'urkunde', vermaechtnis: 'urkunde', friedhofVoll: 'brief' };
+const FAM_IC = { paar: 'herz', verlobt: 'ring', hochzeit: 'ring', geburt: 'herz', abschied: 'blume', hundert: 'torte', silberhochzeit: 'torte', goldhochzeit: 'torte', auszug: 'haus', sucheWohnung: 'haus', zuKindern: 'haus', seniorenheim: 'haus', erbeHaus: 'haus', enkelZiehtHer: 'koffer', wegzugFamilie: 'koffer', partnerAusNachbarort: 'koffer', erbeFirma: 'urkunde', uebergabe: 'urkunde', nfRente: 'urkunde', nfLehre: 'urkunde', nfTod: 'urkunde', /* 32-NACHF */ nachfolgerGesucht: 'urkunde', vermaechtnis: 'urkunde', friedhofVoll: 'brief' };
 const FAM_BUN = { paar: ['{n} neue Paare', '{n} new couples'], auszug: ['{n} Auszüge in die erste eigene Wohnung', '{n} first homes of their own'], sucheWohnung: ['{n} junge Leute suchen eine Wohnung', '{n} young people looking for a flat'], geburt: ['{n} Babys sind zur Welt gekommen', '{n} babies were born'] };
 const FAM_BIG = { hochzeit: 1, geburt: 1, abschied: 1, hundert: 1, goldhochzeit: 1, verlobt: 1 };
 const famQ = [];   // Meldungen (Glocke/Karte/Gazette) kommen gesammelt danach, je Bild eine – DOM-Arbeit nie mitten in der Tagesarbeit

@@ -214,16 +214,24 @@
   // Schonfristen: nie zwei Abschiede am selben Tag, nie im Jahr nach dem Abschied des Partners, nie zwischen Verlobung und Hochzeit, nie im Jahr eines neuen Kindes im Haushalt
   function gentle(p) { const f = p.fam, d = day(); if (S().le === d || f.wd) return false; if (f.st === 'w' && d - f.sd < YD()) return false; const pa = live(f.pa); if (pa && pa.fam.wd) return false; return !hhOf(p).some(o => o.age < 1); }
   function soleCarer(p) { const hh = hhOf(p); return hh.some(o => o.age < CFG.adult) && !hh.some(o => o !== p && o.age >= CFG.adult && o.age < 80); }
-  function heirFor(p, bid) {
+  function heirFor(p, bid, why) {   /* 32-NACHF: Reihenfolge Familie im Betrieb · Lehrweg · bester Mitarbeiter (nachfolge.js) · übrige Familie; beim Einschlafen Familie vor Mitarbeitern */
     const pa = live(p.fam.pa), kids = p.fam.ki.map(live).filter(k => k && k.age >= CFG.adult && k.age < CFG.retire);
-    const pool = (pa && pa.age < CFG.retire ? [pa] : []).concat(kids);
-    return pool.sort((a, b) => ((b.job === bid ? 2 : 0) + (b.job ? 0 : 1)) - ((a.job === bid ? 2 : 0) + (a.job ? 0 : 1)))[0] || null;
+    const pool = (pa && pa.age < CFG.retire ? [pa] : []).concat(kids).sort((a, b) => ((b.job === bid ? 2 : 0) + (b.job ? 0 : 1)) - ((a.job === bid ? 2 : 0) + (a.job ? 0 : 1)));
+    if (pool[0] && pool[0].job === bid) return { h: pool[0], art: 'fam' };
+    if (why === 'erbe' && pool[0]) return { h: pool[0], art: 'fam' };
+    const nf = root.NF && root.NF.waehle ? (() => { try { return root.NF.waehle(p, bid); } catch (e) { return null; } })() : null;
+    if (nf && nf.h) return nf;
+    return pool[0] ? { h: pool[0], art: 'fam' } : null;
   }
   function sign(heir, p) { const rel = heir.fam.pa === p.id ? 'Wife' : heir.sex === 'f' ? 'Daughter' : 'Son'; return rel === 'Wife' ? null : p.last + ' & ' + rel; }
-  function handOver(p, why) {
+  function handOver(p, why) {   // why: 'rente' (63, sucht) · 'spaet' (68, muss) · 'erbe' (eingeschlafen)
     const biz = H.business && H.business(p); if (!biz) return false;
-    const heir = heirFor(p, biz.id);
-    if (heir) { const sg = sign(heir, p); H.handBusiness(p, heir, biz.id, sg); ev(why === 'rente' ? 'uebergabe' : 'erbeFirma', { p: p.id, h: heir.id, b: biz.id, names: [nm(p), heir.first, biz.name || ''], schild: sg }); return true; }
+    const r = heirFor(p, biz.id, why), heir = r && r.h;
+    if (heir && r.art !== 'fam' && root.NF && root.NF.uebergib) {   /* 32-NACHF: Mitarbeiter/Lehrling übernimmt (Ablöse, Album, Erinnerung, Siegel in nachfolge.js) */
+      let o = null; try { o = root.NF.uebergib(p, heir, biz.id, r.art, why, H); } catch (e) { o = null; }
+      if (o) { ev(why === 'erbe' ? 'nfTod' : r.art === 'lehr' ? 'nfLehre' : 'nfRente', { p: p.id, h: heir.id, b: biz.id, names: [nm(p), nm(heir), o.b || biz.name || ''], g: (p.sex === 'f' ? 'f' : 'm') + (heir.sex === 'f' ? 'f' : 'm'), abl: o.abl ? 1 : 0 }); return true; }
+    }
+    if (heir && r.art === 'fam') { const sg = sign(heir, p); H.handBusiness(p, heir, biz.id, sg); if (root.NF && root.NF.besitz) try { root.NF.besitz(p, heir, biz.id); } catch (e) { /* egal */ } ev(why === 'erbe' ? 'erbeFirma' : 'uebergabe', { p: p.id, h: heir.id, b: biz.id, names: [nm(p), heir.first, biz.name || ''], schild: sg }); return true; }   /* 32-NACHF: eigener Besitz geht mit */
     if (why !== 'rente') { H.freeBusiness(biz.id); ev('nachfolgerGesucht', { b: biz.id, names: [biz.name || ''] }); }
     return false;
   }
@@ -270,7 +278,7 @@
     if (isFix(p)) return;
     p.age = ageOf(f.bd, d); if (window.ALTER) ALTER.check(p, live);   // ALTER: mit neuem Alter neu prüfen
     // Rente & Familienbetrieb (vor dem Rollenwechsel, sonst ist der Betrieb schon weg)
-    if (p.age >= CFG.retire && H.business && H.business(p)) { if (handOver(p, 'rente')) f.wk = 0; else if (p.age < CFG.keepWork) f.wk = 1; else { f.wk = 0; handOver(p, 'erbe'); } }
+    if (p.age >= CFG.retire && H.business && H.business(p)) { if (handOver(p, 'rente')) f.wk = 0; else if (p.age < CFG.keepWork) f.wk = 1; else { f.wk = 0; handOver(p, 'spaet'); }   /* 32-NACHF: mit 68 lebt man noch – Ablöse statt Erbe */ }
     if (H.roleFor) { const r = H.roleFor(p.age); if (r !== p.role && !(r === 'rentner' && f.wk)) { const was = p.role; p.role = r; if (H.roleChanged) H.roleChanged(p, was); } }
     if (p.age === 100) ev('hundert', { p: p.id, names: [nm(p)] });
     // Ruhiges Lebensende
@@ -370,6 +378,9 @@
       e_zuKindern: '{0} wohnt jetzt bei {1}. Es ist schön, die Familie nah zu haben.', e_seniorenheim: '{0} ist ins Seniorenheim gezogen – mit Blick auf den Garten.',
       e_abschied: '{0} ist mit {alter} Jahren friedlich eingeschlafen. Fogwick sagt leise Danke.', e_abschied_grab: 'Am Friedhof steht nun ein Stein mit dem Namen {0}.',
       e_erbeFirma: '{1} führt jetzt den Betrieb weiter: {2}.', e_uebergabe: '{0} geht in Rente und übergibt {2} an {1}.', e_nachfolgerGesucht: '{0} sucht jemanden, der weitermacht.',
+      e_nfRente_mm: '{0} geht in Rente – sein fleißigster Mitarbeiter, {1}, übernimmt den Betrieb: {2}.', e_nfRente_mf: '{0} geht in Rente – seine fleißigste Mitarbeiterin, {1}, übernimmt den Betrieb: {2}.', e_nfRente_fm: '{0} geht in Rente – ihr fleißigster Mitarbeiter, {1}, übernimmt den Betrieb: {2}.', e_nfRente_ff: '{0} geht in Rente – ihre fleißigste Mitarbeiterin, {1}, übernimmt den Betrieb: {2}.',
+      e_nfLehre_mm: '{0} geht in Rente – {1} hat bei ihm gelernt und übernimmt den Betrieb: {2}.', e_nfLehre_mf: '{0} geht in Rente – {1} hat bei ihm gelernt und übernimmt den Betrieb: {2}.', e_nfLehre_fm: '{0} geht in Rente – {1} hat bei ihr gelernt und übernimmt den Betrieb: {2}.', e_nfLehre_ff: '{0} geht in Rente – {1} hat bei ihr gelernt und übernimmt den Betrieb: {2}.',
+      e_nfTod: '{1} führt {2} weiter – ganz im Sinne von {0}.', e_nfAbl: ' Ein Jahr lang geht ein kleiner Teil vom Gewinn als Ablöse an {0}.',
       e_erbeHaus: '{0} zieht in das Haus von {1}.', e_vermaechtnis: '{0} hat der Stadt {g} G hinterlassen – „für den Park“.', e_hundert: '{0} wird 100! Die ganze Straße singt.',
       e_silberhochzeit: 'Silberhochzeit: {0} und {1} – 25 Jahre!', e_goldhochzeit: 'Goldene Hochzeit: {0} und {1} – 50 Jahre!', e_partnerAusNachbarort: '{0} hat in {ort} jemanden kennengelernt: {1} zieht her.',
       e_friedhofVoll: 'Der Pfarrer schreibt: Am Friedhof wird der Platz knapp. Ein neues Gräberfeld würde helfen.',
@@ -385,6 +396,9 @@
       e_zuKindern: '{0} now lives with {1}. It’s good to have family close.', e_seniorenheim: '{0} has moved into the retirement home – with a view of the garden.',
       e_abschied: '{0} fell asleep peacefully at {alter}. Fogwick quietly says thank you.', e_abschied_grab: 'A stone with the name {0} now stands in the graveyard.',
       e_erbeFirma: '{1} carries on the business: {2}.', e_uebergabe: '{0} retires and hands {2} over to {1}.', e_nachfolgerGesucht: '{0} is looking for someone to carry on.',
+      e_nfRente_mm: '{0} retires – his hardest worker, {1}, takes over {2}.', e_nfRente_mf: '{0} retires – his hardest worker, {1}, takes over {2}.', e_nfRente_fm: '{0} retires – her hardest worker, {1}, takes over {2}.', e_nfRente_ff: '{0} retires – her hardest worker, {1}, takes over {2}.',
+      e_nfLehre_mm: '{0} retires – {1} learned the trade from him and takes over {2}.', e_nfLehre_mf: '{0} retires – {1} learned the trade from him and takes over {2}.', e_nfLehre_fm: '{0} retires – {1} learned the trade from her and takes over {2}.', e_nfLehre_ff: '{0} retires – {1} learned the trade from her and takes over {2}.',
+      e_nfTod: '{1} carries on {2} – just as {0} would have wanted.', e_nfAbl: ' For a year, a small share of the profit goes to {0} as a buy-out.',
       e_erbeHaus: '{0} moves into {1}’s house.', e_vermaechtnis: '{0} left the town {g} G – “for the park”.', e_hundert: '{0} turns 100! The whole street sings.',
       e_silberhochzeit: 'Silver wedding: {0} and {1} – 25 years!', e_goldhochzeit: 'Golden wedding: {0} and {1} – 50 years!', e_partnerAusNachbarort: '{0} met someone in {ort}: {1} is moving here.',
       e_friedhofVoll: 'A letter from the vicar: the graveyard is running out of room. A new burial field would help.',
@@ -393,7 +407,7 @@
   };
   function tx(key, v, lang) { const L = lang || (root.LANG === 'en' ? 'en' : 'de'); let s = (TXT[L] && TXT[L][key]) || TXT.de[key] || key; v = v || {}; return s.replace(/\{(\w+)\}/g, (m, k) => v[k] != null ? v[k] : (v.names && v.names[k] != null ? v.names[k] : '')); }
   function status(e, lang) { return e.st === 'da' ? tx('st_da', { a: e.age }, lang) : e.st === 'weg' ? tx(e.ort ? 'st_weg' : 'st_weg0', e, lang) : e.seit ? tx('st_seit', e, lang) : tx('st_fort', e, lang); }
-  function evText(e, lang) { return tx('e_' + e.k, e, lang) + (e.k === 'abschied' && e.grab ? ' ' + tx('e_abschied_grab', e, lang) : '') + (e.k === 'geburt' && e.baum ? ' ' + tx('e_geburt_baum', e, lang) : ''); }
+  function evText(e, lang) { if (e.k === 'nfRente' || e.k === 'nfLehre') return tx('e_' + e.k + '_' + (e.g || 'mm'), e, lang) + (e.abl ? tx('e_nfAbl', e, lang) : '');   /* 32-NACHF */ return tx('e_' + e.k, e, lang) + (e.k === 'abschied' && e.grab ? ' ' + tx('e_abschied_grab', e, lang) : '') + (e.k === 'geburt' && e.baum ? ' ' + tx('e_geburt_baum', e, lang) : ''); }
 
   const FAM = {
     CFG, TXT, tx, evText, status, likes,
@@ -408,6 +422,7 @@
     },
     migrate() { const keep = IDX; IDX = new Map(H.people().map(p => [p.id, p])); try { enroll(H.people()); for (const p of H.people()) for (let i = 0; i < 3; i++) tendFriends(p); } finally { IDX = keep; } return FAM; },
     day: day1, queue() { QD.push(H.day()); return FAM; }, step, flush, busy, _unit: oneUnit, _job: () => !JOB ? 'start' : JOB.a < JOB.N ? 'pass1' : !JOB.b ? 'enroll' : JOB.i < JOB.N ? 'scan' : JOB.j < JOB.due.length ? (JOB.due[JOB.j] ? 'wed' : 'bday') : !JOB.sg ? 'pairInit' : JOB.k < JOB.n ? 'pair' : 'end',
+    nachfolger(p) { if (!p || !p.fam || !H || !H.business) return null; const biz = H.business(p); if (!biz) return null; const r = heirFor(p, biz.id, 'rente'); return r ? r.h : null; },   /* 32-NACHF: Vorschau für die Akte */
     tree, list, friends, kin: kinIds, related, siblings, ghosts,
     graves: () => S().gr.slice(), tafel: () => S().tf.slice(), buch: () => S().gb.slice(), stats: () => Object.assign({}, S().n),
     // Story-Hebel: Hauptfiguren (fix) werden nie automatisch verkuppelt/älter/verabschiedet; Story darf selbst:
