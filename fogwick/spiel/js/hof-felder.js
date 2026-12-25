@@ -28,6 +28,7 @@ const TX = {
     h2_flVon: 'Bestellt von: {l}', h2_wVon: 'Beweidet von: {l}', h2_brach: '{n} brach – Hof ausbauen, zweiten Hof derselben Firma daneben oder Feld verkleinern', h2_kein: 'Liegt brach: kein Hof in der Nähe (höchstens 8 Felder).',
     h2_wKein: 'Weide frei: kein Hof mit freiem Weide-Platz in der Nähe (höchstens 8 Felder)', h2_ertrag: 'Ertrag: {n} Ware im Monat',
     h2_briefT: 'Höfe schaffen nicht alle Felder', h2_brief1: 'Ein Hof kann nur so viele Felder bestellen, wie seine Stufe hergibt (25 / 49 / 81 / 144).', h2_brief2: 'Ab Tag {d} liegen diese Teile brach: {l}.', h2_brief3: 'Hof ausbauen, einen zweiten Hof derselben Firma daneben bauen oder das Feld verkleinern – ein zweiter Hof derselben Firma übernimmt den Rest von selbst.',
+    h32_vb: ' (verbunden)', h32_hilft: 'Hilft mit (verbunden): {l} · +{p}\u00a0% Ertrag', h32_fv: 'Feld verbinden', h32_wv: 'Weide verbinden', h32_los: 'Verbindung lösen', h32_modus: '{b}: Feld in Reichweite antippen (gelb umrandet)', h32_modusW: '{b}: Weide in Reichweite antippen (gelb umrandet)', h32_ab: 'Abbrechen', h32_nicht: 'Das liegt nicht in Reichweite von {b} (8 Felder) – gelb umrandete antippen.', h32_ok: '{b} arbeitet jetzt auf {f} mit.', h32_okW: '{f} gehört jetzt zu {b}.', h32_gelost: 'Verbindung gelöst.', h32_keine: 'Kein Feld in Reichweite (8 Felder) – erst eins anlegen.',
     h32_firma: '{b} ist in Reichweite, gehört aber zu keiner gemeinsamen Firma – teilen geht nur in derselben Firma (Firmen-Menü).',
     h2_kisteT: 'Ausgleich für die Höfe', h2_kiste1: 'Weil die Höfe jetzt weniger Felder schaffen, legt der Kreis einmalig {g}\u00a0G in die Stadtkasse.' },
   en: { h1_mv_weg: 'Move · {g} + road {w}\u00a0G', h1_mv_warten: 'Move (waits for a road) · {g}', h1_weg: 'New road: {n} tiles · {w}\u00a0G', h1_baum: ' · fells {n} trees',
@@ -38,6 +39,7 @@ const TX = {
     h2_flVon: 'Tilled by: {l}', h2_wVon: 'Grazed by: {l}', h2_brach: '{n} fallow – upgrade the farm, add a second farm of the same company or shrink the field', h2_kein: 'Lying fallow: no farm nearby (8 tiles at most).',
     h2_wKein: 'Free pasture: no farm with a free pasture slot nearby (8 tiles at most)', h2_ertrag: 'Yield: {n} goods a month',
     h2_briefT: 'The farms can’t work every field', h2_brief1: 'A farm can only till as many tiles as its level allows (25 / 49 / 81 / 144).', h2_brief2: 'From day {d} these parts lie fallow: {l}.', h2_brief3: 'Upgrade the farm, build a second farm of the same company next to it or shrink the field – a second farm of the same company takes over the rest by itself.',
+    h32_vb: ' (linked)', h32_hilft: 'Helping (linked): {l} · +{p}\u00a0% yield', h32_fv: 'Link field', h32_wv: 'Link pasture', h32_los: 'Unlink', h32_modus: '{b}: tap a field in reach (yellow outline)', h32_modusW: '{b}: tap a pasture in reach (yellow outline)', h32_ab: 'Cancel', h32_nicht: 'That is not in reach of {b} (8 tiles) – tap one with a yellow outline.', h32_ok: '{b} now works on {f} too.', h32_okW: '{f} now belongs to {b}.', h32_gelost: 'Link removed.', h32_keine: 'No field in reach (8 tiles) – lay one out first.',
     h32_firma: '{b} is in reach but not in the same company – only farms of one company share a field (company menu).',
     h2_kisteT: 'Compensation for the farms', h2_kiste1: 'Because the farms now work fewer tiles, the county pays {g}\u00a0G into the town fund once.' } };
 const T = (k, o) => fx((en() ? TX.en : TX.de)[k] || k, o);
@@ -49,12 +51,12 @@ function ensure(laden) { const S = St(); if (!S) return null;
   if (!S.hofF) { const alt = (laden || performance.now() - T0 < 8000) && FL().liste('feld').length > 0; S.hofF = { v: 1, z: {}, schutz: alt ? S.day + 30 : 0 }; }
   return S.hofF; }
 const farmsNow = S => S.b.filter(b => istHalter(b) && !b.closed);
-function keyNow(S, farms) { let k = FL().gver + '|' + ((S.hofF && S.hofF.schutz) || 0) + '|'; for (const b of farms) k += b.id + ',' + b.x + ',' + b.y + ',' + (b.lv || 1) + ';'; return k; }
+function keyNow(S, farms) { let k = FL().gver + '|' + ((S.hofF && S.hofF.schutz) || 0) + '|' + (S.hofF && S.hofF.man ? JSON.stringify(S.hofF.man) : '') + '|';   /* 32-FELD: manuell verbunden */ for (const b of farms) k += b.id + ',' + b.x + ',' + b.y + ',' + (b.lv || 1) + ';'; return k; }
 // Abstand Fläche ↔ Betrieb (Kachel-genau, wie sim.js flEcoDay)
 const dist = (id, b, x, y) => FL().abstand(id, x != null ? x : b.x, y != null ? y : b.y, 3, 3);
 function rechne(force) { if (!on()) return null; const S = St(), H = ensure(); const farms = farmsNow(S), key = keyNow(S, farms);
   if (!force && C.S === S && C.key === key && C.z) return C;
-  const prior = H.z || {}, rest = new Map(), nFl = new Map(), z = {}, use = {};
+  const prior = H.z || {}, rest = new Map(), nFl = new Map(), z = {}, use = {}, man = H.man || {}, isMan = (id, b) => (man[id] || []).includes(b.id);   /* 32-FELD */
   if (!H.f32) { H.f32 = 1; H.alt32 = {}; for (const id in prior) if ((prior[id] || []).length > 1) H.alt32[id] = prior[id].map(q => q[0]); }   /* 32-FIRMA: heute geteilte Felder behalten ihre Höfe (Bestandsschutz ohne Ablauf) */
   const teilOk = (id, b) => z[id].every(q => { if (q[0] === b.id) return true; const h = S.b.find(x => x.id === q[0]); if (!h) return true; const A = H.alt32 && H.alt32[id]; if (A && A.includes(h.id) && A.includes(b.id)) return true;
     try { return !!(window.FIRMEN && FIRMEN.gleich && FIRMEN.gleich(h, b)); } catch (e) { return false; } });   /* 32-FIRMA: ein Feld teilen nur Höfe derselben Firma (oder Partner-Firma); Liefern bleibt offen */
@@ -64,23 +66,26 @@ function rechne(force) { if (!on()) return null; const S = St(), H = ensure(); c
   for (const id of ids) { const f = FL().get(id), pr = (prior[id] || []).map(q => q[0]);
     cand[id] = farms.filter(b => passt(b, f.typ)).map(b => ({ b, d: dist(id, b) })).filter(q => q.d <= WEIT)
       .sort((p, q) => { const ip = pr.indexOf(p.b.id), iq = pr.indexOf(q.b.id); if ((ip >= 0) !== (iq >= 0)) return ip >= 0 ? -1 : 1; if (ip >= 0) return ip - iq;
-        if (f.typ === 'weide' && p.b.t !== q.b.t) return p.b.t === 'dairyfarm' ? -1 : 1; return p.d - q.d || p.b.id - q.b.id; }).slice(0, MAX_HOF);
+        if (f.typ === 'weide' && p.b.t !== q.b.t) return p.b.t === 'dairyfarm' ? -1 : 1; return p.d - q.d || p.b.id - q.b.id; }).filter((q, i, A) => i < MAX_HOF || isMan(id, q.b)) /* 32-FELD: verbundene Höfe immer dabei */;
     frei[id] = f.n; z[id] = []; }
   const nimm = (id, b, wie) => { const f = FL().get(id), k = b.id + f.typ, cap = rest.get(k) || 0; if (cap <= 0 || frei[id] <= 0) return;
     if (f.typ === 'weide') { if (z[id].length || nFl.get(b.id) >= MAX_FL + 3) return; rest.set(k, cap - 1); frei[id] = 0; z[id].push([b.id, f.n]); nFl.set(b.id, nFl.get(b.id) + 1); use[b.id].ids.push(id); use[b.id].weide++; return; }   /* 32-HOF: ganze Weide, 1 Platz */
-    const schon = z[id].find(q => q[0] === b.id); if (!schon && (z[id].length >= MAX_HOF || nFl.get(b.id) >= MAX_FL)) return; if (!schon && z[id].length && !teilOk(id, b)) return;   /* 32-FIRMA */
+    const schon = z[id].find(q => q[0] === b.id); if (!schon && !isMan(id, b) && (z[id].length >= MAX_HOF || nFl.get(b.id) >= MAX_FL)) return;   /* 32-FELD */ if (!schon && z[id].length && !isMan(id, b) && !teilOk(id, b)) return;   /* 32-FELD: verbunden = auch firmenübergreifend */   /* 32-FIRMA */
     const n = Math.min(cap, frei[id], wie == null ? 1e9 : wie); if (n <= 0) return; rest.set(k, cap - n); frei[id] -= n;
     if (schon) schon[1] += n; else { z[id].push([b.id, n]); nFl.set(b.id, nFl.get(b.id) + 1); use[b.id].ids.push(id); } use[b.id][f.typ] += n; };
   // 1. Wer schon zugeteilt ist, bleibt es (höchstens so viel wie bisher) – kein tägliches Springen
   for (const id of ids) for (const q of prior[id] || []) { const c = cand[id].find(x => x.b.id === q[0]); if (c) nimm(id, c.b, q[1]); }
   // 2. Rest: näher vor weiter, der nächste Betrieb nimmt, was übrig ist (Teilen)
   for (const id of ids) for (const c of cand[id]) nimm(id, c.b);
-  H.z = z; C = { S, key, z, use, farms, frei, cand }; return C; }
+  // 3. 32-FELD: verbundener Hof auf einem schon voll bestellten Feld hilft mit seiner freien Kapazität (mehr Ertrag, bis +25 %) – der bisherige Hof verliert nichts
+  const hilf = {}; for (const id of ids) { const f = FL().get(id); if (f.typ !== 'feld' || frei[id] > 0) continue; for (const q of cand[id]) { if (!isMan(id, q.b) || z[id].some(x => x[0] === q.b.id)) continue; const k = q.b.id + 'feld', cap = rest.get(k) || 0, h = Math.min(cap, f.n - (hilf[id] || []).reduce((a, x) => a + x[1], 0)); if (h <= 0) continue; rest.set(k, cap - h); (hilf[id] = hilf[id] || []).push([q.b.id, h]); use[q.b.id].feld += h; if (!use[q.b.id].ids.includes(id)) use[q.b.id].ids.push(id); } }
+  H.z = z; C = { S, key, z, use, farms, frei, cand, hilf, man }; return C; }
 
 // Anteil einer Fläche, der bestellt wird (0…1) – für sim.js flEcoDay / flGewinn. Während des Bestandsschutzes gilt die alte Regel (irgendein Hof ≤ 8 Felder = voll).
+const bonus = (c, id, f) => 0.25 * Math.min(1, ((c.hilf && c.hilf[id]) || []).reduce((a, q) => a + q[1], 0) / Math.max(1, f.n));   // 32-FELD: Helfer-Hof
 function anteil(id) { const c = rechne(); if (!c) return null; const f = FL().get(id); if (!f || f.typ !== 'feld') return 1; const S = St(), n = (c.z[id] || []).reduce((a, q) => a + q[1], 0), neu = f.n ? n / f.n : 0;
-  if (S.hofF.schutz && S.day < S.hofF.schutz && neu < 1 && c.farms.some(b => b.t === 'hof' && dist(id, b) <= WEIT)) return 1;
-  return Math.max(0, Math.min(1, neu)); }
+  if (S.hofF.schutz && S.day < S.hofF.schutz && neu < 1 && c.farms.some(b => b.t === 'hof' && dist(id, b) <= WEIT)) return 1 + bonus(c, id, f);
+  return Math.max(0, Math.min(1, neu)) + (neu >= 1 ? bonus(c, id, f) : 0); }
 const neuAnteil = id => { const c = rechne(), f = FL().get(id); if (!c || !f || !f.n) return 0; return Math.min(1, (c.z[id] || []).reduce((a, q) => a + q[1], 0) / f.n); };
 // Himmelsrichtung auf dem Bildschirm (oben = Nord) von Punkt a nach b – macht gleichnamige Felder/Höfe unterscheidbar („Feld Ost“, „Kleiner Hof West“)
 const RICHT = { de: ['Ost', 'Südost', 'Süd', 'Südwest', 'West', 'Nordwest', 'Nord', 'Nordost'], en: ['East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest', 'North', 'Northeast'] };
@@ -95,11 +100,12 @@ const farbe = b => { const c = rechne(); const i = c ? c.farms.indexOf(b) : -1; 
 function flZeilen(id, I) { const c = rechne(); if (!c || !I) return null; const f = FL().get(id); if (!f || (f.typ !== 'feld' && f.typ !== 'weide')) return null;
   const S = St(), z = c.z[id] || [], n = z.reduce((a, q) => a + q[1], 0), out = [];
   const m = FL().mittelpunkt(id) || [f.cx, f.cy], hb = z.map(q => S.b.find(x => x.id === q[0])), dop = hb.some((b, i) => b && hb.some((c, j) => j !== i && c && bName(c) === bName(b)));
-  const liste = z.map((q, i) => { const b = hb[i]; return (b ? bName(b) + (dop ? ' ' + richtung(m[0], m[1], ...mitteB(b)) : '') : '?') + ' ' + q[1] + (z.length > 1 ? ' (' + Math.round(q[1] / f.n * 100) + '\u00a0%)' : ''); }).join(' · ');
+  const liste = z.map((q, i) => { const b = hb[i]; return (b ? bName(b) + (dop ? ' ' + richtung(m[0], m[1], ...mitteB(b)) : '') : '?') + ' ' + q[1] + (z.length > 1 ? ' (' + Math.round(q[1] / f.n * 100) + '\u00a0%)' : '') + (b && (c.man[id] || []).includes(b.id) ? T('h32_vb') : ''); }).join(' · ');   /* 32-FELD */
   if (f.typ === 'weide') { out.push(z.length ? T('h2_wVon', { l: z.map((q, i) => hb[i] ? bName(hb[i]) : '?').join(' · ') }) : T('h2_wKein')); if (I.ertrag) out.push(T('h2_ertrag', { n: fmt(I.ertrag) })); return out; }   /* 32-HOF: ganze Weide je Hof */
   const a = anteil(id);
   if (!z.length && a <= 0) { out.push(T('h2_kein')); return out; }
   if (z.length) out.push(T('h2_flVon', { l: liste }));
+  { const hl = (c.hilf && c.hilf[id]) || []; if (hl.length) out.push(T('h32_hilft', { l: hl.map(q => { const b = S.b.find(x => x.id === q[0]); return b ? bName(b) : '?'; }).join(' · '), p: Math.round(bonus(c, id, f) * 100) })); }   /* 32-FELD */
   if (n < f.n) { if (a >= 1) out.push(T('h2_alt', { d: S.hofF.schutz })); else out.push(T('h2_brach', { n: f.n - n })); }
   if (n < f.n && z.length) { const h0 = S.b.find(x => x.id === z[0][0]), al = S.hofF.alt32 && S.hofF.alt32[id], fr = h0 && (c.cand[id] || []).map(q => q.b).find(b => b.t === 'hof' && !z.some(q => q[0] === b.id) && !(al && al.includes(b.id)) && !(window.FIRMEN && FIRMEN.gleich && FIRMEN.gleich(h0, b))); if (fr) out.push(T('h32_firma', { b: bName(fr) })); }   /* 32-FIRMA */
   out.push(T('h2_ertrag', { n: fmt(I.ertrag * a) })); return out; }
@@ -177,7 +183,7 @@ function linie(ctx, toS, cx, cy, b, id, col) { const m = FL().mittelpunkt(id); i
   ctx.globalAlpha = 1; ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
   ctx.setLineDash([]); ctx.fillStyle = '#1a1408'; ctx.fillRect(x1 - 3, y1 - 3, 7, 7); ctx.fillStyle = col; ctx.fillRect(x1 - 2, y1 - 2, 5, 5); }
 function draw(ctx, toS, cx, cy, VW, VH, sel) { if (!on() || window.ALBUM_SAUBER) return; const ui = window.ui; let c = null;
-  try { const g = window.G.ghost;
+  try { if (VB) { vbDraw(ctx, toS, cx, cy); return; }   /* 32-FELD */ const g = window.G.ghost;
     if (g && (g.t === 'hof' || g.t === 'dairyfarm')) { const gf = ghostFl(g); if (!gf) return; ctx.save(); for (const id of gf.nutzt) umriss(ctx, toS, cx, cy, id, '#9ff0a8', true); for (const id of gf.verl) umriss(ctx, toS, cx, cy, id, '#ffab98', true); ctx.restore(); return; }
     if (!ui || !ui.open) return;
     if (ui.open === 'binfo' && istHalter(sel)) { c = rechne(); const u = c && c.use[sel.id]; if (!u) return; const col = farbe(sel); ctx.save(); for (const id of u.ids) { umriss(ctx, toS, cx, cy, id, col, false); linie(ctx, toS, cx, cy, sel, id, col); } ctx.restore(); return; }
@@ -203,5 +209,63 @@ const boot = () => { if (!window.G || !G.buildingInfo || !G.on || !window.SIM) r
   if (window.I18N) { Object.assign(I18N.de, TX.de); Object.assign(I18N.en, TX.en); } };
 boot();
 
-window.HOFFELD = { WPL, wPl, /* 32-HOF */ rechne, anteil, flZeilen, hofZeilen, lines, stich, altWeg, draw, ghostFl, T, CAP, get z() { const c = rechne(); return c ? c.z : null; }, get use() { const c = rechne(); return c ? c.use : null; } };
+// ---------- 32-FELD: Hof-Bedarf beim Malen – reicht der Hof für das ganze neue Feld (bzw. einen Weide-Platz)? Sonst: welcher Hof, wie viele Stufen, was kostet es ----------
+// cells = alle Zellen der künftigen Fläche [[x,y]…], gids = bestehende Flächen der Gruppe, n = künftige Größe. Rückgabe null = reicht; sonst { b, von, bis, kosten[], rest, gesperrt, kein }
+const rdist = (cells, b) => { let best = 1e9; for (const [X, Y] of cells) { const dx = Math.max(0, b.x - X, X - (b.x + 2)), dy = Math.max(0, b.y - Y, Y - (b.y + 2)); if (dx + dy < best) best = dx + dy; } return best; };
+const upInfo = b => { try { const I = G.buildingInfo(b), up = I && (I.actions || []).find(a => a.id === 'up'); return up || null; } catch (e) { return null; } };
+function upKosten(b, von, bis) { const up = upInfo(b), L = G.BDEF[b.t] && G.BDEF[b.t].lvs; if (!up || !L || !L[von]) return null; const raw = L[von].upCost || 1, f = [1, 0.85, 0.75].reduce((p, q) => Math.abs(q - up.cost / raw) < Math.abs(p - up.cost / raw) ? q : p, 1), out = [up.cost];
+  for (let l = von + 1; l < bis; l++) out.push(L[l] ? Math.round(L[l].upCost * f / 10) * 10 : 0); return out; }
+function bedarf(typ, cells, gids, n) { const c = rechne(); if (!c || !cells || !cells.length) return null; const S = St(), gl = (a, b) => { try { return !!(window.FIRMEN && FIRMEN.gleich && FIRMEN.gleich(a, b)); } catch (e) { return false; } };
+  const zug = new Map(); let schon = 0; for (const id of gids || []) for (const q of c.z[id] || []) { zug.set(q[0], (zug.get(q[0]) || 0) + q[1]); schon += q[1]; }
+  const hs = c.farms.filter(b => passt(b, typ)).map(b => ({ b, d: rdist(cells, b) })).filter(q => q.d <= WEIT).sort((p, q) => (zug.has(q.b.id) - zug.has(p.b.id)) || (typ === 'weide' && p.b.t !== q.b.t ? (p.b.t === 'dairyfarm' ? -1 : 1) : 0) || p.d - q.d || p.b.id - q.b.id);
+  if (!hs.length) return { kein: 1 };
+  const frei = b => Math.max(0, capOf(b, typ) - ((c.use[b.id] || {})[typ] || 0)), voll = b => (c.use[b.id] || { ids: [] }).ids.length >= (typ === 'weide' ? MAX_FL + 3 : MAX_FL) && !zug.has(b.id);
+  if (typ === 'weide') { if (schon || hs.some(q => frei(q.b) > 0 && !voll(q.b))) return null;   // ganze Weide = 1 Platz
+    for (const { b } of hs) { if (voll(b) || (b.lv || 1) >= 4 || WPL[Math.min(3, b.lv || 1)] <= wPl(b)) continue; const k = upKosten(b, b.lv || 1, (b.lv || 1) + 1); if (!k) return { b, von: b.lv || 1, bis: (b.lv || 1) + 1, kosten: [], rest: 1, gesperrt: 1 }; return { b, von: b.lv || 1, bis: (b.lv || 1) + 1, kosten: k, rest: 0 }; }
+    return { b: hs[0].b, rest: 1, gesperrt: 1 }; }
+  const p = hs.find(q => !voll(q.b)); if (!p) return { b: hs[0].b, rest: n - schon, gesperrt: 1 }; const h = p.b;
+  let avail = schon + frei(h); for (const q of hs.slice(0, MAX_HOF)) if (q.b !== h && !voll(q.b) && (zug.has(q.b.id) || gl(h, q.b))) avail += frei(q.b);   // 32-FIRMA: nur Höfe derselben Firma teilen
+  const def = n - avail; if (def <= 0) return null; const von = h.lv || 1; let lv = von; while (lv < 4 && CAP[lv - 1] - capOf(h, 'feld') < def) lv++;
+  const rest = Math.max(0, def - (CAP[lv - 1] - capOf(h, 'feld'))); if (lv === von) return { b: h, von, bis: von, kosten: [], rest };
+  const k = upKosten(h, von, lv); return k ? { b: h, von, bis: lv, kosten: k, rest } : { b: h, von, bis: lv, kosten: [], rest: def, gesperrt: 1 }; }
+// Ausführen: Hof Stufe für Stufe mit echtem Preis (Karte des Gebäudes), höchstens bis „bis“ und nur solange Geld reicht
+function hofAusbau(B) { if (!B || !B.b || B.gesperrt) return 0; let k = 0; while ((B.b.lv || 1) < B.bis) { const up = upInfo(B.b), lv0 = B.b.lv || 1; if (!up || St().gold < up.cost) break; up.fn(); if ((B.b.lv || 1) === lv0) break; k++; } if (k) rechne(true); return k; }
+
+// ---------- 32-FELD: „Feld verbinden“ / „Weide verbinden“ – Spieler hängt einen Hof von Hand an ein Feld in Reichweite (ein Stück in ≤ 8 Feldern genügt), auch firmenübergreifend ----------
+// Gespeichert: S.hofF.man = { flId: [hofId, …] }. Alte Stände ohne man bleiben unverändert. Verbundener Hof nimmt freie Felder oder hilft auf vollen Feldern (+25 % Ertrag max.).
+const manOf = id => { const H = ensure(); return (H && H.man && H.man[id]) || []; };
+function kandidaten(b, typ) { const c = rechne(); if (!c || !b) return []; const out = [];
+  for (const id of FL().liste(typ)) { if (dist(id, b) > WEIT) continue; if (typ === 'feld') { if (manOf(id).includes(b.id) || (c.z[id] || []).some(q => q[0] === b.id)) continue; out.push(id); }
+    else { if ((c.z[id] || []).length) continue; out.push(id); } }
+  if (typ === 'weide' && Math.max(0, capOf(b, 'weide') - ((c.use[b.id] || {}).weide || 0)) <= 0) return []; return out; }
+function verbinden(bid, id) { const S = St(), H = ensure(), b = S.b.find(x => x.id === bid), f = FL().get(id); if (!b || !f || dist(id, b) > WEIT) return false; H.man = H.man || {}; const L = H.man[id] = H.man[id] || []; if (!L.includes(bid)) L.push(bid);
+  if (f.typ === 'weide') { const z0 = H.z && H.z[id]; if (z0 && z0.length && z0[0][0] !== bid) return false; } rechne(true); return true; }
+function loesen(id) { const H = ensure(); if (!H || !H.man || !H.man[id]) return false; delete H.man[id]; rechne(true); return true; }
+let VB = null, vbBar = null;
+function vbEnde() { VB = null; if (vbBar) vbBar.hidden = true; }
+function vbStart(b, typ) { const k = kandidaten(b, typ); if (!k.length) { window.ui && ui.toast(T('h32_keine')); return; } VB = { b, typ, k };
+  if (window.ui && ui.close) ui.close();
+  if (!vbBar) { vbBar = document.createElement('div'); vbBar.id = 'kvbbar'; vbBar.innerHTML = '<span></span><button class="ghost" type="button"></button>'; document.body.appendChild(vbBar); vbBar.querySelector('button').onclick = e => { e.stopPropagation(); vbEnde(); };
+    const st = document.createElement('style'); st.textContent = '#kvbbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:21;display:flex;gap:10px;align-items:center;max-width:calc(100vw - 16px);padding:8px 10px;background:linear-gradient(#fff6dc,#f1dcab);border:3px solid #8a5a2b;border-radius:12px;box-shadow:0 0 0 2px #5a3414;font-size:17px;color:#3a2410}#kvbbar[hidden]{display:none}#kvbbar span{flex:1 1 auto;min-width:0}#kvbbar button{flex:0 0 auto;min-height:44px;font-size:17px}@media (orientation:landscape){#kvbbar{bottom:calc(env(safe-area-inset-bottom) + 10px)}}'; document.head.appendChild(st); }
+  vbBar.querySelector('span').textContent = T(typ === 'feld' ? 'h32_modus' : 'h32_modusW', { b: bName(b) }); vbBar.querySelector('button').textContent = T('h32_ab'); vbBar.hidden = false; }
+// Antippen einer Fläche im Verbinden-Modus (ui.flInfo-Haken) → true = erledigt
+function vbTipp(id) { if (!VB) return false; const { b, typ } = VB, f = FL().get(id);
+  if (!f || f.typ !== typ || !VB.k.includes(id)) { window.ui && ui.toast(T('h32_nicht', { b: bName(b) })); return true; }
+  if (verbinden(b.id, id)) { vbEnde(); window.ui && ui.toast(T(typ === 'feld' ? 'h32_ok' : 'h32_okW', { b: bName(b), f: flName(id, b) }), true); window.SND && SND.play && SND.play('klick'); return false; }
+  vbEnde(); return false; }
+// Reichweite (≤ 8 Felder um den Hof, Achteck) + Kandidaten gelb
+function vbDraw(ctx, toS, cx, cy) { const b = VB.b, x0 = b.x, y0 = b.y, x1 = b.x + 3, y1 = b.y + 3, W = WEIT + 1, P = [[x0 - W + 1, y0], [x0, y0 - W + 1], [x1, y0 - W + 1], [x1 + W - 1, y0], [x1 + W - 1, y1], [x1, y1 + W - 1], [x0, y1 + W - 1], [x0 - W + 1, y1]];
+  ctx.save(); ctx.translate(-Math.round(cx), -Math.round(cy)); ctx.beginPath(); P.forEach((q, i) => { const p = toS(q[0] * 16, q[1] * 16); i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); }); ctx.closePath();
+  ctx.globalAlpha = 0.12; ctx.fillStyle = '#ffe27a'; ctx.fill(); ctx.globalAlpha = 0.95; ctx.setLineDash([6, 4]); ctx.lineWidth = 2.5; ctx.strokeStyle = '#ffd84a'; ctx.stroke(); ctx.restore();
+  for (const id of VB.k) { umriss(ctx, toS, cx, cy, id, '#ffe24a', false); linie(ctx, toS, cx, cy, b, id, '#ffe24a'); } }
+const boot32 = () => { if (!window.G || !G.buildingInfo || !window.ui || !ui.flInfo) return setTimeout(boot32, 250);
+  if (!ui.flInfo._f32) { const f0 = ui.flInfo, f = function (id) { if (VB && vbTipp(id)) return; return f0.apply(this, arguments); }; f._f32 = 1; ui.flInfo = f; }
+  if (!G.buildingInfo._f32) { const bi0 = G.buildingInfo, f = function (b) { const o = bi0.apply(this, arguments); try { const bb = typeof b === 'object' ? b : G.S.b.find(x => x.id === b); if (o && istHalter(bb) && !bb.closed && on()) { o.actions = o.actions || [];
+      if (bb.t === 'hof' && kandidaten(bb, 'feld').length && !o.actions.some(a => a.id === 'fv')) o.actions.push({ id: 'fv', label: T('h32_fv'), fn: () => setTimeout(() => vbStart(bb, 'feld'), 0) });
+      if (kandidaten(bb, 'weide').length && !o.actions.some(a => a.id === 'wv')) o.actions.push({ id: 'wv', label: T('h32_wv'), fn: () => setTimeout(() => vbStart(bb, 'weide'), 0) }); } } catch (e) { /* nie die Karte stören */ } return o; };
+    for (const k in bi0) f[k] = bi0[k]; f._f32 = 1; f._h29 = bi0._h29; try { G.buildingInfo = f; } catch (e) { /* egal */ } }
+  if (window.I18N) { Object.assign(I18N.de, TX.de); Object.assign(I18N.en, TX.en); } };
+boot32();
+
+window.HOFFELD = { WPL, wPl, /* 32-HOF */ bedarf, hofAusbau, kandidaten, verbinden, loesen, manOf, vbStart, vbEnde, get vb() { return VB; }, /* 32-FELD */ rechne, anteil, flZeilen, hofZeilen, lines, stich, altWeg, draw, ghostFl, T, CAP, get z() { const c = rechne(); return c ? c.z : null; }, get use() { const c = rechne(); return c ? c.use : null; } };
 })();

@@ -76,7 +76,7 @@ addEventListener('pointerdown', () => { try { AC = AC || new (window.AudioContex
 const MOOD2P = { lachen: 'froh', nett: 'froh', herz: 'froh', verknallt: 'froh', musik: 'froh', super: 'froh', gut: 'froh', froh: 'froh', naja: 'traurig', traurig: 'traurig', mies: 'traurig', schlimm: 'traurig', genervt: 'wuetend', streit: 'wuetend', wut: 'wuetend', angst: 'ueberrascht', idee: 'ueberrascht', frage: 'ueberrascht', ruf: 'ueberrascht', ueberrascht: 'ueberrascht', ok: 'neutral', neutral: 'neutral' };
 // PORTRAET: das Bild gehört immer der Person, die spricht/schreibt (pid oder Name, auch „Familie X“) – Rosie nur, wenn Rosie spricht; Fremde ohne Akte bekommen ein festes eigenes Gesicht
 function portWho(d) {
-  let look = d.portraitLook || d.look || null, person = d.person || null;
+  let look = d.portraitLook || d.look || null, person = d.person || null, pidR = 0;   /* 32-PORTRAIT: pidR = echte Bewohner-ID (Akte) */
   if (d.ghost) return { look, person };
   try {
     const G = GG(), ppl = (G && G.S && G.S.people) || [], nmOf = p => (window.PEOPLE && PEOPLE.name) ? PEOPLE.name(p) : ((p.first || '') + ' ' + (p.last || '')).trim(), w = String(d.who || '').trim();
@@ -84,12 +84,13 @@ function portWho(d) {
     if (!p && w) p = ppl.find(x => nmOf(x) === w) || null;
     if (!p && w && typeof t === 'function') { const tp = String(t('s_fam', { n: '\u0001' })).split('\u0001'); if (tp.length === 2 && w.startsWith(tp[0]) && w.endsWith(tp[1])) { const ln = w.slice(tp[0].length, w.length - tp[1].length); p = ppl.filter(x => x.last === ln).sort((a, b) => (b.age >= 18) - (a.age >= 18) || (b.age || 0) - (a.age || 0))[0] || null; } }
     if (look && !(p && p.key)) { const N = [], add = o => { for (const k in (o || {})) if (typeof o[k] === 'string') N.push(o[k]); }; add((window.K2TXT || {}).names); add((window.K3TXT || {}).names); for (const m of ((window.STORY_IN || {}).mains || [])) N.push(m.first + ' ' + m.last); if (N.includes(w)) return { look, person }; }   // K3-P1 PORTRAET: Story-Figur mit eigenem Porträt geht immer vor einem gleichnamigen Bewohner
-    if (p && !(p.key && look)) return { look: (window.PEOPLE && PEOPLE.lookNow) ? PEOPLE.lookNow(p) : p.look, person: { age: p.age, sex: p.sex } };   // Hauptfiguren mit eigenem Porträt-Aussehen (K2/K3) behalten es
+    pidR = p ? p.id : 0;   /* 32-PORTRAIT */
+    if (p && !(p.key && look)) return { look: (window.PEOPLE && PEOPLE.lookNow) ? PEOPLE.lookNow(p) : p.look, person: { age: p.age, sex: p.sex }, pid: pidR };   // Hauptfiguren mit eigenem Porträt-Aussehen (K2/K3) behalten es
     if (p && !person) person = { age: p.age, sex: p.sex };
     if (!p && !look && d.stranger && w && window.PEOPLEART && PEOPLEART.random) { let h = 7; for (const ch of w) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const fn = w.split(/\s+/)[0], fem = /(a|e|y|ie|ine|een|ice|th|ah|ey|elle|ette|ly|nn)$/i.test(fn) && !/^(Steve|George|Mike|Joe|Dave|Eddie|Jesse|Lee|Andy|Billy|Bobby|Jimmy|Danny|Harvey|Wayne|Neville|Clyde|Luke|Kyle|Jake|Shane|Lance|Bruce|Pete|Abe|Ike|Joshua|Ezra|Elijah|Luca|Nicola)$/i.test(fn); for (let k = 0; k < 24; k++) { look = PEOPLEART.random((h + k * 7717) % 100000); if (!!(look.face && look.face.lashes) === fem && (fem ? /^(dauerwelle|toupiert|pferdeschwanz|bob|lang|dutt|seitenzopf|zoepfe|hochsteck|locken)$/ : /^(vokuhila|seitenscheitel|kurz|popper|igel|glatze|halbglatze)$/).test(look.hair && look.hair.style) && !look.head) break; } if (/kid|teen/.test(look.body)) look.body = 'normal'; person = { age: 30 + h % 35, sex: fem ? 'f' : 'm' }; }
   } catch (e) { /* wie bisher */ }
   if (!person && d.who && /Ros/.test(d.who)) person = { age: 68 };
-  return { look, person };
+  return { look, person, pid: pidR };   /* 32-PORTRAIT */
 }
 function portrait(look, mood, ghost, who) {
   const c = document.createElement('canvas'); c.width = 48; c.height = 48; c.className = 'kpc'; const g = c.getContext('2d');
@@ -210,6 +211,7 @@ body.dlg-open #dock{visibility:hidden}
 .kd-port .kpc{width:96px;height:96px;display:block;image-rendering:pixelated}
 .kd-port .kbub{position:absolute;right:-9px;top:-10px;width:39px;height:48px;image-rendering:pixelated;animation:kbob 1.1s ease-in-out infinite alternate}@keyframes kbob{to{transform:translateY(-3px)}}
 .kd-name{max-width:112px;padding:1px 8px;font-size:18px;text-align:center;color:#2a1708;background:linear-gradient(#f1cf7a,#b8862e);border:2px solid #6b4a1c;border-radius:3px;box-shadow:0 2px 0 #0a0603;line-height:1}
+/* 32-PORTRAIT */ #kdlg.kd-akt .kd-name{position:relative;padding-right:18px}.kd-lupe{position:absolute;right:2px;top:50%;width:13px;height:13px;margin-top:-7px;image-rendering:pixelated;pointer-events:none}#kdlg.kd-akt .kd-l{cursor:zoom-in}#kdlg.kd-akt .kd-l:active .kd-port{transform:translateY(1px)}#sheet .kdzur{margin:0 46px 4px 0}#sheet .kdzur button{min-height:40px;padding:2px 12px;font-size:16px}
 .kd-skip{position:absolute;right:8px;top:-15px;z-index:2;min-height:0;padding:3px 9px;font:inherit;font-size:15px;line-height:1;color:#fff8e6;background:#6a4a24;border:2px solid #3a2410;border-radius:3px;cursor:pointer}.kd-skip[hidden]{display:none}
 .kd-paper{position:relative;min-height:92px;padding:8px 14px 16px;color:#2a1c10;font-size:22px;line-height:1.05;border:2px solid #8a6a34;border-radius:3px;
   background:linear-gradient(#fbf3dc,#eadbb2);box-shadow:inset 0 0 0 2px #fff8e455,inset 0 -10px 18px #c9a86a44}
@@ -423,6 +425,12 @@ function akBtn() { const s = $('sheet'); if (!s || sheetKind !== 'file') return;
   const on = !!akPin, tx = t(on ? 'w2_akLos' : 'w2_akAuf'); b.innerHTML = akIco() + '<span>' + esc(tx) + '</span>'; b.title = tx + ' (' + t('w2_akTaste') + ')'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
 let akIcoU = ''; const akIco = () => { if (!akIcoU) { const c = document.createElement('canvas'); c.width = c.height = 12; const x = c.getContext('2d'), P = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
   P(4, 0, 5, 1, '#7a1a10'); P(3, 1, 7, 4, '#7a1a10'); P(4, 1, 5, 3, '#e04a38'); P(5, 1, 2, 1, '#ff9a88'); P(2, 5, 9, 1, '#7a1a10'); P(5, 6, 2, 5, '#6a6a72'); P(5, 6, 1, 5, '#b8b8c0'); akIcoU = c.toDataURL(); } return '<img class="kakico" alt="" src="' + akIcoU + '">'; };
+// 32-PORTRAIT: kleine gezeichnete Lupe = „antippen öffnet die Akte“ (Dialog-Namensschild, Firmen-Inhaber)
+let akLupeU = ''; const akLupe = () => { if (akLupeU) return akLupeU; try { const c = document.createElement('canvas'); c.width = c.height = 12; const x = c.getContext('2d'), P = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+  P(2, 0, 4, 1, '#4a2a10'); P(1, 1, 1, 1, '#4a2a10'); P(6, 1, 1, 1, '#4a2a10'); P(0, 2, 1, 4, '#4a2a10'); P(7, 2, 1, 4, '#4a2a10'); P(1, 6, 1, 1, '#4a2a10'); P(6, 6, 1, 1, '#4a2a10'); P(2, 7, 4, 1, '#4a2a10');
+  P(2, 1, 4, 1, '#d8a838'); P(1, 2, 1, 4, '#d8a838'); P(6, 2, 1, 4, '#a87420'); P(2, 6, 4, 1, '#a87420'); P(2, 2, 4, 4, '#bfe4f0'); P(2, 2, 2, 1, '#ffffff'); P(2, 3, 1, 1, '#ffffff'); P(4, 4, 2, 2, '#8cc0d8');
+  P(7, 6, 2, 1, '#4a2a10'); P(6, 7, 1, 2, '#4a2a10'); P(7, 7, 2, 2, '#7a3a16'); P(8, 8, 2, 2, '#7a3a16'); P(9, 9, 2, 2, '#5a2a0c'); P(10, 10, 2, 2, '#3a1a08'); P(7, 7, 1, 1, '#b8642a'); P(8, 8, 1, 1, '#b8642a'); P(9, 9, 1, 1, '#9a4a1c');
+  akLupeU = c.toDataURL(); } catch (e) { akLupeU = ''; } return akLupeU; };
 function akToggle() { const o = sheetObj, id = o && (o.id !== undefined ? o.id : o); if (sheetKind !== 'file' || id == null) return false; akPin = akPin ? 0 : id; akApply(); safe(() => ui.update()); return true; }
 function akLoesen(zu) { akPin = 0; if (zu) ui.close(); else akApply(); }
 addEventListener('keydown', e => { if (e.code !== 'Space' && e.key !== ' ') return; if (e.ctrlKey || e.metaKey || e.altKey) return; const tg = e.target; if (tg && (/^(input|textarea|select)$/i.test(tg.tagName) || tg.isContentEditable)) return;
@@ -726,6 +734,7 @@ window.ui = {
     for (const b of document.querySelectorAll('.kpnan button')) b.onclick = () => { an = b.dataset.an; for (const x of document.querySelectorAll('.kpnan button')) x.className = x === b ? 'pri' : 'ghost'; };
     const ok = () => { const n = $('kpnin').value.trim().slice(0, 16); if (!n) { $('kpnin').focus(); return; } G.S.player = { name: n, anrede: an }; try { localStorage.setItem('fogwick_player', JSON.stringify(G.S.player)); } catch (e) { } safe(() => G.save()); ui.close(); ui.toast(t('s_pn_saved')); };
     $('kpnok').onclick = ok; $('kpnin').onkeydown = e => { if (e.key === 'Enter') ok(); }; },
+  _lupe: () => akLupe(),   /* 32-PORTRAIT: für firmen.js */
   _bm: { pinWish: t0 => bmPinWish(t0), wishers: t0 => bmWishers(t0), /* 31-WUNSCH2 */ lockOf: d => lockOf(d), lockWhy: d => lockWhy(d), thumb: id => thumb(id), bName: id => bName(id), bDesc: id => bDesc(id), pickTool: id => pickTool(id), cats: () => cats(), catName: id => catName(id), isRoad: id => isRoad(id), fmt: n => fmt(n), get lastCat() { return lastCat; }, set lastCat(v) { lastCat = v; } },   // für js/baumenu.js
   get open() { return sheetKind; }, _sheet: (k, h, o, c) => sheet(k, h, o, c),
 
@@ -742,10 +751,20 @@ window.ui = {
     const nm = el.querySelector('.kd-name'); nm.textContent = d.who || ''; nm.hidden = !d.who; if (d.spurBild && /\S{12,}/.test(d.who || '')) nm.style.fontSize = '13px';   // SPURBILD: lange Ortsnamen passen ins Schild
     document.body.appendChild(el); document.body.classList.add('dlg-open');
     const skB = el.querySelector('.kd-skip');
+    // 32-PORTRAIT: Porträt/Namensschild eines echten Bewohners antippen → seine Akte; der Dialog ruht unsichtbar (gleiche Zeile, Antworten bleiben) und kommt zurück, sobald die Akte zu ist
+    { const aid = !d.ghost && !d.spurBild && pw.pid && safe(() => GG().person(pw.pid), null) ? pw.pid : 0;
+      if (aid) { el.classList.add('kd-akt'); const lu = akLupe(); if (lu && d.who) { const im = document.createElement('img'); im.className = 'kd-lupe'; im.alt = ''; im.src = lu; nm.appendChild(im); }
+        const kl = el.querySelector('.kd-l'); kl.setAttribute('role', 'button'); kl.tabIndex = 0; kl.title = LANG === 'en' ? 'Open file' : 'Akte öffnen';
+        const zur = () => { if (dead || !weg) return; clearInterval(wegT); { const zn = $('kdzur'); zn && zn.remove(); } if (sheetKind === 'file' && !akPin) ui.close(); weg = false; el.style.display = ''; const b0 = $('kdlgbk'); if (b0) b0.style.display = ''; document.body.classList.add('dlg-open'); };
+        const navZ = () => { const s0 = $('sheet'); if (!s0 || sheetKind !== 'file' || $('kdzur')) return; const bd = s0.querySelector('.body'); if (!bd) return; const wn = $('whnav'); const n0 = document.createElement('div'); n0.id = 'kdzur'; n0.className = 'kdzur'; n0.innerHTML = '<button type="button" class="ghost">‹ ' + esc(LANG === 'en' ? (d.letter ? 'Back to the letter' : 'Back to the talk') : (d.letter ? 'Zurück zum Brief' : 'Zurück zum Gespräch')) + '</button>'; if (wn) wn.after(n0); else s0.insertBefore(n0, bd); const t0 = performance.now(); n0.firstChild.onclick = ev => { ev.stopPropagation(); if (ev.isTrusted && performance.now() - t0 < 350) return; safe(() => window.SND && SND.play('klick')); zur(); }; };
+        const geh = ev => { ev.stopPropagation(); ev.preventDefault(); if (dead || weg) return; safe(() => window.SND && SND.play('klick')); const pin0 = akPin; weg = true; el.style.display = 'none'; const b0 = $('kdlgbk'); if (b0) b0.style.display = 'none';
+          ui.file({ id: aid }); navZ();
+          wegT = setInterval(() => { if (dead) return clearInterval(wegT); const k = ui.open; if (k === 'file') { navZ(); if (!(akPin && !pin0)) return; } else if (k) return; zur(); }, 150); };   // zu (oder frisch angeheftet) → Dialog zurück; andere Fenster aus der Akte (Firma …) abwarten
+        kl.onclick = geh; kl.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') geh(ev); }; } }
     const tx = el.querySelector('.kd-tx'), ch = el.querySelector('.kd-ch'), nx = el.querySelector('.kd-next'), goal = el.querySelector('.kd-goal');
-    let i = 0, n = 0, full = false, tm = 0, dead = false, chT = 0, sperre = 0; const dotsEl = el.querySelector('.kd-dots');   // 31-KARTE
+    let i = 0, n = 0, full = false, tm = 0, dead = false, chT = 0, sperre = 0, weg = false, wegT = 0; const dotsEl = el.querySelector('.kd-dots');   // 31-KARTE · 32-PORTRAIT: weg = Dialog ruht, solange die Akte offen ist
     let bk = $('kdlgbk'); if (!bk) { bk = document.createElement('div'); bk.id = 'kdlgbk'; document.body.appendChild(bk); for (const evn of ['pointerdown', 'pointerup', 'click', 'touchstart']) bk.addEventListener(evn, e => { e.preventDefault(); e.stopPropagation(); }, { passive: false }); }
-    const kill = () => { if (dead) return; dead = true; clearInterval(tm); el.remove(); if (!$('kdlg')) { document.body.classList.remove('dlg-open'); const b2 = $('kdlgbk'); b2 && b2.remove(); } };
+    const kill = () => { if (dead) return; dead = true; clearInterval(tm); clearInterval(wegT); { const zn = $('kdzur'); zn && zn.remove(); } /* 32-PORTRAIT */ el.remove(); if (!$('kdlg')) { document.body.classList.remove('dlg-open'); const b2 = $('kdlgbk'); b2 && b2.remove(); } };
     el._kill = kill;
     const finish = c => { kill(); try { if (c && (c.fn || c.run || c.onPick)) (c.fn || c.onPick || c.run)(); else if (d.onClose) d.onClose(); else if (d.done) d.done(); } catch (e) { console.error(e); } };
     const done = () => {
@@ -762,7 +781,7 @@ window.ui = {
     const showLine = () => {
       n = 0; full = false; ch.innerHTML = ''; nx.hidden = true; goal.hidden = true; clearInterval(tm); tx.textContent = ''; if (skB) skB.hidden = i >= lines.length - 1 && !seqMehr();   // 31-SKIP · 31-KARTE: auch beim letzten Satz, wenn noch Fenster der Folge warten
       { const D = d.dots || {}, tot = (D.vor || 0) + lines.length + (D.rest || 0), at = (D.vor || 0) + i; dotsEl.hidden = tot < 2; if (tot >= 2) { let h = ''; for (let k = 0; k < Math.min(tot, 12); k++) h += '<i class="' + (k <= at ? 'on' : '') + '"></i>'; dotsEl.innerHTML = h; } }   // 31-KARTE: Punkte „● ● ○“ für noch kommende Blasen
-      let t0 = performance.now(), hold = 0, lastTick = 0; const cps = d.fast ? 160 : 110;   /* 31-ROSIE: schneller tippen (vorher 60) */ tm = setInterval(() => { const s = lines[i], now = performance.now(); if (now < hold) { t0 += now - (lastTick || now); lastTick = now; return; } lastTick = now; const want = Math.min(s.length, Math.max(n + 1, Math.floor((now - t0) / 1000 * cps))); let stop = want; for (let k = n; k < want; k++) if ('.!?…'.includes(s[k]) && k < s.length - 1) { stop = k + 1; hold = now + 110; t0 = now - stop / cps * 1000; break; } n = stop; tx.textContent = s.slice(0, n); const c = s[n - 1]; if (c && c !== ' ') tick(); if (n >= s.length) done(); }, 16);
+      let t0 = performance.now(), hold = 0, lastTick = 0; const cps = d.fast ? 160 : 110;   /* 31-ROSIE: schneller tippen (vorher 60) */ tm = setInterval(() => { const s = lines[i], now = performance.now(); if (now < hold || weg) { t0 += now - (lastTick || now); lastTick = now; return; } lastTick = now; const want = Math.min(s.length, Math.max(n + 1, Math.floor((now - t0) / 1000 * cps))); let stop = want; for (let k = n; k < want; k++) if ('.!?…'.includes(s[k]) && k < s.length - 1) { stop = k + 1; hold = now + 110; t0 = now - stop / cps * 1000; break; } n = stop; tx.textContent = s.slice(0, n); const c = s[n - 1]; if (c && c !== ' ') tick(); if (n >= s.length) done(); }, 16);
     };
     if (skB) skB.onclick = ev => { ev.stopPropagation(); if (dead) return; if (seqMehr() && d.onSkipAll && d.onSkipAll()) { kill(); return; } ui._skipT = d.seq == null ? performance.now() : 0; if (d.kurz && !hasCh) lines[lines.length - 1] = String(d.kurz); i = lines.length - 1; showLine(); done(); };   // 31-SKIP: gleich zum letzten Satz + Antworten · 31-KARTE: über die echte Folge (onSkipAll in story.js)
     el.onclick = ev => { if (dead || !(ev.target.closest && ev.target.closest('.kd-paper'))) return; if (performance.now() < sperre) return; if (!full) { sperre = performance.now() + 250; return done(); }   /* 31-KARTE: Tipp beim Schreiben = Text fertig + 250 ms Sperre gegen Doppel-Tipp */ if (i < lines.length - 1) { i++; showLine(); return; } if (!(d.choices && d.choices.length)) finish(null); };
