@@ -142,7 +142,7 @@ function geld(konto, kosten, bank, voll) {
 // Abstand zwischen zwei Anträgen und andere Sperren. o = { day, last, schon, k1, demo, tutorial, offen, zu, entHeute, busy, ausbauD }
 function sperre(o) {
   if (o.tutorial) return 'tutorial'; if (o.day < o.schon) return 'schonzeit'; if (o.offen) return 'offen'; if (o.zu) return 'zu';
-  if (o.day - o.last < (o.k1 || o.demo ? CFG.abstandK1 : CFG.abstand)) return 'abstand'; if (o.entHeute) return 'entscheidung';
+  if (o.day - o.last < (o.k1 || o.demo ? CFG.abstandK1 : o.abst || CFG.abstand)) return 'abstand';   /* 32-WIRT: Abstand nach Bedarf */ if (o.entHeute) return 'entscheidung';
   if (o.ausbauD != null && o.day - o.ausbauD < CFG.ausbauAbstand) return 'ausbau';
   return '';
 }
@@ -191,7 +191,7 @@ function questT() { try { const q = W.STORY && W.STORY.current; if (!q) return [
 function ladenTypen() {
   const Sm = SIM(), s = S(), qt = questT(), pop = s.people.length, out = [];
   for (const t in Sm.BDEF) { const d = Sm.BDEF[t]; if (!d.lease || d.tier !== 0 || !LADEN_CAT.includes(d.cat) || d.decor || d.flat || d.fl || d.paint || d.cap || d.rights || d.fixed || d.hidden) continue;
-    if (Sm.reqLock(t) || (d.tier || 0) > (s.stage || 0) || qt.includes(t)) continue; const n = anzahl(t); if (n && n >= Math.max(1, Math.floor(pop / 40))) continue; out.push(t); }
+    if (Sm.reqLock(t) || (d.tier || 0) > (s.stage || 0) || qt.includes(t)) continue; const n = anzahl(t); if (n && n >= Math.max(1, Math.floor(pop / (W.WIRT ? W.WIRT.ladenJe() : 40)))) continue;   /* 32-WIRT: Deckel lockern, wenn viele Arbeit suchen */ out.push(t); }
   return out;
 }
 function arch(p) { try { return PE().ARCH[p.arch] || {}; } catch (e) { return {}; } }
@@ -209,7 +209,7 @@ function hausIdee(p, bank) {
   const rang = t => (HAUS.length - HAUS.indexOf(t)) % (HAUS.length + 1), r0 = HAUS.includes(h.t) ? rang(h.t) : 0;   // nie schlechter wohnen als jetzt
   const hh = haushalt(p); if (hh.some(o => o !== p && o.role === 'erwachsen' && o.age > p.age)) return null; const eng = ws.eng || hh.length >= (dh.cap || 2) / Math.max(1, dh.units || 1);
   if (p.ziel !== 'haus' && !eng && !(W.ZL && W.ZL.hausAlter(p))) return null;   /* 32-ZIEL: Haus fürs Alter ab 50 */ if (W.ZL && W.ZL.kaufStatt(p)) return null;   /* 32-ZIEL: erst kaufen, dann bauen */
-  for (const t of HAUS) { const d = BD(t); if (!d || rang(t) < r0 || (d.tier || 0) > (s.stage || 0) || SIM().reqLock(t) || hh.length > (d.cap || 2)) continue; const g = geld(p.geld, d.cost, bank, false); if (g) return { t, art: 'haus', g, eng }; }
+  for (const t of HAUS) { const d = BD(t); if (!d || rang(t) < r0 || (d.tier || 0) > (s.stage || 0) || SIM().reqLock(t) || hh.length > (d.cap || 2)) continue; const g = geld(p.geld, d.cost, bank, false); if (g && W.WIRT && !W.WIRT.rueckOk(p, g.eigen)) continue; /* 32-WIRT: Eigenheim nur mit Rücklage */ if (g) return { t, art: 'haus', g, eng }; }
   return null;
 }
 // Wohnlage einer Person (sim.js wohnSit): eng/schlecht → Grund für einen Eigenheim-Antrag
@@ -234,12 +234,13 @@ function kandidat() {   // eine Person + Idee (rollierend höchstens 60 Personen
   for (let k = 0; k < Math.min(CFG.rollen, n); k++) { const p = L2[(B.cur + k) % n];
     if (p.role !== 'erwachsen' || p.main || p.pacht || p.age < 22 || p.invest || !bById(p.home)) continue; const nz = B.nein[p.id]; if (nz && d < nz.nach) continue;
     const sc0 = (p.ziel === 'laden' ? 3 : 0) + (p.ziel === 'haus' ? 2 : 0) + (p.stats ? p.stats.fleiss * 0.2 : 0) + Math.random();
-    let id = null; const wl = p.ziel === 'laden' || (arch(p).jobs || []).some(j => typen.includes(j));
+    let id = null; const wl = p.ziel === 'laden' || (arch(p).jobs || []).some(j => typen.includes(j)) || !!(W.WIRT && W.WIRT.willLaden(p));   /* 32-WIRT */
     if (p.ziel === 'haus') { id = hausIdee(p, bank); if (id && id.eng) id.sc = 4; }   // Ziel „eigenes Haus“ zuerst – wer eng wohnt, ganz vorne
     if (!id && wl) { id = idee(p, typen, bank); if (id) { const lb = leerFuer(id.t, p); if (lb) id = { t: lb.t, art: 'pacht', bid: lb.id, g: { eigen: 0, kredit: 0, zusch: 0 }, it: id.it }; } }
     if (!id) id = hausIdee(p, bank); if (!id) continue;
     if (nz && nz.t === id.t && nz.n >= CFG.neinMax) continue;
-    if (sc0 + (id.sc || 0) > bs) { bs = sc0 + (id.sc || 0); best = Object.assign({ p }, id); } }
+    const wb = W.WIRT ? W.WIRT.ladenBonus(id.art, id.eng) : 0;   /* 32-WIRT: Läden zuerst, wenn viele Arbeit suchen */
+    if (sc0 + (id.sc || 0) + wb > bs) { bs = sc0 + (id.sc || 0) + wb; best = Object.assign({ p }, id); } }
   B.cur = (B.cur + CFG.rollen) % Math.max(1, n); return best;
 }
 // ---------- ZUZUGBAU: angenommene Zuzügler, die auf Wohnraum warten, bauen selbst (mindestens Mittelstand, ≥ 40 % Eigenanteil, Rest Stadtbank) ----------
@@ -538,12 +539,12 @@ function tagesArbeit() {
   if (s.gruend) return;   // alter Gründungs-Antrag wird gerade platziert
   if (zzWartet()) return;   // ZUZUGBAU: ein wartender Bauherr hat Vorrang – an seinen 1–2 Wartetagen keine normalen Anträge
   { const zc = zuzugKandidat(); if (zc) { if (kapBrief()) return; { const pl = planNimm('z' + zc.zz); if (pl) { wartet = { c: zc, best: pl }; return; } }   /* 28-BAUPLATZ */ wartet = zc; suche(zc, best => { if (!best) { wartet = null; B.zw[zc.zz] = d; B.last = d - CFG.abstand + 2; news('bauAs' + zc.p.id + d, { de: fill(TXT.newsSucht.de, { n: pname(zc.p), a: TXT.wo.de }), en: fill(TXT.newsSucht.en, { n: pname(zc.p), a: TXT.wo.en }) }, 'blau'); return; } wartet = { c: zc, best }; }); return; } }   // ZUZUGBAU: Wartende mit genug Geld vor normalen Anträgen (nicht vor Kapitel-Briefen)
-  if (Math.random() > CFG.chance) return; const c = kandidat(); if (!c) return;
+  if (Math.random() > (W.WIRT ? W.WIRT.chance() : CFG.chance)) return; const c = kandidat(); if (!c) return;   /* 32-WIRT */
   if (c.art === 'pacht') { poste(c, null); return; }
   wartet = c; suche(c, best => { if (!best) { wartet = null; const nm2 = nameB(c.t); news('bauAs' + c.p.id + d, { de: fill(TXT.newsSucht.de, { n: pname(c.p), a: c.art === 'haus' ? TXT.wo.de : nameB(c.t, 'de') }), en: fill(TXT.newsSucht.en, { n: pname(c.p), a: c.art === 'haus' ? TXT.wo.en : nameB(c.t, 'en') }) }, 'blau'); void nm2; B.last = d - CFG.abstand + 2; return; } wartet = { c, best }; });
 }
 let diagW = '';
-function sperreJetzt() { const B = st(), d = day(); return sperre({ day: d, last: B.last, schon: B.schon, k1: kapitel() <= 1, demo: !!(W.DEMO && W.DEMO.on), tutorial: tutorial(), offen: !!B.offen || !!wartet || !!job, zu: !!(W.ENTSCH && W.ENTSCH.zu), entHeute: entHeute(), ausbauD: B.ausbauD }); }
+function sperreJetzt() { const B = st(), d = day(), WI = W.WIRT && !W.WIRT_AUS ? W.WIRT : null; return sperre({ day: d, last: WI ? Math.max(B.last, B.ausbauD != null ? B.ausbauD : -99) : B.last, abst: WI ? WI.abstand() : 0, schon: B.schon, k1: kapitel() <= 1, demo: !!(W.DEMO && W.DEMO.on), tutorial: tutorial(), offen: !!B.offen || !!wartet || !!job || !!(WI && WI.offenSperre()), /* 32-WIRT: gemeinsame Brief-Drossel mit den Ausbau-Anträgen */ zu: !!(W.ENTSCH && W.ENTSCH.zu), entHeute: entHeute(), ausbauD: B.ausbauD }); }
 function entHeute() { try { const E = W.ENTSCH && W.ENTSCH.state; return !!(E && E.last === day()); } catch (e) { return false; } }
 function buch(k, v) { const Ld = S().ledger; if (!Ld || !v) return; Ld.today[k] = (Ld.today[k] || 0) + v; Ld.month[k] = (Ld.month[k] || 0) + v; }
 function tick() {

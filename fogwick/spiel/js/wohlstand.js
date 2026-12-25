@@ -61,6 +61,7 @@ function lohnOf(p, c) {
   const w = p.wohl || {}, erf = Math.min(P.erfMax, (w.jt || 0) * P.erfF), bef = Math.min(P.befMax, w.bef || 0);
   let l = base * (1 + P.lvF * ((c.jobLv || 1) - 1)) * inc * (1 + P.stufeF * st) * (1 + erf) * (1 + P.befF * bef);
   if (p.pacht) l *= P.paechterF;
+  if (root.WIRT) l *= root.WIRT.lohnF(p);   /* 32-WIRT: Fleiß-Zulage (Fleiß 10 = +10 %) */
   if (c.gearbeitet === false) l *= P.krankF;     // Fehltag: nur Lohnfortzahlung
   return l * P.lohnK; }
 
@@ -137,6 +138,7 @@ function tag(p, c) {
   const budget = Math.max(0, netto * (1 - q)), schon = w.aus || 0, rest = Math.max(0, budget - schon);
   const stil = Math.max(0, (p.geld || 0) - P.lebensFrei - Math.max((p.inc || 0) >= 4 || c.unternehmer ? P.lebensFreiReich : 0, w.fr || 0)) * P.lebensstil;   // wer viel hat, lebt auch besser (Endlos-Bremse)
   p.geld = (p.geld || 0) + lohn - steuer - fx.sum - rest - stil; w.aus = 0;
+  if (root.WIRT && c.ereignisse !== false) p.geld += root.WIRT.gelegenheit(p, r);   /* 32-WIRT: Gelegenheitsjob für Fleißige ohne Arbeit */
   let zins = 0; if (c.bank && p.geld > 0) { zins = p.geld * c.bank * P.zinsF; p.geld += zins; }
   w.wv = (w.wv || 0) * (1 - P.wvVerfall);
   const ev = [];

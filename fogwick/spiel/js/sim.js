@@ -647,7 +647,7 @@ function antragDay() {
     const need = Math.max(0, Math.ceil((upC(n) - (window.WOHL ? window.WOHL.antragAnteil(m.geld, upC(n)) : m.geld * 0.9)) / 10) * 10), nx = t('s_b_' + b.t + '_' + ((b.lv || 1) + 1));
     b.antrag = S.day; const fam = m.ppl.length > 1 && upOwner(b) === 'bewohner' ? t('s_fam', { n: a.last }) : P().name(a);
     postAdd({ kind: 'antrag', bau: b.id, who: fam, pid: a.id, need, cost: upC(n), title: t('s_ba_title', { b: nx }), lines: [t(upOwner(b) === 'paechter' ? 's_ba_l1p' : 's_ba_l1', { a: bn(b), b: nx }), t(need ? 's_ba_l2need' : 's_ba_l2', { g: upC(n), n: need })] });
-    P().bubble(a, 'idee', true); stat('antrag'); window.BAUANTRAG && BAUANTRAG.ausbauGepostet(); return; }   // BAUANTRAG
+    P().bubble(a, 'idee', true); stat('antrag'); window.BAUANTRAG && BAUANTRAG.ausbauGepostet(); window.WIRT && WIRT.ausbauGepostet(); /* 32-WIRT */ return; }   // BAUANTRAG
 }
 function antragChoices(it) {
   if (it.firma) return firmaChoices(it);   // r32s: Firmen-Antrag eines Bewohners
@@ -2010,8 +2010,9 @@ function newApplicant(force) {
   const leer = (S.sucht || []).filter(x => !S.queue.some(q => q.lease === x) && (!window.ZL || ZL.fremdOk(x)));   /* 32-ZIEL: Einheimische 6 Tage Vorrang */
   const inv = typeof force === 'string' && force.indexOf('invest:') === 0 ? force.slice(7) : null;
   if (inv && BDEF[inv]) { a.role = a.role === 'rentner' ? a.role : 'erwachsen'; a.invest = inv; a.ziel = 'laden'; a.geld = Math.max(a.geld, BDEF[inv].cost + 250); a.stats.fleiss = Math.max(a.stats.fleiss, 6); wish = 'laeden'; }
-  else if (force === 'laden' || (leer.length && a.role === 'erwachsen' && R() < 0.65)) { const tp = leer[0] || 'kiosk'; a.ziel = 'laden'; a.wantLease = tp; a.geld = Math.max(a.geld, (window.WOHL ? 10 : 1) * (BDEF[tp].cost * 0.04 + 60 + R() * 80));   /* WOHL: alte Skala ×10 */ a.stats.fleiss = Math.max(a.stats.fleiss, 6); wish = 'laden'; }
+  else if (force === 'laden' || (leer.length && a.role === 'erwachsen' && R() < (window.WIRT ? WIRT.quote() : 0.65) /* 32-WIRT: Unternehmer-Zuzug 35 % */)) { const tp = leer[0] || 'kiosk'; a.ziel = 'laden'; a.wantLease = tp; a.geld = Math.max(a.geld, (window.WOHL ? 10 : 1) * (BDEF[tp].cost * 0.04 + 60 + R() * 80));   /* WOHL: alte Skala ×10 */ a.stats.fleiss = Math.max(a.stats.fleiss, 6); wish = 'laden'; }
   else wish = arch.land ? 'land' : a.role === 'rentner' ? pick(['ruhe', 'laeden', 'park']) : members.length > 2 ? pick(['park', 'ruhe', 'laeden']) : a.inc >= 4 ? pick(['ruhe', 'park']) : pick(['job', 'guenstig', 'laeden']);
+  if (!force && !mg && window.WIRT && WIRT.zuzugNein(members, wish)) return null;   /* 32-WIRT: Arbeitssuchende zögern, wenn viele ohne Arbeit sind */
   const q = { id: S.nextId++, members, wish, lease: a.wantLease || null, since: S.day, wait: 3 + (R() * 2 | 0) };
   const vis = S.queue.length < QVIS;
   const bs = busStop(); members.forEach((m, i) => { m.hid = 1; m.x = SPAWN[0] * T + 8; m.y = SPAWN[1] * T + 8; m.st = 'out'; m.queue = q.id; m.bus = 1; m.path = []; m.act = { type: 'warten', until: 1e9 }; }); busQ.push(q.id);
@@ -2358,7 +2359,7 @@ function dayParts() { const o = {}, P0 = [];
     let ap = 0; for (const b of S.b) ap += (DB(b).appeal || 0) * (KOMBO_P[b.t] ? komboF(b) : 1);
     fame(Math.min(3, ap * 0.04) + (S.herz > 60 ? 2 : S.herz > 50 ? 1 : S.herz < 30 ? -1 : 0) + (S.tax.gewerbe < 12 ? 0.5 : 0) - (S.tax.grund > 18 ? 1 : 0));
     if (S.festGlow > 0) S.festGlow--; });
-  addR('move', moveDayIt()); add('auszug', () => { try { heimFristDay(); } catch (e) { console.warn('32-NAH3', e); } /* 32-NAH3 */ studAuszugDay(); if (S.people.some(famAlone)) famKids(); }); /* 28-AUSZUG · 28-FAMILIE: wartende Kinder täglich neu versuchen */ add('unmut', () => rentUnmutDay()); add('queue', () => queueDay()); add('wish', () => { wishSweep(0); wishDay(); });   // WUNSCH: erst schon Erfülltes schließen add('antrag', () => antragDay());
+  addR('move', moveDayIt()); add('auszug', () => { try { heimFristDay(); } catch (e) { console.warn('32-NAH3', e); } /* 32-NAH3 */ studAuszugDay(); if (S.people.some(famAlone)) famKids(); }); /* 28-AUSZUG · 28-FAMILIE: wartende Kinder täglich neu versuchen */ add('unmut', () => rentUnmutDay()); add('queue', () => queueDay()); add('wish', () => { wishSweep(0); wishDay(); });   /* WUNSCH: erst schon Erfülltes schließen */ add('antrag', () => { if (window.WIRT && WIRT.ausbauOk()) antragDay(); });   /* 32-WIRT: Ausbau-Anträge wieder an (nicht Kapitel 1, gemeinsame Brief-Drossel) */
   add('seniorZug', () => {   // 31-SENIOR: allein lebende Rentner ab 72 (oder Rentner-Paare) ziehen von sich aus ins Seniorenheim – höchstens 1 Haushalt je Tag, nie unter Zwang
     const heime = S.b.filter(b => b.t === 'seniorenheim' && !b.closed && !b.ohneWeg && freeIn(b) > 0); if (!heime.length || R() > 0.35) return;
     const seen = new Set();
@@ -2369,7 +2370,7 @@ function dayParts() { const o = {}, P0 = [];
       const un = Math.max(0, unitFor(best, hh)); for (const o of hh) { o.unit = un; o.home = best.id; o.umzT = S.day; P().mem(o, 'umzug', { t: best.t }); o.glow = 2; P().relief(o, 10); o.base = moodBase(o); } pDirty();
       for (const hb of [h, best]) if (DB(hb).units) V() && V().changed('b', hb);
       toast(t('s_seniorZug', { n: P().name(p), b: bn(best) })); emit('event', { type: 'moved', people: hh, from: h, to: best }); return; } });
-  add('pachtNot', () => { for (const b of S.b) { if (b.betrieb !== 'pacht' || b.eigen || pachtLv(b) < 2) continue; const o = personById(b.paechter); if (!o) continue; if (o.geld < 0 || o.mood < -4) o.pachtNot = (o.pachtNot || 0) + 1; else o.pachtNot = Math.max(0, (o.pachtNot || 0) - 1);   // 31-PACHT: sanft, mit Warnungen
+  add('pachtNot', () => { for (const b of S.b) { if (b.betrieb !== 'pacht' || b.eigen || pachtLv(b) < 2) continue; const o = personById(b.paechter); if (!o) continue; if (o.geld < 0 || o.mood < -4 || (window.WIRT && WIRT.pachtSchwach(b)) /* 32-WIRT: hohe Pacht + schwache Kundschaft */) o.pachtNot = (o.pachtNot || 0) + 1; else o.pachtNot = Math.max(0, (o.pachtNot || 0) - 1);   // 31-PACHT: sanft, mit Warnungen
     if (o.pachtNot === 3 || o.pachtNot === 10) toast(t('s_pachtW', { n: P().name(o), b: bn(b) })); if (o.pachtNot >= 18) { o.pachtNot = 0; toast(t('s_pachtWeg', { n: P().name(o), b: bn(b) })); try { famHostObj().freeBusiness(b.id); } catch (e) { b.betrieb = 'leer'; b.paechter = 0; o.pacht = 0; if (o.job === b.id) o.job = 0; pDirty(); } } } });
   add('notf', () => { if (S.start5k && !S.notF && S.gold < 1000) { const sw = S.diff === 'schwer', g = sw ? 1500 : 3000; S.notF = 1; S.gold += g; led('s_l_hilfe', g); toast(t(sw ? 'w2_notF' : 's_notF')); } });   /* 31-WUNSCH2: schwer = einmal 1.500 G */   // 29-START: einmalige Landesförderung unter 1.000 G (nur neue Spiele)
   add('hilfe', () => { if (window.WOHL) hilfeDay(); }); add('gruend', () => gruendDay()); add('invest', () => investDay()); add('car', () => carDay()); add('verkehr', () => { if (window.VERKEHR) { const r = VERKEHR.tag(); for (const a of r.auf) emit('event', { type: 'kreuzung', x: a.x, y: a.y, lv: a.lv, erste: a.erste, back: r.neuBacken }); } });   /* VERKEHR: Kreuzungs-Stufen, WEG */ add('garden', () => gardenDay()); add('bildung', () => bildungDay());

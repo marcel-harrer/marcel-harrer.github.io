@@ -199,7 +199,7 @@
     const spot = H.findHome(grp, { near: p, small: 1 });
     if (spot) { H.move(grp, null, spot); ev('auszug', { p: p.id, names: [nm(p)] }); return 1; }
     if (!p.fam.sw) { p.fam.sw = 1; ev('sucheWohnung', { p: p.id, names: [nm(p)] }); return 0; }
-    if (p.age >= 30 && R() < 0.25) { const ort = NEIGH[(R() * NEIGH.length) | 0]; for (const o of grp) farewell(o, 'weg', ort); ev('wegzugFamilie', { p: p.id, names: [nm(p)], ort }); return 2; }
+    if (p.age >= 30 && R() < 0.25 * (window.WIRT ? WIRT.heimatF(p) : 1) /* 32-WIRT: Jahrmarkt-Ferienjob = Heimat */) { const ort = NEIGH[(R() * NEIGH.length) | 0]; for (const o of grp) farewell(o, 'weg', ort); ev('wegzugFamilie', { p: p.id, names: [nm(p)], ort }); return 2; }
     return 0;
   }
   function toChildren(p) {   // Umzug zu den Kindern im Alter (Punkt 32)
