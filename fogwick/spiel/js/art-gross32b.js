@@ -1,6 +1,6 @@
 // Fogwick – Grafik „Großbauten 32“, Etappe 2b (Stil wie js/art-gross32.js). Grundstück von Anfang an in Endgröße, alle vier Seiten von Hand gezeichnet.
 // spielfabrik1–4 (7×5) „TUMBLEDOWN TOY WORKS“ · viehmarkt1–4 (6×5) „VALLEY STOCKYARD & AUCTION“ · tvsender1–4 (6×4) „VALLEY VISION CHANNEL 6“
-// jahrmarkt1–2 (8×6) „LANTERN FAIR“ (Stufe 3–4 folgen) · jmzirkus1–2 = Jahrmarkt mit Zirkuszelt (Gast, js/gross32b.js). Eine Geometrie für normal (1) und HD (2).
+// jahrmarkt1–4 (8×6) „LANTERN FAIR“ (3 = Geisterbahn, 4 = „MISTLAND“ mit Achterbahn, 32-JAHR34) · jmzirkus1–4 = mit Zirkuszelt (Gast) · jmfuchs/jmnebel/jmzfuchs/jmznebel = Mistland mit anderem Maskottchen. Eine Geometrie für normal (1) und HD (2).
 // Werkzeug: WART.K2.HDA (js/art-hd-a.js). Lädt nach art-gross32.js; auch im Bau-Thread (js/hdworker.js).
 (() => {
 'use strict';
@@ -393,14 +393,171 @@ function musikpavillon(m, cx, cy, c1, c2) { const r = 8; CYL(m, cx, cy, r, 0, 1.
 function schaukel(m, x, y, c1, c2) { for (const dx of [0, 14]) { TUBE(m, [x + dx, y - 4, 0], [x + dx, y, 13], 0.4, c1, 0.3); TUBE(m, [x + dx, y + 4, 0], [x + dx, y, 13], 0.4, c1, 0.3); } TUBE(m, [x, y, 13], [x + 14, y, 13], 0.45, P.gold, 0.6);
   for (const [bx, k] of [[x + 2.5, 0], [x + 8, 1]]) { const c = k ? c2 : P.rot; for (const dx of [0.4, 3.6]) m.rod([bx + dx, y, 13], [bx + dx, y, 4.6], 0.12, o => { o.c = P.chrom; }); B(m, bx, y - 1.6, 2.6, bx + 4, y + 1.6, 4.6, (o, u, vv) => { o.c = mulc(c, vv > 1.4 ? 1.1 : 0.9); o.sp = 0.4; }, mulc(c, 0.7)); }
   B(m, x - 1, y - 5, 0, x + 15, y + 5, 0.6, mulc(HOLZ, 0.9), mulc(HOLZ, 1)); }
-function fair(m, v, lv, zirkus) {
+// ---------- 32-JAHR34: Stufe 3 Geisterbahn „GHOST TRAIN“ (Spukschloss-Fassade, Schwingtüren, Wagen auf der Außenschleife, Gespenst auf dem Schild) ----------
+// ---------- Stufe 4 „MISTLAND“: Achterbahn „MIST RUNNER“ mit Looping (Bahnhof, Kettenlift, Glühbirnen), großes Tor, Andenkenbude, Maskottchen (Eule / Fuchs / Wolke) ----------
+const GBW = lin('#3a2a56'), GBW2 = lin('#58407e'), GBS = lin('#5a5468'), GBL = lin('#7aff6a'), GBV = lin('#b070ff'), GEIST = lin('#f4f6fa'), MOND = lin('#f0e090'), KUERB = lin('#f08a2a');
+const HAUT = [lin('#e8b890'), lin('#c89070'), lin('#8a5a3a')], HAAR = [lin('#4a3020'), lin('#c8a050'), lin('#8a3a1a'), lin('#1e1a18')];
+// kleines Gesicht (Kopf + Haar) – Fahrgäste; arme: Arme hoch
+function kopf(m, x, y, z, k, arme) { const h = HAUT[k % 3]; m.ell(x, y, z, 0.75, 0.75, 0.8, o => { o.c = h; o.sp = 0.1; }); m.ell(x - 0.15, y, z + 0.45, 0.78, 0.8, 0.45, o => { o.c = HAAR[k % 4]; });
+  if (arme) for (const s of [-1, 1]) m.rod([x, y + s * 0.7, z - 0.9], [x + 0.3, y + s * 1.2, z + 1.6], 0.22, o => { o.c = h; }); }
+// Wilma fährt mit: blasse junge Frau mit Glockenhut und kleiner Laterne – nie gruselig, nur ein bisschen zu blass
+function wilma(m, x, y, z) { const pale = lin('#dfe8f0'); m.ell(x, y, z, 0.7, 0.7, 0.75, o => { o.c = pale; o.e = E(lin('#c8e0ff'), 0.25); o.sp = 0.1; }); m.ell(x - 0.1, y, z + 0.4, 0.74, 0.76, 0.42, o => { o.c = lin('#b8c8d8'); o.e = E(lin('#c8e0ff'), 0.2); });
+  m.ell(x, y, z + 0.5, 1, 1, 0.16, o => { o.c = lin('#c8d4e8'); o.e = E(lin('#e0f0ff'), 0.3); }); m.ell(x - 0.05, y, z + 0.75, 0.62, 0.62, 0.42, o => { o.c = lin('#d8e2f2'); o.e = E(lin('#e0f0ff'), 0.3); });   // Glockenhut (20er-Jahre)
+  m.rod([x + 0.4, y + 0.6, z - 0.6], [x + 0.9, y + 1.1, z + 0.4], 0.16, o => { o.c = pale; }); m.ell(x + 0.95, y + 1.15, z + 0.9, 0.38, 0.38, 0.45, o => { o.c = lin('#fff0b0'); o.e = E(P.warm, 1.4); o.noH = true; }); }
+// freundliches Laken-Gespenst (winkt), Höhe ~ 7*s
+function gespenst(m, x, y, z, s, dir) { const d = dir || 1;
+  m.cone(x, y, 2.4 * s, 1.5 * s, z, 3.4 * s, (o, t) => { o.c = mulc(GEIST, 0.92 + 0.08 * Math.cos(t * 5)); o.e = E(lin('#d8e8ff'), 0.22); o.sp = 0.15; });
+  for (let k = 0; k < 7; k++) { const a = k / 7 * 2 * Math.PI; m.ell(x + Math.cos(a) * 2.2 * s, y + Math.sin(a) * 2.2 * s, z + 0.2 * s, 0.55 * s, 0.55 * s, 0.45 * s, o => { o.c = GEIST; o.e = E(lin('#d8e8ff'), 0.22); }); }
+  m.ell(x, y, z + 4.4 * s, 1.9 * s, 1.9 * s, 2 * s, o => { o.c = GEIST; o.e = E(lin('#d8e8ff'), 0.22); o.sp = 0.2; });
+  for (const sx of [-0.7, 0.7]) m.ell(x + sx * s, y + 1.6 * s * d, z + 4.8 * s, 0.38 * s, 0.25 * s, 0.55 * s, o => { o.c = lin('#1e1a2a'); o.noH = true; });
+  for (const sx of [-1.15, 1.15]) m.ell(x + sx * s, y + 1.5 * s * d, z + 4 * s, 0.35 * s, 0.2 * s, 0.22 * s, o => { o.c = lin('#ffb0c0'); o.noH = true; });
+  m.ell(x, y + 1.75 * s * d, z + 3.7 * s, 0.32 * s, 0.2 * s, 0.38 * s, o => { o.c = lin('#3a2a3a'); o.noH = true; });
+  m.ell(x - 2.3 * s, y + 0.3 * s * d, z + 3.2 * s, 0.7 * s, 0.6 * s, 0.9 * s, o => { o.c = GEIST; o.e = E(lin('#d8e8ff'), 0.2); });
+  m.rod([x + 1.8 * s, y, z + 3.4 * s], [x + 2.8 * s, y + 0.4 * s * d, z + 5.6 * s], 0.55 * s, o => { o.c = GEIST; o.e = E(lin('#d8e8ff'), 0.2); }); m.ell(x + 2.9 * s, y + 0.4 * s * d, z + 5.9 * s, 0.6 * s, 0.6 * s, 0.6 * s, o => { o.c = GEIST; }); }
+function kuerbis(m, x, y, z, s) { m.ell(x, y, z + 1 * s, 1.3 * s, 1.3 * s, 1 * s, (o, u, vv, X, Y) => { o.c = mulc(KUERB, 0.85 + 0.15 * Math.cos(Math.atan2(Y - y, X - x) * 6)); o.sp = 0.3; });
+  for (const f of [[-0.5, 1.4], [0.5, 1.4]]) m.ell(x + f[0] * s, y + 1.2 * s, z + f[1] * s, 0.25 * s, 0.15 * s, 0.25 * s, o => { o.c = lin('#ffe070'); o.e = E(P.warm, 1.8); o.noH = true; });
+  m.ell(x, y + 1.22 * s, z + 0.7 * s, 0.6 * s, 0.15 * s, 0.18 * s, o => { o.c = lin('#ffe070'); o.e = E(P.warm, 1.8); o.noH = true; }); TUBE(m, [x, y, z + 1.9 * s], [x + 0.2, y, z + 2.4 * s], 0.18 * s, lin('#3a6a2a')); }
+// Wandbild der Fassade: Nachthimmel, Mond, Sterne, freundliche Geister, Fledermäuse; Türen (Schwingtüren mit Lamellen, leuchten lila)
+const DOORS = [8, 24];
+function murY(o, u, vv, w, h) { const n = H2(u * 2, vv * 2, 4601); o.c = mixc(GBW, GBW2, clamp01(vv / h) * 0.8); o.sp = 0.1; if (vv < 1.2) { o.c = mulc(GBS, 0.85 + n * 0.25); return; }
+  if (vv > h - 0.8) { o.c = mulc(GBV, 0.7); return; }
+  for (const dc of DOORS) { const du = Math.abs(u - dc); if (du < 2.9 && vv < 7.4 - (du > 2.4 ? 0 : 0)) { if (du > 2.4 || vv > 6.9) { o.c = mulc(GBS, 1.1); return; } o.c = (Math.floor(u * 2) % 2) ? lin('#1a1024') : lin('#26163a'); o.e = E(GBV, 0.35); if (vv < 1.8) o.c = lin('#120a1a'); return; } }
+  { const d = Math.hypot(u - 15.8, vv - 10.6); if (d < 2.2) { o.c = mixc(MOND, P.weiss, d < 1.4 ? 0.3 : 0); o.e = E(MOND, 0.45); if (Math.hypot(u - 16.6, vv - 11.2) < 1.5) { o.c = mixc(GBW2, MOND, 0.2); o.e = null; } return; } }
+  if (n > 0.965 && vv > 8) { o.c = lin('#fff8d0'); o.e = E(lin('#fff8d0'), 0.6); return; }
+  for (const [gu, gv] of [[3.2, 9.4], [28.6, 10.2], [12.4, 11.6], [20.6, 9.2]]) { const dx = (u - gu) / 1.2, dy = (vv - gv) / 1.7; if (dx * dx + dy * dy < 1 || (dy < 0 && dy > -1.3 && Math.abs(dx) < 1 - (Math.floor(u * 2) % 2) * 0.3)) { o.c = mulc(GEIST, 0.95); o.e = E(lin('#d8e8ff'), 0.3);
+      if ((Math.abs(dx + 0.4) < 0.22 || Math.abs(dx - 0.4) < 0.22) && Math.abs(dy - 0.2) < 0.25) { o.c = lin('#1e1a2a'); o.e = null; } return; } }
+  for (const [bu, bv] of [[6.4, 12.4], [25.4, 12.6]]) { const dx = u - bu, dy = vv - bv; if (Math.abs(dy) < 0.35 + 0.1 * Math.abs(dx) && Math.abs(dx) < 1.6 && !(Math.abs(dx) > 0.4 && dy < -0.15)) { o.c = lin('#120a1a'); return; } }
+  if ((Math.floor(u / 2) + Math.floor(vv)) % 7 === 0 && n > 0.6) o.c = mulc(o.c, 1.12); }
+function murX(o, u, vv, w, h) { const n = H2(u * 2, vv * 2, 4611); o.c = mixc(GBW, GBW2, clamp01(vv / h) * 0.8); o.sp = 0.1; if (vv < 1.2) { o.c = mulc(GBS, 0.85 + n * 0.25); return; } if (vv > h - 0.8) { o.c = mulc(GBV, 0.7); return; }
+  { const d = Math.hypot(u - 4.2, vv - 9.8); if (d < 2.6) { o.c = MOND; o.e = E(MOND, 0.45); return; } }
+  // Baum-Silhouette rechts, Spukhaus mit gelben Fenstern in der Mitte
+  if (u > 14 && u < 18.5 && vv < 4 + (u - 14) * 1.6 && vv < 11.2 - (u - 14) * 0.9) { o.c = lin('#16101e'); if (((Math.floor(u * 2) + Math.floor(vv * 2)) % 5 === 0) && vv > 4 && vv < 8) { o.c = lin('#ffd860'); o.e = E(P.warm, 0.8); } return; }
+  if (Math.abs(u - 10) < 0.5 && vv < 11) { o.c = lin('#16101e'); return; } if (vv > 8 && vv < 9 + (Math.abs(u - 10) < 3 ? 1 : 0) && Math.abs(u - 10 + (vv - 8) * 1.4) < 2.2) { o.c = lin('#16101e'); return; }
+  { const dx = (u - 8) / 1.3, dy = (vv - 5) / 1.8; if (dx * dx + dy * dy < 1) { o.c = GEIST; o.e = E(lin('#d8e8ff'), 0.3); if ((Math.abs(dx + 0.4) < 0.22 || Math.abs(dx - 0.4) < 0.22) && Math.abs(dy - 0.2) < 0.25) { o.c = lin('#1e1a2a'); o.e = null; } return; } }
+  if (n > 0.965 && vv > 7) { o.c = lin('#fff8d0'); o.e = E(lin('#fff8d0'), 0.6); } }
+function murB(o, u, vv, w, h) { o.c = mulc(GBW, 0.9 + ((u % 2.4) < 0.3 ? -0.15 : 0)); o.sp = 0.05; if (vv < 1.2) { o.c = mulc(GBS, 0.9); return; } if (vv > h - 0.8) { o.c = mulc(GBV, 0.6); return; }
+  if (u > 12 && u < 14.6 && vv < 6) { o.c = vv > 5.5 || u < 12.4 || u > 14.2 ? mulc(HOLZD, 0.8) : mulc(HOLZ, 0.75); if (u > 13.7 && u < 14 && Math.abs(vv - 3) < 0.3) o.c = P.gold; return; }   // Personaltür
+  for (const [bu, bv] of [[5, 10.4], [9.4, 11.6], [22, 10.8], [27.4, 11.8]]) { const dx = u - bu, dy = vv - bv; if (Math.abs(dy) < 0.35 + 0.1 * Math.abs(dx) && Math.abs(dx) < 1.6 && !(Math.abs(dx) > 0.4 && dy < -0.15)) { o.c = lin('#120a1a'); return; } }
+  { const dx = (u - 19) / 1.3, dy = (vv - 6.5) / 1.8; if (dx * dx + dy * dy < 1 || (dy < 0 && dy > -1.3 && Math.abs(dx) < 1 - (Math.floor(u * 2) % 2) * 0.3)) { o.c = GEIST; o.e = E(lin('#d8e8ff'), 0.3); if ((Math.abs(dx + 0.4) < 0.22 || Math.abs(dx - 0.4) < 0.22) && Math.abs(dy - 0.2) < 0.25) { o.c = lin('#1e1a2a'); o.e = null; } return; } }
+  if (H2(u * 2, vv * 2, 4621) > 0.975 && vv > 6) { o.c = lin('#fff8d0'); o.e = E(lin('#fff8d0'), 0.4); } }
+// Gleis (zwei Schienen + Schwellen) entlang einer Punkt-Liste (x, y)
+function gleis(m, pts, z, col) { for (let i = 0; i + 1 < pts.length; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], L = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L, ny = (bx - ax) / L;
+    for (const s of [-0.9, 0.9]) m.rod([ax + nx * s, ay + ny * s, z + 0.3], [bx + nx * s, by + ny * s, z + 0.3], 0.18, o => { o.c = col; o.sp = 0.6; o.sh = 30; });
+    for (let t = 0; t < L; t += 1.1) { const x = ax + (bx - ax) * t / L, y = ay + (by - ay) * t / L; m.rod([x - nx * 1.3, y - ny * 1.3, z], [x + nx * 1.3, y + ny * 1.3, z], 0.2, o => { o.c = mulc(HOLZD, 0.8); }); } } }
+// Geisterbahn-Wagen (Fledermaus-Schild vorn), entlang +x oder -y
+function gbWagen(m, x, y, ax, col, mit) { const along = ax === 'x', L = 4.2, W = 2.6;
+  const [x0, y0, x1, y1] = along ? [x - L / 2, y - W / 2, x + L / 2, y + W / 2] : [x - W / 2, y - L / 2, x + W / 2, y + L / 2];
+  B(m, x0, y0, 0.8, x1, y1, 2.8, (o, u, vv) => { o.c = mulc(col, vv > 1.5 ? 1.08 : 0.9); o.sp = 0.6; o.sh = 40; if (vv < 0.4) o.c = lin('#1e1a18'); }, (o, u, vv) => { o.c = mulc(col, 0.6); });
+  // Schild vorn: Fledermausflügel mit gelben Augen
+  const fx = along ? x1 : x, fy = along ? y : y0;
+  if (along) B(m, x1 - 0.4, y - 1.6, 1.4, x1 + 0.3, y + 1.6, 4.8, (o, u, vv, w, h, f) => { o.c = lin('#2a1e3a'); o.sp = 0.3; if ((f === 'x') && vv > 2.1 && vv < 2.8 && (Math.abs(u - 1.0) < 0.35 || Math.abs(u - 2.2) < 0.35)) { o.c = lin('#ffe040'); o.e = E(lin('#ffe040'), 1.6); } if (vv > 3 && (u < 0.5 || u > w - 0.5)) o.c = mulc(GBV, 0.9); }, lin('#3a2a52'));
+  else B(m, x - 1.6, y0 - 0.3, 1.4, x + 1.6, y0 + 0.4, 4.8, (o, u, vv, w) => { o.c = lin('#2a1e3a'); o.sp = 0.3; if (vv > 2.1 && vv < 2.8 && (Math.abs(u - 1.0) < 0.35 || Math.abs(u - 2.2) < 0.35)) { o.c = lin('#ffe040'); o.e = E(lin('#ffe040'), 1.6); } if (vv > 3 && (u < 0.5 || u > w - 0.5)) o.c = mulc(GBV, 0.9); }, lin('#3a2a52'));
+  void fx; void fy;
+  for (const [wx, wy] of along ? [[x0 + 0.8, y0], [x1 - 0.8, y0], [x0 + 0.8, y1], [x1 - 0.8, y1]] : [[x0, y0 + 0.8], [x1, y0 + 0.8], [x0, y1 - 0.8], [x1, y1 - 0.8]]) m.ell(wx, wy, 0.7, 0.5, 0.5, 0.5, o => { o.c = P.anthr; });
+  if (mit) mit(x0, y0, x1, y1); }
+function geisterbahn(m, x0, y0, x1, y1, lv) { const h = 13;
+  B(m, x0, y0, 0, x1, y1, h, (o, u, vv, w, hh, f) => f === 'y' ? murY(o, u, vv, w, hh) : f === 'x' || f === 'l' ? murX(o, f === 'l' ? w - u : u, vv, w, hh) : murB(o, u, vv, w, hh), (o, u, vv) => { o.c = mulc(lin('#3a3440'), 0.9 + H2(u * 2, vv * 2, 4631) * 0.15); o.sp = 0.2; });
+  // Zinnen ringsum
+  for (let a = x0; a <= x1 - 1.4; a += 3) for (const yy of [y0, y1 - 1.2]) B(m, a, yy, h, a + 1.4, yy + 1.2, h + 1.8, (o, u, vv) => { o.c = mulc(GBW2, 0.95); if (vv > 1.3) o.c = mulc(GBV, 0.75); }, mulc(GBV, 0.8));
+  for (let a = y0 + 3; a <= y1 - 2.6; a += 3) for (const xx of [x0, x1 - 1.2]) B(m, xx, a, h, xx + 1.2, a + 1.4, h + 1.8, (o, u, vv) => { o.c = mulc(GBW2, 0.95); if (vv > 1.3) o.c = mulc(GBV, 0.75); }, mulc(GBV, 0.8));
+  // Türmchen vorn mit spitzem Dach und schmalen grünen Fenstern
+  for (const [tx, ty, k] of [[x0 + 1.6, y1 - 1, 0], [x1 - 1.6, y1 - 1, 1]]) { CYL(m, tx, ty, 2.4, 0, 19, (o, u, vv) => { o.c = mulc(GBS, 0.85 + H2(u * 3, vv * 2, 4641 + k) * 0.2); if (Math.floor(vv / 1.5) % 2 && (u % 1.6) < 0.2) o.c = mulc(GBS, 0.7); if (vv > 12 && vv < 14.5 && Math.abs(((u + 0.4) % 3.8) - 1.9) < 0.35) { o.c = GBL; o.e = E(GBL, 1.2); } o.sp = 0.1; }, mulc(GBS, 0.9));
+    m.cone(tx, ty, 3, 0.2, 19, 5.5, (o, t, kk) => { o.c = mulc(lin('#5a2a7a'), 0.85 + (Math.floor(kk * 6) % 2) * 0.15); o.sp = 0.2; }); m.ell(tx, ty, 24.8, 0.4, 0.4, 0.4, o => { o.c = P.gold; o.sp = 0.8; }); if (k) FLAGPN(m, tx, ty, 24.6, GBL); }
+  // großes Schild über den Türen, Gespenst schaut über die Kante
+  { const z = boardY(m, x0 + 4, x1 - 4, y1 + 0.6, h + 0.8, ['GHOST TRAIN'], { bg: lin('#1a1028'), rim: GBL, fg: GBL, glow: 2, tiny: 1 }); for (const px of [x0 + 5, x1 - 5]) post(m, px, y1 + 0.6, h + 0.8, GBV, 0.3);
+    gespenst(m, x1 - 7.5, y1 + 0.2, z, 0.8, 1); m.sign = { X: (x0 + x1) / 2, Y: y1, Z: z - 4, c: 'gold' }; }
+  // Spinnennetz an der Ecke, Kürbisse an den Türen, grüne Lampen
+  for (let k = 0; k < 5; k++) { const a = k / 4 * Math.PI / 2; m.rod([x1 + 0.1, y1 - 0.1, h - 0.2], [x1 + 0.1 - Math.cos(a) * 0.1, y1 - 0.1 - Math.sin(a) * 3.2 + Math.cos(a) * 0, h - 0.2 - Math.cos(a) * 3.2], 0.06, o => { o.c = lin('#d8d8e0'); o.noH = true; }); }
+  for (const dc of DOORS) for (const s of [-1, 1]) kuerbis(m, x0 + dc + s * 3.8, y1 + 1.4, 0, 0.75);
+  for (const lx of [x0 + 2.2, x1 - 2.2]) { TUBE(m, [lx, y1 + 3.2, 0], [lx, y1 + 3.2, 7], 0.3, P.anthr, 0.4); m.ell(lx, y1 + 3.2, 7.8, 0.9, 0.9, 0.9, o => { o.c = mixc(GBL, W1, 0.3); o.e = E(GBL, 1.8); o.noH = true; }); }
+  m.light((x0 + x1) / 2, y1 + 3, 6, 50, GBL, 0.7, 'neon'); m.light(x0 + DOORS[0], y1 + 1, 3, 30, GBV, 0.5, 'neon'); m.light(x0 + DOORS[1], y1 + 1, 3, 30, GBV, 0.5, 'neon');
+  // Gleis-Schleife vor der Fassade (aus Tür A hinaus, durch Tür B hinein)
+  { const xa = x0 + DOORS[0], xb = x0 + DOORS[1], yb = y1 + 5.2, r = 2.6, P0 = [[xa, y1 - 0.3], [xa, yb - r]];
+    for (let k = 1; k <= 4; k++) { const a = Math.PI - k / 4 * Math.PI / 2; P0.push([xa + r + Math.cos(a) * r, yb - r + Math.sin(a) * r]); }
+    P0.push([xb - r, yb]); for (let k = 1; k <= 4; k++) { const a = Math.PI / 2 - k / 4 * Math.PI / 2; P0.push([xb - r + Math.cos(a) * r, yb - r + Math.sin(a) * r]); } P0.push([xb, y1 - 0.3]);
+    TOP(m, x0 + 2, y1, x1 - 2, yb + 2.2, 0.5, (o, u, vv) => { o.c = mulc(lin('#5a5048'), 0.9 + H2(u * 2, vv * 2, 4651) * 0.15); o.sp = 0.1; });
+    gleis(m, P0, 0.6, lin('#a8a8b0'));
+    // Wagen 1 unten: zwei Kinder mit Armen hoch – und ganz hinten eine Dritte, die nicht auf dem Fahrschein steht
+    gbWagen(m, (xa + xb) / 2 + 0.6, yb, 'x', lin('#d8342c'), (a0, b0, a1) => { kopf(m, a1 - 1.3, yb, 3.6, 0, 1); kopf(m, a1 - 2.9, yb, 3.6, 2, 1); wilma(m, a0 + 0.6, yb - 0.2, 3.4); void b0; });
+    gbWagen(m, xb, y1 + 1.6, 'y', lin('#2a6ad0'), (a0, b0) => { kopf(m, xb, b0 + 2.4, 3.6, 1, 0); void a0; }); }
+  // Warteschlange links mit roter Kordel
+  { const qx = x0 + 3.4, P1 = [[qx, y1 + 2.8], [qx, y1 + 7.6], [x0 + DOORS[0] - 1.6, y1 + 7.6]]; for (const [px, py] of P1) { TUBE(m, [px, py, 0], [px, py, 3.2], 0.28, P.gold, 0.7); m.ell(px, py, 3.4, 0.4, 0.4, 0.4, o => { o.c = P.gold; o.sp = 0.8; }); }
+    CHAIN(m, [P1[0][0], P1[0][1], 2.8], [P1[1][0], P1[1][1], 2.8], 0.5, 0, [lin('#c8283a')]); CHAIN(m, [P1[1][0], P1[1][1], 2.8], [P1[2][0], P1[2][1], 2.8], 0.5, 1, [lin('#c8283a')]); }
+  // Rückseite: Technik (Stromkasten, Kisten)
+  B(m, x0 + 6, y0 - 3, 0, x0 + 11, y0, 4, (o, u, vv) => { o.c = mulc(P.blech, 0.85 + ((u % 1.2) < 0.2 ? -0.1 : 0)); o.sp = 0.4; if (vv > 1.5 && vv < 2.6 && u > 1 && u < 2) { o.c = P.gelb; } }, P.blechD); crates(m, x1 - 9, y0 - 3, 3, 7);
+  void lv; }
+// ---------- Achterbahn „MIST RUNNER“: geschlossene Strecke (Punkte x, y, z), mit Looping; Schienen per Parallel-Transport (auch über Kopf richtig) ----------
+function bahnPunkte() { const K0 = [[6, 41, 4], [6, 31, 4], [6, 27, 6], [6, 14, 24], [6.6, 8, 31], [9, 4.6, 33], [15, 3.6, 33], [21, 3.8, 31], [27, 4.4, 22], [32, 5, 10], [37, 6.2, 5.6], [40.4, 9.6, 5.2], [42, 13, 5.2]];
+  const pts = [], cr = (p0, p1, p2, p3, t) => p1.map((v, i) => 0.5 * (2 * v + (-p0[i] + p2[i]) * t + (2 * p0[i] - 5 * v + 4 * p2[i] - p3[i]) * t * t + (-p0[i] + 3 * v - 3 * p2[i] + p3[i]) * t * t * t));
+  const seg = (L, n) => { for (let i = 0; i + 1 < L.length; i++) { const p0 = L[Math.max(0, i - 1)], p3 = L[Math.min(L.length - 1, i + 2)]; for (let k = 0; k < n; k++) pts.push(cr(p0, L[i], L[i + 1], p3, k / n)); } };
+  seg(K0, 6); const ls = pts.length;
+  for (let k = 0; k < 36; k++) { const t = k / 36, a = t * 2 * Math.PI; pts.push([42 + 2.6 * t, 13 + 7 * Math.sin(a), 12 - 7 * Math.cos(a)]); }   // Looping (Ebene y-z, seitlich versetzt)
+  const le = pts.length; const K1 = [[44.6, 13, 5.2], [44.8, 20, 5.4], [44.4, 27, 6.4], [42, 31.6, 9], [36, 33.4, 13], [28, 33.6, 16.4], [20, 33.4, 11], [13.4, 34, 6.4], [8.6, 36.6, 4.4], [6, 41, 4], [6, 31, 4]];
+  seg(K1, 6); pts.length -= 6; return { pts, ls, le }; }   // letztes Stück (= Bahnhof) gibt es schon am Anfang
+let BAHN = null;
+function achterbahn(m, c1) { if (!BAHN) BAHN = bahnPunkte(); const { pts, ls, le } = BAHN, n = pts.length, RAIL = lin('#d8342c'), SUP = lin('#e8e8e0'), up = [0, 0, 1];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], nrm = a => { const L = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / L, a[1] / L, a[2] / L]; }, crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  let side = null; const SD = [], NN = [];
+  for (let i = 0; i < n; i++) { const T = nrm(sub(pts[(i + 1) % n], pts[(i - 1 + n) % n])); if (!side) side = nrm(crs(T, up)); else { const d = dot(side, T); side = nrm([side[0] - T[0] * d, side[1] - T[1] * d, side[2] - T[2] * d]); } SD.push(side); NN.push(nrm(crs(side, T))); }
+  const at = (i, s, q) => { const p = pts[i], S0 = SD[i], N0 = NN[i]; return [p[0] + S0[0] * s + N0[0] * q, p[1] + S0[1] * s + N0[1] * q, p[2] + S0[2] * s + N0[2] * q]; };
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n;
+    for (const s of [-0.9, 0.9]) m.rod(at(i, s, 0), at(j, s, 0), 0.24, o => { o.c = RAIL; o.sp = 0.7; o.sh = 40; });
+    m.rod(at(i, 0, -0.9), at(j, 0, -0.9), 0.36, o => { o.c = mulc(RAIL, 0.75); o.sp = 0.5; });
+    if (i % 2 === 0) { m.rod(at(i, -0.9, 0), at(i, 0, -0.9), 0.12, o => { o.c = mulc(RAIL, 0.6); }); m.rod(at(i, 0.9, 0), at(i, 0, -0.9), 0.12, o => { o.c = mulc(RAIL, 0.6); }); }
+    if (i % 4 === 1) { const b = at(i, 0, 0.5); m.ell(b[0], b[1], b[2] + 0.2, 0.3, 0.3, 0.3, o => { o.c = P.nGelb; o.e = E(i % 8 === 1 ? P.warm : P.nPink, 2); o.noH = true; }); } }
+  // Kettenlift (dunkle Kette zwischen den Schienen) auf dem Anstieg
+  for (let i = 12; i < 24; i++) m.rod(at(i, 0, 0.15), at(i + 1, 0, 0.15), 0.12, o => { o.c = P.anthr; o.sp = 0.6; });
+  // Stützen: alle paar Punkte senkrecht zum Boden (nicht im Looping, dort Stützen nur unten und an den Seiten)
+  for (let i = 2; i < n - 1; i += 7) { if (i >= ls - 2 && i < le + 2) continue; const p = at(i, 0, -1.2); if (p[2] < 2.2) continue; { const r = p[2] > 18 ? 0.5 : 0.4; B(m, p[0] - r, p[1] - r, 0, p[0] + r, p[1] + r, p[2], (o, u, vv) => { o.c = mulc(SUP, (vv % 3) < 0.3 ? 0.85 : 1); o.sp = 0.3; }, SUP); } CYL(m, p[0], p[1], 0.8, 0, 0.6, CONCD, CONC); }
+  for (const k of [9, 27]) { const p = at(ls + k, 0, 0), q = 1.9 * Math.sign(SD[ls + k][0] || 1); B(m, p[0] + q - 0.4, p[1] - 0.4, 0, p[0] + q + 0.4, p[1] + 0.4, p[2], SUP, SUP); m.rod([p[0] + q, p[1], p[2] - 0.3], [p[0], p[1], p[2] - 0.3], 0.3, o => { o.c = SUP; }); CYL(m, p[0] + q, p[1], 0.9, 0, 0.6, CONCD, CONC); }
+  // Zug auf dem Lift: 4 Wagen, Fahrgäste mit Armen hoch
+  for (let k = 0; k < 4; k++) { const i = 21 - k * 2, a = at(i, 0, 0.9), b = at(i + 1, 0, 0.9), col = BUNT[(k * 3 + 1) % BUNT.length];
+    m.rod(a, b, 1.15, o => { o.c = col; o.sp = 0.6; o.sh = 40; }); const hc = at(i, 0, 2.1); kopf(m, hc[0], hc[1], hc[2], k, k % 2 === 0); }
+  m.light(6, 20, 20, 60, lin('#ffd890'), 0.6, 'neon'); m.light(30, 20, 14, 60, lin('#ffd890'), 0.5, 'neon'); void c1; }
+// Bahnhof der Achterbahn (Dach, Schild „MIST RUNNER“, Schranken)
+function bahnhof(m, x0, y0, x1, y1, c1, c2) { const hz = 9;
+  B(m, x0, y0, 0, x1, y1, 2.4, (o, u, vv) => { o.c = mulc(CONC, 0.9 + ((u % 2) < 0.2 ? -0.08 : 0)); }, (o, u, vv) => { o.c = mulc(HOLZ, 0.9 + ((Math.floor(vv * 1.2)) % 2 ? 0.08 : 0)); });
+  for (const [px, py] of [[x0 + 0.5, y0 + 0.5], [x1 - 0.5, y0 + 0.5], [x0 + 0.5, y1 - 0.5], [x1 - 0.5, y1 - 0.5]]) TUBE(m, [px, py, 2.4], [px, py, hz], 0.35, P.weiss, 0.3);
+  B(m, x0 - 0.8, y0 - 0.8, hz, x1 + 0.8, y1 + 0.8, hz + 1.2, (o, u) => { o.c = Math.floor(u / 1.6) % 2 ? c1 : P.weiss; o.sp = 0.3; }, (o, u, vv) => { o.c = mulc(c2, (Math.floor(u) + Math.floor(vv)) % 2 ? 0.85 : 0.95); o.sp = 0.3; });
+  boardX(m, y0 + 1, y1 - 1, x1 + 1.2, hz + 1.2, ['MIST', 'RUNNER'], { bg: lin('#1a2a48'), rim: P.gold, fg: [P.weiss, P.nCyan], glow: 1.6, tiny: 1 });
+  for (let k = 0; k < 6; k++) { const t = (k + 0.5) / 6; m.ell(x1 + 0.9, y0 + (y1 - y0) * t, hz + 0.6, 0.3, 0.3, 0.3, o => { o.c = P.nGelb; o.e = E(k % 2 ? P.warm : P.nCyan, 2); o.noH = true; }); }
+  // Treppe + Schranke vorn
+  for (let k = 0; k < 4; k++) B(m, x1, y1 - 4 + k * 0, k * 0.6, x1 + 2.4 - k * 0.6, y1 - 1, (k + 1) * 0.6, mulc(CONCD, 1.05), CONC);
+  m.light((x0 + x1) / 2, (y0 + y1) / 2, hz - 1, 40, lin('#ffd890'), 0.6, 'lamp'); }
+// ---------- Maskottchen: eule (Ozzie), fuchs (Rusty), nebel (Misty) – Höhe ~ 7*s, Blick nach +y ----------
+function maskottchen(m, x, y, z, s, typ) {
+  if (typ === 'fuchs') { const OR = lin('#e0702a'), WS = lin('#f8f0e0');
+    m.ell(x, y - 1.8 * s, z + 1.6 * s, 1 * s, 2.2 * s, 1 * s, o => { o.c = OR; }); m.ell(x + 0.4 * s, y - 3.4 * s, z + 2.6 * s, 0.9 * s, 1 * s, 0.9 * s, o => { o.c = WS; });
+    m.ell(x, y, z + 2.4 * s, 1.6 * s, 1.4 * s, 2.3 * s, o => { o.c = OR; o.sp = 0.15; }); m.ell(x, y + 0.9 * s, z + 2.2 * s, 1 * s, 0.6 * s, 1.6 * s, o => { o.c = WS; });
+    m.ell(x, y + 0.3 * s, z + 5.3 * s, 1.5 * s, 1.3 * s, 1.3 * s, o => { o.c = OR; o.sp = 0.15; }); m.ell(x, y + 1.4 * s, z + 4.9 * s, 0.75 * s, 0.9 * s, 0.6 * s, o => { o.c = WS; }); m.ell(x, y + 2.25 * s, z + 5 * s, 0.3 * s, 0.25 * s, 0.25 * s, o => { o.c = lin('#1e1a18'); o.sp = 0.8; });
+    for (const sx of [-0.65, 0.65]) { m.ell(x + sx * s, y + 1.15 * s, z + 5.7 * s, 0.22 * s, 0.15 * s, 0.3 * s, o => { o.c = lin('#1e1a18'); o.noH = true; }); m.cone(x + sx * 1.6 * s, y + 0.2 * s, 0.55 * s, 0.05, z + 6.1 * s, 1.5 * s, (o, t, k) => { o.c = k > 0.6 ? lin('#3a2418') : OR; }); }
+    m.ell(x, y + 0.6 * s, z + 4.1 * s, 1.5 * s, 1.2 * s, 0.35 * s, o => { o.c = lin('#2a6ad0'); }); for (const sx of [-0.8, 0.8]) m.ell(x + sx * s, y + 0.4 * s, z + 0.4 * s, 0.6 * s, 0.8 * s, 0.4 * s, o => { o.c = lin('#3a2418'); });
+    m.rod([x + 1.4 * s, y + 0.2 * s, z + 3.4 * s], [x + 2.2 * s, y + 0.6 * s, z + 5.6 * s], 0.4 * s, o => { o.c = OR; }); return; }
+  if (typ === 'nebel') { const WO = lin('#f4f6fa'), puff = (dx, dy, dz, r) => m.ell(x + dx * s, y + dy * s, z + dz * s, r * s, r * s, r * 0.9 * s, o => { o.c = mulc(WO, 0.94 + 0.06 * dz / 6); o.sp = 0.15; });
+    puff(0, 0, 2.2, 2.2); puff(-1.7, -0.3, 2.6, 1.5); puff(1.7, -0.3, 2.6, 1.5); puff(0, 0, 4.4, 1.9); puff(-1, -0.4, 5.4, 1.2); puff(1.1, -0.4, 5.3, 1.1); puff(-2.6, 0, 1.4, 1); puff(2.6, 0, 1.4, 1);
+    for (const sx of [-0.7, 0.7]) m.ell(x + sx * s, y + 1.9 * s, z + 3.7 * s, 0.28 * s, 0.2 * s, 0.45 * s, o => { o.c = lin('#1e1a2a'); o.noH = true; });
+    for (const sx of [-1.3, 1.3]) m.ell(x + sx * s, y + 1.8 * s, z + 3 * s, 0.38 * s, 0.2 * s, 0.25 * s, o => { o.c = lin('#ffb0c0'); o.noH = true; });
+    for (let k = -2; k <= 2; k++) m.ell(x + k * 0.22 * s, y + 2.05 * s, z + (2.55 - (2 - Math.abs(k)) * 0.12) * s, 0.14 * s, 0.12 * s, 0.12 * s, o => { o.c = lin('#3a2a3a'); o.noH = true; });
+    m.ell(x, y + 1.9 * s, z + 1.6 * s, 0.6 * s, 0.25 * s, 0.35 * s, o => { o.c = lin('#2a6ad0'); }); m.ell(x, y + 1.95 * s, z + 1.6 * s, 0.2 * s, 0.2 * s, 0.2 * s, o => { o.c = lin('#f0c02c'); });
+    m.cone(x + 0.6 * s, y, 0.9 * s, 0.7 * s, z + 6.2 * s, 1.4 * s, o => { o.c = lin('#3a3a5a'); o.sp = 0.3; }); CYL(m, x + 0.6 * s, y, 1.4 * s, z + 6.1 * s, z + 6.3 * s, lin('#3a3a5a'), lin('#3a3a5a')); return; }
+  // eule (Standard): braun, große Augen, Ohrbüschel, trägt eine Laterne
+  const BR = lin('#8a5a32'), HE = lin('#e8d0a0');
+  m.ell(x, y, z + 3 * s, 2.1 * s, 1.8 * s, 3 * s, o => { o.c = BR; o.sp = 0.15; }); m.ell(x, y + 1 * s, z + 2.4 * s, 1.3 * s, 0.9 * s, 1.9 * s, (o, u, vv, X, Y, Z) => { o.c = Math.floor((Z || 0) * 2) % 2 ? HE : mulc(HE, 0.9); });
+  m.ell(x, y + 1.1 * s, z + 4.7 * s, 1.7 * s, 0.7 * s, 1.2 * s, o => { o.c = lin('#f0e0c0'); });
+  for (const sx of [-0.75, 0.75]) { m.ell(x + sx * s, y + 1.6 * s, z + 4.9 * s, 0.62 * s, 0.3 * s, 0.62 * s, o => { o.c = P.weiss; o.noH = true; }); m.ell(x + sx * s, y + 1.85 * s, z + 4.85 * s, 0.32 * s, 0.15 * s, 0.34 * s, o => { o.c = lin('#1e1a18'); o.noH = true; o.sp = 0.8; });
+    m.cone(x + sx * 1.6 * s, y + 0.2 * s, 0.5 * s, 0.05, z + 5.9 * s, 1.3 * s, o => { o.c = mulc(BR, 0.85); }); m.ell(x + sx * 2 * s, y, z + 2.8 * s, 0.6 * s, 1.2 * s, 1.8 * s, o => { o.c = mulc(BR, 0.85); }); m.ell(x + sx * 0.6 * s, y + 0.8 * s, z + 0.25 * s, 0.5 * s, 0.6 * s, 0.25 * s, o => { o.c = lin('#f0a020'); }); }
+  m.ell(x, y + 1.85 * s, z + 4.2 * s, 0.3 * s, 0.3 * s, 0.35 * s, o => { o.c = lin('#f0a020'); o.sp = 0.5; });
+  m.rod([x + 2.3 * s, y + 0.6 * s, z + 3.4 * s], [x + 2.4 * s, y + 0.8 * s, z + 2.4 * s], 0.08 * s, o => { o.c = P.anthr; }); m.ell(x + 2.4 * s, y + 0.8 * s, z + 1.9 * s, 0.5 * s, 0.5 * s, 0.62 * s, o => { o.c = lin('#fff0b0'); o.e = E(P.warm, 1.8); o.noH = true; }); }
+function statue(m, x, y, typ) { B(m, x - 2.6, y - 2.4, 0, x + 2.6, y + 2.4, 2, (o, u, vv, w, h, f) => { o.c = mulc(CONC, 0.88 + H2(u * 2, vv * 2, 4661) * 0.15); if (f === 'y' && vv > 0.5 && vv < 1.5 && u > 1 && u < w - 1) { o.c = P.gold; o.sp = 0.8; } }, mulc(CONC, 1.05)); maskottchen(m, x, y, 2, 1.45, typ); }
+function fair(m, v, lv, zirkus, masko) {   /* 32-JAHR34: lv 3 Geisterbahn, lv 4 Mistland (masko = eule | fuchs | nebel) */
   const c1 = pick(v, [lin('#c8283a'), lin('#2a5ac8'), lin('#c8283a'), lin('#1a8a7a')]), c2 = pick(v, [lin('#2a5ac8'), lin('#e8b020'), lin('#1a8a7a'), lin('#c8283a')]);
-  const sand = (X, Y) => (Math.abs(X - 64) < 7 && Y > 40) || Math.hypot((X - 64) / 1.4, Y - 50) < 12 || Math.hypot(X - 28, Y - 46) < 14 || (Y > 40 && Y < 60 && X > 36 && X < 92) || (lv >= 2 && X > 80 && X < 122 && Y > 30 && Y < 58) || (zirkus && Math.hypot(X - 66, Y - 20) < 19);
+  const sand = (X, Y) => (Math.abs(X - 64) < 7 && Y > 40) || Math.hypot((X - 64) / 1.4, Y - 50) < 12 || Math.hypot(X - 28, Y - 46) < 14 || (Y > 40 && Y < 60 && X > 36 && X < 92) || (lv >= 2 && X > 80 && X < 122 && Y > 30 && Y < 58) || (zirkus && Math.hypot(X - 66, Y - 20) < 19) || (lv >= 3 && X > 90 && X < 126 && Y > 78 && Y < 90) || (lv >= 4 && ((X < 14 && Y > 26 && Y < 50) || (X > 28 && X < 46 && Y > 76 && Y < 90)));
   G(m, 0.5, 0.5, 127.5, 95.5, (o, u, vv, X, Y) => { if (sand(X, Y)) { o.c = mulc(lin('#c8b48a'), 0.86 + H2(X, Y, 4501) * 0.18); if (H2(X, Y, 4502) > 0.9) o.c = mixc(o.c, P.rasen2, 0.5); return; } gLawn(4503)(o, u, vv, X, Y); if (H2(X * 0.5, Y * 0.5, 4504) > 0.982) o.c = mixc(o.c, pick(Math.floor(X + Y), [lin('#f0e8a0'), P.weiss, lin('#f0b0c0')]), 0.55); });
   // Torbogen
-  { const gy = 90, ga = 47, gb = 81, gh = lv >= 2 ? 22 : 19; for (const px of [ga, gb]) B(m, px - 1.2, gy - 1.2, 0, px + 1.2, gy + 1.2, gh, (o, u, vv) => { o.c = Math.floor(vv / 2) % 2 ? c1 : P.weiss; o.sp = 0.2; }, P.gold);
+  { const gy = 90, ga = 47, gb = 81, gh = lv >= 4 ? 26 : lv >= 2 ? 22 : 19; for (const px of [ga, gb]) B(m, px - 1.2, gy - 1.2, 0, px + 1.2, gy + 1.2, gh, (o, u, vv) => { o.c = Math.floor(vv / 2) % 2 ? c1 : P.weiss; o.sp = 0.2; }, P.gold);
     for (const px of [ga, gb]) m.ell(px, gy, gh + 1, 1.3, 1.3, 1.3, o => { o.c = P.gold; o.sp = 0.8; o.sh = 50; });
-    const z = boardY(m, ga - 3, gb + 3, gy + 1.6, gh - 15, ['LANTERN', 'FAIR'], { bg: c2, rim: P.gold, fg: [P.weiss, P.gelb], glow: lv >= 2 ? 1.6 : 0.6 }); m.sign = { X: 64, Y: gy, Z: z - 4, c: 'gold' };
+    let z = boardY(m, ga - 3, gb + 3, gy + 1.6, gh - 15, lv >= 4 ? ['MISTLAND'] : ['LANTERN', 'FAIR'], lv >= 4 ? { bg: lin('#1a2a48'), rim: P.gold, fg: [P.gelb, P.weiss], glow: 1.8 } : { bg: c2, rim: P.gold, fg: [P.weiss, P.gelb], glow: lv >= 2 ? 1.6 : 0.6 }); m.sign = { X: 64, Y: gy, Z: z - 4, c: 'gold' };
+    if (lv >= 4) { z = boardY(m, 51, 77, gy + 1.6, z, ['LANTERN FAIR'], { bg: c2, rim: P.gold, fg: P.weiss, glow: 1.2, tiny: 1 }); maskottchen(m, 64, gy + 1.2, z, 0.9, masko); for (let k = 0; k < 9; k++) { const a = Math.PI * (0.1 + 0.8 * k / 8); m.ell(64 + Math.cos(a) * 19, gy + 2.3, z - 2 + Math.sin(a) * 4, 0.4, 0.4, 0.4, o => { o.c = P.nGelb; o.e = E(k % 2 ? P.warm : P.nPink, 2.2); o.noH = true; }); } }
     if (lv >= 2) { CHAIN(m, [ga - 3, gy + 2.3, z + 0.4], [gb + 3, gy + 2.3, z + 0.4], 0, 0, [P.nGelb, P.warm]); CHAIN(m, [ga - 3, gy + 2.3, gh - 15.4], [gb + 3, gy + 2.3, gh - 15.4], 0, 1, [P.nGelb, P.warm]);
       B(m, gb + 3, gy + 1.5, 0, gb + 16.5, gy + 5.5, 6, (o, u, vv, w, h, f) => { o.c = mulc(c1, vv > 4.5 ? 1.1 : 0.95); if (f === 'y' && vv > 2 && vv < 4.6 && u > 0.6 && u < w - 0.6) { o.c = mixc(GLU, GLO, 0.5); o.e = E(P.warm, 0.7); } }, P.gold); TCt(m, 'y', gy + 5.5, gb + 3, gb + 16.5, 4.8, 'TICKETS', P.weiss, 0.8, 1.4); }
     wimpel(m, [ga, gy, gh], [ga - 14, gy - 6, 9], 1, 1); wimpel(m, [gb, gy, gh], [gb + 14, gy - 6, 9], 1, 3); mast(m, ga - 14, gy - 6, 9); mast(m, gb + 14, gy - 6, 9);
@@ -413,16 +570,18 @@ function fair(m, v, lv, zirkus) {
   // Kettenkarussell links
   kettenkarussell(m, 28, 46, c1, c2);
   // Laternenmasten + Schnüre über dem Platz
-  { const M = [[50, 40, 13], [78, 40, 13], [50, 60, 13], [78, 60, 13], [42, 30, 12], [14, 60, 12]]; for (const [x, y, h] of M) mast(m, x, y, h);
-    laternen(m, [50, 40, 13], [78, 40, 13], 1.2, 0); laternen(m, [50, 60, 13], [78, 60, 13], 1.2, 1); laternen(m, [50, 40, 13], [50, 60, 13], 1, 2); laternen(m, [78, 40, 13], [78, 60, 13], 1, 3); laternen(m, [42, 30, 12], [50, 40, 13], 0.8, 1); laternen(m, [14, 60, 12], [50, 60, 13], 1.4, 2);
+  { const mA = lv >= 4 ? [48, 33, 12] : [42, 30, 12], M = [[50, 40, 13], [78, 40, 13], [50, 60, 13], [78, 60, 13], mA, [14, 60, 12]]; for (const [x, y, h] of M) mast(m, x, y, h);
+    laternen(m, [50, 40, 13], [78, 40, 13], 1.2, 0); laternen(m, [50, 60, 13], [78, 60, 13], 1.2, 1); laternen(m, [50, 40, 13], [50, 60, 13], 1, 2); laternen(m, [78, 40, 13], [78, 60, 13], 1, 3); laternen(m, mA, [50, 40, 13], 0.8, 1); laternen(m, [14, 60, 12], [50, 60, 13], 1.4, 2);
     if (lv >= 2) { laternen(m, [50, 60, 13], [78, 40, 13], 1.6, 0); laternen(m, [54, 86, 10], [74, 86, 10], 0.8, 2); mast(m, 54, 86, 10); mast(m, 74, 86, 10); }
     m.light(64, 50, 11, 64, lin('#ffb060'), 0.9, 'lamp'); m.light(28, 60, 10, 50, lin('#ffb060'), 0.6, 'lamp'); }
   // hinten: Schaustellerwagen, Stromaggregat
-  wagen(m, 4, 6, lin('#3a6a9a'), 'FAIR'); wagen(m, 24, 6, lin('#a8402e'), ''); truck(m, 4, 18, lin('#5a6a4a'), lin('#9aa088'), 'AMPS', P.gelb, 1); heu(m, 22, 18, 'x'); heu(m, 26.6, 18.4, 'x');
+  if (lv >= 4) { achterbahn(m, c1); bahnhof(m, 2, 28, 10.4, 42, c1, c2); wagen(m, 14, 11, lin('#3a6a9a'), 'FAIR'); truck(m, 16, 20, lin('#5a6a4a'), lin('#9aa088'), 'AMPS', P.gelb, 1); }   /* 32-JAHR34: Achterbahn hinten links, die Wagen stehen jetzt innen */
+  else { wagen(m, 4, 6, lin('#3a6a9a'), 'FAIR'); wagen(m, 24, 6, lin('#a8402e'), ''); truck(m, 4, 18, lin('#5a6a4a'), lin('#9aa088'), 'AMPS', P.gelb, 1); heu(m, 22, 18, 'x'); heu(m, 26.6, 18.4, 'x'); }
   // Stufe 1: Hau den Lukas, Bänke, Heuballen rechts · Stufe 2: Autoscooter, Riesenrad, Losbude
   if (lv >= 2) { autoscooter(m, 86, 32, 122, 56, c1, c2); riesenrad(m, 104, 16, 23, 17, c1, P.weiss);
     bude(m, 74, 46, 84, 56, 'l', lin('#f0f0f0'), c1, 'LOTTO', BUNT, 5); B(m, 72, 48, 0, 73.4, 54, 5, P.gold, P.gold);
-    lukas(m, 118, 74); BENCH(m, 92, 70, 'x', HOLZ, 'b'); BENCH(m, 102, 70, 'x', HOLZ, 'b'); }
+    if (lv >= 3) { geisterbahn(m, 92, 58, 124, 80, lv); lukas(m, 36, 64); }   /* 32-JAHR34: Geisterbahn vorn rechts, Hau den Lukas links */
+    else { lukas(m, 118, 74); BENCH(m, 92, 70, 'x', HOLZ, 'b'); BENCH(m, 102, 70, 'x', HOLZ, 'b'); } }
   else { lukas(m, 100, 50); for (const [x, y] of [[90, 64], [104, 64]]) BENCH(m, x, y, 'x', HOLZ, 'b'); heu(m, 112, 40, 'y'); heu(m, 115.6, 40, 'y'); heu(m, 113.6, 40.4, 'y');
     if (!zirkus) { heu(m, 92, 14, 'x'); heu(m, 97, 14, 'x'); TREE(m, 112, 16, 1, 4505); TREE(m, 120, 26, 0.9, 4506); } }
   if (zirkus) { zelt(m, 66, 20, 14, lin('#c8283a'), P.gelb); wagen(m, 86, 4, lin('#c8283a'), 'CIRCUS'); }
@@ -430,10 +589,13 @@ function fair(m, v, lv, zirkus) {
   if (lv === 1) musikpavillon(m, 103, 33, c1, c2);
   for (const [x, y] of [[14, 70], [26, 78]]) { TABLE(m, x, y, HOLZ, 'x'); BENCH(m, x - 3, y - 3.4, 'x', HOLZ, 0); BENCH(m, x - 3, y + 2.2, 'x', HOLZ, 0); }
   if (lv >= 2) schaukel(m, 20, 52 + 0, c1, c2);
-  TREE(m, 6, 84, 0.95, 4507); TREE(m, 122, 88, 0.9, 4508); BUSH(m, 4, 40, 2.4, 4509); BIN(m, 52, 88, P.zGruen); BIN(m, 76, 88, P.zGruen);
+  if (lv >= 4) { bude(m, 32, 78, 42, 88, 'x', lin('#c8e8d0'), lin('#2a8a5a'), 'GIFTS', [lin('#8a5a32'), lin('#e0702a'), P.weiss, lin('#2a6ad0')], 6); maskottchen(m, 37, 83, 11.2, 0.55, masko); statue(m, 26, 93, masko); }
+  TREE(m, 6, 84, 0.95, 4507); if (lv < 3) TREE(m, 122, 88, 0.9, 4508); if (lv < 4) BUSH(m, 4, 40, 2.4, 4509); BIN(m, 52, 88, P.zGruen); BIN(m, 76, 88, P.zGruen);
   m.door = [64 / 16, 92 / 16]; }
-reg('jahrmarkt', 8, 6, [56, 66], (m, v, lv) => fair(m, v, lv, 0));
-reg1('jmzirkus', 8, 6, [60, 66], (m, v, lv) => fair(m, v, lv, 1));
+reg('jahrmarkt', 8, 6, [56, 66, 66, 66], (m, v, lv) => fair(m, v, lv, 0, 'eule'));
+reg1('jmzirkus', 8, 6, [60, 66, 66, 66], (m, v, lv) => fair(m, v, lv, 1, 'eule'));
+// 32-JAHR34: Mistland mit anderem Maskottchen (nur Stufe 4 sieht anders aus; 1–3 = gleiche Bilder, damit ein Umschalten nie ein Loch reißt)
+for (const mk of ['fuchs', 'nebel']) { reg1('jm' + mk, 8, 6, [56, 66, 66, 66], (m, v, lv) => fair(m, v, lv, 0, mk)); reg1('jmz' + mk, 8, 6, [60, 66, 66, 66], (m, v, lv) => fair(m, v, lv, 1, mk)); }
 
-window.ART_G32B = { kuh, schaf, huhn, teddy, toyTrain, riesenrad, kettenkarussell, autoscooter, bude, laternen, zelt, musikpavillon, wagen };
+window.ART_G32B = { kuh, schaf, huhn, teddy, toyTrain, riesenrad, kettenkarussell, autoscooter, bude, laternen, zelt, musikpavillon, wagen, geisterbahn, achterbahn, maskottchen, gespenst };
 })();

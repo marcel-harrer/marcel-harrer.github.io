@@ -4,7 +4,7 @@
 // Viehmarkthalle „Valley Stockyard & Auction“ (6×5): Tiere kaufen/verkaufen (Kühe, Schafe, Hühner) – mehr Tiere in Ställen und auf Weiden = mehr Ertrag;
 //   samstags Markttag: Nachwuchs wird versteigert, Lokale ringsum voller, Leute kommen zur Halle.
 // Fernsehsender „Valley Vision Channel 6“ (6×4): Ruf jeden Tag, Abendprogramm, Werbeblock für Läden / Lokale / Freizeit (mehr Kunden), Drucksachen (Programmzeitung).
-// Jahrmarkt „Lantern Fair“ (8×6): Stufe 1–2 (Stufe 3–4 Geisterbahn/Achterbahn kommen später, gesperrt mit Hinweis). Buden = echte Ketten (Honig, Fleisch, Getränke,
+// Jahrmarkt „Lantern Fair“ (8×6): Stufe 1–4 (3 = Geisterbahn ab 500 Einwohnern, 4 = Freizeitpark „Mistland“ mit Achterbahn ab 800, 32-JAHR34). Buden = echte Ketten (Honig, Fleisch, Getränke,
 //   Spielwaren, Drucksachen); der Zirkus (Aufgabenbrett) schlägt sein Zelt auf dem Gelände auf und bleibt eine Woche.
 // Haken (alle 32-GROSS): sim.js dayOk ('frso'/'frsoS'), ecoDay-Ende (nachEco), bookDay (kundF); people.js bestPlace (kundS). Ohne gebauten Großbau geben alle 1 bzw. 0 zurück.
 (() => {
@@ -87,6 +87,31 @@ const EN = { s_b_spielfabrik: 'Toy factory', s_b_spielfabrik_2: 'Toy factory wit
   s_g32b_bude_honig: 'Cotton candy (honey)', s_g32b_bude_fleisch: 'Sausage stand (meat)', s_g32b_bude_getraenke: 'Drinks', s_g32b_bude_spielwaren: 'Prize booth (toys)', s_g32b_budeOk: '{b}: supplied', s_g32b_budeNo: '{b}: still missing',
   s_g32b_spaeter: 'Level 3 (ghost train) and 4 (roller coaster) arrive in a later update.', s_g32b_zirkus: 'The circus is in town! {n} more days (+40\u00a0% visitors).', s_g32b_zirkusT: 'The circus has pitched its big top at the Lantern Fair and stays for a week!',
   s_g32b_zirkusH: 'When the circus comes (task board), it pitches its tent here and stays a week.' };
+// 32-JAHR34: Texte Stufe 3–4
+Object.assign(DE, { s_jm34_lock3: 'Die Geisterbahn kommt ab 500 Einwohnern.', s_jm34_lock4: 'Mistland öffnet ab 800 Einwohnern.', s_jm34_st3: 'Geisterbahn', s_jm34_st4: 'Mistland mit Achterbahn „Mist Runner“',
+  s_jm34_naechst: 'Nächste Stufe: {s} – jetzt möglich.', s_jm34_naechstP: 'Nächste Stufe: {s} ab {n} Einwohnern (jetzt {j}).', s_jm34_gb: 'Geisterbahn: {n} Mutproben bestanden',
+  s_jm34_foto: 'Am Ausgang hängt ein neues Foto. Darauf ist jemand zu viel.', s_jm34_fotoB: 'Foto ansehen', s_jm34_fotoS: 'Am Ausgang der Geisterbahn', s_jm34_fotoT: 'Geisterbahn: Am Ausgang hängt ein Foto mit einem Fahrgast zu viel.',
+  s_jm34_fj: 'Ferienjobs diesen Sommer: {n}', s_jm34_fj0: 'Im Sommer: Ferienjobs für {n} Jugendliche', s_jm34_fjT: '{n} und {m} haben einen Ferienjob auf der Lantern Fair – das erste eigene Geld!', s_jm34_fjT1: '{m} hat einen Ferienjob auf der Lantern Fair – das erste eigene Geld!',
+  s_jm34_gast: 'Gäste von außerhalb: Motel und Hotels heute +{p}\u00a0% voller', s_jm34_gast0: 'Gäste von außerhalb: an offenen Tagen Motel und Hotels +{p}\u00a0% voller',
+  s_jm34_fw: 'Samstags um 22 Uhr Feuerwerk – Gäste bleiben über Nacht. Noch {n}× schlafen.', s_jm34_fw0: 'Heute um 22 Uhr Feuerwerk über Mistland!', s_jm34_lp: 'Winter: Lichterpark – jeden Abend leuchtet ganz Mistland (+10\u00a0% Ertrag).',
+  s_jm34_fwT: 'Feuerwerk über Mistland! Ganz Fogwick legt den Kopf in den Nacken.', s_jm34_lpT: 'Der Lichterpark glitzert – die Kinder drücken die Nasen an den Zaun.',
+  s_jm34_mk: 'Maskottchen', s_jm34_mk_eule: 'Ozzie', s_jm34_mk_fuchs: 'Rusty', s_jm34_mk_nebel: 'Misty',
+  s_jm34_mkH_eule: 'Ozzie die Eule leuchtet mit ihrer Laterne allen heim. Am Tor, auf dem Schild, in der Andenkenbude. Wechseln kostet nichts.',
+  s_jm34_mkH_fuchs: 'Rusty der Fuchs, blaues Halstuch, immer als Erster in der Schlange. Am Tor, auf dem Schild, in der Andenkenbude. Wechseln kostet nichts.',
+  s_jm34_mkH_nebel: 'Misty, das Nebelwölkchen mit Hut – so freundlich ist Nebel nur in Fogwick. Am Tor, auf dem Schild, in der Andenkenbude. Wechseln kostet nichts.',
+  s_m_jm34mut: 'die Mutprobe in der Geisterbahn bestanden – fast ohne Augenzukneifen', s_m_jm34job: 'auf der Lantern Fair das erste eigene Geld verdient' });
+Object.assign(EN, { s_jm34_lock3: 'The ghost train arrives at 500 residents.', s_jm34_lock4: 'Mistland opens at 800 residents.', s_jm34_st3: 'ghost train', s_jm34_st4: 'Mistland with the “Mist Runner” coaster',
+  s_jm34_naechst: 'Next level: {s} – possible now.', s_jm34_naechstP: 'Next level: {s} from {n} residents (now {j}).', s_jm34_gb: 'Ghost train: {n} dares braved',
+  s_jm34_foto: 'A new photo hangs at the exit. There is one rider too many in it.', s_jm34_fotoB: 'Look at the photo', s_jm34_fotoS: 'At the ghost train exit', s_jm34_fotoT: 'Ghost train: a photo at the exit shows one rider too many.',
+  s_jm34_fj: 'Summer jobs this year: {n}', s_jm34_fj0: 'In summer: jobs for {n} teenagers', s_jm34_fjT: '{n} and {m} have summer jobs at the Lantern Fair – a very first wage!', s_jm34_fjT1: '{m} has a summer job at the Lantern Fair – a very first wage!',
+  s_jm34_gast: 'Visitors from out of town: motel and hotels +{p}\u00a0% fuller today', s_jm34_gast0: 'Visitors from out of town: on open days motel and hotels +{p}\u00a0% fuller',
+  s_jm34_fw: 'Fireworks every Saturday at 10 pm – visitors stay the night. Nights to go: {n}.', s_jm34_fw0: 'Fireworks over Mistland tonight at 10 pm!', s_jm34_lp: 'Winter: park of lights – all of Mistland glows every evening (+10\u00a0% income).',
+  s_jm34_fwT: 'Fireworks over Mistland! All of Fogwick tips its head back.', s_jm34_lpT: 'The park of lights is sparkling – the kids press their noses to the fence.',
+  s_jm34_mk: 'Mascot', s_jm34_mk_eule: 'Ozzie', s_jm34_mk_fuchs: 'Rusty', s_jm34_mk_nebel: 'Misty',
+  s_jm34_mkH_eule: 'Ozzie the Owl holds up a lantern to light everyone home. At the gate, on the sign, in the gift stall. Switching is free.',
+  s_jm34_mkH_fuchs: 'Rusty the Fox, blue neckerchief, always first in the queue. At the gate, on the sign, in the gift stall. Switching is free.',
+  s_jm34_mkH_nebel: 'Misty, a little fog cloud in a hat – fog is only this friendly in Fogwick. At the gate, on the sign, in the gift stall. Switching is free.',
+  s_m_jm34mut: 'braved the ghost train – eyes open nearly all the way', s_m_jm34job: 'earned a very first wage at the Lantern Fair' });
 if (window.I18N) { for (const k in DE) if (I18N.de[k] == null) I18N.de[k] = DE[k]; for (const k in EN) if (I18N.en[k] == null) I18N.en[k] = EN[k]; }
 { const AR = { spielfabrik: 'eine Spielzeugfabrik', viehmarkt: 'eine Viehmarkthalle', tvsender: 'einen Fernsehsender', jahrmarkt: 'eine Festwiese' }, o = window.artB;
   if (typeof o === 'function') window.artB = id => (AR[id] && window.LANG !== 'en' ? AR[id] : o(id)); }
@@ -95,8 +120,8 @@ const SYN = { spielfabrik: 'spielzeugfabrik spielzeug spielwaren fabrik teddy to
   tvsender: 'fernsehen fernsehsender sender tv kanal channel 6 vision studio mast werbung television station',
   jahrmarkt: 'jahrmarkt festwiese rummel kirmes karussell riesenrad zirkus fair funfair fairground carousel ferris wheel lantern circus' };
 { let n = 0; (function syn() { if (window.SUCHWORT && SUCHWORT.SYN) { for (const k in SYN) if (!SUCHWORT.SYN[k]) SUCHWORT.SYN[k] = SYN[k]; try { SUCHWORT.reset(); } catch (e) { /* egal */ } return; } if (++n < 80) setTimeout(syn, 250); })(); }
-// Jahrmarkt Stufe 3–4: noch gesperrt (Ausbau-Knopf meldet den Hinweis); Haken über SCHULEN.upLock (sim.js upgrade)
-{ let n = 0; (function ul() { const S0 = window.SCHULEN; if (S0 && typeof S0.upLock === 'function') { if (!S0.upLock.g32b) { const o = S0.upLock, w = b => (b && b.t === 'jahrmarkt' && (b.lv || 1) >= 2 ? 's_g32b_spaeter' : o(b)); w.g32b = 1; S0.upLock = w; } return; } if (++n < 80) setTimeout(ul, 250); })(); }
+// Jahrmarkt Stufe 3–4: Einwohner-Grenze (Ausbau-Knopf meldet den Hinweis); Haken über SCHULEN.upLock (sim.js upgrade)
+{ let n = 0; (function ul() { const S0 = window.SCHULEN; if (S0 && typeof S0.upLock === 'function') { if (!S0.upLock.g32b) { const o = S0.upLock, w = b => { if (b && b.t === 'jahrmarkt') { const need = JM_POP[(b.lv || 1) + 1]; if (need && S() && S().people.length < need) return 's_jm34_lock' + ((b.lv || 1) + 1); } return o(b); }; w.g32b = 1;   /* 32-JAHR34: Stufe 3 ab 500, Stufe 4 ab 800 Einwohnern */ S0.upLock = w; } return; } if (++n < 80) setTimeout(ul, 250); })(); }
 
 // ---------- gemeinsame Hilfen ----------
 const tt = (k, o) => { try { return window.t(k, o); } catch (e) { return k; } };
@@ -169,9 +194,91 @@ const zirkusDa = () => { const s = S(), F = s && s.fair32; return !!F && F.zb >=
 function zirkusPruefen(b) { const s = S(), F = fair(), H = (s.brett && s.brett.hist) || []; const z = H.find(h => h.type === 'zirkus' && h.day > F.zd);
   if (z) { F.zd = z.day; F.zb = s.day + 7; fame(3, 'zirkus'); toast(tt('s_g32b_zirkusT')); } artZirkus(b); }
 // Zirkus-Zelt auf dem Gelände: Grafik jmzirkus1/2 statt jahrmarkt1/2 (gleicher Eingang); nur ein Jahrmarkt je Stadt → Stufen-Grafik einfach umschalten
-let zArt = false;
-function artZirkus(b) { const da = zirkusDa(); if (da === zArt || !window.SIM || !SIM.LVA) return; const A = window.ART2; if (da && A && A.has && !A.has('jmzirkus1')) return;
-  zArt = da; SIM.LVA.jahrmarkt = da ? 'jmzirkus' : 'jahrmarkt'; try { b && window.VIEW && VIEW.changed('b', b); } catch (e) { /* egal */ } }
+let zArt = 'jahrmarkt';   // 32-JAHR34: Bild-Schlüssel aus Zirkus + Maskottchen (artKey)
+function artZirkus(b) { if (!window.SIM || !SIM.LVA) return; const k = artKey(b); if (k === zArt && SIM.LVA.jahrmarkt === k) return; const A = window.ART2; if (k !== 'jahrmarkt' && A && A.has && !A.has(k + '1')) return;
+  zArt = k; SIM.LVA.jahrmarkt = k; try { b && window.VIEW && VIEW.changed('b', b); } catch (e) { /* egal */ } }
+
+// ---------- 32-JAHR34: Jahrmarkt Stufe 3 „Vergnügungspark“ (Geisterbahn) und 4 „Mistland“ (Achterbahn) ----------
+// Stufe 3 (ab 500 Einwohnern): Geisterbahn – an offenen Tagen machen 2 Kinder ihre Mutprobe (Laune, Erinnerung); am Ausgang hängt manchmal ein Foto mit einer Figur zu viel
+//   (Fundstück-Reihe „Geisterbahn-Fotos“, 5 Teile, Knopf auf der Karte – Wilma fährt mit, erschreckt niemanden). Ferienjobs im Sommer: 2 Jugendliche (Stufe 4: 4) – erster Job als Erinnerung.
+//   Gäste von außerhalb: an offenen Tagen Motel/Hotels +4 % Belegung (Stufe 4: +8 %).
+// Stufe 4 (ab 800 Einwohnern): Samstags-Feuerwerk (Frühling bis Herbst, ~22 Uhr, kurz): Laune stadtweit +0,5, Gäste bleiben über Nacht (+8 % Belegung zusätzlich); Winter: Lichterpark
+//   (Jahrmarkt +10 %, samstags glitzert es, Kinder freuen sich). Maskottchen wählen (Eule / Fuchs / Wolke, Standard Eule) – am Tor, auf dem Schild, in der Andenkenbude.
+// Rechnen nur beim Tageswechsel. Speicher: S.fair32 += { gbN, gbD, foto, fj, fw, fwS, mk } – alte Stände bekommen die Felder still, bis zum Ausbau ändert sich nichts.
+const JM_POP = { 3: 500, 4: 800 }, MASKO = ['eule', 'fuchs', 'nebel'];
+const cal = () => { try { return SIM.calendar(); } catch (e) { return { season: saison(), year: 1985, wd: wd(), hour: 12 }; } };
+const pn = p => { try { return PEOPLE.name(p); } catch (e) { return (p && p.first) || ''; } };
+const memP = (p, k, o) => { try { PEOPLE.mem(p, k, o); } catch (e) { /* egal */ } };
+function f34() { const F = fair(); if (F.gbN == null) { F.gbN = 0; F.gbD = -1; F.foto = ''; F.fj = { y: -1, ids: [] }; F.fw = -1; F.fwS = -1; } if (!F.fj || !Array.isArray(F.fj.ids)) F.fj = { y: -1, ids: [] }; if (!MASKO.includes(F.mk)) F.mk = 'eule'; return F; }
+const jmOffen = lv => lv >= 4 || wd() >= 4 || saison() === 1;   // Stufe 3: Fr–So, im Sommer täglich · Stufe 4: täglich
+const fwTag = lv => lv >= 4 && wd() === 5 && saison() !== 3;   // Samstag, nicht im Winter
+const lichterTag = lv => lv >= 4 && wd() === 5 && saison() === 3;
+const kinder = () => S().people.filter(p => p.role === 'schueler' && p.age >= 7 && p.age < 16);
+const jugend = () => S().people.filter(p => p.role === 'schueler' && p.age >= 15 && p.age < 18 && !p.job);
+const waehle = (L, n, sd) => { const out = []; for (let i = 0; i < L.length && out.length < n; i++) { const p = L[(sd + i * 7) % L.length]; if (!out.includes(p)) out.push(p); } return out; };
+// Gäste von außerhalb: Belegung der Häuser mit Zimmern (Haken K3GAST.occF in gastCalc, sim.js) – nur mit Jahrmarkt ab Stufe 3, sonst 1
+function gastF() { const jm = one('jahrmarkt'); if (!jm || !act(jm)) return 1; const l = lvOf(jm); if (l < 3 || !jmOffen(l)) return 1; return 1 + (l >= 4 ? 0.08 : 0.04) + (fwTag(l) ? 0.08 : 0); }
+{ let n = 0; (function og() { const GA = window.K3GAST; if (GA && typeof GA.occF === 'function') { if (!GA.occF.jm34) { const o0 = GA.occF, w = function (b) { const v = o0.apply(this, arguments); try { return v * gastF(); } catch (e) { return v; } }; w.jm34 = 1; GA.occF = w; } return; } if (++n < 120) setTimeout(og, 250); })(); }
+// ---------- Fundstück-Reihe „Geisterbahn-Fotos“ (Muster wie Reihe 13 im Theater, js/kraft32.js) ----------
+const GF = ['gf_wagen3', 'gf_winken', 'gf_hut', 'gf_laterne', 'gf_vorne'];
+const GFT = {
+  gf_wagen3: [['Foto: Wagen 3', 'Zwei Kinder kreischen vor Vergnügen in Wagen 3. Hinter ihnen sitzt eine junge Frau mit Glockenhut, hält sich sehr ordentlich am Bügel fest und macht große Augen. Wagen 3 hat nur zwei Plätze.'],
+    ['Photo: Car 3', 'Two kids shriek with delight in car 3. Behind them sits a young woman in a cloche hat, holding the bar very properly, eyes wide. Car 3 only has two seats.']],
+  gf_winken: [['Verwackeltes Foto', 'Alles verwackelt – der Wagen, die Kurve, die Papierfledermäuse. Nur eine blasse Hand ist scharf. Sie winkt in die Kamera, ein wenig schüchtern, so wie man aus einem Zugfenster winkt.'],
+    ['Blurry photo', 'All a blur – the car, the bend, the paper bats. Only one pale hand is sharp. It waves at the camera, a little shyly, the way you wave from a train window.']],
+  gf_hut: [['Foto mit Glockenhut', 'Der kleine Junge kneift die Augen fest zu. Neben ihm hält eine junge Frau mit Glockenhut ein kleines Licht für ihn hoch. Er sagt, er saß allein. Und dunkel war es drinnen gar nicht.'],
+    ['Photo with a cloche hat', 'The little boy has his eyes squeezed shut. Beside him a young woman in a cloche hat holds up a small light for him. He says he rode alone. And that it was not dark in there at all.']],
+  gf_laterne: [['Foto vom leeren Wagen', 'Ein leerer Wagen rollt aus dem Ausgang. Auf dem Sitz steht eine kleine Laterne und brennt. Als der Schausteller nachsieht, ist sie fort. Der Sitz ist warm. Seitdem hat im Dunkeln kein Kind mehr geweint.'],
+    ['Photo of an empty car', 'An empty car rolls out at the exit. On the seat stands a little lantern, still lit. When the showman looks, it is gone. The seat is warm. Since then, not one child has cried in the dark.']],
+  gf_vorne: [['Ganz vorne', 'Diesmal sitzt sie allein im ersten Wagen, beide Arme hoch, der Hut schief, und lacht. Hinten drauf, mit blassem Bleistift: „Lange genug gewartet. Jetzt fahre ich mit. – W.“'],
+    ['Right at the front', 'This time she rides alone in the front car, both arms up, hat askew, laughing. On the back, in faded pencil: “I have waited long enough. Now I ride. – W.”']] };
+// Bildchen 16×16 (Farben aus fund.js IPAL): Sofortbild mit weißem Rand, dunkles Inneres, Wagen rot, Kinder hautfarben, Wilma blass
+const GFICO = (() => { const mk = paint => { const g = []; for (let r = 0; r < 16; r++) g.push('.'.repeat(16).split(''));
+    const set = (r, c, ch) => { if (r >= 0 && r < 16 && c >= 0 && c < 16) g[r][c] = ch; };
+    for (let r = 1; r <= 14; r++) for (let c = 2; c <= 13; c++) set(r, c, r <= 9 && r >= 2 && c >= 3 && c <= 12 ? 'e' : 'w'); for (let c = 5; c <= 10; c++) set(12, c, 'a');
+    paint(set); return g.map(r => r.join('')); };
+  const wagen = set => { for (let c = 3; c <= 11; c++) { set(8, c, 'r'); set(9, c, 'R'); } set(6, 12, 'R'); set(7, 12, 'R'); set(8, 12, 'R'); set(9, 12, 'R'); };
+  const kind = (set, c, hair, hoch) => { set(5, c, hair); set(5, c + 1, hair); for (const r of [6, 7]) { set(r, c, 's'); set(r, c + 1, 's'); } if (hoch) { set(4, c - 1, 's'); set(3, c - 1, 's'); set(4, c + 2, 's'); set(3, c + 2, 's'); } };
+  const frau = (set, c, hoch) => { set(5, c - 1, 'b'); set(5, c, 'b'); set(5, c + 1, 'b'); set(5, c + 2, 'b'); set(4, c, 'B'); set(4, c + 1, 'B'); for (const r of [6, 7]) { set(r, c, 'c'); set(r, c + 1, 'c'); }
+    if (hoch) { set(3, c - 1, 'c'); set(4, c - 1, 'c'); set(3, c + 2, 'c'); set(2, c + 2, 'c'); } };
+  return {
+    gf_wagen3: mk(set => { wagen(set); kind(set, 10, 'N', 1); kind(set, 7, 'Y', 0); frau(set, 4, 0); }),
+    gf_winken: mk(set => { for (let r = 4; r <= 9; r++) for (let c = 3; c <= 9; c++) if ((r + c) % 2) set(r, c, r > 7 ? 'R' : 'A'); set(3, 10, 'c'); set(4, 10, 'c'); set(4, 11, 'c'); set(5, 10, 'c'); set(5, 11, 'c'); set(2, 10, 'c'); set(2, 12, 'c'); set(3, 12, 'c'); set(2, 11, 'c'); }),
+    gf_hut: mk(set => { wagen(set); kind(set, 5, 'N', 0); set(6, 5, 'S'); set(6, 6, 'S'); frau(set, 9, 0); set(7, 8, 'l'); }),
+    gf_laterne: mk(set => { wagen(set); set(4, 7, 'a'); set(5, 6, 'a'); set(5, 8, 'a'); set(6, 7, 'y'); set(7, 7, 'Y'); set(6, 6, 'l'); set(6, 8, 'l'); set(7, 6, 'l'); set(7, 8, 'l'); set(5, 7, 'l'); }),
+    gf_vorne: mk(set => { wagen(set); frau(set, 8, 1); }) }; })();
+let gfOk = 0;
+const gfItem = (id, i) => ({ id, gebiet: '*', how: 'jm34foto', n: i + 1, ico: id, kette: 'jm34_fotos', reward: i === GF.length - 1 ? { fame: 2, herz: 1 } : { fame: 2 }, de: GFT[id][0], en: GFT[id][1], ab: 3, k3: 1, nach: i ? GF[i - 1] : undefined });
+function gfReg() { const FU = window.FUND; if (!FU || !FU.add) return false;
+  if (!gfOk) { gfOk = 1; FU.add([], { jm34_fotos: { de: 'Geisterbahn-Fotos', en: 'Ghost Train Photos', ids: GF.slice(), bonus: { herz: 3 }, k3: 1, who: 'wilma',
+    say: ['Zu meiner Zeit hieß ein Gleis: warten. Dieses hier fährt im Kreis und bringt einen immer zurück. Ich sitze jetzt ganz vorne, {name}. Danke.', 'In my day, a track meant waiting. This one runs in a circle and always brings you back. I sit right at the front now, {name}. Thank you.'] } }, GFICO); }
+  const FF = (S() && S().flags && S().flags.fund) || {}; FU.add(GF.map(gfItem).filter(f => FF[f.id])); return true; }   // nur Gefundene eintragen (sonst zählt fund.js offene Teile mit)
+const gfNext = () => { const s = S(), FF = (s && s.flags && s.flags.fund) || {}; return window.FUND ? GF.find(id => !FF[id]) || '' : ''; };
+function gfAnsehen(b) { const F = f34(); if (!F.foto || !window.FUND || !gfReg()) return false; const id = F.foto, i = GF.indexOf(id), d = DB(b); F.foto = ''; if (i < 0) return false;
+  FUND.add([gfItem(id, i)]); setTimeout(() => { try { ui.close(); } catch (e) { /* egal */ } }, 40);   // Karte zu, damit die Fund-Karte gleich kommt (der Spieler hat selbst getippt)
+  return FUND.reveal(id, (b.x + (d.w || 8) / 2) * 16, (b.y + (d.h || 6) / 2) * 16); }
+// ---------- Tag (aus nachEco): Mutprobe, Foto, Ferienjobs, Feuerwerk / Lichterpark ----------
+function jmTag(b) { const s = S(), F = f34(), lv = lvOf(b); if (lv < 3 || !act(b) || F.gbD === s.day) return; F.gbD = s.day; const C = cal(); let msg = '';
+  if (jmOffen(lv)) { const M = waehle(kinder(), lv >= 4 ? 3 : 2, s.day * 5 + 3); for (const p of M) { p.mood = clamp((p.mood || 0) + 1.5, -10, 10); p.glow = Math.max(p.glow || 0, 2); memP(p, 'jm34mut'); } F.gbN += M.length;
+    if (!F.foto && M.length && F.gbN >= 3 && (s.day * 5 + 2) % (lv >= 4 ? 4 : 6) === 0) { const id = gfNext(); if (id) { F.foto = id; msg = tt('s_jm34_fotoT'); } } }
+  if (C.season === 1 && F.fj.y !== C.year) { const J = waehle(jugend(), lv >= 4 ? 4 : 2, s.day * 3 + 1); if (J.length) { F.fj = { y: C.year, ids: J.map(p => p.id) };
+      for (const p of J) { p.mood = clamp((p.mood || 0) + 2, -10, 10); p.glow = 3; p.fj32 = C.year; p.heimat32 = 1; memP(p, 'jm34job', { fix: 1 }); }
+      if (!msg) msg = tt(J.length > 1 ? 's_jm34_fjT' : 's_jm34_fjT1', { n: J.slice(0, -1).map(pn).join(', '), m: pn(J[J.length - 1]) }); } }
+  if (fwTag(lv)) { F.fw = s.day; for (const p of s.people) p.mood = clamp((p.mood || 0) + 0.5, -10, 10); fame(1.5, 'feuerwerk'); }
+  else if (lichterTag(lv)) { F.fw = s.day; for (const p of s.people) p.mood = clamp((p.mood || 0) + (p.role === 'schueler' ? 0.8 : 0.3), -10, 10); fame(1, 'lichterpark'); }
+  if (msg) toast(msg); }
+// Feuerwerk am Abend (Samstag ~22 Uhr): kurz und leicht (7 Raketen, je ~70 Funken) – über dem Gelände, von der ganzen Stadt aus zu sehen. Winter: Glitzern über dem Lichterpark.
+const FWC = [['#ffd27a', '#fff3c0'], ['#ff9ab0', '#ffe0ea'], ['#9fe8ff', '#ffffff'], ['#b6f59a', '#fffbd0'], ['#c8a0ff', '#f0e0ff']];
+function feuerwerk(b, winter) { const d = DB(b), cx = (b.x + (d.w || 8) / 2) * 16, cy = (b.y + (d.h || 6) / 2) * 16, P0 = (k, x, y, o) => { try { SIM.addP(k, x, y, o); } catch (e) { /* egal */ } };
+  if (winter) { for (let k = 0; k < 6; k++) setTimeout(() => { for (let i = 0; i < 8; i++) P0('spark', cx + (Math.random() - 0.5) * 110, cy + (Math.random() - 0.5) * 80, { z: 8 + Math.random() * 30, vx: 0, vy: 0, vz: -3, g: 0, life: 1.4, col: i % 2 ? '#fff3c0' : '#9fe8ff' }); }, k * 400); return; }
+  for (let k = 0; k < 7; k++) setTimeout(() => { const x = cx + (Math.random() - 0.5) * 140, y = cy + (Math.random() - 0.5) * 70, z = 80 + Math.random() * 40, cc = FWC[k % FWC.length];
+    for (let i = 0; i < 5; i++) P0('spark', x, y, { z: z * i / 5, vx: 0, vz: 4, g: 0, life: 0.35, col: '#fff3c0' });
+    setTimeout(() => { try { window.SND && SND.play('klick'); } catch (e) { /* egal */ } for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2, sp = 24 + Math.random() * 26, vx = Math.cos(a) * sp, vy = Math.sin(a) * sp * 0.5, vz = Math.sin(a * 3) * 10 + 4, life = 1.2 + Math.random() * 0.6, col = i % 2 ? cc[0] : cc[1];
+      P0('spark', x, y, { z, vx, vy, vz, life, col }); P0('spark', x + 0.8, y, { z: z + 0.8, vx, vy, vz, life, col }); } }, 300); }, k * 450); }
+setInterval(() => { try { const s = S(); if (!s || !s.fair32) return; const F = s.fair32; if (F.fw !== s.day || F.fwS === s.day || window.G.paused || document.hidden) return;
+  const h = (s.time || 0) * 24; if (h < 21.5 || h >= 23.9) return; const b = one('jahrmarkt'); if (!b || lvOf(b) < 4) return; F.fwS = s.day; const w = saison() === 3; feuerwerk(b, w); toast(tt(w ? 's_jm34_lpT' : 's_jm34_fwT')); } catch (e) { /* egal */ } }, 1000);
+// Grafik: Maskottchen (nur Stufe 4) und Zirkus zusammen – Bild-Schlüssel jahrmarkt / jmzirkus / jm<m> / jmz<m> (js/art-gross32b.js)
+function artKey(b) { const z = zirkusDa(), mk = b && lvOf(b) >= 4 ? f34().mk : 'eule'; return mk === 'eule' ? (z ? 'jmzirkus' : 'jahrmarkt') : (z ? 'jmz' : 'jm') + mk; }
 
 // ---------- Kunden-Faktoren (je Tag einmal gerechnet, Abfrage aus bookDay / people.js) ----------
 const KF = new Map(), KS = new Map(); let kDay = -1;
@@ -185,7 +292,8 @@ function rechne() { const s = S(); KF.clear(); KS.clear(); kDay = s.day; if (!s.
   // Spielzeugfabrik: Weihnachts-Sonderschichten
   const sf = one('spielfabrik'); if (sf && saison() === 3) add(KF, sf.id, 1.2, 1);
   // Jahrmarkt: je belieferte Bude +6 %, Zirkus +40 % und mehr Besucher; Sommer (Stufe 2) +10 %
-  const jm = one('jahrmarkt'); if (jm) { let x = 1 + 0.06 * budenOk(jm); if (zirkusDa()) { x *= 1.4; add(KS, jm.id, 3, 0); } if (lvOf(jm) >= 2 && saison() === 1) x *= 1.1; add(KF, jm.id, x, 1); } }
+  const jm = one('jahrmarkt'); if (jm) { let x = 1 + 0.06 * budenOk(jm); if (zirkusDa()) { x *= 1.4; add(KS, jm.id, 3, 0); } if (lvOf(jm) >= 2 && saison() === 1) x *= 1.1; add(KF, jm.id, x, 1);
+    if (act(jm) && lvOf(jm) >= 3) { const l = lvOf(jm); if (jmOffen(l)) add(KS, jm.id, l >= 4 ? 2 : 1, 0); if (l >= 4 && saison() === 3) add(KF, jm.id, 1.1, 1); } } }   /* 32-JAHR34: mehr Besucher (Geisterbahn, Mistland), Winter: Lichterpark */
 function kundF(b) { const s = S(); if (!s || !b) return 1; if (kDay !== s.day) rechne(); return KF.size ? (KF.get(b.id) || 1) : 1; }
 function kundS(b) { const s = S(); if (!s || !b) return 0; if (kDay !== s.day) rechne(); return KS.size ? (KS.get(b.id) || 0) : 0; }
 
@@ -195,7 +303,7 @@ function nachEco() { const s = S(); if (!s) return;
   const vm = vmB(); if (vm && act(vm) && wd() === 5) try { markttag(vm); } catch (e) { console.warn('gross32b markt', e); }
   if (vm) vm.absatz = clamp(0.7 + 0.1 * ARTEN.filter(k => (s.vieh32 || {})[k] > 0).length + (wd() === 5 ? 0.2 : 0), 0.7, 1.2);
   const tvb = one('tvsender'); if (tvb && act(tvb)) try { tvTag(tvb); } catch (e) { console.warn('gross32b tv', e); }
-  const jm = one('jahrmarkt'); if (jm) try { zirkusPruefen(jm); } catch (e) { console.warn('gross32b zirkus', e); } else if (zArt) { zArt = false; try { SIM.LVA.jahrmarkt = 'jahrmarkt'; } catch (e) { /* egal */ } }
+  const jm = one('jahrmarkt'); if (jm) { try { zirkusPruefen(jm); } catch (e) { console.warn('gross32b zirkus', e); } try { jmTag(jm); } catch (e) { console.warn('gross32b jm34', e); } } else if (zArt !== 'jahrmarkt') { zArt = 'jahrmarkt'; try { SIM.LVA.jahrmarkt = 'jahrmarkt'; } catch (e) { /* egal */ } }   /* 32-JAHR34: jmTag */
   neuF(); }
 
 // ---------- Gebäudekarte ----------
@@ -216,13 +324,24 @@ function karte(b, o) { o.lines = o.lines || []; const L = []; const lv = lvOf(b)
     o.sort = { cur: T.wb, label: tt('s_g32b_wb'), opts: WB.map(k => ({ id: k, label: tt('s_g32b_wb_' + k) })), hint: tt('s_g32b_wbH', { k: tt('s_g32b_wb_' + T.wb), p }), set: k => { if (WB.includes(k)) { tv().wb = k; neuF(); } } }; }
   if (b.t === 'jahrmarkt') { L.push(tt(lv >= 2 ? 's_g32b_fair2' : 's_g32b_fair')); if (zirkusDa()) L.push(tt('s_g32b_zirkus', { n: Math.max(1, fair().zb - S().day + 1) }));
     const n = budenOk(b); L.push(tt('s_g32b_buden', { n, p: n * 6 })); for (const g of BUDEN) L.push(tt(budeOk(b, g) ? 's_g32b_budeOk' : 's_g32b_budeNo', { b: tt('s_g32b_bude_' + g) }));   /* 32-NEU: budeOk */
-    if (!zirkusDa()) L.push(tt('s_g32b_zirkusH')); if (lv >= 2) { L.push(tt('s_g32b_spaeter')); if (o.actions) o.actions = o.actions.filter(a => a.id !== 'up'); } }
+    if (!zirkusDa()) L.push(tt('s_g32b_zirkusH')); karte34(b, o, L); }   /* 32-JAHR34: Stufe 3–4 freigeschaltet (Einwohner-Grenze über upLock) */
   o.lines.unshift(...L); }
+// 32-JAHR34: Karten-Zeilen Stufe 3–4 (Geisterbahn, Ferienjobs, Gäste, Feuerwerk / Lichterpark, nächste Stufe), Foto-Knopf, Maskottchen-Wahl (3 Bild-Knöpfe)
+function karte34(b, o, L) { const lv = lvOf(b), F = f34(), pop = S().people.length;
+  if (lv >= 3) { L.push(tt('s_jm34_gb', { n: fmt(F.gbN) })); if (F.foto) L.push(tt('s_jm34_foto'));
+    const C = cal(), J = F.fj.y === C.year ? F.fj.ids.map(id => S().people.find(p => p.id === id)).filter(Boolean) : [];
+    L.push(C.season === 1 && J.length ? tt('s_jm34_fj', { n: J.map(pn).join(', ') }) : tt('s_jm34_fj0', { n: lv >= 4 ? 4 : 2 }));
+    const g = Math.round((gastF() - 1) * 100); L.push(g ? tt('s_jm34_gast', { p: g }) : tt('s_jm34_gast0', { p: lv >= 4 ? 8 : 4 })); }
+  if (lv >= 4) L.push(saison() === 3 ? tt('s_jm34_lp') : wd() === 5 ? tt('s_jm34_fw0') : tt('s_jm34_fw', { n: (5 - wd() + 7) % 7 }));
+  if (lv >= 2 && lv < 4) { const nx = lv + 1, need = JM_POP[nx]; L.push(tt(pop >= need ? 's_jm34_naechst' : 's_jm34_naechstP', { s: tt('s_jm34_st' + nx), n: fmt(need), j: fmt(pop) })); }
+  if (F.foto && lv >= 3) { o.actions = o.actions || []; o.actions.unshift({ id: 'jm34foto', label: tt('s_jm34_fotoB'), sub: tt('s_jm34_fotoS'), fn: () => gfAnsehen(b) }); }
+  if (lv >= 4) o.sort = { cur: F.mk, label: tt('s_jm34_mk'), opts: MASKO.map(k => ({ id: k, label: tt('s_jm34_mk_' + k) })), hint: tt('s_jm34_mkH_' + F.mk), set: k => { if (MASKO.includes(k)) { f34().mk = k; artZirkus(b); } } }; }
 function anschluss() {
   if (!window.G || !G.buildingInfo || !window.SIM) return false;
   if (!G.buildingInfo._g32b) { const alt = G.buildingInfo; G.buildingInfo = function (b) { const o = alt.apply(this, arguments); try { if (o && b && IDS.includes(b.t)) karte(b, o); } catch (e) { console.warn('gross32b karte', e); } return o; }; G.buildingInfo._g32b = 1; }
   { const jm = one('jahrmarkt'); if (jm) artZirkus(jm); }
   return true; }
 { let n = 0; (function an() { let ok = false; try { ok = anschluss(); } catch (e) { /* egal */ } if (!ok && ++n < 120) setTimeout(an, 250); })(); }
-window.GROSS32B = { IDS, BDEF, NEB, GUT, nachEco, kundF, kundS, karte, plaetze, vieh, kaufen, verkaufen, markttag, bonus, fuell, tv, show, budenOk, zirkusDa, fair, artZirkus, rechne };
+window.GROSS32B = { IDS, BDEF, NEB, GUT, nachEco, kundF, kundS, karte, plaetze, vieh, kaufen, verkaufen, markttag, bonus, fuell, tv, show, budenOk, zirkusDa, fair, artZirkus, rechne,
+  jm34: { f34, jmTag, gastF, artKey, feuerwerk, gfNext, gfAnsehen, JM_POP, MASKO } };   /* 32-JAHR34 */
 })();
