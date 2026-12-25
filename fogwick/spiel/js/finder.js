@@ -688,6 +688,7 @@
   // ---------- Öffnen / Schließen ----------
   function open() {
     if (card) return; if (busy() && window.LRKEEP && LRKEEP()) { try { ui.close(); } catch (e) { /* egal */ } }   // 28-LINKS: offenes Fenster erst zu (kein Stapeln)
+    if (busy() === 'sheet' && window.ui && ui._akFixRaum) ui._akFixRaum();   /* 32-FIX: angeheftete Akte → Karte, Suche geht auf */
     if (busy()) return; css(); index(); icons();
     card = document.createElement('div'); card.id = 'fi-card'; card.setAttribute('role', 'dialog');
     card.innerHTML = '<div class="fi-top"><img src="' + lupe() + '" alt=""><input id="fiq" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="' + esc(tr('ph')) + '"><div class="fi-tabs fi-tabs-i" role="tablist"><button data-m="geb" role="tab" title="' + esc(tr('tGeb')) + '" aria-label="' + esc(tr('tGeb')) + '"><img src="' + icoH + '" alt=""></button><button data-m="bew" role="tab" title="' + esc(tr('tBew')) + '" aria-label="' + esc(tr('tBew')) + '"><img src="' + icoP + '" alt=""></button><button data-m="fir" role="tab" title="' + esc(tr('tFir')) + '" aria-label="' + esc(tr('tFir')) + '"><img src="' + icoF + '" alt=""><img class="fi-lk" src="' + icoL + '" alt=""></button></div><button id="fi-x" aria-label="' + esc(tr('close')) + '">✕</button></div>'
