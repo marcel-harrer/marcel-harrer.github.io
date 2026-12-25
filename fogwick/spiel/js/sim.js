@@ -750,14 +750,61 @@ function paint(tp, x, y, quiet) {
   V() && V().changed('t', { x, y });
   return true;
 }
-function demolish(b) { window.SND && SND.play('abriss');
+function demolish(b) {
   const d = DB(b); if (d.fixed) return toast(t('s_fixed'));
-  if (d.cap && S.people.some(p => p.home === b.id)) return toast(t('s_occupied'));
+  const ai = abrissInfo(b); if (ai.n && !ai.geht) return toast(t('s_ab_kein'));   // 32-ABRISS: bewohnt geht immer – nur nicht das allerletzte Zuhause
+  window.SND && SND.play('abriss'); let um = null; if (ai.n) um = abrissUmzug(b);   // 32-ABRISS: Bewohner ziehen vorher um
   S.b = S.b.filter(x => x !== b);
-  for (const p of S.people) { if (p.loc === b.id) { P().leave(p); p.st = 'out'; p.act = { type: 'warten', until: 0 }; } if (p.job === b.id) { p.job = 0; pDirty(); p.pacht = 0; P().hit(p, 14, 'jobweg'); P().mem(p, 'jobweg', { t: b.t }); P().init(p); } }
+  for (const p of S.people) { if (p.loc === b.id) { P().leave(p); p.st = 'out'; p.act = { type: 'warten', until: 0 }; } if (p.job === b.id) { p.job = 0; pDirty(); p.pacht = 0; P().hit(p, 14, 'jobweg'); P().mem(p, 'jobweg', { t: b.t }); P().init(p); } else if (p.pacht === b.id) p.pacht = 0; /* 32-ABRISS */ if (p.act && (p.act.bid === b.id || (p.act.then && p.act.then.bid === b.id))) { p.act = { type: 'warten', until: 0 }; if (p.st === 'walk') { p.path = []; p.st = 'out'; } } /* 32-ABRISS */ }
+  if (um) { setTimeout(() => toast(um.gast ? t(um.gast >= um.n ? 's_ab_gastA' : 's_ab_gast', { n: um.n, g: um.gast }) : t('s_ab_ok', { n: um.n }), true), 60); emit('event', { type: 'abriss', b, um }); }   // 32-ABRISS
   const back = Math.round(d.cost * 0.3); S.gold += back; if (back) led('s_l_bau', back);
   buildOcc(); V() && V().changed('b', b); V() && V().unsel(b); hire();
 }
+// 32-ABRISS: Bewohntes Haus abreißen – Rückfrage zeigt die Zahl (abrissInfo), danach zieht jeder Haushalt sofort um: freie passende Wohnung (Familie zusammen, nahe Arbeit/Schule),
+// sonst übergangsweise bei Familie/Freunden im Ort (p.gast) und ganz vorne auf der Warteliste (gastUmzug, bei jedem placeWaiting zuerst). Nie obdachlos, keine Strafe, nur eine kleine Laune-Delle.
+const abWohn = (c, b) => c !== b && DB(c).cap && !c.closed && !c.ohneWeg;
+function abrissInfo(b) { const d = b && DB(b); if (!d || !d.cap) return { n: 0, hh: 0, geht: true }; const res = resOf(b.id); if (!res.length) return { n: 0, hh: 0, geht: true };
+  return { n: res.length, hh: new Set(res.map(p => p.hh || -p.id)).size, geht: S.b.some(c => abWohn(c, b)) }; }
+function abZiel(hh, aus) {   // beste freie Wohnung für den Haushalt → { c, u, aff } oder null
+  const anker = []; for (const o of hh) { const j = bOf(o.job) || bOf(o.pacht); if (j && j !== aus) anker.push(j); if (o.role === 'schueler') for (const s of S.b) if (DB(s).schule && !s.closed && s !== aus) anker.push(s); }
+  let best = null, bs = 1e9; for (const c of S.b) { const d = DB(c); if (!abWohn(c, aus) || c.t === 'hof' || !wantsHome(hh, c)) continue; const u = unitFor(c, hh); if (u < 0) continue;
+    let dist = 0; if (anker.length) { dist = 1e9; for (const a of anker) dist = Math.min(dist, gapTo(a, c.x, c.y, d.w || 1, d.h || 1)); }
+    const aff = canAfford(hh, c), sc = dist + (aff ? 0 : 30) + (inUnit(c, u).length ? 8 : 0) - wohnwert(c) * 2; if (sc < bs) { bs = sc; best = { c, u, aff }; } }
+  return best; }
+function abEinzug(hh, z, von) { for (const o of hh) { o.home = z.c.id; o.unit = z.u; o.umzT = S.day; delete o.gast; if (!z.aff) o.sozial = 1; P().mem(o, 'umzug', { t: z.c.t }); o.base = moodBase(o);
+    if (o.act && (o.act.type === 'schlaf' || o.act.type === 'zuhause')) { P().leave(o); o.act = { type: 'warten', until: 0 }; o.st = 'out'; } } pDirty(); for (const hb of [von, z.c]) if (hb && DB(hb).units) V() && V().changed('b', hb); }
+function abGastbei(hh, aus) {   // Gastgeber: Familie > Freunde > Nachbarn mit der kleinsten Wohnung-Belegung → { c, u, w }
+  let best = null, bs = -1e9; for (const q of S.people) { if (!q.home || q.home === aus.id || q.gast || hh.includes(q)) continue; const c = bOf(q.home); if (!c || !abWohn(c, aus)) continue;
+    let k = 0; for (const m of hh) k = Math.max(k, window.FAM && FAM.related && FAM.related(m, q) ? 100 : m.last && m.last === q.last ? 60 : (m.rel && m.rel[q.id]) || 0);
+    const sc = k - unitOf(c.id, q.unit || 0).length * 15 - (c.t === 'seniorenheim' || c.t === 'studentenheim' ? 40 : 0); if (sc > bs) { bs = sc; best = { c, u: q.unit || 0, w: q.id }; } }
+  if (!best) { const c = S.b.find(x => abWohn(x, aus)); if (c) best = { c, u: 0, w: 0 }; } return best; }
+function abrissUmzug(b) {
+  const res = resOf(b.id).slice(), grp = new Map(); for (const p of res) { const k = p.hh || -p.id; if (!grp.has(k)) grp.set(k, []); grp.get(k).push(p); }
+  let n = 0, gast = 0; const L = [...grp.values()].sort((a, c) => c.length - a.length);
+  for (const hh of L) { n += hh.length;
+    for (const o of hh) { o.mood = clamp((o.mood || 0) - 0.8, -10, 10); P().hit(o, 4, 'abriss'); P().mem(o, 'abriss', { t: b.t }); delete o.heimF;
+      if (o.loc === b.id) { P().leave(o); o.st = 'out'; o.act = { type: 'warten', until: 0 }; } }
+    const ik = hh.filter(o => o.internat && bOf((personById(o.internat) || {}).home));   // Internatskind: zurück zu den Eltern
+    for (const o of ik) { const el = personById(o.internat), eh = bOf(el.home); o.home = eh.id; o.unit = el.unit || 0; delete o.internat; o.umzT = S.day; P().mem(o, 'umzug', { t: eh.t }); o.base = moodBase(o); hh.splice(hh.indexOf(o), 1); }
+    if (!hh.length) continue;
+    const z = abZiel(hh, b); if (z) { abEinzug(hh, z, b); stat('umzug'); continue; }
+    const g = abGastbei(hh, b); if (!g) continue; gast += hh.length;
+    for (const o of hh) { o.home = g.c.id; o.unit = g.u; o.gast = { h: g.c.id, d: S.day, v: b.t, w: g.w }; P().mem(o, 'abrissG', { t: g.c.t }); o.base = moodBase(o); }
+    pDirty(); if (DB(g.c).units) V() && V().changed('b', g.c); stat('abrissGast'); }
+  pDirty(); stat('abrissBewohnt'); return { n, gast }; }
+function gastUmzug() {   // 32-ABRISS: Gäste suchen zuerst (vor allen Zuzüglern); erledigt sich auch, wenn sie anders umgezogen sind
+  if (!S.people.some(p => p.gast)) return 0; let n = 0; const seen = new Set();
+  for (const p of S.people) { const g = p.gast; if (!g || seen.has(p)) continue; const h = bOf(p.home);
+    if (!h || p.home !== g.h || p.gone) { delete p.gast; continue; }
+    const un = unitOf(h.id, p.unit || 0); if (!un.some(o => !o.gast)) { for (const o of un) delete o.gast; pDirty(); continue; }   // Gastgeber ausgezogen → Wohnung gehört jetzt ihnen
+    const hh = un.filter(o => o.gast && (o.hh || -o.id) === (p.hh || -p.id)); hh.forEach(o => seen.add(o)); if (n >= 4) continue;
+    const z = abZiel(hh, null); if (!z || z.c === h) continue; abEinzug(hh, z, h); for (const o of hh) { P().relief(o, 10); o.glow = 2; } n++; stat('umzug');
+    toast(t('s_umzug', { n: hh.length > 1 ? t('s_fam', { n: p.last }) : P().name(p), b: bn(z.c) })); emit('event', { type: 'moved', people: hh, from: h, to: z.c, why: 'abriss' }); }
+  return n; }
+if (window.I18N) { Object.assign(I18N.de, { s_ab_ask: 'Hier wohnen {n} Leute – sie suchen sich eine neue Wohnung.', s_ab_ask1: 'Hier wohnt 1 Person – sie sucht sich eine neue Wohnung.', s_ab_ja: 'Ja, abreißen', s_ab_nein: 'Nein', s_ab_kein: 'Das ist das letzte Zuhause im Ort – erst eine andere Wohnung bauen.', s_ab_ok: 'Abgerissen – alle {n} haben eine neue Wohnung.', s_ab_gast: 'Abgerissen – {g} von {n} wohnen vorerst bei Freunden.', s_ab_gastA: 'Abgerissen – sie wohnen vorerst bei Freunden.', s_ab_hint: 'Gibt es keine freie Wohnung, kommen sie bei Familie oder Freunden unter und stehen ganz vorne auf der Warteliste.',
+    s_ws_gast: 'wohnt übergangsweise bei Bekannten', s_ab_w: 'sucht Wohnung – Haus abgerissen, wohnt bei {n} ({b}), ganz vorne auf der Warteliste', s_ab_w0: 'sucht Wohnung – Haus abgerissen, wohnt übergangsweise im {b}, ganz vorne auf der Warteliste', s_m_abriss: 'Zuhause abgerissen ({b})', s_m_abrissG: 'wohnt übergangsweise: {b}', s_why_abriss: 'Zuhause abgerissen' });
+  Object.assign(I18N.en, { s_ab_ask: '{n} people live here – they will look for a new home.', s_ab_ask1: '1 person lives here – they will look for a new home.', s_ab_ja: 'Yes, demolish', s_ab_nein: 'No', s_ab_kein: 'This is the last home in town – build another one first.', s_ab_ok: 'Demolished – all {n} have a new home.', s_ab_gast: 'Demolished – {g} of {n} stay with friends for now.', s_ab_gastA: 'Demolished – they stay with friends for now.', s_ab_hint: 'If no home is free, they stay with family or friends and are first on the waiting list.',
+    s_ws_gast: 'staying with friends for now', s_ab_w: 'looking for a home – house demolished, staying with {n} ({b}), first on the waiting list', s_ab_w0: 'looking for a home – house demolished, staying at the {b} for now, first on the waiting list', s_m_abriss: 'home demolished ({b})', s_m_abrissG: 'staying for now: {b}', s_why_abriss: 'home demolished' }); }
 // Alte Gebäude herrichten (Rathaus, geschlossene Bäckerei)
 const RENO = { rathaus: 0, baeckerei: 500 };   // Rathaus: Rosie zahlt aus der Keksdose
 function renovate(b) {
@@ -1173,7 +1220,7 @@ function bauaPacht(b, p) {
 const rentDay = (b, n) => { const d = DB(b); return n > 0 ? (d.miete || 0) / (d.units || 1) / MONTH_DAYS * (n >= 2 ? 1 : 0.8) * (b.mf || 1) : 0; };
 const rentHouse = b => { let s = 0; for (let u = 0; u < (DB(b).units || 1); u++) s += rentDay(b, unitN(b.id, u)); return s; };
 function unitN(id, u) { let n = 0; for (const p of resOf(id)) if ((p.unit || 0) === u) n++; return n; }   // TEMPO
-const rentOf = p => { const b = bOf(p.home); if (!b || p.role === 'schueler') return 0; const hh = unitOf(b.id, p.unit || 0), ad = hh.filter(o => o.role !== 'schueler').length || 1; return rentDay(b, hh.length) / ad * 0.5 * (b.eigen ? 0.5 : 1); };   // BAUANTRAG: Eigentümer zahlt nur Grundsteuer
+const rentOf = p => { const b = bOf(p.home); if (!b || p.role === 'schueler' || p.gast) return 0; const hh = unitOf(b.id, p.unit || 0).filter(o => !o.gast) /* 32-ABRISS: Gäste zahlen keine Miete */, ad = hh.filter(o => o.role !== 'schueler').length || 1; return rentDay(b, hh.length) / ad * 0.5 * (b.eigen ? 0.5 : 1); };   // BAUANTRAG: Eigentümer zahlt nur Grundsteuer
 const budgetOf = list => list.reduce((s, p) => s + (p.role === 'schueler' ? 0 : p.role === 'rentner' ? 5 : 3 + p.inc * 2.2) + (window.WOHL ? window.WOHL.alt(Math.max(0, p.geld)) : Math.max(0, p.geld)) / 12, 0);   // WOHL
 function canAfford(list, b) { return budgetOf(list) * 0.45 >= rentDay(b, list.length) * 0.5; }
 function wantsHome(list, b) { const a = list[0], zg = DB(b).zg; if (b.t === 'studentenheim' && b.hall && !list.every(m => m.stu || m.internat)) return false;   /* 32-NAH3: Campus-Wohnheim nur, wer gerade studiert (oder Internat) */ if (zg === 'jugend' && !list.every(m => (m.age < 30 || m.stu) && (m.role !== 'schueler' || m.internat))) return false; if (zg === 'rentner' && !list.every(m => m.role === 'rentner' || m.age >= 58)) return false; const fein = window.WOHL ? hhK(list) >= 3 && !list.some(einfach) : a.inc >= 4; /* 29-MARKT: echte Klasse statt Geburts-Einkommen, „lebt gern einfach“ ausgenommen */ if (fein && wohnwert(b) < -1.5) return false; if (fein && b.t === 'wohnwagen') return false; return true; }
@@ -1548,7 +1595,7 @@ function wmInternat(heime) {
 setInterval(() => { try { if (!S || !S.people || S.day % 7 !== 6) return; const hr = S.time * 24; if (hr < 11 || hr > 16) return;
   for (const k of S.people) { if (!k.internat || k._bs === S.day || !k.act || ['weg', 'schlaf', 'schule'].includes(k.act.type) || k.st === 'walk') continue; const el = personById(k.internat), eh = el && bOf(el.home); if (!eh) continue; k._bs = S.day; P().go(k, eh, { type: 'freizeit', sub: null, dur: 18 }); } } catch (e) { /* egal */ } }, 1500);
 function wmWhyLine(p) {   // 29-MARKT D: Warum?-Zeile (Personen-Karte → Wohnen)
-  try { if (p.heimF != null) { const r = p.heimF - S.day; return ' · ' + t(r > 0 ? 's_heimF' : 's_heimW', { n: r }); }   /* 32-NAH3 */ if (!wmOn()) return ''; const L = s => ' · ' + s;
+  try { if (p.gast) { const w = personById(p.gast.w), h = bOf(p.home); return ' · ' + (w ? t('s_ab_w', { n: w.first, b: h ? bn(h) : '' }) : t('s_ab_w0', { b: h ? bn(h) : '' })); }   /* 32-ABRISS */ if (p.heimF != null) { const r = p.heimF - S.day; return ' · ' + t(r > 0 ? 's_heimF' : 's_heimW', { n: r }); }   /* 32-NAH3 */ if (!wmOn()) return ''; const L = s => ' · ' + s;
     if (p.internat) { const el = personById(p.internat), b = bOf(p.home); return el && b ? L(t('s_wm_w_int', { b: bn(b), n: el.first, g: fmtG(rentDay(b, 1) * 0.5 * 10) })) : ''; }
     const ks = S.people.filter(o => o.internat === p.id); if (ks.length) return L(t('s_wm_w_zahlt', { k: ks.map(o => o.first).join(' & '), b: bn(bOf(ks[0].home)) }));
     const h = bOf(p.home), hh = h ? unitOf(h.id, p.unit || 0).filter(o => o.hh === p.hh) : [p], w = wmWant.get(hh[0] && hh[0].id) || wmWant.get(p.id);
@@ -1929,7 +1976,7 @@ const roomFor = (b, members) => unitFor(b, members) >= 0;
 const freeUnits = () => { const o = []; for (const b of S.b) { if (!DB(b).cap || b.closed) continue; for (let u = 0; u < unitsOf(b); u++) if (!inUnit(b, u).length) o.push({ b, u, cap: unitCap(b) }); } return o; };
 // Wohnsituation eines Menschen: super / passt / eng / not (Notlösung) – mit Grund
 function wohnSit(p) {
-  const b = bOf(p.home); if (!b) return { id: 'not', why: 's_ws_ohne' }; const d = DB(b), occ = inUnit(b, p.unit || 0), cap = unitCap(b);
+  const b = bOf(p.home); if (!b) return { id: 'not', why: 's_ws_ohne' }; if (p.gast) return { id: 'eng', why: 's_ws_gast' }; /* 32-ABRISS */ const d = DB(b), occ = inUnit(b, p.unit || 0).filter(o => !o.gast) /* 32-ABRISS: Gäste stören die Gastgeber nicht */, cap = unitCap(b);
   const fam = hhOf(p.hh), split = !p.internat && fam.some(o => !o.internat && (o.home !== p.home || (o.unit || 0) !== (p.unit || 0))),   /* 29-MARKT C: Internatskind trennt die Familie nicht */ fremd = occ.some(o => o.hh !== p.hh) && !wgOk(occ);
   const ad = occ.filter(o => o.role !== 'schueler'), teuer = ad.length && !canAfford(occ, b);
   if (split) return { id: 'not', why: 's_ws_split' }; if (fremd) return { id: 'not', why: 's_ws_fremd' };
@@ -2085,7 +2132,7 @@ function settle(q, quiet) {
 function acceptQueue(qid, quiet) { const q = S.queue.find(x => x.id === qid); if (!q) return 0; if (settle(q, quiet)) return 1; q.ok = 1; stat('waitlisted'); return 2; }
 function acceptGroup(f, onlyFit) { let moved = 0, waiting = 0; for (const q of S.queue.filter(q => !q.ok && qMatch(q, f))) { if (onlyFit && freeUnits().length < Math.ceil(q.members.length / UNIT_MAX)) continue; const r = acceptQueue(q.id, true); if (r === 1) moved += q.members.length; else if (r === 2) waiting += q.members.length; } if (moved) { sfx('star'); toast(t(moved === 1 ? 's_ar_moved1' : 's_ar_moved', { n: moved }), true); } emit('event', { type: 'arrivals', moved, waiting }); return { moved, waiting }; }
 function rejectGroup(f) { let n = 0; for (const q of S.queue.filter(q => !q.ok && qMatch(q, f))) { n += q.members.length; rejectImmigrant(q.id, true); } queueVis(); return n; }
-function placeWaiting(quiet) { let n = 0; for (const q of S.queue.filter(q => q.ok).sort((a, b) => (b.lease ? 1 : 0) - (a.lease ? 1 : 0))) {   /* wer einen Laden übernehmen will (z. B. der Bäcker), bekommt zuerst eine Wohnung */ const k = q.members.length; if (settle(q, true)) n += k; } if (n && !quiet) toast(t(n === 1 ? 's_ar_moved1' : 's_ar_moved', { n }), true); return n; }
+function placeWaiting(quiet) { let n = 0; try { gastUmzug(); } catch (e) { console.warn('32-ABRISS', e); } /* 32-ABRISS: abgerissene Haushalte zuerst */ for (const q of S.queue.filter(q => q.ok).sort((a, b) => (b.lease ? 1 : 0) - (a.lease ? 1 : 0))) {   /* wer einen Laden übernehmen will (z. B. der Bäcker), bekommt zuerst eine Wohnung */ const k = q.members.length; if (settle(q, true)) n += k; } if (n && !quiet) toast(t(n === 1 ? 's_ar_moved1' : 's_ar_moved', { n }), true); return n; }
 // kleine Wünsche der Bewohner (höchstens 3 offen)
 function wishDay() {
   S.wishes = S.wishes.filter(w => S.day - w.day <= 12 && personById(w.pid));
@@ -2501,7 +2548,7 @@ function person(id) {
     stress: Math.round(p.stress), puffer: Math.round(P().buffer(p) * 100), pressure: p.stress > 60, stufe: P().stufe(p), pressureText: p.stress > 60 ? t('s_druck', { w: why.map(k => t('s_why_' + k)).join(', ') || t('s_why_viel') }) : '',
     favColor: (c => c ? { id: c, name: t('s_c_' + c) } : null)(p.look.fav || String(p.look.top || '').split(':')[1] || p.look.color || ''), favWorn: String(p.look.top || '').split(':')[1] === (p.look.fav || String(p.look.top || '').split(':')[1]),
     zielProgress: zielPct(p), wishes: ownWishes(p, q), typ: t('s_arch_' + archOf(p)), dislikes: dislikesOf(p).map(k => ({ id: k, name: t('s_dl_' + k) })), satis: satisOf(p),
-    housing: h ? { sit: wohnSit(p).id, sitText: t('s_ws_' + wohnSit(p).id), sitWhy: t(wohnSit(p).why) + wmWhyLine(p) /* 29-MARKT D */ + ((window.BAUANTRAG && BAUANTRAG.wohnHinweis(p)) ? ' · ' + BAUANTRAG.wohnHinweis(p) : ''),   /* BAUANTRAG: Grund für eng ohne Umzug */ unit: DB(h).units ? (p.unit || 0) + 1 : 0, units: DB(h).units || 0, name: bn(h), wert: +wohnwert(h).toFixed(1), fx: effectsAt(h.x, h.y), miete: Math.round(rentOf(p)), mieteM: Math.round(rentDay(h, unitN(h.id, p.unit || 0)) * MONTH_DAYS), mit: unitOf(h.id, p.unit || 0).filter(o => o.id !== p.id).map(o => ({ id: o.id, first: o.first })), land: landValue(h.x, h.y) } : null,
+    housing: h ? { sit: wohnSit(p).id, sitText: t('s_ws_' + wohnSit(p).id), sitWhy: t(wohnSit(p).why) + wmWhyLine(p) /* 29-MARKT D */ + ((!p.gast /* 32-ABRISS */ && window.BAUANTRAG && BAUANTRAG.wohnHinweis(p)) ? ' · ' + BAUANTRAG.wohnHinweis(p) : ''),   /* BAUANTRAG: Grund für eng ohne Umzug */ unit: DB(h).units ? (p.unit || 0) + 1 : 0, units: DB(h).units || 0, name: bn(h), wert: +wohnwert(h).toFixed(1), fx: effectsAt(h.x, h.y), miete: Math.round(rentOf(p)), mieteM: p.gast ? 0 /* 32-ABRISS */ : Math.round(rentDay(h, unitN(h.id, p.unit || 0)) * MONTH_DAYS), mit: unitOf(h.id, p.unit || 0).filter(o => o.id !== p.id).map(o => ({ id: o.id, first: o.first })), land: landValue(h.x, h.y) } : null,
     family: S.people.filter(o => o.id !== p.id && o.last === p.last && o.home === p.home).map(o => ({ id: o.id, name: P().name(o), first: o.first, look: P().lookNow(o), age: o.age })), known: lwK, lvK: window.LW ? LW.lvlK(p) : lvl, schichtText: p.job ? (safe2(() => shiftText(p)) || '') : '',
     konto: Math.round(p.geld), wealth: t('s_wl_' + wealthOf(p)), wohl: window.WOHL && p.role !== 'schueler' && !window.WOHL.istKind(p) ? (() => { const c = Object.assign(wctx(p), { gearbeitet: true }), w = window.WOHL.wohlOf(p), hl = window.WOHL.hilfe(p, c); return { k: window.WOHL.wealthOf(p), lohn: Math.round(window.WOHL.lohnOf(p, c)), spar: Math.round(window.WOHL.sparquote(p, c) * 100), sach: Math.round(w.wv || 0), autoK: w.autoK != null ? w.autoK : p.auto ? p.auto.k : null, boot: !!w.boot, wunsch: window.WOHL.wunsch(p), hilfe: hl ? hl.art : null, sozial: !!p.sozial, miete: Math.round(window.WOHL.fixkosten(p, c).miete) }; })() : null,   /* WOHL */ ziel: p.ziel, zielText: (p.ziel === 'traum' && window.TALENT ? TALENT.zielText(p) : t('s_ziel_' + p.ziel)) + (p.zielOk ? ' ✓' : ''), leistung: p.job ? Math.round(perf(p) * 100) : null, lieblingsort: fv ? (fv === 'see' ? t('s_see') : nm(fv)) : '',
     traits: p.traits.map(k => ({ id: k, name: t('s_tr_' + k), known: lwK })), interests: p.interests.map(k => ({ id: k, name: t('s_i_' + k) })), group: p.group ? t('s_grp_' + p.group) : '',
@@ -2669,7 +2716,7 @@ function boot(state, fresh) {
   window.ui && ui.update && ui.update(); window.ui && ui.close && ui.close();
   window.STORY && STORY.boot(fresh);
 }
-const SIMAPI = window.SIM = { _heimFrist: () => heimFristDay(), /* 32-NAH3 */
+const SIMAPI = window.SIM = { _heimFrist: () => heimFristDay(), /* 32-NAH3 */ abrissInfo, _gastUmzug: () => gastUmzug(), /* 32-ABRISS */
   hofScore, hofMig, /* 32-HOF: Tests */ k3Neu() { buildOcc(); }, k3Weg: (sx, sy, tx, ty) => pathFor(sx, sy, tx, ty),   /* K3-P7: Wilmas Nacht-Weg */   /* K3KARTE K3-P2: nach K3WELT.gib */
   flHs(id, hs) { const f = flOn() && FLAECHE.get(id); if (!f || f.typ !== 'sport' || !['fussball', 'football', 'baseball'].includes(hs)) return false; f.hs = hs; flChanged([[f.box[0], f.box[1]], [f.box[2], f.box[3]]]); saveSoon(); return true; },   /* SPORT: Hauptsport umstellen (kostenlos) */
   flMalen, flSetzen, flAbriss, flAusbau, flInfo, flSpot, flSpotNear, flCount, flCanStart, flFrei, flAt, flName, flUp, get flMigInfo() { return S.flMigInfo || null; },   // FLAECHE
