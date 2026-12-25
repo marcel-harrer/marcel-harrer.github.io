@@ -26,7 +26,7 @@ const marktTag = abs => [1, 3, 5].includes(((abs % 7) + 7) % 7);
 function tabs(akt) { return '<div class="fk-tabs"><button class="' + (akt === 'jahr' ? 'pri' : 'ghost') + '" data-fktab="jahr">' + esc(U('jahr')) + '</button><button class="' + (akt === 'jetzt' ? 'pri' : 'ghost') + '" data-fktab="jetzt">' + esc(U('jetzt')) + '</button></div>'; }
 function bindTabs(el) { el.querySelectorAll('[data-fktab]').forEach(b => b.onclick = () => { const t = b.dataset.fktab; if (t === TAB && t === 'jahr' && !VIEW) return; TAB = t; VIEW = null; if (t === 'jahr') render(); else safe(() => FESTORT.planer()); }); }
 // ---------- Kalender ----------
-function wahlText(id) { const W = FKAL.wahlAnzeige(id); return W.w <= 0 ? U('klein') : W.w === 1 ? L3()[1] : L3()[2]; }
+function wahlText(id) { const W = FKAL.wahlAnzeige(id); if (window.FHERBST && FHERBST.DEF[id]) { const lab = tx(((window.FHTXT || {}).wahl || {})[id]); return lab ? lab[Math.max(0, W.w)] : (en() ? 'quiet evening' : 'stiller Abend'); }   /* H3 */ return W.w <= 0 ? U('klein') : W.w === 1 ? L3()[1] : L3()[2]; }
 const L3 = () => en() ? ['small (free)', 'medium · 200\u00a0G', 'large · 400\u00a0G'] : ['klein (gratis)', 'mittel · 200\u00a0G', 'groß · 400\u00a0G'];
 const L3F = () => en() ? ['sparklers (free)', 'small · 150\u00a0G', 'grand · 400\u00a0G'] : ['Wunderkerzen (gratis)', 'klein · 150\u00a0G', 'groß · 400\u00a0G'];
 function kalender() { const s = S(), dj0 = FKAL.dJ(s.day), y0 = s.day - dj0, M = tx((window.FKTXT || {}).monat), F = window.FLAECHE, markt = !!(F && F.liste && F.liste('markt').length), eig = FKAL.state.eig;
@@ -41,7 +41,7 @@ function kalender() { const s = S(), dj0 = FKAL.dJ(s.day), y0 = s.day - dj0, M =
       h += '<button class="fk-t' + (vor ? ' vor' : '') + (fe ? ' f' : '') + (e ? ' e' : '') + (heute ? ' h' : '') + '" data-dj="' + dj + '"' + (fe ? ' data-fest="' + fe.id + '"' : '') + ' aria-label="' + esc(tagText(abs)) + '">' + inner + '</button>'; }
     h += '</div></div>'; }
   h += '</div></div>';
-  const nx = FKAL.naechstes(); if (nx) { const name = nx.id === 'eig' ? tx(safe(() => FESTORT.ARTEN[nx.art].name, '')) : N(nx.id), w = nx.id === 'eig' ? (en() ? 'booked' : 'eingetragen') : wahlText('frostlight');
+  const nx = FKAL.naechstes(); if (nx) { const name = nx.id === 'eig' ? tx(safe(() => FESTORT.ARTEN[nx.art].name, '')) : N(nx.id), w = nx.id === 'eig' ? (en() ? 'booked' : 'eingetragen') : wahlText(nx.id);
     h += '<p class="fk-next">' + esc(nx.n === 0 ? fill(U('heute'), { fest: name }) : fill(U('naechstes'), { fest: name, n: nx.n, w })) + '</p>'; }
   return h + '<p class="fk-leg">' + esc(U('legende')) + '</p>'; }
 // ---------- Karte: Kalender-Fest ----------
@@ -66,6 +66,24 @@ function karteFest(id) { const s = S(), Z = FKAL.zuordnung(), pid = FKAL.platzId
   h += '</ul>'; if (Z.some(z => !z.bid)) h += '<small class="fk-hin">' + esc(U('gastTip')) + '</small>';
   const [a, b] = FKAL.schaetzung(); h += '<small class="fk-mehr">' + esc(fill(U('mehr'), { a: fmt(a), b: fmt(b) })) + '</small></div></div>'; void id;
   return h; }
+// ---------- Karte: Herbst-Fest (H3) ----------
+function karteHerbst(id) { const s = S(), FH = window.FHERBST, D = FH.DEF[id], H = window.FHTXT || {}, pid = FKAL.platzId(), I = pid && window.HPLATZ ? HPLATZ.info(pid) : null, W = FH.wahlAnzeige(id), bud = FH.hatBuden(id), Z = bud ? FH.zuordnung(id) : [], halb = W.w < 1 ? 0.5 : 1;
+  const quer = safe(() => matchMedia('(orientation:landscape)').matches, false), marke = (FKAL.KAL.find(k => k.id === id) || {}).marke;
+  let h = '<div class="fk-karte"><div class="fk-l"><div class="fk-kk"><img alt="" src="' + ic(marke) + '"><div><b>' + esc(N(id)) + '</b>' + (en() ? '' : ' <small>(' + esc(tx(H.zusatz[id])) + ')</small>') + '<small>' + esc(tx(H.datum[id])) + '</small></div><button class="ghost fk-zu" data-fkback="1">' + esc(U('zurueck')) + '</button></div>';
+  const kern = id === 'harvest' ? (W.w >= 2 ? 1 : 0) : id === 'hollow' ? ((I && I.stufe >= 3) ? 3 : 2) : 4;
+  const bild = '<div class="fk-bild fk-herbst"><img alt="" src="' + modelBild('hp_hkern', kern | 8) + '">' + Z.slice(0, 2).map(z => '<img alt="" src="' + modelBild('hp_bude', (z.art & 7) | 32 | (D.th << 6)) + '">').join('') + '</div>'
+    + '<small class="fk-ort">' + esc(id === 'bell' ? tx(H.still) : bud ? fill(U('ortPlatz'), { p: I.name, n: Z.length }) : tx((H.ohneBuden || {})[id] || '')) + '</small>';
+  if (!quer) h += bild;
+  if (D.kosten) { const lab = tx(H.wahl[id]); h += '<div class="fk-wahl"><small>' + esc(tx(H.wahlKopf[id])) + '</small><div class="fk-b3">' + [0, 1, 2].map(i => '<button class="' + (W.w === i || (W.w < 0 && i === 0) ? 'pri' : 'ghost') + '" data-fkw="' + id + ':' + i + '"' + (W.bezahlt ? ' disabled' : '') + '>' + esc(lab[i]) + '</button>').join('') + '</div></div>';
+    h += '<small class="fk-hin">' + esc(W.bezahlt ? (en() ? 'Set for this year.' : 'Für dieses Jahr festgelegt.') : (en() ? 'Paid on the morning of the first day. Change it any time until then.' : 'Wird am Morgen des ersten Festtags bezahlt. Bis dahin jederzeit änderbar.')) + '</small>'; }
+  if (id === 'hollow') h += '<small class="fk-hin">' + esc(tx(H.gruselHin)) + '</small>';
+  const pl = FKAL.state.plan[id], jj = D.kosten ? '<label class="fk-jj"><input type="checkbox" data-fkjj="' + id + '"' + (pl && pl.jedes ? ' checked' : '') + '> ' + esc(U('jedes')) + '</label>' : ''; if (!quer) h += jj;
+  h += '</div><div class="fk-r">' + (quer ? bild + jj : '');
+  if (Z.length) { h += '<b class="fk-bk">' + esc(fill(U('buden'), { n: Z.length })) + '</b><ul class="fk-buden">';
+    for (const z of Z) { const b = z.bid ? SIM.bOf(z.bid) : null, wer = b ? FKAL.bName(b) : fill(U('gast'), { o: z.gast }), pz = b ? '+' + Math.round(z.p * halb * 100) + '\u00a0%' : '15\u00a0G';
+      h += '<li><img alt="" src="' + modelBild('hp_bude', (z.art & 7) | 32 | (D.th << 6)) + '"><span><b>' + esc(wer) + '</b><small>' + esc(tx(z.ware)) + '</small></span><em>' + esc(pz) + '</em></li>'; }
+    h += '</ul>'; if (Z.some(z => !z.bid)) h += '<small class="fk-hin">' + esc(U('gastTip')) + '</small>'; const [a, b] = FKAL.schaetzung(Z); h += '<small class="fk-mehr">' + esc(fill(U('mehr'), { a: fmt(a), b: fmt(b) })) + '</small>'; }
+  return h + '</div></div>'; }
 // ---------- Karte: freier Tag ----------
 function karteTag(abs) { const s = S(), dj = FKAL.dJ(abs), drin = FKAL.belegtAm(abs), vor = abs <= s.day;
   let h = '<div class="fk-karte fk-tag"><div class="fk-l"><div class="fk-kk"><img alt="" src="' + ic('zettel') + '"><div><b>' + esc(fill(U('freiTag'), { t: tagText(abs) })) + '</b><small>' + esc(abs - s.day === 1 ? (en() ? 'tomorrow' : 'morgen') : fill(en() ? 'in {n} days' : 'in {n} Tagen', { n: abs - s.day })) + '</small></div><button class="ghost fk-zu" data-fkback="1">' + esc(U('zurueck')) + '</button></div>';
@@ -85,7 +103,7 @@ function karteTag(abs) { const s = S(), dj = FKAL.dJ(abs), drin = FKAL.belegtAm(
   return h + '</ul></div></div>'; }
 // ---------- Fenster ----------
 function render() { const ui = window.ui; if (!ui || !ui._sheet) return false;
-  const body = VIEW && VIEW.k === 'fest' ? karteFest(VIEW.id) : VIEW && VIEW.k === 'tag' ? karteTag(VIEW.tag) : kalender();
+  const body = VIEW && VIEW.k === 'fest' ? (VIEW.id !== 'frostlight' && window.FHERBST && FHERBST.DEF[VIEW.id] ? karteHerbst(VIEW.id) : karteFest(VIEW.id)) : VIEW && VIEW.k === 'tag' ? karteTag(VIEW.tag) : kalender();
   const h = '<div class="fk-top"><h2>' + esc(en() ? 'Plan a festival' : 'Fest planen') + '</h2>' + tabs('jahr') + '</div><div class="body fkb">' + body + '</div>';
   const el = ui._sheet('festplan', h, null, 'kfit kpost kfkal'); bindTabs(el); bind(el); return true; }
 function bind(el) {
@@ -94,7 +112,7 @@ function bind(el) {
     const e = FKAL.state.eig.find(q => FKAL.dJ(q.tag) === dj && q.tag >= s.day); VIEW = { k: 'tag', tag: e ? e.tag : naechsterAbs(dj) }; render(); });
   el.querySelectorAll('[data-fkback]').forEach(b => b.onclick = () => { VIEW = null; render(); });
   el.querySelectorAll('[data-fkw]').forEach(b => b.onclick = () => { const [id, i] = b.dataset.fkw.split(':'); if (FKAL.waehle(id, +i)) render(); });
-  el.querySelectorAll('[data-fkjj]').forEach(b => b.onchange = () => { FKAL.jedesJahr('frostlight', b.checked); FKAL.jedesJahr('lastnight', b.checked); render(); });
+  el.querySelectorAll('[data-fkjj]').forEach(b => b.onchange = () => { const id = b.dataset.fkjj; if (id && id !== '1') FKAL.jedesJahr(id, b.checked); else { FKAL.jedesJahr('frostlight', b.checked); FKAL.jedesJahr('lastnight', b.checked); } render(); });
   el.querySelectorAll('[data-fkd]').forEach(b => b.onclick = () => { const [a, d] = b.dataset.fkd.split(':'); DUR[a] = Math.max(1, Math.min(FKAL.DAUER[a] || 1, (DUR[a] || 1) + +d)); render(); });
   el.querySelectorAll('[data-fkein]').forEach(b => b.onclick = () => { const [a, d] = b.dataset.fkein.split(':'); const r = FKAL.eintragen(a, VIEW.tag, +d); if (r && typeof r === 'object') { safe(() => ui.toast(fill(U('eingetragen'), { fest: tx(FESTORT.ARTEN[a].name) }) + ' · ' + tagText(r.tag), true)); VIEW = null; } else if (r) safe(() => ui.toast(U(r))); render(); });
   el.querySelectorAll('[data-fkab]').forEach(b => b.onclick = () => { if (FKAL.absagen(+b.dataset.fkab)) render(); }); }

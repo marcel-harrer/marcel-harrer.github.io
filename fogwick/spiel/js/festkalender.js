@@ -21,9 +21,9 @@ const KAL = [
   { id: 'bloom', tage: [6, 7], hp: 7, marke: 'bluete', aktiv: 0 },
   { id: 'founders', tage: [13], hp: 13, marke: 'fahne', aktiv: 0 },
   { id: 'rock', tage: [18, 19], hp: 19, marke: 'gitarre', aktiv: 0 },
-  { id: 'harvest', tage: [24, 25], hp: 25, marke: 'aehre', aktiv: 0 },
-  { id: 'hollow', tage: [29, 30, 31], hp: 31, marke: 'kuerbis', aktiv: 0 },
-  { id: 'bell', tage: [33], hp: 33, marke: 'kerze', aktiv: 0 },
+  { id: 'harvest', tage: [24, 25], hp: 25, aufbau: 23, marke: 'aehre', aktiv: 1 },   /* H3 */
+  { id: 'hollow', tage: [29, 30, 31], hp: 31, aufbau: 28, marke: 'kuerbis', aktiv: 1 },
+  { id: 'bell', tage: [33], hp: 33, marke: 'kerze', aktiv: 1 },
   { id: 'frostlight', tage: [36, 37, 38, 39], hp: 38, aufbau: 35, marke: 'tanne', aktiv: 1 },
   { id: 'mask', tage: [46, 47], hp: 47, marke: 'maske', aktiv: 0 },
 ];
@@ -52,19 +52,18 @@ function budenZahl() { const id = platzId(); if (!id) return 2; const I = window
 function mitte() { const id = platzId(), F = window.FLAECHE; if (id && F) { const I = HPLATZ.info(id); if (I && I.kern) return [I.kern[0] + 1.5, I.kern[1] + 1.5]; const m = F.mittelpunkt(id); if (m) return m; }
   return safe(() => { const r = FESTORT.ortVon('platz'), b = SIM.bOf(r.bid), d = SIM.DB(b); return [b.x + d.w / 2, b.y + d.h / 2]; }, [0, 0]); }
 const offen = b => !b.closed && b.betrieb !== 'leer' && (b.staff | 0) > 0 && !b.ohneWeg;
-let ZU = null;   // Zuordnung je Tag gecacht
-function zuordnung(force) { const s = S(); if (!s) return []; const id = platzId(), k = s.day + ':' + s.b.length + ':' + id + ':' + budenZahl() + ':' + s.b.reduce((a, b) => a + (offen(b) ? 1 : 0), 0); if (!force && ZU && ZU.k === k) return ZU.L;
-  const n = budenZahl(), m = mitte(), used = new Set(), L0 = []; let gi = 0;
-  const dist = b => { const d = safe(() => SIM.doorOf(b), null) || [b.x, b.y]; return Math.hypot(d[0] - m[0], d[1] - m[1]); };
-  const trad = (st().trad.frostlight || {}).ok ? 0.1 : 0;
-  for (let i = 0; i < Math.min(n, FROST.length); i++) { const W = FROST[i]; let best = null, bd = 1e9;
+const ZUC = {};   // Zuordnung je Fest und Tag gecacht
+function zuordnen(key, liste, n, trad, force) { const s = S(); if (!s) return []; const id = platzId(), k = s.day + ':' + s.b.length + ':' + id + ':' + n + ':' + s.b.reduce((a, b) => a + (offen(b) ? 1 : 0), 0); const c = ZUC[key]; if (!force && c && c.k === k) return c.L;
+  const m = mitte(), used = new Set(), L0 = []; let gi = 0; const dist = b => { const d = safe(() => SIM.doorOf(b), null) || [b.x, b.y]; return Math.hypot(d[0] - m[0], d[1] - m[1]); };
+  for (let i = 0; i < Math.min(n, liste.length); i++) { const W = liste[i]; let best = null, bd = 1e9;
     for (const b of s.b) { if (used.has(b.id) || !W.typen.includes(b.t) || !offen(b)) continue; const d = dist(b); if (d < bd) { bd = d; best = b; } }
-    if (best) used.add(best.id); L0.push({ i, art: W.art, ware: W.ware, p: W.p + trad, bid: best ? best.id : 0, typ: best ? best.t : W.typen[0], gast: best ? null : GAST[(gi++) % GAST.length] }); }
-  ZU = { k, L: L0 }; return L0; }
+    if (best) used.add(best.id); L0.push({ i, art: W.art, ware: W.ware, p: W.p + (trad || 0), bid: best ? best.id : 0, typ: best ? best.t : W.typen[0], gast: best ? null : GAST[(gi++) % GAST.length] }); }
+  ZUC[key] = { k, L: L0 }; return L0; }
+function zuordnung(force) { return zuordnen('frost', FROST, budenZahl(), (st().trad.frostlight || {}).ok ? 0.1 : 0, force); }
 const bName = b => safe(() => SIM.bn(b), '') || safe(() => G.name(b.t), b.t);
 // Schmuck für den Platz (hauptplatz.js / flaechen-art.js): Aufbau 4. Nov. (zu), Markt 1.–4. Dez. (offen)
 function phase(dj) { if (dj === 35) return 'aufbau'; if (dj >= 36 && dj <= 39) return 'markt'; return null; }
-function schmuck(id) { const s = S(); if (!s || !aktivFest() || id !== platzId()) return null; const ph = phase(dJ(s.day)); if (!ph) return null;
+function schmuck(id) { const s = S(); if (!s || !aktivFest() || id !== platzId()) return null; const ph = phase(dJ(s.day)); if (!ph) return window.FHERBST ? safe(() => FHERBST.schmuck(id), null) : null;   /* H3 */
   return { fest: 'frostlight', zu: ph === 'aufbau' ? 1 : 0, arten: zuordnung().map(z => z.art) }; }
 // ---------- Wahl (Tanne / Feuerwerk): direkt, wenn FESTE offen ist, sonst vormerken ----------
 const FE = () => window.FESTE && FESTE.test;
@@ -72,10 +71,11 @@ function wahlJetzt(id) { return safe(() => FE().wahlVon(id), -1); }
 function wahlOffen(id) { const s = S(), dj = dJ(s.day), bt = id === 'frostlight' ? 36 : 38, ft = id === 'frostlight' ? 38 : 39; if (dj < bt - 2 || dj > ft) return false; if (dj === ft && stunde() >= 6) return false; return true; }
 function zielJahr() { const s = S(), dj = dJ(s.day); return fj(s.day) + (dj > 39 ? 1 : 0); }   // Dezember dieses Fest-Jahres, nach dem Fest das nächste
 function planVon(id) { const p = st().plan[id]; if (!p) return null; if (p.jedes || p.y === zielJahr()) return p; return null; }
-function waehle(id, w) { if (wahlOffen(id) && FE()) { const ok = FE().waehle(id, w); const p = st().plan[id]; if (p && p.jedes) p.w = w; return ok; }
+function waehle(id, w) { if (window.FHERBST && FHERBST.DEF[id]) return FHERBST.waehle(id, w);   /* H3 */
+  if (wahlOffen(id) && FE()) { const ok = FE().waehle(id, w); const p = st().plan[id]; if (p && p.jedes) p.w = w; return ok; }
   const f = st(), p = f.plan[id] || (f.plan[id] = { w: 0, jedes: 0 }); p.w = w; p.y = zielJahr(); try { window.SND && SND.play('klick'); } catch (e) { /* egal */ } return true; }
-function jedesJahr(id, an) { const f = st(), p = f.plan[id] || (f.plan[id] = { w: Math.max(0, wahlJetzt(id)), jedes: 0, y: zielJahr() }); p.jedes = an ? 1 : 0; if (!an) p.y = zielJahr(); return true; }
-function wahlAnzeige(id) { const w = wahlOffen(id) ? wahlJetzt(id) : -1; if (w >= 0) return { w, bezahlt: 1 }; const p = planVon(id); return p ? { w: p.w, plan: 1, jedes: !!p.jedes } : { w: -1 }; }
+function jedesJahr(id, an) { if (window.FHERBST && FHERBST.DEF[id]) return FHERBST.jedesJahr(id, an);   /* H3 */ const f = st(), p = f.plan[id] || (f.plan[id] = { w: Math.max(0, wahlJetzt(id)), jedes: 0, y: zielJahr() }); p.jedes = an ? 1 : 0; if (!an) p.y = zielJahr(); return true; }
+function wahlAnzeige(id) { if (window.FHERBST && FHERBST.DEF[id]) return FHERBST.wahlAnzeige(id);   /* H3 */ const w = wahlOffen(id) ? wahlJetzt(id) : -1; if (w >= 0) return { w, bezahlt: 1 }; const p = planVon(id); return p ? { w: p.w, plan: 1, jedes: !!p.jedes } : { w: -1 }; }
 // am Morgen des 1. Dez.: vorgemerkte Wahl anwenden (Geld erst jetzt). Reicht es nicht → still „klein“ + Zeile im Brief
 function planAnwenden() { const s = S(), f = st(), dj = dJ(s.day), y = fj(s.day); if (dj !== 36 || stunde() < 6 || !FE() || !aktivFest()) return; const k = 'pa' + y; if (f.brief[k]) return; f.brief[k] = 1; const arm = [];
   for (const id of ['frostlight', 'lastnight']) { const p = planVon(id); if (!p || wahlJetzt(id) >= 0) continue; let w = p.w | 0; if (w > 0 && s.gold < KOSTEN[id][w]) { arm.push(id); w = 0; } safe(() => FE().waehle(id, w)); }
@@ -90,19 +90,21 @@ function tradRabatt() { const s = S(), f = st(), y = fj(s.day); if (!(f.trad.fro
 const istLaden = d => d && d.gewinn && (d.cat === 'shops' || d.cat === 'food' || d.cat === 'fun');
 function amPlatz(b) { const id = platzId(), F = window.FLAECHE; if (!id || !F) return false; const dr = safe(() => SIM.doorOf(b), null); if (!dr) return false; const MW = F.MW;
   for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (Math.abs(dx) + Math.abs(dy) <= 3 && F.at(dr[0] + dx, dr[1] + dy) === id) return true; void MW; return false; }
+// Rechnung für einen Festtag: Z = Buden-Zuordnung, halb = 0,5 bei „klein“, uebrig = Aufschlag übrige Läden, nur = { typ: Anteil } (z. B. Gärtnerei beim Glockentag)
+function rechne(Z, halb, uebrig, nur, snap, rec) { const s = S(); let bude = 0, gast = 0, laeden = 0; const eig = new Set(Z.filter(z => z.bid).map(z => z.bid));
+  for (const z of Z) { if (!z.bid) { gast += STANDGELD; continue; } const b = safe(() => SIM.bOf(z.bid), null); if (!b || snap[b.id] == null) continue; const base = Math.max(0, (b.earned || 0) - snap[b.id]), g = Math.round(base * z.p * halb * 100) / 100;
+    if (g > 0) { s.gold += g; b.earned = (b.earned || 0) + g; bude += g; } rec.bude.push([b.id, b.t, +base.toFixed(2), +g.toFixed(2), z.p * halb]); }
+  for (const b of s.b) { if (eig.has(b.id) || snap[b.id] == null || b.closed) continue; const d = safe(() => SIM.DB(b), null); let k = 0;
+    if (nur) k = nur[b.t] || 0; else if (istLaden(d) && uebrig) k = uebrig + (amPlatz(b) ? AMPLATZ : 0); if (!k) continue;
+    const g = Math.max(0, (b.earned || 0) - snap[b.id]) * k; if (g > 0) { s.gold += g; b.earned = (b.earned || 0) + g; laeden += g; } }
+  if (gast) s.gold += gast; const sum = bude + gast + laeden; if (sum) led(sum); rec.gast = gast; rec.laeden = +laeden.toFixed(2); rec.summe = +sum.toFixed(2); return rec; }
 function tagAbrechnung() { const s = S(), f = st(); if (!s || !f) return; const dj = dJ(s.day - 1), y = fj(s.day - 1), snap = f.snap, neu = {};
-  const markt = phase(dj) === 'markt' && aktivFest();
-  let bude = 0, gast = 0, laeden = 0; const rec = { dj, y, bude: [], gast: 0, laeden: 0 };
-  if (markt) { const w = safe(() => (s.feste.wahl || {})['frostlight' + y], -1), halb = w == null || w < 1 ? 0.5 : 1, Z = zuordnung(true), eig = new Set(Z.filter(z => z.bid).map(z => z.bid));
-    for (const z of Z) { if (!z.bid) { gast += STANDGELD; continue; } const b = safe(() => SIM.bOf(z.bid), null); if (!b || snap[b.id] == null) continue; const base = Math.max(0, (b.earned || 0) - snap[b.id]), g = Math.round(base * z.p * halb * 100) / 100;
-      if (g > 0) { s.gold += g; b.earned = (b.earned || 0) + g; bude += g; } rec.bude.push([b.id, b.t, +base.toFixed(2), +g.toFixed(2), z.p * halb]); }
-    for (const b of s.b) { if (eig.has(b.id) || snap[b.id] == null) continue; const d = safe(() => SIM.DB(b), null); if (!istLaden(d) || b.closed) continue; const base = Math.max(0, (b.earned || 0) - snap[b.id]), k = UEBRIG + (amPlatz(b) ? AMPLATZ : 0), g = base * k;
-      if (g > 0) { s.gold += g; b.earned = (b.earned || 0) + g; laeden += g; } }
-    if (gast) s.gold += gast; const sum = bude + gast + laeden; if (sum) led(sum); rec.gast = gast; rec.laeden = +laeden.toFixed(2); rec.summe = +sum.toFixed(2); f.log = rec; }
+  if (phase(dj) === 'markt' && aktivFest()) { const w = safe(() => (s.feste.wahl || {})['frostlight' + y], -1); f.log = rechne(zuordnung(true), w == null || w < 1 ? 0.5 : 1, UEBRIG, null, snap, { dj, y, fest: 'frostlight', bude: [] }); }
+  else { const H = window.FHERBST && safe(() => FHERBST.abrechnung(dj, y), null); if (H) f.log = rechne(H.Z, H.halb, H.uebrig, H.nur, snap, { dj, y, fest: H.id, bude: [] }); }   /* H3 */
   for (const b of s.b) if (b.earned != null) neu[b.id] = +(+b.earned).toFixed(3); f.snap = neu; }
 // ---------- Leute schlendern über den Markt (jeder Erwachsene einmal, wenn ein Weg hinführt) ----------
 let lastBes = -1;
-function bummeln() { const s = S(), f = st(), dj = dJ(s.day), h = stunde(); if (phase(dj) !== 'markt' || h < 9 || h > 21 || !aktivFest() || !window.PEOPLE) return; if (s.tick - lastBes < 2) return; lastBes = s.tick;
+function bummeln() { const s = S(), f = st(), dj = dJ(s.day), h = stunde(); if (!(phase(dj) === 'markt' || (window.FHERBST && FHERBST.marktTag(dj))) || h < 9 || h > 21 || !aktivFest() || !window.PEOPLE) return;   /* H3: auch Herbst-Märkte */ if (s.tick - lastBes < 2) return; lastBes = s.tick;
   const id = platzId(); if (!id || !window.HPLATZ) return; const y = fj(s.day), B = f.besuch && f.besuch.y === y ? f.besuch : (f.besuch = { y, ids: [] }), seen = new Set(B.ids);
   const pl = HPLATZ.budenPlaetze(id).slice(0, budenZahl()), fr = []; for (const [x, yy] of pl) for (const [dx, dy] of [[0, 1], [1, 0], [-1, 0]]) if (safe(() => SIM.canWalk(x + dx, yy + dy), false) && window.FLAECHE.at(x + dx, yy + dy) === id) { fr.push([x + dx, yy + dy]); break; } if (!fr.length) return;
   const da = s.people.filter(p => p.act && (p.act.fest === 'fmarkt' || (p.act.then && p.act.then.fest === 'fmarkt'))).length; if (da >= Math.min(40, fr.length * 3)) return;
@@ -176,7 +178,7 @@ setInterval(() => { try { takt(); } catch (e) { console.warn('FKAL', e); } }, 50
 // ---------- Abfragen für die Oberfläche ----------
 function naechstes() { const s = S(), dj = dJ(s.day); let best = null; for (const k of KAL) { if (!k.aktiv) continue; for (const d of k.tage) { let n = d - dj; if (n < 0) n += JAHR; if (!best || n < best.n) best = { id: k.id, n }; } }
   for (const e of st().eig) { const n = e.tag - s.day; if (n >= 0 && (!best || n < best.n)) best = { id: 'eig', art: e.art, n }; } return best; }
-function schaetzung() { const s = S(); const Z = zuordnung(); let lo = 0, hi = 0; for (const z of Z) { if (!z.bid) { lo += STANDGELD * 4; hi += STANDGELD * 4; continue; } const b = SIM.bOf(z.bid), d = b && SIM.DB(b); const tag = d && d.gewinn ? d.gewinn / ((window.G && G.MONTH_DAYS) || 30) * 0.5 : 0; lo += tag * z.p * 0.5 * 4; hi += tag * z.p * 4 * 1.4; } void s; return [Math.round(lo), Math.round(hi)]; }
-window.FKAL = { KAL, FROST, GAST, KOSTEN, MAXEIG, DAUER, PREIS, dJ, fj, phase, schmuck, zuordnung, budenZahl, platzId, waehle, wahlOffen, wahlAnzeige, jedesJahr, planVon, zielJahr,
+function schaetzung(Z0) { const s = S(); const Z = Z0 || zuordnung(); let lo = 0, hi = 0; for (const z of Z) { if (!z.bid) { lo += STANDGELD * 4; hi += STANDGELD * 4; continue; } const b = SIM.bOf(z.bid), d = b && SIM.DB(b); const tag = d && d.gewinn ? d.gewinn / ((window.G && G.MONTH_DAYS) || 30) * 0.5 : 0; lo += tag * z.p * 0.5 * 4; hi += tag * z.p * 4 * 1.4; } void s; return [Math.round(lo), Math.round(hi)]; }
+window.FKAL = { zuordnen, rechne, KAL, FROST, GAST, KOSTEN, MAXEIG, DAUER, PREIS, dJ, fj, phase, schmuck, zuordnung, budenZahl, platzId, waehle, wahlOffen, wahlAnzeige, jedesJahr, planVon, zielJahr,
   kosten, kannTag, satt, eintragen, absagen, belegtAm, naechstes, schaetzung, bName, tagAbrechnung, wagen, get wg() { return WG; }, get state() { return st(); }, takt, test: { launeEnde, launeTakt, wagenTakt, get lm() { return LM; }, set lm(v) { LM = v; }, planAnwenden, tradition, bummeln, eigTakt, amPlatz } };
 })();

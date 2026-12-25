@@ -62,11 +62,16 @@ const GT = { fahnenmast: 'hp_fahnenmast', uhr: 'hp_uhr', buehne: 'hp_buehne', fa
 const snow = () => !!(window.FLART && FLART.jz === 3 && FLART.sn !== 0);
 // Schmuck-Zustand des Platzes (vom Festkalender): { fest, zu, arten:[Art je Bude], n } | null
 const schmuck = id => (window.FKAL && id && id === hauptId()) ? safe(() => FKAL.schmuck(id), null) : null;
-function key(id) { const z = schmuck(id); return z ? '|' + z.fest + (z.zu ? 'z' : 'o') + z.arten.join('') + (snow() ? 's' : '') : ''; }
+function key(id) { const z = schmuck(id); return z ? '|' + z.fest + (z.zu ? 'z' : 'o') + z.arten.join('') + (snow() ? 's' : '') + (z.kern != null ? 'k' + z.kern : '') + (z.an ? 'a' : '') : ''; }
 function teil(t, id, rot) { if (!t) return null; const sn = snow() ? 1 : 0;
+  if (t.k === 'musikpavillon') return { id: 'hp_pavillon', v: snow() ? 1 : 0, rot, tx: t.x, ty: t.y };   /* HPLATZ2: eigener Pavillon mit dunkler Kante */
   if (t.k === 'grossbrunnen') return { id: 'fl_brunnen2', v: 1, rot, tx: t.x, ty: t.y };
   if (GT[t.k]) { const z = schmuck(id); return { id: GT[t.k], v: sn | (z && !z.zu ? 2 : 0), rot, tx: t.x, ty: t.y }; }
-  if (t.k !== 'marktstand') return null; const z = schmuck(id); if (!z) return null;
+  if (t.k === 'kern') { const z = schmuck(id); return z && z.kern != null ? { id: 'hp_hkern', v: z.kern | (z.an ? 8 : 0), rot: 0, tx: t.x, ty: t.y } : null; }   /* H3: Fest-Mitte im Herbst */
+  if (t.k !== 'marktstand') return null; const z = schmuck(id); if (!z) return null; const th = z.th | 0;
+  if (th) { const L1 = budenPlaetze(id), i1 = L1.findIndex(q => q[0] === t.x && q[1] === t.y); if (i1 < 0) return null; const fig1 = !z.zu && ((t.x * 5 + t.y * 3) % 3 !== 0) ? 1 : 0;   /* H3 */
+    if (i1 < z.arten.length) return { id: 'hp_bude', v: (z.arten[i1] & 7) | (z.zu ? 8 : 0) | (fig1 << 5) | (th << 6), rot: 0, tx: t.x, ty: t.y };
+    if (z.nurKern) return null; const D = th === 1 ? [0, 1, 2] : th === 2 ? [3, 4, 5] : [6], j1 = i1 - z.arten.length; return { id: 'hp_hdeko', v: D[j1 % D.length] | (z.an && !z.zu ? 8 : 0), rot: 0, tx: t.x, ty: t.y }; }
   const L0 = budenPlaetze(id), i = L0.findIndex(q => q[0] === t.x && q[1] === t.y); if (i < 0) return null; const I = info(id), P = I ? I.stufe : 1;
   if (i < z.arten.length) { const art = z.arten[i], fig = !z.zu && ((t.x * 5 + t.y * 3) % 3 !== 0) ? 1 : 0; return { id: 'hp_bude', v: (art & 7) | (z.zu ? 8 : 0) | (sn << 4) | (fig << 5), rot: 0, tx: t.x, ty: t.y }; }
   // übrige Stände: Feuerkorb (ab P2), Krippe (ab P3), Chor-Podest (ab P4), dann zugeklappte Buden

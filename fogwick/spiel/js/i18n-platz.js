@@ -55,4 +55,29 @@ window.FKTXT = {
   erinnerung1: { t: L('Morgen: {fest}', '{fest} tomorrow'), x: [L('Alles ist eingetragen. Falls sich etwas ändert: Im Fest-Planer kannst du bis morgen früh absagen und bekommst alles zurück.', 'Everything’s booked. If plans change, you can cancel in the festival planner until tomorrow morning and get it all back.')] },
   erinnerung: { t: L('In {n} Tagen: {fest}', '{fest} in {n} days'), x: [L('Alles ist eingetragen. Falls sich etwas ändert: Im Fest-Planer kannst du bis zum Morgen absagen und bekommst alles zurück.', 'Everything’s booked. If plans change, you can cancel in the festival planner until that morning and get it all back.')] },
 };
+
+// H3: Herbst-Feste (Harvest Fair, Hollow's Eve, Remembrance Bell)
+window.FHTXT = {
+  name: { harvest: L('Harvest Fair', 'Harvest Fair'), hollow: L('Hollow’s Eve', 'Hollow’s Eve'), bell: L('Remembrance Bell', 'Remembrance Bell') },
+  zusatz: { harvest: L('Erntefest', 'Harvest fair'), hollow: L('Spuk-Nacht mit Kürbismarkt', 'Spooky night & pumpkin market'), bell: L('Glockentag', 'Bell evening') },
+  datum: { harvest: L('1.–2. September, Höhepunkt am 2. ab 13 Uhr', 'September 1–2, high point on the 2nd from 1 pm'), hollow: L('2.–4. Oktober, Spuk-Nacht am 4. ab 18 Uhr', 'October 2–4, spooky night on the 4th from 6 pm'), bell: L('2. November, 18–20 Uhr', 'November 2, 6–8 pm') },
+  wahl: { harvest: L(['Erntekrone (gratis)', 'Erntemarkt · 150 G', 'Tanzboden & Preise · 350 G'], ['Harvest crown (free)', 'Harvest market · 150 G', 'Dance floor & prizes · 350 G']),
+    hollow: L(['keine Laternen (gratis)', 'Laternen am Platz · 120 G', 'ganze Hauptstraße · 300 G'], ['no lanterns (free)', 'lanterns on the square · 120 G', 'all down Main Street · 300 G']) },
+  wahlKopf: { harvest: L('Ausstattung', 'Set-up'), hollow: L('Kürbis-Laternen', 'Pumpkin lanterns') },
+  still: L('Ein stilles Fest am Abend: Kerzen am Brunnen, die Glocke schlägt einmal. Keine Buden, kostet nichts.', 'A quiet evening: candles at the fountain, the bell tolls once. No stalls, costs nothing.'),
+  ohneBuden: { harvest: L('Ohne Platz feiern alle vor dem Rathaus – Buden gibt es ab einem Dorfplatz.', 'Without a square everyone gathers at the town hall – stalls need a village green.'),
+    hollow: L('Der Kürbismarkt braucht einen Marktplatz (ab 12 Feldern). Die Spuk-Nacht findet trotzdem statt.', 'The pumpkin market needs a market square (12+ tiles). The spooky night happens anyway.') },
+  gruselHin: L('Ab Hauptplatz (20 Felder): Grusel-Gasse aus Bettlaken in der Platzmitte.', 'From Main Square (20 tiles): a bedsheet spook alley in the middle.'),
+  banner: { harvest: L('Harvest Fair – die Erntekrone hängt!', 'Harvest Fair – the harvest crown is up!'), hollow: L('Hollow’s Eve – die Kürbisse leuchten.', 'Hollow’s Eve – the pumpkins are glowing.'), bell: L('Die Glocke läutet.', 'The bell tolls.') },
+  gzKopf: L('Fogwick Gazette', 'Fogwick Gazette'),
+  gz: { harvest: { w: [L('Erntekrone am Fahnenmast – schlicht und schön.', 'A harvest crown on the flagpole – simple and lovely.'), L('Volle Kisten am Erntemarkt, leere Kisten am Abend.', 'Full crates at the harvest market, empty ones by evening.'), L('Getanzt wurde bis nach Sonnenuntergang.', 'They danced until after sundown.')],
+      sieger: L('Größter Kürbis des Jahres: {n}. Die Waage hat geächzt.', 'Biggest pumpkin of the year: {n}. The scales groaned.'), wilma: L('An einem Stand fehlte abends ein Apfel. Auf der Waage lag dafür eine Münze von 1926.', 'One apple went missing from a stall that evening. On the scales lay a coin from 1926.') },
+    hollow: { w: [L('Kürbisse auf den Stufen, Kinder an den Türen.', 'Pumpkins on the steps, children at the doors.'), L('Der Platz glühte orange bis Mitternacht.', 'The square glowed orange until midnight.'), L('Die ganze Hauptstraße hat geleuchtet.', 'All of Main Street was glowing.')],
+      wilma: L('Auf dem Gruppenbild der Kinder steht eine sechste Gestalt. Sie wirft keinen Schatten.', 'In the children’s group photo there is a sixth figure. It casts no shadow.') },
+    bell: { w: [L('Die Glocke hat geläutet. Für einen Abend war Fogwick ganz leise.', 'The bell tolled. For one evening Fogwick was very quiet.')], wilma: L('Am Bahnsteig brannte eine Kerze, die niemand hingestellt hat.', 'A candle burned on the platform that nobody had put there.') } },
+  vor: { harvest: { t: L('Bald: {fest}', '{fest} soon'), x: [L('In zwei Tagen ist Erntefest. Im Fest-Planer kannst du die Ausstattung wählen – oder es klein lassen, das ist auch schön.', 'The harvest fair is in two days. You can choose the set-up in the festival planner – or keep it small, that’s lovely too.')] },
+    hollow: { t: L('Bald: {fest}', '{fest} soon'), x: [L('Übermorgen stellen wir Kürbisse auf. Laternen am Platz? Steht im Fest-Planer.', 'The day after tomorrow the pumpkins come out. Lanterns on the square? It’s in the festival planner.')] },
+    bell: { t: L('Der Glockentag', 'Bell evening'), x: [L('Am 2. November läutet abends die Glocke. Nichts zu planen – komm einfach vorbei.', 'On November 2nd the bell tolls in the evening. Nothing to plan – just come by.')] } },
+  arm: { t: L('Kleiner diesmal', 'Small this time'), x: [L('Für {fest} reicht die Kasse gerade nicht – wir machen es klein. Keiner nimmt uns das übel.', 'The till won’t quite stretch for {fest} – we’ll keep it small. Nobody minds.')] },
+};
 })();

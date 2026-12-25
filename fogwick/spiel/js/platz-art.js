@@ -57,8 +57,47 @@ const PK = { w: lin('#fbf6ec'), r: lin('#b8282a'), R: lin('#e85040'), b: lin('#4
 // Markisen-Farben je Art (Streifen a/b)
 const MARK = [[lin('#c42c28'), lin('#fbf3e4')], [lin('#2f7a44'), lin('#fbf3e4')], [lin('#2c4c9c'), lin('#fbf3e4')], [lin('#d8a020'), lin('#c42c28')], [lin('#7a3a8a'), lin('#f4e8cc')], [lin('#d8682a'), lin('#5a3418')]];
 const grau = c => mixc(c, lin('#7a7268'), 0.55);
-function bude(m, art, zu, sn, fig) { const x0 = 1.4, x1 = 14.6, y0 = 3.4, y1 = 10.2, zt = 8.8, rise = 3.8, ym = (y0 + y1) / 2, hw = (y1 - y0) / 2, oz0 = 4.4, oz1 = 8.2, ou0 = 1.1, ou1 = x1 - x0 - 1.1, yt = y1 + 3;
-  const holz = zu ? grau(C.holz) : C.holz, [ma, mb] = MARK[art] || MARK[0];
+// ====================== H3 Herbst: Themen für Buden (th 1 Harvest Fair, th 2 Hollow's Eve) ======================
+const PIKTH = [
+  ['...g....', '..rgr...', '.rRRRr..', '.rRwRr..', '.rRRRr..', '..rrr...'],                    // Apfel
+  ['........', '..LLLL..', '.LcLLcL.', 'LLLLLLLL', 'LLLLLLLL', '.bbbbbb.'],                    // Erntebrot
+  ['.y......', 'yyy.....', '.ybbbbb.', '..bBBBBb', '..bBBBBb', '...bbbb.'],                    // Wurst
+  ['..bbbb..', '.yyyyyy.', '.yYyyyy.', '.yyyyyy.', '.yyYyyy.', '..yyyy..'],                    // Honigtopf
+  ['..www...', '.wwwww..', '.yyyyyyb', '.yYyyy.b', '.yyyyyyb', '.yyyyy..'],                    // Bierkrug
+  ['...g....', '..gb....', '.oOoOo..', 'oOoOoOo.', 'oOoOoOo.', '.ooooo..'],                    // Kürbis
+];
+const PIKTG = [
+  ['...k....', '...k....', '..rRr...', '.rRRRr..', '.rRRRr..', '..rrr...'],                    // Toffee-Apfel am Stiel
+  ['...g....', '.oOoOo..', 'oOkOkOo.', 'oOOOOOo.', 'oOkkkOo.', '.ooooo..'],                    // Kürbisgesicht
+  ['kkkkkkk.', 'kwkkkwk.', 'kkkkkkk.', 'kRRRRRk.', 'kRRRRRk.', 'kkkkkkk.'],                    // Videokassette
+  ['........', '.VV..VV.', 'VkkVVkkV', 'VkkVVkkV', '.VVVVVV.', '..V..V..'],                    // Maske
+  ['.k....k.', '..k..k..', '.LLLLLL.', 'LLwLLwLL', 'LLLkkLLL', '.LLLLLL.'],                    // Spinnen-Krapfen
+];
+Object.assign(PK, { o: lin('#c25a1a'), O: lin('#f08a28'), Y: lin('#ffe07a'), V: lin('#7a3a8a') });
+const MARKH = [[lin('#3a7a3a'), lin('#f4e8cc')], [lin('#c89a40'), lin('#7a4a24')], [lin('#8a2a22'), lin('#f4e8cc')], [lin('#e0b030'), lin('#6a4426')], [lin('#2c4c7c'), lin('#e8d8b0')], [lin('#d8682a'), lin('#3a5a2a')]];
+const OR = lin('#e8741e'), SW = lin('#1e1a1c');
+const MARKG = [[OR, SW], [SW, OR], [lin('#5a2a7a'), SW], [OR, lin('#5a2a7a')], [SW, OR]];
+function girlandeH(m, xa, xb, y, z, an, s, th) {   // Herbstlaub (Harvest) bzw. Papierfledermäuse + Lampions (Hollow)
+  for (let u = xa; u <= xb + 1e-6; u += 0.4) { const k = (u - xa) / (xb - xa), sag = Math.sin(k * Math.PI * 3) ** 2 * 0.8, n = hash(Math.floor(u * 3), 3, s + 9);
+    const c = th === 1 ? [lin('#c8601c'), lin('#e0a020'), lin('#a83020'), lin('#6a8a2a')][(n * 4) | 0] : lin('#3a3034'); pk(m, u, y, z - sag, 0, 1, 0.3, c, o => { o.bias = 0.8; }); if (th === 1) pk(m, u, y, z - sag - 0.45, 0, 1, 0.3, mulc(c, 0.85), o => { o.bias = 0.8; }); }
+  const n = Math.max(3, Math.round((xb - xa) / 2.2)); for (let i = 0; i <= n; i++) { const u = xa + (xb - xa) * i / n, k = i / n, sag = Math.sin(k * Math.PI * 3) ** 2 * 0.8;
+    if (th === 2 && i % 2) { for (const dx of [-0.7, -0.35, 0, 0.35, 0.7]) pk(m, u + dx, y + 0.2, z - sag - 0.6 - (Math.abs(dx) > 0.5 ? -0.25 : Math.abs(dx) * 0.4), 0, 1, 0.1, SW, o => { o.bias = 1; o.fine = true; }); continue; }
+    const col = th === 1 ? lin('#ffd070') : OR; kugel(m, u, y + 0.25, z - sag - 1, th === 2 ? 0.55 : 0.4, o => { o.c = an ? mixc(col, [1, 1, 1], 0.2) : mulc(col, 0.6); o.e = an ? E(col, 1.6) : null; o.bias = 1; }); } }
+function wareH(m, art, y1, z) { const yc = y1 + 1.2;
+  if (art === 0) { for (const [x, c] of [[4.2, C.rot], [7, lin('#7aa83a')], [9.8, lin('#e0a020')], [12.4, C.rot]]) { m.box(x - 1.2, yc - 0.8, z, x + 1.2, yc + 0.8, z + 1, o => { o.c = C.holzH; }); m.ell(x, yc, z + 1.2, 1.1, 0.7, 0.6, (o, t, p, X, Y, Z) => { o.c = mulc(c, 0.85 + hash(X * 4 | 0, Y * 4 | 0, 211) * 0.25); o.sp = 0.4; }); } }
+  else if (art === 1) { for (const [x, r] of [[4.4, 1.4], [8, 1.7], [11.6, 1.4]]) { m.ell(x, yc, z + 0.7, r, r * 0.8, 0.9, (o, t, p, X, Y, Z) => { o.c = Z > z + 1.2 && Math.floor(X * 2) % 3 === 0 ? lin('#e8c890') : lin('#b8783a'); o.sp = 0.2; }); } for (let i = 0; i < 3; i++) m.rod([5.6 + i * 2.4, yc - 0.8, z + 0.4], [6.2 + i * 2.4, yc + 0.6, z + 3], 0.3, o => { o.c = lin('#d8b060'); }); }
+  else if (art === 2) { m.box(3, yc - 1, z, 10, yc + 1, z + 1.3, o => { o.c = C.eisen; }, (o, u, w) => { const g = (Math.floor(u / 0.6) % 2) === 0; o.c = g ? C.eisen2 : mixc(C.glut, C.schw, 0.3); o.e = g ? null : E(C.glut, 1.2); }); for (let i = 0; i < 5; i++) m.rod([3.7 + i * 1.35, yc - 0.8, z + 1.7], [4 + i * 1.35, yc + 0.8, z + 1.7], 0.45, o => { o.c = i % 2 ? lin('#9a4a20') : lin('#b8602a'); }); m.smoke.push([6.5, yc, z + 2.6]); for (let i = 0; i < 3; i++) m.rod([11 + i * 1.1, yc - 0.6, z + 3.2], [11 + i * 1.1, yc - 0.6, z + 0.8], 0.35, o => { o.c = lin('#a85030'); }); }
+  else if (art === 3) { for (const [x, h] of [[4.4, 2.2], [6.8, 1.7], [9.2, 2.2], [11.6, 1.7]]) { m.cyl(x, yc, 0.95, z, z + h, (o, t) => { o.c = mulc(lin('#e0a020'), 0.85 + 0.25 * Math.cos(t)); o.sp = 0.7; }, o => { o.c = lin('#f4d070'); }); m.cyl(x, yc, 1.05, z + h, z + h + 0.4, o => { o.c = lin('#e8dcc0'); }); } }
+  else if (art === 4) { m.cyl(4.6, yc, 1.8, z, z + 3.2, (o, t, dz) => { o.c = mulc(C.holz, 0.8 + (Math.floor(t * 1.2) % 2) * 0.15); if (Math.abs(dz - 0.6) < 0.25 || Math.abs(dz - 2.6) < 0.25) o.c = C.eisen; }, o => { o.c = C.holzD; }); for (const x of [8.4, 10.4, 12.4]) { m.cyl(x, yc, 0.75, z, z + 1.7, o => { o.c = lin('#e0a828'); o.sp = 0.5; }, o => { o.c = C.weiss; }); m.ell(x, yc, z + 1.8, 0.7, 0.7, 0.35, o => { o.c = C.weiss; }); } }
+  else { for (const [x, r, c] of [[4.4, 1.6, lin('#e8741e')], [7.8, 1.3, lin('#f0a030')], [10.6, 1.8, lin('#d85a1a')], [13, 1, lin('#e8e0c8')]]) { m.ell(x, yc, z + r * 0.8, r, r * 0.9, r * 0.8, (o, t) => { o.c = mulc(c, Math.floor(t * 3) % 2 ? 0.85 : 1.05); o.sp = 0.3; }); m.rod([x, yc, z + r * 1.5], [x + 0.2, yc, z + r * 1.5 + 0.7], 0.2, o => { o.c = lin('#3a5a2a'); }); } } }
+function wareG(m, art, y1, z) { const yc = y1 + 1.2;
+  if (art === 0) { for (let i = 0; i < 5; i++) { const x = 3.6 + i * 2.2; kugel(m, x, yc, z + 0.9, 0.85, o => { o.c = C.rot; o.sp = 0.9; o.sh = 50; }); m.rod([x, yc, z + 1.6], [x, yc, z + 3.2], 0.12, o => { o.c = C.holzH; }); } for (const x of [5, 9.4]) m.cyl(x, yc - 0.9, 0.6, z, z + 2.6, (o, t, dz) => { o.c = Math.floor(dz * 2) % 2 ? lin('#f8a8d0') : C.weiss; }); }
+  else if (art === 1) { for (const [x, r] of [[4.4, 1.5], [8, 1.8], [11.6, 1.4]]) { m.ell(x, yc, z + r * 0.8, r, r * 0.9, r * 0.8, (o, t, p, X, Y, Z) => { const face = Y > yc + r * 0.5 && ((Z > z + r && Z < z + r * 1.25 && Math.abs(X - x) > r * 0.2 && Math.abs(X - x) < r * 0.55) || (Z > z + r * 0.45 && Z < z + r * 0.7 && Math.abs(X - x) < r * 0.55)); o.c = face ? lin('#ffd050') : mulc(OR, Math.floor(t * 3) % 2 ? 0.85 : 1.05); if (face) o.e = E(lin('#ffb030'), 1.6); }); m.rod([x, yc, z + r * 1.55], [x + 0.2, yc, z + r * 1.55 + 0.6], 0.22, o => { o.c = lin('#3a5a2a'); }); } }
+  else if (art === 2) { for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) m.box(3.4 + i * 2.6, yc - 0.6, z + r * 0.7, 5.6 + i * 2.6, yc + 0.6, z + r * 0.7 + 0.6, o => { o.c = (i + r) % 3 ? SW : C.rotD; }, o => { o.c = (i + r) % 2 ? C.weiss : SW; }); m.box(3.4, yc - 0.6, z + 2.1, 8, yc + 0.6, z + 3.8, o => { o.c = lin('#5a2a7a'); }, o => { o.c = lin('#5a2a7a'); }); }
+  else if (art === 3) { for (const [x, c] of [[4.4, lin('#7a3a8a')], [8, SW], [11.6, OR]]) { m.ell(x, yc + 0.4, z + 2.2, 1.2, 0.3, 0.9, o => { o.c = c; }); for (const dx of [-0.45, 0.45]) pk(m, x + dx, yc + 0.75, z + 2.3, 0, 1, 0, C.schw); m.rod([x, yc, z], [x, yc, z + 1.5], 0.2, o => { o.c = C.holzD; }); } }
+  else { for (const x of [5, 8, 11]) { m.cyl(x, yc, 1.1, z, z + 0.7, o => { o.c = lin('#c08040'); }, o => { o.c = lin('#6a3a1e'); }); for (let a = 0; a < 8; a++) { const t = a / 8 * Math.PI * 2; m.rod([x, yc, z + 0.8], [x + Math.cos(t) * 1.4, yc + Math.sin(t) * 1.1, z + 0.2], 0.08, o => { o.c = SW; }); } kugel(m, x, yc, z + 0.95, 0.4, o => { o.c = SW; }); } } }
+function bude(m, art, zu, sn, fig, th) { th = th | 0; const x0 = 1.4, x1 = 14.6, y0 = 3.4, y1 = 10.2, zt = 8.8, rise = 3.8, ym = (y0 + y1) / 2, hw = (y1 - y0) / 2, oz0 = 4.4, oz1 = 8.2, ou0 = 1.1, ou1 = x1 - x0 - 1.1, yt = y1 + 3;
+  const holz = zu ? grau(C.holz) : C.holz, [ma, mb] = (th === 1 ? MARKH : th === 2 ? MARKG : MARK)[art] || MARK[0];
   // Wände: rechts (+X) und vorn (+Y) mit Öffnung; zu = Läden aus grauen Brettern mit Z-Strebe
   m.wallX(x1, y0, y1, 0, zt, (o, u, z) => brett(o, u, z, 11 + art, 1.5, holz));
   m.wallY(y1, x0, x1, 0, zt, (o, u, z) => { const inO = z >= oz0 && z <= oz1 && u >= ou0 && u <= ou1;
@@ -80,11 +119,11 @@ function bude(m, art, zu, sn, fig) { const x0 = 1.4, x1 = 14.6, y0 = 3.4, y1 = 1
   for (let Y = y0 - 0.6; Y <= y1 + 0.6 + 1e-6; Y += 0.45) { const k = Math.abs(Y - ym) / hw, Z = zt + rise * (1 - k), fr = Y >= ym, s = rise / hw;
     for (let X = x0 - 0.5; X <= x1 + 0.5 + 1e-6; X += 0.45) { const r = Math.floor((Math.abs(Y - ym)) / 1.05), n = hash(Math.floor(X * 2), Math.floor(Y * 2), 41);
       let c = mulc(r % 2 ? C.dach : C.dachD, 0.92 + hash(Math.floor(X / 1.4) + r * 5, r, 3 + art) * 0.18); if (zu) c = grau(c);
-      if (sn && (k < 0.32 || (k < 0.5 && n > 0.55))) c = mulc(C.schnee, (fr ? 0.95 : 0.86) + n * 0.06);   // Schnee nur als Kappe
+      if (sn && (k < 0.2 || (k < 0.34 && n > 0.6))) c = mulc(C.schnee /* HPLATZ2: schmale Kappe */, (fr ? 0.95 : 0.86) + n * 0.06);   // Schnee nur als Kappe
       if (k > 0.9) c = mulc(zu ? grau(C.holzD) : C.holzD, 0.9);   // Traufkante
       pk(m, X, Y, Z, 0, fr ? s : -s, 1, c, o => { o.bias = 0.3; o.sp = sn ? 0.25 : 0.08; if (Y > y1 || Y < y0 || X < x0 || X > x1) o.noH = true; }); } }
   // Giebelschild auf dem First mit großem Bildzeichen der Ware
-  const P0 = PIKT[art] || PIKT[0], bx0 = 3.5, bz0 = zt + rise - 0.2, bw = 9, bh = 7, yb = ym + 0.3;
+  const P0 = (th === 1 ? PIKTH : th === 2 ? PIKTG : PIKT)[art] || PIKT[0], bx0 = 3.5, bz0 = zt + rise - 0.2, bw = 9, bh = 7, yb = ym + 0.3;
   for (let X = bx0; X <= bx0 + bw + 1e-6; X += 0.5) for (let Z = bz0; Z <= bz0 + bh + 1e-6; Z += 0.5) { const e = X < bx0 + 0.5 || X > bx0 + bw - 0.5 || Z < bz0 + 0.5 || Z > bz0 + bh - 0.5;
     let c = e ? C.holzD : lin('#f4e6c4'), ic = false; if (!e) { const i = Math.floor(X - bx0 - 0.5), j = 5 - Math.floor(Z - bz0 - 0.5); const ch = P0[j] && P0[j][i]; if (ch && ch !== '.' && PK[ch]) { c = PK[ch]; ic = true; } }
     if (zu) c = grau(c); pk(m, X, yb, Z, 0, 1, 0.2, c, o => { o.bias = 1; o.sp = 0.12; if (!zu && !e) o.e = ic ? E(c, 0.35) : E(C.creme, 0.12); }); }
@@ -92,13 +131,13 @@ function bude(m, art, zu, sn, fig) { const x0 = 1.4, x1 = 14.6, y0 = 3.4, y1 = 1
   for (const X of [bx0 + 0.3, bx0 + bw - 0.3]) m.box(X - 0.35, yb - 0.6, zt + rise - 1.4, X + 0.35, yb - 0.1, bz0 + bh, o => { o.c = C.holzD; }, o => { o.c = sn ? C.schnee : C.holzD; });
   if (!zu) m.light(8, yb + 2.5, bz0 + 3, 12, C.warm, 0.35, 'lamp');
   if (zu) { // Aufbau: Kisten, Girlande ohne Licht
-    girlande(m, x0 - 0.4, x1 + 0.4, y1 + 0.7, zt - 0.2, 0, art);
+    if (th) girlandeH(m, x0 - 0.4, x1 + 0.4, y1 + 0.7, zt - 0.2, 0, art, th); else girlande(m, x0 - 0.4, x1 + 0.4, y1 + 0.7, zt - 0.2, 0, art);
     m.box(2.4, 13.6, 0, 5.2, 15.4, 1.8, o => { o.c = grau(C.holzH); }, o => { o.c = sn ? C.schnee : grau(C.holzH); }); return; }
   // Markise (gestreift, Bogenkante) – hoch und kurz, damit die Waren davor frei liegen
   for (let X = x0 - 0.2; X <= x1 + 0.2 + 1e-6; X += 0.35) for (let t = 0; t <= 1.8 + 1e-6; t += 0.3) { const Y = y1 + 0.5 + t, Z = zt - 0.7 - t * 0.5, sw = Math.floor((X - x0 + 0.2) / 1.65) % 2 ? mb : ma, bog = t > 1.5 && Math.abs(((X - x0) % 1.65) - 0.82) > 0.62; if (bog) continue;
     pk(m, X, Y, Z, 0, 0.5, 1, sw, o => { o.bias = 0.8; o.sp = 0.1; o.noH = true; o.e = E(sw, 0.12); }); }
-  girlande(m, x0 - 0.4, x1 + 0.4, y1 + 2.4, zt - 1.9, 1, art);
-  ware(m, art, x0, x1, y1 + 0.6, oz0, sn);
+  if (th) girlandeH(m, x0 - 0.4, x1 + 0.4, y1 + 2.4, zt - 1.9, 1, art, th); else girlande(m, x0 - 0.4, x1 + 0.4, y1 + 2.4, zt - 1.9, 1, art);
+  if (th === 1) wareH(m, art, y1 + 0.6, oz0); else if (th === 2) wareG(m, art, y1 + 0.6, oz0); else ware(m, art, x0, x1, y1 + 0.6, oz0, sn);
   m.light(8, y1 + 2.4, 6, 30, C.warm, 0.9, 'lamp'); }
 function ware(m, art, x0, x1, y1, z, sn) { const yc = y1 + 1.2;
   if (art === 0) { m.cyl(5, yc, 2.1, z, z + 3, (o, a) => { o.c = mulc(C.kupfer, 0.8 + 0.3 * Math.cos(a)); o.sp = 0.85; o.sh = 40; }, o => { o.c = lin('#7a1824'); o.e = E(lin('#ff6040'), 0.5); }); m.cyl(5, yc, 2.25, z + 2.8, z + 3.2, o => { o.c = C.kupferD; o.sp = 0.6; });
@@ -131,7 +170,7 @@ function tannen(m, zu, sn, fig) { for (const x of [2, 14]) m.rod([x, 4, 0], [x, 
   m.rod([2.4, 12.4, 0], [2.4, 12.4, 8], 0.22, o => { o.c = C.eisen; }); m.box(1.8, 11.8, 8, 3, 13, 9.6, (o, u, z) => { const fr = u < 0.3 || u > 0.9 || z < 0.3 || z > 1.3; o.c = fr ? C.eisen : (zu ? lin('#a8a088') : C.weiss); if (!fr && !zu) o.e = E(C.warm, 1.6); }, o => { o.c = sn ? C.schnee : C.eisen; });
   if (fig && !zu) figur(m, 8.2, 13.2, { mantel: lin('#5a4a3a'), schal: C.rot, muetze: C.gruenD });
   if (!zu) m.light(2.4, 12.4, 8.8, 26, C.warm, 0.6, 'lamp'); }
-def('hp_bude', 1, 1, 48, (m, v) => { const art = v & 7, zu = (v >> 3) & 1, sn = (v >> 4) & 1, fig = (v >> 5) & 1; if (art === 6) tannen(m, zu, sn, fig); else bude(m, Math.min(5, art), zu, sn, fig); });
+def('hp_bude', 1, 1, 48, (m, v) => { const art = v & 7, zu = (v >> 3) & 1, sn = (v >> 4) & 1, fig = (v >> 5) & 1, th = (v >> 6) & 3; if (th) return bude(m, Math.min(th === 1 ? 5 : 4, art), zu, 0, fig, th); if (art === 6) tannen(m, zu, sn, fig); else bude(m, Math.min(5, art), zu, sn, fig); });
 // ====================== Feuerkorb ======================
 def('hp_feuerkorb', 1, 1, 30, (m, v) => { const sn = v & 1, an = (v >> 1) & 1, cx = 8, cy = 8;
   for (let a = 0; a < 3; a++) { const t = a / 3 * Math.PI * 2 + 0.4; m.rod([cx + Math.cos(t) * 2.6, cy + Math.sin(t) * 2.6, 0], [cx + Math.cos(t) * 1.6, cy + Math.sin(t) * 1.6, 3.6], 0.25, o => { o.c = C.eisen; }); }
@@ -225,8 +264,7 @@ def('hp_buehne', 3, 3, 46, (m, v) => { const sn = v & 1, an = (v >> 1) & 1, x0 =
   // Wimpel am Querträger
   for (let X = x0 + 4; X <= x1 - 4 + 1e-6; X += 0.3) { const t = (X - x0 - 4) / (x1 - x0 - 8), zz = 29.6 - Math.sin(t * Math.PI * 4) ** 2 * 1.2, k = Math.floor(t * 16), u = t * 16 - k, hg = 2.2 * (1 - Math.abs(u - 0.5) * 2);
     for (let d = 0; d <= hg + 0.01; d += 0.3) pk(m, X, y0 + 2.2, zz - d, 0, 1, 0.2, [C.pink, C.tuerkis, C.flamme, C.nebel][k % 4], o => { o.noH = true; o.fine = true; o.bias = 0.3; }); }
-  // Boxen-Türme vorn links/rechts
-  for (const x of [x0 + 1.5, x1 - 5.5]) { m.box(x, y1 - 4, h, x + 4, y1, h + 7.5, (o, u, z, X, Y, Z, f) => { o.c = mulc(C.schw, 1.4); const cxw = 2, d1 = Math.hypot(u - cxw, z - 5.4), d2 = Math.hypot(u - cxw, z - 2.2); if (f === 'y' && (d1 < 1.1 || d2 < 1.5)) o.c = d1 < 0.4 || d2 < 0.5 ? C.eisen2 : mulc(C.eisen2, 0.6); o.sp = 0.3; }, o => { o.c = sn ? C.schnee : C.eisen; }); }
+  // (keine Boxen-Türme: die kommen mit Midsummer Rock als eigenes Bühnenbild) /* HPLATZ2 */
   // Lichterkette an der Vorderkante
   for (let i = 0; i <= 16; i++) { const X = x0 + i * (x1 - x0) / 16, col = BIRNE[i % BIRNE.length]; kugel(m, X, y1 + 0.3, h - 0.3, 0.36, o => { o.c = an ? mixc(col, [1, 1, 1], 0.3) : mulc(col, 0.5); o.e = an ? E(col, 2) : null; o.fine = true; o.bias = 1; }); } });
 // ====================== Fahnenreihe ======================
@@ -239,5 +277,55 @@ def('hp_fahnen', 1, 1, 30, (m, v) => { const sn = v & 1, fe = (v >> 1) & 1;
   banner(m, 1.4, 2.6, 9, C.nebel, C.nebelD, 0.2, sn); banner(m, 6.2, 2.6, 9, C.creme, C.gold, 1.4, sn); banner(m, 11, 2.6, 9, C.rot, C.rotD, 2.6, sn);
   for (const x of [1.4, 6.2, 11]) m.box(x - 0.8, 7.2, 0, x + 0.8, 8.8, 0.8, o => { o.c = C.stein; }, o => { o.c = sn ? C.schnee : C.stein; });
   if (fe) girlande(m, 1.4, 11, 8.3, 21.8, 1, 5); });
-window.PLATZART = { ids: ['hp_bude', 'hp_feuerkorb', 'hp_krippe', 'hp_chor', 'hp_fahnenmast', 'hp_uhr', 'hp_buehne', 'hp_fahnen'] };
+// ====================== Musikpavillon am Platz (2×2) – dunkle Säulen und Dachkante, Schnee nur als Kappe /* HPLATZ2 */ ======================
+def('hp_pavillon', 2, 2, 52, (m, v) => { const sn = v & 1, cx = 16, cy = 16, R = 11, GR = lin('#24443a'), GR2 = lin('#3a6a58'), DA = lin('#6a2e22'), DA2 = lin('#8a3a2a');
+  m.cyl(cx, cy, R + 1, 0, 2, (o, a, z) => { o.c = mulc(C.stein, 0.8 + hash(Math.floor(a / 1.5), Math.floor(z), 151) * 0.2); if (z > 1.5) o.c = C.steinD; }, (o, X, Y) => { const d = Math.hypot(X, Y); o.c = d > R ? C.steinD : mulc(C.holz, 0.85 + (Math.floor((X + 20) / 1.4) % 2) * 0.1); if (sn && d < R - 2 && hash(X * 2 | 0, Y * 2 | 0, 152) > 0.75) o.c = C.schnee; });
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.PI / 8, x = cx + Math.cos(a) * (R - 0.8), y = cy + Math.sin(a) * (R - 0.8); m.cyl(x, y, 0.7, 2, 15, (o, t, z) => { o.c = mulc(z < 1 || z > 12 ? C.gold : GR, 0.85 + 0.2 * Math.cos(t)); o.sp = 0.5; }); }
+  for (let a = 0; a < Math.PI * 2; a += 0.05) for (const z of [4.6, 5.4]) { const r = R - 0.8; pk(m, cx + Math.cos(a) * r, cy + Math.sin(a) * r, z, Math.cos(a), Math.sin(a), 0, z > 5 ? GR2 : GR, o => { o.sp = 0.4; }); }
+  // Dach: Kegel mit dunkler Kante (Traufe), Schnee nur als Kappe oben, Laterne als Spitze
+  m.cone(cx, cy, R + 2.2, 0.6, 15, 9, (o, t, k, X, Y, Z) => { const n = hash(X * 2 | 0, Y * 2 | 0, 153), ring = Math.floor(k * 7); o.c = mulc(ring % 2 ? DA : DA2, 0.88 + n * 0.2); if (k < 0.12) o.c = mulc(C.holzS, 1.1); if (sn && k > 0.62 && n > 0.15) o.c = mulc(C.schnee, 0.92 + n * 0.08); o.sp = 0.15; });
+  m.cyl(cx, cy, R + 2.3, 14.3, 15.1, (o, t) => { o.c = mulc(C.gold, 0.85 + 0.2 * Math.cos(t)); o.sp = 0.6; });
+  m.box(cx - 0.9, cy - 0.9, 24, cx + 0.9, cy + 0.9, 26.2, (o, u, z) => { const fr = u < 0.3 || u > 1.5 || z < 0.3 || z > 1.9; o.c = fr ? C.gold : C.weiss; if (!fr) o.e = E(C.warm, 1.2); }, o => { o.c = sn ? C.schnee : C.gold; });
+  kugel(m, cx, cy, 26.8, 0.5, o => { o.c = C.gold; o.sp = 0.9; }); m.light(cx, cy, 25, 30, C.warm, 0.5, 'lamp'); m.light(cx, cy, 12, 40, C.warm, 0.35, 'lamp'); });
+// ====================== H3: Herbst-Schmuck am Platz ======================
+//  hp_hdeko 1×1 v = Art (0 Strohballen + Kürbisse, 1 Leiterwagen mit Äpfeln, 2 Kürbis-Waage, 3 Strohpuppe mit Hut, 4 Apfeltauch-Bottich, 5 Kürbisturm mit Kerzen, 6 Kerzen in Gläsern) | an 8
+//  hp_hkern 3×3 v = Art (0 Ernte-Mitte: Kürbis-Pyramide, Strohbänke, Erntekrone · 1 Tanzboden mit Hopfengirlande · 2 Kürbisberg mit Lampions · 3 Grusel-Gasse aus Bettlaken · 4 Kerzenkreis) | an 8
+const STROH = lin('#d8b860'), STROH2 = lin('#b89040'), KUE = [lin('#e8741e'), lin('#f0a030'), lin('#d85a1a')];
+function ballen(m, x, y, z, ax) { const w = ax ? 3.2 : 2, d = ax ? 2 : 3.2; m.box(x - w / 2, y - d / 2, z, x + w / 2, y + d / 2, z + 1.8, (o, u, zz) => { o.c = mulc(hash(u * 3 | 0, zz * 3 | 0, 231) > 0.5 ? STROH : STROH2, 0.9 + hash(u * 5 | 0, zz * 2 | 0, 232) * 0.2); if (Math.abs(u - w * 0.3) < 0.2 || Math.abs(u - w * 0.7) < 0.2) o.c = lin('#8a6a3a'); }, (o, u, w2) => { o.c = mulc(STROH, 0.95 + hash(u * 4 | 0, w2 * 4 | 0, 233) * 0.15); }); }
+function kuerbis(m, x, y, z, r, i, gesicht, an) { m.ell(x, y, z + r * 0.8, r, r * 0.9, r * 0.8, (o, t, p, X, Y, Z) => { const f = gesicht && Y > y + r * 0.45 && ((Z > z + r && Z < z + r * 1.25 && Math.abs(X - x) > r * 0.2 && Math.abs(X - x) < r * 0.55) || (Z > z + r * 0.45 && Z < z + r * 0.7 && Math.abs(X - x) < r * 0.55));
+  o.c = f ? (an ? lin('#ffd050') : lin('#3a2010')) : mulc(KUE[i % 3], Math.floor(t * 3) % 2 ? 0.85 : 1.05); if (f && an) o.e = E(lin('#ffb030'), 1.8); o.sp = 0.3; }); m.rod([x, y, z + r * 1.55], [x + 0.2, y, z + r * 1.55 + 0.6], 0.22, o => { o.c = lin('#3a5a2a'); }); }
+def('hp_hdeko', 1, 1, 30, (m, v) => { const k = v & 7, an = (v >> 3) & 1;
+  if (k === 0) { ballen(m, 6, 7, 0, 1); ballen(m, 10.4, 9, 0, 0); ballen(m, 7.4, 7.2, 1.8, 1); kuerbis(m, 5.4, 11.6, 0, 1.4, 0); kuerbis(m, 8.2, 12.4, 0, 1, 1); kuerbis(m, 7.6, 7.2, 3.6, 0.9, 2); }
+  else if (k === 1) { m.box(3, 4.6, 2.4, 13, 11.4, 3, o => { o.c = C.holz; }, o => { o.c = C.holzH; }); for (const [xa, xb, ya] of [[3, 13, 4.6], [3, 13, 11.1]]) m.box(xa, ya, 3, xb, ya + 0.3, 4.6, (o, u) => { o.c = Math.floor(u / 1.2) % 2 ? C.holzD : C.holz; });
+    for (const [x, y] of [[4.4, 4.2], [11.6, 4.2], [4.4, 11.8], [11.6, 11.8]]) m.cyl(x, y, 1.6, 0.4, 2.2, (o, t) => { o.c = C.holzD; }); for (let i = 0; i < 26; i++) kugel(m, 4.2 + hash(i, 1, 234) * 7.6, 5.4 + hash(i, 2, 235) * 5.2, 3.4 + hash(i, 3, 236) * 1.4, 0.6, o => { o.c = i % 4 ? C.rot : lin('#9ab83a'); o.sp = 0.6; }); m.rod([13, 8, 2.8], [16, 8, 0.6], 0.25, o => { o.c = C.holzD; }); }
+  else if (k === 2) { m.rod([8, 6, 0], [8, 6, 9], 0.3, o => { o.c = C.eisen; }); m.rod([4.4, 6, 9], [11.6, 6, 9], 0.25, o => { o.c = C.eisen; }); for (const x of [4.6, 11.4]) { m.rod([x, 6, 9], [x, 6, 6.4], 0.06, o => { o.c = C.creme; }); m.cyl(x, 6, 1.6, 6, 6.4, o => { o.c = lin('#c8a040'); o.sp = 0.7; }, o => { o.c = lin('#e0c060'); }); }
+    kuerbis(m, 4.6, 6, 6.4, 1.2, 0); m.box(6.6, 10, 0, 9.4, 12.4, 2.6, (o, u, z) => { o.c = C.holz; }, o => { o.c = C.holzH; }); kuerbis(m, 8, 11.2, 2.6, 1.8, 2); kugel(m, 8, 6, 9.3, 0.5, o => { o.c = C.gold; }); }
+  else if (k === 3) { m.rod([8, 8, 0], [8, 8, 9], 0.3, o => { o.c = C.holzD; }); m.rod([4.6, 8, 7.4], [11.4, 8, 7.4], 0.28, o => { o.c = C.holzD; }); m.ell(8, 8, 6, 1.6, 1.1, 2.4, (o, t, p, X, Y, Z) => { o.c = hash(X * 4 | 0, Z * 4 | 0, 237) > 0.4 ? lin('#6a4a8a') : lin('#4a3a5a'); });
+    for (const s of [-1, 1]) for (let u = 0; u <= 3; u += 0.3) pk(m, 8 + s * (1.6 + u), 8.3, 7.4 - u * 0.15 - (u > 2.6 ? 0.6 : 0), 0, 1, 0.2, STROH, o => { o.bias = 0.6; }); kugel(m, 8, 8, 9.4, 1.1, o => { o.c = STROH; }); for (const [dx, dz] of [[-0.4, 9.6], [0.4, 9.6]]) pk(m, 8 + dx, 9.1, dz, 0, 1, 0, C.schw);
+    m.cyl(8, 8, 1.9, 10.2, 10.5, o => { o.c = SW; }); m.cone(8, 8, 1.2, 0.2, 10.5, 2.4, o => { o.c = SW; }); kuerbis(m, 11.6, 12.2, 0, 1.2, 1, 1, an); }
+  else if (k === 4) { m.cyl(8, 8, 3.4, 0, 2.8, (o, t, dz) => { o.c = mulc(C.holz, 0.8 + (Math.floor(t * 1.1) % 2) * 0.15); if (Math.abs(dz - 0.5) < 0.25 || Math.abs(dz - 2.2) < 0.25) o.c = C.eisen; }, (o, X, Y) => { o.c = Math.hypot(X, Y) > 3 ? C.holzD : lin('#3f7f9a'); o.sp = 0.8; });
+    for (let i = 0; i < 6; i++) kugel(m, 8 + Math.cos(i * 1.1) * 2, 8 + Math.sin(i * 1.1) * 1.6, 2.9, 0.6, o => { o.c = i % 3 ? C.rot : lin('#9ab83a'); o.sp = 0.7; }); kuerbis(m, 3.4, 12.6, 0, 1, 0); }
+  else if (k === 5) { kuerbis(m, 8, 8, 0, 2.6, 2, 1, an); kuerbis(m, 8, 8.2, 4.1, 1.8, 0, 1, an); kuerbis(m, 8, 8.3, 7, 1.2, 1, 1, an); if (an) m.light(8, 9, 4, 30, lin('#ffa030'), 0.8, 'lamp'); }
+  else { m.box(3.6, 5, 0, 12.4, 11, 2.4, (o, u, z) => brett(o, u, z, 241, 1.4), o => { o.c = C.holzH; }); for (let i = 0; i < 7; i++) { const x = 4.6 + (i % 4) * 2.2 + (i > 3 ? 1.1 : 0), y = i > 3 ? 9.4 : 6.6; m.cyl(x, y, 0.6, 2.4, 3.8, o => { o.c = mixc(lin('#c8dce0'), C.weiss, 0.3); o.sp = 0.8; }); m.cyl(x, y, 0.32, 2.4, 3.2, o => { o.c = C.creme; }); pk(m, x, y, 3.9, 0, 0, 1, lin('#ffd050'), o => { if (an) o.e = E(lin('#ffb040'), 2.4); o.bias = 1; }); } if (an) m.light(8, 8, 4, 24, C.warm, 0.6, 'lamp'); } });
+def('hp_hkern', 3, 3, 46, (m, v) => { const k = v & 7, an = (v >> 3) & 1, c = 24;
+  if (k === 0 || k === 1) { // Erntekrone am Mast in der Mitte, Strohballen rundum; Tanzboden (1) aus Brettern mit Hopfengirlande
+    if (k === 1) { m.box(8, 8, 0, 40, 40, 0.8, o => { o.c = C.holzD; }, (o, u, w) => { o.c = mulc(C.holz, 0.88 + (Math.floor(u / 1.6) % 2) * 0.1 + hash(Math.floor(u / 1.6), Math.floor(w / 6), 251) * 0.08); if (u < 0.8 || w < 0.8 || u > 31.2 || w > 31.2) o.c = C.holzS; });
+      for (const [x, y] of [[8, 8], [40, 8], [8, 40], [40, 40]]) m.rod([x, y, 0], [x, y, 14], 0.35, o => { o.c = C.holzD; });
+      for (const [a, b] of [[[8, 8], [40, 8]], [[40, 8], [40, 40]], [[8, 40], [40, 40]], [[8, 8], [8, 40]]]) for (let t = 0; t <= 1; t += 0.02) { const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = 13.6 - Math.sin(t * Math.PI) * 1.8; pk(m, x, y, z, 0.5, 0.5, 0.4, hash(t * 50 | 0, x | 0, 252) > 0.5 ? lin('#6a8a2a') : lin('#9ab84a'), o => { o.noH = true; o.bias = 0.6; }); if (Math.round(t * 50) % 6 === 0) kugel(m, x, y, z - 0.7, 0.5, o => { o.c = lin('#ffd070'); o.e = an ? E(lin('#ffc060'), 1.6) : null; }); } }
+    m.rod([c, c, k ? 0.8 : 0], [c, c, 22], 0.45, o => { o.c = C.holzD; });
+    for (let a = 0; a < Math.PI * 2; a += 0.08) for (let z = 0; z <= 2; z += 0.4) { const r = 3.2 - z * 0.6; pk(m, c + Math.cos(a) * r, c + Math.sin(a) * r, 18 + z * 1.2, Math.cos(a), Math.sin(a), 0.4, hash(a * 20 | 0, z * 3 | 0, 253) > 0.4 ? STROH : lin('#e8c870')); }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; m.rod([c + Math.cos(a) * 3, c + Math.sin(a) * 3, 18], [c + Math.cos(a) * 3.4, c + Math.sin(a) * 3.4, 13], 0.12, o => { o.c = [C.rot, C.gold, lin('#2c6ac0')][i % 3]; }); }
+    if (!k) { for (const [x, y, ax] of [[12, 16, 1], [36, 16, 1], [12, 34, 1], [36, 34, 1]]) ballen(m, x, y, 0, ax); for (let i = 0; i < 4; i++) for (let j = 0; j <= i; j++) kuerbis(m, c - 3 + (3 - i) * 0.4 + j * 2.2 - i * 0.2, c + 6, (3 - i) * 1.6, 1.1, i + j); } }
+  else if (k === 2) { for (let r = 0; r < 4; r++) { const n = 8 - r * 2; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + r, rr = 7 - r * 1.8; kuerbis(m, c + Math.cos(a) * rr, c + Math.sin(a) * rr, r * 2.2, 1.6 - r * 0.15, i + r, (i + r) % 2 === 0, an); } }
+    kuerbis(m, c, c, 8.8, 2, 2, 1, an); for (const [x, y] of [[8, 8], [40, 8], [8, 40], [40, 40]]) { m.rod([x, y, 0], [x, y, 12], 0.3, o => { o.c = C.eisen; }); kugel(m, x, y, 12.8, 0.9, o => { o.c = OR; o.e = an ? E(OR, 1.6) : null; }); } if (an) m.light(c, c, 6, 50, lin('#ffa030'), 0.9, 'lamp'); }
+  else if (k === 3) { // Grusel-Gasse: Stangen mit Bettlaken, dazwischen Lampions, Spinnweben
+    for (const x of [10, 18, 26, 34]) for (const y of [14, 34]) m.rod([x, y, 0], [x, y, 11], 0.3, o => { o.c = C.holzD; });
+    for (const y of [14, 34]) for (let X = 10; X <= 34 + 1e-6; X += 0.4) for (let Z = 2; Z <= 10.6; Z += 0.4) { const wave = Math.sin(X * 0.9 + Z * 0.3) * 0.25, rip = Z < 3 && hash(X * 3 | 0, Z * 3 | 0, 254) > 0.6; if (rip) continue; pk(m, X, y + wave, Z, 0, y < 24 ? 1 : -1, 0.1, mulc(C.weiss, 0.86 + hash(X * 2 | 0, Z * 2 | 0, 255) * 0.1)); }
+    for (const x of [14, 22, 30]) { m.rod([x, 14, 11], [x, 34, 11], 0.08, o => { o.c = C.creme; }); kugel(m, x, 24, 9.6, 1, o => { o.c = x === 22 ? lin('#5a2a7a') : OR; o.e = an ? E(x === 22 ? lin('#a04ac8') : OR, 1.6) : null; }); }
+    for (let a = 0; a < 6; a++) for (let r = 0; r < 3; r += 0.35) pk(m, 10 + Math.cos(a) * r * 0.2, 14 + 0.4, 10.4 - r + Math.sin(a), 0, 1, 0, lin('#d8dce0'), o => { o.fine = true; o.noH = true; });
+    kuerbis(m, 8, 24, 0, 1.4, 0, 1, an); kuerbis(m, 38, 26, 0, 1.4, 2, 1, an); if (an) m.light(c, c, 6, 46, lin('#c070ff'), 0.5, 'lamp'); }
+  else { for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, x = c + Math.cos(a) * 9, y = c + Math.sin(a) * 9; m.cyl(x, y, 0.7, 0, 1.8, o => { o.c = mixc(lin('#c8dce0'), C.weiss, 0.3); o.sp = 0.8; }); m.cyl(x, y, 0.4, 0, 1.2, o => { o.c = C.creme; }); pk(m, x, y, 1.9, 0, 0, 1, lin('#ffd050'), o => { if (an) o.e = E(lin('#ffb040'), 2.4); o.bias = 1; }); }
+    m.cyl(c, c, 2.2, 0, 1.2, o => { o.c = C.stein; }, o => { o.c = C.steinD; }); for (let a = 0; a < Math.PI * 2; a += 0.06) for (let r = 1.6; r <= 2.6; r += 0.4) pk(m, c + Math.cos(a) * r, c + Math.sin(a) * r, 1.4 + (r - 1.6) * 0.2, 0, 0, 1, hash(a * 30 | 0, r * 3 | 0, 256) > 0.2 ? lin('#2c5a34') : C.rot);
+    if (an) m.light(c, c, 2, 50, C.warm, 0.7, 'lamp'); } });
+window.PLATZART = { ids: ['hp_bude', 'hp_feuerkorb', 'hp_krippe', 'hp_chor', 'hp_fahnenmast', 'hp_uhr', 'hp_buehne', 'hp_fahnen', 'hp_pavillon', 'hp_hdeko', 'hp_hkern'] };
 })();
