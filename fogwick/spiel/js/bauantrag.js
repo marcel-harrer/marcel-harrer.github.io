@@ -310,12 +310,13 @@ const spOf = (rec, dk) => rec.plan ? schildT(rec.l1, rec.l2, 'pl', dk) : schild(
 // ---------- Platzsuche (VIEW.idle-Häppchen) ----------
 let landC = null;   // { k, list }
 let job = null;     // laufende Suche
+let sofort = 0, eigenTakt = 0;   /* LW3-0: Test-Takt – ruft ein Prüf-Bot BAUANTRAG.takt(), läuft die Platzsuche sofort statt in Bild-Häppchen und der 400-ms-Takt pausiert (im Spiel nie gesetzt) */
 function landKey() { const Sm = SIM(), s = S(); return Sm.occVer + ':' + s.b.length + ':' + s.ring + ':' + (Sm.terVer || 0) + ':' + (W.GEBIET ? W.GEBIET.count() : 0); }
 function suche(c, fertig) {
   if (job) return false; const s = S(), h = bById(c.p.home) || { x: s.b[0].x, y: s.b[0].y };
   job = { c, fertig, phase: -1, start: landC && landC.k === landKey() ? 1 : 0, y: 0, list: [], i: 0, B: [], bi: 0, bj: 0, seen: new Set(), q: [], qi: 0, n: 0, ok: [], grob: null, gi: 0, hx: h.x, hy: h.y, t0: performance.now(), schritte: 0 };
   const lauf = ms => { if (!job) return false; job.schritte++; const t0 = performance.now(), j = job, ph0 = job.phase; try { return schritt(ms, t0); } catch (e) { console.warn('BAUANTRAG suche', e); job = null; return false; } finally { const dt = performance.now() - t0; j.maxMs = Math.max(j.maxMs || 0, dt); j.pm = j.pm || {}; j.pm[ph0] = Math.max(j.pm[ph0] || 0, Math.round(dt * 10) / 10); if (letzte && letzte.j === j) { letzte.maxMs = Math.round(j.maxMs * 10) / 10; letzte.pm = j.pm; } } };
-  if (W.VIEW && W.VIEW.idle) { if (!W.VIEW.idle(lauf, 'bauA')) { job = null; return false; } } else { while (lauf(50)) { /* Node/ohne Bild */ } }
+  if (!sofort && W.VIEW && W.VIEW.idle) { /* LW3-0: sofort */ if (!W.VIEW.idle(lauf, 'bauA')) { job = null; return false; } } else { while (lauf(50)) { /* Node/ohne Bild */ } }
   return true;
 }
 function schritt(ms, t0) {
@@ -849,9 +850,10 @@ const BAUANTRAG = {
   zeige: () => { const B = st(); if (B && B.offen) zeige(B.offen); }, ende, ja: () => st().offen && ja(st().offen), nein: () => st().offen && nein(st().offen), schieben: () => st().offen && schieben(st().offen),
   zuzugListe, zuzugDiag() { const B = st(); return { zw: B && B.zw, kand: (() => { const c = zuzugKandidat(); return c ? { pid: c.p.id, t: c.t, zz: c.zz } : null; })() }; },   // ZUZUGBAU
   diag() { const c = kandidat(); return { sperre: sperreJetzt(), letzte: diagW, typen: ladenTypen(), kandidat: c ? { pid: c.p.id, t: c.t, art: c.art } : null, tutorial: tutorial(), kapitel: kapitel() }; },
+  takt(n) { eigenTakt = 1; sofort = 1; try { for (let i = 0; i < (n || 2); i++) tick(); } finally { sofort = 0; } return BAUANTRAG.belegt(); },   /* LW3-0: Test-Takt für den Lebenslauf-Bot */
   get job() { return job ? { phase: job.phase, n: job.n, ok: job.ok.length, schritte: job.schritte } : null; }, get letzteSuche() { return letzte; },
   _r: { strassenFeld, verboten, bauland, lagen, lagenVon, eimer, geld, sperre, roadN, schildName, twd },
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = BAUANTRAG;
-else { root.BAUANTRAG = BAUANTRAG; setInterval(() => { try { tick(); } catch (e) { console.warn('BAUANTRAG', e); } }, 400); }
+else { root.BAUANTRAG = BAUANTRAG; setInterval(() => { if (eigenTakt) return; /* LW3-0 */ try { tick(); } catch (e) { console.warn('BAUANTRAG', e); } }, 400); }
 })(typeof window !== 'undefined' ? window : globalThis);
