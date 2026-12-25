@@ -208,7 +208,7 @@ function hausIdee(p, bank) {
   if (s.people.length < CFG.popHaus && !(p.ziel === 'haus' && ws.eng)) return null;   // unter 40 Einwohnern nur, wer eng wohnt und ein eigenes Haus will (Marcel 22.12.)   // Mieter der Stadt (auch in Hütte/Wohnwagen: die gehören der Stadt)
   const rang = t => (HAUS.length - HAUS.indexOf(t)) % (HAUS.length + 1), r0 = HAUS.includes(h.t) ? rang(h.t) : 0;   // nie schlechter wohnen als jetzt
   const hh = haushalt(p); if (hh.some(o => o !== p && o.role === 'erwachsen' && o.age > p.age)) return null; const eng = ws.eng || hh.length >= (dh.cap || 2) / Math.max(1, dh.units || 1);
-  if (p.ziel !== 'haus' && !eng) return null;
+  if (p.ziel !== 'haus' && !eng && !(W.ZL && W.ZL.hausAlter(p))) return null;   /* 32-ZIEL: Haus fürs Alter ab 50 */ if (W.ZL && W.ZL.kaufStatt(p)) return null;   /* 32-ZIEL: erst kaufen, dann bauen */
   for (const t of HAUS) { const d = BD(t); if (!d || rang(t) < r0 || (d.tier || 0) > (s.stage || 0) || SIM().reqLock(t) || hh.length > (d.cap || 2)) continue; const g = geld(p.geld, d.cost, bank, false); if (g) return { t, art: 'haus', g, eng }; }
   return null;
 }
@@ -353,7 +353,7 @@ function steuerTag(t) { const d = BD(t), md = (G().MONTH_DAYS || 4), eco = 2; if
 function gruende(rec, p) {
   const l = lang(), o = []; const g = k => tx(TXT[k]);
   if (rec.art === 'invest') o.push(g('gKapital'), g('gFehlt'));
-  else if (rec.art === 'haus') { o.push(g('gHaus')); if (rec.zz) o.push(tx(ZZ.gNeu)); else if (rec.eng) o.push(g('gEng')); o.push(g('gGeld')); }   // ZUZUGBAU: Grund „neu hier“
+  else if (rec.art === 'haus') { o.push(g('gHaus')); if (rec.zz) o.push(tx(ZZ.gNeu)); else if (rec.eng) o.push(g('gEng')); { const zg = W.ZL ? W.ZL.grund(rec, p) : ''; if (zg) o.push(zg); }   /* 32-ZIEL: Alter, Villa */ o.push(g('gGeld')); }   // ZUZUGBAU: Grund „neu hier“
   else { if (rec.art === 'pacht') o.push(g('gLeer')); if (p.ziel === 'laden') o.push(g(p.traum ? 'gTraum' : 'gZiel')); if (rec.it && rec.it[0]) o.push(fill(g('gInt'), { i: INT[l][rec.it[0]] || rec.it[0] })); if (rec.fach) o.push(g('gFach'));
     if (rec.art !== 'pacht') o.push(g(anzahl(rec.t) ? 'gSelten' : 'gFehlt')); }
   return o.slice(0, 3);

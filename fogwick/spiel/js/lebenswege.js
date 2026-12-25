@@ -354,7 +354,7 @@ function eigenheim() {
   if (B.offen || B.zu || s.gruend || d < (B.schon || 0) || d - (B.last != null ? B.last : -99) < 6) return;
   if (root.STORY && root.STORY.tutorial) return; if (Math.random() > CFG.antragChance) return;
   const W = root.WOHL; if (!W) return; let bank = false; try { bank = SIM().bankOn(); } catch (e) { bank = false; }
-  const c = s.people.filter(p => p.role === 'erwachsen' && !p.main && !p.pacht && !p.invest && p.ziel === 'haus' && !p.zielOk && (p.age || 0) >= 22 && CFG.reichHaus.includes(W.wealthOf(p)) && bOf(p.home) && !bOf(p.home).eigen
+  const c = s.people.filter(p => p.role === 'erwachsen' && !p.main && !p.pacht && !p.invest && p.ziel === 'haus' && !p.zielOk && (p.age || 0) >= 22 && CFG.reichHaus.includes(W.wealthOf(p)) && bOf(p.home) && !bOf(p.home).eigen && !(root.ZL && root.ZL.kaufStatt(p)) /* 32-ZIEL: erst kaufen, dann bauen */
     && !(B.nein && B.nein[p.id] && d < B.nein[p.id].nach));
   if (!c.length) return; if (s.people.length < 40) return;   // unter 40 Einwohnern bleibt es bei der Regel in bauantrag.js (nur, wer eng wohnt)
   c.sort((a, b) => (b.geld || 0) - (a.geld || 0));

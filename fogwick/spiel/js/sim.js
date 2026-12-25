@@ -643,7 +643,7 @@ function antragDay() {
   if (window.BAUANTRAG && !BAUANTRAG.ausbauOk()) return;   // BAUANTRAG: gemeinsamer Takt – nie am Tag eines Bauantrags
   for (const b of S.b) { const n = nextLv(b); if (!n || b.closed || b.antrag || upOwner(b) === 'stadt' || S.day - (b.antragD != null ? b.antragD : b.built || 0) < 3) continue;
     const m = antragMoney(b), a = m.ppl[0]; if (!a || (window.WOHL ? !window.WOHL.antragOk(m.geld, upC(n)) : m.geld < upC(n) * 0.5)) continue;   // WOHL: erst ab 150 % Erspartem
-    const eager = 0.22 * (a.ziel === 'haus' || a.ziel === 'laden' ? 1.8 : 1) * (a.traits.includes('zielstrebig') || a.stats.fleiss >= 7 ? 1.4 : 1) * (a.traits.includes('geizig') || a.traits.includes('gewohnheitstier') ? 0.5 : 1); if (R() > eager) continue;
+    const eager = 0.22 * (a.ziel === 'haus' || a.ziel === 'laden' ? 1.8 : 1) * ((window.ZL ? ZL.drang(a) >= 6 : a.stats.fleiss >= 7) /* 32-ZIEL: „zielstrebig“ gab es nie – Drang statt Eigenschaft */ ? 1.4 : 1) * (a.traits.includes('geizig') || a.traits.includes('gewohnheitstier') ? 0.5 : 1); if (R() > eager) continue;
     const need = Math.max(0, Math.ceil((upC(n) - (window.WOHL ? window.WOHL.antragAnteil(m.geld, upC(n)) : m.geld * 0.9)) / 10) * 10), nx = t('s_b_' + b.t + '_' + ((b.lv || 1) + 1));
     b.antrag = S.day; const fam = m.ppl.length > 1 && upOwner(b) === 'bewohner' ? t('s_fam', { n: a.last }) : P().name(a);
     postAdd({ kind: 'antrag', bau: b.id, who: fam, pid: a.id, need, cost: upC(n), title: t('s_ba_title', { b: nx }), lines: [t(upOwner(b) === 'paechter' ? 's_ba_l1p' : 's_ba_l1', { a: bn(b), b: nx }), t(need ? 's_ba_l2need' : 's_ba_l2', { g: upC(n), n: need })] });
@@ -965,7 +965,7 @@ function leaseDay(quiet) {
   for (const b of S.b) {
     if (!DB(b).lease || b.closed || b.ohneWeg || b.betrieb !== 'leer') continue;   /* WEG */
     let best = null, bs = 0;
-    for (const p of S.people) { if (p.role !== 'erwachsen' || p.pacht || p.ziel !== 'laden' || p.geld < (window.WOHL ? window.WOHL.betrag(leaseNeed(b)) : leaseNeed(b)) * (pachtLv(b) === 2 ? 1.6 : 1) || p.main && p.jobT && p.jobT !== b.t) continue; const sc = p.stats.fleiss + p.stats.ordnung * 0.6 + p.stats.gesellig * 0.4 + (P().ARCH[p.arch].jobs.includes(b.t) ? 4 : 0) + (p.wantLease === b.t ? 8 : 0); if (sc > bs) { bs = sc; best = p; } }
+    for (const p of S.people) { if (p.role !== 'erwachsen' || p.pacht || (p.ziel !== 'laden' && !(window.ZL && ZL.willPacht(p, b))) /* 32-ZIEL: Pacht für alle mit Schritt „Pacht“ */ || (window.JOBA && JOBA.wartet(p, b)) /* 32-JOB: wartet auf den eigenen Betrieb (Lehrweg) */ || p.geld < (window.WOHL ? window.WOHL.betrag(leaseNeed(b)) : leaseNeed(b)) * (pachtLv(b) === 2 ? 1.6 : 1) || p.main && p.jobT && p.jobT !== b.t) continue; const sc = p.stats.fleiss + p.stats.ordnung * 0.6 + p.stats.gesellig * 0.4 + (P().ARCH[p.arch].jobs.includes(b.t) ? 4 : 0) + (p.wantLease === b.t ? 8 : 0); if (sc > bs) { bs = sc; best = p; } }
     if (!best) { S.sucht.push(b.t); continue; }
     const p = best; p.geld -= window.WOHL ? window.WOHL.betrag(leaseNeed(b)) : leaseNeed(b);   /* WOHL */ if (p.job && p.job !== b.id) { const o = bOf(p.job); if (o) o.staff--; }
     p.job = b.id; pDirty(); p.pacht = b.id; b.betrieb = 'pacht'; b.paechter = p.id; delete b.schild;   /* FAM */ b.pq = clamp(0.8 + (p.stats.fleiss + p.stats.herz + p.stats.ordnung - 15) * 0.03, 0.75, 1.25); /* PQ: Pächter-Qualität eigenes Feld, b.q bleibt Drehung */
@@ -1269,7 +1269,7 @@ function moveDayIt() { let i = 0, fs = null, abC = null;   // TEMPO: f(budget ms
     let best = null, bs = ww + 1 - wish, bq = 0;
     if (wm) { const cur = scOf(h, DB(h), q0) + (S.flags.makler ? 0 : 0.3); bs = mk === 1 ? -1e9 : mk === 2 ? cur + 0.6 - wish : cur + 1 - wish; }
     const bud = budgetOf(hh) * 0.45;   // TEMPO: = canAfford(hh, b), billige Prüfungen zuerst (alle Prüfungen ohne Nebenwirkung)
-    for (const b of S.b) { const d = DB(b); if (!d.cap || b === h || b.closed || b.t === 'hof' || !(bud >= rentDay(b, hh.length) * 0.5)) continue; if (d.zg && !wantsHome(hh, b)) continue; /* 28-FILTER: Zielgruppen-Heime (Studenten/Senioren) auch beim freiwilligen Umzug nur für die passende Gruppe */ if (wm && !d.zg && !wantsHome(hh, b)) continue; const uf = unitFor(b, hh); if (uf < 0) continue; const iu = inUnit(b, uf); if (!iu.every(o => hh.includes(o)) && iu.length) continue;
+    for (const b of S.b) { const d = DB(b); if (!d.cap || b === h || b.closed || b.t === 'hof' || !(bud >= rentDay(b, hh.length) * 0.5)) continue; if (d.zg && !wantsHome(hh, b)) continue; if (d.zg === 'rentner' && window.ZL && ZL.bleibt(p)) continue; /* 32-ZIEL: wer ein eigenes Haus hat oder kurz davor ist, zieht nicht ins Heim */ /* 28-FILTER: Zielgruppen-Heime (Studenten/Senioren) auch beim freiwilligen Umzug nur für die passende Gruppe */ if (wm && !d.zg && !wantsHome(hh, b)) continue; const uf = unitFor(b, hh); if (uf < 0) continue; const iu = inUnit(b, uf); if (!iu.every(o => hh.includes(o)) && iu.length) continue;
       let sc; if (wm) { const q = mietQ(hh, b, inc); if (mk === 1 && q > 0.30) continue; if (mk === 2 && (q > 0.25 || WM_EINF.includes(b.t))) continue; if ((k <= 1 && q > 0.40) || (k >= 2 && !ef && WM_EINF.includes(b.t) && b.t !== 'studentenheim')) continue; /* kein Ziel, das gleich den nächsten Umzug auslöst */ if (wohnwert(b) + fanScore(p, b, fs) <= -0.8) continue; sc = scOf(b, d, q); if (sc > bs) { bs = sc; best = b; bq = q; } continue; }
       sc = wohnwert(b) + fanScore(p, b, fs) + (d.fein ? 1.2 : 0) + (d.miete > DB(h).miete ? 0.4 : 0) - (S.flags.makler ? 0 : 0.3); if (sc > bs) { bs = sc; best = b; } }
     if (wm && mk) { if (!best) wmWant.set(p.id, { d: S.day, k: mk === 1 ? 'billiger' : 'besser' }); else wmWant.delete(p.id); }
@@ -2007,7 +2007,7 @@ function newApplicant(force) {
   for (const m of members) m.id = S.nextId++; Pm.bond(members, 60);
   const a = members[0], arch = Pm.ARCH[a.arch]; let wish;
   // Steht ein Laden leer, kommen eher passende Unternehmer (mit Erspartem und dem Ziel „eigener Laden“)
-  const leer = (S.sucht || []).filter(x => !S.queue.some(q => q.lease === x));
+  const leer = (S.sucht || []).filter(x => !S.queue.some(q => q.lease === x) && (!window.ZL || ZL.fremdOk(x)));   /* 32-ZIEL: Einheimische 6 Tage Vorrang */
   const inv = typeof force === 'string' && force.indexOf('invest:') === 0 ? force.slice(7) : null;
   if (inv && BDEF[inv]) { a.role = a.role === 'rentner' ? a.role : 'erwachsen'; a.invest = inv; a.ziel = 'laden'; a.geld = Math.max(a.geld, BDEF[inv].cost + 250); a.stats.fleiss = Math.max(a.stats.fleiss, 6); wish = 'laeden'; }
   else if (force === 'laden' || (leer.length && a.role === 'erwachsen' && R() < 0.65)) { const tp = leer[0] || 'kiosk'; a.ziel = 'laden'; a.wantLease = tp; a.geld = Math.max(a.geld, (window.WOHL ? 10 : 1) * (BDEF[tp].cost * 0.04 + 60 + R() * 80));   /* WOHL: alte Skala ×10 */ a.stats.fleiss = Math.max(a.stats.fleiss, 6); wish = 'laden'; }
@@ -2362,7 +2362,7 @@ function dayParts() { const o = {}, P0 = [];
   add('seniorZug', () => {   // 31-SENIOR: allein lebende Rentner ab 72 (oder Rentner-Paare) ziehen von sich aus ins Seniorenheim – höchstens 1 Haushalt je Tag, nie unter Zwang
     const heime = S.b.filter(b => b.t === 'seniorenheim' && !b.closed && !b.ohneWeg && freeIn(b) > 0); if (!heime.length || R() > 0.35) return;
     const seen = new Set();
-    for (const p of S.people) { if (p.role !== 'rentner' || p.age < 72 || p.main || !p.home || seen.has(p.id)) continue; const h = bOf(p.home); if (!h || h.t === 'seniorenheim' || h.t === 'hof' || h.eigen === p.id && R() < 0.5) continue;
+    for (const p of S.people) { if (p.role !== 'rentner' || p.age < 72 || p.main || !p.home || seen.has(p.id)) continue; const h = bOf(p.home); if (!h || h.t === 'seniorenheim' || h.t === 'hof' || (window.ZL ? ZL.bleibt(p) : h.eigen === p.id && R() < 0.5)) continue;   /* 32-ZIEL: Besitzer bleiben zu Hause (außer 80+, allein, gesellig) */
       const hh = resOf(h.id).filter(o => (o.unit || 0) === (p.unit || 0) && o.hh === p.hh); for (const o of hh) seen.add(o.id); if (!hh.length || hh.length > 2 || !hh.every(o => o.role === 'rentner')) continue;
       if (S.day - (p.umzT || -99) < 30 || R() > 0.25) continue;
       const best = heime.filter(b => freeIn(b) >= hh.length && wantsHome(hh, b)).sort((a, b) => wohnwert(b) - wohnwert(a))[0]; if (!best) continue;

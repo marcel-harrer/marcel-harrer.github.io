@@ -70,6 +70,7 @@ function sparquote(p, c) {
   const s = p.stats || {}; let q = P.sparBasis + ((s.fleiss != null ? s.fleiss : 5) - 5) * 0.02 + ((s.ordnung != null ? s.ordnung : 5) - 5) * 0.01;
   for (const t of p.traits || []) q += TR_SPAR[t] || 0;
   if ((p.inc || 0) >= 4) q += 0.14; if ((p.age || 30) > 45) q += 0.04; if (c && c.kinder) q -= 0.05; if (p.ziel === 'haus' || p.ziel === 'laden') q += 0.06;
+  if (root.ZL) q += root.ZL.sparPlus(p);   // 32-ZIEL: Haus fürs Alter ab 50 (+8 %)
   return Math.max(P.sparMin, Math.min(P.sparMax, q)); }
 
 // ---------- Fixkosten ----------
