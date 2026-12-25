@@ -278,7 +278,7 @@
     return out;
   }
   // Laune je Tag durch den Arbeitsweg (0 bis −2)
-  function commuteMood(p) { const c = commute(p); if (!c || c.min === Infinity) return 0;   // PRUEFUNG: kein Weg → Hinweis statt stiller Höchststrafe
+  function commuteMood(p) { try { if (root.ZETTEL && root.ZETTEL.wegNah && root.ZETTEL.wegNah(p)) return 0; } catch (e) { /* egal */ } /* 32-NAH3: Arbeit in der Nähe-Zone (auch per Stadtbus) = kein Weg-Abzug, wie die Akte */ const c = commute(p); if (!c || c.min === Infinity) return 0;   // PRUEFUNG: kein Weg → Hinweis statt stiller Höchststrafe
     return -Math.min(2, Math.max(0, c.min - 10) * 0.05); }
 
   // ---------- Dienste (Ersatz für coverOf: Einsatzfahrt mit Auto) ----------

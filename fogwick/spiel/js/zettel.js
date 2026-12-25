@@ -64,6 +64,13 @@ function naheZeile(h, test, r, txt, named) { const Z = Math.round(r * NAHF), n =
   if (n.g <= Z) return { ic: 'ok', t: named ? bnB(n.b) : txt, ring: Object.assign(busRing(ringOf(h, Z, n.b), BLs), { tOk: 1 }), sub: '' };
   const hit = busZiel(h, test, Z, BLs); if (hit) return { ic: 'ok', t: named ? bnB(hit.b) : txt, ring: Object.assign(busRing(ringOf(h, Z, hit.b), BLs, hit), { tOk: 1 }), sub: tx('fr_zt_bus') };
   return { ic: 'fuss', t: named ? bnB(n.b) : txt, sub: tx('fr_zt_weit'), ring: busRing(ringOf(h, Z, n.b), BLs) }; }
+function nahPaar(h, b, r) {   // 32-NAH3: gemeinsame Regel für ein bestimmtes Ziel – Zone r × 1,6 ums Haus, sonst volle Zone um einen verbundenen Halt
+  const Z = Math.round(r * NAHF), BLs = busLinien(h, Z); if (!b) return { ok: false, Z, BLs, hit: null };
+  if (gapB(h, b) <= Z) return { ok: true, Z, BLs, hit: null };
+  let hit = null; for (const x of BLs) for (const st of x.halte) { if (st === x.von) continue; const g = gapB(st, b); if (g <= Z && (!hit || g < hit.g)) hit = { b, g, st, L: x.L, von: x.von }; }
+  return { ok: !!hit, Z, BLs, hit }; }
+const ringPaar = (h, np, tb) => Object.assign(busRing(ringOf(h, np.Z, tb), np.BLs, np.hit), np.ok ? { tOk: 1 } : {});   // 32-NAH3: Haus-Ring + Bus-Ringe
+function wegNah(p) { try { const h = bOf(p.home), j = bOf(p.job) || bOf(p.pacht); return !!(h && j && nahPaar(h, j, 10).ok); } catch (e) { return false; } }   // 32-NAH3: für wegzeit.js (Arbeitsweg-Laune)
 function nahOk(h, test, r) { const Z = Math.round(r * NAHF); return naechste(h, test).g <= Z || !!busZiel(h, test, Z); }   // 32-NAH2: dieselbe Regel für sim.js (Wünsche)
 const wohnSit = p => { try { return SIM().wohnSit(p) || {}; } catch (e) { return {}; } };
 const laerm = p => { const h = bOf(p.home); if (!h) return 0; try { return (SIM().effectsAt(h.x, h.y) || {}).laerm || 0; } catch (e) { return 0; } };
@@ -119,18 +126,19 @@ function wohn(p, lv) { const h = bOf(p.home), o = []; if (!h) return [{ ic: 'kre
 
 // ------------------------------------------------------------------------------------------------ 4 · Arbeit
 function arbeit(p, lv) { const h = bOf(p.home), o = [];
-  if (p.role === 'schueler' || (p.age || 0) < 18) { let sc = null; try { sc = SIM().schoolFor ? SIM().schoolFor(p) : null; } catch (e) { sc = null; } return [{ ic: sc ? 'ok' : 'kreis', t: tx('fr_za_schule'), id: 'a:schule', ring: h && sc && sc.x != null ? ringOf(h, 10, sc) : h ? ringOf(h, 10) : null }]; }
+  if (p.role === 'schueler' || (p.age || 0) < 18) { let sc = null; try { sc = SIM().schoolFor ? SIM().schoolFor(p) : null; } catch (e) { sc = null; } const np = h ? nahPaar(h, sc && sc.x != null ? sc : null, 10) : null; return [{ ic: sc ? 'ok' : 'kreis', t: tx('fr_za_schule'), sub: sc && np && np.hit ? tx('fr_zt_bus') : '', id: 'a:schule', ring: np ? Object.assign(ringPaar(h, np, sc && sc.x != null ? sc : null), sc ? { tOk: 1 } : {}) : null }]; }   /* 32-NAH3: Schule = Spiel-Zuteilung (schulen.js), Ring wie überall */
   if (p.role === 'rentner') return h ? [Object.assign(naheZeile(h, b => offenB(b) && (DB(b).tags || []).some(t => (p.interests || []).includes(t)) && ['food', 'fun', 'public'].includes(DB(b).cat), 10, tx('fr_za_rente'), false), { id: 'a:rente' })] : [];
   const pa = bOf(p.pacht), j = bOf(p.job) || pa; o.push({ ic: j ? 'ok' : 'kreis', t: tx('fr_za_da'), sub: j && lv >= 1 ? bnB(j) : '', id: 'a:da' });
   if (j) { o.push({ ic: pa || jobPasst(p) ? 'ok' : 'kreis', t: tx('fr_za_passt'), id: 'a:passt' });
-    if (h) { const g = gapB(h, j); o.push({ ic: g <= 10 ? 'ok' : 'fuss', t: tx('fr_za_weg'), sub: g > 10 ? tx('fr_zt_weit') : '', ring: ringOf(h, 10, j), id: 'a:weg' }); }
+    if (h) { const np = nahPaar(h, j, 10); let wm = null; try { wm = root.WEG && WEG.commute ? WEG.commute(p) : null; } catch (e) { wm = null; } const wOk = !!(wm && wm.min <= 10), ok = np.ok || wOk;   /* 32-NAH3: Zone/Bus-Regel oder echte Wegzeit ≤ 10 Min. (darunter keine Weg-Laune, wegzeit.js) */
+      o.push({ ic: ok ? 'ok' : 'fuss', t: tx('fr_za_weg'), sub: !ok ? tx('fr_zt_weit') : (np.hit || (!np.ok && wm && wm.mode === 'bus')) ? tx('fr_zt_bus') : '', ring: Object.assign(ringPaar(h, np, j), ok ? { tOk: 1 } : {}), id: 'a:weg' }); }
     const ein = pa || jobTage(p) >= 10; o.push({ ic: ein ? 'ok' : 'zeit', t: tx('fr_za_ein'), sub: ein ? '' : tx('fr_zt_zeit'), id: 'a:ein' }); }
   return o; }
 
 // ------------------------------------------------------------------------------------------------ 5 · Betrieb (Pächter/Inhaber)
 function betrieb(p, lv) { const b = betriebB(p); if (!b) return arbeit(p, lv); const d = DB(b), o = [];
-  let n = 0; for (const q of S().people) { if (q.gone) continue; const hb = q.home && bOf(q.home); if (hb && gapB(hb, b) <= 10) n++; }
-  o.push({ ic: n >= 12 ? 'ok' : 'kreis', t: tx('fr_zb_kund'), ring: ringOf(b, 10), id: 'b:kund' });
+  let n = 0; const HC = new Map(); for (const q of S().people) { if (q.gone || !q.home) continue; if (!HC.has(q.home)) { const hb = bOf(q.home); HC.set(q.home, !!(hb && nahPaar(hb, b, 10).ok)); } if (HC.get(q.home)) n++; }   /* 32-NAH3: Kunden = Bewohner, für die der Laden nah ist (auch per Bus) */
+  const nb = nahPaar(b, null, 10); o.push({ ic: n >= 12 ? 'ok' : 'kreis', t: tx('fr_zb_kund'), ring: ringPaar(b, nb, null), id: 'b:kund' });
   o.push({ ic: !b.closed && b.betrieb !== 'leer' ? 'ok' : 'kreis', t: tx('fr_zb_ware'), id: 'b:ware' });
   if ((d.jobs || 0) > 1) o.push({ ic: (b.staff || 0) >= (d.jobs || 1) ? 'ok' : 'kreis', t: tx('fr_zb_haende'), id: 'b:haende' });
   const pl = (p.lw && p.lw.pl) || 0; o.push({ ic: pl >= 14 ? 'ok' : pl > 0 ? 'zeit' : 'kreis', t: tx('fr_zb_plus'), sub: pl > 0 && pl < 14 ? tx('fr_zt_zeit') : '', id: 'b:plus' });
@@ -259,5 +267,5 @@ function netz(b) { const BL = root.BUSLINIEN; if (!b || !BL || !BL.linienAm || !
     try { const BL = root.BUSLINIEN; if (o && b && (b.t === 'stadtbus' || b.t === 'bushalt') && BL && BL.linienAm && BL.linienAm(b).some(L => ((BL.rt(L.id) || {}).halte || []).length >= 2)) { o.actions = o.actions || []; if (!o.actions.some(a => a.id === 'busnetz')) o.actions.splice(Math.min(1, o.actions.length), 0, { id: 'busnetz', label: en() ? 'Show bus network' : 'Busnetz zeigen', fn: () => setTimeout(() => netz(b), 0) }); } } catch (e) { /* egal */ } return o; };
     for (const k of Object.keys(bi0)) f[k] = bi0[k]; f._nah2 = 1; try { G.buildingInfo = f; } catch (e) { /* egal */ } };
   if (typeof addEventListener !== 'undefined') { addEventListener('load', () => setTimeout(inst, 0)); setTimeout(inst, 1500); } }
-root.ZETTEL = { icon, ring, zeigen, nahOk, busLinien, netz, NAHF, get netzAn() { return !!NET; }, /* 32-NAH2 */ draw, tx, rows, stoerSet, jobPasst, wunschTyp, rel2, betriebB, jobTage, _nah: nah, get ringAn() { return !!RING; }, get _ring() { return RING; } };
+root.ZETTEL = { icon, ring, zeigen, nahOk, nahPaar, wegNah, /* 32-NAH3 */ busLinien, netz, NAHF, get netzAn() { return !!NET; }, /* 32-NAH2 */ draw, tx, rows, stoerSet, jobPasst, wunschTyp, rel2, betriebB, jobTage, _nah: nah, get ringAn() { return !!RING; }, get _ring() { return RING; } };
 })(typeof window !== 'undefined' ? window : globalThis);

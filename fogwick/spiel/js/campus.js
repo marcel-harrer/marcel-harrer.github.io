@@ -24,6 +24,11 @@ function gate(f) { const s = S(), lv = f.lv || 1, pop = s.people.length; if (lv 
   if (lv === 2) { const g = st().grads || 0; if (g < 10) return X('gGrad', { n: 10 - g }); if (!s.b.some(b => b.t === 'library' && !b.closed)) return X('gLib'); return null; }
   if (!(s.flags.k3_finale || s.flags.finale || s.flags.k3end || s.flags.endlos)) return X('gFin'); if (pop < 450) return X('gPop', { n: 450 - pop }); return null; }
 const nextName = f => X(['g2', 'g3', 'g4'][Math.min(3, f.lv || 1) - 1]);
+// 32-NAH3: Studium später im Leben – Ziel „Karriere“, noch kein Abschluss, genug gespart für 2 Semester (+ Polster); zahlt jedes Semester selbst, sonst Abbruch
+const SEM = 800;
+const spaet = p => (p.age || 0) >= 25 && (p.age || 0) <= 50 && p.ziel === 'karriere' && !p.main && !p.key && !p.pacht && (p.geld || 0) >= SEM * 2 + 400 && (window.BILDUNG ? BILDUNG.eduOf(p) < 3 : true);
+function semester2(cal) { const c = st(); if (c.sem2 === cal.year) return; c.sem2 = cal.year;
+  for (const p of studs()) { if (!p.stu.selbst) continue; if ((p.geld || 0) >= SEM) { p.geld -= SEM; c.semG = (c.semG || 0) + SEM; } else { delete p.stu; p.stuAb = cal.year; } } }   // Abbruch → zieht nach der Wohnheim-Frist aus (sim.js)
 // ---------- Halls ----------
 function hallsDay() { const s = S(), L = ids(); if (!s) return; const used = new Set(s.b.filter(b => b.hall).map(b => b.hall));
   for (const b of s.b) { if (b.t !== 'studentenheim') continue; const near = !b.closed && L.some(id => F().abstand(id, b.x, b.y, SIMX().DB(b).w, SIMX().DB(b).h) <= HALLR);
@@ -43,9 +48,9 @@ function welcome(cal) { const c = st(); if (c.welc === cal.year) return; c.welc 
   let frei = Math.max(0, k.n - now.length); if (c.bew == null) c.bew = bewerber();
   // Einheimische 18–24 mit Abschluss (Matura zuerst, Ziel Karriere bevorzugt), höchstens die Plätze für Einheimische
   const lokPl = Math.max(0, k.n - k.a - now.filter(p => !p.stu.aus).length), BI = window.BILDUNG;
-  const kand = s.people.filter(p => p.role === 'erwachsen' && !p.stu && (p.age || 0) >= 18 && (p.age || 0) <= 24 && !p.main && !p.key && !p.pacht && !p.queue && (BI ? BI.eduOf(p) : 1) >= 1 && (BI ? BI.eduOf(p) : 1) < 3)
+  const kand = s.people.filter(p => p.role === 'erwachsen' && !p.stu && (p.age || 0) >= 18 && ((p.age || 0) <= 24 || spaet(p)) /* 32-NAH3: auch später, wer studieren will und es selbst zahlt */ && !p.main && !p.key && !p.pacht && !p.queue && (BI ? BI.eduOf(p) : 1) >= 1 && (BI ? BI.eduOf(p) : 1) < 3)
     .map(p => [p, ((BI ? BI.eduOf(p) : 1) >= 2 ? 2 : 0) + (p.ziel === 'karriere' ? 2 : 0) + (p.job ? 0 : 0.5) + ((p.seed >>> 5) % 100) / 100]).filter(q => q[1] >= 2.4).sort((a, b) => b[1] - a[1]);   // Matura oder Ziel Karriere (Campus Konzept 8)
-  let lok = 0; for (const [p] of kand) { if (lok >= lokPl || frei <= 0) break; p.stu = { y: cal.year }; lok++; frei--; }
+  let lok = 0; for (const [p] of kand) { if (lok >= lokPl || frei <= 0) break; p.stu = { y: cal.year }; if ((p.age || 0) > 24) { p.stu.selbst = 1; p.geld = (p.geld || 0) - SEM; c.semG = (c.semG || 0) + SEM; } lok++; frei--; }   /* 32-NAH3: Ältere zahlen das 1. Semester selbst */
   // Auswärtige: brauchen ein freies Hall-Zimmer, kommen mit dem Bus
   /* 31-PERF4: Auswärtige nicht alle im selben Bild anlegen (je Person mehrere ms, bei 30+ Neuen über 100 ms Hänger) – Plan im Spielstand (c.wq), angelegt in Häppchen über VIEW.idle, Meldung danach */
   const ausPl = Math.max(0, k.a - now.filter(p => p.stu.aus).length);
@@ -75,6 +80,7 @@ function termine(cal) { const md = cal.monthDays || 4, dIn = (m, dom) => { let d
 function tag() { const s = S(); if (!s || !lvl()) { safe(hallsDay); return; } const cal = SIMX().calendar(); hallsDay();
   if (cal.month === 7 && cal.dom === 1) tafel(cal);
   if (cal.month === 8 && cal.dom === 1) welcome(cal);
+  if (cal.month === 2 && cal.dom === 1) safe(() => semester2(cal));   // 32-NAH3: Sommersemester-Beitrag
   if (cal.season === 1 && cal.wd === 5) abschluss(cal); }
 function briefCheck() { const s = S(); if (!s || s.flags.cpBrief || !window.SCHULEN) return; if (SCHULEN.lock('campusfl') === '' && !ids().length) { s.flags.cpBrief = 1;
   safe(() => { window.SND && SND.play && SND.play('brief'); G.post.add({ kind: 'story', who: 'Rosie Crane', key: 'rosi', title: X('cpBriefT'), lines: [X('cpBrief1'), X('cpBrief2')], mood: 'idee' }); }); } }
@@ -93,6 +99,6 @@ function akte(p) { if (!p || !p.stu) return null; return p.stu.aus ? X('stuAus',
 const boot = () => { if (!window.SIM || !window.G || !G.on || !S() || !F()) return setTimeout(boot, 120);
   const a0 = F().ausbauKosten; if (!a0._cp) { F().ausbauKosten = id => { const f = F().get(id); if (f && f.typ === 'campus' && S() && gate(f)) return null; return a0(id); }; F().ausbauKosten._cp = 1; }
   safe(hallsDay); safe(welcomeGo); /* 31-PERF4: angefangene Welcome Week nach dem Laden fertig */ G.on('event', e => { if (!e) return; if (e.type === 'day') { safe(tag); safe(briefCheck); } else if (e.type === 'built' && e.b && e.b.t === 'studentenheim') safe(hallsDay); }); };
-window.CAMPUS = { gate, stufen, flZeilen, akte, hallsDay, halls, rooms, cap, studs, tag, termine, collegeName, lvl, HALLNAME, bewerber, welcome, abschluss, tafel };
+window.CAMPUS = { SEM, spaet, semester2, /* 32-NAH3 */ gate, stufen, flZeilen, akte, hallsDay, halls, rooms, cap, studs, tag, termine, collegeName, lvl, HALLNAME, bewerber, welcome, abschluss, tafel };
 boot();
 })();
