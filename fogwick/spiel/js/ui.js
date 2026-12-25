@@ -417,7 +417,7 @@ function sheet(kind, html, obj, cls) {
   return s;
 }
 // 31-WUNSCH2: Akte angeheftet offen lassen (Knopf mit Pin oben in der Akte, Leertaste). Andere Fenster legen sich kurz darüber; sind sie zu, kommt die Akte zurück.
-let akPin = 0, akT = 0;
+let akPin = 0, akT = 0; let akNow = null; const AKSC = ['#sheet', '#kfb', '.kf-r', '.kf-pane', '.fr-list'];   /* 32-NAH2 */
 function akApply() { const s = $('sheet'); if (!s || sheetKind !== 'file') return; const on = !!akPin; s.classList.toggle('kpinned', on); document.body.classList.toggle('ksheet', !on); document.body.classList.toggle('kakpin', on); safe(() => GG().hold(!on)); akBtn(); }
 function akBtn() { const s = $('sheet'); if (!s || sheetKind !== 'file') return; let b = $('kakpb'); if (!b) { b = document.createElement('button'); b.id = 'kakpb'; b.type = 'button'; b.className = 'ghost'; s.appendChild(b); b.onclick = e => { e.stopPropagation(); akToggle(); }; }
   const on = !!akPin, tx = t(on ? 'w2_akLos' : 'w2_akAuf'); b.innerHTML = akIco() + '<span>' + esc(tx) + '</span>'; b.title = tx + ' (' + t('w2_akTaste') + ')'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
@@ -566,6 +566,9 @@ window.BAUBODEN = o => { const { ghost: g, d, ok, cx, cy, VW, VH, fR, fG, fB, NO
   seg(x0, y0, x1, y0, lc, a, gl); seg(x1, y0, x1, y1, lc, a, gl); seg(x1, y1, x0, y1, lc, a, gl); seg(x0, y1, x0, y0, lc, a, gl);
   return true; };
 const ovImg = {};
+/* 32-FERN: Bau-Schatten der Übersicht mit dem echten, gedrehten Modell (render.js G.ghostBild) an seinem Platz; ganz weit draußen mind. 14 px breit (um die Mitte vergrößert) */
+function ovGB(ctx, P, g, SC, ok) { const b = safe(() => GG().ghostBild && GG().ghostBild(), null); if (!b || !b.c) return false; const o = P(g.x, g.y), k = Math.max(SC, 14 / Math.max(1, b.w)), x0 = o[0] - b.ax * SC, y0 = o[1] - b.ay * SC, cx = x0 + b.w * SC / 2, by = y0 + b.h * SC;
+  ctx.globalAlpha = ok ? 0.95 : 0.6; ctx.imageSmoothingEnabled = k < 1; ctx.drawImage(b.c, cx - b.w * k / 2, by - b.h * k, b.w * k, b.h * k); ctx.globalAlpha = 1; return true; }
 window.OVGHOST = (ctx, toScreen, cam, SC, g) => { const d = safe(() => SIM.PD(g.t), null); if (!d) return; const ok = safe(() => GG().canGhost(), false), warten = !!(ui.wegW && ui.wegW.warten && !ui.wegW.plan);
   const P = (X, Y) => { const s0 = toScreen(X * 16, Y * 16, 0); return [(s0[0] - cam.x) * SC, (s0[1] - cam.y) * SC]; };
   const poly = (x0, y0, w, h) => { const a = [P(x0, y0), P(x0 + w, y0), P(x0 + w, y0 + h), P(x0, y0 + h)]; ctx.beginPath(); ctx.moveTo(a[0][0], a[0][1]); for (let i = 1; i < 4; i++) ctx.lineTo(a[i][0], a[i][1]); ctx.closePath(); return a; };
@@ -577,7 +580,7 @@ window.OVGHOST = (ctx, toScreen, cam, SC, g) => { const d = safe(() => SIM.PD(g.
   ctx.shadowColor = ok ? 'rgba(255,220,140,.9)' : 'rgba(255,90,70,.8)'; ctx.shadowBlur = 6; ctx.lineWidth = Math.max(1.5, Math.min(3, SC * 2)); ctx.strokeStyle = col; ctx.stroke(); ctx.shadowBlur = 0;
   { const c = P(g.x + d.w / 2, g.y + d.h / 2), rx = Math.max(20, Math.abs(P(g.x + d.w, g.y)[0] - P(g.x, g.y + d.h)[0]) * 0.75), t0 = performance.now() / 1000;   /* weit draußen: pulsierender Ring, damit der kleine Schatten auffällt */
     ctx.beginPath(); ctx.ellipse(c[0], c[1], rx * (1 + 0.08 * Math.sin(t0 * 4)), rx * 0.5 * (1 + 0.08 * Math.sin(t0 * 4)), 0, 0, 7); ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.stroke(); ctx.setLineDash([]); }
-  { const u = thumb(g.t); let im = ovImg[g.t]; if (!im && u) { im = ovImg[g.t] = new Image(); im.src = u; } const c = P(g.x + d.w / 2, g.y + d.h / 2), wd = Math.max(14, Math.abs(P(g.x + d.w, g.y)[0] - P(g.x, g.y + d.h)[0]) * 0.9);
+  if (!ovGB(ctx, P, g, SC, ok)) /* 32-FERN: Haus-Bild in aktueller Drehung, sonst wie bisher das Vorschaubild */ { const u = thumb(g.t); let im = ovImg[g.t]; if (!im && u) { im = ovImg[g.t] = new Image(); im.src = u; } const c = P(g.x + d.w / 2, g.y + d.h / 2), wd = Math.max(14, Math.abs(P(g.x + d.w, g.y)[0] - P(g.x, g.y + d.h)[0]) * 0.9);
     if (im && im.complete && im.naturalWidth) { ctx.globalAlpha = ok ? 0.95 : 0.6; ctx.imageSmoothingEnabled = false; const hh = wd * im.naturalHeight / im.naturalWidth; ctx.drawImage(im, c[0] - wd / 2, c[1] - hh * 0.8, wd, hh); ctx.globalAlpha = 1; } }
   { const dr = safe(() => SIM.doorOf({ t: g.t, x: g.x, y: g.y }), null); if (dr) { const c = P(dr[0] + 0.5, dr[1] + 0.5), r = Math.max(2.5, SC * 4); ctx.beginPath(); ctx.arc(c[0], c[1], r, 0, 7); ctx.fillStyle = '#ffd24a'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = '#5a3010'; ctx.stroke(); } }
   ctx.restore(); };
@@ -799,7 +802,7 @@ window.ui = {
 
   // ---------- Akte ----------
   file(d0) {
-    const G = GG(), id = d0 && (d0.id !== undefined ? d0.id : d0); let sig = '', ftab = '', memPg = 0; const openT = performance.now();   // der Tap, der die Akte öffnet, darf keine Kachel auslösen
+    const G = GG(), id = d0 && (d0.id !== undefined ? d0.id : d0); let sig = '', ftab = (d0 && typeof d0.ftab === 'string') ? d0.ftab : '', memPg = 0; akNow = { id, get ftab() { return ftab; } }; /* 32-NAH2 */ const openT = performance.now();   // der Tap, der die Akte öffnet, darf keine Kachel auslösen
     if (akPin && id != null) akPin = id;   /* 31-WUNSCH2: andere Person angetippt → angeheftete Akte wechselt */
     const s = sheet('file', '<div class="body" id="kfb"></div>', d0, 'kbig'); akBtn(); akCss();
     safe(() => whNav(id));   // 28-WERHIER: „‹ Wirtshaus“ / „‹ Joyce“
@@ -900,6 +903,9 @@ window.ui = {
     draw(); sheetT = setInterval(draw, 700); return s;
   },
   info(e) { if (e && e.stats) return ui.file(e); },
+  akteMerk() { if (sheetKind !== 'file' || !akNow) return null; const sh = $('sheet'), sc = {}; if (sh) for (const q of AKSC) { const e = q === '#sheet' ? sh : sh.querySelector(q); if (e && e.scrollTop) sc[q] = e.scrollTop; } return { id: akNow.id, ftab: akNow.ftab, sc, wh: whStk.slice() }; },   // 32-NAH2: Stand der Akte (Person, Reiter, Scroll, Zurück-Stapel)
+  akteZurueck(m) { if (!m || m.id == null || sheetKind) return false; if (!safe(() => GG().person(m.id), null)) return false; whStk = (m.wh || []).slice(); ui.file({ id: m.id, ftab: m.ftab || '' });   // 32-NAH2: Akte genau so wieder öffnen
+    const rs = () => { const sh = $('sheet'); if (!sh || sheetKind !== 'file') return; for (const q in m.sc || {}) { const e = q === '#sheet' ? sh : sh.querySelector(q); if (e) e.scrollTop = m.sc[q]; } }; rs(); requestAnimationFrame(rs); setTimeout(rs, 120); return true; },
 
   // ---------- Steuern + Monatsbilanz ----------
   taxes() { return ui.finance('tax'); }, tax() { return ui.finance('tax'); }, balance() { return ui.finance('bal'); }, money() { return ui.finance('bal'); },
@@ -1320,7 +1326,7 @@ try {
   const $ = id => document.getElementById(id), P = { start: null, cur: null, tiles: [] }, KEY = 'fogwick_planhint';
   const LINE = ['road_street', 'road_dirt', 'road_cross', 'road_remove', 'pond', 'water_fill', 'road_art' /* 32-WEG */], AREA = ['feld', 'flowers', 'baum', 'pine', 'bush']   /* 29-WASSER: Wasser zieht man wie eine Straße */, SPARSE = ['baum', 'pine', 'bush'];
   const flD = tp => { const d = window.SIM && SIM.BDEF && SIM.BDEF[tp]; return d && d.paintObj && (d.fl || d.flAb) ? d : null; };   // FLAECHE: Flächen-Werkzeuge (Park-Start 2×2 bleibt Bau-Schatten)
-  const kind = tp => flD(tp) ? (flD(tp).flAb ? 'flab' : 'fl') : LINE.includes(tp) ? 'line' : AREA.includes(tp) ? 'area' : null;
+  const kind = tp => flD(tp) ? (flD(tp).flAb ? 'flab' : 'fl') : (LINE.includes(tp) || /^road_w_/.test(tp)) /* 32-WEG */ ? 'line' : AREA.includes(tp) ? 'area' : null;
   const en = () => document.documentElement.lang === 'en', L = (d, e) => en() ? e : d;
   const boot = () => { if (!window.SIM || !SIM.BDEF) return setTimeout(boot, 200); for (const k of ['flowers', 'baum', 'pine', 'bush']) if (SIM.BDEF[k]) SIM.BDEF[k].paintObj = 1; }; boot();   // Bäume/Blumen als Fläche ziehen
   const orig = SIM.paint;
@@ -1404,13 +1410,14 @@ try {
       const sc = r.erlaubt * 100 - r.ab.length - r.schmal.length - r.zuTeuer.length - r.blockiert.length; if (!best || sc > best.sc) best = { sc, c, n: r.erlaubt }; }
     if (!best || !best.n) return false; P.start = t; P.cur = best.c; P.knick = false; return true; }
   // MARKTZUG: Grenze der Stufe beim Ziehen – wie viele Felder ein Ausbau sofort bringen würde (P.aus), „Ausbauen + bauen“ in einem Zug
-  function zugAus(tp, a, c, R) { P.aus = null; if (!R || !R.ab.length || !window.FLAECHE) return; const typ = flD(tp).fl, d = FLAECHE.FLDEF[typ], lv = R.glv || 1; if (lv >= 4) return;
+  function zugAus(tp, a, c, R) { P.aus = null; if (window.FELD32) { P.aus = FELD32.plan(flD(tp).fl, a, c, R); return; } /* 32-FELD: mehrere Stufen + Hof */ if (!R || !R.ab.length || !window.FLAECHE) return; const typ = flD(tp).fl, d = FLAECHE.FLDEF[typ], lv = R.glv || 1; if (lv >= 4) return;
     if ((typ === 'sport' || typ === 'eis') && lv >= 2 && (+(G.S.flags && G.S.flags.kapitel) || 1) < lv) return;
     const ids = (R.gids || []).slice().sort((p, q) => FLAECHE.get(q).lv - FLAECHE.get(p).lv), id = ids[0] || 0;
     const ak = id ? FLAECHE.ausbauKosten(id) : Math.round(d.lvKosten[0] * Math.max(1, Math.sqrt(Math.min(R.n, d.max[0]) / d.wirk.nRef))); if (ak == null) return;
     const R2 = safe0(() => FLAECHE.pruefen(typ, a[0], a[1], c[0], c[1], { frei: SIM.flFrei, budget: Math.max(0, G.S.gold - ak), lvPlus: 1 })); if (!R2 || R2.erlaubt <= R.erlaubt) return;
     P.aus = { id, ak, R2, plus: R2.erlaubt - R.erlaubt, lv2: Math.min(4, lv + 1), kosten: ak + R2.kosten }; }
   function commitAus() { const A = P.aus, tp = G.tool; if (!A || kind(tp) !== 'fl' || !P.start) return; const typ = flD(tp).fl, a = P.start, b = P.cur || a, c = [Math.max(a[0] - 15, Math.min(a[0] + 15, b[0])), Math.max(a[1] - 15, Math.min(a[1] + 15, b[1]))];
+    if (A.f32) { const r = safe0(() => FELD32.run(A, typ, a, c)); if (!r) return; P.aus = null; if (!(r.id && zugGreifen(r.id))) { P.start = null; P.cur = null; P.tiles = []; P.res = null; show(); } window.ui && ui.update(); return; }   // 32-FELD
     if (G.S.gold < A.kosten) return window.ui && ui.toast(t('s_no_geldX', { g: Math.ceil(A.kosten - G.S.gold) }));
     let id = A.id; if (!id) { const r = safe0(() => SIM.flMalen(typ, a[0], a[1], c[0], c[1])); if (!r || !r.ids || !r.ids.length) return; id = r.ids[0]; }
     if (safe0(() => SIM.flAusbau(id))) safe0(() => SIM.flMalen(typ, a[0], a[1], c[0], c[1]));
@@ -1429,14 +1436,14 @@ try {
     if (!kind(tool)) { P.start = null; P.cur = null; P.tiles = []; }
     const on = !!kind(tool) && P.tiles.length > 0;
     { let ba = $('flaus'); if (!ba && b) { ba = document.createElement('button'); ba.id = 'flaus'; ba.className = 'pri'; ba.type = 'button'; b.after(ba); ba.onclick = e => { e.stopPropagation(); commitAus(); }; }   // MARKTZUG: Ausbauen + bauen in einem Zug
-      const A = kind(tool) === 'fl' && P.start ? P.aus : null; if (ba) { ba.hidden = !A; if (A) { ba.textContent = L('Stufe {l} + bauen · {g}\u00a0G', 'Level {l} + build · {g}\u00a0G').replace('{l}', A.lv2).replace('{g}', String(A.kosten).replace(/\B(?=(\d{3})+(?!\d))/g, en() ? ',' : '.')); ba.disabled = G.S.gold < A.kosten; } } }
+      const A = kind(tool) === 'fl' && P.start ? P.aus : null; if (ba && A && A.f32) FELD32.knopf(ba, A); else if (ba && !A && window.FELD32) { ba.hidden = true; } else if (ba) { /* 32-FELD */ ba.hidden = !A; if (A) { ba.textContent = L('Stufe {l} + bauen · {g}\u00a0G', 'Level {l} + build · {g}\u00a0G').replace('{l}', A.lv2).replace('{g}', String(A.kosten).replace(/\B(?=(\d{3})+(?!\d))/g, en() ? ',' : '.')); ba.disabled = G.S.gold < A.kosten; } } }
     const fk = kind(tool), R = (fk === 'fl' || fk === 'flab') ? P.res : null, red = fk === 'fl' && R ? R.ab.concat(R.schmal, R.zuTeuer) : fk === 'flab' && R && R.mit ? R.mit : fk === 'line' && P.start ? (P.redL || []) : [];   // FLAECHE · WEG: rote Strecken-Stücke
     if (b) { b.hidden = !on; if (on) { const c = fk === 'fl' && R ? R.kosten : fk === 'line' ? P.tiles.reduce((a, q) => a + kost(tool, q[0], q[1]), 0) : P.tiles.length * (G.BDEF[tool].cost || 0);   // WEG
-      b.textContent = fk === 'flab' ? L('Abreißen', 'Remove') + ' (' + (P.tiles.length + red.length) + ')' : fk === 'fl' && R ? L('Bauen', 'Build') + ' (' + R.text + ' · ' + c + '\u00a0G)' : (tool === 'road_remove' ? L('Entfernen', 'Remove') : tool === 'water_fill' ? t('s_wk_fillBtn') : tool === 'pond' ? L('Graben', 'Dig') : L('Bauen', 'Build'))   /* 29-WASSER */ + ' (' + P.tiles.length + ' · ' + c + '\u00a0G)'; b.disabled = fk !== 'flab' && G.S.gold < c; } }
+      b.textContent = fk === 'flab' ? L('Abreißen', 'Remove') + ' (' + (P.tiles.length + red.length) + ')' : fk === 'fl' && R ? (P.aus && P.aus.f32 && P.aus.zeig ? FELD32.bauText(R) /* 32-FELD */ : L('Bauen', 'Build') + ' (' + R.text + ' · ' + c + '\u00a0G)') : (tool === 'road_remove' ? L('Entfernen', 'Remove') : tool === 'water_fill' ? t('s_wk_fillBtn') : tool === 'pond' ? L('Graben', 'Dig') : L('Bauen', 'Build'))   /* 29-WASSER */ + ' (' + P.tiles.length + ' · ' + c + '\u00a0G)'; b.disabled = fk !== 'flab' && G.S.gold < c; } }
     { const h = $('tbhint'); if (h && (fk === 'fl' || fk === 'flab')) h.textContent = flHint(tool, R); else if (h && kind(tool)) h.textContent = !P.start ? (kind(tool) === 'line' ? t('w_h_start') : L('Startpunkt antippen', 'Tap the starting point')) : kind(tool) === 'line' ? lineHint(tool) : L('Vom gelben Punkt ziehen = Fläche', 'Drag from the yellow dot = area'); }
     const on2 = on || (!!R && red.length > 0 && !!P.start) || (fk === 'line' && !!P.start) || (fk === 'fl' && !!P.start);   /* MARKTZUG: Griffe auch ohne neue Felder (fertige Fläche) */   /* WEGKARTE: gelber Startpunkt auch auf schon gebautem Weg */   // FLAECHE: auch nur rote (abgeschnittene) Felder zeigen
     pv.hidden = !on2; pv.className = kind(tool) === 'line' ? (tool === 'road_remove' || tool === 'water_fill' ? 'line rm' : 'line')   /* 29-WASSER */ : fk === 'flab' ? 'line rm' : '';
-    P.red = on2 ? red : []; P.cnt = fk === 'fl' && R ? R.text + (P.aus ? L(' · +{n} mit Stufe {l}', ' · +{n} at level {l}').replace('{n}', P.aus.plus).replace('{l}', P.aus.lv2) : '') : '';   // MARKTZUG: Grenze am Griff
+    P.red = on2 ? red : []; P.cnt = fk === 'fl' && R ? R.text + (P.aus && P.aus.f32 ? P.aus.cnt /* 32-FELD */ : P.aus ? L(' · +{n} mit Stufe {l}', ' · +{n} at level {l}').replace('{n}', P.aus.plus).replace('{l}', P.aus.lv2) : '') : '';   // MARKTZUG: Grenze am Griff
     if (on2) { const vo = P.cnt && R && (R.voll || R.schmal.length) ? 1 : 0, sig = P.cnt + '|' + vo; if (pv.children[0] !== RAS.cv || pv._sig !== sig) { pv._sig = sig; pv.innerHTML = '<i class="s"></i><i class="e"></i>' + (P.cnt ? '<b class="cnt' + (vo ? ' voll' : '') + '">' + P.cnt + '</b>' : ''); pv.prepend(RAS.cv); }   // 29-RASTER: nur Griffe + Zähler als DOM, Felder auf der Leinwand
       const gs = pv.className + '|' + P.tiles.join(';') + '|' + P.red.join(';'); if (gs !== RAS.gs) { RAS.gs = gs; RAS.m = ''; } } pos(); }
   // WEG: Hinweis-Zeile beim Weg-Werkzeug: „fällt 3 Bäume · neue Kreuzung · verbindet 2 Häuser“
@@ -1449,7 +1456,7 @@ try {
     if (P.redL && P.redL.length) a.push(t('w_h_rot')); return a.length ? a.join(' · ') : t('w_h_zieh'); }
   function flHint(tool, R) { const d = flD(tool); if (!P.start) return d.flAb ? L('Ecke antippen – dann zur anderen Ecke ziehen', 'Tap a corner – then drag to the other corner') : L('Platz antippen – die Fläche wird vorgeschlagen, Griffe ziehen = Größe', 'Tap a spot – the area is suggested, drag the handles to resize');   // MARKTZUG
     if (d.flAb) return R && R.mitEntfernt ? L('{n} schmale Reste gehen mit (mind. 2 Felder breit)', '{n} narrow leftovers go too (min. 2 tiles wide)').replace('{n}', R.mitEntfernt) : L('Rot = wird abgerissen · halbe Kosten zurück', 'Red = removed · half the cost back');
-    if (!R) return ''; const nm = SIM.flName(d.fl), w = R.hinweis === 'ausbauen' ? (P.aus ? L(' · Rot: +{n} Felder ab Stufe {l} (Ausbau {g}\u00a0G)', ' · Red: +{n} tiles from level {l} (upgrade {g}\u00a0G)').replace('{n}', P.aus.plus).replace('{l}', P.aus.lv2).replace('{g}', P.aus.ak) : (R.glv || 1) >= 4 ? L(' · Rot: größer geht nicht', ' · Red: maximum size') : L(' · Rot: Ausbauen für mehr Fläche', ' · Red: upgrade for more space')) : R.hinweis === 'mindestbreite' ? L(' · Rot: mind. {b} Felder breit', ' · Red: at least {b} tiles wide').replace(/\{b\}/g, FLAECHE.FLDEF[d.fl].minBreite || 2) : R.hinweis === 'geld' ? L(' · Rot: zu wenig Geld', ' · Red: not enough money') : R.blockiert.length && !R.erlaubt && !R.schon ? L(' · hier ist kein Platz', ' · no room here') : !R.erlaubt ? L(' · Griff ziehen = erweitern', ' · drag a handle to expand') : ''   /* MARKTZUG */;
+    if (!R) return ''; const nm = SIM.flName(d.fl), w = P.aus && P.aus.f32 && (P.aus.hint || R.hinweis === 'ausbauen') ? P.aus.hint /* 32-FELD */ : R.hinweis === 'ausbauen' ? (P.aus ? L(' · Rot: +{n} Felder ab Stufe {l} (Ausbau {g}\u00a0G)', ' · Red: +{n} tiles from level {l} (upgrade {g}\u00a0G)').replace('{n}', P.aus.plus).replace('{l}', P.aus.lv2).replace('{g}', P.aus.ak) : (R.glv || 1) >= 4 ? L(' · Rot: größer geht nicht', ' · Red: maximum size') : L(' · Rot: Ausbauen für mehr Fläche', ' · Red: upgrade for more space')) : R.hinweis === 'mindestbreite' ? L(' · Rot: mind. {b} Felder breit', ' · Red: at least {b} tiles wide').replace(/\{b\}/g, FLAECHE.FLDEF[d.fl].minBreite || 2) : R.hinweis === 'geld' ? L(' · Rot: zu wenig Geld', ' · Red: not enough money') : R.blockiert.length && !R.erlaubt && !R.schon ? L(' · hier ist kein Platz', ' · no room here') : !R.erlaubt ? L(' · Griff ziehen = erweitern', ' · drag a handle to expand') : ''   /* MARKTZUG */;
     const f0 = FLAECHE.get(SIM.flAt(P.start[0], P.start[1])), up = FLAECHE.FLDEF[d.fl].upFeld[(f0 && f0.typ === d.fl ? f0.lv : 1) - 1] * R.erlaubt; return nm + ': ' + R.text + L(' Felder', ' tiles') + (up ? ' · ' + L('Unterhalt', 'upkeep') + ' +' + Math.round(up) + '\u00a0G/' + L('Monat', 'month') : '') + w; }
   function pos() { if (pv.hidden || !window.G || !G.clientOf) return; rasDraw();   // 29-RASTER: [0] = Leinwand; erst alles messen, dann schreiben (kein Layout-Zwang je Griff)
     const cp = t => { const p = G.clientOf(t[0] * 16 + 8, t[1] * 16 + 8, 0); return [Math.round(p[0]), Math.round(p[1])]; }, e = P.cur || P.start, c = P.cnt ? pv.lastElementChild : null, w = [];

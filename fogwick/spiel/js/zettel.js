@@ -45,11 +45,26 @@ function icon(k, blass) {
 function naechste(h, test) { const hd = DB(h), hw = hd.w || 1, hh = hd.h || 1; let best = 1e9, bb = null;
   for (const b of S().b) { if (b === h || !test(b)) continue; const d = DB(b), g = gap(h.x, h.y, hw, hh, b.x, b.y, d.w || 1, d.h || 1); if (g < best) { best = g; bb = b; } } return { g: best, b: bb }; }
 const ringOf = (h, r, tb) => { const d = DB(h); return { x: h.x, y: h.y, w: d.w || 1, h: d.h || 1, r, t: tb ? { x: tb.x, y: tb.y, w: DB(tb).w || 1, h: DB(tb).h || 1 } : null }; };
-function busNah(h, z) { try { const BL = window.BUSLINIEN; if (!BL || !BL.linienAm || !z) return false; const H = S().b.filter(b => (b.t === 'stadtbus' || b.t === 'bushalt') && BL.linienAm(b).length);   /* 32-NAH */
-  const L1 = new Set(), L2 = new Set(); for (const b of H) { if (gapB(h, b) <= 5) for (const L of BL.linienAm(b)) L1.add(L); if (gapB(z, b) <= 5) for (const L of BL.linienAm(b)) L2.add(L); } for (const L of L1) if (L2.has(L)) return true; return false; } catch (e) { return false; } }
-function naheZeile(h, test, r, txt, named) { const n = naechste(h, test); if (!n.b) return { ic: 'kreis', t: txt, ring: ringOf(h, r) };
-  if (n.g <= r * 1.6 || busNah(h, n.b)) return { ic: 'ok', t: named ? bnB(n.b) : txt, ring: ringOf(h, r, n.b), sub: n.g > r * 1.6 ? tx('fr_zt_bus') : '' };   /* 32-NAH: „in der Nähe“ etwas weiter gefasst, Stadtbus verbindet */
-  return { ic: 'fuss', t: named ? bnB(n.b) : txt, sub: tx('fr_zt_weit'), ring: ringOf(h, r, n.b) }; }
+const NAHF = 1.6, BUSF = ['#d8443a', '#2f6fd0', '#2f9a52', '#8a4ac0', '#e07a24', '#1fa0a8'];   // 32-NAH2: Nähe-Zone = r × 1,6; Linienfarben wie buslinien.js
+const box4 = b => { const d = DB(b); return { x: b.x, y: b.y, w: d.w || 1, h: d.h || 1 }; };
+function busLinien(h, Z) {   // 32-NAH2: Linien, deren Halt in der Nähe-Zone des Hauses liegt und die wirklich fahren (≥ 2 Halte, Bus da) → [{ L, von, halte }]
+  try { const BL = root.BUSLINIEN; if (!BL || !BL.linienAm || !BL.rt || !S() || !S().b) return []; try { BL.sync && BL.sync(); } catch (e) { /* egal */ }
+    const o = [], seen = new Set();
+    for (const b of S().b) { if ((b.t !== 'stadtbus' && b.t !== 'bushalt') || b.closed || gapB(h, b) > Z) continue;
+      for (const L of BL.linienAm(b)) { const R = BL.rt(L.id), H = R && R.halte || []; if (seen.has(L.id) || H.length < 2 || !(L.busse > 0) || !H.includes(b)) continue; seen.add(L.id); o.push({ L, von: b, halte: H }); } }
+    return o; } catch (e) { return []; } }
+function busZiel(h, test, Z, BLs) {   // 32-NAH2: nächstes passendes Gebäude in der vollen Nähe-Zone (Z) um eine andere Haltestelle einer erreichbaren Linie
+  let best = null; for (const x of BLs || busLinien(h, Z)) for (const st of x.halte) { if (st === x.von) continue;
+    for (const b of S().b) { if (b === h || !test(b)) continue; const g = gapB(st, b); if (g <= Z && (!best || g < best.g)) best = { b, g, st, L: x.L, von: x.von }; } }
+  return best; }
+function busRing(ring, BLs, hit) { if (!BLs || !BLs.length) return ring; ring.bus = BLs.map(x => ({ col: BUSF[(x.L.farbe || 0) % BUSF.length], von: box4(x.von), halte: x.halte.map(box4), use: hit && hit.L === x.L ? x.halte.indexOf(hit.st) : -1 }));   /* 32-NAH2 */
+  if (hit) ring.via = box4(hit.st); return ring; }
+function naheZeile(h, test, r, txt, named) { const Z = Math.round(r * NAHF), n = naechste(h, test), BLs = busLinien(h, Z);   // 32-NAH2: Bus-Regel (Marcel 25.12.): Halt in der Zone → um jeden anderen Halt der Linie gilt die volle Zone
+  if (!n.b) return { ic: 'kreis', t: txt, ring: busRing(ringOf(h, Z), BLs) };
+  if (n.g <= Z) return { ic: 'ok', t: named ? bnB(n.b) : txt, ring: Object.assign(busRing(ringOf(h, Z, n.b), BLs), { tOk: 1 }), sub: '' };
+  const hit = busZiel(h, test, Z, BLs); if (hit) return { ic: 'ok', t: named ? bnB(hit.b) : txt, ring: Object.assign(busRing(ringOf(h, Z, hit.b), BLs, hit), { tOk: 1 }), sub: tx('fr_zt_bus') };
+  return { ic: 'fuss', t: named ? bnB(n.b) : txt, sub: tx('fr_zt_weit'), ring: busRing(ringOf(h, Z, n.b), BLs) }; }
+function nahOk(h, test, r) { const Z = Math.round(r * NAHF); return naechste(h, test).g <= Z || !!busZiel(h, test, Z); }   // 32-NAH2: dieselbe Regel für sim.js (Wünsche)
 const wohnSit = p => { try { return SIM().wohnSit(p) || {}; } catch (e) { return {}; } };
 const laerm = p => { const h = bOf(p.home); if (!h) return 0; try { return (SIM().effectsAt(h.x, h.y) || {}).laerm || 0; } catch (e) { return 0; } };
 const satis = p => { try { return (root.G && G.person && (G.person(p.id) || {}).satis) || []; } catch (e) { return []; } };
@@ -157,29 +172,92 @@ function rows(kind, p, lv, opt) {
 
 // ------------------------------------------------------------------------------------------------ Reichweiten-Ring: eigene Bildschirm-Ebene über der Welt (auch in der Übersicht), nur auf Tipp, 4 s
 let RING = null, CV = null, RAF = 0;
-function ring(r) { RING = Object.assign({ t0: performance.now(), dur: 4200 }, r); if (!RAF && typeof requestAnimationFrame !== 'undefined') RAF = requestAnimationFrame(tick); }
+function ring(r) { RING = Object.assign({ t0: performance.now(), dur: r && r.net ? Infinity : r && r.bus && r.bus.length ? 5600 : 4200 }, r); if (!RAF && typeof requestAnimationFrame !== 'undefined') RAF = requestAnimationFrame(tick); }   // 32-NAH2: mit Bus-Ringen länger, Busnetz bis „Weiter“
 function cv() { if (CV && CV.isConnected) return CV; CV = document.createElement('canvas'); CV.id = 'fr-ring'; CV.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:4'; document.body.appendChild(CV); return CV; }
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + Math.max(0, a).toFixed(3) + ')'; };
+const same = (A, B) => A && B && A.x === B.x && A.y === B.y;
+function busIco(g, X, Y, col, a, big) {   // 32-NAH2: kleines gezeichnetes Bus-Symbol (Pixel), Mitte X/Y
+  const s = big ? 2 : 1.5, w = Math.round(10 * s), h = Math.round(8 * s), x = Math.round(X - w / 2), y = Math.round(Y - h - 3 * s);
+  g.globalAlpha = a; g.fillStyle = '#1e140a'; g.fillRect(x - 2, y - 2, w + 4, h + 4); g.fillRect(Math.round(X) - 1, y + h, 2, Math.round(4 * s));   // Rand + Pfosten
+  g.fillStyle = col; g.fillRect(x, y, w, h); g.fillStyle = '#fff6e0'; const ww = Math.max(2, Math.round(2 * s)); for (let i = 0; i < 3; i++) g.fillRect(x + Math.round(s) + i * Math.round(3 * s), y + Math.round(s), ww, ww + 1);
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, y + h - Math.round(2 * s), w, Math.round(s)); g.fillStyle = '#1e140a'; g.fillRect(x + Math.round(s), y + h - Math.round(s), Math.round(2 * s), Math.round(2 * s)); g.fillRect(x + w - Math.round(3 * s), y + h - Math.round(s), Math.round(2 * s), Math.round(2 * s)); g.globalAlpha = 1; }
 function tick() {
   RAF = 0; const c = cv(), W = innerWidth, H = innerHeight; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const g = c.getContext('2d'); g.clearRect(0, 0, W, H);
-  if (!RING || !root.G || !G.clientOf) { RING = null; c.style.display = 'none'; return; } c.style.display = '';
-  const R = RING, t = (performance.now() - R.t0) / R.dur; if (t >= 1) { RING = null; c.style.display = 'none'; return; }
-  const a = Math.min(1, t * 6) * Math.min(1, (1 - t) * 4), P = (x, y) => { const q = G.clientOf(x * 16, y * 16, 0); return [Math.round(q[0]) + 0.5, Math.round(q[1]) + 0.5]; };
-  const x0 = R.x, y0 = R.y, x1 = R.x + R.w, y1 = R.y + R.h, r = R.r, pu = 0.85 + 0.15 * Math.sin(t * 18);
+  if (!RING || !root.G || !G.clientOf) { RING = null; c.style.display = 'none'; zurueck(); return; } c.style.display = '';
+  const R = RING, t = (performance.now() - R.t0) / R.dur; if (t >= 1) { RING = null; c.style.display = 'none'; zurueck(); return; }
+  if (BACK && root.ui && ui.open) { BACK = null; knopf(false); }   /* 32-NAH2: anderes Fenster aufgemacht → Spieler ist weiter */
+  if (R.net && root.ui && ui.open) { netZu(false); RAF = requestAnimationFrame(tick); return; }   // 32-NAH2: Busnetz – anderes Fenster → still beenden
+  const tt = R.net ? (performance.now() - R.t0) / 1000 : t * R.dur / 1000, a = R.net ? Math.min(1, tt * 3) : Math.min(1, t * 6) * Math.min(1, (1 - t) * 4), P = (x, y) => { const q = G.clientOf(x * 16, y * 16, 0); return [Math.round(q[0]) + 0.5, Math.round(q[1]) + 0.5]; };
+  const r = R.r, pu = 0.85 + 0.15 * Math.sin(tt * 4.3);
   const poly = (pts, fill, stroke, lw, dash) => { g.beginPath(); pts.forEach((q, i) => { const s = P(q[0], q[1]); if (i) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); }); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.setLineDash(dash || []); g.strokeStyle = stroke; g.lineWidth = lw || 2; g.stroke(); g.setLineDash([]); } };
-  const oct = [[x0 - r, y0], [x0, y0 - r], [x1, y0 - r], [x1 + r, y0], [x1 + r, y1], [x1, y1 + r], [x0, y1 + r], [x0 - r, y1]];
-  poly(oct, 'rgba(255,214,120,' + (0.24 * a).toFixed(3) + ')', 'rgba(50,28,8,' + (0.8 * a).toFixed(3) + ')', 5);   // dunkler Rand für Kontrast
-  poly(oct, null, 'rgba(255,232,150,' + (a * pu).toFixed(3) + ')', 3, [10, 6]);
-  poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], 'rgba(255,240,190,' + (0.5 * a).toFixed(3) + ')', 'rgba(255,248,215,' + a.toFixed(3) + ')', 3);   // das Zuhause
-  if (R.t) { const T = R.t, inR = gap(R.x, R.y, R.w, R.h, T.x, T.y, T.w, T.h) <= r; poly([[T.x, T.y], [T.x + T.w, T.y], [T.x + T.w, T.y + T.h], [T.x, T.y + T.h]], inR ? 'rgba(140,220,140,' + (0.35 * a).toFixed(3) + ')' : 'rgba(235,150,90,' + (0.35 * a).toFixed(3) + ')', inR ? 'rgba(200,255,200,' + a.toFixed(3) + ')' : 'rgba(255,196,150,' + a.toFixed(3) + ')', 2); }
+  const octOf = (B, rr) => [[B.x - rr, B.y], [B.x, B.y - rr], [B.x + B.w, B.y - rr], [B.x + B.w + rr, B.y], [B.x + B.w + rr, B.y + B.h], [B.x + B.w, B.y + B.h + rr], [B.x, B.y + B.h + rr], [B.x - rr, B.y + B.h]];
+  const mid = B => P(B.x + B.w / 2, B.y + B.h / 2), BUS = R.bus || [];
+  for (const L of BUS) L.halte.forEach((B, i) => { if (!R.net && same(B, L.von)) return; const o = octOf(B, r), hi = i === L.use;   // 32-NAH2: volle Nähe-Zone um jeden Halt der Linie – Füllung + dicker Rand in Linienfarbe
+    poly(o, rgba(L.col, (hi ? 0.3 : 0.2) * a), 'rgba(30,20,10,' + (0.6 * a).toFixed(3) + ')', 6); poly(o, null, rgba(L.col, a * (hi ? pu : 0.95)), 3.5, [10, 6]); });
+  for (const L of BUS) { g.beginPath(); L.halte.forEach((B, i) => { const s = mid(B); if (i) g.lineTo(s[0], s[1]); else g.moveTo(s[0], s[1]); }); g.lineJoin = 'round'; g.lineCap = 'round';   // Strecke
+    g.strokeStyle = 'rgba(30,20,10,' + (0.75 * a).toFixed(3) + ')'; g.lineWidth = 9; g.stroke(); g.strokeStyle = rgba(L.col, a); g.lineWidth = 5; g.stroke(); g.setLineDash([2, 10]); g.strokeStyle = 'rgba(255,246,224,' + (0.8 * a).toFixed(3) + ')'; g.lineWidth = 2; g.stroke(); g.setLineDash([]); }
+  if (!R.net) { const oct = octOf(R, r), x0 = R.x, y0 = R.y, x1 = R.x + R.w, y1 = R.y + R.h;
+    poly(oct, 'rgba(255,214,120,' + (0.24 * a).toFixed(3) + ')', 'rgba(50,28,8,' + (0.8 * a).toFixed(3) + ')', 5);   // dunkler Rand für Kontrast
+    poly(oct, null, 'rgba(255,232,150,' + (a * pu).toFixed(3) + ')', 3, [10, 6]);
+    poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], 'rgba(255,240,190,' + (0.5 * a).toFixed(3) + ')', 'rgba(255,248,215,' + a.toFixed(3) + ')', 3); }   // das Zuhause
+  for (const L of BUS) L.halte.forEach((B, i) => { const s = mid(B); busIco(g, s[0], s[1], L.col, a, same(B, L.von) || i === L.use || R.net && same(B, R.sel)); });
+  if (R.t) { const T = R.t, inR = R.tOk || gap(R.x, R.y, R.w, R.h, T.x, T.y, T.w, T.h) <= r; poly([[T.x, T.y], [T.x + T.w, T.y], [T.x + T.w, T.y + T.h], [T.x, T.y + T.h]], inR ? 'rgba(140,220,140,' + (0.45 * a).toFixed(3) + ')' : 'rgba(235,150,90,' + (0.45 * a).toFixed(3) + ')', 'rgba(30,20,10,' + (0.8 * a).toFixed(3) + ')', 4);
+    poly([[T.x, T.y], [T.x + T.w, T.y], [T.x + T.w, T.y + T.h], [T.x, T.y + T.h]], null, inR ? 'rgba(200,255,200,' + a.toFixed(3) + ')' : 'rgba(255,196,150,' + a.toFixed(3) + ')', 2); }
   RAF = requestAnimationFrame(tick);
 }
 function draw() { /* alt: render.js-Haken – Ring zeichnet jetzt die eigene Ebene */ }
-function zeigen(r) {   // Kamera fährt zum Haus und so weit heraus, dass der ganze Ring ins Bild passt; Ring 4 s
-  if (!r) return; ring(r); try { const cx = (r.x + r.w / 2) * 16, cy = (r.y + r.h / 2) * 16, C = root.G && G.cine; if (!C || !C.get || !C.set) return;
-    const F = C.get(), ext = (r.w + r.h + 2 * r.r) * 16, zt = Math.max(0.3, Math.min(F.z || 1, innerWidth * 0.86 / ext, innerHeight * 0.6 / (ext / 2))), t0 = performance.now();
-    const dz = F.z && zt < F.z && G.zoom ? Math.log(zt / F.z) / Math.log(1.3) : 0; let e0 = 0;   // G.zoom darf bis in die Übersicht (cine.set nur bis zMin)
+// 32-NAH2: „Zurück zur Akte“ – nach dem Ring öffnet die Akte wieder genau dort (Person, Reiter, Scroll); Knopf für sofort; nie mitten in einer Aktion
+let BACK = null, BTN = null, PDOWN = 0;
+if (typeof addEventListener !== 'undefined') { addEventListener('pointerdown', () => { PDOWN++; }, true); addEventListener('pointerup', () => { PDOWN = Math.max(0, PDOWN - 1); }, true); addEventListener('pointercancel', () => { PDOWN = 0; }, true); }
+const ruhig = () => { try { const u = root.ui; if (u && u.open) return false; if (root.G && (G.ghost || G.following)) return false; const tb = document.getElementById('tbar'); if (tb && !tb.hidden) return false; const pl = document.getElementById('place'); if (pl && !pl.hidden) return false;
+  for (const id of ['dlg', 'dialog', 'kdlg']) { const e = document.getElementById(id); if (e && !e.hidden && e.offsetParent) return false; } return true; } catch (e) { return false; } };
+const unten = () => 'bottom:calc(env(safe-area-inset-bottom,0px) + ' + (innerHeight <= 480 ? 64 : 92) + 'px)';
+function platz(el) {   // 32-NAH2: freien Platz suchen (unten bevorzugt, Mitte zuerst) – nie über Knöpfen, Karten, Leisten
+  try { el.style.left = '0px'; el.style.top = '0px'; el.style.bottom = 'auto'; el.style.transform = 'none'; el.style.visibility = 'hidden'; const w = Math.ceil(el.getBoundingClientRect().width), h = Math.ceil(el.getBoundingClientRect().height), W = innerWidth, H = innerHeight;
+    const OB = []; for (const id of ['bMenu', 'bMoney', 'bGoals', 'bBuild', 'klern']) { const e = document.getElementById(id); if (!e || e.hidden || !e.offsetParent) continue; const r = e.getBoundingClientRect(); if (!r.width) continue; const cs = getComputedStyle(e, '::before'), bw = parseFloat(cs.width) || 0, bh = cs.content && cs.content !== 'none' ? parseFloat(cs.height) || 0 : 0;   // Kreis-Knöpfe sind ::before über dem Schild
+      OB.push([Math.min(r.left, r.left + r.width / 2 - bw / 2) - 4, r.top - bh - 6, Math.max(r.right, r.left + r.width / 2 + bw / 2) + 4, r.bottom + 4]); }
+    const frei = (x, y) => { for (const o of OB) if (x < o[2] && x + w > o[0] && y < o[3] && y + h > o[1]) return false; for (let i = 0; i <= 4; i++) for (let j = 0; j <= 2; j++) { const e = document.elementFromPoint(x + 2 + (w - 4) * i / 4, y + 2 + (h - 4) * j / 2); if (e && e.tagName !== 'CANVAS' && e !== document.body && e !== document.documentElement && !(e.id === 'game' || e.id === 'stage')) return false; } return true; };
+    let best = null; for (let y = H - h - 8; y >= 50 && !best; y -= 12) { const xs = [Math.round((W - w) / 2)]; for (let x = 8; x <= W - w - 8; x += 16) xs.push(x); xs.sort((p, q) => Math.abs(p - (W - w) / 2) - Math.abs(q - (W - w) / 2)); for (const x of xs) if (frei(x, y)) { best = [x, y]; break; } }
+    if (!best) best = [Math.round((W - w) / 2), H - h - 100]; el.style.left = best[0] + 'px'; el.style.top = best[1] + 'px'; } catch (e) { /* egal */ } el.style.visibility = ''; }
+function knopf(on) { if (typeof document === 'undefined') return; if (!on) { if (BTN) BTN.remove(); BTN = null; return; } if (BTN && BTN.isConnected) return;
+  const T = en() ? 'Back to file' : 'Zurück zur Akte'; BTN = document.createElement('button'); BTN.id = 'fr-back'; BTN.type = 'button'; BTN.className = 'pri'; BTN.textContent = '‹ ' + T; BTN.setAttribute('aria-label', T);
+  BTN.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);' + unten() + ';z-index:30;min-height:44px;padding:6px 16px;font-size:16px;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.35)';
+  BTN.onclick = ev => { ev.stopPropagation(); RING = null; zurueck(true); }; document.body.appendChild(BTN); platz(BTN); }
+function zurueck(sofort) { const m = BACK; if (!m) return knopf(false);
+  if (!ruhig() && !(sofort && root.ui && !root.ui.open)) { BACK = null; return knopf(false); }   // Spieler macht gerade etwas anderes → nicht dazwischenfunken
+  if (PDOWN && !sofort) { setTimeout(() => zurueck(), 400); return; }   // Finger noch auf der Karte → kurz warten
+  BACK = null; knopf(false); try { root.ui && ui.akteZurueck ? ui.akteZurueck(m) : root.ui && ui.file({ id: m.id }); } catch (e) { /* egal */ } }
+function fit(bx, hFrac) {   // 32-NAH2: Kamera so weit heraus, dass das Kästchen bx (Felder) ganz ins Bild passt – gemessen in Bildschirm-Pixeln
+  try { const C = root.G && G.cine; if (!C || !C.get || !C.set || !G.clientOf) return; const F = C.get(), z0 = F.z || 1, cx = (bx[0] + bx[2]) / 2 * 16, cy = (bx[1] + bx[3]) / 2 * 16;
+    const Q = [[bx[0], bx[1]], [bx[2], bx[1]], [bx[2], bx[3]], [bx[0], bx[3]]].map(q => G.clientOf(q[0] * 16, q[1] * 16, 0)), xs = Q.map(q => q[0]), ys = Q.map(q => q[1]);
+    const w = Math.max(1, Math.max(...xs) - Math.min(...xs)), h = Math.max(1, Math.max(...ys) - Math.min(...ys)), zt = Math.max(0.3, Math.min(z0, z0 * innerWidth * 0.9 / w, z0 * innerHeight * (hFrac || 0.6) / h)), t0 = performance.now();
+    const dz = zt < z0 && G.zoom ? Math.log(zt / z0) / Math.log(1.3) : 0; let e0 = 0;   // G.zoom darf bis in die Übersicht (cine.set nur bis zMin)
     const step = () => { const q = Math.min(1, (performance.now() - t0) / 900), e = q < 0.5 ? 2 * q * q : 1 - Math.pow(-2 * q + 2, 2) / 2; if (dz) G.zoom(dz * (e - e0)); e0 = e; C.set(F.x + (cx - F.x) * e, F.y + (cy + 3 - F.y) * e, 0); if (q < 1 && RING) requestAnimationFrame(step); };
-    requestAnimationFrame(step); } catch (e) { /* egal */ }
-}
-root.ZETTEL = { icon, ring, zeigen, draw, tx, rows, stoerSet, jobPasst, wunschTyp, rel2, betriebB, jobTage, _nah: nah, get ringAn() { return !!RING; }, get _ring() { return RING; } };
+    requestAnimationFrame(step); } catch (e) { /* egal */ } }
+const bxAdd = (bx, B, rr) => { rr = rr || 0; bx[0] = Math.min(bx[0], B.x - rr); bx[1] = Math.min(bx[1], B.y - rr); bx[2] = Math.max(bx[2], B.x + B.w + rr); bx[3] = Math.max(bx[3], B.y + B.h + rr); return bx; };
+function zeigen(r, back) {   // Kamera fährt so weit heraus, dass Haus-Ring, Ziel und alle verbundenen Halte mit ihren vollen Ringen ins Bild passen
+  if (!r) return; BACK = back && back.id != null ? back : null; netZu(false); ring(r); knopf(!!BACK);
+  const bx = bxAdd([1e9, 1e9, -1e9, -1e9], r, r.r); if (r.t) bxAdd(bx, r.t); for (const L of r.bus || []) for (const B of L.halte) bxAdd(bx, B, r.r);   // 32-NAH2
+  fit(bx, 0.6); }
+// 32-NAH2: „Busnetz zeigen“ auf der Haltestellen-Karte – alle Halte der Linie(n) mit vollen Nähe-Ringen, Strecke, „Abgedeckt: X von Y Häusern“, bis „Weiter“
+let NET = null;
+if (typeof addEventListener !== 'undefined') addEventListener('resize', () => setTimeout(() => { if (BTN && BTN.isConnected) platz(BTN); if (NET && NET.el) platz(NET.el); }, 120));   // 32-NAH2: Drehen → neu einpassen
+function netZu(zurKarte) { const n = NET; NET = null; if (n && n.el) n.el.remove(); if (RING && RING.net) RING = null; if (zurKarte && n && n.b && root.ui && !ui.open && S() && S().b.includes(n.b)) try { ui.binfo(n.b); } catch (e) { /* egal */ } }
+function netz(b) { const BL = root.BUSLINIEN; if (!b || !BL || !BL.linienAm || !BL.rt) return false; try { BL.sync && BL.sync(); } catch (e) { /* egal */ }
+  const Ls = BL.linienAm(b).map(L => ({ L, H: (BL.rt(L.id) || {}).halte || [] })).filter(x => x.H.length >= 2); if (!Ls.length) return false;
+  const Z = Math.round(10 * NAHF), bus = Ls.map(x => ({ col: BUSF[(x.L.farbe || 0) % BUSF.length], von: null, halte: x.H.map(box4), use: -1 })), alle = [].concat(...Ls.map(x => x.H));
+  const hs = S().b.filter(h => !h.closed && (DB(h).cap || 0) > 0 && DB(h).cat === 'living'), ab = hs.filter(h => alle.some(st => gapB(h, st) <= Z)).length;
+  try { root.ui && ui.close(); } catch (e) { /* egal */ } BACK = null; knopf(false);
+  ring({ net: 1, r: Z, bus, sel: box4(b) }); const bx = [1e9, 1e9, -1e9, -1e9]; for (const B of alle) bxAdd(bx, box4(B), Z); fit(bx, innerHeight <= 480 ? 0.5 : 0.58);
+  const el = document.createElement('div'); el.id = 'fr-netz'; const T = en() ? { a: 'Covered: {x} of {y} homes', w: 'Continue', l: 'Line {n}' } : { a: 'Abgedeckt: {x} von {y} Häusern', w: 'Weiter', l: 'Linie {n}' };
+  el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);' + unten() + ';z-index:30;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:6px 8px 6px 12px;background:#fbf4df;border:2px solid #5a3414;box-shadow:0 2px 0 rgba(0,0,0,.35);color:#3a2410;font-size:15px;line-height:1.15';
+  const sw = Ls.map(x => '<i style="display:inline-block;width:12px;height:12px;margin:0 4px -1px 0;background:' + BUSF[(x.L.farbe || 0) % BUSF.length] + ';border:2px solid #1e140a"></i>' + fill(T.l, { n: x.L.id })).join(' &nbsp;');
+  el.innerHTML = '<span style="min-width:0"><b style="display:block">' + fill(T.a, { x: ab, y: hs.length }) + '</b><small style="opacity:.8">' + sw + '</small></span><button class="pri" type="button" style="min-height:44px;flex:none;padding:4px 16px;font-size:16px">' + T.w + '</button>';
+  el.querySelector('button').onclick = ev => { ev.stopPropagation(); try { root.SND && SND.play('klick'); } catch (e) { /* egal */ } netZu(true); };
+  document.body.appendChild(el); platz(el); NET = { b, el, ab, n: hs.length }; return true; }
+{ const inst = () => { const bi0 = root.G && G.buildingInfo; if (!bi0 || bi0._nah2) return; const f = function (b) { const o = bi0.apply(this, arguments);   // 32-NAH2: Knopf „Busnetz zeigen“ auf der Haltestellen-Karte
+    try { const BL = root.BUSLINIEN; if (o && b && (b.t === 'stadtbus' || b.t === 'bushalt') && BL && BL.linienAm && BL.linienAm(b).some(L => ((BL.rt(L.id) || {}).halte || []).length >= 2)) { o.actions = o.actions || []; if (!o.actions.some(a => a.id === 'busnetz')) o.actions.splice(Math.min(1, o.actions.length), 0, { id: 'busnetz', label: en() ? 'Show bus network' : 'Busnetz zeigen', fn: () => setTimeout(() => netz(b), 0) }); } } catch (e) { /* egal */ } return o; };
+    for (const k of Object.keys(bi0)) f[k] = bi0[k]; f._nah2 = 1; try { G.buildingInfo = f; } catch (e) { /* egal */ } };
+  if (typeof addEventListener !== 'undefined') { addEventListener('load', () => setTimeout(inst, 0)); setTimeout(inst, 1500); } }
+root.ZETTEL = { icon, ring, zeigen, nahOk, busLinien, netz, NAHF, get netzAn() { return !!NET; }, /* 32-NAH2 */ draw, tx, rows, stoerSet, jobPasst, wunschTyp, rel2, betriebB, jobTage, _nah: nah, get ringAn() { return !!RING; }, get _ring() { return RING; } };
 })(typeof window !== 'undefined' ? window : globalThis);

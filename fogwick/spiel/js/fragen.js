@@ -258,7 +258,7 @@ const RINGS = new Map();
 function bind(box, pid, redraw) {
   if (!box) return; const p = pById(pid);
   box.querySelectorAll('[data-frq]').forEach(b => b.onclick = () => { if (b.disabled) return; fragen(pid, b.dataset.frq); safe(() => root.SND && SND.play('klick')); redraw && redraw(); });
-  box.querySelectorAll('[data-frr]').forEach(b => b.onclick = () => { const r = RINGS.get(b.dataset.frr); if (!r) return; safe(() => root.SND && SND.play('klick')); safe(() => root.ui && ui.close()); Z().zeigen(r); safe(() => root.SIM.stat('frZeigen')); });
+  box.querySelectorAll('[data-frr]').forEach(b => b.onclick = () => { const r = RINGS.get(b.dataset.frr); if (!r) return; safe(() => root.SND && SND.play('klick')); const m = safe(() => root.ui && ui.akteMerk ? ui.akteMerk() : null, null); safe(() => root.ui && ui.close()); Z().zeigen(r, safe(() => root.ui && !ui.open ? m : null, null)); /* 32-NAH2: danach zurück zur Akte */ safe(() => root.SIM.stat('frZeigen')); });
   if (PEND && p && PEND.pid === p.id) { const P0 = PEND; PEND = null; setTimeout(() => { const L = p.lw; if (!L || !L.q) return; for (const [n, s] of P0.l) if (L.q[n]) L.q[n].s = s; }, 1400); }   // Tinten-Strich nur einmal
 }
 

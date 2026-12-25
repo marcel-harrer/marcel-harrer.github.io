@@ -205,7 +205,7 @@ const DB = b => { let d = BDEF[b.t]; if (d && d.lvs && b.lv > 1) d = d.lvs[Math.
 const SKIN = new Map(), skinD = (d, b) => { const lv = Math.min(4, b.lv || 1), j = b.skinLv === (b.lv || 1), k = lv + (j ? 'j' : ''); let e = SKIN.get(k); if (e && e.__p === d) return e;
   const sd = BDEF.dairyfarm && (BDEF.dairyfarm.lvs ? BDEF.dairyfarm.lvs[lv - 1] : BDEF.dairyfarm); e = Object.create(d); e.__p = d; if (sd) { e.au = sd.au; e.lg = sd.lg; e.fx = sd.fx; if (j) e.jobs = sd.jobs; } SKIN.set(k, e); return e; };
 const artT = b => b.skin === 'stall' && b.t === 'hof' ? 'dairyfarm' : b.t;   // 32-HOF: Bild und Tür des alten Kuhstalls
-const bn = b => (b && b.skin === 'stall' && b.t === 'hof' ? t('s_32h_mh' + Math.min(4, b.lv || 1)) /* 32-HOF: umgebauter Kuhstall heißt Milchhof */ : b && b.lv > 1 && BDEF[b.t] && BDEF[b.t].lvs ? t('s_b_' + b.t + '_' + Math.min(b.lv, BDEF[b.t].lvs.length)) : nm(b.t)) + (b && b.schild ? ' · ' + b.schild : '');   // FAM: Familienbetrieb „Hale & Daughter“
+const bn = b => b && b.eigName ? String(b.eigName) /* 32-NAME: eigener Name des Spielers */ : (b && b.skin === 'stall' && b.t === 'hof' ? t('s_32h_mh' + Math.min(4, b.lv || 1)) /* 32-HOF: umgebauter Kuhstall heißt Milchhof */ : b && b.lv > 1 && BDEF[b.t] && BDEF[b.t].lvs ? t('s_b_' + b.t + '_' + Math.min(b.lv, BDEF[b.t].lvs.length)) : nm(b.t)) + (b && b.schild ? ' · ' + b.schild : '');   // FAM: Familienbetrieb „Hale & Daughter“
 const bnm = bn;
 const nextLv = b => { const d = BDEF[b.t]; return d.lvs && (b.lv || 1) < d.lvs.length ? d.lvs[b.lv || 1] : null; };
 const LVART = { studentenheim: 'dorm', seniorenheim: 'senior', wohnwagen: 'wagen', huette: 'haus', siedlung: 'apt', polizei: 'pol', arzt: 'med', baeckerei: 'bak', spielplatz: 'play', kindergarten: 'kiga', schule: 'school', feuerwehr: 'fire', saegewerk: 'saw', schreinerei: 'join', moebelhaus: 'furn', steinbruch: 'quarry', baufirma: 'build', autohaendler: 'dealer', werkstatt: 'garage', taxi: 'taxi', eisdiele: 'ice', kino: 'cine', disco: 'disco', bowling: 'bowl', rollschuh: 'rink', spielhalle: 'arc', videothek: 'vid', muehle: 'mill', molkerei: 'dairy', metzgerei: 'butch', spedition: 'cargo', supermarkt: 'mart' };
@@ -1952,7 +1952,7 @@ function newApplicant(force) {
   S.queue.push(q); queueVis(); emit('event', { type: 'queue', q }); if (!force && pol().mode !== 'selbst') polApply(); return q;   // keine Meldung: die Bushaltestelle leuchtet
 }
 function wishOk(wish, home) {
-  const e = effectsAt(home.x, home.y), near = ts => S.b.some(b => ts.includes(b.t) && !b.closed && Math.abs(b.x - home.x) + Math.abs(b.y - home.y) <= 7);
+  const e = effectsAt(home.x, home.y), near = ts => S.b.some(b => ts.includes(b.t) && !b.closed && Math.abs(b.x - home.x) + Math.abs(b.y - home.y) <= 7) || !!(window.ZETTEL && ZETTEL.nahOk && (() => { try { return ZETTEL.nahOk(home, b => ts.includes(b.t) && !b.closed, 5); } catch (e) { return false; } })());   /* 32-NAH2: Stadtbus zählt auch beim Einzug */
   switch (wish) {
     case 'land': return !!DB(home).natur && e.laerm < 0.8;
     case 'laeden': return near(['kiosk', 'gemischt', 'baeckerei', 'cafe', 'videothek', 'farmstand', 'florist', 'pharmacy', 'diner']);
@@ -2120,7 +2120,7 @@ function wishNearest(tp, h) { const hd = DB(h), hw = hd.w || 1, hh = hd.h || 1; 
   for (const b of S.b) { if (b.t !== tp || b.closed) continue; const d = DB(b), g = wishGap(h.x, h.y, hw, hh, b.x, b.y, d.w || 1, d.h || 1); if (g < best) best = g; }
   const fl = BDEF[tp] && BDEF[tp].fl; if (fl && flOn()) for (const id of FLAECHE.liste(fl)) { const g = FLAECHE.abstand(id, h.x, h.y, hw, hh); if (g < best) best = g; }
   return best; }
-const wishHave = (tp, h) => wishNearest(tp, h) <= wishRange(tp);
+const wishHave = (tp, h) => wishNearest(tp, h) <= wishRange(tp) || !!(window.ZETTEL && ZETTEL.nahOk && (() => { try { return ZETTEL.nahOk(h, b => b.t === tp && !b.closed, wishRange(tp)); } catch (e) { return false; } })());   /* 32-NAH2: wie die Akte – Nähe-Zone r × 1,6, Stadtbus verbindet (nur großzügiger) */
 // erfüllen: voll (gerade gebaut) oder klein (war schon da / beim Laden) – kein Geld, kleine Belohnung, kein doppelter Zähler
 function wishGrant(w, p, small) { S.wishes = S.wishes.filter(x => x !== w); p.wish = null; if (window.LW) try { LW.onWish(p, w, small); } catch (e) { /* egal */ }   /* 27B-MENSCHEN: Erreicht-Liste */ p.glow = 3; P().mem(p, 'wunsch', { t: w.t }); P().bubble(p, 'herz', true);
   if (small) { p.fav = Math.min(100, p.fav + 8); p.mood = clamp(p.mood + 1, -10, 10); P().relief(p, 8); }
@@ -2131,7 +2131,8 @@ function wishSweep(full, later) { let n = 0, first = null; for (const w of [...S
   if (n && !full) { const m = n === 1 ? t('s_wishAuto', first) : t('s_wishAutoN', { n }); if (later) setTimeout(() => toast(m, true), 6000); else toast(m, true); } return n; }
 function ghostWish(tp, x, y) { const o = []; { const bw = window.BAUANTRAG && BAUANTRAG.wunsch(tp, x, y); if (bw) o.push(bw); }   /* BAUANTRAG: Traumplatz beim Verschieben */ if (S.gruend && S.gruend.t === tp) { const g = S.gruend, p = personById(g.pid), dist = Math.abs(x - g.wx) + Math.abs(y - g.wy); if (p) o.push({ name: p.first, hx: g.wx, hy: g.wy, r: 5, ok: dist <= 5, dist }); } for (const w of S.wishes) { if (w.t !== tp) continue; const p = personById(w.pid), h = p && bOf(p.home); if (!h) continue; const hd = DB(h), dist = wishGap(h.x, h.y, hd.w || 1, hd.h || 1, x, y, BDEF[tp].w || 1, BDEF[tp].h || 1); o.push({ name: p.first, hx: h.x, hy: h.y, r: wishRange(tp), ok: dist <= wishRange(tp), dist }); } return o; }   // WUNSCH: gleicher Abstand wie bei der Erfüllung
 function checkWishes(b) { const d = DB(b);   // WUNSCH: gleicher Abstand wie wishNearest
-  for (const w of [...S.wishes]) { if (w.t !== b.t) continue; const p = personById(w.pid), h = p && bOf(p.home); if (!h) continue; const hd = DB(h); if (wishGap(h.x, h.y, hd.w || 1, hd.h || 1, b.x, b.y, d.w || 1, d.h || 1) > wishRange(b.t)) continue; wishGrant(w, p, false); }
+  for (const w of [...S.wishes]) { if (w.t !== b.t) continue; const p = personById(w.pid), h = p && bOf(p.home); if (!h) continue; const hd = DB(h); if (wishGap(h.x, h.y, hd.w || 1, hd.h || 1, b.x, b.y, d.w || 1, d.h || 1) > wishRange(b.t) && !wishHave(b.t, h)) continue; wishGrant(w, p, false); }   /* 32-NAH2 */
+  if (b.t === 'stadtbus') setTimeout(() => { try { wishSweep(0); } catch (e) { /* egal */ } }, 1500);   /* 32-NAH2: neuer Halt → Wünsche, die jetzt per Bus nah sind */
 }
 // Eingreifen: Hilfe vom Rathaus für jemanden, der unter Druck steht
 function helpPerson(id) { const p = personById(id); if (!p) return false; if (S.gold < 40) { toast(t('notEnough')); return false; } S.gold -= 40; led('s_l_hilfe', -40); p.geld = Math.max(p.geld, 0) + (window.WOHL ? window.WOHL.hilfeBetrag(60) : 60); P().relief(p, 30);   /* WOHL */ p.mood = clamp(p.mood + 2, -10, 10); p.fav = Math.min(100, p.fav + 15); p.why = p.why.filter(w => w.k !== 'geldnot'); P().mem(p, 'spende'); P().bubble(p, 'herz', true); stat('helped'); fame(2); toast(t('s_helped', { n: p.first })); return true; }

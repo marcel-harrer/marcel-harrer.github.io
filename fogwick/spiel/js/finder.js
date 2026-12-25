@@ -128,6 +128,7 @@
   // ---------- Daten je Gebäude ----------
   const D = b => { try { return SIM.DB(b); } catch (e) { return (G.BDEF || {})[b.t] || {}; } };
   function bName(b) {
+    if (b.eigName) return String(b.eigName);   /* 32-NAME: eigener Name */
     const d = G.BDEF[b.t] || {}, I = window.I18N || {};
     if (b.lv > 1 && d.lvs) { const k = 's_b_' + b.t + '_' + Math.min(b.lv, d.lvs.length), v = (I[L()] || {})[k] || (I.de || {})[k]; if (v) return v; }
     try { return ui._bm.bName(b.t); } catch (e) { return b.t; }
@@ -300,7 +301,7 @@
       if (!known.has(b.t)) continue;
       if (typeSel && b.t !== typeSel) continue;
       if (chip !== 'all' && !CH[chip].includes(b.t)) continue;
-      if (m && !m[b.t]) continue;
+      if (m && !m[b.t] && !(b.eigName && norm(b.eigName).includes(norm(query).trim()))) continue;   /* 32-NAME: Suche findet den eigenen Namen */
       out.push(info(b, cnt));
     }
     const [cx, cy] = center(), dist = o => { const d = o.d; return Math.hypot(o.b.x + (d.w || 1) / 2 - cx, o.b.y + (d.h || 1) / 2 - cy); };
@@ -321,7 +322,7 @@
     if (o.inc == null) inc = '<span class="mut">' + esc(tr('dienst')) + (o.up ? ' · −' + fmt(o.up) + ' G' : '') + '</span>';
     else inc = '<span title="' + esc(tr(o.amp)) + '"><i class="' + o.amp + '"></i>' + (o.inc >= 0.5 ? '+' : '') + esc(tr('perDay', { g: fmt(o.inc) })) + '</span>';
     if (o.note) inc += '<em>' + esc(o.note) + '</em>';
-    if (o.b.id === selId) inc += '<button class="go" data-open="' + o.b.id + '">' + esc(tr('openB')) + ' ›</button>';
+    if (o.b.id === selId) inc += '<button class="go" data-open="' + o.b.id + '">' + esc(tr('openB')) + ' ›</button>' + (window.FIRMEN && FIRMEN.umbenennen ? '<button class="go" data-ren="' + o.b.id + '"><img src="' + FIRMEN.stift() + '" alt="" style="width:12px;height:12px;image-rendering:pixelated;vertical-align:-1px;margin-right:4px">' + esc(L() === 'en' ? 'Rename' : 'Umbenennen') + '</button>' : '');   /* 32-NAME */
     let th = ''; try { th = ui._bm.thumb(o.b.t); } catch (e) { /* egal */ }
     const pd = pins().includes(o.b.id);
     return '<div role="button" tabindex="0" class="fi-r' + (o.b.id === selId ? ' sel' : '') + (pd ? ' pd' : '') + '" data-id="' + o.b.id + '"><button class="pin' + (pd ? ' on' : '') + '" data-pin="' + o.b.id + '" aria-label="' + esc(tr(pd ? 'unpin' : 'pin')) + '" title="' + esc(tr(pd ? 'unpin' : 'pin')) + '"><img src="' + pinImg() + '" alt=""></button><span class="pic">' + (th ? '<img src="' + th + '" alt="">' : '') + '</span><b>' + esc(o.name) + '</b><small>' + esc(sub2 ? sub2 + ' · ' + sub : sub) + '</small><span class="inc">' + inc + '</span></div>';
@@ -718,7 +719,7 @@
     $('fi-list').onclick = e => { const fb = e.target.closest('.fi-fn'); if (fb && fb.dataset.ueb) { const a = fb.dataset.ueb; close(); ui.laeden({ art: a }); return; }   /* LADEN */ if (fb) { const f = SUCHWORT.fns(query)[+fb.dataset.fn]; if (f) { close(); f.go(); } return; }   // SUCHE
       const fk = e.target.closest('[data-fk]'); if (fk) { const k = fk.dataset.fk, v = fk.dataset.fv, a = pf[k]; pf[k] = a.includes(v) ? a.filter(x => x !== v) : a.concat([v]); plimit = 60; render(true); return; }   // 28-FILTER
       if (e.target.closest('[data-fback]')) { setView('list'); return; } if (e.target.closest('[data-freset]')) { pf.amin = pf.amax = null; for (const k of FK) pf[k] = []; render(true); return; }
-      const mo = e.target.closest('[data-more]'); if (mo) { plimit += 60; render(true); return; } const ak = e.target.closest('[data-akte]'); if (ak) { pselId = +ak.dataset.akte; pickP(pselId); return; } const pr = e.target.closest('[data-pid]'); if (pr) { pickP(+pr.dataset.pid); return; } const pn = e.target.closest('[data-pin]'); if (pn) { e.stopPropagation(); togglePin(+pn.dataset.pin); return; } const o = e.target.closest('[data-open]'); if (o) { const b = G.S.b.find(x => x.id === +o.dataset.open); if (b) openBuilding(b); return; } const r = e.target.closest('.fi-r'); if (r) pick(+r.dataset.id); };
+      const mo = e.target.closest('[data-more]'); if (mo) { plimit += 60; render(true); return; } const ak = e.target.closest('[data-akte]'); if (ak) { pselId = +ak.dataset.akte; pickP(pselId); return; } const pr = e.target.closest('[data-pid]'); if (pr) { pickP(+pr.dataset.pid); return; } const pn = e.target.closest('[data-pin]'); if (pn) { e.stopPropagation(); togglePin(+pn.dataset.pin); return; } { const rn = e.target.closest('[data-ren]'); if (rn) { e.stopPropagation(); FIRMEN.umbenennen(+rn.dataset.ren, () => render(true)); return; } }   /* 32-NAME */ const o = e.target.closest('[data-open]'); if (o) { const b = G.S.b.find(x => x.id === +o.dataset.open); if (b) openBuilding(b); return; } const r = e.target.closest('.fi-r'); if (r) pick(+r.dataset.id); };
     lastHtml = ''; setMode(mode); syncBtn();
     hoehe(); requestAnimationFrame(hoehe);   /* 31-WUNSCH2 */
     clearInterval(refT); refT = setInterval(() => { if (!card) return clearInterval(refT); if (visible($('sheet')) || (window.STORY && STORY.showing)) { close(); return; } if (document.activeElement === q) return; if (mode === 'bew' && (performance.now() - lastScroll < 1500 || ++refN % 4)) return; render(); }, 1500);

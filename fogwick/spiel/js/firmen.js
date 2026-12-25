@@ -32,7 +32,7 @@ const fOf = id => (D().l || []).find(f => f.id === id);
 const bn = b => safe(() => SIM.bn(b), b.t);
 const pName = p => p ? safe(() => PEOPLE.name(p), p.first || '') : '';
 const DB = b => safe(() => SIM.DB(b), G.BDEF[b.t]) || {};
-const lvMax = b => (G.BDEF[b.t] && G.BDEF[b.t].lvs ? G.BDEF[b.t].lvs.length + 1 : 1);
+const lvMax = b => (G.BDEF[b.t] && G.BDEF[b.t].lvs ? G.BDEF[b.t].lvs.length : 1);   /* 32-FIRMA: lvs enthält schon Stufe 1 (war +1 → „Stufe 4/5“) */
 const stadtL = () => D().l.filter(f => !f.own);
 const memCap = f => f.own ? CFG.bewMax : CFG.memStadt.find(x => S().people.length >= x[0])[1];
 const room = f => f.mem.length < memCap(f);
@@ -264,8 +264,21 @@ function css32() { if (document.getElementById('fi32-css')) return; const s = do
   + '#sheet .fi-in{display:block;width:100%;box-sizing:border-box;min-height:44px;font:inherit;font-size:17px;padding:4px 10px;margin:6px 0 2px;border:2px solid #6b4a24;border-radius:6px;background:#fffaf0;color:#3a2410}'
   + '#sheet .fi-lgw{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:2px 0 6px}#sheet .fi-lgw button{min-height:44px;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:none}#sheet .fi-lgw button.on{background:linear-gradient(#ffe9a8,#f3cf74);border-color:#7a4a10}#sheet .fi-lgw img{width:32px;height:32px;image-rendering:pixelated}'
   + '#sheet .fi-id{border:2px solid #6b4a24;border-radius:6px;background:#fff6da;padding:6px 8px;margin:6px 0;display:flex;flex-direction:column;gap:6px}#sheet .fi-id p{margin:0;font-size:14px;line-height:1.25}#sheet .fi-id>button{min-height:44px;align-self:flex-start;padding:2px 12px;font-size:15px;max-width:100%;white-space:normal}'
-  + '#sheet .fi-ch span.a{cursor:pointer;background:#fff3d0}#sheet .fi-ch span.a.on{box-shadow:0 0 0 2px #c89a1e}#sheet .fi-ch span.n{border-style:dashed;color:#6b4a24}#sheet .fi-on{opacity:.55;border:2px dashed rgba(74,42,18,.4);border-radius:6px;margin-top:8px}#sheet .fi-ic{width:16px;height:16px;image-rendering:pixelated;vertical-align:-2px}#sheet .fi-bt button.pri{flex:1 1 auto}'
+  + '#sheet .fi-ch span.a{cursor:pointer;background:#fff3d0}#sheet .fi-ch span.a.on{box-shadow:0 0 0 2px #c89a1e}#sheet .fi-ch span.n{border-style:dashed;color:#6b4a24}#sheet .fi-r.zg{grid-template-columns:40px minmax(0,1fr) auto 40px}#sheet .fi-zg{width:40px;height:40px;min-height:40px;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:none}#sheet .fi-zg img{width:24px;height:24px;image-rendering:pixelated}#sheet .fi-vt{border-bottom:1px solid rgba(74,42,18,.35);padding-bottom:2px;font-size:14px;opacity:.95}#sheet .fi-on{opacity:.55;border:2px dashed rgba(74,42,18,.4);border-radius:6px;margin-top:8px}#sheet .fi-ic{width:16px;height:16px;image-rendering:pixelated;vertical-align:-2px}#sheet .fi-bt button.pri{flex:1 1 auto}'
   + '@media (orientation:landscape) and (max-height:520px){#sheet .fi-tabs button{min-height:36px}#sheet .fi-lgw{grid-template-columns:repeat(12,minmax(0,1fr))}#sheet .fi-lgw button{min-height:40px}#sheet .fi-lgw img{width:24px;height:24px}}';
+  s.textContent += '#sheet.kfi32{--fz:1}#sheet.kfi32.kbigt{--fz:1.18}'   /* 32-FIRMA: Grundgrößen wie die Gebäudekarte (Zeilen 16–17 px), „Größere Schrift“ aus dem Hauptmenü ×1,18 */
+    + '#sheet.kfi32 .lad-tabs button{font-size:calc(16px * var(--fz));min-height:calc(44px * var(--fz))}#sheet.kfi32 .fi-tabs b{font-size:calc(13px * var(--fz))}'
+    + '#sheet.kfi32 .fi-h{font-size:calc(16px * var(--fz));line-height:1.3}#sheet.kfi32 .fi-k b{font-size:calc(20px * var(--fz))}#sheet.kfi32 .fi-k small{font-size:calc(15px * var(--fz))}#sheet.kfi32 .fi-lg{width:40px;height:40px}'
+    + '#sheet.kfi32 .fi-r{min-height:calc(58px * var(--fz))}#sheet.kfi32 .fi-r b{font-size:calc(17px * var(--fz))}#sheet.kfi32 .fi-r small{font-size:calc(14px * var(--fz))}#sheet.kfi32 .fi-r em{font-size:calc(16px * var(--fz))}#sheet.kfi32 .fi-r img{width:36px;height:36px}'
+    + '#sheet.kfi32 .fi-sh{font-size:calc(16px * var(--fz))}#sheet.kfi32 .fi-sh small{font-size:calc(13px * var(--fz))}#sheet.kfi32 .fi-id p{font-size:calc(16px * var(--fz))}#sheet.kfi32 .fi-in{font-size:calc(18px * var(--fz))}'
+    + '#sheet.kfi32 .fi-bt button{flex:0 1 auto;font-size:calc(16px * var(--fz));min-height:calc(44px * var(--fz));padding:2px 14px}#sheet.kfi32 .fi-bt button[data-fa="zur"]{min-height:40px;padding:2px 12px}#sheet.kfi32 .fi-mn button{font-size:calc(15px * var(--fz))}'
+    + '#sheet.kfi32 .fi-pl{grid-template-columns:calc(78px * var(--fz)) minmax(0,1fr);gap:6px 8px}#sheet.kfi32 .fi-pl>span{font-size:calc(13px * var(--fz))}#sheet.kfi32 .fi-ch span{font-size:calc(15px * var(--fz));padding:2px 10px}'
+    + '#sheet.kfi32 .fi-x{flex:0 1 150px;width:150px;min-height:calc(64px * var(--fz));padding-left:38px}#sheet.kfi32 .fi-x i{width:32px;height:32px;top:calc(50% - 16px)}#sheet.kfi32 .fi-x b{font-size:calc(14px * var(--fz))}#sheet.kfi32 .fi-x u{font-size:calc(13px * var(--fz))}'
+    + '@media (min-width:900px) and (min-height:600px){#sheet.kfi32 .fi-x{flex-basis:200px;width:200px;min-height:calc(76px * var(--fz));padding-left:48px}#sheet.kfi32 .fi-x i{width:40px;height:40px;top:calc(50% - 20px)}#sheet.kfi32 .fi-x b{font-size:calc(16px * var(--fz))}}'
+    + '@media (orientation:portrait){#sheet.kfi32 .fi-kp{flex:none;max-height:44vh;overflow-y:auto;overscroll-behavior:contain}}'   /* kleines Handy + große Schrift: Kopf scrollt selbst, Liste bleibt sichtbar */
+    + '@media (orientation:landscape) and (max-height:520px){#sheet.kfi32{--fz:.9}#sheet.kfi32.kbigt{--fz:1.04}#sheet.kfi32 .fi-x{flex-basis:120px;width:120px}}'
+    + '#fn-back{position:fixed;inset:0;z-index:118;background:rgba(20,12,4,.45)}#fn-card{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:119;width:min(92vw,380px);box-sizing:border-box;padding:12px 14px;border:3px solid #8a5228;border-radius:10px;background:#f7e8c8;color:#3a2410;box-shadow:0 6px 0 rgba(0,0,0,.3);display:flex;flex-direction:column;gap:8px;font-size:16px}'
+    + '#fn-card h3{margin:0;font-size:19px;font-weight:400;display:flex;align-items:center;gap:8px}#fn-card h3 img{width:20px;height:20px;image-rendering:pixelated}#fn-card input{min-height:44px;font:inherit;font-size:18px;padding:4px 10px;border:2px solid #6b4a24;border-radius:6px;background:#fffaf0;color:#3a2410}#fn-card small{font-size:13px;opacity:.8}#fn-card .r{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}#fn-card .r button{min-height:44px;padding:2px 14px;font-size:16px}';
   document.head.appendChild(s); }
 const thumb = tp => safe(() => ui._bm.thumb(tp), '');
 function zeile(I) { const sub = [I.inhaber, fill(L('{n}/{m} Betriebe', '{n}/{m} businesses'), { n: I.mem.length, m: I.cap }), fill(L('Stufe {s}/3', 'Level {s}/3'), { s: I.stufe })].join(' · ');
@@ -356,12 +369,47 @@ const RT = { betr: ['Betriebe', 'Businesses'], fir: ['Firmen', 'Companies'], and
 const act = (b, id) => b ? ((safe(() => G.buildingInfo(b).actions, []) || []).find(a => a.id === id) || null) : null;
 const kp = (h, back) => '<div class="fi-kp">' + (back ? '<div class="fi-bt"><button class="ghost" data-fa="zur">‹ ' + esc(back) + '</button></div>' : '') + (h || '') + '</div>';
 const leer = t => '<p class="lad-msg">' + esc(t) + '</p>';
+// 32-FIRMA: Listen nach Vierteln (VIERTEL.of, sonst „Außerhalb“), darin nach Art und Name; Knopf „Zeigen“ je Eintrag
+const vtl = b => safe(() => { const V = window.VIERTEL; if (!V) return ''; const v = V.of(b.id); if (v) return typeof v === 'string' ? v : v.name || '';
+  let best = null, bd = 15; for (const q of V.list() || []) { if (!q.center) continue; const d = Math.abs(q.center[0] - b.x - 1) + Math.abs(q.center[1] - b.y - 1); if (d < bd) { bd = d; best = q; } }   /* Läden stehen oft am Rand eines Wohnviertels: nächstes Viertel (≤ 14 Felder) */
+  return best ? fill(L('bei {v}', 'near {v}'), { v: best.name }) : ''; }, '') || '';
+function grpV(items) { const m = new Map(); for (const it of items) { const k = vtl(it.b); if (!m.has(k)) m.set(k, []); m.get(k).push(it); }
+  const ks = [...m.keys()].sort((a, c) => (a ? 0 : 1) - (c ? 0 : 1) || a.localeCompare(c)); let h = '';
+  for (const k of ks) { const L0 = m.get(k).sort((a, c) => bn(a.b).localeCompare(bn(c.b)) || a.b.t.localeCompare(c.b.t) || a.b.id - c.b.id);
+    h += '<h3 class="fi-sh fi-vt"><span>' + esc(k || L('Außerhalb', 'Outside the districts')) + '</span><small>' + L0.length + '</small></h3>' + L0.map(x => x.h).join(''); }
+  return h; }
+let zgI = '';
+const zgIc = () => { if (zgI) return zgI; const c = document.createElement('canvas'); c.width = 12; c.height = 12; const x = c.getContext('2d'), P = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+  const R = ['...KKKK.....', '..KBBBBK....', '.KBWWbbBK...', 'KBWbbbbbBK..', 'KBbbbbbbBK..', 'KBbbbbbbBK..', 'KBbbbbbbBK..', '.KBbbbbBK...', '..KBBBBKH...', '...KKKKHHH..', '........HHH.', '.........HH.'], C = { K: '#3a2410', B: '#8a5a2a', b: '#bfe4f0', W: '#ffffff', H: '#6b4a24' };
+  R.forEach((r, j) => { for (let i = 0; i < 12; i++) { const ch = r[i]; if (ch !== '.') P(i, j, 1, 1, C[ch]); } });   /* gezeichnete Lupe: „Zeigen“ */
+  try { zgI = c.toDataURL(); } catch (e) { zgI = ''; } return zgI; };
+const zgB = id => '<button type="button" class="fi-zg ghost" data-zg="' + id + '" title="' + esc(L('Zeigen', 'Show')) + '" aria-label="' + esc(L('Zeigen', 'Show')) + '"><img src="' + zgIc() + '" alt=""></button>';
+let zgM = null;
+const bigT = () => safe(() => !!JSON.parse(localStorage.getItem('fogwick_settings') || '{}').big, false);   /* „Größere Schrift“ (Hauptmenü, menu.js) */
+// 32-NAME: Gebäude umbenennen – b.eigName (höchstens 24 Zeichen, leer = Standardname), sim.js bn() zeigt ihn überall
+let stI = ''; const stift = () => { if (stI) return stI; const c = document.createElement('canvas'); c.width = c.height = 12; const x = c.getContext('2d');
+  const R = ['.........KK.', '........KRRK', '.......KYKRK', '......KYYYK.', '.....KYYYK..', '....KYYYK...', '...KYYYK....', '..KYYYK.....', '.KWYYK......', '.KWWK.......', 'KDKK........', 'KK..........'], C = { K: '#3a2410', R: '#e07070', Y: '#f2c046', W: '#f6e2b8', D: '#2a2420' };
+  R.forEach((r, j) => { for (let i = 0; i < 12; i++) { const ch = r[i]; if (ch !== '.') { x.fillStyle = C[ch]; x.fillRect(i, j, 1, 1); } } }); try { stI = c.toDataURL(); } catch (e) { stI = ''; } return stI; };
+const typN = b => safe(() => ui._bm.bName(b.t), b.t);
+function umbenennen(bid, nach) { const b = bOf(bid); if (!b) return; css(); for (const id of ['fn-card', 'fn-back']) { const o = document.getElementById(id); if (o) o.remove(); }
+  const bk = document.createElement('div'); bk.id = 'fn-back'; const c = document.createElement('div'); c.id = 'fn-card'; const zu = () => { c.remove(); bk.remove(); };
+  const alt = b.eigName || ''; delete b.eigName; const std = bn(b); if (alt) b.eigName = alt;
+  c.innerHTML = '<h3><img src="' + stift() + '" alt="">' + esc(L('Gebäude umbenennen', 'Rename building')) + '</h3><div>' + esc(fill(L('Eigener Name für „{b}“:', 'Your own name for “{b}”:'), { b: std })) + '</div><input maxlength="24" autocomplete="off"><small>' + esc(L('Leer lassen = wieder der normale Name.', 'Leave empty = back to the usual name.')) + '</small><div class="r"><button type="button" class="ghost fn-n">' + esc(L('Abbrechen', 'Cancel')) + '</button><button type="button" class="pri fn-y">OK</button></div>';
+  document.body.appendChild(bk); document.body.appendChild(c); const inp = c.querySelector('input'); inp.value = alt; inp.placeholder = std; setTimeout(() => { try { inp.focus(); inp.select(); } catch (e) { /* egal */ } }, 30);
+  for (const el of [c, bk]) el.addEventListener('pointerdown', e => e.stopPropagation()); bk.onclick = zu;
+  const ok = () => { const v = String(inp.value || '').replace(/\s+/g, ' ').trim().slice(0, 24); if (v && v !== std) b.eigName = v; else delete b.eigName; zu(); cache.k = ''; IC.k = ''; klick(); safe(() => SIM.saveSoon && SIM.saveSoon()); if (nach) safe(nach); };
+  c.querySelector('.fn-n').onclick = zu; c.querySelector('.fn-y').onclick = ok; inp.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); else if (e.key === 'Escape') zu(); e.stopPropagation(); }); }
+function zeige(id) { const b = bOf(id); if (!b) return; const s = document.querySelector('#sheet #ladl'); zgM = { a: Object.assign({}, ansicht, { sc: s ? s.scrollTop : 0 }), t: performance.now() }; safe(() => ui.close());
+  setTimeout(() => { safe(() => { if (window.FINDER && FINDER.flyTo) { FINDER.flyTo(b); FINDER.markB && FINDER.markB(b); } else { const d = G.BDEF[b.t] || { w: 1, h: 1 }; G.focus((b.x + d.w / 2) * 16, (b.y + d.h / 2) * 16); } }); }, 30);
+  let weg = 0; const pd = () => { weg = 1; }; addEventListener('pointerdown', pd, true);   /* Spieler tippt selbst → nicht dazwischenfunken, Menü öffnet beim nächsten Tipp aufs Firmenschild an derselben Stelle */
+  setTimeout(() => { removeEventListener('pointerdown', pd, true); if (!weg && !(window.ui && ui.open) && zgM) menu({ keep: 1 }); }, 2300); }
 function bRow(o, b, F) { const fm = ofB(b), g = Math.round((o.plusTag || 0) + (o.firmaTag || 0)), pb = ((o.gruendeT || []).find(t => / −\d/.test(t)) || '').replace(/\s[+−]\d+\s%$/, '') || ((o.gruende || []).includes('personal') ? L('Stellen unbesetzt', 'Jobs unfilled') : '');
   const voll = !!(b.firma && fm && !fm.own), anF = !b.firma && fm && !fm.own ? fm : null;
-  const sub = [fill(L('Stufe {l}/{m}', 'Level {l}/{m}'), { l: o.lv, m: o.lvMax }), o.art === 'pacht' || o.art === 'firma_bew' ? fill(L('Pacht: {n}', 'Lease: {n}'), { n: o.owner ? o.owner.name.split(' ')[0] : '' }) : voll ? fill(L('Firma {l}/3', 'Company {l}/3'), { l: o.flv || 1 }) : anF ? L('angeschlossen', 'linked') : ''].filter(Boolean).join(' · ');
-  let h = '<div class="fi-r' + (ansicht.mb === b.id ? ' on' : '') + '" role="button" tabindex="0" data-bb="' + b.id + '"><img src="' + thumb(b.t) + '" alt=""><span><b>' + esc(bn(b)) + '</b><small>' + esc(sub) + '</small>' + (pb && typeof pb === 'string' ? '<small class="w">' + esc(pb) + '</small>' : '') + '</span><em class="' + (g <= -0.5 ? 'm' : '') + '">' + esc(sg(g)) + '<small>' + esc(L('G/Tag', 'G/day')) + '</small></em></div>';
+  const sub = [fill(L('Stufe {l}/{m}', 'Level {l}/{m}'), { l: o.lv, m: lvMax(b) }), o.art === 'pacht' || o.art === 'firma_bew' ? fill(L('Pacht: {n}', 'Lease: {n}'), { n: o.owner ? o.owner.name.split(' ')[0] : '' }) : voll ? fill(L('„{f}“ {l}/3', '“{f}” {l}/3'), { f: fm.name, l: o.flv || 1 }) : anF ? fill(L('dabei bei „{f}“', 'linked to “{f}”'), { f: anF.name }) : L('ohne Firma', 'no company')].filter(Boolean).join(' · ');
+  const sub2 = b.eigName ? typN(b) + ' · ' + sub : sub;
+  let h = '<div class="fi-r zg' + (ansicht.mb === b.id ? ' on' : '') + '" role="button" tabindex="0" data-bb="' + b.id + '"><img src="' + thumb(b.t) + '" alt=""><span><b>' + esc(bn(b)) + '</b><small>' + esc(sub2) + '</small>' + (pb && typeof pb === 'string' ? '<small class="w">' + esc(pb) + '</small>' : '') + '</span><em class="' + (g <= -0.5 ? 'm' : '') + '">' + esc(sg(g)) + '<small>' + esc(L('G/Tag', 'G/day')) + '</small></em>' + zgB(b.id) + '</div>';
   if (ansicht.mb !== b.id) return h; const bt = [], hin = [];
-  bt.push('<button class="ghost" data-ba="sehen" data-b="' + b.id + '">' + esc(L('Ansehen', 'View')) + '</button>');
+  bt.push('<button class="ghost" data-ba="sehen" data-b="' + b.id + '">' + esc(L('Ansehen', 'View')) + '</button>'); bt.push('<button class="ghost" data-ba="ren" data-b="' + b.id + '"><img class="fi-ic" src="' + stift() + '" alt=""> ' + esc(L('Umbenennen', 'Rename')) + '</button>');   /* 32-NAME */
   if (voll) bt.push('<button class="ghost" data-ba="raus" data-b="' + b.id + '">' + esc(fill(L('Aus der Firma nehmen (+{g} G)', 'Take out of the company (+{g} G)'), { g: fmt(einsatz(b)) })) + '</button>');
   else if (!b.firma && b.betrieb === 'stadt' && istF(b)) { const K = kannF(b);
     if (anF) bt.push('<button class="ghost" data-ba="abk" data-b="' + b.id + '">' + esc(fill(L('Von „{f}“ lösen', 'Unlink from “{f}”'), { f: anF.name })) + '</button>');
@@ -373,12 +421,9 @@ function bRow(o, b, F) { const fm = ofB(b), g = Math.round((o.plusTag || 0) + (o
   if (act(b, 'stadt') && b.betrieb === 'pacht') bt.push('<button class="ghost" data-ba="stadt" data-b="' + b.id + '">' + esc(L('Pacht kündigen', 'End the lease')) + '</button>');
   if (fm && !fm.own && act(b, 'pacht')) hin.push(L('Verpachten geht erst ohne Firma.', 'Leasing out only works without a company.'));
   return h + '<div class="fi-mn">' + bt.join('') + (hin.length ? '<p class="fi-h">' + esc(hin.join(' · ')) + '</p>' : '') + '</div>'; }
-function vBetr() { liste(); const R = safe(() => SIM.betriebe(), []) || [], by = new Map(R.map(o => [o.id, o])), used = new Set(); let h = '';
-  const sec = (head, ids) => { const rs = ids.map(id => { const o = by.get(id), b = bOf(id); if (!o || !b) return ''; used.add(id); return bRow(o, b); }).join(''); if (rs) h += head + rs; };
-  for (const f of stadtL()) sec('<h3 class="fi-sh" data-fid="' + f.id + '"><img src="' + logo(f.logo) + '" alt=""><span>' + esc(f.name) + '</span><small>' + esc(fill(L('{n}/{m} Betriebe ›', '{n}/{m} businesses ›'), { n: f.mem.length, m: memCap(f) })) + '</small></h3>', f.mem.concat(anL(f).map(b => b.id)));
-  sec('<h3 class="fi-sh">' + esc(L('Ohne Firma', 'No company')) + '</h3>', R.filter(o => o.art === 'stadt' && !used.has(o.id)).map(o => o.id));
-  sec('<h3 class="fi-sh">' + esc(L('Verpachtet', 'Leased out')) + '</h3>', R.filter(o => (o.art === 'pacht' || o.art === 'firma_bew') && !o.eigen && !used.has(o.id)).map(o => o.id));
-  return '<div class="fi-l body" id="ladl">' + (h || leer(L('Noch keine Betriebe. Bau einen Laden – dann steht er hier.', 'No businesses yet. Build a shop and it shows up here.'))) + '</div>'; }
+function vBetr() { liste(); const R = safe(() => SIM.betriebe(), []) || [];
+  const it = R.filter(o => !o.eigen && (o.art === 'stadt' || o.art === 'firma_stadt' || o.art === 'pacht' || o.art === 'firma_bew')).map(o => { const b = bOf(o.id); return b ? { b, h: bRow(o, b) } : null; }).filter(Boolean);
+  return '<div class="fi-l body" id="ladl">' + (it.length ? grpV(it) : leer(L('Noch keine Betriebe. Bau einen Laden – dann steht er hier.', 'No businesses yet. Build a shop and it shows up here.'))) + '</div>'; }
 function vFir() { const R = liste().filter(x => !x.own), F = frei(), voll = stadtL().length >= CFG.stadtMax, sum = R.reduce((s, x) => s + x.erg, 0);
   const hin = !F.ok ? F.t : voll ? L('Schon 3 Firmen – neue Betriebe nimmst du in eine Firma auf (Firma antippen, dann „+“).', 'Already 3 companies – add new businesses to one of them (tap a company, then “+”).') : '';
   return kp('<div class="fi-k"><b>' + esc(fill(L('{n} von {m} Firmen', '{n} of {m} companies'), { n: R.length, m: CFG.stadtMax })) + '</b>' + (R.length ? '<small>' + esc(fill(L('zusammen {g} G/Tag', 'together {g} G/day'), { g: sg(sum) })) + '</small>' : '') + '</div>'
@@ -392,10 +437,10 @@ function vIdeen() { const I = ideen();
 function vWahl() { const f = ansicht.fid && fOf(ansicht.fid);
   if (ansicht.an && f) { const C = S().b.filter(b => anOk(b) && b.vb !== f.id).sort((a, c) => (a.t === 'hof' ? 0 : 1) - (c.t === 'hof' ? 0 : 1) || (c.lv || 1) - (a.lv || 1));
     return kp('<p class="fi-h">' + esc(fill(L('Welcher Betrieb soll zu „{f}“ gehören? Ohne Firmen-Stufe, kleiner Betrag je Stufe, beim Lösen zurück.', 'Which business should belong to “{f}”? No company level, a small amount per level, refunded when unlinking.'), { f: f.name })) + '</p>', f.name)
-      + '<div class="fi-l body" id="ladl">' + (C.length ? C.map(b => { const o = ofB(b); return '<div class="fi-r" data-fan="' + b.id + '"><img src="' + thumb(b.t) + '" alt=""><span><b>' + esc(bn(b)) + '</b><small>' + esc(fill(L('Stufe {l}/{m}', 'Level {l}/{m}'), { l: b.lv || 1, m: lvMax(b) }) + (o ? ' · ' + fill(L('jetzt bei „{f}“', 'now with “{f}”'), { f: o.name }) : '')) + '</small></span><em>' + esc(fmt(anKost(b))) + '<small>G</small></em></div>'; }).join('') : leer(L('Kein freier Stadtbetrieb.', 'No free town business.'))) + '</div>'; }
+      + '<div class="fi-l body" id="ladl">' + (C.length ? grpV(C.map(b => { const o = ofB(b); return { b, h: '<div class="fi-r zg" data-fan="' + b.id + '"><img src="' + thumb(b.t) + '" alt=""><span><b>' + esc(bn(b)) + '</b><small>' + esc(fill(L('Stufe {l}/{m}', 'Level {l}/{m}'), { l: b.lv || 1, m: lvMax(b) }) + (o ? ' · ' + fill(L('jetzt bei „{f}“', 'now with “{f}”'), { f: o.name }) : '')) + '</small></span><em>' + esc(fmt(anKost(b))) + '<small>G</small></em>' + zgB(b.id) + '</div>' }; })) : leer(L('Kein freier Stadtbetrieb.', 'No free town business.'))) + '</div>'; }
   const C = kandidaten(ansicht.fid);
   return kp('<p class="fi-h">' + esc(f ? L('Welcher Betrieb kommt dazu? Gleicher Preis wie eine Gründung.', 'Which business joins? Same price as founding.') : L('Welcher Betrieb wird die neue Firma? Ab Gebäude-Stufe 2.', 'Which business becomes the new company? From building level 2.')) + '</p>', f ? f.name : L('Firmen', 'Companies'))
-    + '<div class="fi-l body" id="ladl">' + (C.length ? C.map(x => '<div class="fi-r' + (x.ok ? '' : ' no') + '" data-fw="' + x.b.id + '"><img src="' + thumb(x.b.t) + '" alt=""><span><b>' + esc(bn(x.b)) + '</b><small>' + esc(x.ok ? fill(L('Stufe {l}/{m}', 'Level {l}/{m}'), { l: x.b.lv || 1, m: lvMax(x.b) }) : x.t) + '</small></span><em>' + (x.ok ? esc(fmt(x.cost)) + '<small>G</small>' : '') + '</em></div>').join('') : leer(L('Kein Stadtbetrieb ohne Firma.', 'No town business without a company.'))) + '</div>'; }
+    + '<div class="fi-l body" id="ladl">' + (C.length ? grpV(C.map(x => ({ b: x.b, h: '<div class="fi-r zg' + (x.ok ? '' : ' no') + '" data-fw="' + x.b.id + '"><img src="' + thumb(x.b.t) + '" alt=""><span><b>' + esc(bn(x.b)) + '</b><small>' + esc(x.ok ? fill(L('Stufe {l}/{m}', 'Level {l}/{m}'), { l: x.b.lv || 1, m: lvMax(x.b) }) : x.t) + '</small></span><em>' + (x.ok ? esc(fmt(x.cost)) + '<small>G</small>' : '') + '</em>' + zgB(x.b.id) + '</div>' }))) : leer(L('Kein Stadtbetrieb ohne Firma.', 'No town business without a company.'))) + '</div>'; }
 function vName() { const f = ansicht.fid && fOf(ansicht.fid), b = !f && bOf(ansicht.bid); if (!f && !b) { ansicht = { r: 'fir', k: 'liste' }; return vFir(); }
   const nm = ansicht.nm != null ? ansicht.nm : f ? f.name : safe(() => (en() ? I18N.en : I18N.de)['s_fi_name_' + SIM.FIRMA[b.t].kind], '') || bn(b);
   const zs = ZE.map((_, i) => '<button class="ghost' + (i === ansicht.lz ? ' on' : '') + '" data-lz="' + i + '" aria-label="' + ZE_N[i] + '"><img src="' + logo({ z: i, c: ansicht.lc }) + '" alt=""></button>').join('');
@@ -441,12 +486,14 @@ function idee(x) { if (!x) return; const b = x.bid && bOf(x.bid), f = x.fid && f
 function nameV(b) { const lg = logoFor(b, D().n); ansicht = { r: 'fir', k: 'name', bid: b.id, fid: 0, lz: lg.z, lc: lg.c, nm: null }; render(); }
 function onClick(ev) { const T = s => ev.target.closest && ev.target.closest(s); let e; ev.stopPropagation(); if (ev.isTrusted && performance.now() - tOpen < 350) return;
   const inp = host && host.querySelector('.fi-in'); if (inp) ansicht.nm = inp.value;
+  if ((e = T('[data-zg]'))) { klick(); return zeige(+e.dataset.zg); }
   if ((e = T('[data-lz]'))) { ansicht.lz = +e.dataset.lz; klick(); return render(); }
   if ((e = T('[data-lc]'))) { ansicht.lc = +e.dataset.lc; klick(); return render(); }
   if ((e = T('[data-ia]'))) { klick(); return idee(ideen()[+e.dataset.ia]); }
   if ((e = T('[data-fid]'))) { klick(); ansicht = { r: ansicht.r === 'betr' ? 'betr' : fOf(+e.dataset.fid) && fOf(+e.dataset.fid).own ? 'andere' : 'fir', k: 'karte', fid: +e.dataset.fid }; return render(); }
   if ((e = T('[data-ba]'))) { const a = e.dataset.ba, b = bOf(+e.dataset.b); if (!b) return; klick();
     if (a === 'sehen') return sehen(b.id);
+    if (a === 'ren') return umbenennen(b.id, render);
     if (a === 'raus') { raus(b.id); ansicht.mb = 0; return render(); }
     if (a === 'neu') return nameV(b);
     if (a === 'an') { anschl(b.id, +e.dataset.f); return render(); }
@@ -479,12 +526,13 @@ function onClick(ev) { const T = s => ev.target.closest && ev.target.closest(s);
   if (a === 'anfr' && f) { anfragen(f.id); return render(); }
   if (a === 'kauf' && f) { const z = stadtL().find(room); uebernehmen(f.id, z ? z.id : 0); IC.k = ''; ansicht = { r: 'andere', k: 'liste' }; return render(); } }
 function menu(o) { o = o || {}; if (!window.ui || !ui._sheet || !S()) return; const F = frei(); if (!F.ok) { toast(F.t); return; } css(); D().frNeu = 0;
+  let sc0 = 0; if (zgM && (o.keep || (!o.fid && !o.r && performance.now() - zgM.t < 60000))) { ansicht = zgM.a; sc0 = zgM.a.sc || 0; o = { keep: 1 }; } zgM = null;   /* 32-FIRMA: nach „Zeigen“ an derselben Stelle */
   if (o.fid && fOf(o.fid)) ansicht = { r: fOf(o.fid).own ? 'andere' : 'fir', k: 'karte', fid: o.fid }; else if (o.r && RT[o.r]) ansicht = { r: o.r, k: 'liste' }; else if (!o.keep || !ansicht.r) ansicht = { r: stadtL().length ? 'fir' : 'betr', k: 'liste' };
   tOpen = performance.now(); const nI = ideen().length;
   ui._sheet('firmen', '<h2>' + esc(L('Deine Firmen', 'Your companies')) + '</h2><div class="lad-tabs fi-tabs" role="tablist">' + Object.keys(RT).map(k => '<button class="ghost" role="tab" data-rt="' + k + '">' + esc(L(RT[k][0], RT[k][1])) + (k === 'ideen' ? ' <b>' + nI + '</b>' : '') + '</button>').join('') + '</div><div class="lad-wrap t-fi29"><div class="fi29in"></div></div>', null, 'kfit klad kfi32');
-  const s = document.getElementById('sheet'); host = s.querySelector('.fi29in'); host.addEventListener('click', onClick);
+  const s = document.getElementById('sheet'); s.classList.toggle('kbigt', bigT()); host = s.querySelector('.fi29in'); host.addEventListener('click', onClick);
   s.querySelector('.fi-tabs').onclick = ev => { const b = ev.target.closest('[data-rt]'); if (!b || (ev.isTrusted && performance.now() - tOpen < 350)) return; klick(); ansicht = { r: b.dataset.rt, k: 'liste' }; render(); };
-  render(); }
+  render(); if (sc0) { let n = 0; const sc = () => { const l = host && host.querySelector('#ladl'); if (!l || !l.isConnected) return; l.scrollTop = sc0; if (Math.abs(l.scrollTop - sc0) > 2 && n++ < 30) requestAnimationFrame(sc); }; sc(); setTimeout(sc, 120); } }
 // Reiter „Firmen“ im Fenster „Läden & Betriebe“: nur noch Übersicht, alles Weitere im Firmen-Menü
 function tab(w) { css(); const F = frei(), R = F.ok ? liste() : [];
   w.innerHTML = '<div class="fi29in"><div class="fi-kp"><div class="fi-bt"><button class="pri" data-fa="menu"' + (F.ok ? '' : ' disabled') + '><img class="fi-ic" src="' + icon(F.ok ? 0 : 1) + '" alt=""> ' + esc(L('Firmen-Menü öffnen', 'Open the company menu')) + '</button></div>' + (F.ok ? '' : '<p class="fi-h">' + esc(F.t) + '</p>') + '</div>'
@@ -496,6 +544,6 @@ let sv = null;
 function tag() { const s = S(); if (!s) return; if (sv !== s) { sv = s; cache.k = ''; } migrate(); sync(false); safe(askDay); safe(kaufDay); safe(() => rentDay(false)); cache.k = ''; IC.k = ''; /* 32-FIRMA */ safe(frei); if (host && host.isConnected && window.ui && ui.open === 'firmen') safe(render); }
 const boot = () => { if (!G.on) return setTimeout(boot, 200); G.on('event', e => { if (!e || !S()) return; if (e.type === 'day') safe(tag); else if (e.type === 'firma' || e.type === 'firmaEnde') { safe(() => { migrate(); sync(false); cache.k = ''; }); } }); safe(() => { if (S() && S().b) migrate(); }); };
 boot();
-window.FIRMEN = { menu, hud, frei, ideen, raus, aufloesen, einsatz, icon, anschl, abkop, anL, anKost, neuAnfang, neuAnfrage, /* 32-FIRMA */ liste, ofB, info, kann, stufeOk, npcOk, choices, tab, gleich, partnerOf, erbeJung, rentAufT, WAREN, CFG, logo, merge: mergeStadt, loesen, anfragen, uebernehmen,
+window.FIRMEN = { menu, hud, frei, ideen, raus, aufloesen, einsatz, icon, anschl, abkop, anL, anKost, umbenennen, stift, /* 32-NAME */ neuAnfang, neuAnfrage, /* 32-FIRMA */ liste, ofB, info, kann, stufeOk, npcOk, choices, tab, gleich, partnerOf, erbeJung, rentAufT, WAREN, CFG, logo, merge: mergeStadt, loesen, anfragen, uebernehmen,
   dbg: { sync: () => { sync(false); cache.k = ''; }, migrate, rentDay, askDay, stark, D, setZiel: id => { ziel = id; }, partner: (a, b) => partner(fOf(a), fOf(b), 0), kaufDay: () => { D().kd = -99; kaufDay(); }, kaufChoices, fusionBrief: () => { D().ad = -99; D().bd = -99; askDay(); } } };
 })();

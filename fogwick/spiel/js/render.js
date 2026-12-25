@@ -245,10 +245,13 @@ function flPoll(real) { flPollT -= real; if (flPollT > 0) return; flPollT = 2; c
   flBuild(); buildInst(); for (const id of F.liste()) { const f = F.get(id), b = tileBox(f.box[0] - 1, f.box[1] - 1, f.box[2] + 1, f.box[3] + 1); queueBake(b[0] - 24, b[1] - 96, b[2] + 24, b[3] + 24, [b[0] - 40, b[1] - 110, b[2] + 90, b[3] + 30], true); } }
 let MPROBE = false;
 // BAUMOMENT: frisch gebaute Gebäude, deren Bau-Moment noch läuft (nie gespeichert – nach dem Laden gibt es keine laufenden Momente)
-const BORN = new WeakSet(); let BAPI = null, BMRUN = false;
-function bmStart(b) { const d = SIM.DB(b); if (!d || d.land || d.flat || d.paint) return false; BORN.add(b);
+const GBL = { k: '', o: null };   /* 32-FERN: ghostBild-Zwischenspeicher */
+const BORN = new WeakSet(); let BAPI = null, BMRUN = false; const BMB = new Map();   /* 32-FERN: laufende Bau-Momente id → Gebäude (zum Abschließen in der Übersicht) */
+// 32-FERN: In der Übersicht läuft render() nicht → BAUMOMENT.anfang() tickt nicht, onDone käme erst nach dem Hineinzoomen und das Haus bliebe ungebacken (unsichtbar). Dort Momente sofort beenden und das Haus gleich backen.
+function bmFlush() { if (!BMB.size) return; for (const [id, b] of BMB) { BMB.delete(id); BORN.delete(b); try { BAUMOMENT.abbruch(id); } catch (e) { /* egal */ } if (SIM.S.b.includes(b) && !plCh.includes(b)) plCh.push(b); } }
+function bmStart(b) { const d = SIM.DB(b); if (!d || d.land || d.flat || d.paint) return false; BORN.add(b); BMB.set(b.id, b); /* 32-FERN */
   BAUMOMENT.start({ id: b.id, tx: b.x, ty: b.y, w: d.w, h: d.h, dreh: b.r ? SIM.rotOf(b) : 0, spr: modelOf(b.t, b.v || 0, b), art: d.decor ? 'deko' : 'haus',
-    warteAufFertig: true, onFinale: () => { try { window.BAUMOMENT && BAUMOMENT.jubel && BAUMOMENT.jubel(b); } catch (e) { /* egal */ } }, onDone: () => { BORN.delete(b); if (SIM.S.b.includes(b)) simCh.push(b); /* schneller Weg in simChanges: nur die Kacheln des Hauses nachbacken, verteilt */ } }); return true; }
+    warteAufFertig: true, onFinale: () => { try { window.BAUMOMENT && BAUMOMENT.jubel && BAUMOMENT.jubel(b); } catch (e) { /* egal */ } }, onDone: () => { BORN.delete(b); BMB.delete(b.id); /* 32-FERN */ if (SIM.S.b.includes(b)) simCh.push(b); /* schneller Weg in simChanges: nur die Kacheln des Hauses nachbacken, verteilt */ } }); return true; }
 (function strHook() { if (!window.G || !G.on) return setTimeout(strHook, 300); G.on('event', e => { if (e && e.type === 'kreuzung' && e.back) for (const q of e.back) VIEW.changed('t', { x: q[0], y: q[1] }); }); })();   // WEG: Zebra/Schatten liegen im Boden
 const wegModus = g => !!(g && SIM.canPlaceWeg && (!SIM.relocating || SIM.moveMitWeg /* 29-H1: Verschieben mit Auto-Weg */) && !SIM.canPlace(g.t, g.x, g.y));   // WEG: nur wenn das Haus selbst passt und nur der Anschluss fehlt
 // MEHRFACH: nach dem Setzen bleibt der Bau-Schatten, wenn dasselbe Gebäude nochmal gebaut werden darf und das Geld reicht
@@ -1607,6 +1610,7 @@ function frameIn(ts) {
   { const t1 = performance.now(); if (!OVR) emitters(paused || uiHold ? 0 : real * S.speed);   // Übersicht: keine Rauch-/Funken-Erzeugung
   const t2 = performance.now(); flushDirty(); VIEW.tFD = performance.now() - t2;   /* 31-PERF: Dauer Sim-/Spieler-Änderungen dieses Bildes (Prüfskripte) */ PROF.emit = (PROF.emit || 0) * 0.95 + (performance.now() - t1) * 0.05; }
   ZSQ.length = 0;   // ZOOMSCHARF
+  if (OVR && BMB.size) bmFlush();   // 32-FERN: Bau-Momente, die beim Hinauszoomen noch liefen, abschließen (Haus wird im nächsten Bild gebacken)
   const tr = performance.now(); if (OVR) renderOverview(real); else render(real);
   const tn = performance.now(); if (window.NAH) NAH.frame(OVR ? null : NAPI, real);   // NAH: feine Detail-Ebene über dem Bild (js/nahdetail.js)
   const tz = performance.now(); try { zsDraw(); } catch (er) { /* ZOOMSCHARF: Blasen fehlen dann kurz */ }
@@ -1848,8 +1852,8 @@ const VIEW = window.VIEW = {
   ortsschild() { buildInst(); const o = window.ORTSSCHILD && ORTSSCHILD.spot && ORTSSCHILD.spot(); if (!o) return; const b = tileBox(o.x - 1, o.y - 1, o.x + 3, o.y + 3); queueBake(b[0] - 24, b[1] - 96, b[2] + 24, b[3] + 24, [b[0] - 40, b[1] - 110, b[2] + 90, b[3] + 30], true); bakeFogLights(); },   // ORTSSCHILD: Tafel neu (Stufe, Einwohnerzahl einmal je Tag) – nur dieses Stück verteilt nachbacken
   changed(kind, o) {
     if (kind === 'b' && o && window.BAUMOMENT && !window.__BM_AUS) {   // BAUMOMENT
-      if (BORN.has(o) && !SIM.S.b.includes(o)) { BORN.delete(o); BAUMOMENT.abbruch(o.id); }
-      else if (!BORN.has(o) && SIM.S.b.includes(o) && !inst.some(s => s.ref === o) && BMRUN) bmStart(o);
+      if (BORN.has(o) && !SIM.S.b.includes(o)) { BORN.delete(o); BMB.delete(o.id); /* 32-FERN */ BAUMOMENT.abbruch(o.id); }
+      else if (!BORN.has(o) && SIM.S.b.includes(o) && !inst.some(s => s.ref === o) && BMRUN && !OVR /* 32-FERN: in der Übersicht ohne Bau-Moment, gleich gebacken */) bmStart(o);
     }
     if (kind === 'fl') { flBuild(true); buildInst(); const b = tileBox(o.x0 - 1, o.y0 - 1, o.x1 + 1, o.y1 + 1); markDirty(b[0] - 24, b[1] - 96, b[2] + 24, b[3] + 24, true, [b[0] - 40, b[1] - 110, b[2] + 90, b[3] + 30]); fogLightsSync(); return; }   // FLAECHE: Fläche gemalt/ausgebaut/abgerissen
     if (kind === 'o' && window.FUND && !(o && o.bs)) try { FUND.cut(o); } catch (e) { /* egal */ }   // Fundstücke: Baum gefällt (BESONDER: Ausbau einer Besonderheit zählt nicht)
@@ -1886,6 +1890,8 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors({
     ghost = { t: tp, x: gc[0], y: gc[1] }; snapT = 0.14;
   },
   get ghost() { return ghost; },
+  ghostBild() { if (!ghost || !window.ART2 || !ART2.lit) return null; const d = G.BDEF[ghost.t] || {}, v = d.land ? (ghost.x * 7 + ghost.y * 13) & 3 : 0, k = ghost.t + ':' + v + ':' + SIM.rot; if (GBL.k === k) return GBL.o;   // 32-FERN: Bau-Schatten der Übersicht in aktueller Drehung (dasselbe Modell wie nah), je Typ/Drehung einmal beleuchtet
+    try { const sp = modelOf(ghost.t, v, null, SIM.rot); GBL.o = sp ? { c: ART2.lit(sp, 0), ax: sp.ax, ay: sp.ay, w: sp.w, h: sp.h } : null; } catch (e) { GBL.o = null; } GBL.k = k; return GBL.o; },
   // Drehen (Q/E, Dreh-Knopf): der Bau-Schatten bleibt um seine Mitte
   rotGhost(dir) { if (!ghost) return false; const a = SIM.PD(ghost.t), cxg = ghost.x + a.w / 2, cyg = ghost.y + a.h / 2; SIM.setRot((SIM.rot + (dir < 0 ? 3 : 1)) & 3); /* DREH: Eingang wandert reihum über alle 4 Seiten */ const kk = Math.trunc((a.w - a.h) / 2), gc = SIM.clampGhost(ghost.t, ghost.x + kk, ghost.y - kk); ghost.x = gc[0]; ghost.y = gc[1]; snapT = 0.14; SIM.sfx && SIM.sfx('tick'); return true; },
   confirmGhost() { const mw = ghost && wegModus(ghost);   // WEG: „Bauen + Weg“ bzw. „wartet auf Weg“ in einem Tipp
