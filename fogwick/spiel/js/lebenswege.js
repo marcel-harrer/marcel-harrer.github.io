@@ -601,6 +601,6 @@ const gesehen = id => { const p = typeof id === 'object' ? id : pById(id); if (p
 let STERN = '';
 function sternImg() { if (STERN) return STERN; try { const R = ['....k....', '...kyk...', '...kyk...', 'kkkkywkkk', 'kyyyyyyyk', '.kyyyyyk.', '..kyoyk..', '.kyokoyk.', 'kook.kook'], c = document.createElement('canvas'); c.width = 9; c.height = 9; const g = c.getContext('2d'), P2 = { k: '#7a4a0a', y: '#ffd23a', w: '#fff6c8', o: '#e8a018' };
   R.forEach((r, y) => [...r].forEach((ch, x) => { if (!P2[ch]) return; g.fillStyle = P2[ch]; g.fillRect(x, y, 1, 1); })); STERN = c.toDataURL(); } catch (e) { STERN = ''; } return STERN; }
-root.LW = { neuErreicht, gesehen, sternImg, CFG, tx, tag, pruefe, init, akte, dots, fragen, known, lvlK, wishText, onWish, memText, kasse, deckel, sealImg, artOf, hat, eigenheim, _antwort: antwort, stelleHtml, stelle, stelleInfo, vorrang, fest, brett, datum,
+root.LW = { neuErreicht, gesehen, sternImg, CFG, tx, tag, pruefe, init, akte, dots, fragen, known, lvlK, wishText, onWish, memText, kasse, deckel, sealImg, artOf, hat, eigenheim, _antwort: antwort, stelleHtml, stelle, stelleInfo, vorrang, fest, brett, datum, stelleGeschafft /* 32-JOB */,
   lage, lageSync, curSet, zielKey, zielSatz, kaufPreis, kaufBereit, _sagtKeys: sagtKeys, _cond: (p, c, i) => cond(p, c, i), KAP, jobWeg, sagt /* 30-FRAGEN */ };   // 29-LAGE   // 28-STELLE · 29-FOERDER: datum
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -10,7 +10,7 @@ const pById = id => { try { return root.SIM.personById(+id); } catch (e) { retur
 const ST = () => root.STIMME;
 const hash = (a, b, c) => ST() ? ST().hash(a, b, c) : 0.5;
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const GROSS = { um: 1, wb: 1, pa: 1, lz: 1 }, DAUER = { fg: 96, ge: 96, ne: 96, gs: 96, ab: 48, hs: 48 };
+const GROSS = { um: 1, wb: 1, pa: 1, lz: 1, jo: 1 /* 32-JOB */ }, DAUER = { fg: 96, ge: 96, ne: 96, gs: 96, ab: 48, hs: 48 };
 const story = p => !p || (ST() ? ST().story(p) : !!(p.main || p.key));
 const nm = t => { try { return root.SIM.nm(t); } catch (e) { return t || ''; } };
 const bauDa = t => { const s = S(); return !!(s && t && s.b.some(b => b.t === t && !b.closed)); };
@@ -75,6 +75,7 @@ const SAETZE = {
   ab: [[18, '']],
   hs: [[19, '', (p, e) => !!pById(e.w)]],
   lz: [[20, '', (p, e, sl) => sl === 2]],
+  jo: [[21, ''], [22, '', p => !!p.job]],   /* 32-JOB: Job angeboten (Texte gd_21/gd_22/gd_a_jo aus job-anbieten.js) */
 };
 function slot(e) { if (e.d == null) return 2;   // „schon länger“: nur der „Jahre später“-Platz, kein Jahrestag
   const a = day() - e.d; if (a < 12) return -1; if (a <= 30) return 0; if (Math.abs(a - 48) <= 2) return 1; if (a >= 96) return 2; return -1; }
