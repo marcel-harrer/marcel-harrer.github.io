@@ -259,7 +259,7 @@ function nahWorld(fullF) {
           let sq = 0, s0 = 0, s1 = 0, s2 = 0, c0 = ALIN[ALB[j]], c1 = ALIN[ALB[j + 1]], c2 = ALIN[ALB[j + 2]];
           if (sl) { const th = SNW[i]; if (th && th < sl) { sq = (sl - th) * 0.035; if (sq > 1) sq = 1; const v = th > 211 ? 0.42 : 0.93 + (th & 7) * 0.011; if (th > 211) sq *= 0.5; s0 = SNA[0] * v; s1 = SNA[1] * v; s2 = SNA[2] * v * 1.03; c0 += (s0 - c0) * sq; c1 += (s1 - c1) * sq; c2 += (s2 - c2) * sq; } }   // 28-WINTER
           const b0r = c0 * lr + EMI[j] * ie, b0g = c1 * lg + EMI[j + 1] * ie, b0b = c2 * lb + EMI[j + 2] * ie;
-          let Sr = b0r, Sg = b0g, Sb = b0b; if (WV[i] === ver) { Sr = WR[i] * WSD4; Sr *= Sr; Sg = WG[i] * WSD4; Sg *= Sg; Sb = WB[i] * WSD4; Sb *= Sb; }   /* 31-PERF4: WS als Wurzel-Kode (render.js wsq) */
+          let Sr = b0r, Sg = b0g, Sb = b0b; if (WV[i] >= (WS.ok || ver) /* 32-FPS: auch Bänder der laufenden Neubeleuchtung (render.js) */) { Sr = WR[i] * WSD4; Sr *= Sr; Sg = WG[i] * WSD4; Sg *= Sg; Sb = WB[i] * WSD4; Sb *= Sb; }   /* 31-PERF4: WS als Wurzel-Kode (render.js wsq) */
           const adr = Sr - b0r, adg = Sg - b0g, adb = Sb - b0b, o3 = o * 3; SC[o3] = Sr; SC[o3 + 1] = Sg; SC[o3 + 2] = Sb;
           const cr = c.rgb, ce = c.emi, cs = c.sh, lx = (wx & 63) * K;
           const nlb = NRM[j] * S0 + NRM[j + 1] * S1 + NRM[j + 2] * S2, shv = nlb > 0.04 ? Math.min(1, sd / (255 * nlb)) : 0.6, A0 = sky / (0.55 + 0.45 * NRM[j + 2] * (1 / 127)), Lr = LD[j] * il, Lg = LD[j + 1] * il, Lb = LD[j + 2] * il;

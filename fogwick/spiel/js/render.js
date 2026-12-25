@@ -323,6 +323,7 @@ function deepLock() {   // Felder, die samt 2 Feldern Umkreis gesperrt sind (dic
   const L = new Uint8Array(MW * MH); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) L[y * MW + x] = SIM.unlocked(x, y) ? 0 : 1;
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { let d = 1; for (let j = -2; j <= 2 && d; j++) for (let i = -2; i <= 2; i++) { const X = x + i, Y = y + j; if (X >= 0 && Y >= 0 && X < MW && Y < MH && !L[Y * MW + X]) { d = 0; break; } } DL[y * MW + x] = d; }
 }
+const WB0 = { key: '', r: null, g: null, b: null, wl: null, wn: 0, hit: 0, full: 0, x0: 0, y0: 0, x1: -1, y1: -1 };   /* 32-FPS: Grundbild der statischen Welt (letztes ruhiges Bild) + sein Ausschnitt */
 let bakeVer = 0; const WS = { sig: '', ver: 1, r: null }, FC = { k: '', n: 0 };   // WS: fertig beleuchtete Welt (Weltkoordinaten), gültig je Bildpunkt über Versionsnummer
 // 28-WINTER: wo Schnee liegen bleibt – einmal beim Backen (nicht je Bild). Wiese/Erde zuerst, flache Dächer und Kronen-Oberseiten je nach Neigung,
 // Straßen/Pflaster werden geräumt (nur grauer Rand-Matsch bei dicker Decke), Wasser, Fenster, Lampen und Sportplätze (eigener Schnee) nie.
@@ -345,6 +346,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
   if (x1 < x0 || y1 < y0) return;
   if (window.NAH) NAH.dirty(x0, y0, x1, y1, ground);   // NAH: feine Ansicht dort neu aufbauen
   if (WS.v) for (let y = y0; y <= y1; y++) WS.v.fill(0, y * W + x0, y * W + x1 + 1);
+  if (WB0.key && !(x1 < WB0.x0 || x0 > WB0.x1 || y1 < WB0.y0 || y0 > WB0.y1)) WB0.key = '';   /* 32-FPS: Backen im Bildausschnitt → Grundbild ungültig */
   let _b = performance.now(); const BT = k => { const n = performance.now(); BPROF[k] = Math.round(n - _b); _b = n; };
   // 1) Boden (neu berechnen oder aus dem Zwischenspeicher)
   deepLock();
@@ -1085,10 +1087,13 @@ function renderOverview(real) {
   { const nw = performance.now(); if (camMoved || !OVL || OVL.style.display === 'none' || nw - ovLT > 500) { ovLT = nw; ovLabels(true); } }   // GEBIET: 2× je Sekunde neu prüfen (Fenster zu/auf, Gold, Kauf)
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
 }
+const TMD = new Uint8Array(16 * 8192); for (let d = 0; d < 16; d++) for (let i = 0; i < 8192; i++) TMD[(d << 13) + i] = (TM[i] + BAY[d]) | 0;   /* 32-FPS: Tonwert je Dither-Stufe (gleiche Rechnung wie im Bild-Durchgang) */
+let BLANY = 1;   /* 32-FPS: hat das Leuchtbild dieses Bildes einen hellen Punkt? */
 function finalPass(cx, cy, F) {
   // 7) Zusammenführen: Nebel, Vignette, Tonwert, Dithering, Glanz-Schein
   const ex = F.exp, night = F.dark, offx = cx & 3, offy = cy & 3;
-  const bd = bloomImg.data; bd.fill(0); const bth = 2.4 + F.day * 3.5;
+  const tq = !window.FPS32_AUS;   /* 32-FPS */
+  const bd = bloomImg.data; bd.fill(0); BLANY = 0; const bth = 2.4 + F.day * 3.5;
   const vk = 0.5 + night * 0.5, bnight = 1 + night * 0.05;
   if (!VXT || VXT.length !== VW) { VXT = new Float32Array(VW); FROW = new Float32Array(fw * 4); }
   for (let x = 0; x < VW; x++) { const vx = x / VW - 0.5; VXT[x] = vx * vx; }
@@ -1108,9 +1113,10 @@ function finalPass(cx, cy, F) {
       fd += dd; fcr += dcr; fcg += dcg; fcb += dcb;
       const vig = vbase - VXT[x] * vkx;
       r *= vig; g *= vig; b *= vig * bnight;
-      if (brow && !(x & 3)) { const l = r + g + b; if (l > bth) { const k = Math.min(1, (l - bth) * 0.35), bi = ((y >> 2) * fw + (x >> 2)) * 4; bd[bi] = Math.min(255, r * 90 * k); bd[bi + 1] = Math.min(255, g * 90 * k); bd[bi + 2] = Math.min(255, b * 90 * k); bd[bi + 3] = 255; } }
-      const dth = BAY[dy4 | (x & 3)];
+      if (brow && !(x & 3)) { const l = r + g + b; if (l > bth) { const k = Math.min(1, (l - bth) * 0.35), bi = ((y >> 2) * fw + (x >> 2)) * 4; bd[bi] = Math.min(255, r * 90 * k); bd[bi + 1] = Math.min(255, g * 90 * k); bd[bi + 2] = Math.min(255, b * 90 * k); bd[bi + 3] = 255; BLANY = 1; } }
       let ri = (r * 1024) | 0, gi = (g * 1024) | 0, bi2 = (b * 1024) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi2 > 8191) bi2 = 8191; else if (bi2 < 0) bi2 = 0;
+      if (tq) { const dO = (dy4 | (x & 3)) << 13; buf32[o] = 0xff000000 | (TMD[dO + bi2] << 16) | (TMD[dO + gi] << 8) | TMD[dO + ri]; continue; }   /* 32-FPS: Tonwert + Dithering aus fertiger Tabelle (bitgleich) */
+      const dth = BAY[dy4 | (x & 3)];
       buf32[o] = 0xff000000 | (((TM[bi2] + dth) | 0) << 16) | (((TM[gi] + dth) | 0) << 8) | ((TM[ri] + dth) | 0);
     }
   }
@@ -1150,10 +1156,31 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
   const ICEQ = window.BOOTE ? BOOTE.eisQ : 0;   // 29-BOOTE: zugefrorener See (0–1)
   const wsig = Math.round(F.sunI * 160) + ',' + Math.round(F.dark * 160) + ',' + Math.round(F.warm * 80) + ',' + Math.round(F.wet * 100) + (F.rain ? 'r' : '') + 's' + F.snowL + 'i' + Math.round(ICEQ * 20);   // 28-WINTER: Schneestufe   // 29-BOOTE: Eis
   if (!WS.r) { WS.r = new Uint16Array(N); WS.g = new Uint16Array(N); WS.b = new Uint16Array(N); WS.v = new Uint16Array(N); WS.a = new Uint8Array(N); }   /* 31-PERF4: r/g/b als Wurzel-Kode (Uint16, Wert = (q / WSQ)², bis 16) statt Float32 – 20 MB weniger, Abweichung < 0,2 % */
-  if (WS.sig !== wsig) { WS.sig = wsig; if (++WS.ver > 65000) { WS.v.fill(0); WS.ver = 1; } }
+  if (WS.sig !== wsig) { const wn = [Math.round(F.sunI * 160), Math.round(F.dark * 160), Math.round(F.warm * 80), Math.round(F.wet * 100)], wk = (F.rain ? 'r' : '') + 's' + F.snowL + 'i' + Math.round(ICEQ * 20), B0 = WS.n0;
+    /* 32-FPS: kleiner Lichtschritt (Dämmerung, Schnee-Himmel blendet ein) → nicht alles auf einmal neu beleuchten, sondern in 4 Zeilen-Bändern über 4 Bilder; Rest bleibt höchstens wenige 1/160-Schritte alt (unsichtbar). Großer Sprung, Regen, Schnee-/Eisstufe → sofort alles wie bisher */
+    const small = !window.FPS32_AUS && B0 && WS.wk === wk && Math.abs(wn[0] - B0[0]) <= 4 && Math.abs(wn[1] - B0[1]) <= 4 && Math.abs(wn[2] - B0[2]) <= 2 && Math.abs(wn[3] - B0[3]) <= 3;
+    WS.sig = wsig; WS.wk = wk; WS.n1 = wn;
+    if (++WS.ver > 65000) { WS.v.fill(0); WS.ver = 1; WS.ok = 1; WS.cyc = -1; WS.n0 = wn; }
+    else if (small) { if (!(WS.cyc >= 0)) { WS.cyc = 0; WS.cv = WS.ver; WS.cn = wn; } }
+    else { WS.ok = WS.ver; WS.cyc = -1; WS.n0 = wn; } }
+  if (!WS.ok) WS.ok = WS.ver;
+  const rb0 = WS.cyc >= 0 ? WS.cyc : 1e9, rb1 = rb0 + Math.ceil(VH / 4), okV = WS.ok, cvV = WS.cv;   /* 32-FPS: Zeilen rb0…rb1 dieses Bildes müssen mindestens Stand cv haben, alle anderen mindestens ok */
   const ver = WS.ver, WR = WS.r, WG = WS.g, WB = WS.b, WVv = WS.v, WA = WS.a, rn = F.rain, sl = Math.round(F.snowL * 21.25);   // 28-WINTER: sl = Schneehöhe ×255
+  /* 32-FPS: ruhiges Bild (Kamera, Lichtstand, gebackene Welt gleich, kein Band offen) → statische Welt aus dem letzten Bild kopieren, nur bewegtes Wasser/Pfützen neu (gleiche Rechnung wie unten) */
+  const nV = VW * VH, wbKey = window.FPS32_AUS ? '' : cx + ',' + cy + ',' + VW + ',' + VH + ',' + ver + ',' + okV + ',' + (WS.cyc >= 0 ? 'c' : '');
+  if (WB0.r && WB0.key === wbKey && wbKey && WS.cyc < 0 && WB0.r.length >= nV) { fR.set(WB0.r.subarray(0, nV)); fG.set(WB0.g.subarray(0, nV)); fB.set(WB0.b.subarray(0, nV)); const L = WB0.wl;
+    for (let q = 0, m = WB0.wn; q < m; q++) { const o = L[q], y = (o / VW) | 0, x = o - y * VW, i = (y + cy) * W + cx + x, k = KIND[i];
+      let r = WR[i] * WSD, g = WG[i] * WSD, b = WB[i] * WSD; r *= r; g *= g; b *= b;
+      let wk = WETB[i] * (1 / 255); if (k === 1) wk *= wetAmt;
+      let rip = 1;
+      if (k === 3) rip = 0.82 + 0.18 * Math.sin((x + cx) * 0.55 + (y + cy) * 1.3 + Tm * 2.2) * Math.sin((x + cx) * 0.21 - Tm * 1.1 + (y + cy) * 0.15);
+      if (rn) rip *= RIP[((y + cy) % 7) * 9 + (x + cx) % 9];
+      const sk2 = k === 3 ? wk * (0.42 + 0.25 * (rip - 0.82)) : wk;
+      fR[o] = r * rip + skyR * sk2; fG[o] = g * rip + skyG * sk2; fB[o] = b * rip + skyB * sk2; }
+    WB0.hit++; return; }
+  if (!WB0.wl || WB0.wl.length < nV) WB0.wl = new Int32Array(VB.cap); const WLs = WB0.wl; let wln = 0;
   for (let y = 0; y < VH; y++) {
-    const row = (y + cy) * W + cx; let o = y * VW;
+    const row = (y + cy) * W + cx; let o = y * VW; const vmin = y >= rb0 && y < rb1 ? cvV : okV;   /* 32-FPS */
     for (let x = 0; x < VW; x++, o++) {
       const i = row + x, k = KIND[i];
       if (!k) { fR[o] = BG[0]; fG[o] = BG[1]; fB[o] = BG[2]; continue; }
@@ -1176,6 +1203,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
         } else { WR[i] = qr; WG[i] = qg; WB[i] = qb; fR[o] = r; fG[o] = g; fB[o] = b; continue; }
       }
       // bewegtes Wasser / Regen-Pfützen: je Bild neu
+      WLs[wln++] = o;   /* 32-FPS: für den Kopier-Weg merken */
       let wk = WETB[i] * (1 / 255); if (k === 1) wk *= wetAmt;
       let rip = 1;
       if (k === 3) rip = 0.82 + 0.18 * Math.sin((x + cx) * 0.55 + (y + cy) * 1.3 + Tm * 2.2) * Math.sin((x + cx) * 0.21 - Tm * 1.1 + (y + cy) * 0.15);
@@ -1184,7 +1212,28 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
       fR[o] = r * rip + skyR * sk2; fG[o] = g * rip + skyG * sk2; fB[o] = b * rip + skyB * sk2;
     }
   }
+  WB0.wn = wln; WB0.key = '';
+  if (!window.FPS32_AUS && WS.cyc < 0) { if (!WB0.r || WB0.r.length < nV) { WB0.r = new Float32Array(VB.cap); WB0.g = new Float32Array(VB.cap); WB0.b = new Float32Array(VB.cap); } WB0.r.set(fR); WB0.g.set(fG); WB0.b.set(fB); WB0.key = wbKey; WB0.x0 = cx; WB0.y0 = cy; WB0.x1 = cx + VW - 1; WB0.y1 = cy + VH - 1; WB0.full++; window.__WB0 = WB0; }   /* 32-FPS: Grundbild für die nächsten ruhigen Bilder */
+  if (WS.cyc >= 0) { WS.cyc = rb1; if (WS.cyc >= VH) { WS.ok = WS.cv; WS.n0 = WS.cn; if (WS.cv !== WS.ver) { WS.cyc = 0; WS.cv = WS.ver; WS.cn = WS.n1 || WS.cn; } else WS.cyc = -1; } }   /* 32-FPS: Band weiter; Runde fertig → ab jetzt gilt deren Stand */
 }
+/* 32-FPS: Lichtschein (Laternen, Fest-Birnchen, Wilma …) – je Zeile nur der Bereich innerhalb der Ellipse (statt das ganze Quadrat prüfen); Licht erst je Bildpunkt aufsummieren, die Farbe (ALIN·ALB) danach nur einmal je Punkt multiplizieren (viele sich überlappende Fest-Lichter) */
+const DYNL = { n: 0, r: null, g: null, b: null, x0: null, x1: null };
+function dynLights(dyn, cx, cy) { if (!dyn.length) return; const n = VW * VH;
+  if (DYNL.n < n) { DYNL.n = VB.cap; DYNL.r = new Float32Array(DYNL.n); DYNL.g = new Float32Array(DYNL.n); DYNL.b = new Float32Array(DYNL.n); }
+  if (!DYNL.x0 || DYNL.x0.length < VH) { DYNL.x0 = new Int32Array(VH + 64); DYNL.x1 = new Int32Array(VH + 64); }
+  const LR = DYNL.r, LG = DYNL.g, LB = DYNL.b, X0 = DYNL.x0, X1 = DYNL.x1; X0.fill(1e9, 0, VH); X1.fill(-1, 0, VH); let ya = VH, yb = -1;
+  for (const [lx, ly, r, c, I] of dyn) { const ys = Math.max(0, ly - r), ye = Math.min(VH, ly + r), xs = Math.max(0, lx - r), xe0 = Math.min(VW, lx + r), rr = r * r, c0 = c[0] * I * 1.6, c1 = c[1] * I * 1.6, c2 = c[2] * I * 1.6;
+    if (!(ys < ye) || !(xs < xe0) || ys !== Math.floor(ys) || xs !== Math.floor(xs)) { if (ys < ye && xs < xe0) dynOld(lx, ly, r, c, I, cx, cy); continue; }   /* Kommazahl-Start: alter Weg (gleiches Verhalten) */
+    for (let y = ys; y < ye; y++) { const dy = y - ly, rem = rr - dy * dy * 2.56; if (rem <= 0) continue; const xr = Math.sqrt(rem); let x = Math.max(xs, Math.floor(lx - xr)); const xe = Math.min(xe0, Math.ceil(lx + xr) + 1); if (x >= xe) continue;
+      let any = false; const ro = y * VW;
+      for (; x < xe; x++) { const dx = x - lx, qq = (dx * dx + dy * dy * 2.56) / rr; if (qq >= 1) continue; const d = Math.sqrt(qq), at = (1 - d) * (1 - d), o = ro + x; LR[o] += c0 * at; LG[o] += c1 * at; LB[o] += c2 * at; if (!any) { any = true; if (x < X0[y]) X0[y] = x; } if (x > X1[y]) X1[y] = x; }
+      if (any) { if (y < ya) ya = y; if (y > yb) yb = y; } } }
+  for (let y = ya; y <= yb; y++) { const xa = X0[y], xb = X1[y]; if (xb < xa) continue; const ro = y * VW, wi = ((y + cy) * W + cx) * 3;
+    for (let x = xa; x <= xb; x++) { const o = ro + x, lr = LR[o]; if (lr === 0 && LG[o] === 0 && LB[o] === 0) continue; const i = wi + x * 3; fR[o] += ALIN[ALB[i]] * lr; fG[o] += ALIN[ALB[i + 1]] * LG[o]; fB[o] += ALIN[ALB[i + 2]] * LB[o]; LR[o] = 0; LG[o] = 0; LB[o] = 0; } } }
+function dynOld(lx, ly, r, c, I, cx, cy) {
+  for (let y = Math.max(0, ly - r); y < Math.min(VH, ly + r); y++) for (let x = Math.max(0, lx - r); x < Math.min(VW, lx + r); x++) {
+    const qq = ((x - lx) * (x - lx) + (y - ly) * (y - ly) * 2.56) / (r * r); if (qq >= 1) continue; const d = Math.sqrt(qq); const at = (1 - d) ** 2 * I, o = y * VW + x, i = ((y + cy) * W + x + cx) * 3;
+    fR[o] += ALIN[ALB[i]] * c[0] * at * 1.6; fG[o] += ALIN[ALB[i + 1]] * c[1] * at * 1.6; fB[o] += ALIN[ALB[i + 2]] * c[2] * at * 1.6; } }
 function render(dt) {
   F = frameLight();
   const S = SIM.S, cx = Math.round(cam.x), cy = Math.round(cam.y), Tm = SIM.clockT;
@@ -1258,6 +1307,7 @@ function render(dt) {
   if (window.FESTE && FESTE.on) FESTE.licht(dyn, toScreen, cx, cy, F.dark);   // 29-FEST: Schein von Tanne, Buden, Ketten, Kerzen
   if (window.K3FIN && K3FIN.licht) K3FIN.licht((X, Y, Z, r, col, a) => { const [sx, sy] = toScreen(X, Y, Z); dyn.push([Math.round(sx - cx), Math.round(sy - cy), r, col, a]); });   // K3-P7 (K3ZUG): Lampen des Abendzugs
   if (window.FLICK) { const fk = window.FLICK, [sx, sy] = toScreen(fk.x, fk.y, 18), tt = (performance.now() - fk.t0) / 1000, on = Math.sin(tt * 7.3) * Math.sin(tt * 2.1 + 1) > -0.2 ? 1 : 0.15; dyn.push([Math.round(sx - cx), Math.round(sy - cy), 34, [1.25, 1.0, 0.55], 0.85 * on * Math.min(1, tt / 1.5)]); }   // erste Nacht: Wilmas Laterne flackert an der Haltestelle
+  if (!window.FPS32_AUS) dynLights(dyn, cx, cy); else   /* 32-FPS: gleicher Schein, schneller (siehe dynLights) */
   for (const [lx, ly, r, c, I] of dyn) {
     for (let y = Math.max(0, ly - r); y < Math.min(VH, ly + r); y++) for (let x = Math.max(0, lx - r); x < Math.min(VW, lx + r); x++) {
       const qq = ((x - lx) * (x - lx) + (y - ly) * (y - ly) * 2.56) / (r * r); if (qq >= 1) continue; const d = Math.sqrt(qq); const at = (1 - d) ** 2 * I, o = y * VW + x, i = ((y + cy) * W + x + cx) * 3;
@@ -1365,9 +1415,9 @@ function render(dt) {
   finalPass(cx, cy, F); const night = F.dark, offx = cx & 3, offy = cy & 3;
   PR('final');
   ctx.putImageData(img, 0, 0);
-  bloomX.putImageData(bloomImg, 0, 0);
+  { const bl0 = window.GQ && GQ.bloom != null ? GQ.bloom : 2; if (window.FPS32_AUS || (bl0 > 0 && BLANY)) bloomX.putImageData(bloomImg, 0, 0); }   /* 32-FPS: Leuchten nur hochladen, wenn es gezeichnet wird und etwas leuchtet */
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.32 + night * 0.22;
-  { const bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2;   // GRAFIK: Leuchten 0/1/2 Schichten
+  if (window.FPS32_AUS || BLANY) { const bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2;   // GRAFIK: Leuchten 0/1/2 Schichten   /* 32-FPS: ohne hellen Punkt (leeres Leuchtbild) entfällt das Überblenden – Ergebnis gleich */
     if (bl > 0) ctx.drawImage(bloomCv, -offx - 2, -offy - 2, fw * 4, fh * 4); ctx.globalAlpha = 0.18 + night * 0.12; if (bl > 1) ctx.drawImage(bloomCv, -offx - 8, -offy - 6, fw * 4 + 12, fh * 4 + 8); } ctx.restore();
   ctx.imageSmoothingEnabled = false;
   overlays(cx, cy); PR('put+bloom+ovl');
