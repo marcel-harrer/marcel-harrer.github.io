@@ -646,8 +646,8 @@ function antragDay() {
     const eager = 0.22 * (a.ziel === 'haus' || a.ziel === 'laden' ? 1.8 : 1) * ((window.ZL ? ZL.drang(a) >= 6 : a.stats.fleiss >= 7) /* 32-ZIEL: „zielstrebig“ gab es nie – Drang statt Eigenschaft */ ? 1.4 : 1) * (a.traits.includes('geizig') || a.traits.includes('gewohnheitstier') ? 0.5 : 1); if (R() > eager) continue;
     const need = Math.max(0, Math.ceil((upC(n) - (window.WOHL ? window.WOHL.antragAnteil(m.geld, upC(n)) : m.geld * 0.9)) / 10) * 10), nx = t('s_b_' + b.t + '_' + ((b.lv || 1) + 1));
     b.antrag = S.day; const fam = m.ppl.length > 1 && upOwner(b) === 'bewohner' ? t('s_fam', { n: a.last }) : P().name(a);
-    postAdd({ kind: 'antrag', bau: b.id, who: fam, pid: a.id, need, cost: upC(n), title: t('s_ba_title', { b: nx }), lines: [t(upOwner(b) === 'paechter' ? 's_ba_l1p' : 's_ba_l1', { a: bn(b), b: nx }), t(need ? 's_ba_l2need' : 's_ba_l2', { g: upC(n), n: need })] });
-    P().bubble(a, 'idee', true); stat('antrag'); window.BAUANTRAG && BAUANTRAG.ausbauGepostet(); window.WIRT && WIRT.ausbauGepostet(); /* 32-WIRT */ return; }   // BAUANTRAG
+    const it32 = postAdd({ kind: 'antrag', bau: b.id, who: fam, pid: a.id, need, cost: upC(n), title: t('s_ba_title', { b: nx }), lines: [t(upOwner(b) === 'paechter' ? 's_ba_l1p' : 's_ba_l1', { a: bn(b), b: nx }), t(need ? 's_ba_l2need' : 's_ba_l2', { g: upC(n), n: need })] });
+    P().bubble(a, 'idee', true); stat('antrag'); window.BAUANTRAG && BAUANTRAG.ausbauGepostet(); window.WIRT && WIRT.ausbauGepostet(); /* 32-WIRT */ if (window.BAUANTRAG && BAUANTRAG.autoAusbau) BAUANTRAG.autoAusbau(it32, b); /* 32-AUTO: still genehmigen, wenn eingestellt */ return; }   // BAUANTRAG
 }
 function antragChoices(it) {
   if (it.firma) return firmaChoices(it);   // r32s: Firmen-Antrag eines Bewohners

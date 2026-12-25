@@ -17,7 +17,7 @@
 const CFG = {
   abstand: 6, abstandK1: 8, schon: 6, geduld: 10, wieder: 20, neinMax: 2,
   eigenMin: 0.4, kontoMax: 0.8, kreditMax: 0.6, ohneBank: 0.7, zuschussMax: 0.3,
-  popHaus: 40, gebietMax: 3, gebietTage: 30, ausbauAbstand: 2,
+  popHaus: 40, gebietMax: 3, gebietTage: 30, ausbauAbstand: 2, autoRest: 1000,   /* 32-AUTO: so viel bleibt mindestens in der Stadtkasse */
   kandMax: 12, gueltigMax: 40, rollen: 60, chance: 0.55, ms: 3, sparMax: 30,
   ladenSteuer: 0.4,   // Gewerbesteuer = 40 % dessen, was der Laden als Stadtbetrieb brächte
   hausSteuer: 0.5,    // Grundsteuer = 50 % der Miete gleicher Stufe
@@ -299,7 +299,7 @@ function planTakt() {
 function planOeffne(k) { const B = st(); if (B.offen) { const p = pById(B.offen.pid); toast(fill(tx(PLTXT.offen), { n: p ? pname(p) : '' })); return true; } if (job || wartet || G().ghost || G().tool) return false;
   const w = planWuensche().find(x => x.k === k); if (!w) { delete B.pl[k]; return false; } const best = planNimm(k); if (!best) return false;
   if (w.c.art === 'gruender' && B.gr && B.gr[w.c.t]) B.gr[w.c.t].pid = 0;   // wie gruenderTakt: Antrag jetzt gestellt
-  poste(w.c, best); const rec = st().offen; if (rec) { try { G().post.read(rec.id); } catch (e) { /* egal */ } zeige(rec); } return true; }
+  poste(w.c, best, true); /* 32-AUTO: selbst angetippt → normaler Brief */ const rec = st().offen; if (rec) { try { G().post.read(rec.id); } catch (e) { /* egal */ } zeige(rec); } return true; }
 const planName = s => { s = String(s || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Z'&\-. ]/g, '').trim(); while (twd(s) > 44) s = s.slice(0, -1); return s; };
 function planListe() { const B = st(), o = []; if (!B || !B.pl) return o; let wer = null;
   for (const k in B.pl) { const p = B.pl[k]; let w = PLW.get(k); if (!w || w._src !== p) { if (!wer) { wer = {}; for (const x of planWuensche()) wer[x.k] = x.wer; } if (!wer[k]) continue; w = { plan: 1, k, _src: p, id: 9000 + o.length, t: p.t, x: p.x, y: p.y, r: p.r, art: p.art, l1: planName(wer[k]), l2: schildName(p.t) }; PLW.set(k, w); } o.push(w); }
@@ -369,6 +369,7 @@ function briefTexte(rec) {
   const gr = p ? gruende(rec, p) : []; if (gr.length) l.push(tx(TXT.warum) + gr.join(', ') + '.');
   const pg = platzGrund(rec); if (pg) l.push(tx(TXT.hier) + pg + '.');
   const g = rec.art === 'pacht' ? null : geldJetzt(rec); l.push(rec.art === 'pacht' ? fill(tx(TXT.kostenPacht), { n }) : fill(tx(TXT.kosten), { e: fmt(g.eigen), k: fmt(g.kredit), z: fmt(g.zusch), s: steuerTag(rec.t) }));
+  if (rec.tipp) l.push(tx(AT.tipp));   /* 32-AUTO: einmaliges PS ab 150 Einwohnern */
   const title = fill(tx(rec.art === 'pacht' ? TXT.titelPacht : rec.art === 'haus' ? TXT.titelHaus : TXT.titelLaden), { n: p ? pname(p) : '?', b });
   return { title, lines: l };
 }
@@ -405,16 +406,19 @@ function sparTag(rec) {   // je Spieltag: zurücklegen; genug → neuer Brief; z
   sparNotiz(rec);
 }
 
-function poste(c, best) {
+function poste(c, best, vonHand) {
   const B = st(), p = c.p, s = S(); if (!pById(p.id)) return;
   const rec = { id: 0, pid: p.id, t: c.t, art: c.art, x: best ? best.x : 0, y: best ? best.y : 0, r: best ? best.r : 0, wx: best ? best.x : 0, wy: best ? best.y : 0, bid: c.bid || 0, tag: day(), lauf: 0,
     it: c.it || [], fach: !!c.fach, eng: !!c.eng, dist: best ? best.dist : 0, kund: best ? best.kund : 0, lage: best ? best.lage : 0, w2: best ? best.w2 : 0 };
   if (c.zz) rec.zz = c.zz;   // ZUZUGBAU: Antrag eines wartenden Zuzügler-Haushalts
   if (c.art === 'invest') p.invest = null;
+  const still = !vonHand && autoPasst(rec);   /* 32-AUTO: wird gleich still genehmigt (kein PS, kein Ton) */
+  if (!still && !autoM() && !B.autoTipp && rec.art !== 'milo' && s.people.length >= AUTO_TIPP) { B.autoTipp = 1; rec.tipp = 1; }   /* 32-AUTO */
   const bt = briefTexte(rec); let it = c.post ? (s.post || []).find(x => x.id === c.post) : null;
   if (it) { delete it.gruend; delete it.invest; delete it.share; delete it.wx; delete it.wy; Object.assign(it, { bauA: 1, title: bt.title, lines: bt.lines, read: 0, done: 0 }); }
   else it = G().post.add({ kind: 'antrag', bauA: 1, who: pname(p), pid: p.id, title: bt.title, lines: bt.lines });
   rec.id = it.id; B.offen = rec; B.last = day(); if (rec.art !== 'pacht') B.log.push({ d: day(), a: gebiet(rec.x, rec.y) }); if (B.log.length > 30) B.log.splice(0, B.log.length - 30);
+  if (still && autoTry(rec, it)) return;   /* 32-AUTO: still genehmigt – nur eine Zeile im Stapel (gebaut → autoNews) */
   try { SIM().bubble(p, 'idee', true); } catch (e) { /* egal */ } ton('brief');
   news('bauA' + rec.id, { de: fill(TXT.newsNeu.de, { n: pname(p), b: nameB(rec.t, 'de') }), en: fill(TXT.newsNeu.en, { n: pname(p), b: nameB(rec.t, 'en') }) }, 'gelb');
   try { G().debug.stat('bauAntrag'); } catch (e) { /* egal */ }
@@ -437,7 +441,7 @@ function nein(rec) {
 let modus = null;   // { rec } – ein Bau aus dem Antrag läuft gerade (Ja oder Verschieben)
 function ja(rec) {
   const p = pById(rec.pid); if (!p) { schliesse(rec, true); return false; }
-  if (rec.art === 'pacht') { const b = bById(rec.bid); let ok = false; try { ok = SIM().bauaPacht(b, p); } catch (e) { ok = false; } if (!ok) { schliesse(rec, true); return false; } schliesse(rec, false); say(p, [tx(TXT.jaPachtSatz)], 'lachen'); try { G().debug.stat('bauJa'); } catch (e) { /* egal */ } return true; }
+  if (rec.art === 'pacht') { const b = bById(rec.bid); let ok = false; try { ok = SIM().bauaPacht(b, p); } catch (e) { ok = false; } if (!ok) { schliesse(rec, true); return false; } schliesse(rec, false); if (rec.auto) autoNews(rec, b); else say(p, [tx(TXT.jaPachtSatz)], 'lachen');   /* 32-AUTO: still */ try { G().debug.stat('bauJa'); } catch (e) { /* egal */ } return true; }
   const g = geldJetzt(rec); if (g.fehl > 0 || rec.spart) return false; if (g.zusch > 0 && S().gold < g.zusch) { toast(fill(tx(TXT.keinGeld), { g: fmt(g.zusch - S().gold) })); return false; }
   if (!gueltig(rec)) { toast(fill(tx(TXT.weg), { n: p.first })); neuSuchen(rec); return false; }
   const Sm = SIM(), r0 = Sm.rot, n0 = S().b.length; modus = { rec, g }; let ok = false;
@@ -461,7 +465,7 @@ function gebaut(b) {
   try { SIM().bauaFertig(b, p, rec.art === 'milo' || rec.art === 'gruender' ? 'laden' : rec.art, rec.wx, rec.wy, rec.id); } catch (e) { console.warn('BAUANTRAG fertig', e); }
   if (rec.art === 'milo') { b.milo = 1; b.schild = "Milo's Video Corner"; st().milo = 'fertig'; say(p, [tx(TXT.miloJa)], 'lachen');   // MILO: eigenes Schild, Album-Foto nach dem Bau-Moment
     setTimeout(() => { try { const d = SIM().DB(b); if (W.ALBUM && W.ALBUM.snap) W.ALBUM.snap('milo_video', (b.x + d.w / 2) * 16, (b.y + d.h / 2) * 16, tx(TXT.miloAlbum)); } catch (e) { /* egal */ } }, 7000); }
-  schliesse(rec, false); spaten.push({ bid: b.id, pid: p.id, t0: performance.now() / 1000, seed: b.id });
+  schliesse(rec, false); spaten.push({ bid: b.id, pid: p.id, t0: performance.now() / 1000, seed: b.id }); if (rec.auto) autoNews(rec, b);   /* 32-AUTO */
   try { G().debug.stat('bauJa'); } catch (e) { /* egal */ } return true;
 }
 function neuSuchen(rec) { if (rec.sucht) return; rec.sucht = 1; const p = pById(rec.pid); if (!p) return;
@@ -749,6 +753,80 @@ function tapOv(X, Y, sc) { if (ansicht) return false; const m = Math.max(6, 22 /
 // sim.js ghostWish: Ring um den Traumplatz beim Verschieben
 function wunsch(tp, x, y) { if (!modus || !modus.schieben || modus.rec.t !== tp) return null; const r = modus.rec, p = pById(r.pid); if (!p) return null; const dist = Math.abs(x - r.wx) + Math.abs(y - r.wy); return { name: p.first, hx: r.wx, hy: r.wy, r: 6, ok: dist <= 6, dist }; }   /* 31-WUNSCH2: Bereich doppelt so groß (sim.js bauaFertig: Bonus bis 6) */
 
+// ---------- 32-AUTO: Einstellung „Anträge der Bewohner“ (Rathaus → Postfach, Knopf „Anträge“) ----------
+// S.bauA.auto: 0 = immer fragen (Standard; alte Stände haben das Feld nicht), 1 = Läden und Betriebe still genehmigen (Neubau, Pacht, Gründer,
+// Investor + Ausbau der Pächter), 2 = alles (auch Eigenheime, Zuzügler-Häuser + Ausbau der Eigenheime). Eine Regel für Neubau UND Ausbau.
+// Bewohner zahlen ihren Teil wie bisher. Die übliche Förderung der Stadt (Ausbau: Rest über dem Eigenanteil von 40 %; Bauantrag ohne Sparkasse: Zuschuss)
+// zahlt das Rathaus still mit, solange danach noch genug in der Kasse bleibt (mind. 1.000 G und das Doppelte des Betrags) – sonst kommt der Brief wie bisher.
+// Immer per Brief: Milo (Kapitel), Tutorial, Spar-Pläne/Gegenangebote.
+// Still = kein Brief, kein Ton, kein Dialog; Kosten trägt der Bewohner wie bisher; eine Zeile im Stapel (Hinspringen). Takt bleibt gleich.
+// Ab 150 Einwohnern einmal ein PS im Antrag-Brief (S.bauA.autoTipp).
+const AUTO_TIPP = 150;
+const AT = {
+  titel: L('Anträge der Bewohner', 'Residents’ requests'), knopf: L('Anträge', 'Requests'),
+  m0: L('Immer fragen', 'Always ask'), m0d: L('Jeder Antrag kommt als Brief ins Postfach. Du entscheidest.', 'Every request arrives as a letter. You decide.'),
+  m1: L('Läden und Betriebe selbst genehmigen', 'Auto-approve shops and businesses'), m1d: L('Neue Läden, Betriebe und ihr Ausbau gehen still durch. Eigenheime fragen weiter.', 'New shops, businesses and their expansions go through quietly. Homes still ask.'),
+  m2: L('Alles selbst genehmigen (Häuser auch)', 'Auto-approve everything (homes too)'), m2d: L('Auch Eigenheime und ihr Ausbau. Im Stapel steht nur eine Zeile.', 'Homes and their expansions too. You just get a line in the news.'),
+  k0: L('fragen', 'ask'), k1: L('Läden selbst', 'shops auto'), k2: L('alles selbst', 'all auto'),
+  note: L('Die Bewohner zahlen ihren Teil wie bisher. Die übliche Förderung der Stadt zahlt das Rathaus mit, solange genug in der Kasse bleibt – sonst kommt ein Brief. Gilt ab dem nächsten Antrag.', 'Residents pay their share as before. The town hall adds the usual town grant as long as enough stays in the treasury – otherwise a letter comes. Applies from the next request on.'),
+  zurueck: L('Zurück zum Postfach', 'Back to the mailbox'),
+  tipp: L('PS vom Rathaus: Du kannst Anträge auch selbst genehmigen lassen – im Postfach unter „Anträge“.', 'PS from the town hall: you can have requests approved automatically – in the mailbox under “Requests”.'),
+  nL: L('Genehmigt: {b} von {n}{v}{z}', 'Approved: {b} by {n}{v}{z}'), nH: L('Genehmigt: Eigenheim ({b}) von {n}{v}{z}', 'Approved: new home ({b}) for {n}{v}{z}'), nZ: L(' · Stadt: {g} G', ' · town: {g} G'),
+  nP: L('Genehmigt: {n} übernimmt {b}{v}', 'Approved: {n} takes over {b}{v}'), nA: L('Genehmigt: Ausbau zu „{b}“ von {n}{v}{z}', 'Approved: expansion to “{b}” by {n}{v}{z}'),
+};
+const autoM = () => { const B = st(); return B ? clamp(B.auto | 0, 0, 2) : 0; };
+const autoStufe = art => (art === 'haus' ? 2 : art === 'laden' || art === 'pacht' || art === 'gruender' || art === 'invest' ? 1 : 9);   // milo & Unbekanntes: nie still
+function autoPasst(rec) { const m = autoM(); if (!m || !rec || autoStufe(rec.art) > m || tutorial()) return false;
+  if (rec.art === 'pacht') return true; if (rec.angebot != null || rec.spart) return false; const g = geldJetzt(rec); return g.fehl <= 0 && (g.zusch <= 0 || autoKasse(g.zusch)) && gueltig(rec); }
+const autoKasse = g => { const s = S(); return !!s && s.gold - g >= Math.max(CFG.autoRest, g * 2); };   // Förderung still nur mit Polster in der Kasse
+function autoTry(rec, it) {
+  if (G().ghost || G().tool || modus) return false; rec.auto = 1; rec.autoZ = rec.art === 'pacht' ? 0 : geldJetzt(rec).zusch; let ok = false; try { ok = ja(rec); } catch (e) { console.warn('32-AUTO', e); ok = false; }
+  if (ok) { if (it) { it.done = 1; it.read = 1; } autoZ('ok'); return true; }
+  if (st().offen !== rec) { if (it) { it.done = 1; it.read = 1; } return true; }   // still eingepackt (Laden nicht mehr leer o. ä.) – kein Brief
+  delete rec.auto; autoZ('brief'); return false; }   // ging nicht → ganz normal als Brief
+const autoZ = k => { const B = st(); if (!B) return; const z = B.autoN || (B.autoN = {}); z[k] = (z[k] || 0) + 1; };
+function viertelVon(b) { const V = W.VIERTEL; if (!V || !b) return ''; try { const v = V.of(b.id); if (v && v.name) return v.name; let best = null, bd = 7;
+  for (const o of S().b) { const d = Math.abs(o.x - b.x) + Math.abs(o.y - b.y); if (d >= bd || o === b) continue; const w = V.of(o.id); if (w && w.name) { best = w.name; bd = d; } } return best || ''; } catch (e) { return ''; } }
+function autoZeile(key, k, nm, bn, b, pid, zg) {   // bn: { de, en }, zg: Anteil der Stadt (G)
+  const v = viertelVon(b), mk = l => fill(AT[k][l], { n: nm, b: bn[l], v: v ? ' – ' + v : '', z: zg > 0 ? fill(AT.nZ[l], { g: Math.round(zg).toLocaleString(l === 'en' ? 'en-US' : 'de-DE') }) : '' }); let x, y;
+  if (b) { try { const d = SIM().DB(b); x = (b.x + d.w / 2) * 16; y = (b.y + d.h / 2) * 16; } catch (e) { x = undefined; } }
+  try { W.NEWS && W.NEWS.add({ k: key, cat: 'lage', ic: 'haus', col: 'gruen', t: { de: mk('de'), en: mk('en') }, x, y, who: pid ? [pid] : undefined }); } catch (e) { /* egal */ } }
+function autoNews(rec, b) { const p = pById(rec.pid); if (!p) return; const k = rec.art === 'pacht' ? 'nP' : rec.art === 'haus' ? 'nH' : 'nL';
+  autoZeile('bauAuto' + rec.id, k, pname(p), { de: nameB(rec.t, 'de'), en: nameB(rec.t, 'en') }, b || bById(rec.bid), p.id, rec.autoZ || 0); }
+// Ausbau-Antrag (sim.js antragDay // 32-AUTO): gleich nach dem Posten still annehmen, wenn die Regel passt (mit der üblichen Förderung, wenn die Kasse reicht)
+function autoAusbau(it, b) {
+  const m = autoM(); if (!m || !it || !b || it.done || tutorial()) return false; if ((b.betrieb === 'pacht' ? 1 : 2) > m) return false;
+  let c = null; try { c = SIM().antragChoices(it); } catch (e) { c = null; } const ok = c && (c.find(x => x.id === 'ok') || c.find(x => x.id === 'foerder')); if (!ok) return false; const zg = ok.id === 'foerder' ? (it.need || Math.round((it.cost || 0) * 0.3 / 10) * 10) : 0; if (zg && !autoKasse(zg)) return false;
+  const lv0 = b.lv || 1; try { ok.run(); } catch (e) { console.warn('32-AUTO ausbau', e); } if (!it.done || (b.lv || 1) <= lv0) { autoZ('brief'); return false; }
+  it.read = 1; autoZ('aus'); const p = pById(it.pid), kk = 's_b_' + b.t + '_' + b.lv, nb = l => { const v = i18n(kk, l); return v === kk ? nameB(b.t, l) : v; };
+  autoZeile('bauAutoA' + it.id, 'nA', it.who || (p ? pname(p) : ''), { de: nb('de'), en: nb('en') }, b, p ? p.id : 0, zg); return true; }
+// Pixel-Symbole (gezeichnet, einmal je Art): Brief / Stempel mit Laden-Markise / Stempel mit Haus
+const AICO = {};
+function autoIco(m) { if (AICO[m]) return AICO[m]; const cv = document.createElement('canvas'); cv.width = 16; cv.height = 16; const c = cv.getContext('2d'), r = (x, y, w, h, f) => { c.fillStyle = f; c.fillRect(x, y, w, h); };
+  if (m === 0) { r(1, 4, 14, 10, '#6b3a12'); r(2, 5, 12, 8, '#fff3d2'); for (let i = 0; i < 6; i++) { r(2 + i, 5 + i * 0.66 | 0, 1, 1, '#b07a3a'); r(13 - i, 5 + i * 0.66 | 0, 1, 1, '#b07a3a'); } r(7, 9, 2, 2, '#c0392b'); r(2, 12, 12, 1, '#e4cfa0'); }
+  else { r(4, 1, 8, 1, '#5a2e0e'); r(3, 2, 10, 1, '#5a2e0e'); r(2, 3, 12, 10, '#5a2e0e'); r(3, 13, 10, 1, '#5a2e0e'); r(4, 14, 8, 1, '#5a2e0e');   // runder Stempel
+    r(4, 2, 8, 1, '#3f9b4a'); r(3, 3, 10, 10, '#3f9b4a'); r(4, 13, 8, 1, '#3f9b4a'); r(4, 3, 8, 10, '#5fc06a'); r(5, 2, 6, 1, '#8ee08f');
+    if (m === 1) { r(5, 5, 6, 2, '#fff3d2'); r(5, 5, 1, 2, '#d8402a'); r(7, 5, 1, 2, '#d8402a'); r(9, 5, 1, 2, '#d8402a'); r(5, 7, 6, 4, '#f4e7c4'); r(6, 8, 2, 3, '#6b3a12'); r(9, 8, 1, 1, '#8fd0ff'); }
+    else { r(7, 4, 2, 1, '#fff3d2'); r(6, 5, 4, 1, '#fff3d2'); r(5, 6, 6, 1, '#fff3d2'); r(5, 7, 6, 4, '#f4e7c4'); r(7, 8, 2, 3, '#6b3a12'); r(9, 8, 1, 1, '#8fd0ff'); r(6, 8, 1, 1, '#8fd0ff'); }
+    r(11, 10, 3, 3, '#fff3d2'); r(12, 11, 1, 1, '#3f9b4a'); }   // kleiner Haken unten rechts
+  return (AICO[m] = cv.toDataURL()); }
+function autoCss() { if (document.getElementById('kba-auto-css')) return; const s = document.createElement('style'); s.id = 'kba-auto-css';
+  s.textContent = '.kp-zr{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.kp-zr>button{flex:1 1 140px;min-width:0;min-height:40px;padding:2px 8px;white-space:normal;line-height:1.1}'
+    + '.kp-ba{display:flex!important;align-items:center;justify-content:center;gap:6px}.kp-ba img,.kba-o img{width:24px;height:24px;image-rendering:pixelated;flex:0 0 auto}'
+    + '#sheet .kz-o.kba-o{flex-direction:row;align-items:center;gap:9px}.kba-o span{display:flex;flex-direction:column;gap:1px;min-width:0}.kba-o b,.kba-o small{overflow-wrap:anywhere}'
+    + '#sheet .kba-wahl{margin-top:16px}.kba-wahl .kba-zr{margin-top:4px;align-self:stretch}@media (max-height:480px) and (min-width:640px){.kba-wahl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.kba-wahl p,.kba-wahl .kba-zr{grid-column:1/4;margin:0}}';
+  document.head.appendChild(s); }
+const esc2 = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function autoKnopf() { if (!st()) return ''; autoCss(); const m = autoM(); return '<button class="ghost kp-ba" data-baauto="1"><img src="' + autoIco(m) + '" alt=""><span>' + esc2(tx(AT.knopf) + ': ' + tx(AT['k' + m])) + '</span></button>'; }
+function autoWahl() {
+  const U = W.ui; if (!U || !U._sheet || !st()) return false; autoCss(); const m = autoM(), t0 = performance.now(), early = ev => ev && ev.isTrusted && performance.now() - t0 < 400;
+  const opt = k => '<button class="kz-o kba-o' + (m === k ? ' on' : '') + '" data-bam="' + k + '" aria-pressed="' + (m === k) + '"><img src="' + autoIco(k) + '" alt=""><span><b>' + esc2(tx(AT['m' + k])) + '</b><small>' + esc2(tx(AT['m' + k + 'd'])) + '</small></span></button>';
+  U._sheet('baauto', '<h2>' + esc2(tx(AT.titel)) + '</h2><div class="body kzp kba-wahl">' + opt(0) + opt(1) + opt(2) + '<p class="mut sm">' + esc2(tx(AT.note)) + '</p><button class="ghost kba-zr" data-baback="1">' + esc2(tx(AT.zurueck)) + '</button></div>', null, 'kfit kpost');
+  for (const b of document.querySelectorAll('#sheet [data-bam]')) b.onclick = ev => { if (early(ev)) return; setAuto(+b.dataset.bam); ton('klick'); autoWahl(); };
+  for (const b of document.querySelectorAll('#sheet [data-baback]')) b.onclick = ev => { if (early(ev)) return; try { U.post('post', 0); } catch (e) { /* egal */ } };
+  return true; }
+function setAuto(v) { const B = st(); if (!B) return 0; B.auto = clamp(v | 0, 0, 2); try { G().debug.stat('bauAuto' + B.auto); } catch (e) { /* egal */ } try { G().save && G().save(); } catch (e) { /* egal */ } return B.auto; }
+
 // ---------- Öffentliche Schnittstelle ----------
 const BAUANTRAG = {
   CFG, TXT,
@@ -764,6 +842,7 @@ const BAUANTRAG = {
   ausbauOk() { const B = st(); return !B || B.last !== day(); }, ausbauGepostet() { const B = st(); if (B) B.ausbauD = day(); },
   sperreGebiet(id, an) { const B = st(); if (!B) return; if (an) B.sperre[id] = 1; else delete B.sperre[id]; },
   get modus() { return modus; }, get ansicht() { return ansicht; },
+  get auto() { return autoM(); }, set auto(v) { setAuto(v); }, autoAusbau: (it, b) => { try { return autoAusbau(it, b); } catch (e) { console.warn('32-AUTO', e); return false; } }, autoKnopf, autoWahl, AT, get autoN() { const B = st(); return B && B.autoN ? Object.assign({}, B.autoN) : {}; },   // 32-AUTO
   // Test/Dev
   zwinge(o) { const B = st(); if (!B || B.offen || job) return false; const c = o && o.p ? o : kandidat(); if (!c) return false; if (c.art === 'pacht') { poste(c, null); return true; } wartet = c; suche(c, best => { wartet = best ? { c, best } : null; }); return true; },
   angebot: a => st().offen && angebot(st().offen, a), sparTag: () => st().offen && st().offen.spart && sparTag(st().offen),

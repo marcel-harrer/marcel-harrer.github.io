@@ -1231,8 +1231,10 @@ window.ui = {
     const pg = pages > 1 || infB ? '<div class="kf-pg">' + (pages > 1 ? '<button class="ghost" data-pp="-1">‹</button><span>' + (page + 1) + ' / ' + pages + '</span><button class="ghost" data-pp="1">›</button>' : '') + infB + '</div>' : '';
     const t0 = performance.now(), early = ev => ev && ev.isTrusted && performance.now() - t0 < 400;
     const zuB = window.ENTSCH && tab === 'post' ? '<button class="ghost kp-zu" data-entzu="1" aria-pressed="' + ENTSCH.zu + '">' + esc(ENTSCH.zuKnopf()) + '</button>' : '';   /* ENTSCH: Schalter „Rathaus geschlossen“ */
-    sheet('post', '<h2>' + esc(t(tab === 'post' ? 's_po_title' : 's_wb_title')) + '</h2>' + tabs + zuB + '<div class="body">' + body + pg + '</div>', null, 'kfit kpost');
+    const baB = tab === 'post' && window.BAUANTRAG && BAUANTRAG.autoKnopf ? safe(() => BAUANTRAG.autoKnopf(), '') : '';   /* 32-AUTO: Knopf „Anträge“ neben „Rathaus schließen“ */
+    sheet('post', '<h2>' + esc(t(tab === 'post' ? 's_po_title' : 's_wb_title')) + '</h2>' + tabs + (baB ? '<div class="kp-zr">' + zuB + baB + '</div>' : zuB) + '<div class="body">' + body + pg + '</div>', null, 'kfit kpost');
     for (const b of document.querySelectorAll('#sheet [data-entzu]')) b.onclick = () => { ENTSCH.zu = !ENTSCH.zu; ui.post('post', 0); };   /* ENTSCH */
+    for (const b of document.querySelectorAll('#sheet [data-baauto]')) b.onclick = ev => { if (!early(ev)) safe(() => BAUANTRAG.autoWahl()); };   /* 32-AUTO */
     for (const b of document.querySelectorAll('#sheet [data-pt]')) b.onclick = ev => { if (!early(ev)) ui.post(b.dataset.pt, 0); };
     for (const b of document.querySelectorAll('#sheet [data-pp]')) b.onclick = () => ui.post(tab, (page + +b.dataset.pp + pages) % pages);
     for (const b of document.querySelectorAll('#sheet [data-po]')) b.onclick = ev => { if (early(ev)) return; const id = +b.dataset.po; ui.close(); postZStart(tab, page, id); safe(() => STORY.readPost(id)); ui.update(); };   // POSTZURUECK
