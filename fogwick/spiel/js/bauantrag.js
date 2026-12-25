@@ -190,7 +190,7 @@ const gebiet = (x, y) => { try { const a = W.GEBIET && W.GEBIET.areaAt(x, y); re
 function questT() { try { const q = W.STORY && W.STORY.current; if (!q) return []; return Object.values(q).filter(v => typeof v === 'string'); } catch (e) { return []; } }
 function ladenTypen() {
   const Sm = SIM(), s = S(), qt = questT(), pop = s.people.length, out = [];
-  for (const t in Sm.BDEF) { const d = Sm.BDEF[t]; if (!d.lease || d.tier !== 0 || !LADEN_CAT.includes(d.cat) || d.decor || d.flat || d.fl || d.paint || d.cap || d.rights || d.fixed || d.hidden) continue;
+  for (const t in Sm.BDEF) { const d = Sm.BDEF[t]; if (!d.lease || (d.tier || 0) > (W.WIRT ? W.WIRT.tierMax() : 0) /* 32-WIRT2: viele ohne Arbeit → auch Stufe-1-Läden */ || !LADEN_CAT.includes(d.cat) || d.decor || d.flat || d.fl || d.paint || d.cap || d.rights || d.fixed || d.hidden) continue;
     if (Sm.reqLock(t) || (d.tier || 0) > (s.stage || 0) || qt.includes(t)) continue; const n = anzahl(t); if (n && n >= Math.max(1, Math.floor(pop / (W.WIRT ? W.WIRT.ladenJe() : 40)))) continue;   /* 32-WIRT: Deckel lockern, wenn viele Arbeit suchen */ out.push(t); }
   return out;
 }
@@ -199,7 +199,7 @@ function idee(p, typen, bank) {   // passendster Laden für p (mit Gründen) ode
   let best = null, bs = 0; const jobs = arch(p).jobs || [];
   for (const t of typen) { const d = BD(t), g = geld(p.geld, d.cost, bank, false); if (!g) continue; const it = (d.tags || []).filter(x => ivals(p).includes(x)), fach = jobs.includes(t) || (p.job && bById(p.job) && bById(p.job).t === t);
     if (KETTE.includes(t) && !fach && !it.length) continue;
-    const sc = it.length * 2 + (fach ? 3 : 0) + (anzahl(t) ? 0 : 1.2) + Math.random() * 1.5; if (sc > bs) { bs = sc; best = { t, art: 'laden', g, it, fach }; } }
+    const sc = it.length * 2 + (fach ? 3 : 0) + (anzahl(t) ? 0 : 1.2) + Math.random() * 1.5 + (W.WIRT ? W.WIRT.jobBonus(d) : 0) /* 32-WIRT2: viele Stellen zuerst */; if (sc > bs) { bs = sc; best = { t, art: 'laden', g, it, fach }; } }
   return best;
 }
 function haushalt(p) { const h = bById(p.home); if (!h) return [p]; return S().people.filter(o => o.home === h.id && (o.unit || 0) === (p.unit || 0) && (o.hh === p.hh || o === p)); }
@@ -544,7 +544,7 @@ function tagesArbeit() {
   wartet = c; suche(c, best => { if (!best) { wartet = null; const nm2 = nameB(c.t); news('bauAs' + c.p.id + d, { de: fill(TXT.newsSucht.de, { n: pname(c.p), a: c.art === 'haus' ? TXT.wo.de : nameB(c.t, 'de') }), en: fill(TXT.newsSucht.en, { n: pname(c.p), a: c.art === 'haus' ? TXT.wo.en : nameB(c.t, 'en') }) }, 'blau'); void nm2; B.last = d - CFG.abstand + 2; return; } wartet = { c, best }; });
 }
 let diagW = '';
-function sperreJetzt() { const B = st(), d = day(), WI = W.WIRT && !W.WIRT_AUS ? W.WIRT : null; return sperre({ day: d, last: WI ? Math.max(B.last, B.ausbauD != null ? B.ausbauD : -99) : B.last, abst: WI ? WI.abstand() : 0, schon: B.schon, k1: kapitel() <= 1, demo: !!(W.DEMO && W.DEMO.on), tutorial: tutorial(), offen: !!B.offen || !!wartet || !!job || !!(WI && WI.offenSperre()), /* 32-WIRT: gemeinsame Brief-Drossel mit den Ausbau-Anträgen */ zu: !!(W.ENTSCH && W.ENTSCH.zu), entHeute: entHeute(), ausbauD: B.ausbauD }); }
+function sperreJetzt() { const B = st(), d = day(), WI = W.WIRT && !W.WIRT_AUS ? W.WIRT : null; return sperre({ day: d, last: B.last, /* 32-WIRT2: Ausbau hat eigenen Takt */ abst: WI ? WI.abstand() : 0, schon: B.schon, k1: kapitel() <= 1, demo: !!(W.DEMO && W.DEMO.on), tutorial: tutorial(), offen: !!B.offen || !!wartet || !!job || !!(WI && WI.offenSperre()), /* 32-WIRT: gemeinsame Brief-Drossel mit den Ausbau-Anträgen */ zu: !!(W.ENTSCH && W.ENTSCH.zu), entHeute: entHeute(), ausbauD: WI ? null : B.ausbauD });   /* 32-WIRT2 */ }
 function entHeute() { try { const E = W.ENTSCH && W.ENTSCH.state; return !!(E && E.last === day()); } catch (e) { return false; } }
 function buch(k, v) { const Ld = S().ledger; if (!Ld || !v) return; Ld.today[k] = (Ld.today[k] || 0) + v; Ld.month[k] = (Ld.month[k] || 0) + v; }
 function tick() {

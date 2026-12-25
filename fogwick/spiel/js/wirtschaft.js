@@ -18,12 +18,12 @@
 'use strict';
 const W = root, G = () => W.G, S = () => W.G && W.G.S, SIM = () => W.SIM, PE = () => W.PEOPLE;
 const CFG = {
-  abstand: 6, abstandMin: 2, abstandMin1: 400, popSchritt: 150, alAb: 0.25, alF: 8, chance: 0.55, chanceMax: 0.85,
+  abstand: 6, abstandMin: 2, abstandMin1: 400, popSchritt: 150, jeEinw: 25, jobF: 2.5, alAb: 0.25, alF: 8, chance: 0.55, chanceMax: 0.95,
   ladenJe: 40, ladenJeMin: 16, ladenBonus: 4,
   zielTage: 12, zielJobTage: 24, zielCh: 0.006, zielAlter: [21, 56], rollen: 80,
   quote: 0.35, quoteAlt: 0.65,
-  zzAb: 0.35, zzF: 2, zzMax: 0.7, zzPop: 60,
-  wegTage: 36, wegCh: 0.02, wegPop: 60, wegAlter: 58,
+  zzAb: 0.35, zzF: 1.5, zzMax: 0.5, zzPop: 60,
+  wegTage: 36, wegCh: 0.01, wegPop: 60, wegAlter: 58,
   hinweisAl: 0.35, hinweisTage: 3, hinweisPop: 40,
   gjFleiss: 6, gjCh: 0.12, gjChF: 0.05, gjLohn: 0.5, zulageF: 0.02, befMax: 4, befCh: 0.009, befFleiss: 5,
   rueckTage: 12, rueckMin: 1500, pachtSchwach: 2.5, pachtMin: 3, heimatF: 0.3
@@ -53,7 +53,9 @@ const druck = () => clamp((al() - CFG.alAb) / (1 - CFG.alAb), 0, 1);   // 0 = ge
 // ---------- 1) Bauanträge nach Bedarf (bauantrag.js) ----------
 function abstand() {   // Tage zwischen zwei Bewohner-Briefen (Bauantrag + Ausbau-Antrag gemeinsam)
   if (aus()) return CFG.abstand; const s = S(), pop = s ? s.people.length : 0;
-  return Math.max(pop >= CFG.abstandMin1 && druck() >= 0.5 ? 1 : CFG.abstandMin, Math.round(CFG.abstand - pop / CFG.popSchritt - druck() * CFG.alF * 0.5)); }   // großer Ort + viele ohne Arbeit: bis täglich (nur 1 offener Brief – wer nicht antwortet, bekommt keinen neuen)
+  const alt = Math.max(pop >= CFG.abstandMin1 && druck() >= 0.5 ? 1 : CFG.abstandMin, Math.round(CFG.abstand - pop / CFG.popSchritt - druck() * CFG.alF * 0.5));
+  const ziel = pop >= 60 ? Math.floor(CFG.jeEinw * md() * 12 / pop * 0.6 / (1 + druck())) : CFG.abstand;   /* 32-WIRT2: Ziel ≥ 1 Antrag je 25 Einwohner und Jahr */
+  return clamp(Math.min(alt, ziel), 1, CFG.abstand); }   // großer Ort + viele ohne Arbeit: bis täglich (nur 1 offener Brief – wer nicht antwortet, bekommt keinen neuen)
 const chance = () => (aus() ? CFG.chance : CFG.chance + (CFG.chanceMax - CFG.chance) * druck());
 const ladenJe = () => (aus() ? CFG.ladenJe : Math.round(CFG.ladenJe - (CFG.ladenJe - CFG.ladenJeMin) * clamp((al() - 0.2) / 0.4, 0, 1)));
 function ladenBonus(art, eng) {   // Punkt-Bonus in kandidat(): Läden/Betriebe vor Eigenheimen, wenn viele Arbeit suchen
@@ -72,10 +74,10 @@ function rueckOk(p, eigen) {
 // ---------- 2) Ausbau-Anträge (sim.js antragDay) ----------
 function offeneBriefe() { const s = S(); return (s.post || []).some(x => !x.done && x.bau && !x.firma); }   // Ausbau-Briefe; Kauf-Briefe (ziel-leiter.js) haben eine eigene Drossel
 function letzterBrief() { const B = S() && S().bauA; return Math.max(B ? B.last : -99, ws().ad); }
+const jobBonus = d => (aus() || !d ? 0 : druck() * Math.max(0, (d.jobs || 1) - 1) * CFG.jobF);   // 32-WIRT2: idee() – Läden mit mehr Stellen zuerst
 function ausbauOk() {
   if (aus() || k1()) return false; const BA = W.BAUANTRAG; if (BA && safe(() => BA.belegt(), true)) return false;
-  if (offeneBriefe()) return false; if (day() - letzterBrief() < abstand()) return false; if ((W.STORY && W.STORY.tutorial)) return false;
-  { const B = S().bauA, ad = ws().ad; if (B && ad >= B.last && day() - ad < abstand() * (3 + 3 * druck())) return false; }   /* viele ohne Arbeit: neue Läden vor Ausbau */   // abwechselnd: nach einem Ausbau-Brief hat erst ein Bauantrag Vorrang (sonst gewinnt der Ausbau jedes Mal)
+  if (offeneBriefe()) return false; { const B = S().bauA; if (B && B.last === day()) return false; } if (day() - ws().ad < Math.max(3, abstand() * 3)) return false;   /* 32-WIRT2: eigener Takt, nie am Tag eines Bauantrags */ if ((W.STORY && W.STORY.tutorial)) return false;
   return true; }
 const ausbauGepostet = () => { ws().ad = day(); zaehl('ausbau'); };
 const offenSperre = () => !aus() && offeneBriefe();   // bauantrag.js sperre: offener Ausbau-/Kauf-Brief zählt als „offen“
@@ -171,7 +173,8 @@ function anbinden() {
   wohlAnpassen();
   const LW = W.LW; if (LW && LW.tag && !LW._w32) { const og = LW.tag; LW._w32 = 1; LW.tag = function () { const v = og.apply(this, arguments); try { tag(); } catch (e) { console.warn('WIRT tag', e); } return v; }; }
 }
-const WIRT = { CFG, T, lage, al, druck, abstand, chance, ladenJe, ladenBonus, willLaden, rueckOk, ausbauOk, ausbauGepostet, offenSperre, quote, zuzugNein,
+const tierMax = () => (!aus() && druck() >= 0.2 ? 1 : 0);   // 32-WIRT2: Bewohner dürfen bei Arbeitsmangel auch Stufe-1-Läden bauen (Café, Wirtshaus, Videothek …)
+const WIRT = { CFG, T, jobBonus, tierMax, lage, al, druck, abstand, chance, ladenJe, ladenBonus, willLaden, rueckOk, ausbauOk, ausbauGepostet, offenSperre, quote, zuzugNein,
   lohnF, gelegenheit, pachtSchwach, heimatF, tag, hinweis, zaehler: () => Object.assign({ al: Math.round(lage().al * 1000) / 1000, abstand: abstand() }, (ws() || {}).n) };
 root.WIRT = WIRT;
 if (W.document) { anbinden(); setInterval(() => { try { anbinden(); } catch (e) { /* egal */ } }, 500); }
