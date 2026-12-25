@@ -202,7 +202,7 @@
     if (!TR.length) return;
     let best = null, bs = 0, bt = null; const n = Math.min(N, CFG.scanJeTag); let i = T().scan % N;
     for (let k = 0; k < n; k++, i = (i + 1) % N) {
-      const p = ppl[i]; if (p.traum || p.ziel === 'traum') continue;
+      const p = ppl[i]; if (p.traum || p.ziel === 'traum' || p.pacht || (p.lw && p.lw.aj && p.lw.aj.k < 3)) continue;   /* 32-JOB2: Pächter und Leute im Lehrweg bekommen keinen neuen Traum (der warf sie aus dem Pacht-/Kauf-Weg) */
       for (const t of TR) { let s = passt(p, t); if (!s) continue; s += R() * 1.5 - (jeTraum[t.id] ? 1.5 : 0) + (t.welle === 1 ? 0.5 : 0); if (s > bs) { bs = s; best = p; bt = t; } }
     }
     T().scan = i;

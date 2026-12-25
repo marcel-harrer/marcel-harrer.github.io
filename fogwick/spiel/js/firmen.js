@@ -179,7 +179,7 @@ function uebernehmen(fid, zielF) { const B = fOf(fid); if (!B) return; let preis
   if (S().gold < preis) return toast(fill(L('Dafür fehlen {g} G.', 'You are {g} G short.'), { g: fmt(preis - S().gold) }));
   let n = 0; for (const id of B.mem.slice()) { const b = bOf(id); if (!b) continue; if (safe(() => SIM.firmaBuy(b), false)) { n++; const z = zielF && fOf(zielF); if (b.firma && z && !z.own && room(z)) join(z, b); } } if (n) { sync(false); cache.k = ''; } return n; }
 function askDay() { const d = D(), day = S().day;
-  for (const it of S().post || []) if (it.fi29 && !it.done && day - it.day > CFG.briefTage) { it.done = 1; it.read = 1; }   // läuft still ab
+  for (const it of S().post || []) if (it.fi29 && !it.done && day - it.day > CFG.briefTage) { it.done = 1; it.read = 1; if (it.fi29 === 'kauf') { const q = pOf(it.pid); if (q) q.kaufNein = day; } }   /* 32-JOB2: abgelaufener Kauf-Brief zählt wie „Später“ – sonst fragten immer dieselben zuerst und andere Pächter kamen nie dran */   // läuft still ab
   for (const x of d.ask.slice()) { if (day < x.ab) continue; d.ask.splice(d.ask.indexOf(x), 1); const A = fOf(x.a), B = fOf(x.b); if (!A || !B) continue;
     if (x.k === 'fusion') { const o = pOf(A.own), ob = pOf(B.own); if (!o || A.mem.length + B.mem.length > CFG.bewMax) continue; let ein = 0;
       for (const id of B.mem) { const b = bOf(id); if (b && b.firma) { ein += b.firma.ein || 0; b.firma.owner = o.id; } }
@@ -203,10 +203,12 @@ function askDay() { const d = D(), day = S().day;
 
 // ---------------------------------------------------------------- Pächter kauft das Gebäude (LW.kaufBereit: Siegel „Läuft rund“ + „Der Kaufpreis“)
 // b.eigen = p.id bei b.betrieb 'pacht' = eigener Laden (sim.js: Stadt bekommt nur Gewerbesteuer statt Pacht, kein „Pacht kündigen“, Firma unverkäuflich)
-const KAUF = { takt: 6, nein: 20 };   // [S]
-function kaufDay() { const d = D(), s = S(), LW = window.LW; if (!LW || !LW.kaufBereit || s.day - (d.kd != null ? d.kd : -99) < KAUF.takt || (s.post || []).some(it => it.fi29 === 'kauf' && !it.done)) return;
-  for (const p of s.people) { if (!p.pacht || p.main || (p.kaufNein != null && s.day - p.kaufNein < KAUF.nein)) continue; const k = safe(() => LW.kaufBereit(p), null); if (!k || !k.b || k.b.eigen) continue;
-    d.kd = s.day; const o = { n: pName(p), b: bn(k.b), g: fmt(k.preis) };
+const KAUF = { takt: 6, nein: 20, still: 20, offen: 2 };   // [S] · 32-JOB2: still = unbeantworteter Brief erledigt sich nach 20 Tagen (wie „Später“, Person fragt nach `nein` Tagen wieder), offen = höchstens 2 gleichzeitig
+function kaufDay() { const d = D(), s = S(), LW = window.LW; if (!LW || !LW.kaufBereit || s.day - (d.kd != null ? d.kd : -99) < KAUF.takt) return;
+  const auf = (s.post || []).filter(it => it.fi29 === 'kauf' && !it.done); for (const it of auf) if (s.day - (it.day != null ? it.day : s.day) > KAUF.still) { it.done = 1; it.still = 1; const q = pOf(it.pid); if (q) q.kaufNein = s.day; }   /* 32-JOB2: ein liegengelassener Brief blockierte früher alle anderen Kauf-Briefe für immer */
+  const offen = (s.post || []).filter(it => it.fi29 === 'kauf' && !it.done); if (offen.length >= KAUF.offen) return;
+  for (const p of s.people.filter(q => q.pacht).sort((a, c) => (a.kaufF != null ? a.kaufF : -1e9) - (c.kaufF != null ? c.kaufF : -1e9))) /* 32-JOB2: wer am längsten nicht gefragt hat, kommt zuerst dran */ { if (!p.pacht || p.main || (p.kaufNein != null && s.day - p.kaufNein < KAUF.nein) || offen.some(it => it.pid === p.id)) continue; const k = safe(() => LW.kaufBereit(p), null); if (!k || !k.b || k.b.eigen) continue;
+    d.kd = s.day; p.kaufF = s.day; const o = { n: pName(p), b: bn(k.b), g: fmt(k.preis) };
     post({ bau: k.b.id, fi29: 'kauf', pid: p.id, preis: k.preis, who: pName(p), title: fill(L('{n} möchte „{b}“ der Stadt abkaufen – {g} G', '{n} would like to buy “{b}” from the town – {g} G'), o),
       lines: [fill(L('„{b}“ läuft rund, und das Geld ist gespart: {g} G für das Gebäude, bar auf den Tisch.', '“{b}” runs smoothly and the money is saved: {g} G for the building, cash on the table.'), o), L('Danach gehört es mir. Die Pacht fällt weg, die Stadt bekommt Gewerbesteuer. Nein ist in Ordnung – dann frage ich in ein paar Wochen wieder.', 'After that it is mine. The lease ends, the town gets business tax. No is fine – then I will ask again in a few weeks.')] });
     safe(() => SIM.bubble(p, 'idee', true)); return; } }

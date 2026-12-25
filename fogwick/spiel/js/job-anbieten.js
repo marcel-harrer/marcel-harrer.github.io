@@ -267,7 +267,7 @@ function wartet(p, b) {   // leaseDay-Haken: wer im Lehrweg steckt, pachtet kein
 }
 const offenBrief = () => (S().post || []).some(x => x.joba && !x.done);
 function tag() {
-  const s = S(); if (!s || !s.people) return; const d = day(); let briefDa = offenBrief();
+  const s = S(); if (!s || !s.people) return; const d = day(); let briefDa = (s.post || []).filter(x => x.joba && !x.done).length >= 2;   /* 32-JOB2: nicht mehr 1 offener Brief für die ganze Stadt, sondern höchstens 2 – je Tag 1 neuer */
   for (const p of s.people) { const L0 = p.lw; if (!L0) continue;
     if (L0.jm && (p.geld || 0) >= 0) { delete L0.jm; safe(() => PE().mem(p, 'joLohn')); }
     const A = L0.aj; if (!A) continue;
@@ -277,14 +277,18 @@ function tag() {
     if (safe(() => SIM().workDay(p), true)) A.at++;
     if (A.k >= 1) { let pf = 0.86; try { pf = SIM().perf(p); } catch (e) { pf = 0.86; } const lauf = !b.closed && !b.ohneWeg && (b.leistung == null || b.leistung >= 0.45);
       if (pf >= CFG.ajPerf && (p.stress || 0) <= 60 && lauf) { A.lt++; A.w = ''; } else A.w = (p.stress || 0) > 60 ? 'sagStress' : !lauf ? 'sagGeschlossen' : (p.mood || 0) < 0 ? 'sagLaune' : 'sagZu'; }
-    if (A.k === 0 && A.at >= CFG.aj1) { A.k = 1; safe(() => PE().mem(p, 'joA', { t: b.t })); }
-    else if (A.k === 1 && A.lt >= CFG.aj2) { A.k = 2; safe(() => PE().mem(p, 'joK', { t: b.t })); }
+    if (A.k === 0 && A.at >= CFG.aj1) { A.k = 1; safe(() => PE().mem(p, 'joA', { t: b.t })); siegelLW(p, b); }
+    else if (A.k === 1 && A.lt >= CFG.aj2) { A.k = 2; safe(() => PE().mem(p, 'joK', { t: b.t })); siegelLW(p, b); }
     if (A.k !== 2) continue;
     if (b.betrieb === 'pacht' && b.paechter !== p.id) { A.such = 1; p.wantLease = b.t; continue; }   // Kapitel 3 heißt dann „Eigener Laden gesucht“ (leaseDay +8)
     A.such = 0;
     if (briefDa || A.at < CFG.ajMin || (A.nein != null && d - A.nein < CFG.ajNein) || (A.bd != null && (s.post || []).some(x => x.joba && x.pid === p.id && !x.done))) continue;
     if ((b.betrieb === 'leer' || b.betrieb === 'stadt') && (p.geld || 0) >= need(b) && brief(p, b)) briefDa = true;
   }
+}
+function siegelLW(p, b) {   // 32-JOB2: ein Lehrweg-Schritt siegelt das nächste passende Arbeits-Kapitel im Lebensbuch (zählt fürs Lebensziel und den Herzen-Deckel)
+  const M = LWm(); if (!M || !M._siegel || !M.KAP || !M.curSet) return; const set = safe(() => M.curSet(p), ''), c = M.KAP[set] || [], L0 = p.lw; if (!L0 || !L0.kap) return;
+  for (let i = 0; i < 3; i++) if (!L0.kap[i] && ['fach', 'job', 'wunsch', 'dabei', 'rund'].includes(c[i])) { safe(() => M._siegel(p, i, b)); return; }
 }
 // Brief lesen (Hülle um STORY.readPost wie ziel-leiter.js): Ja / Später / Nein – Nein kostet nichts
 function lies(id) {

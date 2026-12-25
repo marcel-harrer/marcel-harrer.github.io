@@ -129,7 +129,7 @@ const glueck = p => (p ? hz(seedOf(p), 11) * 2 - 1 : 0);
 function bSprosse(p) {   // −1 = keine Berufs-Leiter (Kind, Rentner, Student)
   if (kind(p) || p.role !== 'erwachsen' || p.stu) return -1;
   if (firmaVon(p)) return 5; const pb = bOf(p.pacht); if (pb && pb.eigen === p.id) return 4; if (pb) return 3;
-  const jb = bOf(p.job); if (!jb) return 0; return passt(p, jb.t) || ((p.wohl && p.wohl.bef) || 0) >= 1 ? 2 : 1; }
+  const jb = bOf(p.job); if (!jb) return 0; return passt(p, jb.t) || (W.JOBA && p.lw && p.lw.aj && p.lw.aj.b === jb.id && p.lw.aj.k >= 1) /* 32-JOB2: Lehrweg „Angekommen“ = passende Stelle */ || ((p.wohl && p.wohl.bef) || 0) >= 1 ? 2 : 1; }
 function pSprosse(p) {
   if (kind(p)) return -1; const h = bOf(p.home); if (!h) return 0;
   if (eigen(p, h)) return h.t === 'villa' ? 4 : 2;

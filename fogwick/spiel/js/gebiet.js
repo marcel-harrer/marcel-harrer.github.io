@@ -186,7 +186,7 @@
     const pf = lk && !lockedByChapter(a) ? pfad(a) : null; if (pf && pf.ids.length > 1) return offerPfad(a, pf);   // 28-GEBIET: nicht angrenzend → Zwischengebiete mitkaufen
     const c = document.createElement('div'); c.id = 'gb-card';
     c.innerHTML = '<h3>' + tx('t') + ': ' + name + '</h3><p>' + desc + '</p>' + (frei() && a.weg ? '<p class="gb-road">' + tx('road') + '</p>' : '') + (lk || !(a.id in FEST || imStaffel(a)) ? '' : '<p class="gb-mehr">' + tx(a.id in FEST ? 'zusch' : 'mehr') + '</p>')   // WEG   // 31-LAND
-      + '<div class="gb-row"><span class="gb-pr">' + (lk ? '🔒 ' + (rb ? tx('first', { n: BY.dorfrand[L()][0] }) : nf ? tx('first', { n: nbNamen(a) }) : tx('cap', { k: a.lock })) : fmt(a.cost) + ' G') + '</span>'
+      + '<div class="gb-row"><span class="gb-pr">' + (lk ? (window.FWICO ? FWICO('lock') + ' ' : '') /* 32-JOB2: Schloss gezeichnet */ + (rb ? tx('first', { n: BY.dorfrand[L()][0] }) : nf ? tx('first', { n: nbNamen(a) }) : tx('cap', { k: a.lock })) : fmt(a.cost) + ' G') + '</span>'
       + '<button class="gb-n">' + tx('later') + '</button>' + (lk ? '' : '<button class="gb-y pri"' + (gold < a.cost ? ' disabled' : '') + '>' + tx('buy') + '</button>') + '</div>'
       + (!lk && gold < a.cost ? '<div class="gb-miss">' + tx('miss', { g: fmt(a.cost - gold) }) + '</div>' : '');
     document.body.appendChild(c); place(c);
