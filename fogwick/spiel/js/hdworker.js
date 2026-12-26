@@ -29,6 +29,7 @@ try { importScripts('art-sport.js' + q); } catch (e) { /* SPORT: Sportgelände-T
 try { importScripts('art-nachbar.js' + q); } catch (e) { /* NA26: Talbaum, Laternen-Girlande */ }
 try { importScripts('art-campus.js' + q); } catch (e) { /* 29-SCHULE: Hauptschule, College-Gelände, Halls auch im Bau-Thread */ }
 try { importScripts('art-dienste.js' + q); } catch (e) { /* REP: Bauhof/Handwerk/Dienstwagen auch im Bau-Thread (ohne Datei: wie bisher im Hauptprogramm) */ }
+try { importScripts('winter-dienst.js' + q); } catch (e) { /* 32-WINTER: Schneepflug/Streuwagen (fein) auch im Bau-Thread */ }
 try { importScripts('art-neu32.js' + q); } catch (e) { /* 32-NEU: Getränkemarkt, Brauerei, Gärtnerei, Imkerei auch im Bau-Thread */ }
 try { importScripts('art-gross32.js' + q); } catch (e) { /* 32-GROSS: Getreidespeicher, Kaufhaus, Theater auch im Bau-Thread */ }
 try { importScripts('art-gross32b.js' + q); } catch (e) { /* 32-GROSS: Spielzeugfabrik, Viehmarkt, Fernsehsender, Jahrmarkt auch im Bau-Thread */ }

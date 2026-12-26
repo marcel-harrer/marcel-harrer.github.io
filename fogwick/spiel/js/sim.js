@@ -2483,6 +2483,7 @@ function stepRest(dt) {   // TEMPO: zweite Hälfte von step (nach dem Tageswechs
   const tk = Math.floor(S.time * TPD); let guard = 0;
   while (S.tickOfDay !== tk && guard++ < 6) { S.tickOfDay = ((S.tickOfDay == null ? tk - 1 : S.tickOfDay) + 1) % TPD; S.tick++; if (window.EINKAUF) EINKAUF.tick(); P().tick(); events(); }   // 27B-DINGE: vor P().tick, damit Angekommene erst einkaufen
   P().move(dt); vanTick(dt); carTick(dt); busTick(dt); if (window.REPARATUR) REPARATUR.step(dt);   // REPARATUR R4: Schäden, Trupps (Spielzeit)
+  if (window.WINTERD) try { WINTERD.step(dt); } catch (e) { /* 32-WINTER: Winterdienst (js/winter-dienst.js) */ }
   wilmaMove(dt); famStep();   // FAM
   if (window.TALENT) try { TALENT.uhr(S.time * 24); } catch (e) { /* egal */ }   /* TALENT: vergleicht nur die Stunde */
   for (const b of bubbles) { b.t += dt; if (b.follow) { b.x = b.follow.x; b.y = b.follow.y; } } bubbles = bubbles.filter(b => b.t < b.life);

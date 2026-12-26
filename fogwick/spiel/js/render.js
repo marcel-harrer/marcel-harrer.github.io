@@ -336,11 +336,16 @@ function snowMask(x0, y0, x1, y1) {
     let th;
     if (k === 1) { const sx = bx - OX, sy = by - OY, tx = Math.floor((sy + sx / 2) / 16), ty = Math.floor((sy - sx / 2) / 16);
       if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const z = FLB[ty * MW + tx]; if (z && z.k === 'sport') { SNW[i] = 0; continue; } }
-      const t = SIM.ter(tx, ty); th = t === TER.STREET || t === TER.CROSS || t === TER.COBBLE || t === TER.BRUECKE ? 222 + n * 32 : Math.min(205, t === TER.STEG ? 120 + n * 80 : (t === TER.DIRT ? 24 : 4) + n * 150 + (1 - nz) * 120); }
+      const t = SIM.ter(tx, ty); th = t === TER.STREET || t === TER.CROSS || t === TER.COBBLE || t === TER.BRUECKE ? 222 + n * 32 : Math.min(205, t === TER.STEG ? 120 + n * 80 : (t === TER.DIRT ? 24 : 4) + n * 150 + (1 - nz) * 120);
+      if (t !== TER.COBBLE && th > 211 && window.WINTERD) { const sx2 = sy + sx / 2, sy2 = sy - sx / 2, w = WINTERD.th(tx, ty, sx2 - tx * 16, sy2 - ty * 16, n); if (w != null) th = w; } }   /* 32-WINTER: Straße ungeräumt (Decke + Reifenspuren) bzw. geräumt (Schneewall am Rand) – js/winter-dienst.js */
     else th = 10 + (1 - nz) * 190 + n * 95;
     SNW[i] = th >= 211 && k !== 1 ? 0 : Math.max(1, Math.min(254, th | 0));
   }
 }
+/* 32-WINTER: Schnee-Maske einzelner Straßenfelder neu (Schneepflug war da / neuer Schneefall) – nur SNW + Licht-Zwischenspeicher dieser Bildpunkte, kein Neu-Backen */
+window.WD_REMASK = cells => { let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9; for (const [tx, ty] of cells) { const b = tileBox(tx, ty, tx, ty), x0 = Math.max(1, b[0] - 1), y0 = Math.max(1, b[1] - 1), x1 = Math.min(W - 2, b[2] + 1), y1 = Math.min(H - 2, b[3] + 1); if (x1 < x0 || y1 < y0) continue;
+  snowMask(x0, y0, x1, y1); if (WS.v) for (let y = y0; y <= y1; y++) WS.v.fill(0, y * W + x0, y * W + x1 + 1); u0 = Math.min(u0, x0); v0 = Math.min(v0, y0); u1 = Math.max(u1, x1); v1 = Math.max(v1, y1); if (window.NAH && NAH.dirty && cells.length <= 8) NAH.dirty(x0, y0, x1, y1, false); }
+  if (u1 < u0) return; if (WB0.key && !(u1 < WB0.x0 || u0 > WB0.x1 || v1 < WB0.y0 || v0 > WB0.y1)) WB0.key = ''; if (window.NAH && NAH.dirty && cells.length > 8 && (u1 - u0) * (v1 - v0) < 400000) NAH.dirty(u0, v0, u1, v1, false); };
 function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
   x0 = Math.max(1, Math.floor(x0)); y0 = Math.max(1, Math.floor(y0)); x1 = Math.min(W - 2, Math.ceil(x1)); y1 = Math.min(H - 2, Math.ceil(y1));
   if (x1 < x0 || y1 < y0) return;
@@ -1185,7 +1190,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
       const i = row + x, k = KIND[i];
       if (!k) { fR[o] = BG[0]; fG[o] = BG[1]; fB[o] = BG[2]; continue; }
       let r, g, b;
-      if (WVv[i] === ver) { r = WR[i] * WSD; r *= r; g = WG[i] * WSD; g *= g; b = WB[i] * WSD; b *= b; /* 31-PERF4 */ if (!WA[i]) { fR[o] = r; fG[o] = g; fB[o] = b; continue; } }
+      if (WVv[i] >= vmin) { r = WR[i] * WSD; r *= r; g = WG[i] * WSD; g *= g; b = WB[i] * WSD; b *= b; /* 31-PERF4 */ if (!WA[i]) { fR[o] = r; fG[o] = g; fB[o] = b; continue; } }
       else {
         const j = i * 3, sky = SKY[i] * (1 / 255), sd = SUNB[i];
         const lr = ar * sky + sr * sd + LD[j] * il, lg = ag * sky + sg * sd + LD[j + 1] * il, lb = ab * sky + sb * sd + LD[j + 2] * il;
@@ -1273,6 +1278,7 @@ function render(dt) {
   if (window.FKAL && FKAL.wagen) FKAL.wagen(drawSpriteFast, OX, OY, cx, cy, drawSpriteLit, VW, VH);   /* HPLATZ4: + Kinder-Laternen, Straßen-Kürbisse, Wilma */   // HPLATZ: Lieferwagen am Vortag eines eigenen Festes / Aufbau Weihnachtsmarkt
   { const bu = SIM.bus; if (bu) { const sp = A.model('bus', (bu.dir & 1) | (bu.neg ? 4 : 0) | (SIM.dayLight && SIM.dayLight() < 0.5 ? 2 : 0)); drawSpriteFast(sp, Math.round(OX + (bu.x - 16) - (bu.y - 16) - sp.ax), Math.round(OY + (bu.x - 16 + bu.y - 16) / 2 - sp.ay), cx, cy, bu.x + bu.y - 6); } }   // Bus der Zuzügler (Tiefe = Mitte, damit das Wartehäuschen davor liegt)
   if (REPAPI) REPARATUR.wagenZ(REPAPI);
+  if (REPAPI && window.WINTERD) WINTERD.wagenZ(REPAPI);   /* 32-WINTER: Schneepflug / Streuwagen */
   if (window.STADTLEBEN && STADTLEBEN.modelle) STADTLEBEN.modelle(REPAPI || { spr: drawSpriteFast, lit: drawSpriteLit, A, modelOf, OX, OY, cx, cy, VW, VH, dark: F.dark });   // STADTLEBEN2 S2: Fahrzeuge, Tiere, Requisiten   // REPARATUR R12: Dienst-Wagen mit Rundumlicht
   for (const vn of SIM.vans || []) { const sp = A.model('van', (vn.dir & 1) | (vn.col << 1)); drawSpriteFast(sp, Math.round(OX + (vn.x - 8) - (vn.y - 8) - sp.ax), Math.round(OY + (vn.x - 8 + vn.y - 8) / 2 - sp.ay), cx, cy, vn.x + vn.y + 6); }   // Lieferwagen der Spedition
   let nCar = 0; const maxCar = (window.GQ && GQ.cars) || 48;
@@ -1283,12 +1289,13 @@ function render(dt) {
   const dyn = [];
   if (window.STRASSENART && window.VERKEHR) STRASSENART.lichter(dyn, toScreen, cx, cy, F.dark, VERKEHR, 0, VW, VH);   /* STRASSEN G5 */
   for (const q of spDyn) dyn.push(q);   /* SPORT: Flutlicht-Schein */
-  if (window.REPARATUR && REPARATUR.lichter) REPARATUR.lichter(dyn, toScreen, cx, cy, F.dark);   // REPARATUR R12d: Schein des Rundumlichts
+  if (window.REPARATUR && REPARATUR.lichter) REPARATUR.lichter(dyn, toScreen, cx, cy, F.dark);
+  if (window.WINTERD) WINTERD.lichter(dyn, toScreen, cx, cy, F.dark);   /* 32-WINTER: Rundumlicht + Scheinwerfer des Pflugs */   // REPARATUR R12d: Schein des Rundumlichts
   for (const p of SIM.parts) {
     if (p.kind === 'num') continue;
     const [sx, sy] = toScreen(p.x, p.y - 3, p.z), vx = Math.round(sx - cx), vy = Math.round(sy - cy); if (vx < 1 || vy < 1 || vx >= VW - 1 || vy >= VH - 1) continue;
     const o = vy * VW + vx, a = 1 - p.t / p.life;
-    if (p.kind === 'dust') { const c = p.col === 'w' ? [0.35, 0.45, 0.55] : [0.32, 0.24, 0.16], l = ar + sun[0] * 0.6 + lamp * 0.2; fR[o] = fR[o] * (1 - a) + c[0] * l * a; fG[o] = fG[o] * (1 - a) + c[1] * l * a; fB[o] = fB[o] * (1 - a) + c[2] * l * a; }
+    if (p.kind === 'dust') { const c = p.col === 's' ? [0.82, 0.86, 0.92] /* 32-WINTER: Schnee-/Salzstaub */ : p.col === 'w' ? [0.35, 0.45, 0.55] : [0.32, 0.24, 0.16], l = ar + sun[0] * 0.6 + lamp * 0.2; fR[o] = fR[o] * (1 - a) + c[0] * l * a; fG[o] = fG[o] * (1 - a) + c[1] * l * a; fB[o] = fB[o] * (1 - a) + c[2] * l * a; }
     else if (p.kind === 'coin') { for (const d of [0, 1, VW, VW + 1]) { fR[o + d] = 1.6; fG[o + d] = 1.1; fB[o + d] = 0.25; } fR[o] = 3; fG[o] = 2.6; fB[o] = 1.4; }
     else if (p.kind === 'spark') { const c = HX(p.col); fR[o] += c[0] * 2.5 * a; fG[o] += c[1] * 2.5 * a; fB[o] += c[2] * 2.5 * a; }
   }

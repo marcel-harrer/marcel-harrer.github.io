@@ -39,7 +39,7 @@
   function attach(ad) { A = ad; ver = null; return api; }
 
   function check() {
-    const v = A.version();
+    const v = A.version() + (root && root.WINTERD ? root.WINTERD.sig() : '');   /* 32-WINTER: ungeräumte Straßen ändern die Wegzeit */
     if (v === ver && costW) return;
     ver = v; rebuild();
   }
@@ -49,13 +49,14 @@
     if (!costW || costW.length !== N) { costW = new Uint8Array(N); costC = new Uint8Array(N); }
     const cw = [], cc = [];
     for (let k = 0; k < 8; k++) { cw[k] = Math.round((CFG.walk[k] || 1.2) * 10); cc[k] = Math.round((CFG.car[k] || 1.2) * 10); }
-    costW.fill(0); costC.fill(0);
+    costW.fill(0); costC.fill(0); const WD = root && root.WINTERD && root.WINTERD.slow ? root.WINTERD : null;   /* 32-WINTER */
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
       const i = y * MW + x, q = (y + 1) * PW + x + 1, tt = ter[i];
       if (tt === 2 || occ[i] !== 0) continue;
       const road = tt === 4 || tt === 5 || tt === 3;
       if (!road && unl && !unl(x, y)) continue;
       costW[q] = cw[tt] || 12; costC[q] = cc[tt] || 12;
+      if (WD) { const f = WD.slow(x, y); if (f) { costW[q] = Math.min(31, Math.round(costW[q] * f[0])); costC[q] = Math.min(31, Math.max(costC[q] + 1, Math.round(costC[q] * f[1]))); } }   /* 32-WINTER: Schnee auf der Straße = langsamer */
     }
     fields.clear(); offC = new Map(); offK = null; busC = null; accC = new Map(); stats.rebuild++;
   }

@@ -520,7 +520,7 @@ function encounters() {
   for (let i = 0; i < out.length; i++) { const js = []; for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) { const l = GC.get(gk(cx[i] + u, cy[i] + v)); if (l) for (const j of l) if (j > i) js.push(j); } if (!js.length) continue; js.sort((x, y) => x - y); for (const j of js) {
     const a = out[i], c = out[j]; if (a.talkT || c.talkT || Math.abs(a.x - c.x) + Math.abs(a.y - c.y) > 26) continue;
     const rel = relOf(a, c); let pr = 0.05 + (a.stats.gesellig + c.stats.gesellig) / 20 * 0.3; if (rel > 30) pr *= 2.2; if (rel < -30) pr *= 0.4; if (a.act.then && a.act.then.type === 'arbeit') pr *= 0.3;
-    if (R() < pr && outside(a) && outside(c)) { const evW = q => q.st === 'walk' && q.act && (q.act.type === 'fest' || q.act.see || q.act.aussen); if (evW(a) || evW(c)) { talk(a, c, null); continue; }   /* 32-FESTWEG: auf dem Weg zum Fest im Gehen plaudern, nicht stehen bleiben */
+    if (R() < pr && outside(a) && outside(c)) { const evW = q => { if (q.st !== 'walk' || !q.act) return false; const t = q.act.type === 'weg' && q.act.then ? q.act.then : q.act; return t.type === 'fest' || !!t.see || !!t.aussen || !!t.fl; };   /* 32-WINTER STADION: unterwegs steht act.then (Weg → Fest), vorher griff die Regel nie → ganze Trauben blieben vor dem Eingang stehen */ if (evW(a) || evW(c)) { talk(a, c, null); continue; }   /* 32-FESTWEG: auf dem Weg zum Fest im Gehen plaudern, nicht stehen bleiben */
       a.talkT = c.talkT = 3.2; a.talkW = c.id; c.talkW = a.id; apart(a, c); talk(a, c, null); }
   } }
 }
@@ -546,6 +546,7 @@ function newDay(p, d) {
     relief(p, p.stress * C.rate + Math.max(0, p.stress - 40) * 0.1 + C.flat + (p.needs.schlaf < 30 ? p.stress * C.schlaf : 0)); }   /* 32-LEBFIX: Stress baut sich langsam ab (vorher jeden Tag fast ganz weg → Wert stand immer bei 0) */
   p.why = p.why.filter(w => w.d >= d - 4);
   p.wegM = window.WEG && G.S && d - ((G.S.flags || {}).wegAb || 0) >= 3 ? WEG.commuteMood(p) : 0;   // WEG2: Arbeitsweg-Laune (Schonfrist 3 Tage nach dem Update)
+  if (window.WINTERD) p.wegM = (p.wegM || 0) + WINTERD.laune(p);   /* 32-WINTER: ungeräumte Straße vor Haus/Arbeit */
   p.base = SIM.moodBase(p) + (window.NETZ ? NETZ.laune(p) : 0) + (window.WEND ? WEND.laune(p) : 0);   /* LW3-5: Freunde, Clique, Bruch, einsam · LW3-6: Tief/Grippe/Pech mit Erholung */
   for (const k in p.rel) if (!byId(+k)) delete p.rel[k];
   if (p.zank) { for (const k in p.zank) if (p.zank[k] <= d) delete p.zank[k]; if (!Object.keys(p.zank).length) delete p.zank; }   /* 32-LEBFIX */
@@ -662,9 +663,10 @@ const hyp2 = (a, b) => { a = Math.abs(a); b = Math.abs(b); if (a !== a || b !== 
 function walk(p, dt) {
   if (!p.path || !p.path.length) return;
   if (window.VERKEHR) { const q = p.path[0], ax = (p.x / T) | 0, ay = ((p.y - 3) / T) | 0, bx = (q[0] / T) | 0, by = ((q[1] - 3) / T) | 0; if ((ax !== bx || ay !== by) && !VERKEHR.fussDarf(ax, ay, bx, by) && (p.vkW = (p.vkW || 0) + dt) < 4) { p.moving = 0; return; } p.vkW = 0; }   /* VERKEHR/WEG: an der Mast-Ampel auf WALK warten (höchstens 4 s) */
-  const k = SIM.ter((p.x / T) | 0, ((p.y - 3) / T) | 0); let spd = (p.age > 68 ? 15 : p.age < 14 ? 21 : 19) * (k === 4 || k === 5 || k === 6 ? 1.2 : k === 3 || k === 7 ? 1.08 : 0.9) * (p.act.then && p.act.then.type === 'arbeit' ? 1.12 : 1);
+  const k = SIM.ter((p.x / T) | 0, ((p.y - 3) / T) | 0); let spd = (p.age > 68 ? 15 : p.age < 14 ? 21 : 19) * (k === 4 || k === 5 || k === 6 ? 1.2 : k === 3 || k === 7 ? 1.08 : 0.9) * (p.act.then && p.act.then.type === 'arbeit' ? 1.12 : 1) * (window.WINTERD && WINTERD.an ? WINTERD.gehF((p.x / T) | 0, ((p.y - 3) / T) | 0) : 1);   /* 32-WINTER: im Schnee langsamer */
+  const evL = p.act.type === 'weg' && p.act.then && (p.act.then.type === 'fest' || p.act.then.see || p.act.then.fl), lx = evL ? ((((p.id * 7919) >>> 0) % 7) - 3) * 1.1 : 0, ly = evL ? ((((p.id * 104729) >>> 0) % 5) - 2) * 0.9 : 0; if (evL) spd *= 0.93 + (((p.id * 31) >>> 0) % 15) * 0.01;   /* 32-WINTER STADION: Fest-/Stadion-Ströme gehen in Spuren nebeneinander und leicht verschieden schnell (keine Traube auf einem Feld); letzter Punkt bleibt genau */
   let left = spd * dt;
-  while (left > 0 && p.path.length) { const [tx, ty] = p.path[0], dx = tx - p.x, dy = ty - p.y, d = hyp2(dx, dy); if (d <= left) { p.x = tx; p.y = ty; left -= d; p.path.shift(); } else { p.x += dx / d * left; p.y += dy / d * left; left = 0; } }
+  while (left > 0 && p.path.length) { const tx = p.path[0][0] + (p.path.length > 1 ? lx : 0), ty = p.path[0][1] + (p.path.length > 1 ? ly : 0), dx = tx - p.x, dy = ty - p.y, d = hyp2(dx, dy); if (d <= left) { p.x = tx; p.y = ty; left -= d; p.path.shift(); } else { p.x += dx / d * left; p.y += dy / d * left; left = 0; } }
   p.moving = 1; p.anim += dt * 7;
 }
 
