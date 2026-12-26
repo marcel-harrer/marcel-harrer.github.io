@@ -20,7 +20,7 @@ window.K2TXT = {
       outro: [D('rosi', 'verlegen', L('Du hast ihn gelesen. Gut – dann muss ich es nicht laut sagen. Fangen wir mit dem Leichten an: einer Bank.', 'You’ve read it. Good – then I needn’t say it out loud. Let’s start with the easy part: a bank.'))] },
     bank: { kurz: { intro: L('Such der Bank einen schönen Platz bei den Läden – nur nicht neben der Spielhalle.', 'Find the bank a nice spot near the shops – just not next to the arcade.'),
         outro: L('Quill, Bankdirektor. Ich zähle alles zweimal. Die Bank ist eröffnet.', 'Quill, bank manager. I count everything twice. The bank is open.') },
-      t: L('Die Sparkasse im Tal', 'The valley bank'), g: L('Baue die Bank (Bauen → Öffentlich).', 'Build the bank (Build → Public).'), gAlt: L('Spare 2.000 G als Grundstock für die Bank.', 'Save 2,000 G as the bank’s starting fund.'),
+      t: L('Die Sparkasse im Tal', 'The valley bank'), g: L('Baue die Bank „Fogwick Savings“ (Bauen → Öffentlich).', 'Build the bank, “Fogwick Savings” (Build → Public).'), gAlt: L('Spare 2.000 G als Grundstock für die Bank.', 'Save 2,000 G as the bank’s starting fund.'),
       intro: [D('rosi', 'idee', L('Hugo spart in der Milchkanne, Alma im Strumpf. Such der Bank einen schönen Platz bei den Läden, {name} – nur nicht neben der Spielhalle.', 'Hugo keeps his money in a milk can, Alma in a stocking. Find the bank a nice spot near the shops, {name} – just not next to the arcade.'))],
       outro: [D('quill', 'nett', L('Quill. Percival Quill. Ich zähle alles zweimal. Erste Kundin: Frau Starholt, mit Strumpf. Sie hat eine Quittung für den Strumpf.', 'Quill. Percival Quill. I count everything twice. First customer: Mrs. Starholt, with stocking. She has a receipt for the stocking.'))] },
     zins: { kurz: { intro: L('Wie teuer soll geliehenes Geld sein? Tippe die Bank an und wähle den Zins.', 'How much should borrowed money cost? Tap the bank and choose a rate.'),
@@ -196,7 +196,7 @@ window.K2TXT = {
   // Hilfe je Aufgabe: wo/was (Aufgaben-Text, Rosies Tipp nach 2 Spieltagen ohne Fortschritt), Hinfahren-Knöpfe
   hilfe: {
     postfach: L('Tippe auf den Brief-Knopf links oben oder im Rathaus auf „Postfach“.', 'Tap the letter button at the top left, or “Mailbox” in the town hall.'),
-    bank: L('Bauen → Öffentlich → Bank. Am besten nahe den Läden.', 'Build → Public → Bank. Best near the shops.'), bankAlt: L('Spare 2.000 G – Mieten und Pacht fließen laufend herein.', 'Save 2,000 G – rents and leases keep flowing in.'),
+    bank: L('Bauen → Öffentlich → Fogwick Savings. Am besten nahe den Läden.', 'Build → Public → Fogwick Savings. Best near the shops.'), bankAlt: L('Spare 2.000 G – Mieten und Pacht fließen laufend herein.', 'Save 2,000 G – rents and leases keep flowing in.'),
     zins: L('Tippe die Bank an (oder Kasse → Bank) und wähle niedrig, mittel oder hoch.', 'Tap the bank (or Ledger → Bank) and pick low, middle or high.'),
     gruender: L('Milo überlegt noch – spätestens am nächsten Morgen unterschreibt er. Lass einfach die Zeit laufen.', 'Milo is still thinking – he’ll sign by the next morning at the latest. Just let time run.'),
     wachsen: L('Baue Wohnhäuser und nimm Leute an der Bushaltestelle auf. Ansehen steigt mit Wünschen, Festen und Grün.', 'Build homes and welcome people at the bus stop. Renown rises with wishes, festivals and greenery.'),

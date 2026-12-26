@@ -54,7 +54,7 @@ const platzDa = () => G.S.b.some(b => b.t === 'square' && !b.closed) || NEED.mar
     halte: n => { let c = 0; try { c = SIM.busStops ? SIM.busStops().length : G.S.b.filter(b => b.t === 'bushalt' || b.t === 'stadtbus').length; } catch (e) { /* egal */ } return [Math.min(n, c), n]; },   // Ankunft + Stadtbus-Halte
     bahnhof: n => NEED.lvl('bushalt', n),   // „Bahnhof“ = Stufe der Bushaltestelle (Haltepunkt = 2)
     platz3: () => [platzDa() ? 1 : 0, 1],
-  }); }
+  }); NEED.stufe.teile = n => STUFE3[n] ? [['pop', STUFE3[n].pop], ['ans', STUFE3[n].ans]] : stufeAlt.teile(n); /* 35-KAP */ }
 const k3on = () => (+F_().kapitel || 1) >= 3 && !!Q3[k3().i];
 const k3cur = () => G.S && k3on() ? Q3[k3().i] : null;
 const aktiv = () => { const q = k3cur(); return q && k3().intro[q.id] ? q.id : null; };   // laufende Aufgabe, deren Einleitung schon gezeigt wurde
@@ -365,7 +365,7 @@ function devNext() { const q = k3cur(); if (!q) return false; k3().intro[q.id] =
 const K3 = window.K3 = {
   Q3, STUFE3, GAP, get on() { return k3on(); }, get state() { return G.S ? k3() : null; }, reach, ort, tapOrt, begin: k3begin, dev, devNext, _t: { thorne, nell, weiche, keller, hebel, finale, solve, key, versammlung, versFrage, k3End },
   _p7: { k3say: (sq, o) => k3say(sq, Object.assign({ szene: 1, sofort: 1 }, o)) /* 31-KARTE: Finale bleibt Szene und wartet nicht */, ruhig, erz, k3, QT, HL, M3, aktiv, busy(v) { if (v != null) finBusy = v ? 1 : 0; return finBusy; } },   // K3-P7: Helfer für js/k3-finale.js
-  get current() { const q = k3cur(); if (!q) return null; const [a, b] = prog(q), h = k3hint(q), T = QT(q.id); return { id: 'k3_' + q.id, title: tx(T.t), goal: tx(T.g) + (h ? ' — ' + h : ''), hint: h, cur: a, max: b, gold: q.gold, index: k3().i, total: Q3.length, chapter: 3, akt: q.akt }; },
+  get current() { const q = k3cur(); if (!q) return null; const [a, b] = prog(q), h = k3hint(q), T = QT(q.id); return { id: 'k3_' + q.id, title: tx(T.t), goal: tx(T.g) + (h ? ' — ' + h : ''), hint: h, cur: a, max: b, z: k3().force[q.id] ? null : I.zahlen(q) /* 35-KAP */, gold: q.gold, index: k3().i, total: Q3.length, chapter: 3, akt: q.akt }; },
   get list() { const K = k3(); return Q3.map((q, i) => { const T = QT(q.id), h = i === K.i ? k3hint(q) : ''; return { id: 'k3_' + q.id, title: tx(T.t), goal: tx(T.g) + (h ? ' — ' + h : ''), done: !!K.done[q.id], active: i === K.i, gold: q.gold }; }); },
 };
 window.STORY_K3 = {   // Haken für story.js und story-k2.js

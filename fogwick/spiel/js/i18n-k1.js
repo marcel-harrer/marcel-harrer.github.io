@@ -191,7 +191,7 @@ const K1 = {
   // ---------- Finale: Markttag → Stadtstufe → Marktnacht → Karte → story.js, neuer Block „FINALE“ ----------
   finale: {
     // Rathaus-Menü: ersetzt „Fest ausrichten (300 G)“, bis der erste Markttag vorbei ist
-    menue: L('Zum Markttag', 'Open market'),
+    menue: L('Markttag eröffnen', 'Open the market day'),
     menueZeit: L('Der Markt beginnt tagsüber – zwischen 9 und 18 Uhr.', 'The market starts by day – between 9 am and 6 pm.'),
     // Rosie, sobald 30 Einwohner und 100 Ansehen erreicht sind (wartet auf eine ruhige Lücke)
     bereit: [

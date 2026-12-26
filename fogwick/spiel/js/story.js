@@ -74,6 +74,9 @@ function hint(q) {
   return b > 1 ? a + ' / ' + b : '';
 }
 function progress(q) { q = q || cur(); if (!q) return [1, 1]; const [k, ...a] = q.need; const r = NEED[k](...a); return [Math.min(r[0], r[1]), r[1]]; }
+/* 35-KAP: mehrere Bedingungen nie zusammenzählen – zahlen(q) = die offenen Zähler einzeln [{ k, cur, max }] oder null (dann gilt cur/max wie bisher) */
+const blaetter = n => { const g = n[0] === 'all' ? n.slice(1) : NEED[n[0]] && NEED[n[0]].teile ? NEED[n[0]].teile(...n.slice(1)) : null; return g ? [].concat(...g.map(blaetter)) : [n]; };
+function zahlen(q) { try { const T = blaetter(q.need).map(([k, ...a]) => { const r = NEED[k](...a); return { k, cur: Math.min(r[0], r[1]), max: r[1] }; }); return T.length < 2 || T.every(z => z.max <= 1) ? null : T.filter(z => z.max > 1 && z.cur < z.max); } catch (e) { return null; } }
 // Dialog-Warteschlange: immer nur ein Fenster; solange es offen ist, steht die Spielzeit
 const queue = []; let showing = null, pumpT = 0;
 const sayKey = d => d ? (d.menu || '') + '|' + (d.who || '') + '|' + (d.lines || []).join('\u00a6') : '';   // 28-HAENGER
@@ -271,7 +274,7 @@ const K2H = () => (!window.FOGWICK_DEMO && window.STORY_K2) || null;   // DEMO: 
 const K3H = () => (!window.FOGWICK_DEMO && window.STORY_K3) || null;   // K3-P1: Kapitel 3 steht in js/story-k3.js (fehlt in der Demo)
 const KH = () => { const k = K3H(); return k && k.on() ? k : K2H(); };   // K3-P1: Haken des laufenden Kapitels
 const k2on = () => { const k = KH(); return !!(k && k.on()); };
-window.STORY_IN = { freiNahe, L, tx, mains, R, st, main, whoOf, fill, NEED, say, dialog, progress, uiBusy, quests, queue, get showing() { return showing; }, newSeq: () => 'k' + (++seqN), imTap, kurzK: k => { const r = tbRes(k); return r ? r.kurzX : undefined; } };   // 31-KARTE: newSeq/imTap
+window.STORY_IN = { freiNahe, L, tx, mains, R, st, main, whoOf, fill, NEED, say, dialog, progress, zahlen /* 35-KAP */, uiBusy, quests, queue, get showing() { return showing; }, newSeq: () => 'k' + (++seqN), imTap, kurzK: k => { const r = tbRes(k); return r ? r.kurzX : undefined; } };   // 31-KARTE: newSeq/imTap
 // ---------- Anträge im Postfach („Ich mache mir Sorgen um …“): immer lösbar, Weggezogene grau, Erledigte mit Haken ----------
 const pnameOf = it => it.pname || ((it.lines && it.lines[0] || '').match(/um (.+?)\./) || (it.lines && it.lines[0] || '').match(/about (.+?)\./) || [])[1] || t('s_jemand');
 const ANT = { gone: L('erledigt – {n} ist nicht mehr in Fogwick', 'done – {n} no longer lives in Fogwick'), done: L('erledigt – geholfen', 'done – helped') };
@@ -534,7 +537,7 @@ function migrateK1() {
 const STORY = window.STORY = {
   _tafel: c => K2H() && K2H().tafel(c),   // Test/Dev
   mains, quests, LETTERS, WM, LEGENDE, tx, say, dialog, letter, progress, chapterEnd,
-  get current() { if (k2on()) return KH().current; const q = cur(); if (!q) return null; const [a, b] = progress(q); const h = hint(q); return { id: q.id, title: tx(q.title), goal: tx(q.goal) + (h ? ' — ' + h : ''), hint: h, cur: a, max: b, gold: q.gold, index: st().i, total: quests.length }; },
+  get current() { if (k2on()) return KH().current; const q = cur(); if (!q) return null; const [a, b] = progress(q); const h = hint(q); return { id: q.id, title: tx(q.title), goal: tx(q.goal) + (h ? ' — ' + h : ''), hint: h, cur: a, max: b, z: zahlen(q) /* 35-KAP */, gold: q.gold, index: st().i, total: quests.length }; },
   get list() { if (k2on()) return KH().list; return quests.map((q, i) => ({ id: q.id, title: tx(q.title), goal: tx(q.goal) + (i === st().i && hint(q) ? ' — ' + hint(q) : ''), done: !!st().done[q.id], active: i === st().i, gold: q.gold })); },
   get showing() { return showing; }, get tutorial() { return tutorial(); }, get scene() { try { return !!(K2H() && K2H().scene()); } catch (e) { return false; } },   // Story-Szene läuft (lern.js wartet)
   boot(fresh) { queue.length = 0; showing = null; const F = G.S.flags; goalsHook(); tbList(); if (fresh) F.migTagebuch = 1; else migTagebuch();   /* 31-KARTE */ try { window.BAUMOMENT && BAUMOMENT.clear(); } catch (e) { /* egal */ }
