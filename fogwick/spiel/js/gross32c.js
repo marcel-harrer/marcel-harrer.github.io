@@ -242,7 +242,7 @@ function karte(b, o) { o.lines = o.lines || []; const L = [], lv = lvOf(b), s = 
     L.push(W.aus >= 0 && W.an ? tt('s_g3_aus', { n: W.an }) : tt('s_g3_aus0')); L.push(tt('s_g3_sonntag'));
     if (lv >= 2) { const g = euleGebiet(); L.push(g ? tt('s_g3_eule', { g }) : tt('s_g3_eule0')); } else L.push(tt('s_g3_euleL'));
     if (lv >= 3) L.push(tt('s_g3_gaeste')); if (rummel(b)) L.push(tt('s_g3_laerm'));
-    if (j && !j.fix) o.sort = { cur: String(j.w), label: tt('s_g3_jungN'), opts: j.n.map((n, i) => ({ id: String(i), label: n })), hint: tt('s_g3_jungH'), set: k => { const i = +k; if (i >= 0 && i < 3 && ST().wp.jung === j && !j.fix) j.w = i; } }; }
+    if (j && !j.fix) o.sort = { cur: String(j.w), label: tt('s_g3_jungN'), opts: j.n.map((n, i) => ({ id: String(i), label: n })), hint: tt('s_g3_jungH'), set: k => { const i = +k; if (i >= 0 && i < 3 && ST().wp.jung === j && !j.fix) { j.w = i; j.ok = 1; /* 34-ZIEL: bewusst gewählt */ } } }; }
   if (b.t === 'wasserkraft') { const H = ST().hy, V = versorgung(), n = wasserN(b); if (!act(b)) L.push(tt('s_g3_ruht'));
     L.push(tt('s_g3_hyStrom', { s: V.s, b: V.b })); L.push(n ? tt('s_g3_hyW', { n, p: Math.round(wasserF(b) * 100) }) : tt('s_g3_hyW0'));
     const nm = q => { try { return G.name ? G.name(q.t) : tt('s_b_' + q.t); } catch (e) { return q.t; } };
