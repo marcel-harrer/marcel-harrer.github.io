@@ -306,6 +306,8 @@ if (!G.started) G.start();
     const pw = pins ? Math.max(42, Math.min(220, Math.round(pn.getBoundingClientRect().width) || 46)) : 0, ph = pins ? pn.scrollHeight || pins * 46 : 0;
     const rTwo = pins || col2 ? L + BTN + 12 + Math.max(pw, col2 ? BTN : 0) : L + BTN, rOne = L + BTN;
     const bTwo = Math.max(bot, pins ? R + col2 * ST + ph : 0), bOne = Math.max(bot, R + c1 * ST + ph);
+    if (mine && window.SCR32 && !SCR32.ruhig()) return;   /* 32-SCROLL: während Wischen/Schwung das Fenster nicht neu vermessen */
+    { const kp = []; for (const n of [s, ...s.querySelectorAll('.body,#kfb,.wh-l.sc,#ladl')]) if (n.scrollTop) kp.push([n, n.scrollTop]); if (kp.length) Promise.resolve().then(() => { for (const [n, v] of kp) if (n.isConnected && Math.abs(n.scrollTop - v) > 1) n.scrollTop = v; }); }   /* 32-SCROLL: kurzes Freigeben der Breite darf die Liste nicht nach oben ziehen */
     free(s); const nat = s.getBoundingClientRect(), W = innerWidth;
     const clear = (r, bt) => nat.left >= r + GAP || nat.top >= bt + GAP;   // Fenster liegt neben oder unter der Leiste: nichts zu tun
     const fit = r => W - Math.max(nat.left, r + GAP) - M >= Math.min(MINW, nat.width);
