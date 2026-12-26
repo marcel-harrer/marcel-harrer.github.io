@@ -2359,13 +2359,13 @@ function startFest(o) {
   { const FO = window.FESTORT && FESTORT.plan ? (() => { try { return FESTORT.plan(o); } catch (e) { console.warn('festort', e); return null; } })() : null;   // FESTORT: Art + eigener Ort (Markt → Markt-Fläche/Platz, Parkfest → Park, Stadtfest → Platz, Fußball → Sportgelände)
     if (FO) { const mt = !!(o && o.markt), k = mt ? 0 : FO.kosten; if (S.gold < k) { toast(t('notEnough')); return false; } if (k) { S.gold -= k; led('s_l_fest', -k); }
       S.fest = { end: S.tick + FO.dauer, bid: FO.bid, fl: FO.fl, art: FO.art, ort: FO.ort }; if (mt) S.fest.markt = 1;
-      const L0 = S.people.filter(p => !(p.act.type === 'schule' || p.verletzt || p.st === 'away' || (p.act.type === 'arbeit' && R() < 0.35))), Z = FO.ziele(L0);
+      const L0 = S.people.filter(p => !(p.act.type === 'schule' || p.verletzt || p.st === 'away' || (p.act.type === 'arbeit' && R() < 0.35) || (window.BALLSAAL33 && BALLSAAL33.feiert(p)) /* 33-BALL: wer im Grand feiert, bleibt dort */)), Z = FO.ziele(L0);
       for (const p of L0) { const z = Z.get(p.id); if (z) P().go(p, z, { type: 'fest', until: S.fest.end + 1, aussen: 1, fx: z.fx, fy: z.fy }); }
       const rb = FO.bid ? bOf(FO.bid) : S.b.find(b => b.t === 'rathaus'); banner(FO.banner || t('s_festStart'), '#ffd27a'); (window.SND && SND.jingle('fest')) || sfx('star'); emit('event', { type: 'fest', b: rb, art: FO.art }); return true; } }
   const mt = !!(o && o.markt);   // K1 NEU (C4): erster Markttag – gratis, auf dem Wochenmarkt (Fläche) oder am Marktplatz
   if (!mt && S.gold < 300) { toast(t('notEnough')); return false; }
   if (!mt) { S.gold -= 300; led('s_l_fest', -300); } const mf = mt && flOn() ? FLAECHE.liste('markt').sort((a, b) => FLAECHE.get(b).n - FLAECHE.get(a).n)[0] || 0 : 0, sq = S.b.find(b => b.t === 'square' && !b.closed) || (mf ? null : S.b.find(b => b.t === 'park')), pf = mf || (!sq && flOn() ? FLAECHE.liste('park').filter(id => FLAECHE.get(id).n >= 4).sort((a, b) => FLAECHE.get(b).n - FLAECHE.get(a).n)[0] || 0 : 0), rh = sq || S.b.find(b => b.t === 'rathaus'); S.fest = { end: S.tick + 30, bid: pf ? 0 : rh.id, fl: pf }; if (mt) S.fest.markt = 1;   /* WELLE 1: Feste am Marktplatz, wenn es einen gibt · FLAECHE: sonst im größten Park (Mittelpunkt) */
-  for (const p of S.people) { if (p.act.type === 'schule' || p.verletzt || p.st === 'away') continue; if (p.act.type === 'arbeit' && R() < 0.35) continue; const tg = pf ? flSpot(pf, p.id * 7 + 3) : rh; P().go(p, tg || rh, { type: 'fest', until: S.fest.end + 1, aussen: 1 }); }
+  for (const p of S.people) { if (p.act.type === 'schule' || p.verletzt || p.st === 'away' || (window.BALLSAAL33 && BALLSAAL33.feiert(p)) /* 33-BALL */) continue; if (p.act.type === 'arbeit' && R() < 0.35) continue; const tg = pf ? flSpot(pf, p.id * 7 + 3) : rh; P().go(p, tg || rh, { type: 'fest', until: S.fest.end + 1, aussen: 1 }); }
   banner(t('s_festStart'), '#ffd27a'); (window.SND && SND.jingle('fest')) || sfx('star'); emit('event', { type: 'fest', b: rh }); return true;
 }
 

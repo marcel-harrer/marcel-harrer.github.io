@@ -1272,6 +1272,7 @@ function render(dt) {
   const REPAPI = window.REPARATUR && REPARATUR.boden ? { spr: drawSpriteFast, lit: drawSpriteLit, A, modelOf, OX, OY, cx, cy, VW, VH, dark: F.dark } : null; if (REPAPI) REPARATUR.boden(REPAPI);   // REPARATUR R12b: Schäden am Boden / an der Wand
   const BM = window.BAUMOMENT && BAUMOMENT.n ? BAUMOMENT : null; if (BM) { BAPI = BAPI || { fR: null, W, KIND, DEP, OX, OY, SUN }; BAPI.fR = fR; BAPI.fG = fG; BAPI.fB = fB; BAPI.NOF = NOF; BAPI.VW = VW; BAPI.VH = VH; BAPI.cx = cx; BAPI.cy = cy; BAPI.F = F; BM.anfang(BAPI); }   // BAUMOMENT
   const FV = window.FESTE && FESTE.on ? FESTE.anfang({ spr: drawSpriteFast, lit: drawSpriteLit, OX, OY, cx, cy, VW, VH }) : null;   // 29-FEST: Tanne/Buden in Figuren-Tiefe
+  if (window.BALLSAAL33 && BALLSAAL33.on) { const bl = []; BALLSAAL33.licht(bl, toScreen, cx, cy, F.dark); dynLights(bl, cx, cy); }   /* 33-BALL: Schein auf Haus und Boden VOR Bogen, Tanzpaaren und Gästen – sonst bleicht er sie in der Farbe der Wand dahinter aus */
   const B33 = window.BALLSAAL33 && BALLSAAL33.on ? BALLSAAL33.anfang({ spr: drawSpriteFast, OX, OY, cx, cy, VW, VH }) : null;   /* 33-BALL: Blumenbogen, Masten, Tanzpaare */
   const BOA = window.BOOTE ? { spr: drawSpriteFast, lit: drawSpriteLit, A, OX, OY, cx, cy, VW, VH, dark: F.dark } : null; if (BOA) BOOTE.zeichne(BOA, 0);   // 29-BOOTE: Rümpfe/vertäute Boote vor den Figuren (Leute sitzen darin)
   { const tf = performance.now(); for (const e of list) { if (BM) BM.vor(e.x, e.y); if (FV) FV(e.x + e.y); if (B33) B33(e.x + e.y); drawChar(e, cx, cy); } PROF.figs = (PROF.figs || 0) * 0.95 + (performance.now() - tf) * 0.05; }   // 31-PERF3: PROF.figs = nur die Figuren (Prüfskripte)
@@ -1315,7 +1316,6 @@ function render(dt) {
   }
   const wl = SIM.wilma; if (wl) { const [sx, sy] = toScreen(wl.x, wl.y - 3, 0); const fl = 0.75 + 0.25 * Math.sin(wl.ph * 9) * Math.sin(wl.ph * 3.1), born = wl.a < 1 && !wl.gone ? 1 + (1 - wl.a) * 1.6 : 1; dyn.push([Math.round(sx - cx), Math.round(sy - cy), 30 * born, [0.55, 0.8, 1.2], 0.55 * wl.a * fl * born]); }   // flackerndes Glühen, beim Erscheinen größer
   if (window.FESTE && FESTE.on) FESTE.licht(dyn, toScreen, cx, cy, F.dark);   // 29-FEST: Schein von Tanne, Buden, Ketten, Kerzen
-  if (window.BALLSAAL33 && BALLSAAL33.on) BALLSAAL33.licht(dyn, toScreen, cx, cy, F.dark);   /* 33-BALL: warmer Schein am Ballsaal */
   if (window.K3FIN && K3FIN.licht) K3FIN.licht((X, Y, Z, r, col, a) => { const [sx, sy] = toScreen(X, Y, Z); dyn.push([Math.round(sx - cx), Math.round(sy - cy), r, col, a]); });   // K3-P7 (K3ZUG): Lampen des Abendzugs
   if (window.FLICK) { const fk = window.FLICK, [sx, sy] = toScreen(fk.x, fk.y, 18), tt = (performance.now() - fk.t0) / 1000, on = Math.sin(tt * 7.3) * Math.sin(tt * 2.1 + 1) > -0.2 ? 1 : 0.15; dyn.push([Math.round(sx - cx), Math.round(sy - cy), 34, [1.25, 1.0, 0.55], 0.85 * on * Math.min(1, tt / 1.5)]); }   // erste Nacht: Wilmas Laterne flackert an der Haltestelle
   if (!window.FPS32_AUS) dynLights(dyn, cx, cy); else   /* 32-FPS: gleicher Schein, schneller (siehe dynLights) */

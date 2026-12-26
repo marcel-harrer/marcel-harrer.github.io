@@ -24,8 +24,8 @@ const TXT = {
     '{name}, sorry to write so formally. We got engaged at the bus stop, in the rain. Might the ballroom at the Grand be free for one evening? We won’t be loud. We think.'],
   bs_hz3: ['{name}! Hochzeit! Vierzig Gäste, eine Tante, die singt, und eine Torte, die größer ist als {b}. Für die Tante ist nur das Grand groß genug. Sag Ja!',
     '{name}! Wedding! Forty guests, one aunt who sings, and a cake taller than {b}. Only the Grand is big enough for the aunt. Say yes!'],
-  bs_hz4: ['{name}, wir sind so lange verlobt, dass der Ring schon Rente beantragt. Jetzt machen wir es richtig. Der Ballsaal im Grand würde uns passen. Jeder Abend, den du hergibst, auch.',
-    '{name}, we’ve been engaged so long the ring is asking about its pension. Time to do it properly. The ballroom at the Grand would suit us. So would any evening you can spare.'],
+  bs_hz4: ['{name}, wir sind so lange zusammen, dass der Ring schon Rente beantragt. Jetzt machen wir es richtig. Der Ballsaal im Grand würde uns passen. Jeder Abend, den du hergibst, auch.',
+    '{name}, we’ve been together so long the ring is asking about its pension. Time to do it properly. The ballroom at the Grand would suit us. So would any evening you can spare.'],
   bs_jb1: ['{name}, wir sind so lange verheiratet, dass wir einander das Kreuzworträtsel fertig ausfüllen. Einen Walzer möchten wir noch in einem richtigen Saal tanzen. Hätte das Grand einen Abend für uns?',
     '{name}, we’ve been married long enough to finish each other’s crosswords. We’d like one more waltz in a proper ballroom. Might the Grand have us for an evening?'],
   bs_jb2: ['{name}, unser Hochzeitstag steht an. Letztes Jahr haben wir ihn vergessen, alle beide. Wir werten das als Beweis für eine gute Ehe. Dieses Jahr wollen wir ins Grand. Mit Zeugen.',
@@ -60,8 +60,8 @@ const TXT = {
   bs_k_keine: ['Keine Feier gebucht. Das Parkett ruht.', 'No party booked. The floor is resting.'],
   bs_k_letzte: ['Letzte Feier: {a} & {b}, {datum}', 'Last party: {a} & {b}, {datum}'],
   bs_k_nie: ['Noch keine Feier. Der Kronleuchter wartet.', 'No party yet. The chandelier is waiting.'],
-  bs_k_vor3: ['Der Ballsaal öffnet mit Stufe 3 des Grand.', 'The ballroom opens at stage 3 of the Grand.'],
-  bs_k_vor3b: ['Drinnen liegen noch Staubtücher. Stufe 3 hebt sie.', 'Dust sheets in there still. Stage 3 lifts them.'],
+  bs_k_vor3: ['Der Ballsaal öffnet mit Stufe 3 des Grand.', 'The ballroom opens at level 3 of the Grand.'],
+  bs_k_vor3b: ['Drinnen liegen noch Staubtücher. Stufe 3 hebt sie.', 'Dust sheets in there still. Level 3 lifts them.'],
   bs_k_monat: ['Eine Feier im Monat. Das Parkett braucht Ruhe.', 'One party a month. The floor needs its rest.'],
   bs_k_gb: ['Gästebuch: {n} Einträge', 'Guest book: {n} entries'],
   bs_k_gast: ['Im Haus: {gast}, {beruf}', 'In the house: {gast}, {beruf}'],
@@ -111,17 +111,18 @@ const TXT = {
   gb10_text: ['Ich kam, um Sterne abzuziehen. Jetzt lasse ich einen eigenen da. Er liegt auf dem Kopfkissen und ist aus Schokolade.',
     'I arrived to subtract stars. I am leaving one of my own. It is on the pillow and made of chocolate.'],
   x_ok: ['Gern', 'With pleasure'],
-  x_vorbei: ['Das hat sich schon erledigt.', 'That has been settled already.'],
+  x_vorbei: ['Hat sich schon erledigt. Trotzdem danke!', 'All sorted now. Thank you anyway!'],
   x_steht: ['Der Saal ist gebucht: {datum}.', 'The ballroom is booked: {datum}.'],
-  x_ausfall: ['Das Grand ist zu. {a} & {b} feiern klein, daheim.', 'The Grand is closed. {a} & {b} will party at home.'],
+  x_ausfall: ['Das Grand ist zu. {a} & {b} feiern klein, daheim.', 'The Grand is closed. {a} & {b} are keeping it small, at home.'],
   x_frage: ['{a} & {b} fragen per Brief nach dem Saal.', '{a} & {b} have written to ask for the ballroom.'],
   x_liefer: ['Es liefern: {l}', 'Supplied by: {l}'],
   x_heute: ['heute Abend', 'tonight'],
   x_morgen: ['morgen Abend', 'tomorrow evening'],
-  x_gebeten: ['{n} Gäste sind da.', '{n} guests are here.'],
+  x_gebeten: ['Gäste im Saal: {n}', 'Guests here: {n}'],
   x_hochzeit: ['Hochzeit! {0} und {1} haben Ja gesagt. Heute Abend wird im Grand getanzt.', 'A wedding! {0} and {1} said yes. Dancing at the Grand tonight.'],
   x_gz_t: ['Wir gratulieren: {n}', 'Congratulations: {n}'],
   x_gz: ['Gefeiert wurde im Ballsaal des Grand, bis der Kronleuchter müde wurde. Der Brautstrauß landete – natürlich – im Nebel.', 'The party was in the ballroom at the Grand, until the chandelier grew tired. The bouquet landed – of course – in the fog.'],
+  x_gz0: ['Gefeiert wurde klein und daheim, der Küchentisch musste weichen. Der Brautstrauß landete – natürlich – im Nebel.', 'They kept it small, at home, and moved the kitchen table. The bouquet landed – of course – in the fog.'],   /* Feier im Grand fiel aus */
   x_mem_hz: ['Hochzeitsfeier im Ballsaal des Grand', 'wedding party in the ballroom at the Grand'],
   x_mem_jb: ['Hochzeitstag im Ballsaal des Grand gefeiert', 'celebrated the anniversary in the ballroom at the Grand'],
   x_mem_g: ['im Grand getanzt, bei {n}', 'danced at the Grand, at {n}’s party'],
@@ -151,8 +152,10 @@ const P = id => safe(() => SIM.personById(id), null) || null;
 const std = () => S().time * 24;
 const lvOf = b => (b && b.lv) || 1;
 const hotel = () => { const s = S(); let r = null; if (s) for (const b of s.b) if (b.t === 'hotel' && (!r || lvOf(b) > lvOf(r))) r = b; return r; };   // im Spiel gibt es nur eines
-const offen = b => !!b && !b.closed && !b.ohneWeg && !b.moving && b.betrieb !== 'leer' && (!DB(b).jobs || b.staff > 0);
-const saal = () => { const b = hotel(); return b && lvOf(b) >= 3 && offen(b) ? b : null; };
+const auf = b => !!b && !b.closed && !b.ohneWeg && b.betrieb !== 'leer' && (!DB(b).jobs || b.staff > 0);
+const offen = b => auf(b) && !b.moving;
+const haus = () => { const b = hotel(); return b && lvOf(b) >= 3 && auf(b) ? b : null; };   // Saal gehört dem Fest, auch wenn das Hotel gerade angehoben ist (Verschieben sagt nichts ab)
+const saal = () => { const b = haus(); return b && !b.moving ? b : null; };
 const monat = d => Math.floor(d / MD);
 const jz = d => Math.floor((monat(d) + MON0 + 1) / 3);   // fortlaufende Jahreszeit; (jz + 3) % 4: 0 Frühling … 3 Winter
 const jzArt = i => (i + 3) % 4;
@@ -192,7 +195,7 @@ function briefZu(f) { const it = (S().post || []).find(x => x.id === f.pid); if 
 function lies(id) { const s = S(), it = s && (s.post || []).find(x => x.id === id); if (!it || !it.b33 || !window.STORY || !STORY.say) return false; safe(() => G.post.read(id));
   const o = da(), f = o && o.f && o.f.pid === id ? o.f : null, p = P(it.pid), look = p ? safe(() => PEOPLE.lookNow(p), null) : null;
   const sag = (lines, ch) => safe(() => STORY.say({ who: it.who, portraitLook: look, lines, mood: 'nett', letter: true, tap: 1, choices: ch || [{ id: 'ok', label: X('x_ok'), run() { } }] }));
-  if (!f || it.done || f.st !== 'frage' || f.tag <= s.day || !paarOk(f) || !saal()) { const ja = f && f.st === 'ja'; if (!ja) it.done = 1; sag(it.lines.concat([ja ? X('x_steht', { datum: datum(f.tag, 1) }) : X('x_vorbei')]), [{ id: 'ok', label: 'OK', run() { } }]); return true; }
+  if (!f || it.done || f.st !== 'frage' || f.tag <= s.day || !paarOk(f) || !haus()) { const ja = f && f.st === 'ja'; if (!ja) it.done = 1; sag(it.lines.concat([ja ? X('x_steht', { datum: datum(f.tag, 1) }) : X('x_vorbei')]), [{ id: 'ok', label: 'OK', run() { } }]); return true; }
   const n = vor(f), lines = [pn(X(f.br, n)), X('bs_gruss', n)], r = f.a + f.tag;
   sag(lines, [{ id: 'ja', label: X('bs_ja'), run: () => { if (o.f !== f || f.st !== 'frage') return; f.st = 'ja'; it.done = 1; it.read = 1; const l = [X(f.art === 'jb' ? 'bs_dank_jb' : r % 2 ? 'bs_dank1' : 'bs_dank2', n), X('x_steht', { datum: datum(f.tag, 1) })]; if (lieferanten().length === 3) l.push(X('bs_liefer')); setTimeout(() => sag(l), 80); safe(() => G.save()); } },
     { id: 'later', label: X('bs_spaeter'), run() { } },
@@ -213,13 +216,15 @@ const unser = p => !!(p.act && (p.act.b33 || (p.act.then && p.act.then.b33)));
 const wartet = p => unser(p) && p.st === 'out' && p.act.see;
 const bisTick = h => { const s = S(); return s.tick + Math.max(1, Math.round((h - std()) * 6)); };
 const heute = () => { const s = S(), o = s && s.ball33, f = o && o.f; return f && f.st === 'ja' && f.tag === s.day ? f : null; };
-let RUFE = {}, rufT = '';   // wie oft heute gebeten (nicht gespeichert)
+let RUFE = {}, rufT = '', ORT = '';   // wie oft heute gebeten (nicht gespeichert)
 function gaeste(f) { const a = P(f.a), b = P(f.b), s = S(), h = hotel(), n = lvOf(h) >= 4 ? 26 : 18, pkt = new Map(), add = (id, v) => { if (id !== f.a && id !== f.b) pkt.set(id, Math.max(pkt.get(id) || 0, v)); };
   for (const p of [a, b]) { safe(() => { for (const id of FAM.kin(p)) add(id, 200); }); for (const k in p.rel || {}) if (p.rel[k] > 15) add(+k, p.rel[k]); }
-  const ok = p => p && (p.age || 0) >= 6 && p.home && !(p.verletzt > 0); let L = [...pkt].map(([id, v]) => [P(id), v]).filter(x => ok(x[0])).sort((x, y) => y[1] - x[1]).slice(0, n).map(x => x[0]);
+  const ok = p => p && !p.main && !p.key /* Story-Figuren haben eigene Abende */ && (p.age || 0) >= 6 && p.home && !(p.verletzt > 0); let L = [...pkt].map(([id, v]) => [P(id), v]).filter(x => ok(x[0])).sort((x, y) => y[1] - x[1]).slice(0, n).map(x => x[0]);
   if (L.length < 10) for (const p of s.people) { if (L.length >= 10) break; if (ok(p) && (p.age || 0) >= 18 && p.id !== f.a && p.id !== f.b && !L.includes(p) && (p.home === a.home || p.job && (p.job === a.job || p.job === b.job))) L.push(p); }
   return L.map(p => p.id); }
 const kann = p => p && p.st !== 'away' && !(p.verletzt > 0) && !(p.talkT > 0) && p.act && !['schlaf', 'arbeit', 'schule', 'bus'].includes(p.act.type) && p.act.akt !== 'sl' && !(p.act.then && ['arbeit', 'schule', 'bus'].includes(p.act.then.type));
+// Gäste holt der Saal weder aus einem laufenden Fest noch aus dem Riesenrad (K2)
+const gastFrei = p => { const A = p.act && (p.act.type === 'weg' ? p.act.then : p.act); return !(A && (A.type === 'fest' || A.fest)) && !safe(() => KRAFT33.radPaar(p.id), false); };
 // lange Wege: das erste Stück fährt ein Taxi (nur wenn man weder Start noch Ausstieg gerade im Bild hat) – sonst kämen in großen Städten alle erst nach dem Fest an
 const imBild = (x, y) => safe(() => { const V = G.view, q = V.toScreen(x, y, 0), a = q[0] - V.cam.x, c = q[1] - V.cam.y; return a > -12 && c > -12 && a < V.VW + 12 && c < V.VH + 24; }, false);
 function kurz(p) { const n = clamp(Math.floor((H_FX - 0.3 - std()) * 13), 9, 32), L = p.path; if (!L || L.length <= n || imBild(p.x, p.y)) return; let i = L.length - n; while (i > 0 && imBild(L[i][0], L[i][1])) i--; if (i <= 0) return; p.x = L[i][0]; p.y = L[i][1]; p.path = L.slice(i); }
@@ -237,24 +242,32 @@ function wirkung(f, still) { if (f.fx) return; f.fx = 1; const o = ST(), a = P(f
   L.forEach((p, i) => { laune(p, LAUNE.gast); p.glow = Math.max(p.glow || 0, 1.5); safe(() => PEOPLE.mem(p, 'ball33g', { n: n.a + ' & ' + n.b })); rel(a, p, REL.gast); rel(b, p, REL.gast); if (i % 2) rel(L[i - 1], p, REL.tisch); });
   o.n++; const i = o.n; f.sz = i % 3 === 0 ? 4 : i % 3; f.da = L.length;   // stiller Wink (Szene 4) nur bei jeder dritten Feier
   const alb = f.art === 'jb' ? 'bs_alb4' : f.br === 'bs_hz3' ? 'bs_alb2' : i % 2 ? 'bs_alb1' : 'bs_alb3'; if (alb === 'bs_alb3') f.sz = 3; if (alb === 'bs_alb2') f.sz = 2;
-  safe(() => { const w = W(h, TOR[0], TOR[1] - 7); window.ALBUM && ALBUM.wunsch && ALBUM.wunsch('b33_' + f.tag, w[0], w[1], X(alb, n) + ' – ' + X(f.art === 'hz' ? 'bs_alb_hz' : 'bs_alb_jb', n)); });
+  if (f.art === 'hz' || i === 1 || i % 5 === 0) safe(() => { const w = W(h, TOR[0], TOR[1] - 7); window.ALBUM && ALBUM.wunsch && ALBUM.wunsch('b33_' + f.tag, w[0], w[1], X(alb, n) + ' – ' + X(f.art === 'hz' ? 'bs_alb_hz' : 'bs_alb_jb', n)); });
   if (still) return; const w = W(h, TOR[0], TOR[1]); for (let k = 0; k < 34; k++) safe(() => SIM.addP('spark', w[0] + (Math.random() - 0.5) * 18, w[1] + (Math.random() - 0.5) * 8, { z: 8 + Math.random() * 10, vx: (Math.random() - 0.5) * 34, vy: (Math.random() - 0.5) * 18, vz: 14 + Math.random() * 24, g: 46, life: 1 + Math.random() * 0.6, col: ['#ffd27a', '#ff9ac0', '#fff6dc'][k % 3] }));
   safe(() => PEOPLE.bubble(a, 'herz', true)); }
-function fertig(f) { const o = ST(), n = vor(f); schluss(f); o.l = { a: n.a, b: n.b, art: f.art, tag: f.tag }; o.alt.push(Math.min(f.a, f.b) + '-' + Math.max(f.a, f.b)); if (o.alt.length > 12) o.alt.shift(); o.f = null; }
+function fertig(f) { const o = ST(), n = vor(f); schluss(f); o.l = { a: n.a, b: n.b, art: f.art, tag: f.tag }; o.alt.push(Math.min(f.a, f.b) + '-' + Math.max(f.a, f.b)); if (o.alt.length > 12) o.alt.shift(); if (f.art === 'hz') o.hz = [f.tag].concat(o.hz || []).slice(0, 4); /* für die Gazette: diese Hochzeit gab es wirklich */ o.f = null; }
 function absagen(f, warum) { const o = ST(), n = vor(f), ja = f.st === 'ja'; briefZu(f); if (f.tag === S().day) schluss(f); o.f = null; if (ja && warum === 'haus') news('ball33', zwei('x_ausfall', n), 'brief'); }   // Paar fort oder getrennt: ganz still
+const DRAUSSEN = 6;
+// Hotel während der Feier versetzt: wer draußen steht oder unterwegs ist, geht zum neuen Portal
+function umzug(f, b) { let n = 0; [f.a, f.b].concat(f.gast || []).forEach((id, i) => { const p = P(id); if (!p || !unser(p) || p.st === 'in') return; const a = p.act.see || (p.act.then && p.act.then.aussen); safe(() => hin(p, b, a ? (i < 2 ? PAAR[i] : PLATZ[n++] || null) : null, i > 1 && (p.age || 0) < 13 ? 21 : H_ENDE)); }); }
 // Takt (sim.js, alle 10 Spielminuten): tut nur am Tag der Feier etwas
 function takt() { const f = heute(); if (!f) return; const h = std(); if (h < H_RUF - 1) return; const b = saal(), s = S();
-  if (!paarOk(f)) return absagen(f, 'paar'); if (!b) return f.fx ? fertig(f) : absagen(f, 'haus');
+  if (!paarOk(f)) return absagen(f, 'paar'); if (!b && haus()) return;   /* Hotel wird gerade verschoben: Pause */ if (!b) return f.fx ? fertig(f) : absagen(f, 'haus');
   if (f.art === 'hz' && P(f.a).fam.st !== 'e') return absagen(f, 'paar');   // Trauung kam nicht zustande
   if (h >= H_ENDE) { wirkung(f); return fertig(f); }
-  if (h < H_RUF) return; if (rufT !== s.day + ':' + f.pid) { rufT = s.day + ':' + f.pid; RUFE = {}; }
+  if (h < H_RUF) return; if (rufT !== s.day + ':' + f.pid) { rufT = s.day + ':' + f.pid; RUFE = {}; ORT = ''; }
+  { const o = [b.x, b.y, rot(b)].join(); if (ORT && ORT !== o) umzug(f, b); ORT = o; }
   if (!f.gast.length) f.gast = gaeste(f); if (!f.zeile) { f.zeile = 1; news('ball33', zwei(f.art === 'hz' ? 'bs_abend_hz' : 'bs_abend_jb', vor(f)), 'herz', b); }
-  const drin = h >= H_REIN, ids = [f.a, f.b].concat(f.gast);
+  const drin = h >= H_REIN, raus = p => p && unser(p) && ((p.st === 'out' && p.act.see) || (p.st === 'walk' && p.act.then && p.act.then.aussen)), ids = [f.a, f.b].concat(f.gast);
+  let aus = f.gast.map(P).filter(raus).length;   /* abends bleiben immer mindestens fünf Gäste vor dem Portal */
   ids.forEach((id, i) => { const p = P(id); if (!p) return; const kind = i > 1 && (p.age || 0) < 13, bis = kind ? 21 : H_ENDE + 0.4;
-    if (unser(p)) { if (drin && wartet(p) && !(i >= 2 && (i + Math.floor(h * 2)) % 5 === 0) && h < bis - 0.5) rein(p, b, bis); return; }   // jeder Fünfte schnappt gerade Luft
+    if (unser(p)) { if (drin && wartet(p) && h < bis - 0.5 && (i < 2 || aus > DRAUSSEN || (kind && aus > 5))) { rein(p, b, bis); if (i > 1) aus--; } return; }
     if (i < 2 && p.skip !== s.day) p.skip = s.day;   /* das Paar hat heute Abend frei */
-    if (h > 21.3 || h > bis - 0.7 || (RUFE[id] || 0) >= 4 || !(kann(p) || (i < 2 && p.st === 'in' && !(p.talkT > 0)))) return; RUFE[id] = (RUFE[id] || 0) + 1; hin(p, b, drin ? null : i < 2 ? PAAR[i] : PLATZ[i - 2] || null, bis); });
-  if (drin && h < 21.8) { const L = f.gast.map(P).filter(p => p && unser(p) && p.st === 'in' && (p.age || 0) >= 16), aus = f.gast.map(P).filter(p => p && wartet(p)).length; if (aus < 3 && L.length > 6) { const p = L[(s.tick * 7) % L.length], z = PLATZ[(s.tick * 5) % 8]; safe(() => { PEOPLE.leave(p); hin(p, b, z, h + 0.7); }); } }
+    if (h > 21.3 || h > bis - 0.7 || (RUFE[id] || 0) >= 4 || !(i < 2 ? kann(p) || (p.st === 'in' && !(p.talkT > 0)) : kann(p) && gastFrei(p))) return; RUFE[id] = (RUFE[id] || 0) + 1; hin(p, b, drin ? null : i < 2 ? PAAR[i] : PLATZ[i - 2] || null, bis); });
+  if (drin && h < 21.8) { const G0 = f.gast.map(P).filter(Boolean), L = G0.filter(p => unser(p) && p.st === 'in' && (p.age || 0) >= 16), wo = G0.filter(raus).map(p => p.path && p.path.length ? p.path[p.path.length - 1] : [p.x, p.y]), Z = PLATZ.filter(z => { const w = W(b, z[0], z[1]); return !wo.some(q => Math.hypot(q[0] - w[0], q[1] - w[1]) < 3); });
+    const da0 = s.tick % 3 === 0 && L.length ? G0.filter(wartet) : [];
+    if (da0.length >= DRAUSSEN) { const p = da0.sort((x, y) => (x.act.until || 0) - (y.act.until || 0) || x.id - y.id)[(s.tick / 3 | 0) % DRAUSSEN]; if (p) { rein(p, b, H_ENDE + 0.4); aus--; } }   /* Wechsel: einer geht tanzen, ein anderer kommt an die Luft */
+    for (let k = 0; aus < DRAUSSEN && L.length > 2 && Z.length && k < 6; k++, aus++) { const p = L.splice((s.tick * 7 + k) % L.length, 1)[0], z = Z.splice((s.tick * 5) % Math.min(4, Z.length), 1)[0]; safe(() => { PEOPLE.leave(p); hin(p, b, z, H_ENDE); }); } }
   if (!f.fx && h >= H_FX && ((P(f.a).st === 'out' && P(f.b).st === 'out' && wartet(P(f.a)) && wartet(P(f.b))) || h >= H_REIN)) wirkung(f); }
 
 // ---------- Gästebuch ----------
@@ -281,14 +294,14 @@ function buch(b, n) { css(); const o = ST(), E = o.gb.e, z = E.length; seite = c
   else { const mal = E.slice(0, seite + 1).filter(x => x.id === e.id).length, T0 = safe(() => window.t('s_sea' + jzArt(jz(e.d))), '') + ' ' + jahr(e.d);
     h += '<div class="b33kopf"><small>' + esc(T0) + ' · ' + esc(datum(e.d)) + '</small><small>' + (seite + 1) + ' / ' + z + '</small></div><p class="b33text">' + esc(X(e.id + '_text')) + '</p><div class="b33sig"><div><b>' + esc(X(e.id + '_name')) + '</b><small>' + esc(X(e.id + '_beruf')) + (mal > 1 ? ' · ' + esc(X('x_gbMal', { n: mal })) : '') + '</small></div><i>' + stempel(e.id, 60) + '</i></div>' +
       (TXT[e.id + '_frage'] ? '<div class="b33rand"><p>' + esc(pn(X(e.id + '_frage'))) + '</p><p>Rosie: ' + (en() ? '“' : '„') + esc(X(e.id + '_antw')) + (en() ? '”' : '“') + '</p></div>' : ''); }
-  h += '</div></div><div class="row b33nav"><button class="ghost" id="b33vor"' + (seite > 0 ? '' : ' disabled') + ' aria-label="' + esc(X('x_gbNach')) + '">◀</button><button class="ghost" id="b33zu">' + esc(X('x_gbZu')) + '</button><button class="ghost" id="b33nach"' + (seite < z - 1 ? '' : ' disabled') + ' aria-label="' + esc(X('x_gbVor')) + '">▶</button></div>';
+  h += '</div></div><div class="row b33nav"><button class="ghost" id="b33vor"' + (seite > 0 ? '' : ' disabled') + ' aria-label="' + esc(X('x_gbNach')) + '"><i></i></button><button class="ghost" id="b33zu">' + esc(X('x_gbZu')) + '</button><button class="ghost" id="b33nach"' + (seite < z - 1 ? '' : ' disabled') + ' aria-label="' + esc(X('x_gbVor')) + '"><i></i></button></div>';
   ui._sheet('b33buch', h, null, 'kfit kfirma'); const $ = i => document.getElementById(i), blatt = k => { safe(() => window.SND && SND.play('klick')); buch(b, seite + k); };
   if ($('b33vor')) $('b33vor').onclick = () => blatt(-1); if ($('b33nach')) $('b33nach').onclick = () => blatt(1); if ($('b33zu')) $('b33zu').onclick = () => { if (S().b.includes(b)) ui.binfo(b); else ui.close(); }; }
 
 // ---------- Tageswechsel ----------
 function tag() { const s = S(); if (!s) return; const h = hotel(); let o = da(); if (!o && !(h && lvOf(h) >= 3)) return; o = ST();
-  const f = o.f; if (f) { if (f.tag < s.day) { if (f.st === 'ja' && !f.fx && paarOk(f) && saal() && (f.art !== 'hz' || P(f.a).fam.st === 'e')) { if (!f.gast.length) f.gast = gaeste(f); wirkung(f, 1); } if (f.st === 'ja' && f.fx) fertig(f); else { briefZu(f); o.f = null; } }
-    else if (!paarOk(f)) absagen(f, 'paar'); else if (!saal()) absagen(f, 'haus'); else if (f.st === 'frage' && f.tag <= s.day) { briefZu(f); o.f = null; } }
+  const f = o.f; if (f) { if (f.tag < s.day) { if (f.st === 'ja' && !f.fx && paarOk(f) && haus() && (f.art !== 'hz' || P(f.a).fam.st === 'e')) { if (!f.gast.length) f.gast = gaeste(f); wirkung(f, 1); } if (f.st === 'ja' && f.fx) fertig(f); else { briefZu(f); o.f = null; } }
+    else if (!paarOk(f)) absagen(f, 'paar'); else if (!haus()) absagen(f, 'haus'); else if (f.st === 'frage' && f.tag <= s.day) { briefZu(f); o.f = null; } }
   if (!saal()) return; if (!(o.ab >= 0)) { o.ab = s.day; return; }   // am ersten Tag (auch nach dem Update) passiert nichts
   if (s.day <= o.ab) return; if (!o.f && anfrage()) return; if (!heute()) gastTag(); }
 { const alt = GB.nachEco; GB.nachEco = function () { const r = alt.apply(this, arguments); safe(tag); return r; }; }
@@ -307,18 +320,20 @@ function css() { if (cssOk) return; cssOk = 1; const c = document.createElement(
   '.b33kopf{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #c86a5a;padding-bottom:4px}#sheet .b33buch small{font-size:14px;color:#7a5c38}#sheet .b33buch .b33text{margin:8px 0 6px;font-size:18px;line-height:26px;color:#2e2f5e;background:repeating-linear-gradient(transparent 0 25px,#d9c9a0 25px 26px);overflow-wrap:anywhere}' +
   '.b33sig{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}.b33sig>div{min-width:0}.b33sig b{display:block;font-weight:400;font-size:20px;color:#2e2f5e}.b33sig i{flex:0 0 60px;transform:rotate(-7deg);opacity:.92}.b33sig svg{display:block}' +
   '#sheet .b33rand{margin-top:8px;padding:5px 9px;background:#fff8b8;border-left:3px solid #d8b83a;box-shadow:1px 2px 0 rgba(60,40,20,.25)}#sheet .b33rand p{margin:2px 0;font-size:15px;line-height:1.25;color:#4a3a1a}.b33leer{text-align:center;padding:26px 0}#sheet .b33buch .b33leer{color:#7a5c38}' +
-  '#sheet .b33nav{flex-wrap:nowrap}#sheet .b33nav button{min-height:44px}#sheet .b33nav #b33zu{flex:1 1 auto}#sheet .b33nav #b33vor,#sheet .b33nav #b33nach{flex:0 0 56px}' +
+  '#sheet .b33nav{flex-wrap:nowrap}#sheet .b33nav button{min-height:44px}#sheet .b33nav #b33zu{flex:1 1 auto}#sheet .b33nav #b33vor,#sheet .b33nav #b33nach{flex:0 0 56px;display:flex;align-items:center;justify-content:center}.b33nav i{display:block;width:0;height:0;border:8px solid transparent}#b33vor i{border-right:12px solid currentColor;border-left:0}#b33nach i{border-left:12px solid currentColor;border-right:0}' +
   '@media (max-height:480px) and (min-width:640px){.b33buch{max-width:640px;margin-top:14px;padding:8px 16px 8px 24px}.b33buch:has(.b33rand){display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:16px;align-content:start}.b33buch .b33kopf{grid-column:1/-1}.b33buch .b33sig{grid-column:1}#sheet .b33buch .b33rand{grid-column:2;grid-row:2/4;align-self:start}' +
   '#sheet .b33buch .b33text{margin:5px 0 4px;font-size:16px;line-height:21px;background:repeating-linear-gradient(transparent 0 20px,#d9c9a0 20px 21px)}.b33sig i{flex-basis:46px}.b33sig svg{width:46px;height:46px}}';
   document.head.appendChild(c); }
 function karte(b, o) { o.lines = o.lines || []; o.actions = o.actions || []; const lv = lvOf(b); if (lv < 3) { o.lines.push(X(lv < 2 ? 'bs_k_vor3' : 'bs_k_vor3b')); return; } if (b.closed) return;
   const d = da(), n = d ? d.gb.e.length : 0; o.actions.push({ id: 'b33buch', label: X('x_gbT') + (n ? ' (' + n + ')' : ''), fn: () => setTimeout(() => buch(b), 30) }); }
 function anschluss() { if (!window.G || !G.buildingInfo || !window.ui || !ui.statPh || !window.STORY || !STORY.readPost) return false; css();
-  if (!G.buildingInfo._b33) { const alt = G.buildingInfo; G.buildingInfo = function (b) { const o = alt.apply(this, arguments); try { if (o && b && b.t === 'hotel') karte(b, o); } catch (e) { console.warn('ballsaal33 karte', e); } return o; }; G.buildingInfo._b33 = 1; }
-  if (!ui.statPh._b33) { const o = ui.statPh; ui.statPh = function (b, col) { const h = o.apply(this, arguments); return !col && b && b.t === 'hotel' && lvOf(b) >= 3 && !b.closed ? h + safe(() => block(b), '') : h; }; ui.statPh._b33 = 1; }
+  if (!G.buildingInfo._b33) { const alt = G.buildingInfo; const w = function (b) { const o = alt.apply(this, arguments); try { if (o && b && b.t === 'hotel') karte(b, o); } catch (e) { console.warn('ballsaal33 karte', e); } return o; }; for (const k in alt) w[k] = alt[k];   /* Merker anderer Haken mitnehmen */ w._b33 = 1; G.buildingInfo = w; }
+  if (!ui.statPh._b33) { const o = ui.statPh, w = function (b, col) { const h = o.apply(this, arguments); return !col && b && b.t === 'hotel' && lvOf(b) >= 3 && !b.closed ? h + safe(() => block(b), '') : h; }; for (const k in o) w[k] = o[k]; w._b33 = 1; ui.statPh = w; }
   if (!STORY._b33) { STORY._b33 = 1; const o = STORY.readPost; STORY.readPost = function (id) { if (lies(id)) return; return o.apply(this, arguments); }; }
   return true; }
 { let n = 0; (function an() { if (!safe(anschluss, false) && ++n < 160) setTimeout(an, 250); })(); }
+// Gazette (momente.js, beim Druck): Ballsaal-Zeile nur, wenn die Feier stattfand; sonst eine kleine, ehrliche Zeile
+const gzArt = d => { const o = da(), f = o && o.f; return (o && (o.hz || []).includes(d)) || (f && f.tag === d && f.fx) ? 'hochzeitB' : 'hochzeitK'; };
 // Hochzeits-Meldung von familie.js: gleiche Meldung, nur der Ort ist das Grand
 const gebucht = (a, b) => { const o = da(), f = o && o.f; return !!f && f.st === 'ja' && f.art === 'hz' && (b == null ? f.a === a || f.b === a : (f.a === a && f.b === b) || (f.a === b && f.b === a)); };
 const belegt = id => { const o = da(), f = o && o.f; return !!f && (f.a === id || f.b === id); };   // Stadtleben fragt dieses Paar nicht auch noch nach dem Marktplatz
@@ -329,29 +344,32 @@ if (window.I18N) { for (const [k, x] of [['ball33hz', 'x_mem_hz'], ['ball33jb', 
 // Grafik: Blumenbogen, Laternen-Masten, Windlichter, tanzende Schatten (Punktmodelle über WART.K2), Lichterketten und Lichtschein
 // ======================================================================================================
 const WA = window.WART, K2 = WA && WA.K2;
-if (K2) { const { def, lin, mulc, hash } = K2, C = { weiss: lin('#f4eee0'), weissD: lin('#cfc4ac'), rosa: lin('#f2a0b4'), rose: lin('#d8506e'), wein: lin('#8e2c44'), gelb: lin('#ffd668'), blatt: lin('#3f7a42'), blatt2: lin('#5c9a50'), blattD: lin('#28522e'), gold: lin('#e0b448'), warm: lin('#ffb860'), glut: lin('#ffe6a8'), schatten: lin('#5a2c24') };
-  const blume = (m, x, y, z, r, c, k) => m.ell(x, y, z, r, r, r, o => { o.c = mulc(c, 0.86 + hash(k, 1, 33) * 0.24); o.sp = 0.12; o.bias = 0.5; }), laub = (m, x, y, z, r, k) => m.ell(x, y, z, r, r, r * 0.9, (o, t, p) => { const n = hash(Math.floor(t * 3), Math.floor(p * 4), k); o.c = mulc(n > 0.6 ? C.blatt2 : n < 0.2 ? C.blattD : C.blatt, 0.8 + n * 0.35); o.sp = 0.05; });
+if (K2) { const { def, lin, mulc } = K2, C = { weiss: lin('#f4eee0'), weissD: lin('#cfc4ac'), rosa: lin('#f2a0b4'), rose: lin('#d8506e'), wein: lin('#8e2c44'), gelb: lin('#ffd668'), blatt: lin('#3f7a42'), blatt2: lin('#5c9a50'), blattD: lin('#28522e'), gold: lin('#e0b448'), warm: lin('#ffb860'), glut: lin('#ffe6a8') };
+  /* Rose: eine Farbe, etwa 2 × 2 Punkte, ein heller Tupfer oben links – aus der Nähe klar als Blüte lesbar, von weitem ruhig */
+  const rose = (m, x, y, z, c, r) => { r = r || 1.12; m.ell(x, y, z, r, r * 0.8, r, o => { o.c = c; o.sp = 0.04; o.bias = 1.1; }); m.ell(x - r * 0.35, y + r * 0.75, z + r * 0.4, r * 0.42, r * 0.3, r * 0.42, o => { o.c = [Math.min(1, c[0] * 1.5 + 0.08), Math.min(1, c[1] * 1.5 + 0.08), Math.min(1, c[2] * 1.5 + 0.08)]; o.bias = 1.6; }); };
   const birne = (m, x, y, z, an) => m.ell(x, y, z, 0.45, 0.45, 0.5, o => { o.c = an ? C.glut : mulc(C.gelb, 0.6); if (an) o.e = mulc(C.warm, 2.4); o.bias = 0.9; });
   // Bogen: v = Licht an | Goldhochzeits-Farben << 1
   def('b33_bogen', 1, 1, 30, (m, v) => { const an = v & 1, F = v & 2 ? [C.weiss, C.gelb, C.weiss, C.gold] : [C.weiss, C.rosa, C.rose, C.weiss, C.wein], R = 6.4, zb = 9.5; let k = 0;
     for (const s of [-1, 1]) for (const dy of [-1, 1]) m.tube([8 + s * R, 8 + dy, 0], [8 + s * R, 8 + dy, zb], 0.45, o => { o.c = C.weiss; o.sp = 0.2; });
     for (const s of [-1, 1]) { for (let z = 1.6; z < zb; z += 2.2) m.tube([8 + s * R, 7, z], [8 + s * R, 9, z + 0.6], 0.3, o => { o.c = C.weissD; }); m.box(8 + s * R - 1.3, 6.6, 0, 8 + s * R + 1.3, 9.4, 1.4, o => { o.c = C.weissD; }, o => { o.c = C.blattD; }); }
-    for (let i = 0; i <= 34; i++) { const a = Math.PI * i / 34, x = 8 - Math.cos(a) * R, z = zb + Math.sin(a) * R * 0.92; laub(m, x, 8, z, 0.85 + hash(i, 2, 41) * 0.35, i + 50); }
-    for (const s of [-1, 1]) for (let z = 2.6; z < zb; z += 1.5) laub(m, 8 + s * R + (hash(z * 2 | 0, 3, 43) - 0.5) * 0.7, 8.4, z, 0.7 + hash(z * 2 | 0, 4, 44) * 0.3, (z * 7) | 0);
-    for (let i = 0; i <= 20; i++) { const a = Math.PI * i / 20, x = 8 - Math.cos(a) * R, z = zb + Math.sin(a) * R * 0.92, u = (hash(i, 5, 45) - 0.5) * 1.3; blume(m, x + u * 0.5, 8.9, z + u, 0.5 + hash(i, 6, 46) * 0.32, F[k++ % F.length], i); }
-    for (const s of [-1, 1]) for (let i = 0; i < 5; i++) blume(m, 8 + s * R + (hash(i, s + 3, 47) - 0.5) * 1.3, 9, 1.9 + i * 1.65, 0.5 + hash(i, s + 5, 48) * 0.25, F[k++ % F.length], i + 30);
-    for (let i = 1; i < 12; i++) { const a = Math.PI * i / 12; birne(m, 8 - Math.cos(a) * (R - 1.7), 9.2, zb + Math.sin(a) * (R - 1.7) * 0.92, an); }
-    for (const [dx, dz, r] of [[-0.95, 0.2, 0.75], [0.95, 0.2, 0.75], [0, 0, 0.5], [-0.6, -1.1, 0.4], [0.6, -1.1, 0.4]]) m.ell(8 + dx, 9.9, zb + R * 0.92 + dz, r, 0.7, r * 0.8, o => { o.c = v & 2 ? C.gold : C.rose; o.sp = 0.35; o.bias = 0.8; });
+    for (let i = 0; i <= 34; i++) { const a = Math.PI * i / 34; m.ell(8 - Math.cos(a) * R, 8, zb + Math.sin(a) * R * 0.92, 1.05, 1, 1.05, o => { o.c = i % 6 < 3 ? C.blatt : C.blattD; o.sp = 0.05; }); }   /* ruhiges Laub in zwei Tönen */
+    for (const s of [-1, 1]) for (let z = 2.2, j = 0; z < zb; z += 1.1, j++) m.ell(8 + s * R, 8.3, z, 0.95, 0.9, 0.9, o => { o.c = j % 4 < 2 ? C.blatt : C.blattD; o.sp = 0.05; });
+    for (let i = 0; i <= 6; i++) { const a = Math.PI * i / 6; rose(m, 8 - Math.cos(a) * R, 9, zb + Math.sin(a) * R * 0.92, F[i % F.length], i === 3 ? 1.4 : 0); }   /* sieben Rosen im Bogen, vier je Seite im Wechsel */
+    for (const s of [-1, 1]) for (let i = 0; i < 2; i++) rose(m, 8 + s * R, 9.1, 2.6 + i * 3.5, F[(i * 2 + (s > 0 ? 1 : 3)) % F.length]);
+    for (let i = 1; i < 6; i++) { const a = Math.PI * i / 6; birne(m, 8 - Math.cos(a) * (R - 1.9), 9.2, zb + Math.sin(a) * (R - 1.9) * 0.92, an); }
     if (an) m.light(8, 10, 10, 26, C.warm, 0.5, 'lamp'); });
   // Mast mit Blumengirlande und Laterne: v = Licht | Farben << 1
   def('b33_mast', 1, 1, 30, (m, v) => { const an = v & 1, F = v & 2 ? [C.weiss, C.gelb] : [C.rosa, C.weiss, C.rose]; m.cyl(8, 8, 0.6, 0, 19, o => { o.c = C.weiss; o.sp = 0.15; }, o => { o.c = C.weissD; }); m.cyl(8, 8, 1.5, 0, 1.3, o => { o.c = C.weissD; }, o => { o.c = C.blattD; });
-    for (let z = 1.8, i = 0; z < 17; z += 0.55, i++) { const a = z * 0.95; if (Math.cos(a) + Math.sin(a) < -0.6) continue; const x = 8 + Math.cos(a) * 0.95, y = 8 + Math.sin(a) * 0.95; if (i % 3 === 0) blume(m, x, y, z, 0.46, F[(i / 3 | 0) % F.length], i); else laub(m, x, y, z, 0.42, i + 9); }
-    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; blume(m, 8 + Math.cos(a) * 1.4, 8 + Math.sin(a) * 1.4, 1.6, 0.5, F[i % F.length], i + 70); }
+    for (let z = 2.4, i = 0; z < 17.5; z += 0.6, i++) { const a = z * 0.7; if (Math.cos(a) + Math.sin(a) < -0.5) continue; m.ell(8 + Math.cos(a) * 0.95, 8 + Math.sin(a) * 0.95, z, 0.6, 0.6, 0.6, o => { o.c = i % 8 < 5 ? C.blatt : C.blattD; o.sp = 0.05; }); }
+    for (const [z, i] of [[5, 0], [9.6, 1], [14.2, 2]]) rose(m, 8.7, 8.9, z, F[i % F.length], 1.05); for (const [dx, dy, i] of [[-1.2, 1.5, 1], [1.5, -1.2, 0], [1.2, 1.2, 2]]) rose(m, 8 + dx, 8 + dy, 1.7, F[i % F.length], 1.1);
     m.box(7.1, 7.1, 19, 8.9, 8.9, 21.4, (o, u, z) => { const r = u < 0.4 || u > 1.5 || z < 0.4 || z > 2.2; o.c = r ? C.gold : C.glut; o.sp = r ? 0.6 : 0.3; if (!r && an) o.e = mulc(C.warm, 1.9); }, o => { o.c = C.gold; }); m.ell(8, 8, 21.9, 0.4, 0.5, 0.5, o => { o.c = C.gold; }); if (an) m.light(8, 8, 20, 26, C.warm, 0.5, 'lamp'); });
   // Windlicht am Kiesrand
-  def('b33_licht', 1, 1, 8, (m, v) => { m.cyl(8, 8, 0.8, 0, 2.6, (o, u, z) => { o.c = z < 0.5 || z > 2.2 ? C.gold : C.glut; o.sp = 0.6; if ((v & 1) && z >= 0.5 && z <= 2.2) o.e = mulc(C.warm, 1.7); }, o => { o.c = C.warm; if (v & 1) o.e = mulc(C.warm, 1.2); }); });
-  // Tanzpaar als Schatten hinter dem Saalfenster (v = Wiegeschritt)
-  def('b33_paar', 1, 1, 12, (m, v) => { const w = v & 1 ? 0.25 : -0.25, sch = o => { o.c = C.schatten; o.e = mulc(C.warm, 0.12); o.noH = true; o.bias = 0.4; }; const k = (a, z0, b, z1) => m.box(8 + a + w, 7.9, z0, 8 + b + w, 8.1, z1, sch, sch); k(-0.95, 0, -0.35, 3.2); k(-0.85, 3.2, -0.4, 4.2); k(0.1, 0, 0.95, 1.5); k(0.15, 1.5, 0.65, 2.8); k(0.2, 2.8, 0.6, 3.7); k(-0.35, 2.2, 0.2, 2.6); }); }
+  def('b33_licht', 1, 1, 8, (m, v) => { m.cyl(8, 8, 0.8, 0, 2.6, (o, u, z) => { o.c = z < 0.5 || z > 2.2 ? C.gold : C.glut; o.sp = 0.6; if ((v & 1) && z >= 0.5 && z <= 2.2) o.e = mulc(C.warm, 1.7); }, o => { o.c = C.warm; if (v & 1) o.e = mulc(C.warm, 1.2); }); }); }
+// Tanzpaar als Schattenriss im Saalfenster: fertig gesetzte Punkte (4 × 6), mit der Wand geschert. sued = Wand läuft im Bild nach rechts unten, sonst nach rechts oben; ph = Drehschritt
+const RISS = [['.M..', '.MW.', 'AMW.', '.MWA', '.MWW', '.M.W'], ['..M.', '.WM.', '.WMA', 'AWM.', 'WWM.', 'W.M.']], RC = {};
+function riss(sued, ph) { const key = sued * 2 + ph; if (RC[key]) return RC[key]; const w = 4, h = 8, n = w * h, sp = { w, h, ax: 2, ay: 7, alb: new Float32Array(n * 3), nrm: new Float32Array(n * 3), emi: new Float32Array(n * 3), dep: new Float32Array(n).fill(-1e9), spec: new Float32Array(n), lights: [], smoke: [], steam: [], fogE: [] };
+  RISS[ph].forEach((z, y) => { for (let x = 0; x < w; x++) if (z[x] !== '.') { const k = (y + (sued ? x >> 1 : 1 - (x >> 1))) * w + x, c = z[x] === 'M' ? [0.03, 0.022, 0.03] : z[x] === 'W' ? [0.12, 0.03, 0.045] : [0.07, 0.03, 0.035]; for (let i = 0; i < 3; i++) { sp.alb[k * 3 + i] = c[i]; sp.emi[k * 3 + i] = c[i] * 0.35; } sp.nrm[k * 3 + 1] = 0.7; sp.nrm[k * 3 + 2] = 0.7; sp.dep[k] = 0; } });
+  return RC[key] = sp; }
 const MAST = [[23, 46.6], [57.4, 46.6]], WL = [[29, 34.6], [45.4, 33.8], [51.5, 46.4], [28.4, 46.6]];
 let ITEMS = [], API = null, IDX = 0, BILD = '', AN = 0;
 // sichtbar? Vorderseite (+Y im Modell) zeigt nur bei Drehung 0 und 3 zur Kamera, die Ostseite (+X) bei 0 und 1, die Westseite (−X) bei 2 und 3
@@ -360,26 +378,33 @@ function bereit() { const f = heute(); if (!f || !K2) return null; const h = std
 function sammeln(Z) { const { f, b, h, q } = Z, an = h >= H_LICHT ? 1 : 0, v = an | (f.art === 'jb' ? 2 : 0), ph = Math.floor(performance.now() / 620), tanz = h >= H_REIN && f.fx, key = [b.id, b.x, b.y, q, v, tanz ? ph : 0].join(); if (key === BILD) return; BILD = key; AN = an; ITEMS = [];
   const add = (id, vv, p, d) => { const w = W(b, p[0], p[1]); ITEMS.push({ id, v: vv, x: w[0], y: w[1], d: w[0] + w[1] + (d || 0), o: { b33_bogen: 13, b33_mast: 18, b33_paar: 9 }[id] || 2 }); };   // o: Höhe des Bildes für den Tiefenvergleich mit Hauswänden (Tiefe dort = X + Y + Z)
   add('b33_bogen', v, TOR, 1); for (const p of MAST) add('b33_mast', v, p); for (const p of WL) add('b33_licht', an, p);
-  if (tanz) { const L = []; if (vorn(q)) for (const x of [7.3, 11.9, 16.5]) L.push([x, 41.4, q]); if (ost(q)) for (const y of [30.7, 34.9, 39.1]) L.push([19.4, y, q + 3 & 3]); else for (const y of [31.8, 37.2]) L.push([3.6, y, q + 1 & 3]);
-    L.forEach((p, i) => { if ((ph + i * 2) % 5 < 2) return; add('b33_paar', (ph + i) & 1, p, 3); ITEMS[ITEMS.length - 1].r = p[2]; ITEMS[ITEMS.length - 1].z = 3.2; }); }
+  if (tanz) { const L = []; if (vorn(q)) for (const x of [6.8, 11.4, 16]) L.push([x, 41.4, q === 0]); if (ost(q)) for (const y of [30.6, 34.8, 39]) L.push([19.4, y, q === 1]); else for (const y of [31.6, 37]) L.push([3.6, y, q === 3]);
+    L.forEach((p, i) => { if ((ph + i * 2) % 7 < 1) return; add('b33_paar', 0, p, 3); const it = ITEMS[ITEMS.length - 1]; it.sp = riss(p[2] ? 1 : 0, (ph + i) & 1); it.z = 3.4; }); }   /* ab und zu ist ein Fenster leer */
   ITEMS.sort((x, y) => x.d - y.d); }
 function anfang(api) { const Z = bereit(); if (!Z) { BILD = ''; return null; } sammeln(Z); API = api; IDX = 0; API.q = Z.q; return davor; }
-function davor(dep) { while (IDX < ITEMS.length && ITEMS[IDX].d <= dep) { const it = ITEMS[IDX++]; try { const sp = WA.model(it.id, it.v, it.r == null ? API.q : it.r), x = it.x - 8, y = it.y - 8; if (!sp) continue; const X0 = Math.round(API.OX + x - y - sp.ax), Y0 = Math.round(API.OY + (x + y) / 2 - (it.z || 0) - sp.ay);
+function davor(dep) { while (IDX < ITEMS.length && ITEMS[IDX].d <= dep) { const it = ITEMS[IDX++]; try { const sp = it.sp || WA.model(it.id, it.v, API.q), x = it.sp ? it.x : it.x - 8, y = it.sp ? it.y : it.y - 8; if (!sp) continue; if (sp._k) sp._k = null;   /* Nahansicht: gleich das normale Bild nehmen (der Bau-Thread kennt b33_* nicht, sonst fehlt der Bogen dort minutenlang halb) */
+    const X0 = Math.round(API.OX + x - y - sp.ax), Y0 = Math.round(API.OY + (x + y) / 2 - (it.z || 0) - sp.ay);
   if (X0 - API.cx > API.VW + 8 || Y0 - API.cy > API.VH + 8 || X0 + sp.w - API.cx < -8 || Y0 + sp.h - API.cy < -8) continue; API.spr(sp, X0, Y0, API.cx, API.cy, it.d + it.o); } catch (e) { /* Bild nie stören */ } } }
 function licht(dyn, toScreen, cx, cy, dark) { const Z = bereit(); if (!Z || Z.h < H_LICHT) return; const nk = Math.min(1, dark || 0); if (nk < 0.06) return; const { b, h } = Z, t = performance.now(), saalK = h >= H_REIN - 0.5 ? 1 : 0.55, w = 0.94 + 0.06 * Math.sin(t / 700);
   const L = (mx, my, z, r, c, i) => { const p = W(b, mx, my), s = toScreen(p[0], p[1], z); dyn.push([Math.round(s[0] - cx), Math.round(s[1] - cy), r, c, i * nk]); };
-  L(11.5, 44, 5, 34, [1.6, 1.05, 0.5], 0.62 * saalK * w); L(22.5, 35, 5, 26, [1.6, 1.05, 0.5], 0.5 * saalK * w); L(11.5, 34.5, 19, 34, [1.6, 1.15, 0.6], 0.6 * saalK * w);   // Saal: Fenster und Glaslaterne
-  L(TOR[0], TOR[1] - 1, 8, 30, [1.5, 1, 0.6], 0.5); for (const p of MAST) L(p[0], p[1], 20, 20, [1.5, 1.05, 0.55], 0.5); for (const p of WL) L(p[0], p[1], 2, 9, [1.5, 0.95, 0.45], 0.4); }
-function kette(g, A, B, n, sag, Q) { let px = null, py = null; const now = performance.now(); for (let i = 0; i <= n; i++) { const k = i / n, mx = A[0] + (B[0] - A[0]) * k, my = A[1] + (B[1] - A[1]) * k, z = A[2] + (B[2] - A[2]) * k - Math.sin(k * Math.PI) * sag, p = W(Q.b, mx, my), s = Q.ts(p[0], p[1], z), X0 = Math.round(s[0] - Q.cx), Y0 = Math.round(s[1] - Q.cy);
-    if (!Q.ohne && px != null && X0 > -2 && Y0 > -2 && X0 < Q.VW + 2 && Y0 < Q.VH + 2) { g.globalAlpha = Q.an && Q.nk > 0.3 ? 0.3 : 0.4; g.fillStyle = '#4a3e30'; const m = Math.max(1, Math.abs(X0 - px), Math.abs(Y0 - py)); for (let j = 0; j < m; j++) g.fillRect(Math.round(px + (X0 - px) * j / m), Math.round(py + (Y0 - py) * j / m), 1, 1); }
-    if (i > 0 && i < n && i % 2 === 0) { const hell = Q.an && ((i * 13 + Math.floor(now / 560)) % 11 === 0); g.globalAlpha = Q.an ? 0.7 + 0.3 * Q.nk : 0.85; g.fillStyle = Q.an ? (hell ? '#ffffff' : ['#ffe6a8', '#ffc890', '#ffd6dc'][(i >> 1) % 3]) : '#c8b890'; g.fillRect(X0, Y0 + 1, 1, 1); if (Q.an && Q.nk > 0.3) { g.globalAlpha = 0.22 * Q.nk; g.fillRect(X0 - 1, Y0 + 1, 3, 1); g.fillRect(X0, Y0, 1, 3); } }
+  L(11.5, 44, 5, 34, [1.6, 1.05, 0.5], 0.34 * saalK * w); L(22.5, 35, 5, 26, [1.6, 1.05, 0.5], 0.3 * saalK * w); L(11.5, 34.5, 19, 34, [1.6, 1.15, 0.6], 0.3 * saalK * w);   // Saal: Fenster und Glaslaterne
+  L(TOR[0], TOR[1] - 1, 8, 30, [1.5, 1, 0.6], 0.24); for (const p of MAST) L(p[0], p[1], 20, 20, [1.5, 1.05, 0.55], 0.24); for (const p of WL) L(p[0], p[1], 2, 9, [1.5, 0.95, 0.45], 0.4); }
+// Lichterketten: einmal je Funkel-Phase in eine kleine Zwischenfläche gebacken, je Bild nur ein Kopieren
+const PHASEN = 3; let KC = { key: '', c: [] };
+function kette(g, A, B, n, sag, Q) { let px = null, py = null; for (let i = 0; i <= n; i++) { const k = i / n, p = W(Q.b, A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k), s = Q.ts(p[0], p[1], A[2] + (B[2] - A[2]) * k - Math.sin(k * Math.PI) * sag), X0 = Math.round(s[0] - Q.x), Y0 = Math.round(s[1] - Q.y);
+    if (!Q.ohne && px != null) { g.globalAlpha = Q.an && Q.nk > 0.3 ? 0.3 : 0.4; g.fillStyle = '#4a3e30'; const m = Math.max(1, Math.abs(X0 - px), Math.abs(Y0 - py)); for (let j = 0; j < m; j++) g.fillRect(Math.round(px + (X0 - px) * j / m), Math.round(py + (Y0 - py) * j / m), 1, 1); }
+    if (i > 0 && i < n && i % 2 === 0) { const hell = Q.an && ((i >> 1) * 5 + Q.ph * 2) % 6 === 0; g.globalAlpha = Q.an ? 0.7 + 0.3 * Q.nk : 0.85; g.fillStyle = Q.an ? (hell ? '#ffffff' : ['#ffe6a8', '#ffc890', '#ffd6dc'][(i >> 1) % 3]) : '#c8b890'; g.fillRect(X0, Y0 + 1, 1, 1); if (Q.an && Q.nk > 0.3) { g.globalAlpha = (hell ? 0.4 : 0.22) * Q.nk; g.fillRect(X0 - 1, Y0 + 1, 3, 1); g.fillRect(X0, Y0, 1, 3); } }
     px = X0; py = Y0; } g.globalAlpha = 1; }
-function draw(g, toScreen, cx, cy, VW, VH, dark) { const Z = bereit(); if (!Z) return; const c = W(Z.b, 32, 40), s = toScreen(c[0], c[1], 0); if (s[0] - cx < -60 || s[1] - cy < -50 || s[0] - cx > VW + 60 || s[1] - cy > VH + 70) return;
-  const Q = { b: Z.b, ts: toScreen, cx, cy, VW, VH, an: Z.h >= H_LICHT, nk: Math.min(1, dark || 0) }, top = [40, 47, 15.6], [m0, m1] = MAST.map(p => [p[0], p[1], 19]);
-  if (vorn(Z.q)) { kette(g, m0, top, 14, 2.6, Q); kette(g, top, m1, 14, 2.6, Q); kette(g, m0, [28.6, 35, 11.6], 12, 2, Q); kette(g, m1, [52, 28.6, 18], 14, 2.6, Q); Q.ohne = 1; kette(g, [4, 41.2, 16.4], [19, 41.2, 16.4], 12, 0.8, Q); }
-  Q.ohne = 1; if (Z.q === 0) kette(g, [19.2, 41, 16.4], [19.2, 30, 16.4], 10, 0.8, Q); }
+function ketten(g, q, Q) { const top = [40, 47, 15.6], [m0, m1] = MAST.map(p => [p[0], p[1], 19]);
+  if (vorn(q)) { kette(g, m0, top, 14, 2.6, Q); kette(g, top, m1, 14, 2.6, Q); kette(g, m0, [28.6, 35, 11.6], 12, 2, Q); kette(g, m1, [52, 28.6, 18], 14, 2.6, Q); Q.ohne = 1; kette(g, [4, 41.2, 16.4], [19, 41.2, 16.4], 12, 0.8, Q); }
+  Q.ohne = 1; if (q === 0) kette(g, [19.2, 41, 16.4], [19.2, 30, 16.4], 10, 0.8, Q); }
+const KW = 132, KH = 112;   // reicht für das ganze Grundstück (64 × 48 → 112 breit, 56 + 19 hoch)
+function draw(g, toScreen, cx, cy, VW, VH, dark) { const Z = bereit(); if (!Z || !vorn(Z.q)) return; const c = W(Z.b, 32, 24), s = toScreen(c[0], c[1], 0), x = Math.round(s[0]) - KW / 2, y = Math.round(s[1]) - 64; if (x - cx > VW || y - cy > VH || x + KW < cx || y + KH < cy) return;
+  const an = Z.h >= H_LICHT, nk = Math.round(Math.min(1, dark || 0) * 8) / 8, key = [Z.b.id, Z.b.x, Z.b.y, Z.q, an, nk].join(); if (KC.key !== key) KC = { key, c: [] };
+  const ph = an ? Math.floor(performance.now() / 560) % PHASEN : 0; let k = KC.c[ph]; if (!k) { k = KC.c[ph] = document.createElement('canvas'); k.width = KW; k.height = KH; ketten(k.getContext('2d'), Z.q, { b: Z.b, ts: toScreen, x, y, an, nk, ph }); }
+  g.drawImage(k, Math.round(x - cx), Math.round(y - cy)); }
 // Moment-Musik (audio.js): vorhandene Aufnahme, nur wenn der Ort im Bild ist
 function musik() { const f = heute(); if (!f || !f.fx) return null; const h = std(), b = saal(); return b && h >= H_FX && h < H_ENDE ? { pos: W(b, 30, 42), kind: f.art === 'hz' ? 'hochzeit' : 'romantisch' } : null; }
 
-window.BALLSAAL33 = { TXT, ST, tag, takt, lies, buch, block, suche, anfrage, wirkung, gastTag, paarOk, saal, heute, lieferanten, gebucht, belegt, musik, anfang, licht, draw, W, STEMPEL, get gz() { return [[TXT.x_gz_t[0], TXT.x_gz[0], TXT.x_gz_t[1], TXT.x_gz[1]]]; }, get on() { const o = da(); return !!(o && o.f && o.f.st === 'ja' && o.f.tag === S().day); } };
+window.BALLSAAL33 = { feiert: p => !!p && unser(p), TXT, ST, tag, takt, lies, buch, block, suche, anfrage, wirkung, gastTag, paarOk, saal, heute, lieferanten, gebucht, gzArt, belegt, tagBelegt: d => { const o = da(), f = o && o.f; return !!f && f.st === 'ja' && f.tag === d; }, musik, anfang, licht, draw, W, STEMPEL, get gzK() { return [[TXT.x_gz_t[0], TXT.x_gz0[0], TXT.x_gz_t[1], TXT.x_gz0[1]]]; }, get gz() { return [[TXT.x_gz_t[0], TXT.x_gz[0], TXT.x_gz_t[1], TXT.x_gz[1]]]; }, get on() { const o = da(); return !!(o && o.f && o.f.st === 'ja' && o.f.tag === S().day); } };
 })();

@@ -120,7 +120,7 @@ function kosten(art, n) { const A = A0(art); if (!A) return 0; let g = 0; for (l
 const platzArt = art => { const A = A0(art); return A && (A.ort === 'platz' || A.ort === 'markt'); };
 function belegtAm(tag) { const f = st(); return f.eig.filter(e => tag >= e.tag && tag < e.tag + e.dauer); }
 function kannTag(tag, art) { const s = S(); if (tag <= s.day) return 'vorbei'; const dj = dJ(tag); if (platzArt(art) && KAL.some(k => k.aktiv && k.tage.includes(dj)) && aktivFest()) return 'kalender';
-  if (belegtAm(tag).length) return 'belegt'; { const A = A0(art); if (A && A.minP >= 2 && safe(() => HPLATZ.info(platzId()).stufe, 0) < A.minP) return 'stufe' + Math.min(3, A.minP); }   /* HPLATZ5 */ return null; }
+  if (belegtAm(tag).length) return 'belegt'; { const A = A0(art); if (A && A.von >= 16 && window.BALLSAAL33 && BALLSAAL33.tagBelegt(tag)) return 'belegtBall'; }   /* 33-BALL: am Abend feiert ein Paar im Grand */ { const A = A0(art); if (A && A.minP >= 2 && safe(() => HPLATZ.info(platzId()).stufe, 0) < A.minP) return 'stufe' + Math.min(3, A.minP); }   /* HPLATZ5 */ return null; }
 function satt(tag) { const f = st(); return f.eig.some(e => e.tag < tag && tag - (e.tag + e.dauer - 1) < 4 && tag > e.tag + e.dauer - 1) || (f.letztEnde != null && tag > f.letztEnde && tag - f.letztEnde < 4); }   // nur frühere eigene Feste zählen
 function eintragen(art, tag, dauer, jm) { const s = S(), f = st(); const A = A0(art); if (!A || f.eig.length >= MAXEIG) return 'voll'; dauer = Math.max(1, Math.min(DAUER[art] || 1, dauer | 0));
   for (let i = 0; i < dauer; i++) { const g = kannTag(tag + i, art); if (g) return g; } const g = kosten(art, dauer); if (s.gold < g) return 'geld';

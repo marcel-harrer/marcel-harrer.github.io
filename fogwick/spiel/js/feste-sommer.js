@@ -106,7 +106,7 @@ function artenEintragen() { if (!window.FESTORT || !FESTORT.ARTEN) return false;
 function eigStart(art) { const s = S(), A = ART[art]; if (!s || !A || s.fest || !window.FESTORT || !window.PEOPLE) return false; const h = stunde(); if (h < A.von - 0.01 || h > A.bis - 1) return false;
   const FO = safe(() => FESTORT.plan({ art }), null); if (!FO) return false;
   s.fest = { end: s.tick + Math.max(6, Math.round((A.bis - h) * TPH)), bid: FO.bid, fl: FO.fl, art: FO.art, ort: FO.ort, hp: 1 };
-  const L0 = s.people.filter(p => !(p.act && (p.act.type === 'schule' || (p.act.type === 'arbeit' && Math.random() < 0.35))) && !p.verletzt && p.st !== 'away'), Z = FO.ziele(L0);
+  const L0 = s.people.filter(p => !(p.act && (p.act.type === 'schule' || (p.act.type === 'arbeit' && Math.random() < 0.35))) && !p.verletzt && p.st !== 'away' && !(window.BALLSAAL33 && BALLSAAL33.feiert(p)) /* 33-BALL */), Z = FO.ziele(L0);
   for (const p of L0) { const z = Z.get(p.id); if (z) safe(() => PEOPLE.go(p, z, { type: 'fest', until: s.fest.end + 1, aussen: 1, fx: z.fx, fy: z.fy })); }
   const f = st(); f.lauf[s.day] = art; let ban = FO.banner; if (art === 'kino') ban = tx(TX.kinoBanner).replace('{f}', TX.filme[(s.day + (f.film | 0)) % TX.filme.length]);
   safe(() => ui.banner(ban, art === 'neon' ? '#ff8fd0' : '#ffd27a')); try { window.SND && (SND.jingle ? SND.jingle('fest') : SND.play('star')); } catch (e) { /* egal */ }

@@ -41,7 +41,7 @@ window.FKTXT = {
     eintragen: L('Eintragen · {g}\u00a0G', 'Book · {g}\u00a0G'), absagen: L('Absagen (+{g}\u00a0G zurück)', 'Cancel (+{g}\u00a0G back)'), eingetragen: L('Eingetragen: {fest}', 'Booked: {fest}'),
     satt: L('Die Leute sind noch satt vom letzten Fest – halb so viel Freude, voller Umsatz.', 'Folks are still full from the last party – half the joy, full takings.'),
     vorbei: L('Dieser Tag ist schon vorbei.', 'That day is already over.'), kalender: L('Der Platz ist an Kalender-Festtagen belegt.', 'The square is taken on calendar feast days.'),
-    belegt: L('An diesem Tag ist schon etwas eingetragen.', 'Something is already booked that day.'), voll: L('Höchstens 6 eigene Feste im Voraus.', 'At most 6 of your own festivals booked ahead.'),
+    belegt: L('An diesem Tag ist schon etwas eingetragen.', 'Something is already booked that day.'), belegtBall: L('An diesem Abend feiert ein Paar im Ballsaal des Grand.', 'A couple is celebrating in the ballroom at the Grand that evening.'), voll: L('Höchstens 6 eigene Feste im Voraus.', 'At most 6 of your own festivals booked ahead.'),
     geld: L('Zu wenig Geld für die Anzahlung.', 'Not enough money for the deposit.'), braucht: L('braucht: {x}', 'needs: {x}'), keins: L('Hier passt gerade kein Fest.', 'No festival fits here right now.'),
     markttag: L('Wochenmarkt', 'Weekly market'), eigen: L('Eigene Feste', 'Your festivals'), anzahlung: L('Anzahlung jetzt, volle Rückzahlung beim Absagen bis zum Morgen des Festtags.', 'Deposit now, full refund if you cancel before the morning of the day.'),
     legende: L('Tipp auf ein Fest oder einen freien Tag.', 'Tap a festival or a free day.'), zu: L('zu', 'closed'),

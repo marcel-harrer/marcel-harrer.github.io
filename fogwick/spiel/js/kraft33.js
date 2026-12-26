@@ -24,7 +24,7 @@ const TXT = {
   k33_plueB: ['{n} hat einen Plüsch-Bären gewonnen. Er darf überall mit.', '{n} won a plush bear. It goes everywhere now.'],   // * (Fables plue2 „Papa trägt ihn“ passt nicht: im Bild trägt ihn das Kind)
   k33_w_titel: ['Weather with Wanda', 'Weather with Wanda'], k33_w_sub: ['Die nächsten drei Tage', 'The next three days'], k33_w_morgen: ['Morgen', 'Tomorrow'],
   k33_w_ab3: ['Warnungen sendet Wanda ab Stufe 3.', 'Wanda sends warnings from level 3.'], k33_w_ende: ['Das war das Wetter. Zurück zum Testbild.', 'That’s the weather. Back to the test card.'],
-  k33_w_aus: ['Sendepause: ohne Personal kein Wetterbericht.', 'Off air: no staff, no weather report.'],   // *
+  k33_w_aus: ['Sendepause. Heute kein Wetterbericht.', 'Off air. No weather report today.'],   // *
   k33_w_sonne1: ['Sonne! Doch, wirklich. Ich hab zweimal nachgeschaut.', 'Sun! Yes, really. I checked twice.'], k33_w_sonne2: ['Sonne den ganzen Tag. Wäsche raus, Fogwick!', 'Sunshine all day. Washing out, Fogwick!'], k33_w_sonne3: ['Klarer Himmel. Bitte jemand einrahmen.', 'Clear skies. Somebody frame it.'],
   k33_w_regen1: ['Regen. Die Enten lassen danken.', 'Rain. The ducks send their thanks.'], k33_w_regen2: ['Schirme, Leute. Die großen.', 'Umbrellas, people. The big ones.'], k33_w_regen3: ['Nass von oben. Zur Abwechslung.', 'Wet from above. For a change.'],
   k33_w_schnee1: ['Schnee! Sucht jetzt schon den zweiten Fäustling.', 'Snow! Start looking for the other mitten now.'], k33_w_schnee2: ['Schnee bis zum Morgen. Der Hang ist frei für Schlitten.', 'Snow by morning. The hill is open for sledges.'], k33_w_schnee3: ['Weiß auf Grau. Sehr elegant.', 'White on grey. Very smart.'],
@@ -38,7 +38,7 @@ const TXT = {
   k33_w_ev_premiere: ['Premiere im Gaslight. Warm anziehen, laut klatschen.', 'Opening night at the Gaslight. Wrap up, clap loudly.'], k33_w_ev_fest: ['{fest} steht an. Ich komme auch. Privat.', '{fest} is coming up. I’ll be there. Off duty.'], k33_w_ev_zirkus: ['Der Zirkus ist da. Ja, ihr dürft aufbleiben.', 'The circus is in town. Yes, you may stay up.'], k33_w_ev_nichts: ['Nichts los. Genießt es, solange es hält.', 'Nothing on. Enjoy it while it lasts.'],
   k33_w_mix_regen: ['Regen am Markttag. Dem Kraut ist das recht.', 'Rain on market day. The cabbages don’t mind.'], k33_w_mix_nebel: ['Fest im Nebel? Kennen wir. Laternen raus.', 'Festival in the fog? We’ve done worse. Lanterns out.'], k33_w_mix_schnee: ['Schnee zur Premiere. Früh losgehen, schön ankommen.', 'Snow for opening night. Leave early, arrive glamorous.'], k33_w_mix_sonne: ['Sonne am Jahrmarkt. Die Zuckerwatte schwitzt.', 'Sun at the fair. The candy floss is sweating.'],
   // Kurzwörter der Vorschau *
-  k33_l_sonne: ['Sonne', 'Sunny'], k33_l_regen: ['Regen', 'Rain'], k33_l_gewitter: ['Gewitter', 'Thunder'], k33_l_sturm: ['Sturm', 'Gale'], k33_l_schnee: ['Schnee', 'Snow'], k33_l_nebel: ['Nebel', 'Fog'], k33_l_frost: ['Frost', 'Frost'], k33_l_tau: ['Tauwetter', 'Thaw'],
+  k33_l_sonne: ['Sonne', 'Sun'], k33_l_regen: ['Regen', 'Rain'], k33_l_gewitter: ['Gewitter', 'Thunder'], k33_l_sturm: ['Sturm', 'Gale'], k33_l_schnee: ['Schnee', 'Snow'], k33_l_nebel: ['Nebel', 'Fog'], k33_l_frost: ['Frost', 'Frost'], k33_l_tau: ['Tauwetter', 'Thaw'],
   k33_z_frueh: ['früh', 'early'], k33_z_vorm: ['vormittags', 'morning'], k33_z_nachm: ['nachmittags', 'afternoon'], k33_z_abend: ['abends', 'evening'], k33_z_nacht: ['nachts', 'at night'],
   k33_e_markt: ['Markttag', 'Market day'], k33_e_premiere: ['Premiere', 'Premiere'], k33_e_zirkus: ['Zirkus', 'Circus'], k33_e_jahr: ['Jahrmarkt', 'Funfair'], k33_e_rad: ['Riesenrad', 'Ferris wheel'],
   s_m_k33rad: ['mit {n} im Riesenrad gefahren, ganz oben war es still', 'rode the Ferris wheel with {n}, very quiet at the top'] };   // *
@@ -94,7 +94,7 @@ function sprueche(b, V) { const v = V[0], s = S(), h = wuerfel(s.day, 997), L = 
   if (lvOf(b) >= 3 && v.w === 'sturm') L.push(tt('k33_w_sturm' + (1 + h % 2))); else if (lvOf(b) >= 3 && v.frost && v.w !== 'schnee' && !v.st) L.push(tt('k33_w_frost' + (1 + h % 2)));
   else if (v.w === 'sturm') L.push(tt('k33_w_sturmN'));
   else { let i = 1 + h % 3; if (v.w === 'gewitter' && i === 1 && !(v.ab >= 17)) i = 2; if (v.w === 'schnee' && i === 2 && !nacht) i = 3; if (v.w === 'sonne' && i === 2 && (v.regen || v.schnee)) i = 3; L.push(tt('k33_w_' + v.w + i)); }
-  const T = V.map(x => termine(x.d)); let m = ''; V.forEach((x, i) => { const hat = k => T[i].some(e => e.k === k); if (m) return;
+  const T = V.map(x => termine(x.d)); let m = ''; V.forEach((x, i) => { const hat = k => T[i].some(e => e.k === k); if (m || i) return;   /* nur morgen: sonst widerspricht der Satz der ersten Kachel */
     if (x.w === 'regen' && hat('markt')) m = 'regen'; else if (x.w === 'nebel' && hat('fest')) m = 'nebel'; else if (x.w === 'schnee' && hat('premiere')) m = 'schnee'; else if (x.w === 'sonne' && x.z !== 3 && (hat('jahr') || hat('rad'))) m = 'sonne'; });
   const al = T.flat(), f = al.find(e => e.k === 'fest');
   if (f) L.push(m === 'nebel' ? tt('k33_w_mix_nebel') : tt('k33_w_ev_fest', { fest: f.n })); else if (m) L.push(tt('k33_w_mix_' + m));
@@ -112,10 +112,10 @@ const da = p => p && p.st !== 'away' && !p.queue && !p.weg && !p.tot && !(p.verl
 const abendFrei = p => { if (p.bed != null && p.bed >= 15 && p.bed < 22.5) return false; const sh = safe(() => SIM.workDay(p) ? SIM.shiftOf(p) : null, null); if (!sh) return true; const [a, b] = sh; return a <= b ? b <= 17.5 || a >= 22 : b <= 17.5 && a >= 22; };
 const RMIN = 20;   // [S] beide mögen sich mindestens so sehr
 function passt(a, b) { if (!a.fam || !b.fam || !window.ALTER || !ALTER.ok(a, b) || story(a) || story(b)) return false; if (safe(() => FAM.related(a, b), true)) return false;
-  const zus = a.fam.pa === b.id && b.fam.pa === a.id; if (zus) return a.fam.st === 'p'; if (a.fam.pa || b.fam.pa || ['p', 'v', 'e'].includes(a.fam.st) || ['p', 'v', 'e'].includes(b.fam.st)) return false;
+  const zus = a.fam.pa === b.id && b.fam.pa === a.id; if (zus) return a.fam.st === 'p' && a.fam.wd !== S().day;   /* am Hochzeitstag gehört der Abend der Hochzeit */ if (a.fam.pa || b.fam.pa || ['p', 'v', 'e'].includes(a.fam.st) || ['p', 'v', 'e'].includes(b.fam.st)) return false;
   if (!((a.crush === b.id && b.crush === a.id) || safe(() => FAM.likes(a, b.sex) && FAM.likes(b, a.sex), false))) return false;
   if (safe(() => NETZ.allein(a) || NETZ.allein(b), false)) return false; if ((a.zank && a.zank[b.id] > S().day) || (b.zank && b.zank[a.id] > S().day)) return false; return true; }
-function paarWahl(wer) { const s = S(), k = K(), M = new Map(s.people.map(p => [p.id, p])), pause = new Set(k.rr.last); let best = null, bs = -1;
+function paarWahl(wer) { const s = S(), k = K(), M = new Map(s.people.map(p => [p.id, p])), pause = new Set(k.rr.last), bf = safe(() => BALLSAAL33.heute(), null); if (bf) { pause.add(bf.a); pause.add(bf.b); }   /* 33-BALL: das Paar feiert heute im Grand */ let best = null, bs = -1;
   for (const a of s.people) { if (!(a.age >= 18) || !da(a) || !a.rel || pause.has(a.id) || !abendFrei(a) || (wer && !wer(a))) continue;
     for (const i in a.rel) { const v = a.rel[i]; if (v < RMIN || +i <= a.id) continue; const b = M.get(+i); if (!b || !da(b) || pause.has(b.id)) continue; const w = (b.rel && b.rel[a.id]) || 0; if (w < RMIN) continue;
       const sc = Math.min(v, w) + (a.crush === b.id ? 15 : 0) + (b.crush === a.id ? 15 : 0) + (a.fam && a.fam.pa === b.id ? 10 : 0) + wuerfel(a.id * 31 + b.id + s.day, 20); if (sc > bs && passt(a, b) && abendFrei(b) && (!wer || wer(b))) { bs = sc; best = [a, b]; } } }
@@ -132,7 +132,7 @@ function radTag(still) { const s = S(), k = K(), jm = one('jahrmarkt'), wd = s.d
   if (wd === 6) pluesch(); }
 // Samstagabend: das Paar geht hin (wenn beide frei sind), Herzen am Rad, eine Zeile im Stapel (nicht bei Feuerwerk der Stufe 4 oder wenn der Jahrmarkt heute schon etwas gemeldet hat)
 const imBild = p => safe(() => { const V = G.view, [sx, sy] = V.toScreen(p.x, p.y - 3, 0), X = (sx - V.cam.x) * V.SCALE, Y = (sy - V.cam.y) * V.SCALE; return X > -40 && Y > -40 && X < innerWidth + 40 && Y < innerHeight + 40; }, true);
-const freiJetzt = p => { const A = da(p) && p.act && (p.act.type === 'weg' ? p.act.then : p.act); return !!A && ['zuhause', 'freizeit', 'warten', 'drang'].includes(A.type) && !A.fest; };
+const freiJetzt = p => { const A = da(p) && p.act && (p.act.type === 'weg' ? p.act.then : p.act); return !!A && ['zuhause', 'freizeit', 'warten', 'drang'].includes(A.type) && !A.fest && !A.b33; };
 function radAbend(h) { const k = K(), r = k.rr, s = S(), jm = one('jahrmarkt'); if (r.d !== s.day || !r.a || h < 17.5 || !act(jm) || lvOf(jm) < 2) return false; let a = byId(r.a), b = byId(r.b);
   const hin = p => safe(() => PEOPLE.go(p, jm, { type: 'freizeit', until: s.tick + Math.max(2, Math.ceil((22.5 - h) * 6)) }));
   if (!r.g) { if (h >= 21) { r.a = r.b = 0; return false; }   /* heute hat es niemand geschafft: Karte sagt es, keine Wirkung */
@@ -244,5 +244,5 @@ function anschluss() { if (!window.G || !G.buildingInfo || !window.ui || !ui.sta
   if (!ui.statPh._k33) { const o = ui.statPh, w = function (b, col) { const h = o.apply(this, arguments); let x = ''; try { if (!col) x = wetterHtml(b); } catch (e) { console.warn('kraft33 wetter', e); } return x + h; }; for (const k in o) w[k] = o[k]; w._k33 = 1; ui.statPh = w; }
   if (!document.getElementById('k33css')) { const s = document.createElement('style'); s.id = 'k33css'; s.textContent = CSS; document.head.appendChild(s); } K(); return requisit(); }
 { let n = 0; (function an() { let ok = false; try { ok = anschluss(); } catch (e) { /* egal */ } if (!ok && ++n < 200) setTimeout(an, 250); })(); }
-window.KRAFT33 = { zeichne, get paarBild() { return PAAR && PB; }, planen, vorschau, sturm, warnt, termine, sprueche, paarWahl, passt, radTag, pluesch, bild, wetterHtml, frostAm, K, LOG, TXT };
+window.KRAFT33 = { zeichne, get paarBild() { return PAAR && PB; }, planen, vorschau, sturm, warnt, termine, sprueche, paarWahl, passt, radTag, pluesch, bild, wetterHtml, radPaar: id => { const s = S(), r = s && s.kraft33 && s.kraft33.rr; return !!r && r.d === s.day && !!id && (r.a === id || r.b === id); }, frostAm, K, LOG, TXT };
 })();

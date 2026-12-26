@@ -168,7 +168,7 @@ function begin(p, id, pl, L) {
 }
 function consider(p) {
   const A0 = p.act; if (!A0 || p.queue || p.st === 'away') return;
-  const L = A0.type === 'weg' ? A0.then : A0; if (!L || L.akt) return;
+  const L = A0.type === 'weg' ? A0.then : A0; if (!L || L.akt || L.b33 /* 33-BALL: Gäste im Grand angeln und joggen nicht */) return;
   const h = hour();
   if (L.type === 'drang') { const ids = URGE[L.urge]; if (!ids) return; const kind = kindOfAct(L); if (!kind) return; const c = pickAkt(p, ids, [kind, kind === 'see' ? 'wasser' : kind]); if (c && (c[2].kind === kind)) begin(p, c[0], c[2], L); return; }
   if (L.type === 'freizeit' && !L.sub) { const kind = kindOfAct(L); if (!kind || R() > 0.85) return; const c = pickAkt(p, Object.keys(AKT), kind === 'see' ? ['see', 'wasser', 'eis'] : [kind]); if (c) begin(p, c[0], c[2], L); return; }
