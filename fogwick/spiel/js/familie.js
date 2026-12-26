@@ -12,7 +12,7 @@
     likeSame: 0.06, likeBoth: 0.06,    // Vorlieben aus dem Seed (nie angezeigt, nie kommentiert)
     kidsLow: 0.18, youngLow: 0.22,     // Ausgleich: wenig Kinder → Kinderwunsch +1; wenig 18–39 → mehr Liebe aus dem Nachbarort
     friendMin: 5, friendMax: 8, knownMax: 6, friendRel: 25, knownRel: 10,
-    pairRel: 45, pairAge: 12, pairRate: 0.05, meet: 0.12, meetYoung: 0.25, griefRel: 55,
+    pairRel: 45, pairAge: 12, pairRate: 0.035, meet: 0.1, meetYoung: 0.12, /* LW3-8: war 0,05 · 0,12 / 0,25 – mehr Paare über Clique/Kollegen/Freunde, mehr Singles (Lauf 1 nur meet: Singles 10,3 %, Netz 58,8 %) */ griefRel: 55,
     graveYears: 30,      // so alte Gräber wandern bei Platzmangel auf die Gedenktafel
     retire: 63, keepWork: 68,
   };

@@ -236,7 +236,7 @@ function kandidat() {   // eine Person + Idee (rollierend höchstens 60 Personen
     const sc0 = (p.ziel === 'laden' ? 3 : 0) + (W.ZL && W.ZL.bauWill && W.ZL.bauWill(p) ? 3 : 0) /* 32-LEBFIX */ + (p.ziel === 'haus' ? 2 : 0) + (p.stats ? p.stats.fleiss * 0.2 : 0) + Math.random();
     let id = null; const wl = p.ziel === 'laden' || (arch(p).jobs || []).some(j => typen.includes(j)) || !!(W.WIRT && W.WIRT.willLaden(p)) || !!(W.ZL && W.ZL.bauWill && W.ZL.bauWill(p));   /* 32-WIRT · 32-LEBFIX: lange Pacht-Warter */
     if (p.ziel === 'haus') { id = hausIdee(p, bank); if (id && id.eng) id.sc = 4; }   // Ziel „eigenes Haus“ zuerst – wer eng wohnt, ganz vorne
-    if (!id && wl) { id = idee(p, typen, bank); if (id) { const lb = leerFuer(id.t, p); if (lb) id = { t: lb.t, art: 'pacht', bid: lb.id, g: { eigen: 0, kredit: 0, zusch: 0 }, it: id.it }; } }
+    if (!id && wl && !(W.LB && W.LB.pflichtBleibt && W.LB.pflichtBleibt(p)) /* LW3-8: einzige Pflicht-Kraft fragt nicht nach Laden/Pacht */) { id = idee(p, typen, bank); if (id) { const lb = leerFuer(id.t, p); if (lb) id = { t: lb.t, art: 'pacht', bid: lb.id, g: { eigen: 0, kredit: 0, zusch: 0 }, it: id.it }; } }
     if (!id) id = hausIdee(p, bank); if (!id) continue;
     if (nz && nz.t === id.t && nz.n >= CFG.neinMax) continue;
     const wb = W.WIRT ? W.WIRT.ladenBonus(id.art, id.eng) : 0;   /* 32-WIRT: Läden zuerst, wenn viele Arbeit suchen */

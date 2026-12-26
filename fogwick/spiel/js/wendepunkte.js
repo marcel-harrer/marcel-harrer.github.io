@@ -42,6 +42,7 @@ WP.HAERTE = {
       bez_bruchRel: 10, bez_bruchTage: 96, bez_narbe: 10, bez_feinde: 2, bez_trennJahr: 0.015, bez_trennKinder: 0, bez_launeBruch: -1.5, bez_versF: 1, bez_mobbing: 0,
       wp_maxSt: 2, wp_zweiNeg: 0, wp_negAnteil: 0.42, wp_tiefMax: 3.6, wp_tiefTage: [9, 16], wp_krankTage: [5, 8], wp_pechMax: 550, wp_pechAnteil: 0.35, wp_geldMin: 0, wp_schwerAbstand: 48,
       tal_ersatzTage: [96, 144], tal_berufAlter: 45,
+      geld_stuetze: 48, geld_stuetzeTilg: 10, /* LW3-8: sanfter Boden (wohlstand.js tag) – nach 48 Tagen an der Untergrenze Gemeindedienst, tilgt 10 G/Tag bis 0 */
       geld_boden: -1500, raeumung: 0, krank_schwer: 0, tod_frueh: 0, ende_ab: 72, unfall_folgen: 0, kuendigung: 0, pleite_jahre: 0, bildung_abbruch: 0, vertretung: 0.8, sucht: 0, recht: 0, wegzug_bitter: 0, stip_knapp: 0, nein_folgen: 0,
     },
     { /* 1 = Hardcore (später, nicht aktiv): schwerere Wendepunkte, zwei schlechte in Folge möglich, Räumung, Tod, Kündigung … */
@@ -49,6 +50,7 @@ WP.HAERTE = {
       bez_bruchRel: -40, bez_bruchTage: 240, bez_narbe: 20, bez_feinde: 4, bez_trennJahr: 0.04, bez_trennKinder: 1, bez_launeBruch: -2.5, bez_versF: 0.6, bez_mobbing: 1,
       wp_maxSt: 3, wp_zweiNeg: 1, wp_negAnteil: 0.55, wp_tiefMax: 5.5, wp_tiefTage: [14, 30], wp_krankTage: [8, 20], wp_pechMax: 1500, wp_pechAnteil: 0.8, wp_geldMin: -1500, wp_schwerAbstand: 12,
       tal_ersatzTage: [72, 120], tal_berufAlter: 35,
+      geld_stuetze: null, geld_stuetzeTilg: 0, /* LW3-8: Hardcore – kein Gemeindedienst, wer unten ist, bleibt unten */
       geld_boden: null, raeumung: 1, krank_schwer: 1, tod_frueh: 1, ende_ab: 0, unfall_folgen: 1, kuendigung: 1, pleite_jahre: 3, bildung_abbruch: 1, vertretung: 0, sucht: 1, recht: 1, wegzug_bitter: 1, stip_knapp: 1, nein_folgen: 1,
     },
   ],
@@ -56,6 +58,9 @@ WP.HAERTE = {
 WP.stufe = () => { const H = WP.HAERTE, s = S(); if (!H.frei) return 0; const lv = WP.haerte != null ? WP.haerte : s && s.lw3h != null ? s.lw3h : H.stufe; return H.T[lv | 0] ? lv | 0 : 0; };
 WP.h = k => { const H = WP.HAERTE, t = H.T[WP.stufe()] || H.T[0]; return t[k] !== undefined ? t[k] : H.T[0][k]; };
 const HA = k => WP.h(k);
+/* LW3-8: Beginn des Gemeindedienstes (wohlstand.js) – nur eine stille Zeile im Stapel, kein Brief */
+WP.stuetzeNeu = p => { const s = S(); if (!s || s.fresh || story(p)) return; const N = W.NEWS; if (!N || !N.add) return; const n = (p.first || '') + ' ' + (p.last || '');
+  safe(() => N.add({ k: 'lw3stz', cat: 'familie', ic: 'schild', col: 'blau', who: [p.id], t: { de: n + ' hilft jetzt im Gemeindedienst mit – ein kleiner Tagelohn vom Land, damit die Schulden schrumpfen.', en: n + ' now helps out with community service – a small day wage from the county to shrink the debts.' } })); };
 
 /* ---------- Stellschrauben [S] ---------- */
 const CFG = { schon: 12, ab: 16, gap: [36, 64], retry: 6, freundRel: [8, 44], newsMax: 2, newsLv: 2, schwerNeg: 96,

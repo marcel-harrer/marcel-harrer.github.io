@@ -26,7 +26,7 @@
   // ---------- MELD: Stufen A/B/C, Faden, Tageskopf (Meldungen-Konzept 0.26) ----------
   // A = wichtig (Karte, „Offen“), B = interessant (eigene Zeile, Glocken-Zahl), C = Hintergrund (nur Zahl im Tageskopf)
   const QUIET = /^(s_rain|w_rain|s_dawn|s_lamp_|s_abend_spaet|s_festTime|s_q_done|heute$|x:)/;   // nie eine Zeile im Stapel (w_rain = gleicher Text wie s_rain!)
-  const B_K = /^(sl\d|fam_|entm_|entn|s_pachtNeu$|s_fa_ok$|s_fa_bought$|s_wishDone$|s_wb_done$|nebelpost$|s_stageUp$|rep_neu_)/;
+  const B_K = /^(sl\d|fam_|entm_|entn|s_pachtNeu$|s_fa_ok$|s_fa_bought$|s_wishDone$|s_wb_done$|nebelpost$|s_stageUp$|rep_neu_|bilanz$)/;   /* LW3-8: bilanz = Monatsbilanz-Zeile (story.js) */
   const PPL = /^(sl\d|fam_|tal_|wl_|s_n_verknallt|s_unfall|entm_|entn)/;
   const ROWS_A = 12, ROWS_C = 16, DAYS_ROWS = 3, DAYS_HEAD = 7;
   let pinC = [], pinT = -1e9, pinRe = null;
@@ -287,6 +287,7 @@
     const SL = window.STADTLEBEN, lv = !!(o.sid && SL && SL.running(o.sid)), can = o.x != null && o.y != null;
     let btn = o.op ? '<button class="pri" data-nw="p" data-id="' + o.id + '">' + esc(L2('Öffnen', 'Open')) + '</button>'
       : lv ? '<button class="pri" data-nw="w" data-id="' + o.id + '">' + esc(L2('Zuschauen', 'Watch')) + '</button>' : can ? '<button class="ghost" data-nw="j" data-id="' + o.id + '">' + esc(L2('Hinspringen', 'Go there')) + '</button>' : '';
+    if (o.bil && !o.op && !lv) btn = '<button class="ghost" data-nw="b" data-id="' + o.id + '">' + esc(L2('Ansehen', 'View')) + '</button>';   /* LW3-8: Monatsbilanz öffnen */
     let sm = when(o.d) + (o.res ? ' · ' + tx(o.res) : '');
     if (o.op && /^(ant|ent)\d/.test(o.ak || o.k)) { const ak = o.ak || o.k, rec = /^ant\d/.test(ak) && window.STADTLEBEN ? (STADTLEBEN.antraege || []).find(a => 'ant' + a.id === ak) : null, left = Math.max(1, Math.min(3, Math.ceil((rec ? rec.due : o.d + 3) - now() - 0.01))); if (left >= 1) sm += ' · ' + L2('noch ' + left + (left === 1 ? ' Tag' : ' Tage'), left + (left === 1 ? ' day left' : ' days left')); }
     const st = (o.h || []).map(x => cut(tx(x.t), 46)).join(' › ');
@@ -323,7 +324,7 @@
     { const gi = sh.querySelector('.nw-gi'); if (gi) put(gi, spr('gear', GEAR, 2)); }
     const t0 = performance.now(), early = ev => ev && ev.isTrusted && performance.now() - t0 < 350;
     sh.querySelectorAll('[data-nw]').forEach(b => { b.onclick = ev => { if (early(ev)) return; const o = L.find(x => x.id === +b.dataset.id); if (!o) return; ui.close(); const SL = window.STADTLEBEN;
-      if (b.dataset.nw === 'p') { try { ui.post('post'); } catch (e) { /* egal */ } } else if (b.dataset.nw === 'w' && SL) SL.watch(o.sid); else if (SL) SL.jump(o.x, o.y); }; });
+      if (b.dataset.nw === 'p') { try { ui.post('post'); } catch (e) { /* egal */ } } else if (b.dataset.nw === 'b') { o.u = 0; setTimeout(() => { try { ui.finance('bal'); } catch (e) { /* egal */ } }, 30); } /* LW3-8 */ else if (b.dataset.nw === 'w' && SL) SL.watch(o.sid); else if (SL) SL.jump(o.x, o.y); }; });
     sh.querySelectorAll('[data-nf]').forEach(b => { b.onclick = ev => { if (early(ev)) return; set.f = b.dataset.nf; saveSet(); open(true); }; });
     sh.querySelectorAll('[data-jp]').forEach(b => { b.onclick = ev => { ev.stopPropagation(); if (early(ev)) return; jump(b.dataset.jp); }; });   // KLEIN M4
     sh.querySelectorAll('[data-day]').forEach(b => { b.onclick = ev => { if (early(ev) || !b.querySelector('.nw-cv')) return; const d = +b.dataset.day; expC[d] = !expC[d]; open(true); }; });

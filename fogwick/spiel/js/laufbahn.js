@@ -195,6 +195,9 @@ function chefVon(b, p) { const pa = b.paechter ? byId(b.paechter) : b.eigen ? by
 const vC = new Map(); let vD = -1;
 function vertretung(b) { if (!b || !pfOf(b) || b.closed) return false; const d = day(); if (d !== vD) { vC.clear(); vD = d; } let v = vC.get(b.id);
   if (v === undefined) { const L = workers(b); v = L.length > 0 && !L.some(p => da(p) && pflichtOk(p, b)); vC.set(b.id, v); } return v; }
+/* LW3-8: Pflicht-Kraft bleibt – p ist die einzige passende Kraft in ihrem Pflicht-Betrieb, ohne p wäre die Stelle unbesetzt (sim.js leaseDay/bauaPacht/Gründung, bauantrag.js kandidat) */
+function pflichtBleibt(p) { if (!an() || !p || !p.job || p.pacht || story(p)) return false; const b = bOf(p.job); if (!b || b.closed || !pfOf(b) || !pflichtOk(p, b)) return false;
+  return !workers(b).some(q => q !== p && q.job === b.id && !q.pacht && da(q) && pflichtOk(q, b)); }
 const schonfrist = () => { const s = S(); return !!(s && s.lw3lA && (s.day | 0) < (s.lw3l | 0) + CFG.schon); };
 function betriebF(b) { if (!an() || !b || b.closed) return 1; if (!pfOf(b)) return 1; return vertretung(b) && !schonfrist() ? CFG.vertF : 1; }
 let vgD = -1;
@@ -231,9 +234,17 @@ const C4 = { takt: 12, jahr: 48, block: 36, /* LW3-7: 48 → 36 (Stellenwechsel 
   empfQ: 1, empfMax: 4, /* LW3-7: 0,9/3 → 1/4 (Empfehlung 22 % → Ziel 25–40 %) */ pflTakt: 12, pflTage: 24, pflAbl: 0.15, jungTage: 10 }; /* LW3-7: jungTage 15 → 10 (18–22-Jährige nach der High School schneller in Arbeit) */
 const freundOk = (a, b) => !!(a && b && a.rel && b.rel && Math.min(a.rel[b.id] || 0, b.rel[a.id] || 0) >= ((W.NETZ && W.NETZ.CFG && W.NETZ.CFG.freund) || 45));
 const naechstR = (w, b) => { const r = (w.rg | 0) + 1; return groesse(b) === 'k' && r === 3 ? 4 : r; };   /* kleiner Betrieb: über der Fachkraft nur die rechte Hand */
-function spurBlock(p, w, b, d) { const r = naechstR(w, b); if ((w.rg | 0) < 2 || r > 6 || lehrling(p)) { delete w.bk; return; }
+function spurBlock(p, w, b, d) { const r = naechstR(w, b); if ((w.rg | 0) < 2 || r > 6 || lehrling(p)) { delete w.bk; delete w.om; return; }
   const blockiert = (r >= 5 && groesse(b) !== 'g' && (w.lp || 0) >= PUNKTE[5]) || (darf(p, r, b) && stelleFrei(b, r, workers(b)) <= 0);
-  if (blockiert) { if (w.bk == null) w.bk = d; } else delete w.bk; }
+  /* LW3-8: Ziel-Stufe passt sich an den Ort an – keine Dauer-Hänger. Stufe gibt es im Ort nicht → „im Ort geht's nur bis X“; Stelle lange besetzt → vorerst angekommen (48 Tage Ruhe, dann neu) */
+  if (!blockiert) { delete w.bk; delete w.om; delete w.omD; return; } const oi = ortInfo(d);
+  if (r > oi.max) { delete w.bk; w.om = oi.max; return; } if (w.omD > d) { delete w.bk; return; } delete w.om;
+  if (w.bk == null) { w.bk = d; return; } if (d - w.bk >= (oi.frei[r] ? CFG8.frei : CFG8.ruhe)) { delete w.bk; w.om = w.rg | 0; w.omD = d + CFG8.pause; zaehl('lbAngekommen'); } }
+const CFG8 = { ruhe: 72, frei: 90, pause: 48 };   /* LW3-8 [S]: Tage blockiert bis „vorerst angekommen“ (ohne / mit freier Stelle dieser Stufe im Ort), Ruhe danach */
+let oiD = -1, oiV = null;
+function ortInfo(d) { if (oiD === d && oiV) return oiV; const s = S(), fr = {}; let max = 4;   /* höchste Stufe im Ort (großer Betrieb → 6) und freie Führungsstellen je Stufe */
+  for (const b of s.b) { const n = jobsOf(b); if (!n || b.closed || b.betrieb === 'leer') continue; if (groesse(b) === 'g') max = 6; for (const r of freiListe(b)) fr[r] = 1; }
+  oiD = d; oiV = { max, frei: fr }; return oiV; }
 function offen() { const s = S(), o = []; for (const b of s.b) { const n = jobsOf(b); if (!n || b.closed || b.ohneWeg || b.betrieb === 'leer' || (b.t === 'hof' && n <= 1)) continue; const f = n - (b.staff || 0);
     if (f > 0) o.push({ b, free: f, lead: freiListe(b) }); } return o; }
 function kinderKlein(p) { const ki = (p.fam && p.fam.ki) || []; for (const id of ki) { const k = byId(id); if (k && (k.age || 0) < 6 && k.home === p.home) return true; } return false; }
@@ -377,7 +388,7 @@ const T = {
   bei: L2('{r} bei {b}', '{r} at {b}'), lauf: L2('Laufbahn', 'Career'), naechst: L2('{r} – dazu fehlt: {f}', '{r} – still needs: {f}'), punkte: L2('{n} Punkte', '{n} points'),
   f_stelle: L2('eine freie Stelle', 'an open position'), f_punkte: L2('noch {n} Punkte', '{n} more points'), f_meister: L2('Meisterbrief, Matura oder viel Fleiß', 'master papers, a diploma or plenty of hard work'),
   f_bildung: L2('College oder Meisterbrief mit Erfahrung', 'college, or master papers and experience'), f_gross: L2('ein größerer Betrieb', 'a bigger business'), f_pflicht: L2('der Pflicht-Abschluss', 'the required training'),
-  oben: L2('ganz oben angekommen', 'made it to the top'), garantie: L2('Lohn bleibt wie vor der Umstellung', 'pay stays as it was before the change'),
+  oben: L2('ganz oben angekommen', 'made it to the top'), /* LW3-8 */ om: L2('{r} – mehr geht im Ort nicht', '{r} – as high as it goes in town'), omRuhe: L2('vorerst angekommen – {r} ist im Ort besetzt', 'settled for now – every {r} post in town is taken'), garantie: L2('Lohn bleibt wie vor der Umstellung', 'pay stays as it was before the change'),
   nBef: L2('{n} ist jetzt {r} bei {b}.', '{n} is now {r} at {b}.'), nEmpf: L2('Eine Kollegin hat ein gutes Wort eingelegt.', 'A colleague put in a good word.'), nTreue: L2('Hat hier einmal als Lehrling angefangen.', 'Started out here as an apprentice.'),
   bunBef: L2('{n} Beförderungen', '{n} promotions'), arztZeit: L2('lange Tage, 1× Bereitschaft die Woche', 'long days, on call once a week'),
   mem: { de: { s_m_lbTreue: 'bekam den Meisterkurs vom Betrieb bezahlt ({b})', s_m_lbKurs_polizei: 'hat den Polizei-Kurs im Dienst bestanden', s_m_lbKurs_kita: 'hat den Fachkurs Kindergarten neben der Arbeit geschafft', s_l_lbKurs: 'Meisterkurs (Betrieb)' },
@@ -434,7 +445,7 @@ function css() { if (typeof document === 'undefined' || document.getElementById(
 
 // ---------- Akte: Laufbahn-Zeile (ziel-leiter.js Karte) und „Nächster Schritt“ ----------
 function naechst(p) { if (!an() || !p || story(p) || !p.job || p.pacht) return ''; const b = bOf(p.job), w = p.wohl || {}; if (!b || w.rg == null) return ''; const r = (w.rg | 0) + 1;
-  if (r > 6) return tx(T.oben); if (r >= 5 && groesse(b) !== 'g') return tx(T.naechst, { r: rangName(5, b, p), f: tx(T.f_gross) });
+  if (r > 6) return tx(T.oben); if (w.om != null) return w.omD ? tx(T.omRuhe, { r: rangName(naechstR(w, b), b, p) }) : tx(T.om, { r: rangName(w.rg | 0, b, p) });   /* LW3-8 */ if (r >= 5 && groesse(b) !== 'g') return tx(T.naechst, { r: rangName(5, b, p), f: tx(T.f_gross) });
   if (r <= 2) return ''; const nm = rangName(r, b, p), lp = w.lp || 0;
   if (lp < PUNKTE[r]) return tx(T.naechst, { r: nm, f: tx(T.f_punkte, { n: Math.ceil(PUNKTE[r] - lp) }) });
   if (!darf(p, r, b)) return tx(T.naechst, { r: nm, f: pfOf(b) && r >= 4 && !pflichtOk(p, b) ? tx(T.f_pflicht) : r === 4 ? tx(T.f_meister) : tx(T.f_bildung) });
@@ -468,6 +479,6 @@ if (typeof document !== 'undefined') document.addEventListener('click', click, t
   if ((!hk || !i18n() || !(s0 && s0.lw3l != null)) && n < 240) setTimeout(() => warte(n + 1), 250);
 })(0);
 root.LB = { CFG, PF, STUFE_F, PUNKTE, T, RN, an, aus, groesse, slots, quali, darf, pflichtOk, lohnF, fleissF, berufF, garantie, shift, workDay, stunden, istArzt, betriebF, vertretung, schonfrist, vorrang, anwerben, fest, empfHire, pachtPlus,
-  /* LW3-4 */ an4, C4, T4, wechselTag, pflichtPacht, kannWechseln, chance, anspruch, firmaOk, offen, umsteigen, _wN: () => wN,
+  /* LW3-4 */ an4, C4, T4, wechselTag, pflichtPacht, /* LW3-8 */ pflichtBleibt, kannWechseln, chance, anspruch, firmaOk, offen, umsteigen, _wN: () => wN,
   frisch: () => { wD = -1; vD = -1; azD = -1; }, _tagZeit: () => { ld = -1; const t0 = performance.now(); tag(); return performance.now() - t0; },   /* nur Messung */ boot, tag, befoerdern, rangName, titel, jobText, karteHtml, akteHtml, naechst, messen, workers, i18n };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -141,7 +141,7 @@ const kannGruenden = (p, anteil) => p.role === 'erwachsen' && !p.main && rang(we
 // Rückgabe: { lohn, steuer, stadtSteuer, fix, konsum, spar, zins, ev:[{id,g}] }. Geld im Laden (sim.js) wird über ausgabe() gebucht und zählt als Konsum.
 function wohlOf(p) { return p.wohl || (p.wohl = { jt: 0, bef: 0, wv: 0, aus: 0, k: null, top: null }); }
 function tag(p, c) {
-  c = c || {}; const w = wohlOf(p), r = c.rng || Math.random;
+  c = c || {}; const w = wohlOf(p), r = c.rng || Math.random, g0 = p.geld || 0;   /* LW3-8: g0 für den sanften Boden */
   if ((p.job || 0) !== (w.jobAlt || 0)) { if (w.jobAlt) w.jt = 0; w.jobAlt = p.job || 0; }   // neuer Job → Erfahrung beginnt neu (Beförderung bleibt)
   if (p.job && c.gearbeitet !== false) w.jt = (w.jt || 0) + 1;
   const lohn = lohnOf(p, c), steuer = lohn * P.steuer, fx = fixkosten(p, Object.assign({}, c, { lohn }));
@@ -157,6 +157,11 @@ function tag(p, c) {
   if (c.ereignisse !== false && !istKind(p)) { const k = klasse(p);
     for (const e of EREIGNIS) { if (c.ohne && c.ohne[e.id]) continue; if (e.id === 'befoerderung' && root.LB && root.LB.an && root.LB.an()) continue;   /* LW3-3: befördert wird nach Punkten (laufbahn.js) */ if (r() >= e.ch || !e.wann(p, c, k)) continue; const o = e.tun(p, c, r) || {}; p.geld += o.g || 0; if (o.wv) w.wv += o.wv; ev.push(Object.assign({ id: e.id }, o)); break; } }
   if (p.geld < BODEN) p.geld = BODEN;
+  /* LW3-8: sanfter Boden (WP.HAERTE geld_stuetze) – 48 Tage an der Untergrenze → Gemeindedienst (Tagelohn vom Land, kostet die Stadtkasse nichts): deckt die Fixkosten, tilgt langsam, ab 0 G kein Gewinn */
+  if (!istKind(p)) { const H = root.WP && root.WP.h, ab = H ? H('geld_stuetze') : null; if (!ab) w.bt = 0; else {
+    if (p.geld <= BODEN + 60) w.bt = (w.bt || 0) + 1; else if (p.geld > BODEN + 400 && !w.stz) w.bt = 0;
+    const deckt = lohn - steuer - kg >= fx.sum; if (w.stz && (p.job || p.pacht) && deckt && p.geld >= 0) { w.stz = 0; w.bt = 0; delete w.stzL; } else if (!w.stz && w.bt >= ab && (!(p.job || p.pacht) || !deckt)) { w.stz = 1; if (root.WP.stuetzeNeu) try { root.WP.stuetzeNeu(p); } catch (e) { /* egal */ } }
+    if (w.stz) { const tl = H('geld_stuetzeTilg') || 0, v = w.stzL != null ? w.stzL : g0, ziel = v < 0 ? Math.min(0, Math.max(v, BODEN) + tl) : v, g = Math.min(Math.max(0, ziel - p.geld), fx.sum + kg + tl + 40); if (g > 0) { p.geld += g; w.stzG = (w.stzG || 0) + g; } w.stzL = p.geld; } } }   /* stzL = Stand nach dem letzten Tag: auch Einkäufe dazwischen zählen */
   w.k = w.k || klasseRoh(vermoegen(p)); const kl = klasse(p); p.wealth = kl;
   let aufstieg = null; if (w.top == null) w.top = RANG[kl]; else if (RANG[kl] > w.top) { w.top = RANG[kl]; if (!istKind(p)) aufstieg = kl; }   // PRUEFUNG: erstes Erreichen einer höheren Klasse (für Neuigkeiten „… ist jetzt reich“), nie doppelt
   const out = { lohn, steuer, stadtSteuer: steuer * P.stadtAnteil, fix: fx.sum, miete: fx.miete, konsum: schon + rest + stil, spar: netto - (schon + rest + stil), zins, ev, klasse: kl, aufstieg };
