@@ -710,7 +710,7 @@ function kkFrei() { const G = GG(), S0 = G.S, pop = S0.people.length, B = G.BDEF
   if (ft) L.push({ n: 1e9, h: it(kkT('alleF'), fn + '/' + ft, fn >= ft) });
   L = L.sort((a, b) => a.n - b.n);
   return '<div class="kfrei"><h3>' + haken() + ' ' + esc(kkT('frei')) + '</h3><p class="mut sm">' + esc(kkT('freiP')) + '</p><small class="mut">' + esc(kkT('rb')) + '</small><div class="kf-rb">' + cell(kkT('einw'), pop) + cell(kkT('jahre'), y > 1985 ? '1985–' + y : '1985') + cell(kkT('alb'), alb) + cell(kkT('fund'), fn + '/' + ft) + cell(kkT('gross'), gb + '/' + gross.length) + '</div>'
-    + '<small class="mut">' + esc(kkT('ew')) + '</small><ul class="kf-ew">' + L.map(o => o.h).join('') + '</ul></div>'; }
+    + safe(() => window.FREIZIEL ? FREIZIEL.html() : '', '') /* 33-ZIEL: Ziel-Leiter */ + '<small class="mut">' + esc(kkT('ew')) + '</small><ul class="kf-ew">' + L.map(o => o.h).join('') + '</ul></div>'; }
 function kkCss() { if ($('k32kap')) return; const st = document.createElement('style'); st.id = 'k32kap';
   st.textContent = '#sheet.kgoals .body{overflow-y:auto;overscroll-behavior:contain}'
     + '#sheet .kkap{margin:0 0 8px}#sheet .kk-row{display:flex;flex-wrap:wrap;gap:6px}#sheet .kk-c{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:3px 10px;border-radius:8px;border:2px solid #b8a888;background:#ece4d2;color:#6a6050;font-size:15px;line-height:1.1;cursor:default;box-sizing:border-box}#sheet .kk-c.kl{cursor:pointer}'

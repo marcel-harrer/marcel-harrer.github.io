@@ -27,8 +27,9 @@ function tabs(akt) { return '<div class="fk-tabs"><button class="' + (akt === 'j
 function bindTabs(el) { el.querySelectorAll('[data-fktab]').forEach(b => b.onclick = () => { const t = b.dataset.fktab; if (t === TAB && t === 'jahr' && !VIEW) return; TAB = t; VIEW = null; if (t === 'jahr') render(); else safe(() => FESTORT.planer()); }); }
 // ---------- Kalender ----------
 function wahlText(id) { const W = FKAL.wahlAnzeige(id); if (window.FHERBST && FHERBST.DEF[id]) { const lab = tx(((window.FHTXT || {}).wahl || {})[id]); return lab ? lab[Math.max(0, W.w)] : (en() ? 'quiet evening' : 'stiller Abend'); }   /* H3 */ return W.w <= 0 ? U('klein') : W.w === 1 ? L3()[1] : L3()[2]; }
-const L3 = () => en() ? ['small (free)', 'medium · 200\u00a0G', 'large · 400\u00a0G'] : ['klein (gratis)', 'mittel · 200\u00a0G', 'groß · 400\u00a0G'];
-const L3F = () => en() ? ['sparklers (free)', 'small · 150\u00a0G', 'grand · 400\u00a0G'] : ['Wunderkerzen (gratis)', 'klein · 150\u00a0G', 'groß · 400\u00a0G'];
+const PZ = a => window.FREIZIEL ? a.map(FREIZIEL.pz) : a;   /* 33-ZIEL: Fest-Rabatt in den Preis-Texten */
+const L3 = () => PZ(en() ? ['small (free)', 'medium · 200\u00a0G', 'large · 400\u00a0G'] : ['klein (gratis)', 'mittel · 200\u00a0G', 'groß · 400\u00a0G']);
+const L3F = () => PZ(en() ? ['sparklers (free)', 'small · 150\u00a0G', 'grand · 400\u00a0G'] : ['Wunderkerzen (gratis)', 'klein · 150\u00a0G', 'groß · 400\u00a0G']);
 function kalender() { const s = S(), dj0 = FKAL.dJ(s.day), y0 = s.day - dj0, M = tx((window.FKTXT || {}).monat), F = window.FLAECHE, markt = !!(F && F.liste && F.liste('markt').length), eig = FKAL.state.eig;
   let h = '<div class="fk-wand"><div class="fk-ring"></div><div class="fk-kopf">' + esc(fill(U('kopf'), { j: FKAL.fj(s.day) })) + '</div><div class="fk-grid">';
   for (let m = 0; m < 12; m++) { h += '<div class="fk-m"><i>' + esc(M[m]) + '</i><div class="fk-w">';

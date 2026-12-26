@@ -37,6 +37,7 @@ try { importScripts('art-gross32c.js' + q); } catch (e) { /* 32-GROSS3: Abfüllw
 try { importScripts('art-neu32c.js' + q); } catch (e) { /* 32-NEU: Landhandel, Süßwaren, Modeladen, Spielwaren auch im Bau-Thread */ }
 try { importScripts('art-k3.js' + q, 'art-k3b.js' + q); } catch (e) { /* K3-P3: Kapitel-3-Gebäude und -Orte auch im Bau-Thread (Demo ohne Datei: nichts) */ }
 try { importScripts('boote.js' + q); } catch (e) { /* 29-BOOTE: Boot-Modelle (fein) auch im Bau-Thread */ }
+try { importScripts('freiziel.js' + q); } catch (e) { /* 33-ZIEL: Wimpelkette, City-Fahne (fein) auch im Bau-Thread */ }
 self.onmessage = ev => {
   const m = ev.data; let S = null, err = null;
   if (m.volk) { const v = m.volk; let z = null; try { z = self.SPART.zelleRechnen(v.id, v.vb0, v.vb1, v.rot, 1, v.nacht); } catch (e) { err = String(e && e.message || e); }   // NA26: Ränge-Füllbild (Zelle) fertig gerechnet

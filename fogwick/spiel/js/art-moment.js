@@ -288,7 +288,7 @@ function ortsschild4(m, v) {
 }
 // Stufe 5 – Große Kleinstadt: großes Schild auf Steinsockel, Laternen auf beiden Enden, Blumenbeete davor und dahinter
 function ortsschild5(m, v) {
-  const y = 8, wp = (v >> 21) & 3, T0 = schrift('WELCOME TO', 3), T1 = schrift('FOGWICK', 5), T2 = popT(v, 3), TE = schrift('EST. 1902', 3);
+  const y = 8, wp = (v >> 21) & 3, T0 = schrift((v >> 20) & 1 ? 'CITY OF' : 'WELCOME TO', 3) /* 33-ZIEL: Etappe City */, T1 = schrift('FOGWICK', 5), T2 = popT(v & ~(1 << 20), 3), TE = schrift('EST. 1902', 3);
   // Sockel aus Granit-Quadern, Deckplatte, Inschrift „EST. 1902“ auf beiden Seiten
   const sx0 = 3, sx1 = 45, sz1 = 7;
   B(m, sx0, y - 3, 0, sx1, y + 3, sz1, (o, u, vv, X, Y, Z, f) => { const row = Math.floor(vv / 2.35), off = row & 1 ? 2.6 : 0, n = hash(Math.floor((u + off) / 5.2), row, 851); let c = mulc(mixc(GRANIT, GRANIT2, n * 0.6), 0.9 + 0.14 * hash(Math.floor(u * 1.4), Math.floor(vv * 1.4), 852));
@@ -319,7 +319,7 @@ function ortsschild5(m, v) {
 }
 // Stufe 6 – Mittelstadt: Ziegelmauer mit Bogen, „WELCOME TO“ + leuchtende Messing-Buchstaben, Ziegel-Pfeiler mit Kugel-Laternen, Strahler, Beete
 function ortsschild6(m, v) {
-  const y = 8, wp = (v >> 21) & 3, T0 = schrift('WELCOME TO', 3), T1 = schrift('FOGWICK', 5), T2 = popT(v, 3), TE = schrift('EST. 1902', 3);
+  const y = 8, wp = (v >> 21) & 3, T0 = schrift((v >> 20) & 1 ? 'CITY OF' : 'WELCOME TO', 3) /* 33-ZIEL: Etappe City */, T1 = schrift('FOGWICK', 5), T2 = popT(v & ~(1 << 20), 3), TE = schrift('EST. 1902', 3), ct = (v >> 20) & 1;   /* 33-ZIEL: City – Zeilen rücken etwas tiefer, damit „CITY OF“ ganz auf dem Band steht */
   const wx0 = 4.5, wx1 = 43.5, wh = 23.6, hump = X => Math.max(0, 5 * (1 - ((X - 24) / 17) ** 2)), wt = 1.7;
   const ziegel = (o, u, vv, X) => { const row = Math.floor(vv / 1.5), off = row & 1 ? 1.7 : 0, n = hash(Math.floor((X + off) / 3.4), row, 861); let c = mulc(mixc(ZIEGEL, n > 0.7 ? ZIEGELH : ZIEGEL2, n * 0.8), 0.9 + 0.12 * hash(Math.floor(X * 2), row, 862)); if ((vv % 1.5) < 0.3 || ((X + off) % 3.4) < 0.3) c = MOERTEL; o.c = c; o.sp = 0.05; };
   // Mauerkörper (oben gewölbt) + Deckstein
@@ -330,9 +330,9 @@ function ortsschild6(m, v) {
   const band0 = 8, band1 = 23, bh = band1 - band0, bw = 42.8, ba = 24 - bw / 2;
   tuch(m, 'x', y, ba, ba + bw, band0, band1, (o, u, vv) => { const rd = Math.min(u, bw - u, vv, bh - vv); let c = mulc(lin('#26332e'), 0.92 + 0.1 * hash(Math.floor(u / 2.2), Math.floor(vv / 1.6), 864));
     if (rd < 0.7) { o.c = MESSING; o.sp = 0.85; o.sh = 44; return; }
-    if (T1.at(u - (bw - T1.w) / 2, vv - 2.6)) { o.c = mixc(MESSING, GOLDL, 0.55); o.sp = 0.9; o.sh = 46; o.e = E(lin('#ffcf6a'), 1.0); return; }
-    if (T0.at(u - (bw - T0.w) / 2, vv - 10.6)) { o.c = WEISS; o.sp = 0.2; o.e = E(lin('#fff0c8'), 0.6); return; }
-    if (Math.abs(vv - 10) < 0.25 && u > 6 && u < bw - 6) c = mulc(MESSING, 0.8);
+    if (T1.at(u - (bw - T1.w) / 2, vv - (ct ? 1.5 : 2.6))) { o.c = mixc(MESSING, GOLDL, 0.55); o.sp = 0.9; o.sh = 46; o.e = E(lin('#ffcf6a'), 1.0); return; }
+    if (T0.at(u - (bw - T0.w) / 2, vv - (ct ? 9.1 : 10.6))) { o.c = WEISS; o.sp = 0.2; o.e = E(lin('#fff0c8'), 0.6); return; }
+    if (!ct && Math.abs(vv - 10) < 0.25 && u > 6 && u < bw - 6) c = mulc(MESSING, 0.8);
     o.c = c; o.sp = 0.1; }, 2.5);   // vor den Pfeilern: die Tafel ist quer über die Mauer geschraubt
   { const w2 = T2.w + 3.4, x0 = 24 - w2 / 2; tuch(m, 'x', y, x0, x0 + w2, 2, 8, (o, u, vv) => { const rd = Math.min(u, w2 - u, vv, 6 - vv); o.c = rd < 0.5 ? mulc(MESSING, 0.75) : T2.at(u - 1.7, vv - 0.5) ? lin('#3a2a14') : MESSING; o.sp = 0.85; o.sh = 44; }, wt + 0.5); }
   // Wappen vorn auf der Bogen-Mitte (über dem Band)

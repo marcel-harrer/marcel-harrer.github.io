@@ -379,7 +379,7 @@ function k2bahnNight() {
   else talk();
 }
 function festSheet() {
-  const K = k2(), T = QT('stadtfest'), sel = K.festSel = K.festSel || [], kasse = G.S.stat.stadtfest ? 0 : (K.festkasse || 0) /* K3-P1: die gefundene Festkasse gilt nur fürs erste Fest */, cost = Math.max(0, (G.S.stat.stadtfest ? 2000 : 1500) /* K3-P7: ab der zweiten Lantern Night 2.000 G (Drehbuch, Zieltext Aufgabe 18) */ - kasse), esc2 = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const K = k2(), T = QT('stadtfest'), sel = K.festSel = K.festSel || [], kasse = G.S.stat.stadtfest ? 0 : (K.festkasse || 0) /* K3-P1: die gefundene Festkasse gilt nur fürs erste Fest */, cost = Math.max(0, (G.S.stat.stadtfest ? Math.round(2000 * (window.FREIZIEL ? FREIZIEL.faktor() : 1)) /* 33-ZIEL: Fest-Rabatt */ : 1500) /* K3-P7: ab der zweiten Lantern Night 2.000 G (Drehbuch, Zieltext Aufgabe 18) */ - kasse), esc2 = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   let h = '<h2>' + esc2(tx(T.sheet)) + '</h2><div class="body k2-fest"><small class="mut">' + esc2(tx(T.kasse).replace('{k}', kasse).replace('{g}', cost)) + ' · ' + esc2(tx(T.wahl).replace('{n}', sel.length)) + '</small><div class="k2-st">';
   T.staende.forEach((s, i) => { h += '<button class="ghost' + (sel.includes(i) ? ' on' : '') + '" data-k2s="' + i + '">' + esc2(tx(s[0])) + '<small>' + esc2(tx(s[1])) + '</small></button>'; });
   h += '</div><div class="row"><button class="ghost" id="k2fz">' + esc2(t('s_ui_later')) + '</button><button class="pri" id="k2fs"' + (sel.length === 3 && G.S.gold >= cost ? '' : ' disabled') + '>' + esc2(tx(T.start).replace('{g}', cost)) + '</button></div></div>';
@@ -387,7 +387,7 @@ function festSheet() {
   document.querySelectorAll('#sheet [data-k2s]').forEach(b => { b.onclick = () => { const i = +b.dataset.k2s, j = sel.indexOf(i); if (j >= 0) sel.splice(j, 1); else if (sel.length < 3) sel.push(i); festSheet(); }; });
   document.getElementById('k2fz').onclick = () => ui.close();
   document.getElementById('k2fs').onclick = () => { if (sel.length !== 3 || G.S.gold < cost || G.S.fest /* K3-P1: Sperre nur während eines laufenden Fests */) return; ui.close(); G.S.gold -= cost; const Ld = G.S.ledger; Ld.today.s_l_fest = (Ld.today.s_l_fest || 0) - cost; Ld.month.s_l_fest = (Ld.month.s_l_fest || 0) - cost;
-    const g0 = G.S.gold; G.S.gold += 300; let ok = false; try { ok = G.startFest(); } catch (e) { /* egal */ } if (!ok) G.S.gold = g0;
+    const g0 = G.S.gold; G.S.gold += 300; let ok = false; try { ok = G.startFest(); } catch (e) { /* egal */ } G.S.gold = g0; /* 33-ZIEL: auch bei Fest-Rabatt genau der Preis der Karte */
     G.S.stat.stadtfest = (G.S.stat.stadtfest || 0) + 1;   /* K3-P1: Zähler statt = 1 (zweite Lantern Night) */ K.fest = { day: G.S.day, st: sel.slice() }; try { G.addHerz(sel.includes(3) ? 3 : 1); } catch (e) { /* egal */ } if (sel.includes(2)) gold2(150, 's_l_fest');
     if (sel.includes(5) && G.S.stat.stadtfest === 1) G.post.add({ kind: 'info', who: k2who('vesper').who, key: 'vesper', title: tx(K2T.letters.vesper).slice(0, 40) + ' …', lines: [tx(K2T.letters.vesper)] });
     window.ui && ui.toast && ui.toast(tx(T.lauft)); window.SND && SND.jingle && SND.jingle('aufgabe', 'aufgabe'); };

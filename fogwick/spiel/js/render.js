@@ -276,6 +276,7 @@ function buildInst() {
   for (const o of SIM.objs) inst.push(mkInst(mo(o.kind, o.v || 0, o), o.x, o.y, o, false));
   for (const s of flInst) inst.push(s);   // FLAECHE
   if (window.ORTSSCHILD) { const o = ORTSSCHILD.inst(); if (o && o.spr) inst.push(mkInst(o.spr, o.x, o.y, o, false)); }   // ORTSSCHILD: Tafel am Ortseingang (js/story.js + js/art-moment.js)
+  if (window.FREIZIEL) for (const o of FREIZIEL.inst()) inst.push(mkInst(o.spr, o.x, o.y, o.ref, false));   /* 33-ZIEL: Wimpelkette, City-Fahne */
   if (window.VIERTEL && VIERTEL.insts) for (const o of VIERTEL.insts()) inst.push(mkInst(o.spr, o.x, o.y, o.ref, false));   // VIERTEL: kleines Viertel-Schild als Welt-Objekt (js/viertel.js + js/viertel-art.js)
   for (const b of SIM.S.b) inst.push(mkInst(mo(b.t, b.v || 0, b), b.x, b.y, b, true));
   if (window.STRASSENART) { const R = STRASSENART, add = q => { const sp = A.model(q.id, q.v, q.rot); if (sp) inst.push(mkInst(sp, q.x, q.y, { strasse: q.id, x: q.x, y: q.y }, false)); };   /* STRASSEN G2 */ // WEG

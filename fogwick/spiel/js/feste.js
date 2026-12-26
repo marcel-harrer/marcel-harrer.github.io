@@ -301,5 +301,5 @@ const test = {
   tag(dj, h) { const s = S(); const y0 = Math.floor(s.day / JAHR) * JAHR; s.day = y0 + dj + (dj < dJ(s.day) ? JAHR : 0); if (h != null) G.setTime(h / 24); TA = null; return [s.day, dJ(s.day), jahr(s.day)]; },
   get ta() { return TA; }, get hl() { return HL; }, get state() { return st(); }, lichtSchalter, waehle, wahlVon, busy, planOrt, sammeln: () => (sammeln(), ITEMS.map(i => i.id + ':' + i.v)), takt, get say() { return SAY && SAY.t; },
 };
-window.FESTE = { heute, read, planerHtml, planerBind, anfang, licht, draw, test, get on() { return !!TA; } };
+window.FESTE = { KOSTEN, /* 33-ZIEL: Preise für den Fest-Rabatt */ heute, read, planerHtml, planerBind, anfang, licht, draw, test, get on() { return !!TA; } };
 })();
