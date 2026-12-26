@@ -61,7 +61,7 @@ function aufraeumen(p) {   // beim Anfassen: Weggezogene/Verstorbene raus
 }
 // ---------- Haken aus people.js talk() ----------
 function laeuft(p) { const m = M(); return m ? m.st.find(x => x.a === p.id || x.b === p.id) : null; }
-function meidet(a, b) { const m = M(); if (!m || !a || !b) return false; const k = m.st.find(x => (x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id)); return !!(k && (k.z === 1 || k.z === 3)); }
+function meidet(a, b) { const m = M(); if (!m || !a || !b) return false; const k = m.st.find(x => (x.a === a.id && x.b === b.id) || (x.a === b.id && x.b === a.id)); if (k && (k.z === 1 || k.z === 3)) return true; return !!(root.NETZ && root.NETZ.meidet(a, b)); }   /* LW3-5: Funkstille/Bruch aus netz.js (Stufe 5) */
 function talk(a, b, emo, chem) {
   if (!a || !b || story(a) || story(b)) return; const stark = Math.abs(chem) > 3.6;
   if (!stark) return;

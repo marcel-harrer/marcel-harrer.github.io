@@ -116,6 +116,7 @@
       + '.gk-leer{opacity:.75;font-style:italic}'
       + '.chips:has(.gk-chip){align-items:center}.chips:has(.gk-chip)>.chip{height:32px;box-sizing:border-box;display:flex;align-items:center}#sheet .chips button.gk-chip{height:32px;min-height:0!important;box-sizing:border-box;cursor:pointer;padding:0 9px;font-size:15px;line-height:17px;border:2px solid #b0608a;border-radius:9px;background:#fbe8f1;box-shadow:0 2px 0 #c9a0b4;color:#8a2a5a}'
       + '.gk-tz{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;min-width:0;overflow:hidden;white-space:nowrap}.gk-tz>span{flex:none;opacity:.8}.gk-tz button{flex:0 1 auto;min-width:0;min-height:32px;padding:1px 8px;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+      + '.gk-tz>span.gk-nz{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;opacity:.92}' /* LW3-5 */
       + 'p.gk-tz{margin:3px 0!important}#hv-info .gk-tz{flex:1 1 auto}#hv-info .gk-tz>span{flex:none}'
       + '#fi-list .gk-fh{display:flex;flex-wrap:wrap;gap:5px;flex:none;margin:0 2px 4px}#fi-list .gk-fh button{min-height:34px;padding:1px 10px;font-size:14px;border:2px solid #c9a46a;border-radius:9px;background:#fff6da;color:#5a3010;box-shadow:none}#fi-list .gk-fh button em{font-style:normal;opacity:.7;margin-left:4px}#fi-list .gk-fh button.gk-on{background:linear-gradient(#ffe9a8,#f3cf74);border-color:#7a4a10}';
     document.head.appendChild(st);
@@ -169,15 +170,16 @@
   // Akte (ui.js, Reiter „Charakter“): Gruppen als antippbare Chips
   function chips(pid) { css(); const s = S(), p = s && s.people.find(x => x.id === pid); return groupsOf(p).map(id => '<button type="button" class="chip mk gk-chip" data-grp="' + id + '">' + esc(name(id)) + ' ›</button>').join(''); }
   // Gebäude-Fenster (ui.js, kind 'bi') und Hausansicht (hausansicht.js, kind 'hv'): „Treffpunkt von: …“
+  function nzCl(b) { const s = S(); if (!b || !s || !s.el || !window.NETZ) return []; return (s.el.r || []).filter(r => r.typ === 'cl' && r.ort === b.id && r.m.length >= 3); }   /* LW3-5: lose Cliquen aus netz.js */
   function treffHtml(b, kind) {
-    const ids = treffOf(b); if (!ids.length) return ''; css();
-    const inner = '<span>' + esc(tx('treffVon')) + '</span>' + ids.map(id => '<button type="button" class="ghost" data-grp="' + id + '">' + esc(name(id)) + '</button>').join('');
+    const ids = treffOf(b), cl = nzCl(b); if (!ids.length && !cl.length) return ''; css();
+    const inner = '<span>' + esc(tx('treffVon')) + '</span>' + ids.map(id => '<button type="button" class="ghost" data-grp="' + id + '">' + esc(name(id)) + '</button>').join('') + cl.slice(0, 3).map(r => '<span class="gk-nz">' + esc(NETZ.TXT[LG()].cl[r.art] || '') + ' (' + esc(r.m.map(id => { const q = S().people.find(x => x.id === id); return q ? q.first : ''; }).filter(Boolean).slice(0, 4).join(', ')) + (r.m.length > 4 ? ' …' : '') + ')</span>').join('');   /* LW3-5 */
     return kind === 'hv' ? '<span class="gk-tz">' + inner + '</span>' : '<p class="gk-tz sm">' + inner + '</p>';
   }
   // Finder (finder.js): q ist schon mit norm() gekürzt
   const generic = q => TX.de.worte.concat(TX.en.worte).some(w => w === q || (q.length >= 4 && w.startsWith(q)));
   const matchIds = q => { if (!q || q.length < 3) return []; const act = STUFE_A.filter(id => isActive(id) && members(id).length); return generic(q) ? act : act.filter(id => searchText(id).includes(q)); };
-  function hit(p, q) { const ids = matchIds(q); return !!ids.length && groupsOf(p).some(id => ids.includes(id)); }
+  function hit(p, q) { const ids = matchIds(q); if (p && generic(q) && window.NETZ && S() && S().el && (S().el.r || []).some(r => r.typ === 'cl' && r.m.length >= 3 && r.m.includes(p.id))) return true; /* LW3-5: lose Cliquen im Finder */ return !!ids.length && groupsOf(p).some(id => ids.includes(id)); }
   function finderHint(q) {
     const ids = matchIds(q); if (!ids.length) return ''; css();
     const exact = ids.length === 1 && norm(name(ids[0])).trim() === q;

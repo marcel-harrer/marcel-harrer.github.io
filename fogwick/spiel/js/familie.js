@@ -143,13 +143,15 @@
   const isSingle = p => p.fam && p.fam.st !== 'p' && p.fam.st !== 'v' && p.fam.st !== 'e' && !p.fam.pa && p.age >= CFG.adult && p.age < 70 && !isFix(p);
   function pairOne(singles) {   // ein Versuch; pro Tag ceil(5 % der Singles) Versuche
       const a = singles[(R() * singles.length) | 0]; if (!live(a.id)) return; let best = null, bs = CFG.pairRel - 1;
-      for (const k in a.rel || {}) { if (a.rel[k] + 25 <= bs) continue; const b = live(+k); if (!b || !b.fam || b === a || isFix(b) || b.fam.pa || b.fam.st === 'p' || b.age < CFG.adult || Math.abs(a.age - b.age) > CFG.pairAge) continue; const v = Math.min(a.rel[k], (b.rel && b.rel[a.id]) || 0) + (a.crush === b.id ? 25 : 0); if (v > bs && match(a, b) && !related(a, b)) { bs = v; best = b; } }
+      for (const k in a.rel || {}) { if (a.rel[k] + 25 <= bs) continue; const b = live(+k); if (!b || !b.fam || b === a || isFix(b) || b.fam.pa || b.fam.st === 'p' || b.age < CFG.adult || Math.abs(a.age - b.age) > CFG.pairAge) continue; const v = Math.min(a.rel[k], (b.rel && b.rel[a.id]) || 0) + (a.crush === b.id ? 25 : 0) + (root.NETZ ? root.NETZ.paarV(a, b) : 0); /* LW3-5: Gegensatz, Clique, Kollegen */ if (v > bs && match(a, b) && !related(a, b)) { bs = v; best = b; } }
       if (!best && R() < (a.age < 36 ? CFG.meetYoung : CFG.meet)) { const b = singles[(R() * singles.length) | 0]; if (b !== a && !b.fam.pa && Math.abs(a.age - b.age) <= 8 && match(a, b) && !related(a, b)) { best = b; relUp(a, b, 30); } }   // beim Tanzabend / Fest kennengelernt
+      if (best && root.NETZ && !root.NETZ.paarOk(a, best)) best = null;   /* LW3-5: gern allein · Freunde reden mit */
       if (best && !best.fam.pa && R() < 0.5 && couple(a, best, 'p', day())) { ev('paar', { a: a.id, b: best.id, names: [nm(a), nm(best)] }); }
   }
   // Partner aus dem Nachbarort (Offline-Nachbarorte, Grundkonzept 37/6): hält kleine Orte lebendig
   function partnerFromAfar(a) {
     if (!H.create || !H.fits || !H.fits(a, 1) || !room(1)) return false;
+    if (root.NETZ && root.NETZ.allein(a)) return false;   /* LW3-5: bleibt gern allein */
     const other = a.sex === 'f' ? 'm' : 'f', sex = likes(a, other) ? (likes(a, a.sex) && R() < 0.5 ? a.sex : other) : a.sex;
     const rg = window.ALTER ? ALTER.range(a.age) : [CFG.adult, 69]; if (rg[0] > rg[1]) return false;   // ALTER
     const b = H.create({ sex, age: Math.max(rg[0], Math.min(rg[1], Math.max(CFG.adult + 2, Math.min(69, a.age + Math.round((R() - 0.6) * 8))))), single: false });

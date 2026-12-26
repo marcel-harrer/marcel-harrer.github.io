@@ -136,13 +136,14 @@ function bilden(p, budget) {
 // Mitglied fehlt für immer (weggezogen): Platz bleibt frei, bis jemand Neues dazukommt
 function pflegen() {
   const s = E();
-  for (const r of s.r) { const alive = r.m.filter(id => { const q = byId(id); return q && q.home; }); if (alive.length < r.m.length) { r.frei = (r.frei || 0) + r.m.length - alive.length; r.m = alive; }
+  if (window.NETZ) s.r = s.r.filter(r => r.typ !== 'cl' || NETZ.pflegeCl(r));   /* LW3-5: Cliquen (netz.js) */
+  for (const r of s.r) { if (r.typ === 'cl') continue; const alive = r.m.filter(id => { const q = byId(id); return q && q.home; }); if (alive.length < r.m.length) { r.frei = (r.frei || 0) + r.m.length - alive.length; r.m = alive; }
     if (r.host && !r.m.includes(r.host)) { const h = r.m.map(byId).filter(q => q && canHost(q, r.typ)); r.host = h.length ? h[0].id : 0; } }
-  s.r = s.r.filter(r => r.m.length >= 2 && (!RT[r.typ] || !RT[r.typ].host || r.host) && L[r.typ]);
-  for (const r of s.r) { if (!r.frei) continue; const max = RT[r.typ] ? RT[r.typ].n[1] : 3; if (r.m.length >= max) { r.frei = 0; continue; }
+  s.r = s.r.filter(r => r.typ === 'cl' ? !!window.NETZ : r.m.length >= 2 && (!RT[r.typ] || !RT[r.typ].host || r.host) && L[r.typ]);   /* LW3-5 */
+  for (const r of s.r) { if (r.typ === 'cl' || !r.frei) continue; const max = RT[r.typ] ? RT[r.typ].n[1] : 3; if (r.m.length >= max) { r.frei = 0; continue; }
     const ms = r.m.map(byId).filter(Boolean); let neu = null;
     for (const m of ms) { for (const k in m.rel) { if (m.rel[k] <= 60 || r.m.includes(+k)) continue; const o = byId(+k); if (o && o.home && rundenOf(o.id).length < 2 && ms.every(x => ageOk(x, o)) && A.ageW(o, r.typ) > 0 && !rundenOf(o.id).some(q => q.wd === r.wd)) { neu = o; break; } } if (neu) break; }
-    if (neu && R() < 0.35) { r.m.push(neu.id); r.frei = 0; r.neu = neu.id; r.neuD = day(); } }
+    if (neu && R() < 0.35) { for (const m of ms) { PE.relAdd(neu, m, 10); PE.relAdd(m, neu, 10); } /* LW3-5: Freund eines Freundes startet bei +10 */ r.m.push(neu.id); r.frei = 0; r.neu = neu.id; r.neuD = day(); } }
 }
 // Treffen: Abholen an der Haustür des Gastgebers, dann gemeinsam los
 const RUN = new Map();   // rid → { ph, t0, ps, host } (nicht im Spielstand)
@@ -157,6 +158,7 @@ function placeOf(r, host) {
   return null;
 }
 function treffen(r) {
+  if (r.typ === 'cl') { if (window.NETZ) NETZ.treffen(r); return; }   /* LW3-5: Clique trifft sich am Stamm-Ort */
   const run = RUN.get(r.id), t = now(), wd = day() % 7;
   if (!run) {
     if (r.wd !== wd || r.last === day()) return; const h = hour(); if (h < r.h - 1.5 || h > r.h + 1) return;   // Gäste brechen früher auf (Fußweg)
@@ -289,6 +291,7 @@ PE.tick = function () {
   try {
     if (day() !== lastD) { const d0 = performance.now(); tagesPlan(); PERF.day += performance.now() - d0; }
     for (const rr of E().r) treffen(rr);
+    if (window.NETZ) NETZ.tick();   /* LW3-5: Cliquen gehen zusammen aufs Fest */
     begegnen();
     if (now() % 6 === 3) troesten();
   } catch (e) { if (window.__EL_DBG) console.error('eigenes-leben', e); }
@@ -299,12 +302,12 @@ try { SIM.on && SIM.on('event', ev => { if (ev && ev.type === 'left') try { absc
 // ---------- Akte ----------
 const ORT_T = { einkauf: ['beim Einkaufen', 'while shopping'], halt: ['an der Haltestelle', 'at the bus stop'], weg: ['unterwegs', 'out and about'] };
 const RNAME = { lampe: ['Taschenlampen-Wald', 'torches in the woods'], band: ['Bandprobe', 'band practice'], radtour: ['Radtour', 'bike tour'], brett: ['Brettspielabend', 'board-game night'], kassette: ['Kassetten tauschen', 'swapping tapes'] };
-const rname = typ => RNAME[typ] ? tx(RNAME[typ][0], RNAME[typ][1]) : (L[typ] ? tx(L[typ].wde, L[typ].wen) : typ);
+const rname = (typ, r, p) => typ === 'cl' && r && window.NETZ ? NETZ.clName(r, p) : RNAME[typ] ? tx(RNAME[typ][0], RNAME[typ][1]) : (L[typ] ? tx(L[typ].wde, L[typ].wen) : typ);
 const cap1 = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 const names = ids => { const n = ids.map(byId).filter(Boolean).map(q => q.first); return n.length <= 1 ? n.join('') : n.slice(0, -1).join(', ') + tx(' und ', ' and ') + n[n.length - 1]; };
 function ortName(p) { const st = p.el && p.el.st; for (const k of ['park', 'spiel']) { const v = st && st[k]; if (typeof v === 'string' && v[0] === 'f') { try { const f = FLAECHE.get(+v.slice(1)); if (f) return f.name || window.t('s_fl_park'); } catch (e) { /* egal */ } continue; } const b = v ? SIM.bOf(v) : null; if (b) { try { return SIM.bn ? SIM.bn(b) : (G.bName ? G.bName(b) : ''); } catch (e) { return ''; } } } return ''; }
 function akte(p, d) {
-  const e = ensure(p), h = e.h, ding = [], leute = [], freut = [];
+  const e = ensure(p), h = e.h, ding = [], freut = [], leute = window.NETZ ? (() => { try { return NETZ.akte(p, d.lvK || 0); } catch (er) { return []; } })() : [];   /* LW3-5: Rang, Clique, aus dem Weg */
   ding.push([tx('Hobby', 'Hobby'), cap1(tx(L[h[0]].wde, L[h[0]].wen))]);
   if (h[1] && L[h[1]]) { const o = e.von && e.vonH === h[1] ? byId(e.von) : null;
     ding.push([tx('Manchmal', 'Sometimes'), cap1(tx(L[h[1]].wde, L[h[1]].wen)) + (o ? tx(' – seit ' + (p.sex === 'f' ? 'sie ' : 'er ') + o.first + ' kennt', ' – since meeting ' + o.first) : '')]); }
@@ -312,7 +315,7 @@ function akte(p, d) {
   const on = (L[h[0]].at || []).some(k => k === 'park' || k === 'spiel') ? ortName(p) : ''; if (on) ding.push([tx('Stamm-Ort', 'Usual spot'), on]);
   if (e.rit >= 0 && RITUALE[e.rit] && (d.lvK || 0) >= 1) ding.push([tx('Gewohnheit', 'Habit'), cap1(tx(RITUALE[e.rit][0], RITUALE[e.rit][1]))]);
   for (const r of rundenOf(p.id).sort((a, b) => a.wd - b.wd)) {
-    const mit = r.m.filter(id => id !== p.id); let v = rname(r.typ) + tx(' mit ', ' with ') + names(mit);
+    const mit = r.m.filter(id => id !== p.id); let v = rname(r.typ, r, p) + tx(' mit ', ' with ') + names(mit);   /* LW3-5 */
     if (r.fehlt && r.wo === r.last && r.fehlt !== p.id && byId(r.fehlt)) v += tx(' (zuletzt ohne ' + byId(r.fehlt).first + ')', ' (last time without ' + byId(r.fehlt).first + ')');
     else if (r.frei) v += tx(' – ein Platz ist frei', ' – one place is free');
     else if (r.neu && byId(r.neu) && day() - (r.neuD || 0) < 14) v += tx(' – neu dabei: ' + byId(r.neu).first, ' – new: ' + byId(r.neu).first);

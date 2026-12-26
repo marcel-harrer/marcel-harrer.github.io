@@ -464,8 +464,10 @@ function talk(a, b, where) {
   let chem = shared.length * 0.8 + (a.group && a.group === b.group ? 1.5 : 0) + rel / 30 - Math.abs(a.stats.ordnung - b.stats.ordnung) * 0.22 + (a.stats.herz + b.stats.herz) / 10 - 1.4
     + (a.mood + b.mood) * 0.12 - Math.max(0, Math.abs(a.age - b.age) - 25) * 0.03 + vm(va) + vm(vb) + (R() + R() - 1) * 3.2;
   const adult = x => x.age >= 18, teen = x => x.age >= 15 && x.age < 20;
-  const romance = (a.fam && b.fam && window.FAM ? !a.fam.pa && !b.fam.pa && !FAM.related(a, b) : a.single && b.single && a.last !== b.last) &&   /* FAM: Vergebene und Verwandte verlieben sich nicht */ Math.abs(a.age - b.age) <= 9 && ALTER.ok(a, b) &&   /* ALTER: nur Erwachsene, passender Abstand (Jugendliche: nur Freundschaft) */ chem * a.mod.romance * b.mod.romance > 4 && rel > 30 && (a.crush === b.id || (!a.crush && !b.crush && R() < 0.4));
+  const romance = (a.fam && b.fam && window.FAM ? !a.fam.pa && !b.fam.pa && !FAM.related(a, b) : a.single && b.single && a.last !== b.last) &&   /* FAM: Vergebene und Verwandte verlieben sich nicht */ Math.abs(a.age - b.age) <= 9 && ALTER.ok(a, b) &&   /* ALTER: nur Erwachsene, passender Abstand (Jugendliche: nur Freundschaft) */ chem * a.mod.romance * b.mod.romance > 4 && rel > 30 && (a.crush === b.id || (!a.crush && !b.crush && R() < 0.4)) && !(window.NETZ && !NETZ.verliebtOk(a, b));   /* LW3-5: gern allein */
+  if (window.NETZ) chem += NETZ.chem(a, b);   /* LW3-5: Paar-Chemie, Umgang, Stress, raue Schale (netz.js) */
   let emo = romance ? 'verknallt' : EMO.find(e => chem >= e[0])[1]; if (emo === 'herz' && rel < 55 && a.last !== b.last) emo = 'lachen';   // Herz nur bei echter Zuneigung (beste Freunde, Familie)
+  if (window.NETZ) emo = NETZ.emo(a, b, emo);   /* LW3-5: raue Schale */
   const k = Math.min(a.id, b.id) + '+' + Math.max(a.id, b.id), pd = SIM.pairDay, rep = pd[k] || 0; pd[k] = rep + 1;
   const d = Math.round(chem * 1.5 * (chem * rel > 0 ? 1 - Math.abs(rel) / 105 : 1) / (1 + rep));
   relAdd(a, b, d); relAdd(b, a, d);
@@ -484,6 +486,7 @@ function talk(a, b, where) {
     if (obs && (romance || (emo === 'streit' && R() < 0.35))) rumor(romance ? 'liebe' : 'streit', [a.id, b.id], obs, romance ? 6 : 5);
   }
   if (chem > 0) gossip(a, b) || gossip(b, a);
+  if (window.NETZ) try { NETZ.talk(a, b, emo, chem, where); } catch (e) { /* egal */ }   /* LW3-5: Kontakt, Streit → Funkstille/Bruch */
   if (window.MEIN) try { MEIN.talk(a, b, emo, chem); } catch (e) { /* egal */ }   // 30-STIMME: Meinung mit Grund (nur bei starken Gesprächen)
   SIM.talkN++;
 }
