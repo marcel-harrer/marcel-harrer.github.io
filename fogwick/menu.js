@@ -141,12 +141,13 @@ const INTRO_MUS = {
     else if (sc === 'arrive') { WA.stop('motor', 1.4); WA.track('wind', 'amb_wind', 'sfx'); WA.fade('wind', 0.18, 2); WA.shot('sfx_bus_bremse', 0.7, 0.3); WA.shot('sfx_bus_tuer', 0.7, 1.5); WA.shot('sfx_schritte', 0.55, 2.4); }
     else { WA.stop('motor', f); WA.stop('wind', f); } } };
 // Alle Töne/Musik schon im Menü vorladen (Browser-Zwischenspeicher), damit im Spiel sofort Musik läuft
-let preStarted = false;
+let preStarted = false, preHalt = false;
 function preloadAudio() { if (preStarted) return; preStarted = true;
   const first = ['musik_intro', 'musik_morgen', 'musik_tag_a', 'jingle_bus', 'sfx_bus_motor', 'sfx_bus_bremse', 'sfx_bus_tuer', 'sfx_schritte', 'sfx_klick', 'sfx_bauen', 'jingle_aufgabe', 'amb_wind', 'amb_voegel'];
   fetch('audio/index.json').then(r => r.ok ? r.json() : []).catch(() => []).then(list => {
     const all = first.concat((list || []).filter(n => !first.includes(n))); let i = 0;
-    const next = () => { if (i >= all.length) return; const n = all[i++]; fetch('audio/' + n + '.mp3', { cache: 'force-cache' }).catch(() => {}).finally(next); };
+    /* Antwort immer ganz lesen: ungelesene Downloads halten sonst alle Verbindungen besetzt und das Spiel lädt nie (HTTP/1). Während das Spiel lädt, Pause – es hat Vorrang */
+    const next = () => { if (i >= all.length) return; if (preHalt) return void setTimeout(next, 500); const n = all[i++]; fetch('audio/' + n + '.mp3', { cache: 'force-cache' }).then(r => r.arrayBuffer()).catch(() => {}).finally(next); };
     next(); next(); next();
   });
 }
@@ -252,7 +253,7 @@ async function go(fresh, mode) {
   veil.show(true); await wait(q.has('fast') ? 0 : 450);
   if (q.has('nogo')) return;
   if (true) { // Spiel immer im Rahmen laden: Ton bleibt freigeschaltet, Vollbild bleibt erhalten, Dateien sind schon vorgeladen
-    const f = $('game'); f.src = url; f.hidden = false; S.paused = true; $('intro').hidden = true; $('menu').hidden = true; $('sub').hidden = true; $('hud').hidden = true; f.addEventListener('load', () => { veil.hide(); try { f.contentWindow.focus(); } catch (e) { /* egal */ } }, { once: true });
+    const f = $('game'); preHalt = true; setTimeout(() => { preHalt = false; }, 20000); f.src = url; f.hidden = false; S.paused = true; $('intro').hidden = true; $('menu').hidden = true; $('sub').hidden = true; $('hud').hidden = true; f.addEventListener('load', () => { preHalt = false; veil.hide(); try { f.contentWindow.focus(); } catch (e) { /* egal */ } }, { once: true });
   } else location.href = url;
 }
 
