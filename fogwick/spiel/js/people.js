@@ -319,7 +319,8 @@ function variante(p, stelle) { for (const v of VARIANTEN[stelle]) if (v.wann(p) 
 const B = () => S().b, def = b => SIM.DB(b);
 const open = b => SIM.isOpen(b);
 function distTo(p, b) { const d = SIM.doorOf(b), q = posTile(p); return Math.abs(d[0] - q[0]) + Math.abs(d[1] - q[1]); }
-function posTile(p) { if (p.st === 'in' && p.loc) { const b = SIM.bOf(p.loc); if (b) return SIM.doorOf(b); } return [(p.x / T) | 0, ((p.y - 3) / T) | 0]; }
+function posTile(p) { if (p.st === 'in' && p.loc) { const b = SIM.bOf(p.loc); if (b) return SIM.doorOf(b); } if (p.st === 'out' && p.act && p.act.innen) { const b = SIM.bOf(p.act.innen); if (b) return SIM.doorOf(b); }   /* 33-KRAFT: Festgast auf der Lantern Fair geht durchs Tor hinaus */
+  return [(p.x / T) | 0, ((p.y - 3) / T) | 0]; }
 const homeOf = p => SIM.bOf(p.home);
 function placesOf(types) { const out = []; for (const b of B()) if (types.includes(b.t) && !b.closed) out.push(b); if (types.includes('see')) { const s = SIM.seeSpot(); if (s) out.push(s); } if (types.includes('park') && SIM.flSpot && window.FLAECHE) for (const id of FLAECHE.liste('park')) { if (FLAECHE.get(id).n < 4) continue; const s = SIM.flSpot(id); if (s) out.push(s); } return out; }   // FLAECHE: Park-Flächen als Ort (Stelle im Park)
 const here = b => b.fl ? S().people.filter(p => p.st === 'out' && p.act.fl === b.fl) : b.see ? S().people.filter(p => p.st === 'out' && p.act.see && !p.act.fl) : (b.inside || []).map(byId).filter(Boolean);

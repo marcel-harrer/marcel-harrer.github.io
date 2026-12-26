@@ -61,4 +61,18 @@ A.ext('brett', [12, 0, 12, 8], 1, (s, base, d, ph, o, H) => {
     H.px(s, c[0] + sd[0] * 0.6, c[1] + sd[1] * 0.6 - 6.5, '#ffffff', { sp: 0.5 }); };
   if (!fr) tisch(); H.blit(s, base, 0, 0); if (fr) tisch();
 });
+// 33-KRAFT: auf der Lantern Fair gewonnene Plüschtiere (Eule, Hase, Bär), sonntags im Arm der Kinder (js/kraft33.js)
+const TIER = { k33eule: ['#5a78b8', '#e8eef8', '#34487a'], k33hase: ['#f0c8d4', '#fff4f0', '#d888a0'], k33baer: ['#b87838', '#f0d098', '#6e4218'] };
+function malTier(prop) { return (s, base, d, ph, o, H) => { const [c, hell, dk] = TIER[prop], fr = H.front(d), f = H.FW[d], sd = H.SD[d], hgt = (base.ay - H.topOf(base)) / H.KF, sx = sd[0] >= 0 ? 1 : -1, KF = H.KF, K = KF < 1 ? 1 / KF : 1;   // K: ein Punkt des Tiers = genau ein Bildpunkt der kleinen Figur (nichts fällt zusammen)
+  if (fr) H.blit(s, base, 0, 0);
+  const ra = v => Math.round(v * KF) / KF, x = ra(fr ? sx * 4.4 : f[0] * 1.2 + sx * 3.8), y = ra(-hgt * (fr ? 0.2 : 0.26)), p = (a, b, q) => H.px(s, x + a * K, y + b * K, q, { n: H.N_FR, sp: 0.12 });   // von vorn: seitlich im Arm auf der dem Blick abgewandten Seite – das Gesicht bleibt frei
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) p(i, j, i === 0 && j < 1 ? hell : c);   // Bauch
+  p(-2, -1, c); p(2, -1, c); p(-1, 2, dk); p(1, 2, dk);
+  for (let j = -4; j <= -2; j++) for (let i = -(j === -3 ? 2 : 1); i <= (j === -3 ? 2 : 1); i++) p(i, j, c);   // Kopf
+  p(-1, -3, '#1a1410'); p(1, -3, '#1a1410');
+  if (prop === 'k33eule') { p(-1, -4, '#ffd84a'); p(1, -4, '#ffd84a'); p(0, -3, hell); p(0, -2, '#f08a20'); p(-2, -5, dk); p(2, -5, dk); p(-2, 0, dk); p(2, 0, dk); }
+  else if (prop === 'k33hase') { for (const e of [-1, 1]) { p(e, -5, c); p(e, -6, dk); p(e, -7, c); } p(0, -2, dk); }
+  else { p(-2, -4, dk); p(2, -4, dk); p(-2, -5, c); p(2, -5, c); p(0, -2, '#3a2010'); p(-1, -2, hell); p(1, -2, hell); }
+  if (!fr) H.blit(s, base, 0, 0); }; }
+for (const k in TIER) A.ext(k, [6, 3, 6, 3], 1, malTier(k));
 })();

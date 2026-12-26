@@ -282,7 +282,7 @@
     wagenTick(Math.min(dt, 5));
     taktT += dt; if (taktT < CFG.takt) return; taktT = 0; k1dunkel(S);
     // Regen-Beginn → Gewitter (Sommer) / Herbststurm (Herbst)
-    const reg = (S.rainT || 0) > 0; if (regenW === false && reg) { const sz = season(S); for (const q of ['gewitter', 'herbststurm']) { const Q = K.QUELLEN[q]; if (Q.saison.includes(sz) && rnd() < Q.chance) { ereignis(q); break; } } } regenW = reg;
+    const reg = (S.rainT || 0) > 0; if (regenW === false && reg) { const sz = season(S); const wu = S.wx && S.wx.su != null ? S.wx.su : rnd(); /* 33-KRAFT: Sturm steht mit dem Regen fest */ for (const q of ['gewitter', 'herbststurm']) { const Q = K.QUELLEN[q]; if (Q.saison.includes(sz) && wu < Q.chance) { const L = ereignis(q); if (root.KRAFT33) root.KRAFT33.sturm(q, L.length); break; } } } regenW = reg;
     aufraeumen(S, r);
     // Strom kommt von selbst wieder
     const t = gt(S); for (const d of r.list.slice()) if (d.k === 'strom' && d.st === 'offen' && t >= d.bis) { weg_(d); news({ k: 'rep_strom', cat: 'meldung', ic: 'info', col: 'gruen', t: SCH.strom.fertig }); }
@@ -317,9 +317,11 @@
     const hb = S.b.filter(b => homes[b.id]); for (const e of dienste(S)) if (e.d === 'bauhof') { const seen = new Set(); for (const b of hb) if (!seen.has(b.id) && Math.abs(b.x - e.b.x) + Math.abs(b.y - e.b.y) <= e.cover) seen.add(b.id); let n = 0; for (const id of seen) n += homes[id]; e.n = n; fee += n * RG.gebuehr; }
     if (fee > 0) { const g = Math.round(fee); S.gold += g; ledger(S, K.NEWS.ledgerG, g); r.stat.gebuehr += g; }
     // Würfel: Frost (Winter/Frühlingsanfang), Alltag
-    const sz = season(S); for (const q of ['frost', 'alltag']) { const Q = K.QUELLEN[q]; if (Q.saison.includes(sz) && rnd() < Q.chance) { if (ereignis(q).length) break; } }
+    const sz = season(S); for (const q of ['frost', 'alltag']) { const Q = K.QUELLEN[q]; const wu = q === 'frost' && S.wx && s_wurf() ? s_wurf()(S.wx, S.day, 4) : rnd(); /* 33-KRAFT: Frost steht je Tag fest */ if (Q.saison.includes(sz) && wu < Q.chance) { if (ereignis(q).length) break; } }
     tippCheck(S, r);
   }
+  const s_wurf = () => { const s = SIMx(); return s && s.wxWurf; };   /* 33-KRAFT */
+  const bereit = n => { const S = Gx().S, r = st(); return darf(S) && gt(S) + (n || 0) - r.last >= RG.minAbstandTage; };   /* 33-KRAFT: könnte in n Tagen ein Wetter-Schaden kommen? */
   let tagD = -1;   // REP: Tag schon über die sim.js-Pipeline gerechnet (Häppchen 'rep')
   function tagPipe() { const S = Gx() && Gx().S; if (!S) return; tagD = S.day; tag(); }
   function onEvent(e) { if (!e) return; if (e.type === 'day') { const S = Gx() && Gx().S; if (!S || tagD !== S.day) tag(); } else if (e.type === 'festEnd') ereignis('fest'); }
@@ -573,7 +575,7 @@
 
   root.REPARATUR = {
     V, CFG, K, migrate, make, ereignis, richten, info, at, open, close, step(dt) { watch(); step(dt); }, tag, tagPipe, brettHook, changed, dienste: () => dienste(Gx().S), vorhanden: () => vorhanden(Gx().S),
-    draw, drawOv, figuren, boden, wagenZ, lichter, artOk, bauhofFrei, handOffen, hin,
+    draw, drawOv, figuren, boden, wagenZ, lichter, artOk, bauhofFrei, handOffen, hin, bereit, blitz() { if (!ruhe()) { blitzAt = nowMs(); return true; } return false; },   /* 33-KRAFT */
     dunkel: b => !!(b && dark.has(b.id)), get fxQuellen() { return fxQ; }, get weg() { return weg; }, get wagen() { return wagen; }, get list() { const r = st(); return r ? r.list.slice() : []; }, get ver() { return ver; },
     // Baumenü-Haken (sim.js): Gebäude erst eintragen, wenn die Grafik da ist – sonst Fels-Ersatzbild
     gebaeude(id) { return id === 'bauhof' ? artOk(CFG.bauhofArt) : id === 'handwerk' ? artOk(CFG.handwerkArt) : false; },

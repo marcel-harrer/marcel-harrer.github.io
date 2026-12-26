@@ -12,7 +12,7 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&am
 const fill = (s, p) => { if (p) for (const k in p) s = s.split('{' + k + '}').join(p[k]); return s; };
 const en = () => window.LANG === 'en', U = k => tx(((window.FKTXT || {}).ui || {})[k]), N = id => (window.FHERBST && FHERBST.DEF[id] && FHERBST.DEF[id].nameFn ? FHERBST.name(id) : '') || tx(((window.FKTXT || {}).name || {})[id]) || id;   /* HPLATZ5: Centennial */
 const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, en() ? ',' : '.');
-let TAB = 'jahr', VIEW = null; const DUR = {};
+let TAB = 'jahr', VIEW = null; const DUR = {}, JM = {} /* 33-KRAFT */;
 // ---------- Bilder (einmal gebacken) ----------
 const IMG = {};
 function modelBild(id, v) { const k = id + ':' + v; if (IMG[k] !== undefined) return IMG[k]; IMG[k] = ''; try { const c = ART2.lit(WART.model(id, v), 0); IMG[k] = c && c.toDataURL ? c.toDataURL() : ''; } catch (e) { IMG[k] = ''; } return IMG[k]; }
@@ -89,16 +89,17 @@ function karteHerbst(id) { const s = S(), FH = window.FHERBST, D = FH.DEF[id], H
 function karteTag(abs) { const s = S(), dj = FKAL.dJ(abs), drin = FKAL.belegtAm(abs), vor = abs <= s.day;
   let h = '<div class="fk-karte fk-tag"><div class="fk-l"><div class="fk-kk"><img alt="" src="' + ic('zettel') + '"><div><b>' + esc(fill(U('freiTag'), { t: tagText(abs) })) + '</b><small>' + esc(abs - s.day === 1 ? (en() ? 'tomorrow' : 'morgen') : fill(en() ? 'in {n} days' : 'in {n} Tagen', { n: abs - s.day })) + '</small></div><button class="ghost fk-zu" data-fkback="1">' + esc(U('zurueck')) + '</button></div>';
   for (const e of drin) { const A = safe(() => FESTORT.ARTEN[e.art], null), ok = s.day < e.tag || (s.day === e.tag && s.time * 24 < 9);
-    h += '<div class="fk-gebucht"><span>' + esc(fill(U('eingetragen'), { fest: A ? tx(A.name) : e.art })) + ' · ' + esc(e.dauer === 1 ? U('einTag') : fill(U('tage'), { n: e.dauer })) + '</span>' + (ok ? '<button class="ghost" data-fkab="' + e.id + '">' + esc(fill(U('absagen'), { g: fmt(e.g) })) + '</button>' : '') + '</div>'; }
+    h += '<div class="fk-gebucht"><span>' + esc(fill(U('eingetragen'), { fest: A ? tx(A.name) : e.art })) + (e.jm ? ' · Lantern Fair' : '') /* 33-KRAFT */ + ' · ' + esc(e.dauer === 1 ? U('einTag') : fill(U('tage'), { n: e.dauer })) + '</span>' + (ok ? '<button class="ghost" data-fkab="' + e.id + '">' + esc(fill(U('absagen'), { g: fmt(e.g) })) + '</button>' : '') + '</div>'; }
   if (FKAL.satt(abs)) h += '<small class="fk-hin">' + esc(U('satt')) + '</small>';
   h += '<small class="fk-hin">' + esc(U('anzahlung')) + '</small></div><div class="fk-r"><ul class="fk-arten">';
   const AR = safe(() => FESTORT.ARTEN, {}); let n = 0;
-  for (const art in AR) { const A = AR[art]; if (A.ohne && !A.hp && safe(() => FESTORT.ortVon(A.ohne), null)) continue; const ort = safe(() => FESTORT.ortVon(A.ort), null) || (A.ort === 'markt' ? safe(() => FESTORT.ortVon('platz'), null) : null);
+  for (const art in AR) { const A = AR[art]; if (A.ohne && !A.hp && safe(() => FESTORT.ortVon(A.ohne), null)) continue; const ort = (JM[art] && safe(() => FESTORT.jmGeht(art) && FESTORT.ortVon('jahrmarkt'), null)) || safe(() => FESTORT.ortVon(A.ort), null) || (A.ort === 'markt' ? safe(() => FESTORT.ortVon('platz'), null) : null);
+    const jmOk = !!(safe(() => FESTORT.jmGeht(art), 0) && safe(() => FESTORT.ortVon('jahrmarkt'), null)), jm = jmOk && !!JM[art];   /* 33-KRAFT: Ort üblich / Lantern Fair */
     const mx = FKAL.DAUER[art] || 1, d = Math.max(1, Math.min(mx, DUR[art] || 1)), g = FKAL.kosten(art, d); let grund = vor ? 'vorbei' : FKAL.state.eig.length >= FKAL.MAXEIG ? 'voll' : null; if (!grund) for (let i = 0; i < d && !grund; i++) grund = FKAL.kannTag(abs + i, art);
     if (!grund && s.gold < g) grund = 'geld'; n++;
-    h += '<li class="fk-art' + (ort ? '' : ' aus') + '"><div><b>' + esc(tx(A.name)) + '</b><small>' + esc(ort ? safe(() => FESTORT.ortText(art), '') + ' · ' + fmt(A.kosten) + '\u00a0G ' + (en() ? 'a day' : 'je Tag') : ((n0) => /^(braucht|needs)/i.test(n0) ? n0 : fill(U('braucht'), { x: n0 }))(tx((FESTORT.ORTE[A.ort] || {}).need))) + '</small>' + (ort && grund ? '<small class="fk-warn">' + esc(U(grund)) + '</small>' : '') + '</div>';
+    h += '<li class="fk-art' + (ort ? '' : ' aus') + '"><div><b>' + esc(tx(A.name)) + '</b><small>' + esc(ort ? safe(() => FESTORT.ortText(art, jm), '') + ' · ' + fmt(A.kosten) + '\u00a0G ' + (en() ? 'a day' : 'je Tag') : ((n0) => /^(braucht|needs)/i.test(n0) ? n0 : fill(U('braucht'), { x: n0 }))(tx((FESTORT.ORTE[A.ort] || {}).need))) + '</small>' + (jmOk ? '<button class="ghost fk-ortw' + (jm ? ' on' : '') + '" data-fkort="' + art + '" aria-pressed="' + (jm ? 'true' : 'false') + '">' + esc(window.t('k33_fo_wahl')) + '</button>' + (jm ? '<small>' + esc(window.t('k33_fo_wirk', { p: 25 })) + '</small>' : '') : '') + (ort && grund ? '<small class="fk-warn">' + esc(U(grund)) + '</small>' : '') + '</div>';
     if (ort) h += '<div class="fk-da">' + (mx > 1 ? '<button class="ghost" data-fkd="' + art + ':-1"' + (d <= 1 ? ' disabled' : '') + '>−</button><span>' + esc(d === 1 ? U('einTag') : fill(U('tage'), { n: d })) + '</span><button class="ghost" data-fkd="' + art + ':1"' + (d >= mx ? ' disabled' : '') + '>+</button>' : '<span>' + esc(U('einTag')) + '</span>') +
-      '<button class="pri" data-fkein="' + art + ':' + d + '"' + (grund ? ' disabled' : '') + '>' + esc(fill(U('eintragen'), { g: fmt(g) })) + '</button></div>';
+      '<button class="pri" data-fkein="' + art + ':' + d + (jm ? ':1' : '') + '"' + (grund ? ' disabled' : '') + '>' + esc(fill(U('eintragen'), { g: fmt(g) })) + '</button></div>';
     h += '</li>'; }
   if (!n) h += '<li>' + esc(U('keins')) + '</li>'; void dj;
   return h + '</ul></div></div>'; }
@@ -115,7 +116,8 @@ function bind(el) {
   el.querySelectorAll('[data-fkw]').forEach(b => b.onclick = () => { const [id, i] = b.dataset.fkw.split(':'); if (FKAL.waehle(id, +i)) render(); });
   el.querySelectorAll('[data-fkjj]').forEach(b => b.onchange = () => { const id = b.dataset.fkjj; if (id && id !== '1') FKAL.jedesJahr(id, b.checked); else { FKAL.jedesJahr('frostlight', b.checked); FKAL.jedesJahr('lastnight', b.checked); } render(); });
   el.querySelectorAll('[data-fkd]').forEach(b => b.onclick = () => { const [a, d] = b.dataset.fkd.split(':'); DUR[a] = Math.max(1, Math.min(FKAL.DAUER[a] || 1, (DUR[a] || 1) + +d)); render(); });
-  el.querySelectorAll('[data-fkein]').forEach(b => b.onclick = () => { const [a, d] = b.dataset.fkein.split(':'); const r = FKAL.eintragen(a, VIEW.tag, +d); if (r && typeof r === 'object') { safe(() => ui.toast(fill(U('eingetragen'), { fest: tx(FESTORT.ARTEN[a].name) }) + ' · ' + tagText(r.tag), true)); VIEW = null; } else if (r) safe(() => ui.toast(U(r))); render(); });
+  el.querySelectorAll('[data-fkort]').forEach(b => b.onclick = () => { const a = b.dataset.fkort; JM[a] = JM[a] ? 0 : 1; render(); });   /* 33-KRAFT */
+  el.querySelectorAll('[data-fkein]').forEach(b => b.onclick = () => { const [a, d, jm] = b.dataset.fkein.split(':'); const r = FKAL.eintragen(a, VIEW.tag, +d, jm); if (r && typeof r === 'object') { safe(() => ui.toast(fill(U('eingetragen'), { fest: tx(FESTORT.ARTEN[a].name) }) + ' · ' + tagText(r.tag), true)); VIEW = null; } else if (r) safe(() => ui.toast(U(r))); render(); });
   el.querySelectorAll('[data-fkab]').forEach(b => b.onclick = () => { if (FKAL.absagen(+b.dataset.fkab)) render(); }); }
 // festort.js planer(): zuerst hierher (Haken // HPLATZ). false = Reiter „Heute“ zeigen.
 function zeige() { if (!window.FKAL || !window.ui || !ui._sheet) return false; if (ui.open !== 'festplan') { TAB = 'jahr'; VIEW = null; } if (TAB !== 'jahr') return false; return render(); }
@@ -155,5 +157,5 @@ setTimeout(function ortsnamen() { const O = window.FESTORT && FESTORT.ORTE; if (
   '@media (orientation:landscape) and (max-height:500px){#sheet.kfkal{max-height:calc(100vh - 16px)!important;top:8px!important;bottom:auto!important}#sheet.kfkal .fk-top h2{font-size:17px}.fk-tabs button{min-height:36px}.fk-t{height:26px}.fk-wand{padding-top:10px}.fk-bild{height:44px}.fk-bild img{max-height:40px}.fk-leg{display:none}.fk-b3 button{min-height:36px}}' +
   '@media (orientation:portrait) and (max-height:700px){.fk-t{height:27px}.fk-karte .fk-bild,.fk-karte .fk-ort{display:none}.fk-b3 button{min-height:36px}.fk-jj{min-height:30px}.fk-karte{gap:4px}.fk-r{min-height:72px}}';
   document.head.appendChild(c); }
-window.FKUI = { zeige, tabs, nachJetzt, render, get tab() { return TAB; }, set tab(v) { TAB = v; }, get view() { return VIEW; }, set view(v) { VIEW = v; } };
+window.FKUI = { zeige, tabs, tagText /* 33-KRAFT */, nachJetzt, render, get tab() { return TAB; }, set tab(v) { TAB = v; }, get view() { return VIEW; }, set view(v) { VIEW = v; } };
 })();
