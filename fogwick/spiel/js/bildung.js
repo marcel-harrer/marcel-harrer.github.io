@@ -46,7 +46,7 @@ function keyOf(b) {   // → { req, p (Schlüsselkraft oder bester), ok }
   const req = keyReq(b); if (!req) return null; const k = s.day + ':' + (b.staff || 0) + ':' + (b.lv || 1); let c = kC.get(b.id);
   if (c && c.k === k) return c.v; let best = null, be = -1; for (const p of workers(b)) { const e = eduOf(p); if (e > be || (e === be && p.id < best.id)) { be = e; best = p; } }
   const v = { req, p: best, ok: !best || be >= req }; kC.set(b.id, { k, v }); return v; }
-const keyF = b => { if (!b || b.closed) return 1; const o = keyOf(b); return !o || o.ok ? 1 : 0.9; };   // [S] fehlt: 90 %
+const keyF = b => { if (!b || b.closed) return 1; if (window.LB && LB.an()) return LB.betriebF(b);   /* LW3-3: Pflicht-Berufe statt Schlüsselstelle (Vertretung 80 %) */ const o = keyOf(b); return !o || o.ok ? 1 : 0.9; };   // [S] fehlt: 90 %
 
 // ---------- Lage-Zeilen (Konzept F.3) ----------
 const BUS = ['bushalt', 'stadtbus'], FAM = { huette: 1, siedlung: 1, bungalow: 1, reihenhaus: 1, apartments: 1, villa: 1 };
@@ -123,6 +123,7 @@ function tag() {
       safe(() => { if (window.ui && ui.toast && !s.fresh) ui.toast(L('{n} hat das Zeugnis in der Hand: ', '{n} has the diploma in hand: ').replace('{n}', p.first || '') + eduName(p.edu, 0)); }); } }
   // Schlüsselkraft: Lohn-Plus (zahlt der Betrieb) · freie Schlüsselstelle → wer den Anspruch erfüllt und Arbeit sucht, zuerst (1 je Tag)
   let hired = 0; const W = window.WOHL ? 10 : 1;
+  if (window.LB && LB.an()) return;   /* LW3-3: Lohn-Plus steckt im Stufen-Faktor, Vorrang macht LB.vorrang */
   for (const b of s.b) { const o = keyOf(b); if (!o) continue;
     if (o.p && o.ok) { const k = Math.max(0, eduOf(o.p) - 1); if (k && o.req >= 2) { o.p.geld = (o.p.geld || 0) + k * W; s.gold -= k; if (b.earned != null) b.earned -= k; } continue; }
     if (hired || o.ok || (b.staff || 0) >= (DB(b).jobs || 0)) continue;
@@ -160,7 +161,8 @@ function cardHtml(id) { const b = S().b.find(x => x.id === id); if (!b) return '
   if (o) { const ok = o.rows.filter(r => r.ok).sort((a, c) => c.v - a.v);
     h += '<button type="button" class="kke-z edu-z" data-edul="1"><small>' + esc(L('Nähe', 'Nearby')) + '</small>' + ICON + '<b>' + esc(effName(o.eff) + ' ' + pctS(o.sum)) + '</b><span class="edu-w">' + esc(ok.slice(0, 2).map(r => rName(r.k)).join(', ')) + '</span><span class="kke-mehr">' + esc(openId === id ? L('zu', 'close') : L('Womit verbunden?', 'Connected to?')) + '</span></button>';
     if (openId === id) h += '<div class="edu-p">' + shown(o).map((r, i) => '<button type="button" class="edu-r' + (r.ok ? '' : ' no') + '" data-edur="' + i + '"><img src="' + thumb(r.tp) + '" alt=""><span>' + esc(rName(r.k)) + '</span><small>' + esc(distS(r)) + '</small><b>' + esc(r.ok ? pctS(r.v) : pctS(r.v) + L(' möglich', ' possible')) + '</b></button>').join('') + '</div>'; }
-  const k = keyOf(b); if (k && k.req >= 2) { const nm = k.p ? (k.p.first || '') + ' ' + (k.p.last || '') : '';
+  const lbOn = window.LB && LB.an(); if (lbOn) h += safe(() => LB.karteHtml(id), '');   /* LW3-3: Pflicht-Beruf + „Wer führt hier“ */
+  const k = lbOn ? null : keyOf(b); if (k && k.req >= 2) { const nm = k.p ? (k.p.first || '') + ' ' + (k.p.last || '') : '';
     h += '<p class="edu-key' + (k.ok ? '' : ' no') + '">' + esc(L('Schlüsselstelle: ', 'Key position: ') + eduName(k.req, 1) + ' · ' + (!k.p ? L('noch niemand', 'nobody yet') : k.ok ? nm + ' \u2713' : L('fehlt – Betrieb 90\u00a0%', 'missing – runs at 90\u00a0%'))) + '</p>'; }
   { const sl = window.SCHULEN && SCHULEN.cardLines(b); if (sl) h += sl.map(x => '<p class="edu-key">' + esc(x) + '</p>').join(''); }
   { const wl = window.WG && WG.karte ? safe(() => WG.karte(b), []) : []; if (wl.length) h += wl.map(x => '<p class="edu-key">' + esc(x) + '</p>').join(''); }   /* LW3-2: Vertretung mit dem Bus, Lehrlinge */   // 29-SCHULE: Plätze, Pendler, Altersgruppe, Matura-Bilanz
@@ -175,7 +177,7 @@ function akteRow(pid) { const p = safe(() => SIM.personById(pid), null); if (!p)
   else v = eduName(e, 0) + (p.eduJ ? ' · ' + (NM[p.eduN] || SCHOOL()) + ', Class of \u2019' + String(p.eduJ).slice(2) : '');
   { const cs = window.CAMPUS && CAMPUS.akte(p); if (cs) v = cs + ' · ' + eduName(e, 0); }
   { const w = window.WG && WG.weg ? safe(() => WG.weg(p), '') : ''; if (w) v = (kind(p) && p.lehre && p.lehre.b ? '' : v + ' · ') + w; }   /* LW3-2: Lehre, Brief, Kurs, auswärts */
-  const j = p.job && safe(() => SIM.bOf(p.job), null), k = j && keyOf(j); if (k && k.ok && k.p === p && k.req >= 2) v += L(' · Schlüsselkraft', ' · key worker');
+  const j = p.job && safe(() => SIM.bOf(p.job), null), k = j && !(window.LB && LB.an()) && keyOf(j); if (k && k.ok && k.p === p && k.req >= 2) v += L(' · Schlüsselkraft', ' · key worker');
   return [L('Bildung', 'Education'), v]; }
 function css() { if (document.getElementById('edu-css')) return; const st = document.createElement('style'); st.id = 'edu-css';
   st.textContent = '#sheet .edu-z{gap:4px 7px}#sheet .edu-z .edu-ic{flex:none;image-rendering:pixelated}#sheet .edu-z .edu-w{font-size:13px;opacity:.8;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 40px}'

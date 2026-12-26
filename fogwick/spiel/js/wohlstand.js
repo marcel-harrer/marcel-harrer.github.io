@@ -58,6 +58,13 @@ function lohnOf(p, c) {
   if (p.role === 'rentner') return (P.rente + (p.inc || 1) * P.renteInc + st * 2) * P.lohnK;
   if (!p.job && !p.pacht) return p.role === 'erwachsen' ? P.stuetze * P.lohnK : 0;
   const base = (c.jobT && LOHN_T[c.jobT]) || LOHN_CAT[c.jobCat] || 64;
+  const LB = root.LB; if (LB && LB.an && LB.an()) {   /* LW3-3: neue Lohn-Formel – p.inc, Beförderungs-Zufall, Bildungs-Zuschlag und Fleiß-Zulage sind raus; Stufe × Fleiß × Pflicht-Beruf aus laufbahn.js */
+    const w = p.wohl || {}, erf = Math.min(P.erfMax, (w.jt || 0) * P.erfF);
+    let l = base * (1 + P.lvF * ((c.jobLv || 1) - 1)) * (1 + P.stufeF * st) * (1 + erf) * LB.lohnF(p, c);
+    if (p.pacht) l *= P.paechterF;
+    if (root.WG && root.WG.lohnF) l *= root.WG.lohnF(p);   /* LW3-2: Lehrlings-Lohn ×0,45 */
+    if (c.gearbeitet === false) l *= P.krankF;
+    return LB.garantie(p, l * P.lohnK, c); }
   const inc = P.incF[Math.max(0, Math.min(P.incF.length - 1, p.inc == null ? 2 : p.inc))];
   const w = p.wohl || {}, erf = Math.min(P.erfMax, (w.jt || 0) * P.erfF), bef = Math.min(P.befMax, w.bef || 0);
   let l = base * (1 + P.lvF * ((c.jobLv || 1) - 1)) * inc * (1 + P.stufeF * st) * (1 + erf) * (1 + P.befF * bef);
@@ -148,7 +155,7 @@ function tag(p, c) {
   w.wv = (w.wv || 0) * (1 - P.wvVerfall);
   const ev = [];
   if (c.ereignisse !== false && !istKind(p)) { const k = klasse(p);
-    for (const e of EREIGNIS) { if (c.ohne && c.ohne[e.id]) continue; if (r() >= e.ch || !e.wann(p, c, k)) continue; const o = e.tun(p, c, r) || {}; p.geld += o.g || 0; if (o.wv) w.wv += o.wv; ev.push(Object.assign({ id: e.id }, o)); break; } }
+    for (const e of EREIGNIS) { if (c.ohne && c.ohne[e.id]) continue; if (e.id === 'befoerderung' && root.LB && root.LB.an && root.LB.an()) continue;   /* LW3-3: befördert wird nach Punkten (laufbahn.js) */ if (r() >= e.ch || !e.wann(p, c, k)) continue; const o = e.tun(p, c, r) || {}; p.geld += o.g || 0; if (o.wv) w.wv += o.wv; ev.push(Object.assign({ id: e.id }, o)); break; } }
   if (p.geld < BODEN) p.geld = BODEN;
   w.k = w.k || klasseRoh(vermoegen(p)); const kl = klasse(p); p.wealth = kl;
   let aufstieg = null; if (w.top == null) w.top = RANG[kl]; else if (RANG[kl] > w.top) { w.top = RANG[kl]; if (!istKind(p)) aufstieg = kl; }   // PRUEFUNG: erstes Erreichen einer höheren Klasse (für Neuigkeiten „… ist jetzt reich“), nie doppelt

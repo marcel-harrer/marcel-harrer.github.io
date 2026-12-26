@@ -324,12 +324,13 @@ function css() { if (!W.document || document.getElementById('zl-css')) return; c
 const lvl = p => Math.min(5, Math.floor(Math.max(p.fav || 0, p.favMax || 0) / 20));
 function akteHtml(id) {
   if (aus()) return ''; const p = pById(id); if (!p || lvl(p) < 2) return ''; const r = plan(p); if (!r) return ''; css();   // ab Vertrauter
-  const zeilen = []; if (r.bn) zeilen.push([tx(T.beruf), tx(T['b_' + r.bn.k])]); if (r.pn) zeilen.push([tx(T.privat), tx(T['p_' + (r.pn.kauf && !r.pn.kauf.umz && r.pn.k !== 'villa' ? 'hauskauf' : r.pn.k)]), r.pn.ok]);
+  const zeilen = []; if (r.bn) zeilen.push([tx(T.beruf), (r.bn.k === 'befoerdert' && W.LB && W.LB.an() ? safe(() => W.LB.naechst(p), '') : '') /* LW3-3: „Polier – es fehlt: eine freie Stelle“ */ || tx(T['b_' + r.bn.k])]); if (r.pn) zeilen.push([tx(T.privat), tx(T['p_' + (r.pn.kauf && !r.pn.kauf.umz && r.pn.k !== 'villa' ? 'hauskauf' : r.pn.k)]), r.pn.ok]);
   let h = '<div class="zl-card"><div class="zl-h">' + esc(tx(T.kopf)) + '</div>';
   if (!zeilen.length) h += '<div class="zl-r"><b>' + esc(tx(T.ruhig)) + '</b></div>';
   for (const z of zeilen) h += '<div class="zl-r"><span>' + esc(z[0]) + '</span><b' + (z[2] ? ' class="zl-ok"' : '') + '>' + esc(z[1]) + '</b></div>';
   if (W.NF && W.NF.akteHtml) h += safe(() => W.NF.akteHtml(p), '');   /* 32-NACHF: Nachfolger / Ablöse */
   if (W.WG && W.WG.akteHtml) h += safe(() => W.WG.akteHtml(p), '');   /* LW3-1: Herkunft, Vorbild, Antrieb */
+  if (W.LB && W.LB.akteHtml) h += safe(() => W.LB.akteHtml(p), '');   /* LW3-3: Stufe, Punkte, nächster Schritt */
   if (r.z) { const hh = haushalt(p), have = Math.max(0, Math.min(r.z.g, /^haus|villa/.test(r.z.k) ? hhGeld(hh) : Math.max(0, p.geld || 0))), pc = Math.round(100 * have / Math.max(1, r.z.g));
     h += '<div class="zl-sp"><small>' + esc(tx(T.spart, { z: tx(T['z_' + r.z.k]), a: fmt(have), b: fmt(r.z.g) })) + '</small><i class="zl-bar" aria-hidden="true"><i style="width:' + pc + '%"></i></i></div>';
     if (lvl(p) >= 3) { const src = [r.bn, r.pn].find(x => x && (x.zk || x.k) === r.z.k) || {}; const f = src.fehlt === 'leer' ? 'f_leer' : have < r.z.g ? (r.z.k === 'pacht' && (p.geld || 0) >= r.z.g / 1.5 ? 'f_polster' : 'f_geld') : (/^haus/.test(r.z.k) && !(r.pn && r.pn.kauf) ? 'f_platz' : 'f_bald');
