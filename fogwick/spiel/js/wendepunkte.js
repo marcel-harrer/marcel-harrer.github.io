@@ -59,7 +59,7 @@ const HA = k => WP.h(k);
 
 /* ---------- Stellschrauben [S] ---------- */
 const CFG = { schon: 12, ab: 16, gap: [36, 64], retry: 6, freundRel: [8, 44], newsMax: 2, newsLv: 2, schwerNeg: 96,
-  gleich: 96, neu: 12, umTakt: 6, umAb: 36, umCh: 0.07, umDrang: 8, umAlter: [22, 62], kzAb: 25, gartenTage: 36, huetteTage: 36, ruheAb: 50, ruheTage: 40, ruheFr: 2, eMax: 8 };
+  gleich: 96, neu: 12, umTakt: 6, umAb: 18, umCh: 0.17, umDrang: 9, /* LW3-7: 36/0,07/8 → 18/0,17/9 (Laden-Ziel ohne Aussicht: früher umdenken; erfüllt ≥ 60 %) */ umAlter: [22, 62], kzAb: 25, gartenTage: 36, huetteTage: 36, ruheAb: 50, ruheTage: 40, ruheFr: 2, eMax: 8 };
 
 /* ---------- Texte DE/EN (Entwurf, Fable überarbeitet; Eigennamen englisch) ---------- */
 /* LW3-6-TEXT Anfang */

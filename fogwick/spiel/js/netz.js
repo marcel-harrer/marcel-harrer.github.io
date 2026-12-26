@@ -28,12 +28,12 @@ const HA = k => WP.h(k);
 // ---------- Stellschrauben [S] ----------
 const CFG = {
   eng: 75, freund: 45, bekannt: 15, feind: -40, engMax: 3, voll: 96,
-  verblassT: 12, verblass: 0.25, verblassEng: 0.12, famMin: 30, relMax: 40, schon: 12, rollN: 60, rollDiv: 12,
-  funk: [3, 10], streitJahr: 48, streitBruch: 3, narbeTage: 48, ernst: 0.5, ernstG: 0.045, ernstAb: 15, grollT: 8, groll: 0.6, negD: 0.5, negD2: 0.2, meidFeind: 0.85, clFr: 38, ruhe: 12, vers0: 0.075, versHerz: 0.0075, versGel: 0.04, versCl: 0.05,
-  chemK: -0.2, chemPaar: 1.8, rauAb: 3, /* LW3-6: Plan „Umgang ≤ 3“ – Aufschlag in WG.umgang jetzt 0,75 statt 1,5 (vorher Sonderschwelle 4,25) */ nettAb: 6.25, /* LW3-6: mitgezogen (vorher 7) */ krach: 0.0016, chemUg: 0.3, chemStress: 0.02, chemStressAb: 20, raue: 2.5, rauePlus: 1, raueMinus: -1, festNeu: 3,
-  clTakt: 6, clMax: 6, clMin: 3, clStart: [3, 4], clPro100: 11, clNeu: [0.015, 0.015, 0.015, 0.015, 0.006, 0.006],
+  verblassT: 12, verblass: 0.35, /* LW3-7: 0,25 → 0,35 (Freundschaften aus Jahr 1 enden zu selten) */ verblassEng: 0.12, famMin: 30, relMax: 40, schon: 12, rollN: 60, rollDiv: 12,
+  funk: [3, 10], streitJahr: 48, streitBruch: 3, narbeTage: 48, ernst: 0.5, ernstG: 0.045, ernstAb: 15, grollT: 8, groll: 0.3, /* LW3-7: 0,6 → 0,3 (Groll hält länger: „aus dem Weg“ bleibt im Ziel, obwohl es weniger Streit gibt) */ negD: 0.5, negD2: 0.2, meidFeind: 0.85, clFr: 38, ruhe: 12, vers0: 0.075, versHerz: 0.0075, versGel: 0.04, versCl: 0.05,
+  chemK: -0.12, /* LW3-7: −0,2 → −0,12 (Streit 3,6 % → Ziel 2–3 %; +0,15 ergab 1,4 %, −0,05 ergab 1,9 %) */ chemPaar: 1.8, rauAb: 3, /* LW3-6: Plan „Umgang ≤ 3“ – Aufschlag in WG.umgang jetzt 0,75 statt 1,5 (vorher Sonderschwelle 4,25) */ nettAb: 6.25, /* LW3-6: mitgezogen (vorher 7) */ krach: 0.0016, chemUg: 0.3, chemStress: 0.02, chemStressAb: 20, raue: 2.5, rauePlus: 1, raueMinus: -1, festNeu: 3,
+  clTakt: 6, clMax: 6, clMin: 3, clStart: [3, 4], clPro100: 11.8, /* LW3-7: 11 → 11,8 (12 ergab 12,1 je 100) */ clNeu: [0.015, 0.015, 0.015, 0.015, 0.006, 0.006],
   empf: 0.35, chefPlus: 1.1, chefBruch: 0.9,
-  allein: [0.12, 0.25, 0.55], daempf: [0.6, 0.2, 0.5], frBasis: 2, frG: 0.5, engAb: 55, seele: 0.15, ug0: 0.75, ugMitte: 4.25, /* LW3-6: Umgang −0,75 → Mitte mitgezogen, Paar-Chemie unverändert */ paarGeg: 5, paarGegMax: 10, paarCl: 15, paarFof: 10,
+  allein: [0.12, 0.25, 0.55], /* LW3-7: Versuch [0,2 0,32 0,6] zurückgenommen – „gern allein“ stieg auf 27 %, Singles ab 25 blieben bei 12 % */ daempf: [0.6, 0.3, 0.5], /* LW3-7: Mitte 0,2 → 0,3 (zu viele ohne engen Freund) */ frBasis: 2, frG: 0.5, engAb: 55, seele: 0.15, ug0: 0.75, ugMitte: 4.25, /* LW3-6: Umgang −0,75 → Mitte mitgezogen, Paar-Chemie unverändert */ paarGeg: 5, paarGegMax: 10, paarCl: 15, paarFof: 10, /* LW3-7: Versuch 28/22 ohne Wirkung zurückgenommen (die Hälfte der Paare entsteht über familie.js „kennengelernt“) */
 };
 
 // ---------- Texte (LW3-5-TEXT: Entwurf, Fable überarbeitet; je Ton aus stimme.js: s still, f frech, t trocken, h herzlich, g grantig, v verträumt) ----------

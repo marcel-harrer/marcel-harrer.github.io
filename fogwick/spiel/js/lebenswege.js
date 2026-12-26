@@ -599,7 +599,7 @@ function brett(add, built) {   // aus sim.js wishBoard(): Vorgemerkte ohne Gebä
 }
 
 // 31-BUG: neu Erreichtes (Wunsch erfüllt, Kapitel, Lebensziel) seit dem letzten Blick auf „Wünsche & Ziele“ – je Person gespeichert (p.lwSeen); alte Stände: alles gesehen
-const neuErreicht = id => { const p = typeof id === 'object' ? id : pById(id); if (!p) return false; const n = (p.lwE || []).length; if (p.lwSeen == null) { p.lwSeen = n; return false; } if (p.lwSeen > n) p.lwSeen = n; return n > p.lwSeen; };
+const neuErreicht = id => { const p = typeof id === 'object' ? id : pById(id); if (!p) return false; const n = (p.lwE || []).length; if (p.lwSeen == null) { if (!p.lw || p.lw.v !== 1) return false; /* LW3-7: alter Stand vor dem ersten Lebensweg-Tag – sonst zählen die still nachgetragenen Siegel als neu */ p.lwSeen = n; return false; } if (p.lwSeen > n) p.lwSeen = n; return n > p.lwSeen; };
 const gesehen = id => { const p = typeof id === 'object' ? id : pById(id); if (p) p.lwSeen = (p.lwE || []).length; };
 let STERN = '';
 function sternImg() { if (STERN) return STERN; try { const R = ['....k....', '...kyk...', '...kyk...', 'kkkkywkkk', 'kyyyyyyyk', '.kyyyyyk.', '..kyoyk..', '.kyokoyk.', 'kook.kook'], c = document.createElement('canvas'); c.width = 9; c.height = 9; const g = c.getContext('2d'), P2 = { k: '#7a4a0a', y: '#ffd23a', w: '#fff6c8', o: '#e8a018' };

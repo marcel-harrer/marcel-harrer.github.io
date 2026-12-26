@@ -169,7 +169,7 @@ function messen() { const s = S(); if (!s) return null; const P0 = s.people.filt
 /* Entscheidung mit 16 (p.wg16) und 18 (p.wg18) als Punkte-Rechnung 2.3 · Lehre p.lehre {b,f,t,d,n,fam} → Gesellenbrief p.brief {f,s,d,n} · Meisterkurs, Fachkurse,
    Abendschule (p.kurs) · College/Doktor auswärts p.wgFort {z,von,bis,o} mit Heimkehr am Bus · Stipendien-Regler S.stip (0–3, kein Brief) · Migration S.lw3e. */
 const tx2 = (o, v) => { let s0 = o ? (W.LANG === 'en' ? o.en : o.de) : ''; if (v) s0 = s0.replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m)); return s0; };
-const C2 = { hs: 7, col: 9, famLehre: 0.6, lehrTage: 96, lehrLohn: 0.45, lehrLohn18: 0.75, anlTage: 48, anlFleiss: 5, meisterAb: 22, meisterTage: 96, meisterG: 600, kursTage: 48, polTage: 24, fachG: 150,
+const C2 = { hs: 5.8, col: 8, /* LW3-7: 7/9 → 5,8/8 (High School 25 % → Ziel 35–45 %, College aus gebildetem Haus) */ famLehre: 0.6, lehrTage: 96, lehrLohn: 0.45, lehrLohn18: 0.75, anlTage: 48, anlFleiss: 5, meisterAb: 22, meisterTage: 96, meisterG: 600, kursTage: 48, polTage: 24, fachG: 150,
   semAus: 800, heim: 0.85, matHs: 0.75, matBus: 0.4, stipG: 150, stipMax: 3, stipStart: 1, abendAb: 25, abendBis: 50, abendCh: 0.12, meisterCh: 0.3, drCh: 0.3, drChFehlt: 0.6, schon: 12 };   /* [S] */
 const FACH_T = { baeckerei: 'baecker', metzgerei: 'fleischer', schreinerei: 'tischler', moebelhaus: 'tischler', saegewerk: 'tischler', baufirma: 'maurer', steinbruch: 'maurer', werkstatt: 'kfz', tankstelle: 'kfz',
   autohaendler: 'kfz', carwash: 'kfz', landmaschinen: 'kfz', taxi: 'kfz', spedition: 'kfz', salon: 'friseur', florist: 'florist', cafe: 'koch', wirtshaus: 'koch', imbiss: 'koch', pizzeria: 'koch', diner: 'koch', eisdiele: 'koch',

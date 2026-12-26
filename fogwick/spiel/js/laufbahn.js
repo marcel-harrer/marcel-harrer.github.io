@@ -226,9 +226,9 @@ function empfHire(cand, open) {   /* sim.js hireWeg: Vitamin B – je freie Stel
 // ---------- LW3-4: Bewegung – Stellenwechsel, Konkurrenz um Stufen, Pacht-Übergabe bei Pflicht-Berufen, Anspruch (Job anbieten), Firmen-Bedingung ----------
 /* Plan 4.1: je Person höchstens alle 12 Tage geprüft, höchstens 1 Wechsel im Jahr. Gründe: Fach passt nicht · nächste Stufe 48 Tage blockiert · anderswo höhere Stufe frei ·
    Bruch mit dem Chef (netz.js) · ein Freund holt einen nach. Chance = Mut × 2 % + Drang × 1 % − Ortstreue − kleine Kinder [S]. Niemand wird entlassen, nur Zeilen. */
-const C4 = { takt: 12, jahr: 48, block: 48, proTag: 4, still: 12, minTage: 24, weit: 40, alter: [19, 58], chMax: 0.6,
-  gf: { bruch: 3, hoeher: 3, block: 2.5, fach: 2, freund: 1.5 }, treu: { gewohnheitstier: 8, treu: 3, pflichtbewusst: 2 }, alt50: 4, lang: 3, kinder: 5,
-  empfQ: 0.9, empfMax: 3, pflTakt: 12, pflTage: 24, pflAbl: 0.15, jungTage: 15 };
+const C4 = { takt: 12, jahr: 48, block: 36, /* LW3-7: 48 → 36 (Stellenwechsel ≥ 30 %) */ proTag: 4, still: 12, minTage: 24, weit: 40, alter: [19, 58], chMax: 0.6,
+  gf: { bruch: 3, hoeher: 3, block: 2.5, fach: 2, freund: 2.5 }, /* LW3-7: freund 1,5 → 2,5 (Wechsel zu Freunden: Stellenwechsel ≥ 30 %, Empfehlung 25–40 %) */ treu: { gewohnheitstier: 8, treu: 3, pflichtbewusst: 2 }, alt50: 4, lang: 3, kinder: 5,
+  empfQ: 1, empfMax: 4, /* LW3-7: 0,9/3 → 1/4 (Empfehlung 22 % → Ziel 25–40 %) */ pflTakt: 12, pflTage: 24, pflAbl: 0.15, jungTage: 10 }; /* LW3-7: jungTage 15 → 10 (18–22-Jährige nach der High School schneller in Arbeit) */
 const freundOk = (a, b) => !!(a && b && a.rel && b.rel && Math.min(a.rel[b.id] || 0, b.rel[a.id] || 0) >= ((W.NETZ && W.NETZ.CFG && W.NETZ.CFG.freund) || 45));
 const naechstR = (w, b) => { const r = (w.rg | 0) + 1; return groesse(b) === 'k' && r === 3 ? 4 : r; };   /* kleiner Betrieb: über der Fachkraft nur die rechte Hand */
 function spurBlock(p, w, b, d) { const r = naechstR(w, b); if ((w.rg | 0) < 2 || r > 6 || lehrling(p)) { delete w.bk; return; }

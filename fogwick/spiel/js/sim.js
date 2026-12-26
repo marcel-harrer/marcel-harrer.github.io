@@ -1499,8 +1499,9 @@ function wohlEv(p, e) {
 }
 function hilfeCheck(p, c) {   // WOHL: höchstens 1 offener Antrag je Haushalt, höchstens 2 in der ganzen Stadt, je Person frühestens wieder nach 14 Tagen
   if (p.main || p.role !== 'erwachsen' || (p.hilfeD != null && S.day - p.hilfeD < 14) || S.day < 6) return;
+  if (S.flags && S.day - (S.flags.druckDay || -9) < 7) return;   /* LW3-7: Lebens-Brief-Drossel – höchstens 1 Brief je 7 Tage aus Druck- und Hilfe-Briefen zusammen */
   const open = (S.post || []).filter(x => x.hilfe && !x.done); if (open.length >= 2 || open.some(x => x.home === p.home && (x.unit || 0) === (p.unit || 0))) return;
-  const h = window.WOHL.hilfe(p, c); if (!h) return; p.hilfeD = S.day;
+  const h = window.WOHL.hilfe(p, c); if (!h) return; p.hilfeD = S.day; if (S.flags) S.flags.druckDay = S.day;   /* LW3-7 */
   const b = bOf(p.home), nmP = P().name(p);
   postAdd({ kind: 'antrag', hilfe: h.art, betrag: h.betrag, pid: p.id, home: p.home, unit: p.unit || 0, who: nmP, wx: b ? b.x : 0, wy: b ? b.y : 0, title: t('wl_h_titel', { n: nmP }), lines: [t('wl_h_' + h.art, { n: p.first, g: fmtG(h.betrag) }), t('wl_h_l2')] });
   P().bubble(p, 'naja', true); stat('hilfeAntrag'); try { window.SND && SND.play('brief'); } catch (e) { /* egal */ }
