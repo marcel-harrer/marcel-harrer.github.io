@@ -287,19 +287,19 @@ function wechselTag() { const s = S(), d = day(); if (!an4() || !s || d - (s.lw3
   if (n) { wD = -1; wN += n; wtN += n; } }
 const T4 = {   /* LW3-4-TEXT Anfang: Zeilen zum Stellenwechsel (nur Stapel, nie ein Fenster) */
   fach: L2('{n} fängt bei {b} an – endlich wieder im eigenen Fach.', '{n} starts at {b} – back in their own trade at last.'),
-  draussen: L2('{n} fängt bei {b} an – endlich wieder draußen.', '{n} starts at {b} – finally working outdoors again.'),
-  block: L2('{n} wechselt zu {b}. Dort geht es weiter nach oben.', '{n} moves to {b}. There is room to grow there.'),
-  hoeher: L2('{n} wird {r} bei {b}.', '{n} becomes {r} at {b}.'),
-  bruch: L2('{n} hat bei {a} aufgehört und fängt bei {b} neu an.', '{n} has left {a} and is starting fresh at {b}.'),
+  draussen: L2('{n} fängt bei {b} an – endlich wieder an der frischen Luft.', '{n} starts at {b} – out in the fresh air again at last.'),
+  block: L2('{n} wechselt zu {b} – dort ist noch Luft nach oben.', '{n} moves to {b} – more room to grow there.'),
+  hoeher: L2('{n} geht als {r} zu {b}.', '{n} joins {b} as {r}.'),
+  bruch: L2('{n} lässt {a} hinter sich und fängt bei {b} neu an.', '{n} leaves {a} behind for a fresh start at {b}.'),
   freund: L2('{n} fängt bei {b} an – {f} hat ein gutes Wort eingelegt.', '{n} starts at {b} – {f} put in a good word.'),
-  bun: L2('{n} Stellenwechsel', '{n} job changes'), nNf: L2('Soll den Laden einmal übernehmen.', 'Set to take over the shop one day.'),
-  pfl: L2('{n} übernimmt die Pacht von {b} – mit dem passenden Abschluss. {a} bekommt ein Jahr lang einen Anteil.', '{n} takes over the lease of {b} – with the right qualification. {a} gets a share for a year.'),
+  bun: L2('{n} Stellenwechsel', '{n} job changes'), nNf: L2('Soll hier einmal übernehmen.', 'Set to take over here one day.'),
+  pfl: L2('{n} hat den passenden Abschluss und pachtet jetzt {b}. {a} bekommt ein Jahr lang einen Anteil.', '{n} has the right training and now leases {b}. {a} keeps a share for a year.'),
   bunPfl: L2('{n} Praxen in neuen Händen', '{n} practices in new hands'),
   an: { hilfs: L2('als {r}', 'as {r}'), braucht: L2('braucht {q}', 'needs {q}') },
-  firma: L2('Firma {l}/3 braucht im Betrieb einen Meister (Stufe 4) – oder einen Chef mit Meisterbrief oder College.', 'Company {l}/3 needs a master (level 4) on staff – or a boss with master papers or college.'),
-  firma3: L2('Firma 3/3 braucht eine Geschäftsführung – oder einen Chef mit Meisterbrief oder College.', 'Company 3/3 needs a managing director – or a boss with master papers or college.'),
-  mem: { de: { s_m_lbWechsel: 'hat bei {b} neu angefangen', s_m_lbGeholt: 'wurde für eine Führungsstelle geholt ({b})', s_m_lbPflNeu: 'hat die Pacht übernommen ({b}) – endlich im eigenen Beruf' },
-    en: { s_m_lbWechsel: 'started a new job at {b}', s_m_lbGeholt: 'was brought in for a lead position ({b})', s_m_lbPflNeu: 'took over the lease ({b}) – working in their own profession at last' } } };
+  firma: L2('Für Firma {l}/3 fehlt noch jemand auf Stufe 4 (Meister) – oder Meisterbrief oder College an der Spitze.', 'Company {l}/3 still needs someone at level 4 (master) – or master papers or college at the top.'),
+  firma3: L2('Für Firma 3/3 fehlt noch eine Geschäftsführung – oder Meisterbrief oder College an der Spitze.', 'Company 3/3 still needs a managing director – or master papers or college at the top.'),
+  mem: { de: { s_m_lbWechsel: 'hat bei {b} neu angefangen', s_m_lbGeholt: 'wurde für eine leitende Stelle geholt ({b})', s_m_lbPflNeu: 'hat die Pacht übernommen ({b}) – endlich im gelernten Beruf' },
+    en: { s_m_lbWechsel: 'started a new job at {b}', s_m_lbGeholt: 'was asked to come and lead ({b})', s_m_lbPflNeu: 'took over the lease ({b}) – doing the work they trained for at last' } } };
 /* LW3-4-TEXT Ende */
 function wechsle(p, b, z, g) { const o = z.o, w = p.wohl, d = day(), an0 = safe(() => SIM().bn(b), b.t);
   if (!safe(() => SIM().jobSetzen(p, o), false)) return false;
@@ -346,42 +346,42 @@ function tag() { const s = S(); if (aus() || !s || !s.people) return; if (s.lw3l
 function zweig(b) { if (!b) return 'h'; if (b.t === 'polizei') return 'pol'; if (b.t === 'schule' || b.t === 'hauptschule' || b.t === 'kindergarten') return 'sch'; if (b.t === 'arzt' || b.t === 'vet' || b.t === 'pharmacy') return 'med';
   const d = DB(b); if (ING[b.t] || /^werk/.test(b.t) || b.t === 'saegewerk') return 'h'; if (BUERO_T[b.t] || (d && d.cat === 'public')) return 'off'; if (d && (d.farm || d.cat === 'farm')) return 'farm'; if (d && (d.cat === 'industry' || b.t === 'baufirma' || handwerk(b))) return b.t === 'baufirma' ? 'bau' : 'h'; return 'l'; }
 const RN = {   /* LW3-3-TEXT Anfang: Stufen-Namen [m, f] je Zweig; 4 im kleinen Betrieb = rechte Hand */
-  de: { h: [['Lehrling', 'Lehrling'], ['Hilfsarbeiter', 'Hilfsarbeiterin'], ['Geselle', 'Gesellin'], ['Vorarbeiter', 'Vorarbeiterin'], ['Meister', 'Meisterin'], ['Abteilungsleiter', 'Abteilungsleiterin'], ['Geschäftsführer', 'Geschäftsführerin']],
-    bau: [['Lehrling', 'Lehrling'], ['Hilfsarbeiter', 'Hilfsarbeiterin'], ['Geselle', 'Gesellin'], ['Polier', 'Polierin'], ['Baumeister', 'Baumeisterin'], ['Bauleiter', 'Bauleiterin'], ['Geschäftsführer', 'Geschäftsführerin']],
-    l: [['Lehrling', 'Lehrling'], ['Aushilfe', 'Aushilfe'], ['Fachkraft', 'Fachkraft'], ['Erste Kraft', 'Erste Kraft'], ['Filialleiter', 'Filialleiterin'], ['Abteilungsleiter', 'Abteilungsleiterin'], ['Geschäftsführer', 'Geschäftsführerin']],
-    off: [['Lehrling', 'Lehrling'], ['Hilfskraft', 'Hilfskraft'], ['Sachbearbeiter', 'Sachbearbeiterin'], ['Teamleiter', 'Teamleiterin'], ['Amtsleiter', 'Amtsleiterin'], ['Abteilungsleiter', 'Abteilungsleiterin'], ['Direktor', 'Direktorin']],
-    farm: [['Lehrling', 'Lehrling'], ['Knecht', 'Magd'], ['Landwirt', 'Landwirtin'], ['Vorarbeiter', 'Vorarbeiterin'], ['Verwalter', 'Verwalterin'], ['Abteilungsleiter', 'Abteilungsleiterin'], ['Gutsleiter', 'Gutsleiterin']],
-    pol: [['Anwärter', 'Anwärterin'], ['Hilfskraft', 'Hilfskraft'], ['Officer', 'Officer'], ['Sergeant', 'Sergeant'], ['Chief', 'Chief'], ['Captain', 'Captain'], ['Chief', 'Chief']],
-    sch: [['Praktikant', 'Praktikantin'], ['Hilfskraft', 'Hilfskraft'], ['Fachkraft', 'Fachkraft'], ['Stufenleiter', 'Stufenleiterin'], ['Schulleiter', 'Schulleiterin'], ['Fachbereichsleiter', 'Fachbereichsleiterin'], ['Direktor', 'Direktorin']],
-    med: [['Praktikant', 'Praktikantin'], ['Helfer', 'Helferin'], ['Fachkraft', 'Fachkraft'], ['Erste Kraft', 'Erste Kraft'], ['Praxisleiter', 'Praxisleiterin'], ['Oberarzt', 'Oberärztin'], ['Chefarzt', 'Chefärztin']],
+  de: { h: [['Lehrling', 'Lehrling'], ['Helfer', 'Helferin'], ['Geselle', 'Gesellin'], ['Vorarbeiter', 'Vorarbeiterin'], ['Meister', 'Meisterin'], ['Abteilungsleiter', 'Abteilungsleiterin'], ['Geschäftsführer', 'Geschäftsführerin']],
+    bau: [['Lehrling', 'Lehrling'], ['Bauhelfer', 'Bauhelferin'], ['Geselle', 'Gesellin'], ['Polier', 'Polierin'], ['Baumeister', 'Baumeisterin'], ['Bauleiter', 'Bauleiterin'], ['Geschäftsführer', 'Geschäftsführerin']],
+    l: [['Lehrling', 'Lehrling'], ['Aushilfe', 'Aushilfe'], ['Fachkraft', 'Fachkraft'], ['Erste Kraft', 'Erste Kraft'], ['Ladenleiter', 'Ladenleiterin'], ['Abteilungsleiter', 'Abteilungsleiterin'], ['Geschäftsführer', 'Geschäftsführerin']],
+    off: [['Lehrling', 'Lehrling'], ['Bürohilfe', 'Bürohilfe'], ['Sachbearbeiter', 'Sachbearbeiterin'], ['Teamleiter', 'Teamleiterin'], ['Büroleiter', 'Büroleiterin'], ['Abteilungsleiter', 'Abteilungsleiterin'], ['Direktor', 'Direktorin']],
+    farm: [['Lehrling', 'Lehrling'], ['Hofhelfer', 'Hofhelferin'], ['Landwirt', 'Landwirtin'], ['Vorarbeiter', 'Vorarbeiterin'], ['Verwalter', 'Verwalterin'], ['Betriebsleiter', 'Betriebsleiterin'], ['Gutsleiter', 'Gutsleiterin']],
+    pol: [['Anwärter', 'Anwärterin'], ['Wachhilfe', 'Wachhilfe'], ['Officer', 'Officer'], ['Sergeant', 'Sergeant'], ['Lieutenant', 'Lieutenant'], ['Captain', 'Captain'], ['Chief', 'Chief']],
+    sch: [['Praktikant', 'Praktikantin'], ['Schulhilfe', 'Schulhilfe'], ['Betreuer', 'Betreuerin'], ['Stufenleiter', 'Stufenleiterin'], ['Schulleiter', 'Schulleiterin'], ['Fachbereichsleiter', 'Fachbereichsleiterin'], ['Direktor', 'Direktorin']],
+    med: [['Praktikant', 'Praktikantin'], ['Praxishilfe', 'Praxishilfe'], ['Fachkraft', 'Fachkraft'], ['Erste Kraft', 'Erste Kraft'], ['Praxisleiter', 'Praxisleiterin'], ['Oberarzt', 'Oberärztin'], ['Chefarzt', 'Chefärztin']],
     rh: ['rechte Hand', 'rechte Hand'], tr: ['Trainee', 'Trainee'] },
-  en: { h: [['Apprentice'], ['Laborer'], ['Journeyman'], ['Foreman'], ['Master'], ['Department head'], ['Managing director']],
+  en: { h: [['Apprentice'], ['Helper'], ['Journeyman'], ['Foreman'], ['Master'], ['Department head'], ['Managing director']],
     bau: [['Apprentice'], ['Laborer'], ['Journeyman'], ['Site foreman'], ['Master builder'], ['Project manager'], ['Managing director']],
-    l: [['Apprentice'], ['Helper'], ['Clerk'], ['Shift lead'], ['Store manager'], ['Department head'], ['Managing director']],
-    off: [['Apprentice'], ['Assistant'], ['Clerk'], ['Team lead'], ['Office head'], ['Department head'], ['Director']],
-    farm: [['Apprentice'], ['Farmhand'], ['Farmer'], ['Foreman'], ['Farm manager'], ['Department head'], ['Estate manager']],
-    pol: [['Cadet'], ['Aide'], ['Officer'], ['Sergeant'], ['Chief'], ['Captain'], ['Chief']],
-    sch: [['Intern'], ['Aide'], ['Assistant'], ['Head of year'], ['Principal'], ['Head of department'], ['Superintendent']],
-    med: [['Intern'], ['Aide'], ['Assistant'], ['Lead assistant'], ['Practice manager'], ['Senior physician'], ['Chief physician']],
+    l: [['Apprentice'], ['Helper'], ['Clerk'], ['Shift lead'], ['Shop manager'], ['Department head'], ['Managing director']],
+    off: [['Apprentice'], ['Assistant'], ['Clerk'], ['Team lead'], ['Office manager'], ['Department head'], ['Director']],
+    farm: [['Apprentice'], ['Farmhand'], ['Farmer'], ['Foreman'], ['Farm manager'], ['Operations lead'], ['Estate manager']],
+    pol: [['Cadet'], ['Desk aide'], ['Officer'], ['Sergeant'], ['Lieutenant'], ['Captain'], ['Chief']],
+    sch: [['Intern'], ['School aide'], ['Assistant'], ['Head of year'], ['Principal'], ['Head of department'], ['Superintendent']],
+    med: [['Intern'], ['Practice aide'], ['Assistant'], ['Lead assistant'], ['Practice manager'], ['Senior physician'], ['Chief physician']],
     rh: ['right hand'], tr: ['Trainee'] } };
 const BERUF = { de: { arzt: ['Arzt', 'Ärztin'], vet: ['Tierarzt', 'Tierärztin'], apo: ['Apotheker', 'Apothekerin'], lehrer: ['Lehrer', 'Lehrerin'], kita: ['Erzieher', 'Erzieherin'], polizei: ['Polizist', 'Polizistin'], feuer: ['Feuerwehrmann', 'Feuerwehrfrau'], buero: ['Fachkraft', 'Fachkraft'] },
   en: { arzt: ['Doctor'], vet: ['Vet'], apo: ['Pharmacist'], lehrer: ['Teacher'], kita: ['Childcare worker'], polizei: ['Police officer'], feuer: ['Firefighter'], buero: ['Clerk'] } };
 const T = {
-  wer: L2('Wer führt hier', 'Who runs it'), zu: L2('zu', 'close'), mehr: L2('Alle zeigen', 'Show all'), frei: L2('Neue Stelle: {r} – noch frei', 'New position: {r} – still open'),
+  wer: L2('Wer führt hier', 'Who’s in charge'), zu: L2('Weniger', 'Show less'), mehr: L2('Alle zeigen', 'Show all'), frei: L2('Neue Stelle: {r} – noch zu haben', 'New position: {r} – still open'),
   gk: L2('kleiner Betrieb', 'small business'), gm: L2('mittlerer Betrieb', 'mid-size business'), gg: L2('großer Betrieb', 'large business'), stellen: L2('{n} Stellen', '{n} jobs'), stelle1: L2('1 Stelle', '1 job'),
   chef: L2('Chef', 'Boss'), chefin: L2('Chefin', 'Boss'), pacht: L2('Pächter', 'Leaseholder'), pachtf: L2('Pächterin', 'Leaseholder'),
   grp: { de: [['Lehrling', 'Lehrlinge'], ['Hilfskraft', 'Hilfskräfte'], ['Fachkraft', 'Fachkräfte']], en: [['apprentice', 'apprentices'], ['helper', 'helpers'], ['skilled worker', 'skilled workers']] },
-  pfOk: L2('{b}: {n}', '{b}: {n}'), vert: L2('Vertretung aus Riverbend kommt mit dem Bus · Betrieb 80\u00a0%', 'A stand-in from Riverbend comes by bus · runs at 80\u00a0%'),
-  sucht: L2('Fogwick sucht eine eigene Kraft: {b} ({q})', 'Fogwick is looking for its own {b} ({q})'), schon: L2('Noch Schonfrist: Betrieb läuft auf 100\u00a0%', 'Grace period: still runs at 100\u00a0%'),
+  pfOk: L2('{b}: {n}', '{b}: {n}'), vert: L2('Vertretung kommt mit dem Bus aus Riverbend · läuft auf 80\u00a0%', 'A stand-in comes by bus from Riverbend · runs at 80\u00a0%'),
+  sucht: L2('Fogwick wünscht sich eine eigene {b} ({q})', 'Fogwick would love a {b} of its own ({q})'), schon: L2('Schonfrist: läuft vorerst weiter auf 100\u00a0%', 'Grace period: still runs at 100\u00a0% for now'),
   q: { arzt: L2('Doktortitel', 'doctorate'), vet: L2('College', 'college'), apo: L2('College', 'college'), lehrer: L2('College', 'college'), kita: L2('Fachkurs Kindergarten', 'childcare course'), polizei: L2('Matura + Polizei-Kurs', 'diploma + police course'), feuer: L2('Gesellenbrief', 'journeyman papers'), buero: L2('Matura', 'high school diploma') },
-  bei: L2('{r} bei {b}', '{r} at {b}'), lauf: L2('Laufbahn', 'Career'), naechst: L2('{r} – es fehlt: {f}', '{r} – missing: {f}'), punkte: L2('{n} Punkte', '{n} points'),
-  f_stelle: L2('eine freie Stelle', 'an open position'), f_punkte: L2('noch {n} Punkte', '{n} more points'), f_meister: L2('Meisterbrief, Matura oder viel Fleiß', 'master papers, a diploma or real hard work'),
+  bei: L2('{r} bei {b}', '{r} at {b}'), lauf: L2('Laufbahn', 'Career'), naechst: L2('{r} – dazu fehlt: {f}', '{r} – still needs: {f}'), punkte: L2('{n} Punkte', '{n} points'),
+  f_stelle: L2('eine freie Stelle', 'an open position'), f_punkte: L2('noch {n} Punkte', '{n} more points'), f_meister: L2('Meisterbrief, Matura oder viel Fleiß', 'master papers, a diploma or plenty of hard work'),
   f_bildung: L2('College oder Meisterbrief mit Erfahrung', 'college, or master papers and experience'), f_gross: L2('ein größerer Betrieb', 'a bigger business'), f_pflicht: L2('der Pflicht-Abschluss', 'the required training'),
-  oben: L2('ganz oben angekommen', 'made it to the top'), garantie: L2('Lohn wie vor der Umstellung', 'pay as before the change'),
-  nBef: L2('{n} ist jetzt {r} bei {b}.', '{n} is now {r} at {b}.'), nEmpf: L2('Eine Kollegin hat ein gutes Wort eingelegt.', 'A colleague put in a good word.'), nTreue: L2('Hat hier als Lehrling angefangen.', 'Started here as an apprentice.'),
-  bunBef: L2('{n} Beförderungen', '{n} promotions'), arztZeit: L2('lange Tage, 1 Bereitschaft je Woche', 'long days, on call once a week'),
-  mem: { de: { s_m_lbTreue: 'der Betrieb hat den Meisterkurs bezahlt ({b})', s_m_lbKurs_polizei: 'den Polizei-Kurs im Dienst bestanden', s_m_lbKurs_kita: 'den Fachkurs Kindergarten neben der Arbeit geschafft', s_l_lbKurs: 'Meisterkurs (Betrieb)' },
-    en: { s_m_lbTreue: 'the business paid for the master course ({b})', s_m_lbKurs_polizei: 'passed the police course on the job', s_m_lbKurs_kita: 'finished the childcare course while working', s_l_lbKurs: 'Master course (business)' } } };
+  oben: L2('ganz oben angekommen', 'made it to the top'), garantie: L2('Lohn bleibt wie vor der Umstellung', 'pay stays as it was before the change'),
+  nBef: L2('{n} ist jetzt {r} bei {b}.', '{n} is now {r} at {b}.'), nEmpf: L2('Eine Kollegin hat ein gutes Wort eingelegt.', 'A colleague put in a good word.'), nTreue: L2('Hat hier einmal als Lehrling angefangen.', 'Started out here as an apprentice.'),
+  bunBef: L2('{n} Beförderungen', '{n} promotions'), arztZeit: L2('lange Tage, 1× Bereitschaft die Woche', 'long days, on call once a week'),
+  mem: { de: { s_m_lbTreue: 'bekam den Meisterkurs vom Betrieb bezahlt ({b})', s_m_lbKurs_polizei: 'hat den Polizei-Kurs im Dienst bestanden', s_m_lbKurs_kita: 'hat den Fachkurs Kindergarten neben der Arbeit geschafft', s_l_lbKurs: 'Meisterkurs (Betrieb)' },
+    en: { s_m_lbTreue: 'had the master course paid for by the business ({b})', s_m_lbKurs_polizei: 'passed the police course on the job', s_m_lbKurs_kita: 'finished the childcare course while working', s_l_lbKurs: 'Master course (business)' } } };
 /* LW3-3-TEXT Ende */
 const lang = () => (W.LANG === 'en' ? 'en' : 'de');
 const tx = (o, v) => { let s0 = o ? o[lang()] : ''; if (v) s0 = fill(s0, v); return s0; };

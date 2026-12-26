@@ -116,15 +116,15 @@
   const loc = (o, l) => { const r = {}; for (const k in o || {}) r[k] = o[k] && typeof o[k] === 'object' && o[k].de != null ? o[k][l] : o[k]; return r; };
   const uhrTxt = (h, l) => l === 'en' ? ((h % 12) || 12) + ((h < 12) ? ' AM' : ' PM') : fmt(TX.de.uhr, { h });
   /* LW3-6-TEXT Anfang: Traum-Ersatzwege (Plan V5) – {n} Vorname, {x} Traum, {w} Ersatz-Ort, {j} Beruf */
-  Object.assign(TX.de, { ersatz: '{n} wartet nicht auf einen richtigen Ort und übt eben {w} – {x}.', beruf: '{n} macht aus dem Traum einen Beruf: {j}.', hobby: '{n} behält den Traum als Hobby – für den Feierabend.', wieder: '{n} hat endlich einen richtigen Ort zum Üben – der Traum lebt wieder.' });
-  Object.assign(TX.en, { ersatz: '{n} isn’t waiting for a proper place and practices {w} instead – {x}.', beruf: '{n} is turning the dream into work: {j}.', hobby: '{n} is keeping the dream as a hobby – for after work.', wieder: '{n} finally has a proper place to practice – the dream is alive again.' });
+  Object.assign(TX.de, { ersatz: 'Kein Platz für den Traum „{x}“? {n} übt eben {w}.', beruf: '{n} macht aus dem Traum einen Beruf: {j}.', hobby: '{n} behält den Traum als Hobby – für die schönen Stunden nach Feierabend.', wieder: '{n} hat endlich einen richtigen Ort zum Üben – der Traum lebt wieder auf.' });
+  Object.assign(TX.en, { ersatz: 'No place for the “{x}” dream yet? {n} practices {w} anyway.', beruf: '{n} is turning the dream into a job: {j}.', hobby: '{n} is keeping the dream as a hobby – for the good hours after work.', wieder: '{n} finally has a proper place to practice – the dream is alive again.' });
   const ERSATZ_W = { kicker: L('auf der Wiese hinterm Haus', 'on the field behind the house'), puck: L('auf dem zugefrorenen Gartenteich', 'on the frozen garden pond'), bmx: L('auf dem Feldweg', 'on the dirt track'),
-    taenzer: L('in der Einfahrt', 'in the driveway'), kegler: L('mit Dosen im Hof', 'with tin cans in the yard'), musiker: L('in der Garage', 'in the garage'), koch: L('in der eigenen Küche', 'in their own kitchen'),
-    maler: L('am Küchentisch', 'at the kitchen table'), autor: L('am Küchentisch', 'at the kitchen table'), sterne: L('auf dem Dach', 'up on the roof'), tueftler: L('im Schuppen', 'in the shed'), gaertner: L('im Vorgarten', 'in the front yard') };
-  const BERUF = { kicker: [['schule'], L('Sportlehrer', 'PE teacher')], puck: [['schule'], L('Sportlehrer', 'PE teacher')], bmx: [['schule'], L('Sportlehrer', 'PE teacher')], taenzer: [['schule', 'disco'], L('Tanzlehrerin', 'dance teacher')],
-    kegler: [['bowling', 'wirtshaus'], L('Bahnwart im Kegelsport', 'lane keeper')], musiker: [['schule', 'disco'], L('Musiklehrer', 'music teacher')], koch: [['wirtshaus', 'imbiss', 'cafe'], L('Koch', 'cook')],
-    maler: [['schreinerei', 'baumarkt'], L('Schildermaler', 'sign painter')], autor: [['schule'], L('Deutschlehrer', 'English teacher')], sterne: [['sternwarte', 'schule'], L('Lehrer für Naturkunde', 'science teacher')],
-    tueftler: [['werkstatt', 'schreinerei', 'landmaschinen'], L('Mechaniker', 'mechanic')], gaertner: [['hof', 'muehle'], L('Gärtner auf dem Hof', 'farmhand gardener')] };
+    taenzer: L('in der Einfahrt', 'in the driveway'), kegler: L('mit Blechdosen im Hof', 'with tin cans in the yard'), musiker: L('in der Garage', 'in the garage'), koch: L('in der eigenen Küche', 'in their own kitchen'),
+    maler: L('am Küchentisch', 'at the kitchen table'), autor: L('am Küchentisch', 'at the kitchen table'), sterne: L('nachts auf dem Dach', 'up on the roof at night'), tueftler: L('im Schuppen', 'in the shed'), gaertner: L('im Vorgarten', 'in the front yard') };
+  const BERUF = { kicker: [['schule'], L('Sport unterrichten', 'teaching PE')], puck: [['schule'], L('Sport unterrichten', 'teaching PE')], bmx: [['schule'], L('Sport unterrichten', 'teaching PE')], taenzer: [['schule', 'disco'], L('Tanzstunden geben', 'teaching dance')],
+    kegler: [['bowling', 'wirtshaus'], L('die Kegelbahn betreuen', 'looking after the lanes')], musiker: [['schule', 'disco'], L('Musik unterrichten', 'teaching music')], koch: [['wirtshaus', 'imbiss', 'cafe'], L('für Gäste kochen', 'cooking for guests')],
+    maler: [['schreinerei', 'baumarkt'], L('Schilder malen', 'painting signs')], autor: [['schule'], L('Deutsch unterrichten', 'teaching English')], sterne: [['sternwarte', 'schule'], L('Naturkunde unterrichten', 'teaching science')],
+    tueftler: [['werkstatt', 'schreinerei', 'landmaschinen'], L('Maschinen reparieren', 'fixing machines')], gaertner: [['hof', 'muehle'], L('Gärtnern auf dem Hof', 'gardening on the farm')] };
   /* LW3-6-TEXT Ende */
 
   // ---------- Host ----------

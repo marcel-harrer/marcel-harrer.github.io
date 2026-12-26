@@ -119,14 +119,14 @@ const GEDTX = { de: { gd_a_jo: 'Die Stelle in {b}, {w}.', gd_21: 'Weißt du noch
 /* LW3-4-TEXT Anfang: Lehrstelle anbieten (16–17, Lehre-Weg), Stufe/Anspruch in der Liste */
 const T4 = {
   knopfL: L('Lehrstelle anbieten', 'Offer an apprenticeship'), knopfLK: L('Lehrstelle', 'Apprenticeship'), titelL: L('Lehrstelle anbieten', 'Offer an apprenticeship'),
-  lH: L('{n} sucht eine Lehrstelle. Eine Lehre dauert 2 Jahre, danach gibt es den Gesellenbrief.', '{n} is looking for an apprenticeship. It takes 2 years, then come the journeyman papers.'),
-  hL: L('Betriebe mit Lehrstelle', 'Businesses with an apprenticeship'), keineL: L('Gerade bildet niemand mit freier Stelle aus.', 'No business with an open spot is training anyone right now.'),
+  lH: L('{n} sucht eine Lehrstelle. Zwei Jahre Lehre, dann gibt es den Gesellenbrief.', '{n} is looking for an apprenticeship: two years, then the journeyman papers.'),
+  hL: L('Hier ist eine Lehrstelle frei', 'Open apprenticeships'), keineL: L('Im Moment hat kein Betrieb eine Lehrstelle frei.', 'No business has an apprenticeship open right now.'),
   frL: L('{n} eine Lehrstelle bei {b} anbieten?', 'Offer {n} an apprenticeship at {b}?'), zL: L('Lehre als {f} · 2 Jahre, dann Gesellenbrief', 'Apprentice {f} · 2 years, then journeyman papers'),
   lehreAls: L('Lehre als {f}', 'apprentice {f}'), als: L('als {r}', 'as {r}'),
-  lJa: L('Eine richtige Lehrstelle? Bei {b}? Ja! Danke, {name}.', 'A real apprenticeship? At {b}? Yes! Thank you, {name}.'),
-  lJa2: L('Gut, ich fang bei {b} an. Ich geb mir Mühe.', 'Okay, I’ll start at {b}. I’ll do my best.'),
+  lJa: L('Eine richtige Lehrstelle? Bei {b}? Und ob! Danke, {name}.', 'A real apprenticeship? At {b}? You bet! Thank you, {name}.'),
+  lJa2: L('Gut, ich fang bei {b} an. Ich geb mein Bestes.', 'All right, I’ll start at {b}. I’ll give it my best.'),
   lToast: L('{n} beginnt eine Lehre bei {b}.', '{n} starts an apprenticeship at {b}.'),
-  stufe: L('Da müsste ich wieder weiter unten anfangen. Hier bin ich schon weiter.', 'I’d have to start lower down again. I’ve got further than that here.')
+  stufe: L('Lieb gemeint – aber dort finge ich weiter unten an als hier.', 'Kind of you – but I’d be starting lower there than I am here.')
 };
 /* LW3-4-TEXT Ende */
 NEIN.stufe = T4.stufe;   /* LW3-4 */

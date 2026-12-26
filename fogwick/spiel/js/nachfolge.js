@@ -130,19 +130,19 @@ function tag() { const S0 = S(); if (!S0 || !S0.b) return; const d = day(); for 
 // ---------- LW3-4: Aufgeben → Angebot an die rechte Hand, Pacht-Tausch, zweiter Anlauf, rechte Hand ab 55 (Plan 4.2, 4.3) ----------
 /* LW3-4-TEXT Anfang */
 const T4 = {
-  aufgRh: L('{a} gibt {b} ab. {n}, bisher die rechte Hand, führt den Laden weiter.', '{a} steps back from {b}. {n}, the right hand so far, keeps the shop going.'),
-  aufg: L('{a} gibt {b} ab – {n} aus dem Team übernimmt.', '{a} hands over {b} – {n} from the team takes over.'),
-  zu: L('{a} macht {b} zu, bevor es schlimmer wird.', '{a} closes {b} before things get worse.'),
-  warn: L('{a} kommt mit {b} gerade kaum über die Runden.', '{a} is barely scraping by with {b} right now.'),
-  pfl: L('{n} übernimmt die Pacht von {b} – mit dem passenden Abschluss. {a} bekommt ein Jahr lang einen Anteil.', '{n} takes over the lease of {b} – with the right qualification. {a} gets a share for a year.'),
+  aufgRh: L('{a} legt {b} in vertraute Hände: {n}, bisher die rechte Hand, führt weiter.', '{a} leaves {b} in trusted hands: {n}, the right hand so far, carries on.'),
+  aufg: L('{a} gibt {b} weiter – {n} aus dem Team übernimmt.', '{a} hands over {b} – {n} from the team takes over.'),
+  zu: L('{a} schließt {b} – schweren Herzens, aber rechtzeitig.', '{a} closes {b} – with a heavy heart, but in good time.'),
+  warn: L('{a} kommt mit {b} gerade nur knapp über die Runden.', '{a} is only just getting by with {b} right now.'),
+  pfl: L('{n} hat den passenden Abschluss und pachtet jetzt {b}. {a} bekommt ein Jahr lang einen Anteil.', '{n} has the right training and now leases {b}. {a} keeps a share for a year.'),
   rhNf: L('Soll {b} einmal von {n} übernehmen', 'Set to take over {b} from {n} one day'),
-  bunA: L('{n} Läden in neuen Händen', '{n} shops in new hands'), bunZ: L('{n} Läden aufgegeben', '{n} shops given up'), bunW: L('{n} Läden in Not', '{n} shops struggling')
+  bunA: L('{n} Läden in neuen Händen', '{n} shops in new hands'), bunZ: L('{n} Läden geschlossen', '{n} shops closed'), bunW: L('{n} Läden mit Sorgen', '{n} shops having a hard time')
 };
 const MEM4 = {
-  de: { s_m_nfAbgabe: 'hat {b} an {n} abgegeben – arbeitet dort weiter', s_m_nfZu: 'hat den Laden aufgegeben ({b})', s_m_nfAnlauf: 'zweiter Anlauf ({b}) – diesmal mit Polster',
-    s_m_nfPflAlt: 'hat die Pacht an {n} abgegeben – der Laden braucht einen Abschluss', s_m_nfRh: 'ist jetzt die rechte Hand – soll {b} einmal übernehmen' },
-  en: { s_m_nfAbgabe: 'handed {b} over to {n} – still works there', s_m_nfZu: 'gave up the shop ({b})', s_m_nfAnlauf: 'second try ({b}) – with a cushion this time',
-    s_m_nfPflAlt: 'handed the lease to {n} – the place needs a qualification', s_m_nfRh: 'is the right hand now – set to take over {b} one day' } };
+  de: { s_m_nfAbgabe: 'hat {b} an {n} abgegeben – arbeitet dort weiter', s_m_nfZu: 'hat {b} schweren Herzens geschlossen', s_m_nfAnlauf: 'wagt einen zweiten Anlauf ({b}) – diesmal mit Polster',
+    s_m_nfPflAlt: 'hat die Pacht an {n} weitergegeben – dort braucht es den passenden Abschluss', s_m_nfRh: 'ist jetzt die rechte Hand – soll {b} einmal übernehmen' },
+  en: { s_m_nfAbgabe: 'handed {b} over to {n} – still works there', s_m_nfZu: 'closed {b} with a heavy heart', s_m_nfAnlauf: 'is giving it a second try ({b}) – with a cushion this time',
+    s_m_nfPflAlt: 'passed the lease on to {n} – the place needs the right training', s_m_nfRh: 'is the right hand now – set to take over {b} one day' } };
 /* LW3-4-TEXT Ende */
 function i18n4() { const I = W.I18N; if (!I || !I.de) return false; if (!I.de.s_m_nfAbgabe) { Object.assign(I.de, MEM4.de); if (I.en) Object.assign(I.en, MEM4.en); } return true; }
 const zaehl = k => { const s = S(); if (!s) return; const o = s.lw3n || (s.lw3n = {}); o['nf_' + k] = (o['nf_' + k] || 0) + 1; };
