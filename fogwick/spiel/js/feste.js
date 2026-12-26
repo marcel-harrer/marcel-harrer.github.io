@@ -15,6 +15,7 @@ const T = 16, TPH = 6, JAHR = 48, MD = 4;
 const L = (de, en) => ({ de, en }), FT = () => window.FESTTXT || {};
 const tx = o => { const s = o == null ? '' : typeof o === 'string' ? o : (o[window.LANG] || o.de || ''); return window.pName ? window.pName(s) : s; };
 const fill = (s, p) => { if (p) for (const k in p) s = s.split('{' + k + '}').join(p[k]); return s; };
+const beideL = f => { const o = window.LANG; try { window.LANG = 'de'; const de = f(); window.LANG = 'en'; return { de, en: f() }; } finally { window.LANG = o; } };   /* LW3-9: Gazette-Zeile in beiden Sprachen (Stapel folgt dem Sprachwechsel) */
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const S = () => window.G && G.S, safe = (f, d) => { try { return f(); } catch (e) { return d; } };
 const dJ = d => ((d % JAHR) + JAHR) % JAHR, jahr = d => 1985 + Math.floor((Math.floor(d / MD) + 2) / 12), fj = d => 1985 + Math.floor(d / JAHR);   // fj = Fest-Jahr (März–Februar): Schlüssel für Wahl/Ablauf, damit die Tanne am 1. Jan. dieselbe bleibt
@@ -181,9 +182,9 @@ function funken(c, ms) { const s = S(), L0 = s.people.filter(p => p.act && p.act
 // ---------- Zeitung am Morgen danach (Glocke / Gazette-Zeile) ----------
 function zeitung() { const s = S(), f = st(); if (!f.gz.length || !window.NEWS) return; const h = stunde();
   for (const g of f.gz.slice()) { if (s.day < g.d || (s.day === g.d && h < (g.h || 7))) continue; f.gz.splice(f.gz.indexOf(g), 1); const Z = FT().gz || {}, kopf = tx(FT().gzKopf) + ': ';
-    if (g.k === 'frostlight') { add(kopf + tx(Z.frostlight[g.w])); add(kopf + tx(Z.frostZusatz)); if (g.n) add(kopf + fill(tx(Z.frostEinsam), { n: g.n })); }
-    if (g.k === 'lastnight') { add(kopf + fill(tx(Z.lastnight[g.w]), { j1: g.y + 1 })); const r = g.r || rueckblick(g.y); add(kopf + fill(tx(Z.rueckKopf), { j: g.y }) + ' – ' + fill(tx(Z.rueckZeile), r)); } } }
-function add(t) { safe(() => NEWS.add({ k: 'fest_gz', cat: 'meldung', ic: 'fest', col: 'blau', t })); }
+    if (g.k === 'frostlight') { add(() => tx(FT().gzKopf) + ': ' + tx(Z.frostlight[g.w])); add(() => tx(FT().gzKopf) + ': ' + tx(Z.frostZusatz)); if (g.n) add(() => tx(FT().gzKopf) + ': ' + fill(tx(Z.frostEinsam), { n: g.n })); }
+    if (g.k === 'lastnight') { add(() => tx(FT().gzKopf) + ': ' + fill(tx(Z.lastnight[g.w]), { j1: g.y + 1 })); const r = g.r || rueckblick(g.y); add(() => tx(FT().gzKopf) + ': ' + fill(tx(Z.rueckKopf), { j: g.y }) + ' – ' + fill(tx(Z.rueckZeile), r)); } } }
+function add(t) { const tt = typeof t === 'function' ? beideL(t) : t; /* LW3-9 */ safe(() => NEWS.add({ k: 'fest_gz', cat: 'meldung', ic: 'fest', col: 'blau', t: tt })); }
 function rueckblick(y) { const s = S(), f = st(), a = f.jahrStart && f.jahrStart.y === y ? f.jahrStart : { pop: s.people.length, b: s.b.length, fest: s.festN || 0 };
   const fr = f.lauf['frostlight' + y], mom = fr && fr.an ? tx(FT().name.frostlight) + ', ' + tx(L('3. Dezember', 'December 3')) : tx(L('Der erste Schnee', 'The first snow'));
   return { n: Math.max(0, s.people.length - a.pop), b: Math.max(0, s.b.length - a.b), f: Math.max(0, (s.festN || 0) - a.fest) + (fr && fr.an ? 1 : 0) + 1, moment: mom }; }

@@ -16,6 +16,7 @@ const en = () => window.LANG === 'en' || document.documentElement.lang === 'en',
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const safe = (f, d) => { try { return f(); } catch (e) { return d; } };
 const fill = (s, o) => String(s).replace(/\{(\w+)\}/g, (m, k) => (o && o[k] != null ? o[k] : m));
+const fillB = (de, en, o) => ({ de: fill(de, o), en: fill(en, o) });   /* LW3-9: Stapel-Zeilen zweisprachig (vorher fest in der Sprache beim Entstehen) */
 const fmt = v => String(Math.round(Math.abs(v))).replace(/\B(?=(\d{3})+(?!\d))/g, en() ? ',' : '.');
 const sg = v => (v >= 0.5 ? '+' : v <= -0.5 ? '−' : '') + fmt(v);
 const toast = m => safe(() => window.ui && ui.toast && ui.toast(m));
@@ -77,11 +78,11 @@ function assign(b, mig) { const o = ownId(b), d = D();
   return neu(b, 0); }
 function sync(mig) { const d = D(); if (!d) return; const s = S(), wasN = d.l.length;
   for (const f of d.l) f.mem = f.mem.filter(id => { const b = bOf(id); if (!b || !b.firma || b.firma.fid !== f.id) return false; if (ownId(b) !== f.own) { delete b.firma.fid; return false; } return true; });
-  for (const b of s.b) if (b.firma && (!b.firma.fid || !fOf(b.firma.fid) || !fOf(b.firma.fid).mem.includes(b.id))) { const was = b.firma.fid; delete b.firma.fid; const f = assign(b, mig); if (!mig && !was && f.mem.length === 1 && f.own) { const p = pOf(f.own); news(fill(L('{n} gründet die Firma „{f}“.', '{n} founds the company “{f}”.'), { n: pName(p), f: f.name })); } }
+  for (const b of s.b) if (b.firma && (!b.firma.fid || !fOf(b.firma.fid) || !fOf(b.firma.fid).mem.includes(b.id))) { const was = b.firma.fid; delete b.firma.fid; const f = assign(b, mig); if (!mig && !was && f.mem.length === 1 && f.own) { const p = pOf(f.own); news(fillB('{n} gründet die Firma „{f}“.', '{n} founds the company “{f}”.', { n: pName(p), f: f.name })); } }
   const weg = d.l.filter(f => !f.mem.length); d.l = d.l.filter(f => f.mem.length);
   for (const b of s.b) if (b.vb != null) { const f = fOf(b.vb); if (!f || f.own || b.firma || b.betrieb !== 'stadt' || b.eigen) vbWeg(b); }   /* Anschluss-Betrag zurück */   /* 32-FIRMA: Angeschlossene prüfen (Firma weg, verpachtet, selbst Firma geworden) */
   for (const f of d.l) f.pa = (f.pa || []).filter(x => fOf(x.f));
-  if (!mig) for (const f of weg) news(fill(L('Die Firma „{f}“ ist erloschen – die Betriebe laufen weiter.', 'The company “{f}” has dissolved – the businesses carry on.'), { f: f.name }), 'gelb');
+  if (!mig) for (const f of weg) news(fillB('Die Firma „{f}“ ist erloschen – die Betriebe laufen weiter.', 'The company “{f}” has dissolved – the businesses carry on.', { f: f.name }), 'gelb');
   void wasN; }
 function migrate() { const d = D(); if (!d) return; neuAnfang(); if (d.mig) return; sync(true); d.mig = 1; rentDay(true); brauerei(); }
 // 32-FIRMA (Marcel 24.12.): Neuer Anfang – beim ersten Laden mit dem Firmen-Menü werden ALLE bestehenden Firmen aufgelöst. Gebäude, Pacht, Personal,
@@ -186,7 +187,7 @@ function askDay() { const d = D(), day = S().day;
     if (x.k === 'fusion') { const o = pOf(A.own), ob = pOf(B.own); if (!o || A.mem.length + B.mem.length > CFG.bewMax) continue; let ein = 0;
       for (const id of B.mem) { const b = bOf(id); if (b && b.firma) { ein += b.firma.ein || 0; b.firma.owner = o.id; } }
       if (ob) { ob.geld = (ob.geld || 0) + ein; o.geld = Math.max(0, (o.geld || 0) - ein); }   // fair: Einlage wird ausgezahlt
-      sync(false); cache.k = ''; news(fill(L('„{b}“ gehört jetzt zu „{a}“ von {n}.', '“{b}” now belongs to “{a}” of {n}.'), { a: A.name, b: B.name, n: o.first })); }
+      sync(false); cache.k = ''; news(fillB('„{b}“ gehört jetzt zu „{a}“ von {n}.', '“{b}” now belongs to “{a}” of {n}.', { a: A.name, b: B.name, n: o.first })); }
     if (x.k === 'anfr') { const o = pOf(B.own); if (!o) continue; const ok = verbunden(A, B) || B.mem.every(id => { const b = bOf(id); return b && b.firma && !(b.firma.ws > 0); });
       post({ kind: 'info', firma: 0, who: pName(o), pid: o.id, title: ok ? fill(L('{n}: Ja zur Partnerschaft', '{n}: yes to the partnership'), { n: o.first }) : fill(L('{n}: lieber nicht', '{n}: rather not'), { n: o.first }),
         lines: [ok ? fill(L('„{b}“ und „{a}“ – das passt. Ab Tag {d} arbeiten wir zusammen.', '“{b}” and “{a}” – that fits. From day {d} we work together.'), { a: A.name, b: B.name, d: day + CFG.partVor }) : fill(L('Gerade läuft bei „{b}“ nicht alles rund. Frag mich später noch einmal.', 'Things are not running smoothly at “{b}” right now. Ask me again later.'), { b: B.name })] });
@@ -221,7 +222,7 @@ function kaufChoices(it, fin) { const p = pOf(it.pid), b = bOf(it.bau); if (!p |
       b.eigen = p.id; b.betrieb = 'pacht'; b.paechter = p.id; safe(() => window.GED && GED.tat(p, 'pa', { t: b.t }));   /* 30-STIMME: Kauf-Brief Ja = große Tat */ p.mood = Math.min(10, (p.mood || 0) + 3); p.glow = 3; safe(() => SIM.bubble(p, 'herz', true));
       safe(() => window.LW && LW.pruefe && LW.pruefe(p)); safe(() => window.SND && SND.play('geld')); cache.k = '';
       toast(fill(L('„{b}“ gehört jetzt {n}. Im Grundbuch steht ein neuer Name.', '“{b}” now belongs to {n}. A new name in the land register.'), { b: bn(b), n: p.first }));
-      news(fill(L('{n} hat „{b}“ gekauft – ihr eigener Laden.', '{n} has bought “{b}” – a shop of their own.'), { n: pName(p), b: bn(b) })); }) },
+      news(fillB('{n} hat „{b}“ gekauft – ihr eigener Laden.', '{n} has bought “{b}” – a shop of their own.', { n: pName(p), b: bn(b) })); }) },
     { id: 'nein', label: L('Nein, die Stadt behält es', 'No, the town keeps it'), run: () => fin(1, () => { p.kaufNein = S().day; }) }]; }
 
 // ---------------------------------------------------------------- Earl-Fehler: Rentner und Betriebe

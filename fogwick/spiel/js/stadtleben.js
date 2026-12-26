@@ -19,7 +19,8 @@
   const S = () => G.S, tick = () => SIM.S.tick, hour = () => G.S.time * 24, dayF = () => G.S.day + G.S.time;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const pname = () => { const P = window.player && player(); return P && P.name ? P.name : ''; };
-  const pn = s => window.pName ? window.pName(s) : String(s).split(', {name}').join('').split('{name}').join('');   // Spielername wie in allen Briefen (i18n.js)
+  const pn = s => window.pName ? window.pName(s) : String(s).split(', {name}').join('').split('{name}').join('');
+  const zweiL = f => { const o = window.LANG; try { window.LANG = 'de'; const d = f(); window.LANG = 'en'; const e = f(); return d && typeof d === 'object' && e && typeof e === 'object' ? { de: d.de, en: e.en } : d; } finally { window.LANG = o; } };   /* LW3-9: Zeile in beiden Sprachen bauen (Gebäudenamen über SIM.nm je Sprache) */   // Spielername wie in allen Briefen (i18n.js)
 
   // ---------- Spielstand ----------
   function SL() {
@@ -121,9 +122,9 @@
     for (const r in (B.roles || {})) { const p = B.roles[r]; if (!p) continue; if ((B.loose || []).includes(r)) { I.roles[r] = p; continue; } if (borrow(p, I, r)) I.roles[r] = p; }
     for (const r in (B.stat || {})) { const st = B.stat[r]; I.stat[r] = { look: LOOKS[st.look] || st.look, x: st.at[0], y: st.at[1] + 3, z: 0, dir: st.dir || 1, moving: 0, anim: 0, a: 1, path: null, v: 18, hat: st.hat }; }
     RUN.push(I); sl.cd[def.nr] = dayF() + (def.cool || 1); sl.seen[def.nr] = 1; sl.cnt[def.nr] = (sl.cnt[def.nr] || 0) + 1;
-    if (def.g === 'S' && window.NEWS) { const vis = NEWS.allowed(def.cat || 'szene'); if (vis) I.news = NEWS.add({ k: 'sl' + def.nr, cat: def.cat || 'szene', ic: def.ic, col: I.col, t: def.line ? def.line(B) : def.name, bun: def.bun || null, sid: I.sid, x: B.at[0], y: B.at[1], who: Object.values(B.roles || {}).filter(p => p && p.id).map(p => p.id) /* MELD: Personen für Faden, Filter „Leute“, Chip-Punkte */ }); }
+    if (def.g === 'S' && window.NEWS) { const vis = NEWS.allowed(def.cat || 'szene'); if (vis) I.news = NEWS.add({ k: 'sl' + def.nr, cat: def.cat || 'szene', ic: def.ic, col: I.col, t: def.line ? zweiL(() => def.line(B)) : def.name, /* LW3-9: Gebäudenamen je Sprache */ bun: def.bun || null, sid: I.sid, x: B.at[0], y: B.at[1], who: Object.values(B.roles || {}).filter(p => p && p.id).map(p => p.id) /* MELD: Personen für Faden, Filter „Leute“, Chip-Punkte */ }); }
     if (inView(B.at[0], B.at[1], -8) && !busy() && def.g === 'S' && NEWS.level !== 'ruhig') sfx('blase', B.at, 0.35);
-    today.push({ nr: def.nr, w: def.w || 1, t: def.line ? def.line(B) : def.name, d: G.S.day });
+    today.push({ nr: def.nr, w: def.w || 1, t: def.line ? zweiL(() => def.line(B)) : def.name, d: G.S.day });   /* LW3-9 */
     next(I); return I;
   }
   function roleP(I, r) { if (!r) return null; if (I.stat[r]) return I.stat[r]; const p = I.roles[r]; if (!p || I.lost[r]) return null; return p; }
@@ -252,7 +253,7 @@
     const sl = SL(); if (!sl) return; if ((window.STORY && STORY.tutorial) || (G.S.flags && G.S.flags.arrival) || (window.REGIE && REGIE.busy)) { evQ.length = 0; return; }   // Einführung und Kino-Momente haben Vorrang
     const b = budget();
     // Tagesrückblick „Heute in Fogwick“ (abends, die schönsten Szenen des Tages)
-    if (hour() >= 20 && sumDone !== G.S.day) { sumDone = G.S.day; const L = today.filter(x => x.d === G.S.day && byNr(x.nr) && byNr(x.nr).g === 'S').sort((a, b2) => b2.w - a.w).slice(0, 3); if (L.length >= 2 && window.NEWS) NEWS.add({ k: 'heute', cat: 'szene', ic: 'glocke', col: 'gelb', t: { de: 'Heute in Fogwick: ' + L.map(x => tx(x.t)).join(' · '), en: 'Today in Fogwick: ' + L.map(x => tx(x.t)).join(' · ') } }); }
+    if (hour() >= 20 && sumDone !== G.S.day) { sumDone = G.S.day; const L = today.filter(x => x.d === G.S.day && byNr(x.nr) && byNr(x.nr).g === 'S').sort((a, b2) => b2.w - a.w).slice(0, 3); if (L.length >= 2 && window.NEWS) NEWS.add({ k: 'heute', cat: 'szene', ic: 'glocke', col: 'gelb', t: { de: 'Heute in Fogwick: ' + L.map(x => x.t && x.t.de || tx(x.t)).join(' · '), en: 'Today in Fogwick: ' + L.map(x => x.t && x.t.en || tx(x.t)).join(' · ') } }); }   /* LW3-9: EN-Teil mit EN-Zeilen */
     if (today.length > 60) today.splice(0, today.length - 60);
     pendTick();
     // Ereignis-Auslöser (echte Meldungen der Simulation)
@@ -315,7 +316,7 @@
     const it = (S().post || []).find(x => x.id === rec.id), fill = s => pn(tx(s).replace(/\{(\w+)\}/g, (m, k) => rec.ctx && rec.ctx[k] != null ? rec.ctx[k] : m));
     if (it) { it.read = 1; it.title = (it.slBase || it.title) + ' – ' + L2('entschieden', 'decided'); it.lines = (it.lines || []).concat([fill(o ? o.res : '')]); }
     if (still) { G.post.add({ kind: 'info', who: rec.ctx && rec.ctx.n || '', title: L2('Frist abgelaufen: ', 'Deadline passed: ') + fill(o ? o.res : ''), lines: [fill(A && A.still || ''), fill(o ? o.res : '')].filter(Boolean) }); }
-    if (window.NEWS) NEWS.add({ k: 'antr' + rec.id, cat: 'antrag', ic: 'brief', col: 'blau', t: (still ? L2('Ohne Antwort: ', 'No answer: ') : L2('Entschieden: ', 'Decided: ')) + fill(o ? o.res : '') });
+    if (window.NEWS) { const fl = (s, l) => pn(String(s == null ? '' : typeof s === 'string' ? s : s[l] || s.de || '').replace(/\{(\w+)\}/g, (m, k) => rec.ctx && rec.ctx[k] != null ? rec.ctx[k] : m)), r0 = o ? o.res : ''; NEWS.add({ k: 'antr' + rec.id, cat: 'antrag', ic: 'brief', col: 'blau', t: { de: (still ? 'Ohne Antwort: ' : 'Entschieden: ') + fl(r0, 'de'), en: (still ? 'No answer: ' : 'Decided: ') + fl(r0, 'en') } }); }   /* LW3-9: zweisprachig statt fester Sprache beim Entstehen (englische Zeile im deutschen Stapel) */
     const sl = SL(); if (sl.ant.length > 12) sl.ant = sl.ant.filter(a => !a.done).concat(sl.ant.filter(a => a.done).slice(-6));
     updAnt();
   }

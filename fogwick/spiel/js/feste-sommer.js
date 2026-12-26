@@ -121,7 +121,7 @@ function abrechnung(dj, y, tagAbs) { const f = st(), art = f && f.lauf[tagAbs]; 
 function flohTakt() { const s = S(), f = st(); if (!s.fest || s.fest.art !== 'flohmarkt' || s.fest.end - s.tick > 2 || f.floh[s.day]) return; f.floh[s.day] = 1;
   const hh = new Map(); for (const p of s.people) { if ((p.age | 0) < 18 || !p.home || p.st === 'away' || !p.act || p.act.type !== 'fest') continue; if (!hh.has(p.home)) hh.set(p.home, p); }
   let n = 0; for (const p of [...hh.values()].slice(0, 14)) { const g = 15 + ((p.id * 31 + s.day * 7) % 26); if (typeof p.geld === 'number') p.geld += g; else p.geld = g; n++; }
-  if (n && window.NEWS) safe(() => NEWS.add({ k: 'fest_gz', cat: 'meldung', ic: 'fest', col: 'blau', t: tx(L('Fogwick Gazette', 'Fogwick Gazette')) + ': ' + tx(TX.flohGz).replace('{n}', n) })); }
+  if (n && window.NEWS) safe(() => NEWS.add({ k: 'fest_gz', cat: 'meldung', ic: 'fest', col: 'blau', t: { de: 'Fogwick Gazette: ' + String(TX.flohGz.de || '').replace('{n}', n), en: 'Fogwick Gazette: ' + String(TX.flohGz.en || TX.flohGz.de || '').replace('{n}', n) } })); }   /* LW3-9: zweisprachig */
 // Neon Night: ein paar Junge auf Rollschuhen fahren Runden über die Fläche (Figuren bleiben die normalen Bewohner; Bewegung über PEOPLE.go)
 let rundeT = -1;
 function neonTakt() { const s = S(); if (!s.fest || s.fest.art !== 'neon' || s.tick - rundeT < 2) return; rundeT = s.tick; const pid = FKAL.platzId(), I = pid && safe(() => HPLATZ.info(pid), null); if (!I || !I.kern) return;

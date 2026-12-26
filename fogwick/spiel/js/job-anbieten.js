@@ -270,7 +270,7 @@ function uebergabe(p, b, vonBrief) {   // Pacht an genau diese Person (bauaPacht
   if (L0.aj.at >= CFG.lehre && !b.jaR) { b.jaR = 1; safe(() => G().debug.fame(1, 'jobAngebot')); }   // langjährige Angestellte: +1 Ruf, einmal je Betrieb
   const f = sex(p) === 'f', d = DB(b), x = (b.x + (d.w || 1) / 2) * 16, y = (b.y + (d.h || 1) / 2) * 16, nm = safe(() => PE().name(p), p.first);
   safe(() => W.ALBUM && (W.ALBUM.wunsch || W.ALBUM.snap)('joba_' + p.id + '_' + b.id, x, y, tx(f ? T.albumF : T.album, { n: p.first, b: bn(b) })));
-  safe(() => W.NEWS && W.NEWS.add({ k: 'joba32', cat: 'antrag', ic: 'brief', col: 'gruen', t: tx(f ? T.newsF : T.newsM, { b: bn(b), n: nm }) }));
+  safe(() => W.NEWS && W.NEWS.add({ k: 'joba32', cat: 'antrag', ic: 'brief', col: 'gruen', t: (o => ({ de: fill(o.de, { b: bn(b), n: nm }), en: fill(o.en, { b: bn(b), n: nm }) }))(f ? T.newsF : T.newsM) }));   /* LW3-9: zweisprachig */
   safe(() => G().debug.stat(vonBrief ? 'jobPachtBrief' : 'jobPacht'));
   return true;
 }

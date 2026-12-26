@@ -45,6 +45,7 @@ const P = {   // alle Stellschrauben an einem Ort (Simulation sim_wohlstand.js p
   steuer: 0.12, stadtAnteil: 0.03,                 // Bewohner zahlt 12 % Lohnsteuer, die Gemeinde bekommt 3 % davon (≈ alter Wert 8 % von ~13 G)
   kMiete: 10, essen: 14, essenKind: 12, sozialF: 0.5, grund: 8, grundLohn: 0.06,
   sparBasis: 0.16, sparMin: 0, sparMax: 0.5,
+  schuldQ: 0.35, schuldMin: 0.15, schuldMax: 0.6,   /* LW3-9: Tilgungs-Anteil vom Überschuss bei Schulden mit Arbeit (0,35 + eigene Sparneigung − 0,16; Genießer ~0,19, Sparsame bis 0,6) */
   zinsF: 0.5, bankMarge: 0.03,                     // Sparzins an Bewohner = Satz × 0,5 · Stadt bekommt nur 3 % davon-Basis (sonst Kassen-Explosion)
   zuschussMax: 1200, antragAb: 1.5, antragMax: 0.4, gruenderMax: 0.3, erbeStadtMax: 1500, erbChMitFam: 0.0003, erbChOhneFam: 0.0006,
   wvVerfall: 0.0025, konsumRef: 140, konsumMin: 0.9, konsumMax: 1.2, konsumK: 0.25,
@@ -83,6 +84,7 @@ function sparquote(p, c) {
   if ((p.inc || 0) >= 4) q += 0.14; if ((p.age || 30) > 45) q += 0.04; if (c && c.kinder) q -= 0.05; if (p.ziel === 'haus' || p.ziel === 'laden') q += 0.06;
   if (root.ZL) q += root.ZL.sparPlus(p);   // 32-ZIEL: Haus fürs Alter ab 50 (+8 %)
   if (root.WG) q += root.WG.sparPlus(p);   /* LW3-1: Antrieb – arm + fleißig spart mehr, reich + bequem gibt mehr aus */
+  if (!root.SCHULD_AUS && (p.geld || 0) < 0 && (p.job || p.pacht) && !istKind(p)) return Math.max(Math.max(P.sparMin, Math.min(P.sparMax, q)), Math.max(P.schuldMin, Math.min(P.schuldMax, P.schuldQ + q - P.sparBasis)));   /* LW3-9: Schulden mit Arbeit – ein Teil des Überschusses tilgt (Konsum war fast nur der stille Rest-Konsum, kaum Ladenkäufe) */
   return Math.max(P.sparMin, Math.min(P.sparMax, q)); }
 
 // ---------- Fixkosten ----------

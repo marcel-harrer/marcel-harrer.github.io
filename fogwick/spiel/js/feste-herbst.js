@@ -12,6 +12,7 @@ const T = 16, JAHR = 48, TPH = 6;
 const S = () => window.G && G.S, safe = (f, d) => { try { return f(); } catch (e) { return d; } };
 const L = (de, en) => ({ de, en }), tx = o => { const v = o == null ? '' : typeof o === 'string' ? o : (o[window.LANG] || o.de || ''); return window.pName ? window.pName(v) : v; };
 const fill = (s, p) => { if (p) for (const k in p) s = s.split('{' + k + '}').join(p[k]); return s; };
+const beideL = f => { const o = window.LANG; try { window.LANG = 'de'; const de = f(); window.LANG = 'en'; return { de, en: f() }; } finally { window.LANG = o; } };   /* LW3-9: Gazette-Zeile in beiden Sprachen (Stapel folgt dem Sprachwechsel) */
 const dJ = d => ((d % JAHR) + JAHR) % JAHR, fj = d => 1985 + Math.floor(d / JAHR), stunde = () => S().time * 24;
 const B = (art, typen, p, ware) => ({ art, typen, p, ware });
 const DEF = {
@@ -74,13 +75,13 @@ function hoehepunkt() { const s = S(), f = st(), dj = dJ(s.day), h = stunde(), y
       if (id === 'bell') for (const p of s.people) if (typeof p.stress === 'number') p.stress = Math.max(0, p.stress - 10);
       safe(() => ui.banner(D.bannerFn ? D.bannerFn(y) : tx((T0().banner || {})[id]), id === 'hollow' ? '#ffb060' : id === 'bell' ? '#e8e0c8' : '#ffe08a'));
       try { window.SND && (SND.jingle && id !== 'bell' ? SND.jingle('fest') : SND.play('star')); } catch (e) { /* egal */ }
-      f.gz.push({ d: s.day + 1, id, w, y, sieger: id === 'harvest' ? sieger() : D.gzName ? safe(() => D.gzName(w, y), null) : null, z: D.gzZeile ? safe(() => D.gzZeile(y), null) : null }); } } }
+      f.gz.push({ d: s.day + 1, id, w, y, sieger: id === 'harvest' ? sieger() : D.gzName ? safe(() => D.gzName(w, y), null) : null, z: D.gzZeile ? safe(() => { const z = beideL(() => D.gzZeile(y)); return z.de ? z : null; }, null) : null });   /* LW3-9: Zeile in beiden Sprachen (alte Stände: String) */ } } }
 function ruhm(v) { const s = S(); if (window.G && G.debug && G.debug.fame) { try { G.debug.fame(v, 'fest'); return; } catch (e) { /* egal */ } } s.ansehen = (s.ansehen || 0) + v; }
 function sieger() { const s = S(); const hf = s.people.filter(p => { const b = p.job && safe(() => SIM.bOf(p.job), null); return b && (b.t === 'hof' || b.t === 'orchard' || b.t === 'farmstand'); }); if (!hf.length) return null; const p = hf[(Math.random() * hf.length) | 0]; return safe(() => PEOPLE.name(p), p.first); }
 function zeitung() { const s = S(), f = st(); if (!f.gz.length || !window.NEWS) return; const h = stunde();
   for (const g of f.gz.slice()) { if (s.day < g.d || (s.day === g.d && h < 7)) continue; f.gz.splice(f.gz.indexOf(g), 1); const Z = (T0().gz || {})[g.id]; if (!Z) continue; const kopf = tx(T0().gzKopf) + ': ';
-    const add = t => safe(() => NEWS.add({ k: 'fest_gz', cat: 'meldung', ic: 'fest', col: 'blau', t }));
-    add(kopf + (g.z || tx(Z.w[Math.min(g.w, Z.w.length - 1)]))); if (g.sieger && Z.sieger) add(kopf + fill(tx(Z.sieger), { n: g.sieger })); if (Z.wilma) add(kopf + tx(Z.wilma)); } }
+    const add = t => safe(() => NEWS.add({ k: 'fest_gz', cat: 'meldung', ic: 'fest', col: 'blau', t: typeof t === 'function' ? beideL(t) : t })), K = () => tx(T0().gzKopf) + ': ';   /* LW3-9: zweisprachig (g.z alter Stände bleibt String) */
+    add(g.z ? (typeof g.z === 'string' ? kopf + g.z : () => K() + tx(g.z)) : () => K() + tx(Z.w[Math.min(g.w, Z.w.length - 1)])); if (g.sieger && Z.sieger) add(() => K() + fill(tx(Z.sieger), { n: g.sieger })); if (Z.wilma) add(() => K() + tx(Z.wilma)); } }
 // ---------- Briefe (2 Tage vorher, nie als Fenster) ----------
 function rosie() { return safe(() => { const p = S().people.find(q => q.main && q.first === 'Rosie'); return p ? PEOPLE.name(p) : 'Rosie Crane'; }, 'Rosie Crane'); }
 function brief(k, B0, p) { const f = st(); if (!B0 || f.brief[k] || !window.G || !G.post || !G.post.add) return; f.brief[k] = 1; try { window.SND && SND.play('brief'); } catch (e) { /* egal */ }

@@ -134,6 +134,7 @@
     },
   };
   const lang = () => (root.LANG === 'en' ? 'en' : 'de');
+  const zweiN = f => { const o = root.LANG; try { root.LANG = 'de'; const de = f(); root.LANG = 'en'; return { de, en: f() }; } finally { root.LANG = o; } };   /* LW3-9: Text in beiden Sprachen */
   const tx = (k, o) => { let s = TX[lang()][k]; if (s == null) s = TX.de[k]; if (s == null) s = k; if (typeof s !== 'string') return s; for (const q in (o || {})) s = s.split('{' + q + '}').join(o[q]); return s; };
   const loc = o => (o && typeof o === 'object' ? (o[lang()] || o.de) : String(o == null ? '' : o));
   const fill = (s, o) => { s = String(s == null ? '' : s); for (const q in (o || {})) s = s.split('{' + q + '}').join(o[q]); return s; };
@@ -311,7 +312,7 @@
     else if (x.k === 'brief') { const pp = nb.pen.find(y => y.pid === (x.d && x.d.pid)), p = pp && (S.people || []).find(q => q && q.id === pp.pid); if (!p) return null;
       pp.n++; nb.stat.letters++; if (Number.isFinite(p.mood)) p.mood = Math.min(10, p.mood + 0.3); memo(S, p, pp, tn); { const pv = tx('pen_in'); lines.push(fill(Array.isArray(pv) ? pv[(pp.n - 1) % pv.length] : pv, { a: p.first, b: pp.b, t: tn })); } ic = 'brief'; }
     else return null;
-    return { from: o.id, k: x.k, ic, who, title: tx('post_t', { t: tn }), lines };
+    return { from: o.id, k: x.k, ic, who, title: tx('post_t', { t: tn }), tl: zweiN(() => tx('post_t', { t: tn })), lines };   /* LW3-9: tl = Stapel-Zeile zweisprachig */
   }
   const MEMTX = { de: { s_m_brieffreund: 'Brief vom Brieffreund aus {th} bekommen', s_th_nb_real: 'einer Partnerstadt' }, en: { s_m_brieffreund: 'got a letter from a pen pal in {th}', s_th_nb_real: 'a partner town' } };
   for (const o of ORTE) { MEMTX.de['s_th_nb_' + o.id] = o.name; MEMTX.en['s_th_nb_' + o.id] = o.name; }
@@ -332,7 +333,7 @@
   function bundle(res) {
     if (!res || !res.length) return null; if (res.length === 1) return Object.assign({}, res[0]);
     const lines = []; for (const r of res) for (const l of r.lines) lines.push(l);
-    return { from: res[0].from, k: 'sammel', ic: res.some(r => r.k === 'brief') ? 'brief' : res[0].ic, who: tx('postWho'), title: tx('post_n', { n: res.length }), lines, n: res.length };
+    return { from: res[0].from, k: 'sammel', ic: res.some(r => r.k === 'brief') ? 'brief' : res[0].ic, who: tx('postWho'), title: tx('post_n', { n: res.length }), tl: zweiN(() => tx('post_n', { n: res.length })), lines, n: res.length };   /* LW3-9 */
   }
   // Postfach-Schutz: höchstens CFG.postMax Nebelpost-Briefe; ältere Nebelpost geht zuerst. Ist das Postfach (40) trotzdem voll,
   // kommt der Brief nur in den Glocken-Stapel – sim.js postAdd würde sonst den ältesten (evtl. ungelesenen Story-)Brief löschen.
@@ -408,7 +409,7 @@
   let nightShown = -1;
   function post(r) {
     const G = root.G; try { if (postSlot(G.S)) G.post.add({ kind: 'info', nb: 1, who: r.who, title: r.title, lines: r.lines }); } catch (e) { /* egal */ }
-    try { root.NEWS && root.NEWS.add({ k: 'nebelpost', cat: 'meldung', ic: r.ic, col: 'blau', t: r.title, bun: { de: '{n}× Nebelpost', en: '{n}× Fog Post' } }); } catch (e) { /* egal */ }
+    try { root.NEWS && root.NEWS.add({ k: 'nebelpost', cat: 'meldung', ic: r.ic, col: 'blau', t: r.tl || r.title /* LW3-9 */, bun: { de: '{n}× Nebelpost', en: '{n}× Fog Post' } }); } catch (e) { /* egal */ }
   }
   // Nebelpost-Hinweis: KEINE echte Wilma (G.wilmaAt würde ihre Wege stören). Nur Ton + Toast, höchstens jede 3. Nacht, nie wenn der Spieler beschäftigt ist.
   // busy = dieselbe Prüfung wie neuigkeiten.js/stadtleben.js (dort je lokal definiert). Eigenes Laternen-Bild später: NACHBAR.onBild = fn.

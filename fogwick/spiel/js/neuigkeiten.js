@@ -117,7 +117,9 @@
   }
   // MELD: gleicher Text unter zwei Schlüsseln (w_rain = s_rain) → feste Gleichsetzung, sonst gewinnt der zuerst geladene Schlüssel
   const ALIAS = { w_rain: 's_rain' };
-  function keyM(s) { s = String(s || ''); for (const [k, re] of tpl()) { const m = re.exec(s); if (m) return [ALIAS[k] || k, m.slice(1)]; } return null; }
+  function keyM(s) { s = String(s || ''); for (const [k, re] of tpl()) { const m = re.exec(s); if (m) return [ALIAS[k] || k, m.slice(1), k]; } return null; }   /* LW3-9: [2] = Original-Schlüssel für zwei() */
+  function zwei(km, s) { try { const k = km && km[2], D = window.I18N && I18N.de && I18N.de[k], E = window.I18N && I18N.en && I18N.en[k], C = en() ? E : D; if (typeof D !== 'string' || typeof E !== 'string' || typeof C !== 'string') return String(s); const v = {}; (C.match(/\{[a-z]+\}/g) || []).forEach((x, i) => { if (v[x] == null) v[x] = km[1][i]; }); const f = T => pN(T.replace(/\{[a-z]+\}/g, x => v[x] != null ? v[x] : x)); return { de: f(D), en: f(E) }; } catch (e) { return String(s); } }   /* LW3-9: Meldung aus i18n-Schlüssel in beiden Sprachen in den Stapel (folgt dem Sprachwechsel) */
+  const pN = x => window.pName ? window.pName(x) : x;
   function keyOf(s) { const m = keyM(s); return m ? m[0] : null; }
   const WARN = /^(s_mieteWeg|s_mieteUmzug|s_unfall$|s_fa_weg|s_no_|s_druck|s_bk_)/;   // MELD: Unfall mit Arzt ist keine Warnung mehr
   const FAM = /^(s_movedIn|s_ar_moved|s_ar_moved1|s_ar_split|s_n_verknallt|s_umzug|s_mieteWeg|s_mieteUmzug)$/;
@@ -145,8 +147,8 @@
       // MELD Faden: Unfall hängt sich an die Szene derselben Person von heute (kein zweiter Eintrag); mit Arzt nie eine Karte
       let quiet = k === 's_unfallArzt', done = false;
       if (km && (k === 's_unfall' || k === 's_unfallArzt')) { const nm = String(km[1][0] || ''), L = F() || [], td = Math.floor(now());
-        const ids = nm ? ((G.S.people || []).filter(p => p.first === nm).map(p => p.id)) : [], par = nm && L.find(o => Math.floor(o.d) === td && /^sl\d/.test(o.k) && ((o.who && o.who.some(id => ids.includes(id))) || tAll(o.t).includes(nm))); if (par) { step(par, String(s)); done = true; upd(); } }
-      if (!done) add({ k: k || ('x:' + s), cat, ic: ICON(k), col: warn ? 'orange' : 'blau', t: String(s), bun: k && BUN[k] ? { de: BUN[k][0], en: BUN[k][1] } : null });
+        const ids = nm ? ((G.S.people || []).filter(p => p.first === nm).map(p => p.id)) : [], par = nm && L.find(o => Math.floor(o.d) === td && /^sl\d/.test(o.k) && ((o.who && o.who.some(id => ids.includes(id))) || tAll(o.t).includes(nm))); if (par) { step(par, zwei(km, s)); done = true; upd(); } }   /* LW3-9 */
+      if (!done) add({ k: k || ('x:' + s), cat, ic: ICON(k), col: warn ? 'orange' : 'blau', t: km ? zwei(km, s) : String(s), /* LW3-9 */ bun: k && BUN[k] ? { de: BUN[k][0], en: BUN[k][1] } : null });
       // MELD: Karten je Stufe (Konzept Tab. 6): A immer; kleine Karten (Morgen-Abrechnung, Lampen, Abend) ab „Normal“; B nur bei „Alle“; C nie
       const A = warn || story || k === 's_q_done' || k === 's_stageUp', small = !!(k && /^(s_dawn|s_lamp_|s_abend_spaet|s_festTime)/.test(k)), lv = k ? lvOf({ k, cat, t: String(s) }) : 'A';
       const show = !quiet && k !== 's_rain' && (A || (small && set.lv !== 'ruhig') || (lv === 'B' && set.lv === 'alle'));

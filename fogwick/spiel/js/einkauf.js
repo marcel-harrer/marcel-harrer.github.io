@@ -7,6 +7,7 @@
 (() => {
 'use strict';
 const L = (de, en) => ({ de, en }), LG = () => (window.LANG === 'en' ? 'en' : 'de'), tx = (o, v) => { let s = o[LG()]; if (v) for (const k in v) s = s.split('{' + k + '}').join(v[k]); return s; };
+const beide = f => { const o = window.LANG; try { window.LANG = 'de'; const de = f(); window.LANG = 'en'; return { de, en: f() }; } finally { window.LANG = o; } };   /* LW3-9: Text in beiden Sprachen bauen (Stapel folgt dem Sprachwechsel) */
 const TX = {
   spart: L('Spart auf: {d} ({p} %)', 'Saving up for: {d} ({p}%)'),
   kauft: L('Geht heute einkaufen: {d} ({b})', 'Going shopping today: {d} ({b})'),
@@ -173,8 +174,8 @@ function kaufen(p, w, b, E) {
   const nb = (() => { try { return SIM.bn ? SIM.bn(b) : SIM.nm(b.t); } catch (e) { return b.t; } })();
   let news;
   if (w.i === 'reno') { const H = s.wohn || (s.wohn = {}), o = H[p.hh] || (H[p.hh] = {}), alt = o[w.r]; o[w.r] = { w: w.sw, f: w.sf || (alt && alt.f) || null, z: s.day }; E.st.reno++; try { window.HAUS && HAUS.dirty && HAUS.dirty(); } catch (e) { /* egal */ }
-    news = tx(TX.reno, { n: p.first, r: tx(ROOMN[w.r] || ROOMN.living), d: tx(STYN[w.sw[1]] || STYN.w_paint) + (w.sf ? ', ' + tx(FLN[w.sf[1]] || FLN.teppich) : '') }); }
-  else { if (window.DINGE) DINGE.add(p.hh, w.i); news = tx(TX.neu, { n: p.first, d: wName(w), b: nb }); }
+    news = beide(() => tx(TX.reno, { n: p.first, r: tx(ROOMN[w.r] || ROOMN.living), d: tx(STYN[w.sw[1]] || STYN.w_paint) + (w.sf ? ', ' + tx(FLN[w.sf[1]] || FLN.teppich) : '') })); }   /* LW3-9: Stapel-Zeile zweisprachig */
+  else { if (window.DINGE) DINGE.add(p.hh, w.i); news = beide(() => tx(TX.neu, { n: p.first, d: wName(w), b: (() => { try { return SIM.bn ? SIM.bn(b) : SIM.nm(b.t); } catch (e) { return nb; } })() })); }   /* LW3-9: zweisprachig */
   E.st.n++; E.st.g = Math.round(E.st.g + pr); delete E.w[p.id];
   p.mood = clamp((p.mood || 0) + 1.2, -10, 10); const P0 = PE();
   try { P0.mem && P0.mem(p, 'goennen', { t: b.t }); P0.bubble && P0.bubble(p, 'herz'); } catch (e) { /* egal */ }

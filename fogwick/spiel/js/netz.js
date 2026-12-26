@@ -33,7 +33,7 @@ const CFG = {
   chemK: -0.12, /* LW3-7: −0,2 → −0,12 (Streit 3,6 % → Ziel 2–3 %; +0,15 ergab 1,4 %, −0,05 ergab 1,9 %) */ chemPaar: 1.8, rauAb: 3, /* LW3-6: Plan „Umgang ≤ 3“ – Aufschlag in WG.umgang jetzt 0,75 statt 1,5 (vorher Sonderschwelle 4,25) */ nettAb: 6.25, /* LW3-6: mitgezogen (vorher 7) */ krach: 0.0016, chemUg: 0.3, chemStress: 0.02, chemStressAb: 20, raue: 2.5, rauePlus: 1, raueMinus: -1, festNeu: 3,
   clTakt: 6, clMax: 6, clMin: 3, clStart: [3, 4], clPro100: 11.8, /* LW3-7: 11 → 11,8 (12 ergab 12,1 je 100) */ clNeu: [0.015, 0.015, 0.015, 0.015, 0.006, 0.006],
   empf: 0.35, chefPlus: 1.1, chefBruch: 0.9,
-  allein: [0.12, 0.25, 0.55], /* LW3-7: Versuch [0,2 0,32 0,6] zurückgenommen – „gern allein“ stieg auf 27 %, Singles ab 25 blieben bei 12 % */ daempf: [0.6, 0.3, 0.5], /* LW3-7: Mitte 0,2 → 0,3 (zu viele ohne engen Freund) */ frBasis: 2, frG: 0.5, engAb: 55, seele: 0.15, ug0: 0.75, ugMitte: 4.25, /* LW3-6: Umgang −0,75 → Mitte mitgezogen, Paar-Chemie unverändert */ paarGeg: 5, paarGegMax: 10, paarCl: 15, paarFof: 10, /* LW3-7: Versuch 28/22 ohne Wirkung zurückgenommen (die Hälfte der Paare entsteht über familie.js „kennengelernt“) */
+  allein: [0.12, 0.25, 0.55], /* LW3-7: Versuch [0,2 0,32 0,6] zurückgenommen – „gern allein“ stieg auf 27 %, Singles ab 25 blieben bei 12 % */ /* LW3-9: Versuch [0,13 0,27] mit Allein-Zuzug → Singles 18 % (S77 20 %), zurück, weil paarFremd auch Singles hebt */ paarFremd: 0.4, /* LW3-9: Paar-Versuch ohne Netz-Bezug scheitert zu 40 % (Partner über Netz 55,6 % → Ziel ≥ 57) */ daempf: [0.6, 0.3, 0.5], /* LW3-7: Mitte 0,2 → 0,3 (zu viele ohne engen Freund) */ frBasis: 2, frG: 0.5, engAb: 55, seele: 0.15, ug0: 0.75, ugMitte: 4.25, /* LW3-6: Umgang −0,75 → Mitte mitgezogen, Paar-Chemie unverändert */ paarGeg: 5, paarGegMax: 10, paarCl: 15, paarFof: 10, /* LW3-7: Versuch 28/22 ohne Wirkung zurückgenommen (die Hälfte der Paare entsteht über familie.js „kennengelernt“) */
 };
 
 // ---------- Texte (LW3-5-TEXT: Entwurf, Fable überarbeitet; je Ton aus stimme.js: s still, f frech, t trocken, h herzlich, g grantig, v verträumt) ----------
@@ -376,10 +376,12 @@ function paarV(a, b) {
   else { for (const k in a.rel) if (a.rel[k] >= CFG.freund && b.rel && b.rel[k] >= CFG.freund) { v += CFG.paarFof; break; } }
   return v;
 }
+function netzBezug(a, b) { if (gemeinsam(a, b).length || (a.job && a.job === b.job)) return true; for (const k in a.rel) if (a.rel[k] >= CFG.freund && b.rel && b.rel[k] >= CFG.freund) return true; return false; }   /* LW3-9: wie paarV/onPaar (Clique, Kollegen, Freund eines Freundes) */
 function paarOk(a, b) {
   if (allein(a) || allein(b)) return false;
   for (const [p, o] of [[a, b], [b, a]]) { let bf = null, bv = CFG.eng - 1; for (const k in p.rel) if (p.rel[k] > bv && +k !== o.id) { const q = byId(k); if (q && !kin(p, q)) { bv = p.rel[k]; bf = q; } }
     if (bf && relOf(bf, o) < 0 && R() < 0.5) return false; }   /* die beste Freundin mag den Neuen nicht → dauert doppelt so lang */
+  if (CFG.paarFremd && !netzBezug(a, b) && R() < CFG.paarFremd) return false;   /* LW3-9: ohne gemeinsame Clique/Stelle/Freunde dauert es länger – Paare entstehen öfter über das Netz */
   return true;
 }
 function onPaar(e) {

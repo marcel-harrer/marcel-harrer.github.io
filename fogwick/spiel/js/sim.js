@@ -2022,12 +2022,14 @@ function zuzugBremse() {
   const key = S.stage < 1 ? 'dorf' : (!k2.kleinstadt && !F.k2end && (+F.kapitel || 1) < 3) ? 'markt' : 'klein';
   return S.people.length >= ZB_LIM[key] ? { key, lim: ZB_LIM[key] } : null;
 }
+const ZUZUG_ALLEIN = 0.85;   /* LW3-9: Anteil der Paare ohne Kinder mit einem „gern allein“-Mitglied, das stattdessen allein kommt */
 function newApplicant(force) {
   const Pm = P(); let members;
   const mg = !force && S.mainsLeft && S.mainsLeft.length ? S.mainsLeft.shift() : null;   // zuerst steigen die Hauptfiguren aus dem Bus
   if (!force && !mg && zuzugBremse() && R() >= 0.25) return null;   // 31-RANG: weiche Bremse – über dem Rang-Ziel kommt nur noch jeder 4. Bus voll (Story-/Hauptfiguren nie)
   if (mg) { const MS = (window.STORY && STORY.mains) || [], all = S.people.concat(...S.queue.map(q => q.members)); members = mg.map(k => { const p = Pm.create(Object.assign({}, MS.find(x => x.key === k)), all); all.push(p); p.main = 1; return p; }); for (const x of members) x.geld = Math.max(x.geld || 0, 120); }
   else { members = Pm.family(); const kg = S.b.filter(b => b.t === 'kindergarten' && !b.closed && b.staff).length, fq = window.BILDUNG ? BILDUNG.famChance(kg) : kg ? 0.3 + 0.1 * Math.min(3, kg) : 0; /* 29-EDU: Lage Familien-Häuser/Kindergarten = Faktor */ if (fq && !force) for (let k = 0; k < 3 && !members.some(m => m.age < 14) && R() < fq; k++) members = Pm.family(); }   /* Kindergarten im Ort: mehr Familien mit Kindern steigen aus dem Bus */
+  if (!mg && !force && window.NETZ && NETZ.allein && members.length === 2 && members.every(m => m.age >= 18 && m.age < 65)) { const al = members.find(m => NETZ.allein(m)); if (al && R() < ZUZUG_ALLEIN) { members = [al]; al.single = true; } }   /* LW3-9: wer gern allein ist, zieht meist allein her (statt als Paar) – mehr Singles ab 25 */
   for (const m of members) m.id = S.nextId++; Pm.bond(members, 60);
   const a = members[0], arch = Pm.ARCH[a.arch]; let wish;
   // Steht ein Laden leer, kommen eher passende Unternehmer (mit Erspartem und dem Ziel „eigener Laden“)
