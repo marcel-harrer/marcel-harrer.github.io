@@ -71,7 +71,7 @@ function nutzbar(b) { return b && !b.closed && b.betrieb !== 'leer' && !b.ohneWe
 function offen(b) { if (!nutzbar(b)) return false; try { if (SIM.isOpen(b)) return true; } catch (e) { /* egal */ } const h = hour(); return b.t === 'grossmarkt' && h >= 8 && h < 18 && (b.staff || 0) > 0; }
 function ladenFuer(w, p) {
   const s = S(), ts = laeden(w), home = bOf(p.home); let best = null, bs = 1e9;
-  for (const b of s.b) { const i = ts.indexOf(b.t); if (i < 0 || !nutzbar(b)) continue; const sc = i * 12 + (home ? Math.abs(b.x - home.x) + Math.abs(b.y - home.y) : 0); if (sc < bs) { bs = sc; best = b; } }
+  for (const b of s.b) { let i = ts.indexOf(b.t); if (i < 0 && window.KRAFT34) i = KRAFT34.rang(b, ts, w.i); /* 34-KRAFT: Kaufhaus-Abteilung, hinter dem echten Laden */ if (i < 0 || !nutzbar(b)) continue; const sc = i * 12 + (home ? Math.abs(b.x - home.x) + Math.abs(b.y - home.y) : 0); if (sc < bs) { bs = sc; best = b; } }
   return best;
 }
 const zu = b => { try { const d = SIM.DB(b); return d.open ? d.open[1] : 18; } catch (e) { return 18; } };   // Ladenschluss
@@ -176,6 +176,7 @@ function kaufen(p, w, b, E) {
   if (w.i === 'reno') { const H = s.wohn || (s.wohn = {}), o = H[p.hh] || (H[p.hh] = {}), alt = o[w.r]; o[w.r] = { w: w.sw, f: w.sf || (alt && alt.f) || null, z: s.day }; E.st.reno++; try { window.HAUS && HAUS.dirty && HAUS.dirty(); } catch (e) { /* egal */ }
     news = beide(() => tx(TX.reno, { n: p.first, r: tx(ROOMN[w.r] || ROOMN.living), d: tx(STYN[w.sw[1]] || STYN.w_paint) + (w.sf ? ', ' + tx(FLN[w.sf[1]] || FLN.teppich) : '') })); }   /* LW3-9: Stapel-Zeile zweisprachig */
   else { if (window.DINGE) DINGE.add(p.hh, w.i); news = beide(() => tx(TX.neu, { n: p.first, d: wName(w), b: (() => { try { return SIM.bn ? SIM.bn(b) : SIM.nm(b.t); } catch (e) { return nb; } })() })); }   /* LW3-9: zweisprachig */
+  if (b.t === 'kaufhaus' && window.KRAFT34) KRAFT34.zaehl();   /* 34-KRAFT */
   E.st.n++; E.st.g = Math.round(E.st.g + pr); delete E.w[p.id];
   p.mood = clamp((p.mood || 0) + 1.2, -10, 10); const P0 = PE();
   try { P0.mem && P0.mem(p, 'goennen', { t: b.t }); P0.bubble && P0.bubble(p, 'herz'); } catch (e) { /* egal */ }

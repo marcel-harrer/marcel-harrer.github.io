@@ -1,6 +1,6 @@
 // fest-art.js – 29-FEST: Grafik der Kalender-Feste (Etappe 1), echte 3D-Punktmodelle über das Bau-Werkzeug window.WART.K2
 // (gleiches Licht, gleiche Schatten-Seiten, gleiche Nacht wie Häuser und Autos). Wird von js/feste.js über render.js-Haken gezeichnet.
-//  fest_tanne      2×2  Frostlight-Tanne aufrecht. v = Größe (0 Hugos kleine, 1 große, 2 große mit Lichterketten) | Lichter an << 2 | Schnee << 3
+//  fest_tanne      2×2  Frostlight-Tanne aufrecht. v = Größe (0 Hugos kleine, 1 große, 2 große mit Lichterketten) | Lichter an << 2 | Schnee << 3 | Pakete << 4 (34-KRAFT)
 //  fest_tanne_auf  4×4  dieselbe Tanne beim Aufstellen (liegt auf dem Platz → halb → fast). v = Größe | Neigung (0 liegt, 1 35°, 2 65°) << 2 | Schnee << 4
 //  fest_bude       1×1  Holzbude am Platz. v = Art (0 Punsch, 1 Lebkuchen & Kugeln) | Schnee << 1 | Licht << 2
 //  fest_mast       1×1  Holzmast für die Lichterketten (Tannengirlande, Messinglaterne). v = Schnee | Licht << 1
@@ -78,7 +78,18 @@ function tanne(m, P, size, an, sn, nurAufrecht) { const g = GR[size], sc = g.sc;
   if (nurAufrecht) stern(m, P, 16.3, 16.3, spitze(g) + (size ? 1.4 : 1.1), size ? 2.4 : 1.8, an);
   else { const o = m.reset(); void o; }
 }
-def('fest_tanne', 2, 2, 74, (m, v) => { const size = v & 3, an = (v >> 2) & 1, sn = (v >> 3) & 1; tanne(m, mk(m), Math.min(2, size), an, sn, true); });
+// 34-KRAFT: Pakete der Spielzeugfabrik rund um die Tanne (Bit 4): [x, y, Breite, Tiefe, Höhe, Sockel-Höhe, Papier, Band, Muster 0 glatt | 1 Streifen | 2 Punkte | 3 Karo]
+const PAP = { tk: lin('#2aa8a0'), li: lin('#7a4ab8'), ro: lin('#f07aa8'), ge: lin('#f0bc30'), hb: lin('#7ac0e8'), ap: lin('#8cc04a') };
+const PAKETE = [
+  [[18.6, 20.4, 3.6, 3.4, 3.4, 0, C.rot, C.gold, 0], [22.4, 17.6, 3, 3.2, 2.4, 0, PAP.tk, C.creme, 1], [14.6, 22.4, 3, 2.8, 4, 0, PAP.li, C.goldH, 2], [22.6, 21.6, 2.8, 2.6, 2, 0, PAP.ge, C.rot, 0], [19.2, 21, 2.2, 2, 1.8, 3.4, PAP.hb, C.weiss, 0], [18.6, 25, 3.4, 2.2, 1.8, 0, C.creme, C.gruen, 3], [23.4, 13.6, 2.4, 2.6, 3.2, 0, PAP.ro, C.weiss, 0]],
+  [[24.2, 21.8, 4.6, 4.2, 4.4, 0, PAP.tk, C.creme, 1], [19, 25.2, 4.8, 3.6, 3, 0, PAP.ge, C.rot, 0], [27, 15.6, 3.6, 4.4, 3.4, 0, PAP.li, C.goldH, 2], [13.6, 25.8, 3.8, 3.6, 5.4, 0, C.rot, C.gold, 0], [25, 22.4, 2.8, 2.6, 2.4, 4.4, PAP.ro, C.weiss, 0], [24.6, 27.4, 3.4, 2.8, 2, 0, C.creme, C.gruen, 3], [9.4, 24.6, 3.2, 3, 2.4, 0, PAP.hb, C.weiss, 2], [27.4, 10.6, 3, 3.2, 4.8, 0, C.blau, C.silber, 1], [28.8, 21.2, 2.4, 2.6, 2, 0, PAP.ap, C.rot, 0], [18.2, 29.2, 2.6, 2.2, 1.8, 0, PAP.ro, C.goldH, 0]] ];
+function paket(m, P, [x, y, w, d, h, z0, c, b, mu], sn) { const st = 0.45, bw = Math.min(0.55, w * 0.16), pap = (o, u, z, f) => { let q = c; if (mu === 1 && Math.floor((u + z) / 0.9) % 2) q = mulc(c, 0.72); else if (mu === 2 && (Math.floor(u / 0.9) + Math.floor(z / 0.9)) % 3 === 0) q = mixc(c, [1, 1, 1], 0.55); else if (mu === 3 && (Math.floor(u / 0.9) % 2) !== (Math.floor(z / 0.9) % 2)) q = mixc(c, C.rot, 0.55); o.c = mulc(q, f); o.sp = 0.14; };
+  const band = o => { o.c = b; o.sp = 0.45; o.sh = 30; o.bias = 0.35; };
+  for (let u = 0; u <= w + 1e-6; u += st) for (let z = 0; z <= h + 1e-6; z += st) { const o = m.reset(); pap(o, u, z, 1); if (Math.abs(u - w / 2) < bw || Math.abs(z - h * 0.5) < bw * 0.7) band(o); P(x + u, y + d, z0 + z, 0, 1, 0); }
+  for (let v = 0; v <= d + 1e-6; v += st) for (let z = 0; z <= h + 1e-6; z += st) { const o = m.reset(); pap(o, v, z, 0.9); if (Math.abs(v - d / 2) < bw || Math.abs(z - h * 0.5) < bw * 0.7) band(o); P(x + w, y + v, z0 + z, 1, 0, 0); }
+  for (let u = 0; u <= w + 1e-6; u += st) for (let v = 0; v <= d + 1e-6; v += st) { const o = m.reset(); pap(o, u, v, 1.08); if (sn && hash(Math.floor((x + u) * 2), Math.floor((y + v) * 2), 81) > 0.72) o.c = C.schnee; if (Math.abs(u - w / 2) < bw || Math.abs(v - d / 2) < bw) band(o); P(x + u, y + v, z0 + h, 0, 0, 1); }
+  const cx = x + w / 2, cy = y + d / 2, r = Math.min(0.95, w * 0.26); for (const s of [-1, 1]) kugel(m, P, cx + s * r * 0.95, cy - s * r * 0.35, z0 + h + r * 0.75, r * 0.8, o => { o.c = mulc(b, 1.08); o.sp = 0.5; o.bias = 0.7; }); kugel(m, P, cx, cy + 0.2, z0 + h + r * 0.6, r * 0.5, o => { o.c = mulc(b, 0.7); o.bias = 1; }); }   // Schleife: zwei Schlaufen und Knoten
+def('fest_tanne', 2, 2, 74, (m, v) => { const size = v & 3, an = (v >> 2) & 1, sn = (v >> 3) & 1, P = mk(m); tanne(m, P, Math.min(2, size), an, sn, true); if (v & 16) for (const q of PAKETE[size ? 1 : 0]) paket(m, P, q, sn); });
 // beim Aufstellen: liegt in Richtung −X auf dem Platz (Stamm am Standplatz), Neigung um die Achse durch den Fuß
 def('fest_tanne_auf', 4, 4, 74, (m, v) => { const size = Math.min(2, v & 3), tl = (v >> 2) & 3, sn = (v >> 4) & 1, g = GR[size], th = [Math.PI / 2 * 0.96, Math.PI * 0.32, Math.PI * 0.14][Math.min(2, tl)], c = Math.cos(th), s = Math.sin(th), lift = tl === 0 ? g.R * 0.55 : 0;
   const f = (x, y, z, nx, ny, nz) => { const dx = x - 16; return [32 + dx * c - z * s, 32 + (y - 16), dx * s + z * c + lift * (1 - Math.min(1, z / 4) * 0), nx * c - nz * s, ny, nx * s + nz * c]; };
