@@ -187,7 +187,7 @@ function tvTag(b) { const s = S(), T = tv(); if (T.d === s.day) return; T.d = s.
 
 // ---------- Jahrmarkt: Buden, Zirkus ----------
 const BUDEN = ['honig', 'fleisch', 'getraenke', 'spielwaren'];
-const budeOk = (b, g) => !!b.kette && (b.kette[g] === 1 || (g === 'honig' && b.kette.suess === 1) || (g === 'getraenke' && b.kette.bier === 1) /* 32-LUECKE: Bierzelt mit Fassbier */);   /* 32-NEU: Zuckerwatte-Bude auch mit Süßwaren vom Süßwarenladen */
+const budeOk = (b, g) => !!b.kette && (b.kette[g] === 1 || (g === 'honig' && b.kette.suess === 1) || (g === 'getraenke' && b.kette.bier === 1) /* 32-LUECKE: Bierzelt mit Fassbier */ || (g === 'getraenke' && b.kette.limo === 1) /* 32-GROSS3: Stadt-Limo vom Abfüllwerk */);   /* 32-NEU: Zuckerwatte-Bude auch mit Süßwaren vom Süßwarenladen */
 const budenOk = b => BUDEN.filter(g => budeOk(b, g)).length;
 function fair() { const s = S(); if (!s.fair32) s.fair32 = { zb: -1, zd: -1 }; return s.fair32; }
 const zirkusDa = () => { const s = S(), F = s && s.fair32; return !!F && F.zb >= s.day; };
