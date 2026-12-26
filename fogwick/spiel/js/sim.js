@@ -311,7 +311,7 @@ function calendar() {
   c.date = t('s_dLong', fv); c.text = c.date + ' · ' + c.clock; c.short = t('s_dShort', fv); c.narrow = t('s_dNarrow', fv);
   return c;
 }
-const season = () => { const month = (Math.floor(S.day / MONTH_DAYS) + MON0) % 12; return month >= 2 && month <= 4 ? 0 : month >= 5 && month <= 7 ? 1 : month >= 8 && month <= 10 ? 2 : 3; };   // TEMPO: = calendar().season ohne Texte (läuft je Figur und Bild)
+const season = d => { const month = (Math.floor((d == null ? S.day : d) /* 33-KRAFT */ / MONTH_DAYS) + MON0) % 12; return month >= 2 && month <= 4 ? 0 : month >= 5 && month <= 7 ? 1 : month >= 8 && month <= 10 ? 2 : 3; };   // TEMPO: = calendar().season ohne Texte (läuft je Figur und Bild)
 
 // ---------- Karte ----------
 function inRing(x, y, r) { const q = RINGS[r]; return x >= q.x && y >= q.y && x < q.x + q.w && y < q.y + q.h; }
@@ -435,7 +435,7 @@ function doorOf(b) { // Türfeld: aus der Grafik (ART2 … door), sonst unten in
 const dayOk = days => { const wd = S.day % 7; return !days || days === 'all' ? true : days === 'mofr' ? wd < 5 : days === 'mosa' ? wd < 6 : days === 'frso' ? wd >= 4 : days === 'frsoS' ? wd >= 4 || season() === 1 : true; };   /* 32-GROSS: Jahrmarkt Fr–So (Stufe 2: im Sommer täglich) */
 const isOpenH = (o, days) => { if (!o) return false; const h = S.time * 24; if (!(o[0] === 0 && o[1] === 24) && !P().inWin(h, o[0], o[1])) return false; return dayOk(days); };
 const staffOf = b => jobOf(b.id).slice();   // TEMPO
-function isOpen(b) { const d = DB(b); if (b.closed || b.ohneWeg || b.betrieb === 'leer') return false;   /* WEG */ if (d.saison && !saisonOk(d)) return false; if (d.outdoor) return true; if (!d.open) return false; if (d.jobs && !b.staff) return false; return isOpenH(d.open, d.days); }
+function isOpen(b) { const d = DB(b); if (b.closed || b.ohneWeg || b.betrieb === 'leer') return false;   /* WEG */ if (S.fest && S.fest.ort === 'jahrmarkt' && S.fest.bid === b.id) return true;   /* 33-KRAFT: beim Fest laufen Karussell und Buden mit */ if (d.saison && !saisonOk(d)) return false; if (d.outdoor) return true; if (!d.open) return false; if (d.jobs && !b.staff) return false; return isOpenH(d.open, d.days); }
 function footFree(d, x, y) {
   for (let j = 0; j < d.h; j++) for (let i = 0; i < d.w; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= MW || Y >= MH || !unlocked(X, Y) || terrain[Y * MW + X]) return false; if (occ[Y * MW + X] > 0 || flAt(X, Y)) return false; }   // FLAECHE: Flächen nicht überbauen
   return true;
@@ -2281,7 +2281,7 @@ function events() {
   if (!wilma && S.day >= 1 && S.wilmaDay !== S.day && (h >= 22.5 || h < 2) && R() < 0.07 && S.day - (S.wilmaLast || -9) >= 2 && !(window.K3FIN && K3FIN.wohnt()) /* K3-P7: nach dem Finale wohnt Wilma im Grand (Nacht-Weg in js/k3-finale.js) */) spawnWilma();
   if (wilma) { witness(wilma.x, wilma.y, 'spuk', 6); if (S.tick >= wilma.end || (h > 4 && h < 20)) wilma.gone = 1; }
   // Fest
-  if (S.fest && S.tick >= S.fest.end) { for (const p of S.people) { if (p.act.type === 'fest') { p.mood = clamp(p.mood + 2.5, -10, 10); P().relief(p, 22); P().mem(p, 'fest'); } } S.festGlow = 2; if (S.fest.markt) S.flags.mtDone = 1; /* K1 NEU (C5) */ S.fest = null; S.festN++; S.rights += S.festN === 1 ? 1 : 0; fame(25, 'fest'); banner(t('s_festEnd'), '#ffd27a'); stat('fest'); for (const p of S.people) p.base = moodBase(p); emit('event', { type: 'festEnd' }); }
+  if (S.fest && S.tick >= S.fest.end) { for (const p of S.people) { if (p.act.type === 'fest') { p.mood = clamp(p.mood + 2.5 * (S.fest.ort === 'jahrmarkt' ? 1.25 : 1) /* 33-KRAFT: Lantern Fair */, -10, 10); P().relief(p, 22); P().mem(p, 'fest'); } } S.festGlow = 2; if (S.fest.markt) S.flags.mtDone = 1; /* K1 NEU (C5) */ S.fest = null; S.festN++; S.rights += S.festN === 1 ? 1 : 0; fame(25, 'fest'); banner(t('s_festEnd'), '#ffd27a'); stat('fest'); for (const p of S.people) p.base = moodBase(p); emit('event', { type: 'festEnd' }); }
   if (S.fest && R() < 0.5) { const b = bOf(S.fest.bid), m = !b && S.fest.fl && flOn() ? FLAECHE.mittelpunkt(S.fest.fl) : null; if (b) sparkle((b.x + R() * 3) * T, (b.y + 2 + R() * 2) * T); else if (m) sparkle((m[0] + (R() - 0.5) * 3) * T, (m[1] + (R() - 0.5) * 3) * T); }   // FLAECHE
   // Regisseur: höchstens eine Krise gleichzeitig, mit Abstand; kleiner Unfall trifft eher jemanden mit schlechtem Tag
   if (S.day >= 2 && S.day - S.krise >= 3 && h > 9 && h < 18 && R() < 0.03 && (S.flags.free || !window.STORY || S.flags.kapEnd || ((S.story.anl || {}).praxis || 0) >= 2)) {   // K1 NEU (A13): in Kapitel 1 erst nach dem Arzt-Anlass
@@ -2421,18 +2421,23 @@ function dayRun(budget) {   // Häppchen abarbeiten; true = Tag fertig
   if (dayPipe && !dayPipe.length) dayPipe = null; return !dayPipe; }
 function newDay() { dayPipe = dayParts(); dayRun(1e9); }   // am Stück (Prüfskripte, SIM.debug.newDay)
 function dayFlush() { if (dayPipe) { dayRun(1e9); if (dayRest) { const d = dayRest; dayRest = 0; stepRest(d); } } }   // vor dem Speichern: Rest des Tages sofort
-function weather(dt) {
+/* 33-KRAFT: Das Wetter würfelt aus einem eigenen, gespeicherten Strom (S.wx = { s: Startzahl, n: Würfe, rn: Regen-Nummer, su: Sturm-Wurf dieses Regens, th: { Tag: Tauwetter } }).
+   Dieselbe Funktion läuft echt (weather) und auf einer Kopie im Voraus (js/kraft33.js) – so stimmt die Vorhersage. Regeln, Dauer und Häufigkeit sind unverändert. */
+const wxWurf = (x, a, k) => { let h = Math.imul((x.s ^ Math.imul(a + 1, 0x9e3779b1)) | 0, 0x85ebca6b) ^ Math.imul(k + 11, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); h ^= h >>> 15; return (h >>> 0) / 4294967296; };
+function wxStart(W, day) { const x = W.wx = { s: (Math.random() * 4294967296) >>> 0, n: 0, rn: 0, su: null, th: {} }; if (W.thawD === day) x.th[day] = W.thaw ? 1 : 0; return x; }
+function weather(dt) { wetterLauf(S, dt, S.day, true); if (S.wx.pd !== S.day && window.KRAFT33) { S.wx.pd = S.day; KRAFT33.planen(); } }
+function wetterLauf(W, dt, day, echt) {
   // 28-WINTER: im Winter (Dez–Feb) fällt Schnee statt Regen (S.snowT), Schneedecke S.snow 0–1 wächst beim Schneefall und taut bei Tauwetter (S.thaw, je Tag ausgewürfelt) bzw. ab Frühling
-  if (S.snowT == null || !(S.snow >= 0)) { S.snowT = +S.snowT || 0; S.snow = 0; S.thaw = 0; }   // 28-WINTER: alte Spielstände
-  const win = season() === 3;
-  if (win) { if (!S.winA) { S.winA = 1; S.nextRain = Math.min(S.nextRain, 80 + R() * 200); }   // 28-WINTER: erster Schnee bald nach Winterbeginn
-    if (S.thawD !== S.day) { S.thawD = S.day; S.thaw = S.snow > 0.25 && R() < 0.2 ? 1 : 0; }
-    if (S.rainT > 0 && !S.thaw) { S.snowT = Math.max(S.snowT, S.rainT); S.rainT = 0; } }   // Regen aus dem Herbst/alten Stand wird zu Schnee
-  else if (S.winA) { S.winA = 0; S.thaw = 0; }
-  if (S.snowT > 0) { S.snowT -= dt; S.snow = Math.min(1, S.snow + dt / 110); if (S.snowT <= 0 || !win) { S.snowT = 0; S.nextRain = 350 + R() * 550; } }
-  else if (S.rainT > 0) { S.rainT -= dt; S.wet = Math.min(1, S.wet + dt / 12); if (S.rainT <= 0) S.nextRain = 500 + R() * 700; }
-  else { S.wet = Math.max(0, S.wet - dt / 90); S.nextRain -= dt; if (S.nextRain <= 0) { if (win && !S.thaw) { S.snowT = 70 + R() * 90; if (S.snow < 0.05 && S.snow1 !== S.day - (S.day % 48)) { S.snow1 = S.day - (S.day % 48); toast(t('s_snow1'), true); } } else { S.rainT = 60 + R() * 80; toast(t('s_rain')); } } }
-  if (S.snow > 0 && S.snowT <= 0) S.snow = Math.max(0, S.snow - dt * (!win ? 1 / 140 : S.thaw ? 1 / 380 : 0) * (S.rainT > 0 ? 1.6 : 1));   // 28-WINTER: Tauwetter / Frühling
+  if (W.snowT == null || !(W.snow >= 0)) { W.snowT = +W.snowT || 0; W.snow = 0; W.thaw = 0; }   // 28-WINTER: alte Spielstände
+  const x = W.wx || wxStart(W, day), Z = () => wxWurf(x, ++x.n, 1), win = season(day) === 3;
+  if (win) { if (!W.winA) { W.winA = 1; W.nextRain = Math.min(W.nextRain, 80 + Z() * 200); }   // 28-WINTER: erster Schnee bald nach Winterbeginn
+    if (W.thawD !== day) { W.thawD = day; if (x.th[day] == null) x.th[day] = W.snow > 0.25 && wxWurf(x, day, 2) < 0.2 ? 1 : 0; W.thaw = x.th[day]; }
+    if (W.rainT > 0 && !W.thaw) { W.snowT = Math.max(W.snowT, W.rainT); W.rainT = 0; } }   // Regen aus dem Herbst/alten Stand wird zu Schnee
+  else if (W.winA) { W.winA = 0; W.thaw = 0; }
+  if (W.snowT > 0) { W.snowT -= dt; W.snow = Math.min(1, W.snow + dt / 110); if (W.snowT <= 0 || !win) { const r = Math.min(0, W.snowT); W.snowT = 0; W.nextRain = 350 + Z() * 550 + r; } }   /* r: Rest des Schritts mitnehmen, damit die Bildrate nichts verschiebt */
+  else if (W.rainT > 0) { W.rainT -= dt; W.wet = Math.min(1, W.wet + dt / 12); if (W.rainT <= 0) { W.nextRain = 500 + Z() * 700 + W.rainT; W.rainT = 0; } }
+  else { W.wet = Math.max(0, W.wet - dt / 90); W.nextRain -= dt; if (W.nextRain <= 0) { const r = Math.max(-5, W.nextRain); if (win && !W.thaw) { W.snowT = 70 + Z() * 90 + r; if (W.snow < 0.05 && W.snow1 !== day - (day % 48)) { W.snow1 = day - (day % 48); if (echt) toast(t('s_snow1'), true); } } else { W.rainT = 60 + Z() * 80 + r; x.su = wxWurf(x, ++x.rn, 3); if (echt) toast(t('s_rain')); } } }
+  if (W.snow > 0 && W.snowT <= 0) W.snow = Math.max(0, W.snow - dt * (!win ? 1 / 140 : W.thaw ? 1 / 380 : 0) * (W.rainT > 0 ? 1.6 : 1));   // 28-WINTER: Tauwetter / Frühling
 }
 
 // ---------- Partikel (Welt-Koordinaten x, y am Boden, z Höhe) ----------
@@ -2759,6 +2764,7 @@ const SIMAPI = window.SIM = { _heimFrist: () => heimFristDay(), /* 32-NAH3 */ ab
   hilfeChoices, jobSetzen(p, b) { const o = bOf(p.job); if (!b || (o && o.paechter === p.id)) return false; p.job = b.id; pDirty(); if (o) o.staff = jobOf(o.id).length; b.staff = jobOf(b.id).length; P().init(p); P().relief(p, 15); p.why = p.why.filter(w => w.k !== 'arbeitslos' && w.k !== 'jobweg'); P().mem(p, 'job', { t: b.t }); if (!S.fresh) emit('event', { type: 'hired', p, b }); return true; },   /* 28-STELLE */ wctx: p => wctx(p), hilfeCheck: p => hilfeCheck(p, wctx(p)), unlocked, ter, isRoad, canPlace, canPaint, paint, wasserSchutz /* 29-WASSER */, lageInfo, lageMap, lageSources, lageOf, AUS, AUK, AURA, GW, GRP, homeGroup, grpFeel, auPhrase, doorOf, DB, PD, get rot() { return rotG; }, setRot(r) { rotG = r === true ? 1 : (r | 0) & 3; return rotG; }   /* DREH: 0–3 */, bestRot, rotOf, bOf, addP, sfx, dayLight, step, save, whyNot, clampGhost, cineTick, ghostWish, unitMask, upgrade, upgradePlan, relocEnd() { moveCancel(); }, get relocating() { return movingB() ? 1 : 0; }, moveStart, moveCancel, moveTo, moveCost, get movingB() { return movingB(); }, DB, bn, nextLv, schoolFor, gruendChoices, get vans() { return vans; }, get bus() { return bus; }, dayRate() { return Math.round(netRate()); }, rateT() { return Object.assign({ rent: 0, biz: 0, pacht: 0, foer: 0, sale: 0, up: 0, firma: 0, lohn: 0, zins: 0, kredit: 0 }, S.rateT || {}); }, secRate() { return netRate() * Math.max(1, S.speed || 1) / DAY_SEC; }, bStat, flStat,   /* STAT */ betriebe,   /* FIRMEN */ wealthOf, takeLoan, repayLoan /* TILG */, setBankRate, LVA, artOf, KOMBO, KOMBO_P, komboOf, komboAt, W1IDS, gastDay, gastCalc /* 28-GAST */, bankLv, objToB, fell, objOk, OBJB, bToObj, fellB, WOOD, NATB, get bankB() { return bankB(); }, get bankRate() { return S.bankRate || 'mittel'; }, get loan() { return S.loan || null; }, loanLimit, bankOn, BANK_R, firmaUp, firmaMult, FIRMA, FIRMA_LV, firmaL, firmaBuy, firmaBuyCost, firmaAntragDay, firmaInfo, firmaKann, firmaSchritt, firmaLage, firmaWerbung, /* FIRMA26 */ roadLoss, fixRoad, LOHN_TAX, roadPlan, buildRoad, canPlaceWeg, placeMitWeg, moveMitWeg /* 29-H1 */, mitSelbst, get wegSelbst() { return wegSelbst(); }, setWegSelbst(v) { try { localStorage.setItem('fogwick_wegSelbst', v ? '1' : '0'); } catch (e) { /* egal */ } rpMemo.k = ''; return wegSelbst(); } /* 31-WUNSCH2 */, get diff() { return S.diff || 'normal'; }, paintCost, treesAt, wegPruefen, wartetWeg, istStr, get terVer() { return terVer; }, RP_MAX,   /* WEG */ endMonth, get cars() { return carList; }, tpSign, litLevel, antragChoices, levelUp, coverOf, coverCount, reqLock, wohnSit, nm, isOpen, shiftOf, workDay, personById, bubble, seeSpot, standSpot, pathFor, findPath, sell, joinEvent, busStop, moodBase, note, season, calendar, snowLies: () => (S.snow || 0) >= 0.3, get snow() { return S.snow || 0; }, get snowing() { return (S.snowT || 0) > 0; },   /* 28-WINTER */ followPos, emit, rentOf, perf, groupsOf,
   audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { } },
 };
+SIMAPI.wetterLauf = wetterLauf; SIMAPI.wxWurf = wxWurf;   /* 33-KRAFT: Vorschau */
 SIMAPI.canWalk = canWalk;   // FESTORT: begehbar-Prüfung für Fest-Stehplätze
 
 if (window.WEG) WEG.attach({   // WEG2: Wegzeit-Adapter (cover bleibt aus)
@@ -2782,7 +2788,7 @@ window.G = {
   priceOf: () => 0, appealOf: b => DB(b).appeal || 0, place, expand, paint, canPaint, canPlace, whyNot, name: nm, desc: id => t('s_d_' + id), bedsFree: () => freeUnits().length, freeUnits: () => freeUnits().length, wohnSit, unitFor, roomFor, wantsHome, canAfford, rentDay, unitCap, studLive, studNah, studMiete, /* 28-AUSZUG */ famAlone, famKids, famLinks, /* 28-FAMILIE */ /* 28-FILTER: für die „Warum?“-Auswertung im Finder */
   upgrade() { toast(t('s_later')); }, upCost: () => 0, demolish, startRaid() { }, bounty() { },
   mute(v) { muted = v; window.SND && SND.mute(v); }, get policy() { return JSON.parse(JSON.stringify(pol())); }, get policyHint() { return polHint(); }, get zuzugBremse() { const z = zuzugBremse(); return z ? Object.assign({ text: t('s_zb_' + z.key) }, z) : null; },   /* 31-RANG */ setPolicy, post: { add: postAdd, get list() { return postList(); }, read: postRead, get unread() { return (S.post || []).filter(x => !x.read && x.kind !== 'wunsch').length; }, grp: postGrp, erl: postErl, infosRead: postInfosRead, get infosOffen() { return (S.post || []).filter(x => !x.read && x.kind !== 'wunsch' && postGrp(x) === 2).length; } }   /* POSTZURUECK */, get wishBoard() { return wishBoard(); }, releaseRosie() { const ro = S.people.find(p => p.main && p.first === 'Rosie'); if (ro && S.flags.rosiWait) { S.flags.rosiWait = 0; ro.act = { type: 'frei', until: 0 }; } }, wilmaAt(x, y, ticks) { if (wilma && !wilma.gone) { if (Math.abs(wilma.ox - x) + Math.abs(wilma.oy - y) > 2) { wilma.ox = wilma.x = x; wilma.oy = wilma.y = y; wilma.a = 0; wilma.ph = 0; } wilma.calm = 1; wilma.end = Math.max(wilma.end, S.tick + (ticks || 40)); return wilma; } wilma = null; return spawnWilma([x, y], ticks || 40); }, addHerz(v) { S.herzPlus = (S.herzPlus || 0) + v; S.herz = clamp(S.herz + v, 0, 100); },   /* bleibender Bonus (z. B. Wilma im Licht) */ dayLight, reset, save, boot, step,
-  setRain(on) { if (on) { S.rainT = 40; S.wet = Math.max(S.wet, 0.6); } else { S.rainT = 0; S.wet = 0; } },
+  setRain(on) { if (S.wx) S.wx.su = null; /* 33-KRAFT */ if (on) { S.rainT = 40; S.wet = Math.max(S.wet, 0.6); } else { S.rainT = 0; S.wet = 0; } },
   setSnow(fall, cover) { S.snowT = fall ? 60 : 0; if (cover != null) S.snow = Math.max(0, Math.min(1, +cover || 0)); if (fall) S.rainT = 0; S.thaw = 0; S.thawD = S.day; },   // 28-WINTER: Prüfskripte
   setTime(x) { S.time = x; S.tickOfDay = Math.floor(x * TPD); },
   set dialogOpen(v) { dlgOpen = v ? 1 : 0; }, get dialogOpen() { return !!dlgOpen; },

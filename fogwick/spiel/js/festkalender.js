@@ -122,9 +122,9 @@ function belegtAm(tag) { const f = st(); return f.eig.filter(e => tag >= e.tag &
 function kannTag(tag, art) { const s = S(); if (tag <= s.day) return 'vorbei'; const dj = dJ(tag); if (platzArt(art) && KAL.some(k => k.aktiv && k.tage.includes(dj)) && aktivFest()) return 'kalender';
   if (belegtAm(tag).length) return 'belegt'; { const A = A0(art); if (A && A.minP >= 2 && safe(() => HPLATZ.info(platzId()).stufe, 0) < A.minP) return 'stufe' + Math.min(3, A.minP); }   /* HPLATZ5 */ return null; }
 function satt(tag) { const f = st(); return f.eig.some(e => e.tag < tag && tag - (e.tag + e.dauer - 1) < 4 && tag > e.tag + e.dauer - 1) || (f.letztEnde != null && tag > f.letztEnde && tag - f.letztEnde < 4); }   // nur frühere eigene Feste zählen
-function eintragen(art, tag, dauer) { const s = S(), f = st(); const A = A0(art); if (!A || f.eig.length >= MAXEIG) return 'voll'; dauer = Math.max(1, Math.min(DAUER[art] || 1, dauer | 0));
+function eintragen(art, tag, dauer, jm) { const s = S(), f = st(); const A = A0(art); if (!A || f.eig.length >= MAXEIG) return 'voll'; dauer = Math.max(1, Math.min(DAUER[art] || 1, dauer | 0));
   for (let i = 0; i < dauer; i++) { const g = kannTag(tag + i, art); if (g) return g; } const g = kosten(art, dauer); if (s.gold < g) return 'geld';
-  s.gold -= g; led(-g, 's_l_fest'); const e = { id: f.nid++, art, tag, dauer, g, ok: [] }; f.eig.push(e); f.eig.sort((a, b) => a.tag - b.tag); try { window.SND && SND.play('geld'); } catch (x) { /* egal */ } return e; }
+  s.gold -= g; led(-g, 's_l_fest'); const e = { id: f.nid++, art, tag, dauer, g, ok: [] }; if (jm && FESTORT.jmGeht(art)) e.jm = 1;   /* 33-KRAFT: auf der Lantern Fair */ f.eig.push(e); f.eig.sort((a, b) => a.tag - b.tag); try { window.SND && SND.play('geld'); } catch (x) { /* egal */ } return e; }
 function absagen(id) { const s = S(), f = st(), i = f.eig.findIndex(e => e.id === id); if (i < 0) return false; const e = f.eig[i], h = stunde(); if (s.day > e.tag || (s.day === e.tag && h >= 9)) return false;
   f.eig.splice(i, 1); if (e.g) { s.gold += e.g; led(e.g, 's_l_fest'); } try { window.SND && SND.play('klick'); } catch (x) { /* egal */ } return true; }
 function eigTakt() { const s = S(), f = st(), h = stunde();
@@ -134,7 +134,7 @@ function eigTakt() { const s = S(), f = st(), h = stunde();
     if (e.ok[i]) continue; const teil = Math.round((A0(e.art) || { kosten: 0 }).kosten * PREIS[i]), AH = A0(e.art) || {}, hpA = !!(AH.hp && window.FSOMMER);   /* HPLATZ5: Planer-Feste mit eigener Uhrzeit */
     if (h >= (hpA ? AH.von + 2.5 : 13.5)) { e.ok[i] = 'aus'; if (teil) { s.gold += teil; led(teil, 's_l_fest'); } continue; }   // nicht zustande gekommen (z. B. anderes Fest lief): Tagesanteil zurück
     if (h < (hpA ? AH.von : 9) || s.fest || safe(() => FESTE.heute(), null) || safe(() => REGIE.busy || REGIE.pending, false)) continue;
-    const g0 = s.gold; let ok = false; try { ok = hpA ? FSOMMER.eigStart(e.art) : G.startFest({ art: e.art }); } catch (x) { ok = false; } if (!ok) continue;
+    const g0 = s.gold; let ok = false; try { ok = hpA ? FSOMMER.eigStart(e.art) : G.startFest({ art: e.art, jm: e.jm /* 33-KRAFT */ }); } catch (x) { ok = false; } if (!ok) continue;
     const d = Math.round(g0 - s.gold); if (d > 0) { s.gold += d; led(d, 's_l_fest'); } e.ok[i] = 1; if (s.fest) s.fest.hpEig = { satt: satt(e.tag) && i === 0, idx: i }; if (i === e.dauer - 1) f.letztEnde = e.tag + e.dauer - 1; } }
 // ---------- Briefe (nie als Fenster) ----------
 const T0 = () => window.FKTXT || {};
@@ -152,7 +152,7 @@ function launeEnde() { const s = S(); if (!LM || !s) return; const L0 = LM; LM =
 let WG = null, wgK = '';
 function strasseNah(m) { let best = null, bd = 1e9; for (let dy = -9; dy <= 9; dy++) for (let dx = -9; dx <= 9; dx++) { const x = Math.round(m[0]) + dx, y = Math.round(m[1]) + dy; const road = safe(() => !!(SIM.istStr && SIM.istStr(SIM.ter(x, y))) || !!(SIM.isRoad && SIM.isRoad(x, y)), false); if (!road) continue; const d = Math.hypot(dx, dy); if (d < bd) { bd = d; const h = safe(() => !!(SIM.istStr(SIM.ter(x + 1, y)) || SIM.istStr(SIM.ter(x - 1, y))), false); best = [x, y, h ? 0 : 1]; } } return best; }
 function wagenZiel() { const s = S(), f = st(), h = stunde(), dj = dJ(s.day);
-  const e = f.eig.find(q => q.tag === s.day + 1); if (e && h >= 15 && h < 21) { const pl = safe(() => FESTORT.plan({ art: e.art }), null); if (pl && pl.mitte) return { k: 'e' + e.id, m: pl.mitte, e }; }
+  const e = f.eig.find(q => q.tag === s.day + 1); if (e && h >= 15 && h < 21) { const pl = safe(() => FESTORT.plan({ art: e.art, jm: e.jm /* 33-KRAFT */ }), null); if (pl && pl.mitte) return { k: 'e' + e.id, m: pl.mitte, e }; }
   if (dj === 35 && h >= 9 && h < 16 && aktivFest()) { const m = mitte(); if (m) return { k: 'f' + s.day, m }; } return null; }
 function wagenTakt() { const s = S(), z = wagenZiel(); if (!z) { WG = null; wgK = ''; return; } if (wgK === z.k && WG) return; wgK = z.k; const r = strasseNah(z.m); if (!r) { WG = null; return; } WG = { x: r[0], y: r[1], dir: r[2] };
   // zwei Helfer stellen Tische und Buden auf (nur wenn frei, bis 18 Uhr)

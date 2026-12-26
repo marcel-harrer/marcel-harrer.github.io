@@ -183,7 +183,7 @@ function tv() { const s = S(); if (!s.tv32) s.tv32 = { wb: 'shops', d: -1, gast:
 const wbF = () => { const b = one('tvsender'); return b && act(b) ? 0.06 + 0.03 * lvOf(b) : 0; };   // [S] Stufe 1 +9 % … Stufe 4 +18 %
 function tvTag(b) { const s = S(), T = tv(); if (T.d === s.day) return; T.d = s.day; fame(0.8 + 0.2 * lvOf(b), 'fernsehen');
   if (s.day % 7 === 4) { const L = s.people.filter(p => p.role === 'erwachsen' || p.role === 'rentner'); if (L.length) { const p = L[(s.day * 7 + 3) % L.length]; T.gast = p.id; p.mood = clamp((p.mood || 0) + 2, -10, 10); p.glow = 3; fame(1, 'fernsehen');
-      const n = (() => { try { return PEOPLE.name(p); } catch (e) { return p.first || ''; } })(); toast(tt('s_g32b_tvGastT', { n })); } } }
+      const n = (() => { try { return PEOPLE.name(p); } catch (e) { return p.first || ''; } })(); if (!(window.KRAFT33 && KRAFT33.warnt())) /* 33-KRAFT: höchstens 1 Zeile am Tag */ toast(tt('s_g32b_tvGastT', { n })); } } }
 
 // ---------- Jahrmarkt: Buden, Zirkus ----------
 const BUDEN = ['honig', 'fleisch', 'getraenke', 'spielwaren'];
