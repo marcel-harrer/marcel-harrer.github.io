@@ -1,4 +1,4 @@
-// Fogwick 1985 – „Job anbieten“ (Konzept: /home/claude/konzept/Job anbieten.md, Etappen 1–3). Marker 32-JOB. window.JOBA
+// Fogwick 1985 – „Job anbieten“ (Konzept: /home/claude/konzept/Job anbieten.md, Etappen 1–3). Marker 32-JOB, LW3-4 (Lehrstelle anbieten, Stufe/Anspruch). window.JOBA
 // Etappe 1: fester Knopf „Job anbieten“ in der Akten-Knopfzeile (ab Bekannter), Liste aller Betriebe mit freier Stelle
 //           (Traumjob mit Stern nur bei bekanntem Wunsch, dann Interessen, dann Entfernung), Bestätigung im selben Fenster,
 //           Vormerken bei vollen Betrieben, unter 18: „Für später vormerken“ ab 16.
@@ -116,6 +116,20 @@ const MEM = {   // Erinnerungen (Reiter „Erinnerungen“) – i18n-Schlüssel 
 };
 const GEDTX = { de: { gd_a_jo: 'Die Stelle in {b}, {w}.', gd_21: 'Weißt du noch, wie du mir die Stelle in {b} angeboten hast? Das vergess ich dir nicht.', gd_22: 'Ohne dein Angebot damals stünde ich heute nicht bei {b}.' },
   en: { gd_a_jo: 'The job at {b}, {w}.', gd_21: 'Remember when you offered me the job at {b}? I won’t forget that.', gd_22: 'Without your offer back then, I wouldn’t be at {b} today.' } };
+/* LW3-4-TEXT Anfang: Lehrstelle anbieten (16–17, Lehre-Weg), Stufe/Anspruch in der Liste */
+const T4 = {
+  knopfL: L('Lehrstelle anbieten', 'Offer an apprenticeship'), knopfLK: L('Lehrstelle', 'Apprenticeship'), titelL: L('Lehrstelle anbieten', 'Offer an apprenticeship'),
+  lH: L('{n} sucht eine Lehrstelle. Eine Lehre dauert 2 Jahre, danach gibt es den Gesellenbrief.', '{n} is looking for an apprenticeship. It takes 2 years, then come the journeyman papers.'),
+  hL: L('Betriebe mit Lehrstelle', 'Businesses with an apprenticeship'), keineL: L('Gerade bildet niemand mit freier Stelle aus.', 'No business with an open spot is training anyone right now.'),
+  frL: L('{n} eine Lehrstelle bei {b} anbieten?', 'Offer {n} an apprenticeship at {b}?'), zL: L('Lehre als {f} · 2 Jahre, dann Gesellenbrief', 'Apprentice {f} · 2 years, then journeyman papers'),
+  lehreAls: L('Lehre als {f}', 'apprentice {f}'), als: L('als {r}', 'as {r}'),
+  lJa: L('Eine richtige Lehrstelle? Bei {b}? Ja! Danke, {name}.', 'A real apprenticeship? At {b}? Yes! Thank you, {name}.'),
+  lJa2: L('Gut, ich fang bei {b} an. Ich geb mir Mühe.', 'Okay, I’ll start at {b}. I’ll do my best.'),
+  lToast: L('{n} beginnt eine Lehre bei {b}.', '{n} starts an apprenticeship at {b}.'),
+  stufe: L('Da müsste ich wieder weiter unten anfangen. Hier bin ich schon weiter.', 'I’d have to start lower down again. I’ve got further than that here.')
+};
+/* LW3-4-TEXT Ende */
+NEIN.stufe = T4.stufe;   /* LW3-4 */
 const tx = (o, v) => fill(o ? (en() ? o.en : o.de) : '', v);
 const sex = p => (p && (p.sex || (p.look && p.look.sex))) || 'm';
 
@@ -140,10 +154,17 @@ const keyReq = b => (W.BILDUNG ? safe(() => W.BILDUNG.keyReq(b), 0) : 0);
 const tageIm = p => { const L0 = p.lw; return L0 && L0.jd && L0.jd.id === p.job ? day() - L0.jd.s : 0; };
 const fest = p => !!(p.lw && p.lw.vj && p.lw.vj === p.job) || (!!p.job && (bOf(p.job) || {}).t === wunsch(p));
 
+/* LW3-4: Lehrstelle anbieten – wer mit 16 den Lehre-Weg gewählt hat und noch keine Stelle hat (oder erst seit ≤ 12 Tagen dort ist) */
+const lbAn = () => !!(W.LB && W.LB.an4 && W.LB.an4());
+function lehreSucht(p) { if (!lbAn() || !W.WG || !W.WG.lehreAn || !p || (p.age || 0) < 16 || (p.age || 0) >= 18 || p.wgFort || p.internat || p.stu) return false; const L0 = p.lehre;
+  return !!(L0 && (!L0.b || (!L0.sp && day() - (L0.d0 != null ? L0.d0 : L0.d || 0) <= 12))); }
+function lehrOk(b) { const d = DB(b); if (!istBetrieb(b) || ['public', 'living', 'deco', 'roads'].includes(d.cat)) return false; if (keyReq(b) >= 2) return false; return !!safe(() => W.WG.fachOf(b), ''); }
+const fachN = b => safe(() => W.WG.fachName(W.WG.fachOf(b)), '');
 // Ausschluss (Konzept 2.1 / 8): Hauptfiguren, Schlüsselleute, Rentner, Warteschlange, Studierende, Pächter
 function wer(p) {
   if (!p || story(p) || p.gone) return 'aus'; if (p.role === 'rentner' || (p.age || 0) >= 63) return 'aus'; if (p.pacht || p.stu) return 'aus';
   if ((S().queue || []).some(q => (q.members || []).includes(p) || (q.members || []).some(m => m && m.id === p.id))) return 'aus';
+  if (lehreSucht(p)) return 'lehre';   /* LW3-4: 16–17 auf dem Lehre-Weg ohne Stelle → Lehrstelle anbieten */
   if ((p.age || 0) < 18 || p.role === 'schueler') return (p.age || 0) >= CFG.vorAb ? 'spaeter' : 'schule';
   return p.role === 'erwachsen' ? 'job' : 'aus';
 }
@@ -162,12 +183,16 @@ function abneigung(p, b) {
 function bewerte(p, b, opt) {
   opt = opt || {}; const L0 = lw(p) || {}, lv = lvl(p), w = wunsch(p), d = DB(b), r = { pts: 0, nein: '', traum: false, int: false, plus: [], minus: [] };
   const add = (k, v) => { r.pts += v; (v > 0 ? r.plus : r.minus).push([k, v]); };
-  if (!opt.spaeter) { const q = keyReq(b); if (q && edu(p) < q && !safe(() => S().people.some(o => o !== p && o.job === b.id && edu(o) >= q), false)) r.nein = 'edu'; }   // Schlüsselstelle: Betrieb fiele auf 90 %
+  const an = !opt.spaeter && !opt.pacht && !opt.lehre && lbAn() ? safe(() => W.LB.anspruch(p, b), null) : null; r.an = an;   /* LW3-4: Stufe und Anspruch */
+  if (an) { if (!an.ok && !safe(() => S().people.some(o => o !== p && o.job === b.id && W.LB.pflichtOk(o, b)), false)) r.nein = 'edu'; }   // Pflicht-Beruf: Betrieb fiele auf 80 %
+  else if (!opt.spaeter && !opt.lehre) { const q = keyReq(b); if (q && edu(p) < q && !safe(() => S().people.some(o => o !== p && o.job === b.id && edu(o) >= q), false)) r.nein = 'edu'; }   // Schlüsselstelle: Betrieb fiele auf 90 %
   if (!r.nein && (p.mood || 0) < -5) r.nein = 'laune';
   if (w && b.t === w) { add('traum', 5); r.traum = true; }
   if ((d.tags || []).some(x => (p.interests || []).includes(x))) { add('int', 3); r.int = true; }
   if (archJobs(p).includes(b.t)) add('arch', 2);
   if (!p.job) add('ohne', 3);
+  if (an && an.ok) { if (an.cur >= 0 && an.r < an.cur) add('stufe', -3); else if (an.r >= 2) add('stufeOk', 2); }   /* LW3-4: passende Stufe +2, unter der eigenen −3 */
+  if (opt.lehre && p.lehre && p.lehre.w === b.id) add('fam', 3);
   if ((p.geld || 0) < 0 || (p.why || []).some(x => x.k === 'geldnot')) add('minus', 2);
   if (lv) add('lv', lv);
   const fe = dist(p, b); if (fe <= CFG.kurz) add('kurz', 1); else if (fe > CFG.weit && !p.auto) { const m = minOf(p, b); if (m == null || m > 25) add('weit', -2); }
@@ -206,9 +231,17 @@ function einstellen(p, b, art, still) {   // Ja: Stelle setzen + Wirkung (auch f
   safe(() => G().debug.stat('jobAngebotJa'));
   return true;
 }
+function lehreStellen(p, b, art) {   /* LW3-4: Lehre über werdegang.js (Rolle, Stelle, Fach), Wirkung wie beim Job-Angebot; der Spieler als Glücksfall */
+  if (!lehreSucht(p) || !lehrOk(b) || !stelleFrei(b)) return false; const L0 = lw(p), m0 = p.mood || 0, f0 = p.fav || 0, ho = herzOk(L0), alt = p.lehre.b;
+  if (alt && alt !== b.id) { p.lehre.b = 0; }
+  let ok = false; try { ok = W.WG.lehreAn(p, b); } catch (e) { ok = false; } if (!ok) { if (alt) p.lehre.b = alt; return false; }
+  p.lehre.sp = 1; L0.vj = b.id; L0.jd = { id: b.id, s: day() };
+  p.mood = clamp(m0 + (art === 'freude' ? 2 : 1), -10, 10); if (ho) { const M = LWm(), c = M && M.deckel ? safe(() => M.deckel(p), 79) : 79; p.fav = Math.max(f0, Math.min(c, f0 + (art === 'freude' ? 2 : 1))); p.favMax = Math.max(p.favMax || 0, p.fav); L0.jh = day(); }
+  safe(() => W.GED && W.GED.tat(p, 'jo', { t: b.t })); safe(() => SIM().bubble(p, 'herz', false)); safe(() => G().debug.stat('jobLehre'));
+  const s0 = S(), z = s0.lw3n || (s0.lw3n = {}); z.joba_lehre = (z.joba_lehre || 0) + 1; return true; }
 function frageStellen(p, b, art) {   // art: job · vm · pacht → Antwort { art, txt }
   const L0 = lw(p), d = day(); if (L0.ja === d) return null; L0.ja = d; L0.an = L0.an || {};
-  const sp = wer(p) === 'spaeter', r = bewerte(p, b, { spaeter: sp, pacht: art === 'pacht' }), t = tonOf(p), ab = { pid: p.id, d, bid: b.id };
+  const sp = wer(p) === 'spaeter', r = bewerte(p, b, { spaeter: sp, pacht: art === 'pacht', lehre: art === 'lehre' }), t = tonOf(p), ab = { pid: p.id, d, bid: b.id };
   safe(() => G().debug.stat('jobAngebot'));
   if (art === 'pacht') {
     const will = p.ziel === 'laden' || (p.ziel === 'karriere' && wunsch(p) === b.t) || (p.job === b.id && tageIm(p) >= CFG.pachtTage) || !!(L0.aj && L0.aj.b === b.id && L0.aj.k >= 2);
@@ -222,6 +255,7 @@ function frageStellen(p, b, art) {   // art: job · vm · pacht → Antwort { ar
     if (r.dis) { L0.dk = L0.dk || []; if (!L0.dk.includes(r.dis)) L0.dk.push(r.dis); }
     return Object.assign(ab, { art: 'nein', txt: neinText(p, r.nein, b) }); }
   delete L0.an[b.id];
+  if (art === 'lehre') { if (!lehreStellen(p, b, r.art)) { L0.ja = -1; return null; } return Object.assign(ab, { art: r.art, txt: r.art === 'freude' ? pName(tx(T4.lJa, { b: bn(b) })) : tx(T4.lJa2, { b: bn(b) }) }); }   /* LW3-4 */
   if (art === 'vm') { L0.jv = { b: b.id, t: b.t, d, sp: sp ? 1 : 0, k: r.art }; safe(() => SIM().bubble(p, 'nett', false)); return Object.assign(ab, { art: 'ja', txt: tx(sp ? VM_SP : VM_JA) }); }
   if (!einstellen(p, b, r.art)) { L0.ja = -1; return null; }
   return Object.assign(ab, { art: r.art, txt: r.art === 'freude' ? pName(tx(FREUDE[t], { b: bn(b) })) : tx(JA[t], { b: bn(b) }) });
@@ -342,18 +376,19 @@ function knopf(row, id, ftab, setTab) {   // aus ui.js: fester Knopf in #kfrow
   const b = document.createElement('button'); b.dataset.a = 'joba'; b.type = 'button';
   if (w === 'schule') { b.className = 'ghost lk'; b.disabled = true; b.innerHTML = '<img class="ja-i" alt="" src="' + imgKoffer() + '">' + esc(tx(T.schule)); row.appendChild(b); return; }
   const lk = lvl(p) < CFG.lvJob; b.className = 'ghost' + (ftab === 'job' ? ' on' : '') + (lk ? ' lk' : '');
-  b.innerHTML = '<img class="ja-i" alt="" src="' + (lk ? imgSchloss() : imgKoffer()) + '">' + esc(tx(w === 'spaeter' ? (W.innerWidth < 640 ? T.knopfSpK : T.knopfSp) : T.knopf)) + (lk ? ' <small>' + esc(tx(T.kennen)) + '</small>' : '');
+  b.innerHTML = '<img class="ja-i" alt="" src="' + (lk ? imgSchloss() : imgKoffer()) + '">' + esc(tx(w === 'lehre' ? (W.innerWidth < 640 ? T4.knopfLK : T4.knopfL) : w === 'spaeter' ? (W.innerWidth < 640 ? T.knopfSpK : T.knopfSp) : T.knopf)) + (lk ? ' <small>' + esc(tx(T.kennen)) + '</small>' : '');
   if (lk) b.disabled = true; else b.onclick = () => { ui0.frage = null; setTab(ftab === 'job' ? '' : 'job'); };
   row.appendChild(b);
 }
-const titel = id => { const p = pById(id); return p && wer(p) === 'spaeter' ? tx(T.titelSp) : tx(T.titel); };
+const titel = id => { const p = pById(id), w = p && wer(p); return w === 'lehre' ? tx(T4.titelL) : w === 'spaeter' ? tx(T.titelSp) : tx(T.titel); };
 function zeile(p, b, r, opt) {   // eine Zeile je Betrieb
   const d = DB(b), m = minOf(p, b), fe = dist(p, b), weg = m != null ? tx(T.min, { n: m }) : tx(T.felder, { n: fe }), vi = safe(() => W.VIERTEL.of(b.id).name, '') || '';
   const frei = jobsOf(b) - (b.staff || 0), L0 = p.lw || {}, gr = L0.an && L0.an[b.id], heute = L0.ja === day();
   const grund = gr && r && !r.ja && (r.nein === gr || (gr === 'passt' && !r.ja)) ? neinText(p, gr, b) : '';
   if (gr && !grund) delete L0.an[b.id];   // Grund gilt nicht mehr
   const ws = r ? wort(p, r) : '', th = safe(() => W.ui._bm.thumb(b.t), ''), st = opt.stern ? '<img class="ja-s" alt="" src="' + sternImg() + '">' : '';
-  const sub = [vi, weg, opt.vollZ ? tx(T.voll) : opt.pacht ? (b.betrieb === 'stadt' ? tx(T.paStadt) : tx(T.paLeer)) : tx(T.frei, { n: frei })].filter(Boolean).join(' · ');
+  const an = r && r.an, anT = opt.lehre ? tx(T4.lehreAls, { f: fachN(b) }) : an ? (an.ok ? tx(T4.als, { r: en() ? an.t.charAt(0).toLowerCase() + an.t.slice(1) : an.t }) : an.t) : '';   /* LW3-4: „als Geselle“ · „braucht Matura“ */
+  const sub = [vi, weg, opt.vollZ ? tx(T.voll) : opt.pacht ? (b.betrieb === 'stadt' ? tx(T.paStadt) : tx(T.paLeer)) : tx(T.frei, { n: frei }), anT].filter(Boolean).join(' · ');
   const pa = opt.pacht ? '<i class="' + ((p.geld || 0) < need(b) ? 'no' : '') + '">' + esc(tx(T.paEin, { g: fmt(need(b)) })) + ((p.geld || 0) < need(b) ? ' · ' + esc(tx(T.paFehlt, { g: fmt(need(b) - Math.max(0, p.geld || 0)) })) : '') + '</i>' : '';
   const dis = heute || opt.dis ? ' disabled' : '', act = opt.act || 'job';
   const btn = '<button class="ghost ja-r' + (opt.stern ? ' traum' : '') + '" data-jaw="' + act + ':' + b.id + '"' + dis + '>' + (th ? '<img alt="" src="' + th + '">' : '') + '<span class="ja-t"><b>' + esc(bn(b)) + '</b><small>' + esc(sub) + '</small>' + pa + (ws ? '<i class="' + (r && !r.ja ? 'no' : '') + '">' + esc(ws) + '</i>' : '') + (grund ? '<em>' + esc(grund) + '</em>' : '') + '</span>' + st + '</button>';
@@ -363,7 +398,8 @@ function zeile(p, b, r, opt) {   // eine Zeile je Betrieb
 }
 function frageHtml(p, b, art) {
   const alt = bOf(p.job), f = sex(p) === 'f', o = { n: p.first, b: bn(b), a: alt ? bn(alt) : '' };
-  let q = art === 'vm' ? tx(T.frVm, o) : art === 'pacht' ? tx(f ? T.frPaF : T.frPa, o) : tx(T.frJob, o), z = '';
+  let q = art === 'lehre' ? tx(T4.frL, o) : art === 'vm' ? tx(T.frVm, o) : art === 'pacht' ? tx(f ? T.frPaF : T.frPa, o) : tx(T.frJob, o), z = '';
+  if (art === 'lehre') z = tx(T4.zL, { f: fachN(b) });   /* LW3-4 */
   if (art === 'job' && alt && alt !== b) z = tx(T.folge, o); if (art === 'vm') z = tx(T.vmH, o); if (art === 'pacht' && b.betrieb === 'stadt') z = tx(T.paVN, o);
   return '<div class="ja-q"><p><b>' + esc(q) + '</b>' + (z ? '<br><small>' + esc(z) + '</small>' : '') + '</p><div class="row"><button class="pri" data-jaq="ja">' + esc(tx(T.ja)) + '</button><button class="ghost" data-jaq="ab">' + esc(tx(T.ab)) + '</button></div></div>';
 }
@@ -392,6 +428,11 @@ function html(id) {
   const Li = liste(p);
   if (!Li.wk && Li.w) h += '<p class="ja-note">' + esc(tx(T.hinweis)) + '<button class="ghost" data-jago="ask">' + esc(tx(T.frag)) + '</button></p>';
   if (L0.jv) { const vb = bOf(L0.jv.b); h += '<div class="ja-q"><p><b>' + esc(tx(L0.jv.sp ? T.vmSp : T.vmIst, { b: vb ? bn(vb) : '' })) + '</b><br><small>' + esc(tx(T.vmH, { n: p.first })) + '</small></p><div class="row"><button class="ghost" data-jaq="vmx">' + esc(tx(T.vmX)) + '</button></div></div>'; }
+  if (w0 === 'lehre') {   /* LW3-4: Lehrstelle anbieten – nur Betriebe mit freier Stelle, die ausbilden */
+    const lb = Li.frei.filter(lehrOk); h += '<p class="ja-note">' + esc(tx(T4.lH, { n: p.first })) + '</p><h3 class="ja-h">' + esc(tx(T4.hL)) + '</h3><div class="ja-l">';
+    for (const b of lb) h += zeile(p, b, bewerte(p, b, { lehre: 1 }), { stern: Li.wk && b.t === Li.w, act: 'lehre', lehre: 1 });
+    return h + (lb.length ? '' : '<p class="ja-note">' + esc(tx(T4.keineL)) + '</p>') + '</div>';
+  }
   if (Li.sp) {   // unter 18: alle Betriebe (frei oder voll) zum Vormerken
     h += '<p class="ja-note">' + esc(tx(T.spH, { n: p.first })) + '</p><h3 class="ja-h">' + esc(tx(T.hAlle)) + '</h3><div class="ja-l">';
     for (const b of Li.frei.concat(Li.voll).sort((x, y) => ((Li.wk && x.t === Li.w) ? 0 : 1) - ((Li.wk && y.t === Li.w) ? 0 : 1))) h += zeile(p, b, bewerte(p, b, { spaeter: 1 }), { stern: Li.wk && b.t === Li.w, act: 'vm', dis: !!L0.jv });
@@ -415,7 +456,7 @@ function zeileArbeit(id) {   // Reiter „Arbeit & Geld“: Minus-Zeile mit zwei
   const p = pById(id); if (!p) return ''; const w = wer(p); if (w === 'aus' || w === 'schule' || lvl(p) < CFG.lvJob) return ''; css();
   let h = '';
   if ((p.geld || 0) < 0 && w === 'job') h += '<div class="ja-z"><h3>' + esc(tx(T.minus, { g: '−' + fmt(-p.geld) })) + '</h3><p class="ja-note">' + esc(tx(T.minusH)) + '</p><div class="row">' + (W.FOERDER ? '<button class="ghost" data-jago="wish">' + esc(tx(T.umschlag)) + '</button>' : '') + '<button class="pri" data-jago="job"><img class="ja-i" alt="" src="' + imgKoffer() + '"> ' + esc(tx(T.knopf)) + '</button></div></div>';
-  else h += '<div class="ja-z"><h3>' + esc(tx(T.zeileH)) + '</h3><p class="ja-note">' + esc(tx(T.zeileT)) + '</p><div class="row"><button class="pri" data-jago="job"><img class="ja-i" alt="" src="' + imgKoffer() + '"> ' + esc(tx(w === 'spaeter' ? T.knopfSp : T.knopf)) + '</button></div></div>';
+  else h += '<div class="ja-z"><h3>' + esc(tx(T.zeileH)) + '</h3><p class="ja-note">' + esc(tx(T.zeileT)) + '</p><div class="row"><button class="pri" data-jago="job"><img class="ja-i" alt="" src="' + imgKoffer() + '"> ' + esc(tx(w === 'lehre' ? T4.knopfL : w === 'spaeter' ? T.knopfSp : T.knopf)) + '</button></div></div>';
   return h + ajHtml(p);
 }
 function bind(box, id, go) {   // Klicks im Akten-Fenster; go(ftab|null) zeichnet neu
@@ -444,7 +485,7 @@ function boot() {
   if (!(a && b && hooked)) setTimeout(boot, 300);
 }
 boot();
-root.JOBA = { knopf, html, titel, zeile: zeileArbeit, bind, bewerte, frageStellen, einstellen, uebergabe, vorrang, tag, lies, wer, wunsch, need, liste,
+root.JOBA = { knopf, html, titel, zeile: zeileArbeit, bind, bewerte, frageStellen, einstellen, uebergabe, vorrang, tag, lies, wer, wunsch, need, liste, /* LW3-4 */ T4, lehreSucht, lehreStellen, lehrOk,
   lehrzeit: p => !!(p && p.lw && p.lw.aj && p.lw.aj.at >= CFG.lehre),   // Haken für Lebenswege 2 (Lehrzeit: pq +0,10, Polster halbiert)
   wartet, CFG, _ui: ui0 };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,4 +1,4 @@
-// Fogwick 1985 – Laufbahn (Lebenswege 3, Etappe 3 „Laufbahn und Lohn“). Marker LW3-3. window.LB
+// Fogwick 1985 – Laufbahn (Lebenswege 3, Etappe 3 „Laufbahn und Lohn“, Etappe 4 „Bewegung“). Marker LW3-3, LW3-4. window.LB
 // Plan: /home/claude/konzept/Lebenswege 3 Gesamtplan.md (3.1–3.5, 5.2, 5.3, 9 Zeile „3 – Laufbahn und Lohn“).
 //  1) Betriebsgröße aus den Stellen (DB(b).jobs): klein 1–2 · mittel 3–6 · groß 7+ [S] – gegen die echten Gebäude geprüft:
 //     Baufirma 4/4/5/7 → mittel, mittel, mittel, groß · Hotel 3/4/6/8 → mittel … groß · Kiosk/Imbiss 1 → klein · Werkstatt 2 → klein · Werke/Kaufhaus → groß.
@@ -17,6 +17,7 @@
 const W = root, G = () => W.G, S = () => W.G && W.G.S, SIM = () => W.SIM, PE = () => W.PEOPLE, WO = () => W.WOHL, WG = () => W.WG;
 const aus = () => !!W.LB_AUS;
 const an = () => !aus() && !!(S() && S().lw3l != null);
+const an4 = () => an() && !W.LB4_AUS;   /* LW3-4: Messschalter window.LB4_AUS = true → Etappe 4 aus (Kasse an/aus) */
 const safe = (f, d) => { try { return f(); } catch (e) { return d; } };
 const day = () => (S() ? S().day | 0 : 0);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -156,7 +157,7 @@ function befoerdern(p, r, b, wie) { const w = p.wohl, alt = w.rg | 0; w.rg = r; 
   if (!S().fresh) { safe(() => PE().mem(p, 'wl_befoerderung')); p.mood = clamp((p.mood || 0) + 1, -10, 10); p.glow = Math.max(p.glow || 0, 2);
     if (r >= 3 && r > alt) news(p, b, r, wie); } }
 function news(p, b, r, wie) { const N = W.NEWS; if (!N || !N.add) return; const nm = rangName(r, b, p, 'de'), ne = rangName(r, b, p, 'en'), bn = safe(() => SIM().bn(b), b.t);
-  const t = { de: fill(T.nBef.de, { n: p.first + ' ' + p.last, r: nm, b: bn }) + (wie === 'empf' ? ' ' + T.nEmpf.de : wie === 'treue' ? ' ' + T.nTreue.de : ''), en: fill(T.nBef.en, { n: p.first + ' ' + p.last, r: ne, b: bn }) + (wie === 'empf' ? ' ' + T.nEmpf.en : wie === 'treue' ? ' ' + T.nTreue.en : '') };
+  const t = { de: fill(T.nBef.de, { n: p.first + ' ' + p.last, r: nm, b: bn }) + (wie === 'empf' ? ' ' + T.nEmpf.de : wie === 'treue' ? ' ' + T.nTreue.de : wie === 'nf' ? ' ' + T4.nNf.de : ''), en: fill(T.nBef.en, { n: p.first + ' ' + p.last, r: ne, b: bn }) + (wie === 'empf' ? ' ' + T.nEmpf.en : wie === 'treue' ? ' ' + T.nTreue.en : wie === 'nf' ? ' ' + T4.nNf.en : '') };
   safe(() => N.add({ k: 'wl_ev_befoerderung', cat: 'meldung', ic: 'urkunde', col: 'gelb', t, bun: { de: T.bunBef.de, en: T.bunBef.en } })); }
 function stelleFrei(b, r, L) { const sl = slots(b)[r] || 0; let n = 0; for (const p of L) if ((p.wohl && p.wohl.rg | 0) === r && !(p.wohl.tr && r === 3)) n++; return sl - n; }
 function beste(b, r, L) { const c = L.filter(p => p.wohl && p.wohl.rg != null && (p.wohl.rg | 0) >= 2 && (p.wohl.rg | 0) < r && !(p.wohl.rd === day()) && darf(p, r, b));   /* auch über eine fehlende Stufe hinweg (kleine Betriebe: Fachkraft → rechte Hand) */
@@ -175,8 +176,8 @@ function anlernen(p, b, w) { const pf = pfOf(b); if (!pf || !pf.anl || pf.q(p)) 
   if ((w.jt || 0) >= a.tage) { (p.fk = p.fk || []).push(a.fk); zaehl('anl_' + a.fk); if (!S().fresh) safe(() => PE().mem(p, 'lbKurs_' + a.fk)); } }
 function personTag(p, b) { const w = WO() ? WO().wohlOf(p) : p.wohl; const q = quali(p, b), d = day();
   if (w.rg == null) { w.rg = q; w.lp = w.lp || 0; w.lb = p.job; w.lbj = w.jt || 0; if (q >= 2 && edu(p) >= 3 && groesse(b) !== 'k' && !handwerk(b) && !pfOf(b)) { w.rg = 3; w.tr = 1; w.lp = Math.max(w.lp, PUNKTE[3]); zaehl('trainee'); } }   /* College = Trainee */
-  if (w.lb !== p.job) { delete w.lg; w.lp = Math.round((w.lp || 0) * CFG.wechsel); const r0 = w.rg | 0; w.rg = r0 >= 3 && !w.tr ? Math.max(q, 2) : q; delete w.tr; delete w.ab; w.lb = p.job; w.lbj = w.jt || 0; zaehl('wechsel');
-    if (q >= 2 && edu(p) >= 3 && groesse(b) !== 'k' && !handwerk(b) && !pfOf(b) && w.rg < 3) { w.rg = 3; w.tr = 1; w.lp = Math.max(w.lp, PUNKTE[3]); } }
+  if (w.lb !== p.job) { if (w.lb && w.lbT != null && d - w.lbT <= 1 && w.sw !== d) { if (w.sw != null && d - w.sw < C4.jahr) zaehl('swDoppeltAndere'); w.sw = d; zaehl('swAndere'); }   /* LW3-4: direkter Wechsel (auch Weg-Wechsel) zählt fürs Jahres-Limit */ umsteigen(p, w, b, q, 0); }
+  w.lbT = d; spurBlock(p, w, b, d);   /* LW3-4 */
   if (lehrling(p)) w.rg = 0; else if ((w.rg | 0) < q) w.rg = q; else if ((w.rg | 0) === 0) w.rg = q;
   if (!w.an && !p.brief && (w.jt || 0) >= CFG.anlTage && st(p, 'fleiss') >= CFG.anlFleiss && !pfOf(b)) { w.an = p.job; if ((w.rg | 0) < 2) w.rg = 2; }   /* angelernt */
   const jt = w.jt || 0, neu = Math.max(0, jt - (w.lbj == null ? jt : w.lbj)); w.lbj = jt;
@@ -184,6 +185,10 @@ function personTag(p, b) { const w = WO() ? WO().wohlOf(p) : p.wohl; const q = q
     const chef = chefVon(b, p); if (chef && W.NETZ && W.NETZ.chefF) v *= safe(() => W.NETZ.chefF(p, chef), 1); w.lp = (w.lp || 0) + v * Math.min(neu, 3); if ((w.rg | 0) >= 4) w.d4 = (w.d4 || 0) + neu; }
   anlernen(p, b, w); treueMeister(p, b); if (w.lg && lohnJetzt(p) > w.lg.g * 1.001) delete w.lg;   /* neuer Lohn hat den alten überholt */
   if (p.role === 'erwachsen' && !p.pacht && (p.age || 0) >= 19) { const z = incZiel(p, w), i0 = p.inc == null ? 2 : p.inc; if (z !== i0 && (w.jt || 0) >= CFG.incTakt && d - (w.ic == null ? -1e9 : w.ic) >= CFG.incTakt && d - (S().lw3l | 0) >= 12)   /* erst nach einem Jahr im Betrieb, dann höchstens ±1 je Jahr */ { p.inc = i0 + (z > i0 ? 1 : -1); w.ic = d; zaehl(z > i0 ? 'incAuf' : 'incAb'); } } }
+function umsteigen(p, w, b, q, R) {   /* Betriebswechsel: 60 % der Punkte gehen mit, Führung wird Fachkraft – außer man wird für eine freie Führungsstelle geholt (R, LW3-4) */
+  delete w.lg; w.lp = Math.round((w.lp || 0) * CFG.wechsel); const r0 = w.rg | 0; w.rg = r0 >= 3 && !w.tr ? Math.max(q, 2) : q; delete w.tr; delete w.ab; delete w.bk; w.lb = p.job; w.lbj = w.jt || 0; w.lbD = day(); zaehl('wechsel');
+  if (q >= 2 && edu(p) >= 3 && groesse(b) !== 'k' && !handwerk(b) && !pfOf(b) && w.rg < 3) { w.rg = 3; w.tr = 1; w.lp = Math.max(w.lp, PUNKTE[3]); }
+  if (R >= 3 && R > (w.rg | 0)) { w.rg = R; delete w.tr; w.lp = Math.max(w.lp, PUNKTE[R]); w.rd = day(); syncBef(w); if (R >= 4) w.d4 = w.d4 || 0; } }
 function chefVon(b, p) { const pa = b.paechter ? byId(b.paechter) : b.eigen ? byId(b.eigen) : null; if (pa && pa !== p) return pa; let c = null; for (const o of workers(b)) if (o !== p && o.wohl && (!c || (o.wohl.rg | 0) > (c.wohl.rg | 0))) c = o; return c && (c.wohl.rg | 0) >= 3 ? c : null; }
 
 // ---------- Pflicht: Vertretung, Vorrang bei der Einstellung, Anwerbung ----------
@@ -193,7 +198,7 @@ function vertretung(b) { if (!b || !pfOf(b) || b.closed) return false; const d =
 const schonfrist = () => { const s = S(); return !!(s && s.lw3lA && (s.day | 0) < (s.lw3l | 0) + CFG.schon); };
 function betriebF(b) { if (!an() || !b || b.closed) return 1; if (!pfOf(b)) return 1; return vertretung(b) && !schonfrist() ? CFG.vertF : 1; }
 let vgD = -1;
-function vorrang() { if (!an()) return; const s = S(), d = day(); if (vgD === d) return; vgD = d; wD = -1;   /* höchstens 1 Wechsel je Tag, nie entlassen */
+function vorrang() { if (!an()) return; safe(wechselTag); safe(jungVorrang);   /* LW3-4 */ const s = S(), d = day(); if (vgD === d) return; vgD = d; wD = -1;   /* höchstens 1 Wechsel je Tag, nie entlassen */
   for (const b of s.b) { if (!pfOf(b) || b.closed || b.ohneWeg || b.betrieb === 'leer') continue; const n = jobsOf(b); if (!n) continue; const L = workers(b); if (L.some(p => da(p) && pflichtOk(p, b))) continue;
     let c = s.people.find(p => p.role === 'erwachsen' && !p.job && !p.pacht && !story(p) && !p.queue && !p.wgFort && pflichtOk(p, b) && (!p.jobT || p.jobT === b.t));
     if (!c) c = s.people.find(p => p.role === 'erwachsen' && p.job && !p.pacht && !story(p) && !p.wgFort && pflichtOk(p, b) && ((p.wohl && p.wohl.rg) | 0) < 4 && (() => { const o = bOf(p.job); return o && !pfOf(o); })());   /* Trainee mit College darf in die Praxis wechseln */
@@ -208,19 +213,134 @@ function anwerben(nur) { const s = S(), d = day(); if (!s.queue || !s.queue.leng
     for (const q of nur ? [nur] : s.queue) { if (q.lbPf) continue; const m = (q.members || []).find(x => (x.age || 0) >= 24 && (x.age || 0) <= 52 && !x.main && !x.key && x.role !== 'schueler'); if (!m) continue;
       schenk(m, b); if (!pflichtOk(m, b)) continue; m.jobT = b.t; q.lbPf = b.t; b.lbA = d; zaehl('anwerb'); zaehl('anwerb_' + b.t); break; } } }
 const pachtPlus = (p, b) => (an() && pfOf(b) && pfOf(b).k !== 'buero' && pflichtOk(p, b) ? 20 : 0);   /* sim.js leaseDay */
-function fest(p) { const w = p && p.wohl; if (!an() || !w) return false; if ((w.rg | 0) >= 3) return true; const b = bOf(p.job); return !!(b && pflichtOk(p, b)); }   /* sim.js wegWechsel: Führung und Pflicht-Kräfte wechseln nicht nur wegen des Wegs */
-function empfHire(cand, open) {   /* sim.js hireWeg: Vitamin B – höchstens 1 Empfehlung je Gebäude und Tag */
+function fest(p) { const w = p && p.wohl; if (!an() || !w) return false; if ((w.rg | 0) >= 3) return true; if (an4() && w.sw != null && day() - w.sw < C4.jahr) return true;   /* LW3-4: höchstens 1 Wechsel je Jahr, auch über den Weg */
+  const b = bOf(p.job); return !!(b && pflichtOk(p, b)); }   /* sim.js wegWechsel: Führung und Pflicht-Kräfte wechseln nicht nur wegen des Wegs */
+function empfHire(cand, open) {   /* sim.js hireWeg: Vitamin B – je freie Stelle eine Chance (LW3-4: C4.empfQ statt 35 % je Gebäude und Tag) */
   const out = []; if (!an() || !W.NETZ || !W.NETZ.empfehlung || !cand.length) return out; const d = day(), frei = cand.slice();
-  for (const o of open) { if (o.free <= 0 || o.b.lbE2 === d) continue; o.b.lbE2 = d; const c = frei.filter(p => !p.job && (!p.jobT || p.jobT === o.b.t) && !(pfOf(o.b) && vertretung(o.b) && !pflichtOk(p, o.b) && o.free <= 1));
-    if (!c.length) continue; const e = safe(() => W.NETZ.empfehlung(o.b, c, Math.random), null); if (!e || !e.p || frei.indexOf(e.p) < 0) continue;
-    out.push([e.p, o.b]); frei.splice(frei.indexOf(e.p), 1); o.free--; zaehl('empfHire'); } return out; }
+  const v4 = an4(); for (const o of open) { if (o.free <= 0 || o.b.lbE2 === d) continue; o.b.lbE2 = d; let k = 0;
+    while (o.free > 0 && k < (v4 ? C4.empfMax : 1)) { const gate = v4 ? hz(o.b.id * 131 + k, d * 7 + 3) < C4.empfQ : Math.random() < 0.35; k++; if (!gate) continue;
+      const c = frei.filter(p => !p.job && (!p.jobT || p.jobT === o.b.t) && !(pfOf(o.b) && vertretung(o.b) && !pflichtOk(p, o.b) && o.free <= 1));
+      if (!c.length) break; const e = safe(() => W.NETZ.empfehlung(o.b, c, () => 0), null); if (!e || !e.p || frei.indexOf(e.p) < 0) break;
+      out.push([e.p, o.b]); frei.splice(frei.indexOf(e.p), 1); o.free--; zaehl('empfHire'); } } return out; }
+
+// ---------- LW3-4: Bewegung – Stellenwechsel, Konkurrenz um Stufen, Pacht-Übergabe bei Pflicht-Berufen, Anspruch (Job anbieten), Firmen-Bedingung ----------
+/* Plan 4.1: je Person höchstens alle 12 Tage geprüft, höchstens 1 Wechsel im Jahr. Gründe: Fach passt nicht · nächste Stufe 48 Tage blockiert · anderswo höhere Stufe frei ·
+   Bruch mit dem Chef (netz.js) · ein Freund holt einen nach. Chance = Mut × 2 % + Drang × 1 % − Ortstreue − kleine Kinder [S]. Niemand wird entlassen, nur Zeilen. */
+const C4 = { takt: 12, jahr: 48, block: 48, proTag: 4, still: 12, minTage: 24, weit: 40, alter: [19, 58], chMax: 0.6,
+  gf: { bruch: 3, hoeher: 3, block: 2.5, fach: 2, freund: 1.5 }, treu: { gewohnheitstier: 8, treu: 3, pflichtbewusst: 2 }, alt50: 4, lang: 3, kinder: 5,
+  empfQ: 0.9, empfMax: 3, pflTakt: 12, pflTage: 24, pflAbl: 0.15, jungTage: 15 };
+const freundOk = (a, b) => !!(a && b && a.rel && b.rel && Math.min(a.rel[b.id] || 0, b.rel[a.id] || 0) >= ((W.NETZ && W.NETZ.CFG && W.NETZ.CFG.freund) || 45));
+const naechstR = (w, b) => { const r = (w.rg | 0) + 1; return groesse(b) === 'k' && r === 3 ? 4 : r; };   /* kleiner Betrieb: über der Fachkraft nur die rechte Hand */
+function spurBlock(p, w, b, d) { const r = naechstR(w, b); if ((w.rg | 0) < 2 || r > 6 || lehrling(p)) { delete w.bk; return; }
+  const blockiert = (r >= 5 && groesse(b) !== 'g' && (w.lp || 0) >= PUNKTE[5]) || (darf(p, r, b) && stelleFrei(b, r, workers(b)) <= 0);
+  if (blockiert) { if (w.bk == null) w.bk = d; } else delete w.bk; }
+function offen() { const s = S(), o = []; for (const b of s.b) { const n = jobsOf(b); if (!n || b.closed || b.ohneWeg || b.betrieb === 'leer' || (b.t === 'hof' && n <= 1)) continue; const f = n - (b.staff || 0);
+    if (f > 0) o.push({ b, free: f, lead: freiListe(b) }); } return o; }
+function kinderKlein(p) { const ki = (p.fam && p.fam.ki) || []; for (const id of ki) { const k = byId(id); if (k && (k.age || 0) < 6 && k.home === p.home) return true; } return false; }
+function chance(p, g) { const dr = safe(() => W.ZL.drang(p), 5); let v = st(p, 'mut') * 2 + dr; for (const t of p.traits || []) v -= C4.treu[t] || 0;
+  if ((p.age || 0) >= 50) v -= C4.alt50; const w = p.wohl || {}; if (day() - (w.lbD != null ? w.lbD : (S().lw3l | 0) - 96) >= 144) v -= C4.lang; if (kinderKlein(p)) v -= C4.kinder;
+  return clamp(v / 100 * (C4.gf[g] || 1), 0, C4.chMax); }
+function kannWechseln(p, d) { const w = p.wohl; if (!w || w.rg == null || story(p) || p.role !== 'erwachsen' || !p.job || p.pacht || p.stu || p.wgFort || p.queue || lehrling(p)) return false;
+  const a = p.age || 0; if (a < C4.alter[0] || a > C4.alter[1]) return false; if (w.sw != null && d - w.sw < C4.jahr) return false; if (d - (w.lbD != null ? w.lbD : -999) < C4.minTage) return false;
+  if (w.nf) return false; const b = bOf(p.job); if (!b) return false; if (b.eigen && b.eigen !== p.id && (p.fam && (p.fam.el || []).includes(b.eigen))) return false;   /* rechte Hand ab 55 und Familienbetrieb bleiben */
+  const pa = b.paechter ? byId(b.paechter) : null; if (pa && p.fam && (p.fam.el || []).includes(pa.id)) return false;
+  const A = p.lw && p.lw.aj; if (A && A.b === b.id && A.k < 3) return false;   /* Lehrweg „erst angestellt, später Pächter“ */
+  if (pfOf(b) && pflichtOk(p, b) && workers(b).filter(o => da(o) && pflichtOk(o, b)).length <= 1) return false;   /* die einzige Pflicht-Kraft bleibt */
+  return true; }
+function grund(p, b, d, frd) { const w = p.wohl;
+  if (W.NETZ && W.NETZ.wechselWunsch && safe(() => W.NETZ.wechselWunsch(p), false)) return 'bruch';
+  if (w.bk != null && d - w.bk >= C4.block) return 'block';
+  if ((p.brief && p.brief.f && fachOf(b) !== p.brief.f && !pfOf(b)) || (edu(p) >= 3 && !fachPasst(p, b) && (w.rg | 0) < 3)) return 'fach';
+  if (frd && (w.rg | 0) <= 2 && ((p.mood || 0) < 3 || d - (w.lbD != null ? w.lbD : -999) >= 96)) return 'freund';
+  return ''; }
+function effR(p, w, o, q) { const r0 = w.rg | 0; let r = r0 >= 3 && !w.tr ? Math.max(q, 2) : q; if (q >= 2 && edu(p) >= 3 && groesse(o) !== 'k' && !handwerk(o) && !pfOf(o) && r < 3) r = 3; return r; }
+function ziel(p, g, open, frd) { const w = p.wohl, rg = w.rg | 0, h = bOf(p.home), cur = bOf(p.job); let best = null, bs = -1e9;
+  for (const x of open) { const o = x.b; if (o === cur || x.free <= 0 || (p.jobT && p.jobT !== o.t) || (pfOf(o) && pfOf(o).k !== 'buero' && !pflichtOk(p, o))) continue;
+    const fe = h ? Math.abs(h.x - o.x) + Math.abs(h.y - o.y) : 0; if (fe > C4.weit && !p.auto) continue;
+    let R = 0; for (const r of x.lead) if (r > R && r >= Math.max(3, rg) && x.lr[r] > 0 && darf(p, r, o)) R = r;   /* Führungsstelle frei, für die die Person reicht (wird geholt) */
+    const q = quali(p, o), nr = R || effR(p, w, o, q), friend = frd.get(o.id) || null;
+    if (g === 'hoeher' || g === 'block') { if (!(R > rg || (R === rg && R >= 3 && ({ k: 0, m: 1, g: 2 })[groesse(o)] > ({ k: 0, m: 1, g: 2 })[groesse(cur)]) || (rg <= 2 && nr >= rg && groesse(o) !== 'k' && groesse(cur) === 'k'))) continue; }
+    else if (g === 'fach') { if (!fachPasst(p, o) || nr < Math.min(rg, 2)) continue; }
+    else if (g === 'freund') { if (!friend || nr < rg) continue; }
+    else if (nr < Math.min(rg, 2)) continue;
+    const sc = (R ? 6 + R : 0) + (friend ? 5 : 0) + (fachPasst(p, o) ? 3 : 0) + (safe(() => ((PE().ARCH[p.arch] || {}).jobs || []).includes(o.t), false) ? 2 : 0) - fe * 0.05 + hz(p.id * 17 + o.id, day());
+    if (sc > bs) { bs = sc; best = { o, x, R, friend }; } }
+  return best; }
+/* Berufsanfänger (18–22) nach 15 Tagen ohne Arbeit: die nächste freie Stelle zuerst (auch die gerade durch einen Wechsel frei gewordene) */
+let jgD = -1, jgL = [];
+function jungVorrang() { const s = S(), d = day(); if (!an4() || !s) return; if (jgD !== d) { jgD = d; jgL = s.people.filter(p => p.role === 'erwachsen' && !p.job && !p.pacht && !story(p) && !p.wgFort && !p.stu && !p.queue && (p.age || 0) >= 18 && (p.age || 0) <= 22 && ((p.zl && p.zl.oa) || 0) >= C4.jungTage); }
+  if (!jgL.length) return; const open = offen(); if (!open.length) return;
+  for (const p of jgL) { if (p.job) continue; const h = bOf(p.home); let best = null, bs = 1e9;
+    for (const x of open) { if (x.free <= 0 || (p.jobT && p.jobT !== x.b.t) || (pfOf(x.b) && pfOf(x.b).k !== 'buero' && !pflichtOk(p, x.b))) continue; const fe = h ? Math.abs(h.x - x.b.x) + Math.abs(h.y - x.b.y) : 0; if (fe < bs) { bs = fe; best = x; } }
+    if (!best) break; if (safe(() => SIM().jobSetzen(p, best.b), false)) { best.free--; zaehl('jungVorrang'); } }
+  jgL = jgL.filter(p => !p.job); }
+let wN = 0, wtD = -1, wtN = 0;
+function wechselTag() { const s = S(), d = day(); if (!an4() || !s || d - (s.lw3l | 0) < C4.still) return; if (wtD !== d) { wtD = d; wtN = 0; } if (wtN >= C4.proTag) return; const open = offen(); if (!open.length) return;   /* läuft auch in sim.js hire(): neue freie Stellen gehen zuerst an Wechsler, deren alte Stelle an Arbeitssuchende (Kette) */
+  for (const x of open) { x.lr = {}; for (const r of x.lead) x.lr[r] = (x.lr[r] || 0) + 1; }
+  const fm = new Map(); for (const x of open) fm.set(x.b.id, x); let n = 0;
+  for (const p of s.people) { if (wtN + n >= C4.proTag) break; const w0 = p.wohl; if (!w0 || (w0.wc != null && d - w0.wc < C4.takt) || !kannWechseln(p, d)) continue; const b = bOf(p.job), w = p.wohl;   /* je Person höchstens alle 12 Tage geprüft – sobald es ein passendes Angebot gibt */
+    const frd = new Map(); for (const k in p.rel || {}) { if ((p.rel[k] || 0) < 45) continue; const o = byId(+k); if (!o || !o.job || o.job === p.job || !fm.has(o.job) || story(o) || !freundOk(p, o)) continue; if (!frd.has(o.job)) frd.set(o.job, o); }
+    let g = grund(p, b, d, frd.size > 0); const hoeher = !g || g === 'fach' ? open.some(x => x.b !== b && x.lead.some(r => r > (w.rg | 0) && r >= 3 && darf(p, r, x.b))) : false; if (hoeher) g = 'hoeher';
+    if (!g) continue; const z = ziel(p, g, open, frd); if (!z) { zaehl('swKeinZiel'); continue; }
+    w.wc = d; zaehl('swPruef'); if (hz(p.id * 7919 + 13, d) >= chance(p, g)) continue;
+    if (wechsle(p, b, z, g)) { n++; z.x.free--; if (z.R) z.x.lr[z.R]--; } }
+  if (n) { wD = -1; wN += n; wtN += n; } }
+const T4 = {   /* LW3-4-TEXT Anfang: Zeilen zum Stellenwechsel (nur Stapel, nie ein Fenster) */
+  fach: L2('{n} fängt bei {b} an – endlich wieder im eigenen Fach.', '{n} starts at {b} – back in their own trade at last.'),
+  draussen: L2('{n} fängt bei {b} an – endlich wieder draußen.', '{n} starts at {b} – finally working outdoors again.'),
+  block: L2('{n} wechselt zu {b}. Dort geht es weiter nach oben.', '{n} moves to {b}. There is room to grow there.'),
+  hoeher: L2('{n} wird {r} bei {b}.', '{n} becomes {r} at {b}.'),
+  bruch: L2('{n} hat bei {a} aufgehört und fängt bei {b} neu an.', '{n} has left {a} and is starting fresh at {b}.'),
+  freund: L2('{n} fängt bei {b} an – {f} hat ein gutes Wort eingelegt.', '{n} starts at {b} – {f} put in a good word.'),
+  bun: L2('{n} Stellenwechsel', '{n} job changes'), nNf: L2('Soll den Laden einmal übernehmen.', 'Set to take over the shop one day.'),
+  pfl: L2('{n} übernimmt die Pacht von {b} – mit dem passenden Abschluss. {a} bekommt ein Jahr lang einen Anteil.', '{n} takes over the lease of {b} – with the right qualification. {a} gets a share for a year.'),
+  bunPfl: L2('{n} Praxen in neuen Händen', '{n} practices in new hands'),
+  an: { hilfs: L2('als {r}', 'as {r}'), braucht: L2('braucht {q}', 'needs {q}') },
+  firma: L2('Firma {l}/3 braucht im Betrieb einen Meister (Stufe 4) – oder einen Chef mit Meisterbrief oder College.', 'Company {l}/3 needs a master (level 4) on staff – or a boss with master papers or college.'),
+  firma3: L2('Firma 3/3 braucht eine Geschäftsführung – oder einen Chef mit Meisterbrief oder College.', 'Company 3/3 needs a managing director – or a boss with master papers or college.'),
+  mem: { de: { s_m_lbWechsel: 'hat bei {b} neu angefangen', s_m_lbGeholt: 'wurde für eine Führungsstelle geholt ({b})', s_m_lbPflNeu: 'hat die Pacht übernommen ({b}) – endlich im eigenen Beruf' },
+    en: { s_m_lbWechsel: 'started a new job at {b}', s_m_lbGeholt: 'was brought in for a lead position ({b})', s_m_lbPflNeu: 'took over the lease ({b}) – working in their own profession at last' } } };
+/* LW3-4-TEXT Ende */
+function wechsle(p, b, z, g) { const o = z.o, w = p.wohl, d = day(), an0 = safe(() => SIM().bn(b), b.t);
+  if (!safe(() => SIM().jobSetzen(p, o), false)) return false;
+  if (w.sw != null && d - w.sw < C4.jahr) zaehl('swDoppelt'); umsteigen(p, w, o, quali(p, o), z.R); w.sw = d; w.lbT = d; zaehl('sw'); zaehl('sw_' + g); if (z.R) zaehl('swGeholt');
+  const f = z.friend; if (f) { zaehl('empfHire'); zaehl('swEmpf'); safe(() => PE().mem(p, 'nzEmpf', { w: f.id })); }
+  if (!S().fresh) { safe(() => PE().mem(p, z.R ? 'lbGeholt' : 'lbWechsel', { t: o.t, fix: 1 })); p.mood = clamp((p.mood || 0) + (g === 'bruch' ? 1 : 0.5), -10, 10); p.glow = Math.max(p.glow || 0, 1.5);
+    const bn0 = safe(() => SIM().bn(o), o.t), dd = DB(o) || {}, raus = !!(dd.farm || dd.cat === 'farm' || dd.cat === 'nature'), k = f && g !== 'bruch' ? 'freund' : z.R ? 'hoeher' : g === 'fach' && raus ? 'draussen' : T4[g] ? g : 'fach';
+    const v = l => ({ n: p.first + ' ' + p.last, b: bn0, a: an0, f: f ? f.first : '', r: rangName(z.R || w.rg | 0, o, p, l) });
+    const N = W.NEWS; if (N && N.add) safe(() => N.add({ k: 'lb_wechsel', cat: 'meldung', ic: 'koffer', col: 'blau', t: { de: fill(T4[k].de, v('de')), en: fill(T4[k].en, v('en')) }, bun: { de: T4.bun.de, en: T4.bun.en } })); }
+  return true; }
+/* Offene Lücke Etappe 3: Tierarzt-Praxis/Apotheke mit Pächter ohne Abschluss (1 Stelle → keine Fachkraft passt hinein) → Pacht an eine qualifizierte Person, alter Pächter bekommt 1 Jahr 15 % */
+function pflichtPacht() { const s = S(), d = day(); if (!an4() || schonfrist() || !W.NF || !W.NF.tausch) return;
+  for (const b of s.b) { const pf = pfOf(b); if (!pf || pf.k === 'buero' || pf.k === 'polizei' || b.betrieb !== 'pacht' || b.eigen || b.closed || b.firma) { if (b.lbP != null) delete b.lbP; continue; }
+    const pa = byId(b.paechter); if (!pa || story(pa) || pflichtOk(pa, b) || !vertretung(b)) { delete b.lbP; continue; } if (b.lbP == null) { b.lbP = d; continue; }
+    if (d - b.lbP < C4.pflTage || (b.id + d) % C4.pflTakt) continue;
+    let c = null, cs = -1e9; for (const q of s.people) { if (q === pa || story(q) || q.role !== 'erwachsen' || q.pacht || q.stu || q.wgFort || q.queue || !pflichtOk(q, b) || (q.age || 0) < 21 || (q.age || 0) > 60) continue;
+      const o = bOf(q.job); if (o && pfOf(o) && pfOf(o).k !== 'buero' && workers(o).filter(x => da(x) && pflichtOk(x, o)).length <= 1) continue;
+      const sc = (q.job ? 0 : 5) + st(q, 'fleiss') + ((((q.wohl && q.wohl.rg) | 0) >= 4) ? -3 : 0) + hz(q.id, d); if (sc > cs) { cs = sc; c = q; } }
+    if (!c) continue; const nb = safe(() => SIM().bn(b), b.t);
+    if (!safe(() => W.NF.tausch(b, pa, c, 'pfl'), false)) continue;
+    b.nfA = { r: pa.id, n: c.id, bis: d + 48, q: C4.pflAbl, s: 0 }; delete b.lbP; vD = -1; wD = -1; zaehl('pflPacht'); zaehl('pflPacht_' + b.t);
+    if (!s.fresh) { safe(() => PE().mem(c, 'lbPflNeu', { t: b.t, fix: 1 }));
+      const N = W.NEWS, v = { n: c.first + ' ' + c.last, b: nb, a: pa.first }; if (N && N.add) safe(() => N.add({ k: 'lb_pfl', cat: 'meldung', ic: 'urkunde', col: 'gelb', t: { de: fill(T4.pfl.de, v), en: fill(T4.pfl.en, v) }, bun: { de: T4.bunPfl.de, en: T4.bunPfl.en } })); } } }
+/* job-anbieten.js: mit welcher Stufe fängt p hier an, und was fehlt („Geselle“ · „braucht Matura“) */
+function anspruch(p, b) { if (!an4() || !p || !b || story(p)) return null; const w = p.wohl || {}, pf = pfOf(b), l = lang();
+  if (pf && !pf.q(p)) return { r: 1, cur: p.job && !p.pacht && w.rg != null ? w.rg | 0 : -1, ok: false, t: tx(T4.an.braucht, { q: tx(T.q[pf.k]) }) };
+  const q = quali(p, b), r = p.job && p.job !== b.id && w.rg != null ? effR(p, w, b, q) : (q >= 2 && edu(p) >= 3 && groesse(b) !== 'k' && !handwerk(b) && !pfOf(b) ? 3 : q);
+  return { r, cur: p.job && !p.pacht && w.rg != null ? w.rg | 0 : -1, ok: true, t: pf && pf.k !== 'buero' ? sx(BERUF[l][pf.k], p) : rangName(r, b, p, l) }; }
+/* firmen.js stufeOk/npcOk: Firma 2/3 braucht einen Meister (Stufe 4), Firma 3/3 eine Geschäftsführung (großer Betrieb) – oder einen Chef mit Meisterbrief/College */
+function firmaOk(b, lv) { if (!an4() || !b) return null; if (lv < 2) return { ok: !vertretung(b) || !pfOf(b) };
+  const chef = b.paechter ? byId(b.paechter) : b.eigen ? byId(b.eigen) : null; if (chef && !story(chef) && (meister(chef) || edu(chef) >= 3)) return { ok: true };
+  const L = workers(b), need = lv >= 3 && groesse(b) === 'g' ? 6 : 4; if (L.some(p => da(p) && p.wohl && (p.wohl.rg | 0) >= need)) return { ok: true };
+  if (lv >= 3 && groesse(b) !== 'g' && L.some(p => da(p) && p.wohl && (p.wohl.rg | 0) >= 4 && (meister(p) || edu(p) >= 3))) return { ok: true };   /* kein großer Betrieb: Meister mit Brief/College genügt */
+  return { ok: false, t: lv >= 3 && need === 6 ? tx(T4.firma3) : tx(T4.firma, { l: lv }) }; }
 
 let ld = -1;
 function tag() { const s = S(); if (aus() || !s || !s.people) return; if (s.lw3l == null) { boot(s); if (s.lw3l == null) return; } const d = s.day | 0; if (d === ld) return; ld = d; wD = -1; vD = -1;
   eig = new Set(); for (const b of s.b) if (b.eigen) eig.add(b.eigen);
   for (const b of s.b) { const lv = b.lv || 1; if (b.lbLv == null) b.lbLv = lv; else if (b.lbLv !== lv) { if (lv > b.lbLv) b.lbLvD = d; b.lbLv = lv; } }   /* Ausbau merken (Karte) */
   const M = wmap(); for (const [id, L] of M) { const b = bOf(id); if (!b) continue; for (const p of L) safe(() => personTag(p, b)); if (jobsOf(b)) safe(() => befTag(b, L)); }
-  safe(anwerben); }
+  safe(anwerben); safe(wechselTag); safe(pflichtPacht); }   /* LW3-4 */
 
 // ---------- Anzeige: Namen der Stufen je Branche ----------
 function zweig(b) { if (!b) return 'h'; if (b.t === 'polizei') return 'pol'; if (b.t === 'schule' || b.t === 'hauptschule' || b.t === 'kindergarten') return 'sch'; if (b.t === 'arzt' || b.t === 'vet' || b.t === 'pharmacy') return 'med';
@@ -338,15 +458,16 @@ function messen() { const s = S(); if (!s) return null; const er = s.people.filt
     inc: [0, 1, 2, 3, 4, 5].map(i => er.filter(p => (p.inc == null ? 2 : p.inc) === i).length), z: Object.fromEntries(Object.entries(zn()).filter(([k]) => k.startsWith('lb_'))) }; }
 
 // ---------- Anschluss ----------
-function i18n() { const I = W.I18N; if (!I || !I.de) return false; if (I.de.s_m_lbTreue) return true; Object.assign(I.de, T.mem.de); if (I.en) Object.assign(I.en, T.mem.en); return true; }
+function i18n() { const I = W.I18N; if (!I || !I.de) return false; if (I.de.s_m_lbTreue && I.de.s_m_lbWechsel) return true; Object.assign(I.de, T.mem.de, T4.mem.de); if (I.en) Object.assign(I.en, T.mem.en, T4.mem.en); return true; }   /* LW3-4: Wechsel-Erinnerungen */
 let hk = false;
 if (typeof document !== 'undefined') document.addEventListener('click', click, true);
 (function warte(n) {
   try { i18n(); css(); if (!hk && W.G && W.G.on) { hk = true;
-    W.G.on('event', e => { if (!e) return; try { if (e.type === 'day') tag(); else if (e.type === 'hired' && an()) zaehl('hire'); else if (e.type === 'queue' && e.q && an()) anwerben(e.q); }   /* neue Bewerber: „Tierärztin aus Riverbend sucht eine Praxis“ */ catch (er) { console.warn('LB', er); } }); } } catch (e) { hk = false; }
+    W.G.on('event', e => { if (!e) return; try { if (e.type === 'day') tag(); else if (e.type === 'hired' && an()) { zaehl('hire'); const p = e.p, L0 = p && p.lehre; if (L0 && e.b && L0.b === e.b.id && (L0.fam || L0.w === e.b.id || safe(() => (WG().vbInfo(p) || {}).jobId === e.b.id, false))) { zaehl('empfHire'); zaehl('empfLehre'); } }   /* LW3-4: Lehrstelle über Familie/Vorbild = Empfehlung */ else if (e.type === 'queue' && e.q && an()) anwerben(e.q); }   /* neue Bewerber: „Tierärztin aus Riverbend sucht eine Praxis“ */ catch (er) { console.warn('LB', er); } }); } } catch (e) { hk = false; }
   const s0 = S(); if (s0 && s0.people && s0.lw3l == null) safe(() => boot(s0));
   if ((!hk || !i18n() || !(s0 && s0.lw3l != null)) && n < 240) setTimeout(() => warte(n + 1), 250);
 })(0);
 root.LB = { CFG, PF, STUFE_F, PUNKTE, T, RN, an, aus, groesse, slots, quali, darf, pflichtOk, lohnF, fleissF, berufF, garantie, shift, workDay, stunden, istArzt, betriebF, vertretung, schonfrist, vorrang, anwerben, fest, empfHire, pachtPlus,
+  /* LW3-4 */ an4, C4, T4, wechselTag, pflichtPacht, kannWechseln, chance, anspruch, firmaOk, offen, umsteigen, _wN: () => wN,
   frisch: () => { wD = -1; vD = -1; azD = -1; }, _tagZeit: () => { ld = -1; const t0 = performance.now(); tag(); return performance.now() - t0; },   /* nur Messung */ boot, tag, befoerdern, rangName, titel, jobText, karteHtml, akteHtml, naechst, messen, workers, i18n };
 })(typeof window !== 'undefined' ? window : globalThis);

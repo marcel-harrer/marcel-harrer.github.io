@@ -114,10 +114,12 @@ function kann(b) { const d = D(); if (!d) return null; if (!d.mig) migrate();
   if (b.betrieb === 'pacht') { const p = pOf(b.paechter), f = p && d.l.find(x => x.own === p.id); return f && !room(f) ? { ok: false, t: fill(L('„{f}“ hat schon {n} Betriebe', '“{f}” already has {n} businesses'), { f: f.name, n: f.mem.length }) } : { ok: true }; }
   const L0 = stadtL(); if (L0.length < CFG.stadtMax || L0.some(room)) return { ok: true };
   return { ok: false, t: fill(L('alle {n} Stadt-Firmen sind voll (je {m} Betriebe)', 'all {n} town companies are full ({m} businesses each)'), { n: L0.length, m: memCap(L0[0]) }) }; }
-function stufeOk(b, lvNew) { if (lvNew < 2 || !window.BILDUNG) return { ok: true }; const k = safe(() => BILDUNG.keyOf(b), null); if (!k || k.ok) return { ok: true };
+function stufeOk(b, lvNew) { if (lvNew >= 2 && window.LB && LB.an && LB.an() && LB.firmaOk) { const r = safe(() => LB.firmaOk(b, lvNew), null); if (r) return r; }   /* LW3-4: Meister bzw. Geschäftsführung statt Schlüsselkraft */
+  if (lvNew < 2 || !window.BILDUNG) return { ok: true }; const k = safe(() => BILDUNG.keyOf(b), null); if (!k || k.ok) return { ok: true };
   return { ok: false, t: fill(L('Firma {l}/3 braucht eine Schlüsselkraft ({e}).', 'Company {l}/3 needs a key worker ({e}).'), { l: lvNew, e: safe(() => BILDUNG.eduName(k.req, 1), '') }) }; }
 function npcOk(b) { const a = pOf(b.paechter), Lc = safe(() => SIM.firmaL(b, 0), null); if (!a || !Lc) return false;
   if (window.FOERDER && FOERDER.eigenOk && !safe(() => FOERDER.eigenOk(a, Lc.cost), true)) return false;   // Fördergeld: höchstens die Hälfte des Ziels
+  if (window.LB && LB.an && LB.an() && LB.firmaOk) { const r = safe(() => LB.firmaOk(b, 1), null); if (r) return r.ok; }   /* LW3-4: Pflicht-Beruf besetzt (keine Vertretung) */
   const k = window.BILDUNG ? safe(() => BILDUNG.keyOf(b), null) : null; return !k || k.ok; }   // Schlüsselstelle besetzt
 
 // ---------------------------------------------------------------- Lesen

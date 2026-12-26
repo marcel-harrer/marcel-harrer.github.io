@@ -1,4 +1,4 @@
-/* Fogwick 1985 – Nachfolge im Betrieb (Marker 32-NACHF). window.NF
+/* Fogwick 1985 – Nachfolge im Betrieb (Marker 32-NACHF, LW3-4: Aufgabe → rechte Hand, Pacht-Tausch, zweiter Anlauf, rechte Hand ab 55). window.NF
    Wunsch Marcel: Geht der Ladenbesitzer in Rente, bekommt im Prinzip der fleißigste Mitarbeiter den Laden.
    Reihenfolge (familie.js heirFor ruft NF.waehle): Familie im Betrieb · Lehrweg (job-anbieten.js p.lw.aj) für genau diesen Betrieb ·
    bester Mitarbeiter (Fleiß × Treue + Leistung, mind. 24 Tage im Betrieb, unter 61, will es) · übrige Familie · sonst wie bisher frei.
@@ -12,7 +12,8 @@ const W = root, S = () => W.G && W.G.S, SIM = () => W.SIM, PE = () => W.PEOPLE;
 const safe = (f, d) => { try { return f(); } catch (e) { return d; } };
 const en = () => W.LANG === 'en';
 const day = () => (S() ? S().day || 0 : 0);
-const CFG = { minTage: 24, maxAlter: 61, minAlter: 20, ablJahr: 48, ablQ: 0.15, akteAb: 55, lehrK: 1 };
+const CFG = { minTage: 24, maxAlter: 61, minAlter: 20, ablJahr: 48, ablQ: 0.15, akteAb: 55, lehrK: 1,
+  plusMax: 0.2, rhAb: 55, rhTakt: 12, minusTage: 12, minusWarn: 6, anlauf: 40, anlaufPq: 0.08, kennt: 0.03 };   /* LW3-4 [S]: rechte Hand ab 55, Aufgabe nach 12 Tagen im Minus, zweiter Anlauf frühestens nach 40 Tagen mit pq +0,08 */
 const pById = id => (id ? safe(() => SIM().personById(+id), null) : null);
 const bOf = id => (id ? safe(() => SIM().bOf(id), null) : null);
 const bn = b => safe(() => SIM().bn(b), b ? b.t : '');
@@ -56,10 +57,13 @@ function willChance(o) {   // wer „Ruhe“ will, sagt eher Nein; wer einen Lad
   c += ((st.fleiss != null ? st.fleiss : 5) - 5) * 0.03 + ((st.mut != null ? st.mut : 5) - 5) * 0.02; return Math.max(0.05, Math.min(0.98, c));
 }
 const will = (o, p) => hash(o.seed || o.id, p.id, Math.floor(day() / CFG.ablJahr)) < willChance(o);   // fest je Jahr – Vorschau in der Akte = echte Entscheidung
-function punkte(o, bid) {
+function punkte(o, bid, chef) {
   const st = o.stats || {}, F = st.fleiss != null ? st.fleiss : 5, tr = Math.max(0.5, Math.min(3, tageIm(o, bid) / 48)), pf = safe(() => SIM().perf(o), 0.86);
-  return F * tr + pf * 5;
+  return (F * tr + pf * 5) * plus(o, chef);
 }
+/* LW3-4 (Plan 4.3): Stufe und Beziehung zum Chef zählen mit, zusammen höchstens +20 % */
+function plus(o, chef) { const rg = (o.wohl && o.wohl.rg) | 0, r = chef && o.rel ? Math.max(0, Math.min(100, (o.rel[chef.id] || 0) + ((chef.rel && chef.rel[o.id]) || 0)) / 2) : 0;
+  return 1 + Math.min(CFG.plusMax, rg * 0.025 + r / 100 * 0.1); }
 function lehrling(p, bid) {   // (b) steckt im JOBA-Lehrweg für genau diesen Betrieb
   const S0 = S(); if (!S0) return null; let best = null;
   for (const o of S0.people) { const A = o.lw && o.lw.aj; if (!A || A.b !== bid || (A.k || 0) < CFG.lehrK || !frei(o, p, bid)) continue; if (!best || (A.at || 0) > (best.lw.aj.at || 0)) best = o; }
@@ -67,7 +71,7 @@ function lehrling(p, bid) {   // (b) steckt im JOBA-Lehrweg für genau diesen Be
 }
 function besteListe(p, bid) {   // (c) alle Mitarbeiter mit genug Tagen, nach Punkten
   const S0 = S(); if (!S0) return []; const out = [];
-  for (const o of S0.people) if (frei(o, p, bid) && tageIm(o, bid) >= CFG.minTage) out.push([punkte(o, bid), o]);
+  for (const o of S0.people) if (frei(o, p, bid) && tageIm(o, bid) >= CFG.minTage) out.push([punkte(o, bid, p), o]);
   return out.sort((a, c) => c[0] - a[0] || a[1].id - c[1].id).map(x => x[1]);
 }
 /* Haken aus familie.js: liefert { h, art: 'lehr'|'beste' } oder null. Familie (a/d) regelt familie.js selbst. */
@@ -123,9 +127,74 @@ const L0de = (o, v) => String(o.de).replace(/\{(\w+)\}/g, (m, k) => (v[k] != nul
 const L0en = (o, v) => String(o.en).replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : ''));
 function tag() { const S0 = S(); if (!S0 || !S0.b) return; const d = day(); for (const b of S0.b) if (b.nfA && (d > b.nfA.bis || b.paechter !== b.nfA.n || !pById(b.nfA.r))) ende(b); }
 
+// ---------- LW3-4: Aufgeben → Angebot an die rechte Hand, Pacht-Tausch, zweiter Anlauf, rechte Hand ab 55 (Plan 4.2, 4.3) ----------
+/* LW3-4-TEXT Anfang */
+const T4 = {
+  aufgRh: L('{a} gibt {b} ab. {n}, bisher die rechte Hand, führt den Laden weiter.', '{a} steps back from {b}. {n}, the right hand so far, keeps the shop going.'),
+  aufg: L('{a} gibt {b} ab – {n} aus dem Team übernimmt.', '{a} hands over {b} – {n} from the team takes over.'),
+  zu: L('{a} macht {b} zu, bevor es schlimmer wird.', '{a} closes {b} before things get worse.'),
+  warn: L('{a} kommt mit {b} gerade kaum über die Runden.', '{a} is barely scraping by with {b} right now.'),
+  pfl: L('{n} übernimmt die Pacht von {b} – mit dem passenden Abschluss. {a} bekommt ein Jahr lang einen Anteil.', '{n} takes over the lease of {b} – with the right qualification. {a} gets a share for a year.'),
+  rhNf: L('Soll {b} einmal von {n} übernehmen', 'Set to take over {b} from {n} one day'),
+  bunA: L('{n} Läden in neuen Händen', '{n} shops in new hands'), bunZ: L('{n} Läden aufgegeben', '{n} shops given up'), bunW: L('{n} Läden in Not', '{n} shops struggling')
+};
+const MEM4 = {
+  de: { s_m_nfAbgabe: 'hat {b} an {n} abgegeben – arbeitet dort weiter', s_m_nfZu: 'hat den Laden aufgegeben ({b})', s_m_nfAnlauf: 'zweiter Anlauf ({b}) – diesmal mit Polster',
+    s_m_nfPflAlt: 'hat die Pacht an {n} abgegeben – der Laden braucht einen Abschluss', s_m_nfRh: 'ist jetzt die rechte Hand – soll {b} einmal übernehmen' },
+  en: { s_m_nfAbgabe: 'handed {b} over to {n} – still works there', s_m_nfZu: 'gave up the shop ({b})', s_m_nfAnlauf: 'second try ({b}) – with a cushion this time',
+    s_m_nfPflAlt: 'handed the lease to {n} – the place needs a qualification', s_m_nfRh: 'is the right hand now – set to take over {b} one day' } };
+/* LW3-4-TEXT Ende */
+function i18n4() { const I = W.I18N; if (!I || !I.de) return false; if (!I.de.s_m_nfAbgabe) { Object.assign(I.de, MEM4.de); if (I.en) Object.assign(I.en, MEM4.en); } return true; }
+const zaehl = k => { const s = S(); if (!s) return; const o = s.lw3n || (s.lw3n = {}); o['nf_' + k] = (o['nf_' + k] || 0) + 1; };
+const lbAn = () => !!(W.LB && (W.LB.an4 ? W.LB.an4() : W.LB.an && W.LB.an()));
+function news4(k, o, v, bun, ic) { if (S() && S().fresh) return; safe(() => W.NEWS && W.NEWS.add({ k, cat: 'meldung', ic: ic || 'schild', col: 'gelb', t: { de: L0de(o, v), en: L0en(o, v) }, bun: bun ? { de: bun.de, en: bun.en } : null })); }
+/* Pacht von alt an neu: wer schon im Laden arbeitet, tauscht nur die Rolle – der alte Pächter bleibt als Mitarbeiter (niemand verliert die Arbeit) */
+function tausch(b, alt, neu, wie) {
+  const sim = SIM(); if (!b || !alt || !neu || b.paechter !== alt.id || neu.pacht || story(neu) || b.eigen) return false;
+  const vorher = neu.job, bleibt = neu.job === b.id;
+  alt.pacht = 0; alt.pachtNot = 0; if (!bleibt && alt.job === b.id) alt.job = 0;
+  b.paechter = neu.id; b.betrieb = 'pacht'; neu.pacht = b.id; neu.pachtNot = 0; delete b.nfA;
+  if (!bleibt && !safe(() => sim.jobSetzen(neu, b), false)) neu.job = b.id;
+  safe(() => sim.pDirty()); for (const x of [b, bOf(vorher)]) if (x) safe(() => { x.staff = sim.jobOf(x.id).length; });
+  const st = neu.stats || {}, v = k => (st[k] != null ? st[k] : 5); b.pq = Math.max(0.75, Math.min(1.25, 0.8 + (v('fleiss') + v('herz') + v('ordnung') - 15) * 0.03 + (bleibt ? CFG.kennt : 0)));
+  const L0 = neu.lw || (neu.lw = {}); L0.vj = b.id; if (L0.aj && L0.aj.b === b.id) { L0.aj.k = 3; L0.aj.pa = day(); } if (neu.wohl) delete neu.wohl.nf;
+  safe(() => PE().init(alt)); safe(() => PE().init(neu)); i18n4(); const tN = { t: b.t, fix: 1 };
+  if (!S().fresh) { safe(() => PE().mem(neu, 'nfNeu', Object.assign({ n: nm(alt) }, tN))); safe(() => PE().mem(alt, wie === 'pfl' ? 'nfPflAlt' : 'nfAbgabe', Object.assign({ n: nm(neu) }, tN))); neu.mood = Math.min(10, (neu.mood || 0) + 1.5); neu.glow = 3; safe(() => SIM().bubble(neu, 'herz', true)); }
+  b.nfV = { r: alt.id, n: neu.id, d: day(), rn: nm(alt) }; zaehl('tausch_' + wie); return true; }
+/* Haken sim.js pachtNot (und Aufgabe nach 12 Tagen im Minus): zuerst die rechte Hand, dann der fleißigste Mitarbeiter (besteListe), erst dann wird der Laden frei */
+function aufgabe(b, alt) {
+  if (!lbAn() || !b || !alt || b.eigen || b.firma || b.paechter !== alt.id) return false; const S0 = S(); if (!S0) return false;
+  const rh = S0.people.filter(o => frei(o, alt, b.id) && o.wohl && (o.wohl.rg | 0) >= 4).sort((x, y) => (y.wohl.lp || 0) - (x.wohl.lp || 0) || x.id - y.id);
+  const L1 = rh.concat(besteListe(alt, b.id).filter(o => !rh.includes(o)));
+  const pf = lbAn() && W.LB.PF[b.t] && W.LB.PF[b.t].k !== 'buero';
+  for (const o of L1) { if (!will(o, alt) || (o.geld || 0) < 0) continue; if (pf && !W.LB.pflichtOk(o, b) && W.LB.pflichtOk(alt, b)) continue;
+    if (!tausch(b, alt, o, rh.includes(o) ? 'rh' : 'beste')) continue;
+    news4('nf4_aufg', rh.includes(o) ? T4.aufgRh : T4.aufg, { a: alt.first, n: nm(o), b: bn(b) }, T4.bunA, 'schluessel'); zaehl(rh.includes(o) ? 'aufgRh' : 'aufgBeste'); return true; }
+  zaehl('aufgFrei'); return false; }
+function schliessen(b, o) {   /* wie sim.js freeBusiness: Laden wird frei, Person sucht sich wieder Arbeit */
+  o.pacht = 0; if (o.job === b.id) o.job = 0; o.pachtNot = 0; b.betrieb = 'leer'; b.paechter = 0; delete b.schild; delete b.nfA; safe(() => SIM().pDirty()); safe(() => { b.staff = SIM().jobOf(b.id).length; }); safe(() => PE().init(o)); }
+function gibAuf(b, o) { const z = o.nf4 || (o.nf4 = {}); z.a = day(); z.n = (z.n || 0) + 1; delete z.bo; i18n4();
+  if (!S().fresh) { safe(() => PE().mem(o, 'nfZu', { t: b.t, fix: 1 })); o.mood = Math.max(-10, (o.mood || 0) - 1); }
+  if (aufgabe(b, o)) return 'ab'; const nb = bn(b); schliessen(b, o); news4('nf4_zu', T4.zu, { a: nm(o), b: nb }, T4.bunZ, 'schild'); zaehl('zu'); return 'zu'; }
+/* Lebenswege 2, 3.2: 12 Tage im Minus ohne Polster → gibt selbst auf (jede Pachthöhe). Nein/Spieler: kein Abzug. */
+function minusTag() { const S0 = S(); if (!lbAn()) return; for (const b of S0.b) { if (b.betrieb !== 'pacht' || b.eigen || b.firma || b.closed) continue; const o = pById(b.paechter); if (!o || story(o) || o.pacht !== b.id) continue;
+    const z = o.nf4 || (o.nf4 = {}); if ((o.geld || 0) < 0) z.m = (z.m || 0) + 1; else if (z.m) delete z.m;
+    if (z.m === CFG.minusWarn) news4('nf4_warn', T4.warn, { a: o.first, b: bn(b) }, T4.bunW, 'tupfer');
+    if ((z.m || 0) >= CFG.minusTage) { delete z.m; gibAuf(b, o); } }
+  for (const p of S0.people) { const z = p.nf4; if (!z || z.a == null || z.bo || !p.pacht) continue; const b = bOf(p.pacht); if (!b || b.paechter !== p.id || day() === z.a) continue;   /* zweiter Anlauf: hat gelernt */
+    z.bo = day(); b.pq = Math.min(1.3, (b.pq || 1) + CFG.anlaufPq); zaehl('anlauf'); if (!S0.fresh) safe(() => PE().mem(p, 'nfAnlauf', { t: b.t, fix: 1 })); } }
+const sperre = p => { const z = p && p.nf4; if (!z || z.a == null || !lbAn()) return false; return day() - z.a < (z.n >= 2 ? CFG.ablJahr * 5 : CFG.anlauf); };   /* sim.js leaseDay: frühestens nach 40 Tagen; nach zwei Fehlschlägen Karriere statt Laden */
+/* Plan 4.3: ab 55 wird der Wunsch-Nachfolger im Betrieb die rechte Hand (Stufe 4) */
+function rhTag() { const S0 = S(), d = day(); if (!lbAn() || !W.FAM || !W.FAM.nachfolger) return; i18n4();
+  for (const b of S0.b) { if ((b.id + d) % CFG.rhTakt || b.closed || b.betrieb !== 'pacht') continue; const pa = pById(b.paechter); if (!pa || story(pa) || (pa.age || 0) < CFG.rhAb) continue;
+    const h = safe(() => W.FAM.nachfolger(pa), null); if (!h || story(h) || h.job !== b.id || h.pacht || !h.wohl || h.wohl.rg == null || (h.wohl.rg | 0) < 1 || (h.wohl.rg | 0) >= 4) continue;
+    if (W.LB.PF[b.t] && !W.LB.pflichtOk(h, b)) continue; if (safe(() => W.WG.lehrling(h), false)) continue;
+    h.wohl.nf = pa.id; safe(() => W.LB.befoerdern(h, 4, b, 'nf')); zaehl('rh'); if (!S0.fresh) safe(() => PE().mem(h, 'nfRh', { t: b.t, fix: 1 })); } }
+
 // ---------- Akte (ziel-leiter.js Karte „Nächster Schritt“, ab Vertrauter) ----------
 function akteZeilen(p) {
   const out = []; if (!p || story(p)) return out; const S0 = S(); if (!S0) return out;
+  if (p.wohl && p.wohl.nf && !p.pacht) { const pa = pById(p.wohl.nf), pb = pa && bOf(pa.pacht); if (pb && pb.paechter === pa.id && p.job === pb.id) out.push(tx(T4.rhNf, { b: bn(pb), n: nm(pa) })); }   /* LW3-4: steht in beiden Akten */
   const b = bOf(p.pacht);
   if (b && b.paechter === p.id && (p.age || 0) >= CFG.akteAb && W.FAM && W.FAM.nachfolger) {
     const h = safe(() => W.FAM.nachfolger(p), null), f = sexOf(p) === 'f';
@@ -138,7 +207,8 @@ function akteZeilen(p) {
 function akteHtml(p) { return akteZeilen(p).map(z => '<div class="zl-r"><b>' + esc(z) + '</b></div>').join(''); }
 
 let hooked = false;
-function anbinden() { i18n(); if (!hooked && W.G && W.G.on) { hooked = true; W.G.on('event', e => { if (e && e.type === 'day') { try { tag(); } catch (x) { console.warn('NF tag', x); } } }); } }
-root.NF = { CFG, T, waehle, uebergib, besitz, abl, tag, akteZeilen, akteHtml, punkte, tageIm, will, willChance, besteListe, lehrling };
-if (W.document) { anbinden(); const iv = setInterval(() => { try { anbinden(); if (hooked && i18n()) clearInterval(iv); } catch (e) { /* egal */ } }, 500); }
+function anbinden() { i18n(); i18n4(); if (!hooked && W.G && W.G.on) { hooked = true; W.G.on('event', e => { if (e && e.type === 'day') { try { tag(); } catch (x) { console.warn('NF tag', x); } try { minusTag(); rhTag(); } catch (x) { console.warn('NF LW3-4', x); } } }); } }   /* LW3-4 */
+root.NF = { CFG, T, waehle, uebergib, besitz, abl, tag, akteZeilen, akteHtml, punkte, tageIm, will, willChance, besteListe, lehrling,
+  /* LW3-4 */ T4, plus, tausch, aufgabe, gibAuf, minusTag, sperre, rhTag };
+if (W.document) { anbinden(); const iv = setInterval(() => { try { anbinden(); if (hooked && i18n() && i18n4()) clearInterval(iv); } catch (e) { /* egal */ } }, 500); }
 })(typeof window !== 'undefined' ? window : globalThis);

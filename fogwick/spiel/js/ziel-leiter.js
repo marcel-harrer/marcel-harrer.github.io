@@ -18,7 +18,7 @@ const W = root, G = () => W.G, S = () => W.G && W.G.S, SIM = () => W.SIM, PE = (
 const CFG = {
   deckel: 60000, rollen: 60, ruhe: 12, vorrang: 6, takt: 6, wieder: 20, neinMax: 2, still: 20,
   alterHaus: 50, sparAlter: 0.08, incMax: 2, ohneArbeit: 30,
-  pachtDrang: 5, pachtTage: 24, pachtWarte: 24 /* 32-LEBFIX */, kaufDrang: 5, firmaDrang: 6,
+  pachtDrang: 5, pachtTage: 24, pachtWarte: 24 /* 32-LEBFIX */, pachtBau: 40, pachtPause: 96 /* LW3-4: nach 40 Tagen Bauantrag oder Karriere-Weg */, kaufDrang: 5, firmaDrang: 6,
   villaPop: 200, villaJe: 60, villaEigen: 0.6, villaAlter: 30, villaDrang: 7, villaVerm: 7000,
   heimAlter: 80, heimGesellig: 7, popFremd: 40
 };
@@ -171,7 +171,7 @@ function eigenPlan(p, pachtG) { const t = eigenTyp(p), d = BD(t) || { cost: 300 
   const g = BA && BA._r && BA._r.geld ? safe(() => BA._r.geld(p.geld, d.cost, bank, false), null) : null;
   if (g) return { k: 'bauen', g: g.eigen, t };
   const need = Math.round(d.cost * (bank ? 0.4 : 0.7) / 0.8 / 10) * 10; return { k: 'sparen', g: pachtG ? Math.min(pachtG, need) : need, t }; }
-const bauWill = p => !aus() && !!p && !p.pacht && !!p.zl && (p.zl.pw || 0) > CFG.pachtWarte;   // bauantrag.js kandidat: darf mit einem eigenen Laden kommen
+const bauWill = p => !aus() && !!p && !p.pacht && !!p.zl && (p.zl.pw || 0) > (W.LB && W.LB.an4 && W.LB.an4() ? CFG.pachtBau : CFG.pachtWarte);   /* LW3-4: 40 Tage */   // bauantrag.js kandidat: darf mit einem eigenen Laden kommen
 // ---------- Plan je Person: nächster Schritt Beruf + Privat, ein Sparziel ----------
 const cache = new Map();
 function plan(p, frisch) {
@@ -181,7 +181,7 @@ function plan(p, frisch) {
   if (bs === 0) r.bn = { k: 'arbeit' };
   else if (bs === 1 || bs === 2) {
     if (willPacht(p) && !(zl(p).pa > d)) { const lb = leerFuer(p), g = lb ? leaseG(lb) : typPacht(p); r.bn = { k: 'pacht', g: Math.round(g * ((s.ordnung || 5) >= 6 ? 1.5 : 1.3) / 10) * 10, fehlt: lb ? '' : 'leer' };
-      if ((zl(p).pw || 0) > CFG.pachtWarte && !(lb && (p.geld || 0) >= r.bn.g)) r.bn = eigenPlan(p, lb ? r.bn.g : 0); }   /* 32-LEBFIX: wer lange auf einen freien Laden wartet, plant um (Bauantrag oder sparen) */
+      if ((zl(p).pw || 0) > (W.LB && W.LB.an4 && W.LB.an4() ? CFG.pachtBau : CFG.pachtWarte) && !(lb && (p.geld || 0) >= r.bn.g)) r.bn = eigenPlan(p, lb ? r.bn.g : 0); }   /* LW3-4: 40 Tage */   /* 32-LEBFIX: wer lange auf einen freien Laden wartet, plant um (Bauantrag oder sparen) */
     else if (bs === 1 && dr >= 3) r.bn = { k: 'passend' };
     else if (dr >= 3 && ((p.wohl && p.wohl.bef) || 0) < 2) r.bn = { k: 'befoerdert' };
   } else if (bs === 3 && dr >= CFG.kaufDrang) { const pb = bOf(p.pacht); if (pb) r.bn = { k: 'kauf', g: kaufPreis(pb) }; }
@@ -204,12 +204,15 @@ function setFr(p, r) {   // Sparziel = persönliche Freigrenze (Lebensstil-Brems
   const g = !aus() && r && r.z ? r.z.g : 0; z.zk = g ? r.z.k : ''; z.zg = g; const nf = Math.max(z.f0 || 0, g); if (nf) w.fr = nf; else delete w.fr; }
 const sparPlus = p => (!aus() && p && p.zl && /^haus/.test(p.zl.zk || '') && (p.age || 0) >= CFG.alterHaus ? CFG.sparAlter : 0);   // Haus fürs Alter (nur wer gerade darauf spart)
 
+/* LW3-4: Plan „Pacht“ hängt nicht mehr fest – ohne Geld für den eigenen Laden nach 40 Tagen auf den Karriere-Weg (2 Spieljahre Pause, Ziel „Laden“ wird „Karriere“) */
+function karriereWeg(p, z, d) { const lbOn = W.LB && W.LB.an4 && W.LB.an4(); z.pa = d + (lbOn ? CFG.pachtPause : 48); delete z.pw; cache.delete(p.id); if (!lbOn) return;
+  z.kw = d; const s0 = S(); const n = s0.lw3n || (s0.lw3n = {}); n.zl_karriereWeg = (n.zl_karriereWeg || 0) + 1; if (p.ziel === 'laden' && drang(p) < 7.5) { z.zv = 'laden'; p.ziel = 'karriere'; delete p.zielOk; n.zl_zielKarriere = (n.zl_zielKarriere || 0) + 1; } }
 // ---------- 1.4 Einkommensklasse beweglich (höchstens ±2 im Leben) ----------
 function incTag(p) {
   const z = zl(p), f = z.ic || (z.ic = {}), fi = firmaVon(p);
   if (z.i0 == null) { z.i0 = p.inc == null ? 2 : p.inc; if (p.eduN === 'college') f.c = 1; if (fi && firmaStufe(fi) >= 2) f.f = 1; }   // erster Blick: nichts rückwirkend
   if (p.role === 'erwachsen' && !p.job && !p.pacht && !p.stu) z.oa = (z.oa || 0) + 1; else if (z.oa) z.oa = 0;
-  { const bs = p.pacht ? 3 : bSprosse(p), d = day(); if ((bs === 1 || bs === 2) && willPacht(p) && !(z.pa > d)) { z.pw = (z.pw || 0) + 1; if (z.pw > CFG.pachtWarte * 3) { z.pa = d + 48; delete z.pw; cache.delete(p.id); } } else if (z.pw) delete z.pw; }   /* 32-LEBFIX: Tage im Plan „Pacht“; nach 72 Tagen ohne Erfolg 1 Spieljahr Pause (Plan wieder „Beförderung“/„passende Arbeit“) */
+  { const bs = p.pacht ? 3 : bSprosse(p), d = day(); if ((bs === 1 || bs === 2) && willPacht(p) && !(z.pa > d)) { z.pw = (z.pw || 0) + 1; if (W.LB && W.LB.an4 && W.LB.an4() ? z.pw > CFG.pachtBau && (eigenPlan(p, 0).k !== 'bauen' || z.pw > CFG.pachtWarte * 3) : z.pw > CFG.pachtWarte * 3) karriereWeg(p, z, d); } else if (z.pw) delete z.pw; }   /* 32-LEBFIX: Tage im Plan „Pacht“; nach 72 Tagen ohne Erfolg 1 Spieljahr Pause (Plan wieder „Beförderung“/„passende Arbeit“) */
   const lim = v => clamp(v, Math.max(0, z.i0 - CFG.incMax), Math.min(5, z.i0 + CFG.incMax)), cur = p.inc == null ? 2 : p.inc;
   if (!f.c && p.eduN === 'college') { f.c = 1; p.inc = lim(cur + 1); return; }
   if (!f.f && fi && firmaStufe(fi) >= 2) { f.f = 1; p.inc = lim(cur + 1); return; }

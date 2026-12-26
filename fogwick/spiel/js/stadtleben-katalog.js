@@ -119,7 +119,7 @@
     { nr: 9, id: 'limo', g: 'S', col: 'gelb', ic: 'limo', cool: 1.5, w: 0.8, ruf: { gemuetlich: 0.6 },
       name: L('Limonadenstand', 'Lemonade stand'), doing: { a: L('verkauft Limonade', 'selling lemonade'), x0: L('kauft ein Glas Limonade', 'buying a glass of lemonade'), x1: L('kauft ein Glas Limonade', 'buying a glass of lemonade') },
       when: H => H.season === 1 && H.hour >= 10 && H.hour < 18 && !H.rain,
-      cast(H) { const c = []; for (const p of H.people) { if (!kid(p) || p.age < 7 || !H.free(p)) continue; const F = homeF(H, p); if (F) for (let i = has(p, 'zielstrebig') || p.stats && p.stats.fleiss >= 7 ? 2 : 1; i > 0; i--) c.push({ at: F.at, p, F }); } const ch = H.choose(c); if (!ch) return null;
+      cast(H) { const c = []; for (const p of H.people) { if (!kid(p) || p.age < 7 || !H.free(p)) continue; const F = homeF(H, p); if (F) for (let i = (window.ZL && ZL.drang ? ZL.drang(p) >= 6 : has(p, 'zielstrebig')) /* LW3-4: „zielstrebig“ gibt es nicht – Drang */ || p.stats && p.stats.fleiss >= 7 ? 2 : 1; i > 0; i--) c.push({ at: F.at, p, F }); } const ch = H.choose(c); if (!ch) return null;
         return mk(H, ch.F, { k: [-0.1, 0], table: [0.4, 0], sign: [0.55, -0.7], c1: [0.45, 1.0], c2: [0.5, -1.45] }, { a: ch.p }); },
       steps: [['go', 'a', 'k', { face: 'out' }], ['face', 'a', 'out'], ['prop', 'tb', 'limo', 'table'], ['prop', 'sg', 'limoSign', 'sign'], ['bub', 'a', 'idee'], ['wait', 3],
         ['extras', 'x', 2, ['c1', 'c2'], { r: 10, f: p => p.age >= 6, face: 'a' }], ['face', 'a', 'out'],

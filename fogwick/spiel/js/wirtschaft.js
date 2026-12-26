@@ -88,6 +88,7 @@ function zielTag(p, n) {   // n = Personen je Tag / CFG.rollen (Besuchs-Abstand)
   if (p.role !== 'erwachsen' || story(p) || p.ziel === 'laden' || p.pacht || p.invest || p.stu) return;
   const a = p.age || 0; if (a < CFG.zielAlter[0] || a > CFG.zielAlter[1]) return; const s = p.stats || {}, w = p.wohl || {}, z = pw(p);
   if (z.zd != null && day() - z.zd < 48) return;
+  if (p.zl && p.zl.kw != null && day() - p.zl.kw < 96) return;   /* LW3-4: hat gerade vom Plan „Pacht“ auf den Karriere-Weg gewechselt */
   const oa = (p.zl && p.zl.oa) || 0, jb = safe(() => SIM().bOf(p.job), null), ladenJob = jb && safe(() => SIM().DB(jb).lease, false);
   let f = 0; if (!p.job && oa >= CFG.zielTage) f = 1;   // „jetzt mach ich mich selbstständig“
   else if (ladenJob && (w.jt || 0) >= CFG.zielJobTage) f = 0.8;   // kennt den Laden von innen
