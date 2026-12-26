@@ -216,11 +216,11 @@ const H0 = () => stunde(), A = () => window.WART;
 function modelV(o) { return o; }
 let ITEMS = [], itemsKey = '', API = null, IDX = 0;
 function sammeln() { const s = S(); ITEMS = []; if (!TA || !window.FESTART) return; const dj = dJ(s.day), h = H0(), ph = frostPhase(dj, h), sn = (s.snow || 0) >= 0.3 ? 1 : 0, nacht = safe(() => SIM.dayLight().dark > 0.4, false), an = TA.L && TA.L.an && !(LAUF && performance.now() - LAUF.t0 < 2600);
-  const size = TA.size, bx = TA.tx * T, by = TA.ty * T;
+  const size = TA.size, bx = TA.tx * T, by = TA.ty * T, pk = window.KRAFT34 && KRAFT34.pakete() ? 16 : 0;   /* 34-KRAFT: Pakete der Spielzeugfabrik unter der Tanne */
   if (ph === 'auf') { const tl = auftilt(h); if (tl < 3) ITEMS.push({ id: 'fest_tanne_auf', v: size | (tl << 2) | (sn << 4), ox: bx - T, oy: by - T, d: bx + by + 30, sh: 0 });
-    else ITEMS.push({ id: 'fest_tanne', v: size | (sn << 3), ox: bx, oy: by, d: bx + by + 32, sh: 1 });
+    else ITEMS.push({ id: 'fest_tanne', v: size | (sn << 3) | pk, ox: bx, oy: by, d: bx + by + 32, sh: 1 });
     if (TA.trak && h < 15.5 && window.SLART2) ITEMS.push({ sl: 'tractor', o: { dir: TA.trak[2], trailer: 'empty', lights: nacht ? 1 : 0, wave: 0 }, wx: TA.trak[0] * T + 8, wy: TA.trak[1] * T + 8, d: TA.trak[0] * T + TA.trak[1] * T + 22 }); }
-  else if (ph === 'steht') { ITEMS.push({ id: 'fest_tanne', v: size | (an ? 4 : 0) | (sn << 3), ox: bx, oy: by, d: bx + by + 32, sh: 1 });
+  else if (ph === 'steht') { ITEMS.push({ id: 'fest_tanne', v: size | (an ? 4 : 0) | (sn << 3) | pk, ox: bx, oy: by, d: bx + by + 32, sh: 1 });
     if (dj <= 39) for (const [x, y, art] of TA.buden) ITEMS.push({ id: 'fest_bude', v: (art & 1) | (sn << 1) | ((nacht || h >= 16.5) && h > 9 ? 4 : 0), ox: x * T, oy: y * T, d: x * T + y * T + 16 });
     if (size === 2 || TA.ketten) /* HPLATZ */ for (const [x, y] of TA.masten) ITEMS.push({ id: 'fest_mast', v: sn | (an && (nacht || h >= 16.5) ? 2 : 0), ox: x * T, oy: y * T, d: x * T + y * T + 16 }); }
   ITEMS.sort((a, b) => a.d - b.d); }

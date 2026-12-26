@@ -128,7 +128,7 @@ function karte(b, o) { o.lines = o.lines || [];
     else { L.push(g && (g[0] || g[1]) ? tt('s_g32_gestern', { e: g[0], a: g[1] }) : tt('s_g32_gestern0')); if (saison() === 2) L.push(tt('s_g32_herbst')); if (saison() === 3) L.push(tt('s_g32_winter')); if (k.exp) L.push(tt('s_g32_export')); }
     L.push(tt('s_g32_hilft')); o.lines.unshift(...L); }
   if (b.t === 'theater') { const n = bisPremiere(); o.lines.unshift(tt('s_g32_heute', { s: stueck() }), n ? tt('s_g32_premiere', { n }) : tt('s_g32_premiere0')); }
-  if (b.t === 'kaufhaus') o.lines.unshift(tt('s_g32_ganzeStadt'), tt('s_g32_abt', { a: tt('s_g32_abt' + lvOf(b)) })); }
+  if (b.t === 'kaufhaus') { const k = window.KRAFT34 ? KRAFT34.kaufKarte(b, o) : null; o.lines.unshift(tt('s_g32_ganzeStadt'), ...(k || [tt('s_g32_abt', { a: tt('s_g32_abt' + lvOf(b)) })])); } }   /* 34-KRAFT: gewählte Abteilungen */
 function balken(b) { if (!b || b.t !== 'kornspeicher') return ''; const k = st(), cap = KAP[lvOf(b) - 1], p = clamp(k.v / cap, 0, 1) * 100, g = k.h[k.h.length - 1], d = g ? g[0] - g[1] : 0;
   return '<div class="g32bar" title="' + Math.round(p) + '\u00a0%"><i style="width:' + p.toFixed(1) + '%"></i><b>' + Math.round(p) + '\u00a0%' + (d > 0 ? ' \u25b2' : d < 0 ? ' \u25bc' : '') + '</b></div>'; }
 function anschluss() {

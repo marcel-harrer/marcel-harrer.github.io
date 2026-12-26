@@ -8,7 +8,7 @@ const q = (self.location && self.location.search) || '';
 // ZOOMSCHARF: eigener Figuren-Thread (?figw=1) – lädt nur people-art.js und rechnet feine Figuren (PEOPLEART.hires) samt Licht-Vorbereitung (wie compactFig in nahdetail.js).
 if (/[?&]figw=1/.test(q)) {
   const q2 = q.replace(/[?&]figw=1/, '').replace(/^&/, '?'); importScripts('people-art.js' + q2);
-  try { importScripts('aktivitaet-art.js' + q2); importScripts('eigenes-leben-art.js' + q2); } catch (e) { /* 31-HDFIG: ohne Datei nur Figuren ohne Requisite */ }
+  try { importScripts('aktivitaet-art.js' + q2); importScripts('eigenes-leben-art.js' + q2); importScripts('kraft34.js' + q2); /* 34-KRAFT: Spielzeug des Jahres */ } catch (e) { /* 31-HDFIG: ohne Datei nur Figuren ohne Requisite */ }
   const SQ = Math.SQRT1_2, enc = v => v <= 0 ? 0 : v >= 1 ? 255 : Math.round(Math.sqrt(v) * 255);
   self.onmessage = ev => { const m = ev.data, f = m.fig, SUN = m.sun; let S = null;
     if (f.akt && f.look) Object.defineProperty(f.look, '__akt', { value: f.akt, enumerable: false });   // 31-HDFIG: Freizeit-Requisite (Angel, Rad, Zeitung …) – geht beim Übergeben verloren, daher eigenes Feld
