@@ -134,14 +134,14 @@ function tag() { const s = S(); if (aus() || !s || !s.people) return; if (!s.lw3
 
 // ---------- Akte (ziel-leiter.js Karte „Wie es weitergeht“, ab Vertrauter) ----------
 const L = (de, en) => ({ de, en });
-const T = {   /* LW3-1-TEXT: Entwurf, Fable überarbeitet später */
+const T = {   /* LW3-1-TEXT: Entwurf, Fable überarbeitet (26.12.) */
   hk: L('Herkunft', 'Roots'), vb: L('Vorbild', 'Hero'), an: L('Antrieb', 'Drive'),
-  g0: L('aus armem Haus', 'grew up poor'), g1: L('aus einfachem Haus', 'grew up on little'), g2: L('aus normalem Haus', 'grew up comfortable'), g3: L('aus gutem Haus', 'grew up well-off'), g4: L('aus reichem Haus', 'grew up wealthy'),
-  e2: L('Eltern mit Matura', 'parents finished school'), e3: L('Eltern studiert', 'parents went to college'), b: L('Familienbetrieb', 'family business'),
-  a_auf: L('will es einmal besser haben', 'wants more than they had'), a_ein: L('hat sich eingerichtet', 'has settled in'), a_satt: L('es war immer genug da', 'there was always enough'),
+  g0: L('mit wenig groß geworden', 'grew up with little'), g1: L('aus einfachem Haus', 'grew up modestly'), g2: L('aus bodenständigem Haus', 'grew up in a steady home'), g3: L('aus gut gestelltem Haus', 'grew up well-off'), g4: L('aus wohlhabendem Haus', 'grew up wealthy'),
+  e2: L('Eltern mit Matura', 'parents finished high school'), e3: L('Eltern haben studiert', 'parents went to college'), b: L('Familienbetrieb', 'family business'),
+  a_auf: L('will sich etwas aufbauen', 'wants to build something of their own'), a_ein: L('ist zufrieden, wie es ist', 'content with how things are'), a_satt: L('es war immer genug da', 'there was always enough'),
   mem: {
-    de: { s_m_lw3Auszug: 'in die erste eigene Wohnung gezogen', s_m_lw3AuszugEl: '{n} ist ausgezogen – das Haus ist stiller', s_m_lw3Start: 'Starthilfe von zu Hause: {n}', s_m_lw3StartEl: '{n} etwas mitgegeben für den Start' },
-    en: { s_m_lw3Auszug: 'moved into a first place of their own', s_m_lw3AuszugEl: '{n} moved out – the house is quieter', s_m_lw3Start: 'a little start-up money from home: {n}', s_m_lw3StartEl: 'gave {n} a little something to start out' } } };
+    de: { s_m_lw3Auszug: 'die ersten eigenen vier Wände bezogen', s_m_lw3AuszugEl: '{n} ist ausgezogen – im Haus ist es stiller geworden', s_m_lw3Start: 'ein Umschlag von zu Hause für den Anfang: {n}', s_m_lw3StartEl: '{n} für den Anfang etwas zugesteckt' },
+    en: { s_m_lw3Auszug: 'moved into a first place of their own', s_m_lw3AuszugEl: '{n} moved out – the house has grown quieter', s_m_lw3Start: 'an envelope from home to start out with: {n}', s_m_lw3StartEl: 'slipped {n} a little something for the start' } } };
 const tx = o => (o ? (W.LANG === 'en' ? o.en : o.de) : '');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 function akteHtml(p) { if (aus() || !p || story(p)) return ''; if (!p.hk) return safe(() => akteHtml2(p), '');   /* LW3-2 */ const h = p.hk, z = [];
@@ -364,48 +364,48 @@ function stipBind() { const i = document.getElementById('kt_wgstip'); if (!i) re
   const show = n => { const o = stip(); v.textContent = String(n); h.textContent = n ? tx2(n === 1 ? T2.r.an1 : T2.r.an, { n, g: C2.stipG, u: Math.min(o.u | 0, n) }) : tx2(T2.r.aus); };
   show(stip().n | 0); i.oninput = () => show(stipSet(+i.value)); }
 
-/* LW3-2-TEXT Anfang (Entwurf, Fable überarbeitet: Eigennamen englisch) */
+/* LW3-2-TEXT Anfang (Entwurf, Fable überarbeitet 26.12.: Eigennamen englisch) */
 const T2 = {
-  fach: { baecker: L('Bäcker', 'baker'), fleischer: L('Fleischer', 'butcher'), tischler: L('Tischler', 'carpenter'), maurer: L('Maurer', 'builder'), kfz: L('Mechaniker', 'mechanic'), friseur: L('Friseur', 'hairdresser'),
+  fach: { baecker: L('Bäcker', 'baker'), fleischer: L('Fleischer', 'butcher'), tischler: L('Tischler', 'carpenter'), maurer: L('Maurer', 'bricklayer'), kfz: L('Mechaniker', 'mechanic'), friseur: L('Friseur', 'hairdresser'),
     florist: L('Florist', 'florist'), koch: L('Koch', 'cook'), hotel: L('Hotelfachkraft', 'hotel clerk'), landwirt: L('Landwirt', 'farmer'), handel: L('Verkäufer', 'sales clerk'), freizeit: L('Servicekraft', 'service hand'),
     dienst: L('Servicekraft', 'service hand'), fabrik: L('Facharbeiter', 'skilled worker') },
   kurs: { pflege: L('Fachkurs Pflege', 'nursing course'), kita: L('Fachkurs Kindergarten', 'childcare course'), buero: L('Fachkurs Büro', 'office course'), technik: L('Fachkurs Technik', 'technical course'),
     polizei: L('Polizei-Kurs', 'police course'), meister: L('Meisterkurs', 'master course'), abend: L('Abendschule (Matura)', 'night school (diploma)') },
-  a: { weg: L('Weg', 'Path'), lehre: L('Lehre als {f} · Jahr {j} von 2', 'apprentice {f} · year {j} of 2'), sucht: L('sucht eine Lehrstelle', 'looking for an apprenticeship'),
-    gesell: L('Gesellenbrief ({f})', 'journeyman papers ({f})'), meister: L('Meisterbrief ({f})', 'master craftsman ({f})'), anl: L('angelernt: {f}', 'trained on the job: {f}'),
-    kurs: L('{k} – noch {d} Tage', '{k} – {d} days to go'), hs: L('an der High School', 'at high school'), hsStip: L('High School mit Stipendium', 'high school on a scholarship'), heim: L('gerade heimgekehrt', 'just back home'),
+  a: { weg: L('Weg', 'Path'), lehre: L('Lehre als {f} · Jahr {j} von 2', 'apprentice {f} · year {j} of 2'), sucht: L('sucht noch eine Lehrstelle', 'still looking for an apprenticeship'),
+    gesell: L('Gesellenbrief ({f})', 'journeyman papers ({f})'), meister: L('Meisterbrief ({f})', 'master craftsman ({f})'), anl: L('im Betrieb gelernt: {f}', 'learned on the job: {f}'),
+    kurs: L('{k} – noch {d} Tage', '{k} – {d} days to go'), hs: L('an der High School', 'at high school'), hsStip: L('High School mit Stipendium', 'high school on a scholarship'), heim: L('frisch wieder daheim', 'just back home'),
     fort: L('{z} an der {o} · zurück in {d} Tagen', '{z} at {o} · back in {d} days'), z_col: L('studiert auswärts', 'away at college'), z_dr: L('Doktor-Studium', 'medical school'),
-    vert: L('Vertretung aus Riverbend kommt mit dem Bus – {n} studiert auswärts ({d} Tage)', 'A stand-in from Riverbend comes by bus – {n} is away studying ({d} days)'), lehrl: L('Lehrling: {n}', 'Apprentice: {n}') },
-  g: { lFam: L('Lernt im Familienbetrieb – irgendwann soll es weitergehen.', 'Learning the trade in the family business – someday it carries on.'),
+    vert: L('Solange {n} auswärts studiert, hilft eine Vertretung aus Riverbend aus (noch {d} Tage)', 'While {n} is away studying, a stand-in from Riverbend helps out ({d} days to go)'), lehrl: L('Lehrling: {n}', 'Apprentice: {n}') },
+  g: { lFam: L('Lernt im Familienbetrieb – eines Tages soll er in guten Händen sein.', 'Learning the trade in the family business – one day it should be in good hands.'),
     lGeld: L('Geht in die Lehre – zu Hause wird jede Hand gebraucht.', 'Starting an apprenticeship – every hand counts at home.'),
-    lVb: L('Geht in die Lehre – will es machen wie {v}.', 'Starting an apprenticeship – wants to be like {v}.'),
-    lBank: L('Hat genug von der Schulbank und will etwas mit den Händen machen.', 'Done with school desks – wants to work with their hands.'),
-    lArb: L('Will lieber gleich etwas lernen, das man anfassen kann.', 'Would rather learn something real right away.'),
-    hErst: L('Bleibt an der High School – will als Erste{e} in der Familie die Matura machen.', 'Staying in high school – set to be the first in the family to graduate.'),
-    hEl: L('Bleibt an der High School, wie es zu Hause erwartet wird.', 'Staying in high school, as the family expects.'),
-    hLern: L('Bleibt an der High School – lernt einfach gern.', 'Staying in high school – simply loves to learn.'),
-    hBus: L('Fährt jeden Morgen mit dem Bus zur Riverbend High.', 'Takes the bus to Riverbend High every morning.'),
-    hStip: L('Mit dem Fogwick-Stipendium an die High School.', 'Off to high school on the Fogwick Scholarship.'),
-    cCol: L('Will aufs College – gleich hier im Tal.', 'Headed for college – right here in the valley.'),
-    cAus: L('Studiert auswärts an der State University.', 'Off to State University.'),
-    cGeld: L('Fürs College reicht das Geld nicht – vielleicht später.', 'College money is short – maybe later.'),
-    cArb: L('Will jetzt erst einmal Geld verdienen.', 'Wants to earn some money first.'),
+    lVb: L('Geht in die Lehre – {v} hat es vorgemacht.', 'Starting an apprenticeship – {v} showed the way.'),
+    lBank: L('Genug Schulbank gedrückt – jetzt sollen die Hände etwas zu tun bekommen.', 'Enough of school desks – time to give these hands something to do.'),
+    lArb: L('Lernt lieber etwas, das man am Abend vor sich stehen sieht.', 'Would rather learn something you can see standing there by evening.'),
+    hErst: L('Bleibt an der High School – will als Erste{e} der Familie die Matura schaffen.', 'Staying in high school – set to be the first in the family to graduate.'),
+    hEl: L('Bleibt an der High School – zu Hause ist das Ehrensache.', 'Staying in high school – at home that’s a point of pride.'),
+    hLern: L('Bleibt an der High School – ein Buch ist nie genug.', 'Staying in high school – one book is never enough.'),
+    hBus: L('Nimmt jeden Morgen den Bus zur Riverbend High – auch bei Nebel.', 'Rides the bus to Riverbend High every morning – fog or no fog.'),
+    hStip: L('Das Fogwick-Stipendium macht die High School möglich.', 'The Fogwick Scholarship makes high school possible.'),
+    cCol: L('Will aufs College – und bleibt dafür im Tal.', 'Headed for college – and staying in the valley for it.'),
+    cAus: L('Geht zum Studieren fort an die State University.', 'Off to State University to study.'),
+    cGeld: L('Fürs College fehlt gerade das Geld – aufgeschoben, nicht aufgehoben.', 'College money is short for now – later is not never.'),
+    cArb: L('Will erst einmal eigenes Geld verdienen.', 'Wants to earn a wage of their own first.'),
     cTs: L('Möchte an die {c}: {k}.', 'Wants to go to {c}: {k}.') },
-  r: { t: L('Fogwick-Stipendium', 'Fogwick Scholarship'), an1: L('1 Platz je Jahr für ein begabtes Kind aus armem Haus · {g} G · dieses Jahr vergeben: {u}', '1 place a year for a gifted kid from a poor home · {g} G · given this year: {u}'), an: L('{n} Plätze je Jahr für begabte Kinder aus armem Haus · {g} G je Platz · dieses Jahr vergeben: {u}', '{n} places a year for gifted kids from poor homes · {g} G each · given this year: {u}'),
-    aus: L('Kein Stipendium – diese Kinder lernen dann einen Beruf und haben später eine zweite Chance.', 'No scholarship – those kids learn a trade and get a second chance later.') },
-  news: { heim: L('{n} ist wieder in Fogwick – mit dem College-Abschluss in der Tasche.', '{n} is back in Fogwick – college degree in hand.'), heimDr: L('{n} ist zurück – jetzt mit dem Doktortitel.', '{n} is back – a doctor now.'),
-    bleibt: L('{n} bleibt in {o} – dort wartet eine Stelle. Die Familie ist stolz.', '{n} is staying on at {o} – a job is waiting there. The family is proud.'),
-    karte0: L('Eine Karte von {n} aus {o}: „Das Essen ist schlimm, die Bücher sind schwer, ich vermisse den Nebel.“', 'A postcard from {n} at {o}: "The food is awful, the books are heavy, I miss the fog."'),
-    karte1: L('Eine Karte von {n} aus {o}: „Alles so groß hier. Grüßt mir den See.“', 'A postcard from {n} at {o}: "Everything is so big here. Say hi to the lake for me."'),
-    karte2: L('Eine Karte von {n} aus {o}: „Prüfung bestanden! Bis bald.“', 'A postcard from {n} at {o}: "Passed my exam! See you soon."') },
+  r: { t: L('Fogwick-Stipendium', 'Fogwick Scholarship'), an1: L('1 Platz je Jahr für einen hellen Kopf, bei dem zu Hause das Geld knapp ist · {g} G · dieses Jahr vergeben: {u}', '1 place a year for a bright kid whose family is short on money · {g} G · given this year: {u}'), an: L('{n} Plätze je Jahr für helle Köpfe, bei denen zu Hause das Geld knapp ist · {g} G je Platz · dieses Jahr vergeben: {u}', '{n} places a year for bright kids whose families are short on money · {g} G each · given this year: {u}'),
+    aus: L('Kein Platz vergeben – diese Kinder lernen ein Handwerk. Die Tür zur Schule bleibt ihnen später offen.', 'No places given – those kids learn a trade. The door to school stays open for later.') },
+  news: { heim: L('{n} ist wieder daheim in Fogwick – mit dem College-Abschluss in der Tasche.', '{n} is home in Fogwick again – college degree in hand.'), heimDr: L('{n} ist zurück – und darf sich jetzt Doktor nennen.', '{n} is back – and it’s “Doctor” now.'),
+    bleibt: L('{n} bleibt nach der {o} in der Stadt – eine gute Stelle wartet. Daheim ist man stolz.', '{n} is staying in the city after {o} – a good job is waiting. Everyone at home is proud.'),
+    karte0: L('Eine Karte von {n} von der {o}: „Das Essen ist schlimm, die Bücher sind schwer, und mir fehlt der Nebel.“', 'A postcard from {n} at {o}: “The food is awful, the books are heavy, and I miss the fog.”'),
+    karte1: L('Eine Karte von {n} von der {o}: „Alles ist so groß hier. Grüßt mir den See!“', 'A postcard from {n} at {o}: “Everything is so big here. Say hi to the lake for me!”'),
+    karte2: L('Eine Karte von {n} von der {o}: „Prüfung bestanden! Hebt mir ein Stück Kuchen auf.“', 'A postcard from {n} at {o}: “Passed my exam! Save me a slice of pie.”') },
   mem: {
-    de: { s_m_lw3Lehre: 'Lehre bei {b} angefangen', s_m_lw3Gesell: 'Gesellenbrief als {f} bekommen', s_m_lw3GesellEl: '{n} hat den Gesellenbrief – so stolz', s_m_lw3Stip: 'das Fogwick-Stipendium bekommen',
-      s_m_lw3Fort: 'zum Studieren nach {o} gefahren', s_m_lw3FortEl: '{n} zum Bus gebracht – fort zum Studieren', s_m_lw3Heim: 'nach dem Studium heimgekommen', s_m_lw3HeimEl: '{n} am Bus abgeholt – endlich wieder da',
-      s_m_lw3BleibtEl: '{n} hat anderswo das Glück gefunden', s_m_lw3Kurs_meister: 'den Meisterbrief geschafft', s_m_lw3Kurs_abend: 'an der Abendschule die Matura nachgeholt', s_m_lw3Kurs_pflege: 'den Fachkurs Pflege geschafft',
+    de: { s_m_lw3Lehre: 'die Lehre bei {b} angefangen', s_m_lw3Gesell: 'den Gesellenbrief als {f} in der Hand gehalten', s_m_lw3GesellEl: '{n} hat den Gesellenbrief – so stolz', s_m_lw3Stip: 'das Fogwick-Stipendium bekommen',
+      s_m_lw3Fort: 'zum Studieren an die {o} gegangen', s_m_lw3FortEl: '{n} zum Bus gebracht – fort zum Studieren', s_m_lw3Heim: 'nach dem Studium heimgekommen', s_m_lw3HeimEl: '{n} am Bus abgeholt – endlich wieder da',
+      s_m_lw3BleibtEl: '{n} hat anderswo das Glück gefunden', s_m_lw3Kurs_meister: 'den Meisterbrief geschafft – nach vielen Abenden', s_m_lw3Kurs_abend: 'an der Abendschule die Matura nachgeholt', s_m_lw3Kurs_pflege: 'den Fachkurs Pflege geschafft',
       s_m_lw3Kurs_kita: 'den Fachkurs Kindergarten geschafft', s_m_lw3Kurs_buero: 'den Fachkurs Büro geschafft', s_m_lw3Kurs_technik: 'den Fachkurs Technik geschafft', s_m_lw3Kurs_polizei: 'den Polizei-Kurs bestanden', s_l_stip: 'Fogwick-Stipendium' },
-    en: { s_m_lw3Lehre: 'started an apprenticeship at {b}', s_m_lw3Gesell: 'earned the journeyman papers as {f}', s_m_lw3GesellEl: '{n} got the journeyman papers – so proud', s_m_lw3Stip: 'won the Fogwick Scholarship',
+    en: { s_m_lw3Lehre: 'started an apprenticeship at {b}', s_m_lw3Gesell: 'held the journeyman papers as {f} at last', s_m_lw3GesellEl: '{n} got the journeyman papers – so proud', s_m_lw3Stip: 'won the Fogwick Scholarship',
       s_m_lw3Fort: 'left for {o} to study', s_m_lw3FortEl: 'saw {n} off at the bus – away to study', s_m_lw3Heim: 'came home after studying', s_m_lw3HeimEl: 'picked {n} up at the bus – home at last',
-      s_m_lw3BleibtEl: '{n} found happiness somewhere else', s_m_lw3Kurs_meister: 'earned the master craftsman papers', s_m_lw3Kurs_abend: 'finished the diploma at night school', s_m_lw3Kurs_pflege: 'passed the nursing course',
+      s_m_lw3BleibtEl: '{n} found happiness somewhere else', s_m_lw3Kurs_meister: 'earned the master craftsman papers – many late nights', s_m_lw3Kurs_abend: 'finished the diploma at night school', s_m_lw3Kurs_pflege: 'passed the nursing course',
       s_m_lw3Kurs_kita: 'passed the childcare course', s_m_lw3Kurs_buero: 'passed the office course', s_m_lw3Kurs_technik: 'passed the technical course', s_m_lw3Kurs_polizei: 'passed the police course', s_l_stip: 'Fogwick Scholarship' } } };
 /* LW3-2-TEXT Ende */
 
