@@ -280,9 +280,10 @@ body.mo-foto #mo-fbar{display:flex}
     geburt: [['Neu in Fogwick: {f}', 'Familie {n} freut sich über Nachwuchs. Die Nachbarn haben schon Kuchen und gute Ratschläge vorbeigebracht – beides in großen Mengen.', 'New in Fogwick: {f}', 'The {n} family welcomes a little one. The neighbours have already brought cake and good advice – both in large amounts.'],
       ['Willkommen, {f}!', 'Im Haus der Familie {n} brennt nachts jetzt öfter Licht. Niemand beschwert sich. Alle wollen das Baby sehen.', 'Welcome, {f}!', 'The lights are on more often at night at the {n} house. Nobody minds. Everyone wants to see the baby.']],
     hochzeit: [['Wir gratulieren: {n}', 'Am Samstag wurde auf dem Marktplatz getanzt, bis die Laternen müde wurden. Der Brautstrauß landete – natürlich – im Nebel.', 'Congratulations: {n}', 'On Saturday there was dancing on the market square until the lamps grew tired. The bouquet landed – of course – in the fog.']],
+    get hochzeitB() { return window.BALLSAAL33 ? BALLSAAL33.gz : this.hochzeit; },   /* 33-BALL: Hochzeit im Grand */
     abschied: [['In Erinnerung: {n}', '{f} ist mit {a} Jahren friedlich eingeschlafen. Fogwick sagt leise Danke für viele gute Jahre.', 'In loving memory: {n}', '{f} fell asleep peacefully at {a}. Fogwick quietly says thank you for many good years.']],
   };
-  const ICON = { built: 'haus', reno: 'haus', lease: 'geld', founded: 'geld', firma: 'geld', fest: 'fest', left: 'abschied', pop: 'leute', rain: 'regen', rainbow: 'bogen', wish: 'stern', feed: 'ente', snow: 'schnee', old: 'alt', kid: 'rad', work: 'haus', fog: 'regen', gnome: 'zwerg', cat: 'katze', radio: 'radio', geburt: 'leute', hochzeit: 'fest', abschied: 'abschied' };   // FAM
+  const ICON = { built: 'haus', reno: 'haus', lease: 'geld', founded: 'geld', firma: 'geld', fest: 'fest', left: 'abschied', pop: 'leute', rain: 'regen', rainbow: 'bogen', wish: 'stern', feed: 'ente', snow: 'schnee', old: 'alt', kid: 'rad', work: 'haus', fog: 'regen', gnome: 'zwerg', cat: 'katze', radio: 'radio', geburt: 'leute', hochzeit: 'fest', hochzeitB: 'fest' /* 33-BALL */, abschied: 'abschied' };   // FAM
   const ADS = [['ANZEIGE · Fog FM 88,5 – die Stimme des Tals', 'ADVERTISEMENT · Fog FM 88.5 – the voice of the valley'], ['ANZEIGE · Nimbus-Kassetten: jetzt mit 90 Minuten!', 'ADVERTISEMENT · Nimbus Tapes: now 90 minutes long!'], ['ANZEIGE · Glimmer-Haarspray – Halt bei jedem Wetter', 'ADVERTISEMENT · Glimmer Hairspray – hold in any weather'], ['ANZEIGE · Valley Video: 3 Filme, 2 Tage, 1 Preis', 'ADVERTISEMENT · Valley Video: 3 films, 2 days, 1 price']];
   const WX = [['Wetter: Morgennebel, mittags Blütenduft, abends mild.', 'Weather: morning fog, blossom scent at noon, mild evenings.'], ['Wetter: warm, abends Glühwürmchen über den Wiesen.', 'Weather: warm, fireflies over the meadows at night.'], ['Wetter: dichter Nebel am Morgen, buntes Laub am Nachmittag.', 'Weather: thick morning fog, colourful leaves by afternoon.'], ['Wetter: frostig, Schneemann-Wetter. Schal nicht vergessen!', 'Weather: frosty – snowman weather. Don\u2019t forget your scarf!']];
 
@@ -296,7 +297,7 @@ body.mo-foto #mo-fbar{display:flex}
     else if (e.type === 'left' && e.people && e.people.length) o = { k: 'left', n: nameOf(e.people[0]), c: e.people.length };
     else if ((e.type === 'upgraded' || e.type === 'renovated') && t) o = { k: 'reno', b: t };
     else if (e.type === 'firma' && t) o = { k: 'firma', b: t };
-    else if (e.type === 'fam' && e.names && (e.k === 'geburt' || e.k === 'hochzeit' || e.k === 'abschied')) o = e.k === 'geburt' ? { k: 'geburt', n: (e.names[1] || '').split(' ').slice(1).join(' '), f: e.names[0] } : e.k === 'hochzeit' ? { k: 'hochzeit', n: e.names[0] + ' & ' + e.names[1] } : { k: 'abschied', n: e.names[0], f: (e.names[0] || '').split(' ')[0], a: e.alter };   // FAM
+    else if (e.type === 'fam' && e.names && (e.k === 'geburt' || e.k === 'hochzeit' || e.k === 'abschied')) o = e.k === 'geburt' ? { k: 'geburt', n: (e.names[1] || '').split(' ').slice(1).join(' '), f: e.names[0] } : e.k === 'hochzeit' ? { k: window.BALLSAAL33 && BALLSAAL33.gebucht(e.a, e.b) ? 'hochzeitB' : 'hochzeit' /* 33-BALL */, n: e.names[0] + ' & ' + e.names[1] } : { k: 'abschied', n: e.names[0], f: (e.names[0] || '').split(' ')[0], a: e.alter };   // FAM
     if (!o) return; o.d = S.day || 0; m.log.push(o); if (m.log.length > 40) m.log.splice(0, m.log.length - 40);
   }
   function hookEvents() { if (window.G && G.on && !hookEvents.done) { hookEvents.done = 1; G.on('event', e => { try { logEvent(e); } catch (er) { /* egal */ } }); } else if (!hookEvents.done) setTimeout(hookEvents, 400); }
@@ -304,7 +305,7 @@ body.mo-foto #mo-fbar{display:flex}
   function gzMake() {
     const m = M(), S = G.S; if (!m) return null; const w0 = m.wk.d0 || 0, L = m.log.filter(o => o.d >= w0 - 0.01), c = [], used = new Set();
     const add = (k, o, w) => c.push(Object.assign({ k, w: w + Math.random() * 1.5, v: Math.floor(Math.random() * GZ[k].length) }, o));
-    for (const o of L) add(o.k, o, { lease: 5, founded: 5, fest: 6, left: 4, built: 3.5, firma: 4, reno: 2.5, geburt: 5.5, hochzeit: 6.5, abschied: 5 }[o.k] || 2);
+    for (const o of L) add(o.k, o, { lease: 5, founded: 5, fest: 6, left: 4, built: 3.5, firma: 4, reno: 2.5, geburt: 5.5, hochzeit: 6.5, hochzeitB: 6.5 /* 33-BALL */, abschied: 5 }[o.k] || 2);
     const dp = S.people.length - (m.wk.pop0 || 0); if (dp >= 3) add('pop', { c: dp }, 4.5);
     if (m.wk.rain >= 2) add('rain', { c: m.wk.rain }, 2.5);
     const ad = S.people.filter(p => p.age >= 18), anyP = () => pick(ad.length ? ad : S.people);

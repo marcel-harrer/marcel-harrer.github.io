@@ -2180,7 +2180,7 @@ function postErl(it) { if (!it) return 1; if (it.done || it.helped || it.gone ||
   if (it.tal) { const A = S.tal && S.tal.antr; if (!A) return 0; return A.some(x => x.id === it.tal) ? 0 : 1; }
   return 0; }
 function postGrp(it) { if (postErl(it)) return 2; if (it.kind === 'story') return it.read && !it.k2start ? 2 : 0;
-  if (it.kind === 'antrag') return it.bau || it.gruend || it.firma || it.ent || it.sl || it.kredit ? 0 : 1; return 2; }
+  if (it.kind === 'antrag') return it.bau || it.gruend || it.firma || it.ent || it.sl || it.kredit || it.b33 /* 33-BALL: Anfrage mit Frist */ ? 0 : 1; return 2; }
 function postMig() { if (S.post && S.post.some(x => x.kind === 'wunsch')) S.post = S.post.filter(x => x.kind !== 'wunsch'); }   // alte Stände: Wunsch-Briefe weg (der Wunsch selbst steht in S.wishes → Wunschbrett)
 function postList() { postMig(); return (S.post || []).filter(x => !(x.done && (x.bau || x.gruend || x.bauA)))   /* BAUANTRAG */.map(x => [postGrp(x), x]).sort((a, b) => (a[0] - b[0]) || (b[1].day - a[1].day) || (b[1].id - a[1].id)).map(x => x[1]); }
 function postInfosRead() { let n = 0; for (const x of S.post || []) if (!x.read && postGrp(x) === 2) { x.read = 1; n++; } return n; }   // POSTZURUECK: „Alle Infos gelesen“ – Entscheidungen bleiben offen
@@ -2481,7 +2481,7 @@ function stepRest(dt) {   // TEMPO: zweite Hälfte von step (nach dem Tageswechs
   if (S.time >= 1) S.time -= 1;
   if (wegDirty) wegPruefen();   // WEG: nach Gelände-Änderung (ein Durchlauf)
   const tk = Math.floor(S.time * TPD); let guard = 0;
-  while (S.tickOfDay !== tk && guard++ < 6) { S.tickOfDay = ((S.tickOfDay == null ? tk - 1 : S.tickOfDay) + 1) % TPD; S.tick++; if (window.EINKAUF) EINKAUF.tick(); P().tick(); events(); }   // 27B-DINGE: vor P().tick, damit Angekommene erst einkaufen
+  while (S.tickOfDay !== tk && guard++ < 6) { S.tickOfDay = ((S.tickOfDay == null ? tk - 1 : S.tickOfDay) + 1) % TPD; S.tick++; if (window.EINKAUF) EINKAUF.tick(); P().tick(); events(); if (window.BALLSAAL33) BALLSAAL33.takt(); /* 33-BALL: Feier im Grand (nur am Tag der Feier) */ }   // 27B-DINGE: vor P().tick, damit Angekommene erst einkaufen
   P().move(dt); vanTick(dt); carTick(dt); busTick(dt); if (window.REPARATUR) REPARATUR.step(dt);   // REPARATUR R4: Schäden, Trupps (Spielzeit)
   if (window.WINTERD) try { WINTERD.step(dt); } catch (e) { /* 32-WINTER: Winterdienst (js/winter-dienst.js) */ }
   wilmaMove(dt); famStep();   // FAM

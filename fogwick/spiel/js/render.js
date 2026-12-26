@@ -1271,10 +1271,11 @@ function render(dt) {
   const REPAPI = window.REPARATUR && REPARATUR.boden ? { spr: drawSpriteFast, lit: drawSpriteLit, A, modelOf, OX, OY, cx, cy, VW, VH, dark: F.dark } : null; if (REPAPI) REPARATUR.boden(REPAPI);   // REPARATUR R12b: Schäden am Boden / an der Wand
   const BM = window.BAUMOMENT && BAUMOMENT.n ? BAUMOMENT : null; if (BM) { BAPI = BAPI || { fR: null, W, KIND, DEP, OX, OY, SUN }; BAPI.fR = fR; BAPI.fG = fG; BAPI.fB = fB; BAPI.NOF = NOF; BAPI.VW = VW; BAPI.VH = VH; BAPI.cx = cx; BAPI.cy = cy; BAPI.F = F; BM.anfang(BAPI); }   // BAUMOMENT
   const FV = window.FESTE && FESTE.on ? FESTE.anfang({ spr: drawSpriteFast, lit: drawSpriteLit, OX, OY, cx, cy, VW, VH }) : null;   // 29-FEST: Tanne/Buden in Figuren-Tiefe
+  const B33 = window.BALLSAAL33 && BALLSAAL33.on ? BALLSAAL33.anfang({ spr: drawSpriteFast, OX, OY, cx, cy, VW, VH }) : null;   /* 33-BALL: Blumenbogen, Masten, Tanzpaare */
   const BOA = window.BOOTE ? { spr: drawSpriteFast, lit: drawSpriteLit, A, OX, OY, cx, cy, VW, VH, dark: F.dark } : null; if (BOA) BOOTE.zeichne(BOA, 0);   // 29-BOOTE: Rümpfe/vertäute Boote vor den Figuren (Leute sitzen darin)
-  { const tf = performance.now(); for (const e of list) { if (BM) BM.vor(e.x, e.y); if (FV) FV(e.x + e.y); drawChar(e, cx, cy); } PROF.figs = (PROF.figs || 0) * 0.95 + (performance.now() - tf) * 0.05; }   // 31-PERF3: PROF.figs = nur die Figuren (Prüfskripte)
+  { const tf = performance.now(); for (const e of list) { if (BM) BM.vor(e.x, e.y); if (FV) FV(e.x + e.y); if (B33) B33(e.x + e.y); drawChar(e, cx, cy); } PROF.figs = (PROF.figs || 0) * 0.95 + (performance.now() - tf) * 0.05; }   // 31-PERF3: PROF.figs = nur die Figuren (Prüfskripte)
   if (BOA) BOOTE.zeichne(BOA, 1);   // 29-BOOTE: Segel vor dem Segler
-  if (BM) BM.vor(1e9, 1e9); if (FV) FV(1e9);
+  if (BM) BM.vor(1e9, 1e9); if (FV) FV(1e9); if (B33) B33(1e9);
   if (window.FKAL && FKAL.wagen) FKAL.wagen(drawSpriteFast, OX, OY, cx, cy, drawSpriteLit, VW, VH);   /* HPLATZ4: + Kinder-Laternen, Straßen-Kürbisse, Wilma */   // HPLATZ: Lieferwagen am Vortag eines eigenen Festes / Aufbau Weihnachtsmarkt
   { const bu = SIM.bus; if (bu) { const sp = A.model('bus', (bu.dir & 1) | (bu.neg ? 4 : 0) | (SIM.dayLight && SIM.dayLight() < 0.5 ? 2 : 0)); drawSpriteFast(sp, Math.round(OX + (bu.x - 16) - (bu.y - 16) - sp.ax), Math.round(OY + (bu.x - 16 + bu.y - 16) / 2 - sp.ay), cx, cy, bu.x + bu.y - 6); } }   // Bus der Zuzügler (Tiefe = Mitte, damit das Wartehäuschen davor liegt)
   if (REPAPI) REPARATUR.wagenZ(REPAPI);
@@ -1312,6 +1313,7 @@ function render(dt) {
   }
   const wl = SIM.wilma; if (wl) { const [sx, sy] = toScreen(wl.x, wl.y - 3, 0); const fl = 0.75 + 0.25 * Math.sin(wl.ph * 9) * Math.sin(wl.ph * 3.1), born = wl.a < 1 && !wl.gone ? 1 + (1 - wl.a) * 1.6 : 1; dyn.push([Math.round(sx - cx), Math.round(sy - cy), 30 * born, [0.55, 0.8, 1.2], 0.55 * wl.a * fl * born]); }   // flackerndes Glühen, beim Erscheinen größer
   if (window.FESTE && FESTE.on) FESTE.licht(dyn, toScreen, cx, cy, F.dark);   // 29-FEST: Schein von Tanne, Buden, Ketten, Kerzen
+  if (window.BALLSAAL33 && BALLSAAL33.on) BALLSAAL33.licht(dyn, toScreen, cx, cy, F.dark);   /* 33-BALL: warmer Schein am Ballsaal */
   if (window.K3FIN && K3FIN.licht) K3FIN.licht((X, Y, Z, r, col, a) => { const [sx, sy] = toScreen(X, Y, Z); dyn.push([Math.round(sx - cx), Math.round(sy - cy), r, col, a]); });   // K3-P7 (K3ZUG): Lampen des Abendzugs
   if (window.FLICK) { const fk = window.FLICK, [sx, sy] = toScreen(fk.x, fk.y, 18), tt = (performance.now() - fk.t0) / 1000, on = Math.sin(tt * 7.3) * Math.sin(tt * 2.1 + 1) > -0.2 ? 1 : 0.15; dyn.push([Math.round(sx - cx), Math.round(sy - cy), 34, [1.25, 1.0, 0.55], 0.85 * on * Math.min(1, tt / 1.5)]); }   // erste Nacht: Wilmas Laterne flackert an der Haltestelle
   if (!window.FPS32_AUS) dynLights(dyn, cx, cy); else   /* 32-FPS: gleicher Schein, schneller (siehe dynLights) */
@@ -1604,6 +1606,7 @@ function overlays(cx, cy) {
   if (window.BESONDER) BESONDER.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);   // BESONDER
   if (window.VIERTEL && VIERTEL.draw) VIERTEL.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);
   if (window.FESTE) FESTE.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0);   // 29-FEST: Funkeln, Lichterketten, Kerzen, Sprechzeile
+  if (window.BALLSAAL33 && BALLSAAL33.on) BALLSAAL33.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0);   /* 33-BALL: Lichterketten */
   if (window.REPARATUR) REPARATUR.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);
   if (window.BUSLINIEN) BUSLINIEN.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0, SIM.clockT);   // 29-BUS: gelbes Schild (Wartende), Schirme, Linien-Schild   // REPARATUR R13: Schäden, Arbeiter, Schilder   // VIERTEL: festes Holzschild je Viertel
   const S = SIM.S, fid = SIM.followId, tk = SIM.clockT;

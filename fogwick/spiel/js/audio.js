@@ -247,6 +247,7 @@ function momTick(G, S, V, scr, VW, VH, zk) {
   // 1b) Konzert (Talente: großer Tag „Konzert“ läuft gerade) – wenn der Musiker im Bild ist
   try { for (const e of (S.tal && S.tal.plan) || []) { if (e.art !== 'tag' || e.hoehe !== 'konzert' || !e.lauf || e.fertig) continue; const p = S.people.find(q => q.id === e.pid); if (!p) continue; momBuf('konzert'); const s = scr(p.x, p.y);
     if (s[0] > 0 && s[1] > 0 && s[0] < VW && s[1] < VH && go('konzert', 'konzert', { cd: 180000, pos: [p.x, p.y] })) return; } } catch (e) { /* egal */ }
+  /* 33-BALL: Feier im Ballsaal – vorhandene Aufnahme, wenn das Grand im Bild ist */ try { const q = window.BALLSAAL33 && BALLSAAL33.on && BALLSAAL33.musik(); if (q) { momBuf(q.kind); const s = scr(q.pos[0], q.pos[1]); if (s[0] > 0 && s[1] > 0 && s[0] < VW && s[1] < VH && go(q.kind, 'ballsaal', { cd: 90000, pos: q.pos })) return; } } catch (e) { /* egal */ }
   // 2) Wunsch erfüllt (Ereignis), wenn die Person im Bild ist
   if (momWish) { const p = momWish; momWish = null; const s = scr(p.x, p.y); if (s[0] > 0 && s[1] > 0 && s[0] < VW && s[1] < VH && go('froehlich', 'wish', { cd: MOMCD.wish, pos: [p.x, p.y] })) return; }
   // 3) Bau-Moment (Gerüst fällt), 4) Regenbogen
