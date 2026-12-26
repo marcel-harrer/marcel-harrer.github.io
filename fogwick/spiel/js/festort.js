@@ -81,8 +81,10 @@
   // Viertel-Mitte als Fußpunkt; je Feld höchstens 3 Gäste (Reihenfolge 0, 3, 1, 2 = mit Abstand)
   const QOS = [[0, 3, 1, 2], [1, 2, 3, 0], [3, 0, 2, 1], [2, 1, 0, 3]], QP = q => [(q & 1) * 8 + 4, (q >> 1) * 8 + 6];
   const JM_GASSE = [[58, 84], [68, 80], [61, 75], [67, 70], [58, 68], [63, 63], [69, 62], [56, 57], [62, 55], [70, 56], [75, 52], [54, 50], [66, 49], [59, 46], [72, 45], [57, 79], [70, 75], [64, 82], [60, 71], [65, 66], [57, 62], [66, 58], [53, 55], [60, 50], [73, 49], [65, 44], [54, 45], [40, 58], [34, 60], [28, 61], [44, 52], [42, 46], [17, 50], [20, 38], [38, 36]];   // Pixel im Gelände (8×6 Felder), frei von Buden und Fahrgeschäften
+  // Punkt im ungedrehten Bau-Bild (Pixel) → Welt, passend zur Drehung des Gebäudes (wie sim.js doorOf)
+  function lokal(b, x, y) { const d = G.BDEF[b.t], w = d.w * T, h = d.h * T, q = SIM.rotOf(b), p = q === 1 ? [h - y, x] : q === 2 ? [w - x, h - y] : q === 3 ? [y, w - x] : [x, y]; return [b.x * T + p[0], b.y * T + p[1]]; }
   function slots(r, D) { const out = [], used = new Set(), feld = (f, max, front) => { let n = 0; for (const q of QOS[((f[0] * 7 + f[1] * 13) >>> 0) & 3]) { if (n >= max) break; if ((f[2] | 0) & (1 << q)) continue; const k = f[0] + ',' + f[1] + ',' + q; if (used.has(k)) { n++; continue; } used.add(k); const o = QP(q); out.push({ x: f[0], y: f[1], px: f[0] * T + o[0], py: f[1] * T + o[1], front }); n++; } };
-    if (r.o === 'jahrmarkt') { const b = SIM.bOf(r.bid), t = b && SIM.doorOf(b); if (t) for (const [x, y] of JM_GASSE) out.push({ x: t[0], y: t[1], px: b.x * T + x, py: b.y * T + y, front: null, innen: b.id }); }   /* 33-KRAFT: zuerst füllen sich Budengasse und Platz unter den Laternen (Weg führt zum Tor) */
+    if (r.o === 'jahrmarkt') { const b = SIM.bOf(r.bid), t = b && SIM.doorOf(b); if (t) for (const q of JM_GASSE) { const [x, y] = lokal(b, q[0], q[1]); out.push({ x: t[0], y: t[1], px: Math.round(x), py: Math.round(y), front: null, innen: b.id }); } }   /* 33-KRAFT: zuerst füllen sich Budengasse und Platz unter den Laternen (Weg führt zum Tor) */
     for (const f of D.fronten) feld([f[0], f[1], f[4]], 2, f);
     for (const f of D.felder) feld(f, 3, null);
     for (const f of D.rand) feld(f, 3, null);
@@ -164,5 +166,5 @@
     return true; }
   { const st = document.createElement('style'); st.textContent = '.kfo{display:flex;flex-direction:column;gap:8px}.kfo-ort{border:2px solid rgba(90,64,40,.35);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:6px}.kfo-ort.aus{opacity:.55}.kfo-ort>small{font-size:13px}.kfo-art{display:flex;gap:8px;align-items:center;justify-content:space-between}.kfo-art>div{display:flex;flex-direction:column;min-width:0}.kfo-art small{font-size:13px;line-height:1.25}.kfo-eig{opacity:.8}.kfo-art button,.kfo-vm button{min-height:44px;min-width:96px;flex:0 0 auto}.kfo-vm{display:flex;gap:8px;align-items:center;justify-content:space-between}#sheet .kfo>p.mut{margin:0 56px 0 0!important;padding-right:0}@media (max-width:520px){.kfo-art{flex-direction:column;align-items:stretch;gap:4px}.kfo-art button{width:100%}}'; document.head.appendChild(st); }
   function ortText(art, jm) { const A = ARTEN[artAuto({ art })]; if (jm && jmGeht(art)) { const j = ortVon('jahrmarkt'); if (j) return ortName(j); } let r = ortVon(A.ort); if (!r && A.ort === 'markt') r = ortVon('platz'); return r ? ortName(r) : ''; }
-  window.FESTORT = { jmGeht, ortText, ARTEN, ORTE, plan, planer, starte, vorgemerkt, ortVon, platzDaten, slots, tick, get last() { return LAST; } };
+  window.FESTORT = { lokal, jmGeht, ortText, ARTEN, ORTE, plan, planer, starte, vorgemerkt, ortVon, platzDaten, slots, tick, get last() { return LAST; } };
 })();

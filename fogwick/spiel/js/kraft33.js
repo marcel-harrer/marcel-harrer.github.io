@@ -108,17 +108,17 @@ function warnen() { const k = K(), s = S(); if (k.wd === s.day) return; const a 
 // ====================== 2. Riesenrad-Abend + Plüschtiere ======================
 const story = p => safe(() => STIMME.story(p), !!(p.main || p.key || p.pate || p.story));
 const da = p => p && p.st !== 'away' && !p.queue && !p.weg && !p.tot && !(p.verletzt > 0);
-// Samstagabend (19–21 Uhr) frei? Wer dann Schicht hat, fährt nicht
-const abendFrei = p => { const sh = safe(() => SIM.workDay(p) ? SIM.shiftOf(p) : null, null); if (!sh) return true; const [a, b] = sh; return a <= b ? b <= 18.5 || a >= 21.5 : b <= 18.5 && a >= 21.5; };
-const RMIN = 25;   // [S] beide mögen sich mindestens so sehr
+// Samstagabend (ab 17:30) frei? Wer dann Schicht hat, fährt nicht
+const abendFrei = p => { if (p.bed != null && p.bed >= 15 && p.bed < 22.5) return false; const sh = safe(() => SIM.workDay(p) ? SIM.shiftOf(p) : null, null); if (!sh) return true; const [a, b] = sh; return a <= b ? b <= 17.5 || a >= 22 : b <= 17.5 && a >= 22; };
+const RMIN = 20;   // [S] beide mögen sich mindestens so sehr
 function passt(a, b) { if (!a.fam || !b.fam || !window.ALTER || !ALTER.ok(a, b) || story(a) || story(b)) return false; if (safe(() => FAM.related(a, b), true)) return false;
   const zus = a.fam.pa === b.id && b.fam.pa === a.id; if (zus) return a.fam.st === 'p'; if (a.fam.pa || b.fam.pa || ['p', 'v', 'e'].includes(a.fam.st) || ['p', 'v', 'e'].includes(b.fam.st)) return false;
   if (!((a.crush === b.id && b.crush === a.id) || safe(() => FAM.likes(a, b.sex) && FAM.likes(b, a.sex), false))) return false;
   if (safe(() => NETZ.allein(a) || NETZ.allein(b), false)) return false; if ((a.zank && a.zank[b.id] > S().day) || (b.zank && b.zank[a.id] > S().day)) return false; return true; }
-function paarWahl() { const s = S(), k = K(), M = new Map(s.people.map(p => [p.id, p])), pause = new Set(k.rr.last); let best = null, bs = -1;
-  for (const a of s.people) { if (!(a.age >= 18) || !da(a) || !a.rel || pause.has(a.id) || !abendFrei(a)) continue;
+function paarWahl(wer) { const s = S(), k = K(), M = new Map(s.people.map(p => [p.id, p])), pause = new Set(k.rr.last); let best = null, bs = -1;
+  for (const a of s.people) { if (!(a.age >= 18) || !da(a) || !a.rel || pause.has(a.id) || !abendFrei(a) || (wer && !wer(a))) continue;
     for (const i in a.rel) { const v = a.rel[i]; if (v < RMIN || +i <= a.id) continue; const b = M.get(+i); if (!b || !da(b) || pause.has(b.id)) continue; const w = (b.rel && b.rel[a.id]) || 0; if (w < RMIN) continue;
-      const sc = Math.min(v, w) + (a.crush === b.id ? 15 : 0) + (b.crush === a.id ? 15 : 0) + (a.fam && a.fam.pa === b.id ? 10 : 0) + wuerfel(a.id * 31 + b.id + s.day, 20); if (sc > bs && passt(a, b) && abendFrei(b)) { bs = sc; best = [a, b]; } } }
+      const sc = Math.min(v, w) + (a.crush === b.id ? 15 : 0) + (b.crush === a.id ? 15 : 0) + (a.fam && a.fam.pa === b.id ? 10 : 0) + wuerfel(a.id * 31 + b.id + s.day, 20); if (sc > bs && passt(a, b) && abendFrei(b) && (!wer || wer(b))) { bs = sc; best = [a, b]; } } }
   return best; }
 function radWirkung() { const k = K(), r = k.rr; if (!r.a || r.d < 0 || r.d >= S().day) return; const a = byId(r.a), b = byId(r.b), d = r.d; r.a = r.b = 0; if (!a || !b || !passt(a, b)) return;   // weggezogen, inzwischen vergeben … → still nichts
   safe(() => { PEOPLE.relAdd(a, b, 6); PEOPLE.relAdd(b, a, 6); }); for (const [p, o] of [[a, b], [b, a]]) { p.mood = clamp((p.mood || 0) + 1.5, -10, 10); p.glow = Math.max(p.glow || 0, 2); safe(() => PEOPLE.mem(p, 'k33rad', { w: o.id })); }
@@ -128,28 +128,54 @@ function pluesch() { const s = S(), k = K(), L = s.people.filter(p => p.age >= 4
 function radTag(still) { const s = S(), k = K(), jm = one('jahrmarkt'), wd = s.day % 7; if (k.rr.t === s.day) return; k.rr.t = s.day;
   if (!jm || demo()) { k.rr.a = k.rr.b = 0; return; } const auf = act(jm), l2 = lvOf(jm) >= 2;
   if (auf && l2) radWirkung(); else k.rr.a = k.rr.b = 0;
-  if (!auf) return; if (wd === 5 && l2) { const P = paarWahl(); k.rr.d = s.day; k.rr.a = P ? P[0].id : 0; k.rr.b = P ? P[1].id : 0; k.rr.v = 1 + wuerfel(s.day, 6); k.rr.z = still ? 1 : 0; k.rr.g = 0; }
+  if (!auf) return; if (wd === 5 && l2) { const P = paarWahl(); k.rr.d = s.day; k.rr.a = P ? P[0].id : 0; k.rr.b = P ? P[1].id : 0; k.rr.v = 1 + wuerfel(s.day, 6); k.rr.z = still ? 1 : 0; k.rr.g = 0; k.rr.s = 0; k.rr.n = 0; }
   if (wd === 6) pluesch(); }
 // Samstagabend: das Paar geht hin (wenn beide frei sind), Herzen am Rad, eine Zeile im Stapel (nicht bei Feuerwerk der Stufe 4 oder wenn der Jahrmarkt heute schon etwas gemeldet hat)
-function radAbend(h) { const k = K(), r = k.rr, s = S(), jm = one('jahrmarkt'); if (r.d !== s.day || !r.a || h < 18.5 || !act(jm) || lvOf(jm) < 2) return false; const a = byId(r.a), b = byId(r.b); if (!a || !b) return false;
-  if (!r.g && h < 21.5) { const fr = p => { const A = da(p) && p.act && (p.act.type === 'weg' ? p.act.then : p.act); return !!A && ['zuhause', 'freizeit', 'warten', 'drang'].includes(A.type) && !A.fest; }; if (!fr(a) || !fr(b)) return false;   // sind beide noch unterwegs oder beschäftigt: etwas später nochmal schauen
-    r.g = 1; for (const p of [a, b]) safe(() => PEOPLE.go(p, jm, { type: 'freizeit', until: s.tick + 14 }));
-    if (!r.z && lvOf(jm) < 4) { r.z = 1; melde('k33_rad', zwei('k33_rad_stapel', { a: a.first, b: b.first }), 'herz', jm); } }
-  if (!r.g) return false;
-  return h < 22.5; }
+const imBild = p => safe(() => { const V = G.view, [sx, sy] = V.toScreen(p.x, p.y - 3, 0), X = (sx - V.cam.x) * V.SCALE, Y = (sy - V.cam.y) * V.SCALE; return X > -40 && Y > -40 && X < innerWidth + 40 && Y < innerHeight + 40; }, true);
+const freiJetzt = p => { const A = da(p) && p.act && (p.act.type === 'weg' ? p.act.then : p.act); return !!A && ['zuhause', 'freizeit', 'warten', 'drang'].includes(A.type) && !A.fest; };
+function radAbend(h) { const k = K(), r = k.rr, s = S(), jm = one('jahrmarkt'); if (r.d !== s.day || !r.a || h < 17.5 || !act(jm) || lvOf(jm) < 2) return false; let a = byId(r.a), b = byId(r.b);
+  const hin = p => safe(() => PEOPLE.go(p, jm, { type: 'freizeit', until: s.tick + Math.max(2, Math.ceil((22.5 - h) * 6)) }));
+  if (!r.g) { if (h >= 21) { r.a = r.b = 0; return false; }   /* heute hat es niemand geschafft: Karte sagt es, keine Wirkung */
+    let ok = freiJetzt(a) && freiJetzt(b);
+    if (!ok && h >= 17.8 + 0.4 * (r.n | 0)) { r.n = (r.n | 0) + 1; const P = paarWahl(freiJetzt); if (P) { [a, b] = P; r.a = a.id; r.b = b.id; ok = true; } }   // einer schläft schon oder arbeitet länger: ein anderes Paar, das gerade frei ist (alle 24 Spielminuten ein Versuch)
+    if (!ok) return false; r.g = 1; hin(a); hin(b); }
+  if (!a || !b) return false;
+  if (h < 22) for (const p of [a, b]) { if (p.needs) p.needs.drang = Math.min(p.needs.drang || 0, 25);   // niemand zieht die beiden anderswohin
+    const A = p.act && (p.act.type === 'weg' ? p.act.then : p.act); if (!A || A.bid !== jm.id) { if (h < 21 && freiJetzt(p)) hin(p); } else if (p.act.type === 'freizeit') p.act.until = Math.max(p.act.until || 0, s.tick + 2);   // wer zuerst da ist, wartet
+    if (h >= 18.5 && p.st === 'walk' && p.path && p.path.length && A && A.bid === jm.id && (h >= 21 || !imBild(p))) { const d = safe(() => SIM.doorOf(jm), null); if (d) { p.x = d[0] * 16 + 8; p.y = d[1] * 16 + 11; p.path = []; } } }   // weiter Weg: das letzte Stück ungesehen überspringen, sonst ist der Abend vorbei
+  return h >= 18.5 && h < 22.5; }
 
 // ---------- Tageswechsel (nach gross32b nachEco) ----------
 { const o = GB.nachEco; GB.nachEco = function () { const s = S(), k = K(), F = s && s.fair32 || {}, vf = F.foto || '', vz = F.zd == null ? -1 : F.zd, vj = F.fj ? F.fj.y : -1; try { warnen(); } catch (e) { console.warn('kraft33 warnung', e); }
   const r = o.apply(this, arguments); const G2 = (s && s.fair32) || {}; try { if (k) radTag((G2.foto || '') !== vf || (G2.zd == null ? -1 : G2.zd) !== vz || (G2.fj ? G2.fj.y : -1) !== vj); } catch (e) { console.warn('kraft33 rad', e); } return r; }; }
 
+// ---------- Das Paar in der obersten Gondel ----------
+// Das Rad ist ein festes Bild; die Gondel ganz oben bekommt ein kleines Bild mit den echten Köpfen der beiden (einmal je Paar gebaut, danach nur kopiert wie ein Auto).
+let PAAR = null, PK = '', PB = null, HB = null;
+const lin3 = h => [1, 3, 5].map(i => Math.pow(parseInt(h.substr(i, 2), 16) / 255, 2.2));
+function leer(w, h, ax, ay) { const n = w * h; return { w, h, ax, ay, alb: new Float32Array(n * 3), nrm: new Float32Array(n * 3), emi: new Float32Array(n * 3), dep: new Float32Array(n).fill(-1e9), spec: new Float32Array(n), a: new Float32Array(n), lights: [], smoke: [], steam: [], fogE: [] }; }
+function punkt(sp, x, y, c, e, nr) { if (x < 0 || y < 0 || x >= sp.w || y >= sp.h) return; const k = y * sp.w + x, N = nr || [0, 0.75, 0.66]; for (let i = 0; i < 3; i++) { sp.alb[k * 3 + i] = c[i]; sp.nrm[k * 3 + i] = N[i]; sp.emi[k * 3 + i] = c[i] * e; } sp.dep[k] = 0; sp.a[k] = 1; }
+function gondelBild(a, b) { const W = 19, KOPF = 9, H = KOPF + 7, sp = leer(W, H, 9, H), rot = lin3('#d8342e'), dkl = lin3('#8a1c20'), gold = lin3('#f0c040'), hell = lin3('#fff0c8'), rand = lin3('#2a1c1c');
+  [[a, 0, 5], [b, 1, 13]].forEach(([p, dir, mx]) => { const f = PEOPLEART.make(PEOPLE.lookNow(p)).get('idle', dir, 0); let top = 0; aus: for (; top < f.h; top++) for (let x = 0; x < f.w; x++) if (f.a[top * f.w + x] > 0.5) break aus;
+    for (let y = 0; y < KOPF + 1; y++) for (let x = -4; x <= 4; x++) { const X = f.ax + x, Y = top + y, k = Y * f.w + X; if (X < 0 || X >= f.w || Y >= f.h || !(f.a[k] > 0.5)) continue; punkt(sp, mx + x, y, [f.alb[k * 3], f.alb[k * 3 + 1], f.alb[k * 3 + 2]], 0.35, [f.nrm[k * 3], f.nrm[k * 3 + 1], f.nrm[k * 3 + 2]]); } });   // Köpfe und Schultern, einander zugewandt; warmes Gondellicht
+  for (let y = 0; y < 7; y++) { const e = y > 4 ? y - 4 : 0; for (let x = 1 + e; x < W - 1 - e; x++) { const kante = x === 1 + e || x === W - 2 - e || y === 6; punkt(sp, x, KOPF + y, y === 0 ? gold : kante ? rand : y === 1 ? hell : (x >> 1) & 1 ? rot : dkl, y === 0 ? 0.9 : 0.3); } }
+  return sp; }
+function herzBild() { const sp = leer(7, 6, 3, 6), M = ['.kk.kk.', 'kprkrrk', 'krrrrrk', '.krrrk.', '..krk..', '...k...'], C = { k: lin3('#2a2430'), r: lin3('#e0303a'), p: lin3('#ff9ab0') }; M.forEach((z, y) => { for (let x = 0; x < 7; x++) if (C[z[x]]) punkt(sp, x, y, C[z[x]], z[x] === 'k' ? 0 : 1.1); }); return sp; }
+function paarStand(jm, abend, h) { const r = K().rr, a = abend && byId(r.a), b = abend && byId(r.b), da2 = p => p && p.st === 'in' && p.loc === jm.id; if (!da2(a) || !da2(b)) { PAAR = null; return; }
+  const key = a.id + ':' + b.id; if (PK !== key) { PB = safe(() => gondelBild(a, b), null); PK = key; HB = HB || herzBild(); } if (!PB) return; const q = FESTORT.lokal(jm, 104.2, 16);
+  if (!PAAR) PAAR = { t0: performance.now() }; r.s = 1; if (!r.z && lvOf(jm) < 4) { r.z = 1; melde('k33_rad', zwei('k33_rad_stapel', { a: a.first, b: b.first }), 'herz', jm); } PAAR.x = q[0]; PAAR.y = q[1]; }
+// Haken render.js (nach den Figuren): nur Kopieren zweier fertiger Bilder. Rad-Mitte 23 hoch, Radius 17 → oberste Gondel hängt bei etwa 35
+function zeichne(spr, OX, OY, cx, cy) { if (!PAAR || !PB) return; const X = Math.round(OX + PAAR.x - PAAR.y), Y = Math.round(OY + (PAAR.x + PAAR.y) / 2 - 34), o = PAAR.x + PAAR.y + 90, t = ((performance.now() - PAAR.t0) / 1000 + 6) % 10;
+  spr(PB, X - PB.ax, Y - PB.ay, cx, cy, o); if (t < 2.4) spr(HB, X - HB.ax + Math.round(Math.sin(t * 3)), Y - PB.h - 1 - Math.round(t * 3) - HB.ay, cx, cy, o); }
+
 // ---------- laufend (400 ms, nur Lichter; nie je Bild) ----------
 const P0 = (k, x, y, o) => safe(() => SIM.addP(k, x, y, o)), LF = ['#ffd27a', '#ff9ab0', '#9fe8ff', '#fff3c0'];
 let tl = 0;
 function takt() { const s = S(); if (!s || !window.G || G.paused || document.hidden) return; tl++; const jm = one('jahrmarkt'), h = (s.time || 0) * 24;
-  if (jm && !demo()) { const X = jm.x * 16, Y = jm.y * 16, fest = s.fest && s.fest.ort === 'jahrmarkt' && s.fest.bid === jm.id, abend = radAbend(h);
-    if (fest) for (let i = 0; i < 4; i++) { const a = tl * 0.42 + i * Math.PI / 2; P0('spark', X + 28 + Math.cos(a) * 9.4, Y + 46 + Math.sin(a) * 9.4, { z: 16.5, vz: 0, g: 0, life: 0.9, col: LF[i] }); }   // Lichter laufen um das Kettenkarussell
-    if ((fest || abend) && lvOf(jm) >= 2) for (let i = 0; i < 3; i++) { const a = -tl * 0.3 + i * 2.094; P0('spark', X + 104 + Math.cos(a) * 17, Y + 18, { z: 23 + Math.sin(a) * 17, vz: 0, g: 0, life: 1, col: LF[(i + tl) & 3] }); }
-    if (abend && tl % 12 === 0) { const a = byId(K().rr.a); if (a && a.st === 'in' && a.loc === jm.id) safe(() => SIM.bubble(a, 'herz', false)); } }
+  if (jm && !demo()) { const im = (x, y) => FESTORT.lokal(jm, x, y), fest = s.fest && s.fest.ort === 'jahrmarkt' && s.fest.bid === jm.id, abend = radAbend(h);
+    if (fest) for (let i = 0; i < 4; i++) { const a = tl * 0.42 + i * Math.PI / 2; { const q = im(28 + Math.cos(a) * 9.4, 46 + Math.sin(a) * 9.4); P0('spark', q[0], q[1], { z: 16.5, vz: 0, g: 0, life: 0.9, col: LF[i] }); } }   // Lichter laufen um das Kettenkarussell
+    if ((fest || abend) && lvOf(jm) >= 2) for (let i = 0; i < 3; i++) { const a = -tl * 0.3 + i * 2.094; { const q = im(104 + Math.cos(a) * 17, 18); P0('spark', q[0], q[1], { z: 23 + Math.sin(a) * 17, vz: 0, g: 0, life: 1, col: LF[(i + tl) & 3] }); } }
+    paarStand(jm, abend, h); } else PAAR = null;
   if (STURM) { if (!(s.rainT > 0)) STURM = ''; else if (STURM === 'herbststurm' && s.b.length) for (let i = 0; i < 6; i++) { const b = s.b[(Math.random() * s.b.length) | 0]; P0('dust', b.x * 16 + Math.random() * 40, b.y * 16 + Math.random() * 30, { z: 10 + Math.random() * 26, vx: 55 + Math.random() * 30, vy: -12, vz: 4 - Math.random() * 12, life: 0.9 }); } } }
 setInterval(() => { try { takt(); } catch (e) { /* egal */ } }, 400);
 // Verlobung nach dem Riesenrad: nur melden, wenn familie.js sie wirklich auslöst
@@ -201,7 +227,7 @@ function wetterHtml(b) { if (!b || b.t !== 'tvsender' || demo()) return ''; if (
 function karteJm(b, o) { o.lines = o.lines || []; const s = S(), k = K(), L = [], lv = lvOf(b), r = k.rr, l = k.let, h = s.time * 24;
   if (s.fest && s.fest.ort === 'jahrmarkt' && s.fest.bid === b.id) L.push(tt('k33_fo_jetzt', { fest: tx(safe(() => FESTORT.ARTEN[s.fest.art].name, '')) }));
   if (lv < 2) L.push(tt('k33_rad_ab2'));
-  else if (r.d === s.day && act(b)) { const a = byId(r.a), c = byId(r.b); if (a && c) { let v = r.v || 1; if (v === 4 && !s.people.some(p => p.first === 'Alma' && story(p))) v = 1; L.push(tt((h >= 18.5 && r.g) || h < 6 ? 'k33_rad' + v : 'k33_rad_heute', { a: a.first, b: c.first })); } else L.push(tt('k33_rad_leer')); }
+  else if (r.d === s.day && act(b)) { const a = byId(r.a), c = byId(r.b); if (a && c) { let v = r.v || 1; if (v === 4 && !s.people.some(p => p.first === 'Alma' && story(p))) v = 1; L.push(tt(r.s || h < 6 ? 'k33_rad' + v : 'k33_rad_heute', { a: a.first, b: c.first })); } else L.push(tt('k33_rad_leer')); }
   else { if (l && s.day - l.d <= 7) L.push(tt(l.vl ? 'k33_rad_verlobt' : 'k33_rad_letzte', { a: l.na, b: l.nb })); L.push(tt('k33_rad_karte')); }
   if (k.pl.d === s.day) { const e = k.pl.k.find(x => byId(x[0])); if (e) L.push(tt(['k33_plue1', 'k33_plue3', 'k33_plueB'][e[1]], { n: byId(e[0]).first })); }
   if (window.FKAL && !demo()) { const e = safe(() => FKAL.state.eig.find(q => q.jm && q.tag >= s.day), null); L.push(e ? tt('k33_fo_next', { fest: tx(FESTORT.ARTEN[e.art].name), datum: safe(() => FKUI.tagText(e.tag), '') }) : tt('k33_fo_karte') + ' ' + tt('k33_fo_wirk', { p: 25 }) + '.'); }
@@ -218,5 +244,5 @@ function anschluss() { if (!window.G || !G.buildingInfo || !window.ui || !ui.sta
   if (!ui.statPh._k33) { const o = ui.statPh, w = function (b, col) { const h = o.apply(this, arguments); let x = ''; try { if (!col) x = wetterHtml(b); } catch (e) { console.warn('kraft33 wetter', e); } return x + h; }; for (const k in o) w[k] = o[k]; w._k33 = 1; ui.statPh = w; }
   if (!document.getElementById('k33css')) { const s = document.createElement('style'); s.id = 'k33css'; s.textContent = CSS; document.head.appendChild(s); } K(); return requisit(); }
 { let n = 0; (function an() { let ok = false; try { ok = anschluss(); } catch (e) { /* egal */ } if (!ok && ++n < 200) setTimeout(an, 250); })(); }
-window.KRAFT33 = { planen, vorschau, sturm, warnt, termine, sprueche, paarWahl, passt, radTag, pluesch, bild, wetterHtml, frostAm, K, LOG, TXT };
+window.KRAFT33 = { zeichne, get paarBild() { return PAAR && PB; }, planen, vorschau, sturm, warnt, termine, sprueche, paarWahl, passt, radTag, pluesch, bild, wetterHtml, frostAm, K, LOG, TXT };
 })();

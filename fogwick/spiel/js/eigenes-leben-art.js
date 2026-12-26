@@ -65,7 +65,7 @@ A.ext('brett', [12, 0, 12, 8], 1, (s, base, d, ph, o, H) => {
 const TIER = { k33eule: ['#5a78b8', '#e8eef8', '#34487a'], k33hase: ['#f0c8d4', '#fff4f0', '#d888a0'], k33baer: ['#b87838', '#f0d098', '#6e4218'] };
 function malTier(prop) { return (s, base, d, ph, o, H) => { const [c, hell, dk] = TIER[prop], fr = H.front(d), f = H.FW[d], sd = H.SD[d], hgt = (base.ay - H.topOf(base)) / H.KF, sx = sd[0] >= 0 ? 1 : -1, KF = H.KF, K = KF < 1 ? 1 / KF : 1;   // K: ein Punkt des Tiers = genau ein Bildpunkt der kleinen Figur (nichts fällt zusammen)
   if (fr) H.blit(s, base, 0, 0);
-  const ra = v => Math.round(v * KF) / KF, x = ra(fr ? f[0] * 2.4 + sx * 0.8 : f[0] * 1.2 + sx * 3.8), y = ra(-hgt * 0.26), p = (a, b, q) => H.px(s, x + a * K, y + b * K, q, { n: H.N_FR, sp: 0.12 });   // unter dem Kinn gehalten, Gesicht bleibt frei
+  const ra = v => Math.round(v * KF) / KF, x = ra(fr ? sx * 4.4 : f[0] * 1.2 + sx * 3.8), y = ra(-hgt * (fr ? 0.2 : 0.26)), p = (a, b, q) => H.px(s, x + a * K, y + b * K, q, { n: H.N_FR, sp: 0.12 });   // von vorn: seitlich im Arm auf der dem Blick abgewandten Seite – das Gesicht bleibt frei
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) p(i, j, i === 0 && j < 1 ? hell : c);   // Bauch
   p(-2, -1, c); p(2, -1, c); p(-1, 2, dk); p(1, 2, dk);
   for (let j = -4; j <= -2; j++) for (let i = -(j === -3 ? 2 : 1); i <= (j === -3 ? 2 : 1); i++) p(i, j, c);   // Kopf

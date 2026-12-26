@@ -90,9 +90,9 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&am
 // ---------- Schicht C: Blasen-Verhalten (nur das Bild; talk() bleibt unberührt) ----------
 let notenBild = {};
 function wrapBubbles() {   // verträumt: kleine Note vor der Blase (zusammengesetztes Bild, 1× je Art)
-  const B = root.BUBBLES; if (!B || B._st) return !!B;
+  const B = root.BUBBLES; if (!B || B._st === true) return !!B;   /* 33-KRAFT: „=== true“ – das Grundobjekt liefert zu jedem Namen ein Bild, darum wurde nie eingehängt und die Blase blieb leer */
   try { const P = new Proxy(B, { get: (t, k) => { if (typeof k === 'string' && k.indexOf('stv~') === 0) return note(t, k.slice(4)); if (k === '_st') return true; return t[k]; },
-    has: (t, k) => (typeof k === 'string' && k.indexOf('stv~') === 0) || k in t }); root.BUBBLES = P; } catch (e) { /* ohne */ }
+    has: (t, k) => (typeof k === 'string' && k.indexOf('stv~') === 0 ? k.slice(4) : k) in t }); root.BUBBLES = P; } catch (e) { /* ohne */ }
   return true;
 }
 function note(B, k) {
@@ -111,7 +111,7 @@ function onBubble(o) {
   if (t === 'f') { o.life = Math.max(o.life, 3.2); }   // forsch: sofort, lange
   if (t === 's' && real !== 'naja') {   // schüchtern: erst drei Punkte, dann das Zeichen
     o.life += 0.45; const r0 = real; try { Object.defineProperty(o, 'kind', { configurable: true, enumerable: true, get() { return this.t < 0.45 ? 'naja' : r0; }, set(v) { /* fest */ } }); } catch (e) { o.kind = r0; } return; }
-  if (t === 'v' && root.BUBBLES && root.BUBBLES._st && !/^stv~/.test(real)) real = 'stv~' + real;   // verträumt: kleine Note davor
+  if (t === 'v' && root.BUBBLES && root.BUBBLES._st === true && !/^stv~/.test(real) && real in root.BUBBLES) real = 'stv~' + real;   // verträumt: kleine Note davor
   if (real !== o.kind) o.kind = real;
 }
 // ---------- Einhängen ----------

@@ -1276,6 +1276,7 @@ function render(dt) {
   if (BOA) BOOTE.zeichne(BOA, 1);   // 29-BOOTE: Segel vor dem Segler
   if (BM) BM.vor(1e9, 1e9); if (FV) FV(1e9);
   if (window.FKAL && FKAL.wagen) FKAL.wagen(drawSpriteFast, OX, OY, cx, cy, drawSpriteLit, VW, VH);   /* HPLATZ4: + Kinder-Laternen, Straßen-Kürbisse, Wilma */   // HPLATZ: Lieferwagen am Vortag eines eigenen Festes / Aufbau Weihnachtsmarkt
+  if (window.KRAFT33) KRAFT33.zeichne(drawSpriteFast, OX, OY, cx, cy);   /* 33-KRAFT: Paar in der Riesenrad-Gondel */
   { const bu = SIM.bus; if (bu) { const sp = A.model('bus', (bu.dir & 1) | (bu.neg ? 4 : 0) | (SIM.dayLight && SIM.dayLight() < 0.5 ? 2 : 0)); drawSpriteFast(sp, Math.round(OX + (bu.x - 16) - (bu.y - 16) - sp.ax), Math.round(OY + (bu.x - 16 + bu.y - 16) / 2 - sp.ay), cx, cy, bu.x + bu.y - 6); } }   // Bus der Zuzügler (Tiefe = Mitte, damit das Wartehäuschen davor liegt)
   if (REPAPI) REPARATUR.wagenZ(REPAPI);
   if (REPAPI && window.WINTERD) WINTERD.wagenZ(REPAPI);   /* 32-WINTER: Schneepflug / Streuwagen */
@@ -1452,6 +1453,7 @@ function bubbleImg(kind) {
   else if (kind === 'angst') { R(3, 2, 2, 3, ink); R(6, 2, 2, 3, ink); R(4, 6, 3, 3, ink); R(9, 2, 1, 3, '#50a0e0'); }
   else if (kind === 'idee') { R(4, 1, 3, 1, '#e0b020'); R(3, 2, 5, 4, '#f0d040'); R(4, 6, 3, 1, '#e0b020'); R(4, 7, 3, 2, '#8a8a90'); }
   else if (kind === 'wolke') { R(1, 0, 9, 10, '#d8d4cc'); R(0, 1, 11, 8, '#d8d4cc'); R(3, 3, 5, 3, '#4a4a58'); R(2, 4, 7, 2, '#4a4a58'); R(3, 7, 1, 2, '#50a0e0'); R(6, 7, 1, 2, '#50a0e0'); }
+  else return null;   /* 33-KRAFT: unbekannte Art → lieber keine als eine leere Blase */
   return fbBub[kind] = c;
 }
 // ZOOMSCHARF: Gefühls-/Info-Blasen auf eigener Leinwand in Bildschirm-Auflösung (#zs-blasen, über Spielbild und Nah-Ebene).
