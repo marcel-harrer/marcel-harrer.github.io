@@ -70,9 +70,10 @@ function wName(w) { if (w.i !== 'reno') return window.DINGE ? DINGE.name(w.i) : 
 function nutzbar(b) { return b && !b.closed && b.betrieb !== 'leer' && !b.ohneWeg; }
 function offen(b) { if (!nutzbar(b)) return false; try { if (SIM.isOpen(b)) return true; } catch (e) { /* egal */ } const h = hour(); return b.t === 'grossmarkt' && h >= 8 && h < 18 && (b.staff || 0) > 0; }
 function ladenFuer(w, p) {
-  const s = S(), ts = laeden(w), home = bOf(p.home); let best = null, bs = 1e9;
-  for (const b of s.b) { let i = ts.indexOf(b.t); if (i < 0 && window.KRAFT34) i = KRAFT34.rang(b, ts, w.i); /* 34-KRAFT: Kaufhaus-Abteilung, hinter dem echten Laden */ if (i < 0 || !nutzbar(b)) continue; const sc = i * 12 + (home ? Math.abs(b.x - home.x) + Math.abs(b.y - home.y) : 0); if (sc < bs) { bs = sc; best = b; } }
-  return best;
+  const s = S(), ts = laeden(w), home = bOf(p.home), ab = b => home ? Math.abs(b.x - home.x) + Math.abs(b.y - home.y) : 0; let best = null, bs = 1e9, kh = null, ks = 1e9;
+  for (const b of s.b) { const i = ts.indexOf(b.t); if (i >= 0) { if (!nutzbar(b)) continue; const sc = i * 12 + ab(b); if (sc < bs) { bs = sc; best = b; } }
+    else if (b.t === 'kaufhaus' && window.KRAFT34) { const j = KRAFT34.rang(b, ts, w.i); if (j >= 0 && nutzbar(b)) { kh = b; ks = j * 12 + ab(b); } } }
+  return kh && (!best || (ks < bs && (best.t === 'grossmarkt' || best.t === 'supermarkt'))) ? kh : best;   /* 34-KRAFT: eine Abteilung nimmt nie einem kleinen Laden Kundschaft, nur Groß- und Supermarkt */
 }
 const zu = b => { try { const d = SIM.DB(b); return d.open ? d.open[1] : 18; } catch (e) { return 18; } };   // Ladenschluss
 function fehltTyp(w) { const B = (window.SIM && SIM.BDEF) || {}; return laeden(w).find(t => B[t] && !B[t].hidden && B[t].cost) || null; }

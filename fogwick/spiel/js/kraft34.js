@@ -172,9 +172,11 @@ const TXT = {
   k34_abt_weiter: ['Nächste Etage', 'Next floor'],
   k34_abt_zaehlt: ['Zählt bei Wünschen als kleiner Laden: {l}', 'Counts toward wishes as a small shop: {l}'],
   k34_abt_halb: ['Ein eigener Laden dieser Art bleibt die bessere Wahl.', 'A proper shop of that kind is still the better pick.'],
-  k34_abt_heute: ['Heute {n} Wünsche erfüllt', '{n} wishes granted today'],
-  k34_abt_heute1: ['Heute 1 Wunsch erfüllt', '1 wish granted today'],
-  k34_abt_heute0: ['Heute nur Schaufensterbummel. Auch schön.', 'Only window-shopping today. That counts too.'],
+  k34_abt_monat: ['Diesen Monat {n} Wünsche erfüllt', '{n} wishes granted this month'],
+  k34_abt_monat1: ['Diesen Monat 1 Wunsch erfüllt', '1 wish granted this month'],
+  k34_abt_bisher: ['Seit der Eröffnung {n} Wünsche erfüllt', '{n} wishes granted since opening'],
+  k34_abt_bisher1: ['Seit der Eröffnung 1 Wunsch erfüllt', '1 wish granted since opening'],
+  k34_abt_heute0: ['Bisher nur Schaufensterbummel. Auch schön.', 'Only window-shopping so far. That counts too.'],
   k34_abt_ab: ['Ab Stufe {n}: eine weitere Abteilung.', 'From level {n}: one more department.'],
   k34_umbauH: ['Umstellen kostet nichts. Der Umbau dauert 3 Tage.', 'Switching is free. The refit takes 3 days.'],
   k34_umbau: ['Umbau: {a} öffnet in {n} Tagen.', 'Refit: {a} opens in {n} days.'],
@@ -241,10 +243,10 @@ const TXT = {
   k34_alb_neu: ['Neuauflage {y}: {t}, so gut wie damals.', 'Reissue {y}: {t}, as good as ever.'],
   k34_alb_voll: ['Katalog komplett: zwölf Stücke, zwölf Winter.', 'Catalog complete: twelve pieces, twelve winters.'],
   k34_alb_rat: ['Ausgesucht vom Rathaus und den Kindern von Fogwick', 'Chosen by the town hall and the children of Fogwick'],   // *
-  k34_abt_zaehltS: ['Zählt beim Einkaufen, wenn jemand Sportsachen sucht.', 'Counts whenever someone shops for sports gear.'],   // *
+  k34_abt_zaehltS: ['Wer Sportsachen sucht, wird jetzt hier fündig.', 'Anyone after sports gear now finds it here.'],   // *
   k34_sz_tipp: ['Tippe auf ein Stück, um mehr zu lesen.', 'Tap a piece to read more.'],   // *
   k34_sz_leer: ['Noch nicht im Katalog', 'Not in the catalog yet'],   // *
-  k34_sz_kommt: ['Steht {y} zum ersten Mal auf dem Wunschzettel.', 'First on the wish list in {y}.'],   // *
+  k34_sz_kommt: ['Kommt frühestens {y} auf den Wunschzettel.', 'Won’t reach the wish list before {y}.'], k34_sz_jetzt: ['Steht gerade auf dem Wunschzettel.', 'On this year’s wish list right now.'],   // *
   k34_sz_war: ['Stand {y} auf dem Wunschzettel und kommt gern wieder.', 'Was on the wish list in {y} and will gladly be back.'],   // *
 };
 if (window.I18N) for (const k in TXT) { if (I18N.de[k] == null) I18N.de[k] = TXT[k][0]; if (I18N.en[k] == null) I18N.en[k] = TXT[k][1]; }
@@ -276,7 +278,10 @@ const gilt = (b, typ) => { if (!b || b.t !== 'kaufhaus') return false; const A =
 const typen = () => { const A = aktiv(); return A ? [].concat(...A.l.map(a => STEHT[a])) : []; };
 // einkauf.js: Rang des Kaufhauses in der Laden-Liste eines Dings (immer hinter dem echten Laden), -1 = führt es nicht
 function rang(b, ts, ding) { if (b.t !== 'kaufhaus') return -1; const A = aktiv(); if (!A || A.b !== b) return -1; const i = ts.findIndex(t => A.l.some(a => STEHT[a].includes(t))); return i >= 0 ? i + 1 : DING[ding] && A.l.includes(DING[ding]) ? 1 : -1; }
-function zaehl() { const k = K(); if (!k) return; const d = S().day; if (k.wn.d !== d) k.wn = { d, n: 0 }; k.wn.n++; }
+// Wünsche der letzten 4 Tage (ein Spielmonat): n = heute, h = die 3 Tage davor, g = seit der Eröffnung
+function zaehl() { const k = K(); if (!k) return; const d = S().day, w = k.wn, lag = d - w.d; if (lag) { const h = lag > 0 && lag < 4 ? [w.n | 0].concat(w.h || []) : []; for (let i = 1; i < lag && i < 4; i++) h.unshift(0); w.h = h.slice(0, 3); w.d = d; w.n = 0; } w.n++; w.g = (w.g | 0) + 1; }
+const monat = w => { const lag = S().day - w.d; return lag < 0 || lag > 3 ? 0 : (w.n | 0) + (w.h || []).slice(0, 3 - lag).reduce((a, b) => a + b, 0); };
+const abtName = typ => { const A = aktiv(), a = A && A.l.find(q => STEHT[q].includes(typ)); return a ? name(a)[en()] : ''; };   // sim.js: Hinweis nennt die Abteilung statt eines Ladens, den es nicht gibt
 function leeren(k) { k.abt = ['', '', '', '']; k.um = [null, null, null, null]; k.kh = 0; }
 function waehleAbt(b, i, a) { const k = K(); if (!k || !b || i >= lvOf(b) || (a && !ABT[i].includes(a))) return false; if (k.kh !== b.id) { if (k.kh) leeren(k); k.kh = b.id; }
   if (a === k.abt[i] || !a) { k.um[i] = null; return true; }   /* zurück zur alten Abteilung (oder „Noch frei“): Umbau abgesagt */ if (!(k.um[i] && k.um[i].zu === a)) k.um[i] = { zu: a, tag: S().day + UMBAU }; return true; }
@@ -287,7 +292,7 @@ function kaufKarte(b, o) { const k = K(); if (!k) return null; const n = lvOf(b)
   if (A.length) L.push(X('k34_abt_liste', { a: A.map(a => name(a)[en()]).join(', ') }));
   um.forEach((u, j) => { if (!u || j >= n) return; const t = Math.max(1, u.tag - d); L.push(X(t === 1 ? 'k34_umbau1' : 'k34_umbau', { a: name(u.zu), n: t }) + (abt[j] ? ' ' + X('k34_umbauAlt', { a: name(abt[j]) }) : '')); });
   if (um.some((u, j) => u && j < n)) L.push(X('k34_umbauF')); else if (A.length) L.push(X('k34_abt_' + A[d % A.length] + '_f'));
-  if (A.some(a => a !== 'mode')) { const w = k.wn.d === d ? k.wn.n : 0; L.push(X(w > 1 ? 'k34_abt_heute' : w ? 'k34_abt_heute1' : 'k34_abt_heute0', { n: w })); }   // Mode verkauft nichts über die Einkaufszettel: allein kein Zähler
+  if (A.some(a => a !== 'mode')) { const m = monat(k.wn), g = k.wn.g | 0; L.push(m ? X(m > 1 ? 'k34_abt_monat' : 'k34_abt_monat1', { n: m }) : g ? X(g > 1 ? 'k34_abt_bisher' : 'k34_abt_bisher1', { n: g }) : X('k34_abt_heute0')); }   // Mode verkauft nichts über die Einkaufszettel: allein kein Zähler
   if (n < 4) L.push(X('k34_abt_ab', { n: n + 1 }));
   const cur = um[i] ? um[i].zu : abt[i], opts = ABT[i].map(a => ({ id: a, label: X('k34_abt_' + a + '_n') })); if (!abt[i]) opts.unshift({ id: '0', label: X('k34_abt_frei') });
   const T = cur ? STEHT[cur][0] : '', nm = T && SIM.BDEF[T] ? safe(() => G.name(T), '') : '';
@@ -350,7 +355,7 @@ function block(b) { const k = K(); if (!k) return ''; const z = k.sz, s = S(), y
         + (jetzt ? '<p>' + esc(X('k34_sz_bau', { t: t(q[1]) })) + '</p>' : '') + (q[2] === 'fab' ? '<p>' + esc(X('k34_sz_selbstK', { y: q[0], t: t(q[1]) })) + '</p>' : '') + (tr ? '<p>' + esc(X('k34_trag', { k: tr.first })) + '</p>' : ''); }
     if (!jetzt) h += '<p>' + esc(X('k34_sz_karte0')) + '</p>'; }
   h += '<b class="k34k">' + esc(X('k34_sz_katalog', { n: kf.size })) + '</b><div class="k34g">' + KAT34.map((id, i) => { const q = kf.get(id); return '<button type="button" class="' + (q ? 'da' : '') + (ZEIG === id ? ' an' : '') + '" data-k34k="' + id + '" aria-label="' + esc(q ? t(id) : X('k34_sz_leer')) + '"><img alt="" src="' + bild(id, !q) + '"><small>' + (q ? q[0] : angebot(i)) + '</small></button>'; }).join('') + '</div>';
-  if (ZEIG) { const q = kf.get(ZEIG), a = angebot(KAT34.indexOf(ZEIG)); h += '<p class="k34d">' + (q ? '<strong>' + esc(t(ZEIG)) + ', ' + q[0] + '.</strong> ' + esc(X('k34_sz_' + ZEIG + '_w')) : esc(X(a > y || (a === y && !z.off.includes(y)) ? 'k34_sz_kommt' : 'k34_sz_war', { y: a }))) + '</p>'; } else h += '<p class="k34d mut">' + esc(X('k34_sz_tipp')) + '</p>';
+  if (ZEIG) { const q = kf.get(ZEIG), a = angebot(KAT34.indexOf(ZEIG)); h += '<p class="k34d">' + (q ? '<strong>' + esc(t(ZEIG)) + ', ' + q[0] + '.</strong> ' + esc(X('k34_sz_' + ZEIG + '_w')) : esc(X(offen(z) && z.trio.includes(ZEIG) ? 'k34_sz_jetzt' : a > y || (a === y && !z.off.includes(y)) ? 'k34_sz_kommt' : 'k34_sz_war', { y: a }))) + '</p>'; } else h += '<p class="k34d mut">' + esc(X('k34_sz_tipp')) + '</p>';
   return h + '</div>'; }
 document.addEventListener('click', e => { const q = e.target && e.target.closest && e.target.closest('#sheet [data-k34w],#sheet [data-k34k]'); if (!q || !K() || !window.ui) return; e.stopPropagation(); if (e.isTrusted && performance.now() - (ui._bt0 || 0) < 450) return; if (q.dataset.k34w) waehleS(q.dataset.k34w, 'sp'); else ZEIG = ZEIG === q.dataset.k34k ? '' : q.dataset.k34k; safe(() => window.SND && SND.play('klick')); const b = one('spielfabrik'); if (b) { ui._bh = ''; ui.binfo(b, true); } });
 
@@ -388,5 +393,5 @@ function anschluss() { if (!window.G || !G.buildingInfo || !window.ui || !ui.sta
   if (!STORY._k34) { STORY._k34 = 1; const o = STORY.readPost; STORY.readPost = function (id) { if (lies(id)) return; return o.apply(this, arguments); }; }
   if (!document.getElementById('k34css')) { const c = document.createElement('style'); c.id = 'k34css'; c.textContent = CSS; document.head.appendChild(c); } K(); return requisit(); }
 { let n = 0; (function an() { if (!safe(anschluss, false) && ++n < 240) setTimeout(an, 250); })(); }
-window.KRAFT34 = { gilt, typen, rang, zaehl, kaufKarte, pakete, bild, KAT: KAT34, MAL, TXT, test: { K, tag, dreier, start, waehleAbt, waehleS, block, seite, album, lies, offen, ABT, get etage() { return ET; } } };
+window.KRAFT34 = { abtName, monat, gilt, typen, rang, zaehl, kaufKarte, pakete, bild, KAT: KAT34, MAL, TXT, test: { K, tag, dreier, start, waehleAbt, waehleS, block, seite, album, lies, offen, ABT, get etage() { return ET; } } };
 })();
