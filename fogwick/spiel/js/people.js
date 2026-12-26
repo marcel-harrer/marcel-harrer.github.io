@@ -546,7 +546,7 @@ function newDay(p, d) {
     relief(p, p.stress * C.rate + Math.max(0, p.stress - 40) * 0.1 + C.flat + (p.needs.schlaf < 30 ? p.stress * C.schlaf : 0)); }   /* 32-LEBFIX: Stress baut sich langsam ab (vorher jeden Tag fast ganz weg → Wert stand immer bei 0) */
   p.why = p.why.filter(w => w.d >= d - 4);
   p.wegM = window.WEG && G.S && d - ((G.S.flags || {}).wegAb || 0) >= 3 ? WEG.commuteMood(p) : 0;   // WEG2: Arbeitsweg-Laune (Schonfrist 3 Tage nach dem Update)
-  p.base = SIM.moodBase(p) + (window.NETZ ? NETZ.laune(p) : 0);   /* LW3-5: Freunde, Clique, Bruch, einsam */
+  p.base = SIM.moodBase(p) + (window.NETZ ? NETZ.laune(p) : 0) + (window.WEND ? WEND.laune(p) : 0);   /* LW3-5: Freunde, Clique, Bruch, einsam · LW3-6: Tief/Grippe/Pech mit Erholung */
   for (const k in p.rel) if (!byId(+k)) delete p.rel[k];
   if (p.zank) { for (const k in p.zank) if (p.zank[k] <= d) delete p.zank[k]; if (!Object.keys(p.zank).length) delete p.zank; }   /* 32-LEBFIX */
 }

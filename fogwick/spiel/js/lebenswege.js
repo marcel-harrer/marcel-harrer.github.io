@@ -462,6 +462,7 @@ function erreicht(p) {
     if (e.k === 'w') out.push({ t: tx('lw_e_w', { b: nmT(e.t) }), wann, ic: 'w' });
     else if (e.k === 'k') out.push({ t: tx('lw_e_k', { x: tx('lw_k_' + e.a + e.i) }) + (e.c ? ' · ' + tx('lw_e_seit', { b: nmT(e.c) }) : ''), wann, ic: 'k', sp: e.sp });
     else if (e.k === 'z') out.push({ t: tx('lw_e_z'), wann, ic: 'z' });
+    else if (e.k === 's' && root.WEND) out.push({ t: root.WEND.siegelZeile(e), wann, ic: 'k' });   /* LW3-6: Lebens-Siegel */
   }
   return out;
 }
@@ -475,6 +476,7 @@ function akte(id) {
   let next = -1; for (let i = 0; i < 3; i++) if (!L.kap[i]) { next = i; break; }
   o.seals = [0, 1, 2].map(i => { const z = lv < 1 ? 'grau' : L.kap[i] ? 'siegel' : (lv >= 4 || (lv >= 3 && i === next)) ? 'bild' : 'grau', ic = L.zf && z === 'bild' ? 'frage' : BILD[art][i];
     return { st: z, img: sealImg(z, ic), title: z === 'siegel' ? tx('lw_k_' + art + i) : z === 'bild' ? tx('lw_bild') : tx('lw_grau'), when: L.kap[i] ? (L.done && !L.why[i] && L.kap[i] === L.done && (p.lwE || []).some(e => e.k === 'z' && e.alt) ? tx('lw_e_alt') : datum(L.kap[i])) : '', why: L.kap[i] && L.why[i] ? tx('lw_e_seit', { b: nmT(L.why[i]) }) : '', weg: L.kap[i] && jobWeg(p, KAP[art] && KAP[art][i]) ? tx('lw_jobweg') : '' }; });   /* 31-BUG: Kapitel bleibt erreicht, zeigt aber den heutigen Stand */
+  if (root.WEND && root.WEND.akteSiegel) { try { o.seals = o.seals.concat(root.WEND.akteSiegel(p, lv)); } catch (e) { /* egal */ } }   /* LW3-6: goldene Lebens-Siegel + kleines Ziel unter den 3 Kapiteln */
   o.sagtH = tx('lw_sagt', { n: name }); o.sagt = sagt(p, lv);
   { const of = offen(p); if (of && of.c === 'wunsch' && lv >= 3 && !L.zf && wunschTyp(p)) L.wk = 1; }   // 28-STELLE: offen gesagt = bekannt
   const d = day(), heute = L.fq === d, arbeit = p.role === 'erwachsen' && !p.job && !p.pacht;
@@ -505,7 +507,8 @@ const imgC = {};
 function sealImg(st, ic) {
   const k = st + ':' + ic; if (imgC[k]) return imgC[k]; if (typeof document === 'undefined') return '';
   const c = document.createElement('canvas'); c.width = 24; c.height = 24; const g = c.getContext('2d'), px = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
-  const wax = st === 'siegel', P = wax ? { rim: '#4e0a12', base: '#b0243a', hi: '#e2585a', gl: '#ffc4b0', dk: '#7a1222', imp: '#9a1a30', ic: '#480610', icl: '#f07a70' }
+  const gold = st === 'gold', wax = st === 'siegel' || gold, P = gold ? { rim: '#5a3206', base: '#c8881c', hi: '#f2c24a', gl: '#fff0b0', dk: '#8a560e', imp: '#b07418', ic: '#4a2804', icl: '#ffd870' }   /* LW3-6: goldenes Wachs für Lebens-Siegel */
+    : wax ? { rim: '#4e0a12', base: '#b0243a', hi: '#e2585a', gl: '#ffc4b0', dk: '#7a1222', imp: '#9a1a30', ic: '#480610', icl: '#f07a70' }
     : { rim: '#3a322c', base: '#867a70', hi: '#a89c90', gl: '#d4c8bc', dk: '#62584e', imp: '#7a6e64', ic: st === 'bild' ? '#33261a' : '#5a5048', icl: '#b4a89c' };
   const R0f = a => wax ? 9.2 + Math.sin(a * 7 + 0.6) * 0.75 + Math.sin(a * 3 + 1.1) * 0.35 : 9.2;
   // weicher Schatten unter dem Siegel
@@ -601,6 +604,6 @@ const gesehen = id => { const p = typeof id === 'object' ? id : pById(id); if (p
 let STERN = '';
 function sternImg() { if (STERN) return STERN; try { const R = ['....k....', '...kyk...', '...kyk...', 'kkkkywkkk', 'kyyyyyyyk', '.kyyyyyk.', '..kyoyk..', '.kyokoyk.', 'kook.kook'], c = document.createElement('canvas'); c.width = 9; c.height = 9; const g = c.getContext('2d'), P2 = { k: '#7a4a0a', y: '#ffd23a', w: '#fff6c8', o: '#e8a018' };
   R.forEach((r, y) => [...r].forEach((ch, x) => { if (!P2[ch]) return; g.fillStyle = P2[ch]; g.fillRect(x, y, 1, 1); })); STERN = c.toDataURL(); } catch (e) { STERN = ''; } return STERN; }
-root.LW = { neuErreicht, gesehen, sternImg, CFG, tx, tag, pruefe, init, akte, dots, fragen, known, lvlK, wishText, onWish, memText, kasse, deckel, sealImg, artOf, hat, eigenheim, _antwort: antwort, stelleHtml, stelle, stelleInfo, vorrang, fest, brett, datum, stelleGeschafft /* 32-JOB */, _siegel: (p, i, b) => { const L = init(p); if (!hat(p) || L.done || L.kap[i]) return false; siegeln(p, i, b, false); if (L.kap.every(Boolean)) abschluss(p); return true; } /* 32-JOB2: Lehrweg-Siegel zählen fürs Lebensziel */,
+root.LW = { neuErreicht, gesehen, sternImg, CFG, tx, tag, pruefe, init, akte, dots, fragen, known, lvlK, wishText, onWish, memText, kasse, deckel, sealImg, artOf, hat, eigenheim, _antwort: antwort, stelleHtml, stelle, stelleInfo, vorrang, fest, brett, datum, stelleGeschafft /* 32-JOB */, _ziel: p => { if (!hat(p)) return false; const L = init(p); if (L.done) { if (!p.zielOk) p.zielOk = 1; return true; } abschluss(p); return true; } /* LW3-6: Ruhestand im eigenen Haus zählt als Lebensziel */, _siegel: (p, i, b) => { const L = init(p); if (!hat(p) || L.done || L.kap[i]) return false; siegeln(p, i, b, false); if (L.kap.every(Boolean)) abschluss(p); return true; } /* 32-JOB2: Lehrweg-Siegel zählen fürs Lebensziel */,
   lage, lageSync, curSet, zielKey, zielSatz, kaufPreis, kaufBereit, _sagtKeys: sagtKeys, _cond: (p, c, i) => cond(p, c, i), KAP, jobWeg, sagt /* 30-FRAGEN */ };   // 29-LAGE   // 28-STELLE · 29-FOERDER: datum
 })(typeof window !== 'undefined' ? window : globalThis);

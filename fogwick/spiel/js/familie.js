@@ -430,6 +430,15 @@
     // Story-Hebel: Hauptfiguren (fix) werden nie automatisch verkuppelt/älter/verabschiedet; Story darf selbst:
     marry(a, b) { if (!a.fam) enroll([a]); if (!b.fam) enroll([b]); if (!couple(a, b, 'p', day())) return;   /* ALTER */ a.fam.wd = b.fam.wd = day(); wedding(a); },
     wantsVisit(p) { if (R() > 0.03) return null; const k = kinIds(p); return S().gr.find(g => k.has(g.id)) || null; },   // Grabbesuch: selten, still
+    /* LW3-6: stille Trennung (Plan 6.7, 8) – nur über netz.js tagTrennung (sehr selten). Normal: nie mit Kindern unter 16 im Haushalt. Wer nicht Eigentümer ist (sonst der Jüngere) zieht in eine freie Wohnung; ohne Wohnung bleibt alles, wie es ist. */
+    trennen(a, b) { if (!a || !b || !a.fam || !b.fam || a.fam.pa !== b.id || b.fam.pa !== a.id || !['p', 'v', 'e'].includes(a.fam.st)) return false;
+      if (isFix(a) || isFix(b) || (H.isMain && (H.isMain(a) || H.isMain(b)))) return false;
+      const hart = !!(root.WP && root.WP.h && root.WP.h('bez_trennKinder')), klein = p => hhOf(p).some(o => o !== a && o !== b && (o.age || 0) < 16) || p.fam.ki.some(id => { const k = live(id); return k && (k.age || 0) < 16; });
+      if (!hart && (klein(a) || klein(b))) return false;
+      if (a.home === b.home && (a.unit || 0) === (b.unit || 0)) { const hb = p => { try { return root.SIM && root.SIM.bOf ? root.SIM.bOf(p.home) : null; } catch (e) { return null; } }, ha = hb(a);
+        const mo = ha && ha.eigen === a.id ? b : ha && ha.eigen === b.id ? a : (a.age || 0) <= (b.age || 0) ? a : b, spot = H.findHome([mo], { near: mo, small: 1 }); if (!spot) return false; H.move([mo], null, spot); }
+      const d = day(); for (const [x, y] of [[a, b], [b, a]]) { x.fam.pa = 0; x.fam.st = 's'; x.fam.sd = d; x.fam.wd = 0; x.fam.ex = y.id; try { if (root.PEOPLE) root.PEOPLE.mem(x, 'famTrennung', { w: y.id }); } catch (e) { /* egal */ } }
+      cnt('trennung'); return true; },
     left(list, ort) { for (const p of list) ixDel(p.id); for (const p of list) if (p.fam && !S().a[p.id]) { archive(p, 'weg', ort || ''); const pa = live(p.fam.pa); if (pa && !list.includes(pa)) { pa.fam.pa = 0; pa.fam.st = 's'; } } },   // Wegzug über sim.js leaveTown (Miete etc.)
     _endChance: endChance,
   };

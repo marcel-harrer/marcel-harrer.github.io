@@ -332,12 +332,13 @@ function akteHtml(id) {
   if (!zeilen.length) h += '<div class="zl-r"><b>' + esc(tx(T.ruhig)) + '</b></div>';
   for (const z of zeilen) h += '<div class="zl-r"><span>' + esc(z[0]) + '</span><b' + (z[2] ? ' class="zl-ok"' : '') + '>' + esc(z[1]) + '</b></div>';
   if (W.NF && W.NF.akteHtml) h += safe(() => W.NF.akteHtml(p), '');   /* 32-NACHF: Nachfolger / Ablöse */
-  if (W.WG && W.WG.akteHtml) h += safe(() => W.WG.akteHtml(p), '');   /* LW3-1: Herkunft, Vorbild, Antrieb */
+  if (W.WG && W.WG.akteHtml) h += safe(() => W.WG.akteHtml(p), '');   /* LW3-1: Weg (LW3-6: Herkunft, Vorbild, Antrieb stehen unten unter „Woher ich komme“) */
   if (W.LB && W.LB.akteHtml) h += safe(() => W.LB.akteHtml(p), '');   /* LW3-3: Stufe, Punkte, nächster Schritt */
   if (r.z) { const hh = haushalt(p), have = Math.max(0, Math.min(r.z.g, /^haus|villa/.test(r.z.k) ? hhGeld(hh) : Math.max(0, p.geld || 0))), pc = Math.round(100 * have / Math.max(1, r.z.g));
     h += '<div class="zl-sp"><small>' + esc(tx(T.spart, { z: tx(T['z_' + r.z.k]), a: fmt(have), b: fmt(r.z.g) })) + '</small><i class="zl-bar" aria-hidden="true"><i style="width:' + pc + '%"></i></i></div>';
     if (lvl(p) >= 3) { const src = [r.bn, r.pn].find(x => x && (x.zk || x.k) === r.z.k) || {}; const f = src.fehlt === 'leer' ? 'f_leer' : have < r.z.g ? (r.z.k === 'pacht' && (p.geld || 0) >= r.z.g / 1.5 ? 'f_polster' : 'f_geld') : (/^haus/.test(r.z.k) && !(r.pn && r.pn.kauf) ? 'f_platz' : 'f_bald');
       h += '<p class="zl-f">' + esc(tx(T.fehlt, { f: tx(T[f]) })) + '</p>'; } }   // „es fehlt“ ab Freund
+  if (W.WG && W.WG.hkHtml) h += safe(() => W.WG.hkHtml(p), '');   /* LW3-6: „Woher ich komme“ als eigener kleiner Abschnitt am Ende der Karte */
   return h + '</div>'; }
 
 // ---------- Glück: verschiebt nur Zufalls-Ereignisse leicht (Reparaturen kosten Glückspilzen etwas weniger, Pechvögeln etwas mehr) ----------

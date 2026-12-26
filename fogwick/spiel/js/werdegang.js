@@ -28,11 +28,9 @@ const kind = p => !!p && ((p.age || 0) < 18 || p.role === 'schueler' || p.role =
 
 // ---------- Stellschrauben [S] und Härte-Regler ----------
 const CFG = { vbAb: 14, vbBis: 18, vbTakt: 12, vbRel: 25, vbEltern: 15, hkAb: 16, auszugLaune: 1.5, startLaune: 1, schon: 12 };
-const HAERTE = {
-  0: { kostgeld: 0.3, starthilfe: [0, 100, 300, 800, 2000], startReserve: 300, startAnteil: 0.5 },   // normal: fängt auf
-  1: { kostgeld: 0.4, starthilfe: [0, 50, 150, 500, 1500], startReserve: 600, startAnteil: 0.35 }    // Hardcore (später): knapp
-};
-const haerte = () => { const v = safe(() => (W.WP && W.WP.haerte != null ? W.WP.haerte : S().lw3h), 0); return HAERTE[v] || HAERTE[0]; };
+/* LW3-6: EINE Härte-Tabelle – die Werte stehen in wendepunkte.js (WP.HAERTE, Zeilen wg_…), hier nur gelesen */
+const HAERTE = W.WP && W.WP.HAERTE;
+const haerte = () => { const h = k => W.WP.h('wg_' + k); return { kostgeld: h('kostgeld'), starthilfe: h('starthilfe'), startReserve: h('startReserve'), startAnteil: h('startAnteil') }; };
 
 // ---------- Zähler (Messwerte für den Test) ----------
 const zn = () => { const s = S(); if (!s) return {}; return s.lw3n || (s.lw3n = {}); };
@@ -83,7 +81,7 @@ const sparPlus = p => (aus() || !p || story(p) ? 0 : antrieb(p).spar);
 function lpF(p) { if (aus() || !p) return 1; let f = antrieb(p).lp; const vi = vbInfo(p); if (vi && vi.jobId && p.job === vi.jobId) f *= 1.1; return f; }   // für laufbahn.js (Etappe 3)
 
 // ---------- 4) Umgang (Plan 1.2, gleiche Formel wie netz.js) ----------
-function umgang(p) { const t = (p && p.traits) || []; let v = st(p, 'herz') * 0.5 + st(p, 'gesellig') * 0.2 + 1.5;
+function umgang(p) { const t = (p && p.traits) || []; let v = st(p, 'herz') * 0.5 + st(p, 'gesellig') * 0.2 + 0.75;   /* LW3-6: Aufschlag 1,5 → 0,75 – „raue Schale“ (Umgang ≤ 3) ~7 % ohne Sonderschwelle */
   if (t.includes('hilfsbereit')) v += 1.5; if (t.includes('gelassen')) v += 1; if (t.includes('reizbar')) v -= 2; if (t.includes('eigenbroetler')) v -= 1; if (t.includes('rebell')) v -= 0.5;
   return clamp(v, 0, 10); }
 
@@ -135,7 +133,7 @@ function tag() { const s = S(); if (aus() || !s || !s.people) return; if (!s.lw3
 // ---------- Akte (ziel-leiter.js Karte „Wie es weitergeht“, ab Vertrauter) ----------
 const L = (de, en) => ({ de, en });
 const T = {   /* LW3-1-TEXT: Entwurf, Fable überarbeitet (26.12.) */
-  hk: L('Herkunft', 'Roots'), vb: L('Vorbild', 'Hero'), an: L('Antrieb', 'Drive'),
+  hk: L('Herkunft', 'Roots'), vb: L('Vorbild', 'Hero'), an: L('Antrieb', 'Drive'), hkH: L('Woher ich komme', 'Where I’m from'),   /* LW3-6-TEXT */
   g0: L('mit wenig groß geworden', 'grew up with little'), g1: L('aus einfachem Haus', 'grew up modestly'), g2: L('aus bodenständigem Haus', 'grew up in a steady home'), g3: L('aus gut gestelltem Haus', 'grew up well-off'), g4: L('aus wohlhabendem Haus', 'grew up wealthy'),
   e2: L('Eltern mit Matura', 'parents finished high school'), e3: L('Eltern haben studiert', 'parents went to college'), b: L('Familienbetrieb', 'family business'),
   a_auf: L('will sich etwas aufbauen', 'wants to build something of their own'), a_ein: L('ist zufrieden, wie es ist', 'content with how things are'), a_satt: L('es war immer genug da', 'there was always enough'),
@@ -144,11 +142,14 @@ const T = {   /* LW3-1-TEXT: Entwurf, Fable überarbeitet (26.12.) */
     en: { s_m_lw3Auszug: 'moved into a first place of their own', s_m_lw3AuszugEl: '{n} moved out – the house has grown quieter', s_m_lw3Start: 'an envelope from home to start out with: {n}', s_m_lw3StartEl: 'slipped {n} a little something for the start' } } };
 const tx = o => (o ? (W.LANG === 'en' ? o.en : o.de) : '');
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-function akteHtml(p) { if (aus() || !p || story(p)) return ''; if (!p.hk) return safe(() => akteHtml2(p), '');   /* LW3-2 */ const h = p.hk, z = [];
+function hkZeilen(p) { const h = p.hk, z = [];   /* LW3-6: vorher akteHtml */
   let w = tx(T['g' + clamp(h.g, 0, 4)]); if (h.e >= 2) w += ', ' + tx(T['e' + Math.min(3, h.e)]); if (h.b) w += ', ' + tx(T.b); z.push([tx(T.hk), w]);
   const o = vorbild(p); if (o) z.push([tx(T.vb), o.first + ' ' + o.last]);
   const a = antrieb(p).k; if (a) z.push([tx(T.an), tx(T['a_' + a])]);
-  return z.map(r => '<div class="zl-r"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join('') + safe(() => akteHtml2(p), '');   /* LW3-2: Weg mit Grund-Satz */ }
+  return z;   /* LW3-6: Zeilen kommen in hkHtml unter eigener Überschrift „Woher ich komme“ */ }
+const akteHtml = p => (aus() || !p || story(p) ? '' : safe(() => akteHtml2(p), ''));   /* LW3-6: an der alten Stelle nur noch der Weg (Grund-Satz) */
+function hkHtml(p) { if (aus() || !p || story(p) || !p.hk) return ''; const z = safe(() => hkZeilen(p), []); if (!z.length) return '';   /* LW3-6: Herkunft · Vorbild · Antrieb mit kleinem Titel, am Ende der Karte */
+  return '<div class="zl-h wg-hkh" style="margin-top:4px;padding-top:5px;border-top:1px dashed #c9a46a">' + esc(tx(T.hkH)) + '</div>' + z.map(r => '<div class="zl-r"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join(''); }
 function i18n() { const I = W.I18N; if (!I || !I.de) return false; if (I.de.s_m_lw3Auszug && I.de.s_m_lw3Lehre) return true; Object.assign(I.de, T.mem.de, T2.mem.de); if (I.en) Object.assign(I.en, T.mem.en, T2.mem.en); return true; }   /* LW3-2: T2 kommt weiter unten, i18n läuft erst später */
 
 // ---------- Messen (Test, Plan 9.1) ----------
@@ -429,6 +430,6 @@ let hk = false;
   if ((!hk || !i18n() || !(s0 && s0.lw3)) && n < 240) setTimeout(() => warte(n + 1), 250);
 })(0);
 setInterval(() => { try { ladenFix(); } catch (e) { /* egal */ } }, 1500);   /* LW3-2: nach dem Laden Auswärtige verstecken, Lehrlinge behalten ihre Rolle */
-root.WG = { CFG, HAERTE, haerte, T, herkunft, hkAusSeed, hkAusEltern, vorbild, vbWahl, vbInfo, geworden, antrieb, drangPlus, sparPlus, lpF, umgang, lehrling, kBoden, zahler, kindKosten, kostgeld, starthilfe, auszug, boot, tag, akteHtml, messen, i18n,
+root.WG = { CFG, HAERTE, haerte, hkHtml /* LW3-6 */, T, herkunft, hkAusSeed, hkAusEltern, vorbild, vbWahl, vbInfo, geworden, antrieb, drangPlus, sparPlus, lpF, umgang, lehrling, kBoden, zahler, kindKosten, kostgeld, starthilfe, auszug, boot, tag, akteHtml, messen, i18n,
   /* LW3-2 */ C2, lernlust, punkte, entscheide16, entscheide18, lehreSuche, lehreAn, vorrang, rolle, lehrKind, lohnF, fachOf, fachName, gesellenbrief, briefAbleiten, fortGehen, heimkehr, nachCollege, doktorWahl, kurseJahr, kursPlaetze, boot2, tag2, schulTag, zeugnis, weg, grund, akteHtml2, karte, stip, stipFrei, stipSet, stipNimm, stipHtml, stipBind, stipZeigen, messen2, T2 };
 })(typeof window !== 'undefined' ? window : globalThis);

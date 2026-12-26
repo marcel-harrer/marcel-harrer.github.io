@@ -115,6 +115,17 @@
   const both = (k, o) => ({ de: fmt(TX.de[k], loc(o, 'de')), en: fmt(TX.en[k], loc(o, 'en')) });
   const loc = (o, l) => { const r = {}; for (const k in o || {}) r[k] = o[k] && typeof o[k] === 'object' && o[k].de != null ? o[k][l] : o[k]; return r; };
   const uhrTxt = (h, l) => l === 'en' ? ((h % 12) || 12) + ((h < 12) ? ' AM' : ' PM') : fmt(TX.de.uhr, { h });
+  /* LW3-6-TEXT Anfang: Traum-Ersatzwege (Plan V5) – {n} Vorname, {x} Traum, {w} Ersatz-Ort, {j} Beruf */
+  Object.assign(TX.de, { ersatz: '{n} wartet nicht auf einen richtigen Ort und übt eben {w} – {x}.', beruf: '{n} macht aus dem Traum einen Beruf: {j}.', hobby: '{n} behält den Traum als Hobby – für den Feierabend.', wieder: '{n} hat endlich einen richtigen Ort zum Üben – der Traum lebt wieder.' });
+  Object.assign(TX.en, { ersatz: '{n} isn’t waiting for a proper place and practices {w} instead – {x}.', beruf: '{n} is turning the dream into work: {j}.', hobby: '{n} is keeping the dream as a hobby – for after work.', wieder: '{n} finally has a proper place to practice – the dream is alive again.' });
+  const ERSATZ_W = { kicker: L('auf der Wiese hinterm Haus', 'on the field behind the house'), puck: L('auf dem zugefrorenen Gartenteich', 'on the frozen garden pond'), bmx: L('auf dem Feldweg', 'on the dirt track'),
+    taenzer: L('in der Einfahrt', 'in the driveway'), kegler: L('mit Dosen im Hof', 'with tin cans in the yard'), musiker: L('in der Garage', 'in the garage'), koch: L('in der eigenen Küche', 'in their own kitchen'),
+    maler: L('am Küchentisch', 'at the kitchen table'), autor: L('am Küchentisch', 'at the kitchen table'), sterne: L('auf dem Dach', 'up on the roof'), tueftler: L('im Schuppen', 'in the shed'), gaertner: L('im Vorgarten', 'in the front yard') };
+  const BERUF = { kicker: [['schule'], L('Sportlehrer', 'PE teacher')], puck: [['schule'], L('Sportlehrer', 'PE teacher')], bmx: [['schule'], L('Sportlehrer', 'PE teacher')], taenzer: [['schule', 'disco'], L('Tanzlehrerin', 'dance teacher')],
+    kegler: [['bowling', 'wirtshaus'], L('Bahnwart im Kegelsport', 'lane keeper')], musiker: [['schule', 'disco'], L('Musiklehrer', 'music teacher')], koch: [['wirtshaus', 'imbiss', 'cafe'], L('Koch', 'cook')],
+    maler: [['schreinerei', 'baumarkt'], L('Schildermaler', 'sign painter')], autor: [['schule'], L('Deutschlehrer', 'English teacher')], sterne: [['sternwarte', 'schule'], L('Lehrer für Naturkunde', 'science teacher')],
+    tueftler: [['werkstatt', 'schreinerei', 'landmaschinen'], L('Mechaniker', 'mechanic')], gaertner: [['hof', 'muehle'], L('Gärtner auf dem Hof', 'farmhand gardener')] };
+  /* LW3-6-TEXT Ende */
 
   // ---------- Host ----------
   let H = null, IDX = null, ON = false, MELD = 0, MELD_D = -1, ORTCACHE = null;
@@ -234,6 +245,22 @@
   }
   /* 32-LEBFIX: „es fehlt ein Ort“ als Meldung höchstens 1× je Spieljahr und Person (vorher alle 20 Tage); T().fehltN = { pid: { o|m: Tag } } */
   function fehltNeu(p, k, d) { const N = T().fehltN || (T().fehltN = {}), e = N[p.id] || (N[p.id] = {}), j = ((root.G && root.G.MONTH_DAYS) || 4) * 12; if (e[k] != null && d - e[k] < j) return false; e[k] = d; return true; }
+  /* LW3-6: Traum-Ersatzweg (Plan V5, Fehler 5 „Traum-Schleife“) – Ort fehlt → einmal melden → Ersatz üben (höchstens Stufe 1) → nach 2–3 Jahren Beruf über die Bildung oder Hobby; neuer Ort → Traum lebt wieder */
+  const HW = k => { try { return root.WP && root.WP.h ? root.WP.h(k) : null; } catch (e) { return null; } };
+  function ersatz(p, d, tr, t, cap) {
+    if (tr.ers) return; if (tr.e0 == null) tr.e0 = d;
+    if (!cap && tr.xp < KAT().STUFEN[2].xp - 0.01) { const role = p.role || (p.age < 18 ? 'schueler' : 'erwachsen');
+      if (R() <= (CFG.ueben[role] || 0.6) * 0.5) { tr.xp = Math.min(KAT().STUFEN[2].xp - 0.01, tr.xp + CFG.xpBasis * 0.5); tr.uebt = d; tr.wiese = 1;
+        if (!tr.ew) { tr.ew = d; cnt('ersatz'); const w = ERSATZ_W[tr.id] || L('daheim', 'at home'); ev('ersatz', { n: nm(p), w, x: trName(p) }, { pid: p.id }); }
+        const ns = KAT().stufeVon(tr.xp); if (ns > tr.st) { tr.st = ns; cnt("stufe" + ns); } } }   /* still: kein Förder-Antrag für den Ersatz */
+    const ET = HW('tal_ersatzTage') || [96, 144], wart = ET[0] + Math.floor(((p.id * 2654435761) >>> 0) % 1000 / 1000 * (ET[1] - ET[0]));
+    if (d - tr.e0 < wart) return;
+    const Bf = BERUF[tr.id], s0 = H.S(), typ = Bf && (Bf[0].find(x => s0.b.some(b => b.t === x && !b.closed)) || Bf[0].find(x => root.SIM && root.SIM.BDEF && root.SIM.BDEF[x]));
+    const st = k => (p.stats && p.stats[k] != null ? p.stats[k] : 5), jung = (p.age || 0) <= (HW('tal_berufAlter') || 45) && (p.age || 0) >= 16 && p.role !== 'rentner';
+    if (typ && jung && (st('fleiss') >= 6 || (p.edu || 0) >= 2 || (p.brief && p.brief.s)) && !p.pacht) { tr.ers = 'b'; tr.bf = Bf[0]; tr.ed = d; p.jobT = typ; if (p.ziel === 'traum') { p.ziel = 'karriere'; p.zielOk = 0; } cnt('trBeruf'); ev('beruf', { n: nm(p), j: Bf[1] }, { pid: p.id }); }
+    else { tr.ers = 'h'; tr.ed = d; if (p.ziel === 'traum') { p.ziel = tr.alt && tr.alt !== 'traum' ? tr.alt : 'ruhe'; p.zielOk = 0; } cnt('trHobby'); ev('hobby', { n: nm(p) }, { pid: p.id, still: true }); }
+    delete T().fehlt[p.id]; }
+  function wieder(p, d, tr) { if (tr.ers !== 'h') { if (!tr.ers) delete tr.e0; return; } delete tr.ers; delete tr.e0; delete tr.ew; if (!p.pacht && !p.zielOk && p.role !== 'rentner') p.ziel = 'traum'; cnt('trWieder'); ev('wieder', { n: nm(p) }, { pid: p.id }); }
   function personTag(p, d) {
     const tr = p.traum, t = trDef(tr.id); if (!t || tr.st >= 5) return;
     if (tr.z) { if (d < tr.z) return; tr.z = 0; const f = tr.fr && byId(tr.fr); ev(f ? 'zurueck' : 'zurueck0', { n: nm(p), f: f ? nm(f) : '' }, { pid: p.id }); }
@@ -241,13 +268,14 @@
     if ((p.stress || 0) >= CFG.zweifel.abStress && R() < CFG.zweifel.chance && d - (tr.zd || -99) > CFG.zweifel.ruhe) { tr.z = d + CFG.zweifel.tage; tr.zd = d; cnt('zweifel'); ev('zweifel', { n: nm(p) }, { pid: p.id }); return; }   // Pause, nie Rückschritt
     if (!tr.frD || d - tr.frD >= 8) freundSuchen(p);
     const o = ortFuer(tr.id, d);
-    if (!o) { if (d - (T().fehlt[p.id] || -99) >= 20) { T().fehlt[p.id] = d; if (fehltNeu(p, 'o', d)) ev('fehltOrt', { n: nm(p), b: fehltName(tr.id) }, { pid: p.id, braucht: fehltName(tr.id) }); } return; }   /* 32-LEBFIX: Wunsch bleibt aktiv, Meldung höchstens 1× je Spieljahr */
+    if (!o) { if (!tr.ers && d - (T().fehlt[p.id] || -99) >= 20) { T().fehlt[p.id] = d; if (fehltNeu(p, 'o', d)) { cnt('fehltOrtN'); ev('fehltOrt', { n: nm(p), b: fehltName(tr.id) }, { pid: p.id, braucht: fehltName(tr.id) }); } } ersatz(p, d, tr, t, false); return; }   /* LW3-6: Ersatzweg statt Dauerschleife */
+    if (tr.e0 != null && !(tr.xp >= (o.max < 5 ? KAT().STUFEN[Math.min(5, o.max + 1)].xp - 0.01 : Infinity))) wieder(p, d, tr);   /* LW3-6: Ort da → Hobby wird wieder Traum */   /* 32-LEBFIX: Wunsch bleibt aktiv, Meldung höchstens 1× je Spieljahr */
     const role = p.role || (p.age < 18 ? 'schueler' : p.age >= 63 ? 'rentner' : 'erwachsen');
     if (R() > (CFG.ueben[role] || 0.6)) return;
     let g = CFG.xpBasis * o.f * (1 + hilfen(p, d));
     if ((p.stress || 0) >= KAT().REGELN.xp.stressAb) g *= KAT().REGELN.xp.stressFaktor;
     const ST = KAT().STUFEN, cap = o.max < 5 ? ST[Math.min(5, o.max + 1)].xp - 0.01 : Infinity;   // Ort reicht nur bis Stufe max
-    if (tr.xp >= cap) { if (d - (T().fehlt[p.id] || -99) >= 20) { T().fehlt[p.id] = d; if (fehltNeu(p, 'm', d)) ev('fehltMehr', { n: nm(p), b: fehltName(tr.id) }, { pid: p.id, braucht: fehltName(tr.id) }); } return; }
+    if (tr.xp >= cap) { if (!tr.ers && d - (T().fehlt[p.id] || -99) >= 20) { T().fehlt[p.id] = d; if (fehltNeu(p, 'm', d)) ev('fehltMehr', { n: nm(p), b: fehltName(tr.id) }, { pid: p.id, braucht: fehltName(tr.id) }); } ersatz(p, d, tr, t, true); return; }   /* LW3-6: Ersatzweg */
     if (tr.st === 3 && !tr.tag && tr.xp + g >= ST[4].xp) g = Math.max(0, ST[4].xp - 0.01 - tr.xp);   // Stufe 4 kommt nur über den großen Tag
     tr.xp = Math.min(cap, tr.xp + g); tr.uebt = d; tr.ort = o.o.id;
     const ns = KAT().stufeVon(tr.xp);
