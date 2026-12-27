@@ -65,7 +65,7 @@ function regeln(now, z) {   // einmal je Bild mit Spielbild
   const fps = REG.n * 1000 / REG.acc, c = REG.cms / REG.n, M = P.VW * P.VH / 1e6, G = window.G, js = (G && G.view && G.view.prof && G.view.prof().frame) || 0; REG.fps = fps; REG.c = c; REG.js = js; REG.n = REG.acc = REG.cms = 0;
   if ((G && G.cine && G.cine.on) || now - REG.t0 < 5000) { REG.slow = REG.fast = 0; return; }
   const laden = REG.laden = alpha > 0 && !!(MQ.length || HWP || (window.VIEW && VIEW.bakeQ > 0) || VT.some(q => q && (q.needG || q.needS || q.miss)));   // wird gerade noch gebaut? Dann zählt die Messung nur halb
-  if (K === 4 && !KF) { REG.fast = 0; if (alpha >= 1 && fps < 45 && c > 6 && js > 14) { if ((REG.slow += laden ? 0.34 : 1) >= 4) { REG.slow = 0; REG.chg++; REG.k4n = (REG.k4n || 0) + 1; K4LOCK = now + 60000 * Math.pow(2, Math.min(6, REG.k4n)); } } else REG.slow = Math.max(0, REG.slow - 1); return; }   /* 34-FEIN: zu langsam → zurück auf 2, Sperre 2, 4, 8 … min */
+  if (K === 4 && !KF) { REG.fast = 0; if (alpha >= 1 && fps < 45 && c > 6 && js > 14) { if ((REG.slow += laden || VT.some(q => q && (q.neu || !q.echt)) ? 0.15 : 1) >= 4) { REG.slow = 0; REG.chg++; REG.k4n = (REG.k4n || 0) + 1; K4LOCK = now + 60000 * Math.pow(2, Math.min(6, REG.k4n)); } } else REG.slow = Math.max(0, REG.slow - 1); return; }   /* 34-FEIN: zu langsam → zurück auf 2, Sperre 2, 4, 8 … min */
   if (alpha >= 1) { const m = c / M; if (!laden) REG.mpp = REG.mpp ? REG.mpp * 0.7 + m * 0.3 : m; REG.fast = 0;
     if (fps < 45 && c > 6 && js > 14 && z < zAlt) { if ((REG.slow += laden ? 0.2 : 1) >= 4) { REG.slow = 0; REG.chg++; if (now - REG.downAt < 40000) { REG.lockN++; REG.lock = now + 60000 * Math.pow(2, Math.min(6, REG.lockN)); } REG.z = Math.min(zAlt, z + 0.35); thresholds(); regSave(); } }
     else REG.slow = Math.max(0, REG.slow - 1); }
@@ -171,21 +171,21 @@ const z4 = () => P.SCALE < 4;
 // 34-FEIN: K = 4 in Häppchen. Zuerst K = 2 wie immer (Ersatz), dann je Kachel: Boden 4-fach, Modelle 4-fach (aus dem Thread), weich überblenden.
 function work4(cxw, cyw) {
   mit(2, () => work(cxw, cyw)); const c2 = BU[2].CH, t0 = performance.now(), tEnd = t0 + (t0 - moveT > 220 ? 6 : 3); index();
-  const a0 = cxw >> 6, b0 = cyw >> 6, w = ((cxw + P.VW - 1) >> 6) - a0 + 1, h = ((cyw + P.VH - 1) >> 6) - b0 + 1, todo = [], ma = a0 + (w - 1) / 2, mb = b0 + (h - 1) / 2; vtA = a0; vtB = b0; vtW = w; vtH = h; VT.length = w * h;
+  const a0 = cxw >> 6, b0 = cyw >> 6, w = ((cxw + P.VW - 1) >> 6) - a0 + 1, h = ((cyw + P.VH - 1) >> 6) - b0 + 1, todo = [], ma = a0 + (w - 1) / 2, mb = b0 + (h - 1) / 2; vtA = a0; vtB = b0; vtW = w; vtH = h; VT.length = w * h; let mix = 0;
   for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) { const c = chunkAt(a0 + a, b0 + b), q = c2.get(c.key); c.last = frameNo; VT[b * w + a] = c;
     if (!c.echt && q && q.t0 && c.qv !== q.v) { c.qv = q.v; kachelHoch(c, q); }   // noch nicht 4-fach: Kachel der Feinheit 2 vergrößert zeigen
-    if (c.neu) mischen(c, t0); if (c.miss && !c.needS && c.mw.some(fertigM) && (t0 - c.ts > 400 || c.mw.every(fertigM))) c.needS = true;
+    if (c.neu) { mischen(c, t0); mix++; } if (c.miss && !c.needS && c.mw.some(fertigM) && (t0 - c.ts > 400 || c.mw.every(fertigM))) c.needS = true;
     if (c.needG || c.needS) { c.d = Math.abs(a0 + a - ma) + Math.abs(b0 + b - mb); todo.push(c); } }
   todo.sort((p, q) => p.d - q.d);
-  for (const c of todo) { if (performance.now() > tEnd) break; if (c.neu) continue; if (c.needG) { if (!bakeGround(c, tEnd)) break; c.needG = false; c.needS = true; } if (performance.now() > tEnd) break;
-    const alt = c.t0 ? { rgb: c.rgb, sh: c.sh, emi: c.emi } : null; c.rgb = c.sh = c.emi = null; stamp(c); c.needS = false; c.echt = true; c.ts = t0; if (alt) { c.alt = alt; c.neu = { rgb: c.rgb, sh: c.sh, emi: c.emi }; c.mt = performance.now(); c.ms = -1; c.rgb = c.sh = null; mischen(c, c.mt); } }
+  for (const c of todo) { if (performance.now() > tEnd) break; if (c.neu) continue; if (c.needG) { if (!bakeGround(c, tEnd)) break; c.needG = false; c.needS = true; } if (performance.now() > tEnd || mix >= 1) break;   /* höchstens 1 Kachel blendet gerade – jede Stufe rechnet ihr Licht neu */
+    mix++; const alt = c.t0 ? { rgb: c.rgb, sh: c.sh, emi: c.emi } : null; c.rgb = c.sh = c.emi = null; stamp(c); c.needS = false; c.echt = true; c.ts = t0; if (alt) { c.alt = alt; c.neu = { rgb: c.rgb, sh: c.sh, emi: c.emi }; c.mt = performance.now(); c.ms = -1; c.rgb = c.sh = null; mischen(c, c.mt); } }
   if (MQ.length && !BU[2].MQ.length) buildModel();
   if (FWK && !BU[2].FQ.length) while (FWN < 5) { let bq = null; for (const q of FQ) if (q.key && (!bq || q.pri < bq.pri)) bq = q; if (!bq) break; FQ.splice(FQ.indexOf(bq), 1); buildFig(bq); }
   if (CH.size > w * h + 26) { const old = [...CH.values()].filter(c => c.last < frameNo - 30).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && CH.size > w * h + 14; i++) CH.delete(old[i].key); }
 }
 function kachelHoch(c, q) { const n = CD * CD, d = CD >> 1, m = (a, T) => { if (!a) return null; const o = new T(n); for (let y = 0; y < CD; y++) { const r = (y >> 1) * d, z = y * CD; for (let x = 0; x < CD; x++) o[z + x] = a[r + (x >> 1)]; } return o; }; c.rgb = m(q.rgb, Uint32Array); c.sh = m(q.sh, Uint16Array); c.emi = m(q.emi, Uint32Array); c.t0 = q.t0; c.v++; }
-// weicher Übergang alt → neu in 4 Stufen (0,25 s), auf Grundfarbe und Neigung – Licht, Nebel und Figuren laufen normal weiter
-function mischen(c, t) { const s = Math.min(4, 1 + Math.floor((t - c.mt) / 65)); if (s === c.ms) return; c.ms = s; c.v++; const A0 = c.alt, B0 = c.neu; if (s >= 4 || !A0.rgb) { c.rgb = B0.rgb; c.sh = B0.sh; c.emi = B0.emi; c.alt = c.neu = null; return; }
+// weicher Übergang alt → neu in 3 Stufen (0,15 s), auf Grundfarbe und Neigung – Licht, Nebel und Figuren laufen normal weiter
+function mischen(c, t) { const s = [1, 2, 4][Math.min(2, Math.floor((t - c.mt) / 70))]; if (s === c.ms) return; c.ms = s; c.v++; const A0 = c.alt, B0 = c.neu; if (s >= 4 || !A0.rgb) { c.rgb = B0.rgb; c.sh = B0.sh; c.emi = B0.emi; c.alt = c.neu = null; return; }
   const n = CD * CD, o = c.rgb || (c.rgb = new Uint32Array(n)), h = c.sh || (c.sh = new Uint16Array(n)), a = A0.rgb, b = B0.rgb, u = A0.sh, v = B0.sh, k = s * 64, j = 256 - k; c.emi = s < 2 ? A0.emi : B0.emi;
   for (let i = 0; i < n; i++) { const p = a[i], q = b[i]; if (p === q && u[i] === v[i]) { o[i] = q; h[i] = v[i]; continue; } if ((p >>> 24) !== (q >>> 24)) { const e = s < 2; o[i] = e ? p : q; h[i] = e ? u[i] : v[i]; continue; }
     o[i] = ((q & 0xff000000) | ((((p & 0xff00ff) * j + (q & 0xff00ff) * k) >>> 8) & 0xff00ff) | ((((p >>> 8 & 255) * j + (q >>> 8 & 255) * k) >>> 8) << 8)) >>> 0; h[i] = (((u[i] & 255) * j + (v[i] & 255) * k) >>> 8) | ((((u[i] >>> 8) * j + (v[i] >>> 8) * k) >>> 8) << 8); } }
@@ -310,14 +310,16 @@ function shiftAll(VW, VH, dx, dy) {
 const NB4 = new Float32Array(9 * 7);
 function fein4(c, i, x, wx, wy, ly, lx, f0, OW, W, shv, A0, Lr, Lg, Lb, sky, sd, sq, s0, s1, s2, adr, adg, adb, sl) {
   const Q = NW, KIND = P.KIND, DEP = P.DEP, NRM = P.NRM, SKY = P.SKY, SUNB = P.SUNB, LD = P.LD, ALIN = P.ALIN, CD = 256, cr = c.rgb, cs = c.sh, ce = c.emi, il = Q.il, ar = Q.ar, ag = Q.ag, ab = Q.ab, sr = Q.sr, sg = Q.sg, sb = Q.sb, su0 = Q.su0, su1 = Q.su1, su2 = Q.su2, ie = Q.ie, S0 = Q.S0, S1 = Q.S1, S2 = Q.S2, N = NB4, j = i * 3, k0 = KIND[i], d0 = DEP[i], n0 = NRM[j], n1 = NRM[j + 1], n2 = NRM[j + 2]; let gleich = true;
-  for (let q = 0, b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++, q += 7) { const m = i + b * W + a, m3 = m * 3, X = wx + a, Y = wy + b;
-    if ((a || b) && (X < 0 || Y < 0 || X >= W || Y >= P.H || KIND[m] !== k0 || Math.abs(DEP[m] - d0) > 3.2 || Math.abs(NRM[m3] - n0) + Math.abs(NRM[m3 + 1] - n1) + Math.abs(NRM[m3 + 2] - n2) > 40)) { N[q] = shv; N[q + 1] = A0; N[q + 2] = Lr; N[q + 3] = Lg; N[q + 4] = Lb; N[q + 5] = sky; N[q + 6] = sd; continue; }
-    const nl = NRM[m3] * S0 + NRM[m3 + 1] * S1 + NRM[m3 + 2] * S2, sk = SKY[m] * (1 / 255), su = SUNB[m]; N[q] = nl > 0.04 ? Math.min(1, su / (255 * nl)) : 0.6; N[q + 1] = sk / (0.55 + 0.45 * NRM[m3 + 2] * (1 / 127)); N[q + 2] = LD[m3] * il; N[q + 3] = LD[m3 + 1] * il; N[q + 4] = LD[m3 + 2] * il; N[q + 5] = sk; N[q + 6] = su;
-    if (gleich && (Math.abs(N[q] - shv) > 0.02 || Math.abs(N[q + 1] - A0) > 0.02 || Math.abs(N[q + 2] - Lr) > 0.004 || Math.abs(su - sd) > 4)) gleich = false; }
+  // zuerst billig: haben alle 8 Nachbarn (fast) dieselben Rohwerte? Dann ist nichts zu glätten (der Regelfall)
+  const inn = wx > 0 && wy > 0 && wx < W - 1 && wy < P.H - 1, u0 = SUNB[i], y0 = SKY[i], l00 = LD[j]; if (inn) for (let q = 0; q < 8; q++) { const m = i + (q < 3 ? q - 1 - W : q === 3 ? -1 : q === 4 ? 1 : q - 6 + W), e = SUNB[m] - u0, h = SKY[m] - y0; if (e > 5 || e < -5 || h > 6 || h < -6 || Math.abs(LD[m * 3] - l00) * il > 0.006) { gleich = false; break; } }
+  if (!gleich) { gleich = true; for (let q = 0, b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++, q += 7) { const m = i + b * W + a, m3 = m * 3;
+    if ((a || b) && (KIND[m] !== k0 || Math.abs(DEP[m] - d0) > 3.2 || Math.abs(NRM[m3] - n0) + Math.abs(NRM[m3 + 1] - n1) + Math.abs(NRM[m3 + 2] - n2) > 40)) { N[q] = shv; N[q + 1] = A0; N[q + 2] = Lr; N[q + 3] = Lg; N[q + 4] = Lb; N[q + 5] = sky; N[q + 6] = sd; continue; }
+    if (a || b) gleich = false; const nl = NRM[m3] * S0 + NRM[m3 + 1] * S1 + NRM[m3 + 2] * S2, sk = SKY[m] * (1 / 255), su = SUNB[m]; N[q] = nl > 0.04 ? Math.min(1, su / (255 * nl)) : 0.6; N[q + 1] = sk / (0.55 + 0.45 * NRM[m3 + 2] * (1 / 127)); N[q + 2] = LD[m3] * il; N[q + 3] = LD[m3 + 1] * il; N[q + 4] = LD[m3 + 2] * il; N[q + 5] = sk; N[q + 6] = su; } }
   for (let s = 0; s < 16; s++) { const sx2 = s & 3, sy2 = s >> 2, ci = (ly + sy2) * CD + lx + sx2, pv = cr[ci], fi = f0 + sy2 * OW + sx2; if (pv < 0x1000000) { LA[fi] = 0; continue; }
     let v = shv, a0 = A0, l0 = Lr, l1 = Lg, l2 = Lb, sy = sky, su = sd;
-    if (!gleich) { let u = (sx2 - 1.5) * 0.25, w = (sy2 - 1.5) * 0.25; const qa = u < 0 ? 21 : 35, qb = w < 0 ? 7 : 49, qc = qb + (u < 0 ? -7 : 7); u = Math.abs(u); w = Math.abs(w); const e0 = (1 - u) * (1 - w), e1 = u * (1 - w), e2 = (1 - u) * w, e3 = u * w, M = 28, G = o => N[M + o] * e0 + N[qa + o] * e1 + N[qb + o] * e2 + N[qc + o] * e3;
-      v = G(0); a0 = G(1); l0 = G(2); l1 = G(3); l2 = G(4); sy = G(5); su = G(6); }
+    if (!gleich) { let u = (sx2 - 1.5) * 0.25, w = (sy2 - 1.5) * 0.25; const qa = u < 0 ? 21 : 35, qb = w < 0 ? 7 : 49, qc = qb + (u < 0 ? -7 : 7); u = Math.abs(u); w = Math.abs(w); const e0 = (1 - u) * (1 - w), e1 = u * (1 - w), e2 = (1 - u) * w, e3 = u * w, M = 28;
+      if (pv < 0xff000000) { v = N[M] * e0 + N[qa] * e1 + N[qb] * e2 + N[qc] * e3; a0 = N[M + 1] * e0 + N[qa + 1] * e1 + N[qb + 1] * e2 + N[qc + 1] * e3; } else { sy = N[M + 5] * e0 + N[qa + 5] * e1 + N[qb + 5] * e2 + N[qc + 5] * e3; su = N[M + 6] * e0 + N[qa + 6] * e1 + N[qb + 6] * e2 + N[qc + 6] * e3; }
+      l0 = N[M + 2] * e0 + N[qa + 2] * e1 + N[qb + 2] * e2 + N[qc + 2] * e3; l1 = N[M + 3] * e0 + N[qa + 3] * e1 + N[qb + 3] * e2 + N[qc + 3] * e3; l2 = N[M + 4] * e0 + N[qa + 4] * e1 + N[qb + 4] * e2 + N[qc + 4] * e3; }
     let f = ALIN[pv & 255], f1 = ALIN[(pv >> 8) & 255], f2 = ALIN[(pv >> 16) & 255], r, g2, b; if (sq) { f += (s0 - f) * sq; f1 += (s1 - f1) * sq; f2 += (s2 - f2) * sq; }
     if (pv < 0xff000000) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * v, sk = (sv >> 8) * (1 / 255) * a0; r = f * (ar * sk + su0 * sn + l0) + adr; g2 = f1 * (ag * sk + su1 * sn + l1) + adg; b = f2 * (ab * sk + su2 * sn + l2) + adb; }
     else { r = f * (ar * sy + sr * su + l0) + adr; g2 = f1 * (ag * sy + sg * su + l1) + adg; b = f2 * (ab * sy + sb * su + l2) + adb; }
@@ -370,7 +372,7 @@ function nahWorld(fullF) {
           const adr = Sr - b0r, adg = Sg - b0g, adb = Sb - b0b, o3 = oc * 3; SC[o3] = Sr; SC[o3 + 1] = Sg; SC[o3 + 2] = Sb;
           const cr = c.rgb, ce = c.emi, cs = c.sh, lx = (wx & 63) * K;
           const nlb = NRM[j] * S0 + NRM[j + 1] * S1 + NRM[j + 2] * S2, shv = nlb > 0.04 ? Math.min(1, sd / (255 * nlb)) : 0.6, A0 = sky / (0.55 + 0.45 * NRM[j + 2] * (1 / 127)), Lr = LD[j] * il, Lg = LD[j + 1] * il, Lb = LD[j + 2] * il;
-          if (K === 4) { fein4(c, i, x, wx, wy, ly, lx, fi0 - flD, OW, W, shv, A0, Lr, Lg, Lb, sky, sd, sq, s0, s1, s2, adr, adg, adb, sl); } else
+          if (K === 4 && (c.echt || FO)) { fein4(c, i, x, wx, wy, ly, lx, fi0 - flD, OW, W, shv, A0, Lr, Lg, Lb, sky, sd, sq, s0, s1, s2, adr, adg, adb, sl); } else
           for (let s = 0; s < KK; s++) {
             const sx2 = s & K1, sy2 = s >> KS, ci = (ly + sy2) * CD + lx + sx2, pv = cr[ci], fi = fi0 - flD + sy2 * OW + sx2; if (pv < 0x1000000) { LA[fi] = 0; continue; }
             let r, gg, b;
