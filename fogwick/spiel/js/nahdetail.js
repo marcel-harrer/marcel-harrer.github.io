@@ -23,7 +23,7 @@ let MASK = new Uint8Array(0), FV = new Float32Array(0), FROW = new Float32Array(
 // ---------- Leinwand ----------
 function ensureCanvas() {
   if (!cv) { cv = document.createElement('canvas'); cv.id = 'nah'; cv.style.cssText = 'position:fixed;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none;display:none'; g = cv.getContext('2d'); }
-  if (game.nextElementSibling !== cv) game.after(cv);   // immer direkt über dem Spielbild, unter allen anderen Ebenen und Anzeigen
+  const an = (window.NAHGL && NAHGL.anker) || game; /* 34-GL: liegt die GL-Leinwand über dem Spielbild, kommt diese hier direkt darüber */ if (an.nextElementSibling !== cv) an.after(cv);   // immer direkt über dem Spielbild, unter allen anderen Ebenen und Anzeigen
 }
 function hide() { if (cv && cv.style.display !== 'none') cv.style.display = 'none'; }
 // Ab welchem Zoom: fest ab 4, auf großen Bildschirmen erst, wenn die feine Ebene nicht mehr als ein Budget an Bildpunkten hat (je Grafikstufe)
@@ -326,6 +326,7 @@ function compose(real) {
   // 31-PERF: beleuchtete feine Welt zwischengespeichert (LC) – neu nur bei Licht-/Kachel-Änderung, beim Schwenken nur der neue Rand (Rest verschoben);
   // Nebel/Leuchten/Abgleich mit dem normalen Bild je Bildpunkt geprüft, fertige Punkte (BASE) nur neu, wo sich etwas geändert hat. Ergebnis bitgleich (Prüfung: window.__NAHCHK).
   for (let x = 0; x < VW; x++) { const vx = x / VW - 0.5; VXT[x] = vx * vx; }
+  /* 34-GL */ GLM = !!(window.NAHGL && NAHGL.on && NAHGL.world({ P, K, CD, VT, vtA, vtB, vtW, vtH, MASK, DRAW, cx, cy, bgain, sl, t })); if (GLM) return composeGL(cx, cy);
   cacheBufs(VW, VH);
   const lk = ar + ',' + ag + ',' + ab + ',' + sr + ',' + sg + ',' + sb + ',' + il + ',' + ie + ',' + sl + ',' + ver + ',' + su0 + ',' + su1 + ',' + su2 + ',' + W;
   let fullL = !cOk || lk !== cLK || !!window.__NAHFULL; const moved = !cOk || cx !== cCX || cy !== cCY;
@@ -348,8 +349,18 @@ function compose(real) {
   g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = false; try { P.overlay(g); } catch (er) { /* Anzeigen bleiben dann im normalen Bild */ } g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
   return true;
 }
+/* 34-GL: Die Welt hat die Grafikkarte gezeichnet (js/nahgl.js, eigene Leinwand darunter) – hier nur noch Gärten, Autos, Figuren und Anzeigen in die durchsichtige Leinwand */
+let GLM = false;
+function composeGL(cx, cy) {
+  cOk = false; out.fill(0); gardens(cx, cy, DRAW); DRAW.sort((p, q) => p.z - q.z);
+  for (const it of DRAW) { if (it.t === 0) drawFig(it, cx, cy); else if (it.t === 1) drawCar(it, cx, cy); else drawFlat(it, cx, cy); }
+  g.putImageData(img, 0, 0);
+  g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = false; try { P.overlay(g); } catch (er) { /* Anzeigen bleiben dann im normalen Bild */ } g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  return true;
+}
 // ein fertig beleuchteter Farbwert → Bildpunkt (Nebel, Randabdunklung, Tonwert wie im normalen Bild)
 function put(idx, o, X2, Y2, r, gg, b, a, fog) {
+  if (GLM) NAHGL.fv(o, FV);   /* 34-GL: Nebel/Rand nur für die Punkte der Figuren (die Welt rechnet die Grafikkarte) */
   const f5 = o * 5, fd = FV[f5], vig = FV[f5 + 4], TM = P.TM;
   if (fog && fd) { r += (FV[f5 + 1] - r) * fd; gg += (FV[f5 + 2] - gg) * fd; b += (FV[f5 + 3] - b) * fd; }
   r *= vig; gg *= vig; b *= vig * (1 + P.F.dark * 0.05);
