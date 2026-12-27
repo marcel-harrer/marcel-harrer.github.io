@@ -65,9 +65,9 @@ MP.put = function (X, Y, Z, nx, ny, nz) {
     if (Math.abs(nz) < 0.1 && (ny > 0.9 || nx > 0.9)) { const yw = ny > 0.9, mp = yw ? rc.wy : rc.wx, key = (yw ? i : j) * 4096 + Math.round(Z * 2), pos = yw ? Y : X, pr = (o.e ? 4 : 0) + o.bias; let a = mp.get(key); if (!a) mp.set(key, a = []); let e = a.find(q => Math.abs(q.p - pos) < 0.3); if (!e) a.push(e = { p: pos, pr: 99 }); if (pr < e.pr) { e.pr = pr; e.c = o.c; e.sp = o.sp; e.sh = o.sh; } }
     return; }
   const rt = this.rot; if (rt) { const A = this.FA, B = this.FB; let q; if (rt === 1) { q = X; X = B - Y; Y = q; q = nx; nx = -ny; ny = q; } else if (rt === 2) { X = A - X; Y = B - Y; nx = -nx; ny = -ny; } else { q = X; X = Y; Y = A - q; q = nx; nx = ny; ny = -q; } }   /* gedrehte Ansicht */
+  if (this.K > 2) { const q = nx * nx + ny * ny + nz * nz; if (q !== 1) { const l = Math.sqrt(q) || 1; nx /= l; ny /= l; nz /= l; } if (nx + ny + nz < -0.15) return; return this.putF(X, Y, Z, nx, ny, nz); }   // FEIN: Maßstab 4
   const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
   if (nx + ny + nz < -0.15) return;
-  if (this.K > 2) return this.putF(X, Y, Z, nx, ny, nz);   // FEIN: Maßstab 4
   if (this.K > 1) return this.putK(X, Y, Z, nx, ny, nz);   // NAH: feines Bild (Punkt + Lückenfüller)
   const sx = Math.round(this.ox + X - Y), sy = Math.round(this.oy + (X + Y) / 2 - Z);
   if (sx < 0 || sy < 0 || sx >= this.W || sy >= this.H) return;
@@ -129,12 +129,12 @@ MP.wand = function (f, p, a0, a1, z0, z1, mat, bias, roh) { if (a1 < a0 - 1e-6 |
   const st = this.hsOn(), w = a1 - a0, h = z1 - z0, N = 2 * (Math.floor(w * 2 + 1e-5) + 1), M = 2 * (Math.floor(h * 2 + 1e-5) + 1), ya = f === 'y' || f === 'b', vor = f === 'y' || f === 'l', nx = f === 'x' ? 1 : f === 'l' ? -1 : 0, ny = f === 'y' ? 1 : f === 'b' ? -1 : 0, u00 = vor ? 0 : w - (N - 2) * st, c = roh ? 1e9 : N / 2, cv = roh ? 1e9 : M / 2;
   const r = this.rot | 0, ln = r === 0 ? ny : r === 1 ? nx : r === 2 ? -ny : -nx, rk = { d: 0, s: ln > 0 ? 0.5 : -0.5, u: 0, v: 0, w, h, f: 0 }; this.ex = (this.ex || 0) + 1;
   for (let i = -1; i <= N + 1; i++) { const ki = i < 0 ? 0 : i >= N ? N - 1 : i, ua = u00 + i * st, uk = u00 + ki * st, u = Math.max(0, ki >= c ? uk - st : uk), a = vor ? a0 + ua : a1 - ua, am = vor ? a0 + u : a1 - u;
-    for (let j = -1; j <= M + 1; j++) { const kj = j < 0 ? 0 : j >= M ? M - 1 : j, v = (kj >= cv ? kj - 1 : kj) * st, Z = z0 + (j - 1) * st, o = this.reset(), innen = i === ki && j === kj; if (bias) o.bias = bias; if (ya) mat(o, u, v, am, p, z0 + v, f); else mat(o, u, v, p, am, z0 + v, f); if (o.skip) continue;
+    for (let j = -1; j <= M + 1; j++) { const kj = j < 0 ? 0 : j >= M ? M - 1 : j, v = (kj >= cv ? kj - 1 : kj) * st, Z = z0 + (j - 1) * st; if (ya ? this.zu(a, p, Z) : this.zu(p, a, Z)) continue; const o = this.reset(), innen = i === ki && j === kj; if (bias) o.bias = bias; if (ya) mat(o, u, v, am, p, z0 + v, f); else mat(o, u, v, p, am, z0 + v, f); if (o.skip) continue;
       if (o.bias > 0.1) { if (!innen) continue; } else { rk.u = ua; rk.v = Z - z0; rk.f = innen; this.rk = rk; } if (ya) this.put(a, p, Z, nx, ny, 0); else this.put(p, a, Z, nx, ny, 0); this.rk = null; } }
   this.ex--; this.hsOff(); };
 MP.deck = function (x0, y0, x1, y1, z, mat) { if (x1 < x0 - 1e-6 || y1 < y0 - 1e-6) return;
   const st = this.hsOn(), w = x1 - x0, h = y1 - y0, N = 2 * (Math.floor(w * 2 + 1e-5) + 1), M = 2 * (Math.floor(h * 2 + 1e-5) + 1), rk = { d: 1, s: this.rot | 0, u: 0, v: 0, w, h, f: 0 }; this.ex = (this.ex || 0) + 1;
-  for (let j = -1; j <= M + 1; j++) for (let i = -1; i <= N + 1; i++) { const ki = i < 0 ? 0 : i >= N ? N - 1 : i, kj = j < 0 ? 0 : j >= M ? M - 1 : j, u = (ki >= N / 2 ? ki - 1 : ki) * st, v = (kj >= M / 2 ? kj - 1 : kj) * st, o = this.reset(), innen = i === ki && j === kj; mat(o, u, v, x0 + ki * st, y0 + kj * st, z, 'z'); if (o.skip) continue;
+  for (let j = -1; j <= M + 1; j++) for (let i = -1; i <= N + 1; i++) { const ki = i < 0 ? 0 : i >= N ? N - 1 : i, kj = j < 0 ? 0 : j >= M ? M - 1 : j, u = (ki >= N / 2 ? ki - 1 : ki) * st, v = (kj >= M / 2 ? kj - 1 : kj) * st; if (this.zu(x0 + i * st, y0 + j * st, z)) continue; const o = this.reset(), innen = i === ki && j === kj; mat(o, u, v, x0 + ki * st, y0 + kj * st, z, 'z'); if (o.skip) continue;
     if (o.bias > 0.1) { if (!innen) continue; } else { rk.u = i * st; rk.v = j * st; rk.f = innen; this.rk = rk; } this.put(x0 + i * st, y0 + j * st, z, 0, 0, 1); this.rk = null; }
   this.ex--; this.hsOff(); };
 // Mess-Durchgang bei K > 2: Farben der Vorderwände in Schritten von 0,25 merken, daraus füllt backFill die Rückwände genauso fein
@@ -144,7 +144,10 @@ MP.recFein = function (f, p, a0, a1, z0, z1, mat) { const rc = this.rec, ya = f 
     const key = Math.floor((a + ta) * 4 + 4096.01) * 4096 + Math.floor(z * 4 + 0.01), pr = (o.e ? 4 : 0) + o.bias; let l = mp.get(key); if (!l) mp.set(key, l = []); let e = null; for (const q of l) if (Math.abs(q.p - tp) < 0.3) { e = q; break; } if (!e) l.push(e = { p: tp, pr: 99 }); if (pr < e.pr) { e.pr = pr; e.c = o.c; } } };
 // Kreisdeckel (cyl) punktgenau, runder Rand; weg: zeigt die Fläche vom Betrachter weg? (spart Material-Rechnung)
 MP.kreis = function (cx, cy, r, z, cap) { const st = 1 / this.K, n = Math.floor(r / st + 1e-6); this.ex = (this.ex || 0) + 1; for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const X = i * st, Y = j * st; if (X * X + Y * Y > r * r) continue; const o = this.reset(); cap(o, X, Y, cx + X, cy + Y, z); this.put(cx + X, cy + Y, z, 0, 0, 1); } this.ex--; };
-MP.weg = function (nx, ny, nz) { if (this.rec) return false; const r = this.rot, s = r === 1 ? nx - ny : r === 2 ? -nx - ny : r === 3 ? ny - nx : nx + ny; return s + nz < -0.95 * (Math.hypot(nx, ny, nz) || 1); };
+MP.weg = function (nx, ny, nz) { if (this.rec) return false; const r = this.rot, s = r === 1 ? nx - ny : r === 2 ? -nx - ny : r === 3 ? ny - nx : nx + ny; return s + nz < -0.95 * (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); };
+// Steht an dieser Stelle schon etwas, das deutlich näher am Betrachter ist? Dann braucht das Material nicht gerechnet zu werden (3,6 = größter o.bias + Reserve)
+MP.zu = function (X, Y, Z) { if (this.st || this.rec) return false; X += this.tx; Y += this.ty; const r = this.rot; let q; if (r === 1) { q = X; X = this.FB - Y; Y = q; } else if (r === 2) { X = this.FA - X; Y = this.FB - Y; } else if (r === 3) { q = X; X = Y; Y = this.FA - q; }
+  const K = this.K, x = Math.floor(K * (this.ox + X - Y) + K / 2 + 0.004), y = Math.floor(K * (this.oy + (X + Y) / 2 - Z) + K / 2 + 0.004); if (x < 0 || y < 0 || x >= this.W || y >= this.H) return true; const i = y * this.W + x; return this.prim[i] === 1 && this.dep[i] > X + Y + Z + 3.6; };
 // << FEIN
 // HD: Dächer über einer Aufstockung. Im normalen Bild bleibt der Dachrand, der über den Aufstockungs-Kasten hinausragt (Überstand, Traufe), an der
 // alten Höhe stehen. ownRoof: Gehört dieses Dach zum aufgestockten Körper? putE: Dann wandert JEDER seiner Punkte mit nach oben.
@@ -195,14 +198,17 @@ MP.roofY = function (x0, y0, x1, y1, zb, rise, ov, mat, gable) {
 MP.ell = function (cx, cy, cz, rx, ry, rz, mat, disp, cutZ) {
   const fn = this.K > 2, sg = fn ? 0.9 * this.hsOn() : 0.45, R = Math.max(rx, ry, rz), np = Math.ceil(Math.PI * R / sg) + 2, nt = Math.ceil(2 * Math.PI * R / sg) + 3;
   const P = (t, p) => { const f = disp ? disp(t, p) : 1; return [cx + Math.cos(t) * Math.sin(p) * rx * f, cy + Math.sin(t) * Math.sin(p) * ry * f, cz + Math.cos(p) * rz * f]; };
+  let GP = null; const kt = fn && disp ? Math.max(1, Math.round(0.02 / (Math.PI * 2 / nt))) : 1, kp = fn && disp ? Math.max(1, Math.round(0.02 / (Math.PI / np))) : 1;   // FEIN: verformte Körper – Punkte einmal ausrechnen, Normalen aus den Nachbarn (statt fünfmal je Punkt)
+  if (fn && disp) { GP = new Float64Array((np + 1) * nt * 3); for (let a = 0, k = 0; a <= np; a++) for (let b = 0; b < nt; b++, k += 3) { const q = P(b / nt * Math.PI * 2, Math.min(Math.PI - 1e-3, Math.max(a ? 1e-3 : 0, a / np * Math.PI))); GP[k] = q[0]; GP[k + 1] = q[1]; GP[k + 2] = q[2]; } }
+  const G3 = (a, b) => { const k = ((a < 0 ? 0 : a > np ? np : a) * nt + (b + nt) % nt) * 3; return [GP[k], GP[k + 1], GP[k + 2]]; };
   for (let a = 0; a <= np; a++) {
     const p = a / np * Math.PI;
     for (let b = 0; b < nt; b++) {
-      const t = b / nt * Math.PI * 2, q = P(t, p); if (cutZ !== undefined && q[2] < cutZ) continue;
+      const t = b / nt * Math.PI * 2, q = GP ? G3(a, b) : P(t, p); if (cutZ !== undefined && q[2] < cutZ) continue;
       let nx, ny, nz;
-      if (disp) { const e = 0.02, a1 = P(t + e, p), a2 = P(t - e, p), b1 = P(t, Math.min(Math.PI - 1e-3, p + e)), b2 = P(t, Math.max(1e-3, p - e)); const tx = [a1[0] - a2[0], a1[1] - a2[1], a1[2] - a2[2]], px = [b1[0] - b2[0], b1[1] - b2[1], b1[2] - b2[2]]; nx = px[1] * tx[2] - px[2] * tx[1]; ny = px[2] * tx[0] - px[0] * tx[2]; nz = px[0] * tx[1] - px[1] * tx[0]; if (nx * (q[0] - cx) + ny * (q[1] - cy) + nz * (q[2] - cz) < 0) { nx = -nx; ny = -ny; nz = -nz; } if (p < 0.05) { nx = 0; ny = 0; nz = 1; } }
+      if (disp) { const e = 0.02, a1 = GP ? G3(a, b + kt) : P(t + e, p), a2 = GP ? G3(a, b - kt) : P(t - e, p), b1 = GP ? G3(a + kp, b) : P(t, Math.min(Math.PI - 1e-3, p + e)), b2 = GP ? G3(a - kp, b) : P(t, Math.max(1e-3, p - e)); const tx = [a1[0] - a2[0], a1[1] - a2[1], a1[2] - a2[2]], px = [b1[0] - b2[0], b1[1] - b2[1], b1[2] - b2[2]]; nx = px[1] * tx[2] - px[2] * tx[1]; ny = px[2] * tx[0] - px[0] * tx[2]; nz = px[0] * tx[1] - px[1] * tx[0]; if (nx * (q[0] - cx) + ny * (q[1] - cy) + nz * (q[2] - cz) < 0) { nx = -nx; ny = -ny; nz = -nz; } if (p < 0.05) { nx = 0; ny = 0; nz = 1; } }
       else { nx = (q[0] - cx) / (rx * rx); ny = (q[1] - cy) / (ry * ry); nz = (q[2] - cz) / (rz * rz); }
-      if (fn && this.weg(nx, ny, nz)) continue;
+      if (fn && (this.weg(nx, ny, nz) || this.zu(q[0], q[1], q[2]))) continue;
       const o = this.reset(); mat(o, t, p, q[0], q[1], q[2]); this.put(q[0], q[1], q[2], nx, ny, nz);
     }
   }
