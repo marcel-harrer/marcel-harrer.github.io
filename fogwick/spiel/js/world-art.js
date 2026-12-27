@@ -215,8 +215,8 @@ MP.cyl = function (cx, cy, r, z0, z1, mat, cap) {
   if (fn) this.hsOff();
 };
 MP.cone = function (cx, cy, r0, r1, z0, h, mat) {
-  const fn = this.K > 2, ST = fn ? this.hsOn() : 0.5, sg = fn ? 0.9 * ST : 0.45, nt = Math.ceil(2 * Math.PI * r0 / sg) + 4, sl = (r0 - r1) / h;
-  for (let b = 0; b < nt; b++) { const t = b / nt * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); if (fn && this.weg(c, s, sl)) continue; for (let z = 0; z <= h + 1e-6; z += ST) { const r = r0 + (r1 - r0) * z / h; const o = this.reset(); mat(o, t, z / h, cx + c * r, cy + s * r, z0 + z); this.put(cx + c * r, cy + s * r, z0 + z, c, s, sl); } }
+  const fn = this.K > 2, ST = fn ? this.hsOn() : 0.5, sg = fn ? 0.9 * ST : 0.45, nt = Math.ceil(2 * Math.PI * r0 / sg) + 4, sl = (r0 - r1) / h, sz = fn ? ST * 0.85 / Math.max(1, Math.hypot(1, sl)) : ST;   // FEIN: Schritt entlang der Mantellinie (flache Schirme bleiben dicht)
+  for (let b = 0; b < nt; b++) { const t = b / nt * Math.PI * 2, c = Math.cos(t), s = Math.sin(t); if (fn && this.weg(c, s, sl)) continue; for (let z = 0; z <= h + 1e-6; z += sz) { const r = r0 + (r1 - r0) * z / h; const o = this.reset(); mat(o, t, z / h, cx + c * r, cy + s * r, z0 + z); this.put(cx + c * r, cy + s * r, z0 + z, c, s, sl); } }
   if (fn) this.hsOff();
 };
 // dünner Ast/Stab zwischen zwei Punkten

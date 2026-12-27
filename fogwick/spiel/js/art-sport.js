@@ -652,7 +652,7 @@ const ATL = new Map(), WARTE = [], S0C = new Map();
 let QUELLE = null; const mdl = (id, v, rot, K) => { if (QUELLE) { const q = QUELLE(id, v, rot, K); if (q !== undefined) return q; } return WA.modelK(id, v, rot, K); };
 // Ein Atlas = eine Segment-Sorte in EINER Füllstufe: 6 Zellen nebeneinander (4 Bewegung + 2 Jubel). Höchstens 96 Atlanten, die ältesten fallen weg.
 function atlas(sp, fuell) { const mk = sp._ak && sp._ak[fuell]; if (mk) { const A0 = ATL.get(mk); if (A0) { A0.t = ++atlas.t; return A0; } }   // NA26: Schlüssel je sp merken (sp bleibt in render.js stehen)
-  const K = sp.K === 2 ? 2 : 1, favs = (sp.favs || [0, 1, 3]).slice(0, 3).map(f => nah(LF, f)); while (favs.length < 3) favs.push(favs.length); const tf = nah(VF, sp.tf), k0 = [sp.ecke | 0, sp.st & 3, sp.typ & 3, sp.dach | 0, sp.saat & 1, sp.frei | 0, sp.rot & 3, K, tf, favs.join('.')].join('|'), key = k0 + '|' + (sp.nacht ? 1 : 0) + '|' + fuell; (sp._ak || (sp._ak = {}))[fuell] = key; let A = ATL.get(key); if (A) { A.t = ++atlas.t; return A; }
+  const K = sp.K >= 2 ? 2 : 1, favs = (sp.favs || [0, 1, 3]).slice(0, 3).map(f => nah(LF, f)); while (favs.length < 3) favs.push(favs.length); const tf = nah(VF, sp.tf), k0 = [sp.ecke | 0, sp.st & 3, sp.typ & 3, sp.dach | 0, sp.saat & 1, sp.frei | 0, sp.rot & 3, K, tf, favs.join('.')].join('|'), key = k0 + '|' + (sp.nacht ? 1 : 0) + '|' + fuell; (sp._ak || (sp._ak = {}))[fuell] = key; let A = ATL.get(key); if (A) { A.t = ++atlas.t; return A; }
   const id = sp.ecke ? 'sp_volke' : 'sp_volk', vb = (sp.st & 3) | ((sp.typ & 3) << 2) | (sp.dach ? 16 : 0) | (sp.frei ? 4096 : 0) | ((sp.saat & 1) << 13) | (tf << 15) | (favs[0] << 19) | (favs[1] << 23) | (favs[2] << 27);
   let S0 = S0C.get(k0); if (!S0) { const q = mdl(id, vb | (15 << 5), sp.rot & 3, K); if (!q) return null; /* NA26 */ S0 = { w: q.w, h: q.h, ax: q.ax, ay: q.ay, dep: q.dep, alb: q.alb }; S0C.set(k0, S0); if (S0C.size > 80) S0C.delete(S0C.keys().next().value); }
   const pad = 14 * K, cw = S0.w + pad, ch = S0.h + pad, cv = WA.cv ? WA.cv(cw * 6, ch) : Object.assign(document.createElement('canvas'), { width: cw * 6, height: ch });
@@ -660,7 +660,7 @@ function atlas(sp, fuell) { const mk = sp._ak && sp._ak[fuell]; if (mk) { const 
   if (ATL.size > 96) { let alt = null; for (const q of ATL.values()) if (!alt || q.t < alt.t) alt = q; if (alt && alt !== A) ATL.delete(alt.key); } return A; }
 atlas.t = 0;
 // NA26: nur nachsehen (nichts bauen, nichts anstellen): fertige Zelle eines Atlas oder null · bereit = alle 6 Zellen fertig
-function akey(sp, fuell) { if (sp._ak && sp._ak[fuell]) return sp._ak[fuell]; const K = sp.K === 2 ? 2 : 1, favs = (sp.favs || [0, 1, 3]).slice(0, 3).map(f => nah(LF, f)); while (favs.length < 3) favs.push(favs.length); return ((sp._ak || (sp._ak = {}))[fuell] = [sp.ecke | 0, sp.st & 3, sp.typ & 3, sp.dach | 0, sp.saat & 1, sp.frei | 0, sp.rot & 3, K, nah(VF, sp.tf), favs.join('.')].join('|') + '|' + (sp.nacht ? 1 : 0) + '|' + fuell); }   // (atlas() merkt den Schlüssel in sp._ak)
+function akey(sp, fuell) { if (sp._ak && sp._ak[fuell]) return sp._ak[fuell]; const K = sp.K >= 2 ? 2 : 1, favs = (sp.favs || [0, 1, 3]).slice(0, 3).map(f => nah(LF, f)); while (favs.length < 3) favs.push(favs.length); return ((sp._ak || (sp._ak = {}))[fuell] = [sp.ecke | 0, sp.st & 3, sp.typ & 3, sp.dach | 0, sp.saat & 1, sp.frei | 0, sp.rot & 3, K, nah(VF, sp.tf), favs.join('.')].join('|') + '|' + (sp.nacht ? 1 : 0) + '|' + fuell); }   // (atlas() merkt den Schlüssel in sp._ak)
 function volkDa(sp, fuell, bildNr, jubel) { fuell = cl(fuell | 0, 0, 8); if (!fuell) return null; const A = ATL.get(akey(sp, fuell)); if (!A) return null; let fr = jubel ? 4 + (bildNr & 1) : bildNr & 3; if (!A.fertig[fr]) fr = A.fertig.indexOf(1); if (fr < 0) return null; A.t = ++atlas.t;
   return { cv: A.cv, sx: fr * A.cw, sy: 0, w: A.cw, h: A.ch, ax: A.ax, ay: A.ay, K: A.K }; }
 const bereit = (sp, fuell) => { const A = ATL.get(akey(sp, cl(fuell | 0, 0, 8))); return !!A && A.fertig.indexOf(0) < 0; };
@@ -732,9 +732,9 @@ function figur(sp) { const PA = root.PEOPLEART; if (!PA) return null; sp = sp ||
   const look = Object.assign(basis, { top: Kt.top, bottom: Kt.bottom, shoes: Kt.shoes, head: Kt.head || undefined, jacket: undefined, accessory: [] }); if (!Kt.head) delete look.head; delete look.jacket; if (Kt.body && !sp.look) look.body = Kt.body;
   const key = JSON.stringify(look) + '|' + sport + '|' + rolle + '|' + tf; let F = FIGC.get(key); if (F) return F; const fig = PA.make(look), haut = fig.norm.skin.c, T = VF[tf], BIL = new Map();
   const istHaut = (r, g, b) => Math.abs(r / haut[0] - 1) < 0.3 && Math.abs(g / haut[1] - 1) < 0.3 && Math.abs(b / haut[2] - 1) < 0.36;
-  const get = (anim, dir, fr, K) => { dir = (dir | 0) & 3; fr = fr | 0; K = K === 2 ? 2 : 1; anim = anim || 'steh'; const k2 = anim + '|' + dir + '|' + (fr & 3) + '|' + K; let im = BIL.get(k2); if (im) return im;
+  const get = (anim, dir, fr, K) => { dir = (dir | 0) & 3; fr = fr | 0; K = K > 2 ? 4 : K === 2 ? 2 : 1; anim = anim || 'steh'; const k2 = anim + '|' + dir + '|' + (fr & 3) + '|' + K; let im = BIL.get(k2); if (im) return im;
     const wf = anim === 'lauf' ? fr & 3 : anim === 'gleit' ? ((fr & 1) ? 3 : 1) : anim === 'schuss' ? 1 : -1, an = wf >= 0 ? 'walk' : 'idle';
-    im = kopie(K === 2 ? PA.hires(look, an, dir, Math.max(0, wf), 2 * PA.FIG) : fig.get(an, dir, Math.max(0, wf))); const s = im.ay / fig.ay, sg = (dir === 0 || dir === 2) ? 1 : -1, vorn = dir < 2;
+    im = kopie(K > 1 ? PA.hires(look, an, dir, Math.max(0, wf), K * PA.FIG) : fig.get(an, dir, Math.max(0, wf))); const s = im.ay / fig.ay, sg = (dir === 0 || dir === 2) ? 1 : -1, vorn = dir < 2;
     if (Kt.sock) umfaerben(im, s, 0.6, 2.4, (r, g, b) => istHaut(r, g, b) || (r > 0.55 && g > 0.5 && b > 0.4), lin(Kt.sock));
     if (Kt.hand) umfaerben(im, s, 2.4, 4.6, istHaut, lin(Kt.hand));
     if (Kt.handschuh && rolle !== 'schiri' && anim !== 'schlag') { let done = 0; umfaerben(im, s, 2.4, 4.6, (r, g, b, i) => { if (done > Math.round(s) * 2 || !istHaut(r, g, b)) return false; if ((i - im.ax) * sg > 0) return false; done++; return true; }, lin('#7a4a26')); }
@@ -749,12 +749,12 @@ function figur(sp) { const PA = root.PEOPLEART; if (!PA) return null; sp = sp ||
   F = { look, key, sport, rolle, tf, w: fig.w, h: fig.h, ax: fig.ax, ay: fig.ay, get, anims: ['lauf', 'steh', 'gleit', 'schuss', 'schlag', 'wurf', 'jubel', 'pfiff'] }; FIGC.set(key, F); if (FIGC.size > 90) FIGC.delete(FIGC.keys().next().value); return F; }
 // ---------- Ball, Football, Baseball, Puck, Kegelkugel als Figuren-Bild: ball(art, bild 0–3, K) ----------
 const BALLC = new Map();
-function ball(art, fr, K) { K = K === 2 ? 2 : 1; fr = (fr | 0) & 3; const key = art + fr + K; let im = BALLC.get(key); if (im) return im; const D = { fussball: [1.6, 1.6], football: [2.1, 1.35], baseball: [1.05, 1.05], puck: [1.6, 0.8], kegeln: [1.7, 1.7] }[art] || [1.6, 1.6], rx = D[0] * K, ry = D[1] * K, w = Math.ceil(rx * 2) + 2, h = Math.ceil(ry * 2) + 2, n = w * h;
+function ball(art, fr, K) { K = K > 2 ? 4 : K === 2 ? 2 : 1; fr = (fr | 0) & 3; const key = art + fr + K; let im = BALLC.get(key); if (im) return im; const D = { fussball: [1.6, 1.6], football: [2.1, 1.35], baseball: [1.05, 1.05], puck: [1.6, 0.8], kegeln: [1.7, 1.7] }[art] || [1.6, 1.6], rx = D[0] * K, ry = D[1] * K, w = Math.ceil(rx * 2) + 2, h = Math.ceil(ry * 2) + 2, n = w * h;
   im = { w, h, ax: w >> 1, ay: h - 1, alb: new Float32Array(n * 3), nrm: new Float32Array(n * 3), emi: new Float32Array(n * 3), a: new Float32Array(n), spec: new Float32Array(n) }; const cx = w / 2, cy = h / 2, rot = art === 'football' ? [0, 0.6, 0, -0.6][fr] : 0, cr = Math.cos(rot), sr = Math.sin(rot);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const dx = i + 0.5 - cx, dy = j + 0.5 - cy, u = (dx * cr + dy * sr) / rx, v = (-dx * sr + dy * cr) / ry, d = u * u + v * v; if (d > 1) continue; const o = j * w + i, nz = Math.sqrt(Math.max(0.05, 1 - d)); let c, spc = 0.3;
     if (art === 'fussball') { const a = Math.floor((u * 1.4 + fr * 0.55 + 4) * 1.2) + Math.floor((v * 1.4 + 4 + fr * 0.3) * 1.2); c = (a & 1) && d < 0.9 ? lin('#22222a') : lin('#f4f1e8'); }
     else if (art === 'football') { c = lin('#8a4a22'); if (Math.abs(v) < 0.22 && Math.abs(u) < 0.5) c = lin('#f4f1e8'); if (Math.abs(Math.abs(u) - 0.72) < 0.1) c = lin('#f4f1e8'); }
-    else if (art === 'baseball') { c = lin('#f4f1e8'); if (K === 2 && Math.abs(Math.abs(u + (fr & 1 ? 0.2 : -0.2)) - 0.55) < 0.22) c = lin('#c8342c'); }
+    else if (art === 'baseball') { c = lin('#f4f1e8'); if (K > 1 && Math.abs(Math.abs(u + (fr & 1 ? 0.2 : -0.2)) - 0.55) < 0.22) c = lin('#c8342c'); }
     else if (art === 'puck') { c = v < -0.2 ? lin('#3a3c44') : lin('#17181c'); spc = 0.5; }
     else { c = mixc(VF[4].c, lin('#1f5a5a'), 0.5 + 0.5 * Math.sin(u * 3 + v * 4 + fr)); spc = 0.9; if (Math.hypot(u - 0.2 + fr * 0.1, v + 0.3) < 0.2 || Math.hypot(u + 0.25 + fr * 0.1, v + 0.2) < 0.18) c = lin('#17181c'); }
     im.alb[o * 3] = c[0]; im.alb[o * 3 + 1] = c[1]; im.alb[o * 3 + 2] = c[2]; im.nrm[o * 3] = u * 0.6 - 0.2; im.nrm[o * 3 + 1] = 0.45 - v * 0.3; im.nrm[o * 3 + 2] = nz * 0.85 + 0.1; im.a[o] = 1; im.spec[o] = spc; }
@@ -765,7 +765,7 @@ function ball(art, fr, K) { K = K === 2 ? 2 : 1; fr = (fr | 0) & 3; const key = 
 // =====================================================================================================================
 const SPORT_MOTIV = { fussball: 0, football: 1, baseball: 2, eishockey: 3, kegeln: 4, konzert: 5, wettbewerb: 6, globus: 7 }, DIR_ROT = [0, 1, 3, 2];   // Fahrtrichtung 0 rechts +X, 1 unten +Y, 2 oben −Y, 3 links −X → Modell-Drehung
 const WAND_MOTIV = ['nebeltal', 'laterne', 'rovers', 'kassette', 'kuerbis', 'dampfzug', 'komet', 'wappen'];
-const model = (id, v, rot, K) => K === 2 ? WA.modelK(id, v || 0, rot || 0, 2) : WA.model(id, v || 0, rot || 0);
+const model = (id, v, rot, K) => K > 1 ? WA.modelK(id, v || 0, rot || 0, K > 2 ? 4 : 2) : WA.model(id, v || 0, rot || 0);
 // Prüf-Katalog: jede Kennung mit Beispiel-Varianten [id, v, Text]
 function katalog() { const L = [], a = (id, v, t) => L.push([id, v, t]);
   for (let st = 0; st < 4; st++) { a('sp_trib', vTrib({ st, typ: 0, dach: 0, tf: VEREIN[st].f }), 'Tribüne ' + st); a('sp_trib', vTrib({ st, typ: 1, dach: 1, an: 1, tf: VEREIN[st].f }), 'Tribüne ' + st + ' Mitte Dach Licht'); a('sp_trib', vTrib({ st, typ: 1, dach: 1, schnee: 1, tf: VEREIN[st].f }), 'Tribüne ' + st + ' Schnee'); a('sp_ecke', vTrib({ st, tf: VEREIN[st].f }), 'Ecke ' + st);
