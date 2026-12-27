@@ -90,7 +90,8 @@ const pixC = {};
 function pix(id, sc) { const k = id + '|' + (sc || 2); if (pixC[k]) return pixC[k]; const rows = PIX[id] || PIX.star, w = Math.max(...rows.map(r => r.length)), c = document.createElement('canvas'), s = sc || 2; c.width = w * s; c.height = rows.length * s; const g = c.getContext('2d'); rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const col = PIXPAL[r[x]]; if (col) { g.fillStyle = col; g.fillRect(x * s, y * s, s, s); } } }); try { return pixC[k] = c.toDataURL(); } catch (e) { return ''; } }
 const ico = (id, sc) => '<img class="kico" alt="" src="' + pix(id, sc) + '">'; window.FWICO = ico;   /* 32-JOB2: gezeichnete Symbole auch für baumenu.js / gebiet.js */
 /* 35-KAP: Zähler einer Aufgabe – je offene Bedingung einer, mit Symbol, nie als Summe */
-window.QZAHL = q => (q.z || []).map(z => ' <span class="qz">' + (z.k === 'pop' ? ico('person') : z.k === 'ans' ? ico('star') : z.k === 'herz' ? ico('heart') : '') + z.cur + '/' + z.max + (z.k === 'herz' ? '\u00a0%' : '') + '</span>').join('');
+const qIco = n => { try { return '<img class="kico" alt="" src="' + SKIN.iconUrl(n).url + '">'; } catch (e) { return ''; } };
+window.QZAHL = q => (q.z || []).map(z => ' <span class="qz">' + (z.k === 'pop' ? qIco('person') : z.k === 'ans' ? qIco('star') : z.k === 'herz' ? qIco('heart') : '') + z.cur + '/' + z.max + (z.k === 'herz' ? '\u00a0%' : '') + '</span>').join('');
 const hearts = n => { let s = ''; for (let i = 0; i < 5; i++) s += ico(i < n ? 'heart' : 'heart0'); return '<span class="khearts">' + s + '</span>'; };
 
 // ---------- Ton: leiser Schreibmaschinen-Tick ----------
