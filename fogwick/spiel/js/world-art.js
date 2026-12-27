@@ -102,10 +102,13 @@ MP.putF = function (X, Y, Z, nx, ny, nz) {
   const o = this.o, K = this.K, W = this.W, qx0 = K * (this.ox + X - Y) + K / 2 + 0.004, qy0 = K * (this.oy + (X + Y) / 2 - Z) + K / 2 + 0.004, sx = Math.floor(qx0), sy = Math.floor(qy0), pr = this.prim, hs = this.hs > 0, one = hs ? this.ex > 0 : (o.fine || this.ex > 0), B = hs ? 1 : K >> 1, N = one ? B : hs ? 2 : K;
   let dR = 0, dD = 0, d = X + Y + Z + o.bias; { const sm = nx + ny + nz; if (sm > 0.25) { dR = -1.5 * (nx - ny) / (sm * K); dD = (3 * nz / sm - 1) / K; dR = dR > 1.2 ? 1.2 : dR < -1.2 ? -1.2 : dR; dD = dD > 1.2 ? 1.2 : dD < -1.2 ? -1.2 : dD; } }
   d += (sx + 0.5 - qx0) * dR + (sy + 0.5 - qy0) * dD;   // Tiefe genau in der Punktmitte: aufeinanderliegende Flächen (Fußmatte auf Pflaster) flimmern nicht
-  if (this.xf) {   // Randstreifen einer Fläche (halber Schritt über das Ende hinaus): füllt nur, wo nichts Gleichwertiges steht
-    if (sx < 0 || sy < 0 || sx >= W || sy >= this.H) return; const i = sy * W + sx; if (d <= this.dep[i] + (pr[i] ? 0.4 : 0)) return; pr[i] = 0; this.setF(i, d, nx, ny, nz); return; }
+  let xf = 0; const rk = this.rk; if (rk && !(this.st && this.st.busy)) { const ex = (sx + 0.5 - qx0) / K, ey = (sy + 0.5 - qy0) / K; let u, v;   // liegt die Punktmitte in der Fläche?
+    if (rk.d) { const a = ex / 2 + ey, b = ey - ex / 2, r = rk.s; u = rk.u + (r === 0 ? a : r === 1 ? b : r === 2 ? -a : -b); v = rk.v + (r === 0 ? b : r === 1 ? -a : r === 2 ? -b : a); } else { u = rk.u + ex; v = rk.v + ex * rk.s - ey; }
+    const l = u < -2e-3, t = v < -2e-3, r = u > rk.w + 2e-3, b = v > rk.h + 2e-3; if (l || t || r || b) { if (!rk.f) return; if (rk.d ? (rk.s < 2 ? l : r) || (rk.s === 0 || rk.s === 3 ? t : b) : l || b) return; xf = 1; } }   // Füller nur zum Betrachter hin (rechts/unten)
+  if (xf) {   // Randstreifen: füllt nur, wo nichts Gleichwertiges steht
+    if (sx < 0 || sy < 0 || sx >= W || sy >= this.H) return; const i = sy * W + sx; const j = i * 3; if (d <= this.dep[i] + (this.dep[i] > -1e8 && nx * this.nrm[j] + ny * this.nrm[j + 1] + nz * this.nrm[j + 2] > 0.9 ? 0.05 : nz > 0.9 ? 2.5 : pr[i] ? 1.1 : 0.4)) return; pr[i] = 0; this.setF(i, d, nx, ny, nz); return; }
   for (let qy = 0; qy < N; qy++) for (let qx = 0; qx < N; qx++) { const x = sx + qx, y = sy + qy; if (x < 0 || y < 0 || x >= W || y >= this.H) continue; const i = y * W + x, p = pr[i], old = this.dep[i], dq = d + qx * dR + qy * dD;
-    if (qx + qy === 0) { if (p === 1 ? d < old : p === 2 ? d < old - 0.1 : d < old - 0.25) continue; pr[i] = 1; }
+    if (qx + qy === 0) { if (p === 1 ? d < old - 1e-3 : p === 2 ? d < old - 0.1 : d < old - 0.25) continue; pr[i] = 1; }
     else if (qx < B && qy < B) { if (p === 1 ? dq <= old + 0.1 : p === 2 ? dq < old - 0.02 : dq < old - 0.25) continue; pr[i] = 2; }
     else if (hs) { if (p === 1 ? dq <= old + 0.1 : p === 2 ? dq < old - 0.02 : dq < old - 0.25) continue; pr[i] = 2; }
     else { if (dq <= old + (p ? 0.4 : 0)) continue; pr[i] = 0; }
@@ -117,15 +120,22 @@ MP.setF = function (i, d, nx, ny, nz) { const o = this.o, c = o.c, e = o.e, j = 
 // Schritt der Grundbauteile: halb = 0,5 (K 1/2) bzw. 1/K. hsOn/hsOff klammern alles ein, was mit diesem Schritt abtastet.
 MP.hsOn = function () { this.hs = (this.hs || 0) + 1; return 1 / this.K; };
 MP.hsOff = function () { this.hs--; };
-// Ebenes Rechteck punktgenau, genau so groß wie bei K = 2 (dort zählt der letzte Punkt voll: rechts/unten im Bild steht ein halber Schritt über). Damit Ränder
-// links/rechts und oben/unten gleich breit werden, bekommt die zweite Hälfte ihre Koordinate einen Punkt zurückversetzt (roh = 1: ohne, für Schrift).
-// Der überstehende Streifen ist nur Füller; bei Teilen, die auf der Wand liegen (o.bias > 0,1), zählt er voll.
+// Ebenes Rechteck wie auf der Grafikkarte: Ein Bildpunkt gehört genau dann zur Fläche, wenn seine Mitte darin liegt (Prüfung über rk in putF). So stoßen Wände und
+// Deckflächen an gemeinsamen Kanten lückenlos und ohne Zackenmuster aneinander. Was bei K = 2 darüber hinaus noch bedeckt war (dort zählt der letzte
+// Punkt voll: halber Schritt rechts/unten), wird nur als Füller gesetzt. Bilder auf der Wand (o.bias > 0,1) behalten genau ihr HD-Raster.
+// Damit Ränder links/rechts und oben/unten gleich breit werden, bekommt die zweite Hälfte ihre Koordinate einen Punkt zurückversetzt (roh = 1: ohne, für Schrift).
 // wand: f 'y' (+Y) | 'x' (+X) | 'b' (−Y) | 'l' (−X); mat(o, u, v, X, Y, Z, f), u läuft im Bild von links nach rechts
 MP.wand = function (f, p, a0, a1, z0, z1, mat, bias, roh) { if (a1 < a0 - 1e-6 || z1 < z0 - 1e-6 || this.weg(f === 'x' ? 1 : f === 'l' ? -1 : 0, f === 'y' ? 1 : f === 'b' ? -1 : 0, 0)) return;   // abgewandte Wände gar nicht erst rechnen
-  const st = this.hsOn(), w = a1 - a0, N = 2 * (Math.floor(w * 2 + 1e-5) + 1), M = 2 * (Math.floor((z1 - z0) * 2 + 1e-5) + 1), ya = f === 'y' || f === 'b', vor = f === 'y' || f === 'l', nx = f === 'x' ? 1 : f === 'l' ? -1 : 0, ny = f === 'y' ? 1 : f === 'b' ? -1 : 0, u00 = vor ? 0 : w - (N - 2) * st, c = roh ? 1e9 : N / 2, cv = roh ? 1e9 : M / 2; this.ex = (this.ex || 0) + 1;
-  for (let i = 0; i < N; i++) { const ua = u00 + i * st, u = Math.max(0, i >= c ? ua - st : ua), a = vor ? a0 + ua : a1 - ua, am = vor ? a0 + u : a1 - u;
-    for (let j = 0; j < M; j++) { const v = (j >= cv ? j - 1 : j) * st, Z = z0 + (j - 1) * st, o = this.reset(); if (bias) o.bias = bias; if (ya) mat(o, u, v, am, p, z0 + v, f); else mat(o, u, v, p, am, z0 + v, f); if (o.skip) continue;
-      const xf = (i === N - 1 || j === 0) && !(o.bias > 0.1); if (xf) this.xf = 1; if (ya) this.put(a, p, Z, nx, ny, 0); else this.put(p, a, Z, nx, ny, 0); if (xf) this.xf = 0; } }
+  const st = this.hsOn(), w = a1 - a0, h = z1 - z0, N = 2 * (Math.floor(w * 2 + 1e-5) + 1), M = 2 * (Math.floor(h * 2 + 1e-5) + 1), ya = f === 'y' || f === 'b', vor = f === 'y' || f === 'l', nx = f === 'x' ? 1 : f === 'l' ? -1 : 0, ny = f === 'y' ? 1 : f === 'b' ? -1 : 0, u00 = vor ? 0 : w - (N - 2) * st, c = roh ? 1e9 : N / 2, cv = roh ? 1e9 : M / 2;
+  const r = this.rot | 0, ln = r === 0 ? ny : r === 1 ? nx : r === 2 ? -ny : -nx, rk = { d: 0, s: ln > 0 ? 0.5 : -0.5, u: 0, v: 0, w, h, f: 0 }; this.ex = (this.ex || 0) + 1;
+  for (let i = -1; i <= N + 1; i++) { const ki = i < 0 ? 0 : i >= N ? N - 1 : i, ua = u00 + i * st, uk = u00 + ki * st, u = Math.max(0, ki >= c ? uk - st : uk), a = vor ? a0 + ua : a1 - ua, am = vor ? a0 + u : a1 - u;
+    for (let j = -1; j <= M + 1; j++) { const kj = j < 0 ? 0 : j >= M ? M - 1 : j, v = (kj >= cv ? kj - 1 : kj) * st, Z = z0 + (j - 1) * st, o = this.reset(), innen = i === ki && j === kj; if (bias) o.bias = bias; if (ya) mat(o, u, v, am, p, z0 + v, f); else mat(o, u, v, p, am, z0 + v, f); if (o.skip) continue;
+      if (o.bias > 0.1) { if (!innen) continue; } else { rk.u = ua; rk.v = Z - z0; rk.f = innen; this.rk = rk; } if (ya) this.put(a, p, Z, nx, ny, 0); else this.put(p, a, Z, nx, ny, 0); this.rk = null; } }
+  this.ex--; this.hsOff(); };
+MP.deck = function (x0, y0, x1, y1, z, mat) { if (x1 < x0 - 1e-6 || y1 < y0 - 1e-6) return;
+  const st = this.hsOn(), w = x1 - x0, h = y1 - y0, N = 2 * (Math.floor(w * 2 + 1e-5) + 1), M = 2 * (Math.floor(h * 2 + 1e-5) + 1), rk = { d: 1, s: this.rot | 0, u: 0, v: 0, w, h, f: 0 }; this.ex = (this.ex || 0) + 1;
+  for (let j = -1; j <= M + 1; j++) for (let i = -1; i <= N + 1; i++) { const ki = i < 0 ? 0 : i >= N ? N - 1 : i, kj = j < 0 ? 0 : j >= M ? M - 1 : j, u = (ki >= N / 2 ? ki - 1 : ki) * st, v = (kj >= M / 2 ? kj - 1 : kj) * st, o = this.reset(), innen = i === ki && j === kj; mat(o, u, v, x0 + ki * st, y0 + kj * st, z, 'z'); if (o.skip) continue;
+    if (o.bias > 0.1) { if (!innen) continue; } else { rk.u = i * st; rk.v = j * st; rk.f = innen; this.rk = rk; } this.put(x0 + i * st, y0 + j * st, z, 0, 0, 1); this.rk = null; }
   this.ex--; this.hsOff(); };
 // Mess-Durchgang bei K > 2: Farben der Vorderwände in Schritten von 0,25 merken, daraus füllt backFill die Rückwände genauso fein
 MP.recFein = function (f, p, a0, a1, z0, z1, mat) { const rc = this.rec, ya = f === 'y', mp = rc[ya ? 'fy' : 'fx'] || (rc[ya ? 'fy' : 'fx'] = new Map()), ta = ya ? this.tx : this.ty, tp = p + (ya ? this.ty : this.tx), st = this.st;
@@ -133,9 +143,9 @@ MP.recFein = function (f, p, a0, a1, z0, z1, mat) { const rc = this.rec, ya = f 
     const X = (ya ? a : p) + this.tx, Y = (ya ? p : a) + this.ty; let z = Z; if (st && !st.busy && X >= st.x0 && X <= st.x1 && Y >= st.y0 && Y <= st.y1 && Z > st.zc) z += st.dh;
     const key = Math.floor((a + ta) * 4 + 4096.01) * 4096 + Math.floor(z * 4 + 0.01), pr = (o.e ? 4 : 0) + o.bias; let l = mp.get(key); if (!l) mp.set(key, l = []); let e = null; for (const q of l) if (Math.abs(q.p - tp) < 0.3) { e = q; break; } if (!e) l.push(e = { p: tp, pr: 99 }); if (pr < e.pr) { e.pr = pr; e.c = o.c; } } };
 MP.deck = function (x0, y0, x1, y1, z, mat) { if (x1 < x0 - 1e-6 || y1 < y0 - 1e-6) return;
-  const st = this.hsOn(), N = 2 * (Math.floor((x1 - x0) * 2 + 1e-5) + 1), M = 2 * (Math.floor((y1 - y0) * 2 + 1e-5) + 1); this.ex = (this.ex || 0) + 1;
+  const st = this.hsOn(), N = 2 * (Math.floor((x1 - x0) * 2 + 1e-5) + 1), M = 2 * (Math.floor((y1 - y0) * 2 + 1e-5) + 1), r = this.rot | 0, ei = r < 2 ? N - 2 : 0, ej = r === 0 || r === 3 ? M - 2 : 0; this.ex = (this.ex || 0) + 1;   // ei/ej: Kanten zum Betrachter – dort gewinnt durchgehend die Wand (sonst Zackenmuster)
   for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const u = (i >= N / 2 ? i - 1 : i) * st, v = (j >= M / 2 ? j - 1 : j) * st, o = this.reset(); mat(o, u, v, x0 + i * st, y0 + j * st, z, 'z'); if (o.skip) continue;
-    const xf = (i === N - 1 || j === M - 1) && !(o.bias > 0.1); if (xf) this.xf = 1; this.put(x0 + i * st, y0 + j * st, z, 0, 0, 1); if (xf) this.xf = 0; }
+    const xf = (i === N - 1 || j === M - 1) && !(o.bias > 0.1); if (xf) this.xf = 1; if ((i === ei || j === ej) && !o.bias) o.bias = -0.4; this.put(x0 + i * st, y0 + j * st, z, 0, 0, 1); if (xf) this.xf = 0; }
   this.ex--; this.hsOff(); };
 // Kreisdeckel (cyl) punktgenau, runder Rand; weg: zeigt die Fläche vom Betrachter weg? (spart Material-Rechnung)
 MP.kreis = function (cx, cy, r, z, cap) { const st = 1 / this.K, n = Math.floor(r / st + 1e-6); this.ex = (this.ex || 0) + 1; for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const X = i * st, Y = j * st; if (X * X + Y * Y > r * r) continue; const o = this.reset(); cap(o, X, Y, cx + X, cy + Y, z); this.put(cx + X, cy + Y, z, 0, 0, 1); } this.ex--; };
@@ -864,11 +874,11 @@ function feinPave(o, X, Y) { const iu = Math.floor(X * 4 + 0.01), iv = Math.floo
   if ((ju === 1 || ju === 11) && (jv === 1 || jv === 11)) f *= 0.82; if (hash(b, q, 821) < 0.07 && Math.abs(ju - 3 - jv * 0.6 - hash(jv >> 1, b, 822) * 2) < 0.6) f *= 0.66;   // Ecken, ab und zu ein Sprung
   o.c = mulc(P.stein, f); }
 // Rasen: Büschel aus aufrechten Halmen (Spitze hell, Fuß dunkel), Gänseblümchen und Butterblumen mit Mitte
-function halme(o, X, Y, s) { bild(o, X, Y, 0); const ci = Math.floor(SX * 4 + 0.02), ri = Math.floor(SY * 4 + 0.02), q = ri + Math.floor(hash(ci, 7, s) * 5), z = Math.floor(q / 5), p = q - z * 5, h = hash(ci, z, s + 1); return h > 0.5 ? (p === 0 ? 1.17 : p === 1 ? 1.1 : p === 2 ? 1.02 : p === 3 ? 0.93 : 0.86) : h < 0.12 ? 0.88 : 0.97 + hash(ci, ri, s + 2) * 0.06; }
+function halme(o, X, Y, s) { bild(o, X, Y, 0.3); const ci = Math.floor(SX * 4 + 0.02), ri = Math.floor(SY * 4 + 0.02), q = ri + Math.floor(hash(ci, 7, s) * 5), z = Math.floor(q / 5), p = q - z * 5, h = hash(ci, z, s + 1); return h > 0.5 ? (p === 0 ? 1.17 : p === 1 ? 1.1 : p === 2 ? 1.02 : p === 3 ? 0.93 : 0.86) : h < 0.12 ? 0.88 : 0.97 + hash(ci, ri, s + 2) * 0.06; }
 function bluemchen(o, dichte, s) { const cu = Math.floor(SX * 0.8), cv0 = Math.floor(SY), h = hash(cu, cv0, s); if (h >= dichte) return 0; const px = Math.floor(SX * 4 + 0.02) - (Math.floor(cu * 5) + 2), py = Math.floor(SY * 4 + 0.02) - (cv0 * 4 + 1), d = Math.abs(px) + Math.abs(py); if (d > 1) return py === 2 && px === 0 ? 3 : 0; return d === 0 ? 2 : 1; }
 function feinLawn(o, X, Y) { o.c = mulc(o.c, halme(o, X, Y, 818)); const b = bluemchen(o, 0.02, 823); if (b) { const g = hash(Math.floor(SX * 0.8), Math.floor(SY), 824) > 0.4; o.c = b === 2 ? (g ? P.gelb : P.orange) : b === 3 ? mulc(o.c, 0.75) : g ? P.weiss : P.gelb; } }
 // Kies: einzelne Steinchen, Licht oben links, Schatten unten rechts
-function feinKies(o, X, Y, c1, c2, s) { bild(o, X, Y, 0); const py = Math.floor(SY * 4 + 0.02), r = Math.floor(py / 3), px = Math.floor(SX * 4 + 0.02) + (r & 1) * 2 + Math.floor(hash(r, 6, s) * 3), c = Math.floor(px / 4), a = px - c * 4, b = py - r * 3, h = hash(c, r, s), h2 = hash(c, r, s + 1); let k = h > 0.5 ? c1 : c2;
+function feinKies(o, X, Y, c1, c2, s) { bild(o, X, Y, 0.3); const py = Math.floor(SY * 4 + 0.02), r = Math.floor(py / 3), px = Math.floor(SX * 4 + 0.02) + (r & 1) * 2 + Math.floor(hash(r, 6, s) * 3), c = Math.floor(px / 4), a = px - c * 4, b = py - r * 3, h = hash(c, r, s), h2 = hash(c, r, s + 1); let k = h > 0.5 ? c1 : c2;
   const f = (b === 0 && (a === 0 || a === 3)) || (b === 2 && a === 0) ? 0.72 : b === 2 || a === 3 ? 0.88 : b === 0 || a === 0 ? 1.14 : 1.04; if (h2 > 0.94) k = mixc(k, P.steinD, 0.6); o.c = mulc(k, f * (0.9 + h2 * 0.18)); }
 function feinAsph(o, X, Y, c, s) { const g = h4(X, Y, s), g2 = h4(X + 7, Y, s + 1); let f = 0.93 + g * 0.13; if (g2 > 0.965) f *= 1.32; else if (g2 < 0.05) f *= 0.8; o.c = mulc(c, f * (0.96 + vnoise(X * 0.5, Y * 0.5, s + 2) * 0.08)); }
 // ---------- Wandflächen mit Punkt-Rechnung: fn(o, x, y, nx, ny), x/y = Bildpunkte ab links unten (0 … nx−1) ----------
@@ -2059,6 +2069,15 @@ def('busstop', 1, 1, 60, (m, v) => {
 // terr(tx, ty) -> 0 Gras, 1 Pflaster, 2 Wasser, 3 Feldweg (außerhalb: 0)
 const G = { c: [0, 0, 0], h: 0, sp: 0.05, sh: 8, wet: 0, kind: 1 };
 const sm = t => t * t * (3 - 2 * t);
+// FEIN: Boden mit Zusatz-Detail. GK = Bildpunkte je Welt-Punkt der laufenden Abfrage (nur groundK setzt mehr als 1; alle normalen Abfragen bleiben gleich).
+// groundK(X, Y, sx, sy, terr, K): wie ground, aber sx/sy zählen Bildpunkte im feinen Raster (sx = Bildspalte, sy = Bildzeile bei K Punkten je Welt-Punkt).
+// Bis K = 2 genau dasselbe wie ground(X, Y, sx, sy, terr). Ab K = 4: Halme, Pflasterfugen mit Kante, Asphaltkörnung und Risse, Gehsteigplatten, Bordsteine, abgefahrene Farbe.
+let GK = 1;
+function groundK(X, Y, sx, sy, terr, K) { const f = window.WART.ground; if (!(K > 2)) return f(X, Y, sx, sy, terr); const k0 = GK; GK = K; let g; try { g = f(X, Y, sx, sy, terr); } finally { GK = k0; } return bodenKorn(g, sx, sy); }
+// feine Körnung für jeden Boden (auch FLART.boden / SPART.boden bei K = 4): bodenKorn(g, sx, sy) → g
+function bodenKorn(g, sx, sy) { if (g && g.kind !== 3) g.c = mulc(g.c, 0.965 + hash(sx, sy, 619) * 0.07); return g; }
+function halmeB(sx, sy, s) { const q = sy + Math.floor(hash(sx, 7, s) * 6), z = Math.floor(q / 6), p = q - z * 6, h = hash(sx, z, s + 1); HH = h; return h > 0.42 ? (p === 0 ? 1.3 : p === 1 ? 1.18 : p === 2 ? 1.06 : p === 3 ? 0.96 : p === 4 ? 0.86 : 0.78) : h < 0.14 ? 0.76 : 0.92 + hash(sx, sy, s + 2) * 0.1; }
+let HH = 0;
 function ground(X, Y, sx, sy, terr) {
   const u = X / 16 - 0.5, v = Y / 16 - 0.5, i0 = Math.floor(u), j0 = Math.floor(v), fu = sm(u - i0), fv = sm(v - j0);
   const t00 = terr(i0, j0), t10 = terr(i0 + 1, j0), t01 = terr(i0, j0 + 1), t11 = terr(i0 + 1, j0 + 1);
@@ -2089,15 +2108,16 @@ function ground(X, Y, sx, sy, terr) {
       const e = Math.sqrt(d2) - Math.sqrt(d1), edgeZone = rq < 0.6;
       if (e < 1.0 || (edgeZone && hash(Math.floor(id * 999), 1, 224) < (0.6 - rq) * 6)) {
         const mo = fbm(X * 0.25, Y * 0.25, 225, 2);
+        if (GK > 2) { if (e >= 0.62 && !(edgeZone && e >= 1.0)) { G.c = mulc(C.st[(id * 6) | 0], 0.58 + (e - 0.62) * 0.9); G.h = 0; G.sp = 0.1; G.wet = 0.06; return G; } if (edgeZone && e >= 1.0) { G.c = mulc(C.g2, 0.92 * halmeB(sx, sy, 226)); G.h = 0.3; G.wet = 0.06; return G; } }   // FEIN: runde Steinkante, schmale Fuge
         G.c = edgeZone && e >= 1.0 ? mulc(C.g2, 0.8 + hash(sx, sy >> 1, 226) * 0.4) : mixc(C.mortar, mo > 0.5 ? C.moss2 : C.moss, mo > 0.45 ? 0.75 : 0.15); G.h = -0.5;
-      } else { G.c = mulc(C.st[(id * 6) | 0], 0.82 + hash(sx, sy, 227) * 0.2 + Math.min(0.12, e * 0.03)); G.h = Math.min(1.2, e * 0.32); G.sp = 0.12; G.sh = 12; }
+      } else { G.c = mulc(C.st[(id * 6) | 0], 0.82 + hash(sx, sy, 227) * 0.2 + Math.min(0.12, e * 0.03)); G.h = Math.min(1.2, e * 0.32); G.sp = 0.12; G.sh = 12; if (GK > 2) { const q = hash(sx, sy, 228), a = vnoise(X * 1.4 + id * 50, Y * 1.4, 229); G.c = mulc(C.st[(id * 6) | 0], (0.86 + Math.min(0.12, e * 0.03) + a * 0.16) * (e < 1.35 ? 0.86 : e < 1.75 ? 1.1 : 1) * (q < 0.04 ? 0.8 : q > 0.97 ? 1.14 : 1)); } }
       if (pud > 0.64) { const k = clamp((pud - 0.64) * 6, 0, 1); G.wet = k; G.c = mulc(G.c, 1 - 0.5 * k); G.sp = 0.25 + k * 0.8; G.sh = 20 + k * 90; if (k > 0.5) G.h = 0; } else G.wet = 0.06;
       return G;
     }
     // Feldweg mit Kieseln
-    const n2 = fbm(X * 0.18, Y * 0.18, 231, 3); G.c = mulc(mixc(C.dirt, C.dirt2, n2), 0.85 + hash(sx, sy, 232) * 0.2); G.h = n2 * 0.6;
+    const n2 = fbm(X * 0.18, Y * 0.18, 231, 3); G.c = mulc(mixc(C.dirt, C.dirt2, n2), 0.85 + hash(sx, sy, 232) * 0.2); G.h = n2 * 0.6; if (GK > 2) { const q = hash(sx >> 1, sy >> 1, 238); if (q > 0.94) G.c = mulc(C.peb[(q * 997 | 0) % 3], (sx & 1) + (sy & 1) === 0 ? 1.05 : (sx & 1) + (sy & 1) === 2 ? 0.62 : 0.85); else if (q < 0.05) G.c = mulc(G.c, 0.8); }   // FEIN: Steinchen im Weg
     const px = Math.floor(X / 2.2), py = Math.floor(Y / 2.2), ph = hash(px, py, 233);
-    if (ph < 0.11) { const cx = (px + 0.5) * 2.2, cy = (py + 0.5) * 2.2, d = (X - cx) ** 2 + (Y - cy) ** 2; if (d < 1.1) { G.c = mulc(C.peb[(ph * 27) | 0 % 3] || C.peb[0], 0.85 + hash(px, py, 234) * 0.3); G.h = 0.9 - d * 0.5; G.sp = 0.15; G.sh = 14; } }
+    if (ph < 0.11) { const cx = (px + 0.5) * 2.2, cy = (py + 0.5) * 2.2, d = (X - cx) ** 2 + (Y - cy) ** 2; if (d < 1.1) { G.c = mulc(C.peb[(ph * 27) | 0 % 3] || C.peb[0], 0.85 + hash(px, py, 234) * 0.3); G.h = 0.9 - d * 0.5; G.sp = 0.15; G.sh = 14; if (GK > 2) G.c = mulc(G.c, d > 0.75 ? 0.72 : (X - cx) + (Y - cy) < -0.3 ? 1.16 : 0.98); } }
     if (rq < 0.6 && hash(sx, sy >> 1, 235) < (0.6 - rq) * 7) { G.c = mulc(C.g2, 0.7 + hash(sx, sy, 236) * 0.5); G.h = 0.8; }
     else if (Math.abs((X + Y) % 16 - 8) < 0.9 && fbm(X * 0.1, Y * 0.1, 237, 2) > 0.45) G.c = mulc(G.c, 0.82); // Fahrspuren
     if (pud > 0.6) { const k = clamp((pud - 0.6) * 5.5, 0, 1); G.wet = k; G.c = mulc(G.c, 1 - 0.55 * k); G.sp = 0.25 + k * 0.85; G.sh = 20 + k * 100; if (k > 0.5) G.h = 0; }
@@ -2108,6 +2128,11 @@ function ground(X, Y, sx, sy, terr) {
   let c = g > 0.58 ? C.g3 : g > 0.42 ? C.g2 : C.g1;
   if (fbm(X * 0.03 + 7, Y * 0.03, 243, 2) > 0.66) c = mixc(c, C.gDry, 0.5);
   if (near) c = mixc(c, C.dirt2, (rq - 0.36) * 1.6);
+  if (GK > 2) {   // FEIN: Büschel aus Halmen, Blüten mit Mitte und Stiel
+    const f = halmeB(sx, sy, 242), cx = (Math.floor(X / 1.5) + 0.5) * 1.5, cy = (Math.floor(Y / 1.5) + 0.5) * 1.5, h0 = hash(Math.floor(X / 1.5), Math.floor(Y / 1.5), 244);
+    c = mulc(c, f * (0.86 + vnoise(X * 0.35, Y * 0.35, 239) * 0.24)); G.h = (f - 0.78) * 0.8; if (HH > 0.9 && f > 1.1) c = mixc(c, C.gTip, 0.6);
+    if (h0 < 0.006 + (g > 0.55 ? 0.008 : 0)) { const dx = Math.round((X - Y - cx + cy) * GK), dy = Math.round(((X + Y - cx - cy) / 2) * GK), m = Math.abs(dx) + Math.abs(dy), k = (hash(Math.floor(X / 1.5), Math.floor(Y / 1.5), 245) * 5) | 0; if (m <= 2 && Math.abs(dx) < 2 + (dy === 0 ? 1 : 0)) { c = m === 0 ? (k === 1 ? lin('#a8622a') : C.fl[1]) : mulc(C.fl[k], dy > 0 ? 0.82 : dy < 0 ? 1.08 : 0.96); G.h = 1.4; G.sp = 0.1; } else if (dx === 0 && dy > 2 && dy < 6) c = mulc(C.g3, 1.1); }
+    if (fw > 0.32) c = mixc(c, (hash(sx >> 1, 3, 246) < 0.3 ? C.reed : C.bank), clamp((fw - 0.32) * 4, 0, 0.8)); G.c = c; return G; }
   c = mulc(c, 0.8 + blade * 0.36); G.h = blade * 0.45;
   if (blade > 0.93 && (sy & 1)) c = mixc(c, C.gTip, 0.6);
   const fh = hash(Math.floor(X / 1.5), Math.floor(Y / 1.5), 244);
@@ -2148,22 +2173,26 @@ function street(X, Y, sx, sy, terr, ti, tj, t) {
     // Gehsteig aus Platten
     const e = (X % 4) < 0.5 || (Y % 4) < 0.5, n = hash(Math.floor(X / 4), Math.floor(Y / 4), 601);
     G.c = mulc(mixc(P.beton, P.cremeD, n * 0.5), (e ? 0.8 : 0.94 + hash(sx, sy, 602) * 0.1)); G.h = 1.1; G.sp = 0.08; G.sh = 10;
+    if (GK > 2) { const a = ((X % 4) + 4) % 4, b = ((Y % 4) + 4) % 4, m = Math.min(a, b), M = Math.max(a, b), q = hash(sx, sy, 602), px = Math.floor(X / 4), py = Math.floor(Y / 4), riss = hash(px, py, 612) < 0.09 && Math.abs(a - 1.2 - b * 0.45 - (vnoise(b * 1.5, px, 613) - 0.5) * 1.4) < 0.13;   // FEIN: Platten mit Fuge, Licht- und Schattenkante, selten ein Riss
+      G.c = mulc(mixc(P.beton, P.cremeD, n * 0.5), (m < 0.25 ? 0.6 + q * 0.08 : m < 0.5 ? 1.09 : M > 3.75 ? 0.86 : 0.97 + (vnoise(X * 0.9, Y * 0.9, 614) - 0.5) * 0.09) * (q < 0.03 ? 0.82 : q > 0.975 ? 1.1 : 1) * (riss ? 0.66 : 1)); if (m < 0.25) { G.h = 0.9; if (hash(sx >> 1, sy >> 1, 615) > 0.9) G.c = mulc(C.moss2, 0.8); } }
     // Bordstein: Kante zur Fahrbahn
     const kx = (inY || (ly < ASP0 && nN) || (ly >= ASP1 && nS)), ky = (inX || (lx < ASP0 && nW) || (lx >= ASP1 && nE));
     const dK = Math.min(kx ? Math.min(Math.abs(lx - ASP0 + 0.25), Math.abs(lx - ASP1 + 0.25)) : 9, ky ? Math.min(Math.abs(ly - ASP0 + 0.25), Math.abs(ly - ASP1 + 0.25)) : 9, curve ? Math.abs(Math.hypot(lx - curve[0], ly - curve[1]) - (ASP1 - ASP0) - 0.25) : 9);
-    if (dK < 0.55) { G.c = mulc(P.stein, 1.02 + hash(Math.floor(X / 2), Math.floor(Y / 2), 603) * 0.1); G.h = 1.3; }
+    if (dK < 0.55) { G.c = mulc(P.stein, 1.02 + hash(Math.floor(X / 2), Math.floor(Y / 2), 603) * 0.1); G.h = 1.3; if (GK > 2) { const l = Math.min(kx ? Math.abs(((Y % 4) + 4) % 4) : 9, ky ? Math.abs(((X % 4) + 4) % 4) : 9); G.c = mulc(G.c, (l < 0.25 && !curve ? 0.66 : dK > 0.36 ? 0.8 : dK < 0.14 ? 1.12 : 1) * (0.95 + hash(sx, sy, 616) * 0.08)); } }
     return G;
   }
   // Fahrbahn
   const n = fbm(X * 0.3, Y * 0.3, 604, 2); let c = mulc(mixc(P.asphalt, P.asphalt2, n), 0.9 + hash(sx, sy, 605) * 0.18);
   if (fbm(X * 0.07 + 5, Y * 0.07, 606, 2) > 0.68) c = mulc(c, 0.86);
+  if (GK > 2) {   // FEIN: Splitt, feine Risse mit Teer
+    const q = hash(sx, sy, 605), q2 = hash(sx + 31, sy, 617), r = fbm(X * 0.16, Y * 0.16, 618, 3); c = mulc(mixc(P.asphalt, P.asphalt2, n), (0.95 + q * 0.1) * (q2 > 0.965 ? 1.34 : q2 < 0.05 ? 0.78 : 1) * (0.95 + vnoise(X * 0.7, Y * 0.7, 620) * 0.1)); if (Math.abs(r - 0.42) < 0.0035) c = mulc(c, 0.66); }
   G.h = 0; G.sp = 0.12; G.sh = 16;
   const line = lin('#e8e2c8'); let mark = false;
   const dashX = ((X + 2) % 8) < 5, dashY = ((Y + 2) % 8) < 5, mid = 8, LW = 0.8;
   const zebra = t === 5;
   const alongX = (nE || nW) && !(nN || nS), alongY = (nN || nS) && !(nE || nW);
-  if (zebra && (alongX || cnt === 0 || cnt > 2 || (!alongX && !alongY))) { if (lx >= 4.5 && lx < 11.5 && inY) { mark = (Math.floor((ly - ASP0) / 1.667) % 2) === 0; if (mark) { G.c = mulc(line, 0.92 + hash(sx, sy, 607) * 0.1); G.h = 0.1; G.sp = 0.2; return G; } return (G.c = c, G); } }
-  else if (zebra && alongY) { if (ly >= 4.5 && ly < 11.5 && inX) { mark = (Math.floor((lx - ASP0) / 1.667) % 2) === 0; if (mark) { G.c = mulc(line, 0.92 + hash(sx, sy, 607) * 0.1); G.h = 0.1; G.sp = 0.2; return G; } return (G.c = c, G); } }
+  if (zebra && (alongX || cnt === 0 || cnt > 2 || (!alongX && !alongY))) { if (lx >= 4.5 && lx < 11.5 && inY) { mark = (Math.floor((ly - ASP0) / 1.667) % 2) === 0; if (mark) { G.c = mulc(line, 0.92 + hash(sx, sy, 607) * 0.1); if (GK > 2 && fbm(X * 0.8, Y * 0.8, 621, 2) < 0.31) G.c = mixc(c, line, 0.45); G.h = 0.1; G.sp = 0.2; return G; } return (G.c = c, G); } }
+  else if (zebra && alongY) { if (ly >= 4.5 && ly < 11.5 && inX) { mark = (Math.floor((lx - ASP0) / 1.667) % 2) === 0; if (mark) { G.c = mulc(line, 0.92 + hash(sx, sy, 607) * 0.1); if (GK > 2 && fbm(X * 0.8, Y * 0.8, 621, 2) < 0.31) G.c = mixc(c, line, 0.45); G.h = 0.1; G.sp = 0.2; return G; } return (G.c = c, G); } }
   if (cnt <= 2) {
     if (curve) { const d = Math.hypot(lx - curve[0], ly - curve[1]); if (inX && inY) mark = Math.abs(d - 5) < LW && (Math.floor(Math.atan2(ly - curve[1], lx - curve[0]) * 3 + 20) % 2 === 0); else mark = (inY && Math.abs(ly - mid) < LW && dashX) || (inX && Math.abs(lx - mid) < LW && dashY); }
     else if (alongX || (cnt === 1 && (nE || nW))) mark = Math.abs(ly - mid) < LW && dashX && (cnt === 2 || (nE ? lx > 6 : lx < 10));
@@ -2174,7 +2203,8 @@ function street(X, Y, sx, sy, terr, ti, tj, t) {
     if (nS && ly >= ASP1 - 1.8 && ly < ASP1 - 0.2 && lx < mid && inX) mark = true;
     if (nN && ly >= ASP0 + 0.2 && ly < ASP0 + 1.8 && lx > mid && inX) mark = true;
   }
-  if (mark) { c = mulc(line, 0.86 + hash(sx, sy, 608) * 0.14); G.sp = 0.2; }
+  if (mark && GK > 2) { const w = fbm(X * 0.8, Y * 0.8, 621, 2), q = hash(sx, sy, 608); c = w < 0.3 || q < 0.05 ? mixc(c, line, 0.35) : mulc(line, 0.88 + q * 0.1 + (w - 0.5) * 0.12); G.sp = 0.2; }   // FEIN: abgefahrene Farbe
+  else if (mark) { c = mulc(line, 0.86 + hash(sx, sy, 608) * 0.14); G.sp = 0.2; }
   else {
     // Kanaldeckel, Pfützen
     const mh = hash(ti, tj, 609); if (mh < 0.16 && cnt <= 2) { const d = Math.hypot(lx - 5.6, ly - 10.4); if (d < 1.5) { c = d > 1.05 ? lin('#5a5c62') : mulc(lin('#34363c'), (Math.floor(lx * 2) + Math.floor(ly * 2)) % 2 ? 0.85 : 1.1); G.sp = 0.5; G.sh = 30; } }
@@ -3220,7 +3250,7 @@ window.ART2 = {
   road, roadCode: k => ROADK[k], thumb: thumb2, lit: litSprite, scene, palette: P,
 };
 window.WART = {
-  lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P, SUN, cv, ground: ground2, groundOld: ground0, model, modelK, cached: (kind, v, rot) => { kind = rid(kind); rot = (rot | 0) & 3; return !!cache[kind + ':' + (v || 0) + (rot ? ':r' + rot : '')]; },   /* TEMPO: Modell schon gebaut? (ohne zu bauen) */ put: (kind, v, rot, S) => { kind = rid(kind); rot = (rot | 0) & 3; if (!BUILD[kind] || !S || !S.alb) return false; const k = kind + ':' + (v || 0) + (rot ? ':r' + rot : ''); if (!cache[k]) { S._k = [kind, v || 0, rot]; cache[k] = S; } return true; },   /* TEMPO: fertiges Modell aus dem Bau-Thread (js/hdworker.js) übernehmen */ /* NAH */
+  lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P, SUN, cv, ground: ground2, groundK, bodenKorn, groundOld: ground0, model, modelK, cached: (kind, v, rot) => { kind = rid(kind); rot = (rot | 0) & 3; return !!cache[kind + ':' + (v || 0) + (rot ? ':r' + rot : '')]; },   /* TEMPO: Modell schon gebaut? (ohne zu bauen) */ put: (kind, v, rot, S) => { kind = rid(kind); rot = (rot | 0) & 3; if (!BUILD[kind] || !S || !S.alb) return false; const k = kind + ':' + (v || 0) + (rot ? ':r' + rot : ''); if (!cache[k]) { S._k = [kind, v || 0, rot]; cache[k] = S; } return true; },   /* TEMPO: fertiges Modell aus dem Bau-Thread (js/hdworker.js) übernehmen */ /* NAH */
   has: k => !!BUILD[rid(k)],
   icon: { hungry: icon('hungry'), tired: icon('tired'), hurt: icon('hurt'), angry: icon('angry'), happy: icon('happy'), zz: icon('zz') },
 };

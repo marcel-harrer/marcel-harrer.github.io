@@ -12,7 +12,7 @@ const def = (id, fw, fh, top, fn) => def0(id, fw, fh, top, (m, v) => { if (m.rec
 const TAU = Math.PI * 2;
 const ERDE = lin('#4e3624'), ERDE2 = lin('#6a4a30'), HOLZ = lin('#a47a4c'), HOLZD = lin('#6e5234'), HOLZH = lin('#c79d66'), SCHNUR = lin('#e8dcc0'), BAND = lin('#d8322a'), BAND2 = lin('#a8221c');
 const RINDE = lin('#5a4230'), RINDE2 = lin('#3e2e22'), BIRKE = lin('#ece8da'), BIRKEK = lin('#2e2a26'), EISEN = lin('#2e3238'), EISEN2 = lin('#4a4f58');
-const laub = (c1, c2, c3, s) => (o, t, p, X, Y, Z) => { const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), s), n2 = hash(Math.floor(Z * 2), Math.floor(X * 2 + Y), s + 1);
+const laub = (c1, c2, c3, s) => (o, t, p, X, Y, Z) => { if (WART.K2.hd.fein()) return WART.K2.hd.laub(o, X, Y, Z, s, c1, c2, c3, 0.45, 0.84); const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), s), n2 = hash(Math.floor(Z * 2), Math.floor(X * 2 + Y), s + 1);
   o.c = mulc(n > 0.84 ? c3 : n > 0.45 ? c2 : c1, 0.74 + n2 * 0.32 + (p < 1.2 ? 0.12 : 0)); o.sp = 0.06; o.dn = [(n - 0.5) * 0.9, (n2 - 0.5) * 0.9, 0]; };
 const rinde = (c, s) => (o, t, k) => { const n = hash(Math.floor(t * 3), Math.floor(k * 9), s); o.c = mulc(c, 0.78 + n * 0.4); o.sp = 0.05; };
 const birkeM = (o, t, k) => { const n = hash(Math.floor(t * 3), Math.floor(k * 14), 8801); o.c = n < 0.2 ? BIRKEK : mulc(BIRKE, 0.86 + n * 0.16); o.sp = 0.1; };
