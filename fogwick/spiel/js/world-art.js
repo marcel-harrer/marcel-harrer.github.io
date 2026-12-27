@@ -101,7 +101,7 @@ MP.putK = function (X, Y, Z, nx, ny, nz) {
 MP.putF = function (X, Y, Z, nx, ny, nz) {
   const o = this.o, K = this.K, W = this.W, qx0 = K * (this.ox + X - Y) + K / 2 + 0.004, qy0 = K * (this.oy + (X + Y) / 2 - Z) + K / 2 + 0.004, sx = Math.floor(qx0), sy = Math.floor(qy0), pr = this.prim, hs = this.hs > 0, one = hs ? this.ex > 0 : (o.fine || this.ex > 0), B = hs ? 1 : K >> 1, N = one ? B : hs ? 2 : K;
   let dR = 0, dD = 0, d = X + Y + Z + o.bias; { const sm = nx + ny + nz; if (sm > 0.25) { dR = -1.5 * (nx - ny) / (sm * K); dD = (3 * nz / sm - 1) / K; dR = dR > 1.2 ? 1.2 : dR < -1.2 ? -1.2 : dR; dD = dD > 1.2 ? 1.2 : dD < -1.2 ? -1.2 : dD; } }
-  d += (sx + 0.5 - qx0) * dR + (sy + 0.5 - qy0) * dD;   // Tiefe genau in der Punktmitte: aufeinanderliegende Flächen (Fußmatte auf Pflaster) flimmern nicht
+  if (nx + ny + nz > 0.75) d += (sx + 0.5 - qx0) * dR + (sy + 0.5 - qy0) * dD;   // Tiefe genau in der Punktmitte: aufeinanderliegende Flächen (Fußmatte auf Pflaster) flimmern nicht
   let xf = 0; const rk = this.rk; if (rk && !(this.st && this.st.busy)) { const ex = (sx + 0.5 - qx0) / K, ey = (sy + 0.5 - qy0) / K; let u, v;   // liegt die Punktmitte in der Fläche?
     if (rk.d) { const a = ex / 2 + ey, b = ey - ex / 2, r = rk.s; u = rk.u + (r === 0 ? a : r === 1 ? b : r === 2 ? -a : -b); v = rk.v + (r === 0 ? b : r === 1 ? -a : r === 2 ? -b : a); } else { u = rk.u + ex; v = rk.v + ex * rk.s - ey; }
     const g = rk.d ? -6e-3 : 6e-3, l = u < -g, t = v < -g, r = u > rk.w + g, b = v > rk.h + g;   /* genau auf der Kante: gehört der Wand */ if (l || t || r || b) { if (!rk.f) return; if (rk.d ? (rk.s < 2 ? l : r) || (rk.s === 0 || rk.s === 3 ? t : b) : l || b) return; xf = 1; } }   // Füller nur zum Betrachter hin (rechts/unten)
@@ -109,8 +109,8 @@ MP.putF = function (X, Y, Z, nx, ny, nz) {
     if (sx < 0 || sy < 0 || sx >= W || sy >= this.H) return; const i = sy * W + sx; const j = i * 3; if (d <= this.dep[i] + (this.dep[i] > -1e8 && nx * this.nrm[j] + ny * this.nrm[j + 1] + nz * this.nrm[j + 2] > 0.9 ? 0.05 : pr[i] || nz > 0.9 ? 2.5 : 0.4)) return; pr[i] = 0; this.setF(i, d, nx, ny, nz); return; }
   for (let qy = 0; qy < N; qy++) for (let qx = 0; qx < N; qx++) { const x = sx + qx, y = sy + qy; if (x < 0 || y < 0 || x >= W || y >= this.H) continue; const i = y * W + x, p = pr[i], old = this.dep[i], dq = d + qx * dR + qy * dD;
     if (qx + qy === 0) { if (p === 1 ? d < old - 1e-3 : p === 2 ? d < old - 0.1 : d < old - 0.25) continue; pr[i] = 1; }
-    else if (qx < B && qy < B) { if (p === 1 ? dq <= old + 0.1 : p === 2 ? dq < old - 0.02 : dq < old - 0.25) continue; pr[i] = 2; }
-    else if (hs) { if (p === 1 ? dq <= old + 0.1 : p === 2 ? dq < old - 0.02 : dq < old - 0.25) continue; pr[i] = 2; }
+    else if (qx < B && qy < B) { if (p === 1 ? dq <= old + 0.012 : p === 2 ? dq < old - 0.02 : dq < old - 0.25) continue; pr[i] = 2; }
+    else if (hs) { if (p === 1 ? dq <= old + 0.012 : p === 2 ? dq < old - 0.02 : dq < old - 0.25) continue; pr[i] = 2; }
     else { if (dq <= old + (p ? 0.4 : 0)) continue; pr[i] = 0; }
     this.setF(i, dq, nx, ny, nz); }
   if (Z > 0.6 && !o.noH) { const cx = Math.floor(X / 2) + 16, cy = Math.floor(Y / 2) + 16; if (cx >= 0 && cy >= 0 && cx < this.hw && cy < this.hh) { const k = cy * this.hw + cx; if (Z > this.hmap[k]) this.hmap[k] = Z; } }
