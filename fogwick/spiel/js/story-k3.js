@@ -282,7 +282,7 @@ var abfang = 0, abfangB = null;   // nach einem abgefangenen Tipp geht der näch
 const fang = b => { const n = performance.now(); if (n - abfang < 20000 && abfangB === b.id) { abfang = 0; return false; } abfang = n; abfangB = b.id; return true; };   /* 35-KAP: je Gebäude – sonst verschluckte das Rathaus gleich danach den Tipp auf die Bank */
 function k3tap(b) {
   if (!G.S || (+F_().kapitel || 1) < 3 || !b) return false; const id = aktiv(), F = F_();
-  if (b.t === 'bushalt' && id === 'haltepunkt' && (b.lv || 1) < 2 && ui.ausbauRH) { if (!fang(b)) return false; ui.ausbauRH(); return true; }   /* 35-KAP: die Ankunfts-Tafel hat keinen Ausbau-Knopf → Ausbau-Fenster zeigen */
+  if (b.t === 'bushalt' && id === 'haltepunkt' && (b.lv || 1) < 2 && ui.ausbauRH && !G.arrivalsOpen) { if (!fang(b)) return false; ui.ausbauRH(); return true; }   /* 35-KAP: die Ankunfts-Tafel hat keinen Ausbau-Knopf → Ausbau-Fenster zeigen */
   if (b.t === 'bushalt' && thorneDa()) { if (!fang(b)) return false; (K3.thorne || thorne)(); return true; }
   if (b.t === 'hotel' && !b.closed && id === 'nell' && stufeOk(5) && !F.k3_nell) { (K3.nell || nell)(); return true; }
   if (b.t === 'rathaus' && !b.closed) {

@@ -20,7 +20,7 @@ const LOOKK2 = {
   vesper: { body: 'slim', skin: 's1', hair: { style: 'toupiert', color: 'schwarz' }, face: { shape: 'schmal', lashes: true }, top: 'samtkleid:violett:schwarz', shoes: 'stiefel:schwarz', accessory: ['kreuzkette'], tights: 'schwarz', makeup: 'violett', sex: 'f' },
   kind: { body: 'slim', skin: 's2', hair: { style: 'zoepfe', color: 'blond', accent: 'rot' }, face: { shape: 'rund', detail: 'sommersprossen', lashes: true }, top: 'ringel:rot:weiss', bottom: 'rock:navy', shoes: 'turnschuhe:weiss:rot', sex: 'f', age: 8 },
 };
-const LAUF = { fin: 0, wm: 0 };   /* 35-KAP: laufende Szenen nur in dieser Sitzung merken – im Spielstand gespeichert blieb die Szene nach dem Neuladen für immer gesperrt */
+const LAUF = { fin: 0, wm: 0, t: 0 };   /* 35-KAP: laufende Szenen nur in dieser Sitzung merken – im Spielstand gespeichert blieb die Szene nach dem Neuladen für immer gesperrt */
 const k2 = () => { const s = st(); if (!s.k2) s.k2 = { i: 0, done: {}, intro: {}, spur: {}, fall: {}, seen: {} }; return s.k2; };
 const k3h = () => window.STORY_K3 || null;   // K3-P1: Haken für Kapitel 3 (js/story-k3.js)
 const FALLOF = c => K2T.FALL[c] || ((window.K3TXT || {}).FALL || {})[c];   // K3-P1: Fälle 4–6 liegen in K3TXT
@@ -376,8 +376,9 @@ function sternTurm() {
 function beam(from, to, n, col) { for (let i = 0; i < (n || 46); i++) { const k = Math.random(); SIM.addP('spark', from[0] + (to[0] - from[0]) * k + (Math.random() - 0.5) * 9, from[1] + (to[1] - from[1]) * k + (Math.random() - 0.5) * 7, { z: 22 * (1 - k) + 6 + (Math.random() - 0.5) * 5, vx: 0, vz: 2, g: 0, life: 1.6 + Math.random() * 1.2, col: col || (i % 3 ? '#ffe9a0' : '#fffbe6') }); } }
 const bahnB = () => { const bs = G.S.b.find(b => b.t === 'bushalt'); return G.S.b.filter(b => b.t === 'bahnsteig').sort((a, b) => bs ? (Math.abs(a.x - bs.x) + Math.abs(a.y - bs.y)) - (Math.abs(b.x - bs.x) + Math.abs(b.y - bs.y)) : 0)[0] || bs; };
 function k2bahnNight() {
-  const K = k2(), F = G.S.flags, h = G.S.time * 24; if (!K.bahnNah || F.wm_henry || LAUF.wm) return; if (!(h >= 21.66 || h < 2.5)) return; if (K.bahnFast) { K.bahnFast = 0; try { G.setSpeed(1); } catch (e) { /* egal */ } } if (I.showing || queue.length || uiBusy()) return;
-  const b = bahnB(); if (!b) return; const [x, y] = bCenter(b), T = QT('bahnsteig'); LAUF.wm = 1;
+  const K = k2(), F = G.S.flags, h = G.S.time * 24; if (LAUF.wm && !I.showing && !queue.length && !(window.REGIE && (REGIE.busy || REGIE.pending)) && performance.now() - LAUF.t > 70000) LAUF.wm = 0;   /* 35-KAP: Szene kam nicht zustande → neu versuchen */
+  if (!K.bahnNah || F.wm_henry || LAUF.wm) return; if (!(h >= 21.66 || h < 2.5)) return; if (K.bahnFast) { K.bahnFast = 0; try { G.setSpeed(1); } catch (e) { /* egal */ } } if (I.showing || queue.length || uiBusy()) return;
+  const b = bahnB(); if (!b) return; const [x, y] = bCenter(b), T = QT('bahnsteig'); LAUF.wm = 1; LAUF.t = performance.now();
   const talk = () => k2say(T.wilma, { auto: 1, szene: 1, tbk: 'K2.bahnsteig.wilma', choices: T.choices.map((c, i) => ({ id: 'w' + i, label: tx(c), run: () => k2say([T.answers[i]].concat(T.riss), { auto: 1, after: () => { F.wm_henry = 1; LAUF.wm = 0; } }) })) });
   try { const fw = I.freiNahe ? I.freiNahe(x, y) : [x, y]; G.wilmaAt(fw[0], fw[1] - 4, 90); } catch (e) { /* egal */ }   // nie im Bahnsteig-Gebäude
   if (window.REGIE && REGIE.enabled) { if (!REGIE.request('k2wilma', () => [['music', 'musik_spuk'], ['camTo', x, y - 6, Math.min(6, Math.max(G.cine.get().z + 1.5, 4)), 2.4], ['sfx', 'geist'], ['wait', 1.4], ['back', 1.6]], { done: talk })) talk(); setTimeout(() => { if (!F.wm_henry && !REGIE.busy && !REGIE.pending && !I.showing) LAUF.wm = 0; }, 70000); }

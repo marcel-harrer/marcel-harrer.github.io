@@ -112,7 +112,7 @@ let CHIP = null;
 function chip(text, onTap) { if (!CHIP) { CHIP = document.createElement('button'); CHIP.id = 'fest-chip'; CHIP.type = 'button'; document.body.appendChild(CHIP); CHIP.addEventListener('click', e => { e.stopPropagation(); const f = CHIP._tap; chipWeg(); f && f(); }); }
   CHIP.textContent = text; CHIP._tap = onTap; CHIP.hidden = false; CHIP.classList.add('on'); chipPlatz(); }
 // freie Stelle oben in der Mitte suchen (nichts überdecken: Kopfleiste, Ziel-Zeile, Knöpfe, Karten)
-function chipPlatz() { if (!CHIP || CHIP.hidden) return; const w = CHIP.offsetWidth, h = CHIP.offsetHeight, x0 = (innerWidth - w) / 2, R = [];
+function chipPlatz() { if (!CHIP || CHIP.hidden) return; const w = CHIP.offsetWidth, h = CHIP.offsetHeight, x0 = CHIP.getBoundingClientRect().left, R = [];
   for (const e of document.querySelectorAll('#khud,#khud>*,#hband,#hpause,#htempo,#hinfo,#kpins,#mo-gzb,#k2fb,#top,#kq,#kpost,#speed,#nw-bell,#fi-btn,.k-open,.kcard,#kdlg,button,[class*="hud"]')) { if (e === CHIP || CHIP.contains(e)) continue; const st = getComputedStyle(e); if (st.display === 'none' || st.visibility === 'hidden') continue; const q = e.getBoundingClientRect(); if (q.width && q.height && q.top < innerHeight * 0.5) R.push(q); }
   let y = 8; for (let k = 0; k < 80; k++) { const hit = R.find(q => q.left < x0 + w + 4 && q.right > x0 - 4 && q.top < y + h + 4 && q.bottom > y - 4); if (!hit) break; y = Math.ceil(hit.bottom + 6); }
   CHIP.style.top = Math.min(y, innerHeight - h - 8) + 'px'; }
@@ -291,6 +291,7 @@ function planerBind(el) { if (!el) return; el.querySelectorAll('[data-fw]').forE
   + '#fest-chip::before{content:"";position:absolute;left:12px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:radial-gradient(circle,#fff6d0 0,#ffc860 45%,rgba(255,170,60,0) 72%);animation:festchip 1.2s ease-in-out infinite}'
   + '@keyframes festchip{50%{transform:scale(1.35);opacity:.7}}#fest-chip[hidden]{display:none}body.kregie #fest-chip{display:none}'
   + '@media (orientation:landscape) and (max-height:500px){#fest-chip{font-size:15px;min-height:40px}}'
+  + '@media (max-width:500px){#fest-chip{left:auto;right:10px;transform:none;max-width:calc(100vw - 86px)}}'   /* 35-KAP: Lupe und Glocke links bleiben frei */
   + '#fest-say{position:fixed;z-index:30;pointer-events:none;max-width:min(62vw,260px);padding:4px 9px;font-family:Px,monospace;font-size:15px;line-height:1.15;color:#2a1a0e;background:#fff6e2;border:2px solid #6b4a1c;border-radius:8px;box-shadow:0 2px 0 #00000055;transition:opacity .2s}'
   + '#fest-say::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-5px;border:5px solid transparent;border-top-color:#6b4a1c;border-bottom:0}#fest-say[hidden]{display:none}'
   + '.kfe{gap:4px}.kfe-f{display:flex;flex-direction:column;gap:4px;padding:4px 0;border-top:1px dashed rgba(90,64,40,.35)}.kfe-k{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.kfe-k small,.kfe-w,.kfe-h{font-size:13px;line-height:1.25}.kfe-h{opacity:.75}'
