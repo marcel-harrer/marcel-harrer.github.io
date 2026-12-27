@@ -64,8 +64,20 @@
       <span class="lockbox freebox"><i data-ico="new"></i></span>
       <b data-i="endless"></b><span data-i="endlessDesc"></span><em class="go" data-i="start"></em>
     </button>
+    <button id="mKrea" class="mode" type="button" hidden><!-- 34-KREATIV: nur mit Entwicklermodus -->
+      <span class="lockbox freebox"><i data-ico="house"></i></span>
+      <b data-i="krea"></b><span data-i="kreaDesc"></span><em class="go" id="mKreaGo" data-i="start"></em>
+    </button>
   </div>
   <p id="saveWarn" class="note" hidden data-i="saveWarn"></p>
+</section>
+
+<section id="pKrea" class="panel" role="dialog" aria-modal="true" aria-labelledby="hKrea" hidden><!-- 34-KREATIV -->
+  <button class="x" type="button" data-close><i data-ico="x"></i></button>
+  <h2 id="hKrea" data-i="krea"></h2>
+  <p id="kreaInfo" class="note"></p>
+  <button id="bKreaCont" class="mbtn pri" type="button"><i data-ico="cont"></i><span data-i="kreaCont"></span></button>
+  <button id="bKreaNew" class="mbtn" type="button"><i data-ico="plus"></i><span id="kreaNewT"></span></button>
 </section>
 
 <section id="pCities" class="panel" role="dialog" aria-modal="true" aria-labelledby="hCities" hidden>
@@ -73,6 +85,7 @@
   <h2 id="hCities" data-i="cities"></h2>
   <p id="citiesHint" class="note" hidden></p>
   <div id="tList" class="tlist"></div>
+  <button id="bKrea" class="mbtn" type="button" hidden><i data-ico="house"></i><span data-i="krea"></span></button><!-- 34-KREATIV -->
 </section>
 <section id="pRen" class="panel" role="dialog" aria-modal="true" aria-labelledby="hRen" data-back="pCities" hidden>
   <button class="x" type="button" data-close><i data-ico="x"></i></button>
@@ -135,6 +148,7 @@
 <script src="title.js?v=12272050"></script>
 <script src="logo.js?v=12272050"></script>
 <script src="intro.js?v=12272050"></script>
+<script src="spiel/js/edition.js?v=12272050"></script><!-- 34-KREATIV: Demo erkennen -->
 <script src="spiel/js/speicher.js?v=12272050"></script><!-- 32-SPEICHER: Städte-Menü liest gepackte Stände -->
 <script src="menu.js?v=12272050"></script>
 </body>

@@ -71,11 +71,14 @@ function unnoetig(s) {
 }
 
 // ---------- 6. Foto-Licht: Anzeige-Werte gelten nur, während ein Bild gezeichnet wird (requestAnimationFrame), nie in der Rechnung ----------
-let anzeige = 0;
+let anzeige = 0, sprung = null;
 const foto = { z: null, j: null, w: null };   // null = echt
 const ZEIT = { morgen: 0.3, mittag: 0.5, abend: 0.775, nacht: 0.93 };
 const oRAF = window.requestAnimationFrame.bind(window);
-window.requestAnimationFrame = f => oRAF(ts => { const v = anzeige; anzeige = 1; try { f(ts); } finally { anzeige = v; } });
+/* Beim Sprung gehört die Rechenzeit der Stadt: das Spielbild wird nur alle 200 ms gezeichnet, nach einer Eingabe (Karte schieben, Zoom) sofort wieder jedes Mal */
+let bildT = 0, handT = -1e9, zeichnen = 1; for (const ev of ['pointermove', 'wheel']) addEventListener(ev, e => { if (ev === 'wheel' || e.buttons) handT = performance.now(); }, { capture: true, passive: true });
+const einBild = (f, ts) => { const v = anzeige; anzeige = 1; try { f(ts); } finally { anzeige = v; } };
+window.requestAnimationFrame = f => { const los = ts => { if (sprung && !zeichnen) return void oRAF(los); einBild(f, ts); }; return oRAF(los); };
 K.echt = f => { const v = anzeige; anzeige = 0; try { return f(); } finally { anzeige = v; } };
 const winter = () => foto.j === 3 || foto.w === 'schnee';
 K.jz = () => anzeige ? (foto.w === 'schnee' ? 3 : foto.j) : null;
@@ -141,8 +144,8 @@ function zuzug(S) {   // jede Spielstunde von 7 bis 20 Uhr ziehen ein paar Haush
 
 // ---------- 5. Zeit ----------
 const TEMPO = [1, 10, 30], SPRUNG = { tag: 1, monat: 4, woche: 7 };   // 1 Monat im Spiel = 4 Tage
-let faktor = 1, sprung = null, schritt0 = null, setSpeed0 = null, schuld = 0, letzt = 0, bildNr = -1, mess = [], erreicht = 0, saveT = 0;
-const fein = () => faktor >= 30 || sprung ? 0.2 : 0.1;   // Schrittweite (1 Takt der Bewohner = 2,08 s – bleibt weit darunter)
+let faktor = 1, schritt0 = null, setSpeed0 = null, schuld = 0, letzt = 0, bildNr = -1, mess = [], erreicht = 0, saveT = 0, simMs = 0;
+const fein = () => sprung ? 0.4 : faktor >= 30 ? 0.2 : 0.1;   // Schrittweite (1 Takt der Bewohner = 2,08 s – bleibt weit darunter)
 function rechne(ziel, budget) {   // höchstens „ziel“ Sekunden Spielzeit, höchstens „budget“ ms Rechenzeit → wirklich gelaufene Spielzeit
   const S = G.S, h = fein(), t0 = jetzt(); let lief = 0; const rahmen = SIM.inFrame; rechnet++; SIM.inFrame = true;
   try { K.echt(() => { while (lief < ziel - 1e-6) { const v = S.time, d = Math.min(h, ziel - lief); G._tick(0); schritt0.call(SIM, d); if (S.time !== v) { lief += d; zuzug(S); } else if (G.dialogOpen) break; if (jetzt() - t0 >= budget) break; } }); }
@@ -154,7 +157,7 @@ function schritt(d) {
   if (!SIM.inFrame || faktor <= 3) { rechnet++; try { return K.echt(() => { const r = schritt0.call(SIM, d); zuzug(G.S); return r; }); } finally { rechnet--; } }
   const nr = document.timeline ? document.timeline.currentTime : Math.floor(T); if (nr === bildNr) return; bildNr = nr;   // einmal je Bild
   const real = Math.min(0.25, (T - letzt) / 1000 || 0); letzt = T; schuld = Math.min(schuld + real * faktor, faktor * 0.3);
-  const l = rechne(schuld, 26); schuld -= l; mess.push([T, l]); while (mess.length && T - mess[0][0] > 2000) mess.shift();
+  const l = rechne(schuld, Math.max(26, Math.min(60, (real * 1000 - simMs) * 0.9))); simMs = jetzt() - T; schuld -= l; mess.push([T, l]); while (mess.length && T - mess[0][0] > 4000) mess.shift();
   const w = (T - mess[0][0]) / 1000; erreicht = w > 0.7 ? mess.slice(1).reduce((a, x) => a + x[1], 0) / w : 0;
 }
 const neuMessen = () => { schuld = 0; letzt = jetzt(); mess = []; erreicht = 0; };
@@ -163,7 +166,7 @@ K.sprung = tage => {   // echte Simulation im Zeitraffer; Bild bleibt bedienbar
   if (sprung || G.dialogOpen) return Promise.resolve(false);
   return new Promise(ok => { sprung = { ziel: tage * SIM.DAY_SEC, lief: 0, t0: jetzt(), bilder: 0, max: 0 }; mal(true);
     const lauf = () => { if (!sprung) return ok(false); const s = sprung; if (s.stop || s.lief >= s.ziel - 1e-6) { sprung = null; neuMessen(); K.letzterSprung = { tage: s.lief / SIM.DAY_SEC, ms: Math.round(jetzt() - s.t0), bilder: s.bilder, max: Math.round(s.max) }; safe(() => G.save()); mal(true); return ok(!s.stop); }
-      oRAF(lauf); const t = jetzt(); s.lief += rechne(s.ziel - s.lief, 45); s.max = Math.max(s.max, jetzt() - t); s.bilder++; mal(); };
+      oRAF(lauf); const t = jetzt(); zeichnen = t - bildT > 200 || t - handT < 250 ? 1 : 0; if (zeichnen) bildT = t; s.lief += rechne(s.ziel - s.lief, zeichnen ? 20 : 45); s.max = Math.max(s.max, jetzt() - t); s.bilder++; mal(); };
     oRAF(lauf); });
 };
 K.stopp = () => { if (sprung) sprung.stop = 1; };
@@ -209,7 +212,7 @@ const CSS = '#kr{position:fixed;z-index:4;left:calc(env(safe-area-inset-left) + 
   + '#kr .kr-t{border-bottom:2px dashed rgba(138,82,40,.35);padding-bottom:4px;margin-bottom:5px}#kr .kr-h{padding:2px;opacity:.85}#kr .kr-f button{min-height:38px;padding:1px 3px;min-width:46px}#kr .kr-f button img{width:18px;height:18px}#kr .kr-f button small{font-size:11px}'
   + '#kr .kr-p{height:16px;border:2px solid #8a5228;border-radius:6px;background:#fffaf0;overflow:hidden;flex:1 1 120px;align-self:center;min-width:110px}#kr .kr-p i{display:block;height:100%;width:0;background:linear-gradient(#ffd27a,#d99a2b)}'
   + '.kr-unend{vertical-align:middle;display:inline-block}'
-  + 'body.kr-an #kpost,body.kr-an #kq,body.kr-an #kfirma,body.kr-an #goal,body.kr-an #nw-bell,body.kr-an #hrate,body.kr-an #heroes{display:none!important}'
+  + 'body.kr-an #kpost,body.kr-an #kq,body.kr-an #kfirma,body.kr-an #goal,body.kr-an #nw-bell,body.kr-an #hrate,body.kr-an #hgold,body.kr-an #heroes{display:none!important}'
   + 'body.kr-an #htempo{display:none!important}body.kr-eng #kr .kr-b{display:none}body.kr-weg #kr,body.dlg-open #kr{display:none}'
   + '@media(max-width:560px){#kr button{min-width:36px;font-size:14px;padding:2px 4px}#kr .kr-m{min-width:58px;font-size:11px}#kr .kr-kl{min-width:32px}}'
   + '@media(max-height:460px){#kr{top:calc(env(safe-area-inset-top) + 58px)}#kr .kr-b{padding:4px}}';
@@ -255,7 +258,7 @@ function spaet() {   // alle Dateien sind geladen
   setSpeed0 = G.setSpeed; G.setSpeed = function (n) { if (n === 0) setSpeed0.call(G, 0); else if (faktor > 3 && G.paused) { setSpeed0.call(G, 3); neuMessen(); } else { setSpeed0.call(G, Math.min(3, n)); faktor = n; neuMessen(); } mal(true); };   // Pause aus → weiter im gewählten Tempo
   toast0 = ui.toast; ui.toast = function (s, minor) { if (rechnet || jetzt() - tippT > 900 || unnoetig(String(s))) return; return toast0.call(ui, s, minor, true); };
   ui.banner = () => { }; ui.fluester = () => { };
-  safe(() => { REGIE.enabled = false; });
+  safe(() => { REGIE.enabled = false; }); safe(() => { LERN.off = true; });
   if (window.NEWS) { NEWS.add = () => null; NEWS.toast = () => false; NEWS.card = () => null; }
   if (window.FUND) { FUND.reveal = () => null; FUND.cut = () => { }; }
   G.on('event', e => { if (e && e.type === 'built' && e.b) safe(() => gebaut(e.b)); });
@@ -266,6 +269,7 @@ function spaet() {   // alle Dateien sind geladen
   for (const ev of ['pointerdown', 'pointerup', 'wheel', 'touchstart', 'dblclick']) el.addEventListener(ev, e => e.stopPropagation(), { passive: true });
   el.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; e.stopPropagation(); const i = b.dataset.k.indexOf(':'); klick(i < 0 ? b.dataset.k : b.dataset.k.slice(0, i), i < 0 ? '' : b.dataset.k.slice(i + 1)); });
   oSI(() => safe(() => mal()), 250); mal(true); letzt = jetzt();
+  { const h = document.getElementById('hgold'); if (h) { h.insertAdjacentHTML('afterend', K.unendlich); h.nextSibling.setAttribute('aria-hidden', 'false'); h.parentNode.title = tx('gold'); } }   // „∞“ statt Zahl im oberen Band
   const ids = ['okb', 'sheet', 'tbcost']; let pT = 0; const M = new MutationObserver(() => { if (pT) return; pT = 1; Promise.resolve().then(() => { pT = 0; for (const id of ids) { const n = document.getElementById(id); if (n) safe(() => putzen(n)); } }); });
   for (const id of ids) { const n = document.getElementById(id); if (n) M.observe(n, { childList: true, subtree: true, characterData: true }); }
 }

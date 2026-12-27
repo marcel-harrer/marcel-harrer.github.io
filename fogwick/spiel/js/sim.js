@@ -2489,7 +2489,7 @@ function step(dt) {
   clockT += dt;
   if (dlgOpen) { updParts(dt); return; }
   const prev = S.time; S.time += dt / DAY_SEC; S.fresh = 0;
-  { const dd = S.time - prev; if (dd > 0 && dd < 0.5) { S.bkAcc = (S.bkAcc || 0) + dd; if (S.bkAcc >= 1 / 600) { bookDay(S.bkAcc); S.bkAcc = 0; } } }   // Einkommen sekündlich (alle 0,5 s bei 1×)
+  { const dd = S.time - prev; if (dd > 0 && dd < 0.5) { S.bkAcc = (S.bkAcc || 0) + dd; if (S.bkAcc >= (KRA() && KREATIV.laeuft ? 1 / 72 : 1 / 600)) { /* 34-KREATIV: beim Sprung alle 20 Spielminuten buchen */ bookDay(S.bkAcc); S.bkAcc = 0; } } }   // Einkommen sekündlich (alle 0,5 s bei 1×)
   if (dayQ.length && (dqMs < 4 || !live())) { const n0 = performance.now(), lv = live();   // TEMPO: Bild-Budget (dqMs wird je Bild in _tick zurückgesetzt; Reihenfolge bleibt, nur ggf. ein paar Schritte später)
     for (let k = 0; k < 8 && dayQ.length; k++) { if (lv && k && dqMs + performance.now() - n0 > 4) break; const p = dayQ.shift(); if (S.people.includes(p)) { dayBat(() => P().newDay(p, dayN)); personDay(p); } } dqMs += performance.now() - n0; }
   if (prev < 0.25 && S.time >= 0.25) { dayPipe = dayParts(); dayPipeF = 1; if (!dayRun(live() ? 6 : 1e9)) { dayRest = dt; return; } }   // TEMPO: Rest des Tages in den nächsten Bildern

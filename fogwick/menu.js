@@ -12,6 +12,7 @@ const TX = {
     chooseMode: 'How would you like to play?', story: 'With Rosie', storyDesc: 'Mayor Rosie Crane needs your help. Wake the sleepy town – and find out what the fog is hiding.', start: 'Start',
     endless: 'Free play', endlessDesc: 'No tasks – just the learning helper. Your valley, your pace.', soon: 'Coming soon', lockedMsg: 'Endless Mode is still wrapped in fog. Coming soon!',
     saveWarn: 'Note: a new game replaces your saved town.',
+    krea: 'Creative mode', kreaDesc: 'Developer: build freely for pictures. Everything is free, no tasks, time jumps.', kreaCont: 'Continue creative town', kreaNew: 'New creative town', kreaAsk: 'Really replace it? Tap again', kreaInfo: 'Your creative town: {i}. It has its own save – your other towns stay untouched.', open2: 'Open',   /* 34-KREATIV */
     diffL: 'Starting money', dLeicht: 'Easy', dNormal: 'Normal', dSchwer: 'Hard', gLeicht: '25,000\u00a0G', gNormal: '15,000\u00a0G', gSchwer: '8,000\u00a0G', /* 31-WUNSCH2 */
     language: 'Language', fullscreen: 'Fullscreen', on: 'On', off: 'Off', music: 'Music', sound: 'Sound', bigText: 'Larger text', speed: 'Game speed',
     speedHint: 'You set the pace in the game, at the top right: pause, 1×, 2× or 3×. Take your time – Fogwick isn\'t going anywhere.',
@@ -38,6 +39,7 @@ const TX = {
     chooseMode: 'Wie möchtest du spielen?', story: 'Mit Rosie', storyDesc: 'Bürgermeisterin Rosie Crane braucht deine Hilfe. Weck das verschlafene Städtchen auf – und finde heraus, was der Nebel verbirgt.', start: 'Starten',
     endless: 'Freies Spiel', endlessDesc: 'Keine Aufträge – nur der Lern-Helfer. Dein Tal, dein Tempo.', soon: 'Bald', lockedMsg: 'Der Endlos-Modus liegt noch im Nebel. Kommt bald!',
     saveWarn: 'Hinweis: Ein neues Spiel ersetzt deine gespeicherte Stadt.',
+    krea: 'Kreativmodus', kreaDesc: 'Entwickler: frei bauen für Bilder. Alles gratis, keine Aufgaben, Zeitsprünge.', kreaCont: 'Kreativstadt fortsetzen', kreaNew: 'Neue Kreativstadt', kreaAsk: 'Wirklich ersetzen? Nochmal tippen', kreaInfo: 'Deine Kreativstadt: {i}. Sie hat einen eigenen Spielstand – deine anderen Städte bleiben unberührt.', open2: 'Öffnen',   /* 34-KREATIV */
     diffL: 'Startkapital', dLeicht: 'Leicht', dNormal: 'Normal', dSchwer: 'Schwer', gLeicht: '25.000\u00a0G', gNormal: '15.000\u00a0G', gSchwer: '8.000\u00a0G', /* 31-WUNSCH2 */
     language: 'Sprache', fullscreen: 'Vollbild', on: 'An', off: 'Aus', music: 'Musik', sound: 'Ton', bigText: 'Größere Schrift', speed: 'Spieltempo',
     speedHint: 'Das Tempo stellst du im Spiel oben rechts ein: Pause, 1×, 2× oder 3×. Lass dir Zeit – Fogwick läuft dir nicht davon.',
@@ -189,6 +191,7 @@ MH.FS = FS; MH.T = T; MH.TX = TX;
 
 // ---------- Sprache anwenden ----------
 function applyLang() {
+  try { kreaMal(); } catch (e) { /* 34-KREATIV: beim allerersten Aufruf noch nicht bereit */ }
   de.lang = LANG; document.querySelectorAll('[data-i]').forEach(el => { el.textContent = T(el.dataset.i); });
   $('bLang').textContent = T('langName'); $('bLang').setAttribute('aria-label', T('language')); $('loadTxt').textContent = T('loading');
   document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
@@ -249,7 +252,10 @@ async function go(fresh, mode) {
   if (fresh && slotHas(n)) { const e = firstEmpty(); if (!e) { toast(T('allFull'), 5000); if (intro.on) intro.stop(); return; } n = e; }
   if (!fresh && !slotHas(n)) { const f = firstUsed(); if (f) n = f; }
   setAct(n);
-  blip('go'); AUDIO.stop(2); INTRO_MUS.stop(1.5); const url = GAME + '?slot=' + n + (fresh ? '&new=1&mode=' + (mode || 'story') + '&diff=' + diffSel : '');   /* 31-WUNSCH2 */ MH.goUrl = url;
+  return insSpiel(GAME + '?slot=' + n + (fresh ? '&new=1&mode=' + (mode || 'story') + '&diff=' + diffSel : ''));   /* 31-WUNSCH2 */
+}
+async function insSpiel(url) {   /* 34-KREATIV: gemeinsamer Weg ins Spiel */
+  blip('go'); AUDIO.stop(2); INTRO_MUS.stop(1.5); MH.goUrl = url;
   veil.show(true); await wait(q.has('fast') ? 0 : 450);
   if (q.has('nogo')) return;
   if (true) { // Spiel immer im Rahmen laden: Ton bleibt freigeschaltet, Vollbild bleibt erhalten, Dateien sind schon vorgeladen
@@ -268,7 +274,7 @@ window.addEventListener('message', async e => {
 // ---------- Start ----------
 function refreshSave() {
   if (!slotHas(ACT)) { const f = firstUsed(); if (f) setAct(f); }   // letzte Stadt gelöscht → nächste vorhandene weiterspielen
-  const has = slotHas(ACT) || q.has('save'), any = !!firstUsed(); $('bCont').hidden = !has; $('bCities').hidden = !any; $('saveWarn').hidden = true; $('bNew').classList.toggle('pri', !has); paintIcons($('menu')); }
+  const has = slotHas(ACT) || q.has('save'), any = !!firstUsed(); $('bCont').hidden = !has; $('bCities').hidden = !any; $('saveWarn').hidden = true; kreaMal(); $('bNew').classList.toggle('pri', !has); paintIcons($('menu')); }
 
 // ---------- Städte: 4 Spielstand-Plätze (Platz 1 = bisheriger Spielstand fogwick_v1, Platz 2–4 = fogwick_v1_s2 … s4; Spiel: spiel/js/slots.js) ----------
 const NS = 4, K_SLOT = 'fogwick_slot', K_META = 'fogwick_slots';
@@ -418,6 +424,17 @@ on('bLang', () => { blip(); setLang(LANG === 'de' ? 'en' : 'de'); });
 on('bFs', () => { blip(); FS.toggle(); });
 on('tFs', () => { blip(); FS.toggle(); });
 on('mStory', () => { if (performance.now() - modeT < 700) return; blip('go'); close(true); intro.start(); });
+/* 34-KREATIV: Kreativmodus (spiel/js/kreativ.js) – nur mit freigeschaltetem Entwicklermodus, nie in der Demo, eigener Spielstand */
+const K_KREA = 'fogwick_kreativ_v1', kreaOk = () => !window.FOGWICK_DEMO && ls.get('fogwick_dev') === '1';
+function kreaMal() { const o = kreaOk(); $('mKrea').hidden = $('bKrea').hidden = !o; $('pMode').classList.toggle('drei', o); $('mKreaGo').textContent = T(ls.get(K_KREA) ? 'open2' : 'start'); }
+function kreaInfo() { let i = ''; try { const s = (window.FWSPEICHER && FWSPEICHER.kopf(ls.get(K_KREA))) || {}; i = fill(T('dayN'), { d: (s.day | 0) + 1 }) + ', ' + fill(T('pop'), { p: s.pop | 0 }); } catch (e) { i = '–'; } return fill(T('kreaInfo'), { i }); }
+let kreaAsk = 0; const kreaT = () => { $('kreaNewT').textContent = T(kreaAsk ? 'kreaAsk' : 'kreaNew'); $('bKreaNew').classList.toggle('pri', !!kreaAsk); paintIcons($('pKrea')); };
+const kreaNeu = () => { close(true); insSpiel(GAME + '?kreativ=1&new=1&mode=free&ok=1'); };
+function kreaAuf() { if (!kreaOk()) return; if (!ls.get(K_KREA)) return kreaNeu(); kreaAsk = 0; $('kreaInfo').textContent = kreaInfo(); kreaT(); blip(); open('pKrea'); }
+on('mKrea', () => { if (performance.now() - modeT < 700) return; kreaAuf(); });
+on('bKrea', () => { if (performance.now() - openT < 300) return; kreaAuf(); });
+on('bKreaCont', () => { if (performance.now() - openT < 300) return; close(true); insSpiel(GAME + '?kreativ=1'); });
+on('bKreaNew', () => { if (performance.now() - openT < 300) return; if (!kreaAsk) { blip(); kreaAsk = performance.now(); kreaT(); setTimeout(() => { kreaAsk = 0; kreaT(); }, 6000); return; } if (performance.now() - kreaAsk < 350) return; kreaNeu(); });
 on('mEndless', () => { if (performance.now() - modeT < 700) return; close(true); go(true, 'free'); });
 on('iSeal', e => { e.stopPropagation(); intro.openSeal(); });
 on('tBig', () => { blip(); SET.big = !SET.big; saveSet(); applySet(); });
