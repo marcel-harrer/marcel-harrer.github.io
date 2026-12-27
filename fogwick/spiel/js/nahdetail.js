@@ -97,7 +97,7 @@ function modelDone(e, S) {
   const cap = coarse() ? 90 : K > 2 ? 160 : 420; /* 34-HD */ if (!FO && HI.size > cap) { const old = [...HI.values()].filter(q => q.hi && q.last < frameNo - 600).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && HI.size > cap * 0.8; i++) { for (const sp of old[i].sps) HIW.delete(sp); HI.delete(old[i].key); } }   // lange nicht gebrauchte feine Modelle vergessen
 }
 function buildModel() {
-  if (!MQ.length) return false; if (HW && HWP >= (FO ? 4 : 2)) return false;   // TEMPO: höchstens 2 unterwegs
+  if (!MQ.length) return false; if (HW && HWP >= (FO ? 16 : 2)) return false;   // TEMPO: höchstens 2 unterwegs
   let bi = 0; for (let i = 1; i < MQ.length; i++) if (MQ[i].pri > MQ[bi].pri) bi = i; const e = MQ.splice(bi, 1)[0]; e.q = false;
   if (HW && HW.ok) { HWP++; if (HW.req(e.k, K, S => { HWP--; if (HI.get(e.key) === e) modelDone(e, S); })) return true; HWP--; }   // TEMPO: im Bau-Thread; Antwort → modelDone
   let S = null; try { S = A.modelK(e.k[0], e.k[1], e.k[2], K); } catch (er) { S = null; }
@@ -658,6 +658,7 @@ function setK(n) { n = n === 4 ? 4 : 2; if (n === K) return K; K = n; KS = K ===
 // an(api) → render() füllt REC → vor(api, ms) bis offen = 0 → mal(api) = Leinwand der feinen Ebene (ohne Deckel, ohne Einblenden) → aus()
 const FOTO_NAH = {
   an(api) { FO = true; P = api; REC.length = 0; api.rec = REC; }, neu() { REC.length = 0; },
+  vorab(api) { P = api; frameNo++; index(); const cx = api.cam.x, cy = api.cam.y; for (const s of P.inst) if (s.bx < cx + api.VW + 64 && s.by < cy + api.VH + 64 && s.bx + s.spr.w > cx - 64 && s.by + s.spr.h > cy - 64) hiOf(s.spr, 1); while (MQ.length && HW && HW.ok && buildModel()) { /* Bau-Thread füttern, während das Licht noch bäckt */ } },
   vor(api, ms) { const t0 = performance.now(), tE = t0 + ms, W2 = api.VW, H2 = api.VH, cx = Math.round(api.cam.x), cy = Math.round(api.cam.y); P = api; frameNo++; index();
     let m = 0, f = 0, k = 0; const seen = new Set(), will = sp => { if (seen.has(sp)) return; seen.add(sp); if (!hiOf(sp, 1)) m++; };
     for (const s of P.inst) if (s.bx < cx + W2 + 64 && s.by < cy + H2 + 64 && s.bx + s.spr.w > cx - 64 && s.by + s.spr.h > cy - 64) will(s.spr);

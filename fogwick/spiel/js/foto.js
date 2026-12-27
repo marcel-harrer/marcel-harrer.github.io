@@ -27,10 +27,10 @@ async function machen(o) {
     if (!o.ui) window.ALBUM_SAUBER = 1; V.ohneBau = o.bau === false;
     const [vw, vh] = V.an({ vw: Math.ceil(w / z), vh: Math.ceil(h / z), zoom: z, x: o.x, y: o.y }), api = V.api;
     // 1) Licht: alles im Bild fertig backen
-    T(() => V.licht()); let n0 = 0; for (let n = V.backen(); n > 0 && performance.now() < max; n = T(() => V.backen())) { n0 = Math.max(n0, n); melde(0.25 * (1 - n / n0)); await pause(0); }
+    if (hd) N.foto.an(api); T(() => V.licht()); let n0 = 0; for (let n = V.backen(); n > 0 && performance.now() < max; n = T(() => V.backen())) { n0 = Math.max(n0, n); melde(0.25 * (1 - n / n0)); if (hd) N.foto.vorab(api); await pause(0); }
     // 2) Bild + feine Modelle, Kacheln, Figuren
     let fein = null, offen = { m: 0, f: 0, k: 0 }, cvs = null;
-    if (hd) { N.foto.an(api); let k0 = 0;
+    if (hd) { let k0 = 0;
       for (let v = 0; v < 12; v++) {
         N.foto.neu(); cvs = T(() => V.bild()); offen = N.foto.vor(api, 40); if (!(offen.m + offen.f + offen.k)) break;
         while (offen.m + offen.f + offen.k && performance.now() < max) { const s = offen.m * 3 + offen.f + offen.k; k0 = Math.max(k0, s); melde(0.25 + 0.7 * (1 - s / k0)); await pause(offen.k && !offen.m ? 0 : 12); offen = N.foto.vor(api, 40); }

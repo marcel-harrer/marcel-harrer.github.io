@@ -481,6 +481,7 @@ body.mo-foto #mo-fbar{display:flex}
   }
   function loop(ts) {
     requestAnimationFrame(loop); const rdt = Math.min(0.1, (ts - last) / 1000 || 0); last = ts;
+    if (window.FOTO && FOTO.rechnet) return;   /* 34-HD: Foto rechnet – zeichne() kommt am Ende einmal */
     if (off || !window.G || !G.S || !G.view || !window.SIM || !SIM.S || !A()) return; if (!ensureCanvas()) return;
     const t0 = performance.now(); try { tick(rdt); if (window.FOTO && FOTO.mitZeit) FOTO.mitZeit(() => draw(rdt)); else draw(rdt); /* 34-HD */ } catch (e) { if (errN++ < 3) console.warn('MOMENTE', e); } ms = ms * 0.95 + (performance.now() - t0) * 0.05;
   }

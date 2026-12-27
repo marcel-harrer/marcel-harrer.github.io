@@ -1949,7 +1949,7 @@ const VIEW = window.VIEW = {
       Object.assign(window.GQ || {}, { shadow: true, charLights: true, bloom: 2, cars: 1e9, rainK: 1 }); window.__MAXFIG = 1e9; pan.vx = pan.vy = 0;
       FOTOR = true; OVR = false; VW = Math.min(W - 2, o.vw); VH = Math.min(H - 2, o.vh); SCALE = o.zoom; cvs.width = VW; cvs.height = VH; viewBufs(); if (o.x != null) { const [sx, sy] = toScreen(o.x, o.y - 3, 0); cam.x = Math.round(sx - VW / 2); cam.y = Math.round(sy - VH / 2); } else { cam.x = Math.round(s.x + s.VW / 2 - VW / 2); cam.y = Math.round(s.y + s.VH / 2 - VH / 2); } clampCam(); cam.x = Math.round(cam.x); cam.y = Math.round(cam.y); return [VW, VH]; },
     licht() { litT = 0; litPoll(1); },
-    backen() { flushDirty(); const t = performance.now(); bootQ = t + 100; flushQueue(t); let n = FLQ.length; for (const q of bakeQ.values()) if (q.r[2] >= cam.x - 24 && q.r[0] <= cam.x + VW + 24 && q.r[3] >= cam.y - 24 && q.r[1] <= cam.y + VH + 48) n++; return n; },
+    backen() { flushDirty(); const t = performance.now(); do { const u = performance.now(); bootQ = u + 100; flushQueue(u); } while (bakeQ.size && performance.now() - t < 45); let n = FLQ.length; for (const q of bakeQ.values()) if (q.r[2] >= cam.x - 24 && q.r[0] <= cam.x + VW + 24 && q.r[3] >= cam.y - 24 && q.r[1] <= cam.y + VH + 48) n++; return n; },
     bild() { WS.sig = ''; WS.n0 = null; WS.cyc = -1; FC.k = ''; render(0); return cvs; },
     tief(an) { vorTief(an, Math.round(cam.x), Math.round(cam.y)); },
     aus() { const s = this.s; if (!s) return; this.s = null; FOTOR = false; if (s.mf === undefined) delete window.__MAXFIG; else window.__MAXFIG = s.mf; if (window.GQ && GQ.lvl === s.gq.lvl) for (const k of ['shadow', 'charLights', 'bloom', 'cars', 'rainK']) GQ[k] = s.gq[k];
