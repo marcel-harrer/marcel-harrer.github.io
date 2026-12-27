@@ -20,6 +20,7 @@ const LOOKK2 = {
   vesper: { body: 'slim', skin: 's1', hair: { style: 'toupiert', color: 'schwarz' }, face: { shape: 'schmal', lashes: true }, top: 'samtkleid:violett:schwarz', shoes: 'stiefel:schwarz', accessory: ['kreuzkette'], tights: 'schwarz', makeup: 'violett', sex: 'f' },
   kind: { body: 'slim', skin: 's2', hair: { style: 'zoepfe', color: 'blond', accent: 'rot' }, face: { shape: 'rund', detail: 'sommersprossen', lashes: true }, top: 'ringel:rot:weiss', bottom: 'rock:navy', shoes: 'turnschuhe:weiss:rot', sex: 'f', age: 8 },
 };
+const LAUF = { fin: 0, wm: 0 };   /* 35-KAP: laufende Szenen nur in dieser Sitzung merken – im Spielstand gespeichert blieb die Szene nach dem Neuladen für immer gesperrt */
 const k2 = () => { const s = st(); if (!s.k2) s.k2 = { i: 0, done: {}, intro: {}, spur: {}, fall: {}, seen: {} }; return s.k2; };
 const k3h = () => window.STORY_K3 || null;   // K3-P1: Haken für Kapitel 3 (js/story-k3.js)
 const FALLOF = c => K2T.FALL[c] || ((window.K3TXT || {}).FALL || {})[c];   // K3-P1: Fälle 4–6 liegen in K3TXT
@@ -375,11 +376,11 @@ function sternTurm() {
 function beam(from, to, n, col) { for (let i = 0; i < (n || 46); i++) { const k = Math.random(); SIM.addP('spark', from[0] + (to[0] - from[0]) * k + (Math.random() - 0.5) * 9, from[1] + (to[1] - from[1]) * k + (Math.random() - 0.5) * 7, { z: 22 * (1 - k) + 6 + (Math.random() - 0.5) * 5, vx: 0, vz: 2, g: 0, life: 1.6 + Math.random() * 1.2, col: col || (i % 3 ? '#ffe9a0' : '#fffbe6') }); } }
 const bahnB = () => { const bs = G.S.b.find(b => b.t === 'bushalt'); return G.S.b.filter(b => b.t === 'bahnsteig').sort((a, b) => bs ? (Math.abs(a.x - bs.x) + Math.abs(a.y - bs.y)) - (Math.abs(b.x - bs.x) + Math.abs(b.y - bs.y)) : 0)[0] || bs; };
 function k2bahnNight() {
-  const K = k2(), F = G.S.flags, h = G.S.time * 24; if (!K.bahnNah || F.wm_henry || K.wmBusy) return; if (!(h >= 21.66 || h < 2.5)) return; if (K.bahnFast) { K.bahnFast = 0; try { G.setSpeed(1); } catch (e) { /* egal */ } } if (I.showing || queue.length || uiBusy()) return;
-  const b = bahnB(); if (!b) return; const [x, y] = bCenter(b), T = QT('bahnsteig'); K.wmBusy = 1;
-  const talk = () => k2say(T.wilma, { auto: 1, szene: 1, tbk: 'K2.bahnsteig.wilma', choices: T.choices.map((c, i) => ({ id: 'w' + i, label: tx(c), run: () => k2say([T.answers[i]].concat(T.riss), { auto: 1, after: () => { F.wm_henry = 1; K.wmBusy = 0; } }) })) });
+  const K = k2(), F = G.S.flags, h = G.S.time * 24; if (!K.bahnNah || F.wm_henry || LAUF.wm) return; if (!(h >= 21.66 || h < 2.5)) return; if (K.bahnFast) { K.bahnFast = 0; try { G.setSpeed(1); } catch (e) { /* egal */ } } if (I.showing || queue.length || uiBusy()) return;
+  const b = bahnB(); if (!b) return; const [x, y] = bCenter(b), T = QT('bahnsteig'); LAUF.wm = 1;
+  const talk = () => k2say(T.wilma, { auto: 1, szene: 1, tbk: 'K2.bahnsteig.wilma', choices: T.choices.map((c, i) => ({ id: 'w' + i, label: tx(c), run: () => k2say([T.answers[i]].concat(T.riss), { auto: 1, after: () => { F.wm_henry = 1; LAUF.wm = 0; } }) })) });
   try { const fw = I.freiNahe ? I.freiNahe(x, y) : [x, y]; G.wilmaAt(fw[0], fw[1] - 4, 90); } catch (e) { /* egal */ }   // nie im Bahnsteig-Gebäude
-  if (window.REGIE && REGIE.enabled) { if (!REGIE.request('k2wilma', () => [['music', 'musik_spuk'], ['camTo', x, y - 6, Math.min(6, Math.max(G.cine.get().z + 1.5, 4)), 2.4], ['sfx', 'geist'], ['wait', 1.4], ['back', 1.6]], { done: talk })) talk(); setTimeout(() => { if (!F.wm_henry && !REGIE.busy && !REGIE.pending && !I.showing) K.wmBusy = 0; }, 70000); }
+  if (window.REGIE && REGIE.enabled) { if (!REGIE.request('k2wilma', () => [['music', 'musik_spuk'], ['camTo', x, y - 6, Math.min(6, Math.max(G.cine.get().z + 1.5, 4)), 2.4], ['sfx', 'geist'], ['wait', 1.4], ['back', 1.6]], { done: talk })) talk(); setTimeout(() => { if (!F.wm_henry && !REGIE.busy && !REGIE.pending && !I.showing) LAUF.wm = 0; }, 70000); }
   else talk();
 }
 function festSheet() {
@@ -400,8 +401,8 @@ let festVoiceT = 0;
 function k2festTick() {
   const K = k2(), F = G.S.flags, T = QT('stadtfest'); if (!K.fest || F.k2_finale) return; const h = G.S.time * 24;
   if (performance.now() - festVoiceT > 14000 && !I.showing && !uiBusy()) { festVoiceT = performance.now(); const v = T.stimmen[(K.voice = ((K.voice || 0) + 1)) % T.stimmen.length]; const w = k2who(v[0]); window.ui && ui.toast && ui.toast((w.who || '') + ': ' + tx(v[1])); }
-  const late = G.S.day > K.fest.day || h >= 21.63; if (!late || K.finBusy || I.showing || queue.length || uiBusy()) return;
-  K.finBusy = 1; k2say(T.f1, { auto: 1, szene: 1, tbk: 'K2.stadtfest.f1', choices: [{ id: 'lampe', label: tx(T.anzuenden), run: () => setTimeout(finale, 200) }] });
+  const late = G.S.day > K.fest.day || h >= 21.63; if (!late || LAUF.fin || I.showing || queue.length || uiBusy()) return;
+  LAUF.fin = 1; k2say(T.f1, { auto: 1, szene: 1, tbk: 'K2.stadtfest.f1', choices: [{ id: 'lampe', label: tx(T.anzuenden), run: () => setTimeout(finale, 200) }] });
 }
 // Szenen-Sperre: solange eine Story-Szene, Kamerafahrt oder Lantern Night läuft, hält lern.js seine Tipps zurück (STORY.scene)
 let sceneFlag = 0;
@@ -432,7 +433,7 @@ function finale() {
   sceneFlag++; let beamT = 0; const beamOn = () => { clearInterval(beamT); beamT = setInterval(() => beam(S1, B1, 110), 180); }, beamOff = () => clearInterval(beamT);
   const light = () => { if (sb) { sb.v = 1; try { VIEW.changed('b', sb); } catch (e) { /* egal */ } } beam(S1, B1, 160); beamOn(); try { window.SND && SND.jingle && SND.jingle('kapitel', 'aufgabe'); } catch (e) { /* egal */ } for (let i = 0; i < 40; i++) SIM.addP('spark', S1[0] + (Math.random() - 0.5) * 30, S1[1] + 20, { z: 18 + Math.random() * 10, vx: (Math.random() - 0.5) * 50, vz: 20 + Math.random() * 30, life: 1.2, col: i % 2 ? '#ffd27a' : '#ffffff' }); };
   const east = [Math.min(SIM.MW - 4, (rh || { x: 20 }).x + 34) * 16, 20 * 16];
-  const end = () => { beamOff(); try { G.addHerz(10); } catch (e) { /* egal */ } F.k2_finale = 1; K.finBusy = 0; sceneFlag = Math.max(0, sceneFlag - 1);
+  const end = () => { beamOff(); try { G.addHerz(10); } catch (e) { /* egal */ } F.k2_finale = 1; LAUF.fin = 0; sceneFlag = Math.max(0, sceneFlag - 1);
     const fin = () => window.ui && ui.toast && ui.toast(tx(T.f8));
     if (window.REGIE && REGIE.enabled && REGIE.play([['camTo', C1[0], C1[1] - 30, Math.max(2.5, z - 1), 2], ['call', () => { fireworks(C1[0], C1[1] - 10, 3200); try { window.SND && SND.jingle && SND.jingle('kapitel', 'aufgabe'); } catch (e) { /* egal */ } }], ['text', T.f8, 3.4], ['back', 1.8]], { done: fin })) return;
     fireworks(C1[0], C1[1] - 10, 3000); fin(); };
