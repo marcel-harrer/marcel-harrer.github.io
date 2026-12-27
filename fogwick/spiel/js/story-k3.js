@@ -119,7 +119,7 @@ function k3wo(q) {
     const see = areaDa('see') && !GEBIET.has('see'); return see && H.hotelSee ? x('hotelSee') : x('hotel'); }
   if (id === 'nell') return stufeOk(5) ? x('nell') : x('wachsen');
   if (id === 'stadtbus') return NEED.halte(3)[0] >= 3 ? x('wachsen') : x('stadtbus');
-  if (id === 'mittelstadt') { if (!bOfT('hotel') && H.hotelPlatz && window.K3BAU && K3BAU.sternOffen && K3BAU.sternOffen()) return x('hotelPlatz'); return x('wachsen'); }   // HOTFIX-FALL5: Grand fehlt (abgerissen) → Hinweis auf Rosies Bau-Stern
+  if (id === 'mittelstadt') { if (!bOfT('hotel') && H.hotelPlatz && window.K3BAU && K3BAU.sternOffen && K3BAU.sternOffen()) return x('hotelPlatz'); if (stufeOk(6) && NEED.lvl('hotel', 2)[0] < 1) return x('hotelStufe'); /* 35-KAP: sonst stand hier weiter „Wohnhäuser bauen“ */ return x('wachsen'); }   // HOTFIX-FALL5: Grand fehlt (abgerissen) → Hinweis auf Rosies Bau-Stern
   if (id === 'schluessel') return [['key_rosie', 'keyR'], ['key_victor', 'keyV'], ['key_alma', 'keyA']].map(([f, k]) => (F[f] ? '✓ ' : '○ ') + x(k)).join(' · ');
   if (id === 'abendzug') return !festOffen() /* K3-P7 */ ? x('festNacht') : x('fest');
   return x(id);
@@ -314,6 +314,7 @@ function orte(q) {
   if (id === 'hotel') { const b = bOfT('hotel') || bOfT('hotelruine'); if (b) addB('hotel', b); else if (window.K3BAU && K3BAU.sternOffen && K3BAU.sternOffen()) { const r = bOfT('rathaus'); add('hotel', r ? bCenter(r) : [21 * 16, 15 * 16], () => K3BAU.platzWaehlen()); }   // TEST27: Bau-Stern → Knopf öffnet die Platzwahl
     else { const p = ort('hotel'); add('hotel', p, () => { camTo(p); setTimeout(() => { try { window.K3WELT && K3WELT.tap('hotel'); } catch (e) { /* egal */ } }, 80); }); } }   // HOTFIX-HOTEL: Ziel-Zeichen liegt auf der Ruine → öffnet jetzt das Ruinen-Fenster (vorher nur Kamera, Tipp „verschluckt“)
   if (id === 'nell' && stufeOk(5)) addB('hotel', bOfT('hotel'));
+  if (id === 'mittelstadt' && NEED.lvl('hotel', 2)[0] < 1) addB('hotel', bOfT('hotel'));   /* 35-KAP */
   if (id === 'thorne') addB('bus', bOfT('bushalt'));
   if (id === 'versammlung' && platzDa() && !G.S.stat.versammlung) addB('rathaus', bOfT('rathaus'));
   if (id === 'weiche') { const p = ort('werktor'); add('werk', p, () => { camTo(p); tapOrt('werktor'); }); }
