@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Fogwick – HD-Test</title>
+<link rel="icon" href="data:,">
+<!-- 34-GL: Messseite für echte Geräte. Lädt das Spiel in einem Rahmen mit einer Teststadt (nur im Arbeitsspeicher), misst normal / HD wie bisher / HD mit Grafikkarte
+     bei drei Zoomstufen stehend und schwenkend und zeigt eine Tabelle. Der Spielstand wird nie geschrieben: im Rahmen sind alle Schreibzugriffe auf den Speicher
+     umgeleitet (nur Arbeitsspeicher), vorher/nachher wird der echte Speicher Zeichen für Zeichen verglichen. -->
+<style>
+@font-face{font-family:Px;src:url(font/pixelify-600.woff2) format('woff2');font-weight:400 700;font-display:swap}
+@font-face{font-family:Px;src:url(font/pixelify-5.woff2) format('woff2');font-weight:400 700;font-display:swap;unicode-range:U+0035}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1414;color:#3a2410;font:15px/1.35 Px,ui-monospace,monospace;-webkit-text-size-adjust:100%}
+body{background:radial-gradient(120% 90% at 50% 0,#2a4a4a,#0b1414 70%)}
+#rahmen{position:fixed;left:0;top:0;width:100%;height:100%;border:0;display:block;background:#0b1414}
+#sperre{position:fixed;inset:0;z-index:5;touch-action:none}
+.karte{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;width:min(94vw,540px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);display:flex;flex-direction:column;gap:8px;
+  background:linear-gradient(#f7e8c4,#f1dcab);border:4px solid #8a5228;border-radius:14px;box-shadow:0 0 0 2px #5a3010,inset 0 3px 0 #fff6dc,0 6px 0 2px rgba(45,22,6,.4),0 10px 22px rgba(30,15,4,.45);padding:12px 14px}
+.karte h1{margin:0;font-size:22px;line-height:1.15;text-align:center;color:#5a3010}
+.karte p{margin:0;text-align:center}
+.klein{font-size:13px;color:#6a4a2a}
+.roll{overflow:auto;-webkit-overflow-scrolling:touch;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:8px}
+button{font:inherit;color:#fff6dc;background:#7a5a1c;border:2px solid #e0b84a;border-radius:8px;box-shadow:0 3px 0 #2a1c08,inset 0 2px 0 #b88a2e;min-height:44px;padding:6px 14px;cursor:pointer}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #2a1c08}
+button.gross{font-size:24px;min-height:68px;width:100%;background:#2e7d4a;border-color:#8fe0a0;box-shadow:0 4px 0 #123a20,inset 0 2px 0 #4aa86a}
+button.neben{background:#f7e8c4;color:#5a3010;border-color:#8a5228;box-shadow:0 3px 0 #5a3010,inset 0 2px 0 #fff6dc}
+.reihe{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;flex:0 0 auto}.reihe button{flex:1 1 130px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:3px 5px;text-align:center;border-bottom:1px solid rgba(138,82,40,.3);white-space:nowrap}
+th{color:#5a3010;font-weight:700;border-bottom:2px solid rgba(138,82,40,.5)}
+td:first-child,th:first-child{text-align:left}
+.gut{color:#1e6a34;font-weight:700}.mittel{color:#9a6a00;font-weight:700}.schlecht{color:#a8281c;font-weight:700}
+.urteil{background:#fff6dc;border:2px solid #8a5228;border-radius:8px;padding:6px 8px;font-size:16px;text-align:center;color:#3a2410}
+.info{font-size:12.5px;color:#5a4028;text-align:left;word-break:break-word;white-space:normal}
+.ok{color:#1e6a34;font-weight:700;text-align:center}.warn{color:#a8281c;font-weight:700;text-align:center}
+textarea{width:100%;height:90px;font:12px/1.3 ui-monospace,monospace;background:#fff6dc;color:#3a2410;border:2px solid #8a5228;border-radius:6px;padding:4px}
+#hud{position:fixed;left:50%;top:max(6px,env(safe-area-inset-top));transform:translateX(-50%);z-index:20;width:min(94vw,420px);background:linear-gradient(#f7e8c4,#f1dcab);border:3px solid #8a5228;border-radius:12px;box-shadow:0 0 0 2px #5a3010,0 4px 10px rgba(30,15,4,.5);padding:6px 10px;display:flex;flex-direction:column;gap:4px}
+#hud .z{display:flex;gap:8px;align-items:center;justify-content:space-between}
+#hud b{font-size:17px;color:#5a3010}
+#hud button{min-height:34px;padding:2px 10px;font-size:14px}
+.balken{height:8px;background:#d8c090;border:1px solid #8a5228;border-radius:5px;overflow:hidden}.balken i{display:block;height:100%;width:0;background:#2e7d4a;transition:width .3s}
+@media (max-height:430px){.karte{padding:8px 12px;gap:5px}.karte h1{font-size:18px}button.gross{min-height:50px;font-size:20px}table{font-size:13px}th,td{padding:2px 5px}}
+@media (max-width:370px){table{font-size:12.5px}th,td{padding:3px 3px}}
+</style>
+</head>
+<body>
+<div class="karte" id="start">
+  <h1>Fogwick – HD-Test</h1>
+  <div class="roll">
+    <p>Misst in etwa 1½ Minuten, wie flüssig die feine HD-Grafik auf diesem Gerät läuft – normal, HD wie bisher und HD über die Grafikkarte.</p>
+    <p class="klein">Es wird eine Teststadt gebaut, die nur im Arbeitsspeicher lebt. <b>Dein Spielstand wird nicht angefasst</b> – das wird am Ende geprüft und angezeigt.</p>
+    <p class="klein">Bitte während des Tests nichts antippen und das Gerät nicht drehen.</p>
+  </div>
+  <button class="gross" id="los">Test starten</button>
+</div>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id), wait = ms => new Promise(r => setTimeout(r, ms)), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// ---------- Speicher: Abbild + Prüfsumme (echter localStorage dieser Seite) ----------
+function abbild() { const o = {}; try { const ls = window.localStorage; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); o[k] = ls.getItem(k); } } catch (e) { /* kein Speicher */ } return o; }
+function summe(o) { let h = 0x811c9dc5, n = 0; for (const k of Object.keys(o).sort()) { const s = k + '\u0001' + o[k] + '\u0002'; n += s.length; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } } return (h >>> 0).toString(16).padStart(8, '0') + '/' + n; }
+function gleich(a, b) { const ka = Object.keys(a), kb = Object.keys(b); if (ka.length !== kb.length) return false; for (const k of ka) if (a[k] !== b[k]) return false; return true; }
+// Läuft im Rahmen VOR allen Spiel-Dateien: jeder Schreibzugriff (setItem/removeItem/clear, local und session) landet nur im Arbeitsspeicher; Lesen sieht zuerst das Geschriebene, sonst den echten Stand.
+// Album-Datenbank (IndexedDB) ist im Rahmen abgeschaltet.
+const SPERRE = '(' + function () {
+  var SP = Storage.prototype, g0 = SP.getItem, M = new Map(), Z = { set: 0, del: 0, clr: 0 }, DEL = {};
+  var mem = function (st) { var m = M.get(st); if (!m) { m = { all: false, d: new Map() }; M.set(st, m); } return m; };
+  SP.getItem = function (k) { var m = mem(this); k = String(k); if (m.d.has(k)) { var v = m.d.get(k); return v === DEL ? null : v; } return m.all ? null : g0.call(this, k); };
+  SP.setItem = function (k, v) { Z.set++; mem(this).d.set(String(k), String(v)); };
+  SP.removeItem = function (k) { Z.del++; mem(this).d.set(String(k), DEL); };
+  SP.clear = function () { Z.clr++; var m = mem(this); m.all = true; m.d.clear(); };
+  try { Object.defineProperty(window, 'indexedDB', { get: function () { return undefined; }, configurable: true }); } catch (e) { /* bleibt dann, wird vom Test nicht benutzt */ }
+  window.__HDTEST = Z;
+} + ')();';
+// ---------- Gerät ----------
+function geraet(W) {
+  const ua = navigator.userAgent, d = {};
+  d.os = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iOS ' + ((ua.match(/OS (\d+[_\d]*)/) || [])[1] || '').replace(/_/g, '.') : /Android/.test(ua) ? 'Android ' + ((ua.match(/Android ([\d.]+)/) || [])[1] || '') : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '?';
+  d.browser = (ua.match(/(Edg|OPR|SamsungBrowser|Firefox|FxiOS|CriOS|Chrome)\/([\d]+)/) || ua.match(/(Version)\/([\d.]+).*Safari/) || []).slice(1, 3).join(' ').replace('Version', 'Safari').replace('CriOS', 'Chrome').replace('Edg', 'Edge') || '?';
+  d.modell = (ua.match(/Android [\d.]+; ([^;)]+)/) || [])[1] || '';
+  d.bild = innerWidth + '×' + innerHeight + ' · DPR ' + (+devicePixelRatio.toFixed(2)) + ' (' + Math.round(innerWidth * devicePixelRatio) + '×' + Math.round(innerHeight * devicePixelRatio) + ' Pixel)';
+  d.kerne = navigator.hardwareConcurrency || '?'; d.ram = navigator.deviceMemory ? navigator.deviceMemory + ' GB' : '?';
+  d.gpu = '?'; try { const c = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl'); if (c) { const x = c.getExtension('WEBGL_debug_renderer_info'); d.gpu = String((x && c.getParameter(x.UNMASKED_RENDERER_WEBGL)) || c.getParameter(c.RENDERER)); const l = c.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); } else d.gpu = 'kein WebGL'; } catch (e) { d.gpu = '?'; }
+  d.touch = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
+  return d;
+}
+// ---------- Ablauf ----------
+let ABBRUCH = false, hud = null;
+function hudZeig(txt, fps, teil) {
+  if (!hud) { hud = document.createElement('div'); hud.id = 'hud'; hud.innerHTML = '<div class="z"><b id="h-t"></b><button id="h-x" class="neben">Abbrechen</button></div><div class="z klein"><span id="h-s"></span><span id="h-f"></span></div><div class="balken"><i id="h-b"></i></div>'; document.body.appendChild(hud); $('h-x').onclick = () => { ABBRUCH = true; }; }
+  $('h-t').textContent = 'HD-Test'; $('h-s').textContent = txt; $('h-f').textContent = fps == null ? '' : fps + ' FPS'; $('h-b').style.width = Math.round(teil * 100) + '%';
+}
+async function bis(fn, ms, was) { const t = performance.now(); for (;;) { let v = null; try { v = fn(); } catch (e) { v = null; } if (v) return v; if (ABBRUCH) throw new Error('abgebrochen'); if (performance.now() - t > ms) throw new Error(was); await wait(100); } }
+// misst sek Sekunden lang die Bilder im Spiel-Rahmen; je Bild darf schwenk(dt) die Kamera bewegen
+function messen(W, sek, jeBild) {
+  return new Promise(res => { let n = 0, mx = 0, t0 = 0, l = 0; const T = [];
+    const f = t => { if (!t0) { t0 = l = t; } else { const d = t - l; l = t; n++; T.push(d); if (d > mx) mx = d; if (jeBild) try { jeBild(d / 1000); } catch (e) { /* egal */ } }
+      if (t - t0 < sek * 1000 && !ABBRUCH) W.requestAnimationFrame(f); else { T.sort((a, b) => a - b); const dur = (l - t0) / 1000 || 1; res({ fps: n / dur, max: mx, tief: T.length ? 1000 / T[Math.min(T.length - 1, Math.floor(T.length * 0.95))] : 0 }); } };
+    W.requestAnimationFrame(f); });
+}
+async function lauf() {
+  ABBRUCH = false; const vor = abbild(), s0 = summe(vor), ger = geraet(), t00 = Date.now();
+  $('start').hidden = true; const alt = $('erg'); if (alt) alt.remove();
+  const fr = document.createElement('iframe'); fr.id = 'rahmen'; fr.setAttribute('scrolling', 'no'); document.body.appendChild(fr);
+  const sp = document.createElement('div'); sp.id = 'sperre'; document.body.appendChild(sp);
+  const R = { zeilen: [], ger, gl: {}, fehler: '', stufe: '?', spiel: '' };
+  try {
+    hudZeig('Spiel lädt …', null, 0.02);
+    let html = await (await fetch('index.html?hd=' + Date.now(), { cache: 'no-store' })).text();
+    const i = html.indexOf('<head>'); if (i < 0) throw new Error('index.html unerwartet');
+    html = html.slice(0, i + 6) + '<script>' + SPERRE + '<\/script>' + html.slice(i + 6);
+    const D = fr.contentDocument; D.open(); D.write(html); D.close();
+    const W = fr.contentWindow;
+    await bis(() => W.__HDTEST && W.G && W.SIM && W.DEV && W.DEV.bigCity && W.NAH && W.G.S && W.G.cine, 90000, 'Spiel hat nicht geladen');
+    await wait(600);
+    const safe = f => { try { return f(); } catch (e) { return null; } };
+    // Ruhe: keine Meldungen, Lern-Tipps, Regie, Album
+    const still = () => { safe(() => { if (W.ui && W.ui.toast) W.ui.toast = () => { }; }); safe(() => { if (W.LERN) W.LERN.off = true; }); safe(() => { if (W.REGIE) W.REGIE.enabled = false; });
+      safe(() => { const A = W.ALBUM; if (A) { A.leeren = () => Promise.resolve(); A.snap = () => null; A.stadt = () => null; A.text = () => null; A.klick = () => null; } }); safe(() => { if (W.SND && W.SND.play) W.SND.play = () => { }; }); };
+    still();
+    hudZeig('Teststadt wird gebaut …', null, 0.08);
+    await Promise.race([Promise.resolve(W.DEV.bigCity(3, { bench: true, pop: 700 })), wait(60000)]);
+    still(); if (ABBRUCH) throw new Error('abgebrochen');
+    safe(() => W.ui && W.ui.close && W.ui.close()); safe(() => W.G.cine.start()); safe(() => W.G.setRain(false)); safe(() => W.G.setTime(0.45)); safe(() => W.G.setSpeed(1));
+    const st = D.createElement('style'); st.textContent = 'body>*:not(canvas){visibility:hidden!important}'; D.head.appendChild(st);   // nur das Spielbild, keine Fenster/Knöpfe
+    R.stufe = safe(() => W.GQ.lvl) || '?'; R.leute = safe(() => W.G.S.people.length) || 0; R.bauten = safe(() => W.G.S.b.length) || 0;
+    // Stadtmitte + Zoom-Grenzen
+    const S = W.G.S; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const b of S.b) { const d = safe(() => W.SIM.DB(b)) || { w: 1, h: 1 }; x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + (d.w || 1)); y1 = Math.max(y1, b.y + (d.h || 1)); }
+    if (x0 > x1) { x0 = 0; y0 = 0; x1 = W.SIM.MW; y1 = W.SIM.MH; } const mx = (x0 + x1) * 8, my = (y0 + y1) * 8, rad = Math.max(40, Math.min(160, Math.min(x1 - x0, y1 - y0) * 4));
+    const cam = (x, y, z) => W.G.cine.set(x, y, z), g0 = W.G.cine.get(); cam(mx, my, 0.001); await wait(120); const zmin = W.G.cine.get().z; cam(mx, my, 999); await wait(120); const zmax = W.G.cine.get().z; void g0;
+    const ZO = [['weit', zmin], ['3', Math.min(zmax, Math.max(zmin, 3))], ['4,5', Math.min(zmax, Math.max(zmin, 4.5))]];
+    const MODI = [['normal', 'Normal'], ['hd2d', 'HD wie bisher'], ['hdgl', 'HD Grafikkarte']];
+    const SEK = 2, total = ZO.length * MODI.length * 2; let done = 0;
+    const GLOK = !!(W.NAHGL && W.NAHGL.an);
+    for (const [zn, z] of ZO) {
+      let ph = 0; const mitte = () => cam(mx, my, z); mitte(); await wait(700);
+      const zEcht = +W.G.cine.get().z.toFixed(2);
+      for (const [mk, mn] of MODI) {
+        if (ABBRUCH) throw new Error('abgebrochen');
+        const row = { zoom: zn, z: zEcht, modus: mk, name: mn, steht: null, schwenkt: null, hinweis: '' };
+        safe(() => W.NAHGL && W.NAHGL.an(mk === 'hdgl')); W.NAH.off = mk === 'normal'; W.NAH.force(mk === 'normal' ? 0 : 1); mitte();
+        if (mk === 'hd2d') { hudZeig('Zoom ' + zn + ' · HD wird aufgebaut …', null, done / total); const t = performance.now(); await wait(1500); while (performance.now() - t < 7000 && !ABBRUCH) { const q = safe(() => W.NAH.stats) || {}; if (!q.queueM && performance.now() - t > 2500) break; await wait(250); } }
+        else await wait(mk === 'hdgl' ? 1500 : 900);
+        if (mk === 'hdgl') { const g = safe(() => W.NAHGL && W.NAHGL.stats); if (!GLOK) row.hinweis = 'nicht eingebaut'; else if (!g || !g.on) row.hinweis = (g && (g.dead || (g.lost ? 'Kontext verloren' : ''))) || 'aus'; else if (!g.frames || g.fallback) row.hinweis = g.fallback || 'zeichnet nicht'; if (g) { R.gl = { gpu: g.gpu, mb: g.mb, cap: g.capMb, f32: g.f32, layers: g.layers, dead: g.dead, lost: g.lost }; } }
+        if (mk !== 'normal' && !(W.NAH.alpha > 0)) row.hinweis = row.hinweis || 'HD nicht aktiv';
+        const f0 = mk === 'hdgl' ? (safe(() => W.NAHGL.stats.frames) || 0) : 0;
+        for (const sw of [0, 1]) {
+          hudZeig('Zoom ' + zn + ' · ' + mn + ' · ' + (sw ? 'schwenkt' : 'steht'), row.steht ? Math.round(row.steht.fps) : null, done / total);
+          const m = await messen(W, SEK, sw ? dt => { ph += dt * 0.5; cam(mx + Math.sin(ph) * rad, my + Math.cos(ph * 0.7) * rad, z); } : null);
+          row[sw ? 'schwenkt' : 'steht'] = m; done++; if (ABBRUCH) throw new Error('abgebrochen');
+        }
+        if (mk === 'hdgl' && !row.hinweis) { const g = safe(() => W.NAHGL.stats) || {}; if ((g.frames || 0) - f0 < 3) row.hinweis = g.fallback || g.dead || 'zeichnet nicht'; R.gl.mb = Math.max(R.gl.mb || 0, g.mb || 0); R.gl.lost = g.lost; }
+        R.zeilen.push(row);
+      }
+    }
+    R.spiel = safe(() => { const c = D.getElementById('game'); return c.width + '×' + c.height; }) || '';
+    R.schreib = Object.assign({}, W.__HDTEST);
+  } catch (e) { R.fehler = String(e && e.message || e); }
+  // Rahmen weg, Speicher prüfen
+  try { const W = fr.contentWindow; if (W && W.__HDTEST && !R.schreib) R.schreib = Object.assign({}, W.__HDTEST); } catch (e) { /* egal */ }
+  fr.remove(); sp.remove(); if (hud) { hud.remove(); hud = null; }
+  await wait(150);
+  const nach = abbild(); R.s0 = s0; R.s1 = summe(nach); R.gleich = gleich(vor, nach); R.dauer = Math.round((Date.now() - t00) / 1000);
+  zeig(R);
+}
+// ---------- Ergebnis ----------
+const kl = v => v >= 29.5 ? 'gut' : v >= 24 ? 'mittel' : 'schlecht', rd = m => m ? Math.round(m.fps) : '–';
+function urteil(R) {
+  if (R.fehler && !R.zeilen.length) return 'Der Test konnte nicht laufen (' + R.fehler + ').';
+  const von = (z, m) => R.zeilen.find(r => r.zoom === z && r.modus === m), mi = r => r && r.steht && r.schwenkt ? Math.min(r.steht.fps, r.schwenkt.fps) : 0;
+  const gl = ['weit', '3', '4,5'].map(z => von(z, 'hdgl')), bad = gl.find(r => r && r.hinweis);
+  if (!gl[0] || bad) return 'Die Grafikkarten-Variante läuft auf diesem Gerät nicht (' + ((bad && bad.hinweis) || 'nicht gemessen') + ') – HD bleibt hier wie bisher.';
+  const v = gl.map(mi), ok = v.map(x => x >= 29.5), n0 = mi(von('weit', 'normal')), alt = ['weit', '3', '4,5'].map(z => mi(von(z, 'hd2d')));
+  let s;
+  if (ok[0] && ok[1] && ok[2]) s = 'HD über die Grafikkarte läuft hier in jedem Zoom flüssig (mindestens ' + Math.round(Math.min(v[0], v[1], v[2])) + ' FPS).';
+  else if (ok[1] && ok[2]) s = 'HD über die Grafikkarte läuft hier ab Zoom 3 flüssig (' + Math.round(v[1]) + ' FPS), ganz herausgezoomt nicht (' + Math.round(v[0]) + ' FPS' + (n0 < 29.5 ? ', schon ohne HD nur ' + Math.round(n0) : '') + ').';
+  else if (ok[2]) s = 'HD über die Grafikkarte läuft hier nur nah herangezoomt flüssig (Zoom 4,5: ' + Math.round(v[2]) + ' FPS, Zoom 3: ' + Math.round(v[1]) + ').';
+  else s = 'HD ist auf diesem Gerät auch über die Grafikkarte zu langsam (Zoom 4,5: ' + Math.round(v[2]) + ' FPS).';
+  const besser = v.filter((x, i) => x > alt[i] * 1.15).length; s = s.replace(/\.$/, '') + (besser >= 2 ? ' – klar schneller als bisher.' : besser === 0 ? ' – kein Gewinn gegenüber bisher.' : '.');
+  return s;
+}
+function text(R) {
+  const L = ['Fogwick HD-Test · ' + new Date().toLocaleString('de-AT'), 'Urteil: ' + urteil(R), '', 'Zoom | Modus | FPS steht / schwenkt | längstes Bild ms | Hinweis'];
+  for (const r of R.zeilen) L.push((r.zoom + ' (' + r.z + ')').padEnd(11) + '| ' + r.name.padEnd(15) + '| ' + (rd(r.steht) + ' / ' + rd(r.schwenkt)).padEnd(9) + '| ' + (r.steht ? Math.round(Math.max(r.steht.max, r.schwenkt ? r.schwenkt.max : 0)) : '–') + ' | ' + (r.hinweis || ''));
+  const g = R.ger, q = R.gl || {};
+  L.push('', 'Gerät: ' + [g.os, g.browser, g.modell].filter(Boolean).join(' · ') + ' · ' + g.kerne + ' Kerne · RAM ' + g.ram + (g.touch ? ' · Touch' : ' · Maus'), 'Grafikkarte: ' + (q.gpu || g.gpu), 'Bildschirm: ' + g.bild + ' · Spielbild zuletzt ' + (R.spiel || '?') + ' · Grafikstufe ' + R.stufe,
+    'Teststadt: ' + (R.bauten || '?') + ' Gebäude, ' + (R.leute || '?') + ' Einwohner · Dauer ' + R.dauer + ' s', 'Grafikkarten-Speicher: ' + (q.mb != null ? q.mb + ' MB (Deckel Kacheln ' + q.cap + ' MB' + (q.f32 === false ? ', halbe Genauigkeit' : '') + ')' : '–') + (q.lost ? ' · Kontext-Verluste: ' + q.lost : ''),
+    'Spielstand: ' + (R.gleich ? 'unverändert' : 'VERÄNDERT!') + ' (Prüfsumme vorher ' + R.s0 + ', nachher ' + R.s1 + '; abgefangene Schreibzugriffe: ' + (R.schreib ? R.schreib.set + R.schreib.del + R.schreib.clr : '?') + ')');
+  if (R.fehler) L.push('Abbruch/Fehler: ' + R.fehler);
+  return L.join('\n');
+}
+function zeig(R) {
+  const c = document.createElement('div'); c.className = 'karte'; c.id = 'erg'; const g = R.ger, q = R.gl || {};
+  let rows = ''; let last = '';
+  for (const r of R.zeilen) { const a = r.steht ? r.steht.fps : 0, b = r.schwenkt ? r.schwenkt.fps : 0;
+    rows += '<tr><td>' + (r.zoom !== last ? '<b>' + esc(r.zoom) + '</b>' : '') + '</td><td style="text-align:left">' + esc(r.name) + (r.hinweis ? '<br><span class="klein schlecht">' + esc(r.hinweis) + '</span>' : '') + '</td><td class="' + kl(a) + '">' + rd(r.steht) + '</td><td class="' + kl(b) + '">' + rd(r.schwenkt) + '</td></tr>'; last = r.zoom; }
+  c.innerHTML = '<h1>Ergebnis HD-Test</h1><div class="urteil">' + esc(urteil(R)) + '</div><div class="roll">'
+    + (R.zeilen.length ? '<table><tr><th>Zoom</th><th style="text-align:left">Modus</th><th>steht</th><th>schwenkt</th></tr>' + rows + '</table><p class="klein">Bilder pro Sekunde (FPS). Grün ab 30.</p>' : '')
+    + '<div class="info"><b>Gerät:</b> ' + esc([g.os, g.browser, g.modell].filter(Boolean).join(' · ')) + ' · ' + esc(g.kerne) + ' Kerne<br><b>Grafikkarte:</b> ' + esc(q.gpu || g.gpu) + '<br><b>Größe:</b> ' + esc(g.bild) + ' · Stufe ' + esc(R.stufe) + (q.mb != null ? '<br><b>Speicher Grafikkarte:</b> ' + esc(q.mb) + ' MB' : '') + '</div>'
+    + '<div class="' + (R.gleich ? 'ok' : 'warn') + '">' + (R.gleich ? 'Spielstand unverändert ✓' : 'Achtung: Speicher hat sich geändert!') + ' <span class="klein">(' + esc(R.s0) + ')</span></div>'
+    + (R.fehler ? '<div class="warn">' + esc(R.fehler === 'abgebrochen' ? 'Test abgebrochen (Teil-Ergebnis)' : R.fehler) + '</div>' : '')
+    + '<textarea id="e-t" readonly hidden></textarea></div>'
+    + '<div class="reihe"><button id="e-k">Ergebnis kopieren</button><button id="e-n" class="neben">Nochmal</button><button id="e-s" class="neben">Zum Spiel</button></div>';
+  document.body.appendChild(c); const T = text(R); window.__HDERG = R; window.__HDTXT = T;
+  $('e-k').onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(T); ok = true; } catch (e) { ok = false; }
+    if (!ok) { const ta = $('e-t'); ta.hidden = false; ta.value = T; ta.focus(); ta.select(); try { ok = document.execCommand('copy'); } catch (e) { ok = false; } if (ok) ta.hidden = true; }
+    $('e-k').textContent = ok ? 'Kopiert ✓ – in den Chat einfügen' : 'Text unten markieren + kopieren'; };
+  $('e-n').onclick = () => { c.remove(); lauf(); };
+  $('e-s').onclick = () => { location.href = 'index.html'; };
+}
+$('los').onclick = () => lauf();
+if (/[?&]auto=1\b/.test(location.search)) lauf();
+})();
+</script>
+</body>
+</html>

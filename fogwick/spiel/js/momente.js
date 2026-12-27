@@ -411,7 +411,7 @@ body.mo-foto #mo-fbar{display:flex}
   }
   function menuHook() {
     if ($('mo-fotob')) return; const anchor = $('kdev') || $('kgfx') || $('snd'); if (!anchor) return;
-    const b = document.createElement('button'); b.id = 'mo-fotob'; b.className = 'ghost'; b.textContent = L2('Foto-Modus', 'Photo mode'); b.onclick = () => fotoOn(); anchor.insertAdjacentElement('afterend', b);
+    const b = document.createElement('button'); b.id = 'mo-fotob'; b.className = 'ghost'; b.textContent = L2('Foto-Modus', 'Photo mode'); b.onclick = () => (window.FOTO && FOTO.open ? FOTO.open() : fotoOn()); try { if (window.FOTO && FOTO.symbol) b.prepend(FOTO.symbol()); } catch (e) { /* egal */ } /* 34-HD: neuer HD-Foto-Modus (foto.js) mit Kamera-Symbol */ anchor.insertAdjacentElement('afterend', b);
   }
   function wrapMenu() {
     const u = window.ui; if (!u || typeof u.menu !== 'function') return false; if (u.menu._mom) return true;
@@ -481,8 +481,9 @@ body.mo-foto #mo-fbar{display:flex}
   }
   function loop(ts) {
     requestAnimationFrame(loop); const rdt = Math.min(0.1, (ts - last) / 1000 || 0); last = ts;
+    if (window.FOTO && FOTO.rechnet) return;   /* 34-HD: Foto rechnet – zeichne() kommt am Ende einmal */
     if (off || !window.G || !G.S || !G.view || !window.SIM || !SIM.S || !A()) return; if (!ensureCanvas()) return;
-    const t0 = performance.now(); try { tick(rdt); draw(rdt); } catch (e) { if (errN++ < 3) console.warn('MOMENTE', e); } ms = ms * 0.95 + (performance.now() - t0) * 0.05;
+    const t0 = performance.now(); try { tick(rdt); if (window.FOTO && FOTO.mitZeit) FOTO.mitZeit(() => draw(rdt)); else draw(rdt); /* 34-HD */ } catch (e) { if (errN++ < 3) console.warn('MOMENTE', e); } ms = ms * 0.95 + (performance.now() - t0) * 0.05;
   }
   addEventListener('resize', () => { if (foto.on) drawFrame(); });
   addCss(); hookEvents(); if (!wrapMenu()) { let n = 0; const iv = setInterval(() => { if (wrapMenu() || ++n > 40) clearInterval(iv); }, 250); }
@@ -490,6 +491,7 @@ body.mo-foto #mo-fbar{display:flex}
 
   // ---------- Schnittstelle (auch für Tests) ----------
   window.MOMENTE = {
+    zeichne() { if (ensureCanvas()) draw(0); return cv; },   /* 34-HD: Foto (foto.js) – Enten, Schneemänner, Regenbogen … in Foto-Größe */
     get state() { return { ducks: ducks.length, ponds: ponds.length, puffs: puffs.length, flies: flies.length, rb: !!rb, star: star ? { t: star.t } : null, feeds: feeds.length, crumbs: crumbs.length, sm: (M() || {}).sm, foto: foto.on, gz: (M() || {}).gz }; },
     force(kind) {
       if (kind === 'rainbow') return !!rainbowStart(); if (kind === 'star') return !!starStart(); if (kind === 'snow') return (G.S.snow || 0) >= 0.3 ? buildSnowman(true) : null;   // 28-WINTER

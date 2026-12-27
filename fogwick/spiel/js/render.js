@@ -642,7 +642,7 @@ function zoomLimits() {
   zFar = Math.min(zMin, Math.max(0.1, Math.min(sw / (W * 1.05), sh / ((H - OY - 24) * 1.05))));   // NEBELRAND: ganz heraus = ganze Karte (alle Gebiete) mit schmalem Wolkenrand (~5 %), je Format – nicht weiter
   { const q = Math.max(1, Math.round(devicePixelRatio || 1)); ZMAX = Math.max(6, Math.floor(clamp(Math.min(sw, sh) / 36, 8, 12) * 1.5 * q / 2) * 2 / q); }   // ZOOMSCHARF: größte Zoomstufe +50 % (PC 18, Handy ~15) – feine Ebene, feine Figuren und gedeckelte Blasen bleiben scharf   // NAH: Zoom-Obergrenze – am PC 12, am Handy so, dass noch gut ein Haus ins Bild passt; immer ein scharfer Schritt
   return Math.max(2, Math.floor(Math.min(sw / 300, sh / 170))); }
-function resize(ax, ay) {
+function resize(ax, ay) { if (FOTOR) return;   /* 34-HD: nach dem Foto (VIEW.foto.aus) */
   if (OVR) { OVR = false; VW = -1; ovLabels(false); }   // Übersicht verlassen (Fenstergröße geändert)
   const sw = innerWidth, sh = innerHeight, base = zoomLimits(); zsBase = base;   // ZOOMSCHARF: Normalgröße der Blasen
   if (!zf) zf = base;
@@ -690,11 +690,11 @@ function zfApply(s, ax, ay, wx, wy) {
 }
 // 28-FLACKERN: Neue Leinwandgröße leert die Leinwand. Kamerafahrten (Regie, Finder …) zoomen außerhalb des Bild-Takts → bis zum nächsten Bild war sie schwarz (ca. 1/3 der Bilder).
 // Darum das alte Bild vorher sichern und sofort wieder hineinzeichnen (gestreckt als Rand, darüber pixelgenau an der neuen Kamera) – kein Schwarz mehr.
-let oldCv = null, oldX = null, oldW = 0, oldH = 0;
-function keepOld(ov) { const w = cvs.width, h = cvs.height; if ((OVR && !ov) || w < 2 || h < 2 || w > 4096 || h > 4096) return false; try { if (!oldCv) { oldCv = document.createElement('canvas'); oldX = oldCv.getContext('2d'); } if (oldCv.width < w || oldCv.height < h) { oldCv.width = Math.max(oldCv.width, w); oldCv.height = Math.max(oldCv.height, h); } oldX.clearRect(0, 0, w, h); oldX.drawImage(cvs, 0, 0); fdW = cvs.style.width; fdH = cvs.style.height; oldW = w; oldH = h; return true; } catch (e) { return false; } }
+let oldHD = null, oldCv = null, oldX = null, oldW = 0, oldH = 0;
+function keepOld(ov) { const w = cvs.width, h = cvs.height; if ((OVR && !ov) || w < 2 || h < 2 || w > 4096 || h > 4096) return false; try { if (!oldCv) { oldCv = document.createElement('canvas'); oldX = oldCv.getContext('2d'); } if (oldCv.width < w || oldCv.height < h) { oldCv.width = Math.max(oldCv.width, w); oldCv.height = Math.max(oldCv.height, h); } oldX.clearRect(0, 0, w, h); oldX.drawImage(cvs, 0, 0); { const nc = !ov && window.NAH && NAH.leinwand; oldHD = nc ? nc : null; }   /* 34-HD */ fdW = cvs.style.width; fdH = cvs.style.height; oldW = w; oldH = h; return true; } catch (e) { return false; } }
 let fdCv = null, fdW = '', fdH = '';   // 28-FLACKERN: Überblend-Leinwand (nur beim Wechsel Übersicht ↔ Pixelbild)
 function fadeOld() { try { if (!fdCv) { fdCv = document.createElement('canvas'); fdCv.id = 'game-fade'; fdCv.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges;opacity:0'; cvs.after(fdCv); }
-  fdCv.width = oldW; fdCv.height = oldH; const g = fdCv.getContext('2d'); g.drawImage(oldCv, 0, 0, oldW, oldH, 0, 0, oldW, oldH); fdCv.style.width = fdW; fdCv.style.height = fdH; fdCv.style.transition = 'none'; fdCv.style.opacity = '1'; void fdCv.offsetWidth;
+  const hk = oldHD ? Math.max(1, Math.round(oldHD.width / oldW)) : 1; fdCv.width = oldW * hk; fdCv.height = oldH * hk; const g = fdCv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(oldCv, 0, 0, oldW, oldH, 0, 0, oldW * hk, oldH * hk); if (oldHD) g.drawImage(oldHD, 0, 0); oldHD = null; /* 34-HD: Übergang in die Übersicht blendet vom feinen Bild aus */ fdCv.style.width = fdW; fdCv.style.height = fdH; fdCv.style.transition = 'none'; fdCv.style.opacity = '1'; void fdCv.offsetWidth;
   fdCv.style.transition = 'opacity .35s ease-out'; requestAnimationFrame(() => requestAnimationFrame(() => { fdCv.style.opacity = '0'; })); } catch (e) { /* egal */ } }
 function putOld(cx0, cy0, stretchOnly) { try { const c = cvs.getContext('2d'); c.imageSmoothingEnabled = false; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.drawImage(oldCv, 0, 0, oldW, oldH, 0, 0, cvs.width, cvs.height); if (!stretchOnly) c.drawImage(oldCv, 0, 0, oldW, oldH, Math.round(cx0 - cam.x), Math.round(cy0 - cam.y), oldW, oldH); } catch (e) { /* egal */ } }
 // nach der Geste: zurück in die Grenzen federn und auf scharfe Stufe (Vielfaches von 1/Gerätepixel) einrasten
@@ -702,7 +702,7 @@ let cineOn = false, cineT = 0, cineZ0 = 1;   // 28-FLACKERN: cineZ0
 function zoomSettle(real) {
   if (cineOn) return;
   if (gest && gest.mode === 'pan2') return; if (zSettleT > 0) { zSettleT -= real; return; }
-  const q0 = Math.max(1, Math.round(devicePixelRatio || 1)), q = window.NAH && zf >= NAH.z0 ? q0 / 2 : q0, /* NAH: in der Nahansicht nur gerade Schritte – dann sind auch die halb so großen Detail-Pixel alle gleich groß und scharf */ tgt = clamp(Math.round(clamp(zf, zMin, ZMAX) * q) / q, Math.ceil(zMin * q) / q, ZMAX);
+  const q0 = Math.max(1, Math.round(devicePixelRatio || 1)), q = window.NAH && zf >= NAH.zGerade /* 34-HD: am PC erst ab 4 – 3 bleibt wählbar */ ? q0 / 2 : q0, /* NAH: in der Nahansicht nur gerade Schritte – dann sind auch die halb so großen Detail-Pixel alle gleich groß und scharf */ tgt = clamp(Math.round(clamp(zf, zMin, ZMAX) * q) / q, Math.ceil(zMin * q) / q, ZMAX);
   if (zf < zMin && !tool /* 31-WUNSCH2 */) { if (zf < zFar) { zf += (zFar - zf) * Math.min(1, real * 9); applyZoom(zAx, zAy); } return; }   // Übersicht: kein Einrasten
   if (Math.abs(tgt - zf) < 0.0005) return;
   zf += (tgt - zf) * Math.min(1, real * 9); if (Math.abs(tgt - zf) < 0.004) zf = tgt; applyZoom(zAx, zAy);
@@ -760,14 +760,14 @@ function fallbackFig(e, fr) {
 function figFrame(e, dir, fr) {
   if (e.kind === 'ghost') return window.CHARS ? CHARS.get('ghost', fr, dir) : null;
   const PA = window.PEOPLEART; if (!PA || !PA.make) return fallbackFig(e, e.moving ? fr : 0);
-  const lk = PEOPLE.lookNow(e); let fig = e._fig; if ((!fig || e._figL !== lk || e._sl2k !== e._sl2) && !(fig && e._spr && figMkT > 1.5)) { const tm = performance.now(); /* 31-PERF4: Aussehenswechsel (Nacht, Regen: alle zugleich) mit Budget – wer schon ein Bild hat, wechselt nach 1,5 ms in den nächsten Bildern */ try { fig = PA.make(lk); if (e._sl2 && window.SLART2) fig = SLART2.figur(lk, e._sl2) || fig; } catch (er) { fig = null; } e._fig = fig; e._figL = lk; e._sl2k = e._sl2; figMkT += performance.now() - tm; }
+  const lk = PEOPLE.lookNow(e); let fig = e._fig; if ((!fig || e._figL !== lk || e._sl2k !== e._sl2) && !(fig && e._spr && figMkT > 1.5 && !FOTOR)) { const tm = performance.now(); /* 31-PERF4: Aussehenswechsel (Nacht, Regen: alle zugleich) mit Budget – wer schon ein Bild hat, wechselt nach 1,5 ms in den nächsten Bildern */ try { fig = PA.make(lk); if (e._sl2 && window.SLART2) fig = SLART2.figur(lk, e._sl2) || fig; } catch (er) { fig = null; } e._fig = fig; e._figL = lk; e._sl2k = e._sl2; figMkT += performance.now() - tm; }
   if (!fig) return fallbackFig(e, e.moving ? fr : 0);   // STADTLEBEN2 S3: Hand-Requisite (PRUEF26: Code war hinter //)
   const state = e.talkT > 0 ? 'talk' : e.moving ? 'walk' : 'idle';
   // Bilder entstehen erst bei Bedarf und kosten Rechenzeit: höchstens 1 neues Bild pro Frame, sonst kurz das letzte Bild der Person zeigen
   // 31-PERF3: „schon erzeugt?“ und das fertige Bild je Figur-Objekt merken (fd/fs, Platz = Zustand·Richtung·Schritt) – spart je Figur und Bild den langen Schlüssel-Text (fig.key = ganzes Aussehen) und die Set-Suche; get() von PEOPLEART/SLART2 merkt sich seine Bilder selbst, Ergebnis gleich
   const fi = (state === 'walk' ? 0 : state === 'idle' ? 16 : 32) + (dir & 3) * 4 + (fr & 3); let fd = fig._d31; if (!fd) { fd = new Uint8Array(48); fig._d31 = fd; fig._s31 = []; }
   if (!fd[fi]) { const gk = (fig.key || '') + '|' + state + dir + (state === 'walk' ? fr : 0);
-    if (!figDone.has(gk)) { if (figBudget < 1 && e._spr) return e._spr; figBudget = 0; figDone.add(gk); } fd[fi] = 1; }
+    if (!figDone.has(gk)) { if (figBudget < 1 && e._spr && !FOTOR) return e._spr; figBudget = 0; figDone.add(gk); } fd[fi] = 1; }
   { const c = fig._s31 && fig._s31[fi]; if (c) return e._spr = c; }
   let sp = null;
   try {
@@ -1240,7 +1240,17 @@ function dynOld(lx, ly, r, c, I, cx, cy) {
   for (let y = Math.max(0, ly - r); y < Math.min(VH, ly + r); y++) for (let x = Math.max(0, lx - r); x < Math.min(VW, lx + r); x++) {
     const qq = ((x - lx) * (x - lx) + (y - ly) * (y - ly) * 2.56) / (r * r); if (qq >= 1) continue; const d = Math.sqrt(qq); const at = (1 - d) ** 2 * I, o = y * VW + x, i = ((y + cy) * W + x + cx) * 3;
     fR[o] += ALIN[ALB[i]] * c[0] * at * 1.6; fG[o] += ALIN[ALB[i + 1]] * c[1] * at * 1.6; fB[o] += ALIN[ALB[i + 2]] * c[2] * at * 1.6; } }
-function render(dt) {
+// 34-HD: Schilder, Pflöcke und Band der Bauanträge werden ins Licht-Bild gemalt. Die feine Ebene muss wissen, wo (sonst schien die feine Welt durch das Brett und hinter Figuren fehlte es).
+// Außerdem gelten die gemalten Punkte beim Zeichnen der Figuren und Dinge als stehendes Brett (vorTief): was dahinter liegt (z. B. ein Müllhaufen), malt nicht mehr quer über die Schrift.
+const VOR = { m: new Uint8Array(0), r: null, g: null, b: null, l: null, d: null, kk: null, dd: null, i: null, t: 0, n: 0, z: 0 };
+function vorTief(an, cx, cy) {
+  if (an) { if (VOR.t || !VOR.n) return; const L = VOR.l; for (let q = 0; q < VOR.n; q++) { const o = L[q], y = (o / VW) | 0, i = (y + cy) * W + cx + o - y * VW; VOR.i[q] = i; VOR.kk[q] = KIND[i]; VOR.dd[q] = DEP[i]; KIND[i] = 2; DEP[i] = VOR.d[q]; } VOR.t = VOR.n; }
+  else if (VOR.t) { for (let q = VOR.t - 1; q >= 0; q--) { const i = VOR.i[q]; KIND[i] = VOR.kk[q]; DEP[i] = VOR.dd[q]; } VOR.t = 0; } }
+function vorAn() { const n = VW * VH; if (VOR.m.length < n || !VOR.r) { const c = Math.ceil(n * 1.3); VOR.m = new Uint8Array(c); VOR.r = new Float32Array(c); VOR.g = new Float32Array(c); VOR.b = new Float32Array(c); VOR.l = new Int32Array(c); VOR.d = new Float32Array(c); VOR.i = new Int32Array(c); VOR.kk = new Uint8Array(c); VOR.dd = new Float32Array(c); VOR.z = 0; } const L = VOR.l, m = VOR.m; for (let q = 0; q < VOR.z; q++) m[L[q]] = 0; VOR.z = 0; }
+function vorMerk(o, D) { if (!VOR.m[o]) { VOR.m[o] = 1; VOR.l[VOR.z] = o; VOR.d[VOR.z++] = D; VOR.n = VOR.z; } VOR.r[o] = fR[o]; VOR.g[o] = fG[o]; VOR.b[o] = fB[o]; }
+let FOTOR = false;   // 34-HD: es wird gerade ein Foto gerechnet (VIEW.foto) – alle Bild-Budgets aus
+function render(dt) { try { renderIn(dt); } finally { vorTief(false); } }
+function renderIn(dt) {
   F = frameLight();
   const S = SIM.S, cx = Math.round(cam.x), cy = Math.round(cam.y), Tm = SIM.clockT;
   const amb = F.amb, sun = F.sun, lamp = F.lamp, emiK = F.emiK, wetAmt = 0.25 + 0.75 * F.wet0;   // 28-WINTER: Pfützen nur bei echter Nässe
@@ -1251,7 +1261,8 @@ function render(dt) {
   // 1) statische Welt – fertig beleuchtet zwischengespeichert, solange Kamera, Licht (fein gestuft) und gebackene Welt gleich bleiben; nur Wasser wird je Bild neu berechnet
   worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB, wetAmt);   // 27B-LEISTUNG: eigene Funktion (wird vom Browser zuverlässig optimiert; in der Riesen-Funktion render() lief die Schleife je nach Stand bis 10× langsamer)
   PR('world');
-  if (window.BAUANTRAG && BAUANTRAG.weltAn) BAUANTRAG.welt({ fR, fG, fB, KIND, DEP, W, VW, VH, cx, cy, OX, OY, F });   // BAUANTRAG: Absteckung (Pflöcke, Band, Schild) im Licht-Bild, Häuser davor verdecken sie
+  if (window.BAUANTRAG && BAUANTRAG.weltAn && !(FOTOR && VIEW.foto.ohneBau) /* 34-HD */) { VOR.n = 0; vorAn(); BAUANTRAG.welt({ fR, fG, fB, KIND, DEP, W, VW, VH, cx, cy, OX, OY, F, merk: vorMerk }); } else if (VOR.n) { vorAn(); VOR.n = 0; }   /* 34-HD: gemalte Punkte für die feine Ebene merken */   // BAUANTRAG: Absteckung (Pflöcke, Band, Schild) im Licht-Bild, Häuser davor verdecken sie
+  vorTief(true, cx, cy);   /* 34-HD */
   // 2) Figuren (von hinten nach vorne)
   const list = [];
   { const hw = VW / 2, hh = VH / 2; for (const p of S.people) if (p.st !== 'in' && p.st !== 'away') { const Y = p.y - 3, sx = OX + p.x - Y - cx, sy = OY + (p.x + Y) / 2 - cy; if (sx < -32 || sy < -16 || sx > VW + 32 || sy > VH + 48) continue; p._sd = (sx - hw) * (sx - hw) + (sy - hh) * (sy - hh); list.push(p); }
@@ -1261,14 +1272,14 @@ function render(dt) {
   if (SIM.wilma) list.push(SIM.wilma);
   const spDyn = []; if (spPlan.size) spFrame(list, cx, cy, spDyn);   /* SPORT: Spieler, erste Reihe, Füllbilder, Flutlicht */
   if (window.REPARATUR && REPARATUR.figuren) REPARATUR.figuren(list);
-  if (window.BAUANTRAG && BAUANTRAG.figuren) BAUANTRAG.figuren(list);
+  if (window.BAUANTRAG && BAUANTRAG.figuren && !(FOTOR && VIEW.foto.ohneBau) /* 34-HD */) BAUANTRAG.figuren(list);
   if (window.TANKEN) TANKEN.figuren(list);   // 29-TANK: Fahrer steigt an der Zapfsäule aus und zahlt
   if (window.BUSLINIEN) BUSLINIEN.figuren(list, cx, cy, VW, VH, OX, OY);   // 29-BUS: wartende Fahrgäste, Aussteiger (js/buslinien.js)
   if (window.K3GAST) K3GAST.figuren(list);   // K3-P5: Nell und Thorne warten (js/k3-gaeste.js)   // BAUANTRAG: Antragsteller mit Bauplan an der Absteckung, Spatenstich   // REPARATUR R12a: Arbeiter als Figuren (gleiches Licht, nach Tiefe sortiert)
   list.sort((a, b) => (a.x + a.y) - (b.x + b.y));
   VIEW.drawn = list;   // für Prüfskripte: wer in diesem Bild gezeichnet wird
-  figBudget = Math.min(1, figBudget + 0.34); figMkT = 0;   /* 31-PERF4 */   // höchstens jedes 3. Bild ein neues Figuren-Bild erzeugen
-  faFrame(); lgrStep();   // 31-PERF3: Figuren-Atlas (Budget, Speicher-Deckel) + Lampen-Raster in Häppchen
+  figBudget = FOTOR ? 1 : Math.min(1, figBudget + 0.34); figMkT = 0;   /* 31-PERF4 */   // höchstens jedes 3. Bild ein neues Figuren-Bild erzeugen
+  faFrame(); if (FOTOR) FA.bud = 1e12; /* 34-HD */ lgrStep(FOTOR);   // 31-PERF3: Figuren-Atlas (Budget, Speicher-Deckel) + Lampen-Raster in Häppchen
   const REPAPI = window.REPARATUR && REPARATUR.boden ? { spr: drawSpriteFast, lit: drawSpriteLit, A, modelOf, OX, OY, cx, cy, VW, VH, dark: F.dark } : null; if (REPAPI) REPARATUR.boden(REPAPI);   // REPARATUR R12b: Schäden am Boden / an der Wand
   const BM = window.BAUMOMENT && BAUMOMENT.n ? BAUMOMENT : null; if (BM) { BAPI = BAPI || { fR: null, W, KIND, DEP, OX, OY, SUN }; BAPI.fR = fR; BAPI.fG = fG; BAPI.fB = fB; BAPI.NOF = NOF; BAPI.VW = VW; BAPI.VH = VH; BAPI.cx = cx; BAPI.cy = cy; BAPI.F = F; BM.anfang(BAPI); }   // BAUMOMENT
   const FV = window.FESTE && FESTE.on ? FESTE.anfang({ spr: drawSpriteFast, lit: drawSpriteLit, OX, OY, cx, cy, VW, VH }) : null;   // 29-FEST: Tanne/Buden in Figuren-Tiefe
@@ -1288,7 +1299,7 @@ function render(dt) {
   let nCar = 0; const maxCar = (window.GQ && GQ.cars) || 48;
   for (const c of SIM.cars || []) { if (nCar >= maxCar) break; const sx = OX + (c.x - 8) - (c.y - 8) - cx, sy = OY + (c.x - 8 + c.y - 8) / 2 - cy; if (sx < -40 || sy < -40 || sx > VW + 20 || sy > VH + 20) continue; nCar++; const sp = window.STRASSENART ? STRASSENART.auto(c) : A.model('pkw', (c.dir & 1) | c.v); drawSpriteFast(sp, Math.round(sx + cx - sp.ax), Math.round(sy + cy - sp.ay), cx, cy, c.x + c.y + 6); }   /* STRASSEN G3 */
   if (window.STRASSENART && window.VERKEHR) STRASSENART.zeichne({ spr: drawSpriteFast, A, OX, OY, cx, cy, VW, VH }, VERKEHR, performance.now() / 1000);   /* STRASSEN G4: Ampel-Lichter */   // Autos der Bewohner und Taxis
-  PR('chars');
+  vorTief(false); PR('chars');
   // 3) Partikel, Geschosse, bewegte Lichter
   const dyn = [];
   if (window.STRASSENART && window.VERKEHR) STRASSENART.lichter(dyn, toScreen, cx, cy, F.dark, VERKEHR, 0, VW, VH);   /* STRASSEN G5 */
@@ -1328,7 +1339,7 @@ function render(dt) {
   PR('parts');
   // 4) Regen
   if (F.rain) {
-    while (drops.length < Math.min(320, VW * VH / 300) * ((window.GQ && GQ.rainK) || 1)) drops.push({ x: Math.random() * VW, y: Math.random() * VH, z: Math.random() * 80, s: 150 + Math.random() * 60 });
+    while (drops.length < Math.min(FOTOR ? 1e5 : 320, VW * VH / 300) * ((window.GQ && GQ.rainK) || 1)) drops.push({ x: Math.random() * VW, y: Math.random() * VH, z: Math.random() * 80, s: 150 + Math.random() * 60 });
     const al = F.amb;
     for (const d of drops) {
       d.z -= d.s * dt; d.x += 14 * dt;
@@ -1338,7 +1349,7 @@ function render(dt) {
     }
   } else if (drops.length) drops.length = 0;
   // 28-WINTER: Schneeflocken – leise, langsam, leicht pendelnd (Anzahl blendet mit dem Schnee-Himmel ein und aus)
-  { const want = F.snowF > 0.01 ? Math.round(Math.min(420, VW * VH / 190) * F.snowF * ((window.GQ && GQ.rainK) || 1)) : 0;
+  { const want = F.snowF > 0.01 ? Math.round(Math.min(FOTOR ? 1e5 : 420, VW * VH / 190) * F.snowF * ((window.GQ && GQ.rainK) || 1)) : 0;
     if (want || flakes.length) {
       while (flakes.length < want) flakes.push({ x: Math.random() * VW, y: Math.random() * (VH + 80), z: Math.random() * 80, v: 9 + Math.random() * 9, ph: Math.random() * 6.28, sw: 0.8 + Math.random() * 1.6, big: Math.random() < 0.3 ? 1 : 0 });
       if (flakes.length > want) flakes.length = want;
@@ -1649,25 +1660,26 @@ function overlays(cx, cy) {
 }
 
 // NAH: was js/nahdetail.js vom Bild braucht (nur lesen). overlay(g) zeichnet die Anzeigen (Schilder, Markierungen, Blasen) noch einmal auf die Nah-Leinwand.
-const NAPI = { ground: (X, Y, sx, sy) => gAt(X, Y, sx, sy), W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
+const NAPI = { ground: (X, Y, sx, sy) => gAt(X, Y, sx, sy), W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
 // ---------- Hauptschleife ----------
 // PRUEF26: Bildschleife läuft auch nach einem Fehler weiter
 function frame(ts) { try { frameIn(ts); } catch (e) { if (!frame.w) { frame.w = 1; console.error('frame', e); } } requestAnimationFrame(frame); }
 let simDebt = 0;   // 27B-LEISTUNG: Spielzeit, die noch nachgerechnet wird
 function frameIn(ts) {
   BMRUN = true;   // BAUMOMENT: erst ab dem ersten Bild (nicht beim Laden)
+  if (FOTOR) { lastT = ts; return; }   /* 34-HD: Foto wird gerechnet – Spiel und Bild stehen */
   const ts0 = performance.now();
   const real = Math.min(0.1, (ts - lastT) / 1000 || 0); lastT = ts;
   const S = SIM.S;
   liftTick(real);   // GEBIET
   if (window.STRASSENART && window.VERKEHR && VERKEHR.stand !== strStand) buildInst();   // WEG: Schilder/Ampeln/Brücken neu (Gelände- oder Stufen-Wechsel)
   if (!strWarm && window.STRASSENART && STRASSENART.vorwaermen) { strWarm = 1; VIEW.idle(() => STRASSENART.vorwaermen(2) > 0, 'strWarm'); }   // WEG G9: Auto-/Ampel-Bilder vorab (gegen Stocken beim ersten Auto)
-  litPoll(real); flPoll(real); spPoll(real);   // FLAECHE · SPORT
+  if (window.FOTO && FOTO.zeit != null) FOTO.mitZeit(() => litPoll(real)); /* 34-HD */ else litPoll(real); flPoll(real); spPoll(real);   // FLAECHE · SPORT
   if (cineOn && performance.now() - cineT > 6000 && !(window.REGIE && REGIE.busy)) cineOn = false;   // Sicherung: Regie-Kamera ohne Regie hängt fest → Eingaben wieder frei
   if (cineOn) SIM.cineTick(real);
   { const t0 = performance.now(); if (!paused && !uiHold) { let dt = real * S.speed + simDebt; simDebt = 0; inSim = true; SIM.inFrame = true; try { while (dt > 0) { const d = Math.min(dt, 0.05); SIM.step(d); dt -= d; if (dt > 0 && performance.now() - t0 > 14) { simDebt = Math.min(dt, 0.6); break; } } } finally { inSim = false; SIM.inFrame = false; }   /* 27B-LEISTUNG: höchstens ~14 ms Simulation je Bild, der Rest kommt in den nächsten Bildern (vorher stapelten sich bei 3× nach einem schweren Schritt bis zu 6 Schritte in einem Bild) */ } else simDebt = 0; if (!paused && !uiHold) { /* TEMPO: SIM.inFrame */ G._tick(real); } PROF.sim = (PROF.sim || 0) * 0.95 + (performance.now() - t0) * 0.05; }
   if (pan.vx || pan.vy) { cam.x += pan.vx * real; cam.y += pan.vy * real; pan.vx *= 0.9; pan.vy *= 0.9; if (Math.abs(pan.vx) < 2) pan.vx = 0; if (Math.abs(pan.vy) < 2) pan.vy = 0; clampCam(); }
-  const fp = cineOn ? null : SIM.followPos(); if (fp && !gest) { const [sx, sy] = toScreen(fp[0], fp[1] - 3, 0), k = Math.min(1, real * 4); cam.x += (sx - VW / 2 - cam.x) * k; cam.y += (sy - VH / 2 - cam.y) * k; clampCam(); }
+  const fp = cineOn || (window.FOTO && FOTO.on) /* 34-HD */ ? null : SIM.followPos(); if (fp && !gest) { const [sx, sy] = toScreen(fp[0], fp[1] - 3, 0), k = Math.min(1, real * 4); cam.x += (sx - VW / 2 - cam.x) * k; cam.y += (sy - VH / 2 - cam.y) * k; clampCam(); }
   dynStep(real);   // 31-PERF
   zoomSettle(real);
   if (snapT > 0) snapT -= real;
@@ -1675,8 +1687,8 @@ function frameIn(ts) {
   const t2 = performance.now(); flushDirty(); VIEW.tFD = performance.now() - t2;   /* 31-PERF: Dauer Sim-/Spieler-Änderungen dieses Bildes (Prüfskripte) */ PROF.emit = (PROF.emit || 0) * 0.95 + (performance.now() - t1) * 0.05; }
   ZSQ.length = 0;   // ZOOMSCHARF
   if (OVR && BMB.size) bmFlush();   // 32-FERN: Bau-Momente, die beim Hinauszoomen noch liefen, abschließen (Haus wird im nächsten Bild gebacken)
-  const tr = performance.now(); if (OVR) renderOverview(real); else render(real);
-  const tn = performance.now(); if (window.NAH) NAH.frame(OVR ? null : NAPI, real);   // NAH: feine Detail-Ebene über dem Bild (js/nahdetail.js)
+  const tr = performance.now(); let tn = tr; const S0t = window.FOTO && FOTO.zeit != null ? S.time : null; if (S0t !== null) S.time = FOTO.zeit; /* 34-HD: andere Tageszeit nur für dieses Bild, der Spielstand bleibt */ try { if (OVR) renderOverview(real); else render(real);
+  tn = performance.now(); if (window.NAH) { if (!OVR) vorTief(true, Math.round(cam.x), Math.round(cam.y)); try { NAH.frame(OVR ? null : NAPI, real); } finally { vorTief(false); } } } finally { if (S0t !== null) S.time = S0t; }   // NAH: feine Detail-Ebene über dem Bild (js/nahdetail.js)
   const tz = performance.now(); try { zsDraw(); } catch (er) { /* ZOOMSCHARF: Blasen fehlen dann kurz */ }
   if (window.__FRREC) Object.assign(PRAW, { _pre: tr - ts0, _ren: tn - tr, _nah: tz - tn, _zs: performance.now() - tz });   // 31-PERF
   { const t1 = performance.now(); uiT += real; if (uiT > 0.25) { uiT = 0; ui.update(); } if (ghost && ui.lagePos) ui.lagePos(); PROF.ui = (PROF.ui || 0) * 0.95 + (performance.now() - t1) * 0.05; }
@@ -1900,7 +1912,7 @@ const VIEW = window.VIEW = {
     setTimeout(prewarm, 1500);   // TEMPO   // TEMPO: nur der sichtbare Teil sofort, der Rest verteilt (flushDirty)
   },
   run() { requestAnimationFrame(frame); },
-  requal() { zoomLimits(); zf = clamp(zf || SCALE, zMin, ZMAX); applyZoom(); },
+  requal() { if (FOTOR) return; /* 34-HD */ zoomLimits(); zf = clamp(zf || SCALE, zMin, ZMAX); applyZoom(); },
   dynRes(l) { l = Math.max(0, l | 0); if (l === dynL) return; dynL = l; zoomLimits(); },   // 31-PERF: Stufe der dynamischen Auflösung (grafik.js)
   fa31() { return { used: FA.used, mb: +(FA.used * 4 / 1048576).toFixed(1), sprites: FA.all.size, n: FA.n, stale: FA.stale, ev: FA.ev, lights: LIGHTS.length, lgrBusy: !!LGN }; },   // 31-PERF3: Figuren-Atlas (Prüfskripte)
   dynInfo() { const q = Math.max(1, Math.round(devicePixelRatio || 1)), s0 = Math.ceil(zMin1 * q - 1e-6) / q, s = l => s0 + l / q; return { lvl: dynL, ovr: OVR, scale: SCALE, zMin, zMin1, atLimit: !OVR && !cineOn && SCALE <= Math.ceil(zMin * q - 1e-6) / q + 0.5 / q, canDown: (s0 / s(dynL + 1)) ** 2 >= 0.6, ratioUp: dynL ? (s(dynL - 1) / s(dynL)) ** 2 : 1 }; },   // GRAFIK: Stufe gewechselt → Zoom-Grenze neu
@@ -1931,6 +1943,20 @@ const VIEW = window.VIEW = {
   center() { const [X, Y] = screenToGround(cam.x + VW / 2, cam.y + VH / 2); return [X, Y + 3]; },
   camSave() { return { x: cam.x + VW / 2, y: cam.y + VH / 2 }; },
   get fps() { return fps; },
+  // 34-HD: Foto in beliebiger Größe (js/foto.js). an(vw, vh, X, Y) → backen()/bild() → aus(). Zustand (Ausschnitt, Zoom, Kamera, Übersicht) kommt genau zurück.
+  foto: { api: NAPI, W, H, s: null, ohneBau: false,
+    an(o) { const s = this.s = { VW, VH, SCALE, zf, x: cam.x, y: cam.y, OVR, cw: cvs.width, ch: cvs.height, iw: innerWidth, ih: innerHeight, fl: flakes.slice(), mf: window.__MAXFIG, gq: Object.assign({}, window.GQ) };
+      Object.assign(window.GQ || {}, { shadow: true, charLights: true, bloom: 2, cars: 1e9, rainK: 1 }); window.__MAXFIG = 1e9; pan.vx = pan.vy = 0;
+      FOTOR = true; OVR = false; VW = Math.min(W - 2, o.vw); VH = Math.min(H - 2, o.vh); SCALE = o.zoom; cvs.width = VW; cvs.height = VH; viewBufs(); if (o.x != null) { const [sx, sy] = toScreen(o.x, o.y - 3, 0); cam.x = Math.round(sx - VW / 2); cam.y = Math.round(sy - VH / 2); } else { cam.x = Math.round(s.x + s.VW / 2 - VW / 2); cam.y = Math.round(s.y + s.VH / 2 - VH / 2); } clampCam(); cam.x = Math.round(cam.x); cam.y = Math.round(cam.y); return [VW, VH]; },
+    licht() { litT = 0; litPoll(1); },
+    backen() { flushDirty(); const t = performance.now(); do { const u = performance.now(); bootQ = u + 100; flushQueue(u); } while (bakeQ.size && performance.now() - t < 45); let n = FLQ.length; for (const q of bakeQ.values()) if (q.r[2] >= cam.x - 24 && q.r[0] <= cam.x + VW + 24 && q.r[3] >= cam.y - 24 && q.r[1] <= cam.y + VH + 48) n++; return n; },
+    bild() { WS.sig = ''; WS.n0 = null; WS.cyc = -1; FC.k = ''; render(0); return cvs; },
+    tief(an) { vorTief(an, Math.round(cam.x), Math.round(cam.y)); },
+    aus() { const s = this.s; if (!s) return; this.s = null; FOTOR = false; if (s.mf === undefined) delete window.__MAXFIG; else window.__MAXFIG = s.mf; if (window.GQ && GQ.lvl === s.gq.lvl) for (const k of ['shadow', 'charLights', 'bloom', 'cars', 'rainK']) GQ[k] = s.gq[k];
+      VW = s.VW; VH = s.VH; SCALE = s.SCALE; zf = s.zf; cam.x = s.x; cam.y = s.y; OVR = s.OVR; cvs.width = s.cw; cvs.height = s.ch; VB.cap = VB.fcap = 0; WB0.key = ''; WB0.r = WB0.g = WB0.b = WB0.wl = null; VOR.m = new Uint8Array(0); VOR.r = null; VOR.n = VOR.z = VOR.t = 0; if (OVR) ovKey = ''; else viewBufs(); FC.k = ''; WS.sig = ''; WS.n0 = null; WS.cyc = -1; flakes.length = 0; for (const f of s.fl) flakes.push(f);
+      if (innerWidth !== s.iw || innerHeight !== s.ih) { img = null; resize(); } else zoomLimits(); if (!OVR) render(0); },
+    stand() { return { zf: zf || SCALE, x: cam.x, y: cam.y }; }, setze(q) { zf = q.zf; pan.vx = pan.vy = 0; applyZoom(); zSettleT = 0; cam.x = q.x; cam.y = q.y; clampCam(); },
+    zoom(k, ax, ay) { zAx = ax; zAy = ay; zoomBy(k, ax, ay); if (zf < zMin) { zf = zMin; applyZoom(ax, ay); } }, schieb(dx, dy) { cam.x -= dx / SCALE; cam.y -= dy / SCALE; clampCam(); }, get zMin() { return zMin; } },
   idle(fn, k) { if (k && IDLEK.has(k)) return false; if (k) IDLEK.add(k); IDLEQ.push({ fn, k }); return true; },   // TEMPO: Häppchen-Läufer (siehe runIdle)
   get idleN() { return IDLEQ.length; },
 };
