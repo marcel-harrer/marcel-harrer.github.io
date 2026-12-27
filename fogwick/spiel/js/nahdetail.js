@@ -21,6 +21,23 @@ let alpha = 0, zLo = 4, FORCE = null, OFF = false, frameNo = 0, lastBuild = 0, z
 const REC = [], ST = { chunks: 0, models: 0, figs: 0, ms: 0, bake: 0, drawnP: 0, drawnG: 0, coarseP: 0, fallP: 0, coarseK: [] };   // 31-HDFIG: coarseP/fallP/coarseK
 let MASK = new Uint8Array(0), FV = new Float32Array(0), FROW = new Float32Array(0), VXT = new Float32Array(0);
 
+// ---------- 34-FEIN: zwei Feinheiten nebeneinander ----------
+// Jede Feinheit (2 und 4) hat eigene Zwischenspeicher (Kacheln, Modelle, Figuren). waehle(k) tauscht sie aus, mit(k, fn) nur für die Dauer von fn. So bleibt K = 2 immer da und
+// dient bei K = 4 als Ersatz (jeder Punkt doppelt), bis das 4-fache fertig ist: beim Wechsel sieht das Bild zuerst genau aus wie vorher und wird dann Kachel für Kachel weich feiner.
+const BU = {}; let KF = null, K4AN = false, K4LOCK = 0, K4N = 0, K4AUS = 0;
+function buendel(k) { return { CH: new Map(), HI: new Map(), MQ: [], HIW: new WeakMap(), LOW: new WeakMap(), DTMP: new Float32Array((CS * k) ** 2), FQ: [], FIGS: [], HK: new Map(), WSP: [], NHK: k === 4 ? '_nh4' : '_nh' }; }
+function waehle(k) { if (k === K) return; BU[K] = { CH, HI, MQ, HIW, LOW, DTMP, FQ, FIGS, HK, WSP, NHK }; const b = BU[k] || (BU[k] = buendel(k)); K = k; KS = k === 4 ? 2 : 1; KK = k * k; CD = CS * k; HO = (k - 1) / (2 * k);
+  CH = b.CH; HI = b.HI; MQ = b.MQ; HIW = b.HIW; LOW = b.LOW; DTMP = b.DTMP; FQ = b.FQ; FIGS = b.FIGS; HK = b.HK; WSP = b.WSP; NHK = b.NHK; }
+function mit(k, fn) { const k0 = K; if (k === k0) return fn(); waehle(k); try { return fn(); } finally { waehle(k0); } }
+const k4Darf = () => PCM && regAn && /^(high|ultra)$/.test((window.GQ && GQ.lvl) || 'high') && performance.now() >= K4LOCK;
+// ab Zoom 8 vierfach fein (zurück erst unter 7,4), wenn die gemessene Zeit es hergibt
+function wahlK(z) { if (KF) return KF; if (!k4Darf() || alpha <= 0) return K4AN = false, 2; if (K4AN) K4AN = z >= 7.4; else if (z >= 7.9 && (!REG.mpp || REG.js + REG.mpp * 3 * P.VW * P.VH / 1e6 < 17)) K4AN = true; return K4AN ? 4 : 2; }
+// doppelt vergrößertes Bild der Feinheit 2 (Modell oder Figur) als Ersatz bei K = 4
+const UP2 = new WeakMap();
+function hoch(h) { let u = UP2.get(h); if (u) return u; const w = h.w * 2, hh = h.h * 2, z = (a, T) => { if (!a) return null; const o = new T(w * hh); for (let y = 0; y < hh; y++) { const r = (y >> 1) * h.w, q = y * w; for (let x = 0; x < w; x++) o[q + x] = a[r + (x >> 1)]; } return o; };
+  u = { w, h: hh, ax: h.ax * 2, ay: h.ay * 2, rgb: z(h.rgb, Uint32Array), emi: z(h.emi, Uint32Array), dep: z(h.dep, Float32Array), sh: z(h.sh, Uint16Array), K: 4, up: 1 }; UP2.set(h, u); return u; }
+const ersatz = sp => { if (K !== 4 || FO) return lowOf(sp); const h = mit(2, () => hiOf(sp, 2)); return h ? hoch(h) : lowOf(sp); };
+
 // ---------- Leinwand ----------
 function ensureCanvas() {
   if (!cv) { cv = document.createElement('canvas'); cv.id = 'nah'; cv.style.cssText = 'position:fixed;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none;display:none'; g = cv.getContext('2d'); }
@@ -34,12 +51,12 @@ const BUD = { low: [120000, 160000], mid: [180000, 240000], high: [240000, 30000
 // (≥ 55 Bilder/s, 8 s lang, vorausgerechnete Zeit MIT feiner Ebene unter 15 ms) wieder hinunter. Klappt das nicht, Sperre 2, 4, 8 … min – kein Hin und Her.
 // Nie schlechter als die alte feste Regel (zAlt). Handy (Finger) und Stufe „Niedrig“: unverändert feste Regel.
 const HKEY = 'fogwick_hdz', REG = { z: 0, mpp: 0, slow: 0, fast: 0, lock: 0, lockN: 0, downAt: -1e9, n: 0, acc: 0, cms: 0, cm: 0, fps: 0, last: 0, t: 0, js: 0, chg: 0 };
-const regKey = () => innerWidth + 'x' + innerHeight + '@' + (window.devicePixelRatio || 1) + 'k' + K;
+const regKey = () => innerWidth + 'x' + innerHeight + '@' + (window.devicePixelRatio || 1) + 'k2';
 function regLoad() { REG.z = 0; REG.k = regKey(); try { const o = JSON.parse(localStorage.getItem(HKEY) || 'null'); if (o) { REG.mpp = +o.m || 0; if (o.k === REG.k) REG.z = +o.z || 0; } } catch (e) { /* egal */ } }
 function regSave() { try { localStorage.setItem(HKEY, JSON.stringify({ k: REG.k, z: +REG.z.toFixed(3), m: +REG.mpp.toFixed(2) })); } catch (e) { /* egal */ } }
 let zAlt = 4, regAn = false;
 function thresholds() {
-  const lvl = (window.GQ && GQ.lvl) || 'high', lv = BUD[lvl] || BUD.high, bud = coarse() ? lv[0] : lv[1]; zAlt = Math.max(4, Math.sqrt(innerWidth * innerHeight * K * K / bud)); const zm = P ? P.ZMAX : 12; if (zAlt > zm - 2) zAlt = Math.max(4, zm - 2);
+  const lvl = (window.GQ && GQ.lvl) || 'high', lv = BUD[lvl] || BUD.high, bud = coarse() ? lv[0] : lv[1]; zAlt = Math.max(4, Math.sqrt(innerWidth * innerHeight * 4 / bud)); const zm = P ? P.ZMAX : 12; if (zAlt > zm - 2) zAlt = Math.max(4, zm - 2);
   regAn = !coarse() && lvl !== 'low' && !!P; if (!regAn) { zLo = zAlt; return; }
   if (REG.k !== regKey()) regLoad(); zLo = Math.min(zAlt, Math.max((P.zMin1 || P.zMin) - 0.65, REG.z)); }
 function regeln(now, z) {   // einmal je Bild mit Spielbild
@@ -48,6 +65,7 @@ function regeln(now, z) {   // einmal je Bild mit Spielbild
   const fps = REG.n * 1000 / REG.acc, c = REG.cms / REG.n, M = P.VW * P.VH / 1e6, G = window.G, js = (G && G.view && G.view.prof && G.view.prof().frame) || 0; REG.fps = fps; REG.c = c; REG.js = js; REG.n = REG.acc = REG.cms = 0;
   if ((G && G.cine && G.cine.on) || now - REG.t0 < 5000) { REG.slow = REG.fast = 0; return; }
   const laden = REG.laden = alpha > 0 && !!(MQ.length || HWP || (window.VIEW && VIEW.bakeQ > 0) || VT.some(q => q && (q.needG || q.needS || q.miss)));   // wird gerade noch gebaut? Dann zählt die Messung nur halb
+  if (K === 4 && !KF) { REG.fast = 0; if (alpha >= 1 && fps < 45 && c > 6 && js > 14) { if ((REG.slow += laden ? 0.34 : 1) >= 4) { REG.slow = 0; REG.chg++; REG.k4n = (REG.k4n || 0) + 1; K4LOCK = now + 60000 * Math.pow(2, Math.min(6, REG.k4n)); } } else REG.slow = Math.max(0, REG.slow - 1); return; }   /* 34-FEIN: zu langsam → zurück auf 2, Sperre 2, 4, 8 … min */
   if (alpha >= 1) { const m = c / M; if (!laden) REG.mpp = REG.mpp ? REG.mpp * 0.7 + m * 0.3 : m; REG.fast = 0;
     if (fps < 45 && c > 6 && js > 14 && z < zAlt) { if ((REG.slow += laden ? 0.2 : 1) >= 4) { REG.slow = 0; REG.chg++; if (now - REG.downAt < 40000) { REG.lockN++; REG.lock = now + 60000 * Math.pow(2, Math.min(6, REG.lockN)); } REG.z = Math.min(zAlt, z + 0.35); thresholds(); regSave(); } }
     else REG.slow = Math.max(0, REG.slow - 1); }
@@ -57,7 +75,7 @@ function regeln(now, z) {   // einmal je Bild mit Spielbild
 addEventListener('resize', () => { thresholds(); REG.slow = REG.fast = 0; });
 
 // ---------- feine Modelle (Häuser, Bäume, Autos) ----------
-const HI = new Map(), MQ = []; let HIW = new WeakMap(), LOW = new WeakMap();
+let HI = new Map(), MQ = [], HIW = new WeakMap(), LOW = new WeakMap();
 function compact(S, dyn, ESC) {
   const n = S.w * S.h, rgb = new Uint32Array(n), dep = new Float32Array(n); let emi = null, sh = dyn ? new Uint16Array(n) : null;
   for (let k = 0; k < n; k++) { const d = S.dep[k]; if (d < -1e8) { dep[k] = -1e9; continue; } const k3 = k * 3; dep[k] = d;
@@ -92,14 +110,14 @@ function hiOf(sp, pri) {
 // Ohne Worker (alter Browser, Fehler) wie bisher hier im Hauptprogramm.
 let HWP = 0; const HW = window.ARTW && window.ARTW.ok ? window.ARTW : null;   // Bau-Thread aus render.js (window.ARTW)
 function modelDone(e, S) {
-  if (!S) { try { e.hi = compactBase(A.model(e.k[0], e.k[1], e.k[2]), P.ESC); } catch (er) { HI.delete(e.key); return; } } else e.hi = compact(S, true, P.ESC);
+  if (!S) { try { e.hi = compactBase(A.model(e.k[0], e.k[1], e.k[2]), P.ESC); } catch (er) { HI.delete(e.key); return; } } else e.hi = S.kp ? { w: S.w, h: S.h, ax: S.ax, ay: S.ay, rgb: S.rgb, emi: S.emi || null, dep: S.dep, sh: S.sh } : compact(S, true, P.ESC);   /* 34-FEIN: K = 4 kommt schon fertig verpackt aus dem Thread */
   e.hi.e = e; ST.models++;
-  const cap = coarse() ? 90 : K > 2 ? 160 : 420; /* 34-HD */ if (!FO && HI.size > cap) { const old = [...HI.values()].filter(q => q.hi && q.last < frameNo - 600).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && HI.size > cap * 0.8; i++) { for (const sp of old[i].sps) HIW.delete(sp); HI.delete(old[i].key); } }   // lange nicht gebrauchte feine Modelle vergessen
+  const cap = coarse() ? 90 : K > 2 ? 70 : 420; /* 34-HD */ if (!FO && HI.size > cap) { const old = [...HI.values()].filter(q => q.hi && q.last < frameNo - 600).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && HI.size > cap * 0.8; i++) { for (const sp of old[i].sps) HIW.delete(sp); HI.delete(old[i].key); } }   // lange nicht gebrauchte feine Modelle vergessen
 }
 function buildModel() {
   if (!MQ.length) return false; if (HW && HWP >= (FO ? 16 : 2)) return false;   // TEMPO: höchstens 2 unterwegs
   let bi = 0; for (let i = 1; i < MQ.length; i++) if (MQ[i].pri > MQ[bi].pri) bi = i; const e = MQ.splice(bi, 1)[0]; e.q = false;
-  if (HW && HW.ok) { HWP++; if (HW.req(e.k, K, S => { HWP--; if (HI.get(e.key) === e) modelDone(e, S); })) return true; HWP--; }   // TEMPO: im Bau-Thread; Antwort → modelDone
+  if (HW && HW.ok) { HWP++; if ((kq => HW.req(e.k, kq, S => { HWP--; mit(kq, () => { if (HI.get(e.key) === e) modelDone(e, S); }); }, kq === 4 ? { sun: SUN, esc: P.ESC } : null))(K)) return true; HWP--; }   // TEMPO: im Bau-Thread; Antwort → modelDone
   let S = null; try { S = A.modelK(e.k[0], e.k[1], e.k[2], K); } catch (er) { S = null; }
   modelDone(e, S);
   return true;
@@ -120,7 +138,7 @@ function bakeGround(c, tEnd) {
   while (c.row < CD) {
     const dy = c.row, sy = c.y0 + dy / K - HO - OY, o = dy * CD;
     for (let dx = 0; dx < CD; dx++) { const sx = c.x0 + dx / K - HO - OX, X = sy + sx / 2, Y = sy - sx / 2; if (X < 0 || Y < 0 || X >= XM || Y >= YM) { G[o + dx] = 0; continue; }
-      const q = (P.ground || A.ground)(X, Y, gx + dx, gy + dy, terrF);   /* FLAECHE: Flächen-Boden auch in der Nahansicht */ if (!q.kind || q.kind === 3) { G[o + dx] = 0; continue; }   // Wasser bleibt beim normalen Bild (Wellen)
+      const q = (P.ground || A.ground)(X, Y, gx + dx, gy + dy, P.ground ? K : terrF);   /* FLAECHE: Flächen-Boden auch in der Nahansicht */ if (!q.kind || q.kind === 3) { G[o + dx] = 0; continue; }   // Wasser bleibt beim normalen Bild (Wellen)
       const cc = q.c; G[o + dx] = (0xff000000 | (enc(cc[2]) << 16) | (enc(cc[1]) << 8) | enc(cc[0])) >>> 0; }
     c.row++; if ((c.row & 1) === 0 && performance.now() > tEnd) return false;
   }
@@ -131,7 +149,7 @@ let DTMP = new Float32Array(CD * CD);
 const fertigM = sp => { if (HIW.has(sp)) return true; const k = sp._k; if (!k) return true; const e = HI.get(k[0] + ':' + k[1] + ':' + k[2]); return !e || !!e.hi; };   /* 34-HD: gibt es das feine Modell inzwischen? */
 function stamp(c) {
   const list = IDX.get(c.key) || [], his = []; let miss = 0; c.mw = null;
-  for (const s of list) { let h = hiOf(s.spr, 100 - (c.d || 0)); if (!h) { miss++; (c.mw || (c.mw = [])).push(s.spr); h = lowOf(s.spr); } his.push(h); }   // feines Modell noch nicht fertig: so lange das normale Bild (doppelt), später nachschärfen
+  for (const s of list) { let h = hiOf(s.spr, 100 - (c.d || 0)); if (!h) { miss++; (c.mw || (c.mw = [])).push(s.spr); h = ersatz(s.spr); } his.push(h); }   // feines Modell noch nicht fertig: so lange das normale Bild (doppelt), später nachschärfen
   c.miss = miss; c.mv = ST.models;
   const rgb = c.rgb || (c.rgb = new Uint32Array(CD * CD)), csh = c.sh || (c.sh = new Uint16Array(CD * CD)); rgb.set(c.g); let emi = c.emi; if (emi) emi.fill(0);
   const D = DTMP, OY = P.OY, cx0 = c.x0 * K, cy0 = c.y0 * K; for (let dy = 0; dy < CD; dy++) D.fill(2 * (c.y0 + dy / K - HO - OY), dy * CD, dy * CD + CD);
@@ -143,12 +161,34 @@ function stamp(c) {
 }
 function dirty(x0, y0, x1, y1, ground) {
   idxDirty = true; BI.inst = null; if (!P) { CH.clear(); return; }
+  if (BU[2] && BU[4] && !dirty.n) { dirty.n = 1; try { mit(K === 4 ? 2 : 4, () => dirty(x0, y0, x1, y1, ground)); } finally { dirty.n = 0; } }   /* 34-FEIN: beide Feinheiten */
   if ((x1 - x0) * (y1 - y0) > P.W * P.H * 0.4) { CH.clear(); return; }
   for (let b = (y0 - 2) >> 6; b <= (y1 + 2) >> 6; b++) for (let a = (x0 - 2) >> 6; a <= (x1 + 2) >> 6; a++) { const c = CH.get(b * 4096 + a); if (!c) continue; c.needS = true; c.v++; /* 31-PERF: Welt darunter neu gebacken → Zwischenspeicher dieser Kachel sofort ungültig */ if (ground) { c.needG = true; c.row = 0; } }
 }
 // Arbeit in Häppchen: Kacheln im Blick (nächste zuerst), dann fehlende Modelle und Figuren
 let VT = [], vtA = 0, vtB = 0, vtW = 0, vtH = 0, camK = '', moveT = 0;
 const z4 = () => P.SCALE < 4;
+// 34-FEIN: K = 4 in Häppchen. Zuerst K = 2 wie immer (Ersatz), dann je Kachel: Boden 4-fach, Modelle 4-fach (aus dem Thread), weich überblenden.
+function work4(cxw, cyw) {
+  mit(2, () => work(cxw, cyw)); const c2 = BU[2].CH, t0 = performance.now(), tEnd = t0 + (t0 - moveT > 220 ? 6 : 3); index();
+  const a0 = cxw >> 6, b0 = cyw >> 6, w = ((cxw + P.VW - 1) >> 6) - a0 + 1, h = ((cyw + P.VH - 1) >> 6) - b0 + 1, todo = [], ma = a0 + (w - 1) / 2, mb = b0 + (h - 1) / 2; vtA = a0; vtB = b0; vtW = w; vtH = h; VT.length = w * h;
+  for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) { const c = chunkAt(a0 + a, b0 + b), q = c2.get(c.key); c.last = frameNo; VT[b * w + a] = c;
+    if (!c.echt && q && q.t0 && c.qv !== q.v) { c.qv = q.v; kachelHoch(c, q); }   // noch nicht 4-fach: Kachel der Feinheit 2 vergrößert zeigen
+    if (c.neu) mischen(c, t0); if (c.miss && !c.needS && c.mw.some(fertigM) && (t0 - c.ts > 400 || c.mw.every(fertigM))) c.needS = true;
+    if (c.needG || c.needS) { c.d = Math.abs(a0 + a - ma) + Math.abs(b0 + b - mb); todo.push(c); } }
+  todo.sort((p, q) => p.d - q.d);
+  for (const c of todo) { if (performance.now() > tEnd) break; if (c.neu) continue; if (c.needG) { if (!bakeGround(c, tEnd)) break; c.needG = false; c.needS = true; } if (performance.now() > tEnd) break;
+    const alt = c.t0 ? { rgb: c.rgb, sh: c.sh, emi: c.emi } : null; c.rgb = c.sh = c.emi = null; stamp(c); c.needS = false; c.echt = true; c.ts = t0; if (alt) { c.alt = alt; c.neu = { rgb: c.rgb, sh: c.sh, emi: c.emi }; c.mt = performance.now(); c.ms = -1; c.rgb = c.sh = null; mischen(c, c.mt); } }
+  if (MQ.length && !BU[2].MQ.length) buildModel();
+  if (FWK && !BU[2].FQ.length) while (FWN < 5) { let bq = null; for (const q of FQ) if (q.key && (!bq || q.pri < bq.pri)) bq = q; if (!bq) break; FQ.splice(FQ.indexOf(bq), 1); buildFig(bq); }
+  if (CH.size > w * h + 26) { const old = [...CH.values()].filter(c => c.last < frameNo - 30).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && CH.size > w * h + 14; i++) CH.delete(old[i].key); }
+}
+function kachelHoch(c, q) { const n = CD * CD, d = CD >> 1, m = (a, T) => { if (!a) return null; const o = new T(n); for (let y = 0; y < CD; y++) { const r = (y >> 1) * d, z = y * CD; for (let x = 0; x < CD; x++) o[z + x] = a[r + (x >> 1)]; } return o; }; c.rgb = m(q.rgb, Uint32Array); c.sh = m(q.sh, Uint16Array); c.emi = m(q.emi, Uint32Array); c.t0 = q.t0; c.v++; }
+// weicher Übergang alt → neu in 4 Stufen (0,25 s), auf Grundfarbe und Neigung – Licht, Nebel und Figuren laufen normal weiter
+function mischen(c, t) { const s = Math.min(4, 1 + Math.floor((t - c.mt) / 65)); if (s === c.ms) return; c.ms = s; c.v++; const A0 = c.alt, B0 = c.neu; if (s >= 4 || !A0.rgb) { c.rgb = B0.rgb; c.sh = B0.sh; c.emi = B0.emi; c.alt = c.neu = null; return; }
+  const n = CD * CD, o = c.rgb || (c.rgb = new Uint32Array(n)), h = c.sh || (c.sh = new Uint16Array(n)), a = A0.rgb, b = B0.rgb, u = A0.sh, v = B0.sh, k = s * 64, j = 256 - k; c.emi = s < 2 ? A0.emi : B0.emi;
+  for (let i = 0; i < n; i++) { const p = a[i], q = b[i]; if (p === q && u[i] === v[i]) { o[i] = q; h[i] = v[i]; continue; } if ((p >>> 24) !== (q >>> 24)) { const e = s < 2; o[i] = e ? p : q; h[i] = e ? u[i] : v[i]; continue; }
+    o[i] = ((q & 0xff000000) | ((((p & 0xff00ff) * j + (q & 0xff00ff) * k) >>> 8) & 0xff00ff) | ((((p >>> 8 & 255) * j + (q >>> 8 & 255) * k) >>> 8) << 8)) >>> 0; h[i] = (((u[i] & 255) * j + (v[i] & 255) * k) >>> 8) | ((((u[i] >>> 8) * j + (v[i] >>> 8) * k) >>> 8) << 8); } }
 function work(cxw, cyw) {
   const t0 = performance.now(), VW = P.VW, VH = P.VH, co = coarse(); index();
   const ck = cxw + ',' + cyw + ',' + P.SCALE; if (ck !== camK) { camK = ck; moveT = t0; } const still = t0 - moveT > 220;   // steht das Bild? Große Brocken (Modelle) nur dann – beim Schieben und Zoomen ruckelt nichts
@@ -170,7 +210,7 @@ function work(cxw, cyw) {
 }
 
 // ---------- feine Figuren ----------
-const FQ = []; let figN = 0; const FIGS = [];
+let FQ = [], FIGS = [];
 function compactFig(S) {
   const n = S.w * S.h, rgb = new Uint32Array(n), sh = new Uint16Array(n); let emi = null;
   for (let k = 0; k < n; k++) { const a = S.a[k]; if (a <= 0.02) continue; const k3 = k * 3, nx = S.nrm[k3], ny = S.nrm[k3 + 1], nz = S.nrm[k3 + 2], wx = (nx + ny) * SQ, wy = (ny - nx) * SQ, nl = wx * SUN[0] + wy * SUN[1] + nz * SUN[2];
@@ -179,13 +219,16 @@ function compactFig(S) {
     const e0 = S.emi[k3], e1 = S.emi[k3 + 1], e2 = S.emi[k3 + 2]; if (e0 > 0.004 || e1 > 0.004 || e2 > 0.004) { if (!emi) emi = new Uint32Array(n); emi[k] = (Math.min(255, e2 * 48) << 16) | (Math.min(255, e1 * 48) << 8) | Math.min(255, e0 * 48); } }
   return { w: S.w, h: S.h, ax: S.ax, ay: S.ay, rgb, sh, emi, last: frameNo };
 }
+// 34-FEIN: Figur bei K = 4 – erst wenn ALLE Schrittbilder 4-fach da sind, sonst die 2-fache vergrößert (kein Wechsel von Schritt zu Schritt)
+function fig4(sp, pri) { const h2 = mit(2, () => figHi(sp, pri)), h = figHi(sp, pri), nk = sp._nk; if (h && (!nk || nk[1] !== 'walk' || !h.key || [0, 1, 2, 3].every(f => HK.get(nk[0].key + '|walk' + nk[2] + f)))) return h; return h2 ? hoch(h2) : h || null; }
 function figHi(sp, pri) {
-  let h = sp._nh; if (h) { if ((h.K || 2) === K) { h.last = frameNo; return h; } if (!h.K) return null; h = sp._nh = undefined; } if (h === null) return null;   /* 34-HD: Bild aus anderer Feinheit gilt nicht mehr */
+  let h = sp[NHK]; if (h) { if ((h.K || 2) === K) { h.last = frameNo; return h; } if (!h.K) return null; h = sp[NHK] = undefined; } if (h === null) return null;   /* 34-HD: Bild aus anderer Feinheit gilt nicht mehr */
   if (h === undefined) { const nk = sp._nk, look = nk && nk[0] && nk[0].look; const akOk = !!(window.AKTART && AKTART.hd);   // 31-HDFIG: Freizeit-Requisiten (Angel, Rad, Schirm …) gibt es jetzt auch fein (aktivitaet-art.js) – nur ohne diesen Haken bleibt das grobe Bild
-    if (!look || (!akOk && (look.__akt || /\}\|A[a-z]/.test(nk[0].key || ''))) || !window.PEOPLEART || !PEOPLEART.hires) { sp._nh = null; return null; }
+    if (!look || (!akOk && (look.__akt || /\}\|A[a-z]/.test(nk[0].key || ''))) || !window.PEOPLEART || !PEOPLEART.hires) { sp[NHK] = null; return null; }
     // ZOOMSCHARF: plain Figuren (ohne Requisite/Werkzeug) im Figuren-Thread; Ergebnis je Look+Bild gemerkt (HK), die übrigen Schritt-Bilder gleich mitbestellt
     const fw = FW(), plain = fw && !look.__sl2 && !look.__rep, key = plain ? nk[0].key + '|' + nk[1] + nk[2] + nk[3] : null, hk = key && HK.get(key);
-    if (hk) { sp._nh = hk; hk.sp = sp; hk.last = frameNo; return hk; } sp._nh = 0;
+    if (K === 4 && !plain && !FO) return null;   /* 34-FEIN: Figuren mit Requisite rechnet das Hauptprogramm – im Spiel bleibt da die Feinheit 2 */
+    if (hk) { sp[NHK] = hk; hk.sp = sp; hk.last = frameNo; return hk; } sp[NHK] = 0;
     if (plain) { if (hk === undefined) { HK.set(key, 0); FQ.push({ sp, pri, key, look, anim: nk[1], dir: nk[2], frame: nk[3] }); } else WSP.push(sp);
       if (!FO) { if (nk[1] === 'walk' || !coarse() || PREF()) for (let f = 1; f < 4; f++) { const fr = (nk[3] + f) & 3, k2 = nk[0].key + '|walk' + nk[2] + fr; if (!HK.has(k2)) { HK.set(k2, 0); FQ.push({ sp: null, pri: pri + 4e6 * f, key: k2, look, anim: 'walk', dir: nk[2], frame: fr }); } }   // 31-HDFIG: Schrittbilder immer vorbestellen (Figuren-Thread), nicht nur am PC auf hoher Stufe
       for (const an of ['idle', 'talk', 'walk']) if (an !== nk[1] || (an === 'walk' && nk[3])) preq(nk[0].key + '|' + an + nk[2] + 0, look, an, nk[2], 0, pri + 5e6); }   // 31-HDFIG: stehen/reden/losgehen auch gleich – ein Wechsel zeigt dann sofort die feine Figur
@@ -208,30 +251,30 @@ function pre(look, nk, pri) {
 const LASTH = new WeakMap(); let URG = 0;
 function urgent(sp) { URG = 1; for (const q of FQ) if (q.sp === sp) { q.pri = -1; break; } }
 // ZOOMSCHARF: Figuren-Thread (js/hdworker.js?figw=1) – das Spielbild rechnet keine feinen Figuren mehr selbst (je ~4–6 ms); bis zur Antwort grobe Figur.
-const HK = new Map(), WSP = []; let FWK = null, FWN = 0, FWI = 0; const FWCB = new Map();
+let HK = new Map(), WSP = [], NHK = '_nh'; let FWK = null, FWN = 0, FWI = 0; const FWCB = new Map();
 const FWSRC = (document.currentScript && document.currentScript.src) || 'js/nahdetail.js';
 function FW() { if (FWK === false) return null; if (FWK) return FWK; if (!window.Worker || /[?&]figw=0/.test(location.search)) { FWK = false; return null; }
   try { const src = FWSRC.replace(/nahdetail\.js/, 'hdworker.js'); FWK = new Worker(src + (src.indexOf('?') < 0 ? '?' : '&') + 'figw=1');
-    FWK.onmessage = ev => { const m = ev.data, q = FWCB.get(m.id); FWCB.delete(m.id); FWN--; if (q && q.K === K) figDone(q, m.S); };
-    FWK.onerror = er => { console.warn('NAH Figuren-Thread aus', er && er.message); FWK = false; const qs = [...FWCB.values()]; FWCB.clear(); FWN = 0; for (const q of qs) figDone(q, null); }; } catch (e) { FWK = false; }
+    FWK.onmessage = ev => { const m = ev.data, q = FWCB.get(m.id); FWCB.delete(m.id); FWN--; if (q) mit(q.K, () => figDone(q, m.S)); };
+    FWK.onerror = er => { console.warn('NAH Figuren-Thread aus', er && er.message); FWK = false; const qs = [...FWCB.values()]; FWCB.clear(); FWN = 0; for (const q of qs) mit(q.K, () => figDone(q, null)); }; } catch (e) { FWK = false; }
   return FWK || null; }
 const PREF = () => !coarse() && /^(high|ultra)$/.test((window.GQ && GQ.lvl) || 'high');   // Schritt-Bilder vorbestellen nur am PC auf hoher Stufe
 function figDone(q, S) {
-  if (!S) { HK.delete(q.key); if (q.sp && q.sp._nh === 0) q.sp._nh = FWK === false ? undefined : null; if (FWK === false) { for (const sp of WSP) if (sp._nh === 0) sp._nh = undefined; WSP.length = 0; } return; }
+  if (!S) { HK.delete(q.key); if (q.sp && q.sp[NHK] === 0) q.sp[NHK] = FWK === false ? undefined : null; if (FWK === false) { for (const sp of WSP) if (sp[NHK] === 0) sp[NHK] = undefined; WSP.length = 0; } return; }
   const h = { w: S.w, h: S.h, ax: S.ax, ay: S.ay, rgb: S.rgb, sh: S.sh, emi: S.emi || null, last: frameNo, key: q.key, sp: q.sp || null, K }; HK.set(q.key, h); FIGS.push(h); ST.figs++;
-  if (q.sp) q.sp._nh = h;
-  for (let i = WSP.length - 1; i >= 0; i--) { const sp = WSP[i], nk = sp._nk; if (nk && nk[0].key + '|' + nk[1] + nk[2] + nk[3] === q.key) { sp._nh = h; WSP.splice(i, 1); } }
-  if (WSP.length > 200) for (const sp of WSP.splice(0, 100)) if (sp._nh === 0) sp._nh = undefined;
+  if (q.sp) q.sp[NHK] = h;
+  for (let i = WSP.length - 1; i >= 0; i--) { const sp = WSP[i], nk = sp._nk; if (nk && nk[0].key + '|' + nk[1] + nk[2] + nk[3] === q.key) { sp[NHK] = h; WSP.splice(i, 1); } }
+  if (WSP.length > 200) for (const sp of WSP.splice(0, 100)) if (sp[NHK] === 0) sp[NHK] = undefined;
   if (FIGS.length > FIGCAP && !FO) evict();
 }
 const FIGCAP = PCM ? 3000 : 900;   /* 34-HD: PC zeigt beim Herauszoomen viel mehr Leute (je Bild ~9 KB) */
-function evict() { FIGS.sort((a, b) => a.last - b.last); for (const o of FIGS.splice(0, 300)) { if (o.sp) o.sp._nh = undefined; if (o.key) HK.delete(o.key); } }
+function evict() { FIGS.sort((a, b) => a.last - b.last); for (const o of FIGS.splice(0, 300)) { if (o.sp) o.sp[NHK] = undefined; if (o.key) HK.delete(o.key); } }
 function buildFig(q0) {   // ZOOMSCHARF: q0 = bestimmter Eintrag (schon aus FQ genommen)
   if (!q0 && !FQ.length) return false; let bi = 0; if (!q0) for (let i = 1; i < FQ.length; i++) if (FQ[i].pri < FQ[bi].pri) bi = i; const q = q0 || FQ.splice(bi, 1)[0], sp = q.sp;
   if (q.key) { const w = FW(); if (w) { const id = ++FWI; q.K = K; FWCB.set(id, q); FWN++; try { w.postMessage({ id, sun: SUN, fig: { look: q.look, anim: q.anim, dir: q.dir, frame: q.frame, K: K * FS, akt: (q.look && q.look.__akt) || null /* 31-HDFIG */ } }); return true; } catch (er) { FWCB.delete(id); FWN--; } }   // ZOOMSCHARF: an den Figuren-Thread
     HK.delete(q.key); if (!sp) return true; }
   const nk = sp._nk;
-  try { const h = compactFig(PEOPLEART.hires(nk[0].look, nk[1], nk[2], nk[3], K * FS)); h.sp = sp; h.K = K; sp._nh = h; FIGS.push(h); ST.figs++; } catch (er) { sp._nh = null; }
+  try { const h = compactFig(PEOPLEART.hires(nk[0].look, nk[1], nk[2], nk[3], K * FS)); h.sp = sp; h.K = K; sp[NHK] = h; FIGS.push(h); ST.figs++; } catch (er) { sp[NHK] = null; }
   if (FIGS.length > FIGCAP && !FO) evict();   // ZOOMSCHARF: gemeinsame Aufräum-Regel
   return true;
 }
@@ -360,10 +403,10 @@ function compose(real) {
   { const hw = VW / 2, hh = VH / 2, cand = [];
     for (let k = 0; k < REC.length; k += 6) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3];
       if (e) { if (e.kind === 'ghost' || !sp._nk || !sp.a) continue; const dx = x + sp.ax - hw, dy = y + sp.ay - hh; cand.push([dx * dx + dy * dy, k]); }
-      else { const h = hiOf(sp, 1); if (!h || !h.sh) continue; const d = REC[k + 4]; DRAW.push({ t: 1, sp, h, x, y, d, z: d });
+      else { let h = hiOf(sp, 1); if (!h && K === 4 && !FO) h = ersatz(sp); if (!h || !h.sh) continue; const d = REC[k + 4]; DRAW.push({ t: 1, sp, h, x, y, d, z: d });
         const y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x); for (let py = y0; py < y1; py++) { const wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x; for (let px = x0; px < x1; px++) { if (sp.dep[py * sp.w + px] < -1e8) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > d + 3) continue; MASK[orow + px] = 1; } } } }
     if (cand.length > MAXP && !FO) { cand.sort((p, q) => p[0] - q[0]); cand.length = MAXP; }
-    for (const [dist, k] of cand) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3], d = REC[k + 4], h0 = figHi(sp, dist); let h = h0; if (h) LASTH.set(e, [h, frameNo]); else { const L = LASTH.get(e); if (L && !FO && frameNo - L[1] < 50 && (L[0].K || 2) === K) { h = L[0]; urgent(sp); ST.fallP++; } else { ST.coarseP++; if (ST.coarseK.length < 8) ST.coarseK.push(((sp._nk && sp._nk[0] && sp._nk[0].key) || '?').slice(-24) + '|' + (sp._nk ? sp._nk[1] : '') + '@' + x + ',' + y); continue; } } nP++;   /* 31-HDFIG: Übergang ohne groben Zwischenschritt */ DRAW.push({ t: 0, sp, h, x, y, d, z: d + 0.01, fwi: REC[k + 5], e });
+    for (const [dist, k] of cand) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3], d = REC[k + 4], h0 = K === 4 ? fig4(sp, dist) : figHi(sp, dist); let h = h0; if (h) LASTH.set(e, [h, frameNo]); else { const L = LASTH.get(e); if (L && !FO && frameNo - L[1] < 50 && (L[0].K || 2) === K) { h = L[0]; urgent(sp); ST.fallP++; } else { ST.coarseP++; if (ST.coarseK.length < 8) ST.coarseK.push(((sp._nk && sp._nk[0] && sp._nk[0].key) || '?').slice(-24) + '|' + (sp._nk ? sp._nk[1] : '') + '@' + x + ',' + y); continue; } } nP++;   /* 31-HDFIG: Übergang ohne groben Zwischenschritt */ DRAW.push({ t: 0, sp, h, x, y, d, z: d + 0.01, fwi: REC[k + 5], e });
       const al = sp.a, y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x); for (let py = y0; py < y1; py++) { const wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x, Dc = d + sp.ay - py + 3; for (let px = x0; px < x1; px++) { if (al[py * sp.w + px] <= 0.02) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > Dc) continue; MASK[orow + px] = 1; } }
       { const fx = x + sp.ax, fy = y + sp.ay, rw = Math.ceil(Math.max(4, sp.w * 0.32)) + 4, rh = Math.ceil(Math.max(4, sp.w * 0.32) * 0.45) + 1; for (let py = Math.max(0, fy - rh); py <= Math.min(VH - 1, fy + rh); py++) for (let px = Math.max(0, fx - rw); px <= Math.min(VW - 1, fx + rw); px++) MASK[py * VW + px] = 1; } } }   // auch der große Bodenschatten der normalen Figur – die feine bekommt ihren eigenen
   ST.drawnP = nP;
@@ -374,8 +417,8 @@ function compose(real) {
   // 31-PERF: beleuchtete feine Welt zwischengespeichert (LC) – neu nur bei Licht-/Kachel-Änderung, beim Schwenken nur der neue Rand (Rest verschoben);
   // Nebel/Leuchten/Abgleich mit dem normalen Bild je Bildpunkt geprüft, fertige Punkte (BASE) nur neu, wo sich etwas geändert hat. Ergebnis bitgleich (Prüfung: window.__NAHCHK).
   for (let x = 0; x < VW; x++) { const vx = x / VW - 0.5; VXT[x] = vx * vx; }
-  if (!FO && window.NAHGL && NAHGL.on && P.vor) { const V = P.vor, L = V.l; for (let q = 0; q < V.n; q++) { const o = L[q]; if (MASK[o]) { fR[o] = V.r[o]; fG[o] = V.g[o]; fB[o] = V.b[o]; } MASK[o] = 2; } }   /* 34-HD: gemalte Schilder auch auf der Grafikkarte deckend (Maske 2) */
-  /* 34-GL */ GLM = !FO && !!(window.NAHGL && NAHGL.on && NAHGL.world({ P, K, CD, VT, vtA, vtB, vtW, vtH, MASK, DRAW, cx, cy, bgain, sl, t })); if (GLM) return composeGL(cx, cy);
+  if (!FO && window.NAHGL && NAHGL.on && K === 2 && P.vor) { const V = P.vor, L = V.l; for (let q = 0; q < V.n; q++) { const o = L[q]; if (MASK[o]) { fR[o] = V.r[o]; fG[o] = V.g[o]; fB[o] = V.b[o]; } MASK[o] = 2; } }   /* 34-HD: gemalte Schilder auch auf der Grafikkarte deckend (Maske 2) */
+  /* 34-GL */ GLM = !FO && K === 2 && !!(window.NAHGL && NAHGL.on && NAHGL.world({ P, K, CD, VT, vtA, vtB, vtW, vtH, MASK, DRAW, cx, cy, bgain, sl, t })); if (GLM) return composeGL(cx, cy);
   cacheBufs(VW, FO ? FOB : VH);
   // 34-HD TEMPO: Das Licht ändert sich tagsüber jedes Bild ein wenig. Statt jedes Mal alles neu zu beleuchten, bleibt das gemerkte Licht (LC, dazu der Vergleichswert SC mit DEMSELBEN Licht) stehen;
   // den kleinen Rest gleicht der Abgleich mit dem normalen Bild je Punkt aus (mr/dr). Ab 0,4 % Abstand wird streifenweise nachgezogen (1/12 der Zeilen je Bild), ab 6 % (Uhr gestellt, Wetter) alles auf einmal.
@@ -642,38 +685,36 @@ function frame(api, real) {
   if (z > zLast + 1e-4) zT = performance.now(); zLast = z;   // wird gerade hineingezoomt? Dann schon kurz vor der Schwelle vorbereiten
   let tgt = OFF || busy ? 0 : smooth((z - zLo) / 0.6); if (FORCE != null && !OFF) tgt = FORCE;
   const r = Math.min(0.1, real || 0.016); alpha += (tgt - alpha) * Math.min(1, r * 9); if (Math.abs(tgt - alpha) < 0.012) alpha = tgt;
-  const cx = Math.round(api.cam.x), cy = Math.round(api.cam.y);
-  if (alpha <= 0) { hide(); if (REC.length) REC.length = 0; api.rec = null; if (!OFF && !busy && z > zLo - 0.7 && performance.now() - zT < 1200) { try { work(cx, cy); } catch (er) { /* nächstes Bild */ } } return; }
+  { const k = wahlK(z); if (k !== K) { waehle(k); cW = -1; cOk = false; if (k === 4) K4N++; else K4AUS = performance.now(); } if (K === 2 && K4AUS && performance.now() - K4AUS > 15000 && BU[4]) { K4AUS = 0; BU[4].CH.clear(); } }   /* 34-FEIN */
+  const cx = Math.round(api.cam.x), cy = Math.round(api.cam.y), arb = K === 4 ? work4 : work;
+  if (alpha <= 0) { hide(); if (REC.length) REC.length = 0; api.rec = null; if (!OFF && !busy && z > zLo - 0.7 && performance.now() - zT < 1200) { try { arb(cx, cy); } catch (er) { /* nächstes Bild */ } } return; }
   const t0 = performance.now(); ensureCanvas(); api.rec = REC;
-  let tc = 0; try { work(cx, cy); tc = performance.now(); if (compose(r)) { const st = cv.style, gs = api.cvs.style; if (st.width !== gs.width) st.width = gs.width; if (st.height !== gs.height) st.height = gs.height; const op = alpha >= 1 ? '1' : alpha.toFixed(3); if (st.opacity !== op) st.opacity = op; if (st.display !== 'block') st.display = 'block'; } else hide(); }
+  let tc = 0; try { arb(cx, cy); tc = performance.now(); if (compose(r)) { const st = cv.style, gs = api.cvs.style; if (st.width !== gs.width) st.width = gs.width; if (st.height !== gs.height) st.height = gs.height; const op = alpha >= 1 ? '1' : alpha.toFixed(3); if (st.opacity !== op) st.opacity = op; if (st.display !== 'block') st.display = 'block'; } else hide(); }
   catch (er) { hide(); if (!frame.err) { frame.err = 1; console.error('NAH', er); } }
   REC.length = 0; { const n1 = performance.now(), d = n1 - t0; REG.cm = tc ? n1 - tc : d; ST.ms = ST.ms * 0.9 + d * 0.1; }
 }
-// ---------- 34-HD: Feinheit umschalten (2 oder 4) – leert alle Zwischenspeicher ----------
-function setK(n) { n = n === 4 ? 4 : 2; if (n === K) return K; K = n; KS = K === 4 ? 2 : 1; KK = K * K; CD = CS * K; HO = (K - 1) / (2 * K);
-  CH.clear(); HI.clear(); MQ.length = 0; HIW = new WeakMap(); LOW = new WeakMap(); DTMP = new Float32Array(CD * CD);
-  for (const q of FQ) if (q.sp && q.sp._nh === 0) q.sp._nh = undefined; for (const q of FWCB.values()) if (q.sp && q.sp._nh === 0) q.sp._nh = undefined; for (const sp of WSP) if (sp._nh === 0) sp._nh = undefined;
-  FQ.length = WSP.length = FIGS.length = 0; HK.clear(); outW = outH = cW = -1; cOk = false; BASE = new Uint32Array(0); LC = new Float32Array(0); LA = new Uint8Array(0); LV = new Uint8Array(0); idxDirty = true; if (P) thresholds(); return K; }
+// ---------- 34-HD: Feinheit erzwingen (2 oder 4; null = automatisch) ----------
+function setK(n) { KF = n === 4 ? 4 : n === 2 ? 2 : null; return KF || 'auto'; }   // 2 oder 4 erzwingen, null = automatisch (34-FEIN)
 // ---------- 34-HD: ein stehendes Foto (js/foto.js über render.js VIEW.foto) ----------
 // an(api) → render() füllt REC → vor(api, ms) bis offen = 0 → mal(api) = Leinwand der feinen Ebene (ohne Deckel, ohne Einblenden) → aus()
 const FOTO_NAH = {
-  an(api) { FO = true; P = api; REC.length = 0; api.rec = REC; }, neu() { REC.length = 0; },
+  an(api, k) { this.k0 = K; waehle(k === 4 ? 4 : 2); FO = true; P = api; REC.length = 0; api.rec = REC; }, neu() { REC.length = 0; },
   vorab(api) { P = api; frameNo++; index(); const cx = api.cam.x, cy = api.cam.y; for (const s of P.inst) if (s.bx < cx + api.VW + 64 && s.by < cy + api.VH + 64 && s.bx + s.spr.w > cx - 64 && s.by + s.spr.h > cy - 64) hiOf(s.spr, 1); while (MQ.length && HW && HW.ok && buildModel()) { /* Bau-Thread füttern, während das Licht noch bäckt */ } },
   vor(api, ms) { const t0 = performance.now(), tE = t0 + ms, W2 = api.VW, H2 = api.VH, cx = Math.round(api.cam.x), cy = Math.round(api.cam.y); P = api; frameNo++; index();
     let m = 0, f = 0, k = 0; const seen = new Set(), will = sp => { if (seen.has(sp)) return; seen.add(sp); if (!hiOf(sp, 1)) m++; };
     for (const s of P.inst) if (s.bx < cx + W2 + 64 && s.by < cy + H2 + 64 && s.bx + s.spr.w > cx - 64 && s.by + s.spr.h > cy - 64) will(s.spr);
-    for (let q = 0; q < REC.length; q += 6) { const e = REC[q], sp = REC[q + 1]; if (!e) will(sp); else if (e.kind !== 'ghost' && sp._nk && sp.a) { if (!figHi(sp, q) && sp._nh !== null) f++; } }
+    for (let q = 0; q < REC.length; q += 6) { const e = REC[q], sp = REC[q + 1]; if (!e) will(sp); else if (e.kind !== 'ghost' && sp._nk && sp.a) { if (!figHi(sp, q) && sp[NHK] !== null) f++; } }
     while (MQ.length) { if (!buildModel() || performance.now() > tE) break; }
     while (FQ.length && FWN < 8 && performance.now() < tE) buildFig();
     vtA = cx >> 6; vtB = cy >> 6; vtW = ((cx + W2 - 1) >> 6) - vtA + 1; vtH = ((cy + H2 - 1) >> 6) - vtB + 1; VT.length = vtW * vtH;
     for (let b = 0; b < vtH; b++) for (let a = 0; a < vtW; a++) { const c = chunkAt(vtA + a, vtB + b); c.last = frameNo; VT[b * vtW + a] = c; if (c.miss && (!c.mw || c.mw.some(fertigM))) c.needS = true;   /* nicht über c.mv: das hat work() evtl. schon abgehakt */
-      if (c.needG && performance.now() < tE && bakeGround(c, tE)) { c.needG = false; c.needS = true; } if (!c.needG && c.needS && !m && performance.now() < tE) { stamp(c); c.needS = false; } if (c.needG || c.needS || c.miss) k++; }
+      if (c.needG && performance.now() < tE && bakeGround(c, tE)) { c.needG = false; c.needS = true; } if (!c.needG && c.needS && !m && performance.now() < tE) { stamp(c); c.needS = false; c.echt = true; c.neu = c.alt = null; } if (c.needG || c.needS || c.miss) k++; }
     return { m, f, k }; },
   mal(api) { P = api; const c0 = cv, g0 = g, c = document.createElement('canvas'); cv = c; g = c.getContext('2d'); outW = outH = cW = -1; let ok = false; try { ok = compose(0); } finally { cv = c0; g = g0; REC.length = 0; } return { cv: ok ? c : null, grob: ST.coarseP, figuren: ST.drawnP, K }; },
-  aus(api) { FO = false; api.rec = null; REC.length = 0; outW = outH = cW = -1; cOk = false; capO = 0; bufO = null; out = null; img = null; MASK = new Uint8Array(0); FV = new Float32Array(0); BASE = new Uint32Array(0); LC = new Float32Array(0); LA = new Uint8Array(0); LV = new Uint8Array(0); REG.n = REG.acc = REG.cms = REG.slow = 0; REG.last = performance.now();
-    const cap = coarse() ? 70 : 180; for (const [k, c] of CH) { if (CH.size <= cap) break; if (c.last >= frameNo) CH.delete(k); } if (FIGS.length > FIGCAP) evict(); },
+  aus(api) { FO = false; const cap4 = K === 4;  api.rec = null; REC.length = 0; outW = outH = cW = -1; cOk = false; capO = 0; bufO = null; out = null; img = null; MASK = new Uint8Array(0); FV = new Float32Array(0); BASE = new Uint32Array(0); LC = new Float32Array(0); LA = new Uint8Array(0); LV = new Uint8Array(0); REG.n = REG.acc = REG.cms = REG.slow = 0; REG.last = performance.now();
+    const cap = coarse() ? 70 : 180; for (const [k, c] of CH) { if (CH.size <= cap) break; if (c.last >= frameNo) CH.delete(k); } if (FIGS.length > FIGCAP) evict(); if (cap4) { for (const [k, e] of HI) { if (HI.size <= 40) break; if (!e.hi) continue; for (const sp of e.sps) HIW.delete(sp); HI.delete(k); } if (this.k0 === 2) CH.clear(); } waehle(this.k0); },
 };
-window.NAH = { frame, setK, get K() { return K; }, foto: FOTO_NAH, get regler() { return { an: regAn, zAlt, zLo, z: REG.z, fps: REG.fps, ms: REG.c, js: REG.js, mpp: REG.mpp, slow: REG.slow, fast: REG.fast, chg: REG.chg, lock: Math.max(0, Math.round(REG.lock - performance.now())) }; }, get gibtNach() { return regAn && alpha > 0 && FORCE == null && !OFF && REG.c > 6 && (P.SCALE < zAlt || !!REG.laden); }, get zGerade() { return coarse() ? zLo : Math.max(4, zLo); }, get leinwand() { return !GLM && alpha > 0.5 && cv && cv.style.display === 'block' ? cv : null; },   /* 34-HD */
-  dirty, want(sp, x, y) { if (alpha > 0 && P && sp && sp._nk && sp.a && sp._nh === undefined) { const dx = x + sp.ax - P.VW / 2, dy = y + sp.ay - P.VH / 2; figHi(sp, 1e5 + dx * dx + dy * dy); } },   /* 31-HDFIG: Figur knapp außerhalb des Bildes – feine Fassung schon bestellen */ _art: ART, _lay: LAY, _probe: (x, y) => { const cx = Math.round(P.cam.x), cy = Math.round(P.cam.y), i = (y + cy) * P.W + x + cx, o = y * P.VW + x, c = VT[(((y + cy) >> 6) - vtB) * vtW - vtA + ((x + cx) >> 6)], ly = ((y + cy) & 63) * K, lx = ((x + cx) & 63) * K; return { kind: P.KIND[i], alb: [P.ALB[i * 3], P.ALB[i * 3 + 1], P.ALB[i * 3 + 2]], B: [P.fR[o], P.fG[o], P.fB[o]], S: [P.WS.r[i], P.WS.g[i], P.WS.b[i]], wv: P.WS.v[i] === P.WS.ver, mask: MASK[o], ch: c ? [0, 1, 2, 3].map(q => (c.rgb[(ly + (q >> 1)) * CD + lx + (q & 1)] >>> 0).toString(16)) : null, miss: c && c.miss, out: [0, 1, 2, 3].map(q => (out[(y * K + (q >> 1)) * outW + x * K + (q & 1)] >>> 0).toString(16)) }; }, _inst: () => (P ? P.inst : []), _dbg: () => ({ view: VT.map(c => c ? [c.a, c.b, c.t0 ? 1 : 0, c.needG ? 1 : 0, c.needS ? 1 : 0, (IDX.get(c.key) || []).filter(s => !HIW.get(s.spr)).map(s => (s.spr._k || ['?']).join(':'))] : null), mq: MQ.map(e => e.key) }), get z0() { return zLo; }, get alpha() { return alpha; }, get stats() { return Object.assign({ queueM: MQ.length, queueF: FQ.length, held: CH.size }, ST); },
-  get off() { return OFF; }, set off(v) { OFF = !!v; }, force(v) { FORCE = v == null ? null : +v; }, clear() { CH.clear(); idxDirty = true; } };
+window.NAH = { frame, setK, get K() { return K; }, foto: FOTO_NAH, get regler() { return { an: regAn, zAlt, zLo, z: REG.z, fps: REG.fps, ms: REG.c, js: REG.js, mpp: REG.mpp, slow: REG.slow, fast: REG.fast, chg: REG.chg, lock: Math.max(0, Math.round(REG.lock - performance.now())) }; }, get gibtNach() { return regAn && alpha > 0 && FORCE == null && !OFF && REG.c > 6 && (K === 4 || P.SCALE < zAlt || !!REG.laden); }, get zGerade() { return coarse() ? zLo : Math.max(4, zLo); }, zTeiler(z) { return z < this.zGerade ? 1 : z >= 7 && (KF === 4 || (!KF && k4Darf())) ? 4 : 2; }, get k4() { return { an: K === 4, zwang: KF, wechsel: K4N, sperre: Math.max(0, Math.round(K4LOCK - performance.now())), kacheln: BU[4] ? (K === 4 ? CH : BU[4].CH).size : 0, modelle: K === 4 ? HI.size : BU[4] ? BU[4].HI.size : 0, offen: K === 4 ? VT.filter(c => !c || !c.echt || c.miss || c.neu).length : 0 }; }, get leinwand() { return !GLM && alpha > 0.5 && cv && cv.style.display === 'block' ? cv : null; },   /* 34-HD */
+  dirty, want(sp, x, y) { if (alpha > 0 && P && sp && sp._nk && sp.a && sp[NHK] === undefined) { const dx = x + sp.ax - P.VW / 2, dy = y + sp.ay - P.VH / 2; figHi(sp, 1e5 + dx * dx + dy * dy); } },   /* 31-HDFIG: Figur knapp außerhalb des Bildes – feine Fassung schon bestellen */ _art: ART, _lay: LAY, _probe: (x, y) => { const cx = Math.round(P.cam.x), cy = Math.round(P.cam.y), i = (y + cy) * P.W + x + cx, o = y * P.VW + x, c = VT[(((y + cy) >> 6) - vtB) * vtW - vtA + ((x + cx) >> 6)], ly = ((y + cy) & 63) * K, lx = ((x + cx) & 63) * K; return { kind: P.KIND[i], alb: [P.ALB[i * 3], P.ALB[i * 3 + 1], P.ALB[i * 3 + 2]], B: [P.fR[o], P.fG[o], P.fB[o]], S: [P.WS.r[i], P.WS.g[i], P.WS.b[i]], wv: P.WS.v[i] === P.WS.ver, mask: MASK[o], ch: c ? [0, 1, 2, 3].map(q => (c.rgb[(ly + (q >> 1)) * CD + lx + (q & 1)] >>> 0).toString(16)) : null, miss: c && c.miss, out: [0, 1, 2, 3].map(q => (out[(y * K + (q >> 1)) * outW + x * K + (q & 1)] >>> 0).toString(16)) }; }, _inst: () => (P ? P.inst : []), _dbg: () => ({ view: VT.map(c => c ? [c.a, c.b, c.t0 ? 1 : 0, c.needG ? 1 : 0, c.needS ? 1 : 0, (IDX.get(c.key) || []).filter(s => !HIW.get(s.spr)).map(s => (s.spr._k || ['?']).join(':'))] : null), mq: MQ.map(e => e.key) }), get z0() { return zLo; }, get alpha() { return alpha; }, get stats() { return Object.assign({ queueM: MQ.length, queueF: FQ.length, held: CH.size }, ST); },
+  get off() { return OFF; }, set off(v) { OFF = !!v; }, force(v) { FORCE = v == null ? null : +v; }, clear() { CH.clear(); const o = BU[K === 4 ? 2 : 4]; if (o) o.CH.clear(); idxDirty = true; } };
 })();

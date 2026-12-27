@@ -31,7 +31,7 @@ const ARTW = window.ARTW = (() => { let w = null, n = 0; const cb = new Map();
   try { if (window.Worker && !/[?&]artw=0/.test(location.search)) { const src = (document.currentScript && document.currentScript.src) || 'js/render.js'; w = new Worker(src.replace(/render\.js/, 'hdworker.js'));
     w.onmessage = ev => { const m = ev.data, f = cb.get(m.id); cb.delete(m.id); if (f) try { f(m.S || null, m.err); } catch (e) { console.warn('ARTW', e); } };
     w.onerror = er => { console.warn('ARTW aus', er && er.message); w = null; const fs = [...cb.values()]; cb.clear(); for (const f of fs) try { f(null, 'worker'); } catch (e) { /* egal */ } }; } } catch (e) { w = null; }
-  return { get ok() { return !!w; }, get busy() { return cb.size; }, req(k, K, f) { if (!w) return false; const id = ++n; cb.set(id, f); try { w.postMessage({ id, k, K }); return true; } catch (e) { cb.delete(id); return false; } },
+  return { get ok() { return !!w; }, get busy() { return cb.size; }, req(k, K, f, kp) { if (!w) return false; const id = ++n; cb.set(id, f); try { w.postMessage({ id, k, K, kp: kp || null /* 34-FEIN: fertig verpackt zurück */ }); return true; } catch (e) { cb.delete(id); return false; } },
     reqV(v, f) { if (!w) return false; const id = ++n; cb.set(id, f); try { w.postMessage({ id, volk: v }); return true; } catch (e) { cb.delete(id); return false; } } }; })();   // NA26: Ränge-Füllbild im Bau-Thread
 const AWP = new Map();   // TEMPO: Modell-Schlüssel → 1 unterwegs, 2 = Worker konnte nicht (dann im Hauptprogramm)
 function artReq(k) { const key = k[0] + ':' + k[1] + ':' + k[2]; const st = AWP.get(key); if (st === 1) return true; if (st === 2 || !ARTW.ok || !A.put) return false;
@@ -640,7 +640,7 @@ function zoomLimits() {
   zMin = Math.max(1, zP, sw / (W - 8), sh / (H - 8));
   zMin1 = zMin; { const q = Math.max(1, Math.round(devicePixelRatio || 1)); dynT = dynL ? Math.ceil(zMin1 * q - 1e-6) / q + dynL / q - 1e-6 : 0; } if (dynC > zMin) zMin = dynC;   // 31-PERF: dynamische Auflösung – Untergrenze des Zooms (siehe dynStep)
   zFar = Math.min(zMin, Math.max(0.1, Math.min(sw / (W * 1.05), sh / ((H - OY - 24) * 1.05))));   // NEBELRAND: ganz heraus = ganze Karte (alle Gebiete) mit schmalem Wolkenrand (~5 %), je Format – nicht weiter
-  { const q = Math.max(1, Math.round(devicePixelRatio || 1)); ZMAX = Math.max(6, Math.floor(clamp(Math.min(sw, sh) / 36, 8, 12) * 1.5 * q / 2) * 2 / q); }   // ZOOMSCHARF: größte Zoomstufe +50 % (PC 18, Handy ~15) – feine Ebene, feine Figuren und gedeckelte Blasen bleiben scharf   // NAH: Zoom-Obergrenze – am PC 12, am Handy so, dass noch gut ein Haus ins Bild passt; immer ein scharfer Schritt
+  { const q = Math.max(1, Math.round(devicePixelRatio || 1)); ZMAX = Math.max(6, Math.floor(clamp(Math.min(sw, sh) / 36, 8, 12) * (coarse ? 1.5 : 2 /* 34-FEIN: PC bis 24 */) * q / 2) * 2 / q); }   // ZOOMSCHARF: größte Zoomstufe +50 % (PC 18, Handy ~15) – feine Ebene, feine Figuren und gedeckelte Blasen bleiben scharf   // NAH: Zoom-Obergrenze – am PC 12, am Handy so, dass noch gut ein Haus ins Bild passt; immer ein scharfer Schritt
   return Math.max(2, Math.floor(Math.min(sw / 300, sh / 170))); }
 function resize(ax, ay) { if (FOTOR) return;   /* 34-HD: nach dem Foto (VIEW.foto.aus) */
   if (OVR) { OVR = false; VW = -1; ovLabels(false); }   // Übersicht verlassen (Fenstergröße geändert)
@@ -702,7 +702,7 @@ let cineOn = false, cineT = 0, cineZ0 = 1;   // 28-FLACKERN: cineZ0
 function zoomSettle(real) {
   if (cineOn) return;
   if (gest && gest.mode === 'pan2') return; if (zSettleT > 0) { zSettleT -= real; return; }
-  const q0 = Math.max(1, Math.round(devicePixelRatio || 1)), q = window.NAH && zf >= NAH.zGerade /* 34-HD: am PC erst ab 4 – 3 bleibt wählbar */ ? q0 / 2 : q0, /* NAH: in der Nahansicht nur gerade Schritte – dann sind auch die halb so großen Detail-Pixel alle gleich groß und scharf */ tgt = clamp(Math.round(clamp(zf, zMin, ZMAX) * q) / q, Math.ceil(zMin * q) / q, ZMAX);
+  const q0 = Math.max(1, Math.round(devicePixelRatio || 1)), q = window.NAH && NAH.zTeiler ? q0 / NAH.zTeiler(zf) : q0, /* 34-HD/FEIN: am PC ab 4 gerade Stufen, mit 4-facher Feinheit ab 8 Viererstufen (jeder feine Punkt gleich groß) */ /* NAH: in der Nahansicht nur gerade Schritte – dann sind auch die halb so großen Detail-Pixel alle gleich groß und scharf */ tgt = clamp(Math.round(clamp(zf, zMin, ZMAX) * q) / q, Math.ceil(zMin * q) / q, ZMAX);
   if (zf < zMin && !tool /* 31-WUNSCH2 */) { if (zf < zFar) { zf += (zFar - zf) * Math.min(1, real * 9); applyZoom(zAx, zAy); } return; }   // Übersicht: kein Einrasten
   if (Math.abs(tgt - zf) < 0.0005) return;
   zf += (tgt - zf) * Math.min(1, real * 9); if (Math.abs(tgt - zf) < 0.004) zf = tgt; applyZoom(zAx, zAy);
@@ -1660,7 +1660,8 @@ function overlays(cx, cy) {
 }
 
 // NAH: was js/nahdetail.js vom Bild braucht (nur lesen). overlay(g) zeichnet die Anzeigen (Schilder, Markierungen, Blasen) noch einmal auf die Nah-Leinwand.
-const NAPI = { ground: (X, Y, sx, sy) => gAt(X, Y, sx, sy), W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
+const gAtK = (X, Y, sx, sy, K) => { if (!(K > 2)) return gAt(X, Y, sx, sy); const tx = Math.floor(X / 16), ty = Math.floor(Y / 16); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const z = FLB[ty * MW + tx]; if (z) { const g = z.k === 'sport' && window.SPART ? SPART.boden(X, Y, sx, sy, z) : FLART.boden(X, Y, sx, sy, z); if (g) return A.bodenKorn(g, sx, sy); } } return A.groundK(X, Y, sx, sy, terrF, K); };   /* 34-FEIN: 4-fach feiner Boden */
+const NAPI = { ground: gAtK, W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
 // ---------- Hauptschleife ----------
 // PRUEF26: Bildschleife läuft auch nach einem Fehler weiter
 function frame(ts) { try { frameIn(ts); } catch (e) { if (!frame.w) { frame.w = 1; console.error('frame', e); } } requestAnimationFrame(frame); }

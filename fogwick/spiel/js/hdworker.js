@@ -44,6 +44,12 @@ self.onmessage = ev => {
     if (!z) { self.postMessage({ id: m.id, S: null, err: err || 'null' }); return; } try { self.postMessage({ id: m.id, S: z }, [z.px.buffer]); } catch (e) { self.postMessage({ id: m.id, S: null, err: 'clone: ' + e.message }); } return; }
   try { S = self.WART.modelK(m.k[0], m.k[1], m.k[2], m.K); } catch (e) { err = String(e && e.message || e); S = null; }
   if (!S) { self.postMessage({ id: m.id, S: null, err: err || 'null' }); return; }
+  if (m.kp) {   // 34-FEIN: gleich verpacken wie compact() in nahdetail.js (Hauptprogramm hängt nicht)
+    const enc = v => v <= 0 ? 0 : v >= 1 ? 255 : Math.round(Math.sqrt(v) * 255), SUN = m.kp.sun, ESC = m.kp.esc, n = S.w * S.h, rgb = new Uint32Array(n), dep = new Float32Array(n), sh = new Uint16Array(n); let emi = null;
+    for (let k = 0; k < n; k++) { const d = S.dep[k]; if (d < -1e8) { dep[k] = -1e9; continue; } const k3 = k * 3; dep[k] = d; rgb[k] = (0xff000000 | (enc(S.alb[k3 + 2]) << 16) | (enc(S.alb[k3 + 1]) << 8) | enc(S.alb[k3])) >>> 0;
+      const e0 = S.emi[k3], e1 = S.emi[k3 + 1], e2 = S.emi[k3 + 2]; if (e0 > 0 || e1 > 0 || e2 > 0) { if (!emi) emi = new Uint32Array(n); emi[k] = (Math.min(255, e2 * ESC) << 16) | (Math.min(255, e1 * ESC) << 8) | Math.min(255, e0 * ESC); }
+      const nz = S.nrm[k3 + 2], nl = Math.max(0, S.nrm[k3] * SUN[0] + S.nrm[k3 + 1] * SUN[1] + nz * SUN[2]), sk = 0.55 + 0.45 * nz; sh[k] = Math.min(255, Math.round(nl * 255)) | (Math.max(0, Math.min(255, Math.round(sk * 255))) << 8); }
+    const o = { kp: 1, w: S.w, h: S.h, ax: S.ax, ay: S.ay, rgb, dep, sh, emi }, t = [rgb.buffer, dep.buffer, sh.buffer]; if (emi) t.push(emi.buffer); self.postMessage({ id: m.id, S: o }, t); return; }
   const tr = [], out = {}; for (const k in S) { const v = S[k]; if (typeof v === 'function') continue; out[k] = v; if (v && v.buffer instanceof ArrayBuffer && ArrayBuffer.isView(v) && !tr.includes(v.buffer)) tr.push(v.buffer); }
   try { self.postMessage({ id: m.id, S: out }, tr); } catch (e) { self.postMessage({ id: m.id, S: null, err: 'clone: ' + e.message }); }
 };

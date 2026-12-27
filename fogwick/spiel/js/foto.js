@@ -1,7 +1,8 @@
 // Fogwick 1985 – Foto-Modus in HD (js/foto.js)   // 34-HD
 //  · FOTO.machen({ w, h, zoom, x, y, zeit, ui, hd }) rechnet EIN stehendes Bild der echten Spielgrafik mit der feinen Ebene in beliebiger Größe (auch größer als der Bildschirm).
 //    Wartet, bis Licht, feine Modelle, Kacheln und Figuren fertig sind; Spiel und Bild stehen so lange. Danach sind Ausschnitt, Zoom, Kamera und Pause genau wie vorher.
-//    zoom = Ausgabepunkte je Welt-Punkt. Jeder feine Punkt ist genau 1, 2, 3 … Ausgabepunkte groß (gestochen scharf) – der Zoom rastet darum auf Vielfache von NAH.K (2) ein;
+//    zoom = Ausgabepunkte je Welt-Punkt. Jeder feine Punkt ist genau 1, 2, 3 … Ausgabepunkte groß (gestochen scharf) – der Zoom rastet darum auf gerade Werte ein;
+//    fein = 2 | 4 | 'auto': Feinheit der Grafik. auto = 4, wo der Zoom durch 4 teilbar ist (4, 8, 12 …) und am PC, sonst 2; Handy immer 2 (Speicher). fein: 4 rastet auf 4, 8, 12 … ein.
 //    unter 1,5 gibt es keine feine Ebene (ein Welt-Punkt = ein Ausgabepunkt). Für weite Bilder in HD: gleicher Ausschnitt in doppelter Größe (3840×2160, zoom 2).
 //    bau: false lässt Absteckung, Schild und Antragsteller offener Bauanträge weg (für Werbebilder).
 //    momente: false lässt Enten, Schneemänner, Regenbogen und die groben Nebelschwaden (Ebene von momente.js, nur einfache Feinheit) weg.
@@ -19,7 +20,7 @@ function mitZeit(fn, z) { const S = window.SIM && SIM.S, q = z === undefined ? z
 // ---------- Ein Foto rechnen ----------
 async function machen(o) {
   o = o || {}; const V = window.VIEW && VIEW.foto, N = window.NAH; if (!V || !window.SIM || !SIM.S) throw new Error('FOTO: Spiel läuft nicht'); if (rechnet) throw new Error('FOTO: rechnet schon');
-  const t0 = performance.now(), w = Math.round(o.w || 1920), h = Math.round(o.h || 1080), K = N ? N.K : 2, wunsch = o.zoom || 4, hd = !!N && o.hd !== false && wunsch >= 1.5;
+  const t0 = performance.now(), w = Math.round(o.w || 1920), h = Math.round(o.h || 1080), wunsch = o.zoom || 4, z2 = Math.max(1, Math.round(wunsch / 2)) * 2, fein = o.fein === 4 || o.fein === 2 ? o.fein : !grob() && z2 >= 4 && z2 % 4 === 0 ? 4 : 2, K = N ? fein : 2, hd = !!N && o.hd !== false && wunsch >= 1.5;
   let z = hd ? Math.max(1, Math.round(wunsch / K)) * K : Math.max(1, Math.round(wunsch)); const st = hd ? K : 1; while (Math.ceil(w / z) > V.W - 2 || Math.ceil(h / z) > V.H - 2) z += st;   // nie größer als die Karte
   const zt = o.zeit == null ? zeit : clamp(+o.zeit, 0, 0.99999), T = fn => mitZeit(fn, zt), max = t0 + (o.max || 180000), al = window.ALBUM_SAUBER, melde = p => { try { o.fort && o.fort(p); } catch (e) { /* egal */ } };
   rechnet = true; const d = decke(); await pause(30); let out = null, info = null;
@@ -27,7 +28,7 @@ async function machen(o) {
     if (!o.ui) window.ALBUM_SAUBER = 1; V.ohneBau = o.bau === false;
     const [vw, vh] = V.an({ vw: Math.ceil(w / z), vh: Math.ceil(h / z), zoom: z, x: o.x, y: o.y }), api = V.api;
     // 1) Licht: alles im Bild fertig backen
-    if (hd) N.foto.an(api); T(() => V.licht()); let n0 = 0; for (let n = V.backen(); n > 0 && performance.now() < max; n = T(() => V.backen())) { n0 = Math.max(n0, n); melde(0.25 * (1 - n / n0)); if (hd) N.foto.vorab(api); await pause(0); }
+    if (hd) N.foto.an(api, K); T(() => V.licht()); let n0 = 0; for (let n = V.backen(); n > 0 && performance.now() < max; n = T(() => V.backen())) { n0 = Math.max(n0, n); melde(0.25 * (1 - n / n0)); if (hd) N.foto.vorab(api); await pause(0); }
     // 2) Bild + feine Modelle, Kacheln, Figuren
     let fein = null, offen = { m: 0, f: 0, k: 0 }, cvs = null;
     if (hd) { let k0 = 0;
@@ -128,7 +129,7 @@ function rahmen() { let c = $('ft-rahmen'); if (!M || !M.rahmen || !window.MOMAR
   try { if (!rahmen.f && document.fonts) { rahmen.f = 1; document.fonts.load('700 20px Px').then(() => rahmen()); } } catch (e) { /* egal */ } }
 function tipp(s, ms, balken) { let t = $('ft-tipp'); if (!t) { t = document.createElement('div'); t.id = 'ft-tipp'; document.body.appendChild(t); } t.textContent = s; t.classList.remove('aus'); t.setAttribute('role', 'status'); if (balken) { const i = document.createElement('i'), b = document.createElement('b'); i.append(b); t.append(i); t._b = b; } clearTimeout(tipp.t); if (ms) tipp.t = setTimeout(() => t.classList.add('aus'), ms); return t; }
 // Bildgröße: gleicher Ausschnitt wie am Schirm, so groß wie sinnvoll (PC bis 4K, Handy bis 4 Mio. Punkte – Speicher)
-function groesseFuer() { const V = G.view, K = window.NAH ? NAH.K : 2, vw = Math.min(V.W - 2, innerWidth / V.SCALE), vh = Math.min(V.H - 2, innerHeight / V.SCALE), max = grob() ? 4e6 : 8.4e6; const f = Math.max(1, Math.floor(Math.sqrt(max / (vw * vh)) / K)), z = f * K; return { w: Math.round(vw) * z, h: Math.round(vh) * z, zoom: z }; }
+function groesseFuer() { const V = G.view, K = window.NAH && !grob() ? 4 : 2, vw = Math.min(V.W - 2, innerWidth / V.SCALE), vh = Math.min(V.H - 2, innerHeight / V.SCALE), max = grob() ? 4e6 : 8.4e6; const f = Math.max(1, Math.floor(Math.sqrt(max / (vw * vh)) / K)), z = f * K; return { w: Math.round(vw) * z, h: Math.round(vh) * z, zoom: z }; }
 async function ausloesen() {
   if (rechnet || !on) return null; const o = groesseFuer(), b = $('ft-leiste'); b.classList.add('aus'); const t = tipp(L('Foto wird entwickelt\u00a0…', 'Developing your photo\u00a0…'), 0, true); try { window.SND && SND.play && SND.play('blase'); } catch (e) { /* egal */ }
   let r = null; try { r = await machen({ w: o.w, h: o.h, zoom: o.zoom, max: 90000, fort: p => { if (t._b) t._b.style.width = Math.round(p * 100) + '%'; } }); if (M && M.rahmen && window.MOMART) MOMART.postcard(r.canvas.getContext('2d'), r.w, r.h, r.w / innerWidth, jahr()); } catch (e) { console.error('FOTO', e); }
