@@ -38,13 +38,13 @@ if (window.SLOTS) SLOTS.key = KSAVE;   // Foto-Album: eigener Bereich
 // ---------- Texte ----------
 const TX = {
   de: { kreativ: 'Kreativ', gold: 'Alles gratis', t_zeit: 'Zeit', t_foto: 'Foto', t_leute: 'Leute', t_stadt: 'Stadt',
-    tag: '+1 Tag', monat: '+1 Monat', woche: '+1 Woche', tage: '{n} Tage', tag1: '24 Std.', stopp: 'Abbrechen', springt: 'Sprung {p} %', echt: 'erreicht {n}×', messe: 'misst …', pause: 'Pause',
+    tag: '+1 Tag', monat: '+1 Monat', saison: '+1 Jahreszeit', tage: '{n} Tage', tag1: '24 Std.', stopp: 'Abbrechen', springt: 'Sprung {p} %', echt: 'erreicht {n}×', messe: 'misst …', pause: 'Pause',
     z_frei: 'Läuft', z_morgen: 'Morgen', z_mittag: 'Mittag', z_abend: 'Abend', z_nacht: 'Nacht', j_frei: 'Echt', j_0: 'Frühling', j_1: 'Sommer', j_2: 'Herbst', j_3: 'Winter',
     w_frei: 'Echt', w_klar: 'Klar', w_nebel: 'Nebel', w_regen: 'Regen', w_schnee: 'Schnee', licht: 'Licht', jahr: 'Jahreszeit', wetter: 'Wetter', nurbild: 'Nur fürs Bild – das Leben läuft weiter.',
     p10: '+10', p50: '+50', einw: 'Einwohner', zuzug: 'Zuzug', an: 'an', aus: 'aus', wohn: '{n} Wohnungen frei', keine: 'Keine Wohnung frei – bau zuerst Häuser.', ein: '{n} Leute sind eingezogen', voll: 'Nur {n} eingezogen – jetzt ist alles voll.',
     stufe: 'Neue Gebäude gleich in Stufe', max: 'Voll', raus: 'Normales Spiel', speichern: 'Speichern', gespeichert: 'Kreativstadt gespeichert', schlecht: 'Speichern ging nicht – der Browser-Speicher ist voll.', vollaus: 'Voll ausbauen', zu: 'Leiste zuklappen', auf: 'Leiste aufklappen' },
   en: { kreativ: 'Creative', gold: 'Everything is free', t_zeit: 'Time', t_foto: 'Photo', t_leute: 'People', t_stadt: 'Town',
-    tag: '+1 day', monat: '+1 month', woche: '+1 week', tage: '{n} days', tag1: '24 hrs', stopp: 'Cancel', springt: 'Skipping {p} %', echt: 'reaching {n}×', messe: 'measuring …', pause: 'Paused',
+    tag: '+1 day', monat: '+1 month', saison: '+1 season', tage: '{n} days', tag1: '24 hrs', stopp: 'Cancel', springt: 'Skipping {p} %', echt: 'reaching {n}×', messe: 'measuring …', pause: 'Paused',
     z_frei: 'Running', z_morgen: 'Morning', z_mittag: 'Noon', z_abend: 'Evening', z_nacht: 'Night', j_frei: 'Real', j_0: 'Spring', j_1: 'Summer', j_2: 'Autumn', j_3: 'Winter',
     w_frei: 'Real', w_klar: 'Clear', w_nebel: 'Fog', w_regen: 'Rain', w_schnee: 'Snow', licht: 'Light', jahr: 'Season', wetter: 'Weather', nurbild: 'Picture only – life goes on.',
     p10: '+10', p50: '+50', einw: 'residents', zuzug: 'Move-ins', an: 'on', aus: 'off', wohn: '{n} homes free', keine: 'No home free – build houses first.', ein: '{n} people moved in', voll: 'Only {n} moved in – everything is full now.',
@@ -146,7 +146,7 @@ function zuzug(S) {   // jede Spielstunde von 7 bis 20 Uhr ziehen ein paar Haush
 }
 
 // ---------- 5. Zeit ----------
-const TEMPO = [1, 10, 30], SPRUNG = { tag: 1, monat: 4, woche: 7 };   // 1 Monat im Spiel = 4 Tage
+const TEMPO = [1, 10, 30], SPRUNG = { tag: 1, monat: 4, saison: 12 };   // 1 Monat im Spiel = 4 Tage, 1 Jahreszeit = 3 Monate (ein Jahr = 48 Tage dauert zu lange für einen Knopf)
 let faktor = 1, schritt0 = null, setSpeed0 = null, schuld = 0, letzt = 0, bildNr = -1, mess = [], erreicht = 0, saveT = 0, simMs = 0;
 const fein = () => sprung ? 0.4 : faktor >= 30 ? 0.2 : 0.1;   // Schrittweite (1 Takt der Bewohner = 2,08 s – bleibt weit darunter)
 function rechne(ziel, budget) {   // höchstens „ziel“ Sekunden Spielzeit, höchstens „budget“ ms Rechenzeit → wirklich gelaufene Spielzeit
