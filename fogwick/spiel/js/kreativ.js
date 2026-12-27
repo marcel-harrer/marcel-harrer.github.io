@@ -75,10 +75,13 @@ let anzeige = 0, sprung = null;
 const foto = { z: null, j: null, w: null };   // null = echt
 const ZEIT = { morgen: 0.3, mittag: 0.5, abend: 0.775, nacht: 0.93 };
 const oRAF = window.requestAnimationFrame.bind(window);
-/* Beim Sprung gehört die Rechenzeit der Stadt: das Spielbild wird nur alle 200 ms gezeichnet, nach einer Eingabe (Karte schieben, Zoom) sofort wieder jedes Mal */
-let bildT = 0, handT = -1e9, zeichnen = 1; for (const ev of ['pointermove', 'wheel']) addEventListener(ev, e => { if (ev === 'wheel' || e.buttons) handT = performance.now(); }, { capture: true, passive: true });
+/* Beim Sprung gehört die Rechenzeit der Stadt: das Spielbild wird nur etwa 4× je Sekunde gezeichnet (langsame Geräte seltener), nach einer Eingabe (Karte schieben, Zoom) sofort wieder jedes Mal */
+let bildT = 0, handT = -1e9, zeichnen = 1, tsAlt = -1, malMs = 0; for (const ev of ['pointermove', 'wheel']) addEventListener(ev, e => { if (ev === 'wheel' || e.buttons) handT = performance.now(); }, { capture: true, passive: true });
 const einBild = (f, ts) => { const v = anzeige; anzeige = 1; try { f(ts); } finally { anzeige = v; } };
-window.requestAnimationFrame = f => { const los = ts => { if (sprung && !zeichnen) return void oRAF(los); einBild(f, ts); }; return oRAF(los); };
+window.requestAnimationFrame = f => { const los = ts => {
+    if (!sprung) return einBild(f, ts); const t = performance.now();
+    if (ts !== tsAlt) { tsAlt = ts; zeichnen = t - bildT > (t - handT < 250 ? 0 : Math.max(250, Math.min(1000, malMs * 4))) ? 1 : 0; if (zeichnen) malMs = 0; }
+    if (!zeichnen) return void oRAF(los); einBild(f, ts); bildT = performance.now(); malMs += bildT - t; }; return oRAF(los); };
 K.echt = f => { const v = anzeige; anzeige = 0; try { return f(); } finally { anzeige = v; } };
 const winter = () => foto.j === 3 || foto.w === 'schnee';
 K.jz = () => anzeige ? (foto.w === 'schnee' ? 3 : foto.j) : null;
@@ -162,12 +165,13 @@ function schritt(d) {
 }
 const neuMessen = () => { schuld = 0; letzt = jetzt(); mess = []; erreicht = 0; };
 K.tempo = n => { if (n === 0) return void G.setSpeed(0); setSpeed0.call(G, Math.min(3, n)); faktor = n; neuMessen(); mal(true); };
+const kanal = new MessageChannel();   // Takt ohne Warten auf das nächste Bild; Eingaben kommen dazwischen dran
 K.sprung = tage => {   // echte Simulation im Zeitraffer; Bild bleibt bedienbar
   if (sprung || G.dialogOpen) return Promise.resolve(false);
   return new Promise(ok => { sprung = { ziel: tage * SIM.DAY_SEC, lief: 0, t0: jetzt(), bilder: 0, max: 0 }; mal(true);
     const lauf = () => { if (!sprung) return ok(false); const s = sprung; if (s.stop || s.lief >= s.ziel - 1e-6) { sprung = null; neuMessen(); K.letzterSprung = { tage: s.lief / SIM.DAY_SEC, ms: Math.round(jetzt() - s.t0), bilder: s.bilder, max: Math.round(s.max) }; safe(() => G.save()); mal(true); return ok(!s.stop); }
-      oRAF(lauf); const t = jetzt(); zeichnen = t - bildT > 200 || t - handT < 250 ? 1 : 0; if (zeichnen) bildT = t; s.lief += rechne(s.ziel - s.lief, zeichnen ? 20 : 45); s.max = Math.max(s.max, jetzt() - t); s.bilder++; mal(); };
-    oRAF(lauf); });
+      kanal.port2.postMessage(0); const t = jetzt(); s.lief += rechne(s.ziel - s.lief, 40); s.max = Math.max(s.max, jetzt() - t); s.bilder++; mal(); };
+    kanal.port1.onmessage = lauf; kanal.port2.postMessage(0); });
 };
 K.stopp = () => { if (sprung) sprung.stop = 1; };
 Object.defineProperties(K, { faktor: { get: () => faktor }, erreicht: { get: () => erreicht }, laeuft: { get: () => !!sprung }, einst: { get: () => E }, foto: { get: () => foto } });
@@ -212,7 +216,7 @@ const CSS = '#kr{position:fixed;z-index:4;left:calc(env(safe-area-inset-left) + 
   + '#kr .kr-t{border-bottom:2px dashed rgba(138,82,40,.35);padding-bottom:4px;margin-bottom:5px}#kr .kr-h{padding:2px;opacity:.85}#kr .kr-f button{min-height:38px;padding:1px 3px;min-width:46px}#kr .kr-f button img{width:18px;height:18px}#kr .kr-f button small{font-size:11px}'
   + '#kr .kr-p{height:16px;border:2px solid #8a5228;border-radius:6px;background:#fffaf0;overflow:hidden;flex:1 1 120px;align-self:center;min-width:110px}#kr .kr-p i{display:block;height:100%;width:0;background:linear-gradient(#ffd27a,#d99a2b)}'
   + '.kr-unend{vertical-align:middle;display:inline-block}'
-  + 'body.kr-an #kpost,body.kr-an #kq,body.kr-an #kfirma,body.kr-an #goal,body.kr-an #nw-bell,body.kr-an #hrate,body.kr-an #hgold,body.kr-an #heroes{display:none!important}'
+  + 'body.kr-an #kpost,body.kr-an #kq,body.kr-an #kfirma,body.kr-an #goal,body.kr-an #nw-bell,body.kr-an #hrate,body.kr-an #hgold,body.kr-an #heroes,body.kr-an #bGoals,body.kr-an #bMoney{display:none!important}'
   + 'body.kr-an #htempo{display:none!important}body.kr-eng #kr .kr-b{display:none}body.kr-weg #kr,body.dlg-open #kr{display:none}'
   + '@media(max-width:560px){#kr button{min-width:36px;font-size:14px;padding:2px 4px}#kr .kr-m{min-width:58px;font-size:11px}#kr .kr-kl{min-width:32px}}'
   + '@media(max-height:460px){#kr{top:calc(env(safe-area-inset-top) + 58px)}#kr .kr-b{padding:4px}}';
@@ -227,8 +231,13 @@ function koerper() {
   else h += '<div class="kr-h">' + tx('stufe') + '</div><div class="kr-r">' + [1, 2, 3, 9].map(n => knopf('stufe:' + n, n === 9 ? tx('max') : String(n), E.stufe === n)).join('') + '</div><div class="kr-r">' + knopf('speichern', ico('disk') + '<small>' + tx('speichern') + '</small>') + knopf('raus', ico('raus') + '<small>' + tx('raus') + '</small>') + '</div>';
   return h;
 }
+let pT = 0; const PM = new MutationObserver(() => { if (pT) return; pT = 1; Promise.resolve().then(() => { pT = 0; for (const n of beob.values()) if (n.isConnected) safe(() => putzen(n)); }); }), beob = new Map();
+function anbau() {   // Teile, die das Spiel erst später anlegt: „∞“ im oberen Band, Preis-Knöpfe
+  const h = document.getElementById('hgold'); if (h && !(h.nextElementSibling && h.nextElementSibling.classList.contains('kr-unend'))) { h.insertAdjacentHTML('afterend', K.unendlich); h.parentNode.title = tx('gold'); }
+  for (const id of ['okb', 'sheet', 'tbar']) { const n = document.getElementById(id); if (n && beob.get(id) !== n) { beob.set(id, n); PM.observe(n, { childList: true, subtree: true, characterData: true }); } }
+}
 function mal(sofort) {
-  if (!el || !window.G || !G.S) return; const T = jetzt(); if (!sofort && T - malT < 150) return; malT = T;
+  if (!el || !window.G || !G.S) return; const T = jetzt(); if (!sofort && T - malT < 150) return; malT = T; anbau();
   const frei = E.tab === 'leute' && !E.zu ? plaetze().length : 0, pa = G.paused, s = [window.LANG, E.zu, E.tab, E.stufe, E.zuzug, faktor, pa, !!sprung, foto.z, foto.j, foto.w, frei].join('|');
   if (s !== sig) { sig = s; el.innerHTML = '<div class="kr-k">' + TEMPO.map(n => knopf('tempo:' + n, n + '×', !pa && faktor === n)).join('') + '<div class="kr-m"></div>' + knopf('klapp', ico(E.zu ? 'auf' : 'zu'), false, { cls: 'kr-kl', t: tx(E.zu ? 'auf' : 'zu') }) + '</div>' + (E.zu ? '' : '<div class="kr-b">' + koerper() + '</div>'); }
   const p = sprung ? Math.floor(sprung.lief / sprung.ziel * 100) : 0, m = sprung ? tx('springt', { p }) : pa ? tx('pause') : faktor <= 3 ? tx('kreativ') : erreicht ? tx('echt', { n: erreicht >= 9.5 ? Math.round(erreicht) : erreicht.toFixed(1) }) : tx('messe');
@@ -256,7 +265,7 @@ function spaet() {   // alle Dateien sind geladen
   if (!window.G || !window.SIM || !window.ui) return; document.body.classList.add('kr-an');
   schritt0 = SIM.step; SIM.step = function (d) { return schritt(d); }; for (const k in schritt0) SIM.step[k] = schritt0[k];
   setSpeed0 = G.setSpeed; G.setSpeed = function (n) { if (n === 0) setSpeed0.call(G, 0); else if (faktor > 3 && G.paused) { setSpeed0.call(G, 3); neuMessen(); } else { setSpeed0.call(G, Math.min(3, n)); faktor = n; neuMessen(); } mal(true); };   // Pause aus → weiter im gewählten Tempo
-  toast0 = ui.toast; ui.toast = function (s, minor) { if (rechnet || jetzt() - tippT > 900 || unnoetig(String(s))) return; return toast0.call(ui, s, minor, true); };
+  toast0 = ui.toast; ui.toast = function (s, minor) { { const e = window.event; if (rechnet || !e || !e.isTrusted || jetzt() - tippT > 900 || unnoetig(String(s))) return; } return toast0.call(ui, s, minor, true); };
   ui.banner = () => { }; ui.fluester = () => { };
   safe(() => { REGIE.enabled = false; }); safe(() => { LERN.off = true; });
   if (window.NEWS) { NEWS.add = () => null; NEWS.toast = () => false; NEWS.card = () => null; }
@@ -269,9 +278,6 @@ function spaet() {   // alle Dateien sind geladen
   for (const ev of ['pointerdown', 'pointerup', 'wheel', 'touchstart', 'dblclick']) el.addEventListener(ev, e => e.stopPropagation(), { passive: true });
   el.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; e.stopPropagation(); const i = b.dataset.k.indexOf(':'); klick(i < 0 ? b.dataset.k : b.dataset.k.slice(0, i), i < 0 ? '' : b.dataset.k.slice(i + 1)); });
   oSI(() => safe(() => mal()), 250); mal(true); letzt = jetzt();
-  { const h = document.getElementById('hgold'); if (h) { h.insertAdjacentHTML('afterend', K.unendlich); h.nextSibling.setAttribute('aria-hidden', 'false'); h.parentNode.title = tx('gold'); } }   // „∞“ statt Zahl im oberen Band
-  const ids = ['okb', 'sheet', 'tbcost']; let pT = 0; const M = new MutationObserver(() => { if (pT) return; pT = 1; Promise.resolve().then(() => { pT = 0; for (const id of ids) { const n = document.getElementById(id); if (n) safe(() => putzen(n)); } }); });
-  for (const id of ids) { const n = document.getElementById(id); if (n) M.observe(n, { childList: true, subtree: true, characterData: true }); }
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', spaet); else spaet();
 })();
