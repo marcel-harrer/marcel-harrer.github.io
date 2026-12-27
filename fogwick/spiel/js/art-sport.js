@@ -195,7 +195,7 @@ function standBau(m, q, pass) { const st = q.st, T = VF[q.tf], tc = T.c, t2 = T.
     if (jub) { const ns = m.ns; m.ns = 1; for (let i = 0; i < 46 * cr.fill / 8; i++) { const o = m.reset(), h = hash(i, s + cr.frame, 921); o.c = h < 0.4 ? VF[q.tf].c : h < 0.7 ? VF[q.tf].c2 : GOLD; o.noH = true; o.fine = true; const x = 0.5 + hash(i, s, 922) * 15, y = 2 + hash(i, s, 923) * 12; if (q.ecke && x < y) continue; m.put(x, y, trZ(Math.max(0, Math.floor((TR.YF - y) / TR.D))) + 9 + hash(i, s + cr.frame * 3, 924) * 7, 0.3, 0.3, 1); } m.ns = ns; } } }
 function eckBau(m, fn) { const put0 = m.put;
   m.put = function (X, Y, Z, nx, ny, nz) { if (X < Y - 0.26) return; return put0.call(this, X, Y, Z, nx, ny, nz); }; fn(0);
-  m.put = function (X, Y, Z, nx, ny, nz) { if (X <= Y + 0.26) return; return put0.call(this, Y, X, Z, ny, nx, nz); }; fn(1); m.put = put0; }
+  m.put = function (X, Y, Z, nx, ny, nz) { if (X <= Y + 0.26) return; return put0.call(this, Y, X, Z, ny, nx, nz); }; m.gesp = 1; fn(1); m.gesp = 0; m.put = put0; }
 // v sp_trib / sp_ecke: Stil (Bit 0–1) | Art << 2 (0 normal, 1 Mitte mit Schrift / Pressebox) | Dach 16 | Licht 32 | Schnee 64 | Vereinsfarbe << 7 (0–15)
 const trQ = v => ({ st: v & 3, typ: (v >> 2) & 3, dach: (v >> 4) & 1, an: (v >> 5) & 1, tf: (v >> 7) & 15 });
 def('sp_trib', 56, (m, v) => standBau(m, trQ(v), 0), { sb: 64 });
