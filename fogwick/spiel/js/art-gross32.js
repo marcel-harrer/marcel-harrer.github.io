@@ -69,9 +69,9 @@ function elevator(m, x0, y0, x1, y1, zh, col, trim, lv) { const wall = mWell(col
   for (const [f, pl] of [['x', hx1], ['l', hx0]]) WIN(m, f, pl, (hy0 + hy1) / 2 - 1.5, zh + 3, 3, 4, { fr: trim, lit: 0.4 });
   // Satteldach: First entlang Y (GABLE hat First entlang X → Dach auf der Seite selbst bauen)
   const rise = 5, hw = (hx1 - hx0) / 2, xm = (hx0 + hx1) / 2, ov = 1, s = rise / hw;
-  for (let X = hx0 - ov; X <= hx1 + ov + 1e-6; X += m.K > 1 ? 0.25 : 0.5) { const Z = hz + rise * (1 - Math.abs(X - xm) / hw); for (let Y = hy0 - ov; Y <= hy1 + ov + 1e-6; Y += 0.5) { const o = m.reset(); const sl = Math.floor((Y - hy0) / 1.5) % 2; o.c = mulc(P.zGrau, sl ? 0.9 : 1.02); o.sp = 0.3; o.sh = 20; o.bias = 0.3; if (Y < hy0 || Y > hy1 || X < hx0 || X > hx1) o.noH = true; m.put(X, Y, Z, X >= xm ? s : -s, 0, 1); } }
+  for (let X = hx0 - ov; X <= hx1 + ov + 1e-6; X += m.K > 2 ? 0.125 : m.K > 1 ? 0.25 : 0.5) { const Z = hz + rise * (1 - Math.abs(X - xm) / hw); for (let Y = hy0 - ov; Y <= hy1 + ov + 1e-6; Y += m.h5) { const o = m.reset(); const sl = Math.floor((Y - hy0) / 1.5) % 2; o.c = mulc(P.zGrau, sl ? 0.9 : 1.02); o.sp = 0.3; o.sh = 20; o.bias = 0.3; if (Y < hy0 || Y > hy1 || X < hx0 || X > hx1) o.noH = true; m.put(X, Y, Z, X >= xm ? s : -s, 0, 1); } }
   for (const [f, pl] of [['y', hy1], ['b', hy0]]) F(m, f, pl, hx0, hx1, hz, hz + rise, (o, u, vv, w) => { if (vv > rise * (1 - Math.abs(u - hw) / hw) + 0.01) { o.skip = true; return; } wall(o, u, vv + hz); }, 0);
-  for (let Y = hy0 - ov; Y <= hy1 + ov; Y += 0.5) { const o = m.reset(); o.c = mulc(P.zGrau, 1.25); o.bias = 0.5; o.noH = true; m.put(xm, Y, hz + rise + 0.4, 0, 0, 1); }
+  for (let Y = hy0 - ov; Y <= hy1 + ov; Y += m.h5) { const o = m.reset(); o.c = mulc(P.zGrau, 1.25); o.bias = 0.5; o.noH = true; m.put(xm, Y, hz + rise + 0.4, 0, 0, 1); }
   return hz + rise; }
 reg('kornspeicher', 6, 4, [88, 90, 92, 98], (m, v, lv) => {
   const col = pick(v, [lin('#a8402e'), lin('#d8d4c8'), lin('#5a7a5a'), lin('#8a9aa6')]), trim = pick(v, [P.creme, lin('#a8402e'), P.creme, P.weiss]), lett = pick(v, [P.weiss, lin('#a8402e'), P.weiss, lin('#2a3a5a')]);
@@ -266,10 +266,10 @@ reg('kaufhaus', 6, 4, [86, 88, 100, 112], (m, v, lv) => {
 // =====================================================================================================
 // Satteldach mit First entlang Y (Giebel vorne/hinten): mat(o, Abstand zum First, Y), gab(o, u, vv) für die Giebeldreiecke
 function gableY(m, x0, y0, x1, y1, zb, rise, ov, mat, gab, trim) { const hw = (x1 - x0) / 2, xm = (x0 + x1) / 2, s = rise / hw;
-  for (let X = x0 - ov; X <= x1 + ov + 1e-6; X += m.K > 1 ? 0.25 : 0.5) { const Z = zb + rise * (1 - Math.abs(X - xm) / hw); for (let Y = y0 - ov; Y <= y1 + ov + 1e-6; Y += 0.5) { const o = m.reset(); mat(o, Math.abs(X - xm), Y, X); o.bias = 0.3; if (Y < y0 || Y > y1 || X < x0 || X > x1) o.noH = true; m.put(X, Y, Z, X >= xm ? s : -s, 0, 1); } }
+  for (let X = x0 - ov; X <= x1 + ov + 1e-6; X += m.K > 2 ? 0.125 : m.K > 1 ? 0.25 : 0.5) { const Z = zb + rise * (1 - Math.abs(X - xm) / hw); for (let Y = y0 - ov; Y <= y1 + ov + 1e-6; Y += m.h5) { const o = m.reset(); mat(o, Math.abs(X - xm), Y, X); o.bias = 0.3; if (Y < y0 || Y > y1 || X < x0 || X > x1) o.noH = true; m.put(X, Y, Z, X >= xm ? s : -s, 0, 1); } }
   if (gab) for (const [f, pl] of [['y', y1], ['b', y0]]) F(m, f, pl, x0, x1, zb, zb + rise, (o, u, vv) => { if (vv > rise * (1 - Math.abs(u - hw) / hw) + 0.01) { o.skip = true; return; } gab(o, u, vv); }, 0);
   const ze = zb - rise * ov / hw; for (const [f, X] of [['x', x1 + ov], ['l', x0 - ov]]) F(m, f, X, y0 - ov, y1 + ov, ze - 1.2, ze - 0.4, o => { o.c = trim || P.creme; o.noH = true; }, 0.3);
-  for (let Y = y0 - ov; Y <= y1 + ov; Y += 0.5) { const o = m.reset(); mat(o, 0, Y, xm); o.c = mulc(o.c, 1.3); o.bias = 0.5; o.noH = true; m.put(xm, Y, zb + rise + 0.4, 0, 0, 1); } }
+  for (let Y = y0 - ov; Y <= y1 + ov; Y += m.h5) { const o = m.reset(); mat(o, 0, Y, xm); o.c = mulc(o.c, 1.3); o.bias = 0.5; o.noH = true; m.put(xm, Y, zb + rise + 0.4, 0, 0, 1); } }
 // Gaslaterne: gusseiserner Mast, Laternenkasten mit warmer Flamme
 function gasLamp(m, x, y, h) { CYL(m, x, y, 0.8, 0, 1, P.anthr, P.anthr); TUBE(m, [x, y, 0], [x, y, h], 0.32, P.anthr, 0.5); TUBE(m, [x - 1, y, h - 1.4], [x + 1, y, h - 1.4], 0.15, P.anthr);
   B(m, x - 0.9, y - 0.9, h, x + 0.9, y + 0.9, h + 2.4, (o, u, vv, w, hh) => { const e = u < 0.35 || u > w - 0.35; o.c = e ? P.anthr : mixc(lin('#ffe8a0'), lin('#ffb040'), vv / hh); if (!e) o.e = E(lin('#ffc060'), 1.8); o.noH = true; }, P.anthr);

@@ -19,18 +19,20 @@ const CARC = [P.rot, P.blau, P.senf, P.mint, P.weiss, P.anthr, P.zGruen, P.flied
 
 // ---------- Werkzeug ----------
 // Fläche Punkt für Punkt: f = 'y' (+Y-Wand), 'x' (+X-Wand), 'Y' (Rückseite −Y), 'X' (Rückseite −X). u läuft im Bild von links nach rechts.
-function F(m, f, pl, a, z, w, h, bias, fn, st) { if (m.rec) return; st = st || 0.5; a = R2(a) / 2; z = R2(z) / 2; pl = R2(pl) / 2; const nu = Math.round(w / st), nv = Math.round(h / st);
+function F(m, f, pl, a, z, w, h, bias, fn, st) { if (m.rec) return; st = st || 0.5; a = R2(a) / 2; z = R2(z) / 2; pl = R2(pl) / 2; if (m.K > 2 && st === 0.5) return WART.K2.hd.faceE(m, f, pl, a, z, w, h, bias, (o, iu, iv, nu, nv) => fn(o, iu / 2, iv / 2, iu, iv, nu, nv), 1); const nu = Math.round(w / st), nv = Math.round(h / st);
   for (let iu = 0; iu <= nu; iu++) for (let iv = 0; iv <= nv; iv++) { const o = m.reset(); o.bias = bias; o.fine = true; o.noH = true; fn(o, iu * st, iv * st, iu, iv, nu, nv); if (o.skip) continue; const Z = z + iv * st;
     if (f === 'y') m.put(a + iu * st, pl, Z, 0, 1, 0); else if (f === 'x') m.put(pl, a + (nu - iu) * st, Z, 1, 0, 0); else if (f === 'Y') m.put(a + (nu - iu) * st, pl, Z, 0, -1, 0); else m.put(pl, a + iu * st, Z, -1, 0, 0); } }
 // Kasten mit allen vier Seiten (für gedrehte Ansichten) + Deckel. mat(o, u, v, X, Y, Z, f)
-function kasten(m, x0, y0, z0, x1, y1, z1, side, top, nh) { if (m.rec) return; const hd = m.K > 1; if (hd) m.ex = (m.ex || 0) + 1; let o;
+function kasten(m, x0, y0, z0, x1, y1, z1, side, top, nh) { if (m.rec) return; if (m.K > 2) { const w = (f, F2, p, a0, a1) => m.wand(f, p, a0, a1, z0, z1, (q, u, v, X, Y, Z) => { q.noH = !!nh; side(q, u, v, X, Y, Z, F2); }); w('y', 'y', y1, x0, x1); w('b', 'Y', y0, x0, x1); w('x', 'x', x1, y0, y1); w('l', 'X', x0, y0, y1); m.deck(x0, y0, x1, y1, z1, (q, u, v, X, Y) => { q.noH = !!nh; (top || side)(q, u, v, X, Y, z1, 'z'); }); return; }   // FEIN
+  const hd = m.K > 1; if (hd) m.ex = (m.ex || 0) + 1; let o;
   for (let Z = z0; Z <= z1 + 1e-6; Z += 0.5) {
-    for (let X = x0; X <= x1 + 1e-6; X += 0.5) { o = m.reset(); o.noH = !!nh; side(o, X - x0, Z - z0, X, y1, Z, 'y'); m.put(X, y1, Z, 0, 1, 0); o = m.reset(); o.noH = !!nh; side(o, x1 - X, Z - z0, X, y0, Z, 'Y'); m.put(X, y0, Z, 0, -1, 0); }
-    for (let Y = y0; Y <= y1 + 1e-6; Y += 0.5) { o = m.reset(); o.noH = !!nh; side(o, y1 - Y, Z - z0, x1, Y, Z, 'x'); m.put(x1, Y, Z, 1, 0, 0); o = m.reset(); o.noH = !!nh; side(o, Y - y0, Z - z0, x0, Y, Z, 'X'); m.put(x0, Y, Z, -1, 0, 0); } }
-  for (let Y = y0; Y <= y1 + 1e-6; Y += 0.5) for (let X = x0; X <= x1 + 1e-6; X += 0.5) { o = m.reset(); o.noH = !!nh; (top || side)(o, X - x0, Y - y0, X, Y, z1, 'z'); m.put(X, Y, z1, 0, 0, 1); }
+    for (let X = x0; X <= x1 + 1e-6; X += m.h5) { o = m.reset(); o.noH = !!nh; side(o, X - x0, Z - z0, X, y1, Z, 'y'); m.put(X, y1, Z, 0, 1, 0); o = m.reset(); o.noH = !!nh; side(o, x1 - X, Z - z0, X, y0, Z, 'Y'); m.put(X, y0, Z, 0, -1, 0); }
+    for (let Y = y0; Y <= y1 + 1e-6; Y += m.h5) { o = m.reset(); o.noH = !!nh; side(o, y1 - Y, Z - z0, x1, Y, Z, 'x'); m.put(x1, Y, Z, 1, 0, 0); o = m.reset(); o.noH = !!nh; side(o, Y - y0, Z - z0, x0, Y, Z, 'X'); m.put(x0, Y, Z, -1, 0, 0); } }
+  for (let Y = y0; Y <= y1 + 1e-6; Y += m.h5) for (let X = x0; X <= x1 + 1e-6; X += m.h5) { o = m.reset(); o.noH = !!nh; (top || side)(o, X - x0, Y - y0, X, Y, z1, 'z'); m.put(X, Y, z1, 0, 0, 1); }
   if (hd) m.ex--; }
 // Deckfläche Punkt für Punkt
 function T(m, x0, y0, w, d, z, bias, fn) { if (m.rec) return; x0 = R2(x0) / 2; y0 = R2(y0) / 2; const nx = R2(w), ny = R2(d);
+  if (m.K > 2) return WART.K2.hd.topE(m, x0, y0, w, d, z, bias, (o, ix, iy, nx, ny) => fn(o, ix / 2, iy / 2, x0 + ix * 0.5, y0 + iy * 0.5), 1);
   for (let iy = 0; iy <= ny; iy++) for (let ix = 0; ix <= nx; ix++) { const o = m.reset(); o.bias = bias; o.fine = true; o.noH = true; fn(o, ix / 2, iy / 2, x0 + ix * 0.5, y0 + iy * 0.5); if (o.skip) continue; m.put(x0 + ix * 0.5, y0 + iy * 0.5, z, 0, 0, 1); } }
 const stab = (m, a, b, r, col, nh, sp) => m.tube(a, b, r, (o, t, k) => { o.c = typeof col === 'function' ? col(t, k) : col; o.sp = sp || 0.1; o.noH = !!nh; });
 // dünne Linie (Draht, Holm, Rohr): genau 1 Punkt breit, dick = in HD zwei Punkte hoch (normal bleibt 1 Punkt)
@@ -155,7 +157,7 @@ const UZ = -2.6;   // Unterkante im Wasser
 def('st_steg', 1, 1, 24, (m, v) => { if (m.rec) return; const n = v & 1, s = (v >> 1) & 1, lamp = (v >> 2) & 1, x0 = 3.5, x1 = 12.5, dz = 1.4;
   const zAt = () => dz;
   // Bohlen quer zur Laufrichtung, jede etwas anders; Rampen an den Land-Enden
-  for (let Y = 0; Y <= 16; Y += 0.5) for (let X = x0; X <= x1; X += 0.5) { const o = m.reset(), b = Math.floor(Y / 1.5), gap = (Y % 1.5) < 0.5; o.fine = true; o.noH = true; o.c = mulc(mixc(HOLZG, HOLZN, 0.25 + hash(b, 7, 4601) * 0.5), (gap ? (m.K > 1 ? 0.55 : 0.78) : 0.88 + hash(b, Math.floor(X * 2), 4602) * 0.2)); if (b === 6 && !gap) o.c = mixc(o.c, HOLZN, 0.55); if (m.K > 1 && !gap && (X === x0 + 0.5 || X === x1 - 0.5) && (Y % 1.5) === 1) o.c = mulc(SCHW, 2); m.put(X, Y, dz, 0, 0, 1); }
+  for (let Y = 0; Y <= 16; Y += m.h5) for (let X = x0; X <= x1; X += m.h5) { const o = m.reset(), b = Math.floor(Y / 1.5), gap = (Y % 1.5) < 0.5; o.fine = true; o.noH = true; o.c = mulc(mixc(HOLZG, HOLZN, 0.25 + hash(b, 7, 4601) * 0.5), (gap ? (m.K > 1 ? 0.55 : 0.78) : 0.88 + hash(b, Math.floor(X * 2), 4602) * 0.2)); if (b === 6 && !gap) o.c = mixc(o.c, HOLZN, 0.55); if (m.K > 1 && !gap && (X === x0 + 0.5 || X === x1 - 0.5) && (Y % 1.5) === 1) o.c = mulc(SCHW, 2); m.put(X, Y, dz, 0, 0, 1); }
   // Längsbalken (Stirnseiten), Enden
   for (const [f, pl] of [['x', x1], ['X', x0]]) F(m, f, pl, 0, 0.4, 16, 1, 0.1, (o, u, vv, iu) => { const Y = f === 'x' ? 16 - u : u; if (0.4 + vv > zAt(Y) - 0.01) { o.skip = true; return; } o.c = mulc(HOLZG2, 0.7 + hash(Math.floor(Y), 2, 4603) * 0.2); });
   for (const [f, pl] of [['y', 16], ['Y', 0]]) F(m, f, pl, x0, 0, x1 - x0, 1.4, 0.1, (o, u, vv) => { o.c = mulc(HOLZG2, vv > 0.9 ? 0.8 : 0.6); });
@@ -182,7 +184,7 @@ def('st_bruecke', 1, 1, 24, (m, v) => { if (m.rec) return; const n = v & 1, s = 
     for (const z of [2.5, 3.7]) linie(m, [xa + 0.4, 0.7, z], [xa + 0.4, 15.3, z], k => mulc(lin('#4f7868'), 0.9 + (Math.floor(k * 30) % 7 === 0 ? -0.2 : 0.1)), true, 0.5); } });
 // Alte Steinbrücke (Landmarke in der Flussaue): Bruchstein-Bogen, bemooste Mauer, Kopfsteinpflaster, vier Eckpfeiler
 def('st_steinbruecke', 1, 1, 26, (m, v) => { if (m.rec) return; const dz = 1.2;
-  for (let Y = 0; Y <= 16; Y += 0.5) for (let X = 1.5; X <= 14.5; X += 0.5) { const o = m.reset(); o.fine = true; o.noH = true; const bx = Math.floor((X + (Math.floor(Y / 2) % 2)) / 2), by = Math.floor(Y / 2), fu = ((X + (by % 2)) % 2) < 0.5 || (Y % 2) < 0.5; o.c = fu ? mixc(C.mortar, C.moss, hash(bx, by, 4801) > 0.6 ? 0.6 : 0.15) : mulc(C.st[(hash(bx, by, 4802) * 6) | 0], 0.86 + hash(Math.floor(X * 2), Math.floor(Y * 2), 4803) * 0.16); if (Math.abs(X - 5.5) < 0.8 || Math.abs(X - 10.5) < 0.8) o.c = mulc(o.c, 0.88); /* alte Fahrspuren */ o.sp = 0.1; m.put(X, Y, dz, 0, 0, 1); }
+  for (let Y = 0; Y <= 16; Y += m.h5) for (let X = 1.5; X <= 14.5; X += m.h5) { const o = m.reset(); o.fine = true; o.noH = true; const bx = Math.floor((X + (Math.floor(Y / 2) % 2)) / 2), by = Math.floor(Y / 2), fu = ((X + (by % 2)) % 2) < 0.5 || (Y % 2) < 0.5; o.c = fu ? mixc(C.mortar, C.moss, hash(bx, by, 4801) > 0.6 ? 0.6 : 0.15) : mulc(C.st[(hash(bx, by, 4802) * 6) | 0], 0.86 + hash(Math.floor(X * 2), Math.floor(Y * 2), 4803) * 0.16); if (Math.abs(X - 5.5) < 0.8 || Math.abs(X - 10.5) < 0.8) o.c = mulc(o.c, 0.88); /* alte Fahrspuren */ o.sp = 0.1; m.put(X, Y, dz, 0, 0, 1); }
   const bogen = Y => -2.7 + 3.1 * Math.sqrt(Math.max(0, 1 - ((Y - 8) / 5.6) ** 2));
   const stein = (o, u, vv, X, Y, Z, s) => { stoneBlocks(o, u, vv, X, Y, Z, s, 3, 1.5, P.stein, P.steinD); const mo = fbm(u * 0.35, vv * 0.5, s + 5, 2); if (Z < -0.9 || mo > 0.62 + Z * 0.035) o.c = mixc(o.c, mo > 0.7 ? C.moss2 : MOOS, Z < -1.6 ? 0.7 : 0.5); o.sp = 0.06; };
   for (const [f, pl] of [['x', 16], ['X', 0]]) F(m, f, pl, 0, UZ, 16, 5 - UZ, 0, (o, u, vv) => { const Y = f === 'x' ? 16 - u : u, Z = UZ + vv, zb = Math.abs(Y - 8) < 5.6 ? bogen(Y) : -9, top = 4.4 + 0.5 * Math.cos((Y - 8) / 8 * 1.5);
@@ -191,8 +193,8 @@ def('st_steinbruecke', 1, 1, 26, (m, v) => { if (m.rec) return; const dz = 1.2;
     stein(o, u, vv, pl, Y, Z, 4810 + (f === 'x' ? 0 : 3)); if (Z > top - 0.6) o.c = mulc(mixc(P.stein, P.cremeD, 0.3), 1.05); });
   // Mauer (Innenseiten + Deckel) mit sanftem Buckel
   for (const [xa, xb] of [[0, 1.5], [14.5, 16]]) for (let Y = 0; Y <= 16; Y += 0.5) { const top = 4.4 + 0.5 * Math.cos((Y - 8) / 8 * 1.5), zt = Math.round(top * 2) / 2;
-    for (let X = xa; X <= xb; X += 0.5) { const o = m.reset(); o.fine = true; const cb = Math.floor(Y / 2.5); o.c = mulc(mixc(P.stein, P.cremeD, 0.3), ((Y % 2.5) < 0.5 ? 0.78 : 0.98 + hash(cb, xa, 4820) * 0.12)); if (fbm(X * 0.6, Y * 0.35, 4821 + xa, 2) > 0.6) o.c = mixc(o.c, C.moss2, 0.6); m.put(X, Y, zt, 0, 0, 1); }
-    for (let Z = dz; Z < zt; Z += 0.5) { let o = m.reset(); o.fine = true; stein(o, Y, Z, xa, Y, Z, 4830); m.put(xa, Y, Z, -1, 0, 0); o = m.reset(); o.fine = true; stein(o, Y, Z, xb, Y, Z, 4833); m.put(xb, Y, Z, 1, 0, 0); } }
+    for (let X = xa; X <= xb; X += m.h5) { const o = m.reset(); o.fine = true; const cb = Math.floor(Y / 2.5); o.c = mulc(mixc(P.stein, P.cremeD, 0.3), ((Y % 2.5) < 0.5 ? 0.78 : 0.98 + hash(cb, xa, 4820) * 0.12)); if (fbm(X * 0.6, Y * 0.35, 4821 + xa, 2) > 0.6) o.c = mixc(o.c, C.moss2, 0.6); m.put(X, Y, zt, 0, 0, 1); }
+    for (let Z = dz; Z < zt; Z += m.h5) { let o = m.reset(); o.fine = true; stein(o, Y, Z, xa, Y, Z, 4830); m.put(xa, Y, Z, -1, 0, 0); o = m.reset(); o.fine = true; stein(o, Y, Z, xb, Y, Z, 4833); m.put(xb, Y, Z, 1, 0, 0); } }
   for (const x of [0, 14.5]) for (const y of [0, 14.5]) kasten(m, x - 0.25, y - 0.25, 0, x + 1.75, y + 1.75, 5.6, (o, u, vv, X, Y, Z) => stein(o, u, vv, X, Y, Z, 4840 + x + y), (o, u, vv) => { o.c = mulc(mixc(P.stein, P.cremeD, 0.35), 1.08); if (u > 0.4 && u < 1.6 && vv > 0.4 && vv < 1.6) o.c = mixc(o.c, C.moss2, 0.5); }, false);
   // Efeu an einer Ecke, Grasbüschel in den Fugen
   for (let k = 0; k < 9; k++) { const o = m.reset(); o.fine = true; o.noH = true; o.c = mulc(k % 3 ? C.leaf2 : C.leaf, 0.9 + hash(k, 1, 4850) * 0.4); m.put(16.05, 13 + hash(k, 2, 4851) * 2.6, 0.5 + hash(k, 3, 4852) * 4, 1, 0, 0); } });

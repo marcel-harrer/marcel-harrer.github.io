@@ -94,7 +94,7 @@ for (let g = 1; g <= 4; g++) {
     if (g >= 3) { const A2 = [x0 + 0.4, y, H - 2.2], B2 = [x1 - 0.4, y, H - 2.2], WC = [lin('#d8402a'), lin('#f4d86a'), lin('#3a7ac8'), lin('#f4efe0'), lin('#3a8a5a')];   // Wimpel-Leine darunter
       for (let k = 0; k <= 30; k++) { const q = haengen(A2, B2, k / 30, durch * 0.8); m.ell(q[0], q[1], q[2], 0.12, 0.12, 0.12, o => { o.c = SCHNUR; }); }
       for (let k = 1; k < 12; k++) { const q = haengen(A2, B2, k / 12, durch * 0.8), c = WC[k % WC.length];
-        for (let j = 0; j < 4; j++) for (let i = -2 + j * 0.5; i <= 2 - j * 0.5; i += 0.5) for (const ny of [1, -1]) { const o = m.reset(); o.c = mulc(c, ny > 0 ? 1 : 0.8); o.sp = 0.1; m.put(q[0] + i * 0.32, q[1], q[2] - 0.2 - j * 0.42, 0, ny, 0); }
+        for (let j = 0; j < 4; j++) for (let i = -2 + j * 0.5; i <= 2 - j * 0.5; i += m.h5) for (const ny of [1, -1]) { const o = m.reset(); o.c = mulc(c, ny > 0 ? 1 : 0.8); o.sp = 0.1; m.put(q[0] + i * 0.32, q[1], q[2] - 0.2 - j * 0.42, 0, ny, 0); }
       } }
     for (let k = 0; k < n; k++) { const t = (k + 0.5) / n, q = haengen(A, B, t, durch), c = cols[k % cols.length]; laterne(m, q[0], q[1] + 0.1, q[2] - 2.1, c, g >= 3 && k % 2 ? 0.8 : 1); }
   };

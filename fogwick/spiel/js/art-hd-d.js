@@ -10,11 +10,11 @@ const { def, P, C, E, lin, mulc, mixc, hash, fbm, pick } = K, { FN, DIM, TOPS } 
 const R2 = x => Math.round(x * 2), GLAS_O = lin('#5f8aa2'), GLAS_U = lin('#2f4a60'), HIGL = lin('#cfe4ee'), TYRE = lin('#22242a'), DARK = lin('#14151c'), NAVY = lin('#1c3c80'), IRON = lin('#2b2d32'), PAPER = lin('#f4ecd4');
 // ---------- Werkzeug ----------
 // Fläche Punkt für Punkt: f = 'y' (+Y-Wand), 'x' (+X-Wand), 'Y' (Rückseite, −Y), 'X' (Rückseite, −X). iu läuft im Bild von links nach rechts.
-function face(m, f, pl, a, z, w, h, bias, fn) { if (m.rec) return; const nu = R2(w), nv = R2(h);
+function face(m, f, pl, a, z, w, h, bias, fn) { if (m.K > 2) return WART.K2.hd.faceE(m, f, pl, a, z, w, h, bias, fn, 1); if (m.rec) return; const nu = R2(w), nv = R2(h);
   for (let iu = 0; iu <= nu; iu++) for (let iv = 0; iv <= nv; iv++) { const o = m.reset(); o.bias = bias; o.fine = true; o.noH = true; fn(o, iu, iv, nu, nv); if (o.skip) continue; const Z = z + iv * 0.5;
     if (f === 'y') m.put(a + iu * 0.5, pl, Z, 0, 1, 0); else if (f === 'x') m.put(pl, a + w - iu * 0.5, Z, 1, 0, 0); else if (f === 'Y') m.put(a + w - iu * 0.5, pl, Z, 0, -1, 0); else m.put(pl, a + iu * 0.5, Z, -1, 0, 0); } }
 // Deckfläche Punkt für Punkt (ix nach +X, iy nach +Y)
-function topF(m, x0, y0, w, d, z, bias, fn) { if (m.rec) return; const nx = R2(w), ny = R2(d); bias += 0.4;   // der Boden liegt auf 0,3 und ist um bis zu einen halben Punkt versetzt abgetastet – ohne den Zuschlag gingen einzelne Punkte verloren
+function topF(m, x0, y0, w, d, z, bias, fn) { if (m.K > 2) return WART.K2.hd.topE(m, x0, y0, w, d, z, bias + 0.4, fn, 1); if (m.rec) return; const nx = R2(w), ny = R2(d); bias += 0.4;   // der Boden liegt auf 0,3 und ist um bis zu einen halben Punkt versetzt abgetastet – ohne den Zuschlag gingen einzelne Punkte verloren
   for (let iy = 0; iy <= ny; iy++) for (let ix = 0; ix <= nx; ix++) { const o = m.reset(); o.bias = bias; o.fine = true; o.noH = true; fn(o, ix, iy, nx, ny); if (o.skip) continue; m.put(x0 + ix * 0.5, y0 + iy * 0.5, z, 0, 0, 1); } }
 // Zeichen-Bild (Zeilen von oben nach unten); pal: Zeichen -> Farbe oder { c, e, sp }
 function bmp(m, f, pl, a, z, rows, pal, bias) { const H = rows.length, W = Math.max(...rows.map(r => r.length));
