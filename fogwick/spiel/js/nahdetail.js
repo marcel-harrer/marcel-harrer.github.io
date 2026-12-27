@@ -8,7 +8,8 @@
 (() => {
 'use strict';
 const A = window.WART, game = document.getElementById('game'); if (!A || !A.modelK || !game) return;
-const K = 2, CS = 64, CD = CS * K, MAXG = 60, MAXP = 80;
+/* 34-HD: Feinheit K = 2 oder 4 (umschalten nur über NAH.setK), KS = Schiebe-Schritte (>> KS = / K), KK = feine Punkte je Welt-Punkt. FO = gerade wird ein Foto gerechnet (js/foto.js) */
+let K = 2, KS = 1, KK = 4, CD = 64 * 2, HO = 0.25, FO = false; const CS = 64, PCM = !(window.matchMedia && matchMedia('(pointer:coarse)').matches), MAXG = PCM ? 240 : 60, MAXP = PCM ? 400 : 80;   // PC: mehr Leute/Gärten, weil beim Herauszoomen mehr Fläche zu sehen ist
 const WSD4 = 1 / 16383.75;   /* 31-PERF4: Rückrechnung des Wurzel-Kodes der Welt-Zwischenspeicherung (render.js WSQ) */
 const FS = (window.PEOPLEART && PEOPLEART.FIG) || 1;   // Größe der feinen Figur gegenüber der ALTEN Grundgröße (darauf rechnet PEOPLEART.hires): aus der Welt-Figur abgeleitet (people-art.js, BOXS.scale) – feine und normale Figur sind gleich groß, beim Überblenden springt nichts
 const enc = v => v <= 0 ? 0 : v >= 1 ? 255 : Math.round(Math.sqrt(v) * 255);
@@ -28,11 +29,35 @@ function ensureCanvas() {
 function hide() { if (cv && cv.style.display !== 'none') cv.style.display = 'none'; }
 // Ab welchem Zoom: fest ab 4, auf großen Bildschirmen erst, wenn die feine Ebene nicht mehr als ein Budget an Bildpunkten hat (je Grafikstufe)
 const BUD = { low: [120000, 160000], mid: [180000, 240000], high: [240000, 300000], ultra: [300000, 400000] };
-function thresholds() { const lv = BUD[(window.GQ && GQ.lvl) || 'high'] || BUD.high, bud = coarse() ? lv[0] : lv[1]; zLo = Math.max(4, Math.sqrt(innerWidth * innerHeight * K * K / bud)); const zm = P ? P.ZMAX : 12; if (zLo > zm - 2) zLo = Math.max(4, zm - 2); }
-thresholds(); addEventListener('resize', thresholds);
+// 34-HD: am PC gemessen statt geraten. HD ist im ganzen normalen Zoombereich an (alles außer der Übersicht). Schafft es der Rechner mehrere Sekunden lang nicht
+// (unter 45 Bilder/s UND die feine Ebene selbst kostet spürbar), rückt die Schwelle um einen Zoom-Schritt hinauf (weich übergeblendet) und wird gemerkt; bei echter Luft
+// (≥ 55 Bilder/s, 8 s lang, vorausgerechnete Zeit MIT feiner Ebene unter 15 ms) wieder hinunter. Klappt das nicht, Sperre 2, 4, 8 … min – kein Hin und Her.
+// Nie schlechter als die alte feste Regel (zAlt). Handy (Finger) und Stufe „Niedrig“: unverändert feste Regel.
+const HKEY = 'fogwick_hdz', REG = { z: 0, mpp: 0, slow: 0, fast: 0, lock: 0, lockN: 0, downAt: -1e9, n: 0, acc: 0, cms: 0, cm: 0, fps: 0, last: 0, t: 0, js: 0, chg: 0 };
+const regKey = () => innerWidth + 'x' + innerHeight + '@' + (window.devicePixelRatio || 1) + 'k' + K;
+function regLoad() { REG.z = 0; REG.k = regKey(); try { const o = JSON.parse(localStorage.getItem(HKEY) || 'null'); if (o) { REG.mpp = +o.m || 0; if (o.k === REG.k) REG.z = +o.z || 0; } } catch (e) { /* egal */ } }
+function regSave() { try { localStorage.setItem(HKEY, JSON.stringify({ k: REG.k, z: +REG.z.toFixed(3), m: +REG.mpp.toFixed(2) })); } catch (e) { /* egal */ } }
+let zAlt = 4, regAn = false;
+function thresholds() {
+  const lvl = (window.GQ && GQ.lvl) || 'high', lv = BUD[lvl] || BUD.high, bud = coarse() ? lv[0] : lv[1]; zAlt = Math.max(4, Math.sqrt(innerWidth * innerHeight * K * K / bud)); const zm = P ? P.ZMAX : 12; if (zAlt > zm - 2) zAlt = Math.max(4, zm - 2);
+  regAn = !coarse() && lvl !== 'low' && !!P; if (!regAn) { zLo = zAlt; return; }
+  if (REG.k !== regKey()) regLoad(); zLo = Math.min(zAlt, Math.max((P.zMin1 || P.zMin) - 0.65, REG.z)); }
+function regeln(now, z) {   // einmal je Bild mit Spielbild
+  const dt = now - REG.last; REG.last = now; if (!regAn || document.hidden || dt > 1500 || FORCE != null || OFF) { REG.n = REG.acc = REG.cms = REG.slow = REG.fast = 0; return; }
+  REG.n++; REG.acc += dt; REG.cms += REG.cm; if (REG.acc < 1000) return;
+  const fps = REG.n * 1000 / REG.acc, c = REG.cms / REG.n, M = P.VW * P.VH / 1e6, G = window.G, js = (G && G.view && G.view.prof && G.view.prof().frame) || 0; REG.fps = fps; REG.c = c; REG.js = js; REG.n = REG.acc = REG.cms = 0;
+  if ((G && G.cine && G.cine.on) || now - REG.t0 < 5000) { REG.slow = REG.fast = 0; return; }
+  const laden = REG.laden = alpha > 0 && !!(MQ.length || HWP || (window.VIEW && VIEW.bakeQ > 0) || VT.some(q => q && (q.needG || q.needS || q.miss)));   // wird gerade noch gebaut? Dann zählt die Messung nur halb
+  if (alpha >= 1) { const m = c / M; if (!laden) REG.mpp = REG.mpp ? REG.mpp * 0.7 + m * 0.3 : m; REG.fast = 0;
+    if (fps < 45 && c > 6 && js > 14 && z < zAlt) { if ((REG.slow += laden ? 0.2 : 1) >= 4) { REG.slow = 0; REG.chg++; if (now - REG.downAt < 40000) { REG.lockN++; REG.lock = now + 60000 * Math.pow(2, Math.min(6, REG.lockN)); } REG.z = Math.min(zAlt, z + 0.35); thresholds(); regSave(); } }
+    else REG.slow = Math.max(0, REG.slow - 1); }
+  else if (alpha <= 0 && z < zLo && z >= P.zMin - 0.01) { REG.slow = 0; if (fps >= 55) REG.mpp *= 0.996;   /* alte Messung verblasst (halb nach ~3 min) – war der Rechner nur kurz beschäftigt, wird es wieder versucht */ const dyn = window.GRAFIK && GRAFIK.dyn ? GRAFIK.dyn.lvl : 0;
+    if (fps >= 55 && !dyn && js + (REG.mpp || 60) * M < 15 && now > REG.lock) { if (++REG.fast >= 8) { REG.fast = 0; REG.chg++; REG.downAt = now; REG.z = z - 0.65; thresholds(); regSave(); } } else REG.fast = Math.max(0, REG.fast - 2); }
+}
+addEventListener('resize', () => { thresholds(); REG.slow = REG.fast = 0; });
 
 // ---------- feine Modelle (Häuser, Bäume, Autos) ----------
-const HI = new Map(), HIW = new WeakMap(), LOW = new WeakMap(), MQ = [];
+const HI = new Map(), MQ = []; let HIW = new WeakMap(), LOW = new WeakMap();
 function compact(S, dyn, ESC) {
   const n = S.w * S.h, rgb = new Uint32Array(n), dep = new Float32Array(n); let emi = null, sh = dyn ? new Uint16Array(n) : null;
   for (let k = 0; k < n; k++) { const d = S.dep[k]; if (d < -1e8) { dep[k] = -1e9; continue; } const k3 = k * 3; dep[k] = d;
@@ -43,14 +68,14 @@ function compact(S, dyn, ESC) {
 }
 // Notlösung, falls ein Bild keine Kennung hat: das normale Bild, jeder Punkt doppelt
 function compactBase(sp, ESC) { const w = sp.w * K, h = sp.h * K, S = { w, h, ax: sp.ax * K, ay: sp.ay * K, alb: new Float32Array(w * h * 3), nrm: new Float32Array(w * h * 3), emi: new Float32Array(w * h * 3), dep: new Float32Array(w * h) };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = (y >> 1) * sp.w + (x >> 1), d = y * w + x; S.dep[d] = sp.dep[s]; for (let c = 0; c < 3; c++) { S.alb[d * 3 + c] = sp.alb[s * 3 + c]; S.nrm[d * 3 + c] = sp.nrm[s * 3 + c]; S.emi[d * 3 + c] = sp.emi[s * 3 + c]; } }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const s = (y >> KS) * sp.w + (x >> KS), d = y * w + x; S.dep[d] = sp.dep[s]; for (let c = 0; c < 3; c++) { S.alb[d * 3 + c] = sp.alb[s * 3 + c]; S.nrm[d * 3 + c] = sp.nrm[s * 3 + c]; S.emi[d * 3 + c] = sp.emi[s * 3 + c]; } }
   return compact(S, true, ESC); }
 // Ersatz, solange das feine Modell noch nicht gebaut ist: das normale Bild, jeder Punkt doppelt (billig, sieht aus wie vorher)
 function lowOf(sp) { let h = LOW.get(sp); if (h) return h; const w = sp.w * K, hh = sp.h * K, rgb = new Uint32Array(w * hh), dep = new Float32Array(w * hh), sh = new Uint16Array(w * hh), ESC = P.ESC; let emi = null;
-  for (let y = 0; y < sp.h; y++) for (let x = 0; x < sp.w; x++) { const k = y * sp.w + x, d = sp.dep[k], o = (y * K) * w + x * K; if (d < -1e8) { dep[o] = dep[o + 1] = dep[o + w] = dep[o + w + 1] = -1e9; continue; } const k3 = k * 3;
+  for (let y = 0; y < sp.h; y++) for (let x = 0; x < sp.w; x++) { const k = y * sp.w + x, d = sp.dep[k], o = (y * K) * w + x * K; if (d < -1e8) { for (let q = 0; q < KK; q++) dep[o + (q >> KS) * w + (q & (K - 1))] = -1e9; continue; } const k3 = k * 3;
     const v = (0xff000000 | (enc(sp.alb[k3 + 2]) << 16) | (enc(sp.alb[k3 + 1]) << 8) | enc(sp.alb[k3])) >>> 0, nx = sp.nrm[k3], ny = sp.nrm[k3 + 1], nz = sp.nrm[k3 + 2], sv = Math.min(255, Math.round(Math.max(0, nx * SUN[0] + ny * SUN[1] + nz * SUN[2]) * 255)) | (Math.max(0, Math.min(255, Math.round((0.55 + 0.45 * nz) * 255))) << 8);
-    rgb[o] = rgb[o + 1] = rgb[o + w] = rgb[o + w + 1] = v; dep[o] = dep[o + 1] = dep[o + w] = dep[o + w + 1] = d; sh[o] = sh[o + 1] = sh[o + w] = sh[o + w + 1] = sv;
-    const e0 = sp.emi[k3], e1 = sp.emi[k3 + 1], e2 = sp.emi[k3 + 2]; if (e0 > 0 || e1 > 0 || e2 > 0) { if (!emi) emi = new Uint32Array(w * hh); emi[o] = emi[o + 1] = emi[o + w] = emi[o + w + 1] = (Math.min(255, e2 * ESC) << 16) | (Math.min(255, e1 * ESC) << 8) | Math.min(255, e0 * ESC); } }
+    const e0 = sp.emi[k3], e1 = sp.emi[k3 + 1], e2 = sp.emi[k3 + 2]; let ev = 0; if (e0 > 0 || e1 > 0 || e2 > 0) { if (!emi) emi = new Uint32Array(w * hh); ev = (Math.min(255, e2 * ESC) << 16) | (Math.min(255, e1 * ESC) << 8) | Math.min(255, e0 * ESC); }
+    for (let q = 0; q < KK; q++) { const oq = o + (q >> KS) * w + (q & (K - 1)); rgb[oq] = v; dep[oq] = d; sh[oq] = sv; if (ev) emi[oq] = ev; } }
   h = { w, h: hh, ax: sp.ax * K, ay: sp.ay * K, rgb, emi, dep, sh, low: 1 }; LOW.set(sp, h); return h; }
 // liefert das feine Bild zu einem normalen Modell-Bild oder undefined (wird gerade gebaut)
 function hiOf(sp, pri) {
@@ -69,10 +94,10 @@ let HWP = 0; const HW = window.ARTW && window.ARTW.ok ? window.ARTW : null;   //
 function modelDone(e, S) {
   if (!S) { try { e.hi = compactBase(A.model(e.k[0], e.k[1], e.k[2]), P.ESC); } catch (er) { HI.delete(e.key); return; } } else e.hi = compact(S, true, P.ESC);
   e.hi.e = e; ST.models++;
-  const cap = coarse() ? 90 : 220; if (HI.size > cap) { const old = [...HI.values()].filter(q => q.hi && q.last < frameNo - 600).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && HI.size > cap * 0.8; i++) { for (const sp of old[i].sps) HIW.delete(sp); HI.delete(old[i].key); } }   // lange nicht gebrauchte feine Modelle vergessen
+  const cap = coarse() ? 90 : K > 2 ? 160 : 420; /* 34-HD */ if (!FO && HI.size > cap) { const old = [...HI.values()].filter(q => q.hi && q.last < frameNo - 600).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && HI.size > cap * 0.8; i++) { for (const sp of old[i].sps) HIW.delete(sp); HI.delete(old[i].key); } }   // lange nicht gebrauchte feine Modelle vergessen
 }
 function buildModel() {
-  if (!MQ.length) return false; if (HW && HWP >= 2) return false;   // TEMPO: höchstens 2 unterwegs
+  if (!MQ.length) return false; if (HW && HWP >= (FO ? 4 : 2)) return false;   // TEMPO: höchstens 2 unterwegs
   let bi = 0; for (let i = 1; i < MQ.length; i++) if (MQ[i].pri > MQ[bi].pri) bi = i; const e = MQ.splice(bi, 1)[0]; e.q = false;
   if (HW && HW.ok) { HWP++; if (HW.req(e.k, K, S => { HWP--; if (HI.get(e.key) === e) modelDone(e, S); })) return true; HWP--; }   // TEMPO: im Bau-Thread; Antwort → modelDone
   let S = null; try { S = A.modelK(e.k[0], e.k[1], e.k[2], K); } catch (er) { S = null; }
@@ -81,7 +106,7 @@ function buildModel() {
 }
 
 // ---------- Welt in Kacheln (64×64 Welt-Punkte = 128×128 feine Punkte): Boden + Modelle, nur Grundfarbe und Leuchten ----------
-const CH = new Map(); let IDX = null, idxInst = null, idxDirty = true;
+let CH = new Map(); let IDX = null, idxInst = null, idxDirty = true;
 const terrF = (x, y) => SIM.ter(x, y);
 function index() {
   const inst = P.inst; if (IDX && idxInst === inst && !idxDirty) return; IDX = new Map(); idxInst = inst; idxDirty = false;
@@ -93,8 +118,8 @@ function bakeGround(c, tEnd) {
   if (!c.g) { c.g = new Uint32Array(CD * CD); c.row = 0; }
   const G = c.g, OX = P.OX, OY = P.OY, XM = P.MW * 16, YM = P.MH * 16, gx = (c.x0 - OX) * K, gy = (c.y0 - OY) * K;
   while (c.row < CD) {
-    const dy = c.row, sy = c.y0 + dy / K - 0.25 - OY, o = dy * CD;
-    for (let dx = 0; dx < CD; dx++) { const sx = c.x0 + dx / K - 0.25 - OX, X = sy + sx / 2, Y = sy - sx / 2; if (X < 0 || Y < 0 || X >= XM || Y >= YM) { G[o + dx] = 0; continue; }
+    const dy = c.row, sy = c.y0 + dy / K - HO - OY, o = dy * CD;
+    for (let dx = 0; dx < CD; dx++) { const sx = c.x0 + dx / K - HO - OX, X = sy + sx / 2, Y = sy - sx / 2; if (X < 0 || Y < 0 || X >= XM || Y >= YM) { G[o + dx] = 0; continue; }
       const q = (P.ground || A.ground)(X, Y, gx + dx, gy + dy, terrF);   /* FLAECHE: Flächen-Boden auch in der Nahansicht */ if (!q.kind || q.kind === 3) { G[o + dx] = 0; continue; }   // Wasser bleibt beim normalen Bild (Wellen)
       const cc = q.c; G[o + dx] = (0xff000000 | (enc(cc[2]) << 16) | (enc(cc[1]) << 8) | enc(cc[0])) >>> 0; }
     c.row++; if ((c.row & 1) === 0 && performance.now() > tEnd) return false;
@@ -102,13 +127,14 @@ function bakeGround(c, tEnd) {
   return true;
 }
 // Modelle in die Kachel stempeln (gleiche Reihenfolge und Tiefen-Regel wie render.js)
-const DTMP = new Float32Array(CD * CD);
+let DTMP = new Float32Array(CD * CD);
+const fertigM = sp => { if (HIW.has(sp)) return true; const k = sp._k; if (!k) return true; const e = HI.get(k[0] + ':' + k[1] + ':' + k[2]); return !e || !!e.hi; };   /* 34-HD: gibt es das feine Modell inzwischen? */
 function stamp(c) {
-  const list = IDX.get(c.key) || [], his = []; let miss = 0;
-  for (const s of list) { let h = hiOf(s.spr, 100 - (c.d || 0)); if (!h) { miss++; h = lowOf(s.spr); } his.push(h); }   // feines Modell noch nicht fertig: so lange das normale Bild (doppelt), später nachschärfen
+  const list = IDX.get(c.key) || [], his = []; let miss = 0; c.mw = null;
+  for (const s of list) { let h = hiOf(s.spr, 100 - (c.d || 0)); if (!h) { miss++; (c.mw || (c.mw = [])).push(s.spr); h = lowOf(s.spr); } his.push(h); }   // feines Modell noch nicht fertig: so lange das normale Bild (doppelt), später nachschärfen
   c.miss = miss; c.mv = ST.models;
   const rgb = c.rgb || (c.rgb = new Uint32Array(CD * CD)), csh = c.sh || (c.sh = new Uint16Array(CD * CD)); rgb.set(c.g); let emi = c.emi; if (emi) emi.fill(0);
-  const D = DTMP, OY = P.OY, cx0 = c.x0 * K, cy0 = c.y0 * K; for (let dy = 0; dy < CD; dy++) D.fill(2 * (c.y0 + dy / K - 0.25 - OY), dy * CD, dy * CD + CD);
+  const D = DTMP, OY = P.OY, cx0 = c.x0 * K, cy0 = c.y0 * K; for (let dy = 0; dy < CD; dy++) D.fill(2 * (c.y0 + dy / K - HO - OY), dy * CD, dy * CD + CD);
   for (let n = 0; n < list.length; n++) { const s = list[n], h = his[n], sp = s.spr, X0 = (s.bx + sp.ax) * K - h.ax - cx0, Y0 = (s.by + sp.ay) * K - h.ay - cy0, base = s.base;
     const y0 = Math.max(0, -Y0), y1 = Math.min(h.h, CD - Y0), x0 = Math.max(0, -X0), x1 = Math.min(h.w, CD - X0); if (y1 <= y0 || x1 <= x0) continue; const hd = h.dep, hr = h.rgb, he = h.emi, hs = h.sh;
     for (let y = y0; y < y1; y++) { const ro = y * h.w, co = (y + Y0) * CD + X0; for (let x = x0; x < x1; x++) { const d = hd[ro + x]; if (d < -1e8) continue; const DD = d + base, i = co + x; if (DD < D[i] - 0.6) continue; D[i] = DD; rgb[i] = ((hr[ro + x] & 0xffffff) | 0xfe000000) >>> 0; csh[i] = hs[ro + x];   // 254 = Punkt mit eigener Neigung (Modell), 255 = Boden
@@ -122,13 +148,15 @@ function dirty(x0, y0, x1, y1, ground) {
 }
 // Arbeit in Häppchen: Kacheln im Blick (nächste zuerst), dann fehlende Modelle und Figuren
 let VT = [], vtA = 0, vtB = 0, vtW = 0, vtH = 0, camK = '', moveT = 0;
+const z4 = () => P.SCALE < 4;
 function work(cxw, cyw) {
   const t0 = performance.now(), VW = P.VW, VH = P.VH, co = coarse(); index();
   const ck = cxw + ',' + cyw + ',' + P.SCALE; if (ck !== camK) { camK = ck; moveT = t0; } const still = t0 - moveT > 220;   // steht das Bild? Große Brocken (Modelle) nur dann – beim Schieben und Zoomen ruckelt nichts
-  const tEnd = t0 + (still ? (co ? 5 : 8) : (co ? 2 : 4));
+  const knapp = regAn && z4() && REG.fps > 0 && REG.fps < 45, tEnd = t0 + (still ? (co ? 5 : knapp ? 4 : 8) : (co ? 2 : knapp ? 2 : 4));   /* 34-HD: weit draußen und knapp → kleinere Häppchen, es wird etwas später scharf */
   vtA = cxw >> 6; vtB = cyw >> 6; vtW = ((cxw + VW - 1) >> 6) - vtA + 1; vtH = ((cyw + VH - 1) >> 6) - vtB + 1; VT.length = vtW * vtH;
   const todo = [], ma = vtA + (vtW - 1) / 2, mb = vtB + (vtH - 1) / 2;
-  for (let b = 0; b < vtH; b++) for (let a = 0; a < vtW; a++) { const c = chunkAt(vtA + a, vtB + b); c.last = frameNo; VT[b * vtW + a] = c; if (c.miss && c.mv !== ST.models) c.needS = true; if (c.needG || c.needS) { c.d = Math.abs(vtA + a - ma) + Math.abs(vtB + b - mb); todo.push(c); } }
+  for (let b = 0; b < vtH; b++) for (let a = 0; a < vtW; a++) { const c = chunkAt(vtA + a, vtB + b); c.last = frameNo; VT[b * vtW + a] = c; if (c.miss && c.mv !== ST.models) { c.mv = ST.models; if (!c.mw || c.mw.some(fertigM)) c.needS = true; }   /* 34-HD: nur neu stempeln, wenn ein Modell DIESER Kachel fertig wurde */
+     if (c.needG || c.needS) { c.d = Math.abs(vtA + a - ma) + Math.abs(vtB + b - mb); todo.push(c); } }
   todo.sort((p, q) => p.d - q.d);
   for (const c of todo) { if (performance.now() > tEnd) break; if (c.needG) { if (!bakeGround(c, tEnd)) break; c.needG = false; c.needS = true; } if (c.needS) { stamp(c); c.needS = false; } }
   // Modelle kosten je 15–100 ms: nur wenn das Bild steht, höchstens eines alle paar Bilder (nächste zuerst). Figuren (je ~6 ms) in der übrigen Zeit
@@ -136,7 +164,8 @@ function work(cxw, cyw) {
   if (FWK && FQ.length) while (FWN < 6) { let bq = null; for (const q of FQ) if (q.key && (!bq || q.pri < bq.pri)) bq = q; if (!bq) break; FQ.splice(FQ.indexOf(bq), 1); buildFig(bq); }   // ZOOMSCHARF: Figuren-Thread immer (kostet hier nichts), höchstens 6 unterwegs
   const urg = URG; URG = 0;   // 31-HDFIG
   if (!bmd && FQ.length && (still || urg || frameNo % (co ? 6 : 3) === 0)) { const tf = performance.now() + (still && !MQ.length ? (co ? 4 : 6) : 0.5); do { const m = FWK ? FQ.filter(q => !q.key) : FQ; if (!m.length) break; let bi = 0; for (let i = 1; i < m.length; i++) if (m[i].pri < m[bi].pri) bi = i; FQ.splice(FQ.indexOf(m[bi]), 1); buildFig(m[bi]); } while (FQ.length && performance.now() < tf); }   // ohne Thread / Figuren mit Requisite: wie bisher im Hauptprogramm   // ohne Thread / Figuren mit Requisite: wie bisher im Hauptprogramm
-  if (CH.size > (co ? 70 : 180)) { const old = [...CH.values()].filter(c => c.last < frameNo - 30).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && CH.size > (co ? 50 : 140); i++) CH.delete(old[i].key); }
+  const capC = co ? 70 : Math.max(180, Math.ceil(vtW * vtH * 1.5));   /* 34-HD: weiter draußen sind mehr Kacheln im Blick */
+  if (CH.size > capC) { const old = [...CH.values()].filter(c => c.last < frameNo - 30).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && CH.size > (co ? 50 : Math.floor(capC * 0.8)); i++) CH.delete(old[i].key); }
   ST.bake = ST.bake * 0.9 + (performance.now() - t0) * 0.1;
 }
 
@@ -151,18 +180,18 @@ function compactFig(S) {
   return { w: S.w, h: S.h, ax: S.ax, ay: S.ay, rgb, sh, emi, last: frameNo };
 }
 function figHi(sp, pri) {
-  const h = sp._nh; if (h) { h.last = frameNo; return h; } if (h === null) return null;
+  let h = sp._nh; if (h) { if ((h.K || 2) === K) { h.last = frameNo; return h; } if (!h.K) return null; h = sp._nh = undefined; } if (h === null) return null;   /* 34-HD: Bild aus anderer Feinheit gilt nicht mehr */
   if (h === undefined) { const nk = sp._nk, look = nk && nk[0] && nk[0].look; const akOk = !!(window.AKTART && AKTART.hd);   // 31-HDFIG: Freizeit-Requisiten (Angel, Rad, Schirm …) gibt es jetzt auch fein (aktivitaet-art.js) – nur ohne diesen Haken bleibt das grobe Bild
     if (!look || (!akOk && (look.__akt || /\}\|A[a-z]/.test(nk[0].key || ''))) || !window.PEOPLEART || !PEOPLEART.hires) { sp._nh = null; return null; }
     // ZOOMSCHARF: plain Figuren (ohne Requisite/Werkzeug) im Figuren-Thread; Ergebnis je Look+Bild gemerkt (HK), die übrigen Schritt-Bilder gleich mitbestellt
     const fw = FW(), plain = fw && !look.__sl2 && !look.__rep, key = plain ? nk[0].key + '|' + nk[1] + nk[2] + nk[3] : null, hk = key && HK.get(key);
     if (hk) { sp._nh = hk; hk.sp = sp; hk.last = frameNo; return hk; } sp._nh = 0;
     if (plain) { if (hk === undefined) { HK.set(key, 0); FQ.push({ sp, pri, key, look, anim: nk[1], dir: nk[2], frame: nk[3] }); } else WSP.push(sp);
-      if (nk[1] === 'walk' || !coarse() || PREF()) for (let f = 1; f < 4; f++) { const fr = (nk[3] + f) & 3, k2 = nk[0].key + '|walk' + nk[2] + fr; if (!HK.has(k2)) { HK.set(k2, 0); FQ.push({ sp: null, pri: pri + 4e6 * f, key: k2, look, anim: 'walk', dir: nk[2], frame: fr }); } }   // 31-HDFIG: Schrittbilder immer vorbestellen (Figuren-Thread), nicht nur am PC auf hoher Stufe
-      for (const an of ['idle', 'talk', 'walk']) if (an !== nk[1] || (an === 'walk' && nk[3])) preq(nk[0].key + '|' + an + nk[2] + 0, look, an, nk[2], 0, pri + 5e6);   // 31-HDFIG: stehen/reden/losgehen auch gleich – ein Wechsel zeigt dann sofort die feine Figur
+      if (!FO) { if (nk[1] === 'walk' || !coarse() || PREF()) for (let f = 1; f < 4; f++) { const fr = (nk[3] + f) & 3, k2 = nk[0].key + '|walk' + nk[2] + fr; if (!HK.has(k2)) { HK.set(k2, 0); FQ.push({ sp: null, pri: pri + 4e6 * f, key: k2, look, anim: 'walk', dir: nk[2], frame: fr }); } }   // 31-HDFIG: Schrittbilder immer vorbestellen (Figuren-Thread), nicht nur am PC auf hoher Stufe
+      for (const an of ['idle', 'talk', 'walk']) if (an !== nk[1] || (an === 'walk' && nk[3])) preq(nk[0].key + '|' + an + nk[2] + 0, look, an, nk[2], 0, pri + 5e6); }   // 31-HDFIG: stehen/reden/losgehen auch gleich – ein Wechsel zeigt dann sofort die feine Figur
     }
     else FQ.push({ sp, pri });
-    if (fw) try { pre(look, nk, pri); } catch (er) { /* 31-HDFIG: Vorbestellen ist nur ein Plus */ } }
+    if (fw && !FO) try { pre(look, nk, pri); } catch (er) { /* 31-HDFIG: Vorbestellen ist nur ein Plus */ } }
   return null;
 }
 // 31-HDFIG: vorbestellen, damit beim Wechsel nichts grob aufblitzt: die anderen Bewegungsbilder einer Freizeit-Requisite (Angel wippt, Rad dreht …)
@@ -183,26 +212,27 @@ const HK = new Map(), WSP = []; let FWK = null, FWN = 0, FWI = 0; const FWCB = n
 const FWSRC = (document.currentScript && document.currentScript.src) || 'js/nahdetail.js';
 function FW() { if (FWK === false) return null; if (FWK) return FWK; if (!window.Worker || /[?&]figw=0/.test(location.search)) { FWK = false; return null; }
   try { const src = FWSRC.replace(/nahdetail\.js/, 'hdworker.js'); FWK = new Worker(src + (src.indexOf('?') < 0 ? '?' : '&') + 'figw=1');
-    FWK.onmessage = ev => { const m = ev.data, q = FWCB.get(m.id); FWCB.delete(m.id); FWN--; if (q) figDone(q, m.S); };
+    FWK.onmessage = ev => { const m = ev.data, q = FWCB.get(m.id); FWCB.delete(m.id); FWN--; if (q && q.K === K) figDone(q, m.S); };
     FWK.onerror = er => { console.warn('NAH Figuren-Thread aus', er && er.message); FWK = false; const qs = [...FWCB.values()]; FWCB.clear(); FWN = 0; for (const q of qs) figDone(q, null); }; } catch (e) { FWK = false; }
   return FWK || null; }
 const PREF = () => !coarse() && /^(high|ultra)$/.test((window.GQ && GQ.lvl) || 'high');   // Schritt-Bilder vorbestellen nur am PC auf hoher Stufe
 function figDone(q, S) {
   if (!S) { HK.delete(q.key); if (q.sp && q.sp._nh === 0) q.sp._nh = FWK === false ? undefined : null; if (FWK === false) { for (const sp of WSP) if (sp._nh === 0) sp._nh = undefined; WSP.length = 0; } return; }
-  const h = { w: S.w, h: S.h, ax: S.ax, ay: S.ay, rgb: S.rgb, sh: S.sh, emi: S.emi || null, last: frameNo, key: q.key, sp: q.sp || null }; HK.set(q.key, h); FIGS.push(h); ST.figs++;
+  const h = { w: S.w, h: S.h, ax: S.ax, ay: S.ay, rgb: S.rgb, sh: S.sh, emi: S.emi || null, last: frameNo, key: q.key, sp: q.sp || null, K }; HK.set(q.key, h); FIGS.push(h); ST.figs++;
   if (q.sp) q.sp._nh = h;
   for (let i = WSP.length - 1; i >= 0; i--) { const sp = WSP[i], nk = sp._nk; if (nk && nk[0].key + '|' + nk[1] + nk[2] + nk[3] === q.key) { sp._nh = h; WSP.splice(i, 1); } }
   if (WSP.length > 200) for (const sp of WSP.splice(0, 100)) if (sp._nh === 0) sp._nh = undefined;
-  if (FIGS.length > 900) evict();
+  if (FIGS.length > FIGCAP && !FO) evict();
 }
+const FIGCAP = PCM ? 3000 : 900;   /* 34-HD: PC zeigt beim Herauszoomen viel mehr Leute (je Bild ~9 KB) */
 function evict() { FIGS.sort((a, b) => a.last - b.last); for (const o of FIGS.splice(0, 300)) { if (o.sp) o.sp._nh = undefined; if (o.key) HK.delete(o.key); } }
 function buildFig(q0) {   // ZOOMSCHARF: q0 = bestimmter Eintrag (schon aus FQ genommen)
   if (!q0 && !FQ.length) return false; let bi = 0; if (!q0) for (let i = 1; i < FQ.length; i++) if (FQ[i].pri < FQ[bi].pri) bi = i; const q = q0 || FQ.splice(bi, 1)[0], sp = q.sp;
-  if (q.key) { const w = FW(); if (w) { const id = ++FWI; FWCB.set(id, q); FWN++; try { w.postMessage({ id, sun: SUN, fig: { look: q.look, anim: q.anim, dir: q.dir, frame: q.frame, K: K * FS, akt: (q.look && q.look.__akt) || null /* 31-HDFIG */ } }); return true; } catch (er) { FWCB.delete(id); FWN--; } }   // ZOOMSCHARF: an den Figuren-Thread
+  if (q.key) { const w = FW(); if (w) { const id = ++FWI; q.K = K; FWCB.set(id, q); FWN++; try { w.postMessage({ id, sun: SUN, fig: { look: q.look, anim: q.anim, dir: q.dir, frame: q.frame, K: K * FS, akt: (q.look && q.look.__akt) || null /* 31-HDFIG */ } }); return true; } catch (er) { FWCB.delete(id); FWN--; } }   // ZOOMSCHARF: an den Figuren-Thread
     HK.delete(q.key); if (!sp) return true; }
   const nk = sp._nk;
-  try { const h = compactFig(PEOPLEART.hires(nk[0].look, nk[1], nk[2], nk[3], K * FS)); h.sp = sp; sp._nh = h; FIGS.push(h); ST.figs++; } catch (er) { sp._nh = null; }
-  if (FIGS.length > 900) evict();   // ZOOMSCHARF: gemeinsame Aufräum-Regel
+  try { const h = compactFig(PEOPLEART.hires(nk[0].look, nk[1], nk[2], nk[3], K * FS)); h.sp = sp; h.K = K; sp._nh = h; FIGS.push(h); ST.figs++; } catch (er) { sp._nh = null; }
+  if (FIGS.length > FIGCAP && !FO) evict();   // ZOOMSCHARF: gemeinsame Aufräum-Regel
   return true;
 }
 
@@ -233,14 +263,15 @@ function shiftAll(VW, VH, dx, dy) {
   if (dy > 0) LV.fill(0, (VH - dy) * VW, VH * VW); else if (dy < 0) LV.fill(0, 0, -dy * VW);
 }
 function nahWorld(fullF) {
-  const Q = NW, VW = Q.VW, VH = Q.VH, W = Q.W, cx = Q.cx, cy = Q.cy, fw = Q.fw, fh = Q.fh, fogD = Q.fogD, offx = Q.offx, offy = Q.offy, vk = Q.vk, ex = Q.ex, bnight = Q.bnight, t = Q.t, bgain = Q.bgain, bd = Q.bd, sl = Q.sl;
+  const Q = NW, K = Q.K, KS = Q.KS, KK = K * K, K1 = K - 1, CD = Q.CD, ya = Q.ya, yb = Q.yb, yc = Q.yc, VM = Q.VM, VR = Q.VR, VG = Q.VG, VB = Q.VB,   /* 34-HD: Zeilen ya…yb; yc = erste Zeile der Zwischenspeicher (Foto rechnet in Bändern); VM = im Bild gemalte Schilder (render.js VOR) */
+    VW = Q.VW, VH = Q.VH, W = Q.W, cx = Q.cx, cy = Q.cy, fw = Q.fw, fh = Q.fh, fogD = Q.fogD, offx = Q.offx, offy = Q.offy, vk = Q.vk, ex = Q.ex, bnight = Q.bnight, t = Q.t, bgain = Q.bgain, bd = Q.bd, sl = Q.sl;
   const ar = Q.ar, ag = Q.ag, ab = Q.ab, sr = Q.sr, sg = Q.sg, sb = Q.sb, il = Q.il, ie = Q.ie, su0 = Q.su0, su1 = Q.su1, su2 = Q.su2, S0 = Q.S0, S1 = Q.S1, S2 = Q.S2, ver = Q.ver;
   const fR = P.fR, fG = P.fG, fB = P.fB, NOF = P.NOF, KIND = P.KIND, ALB = P.ALB, EMI = P.EMI, SKY = P.SKY, SUNB = P.SUNB, LD = P.LD, ALIN = P.ALIN, TM = P.TM, BAY = P.BAY, WS = P.WS, WR = WS.r, WG = WS.g, WB = WS.b, WV = WS.v, NRM = P.NRM, SNW = P.SNW, SNA = P.SNA;
-  const OW = VW * K, fw4 = fw * 4, vtw = vtW, B = BASE; let nL = 0, nF = 0;
-  for (let y = 0; y < VH; y++) {
+  const OW = VW * K, fw4 = fw * 4, vtw = vtW, B = Q.B; let nL = 0, nF = 0;
+  for (let y = ya; y < yb; y++) {
     const fy = (y + offy) / 4, fy0 = fy | 0, ty = fy - fy0, vy = y / VH - 0.5, r0 = fy0 * fw4, r1 = r0 + fw4;
     for (let k = 0; k < fw4; k++) FROW[k] = fogD[r0 + k] + (fogD[r1 + k] - fogD[r0 + k]) * ty;
-    const vbase = (1 - vy * vy * vk) * ex, vkx = vk * ex, wy = y + cy, crow = ((wy >> 6) - vtB) * vtw - vtA, ly = (wy & 63) * K, wrow = wy * W + cx, o0 = y * VW, oy = y * K;
+    const vbase = (1 - vy * vy * vk) * ex, vkx = vk * ex, wy = y + cy, crow = ((wy >> 6) - vtB) * vtw - vtA, ly = (wy & 63) * K, wrow = wy * W + cx, o0 = y * VW, oy = y * K, ocD = yc * VW, flD = yc * K * OW;
     let bfy = 0, by0 = 0, by1 = 0; if (bgain) { const v = (y + offy + 2) / 4 - 0.5; by0 = Math.max(0, Math.min(fh - 1, Math.floor(v))); by1 = Math.min(fh - 1, by0 + 1); bfy = Math.max(0, Math.min(1, v - by0)); }
     for (let x = 0; x < VW; x++) {
       const q = x + offx, j0 = (q >> 2) << 2, j1 = j0 + 4, tx = (q & 3) * 0.25, o = o0 + x, f5 = o * 5;
@@ -251,7 +282,7 @@ function nahWorld(fullF) {
         blr = bd[p00] * w00 + bd[p10] * w10 + bd[p01] * w01 + bd[p11] * w11; blg = bd[p00 + 1] * w00 + bd[p10 + 1] * w10 + bd[p01 + 1] * w01 + bd[p11 + 1] * w11; blb = bd[p00 + 2] * w00 + bd[p10 + 2] * w10 + bd[p01 + 2] * w01 + bd[p11 + 2] * w11; }
       FV[f5] = fd; FV[f5 + 1] = fcr; FV[f5 + 2] = fcg; FV[f5 + 3] = fcb; FV[f5 + 4] = vig;
       const wx = x + cx, c = VT[crow + (wx >> 6)], i = wrow + x, fi0 = oy * OW + x * K;
-      let lv = LV[o]; const rec = lv === 0 || !!(c && c.dv);
+      const oc = o - ocD; let lv = LV[oc]; const rec = lv === 0 || !!(c && c.dv);
       if (rec) { nL++;
         if (!c || !c.t0 || !KIND[i]) lv = 2;
         else { lv = 1;
@@ -260,11 +291,11 @@ function nahWorld(fullF) {
           if (sl) { const th = SNW[i]; if (th && th < sl) { sq = (sl - th) * 0.035; if (sq > 1) sq = 1; const v = th > 211 ? 0.42 : 0.93 + (th & 7) * 0.011; if (th > 211) sq *= 0.5; s0 = SNA[0] * v; s1 = SNA[1] * v; s2 = SNA[2] * v * 1.03; c0 += (s0 - c0) * sq; c1 += (s1 - c1) * sq; c2 += (s2 - c2) * sq; } }   // 28-WINTER
           const b0r = c0 * lr + EMI[j] * ie, b0g = c1 * lg + EMI[j + 1] * ie, b0b = c2 * lb + EMI[j + 2] * ie;
           let Sr = b0r, Sg = b0g, Sb = b0b; if (WV[i] >= (WS.ok || ver) /* 32-FPS: auch Bänder der laufenden Neubeleuchtung (render.js) */) { Sr = WR[i] * WSD4; Sr *= Sr; Sg = WG[i] * WSD4; Sg *= Sg; Sb = WB[i] * WSD4; Sb *= Sb; }   /* 31-PERF4: WS als Wurzel-Kode (render.js wsq) */
-          const adr = Sr - b0r, adg = Sg - b0g, adb = Sb - b0b, o3 = o * 3; SC[o3] = Sr; SC[o3 + 1] = Sg; SC[o3 + 2] = Sb;
+          const adr = Sr - b0r, adg = Sg - b0g, adb = Sb - b0b, o3 = oc * 3; SC[o3] = Sr; SC[o3 + 1] = Sg; SC[o3 + 2] = Sb;
           const cr = c.rgb, ce = c.emi, cs = c.sh, lx = (wx & 63) * K;
           const nlb = NRM[j] * S0 + NRM[j + 1] * S1 + NRM[j + 2] * S2, shv = nlb > 0.04 ? Math.min(1, sd / (255 * nlb)) : 0.6, A0 = sky / (0.55 + 0.45 * NRM[j + 2] * (1 / 127)), Lr = LD[j] * il, Lg = LD[j + 1] * il, Lb = LD[j + 2] * il;
-          for (let s = 0; s < 4; s++) {
-            const sx2 = s & 1, sy2 = s >> 1, ci = (ly + sy2) * CD + lx + sx2, pv = cr[ci], fi = fi0 + sy2 * OW + sx2; if (pv < 0x1000000) { LA[fi] = 0; continue; }
+          for (let s = 0; s < KK; s++) {
+            const sx2 = s & K1, sy2 = s >> KS, ci = (ly + sy2) * CD + lx + sx2, pv = cr[ci], fi = fi0 - flD + sy2 * OW + sx2; if (pv < 0x1000000) { LA[fi] = 0; continue; }
             let r, gg, b;
             let f0 = ALIN[pv & 255], f1 = ALIN[(pv >> 8) & 255], f2 = ALIN[(pv >> 16) & 255]; if (sq) { f0 += (s0 - f0) * sq; f1 += (s1 - f1) * sq; f2 += (s2 - f2) * sq; }   // 28-WINTER
             if (pv < 0xff000000) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * shv, sk = (sv >> 8) * (1 / 255) * A0; r = f0 * (ar * sk + su0 * sn + Lr) + adr; gg = f1 * (ag * sk + su1 * sn + Lg) + adg; b = f2 * (ab * sk + su2 * sn + Lb) + adb; }
@@ -272,19 +303,20 @@ function nahWorld(fullF) {
             if (ce) { const ev = ce[ci]; if (ev) { r += (ev & 255) * ie; gg += ((ev >> 8) & 255) * ie; b += ((ev >> 16) & 255) * ie; } }
             LA[fi] = 1; const f3 = fi * 3; LC[f3] = r; LC[f3 + 1] = gg; LC[f3 + 2] = b;
           } }
-        LV[o] = lv; }
-      if (lv === 2) { if (rec || fullF) { B[fi0] = 0; B[fi0 + 1] = 0; B[fi0 + OW] = 0; B[fi0 + OW + 1] = 0; PV[o * 15] = NaN; } continue; }
-      const o3 = o * 3, Sr = SC[o3], Sg = SC[o3 + 1], Sb = SC[o3 + 2];
+        LV[oc] = lv; }
+      if (lv === 2) { if (rec || fullF) { for (let s = 0; s < KK; s++) B[fi0 + (s >> KS) * OW + (s & K1)] = 0; PV[oc * 15] = NaN; } continue; }
+      const o3 = oc * 3, Sr = SC[o3], Sg = SC[o3 + 1], Sb = SC[o3 + 2];
       let mr = 1, mg = 1, mb = 1, dr = 0, dg = 0, db = 0;
-      if (!MASK[o]) { const Br = fR[o], Bg = fG[o], Bb = fB[o];   // was sich im normalen Bild bewegt (Schatten, Funken, Geist, Markierungen): heller → dazuzählen, dunkler → abdunkeln
+      if (VM && VM[o]) { mr = mg = mb = 0; if (MASK[o]) { dr = VR[o]; dg = VG[o]; db = VB[o]; } else { dr = fR[o]; dg = fG[o]; db = fB[o]; } }   /* 34-HD: gemaltes Schild (Bauantrag, Milo): deckt die feine Welt ganz ab – auch hinter Figuren kein Loch */
+      else if (!MASK[o]) { const Br = fR[o], Bg = fG[o], Bb = fB[o];   // was sich im normalen Bild bewegt (Schatten, Funken, Geist, Markierungen): heller → dazuzählen, dunkler → abdunkeln
         if (Br !== Sr) { if (Br > Sr) dr = Br - Sr; else mr = Sr > 1e-6 ? Br / Sr : 1; } if (Bg !== Sg) { if (Bg > Sg) dg = Bg - Sg; else mg = Sg > 1e-6 ? Bg / Sg : 1; } if (Bb !== Sb) { if (Bb > Sb) db = Bb - Sb; else mb = Sb > 1e-6 ? Bb / Sb : 1; } }
-      const age = t - c.t0, ca = age >= 260 ? 255 : Math.max(8, (age / 260 * 255) | 0), p = o * 15;
+      const age = t - c.t0, ca = age >= 260 ? 255 : Math.max(8, (age / 260 * 255) | 0), p = oc * 15;
       if (!rec && !fullF && PV[p] === mr && PV[p + 1] === mg && PV[p + 2] === mb && PV[p + 3] === dr && PV[p + 4] === dg && PV[p + 5] === db && PV[p + 6] === fd && PV[p + 7] === fcr && PV[p + 8] === fcg && PV[p + 9] === fcb && PV[p + 10] === vig && PV[p + 11] === blr && PV[p + 12] === blg && PV[p + 13] === blb && PV[p + 14] === ca) continue;   // nichts geändert → fertige Punkte bleiben
       PV[p] = mr; PV[p + 1] = mg; PV[p + 2] = mb; PV[p + 3] = dr; PV[p + 4] = dg; PV[p + 5] = db; PV[p + 6] = fd; PV[p + 7] = fcr; PV[p + 8] = fcg; PV[p + 9] = fcb; PV[p + 10] = vig; PV[p + 11] = blr; PV[p + 12] = blg; PV[p + 13] = blb; PV[p + 14] = ca; nF++;
       const vb = vig * bnight;
-      for (let s = 0; s < 4; s++) {
-        const sx2 = s & 1, sy2 = s >> 1, fi = fi0 + sy2 * OW + sx2; if (!LA[fi]) { B[fi] = 0; continue; }
-        const f3 = fi * 3; let r = LC[f3], gg = LC[f3 + 1], b = LC[f3 + 2];
+      for (let s = 0; s < KK; s++) {
+        const sx2 = s & K1, sy2 = s >> KS, fi = fi0 + sy2 * OW + sx2, fl = fi - flD; if (!LA[fl]) { B[fi] = 0; continue; }
+        const f3 = fl * 3; let r = LC[f3], gg = LC[f3 + 1], b = LC[f3 + 2];
         r = r * mr + dr; gg = gg * mg + dg; b = b * mb + db;
         if (fd) { r += (fcr - r) * fd; gg += (fcg - gg) * fd; b += (fcb - b) * fd; }
         r *= vig; gg *= vig; b *= vb;
@@ -297,7 +329,7 @@ function nahWorld(fullF) {
   }
   ST.cL = nL; ST.cF = nF;
 }
-const DRAW = [];
+const DRAW = [], FOB = 64;
 function compose(real) {
   const VW = P.VW, VH = P.VH, W = P.W, F = P.F, cx = Math.round(P.cam.x), cy = Math.round(P.cam.y), fw = P.fw, fogD = P.fogD, WS = P.WS;
   if (!F || !WS.r || !fogD) return false;
@@ -314,8 +346,8 @@ function compose(real) {
       if (e) { if (e.kind === 'ghost' || !sp._nk || !sp.a) continue; const dx = x + sp.ax - hw, dy = y + sp.ay - hh; cand.push([dx * dx + dy * dy, k]); }
       else { const h = hiOf(sp, 1); if (!h || !h.sh) continue; const d = REC[k + 4]; DRAW.push({ t: 1, sp, h, x, y, d, z: d });
         const y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x); for (let py = y0; py < y1; py++) { const wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x; for (let px = x0; px < x1; px++) { if (sp.dep[py * sp.w + px] < -1e8) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > d + 3) continue; MASK[orow + px] = 1; } } } }
-    if (cand.length > MAXP) { cand.sort((p, q) => p[0] - q[0]); cand.length = MAXP; }
-    for (const [dist, k] of cand) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3], d = REC[k + 4], h0 = figHi(sp, dist); let h = h0; if (h) LASTH.set(e, [h, frameNo]); else { const L = LASTH.get(e); if (L && frameNo - L[1] < 50) { h = L[0]; urgent(sp); ST.fallP++; } else { ST.coarseP++; if (ST.coarseK.length < 8) ST.coarseK.push(((sp._nk && sp._nk[0] && sp._nk[0].key) || '?').slice(-24) + '|' + (sp._nk ? sp._nk[1] : '') + '@' + x + ',' + y); continue; } } nP++;   /* 31-HDFIG: Übergang ohne groben Zwischenschritt */ DRAW.push({ t: 0, sp, h, x, y, d, z: d + 0.01, fwi: REC[k + 5], e });
+    if (cand.length > MAXP && !FO) { cand.sort((p, q) => p[0] - q[0]); cand.length = MAXP; }
+    for (const [dist, k] of cand) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3], d = REC[k + 4], h0 = figHi(sp, dist); let h = h0; if (h) LASTH.set(e, [h, frameNo]); else { const L = LASTH.get(e); if (L && !FO && frameNo - L[1] < 50 && (L[0].K || 2) === K) { h = L[0]; urgent(sp); ST.fallP++; } else { ST.coarseP++; if (ST.coarseK.length < 8) ST.coarseK.push(((sp._nk && sp._nk[0] && sp._nk[0].key) || '?').slice(-24) + '|' + (sp._nk ? sp._nk[1] : '') + '@' + x + ',' + y); continue; } } nP++;   /* 31-HDFIG: Übergang ohne groben Zwischenschritt */ DRAW.push({ t: 0, sp, h, x, y, d, z: d + 0.01, fwi: REC[k + 5], e });
       const al = sp.a, y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x); for (let py = y0; py < y1; py++) { const wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x, Dc = d + sp.ay - py + 3; for (let px = x0; px < x1; px++) { if (al[py * sp.w + px] <= 0.02) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > Dc) continue; MASK[orow + px] = 1; } }
       { const fx = x + sp.ax, fy = y + sp.ay, rw = Math.ceil(Math.max(4, sp.w * 0.32)) + 4, rh = Math.ceil(Math.max(4, sp.w * 0.32) * 0.45) + 1; for (let py = Math.max(0, fy - rh); py <= Math.min(VH - 1, fy + rh); py++) for (let px = Math.max(0, fx - rw); px <= Math.min(VW - 1, fx + rw); px++) MASK[py * VW + px] = 1; } } }   // auch der große Bodenschatten der normalen Figur – die feine bekommt ihren eigenen
   ST.drawnP = nP;
@@ -326,20 +358,23 @@ function compose(real) {
   // 31-PERF: beleuchtete feine Welt zwischengespeichert (LC) – neu nur bei Licht-/Kachel-Änderung, beim Schwenken nur der neue Rand (Rest verschoben);
   // Nebel/Leuchten/Abgleich mit dem normalen Bild je Bildpunkt geprüft, fertige Punkte (BASE) nur neu, wo sich etwas geändert hat. Ergebnis bitgleich (Prüfung: window.__NAHCHK).
   for (let x = 0; x < VW; x++) { const vx = x / VW - 0.5; VXT[x] = vx * vx; }
-  cacheBufs(VW, VH);
+  cacheBufs(VW, FO ? FOB : VH);
   const lk = ar + ',' + ag + ',' + ab + ',' + sr + ',' + sg + ',' + sb + ',' + il + ',' + ie + ',' + sl + ',' + ver + ',' + su0 + ',' + su1 + ',' + su2 + ',' + W;
-  let fullL = !cOk || lk !== cLK || !!window.__NAHFULL; const moved = !cOk || cx !== cCX || cy !== cCY;
+  let fullL = FO || !cOk || lk !== cLK || !!window.__NAHFULL; const moved = !cOk || cx !== cCX || cy !== cCY;
   if (!fullL && moved) { const dx = cx - cCX, dy = cy - cCY; if (Math.abs(dx) * 3 < VW && Math.abs(dy) * 3 < VH) shiftAll(VW, VH, dx, dy); else fullL = true; }
   const fk = ex + ',' + night + ',' + bgain + ',' + offx + ',' + offy, fullF = fullL || moved || fk !== cFK;
   if (fullL) LV.fill(0, 0, VW * VH);
   for (const c of VT) if (c) c.dv = c.cv !== c.v;
   const WQ = NW; WQ.VW = VW; WQ.VH = VH; WQ.W = W; WQ.cx = cx; WQ.cy = cy; WQ.fw = fw; WQ.fh = fh; WQ.fogD = fogD; WQ.offx = offx; WQ.offy = offy; WQ.vk = vk; WQ.ex = ex; WQ.bnight = bnight; WQ.t = t; WQ.bgain = bgain; WQ.bd = bd; WQ.sl = sl;
   WQ.ar = ar; WQ.ag = ag; WQ.ab = ab; WQ.sr = sr; WQ.sg = sg; WQ.sb = sb; WQ.il = il; WQ.ie = ie; WQ.su0 = su0; WQ.su1 = su1; WQ.su2 = su2; WQ.S0 = S0; WQ.S1 = S1; WQ.S2 = S2; WQ.ver = ver;
-  nahWorld(fullF); ST.cL1 = ST.cL; ST.cF1 = ST.cF;
-  if (window.__NAHCHK) { const no = outW * outH, tmp = BASE.slice(0, no); LV.fill(0, 0, VW * VH); nahWorld(true); let bad = 0; for (let q = 0; q < no; q++) if (tmp[q] !== BASE[q]) bad++; ST.chk = (ST.chk || 0) + bad; ST.chkN = (ST.chkN || 0) + 1; }   // Prüfskript: Zwischenspeicher gegen volle Rechnung
+  WQ.K = K; WQ.KS = KS; WQ.CD = CD; WQ.ya = 0; WQ.yb = VH; WQ.yc = 0; WQ.B = BASE; { const V = P.vor; WQ.VM = V ? V.m : null; WQ.VR = V && V.r; WQ.VG = V && V.g; WQ.VB = V && V.b; }   /* 34-HD */
+  if (FO) { WQ.t = Infinity; WQ.B = out; for (let y = 0; y < VH; y += FOB) { WQ.ya = WQ.yc = y; WQ.yb = Math.min(VH, y + FOB); LV.fill(0, 0, VW * FOB); nahWorld(true); } }   /* 34-HD: Foto – in Bändern, damit die Zwischenspeicher klein bleiben */
+  else { nahWorld(fullF); ST.cL1 = ST.cL; ST.cF1 = ST.cF;
+  if (window.__NAHCHK) { const no = outW * outH, tmp = BASE.slice(0, no); LV.fill(0, 0, VW * VH); nahWorld(true); let bad = 0; for (let q = 0; q < no; q++) if (tmp[q] !== BASE[q]) bad++; ST.chk = (ST.chk || 0) + bad; ST.chkN = (ST.chkN || 0) + 1; }
+  }   // Prüfskript: Zwischenspeicher gegen volle Rechnung
   for (const c of VT) if (c) c.cv = c.v;
   cOk = true; cLK = lk; cFK = fk; cCX = cx; cCY = cy;
-  out.set(BASE.subarray(0, outW * outH));
+  if (FO) cOk = false; else out.set(BASE.subarray(0, outW * outH));
   // 4) Gärten, Autos, Figuren – von hinten nach vorn
   gardens(cx, cy, DRAW);
   DRAW.sort((p, q) => p.z - q.z);
@@ -364,10 +399,10 @@ function drawFig(it, cx, cy) {
   const ok = fwi > 0 && fwi < N, sv = ok ? Math.max(0, Math.min(1, P.SUNB[fwi] / (255 * SUN[2] * 0.95))) : 1, ao = ok ? P.SKY[fwi] / 255 : 1, il = F.lamp / P.LSC * 0.7, lmr = ok ? P.LD[fwi * 3] * il : 0, lmg = ok ? P.LD[fwi * 3 + 1] * il : 0, lmb = ok ? P.LD[fwi * 3 + 2] * il : 0;
   const a0 = F.amb[0] * ao, a1 = F.amb[1] * ao, a2 = F.amb[2] * ao, s0 = F.sun[0] * sv, s1 = F.sun[1] * sv, s2 = F.sun[2] * sv, ek = F.emiK / 48, rgb = h.rgb, shd = h.sh, emi = h.emi;
   const y0 = Math.max(0, -Y0), y1 = Math.min(h.h, OH - Y0), x0 = Math.max(0, -X0), x1 = Math.min(h.w, OW - X0);
-  { const fx = (it.x + sp.ax) * K + Math.round(F.day * 2), fy = (it.y + sp.ay) * K, rw = Math.max(3, h.w * 0.2), rh = rw * 0.45;   // kleiner Bodenschatten
-    for (let y = Math.ceil(fy - rh); y <= fy + rh; y++) for (let x = Math.ceil(fx - rw); x <= fx + rw; x++) { if (x < 0 || y < 0 || x >= OW || y >= OH) continue; const q = ((x - fx) / rw) ** 2 + ((y - fy) / rh) ** 2; if (q > 1) continue; const wi = ((y >> 1) + cy) * W + (x >> 1) + cx; if (KIND[wi] === 2 && DEP[wi] > it.d + 3) continue; const i2 = y * OW + x, d = out[i2]; if (d < 0x1000000) continue; const k = 0.6 + 0.3 * q; out[i2] = ((d & 0xff000000) | (((d >> 16) & 255) * k << 16) | (((d >> 8) & 255) * k << 8) | ((d & 255) * k)) >>> 0; } }
-  for (let y = y0; y < y1; y++) { const Y2 = y + Y0, vy = Y2 >> 1, Dc = it.d + (h.ay - y) / K + 3, wrow = (vy + cy) * W + cx, ro = y * h.w;
-    for (let x = x0; x < x1; x++) { const pv = rgb[ro + x], a = pv >>> 24; if (!a) continue; const X2 = x + X0, vx = X2 >> 1, wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > Dc) continue;
+  { const fx = (it.x + sp.ax) * K + Math.round(F.day * K), fy = (it.y + sp.ay) * K, rw = Math.max(3, h.w * 0.2), rh = rw * 0.45;   // kleiner Bodenschatten
+    for (let y = Math.ceil(fy - rh); y <= fy + rh; y++) for (let x = Math.ceil(fx - rw); x <= fx + rw; x++) { if (x < 0 || y < 0 || x >= OW || y >= OH) continue; const q = ((x - fx) / rw) ** 2 + ((y - fy) / rh) ** 2; if (q > 1) continue; const wi = ((y >> KS) + cy) * W + (x >> KS) + cx; if (KIND[wi] === 2 && DEP[wi] > it.d + 3) continue; const i2 = y * OW + x, d = out[i2]; if (d < 0x1000000) continue; const k = 0.6 + 0.3 * q; out[i2] = ((d & 0xff000000) | (((d >> 16) & 255) * k << 16) | (((d >> 8) & 255) * k << 8) | ((d & 255) * k)) >>> 0; } }
+  for (let y = y0; y < y1; y++) { const Y2 = y + Y0, vy = Y2 >> KS, Dc = it.d + (h.ay - y) / K + 3, wrow = (vy + cy) * W + cx, ro = y * h.w;
+    for (let x = x0; x < x1; x++) { const pv = rgb[ro + x], a = pv >>> 24; if (!a) continue; const X2 = x + X0, vx = X2 >> KS, wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > Dc) continue;
       const s = shd[ro + x], sd = (s & 255) * (1 / 255), sk = (s >> 8) * (1 / 255); let r = ALIN[pv & 255] * (a0 * sk + s0 * sd + lmr), gg = ALIN[(pv >> 8) & 255] * (a1 * sk + s1 * sd + lmg), b = ALIN[(pv >> 16) & 255] * (a2 * sk + s2 * sd + lmb);
       if (emi) { const ev = emi[ro + x]; if (ev) { r += (ev & 255) * ek; gg += ((ev >> 8) & 255) * ek; b += ((ev >> 16) & 255) * ek; } }
       put(Y2 * OW + X2, vy * VW + vx, X2, Y2, r, gg, b, a, true); } }
@@ -375,8 +410,8 @@ function drawFig(it, cx, cy) {
 function drawCar(it, cx, cy) {
   const h = it.h, sp = it.sp, VW = P.VW, W = P.W, F = P.F, KIND = P.KIND, DEP = P.DEP, ALIN = P.ALIN, OW = outW, OH = outH, X0 = (it.x + sp.ax) * K - h.ax, Y0 = (it.y + sp.ay) * K - h.ay, lamp = F.lamp, amb = F.amb, sun = F.sun, ek = F.emiK / P.ESC, D = it.d + 3;
   const y0 = Math.max(0, -Y0), y1 = Math.min(h.h, OH - Y0), x0 = Math.max(0, -X0), x1 = Math.min(h.w, OW - X0), rgb = h.rgb, shd = h.sh, emi = h.emi;
-  for (let y = y0; y < y1; y++) { const Y2 = y + Y0, vy = Y2 >> 1, wrow = (vy + cy) * W + cx, ro = y * h.w;
-    for (let x = x0; x < x1; x++) { const pv = rgb[ro + x]; if (pv < 0x1000000) continue; const X2 = x + X0, vx = X2 >> 1, wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > D) continue;
+  for (let y = y0; y < y1; y++) { const Y2 = y + Y0, vy = Y2 >> KS, wrow = (vy + cy) * W + cx, ro = y * h.w;
+    for (let x = x0; x < x1; x++) { const pv = rgb[ro + x]; if (pv < 0x1000000) continue; const X2 = x + X0, vx = X2 >> KS, wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > D) continue;
       const s = shd[ro + x], nl = (s & 255) * (1 / 255), sk = (s >> 8) * (1 / 255); let r = ALIN[pv & 255] * (amb[0] * sk + sun[0] * nl + lamp * 0.25), gg = ALIN[(pv >> 8) & 255] * (amb[1] * sk + sun[1] * nl + lamp * 0.2), b = ALIN[(pv >> 16) & 255] * (amb[2] * sk + sun[2] * nl + lamp * 0.15);
       if (emi) { const ev = emi[ro + x]; if (ev) { r += (ev & 255) * ek; gg += ((ev >> 8) & 255) * ek; b += ((ev >> 16) & 255) * ek; } }
       put(Y2 * OW + X2, vy * VW + vx, X2, Y2, r, gg, b, 255, false); } }
@@ -526,7 +561,7 @@ function gardens(cx, cy, list) {
   const VW = P.VW, VH = P.VH, OX = P.OX, OY = P.OY, S = SIM.S, tk = SIM.clockT || 0, hour = (S.time || 0) * 24, dark = P.F.dark;
   if (idxInst !== BI.inst) { BI = new Map(); BI.inst = idxInst; for (const s of idxInst) if (s.isB && s.ref && s.ref.id) BI.set(s.ref.id, s); }
   const vis = []; for (const s of BI.values()) { const sp = s.spr, X = (s.tx + sp.fw / 2) * 16, Y = (s.ty + sp.fh / 2) * 16, sx = OX + X - Y - cx, sy = OY + (X + Y) / 2 - cy, m = (sp.fw + sp.fh) * 16; if (sx < -m || sy < -m || sx > VW + m || sy > VH + m) continue; const d = SIM.BDEF[s.ref.t]; if (!d || !d.cap) continue; vis.push([(sx - VW / 2) ** 2 + (sy - VH / 2) ** 2, s]); }
-  if (vis.length > MAXG) { vis.sort((p, q) => p[0] - q[0]); vis.length = MAXG; }
+  if (vis.length > MAXG && !FO) { vis.sort((p, q) => p[0] - q[0]); vis.length = MAXG; }
   let fresh = 0; layTick++;
   for (const [, s] of vis) { const b = s.ref; let L = LAY.get(b.id);
     if (!L || L.spr !== s.spr || (layTick - L.tick > 150 && fresh < 3)) { let info = null; try { info = H.gartenInfo(b); } catch (er) { info = null; } if (!info) continue; fresh++; info.snow = (S.snow || 0) >= 0.3 ? 1 : 0;   // 28-WINTER: Garten-Schneemann nur bei liegendem Schnee
@@ -549,35 +584,62 @@ function gardens(cx, cy, list) {
   ST.drawnG = n;
 }
 // Garten-Bild zeichnen: steht auf dem Boden bei (X, Y); Licht vom Boden an seinem Fuß (liegt es im Hausschatten, ist es dunkel), Lampen nachts inklusive
+const UPS = new WeakMap(); function gross(s) { let r = UPS.get(s); if (r) return r; const f = K >> 1, w = s.w * f, h = s.h * f, rgb = new Uint32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rgb[y * w + x] = s.rgb[((y / f) | 0) * s.w + ((x / f) | 0)]; r = { w, h, ax: s.ax * f, ay: s.ay * f, rgb, w0: s.w }; UPS.set(s, r); return r; }   /* 34-HD: Garten-Bilder haben 2 Punkte je Welt-Punkt; bei K = 4 jeder Punkt doppelt */
 function drawFlat(it, cx, cy) {
-  const h = it.h, VW = P.VW, W = P.W, F = P.F, KIND = P.KIND, DEP = P.DEP, ALIN = P.ALIN, OW = outW, OH = outH;
-  const sxW = P.OX + it.X - it.Y, syW = P.OY + (it.X + it.Y) / 2, X0 = Math.floor((sxW - cx) * K + K / 2 + it.xo) - h.ax, Y0 = Math.floor((syW - cy) * K + K / 2 - it.zo * K) - h.ay;
+  const h = K === 2 ? it.h : gross(it.h), VW = P.VW, W = P.W, F = P.F, KIND = P.KIND, DEP = P.DEP, ALIN = P.ALIN, OW = outW, OH = outH;
+  const sxW = P.OX + it.X - it.Y, syW = P.OY + (it.X + it.Y) / 2, X0 = Math.floor((sxW - cx) * K + K / 2 + it.xo * (K >> 1)) - h.ax, Y0 = Math.floor((syW - cy) * K + K / 2 - it.zo * K) - h.ay;
   if (X0 >= OW || Y0 >= OH || X0 + h.w <= 0 || Y0 + h.h <= 0) return;
   const fx = Math.round(sxW), fy = Math.round(syW); if (fx < 1 || fy < 1 || fx >= W - 1 || fy >= P.H - 1) return; const fi = fy * W + fx, j = fi * 3;
   const sky = P.SKY[fi] / 255, sd = P.SUNB[fi], il = F.lamp / P.LSC, lr = F.amb[0] * sky + F.sun[0] / 255 * sd + P.LD[j] * il, lg = F.amb[1] * sky + F.sun[1] / 255 * sd + P.LD[j + 1] * il, lb = F.amb[2] * sky + F.sun[2] / 255 * sd + P.LD[j + 2] * il;
   const D = it.X + it.Y + 3, rgb = h.rgb, al = it.a, y0 = Math.max(0, -Y0), y1 = Math.min(h.h, OH - Y0), x0 = Math.max(0, -X0), x1 = Math.min(h.w, OW - X0), glow = F.emiK * 1.4;
-  for (let y = y0; y < y1; y++) { const Y2 = y + Y0, vy = Y2 >> 1, wrow = (vy + cy) * W + cx, ro = y * h.w, Dc = D + (h.ay - y) / K + it.zo;
-    for (let x = x0; x < x1; x++) { const pv = rgb[ro + x]; let a = pv >>> 24; if (!a) continue; const X2 = x + X0, vx = X2 >> 1, wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > Dc) continue;
+  for (let y = y0; y < y1; y++) { const Y2 = y + Y0, vy = Y2 >> KS, wrow = (vy + cy) * W + cx, ro = y * h.w, Dc = D + (h.ay - y) / K + it.zo;
+    for (let x = x0; x < x1; x++) { const pv = rgb[ro + x]; let a = pv >>> 24; if (!a) continue; const X2 = x + X0, vx = X2 >> KS, wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > Dc) continue;
       if (al < 1) a = (a * al) | 0; const rr = pv & 255, gg = (pv >> 8) & 255, bb = (pv >> 16) & 255; let r = ALIN[rr] * lr, g2 = ALIN[gg] * lg, b = ALIN[bb] * lb;
-      if (rr > 240 && gg > 120 && gg < 215 && bb < 110 && h.w === 11) { r += ALIN[rr] * glow; g2 += ALIN[gg] * glow; b += ALIN[bb] * glow; }   // Glut im Grill leuchtet
+      if (rr > 240 && gg > 120 && gg < 215 && bb < 110 && it.h.w === 11) { r += ALIN[rr] * glow; g2 += ALIN[gg] * glow; b += ALIN[bb] * glow; }   // Glut im Grill leuchtet
       put(Y2 * OW + X2, vy * VW + vx, X2, Y2, r, g2, b, a, true); } }
 }
 
 // ---------- je Bild (von render.js) ----------
 function frame(api, real) {
   frameNo++; if (!api) { P = P || null; hide(); return; }
-  if (!P) { P = api; thresholds(); } P = api;
-  const z = api.SCALE, busy = document.body.classList.contains('mo-foto') || (api.busy && !(window.matchMedia && matchMedia('(pointer:fine)').matches && innerWidth >= 1024 && /^(high|ultra)$/.test((window.GQ && GQ.lvl) || '')));   // ZOOMSCHARF: Bau-Werkzeuge (Straße, Gebäude, Flächen) schalten die feine Ebene nur noch am Handy/kleiner Grafikstufe ab (Leistung); am PC (Maus, ≥1024 breit, Stufe hoch) bleibt sie an – Vorschau/Raster kommen wie Markierungen aus dem normalen Bild darüber; neu gebaute Felder werden über NAH.dirty nur dort neu gerechnet if (++thrN > 90) { thrN = 0; thresholds(); }   // Grafikstufe kann sich ändern
+  if (!P) { P = api; REG.t0 = performance.now(); thresholds(); } P = api;
+  const z = api.SCALE, busy = document.body.classList.contains('mo-foto') || (api.busy && !(window.matchMedia && matchMedia('(pointer:fine)').matches && innerWidth >= 1024 && /^(high|ultra)$/.test((window.GQ && GQ.lvl) || '')));   // ZOOMSCHARF: Bau-Werkzeuge (Straße, Gebäude, Flächen) schalten die feine Ebene nur noch am Handy/kleiner Grafikstufe ab (Leistung); am PC (Maus, ≥1024 breit, Stufe hoch) bleibt sie an – Vorschau/Raster kommen wie Markierungen aus dem normalen Bild darüber; neu gebaute Felder werden über NAH.dirty nur dort neu gerechnet
+  if (++thrN > 30) { thrN = 0; thresholds(); }   // Grafikstufe kann sich ändern
+  regeln(performance.now(), z); REG.cm = 0;
   if (z > zLast + 1e-4) zT = performance.now(); zLast = z;   // wird gerade hineingezoomt? Dann schon kurz vor der Schwelle vorbereiten
   let tgt = OFF || busy ? 0 : smooth((z - zLo) / 0.6); if (FORCE != null && !OFF) tgt = FORCE;
   const r = Math.min(0.1, real || 0.016); alpha += (tgt - alpha) * Math.min(1, r * 9); if (Math.abs(tgt - alpha) < 0.012) alpha = tgt;
   const cx = Math.round(api.cam.x), cy = Math.round(api.cam.y);
   if (alpha <= 0) { hide(); if (REC.length) REC.length = 0; api.rec = null; if (!OFF && !busy && z > zLo - 0.7 && performance.now() - zT < 1200) { try { work(cx, cy); } catch (er) { /* nächstes Bild */ } } return; }
   const t0 = performance.now(); ensureCanvas(); api.rec = REC;
-  try { work(cx, cy); if (compose(r)) { const st = cv.style, gs = api.cvs.style; if (st.width !== gs.width) st.width = gs.width; if (st.height !== gs.height) st.height = gs.height; const op = alpha >= 1 ? '1' : alpha.toFixed(3); if (st.opacity !== op) st.opacity = op; if (st.display !== 'block') st.display = 'block'; } else hide(); }
+  let tc = 0; try { work(cx, cy); tc = performance.now(); if (compose(r)) { const st = cv.style, gs = api.cvs.style; if (st.width !== gs.width) st.width = gs.width; if (st.height !== gs.height) st.height = gs.height; const op = alpha >= 1 ? '1' : alpha.toFixed(3); if (st.opacity !== op) st.opacity = op; if (st.display !== 'block') st.display = 'block'; } else hide(); }
   catch (er) { hide(); if (!frame.err) { frame.err = 1; console.error('NAH', er); } }
-  REC.length = 0; ST.ms = ST.ms * 0.9 + (performance.now() - t0) * 0.1;
+  REC.length = 0; { const n1 = performance.now(), d = n1 - t0; REG.cm = tc ? n1 - tc : d; ST.ms = ST.ms * 0.9 + d * 0.1; }
 }
-window.NAH = { frame, dirty, want(sp, x, y) { if (alpha > 0 && P && sp && sp._nk && sp.a && sp._nh === undefined) { const dx = x + sp.ax - P.VW / 2, dy = y + sp.ay - P.VH / 2; figHi(sp, 1e5 + dx * dx + dy * dy); } },   /* 31-HDFIG: Figur knapp außerhalb des Bildes – feine Fassung schon bestellen */ _art: ART, _lay: LAY, _probe: (x, y) => { const cx = Math.round(P.cam.x), cy = Math.round(P.cam.y), i = (y + cy) * P.W + x + cx, o = y * P.VW + x, c = VT[(((y + cy) >> 6) - vtB) * vtW - vtA + ((x + cx) >> 6)], ly = ((y + cy) & 63) * K, lx = ((x + cx) & 63) * K; return { kind: P.KIND[i], alb: [P.ALB[i * 3], P.ALB[i * 3 + 1], P.ALB[i * 3 + 2]], B: [P.fR[o], P.fG[o], P.fB[o]], S: [P.WS.r[i], P.WS.g[i], P.WS.b[i]], wv: P.WS.v[i] === P.WS.ver, mask: MASK[o], ch: c ? [0, 1, 2, 3].map(q => (c.rgb[(ly + (q >> 1)) * CD + lx + (q & 1)] >>> 0).toString(16)) : null, miss: c && c.miss, out: [0, 1, 2, 3].map(q => (out[(y * K + (q >> 1)) * outW + x * K + (q & 1)] >>> 0).toString(16)) }; }, _inst: () => (P ? P.inst : []), _dbg: () => ({ view: VT.map(c => c ? [c.a, c.b, c.t0 ? 1 : 0, c.needG ? 1 : 0, c.needS ? 1 : 0, (IDX.get(c.key) || []).filter(s => !HIW.get(s.spr)).map(s => (s.spr._k || ['?']).join(':'))] : null), mq: MQ.map(e => e.key) }), get z0() { return zLo; }, get alpha() { return alpha; }, get stats() { return Object.assign({ queueM: MQ.length, queueF: FQ.length, held: CH.size }, ST); },
+// ---------- 34-HD: Feinheit umschalten (2 oder 4) – leert alle Zwischenspeicher ----------
+function setK(n) { n = n === 4 ? 4 : 2; if (n === K) return K; K = n; KS = K === 4 ? 2 : 1; KK = K * K; CD = CS * K; HO = (K - 1) / (2 * K);
+  CH.clear(); HI.clear(); MQ.length = 0; HIW = new WeakMap(); LOW = new WeakMap(); DTMP = new Float32Array(CD * CD);
+  for (const q of FQ) if (q.sp && q.sp._nh === 0) q.sp._nh = undefined; for (const q of FWCB.values()) if (q.sp && q.sp._nh === 0) q.sp._nh = undefined; for (const sp of WSP) if (sp._nh === 0) sp._nh = undefined;
+  FQ.length = WSP.length = FIGS.length = 0; HK.clear(); outW = outH = cW = -1; cOk = false; BASE = new Uint32Array(0); LC = new Float64Array(0); LA = new Uint8Array(0); LV = new Uint8Array(0); idxDirty = true; if (P) thresholds(); return K; }
+// ---------- 34-HD: ein stehendes Foto (js/foto.js über render.js VIEW.foto) ----------
+// an(api) → render() füllt REC → vor(api, ms) bis offen = 0 → mal(api) = Leinwand der feinen Ebene (ohne Deckel, ohne Einblenden) → aus()
+const FOTO_NAH = {
+  an(api) { FO = true; P = api; REC.length = 0; api.rec = REC; }, neu() { REC.length = 0; },
+  vor(api, ms) { const t0 = performance.now(), tE = t0 + ms, W2 = api.VW, H2 = api.VH, cx = Math.round(api.cam.x), cy = Math.round(api.cam.y); P = api; frameNo++; index();
+    let m = 0, f = 0, k = 0; const seen = new Set(), will = sp => { if (seen.has(sp)) return; seen.add(sp); if (!hiOf(sp, 1)) m++; };
+    for (const s of P.inst) if (s.bx < cx + W2 + 64 && s.by < cy + H2 + 64 && s.bx + s.spr.w > cx - 64 && s.by + s.spr.h > cy - 64) will(s.spr);
+    for (let q = 0; q < REC.length; q += 6) { const e = REC[q], sp = REC[q + 1]; if (!e) will(sp); else if (e.kind !== 'ghost' && sp._nk && sp.a) { if (!figHi(sp, q) && sp._nh !== null) f++; } }
+    while (MQ.length) { if (!buildModel() || performance.now() > tE) break; }
+    while (FQ.length && FWN < 8 && performance.now() < tE) buildFig();
+    vtA = cx >> 6; vtB = cy >> 6; vtW = ((cx + W2 - 1) >> 6) - vtA + 1; vtH = ((cy + H2 - 1) >> 6) - vtB + 1; VT.length = vtW * vtH;
+    for (let b = 0; b < vtH; b++) for (let a = 0; a < vtW; a++) { const c = chunkAt(vtA + a, vtB + b); c.last = frameNo; VT[b * vtW + a] = c; if (c.miss && c.mv !== ST.models) c.needS = true;
+      if (c.needG && performance.now() < tE && bakeGround(c, tE)) { c.needG = false; c.needS = true; } if (!c.needG && c.needS && !m && performance.now() < tE) { stamp(c); c.needS = false; } if (c.needG || c.needS || c.miss) k++; }
+    return { m, f, k }; },
+  mal(api) { P = api; const c0 = cv, g0 = g, c = document.createElement('canvas'); cv = c; g = c.getContext('2d'); outW = outH = cW = -1; let ok = false; try { ok = compose(0); } finally { cv = c0; g = g0; REC.length = 0; } return { cv: ok ? c : null, grob: ST.coarseP, figuren: ST.drawnP, K }; },
+  aus(api) { FO = false; api.rec = null; REC.length = 0; outW = outH = cW = -1; cOk = false; capO = 0; bufO = null; out = null; img = null; MASK = new Uint8Array(0); FV = new Float32Array(0); BASE = new Uint32Array(0); LC = new Float64Array(0); LA = new Uint8Array(0); LV = new Uint8Array(0); REG.n = REG.acc = REG.cms = REG.slow = 0; REG.last = performance.now();
+    const cap = coarse() ? 70 : 180; for (const [k, c] of CH) { if (CH.size <= cap) break; if (c.last >= frameNo) CH.delete(k); } if (FIGS.length > FIGCAP) evict(); },
+};
+window.NAH = { setK, get K() { return K; }, foto: FOTO_NAH, get regler() { return { an: regAn, zAlt, zLo, z: REG.z, fps: REG.fps, ms: REG.c, js: REG.js, mpp: REG.mpp, slow: REG.slow, fast: REG.fast, chg: REG.chg, lock: Math.max(0, Math.round(REG.lock - performance.now())) }; }, get gibtNach() { return regAn && alpha > 0 && FORCE == null && !OFF && REG.c > 6 && (P.SCALE < zAlt || !!REG.laden); }, get zGerade() { return coarse() ? zLo : Math.max(4, zLo); }, get leinwand() { return alpha > 0.5 && cv && cv.style.display === 'block' ? cv : null; },   /* 34-HD */
+  frame, dirty, want(sp, x, y) { if (alpha > 0 && P && sp && sp._nk && sp.a && sp._nh === undefined) { const dx = x + sp.ax - P.VW / 2, dy = y + sp.ay - P.VH / 2; figHi(sp, 1e5 + dx * dx + dy * dy); } },   /* 31-HDFIG: Figur knapp außerhalb des Bildes – feine Fassung schon bestellen */ _art: ART, _lay: LAY, _probe: (x, y) => { const cx = Math.round(P.cam.x), cy = Math.round(P.cam.y), i = (y + cy) * P.W + x + cx, o = y * P.VW + x, c = VT[(((y + cy) >> 6) - vtB) * vtW - vtA + ((x + cx) >> 6)], ly = ((y + cy) & 63) * K, lx = ((x + cx) & 63) * K; return { kind: P.KIND[i], alb: [P.ALB[i * 3], P.ALB[i * 3 + 1], P.ALB[i * 3 + 2]], B: [P.fR[o], P.fG[o], P.fB[o]], S: [P.WS.r[i], P.WS.g[i], P.WS.b[i]], wv: P.WS.v[i] === P.WS.ver, mask: MASK[o], ch: c ? [0, 1, 2, 3].map(q => (c.rgb[(ly + (q >> 1)) * CD + lx + (q & 1)] >>> 0).toString(16)) : null, miss: c && c.miss, out: [0, 1, 2, 3].map(q => (out[(y * K + (q >> 1)) * outW + x * K + (q & 1)] >>> 0).toString(16)) }; }, _inst: () => (P ? P.inst : []), _dbg: () => ({ view: VT.map(c => c ? [c.a, c.b, c.t0 ? 1 : 0, c.needG ? 1 : 0, c.needS ? 1 : 0, (IDX.get(c.key) || []).filter(s => !HIW.get(s.spr)).map(s => (s.spr._k || ['?']).join(':'))] : null), mq: MQ.map(e => e.key) }), get z0() { return zLo; }, get alpha() { return alpha; }, get stats() { return Object.assign({ queueM: MQ.length, queueF: FQ.length, held: CH.size }, ST); },
   get off() { return OFF; }, set off(v) { OFF = !!v; }, force(v) { FORCE = v == null ? null : +v; }, clear() { CH.clear(); idxDirty = true; } };
 })();

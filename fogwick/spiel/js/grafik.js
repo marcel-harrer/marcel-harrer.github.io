@@ -54,12 +54,14 @@
   const quiet = () => { const u = window.ui, G = window.G; return !fingers && !(u && u.open) && !(window.STORY && STORY.showing) && !(G && (G.ghost || G.tool)) && !document.getElementById('gb-card') && !document.getElementById('gq-card') && !document.hidden; };
   let last = 0, acc = 0, n = 0, slow = 0, fast = 0, sinceChange = 0;
   function tick(t) {
+    if (window.FOTO && FOTO.rechnet) { last = 0; acc = n = slow = fast = 0; requestAnimationFrame(tick); return; }   /* 34-HD: ein Foto darf dauern, das ist kein Ruckeln */
     if (last) { const dt = Math.min(250, t - last); acc += dt; n++; sinceChange += dt; }
     last = t;
     if (acc >= 1000) {   // jede Sekunde auswerten
       const fps = n * 1000 / acc; acc = 0; n = 0; const target = touch() ? 30 : 55;
       if (document.hidden) { slow = fast = 0; }
       else { if (fps < target * 0.8) { slow++; fast = 0; } else if (fps > target * 1.4) { fast++; slow = 0; } else { slow = 0; fast = 0; } }
+      if (window.NAH && NAH.gibtNach) slow = 0;   /* 34-HD: am PC gibt zuerst die feine Ebene nach (nahdetail.js), nicht die Grafikstufe */
       GQ.fps = Math.round(fps);
       try { dynTick(fps); } catch (e) { /* 31-PERF: nur ein Plus */ }
       if (choice === 'auto' && sinceChange > 4000 && quiet()) {
@@ -83,6 +85,7 @@
     const V = window.VIEW; if (!V || !V.dynInfo) return; dSince += 1000;
     if (!dynOn || dynTestOff) { if (dynL) dynSet(0); return; }
     const I = V.dynInfo(), G = window.G; if (I.lvl !== dynL) dynL = I.lvl;
+    if (window.NAH && NAH.gibtNach) { dSlow = 0; dFast = 0; return; }   /* 34-HD: erst die feine Ebene, dann der Bildausschnitt */
     if (document.hidden || !quiet() || (G && G.cine && G.cine.on) || I.ovr || !I.atLimit || (V.bakeQ || 0) > 0 || performance.now() < dT0 + 10000) { dSlow = 0; dFast = 0; return; }   // nicht beim Laden/Nachbacken (kurzes Ruckeln, kein Dauerzustand)
     if (fps < 40) { dSlow++; dFast = 0; } else if (fps >= 55) { dFast++; dSlow = 0; } else { dSlow = 0; dFast = 0; }
     const now = performance.now(), jsMs = (G && G.view && G.view.prof && G.view.prof().frame) || 99;   // Rechenzeit je Bild (Mittel) – die Bildrate selbst ist bei 60 gedeckelt
