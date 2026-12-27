@@ -282,6 +282,7 @@ var abfang = 0;   // nach einem abgefangenen Tipp geht der nächste (20 s lang) 
 const fang = () => { const n = performance.now(); if (n - abfang < 20000) { abfang = 0; return false; } abfang = n; return true; };
 function k3tap(b) {
   if (!G.S || (+F_().kapitel || 1) < 3 || !b) return false; const id = aktiv(), F = F_();
+  if (b.t === 'bushalt' && id === 'haltepunkt' && (b.lv || 1) < 2 && ui.ausbauRH) { if (!fang()) return false; ui.ausbauRH(); return true; }   /* 35-KAP: die Ankunfts-Tafel hat keinen Ausbau-Knopf → Ausbau-Fenster zeigen */
   if (b.t === 'bushalt' && thorneDa()) { if (!fang()) return false; (K3.thorne || thorne)(); return true; }
   if (b.t === 'hotel' && !b.closed && id === 'nell' && stufeOk(5) && !F.k3_nell) { (K3.nell || nell)(); return true; }
   if (b.t === 'rathaus' && !b.closed) {
@@ -316,7 +317,7 @@ function orte(q) {
   if (id === 'thorne') addB('bus', bOfT('bushalt'));
   if (id === 'versammlung' && platzDa() && !G.S.stat.versammlung) addB('rathaus', bOfT('rathaus'));
   if (id === 'weiche') { const p = ort('werktor'); add('werk', p, () => { camTo(p); tapOrt('werktor'); }); }
-  if (id === 'haltepunkt') addB('bahnhof', bOfT('bushalt'));
+  if (id === 'haltepunkt') { const b = bOfT('bushalt'); if (b) add('bahnhof', bCenter(b), () => { camTo(bCenter(b)); setTimeout(() => ui.ausbauRH && ui.ausbauRH(), 80); }); }   /* 35-KAP */
   if (id === 'trasse') { const n = [1, 2, 3].find(i => !GEBIET.has('trasse' + i)), p = n && schild('trasse' + n); add('trasse', p, () => { camTo(p); try { GEBIET.offer && GEBIET.offer('trasse' + n); } catch (e) { /* egal */ } }); }
   if (id === 'schluessel') { if (!F.key_rosie) addB('rathaus', bOfT('rathaus')); if (!F.key_victor) { const p = ort('stempeluhr'); add('werk', p, () => { camTo(p); tapOrt('stempeluhr'); }); } if (!F.key_alma && X.bankB()) addB('bank', X.bankB()); }
   if (id === 'keller' || id === 'epilog3') addB('keller', X.sternB());

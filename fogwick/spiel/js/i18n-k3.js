@@ -278,7 +278,7 @@ window.K3TXT = {
     versammlung: L('Bauen → Öffentlich → Marktplatz (auch eine Marktfläche zählt). Dann Rathaus → Versammlung „auf dem Platz“.', 'Build → Public → Town Square (a market area counts too). Then town hall → Assembly “on the square”.'),
     weiche: L('Tippe das Werkstor an. Lies die drei Karten in Ruhe – das Spiel wartet.', 'Tap the Works gate. Read the three cards at your leisure – the game waits.'),
     stadtbus: L('Bauen → Stadtbus-Halt (die Suche im Baumenü findet ihn). Erster Tipp am Werkstor, zweiter in der Stadt.', 'Build → Town bus stop (the search in the build menu finds it). First tap at the Works gate, second in town.'),
-    haltepunkt: L('Tippe die Bushaltestelle an und wähle „Ausbauen“.', 'Tap the bus stop and choose “Upgrade”.'),
+    haltepunkt: L('Tippe die Bushaltestelle an und wähle „Ausbauen“ – oder im Rathaus „Ausbauen …“.', 'Tap the bus stop and choose “Upgrade” – or “Upgrade …” in the town hall.'),
     trasse: L('Tippe die drei Schilder entlang der alten Gleise im Osten an: Old Line 1, 2 und 3.', 'Tap the three signs along the old tracks in the east: Old Line 1, 2 and 3.'),
     wachsen: L('Baue Wohnhäuser und nimm Leute an der Haltestelle auf. Ansehen steigt mit Wünschen, Festen, Gästen und Grün.', 'Build homes and welcome people at the stop. Renown rises with wishes, festivals, guests and greenery.'),
     keyR: L('Rosies Schlüssel: Tippe Rosie an', 'Rosie’s key: tap Rosie'), keyV: L('Victors Schlüssel: Tippe das Pförtnerhaus am Werk an', 'Victor’s key: tap the gatehouse at the Works'), keyA: L('Almas Schlüssel: Tippe Alma an, dann die Bank', 'Alma’s key: tap Alma, then the bank'),
