@@ -288,6 +288,7 @@ let S, terrain, objs, occ, occVer = 0;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const R = Math.random, pick = a => a[(R() * a.length) | 0];
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+const KRA = () => !!(window.KREATIV && KREATIV.an);   /* 34-KREATIV: läuft gerade der Kreativmodus (js/kreativ.js)? sonst überall wirkungslos */
 const V = () => window.VIEW || null;
 const nm = id => t('s_b_' + id);
 const P = () => window.PEOPLE;
@@ -311,7 +312,7 @@ function calendar() {
   c.date = t('s_dLong', fv); c.text = c.date + ' · ' + c.clock; c.short = t('s_dShort', fv); c.narrow = t('s_dNarrow', fv);
   return c;
 }
-const season = d => { const month = (Math.floor((d == null ? S.day : d) /* 33-KRAFT */ / MONTH_DAYS) + MON0) % 12; return month >= 2 && month <= 4 ? 0 : month >= 5 && month <= 7 ? 1 : month >= 8 && month <= 10 ? 2 : 3; };   // TEMPO: = calendar().season ohne Texte (läuft je Figur und Bild)
+const season = d => { /* 34-KREATIV */ if (d == null && KRA() && KREATIV.jz() != null) return KREATIV.jz(); const month = (Math.floor((d == null ? S.day : d) /* 33-KRAFT */ / MONTH_DAYS) + MON0) % 12; return month >= 2 && month <= 4 ? 0 : month >= 5 && month <= 7 ? 1 : month >= 8 && month <= 10 ? 2 : 3; };   // TEMPO: = calendar().season ohne Texte (läuft je Figur und Bild)
 
 // ---------- Karte ----------
 function inRing(x, y, r) { const q = RINGS[r]; return x >= q.x && y >= q.y && x < q.x + q.w && y < q.y + q.h; }
@@ -618,13 +619,13 @@ function flGewinn(f) { let g = 0; if (!flOn()) return 0;
   const E = S.flEco || {}; for (const id of FLAECHE.liste()) { const fl = FLAECHE.get(id), e = E[id]; if (!e || e.brach || !FLAECHE.FLDEF[fl.typ].farm) continue; g += FLAECHE.ertrag(id) * (e.anteil != null ? e.anteil : 1) /* 29-H2 */ / MONTH_DAYS * (e.absatz != null ? e.absatz : 1) * taxW(); } return g; }
 function mkB(tp, x, y) { const d = BDEF[tp]; return { id: S.nextId++, t: tp, x, y, v: (x * 7 + y * 13 + S.nextId) & 3, lv: 1, r: (rotG & 1) && !d.paint ? 1 : 0, q: d.paint ? 0 : rotG & 3, uses: 0, earned: 0, inside: [], stock: d.ware ? d.exp : 0, staff: 0, cust: 0, custY: 0, built: S.day, betrieb: d.lease ? 'leer' : 'stadt', mf: 1 }; }
 const kidsN = () => S.people.filter(p => p.age < 14).length;
-const reqLock = tp => { if (tp === 'dairyfarm') return 's_req_kuhstall';   /* 32-HOF */ { const dl = window.DEMO && DEMO.lock(tp); if (dl) return dl; }   /* DEMO: Gebäude über 130 Einwohnern */ { const sl = window.SCHULEN && SCHULEN.lock(tp); if (sl) return sl; }   /* 29-SCHULE */ const d = BDEF[tp]; if (d && d.nb === 'trees' && !(S.nb && S.nb.trees && S.nb.trees.length)) return 's_req_nbbaum'; if (d && d.nb === 'laterne' && !(S.flags && S.flags.nb_laterne > 0)) return 's_req_nblat';   /* NA26 */ if (d && d.req === 'baeckerei' && !S.b.some(b => b.t === 'baeckerei' && !b.closed && b.betrieb !== 'leer')) return 's_req_baeckerei'; const n = d && d.need; if (n) { if (n.quest && window.STORY && !S.flags.free && !S.story.done[n.quest]) return 's_req_spaeter'; if (n.kids && kidsN() < n.kids && !S.b.some(b => b.t === tp)) return 's_req_kids'; if (n.b && !S.b.some(b => b.t === n.b)) return 's_req_' + n.b; if (n.pop && S.people.length < n.pop && !S.b.some(b => b.t === tp)) return n.pop === 15 ? 's_req_pop' : 's_req_pop' + n.pop; } return ''; };
+const reqLock = tp => { if (tp === 'dairyfarm') return 's_req_kuhstall';   /* 32-HOF */ /* 34-KREATIV */ if (KRA()) return ''; { const dl = window.DEMO && DEMO.lock(tp); if (dl) return dl; }   /* DEMO: Gebäude über 130 Einwohnern */ { const sl = window.SCHULEN && SCHULEN.lock(tp); if (sl) return sl; }   /* 29-SCHULE */ const d = BDEF[tp]; if (d && d.nb === 'trees' && !(S.nb && S.nb.trees && S.nb.trees.length)) return 's_req_nbbaum'; if (d && d.nb === 'laterne' && !(S.flags && S.flags.nb_laterne > 0)) return 's_req_nblat';   /* NA26 */ if (d && d.req === 'baeckerei' && !S.b.some(b => b.t === 'baeckerei' && !b.closed && b.betrieb !== 'leer')) return 's_req_baeckerei'; const n = d && d.need; if (n) { if (n.quest && window.STORY && !S.flags.free && !S.story.done[n.quest]) return 's_req_spaeter'; if (n.kids && kidsN() < n.kids && !S.b.some(b => b.t === tp)) return 's_req_kids'; if (n.b && !S.b.some(b => b.t === n.b)) return 's_req_' + n.b; if (n.pop && S.people.length < n.pop && !S.b.some(b => b.t === tp)) return n.pop === 15 ? 's_req_pop' : 's_req_pop' + n.pop; } return ''; };
 // ---------- Ausbau: das Gebäude wächst auf seinem festen Grundstück (kein Umplatzieren mehr nötig) ----------
 // Eigenheime (own) mit Bewohnern und verpachtete Läden bauen ihre Besitzer selbst aus (Bauantrag im Postfach); alles andere baut die Stadt.
 // Baufirma im Ort: Ausbauten 15 % billiger, mit Holz UND Ziegeln aus dem Ort 25 %
 const bauF = () => { const f = S.b.find(b => b.t === 'baufirma' && !b.closed && b.betrieb !== 'leer' && b.staff > 0); return !f ? 1 : f.kette && Object.values(f.kette).every(x => x === 1) ? 0.75 : 0.85; };
 const upC = n => Math.round(n.upCost * bauF() / 10) * 10;
-const upOwner = b => { const d = BDEF[b.t]; if ((d.own || b.eigen) && S.people.some(p => p.home === b.id)) return 'bewohner';   /* BAUANTRAG: Eigenheim gehört dem Antragsteller */ if (d.lease && b.betrieb === 'pacht') return 'paechter'; return 'stadt'; };
+const upOwner = b => { /* 34-KREATIV */ if (KRA()) return 'stadt'; const d = BDEF[b.t]; if ((d.own || b.eigen) && S.people.some(p => p.home === b.id)) return 'bewohner';   /* BAUANTRAG: Eigenheim gehört dem Antragsteller */ if (d.lease && b.betrieb === 'pacht') return 'paechter'; return 'stadt'; };
 function levelUp(b, cityPays) {
   const n = nextLv(b); if (!n) return false; if (cityPays > 0) { if (S.gold < cityPays) { toast(t('s_no_geldX', { g: Math.ceil(cityPays - S.gold) })); return false; } S.gold -= cityPays; led('s_l_bau', -cityPays); }
   const from = b.lv || 1; V() && V().changed('b', b); b.lv = from + 1; delete b.antrag; b.antragD = S.day; buildOcc(); pathCache.clear(); pcache.k = ''; V() && V().changed('b', b);
@@ -633,11 +634,11 @@ function levelUp(b, cityPays) {
   sparkle((b.x + d.w / 2) * T, (b.y + d.h / 2) * T); sfx('combo'); hire(); fame(2, 'ausbau'); stat('upgrade'); stat('lv_' + b.t + b.lv); if (d.cap) placeWaiting(true); if (d.rooms) gastCalc(b);   /* 28-GAST: Ausbau = sofort mehr Gäste */
   baseAll(boxOf(b)); emit('event', { type: 'upgraded', b, from }); return true;   // TEMPO
 }
-function upgrade(b) { const n = nextLv(b); if (!n || b.closed || upOwner(b) !== 'stadt') return false; { const ul = window.SCHULEN && SCHULEN.upLock(b); if (ul) { toast(t(ul)); return false; } }   /* 29-SCHULE: Gymnasium ab 130 Einwohnern */ if (!levelUp(b, upC(n))) return false; toast(t('s_up_done', { b: bn(b) })); return true; }
+function upgrade(b) { const n = nextLv(b); if (!n || b.closed || upOwner(b) !== 'stadt') return false; { const ul = !KRA() /* 34-KREATIV */ && window.SCHULEN && SCHULEN.upLock(b); if (ul) { toast(t(ul)); return false; } }   /* 29-SCHULE: Gymnasium ab 130 Einwohnern */ if (!levelUp(b, upC(n))) return false; toast(t('s_up_done', { b: bn(b) })); return true; }
 const upgradePlan = b => nextLv(b) ? { t: b.t, x: b.x, y: b.y, shift: 0, lv: (b.lv || 1) + 1 } : null;
 // Bauantrag der Besitzer: wer genug gespart hat (oder mit Förderung auskommt) und es will, fragt im Rathaus an
 const antragMoney = b => { const o = upOwner(b), ppl = o === 'paechter' ? [personById(b.paechter)].filter(Boolean) : resOf(b.id).filter(p => p.role !== 'schueler'); return { ppl, geld: ppl.reduce((s, p) => s + Math.max(0, p.geld), 0) }; };
-function antragDay() {
+function antragDay() { /* 34-KREATIV */ if (KRA()) return;
   for (const it of (S.post || []).filter(x => x.bau && !x.done && !x.firma)) { const b = bOf(it.bau); if (!b || !b.antrag || S.day - it.day > 6) { it.done = 1; it.read = 1; if (b) { delete b.antrag; b.antragD = S.day; } } }
   if ((S.post || []).filter(x => x.bau && !x.done && !x.firma).length >= 2) return;
   if (window.BAUANTRAG && !BAUANTRAG.ausbauOk()) return;   // BAUANTRAG: gemeinsamer Takt – nie am Tag eines Bauantrags
@@ -732,7 +733,7 @@ function terrZiel(d, cur) { if (d.terr === TER.STREET) return cur === TER.WATER 
   if (d === BDEF.road_remove) return cur === TER.BRUECKE || cur === TER.STEG ? TER.WATER : cur === TER.WATER ? -1 : d.terr;   // 29-WASSER: Wasser nicht mehr gratis weg (dafür „Zuschütten“)
   return d.terr; }
 const PREIS = { 6: 40, 7: 12 };   // WEG: Brücke/Steg je Feld
-function paintCost(tp, x, y) { const d = BDEF[tp]; if (!d || !d.paint || x < 0 || y < 0 || x >= MW || y >= MH) return d ? d.cost : 0; const cur = terrain[y * MW + x], nt = terrZiel(d, cur);   // WEG
+function paintCost(tp, x, y) { /* 34-KREATIV */ if (KRA()) return 0; const d = BDEF[tp]; if (!d || !d.paint || x < 0 || y < 0 || x >= MW || y >= MH) return d ? d.cost : 0; const cur = terrain[y * MW + x], nt = terrZiel(d, cur);   // WEG
   if (PREIS[nt]) return PREIS[nt]; if (d.wa && window.WEGE32) return WEGE32.kosten(tp, x, y, cur, nt); /* 32-WEG */ if (nt === TER.STREET && cur === TER.DIRT) return 6; return d.cost; }
 function treesAt(x, y) { let n = 0; for (const o of objs) if (o.x === x && o.y === y && o.block && (o.kind === 'pine' || o.kind === 'dead' || o.kind === 'bush' || o.kind === 'rock')) n++; return n; }
 function paint(tp, x, y, quiet) {
@@ -757,7 +758,7 @@ function demolish(b) {
   S.b = S.b.filter(x => x !== b);
   for (const p of S.people) { if (p.loc === b.id) { P().leave(p); p.st = 'out'; p.act = { type: 'warten', until: 0 }; } if (p.job === b.id) { p.job = 0; pDirty(); p.pacht = 0; P().hit(p, 14, 'jobweg'); P().mem(p, 'jobweg', { t: b.t }); P().init(p); } else if (p.pacht === b.id) p.pacht = 0; /* 32-ABRISS */ if (p.act && (p.act.bid === b.id || (p.act.then && p.act.then.bid === b.id))) { p.act = { type: 'warten', until: 0 }; if (p.st === 'walk') { p.path = []; p.st = 'out'; } } /* 32-ABRISS */ }
   if (um) { setTimeout(() => toast(um.gast ? t(um.gast >= um.n ? 's_ab_gastA' : 's_ab_gast', { n: um.n, g: um.gast }) : t('s_ab_ok', { n: um.n }), true), 60); emit('event', { type: 'abriss', b, um }); }   // 32-ABRISS
-  const back = Math.round(d.cost * 0.3); S.gold += back; if (back) led('s_l_bau', back);
+  const back = KRA() /* 34-KREATIV */ ? 0 : Math.round(d.cost * 0.3); S.gold += back; if (back) led('s_l_bau', back);
   buildOcc(); V() && V().changed('b', b); V() && V().unsel(b); hire();
 }
 // 32-ABRISS: Bewohntes Haus abreißen – Rückfrage zeigt die Zahl (abrissInfo), danach zieht jeder Haushalt sofort um: freie passende Wohnung (Familie zusammen, nahe Arbeit/Schule),
@@ -1178,7 +1179,7 @@ function carTick(dt) {
 }
 // ---------- Gründungs-Antrag: ein Bewohner möchte einen Betrieb der Kette gründen und nennt seinen Wunschplatz ----------
 /* GRAMM: Brief-Texte mit {ba} = Gebäude mit Artikel (artB in i18n-n.js) */ const GRUEND = ['muehle', 'molkerei', 'metzgerei', 'spedition', 'supermarkt', 'schreinerei', 'werkstatt'];
-function gruendDay() {
+function gruendDay() { /* 34-KREATIV */ if (KRA()) return;
   if (S.gruend && (!personById(S.gruend.pid) || S.day - S.gruend.day > 8)) { const it = (S.post || []).find(x => x.gruend && !x.done); if (it) { it.done = 1; it.read = 1; } S.gruend = null; }
   if (S.gruend || (S.post || []).some(x => x.gruend && !x.done)) return;
   if (window.BAUANTRAG) return;   // BAUANTRAG: Gründer und Investoren stellen jetzt Bauanträge mit Platz-Vorschlag (js/bauantrag.js)
@@ -1497,7 +1498,7 @@ function wohlEv(p, e) {
   if (['erbschaft', 'lotto', 'boot', 'befoerderung'].includes(e.id)) { const g = fmtG(Math.abs(e.g || 0)), de = window.WOHL.TXT.de, en = window.WOHL.TXT.en;
     wohlNews('wl_ev_' + e.id, WL_PIC[e.id] || 'info', tBoth('wl_ev_' + e.id, { n: p.first, g }), { de: de['wl_bun_' + e.id] || '', en: en['wl_bun_' + e.id] || '' }); if (e.id !== 'befoerderung') P().bubble(p, 'lachen', true); }
 }
-function hilfeCheck(p, c) {   // WOHL: höchstens 1 offener Antrag je Haushalt, höchstens 2 in der ganzen Stadt, je Person frühestens wieder nach 14 Tagen
+function hilfeCheck(p, c) { /* 34-KREATIV */ if (KRA()) return;   // WOHL: höchstens 1 offener Antrag je Haushalt, höchstens 2 in der ganzen Stadt, je Person frühestens wieder nach 14 Tagen
   if (p.main || p.role !== 'erwachsen' || (p.hilfeD != null && S.day - p.hilfeD < 14) || S.day < 6) return;
   if (S.flags && S.day - (S.flags.druckDay || -9) < 7) return;   /* LW3-7: Lebens-Brief-Drossel – höchstens 1 Brief je 7 Tage aus Druck- und Hilfe-Briefen zusammen */
   const open = (S.post || []).filter(x => x.hilfe && !x.done); if (open.length >= 2 || open.some(x => x.home === p.home && (x.unit || 0) === (p.unit || 0))) return;
@@ -1740,7 +1741,7 @@ function firmaBuy(b) { const o = firmaOwner(b), K = firmaKauf(b), F = b.firma; i
   if (b.betrieb === 'pacht') { if (o.pacht === b.id) o.pacht = 0; b.betrieb = 'stadt'; b.paechter = 0; delete b.schild; buildOcc(); hire(); }
   sfx('geld'); stat('firmaBuy'); toast(t('s_fa_bought', { f: F.name })); return true; }
 // Wer führt, gründet: nur der Pächter/Besitzer eines voll ausgebauten Betriebs fragt per Brief (höchstens 1 je Spielwoche). Nein ist straffrei.
-function firmaAntragDay() {
+function firmaAntragDay() { /* 34-KREATIV */ if (KRA()) return;
   for (const it of (S.post || []).filter(x => x.firma && !x.done)) if (S.day - it.day > 10) { it.done = 1; it.read = 1; }
   if (S.day - (S.firmaAD != null ? S.firmaAD : -99) < 7 || (S.post || []).some(x => x.firma && !x.done) || (window.BAUANTRAG && !BAUANTRAG.ausbauOk()) || R() > 0.45) return;
   const bs = S.b.filter(b => b.betrieb === 'pacht' && firmaKann(b).ok && !(BDEF[b.t].lvs && nextLv(b)) && (!window.FIRMEN || !FIRMEN.npcOk || FIRMEN.npcOk(b)) /* 29-FIRMA: Bewohner gründen ab Stufe 4/4 */ && S.day - (b.firmaNein != null ? b.firmaNein : -99) >= 20 && (() => { const a = personById(b.paechter), L = firmaL(b, 0); return a && L && a.geld >= L.cost * 0.6; })()); if (!bs.length) return;
@@ -1838,7 +1839,7 @@ function roadLoss(tiles) { const old = tiles.map(([x, y]) => terrain[y * MW + x]
   const before = new Set(S.b.filter(b => { const d = DB(b); if (!needRoad(d)) return false; const [dx, dy] = doorOf(b); return atRoad(dx, dy); }).map(b => b.id));
   return lost.filter(b => before.has(b.id)); }
 function fixRoad(b) { b.moving = 1; buildOcc(); const rq0 = rotG; rotG = rotOf(b); /* DREH */ const pl = roadPlan(b.t, b.x, b.y); delete b.moving; buildOcc(); rotG = rq0; pcache.k = ''; return pl ? buildRoad(pl) : false; }
-function investDay() {   // Investor kommt mit eigenem Kapital: er zahlt den ganzen Bau, der Spieler wählt nur den Platz
+function investDay() { /* 34-KREATIV */ if (KRA()) return;   // Investor kommt mit eigenem Kapital: er zahlt den ganzen Bau, der Spieler wählt nur den Platz
   if (S.gruend || (S.post || []).some(x => x.gruend && !x.done) || (window.BAUANTRAG && BAUANTRAG.belegt()) || S.people.length < 12 || S.day - (S.investD || -9) < 5) return;   // BAUANTRAG
   if (R() > 0.08 + Math.min(0.25, S.ansehen / 1200)) return;
   const frei = ['cafe', 'wirtshaus', 'imbiss', 'eisdiele', 'kino', 'bowling', 'metzgerei', 'videothek'].filter(k => BDEF[k] && !reqLock(k) && BDEF[k].tier <= S.stage && !S.b.some(b => b.t === k)); if (!frei.length) return;
@@ -2090,7 +2091,7 @@ function polApply() {   // automatisch aufnehmen, was die Politik erlaubt (nur w
 }
 function polHint() { const z = pol(); if (z.mode === 'selbst') return ''; const caps = freeUnits().map(f => f.cap), big = Math.max(0, ...caps); const stuck = S.queue.filter(q => !q.ok && polMatch(q) && !S.b.some(b => roomFor(b, q.members))); if (stuck.length) { const need = Math.min(UNIT_MAX, Math.max(...stuck.map(q => q.members.length))); return t('s_zp_stuck', { n: stuck.length, k: need }); } if (z.mode === 'regeln' && z.life.familie && !z.life.paar && !z.life.single && !z.life.rentner && !z.life.jugend && big < 3) return t('s_zp_needFam'); if (!caps.length) return t('s_zp_noRoom'); return ''; }
 function setPolicy(o) { const z = pol(); if (o.mode) z.mode = o.mode; if (o.life) Object.assign(z.life, o.life); if (o.noRisk != null) z.noRisk = o.noRisk ? 1 : 0; stat('policySet'); if (z.mode === 'offen' && o.mode) polApply(); emit('event', { type: 'policy', z }); return z; }   // Regeln greifen erst beim nächsten Bus – so kann man sie in Ruhe einstellen
-function queueDay() {
+function queueDay() { /* 34-KREATIV */ if (KRA()) return;   /* Einzug macht kreativ.js */
   placeWaiting(true); polApply();
   // Wer nicht zur Politik passt oder sehr lange wartet, zieht still weiter (nie Hauptfiguren, nie im Tutorial)
   if (!(window.STORY && !S.story.done.zuzug)) for (const q of S.queue.filter(x => !x.ok && !x.members.some(p => p.main))) { const old = S.day - q.since, z = pol(); if ((z.mode === 'regeln' && !polMatch(q) && old >= 2) || old >= 8) { rejectImmigrant(q.id, true); stat('movedOn'); } }
@@ -2156,6 +2157,16 @@ function settle(q, quiet) {
   stat('split'); if (!quiet) toast(t('s_ar_split', { n: q.members.length > 1 ? t('s_fam', { n: q.members[0].last }) : P().name(q.members[0]), k: parts.length }), true);
   return true;
 }
+/* 34-KREATIV: Haushalt ohne Antrag direkt in eine freie Wohnung setzen (kein Bus, keine Prüfung der ganzen Stadt je Haushalt) → Anzahl Personen; frei = Liste aus freeUnits(), wird verkleinert */
+function setzeLeute(frei) {
+  if (!KRA() || !frei.length) return 0; const maxc = Math.max(...frei.map(f => f.cap));
+  for (let k = 0; k < 8; k++) { const q = newApplicant(true); if (!q) return 0; S.queue = S.queue.filter(x => x !== q); { const i = busQ.indexOf(q.id); if (i >= 0) busQ.splice(i, 1); }
+    const n = q.members.length; if (n > maxc) continue; const c = frei.filter(f => f.cap >= n && (!DB(f.b).zg && !['studentenheim', 'seniorenheim'].includes(f.b.t) || wantsHome(q.members, f.b))).sort((a, b) => a.cap - b.cap); if (!c.length) continue;
+    const f = c[Math.floor(R() * c.filter(x => x.cap === c[0].cap).length)], h = f.b, d = doorOf(h); frei.splice(frei.indexOf(f), 1);
+    for (const m of q.members) { delete m.queue; delete m.hid; delete m.bus; m.hh = q.id; m.unit = f.u; m.home = h.id; m.loc = h.id; m.st = 'in'; m.path = []; m.x = d[0] * T + 8; m.y = d[1] * T + 11; m.act = { type: 'zuhause', bid: h.id, until: S.tick + 2 + ((R() * 8) | 0) }; if (!h.inside.includes(m.id)) h.inside.push(m.id); S.people.push(m); m.mood = 2; m.fav = 10; P().mem(m, 'einzug', { t: h.t, ok: 1 }); P().init(m); }
+    pDirty(); pIdx = {}; P().seedRelations(q.members.slice()); for (const m of q.members) m.base = moodBase(m); if (DB(h).units) V() && V().changed('b', h); emit('event', { type: 'movein', members: q.members, home: h, ok: 1 }); return n; }
+  return 0;
+}
 function acceptQueue(qid, quiet) { const q = S.queue.find(x => x.id === qid); if (!q) return 0; if (settle(q, quiet)) return 1; q.ok = 1; stat('waitlisted'); return 2; }
 function acceptGroup(f, onlyFit) { let moved = 0, waiting = 0; for (const q of S.queue.filter(q => !q.ok && qMatch(q, f))) { if (onlyFit && freeUnits().length < Math.ceil(q.members.length / UNIT_MAX)) continue; const r = acceptQueue(q.id, true); if (r === 1) moved += q.members.length; else if (r === 2) waiting += q.members.length; } if (moved) { sfx('star'); toast(t(moved === 1 ? 's_ar_moved1' : 's_ar_moved', { n: moved }), true); } emit('event', { type: 'arrivals', moved, waiting }); return { moved, waiting }; }
 function rejectGroup(f) { let n = 0; for (const q of S.queue.filter(q => !q.ok && qMatch(q, f))) { n += q.members.length; rejectImmigrant(q.id, true); } queueVis(); return n; }
@@ -2172,7 +2183,7 @@ function wishDay() {
 }
 // ---------- Rathaus-Postfach: Briefe, Anträge, Wünsche, Infos gesammelt statt Unterbrechungen ----------
 const POST_ORDER = { story: 0, antrag: 1, wunsch: 2, info: 3 };
-function postAdd(it) { S.post = S.post || []; const o = Object.assign({ id: S.nextId++, day: S.day, read: 0, kind: 'info' }, it); S.post.push(o); if (S.post.length > 40) { const i = S.post.findIndex(x => x.read); S.post.splice(i >= 0 ? i : 0, 1); } emit('event', { type: 'post', item: o }); return o; }
+function postAdd(it) { /* 34-KREATIV */ if (KRA()) return Object.assign({ id: S.nextId++, day: S.day, read: 1, kind: 'info' }, it);   /* keine Briefe */ S.post = S.post || []; const o = Object.assign({ id: S.nextId++, day: S.day, read: 0, kind: 'info' }, it); S.post.push(o); if (S.post.length > 40) { const i = S.post.findIndex(x => x.read); S.post.splice(i >= 0 ? i : 0, 1); } emit('event', { type: 'post', item: o }); return o; }
 // POSTZURUECK: Postfach-Reihenfolge 0 = wichtig (Frist/Entscheidung), 1 = Frage mit Antwort, 2 = Info/erledigt; je Gruppe das Neueste oben
 function postErl(it) { if (!it) return 1; if (it.done || it.helped || it.gone || it.erl) return 1;
   if (it.ent) { const E = window.ENTSCH && ENTSCH.state; if (!E) return 0; const r = (E.offen || []).find(x => x.id === it.id); return !r || r.done ? 1 : 0; }
@@ -2240,7 +2251,7 @@ function seeSpot() { if (seeC !== null) return seeC || null; seeC = 0; out: for 
 
 // ---------- Blasen, Hooks ----------
 let bubbles = []; const hooks = {};
-function on(ev, fn) { (hooks[ev] = hooks[ev] || []).push(fn); return () => off(ev, fn); }
+function on(ev, fn) { /* 34-KREATIV */ if (KRA() && KREATIV.stumm()) return () => { }; (hooks[ev] = hooks[ev] || []).push(fn); return () => off(ev, fn); }
 function off(ev, fn) { if (hooks[ev]) hooks[ev] = hooks[ev].filter(f => f !== fn); }
 function emit(ev, data) { for (const f of hooks[ev] || []) { try { f(data); } catch (e) { console.error(e); } } }
 function bubble(p, kind, strong) { if (strong && window.SND) SND.play('blase');
@@ -2478,7 +2489,7 @@ function step(dt) {
   clockT += dt;
   if (dlgOpen) { updParts(dt); return; }
   const prev = S.time; S.time += dt / DAY_SEC; S.fresh = 0;
-  { const dd = S.time - prev; if (dd > 0 && dd < 0.5) { S.bkAcc = (S.bkAcc || 0) + dd; if (S.bkAcc >= 1 / 600) { bookDay(S.bkAcc); S.bkAcc = 0; } } }   // Einkommen sekündlich (alle 0,5 s bei 1×)
+  { const dd = S.time - prev; if (dd > 0 && dd < 0.5) { S.bkAcc = (S.bkAcc || 0) + dd; if (S.bkAcc >= (KRA() && KREATIV.laeuft ? 1 / 72 : 1 / 600)) { /* 34-KREATIV: beim Sprung alle 20 Spielminuten buchen */ bookDay(S.bkAcc); S.bkAcc = 0; } } }   // Einkommen sekündlich (alle 0,5 s bei 1×)
   if (dayQ.length && (dqMs < 4 || !live())) { const n0 = performance.now(), lv = live();   // TEMPO: Bild-Budget (dqMs wird je Bild in _tick zurückgesetzt; Reihenfolge bleibt, nur ggf. ein paar Schritte später)
     for (let k = 0; k < 8 && dayQ.length; k++) { if (lv && k && dqMs + performance.now() - n0 > 4) break; const p = dayQ.shift(); if (S.people.includes(p)) { dayBat(() => P().newDay(p, dayN)); personDay(p); } } dqMs += performance.now() - n0; }
   if (prev < 0.25 && S.time >= 0.25) { dayPipe = dayParts(); dayPipeF = 1; if (!dayRun(live() ? 6 : 1e9)) { dayRest = dt; return; } }   // TEMPO: Rest des Tages in den nächsten Bildern
@@ -2674,13 +2685,14 @@ function buildingInfo(b) {
 // Leistung: Auto-Speichern im Leerlauf (requestIdleCallback), alle 60 s und beim Tageswechsel
 let saveP = 0; const saveSoon = () => { if (saveP) return; saveP = 1; let w = 0; const go = () => { if (((window.FAM && FAM.busy()) || dayPipe) && w++ < 30) { setTimeout(go, 120); return; }   /* TEMPO: auch der Tageswechsel */ saveP = 0; save(); };   /* FAM: erst speichern, wenn der Familien-Tag fertig ist (sonst flush = Ruckler) */ if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2000 }); else setTimeout(go, 0); };
 let dayQ = [], dayN = 0;
-function save(sofort) {   // 32-SPEICHER: gepackt über js/speicher.js (gestaffelt, sofort=true packt sofort); ohne speicher.js wie früher
-  const mach = () => {
+function save(sofort) { /* 34-KREATIV */ if (KRA() && KREATIV.sparen(sofort === true)) return;   // 32-SPEICHER: gepackt über js/speicher.js (gestaffelt, sofort=true packt sofort); ohne speicher.js wie früher
+  const mach0 = () => {   /* 34-KREATIV: Hülle unten */
     dayFlush(); baseFlush();   // TEMPO: angefangener Tageswechsel / Stimmungs-Häppchen zuerst fertig
     if (window.FAM && FAM.busy()) try { FAM.flush(); } catch (e) { try { FAM.reset(); } catch (e2) { /* egal */ } }   // FAM: Rest des Familien-Tags vor dem Speichern
     saveTer(); if (flOn()) FLAECHE.speichern(S); const c = V() ? V().camSave() : null;   // FLAECHE: Flächen-Karte als Lauflängen-Text (S.flR) + S.fl
     const cp = p => { const o = Object.assign({}, p); delete o.mod; delete o._lk; delete o._lkK; delete o._px; delete o._py; delete o._dir; delete o._spr; delete o._fig; delete o._figL; delete o._sd; /* 32-SPEICHER: _sd = Zeichen-Reihenfolge (render) */ o.path = null; return o; };
     return Object.assign({}, S, { people: S.people.map(cp), queue: S.queue.map(q => Object.assign({}, q, { members: q.members.map(cp) })), cam: c }); };
+  const mach = () => KRA() ? KREATIV.echt(mach0) : mach0();   /* 34-KREATIV: Foto-Licht und Foto-Wetter kommen nie in den Spielstand */
   if (window.FWSPEICHER) { try { FWSPEICHER.schreiben(SAVE, mach, sofort === true); } catch (e) { console.warn(e); } return; }   // 32-SPEICHER: Fehler beim Schreiben → Hinweis kommt aus speicher.js
   try { localStorage.setItem(SAVE, JSON.stringify(mach())); } catch (e) { /* kein Speicher */ }
 }
@@ -2738,7 +2750,7 @@ function migrateLots() {
 function toast(s, minor) { window.ui && ui.toast && ui.toast(s, minor); }
 function banner(s, col) { window.ui && ui.banner && ui.banner(s, col); }
 function boot(state, fresh) {
-  S = state; dayQ = []; bus = null; busQ.length = 0; busWait = 0; rotG = 0; vans = []; lieferQ = []; cars = {}; carList = []; parts = []; bubbles = []; wilma = null; pIdx = {}; followId = 0; dlgOpen = 0;
+  S = state; /* 34-KREATIV */ if (KRA()) KREATIV.boot(S, fresh); dayQ = []; bus = null; busQ.length = 0; busWait = 0; rotG = 0; vans = []; lieferQ = []; cars = {}; carList = []; parts = []; bubbles = []; wilma = null; pIdx = {}; followId = 0; dlgOpen = 0;
   genMap(); saveTer();
   if (window.FLAECHE) { FLAECHE.init(MW, MH, S); if (fresh || !S.b.length) S.flags.flMig = 1; }   // FLAECHE: Flächen laden (neues Spiel: leer)
   if (fresh || !S.b.length) populate(); else { if (S.old1) migrateLots(); flMigrate(); buildOcc(); try { hofMig(); } catch (e) { console.warn('32-HOF mig', e); }   /* 32-HOF: Kuhstall → Kleiner Hof, Herden */ try { firmaMig(); } catch (e) { console.warn('FIRMA26 mig', e); }   /* FIRMA26 */ try { for (const b of S.b) if (DB(b).rooms) gastCalc(b); } catch (e) { console.warn('28-GAST mig', e); }   /* 28-GAST: alte Stände sofort ehrlich */ pqDreh(); for (const p of S.people) { P().init(p); if (p.st === 'walk') { p.st = 'out'; p.act = { type: 'warten', until: 0 }; } } for (const q of S.queue) for (const m of q.members) P().init(m); for (const q of S.queue) if (q.members.some(m => m.bus)) busQ.push(q.id); for (const b of S.b) b.inside = b.inside.filter(id => { const p = personById(id); return p && p.loc === b.id; }); }
@@ -2749,7 +2761,7 @@ function boot(state, fresh) {
 
   V() && V().boot(fresh);
   window.ui && ui.update && ui.update(); window.ui && ui.close && ui.close();
-  window.STORY && STORY.boot(fresh);
+  window.STORY && STORY.boot(fresh); /* 34-KREATIV */ if (KRA()) KREATIV.nachBoot(S, fresh);
 }
 const SIMAPI = window.SIM = { _heimFrist: () => heimFristDay(), /* 32-NAH3 */ abrissInfo, _gastUmzug: () => gastUmzug(), /* 32-ABRISS */
   hofScore, hofMig, /* 32-HOF: Tests */ k3Neu() { buildOcc(); }, k3Weg: (sx, sy, tx, ty) => pathFor(sx, sy, tx, ty),   /* K3-P7: Wilmas Nacht-Weg */   /* K3KARTE K3-P2: nach K3WELT.gib */
@@ -2760,7 +2772,7 @@ const SIMAPI = window.SIM = { _heimFrist: () => heimFristDay(), /* 32-NAH3 */ ab
   T, MW, MH, RINGS, TER, BDEF, TPD, DAY_SEC, pairDay: {}, talkN: 0, MTYPE: {}, HTYPE: {}, CAVE: null,
   get S() { return S; }, get terrain() { return terrain; }, get objs() { return objs; }, get occ() { return occ; }, get occVer() { return occVer; },
   get heroes() { return []; }, get shots() { return []; }, get parts() { return parts; }, get clockT() { return clockT; }, get bubbles() { return bubbles; }, get wilma() { return wilma; }, get followId() { return followId; },
-  get fogK() { const k = clamp(1.45 - S.herz / 100 * 1.25, 0.2, 1.4); return window.K3FIN ? K3FIN.fogK(k) : k; /* K3-P7: Nebel-Hebel */ }, set side(v) { SIDE = v; pathCache.clear(); },
+  get fogK() { /* 34-KREATIV */ if (KRA() && KREATIV.nebel() != null) return KREATIV.nebel(); const k = clamp(1.45 - S.herz / 100 * 1.25, 0.2, 1.4); return window.K3FIN ? K3FIN.fogK(k) : k; /* K3-P7: Nebel-Hebel */ }, set side(v) { SIDE = v; pathCache.clear(); }, setzeLeute, freieWohnungen: () => batch(freeUnits), /* 34-KREATIV */
   pDirty, resOf, jobOf, batch,   // TEMPO
   bauaFertig, bauaPacht,   // BAUANTRAG
   hilfeChoices, jobSetzen(p, b) { const o = bOf(p.job); if (!b || (o && o.paechter === p.id)) return false; p.job = b.id; pDirty(); if (o) o.staff = jobOf(o.id).length; b.staff = jobOf(b.id).length; P().init(p); P().relief(p, 15); p.why = p.why.filter(w => w.k !== 'arbeitslos' && w.k !== 'jobweg'); P().mem(p, 'job', { t: b.t }); if (!S.fresh) emit('event', { type: 'hired', p, b }); return true; },   /* 28-STELLE */ wctx: p => wctx(p), hilfeCheck: p => hilfeCheck(p, wctx(p)), unlocked, ter, isRoad, canPlace, canPaint, paint, wasserSchutz /* 29-WASSER */, lageInfo, lageMap, lageSources, lageOf, AUS, AUK, AURA, GW, GRP, homeGroup, grpFeel, auPhrase, doorOf, DB, PD, get rot() { return rotG; }, setRot(r) { rotG = r === true ? 1 : (r | 0) & 3; return rotG; }   /* DREH: 0–3 */, bestRot, rotOf, bOf, addP, sfx, dayLight, step, save, whyNot, clampGhost, cineTick, ghostWish, unitMask, upgrade, upgradePlan, relocEnd() { moveCancel(); }, get relocating() { return movingB() ? 1 : 0; }, moveStart, moveCancel, moveTo, moveCost, get movingB() { return movingB(); }, DB, bn, nextLv, schoolFor, gruendChoices, get vans() { return vans; }, get bus() { return bus; }, dayRate() { return Math.round(netRate()); }, rateT() { return Object.assign({ rent: 0, biz: 0, pacht: 0, foer: 0, sale: 0, up: 0, firma: 0, lohn: 0, zins: 0, kredit: 0 }, S.rateT || {}); }, secRate() { return netRate() * Math.max(1, S.speed || 1) / DAY_SEC; }, bStat, flStat,   /* STAT */ betriebe,   /* FIRMEN */ wealthOf, takeLoan, repayLoan /* TILG */, setBankRate, LVA, artOf, KOMBO, KOMBO_P, komboOf, komboAt, W1IDS, gastDay, gastCalc /* 28-GAST */, bankLv, objToB, fell, objOk, OBJB, bToObj, fellB, WOOD, NATB, get bankB() { return bankB(); }, get bankRate() { return S.bankRate || 'mittel'; }, get loan() { return S.loan || null; }, loanLimit, bankOn, BANK_R, firmaUp, firmaMult, FIRMA, FIRMA_LV, firmaL, firmaBuy, firmaBuyCost, firmaAntragDay, firmaInfo, firmaKann, firmaSchritt, firmaLage, firmaWerbung, /* FIRMA26 */ roadLoss, fixRoad, LOHN_TAX, roadPlan, buildRoad, canPlaceWeg, placeMitWeg, moveMitWeg /* 29-H1 */, mitSelbst, get wegSelbst() { return wegSelbst(); }, setWegSelbst(v) { try { localStorage.setItem('fogwick_wegSelbst', v ? '1' : '0'); } catch (e) { /* egal */ } rpMemo.k = ''; return wegSelbst(); } /* 31-WUNSCH2 */, get diff() { return S.diff || 'normal'; }, paintCost, treesAt, wegPruefen, wartetWeg, istStr, get terVer() { return terVer; }, RP_MAX,   /* WEG */ endMonth, get cars() { return carList; }, tpSign, litLevel, antragChoices, levelUp, coverOf, coverCount, reqLock, wohnSit, nm, isOpen, shiftOf, workDay, personById, bubble, seeSpot, standSpot, pathFor, findPath, sell, joinEvent, busStop, moodBase, note, season, calendar, snowLies: () => (S.snow || 0) >= 0.3, get snow() { return S.snow || 0; }, get snowing() { return (S.snowT || 0) > 0; },   /* 28-WINTER */ followPos, emit, rentOf, perf, groupsOf,

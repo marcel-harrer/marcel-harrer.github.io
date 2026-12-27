@@ -27,6 +27,7 @@
     de: {
       code: 'Code eingeben', codeT: 'Code eingeben', codeP: 'Code', ok: 'OK', cancel: 'Abbrechen', wrong: 'Dieser Code passt nicht.', unlocked: 'Entwickler-Menü freigeschaltet!',
       dev: 'Entwickler', devTest: 'Entwickler (Test-Stadt)', title: 'Entwickler-Menü', close: 'Fertig',
+      s_kreativ: 'Kreativmodus', krNeu: 'Kreativmodus: neue Stadt', krWeiter: 'Kreativstadt fortsetzen', krAsk: 'Ersetzt deine Kreativstadt! Nochmal tippen', krW: 'Eigene Stadt zum Bauen für Bilder: alles gratis und offen, keine Aufgaben, Zeitsprünge. Eigener Spielstand – deine normalen Städte bleiben unberührt.', krJetzt: 'Du bist gerade im Kreativmodus.', krRaus: 'Zurück zum normalen Spiel',   /* 34-KREATIV */
       s_money: 'Geld & Stimmung', s_land: 'Land & Gebäude', s_people: 'Einwohner', s_city: 'Großstadt-Test', s_time: 'Zeit', s_story: 'Geschichte', s_view: 'Anzeige', s_off: 'Entwickler',
       gold: '+{n} G', fame: 'Ansehen +50', herz: 'Herz auf 100 %', areas: 'Alle Gebiete freischalten', allB: 'Alle Gebäude freischalten', allBOff: 'Gebäude-Sperren wieder an',
       pop: '+{n} Zuzügler', city: 'Großstadt erzeugen', cityWarn: 'Erzeugt eine große Teststadt (×1 ≈ 160 Gebäude / 300 Einwohner) in einem eigenen Test-Spielstand. Dein normaler Spielstand wird nicht überschrieben (Sicherung: fogwick_v1_backup).',
@@ -48,6 +49,7 @@
     en: {
       code: 'Enter code', codeT: 'Enter code', codeP: 'Code', ok: 'OK', cancel: 'Cancel', wrong: 'That code doesn\u2019t fit.', unlocked: 'Developer menu unlocked!',
       dev: 'Developer', devTest: 'Developer (test town)', title: 'Developer menu', close: 'Done',
+      s_kreativ: 'Creative mode', krNeu: 'Creative mode: new town', krWeiter: 'Continue creative town', krAsk: 'Replaces your creative town! Tap again', krW: 'A town of its own to build for pictures: everything free and open, no tasks, time jumps. Separate save – your normal towns stay untouched.', krJetzt: 'You are in creative mode right now.', krRaus: 'Back to the normal game',   /* 34-KREATIV */
       s_money: 'Money & mood', s_land: 'Land & buildings', s_people: 'Residents', s_city: 'Big city test', s_time: 'Time', s_story: 'Story', s_view: 'Display', s_off: 'Developer',
       gold: '+{n} G', fame: 'Renown +50', herz: 'Heart to 100 %', areas: 'Unlock all areas', allB: 'Unlock all buildings', allBOff: 'Building locks back on',
       pop: '+{n} newcomers', city: 'Generate big city', cityWarn: 'Builds a large test town (×1 ≈ 160 buildings / 300 residents) in a separate test save. Your normal save is not overwritten (backup: fogwick_v1_backup).',
@@ -362,22 +364,26 @@
   function devOff() { if (saved) unlockAll(false); fpsShow(false); rDel(K_ON); close(); toast(tx('t_off')); if (testOn()) return restoreNormal(); backToMenu(); }
 
   // ---------- Entwickler-Menü ----------
-  let cityAsk = 0;
+  let cityAsk = 0, krAsk = 0;   /* 34-KREATIV: krAsk */
   let endAsk = 0;   // 29-DEVENDE: Sicherheitsabfrage (zweimal tippen)
   function open() {
     const fpsOn = rGet(K_FPS) === '1', gq = window.GRAFIK ? GRAFIK.choice : 'auto', test = testOn();
     const B = (id, label, cls) => '<button class="' + (cls || 'ghost') + '" data-a="' + id + '">' + esc(label) + '</button>';
     const H = k => '<h4>' + esc(tx(k)) + '</h4>';
-    const html = '<h3>' + esc(tx('title')) + '</h3><div class="dv-l">'
+    /* 34-KREATIV: eigener Abschnitt; in der Kreativstadt ohne Geld, Sperren, Geschichte, Teststadt und Belastungstest */
+    const KR = window.KREATIV, kr = !!(KR && KR.an);
+    const krH = !KR ? '' : H('s_kreativ') + (kr ? '<div class="dv-w">' + esc(tx('krJetzt')) + '</div><div class="dv-g">' + B('krRaus', tx('krRaus'), 'pri') + '</div>'
+      : '<div class="dv-w">' + esc(tx('krW')) + '</div><div class="dv-g">' + (KR.vorhanden ? B('krWeiter', tx('krWeiter'), 'pri') : '') + B('krNeu', tx(krAsk ? 'krAsk' : 'krNeu'), krAsk || !KR.vorhanden ? 'pri' : 'ghost') + '</div>');
+    const html = '<h3>' + esc(tx('title')) + '</h3><div class="dv-l">' + krH
       + (test ? '<div class="dv-t">' + esc(tx('testNow')) + '</div>' : '')
-      + H('s_money') + '<div class="dv-g">' + B('g1', tx('gold', { n: fmt(1000) })) + B('g10', tx('gold', { n: fmt(10000) })) + B('g100', tx('gold', { n: fmt(100000) })) + B('fame', tx('fame')) + B('herz', tx('herz')) + '</div>'
-      + H('s_land') + '<div class="dv-g">' + B('areas', tx('areas')) + (saved ? B('allOff', tx('allBOff'), 'ghost on') : B('all', tx('allB'))) + '</div>'
-      + H('s_people') + '<div class="dv-g">' + B('p10', tx('pop', { n: 10 })) + B('p50', tx('pop', { n: 50 })) + '</div>'
-      + H('s_time') + '<div class="dv-g">' + B('sp1', tx('sp1')) + B('sp10', tx('sp10')) + B('sp30', tx('sp30')) + B('night', tx('night')) + B('morning', tx('morning')) + B('month', tx('month')) + '</div>'
-      + H('s_story') + '<div class="dv-g">' + B('skip1', tx('skip1')) + (window.K3 ? B('skip3', tx('skip3')) + B('k3next', tx('k3next')) + B('skipAll', endAsk ? tx('skipAllAsk') : tx('skipAll'), endAsk ? 'pri' : 'ghost') : '') /* K3-P1 */ /* 29-DEVENDE */ + B('wilma', tx('wilma')) + B('fund', tx('fund')) + '</div>'
+      + (kr ? '' : H('s_money') + '<div class="dv-g">' + B('g1', tx('gold', { n: fmt(1000) })) + B('g10', tx('gold', { n: fmt(10000) })) + B('g100', tx('gold', { n: fmt(100000) })) + B('fame', tx('fame')) + B('herz', tx('herz')) + '</div>')
+      + (kr ? '' : H('s_land') + '<div class="dv-g">' + B('areas', tx('areas')) + (saved ? B('allOff', tx('allBOff'), 'ghost on') : B('all', tx('allB'))) + '</div>')
+      + (kr ? '' : H('s_people') + '<div class="dv-g">' + B('p10', tx('pop', { n: 10 })) + B('p50', tx('pop', { n: 50 })) + '</div>')
+      + (kr ? '' : H('s_time') + '<div class="dv-g">' + B('sp1', tx('sp1')) + B('sp10', tx('sp10')) + B('sp30', tx('sp30')) + B('night', tx('night')) + B('morning', tx('morning')) + B('month', tx('month')) + '</div>')
+      + (kr ? '' : H('s_story') + '<div class="dv-g">' + B('skip1', tx('skip1')) + (window.K3 ? B('skip3', tx('skip3')) + B('k3next', tx('k3next')) + B('skipAll', endAsk ? tx('skipAllAsk') : tx('skipAll'), endAsk ? 'pri' : 'ghost') : '') /* K3-P1 */ /* 29-DEVENDE */ + B('wilma', tx('wilma')) + B('fund', tx('fund')) + '</div>')
       + H('s_view') + '<div class="dv-g">' + B('fps', tx('fps') + ': ' + tx(fpsOn ? 'on' : 'offW'), fpsOn ? 'ghost on' : 'ghost') + ['auto', 'low', 'mid', 'high', 'ultra'].map(k => B('q_' + k, tx('gfx') + ': ' + tx(k), gq === k ? 'ghost on' : 'ghost')).join('') + (window.AUFNAHME ? B('video', window.LANG === 'en' ? 'Video recording' : 'Video-Aufnahme') : '') + '</div>'   // AUFNAHME
-      + H('s_city') + '<div class="dv-w">' + esc(tx('cityWarn')) + '</div><div class="dv-g">' + [1, 2, 3, 5, 10].map(k => B('c' + k, cityAsk === k ? tx('cityAsk') : tx('fac', { n: k }), cityAsk === k ? 'pri' : 'ghost')).join('') + (test || rGet(BACKUP) && test ? B('restore', tx('restore'), 'pri') : '') + '</div>'
-      + (window.BENCH ? H('s_bench') + '<div class="dv-w">' + esc(tx('benchW')) + '</div><div class="dv-g">' + B('bench', tx('bench'), 'pri') + B('benchCmp', tx('benchCmp')) + '</div>' : '')   // BENCH
+      + (kr ? '' : H('s_city') + '<div class="dv-w">' + esc(tx('cityWarn')) + '</div><div class="dv-g">' + [1, 2, 3, 5, 10].map(k => B('c' + k, cityAsk === k ? tx('cityAsk') : tx('fac', { n: k }), cityAsk === k ? 'pri' : 'ghost')).join('') + (test || rGet(BACKUP) && test ? B('restore', tx('restore'), 'pri') : '') + '</div>')
+      + (window.BENCH && !kr ? H('s_bench') + '<div class="dv-w">' + esc(tx('benchW')) + '</div><div class="dv-g">' + B('bench', tx('bench'), 'pri') + B('benchCmp', tx('benchCmp')) + '</div>' : '')   // BENCH
       + H('s_off') + '<div class="dv-g">' + B('off', tx('devOff')) + '</div>'
       + '</div><div class="dv-r"><button class="pri" id="dv-x">' + esc(tx('close')) + '</button></div>';
     const keep = document.querySelector('#dv-card .dv-l'), top = keep ? keep.scrollTop : 0;
@@ -392,7 +398,8 @@
       fps: () => { const on = rGet(K_FPS) !== '1'; fpsShow(on); toast(tx('t_fps', { s: tx(on ? 'on' : 'offW') })); },
       
       video: () => { close(); window.AUFNAHME && AUFNAHME.open(); },   // AUFNAHME
-      restore: restoreNormal, off: devOff,
+      restore: restoreNormal, off: () => { if (kr) { rDel(K_ON); return KR.raus(); } devOff(); },
+      krRaus: () => KR.raus(), krWeiter: () => KR.start(false), krNeu: () => { if (KR.vorhanden && !krAsk) { krAsk = 1; setTimeout(() => { if (krAsk) { krAsk = 0; if (document.getElementById('dv-card')) open(); } }, 6000); return; } krAsk = 0; KR.start(true); },   /* 34-KREATIV */
       bench: () => { close(); window.BENCH && BENCH.start({}); }, benchCmp: () => { close(); window.BENCH && BENCH.start({ cmp: true }); },   // BENCH
     };
     c.querySelectorAll('button[data-a]').forEach(el => {
