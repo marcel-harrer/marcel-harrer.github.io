@@ -58,14 +58,14 @@ MP.reset = function () { const o = this.o; o.sp = 0.05; o.sh = 8; o.e = null; o.
 MP.put = function (X, Y, Z, nx, ny, nz) {
   const o = this.o; if (o.skip) return; X += this.tx; Y += this.ty;
   const st = this.st; if (st && !st.busy && X >= st.x0 && X <= st.x1 && Y >= st.y0 && Y <= st.y1) { if (Z > st.zc) Z += st.dh; else if (Z > st.zc - (this.K > 2 && this.hs ? 1 / this.K : 0.5)) { st.busy = 1; storeyBand(this, st, X - this.tx, Y - this.ty, nx, ny, nz); st.busy = 0; } }   // Aufstockung (Ausbaustufen)
-  if (o.dn && !this.fr) { nx += o.dn[0]; ny += o.dn[1]; nz += o.dn[2]; }
+  let vorn = 0; if (o.dn && !this.fr) { if (this.K > 2) { const r = this.rot, q = (r === 1 ? nx - ny : r === 2 ? -nx - ny : r === 3 ? ny - nx : nx + ny) + nz; vorn = q >= -0.15 * Math.sqrt(nx * nx + ny * ny + nz * nz); }   /* FEIN: Ob ein Punkt sichtbar ist, entscheidet die echte Fläche, nicht die gestörte Normale (sonst Löcher im Fels) */ nx += o.dn[0]; ny += o.dn[1]; nz += o.dn[2]; }
   const rc = this.rec; if (rc) {   /* Mess-Durchgang für gedrehte Ansichten: Höhenfeld (halbe Pixel) + Farben der Vorderwände merken */
     const i = Math.round(X * 2) + RO, j = Math.round(Y * 2) + RO; if (i < 0 || j < 0 || i >= rc.n || j >= rc.n) return;
     if (Z > 0.3 && !o.noH) { const k = j * rc.n + i; if (Z > rc.hf[k]) rc.hf[k] = Z; }
     if (Math.abs(nz) < 0.1 && (ny > 0.9 || nx > 0.9)) { const yw = ny > 0.9, mp = yw ? rc.wy : rc.wx, key = (yw ? i : j) * 4096 + Math.round(Z * 2), pos = yw ? Y : X, pr = (o.e ? 4 : 0) + o.bias; let a = mp.get(key); if (!a) mp.set(key, a = []); let e = a.find(q => Math.abs(q.p - pos) < 0.3); if (!e) a.push(e = { p: pos, pr: 99 }); if (pr < e.pr) { e.pr = pr; e.c = o.c; e.sp = o.sp; e.sh = o.sh; } }
     return; }
   const rt = this.rot; if (rt) { const A = this.FA, B = this.FB; let q; if (rt === 1) { q = X; X = B - Y; Y = q; q = nx; nx = -ny; ny = q; } else if (rt === 2) { X = A - X; Y = B - Y; nx = -nx; ny = -ny; } else { q = X; X = Y; Y = A - q; q = nx; nx = ny; ny = -q; } }   /* gedrehte Ansicht */
-  if (this.K > 2) { const q = nx * nx + ny * ny + nz * nz; if (q !== 1) { const l = Math.sqrt(q) || 1; nx /= l; ny /= l; nz /= l; } if (nx + ny + nz < -0.15) return; return this.putF(X, Y, Z, nx, ny, nz); }   // FEIN: Maßstab 4
+  if (this.K > 2) { const q = nx * nx + ny * ny + nz * nz; if (q !== 1) { const l = Math.sqrt(q) || 1; nx /= l; ny /= l; nz /= l; } if (nx + ny + nz < -0.15 && !vorn) return; return this.putF(X, Y, Z, nx, ny, nz); }   // FEIN: Maßstab 4
   const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
   if (nx + ny + nz < -0.15) return;
   if (this.K > 1) return this.putK(X, Y, Z, nx, ny, nz);   // NAH: feines Bild (Punkt + Lückenfüller)
@@ -1221,7 +1221,8 @@ function backFill(m, rc) { const n = rc.n, hf = rc.hf, o = m.o;
     for (let side = 0; side < 2; side++) { const hn = side ? hf[j * n + i - 1] : hf[(j - 1) * n + i]; if (hn >= h - 0.4) continue;
       for (let Z = Math.max(0, Math.ceil(hn * 2) / 2); Z <= h + 1e-6; Z += 0.5) { const e = pick(side ? rc.wx : rc.wy, (side ? j : i) * 4096 + Math.round(Z * 2), side ? X : Y); if (!e) continue;
         if (m.K > 2) { const mp = side ? rc.fx : rc.fy, A = side ? Y : X, schraeg = h > 5 && (side ? hf[j * n + i + 1] : hf[(j + 1) * n + i]) > h + 0.1, kante = (side ? hf[(j - 1) * n + i] : hf[j * n + i - 1]) < Z - 0.3; m.hsOn(); m.ex = (m.ex || 0) + 1;   // FEIN: vier Punkte statt einem
-          for (let q = 0; q < 4; q++) { if (kante && (q & 1)) continue; const a = A - (q & 1) * 0.25, z = Z - (q >> 1) * 0.25; let c = e.c; const l = mp && mp.get(Math.floor(a * 4 + 4096.01) * 4096 + Math.floor(z * 4 + 0.01)); if (l) for (const g of l) if (g.c && Math.abs(g.p - e.p) < 0.3) { c = g.c; break; } m.reset(); o.c = c; o.sp = e.sp; o.sh = e.sh; o.bias = schraeg ? -0.3 : 0.3; if (side) m.put(X, a, z, -1, 0, 0); else m.put(a, Y, z, 0, -1, 0); }
+          for (let q = 0; q < 4; q++) { if (kante && (q & 1)) continue; const a = A - (q & 1) * 0.25, z = Z - (q >> 1) * 0.25; let c = e.c; const l = mp && mp.get(Math.floor(a * 4 + 4096.01) * 4096 + Math.floor(z * 4 + 0.01)); if (l) for (const g of l) if (g.c && Math.abs(g.p - e.p) < 0.3) { c = g.c; break; } m.reset(); o.c = c; o.sp = e.sp; o.sh = e.sh; o.bias = schraeg ? -0.3 : 0.3; if (side) m.put(X, a, z, -1, 0, 0); else m.put(a, Y, z, 0, -1, 0);
+            if (q < 2 && Z + 0.5 > h && h - Z > 0.2 && !schraeg && Math.abs((side ? hf[(j - 1) * n + i] : hf[j * n + i - 1]) - h) < 0.05) { m.reset(); o.c = c; o.sp = e.sp; o.sh = e.sh; o.bias = 0.2; const zo = Z + 0.25; if (side) m.put(X, a, zo, -1, 0, 0); else m.put(a, Y, zo, 0, -1, 0); } }   /* Rest bis zur Oberkante (Attika 1,4 hoch): sonst ein Punkt Luft unter der Deckfläche */
           m.ex--; m.hsOff(); continue; }
         m.reset(); o.c = e.c; o.sp = e.sp; o.sh = e.sh; o.fine = m.K > 1; if (side) m.put(X, Y, Z, -1, 0, 0); else m.put(X, Y, Z, 0, -1, 0); } } } }
 const TOPS = {};
