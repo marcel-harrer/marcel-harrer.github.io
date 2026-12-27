@@ -1688,8 +1688,9 @@ function frameIn(ts) {
   const t2 = performance.now(); flushDirty(); VIEW.tFD = performance.now() - t2;   /* 31-PERF: Dauer Sim-/Spieler-Änderungen dieses Bildes (Prüfskripte) */ PROF.emit = (PROF.emit || 0) * 0.95 + (performance.now() - t1) * 0.05; }
   ZSQ.length = 0;   // ZOOMSCHARF
   if (OVR && BMB.size) bmFlush();   // 32-FERN: Bau-Momente, die beim Hinauszoomen noch liefen, abschließen (Haus wird im nächsten Bild gebacken)
-  const tr = performance.now(); let tn = tr; const S0t = window.FOTO && FOTO.zeit != null ? S.time : null; if (S0t !== null) S.time = FOTO.zeit; /* 34-HD: andere Tageszeit nur für dieses Bild, der Spielstand bleibt */ try { if (OVR) renderOverview(real); else render(real);
-  tn = performance.now(); if (window.NAH) { if (!OVR) vorTief(true, Math.round(cam.x), Math.round(cam.y)); try { NAH.frame(OVR ? null : NAPI, real); } finally { vorTief(false); } } } finally { if (S0t !== null) S.time = S0t; }   // NAH: feine Detail-Ebene über dem Bild (js/nahdetail.js)
+  const tr = performance.now(); let tn = tr; const malen = () => { if (OVR) renderOverview(real); else render(real);
+    tn = performance.now(); if (window.NAH) { if (!OVR) vorTief(true, Math.round(cam.x), Math.round(cam.y)); try { NAH.frame(OVR ? null : NAPI, real); } finally { vorTief(false); } } };
+  if (window.FOTO && FOTO.zeit != null) FOTO.mitZeit(malen); /* 34-HD: andere Tageszeit nur für dieses Bild, der Spielstand bleibt */ else malen();   // NAH: feine Detail-Ebene über dem Bild (js/nahdetail.js)
   const tz = performance.now(); try { zsDraw(); } catch (er) { /* ZOOMSCHARF: Blasen fehlen dann kurz */ }
   if (window.__FRREC) Object.assign(PRAW, { _pre: tr - ts0, _ren: tn - tr, _nah: tz - tn, _zs: performance.now() - tz });   // 31-PERF
   { const t1 = performance.now(); uiT += real; if (uiT > 0.25) { uiT = 0; ui.update(); } if (ghost && ui.lagePos) ui.lagePos(); PROF.ui = (PROF.ui || 0) * 0.95 + (performance.now() - t1) * 0.05; }
