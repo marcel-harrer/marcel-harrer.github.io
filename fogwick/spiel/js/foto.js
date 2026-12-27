@@ -48,8 +48,8 @@ async function machen(o) {
 }
 const zwei = () => new Promise(r => { let f = 0; const go = () => { if (!f) { f = 1; r(); } }; requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 400); });
 // Standbild über dem Spiel, solange gerechnet wird (dahinter ändert sich die Leinwand)
-function decke() { const c = document.createElement('canvas'), g = $('game'), n = $('nah'), m = $('mo-cv'), q = Math.min(2, window.devicePixelRatio || 1); c.id = 'ft-decke'; c.width = Math.round(innerWidth * q); c.height = Math.round(innerHeight * q); const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-  for (const e of [g, n, m]) if (e && e.style.display !== 'none' && e.width) { x.globalAlpha = e.style.opacity === '' ? 1 : +e.style.opacity; x.drawImage(e, 0, 0, (parseFloat(e.style.width) || innerWidth) * q, (parseFloat(e.style.height) || innerHeight) * q); }
+function decke() { const c = document.createElement('canvas'), g = $('game'), n = $('nah'), gl = $('nahgl'), m = $('mo-cv'), q = Math.min(2, window.devicePixelRatio || 1); c.id = 'ft-decke'; c.width = Math.round(innerWidth * q); c.height = Math.round(innerHeight * q); const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+  for (const e of [g, gl, n, m]) if (e && e.style.display !== 'none' && e.width) { x.globalAlpha = e.style.opacity === '' ? 1 : +e.style.opacity; x.drawImage(e, 0, 0, (parseFloat(e.style.width) || innerWidth) * q, (parseFloat(e.style.height) || innerHeight) * q); }
   c.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:auto;z-index:2'; (n && n.parentNode ? n : g).after(c); return c; }
 
 // ---------- Gezeichnete Symbole (Pixelbilder) ----------
@@ -64,7 +64,7 @@ const BILD = {
 function symbol(id, k) { const R = BILD[id || 'kamera'], c = document.createElement('canvas'), w = R[0].length, h = R.length; c.width = w; c.height = h; const x = c.getContext('2d'); R.forEach((z, j) => { for (let i = 0; i < w; i++) { const f = PAL[z[i]]; if (f) { x.fillStyle = f; x.fillRect(i, j, 1, 1); } } }); k = k || 1; c.style.cssText = 'image-rendering:pixelated;image-rendering:crisp-edges;width:' + w * k + 'px;height:' + h * k + 'px;vertical-align:-2px;' + (id ? '' : 'margin-right:7px'); c.setAttribute('aria-hidden', 'true'); return c; }
 
 // ---------- Foto-Modus für Spieler ----------
-const SCHAU = 'body.ft-an>*:not(#game):not(#nah):not(#mo-cv):not(#game-fade):not(#ft-decke):not(#ft-lage):not(#ft-rahmen):not(#ft-leiste):not(#ft-tipp):not(#ft-fertig):not(script):not(style){visibility:hidden!important;opacity:0!important;pointer-events:none!important}';
+const SCHAU = 'body.ft-an>*:not(#game):not(#nah):not(#nahgl):not(#mo-cv):not(#game-fade):not(#ft-decke):not(#ft-lage):not(#ft-rahmen):not(#ft-leiste):not(#ft-tipp):not(#ft-fertig):not(script):not(style){visibility:hidden!important;opacity:0!important;pointer-events:none!important}';
 function css() { if ($('ft-css')) return; const s = document.createElement('style'); s.id = 'ft-css'; s.textContent = SCHAU + `
 #ft-lage{position:fixed;inset:0;z-index:3;touch-action:none;cursor:grab}#ft-lage.zieht{cursor:grabbing}
 #ft-rahmen{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:4;pointer-events:none}

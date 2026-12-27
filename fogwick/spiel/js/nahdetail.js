@@ -24,7 +24,7 @@ let MASK = new Uint8Array(0), FV = new Float32Array(0), FROW = new Float32Array(
 // ---------- Leinwand ----------
 function ensureCanvas() {
   if (!cv) { cv = document.createElement('canvas'); cv.id = 'nah'; cv.style.cssText = 'position:fixed;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none;display:none'; g = cv.getContext('2d'); }
-  if (game.nextElementSibling !== cv) game.after(cv);   // immer direkt über dem Spielbild, unter allen anderen Ebenen und Anzeigen
+  const an = (window.NAHGL && NAHGL.anker) || game; /* 34-GL: liegt die GL-Leinwand über dem Spielbild, kommt diese hier direkt darüber */ if (an.nextElementSibling !== cv) an.after(cv);   // immer direkt über dem Spielbild, unter allen anderen Ebenen und Anzeigen
 }
 function hide() { if (cv && cv.style.display !== 'none') cv.style.display = 'none'; }
 // Ab welchem Zoom: fest ab 4, auf großen Bildschirmen erst, wenn die feine Ebene nicht mehr als ein Budget an Bildpunkten hat (je Grafikstufe)
@@ -245,13 +245,13 @@ function pools(VW, VH, fw) {
   if (OW !== outW || OH !== outH) { outW = OW; outH = OH; cv.width = OW; cv.height = OH; out = new Uint32Array(bufO, 0, no); img = new ImageData(new Uint8ClampedArray(bufO, 0, no * 4), OW, OH); }
 }
 // 31-PERF: Zwischenspeicher der feinen Welt (Bildschirm-Raster): BASE = fertige Punkte, LC/LA = beleuchtete Farbe je feinem Punkt (vor Abgleich/Nebel/Tonwert) + deckend?,
-// SC = Vergleichswert S je normalem Punkt, LV = 0 ungültig / 1 gültig / 2 leer, PV = Eingänge der Fertigstellung (Abgleich, Nebel, Rand, Leuchten, Einblenden)
-let BASE = new Uint32Array(0), LC = new Float64Array(0), LA = new Uint8Array(0), SC = new Float64Array(0), LV = new Uint8Array(0), PV = new Float64Array(0), cW = -1, cH = -1, cCX = 0, cCY = 0, cLK = '', cFK = '', cOk = false;
+// SC = Vergleichswert S je normalem Punkt, LV = 0 ungültig / 1 gültig / 2 leer, QR/QG/QB/QM = normales Bild und Masken bei der letzten Fertigstellung, NG/BG = Nebel-/Leucht-Gitter dazu (34-HD TEMPO: ungeänderte Punkte kosten nur noch 4 Vergleiche)
+let BASE = new Uint32Array(0), LC = new Float32Array(0), LA = new Uint8Array(0), SC = new Float32Array(0), LV = new Uint8Array(0), QR = new Float32Array(0), QG = QR, QB = QR, QM = new Uint8Array(0), NG = new Float32Array(0), BG = new Uint8Array(0), BD = new Uint8Array(0), cW = -1, cH = -1, cCX = 0, cCY = 0, cLK = '', cFK = '', cOk = false;
 const NW = {};
 function cacheBufs(VW, VH) {
   if (VW === cW && VH === cH) return; cW = VW; cH = VH; cOk = false; const n = VW * VH, no = n * K * K;
-  if (BASE.length < no) { const m = Math.ceil(no * 1.3); BASE = new Uint32Array(m); LC = new Float64Array(m * 3); LA = new Uint8Array(m); }
-  if (LV.length < n) { const m = Math.ceil(n * 1.3); LV = new Uint8Array(m); SC = new Float64Array(m * 3); PV = new Float64Array(m * 15); }
+  if (BASE.length < no) { const m = Math.ceil(no * 1.3); BASE = new Uint32Array(m); LC = new Float32Array(m * 3); LA = new Uint8Array(m); }
+  if (LV.length < n) { const m = Math.ceil(n * 1.3); LV = new Uint8Array(m); SC = new Float32Array(m * 3); if (!FO) { QR = new Float32Array(m); QG = new Float32Array(m); QB = new Float32Array(m); QM = new Uint8Array(m); } }
 }
 function shiftBuf(a, w, h, ch, dx, dy) {   // neu[y][x] = alt[y + dy][x + dx]
   const rw = w * ch, sh = dx * ch, row = (y) => { const d = y * rw, s = (y + dy) * rw; if (sh >= 0) a.copyWithin(d, s + sh, s + rw); else a.copyWithin(d - sh, s, s + rw + sh); };
@@ -262,27 +262,42 @@ function shiftAll(VW, VH, dx, dy) {
   if (dx > 0) for (let y = 0; y < VH; y++) LV.fill(0, y * VW + VW - dx, y * VW + VW); else if (dx < 0) for (let y = 0; y < VH; y++) LV.fill(0, y * VW, y * VW - dx);
   if (dy > 0) LV.fill(0, (VH - dy) * VW, VH * VW); else if (dy < 0) LV.fill(0, 0, -dy * VW);
 }
+// 34-HD TEMPO: welche Nebel-/Leucht-Felder (4×4 Punkte) haben sich seit der letzten Fertigstellung merklich geändert? (Schwelle unter einer Farbstufe; verglichen wird mit dem zuletzt GEZEICHNETEN Wert, nichts läuft davon)
+let CDK = new Uint8Array(0);
+function gitter(voll, fogD, bd, fw, fh, leucht) {
+  const n = fw * fh; if (NG.length < n * 4) { const m = Math.ceil(n * 1.3); NG = new Float32Array(m * 4); BG = new Uint8Array(m * 4); BD = new Uint8Array(m); CDK = new Uint8Array(m); voll = true; }
+  if (voll) { NG.set(fogD.subarray(0, n * 4)); if (leucht) BG.set(bd.subarray(0, n * 4)); BD.fill(1, 0, n); return; }
+  for (let k = 0, q = 0; k < n; k++, q += 4) { const f0 = NG[q], f1 = fogD[q]; let d = 0;
+    if (f0 > 0.003 || f1 > 0.003) { const e = Math.abs(f1 - f0) + Math.max(f0, f1) * Math.max(Math.abs(fogD[q + 1] - NG[q + 1]), Math.abs(fogD[q + 2] - NG[q + 2]), Math.abs(fogD[q + 3] - NG[q + 3])); if (e > 0.0005 || (f0 > 0.003) !== (f1 > 0.003)) d = 1; }
+    if (leucht && !d && (Math.abs(bd[q] - BG[q]) > 1 || Math.abs(bd[q + 1] - BG[q + 1]) > 1 || Math.abs(bd[q + 2] - BG[q + 2]) > 1)) d = 1;
+    if (d) { NG[q] = f1; NG[q + 1] = fogD[q + 1]; NG[q + 2] = fogD[q + 2]; NG[q + 3] = fogD[q + 3]; if (leucht) { BG[q] = bd[q]; BG[q + 1] = bd[q + 1]; BG[q + 2] = bd[q + 2]; } } CDK[k] = d; }
+  for (let j = 0; j < fh; j++) { const a = j * fw, b = j + 1 < fh ? a + fw : a; for (let i = 0; i < fw; i++) { const e = i + 1 < fw ? i + 1 : i; BD[a + i] = CDK[a + i] | CDK[a + e] | CDK[b + i] | CDK[b + e]; } }
+}
 function nahWorld(fullF) {
   const Q = NW, K = Q.K, KS = Q.KS, KK = K * K, K1 = K - 1, CD = Q.CD, ya = Q.ya, yb = Q.yb, yc = Q.yc, VM = Q.VM, VR = Q.VR, VG = Q.VG, VB = Q.VB,   /* 34-HD: Zeilen ya…yb; yc = erste Zeile der Zwischenspeicher (Foto rechnet in Bändern); VM = im Bild gemalte Schilder (render.js VOR) */
     VW = Q.VW, VH = Q.VH, W = Q.W, cx = Q.cx, cy = Q.cy, fw = Q.fw, fh = Q.fh, fogD = Q.fogD, offx = Q.offx, offy = Q.offy, vk = Q.vk, ex = Q.ex, bnight = Q.bnight, t = Q.t, bgain = Q.bgain, bd = Q.bd, sl = Q.sl;
   const ar = Q.ar, ag = Q.ag, ab = Q.ab, sr = Q.sr, sg = Q.sg, sb = Q.sb, il = Q.il, ie = Q.ie, su0 = Q.su0, su1 = Q.su1, su2 = Q.su2, S0 = Q.S0, S1 = Q.S1, S2 = Q.S2, ver = Q.ver;
-  const fR = P.fR, fG = P.fG, fB = P.fB, NOF = P.NOF, KIND = P.KIND, ALB = P.ALB, EMI = P.EMI, SKY = P.SKY, SUNB = P.SUNB, LD = P.LD, ALIN = P.ALIN, TM = P.TM, BAY = P.BAY, WS = P.WS, WR = WS.r, WG = WS.g, WB = WS.b, WV = WS.v, NRM = P.NRM, SNW = P.SNW, SNA = P.SNA;
-  const OW = VW * K, fw4 = fw * 4, vtw = vtW, B = Q.B; let nL = 0, nF = 0;
+  const fR = P.fR, fG = P.fG, fB = P.fB, NOF = P.NOF, KIND = P.KIND, ALB = P.ALB, EMI = P.EMI, SKY = P.SKY, SUNB = P.SUNB, LD = P.LD, ALIN = P.ALIN, TM = P.TM, BAY = P.BAY, WS = P.WS, WR = WS.r, WG = WS.g, WB = WS.b, WV = WS.v, okv = WS.ok || ver, NRM = P.NRM, SNW = P.SNW, SNA = P.SNA;
+  const OW = VW * K, fw4 = fw * 4, vtw = vtW, B = Q.B, merk = !FO; let nL = 0, nF = 0;
   for (let y = ya; y < yb; y++) {
-    const fy = (y + offy) / 4, fy0 = fy | 0, ty = fy - fy0, vy = y / VH - 0.5, r0 = fy0 * fw4, r1 = r0 + fw4;
-    for (let k = 0; k < fw4; k++) FROW[k] = fogD[r0 + k] + (fogD[r1 + k] - fogD[r0 + k]) * ty;
+    const fy = (y + offy) / 4, fy0 = fy | 0, ty = fy - fy0, vy = y / VH - 0.5, r0 = fy0 * fw4, r1 = r0 + fw4, bdr = fy0 * fw; let zeile = false;   // Nebelzeile erst rechnen, wenn in der Zeile etwas neu ist
     const vbase = (1 - vy * vy * vk) * ex, vkx = vk * ex, wy = y + cy, crow = ((wy >> 6) - vtB) * vtw - vtA, ly = (wy & 63) * K, wrow = wy * W + cx, o0 = y * VW, oy = y * K, ocD = yc * VW, flD = yc * K * OW;
     let bfy = 0, by0 = 0, by1 = 0; if (bgain) { const v = (y + offy + 2) / 4 - 0.5; by0 = Math.max(0, Math.min(fh - 1, Math.floor(v))); by1 = Math.min(fh - 1, by0 + 1); bfy = Math.max(0, Math.min(1, v - by0)); }
+    let c = null, neu = true;
     for (let x = 0; x < VW; x++) {
-      const q = x + offx, j0 = (q >> 2) << 2, j1 = j0 + 4, tx = (q & 3) * 0.25, o = o0 + x, f5 = o * 5;
+      const q = x + offx, o = o0 + x, wx = x + cx, oc = o - ocD; if (x === 0 || !(wx & 63)) { c = VT[crow + (wx >> 6)]; neu = fullF || !!(c && (c.dv || c.da)); }
+      const mk = MASK[o] | (NOF[o] << 2) | (VM ? VM[o] << 3 : 0);
+      if (!neu && LV[oc] !== 0 && BD[bdr + (q >> 2)] === 0 && fR[o] === QR[o] && fG[o] === QG[o] && fB[o] === QB[o] && mk === QM[o]) continue;   // nichts geändert → fertige Punkte bleiben
+      if (merk) { QR[o] = fR[o]; QG[o] = fG[o]; QB[o] = fB[o]; QM[o] = mk; }
+      if (!zeile) { zeile = true; for (let k = 0; k < fw4; k++) FROW[k] = fogD[r0 + k] + (fogD[r1 + k] - fogD[r0 + k]) * ty; }
+      const j0 = (q >> 2) << 2, j1 = j0 + 4, tx = (q & 3) * 0.25, f5 = o * 5;
       let fd = FROW[j0] + (FROW[j1] - FROW[j0]) * tx; const fcr = FROW[j0 + 1] + (FROW[j1 + 1] - FROW[j0 + 1]) * tx, fcg = FROW[j0 + 2] + (FROW[j1 + 2] - FROW[j0 + 2]) * tx, fcb = FROW[j0 + 3] + (FROW[j1 + 3] - FROW[j0 + 3]) * tx, vig = vbase - VXT[x] * vkx;
       if (fd <= 0.003 || NOF[o]) fd = 0;
       let blr = 0, blg = 0, blb = 0;
       if (bgain) { const u = (x + offx + 2) / 4 - 0.5, bx0 = Math.max(0, Math.min(fw - 1, Math.floor(u))), bx1 = Math.min(fw - 1, bx0 + 1), bfx = Math.max(0, Math.min(1, u - bx0)), p00 = (by0 * fw + bx0) * 4, p10 = (by0 * fw + bx1) * 4, p01 = (by1 * fw + bx0) * 4, p11 = (by1 * fw + bx1) * 4, w00 = (1 - bfx) * (1 - bfy) * bgain, w10 = bfx * (1 - bfy) * bgain, w01 = (1 - bfx) * bfy * bgain, w11 = bfx * bfy * bgain;
         blr = bd[p00] * w00 + bd[p10] * w10 + bd[p01] * w01 + bd[p11] * w11; blg = bd[p00 + 1] * w00 + bd[p10 + 1] * w10 + bd[p01 + 1] * w01 + bd[p11 + 1] * w11; blb = bd[p00 + 2] * w00 + bd[p10 + 2] * w10 + bd[p01 + 2] * w01 + bd[p11 + 2] * w11; }
       FV[f5] = fd; FV[f5 + 1] = fcr; FV[f5 + 2] = fcg; FV[f5 + 3] = fcb; FV[f5 + 4] = vig;
-      const wx = x + cx, c = VT[crow + (wx >> 6)], i = wrow + x, fi0 = oy * OW + x * K;
-      const oc = o - ocD; let lv = LV[oc]; const rec = lv === 0 || !!(c && c.dv);
+      const i = wrow + x, fi0 = oy * OW + x * K; let lv = LV[oc]; const rec = lv === 0 || !!(c && c.dv);
       if (rec) { nL++;
         if (!c || !c.t0 || !KIND[i]) lv = 2;
         else { lv = 1;
@@ -304,15 +319,15 @@ function nahWorld(fullF) {
             LA[fi] = 1; const f3 = fi * 3; LC[f3] = r; LC[f3 + 1] = gg; LC[f3 + 2] = b;
           } }
         LV[oc] = lv; }
-      if (lv === 2) { if (rec || fullF) { for (let s = 0; s < KK; s++) B[fi0 + (s >> KS) * OW + (s & K1)] = 0; PV[oc * 15] = NaN; } continue; }
+      if (lv === 2) { if (rec || fullF) for (let s = 0; s < KK; s++) B[fi0 + (s >> KS) * OW + (s & K1)] = 0; continue; }
       const o3 = oc * 3, Sr = SC[o3], Sg = SC[o3 + 1], Sb = SC[o3 + 2];
       let mr = 1, mg = 1, mb = 1, dr = 0, dg = 0, db = 0;
       if (VM && VM[o]) { mr = mg = mb = 0; if (MASK[o]) { dr = VR[o]; dg = VG[o]; db = VB[o]; } else { dr = fR[o]; dg = fG[o]; db = fB[o]; } }   /* 34-HD: gemaltes Schild (Bauantrag, Milo): deckt die feine Welt ganz ab – auch hinter Figuren kein Loch */
       else if (!MASK[o]) { const Br = fR[o], Bg = fG[o], Bb = fB[o];   // was sich im normalen Bild bewegt (Schatten, Funken, Geist, Markierungen): heller → dazuzählen, dunkler → abdunkeln
         if (Br !== Sr) { if (Br > Sr) dr = Br - Sr; else mr = Sr > 1e-6 ? Br / Sr : 1; } if (Bg !== Sg) { if (Bg > Sg) dg = Bg - Sg; else mg = Sg > 1e-6 ? Bg / Sg : 1; } if (Bb !== Sb) { if (Bb > Sb) db = Bb - Sb; else mb = Sb > 1e-6 ? Bb / Sb : 1; } }
-      const age = t - c.t0, ca = age >= 260 ? 255 : Math.max(8, (age / 260 * 255) | 0), p = oc * 15;
-      if (!rec && !fullF && PV[p] === mr && PV[p + 1] === mg && PV[p + 2] === mb && PV[p + 3] === dr && PV[p + 4] === dg && PV[p + 5] === db && PV[p + 6] === fd && PV[p + 7] === fcr && PV[p + 8] === fcg && PV[p + 9] === fcb && PV[p + 10] === vig && PV[p + 11] === blr && PV[p + 12] === blg && PV[p + 13] === blb && PV[p + 14] === ca) continue;   // nichts geändert → fertige Punkte bleiben
-      PV[p] = mr; PV[p + 1] = mg; PV[p + 2] = mb; PV[p + 3] = dr; PV[p + 4] = dg; PV[p + 5] = db; PV[p + 6] = fd; PV[p + 7] = fcr; PV[p + 8] = fcg; PV[p + 9] = fcb; PV[p + 10] = vig; PV[p + 11] = blr; PV[p + 12] = blg; PV[p + 13] = blb; PV[p + 14] = ca; nF++;
+      else if (WV[i] >= okv) { let Br = WR[i] * WSD4, Bg = WG[i] * WSD4, Bb = WB[i] * WSD4; Br *= Br; Bg *= Bg; Bb *= Bb;   /* 34-HD TEMPO: unter Figuren den Licht-Rest gegen die normale Welt ohne Figur ausgleichen (bei gleichem Licht genau 1/0) */
+        if (Br !== Sr) { if (Br > Sr) dr = Br - Sr; else mr = Sr > 1e-6 ? Br / Sr : 1; } if (Bg !== Sg) { if (Bg > Sg) dg = Bg - Sg; else mg = Sg > 1e-6 ? Bg / Sg : 1; } if (Bb !== Sb) { if (Bb > Sb) db = Bb - Sb; else mb = Sb > 1e-6 ? Bb / Sb : 1; } }
+      const ca = c.ca; nF++;
       const vb = vig * bnight;
       for (let s = 0; s < KK; s++) {
         const sx2 = s & K1, sy2 = s >> KS, fi = fi0 + sy2 * OW + sx2, fl = fi - flD; if (!LA[fl]) { B[fi] = 0; continue; }
@@ -329,14 +344,15 @@ function nahWorld(fullF) {
   }
   ST.cL = nL; ST.cF = nF;
 }
-const DRAW = [], FOB = 64;
+const DRAW = [], FOB = 64, LI = { alt: null, st: null, p: -1 };   // LI = Licht-Stand der ältesten Zeile, Stand des laufenden Durchgangs, nächste Zeile
+function lichtWeg(a, b) { if (!b) return 1; let m = 0; for (let k = 0; k < a.length; k++) { const d = Math.abs(a[k] - b[k]) / Math.max(0.08, b[k]); if (d > m) m = d; } return m; }
 function compose(real) {
   const VW = P.VW, VH = P.VH, W = P.W, F = P.F, cx = Math.round(P.cam.x), cy = Math.round(P.cam.y), fw = P.fw, fogD = P.fogD, WS = P.WS;
   if (!F || !WS.r || !fogD) return false;
   pools(VW, VH, fw); const OW = outW;
   const fR = P.fR, fG = P.fG, fB = P.fB, NOF = P.NOF, KIND = P.KIND, DEP = P.DEP, ALB = P.ALB, EMI = P.EMI, SKY = P.SKY, SUNB = P.SUNB, LD = P.LD, ALIN = P.ALIN, TM = P.TM, BAY = P.BAY, WR = WS.r, WG = WS.g, WB = WS.b, WV = WS.v, ver = WS.ver, NRM = P.NRM, S0 = SUN[0] / 127, S1 = SUN[1] / 127, S2 = SUN[2] / 127;
   const amb = F.amb, sun = F.sun, ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = F.lamp / P.LSC, ie = F.emiK / P.ESC, su0 = sun[0], su1 = sun[1], su2 = sun[2];
-  const ex = F.exp, night = F.dark, offx = cx & 3, offy = cy & 3, vk = 0.5 + night * 0.5, bnight = 1 + night * 0.05, t = performance.now();
+  const LQ = !FO && window.__NAHLICHT !== 0, ex = LQ ? Math.round(F.exp * 320) / 320 : F.exp, night = LQ ? Math.round(F.dark * 128) / 128 : F.dark, /* 34-HD TEMPO: Belichtung in feinen Stufen (< 0,3 %) */ offx = cx & 3, offy = cy & 3, vk = 0.5 + night * 0.5, bnight = 1 + night * 0.05, t = performance.now();
   const SNW = P.SNW, SNA = P.SNA, sl = SNW && SNA ? Math.round((F.snowL || 0) * 21.25) : 0;   // 28-WINTER: Schneedecke wie im normalen Bild (render.js worldPass)
   MASK.fill(0, 0, VW * VH);   // 31-PERF: out wird unten aus dem Zwischenspeicher (BASE) gefüllt
   // 1) welche Figuren/Autos gibt es fein? Deren Umriss im normalen Bild merken (dort zeigt die Ebene die Welt ohne die grobe Figur)
@@ -358,19 +374,26 @@ function compose(real) {
   // 31-PERF: beleuchtete feine Welt zwischengespeichert (LC) – neu nur bei Licht-/Kachel-Änderung, beim Schwenken nur der neue Rand (Rest verschoben);
   // Nebel/Leuchten/Abgleich mit dem normalen Bild je Bildpunkt geprüft, fertige Punkte (BASE) nur neu, wo sich etwas geändert hat. Ergebnis bitgleich (Prüfung: window.__NAHCHK).
   for (let x = 0; x < VW; x++) { const vx = x / VW - 0.5; VXT[x] = vx * vx; }
+  if (!FO && window.NAHGL && NAHGL.on && P.vor) { const V = P.vor, L = V.l; for (let q = 0; q < V.n; q++) { const o = L[q]; if (MASK[o]) { fR[o] = V.r[o]; fG[o] = V.g[o]; fB[o] = V.b[o]; } MASK[o] = 2; } }   /* 34-HD: gemalte Schilder auch auf der Grafikkarte deckend (Maske 2) */
+  /* 34-GL */ GLM = !FO && !!(window.NAHGL && NAHGL.on && NAHGL.world({ P, K, CD, VT, vtA, vtB, vtW, vtH, MASK, DRAW, cx, cy, bgain, sl, t })); if (GLM) return composeGL(cx, cy);
   cacheBufs(VW, FO ? FOB : VH);
-  const lk = ar + ',' + ag + ',' + ab + ',' + sr + ',' + sg + ',' + sb + ',' + il + ',' + ie + ',' + sl + ',' + ver + ',' + su0 + ',' + su1 + ',' + su2 + ',' + W;
+  // 34-HD TEMPO: Das Licht ändert sich tagsüber jedes Bild ein wenig. Statt jedes Mal alles neu zu beleuchten, bleibt das gemerkte Licht (LC, dazu der Vergleichswert SC mit DEMSELBEN Licht) stehen;
+  // den kleinen Rest gleicht der Abgleich mit dem normalen Bild je Punkt aus (mr/dr). Ab 0,4 % Abstand wird streifenweise nachgezogen (1/12 der Zeilen je Bild), ab 6 % (Uhr gestellt, Wetter) alles auf einmal.
+  const alt0 = FO || window.__NAHLICHT === 0, cur = [amb[0], amb[1], amb[2], sun[0], sun[1], sun[2], F.lamp, F.emiK], lk = alt0 ? cur.join() + ',' + sl + ',' + ver + ',' + W : sl + ',' + W;
   let fullL = FO || !cOk || lk !== cLK || !!window.__NAHFULL; const moved = !cOk || cx !== cCX || cy !== cCY;
-  if (!fullL && moved) { const dx = cx - cCX, dy = cy - cCY; if (Math.abs(dx) * 3 < VW && Math.abs(dy) * 3 < VH) shiftAll(VW, VH, dx, dy); else fullL = true; }
+  if (!fullL && moved) { const dx = cx - cCX, dy = cy - cCY; if (Math.abs(dx) * 3 < VW && Math.abs(dy) * 3 < VH) shiftAll(VW, VH, dx, dy); else fullL = true; if (!fullL && LI.p >= 0) LI.p = Math.max(0, LI.p - dy); }
+  if (!fullL && !alt0) { const d = lichtWeg(cur, LI.alt); if (d > 0.06) fullL = true; else { if (LI.p < 0 && d > 0.004) { LI.p = 0; LI.st = cur; } if (LI.p >= 0) { const y1 = Math.min(VH, LI.p + Math.ceil(VH / (d > 0.03 ? 4 : 12))); LV.fill(0, LI.p * VW, y1 * VW); LI.p = y1; if (y1 >= VH) { LI.p = -1; LI.alt = LI.st; } } } }
+  if (fullL) { LI.alt = cur; LI.p = -1; }
   const fk = ex + ',' + night + ',' + bgain + ',' + offx + ',' + offy, fullF = fullL || moved || fk !== cFK;
   if (fullL) LV.fill(0, 0, VW * VH);
-  for (const c of VT) if (c) c.dv = c.cv !== c.v;
+  { const T0 = FO ? Infinity : t; for (const c of VT) if (c) { c.dv = c.cv !== c.v; const age = T0 - c.t0, ca = !c.t0 || age >= 260 ? 255 : Math.max(8, (age / 260 * 255) | 0); c.da = c.ca !== ca; c.ca = ca; } }   // da = Kachel blendet gerade ein
+  if (!FO) gitter(fullF, fogD, bd, fw, fh, bgain > 0);
   const WQ = NW; WQ.VW = VW; WQ.VH = VH; WQ.W = W; WQ.cx = cx; WQ.cy = cy; WQ.fw = fw; WQ.fh = fh; WQ.fogD = fogD; WQ.offx = offx; WQ.offy = offy; WQ.vk = vk; WQ.ex = ex; WQ.bnight = bnight; WQ.t = t; WQ.bgain = bgain; WQ.bd = bd; WQ.sl = sl;
   WQ.ar = ar; WQ.ag = ag; WQ.ab = ab; WQ.sr = sr; WQ.sg = sg; WQ.sb = sb; WQ.il = il; WQ.ie = ie; WQ.su0 = su0; WQ.su1 = su1; WQ.su2 = su2; WQ.S0 = S0; WQ.S1 = S1; WQ.S2 = S2; WQ.ver = ver;
   WQ.K = K; WQ.KS = KS; WQ.CD = CD; WQ.ya = 0; WQ.yb = VH; WQ.yc = 0; WQ.B = BASE; { const V = P.vor; WQ.VM = V ? V.m : null; WQ.VR = V && V.r; WQ.VG = V && V.g; WQ.VB = V && V.b; }   /* 34-HD */
   if (FO) { WQ.t = Infinity; WQ.B = out; for (let y = 0; y < VH; y += FOB) { WQ.ya = WQ.yc = y; WQ.yb = Math.min(VH, y + FOB); LV.fill(0, 0, VW * FOB); nahWorld(true); } }   /* 34-HD: Foto – in Bändern, damit die Zwischenspeicher klein bleiben */
   else { nahWorld(fullF); ST.cL1 = ST.cL; ST.cF1 = ST.cF;
-  if (window.__NAHCHK) { const no = outW * outH, tmp = BASE.slice(0, no); LV.fill(0, 0, VW * VH); nahWorld(true); let bad = 0; for (let q = 0; q < no; q++) if (tmp[q] !== BASE[q]) bad++; ST.chk = (ST.chk || 0) + bad; ST.chkN = (ST.chkN || 0) + 1; }
+  if (window.__NAHCHK) { const no = outW * outH, tmp = BASE.slice(0, no); LV.fill(0, 0, VW * VH); nahWorld(true); LI.alt = cur; LI.p = -1; let bad = 0; const hi = ST.chkH || (ST.chkH = new Array(9).fill(0)); for (let q = 0; q < no; q++) { const a = tmp[q], b = BASE[q]; if (a !== b) { bad++; const d = Math.max(Math.abs((a & 255) - (b & 255)), Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)), Math.abs(((a >> 16) & 255) - ((b >> 16) & 255))); hi[Math.min(8, d)]++; } } ST.chkPx = no; ST.chk = (ST.chk || 0) + bad; ST.chkN = (ST.chkN || 0) + 1; }
   }   // Prüfskript: Zwischenspeicher gegen volle Rechnung
   for (const c of VT) if (c) c.cv = c.v;
   cOk = true; cLK = lk; cFK = fk; cCX = cx; cCY = cy;
@@ -383,8 +406,18 @@ function compose(real) {
   g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = false; try { P.overlay(g); } catch (er) { /* Anzeigen bleiben dann im normalen Bild */ } g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
   return true;
 }
+/* 34-GL: Die Welt hat die Grafikkarte gezeichnet (js/nahgl.js, eigene Leinwand darunter) – hier nur noch Gärten, Autos, Figuren und Anzeigen in die durchsichtige Leinwand */
+let GLM = false;
+function composeGL(cx, cy) {
+  cOk = false; out.fill(0); gardens(cx, cy, DRAW); DRAW.sort((p, q) => p.z - q.z);
+  for (const it of DRAW) { if (it.t === 0) drawFig(it, cx, cy); else if (it.t === 1) drawCar(it, cx, cy); else drawFlat(it, cx, cy); }
+  g.putImageData(img, 0, 0);
+  g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = false; try { P.overlay(g); } catch (er) { /* Anzeigen bleiben dann im normalen Bild */ } g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  return true;
+}
 // ein fertig beleuchteter Farbwert → Bildpunkt (Nebel, Randabdunklung, Tonwert wie im normalen Bild)
 function put(idx, o, X2, Y2, r, gg, b, a, fog) {
+  if (GLM) NAHGL.fv(o, FV);   /* 34-GL: Nebel/Rand nur für die Punkte der Figuren (die Welt rechnet die Grafikkarte) */
   const f5 = o * 5, fd = FV[f5], vig = FV[f5 + 4], TM = P.TM;
   if (fog && fd) { r += (FV[f5 + 1] - r) * fd; gg += (FV[f5 + 2] - gg) * fd; b += (FV[f5 + 3] - b) * fd; }
   r *= vig; gg *= vig; b *= vig * (1 + P.F.dark * 0.05);
@@ -620,7 +653,7 @@ function frame(api, real) {
 function setK(n) { n = n === 4 ? 4 : 2; if (n === K) return K; K = n; KS = K === 4 ? 2 : 1; KK = K * K; CD = CS * K; HO = (K - 1) / (2 * K);
   CH.clear(); HI.clear(); MQ.length = 0; HIW = new WeakMap(); LOW = new WeakMap(); DTMP = new Float32Array(CD * CD);
   for (const q of FQ) if (q.sp && q.sp._nh === 0) q.sp._nh = undefined; for (const q of FWCB.values()) if (q.sp && q.sp._nh === 0) q.sp._nh = undefined; for (const sp of WSP) if (sp._nh === 0) sp._nh = undefined;
-  FQ.length = WSP.length = FIGS.length = 0; HK.clear(); outW = outH = cW = -1; cOk = false; BASE = new Uint32Array(0); LC = new Float64Array(0); LA = new Uint8Array(0); LV = new Uint8Array(0); idxDirty = true; if (P) thresholds(); return K; }
+  FQ.length = WSP.length = FIGS.length = 0; HK.clear(); outW = outH = cW = -1; cOk = false; BASE = new Uint32Array(0); LC = new Float32Array(0); LA = new Uint8Array(0); LV = new Uint8Array(0); idxDirty = true; if (P) thresholds(); return K; }
 // ---------- 34-HD: ein stehendes Foto (js/foto.js über render.js VIEW.foto) ----------
 // an(api) → render() füllt REC → vor(api, ms) bis offen = 0 → mal(api) = Leinwand der feinen Ebene (ohne Deckel, ohne Einblenden) → aus()
 const FOTO_NAH = {
@@ -632,14 +665,14 @@ const FOTO_NAH = {
     while (MQ.length) { if (!buildModel() || performance.now() > tE) break; }
     while (FQ.length && FWN < 8 && performance.now() < tE) buildFig();
     vtA = cx >> 6; vtB = cy >> 6; vtW = ((cx + W2 - 1) >> 6) - vtA + 1; vtH = ((cy + H2 - 1) >> 6) - vtB + 1; VT.length = vtW * vtH;
-    for (let b = 0; b < vtH; b++) for (let a = 0; a < vtW; a++) { const c = chunkAt(vtA + a, vtB + b); c.last = frameNo; VT[b * vtW + a] = c; if (c.miss && c.mv !== ST.models) c.needS = true;
+    for (let b = 0; b < vtH; b++) for (let a = 0; a < vtW; a++) { const c = chunkAt(vtA + a, vtB + b); c.last = frameNo; VT[b * vtW + a] = c; if (c.miss && (!c.mw || c.mw.some(fertigM))) c.needS = true;   /* nicht über c.mv: das hat work() evtl. schon abgehakt */
       if (c.needG && performance.now() < tE && bakeGround(c, tE)) { c.needG = false; c.needS = true; } if (!c.needG && c.needS && !m && performance.now() < tE) { stamp(c); c.needS = false; } if (c.needG || c.needS || c.miss) k++; }
     return { m, f, k }; },
   mal(api) { P = api; const c0 = cv, g0 = g, c = document.createElement('canvas'); cv = c; g = c.getContext('2d'); outW = outH = cW = -1; let ok = false; try { ok = compose(0); } finally { cv = c0; g = g0; REC.length = 0; } return { cv: ok ? c : null, grob: ST.coarseP, figuren: ST.drawnP, K }; },
-  aus(api) { FO = false; api.rec = null; REC.length = 0; outW = outH = cW = -1; cOk = false; capO = 0; bufO = null; out = null; img = null; MASK = new Uint8Array(0); FV = new Float32Array(0); BASE = new Uint32Array(0); LC = new Float64Array(0); LA = new Uint8Array(0); LV = new Uint8Array(0); REG.n = REG.acc = REG.cms = REG.slow = 0; REG.last = performance.now();
+  aus(api) { FO = false; api.rec = null; REC.length = 0; outW = outH = cW = -1; cOk = false; capO = 0; bufO = null; out = null; img = null; MASK = new Uint8Array(0); FV = new Float32Array(0); BASE = new Uint32Array(0); LC = new Float32Array(0); LA = new Uint8Array(0); LV = new Uint8Array(0); REG.n = REG.acc = REG.cms = REG.slow = 0; REG.last = performance.now();
     const cap = coarse() ? 70 : 180; for (const [k, c] of CH) { if (CH.size <= cap) break; if (c.last >= frameNo) CH.delete(k); } if (FIGS.length > FIGCAP) evict(); },
 };
-window.NAH = { setK, get K() { return K; }, foto: FOTO_NAH, get regler() { return { an: regAn, zAlt, zLo, z: REG.z, fps: REG.fps, ms: REG.c, js: REG.js, mpp: REG.mpp, slow: REG.slow, fast: REG.fast, chg: REG.chg, lock: Math.max(0, Math.round(REG.lock - performance.now())) }; }, get gibtNach() { return regAn && alpha > 0 && FORCE == null && !OFF && REG.c > 6 && (P.SCALE < zAlt || !!REG.laden); }, get zGerade() { return coarse() ? zLo : Math.max(4, zLo); }, get leinwand() { return alpha > 0.5 && cv && cv.style.display === 'block' ? cv : null; },   /* 34-HD */
-  frame, dirty, want(sp, x, y) { if (alpha > 0 && P && sp && sp._nk && sp.a && sp._nh === undefined) { const dx = x + sp.ax - P.VW / 2, dy = y + sp.ay - P.VH / 2; figHi(sp, 1e5 + dx * dx + dy * dy); } },   /* 31-HDFIG: Figur knapp außerhalb des Bildes – feine Fassung schon bestellen */ _art: ART, _lay: LAY, _probe: (x, y) => { const cx = Math.round(P.cam.x), cy = Math.round(P.cam.y), i = (y + cy) * P.W + x + cx, o = y * P.VW + x, c = VT[(((y + cy) >> 6) - vtB) * vtW - vtA + ((x + cx) >> 6)], ly = ((y + cy) & 63) * K, lx = ((x + cx) & 63) * K; return { kind: P.KIND[i], alb: [P.ALB[i * 3], P.ALB[i * 3 + 1], P.ALB[i * 3 + 2]], B: [P.fR[o], P.fG[o], P.fB[o]], S: [P.WS.r[i], P.WS.g[i], P.WS.b[i]], wv: P.WS.v[i] === P.WS.ver, mask: MASK[o], ch: c ? [0, 1, 2, 3].map(q => (c.rgb[(ly + (q >> 1)) * CD + lx + (q & 1)] >>> 0).toString(16)) : null, miss: c && c.miss, out: [0, 1, 2, 3].map(q => (out[(y * K + (q >> 1)) * outW + x * K + (q & 1)] >>> 0).toString(16)) }; }, _inst: () => (P ? P.inst : []), _dbg: () => ({ view: VT.map(c => c ? [c.a, c.b, c.t0 ? 1 : 0, c.needG ? 1 : 0, c.needS ? 1 : 0, (IDX.get(c.key) || []).filter(s => !HIW.get(s.spr)).map(s => (s.spr._k || ['?']).join(':'))] : null), mq: MQ.map(e => e.key) }), get z0() { return zLo; }, get alpha() { return alpha; }, get stats() { return Object.assign({ queueM: MQ.length, queueF: FQ.length, held: CH.size }, ST); },
+window.NAH = { frame, setK, get K() { return K; }, foto: FOTO_NAH, get regler() { return { an: regAn, zAlt, zLo, z: REG.z, fps: REG.fps, ms: REG.c, js: REG.js, mpp: REG.mpp, slow: REG.slow, fast: REG.fast, chg: REG.chg, lock: Math.max(0, Math.round(REG.lock - performance.now())) }; }, get gibtNach() { return regAn && alpha > 0 && FORCE == null && !OFF && REG.c > 6 && (P.SCALE < zAlt || !!REG.laden); }, get zGerade() { return coarse() ? zLo : Math.max(4, zLo); }, get leinwand() { return !GLM && alpha > 0.5 && cv && cv.style.display === 'block' ? cv : null; },   /* 34-HD */
+  dirty, want(sp, x, y) { if (alpha > 0 && P && sp && sp._nk && sp.a && sp._nh === undefined) { const dx = x + sp.ax - P.VW / 2, dy = y + sp.ay - P.VH / 2; figHi(sp, 1e5 + dx * dx + dy * dy); } },   /* 31-HDFIG: Figur knapp außerhalb des Bildes – feine Fassung schon bestellen */ _art: ART, _lay: LAY, _probe: (x, y) => { const cx = Math.round(P.cam.x), cy = Math.round(P.cam.y), i = (y + cy) * P.W + x + cx, o = y * P.VW + x, c = VT[(((y + cy) >> 6) - vtB) * vtW - vtA + ((x + cx) >> 6)], ly = ((y + cy) & 63) * K, lx = ((x + cx) & 63) * K; return { kind: P.KIND[i], alb: [P.ALB[i * 3], P.ALB[i * 3 + 1], P.ALB[i * 3 + 2]], B: [P.fR[o], P.fG[o], P.fB[o]], S: [P.WS.r[i], P.WS.g[i], P.WS.b[i]], wv: P.WS.v[i] === P.WS.ver, mask: MASK[o], ch: c ? [0, 1, 2, 3].map(q => (c.rgb[(ly + (q >> 1)) * CD + lx + (q & 1)] >>> 0).toString(16)) : null, miss: c && c.miss, out: [0, 1, 2, 3].map(q => (out[(y * K + (q >> 1)) * outW + x * K + (q & 1)] >>> 0).toString(16)) }; }, _inst: () => (P ? P.inst : []), _dbg: () => ({ view: VT.map(c => c ? [c.a, c.b, c.t0 ? 1 : 0, c.needG ? 1 : 0, c.needS ? 1 : 0, (IDX.get(c.key) || []).filter(s => !HIW.get(s.spr)).map(s => (s.spr._k || ['?']).join(':'))] : null), mq: MQ.map(e => e.key) }), get z0() { return zLo; }, get alpha() { return alpha; }, get stats() { return Object.assign({ queueM: MQ.length, queueF: FQ.length, held: CH.size }, ST); },
   get off() { return OFF; }, set off(v) { OFF = !!v; }, force(v) { FORCE = v == null ? null : +v; }, clear() { CH.clear(); idxDirty = true; } };
 })();
