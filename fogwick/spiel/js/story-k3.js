@@ -278,23 +278,23 @@ function k3End() {
   if (window.BRETT && !BRETT.on) try { BRETT.start(['pop', 'laeden', 'wunsch']); } catch (e) { /* egal */ }
 }
 // ---------- Antippen ----------
-var abfang = 0;   // nach einem abgefangenen Tipp geht der nächste (20 s lang) ans normale Fenster: Rathaus und Sternwarte bleiben immer erreichbar
-const fang = () => { const n = performance.now(); if (n - abfang < 20000) { abfang = 0; return false; } abfang = n; return true; };
+var abfang = 0, abfangB = null;   // nach einem abgefangenen Tipp geht der nächste (20 s lang) ans normale Fenster: Rathaus und Sternwarte bleiben immer erreichbar
+const fang = b => { const n = performance.now(); if (n - abfang < 20000 && abfangB === b.id) { abfang = 0; return false; } abfang = n; abfangB = b.id; return true; };   /* 35-KAP: je Gebäude – sonst verschluckte das Rathaus gleich danach den Tipp auf die Bank */
 function k3tap(b) {
   if (!G.S || (+F_().kapitel || 1) < 3 || !b) return false; const id = aktiv(), F = F_();
-  if (b.t === 'bushalt' && id === 'haltepunkt' && (b.lv || 1) < 2 && ui.ausbauRH) { if (!fang()) return false; ui.ausbauRH(); return true; }   /* 35-KAP: die Ankunfts-Tafel hat keinen Ausbau-Knopf → Ausbau-Fenster zeigen */
-  if (b.t === 'bushalt' && thorneDa()) { if (!fang()) return false; (K3.thorne || thorne)(); return true; }
+  if (b.t === 'bushalt' && id === 'haltepunkt' && (b.lv || 1) < 2 && ui.ausbauRH) { if (!fang(b)) return false; ui.ausbauRH(); return true; }   /* 35-KAP: die Ankunfts-Tafel hat keinen Ausbau-Knopf → Ausbau-Fenster zeigen */
+  if (b.t === 'bushalt' && thorneDa()) { if (!fang(b)) return false; (K3.thorne || thorne)(); return true; }
   if (b.t === 'hotel' && !b.closed && id === 'nell' && stufeOk(5) && !F.k3_nell) { (K3.nell || nell)(); return true; }
   if (b.t === 'rathaus' && !b.closed) {
-    if (id === 'versammlung' && platzDa() && !G.S.stat.versammlung && !k3().vers) { if (!fang()) return false; versFrage(); return true; }
-    if (id === 'abendzug' && festOffen() /* K3-P7 */ && !G.S.fest) { if (!fang()) return false; X.festSheet(); return true; }
-    if (id === 'schluessel' && !F.key_rosie) { if (!fang()) return false; key('rosie'); return true; }
-    if (id === 'schluessel' && !F.key_alma && !X.bankB()) { if (!fang()) return false; key('alma'); return true; }
+    if (id === 'versammlung' && platzDa() && !G.S.stat.versammlung && !k3().vers) { if (!fang(b)) return false; versFrage(); return true; }
+    if (id === 'abendzug' && festOffen() /* K3-P7 */ && !G.S.fest) { if (!fang(b)) return false; X.festSheet(); return true; }
+    if (id === 'schluessel' && !F.key_rosie) { if (!fang(b)) return false; key('rosie'); return true; }
+    if (id === 'schluessel' && !F.key_alma && !X.bankB()) { if (!fang(b)) return false; key('alma'); return true; }
   }
-  if (id === 'schluessel' && !F.key_alma && X.bankB() && X.bankB().id === b.id) { if (!fang()) return false; key('alma'); return true; }
+  if (id === 'schluessel' && !F.key_alma && X.bankB() && X.bankB().id === b.id) { if (!fang(b)) return false; key('alma'); return true; }
   if (b.t === 'sternwarte' && !b.closed && F.reno_sternwarte) {
-    if (id === 'keller' && !F.k3_keller) { if (!fang()) return false; (K3.keller || keller)(); return true; }
-    if (id === 'epilog3' || F.k3_hebel) { if (!fang()) return false; (K3.hebel || hebel)(); return true; }
+    if (id === 'keller' && !F.k3_keller) { if (!fang(b)) return false; (K3.keller || keller)(); return true; }
+    if (id === 'epilog3' || F.k3_hebel) { if (!fang(b)) return false; (K3.hebel || hebel)(); return true; }
   }
   return false;
 }

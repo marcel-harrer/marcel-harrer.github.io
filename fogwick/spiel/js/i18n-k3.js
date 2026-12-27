@@ -282,7 +282,7 @@ window.K3TXT = {
     haltepunkt: L('Tippe die Bushaltestelle an und wähle „Ausbauen“ – oder im Rathaus „Ausbauen …“.', 'Tap the bus stop and choose “Upgrade” – or “Upgrade …” in the town hall.'),
     trasse: L('Tippe die drei Schilder entlang der alten Gleise im Osten an: Old Line 1, 2 und 3.', 'Tap the three signs along the old tracks in the east: Old Line 1, 2 and 3.'),
     wachsen: L('Baue Wohnhäuser und nimm Leute an der Haltestelle auf. Ansehen steigt mit Wünschen, Festen, Gästen und Grün.', 'Build homes and welcome people at the stop. Renown rises with wishes, festivals, guests and greenery.'),
-    keyR: L('Rosies Schlüssel: Tippe Rosie an', 'Rosie’s key: tap Rosie'), keyV: L('Victors Schlüssel: Tippe das Pförtnerhaus am Werk an', 'Victor’s key: tap the gatehouse at the Works'), keyA: L('Almas Schlüssel: Tippe Alma an, dann die Bank', 'Alma’s key: tap Alma, then the bank'),
+    keyR: L('Rosies Schlüssel: Tippe das Rathaus an', 'Rosie’s key: tap the town hall'), keyV: L('Victors Schlüssel: Tippe das Pförtnerhaus am Werk an', 'Victor’s key: tap the gatehouse at the Works'), keyA: L('Almas Schlüssel: Tippe die Bank an', 'Alma’s key: tap the bank'),
     keller: L('Tippe die Sternwarte an und wähle „Keller“.', 'Tap the observatory and choose “Cellar”.'),
     fest: L('Tippe das Rathaus an und plane die Lantern Night.', 'Tap the town hall and plan Lantern Night.'), festNacht: L('Um 21:40 kommt der Zug an den Bahnsteig. Der Knopf „Zum Abendzug“ spult vor.', 'At 9:40 pm the train reaches the platform. The “To the evening train” button skips ahead.'),
     epilog3: L('Tippe die Sternwarte an → Keller → Hebel.', 'Tap the observatory → Cellar → Lever.'),
