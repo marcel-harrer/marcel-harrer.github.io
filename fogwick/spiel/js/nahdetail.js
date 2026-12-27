@@ -306,6 +306,24 @@ function shiftAll(VW, VH, dx, dy) {
   if (dy > 0) LV.fill(0, (VH - dy) * VW, VH * VW); else if (dy < 0) LV.fill(0, 0, -dy * VW);
 }
 // 34-HD TEMPO: welche Nebel-/Leucht-Felder (4×4 Punkte) haben sich seit der letzten Fertigstellung merklich geändert? (Schwelle unter einer Farbstufe; verglichen wird mit dem zuletzt GEZEICHNETEN Wert, nichts läuft davon)
+// 34-FEIN: bei K = 4 laufen Sonnenschatten, Himmelslicht und Lampenlicht zwischen benachbarten normalen Punkten derselben Fläche fein über (sonst stehen Schattenkanten als große Klötze im feinen Bild).
+const NB4 = new Float32Array(9 * 7);
+function fein4(c, i, x, wx, wy, ly, lx, f0, OW, W, shv, A0, Lr, Lg, Lb, sky, sd, sq, s0, s1, s2, adr, adg, adb, sl) {
+  const Q = NW, KIND = P.KIND, DEP = P.DEP, NRM = P.NRM, SKY = P.SKY, SUNB = P.SUNB, LD = P.LD, ALIN = P.ALIN, CD = 256, cr = c.rgb, cs = c.sh, ce = c.emi, il = Q.il, ar = Q.ar, ag = Q.ag, ab = Q.ab, sr = Q.sr, sg = Q.sg, sb = Q.sb, su0 = Q.su0, su1 = Q.su1, su2 = Q.su2, ie = Q.ie, S0 = Q.S0, S1 = Q.S1, S2 = Q.S2, N = NB4, j = i * 3, k0 = KIND[i], d0 = DEP[i], n0 = NRM[j], n1 = NRM[j + 1], n2 = NRM[j + 2]; let gleich = true;
+  for (let q = 0, b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++, q += 7) { const m = i + b * W + a, m3 = m * 3, X = wx + a, Y = wy + b;
+    if ((a || b) && (X < 0 || Y < 0 || X >= W || Y >= P.H || KIND[m] !== k0 || Math.abs(DEP[m] - d0) > 3.2 || Math.abs(NRM[m3] - n0) + Math.abs(NRM[m3 + 1] - n1) + Math.abs(NRM[m3 + 2] - n2) > 40)) { N[q] = shv; N[q + 1] = A0; N[q + 2] = Lr; N[q + 3] = Lg; N[q + 4] = Lb; N[q + 5] = sky; N[q + 6] = sd; continue; }
+    const nl = NRM[m3] * S0 + NRM[m3 + 1] * S1 + NRM[m3 + 2] * S2, sk = SKY[m] * (1 / 255), su = SUNB[m]; N[q] = nl > 0.04 ? Math.min(1, su / (255 * nl)) : 0.6; N[q + 1] = sk / (0.55 + 0.45 * NRM[m3 + 2] * (1 / 127)); N[q + 2] = LD[m3] * il; N[q + 3] = LD[m3 + 1] * il; N[q + 4] = LD[m3 + 2] * il; N[q + 5] = sk; N[q + 6] = su;
+    if (gleich && (Math.abs(N[q] - shv) > 0.02 || Math.abs(N[q + 1] - A0) > 0.02 || Math.abs(N[q + 2] - Lr) > 0.004 || Math.abs(su - sd) > 4)) gleich = false; }
+  for (let s = 0; s < 16; s++) { const sx2 = s & 3, sy2 = s >> 2, ci = (ly + sy2) * CD + lx + sx2, pv = cr[ci], fi = f0 + sy2 * OW + sx2; if (pv < 0x1000000) { LA[fi] = 0; continue; }
+    let v = shv, a0 = A0, l0 = Lr, l1 = Lg, l2 = Lb, sy = sky, su = sd;
+    if (!gleich) { let u = (sx2 - 1.5) * 0.25, w = (sy2 - 1.5) * 0.25; const qa = u < 0 ? 21 : 35, qb = w < 0 ? 7 : 49, qc = qb + (u < 0 ? -7 : 7); u = Math.abs(u); w = Math.abs(w); const e0 = (1 - u) * (1 - w), e1 = u * (1 - w), e2 = (1 - u) * w, e3 = u * w, M = 28, G = o => N[M + o] * e0 + N[qa + o] * e1 + N[qb + o] * e2 + N[qc + o] * e3;
+      v = G(0); a0 = G(1); l0 = G(2); l1 = G(3); l2 = G(4); sy = G(5); su = G(6); }
+    let f = ALIN[pv & 255], f1 = ALIN[(pv >> 8) & 255], f2 = ALIN[(pv >> 16) & 255], r, g2, b; if (sq) { f += (s0 - f) * sq; f1 += (s1 - f1) * sq; f2 += (s2 - f2) * sq; }
+    if (pv < 0xff000000) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * v, sk = (sv >> 8) * (1 / 255) * a0; r = f * (ar * sk + su0 * sn + l0) + adr; g2 = f1 * (ag * sk + su1 * sn + l1) + adg; b = f2 * (ab * sk + su2 * sn + l2) + adb; }
+    else { r = f * (ar * sy + sr * su + l0) + adr; g2 = f1 * (ag * sy + sg * su + l1) + adg; b = f2 * (ab * sy + sb * su + l2) + adb; }
+    if (ce) { const ev = ce[ci]; if (ev) { r += (ev & 255) * ie; g2 += ((ev >> 8) & 255) * ie; b += ((ev >> 16) & 255) * ie; } }
+    LA[fi] = 1; const f3 = fi * 3; LC[f3] = r; LC[f3 + 1] = g2; LC[f3 + 2] = b; }
+}
 let CDK = new Uint8Array(0);
 function gitter(voll, fogD, bd, fw, fh, leucht) {
   const n = fw * fh; if (NG.length < n * 4) { const m = Math.ceil(n * 1.3); NG = new Float32Array(m * 4); BG = new Uint8Array(m * 4); BD = new Uint8Array(m); CDK = new Uint8Array(m); voll = true; }
@@ -352,6 +370,7 @@ function nahWorld(fullF) {
           const adr = Sr - b0r, adg = Sg - b0g, adb = Sb - b0b, o3 = oc * 3; SC[o3] = Sr; SC[o3 + 1] = Sg; SC[o3 + 2] = Sb;
           const cr = c.rgb, ce = c.emi, cs = c.sh, lx = (wx & 63) * K;
           const nlb = NRM[j] * S0 + NRM[j + 1] * S1 + NRM[j + 2] * S2, shv = nlb > 0.04 ? Math.min(1, sd / (255 * nlb)) : 0.6, A0 = sky / (0.55 + 0.45 * NRM[j + 2] * (1 / 127)), Lr = LD[j] * il, Lg = LD[j + 1] * il, Lb = LD[j + 2] * il;
+          if (K === 4) { fein4(c, i, x, wx, wy, ly, lx, fi0 - flD, OW, W, shv, A0, Lr, Lg, Lb, sky, sd, sq, s0, s1, s2, adr, adg, adb, sl); } else
           for (let s = 0; s < KK; s++) {
             const sx2 = s & K1, sy2 = s >> KS, ci = (ly + sy2) * CD + lx + sx2, pv = cr[ci], fi = fi0 - flD + sy2 * OW + sx2; if (pv < 0x1000000) { LA[fi] = 0; continue; }
             let r, gg, b;

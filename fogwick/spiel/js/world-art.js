@@ -247,9 +247,20 @@ MP.finish = function () {
     const s = (y + y0) * W + x + x0, d = y * w + x; S.dep[d] = this.dep[s]; S.sp[d] = this.sp[s]; S.sh[d] = this.sh[s]; S.wet[d] = this.wet[s];
     for (let c = 0; c < 3; c++) { S.alb[d * 3 + c] = this.alb[s * 3 + c]; S.nrm[d * 3 + c] = this.nrm[s * 3 + c]; S.emi[d * 3 + c] = this.emi[s * 3 + c]; }
   }
+  if (this.K > 2) punktLinien(S);
   polish(S);
   return S;
 };
+// FEIN: Punktlinien an Traufen und Ortgängen (jeder 2. Bildpunkt einer Kante gehört zur Nachbarfläche) glätten. Ein Punkt, dessen Nachbarn sich zu dritt einig sind, während er selbst
+// deutlich absticht, bekommt Farbe und Tiefe der Nachbarn – aber nur, wenn im Umkreis von 3 Punkten mindestens zwei gleiche solche Punkte liegen (einzelne Blüten, Nieten, Funken bleiben).
+function punktLinien(S) {
+  const w = S.w, h = S.h, n = w * h, A = new Float32Array(n * 3), dep = S.dep, von = new Int32Array(n).fill(-1), al = S.alb; for (let i = 0; i < n * 3; i++) A[i] = Math.sqrt(al[i]);
+  const df = (i, j) => { i *= 3; j *= 3; return Math.abs(A[i] - A[j]) + Math.abs(A[i + 1] - A[j + 1]) + Math.abs(A[i + 2] - A[j + 2]); }, L = [];
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const k = y * w + x; if (dep[k] < -1e8 || S.emi[k * 3] + S.emi[k * 3 + 1] + S.emi[k * 3 + 2] > 0.02) continue; const N = [k - 1, k + 1, k - w, k + w]; let nah = 0; for (const q of N) if (dep[q] < -1e8 || df(k, q) < 0.24) nah++; if (nah > 1) continue;
+    let best = -1; for (const q of N) { if (dep[q] < -1e8 || df(k, q) < 0.24) continue; let c = 0; for (const r of N) if (dep[r] > -1e8 && df(q, r) < 0.2) c++; if (c >= 3) { best = q; break; } } if (best >= 0) { von[k] = best; L.push(k); } }
+  const weg = L.filter(k => { let c = 0; const x = k % w, y = (k / w) | 0; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { if (!a && !b) continue; const X = x + a, Y = y + b; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const q = Y * w + X; if (von[q] >= 0 && df(k, q) < 0.2) c++; } return c >= 2; });
+  for (const k of weg) { const q = von[k]; dep[k] = dep[q]; S.sp[k] = S.sp[q]; S.sh[k] = S.sh[q]; S.wet[k] = S.wet[q]; for (let c = 0; c < 3; c++) { al[k * 3 + c] = al[q * 3 + c]; S.nrm[k * 3 + c] = S.nrm[q * 3 + c]; } }
+}
 // Feinschliff im fertigen Bild (kostet keine Punkte): Schatten unter Dachüberständen/Markisen/Simsen, Bodenkontakt, Licht-Kanten an Firsten,
 // Dachrändern und Hausecken, sattere Schattenseite. Arbeitet nur auf der Grundfarbe; Normalen, Tiefe und Leuchten (Fenster) bleiben unberührt.
 function polish(S) {
