@@ -55,7 +55,7 @@ const safe = (f, d) => { try { return f(); } catch (e) { return d; } };
 const jetzt = () => performance.now();
 
 // ---------- 2. Stille: diese Dateien bekommen im Kreativmodus keine Zeitgeber und keine Ereignisse ----------
-const STUMM = /\/(eroeffnungsfilm|festfilm|spurfilm|nachbarorte|besuch|brett|entscheidungen|feste|freiziel|lern|ortsschild-auftrag|reparatur|story-k2|story-k3|k3-finale|k3-bau|k3-gaeste|k3-welt|ruf|neuigkeiten|geschichten|hexe|randpfeil|fund)\.js/;
+const STUMM = /\/(eroeffnungsfilm|festfilm|spurfilm|nachbarorte|besuch|brett|entscheidungen|feste|freiziel|lern|ortsschild-auftrag|reparatur|story-k2|story-k3|k3-finale|k3-bau|k3-gaeste|k3-welt|ruf|festkalender|neuigkeiten|geschichten|hexe|randpfeil|fund)\.js/;
 const vonStumm = () => { const c = document.currentScript; return !!(c && STUMM.test(c.src || '')); };
 K.stumm = vonStumm;
 const oSI = window.setInterval, oST = window.setTimeout;
@@ -75,12 +75,12 @@ let anzeige = 0, sprung = null;
 const foto = { z: null, j: null, w: null };   // null = echt
 const ZEIT = { morgen: 0.3, mittag: 0.5, abend: 0.775, nacht: 0.93 };
 const oRAF = window.requestAnimationFrame.bind(window);
-/* Beim Sprung gehört die Rechenzeit der Stadt: das Spielbild wird nur etwa 4× je Sekunde gezeichnet (langsame Geräte seltener), nach einer Eingabe (Karte schieben, Zoom) sofort wieder jedes Mal */
+/* Beim Sprung gehört die Rechenzeit der Stadt: das Spielbild wird nur etwa 2× je Sekunde gezeichnet (langsame Geräte seltener), nach einer Eingabe (Karte schieben, Zoom) sofort wieder jedes Mal */
 let bildT = 0, handT = -1e9, zeichnen = 1, tsAlt = -1, malMs = 0; for (const ev of ['pointermove', 'wheel']) addEventListener(ev, e => { if (ev === 'wheel' || e.buttons) handT = performance.now(); }, { capture: true, passive: true });
 const einBild = (f, ts) => { const v = anzeige; anzeige = 1; try { f(ts); } finally { anzeige = v; } };
-window.requestAnimationFrame = f => { const los = ts => {
+window.requestAnimationFrame = f => { if (vonStumm()) return 0; const los = ts => {
     if (!sprung) return einBild(f, ts); const t = performance.now();
-    if (ts !== tsAlt) { tsAlt = ts; zeichnen = t - bildT > (t - handT < 250 ? 0 : Math.max(250, Math.min(1000, malMs * 4))) ? 1 : 0; if (zeichnen) malMs = 0; }
+    if (ts !== tsAlt) { tsAlt = ts; zeichnen = t - bildT > (t - handT < 250 ? 0 : Math.max(450, Math.min(1500, malMs * 6))) ? 1 : 0; if (zeichnen) malMs = 0; }
     if (!zeichnen) return void oRAF(los); einBild(f, ts); bildT = performance.now(); malMs += bildT - t; }; return oRAF(los); };
 K.echt = f => { const v = anzeige; anzeige = 0; try { return f(); } finally { anzeige = v; } };
 const winter = () => foto.j === 3 || foto.w === 'schnee';
