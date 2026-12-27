@@ -27,11 +27,11 @@ function boardX(m, y0, y1, x, z0, lines, op) { op = op || {}; const sz = op.size
 const post = (m, x, y, h, col, r) => { r = r || 0.5; B(m, x - r, y - r, 0, x + r, y + r, h, (o, u, vv) => { o.c = mulc(col, 0.9 + (vv % 2 < 0.5 ? 0.1 : 0)); }, mulc(col, 1.1)); };
 // Satteldach mit First entlang Y (Giebel vorne/hinten) – wie js/art-gross32b.js
 function gableY(m, x0, y0, x1, y1, zb, rise, ov, mat, gab, trim) { const hw = (x1 - x0) / 2, xm = (x0 + x1) / 2, s = rise / hw;
-  for (let X = x0 - ov; X <= x1 + ov + 1e-6; X += m.K > 1 ? 0.25 : 0.5) { const Z = zb + rise * (1 - Math.abs(X - xm) / hw); for (let Y = y0 - ov; Y <= y1 + ov + 1e-6; Y += 0.5) { const o = m.reset(); mat(o, Math.abs(X - xm), Y, X); o.bias = 0.3; if (Y < y0 || Y > y1 || X < x0 || X > x1) o.noH = true; m.put(X, Y, Z, X >= xm ? s : -s, 0, 1); } }
+  for (let X = x0 - ov; X <= x1 + ov + 1e-6; X += m.K > 2 ? 0.125 : m.K > 1 ? 0.25 : 0.5) { const Z = zb + rise * (1 - Math.abs(X - xm) / hw); for (let Y = y0 - ov; Y <= y1 + ov + 1e-6; Y += m.h5) { const o = m.reset(); mat(o, Math.abs(X - xm), Y, X); o.bias = 0.3; if (Y < y0 || Y > y1 || X < x0 || X > x1) o.noH = true; m.put(X, Y, Z, X >= xm ? s : -s, 0, 1); } }
   if (gab) for (const [f, pl] of [['y', y1], ['b', y0]]) F(m, f, pl, x0, x1, zb, zb + rise, (o, u, vv) => { if (vv > rise * (1 - Math.abs(u - hw) / hw) + 0.01) { o.skip = true; return; } gab(o, u, vv); }, 0);
   const ze = zb - rise * ov / hw; for (const [f, X] of [['x', x1 + ov], ['l', x0 - ov]]) F(m, f, X, y0 - ov, y1 + ov, ze - 1.2, ze - 0.4, o => { o.c = trim || P.creme; o.noH = true; }, 0.3);
-  for (const [f, Y] of [['y', y1 + ov], ['b', y0 - ov]]) for (let X = x0 - ov; X <= x1 + ov + 1e-6; X += 0.5) { const Z = zb + rise * (1 - Math.abs(X - xm) / hw); for (const t of [0.5, 1]) { const o = m.reset(); o.c = mulc(trim || P.creme, t > 0.6 ? 0.85 : 1); o.bias = 0.4; o.noH = true; m.put(X, Y, Z - t, 0, f === 'y' ? 0.6 : -0.6, 0.4); } }
-  for (let Y = y0 - ov; Y <= y1 + ov; Y += 0.5) { const o = m.reset(); mat(o, 0, Y, xm); o.c = mulc(o.c, 1.3); o.bias = 0.5; o.noH = true; m.put(xm, Y, zb + rise + 0.4, 0, 0, 1); } }
+  for (const [f, Y] of [['y', y1 + ov], ['b', y0 - ov]]) for (let X = x0 - ov; X <= x1 + ov + 1e-6; X += m.h5) { const Z = zb + rise * (1 - Math.abs(X - xm) / hw); for (const t of [0.5, 1]) { const o = m.reset(); o.c = mulc(trim || P.creme, t > 0.6 ? 0.85 : 1); o.bias = 0.4; o.noH = true; m.put(X, Y, Z - t, 0, f === 'y' ? 0.6 : -0.6, 0.4); } }
+  for (let Y = y0 - ov; Y <= y1 + ov; Y += m.h5) { const o = m.reset(); mat(o, 0, Y, xm); o.c = mulc(o.c, 1.3); o.bias = 0.5; o.noH = true; m.put(xm, Y, zb + rise + 0.4, 0, 0, 1); } }
 const slateM = (c1, c2, sd) => (o, u, Y, X) => { const r = Math.floor(u / 1.2), b = Math.floor((Y + (r % 2) * 0.8) / 1.6); o.c = mulc(mixc(c1, c2, hash(b, r, sd)), (u % 1.2) < 0.3 ? 0.78 : 0.95 + hash(b, r, sd + 1) * 0.1); o.sp = 0.25; o.sh = 20; };
 // Lastwagen mit Kasten (Länge 13 entlang X, Front +X oder −X) – wie js/art-gross32b.js
 function truck(m, x, y, col, box, txt, txtC, dir) { const yw = 4.6, fx = dir < 0 ? x : x + 9.6, bx = dir < 0 ? x + 3.4 : x;
@@ -121,7 +121,7 @@ reg('abfuellwerk', 7, 4, [66, 70, 78, 84], (m, v, lv) => {
   if (lv >= 2) { TOP(m, x1, 18, 80, 40, 2, (o, u, vv) => { o.c = mulc(P.beton, 0.92 + H2(u, vv, 4810) * 0.1); if (u > 9.2) o.c = (Math.floor(vv / 1.5) % 2) ? P.gelb : P.anthr; });
     F(m, 'x', 80, 18, 40, 0, 2, o => { o.c = mulc(P.betonD, 0.95); }, 0.2); F(m, 'y', 40, x1, 80, 0, 2, o => { o.c = mulc(P.betonD, 0.9); }, 0.2); F(m, 'b', 18, x1, 80, 0, 2, o => { o.c = mulc(P.betonD, 0.9); }, 0.2);
     for (const py of [19, 29.5, 39]) TUBE(m, [79.4, py, 2], [79.4, py, 11], 0.3, P.anthr, 0.4);
-    { const zf = 11, zb = 12.6; for (let Y = 18; Y <= 40 + 1e-6; Y += 0.5) for (let X = x1; X <= 81 + 1e-6; X += 0.5) { const t = (X - x1) / 11, o = m.reset(); o.c = mulc(ac, (Y % 2) < 0.4 ? 0.82 : 1); o.sp = 0.3; o.bias = 0.3; m.put(X, Y, zb - (zb - zf) * t, 0.14, 0, 1); }
+    { const zf = 11, zb = 12.6; for (let Y = 18; Y <= 40 + 1e-6; Y += m.h5) for (let X = x1; X <= 81 + 1e-6; X += m.h5) { const t = (X - x1) / 11, o = m.reset(); o.c = mulc(ac, (Y % 2) < 0.4 ? 0.82 : 1); o.sp = 0.3; o.bias = 0.3; m.put(X, Y, zb - (zb - zf) * t, 0.14, 0, 1); }
       F(m, 'x', 81, 18, 40, zf - 1, zf, o => { o.c = lime; }, 0.3); }
     for (const ry of [21, 31]) F(m, 'x', x1, ry, ry + 7, 2, 10, (o, u, vv, w, h) => { if (u < 0.5 || u > w - 0.5 || vv > h - 0.5) { o.c = lime; return; } o.c = mulc(P.blech, (vv % 0.8) < 0.3 ? 0.75 : 1); o.sp = 0.4; }, 0.3);
     kisten(m, x1 + 1, 24, 6, 3); kisten(m, x1 + 1, 34, 3, 5); truck(m, 92, 32, lin('#e8e0cc'), ac2, 'FIZZ', ac, 1); }

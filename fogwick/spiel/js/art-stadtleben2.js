@@ -41,16 +41,24 @@ function frame(m, dir, cx, cy, ol, oq) {
   const w = T.w = (l, q, z) => { q += (z || 0) * T.lean; return [cx + f[0] * (l - ol) + sv[0] * (q - oq), cy + f[1] * (l - ol) + sv[1] * (q - oq), (z || 0) + T.dz]; };
   T.org = (l, q) => { ol = l; oq = q; };
   const S = { F: '', u: 0, v: 0, a: 0, w: 0, h: 0, l: 0, q: 0, z: 0, u0: 0, du: 1, U(a) { return this.u0 + this.du * a; } };
-  const ex = on => { if (T.hd) m.ex = (m.ex || 0) + (on ? 1 : -1); };
+  const ex = on => { if (T.hd) m.ex = (m.ex || 0) + (on ? 1 : -1); if (m.K > 2 && !T.lean) { if (on) m.hsOn(); else m.hsOff(); } }, st5 = m.h5;   // FEIN: Abtastschritt
   // Kasten: nur die drei Flächen, die zur Kamera zeigen. side(o, s) mit s.F = 'f' vorn | 'b' hinten | 'r' rechts | 'l' links, s.a längs der Seite, s.u von links nach rechts im Bild
   T.box = (l0, q0, z0, l1, q1, z1, side, top) => {
+    if (m.K > 2 && !T.lean) {   // FEIN: Flächen punktgenau über die gemeinsamen Bauteile (world-art.js)
+      for (const [F, pl, sg, ax] of [['f', l1, 1, 0], ['b', l0, -1, 0], ['r', q1, 1, 1], ['l', q0, -1, 1]]) { const n = ax ? [sv[0] * sg, sv[1] * sg] : [f[0] * sg, f[1] * sg]; if (n[0] + n[1] <= 0) continue;
+        const a0 = ax ? l0 : q0, len = (ax ? l1 : q1) - a0, pA = ax ? w(a0, pl) : w(pl, a0), pB = ax ? w(a0 + len, pl) : w(pl, a0 + len), vor = pA[0] - pA[1] < pB[0] - pB[1], yF = n[1] > 0.5, k = yF ? 0 : 1;
+        S.F = F; S.w = len; S.h = z1 - z0; S.u0 = vor ? 0 : len; S.du = vor ? 1 : -1;
+        m.wand(yF ? 'y' : 'x', pA[1 - k], Math.min(pA[k], pB[k]), Math.max(pA[k], pB[k]), z0 + T.dz, z1 + T.dz, (o, u, v) => { const a = vor ? u : len - u; S.a = a; S.u = u; S.v = v; S.l = ax ? a0 + a : pl; S.q = ax ? pl : a0 + a; S.z = z0 + v; side(o, S); }); }
+      const tp = top === undefined ? side : top; if (tp) { S.F = 't'; S.w = l1 - l0; S.h = q1 - q0; S.u0 = 0; S.du = 1; const A = w(l0, q0, z1), Bq = w(l1, q1, z1);
+        m.deck(Math.min(A[0], Bq[0]), Math.min(A[1], Bq[1]), Math.max(A[0], Bq[0]), Math.max(A[1], Bq[1]), A[2], (o, u, v, X, Y) => { const l = cl((X - cx) * f[0] + (Y - cy) * f[1] + ol, l0, l1), q = cl((X - cx) * sv[0] + (Y - cy) * sv[1] + oq, q0, q1); S.a = l - l0; S.u = S.a; S.v = q - q0; S.l = l; S.q = q; S.z = z1; tp(o, S); }); }
+      return; }
     ex(1);
     for (const [F, pl, sg, ax] of [['f', l1, 1, 0], ['b', l0, -1, 0], ['r', q1, 1, 1], ['l', q0, -1, 1]]) {
       const n = ax ? [sv[0] * sg, sv[1] * sg] : [f[0] * sg, f[1] * sg]; if (n[0] + n[1] <= 0) continue;
       const a0 = ax ? l0 : q0, a1 = ax ? l1 : q1, len = a1 - a0, pA = ax ? w(a0, pl) : w(pl, a0), pB = ax ? w(a1, pl) : w(pl, a1), sA = pA[0] - pA[1], sB = pB[0] - pB[1];
       S.F = F; S.w = len; S.h = z1 - z0; S.u0 = sA < sB ? 0 : len; S.du = sA < sB ? 1 : -1;
-      for (const a of rng(0, len, 0.5)) for (const z of rng(z0, z1, 0.5)) { const l = ax ? a0 + a : pl, q = ax ? pl : a0 + a, o = m.reset(); S.a = a; S.u = S.u0 + S.du * a; S.v = z - z0; S.l = l; S.q = q; S.z = z; side(o, S); if (o.skip) continue; const p = w(l, q, z); m.put(p[0], p[1], p[2], n[0], n[1], 0); } }
-    const tp = top === undefined ? side : top; if (tp) { S.F = 't'; S.w = l1 - l0; S.h = q1 - q0; S.u0 = 0; S.du = 1; for (const l of rng(l0, l1, 0.5)) for (const q of rng(q0, q1, 0.5)) { const o = m.reset(); S.a = l - l0; S.u = S.a; S.v = q - q0; S.l = l; S.q = q; S.z = z1; tp(o, S); if (o.skip) continue; const p = w(l, q, z1); m.put(p[0], p[1], p[2], 0, 0, 1); } }
+      for (const a of rng(0, len, st5)) for (const z of rng(z0, z1, st5)) { const l = ax ? a0 + a : pl, q = ax ? pl : a0 + a, o = m.reset(); S.a = a; S.u = S.u0 + S.du * a; S.v = z - z0; S.l = l; S.q = q; S.z = z; side(o, S); if (o.skip) continue; const p = w(l, q, z); m.put(p[0], p[1], p[2], n[0], n[1], 0); } }
+    const tp = top === undefined ? side : top; if (tp) { S.F = 't'; S.w = l1 - l0; S.h = q1 - q0; S.u0 = 0; S.du = 1; for (const l of rng(l0, l1, st5)) for (const q of rng(q0, q1, st5)) { const o = m.reset(); S.a = l - l0; S.u = S.a; S.v = q - q0; S.l = l; S.q = q; S.z = z1; tp(o, S); if (o.skip) continue; const p = w(l, q, z1); m.put(p[0], p[1], p[2], 0, 0, 1); } }
     ex(0);
   };
   T.flat = (l0, q0, l1, q1, z, mat) => T.box(l0, q0, z, l1, q1, z, o => { o.skip = true; }, mat);
@@ -58,7 +66,7 @@ function frame(m, dir, cx, cy, ol, oq) {
   T.quad = (a, b, c, mat) => {
     const A = w(a[0], a[1], a[2]), B = w(b[0], b[1], b[2]), Cc = w(c[0], c[1], c[2]), e1 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], e2 = [Cc[0] - A[0], Cc[1] - A[1], Cc[2] - A[2]];
     let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]]; if (n[0] + n[1] + n[2] < 0) n = [-n[0], -n[1], -n[2]];
-    const L1 = Math.hypot(e1[0], e1[1], e1[2]), L2 = Math.hypot(e2[0], e2[1], e2[2]), st = 0.36; S.F = 'q'; S.w = L1; S.h = L2;
+    const L1 = Math.hypot(e1[0], e1[1], e1[2]), L2 = Math.hypot(e2[0], e2[1], e2[2]), st = st5 < 0.5 ? 0.18 : 0.36; S.F = 'q'; S.w = L1; S.h = L2;
     for (const p of rng(0, 1, st / Math.max(st, L1))) for (const r of rng(0, 1, st / Math.max(st, L2))) { const o = m.reset(); S.u = p * L1; S.v = r * L2; S.a = S.u; S.z = A[2] + e1[2] * p + e2[2] * r; mat(o, S); if (o.skip) continue; m.put(A[0] + e1[0] * p + e2[0] * r, A[1] + e1[1] * p + e2[1] * r, S.z, n[0], n[1], n[2]); }
   };
   const ax2 = (rl, rq) => f[0] ? [rl, rq] : [rq, rl];
@@ -71,11 +79,11 @@ function frame(m, dir, cx, cy, ol, oq) {
   // Rad (Achse quer): Scheibe auf der Seite zur Kamera, Lauffläche rundum; ph = Bewegungsbild (Speichen drehen)
   T.wheel = (l, qc, zc, r, wd, hub, ph, ww) => {
     const vis = sv[0] + sv[1] > 0 ? 1 : -1, qf = qc + vis * wd / 2, n = [sv[0] * vis, sv[1] * vis]; ex(1);
-    for (const dl of rng(-r, r, 0.5)) for (const dz of rng(-r, r, 0.5)) { const d = Math.hypot(dl, dz); if (d > r + 0.12) continue; const o = m.reset(), an = Math.atan2(dz, dl) + (ph ? 0.79 : 0);
+    for (const dl of rng(-r, r, st5)) for (const dz of rng(-r, r, st5)) { const d = Math.hypot(dl, dz); if (d > r + 0.12) continue; const o = m.reset(), an = Math.atan2(dz, dl) + (ph ? 0.79 : 0);
       if (d > r * 0.62) { o.c = ww && d < r * 0.84 ? WHITE : mulc(TYRE, 0.95 + (Math.floor(an * 2.6 + 9) % 2) * 0.3); o.sp = 0.1; } else { const spk = Math.abs(Math.sin(an * 2)) < 0.5; o.c = d < r * 0.2 ? mulc(hub, 0.55) : spk ? hub : mulc(hub, 0.72); o.sp = 0.6; o.sh = 30; }
       const p = w(l + dl, qf, zc + dz); m.put(p[0], p[1], p[2], n[0], n[1], 0); }
     ex(0);
-    for (let an = 0; an < 6.283; an += 0.36 / r) for (const dq of rng(-wd / 2, wd / 2, 0.5)) { const c = Math.cos(an), sn = Math.sin(an), o = m.reset(); o.c = mulc(TYRE, 0.8 + (Math.floor(an * r * 1.4 + (ph ? 0.5 : 0)) % 2) * 0.3); const p = w(l + c * r, qc + dq, zc + sn * r); m.put(p[0], p[1], p[2], f[0] * c, f[1] * c, sn); }
+    for (let an = 0; an < 6.283; an += (st5 < 0.5 ? 0.18 : 0.36) / r) for (const dq of rng(-wd / 2, wd / 2, st5)) { const c = Math.cos(an), sn = Math.sin(an), o = m.reset(); o.c = mulc(TYRE, 0.8 + (Math.floor(an * r * 1.4 + (ph ? 0.5 : 0)) % 2) * 0.3); const p = w(l + c * r, qc + dq, zc + sn * r); m.put(p[0], p[1], p[2], f[0] * c, f[1] * c, sn); }
   };
   return T;
 }

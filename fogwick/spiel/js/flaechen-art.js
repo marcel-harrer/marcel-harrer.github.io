@@ -41,12 +41,13 @@ const BLUETE = [P.rot, P.gelb, P.weiss, P.rosa, P.flieder, P.koralle, P.orange, 
 // ---------- kleine Bau-Helfer ----------
 // Kasten mit allen vier Seiten (in gedrehten Ansichten sieht man die Rückseiten)
 function B(m, x0, y0, z0, x1, y1, z1, side, top) { m.box(x0, y0, z0, x1, y1, z1, side, top || side);
+  if (m.rot && !m.rec && m.K > 2) { m.wand('b', y0, x0, x1, z0, z1, (o, u, v, X, Y, Z) => side(o, u, v, X, Y, Z, 'y')); m.wand('l', x0, y0, y1, z0, z1, (o, u, v, X, Y, Z) => side(o, u, v, X, Y, Z, 'x')); return; }   // FEIN
   if (m.rot && !m.rec) { m.ex = (m.ex || 0) + 1;
-    for (let X = x0; X <= x1 + 1e-6; X += 0.5) for (let Z = z0; Z <= z1 + 1e-6; Z += 0.5) { const o = m.reset(); side(o, x1 - X, Z - z0, X, y0, Z, 'y'); m.put(X, y0, Z, 0, -1, 0); }
-    for (let Y = y0; Y <= y1 + 1e-6; Y += 0.5) for (let Z = z0; Z <= z1 + 1e-6; Z += 0.5) { const o = m.reset(); side(o, Y - y0, Z - z0, x0, Y, Z, 'x'); m.put(x0, Y, Z, -1, 0, 0); } m.ex--; } }
+    for (let X = x0; X <= x1 + 1e-6; X += m.h5) for (let Z = z0; Z <= z1 + 1e-6; Z += m.h5) { const o = m.reset(); side(o, x1 - X, Z - z0, X, y0, Z, 'y'); m.put(X, y0, Z, 0, -1, 0); }
+    for (let Y = y0; Y <= y1 + 1e-6; Y += m.h5) for (let Z = z0; Z <= z1 + 1e-6; Z += m.h5) { const o = m.reset(); side(o, Y - y0, Z - z0, x0, Y, Z, 'x'); m.put(x0, Y, Z, -1, 0, 0); } m.ex--; } }
 const holz = (c, s, hor) => (o, u, v) => { planks(o, u, v, s, hor); o.c = mulc(mixc(o.c, c, 0.75), 1.05); };
 const lack = (c, k) => o => { o.c = c; o.sp = k == null ? 0.35 : k; o.sh = 26; };
-const laubM = (c1, c2, c3, s) => (o, t, p, X, Y, Z) => { const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), s), n2 = hash(Math.floor(Z * 2), Math.floor(X * 2 + Y), s + 1);
+const laubM = (c1, c2, c3, s) => (o, t, p, X, Y, Z) => { if (K.hd.fein()) { K.hd.laub(o, X, Y, Z, s, c1, c2, c3, 0.45, 0.84); if (p < 1.2) o.c = mulc(o.c, 1.08); return; } const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), s), n2 = hash(Math.floor(Z * 2), Math.floor(X * 2 + Y), s + 1);
   o.c = mulc(n > 0.84 ? c3 : n > 0.45 ? c2 : c1, 0.72 + n2 * 0.34 + clamp(p < 1.2 ? 0.14 : 0, 0, 1)); o.sp = 0.06; o.dn = [(n - 0.5) * 0.9, (n2 - 0.5) * 0.9, 0]; };
 function blume(m, x, y, z, c, r) { r = r || 0.6; m.ell(x, y, z, r, r, r * 0.9, (o, t, p) => { o.c = p < 1.25 ? c : P.laub; o.sp = 0.12; }); }
 function tuff(m, x, y, s, n) { for (let k = 0; k < (n || 4); k++) { const a = k * 2.4 + s, r = 0.5 + (k % 3) * 0.45; blume(m, x + Math.cos(a) * r, y + Math.sin(a) * r, 1 + (k % 2) * 0.4, pick(s + k, BLUETE), 0.55); } }
@@ -55,15 +56,15 @@ function stamm(m, x, y, h, r, birke) { kegel(m, x, y, r * 1.9, r, 0, 2.2, o => {
 function krone(m, x, y, z, s, bl, mat) { for (const [dx, dy, dz, r] of bl) m.ell(x + dx * s, y + dy * s, z + dz * s, r * s, r * s, r * s * 0.88, mat); }
 function strauch(m, x, y, r, c, s) { for (const [dx, dy, dz, k] of [[0, 0, 0.85, 1], [-0.75, 0.4, 0.6, 0.72], [0.75, -0.3, 0.65, 0.78], [0.15, 0.75, 0.5, 0.66]]) m.ell(x + dx * r, y + dy * r, dz * r + 0.1, r * k, r * k, r * k * 0.86, laubM(c[0], c[1], c[2], s)); }
 // Kegel/Kegelstumpf, dicht entlang der Mantellinie abgetastet (auch flache Dächer bleiben in HD geschlossen)
-function kegel(m, cx, cy, r0, r1, z0, h, mat) { const L = Math.hypot(r0 - r1, h), n = Math.ceil(L / 0.4), sl = (r0 - r1) / h;
-  for (let i = 0; i <= n; i++) { const k = i / n, r = r0 + (r1 - r0) * k, nt = Math.ceil(TAU * Math.max(r, 0.3) / 0.4) + 4; for (let b = 0; b < nt; b++) { const t = b / nt * TAU, c = Math.cos(t), s = Math.sin(t), o = m.reset(); mat(o, t, k, cx + c * r, cy + s * r, z0 + h * k); m.put(cx + c * r, cy + s * r, z0 + h * k, c, s, sl); } } }
+function kegel(m, cx, cy, r0, r1, z0, h, mat) { const L = Math.hypot(r0 - r1, h), sf = m.K > 2 ? 0.2 : 0.4, n = Math.ceil(L / sf), sl = (r0 - r1) / h; if (m.K > 2) m.hsOn();
+  for (let i = 0; i <= n; i++) { const k = i / n, r = r0 + (r1 - r0) * k, nt = Math.ceil(TAU * Math.max(r, 0.3) / sf) + 4; for (let b = 0; b < nt; b++) { const t = b / nt * TAU, c = Math.cos(t), s = Math.sin(t), o = m.reset(); mat(o, t, k, cx + c * r, cy + s * r, z0 + h * k); m.put(cx + c * r, cy + s * r, z0 + h * k, c, s, sl); } } if (m.K > 2) m.hsOff(); }
 // liegende Walze entlang X (Stämme, Heuballen): Mantel + beide Stirnflächen
-function walze(m, x0, x1, cy, cz, r, side, end) { const na = Math.ceil(TAU * r / 0.4) + 4;
-  for (let X = x0; X <= x1 + 1e-6; X += 0.5) for (let j = 0; j < na; j++) { const a = j / na * TAU, c = Math.cos(a), s = Math.sin(a); const o = m.reset(); side(o, a, X - x0, X, cy + c * r, cz + s * r); m.put(X, cy + c * r, cz + s * r, 0, c, s); }
-  for (const [X, nx] of [[x1, 1], [x0, -1]]) for (let dy = -r; dy <= r; dy += 0.5) for (let dz = -r; dz <= r; dz += 0.5) { const d = Math.hypot(dy, dz); if (d > r) continue; const o = m.reset(); end(o, d, Math.atan2(dz, dy)); o.bias = 0.1; m.put(X, cy + dy, cz + dz, nx, 0, 0); } }
+function walze(m, x0, x1, cy, cz, r, side, end) { const na = Math.ceil(TAU * r / (m.K > 2 ? 0.2 : 0.4)) + 4;
+  for (let X = x0; X <= x1 + 1e-6; X += m.h5) for (let j = 0; j < na; j++) { const a = j / na * TAU, c = Math.cos(a), s = Math.sin(a); const o = m.reset(); side(o, a, X - x0, X, cy + c * r, cz + s * r); m.put(X, cy + c * r, cz + s * r, 0, c, s); }
+  for (const [X, nx] of [[x1, 1], [x0, -1]]) for (let dy = -r; dy <= r; dy += m.h5) for (let dz = -r; dz <= r; dz += m.h5) { const d = Math.hypot(dy, dz); if (d > r) continue; const o = m.reset(); end(o, d, Math.atan2(dz, dy)); o.bias = 0.1; m.put(X, cy + dy, cz + dz, nx, 0, 0); } }
 // geneigte Fläche (Pultdach, Markise): Höhe läuft von zA bei y0 nach zB bei y1
-function schraeg(m, x0, y0, x1, y1, zA, zB, mat) { const sl = (zB - zA) / (y1 - y0), st = 0.4 / Math.hypot(1, sl);
-  for (let t = 0; t <= 1 + 1e-6; t += st / (y1 - y0)) for (let X = x0; X <= x1 + 1e-6; X += 0.4) { const Y = y0 + (y1 - y0) * t, o = m.reset(); mat(o, X - x0, t, X, Y); m.put(X, Y, zA + (zB - zA) * t, 0, -sl, 1); } }
+function schraeg(m, x0, y0, x1, y1, zA, zB, mat) { const sl = (zB - zA) / (y1 - y0), sf = m.K > 2 ? 0.2 : 0.4, st = sf / Math.hypot(1, sl);
+  for (let t = 0; t <= 1 + 1e-6; t += st / (y1 - y0)) for (let X = x0; X <= x1 + 1e-6; X += sf) { const Y = y0 + (y1 - y0) * t, o = m.reset(); mat(o, X - x0, t, X, Y); m.put(X, Y, zA + (zB - zA) * t, 0, -sl, 1); } }
 // Punktbild auf einer ±Y-Fläche (Schild-Schrift), Rückseite gespiegelt lesbar
 const F35 = { P: ['##.', '#.#', '##.', '#..', '#..'], A: ['.#.', '#.#', '###', '#.#', '#.#'], R: ['##.', '#.#', '##.', '#.#', '#.#'], K: ['#.#', '#.#', '##.', '#.#', '#.#'] };
 function schrift(m, y, x0, z0, txt, sc, col, back) { const rows = ['', '', '', '', '']; for (const ch of txt) for (let i = 0; i < 5; i++) rows[i] += F35[ch][i] + '.'; const W = rows[0].length - 1;
@@ -347,7 +348,7 @@ const PHC = { S: null, day: -1, ph: 0 };
 function phase() { if (API.ph != null) return API.ph; const S = window.SIM && SIM.S; if (S && S.day != null && SIM.calendar) { if (PHC.S !== S || PHC.day !== S.day) { PHC.S = S; PHC.day = S.day; PHC.ph = ((SIM.calendar().monthIndex % 12) + 12) % 12; } return PHC.ph; } return (API.jz & 3) * 3 + 1; }
 def('fl_acker', 1, 1, 34, (m, v) => { const dir = v & 1, ku = (v >> 1) & 7, st = (v >> 4) & 7, kahl = (v >> 7) & 1, sn = (v >> 8) & 1, S0 = 3400 + ((v >> 9) & 1) * 40;
   const gL = lin('#92c85a'), gW = lin('#6cac40'), gY = lin('#6aa83a'), gD = lin('#3e7a2c'), gK = lin('#78b64c'), kohlC = lin('#5aa684'), kohlR = lin('#8a4a86'), ORG = lin('#e8842a');
-  const saeule = (X, Y, h, c, sp, n, n2) => { for (let z = 0.6; z <= h + 1e-6; z += 0.5) { const o = m.reset(), tp = z > h - 0.6; o.c = tp ? (sn && n2 > 0.3 ? mulc(SNOW, 0.9 + n * 0.1) : c) : mulc(c, 0.64 + 0.22 * z / h); o.sp = sp; o.noH = true; m.put(X, Y, z, (n - 0.5) * 0.6, (n2 - 0.5) * 0.6, tp ? 1 : 0.35); } };
+  const saeule = (X, Y, h, c, sp, n, n2) => { for (let z = 0.6; z <= h + 1e-6; z += m.h5) { const o = m.reset(), tp = z > h - 0.6; o.c = tp ? (sn && n2 > 0.3 ? mulc(SNOW, 0.9 + n * 0.1) : c) : mulc(c, 0.64 + 0.22 * z / h); o.sp = sp; o.noH = true; m.put(X, Y, z, (n - 0.5) * 0.6, (n2 - 0.5) * 0.6, tp ? 1 : 0.35); } };
   for (let b = 0.25; b < 16; b += 0.5) for (let a = 0.25; a < 16; a += 0.5) { const X = dir ? b : a, Y = dir ? a : b, kc = (b % 4) - 2, ar = Math.abs(kc), ridge = Math.cos(kc * Math.PI / 4), row = Math.floor(b / 4), n = hash(Math.floor(a * 2), Math.floor(b * 2), S0 + 1), n2 = hash(Math.floor(a), row, S0 + 2);
     let c = null, h = 0, sp = 0.05;
     if (kahl) { if (!(ar < 0.5 && n > 0.9)) continue; c = mulc(gY, 0.8); h = 0.8; }
@@ -596,16 +597,16 @@ def('fl_marktstand', 1, 1, 56, (m, v) => { const typ = Math.min(5, v & 7), lv = 
   // Markise + Volant (ab Stufe 3 mit Bogenkante), Seitenkante
   schraeg(m, x0 - 0.4, yb - 0.8, x1 + 0.4, yv, zh, zv, (o, u, t) => { o.c = streif(u, 0.94 + t * 0.12); o.sp = 0.08; });
   Q(m, 'y', yv, x0 - 0.4, x1 + 0.4, zv - 1.6, zv, (o, u, z) => { const w = SW / 2, du = (u % w) - w / 2; if (lv >= 3 && z < 0.95 * (du / (w / 2)) ** 2) { o.skip = true; return; } o.c = z < 0.45 ? mulc(c1, 0.72) : streif(u, 0.8); o.bias = 0.3; });
-  for (const [x, nx] of [[x1 + 0.4, 1], [x0 - 0.4, -1]]) for (let Y = yb - 0.8; Y <= yv + 1e-6; Y += 0.5) for (let d = 0; d <= 1.2; d += 0.4) { const o = m.reset(); o.c = mulc(nx > 0 ? c2 : c1, d > 0.9 ? 0.6 : 0.78); o.noH = true; m.put(x, Y, zM(Y) - d, nx, 0, 0); }
+  for (const [x, nx] of [[x1 + 0.4, 1], [x0 - 0.4, -1]]) for (let Y = yb - 0.8; Y <= yv + 1e-6; Y += m.h5) for (let d = 0; d <= 1.2; d += (m.K > 2 ? 0.2 : 0.4)) { const o = m.reset(); o.c = mulc(nx > 0 ? c2 : c1, d > 0.9 ? 0.6 : 0.78); o.noH = true; m.put(x, Y, zM(Y) - d, nx, 0, 0); }
   if (zu) {   // kein Markttag: Plane von der Markise bis über die Auslage gezogen, Seiten zu, leere Kisten davor
     schraeg(m, x0 - 0.2, yv, x1 + 0.2, ty1 + 0.4, zv - 0.2, 2.2, (o, u, t) => { o.c = streif(u + 0.2, 0.78 + t * 0.1); if (Math.abs(t - 0.5) < 0.05 && Math.abs((u % SW) - SW / 2) < 0.3) o.c = lin('#4a3a2a'); });
     m.wallY(ty1 + 0.4, x0 - 0.2, x1 + 0.2, 0, 2.2, (o, u, z) => { o.c = streif(u + 0.2, z > 1.7 ? 0.62 : 0.7); });
-    for (const [x, nx] of [[x1 + 0.2, 1], [x0 - 0.2, -1]]) for (let Y = yb - 0.4; Y <= ty1 + 0.4 + 1e-6; Y += 0.5) { const zt = Y <= yv ? zM(Y) - 1.2 : zv - 0.2 + (2.2 - zv + 0.2) * (Y - yv) / (ty1 + 0.4 - yv); for (let Z = 0; Z <= zt; Z += 0.5) { const o = m.reset(); o.c = mulc(Z < 1 ? c1 : Math.floor((Y - yb + 0.4) / (SW * 0.75)) % 2 ? c1 : c2, 0.62 + Z / 13 * 0.12); m.put(x, Y, Z, nx, 0, 0); } }
+    for (const [x, nx] of [[x1 + 0.2, 1], [x0 - 0.2, -1]]) for (let Y = yb - 0.4; Y <= ty1 + 0.4 + 1e-6; Y += m.h5) { const zt = Y <= yv ? zM(Y) - 1.2 : zv - 0.2 + (2.2 - zv + 0.2) * (Y - yv) / (ty1 + 0.4 - yv); for (let Z = 0; Z <= zt; Z += m.h5) { const o = m.reset(); o.c = mulc(Z < 1 ? c1 : Math.floor((Y - yb + 0.4) / (SW * 0.75)) % 2 ? c1 : c2, 0.62 + Z / 13 * 0.12); m.put(x, Y, Z, nx, 0, 0); } }
     kiste(m, 2, 13.9, 0, 3.6, 2, 1.4, null, 0); kiste(m, 2.3, 14, 1.4, 3.2, 1.8, 1.3, null, 0); if (lv >= 2) fass(m, 12.8, 14.6, 1.25, 2.9, 1);
   } else {
     // Auslage: Tisch mit Stofffront, oben zum Kunden geneigt, sechs Kisten
     B(m, x0 + 0.4, ty0, 0, x1 - 0.4, ty1, zt1, (o, u, z) => { o.c = z > zt1 - 0.8 ? mulc(c1, 0.9) : mulc(c2, 0.86 + (Math.floor(u / 1.2) % 2) * 0.07); });
-    for (const [x, nx] of [[x1 - 0.4, 1], [x0 + 0.4, -1]]) for (let Y = ty0; Y <= ty1 + 1e-6; Y += 0.5) for (let Z = zt1; Z <= zT(Y) + 1e-6; Z += 0.5) { const o = m.reset(); o.c = mulc(P.holzH, 0.8); m.put(x, Y, Z, nx, 0, 0); }
+    for (const [x, nx] of [[x1 - 0.4, 1], [x0 + 0.4, -1]]) for (let Y = ty0; Y <= ty1 + 1e-6; Y += m.h5) for (let Z = zt1; Z <= zT(Y) + 1e-6; Z += m.h5) { const o = m.reset(); o.c = mulc(P.holzH, 0.8); m.put(x, Y, Z, nx, 0, 0); }
     const cw = (x1 - x0 - 0.8) / 3, kasten = (o, u, t) => { const fu = u % cw, e = fu < 0.4 || fu > cw - 0.3 || Math.abs(t - 0.5) < 0.05 || t < 0.06 || t > 0.95; o.c = typ === 2 && !e ? ((Math.floor(u / 1.1) + Math.floor(t * 5)) % 2 ? mulc(c1, 1.02) : P.weiss) : mulc(P.holzH, e ? 0.72 : 0.5); };
     m.top(x0 + 0.4, ty0, x1 - 0.4, 7, zt0, o => { o.c = mulc(P.holzH, 0.8); }); schraeg(m, x0 + 0.4, 7, x1 - 0.4, ty1, zt0, zt1, kasten);
     const pos = (c, r) => { const X = x0 + 0.4 + cw * (c + 0.5), Y = 7 + (ty1 - 7) * (r * 0.5 + 0.27); return [X, Y, zT(Y)]; };
@@ -647,7 +648,7 @@ def('fl_marktdeko', 1, 1, 30, (m, v) => { const vv = v % 5;
     for (const x of [5.2, 10.8]) m.tube([x, 11.4, 3], [x, 15, 2.2], 0.22, o => { o.c = HOLZD; }); m.tube([8, 11.2, 2.6], [8, 11.6, 0], 0.22, o => { o.c = HOLZD; });
     haufen(m, 6.6, 6, 4, 1.5, 1.5, 1.2, [ORANGE_K, lin('#e8c040')], 3795); haufen(m, 9.4, 6.6, 3.9, 1.3, 1.3, 1.1, [lin('#6aa83a'), lin('#9ad65a')], 3796); haufen(m, 7.6, 9.2, 3.9, 1.9, 1.5, 1.1, [P.rot, lin('#d8402c'), P.gelb], 3797); }
   else if (vv === 3) { topf(m, 6, 7, 1.9, 2.6, [P.rot, P.weiss, P.rosa], 1); topf(m, 10.4, 8.6, 1.4, 2, [P.gelb, P.orange], 2); topf(m, 7.4, 11.4, 1.1, 1.5, [P.flieder, lin('#5a78d0')], 3); m.ell(11.6, 5, 1.4, 1.5, 1.5, 1.5, laubM(P.hecke, P.hecke2, P.laub, 3798)); m.cyl(11.6, 5, 1.1, 0, 1, o => { o.c = lin('#b5623c'); }); }
-  else { for (const ny of [1, -1]) for (let X = 4.4; X <= 9.6 + 1e-6; X += 0.4) for (let Z = 0; Z <= 6 + 1e-6; Z += 0.4) { const u = X - 4.4, rand = u < 0.5 || u > 4.7, e = rand || Z < 1.5 || Z > 5.5; if (Z < 1.2 && !rand) continue; const d = Math.hypot(u - 2.6, Z - 3.5), o = m.reset(); o.c = e ? lin('#9a7448') : d < 1.1 ? (d < 0.5 ? P.gelb : P.weiss) : lin('#26342c'); m.put(X, 6.7 + ny * (1.5 - 0.25 * Z), Z, 0, ny, 0.25); }
+  else { for (const ny of [1, -1]) for (let X = 4.4; X <= 9.6 + 1e-6; X += (m.K > 2 ? 0.2 : 0.4)) for (let Z = 0; Z <= 6 + 1e-6; Z += (m.K > 2 ? 0.2 : 0.4)) { const u = X - 4.4, rand = u < 0.5 || u > 4.7, e = rand || Z < 1.5 || Z > 5.5; if (Z < 1.2 && !rand) continue; const d = Math.hypot(u - 2.6, Z - 3.5), o = m.reset(); o.c = e ? lin('#9a7448') : d < 1.1 ? (d < 0.5 ? P.gelb : P.weiss) : lin('#26342c'); m.put(X, 6.7 + ny * (1.5 - 0.25 * Z), Z, 0, ny, 0.25); }
     haufen(m, 11.6, 9.6, 1.1, 1.5, 1.5, 1.25, [ORANGE_K, lin('#f0a040')], 3799); haufen(m, 9.6, 11.8, 0.8, 1.1, 1.1, 0.9, [lin('#e8c040'), ORANGE_K], 3800); haufen(m, 12.6, 12.2, 0.7, 0.9, 0.9, 0.8, [lin('#5a8a3a'), lin('#8ab850')], 3801); } });
 // Musikanten-Ecke (Stufe 4): rundes Podest, Lichterkette, Notenständer; an Markttagen spielt einer Ziehharmonika. v Bit 0 = es wird gespielt
 def('fl_musikecke', 1, 1, 50, (m, v) => { const an = v & 1, cx = 8, cy = 8;

@@ -13,11 +13,12 @@ const ORANGE = lin('#e8822a'), ORANGED = lin('#b85a14'), NAVY = lin('#27406e'), 
 
 // ---------- Werkzeug ----------
 // Fläche Punkt für Punkt (0,5 Einheiten): f = 'y' (+Y-Wand), 'x' (+X-Wand), 'Y' (Rückseite −Y), 'X' (Rückseite −X). u läuft im Bild von links nach rechts.
-function F(m, f, pl, a, z, w, h, bias, fn, st) { if (m.rec) return; st = st || 0.5; a = R2(a) / 2; z = R2(z) / 2; pl = R2(pl) / 2; const nu = Math.round(w / st), nv = Math.round(h / st);   // alles auf dem Halb-Raster: sonst verliert feine Schrift in gedrehten Ansichten Punkte
+function F(m, f, pl, a, z, w, h, bias, fn, st) { if (m.rec) return; st = st || 0.5; a = R2(a) / 2; z = R2(z) / 2; pl = R2(pl) / 2; if (m.K > 2 && st === 0.5) return WART.K2.hd.faceE(m, f, pl, a, z, w, h, bias, (o, iu, iv, nu, nv) => fn(o, iu / 2, iv / 2, iu, iv, nu, nv), 1); const nu = Math.round(w / st), nv = Math.round(h / st);   // alles auf dem Halb-Raster: sonst verliert feine Schrift in gedrehten Ansichten Punkte
   for (let iu = 0; iu <= nu; iu++) for (let iv = 0; iv <= nv; iv++) { const o = m.reset(); o.bias = bias; o.fine = true; o.noH = true; fn(o, iu * st, iv * st, iu, iv, nu, nv); if (o.skip) continue; const Z = z + iv * st;
     if (f === 'y') m.put(a + iu * st, pl, Z, 0, 1, 0); else if (f === 'x') m.put(pl, a + (nu - iu) * st, Z, 1, 0, 0); else if (f === 'Y') m.put(a + (nu - iu) * st, pl, Z, 0, -1, 0); else m.put(pl, a + iu * st, Z, -1, 0, 0); } }
 // Deckfläche Punkt für Punkt
 function T(m, x0, y0, w, d, z, bias, fn) { if (m.rec) return; x0 = R2(x0) / 2; y0 = R2(y0) / 2; const nx = R2(w), ny = R2(d);
+  if (m.K > 2) return WART.K2.hd.topE(m, x0, y0, w, d, z, bias, (o, ix, iy, nx, ny) => fn(o, ix / 2, iy / 2, ix, iy, nx, ny), 1);
   for (let iy = 0; iy <= ny; iy++) for (let ix = 0; ix <= nx; ix++) { const o = m.reset(); o.bias = bias; o.fine = true; o.noH = true; fn(o, ix / 2, iy / 2, ix, iy, nx, ny); if (o.skip) continue; m.put(x0 + ix * 0.5, y0 + iy * 0.5, z, 0, 0, 1); } }
 // Zeichen-Bild auf einer Wand. rows: 1 Zeichen = 1 Einheit (normal); in HD wird es kantengeglättet verdoppelt (oder rowsHD: 1 Zeichen = 1 feiner Punkt).
 function pic(m, f, pl, a, z, rows, pal, bias, rowsHD) { const hd = m.K > 1, R = hd ? (rowsHD || (rows._hd || (rows._hd = HD.epx(rows)))) : rows, Hh = R.length, Wd = Math.max(...R.map(r => r.length)), st = hd ? 0.5 : 1;   // normal: genau 1 Punkt je Zeichen (ganze Schritte) → auch gedreht und von hinten sauber
@@ -45,8 +46,8 @@ const vsiding = (col, s, w) => hdOn() ? HD.mVSiding(col, s, w) : (o, u, v) => { 
 const blech = (col, s, rust) => (o, u, v, X, Y, Z, f) => { const k = (u % 2) * Math.PI; let c = mulc(col, 0.84 + 0.16 * Math.cos(k)); if (rust !== 0 && fbm(u * 0.5, v * 0.07, s, 2) > 0.74) c = mixc(c, P.rost, 0.35); o.c = c; const d = Math.sin(k) * 0.45; o.dn = f === 'x' ? [0, d, 0] : [d, 0, 0]; o.sp = 0.35; o.sh = 20; };
 const rKies = (col, s) => (o, u, v, X, Y) => { o.c = mulc(col, 0.84 + hash(Math.floor(X * 2), Math.floor(Y * 2), s) * 0.3); o.sp = 0.04; };
 const rBlech = (col, s) => (o, u, v) => { const k = (v % 3); o.c = mulc(col, k < 0.5 ? 0.72 : 0.94 + hash(Math.floor(v / 3), Math.floor(u / 6), s) * 0.1); o.sp = 0.4; o.sh = 24; };
-const ASPH = (o, u, v, X, Y) => { o.c = mulc(P.asphalt, 0.9 + hash(Math.floor(X * 2), Math.floor(Y * 2), 815) * 0.2); };
-const GRAVEL = (o, u, v, X, Y) => { o.c = mulc(hash(Math.floor(X * 2), Math.floor(Y * 2), 813) > 0.5 ? P.kies : P.kies2, 0.9 + hash(Math.floor(X * 3), Math.floor(Y * 3), 814) * 0.2); };
+const ASPH = (o, u, v, X, Y) => { if (WART.K2.hd.fein()) return WART.K2.hd.asph(o, X, Y, P.asphalt, 815); o.c = mulc(P.asphalt, 0.9 + hash(Math.floor(X * 2), Math.floor(Y * 2), 815) * 0.2); };
+const GRAVEL = (o, u, v, X, Y) => { if (WART.K2.hd.fein()) return WART.K2.hd.kies(o, X, Y, P.kies, P.kies2, 813); o.c = mulc(hash(Math.floor(X * 2), Math.floor(Y * 2), 813) > 0.5 ? P.kies : P.kies2, 0.9 + hash(Math.floor(X * 3), Math.floor(Y * 3), 814) * 0.2); };
 const LAWN = (o, u, v, X, Y) => { const s = Math.floor((X + Y) / 3) % 2; o.c = mulc(s ? P.rasen : P.rasen2, 0.92 + hash(Math.floor(X * 2), Math.floor(Y * 2), 811) * 0.16); if (hdOn()) HD.lawn(o, X, Y); };
 const PAVE = (o, u, v, X, Y) => { if (hdOn()) return HD.pave(o, X, Y); const e = (Math.floor(X) % 3 === 0) || (Math.floor(Y) % 3 === 0); o.c = mulc(P.stein, e ? 0.78 : 0.95 + hash(Math.floor(X / 3), Math.floor(Y / 3), 812) * 0.12); };
 const BETON = s => (o, u, v, X, Y) => { o.c = mulc(P.beton, 0.86 + hash(Math.floor(X * 2), Math.floor(Y * 2), s) * 0.16); if ((X % 8) < 0.5 || (Y % 8) < 0.5) o.c = mulc(o.c, 0.78); o.sp = 0.06; };
@@ -81,7 +82,7 @@ function draht(m, pts, h) { const pc = o => { o.c = ZINK; o.sp = 0.5; o.sh = 24;
     for (const f of alongX ? ['y', 'Y'] : ['x', 'X']) F(m, f, pl, a0, 0.4, w, h - 0.4, 0.1, (o, u, v, iu, iv, nu, nv) => { const top = iv >= nv - (m.K > 1 ? 0 : 1); if (m.K > 1 ? !(top || (iu + iv) % 4 === 0 || (iu - iv + 400) % 4 === 0) : !(top || iv % 3 === 1)) { o.skip = true; return; } o.c = mulc(ZINK, top ? 1.05 : 0.8); o.sp = 0.4; }); } }
 function wheel(m, ax, cx, cy, cz, r, t, hub) { const face = (o, d, an) => { if (d > r * 0.55) { o.c = mulc(TYRE, 0.9 + (Math.floor(an * 4) % 2) * 0.25); o.sp = 0.1; } else { o.c = d < r * 0.2 ? mulc(hub, 0.6) : hub; o.sp = 0.5; o.sh = 30; } };
   if (ax === 'y') K.disc(m, 'y', cy, cx, cz, r, face); else K.disc(m, 'x', cx, cy, cz, r, face);
-  for (let an = 0; an < 6.283; an += 0.4 / r) for (let d = 0; d <= t; d += 0.5) { const o = m.reset(); o.c = mulc(TYRE, 0.85 + (Math.floor(an * r) % 2) * 0.25); const c = Math.cos(an), s = Math.sin(an); if (ax === 'y') m.put(cx + c * r, cy - d, cz + s * r, c, 0, s); else m.put(cx - d, cy + c * r, cz + s * r, 0, c, s); } }
+  for (let an = 0; an < 6.283; an += (m.K > 2 ? 0.4 / 2 : 0.4) / r) for (let d = 0; d <= t; d += m.h5) { const o = m.reset(); o.c = mulc(TYRE, 0.85 + (Math.floor(an * r) % 2) * 0.25); const c = Math.cos(an), s = Math.sin(an); if (ax === 'y') m.put(cx + c * r, cy - d, cz + s * r, c, 0, s); else m.put(cx - d, cy + c * r, cz + s * r, 0, c, s); } }
 // Haufen (Sand, Streusalz, Splitt): unregelmäßiger Hügel mit Körnung, heller Kuppe und dunklem Fuß
 function pile(m, cx, cy, rx, ry, h, c1, c2, s, soft) { const k = soft || 1; m.ell(cx, cy, 0, rx, ry, h, (o, t, p, X, Y, Z) => { const g = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), s); o.c = mulc(mixc(c2, c1, Math.min(1, Z / h + 0.25)), 1 - 0.11 * k + g * 0.22 * k); if (g > 0.93) o.c = mulc(c1, 1.1); o.sp = 0.1; o.dn = [(g - 0.5) * 0.5 * k, (hash(Math.floor(Z * 2), Math.floor(X * 2), s + 1) - 0.5) * 0.5 * k, 0]; },
   (t, p) => 0.86 + 0.14 * Math.sin(t * 3 + s) * Math.sin(p * 2) + 0.07 * Math.sin(t * 7 + s * 2), 0.2); }
@@ -100,7 +101,7 @@ function ladder(m, a, b, w, dir, col) { const c = o => { o.c = col || ZINK; o.sp
   const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(2, Math.round(L / 1.6)); for (let k = 1; k < n; k++) { const t = k / n, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; m.tube(p, [p[0] + d[0], p[1] + d[1], p[2]], 0.18, c); } }
 // Kabeltrommel (liegend auf der Seite stehend): zwei Holzscheiben, dazwischen das aufgewickelte Kabel
 function drum(m, x, y, r, col) { const wd = r * 0.9;
-  for (const yy of [y, y + wd]) { for (let an = 0; an < 6.283; an += 0.32 / r) for (let d = 0; d <= 0.5; d += 0.5) { const o = m.reset(); o.c = mulc(HOLZ, 0.8); const c = Math.cos(an), s = Math.sin(an); m.put(x + c * r, yy - d, r + s * r, c, 0, s); } }
+  for (const yy of [y, y + wd]) { for (let an = 0; an < 6.283; an += (m.K > 2 ? 0.32 / 2 : 0.32) / r) for (let d = 0; d <= 0.5; d += m.h5) { const o = m.reset(); o.c = mulc(HOLZ, 0.8); const c = Math.cos(an), s = Math.sin(an); m.put(x + c * r, yy - d, r + s * r, c, 0, s); } }
   K.disc(m, 'y', y + wd, x, r, r, (o, d, an) => { o.c = d < r * 0.22 ? P.anthr : mulc(HOLZ, 0.92 + (Math.floor(an * 2.5 + 9) % 2) * 0.12); if (d > r * 0.82) o.c = mulc(HOLZ, 0.75); });
   for (let an = 0; an < 6.283; an += 0.3 / r) for (let d = 0.5; d < wd; d += 0.5) { const o = m.reset(), rr = r * 0.68; o.c = mulc(col || DARK, 0.85 + (Math.round(d * 2) % 2) * 0.3); o.sp = 0.3; const c = Math.cos(an), s = Math.sin(an); m.put(x + c * rr, y + d, r + s * rr, c, 0, s); } }
 // Rohr-Regal: A-Bock mit liegenden Rohren (Kupfer, Stahl, blaues Kunststoff), Länge entlang X
@@ -187,7 +188,7 @@ function signStack(m, x, y) { const pal = { r: P.rot, w: P.weiss, b: P.blau, y: 
 function saltSilo(m, x, y, r, h, col) { const z0 = 6.5;
   for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) m.tube([x + dx * r * 0.72, y + dy * r * 0.72, 0], [x + dx * r * 0.72, y + dy * r * 0.72, z0 + 1], 0.35, o => { o.c = P.blechD; o.sp = 0.4; });
   m.cone(x, y, 0.8, r, z0 - 3, 3, o => { o.c = mulc(col, 0.8); o.sp = 0.4; });
-  for (let an = 0; an < 6.283; an += 0.42 / r) for (let Z = z0; Z <= z0 + h; Z += 0.5) { const o = m.reset(), c = Math.cos(an), s = Math.sin(an), band = (Z - z0) % 6 < 0.5; o.c = mulc(col, (band ? 0.72 : 0.9 + 0.1 * Math.cos(an * 3)) * (0.96 + hash(Math.floor(an * 5), Math.floor(Z), 3111) * 0.08)); o.sp = 0.5; o.sh = 30; if (Z > z0 + h - 3.2 && Z < z0 + h - 1.4) o.c = ORANGE; m.put(x + c * r, y + s * r, Z, c, s, 0); }
+  for (let an = 0; an < 6.283; an += (m.K > 2 ? 0.42 / 2 : 0.42) / r) for (let Z = z0; Z <= z0 + h; Z += m.h5) { const o = m.reset(), c = Math.cos(an), s = Math.sin(an), band = (Z - z0) % 6 < 0.5; o.c = mulc(col, (band ? 0.72 : 0.9 + 0.1 * Math.cos(an * 3)) * (0.96 + hash(Math.floor(an * 5), Math.floor(Z), 3111) * 0.08)); o.sp = 0.5; o.sh = 30; if (Z > z0 + h - 3.2 && Z < z0 + h - 1.4) o.c = ORANGE; m.put(x + c * r, y + s * r, Z, c, s, 0); }
   m.ell(x, y, z0 + h, r, r, 2.2, o => { o.c = mulc(col, 1.05); o.sp = 0.55; o.sh = 30; }, null, z0 + h);
   m.tube([x, y, z0 + h + 2], [x, y, z0 + h + 3.4], 0.5, o => { o.c = P.blechD; });
   ladder(m, [x + r * 0.2, y + r + 0.25, 1], [x + r * 0.2, y + r + 0.25, z0 + h + 0.6], 1.4, 'x', P.anthr);
@@ -217,9 +218,9 @@ function bauhof(lv) { return (m, v) => {
     door(m, y1, 9, 5, 7.4, { col: P.braunD, fr: P.creme, dbl: 1, step: 0 }); win(m, 'y', y1, 16.2, 3.6, 3.4, 3.4, { bars: 2, fr: P.creme, lit: 0.7 });
     // Schleppdach auf Pfosten: Schubkarre, Bretter, Werkzeug an der Schuppenwand
     for (const [px, py] of [[31, 12.4], [31, 4.4], [22.6, 12.4]]) m.tube([px, py, 0], [px, py, 7], 0.4, mFlat(C.wood));
-    for (let Y = 3.6; Y <= 13.2; Y += 0.5) for (let X = 22; X <= 32; X += 0.5) { const o = m.reset(), z = 8.4 - (X - 22) * 0.14; rBlech(P.blechD, 3145)(o, Y, X); o.bias = 0.2; if (X > 31.5 || Y > 12.8) o.noH = true; m.put(X, Y, z, 0.14, 0, 1); }
-    for (let Y = 3.6; Y <= 13.2; Y += 0.5) for (const t of [0, 0.5]) { const o = m.reset(); o.c = mulc(P.blechD, 0.6); o.noH = true; m.put(32, Y, 7 - t, 1, 0, 0.2); }
-    for (let X = 22; X <= 32; X += 0.5) for (const t of [0, 0.5]) { const o = m.reset(); o.c = mulc(P.blechD, 0.7); o.noH = true; m.put(X, 13.2, 8.4 - (X - 22) * 0.14 - 0.4 - t, 0, 1, 0.2); }
+    for (let Y = 3.6; Y <= 13.2; Y += m.h5) for (let X = 22; X <= 32; X += m.h5) { const o = m.reset(), z = 8.4 - (X - 22) * 0.14; rBlech(P.blechD, 3145)(o, Y, X); o.bias = 0.2; if (X > 31.5 || Y > 12.8) o.noH = true; m.put(X, Y, z, 0.14, 0, 1); }
+    for (let Y = 3.6; Y <= 13.2; Y += m.h5) for (const t of [0, 0.5]) { const o = m.reset(); o.c = mulc(P.blechD, 0.6); o.noH = true; m.put(32, Y, 7 - t, 1, 0, 0.2); }
+    for (let X = 22; X <= 32; X += m.h5) for (const t of [0, 0.5]) { const o = m.reset(); o.c = mulc(P.blechD, 0.7); o.noH = true; m.put(X, 13.2, 8.4 - (X - 22) * 0.14 - 0.4 - t, 0, 1, 0.2); }
     barrow(m, 25, 7); for (let k = 0; k < 3; k++) m.box(24, 10.6, k * 0.8, 30, 12.2, k * 0.8 + 0.7, (o, u) => { o.c = mulc(C.straw, 0.82 + (k % 2) * 0.14); }, (o, u, vv) => { o.c = mulc(C.straw, (Math.floor(vv / 0.8) % 2) ? 0.92 : 1.06); });
     m.tube([22.5, 6, 0], [22.2, 5.4, 7.6], 0.25, mFlat(HOLZ)); m.tube([22.5, 8, 0], [22.2, 7.6, 7], 0.25, mFlat(HOLZ)); m.box(22.1, 7.2, 6.6, 22.5, 8.4, 7.8, mFlat(P.blech));
     // Sandhaufen mit Schaufel, Hütchen, Bake, Schilder am Zaun
@@ -316,10 +317,10 @@ function handwerk(lv) { return (m, v) => {
     const zr = Y => wh1 - 3.4 + (Y - y0) * 0.3;   // Dachhöhe: steigt zur Straße hin
     const wall = (o, u, vv, X, Y, Z) => { wallM(o, u, vv, X, Y, Z); if (Z < 2) o.c = mulc(P.betonD, 0.95); };
     m.wallY(y1, x0, x1, 0, zr(y1), wall);
-    for (let Y = y0; Y <= y1 + 1e-6; Y += 0.5) for (let Z = 0; Z <= zr(Y) + 1e-6; Z += 0.5) { const o = m.reset(); wall(o, y1 - Y, Z, x1, Y, Z); m.put(x1, Y, Z, 1, 0, 0); }
-    for (let Y = y0 - 0.8; Y <= y1 + 1.2 + 1e-6; Y += 0.5) for (let X = x0 - 0.8; X <= x1 + 0.8 + 1e-6; X += 0.5) { const o = m.reset(); rBlech(P.blechD, 3223)(o, X, Y); o.bias = 0.3; if (X < x0 || X > x1 || Y < y0 || Y > y1) o.noH = true; m.put(X, Y, zr(Y) + 0.4, 0, -0.3, 1); }
-    for (let X = x0 - 0.8; X <= x1 + 0.8; X += 0.5) for (const t of [0, 0.5]) { const o = m.reset(); o.c = t ? mulc(P.blechD, 0.6) : ZINK; o.noH = true; o.bias = 0.3; m.put(X, y1 + 1.2, zr(y1 + 1.2) + 0.3 - t, 0, 1, 0.2); }
-    for (let Y = y0 - 0.8; Y <= y1 + 1.2; Y += 0.5) for (const t of [0, 0.5]) { const o = m.reset(); o.c = mulc(P.blechD, t ? 0.55 : 0.75); o.noH = true; o.bias = 0.3; m.put(x1 + 0.8, Y, zr(Y) + 0.3 - t, 1, 0, 0.2); }
+    for (let Y = y0; Y <= y1 + 1e-6; Y += m.h5) for (let Z = 0; Z <= zr(Y) + 1e-6; Z += m.h5) { const o = m.reset(); wall(o, y1 - Y, Z, x1, Y, Z); m.put(x1, Y, Z, 1, 0, 0); }
+    for (let Y = y0 - 0.8; Y <= y1 + 1.2 + 1e-6; Y += m.h5) for (let X = x0 - 0.8; X <= x1 + 0.8 + 1e-6; X += m.h5) { const o = m.reset(); rBlech(P.blechD, 3223)(o, X, Y); o.bias = 0.3; if (X < x0 || X > x1 || Y < y0 || Y > y1) o.noH = true; m.put(X, Y, zr(Y) + 0.4, 0, -0.3, 1); }
+    for (let X = x0 - 0.8; X <= x1 + 0.8; X += m.h5) for (const t of [0, 0.5]) { const o = m.reset(); o.c = t ? mulc(P.blechD, 0.6) : ZINK; o.noH = true; o.bias = 0.3; m.put(X, y1 + 1.2, zr(y1 + 1.2) + 0.3 - t, 0, 1, 0.2); }
+    for (let Y = y0 - 0.8; Y <= y1 + 1.2; Y += m.h5) for (const t of [0, 0.5]) { const o = m.reset(); o.c = mulc(P.blechD, t ? 0.55 : 0.75); o.noH = true; o.bias = 0.3; m.put(x1 + 0.8, Y, zr(Y) + 0.3 - t, 1, 0, 0.2); }
     door(m, y1, dx - 2, 4, 8, { col: band, fr: P.weiss, glass: 1, stepC: P.beton, glow: P.warm });
     F(m, 'y', y1 + 0.2, 14, 0, 9, 8.4, 0.25, (o, u, vv) => { const e = u < 0.5 || u > 8.5 || vv > 7.9; if (e) { o.c = P.weiss; return; }
       if (vv < 4.6) { o.c = mulc(DARK, 1.3 + vv * 0.1); o.e = E(P.warm, 0.2 + vv * 0.07); if (vv > 1.6 && vv < 2.2 && u > 1 && u < 8) o.c = mulc(HOLZ, 0.7); else if (vv < 1.6 && (Math.abs(u - 1.6) < 0.3 || Math.abs(u - 7.4) < 0.3)) o.c = mulc(HOLZ, 0.5); else if (vv >= 2.2 && vv < 3.4 && u > 2 && u < 3.6) { o.c = P.rot; o.e = E(P.warm, 0.3); } else if (vv >= 2.2 && vv < 2.8 && u > 5 && u < 7) { o.c = KUPFER; o.e = E(P.warm, 0.3); } return; }
@@ -336,7 +337,7 @@ function handwerk(lv) { return (m, v) => {
     m.wallX(x1, y0, y1, 0, wh, wall); m.wallY(y1, x0, x1, 0, wh, wall); flat(m, x0, y0, x1, y1, wh, 1.2, rKies(P.kies, 3224), mFlat(mulc(band, 1.1)));
     door(m, y1, dx - 2, 4, 8, { col: band, fr: P.weiss, glass: 2, stepC: P.beton, glow: P.warm });
     showWin(m, y1, 9.5, 2.5, 20, 6, lv); win(m, 'x', x1, y0 + 3, 3, 5.4, 5, { bars: 1, fr: P.weiss, sill: 0, lit: 0.6 });
-    for (let t = 0; t <= 1.0001; t += 0.14) for (let A = 2.5; A <= 30 + 1e-6; A += 0.5) { const o = m.reset(); o.c = mulc(Math.floor((A - 2.5) / 2) % 2 ? P.weiss : band, 0.92 + t * 0.14); o.bias = 0.45; o.noH = true; m.put(A, y1 + t * 2.6, 8.8 - t * 1.2, 0, 1.2, 2.6); }
+    for (let t = 0; t <= 1.0001; t += 0.14) for (let A = 2.5; A <= 30 + 1e-6; A += m.h5) { const o = m.reset(); o.c = mulc(Math.floor((A - 2.5) / 2) % 2 ? P.weiss : band, 0.92 + t * 0.14); o.bias = 0.45; o.noH = true; m.put(A, y1 + t * 2.6, 8.8 - t * 1.2, 0, 1.2, 2.6); }
     K.Q(m, 'y', y1 + 2.6, 2.5, 30, 6.6, 7.6, (o, u, vv) => { o.c = mulc(Math.floor(u / 2) % 2 ? P.weiss : band, vv < 0.5 && Math.floor(u) % 2 ? 0.62 : 0.86); o.bias = 0.5; o.noH = true; });
     if (fl > 1) { for (const wx of [3.5, 9.5, 21.5, 27]) win(m, 'y', y1, wx, wh1 + 3, 3.5, 4.5, { bars: 2, fr: P.weiss, sill: P.stein, lit: hash(wx, 3, 3231) < 0.6 ? 0.9 : 0.15, light: wx < 5 ? 0.5 : 0, box: wx > 20 && wx < 25 }); win(m, 'x', x1, y0 + 4, wh1 + 3, 4.5, 4.5, { bars: 2, fr: P.weiss, sill: P.stein, lit: 0.5 }); }
     // Schrift: Blende „ELECTRIC“, Dach-Tafel „PLUMBING“ (ab Stufe 3 Neon), dazwischen das „&“ im runden Schildchen
