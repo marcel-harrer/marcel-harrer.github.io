@@ -12,17 +12,17 @@ let LS = null; try { LS = window.localStorage; } catch (e) { LS = null; }
 const roh = { get: SP.getItem, set: SP.setItem, del: SP.removeItem };
 const devAn = () => { try { return !window.FOGWICK_DEMO && !!LS && roh.get.call(LS, 'fogwick_dev') === '1'; } catch (e) { return false; } };
 const hatStadt = () => { try { return !!LS && roh.get.call(LS, KSAVE) !== null; } catch (e) { return false; } };
-const url = neu => location.pathname + '?kreativ=1' + (neu ? '&new=1&mode=free&ok=1' : '');
+const url = neu => location.pathname + '?kreativ=' + (neu ? 'neu' : '1');
 const K = window.KREATIV = { an: false, get frei() { return devAn(); }, get vorhanden() { return hatStadt(); }, SAVE: KSAVE,
   start(neu) { try { window.G && G.save && G.save(true); } catch (e) { /* egal */ } location.href = url(neu); } };
 
 // ---------- 1. Start ----------
 let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
-if (q.get('kreativ') !== '1') return;
+const NEU = q.get('kreativ') === 'neu'; if (NEU) q.set('kreativ', '1'); else if (q.get('kreativ') !== '1') return;   /* „neu“ statt new=1 in der Adresse: lädt diese Datei einmal nicht, wird nie eine normale Stadt ersetzt */
 const setzeUrl = () => { const r = q.toString(); try { history.replaceState(null, '', location.pathname + (r ? '?' + r : '')); } catch (e) { /* egal */ } };
 if (!devAn()) { for (const k of ['kreativ', 'new', 'mode', 'diff', 'ok']) q.delete(k); setzeUrl(); return; }   // nicht freigeschaltet: wie ein normaler Aufruf, löscht nie etwas
 if (q.get('new') === '1' && hatStadt() && q.get('ok') !== '1') { q.delete('new'); q.delete('mode'); }   // vorhandene Kreativstadt nie ohne bestätigte Rückfrage ersetzen
-if (!hatStadt()) { q.set('new', '1'); q.set('mode', 'free'); }
+if (NEU || !hatStadt()) { q.set('new', '1'); q.set('mode', 'free'); }
 q.delete('ok'); setzeUrl();
 K.an = true;
 

@@ -429,7 +429,7 @@ const K_KREA = 'fogwick_kreativ_v1', kreaOk = () => !window.FOGWICK_DEMO && ls.g
 function kreaMal() { const o = kreaOk(); $('mKrea').hidden = $('bKrea').hidden = !o; $('pMode').classList.toggle('drei', o); $('mKreaGo').textContent = T(ls.get(K_KREA) ? 'open2' : 'start'); }
 function kreaInfo() { let i = ''; try { const s = (window.FWSPEICHER && FWSPEICHER.kopf(ls.get(K_KREA))) || {}; i = fill(T('dayN'), { d: (s.day | 0) + 1 }) + ', ' + fill(T('pop'), { p: s.pop | 0 }); } catch (e) { i = '–'; } return fill(T('kreaInfo'), { i }); }
 let kreaAsk = 0; const kreaT = () => { $('kreaNewT').textContent = T(kreaAsk ? 'kreaAsk' : 'kreaNew'); $('bKreaNew').classList.toggle('pri', !!kreaAsk); paintIcons($('pKrea')); };
-const kreaNeu = () => { close(true); insSpiel(GAME + '?kreativ=1&new=1&mode=free&ok=1'); };
+const kreaNeu = () => { close(true); insSpiel(GAME + '?kreativ=neu'); };
 function kreaAuf() { if (!kreaOk()) return; if (!ls.get(K_KREA)) return kreaNeu(); kreaAsk = 0; $('kreaInfo').textContent = kreaInfo(); kreaT(); blip(); open('pKrea'); }
 on('mKrea', () => { if (performance.now() - modeT < 700) return; kreaAuf(); });
 on('bKrea', () => { if (performance.now() - openT < 300) return; kreaAuf(); });
