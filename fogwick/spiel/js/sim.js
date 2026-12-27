@@ -2683,9 +2683,9 @@ function buildingInfo(b) {
 
 // ---------- Speichern ----------
 // Leistung: Auto-Speichern im Leerlauf (requestIdleCallback), alle 60 s und beim Tageswechsel
-let saveP = 0; const saveSoon = () => { if (saveP) return; saveP = 1; let w = 0; const go = () => { if (((window.FAM && FAM.busy()) || dayPipe) && w++ < 30) { setTimeout(go, 120); return; }   /* TEMPO: auch der Tageswechsel */ saveP = 0; save(); };   /* FAM: erst speichern, wenn der Familien-Tag fertig ist (sonst flush = Ruckler) */ if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2000 }); else setTimeout(go, 0); };
+let saveP = 0; const saveSoon = () => { if (saveP) return; saveP = 1; let w = 0; const go = () => { if (((window.FAM && FAM.busy()) || dayPipe) && w++ < 30) { setTimeout(go, 120); return; }   /* TEMPO: auch der Tageswechsel */ saveP = 0; if (KRA() && KREATIV.sparen()) return; /* 34-KREATIV: nur das automatische Speichern wird beim Vorspulen gedrosselt */ save(); };   /* FAM: erst speichern, wenn der Familien-Tag fertig ist (sonst flush = Ruckler) */ if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2000 }); else setTimeout(go, 0); };
 let dayQ = [], dayN = 0;
-function save(sofort) { /* 34-KREATIV */ if (KRA() && KREATIV.sparen(sofort === true)) return;   // 32-SPEICHER: gepackt über js/speicher.js (gestaffelt, sofort=true packt sofort); ohne speicher.js wie früher
+function save(sofort) {   // 32-SPEICHER: gepackt über js/speicher.js (gestaffelt, sofort=true packt sofort); ohne speicher.js wie früher
   const mach0 = () => {   /* 34-KREATIV: Hülle unten */
     dayFlush(); baseFlush();   // TEMPO: angefangener Tageswechsel / Stimmungs-Häppchen zuerst fertig
     if (window.FAM && FAM.busy()) try { FAM.flush(); } catch (e) { try { FAM.reset(); } catch (e2) { /* egal */ } }   // FAM: Rest des Familien-Tags vor dem Speichern

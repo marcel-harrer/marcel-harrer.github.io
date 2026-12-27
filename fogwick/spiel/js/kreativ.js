@@ -16,6 +16,11 @@ const url = neu => location.pathname + '?kreativ=1' + (neu ? '&new=1&mode=free&o
 const K = window.KREATIV = { an: false, get frei() { return devAn(); }, get vorhanden() { return hatStadt(); }, SAVE: KSAVE,
   start(neu) { try { window.G && G.save && G.save(true); } catch (e) { /* egal */ } location.href = url(neu); } };
 
+// Platz-Reserve: solange die Kreativstadt läuft, hält ein Füller Speicher frei, den sie selbst nicht belegen kann. Das normale Spiel und das Hauptmenü
+// löschen ihn zuerst – normale Städte haben dadurch immer noch Luft, auch wenn die Kreativstadt den Browser-Speicher vollmacht.
+const FUELL = VOR + 'platz', RESERVE = 600000, KNAPP = 300000;
+try { if (LS) roh.del.call(LS, FUELL); } catch (e) { /* egal */ }
+
 // ---------- 1. Start ----------
 let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
 if (q.get('kreativ') !== '1') return;
@@ -26,29 +31,35 @@ if (!hatStadt()) { q.set('new', '1'); q.set('mode', 'free'); }
 q.delete('ok'); setzeUrl();
 K.an = true;
 
-const GERAET = /^(fogwick_(dev|dev_fps|audio|settings|grafik|dynres|empf|fullscreen)|nebeltal_lang|monsterspa_lang)$/;   // Geräte-Einstellungen: gemeinsam
+const GERAET = /^(fogwick_(dev|dev_fps|audio|settings|grafik|dynres|empf|hdz|fullscreen)|nebeltal_lang|monsterspa_lang)$/;   // Geräte-Einstellungen: gemeinsam
 const NURLESEN = /^(fogwick_player|fogwick_slot|fogwick_wegSelbst|fogwick_pcwin|fogwick_winpos|fogwick_w32tool|fogwick_w32haus|fogwick_diff)$/;   // vom normalen Spiel lesen, Änderungen bleiben in der Kreativstadt
 const eigen = k => k === SAVE ? KSAVE : VOR + k;
 const gilt = (st, k) => st === LS && !GERAET.test(k) && k !== KSAVE && k.indexOf(VOR) !== 0;
 SP.getItem = function (k) { k = String(k); if (!gilt(this, k)) return roh.get.call(this, k); const v = roh.get.call(this, eigen(k)); return v === null && NURLESEN.test(k) ? roh.get.call(this, k) : v; };
-SP.setItem = function (k, v) { k = String(k); return roh.set.call(this, gilt(this, k) ? eigen(k) : k, v); };
+let platz = '';   // '' = genug, 'knapp' = bald voll, 'voll' = letztes Speichern ging nicht
+const passt = n => { const k = VOR + 'probe'; try { roh.set.call(LS, k, 'x'.repeat(n)); roh.del.call(LS, k); return true; } catch (e) { try { roh.del.call(LS, k); } catch (e2) { /* egal */ } return false; } };
+const reservieren = () => { if (roh.get.call(LS, FUELL) !== null) return true; try { roh.set.call(LS, FUELL, 'x'.repeat(RESERVE)); return true; } catch (e) { return false; } };
+const pruefPlatz = () => { platz = reservieren() && passt(KNAPP) ? '' : 'knapp'; };
+SP.setItem = function (k, v) { k = String(k); if (!gilt(this, k)) return roh.set.call(this, k, v); if (k !== SAVE) return roh.set.call(this, eigen(k), v);
+  try { roh.set.call(this, KSAVE, v); } catch (e) { platz = 'voll'; throw e; } pruefPlatz(); };
+pruefPlatz();
 SP.removeItem = function (k) { k = String(k); return roh.del.call(this, gilt(this, k) ? eigen(k) : k); };
 if (window.SLOTS) SLOTS.key = KSAVE;   // Foto-Album: eigener Bereich
 
 // ---------- Texte ----------
 const TX = {
   de: { kreativ: 'Kreativ', gold: 'Alles gratis', t_zeit: 'Zeit', t_foto: 'Foto', t_leute: 'Leute', t_stadt: 'Stadt',
-    tag: '+1 Tag', monat: '+1 Monat', saison: '+1 Jahreszeit', tage: '{n} Tage', tag1: '24 Std.', stopp: 'Abbrechen', springt: 'Sprung {p} %', echt: 'erreicht {n}×', messe: 'misst …', pause: 'Pause',
-    z_frei: 'Läuft', z_morgen: 'Morgen', z_mittag: 'Mittag', z_abend: 'Abend', z_nacht: 'Nacht', j_frei: 'Echt', j_0: 'Frühling', j_1: 'Sommer', j_2: 'Herbst', j_3: 'Winter',
+    tag: '+1 Tag', monat: '+1 Monat', saison: '+1 Jahreszeit', tage: '{n} Tage', tag1: '24 Std.', stopp: 'Abbrechen', springt: 'Sprung {p} %', echt: 'erreicht {n}×', messe: 'misst …', pause: 'Pause', knapp: 'Speicher fast voll', volls: 'Speicher voll!', knappT: 'Der Browser-Speicher ist fast voll. Reiß ein paar Gebäude ab oder lösche eine Stadt im Hauptmenü. Deine normalen Städte haben eigenen Platz.', vollT: 'Speichern ging nicht: Browser-Speicher voll. Die letzten Änderungen sind noch nicht gesichert.',
+    z_frei: 'Echt', z_morgen: 'Morgen', z_mittag: 'Mittag', z_abend: 'Abend', z_nacht: 'Nacht', j_frei: 'Echt', j_0: 'Frühling', j_1: 'Sommer', j_2: 'Herbst', j_3: 'Winter',
     w_frei: 'Echt', w_klar: 'Klar', w_nebel: 'Nebel', w_regen: 'Regen', w_schnee: 'Schnee', licht: 'Licht', jahr: 'Jahreszeit', wetter: 'Wetter', nurbild: 'Nur fürs Bild – das Leben läuft weiter.',
-    p10: '+10', p50: '+50', einw: 'Einwohner', zuzug: 'Zuzug', an: 'an', aus: 'aus', wohn: '{n} Wohnungen frei', keine: 'Keine Wohnung frei – bau zuerst Häuser.', ein: '{n} Leute sind eingezogen', voll: 'Nur {n} eingezogen – jetzt ist alles voll.',
-    stufe: 'Neue Gebäude gleich in Stufe', max: 'Voll', raus: 'Normales Spiel', speichern: 'Speichern', gespeichert: 'Kreativstadt gespeichert', schlecht: 'Speichern ging nicht – der Browser-Speicher ist voll.', vollaus: 'Voll ausbauen', zu: 'Leiste zuklappen', auf: 'Leiste aufklappen' },
+    p10: '+10', p50: '+50', einw: 'Einwohner', zuzug: 'Zuzug', an: 'an', aus: 'aus', wohn: '{n} Wohnungen frei', wohn1: '1 Wohnung frei', keine: 'Keine Wohnung frei – bau zuerst Häuser.', ein: '{n} Personen sind eingezogen', ein1: '1 Person ist eingezogen', voll: 'Nur {n} eingezogen – jetzt ist alles voll.', niemand: 'Für die freien Wohnungen passt gerade niemand.', teils: '{n} eingezogen – für die übrigen Wohnungen passt gerade niemand.',
+    stufe: 'Neue Gebäude gleich in Stufe', max: 'Voll', raus: 'Normales Spiel', speichern: 'Speichern', gespeichert: 'Kreativstadt gespeichert', schlecht: 'Speichern ging nicht – der Browser-Speicher ist voll.', vollaus: 'Voll ausbauen', zu: 'Einklappen', auf: 'Ausklappen' },
   en: { kreativ: 'Creative', gold: 'Everything is free', t_zeit: 'Time', t_foto: 'Photo', t_leute: 'People', t_stadt: 'Town',
-    tag: '+1 day', monat: '+1 month', saison: '+1 season', tage: '{n} days', tag1: '24 hrs', stopp: 'Cancel', springt: 'Skipping {p} %', echt: 'reaching {n}×', messe: 'measuring …', pause: 'Paused',
-    z_frei: 'Running', z_morgen: 'Morning', z_mittag: 'Noon', z_abend: 'Evening', z_nacht: 'Night', j_frei: 'Real', j_0: 'Spring', j_1: 'Summer', j_2: 'Autumn', j_3: 'Winter',
+    tag: '+1 day', monat: '+1 month', saison: '+1 season', tage: '{n} days', tag1: '24 hrs', stopp: 'Cancel', springt: 'Skipping {p}%', echt: 'reaching {n}×', messe: 'measuring …', pause: 'Paused', knapp: 'Storage nearly full', volls: 'Storage full!', knappT: 'Browser storage is nearly full. Demolish a few buildings or delete a town in the main menu. Your normal towns have their own room.', vollT: 'Saving failed: browser storage is full. Your latest changes are not saved yet.',
+    z_frei: 'Real', z_morgen: 'Morning', z_mittag: 'Noon', z_abend: 'Evening', z_nacht: 'Night', j_frei: 'Real', j_0: 'Spring', j_1: 'Summer', j_2: 'Autumn', j_3: 'Winter',
     w_frei: 'Real', w_klar: 'Clear', w_nebel: 'Fog', w_regen: 'Rain', w_schnee: 'Snow', licht: 'Light', jahr: 'Season', wetter: 'Weather', nurbild: 'Picture only – life goes on.',
-    p10: '+10', p50: '+50', einw: 'residents', zuzug: 'Move-ins', an: 'on', aus: 'off', wohn: '{n} homes free', keine: 'No home free – build houses first.', ein: '{n} people moved in', voll: 'Only {n} moved in – everything is full now.',
-    stufe: 'New buildings start at level', max: 'Full', raus: 'Normal game', speichern: 'Save', gespeichert: 'Creative town saved', schlecht: 'Saving failed – the browser storage is full.', vollaus: 'Upgrade fully', zu: 'Fold bar', auf: 'Unfold bar' },
+    p10: '+10', p50: '+50', einw: 'residents', zuzug: 'Move-ins', an: 'on', aus: 'off', wohn: '{n} homes free', wohn1: '1 home free', keine: 'No home free – build houses first.', ein: '{n} people moved in', ein1: '1 person moved in', voll: 'Only {n} moved in – everything is full now.', niemand: 'Nobody suits the free homes right now.', teils: '{n} moved in – nobody suits the remaining homes right now.',
+    stufe: 'New buildings start at level', max: 'Full', raus: 'Normal game', speichern: 'Save', gespeichert: 'Creative town saved', schlecht: 'Saving failed – the browser storage is full.', vollaus: 'Upgrade fully', zu: 'Collapse', auf: 'Expand' },
 };
 const tx = (k, o) => { let s = (TX[window.LANG === 'en' ? 'en' : 'de'] || TX.de)[k] || k; for (const p in o || {}) s = s.split('{' + p + '}').join(o[p]); return s; };
 const safe = (f, d) => { try { return f(); } catch (e) { return d; } };
@@ -77,7 +88,9 @@ const ZEIT = { morgen: 0.3, mittag: 0.5, abend: 0.775, nacht: 0.93 };
 const oRAF = window.requestAnimationFrame.bind(window);
 /* Beim Sprung gehört die Rechenzeit der Stadt: das Spielbild wird nur etwa 2× je Sekunde gezeichnet (langsame Geräte seltener), nach einer Eingabe (Karte schieben, Zoom) sofort wieder jedes Mal */
 let bildT = 0, handT = -1e9, zeichnen = 1, tsAlt = -1, malMs = 0; for (const ev of ['pointermove', 'wheel']) addEventListener(ev, e => { if (ev === 'wheel' || e.buttons) handT = performance.now(); }, { capture: true, passive: true });
-const einBild = (f, ts) => { const v = anzeige; anzeige = 1; try { f(ts); } finally { anzeige = v; } };
+const einBild = (f, ts) => { const v = anzeige; anzeige = 1; try { return f(ts); } finally { anzeige = v; } };
+K.bild = f => einBild(f);   // für den Foto-Modus (foto.js): f läuft mit Foto-Licht und Foto-Wetter; nur für sofortige Arbeit (nichts mit await)
+const fotoAn = () => !!(window.FOTO && (FOTO.on || FOTO.rechnet));   // solange fotografiert wird, rechnet kein Sprung
 window.requestAnimationFrame = f => { if (vonStumm()) return 0; const los = ts => {
     if (!sprung) return einBild(f, ts); const t = performance.now();
     if (ts !== tsAlt) { tsAlt = ts; zeichnen = t - bildT > (t - handT < 250 ? 0 : Math.max(450, Math.min(1500, malMs * 6))) ? 1 : 0; if (zeichnen) malMs = 0; }
@@ -95,8 +108,13 @@ const BILD = {   // Feld → Anzeige-Wert oder undefined (= echter Wert)
   thaw: () => winter() ? 0 : undefined,
 };
 const GOLD = 1e9;
+/* js/momente.js rechnet im Bild-Takt (Schneemänner bauen, tauen …). Mit Foto-Licht arbeitet es auf einer Kopie von S.mom: Schneemänner sind im Bild zu sehen, kommen aber nie in den Stand */
+let momKopie = null; const fotoLicht = () => !!(foto.z || foto.w || foto.j != null);
+function momente(S) { let v = S.mom; const k = () => momKopie || (momKopie = v ? structuredClone(v) : undefined);
+  Object.defineProperty(S, 'mom', { configurable: true, enumerable: true, get: () => anzeige && fotoLicht() ? k() : v, set: x => { if (anzeige && fotoLicht()) momKopie = x; else v = x; } }); momKopie = null; }
 function felder(S) {
   for (const k in BILD) { let v = S[k]; const f = BILD[k]; Object.defineProperty(S, k, { configurable: true, enumerable: true, get: () => { if (anzeige) { const a = f(); if (a !== undefined) return a; } return v; }, set: x => { v = x; } }); }
+  momente(S);
   Object.defineProperty(S, 'gold', { configurable: true, enumerable: true, get: () => GOLD, set: () => { } });   // Kasse ohne Ende: jede Ausgabe und jede Einnahme verpufft
 }
 
@@ -136,8 +154,8 @@ const plaetze = () => safe(() => SIM.freieWohnungen(), []);
 let holT = 0;
 function hol(n) {   // +10 / +50: in Häppchen, damit nichts stockt
   if (holT) return; let da = 0; const frei = plaetze(); if (!frei.length) return sag(tx('keine'));
-  holT = 1; const los = () => { const t0 = jetzt(); rechnet++; try { while (da < n && frei.length && jetzt() - t0 < 14) { const k = SIM.setzeLeute(frei); if (!k) { frei.length = 0; break; } da += k; } } finally { rechnet--; }
-    if (da < n && frei.length) return void oST(los, 0); holT = 0; safe(() => G.debug.hire()); safe(() => ui.update()); mal(true); sag(tx(da >= n ? 'ein' : 'voll', { n: da })); }; los();
+  let leer = 0; holT = 1; const los = () => { const t0 = jetzt(); rechnet++; try { while (da < n && frei.length && jetzt() - t0 < 14) { const k = SIM.setzeLeute(frei); if (k) { da += k; leer = 0; } else if (++leer > 3) break; } } finally { rechnet--; }
+    if (da < n && frei.length && leer <= 3) return void oST(los, 0); holT = 0; safe(() => G.debug.hire()); safe(() => ui.update()); mal(true); sag(tx(da >= n || (da === 1 && !plaetze().length) ? (da === 1 ? 'ein1' : 'ein') : !plaetze().length ? 'voll' : da ? 'teils' : 'niemand', { n: da })); }; los();
 }
 let letzterTick = -1;
 function zuzug(S) {   // jede Spielstunde von 7 bis 20 Uhr ziehen ein paar Haushalte ein, solange Wohnungen frei sind
@@ -156,7 +174,7 @@ function rechne(ziel, budget) {   // höchstens „ziel“ Sekunden Spielzeit, h
   return lief;
 }
 function schritt(d) {
-  if (sprung) return; const T = jetzt();
+  if (sprung || (window.FOTO && FOTO.rechnet)) return; const T = jetzt();
   if (!SIM.inFrame || faktor <= 3) { rechnet++; try { return K.echt(() => { const r = schritt0.call(SIM, d); zuzug(G.S); return r; }); } finally { rechnet--; } }
   const nr = document.timeline ? document.timeline.currentTime : Math.floor(T); if (nr === bildNr) return; bildNr = nr;   // einmal je Bild
   const real = Math.min(0.25, (T - letzt) / 1000 || 0); letzt = T; schuld = Math.min(schuld + real * faktor, faktor * 0.3);
@@ -167,15 +185,16 @@ const neuMessen = () => { schuld = 0; letzt = jetzt(); mess = []; erreicht = 0; 
 K.tempo = n => { if (n === 0) return void G.setSpeed(0); setSpeed0.call(G, Math.min(3, n)); faktor = n; neuMessen(); mal(true); };
 const kanal = new MessageChannel();   // Takt ohne Warten auf das nächste Bild; Eingaben kommen dazwischen dran
 K.sprung = tage => {   // echte Simulation im Zeitraffer; Bild bleibt bedienbar
-  if (sprung || G.dialogOpen) return Promise.resolve(false);
-  return new Promise(ok => { sprung = { ziel: tage * SIM.DAY_SEC, lief: 0, t0: jetzt(), bilder: 0, max: 0 }; mal(true);
-    const lauf = () => { if (!sprung) return ok(false); const s = sprung; if (s.stop || s.lief >= s.ziel - 1e-6) { sprung = null; neuMessen(); K.letzterSprung = { tage: s.lief / SIM.DAY_SEC, ms: Math.round(jetzt() - s.t0), bilder: s.bilder, max: Math.round(s.max) }; safe(() => G.save()); mal(true); return ok(!s.stop); }
+  if (sprung || G.dialogOpen || fotoAn()) return Promise.resolve(false);
+  return new Promise(ok => { sprung = { ziel: tage * SIM.DAY_SEC, lief: 0, t0: jetzt(), bilder: 0, max: 0, ok }; mal(true);
+    const lauf = () => { const s = sprung; if (!s) return; if (fotoAn()) return void K.stopp(); if (s.lief >= s.ziel - 1e-6) return void ende(true);
       kanal.port2.postMessage(0); const t = jetzt(); s.lief += rechne(s.ziel - s.lief, 40); s.max = Math.max(s.max, jetzt() - t); s.bilder++; mal(); };
     kanal.port1.onmessage = lauf; kanal.port2.postMessage(0); });
 };
-K.stopp = () => { if (sprung) sprung.stop = 1; };
+function ende(ganz) { const s = sprung; if (!s) return false; sprung = null; kanal.port1.onmessage = null; neuMessen(); K.letzterSprung = { tage: s.lief / SIM.DAY_SEC, ms: Math.round(jetzt() - s.t0), bilder: s.bilder, max: Math.round(s.max) }; safe(() => G.save()); mal(true); s.ok(ganz); return true; }
+K.stopp = () => ende(false);   // sofort und sauber: kein Schritt läuft danach noch, die Stadt steht dort, wo sie gerade war
 Object.defineProperties(K, { faktor: { get: () => faktor }, erreicht: { get: () => erreicht }, laeuft: { get: () => !!sprung }, einst: { get: () => E }, foto: { get: () => foto } });
-K.sparen = sofort => { if (sofort) return false; if (sprung) return true; const T = jetzt(); if (faktor > 3 && T - saveT < 45000) return true; saveT = T; return false; };   // beim Vorspulen nicht jeden Spieltag speichern
+K.sparen = () => { if (sprung) return true; const T = jetzt(); if (faktor > 3 && T - saveT < 45000) return true; saveT = T; return false; };   // nur fürs automatische Speichern (sim.js saveSoon): beim Vorspulen nicht jeden Spieltag
 
 // ---------- 7. Leiste ----------
 const ICO = {   // gezeichnete Pixel-Symbole 11×11
@@ -215,6 +234,7 @@ const CSS = '#kr{position:fixed;z-index:4;left:calc(env(safe-area-inset-left) + 
   + '#kr .kr-r{display:flex;flex-wrap:wrap;gap:4px;align-items:stretch}#kr .kr-r+.kr-r{margin-top:4px}#kr .kr-r>button{flex:1 1 0}#kr .kr-t button{flex-direction:row;gap:4px;min-height:34px;padding:1px 5px;font-size:14px}#kr .kr-t button img{width:16px;height:16px}'
   + '#kr .kr-t{border-bottom:2px dashed rgba(138,82,40,.35);padding-bottom:4px;margin-bottom:5px}#kr .kr-h{padding:2px;opacity:.85}#kr .kr-f button{min-height:38px;padding:1px 3px;min-width:46px}#kr .kr-f button img{width:18px;height:18px}#kr .kr-f button small{font-size:11px}'
   + '#kr .kr-p{height:16px;border:2px solid #8a5228;border-radius:6px;background:#fffaf0;overflow:hidden;flex:1 1 120px;align-self:center;min-width:110px}#kr .kr-p i{display:block;height:100%;width:0;background:linear-gradient(#ffd27a,#d99a2b)}'
+  + '#kr .kr-warn{color:#b0301c;opacity:1}#kr .kr-lang{max-width:250px;line-height:1.2}'
   + '.kr-unend{vertical-align:middle;display:inline-block}'
   + 'body.kr-an #kpost,body.kr-an #kq,body.kr-an #kfirma,body.kr-an #goal,body.kr-an #nw-bell,body.kr-an #hrate,body.kr-an #hgold,body.kr-an #heroes,body.kr-an #bGoals,body.kr-an #bMoney{display:none!important}'
   + 'body.kr-an #htempo{display:none!important}body.kr-eng #kr .kr-b{display:none}body.kr-weg #kr,body.dlg-open #kr{display:none}'
@@ -223,12 +243,12 @@ const CSS = '#kr{position:fixed;z-index:4;left:calc(env(safe-area-inset-left) + 
 let el = null, sig = '', malT = 0;
 const knopf = (a, inh, an, extra) => { const c = [an ? 'on' : '', extra && extra.cls || ''].filter(Boolean).join(' '), t = extra && extra.t; return '<button type="button" data-k="' + a + '"' + (c ? ' class="' + c + '"' : '') + (an ? ' aria-pressed="true"' : '') + (t ? ' title="' + t + '" aria-label="' + t + '"' : '') + '>' + inh + '</button>'; };
 function reihe(gr, werte, ist, pre) { return '<div class="kr-r kr-f" role="group" aria-label="' + tx(gr) + '">' + werte.map(([id, ic]) => { const n = tx(pre + '_' + (id == null ? 'frei' : id)); return knopf(pre + ':' + (id == null ? '' : id), ico(ic) + '<small>' + n + '</small>', ist === id, { t: tx(gr) + ': ' + n }); }).join('') + '</div>'; }
-function koerper() {
+function koerper(frei) {
   let h = '<div class="kr-r kr-t">' + [['zeit', 'uhr'], ['foto', 'foto'], ['leute', 'leute'], ['stadt', 'haus']].map(([id, ic]) => knopf('tab:' + id, ico(ic) + '<span>' + tx('t_' + id) + '</span>', E.tab === id)).join('') + '</div>';
   if (E.tab === 'zeit') h += sprung ? '<div class="kr-r"><div class="kr-p"><i></i></div>' + knopf('stopp', tx('stopp')) + '</div>' : '<div class="kr-r">' + Object.keys(SPRUNG).map(k => knopf('sprung:' + k, '<span>' + tx(k) + '</span><small>' + (SPRUNG[k] > 1 ? tx('tage', { n: SPRUNG[k] }) : tx('tag1')) + '</small>')).join('') + '</div>';
   else if (E.tab === 'foto') h += reihe('licht', [[null, 'frei'], ['morgen', 'morgen'], ['mittag', 'mittag'], ['abend', 'abend'], ['nacht', 'nacht']], foto.z, 'z') + reihe('jahr', [[null, 'frei'], [0, 'j0'], [1, 'j1'], [2, 'j2'], [3, 'j3']], foto.j, 'j') + reihe('wetter', [[null, 'frei'], ['klar', 'klar'], ['nebel', 'nebel'], ['regen', 'regen'], ['schnee', 'schnee']], foto.w, 'w') + '<div class="kr-h">' + tx('nurbild') + '</div>';
-  else if (E.tab === 'leute') h += '<div class="kr-r">' + knopf('hol:10', tx('p10') + '<small>' + tx('einw') + '</small>') + knopf('hol:50', tx('p50') + '<small>' + tx('einw') + '</small>') + knopf('zuzug', tx(E.zuzug ? 'an' : 'aus') + '<small>' + tx('zuzug') + '</small>', !!E.zuzug) + '</div><div class="kr-h">' + tx('wohn', { n: plaetze().length }) + '</div>';
-  else h += '<div class="kr-h">' + tx('stufe') + '</div><div class="kr-r">' + [1, 2, 3, 9].map(n => knopf('stufe:' + n, n === 9 ? tx('max') : String(n), E.stufe === n)).join('') + '</div><div class="kr-r">' + knopf('speichern', ico('disk') + '<small>' + tx('speichern') + '</small>') + knopf('raus', ico('raus') + '<small>' + tx('raus') + '</small>') + '</div>';
+  else if (E.tab === 'leute') h += '<div class="kr-r">' + knopf('hol:10', tx('p10') + '<small>' + tx('einw') + '</small>') + knopf('hol:50', tx('p50') + '<small>' + tx('einw') + '</small>') + knopf('zuzug', tx(E.zuzug ? 'an' : 'aus') + '<small>' + tx('zuzug') + '</small>', !!E.zuzug) + '</div><div class="kr-h">' + tx(frei === 1 ? 'wohn1' : 'wohn', { n: frei }) + '</div>';
+  else h += '<div class="kr-h">' + tx('stufe') + '</div><div class="kr-r">' + [1, 2, 3, 9].map(n => knopf('stufe:' + n, n === 9 ? tx('max') : String(n), E.stufe === n)).join('') + '</div><div class="kr-r">' + knopf('speichern', ico('disk') + '<small>' + tx('speichern') + '</small>') + knopf('raus', ico('raus') + '<small>' + tx('raus') + '</small>') + '</div>' + (platz ? '<div class="kr-h kr-warn kr-lang">' + tx(platz === 'voll' ? 'vollT' : 'knappT') + '</div>' : '');
   return h;
 }
 let pT = 0; const PM = new MutationObserver(() => { if (pT) return; pT = 1; Promise.resolve().then(() => { pT = 0; for (const n of beob.values()) if (n.isConnected) safe(() => putzen(n)); }); }), beob = new Map();
@@ -238,10 +258,10 @@ function anbau() {   // Teile, die das Spiel erst später anlegt: „∞“ im o
 }
 function mal(sofort) {
   if (!el || !window.G || !G.S) return; const T = jetzt(); if (!sofort && T - malT < 150) return; malT = T; anbau();
-  const frei = E.tab === 'leute' && !E.zu ? plaetze().length : 0, pa = G.paused, s = [window.LANG, E.zu, E.tab, E.stufe, E.zuzug, faktor, pa, !!sprung, foto.z, foto.j, foto.w, frei].join('|');
-  if (s !== sig) { sig = s; el.innerHTML = '<div class="kr-k">' + TEMPO.map(n => knopf('tempo:' + n, n + '×', !pa && faktor === n)).join('') + '<div class="kr-m"></div>' + knopf('klapp', ico(E.zu ? 'auf' : 'zu'), false, { cls: 'kr-kl', t: tx(E.zu ? 'auf' : 'zu') }) + '</div>' + (E.zu ? '' : '<div class="kr-b">' + koerper() + '</div>'); }
-  const p = sprung ? Math.floor(sprung.lief / sprung.ziel * 100) : 0, m = sprung ? tx('springt', { p }) : pa ? tx('pause') : faktor <= 3 ? tx('kreativ') : erreicht ? tx('echt', { n: erreicht >= 9.5 ? Math.round(erreicht) : erreicht.toFixed(1) }) : tx('messe');
-  { const e = el.querySelector('.kr-m'); if (e && e.textContent !== m) e.textContent = m; } if (sprung) { const i = el.querySelector('.kr-p i'); if (i) i.style.width = p + '%'; }
+  const frei = E.tab === 'leute' && !E.zu ? plaetze().length : 0, pa = G.paused, s = [window.LANG, E.zu, E.tab, E.stufe, E.zuzug, faktor, pa, !!sprung, foto.z, foto.j, foto.w, frei, platz].join('|');
+  if (s !== sig) { sig = s; el.innerHTML = '<div class="kr-k">' + TEMPO.map(n => knopf('tempo:' + n, n + '×', !pa && faktor === n)).join('') + '<div class="kr-m"></div>' + knopf('klapp', ico(E.zu ? 'auf' : 'zu'), false, { cls: 'kr-kl', t: tx(E.zu ? 'auf' : 'zu') }) + '</div>' + (E.zu ? '' : '<div class="kr-b">' + koerper(frei) + '</div>'); }
+  const p = sprung ? Math.floor(sprung.lief / sprung.ziel * 100) : 0, m = sprung ? tx('springt', { p }) : platz ? tx(platz === 'voll' ? 'volls' : 'knapp') : pa ? tx('pause') : faktor <= 3 ? tx('kreativ') : erreicht ? tx('echt', { n: erreicht >= 9.5 ? Math.round(erreicht) : erreicht.toFixed(1) }) : tx('messe');
+  { const e = el.querySelector('.kr-m'); if (e && e.textContent !== m) e.textContent = m; if (e) e.classList.toggle('kr-warn', !!platz && !sprung); } if (sprung) { const i = el.querySelector('.kr-p i'); if (i) i.style.width = p + '%'; }
   const breit = innerWidth >= 900 && innerHeight >= 600, w = window.ui;   // Handy: beim Bauen nur die Tempo-Zeile, unter Fenstern ganz weg
   document.body.classList.toggle('kr-eng', !breit && !!(G.ghost || G.tool)); document.body.classList.toggle('kr-weg', !!(w && w.open) && !breit);
 }
@@ -253,10 +273,10 @@ function klick(a, w) {
   else if (a === 'tab') { E.tab = w; merke(); } else if (a === 'sprung') K.sprung(SPRUNG[w]); else if (a === 'stopp') K.stopp();
   else if (a === 'z') foto.z = w || null; else if (a === 'j') foto.j = w === '' ? null : +w; else if (a === 'w') foto.w = w || null;
   else if (a === 'hol') hol(+w); else if (a === 'zuzug') { E.zuzug = E.zuzug ? 0 : 1; merke(); } else if (a === 'stufe') { E.stufe = +w; merke(); }
-  else if (a === 'speichern') { G.save(true); const l = safe(() => FWSPEICHER.stat.last, null); sag(tx(l && !l.ok ? 'schlecht' : 'gespeichert')); } else if (a === 'raus') K.raus();
+  else if (a === 'speichern') { G.save(true); const l = safe(() => FWSPEICHER.stat.last, null); sag(tx(l && !l.ok ? 'schlecht' : platz ? 'knappT' : 'gespeichert')); } else if (a === 'raus') K.raus();
   mal(true);
 }
-K.raus = () => { sprung = null; safe(() => G.save(true)); location.href = location.pathname; };
+K.raus = () => { K.stopp(); safe(() => G.save(true)); location.href = location.pathname; };
 // Kosten sind 0: leere Preise „(0 G)“ an Knöpfen weglassen
 const NULLG = /\s*(?:\((?:\+\s*)?0\u00a0?\s?G\)|·\s*0\u00a0?\s?G(?![\w/]))/g;
 function putzen(n) { const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let k; while ((k = w.nextNode())) if (k.data.indexOf('0') >= 0) { const v = k.data.replace(NULLG, ''); if (v !== k.data) k.data = v; } }

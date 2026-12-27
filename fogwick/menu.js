@@ -12,7 +12,7 @@ const TX = {
     chooseMode: 'How would you like to play?', story: 'With Rosie', storyDesc: 'Mayor Rosie Crane needs your help. Wake the sleepy town – and find out what the fog is hiding.', start: 'Start',
     endless: 'Free play', endlessDesc: 'No tasks – just the learning helper. Your valley, your pace.', soon: 'Coming soon', lockedMsg: 'Endless Mode is still wrapped in fog. Coming soon!',
     saveWarn: 'Note: a new game replaces your saved town.',
-    krea: 'Creative mode', kreaDesc: 'Developer: build freely for pictures. Everything is free, no tasks, time jumps.', kreaCont: 'Continue creative town', kreaNew: 'New creative town', kreaAsk: 'Really replace it? Tap again', kreaInfo: 'Your creative town: {i}. It has its own save – your other towns stay untouched.', open2: 'Open',   /* 34-KREATIV */
+    krea: 'Creative mode', kreaDesc: 'Developer: build freely for pictures. Everything is free, no tasks, time jumps.', kreaCont: 'Continue creative town', kreaNew: 'New creative town', kreaAsk: 'Really replace it? Tap again', kreaInfo: 'Your creative town: {i}. It has its own save – your other towns stay untouched.', open2: 'Open', kreaDel: 'Delete town ({m} MB)', kreaDelAsk: 'Delete for good? Tap again', kreaWeg: 'Creative town deleted.', kreaVoll: 'Browser storage is nearly full. Delete a town you no longer need so saving keeps working.',   /* 34-KREATIV */
     diffL: 'Starting money', dLeicht: 'Easy', dNormal: 'Normal', dSchwer: 'Hard', gLeicht: '25,000\u00a0G', gNormal: '15,000\u00a0G', gSchwer: '8,000\u00a0G', /* 31-WUNSCH2 */
     language: 'Language', fullscreen: 'Fullscreen', on: 'On', off: 'Off', music: 'Music', sound: 'Sound', bigText: 'Larger text', speed: 'Game speed',
     speedHint: 'You set the pace in the game, at the top right: pause, 1×, 2× or 3×. Take your time – Fogwick isn\'t going anywhere.',
@@ -39,7 +39,7 @@ const TX = {
     chooseMode: 'Wie möchtest du spielen?', story: 'Mit Rosie', storyDesc: 'Bürgermeisterin Rosie Crane braucht deine Hilfe. Weck das verschlafene Städtchen auf – und finde heraus, was der Nebel verbirgt.', start: 'Starten',
     endless: 'Freies Spiel', endlessDesc: 'Keine Aufträge – nur der Lern-Helfer. Dein Tal, dein Tempo.', soon: 'Bald', lockedMsg: 'Der Endlos-Modus liegt noch im Nebel. Kommt bald!',
     saveWarn: 'Hinweis: Ein neues Spiel ersetzt deine gespeicherte Stadt.',
-    krea: 'Kreativmodus', kreaDesc: 'Entwickler: frei bauen für Bilder. Alles gratis, keine Aufgaben, Zeitsprünge.', kreaCont: 'Kreativstadt fortsetzen', kreaNew: 'Neue Kreativstadt', kreaAsk: 'Wirklich ersetzen? Nochmal tippen', kreaInfo: 'Deine Kreativstadt: {i}. Sie hat einen eigenen Spielstand – deine anderen Städte bleiben unberührt.', open2: 'Öffnen',   /* 34-KREATIV */
+    krea: 'Kreativmodus', kreaDesc: 'Entwickler: frei bauen für Bilder. Alles gratis, keine Aufgaben, Zeitsprünge.', kreaCont: 'Kreativstadt fortsetzen', kreaNew: 'Neue Kreativstadt', kreaAsk: 'Wirklich ersetzen? Nochmal tippen', kreaInfo: 'Deine Kreativstadt: {i}. Sie hat einen eigenen Spielstand – deine anderen Städte bleiben unberührt.', open2: 'Öffnen', kreaDel: 'Stadt löschen ({m} MB)', kreaDelAsk: 'Endgültig löschen? Nochmal tippen', kreaWeg: 'Kreativstadt gelöscht.', kreaVoll: 'Der Browser-Speicher ist fast voll. Lösche eine Stadt, die du nicht mehr brauchst, damit das Speichern weiter klappt.',   /* 34-KREATIV */
     diffL: 'Startkapital', dLeicht: 'Leicht', dNormal: 'Normal', dSchwer: 'Schwer', gLeicht: '25.000\u00a0G', gNormal: '15.000\u00a0G', gSchwer: '8.000\u00a0G', /* 31-WUNSCH2 */
     language: 'Sprache', fullscreen: 'Vollbild', on: 'An', off: 'Aus', music: 'Musik', sound: 'Ton', bigText: 'Größere Schrift', speed: 'Spieltempo',
     speedHint: 'Das Tempo stellst du im Spiel oben rechts ein: Pause, 1×, 2× oder 3×. Lass dir Zeit – Fogwick läuft dir nicht davon.',
@@ -426,11 +426,23 @@ on('tFs', () => { blip(); FS.toggle(); });
 on('mStory', () => { if (performance.now() - modeT < 700) return; blip('go'); close(true); intro.start(); });
 /* 34-KREATIV: Kreativmodus (spiel/js/kreativ.js) – nur mit freigeschaltetem Entwicklermodus, nie in der Demo, eigener Spielstand */
 const K_KREA = 'fogwick_kreativ_v1', kreaOk = () => !window.FOGWICK_DEMO && ls.get('fogwick_dev') === '1';
-function kreaMal() { const o = kreaOk(); $('mKrea').hidden = $('bKrea').hidden = !o; $('pMode').classList.toggle('drei', o); $('mKreaGo').textContent = T(ls.get(K_KREA) ? 'open2' : 'start'); }
-function kreaInfo() { let i = ''; try { const s = (window.FWSPEICHER && FWSPEICHER.kopf(ls.get(K_KREA))) || {}; i = fill(T('dayN'), { d: (s.day | 0) + 1 }) + ', ' + fill(T('pop'), { p: s.pop | 0 }); } catch (e) { i = '–'; } return fill(T('kreaInfo'), { i }); }
+function kreaMal() { lsDel('fogwick_kr_platz'); /* Platz-Reserve der Kreativstadt freigeben */ const o = kreaOk(); $('mKrea').hidden = $('bKrea').hidden = !o; $('pMode').classList.toggle('drei', o); $('mKreaGo').textContent = T(ls.get(K_KREA) ? 'open2' : 'start'); }
+function kreaInfo() { let i = ''; try { const s = (window.FWSPEICHER && FWSPEICHER.kopf(ls.get(K_KREA))) || {}; i = fill(T('dayN'), { d: (s.day | 0) + 1 }) + ', ' + fill(T('pop'), { p: s.pop | 0 }); if (LANG === 'en' && s.pop === 1) i = i.replace('residents', 'resident'); } catch (e) { i = '–'; } return fill(T('kreaInfo'), { i }); }
 let kreaAsk = 0; const kreaT = () => { $('kreaNewT').textContent = T(kreaAsk ? 'kreaAsk' : 'kreaNew'); $('bKreaNew').classList.toggle('pri', !!kreaAsk); paintIcons($('pKrea')); };
 const kreaNeu = () => { close(true); insSpiel(GAME + '?kreativ=1&new=1&mode=free&ok=1'); };
-function kreaAuf() { if (!kreaOk()) return; if (!ls.get(K_KREA)) return kreaNeu(); kreaAsk = 0; $('kreaInfo').textContent = kreaInfo(); kreaT(); blip(); open('pKrea'); }
+function kreaAuf() { if (!kreaOk()) return; if (!ls.get(K_KREA)) return kreaNeu(); kreaAsk = 0; $('kreaInfo').textContent = kreaInfo(); kreaPlatzMal(); kreaT(); blip(); open('pKrea'); }
+/* 34-KREATIV: Kreativstadt löschen (Stand, ihre Einstellungen fogwick_kr_…, ihre Album-Fotos) + Größe + Platz-Warnung */
+const kreaKeys = () => { const a = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k === K_KREA || k.indexOf('fogwick_kr_') === 0) a.push(k); } } catch (e) { /* egal */ } return a; };
+const kreaMB = () => { let n = 0; for (const k of kreaKeys()) n += (k.length + (ls.get(k) || '').length) * 2; return Math.max(0.1, n / 1048576).toFixed(1).replace('.', LANG === 'en' ? '.' : ','); };
+const kreaEng = () => { const k = 'fogwick_kr_probe', ok = lsTry(k, 'x'.repeat(600000)); lsDel(k); return !ok; };
+let kreaDelT0 = 0, kreaDelTm = 0; const kreaDelMal = () => { $('kreaDelT').textContent = kreaDelT0 ? T('kreaDelAsk') : fill(T('kreaDel'), { m: kreaMB() }); };
+function kreaPlatzMal() { lsDel('fogwick_kr_platz'); const e = kreaEng(); $('kreaPlatz').hidden = !e; $('kreaPlatz').textContent = T('kreaVoll'); kreaDelT0 = 0; clearTimeout(kreaDelTm); kreaDelMal(); }
+function kreaLoeschen() {
+  for (const k of kreaKeys()) lsDel(k);
+  try { const r = indexedDB.open('fogwick_album'); r.onupgradeneeded = () => { r.transaction.abort(); }; r.onsuccess = () => { const d = r.result; try { d.transaction('fotos', 'readwrite').objectStore('fotos').delete(IDBKeyRange.bound(K_KREA + '|', K_KREA + '|￿')); } catch (e) { /* kein Album */ } d.close(); }; } catch (e) { /* egal */ }
+  kreaMal();
+}
+on('bKreaDel', () => { const t = performance.now(); if (t - openT < 300) return; if (!kreaDelT0) { blip(); kreaDelT0 = t; kreaDelMal(); kreaDelTm = setTimeout(() => { kreaDelT0 = 0; kreaDelMal(); }, 6000); return; } if (t - kreaDelT0 < 350) return; clearTimeout(kreaDelTm); kreaDelT0 = 0; kreaLoeschen(); blip('back'); close(true); toast(T('kreaWeg')); });
 on('mKrea', () => { if (performance.now() - modeT < 700) return; kreaAuf(); });
 on('bKrea', () => { if (performance.now() - openT < 300) return; kreaAuf(); });
 on('bKreaCont', () => { if (performance.now() - openT < 300) return; close(true); insSpiel(GAME + '?kreativ=1'); });

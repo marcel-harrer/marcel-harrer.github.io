@@ -398,7 +398,8 @@
       fps: () => { const on = rGet(K_FPS) !== '1'; fpsShow(on); toast(tx('t_fps', { s: tx(on ? 'on' : 'offW') })); },
       
       video: () => { close(); window.AUFNAHME && AUFNAHME.open(); },   // AUFNAHME
-      restore: restoreNormal, off: () => { if (kr) { rDel(K_ON); return KR.raus(); } devOff(); },
+      restore: restoreNormal, off: () => { if (kr) { fpsShow(false); toast(tx('t_off')); close(); rDel(K_ON); return KR.raus(); } devOff(); },   /* 34-KREATIV: speichert die Kreativstadt, sperrt, zurück ins normale Spiel */
+     
       krRaus: () => KR.raus(), krWeiter: () => KR.start(false), krNeu: () => { if (KR.vorhanden && !krAsk) { krAsk = 1; setTimeout(() => { if (krAsk) { krAsk = 0; if (document.getElementById('dv-card')) open(); } }, 6000); return; } krAsk = 0; KR.start(true); },   /* 34-KREATIV */
       bench: () => { close(); window.BENCH && BENCH.start({}); }, benchCmp: () => { close(); window.BENCH && BENCH.start({ cmp: true }); },   // BENCH
     };
