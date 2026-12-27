@@ -106,7 +106,7 @@ MP.putF = function (X, Y, Z, nx, ny, nz) {
     if (rk.d) { const a = ex / 2 + ey, b = ey - ex / 2, r = rk.s; u = rk.u + (r === 0 ? a : r === 1 ? b : r === 2 ? -a : -b); v = rk.v + (r === 0 ? b : r === 1 ? -a : r === 2 ? -b : a); } else { u = rk.u + ex; v = rk.v + ex * rk.s - ey; }
     const l = u < -2e-3, t = v < -2e-3, r = u > rk.w + 2e-3, b = v > rk.h + 2e-3; if (l || t || r || b) { if (!rk.f) return; if (rk.d ? (rk.s < 2 ? l : r) || (rk.s === 0 || rk.s === 3 ? t : b) : l || b) return; xf = 1; } }   // Füller nur zum Betrachter hin (rechts/unten)
   if (xf) {   // Randstreifen: füllt nur, wo nichts Gleichwertiges steht
-    if (sx < 0 || sy < 0 || sx >= W || sy >= this.H) return; const i = sy * W + sx; const j = i * 3; if (d <= this.dep[i] + (this.dep[i] > -1e8 && nx * this.nrm[j] + ny * this.nrm[j + 1] + nz * this.nrm[j + 2] > 0.9 ? 0.05 : nz > 0.9 ? 2.5 : pr[i] ? 1.1 : 0.4)) return; pr[i] = 0; this.setF(i, d, nx, ny, nz); return; }
+    if (sx < 0 || sy < 0 || sx >= W || sy >= this.H) return; const i = sy * W + sx; const j = i * 3; if (d <= this.dep[i] + (this.dep[i] > -1e8 && nx * this.nrm[j] + ny * this.nrm[j + 1] + nz * this.nrm[j + 2] > 0.9 ? 0.05 : pr[i] || nz > 0.9 ? 2.5 : 0.4)) return; pr[i] = 0; this.setF(i, d, nx, ny, nz); return; }
   for (let qy = 0; qy < N; qy++) for (let qx = 0; qx < N; qx++) { const x = sx + qx, y = sy + qy; if (x < 0 || y < 0 || x >= W || y >= this.H) continue; const i = y * W + x, p = pr[i], old = this.dep[i], dq = d + qx * dR + qy * dD;
     if (qx + qy === 0) { if (p === 1 ? d < old - 1e-3 : p === 2 ? d < old - 0.1 : d < old - 0.25) continue; pr[i] = 1; }
     else if (qx < B && qy < B) { if (p === 1 ? dq <= old + 0.1 : p === 2 ? dq < old - 0.02 : dq < old - 0.25) continue; pr[i] = 2; }
@@ -142,11 +142,6 @@ MP.recFein = function (f, p, a0, a1, z0, z1, mat) { const rc = this.rec, ya = f 
   for (let a = a0; a <= a1 + 0.2501; a += 0.25) for (let Z = Math.max(z0, 0); Z <= z1 + 0.2501; Z += 0.25) { const o = this.reset(), am = Math.min(a, a1), zm = Math.min(Z, z1); if (ya) mat(o, am - a0, zm - z0, am, p, zm, 'y'); else mat(o, a1 - am, zm - z0, p, am, zm, 'x'); if (o.skip) continue;
     const X = (ya ? a : p) + this.tx, Y = (ya ? p : a) + this.ty; let z = Z; if (st && !st.busy && X >= st.x0 && X <= st.x1 && Y >= st.y0 && Y <= st.y1 && Z > st.zc) z += st.dh;
     const key = Math.floor((a + ta) * 4 + 4096.01) * 4096 + Math.floor(z * 4 + 0.01), pr = (o.e ? 4 : 0) + o.bias; let l = mp.get(key); if (!l) mp.set(key, l = []); let e = null; for (const q of l) if (Math.abs(q.p - tp) < 0.3) { e = q; break; } if (!e) l.push(e = { p: tp, pr: 99 }); if (pr < e.pr) { e.pr = pr; e.c = o.c; } } };
-MP.deck = function (x0, y0, x1, y1, z, mat) { if (x1 < x0 - 1e-6 || y1 < y0 - 1e-6) return;
-  const st = this.hsOn(), N = 2 * (Math.floor((x1 - x0) * 2 + 1e-5) + 1), M = 2 * (Math.floor((y1 - y0) * 2 + 1e-5) + 1), r = this.rot | 0, ei = r < 2 ? N - 2 : 0, ej = r === 0 || r === 3 ? M - 2 : 0; this.ex = (this.ex || 0) + 1;   // ei/ej: Kanten zum Betrachter – dort gewinnt durchgehend die Wand (sonst Zackenmuster)
-  for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const u = (i >= N / 2 ? i - 1 : i) * st, v = (j >= M / 2 ? j - 1 : j) * st, o = this.reset(); mat(o, u, v, x0 + i * st, y0 + j * st, z, 'z'); if (o.skip) continue;
-    const xf = (i === N - 1 || j === M - 1) && !(o.bias > 0.1); if (xf) this.xf = 1; if ((i === ei || j === ej) && !o.bias) o.bias = -0.4; this.put(x0 + i * st, y0 + j * st, z, 0, 0, 1); if (xf) this.xf = 0; }
-  this.ex--; this.hsOff(); };
 // Kreisdeckel (cyl) punktgenau, runder Rand; weg: zeigt die Fläche vom Betrachter weg? (spart Material-Rechnung)
 MP.kreis = function (cx, cy, r, z, cap) { const st = 1 / this.K, n = Math.floor(r / st + 1e-6); this.ex = (this.ex || 0) + 1; for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const X = i * st, Y = j * st; if (X * X + Y * Y > r * r) continue; const o = this.reset(); cap(o, X, Y, cx + X, cy + Y, z); this.put(cx + X, cy + Y, z, 0, 0, 1); } this.ex--; };
 MP.weg = function (nx, ny, nz) { if (this.rec) return false; const r = this.rot, s = r === 1 ? nx - ny : r === 2 ? -nx - ny : r === 3 ? ny - nx : nx + ny; return s + nz < -0.95 * (Math.hypot(nx, ny, nz) || 1); };
@@ -259,7 +254,7 @@ function polish(S) {
     let m = 1, a = 0;
     if (wall) {
       // Schatten von oben: etwas ragt weiter oben deutlich nach vorne (Traufe, Markise, Vordach, Balkon)
-      for (let q = 1; q <= 4 * PK && y - q >= 0; q++) { const u = k - q * w; if (!has(u)) break; const qq = q / PK, dd = dep[u] - d - qq; if (dd > 1.05) { m *= qq <= 1 ? 0.66 : qq <= 2 ? 0.76 : qq <= 3 ? 0.86 : 0.93; break; } if (dd < -1.5) break; }   // NAH: Schritte in Welt-Punkten
+      for (let q = 1; q <= 4 * PK && y - q >= 0; q++) { const u = k - q * w; if (!has(u)) break; const qq = q / PK, dd = dep[u] - d - qq; if (dd > (PK > 2 ? 1.35 : 1.05)) { m *= qq <= 1 ? 0.66 : qq <= 2 ? 0.76 : qq <= 3 ? 0.86 : 0.93; break; } if (dd < -1.5) break; }   // NAH: Schritte in Welt-Punkten
       if (Z < 3.2 && Z > -0.5) m *= 0.8 + 0.2 * Math.max(0, Z) / 3.2;                 // Sockel: zum Boden hin dunkler
       if (nx > 0.7) a = 1;                                                            // Schattenseite: satter, leicht warm
       // Hausecke: helle Kante auf der Sonnenseite
