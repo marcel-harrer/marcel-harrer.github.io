@@ -119,7 +119,7 @@ function k3wo(q) {
     const see = areaDa('see') && !GEBIET.has('see'); return see && H.hotelSee ? x('hotelSee') : x('hotel'); }
   if (id === 'nell') return stufeOk(5) ? x('nell') : x('wachsen');
   if (id === 'stadtbus') return NEED.halte(3)[0] >= 3 ? x('wachsen') : x('stadtbus');
-  if (id === 'mittelstadt') { if (!bOfT('hotel') && H.hotelPlatz && window.K3BAU && K3BAU.sternOffen && K3BAU.sternOffen()) return x('hotelPlatz'); return x('wachsen'); }   // HOTFIX-FALL5: Grand fehlt (abgerissen) → Hinweis auf Rosies Bau-Stern
+  if (id === 'mittelstadt') { if (!bOfT('hotel') && H.hotelPlatz && window.K3BAU && K3BAU.sternOffen && K3BAU.sternOffen()) return x('hotelPlatz'); if (stufeOk(6) && NEED.lvl('hotel', 2)[0] < 1) return x('hotelStufe'); /* 35-KAP: sonst stand hier weiter „Wohnhäuser bauen“ */ return x('wachsen'); }   // HOTFIX-FALL5: Grand fehlt (abgerissen) → Hinweis auf Rosies Bau-Stern
   if (id === 'schluessel') return [['key_rosie', 'keyR'], ['key_victor', 'keyV'], ['key_alma', 'keyA']].map(([f, k]) => (F[f] ? '✓ ' : '○ ') + x(k)).join(' · ');
   if (id === 'abendzug') return !festOffen() /* K3-P7 */ ? x('festNacht') : x('fest');
   return x(id);
@@ -278,22 +278,23 @@ function k3End() {
   if (window.BRETT && !BRETT.on) try { BRETT.start(['pop', 'laeden', 'wunsch']); } catch (e) { /* egal */ }
 }
 // ---------- Antippen ----------
-var abfang = 0;   // nach einem abgefangenen Tipp geht der nächste (20 s lang) ans normale Fenster: Rathaus und Sternwarte bleiben immer erreichbar
-const fang = () => { const n = performance.now(); if (n - abfang < 20000) { abfang = 0; return false; } abfang = n; return true; };
+var abfang = 0, abfangB = null;   // nach einem abgefangenen Tipp geht der nächste (20 s lang) ans normale Fenster: Rathaus und Sternwarte bleiben immer erreichbar
+const fang = b => { const n = performance.now(); if (n - abfang < 20000 && abfangB === b.id) { abfang = 0; return false; } abfang = n; abfangB = b.id; return true; };   /* 35-KAP: je Gebäude – sonst verschluckte das Rathaus gleich danach den Tipp auf die Bank */
 function k3tap(b) {
   if (!G.S || (+F_().kapitel || 1) < 3 || !b) return false; const id = aktiv(), F = F_();
-  if (b.t === 'bushalt' && thorneDa()) { if (!fang()) return false; (K3.thorne || thorne)(); return true; }
+  if (b.t === 'bushalt' && id === 'haltepunkt' && (b.lv || 1) < 2 && ui.ausbauRH) { if (!fang(b)) return false; ui.ausbauRH(); return true; }   /* 35-KAP: die Ankunfts-Tafel hat keinen Ausbau-Knopf → Ausbau-Fenster zeigen */
+  if (b.t === 'bushalt' && thorneDa()) { if (!fang(b)) return false; (K3.thorne || thorne)(); return true; }
   if (b.t === 'hotel' && !b.closed && id === 'nell' && stufeOk(5) && !F.k3_nell) { (K3.nell || nell)(); return true; }
   if (b.t === 'rathaus' && !b.closed) {
-    if (id === 'versammlung' && platzDa() && !G.S.stat.versammlung && !k3().vers) { if (!fang()) return false; versFrage(); return true; }
-    if (id === 'abendzug' && festOffen() /* K3-P7 */ && !G.S.fest) { if (!fang()) return false; X.festSheet(); return true; }
-    if (id === 'schluessel' && !F.key_rosie) { if (!fang()) return false; key('rosie'); return true; }
-    if (id === 'schluessel' && !F.key_alma && !X.bankB()) { if (!fang()) return false; key('alma'); return true; }
+    if (id === 'versammlung' && platzDa() && !G.S.stat.versammlung && !k3().vers) { if (!fang(b)) return false; versFrage(); return true; }
+    if (id === 'abendzug' && festOffen() /* K3-P7 */ && !G.S.fest) { if (!fang(b)) return false; X.festSheet(); return true; }
+    if (id === 'schluessel' && !F.key_rosie) { if (!fang(b)) return false; key('rosie'); return true; }
+    if (id === 'schluessel' && !F.key_alma && !X.bankB()) { if (!fang(b)) return false; key('alma'); return true; }
   }
-  if (id === 'schluessel' && !F.key_alma && X.bankB() && X.bankB().id === b.id) { if (!fang()) return false; key('alma'); return true; }
+  if (id === 'schluessel' && !F.key_alma && X.bankB() && X.bankB().id === b.id) { if (!fang(b)) return false; key('alma'); return true; }
   if (b.t === 'sternwarte' && !b.closed && F.reno_sternwarte) {
-    if (id === 'keller' && !F.k3_keller) { if (!fang()) return false; (K3.keller || keller)(); return true; }
-    if (id === 'epilog3' || F.k3_hebel) { if (!fang()) return false; (K3.hebel || hebel)(); return true; }
+    if (id === 'keller' && !F.k3_keller) { if (!fang(b)) return false; (K3.keller || keller)(); return true; }
+    if (id === 'epilog3' || F.k3_hebel) { if (!fang(b)) return false; (K3.hebel || hebel)(); return true; }
   }
   return false;
 }
@@ -313,10 +314,11 @@ function orte(q) {
   if (id === 'hotel') { const b = bOfT('hotel') || bOfT('hotelruine'); if (b) addB('hotel', b); else if (window.K3BAU && K3BAU.sternOffen && K3BAU.sternOffen()) { const r = bOfT('rathaus'); add('hotel', r ? bCenter(r) : [21 * 16, 15 * 16], () => K3BAU.platzWaehlen()); }   // TEST27: Bau-Stern → Knopf öffnet die Platzwahl
     else { const p = ort('hotel'); add('hotel', p, () => { camTo(p); setTimeout(() => { try { window.K3WELT && K3WELT.tap('hotel'); } catch (e) { /* egal */ } }, 80); }); } }   // HOTFIX-HOTEL: Ziel-Zeichen liegt auf der Ruine → öffnet jetzt das Ruinen-Fenster (vorher nur Kamera, Tipp „verschluckt“)
   if (id === 'nell' && stufeOk(5)) addB('hotel', bOfT('hotel'));
+  if (id === 'mittelstadt' && NEED.lvl('hotel', 2)[0] < 1) addB('hotel', bOfT('hotel'));   /* 35-KAP */
   if (id === 'thorne') addB('bus', bOfT('bushalt'));
   if (id === 'versammlung' && platzDa() && !G.S.stat.versammlung) addB('rathaus', bOfT('rathaus'));
   if (id === 'weiche') { const p = ort('werktor'); add('werk', p, () => { camTo(p); tapOrt('werktor'); }); }
-  if (id === 'haltepunkt') addB('bahnhof', bOfT('bushalt'));
+  if (id === 'haltepunkt') { const b = bOfT('bushalt'); if (b) add('bahnhof', bCenter(b), () => { camTo(bCenter(b)); setTimeout(() => ui.ausbauRH && ui.ausbauRH(), 80); }); }   /* 35-KAP */
   if (id === 'trasse') { const n = [1, 2, 3].find(i => !GEBIET.has('trasse' + i)), p = n && schild('trasse' + n); add('trasse', p, () => { camTo(p); try { GEBIET.offer && GEBIET.offer('trasse' + n); } catch (e) { /* egal */ } }); }
   if (id === 'schluessel') { if (!F.key_rosie) addB('rathaus', bOfT('rathaus')); if (!F.key_victor) { const p = ort('stempeluhr'); add('werk', p, () => { camTo(p); tapOrt('stempeluhr'); }); } if (!F.key_alma && X.bankB()) addB('bank', X.bankB()); }
   if (id === 'keller' || id === 'epilog3') addB('keller', X.sternB());
