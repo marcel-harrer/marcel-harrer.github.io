@@ -318,10 +318,10 @@ reg('snack', 1, 1, [80, 82, 84, 90], (m, v, lv) => {
 
 // ---------- Café „Misty Mug“ (2×1): Café → mit Blumen → mit Gartentischen → Café-Salon ----------
 // Bogenfenster: Glas mit Rundbogen, Sprosse in der Mitte, Fächer im Bogen
-function ARCHWIN(m, f, pl, a, z, w, h, op) { op = op || {}; const t = px(m), r = w / 2, fr = op.fr || P.weiss, glow = op.glow || P.warm, lit = op.lit === undefined ? 1 : op.lit, sd = Math.floor(a * 7 + pl);
+function ARCHWIN(m, f, pl, a, z, w, h, op) { op = op || {}; const t = px(m), r = w / 2, fr = op.fr || P.weiss, glow = op.glow || P.warm, lit = op.lit === undefined ? 1 : op.lit, sd = Math.floor(a * 7 + pl), fe = m.K > 2, sb = fe ? 0.2 : t / 2 + 1e-6;   // FEIN: schlanke Sprossen
   F(m, f, pl, a, a + w, z, z + h, (o, u, vv) => { const top = vv > h - r, d = top ? Math.hypot(u - r, vv - (h - r)) : 0; if (top && d > r + 0.2) { o.skip = true; return; }
-    if (u < t - 1e-6 || u > w - t + 1e-6 || vv < t - 1e-6 || (top && d > r - t) || Math.abs(u - r) < t / 2 + 1e-6 || (vv >= h - r - t / 2 && vv < h - r + t / 2 + 1e-6)) { o.c = mulc(fr, vv < t ? 0.82 : 1); return; }
-    if (top && m.K > 1 && Math.abs(Math.abs(u - r) - (vv - (h - r))) < 0.3) { o.c = fr; return; }
+    if (u < t - 1e-6 || u > w - t + 1e-6 || vv < t - 1e-6 || (top && d > r - t) || Math.abs(u - r) < sb || (vv >= h - r - (fe ? 0.2 : t / 2) && vv < h - r + (fe ? 0.2 : t / 2 + 1e-6))) { o.c = mulc(fr, vv < t ? 0.82 : 1); return; }
+    if (top && m.K > 1 && Math.abs(Math.abs(u - r) - (vv - (h - r))) < (fe ? 0.15 : 0.3)) { o.c = fe ? mulc(fr, 0.9) : fr; return; }
     let c = mixc(GLU, GLO, Math.min(1, vv / h * 1.1)); const dg = (((u + vv) * 2 + sd) % 13 + 13) % 13; if (dg < 2) c = mixc(c, HIGL, 0.25); o.c = c; o.sp = 0.9; o.sh = 60; if (lit) o.e = E(glow, lit * (0.9 + hash(Math.floor(u), Math.floor(vv), sd) * 0.25));
     if (op.inner) op.inner(o, u, vv, w, h); }, 0.25);
   if (op.sill) F(m, f, PL(f, pl, 0.5), a - 0.5, a + w + 0.5, z - 1, z - 0.5, (o, u, vv) => { o.c = mulc(op.sill, vv > 0.2 ? 1.1 : 0.85); }, 0.3);

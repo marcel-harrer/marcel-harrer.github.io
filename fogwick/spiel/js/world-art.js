@@ -1214,8 +1214,8 @@ function backFill(m, rc) { const n = rc.n, hf = rc.hf, o = m.o;
   for (let j = 1; j < n; j++) for (let i = 1; i < n; i++) { const h = hf[j * n + i]; if (h <= 0.6) continue; const X = (i - RO) / 2, Y = (j - RO) / 2;
     for (let side = 0; side < 2; side++) { const hn = side ? hf[j * n + i - 1] : hf[(j - 1) * n + i]; if (hn >= h - 0.4) continue;
       for (let Z = Math.max(0, Math.ceil(hn * 2) / 2); Z <= h + 1e-6; Z += 0.5) { const e = pick(side ? rc.wx : rc.wy, (side ? j : i) * 4096 + Math.round(Z * 2), side ? X : Y); if (!e) continue;
-        if (m.K > 2) { const mp = side ? rc.fx : rc.fy, A = side ? Y : X, kante = (side ? hf[(j - 1) * n + i] : hf[j * n + i - 1]) < Z - 0.3; m.hsOn(); m.ex = (m.ex || 0) + 1;   // FEIN: vier Punkte statt einem
-          for (let q = 0; q < 4; q++) { if (kante && (q & 1)) continue; const a = A - (q & 1) * 0.25, z = Z - (q >> 1) * 0.25; let c = e.c; const l = mp && mp.get(Math.floor(a * 4 + 4096.01) * 4096 + Math.floor(z * 4 + 0.01)); if (l) for (const g of l) if (g.c && Math.abs(g.p - e.p) < 0.3) { c = g.c; break; } m.reset(); o.c = c; o.sp = e.sp; o.sh = e.sh; o.bias = Z > 5 ? -0.2 : 0; if (side) m.put(X, a, z, -1, 0, 0); else m.put(a, Y, z, 0, -1, 0); }
+        if (m.K > 2) { const mp = side ? rc.fx : rc.fy, A = side ? Y : X, schraeg = h > 5 && (side ? hf[j * n + i + 1] : hf[(j + 1) * n + i]) > h + 0.1, kante = (side ? hf[(j - 1) * n + i] : hf[j * n + i - 1]) < Z - 0.3; m.hsOn(); m.ex = (m.ex || 0) + 1;   // FEIN: vier Punkte statt einem
+          for (let q = 0; q < 4; q++) { if (kante && (q & 1)) continue; const a = A - (q & 1) * 0.25, z = Z - (q >> 1) * 0.25; let c = e.c; const l = mp && mp.get(Math.floor(a * 4 + 4096.01) * 4096 + Math.floor(z * 4 + 0.01)); if (l) for (const g of l) if (g.c && Math.abs(g.p - e.p) < 0.3) { c = g.c; break; } m.reset(); o.c = c; o.sp = e.sp; o.sh = e.sh; o.bias = schraeg ? -0.3 : 0.3; if (side) m.put(X, a, z, -1, 0, 0); else m.put(a, Y, z, 0, -1, 0); }
           m.ex--; m.hsOff(); continue; }
         m.reset(); o.c = e.c; o.sp = e.sp; o.sh = e.sh; o.fine = m.K > 1; if (side) m.put(X, Y, Z, -1, 0, 0); else m.put(X, Y, Z, 0, -1, 0); } } } }
 const TOPS = {};
