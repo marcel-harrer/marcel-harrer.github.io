@@ -35,7 +35,7 @@ async function machen(o) {
         N.foto.neu(); cvs = T(() => V.bild()); offen = N.foto.vor(api, 40); if (!(offen.m + offen.f + offen.k)) break;
         while (offen.m + offen.f + offen.k && performance.now() < max) { const s = offen.m * 3 + offen.f + offen.k; k0 = Math.max(k0, s); melde(0.25 + 0.7 * (1 - s / k0)); await pause(offen.k && !offen.m ? 0 : 12); offen = N.foto.vor(api, 40); }
         if (performance.now() >= max) { N.foto.neu(); cvs = T(() => V.bild()); break; } }
-      fein = T(() => N.foto.mal(api)); }
+      fein = T(() => { V.tief(true); try { return N.foto.mal(api); } finally { V.tief(false); } }); }
     else cvs = T(() => V.bild());
     // 3) zusammensetzen – ganzzahlig vergrößert, nichts geglättet
     out = document.createElement('canvas'); out.width = w; out.height = h; const x = out.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#0b1414'; x.fillRect(0, 0, w, h);

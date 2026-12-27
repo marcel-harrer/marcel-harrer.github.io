@@ -669,7 +669,7 @@ function weltEin(A, rec) {
   const Lt = [0, 1, 2].map(i => F.amb[i] * 0.85 + F.sun[i] * 0.55 + (F.lamp || 0) * 0.22);
   const ts = (X, Y, Z) => [OX + X - Y, OY + (X + Y) / 2 - (Z || 0)];
   const put = (vx, vy, c, D, a) => { vx = Math.round(vx); vy = Math.round(vy); if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) return; const wi = (vy + cy) * WW + vx + cx; if (KIND[wi] === 2 && DEP[wi] > D + 3) return; const o = vy * VW + vx, k = a == null ? 1 : a;
-    fR[o] = fR[o] * (1 - k) + c[0] * Lt[0] * k; fG[o] = fG[o] * (1 - k) + c[1] * Lt[1] * k; fB[o] = fB[o] * (1 - k) + c[2] * Lt[2] * k; if (k === 1 && A.merk) A.merk(o); /* 34-HD */ };
+    fR[o] = fR[o] * (1 - k) + c[0] * Lt[0] * k; fG[o] = fG[o] * (1 - k) + c[1] * Lt[1] * k; fB[o] = fB[o] * (1 - k) + c[2] * Lt[2] * k; if (k === 1 && A.merk) A.merk(o, D); /* 34-HD */ };
   const [w, h] = dims(rec.t, rec.r), x0 = rec.x * 16 + 2, y0 = rec.y * 16 + 2, x1 = (rec.x + w) * 16 - 2, y1 = (rec.y + h) * 16 - 2, C = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
   { const P = C.map(q => ts(q[0], q[1], 0)); if (Math.max(...P.map(q => q[0])) - cx < -40 || Math.min(...P.map(q => q[0])) - cx > VW + 40 || Math.max(...P.map(q => q[1])) - cy < -10 || Math.min(...P.map(q => q[1])) - cy > VH + 40) return; }
   const pegH = 6, tapeZ = 4;
@@ -703,7 +703,7 @@ function miloSchild(A) {
     sx = OX + ax - ay, sy = OY + (ax + ay) / 2, lotL = OX + (b.x - b.y - bh) * 16 - cx, lotR = OX + (b.x + bw - b.y) * 16 - cx,   // KLEIN: Bildschirm-Breite des eigenen Grundstücks – das Schild bleibt immer innerhalb (nie über Nachbarn/Straße)
     X0 = Math.round(Math.max(lotL + 1, Math.min(lotR - 1 - sp.W, sx - cx - sp.px + 1))), Y0 = Math.round(sy - cy - sp.H + 2), D0 = ax + ay + 6; if (X0 > VW || Y0 > VH || X0 + sp.W < 0 || Y0 + sp.H < 0) continue;
     for (let py = 0; py < sp.H; py++) for (let px = 0; px < sp.W; px++) { const i = py * sp.W + px; if (!L2.a[i]) continue; const vx = X0 + px, vy = Y0 + py; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const wi = (vy + cy) * WW + vx + cx; if (KIND[wi] === 2 && DEP[wi] > D0 + (sp.H - py) + 3) continue;
-      const o = vy * VW + vx, i3 = i * 3, neon = F.dark > 0.3 && L2.e && L2.e[i] ? 1.6 * Math.min(1, F.dark) : 0; fR[o] = L2.c[i3] * Lt[0] + neon * L2.c[i3]; fG[o] = L2.c[i3 + 1] * Lt[1] + neon * L2.c[i3 + 1]; fB[o] = L2.c[i3 + 2] * Lt[2] + neon * L2.c[i3 + 2]; if (A.merk) A.merk(o); /* 34-HD */ }
+      const o = vy * VW + vx, i3 = i * 3, neon = F.dark > 0.3 && L2.e && L2.e[i] ? 1.6 * Math.min(1, F.dark) : 0; fR[o] = L2.c[i3] * Lt[0] + neon * L2.c[i3]; fG[o] = L2.c[i3 + 1] * Lt[1] + neon * L2.c[i3 + 1]; fB[o] = L2.c[i3 + 2] * Lt[2] + neon * L2.c[i3 + 2]; if (A.merk) A.merk(o, D0 + sp.H - py); /* 34-HD */ }
     if (F.dark > 0.3) { const k = Math.min(1, F.dark) * 0.09, gx0 = X0 - 3, gx1 = X0 + sp.W + 2, gy0 = Y0 - 3, gy1 = Y0 + sp.Hb + 3;   // KLEIN: nachts ein weicher Neon-Schein um die Tafel (bleibt am eigenen Schild, Häuser davor verdecken ihn)
       for (let vy = gy0; vy <= gy1; vy++) for (let vx = gx0; vx <= gx1; vx++) { if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const wi = (vy + cy) * WW + vx + cx; if (KIND[wi] === 2 && DEP[wi] > D0 + sp.H + 3) continue;
         const dx = vx < X0 ? X0 - vx : vx >= X0 + sp.W ? vx - X0 - sp.W + 1 : 0, dy = vy < Y0 ? Y0 - vy : vy > Y0 + sp.Hb ? vy - Y0 - sp.Hb : 0, q = k * Math.max(0, 1 - Math.max(dx, dy) / 4), o = vy * VW + vx, top = vy < Y0 + 8; fR[o] += (top ? 1.0 : 0.35) * q; fG[o] += (top ? 0.35 : 0.9) * q; fB[o] += (top ? 0.65 : 1.0) * q; } } }

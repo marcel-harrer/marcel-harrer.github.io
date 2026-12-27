@@ -1241,11 +1241,16 @@ function dynOld(lx, ly, r, c, I, cx, cy) {
     const qq = ((x - lx) * (x - lx) + (y - ly) * (y - ly) * 2.56) / (r * r); if (qq >= 1) continue; const d = Math.sqrt(qq); const at = (1 - d) ** 2 * I, o = y * VW + x, i = ((y + cy) * W + x + cx) * 3;
     fR[o] += ALIN[ALB[i]] * c[0] * at * 1.6; fG[o] += ALIN[ALB[i + 1]] * c[1] * at * 1.6; fB[o] += ALIN[ALB[i + 2]] * c[2] * at * 1.6; } }
 // 34-HD: Schilder, Pflöcke und Band der Bauanträge werden ins Licht-Bild gemalt. Die feine Ebene muss wissen, wo (sonst schien die feine Welt durch das Brett und hinter Figuren fehlte es).
-const VOR = { m: new Uint8Array(0), r: null, g: null, b: null, l: null, n: 0, z: 0 };
-function vorAn() { const n = VW * VH; if (VOR.m.length < n || !VOR.r) { const c = Math.ceil(n * 1.3); VOR.m = new Uint8Array(c); VOR.r = new Float32Array(c); VOR.g = new Float32Array(c); VOR.b = new Float32Array(c); VOR.l = new Int32Array(c); VOR.z = 0; } const L = VOR.l, m = VOR.m; for (let q = 0; q < VOR.z; q++) m[L[q]] = 0; VOR.z = 0; }
-function vorMerk(o) { if (!VOR.m[o]) { VOR.m[o] = 1; VOR.l[VOR.z++] = o; VOR.n = VOR.z; } VOR.r[o] = fR[o]; VOR.g[o] = fG[o]; VOR.b[o] = fB[o]; }
+// Außerdem gelten die gemalten Punkte beim Zeichnen der Figuren und Dinge als stehendes Brett (vorTief): was dahinter liegt (z. B. ein Müllhaufen), malt nicht mehr quer über die Schrift.
+const VOR = { m: new Uint8Array(0), r: null, g: null, b: null, l: null, d: null, kk: null, dd: null, i: null, t: 0, n: 0, z: 0 };
+function vorTief(an, cx, cy) {
+  if (an) { if (VOR.t || !VOR.n) return; const L = VOR.l; for (let q = 0; q < VOR.n; q++) { const o = L[q], y = (o / VW) | 0, i = (y + cy) * W + cx + o - y * VW; VOR.i[q] = i; VOR.kk[q] = KIND[i]; VOR.dd[q] = DEP[i]; KIND[i] = 2; DEP[i] = VOR.d[q]; } VOR.t = VOR.n; }
+  else if (VOR.t) { for (let q = VOR.t - 1; q >= 0; q--) { const i = VOR.i[q]; KIND[i] = VOR.kk[q]; DEP[i] = VOR.dd[q]; } VOR.t = 0; } }
+function vorAn() { const n = VW * VH; if (VOR.m.length < n || !VOR.r) { const c = Math.ceil(n * 1.3); VOR.m = new Uint8Array(c); VOR.r = new Float32Array(c); VOR.g = new Float32Array(c); VOR.b = new Float32Array(c); VOR.l = new Int32Array(c); VOR.d = new Float32Array(c); VOR.i = new Int32Array(c); VOR.kk = new Uint8Array(c); VOR.dd = new Float32Array(c); VOR.z = 0; } const L = VOR.l, m = VOR.m; for (let q = 0; q < VOR.z; q++) m[L[q]] = 0; VOR.z = 0; }
+function vorMerk(o, D) { if (!VOR.m[o]) { VOR.m[o] = 1; VOR.l[VOR.z] = o; VOR.d[VOR.z++] = D; VOR.n = VOR.z; } VOR.r[o] = fR[o]; VOR.g[o] = fG[o]; VOR.b[o] = fB[o]; }
 let FOTOR = false;   // 34-HD: es wird gerade ein Foto gerechnet (VIEW.foto) – alle Bild-Budgets aus
-function render(dt) {
+function render(dt) { try { renderIn(dt); } finally { vorTief(false); } }
+function renderIn(dt) {
   F = frameLight();
   const S = SIM.S, cx = Math.round(cam.x), cy = Math.round(cam.y), Tm = SIM.clockT;
   const amb = F.amb, sun = F.sun, lamp = F.lamp, emiK = F.emiK, wetAmt = 0.25 + 0.75 * F.wet0;   // 28-WINTER: Pfützen nur bei echter Nässe
@@ -1256,7 +1261,8 @@ function render(dt) {
   // 1) statische Welt – fertig beleuchtet zwischengespeichert, solange Kamera, Licht (fein gestuft) und gebackene Welt gleich bleiben; nur Wasser wird je Bild neu berechnet
   worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB, wetAmt);   // 27B-LEISTUNG: eigene Funktion (wird vom Browser zuverlässig optimiert; in der Riesen-Funktion render() lief die Schleife je nach Stand bis 10× langsamer)
   PR('world');
-  if (window.BAUANTRAG && BAUANTRAG.weltAn && !(FOTOR && VIEW.foto.ohneBau) /* 34-HD */) { VOR.n = 0; if (NAHQ) vorAn(); BAUANTRAG.welt({ fR, fG, fB, KIND, DEP, W, VW, VH, cx, cy, OX, OY, F, merk: NAHQ ? vorMerk : null }); } else if (VOR.n) { vorAn(); VOR.n = 0; }   /* 34-HD: gemalte Punkte für die feine Ebene merken */   // BAUANTRAG: Absteckung (Pflöcke, Band, Schild) im Licht-Bild, Häuser davor verdecken sie
+  if (window.BAUANTRAG && BAUANTRAG.weltAn && !(FOTOR && VIEW.foto.ohneBau) /* 34-HD */) { VOR.n = 0; vorAn(); BAUANTRAG.welt({ fR, fG, fB, KIND, DEP, W, VW, VH, cx, cy, OX, OY, F, merk: vorMerk }); } else if (VOR.n) { vorAn(); VOR.n = 0; }   /* 34-HD: gemalte Punkte für die feine Ebene merken */   // BAUANTRAG: Absteckung (Pflöcke, Band, Schild) im Licht-Bild, Häuser davor verdecken sie
+  vorTief(true, cx, cy);   /* 34-HD */
   // 2) Figuren (von hinten nach vorne)
   const list = [];
   { const hw = VW / 2, hh = VH / 2; for (const p of S.people) if (p.st !== 'in' && p.st !== 'away') { const Y = p.y - 3, sx = OX + p.x - Y - cx, sy = OY + (p.x + Y) / 2 - cy; if (sx < -32 || sy < -16 || sx > VW + 32 || sy > VH + 48) continue; p._sd = (sx - hw) * (sx - hw) + (sy - hh) * (sy - hh); list.push(p); }
@@ -1293,7 +1299,7 @@ function render(dt) {
   let nCar = 0; const maxCar = (window.GQ && GQ.cars) || 48;
   for (const c of SIM.cars || []) { if (nCar >= maxCar) break; const sx = OX + (c.x - 8) - (c.y - 8) - cx, sy = OY + (c.x - 8 + c.y - 8) / 2 - cy; if (sx < -40 || sy < -40 || sx > VW + 20 || sy > VH + 20) continue; nCar++; const sp = window.STRASSENART ? STRASSENART.auto(c) : A.model('pkw', (c.dir & 1) | c.v); drawSpriteFast(sp, Math.round(sx + cx - sp.ax), Math.round(sy + cy - sp.ay), cx, cy, c.x + c.y + 6); }   /* STRASSEN G3 */
   if (window.STRASSENART && window.VERKEHR) STRASSENART.zeichne({ spr: drawSpriteFast, A, OX, OY, cx, cy, VW, VH }, VERKEHR, performance.now() / 1000);   /* STRASSEN G4: Ampel-Lichter */   // Autos der Bewohner und Taxis
-  PR('chars');
+  vorTief(false); PR('chars');
   // 3) Partikel, Geschosse, bewegte Lichter
   const dyn = [];
   if (window.STRASSENART && window.VERKEHR) STRASSENART.lichter(dyn, toScreen, cx, cy, F.dark, VERKEHR, 0, VW, VH);   /* STRASSEN G5 */
@@ -1682,7 +1688,7 @@ function frameIn(ts) {
   ZSQ.length = 0;   // ZOOMSCHARF
   if (OVR && BMB.size) bmFlush();   // 32-FERN: Bau-Momente, die beim Hinauszoomen noch liefen, abschließen (Haus wird im nächsten Bild gebacken)
   const tr = performance.now(); let tn = tr; const S0t = window.FOTO && FOTO.zeit != null ? S.time : null; if (S0t !== null) S.time = FOTO.zeit; /* 34-HD: andere Tageszeit nur für dieses Bild, der Spielstand bleibt */ try { if (OVR) renderOverview(real); else render(real);
-  tn = performance.now(); if (window.NAH) NAH.frame(OVR ? null : NAPI, real); } finally { if (S0t !== null) S.time = S0t; }   // NAH: feine Detail-Ebene über dem Bild (js/nahdetail.js)
+  tn = performance.now(); if (window.NAH) { if (!OVR) vorTief(true, Math.round(cam.x), Math.round(cam.y)); try { NAH.frame(OVR ? null : NAPI, real); } finally { vorTief(false); } } } finally { if (S0t !== null) S.time = S0t; }   // NAH: feine Detail-Ebene über dem Bild (js/nahdetail.js)
   const tz = performance.now(); try { zsDraw(); } catch (er) { /* ZOOMSCHARF: Blasen fehlen dann kurz */ }
   if (window.__FRREC) Object.assign(PRAW, { _pre: tr - ts0, _ren: tn - tr, _nah: tz - tn, _zs: performance.now() - tz });   // 31-PERF
   { const t1 = performance.now(); uiT += real; if (uiT > 0.25) { uiT = 0; ui.update(); } if (ghost && ui.lagePos) ui.lagePos(); PROF.ui = (PROF.ui || 0) * 0.95 + (performance.now() - t1) * 0.05; }
@@ -1945,8 +1951,9 @@ const VIEW = window.VIEW = {
     licht() { litT = 0; litPoll(1); },
     backen() { flushDirty(); const t = performance.now(); bootQ = t + 100; flushQueue(t); let n = FLQ.length; for (const q of bakeQ.values()) if (q.r[2] >= cam.x - 24 && q.r[0] <= cam.x + VW + 24 && q.r[3] >= cam.y - 24 && q.r[1] <= cam.y + VH + 48) n++; return n; },
     bild() { WS.sig = ''; WS.n0 = null; WS.cyc = -1; FC.k = ''; render(0); return cvs; },
+    tief(an) { vorTief(an, Math.round(cam.x), Math.round(cam.y)); },
     aus() { const s = this.s; if (!s) return; this.s = null; FOTOR = false; if (s.mf === undefined) delete window.__MAXFIG; else window.__MAXFIG = s.mf; if (window.GQ && GQ.lvl === s.gq.lvl) for (const k of ['shadow', 'charLights', 'bloom', 'cars', 'rainK']) GQ[k] = s.gq[k];
-      VW = s.VW; VH = s.VH; SCALE = s.SCALE; zf = s.zf; cam.x = s.x; cam.y = s.y; OVR = s.OVR; cvs.width = s.cw; cvs.height = s.ch; VB.cap = VB.fcap = 0; WB0.key = ''; WB0.r = WB0.g = WB0.b = WB0.wl = null; VOR.m = new Uint8Array(0); VOR.r = null; VOR.n = VOR.z = 0; if (OVR) ovKey = ''; else viewBufs(); FC.k = ''; WS.sig = ''; WS.n0 = null; WS.cyc = -1; flakes.length = 0; for (const f of s.fl) flakes.push(f);
+      VW = s.VW; VH = s.VH; SCALE = s.SCALE; zf = s.zf; cam.x = s.x; cam.y = s.y; OVR = s.OVR; cvs.width = s.cw; cvs.height = s.ch; VB.cap = VB.fcap = 0; WB0.key = ''; WB0.r = WB0.g = WB0.b = WB0.wl = null; VOR.m = new Uint8Array(0); VOR.r = null; VOR.n = VOR.z = VOR.t = 0; if (OVR) ovKey = ''; else viewBufs(); FC.k = ''; WS.sig = ''; WS.n0 = null; WS.cyc = -1; flakes.length = 0; for (const f of s.fl) flakes.push(f);
       if (innerWidth !== s.iw || innerHeight !== s.ih) { img = null; resize(); } else zoomLimits(); if (!OVR) render(0); },
     stand() { return { zf: zf || SCALE, x: cam.x, y: cam.y }; }, setze(q) { zf = q.zf; pan.vx = pan.vy = 0; applyZoom(); zSettleT = 0; cam.x = q.x; cam.y = q.y; clampCam(); },
     zoom(k, ax, ay) { zAx = ax; zAy = ay; zoomBy(k, ax, ay); if (zf < zMin) { zf = zMin; applyZoom(ax, ay); } }, schieb(dx, dy) { cam.x -= dx / SCALE; cam.y -= dy / SCALE; clampCam(); }, get zMin() { return zMin; } },
