@@ -56,14 +56,14 @@ function storeyBand(m, st, X, Y, nx, ny, nz) { const o = m.o, c0 = o.c, e0 = o.e
 const TRIM = lin('#e6dcc2'), GUT = lin('#c4cace'), GUT2 = lin('#8e989e');   // Windbrett am Giebel, Dachrinne
 /* 36-GRAFIK: Teil-Schalter für alles, was in die Modelle gebacken wird. Im Spiel fragt er G36.teile; im Bau-Thread (js/hdworker.js, ohne G36) steht die Liste in der Adresse
    des Threads (&g36t=…, setzt render.js) – so rechnen beide dasselbe. */
-const T36 = (() => { const m = /[?&]g36t=([a-z,]*)/.exec((self.location && self.location.search) || ''), L = m ? m[1].split(',') : null; return n => (self.G36 ? !!(self.GRAFIK36 && self.G36.teile[n]) : L ? L.includes(n) : n !== 'glanz'); })();
+const T36 = (() => { const m = /[?&]g36t=([a-z,]*)/.exec((self.location && self.location.search) || ''), L = m ? m[1].split(',') : null; return n => (n === 'mglanz' ? (self.G36 ? !!self.GRAFIK36 : L ? L.some(Boolean) : true) /* Glanz an Modellen: fest eingebaut, sobald die neue Grafik läuft */ : self.G36 ? !!(self.GRAFIK36 && self.G36.teile[n]) : L ? L.includes(n) : n !== 'glanz'); })();
 /* 36-GRAFIK Glanz b): fester Sonnen-Glanz, beim Bauen des Modells in die Farbe gerechnet (0 ms je Bild, alle Darstellungswege gleich). Zwei klare Stufen, kein Verlauf.
    Runde und gewellte glänzende Flächen (Rohre, Tanks, Kugeln, Wellblech) bekommen den Glanzstreifen hier; Kanten glänzender Kästen (Autolack, Schilder, Chrom) in glanzKanten(). */
 const GH = [0, 0, 1]; let GHk = '';
 function glanzPunkt(o, nx, ny, nz) { const k = SUN[0] + ',' + SUN[1]; if (k !== GHk) { GHk = k; const a = SUN[0] + 0.57735, b = SUN[1] + 0.57735, c = SUN[2] + 0.57735, l = Math.hypot(a, b, c); GH[0] = a / l; GH[1] = b / l; GH[2] = c / l; }
   const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, d = (nx * GH[0] + ny * GH[1] + nz * GH[2]) / l; if (d < 0.93) return;
   const q = d > 0.972 ? 0.85 : 0.4, m = q * Math.min(1, o.sp + 0.35), c = o.c; o.c = [c[0] + (1.05 - c[0]) * m, c[1] + (1.02 - c[1]) * m, c[2] + (0.95 - c[2]) * m]; }
-MP.reset = function () { const o = this.o; o.ng = false; if (this.gz === undefined) this.gz = T36('glanz'); o.sp = 0.05; o.sh = 8; o.e = null; o.dn = null; o.skip = false; o.wet = 0; o.bias = 0; o.noH = false; o.fine = false; return o; };
+MP.reset = function () { const o = this.o; o.ng = false; if (this.gz === undefined) this.gz = T36('mglanz'); o.sp = 0.05; o.sh = 8; o.e = null; o.dn = null; o.skip = false; o.wet = 0; o.bias = 0; o.noH = false; o.fine = false; return o; };
 MP.put = function (X, Y, Z, nx, ny, nz) {
   const o = this.o; if (o.skip) return; X += this.tx; Y += this.ty;
   const st = this.st; if (st && !st.busy && X >= st.x0 && X <= st.x1 && Y >= st.y0 && Y <= st.y1) { if (Z > st.zc) Z += st.dh; else if (Z > st.zc - (this.K > 2 && this.hs ? 1 / this.K : 0.5)) { st.busy = 1; storeyBand(this, st, X - this.tx, Y - this.ty, nx, ny, nz); st.busy = 0; } }   // Aufstockung (Ausbaustufen)
@@ -258,7 +258,7 @@ MP.finish = function () {
     for (let c = 0; c < 3; c++) { S.alb[d * 3 + c] = this.alb[s * 3 + c]; S.nrm[d * 3 + c] = this.nrm[s * 3 + c]; S.emi[d * 3 + c] = this.emi[s * 3 + c]; }
   }
   if (this.K > 2) punktLinien(S);
-  if (T36('glanz')) glanzKanten(S);   /* 36-GRAFIK */
+  if (T36('mglanz')) glanzKanten(S);   /* 36-GRAFIK */
   polish(S);
   return S;
 };

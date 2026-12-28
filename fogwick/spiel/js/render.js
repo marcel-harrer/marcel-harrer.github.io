@@ -432,22 +432,30 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
 }
 const BPROF = {};
 let SPG = null;   /* 36-GRAFIK Glanz: Lichtbahnen auf nassem, hartem Boden – 1 Byte je Welt-Punkt (4 Bit Stärke weich, 4 Bit Farb-Nummer), nur mit Teil glanz */
-/* Zwei Quellen je Spalte, von oben nach unten (nur beim Backen):
+/* Drei Quellen je Spalte, von oben nach unten (nur beim Backen):
    1) Lampen- und Fensterlicht, das schon auf dem Boden liegt (LD): mitlaufendes Maximum, klingt über rund 15 Punkte aus – jeder Glanz hängt sichtbar an seiner Quelle.
-   2) Direktes Spiegelbild von Leuchtendem (Fenster, Neon), nur nahe am Fuß der Quelle (höchstens 24 Punkte = 1,5 Felder), schwächer, nach unten breiter. */
-function glanzSpalten(x0, y0, x1, y1) { if (!SPG) SPG = new Uint8Array(N); const ya = Math.max(1, y0 - 48), S = SPG, fa = G36.bahnF, br = G36.bahnB, LQ = 0.8 / LSC;
+   2) Direktes Spiegelbild warmer Fenster, nur nahe am Fuß der Quelle (höchstens 24 Punkte = 1,5 Felder), schwach, nach unten breiter.
+   3) Neon (alles Leuchtende, das nicht warm-orange ist): eigenes, kräftiges Spiegelfeld in der Farbe der Quelle, läuft über rund 30 Punkte aus. */
+function glanzSpalten(x0, y0, x1, y1) { if (!SPG) SPG = new Uint8Array(N); const ya = Math.max(1, y0 - 64), S = SPG, fa = G36.bahnF, br = G36.bahnB, LQ = 0;   /* 1) gestrecktes Lampenlicht: nach zwei Versuchen gestrichen (Stärke 0) – es stand als loser Farbfleck auf der Straße */
   for (let y = y0; y <= y1; y++) S.fill(0, y * W + x0, y * W + x1 + 1);
-  for (let x = Math.max(1, x0 - 1), xe = Math.min(W - 2, x1 + 1); x <= xe; x++) { let lr = 0, lg = 0, lb = 0, er = 0, eg = 0, eb = 0, d = 99;
+  for (let x = Math.max(1, x0 - 1), xe = Math.min(W - 2, x1 + 1); x <= xe; x++) { let lr = 0, lg = 0, lb = 0, er = 0, eg = 0, eb = 0, d = 99, nr = 0, ng = 0, nb = 0, dn = 99;
     for (let y = ya, i = ya * W + x; y <= y1; y++, i += W) { const k = KIND[i], j = i * 3;
-      if (k === 2) { const e0 = EMI[j], e1 = EMI[j + 1], e2 = EMI[j + 2]; if (e0 + e1 + e2 > 24) { if (d > 0 || e0 + e1 + e2 > er + eg + eb) { er = e0; eg = e1; eb = e2; } d = 0; } else { er *= 0.93; eg *= 0.93; eb *= 0.93; } lr *= 0.8; lg *= 0.8; lb *= 0.8; continue; }
-      if (!k) { lr = lg = lb = er = eg = eb = 0; d = 99; continue; }
+      if (k === 2) { const e0 = EMI[j], e1 = EMI[j + 1], e2 = EMI[j + 2], es = e0 + e1 + e2;
+        if (es > 24) { if (e0 >= e1 && e1 >= e2 && e1 < e0 * 0.72 && e1 > e0 * 0.22) { if (d > 0 || es > er + eg + eb) { er = e0; eg = e1; eb = e2; } d = 0; } else if (es > 90) { if (dn > 0 || es > nr + ng + nb) { nr = e0; ng = e1; nb = e2; } dn = 0; } }
+        else { er *= 0.93; eg *= 0.93; eb *= 0.93; nr *= 0.97; ng *= 0.97; nb *= 0.97; } lr *= 0.8; lg *= 0.8; lb *= 0.8; continue; }
+      if (!k) { lr = lg = lb = er = eg = eb = nr = ng = nb = 0; d = dn = 99; continue; }
       const a0 = LD[j], a1 = LD[j + 1], a2 = LD[j + 2]; if (a0 + a1 + a2 >= lr + lg + lb) { lr = a0; lg = a1; lb = a2; } else { lr *= 0.9; lg *= 0.9; lb *= 0.9; }
-      d++; if (y < y0 || k !== 1 || SPC[i] < 16) continue;
+      d++; dn++; if (y < y0 || k !== 1 || SPC[i] < 16) continue;
       const lm = lr > lg ? (lr > lb ? lr : lb) : lg > lb ? lg : lb; let vl = lm * LQ; if (vl > 1) vl = 1;
-      let ve = 0; if (d <= 24) { const em = er > eg ? (er > eb ? er : eb) : eg > eb ? eg : eb; ve = Math.pow(em > 80 ? 1 : em * (1 / 80), 0.7) * (1 - d * (1 / 26)) * 0.62; }
-      const b = br(x, y), sp = ve > vl; let v = ((sp ? ve : vl) * b * 15 + 0.5) | 0; if (v < 2) continue; if (v > 15) v = 15;
-      if (y <= y1 && x >= x0 && x <= x1 && v > (S[i] & 15)) S[i] = v | (sp ? fa(er, eg, eb) : fa(lr, lg, lb)) << 4;
-      if (sp && d > 7) { const v2 = (v * 0.55) | 0; if (v2 >= 2) { const f = fa(er, eg, eb) << 4; if (x - 1 >= x0 && KIND[i - 1] === 1 && SPC[i - 1] >= 16 && v2 > (S[i - 1] & 15)) S[i - 1] = v2 | f; if (x + 1 <= x1 && KIND[i + 1] === 1 && SPC[i + 1] >= 16 && v2 > (S[i + 1] & 15)) S[i + 1] = v2 | f; } } } } }
+      let ve = 0; if (d <= 24) { const em = er > eg ? (er > eb ? er : eb) : eg > eb ? eg : eb; ve = Math.pow(em > 80 ? 1 : em * (1 / 80), 0.7) * (1 - d * (1 / 26)) * 0.4; }   /* schwach: nur Stufen 20 und 45 % */
+      let vn = 0; if (dn <= 30) { const em = nr > ng ? (nr > nb ? nr : nb) : ng > nb ? ng : nb; vn = Math.pow(em > 60 ? 1 : em * (1 / 60), 0.6) * (1 - dn * (1 / 32)); }
+      const b = br(x, y); let v, f, breit = 0;
+      if (vn > 0.12 && vn * 1.5 >= vl && vn >= ve) { v = (vn * (0.45 + 0.55 * b) * 15 + 0.5) | 0; f = fa(nr, ng, nb, 1); breit = dn > 5 ? 1 : 0; }
+      else if (ve > vl) { v = (ve * b * 15 + 0.5) | 0; f = fa(er, eg, eb, 0); breit = d > 7 ? 1 : 0; }
+      else { v = (vl * b * 15 + 0.5) | 0; f = fa(lr, lg, lb, 0); }
+      if (v < 2) continue; if (v > 15) v = 15; f <<= 4;
+      if (x >= x0 && x <= x1 && v > (S[i] & 15)) S[i] = v | f;
+      if (breit) { const v2 = (v * 0.6) | 0; if (v2 >= 2) { if (x - 1 >= x0 && KIND[i - 1] === 1 && SPC[i - 1] >= 16 && v2 > (S[i - 1] & 15)) S[i - 1] = v2 | f; if (x + 1 <= x1 && KIND[i + 1] === 1 && SPC[i + 1] >= 16 && v2 > (S[i + 1] & 15)) S[i + 1] = v2 | f; } } } } }
 const VX = 1 / Math.sqrt(3);
 function bakeLight(L, rx0, ry0, rx1, ry1) { bakeVer++;
   const r = L.r, lsx = OX + L.X - L.Y, gy = OY + (L.X + L.Y) / 2, lsy = gy - L.Z;
@@ -1238,7 +1246,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
         if (ICEQ && k === 3) { const ix = i % W, iy = (i / W) | 0, hh = ((Math.imul((ix + iy * 2) >> 3, 73856093) ^ Math.imul(iy >> 1, 19349663)) >>> 0) % 997 * 0.001, q = ICEQ * (0.8 + 0.2 * hh); a0 += (ICE[0] * (0.92 + 0.1 * hh) - a0) * q; a1 += (ICE[1] * (0.92 + 0.1 * hh) - a1) * q; a2 += (ICE[2] - a2) * q; if (ICEQ > 0.45) w = 0; }   // 29-BOOTE: zugefrorener See – matt, ohne Wellen
         if (GB && k === 1 && SPC[i] >= 16) { a0 *= gbd; a1 *= gbd; a2 *= gbd; }
         r = a0 * lr + LS[j] * il; g = a1 * lg + LS[j + 1] * il; b = a2 * lb + LS[j + 2] * il;
-        if (GB && k === 1 && SPC[i] >= 16) { const sc = SPC[i]; let q = G36.nassQ(x + cx, y + cy); if (sc >= 22 ? SPC[i - W] < 22 || SPC[i - 2 * W] < 22 : SPC[i + W] >= 22) q += 0.9;   /* obere Straßenkante, Bordstein */ if (w > 60 && WETB[i - W] <= 60) q += 1.3;   /* Pfütze: helle Oberkante */ r += GBC[0] * q; g += GBC[1] * q; b += GBC[2] * q; }
+        if (GB && k === 1 && SPC[i] >= 16) { const sc = SPC[i]; let q = G36.nassQ(x + cx, y + cy); if (q > 0.5 && (sc >= 22 ? SPC[i - W] < 22 || SPC[i - 2 * W] < 22 : SPC[i + W] >= 22)) q += 0.45;   /* obere Straßenkante, Bordstein */ if (w > 60 && WETB[i - W] <= 60) q += 1.3;   /* Pfütze: helle Oberkante */ r += GBC[0] * q; g += GBC[1] * q; b += GBC[2] * q; }
         const e0 = EMI[j]; if (e0 | EMI[j + 1] | EMI[j + 2]) { r += e0 * ie; g += EMI[j + 1] * ie; b += EMI[j + 2] * ie; }
         if (g36R) { const q = G36.rand(i, x + cx, y + cy, k); if (q) { r += (RC36[0] - r) * q; g += (RC36[1] - g) * q; b += (RC36[2] - b) * q; if (q === 1) w = 0; } }   /* 36-GRAFIK: Kartenrand (Nebelschichten) – liegt danach im Zwischenspeicher */
         WVv[i] = ver; WA[i] = 0;
@@ -1298,7 +1306,7 @@ function renderIn(dt) {
   const ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = lamp / LSC, ie = emiK / ESC;
   const g36s = F.spiegel /* 36-GRAFIK: Abendhimmel im Wasser */, skyR = g36s ? g36s[0] : ar * 0.32 + sun[0] * 0.035, skyG = g36s ? g36s[1] : ag * 0.36 + sun[1] * 0.035, skyB = g36s ? g36s[2] : ab * 0.48 + sun[2] * 0.04;
   if (F.rain) for (let q = 0; q < 63; q++) RIP[q] = 0.8 + 0.2 * Math.sin(Math.hypot(q % 9 - 4, ((q / 9) | 0) - 3) * 2.2 - Tm * 9);
-  NOF.fill(0); SZq = null; SBf = null; if (window.GRAFIK36 && G36.sw && G36.sw.an) { if (SZ.length < VW * VH) SZ = new Uint8Array(VB.cap); SZ.fill(0, 0, VW * VH); SZq = SZ; }   /* 36-GRAFIK */ let _t = performance.now(); const PR = (k) => { const n = performance.now(); PROF[k] = (PROF[k] || 0) * 0.95 + (n - _t) * 0.05; PRAW[k] = n - _t; /* 31-PERF */ _t = n; };
+  NOF.fill(0); SZq = null; SBf = null; if (window.GRAFIK36 && G36.sw && G36.sw.an) { if (SZ.length < VW * VH) SZ = new Uint8Array(VB.cap); SZ.fill(0, 0, VW * VH); SZq = SZ; } else if (SZ.length) { SZ = new Uint8Array(0); if (window.GRAFIK36 && G36.swFrei) G36.swFrei(); }   /* kein Nebel (Tag, Stufe niedrig, Schalter aus): Puffer freigeben */   /* 36-GRAFIK */ let _t = performance.now(); const PR = (k) => { const n = performance.now(); PROF[k] = (PROF[k] || 0) * 0.95 + (n - _t) * 0.05; PRAW[k] = n - _t; /* 31-PERF */ _t = n; };
   // 1) statische Welt – fertig beleuchtet zwischengespeichert, solange Kamera, Licht (fein gestuft) und gebackene Welt gleich bleiben; nur Wasser wird je Bild neu berechnet
   worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB, wetAmt);   // 27B-LEISTUNG: eigene Funktion (wird vom Browser zuverlässig optimiert; in der Riesen-Funktion render() lief die Schleife je nach Stand bis 10× langsamer)
   PR('world');
@@ -1705,7 +1713,7 @@ function overlays(cx, cy) {
 
 // NAH: was js/nahdetail.js vom Bild braucht (nur lesen). overlay(g) zeichnet die Anzeigen (Schilder, Markierungen, Blasen) noch einmal auf die Nah-Leinwand.
 const gAtK = (X, Y, sx, sy, K) => { if (!(K > 2)) return gAt(X, Y, sx, sy); const tx = Math.floor(X / 16), ty = Math.floor(Y / 16); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const z = FLB[ty * MW + tx]; if (z) { const g = z.k === 'sport' && window.SPART ? SPART.boden(X, Y, sx, sy, z) : FLART.boden(X, Y, sx, sy, z); if (g) return A.bodenKorn(g, sx, sy); } } return A.groundK(X, Y, sx, sy, terrF, K); };   /* 34-FEIN: 4-fach feiner Boden */
-const NAPI = { ground: gAtK, W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get spg() { return SPG; }, get swb() { return SBf; }, get swz() { return SZ; }, /* 36-GRAFIK */ get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
+const NAPI = { ground: gAtK, W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, SPC, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get spg() { return SPG; }, get bakeV() { return bakeVer; }, get swb() { return SBf; }, get swz() { return SZ; }, /* 36-GRAFIK */ get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
 // ---------- Hauptschleife ----------
 // PRUEF26: Bildschleife läuft auch nach einem Fehler weiter
 function frame(ts) { try { frameIn(ts); } catch (e) { if (!frame.w) { frame.w = 1; console.error('frame', e); } } requestAnimationFrame(frame); }

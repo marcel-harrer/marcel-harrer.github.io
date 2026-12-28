@@ -17,6 +17,7 @@ const coarse = () => !!(window.matchMedia && matchMedia('(pointer:coarse)').matc
 const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 const SUN = A.SUN, SQ = Math.SQRT1_2;
 let P = null, cv = null, g = null, img = null, out = null, outW = 0, outH = 0, capO = 0, bufO = null;
+const hdW = () => (window.GQ ? GQ.hd : undefined);   /* Grafik-Menü: 'an' = Regler nimmt HD nicht zurück, 'aus' = HD aus, sonst wie bisher */
 let alpha = 0, zLo = 4, FORCE = null, OFF = false, frameNo = 0, lastBuild = 0, zLast = 0, zT = 0, thrN = 0;
 const REC = [], ST = { chunks: 0, models: 0, figs: 0, ms: 0, bake: 0, drawnP: 0, drawnG: 0, coarseP: 0, fallP: 0, coarseK: [] };   // 31-HDFIG: coarseP/fallP/coarseK
 let MASK = new Uint8Array(0), FV = new Float32Array(0), FROW = new Float32Array(0), VXT = new Float32Array(0);
@@ -85,7 +86,7 @@ function regeln(now, z) {   // einmal je Bild mit Spielbild
   if (alpha > 0) { const m = c / M; if (!laden) { REG.mpp = REG.mpp ? REG.mpp * 0.7 + m * 0.3 : m; const b = Math.max(0, js - c); REG.jb = REG.jb ? REG.jb * 0.7 + b * 0.3 : b; if (fps >= 50 && alpha >= 1) REG.ok = Math.max(REG.ok || 0, M); if (now - (REG.sT || 0) > 30000) regSave(); }
     const karte = !teuer && glAn() && K === 2 && now > (REG.capT || 0);   // Prozessor hat Luft, Grafikkarte zeichnet: liegt es an ihr?
     if (lahm && kannNach(z) && (teuer || karte)) { REG.slow += laden ? (T ? 0.5 : 0.2) : 1; REG.fast = 0; if (REG.slow >= 2 && (karte || (!laden && !glAn())) && wegStart(now, fps, mv)) return;
-      if (REG.slow >= (T ? 3 : 4)) { REG.slow = 0; REG.chg++; if (now - REG.downAt < (T ? 300000 : 40000)) { REG.lockN++; REG.lock = now + 60000 * Math.pow(2, Math.min(6, REG.lockN)); } if (karte) REG.lock = Math.max(REG.lock, now + 120000); REG.prob = karte ? { fps, z: REG.z, t: now, n: 0, s: 0 } : null;
+      if (REG.slow >= (T ? 3 : 4) && hdW() !== 'an') { REG.slow = 0; REG.chg++; if (now - REG.downAt < (T ? 300000 : 40000)) { REG.lockN++; REG.lock = now + 60000 * Math.pow(2, Math.min(6, REG.lockN)); } if (karte) REG.lock = Math.max(REG.lock, now + 120000); REG.prob = karte ? { fps, z: REG.z, t: now, n: 0, s: 0 } : null;
         REG.z = vorsicht() ? (z < zStart() ? zStart() : zAlt) : Math.min(zAlt, z + 0.35); thresholds(); regSave(); return; } }
     else REG.slow = Math.max(0, REG.slow - 1); }
   else REG.slow = 0;
@@ -370,10 +371,10 @@ function nahWorld(fullF) {
     VW = Q.VW, VH = Q.VH, W = Q.W, cx = Q.cx, cy = Q.cy, fw = Q.fw, fh = Q.fh, fogD = Q.fogD, offx = Q.offx, offy = Q.offy, vk = Q.vk, ex = Q.ex, bnight = Q.bnight, t = Q.t, bgain = Q.bgain, bd = Q.bd, sl = Q.sl;
   const ar = Q.ar, ag = Q.ag, ab = Q.ab, sr = Q.sr, sg = Q.sg, sb = Q.sb, il = Q.il, ie = Q.ie, su0 = Q.su0, su1 = Q.su1, su2 = Q.su2, S0 = Q.S0, S1 = Q.S1, S2 = Q.S2, ver = Q.ver;
   const GZS = P.gz && P.spg ? P.spg : null, GZO = GZS ? P.gz.o : null, gzn = GZS ? (((P.gz.p[0] + P.gz.p[1] + P.gz.p[2]) * 200) | 0) + 1 : 0;   /* 36-GRAFIK Glanz */
-  const SWB = P.swb || null, SWZ = P.swz, SWT = SWB ? G36.swZT : null, MX = SWB ? G36.sw.mx : null, KI = 1 / K, swv = SWB ? G36.sw.v & 255 : 0;   /* 36-GRAFIK */
+  const SWB = P.swb || null, SWZ = P.swz, SWT = SWB ? G36.swZT : null, MX = SWB ? G36.sw.mx : null, KI = 1 / K, SWRV = SWB ? G36.sw.rv : null; let swv = 0;   /* 36-GRAFIK */
   const fR = P.fR, fG = P.fG, fB = P.fB, NOF = P.NOF, KIND = P.KIND, ALB = P.ALB, EMI = P.EMI, SKY = P.SKY, SUNB = P.SUNB, LD = P.LD, ALIN = P.ALIN, TM = P.TM, BAY = P.BAY, WS = P.WS, WR = WS.r, WG = WS.g, WB = WS.b, WV = WS.v, okv = WS.ok || ver, NRM = P.NRM, SNW = P.SNW, SNA = P.SNA, RO = window.G36 && G36.teile && G36.teile.rand && G36.ro && G36.ro.length === W * P.H ? G36.ro : null;   /* 36-GRAFIK: 1 = Punkt vom Kartenrand verdeckt */
   const OW = VW * K, fw4 = fw * 4, vtw = vtW, B = Q.B, merk = !FO; let nL = 0, nF = 0;
-  for (let y = ya; y < yb; y++) {
+  for (let y = ya; y < yb; y++) { if (SWRV) swv = (SWRV[y - 1] + SWRV[y] + SWRV[y + 1]) & 255;   /* 36-GRAFIK: Stand der Nebel-Zeilen (nur neu gerechnete Bänder werden fein nachgezogen) */
     const fy = (y + offy) / 4, fy0 = fy | 0, ty = fy - fy0, vy = y / VH - 0.5, r0 = fy0 * fw4, r1 = r0 + fw4, bdr = fy0 * fw; let zeile = false;   // Nebelzeile erst rechnen, wenn in der Zeile etwas neu ist
     const vbase = (1 - vy * vy * vk) * ex, vkx = vk * ex, wy = y + cy, crow = ((wy >> 6) - vtB) * vtw - vtA, ly = (wy & 63) * K, wrow = wy * W + cx, o0 = y * VW, oy = y * K, ocD = yc * VW, flD = yc * K * OW;
     let bfy = 0, by0 = 0, by1 = 0; if (bgain) { const v = (y + offy + (P.g36bl ? 0 : 2) /* 36-GRAFIK */) / 4 - 0.5; by0 = Math.max(0, Math.min(fh - 1, Math.floor(v))); by1 = Math.min(fh - 1, by0 + 1); bfy = Math.max(0, Math.min(1, v - by0)); }
@@ -398,6 +399,7 @@ function nahWorld(fullF) {
       FV[f5] = fd; FV[f5 + 1] = fcr; FV[f5 + 2] = fcg; FV[f5 + 3] = fcb; FV[f5 + 4] = vig;
       const i = wrow + x, fi0 = oy * OW + x * K; let lv = LV[oc]; const rec = lv === 0 || !!(c && c.dv);
       if (rec) { nL++;
+        const k0h = KIND[i];
         if (!c || !c.t0 || !KIND[i]) lv = 2;   /* 36-GRAFIK: vom Kartenrand verdeckte Punkte sind oben schon ausgelassen (RO) */
         else { lv = 1;
           const j = i * 3, sky = SKY[i] * (1 / 255), sd = SUNB[i], lr = ar * sky + sr * sd + LD[j] * il, lg = ag * sky + sg * sd + LD[j + 1] * il, lb = ab * sky + sb * sd + LD[j + 2] * il;
@@ -418,6 +420,8 @@ function nahWorld(fullF) {
             if (ce) { const ev = ce[ci]; if (ev) { r += (ev & 255) * ie; gg += ((ev >> 8) & 255) * ie; b += ((ev >> 16) & 255) * ie; } }
             LA[fi] = 1; const f3 = fi * 3; LC[f3] = r; LC[f3 + 1] = gg; LC[f3 + 2] = b;
           } }
+        if (GZS && lv === 1 && k0h === 1 && P.SPC[i] >= 16) { const GC = P.gz.c, q0 = G36.nassQ(wx, wy), a = G36.nassQ(wx - 0.25, wy - 0.25), b2 = G36.nassQ(wx + 0.25, wy - 0.25), c2 = G36.nassQ(wx - 0.25, wy + 0.25), d2 = G36.nassQ(wx + 0.25, wy + 0.25);   /* 36-GRAFIK Glanz: Stufen des Himmelsglanzes auf halbe Punkte fein schneiden */
+          if (a !== q0 || b2 !== q0 || c2 !== q0 || d2 !== q0) { const h = K >> 1, fb = fi0 - flD; for (let s = 0; s < KK; s++) { const sx2 = s & K1, sy2 = s >> KS, fl = fb + sy2 * OW + sx2; if (!LA[fl]) continue; const dq = (sy2 < h ? (sx2 < h ? a : b2) : sx2 < h ? c2 : d2) - q0; if (dq) { const f3 = fl * 3; LC[f3] += GC[0] * dq; LC[f3 + 1] += GC[1] * dq; LC[f3 + 2] += GC[2] * dq; } } } }
         LV[oc] = lv; }
       if (lv === 2) { if (rec || fullF) for (let s = 0; s < KK; s++) B[fi0 + (s >> KS) * OW + (s & K1)] = 0; continue; }
       const o3 = oc * 3, Sr = SC[o3], Sg = SC[o3 + 1], Sb = SC[o3 + 2];
@@ -746,11 +750,11 @@ function frame(api, real) {
   sonneNeu(); regeln(performance.now(), z); REG.cm = 0;
   if (z > zLast + 1e-4) zT = performance.now(); zLast = z;   // wird gerade hineingezoomt? Dann schon kurz vor der Schwelle vorbereiten
   const zu = regAn && vorsicht() && z < zAlt && (!REG.luft || (!REG.ok && zLo < zAlt && zLo === zStart() && z < zLo + 0.5));   /* 34-HANDY: noch keine Luft gemessen – nicht für 10 % Einblendung schon alles rechnen (das Spiel startet am Handy bei Zoom 2 bis 2,5) */
-  let tgt = OFF || busy || zu ? 0 : smooth((z - zLo) / 0.6); if (FORCE != null && !OFF) tgt = FORCE;
+  let tgt = OFF || hdW() === 'aus' || busy || zu ? 0 : smooth((z - zLo) / 0.6); if (FORCE != null && !OFF) tgt = FORCE;
   const r = Math.min(0.1, real || 0.016); alpha += (tgt - alpha) * Math.min(1, r * 9); if (Math.abs(tgt - alpha) < 0.012) alpha = tgt;
   { const k = wahlK(z); if (k !== K) { waehle(k); cW = -1; cOk = false; if (k === 4) K4N++; else K4AUS = performance.now(); } if (K === 2 && K4AUS && performance.now() - K4AUS > 15000 && BU[4]) { K4AUS = 0; BU[4].CH.clear(); } }   /* 34-FEIN */
   const cx = Math.round(api.cam.x), cy = Math.round(api.cam.y), arb = K === 4 ? work4 : work;
-  if (alpha <= 0) { hide(); if (REC.length) REC.length = 0; api.rec = null; if (!OFF && !busy && !zu && z > zLo - 0.7 && performance.now() - zT < 1200) { try { arb(cx, cy); } catch (er) { /* nächstes Bild */ } } return; }
+  if (alpha <= 0) { hide(); if (REC.length) REC.length = 0; api.rec = null; if (!OFF && hdW() !== 'aus' && !busy && !zu && z > zLo - 0.7 && performance.now() - zT < 1200) { try { arb(cx, cy); } catch (er) { /* nächstes Bild */ } } return; }
   const t0 = performance.now(); ensureCanvas(); api.rec = REC;
   let tc = 0; try { arb(cx, cy); tc = performance.now(); if (compose(r)) { const st = cv.style, gs = api.cvs.style; if (st.width !== gs.width) st.width = gs.width; if (st.height !== gs.height) st.height = gs.height; const op = alpha >= 1 ? '1' : alpha.toFixed(3); if (st.opacity !== op) st.opacity = op; if (st.display !== 'block') st.display = 'block'; } else hide(); }
   catch (er) { hide(); if (!frame.err) { frame.err = 1; console.error('NAH', er); } }

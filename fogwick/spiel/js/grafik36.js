@@ -1,5 +1,5 @@
 // Fogwick 1985 – Grafik-Probe 36 (js/grafik36.js) · PROBE, Standard AUS
-// Standard: alles außer glanz ist an. ?g36=0 = alles aus (Vergleich). ?g36=1 in der Adresse (vor dem Laden) = alle Teile. Einzeln: ?g36=boden,strasse,rauch (Teile: boden, strasse, rauch, farbe, rand, licht, nebel, glanz).
+// Standard: alle Teile sind an. ?g36=0 = alles aus (Vergleich). ?g36=1 in der Adresse (vor dem Laden) = alle Teile. Einzeln: ?g36=boden,strasse,rauch (Teile: boden, strasse, rauch, farbe, rand, licht, nebel, glanz).
 // Ohne das bleibt alles bitgleich wie bisher – alle Haken fragen window.GRAFIK36 und den Teil-Schalter G36.teile.
 // Was die Probe zeigt (alles hinter dem einen Schalter):
 //  (1) Boden und Straßen beruhigt: Wiese als große, sanfte Flächen, Blumen und Halme in Grüppchen, trockene Ränder an Wegen,
@@ -15,7 +15,7 @@
 const A = window.WART; if (!A) return;
 const q = (window.location && location.search) || '';
 const TEILE = ['boden', 'strasse', 'rauch', 'farbe', 'rand', 'licht', 'nebel', 'glanz'], wahl = /[?&]g36=([a-z0-9,]+)/.exec(q), wl = wahl ? wahl[1].split(',') : [];
-const STD = ['boden', 'strasse', 'rauch', 'farbe', 'rand', 'licht', 'nebel'];   // alles außer glanz ist Standard; ?g36=0 schaltet alles ab (nur zum Vergleichen), ?g36aus=nebel lässt einzelne Teile weg
+const STD = ['boden', 'strasse', 'rauch', 'farbe', 'rand', 'licht', 'nebel', 'glanz'];   // alles ist Standard; ?g36=0 schaltet alles ab (nur zum Vergleichen), ?g36aus=nebel,glanz lässt einzelne Teile weg
 const AN = window.GRAFIK36 = !wl.includes('0');
 const { lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P } = A;
 const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
@@ -285,9 +285,9 @@ G36.licht = function (F, time) { const tl = G36.teile; if (!tl.farbe && !tl.rand
     { const hl = (F.amb[0] + F.amb[1] + F.amb[2]) / 3 + F.sunI * 0.1; F.spiegel = [hl * 0.2 + F.amb[0] * 0.08, hl * 0.42 + F.amb[1] * 0.08, hl * 0.5 + F.amb[2] * 0.1];   /* Wasser: türkiser Grundschimmer, nur leicht vom Himmel getönt */
       const gk = 0.3 + F.day * 0.45; F.glanz = [(T.nf[0] * 0.6 + F.sun[0] * 0.12) * gk, (T.nf[1] * 0.6 + F.sun[1] * 0.12) * gk, (T.nf[2] * 0.6 + F.sun[2] * 0.12) * gk]; }   /* Glanzstreifen in Himmelsfarbe (abends Gold/Rosa) */
     k = 'j' + JZA + 'f' + Math.round(F.lamp * 40) + ',' + Math.round(F.emiK * 40) + ',' + Math.round((F.amb[0] + F.amb[1] + F.amb[2]) * 30) + ',' + Math.round(F.spiegel[0] * 60); }
-  SW.an = 0; if (tl.nebel && !(window.GQ && GQ.lvl === 'low')) swLicht(F, T);   /* Bodennebel 2: zieht je Bild, liegt nicht mehr im Welt-Licht */
+  SW.an = 0; if (tl.nebel && (window.GQ && GQ.nebel !== undefined ? !!GQ.nebel : !(window.GQ && GQ.lvl === 'low'))) swLicht(F, T);   /* Grafik-Menü: GQ.nebel; sonst an ab Mittel */   /* Bodennebel 2: zieht je Bild, liegt nicht mehr im Welt-Licht */
   if (tl.rand) { randFarbe(F, T); k += 'r' + Math.round(TP[0] * 90) + ',' + Math.round(TP[2] * 90) + ',' + Math.round(TP[45] * 90); }
-  if (tl.glanz) k += 'z';   /* Schalter Glanz: Welt neu beleuchten */
+  if (glanzAn()) k += 'z';   /* Schalter Glanz: Welt neu beleuchten */
   F.g36k = k; return F; };
 // Schlagschatten weich: drei Strahlen, leicht gefächert (nur beim Backen). sh = shadow aus render.js
 const FA = 0.085;
@@ -393,7 +393,7 @@ G36.weltAn = () => !!G36.teile.rauch;
 // den Welt-Punkten und schneidet erst dann je feinem Punkt (wie bei Distanzfeldern): feine, scharfe Kanten ohne Verwischen. Höhe: je Punkt Höhe z über dem
 // Boden wird von e abgezogen – Dächer, Kronen, Schilder schauen heraus, an Wänden läuft der Nebel mit der Schwaden-Form aus statt als waagrechte Kante.
 const SWW = 512, SWH = 256, SWZ = [1, 4, 7], SWZK = [90, 26, 14];
-const SW = G36.sw = { an: 0, k: 0, ms: 0, v: 1, gen: 1, gr: '', grn: {}, buf: null, be: null, bg: null, bl: null, sum: 0, nb: 0, max: 0, dn: 0, get voll() { return SB.voll; }, get cam() { return [SB.cx, SB.cy]; }, c: new Float32Array(27), lk: 0, al: [0.18, 0.26, 0.36], at: 0.1, kd: 0.95, g0: -8, g1: 8, fr: 8, cap: 0.4, zk: SWZK, tp: null };
+const SW = G36.sw = { an: 0, k: 0, ms: 0, v: 1, gen: 1, buf: null, be: null, bg: null, bl: null, rv: null, c: new Float32Array(27), lk: 0, al: [0.18, 0.26, 0.36], at: 0.1, kd: 0.95, g0: -8, g1: 8, fr: 8, cap: 0.4, zk: SWZK, tp: null };
 let SWT = null, SWG = null, SWM = null, swKey = '';
 // Muster je Lage: liegend gestrecktes Wolken-Rauschen. Die große Form (Bänke, dazwischen freie Wiese) ist allen Lagen gemeinsam, aber je Lage versetzt – so
 // überlappen sie nur teilweise (Löcher, 2–3 Töne). Kleine Inseln fallen bei jeder Schwelle weg (Öffnen). SWT = Rang 0…255 (Schwelle = bedeckter Anteil),
@@ -455,10 +455,11 @@ function swMix(e0, e1, e2, g0, g1, g2, z, lr, lg, lb, w) { const AL = SW.al, AT 
 // SB.b = fertig geschnitten für den normalen Weg (Deckung ×510, Farbe ×120; Deckung 0 mit Wert ≠ 0 = Nebel nur in der Nähe).
 // Gerechnet wird nur, was neu ist: steht die Kamera, bleibt alles bis zum nächsten Zug-Schritt liegen; beim Schwenken wird verschoben und nur der neue Rand gerechnet.
 const SB = { b: null, e: null, g: null, l: null, cx: 0, cy: 0, key: '', n: 0, voll: 0, neu: 1, dr: [], pend: 1e9, vw: 0, vh: 0, tn: 0, O: null };
-G36.nebelDirty = function (x0, y0, x1, y1) { if (x0 === undefined || SB.dr.length >= 160) SB.neu = 1; else SB.dr.push(x0, y0, x1, y1); SW.dn++; };   /* render.js meldet neu gebackene Welt-Ausschnitte (Welt-Punkte, einschließlich) */
+G36.nebelDirty = function (x0, y0, x1, y1) { if (x0 === undefined || SB.dr.length >= 160) SB.neu = 1; else SB.dr.push(x0, y0, x1, y1); };   /* render.js meldet neu gebackene Welt-Ausschnitte (Welt-Punkte, einschließlich) */
 function swRect(P, x0, y0, x1, y1, O) { const { KIND, DEP, W, VW, cx, cy, OY, FLM, LKM, FW4 } = P, T0 = SWT[0], T1 = SWT[1], T2 = SWT[2], H0 = SWG[0], H1 = SWG[1], H2 = SWG[2], K = SW.k, lk = SW.lk * 100, M = SWM, D3 = 16 / 3, B = SB.b, BE = SB.e, BG = SB.g, BL = SB.l,
     RO = G36.teile.rand && G36.ro && G36.ro.length === W * P.H ? G36.ro : null, XM = SWW - 1, YM = SWH - 1, ox0 = O[0], oy0 = O[1], ox1 = O[2], oy1 = O[3], ox2 = O[4], oy2 = O[5], mM = M.length - 1, mL = LKM.length - 1, mF = FLM.length - 3;
-  for (let y = y0; y < y1; y++) { const by = y + cy, row = by * W + cx, sy2 = 2 * (by - OY), cr = (by >> 2) * FW4, fy = (by & 3) * 0.25;
+  const RV = SB.rv;
+  for (let y = y0; y < y1; y++) { RV[y]++; const by = y + cy, row = by * W + cx, sy2 = 2 * (by - OY), cr = (by >> 2) * FW4, fy = (by & 3) * 0.25;
     const r0 = ((by + oy0) & YM) * SWW, r1 = ((by + oy1) & YM) * SWW, r2 = ((by + oy2) & YM) * SWW;
     let cc = -1, ma = 0, mb = 0, la = 0, lb2 = 0, leer = true, c = 0, f0 = 0, f1 = 0, f2 = 0, d0 = 0, d1 = 0, d2 = 0;
     for (let x = x0, o = y * VW + x0; x < x1; x++, o++) { const bx = x + cx, fx = (bx & 3) * 0.25; c = cr + (bx >> 2);
@@ -488,28 +489,32 @@ G36.swFein = function (o, u, v, VW, VH) { u = Math.floor(u * 2) * 0.5 + 0.25; v 
     (G0 & 255) * w00 + (G1 & 255) * w10 + (G2 & 255) * w01 + (G3 & 255) * w11 - 128, ((G0 >> 8) & 255) * w00 + ((G1 >> 8) & 255) * w10 + ((G2 >> 8) & 255) * w01 + ((G3 >> 8) & 255) * w11 - 128, ((G0 >> 16) & 255) * w00 + ((G1 >> 16) & 255) * w10 + ((G2 >> 16) & 255) * w01 + ((G3 >> 16) & 255) * w11 - 128,
     (c >>> 24) * 0.0625, (l & 255) * 0.01, ((l >> 8) & 255) * 0.01, ((l >> 16) & 255) * 0.01, (BG[o] >>> 24) * (1 / 255)); };
 G36.schwaden = function (P) { if (!SW.an) { SW.buf = null; return; } const t0 = performance.now(); if (!SWT) SWT = swBau(); const mk = swKey; swOrt(P);
-  const { VW, VH, cx, cy, Tm } = P, n = VW * VH; if (!SB.b || SB.b.length < n) { const m = Math.ceil(n * 1.2); SB.b = new Uint32Array(m); SB.e = new Uint32Array(m); SB.g = new Uint32Array(m); SB.l = new Uint32Array(m); SB.key = ''; SB.neu = 1; }
+  const { VW, VH, cx, cy, Tm } = P, n = VW * VH; if (!SB.b || SB.b.length < n || SB.b.length > n * 3 /* nach einem großen Foto wieder klein */) { const m = Math.ceil(n * 1.2); SB.b = new Uint32Array(m); SB.e = new Uint32Array(m); SB.g = new Uint32Array(m); SB.l = new Uint32Array(m); SB.key = ''; SB.neu = 1; }
+  if (!SB.rv || SB.rv.length < VH) SB.rv = new Uint8Array(VH + 64); SW.rv = SB.rv;
   const zx = Math.floor(Tm * 0.4), Tq = zx * 2.5, zy = Math.floor(Tq * 0.02), ru = Math.round; let O = [zx + ru(7 * Math.sin(Tq * 0.006)), zy + SWZ[0], zx + 9 + ru(8 * Math.sin(Tq * 0.008 + 2)), zy + ru(3 * Math.sin(Tq * 0.005)) + 2 + SWZ[1], zx + 21 + ru(9 * Math.sin(Tq * 0.007 + 4)), zy + ru(3 * Math.sin(Tq * 0.004 + 1)) + 5 + SWZ[2]];   /* Zug: 0,4 Punkte je Sekunde nach rechts; Pendeln und Sinken der Lagen nur im selben Takt (ein Neu-Rechnen je Schritt, alle 2,5 s) */
-  /* Schlüssel: Zug-Schritt und nur grob das Licht – Farbe und Menge werden bei jedem Zug-Schritt (rund alle 1,8 s) ohnehin frisch übernommen */
+  /* Schlüssel: Zug-Schritt und nur grob das Licht – Farbe und Menge werden bei jedem Zug-Schritt (alle 2,5 s) ohnehin frisch übernommen */
   let key = O.join(',') + ',' + ((SW.k * 10 + 0.5) | 0) + ',' + ((SW.day * 8 + 0.5) | 0) + ',' + ((SW.lk * 8 + 0.5) | 0) + ',' + TP[0].toFixed(1) + ',' + ((SW.kd * 20) | 0);   /* SW.al/cap hängen nur an day */
   /* Zug-Schritt oder Lichtschritt: in drei Bändern über drei Bilder (1 Punkt Versatz für zwei Bilder sieht man nicht) – keine Spitze. Foto, erster Lauf, neue Welt: alles sofort. */
   { const nw = performance.now(); if (key !== SB.key && SB.O && !P.ganz && nw - SB.tn < 1200) { O = SB.O; key = SB.key; } else if (key !== SB.key) { SB.tn = nw; SB.O = O; } }   /* höchstens ein Schritt je 1,2 s echter Zeit – im Zeitraffer springt der Nebel dann weiter, rechnet aber nicht öfter */
   let voll = 0, neu = 0; const bh = Math.ceil(VH / 3);
-  if (SB.neu || mk !== swKey || P.ganz || SB.vw !== VW || SB.vh !== VH || (key !== SB.key && SB.pend < VH)) { SW.gr = (SB.neu ? 'neu ' : '') + (mk !== swKey ? 'ort ' : '') + (SB.vw !== VW || SB.vh !== VH ? 'groesse ' : '') + (key !== SB.key ? 'schluessel' : ''); SW.grn[SW.gr] = (SW.grn[SW.gr] || 0) + 1; swRect(P, 0, 0, VW, VH, O); SB.voll++; neu = 1; voll = 1; SB.pend = VH; }
+  if (SB.neu || mk !== swKey || P.ganz || SB.vw !== VW || SB.vh !== VH || (key !== SB.key && SB.pend < VH)) { swRect(P, 0, 0, VW, VH, O); SB.voll++; neu = 1; voll = 1; SB.pend = VH; }
   else { if (cx !== SB.cx || cy !== SB.cy) { const dx = SB.cx - cx, dy = SB.cy - cy;   /* Schwenk: verschieben, nur den neuen Rand rechnen */
       if (Math.abs(dx) >= VW || Math.abs(dy) >= VH) { swRect(P, 0, 0, VW, VH, O); voll = 1; SB.pend = VH; }
       else { const d = dy * VW + dx; for (const B of [SB.b, SB.e, SB.g, SB.l]) { if (d > 0) B.copyWithin(d, 0, n - d); else if (d < 0) B.copyWithin(0, -d, n); }
         if (dy > 0) swRect(P, 0, 0, VW, dy, O); else if (dy < 0) swRect(P, 0, VH + dy, VW, VH, O);
         const ya = dy > 0 ? dy : 0, yb = dy < 0 ? VH + dy : VH; if (dx > 0) swRect(P, 0, ya, dx, yb, O); else if (dx < 0) swRect(P, VW + dx, ya, VW, yb, O);
         if (SB.pend < VH) SB.pend = Math.max(0, Math.min(VH, SB.pend + dy)); }
-      SW.gen++; }
-    if (key !== SB.key) { SB.pend = 0; SB.voll++; SW.wk = key + ' <- ' + SB.key; SW.grn.band = (SW.grn.band || 0) + 1; }
+      SW.gen++; SB.rv.fill(SB.rv[0] + 1); }
+    if (key !== SB.key) { SB.pend = 0; SB.voll++; }
     if (SB.pend < VH && !voll) { const e = Math.min(VH, SB.pend + bh); swRect(P, 0, SB.pend, VW, e, O); SB.pend = e; neu = 1; } }
   SB.vw = VW; SB.vh = VH;
   if (SB.dr.length) { if (!voll) { const D = SB.dr; for (let q = 0; q < D.length; q += 4) { const xa = Math.max(0, D[q] - cx), ya = Math.max(0, D[q + 1] - cy - 8), xb = Math.min(VW, D[q + 2] - cx + 1), yb = Math.min(VH, D[q + 3] - cy + 1); if (xb > xa && yb > ya) { swRect(P, xa, ya, xb, yb, O); neu = 1; } } } SB.dr.length = 0; }
   if (neu) { SW.v++; SW.gen++; }   /* v: Inhalt neu (feine Ebene rechnet Nebel-Punkte nach) · gen: Puffer geändert, auch nur verschoben (Grafikkarte lädt neu hoch) */
   SB.neu = 0; SB.key = key; SB.cx = cx; SB.cy = cy; SW.buf = SB.b; SW.be = SB.e; SW.bg = SB.g; SW.bl = SB.l; SB.n++;
-  const ms = performance.now() - t0; SW.ms = SW.ms * 0.95 + ms * 0.05; SW.sum += ms; SW.nb++; if (ms > SW.max) SW.max = ms; };
+  const ms = performance.now() - t0; SW.ms = SW.ms * 0.95 + ms * 0.05; };
+G36.swFrei = function () { SB.b = SB.e = SB.g = SB.l = SB.rv = null; SW.buf = SW.be = SW.bg = SW.bl = SW.rv = null; SB.key = ''; SB.neu = 1; };   /* Puffer freigeben (kein Nebel) */
+/* Muster beim Laden in einer ruhigen Pause vorbereiten, nicht im ersten Nebel-Bild mitten im Spiel */
+if (G36.teile.nebel) { const vor = () => { try { if (!SWT) SWT = swBau(); } catch (e) { /* dann eben beim ersten Nebel */ } }; if (window.requestIdleCallback) requestIdleCallback(vor, { timeout: 6000 }); else setTimeout(vor, 2500); }
 // Stufen für Figuren und Autos (Höhe über dem Boden): 0 = wie Boden, 1 = Fuß (alle drei Lagen), 2 = Knie (zwei), 3 = Hüfte (eine), 4 = darüber (frei)
 G36.swZT = new Float32Array([1, 1, 0.62, 0.3, 0]);
 
@@ -522,10 +527,10 @@ G36.swZT = new Float32Array([1, 1, 0.62, 0.3, 0]);
 // Welt-Punkt, die feine Ebene zwischen den Welt-Punkten interpoliert und erst je feinem Punkt (auf halbe Punkte gerastert) – wie beim Bodennebel. In Pfützen steht die Bahn
 // ungebrochen und heller. Trocken kostet das nichts; nass ein Byte Lesen je Bildpunkt.
 const BPAL = [], BPF = new Float32Array(48), BST = new Float32Array(16), BL = { p: BPF, s: BST, d: 1, c: new Float32Array(3), o: new Float32Array(3) };
-const BLUT = new Int8Array(216).fill(-1);
-// Farb-Nummer (0…15) für ein Leuchten (r, g, b; m = größter Wert): auf 6 Stufen je Kanal gerundet, höchstens 16 verschiedene (danach die ähnlichste)
-G36.bahnF = function (r, g, b) { const m = Math.max(r, g, b, 0.01), q0 = (r / m * 5 + 0.5) | 0, q1 = (g / m * 5 + 0.5) | 0, q2 = (b / m * 5 + 0.5) | 0, k = q0 * 36 + q1 * 6 + q2; let i = BLUT[k]; if (i >= 0) return i;
-  if (BPAL.length < 16) { i = BPAL.length; BPAL.push(k); } else { let bd = 1e9; for (let n = 0; n < 16; n++) { const p = BPAL[n], d = Math.abs(((p / 36) | 0) - q0) + Math.abs((((p / 6) | 0) % 6) - q1) + Math.abs(p % 6 - q2); if (d < bd) { bd = d; i = n; } } }
+const BLUT = new Int16Array(432).fill(-1);
+// Farb-Nummer (0…15) für ein Leuchten (r, g, b): auf 6 Stufen je Kanal gerundet, höchstens 16 verschiedene (danach die ähnlichste). neon = 1: eigene, höhere Stärke
+G36.bahnF = function (r, g, b, neon) { const m = Math.max(r, g, b, 0.01), q0 = (r / m * 5 + 0.5) | 0, q1 = (g / m * 5 + 0.5) | 0, q2 = (b / m * 5 + 0.5) | 0, k = q0 * 36 + q1 * 6 + q2 + (neon ? 216 : 0); let i = BLUT[k]; if (i >= 0) return i;
+  if (BPAL.length < 16) { i = BPAL.length; BPAL.push(k); } else { let bd = 1e9; for (let n = 0; n < 16; n++) { const p = BPAL[n] % 216, d = Math.abs(((p / 36) | 0) - q0) + Math.abs((((p / 6) | 0) % 6) - q1) + Math.abs(p % 6 - q2) + ((BPAL[n] >= 216) !== !!neon ? 3 : 0); if (d < bd) { bd = d; i = n; } } }
   return BLUT[k] = i; };
 // Brüche der Lichtbahn am Welt-Punkt (x, y): liegende Lücken verschiedener Länge, in 3 klaren Stufen
 G36.bahnB = function (x, y) { const g = vnoise(x * 0.09 + y * 0.013, y * 0.43, 613) * 0.6 + vnoise(x * 0.31, y * 1.35, 614) * 0.4; return g < 0.36 ? 0.3 : g < 0.47 ? 0.65 : 1; };
@@ -534,9 +539,12 @@ G36.nassQ = function (x, y) { const n = vnoise(x * 0.016 + y * 0.008, y * 0.05, 
 // Je Bild (nur 16 Werte): Farben nach Nässe und Lampen-Stärke; Stufen-Tabelle. null = trocken oder Schalter aus
 const bstufe = v => (v < 2.5 ? 0 : v < 5.5 ? 0.2 : v < 9.5 ? 0.45 : v < 13 ? 0.75 : 1.05);
 for (let i = 0; i < 16; i++) BST[i] = bstufe(i);
-G36.bahnLicht = function (F) { if (!G36.teile.glanz) return null; const n = clamp((F.wet0 || 0) * 1.35, 0, 1) * (1 - clamp((F.snowL || 0) / 3, 0, 1)); if (n < 0.03) return null; const k = n * Math.max(F.lamp, F.emiK * 0.7) * 0.42;
-  for (let i = 0; i < BPAL.length; i++) { const p = BPAL[i], r = ((p / 36) | 0) / 5, g = (((p / 6) | 0) % 6) / 5, b = (p % 6) / 5; BPF[i * 3] = r * (0.35 + 0.65 * r) * k; BPF[i * 3 + 1] = g * (0.35 + 0.65 * g) * k; BPF[i * 3 + 2] = b * (0.35 + 0.65 * b) * k; }   /* etwas satter als die Lampe */
-  const a = F.amb, su = F.sun, c = BL.c; c[0] = (a[0] * 0.2 + su[0] * 0.012) * n; c[1] = (a[1] * 0.24 + su[1] * 0.014) * n; c[2] = (a[2] * 0.32 + su[2] * 0.018) * n;   /* kühler Himmels-/Mondglanz */
+const glanzAn = () => { const q = window.GQ; return !!G36.teile.glanz && (q && q.glanz !== undefined ? !!q.glanz : !(q && q.lvl === 'low')); };   /* Grafik-Menü: GQ.glanz; sonst an ab Mittel */
+G36.glanzAn = glanzAn;
+G36.bahnLicht = function (F) { if (!glanzAn()) return null; const n = clamp((F.wet0 || 0) * 1.35, 0, 1) * (1 - clamp((F.snowL || 0) / 3, 0, 1)); if (n < 0.03) return null; const k = n * Math.max(F.lamp, F.emiK * 0.7) * 0.42;   /* Schnee liegt: kein Glanz; geräumte, nasse Straße glänzt erst, wenn der Schnee weg ist */
+  for (let i = 0; i < BPAL.length; i++) { const p = BPAL[i] % 216, r = ((p / 36) | 0) / 5, g = (((p / 6) | 0) % 6) / 5, b = (p % 6) / 5, kk = BPAL[i] >= 216 ? n * F.emiK * 1.25 : k, o = BPAL[i] >= 216 ? 0.1 : 0.35; BPF[i * 3] = r * (o + (1 - o) * r) * kk; BPF[i * 3 + 1] = g * (o + (1 - o) * g) * kk; BPF[i * 3 + 2] = b * (o + (1 - o) * b) * kk; }   /* etwas satter als die Quelle; Neon kräftig */
+  const a = F.amb, su = F.sun, c = BL.c, d = F.day, m = (a[0] + a[1] + a[2]) / 3 * 0.17 + (su[0] + su[1] + su[2]) / 3 * 0.01;   /* kühler Himmels-/Mondglanz: nachts tiefes Blau-Grau, am Tag fast neutral mit einem Hauch Rosé */
+  c[0] = m * (0.8 + 0.24 * d) * n; c[1] = m * (0.95 + 0.04 * d) * n; c[2] = m * (1.3 - 0.3 * d) * n;
   BL.d = 1 - 0.15 * n; return BL; };
 G36.kann = Object.assign(G36.kann || {}, { glanz: true });   /* das Grafik-Menü darf den Schalter zeigen: G36.teile.glanz wirkt im laufenden Spiel sofort */
 // Feine Ebene: liegt bei Welt-Punkt i (oder direkt daneben) eine Bahn?
