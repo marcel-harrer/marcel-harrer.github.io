@@ -182,3 +182,4 @@ body.kbd #pRen{top:max(10px,env(safe-area-inset-top));transform:translate(-50%,0
 @media (max-width:480px){#pMode.drei .lockbox{flex:0 0 44px}}
 @media (max-width:480px) and (max-height:720px){#pMode.drei .mode span:not(.lockbox){display:none}#pMode.drei .mode b{flex:1 1 40%}#pMode.drei .mode em{margin:0 0 0 auto}}
 @media (orientation:landscape) and (max-height:460px){#pMode.drei .mode{padding:6px}#pMode.drei .mode canvas,#pMode.drei .lockbox{width:40px;height:40px}#pMode.drei .lockbox i{width:22px;height:22px}#pMode.drei .mode span:not(.lockbox){font-size:.8em}#pMode.drei .mode em{margin-top:auto}}
+@media (max-width:480px){#pKrea .mbtn{white-space:normal;line-height:1.1;font-size:1.05em}}

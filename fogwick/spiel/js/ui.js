@@ -1308,7 +1308,7 @@ window.ui = {
     for (const hb of document.querySelectorAll('#sheet [data-hint]')) hb.onclick = () => { safe(() => SND.setHint(hb.dataset.hint)); ui.menu(); };   // POPTON
     $('kreg').onclick = () => { safe(() => { REGIE.enabled = !REGIE.enabled; }); ui.menu(); };
     $('snd').onclick = () => { ui.muted = !ui.muted; safe(() => G.mute(ui.muted)); ui.menu(); };
-    $('kmain').onclick = () => { safe(() => G.save()); try { if (window.parent !== window) { window.parent.postMessage({ fogwick: 'mainmenu' }, '*'); return; } } catch (e) { } location.href = '../index.html'; };
+    $('kmain').onclick = () => { safe(() => G.save(true)); /* 34-KREATIV: sofort – das Fenster verschwindet gleich danach */ try { if (window.parent !== window) { window.parent.postMessage({ fogwick: 'mainmenu' }, '*'); return; } } catch (e) { } location.href = '../index.html'; };
     $('klh').onclick = () => { safe(() => { LERN.off = !LERN.off; }); ui.menu(); }; $('kbigs').onclick = () => { SCHRIFT.set(!SCHRIFT.on); ui.menu(); };   /* 32-SCHRIFT */ $('knbk').onclick = () => safe(() => LERN.notebook(0)); $('kpn').onclick = () => ui.nameCard();
     $('newg').onclick = () => { if (!newConfirm) { newConfirm = true; $('newg').textContent = T('confirmNew'); return; } const row = $('newg').parentElement; row.innerHTML = '<button id="ngr" class="pri">' + esc(t('s_ng_rosie')) + '</button><button id="ngf" class="ghost">' + esc(t('s_ng_frei')) + '</button>'; $('ngr').onclick = () => { safe(() => G.reset(false)); ui.close(); }; $('ngf').onclick = () => { safe(() => G.reset(true)); ui.close(); }; };
     safe(() => window.GRAFIK && GRAFIK.menuHook());   // GRAFIK: Knopf „Grafik“ neben „Ton“ (js/grafik.js)
