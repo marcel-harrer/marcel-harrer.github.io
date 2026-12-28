@@ -398,7 +398,7 @@ function nahWorld(fullF) {
     for (let x = 0; x < VW; x++) {
       const q = x + offx, o = o0 + x, wx = x + cx, oc = o - ocD; if (x === 0 || !(wx & 63)) { c = VT[crow + (wx >> 6)]; neu = fullF || !!(c && (c.dv || c.da)); }
       const mk = MASK[o] | (NOF[o] << 2) | (VM ? VM[o] << 3 : 0) | (RO && RO[wrow + x] ? 64 : 0);
-      let sw = 0, swf = 1; if (SWB) { sw = SWB[o]; if (sw) { const fgM = MASK[o] === 1, zc = fgM ? 0 : SWZ[o];   /* 45-NEBEL: hinter fein gezeichneten Figuren liegt Boden – voller Nebel bis an die Figur heran */ if (zc) { swf = SWT[zc]; if (zc > 3) sw = 0; else if (sw & 255) sw = ((sw & 0xffffff00) | Math.max(1, ((sw & 255) * swf) | 0)) >>> 0; } else if (NOF[o] && !fgM) sw = 0; } }   /* 36-GRAFIK Bodennebel 2: wirksamer Wert dieses Punkts (Figuren nach Höhe) */
+      let sw = 0, swf = 1, swF = 0; if (SWB) { sw = SWB[o]; if (sw && MASK[o] === 1) { const zf = SWZ[o]; swF = zf ? (zf > 3 || !(sw & 255) ? 0 : ((sw & 0xffffff00) | Math.max(1, ((sw & 255) * SWT[zf]) | 0)) >>> 0) : 0; }   /* 45-NEBEL: swF = Nebel für die feine Figur selbst (nach Höhe: nur der Fuß), sw = für den Boden dahinter (voll) */ if (sw) { const fgM = MASK[o] === 1, zc = fgM ? 0 : SWZ[o];   /* 45-NEBEL: hinter fein gezeichneten Figuren liegt Boden – voller Nebel bis an die Figur heran */ if (zc) { swf = SWT[zc]; if (zc > 3) sw = 0; else if (sw & 255) sw = ((sw & 0xffffff00) | Math.max(1, ((sw & 255) * swf) | 0)) >>> 0; } else if (NOF[o] && !fgM) sw = 0; } }   /* 36-GRAFIK Bodennebel 2: wirksamer Wert dieses Punkts (Figuren nach Höhe) */
       if (!neu && LV[oc] !== 0 && BD[bdr + (q >> 2)] === 0 && fR[o] === QR[o] && fG[o] === QG[o] && fB[o] === QB[o] && mk === QM[o] && sw === QS[o] && (!sw || QV[o] === swv) && QZ[o] === (gzn & 255)) continue;   // nichts geändert → fertige Punkte bleiben
       if (merk) { QR[o] = fR[o]; QG[o] = fG[o]; QB[o] = fB[o]; QM[o] = mk; QS[o] = sw; QV[o] = swv; QZ[o] = gzn & 255; }
       if (mk & 64) { const f0 = oy * OW + x * K; for (let s = 0; s < KK; s++) B[f0 + (s >> KS) * OW + (s & K1)] = 0; continue; }
@@ -408,11 +408,12 @@ function nahWorld(fullF) {
       if (fd <= 0.003 || NOF[o]) fd = 0;
       const gzk = GZS !== null && !NOF[o] && G36.bahnNah(GZS, wrow + x, W);   /* 36-GRAFIK Glanz: Lichtbahn auf nassem Boden an diesem Punkt */
       const fdG = fd, fcrG = fcr, fcgG = fcg, fcbG = fcb, swk = sw !== 0 && G36.swKante(o, x, y, VW, VH);   /* 36-GRAFIK: an Nebel-Kanten je feinem Punkt (unten), sonst der fertige Wert des normalen Punkts */
+      let Ffd = -1, Ffr = 0, Ffg = 0, Ffb = 0; if (SWB && MASK[o] === 1) { Ffd = fd; Ffr = fcr; Ffg = fcg; Ffb = fcb; if (swF & 255) { const a = (swF & 255) * (1 / 510), f1 = 1 - (1 - a) * (1 - fd), w = a * (1 - fd) / f1, u = 1 - w; Ffr = ((swF >>> 8) & 255) * (1 / 120) * w + fcr * u; Ffg = ((swF >>> 16) & 255) * (1 / 120) * w + fcg * u; Ffb = (swF >>> 24) * (1 / 120) * w + fcb * u; Ffd = f1; } }
       if (sw & 255) { const a = (sw & 255) * (1 / 510), f1 = 1 - (1 - a) * (1 - fd), w = a * (1 - fd) / f1, u = 1 - w; fcr = ((sw >>> 8) & 255) * (1 / 120) * w + fcr * u; fcg = ((sw >>> 16) & 255) * (1 / 120) * w + fcg * u; fcb = (sw >>> 24) * (1 / 120) * w + fcb * u; fd = f1; }   /* 36-GRAFIK: erst Schwaden, dann Gitter-Nebel – als eine Mischung */
       let blr = 0, blg = 0, blb = 0;
       if (bgain) { const u = (x + offx + (P.g36bl ? 0 : 2) /* 36-GRAFIK */) / 4 - 0.5, bx0 = Math.max(0, Math.min(fw - 1, Math.floor(u))), bx1 = Math.min(fw - 1, bx0 + 1), bfx = Math.max(0, Math.min(1, u - bx0)), p00 = (by0 * fw + bx0) * 4, p10 = (by0 * fw + bx1) * 4, p01 = (by1 * fw + bx0) * 4, p11 = (by1 * fw + bx1) * 4, w00 = (1 - bfx) * (1 - bfy) * bgain, w10 = bfx * (1 - bfy) * bgain, w01 = (1 - bfx) * bfy * bgain, w11 = bfx * bfy * bgain;
         blr = bd[p00] * w00 + bd[p10] * w10 + bd[p01] * w01 + bd[p11] * w11; blg = bd[p00 + 1] * w00 + bd[p10 + 1] * w10 + bd[p01 + 1] * w01 + bd[p11 + 1] * w11; blb = bd[p00 + 2] * w00 + bd[p10 + 2] * w10 + bd[p01 + 2] * w01 + bd[p11 + 2] * w11; }
-      FV[f5] = fd; FV[f5 + 1] = fcr; FV[f5 + 2] = fcg; FV[f5 + 3] = fcb; FV[f5 + 4] = vig;
+      if (Ffd >= 0) { FV[f5] = Ffd; FV[f5 + 1] = Ffr; FV[f5 + 2] = Ffg; FV[f5 + 3] = Ffb; } else { FV[f5] = fd; FV[f5 + 1] = fcr; FV[f5 + 2] = fcg; FV[f5 + 3] = fcb; } FV[f5 + 4] = vig;
       const i = wrow + x, fi0 = oy * OW + x * K; let lv = LV[oc]; const rec = lv === 0 || !!(c && c.dv);
       if (rec) { nL++;
         const k0h = KIND[i];
