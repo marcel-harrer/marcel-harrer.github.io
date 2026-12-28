@@ -114,7 +114,7 @@ function lines(g, L) {
   if (!g || g.t !== 'stadtbus' || SIM.relocating) return; const B = BT(), add = [];
   const r = preview(g);
   if (r) add.push(r.helped ? ['good', r.helped === 1 && window.WEG ? r.text : tx(B.wirkung, { a: r.before, b: r.after, n: r.helped })] : ['', tx(B.keine)]);
-  if (count() === 0) { try { const ob = document.getElementById('okb'); const pt = tx(B.preis, { g: (G.BDEF.stadtbus.cost || 0).toLocaleString(lang() === 'en' ? 'en' : 'de-AT') }); if (ob && pt && ob.textContent !== pt) ob.textContent = pt; } catch (e) { /* egal */ }   // Knopf: „Beide Halte: 600 G“
+  if (count() === 0) { try { const ob = document.getElementById('okb'); const pt = window.KREATIV && KREATIV.an ? (lang() === 'en' ? 'Build' : 'Bauen') /* 48-FEHLER: ohne „0 G“ */ : tx(B.preis, { g: (G.BDEF.stadtbus.cost || 0).toLocaleString(lang() === 'en' ? 'en' : 'de-AT') }); if (ob && pt && ob.textContent !== pt) ob.textContent = pt; } catch (e) { /* egal */ }   // Knopf: „Beide Halte: 600 G“
     if (pair && sug && g.x === sug[0] && g.y === sug[1]) add.push(['good', tx(B.partner)]); add.push(['', tx(pair ? B.paar2 : B.paar1)]); }
   L.unshift(...add);
 }

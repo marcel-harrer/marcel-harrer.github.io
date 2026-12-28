@@ -256,14 +256,14 @@ self.W32GROUND = { probe(fn) { PROBE = fn || null; } };
 // ====================== Modelle (Normal + HD, auch im Bau-Thread) ======================
 const BARK = lin('#5a4634'), PFAHL = lin('#a08060'), LAUB = [lin('#3f7a30'), lin('#58963c'), lin('#7ab04a')], LAUB2 = [lin('#4a7a2e'), lin('#6b9a3a'), lin('#9ab858')];
 // Junger Alleebaum mit Stützpfahl. v: Bit 0 = Straße entlang Y (Bäume links/rechts), sonst entlang X (Bäume vorn/hinten); Bit 1 = andere Sorte
-function jungbaum(m, x, y, s, sorte) { const L = sorte ? LAUB2 : LAUB, k = m.K > 1;
+function jungbaum(m, x, y, s, sorte, kahl /* 48-FEHLER: Winter */) { const L = sorte ? LAUB2 : LAUB, k = m.K > 1;
   m.tube([x, y, 0], [x, y, 9 * s], 0.45, (o, t2, kk) => { o.c = mulc(BARK, 0.85 + hash(Math.floor(t2 * 3), Math.floor(kk * 9), 9501) * 0.3); o.sp = 0.05; });
   m.tube([x + 0.9, y + 0.6, 0], [x + 0.6, y + 0.4, 6 * s], 0.22, o => { o.c = PFAHL; o.sp = 0.05; });
   if (k) m.tube([x + 0.65, y + 0.42, 4.6 * s], [x + 0.05, y + 0.05, 4.6 * s], 0.12, o => { o.c = lin('#3a3a36'); });
   const bl = [[0, 0, 13.5, 3.6], [-1.9, 0.9, 11.2, 2.6], [1.9, -0.6, 11.6, 2.7], [0.4, 1.9, 10.6, 2.4], [-0.5, -1.7, 12.4, 2.5]];
-  for (const [dx, dy, dz, r] of bl) m.ell(x + dx * s, y + dy * s, dz * s, r * s, r * s, r * s * 0.92, (o, t2, p, X, Y, Z) => { if (WART.K2.hd.fein()) return WART.K2.hd.laub(o, X, Y, Z, 9502 + sorte, L[0], L[1], L[2], 0.45, 0.86); const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), 9502 + sorte); o.c = mulc(n > 0.86 ? L[2] : n > 0.45 ? L[1] : L[0], 0.74 + n * 0.46); o.sp = 0.06; }); }
-def('w32_baum', 1, 1, 40, (m, v) => { if (m.rec) return; const ay = v & 1, so = (v >> 1) & 1, s = 0.82 - ((v >> 2) & 1) * 0.08;
-  if (ay) { jungbaum(m, 1.5, 8, s, so); jungbaum(m, 14.5, 8, s * 0.95, so ^ 1); } else { jungbaum(m, 8, 1.5, s, so); jungbaum(m, 8, 14.5, s * 0.95, so ^ 1); } });
+  for (const [dx, dy, dz, r] of bl) m.ell(x + dx * s, y + dy * s, dz * s, r * s, r * s, r * s * 0.92, (o, t2, p, X, Y, Z) => { if (kahl) { const h = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), 9512 + sorte); if (h < 0.62) { o.skip = true; return; } o.c = p < 0.95 && h > 0.74 ? lin('#e6edf4') : mulc(BARK, 0.85 + h * 0.3); return; } if (WART.K2.hd.fein()) return WART.K2.hd.laub(o, X, Y, Z, 9502 + sorte, L[0], L[1], L[2], 0.45, 0.86); const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), 9502 + sorte); o.c = mulc(n > 0.86 ? L[2] : n > 0.45 ? L[1] : L[0], 0.74 + n * 0.46); o.sp = 0.06; }); }
+def('w32_baum', 1, 1, 40, (m, v) => { if (m.rec) return; const ay = v & 1, so = (v >> 1) & 1, s = 0.82 - ((v >> 2) & 1) * 0.08, wi = (v >> 3) & 1;
+  if (ay) { jungbaum(m, 1.5, 8, s, so, wi); jungbaum(m, 14.5, 8, s * 0.95, so ^ 1, wi); } else { jungbaum(m, 8, 1.5, s, so, wi); jungbaum(m, 8, 14.5, s * 0.95, so ^ 1, wi); } });
 // Promenaden-Laterne (Gusseisen grün, Kugel-Leuchte, kleiner Sockel). v: Bit 0 = Weg entlang Y (Laterne am Westrand), sonst am Nordrand
 const GUSS = lin('#2f4a3a'), GUSSH = lin('#46685a');
 def('w32_lampe', 1, 1, 34, (m, v) => { if (m.rec) return; const ay = v & 1, x = ay ? 8 - 4.9 : 8, y = ay ? 8 : 8 - 4.9, H2 = 12.5;

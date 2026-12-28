@@ -589,7 +589,7 @@ function flAbriss(ax, ay, bx, by, o) { if (!flOn()) return null; o = o || {}; co
   for (const p of S.people) if (p.act && p.act.fl && !FLAECHE.get(p.act.fl)) p.act.fl = 0; if (S.fest && S.fest.fl && !FLAECHE.get(S.fest.fl)) S.fest.fl = FLAECHE.ersteVon('park') || 0;
   flChanged(box); saveSoon(); return r; }
 function flAusbau(id) { if (!flOn()) return false; const f = FLAECHE.get(id), c = FLAECHE.ausbauKosten(id); if (!f || c == null) return false;
-  if ((f.typ === 'sport' || f.typ === 'eis') && f.lv >= 2 && (+S.flags.kapitel || 1) < f.lv) { toast(t(f.lv >= 3 ? 's_sp_kap3' : 's_sp_kap2')); return false; }   /* SPORT: Stufe 3 ab Kapitel 2, Stufe 4 ab Kapitel 3 */
+  if (!KRA() /* 48-FEHLER: im Kreativmodus jede Stufe frei */ && (f.typ === 'sport' || f.typ === 'eis') && f.lv >= 2 && (+S.flags.kapitel || 1) < f.lv) { toast(t(f.lv >= 3 ? 's_sp_kap3' : 's_sp_kap2')); return false; }   /* SPORT: Stufe 3 ab Kapitel 2, Stufe 4 ab Kapitel 3 */
   if (S.gold < c) { toast(t('s_no_geldX', { g: Math.ceil(c - S.gold) })); return false; }
   S.gold -= c; led('s_l_bau', -c); FLAECHE.ausbauen(id); const mp = FLAECHE.mittelpunkt(id) || [f.cx, f.cy]; sparkle(mp[0] * T, mp[1] * T); sfx('combo'); fame(2, 'ausbau'); stat('upgrade'); stat('lv_fl_' + f.typ + f.lv);
   flChanged([[f.box[0], f.box[1]], [f.box[2], f.box[3]]]); baseAll(f.box); /* TEMPO */ saveSoon(); return true; }

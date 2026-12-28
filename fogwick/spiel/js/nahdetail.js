@@ -382,7 +382,7 @@ function nahWorld(fullF) {
     for (let x = 0; x < VW; x++) {
       const q = x + offx, o = o0 + x, wx = x + cx, oc = o - ocD; if (x === 0 || !(wx & 63)) { c = VT[crow + (wx >> 6)]; neu = fullF || !!(c && (c.dv || c.da)); }
       const mk = MASK[o] | (NOF[o] << 2) | (VM ? VM[o] << 3 : 0) | (RO && RO[wrow + x] ? 64 : 0);
-      let sw = 0, swf = 1; if (SWB) { sw = SWB[o]; if (sw) { const zc = SWZ[o]; if (zc) { swf = SWT[zc]; if (zc > 3) sw = 0; else if (sw & 255) sw = ((sw & 0xffffff00) | Math.max(1, ((sw & 255) * swf) | 0)) >>> 0; } else if (NOF[o]) sw = 0; } }   /* 36-GRAFIK Bodennebel 2: wirksamer Wert dieses Punkts (Figuren nach Höhe) */
+      let sw = 0, swf = 1; if (SWB) { sw = SWB[o]; if (sw) { const fgM = MASK[o] === 1, zc = fgM ? 0 : SWZ[o];   /* 45-NEBEL: hinter fein gezeichneten Figuren liegt Boden – voller Nebel bis an die Figur heran */ if (zc) { swf = SWT[zc]; if (zc > 3) sw = 0; else if (sw & 255) sw = ((sw & 0xffffff00) | Math.max(1, ((sw & 255) * swf) | 0)) >>> 0; } else if (NOF[o] && !fgM) sw = 0; } }   /* 36-GRAFIK Bodennebel 2: wirksamer Wert dieses Punkts (Figuren nach Höhe) */
       if (!neu && LV[oc] !== 0 && BD[bdr + (q >> 2)] === 0 && fR[o] === QR[o] && fG[o] === QG[o] && fB[o] === QB[o] && mk === QM[o] && sw === QS[o] && (!sw || QV[o] === swv) && QZ[o] === (gzn & 255)) continue;   // nichts geändert → fertige Punkte bleiben
       if (merk) { QR[o] = fR[o]; QG[o] = fG[o]; QB[o] = fB[o]; QM[o] = mk; QS[o] = sw; QV[o] = swv; QZ[o] = gzn & 255; }
       if (mk & 64) { const f0 = oy * OW + x * K; for (let s = 0; s < KK; s++) B[f0 + (s >> KS) * OW + (s & K1)] = 0; continue; }
@@ -537,7 +537,7 @@ function put(idx, o, X2, Y2, r, gg, b, a, fog) {
 }
 function drawFig(it, cx, cy) {
   const h = it.h, sp = it.sp, VW = P.VW, VH = P.VH, W = P.W, F = P.F, KIND = P.KIND, DEP = P.DEP, ALIN = P.ALIN, OW = outW, OH = outH, X0 = (it.x + sp.ax) * K - h.ax, Y0 = (it.y + sp.ay) * K - h.ay, fwi = it.fwi, N = P.W * P.H;
-  const ok = fwi > 0 && fwi < N, sv = ok ? Math.max(0, Math.min(1, P.SUNB[fwi] / (255 * SUN[2] * 0.95))) : 1, ao = ok ? P.SKY[fwi] / 255 : 1, il = F.lamp / P.LSC * 0.7, lmr = ok ? P.LD[fwi * 3] * il : 0, lmg = ok ? P.LD[fwi * 3 + 1] * il : 0, lmb = ok ? P.LD[fwi * 3 + 2] * il : 0;
+  const ok = fwi > 0 && fwi < N && KIND[fwi] !== 0 /* 48-FEHLER: ungebackener Boden → volles Licht */, sv = ok ? Math.max(0, Math.min(1, P.SUNB[fwi] / (255 * SUN[2] * 0.95))) : 1, ao = ok ? P.SKY[fwi] / 255 : 1, il = F.lamp / P.LSC * 0.7, lmr = ok ? P.LD[fwi * 3] * il : 0, lmg = ok ? P.LD[fwi * 3 + 1] * il : 0, lmb = ok ? P.LD[fwi * 3 + 2] * il : 0;
   const a0 = F.amb[0] * ao, a1 = F.amb[1] * ao, a2 = F.amb[2] * ao, s0 = F.sun[0] * sv, s1 = F.sun[1] * sv, s2 = F.sun[2] * sv, ek = F.emiK / 48, rgb = h.rgb, shd = h.sh, emi = h.emi;
   const y0 = Math.max(0, -Y0), y1 = Math.min(h.h, OH - Y0), x0 = Math.max(0, -X0), x1 = Math.min(h.w, OW - X0);
   { const fx = (it.x + sp.ax) * K + Math.round(F.day * K), fy = (it.y + sp.ay) * K, rw = Math.max(3, h.w * 0.2), rh = rw * 0.45;   // kleiner Bodenschatten
@@ -731,7 +731,7 @@ function drawFlat(it, cx, cy) {
   const sxW = P.OX + it.X - it.Y, syW = P.OY + (it.X + it.Y) / 2, X0 = Math.floor((sxW - cx) * K + K / 2 + it.xo * (K >> 1)) - h.ax, Y0 = Math.floor((syW - cy) * K + K / 2 - it.zo * K) - h.ay;
   if (X0 >= OW || Y0 >= OH || X0 + h.w <= 0 || Y0 + h.h <= 0) return;
   const fx = Math.round(sxW), fy = Math.round(syW); if (fx < 1 || fy < 1 || fx >= W - 1 || fy >= P.H - 1) return; const fi = fy * W + fx, j = fi * 3;
-  const sky = P.SKY[fi] / 255, sd = P.SUNB[fi], il = F.lamp / P.LSC, lr = F.amb[0] * sky + F.sun[0] / 255 * sd + P.LD[j] * il, lg = F.amb[1] * sky + F.sun[1] / 255 * sd + P.LD[j + 1] * il, lb = F.amb[2] * sky + F.sun[2] / 255 * sd + P.LD[j + 2] * il;
+  const roh = !KIND[fi] /* 48-FEHLER */, sky = roh ? 1 : P.SKY[fi] / 255, sd = roh ? 200 : P.SUNB[fi], il = F.lamp / P.LSC, lr = F.amb[0] * sky + F.sun[0] / 255 * sd + P.LD[j] * il, lg = F.amb[1] * sky + F.sun[1] / 255 * sd + P.LD[j + 1] * il, lb = F.amb[2] * sky + F.sun[2] / 255 * sd + P.LD[j + 2] * il;
   const D = it.X + it.Y + 3, rgb = h.rgb, al = it.a, y0 = Math.max(0, -Y0), y1 = Math.min(h.h, OH - Y0), x0 = Math.max(0, -X0), x1 = Math.min(h.w, OW - X0), glow = F.emiK * 1.4;
   for (let y = y0; y < y1; y++) { const Y2 = y + Y0, vy = Y2 >> KS, wrow = (vy + cy) * W + cx, ro = y * h.w, Dc = D + (h.ay - y) / K + it.zo;
     for (let x = x0; x < x1; x++) { const pv = rgb[ro + x]; let a = pv >>> 24; if (!a) continue; const X2 = x + X0, vx = X2 >> KS, wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > Dc) continue;

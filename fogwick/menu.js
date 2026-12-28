@@ -6,9 +6,10 @@ const SAVES = ['fogwick_v1', 'misthollow85_v1'], K_SET = 'fogwick_settings', K_F
 const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* kein Speicher */ } } };
 
 // ---------- Texte (Original Englisch, Deutsch übersetzt) ----------
+const VERSION = '0.30';   /* 48-FEHLER: Spielversion im Hauptmenü – gleich halten mit GAME_VERSION in spiel/js/ui.js */
 const TX = {
   en: {
-    loading: 'The fog is lifting …', sub: 'Small Town Secrets', newGame: 'New Game', continue: 'Continue', settings: 'Settings', credits: 'Credits', version: 'Demo · Chapter 1',
+    loading: 'The fog is lifting …', sub: 'Small Town Secrets', newGame: 'New Game', continue: 'Continue', settings: 'Settings', credits: 'Credits', version: window.FOGWICK_DEMO ? 'Demo · Chapter 1' : 'Version ' + VERSION /* 48-FEHLER */,
     chooseMode: 'How would you like to play?', story: 'With Rosie', storyDesc: 'Mayor Rosie Crane needs your help. Wake the sleepy town – and find out what the fog is hiding.', start: 'Start',
     endless: 'Free play', endlessDesc: 'No tasks – just the learning helper. Your valley, your pace.', soon: 'Coming soon', lockedMsg: 'Endless Mode is still wrapped in fog. Coming soon!',
     saveWarn: 'Note: a new game replaces your saved town.',
@@ -35,7 +36,7 @@ const TX = {
     months: 'January|February|March|April|May|June|July|August|September|October|November|December',
   },
   de: {
-    loading: 'Der Nebel lichtet sich …', sub: 'Geheimnisse einer Kleinstadt', newGame: 'Neues Spiel', continue: 'Weiterspielen', settings: 'Einstellungen', credits: 'Mitwirkende', version: 'Demo · Kapitel 1',
+    loading: 'Der Nebel lichtet sich …', sub: 'Geheimnisse einer Kleinstadt', newGame: 'Neues Spiel', continue: 'Weiterspielen', settings: 'Einstellungen', credits: 'Mitwirkende', version: window.FOGWICK_DEMO ? 'Demo · Kapitel 1' : 'Version ' + VERSION /* 48-FEHLER */,
     chooseMode: 'Wie möchtest du spielen?', story: 'Mit Rosie', storyDesc: 'Bürgermeisterin Rosie Crane braucht deine Hilfe. Weck das verschlafene Städtchen auf – und finde heraus, was der Nebel verbirgt.', start: 'Starten',
     endless: 'Freies Spiel', endlessDesc: 'Keine Aufträge – nur der Lern-Helfer. Dein Tal, dein Tempo.', soon: 'Bald', lockedMsg: 'Der Endlos-Modus liegt noch im Nebel. Kommt bald!',
     saveWarn: 'Hinweis: Ein neues Spiel ersetzt deine gespeicherte Stadt.',
@@ -192,7 +193,7 @@ MH.FS = FS; MH.T = T; MH.TX = TX;
 // ---------- Sprache anwenden ----------
 function applyLang() {
   try { kreaMal(); } catch (e) { /* 34-KREATIV: beim allerersten Aufruf noch nicht bereit */ }
-  try { window.ONLINE && ONLINE.sprache(); } catch (e) { /* 38-ONLINE */ }
+  try { window.ONLINE && ONLINE.sprache(); window.FREUNDE && FREUNDE.sprache(); /* 40-FREUNDE */ } catch (e) { /* 38-ONLINE */ }
   de.lang = LANG; document.querySelectorAll('[data-i]').forEach(el => { el.textContent = T(el.dataset.i); });
   $('bLang').textContent = T('langName'); $('bLang').setAttribute('aria-label', T('language')); $('loadTxt').textContent = T('loading');
   document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
@@ -390,7 +391,7 @@ function placeSub() {
   let fs = Math.max(11, Math.floor(h * 0.9)); el.style.fontSize = fs + 'px'; while (fs > 10 && el.scrollWidth > w + 1) { fs--; el.style.fontSize = fs + 'px'; }
 }
 /* 38-ONLINE: Bausteine des Menüs für online.js */
-MH.menue = { open, close, say, toast, openCities, renderCities, refreshSave, slotInfo, slotHas, sKey, setMeta, firstEmpty, fill, esc, paintIcons, blip, houseURL, COLS, ICO, ist: id => openP === $(id), lang: () => LANG, neu: n => { freshN = n; }, kreaOk: () => kreaOk(), spaet: () => performance.now() - openT < 300,
+MH.menue = { open, close, say, toast, openCities, renderCities, refreshSave, slotInfo, slotHas, sKey, setMeta, firstEmpty, fill, esc, paintIcons, blip, houseURL, COLS, ICO, ist: id => openP === $(id), lang: () => LANG, neu: n => { freshN = n; }, kreaOk: () => kreaOk(), spaet: () => performance.now() - openT < 300, spiel: () => go(false), /* 40-FREUNDE */
   beschaeftigt: () => intro.on || !!pendingSlot && !!openP && openP.id !== 'pCities' || !!openP && /^(pName|pMode|pKrea|pRen|pAsk)$/.test(openP.id) || !$('game').hidden };
 async function boot() {
   MH.reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
