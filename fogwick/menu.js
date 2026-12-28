@@ -192,6 +192,7 @@ MH.FS = FS; MH.T = T; MH.TX = TX;
 // ---------- Sprache anwenden ----------
 function applyLang() {
   try { kreaMal(); } catch (e) { /* 34-KREATIV: beim allerersten Aufruf noch nicht bereit */ }
+  try { window.ONLINE && ONLINE.sprache(); } catch (e) { /* 38-ONLINE */ }
   de.lang = LANG; document.querySelectorAll('[data-i]').forEach(el => { el.textContent = T(el.dataset.i); });
   $('bLang').textContent = T('langName'); $('bLang').setAttribute('aria-label', T('language')); $('loadTxt').textContent = T('loading');
   document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
@@ -255,6 +256,7 @@ async function go(fresh, mode) {
   return insSpiel(GAME + '?slot=' + n + (fresh ? '&new=1&mode=' + (mode || 'story') + '&diff=' + diffSel : ''));   /* 31-WUNSCH2 */
 }
 async function insSpiel(url) {   /* 34-KREATIV: gemeinsamer Weg ins Spiel */
+  window.ONLINE && ONLINE.los(); /* 38-ONLINE */
   blip('go'); AUDIO.stop(2); INTRO_MUS.stop(1.5); MH.goUrl = url;
   veil.show(true); await wait(q.has('fast') ? 0 : 450);
   if (q.has('nogo')) return;
@@ -267,14 +269,14 @@ async function insSpiel(url) {   /* 34-KREATIV: gemeinsamer Weg ins Spiel */
 window.addEventListener('message', async e => {
   if (!e.data || e.data.fogwick !== 'mainmenu') return; const f = $('game'); if (f.hidden) return;
   veil.show(true); await wait(300); f.hidden = true; f.removeAttribute('src'); f.src = 'about:blank'; S.paused = false;
-  $('menu').hidden = false; $('ver').hidden = false; $('sub').hidden = false; $('hud').hidden = false; refreshSave(); veil.hide(); AUDIO.resume(3);
+  $('menu').hidden = false; $('ver').hidden = false; $('sub').hidden = false; $('hud').hidden = false; refreshSave(); veil.hide(); AUDIO.resume(3); window.ONLINE && ONLINE.heim(); /* 38-ONLINE */
   if (e.data.cities) openCities();
 });
 
 // ---------- Start ----------
 function refreshSave() {
   if (!slotHas(ACT)) { const f = firstUsed(); if (f) setAct(f); }   // letzte Stadt gelöscht → nächste vorhandene weiterspielen
-  const has = slotHas(ACT) || q.has('save'), any = !!firstUsed(); $('bCont').hidden = !has; $('bCities').hidden = !any; $('saveWarn').hidden = true; kreaMal(); $('bNew').classList.toggle('pri', !has); paintIcons($('menu')); }
+  const has = slotHas(ACT) || q.has('save'), any = !!firstUsed(); $('bCont').hidden = !has; $('bCities').hidden = !any && !(window.ONLINE && ONLINE.an()); /* 38-ONLINE */ $('saveWarn').hidden = true; kreaMal(); $('bNew').classList.toggle('pri', !has); paintIcons($('menu')); }
 
 // ---------- Städte: 4 Spielstand-Plätze (Platz 1 = bisheriger Spielstand fogwick_v1, Platz 2–4 = fogwick_v1_s2 … s4; Spiel: spiel/js/slots.js) ----------
 const NS = 4, K_SLOT = 'fogwick_slot', K_META = 'fogwick_slots';
@@ -306,7 +308,7 @@ let citiesMode = '', citiesMsg = '', freshN = 0;
 // Rückmeldung im Städte-Fenster selbst (ein Hinweis oben würde Titel und Schließen-Knopf verdecken)
 function say(msg) { if (openP === $('pCities')) { citiesMsg = msg; const h = $('citiesHint'); h.textContent = msg; h.classList.remove('say'); void h.offsetWidth; h.classList.add('say'); } else toast(msg, 4500); }
 function openCities(mode) {
-  citiesMode = mode || ''; renderCities(); open('pCities');
+  citiesMode = mode || ''; renderCities(); open('pCities'); window.ONLINE && ONLINE.auf(); /* 38-ONLINE */
   const f = $('tList').querySelector(citiesMode === 'new' ? '.tcard.empty' : '.tcard.act [data-a="play"]'); if (f) f.focus({ preventScroll: true });
 }
 function renderCities() {
@@ -318,15 +320,16 @@ function renderCities() {
     const seg = a => a.filter(Boolean).map(x => '<span>' + esc(x) + '</span>').join(' · ');   // Umbruch nur zwischen den Teilen
     const line1 = I.ok ? seg([I.player, fill(T('kap'), { k: I.kap })]) : esc(T('unreadable'));
     const line2 = I.ok ? seg([fill(T('dayN'), { d: I.day }), I.date, fill(T('pop'), { p: I.pop })]) : '';
+    const OK = window.ONLINE ? ONLINE.karte(n) : ['', '']; /* 38-ONLINE */
     h += '<div class="tcard' + (n === ACT ? ' act' : '') + (n === freshN ? ' fresh' : '') + '" data-n="' + n + '" style="--tc:' + COLS[I.c] + '">'
       + '<img class="thouse" alt="" src="' + houseURL(COLS[I.c]) + '"><div class="tinfo"><b>' + esc(I.name) + '</b>' + (n === ACT ? '<em class="tlast">' + esc(T('lastPlayed')) + '</em>' : '')
-      + '<small>' + line1 + '</small>' + (line2 ? '<small>' + line2 + '</small>' : '') + '</div>'
+      + '<small>' + line1 + '</small>' + (line2 ? '<small>' + line2 + '</small>' : '') + '</div>' + OK[0]
       + '<div class="tact"><button class="mbtn pri" type="button" data-a="play"' + (I.ok ? '' : ' disabled') + '><i data-ico="cont"></i><span>' + esc(T('play')) + '</span></button>'
       + '<button class="chip" type="button" data-a="ren" title="' + esc(T('ren')) + '" aria-label="' + esc(T('ren')) + '"><i data-ico="pen"></i></button>'
       + '<button class="chip" type="button" data-a="dup" title="' + esc(T('dup')) + '" aria-label="' + esc(T('dup')) + '"' + (I.ok ? '' : ' disabled') + '><i data-ico="copy"></i></button>'
-      + '<button class="chip" type="button" data-a="del" title="' + esc(T('del')) + '" aria-label="' + esc(T('del')) + '"><i data-ico="bin"></i></button></div></div>';
+      + '<button class="chip" type="button" data-a="del" title="' + esc(T('del')) + '" aria-label="' + esc(T('del')) + '"><i data-ico="bin"></i></button></div>' + OK[1] + '</div>';
   }
-  $('tList').innerHTML = h; paintIcons($('tList')); freshN = 0;
+  $('tList').innerHTML = h; paintIcons($('tList')); freshN = 0; window.ONLINE && ONLINE.unten(); /* 38-ONLINE */
 }
 $('tList').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const n = +b.closest('[data-n]').dataset.n, a = b.dataset.a;
@@ -347,7 +350,7 @@ $('tCols').addEventListener('click', e => { const b = e.target.closest('.tcol');
 $('iRen').addEventListener('input', () => { $('bRenOk').disabled = !$('iRen').value.trim(); });
 $('iRen').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('bRenOk').click(); } });
 $('iRen').addEventListener('focus', () => document.body.classList.add('kbd')); $('iRen').addEventListener('blur', () => setTimeout(() => document.body.classList.remove('kbd'), 150));
-$('bRenOk').addEventListener('click', () => { const v = $('iRen').value.trim().slice(0, 20); if (!v || !renN) return; setMeta(renN, { name: v, c: renC }); $('iRen').blur(); blip('go'); close(true); openCities(citiesMode); });
+$('bRenOk').addEventListener('click', () => { const v = $('iRen').value.trim().slice(0, 20); if (!v || !renN) return; setMeta(renN, { name: v, c: renC }); window.ONLINE && ONLINE.bald(500); /* 38-ONLINE */ $('iRen').blur(); blip('go'); close(true); openCities(citiesMode); });
 function dupSlot(n) {
   const raw = slotRaw(n), I = slotInfo(n); if (!raw || !I || !I.ok) { say(T('dupNo')); return; }
   const t = firstEmpty(); if (!t) { say(T('dupFull')); return; }
@@ -360,12 +363,12 @@ let askN = 0;
 function askDel(n) {
   const I = slotInfo(n); if (!I) return; askN = n; $('toast').hidden = true;
   $('hAsk').textContent = fill(T('delT'), { n: I.name });
-  $('askTxt').textContent = fill(T('delTxt'), { info: I.ok ? [I.player, fill(T('dayN'), { d: I.day }), fill(T('pop'), { p: I.pop })].filter(Boolean).join(', ') : T('unreadable') });
-  $('bAskYes').innerHTML = '<i data-ico="bin"></i><span>' + esc(T('delYes')) + '</span>'; paintIcons($('pAsk')); open('pAsk'); $('bAskNo').focus({ preventScroll: true });
+  $('askTxt').textContent = fill(T('delTxt'), { info: I.ok ? [I.player, fill(T('dayN'), { d: I.day }), fill(T('pop'), { p: I.pop })].filter(Boolean).join(', ') : T('unreadable') }); const hierL = window.ONLINE && ONLINE.loeschText(n, $('askTxt')); /* 38-ONLINE */
+  $('bAskYes').innerHTML = '<i data-ico="bin"></i><span>' + esc(hierL || T('delYes')) + '</span>'; paintIcons($('pAsk')); open('pAsk'); $('bAskNo').focus({ preventScroll: true });
 }
 $('bAskNo').addEventListener('click', () => close());
 $('bAskYes').addEventListener('click', () => {
-  if (!askN || performance.now() - openT < 600) return; const n = askN, I = slotInfo(n); askN = 0;
+  if (!askN || performance.now() - openT < 600) return; const n = askN, I = slotInfo(n); askN = 0; window.ONLINE && ONLINE.geloescht(sKey(n)); /* 38-ONLINE */
   lsDel(sKey(n)); for (const k of sExtra(n).slice(0, 2)) lsDel(k); setMeta(n, null);   // Entwickler-Sicherung (…_backup) bleibt liegen
   if (ACT === n) { const f = firstUsed(); setAct(f || 1); }
   blip('back'); close(true); refreshSave(); if (I) citiesMsg = fill(T('deleted'), { n: I.name }); openCities(citiesMode);
@@ -385,6 +388,9 @@ function placeSub() {
   el.style.left = (p.x + LG.sub.x) * k + 'px'; el.style.top = (p.y + LG.sub.y) * k + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px';
   let fs = Math.max(11, Math.floor(h * 0.9)); el.style.fontSize = fs + 'px'; while (fs > 10 && el.scrollWidth > w + 1) { fs--; el.style.fontSize = fs + 'px'; }
 }
+/* 38-ONLINE: Bausteine des Menüs für online.js */
+MH.menue = { open, close, say, toast, openCities, renderCities, refreshSave, slotInfo, slotHas, sKey, setMeta, firstEmpty, fill, esc, paintIcons, blip, houseURL, COLS, ICO, ist: id => openP === $(id), lang: () => LANG, neu: n => { freshN = n; }, kreaOk: () => kreaOk(), spaet: () => performance.now() - openT < 300,
+  beschaeftigt: () => intro.on || !!pendingSlot && !!openP && openP.id !== 'pCities' || !!openP && /^(pName|pMode|pKrea|pRen|pAsk)$/.test(openP.id) || !$('game').hidden };
 async function boot() {
   MH.reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   if (q.get('phase')) MH.forcePhase = MH.title.force = q.get('phase');
@@ -397,7 +403,7 @@ async function boot() {
   // Vollbild wieder anbieten: Browser erlauben es nur nach einem Tipp
   if (FS.want() && FS.can && !FS.on() && !FS.standalone) { toast(T('fsBack'), 5000); const again = () => { window.removeEventListener('pointerup', again, true); window.removeEventListener('keyup', again, true); if (FS.want() && !FS.on()) FS.enter().then(FS.paint); $('toast').hidden = true; }; window.addEventListener('pointerup', again, true); window.addEventListener('keyup', again, true); }
   const sc = q.get('screen'); if (sc === 'cities') openCities(); else if (sc === 'mode') open('pMode'); else if (sc === 'settings') open('pSet'); else if (sc === 'credits') open('pCred'); else if (sc && sc.startsWith('intro')) { await intro.start(); const n = +sc.slice(5) - 1; if (n > 0) await intro.show(n); if (q.has('full')) intro.text(true); }
-  MH.booted = true;
+  MH.booted = true; window.ONLINE && ONLINE.start(); /* 38-ONLINE */
 }
 
 // ---------- Bedienung ----------
@@ -429,7 +435,7 @@ on('mStory', () => { if (performance.now() - modeT < 700) return; blip('go'); cl
 /* 34-KREATIV: Kreativmodus (spiel/js/kreativ.js) – nur mit freigeschaltetem Entwicklermodus, nie in der Demo, eigener Spielstand */
 const K_KREA = 'fogwick_kreativ_v1', kreaOk = () => !window.FOGWICK_DEMO && ls.get('fogwick_dev') === '1';
 function kreaMal() { lsDel('fogwick_kr_platz'); /* Platz-Reserve der Kreativstadt freigeben */ const o = kreaOk(); $('mKrea').hidden = $('bKrea').hidden = !o; $('pMode').classList.toggle('drei', o); $('mKreaGo').textContent = T(ls.get(K_KREA) ? 'open2' : 'start'); }
-function kreaInfo() { let i = ''; try { const s = (window.FWSPEICHER && FWSPEICHER.kopf(ls.get(K_KREA))) || {}; i = fill(T('dayN'), { d: (s.day | 0) + 1 }) + ', ' + fill(T('pop'), { p: s.pop | 0 }); if (LANG === 'en' && s.pop === 1) i = i.replace('residents', 'resident'); } catch (e) { i = '–'; } return fill(T('kreaInfo'), { i }); }
+function kreaInfo() { let i = ''; try { const s = (window.FWSPEICHER && FWSPEICHER.kopf(ls.get(K_KREA))) || {}; i = fill(T('dayN'), { d: (s.day | 0) + 1 }) + ', ' + fill(T('pop'), { p: s.pop | 0 }); if (LANG === 'en' && s.pop === 1) i = i.replace('residents', 'resident'); } catch (e) { i = '–'; } return fill(T('kreaInfo'), { i }) + (window.ONLINE ? ONLINE.kreaText() : ''); /* 38-ONLINE */ }
 let kreaAsk = 0; const kreaT = () => { $('kreaNewT').textContent = T(kreaAsk ? 'kreaAsk' : 'kreaNew'); $('bKreaNew').classList.toggle('pri', !!kreaAsk); paintIcons($('pKrea')); };
 const kreaNeu = () => { close(true); insSpiel(GAME + '?kreativ=neu'); };
 function kreaAuf() { if (!kreaOk()) return; if (!ls.get(K_KREA)) return kreaNeu(); kreaAsk = 0; $('kreaInfo').textContent = kreaInfo(); kreaPlatzMal(); kreaT(); blip(); open('pKrea'); }
@@ -440,6 +446,7 @@ const kreaEng = () => { const k = 'fogwick_kr_probe', ok = lsTry(k, 'x'.repeat(6
 let kreaDelT0 = 0, kreaDelTm = 0; const kreaDelMal = () => { $('kreaDelT').textContent = kreaDelT0 ? T('kreaDelAsk') : fill(T('kreaDel'), { m: kreaMB() }); };
 function kreaPlatzMal() { lsDel('fogwick_kr_platz'); const e = kreaEng(); $('kreaPlatz').hidden = !e; $('kreaPlatz').textContent = T('kreaVoll'); kreaDelT0 = 0; clearTimeout(kreaDelTm); kreaDelMal(); }
 function kreaLoeschen() {
+  window.ONLINE && ONLINE.geloescht(K_KREA); /* 38-ONLINE */
   for (const k of kreaKeys()) lsDel(k);
   try { const r = indexedDB.open('fogwick_album'); r.onupgradeneeded = () => { r.transaction.abort(); }; r.onsuccess = () => { const d = r.result; try { d.transaction('fotos', 'readwrite').objectStore('fotos').delete(IDBKeyRange.bound(K_KREA + '|', K_KREA + '|￿')); } catch (e) { /* kein Album */ } d.close(); }; } catch (e) { /* egal */ }
   kreaMal();
