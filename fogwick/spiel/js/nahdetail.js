@@ -318,12 +318,12 @@ function pools(VW, VH, fw) {
 }
 // 31-PERF: Zwischenspeicher der feinen Welt (Bildschirm-Raster): BASE = fertige Punkte, LC/LA = beleuchtete Farbe je feinem Punkt (vor Abgleich/Nebel/Tonwert) + deckend?,
 // SC = Vergleichswert S je normalem Punkt, LV = 0 ungültig / 1 gültig / 2 leer, QR/QG/QB/QM = normales Bild und Masken bei der letzten Fertigstellung, NG/BG = Nebel-/Leucht-Gitter dazu (34-HD TEMPO: ungeänderte Punkte kosten nur noch 4 Vergleiche)
-let BASE = new Uint32Array(0), LC = new Float32Array(0), LA = new Uint8Array(0), SC = new Float32Array(0), LV = new Uint8Array(0), QR = new Float32Array(0), QG = QR, QB = QR, QM = new Uint8Array(0), NG = new Float32Array(0), BG = new Uint8Array(0), BD = new Uint8Array(0), cW = -1, cH = -1, cCX = 0, cCY = 0, cLK = '', cFK = '', cOk = false;
+let BASE = new Uint32Array(0), LC = new Float32Array(0), LA = new Uint8Array(0), SC = new Float32Array(0), LV = new Uint8Array(0), QR = new Float32Array(0), QG = QR, QB = QR, QM = new Uint8Array(0), QS = new Uint32Array(0), NG = new Float32Array(0), BG = new Uint8Array(0), BD = new Uint8Array(0), cW = -1, cH = -1, cCX = 0, cCY = 0, cLK = '', cFK = '', cOk = false;
 const NW = {};
 function cacheBufs(VW, VH) {
   if (VW === cW && VH === cH) return; cW = VW; cH = VH; cOk = false; const n = VW * VH, no = n * K * K;
   if (BASE.length < no) { const m = Math.ceil(no * 1.3); BASE = new Uint32Array(m); LC = new Float32Array(m * 3); LA = new Uint8Array(m); }
-  if (LV.length < n) { const m = Math.ceil(n * 1.3); LV = new Uint8Array(m); SC = new Float32Array(m * 3); if (!FO) { QR = new Float32Array(m); QG = new Float32Array(m); QB = new Float32Array(m); QM = new Uint8Array(m); } }
+  if (LV.length < n) { const m = Math.ceil(n * 1.3); LV = new Uint8Array(m); SC = new Float32Array(m * 3); if (!FO) { QR = new Float32Array(m); QG = new Float32Array(m); QB = new Float32Array(m); QM = new Uint8Array(m); QS = new Uint32Array(m); } }
 }
 function shiftBuf(a, w, h, ch, dx, dy) {   // neu[y][x] = alt[y + dy][x + dx]
   const rw = w * ch, sh = dx * ch, row = (y) => { const d = y * rw, s = (y + dy) * rw; if (sh >= 0) a.copyWithin(d, s + sh, s + rw); else a.copyWithin(d - sh, s, s + rw + sh); };
@@ -369,6 +369,7 @@ function nahWorld(fullF) {
   const Q = NW, K = Q.K, KS = Q.KS, KK = K * K, K1 = K - 1, CD = Q.CD, ya = Q.ya, yb = Q.yb, yc = Q.yc, VM = Q.VM, VR = Q.VR, VG = Q.VG, VB = Q.VB,   /* 34-HD: Zeilen ya…yb; yc = erste Zeile der Zwischenspeicher (Foto rechnet in Bändern); VM = im Bild gemalte Schilder (render.js VOR) */
     VW = Q.VW, VH = Q.VH, W = Q.W, cx = Q.cx, cy = Q.cy, fw = Q.fw, fh = Q.fh, fogD = Q.fogD, offx = Q.offx, offy = Q.offy, vk = Q.vk, ex = Q.ex, bnight = Q.bnight, t = Q.t, bgain = Q.bgain, bd = Q.bd, sl = Q.sl;
   const ar = Q.ar, ag = Q.ag, ab = Q.ab, sr = Q.sr, sg = Q.sg, sb = Q.sb, il = Q.il, ie = Q.ie, su0 = Q.su0, su1 = Q.su1, su2 = Q.su2, S0 = Q.S0, S1 = Q.S1, S2 = Q.S2, ver = Q.ver;
+  const SWB = P.swb || null, SWZ = P.swz, SWT = SWB ? G36.swZT : null;   /* 36-GRAFIK */
   const fR = P.fR, fG = P.fG, fB = P.fB, NOF = P.NOF, KIND = P.KIND, ALB = P.ALB, EMI = P.EMI, SKY = P.SKY, SUNB = P.SUNB, LD = P.LD, ALIN = P.ALIN, TM = P.TM, BAY = P.BAY, WS = P.WS, WR = WS.r, WG = WS.g, WB = WS.b, WV = WS.v, okv = WS.ok || ver, NRM = P.NRM, SNW = P.SNW, SNA = P.SNA, RO = window.G36 && G36.teile && G36.teile.rand && G36.ro && G36.ro.length === W * P.H ? G36.ro : null;   /* 36-GRAFIK: 1 = Punkt vom Kartenrand verdeckt */
   const OW = VW * K, fw4 = fw * 4, vtw = vtW, B = Q.B, merk = !FO; let nL = 0, nF = 0;
   for (let y = ya; y < yb; y++) {
@@ -379,13 +380,15 @@ function nahWorld(fullF) {
     for (let x = 0; x < VW; x++) {
       const q = x + offx, o = o0 + x, wx = x + cx, oc = o - ocD; if (x === 0 || !(wx & 63)) { c = VT[crow + (wx >> 6)]; neu = fullF || !!(c && (c.dv || c.da)); }
       const mk = MASK[o] | (NOF[o] << 2) | (VM ? VM[o] << 3 : 0) | (RO && RO[wrow + x] ? 64 : 0);
-      if (!neu && LV[oc] !== 0 && BD[bdr + (q >> 2)] === 0 && fR[o] === QR[o] && fG[o] === QG[o] && fB[o] === QB[o] && mk === QM[o]) continue;   // nichts geändert → fertige Punkte bleiben
-      if (merk) { QR[o] = fR[o]; QG[o] = fG[o]; QB[o] = fB[o]; QM[o] = mk; }
+      let sw = 0; if (SWB) { sw = SWB[o]; if (sw) { const zc = SWZ[o]; if (zc) sw = zc > 3 ? 0 : ((sw & 0xffffff00) | Math.max(1, ((sw & 255) * SWT[zc]) | 0)) >>> 0; else if (NOF[o]) sw = 0; } }   /* 36-GRAFIK Bodennebel 2: wirksamer Wert dieses Punkts (Figuren nach Höhe) */
+      if (!neu && LV[oc] !== 0 && BD[bdr + (q >> 2)] === 0 && fR[o] === QR[o] && fG[o] === QG[o] && fB[o] === QB[o] && mk === QM[o] && sw === QS[o]) continue;   // nichts geändert → fertige Punkte bleiben
+      if (merk) { QR[o] = fR[o]; QG[o] = fG[o]; QB[o] = fB[o]; QM[o] = mk; QS[o] = sw; }
       if (mk & 64) { const f0 = oy * OW + x * K; for (let s = 0; s < KK; s++) B[f0 + (s >> KS) * OW + (s & K1)] = 0; continue; }
       if (!zeile) { zeile = true; for (let k = 0; k < fw4; k++) FROW[k] = fogD[r0 + k] + (fogD[r1 + k] - fogD[r0 + k]) * ty; }
       const j0 = (q >> 2) << 2, j1 = j0 + 4, tx = (q & 3) * 0.25, f5 = o * 5;
-      let fd = FROW[j0] + (FROW[j1] - FROW[j0]) * tx; const fcr = FROW[j0 + 1] + (FROW[j1 + 1] - FROW[j0 + 1]) * tx, fcg = FROW[j0 + 2] + (FROW[j1 + 2] - FROW[j0 + 2]) * tx, fcb = FROW[j0 + 3] + (FROW[j1 + 3] - FROW[j0 + 3]) * tx, vig = vbase - VXT[x] * vkx;
+      let fd = FROW[j0] + (FROW[j1] - FROW[j0]) * tx, fcr = FROW[j0 + 1] + (FROW[j1 + 1] - FROW[j0 + 1]) * tx, fcg = FROW[j0 + 2] + (FROW[j1 + 2] - FROW[j0 + 2]) * tx, fcb = FROW[j0 + 3] + (FROW[j1 + 3] - FROW[j0 + 3]) * tx; const vig = vbase - VXT[x] * vkx;
       if (fd <= 0.003 || NOF[o]) fd = 0;
+      if (sw) { const a = (sw & 255) * (1 / 510), f1 = 1 - (1 - a) * (1 - fd), w = a * (1 - fd) / f1, u = 1 - w; fcr = ((sw >>> 8) & 255) * (1 / 120) * w + fcr * u; fcg = ((sw >>> 16) & 255) * (1 / 120) * w + fcg * u; fcb = (sw >>> 24) * (1 / 120) * w + fcb * u; fd = f1; }   /* 36-GRAFIK: erst Schwaden, dann Gitter-Nebel – als eine Mischung */
       let blr = 0, blg = 0, blb = 0;
       if (bgain) { const u = (x + offx + (P.g36bl ? 0 : 2) /* 36-GRAFIK */) / 4 - 0.5, bx0 = Math.max(0, Math.min(fw - 1, Math.floor(u))), bx1 = Math.min(fw - 1, bx0 + 1), bfx = Math.max(0, Math.min(1, u - bx0)), p00 = (by0 * fw + bx0) * 4, p10 = (by0 * fw + bx1) * 4, p01 = (by1 * fw + bx0) * 4, p11 = (by1 * fw + bx1) * 4, w00 = (1 - bfx) * (1 - bfy) * bgain, w10 = bfx * (1 - bfy) * bgain, w01 = (1 - bfx) * bfy * bgain, w11 = bfx * bfy * bgain;
         blr = bd[p00] * w00 + bd[p10] * w10 + bd[p01] * w01 + bd[p11] * w11; blg = bd[p00 + 1] * w00 + bd[p10 + 1] * w10 + bd[p01 + 1] * w01 + bd[p11 + 1] * w11; blb = bd[p00 + 2] * w00 + bd[p10 + 2] * w10 + bd[p01 + 2] * w01 + bd[p11 + 2] * w11; }

@@ -389,9 +389,9 @@ G36.weltAn = () => !!G36.teile.rauch;
 // (SWW×SWH, kachelbar, in Welt-Punkten), das langsam und ganzzahlig durch die Welt zieht – nichts flimmert beim Schwenken.
 // Ein Bildpunkt sieht eine Lage nur, wenn seine eigene Höhe darunter liegt: Dächer, Kronen und Schilder schauen heraus, an Wänden
 // schneidet der Nebel entlang der Hauskante ab. Wie viel vom Muster sichtbar wird, entscheidet eine Schwelle aus Ort (Wasser, Wald,
-// Friedhof, Kartenrand mehr; Stadt weniger) und Tageszeit. Je Schwade: helle Oberkante, dünner Körper, unten gerastert auslaufend.
+// Friedhof, Kartenrand mehr; Stadt weniger) und Tageszeit. Je Schwade: helle Oberkante, dünner Körper, unten in einer dünneren Stufe auslaufend.
 const SWW = 512, SWH = 256, SWZ = [1, 4, 7];
-const SW = G36.sw = { an: 0, k: 0, ms: 0, v: 1, buf: null, sum: 0, nb: 0, max: 0, c: new Float32Array(27), lk: 0, al: [0.17, 0.19, 0.3], at: 0.1, kd: 0.75 };
+const SW = G36.sw = { an: 0, k: 0, ms: 0, v: 1, buf: null, sum: 0, nb: 0, max: 0, c: new Float32Array(27), lk: 0, al: [0.17, 0.19, 0.3], at: 0.08, kd: 0.75 };
 let SWT = null, SWM = null, swKey = '';
 // Muster je Lage: kachelbares, liegend gestrecktes Wolken-Rauschen. Je Punkt 1 Byte: Höhe (6 Bit, für die Schwelle) und Licht (2 Bit: 0 Unterseite, 1 Körper, 2 Oberkante).
 // Alle Lagen teilen die große Form (Bänke mit freier Wiese dazwischen) und unterscheiden sich im Feinen. Kleine Inseln werden bei jeder Schwelle entfernt (Öffnen: erst
@@ -446,9 +446,9 @@ function swRect(P, x0, y0, x1, y1, O) { const { NOF, KIND, DEP, W, VW, cx, cy, O
       const bx = x + cx, c = cr + (bx >> 2), lq = LKM[c]; if (lq > 0.02 && RO && RO[i]) continue; let am = M[c] * K + lq * 110; if (am < 12) continue; if (am > 100) am = 100; const thr = (255 - am) | 0;
       const z = kd === 2 ? (DEP[i] - sy2) * D3 : 0; if (z >= z2) continue;
       let a0 = 0, a1 = 0, a2 = 0, q0 = 0, q1 = 0, q2 = 0;
-      { const u = (bx - ox2) & XM, h = T2[r2 + u]; if (h > thr) { q2 = h & 3; a2 = h - thr <= FR && q2 !== 2 ? ((u + by) & 1 ? AT : 0) : AL[q2]; } }
-      if (z < z1) { const u = (bx - ox1) & XM, h = T1[r1 + u]; if (h > thr) { q1 = h & 3; a1 = h - thr <= FR && q1 !== 2 ? ((u + by) & 1 ? AT : 0) : AL[q1]; } }
-      if (z < z0) { const u = (bx - ox0) & XM, h = T0[r0 + u]; if (h > thr) { q0 = h & 3; a0 = h - thr <= FR && q0 !== 2 ? ((u + by) & 1 ? AT : 0) : AL[q0]; } }
+      { const u = (bx - ox2) & XM, h = T2[r2 + u]; if (h > thr) { q2 = h & 3; a2 = h - thr <= FR && q2 !== 2 ? AT : AL[q2]; } }
+      if (z < z1) { const u = (bx - ox1) & XM, h = T1[r1 + u]; if (h > thr) { q1 = h & 3; a1 = h - thr <= FR && q1 !== 2 ? AT : AL[q1]; } }
+      if (z < z0) { const u = (bx - ox0) & XM, h = T0[r0 + u]; if (h > thr) { q0 = h & 3; a0 = h - thr <= FR && q0 !== 2 ? AT : AL[q0]; } }
       if (a0 + a1 + a2 === 0) continue;
       const A = 1 - (1 - a0) * (1 - a1) * (1 - a2); if (A > 0.33) { const f = 0.33 / A; a0 *= f; a1 *= f; a2 *= f; }
       let r = 0, g = 0, b = 0, E = 1;   /* Ergebnis: Boden × E + (r, g, b) */
