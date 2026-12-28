@@ -2134,6 +2134,7 @@ function ground(X, Y, sx, sy, terr) {
       return G;
     }
     // Feldweg mit Kieseln
+    if (window.GRAFIK36 && G36.teile.boden) return G36.weg(G, X, Y, sx, sy, GK, rq, pud, G36T);   /* 36-GRAFIK */
     const n2 = fbm(X * 0.18, Y * 0.18, 231, 3); G.c = mulc(mixc(C.dirt, C.dirt2, n2), 0.85 + hash(sx, sy, 232) * 0.2); G.h = n2 * 0.6; if (GK > 2) { const q = hash(sx >> 1, sy >> 1, 238); if (q > 0.94) G.c = mulc(C.peb[(q * 997 | 0) % 3], (sx & 1) + (sy & 1) === 0 ? 1.05 : (sx & 1) + (sy & 1) === 2 ? 0.62 : 0.85); else if (q < 0.05) G.c = mulc(G.c, 0.8); }   // FEIN: Steinchen im Weg
     const px = Math.floor(X / 2.2), py = Math.floor(Y / 2.2), ph = hash(px, py, 233);
     if (ph < 0.11) { const cx = (px + 0.5) * 2.2, cy = (py + 0.5) * 2.2, d = (X - cx) ** 2 + (Y - cy) ** 2; if (d < 1.1) { G.c = mulc(C.peb[(ph * 27) | 0 % 3] || C.peb[0], 0.85 + hash(px, py, 234) * 0.3); G.h = 0.9 - d * 0.5; G.sp = 0.15; G.sh = 14; if (GK > 2) G.c = mulc(G.c, d > 0.75 ? 0.72 : (X - cx) + (Y - cy) < -0.3 ? 1.16 : 0.98); } }
@@ -2143,6 +2144,7 @@ function ground(X, Y, sx, sy, terr) {
     return G;
   }
   // Wiese
+  if (window.GRAFIK36 && G36.teile.boden) return G36.wiese(G, X, Y, sx, sy, GK, rq, fw, G36T);   /* 36-GRAFIK */
   const g = fbm(X * 0.05, Y * 0.05, 241, 3), blade = hash(sx, sy >> 1, 242), near = rq > 0.36;
   let c = g > 0.58 ? C.g3 : g > 0.42 ? C.g2 : C.g1;
   if (fbm(X * 0.03 + 7, Y * 0.03, 243, 2) > 0.66) c = mixc(c, C.gDry, 0.5);
@@ -2177,8 +2179,11 @@ function icon(kind) {
 // ---------- Straßen: zweispurig mit Gehsteig, Bordstein, Mittellinie, Zebrastreifen ----------
 // Gelände-Kennzahlen: 0 Wiese, 1 Pflaster (Platz), 2 Wasser, 3 Feldweg, 4 Straße, 5 Zebrastreifen
 const isRoadT = t => t === 4 || t === 5;
+/* 36-GRAFIK: Farben der neuen Straße, auch für Brücken (art-strassen.js) und Straßen-Arten (art-wege32.js). an(): im Bau-Thread (ohne G36) immer an */
+const STR36 = { an: () => (window.G36 ? !!(window.GRAFIK36 && window.G36.teile.strasse) : true), asp: lin('#4b4844'), asp2: lin('#43403c'), geh: lin('#8d8676'), geh2: lin('#9a927f'), fuge: lin('#6b6558'), rand: lin('#b4ad9c'), linie: lin('#d8d0b4') };
 const SWK = 3, ASP0 = SWK, ASP1 = 16 - SWK;
 function street(X, Y, sx, sy, terr, ti, tj, t) {
+  if (window.GRAFIK36 && G36.teile.strasse) return G36.strasse(G, X, Y, sx, sy, terr, ti, tj, t, GK);   /* 36-GRAFIK */
   const lx = X - ti * 16, ly = Y - tj * 16;
   const nE = isRoadT(terr(ti + 1, tj)), nW = isRoadT(terr(ti - 1, tj)), nS = isRoadT(terr(ti, tj + 1)), nN = isRoadT(terr(ti, tj - 1)), cnt = nE + nW + nS + nN;
   const inX = lx >= ASP0 && lx < ASP1, inY = ly >= ASP0 && ly < ASP1;
@@ -2234,7 +2239,8 @@ function street(X, Y, sx, sy, terr, ti, tj, t) {
 const ground0 = ground;
 // Straßenkachel, an die ein Feldweg stößt: für die weiche Überblendung des Feldwegs wie Feldweg behandeln
 const isDirtLink = (terr, i, j) => false;
-function ground2(X, Y, sx, sy, terr) {
+let G36T = null;   /* 36-GRAFIK: Gelände mit Straßen, für den trockenen Wiesenrand */
+function ground2(X, Y, sx, sy, terr) { G36T = terr;
   const ti = Math.floor(X / 16), tj = Math.floor(Y / 16), t = terr(ti, tj);
   if (isRoadT(t)) return street(X, Y, sx, sy, terr, ti, tj, t);
   return ground0(X, Y, sx, sy, (i, j) => { const q = terr(i, j); return isRoadT(q) ? (t === 3 || isDirtLink(terr, i, j) ? 3 : 0) : q; });
@@ -3269,7 +3275,7 @@ window.ART2 = {
   road, roadCode: k => ROADK[k], thumb: thumb2, lit: litSprite, scene, palette: P,
 };
 window.WART = {
-  lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P, SUN, cv, ground: ground2, groundK, bodenKorn, groundOld: ground0, model, modelK, cached: (kind, v, rot) => { kind = rid(kind); rot = (rot | 0) & 3; return !!cache[kind + ':' + (v || 0) + (rot ? ':r' + rot : '')]; },   /* TEMPO: Modell schon gebaut? (ohne zu bauen) */ put: (kind, v, rot, S) => { kind = rid(kind); rot = (rot | 0) & 3; if (!BUILD[kind] || !S || !S.alb) return false; const k = kind + ':' + (v || 0) + (rot ? ':r' + rot : ''); if (!cache[k]) { S._k = [kind, v || 0, rot]; cache[k] = S; } return true; },   /* TEMPO: fertiges Modell aus dem Bau-Thread (js/hdworker.js) übernehmen */ /* NAH */
+  lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P, SUN, STR36, cv, ground: ground2, groundK, bodenKorn, groundOld: ground0, model, modelK, cached: (kind, v, rot) => { kind = rid(kind); rot = (rot | 0) & 3; return !!cache[kind + ':' + (v || 0) + (rot ? ':r' + rot : '')]; },   /* TEMPO: Modell schon gebaut? (ohne zu bauen) */ put: (kind, v, rot, S) => { kind = rid(kind); rot = (rot | 0) & 3; if (!BUILD[kind] || !S || !S.alb) return false; const k = kind + ':' + (v || 0) + (rot ? ':r' + rot : ''); if (!cache[k]) { S._k = [kind, v || 0, rot]; cache[k] = S; } return true; },   /* TEMPO: fertiges Modell aus dem Bau-Thread (js/hdworker.js) übernehmen */ /* NAH */
   has: k => !!BUILD[rid(k)],
   icon: { hungry: icon('hungry'), tired: icon('tired'), hurt: icon('hurt'), angry: icon('angry'), happy: icon('happy'), zz: icon('zz') },
 };

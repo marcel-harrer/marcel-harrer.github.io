@@ -59,7 +59,8 @@ const txtW = rows => (rows[0].length - 1) / 2;
 const zinkR = (o, u, v, hd) => { o.c = mulc(ZINK, 0.9 + hash(Math.floor(u * 2), Math.floor(v * 2), 4101) * 0.14); o.sp = 0.45; o.sh = 24; };
 const altholz = s => (o, u, v, X, Y, Z) => { const g = hash(Math.floor((X + Y) * 2), Math.floor(Z * 0.7), s); o.c = mulc(mixc(HOLZG, HOLZG2, g), 0.86 + hash(Math.floor(X * 2 + Y * 2), Math.floor(Z * 2), s + 1) * 0.24); if (Z < 1.2) o.c = mixc(o.c, MOOS, 0.35); o.sp = 0.04; };
 const holzStab = s => (t, k) => mulc(mixc(HOLZG, HOLZG2, hash(Math.floor(k * 9), Math.floor(t * 2), s)), 0.9 + hash(Math.floor(k * 23), 3, s) * 0.2);
-const asph = (X, Y) => mulc(mixc(P.asphalt, P.asphalt2, fbm(X * 0.3, Y * 0.3, 604, 2)), 0.92 + hash(Math.floor(X * 2), Math.floor(Y * 2), 605) * 0.14);
+const S36 = A.STR36;   /* 36-GRAFIK */
+const asph = (X, Y) => S36 && S36.an() ? mulc(mixc(S36.asp, S36.asp2, fbm(X * 0.06 + 2, Y * 0.06, 604, 2)), 0.975 + hash(Math.floor(X * 2), Math.floor(Y * 2), 605) * 0.05) /* 36-GRAFIK */ : mulc(mixc(P.asphalt, P.asphalt2, fbm(X * 0.3, Y * 0.3, 604, 2)), 0.92 + hash(Math.floor(X * 2), Math.floor(Y * 2), 605) * 0.14);
 const grasB = (m, x, y, s) => { if (m.rec) return; for (let k = 0; k < 5; k++) { const dx = (hash(k, s, 4201) - 0.5) * 2.2, dy = (hash(k, s, 4202) - 0.5) * 2.2, h = 1 + hash(k, s, 4203) * 1.6; stab(m, [x + dx, y + dy, 0], [x + dx * 1.3, y + dy * 1.3, h], 0.2, mulc(hash(k, s, 4204) > 0.5 ? C.g3 : C.gTip, 0.9 + hash(k, s, 4205) * 0.3), true); } };
 
 // ====================== Schilder (Stufe 1 und 2) ======================
@@ -170,8 +171,9 @@ def('st_steg', 1, 1, 24, (m, v) => { if (m.rec) return; const n = v & 1, s = (v 
 def('st_bruecke', 1, 1, 24, (m, v) => { if (m.rec) return; const n = v & 1, s = (v >> 1) & 1, dz = 1;
   // Fahrbahn und Gehsteige
   for (let Y = 0; Y <= 16; Y += 0.5) for (let X = 0; X <= 16; X += 0.5) { const o = m.reset(); o.fine = true; o.noH = true; let z = dz;
-    if (X < 3 || X >= 13) { const e = (X % 4) < 0.5 || (Y % 4) < 0.5; o.c = mulc(mixc(BETON, P.cremeD, hash(Math.floor(X / 4), Math.floor(Y / 4), 601) * 0.5), e ? 0.8 : 0.94 + hash(Math.floor(X * 2), Math.floor(Y * 2), 602) * 0.1); z = dz + 0.3; if (Math.abs(X - 2.75) < 0.3 || Math.abs(X - 13) < 0.3) o.c = mulc(P.stein, 1.05); o.sp = 0.08; }
-    else { o.c = asph(X, Y); o.sp = 0.12; o.sh = 16; if (Math.abs(X - 8) < 0.8 && ((Y + 2) % 8) < 5) o.c = mulc(LINIE, 0.9); else if (m.K > 1 && (Math.abs(Y - 0.5) < 0.3 || Math.abs(Y - 15.5) < 0.3)) o.c = mulc(SCHW, 1.6); /* Dehnfuge */ }
+    const n36 = S36 && S36.an();   /* 36-GRAFIK: Brücke wie die neue Straße */
+    if (X < 3 || X >= 13) { const e = (X % 4) < 0.5 || (Y % 4) < 0.5; o.c = n36 ? mulc(mixc(S36.geh, S36.geh2, hash(Math.floor(X / 4), Math.floor(Y / 4), 601)), e ? 0.84 : 0.975 + hash(Math.floor(X * 2), Math.floor(Y * 2), 602) * 0.05) : mulc(mixc(BETON, P.cremeD, hash(Math.floor(X / 4), Math.floor(Y / 4), 601) * 0.5), e ? 0.8 : 0.94 + hash(Math.floor(X * 2), Math.floor(Y * 2), 602) * 0.1); z = dz + 0.3; if (Math.abs(X - 2.75) < 0.3 || Math.abs(X - 13) < 0.3) o.c = n36 ? S36.rand : mulc(P.stein, 1.05); o.sp = 0.08; }
+    else { o.c = asph(X, Y); o.sp = 0.12; o.sh = 16; if (n36 ? Math.abs(X - 8) < 0.5 && Y >= 5.5 && Y < 10.5 : Math.abs(X - 8) < 0.8 && ((Y + 2) % 8) < 5) o.c = n36 ? mixc(o.c, S36.linie, 0.62) : mulc(LINIE, 0.9); else if (m.K > 1 && (Math.abs(Y - 0.5) < 0.3 || Math.abs(Y - 15.5) < 0.3)) o.c = mulc(SCHW, 1.6); /* Dehnfuge */ }
     m.put(X, Y, z, 0, 0, 1); }
   // Stirnträger (Beton) außen, darunter Schatten; Widerlager an Land-Enden, sonst Pfeiler in der Mitte
   const seite = (o, u, vv, X, Y, Z) => { const fest = (n && Y < 2.6) || (s && Y > 13.4) || (!n && !s && Math.abs(Y - 8) < 1.6) || ((n ^ s) && Math.abs(Y - (n ? 13.5 : 2.5)) < 1.3);
@@ -274,7 +276,7 @@ function kz(VK) { const st = VK.stand | 0; if (st !== kzStand) { kzStand = st; k
 function strasseExtra(g, X, Y, sx, sy, ti, tj, t) { const VK = window.VERKEHR; if (!VK || !VK.zebraArm) return g; const lx = X - ti * 16, ly = Y - tj * 16;
   const zb = t === 4 ? VK.zebraArm(ti, tj) : 0;
   if (zb) { let a, q; if (zb & 1) { a = 16 - lx; q = ly; } else if (zb & 4) { a = lx; q = ly; } else if (zb & 2) { a = 16 - ly; q = lx; } else { a = ly; q = lx; }
-    if (a >= 1 && a < 7 && q >= 3 && q < 13) { let c = asph(X, Y); const streifen = (Math.floor((q - 3) / 1.667) % 2) === 0, spur = Math.abs(q - 5.5) < 1 || Math.abs(q - 10.5) < 1, w = fbm(X * 0.55, Y * 0.55, 941, 2);
+    if (a >= 1 && a < 7 && q >= 3 && q < 13) { let c = window.GRAFIK36 && G36.teile.strasse ? G36.asphalt(X, Y) /* 36-GRAFIK */ : asph(X, Y); const streifen = (Math.floor((q - 3) / 1.667) % 2) === 0, spur = Math.abs(q - 5.5) < 1 || Math.abs(q - 10.5) < 1, w = fbm(X * 0.55, Y * 0.55, 941, 2);
       g.h = 0; g.sp = 0.12; g.sh = 16; g.wet = 0; g.kind = 1;
       if (streifen) { if (w > (spur ? 0.4 : 0.22)) { c = mulc(LINIE, 0.84 + hash(sx, sy, 607) * 0.12); g.h = 0.1; g.sp = 0.2; } else c = mixc(c, LINIE, 0.22); }   // abgefahren: in den Fahrspuren fehlt Farbe
       g.c = c; return g; } }
