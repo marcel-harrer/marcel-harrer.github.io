@@ -55,14 +55,14 @@ function halt(m, v, lv) {
 for (let lv = 1; lv <= 4; lv++) def('stadtbus' + lv, 1, 1, 40, (m, v) => halt(m, v, lv));
 def('stadtbus', 1, 1, 40, (m, v) => halt(m, v, 1));
 // ---------- Stadtbus (Fahrzeug, 2×1): cremefarben mit türkisem Band, Linie 1 ----------
-function bus(m, v) { const an = v & 1, x0 = 3.5, x1 = 28.5, y0 = 4.4, y1 = 11.6, z0 = 1.6, z1 = 10.4;
-  const seite = (o, u, vv) => { o.c = vv < 3 ? TEAL : CREAM; o.sp = 0.5; o.sh = 40; if (Math.abs(vv - 3) < 0.3) o.c = lin('#f0cc40'); if (vv > 4.2 && vv < 7.6 && u > 1.2 && u < 22.6 && (u % 3.6) > 0.5) { o.c = vv > 6 ? GLAS_O : GLAS_U; o.sp = 0.9; o.sh = 60; if (an) o.e = E(P.warm, 0.9); } if (u > 18.4 && u < 21.6 && vv < 7.6 && vv > 0.4) { o.c = (Math.abs(u - 20) < 0.2) ? TEALD : vv > 3.4 ? GLAS_U : TEALD; if (vv > 3.4 && an) o.e = E(P.warm, 0.7); } };
+function bus(m, v) { const an = v & 1, x0 = 3.5, x1 = 28.5, y0 = 4.4, y1 = 11.6, z0 = 1.6, z1 = 12.2;   /* 47-MASS: war 10,4 – der Bus ist jetzt höher als eine Figur (11); Fensterband, Tür und Zielschild entsprechend */
+  const seite = (o, u, vv) => { o.c = vv < 3 ? TEAL : CREAM; o.sp = 0.5; o.sh = 40; if (Math.abs(vv - 3) < 0.3) o.c = lin('#f0cc40'); if (vv > 4.6 && vv < 8.8 && u > 1.2 && u < 22.6 && (u % 3.6) > 0.5) { o.c = vv > 6.8 ? GLAS_O : GLAS_U; o.sp = 0.9; o.sh = 60; if (an) o.e = E(P.warm, 0.9); } if (u > 18.4 && u < 21.6 && vv < 8.8 && vv > 0.4) { o.c = (Math.abs(u - 20) < 0.2) ? TEALD : vv > 3.4 ? GLAS_U : TEALD; if (vv > 3.4 && an) o.e = E(P.warm, 0.7); } };
   m.wallY(y1, x0, x1, z0, z1, seite); back(m, 'Y', y0, x0, x1, z0, z1, (o, u, vv) => seite(o, 25 - u > 18.4 ? 10 : 25 - u, vv));
-  m.wallX(x1, y0, y1, z0, z1, (o, u, vv) => { o.c = vv < 3 ? TEAL : CREAM; o.sp = 0.5; if (vv > 4 && vv < 7.6 && u > 0.6 && u < 6.6) { o.c = GLAS_O; o.sp = 0.9; o.sh = 60; } if (vv > 7.8 && u > 1.6 && u < 5.6) { o.c = (u > 2.4 && u < 4.8 && vv > 8.1 && vv < 8.6) ? lin('#ffd84a') : DARK; if (o.c !== DARK) o.e = E(lin('#ffd84a'), 1.4); } if (vv > 1 && vv < 2.2 && (u < 1.6 || u > 5.6)) { o.c = lin('#fff2c0'); o.e = E(P.warm, an ? 3 : 0.5); } if (vv < 0.7) o.c = P.chrom; });
-  back(m, 'X', x0, y0, y1, z0, z1, (o, u, vv) => { o.c = vv < 3 ? TEAL : CREAM; if (vv > 4.4 && vv < 7.4 && u > 0.8 && u < 6.4) { o.c = GLAS_U; o.sp = 0.9; } if (vv > 1 && vv < 2 && (u < 1.4 || u > 5.8)) { o.c = P.rot; o.e = E(P.nRot, an ? 1.6 : 0.3); } });
+  m.wallX(x1, y0, y1, z0, z1, (o, u, vv) => { o.c = vv < 3 ? TEAL : CREAM; o.sp = 0.5; if (vv > 4.4 && vv < 8.8 && u > 0.6 && u < 6.6) { o.c = GLAS_O; o.sp = 0.9; o.sh = 60; } if (vv > 9.2 && u > 1.6 && u < 5.6) { o.c = (u > 2.4 && u < 4.8 && vv > 9.5 && vv < 10.1) ? lin('#ffd84a') : DARK; if (o.c !== DARK) o.e = E(lin('#ffd84a'), 1.4); } if (vv > 1 && vv < 2.2 && (u < 1.6 || u > 5.6)) { o.c = lin('#fff2c0'); o.e = E(P.warm, an ? 3 : 0.5); } if (vv < 0.7) o.c = P.chrom; });
+  back(m, 'X', x0, y0, y1, z0, z1, (o, u, vv) => { o.c = vv < 3 ? TEAL : CREAM; if (vv > 4.8 && vv < 8.6 && u > 0.8 && u < 6.4) { o.c = GLAS_U; o.sp = 0.9; } if (vv > 1 && vv < 2 && (u < 1.4 || u > 5.8)) { o.c = P.rot; o.e = E(P.nRot, an ? 1.6 : 0.3); } });
   m.top(x0, y0, x1, y1, z1, (o, u, vv) => { o.c = mulc(lin('#e9e2cc'), (u % 5) < 0.4 ? 0.85 : 1); o.sp = 0.4; });
   for (const wx of [8, 23.5]) rad(m, wx, y1 + 0.1, y0 - 0.1, 1.7, 1.7, P.chrom);
-  if (an) { m.light(x1 + 5, 8, 3, 30, P.warm, 1, 'lamp'); m.light(16, 8, 9, 20, P.warm, 0.4, 'lamp'); }
+  if (an) { m.light(x1 + 5, 8, 3, 30, P.warm, 1, 'lamp'); m.light(16, 8, 10.5, 20, P.warm, 0.4, 'lamp'); }
 }
 def('k3_bus', 2, 1, 30, bus); def('citybus', 2, 1, 30, bus);
 

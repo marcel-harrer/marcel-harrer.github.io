@@ -25,6 +25,7 @@ importScripts('world-art.js' + q, 'art-neu.js' + q, 'art-hd-a.js' + q, 'art-k2.j
 try { importScripts('art-strassen.js' + q); } catch (e) { /* WEG: Schilder, Ampeln, Brücken, Autos auch im Bau-Thread */ }
 try { importScripts('art-wege32.js' + q); } catch (e) { /* 32-WEG: Allee-Bäumchen, Promenaden-Laterne auch im Bau-Thread */ }
 try { importScripts('art-stadtleben2.js' + q); } catch (e) { /* STADTLEBEN2: Fahrzeuge/Tiere/Requisiten (fein) auch im Bau-Thread */ }
+try { importScripts('art-mass47.js' + q); } catch (e) { /* 47-MASS: Straßenautos im Größen-Maß auch im Bau-Thread */ }
 try { importScripts('art-sport.js' + q); } catch (e) { /* SPORT: Sportgelände-Teile auch im Bau-Thread */ }
 try { importScripts('art-nachbar.js' + q); } catch (e) { /* NA26: Talbaum, Laternen-Girlande */ }
 try { importScripts('art-campus.js' + q); } catch (e) { /* 29-SCHULE: Hauptschule, College-Gelände, Halls auch im Bau-Thread */ }

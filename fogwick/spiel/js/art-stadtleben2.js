@@ -12,7 +12,7 @@
 'use strict';
 const WA = root.WART, K2 = WA && WA.K2; if (!K2) { if (root.console) console.warn('art-stadtleben2: WART.K2 fehlt'); return; }
 const { def, E, lin, mulc, mixc, hash, fbm } = K2;
-const VS = 0.7, FS = 1, u = VS;
+const VS = 0.7, FS = 1; let u = VS;   /* 47-MASS: u ist umstellbar (SLART2.kit.mass) – dieselben Fahrzeuge in einem zweiten Maß für die Straße, siehe js/art-mass47.js */
 const cl = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // ---------- Farben (linear) ----------
@@ -109,7 +109,8 @@ const ix = (list, d) => x => { const i = list.indexOf(String(x == null ? list[d 
 function enc(name, o) { o = o || {}; let v = 0, mul = 1; for (const [k, n, fn] of SCH[name]) { let x = fn ? fn(o[k], o) : (o[k] === true ? 1 : o[k] | 0); x = x < 0 || !(x === x) ? 0 : x >= n ? n - 1 : x | 0; v += x * mul; mul *= n; } return v; }
 function dec(name, v) { const s = {}; for (const [k, n] of SCH[name]) { s[k] = v % n; v = Math.floor(v / n); } return s; }
 // D(name, Höhe, Schema, Baufunktion, Info): Info = { g: Gruppe, dirs: Zahl der Ansichten, sc: Maßstab }
-function D(name, top, sch, fn, info) { SCH[name] = sch; TOPS[name] = top; INFO[name] = Object.assign({ g: 'prop', dirs: sch.some(q => q[0] === 'dir') ? 4 : 1 }, info); def('sl2_' + name, 1, 1, top, (m, v) => { const s = dec(name, v | 0); fn(m, s, frame(m, s.dir || 0, 8, 8)); }); }
+const FNS = {};   /* 47-MASS */
+function D(name, top, sch, fn, info) { FNS[name] = fn; SCH[name] = sch; TOPS[name] = top; INFO[name] = Object.assign({ g: 'prop', dirs: sch.some(q => q[0] === 'dir') ? 4 : 1 }, info); def('sl2_' + name, 1, 1, top, (m, v) => { const s = dec(name, v | 0); fn(m, s, frame(m, s.dir || 0, 8, 8)); }); }
 
 // =====================================================================================================================
 // 1. Fahrzeug-Baukasten
@@ -730,5 +731,6 @@ function model(name, o, Kx) { const v = typeof o === 'number' ? o : enc(name, o)
 try { hookHires(); } catch (e) { /* people-art lädt später: SLART2.init() */ }
 root.SLART2 = { VS, FS, names: () => Object.keys(SCH), has: n => !!SCH[n], info: n => INFO[n], schema: n => SCH[n], v: enc, dec, model, id: n => 'sl2_' + n, txt,
   figur, holds: () => Object.keys(HOLD).concat(['costume']), hasHold: n => !!HOLD[n] || n === 'costume', LOOKS, init: hookHires,
+  kit: { get u() { return u; }, mass(k, fn) { const u0 = u; u = k; try { return fn(); } finally { u = u0; } }, frame, shell, frontM, backM, headOf, lab, txt, FNS, C: { GLASS, CHROME, CHROMED, DARK, DARK2, HEADL, TAIL, AMBER, WARM, WHITE, BLACK, YELLOW, WOOD, WOODD, RUST } },   /* 47-MASS */
   PICT, pict, bubble, picts: () => Object.keys(PICT), fx, FX: ['rice', 'dust', 'water', 'bluelight', 'snowball', 'foam', 'zzz', 'heat'], bunting, cacheSize: () => MC.size, tops: TOPS };
 })(typeof window !== 'undefined' ? window : globalThis);

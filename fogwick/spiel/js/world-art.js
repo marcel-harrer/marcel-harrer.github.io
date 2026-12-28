@@ -1191,7 +1191,8 @@ function antenna(m, x, y, z, h) {
 }
 function dish(m, x, y, z) { m.tube([x, y, z], [x, y, z + 2], 0.4, o => { o.c = P.blechD; }); m.ell(x + 0.6, y + 0.6, z + 3.2, 2.4, 2.4, 2, (o, t, p, X, Y) => { const k = (X - x) + (Y - y); o.c = k > 1.2 ? P.weiss : P.blech; o.sp = 0.3; if (k > 2.2) o.c = P.blechD; }); }
 function bin(m, x, y, col) { m.cyl(x, y, 1.5, 0, 4, (o, u, v) => { o.c = mulc(col || P.blechD, (Math.floor(u * 1.2) % 2 ? 0.85 : 1)); o.sp = 0.4; o.sh = 20; }, o => { o.c = mulc(col || P.blechD, 0.7); }); m.cyl(x, y, 1.7, 4, 4.6, o => { o.c = P.blech; o.sp = 0.5; }, o => { o.c = P.blech; o.sp = 0.5; }); }
-function lampGlobe(m, x, y, h, col) { m.tube([x, y, 0], [x, y, h], 0.45, o => { o.c = P.anthr; o.sp = 0.5; o.sh = 30; }); m.ell(x, y, h + 1.4, 1.7, 1.7, 1.7, o => { o.c = P.weiss; o.e = E(col || P.warm, 2.2); o.sp = 0.6; }); m.light(x, y, h + 1.5, 62, col || P.warm, 1.1, 'lamp'); }
+function lampGlobe(m, x, y, h, col) { m.tube([x, y, 0], [x, y, h], 0.45, o => { o.c = P.anthr; o.sp = 0.5; o.sh = 30; }); m.ell(x, y, h + 1.4, 1.7, 1.7, 1.7, o => { o.c = MILCH47; o.e = E(col || P.warm, 1.8); o.sp = 0.6; }); m.light(x, y, h + 1.5, 62, col || P.warm, 1.1, 'lamp'); }
+const MILCH47 = lin('#c6c1b2');   /* 47-MASS: Lampen-Kugeln sind Milchglas – am Tag keine weiß strahlenden Bälle mehr (vorher P.weiss + Leuchten 2,2); nachts leuchten sie weiter */
 function bench(m, x, y, ax, col) {
   const c = col || P.braun, w = o => { o.c = mulc(c, 0.9); o.sp = 0.08; };
   if (ax === 'x') { m.box(x, y, 2, x + 7, y + 2.4, 2.8, w, (o, u, v) => { o.c = mulc(c, Math.floor(v / 0.8) % 2 ? 1 : 0.8); }); m.wallY(y, x, x + 7, 3.4, 5.6, (o, u, v) => { o.c = mulc(c, v < 0.5 ? 0.6 : 1); }); for (const xx of [x + 0.6, x + 6.4]) m.box(xx - 0.4, y, 0, xx + 0.4, y + 2.2, 2, mFlat(P.anthr)); }
@@ -2083,7 +2084,7 @@ def('phone', 1, 1, 60, (m, v) => {
 def('slamp', 1, 1, 70, (m, v) => {
   m.box(6.8, 6.8, 0, 9.2, 9.2, 1.4, mFlat(P.betonD)); m.tube([8, 8, 1], [8, 8, 24], 0.5, o => { o.c = P.blechD; o.sp = 0.5; o.sh = 30; });
   m.poly([[8, 8, 24], [8.6, 8.6, 26], [10.4, 10.4, 26.6]], 0.45, o => { o.c = P.blechD; o.sp = 0.5; });
-  m.box(9.6, 9.6, 26, 12.4, 12.4, 27, (o) => { o.c = P.blech; o.sp = 0.5; }, mFlat(P.blech)); m.ell(11.2, 11.2, 25.2, 1.7, 1.7, 1.3, o => { o.c = P.weiss; o.e = E(P.warm, 2.6); });
+  m.box(9.6, 9.6, 26, 12.4, 12.4, 27, (o) => { o.c = P.blech; o.sp = 0.5; }, mFlat(P.blech)); m.ell(11.2, 11.2, 25.2, 1.7, 1.7, 1.3, o => { o.c = MILCH47; o.e = E(P.warm, 2.1); /* 47-MASS */ });
   m.light(11, 11, 24, 84, lin('#ffc880'), 1.3, 'lamp');
 });
 // --- Brunnen (Deko): Steinbecken mit Wasser, Mittelsäule mit Schale, kleiner Strahl, Blumen am Rand ---
@@ -3311,6 +3312,7 @@ window.ART2 = {
 window.WART = {
   lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P, SUN, STR36, cv, ground: ground2, groundK, bodenKorn, groundOld: ground0, model, modelK, sonneTag: t => { SONNE_TAG = t || ''; }, cached: (kind, v, rot) => { kind = rid(ohneTag(kind)); rot = (rot | 0) & 3; return !!cache[kind + ':' + (v || 0) + (rot ? ':r' + rot : '')]; },   /* TEMPO: Modell schon gebaut? (ohne zu bauen) */ put: (kind, v, rot, S) => { kind = rid(kind); rot = (rot | 0) & 3; if (!BUILD[kind] || !S || !S.alb) return false; const k = kind + ':' + (v || 0) + (rot ? ':r' + rot : ''); if (!cache[k]) { S._k = [kind, v || 0, rot]; cache[k] = S; } return true; },   /* TEMPO: fertiges Modell aus dem Bau-Thread (js/hdworker.js) übernehmen */ /* NAH */
   has: k => !!BUILD[rid(k)],
+  vergiss: kind => { kind = rid(kind); let n = 0; for (const k in cache) if (k === kind || k.startsWith(kind + ':') || k.startsWith(kind + '~')) { delete cache[k]; n++; } return n; },   /* 47-MASS: schon gebaute Bilder eines neu festgelegten Modells verwerfen (js/art-mass47.js lädt nach dem Spielstart) */
   icon: { hungry: icon('hungry'), tired: icon('tired'), hurt: icon('hurt'), angry: icon('angry'), happy: icon('happy'), zz: icon('zz') },
 };
 // K2 – Bau-Werkzeug für js/art-k2.js (Sternwarte, Alter Bahnsteig): nur Weitergabe, ändert nichts

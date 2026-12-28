@@ -1331,6 +1331,7 @@ function renderIn(dt) {
   figBudget = FOTOR ? 1 : Math.min(1, figBudget + 0.34); figMkT = 0;   /* 31-PERF4 */   // höchstens jedes 3. Bild ein neues Figuren-Bild erzeugen
   faFrame(); if (FOTOR) FA.bud = 1e12; /* 34-HD */ lgrStep(FOTOR);   // 31-PERF3: Figuren-Atlas (Budget, Speicher-Deckel) + Lampen-Raster in Häppchen
   const REPAPI = window.REPARATUR && REPARATUR.boden ? { spr: drawSpriteFast, lit: drawSpriteLit, A, modelOf, OX, OY, cx, cy, VW, VH, dark: F.dark } : null; if (REPAPI) REPARATUR.boden(REPAPI);   // REPARATUR R12b: Schäden am Boden / an der Wand
+  if (window.MASS47 && MASS47.boden) MASS47.boden({ fR, fG, fB, VW, VH, cx, cy, W, KIND, OX, OY });   /* 47-MASS: Schotter-Stellplatz unter parkenden Autos (vor Figuren und Fahrzeugen) */
   const BM = window.BAUMOMENT && BAUMOMENT.n ? BAUMOMENT : null; if (BM) { BAPI = BAPI || { fR: null, W, KIND, DEP, OX, OY, SUN }; BAPI.fR = fR; BAPI.fG = fG; BAPI.fB = fB; BAPI.NOF = NOF; BAPI.VW = VW; BAPI.VH = VH; BAPI.cx = cx; BAPI.cy = cy; BAPI.F = F; BM.anfang(BAPI); }   // BAUMOMENT
   const FV = window.FESTE && FESTE.on ? FESTE.anfang({ spr: drawSpriteFast, lit: drawSpriteLit, OX, OY, cx, cy, VW, VH }) : null;   // 29-FEST: Tanne/Buden in Figuren-Tiefe
   if (window.BALLSAAL33 && BALLSAAL33.on) { const bl = []; BALLSAAL33.licht(bl, toScreen, cx, cy, F.dark); dynLights(bl, cx, cy); }   /* 33-BALL: Schein auf Haus und Boden VOR Bogen, Tanzpaaren und Gästen – sonst bleicht er sie in der Farbe der Wand dahinter aus */
