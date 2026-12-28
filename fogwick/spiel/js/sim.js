@@ -2683,9 +2683,9 @@ function buildingInfo(b) {
 
 // ---------- Speichern ----------
 // Leistung: Auto-Speichern im Leerlauf (requestIdleCallback), alle 60 s und beim Tageswechsel
-let saveP = 0; const saveSoon = () => { if (saveP) return; saveP = 1; let w = 0; const go = () => { if (((window.FAM && FAM.busy()) || dayPipe) && w++ < 30) { setTimeout(go, 120); return; }   /* TEMPO: auch der Tageswechsel */ saveP = 0; save(); };   /* FAM: erst speichern, wenn der Familien-Tag fertig ist (sonst flush = Ruckler) */ if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2000 }); else setTimeout(go, 0); };
+let saveP = 0; const saveSoon = () => { if (saveP) return; saveP = 1; let w = 0; const go = () => { if (((window.FAM && FAM.busy()) || dayPipe) && w++ < 30) { setTimeout(go, 120); return; }   /* TEMPO: auch der Tageswechsel */ saveP = 0; if (KRA() && KREATIV.sparen()) return; /* 34-KREATIV: nur das automatische Speichern wird beim Vorspulen gedrosselt */ save(); };   /* FAM: erst speichern, wenn der Familien-Tag fertig ist (sonst flush = Ruckler) */ if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 2000 }); else setTimeout(go, 0); };
 let dayQ = [], dayN = 0;
-function save(sofort) { /* 34-KREATIV */ if (KRA() && KREATIV.sparen(sofort === true)) return;   // 32-SPEICHER: gepackt über js/speicher.js (gestaffelt, sofort=true packt sofort); ohne speicher.js wie früher
+function save(sofort) {   // 32-SPEICHER: gepackt über js/speicher.js (gestaffelt, sofort=true packt sofort); ohne speicher.js wie früher
   const mach0 = () => {   /* 34-KREATIV: Hülle unten */
     dayFlush(); baseFlush();   // TEMPO: angefangener Tageswechsel / Stimmungs-Häppchen zuerst fertig
     if (window.FAM && FAM.busy()) try { FAM.flush(); } catch (e) { try { FAM.reset(); } catch (e2) { /* egal */ } }   // FAM: Rest des Familien-Tags vor dem Speichern
@@ -2812,7 +2812,7 @@ window.G = {
 };
 G.start = () => {
   if (G.started) return; G.started = 1;
-  let fresh = false, free = false, diff = ''; try { const q = new URLSearchParams(location.search); if (q.get('new') === '1') { fresh = true; free = q.get('mode') === 'free'; diff = q.get('diff') || ''; q.delete('new'); q.delete('mode'); q.delete('diff'); const r = q.toString(); history.replaceState(null, '', location.pathname + (r ? '?' + r : '') + location.hash); } } catch (e) { }
+  let fresh = false, free = false, diff = ''; try { const q = new URLSearchParams(location.search); if (q.get('new') === '1' && q.get('kreativ') && !KRA()) { q.delete('new'); q.delete('kreativ'); }   /* 34-KREATIV: ohne aktiven Kreativmodus nie eine normale Stadt ersetzen */ if (q.get('new') === '1') { fresh = true; free = q.get('mode') === 'free'; diff = q.get('diff') || ''; q.delete('new'); q.delete('mode'); q.delete('diff'); const r = q.toString(); history.replaceState(null, '', location.pathname + (r ? '?' + r : '') + location.hash); } } catch (e) { }
   if (fresh) { try { window.FWSPEICHER && FWSPEICHER.abbrechen(); /* 32-SPEICHER */ localStorage.removeItem(SAVE); localStorage.removeItem(SAVE_OLD); } catch (e) { } }
   const s = fresh ? null : load(), ns = s || newState(diff); if (!s && free) ns.flags.free = 1; if (!s) { try { ns.player = JSON.parse(localStorage.getItem('fogwick_player') || 'null'); } catch (e) { } } boot(ns, !s); V() && V().run(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && S) save(true); /* 32-SPEICHER: sofort */ });
