@@ -15,7 +15,7 @@
 const A = window.WART; if (!A) return;
 const q = (window.location && location.search) || '';
 const TEILE = ['boden', 'strasse', 'rauch', 'farbe', 'rand', 'licht', 'nebel', 'glanz'], wahl = /[?&]g36=([a-z0-9,]+)/.exec(q), wl = wahl ? wahl[1].split(',') : [];
-const STD = ['boden', 'strasse', 'rauch', 'farbe', 'rand', 'licht', 'nebel'];   // seit der Abnahme von Etappe 1 immer an; ?g36=0 schaltet alles ab (nur zum Vergleichen)
+const STD = ['boden', 'strasse', 'rauch', 'farbe', 'rand', 'licht'];   // nebel bleibt aus (alter Dunst), bis der neue Entwurf sich bewegt und dicht nicht mehr wie Pfützen wirkt   // seit der Abnahme von Etappe 1 immer an; ?g36=0 schaltet alles ab (nur zum Vergleichen)
 const AN = window.GRAFIK36 = !wl.includes('0');
 const { lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P } = A;
 const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
