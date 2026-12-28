@@ -15,7 +15,7 @@
 const A = window.WART; if (!A) return;
 const q = (window.location && location.search) || '';
 const TEILE = ['boden', 'strasse', 'rauch', 'farbe', 'rand', 'licht', 'nebel', 'glanz'], wahl = /[?&]g36=([a-z0-9,]+)/.exec(q), wl = wahl ? wahl[1].split(',') : [];
-const STD = ['boden', 'strasse', 'rauch', 'farbe', 'rand'];   // seit der Abnahme von Etappe 1 immer an; ?g36=0 schaltet alles ab (nur zum Vergleichen)
+const STD = ['boden', 'strasse', 'rauch', 'farbe', 'rand', 'licht'];   // seit der Abnahme von Etappe 1 immer an; ?g36=0 schaltet alles ab (nur zum Vergleichen)
 const AN = window.GRAFIK36 = !wl.includes('0');
 const { lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P } = A;
 const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
@@ -37,7 +37,8 @@ const SONNE = { abend: [-0.66, 0.44, 0.41], morgen: [0.6, -0.42, 0.36], mittag: 
 // =====================================================================================================================
 const W_ = { tief: lin('#35562a'), mitte: lin('#476a2c'), hell: lin('#5a7a30'), klee: lin('#2f5226'), stroh: lin('#8a8444'), strohD: lin('#6e6a3a'), spitze: lin('#86a04a'), erde: lin('#5e4c38') };
 // Boden-Grundtöne je Jahreszeit (0 Frühling … 3 Winter): [tief, mitte, hell, klee, spitze, Blumen-Anteil, Stroh-Zuschlag]. Gilt beim Backen; beim Jahreszeitwechsel backt render.js den Boden einmal verteilt neu.
-const WJ = [['#3a6e2c', '#4f8a30', '#70a43c', '#2f5c28', '#9cc050', 0.62, 0], ['#33582a', '#456c2c', '#587c30', '#2c5026', '#86a04a', 0.4, 0], ['#465a28', '#5f702e', '#807e34', '#40522a', '#b09a44', 0.14, 0.07], ['#3e4c2c', '#525c32', '#686a3c', '#3a4a2a', '#8a8a50', 0, 0.2]];
+const WJ = [['#3a6e2c', '#4f8a30', '#70a43c', '#2f5c28', '#9cc050', 0.62, 0], ['#33582a', '#456c2c', '#587c30', '#2c5026', '#86a04a', 0.4, 0], ['#3f6229', '#5a7a2e', '#849034', '#3a5a2a', '#d0b040', 0.14, 0.05], ['#3e4c2c', '#525c32', '#686a3c', '#3a4a2a', '#8a8a50', 0, 0.2]];
+const GOLD = lin('#b8a23a');
 const LAUB = [lin('#c8862c'), lin('#a8521e'), lin('#d8a838'), lin('#8a5a26')];
 let JZA = -1, BLK = 0.44, STK = 0, LB = null, lbKey = '';
 function jzSetzen(se) { if (se === JZA) return false; JZA = se; const p = WJ[se] || WJ[1]; W_.tief = lin(p[0]); W_.mitte = lin(p[1]); W_.hell = lin(p[2]); W_.klee = lin(p[3]); W_.spitze = lin(p[4]); BLK = p[5]; STK = p[6]; return true; }
@@ -102,7 +103,7 @@ G36.wiese = function (G, X, Y, sx, sy, GK, rq, fw, terr) {
       if (k > 1) { const dx = Math.round((X - Y - mx + my) * k), dy = Math.round(((X + Y - mx - my) / 2) * k), m = Math.abs(dx) + Math.abs(dy);
         if (m <= 1) { c = m === 0 ? (art === 0 ? C.fl[1] : mulc(fc, 1.12)) : mulc(fc, dy > 0 ? 0.8 : 0.98); h = 1.3; G.sp = 0.1; } else if (dx === 0 && dy > 1 && dy < 4) c = mulc(c, 0.82); }
       else if (Math.abs(X - Y - mx + my) < 0.5 && Math.abs((X + Y - mx - my) / 2) < 0.5) { c = mulc(fc, 0.86 + q1 * 0.12); h = 1.3; G.sp = 0.1; } } }
-  if (STK) c = mixc(c, W_.stroh, STK * (0.5 + vnoise(X * 0.07, Y * 0.07, 681)));
+  if (STK) c = mixc(c, JZA === 2 ? GOLD : W_.stroh, STK * (0.5 + vnoise(X * 0.07, Y * 0.07, 681)));
   if (JZA === 2) { const ln = laubNah(X, Y); if (ln > 0) { const zx = Math.floor(X * (k > 1 ? 2 : 1)), zy = Math.floor(Y * (k > 1 ? 2 : 1)), lh = hash(zx, zy, 682); if (lh < ln * 0.55) { c = mulc(LAUB[(lh * 97 | 0) & 3], 0.8 + hash(zx, zy, 683) * 0.3); h = 0.5; } } }   // Herbst: Laub unter Laubbäumen
   if (fw > 0.32) c = mixc(c, (hash(px >> (k > 1 ? 1 : 0), 3, 246) < 0.3 ? C.reed : C.bank), clamp((fw - 0.32) * 4, 0, 0.8));
   G.c = c; G.h = h; return G;
@@ -255,7 +256,7 @@ G36.licht = function (F, time) { const tl = G36.teile; if (!tl.farbe && !tl.rand
   F.g36k = k; return F; };
 // Schlagschatten weich: drei Strahlen, leicht gefächert (nur beim Backen). sh = shadow aus render.js
 const FA = 0.085;
-G36.schatten = function (sh, X, Y, Z, S, maxd) { if (!G36.teile.schatten) return sh(X, Y, Z, S[0], S[1], S[2], maxd);
+G36.schatten = function (sh, X, Y, Z, S, maxd) { if (!G36.teile.schatten || G36.sonne === 'mittag') return sh(X, Y, Z, S[0], S[1], S[2], maxd);
   const a = sh(X, Y, Z, S[0], S[1], S[2], 170), c = Math.cos(FA), s = Math.sin(FA);
   const b = sh(X, Y, Z, S[0] * c - S[1] * s, S[0] * s + S[1] * c, S[2], 170), d = sh(X, Y, Z, S[0] * c + S[1] * s, -S[0] * s + S[1] * c, S[2], 170);
   return (a * 2 + b + d) * 0.25; };
@@ -264,7 +265,9 @@ G36.fuss = function (HM, HMW, HMH, X, Y) { let m = 0; const cx = (X * 0.5) | 0, 
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const x = cx + i, y = cy + j; if (x < 0 || y < 0 || x >= HMW || y >= HMH) continue; const h = HM[y * HMW + x]; if (h > m) m = h; }
   return m > 2.5 ? 0.74 : m > 1 ? 0.9 : 1; };
 // Laternen und Fenster: Schein auf dem Boden kräftiger
-G36.schein = (bodenK, L) => !G36.teile.licht ? 1 : bodenK !== 2 ? (L.kind === 'win' ? 1.9 : 1.55) : 1.1;
+// Laternen und Fenster am Boden: dd = bisheriges Licht (schon mit Schatten), dazu ein warmer Lichtkreis unter Laternen bzw. eine weiche Form vor Fenstern.
+// h2 = waagrechter Abstand² zur Lampe. Ergebnis wird wie das übrige Lampenlicht mit der Lampenfarbe multipliziert.
+G36.kreis = function (L, h2) { const lampe = L.kind !== 'win', R = lampe ? 12 + L.Z * 0.4 : 10, q = 1 - h2 / (R * R); if (q <= 0) return 0; return q * q * (lampe ? 0.42 : 0.3) * Math.min(1.4, (L.c[0] + L.c[1] + L.c[2]) * 0.5) / Math.max(0.3, (L.c[0] + L.c[1] + L.c[2]) / 3); };
 
 // =====================================================================================================================
 // (3) NEBEL, KARTENRAND, RAUCH – in Welt-Punkten gemalt
@@ -376,6 +379,11 @@ G36.welt = function (api) { const t0 = performance.now();
       for (let k = 0; k < S.length; k += 3) { const X = px + S[k], Y = py + S[k + 1]; if (X < 0 || Y < 0 || X >= VW || Y >= VH) continue; const o = Y * VW + X, q3 = q0 + S[k + 2] * 3; fR[o] = RF[q3]; fG[o] = RF[q3 + 1]; fB[o] = RF[q3 + 2]; } } }   // ohne Merker: die feine Ebene übernimmt den Rauch über ihren Farbabgleich (Prozessor und Grafikkarte gleich)
   const ms = performance.now() - t0; G36.ms.welt = G36.ms.welt * 0.95 + ms * 0.05; G36.ms.letzt = ms; G36.ms.n++;
 };
+// Wasser-Glitzern: wenige kurze, liegende Striche in Grüppchen (0 = nichts, 1 = eine Stufe heller, 2 = seltener Funke). wx, wy = Welt-Bildpunkt, Tm = Spieluhr
+const ih = (a, b) => { let n = Math.imul(a, 374761393) ^ Math.imul(b, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return (n ^ (n >>> 16)) >>> 0; };
+G36.glitz = function (wx, wy, Tm) { if (wy & 1) return 0; const g = ih(wx >> 5, wy >> 4); if ((g & 255) > 95) return 0;   // nur in rund 3 von 8 Feldern
+  const u = wx + ((wy * 7) % 13), seg = (u / 7) | 0; if (u - seg * 7 > 3 + (wy & 2)) return 0; const h = ih(seg, wy); if ((h & 255) > 44) return 0;
+  const t = ((Tm * 0.35 + ((h >>> 8) & 255) * 0.03) | 0) & 3; if (t > 1) return 0; return ((h >>> 16) & 255) < 14 && t === 0 ? 2 : 1; };
 // Nebel-Durchgang (render.js fogPass): Faktor für den alten, weichen Nebel
 G36.dunstK = () => (G36.teile.nebel ? 0.3 : 1);
 G36.weltAn = () => !!(G36.teile.rauch || G36.teile.nebel);

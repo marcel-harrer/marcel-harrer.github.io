@@ -676,6 +676,13 @@ const rBlech = (col, s) => (o, u, v) => { const k = (v % 3); o.c = mulc(col, k <
 // 1 feiner Bildpunkt = 0,5 Welt-Einheiten. iu/iv zählen feine Bildpunkte ab links unten (im Bild von links nach rechts).
 // =====================================================================================
 const HDR = x => Math.round(x * 2), HIGL = lin('#cfe4ee'), TERRA = lin('#b5623c');
+/* 36-GRAFIK: ruhiges Glas. Tag: Himmelsverlauf in 3 Tönen ohne Glitzer-Striche. Nacht: warmes Licht mit dunkleren Vorhang-Rändern und einer Lampen-Andeutung, rund jedes 5. kleine Fenster bleibt dunkel.
+   Im Bau-Thread (ohne G36) immer an. g36e(iu, iv, nu, nv, sd, pl, klein) → Faktor fürs Leuchten (Raster des Fensters: nu × nv Punkte) */
+const G36GL = () => (window.G36 ? !!(window.GRAFIK36 && window.G36.teile.licht) : true);
+function g36e(iu, iv, nu, nv, sd, pl, klein) { if (klein && hash(sd, Math.floor(pl * 3), 991) < 0.2) return 0.1;
+  const rb = Math.max(1, Math.round(nu * 0.16)), dm = Math.min(iu, nu - iu); let f = dm <= rb ? 0.62 : 0.95; if (iv < nv * 0.4) f *= 1.12;
+  if (nu >= 6) { const lx = rb + 2 + ((hash(sd, 5, 992) * Math.max(1, nu - 2 * rb - 4)) | 0), ly = Math.round(nv * 0.38), r = nu >= 14 ? 2 : 1; if (Math.abs(iu - lx) <= r && Math.abs(iv - ly) <= r) f = 1.7; }
+  return f; }
 // Fläche Punkt für Punkt, ohne Lückenfüller. fn(o, iu, iv, nu, nv)
 function faceHD(m, f, pl, a, z, w, h, bias, fn) {
   if (m.K > 2) return faceEpx(m, f, pl, a, z, w, h, bias, fn);   // FEIN
@@ -741,9 +748,9 @@ function winHD(m, f, pl, a, z, w, h, op) {
     if (iu === 0 || iu === nu || iv === 0 || iv === nv) { o.c = mulc(fr, iv === nv ? 1.06 : iu === nu ? 0.84 : 1); return; }                       // Rahmen außen (1 Punkt)
     if (old && (iu === 1 || iu === nu - 1 || iv === 1 || iv === nv - 1)) { o.c = mulc(fr, iv === 1 ? 1.7 : 1.35); return; }                       // alter Holzrahmen: zweite, hellere Leiste
     if ((bars && iu === mid) || (bars === 2 && iv === bar)) { o.c = mulc(fr, old ? 1.2 : 0.94); return; }                                           // Sprossen (1 Punkt)
-    let c = iv > nv * 0.55 ? g0 : g1; const d = ((iu + iv + sd) % 11); if (d < 2 && iv > 2) c = mixc(c, HIGL, d ? 0.22 : 0.4);                    // Glas mit schräger Spiegelung
+    const g3 = G36GL(); let c = g3 ? (iv > nv * 0.68 ? g0 : iv > nv * 0.38 ? mixc(g0, g1, 0.5) : g1) /* 36-GRAFIK */ : iv > nv * 0.55 ? g0 : g1; const d = ((iu + iv + sd) % 11); if (!g3 && d < 2 && iv > 2) c = mixc(c, HIGL, d ? 0.22 : 0.4);                    // Glas mit schräger Spiegelung
     if (nu >= 8 && (iv === nv - 1 || iu === 1)) c = mulc(c, 0.55);                                                                                 // Schatten der Laibung oben und links
-    o.c = op.glass || c; o.sp = 0.9; o.sh = 60; if (lit) o.e = E(glow, lit * (0.95 + hash(iu >> 1, iv >> 1, 7 + sd) * 0.4));
+    o.c = op.glass || c; o.sp = 0.9; o.sh = 60; if (lit) o.e = E(glow, lit * (g3 ? g36e(iu, iv, nu, nv, sd, pl, w <= 6.6 && !op.glass && !op.inner) : 0.95 + hash(iu >> 1, iv >> 1, 7 + sd) * 0.4));
     if (op.inner) op.inner(o, iu * 0.5, iv * 0.5);
     if (blind !== undefined) { const low = nv - 1 - Math.round((nv - 3) * blind); if (iv >= low) { const sl = (nv - iv) % 2; o.c = mulc(P.weiss, iv === low ? 0.6 : sl ? 0.93 : 0.7); o.sp = 0.2; o.e = lit ? E(glow, lit * (sl ? 0.5 : 0.28)) : null; } else if (iu === mid + 2 && iv > low - 3) { o.c = P.creme; o.e = null; } }
     if (op.cell && (iu % 2) === 0) { o.c = P.anthr; o.sp = 0.4; o.e = null; }
@@ -920,9 +927,9 @@ function winF(m, f, pl, a, z, w, h, op, q) { const { fr, lit, glow, bars, sd, g0
     const nr = old ? 4 : 2; if (rand < nr) { const li = x === rand || (bog && u < W2 / 2), ob = Y === rand; o.c = mulc(fr, old ? (rand === 0 ? 0.8 : rand === 1 ? 1.15 : rand === 2 ? 1.7 : 1.25) : rand === 0 ? (ob ? 1.1 : li ? 1.04 : 0.88) : (ob || li ? 0.74 : 0.96)); o.sp = 0.1; return; }   // Rahmen
     if (bars && (x === mx || x === mx + 1)) { o.c = mulc(fr, (old ? 1.25 : 1) * (x === mx ? 1.03 : 0.76)); return; }
     if (bars === 2 && (y === my || y === my + 1)) { o.c = mulc(fr, (old ? 1.25 : 1) * (y === my + 1 ? 1.03 : 0.74)); return; }                       // Sprossen: 1 Punkt Licht, 1 Punkt Schatten
-    const t = y / ny, dz = (x + y & 1) * 0.5; let c = mixc(g1, g0, clamp((t * ny - ny * 0.5 + dz) / 3 + 0.3, 0, 1)); const d = (((x + y + sd * 2) % 26) + 26) % 26; if (d < 4 && y > 5) c = mixc(c, HIGL, d === 0 || d === 3 ? 0.24 : 0.46); else if (d === 6 && y > 5) c = mixc(c, HIGL, 0.2);
+    const t = y / ny, dz = (x + y & 1) * 0.5; let c = mixc(g1, g0, clamp((t * ny - ny * 0.5 + dz) / 3 + 0.3, 0, 1)); const g3 = G36GL(), d = (((x + y + sd * 2) % 26) + 26) % 26; if (g3) { /* 36-GRAFIK: kein Glitzer-Strich */ } else if (d < 4 && y > 5) c = mixc(c, HIGL, d === 0 || d === 3 ? 0.24 : 0.46); else if (d === 6 && y > 5) c = mixc(c, HIGL, 0.2);
     const lai = Y === nr || x === nr || (bars && x === mx + 2) || (bars === 2 && y === my - 1); if (lai) c = mulc(c, 0.55);                                                                    // Schatten der Laibung
-    o.c = op.glass || c; o.sp = 0.9; o.sh = 60; if (lit) { const cu = (x - nx / 2) / nx, cv = t - 0.6; o.e = E(glow, lit * (1.32 - (cu * cu + cv * cv) * 1.3) * (lai ? 0.72 : 1) * (0.96 + hash(x >> 1, y >> 1, 7 + sd) * 0.08)); }
+    o.c = op.glass || c; o.sp = 0.9; o.sh = 60; if (lit) { const cu = (x - nx / 2) / nx, cv = t - 0.6; o.e = E(glow, lit * (g3 ? g36e(x, y, nx, ny, sd, pl, w <= 6.6 && !op.glass && !op.inner) * 1.05 : (1.32 - (cu * cu + cv * cv) * 1.3) * (lai ? 0.72 : 1) * (0.96 + hash(x >> 1, y >> 1, 7 + sd) * 0.08))); }
     if (op.inner) op.inner(o, Math.floor(u * 2) * 0.5, Math.max(0, Math.floor(y / 2) * 0.5));
     if (blind !== undefined) { const low = 2 * (HDR(h) - 1 - Math.round((HDR(h) - 3) * blind)); if (y >= low) { const sl = (Y - 2) % 3, ls = y < low + 2; o.c = mulc(P.weiss, ls ? (y === low ? 0.5 : 0.8) : sl === 0 ? 1 : sl === 1 ? 0.86 : 0.56); if (!ls && (x === 5 || X === 5)) o.c = mulc(o.c, 0.8); o.sp = 0.2; o.e = lit ? E(glow, lit * (sl === 0 ? 0.5 : sl === 1 ? 0.42 : 0.24)) : null; } else if (x === mx + 5 && y > low - 7) { o.c = y === low - 6 ? P.gold : P.creme; o.e = null; } }
     if (op.cell && (x % 4 === 0 || y % 6 === 0)) { o.c = x % 4 === 0 ? P.anthr : mulc(P.anthr, 0.8); o.sp = 0.4; o.e = null; }

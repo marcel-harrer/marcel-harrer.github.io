@@ -434,7 +434,7 @@ function bakeLight(L, rx0, ry0, rx1, ry1) { bakeVer++;
   const r = L.r, lsx = OX + L.X - L.Y, gy = OY + (L.X + L.Y) / 2, lsy = gy - L.Z;
   const x0 = Math.max(rx0, Math.floor(lsx - r * 1.45)), x1 = Math.min(rx1, Math.ceil(lsx + r * 1.45));
   const y0 = Math.max(ry0, Math.floor(gy - r * 0.75 - 64)), y1 = Math.min(ry1, Math.ceil(gy + r * 0.75 + L.Z + 24));
-  const c = L.c, ry = gy + L.Z;
+  const c = L.c, ry = gy + L.Z, g36L = !!(window.GRAFIK36 && G36.teile.licht);
   for (let by = y0; by <= y1; by++) for (let bx = x0; bx <= x1; bx++) {
     const i = by * W + bx, k = KIND[i]; if (!k) continue;
     const sx = bx - OX, sy = by - OY; let X, Y, Z;
@@ -451,12 +451,13 @@ function bakeLight(L, rx0, ry0, rx1, ry1) { bakeVer++;
         const att = (1 - dist / r) ** 2 / (1 + dist * dist / (r * r * 0.1));
         const vis = shadow(X + nx * 1.2, Y + ny * 1.2, Z + nz * 1.2 + 0.3, ux, uy, uz, dist - 4);
         if (vis > 0) {
-          dd = nl * att * vis; if (window.GRAFIK36 && G36.teile.licht) dd *= G36.schein(k, L);   /* 36-GRAFIK */
+          dd = nl * att * vis; if (g36L) dd *= k === 2 ? 1.1 : 1.4;   /* 36-GRAFIK */   /* 36-GRAFIK */
           const hx = ux + VX, hy = uy + VX, hz = uz + VX, hl = Math.sqrt(hx * hx + hy * hy + hz * hz), sp = SPC[i] / 255;
           if (sp > 0.02) ss = Math.min(k === 2 ? 3 : 0.5, Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hl), SHN[i] || 1) * sp * att * vis * 1.3);
         }
       }
     }
+    if (g36L && k !== 2) { const h2 = dx * dx + dy * dy; if (h2 < 500) dd += G36.kreis(L, h2); }   /* 36-GRAFIK: Lichtkreis unter Laternen, weiche Form vor Fenstern (ohne Schattenprüfung – der Lampenkopf selbst würde ihn sonst verdecken) */
     if (dd > 0) { LD[j] = Math.min(65535, LD[j] + c[0] * dd * LSC); LD[j + 1] = Math.min(65535, LD[j + 1] + c[1] * dd * LSC); LD[j + 2] = Math.min(65535, LD[j + 2] + c[2] * dd * LSC); }
     ss += addS; if (ss > 0) { LS[j] = Math.min(65535, LS[j] + c[0] * ss * LSC); LS[j + 1] = Math.min(65535, LS[j + 1] + c[1] * ss * LSC); LS[j + 2] = Math.min(65535, LS[j + 2] + c[2] * ss * LSC); }
   }
@@ -1108,7 +1109,7 @@ function finalPass(cx, cy, F) {
   const ex = F.exp, night = F.dark, offx = cx & 3, offy = cy & 3;
   const tq = !window.FPS32_AUS;   /* 32-FPS */
   const bd = bloomImg.data; bd.fill(0); BLANY = 0; const bth = 2.4 + F.day * 3.5;
-  const vk = 0.5 + night * 0.5, bnight = 1 + night * 0.05;
+  const vk = 0.5 + night * 0.5, bnight = 1 + night * 0.05; const g36b = !!(window.GRAFIK36 && G36.teile.licht) && (window.GQ && GQ.bloom != null ? GQ.bloom : 2) > 0; NAPI.g36bl = g36b;   /* 36-GRAFIK */
   if (!VXT || VXT.length !== VW) { VXT = new Float32Array(VW); FROW = new Float32Array(fw * 4); }
   for (let x = 0; x < VW; x++) { const vx = x / VW - 0.5; VXT[x] = vx * vx; }
   for (let y = 0; y < VH; y++) {
@@ -1116,7 +1117,7 @@ function finalPass(cx, cy, F) {
     // Nebelzeile zwischen zwei Gitterzeilen vorinterpolieren
     const r0 = y0 * fw * 4, r1 = r0 + fw * 4;
     for (let k = 0; k < fw * 4; k++) FROW[k] = fogD[r0 + k] + (fogD[r1 + k] - fogD[r0 + k]) * ty;
-    const dy4 = (y & 3) << 2, brow = (y & 3) === 0;
+    const dy4 = (y & 3) << 2, brow = (y & 3) === 0; const g36by = ((y + offy) >> 2) * fw;
     // Nebel je Zeile in Schritten fortschreiben (linear zwischen zwei Gitterspalten) statt je Bildpunkt neu zu interpolieren – gleiches Ergebnis, weniger Rechnen
     let fd = 0, fcr = 0, fcg = 0, fcb = 0, dd = 0, dcr = 0, dcg = 0, dcb = 0; const vbase = (1 - vy2 * vk) * ex, vkx = vk * ex;
     { const xo = offx, j0 = (xo >> 2) << 2, j1 = j0 + 4, tx = (xo & 3) * 0.25; dd = (FROW[j1] - FROW[j0]) * 0.25; dcr = (FROW[j1 + 1] - FROW[j0 + 1]) * 0.25; dcg = (FROW[j1 + 2] - FROW[j0 + 2]) * 0.25; dcb = (FROW[j1 + 3] - FROW[j0 + 3]) * 0.25; fd = FROW[j0] + (FROW[j1] - FROW[j0]) * tx; fcr = FROW[j0 + 1] + (FROW[j1 + 1] - FROW[j0 + 1]) * tx; fcg = FROW[j0 + 2] + (FROW[j1 + 2] - FROW[j0 + 2]) * tx; fcb = FROW[j0 + 3] + (FROW[j1 + 3] - FROW[j0 + 3]) * tx; }
@@ -1127,7 +1128,8 @@ function finalPass(cx, cy, F) {
       fd += dd; fcr += dcr; fcg += dcg; fcb += dcb;
       const vig = vbase - VXT[x] * vkx;
       r *= vig; g *= vig; b *= vig * bnight;
-      if (brow && !(x & 3)) { const l = r + g + b; if (l > bth) { const k = Math.min(1, (l - bth) * 0.35), bi = ((y >> 2) * fw + (x >> 2)) * 4; bd[bi] = Math.min(255, r * 90 * k); bd[bi + 1] = Math.min(255, g * 90 * k); bd[bi + 2] = Math.min(255, b * 90 * k); bd[bi + 3] = 255; BLANY = 1; } }
+      if (g36b) { if (r + g + b > bth) { const k = Math.min(1, (r + g + b - bth) * 0.35) * 0.55, bi = (g36by + ((x + offx) >> 2)) * 4, v = g * 90 * k; if (v > bd[bi + 1]) { bd[bi] = Math.min(255, r * 90 * k); bd[bi + 1] = Math.min(255, v); bd[bi + 2] = Math.min(255, b * 90 * k); bd[bi + 3] = 255; BLANY = 1; } } }   /* 36-GRAFIK: Schein mittig – Raster fest in der Welt, hellster Punkt je Zelle */
+      else if (brow && !(x & 3)) { const l = r + g + b; if (l > bth) { const k = Math.min(1, (l - bth) * 0.35), bi = ((y >> 2) * fw + (x >> 2)) * 4; bd[bi] = Math.min(255, r * 90 * k); bd[bi + 1] = Math.min(255, g * 90 * k); bd[bi + 2] = Math.min(255, b * 90 * k); bd[bi + 3] = 255; BLANY = 1; } }
       let ri = (r * 1024) | 0, gi = (g * 1024) | 0, bi2 = (b * 1024) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi2 > 8191) bi2 = 8191; else if (bi2 < 0) bi2 = 0;
       if (tq) { const dO = (dy4 | (x & 3)) << 13; buf32[o] = 0xff000000 | (TMD[dO + bi2] << 16) | (TMD[dO + gi] << 8) | TMD[dO + ri]; continue; }   /* 32-FPS: Tonwert + Dithering aus fertiger Tabelle (bitgleich) */
       const dth = BAY[dy4 | (x & 3)];
@@ -1193,7 +1195,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
       if (k === 3) rip = 0.82 + 0.18 * Math.sin((x + cx) * 0.55 + (y + cy) * 1.3 + Tm * 2.2) * Math.sin((x + cx) * 0.21 - Tm * 1.1 + (y + cy) * 0.15);
       if (rn) rip *= RIP[((y + cy) % 7) * 9 + (x + cx) % 9];
       const sk2 = k === 3 ? wk * (0.42 + 0.25 * (rip - 0.82)) : wk;
-      fR[o] = r * rip + skyR * sk2; fG[o] = g * rip + skyG * sk2; fB[o] = b * rip + skyB * sk2; if (GZ && k === 3 && rip > 0.925) { const q = rip > 0.97 ? 1 : 0.45; fR[o] += GZ[0] * q; fG[o] += GZ[1] * q; fB[o] += GZ[2] * q; } /* 36-GRAFIK */ }
+      fR[o] = r * rip + skyR * sk2; fG[o] = g * rip + skyG * sk2; fB[o] = b * rip + skyB * sk2; if (GZ && k === 3) { const gq = G36.glitz(x + cx, y + cy, Tm); if (gq) { const q = gq === 2 ? 1.5 : 0.3; fR[o] += GZ[0] * q; fG[o] += GZ[1] * q; fB[o] += GZ[2] * q; } } /* 36-GRAFIK */ }
     WB0.hit++; return; }
   if (!WB0.wl || WB0.wl.length < nV) WB0.wl = new Int32Array(VB.cap); const WLs = WB0.wl; let wln = 0;
   for (let y = 0; y < VH; y++) {
@@ -1227,7 +1229,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
       if (k === 3) rip = 0.82 + 0.18 * Math.sin((x + cx) * 0.55 + (y + cy) * 1.3 + Tm * 2.2) * Math.sin((x + cx) * 0.21 - Tm * 1.1 + (y + cy) * 0.15);
       if (rn) rip *= RIP[((y + cy) % 7) * 9 + (x + cx) % 9];
       const sk2 = k === 3 ? wk * (0.42 + 0.25 * (rip - 0.82)) : wk;
-      fR[o] = r * rip + skyR * sk2; fG[o] = g * rip + skyG * sk2; fB[o] = b * rip + skyB * sk2; if (GZ && k === 3 && rip > 0.925) { const q = rip > 0.97 ? 1 : 0.45; fR[o] += GZ[0] * q; fG[o] += GZ[1] * q; fB[o] += GZ[2] * q; }   /* 36-GRAFIK: Glanzstreifen in zwei harten Stufen */
+      fR[o] = r * rip + skyR * sk2; fG[o] = g * rip + skyG * sk2; fB[o] = b * rip + skyB * sk2; if (GZ && k === 3) { const gq = G36.glitz(x + cx, y + cy, Tm); if (gq) { const q = gq === 2 ? 1.5 : 0.3; fR[o] += GZ[0] * q; fG[o] += GZ[1] * q; fB[o] += GZ[2] * q; } }   /* 36-GRAFIK: Glanzstreifen in zwei harten Stufen */
     }
   }
   WB0.wn = wln; WB0.key = '';
@@ -1453,7 +1455,7 @@ function renderIn(dt) {
   { const bl0 = window.GQ && GQ.bloom != null ? GQ.bloom : 2; if (window.FPS32_AUS || (bl0 > 0 && BLANY)) bloomX.putImageData(bloomImg, 0, 0); }   /* 32-FPS: Leuchten nur hochladen, wenn es gezeichnet wird und etwas leuchtet */
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 0.32 + night * 0.22;
   if (window.FPS32_AUS || BLANY) { const bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2;   // GRAFIK: Leuchten 0/1/2 Schichten   /* 32-FPS: ohne hellen Punkt (leeres Leuchtbild) entfällt das Überblenden – Ergebnis gleich */
-    if (bl > 0) ctx.drawImage(bloomCv, -offx - 2, -offy - 2, fw * 4, fh * 4); ctx.globalAlpha = 0.18 + night * 0.12; if (bl > 1) ctx.drawImage(bloomCv, -offx - 8, -offy - 6, fw * 4 + 12, fh * 4 + 8); } ctx.restore();
+    const b36 = window.GRAFIK36 && G36.teile.licht ? 2 : 0;   /* 36-GRAFIK: Schein mittig */ if (bl > 0) ctx.drawImage(bloomCv, -offx - 2 + b36, -offy - 2 + b36, fw * 4, fh * 4); ctx.globalAlpha = 0.18 + night * 0.12; if (bl > 1) ctx.drawImage(bloomCv, -offx - 8 + b36, -offy - 6 + b36, fw * 4 + 12, fh * 4 + 8); } ctx.restore();
   ctx.imageSmoothingEnabled = false;
   overlays(cx, cy); PR('put+bloom+ovl');
 }
