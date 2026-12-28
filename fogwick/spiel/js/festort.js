@@ -9,7 +9,7 @@
   const S = () => window.SIM && SIM.S, FL = () => window.FLAECHE, flOn = () => !!(window.FLAECHE && FLAECHE.liste && window.SIM && SIM.flInfo);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     const ORTE = {
-    markt: { name: L('Wochenmarkt', 'Market square'), need: L('braucht eine Wochenmarkt-Fläche (Bauen → Flächen)', 'needs a market area (Build → Areas)') },
+    markt: { name: L('Hauptplatz', 'Main Square'), need: L('braucht einen Hauptplatz (Bauen → Öffentlich)', 'needs a Main Square (Build → Public)') },
     park: { name: L('Park', 'Park'), need: L('braucht eine Park-Fläche ab 4 Feldern', 'needs a park area of 4+ tiles') },
     platz: { name: L('Rathausplatz', 'Town hall square'), need: L('braucht das Rathaus', 'needs the town hall') },
     sport: { name: L('Sportgelände', 'Sports ground'), need: L('braucht ein Sportgelände (Fläche)', 'needs a sports ground (area)') },

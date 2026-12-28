@@ -1,5 +1,5 @@
 // hauptplatz.js – HPLATZ (Etappe H1, 25.12.2026). Konzept: /konzept/Hauptplatz und Festkalender.md (B1–B4).
-// · Die Fläche `markt` (Kennung bleibt) heißt Hauptplatz. Die größte Markt-Fläche ist der Hauptplatz, kleinere heißen Marktplatz.
+// · Die Fläche `markt` (Kennung bleibt) heißt Hauptplatz. Die größte Markt-Fläche ist der Hauptplatz, kleinere heißen Nebenplatz. „Marktplatz“ ist nur noch die Platz-Stufe 2 (ab 12 Feldern); das Gebäude `square` heißt Kleiner Stadtplatz. // 42-FLAECHE
 // · Platz-Stufe P1–P4 hängt an den Feldern (6/12/20/36), Ausbaustufe gibt nur die Obergrenze frei (11/19/35/54), Ausbau braucht Einwohner (30/80/200).
 // · Ein altes 3×3-Gebäude `square` direkt an der Fläche zählt 9 Felder dazu; allein zählt es als P1.
 // · Große Teile neu (FLDEF.markt.gross): Fest-Kern 3×3 (ab 12, frei gehalten für Tanne/Bühne), Fahnenmast, Rathaus-Uhr, Musikpavillon (ab 24), Bühne (ab 36), Fahnenreihe.
@@ -86,7 +86,7 @@ function vorschau(n) { const st = stufeVon(n); if (!st) return fill(L('noch {k} 
 function popText(lv) { return fill(L('Rot: Stufe {l} ab {p} Einwohnern', 'Red: level {l} from {p} residents'), { l: lv, p: POP[Math.min(3, lv - 1)] }); }
 function flZeilen(id) { const I = info(id); if (!I) return null; const o = [];
   o.push(I.stufe ? fill(L('Platz-Stufe {s}: {p} · {b} Buden am Fest', 'Square level {s}: {p} · {b} festival stalls'), { s: I.stufe, p: I.name, b: I.buden }) : fill(L('Noch kein Dorfplatz: {k} Felder fehlen', 'Not a village green yet: {k} tiles to go'), { k: AB[0] - I.n }));
-  if (I.sq) o.push(L('Der alte Town Square nebenan zählt 9 Felder mit.', 'The old Town Square next door counts as 9 tiles.'));
+  if (I.sq) o.push(L('Der kleine Stadtplatz nebenan zählt 9 Felder mit.', 'The Little Town Square next door counts as 9 tiles.'));
   if (I.stufe >= 2) o.push(I.kern ? L('Platz für die große Tanne: ja', 'Room for the big tree: yes') : L('Für die Tanne fehlt eine Reihe (3×3 frei am Stück)', 'The tree needs one more row (3×3 in one piece)'));
   if (I.stufe < 4) o.push(fill(L('Nächste Stufe: {p} ab {n} Feldern', 'Next level: {p} from {n} tiles'), { p: STUFE[I.stufe][en() ? 1 : 0], n: AB[I.stufe] }));
   const f = Fl().get(id), ml = maxLv(); if (f && f.lv < 4 && f.lv + 1 > ml) o.push(fill(L('Ausbau auf Stufe {l} ab {p} Einwohnern', 'Upgrade to level {l} from {p} residents'), { l: f.lv + 1, p: POP[f.lv] }));
@@ -99,7 +99,7 @@ function led(v, k) { const s = S(), Ld = s && s.ledger; if (!Ld || !v) return; k
 let wrapped = false;
 function huellen() { if (wrapped || !window.SIM || !SIM.flInfo || !SIM.flAusbau || !SIM.flMalen) return false; wrapped = true;
   const info0 = SIM.flInfo, aus0 = SIM.flAusbau, mal0 = SIM.flMalen;
-  SIM.flInfo = function (id) { const I = info0.apply(this, arguments); if (I && I.typ === 'markt') { const f = Fl().get(id); if (f && !f.name) I.name = id === hauptId() ? t0('s_fl_markt') : L('Marktplatz', 'Market Square'); I.hp = info(id); } return I; };
+  SIM.flInfo = function (id) { const I = info0.apply(this, arguments); if (I && I.typ === 'markt') { const f = Fl().get(id); if (f && !f.name) I.name = id === hauptId() ? t0('s_fl_markt') : L('Nebenplatz', 'Side Square'); I.hp = info(id); } return I; };
   SIM.flAusbau = function (id) { const f = Fl() && Fl().get(id); if (f && f.typ === 'markt' && f.lv < 4 && f.lv + 1 > maxLv()) { safe(() => ui.toast(fill(L('Für Stufe {l} braucht der Platz {p} Einwohner.', 'Level {l} needs {p} residents.'), { l: f.lv + 1, p: POP[f.lv] }))); return false; } return aus0.apply(this, arguments); };
   SIM.flMalen = function (typ, ax, ay, bx, by, nurPruefen) { const s = S(), g = s && s.hplatz && s.hplatz.gratis | 0; const r = mal0.apply(this, arguments);
     if (!nurPruefen && typ === 'markt' && g > 0 && r && r.erlaubt > 0 && r.ids && r.ids.length) { const k = Math.min(g, r.erlaubt), G0 = k * (Fl().FLDEF.markt.kostenFeld || 60); s.gold += G0; led(G0); s.hplatz.gratis = g - k;
@@ -121,7 +121,5 @@ function brief() { const s = S(), h = st(); if (!h || h.brief || window.FOGWICK_
   safe(() => G.post.add({ kind: 'story', who: rosieName(), key: 'rosi', title: tx(T0.t), lines: T0.x.map(tx), mood: 'idee', hplatz: 1 })); }
 function takt() { const s = S(); if (!s || !s.b) return; umbau(); huellen(); st(); baumenu(); brief(); }
 setInterval(() => { try { takt(); } catch (e) { console.warn('HPLATZ', e); } }, 1500);
-// Suche: „Hauptplatz“, „Dorfplatz“ finden die Fläche
-setTimeout(() => { const W = window.SUCHWORT; if (W && W.SYN) { W.SYN.marktfl = (W.SYN.marktfl || '') + ' hauptplatz dorfplatz platz stadtplatz main square village green plaza'; W.reset && W.reset(); } }, 0);
 window.HPLATZ = { umbau, info, stufeVon, hauptId, maxLv, ortPlatz, festOrt, budenPlaetze, teil, key, vorschau, popText, flZeilen, squareAn, MAXF, AB, POP, BUDEN, STUFE, get state() { return st(); }, takt };
 })();

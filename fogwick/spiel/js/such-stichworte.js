@@ -82,12 +82,12 @@
     schule: 'schule volksschule grundschule lehrer lehrerin schüler unterricht school primary teacher pupils',
     friedhof: 'friedhof grab gräber grabstein beerdigung graveyard cemetery grave',
     postoffice: 'post postamt postler briefe brief pakete paket briefkasten post office mail letters parcel',
-    square: 'marktplatz hauptplatz platz dorfplatz stadtplatz zentrum markt town square plaza centre center',
+    square: 'kleiner stadtplatz platz treffpunkt zentrum little town square plaza centre center',
     library: 'bücherei bibliothek bücher buch lesen library books book reading',
     chapel: 'kapelle kirche gottesdienst pfarrer chapel church',
     grange: 'gemeindesaal saal versammlung festsaal veranstaltung grange hall community hall',
     hangout: 'jugendzentrum jugendtreff jugend jugendliche treffpunkt teenager youth club hangout teens',
-    marktfl: 'wochenmarkt markt marktstände marktstand bauernmarkt flohmarkt stände market stalls stall fläche',
+    marktfl: 'hauptplatz marktplatz dorfplatz stadtplatz platz zentrum main square market square town square plaza wochenmarkt markt marktstände marktstand bauernmarkt flohmarkt stände market stalls stall fläche',
     bauhof: 'bauhof gemeindebauhof straßenmeisterei schneeräumung streudienst gemeinde reparatur works yard municipal',
     rathaus: 'rathaus bürgermeister bürgermeisterin rosie gemeinde gemeindeamt amt town hall mayor city council',
     bushalt: 'bus bushaltestelle haltestelle busstop bus stop',
@@ -106,7 +106,9 @@
     bush: 'busch strauch hecke gebüsch bush shrub hedge',
     rock: 'felsen fels stein brocken findling boulder rock stone',
     pond: 'teich weiher see wasser tümpel pond lake water',
-    water_fill: 'zuschütten wasser weg bach füllen erde fill water remove',   // 29-WASSER
+    deko_ab: 'deko dekoration entfernen löschen abreißen weg bank laterne beet remove delete decoration',
+    fl_ab: 'fläche platz pflaster park feld weide entfernen löschen abreißen remove delete area paving',   // 42-FLAECHE
+    water_fill: 'teich see entfernen zuschütten wasser weg bach füllen erde fill water remove',   // 29-WASSER
     forst: 'forst wald bäume holz forest woodland woods trees fläche',
     // Deko
     bank: 'parkbank sitzbank bank sitzen bench seat',
