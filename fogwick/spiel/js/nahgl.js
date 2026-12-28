@@ -63,7 +63,7 @@ uniform ivec4 uVT;     /* vtA, vtB, K, CS-Bits */
 uniform ivec2 uFog;    /* fw, fh */
 uniform vec3 uAmb, uSun, uSNA;
 uniform vec4 uP;       /* ie, vk, ex, bnight */
-uniform float uBgain;
+uniform float uBgain; uniform int uBoff;   /* Versatz des Leucht-Rasters wie in render.js: 0 = mittig (36-GRAFIK licht), sonst 2 */
 uniform float uBay[16];
 out vec4 o;
 vec3 tm(vec3 v) { vec3 x = clamp(floor(v * 1024.0), 0.0, 8191.0) * (1.0 / 1024.0); return min(vec3(254.2), 255.0 * pow(max(vec3(0.0), 1.0 - exp(-x)), vec3(1.0 / 2.2))) + 0.8; }
@@ -97,7 +97,7 @@ void main() {
   c *= vig; c.b *= uP.w;
   vec3 bl = vec3(0.0);
   if (uBgain > 0.0) {
-    float u = float(qx + 2) * 0.25 - 0.5, v = float(qy + 2) * 0.25 - 0.5;
+    float u = float(qx + uBoff) * 0.25 - 0.5, v = float(qy + uBoff) * 0.25 - 0.5;
     float bx0 = clamp(floor(u), 0.0, float(uFog.x - 1)), bx1 = min(float(uFog.x - 1), bx0 + 1.0), bfx = clamp(u - bx0, 0.0, 1.0);
     float by0 = clamp(floor(v), 0.0, float(uFog.y - 1)), by1 = min(float(uFog.y - 1), by0 + 1.0), bfy = clamp(v - by0, 0.0, 1.0);
     bl = (texelFetch(tBLO, ivec2(bx0, by0), 0).rgb * ((1.0 - bfx) * (1.0 - bfy)) + texelFetch(tBLO, ivec2(bx1, by0), 0).rgb * (bfx * (1.0 - bfy))
@@ -254,7 +254,7 @@ function draw(Q) {
   // 6) Durchgang B
   bind(R.PB, R.A); bind(R.PB, v); bind(R.PB, R.F); bind(R.PB, R.M); bind(R.PB, R.C); const U = R.PB.U, offx = cx & 3, offy = cy & 3, vk = 0.5 + night * 0.5;
   gl.uniform4i(U.uView, VW, VH, OW, ch); gl.uniform4i(U.uCam, cx, cy, offx, offy); gl.uniform4i(U.uVT, Q.vtA, Q.vtB, K, 6); gl.uniform2i(U.uFog, fw, fh);
-  gl.uniform3f(U.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(U.uSun, sun[0], sun[1], sun[2]); gl.uniform3f(U.uSNA, SNA[0], SNA[1], SNA[2]); gl.uniform4f(U.uP, ie, vk, ex, 1 + night * 0.05); gl.uniform1f(U.uBgain, bgain || 0);
+  gl.uniform3f(U.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(U.uSun, sun[0], sun[1], sun[2]); gl.uniform3f(U.uSNA, SNA[0], SNA[1], SNA[2]); gl.uniform4f(U.uP, ie, vk, ex, 1 + night * 0.05); gl.uniform1f(U.uBgain, bgain || 0); gl.uniform1i(U.uBoff, P.g36bl ? 0 : 2);
   if (!R.bay) { R.bay = 1; gl.uniform1fv(U.uBay, new Float32Array(P.BAY)); }
   gl.viewport(0, CHO, OW, OH); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindVertexArray(R.vao); if (MESS) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); } gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (PROBE) { const px = new Uint8Array(OW * OH * 4); gl.readPixels(0, CHO, OW, OH, gl.RGBA, gl.UNSIGNED_BYTE, px); PROBE = { w: OW, h: OH, px }; gl.bindVertexArray(null); return false; }   /* Prüfskript: GL-Bild (Welt, ohne Figuren-Schatten) merken, dann rechnet 2D dasselbe Bild */
