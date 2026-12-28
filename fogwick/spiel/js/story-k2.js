@@ -198,7 +198,7 @@ function zielOrte(q) {
   if (q.k3) return k3h().orte(q);   // K3-P1
   const F = G.S.flags, K = k2(), id = q.id, o = [], add = (k, p, run) => { if (p) o.push({ k, p, run }); }, addB = (k, b) => { if (b) add(k, bCenter(b), () => tapB(b)); };
   if (id === 'zins' && bankB()) addB('bank', bankB());
-  if (id === 'gruender' && main('milo')) { const m = main('milo'), b = SIM.bOf(m.job || m.home); if (b) addB('milo', b); }
+  if (id === 'gruender' && main('milo')) { const m = main('milo'), b = SIM.bOf(m.job || m.home), drau = m.st !== 'in' && m.st !== 'away'; if (drau || b) add('milo', drau ? [m.x, m.y - 14] : bCenter(b), () => { const d = m.st !== 'in' && m.st !== 'away'; camTo(d ? [m.x, m.y] : bCenter(SIM.bOf(m.loc) || b)); setTimeout(() => { try { STORY.openFile(m); } catch (e) { /* egal */ } }, 80); }); }   /* 48: Stern „Milo“ öffnet Milo – nicht den Laden, in dem er gerade arbeitet */
   if (id === 'wache') addB('polizei', bOfT('polizei'));
   if (id === 'huegel') add('huegel', hillSign(), () => { camTo(hillSign()); try { GEBIET.offer && GEBIET.offer('huegel'); } catch (e) { /* egal */ } });
   if (id === 'sternwarte' || id === 'epilog') addB('stern', sternB());
