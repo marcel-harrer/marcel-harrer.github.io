@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" href="img/icon-64.png">
 <link rel="apple-touch-icon" href="img/icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="menu.css?v=12281500">
+<link rel="stylesheet" href="menu.css?v=12281600">
 </head>
 <body>
 <canvas id="stage" aria-hidden="true"></canvas>
@@ -126,9 +126,16 @@
     <div class="row"><label for="rMusic" data-i="music"></label><input id="rMusic" type="range" min="0" max="100" step="5"><output id="oMusic"></output></div>
     <div class="row"><label for="rSfx" data-i="sound"></label><input id="rSfx" type="range" min="0" max="100" step="5"><output id="oSfx"></output></div>
     <div class="row"><label for="tBig" data-i="bigText"></label><button id="tBig" class="tog" type="button" role="switch"></button></div>
+    <div class="row" id="gfxRow"><label for="bGfx"></label><button id="bGfx" class="tog" type="button"></button></div><!-- 39-GRAFIK -->
     <div class="row tip"><label data-i="speed"></label><span class="speedDemo"><kbd>II</kbd><kbd class="on">1×</kbd><kbd>2×</kbd><kbd>3×</kbd></span></div>
     <p class="note" data-i="speedHint"></p>
   </div>
+</section>
+
+<section id="pGfx" class="panel" role="dialog" aria-modal="true" aria-labelledby="hGfx" hidden><!-- 39-GRAFIK: Inhalt baut spiel/js/grafik.js -->
+  <button class="x" type="button" data-close><i data-ico="x"></i></button>
+  <h2 id="hGfx"></h2>
+  <div id="gfxHost"></div>
 </section>
 
 <section id="pCred" class="panel" role="dialog" aria-modal="true" aria-labelledby="hCred" hidden>
@@ -158,19 +165,20 @@
 <div id="toast" role="status" hidden></div>
 <iframe id="game" title="Fogwick" allow="fullscreen; autoplay" hidden></iframe>
 
-<script src="spiel/js/world-art.js?v=12281500"></script>
-<script src="spiel/js/people-art.js?v=12281500"></script>
-<script src="core.js?v=12281500"></script>
-<script src="title.js?v=12281500"></script>
-<script src="title-hd.js?v=12281500"></script><!-- 37-TITEL -->
-<script src="logo.js?v=12281500"></script>
-<script src="intro.js?v=12281500"></script>
-<script src="spiel/js/edition.js?v=12281500"></script><!-- 34-KREATIV: Demo erkennen -->
-<script src="spiel/js/speicher.js?v=12281500"></script><!-- 32-SPEICHER: Städte-Menü liest gepackte Stände -->
-<script src="spiel/js/online-sync.js?v=12281500"></script><!-- 38-ONLINE -->
-<script src="spiel/js/freunde-spiel.js?v=12281500"></script><!-- 40-FREUNDE: vor online.js (Freundes-Link) -->
-<script src="menu.js?v=12281500"></script>
-<script src="online.js?v=12281500"></script><!-- 38-ONLINE -->
-<script src="freunde.js?v=12281500"></script><!-- 40-FREUNDE -->
+<script src="spiel/js/world-art.js?v=12281600"></script>
+<script src="spiel/js/people-art.js?v=12281600"></script>
+<script src="core.js?v=12281600"></script>
+<script src="title.js?v=12281600"></script>
+<script src="title-hd.js?v=12281600"></script><!-- 37-TITEL -->
+<script src="logo.js?v=12281600"></script>
+<script src="intro.js?v=12281600"></script>
+<script src="spiel/js/edition.js?v=12281600"></script><!-- 34-KREATIV: Demo erkennen -->
+<script src="spiel/js/speicher.js?v=12281600"></script><!-- 32-SPEICHER: Städte-Menü liest gepackte Stände -->
+<script src="spiel/js/online-sync.js?v=12281600"></script><!-- 38-ONLINE -->
+<script src="spiel/js/freunde-spiel.js?v=12281600"></script><!-- 40-FREUNDE: vor online.js (Freundes-Link) -->
+<script>window.GRAFIK_MENUE = true;</script><script src="spiel/js/grafik.js?v=12281600"></script><!-- 39-GRAFIK: Grafik-Auswahl in den Einstellungen -->
+<script src="menu.js?v=12281600"></script>
+<script src="online.js?v=12281600"></script><!-- 38-ONLINE -->
+<script src="freunde.js?v=12281600"></script><!-- 40-FREUNDE -->
 </body>
 </html>

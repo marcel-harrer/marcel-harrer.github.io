@@ -60,6 +60,8 @@ uniform sampler2D tA0, tA1, tA2, tA3, tFR, tFG, tFB, tNOF, tMASK, tFOG, tBLO, tM
    Punkten interpoliert und erst je feinem Punkt geschnitten – dieselbe Rechnung wie swMix in grafik36.js. tNOF trägt zusätzlich die Höhen-Stufe der Figuren (untere Bits). */
 uniform highp sampler2DArray tSW;
 uniform int uSW;
+uniform int uGZ; uniform vec3 uGP[16];   /* 36-GRAFIK Glanz: Lichtbahnen auf nassem Boden – Stärke (4 Bit) und Farb-Nummer (4 Bit) liegen im freien Alpha-Kanal von tSW Schicht 2; uGP = Farben */
+float gzSt(float v) { return v < 2.5 ? 0.0 : v < 5.5 ? 0.2 : v < 9.5 ? 0.45 : v < 13.0 ? 0.75 : 1.05; }
 uniform vec3 uSC[9]; uniform vec3 uSA, uSZK, uSTP; uniform vec4 uSP;   /* uSA = Deckung je Ton, uSP = Saum-Deckung, Deckel, kd, Saum-Breite; uSQ = Ton-Grenzen */
 uniform vec2 uSQ;
 vec4 swMix(vec3 e, vec3 g, float z, vec3 la, float w) {
@@ -107,14 +109,22 @@ void main() {
   vec4 fg = mix(mix(texelFetch(tFOG, j, 0), texelFetch(tFOG, j + ivec2(0, 1), 0), ty), mix(texelFetch(tFOG, j + ivec2(1, 0), 0), texelFetch(tFOG, j + ivec2(1, 1), 0), ty), tx);
   int nofz = int(texelFetch(tNOF, p, 0).r * 255.0 + 0.5), zc = uSW == 1 ? nofz & 7 : 0; bool nofB = uSW == 1 ? nofz >= 128 : nofz > 0;
   float fd = fg.r; if (fd <= 0.003 || nofB) fd = 0.0;
+  vec4 m = vec4(0.0, 0.0, 0.0, 1.0); float sf = 0.0;
   if (uSW == 1 && zc < 4 && (zc > 0 || !nofB)) { vec4 ce = texelFetch(tSW, ivec3(p, 0), 0);
     if (ce.r + ce.g + ce.b > 0.0) {
       vec2 uv = floor((vec2(float(X2), float(Y2)) + 0.5) / float(K) * 2.0) * 0.5 + 0.25 - 0.5, fl2 = floor(uv), fr = uv - fl2; ivec2 mx = ivec2(uView.x - 1, uView.y - 1), i0 = clamp(ivec2(fl2), ivec2(0), mx), i1 = clamp(ivec2(fl2) + 1, ivec2(0), mx);
       float w00 = (1.0 - fr.x) * (1.0 - fr.y), w10 = fr.x * (1.0 - fr.y), w01 = (1.0 - fr.x) * fr.y, w11 = fr.x * fr.y;
       vec3 ee = (texelFetch(tSW, ivec3(i0, 0), 0).rgb * w00 + texelFetch(tSW, ivec3(i1.x, i0.y, 0), 0).rgb * w10 + texelFetch(tSW, ivec3(i0.x, i1.y, 0), 0).rgb * w01 + texelFetch(tSW, ivec3(i1, 0), 0).rgb * w11) * 255.0 - 128.0;
       vec3 gg = (texelFetch(tSW, ivec3(i0, 1), 0).rgb * w00 + texelFetch(tSW, ivec3(i1.x, i0.y, 1), 0).rgb * w10 + texelFetch(tSW, ivec3(i0.x, i1.y, 1), 0).rgb * w01 + texelFetch(tSW, ivec3(i1, 1), 0).rgb * w11) * 255.0 - 128.0;
-      vec4 m = swMix(ee, gg, ce.a * 255.0 * 0.0625, floor(texelFetch(tSW, ivec3(p, 2), 0).rgb * 255.0 + 0.5) * 0.01, texelFetch(tSW, ivec3(p, 1), 0).a);
-      float sf = zc == 2 ? 0.62 : zc == 3 ? 0.3 : 1.0; c = c * (1.0 - (1.0 - m.a) * sf) + m.rgb * sf; } }
+      m = swMix(ee, gg, ce.a * 255.0 * 0.0625, floor(texelFetch(tSW, ivec3(p, 2), 0).rgb * 255.0 + 0.5) * 0.01, texelFetch(tSW, ivec3(p, 1), 0).a);
+      sf = zc == 2 ? 0.62 : zc == 3 ? 0.3 : 1.0; } }
+  if (uGZ == 1 && !nofB) {   /* wie G36.bahnFein: zwischen den Nachbarn interpoliert, auf halbe Punkte gerastert, dann in Stufen geschnitten; unter Bodennebel schwächer */
+    int sx2 = X2 - x * K, sy2 = Y2 - y * K; ivec2 dq = ivec2(sx2 * 2 < K ? -1 : 1, sy2 * 2 < K ? -1 : 1), mx2 = ivec2(uView.x - 1, uView.y - 1);
+    int a = int(texelFetch(tSW, ivec3(p, 2), 0).a * 255.0 + 0.5), b = int(texelFetch(tSW, ivec3(clamp(p + ivec2(dq.x, 0), ivec2(0), mx2), 2), 0).a * 255.0 + 0.5), cc = int(texelFetch(tSW, ivec3(clamp(p + ivec2(0, dq.y), ivec2(0), mx2), 2), 0).a * 255.0 + 0.5), d = int(texelFetch(tSW, ivec3(clamp(p + dq, ivec2(0), mx2), 2), 0).a * 255.0 + 0.5);
+    if ((a | b | cc | d) != 0) { float v = (float(a & 15) * 0.75 + float(b & 15) * 0.25) * 0.75 + (float(cc & 15) * 0.75 + float(d & 15) * 0.25) * 0.25, st = gzSt(v);
+      if (st > 0.0) { int mm = a; if ((b & 15) > (mm & 15)) mm = b; if ((cc & 15) > (mm & 15)) mm = cc; if ((d & 15) > (mm & 15)) mm = d;
+        float fa = (1.0 - m.a) * sf * 510.0; c += uGP[mm >> 4] * (st * (fa > 250.0 ? 0.0 : 1.0 - fa * 0.004)); } } }
+  if (sf > 0.0) c = c * (1.0 - (1.0 - m.a) * sf) + m.rgb * sf;
   if (fd > 0.0) c += (fg.gba - c) * fd;
   float vx = float(x) / float(uView.x) - 0.5, vy = float(y) / float(uView.y) - 0.5, vig = (1.0 - vy * vy * uP.y) * uP.z - vx * vx * uP.y * uP.z;
   c *= vig; c.b *= uP.w;
@@ -209,7 +219,7 @@ function hideCv() { if (cv && shown) { cv.style.display = 'none'; shown = false;
 // Dazu Bildausschnitte (31 Byte je normalem Bildpunkt), 4 Zwischenbilder (je 16 Byte) und das Bild selbst: am Handy zusammen < 30 MB.
 const capBytes = () => (coarse() ? 16 : 64) * 1048576;
 function layersFor(need, CD) { const per = CD * CD * 10, max = Math.min(R.maxL, 1024, Math.floor(capBytes() / per)); if (need > max) return 0; return Math.min(max, Math.max(need + 8, Math.ceil(need * 1.25), CD <= 128 ? 64 : 0));   /* gleich Platz für den ganz weiten Zoom – Neuanlegen heißt alle Kacheln neu hochladen */ }
-function sizeNow() { if (!R) return 0; let b = R.nl * R.cd * R.cd * 10 + R.tw * R.th * (32 + 4 * (R.f32 ? 16 : 8) + 14) + R.fw * R.fh * 20 + R.mw * R.mh * 4; if (cv) b += cv.width * cv.height * 8; return b; }
+function sizeNow() { if (!R) return 0; let b = R.nl * R.cd * R.cd * 10 + R.tw * R.th * (32 + 4 * (R.f32 ? 16 : 8) + 14 + 12 /* tSW: 3 Schichten */) + R.fw * R.fh * 20 + R.mw * R.mh * 4; if (cv) b += cv.width * cv.height * 8; return b; }
 
 // ---------- ein Bild ----------
 let Q0 = null, FVN = new Uint32Array(0), fvS = 1, SH = new Float32Array(0), MAPB = new Uint8Array(0), u8c = null, u8b = null;
@@ -272,12 +282,17 @@ function draw(Q) {
   // 5) je Bild: normales Bild, Masken, Nebel, Leuchten
   const t2 = performance.now(), v = R.V, n = VW * VH; upAll(v.tFR, P.fR, VW, VH); upAll(v.tFG, P.fG, VW, VH); upAll(v.tFB, P.fB, VW, VH); { const sw = P.swb && window.G36 ? G36.sw : null; if (sw) { if (NZ.length < n) NZ = new Uint8Array(R.tw * R.th); const NOF = P.NOF, Z = P.swz; for (let o = 0; o < n; o++) NZ[o] = (NOF[o] ? 128 : 0) | Z[o]; upAll(v.tNOF, NZ, VW, VH); } else upAll(v.tNOF, P.NOF, VW, VH); }   /* 36-GRAFIK: NOF + Höhen-Stufe der Figuren */ upAll(v.tMASK, Q.MASK.length === n ? Q.MASK : Q.MASK.subarray(0, n), VW, VH);
   upAll(R.F.tFOG, fogD.length === fw * fh * 4 ? fogD : fogD.subarray(0, fw * fh * 4), fw, fh);
-  const SWq = P.swb && window.G36 ? G36.sw : null, swOn = !!SWq; if (swOn && (R.swg !== SWq.gen || R.swn !== n)) { R.swg = SWq.gen; R.swn = n; gl.bindTexture(gl.TEXTURE_2D_ARRAY, v.tSW); [SWq.be, SWq.bg, SWq.bl].forEach((b, li) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, li, VW, VH, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(b.buffer, 0, n * 4))); }   /* 36-GRAFIK: nur hochladen, wenn sich der Puffer geändert hat */
+  const SWq = P.swb && window.G36 ? G36.sw : null, swOn = !!SWq, GZq = P.gz && P.spg ? P.gz : null, A3 = gl.TEXTURE_2D_ARRAY;   /* 36-GRAFIK: Nebel-Puffer nur hochladen, wenn er sich geändert hat */
+  if (swOn && (R.swg !== SWq.gen || R.swn !== n)) { R.swg = SWq.gen; R.swn = n; gl.bindTexture(A3, v.tSW); [SWq.be, SWq.bg].forEach((b, li) => gl.texSubImage3D(A3, 0, 0, 0, li, VW, VH, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(b.buffer, 0, n * 4))); if (!GZq) { gl.texSubImage3D(A3, 0, 0, 0, 2, VW, VH, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(SWq.bl.buffer, 0, n * 4)); R.gzk = ''; } }
+  if (GZq) { const S = P.spg, bl = swOn ? SWq.bl : null, key = (swOn ? SWq.gen : -1) + ',' + cx + ',' + cy + ',' + n + ',' + P.bakeV;   /* Glanz: Schicht 2 = Lampenlicht des Nebels (rgb) + Lichtbahn-Byte (Alpha); nur neu, wenn sich Kamera, Nebel oder gebackene Welt ändern */
+    if (key !== R.gzk) { R.gzk = key; if (GL2.length < n) GL2 = new Uint32Array(R.tw * R.th); for (let y = 0, o = 0; y < VH; y++) { const wi = (y + cy) * W + cx; if (bl) for (let x = 0; x < VW; x++, o++) GL2[o] = ((bl[o] & 0xffffff) | (S[wi + x] << 24)) >>> 0; else for (let x = 0; x < VW; x++, o++) GL2[o] = (S[wi + x] << 24) >>> 0; }
+      gl.bindTexture(A3, v.tSW); gl.texSubImage3D(A3, 0, 0, 0, 2, VW, VH, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(GL2.buffer, 0, n * 4)); } }
+  else if (R.gzk) { R.gzk = ''; R.swg = -1; }
   const bgain = Q.bgain; if (bgain) { const bd = P.bloom.data; if (u8c !== bd) { u8c = bd; u8b = new Uint8Array(bd.buffer, bd.byteOffset, bd.length); } upAll(R.F.tBLO, u8b, fw, fh); }
   const t3 = performance.now(); ST.tV = ST.tV * 0.9 + (t3 - t2) * 0.1;
   // 6) Durchgang B
   bind(R.PB, R.A); bind(R.PB, v); bind(R.PB, R.F); bind(R.PB, R.M); bind(R.PB, R.C); const U = R.PB.U, offx = cx & 3, offy = cy & 3, vk = 0.5 + night * 0.5;
-  gl.uniform4i(U.uView, VW, VH, OW, ch); gl.uniform4i(U.uCam, cx, cy, offx, offy); gl.uniform4i(U.uVT, Q.vtA, Q.vtB, K, 6); gl.uniform2i(U.uFog, fw, fh); gl.uniform1i(U.uSW, swOn ? 1 : 0);
+  gl.uniform4i(U.uView, VW, VH, OW, ch); gl.uniform4i(U.uCam, cx, cy, offx, offy); gl.uniform4i(U.uVT, Q.vtA, Q.vtB, K, 6); gl.uniform2i(U.uFog, fw, fh); gl.uniform1i(U.uSW, swOn ? 1 : 0); gl.uniform1i(U.uGZ, GZq ? 1 : 0); if (GZq) gl.uniform3fv(U.uGP, GZq.p);
   if (swOn) { const q = SWq, tp = q.tp || [0, 0, 0]; gl.uniform3fv(U.uSC, q.c); gl.uniform3f(U.uSA, q.al[0], q.al[1], q.al[2]); gl.uniform3f(U.uSZK, q.zk[0], q.zk[1], q.zk[2]); gl.uniform3f(U.uSTP, tp[0], tp[1], tp[2]); gl.uniform4f(U.uSP, q.at, q.cap, q.kd, q.fr); gl.uniform2f(U.uSQ, q.g0, q.g1); }
   gl.uniform3f(U.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(U.uSun, sun[0], sun[1], sun[2]); gl.uniform3f(U.uSNA, SNA[0], SNA[1], SNA[2]); gl.uniform4f(U.uP, ie, vk, ex, 1 + night * 0.05); gl.uniform1f(U.uBgain, bgain || 0); gl.uniform1i(U.uBoff, P.g36bl ? 0 : 2);
   if (!R.bay) { R.bay = 1; gl.uniform1fv(U.uBay, new Float32Array(P.BAY)); }
@@ -308,7 +323,7 @@ function world(Q) {
   catch (e) { if (++fails >= 2) kill(String(e && e.message || e)); else { ST.fallback = String(e && e.message || e); R.keyS = ''; } return false; }
 }
 // 36-GRAFIK Bodennebel 2: fertig geschnittener Nebel eines normalen Bildpunkts für die Figuren (nach Höhe, sonst kein Nebel auf NOF-Punkten) – gleiche Regel wie render.js finalPass
-let NZ = new Uint8Array(0);
+let NZ = new Uint8Array(0), GL2 = new Uint32Array(0);
 function swOne(P, o) { const B = P.swb; if (!B) return 0; const s = B[o]; if (!(s & 255)) return 0; const zc = P.swz[o]; if (zc) return zc > 3 ? 0 : ((s & 0xffffff00) | Math.max(1, ((s & 255) * G36.swZT[zc]) | 0)) >>> 0; return P.NOF[o] ? 0 : s; }
 // Nebel/Randabdunklung für einen normalen Bildpunkt (für die Figuren in nahdetail.js put) – nur dort, wo wirklich eine Figur gezeichnet wird
 function fv(o, FV) {
