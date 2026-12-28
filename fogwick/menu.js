@@ -93,7 +93,7 @@ const ICO = {
   lock: ['...ccccc...', '..cc...cc..', '..c.....c..', '..c.....c..', '.ccccccccc.', '.ccccccccc.', '.cccc.cccc.', '.cccc.cccc.', '.ccccccccc.', '.ccccccccc.', '...........'],
   house: ['.....r.....', '....rrr....', '...rrrrr...', '..rrrrrrr..', '.rrrrrrrrr.', '..wwwwwww..', '..wbwwwbw..', '..wwwwwww..', '..wwwdwww..', '..wwwdwww..', '...........'],
   plus: ['...........', '....ccc....', '....ccc....', '....ccc....', '.ccccccccc.', '.ccccccccc.', '.ccccccccc.', '....ccc....', '....ccc....', '....ccc....', '...........'],
-  pen: ['.........cc', '........ccc', '.......ccc.', '......ccc..', '.....ccc...', '....ccc....', '...ccc.....', '..ccc......', '.ccc.......', '.cc........', 'cccc.......'],
+  pen: ['........pp.', '.......pppp', '......bbppp', '.....bbbbp.', '....bbdbb..', '...bbdbb...', '..bbdbb....', '.ccdbb.....', '.cccb......', '.dcc.......', '...........'],
   copy: ['cccccc.....', 'c....c.....', 'c..cccccc..', 'c..c....c..', 'c..c....c..', 'cccc....c..', '...c....c..', '...c....c..', '...cccccc..', '...........', '...........'],
   bin: ['...ccccc...', 'ccccccccccc', '...........', '.ccccccccc.', '.c.c.c.c.c.', '.c.c.c.c.c.', '.c.c.c.c.c.', '.c.c.c.c.c.', '.c.c.c.c.c.', '.ccccccccc.', '...........'],
   x: ['...........', '.cc.....cc.', '.ccc...ccc.', '..ccc.ccc..', '...ccccc...', '....ccc....', '...ccccc...', '..ccc.ccc..', '.ccc...ccc.', '.cc.....cc.', '...........'],
