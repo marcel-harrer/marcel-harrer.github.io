@@ -160,7 +160,7 @@ const instHook = () => { const R = window.STRASSENART; if (!R || !R.instanzen) r
     for (let i = 0; i < LA.length; i++) { const c = LA[i]; if (c !== 8 && c !== 16) continue; const x = i % MW, y = (i / MW) | 0;
       const f = c === 8 ? (k => k === 4 || k === 5 || k === 6) : (k => k >= 3 && k <= 7), e = f(q(x + 1, y)), w = f(q(x - 1, y)), s = f(q(x, y + 1)), n = f(q(x, y - 1));
       const ax = (e || w) && !(s || n) ? 0 : (s || n) && !(e || w) ? 1 : -1; if (ax < 0) continue;
-      if (c === 8) out.push({ id: 'w32_baum', v: ax | (((x * 7 + y * 3) & 1) << 1) | (((x + y) & 1) << 2), rot: 0, x, y });
+      if (c === 8) out.push({ id: 'w32_baum', v: ax | (((x * 7 + y * 3) & 1) << 1) | (((x + y) & 1) << 2) | (window.WINTERLAUB ? 8 : 0) /* 48-FEHLER: Winter kahl */, rot: 0, x, y });
       else if (((ax ? y : x) & 1) === 0) out.push({ id: 'w32_lampe', v: ax, rot: 0, x, y }); } } catch (e) { console.warn('32-WEG inst', e); } return out; }; };
 instHook();
 
