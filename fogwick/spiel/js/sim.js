@@ -726,8 +726,8 @@ function wasserSchutz(x, y) { if (x < 0 || y < 0 || x >= MW || y >= MH) return n
   const BS = window.BESONDER; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= MW || Y >= MH) continue;
     if (BS && BS.blocks && BS.blocks(X, Y)) return BS.at && BS.at(X, Y) === 'muehle' ? 's_wf_muehle' : 's_wf_ort'; const id = occ[Y * MW + X]; if (id > 0) { const b = bOf(id); if (b && WNEED.includes(b.t)) return 's_wf_ort'; } }
   return null; }
-function terrZiel(d, cur) { if (d.terr === TER.STREET) return cur === TER.WATER || cur === TER.STEG ? TER.BRUECKE : d.terr;
-  if (d.terr === TER.DIRT) return cur === TER.WATER ? TER.STEG : cur === TER.BRUECKE ? -1 : d.terr;
+function terrZiel(d, cur) { if (d.terr === TER.STREET) return cur === TER.WATER || cur === TER.STEG || cur === TER.BRUECKE /* 44-WEGE: Brücke bleibt Brücke, wenn man noch einmal darüber zieht (vorher wurde daraus Land im Wasser) */ ? TER.BRUECKE : d.terr;
+  if (d.terr === TER.DIRT) return cur === TER.WATER || cur === TER.STEG /* 44-WEGE */ ? TER.STEG : cur === TER.BRUECKE ? -1 : d.terr;
   if (d.terr === TER.CROSS) return cur === TER.WATER || cur === TER.STEG || cur === TER.BRUECKE ? -1 : d.terr;
   if (d.fill) return cur === TER.WATER ? TER.GRASS : -1;   // 29-WASSER: Zuschütten nur auf offenem Wasser
   if (d === BDEF.road_remove) return cur === TER.BRUECKE || cur === TER.STEG ? TER.WATER : cur === TER.WATER ? -1 : d.terr;   // 29-WASSER: Wasser nicht mehr gratis weg (dafür „Zuschütten“)

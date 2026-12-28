@@ -359,7 +359,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
   deepLock();
   if (ground) {
     // Boden mit 1 px Rand rechnen, damit die Neigung (Nachbarn) an Kachelgrenzen stimmt; tief im Nebel nur jeden 2. Punkt (Rest kopiert – unter dichtem Nebel unsichtbar, beim Freischalten neu)
-    const gx0 = Math.max(1, x0 - 1), gy0 = Math.max(1, y0 - 1), gx1 = Math.min(W - 2, x1 + 1), gy1 = Math.min(H - 2, y1 + 1);
+    const gx0 = Math.max(1, x0 - 1), gy0 = Math.max(1, y0 - 2) /* 44-WEGE: die Uferkante schaut 2 Zeilen nach oben – mit 1 Zeile Rand blieben dunkle Striche quer übers Wasser an den Kachelgrenzen */, gx1 = Math.min(W - 2, x1 + 1), gy1 = Math.min(H - 2, y1 + 1);
     for (let by = gy0; by <= gy1; by++) for (let bx = gx0; bx <= gx1; bx++) {
       const i = by * W + bx, sx = bx - OX, sy = by - OY, X = sy + sx / 2, Y = sy - sx / 2, j = i * 3;
       if (X < 0 || Y < 0 || X >= MW * 16 || Y >= MH * 16) { GKIND[i] = 0; GH[i] = 0; continue; }
@@ -597,7 +597,17 @@ function plChanges() {
     const pad = 72, sr = [bx[0] - 20, bx[1] - 34, bx[2] + 70, bx[3] + 20]; markDirty(bx[0] - 4, bx[1] - 4, bx[2] + 4, bx[3] + 4, false, sr); queueBake(bx[0] - pad, bx[1] - pad, bx[2] + pad, bx[3] + pad, sr, false); }
   fogLightsSync(); bakeFogMachines();
 }
-function flushDirty() {
+/* 44-WEGE: Stege, Brücken, Schilder, Allee-Bäume nach einer Gelände-Änderung. Früher wurde der Boden sofort gebacken, die Teile kamen aber erst ein Bild später dazu
+   (VERKEHR.stand) und nie mehr aufs Bild, außer ein anderes Backen streifte sie zufällig – daher die schräg/gerade abgeschnittenen Stege. Jetzt: erst Teile neu, dann backen, geänderte Teile gezielt nach. */
+let terNeu44 = null; const kStr44 = s => s.ref.strasse + ',' + s.spr.w + ',' + s.spr.h + ',' + s.bx + ',' + s.by + ',' + hmKeyOf(s);
+function strNeu44(spaeter) { const alt = new Map(); for (const s of inst) if (s.ref && s.ref.strasse) alt.set(kStr44(s), s);
+  buildInst(); const weg = [], wo = s => { const b = instBox(s); weg.push(s.spr.lights && s.spr.lights.length ? [b[0] - 70, b[1] - 50, b[2] + 70, b[3] + 70, b] : [b[0] - 4, b[1] - 4, b[2] + 4, b[3] + 4, b]); };
+  for (const s of inst) if (s.ref && s.ref.strasse) { const k = kStr44(s); if (alt.has(k)) alt.delete(k); else wo(s); } for (const s of alt.values()) wo(s); if (!weg.length) return;
+  for (const [x0, y0, x1, y1, b] of weg) { const sr = [b[0] - 20, b[1] - 34, b[2] + 70, b[3] + 20]; if (!spaeter) markDirty(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, false, [b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2]); queueBake(Math.min(x0, sr[0]), Math.min(y0, sr[1]), Math.max(x1, sr[2]), Math.max(y1, sr[3]), sr, false); }
+  fogLightsSync(); }
+function terFertig44() { const L = terNeu44; terNeu44 = null; if (!window.STRASSENART) return; strNeu44(false); const W4 = window.W32GROUND; if (!W4 || !W4.anders) return; const da = new Set();
+  for (const [x, y] of L.slice(0, 400)) for (const q of W4.anders(SIM.ter, x, y)) { const k = q[1] * 4096 + q[0]; if (da.has(k)) continue; da.add(k); const b = tileBox(q[0], q[1], q[0], q[1]), r = [b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2]; queueBake(r[0], r[1], r[2], r[3], r, true); } }
+function flushDirty() { if (terNeu44) terFertig44();   /* 44-WEGE */
   if (window.BAUMOMENT && BAUMOMENT.n && !simCh.length && !bakeQ.size && !dirty) for (const id of BAUMOMENT.wartend) BAUMOMENT.fertig(id);   // BAUMOMENT: gebackenes Bild steht → unser Haus-Bild blendet aus
   plChanges(); simChanges();
   if (dirty) { const d = dirty, g = dirtyG, sr = dirtyS; dirty = null; dirtyG = false; dirtyS = null; const t0 = performance.now(); bakeRegion(d[0], d[1], d[2], d[3], g, sr); VIEW.lastBake = Math.round(performance.now() - t0);
@@ -1729,7 +1739,7 @@ function frameIn(ts) {
   const real = Math.min(0.1, (ts - lastT) / 1000 || 0); lastT = ts;
   const S = SIM.S;
   liftTick(real);   // GEBIET
-  if (window.STRASSENART && window.VERKEHR && VERKEHR.stand !== strStand) buildInst();   // WEG: Schilder/Ampeln/Brücken neu (Gelände- oder Stufen-Wechsel)
+  if (window.STRASSENART && window.VERKEHR && VERKEHR.stand !== strStand) strNeu44(true);   /* 44-WEGE */   // WEG: Schilder/Ampeln/Brücken neu (Gelände- oder Stufen-Wechsel)
   if (!strWarm && window.STRASSENART && STRASSENART.vorwaermen) { strWarm = 1; VIEW.idle(() => STRASSENART.vorwaermen(2) > 0, 'strWarm'); }   // WEG G9: Auto-/Ampel-Bilder vorab (gegen Stocken beim ersten Auto)
   if (window.FOTO && FOTO.zeit != null) FOTO.mitZeit(() => litPoll(real)); /* 34-HD */ else litPoll(real); flPoll(real); spPoll(real);   // FLAECHE · SPORT
   if (cineOn && performance.now() - cineT > 6000 && !(window.REGIE && REGIE.busy)) cineOn = false;   // Sicherung: Regie-Kamera ohne Regie hängt fest → Eingaben wieder frei
@@ -1995,7 +2005,7 @@ const VIEW = window.VIEW = {
     if (kind === 'o' && window.FUND && !(o && o.bs)) try { FUND.cut(o); } catch (e) { /* egal */ }   // Fundstücke: Baum gefällt (BESONDER: Ausbau einer Besonderheit zählt nicht)
     if (kind === 'ring') { bakeLock(); { const R = SIM.RINGS[Math.min(2, SIM.S.ring)], b = tileBox(R.x - 1, R.y - 1, R.x + R.w, R.y + R.h); queueBake(b[0], b[1] - 60, b[2], b[3], [b[0], b[1] - 60, b[2], b[3]], true); } return; }   // altes Tal neu backen (Schatten/Verdeckung, verteilt)
     if (inSim && kind !== 't' && o) { simCh.push(o); return; }   // aus der Simulation: gesammelt und verteilt nachbacken (flushDirty)
-    if (kind === 't') { const b = tileBox(o.x - 1, o.y - 1, o.x + 1, o.y + 1); markDirty(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, true); return; }
+    if (kind === 't') { (terNeu44 || (terNeu44 = [])).push([o.x, o.y]); /* 44-WEGE */ const b = tileBox(o.x - 1, o.y - 1, o.x + 1, o.y + 1); markDirty(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, true); return; }
     // Gebäude/Objekt geändert: altes und neues Bild + Schatten/Lichtbereich neu backen – TEMPO: gesammelt am Anfang des nächsten Bildes (plChanges)
     if (o && !plCh.includes(o)) plCh.push(o);
   },

@@ -158,9 +158,11 @@ setInterval(() => { try { tbar(); const p = $('place'); if (p && !p.hidden && p.
 const instHook = () => { const R = window.STRASSENART; if (!R || !R.instanzen) return setTimeout(instHook, 300); if (R._w32) return; R._w32 = 1; const o = R.instanzen;
   R.instanzen = function () { const out = o.apply(this, arguments); try { chk(); const T = SIM.terrain, q = (x, y) => x < 0 || y < 0 || x >= MW || y >= MH ? 0 : T[y * MW + x];
     for (let i = 0; i < LA.length; i++) { const c = LA[i]; if (c !== 8 && c !== 16) continue; const x = i % MW, y = (i / MW) | 0;
-      const f = c === 8 ? (k => k === 4 || k === 5 || k === 6) : (k => k >= 3 && k <= 7), e = f(q(x + 1, y)), w = f(q(x - 1, y)), s = f(q(x, y + 1)), n = f(q(x, y - 1));
-      const ax = (e || w) && !(s || n) ? 0 : (s || n) && !(e || w) ? 1 : -1; if (ax < 0) continue;
-      if (c === 8) out.push({ id: 'w32_baum', v: ax | (((x * 7 + y * 3) & 1) << 1) | (((x + y) & 1) << 2), rot: 0, x, y });
+      const am = W32GROUND.arme(SIM.ter, x, y), gl = (i, j) => q(i, j) === T[y * MW + x] && LA[j * MW + i] === c;   /* 44-WEGE: Richtung aus den Anschlüssen; breite Allee/Promenade: nur am Außenrand */
+      let ax = (am & 5) && !(am & 10) ? 0 : (am & 10) && !(am & 5) ? 1 : -1, ohne = 0;
+      if (ax < 0) { const g = [gl(x + 1, y), gl(x, y + 1), gl(x - 1, y), gl(x, y - 1)], e2 = (i, j) => gl(x + i, y + j); if (g[0] && g[2] && g[1] !== g[3] && e2(1, g[1] ? 1 : -1) && e2(-1, g[1] ? 1 : -1) && !(am & (g[1] ? 8 : 2))) { ax = 0; ohne = g[1] ? 16 : 8; } else if (g[1] && g[3] && g[0] !== g[2] && e2(g[0] ? 1 : -1, 1) && e2(g[0] ? 1 : -1, -1) && !(am & (g[0] ? 4 : 1))) { ax = 1; ohne = g[0] ? 16 : 8; } }
+      if (ax < 0 || (c === 16 && ohne === 8)) continue;
+      if (c === 8) out.push({ id: 'w32_baum', v: ax | (((x * 7 + y * 3) & 1) << 1) | (((x + y) & 1) << 2) | ohne, rot: 0, x, y });
       else if (((ax ? y : x) & 1) === 0) out.push({ id: 'w32_lampe', v: ax, rot: 0, x, y }); } } catch (e) { console.warn('32-WEG inst', e); } return out; }; };
 instHook();
 
