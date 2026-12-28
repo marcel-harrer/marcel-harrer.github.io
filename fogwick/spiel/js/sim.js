@@ -443,6 +443,13 @@ function footFree(d, x, y) {
 }
 const pcache = { k: '', v: false };
 const atRoad = (x, y) => isRoad(x, y) || isRoad(x + 1, y) || isRoad(x - 1, y) || isRoad(x, y + 1) || isRoad(x, y - 1);
+/* 49-FIRMA: Anschluss gilt an JEDER Seite des Grundstücks. wegFelder = Tür-Feld + 4 Nachbarn (wie immer) + alle Felder direkt am Rand; randWeg = nächstes Straßen-Feld am Rand zur Tür (oder null) */
+const randFelder = (x, y, w, h) => { const L = []; for (let i = 0; i < w; i++) L.push([x + i, y - 1], [x + i, y + h]); for (let j = 0; j < h; j++) L.push([x - 1, y + j], [x + w, y + j]); return L; };
+function randWeg(x, y, w, h, tuer) { let best = null, bd = 1e9; for (const q of randFelder(x, y, w, h)) { if (!isRoad(q[0], q[1])) continue; const dd = Math.abs(q[0] - tuer[0]) + Math.abs(q[1] - tuer[1]); if (dd < bd) { bd = dd; best = q; } } return best; }
+const wegFelder = b => { const d = DB(b), [a, c] = doorOf(b); return [[a, c], [a + 1, c], [a - 1, c], [a, c + 1], [a, c - 1]].concat(randFelder(b.x, b.y, d.w, d.h)); };
+const seitWeg = b => { const d = DB(b), t0 = doorOf(b); return atRoad(t0[0], t0[1]) ? null : randWeg(b.x, b.y, d.w, d.h, t0); };   // Straße nur an einer anderen Seite → dieses Feld
+const wegAn = b => atRoad(...doorOf(b)) || !!seitWeg(b);
+let zuK = '', zuM = null; const zugangAb = (x, y) => { const k = occVer + ':' + terVer + ':' + S.b.length; if (zuK !== k) { zuK = k; zuM = new Map(); for (const b of S.b) { const d = DB(b); if (!needRoad(d)) continue; const q = seitWeg(b); if (q) { const t0 = doorOf(b); zuM.set(t0[1] * MW + t0[0], q); } } } return zuM.get(y * MW + x) || null; };   // verkehr.js: Autos halten an der Straße neben dem Haus
 const needRoad = d => !d.decor && !d.flat && !d.land && !d.paintObj;   // der Eingang muss an einer Straße (oder einem Feldweg) liegen
 // Modell-Richtung (0–3) zu einem Gebäude oder zum Bau-Schatten
 function rotOf(b) { if (!b.id) return BDEF[b.t] && BDEF[b.t].paint ? 0 : rotG & 3; if (b.q != null) return b.q & 3; if (!b.r) return 0; const d = DB({ t: b.t, lv: b.lv }), tA = artT(b); /* 32-HOF */ let r = doorRel[tA + ':' + (LVART[tA] || LVA[tA] ? b.lv || 1 : 1)]; if (!r) { b.q = 0; doorOf(b); delete b.q; r = doorRel[tA + ':' + (LVART[tA] || LVA[tA] ? b.lv || 1 : 1)]; } return r && r[0] >= d.w ? 1 : 3; }   // DREH: b.q = Richtung 0–3; alte Stände (nur b.r = 0/1) wie bisher
@@ -470,11 +477,11 @@ function moveTo(x, y) { const b = movingB(); if (!b) return false; const c = mov
   b.x = x; b.y = y; b.r = (rotG & 1) && !BDEF[b.t].paint ? 1 : 0; b.q = BDEF[b.t].paint ? 0 : rotG & 3; delete b.moving;   /* DREH */ const dm = PD(b.t); clearNature(x, y, dm.w, dm.h); buildOcc();
   if (c) { S.gold -= c; led('s_l_bau', -c); }
   for (const p of S.people) if (p.loc === b.id) { const [dx, dy] = doorOf(b); p.x = dx * T + 8; p.y = dy * T + 8; }
-  sfx('build'); V() && V().changed('b', b); emit('event', { type: 'moved', b }); saveSoon(); return true; }
+  sfx('build'); V() && V().changed('b', b); wegSoon(); /* 49-FIRMA: Fehler „Dreieck bleibt“ – nach Verschieben/Drehen wurde der Anschluss nie neu geprüft */ emit('event', { type: 'moved', b }); saveSoon(); return true; }
 // Straße automatisch anbauen: günstigster Feldweg vom Eingang bis zur nächsten Straße/zum nächsten Weg (WEG: höchstens 24 Felder; meidet Besonderheiten,
 // Bäume kosten in der Suche +2 (lieber außen herum), Wasser wird zum Steg (teurer). Gesucht wird nur, wenn der Schatten das Feld wechselt (gedeckelt auf 600 Felder).
 const RP_MAX = 24;
-function roadPlan(tp, x, y) { const d = PD(tp); if (!d || !needRoad(d) || !footFree(d, x, y)) return null; const [dx, dy] = doorOf({ t: tp, x, y }); if (atRoad(dx, dy)) return null;
+function roadPlan(tp, x, y) { const d = PD(tp); if (!d || !needRoad(d) || !footFree(d, x, y)) return null; const [dx, dy] = doorOf({ t: tp, x, y }); if (atRoad(dx, dy) || randWeg(x, y, d.w, d.h, [dx, dy]) /* 49-FIRMA */) return null;
   const inFoot = (X, Y) => X >= x && X < x + d.w && Y >= y && Y < y + d.h, wtp = window.WEGE32 ? WEGE32.autoTp() : 'road_dirt' /* 32-WEG */, ok = (X, Y) => X >= 0 && Y >= 0 && X < MW && Y < MH && !inFoot(X, Y) && canPaint(wtp, X, Y) && !(window.HEXE && HEXE.zone(X, Y));   /* 29-HEXE: Auto-Weg umgeht die Zone */
   if (!ok(dx, dy)) return null; const key = (X, Y) => Y * MW + X, prev = new Map(), g = new Map(), len = new Map(), q = [];
   const kost = (X, Y) => 1 + (terrain[key(X, Y)] === TER.WATER ? 4 : 0) + (occ[key(X, Y)] === -1 ? 2 : 0);
@@ -498,6 +505,7 @@ function canPlaceWeg(tp, x, y) { const d = PD(tp); if (!d || d.paint) return { o
   if (d.fl || d.flAb || d.paintObj || !needRoad(d)) return { ok: false, grund: whyNot(tp, x, y) };
   ohneWegOk = 1; let ok = false; try { ok = canPlace(tp, x, y); } finally { ohneWegOk = 0; pcache.k = ''; }
   if (!ok) return { ok: false, grund: whyNot(tp, x, y) };
+  if (randWeg(x, y, d.w, d.h, doorOf({ t: tp, x, y }))) return { ok: true, plan: null, rand: 1 };   /* 49-FIRMA: Straße an einer anderen Seite genügt (canPlace selbst bleibt streng: Bots und Bewohner bauen weiter mit dem Eingang zur Straße) */
   if (selbstAn && wegSelbst()) return { ok: true, plan: null, warten: 1, selbst: 1 };   /* 31-WUNSCH2: Weg selbst bauen – frei setzen, Schild „wartet auf Weg“ */
   const pk = tp + ',' + x + ',' + y + ',' + occVer + ',' + terVer + ',' + rotG + ',' + S.ring + ',' + ((S.gebiete || []).length) + (window.WEGE32 ? ',' + WEGE32.wahlKey() : '') /* 32-WEG */; if (rpMemo.k !== pk) { rpMemo.k = pk; rpMemo.v = roadPlan(tp, x, y); }   // nur suchen, wenn der Schatten das Feld wechselt
   const mb0 = movingB(), c0 = mb0 && mb0.t === tp ? moveCost(mb0) : (d.cost || 0);   // 29-H1: beim Verschieben zählt der Verschiebe-Preis
@@ -507,30 +515,30 @@ function canPlaceWeg(tp, x, y) { const d = PD(tp); if (!d || d.paint) return { o
 // danach räumt hof-felder.js den alten Feldweg-Stich ab, der nur diesem Gebäude diente (gratis, nie Asphalt).
 function moveMitWeg(x, y) { const b = movingB(); if (!b) return false; const r = canPlaceWeg(b.t, x, y), c = moveCost(b); if (!r.ok) { toast(t(r.grund || 'cantPlace')); return false; }
   const d0 = DB(b), alt = needRoad(d0) && !d0.decor && !d0.flat ? doorOf(b) : null, H = window.HOFFELD; let ok = false;
-  if (!r.plan && !r.warten) ok = moveTo(x, y);
+  if (!r.plan && !r.warten && !r.rand) ok = moveTo(x, y);
   else if (r.plan) { if (S.gold < c + r.plan.cost) { toast(t('s_no_geldX', { g: Math.ceil(c + r.plan.cost - S.gold) })); return false; } if (!buildRoad(r.plan)) return false; ok = moveTo(x, y); }
   else { ohneWegOk = 1; try { pcache.k = ''; ok = moveTo(x, y); } finally { ohneWegOk = 0; pcache.k = ''; } if (ok) wegSoon(); }
   if (ok && alt && H && H.altWeg) H.altWeg(alt, b);
   return ok; }
 function placeMitWeg(tp, x, y) { { const mb = movingB(); if (mb && mb.t === tp) return moveMitWeg(x, y); }   // 29-H1
   const r = canPlaceWeg(tp, x, y), d = BDEF[tp]; if (!r.ok) { toast(t(r.grund || 'cantPlace')); return false; }
-  if (!r.plan && !r.warten) return place(tp, x, y);
+  if (!r.plan && !r.warten && !r.rand) return place(tp, x, y);
   if (r.plan) { if (S.gold < (d.cost || 0) + r.plan.cost) { toast(t('s_no_geldX', { g: Math.ceil((d.cost || 0) + r.plan.cost - S.gold) })); return false; }
     if (!buildRoad(r.plan)) return false; return place(tp, x, y); }
   ohneWegOk = 1; let ok = false; try { pcache.k = ''; ok = place(tp, x, y); } finally { ohneWegOk = 0; pcache.k = ''; }
-  if (ok) { const b = S.b[S.b.length - 1]; if (b && b.t === tp && !atRoad(...doorOf(b))) { b.ohneWeg = 1; if (DB(b).rooms) gastCalc(b);   /* 28-GAST */ V() && V().changed('b', b); emit('event', { type: 'wartetWeg', b }); } }
+  if (ok) { const b = S.b[S.b.length - 1]; if (b && b.t === tp && !wegAn(b) /* 49-FIRMA */) { b.ohneWeg = 1; if (DB(b).rooms) gastCalc(b);   /* 28-GAST */ V() && V().changed('b', b); emit('event', { type: 'wartetWeg', b }); } }
   return ok; }
 // WEG: „wartet auf Weg“ (Rohbau mit Schild „NO ROAD YET“, kein Betrieb, kein Einzug, kein Unterhalt) und verlorener Anschluss (läuft weiter, Schild + Laune-Grund).
 // Geprüft nur nach Gelände-Änderungen (gesammelt, ein Durchlauf), nie je Bild.
-let wegDirty = 0; const wegSoon = () => { wegDirty = 1; };
+let wegDirty = 0; const wegSoon = () => { wegDirty = 1; if (!wegTi) wegTi = setTimeout(() => { wegTi = 0; if (wegDirty && S && S.b && !dayPipe) try { wegPruefen(); } catch (e) { console.warn('49-FIRMA weg', e); } }, 120); };   /* 49-FIRMA: auch in der Pause – sonst blieb das Dreieck stehen */ let wegTi = 0, wegStill = 0;
 function wegPruefen() { wegDirty = 0; let n = 0;
   for (const b of S.b) { const d = DB(b); if (!needRoad(d) || d.decor || d.flat) { if (b.ohneWeg || b.keinWeg) { delete b.ohneWeg; delete b.keinWeg; } continue; }
-    const at = atRoad(...doorOf(b));
+    const at = wegAn(b);   /* 49-FIRMA */
     if (b.ohneWeg && at) { delete b.ohneWeg; delete b.keinWeg; n++; if (d.rooms) gastCalc(b);   /* 28-GAST */ const dm = PD(b.t); for (let i = 0; i < 14; i++) { const a = R() * Math.PI * 2; addP('dust', (b.x + dm.w / 2) * T + Math.cos(a) * dm.w * 8, (b.y + dm.h / 2) * T + Math.sin(a) * dm.h * 8, { vx: Math.cos(a) * 22, vy: Math.sin(a) * 22, vz: 10 + R() * 14, g: 60, life: 0.7 }); }
-      sparkle((b.x + 1) * T, (b.y + 1) * T); sfx('build'); toast(t('w_offen', { b: bn(b) })); V() && V().changed('b', b); emit('event', { type: 'wegDa', b }); }
+      if (!wegStill) { sparkle((b.x + 1) * T, (b.y + 1) * T); sfx('build'); toast(t('w_offen', { b: bn(b) })); } V() && V().changed('b', b); emit('event', { type: 'wegDa', b }); }
     else if (!b.ohneWeg && !at && !b.keinWeg && !(b.closed && b.t === 'rathaus')) { b.keinWeg = 1; V() && V().changed('b', b); }
     else if (b.keinWeg && at) { delete b.keinWeg; V() && V().changed('b', b); } }
-  if (n) { hire(); if (S.b.some(b => DB(b).cap)) placeWaiting(true); } }
+  wegStill = 0; if (n) { hire(); if (S.b.some(b => DB(b).cap)) placeWaiting(true); } }
 const wartetWeg = () => S.b.filter(b => b.ohneWeg);
 
 function whyNot(tp, x, y) { const d = PD(tp); if (!d) return ''; if (S.stage < d.tier) return 's_needStage'; if ((d.rights || 0) > S.rights) return 's_needRights'; if (canPlace(tp, x, y)) return S.gold < d.cost ? 's_no_geld' : '';
@@ -1683,6 +1691,7 @@ const fiNeed = (b, lvNew) => BDEF[b.t].lvs ? Math.min(lvNew + 1, BDEF[b.t].lvs.l
 const firmaL = (b, lv) => { const L = FIRMA_LV[lv], F = FIRMA[b.t]; if (!L || !F) return null; const k = F.k || 1; return { cost: Math.round(L.cost * k / 50) * 50, inc: L.inc * k }; };
 const firmaOwner = b => { const F = b.firma; if (!F) return null; return (F.owner && personById(F.owner)) || (b.betrieb === 'pacht' ? personById(b.paechter) : null); };   // Firma auf Pacht-Laden gehört dem, der führt
 const firmaInc = b => { const F = b.firma, L = F && (firmaL(b, F.lv - 1) || FIRMA_LV[F.lv - 1]); return L ? L.inc : 0; };
+const firmaVor = (b, lv) => { const L = firmaL(b, lv - 1); return L ? L.inc * (firmaLage(b, lv).a * FIRMA_VAR - FIRMA_FIX) * ECO : 0; };   /* 49-FIRMA: ehrliche Vorschau G/Tag */
 const firmaFix = b => firmaInc(b) * FIRMA_FIX * ECO;   // Fixkosten in G je Tag
 const firmaEin = b => { let c = 0; for (let i = 0; i < (b.firma ? b.firma.lv : 0); i++) c += (firmaL(b, i) || { cost: 0 }).cost; return c; };
 const ydayOk = days => { const wd = (S.day + 6) % 7; return !days || days === 'all' ? true : days === 'mofr' ? wd < 5 : days === 'mosa' ? wd < 6 : days === 'frso' ? wd >= 4 : days === 'frsoS' ? wd >= 4 || season() === 1 : true; };   /* 32-GROSS: Jahrmarkt Fr–So (Stufe 2: im Sommer täglich) */
@@ -1847,11 +1856,12 @@ function firmaMig() { if (S.flags.firma26) return; S.flags.firma26 = 1; let alt 
 // Straße entfernen: welche Gebäude verlieren dadurch ihren Anschluss?
 function roadLoss(tiles) { const old = tiles.map(([x, y]) => terrain[y * MW + x]); const G0 = BDEF.road_remove.terr != null ? BDEF.road_remove.terr : TER.GRASS;
   for (const [x, y] of tiles) { const k = terrain[y * MW + x]; if (k === TER.BRUECKE || k === TER.STEG) terrain[y * MW + x] = TER.WATER; else if (istStr(k) || istFw(k)) terrain[y * MW + x] = G0; }   // WEG
-  const lost = S.b.filter(b => { const d = DB(b); if (!needRoad(d) || b.closed && b.t !== 'rathaus') return false; const [dx, dy] = doorOf(b); return !atRoad(dx, dy); });
+  const lost = S.b.filter(b => { const d = DB(b); if (!needRoad(d) || b.closed && b.t !== 'rathaus') return false; return !wegAn(b); });   /* 49-FIRMA */
   tiles.forEach(([x, y], i) => { terrain[y * MW + x] = old[i]; });
-  const before = new Set(S.b.filter(b => { const d = DB(b); if (!needRoad(d)) return false; const [dx, dy] = doorOf(b); return atRoad(dx, dy); }).map(b => b.id));
+  const before = new Set(S.b.filter(b => { const d = DB(b); if (!needRoad(d)) return false; return wegAn(b); }).map(b => b.id));
   return lost.filter(b => before.has(b.id)); }
-function fixRoad(b) { b.moving = 1; buildOcc(); const rq0 = rotG; rotG = rotOf(b); /* DREH */ const pl = roadPlan(b.t, b.x, b.y); delete b.moving; buildOcc(); rotG = rq0; pcache.k = ''; return pl ? buildRoad(pl) : false; }
+function wegPlan(b) { b.moving = 1; buildOcc(); const rq0 = rotG; rotG = rotOf(b); /* DREH */ const pl = roadPlan(b.t, b.x, b.y); delete b.moving; buildOcc(); rotG = rq0; pcache.k = ''; return pl; }   /* 49-FIRMA */
+function fixRoad(b) { const pl = wegPlan(b); return pl ? buildRoad(pl) : false; }
 function investDay() { /* 34-KREATIV */ if (KRA()) return;   // Investor kommt mit eigenem Kapital: er zahlt den ganzen Bau, der Spieler wählt nur den Platz
   if (S.gruend || (S.post || []).some(x => x.gruend && !x.done) || (window.BAUANTRAG && BAUANTRAG.belegt()) || S.people.length < 12 || S.day - (S.investD || -9) < 5) return;   // BAUANTRAG
   if (R() > 0.08 + Math.min(0.25, S.ansehen / 1200)) return;
@@ -2691,6 +2701,7 @@ function buildingInfo(b) {
   if (d.lease && !b.closed) { if (b.betrieb !== 'stadt' && !(b.eigen && b.betrieb === 'pacht')) o.actions.push({ id: 'stadt', label: b.betrieb === 'pacht' ? ftx('Pacht kündigen', 'End the lease') : t('s_btnStadt'), fn: () => setBetrieb(b, 'stadt') });   /* FIRMA26: klarer Name; eigener Laden (BAUANTRAG) kann nicht gekündigt werden */ if (b.betrieb === 'stadt') o.actions.push({ id: 'pacht', label: t('s_btnPacht'), fn: () => setBetrieb(b, 'pacht') }); }
   if (d.cap && d.miete && (S.flags.mieteOk || S.flags.free || (S.story && S.story.done.zuzug) || !window.STORY)) { o.rent = { lv: rentLv(b), unmut: +rentUnmut(b).toFixed(2), opts: RENT.map((f, i) => ({ lv: i, label: t('s_rent' + i), g: Math.round(d.miete * f), hint: t('s_rentH' + i) })), set: i => setRent(b, RENT[i]) }; }
   if (d.lease && d.gewinn && !b.eigen && (b.betrieb === 'pacht' || b.betrieb === 'leer')) { o.pachtSel = { lv: pachtLv(b), warn: (() => { const pp = personById(b.paechter); return pp ? (pp.pachtNot || 0) >= 3 : false; })(), opts: (() => { const st = bStat(b) || {}, cur = PACHT[pachtLv(b)], live = b.betrieb === 'pacht' && (st.inD || 0) > 0; return PACHT.map((f, i) => ({ lv: i, label: t('s_pacht' + i), g: Math.max(0, Math.round(live ? (st.inD || 0) * f / cur - (st.upD || 0) : d.gewinn * 0.55 * f / MONTH_DAYS * taxW() * ECO)), hint: t('s_pachtH' + i) })); })(), set: i => setPacht(b, i) }; }   // 31-PACHT
+  if (window.WARN49) try { WARN49.zeilen(b, o); } catch (e) { console.warn('49-FIRMA', e); }   /* 49-FIRMA: ein Hinweis-Kasten statt drei Sätzen */
   return o;
 }
 
@@ -2767,7 +2778,7 @@ function boot(state, fresh) {
   genMap(); saveTer();
   if (window.FLAECHE) { FLAECHE.init(MW, MH, S); if (fresh || !S.b.length) S.flags.flMig = 1; }   // FLAECHE: Flächen laden (neues Spiel: leer)
   if (fresh || !S.b.length) populate(); else { if (S.old1) migrateLots(); flMigrate(); buildOcc(); try { hofMig(); } catch (e) { console.warn('32-HOF mig', e); }   /* 32-HOF: Kuhstall → Kleiner Hof, Herden */ try { firmaMig(); } catch (e) { console.warn('FIRMA26 mig', e); }   /* FIRMA26 */ try { for (const b of S.b) if (DB(b).rooms) gastCalc(b); } catch (e) { console.warn('28-GAST mig', e); }   /* 28-GAST: alte Stände sofort ehrlich */ pqDreh(); for (const p of S.people) { P().init(p); if (p.st === 'walk') { p.st = 'out'; p.act = { type: 'warten', until: 0 }; } } for (const q of S.queue) for (const m of q.members) P().init(m); for (const q of S.queue) if (q.members.some(m => m.bus)) busQ.push(q.id); for (const b of S.b) b.inside = b.inside.filter(id => { const p = personById(id); return p && p.loc === b.id; }); }
-  S.tickOfDay = Math.floor(S.time * TPD); terVer++; wegDirty = 1; hire();   // WEG
+  S.tickOfDay = Math.floor(S.time * TPD); terVer++; wegDirty = 1; wegStill = 1; /* 49-FIRMA: alte Städte still in Ordnung bringen */ hire();   // WEG
   try { famBoot(); } catch (e) { console.warn('FAM', e); }   // FAM
   if (!fresh) try { const n = wishSweep(0, 1); if (n) S.flags.wishFix = (S.flags.wishFix || 0) + n; } catch (e) { console.warn('WUNSCH', e); }   // WUNSCH: alter Spielstand – offene Wünsche, die schon erfüllt sind, schließen
   try { if (window.TALENT) TALENT.attach(talHostObj()).migrate(); } catch (e) { console.warn('TALENT', e); }   /* TALENT */
@@ -2788,7 +2799,7 @@ const SIMAPI = window.SIM = { _heimFrist: () => heimFristDay(), /* 32-NAH3 */ ab
   get fogK() { /* 34-KREATIV */ if (KRA() && KREATIV.nebel() != null) return KREATIV.nebel(); const k = clamp(1.45 - S.herz / 100 * 1.25, 0.2, 1.4); return window.K3FIN ? K3FIN.fogK(k) : k; /* K3-P7: Nebel-Hebel */ }, set side(v) { SIDE = v; pathCache.clear(); }, setzeLeute, freieWohnungen: () => batch(freeUnits), /* 34-KREATIV */
   pDirty, resOf, jobOf, batch,   // TEMPO
   bauaFertig, bauaPacht,   // BAUANTRAG
-  hilfeChoices, jobSetzen(p, b) { const o = bOf(p.job); if (!b || (o && o.paechter === p.id)) return false; p.job = b.id; pDirty(); if (o) o.staff = jobOf(o.id).length; b.staff = jobOf(b.id).length; P().init(p); P().relief(p, 15); p.why = p.why.filter(w => w.k !== 'arbeitslos' && w.k !== 'jobweg'); P().mem(p, 'job', { t: b.t }); if (!S.fresh) emit('event', { type: 'hired', p, b }); return true; },   /* 28-STELLE */ wctx: p => wctx(p), hilfeCheck: p => hilfeCheck(p, wctx(p)), unlocked, ter, isRoad, canPlace, canPaint, paint, malListe, terZurueck, dekoGeld, dekoWeg, dekoZurueck, flZurueck, geldBuchen, /* 42-FLAECHE */ wasserSchutz /* 29-WASSER */, lageInfo, lageMap, lageSources, lageOf, AUS, AUK, AURA, GW, GRP, homeGroup, grpFeel, auPhrase, doorOf, DB, PD, get rot() { return rotG; }, setRot(r) { rotG = r === true ? 1 : (r | 0) & 3; return rotG; }   /* DREH: 0–3 */, bestRot, rotOf, bOf, addP, sfx, dayLight, step, save, whyNot, clampGhost, cineTick, ghostWish, unitMask, upgrade, upgradePlan, relocEnd() { moveCancel(); }, get relocating() { return movingB() ? 1 : 0; }, moveStart, moveCancel, moveTo, moveCost, get movingB() { return movingB(); }, DB, bn, nextLv, schoolFor, gruendChoices, get vans() { return vans; }, get bus() { return bus; }, dayRate() { return Math.round(netRate()); }, rateT() { return Object.assign({ rent: 0, biz: 0, pacht: 0, foer: 0, sale: 0, up: 0, firma: 0, lohn: 0, zins: 0, kredit: 0 }, S.rateT || {}); }, secRate() { return netRate() * Math.max(1, S.speed || 1) / DAY_SEC; }, bStat, flStat,   /* STAT */ betriebe,   /* FIRMEN */ wealthOf, takeLoan, repayLoan /* TILG */, setBankRate, LVA, artOf, KOMBO, KOMBO_P, komboOf, komboAt, W1IDS, gastDay, gastCalc /* 28-GAST */, bankLv, objToB, fell, objOk, OBJB, bToObj, fellB, WOOD, NATB, get bankB() { return bankB(); }, get bankRate() { return S.bankRate || 'mittel'; }, get loan() { return S.loan || null; }, loanLimit, bankOn, BANK_R, firmaUp, firmaMult, FIRMA, FIRMA_LV, firmaL, firmaBuy, firmaBuyCost, firmaAntragDay, firmaInfo, firmaKann, firmaSchritt, firmaLage, firmaWerbung, /* FIRMA26 */ roadLoss, fixRoad, LOHN_TAX, roadPlan, buildRoad, canPlaceWeg, placeMitWeg, moveMitWeg /* 29-H1 */, mitSelbst, get wegSelbst() { return wegSelbst(); }, setWegSelbst(v) { try { localStorage.setItem('fogwick_wegSelbst', v ? '1' : '0'); } catch (e) { /* egal */ } rpMemo.k = ''; return wegSelbst(); } /* 31-WUNSCH2 */, get diff() { return S.diff || 'normal'; }, paintCost, treesAt, wegPruefen, wartetWeg, istStr, get terVer() { return terVer; }, RP_MAX,   /* WEG */ endMonth, get cars() { return carList; }, tpSign, litLevel, antragChoices, levelUp, coverOf, coverCount, reqLock, wohnSit, nm, isOpen, shiftOf, workDay, personById, bubble, seeSpot, standSpot, pathFor, findPath, sell, joinEvent, busStop, moodBase, note, season, calendar, snowLies: () => (S.snow || 0) >= 0.3, get snow() { return S.snow || 0; }, get snowing() { return (S.snowT || 0) > 0; },   /* 28-WINTER */ followPos, emit, rentOf, perf, groupsOf,
+  hilfeChoices, jobSetzen(p, b) { const o = bOf(p.job); if (!b || (o && o.paechter === p.id)) return false; p.job = b.id; pDirty(); if (o) o.staff = jobOf(o.id).length; b.staff = jobOf(b.id).length; P().init(p); P().relief(p, 15); p.why = p.why.filter(w => w.k !== 'arbeitslos' && w.k !== 'jobweg'); P().mem(p, 'job', { t: b.t }); if (!S.fresh) emit('event', { type: 'hired', p, b }); return true; },   /* 28-STELLE */ wctx: p => wctx(p), hilfeCheck: p => hilfeCheck(p, wctx(p)), unlocked, ter, isRoad, canPlace, canPaint, paint, malListe, terZurueck, dekoGeld, dekoWeg, dekoZurueck, flZurueck, geldBuchen, /* 42-FLAECHE */ wasserSchutz /* 29-WASSER */, lageInfo, lageMap, lageSources, lageOf, AUS, AUK, AURA, GW, GRP, homeGroup, grpFeel, auPhrase, doorOf, DB, PD, get rot() { return rotG; }, setRot(r) { rotG = r === true ? 1 : (r | 0) & 3; return rotG; }   /* DREH: 0–3 */, bestRot, rotOf, bOf, addP, sfx, dayLight, step, save, whyNot, clampGhost, cineTick, ghostWish, unitMask, upgrade, upgradePlan, relocEnd() { moveCancel(); }, get relocating() { return movingB() ? 1 : 0; }, moveStart, moveCancel, moveTo, moveCost, get movingB() { return movingB(); }, DB, bn, nextLv, schoolFor, gruendChoices, get vans() { return vans; }, get bus() { return bus; }, dayRate() { return Math.round(netRate()); }, rateT() { return Object.assign({ rent: 0, biz: 0, pacht: 0, foer: 0, sale: 0, up: 0, firma: 0, lohn: 0, zins: 0, kredit: 0 }, S.rateT || {}); }, secRate() { return netRate() * Math.max(1, S.speed || 1) / DAY_SEC; }, bStat, flStat,   /* STAT */ betriebe,   /* FIRMEN */ wealthOf, takeLoan, repayLoan /* TILG */, setBankRate, LVA, artOf, KOMBO, KOMBO_P, komboOf, komboAt, W1IDS, gastDay, gastCalc /* 28-GAST */, bankLv, objToB, fell, objOk, OBJB, bToObj, fellB, WOOD, NATB, get bankB() { return bankB(); }, get bankRate() { return S.bankRate || 'mittel'; }, get loan() { return S.loan || null; }, loanLimit, bankOn, BANK_R, firmaUp, firmaMult, FIRMA, FIRMA_LV, firmaL, firmaVor, firmaBuy, firmaBuyCost, firmaAntragDay, firmaInfo, firmaKann, firmaSchritt, firmaLage, firmaWerbung, /* FIRMA26 */ roadLoss, fixRoad, LOHN_TAX, roadPlan, buildRoad, canPlaceWeg, placeMitWeg, moveMitWeg /* 29-H1 */, mitSelbst, get wegSelbst() { return wegSelbst(); }, setWegSelbst(v) { try { localStorage.setItem('fogwick_wegSelbst', v ? '1' : '0'); } catch (e) { /* egal */ } rpMemo.k = ''; return wegSelbst(); } /* 31-WUNSCH2 */, get diff() { return S.diff || 'normal'; }, paintCost, treesAt, wegPruefen, wartetWeg, wegFelder, seitWeg, wegAn, zugangAb, needRoad, wegPlan, /* 49-FIRMA */ istStr, get terVer() { return terVer; }, RP_MAX,   /* WEG */ endMonth, get cars() { return carList; }, tpSign, litLevel, antragChoices, levelUp, coverOf, coverCount, reqLock, wohnSit, nm, isOpen, shiftOf, workDay, personById, bubble, seeSpot, standSpot, pathFor, findPath, sell, joinEvent, busStop, moodBase, note, season, calendar, snowLies: () => (S.snow || 0) >= 0.3, get snow() { return S.snow || 0; }, get snowing() { return (S.snowT || 0) > 0; },   /* 28-WINTER */ followPos, emit, rentOf, perf, groupsOf,
   audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { } },
 };
 SIMAPI.wetterLauf = wetterLauf; SIMAPI.wxWurf = wxWurf;   /* 33-KRAFT: Vorschau */
