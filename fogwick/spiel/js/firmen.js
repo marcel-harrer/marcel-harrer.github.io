@@ -7,7 +7,7 @@
 // Ja/Nein und Vorlauf, Nein kostet nichts.
 // Spielstand: S.fi29 = { v, n, l: [{ id, name, own (0 = Stadt, sonst Person-ID), logo, mem: [bid], gd, pa: [{ f, ab }] }], ask: [], bd, ad }
 //             b.firma.fid = Firmen-ID · p.rentAuf = 1 (arbeitet noch trotz Rente, nur Anzeige)
-// Schnittstelle: window.FIRMEN = { menu, hud, frei, ideen, raus, aufloesen, einsatz, icon, /* 32-FIRMA */ liste, ofB, info, kann, stufeOk, npcOk, choices, tab, gleich, partnerOf, erbeJung, rentAufT, dbg }
+// Schnittstelle: window.FIRMEN = { menu, alleP, /* 51 */ hud, frei, ideen, raus, aufloesen, einsatz, icon, /* 32-FIRMA */ liste, ofB, info, kann, stufeOk, npcOk, choices, tab, gleich, partnerOf, erbeJung, rentAufT, dbg }
 (() => {
 'use strict';
 if (!window.G || !window.SIM) return;
@@ -274,7 +274,7 @@ function css32() { if (document.getElementById('fi32-css')) return; const s = do
   + '@media (orientation:landscape) and (max-height:520px){#sheet .fi-tabs button{min-height:36px}#sheet .fi-lgw{grid-template-columns:repeat(12,minmax(0,1fr))}#sheet .fi-lgw button{min-height:40px}#sheet .fi-lgw img{width:24px;height:24px}}';
   s.textContent += '#sheet.kfi32{--fz:var(--fzg, 1)}'   /* 32-FIRMA: Grundgrößen wie die Gebäudekarte (Zeilen 16–17 px), „Größere Schrift“ aus dem Hauptmenü ×1,18 */
     + '#sheet.kfi32 .lad-tabs button{font-size:calc(16px * var(--fz));min-height:calc(44px * var(--fz))}#sheet.kfi32 .fi-tabs b{font-size:calc(13px * var(--fz))}'
-    + '#sheet.kfi32 .fi-h{font-size:calc(16px * var(--fz));line-height:1.3}#sheet.kfi32 .fi-k b{font-size:calc(20px * var(--fz))}#sheet.kfi32 .fi-k small{font-size:calc(15px * var(--fz))}#sheet.kfi32 .fi-lg{width:40px;height:40px}'
+    + '#sheet .fi-kz{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:2px 0 4px}#sheet .fi-kz span{display:flex;flex-direction:column;align-items:center;background:#fff6da;border:2px solid #d8b878;border-radius:6px;padding:3px 2px;min-width:0}#sheet .fi-kz b{font-size:calc(20px * var(--fz));line-height:1.1}#sheet .fi-kz small{font-size:calc(14px * var(--fz));line-height:1.15;white-space:nowrap}@media(max-height:460px){#sheet .fi-kz{grid-template-columns:repeat(6,1fr)}}#sheet.kfi32 .fi-h{font-size:calc(16px * var(--fz));line-height:1.3}#sheet.kfi32 .fi-k b{font-size:calc(20px * var(--fz))}#sheet.kfi32 .fi-k small{font-size:calc(15px * var(--fz))}#sheet.kfi32 .fi-lg{width:40px;height:40px}'
     + '#sheet.kfi32 .fi-r{min-height:calc(58px * var(--fz))}#sheet.kfi32 .fi-r b{font-size:calc(17px * var(--fz))}#sheet.kfi32 .fi-r small{font-size:calc(14px * var(--fz))}#sheet.kfi32 .fi-r em{font-size:calc(16px * var(--fz))}#sheet.kfi32 .fi-r img{width:36px;height:36px}'
     + '#sheet.kfi32 .fi-sh{font-size:calc(16px * var(--fz))}#sheet.kfi32 .fi-sh small{font-size:calc(13px * var(--fz))}#sheet.kfi32 .fi-id p{font-size:calc(16px * var(--fz))}#sheet.kfi32 .fi-in{font-size:calc(18px * var(--fz))}'
     + '#sheet.kfi32 .fi-bt button{flex:0 1 auto;font-size:calc(16px * var(--fz));min-height:calc(44px * var(--fz));padding:2px 14px}#sheet.kfi32 .fi-bt button[data-fa="zur"]{min-height:40px;padding:2px 12px}#sheet.kfi32 .fi-mn button{font-size:calc(15px * var(--fz))}'
@@ -302,7 +302,7 @@ const istF = b => !!safe(() => SIM.FIRMA[b.t], null);
 const pn = () => safe(() => (window.player && player() || {}).name, '') || '';
 const led = g => safe(() => { const T = S().ledger.today; T.s_l_bau = (T.s_l_bau || 0) + g; });
 let frT = 0, frV = null;
-function frei() { const d = D(); if (!d) return { ok: false, t: '' }; if (d.frei) return { ok: true };
+function frei() { const d = D(); if (!d) return { ok: false, t: '' }; if (d.frei || window.KREATIV && KREATIV.an /* 51 */) return { ok: true };
   const now = performance.now(); if (frV && now - frT < 1500) return frV; frT = now; if (!d.mig) migrate();
   const alt = stadtL().length > 0, ok = alt || (ab2() && (d.l.length > 0 || S().b.some(b => istF(b) && !b.closed && b.betrieb === 'stadt' && (b.lv || 1) >= need1(b))));
   if (ok) { d.frei = 1; frV = null; if (!alt) { d.frNeu = 1; const n = pn(); if (!d.f32a)   /* nach dem Neuanfang genügt Rosies Brief „Neuer Anfang“ */
@@ -427,9 +427,14 @@ function bRow(o, b, F) { const fm = ofB(b), g = Math.round((o.plusTag || 0) + (o
   if (act(b, 'stadt') && b.betrieb === 'pacht') bt.push('<button class="ghost" data-ba="stadt" data-b="' + b.id + '">' + esc(L('Pacht kündigen', 'End the lease')) + '</button>');
   if (fm && !fm.own && act(b, 'pacht')) hin.push(L('Verpachten geht erst ohne Firma.', 'Leasing out only works without a company.'));
   return h + '<div class="fi-mn">' + bt.join('') + (hin.length ? '<p class="fi-h">' + esc(hin.join(' · ')) + '</p>' : '') + '</div>'; }
+// 51: Kreativmodus – Zahlen aller Betriebe und Firmen auf einen Blick, „Alle verpachten“
+function kopfK(R) { if (!(window.KREATIV && KREATIV.an)) return ''; const ld = S().b.filter(b => DB(b).lease && !b.closed), n = m => ld.filter(b => b.betrieb === m).length, fi = S().b.filter(b => b.firma), erg = Math.round(R.reduce((s, o) => s + (o.plusTag || 0) + (o.firmaTag || 0), 0)), fz = fi.filter(b => b.firma.ws >= 1).length; let of = 0; for (const b of S().b) { const d = DB(b); if (d.jobs && !b.closed) of += Math.max(0, d.jobs - (b.staff || 0)); }
+  const z = [[ld.length, L('Läden', 'Shops')], [n('pacht'), L('verpachtet', 'leased')], [n('stadt') + n('leer'), L('ohne Pächter', 'no tenant')], [fi.length, L('Firmen', 'Companies')], [fz, L('in Not', 'in trouble')], [of, L('freie Stellen', 'open jobs')]];
+  return kp('<div class="fi-kz">' + z.map(x => '<span><b>' + fmt(x[0]) + '</b><small>' + esc(x[1]) + '</small></span>').join('') + '</div><p class="fi-h">' + esc(fill(L('Alle Betriebe zusammen: {g} G/Tag für die Stadt', 'All businesses together: {g} G/day for the town'), { g: sg(erg) })) + '</p><div class="fi-bt"><button class="pri" data-ka="1"' + (n('stadt') + n('leer') ? '' : ' disabled') + '>' + esc(L('Alle verpachten', 'Lease out all')) + '</button></div>'); }
+function alleP() { const r = safe(() => SIM.selbstPacht(true), null); cache.k = ''; IC.k = ''; if (r) toast(r.n ? fill(L('{n} Läden haben jetzt einen Pächter.', '{n} shops now have a tenant.'), r) + (r.rest ? ' ' + fill(L('Für {n} fehlen noch Leute.', '{n} still lack people.'), { n: r.rest }) : '') : L('Gerade ist niemand frei, der einen Laden übernehmen kann.', 'Nobody is free to take over a shop right now.')); }
 function vBetr() { liste(); const R = safe(() => SIM.betriebe(), []) || [];
   const it = R.filter(o => !o.eigen && (o.art === 'stadt' || o.art === 'firma_stadt' || o.art === 'pacht' || o.art === 'firma_bew')).map(o => { const b = bOf(o.id); return b ? { b, h: bRow(o, b) } : null; }).filter(Boolean);
-  return '<div class="fi-l body" id="ladl">' + (it.length ? grpV(it) : leer(L('Noch keine Betriebe. Bau einen Laden – dann steht er hier.', 'No businesses yet. Build a shop and it shows up here.'))) + '</div>'; }
+  return kopfK(R) + '<div class="fi-l body" id="ladl">' + (it.length ? grpV(it) : leer(L('Noch keine Betriebe. Bau einen Laden – dann steht er hier.', 'No businesses yet. Build a shop and it shows up here.'))) + '</div>'; }
 function vFir() { const R = liste().filter(x => !x.own), F = frei(), voll = stadtL().length >= CFG.stadtMax, sum = R.reduce((s, x) => s + x.erg, 0);
   const hin = !F.ok ? F.t : voll ? L('Schon 3 Firmen – neue Betriebe nimmst du in eine Firma auf (Firma antippen, dann „+“).', 'Already 3 companies – add new businesses to one of them (tap a company, then “+”).') : '';
   return kp('<div class="fi-k"><b>' + esc(fill(L('{n} von {m} Firmen', '{n} of {m} companies'), { n: R.length, m: CFG.stadtMax })) + '</b>' + (R.length ? '<small>' + esc(fill(L('zusammen {g} G/Tag', 'together {g} G/day'), { g: sg(sum) })) + '</small>' : '') + '</div>'
@@ -499,6 +504,7 @@ function idee(x) { if (!x) return; const b = x.bid && bOf(x.bid), f = x.fid && f
 function nameV(b) { const lg = logoFor(b, D().n); ansicht = { r: 'fir', k: 'name', bid: b.id, fid: 0, lz: lg.z, lc: lg.c, nm: null }; render(); }
 function onClick(ev) { const T = s => ev.target.closest && ev.target.closest(s); let e; ev.stopPropagation(); if (ev.isTrusted && performance.now() - tOpen < 350) return;
   const inp = host && host.querySelector('.fi-in'); if (inp) ansicht.nm = inp.value;
+  if (T('[data-ka]')) { klick(); alleP(); return render(); }   /* 51 */
   if ((e = T('[data-zg]'))) { klick(); return zeige(+e.dataset.zg); }
   if ((e = T('[data-fp]'))) { klick(); return akte(+e.dataset.fp); }   /* 32-PORTRAIT */
   if ((e = T('[data-lz]'))) { ansicht.lz = +e.dataset.lz; klick(); return render(); }
@@ -543,7 +549,7 @@ function menu(o) { o = o || {}; if (!window.ui || !ui._sheet || !S()) return; co
   let sc0 = 0; if (zgM && (o.keep || (!o.fid && !o.r && performance.now() - zgM.t < 60000))) { ansicht = zgM.a; sc0 = zgM.a.sc || 0; o = { keep: 1 }; } zgM = null;   /* 32-FIRMA: nach „Zeigen“ an derselben Stelle */
   if (o.fid && fOf(o.fid)) ansicht = { r: fOf(o.fid).own ? 'andere' : 'fir', k: 'karte', fid: o.fid }; else if (o.r && RT[o.r]) ansicht = { r: o.r, k: 'liste' }; else if (!o.keep || !ansicht.r) ansicht = { r: stadtL().length ? 'fir' : 'betr', k: 'liste' };
   tOpen = performance.now(); const nI = ideen().length;
-  ui._sheet('firmen', '<h2>' + esc(L('Deine Firmen', 'Your companies')) + '</h2><div class="lad-tabs fi-tabs" role="tablist">' + Object.keys(RT).map(k => '<button class="ghost" role="tab" data-rt="' + k + '">' + esc(L(RT[k][0], RT[k][1])) + (k === 'ideen' ? ' <b>' + nI + '</b>' : '') + '</button>').join('') + '</div><div class="lad-wrap t-fi29"><div class="fi29in"></div></div>', null, 'kfit klad kfi32');
+  ui._sheet('firmen', '<h2>' + esc(window.KREATIV && KREATIV.an ? L('Firmen & Betriebe', 'Companies & businesses') : L('Deine Firmen', 'Your companies')) + '</h2><div class="lad-tabs fi-tabs" role="tablist">' + Object.keys(RT).map(k => '<button class="ghost" role="tab" data-rt="' + k + '">' + esc(L(RT[k][0], RT[k][1])) + (k === 'ideen' ? ' <b>' + nI + '</b>' : '') + '</button>').join('') + '</div><div class="lad-wrap t-fi29"><div class="fi29in"></div></div>', null, 'kfit klad kfi32');
   const s = document.getElementById('sheet'); /* 32-SCHRIFT: Größe kommt zentral über --fzg (ui.js SCHRIFT) */ host = s.querySelector('.fi29in'); host.addEventListener('click', onClick);
   s.querySelector('.fi-tabs').onclick = ev => { const b = ev.target.closest('[data-rt]'); if (!b || (ev.isTrusted && performance.now() - tOpen < 350)) return; klick(); ansicht = { r: b.dataset.rt, k: 'liste' }; render(); };
   render(); if (sc0) { let n = 0; const sc = () => { const l = host && host.querySelector('#ladl'); if (!l || !l.isConnected) return; l.scrollTop = sc0; if (Math.abs(l.scrollTop - sc0) > 2 && n++ < 30) requestAnimationFrame(sc); }; sc(); setTimeout(sc, 120); } }
@@ -558,6 +564,6 @@ let sv = null;
 function tag() { const s = S(); if (!s) return; if (sv !== s) { sv = s; cache.k = ''; } migrate(); sync(false); safe(askDay); safe(kaufDay); safe(() => rentDay(false)); cache.k = ''; IC.k = ''; /* 32-FIRMA */ safe(frei); if (host && host.isConnected && window.ui && ui.open === 'firmen') safe(render); }
 const boot = () => { if (!G.on) return setTimeout(boot, 200); G.on('event', e => { if (!e || !S()) return; if (e.type === 'day') safe(tag); else if (e.type === 'firma' || e.type === 'firmaEnde') { safe(() => { migrate(); sync(false); cache.k = ''; }); } }); safe(() => { if (S() && S().b) migrate(); }); };
 boot();
-window.FIRMEN = { menu, hud, frei, ideen, raus, aufloesen, einsatz, icon, anschl, abkop, anL, anKost, umbenennen, stift, /* 32-NAME */ neuAnfang, neuAnfrage, /* 32-FIRMA */ liste, ofB, info, kann, stufeOk, npcOk, choices, tab, gleich, partnerOf, erbeJung, rentAufT, WAREN, CFG, logo, merge: mergeStadt, loesen, anfragen, uebernehmen,
+window.FIRMEN = { menu, alleP, /* 51 */ hud, frei, ideen, raus, aufloesen, einsatz, icon, anschl, abkop, anL, anKost, umbenennen, stift, /* 32-NAME */ neuAnfang, neuAnfrage, /* 32-FIRMA */ liste, ofB, info, kann, stufeOk, npcOk, choices, tab, gleich, partnerOf, erbeJung, rentAufT, WAREN, CFG, logo, merge: mergeStadt, loesen, anfragen, uebernehmen,
   dbg: { sync: () => { sync(false); cache.k = ''; }, migrate, rentDay, askDay, stark, D, setZiel: id => { ziel = id; }, partner: (a, b) => partner(fOf(a), fOf(b), 0), kaufDay: () => { D().kd = -99; kaufDay(); }, kaufChoices, fusionBrief: () => { D().ad = -99; D().bd = -99; askDay(); } } };
 })();
