@@ -94,6 +94,12 @@ void main() {
   vec4 pv = texelFetch(tCR, ci, 0); int fl = int(pv.a * 255.0 + 0.5); if (fl == 0) { o = vec4(0.0); return; }
   vec3 f = pv.rgb * pv.rgb;
   vec4 a0 = texelFetch(tA0, p, 0), a1 = texelFetch(tA1, p, 0), a3 = texelFetch(tA3, p, 0);
+  /* 46-HD: feiner Punkt und normaler Punkt gehören an Umrissen zu verschiedenen Dingen (feiner Boden im Punkt einer Baumkrone oder umgekehrt). Dann Licht, Schatten und
+     Rest vom nächsten Nachbarn der passenden Art nehmen – sonst steht um jedes feine Ding eine Treppe aus groben Kästchen im falschen Licht. */
+  { int kd0 = (int(texelFetch(tNOF, p, 0).r * 255.0 + 0.5) >> 3) & 3, want = fl < 255 ? 2 : 1;
+    if (kd0 != 0 && kd0 != want) { ivec2 dq = ivec2((X2 - x * K) * 2 < K ? -1 : 1, (Y2 - y * K) * 2 < K ? -1 : 1), mx0 = ivec2(uView.x - 1, uView.y - 1);
+      for (int q = 0; q < 5; q++) { ivec2 pd = clamp(p + (q == 0 ? ivec2(dq.x, 0) : q == 1 ? ivec2(0, dq.y) : q == 2 ? dq : q == 3 ? ivec2(-dq.x, 0) : ivec2(0, -dq.y)), ivec2(0), mx0);
+        if (((int(texelFetch(tNOF, pd, 0).r * 255.0 + 0.5) >> 3) & 3) == want) { a0 = texelFetch(tA0, pd, 0); a1 = texelFetch(tA1, pd, 0); a3 = texelFetch(tA3, pd, 0); break; } } } }
   if (a3.z > 0.0) { vec3 s = uSNA * a3.w; s.b *= 1.03; f += (s - f) * a3.z; }
   vec3 c;
   if (fl < 255) { vec2 sv = texelFetch(tCS, ci, 0).rg; c = f * (uAmb * (sv.g * a0.a) + uSun * (sv.r * a1.a) + a1.rgb) + a0.rgb; }
@@ -107,7 +113,7 @@ void main() {
   }
   int qx = x + uCam.z, qy = y + uCam.w; ivec2 j = ivec2(qx >> 2, qy >> 2); float tx = float(qx & 3) * 0.25, ty = float(qy & 3) * 0.25;
   vec4 fg = mix(mix(texelFetch(tFOG, j, 0), texelFetch(tFOG, j + ivec2(0, 1), 0), ty), mix(texelFetch(tFOG, j + ivec2(1, 0), 0), texelFetch(tFOG, j + ivec2(1, 1), 0), ty), tx);
-  int nofz = int(texelFetch(tNOF, p, 0).r * 255.0 + 0.5), zc = uSW == 1 ? nofz & 7 : 0; bool nofB = uSW == 1 ? nofz >= 128 : nofz > 0;
+  int nofz = int(texelFetch(tNOF, p, 0).r * 255.0 + 0.5), zc = uSW == 1 ? nofz & 7 : 0; bool nofB = nofz >= 128;
   float fd = fg.r; if (fd <= 0.003 || nofB) fd = 0.0;
   vec4 m = vec4(0.0, 0.0, 0.0, 1.0); float sf = 0.0;
   bool figM = mk > 0.002 && mk < 0.006; if (figM) zc = 0;   /* 45-NEBEL: hinter fein gezeichneten Figuren liegt Boden – voller Nebel bis an die Figur heran (kein freier Rand) */
@@ -281,7 +287,7 @@ function draw(Q) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, R.fbo); gl.viewport(0, 0, VW, VH); gl.bindVertexArray(R.vao); if (MESS) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); } gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     ST.up = ST.up * 0.9 + (performance.now() - ta) * 0.1; }
   // 5) je Bild: normales Bild, Masken, Nebel, Leuchten
-  const t2 = performance.now(), v = R.V, n = VW * VH; upAll(v.tFR, P.fR, VW, VH); upAll(v.tFG, P.fG, VW, VH); upAll(v.tFB, P.fB, VW, VH); { const sw = P.swb && window.G36 ? G36.sw : null; if (sw) { if (NZ.length < n) NZ = new Uint8Array(R.tw * R.th); const NOF = P.NOF, Z = P.swz; for (let o = 0; o < n; o++) NZ[o] = (NOF[o] ? 128 : 0) | Z[o]; upAll(v.tNOF, NZ, VW, VH); } else upAll(v.tNOF, P.NOF, VW, VH); }   /* 36-GRAFIK: NOF + Höhen-Stufe der Figuren */ upAll(v.tMASK, Q.MASK.length === n ? Q.MASK : Q.MASK.subarray(0, n), VW, VH);
+  const t2 = performance.now(), v = R.V, n = VW * VH; upAll(v.tFR, P.fR, VW, VH); upAll(v.tFG, P.fG, VW, VH); upAll(v.tFB, P.fB, VW, VH); { const sw = P.swb && window.G36 ? G36.sw : null; if (NZ.length < n) NZ = new Uint8Array(R.tw * R.th); const NOF = P.NOF, Z = sw ? P.swz : null, KD = P.KIND;   /* 46-HD: dazu die Art des normalen Punkts (Bit 3–4: 1 Boden, 2 Körper) – Durchgang B holt an Umrissen das Licht vom passenden Nachbarn */ for (let y = 0, o = 0; y < VH; y++) { const wr = (y + cy) * W + cx; for (let x = 0; x < VW; x++, o++) NZ[o] = (NOF[o] ? 128 : 0) | ((KD[wr + x] & 3) << 3) | (Z ? Z[o] : 0); } upAll(v.tNOF, NZ, VW, VH); }   /* 36-GRAFIK: NOF + Höhen-Stufe der Figuren */ upAll(v.tMASK, Q.MASK.length === n ? Q.MASK : Q.MASK.subarray(0, n), VW, VH);
   upAll(R.F.tFOG, fogD.length === fw * fh * 4 ? fogD : fogD.subarray(0, fw * fh * 4), fw, fh);
   const SWq = P.swb && window.G36 ? G36.sw : null, swOn = !!SWq, GZq = P.gz && P.spg ? P.gz : null, A3 = gl.TEXTURE_2D_ARRAY;   /* 36-GRAFIK: Nebel-Puffer nur hochladen, wenn er sich geändert hat */
   if (swOn && (R.swg !== SWq.gen || R.swn !== n)) { R.swg = SWq.gen; R.swn = n; gl.bindTexture(A3, v.tSW); [SWq.be, SWq.bg].forEach((b, li) => gl.texSubImage3D(A3, 0, 0, 0, li, VW, VH, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(b.buffer, 0, n * 4))); if (!GZq) { gl.texSubImage3D(A3, 0, 0, 0, 2, VW, VH, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(SWq.bl.buffer, 0, n * 4)); R.gzk = ''; } }
