@@ -1,0 +1,6 @@
+37-TITEL: So entsteht img/titel/tal_*.png (Stadt im Titelbild, Foto der echten Spielgrafik).
+1. Server auf den Ordner fogwick/ (Port in backen.py, Zeile mit 127.0.0.1) und ein beliebiger Spielstand (Pfad in backen.py).
+2. python3 backen.py stadt.json PRAEFIX '[["dusk",{"w":1600,"h":640,"zoom":2,"fein":2,"zeit":0.77,"x":624,"y":432,"bau":false,"momente":false}]]'
+   baut die Stadt aus stadt.json (stadt.js), setzt Bewohner in alle Häuser (Fensterlicht), blendet Figuren und Autos aus und ruft FOTO.machen.
+3. Ergebnis auf 256 Farben ohne Raster bringen (PIL: quantize(256, method=0, kmeans=3, dither=NONE)) und als img/titel/tal_<tageszeit>.png ablegen.
+title-hd.js: IMG_CX/IMG_TOP/IMG_TOWN sagen, wo im Foto Mitte, oberer Rand und Marktplatz liegen.

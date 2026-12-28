@@ -220,7 +220,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // ---------- Intro ----------
 const intro = { on: false, i: 0, n: 0, typing: false, timer: 0,
   steps: [{ sc: 'letter', key: 'letter', letter: true }, { sc: 'bus', key: 'i2' }, { sc: 'valley', key: 'i3' }, { sc: 'arrive', key: 'i4', who: true }],
-  async start() { this.on = true; AUDIO.level(0, 1.2); INTRO_MUS.start(); $('menu').hidden = true; $('ver').hidden = true; $('sub').hidden = true; $('hud').classList.add('inintro'); $('intro').hidden = false; $('iDots').innerHTML = this.steps.map(() => '<i></i>').join(''); await this.show(0); },
+  async start() { this.on = true; if (!MH.title.ready) await MH.title.build(S.W, S.H); /* 37-TITEL */ AUDIO.level(0, 1.2); INTRO_MUS.start(); $('menu').hidden = true; $('ver').hidden = true; $('sub').hidden = true; $('hud').classList.add('inintro'); $('intro').hidden = false; $('iDots').innerHTML = this.steps.map(() => '<i></i>').join(''); await this.show(0); },
   async show(i) {
     this.i = i; const st = this.steps[i], sc = MH.intro[st.sc]; INTRO_MUS.scene(st.sc);
     veil.show(true); await wait(q.has('fast') ? 0 : 420);
@@ -241,7 +241,7 @@ const intro = { on: false, i: 0, n: 0, typing: false, timer: 0,
   },
   openSeal() { if (!this.sealed) return; this.sealed = false; blip('go'); WA.shot('sfx_brief', 0.8); $('iSeal').classList.add('open'); setTimeout(() => { $('iSeal').hidden = true; $('iLetter').hidden = false; this.text(false); }, 480); },
   next() { if (!this.on) return; if (this.sealed) { this.openSeal(); return; } if (this.typing) { this.text(true); return; } blip(); if (this.i < this.steps.length - 1) this.show(this.i + 1); else go(true); },
-  async stop() { this.on = false; INTRO_MUS.stop(); AUDIO.level(1, 1.5); clearInterval(this.timer); veil.show(true); await wait(300); if (this.cur && this.cur.leave) this.cur.leave(); this.cur = null; S.scene = MH.title; $('intro').hidden = true; $('menu').hidden = false; $('ver').hidden = false; $('sub').hidden = false; $('hud').classList.remove('inintro'); veil.hide(); },
+  async stop() { this.on = false; INTRO_MUS.stop(); AUDIO.level(1, 1.5); clearInterval(this.timer); veil.show(true); await wait(300); if (this.cur && this.cur.leave) this.cur.leave(); this.cur = null; S.scene = MH.titleHD /* 37-TITEL */; $('intro').hidden = true; $('menu').hidden = false; $('ver').hidden = false; $('sub').hidden = false; $('hud').classList.remove('inintro'); veil.hide(); },
 };
 MH.introCtl = intro;
 
@@ -373,13 +373,15 @@ $('bAskYes').addEventListener('click', () => {
 function portrait(id, mood) { try { const c = PEOPLEART.portrait(PEOPLEART.preset('rosi'), mood || 'happy', 48), g = $(id).getContext('2d'); g.clearRect(0, 0, 48, 48); g.drawImage(c, 0, 0); } catch (e) { /* ohne Bild */ } }
 async function buildAll() {
   S.apply(); const L = { W: S.W, H: S.H, portrait: S.H > S.W * 1.1 }; L.hy = Math.round(S.H * (L.portrait ? 0.345 : 0.45));
-  MH.logo.build(MH.logo.size(L));
-  await MH.title.build(S.W, S.H, p => { $('loadBar').style.width = Math.round(p * 100) + '%'; });
+  /* 37-TITEL: Titelbild fein (title-hd.js); das alte Bild (title.js) braucht nur noch der Vorspann und wird erst dort gebaut */
+  MH.title.ready = false; MH.logo.build(MH.logo.size(MH.titleHD.layout(S.hd.W, S.hd.H)));
+  await MH.titleHD.build(S.hd.W, S.hd.H, p => { $('loadBar').style.width = Math.round(p * 100) + '%'; });
+  if (intro.on) await MH.title.build(S.W, S.H);
   if (intro.on && intro.cur) intro.cur.build(S.W, S.H);
   placeSub();
 }
 function placeSub() {
-  const LG = MH.logo, el = $('sub'); if (!LG.sub || !MH.title.L) return; const p = LG.place(S.W, S.H, MH.title.L), k = S.scale, w = LG.sub.w * k, h = LG.sub.h * k;
+  const LG = MH.logo, el = $('sub'), HD = S.hd, TH = MH.titleHD; if (!LG.sub || !TH.L || !HD) return; const p = LG.place(HD.W, HD.H, TH.L), k = HD.scale /* 37-TITEL */, w = LG.sub.w * k, h = LG.sub.h * k;
   el.style.left = (p.x + LG.sub.x) * k + 'px'; el.style.top = (p.y + LG.sub.y) * k + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px';
   let fs = Math.max(11, Math.floor(h * 0.9)); el.style.fontSize = fs + 'px'; while (fs > 10 && el.scrollWidth > w + 1) { fs--; el.style.fontSize = fs + 'px'; }
 }
@@ -391,7 +393,7 @@ async function boot() {
   S.onResize = async () => { veil.show(false); await wait(30); await buildAll(); veil.hide(); };
   await wait(30); await buildAll();
   portrait('cRosie', 'happy'); portrait('cSig', 'happy'); portrait('cWho', 'happy');
-  S.scene = MH.title; $('menu').hidden = false; $('ver').hidden = false; $('sub').hidden = false; placeSub(); veil.hide();
+  S.scene = MH.titleHD /* 37-TITEL */; $('menu').hidden = false; $('ver').hidden = false; $('sub').hidden = false; placeSub(); veil.hide();
   // Vollbild wieder anbieten: Browser erlauben es nur nach einem Tipp
   if (FS.want() && FS.can && !FS.on() && !FS.standalone) { toast(T('fsBack'), 5000); const again = () => { window.removeEventListener('pointerup', again, true); window.removeEventListener('keyup', again, true); if (FS.want() && !FS.on()) FS.enter().then(FS.paint); $('toast').hidden = true; }; window.addEventListener('pointerup', again, true); window.addEventListener('keyup', again, true); }
   const sc = q.get('screen'); if (sc === 'cities') openCities(); else if (sc === 'mode') open('pMode'); else if (sc === 'settings') open('pSet'); else if (sc === 'credits') open('pCred'); else if (sc && sc.startsWith('intro')) { await intro.start(); const n = +sc.slice(5) - 1; if (n > 0) await intro.show(n); if (q.has('full')) intro.text(true); }

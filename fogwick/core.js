@@ -45,7 +45,13 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 MH.u = { clamp, lerp, smooth, hash, vnoise, fbm, cv, hex, bay, IndexMap, bitmap, glow, tint, rgb, mix, tick };
 
 // ---------- Bühne ----------
-const Stage = MH.stage = { canvas: null, g: null, W: 0, H: 0, scale: 1, scene: null, t: 0, frames: 0, ft: [], paused: false, onResize: null };
+const Stage = MH.stage = { canvas: null, g: null, W: 0, H: 0, scale: 1, scene: null, t: 0, frames: 0, ft: [], paused: false, onResize: null, hd: null };
+// 37-TITEL: feine Bühne fürs Titelbild. n Gerätepunkte je Szenen-Punkt (PC 1080p: 2, Handy: 2), kurze Seite der Szene 320–640 Punkte.
+Stage.measureHD = function () {
+  const vw = Math.max(200, window.innerWidth), vh = Math.max(200, window.innerHeight), dpr = Math.max(1, window.devicePixelRatio || 1);
+  let n = Math.max(1, Math.ceil(Math.min(vw, vh) * dpr / 640)); while (Math.max(vw, vh) * dpr / n > 1500) n++;
+  const s = n / dpr; return { W: Math.ceil(vw / s), H: Math.ceil(vh / s), scale: s, n };
+};
 Stage.measure = function () {
   const vw = Math.max(200, window.innerWidth), vh = Math.max(200, window.innerHeight);
   const s = Math.max(1, Math.floor(Math.min(vw / 190, vh / 190)));
@@ -53,6 +59,7 @@ Stage.measure = function () {
 };
 Stage.init = function (canvas) {
   Stage.canvas = canvas; Stage.g = canvas.getContext('2d', { alpha: false });
+  { const h = document.createElement('canvas'); h.id = 'stageHD'; h.setAttribute('aria-hidden', 'true'); h.style.cssText = 'position:fixed;left:0;top:0;image-rendering:pixelated;display:none'; canvas.parentNode.insertBefore(h, canvas.nextSibling); Stage.hd = { canvas: h, g: h.getContext('2d', { alpha: false }), W: 0, H: 0, scale: 1, on: false }; }   /* 37-TITEL */
   Stage.apply();
   let last = performance.now();
   const loop = now => {
@@ -60,17 +67,20 @@ Stage.init = function (canvas) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (Stage.paused || !Stage.scene || !Stage.scene.ready) return;
     Stage.t += dt; Stage.frames++; Stage.ft.push(now); if (Stage.ft.length > 240) Stage.ft.shift();
+    const hd = Stage.scene.hd ? Stage.hd : null; if (!!hd !== Stage.hd.on) { Stage.hd.on = !!hd; Stage.hd.canvas.style.display = hd ? 'block' : 'none'; Stage.canvas.style.visibility = hd ? 'hidden' : ''; }   /* 37-TITEL */
+    if (hd) { hd.g.imageSmoothingEnabled = false; Stage.scene.draw(hd.g, Stage.t, dt, hd.W, hd.H); return; }
     Stage.g.imageSmoothingEnabled = false;
     Stage.scene.draw(Stage.g, Stage.t, dt, Stage.W, Stage.H);
   };
   requestAnimationFrame(loop);
-  let rt = 0; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { const m = Stage.measure(); if (m.W === Stage.W && m.H === Stage.H && m.scale === Stage.scale) return; if (Stage.onResize) Stage.onResize(); }, 180); });
+  let rt = 0; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { const m = Stage.measure(); const m2 = Stage.measureHD(); if (m.W === Stage.W && m.H === Stage.H && m.scale === Stage.scale && m2.W === Stage.hd.W && m2.H === Stage.hd.H) return; if (Stage.onResize) Stage.onResize(); }, 180); });
   document.addEventListener('visibilitychange', () => { last = performance.now(); });
 };
 Stage.apply = function () {
   const m = Stage.measure(); Stage.W = m.W; Stage.H = m.H; Stage.scale = m.scale;
   const c = Stage.canvas; c.width = m.W; c.height = m.H; c.style.width = m.W * m.scale + 'px'; c.style.height = m.H * m.scale + 'px';
   document.documentElement.style.setProperty('--px', m.scale + 'px');
+  if (Stage.hd) { const q = Stage.measureHD(), h = Stage.hd, hc = h.canvas; h.W = q.W; h.H = q.H; h.scale = q.scale; hc.width = q.W; hc.height = q.H; hc.style.width = q.W * q.scale + 'px'; hc.style.height = q.H * q.scale + 'px'; }   /* 37-TITEL */
   return m;
 };
 Stage.fps = function () { const a = Stage.ft; if (a.length < 2) return 0; return (a.length - 1) * 1000 / (a[a.length - 1] - a[0]); };
