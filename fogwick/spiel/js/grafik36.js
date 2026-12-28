@@ -15,7 +15,7 @@
 const A = window.WART; if (!A) return;
 const q = (window.location && location.search) || '';
 const TEILE = ['boden', 'strasse', 'rauch', 'farbe', 'rand', 'licht', 'nebel', 'glanz'], wahl = /[?&]g36=([a-z0-9,]+)/.exec(q), wl = wahl ? wahl[1].split(',') : [];
-const STD = ['boden', 'strasse', 'rauch'];   // seit der Abnahme von Etappe 1 immer an; ?g36=0 schaltet alles ab (nur zum Vergleichen)
+const STD = ['boden', 'strasse', 'rauch', 'farbe', 'rand'];   // seit der Abnahme von Etappe 1 immer an; ?g36=0 schaltet alles ab (nur zum Vergleichen)
 const AN = window.GRAFIK36 = !wl.includes('0');
 const { lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P } = A;
 const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
@@ -36,6 +36,18 @@ const SONNE = { abend: [-0.66, 0.44, 0.41], morgen: [0.6, -0.42, 0.36], mittag: 
 // (1) BODEN
 // =====================================================================================================================
 const W_ = { tief: lin('#35562a'), mitte: lin('#476a2c'), hell: lin('#5a7a30'), klee: lin('#2f5226'), stroh: lin('#8a8444'), strohD: lin('#6e6a3a'), spitze: lin('#86a04a'), erde: lin('#5e4c38') };
+// Boden-Grundtöne je Jahreszeit (0 Frühling … 3 Winter): [tief, mitte, hell, klee, spitze, Blumen-Anteil, Stroh-Zuschlag]. Gilt beim Backen; beim Jahreszeitwechsel backt render.js den Boden einmal verteilt neu.
+const WJ = [['#3a6e2c', '#4f8a30', '#70a43c', '#2f5c28', '#9cc050', 0.62, 0], ['#33582a', '#456c2c', '#587c30', '#2c5026', '#86a04a', 0.4, 0], ['#465a28', '#5f702e', '#807e34', '#40522a', '#b09a44', 0.14, 0.07], ['#3e4c2c', '#525c32', '#686a3c', '#3a4a2a', '#8a8a50', 0, 0.2]];
+const LAUB = [lin('#c8862c'), lin('#a8521e'), lin('#d8a838'), lin('#8a5a26')];
+let JZA = -1, BLK = 0.44, STK = 0, LB = null, lbKey = '';
+function jzSetzen(se) { if (se === JZA) return false; JZA = se; const p = WJ[se] || WJ[1]; W_.tief = lin(p[0]); W_.mitte = lin(p[1]); W_.hell = lin(p[2]); W_.klee = lin(p[3]); W_.spitze = lin(p[4]); BLK = p[5]; STK = p[6]; return true; }
+const jzJetzt = () => (G36.teile.farbe && window.SIM && SIM.season ? SIM.season() | 0 : 1);
+G36.jzPruef = () => jzSetzen(jzJetzt());   // true = Jahreszeit hat gewechselt (render.js backt dann den Boden neu)
+// Laubbäume (Deko-Baum) als Liste je Feld, für Laubflecken im Herbst
+function laubNah(X, Y) { const S = window.SIM && SIM.S; if (!S) return 0; const k = S.b.length + '|' + (SIM.occVer || 0); if (k !== lbKey) { lbKey = k; LB = new Map(); for (const b of S.b) if (b.t === 'baum' || b.t === 'talbaum') LB.set(b.y * 4096 + b.x, 1); }
+  if (!LB.size) return 0; const tx = Math.floor(X / 16), ty = Math.floor(Y / 16); let m = 0;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (LB.has((ty + j) * 4096 + tx + i)) { const d = Math.hypot(X - (tx + i) * 16 - 9, Y - (ty + j) * 16 - 9); if (d < 12) m = Math.max(m, 1 - d / 12); }
+  return m; }
 const isRoad = t => t === 4 || t === 5;
 // Abstand (Welt-Einheiten) zur nächsten Straßen-Kachel; 99 = keine in der Nähe
 const SA = { t: null, ti: 1e9, tj: 0, c: -1, e: 0, w: 0, s: 0, n: 0, se: 0, sw: 0, ne: 0, nw: 0 };   // Nachbarn der letzten Kachel
@@ -64,6 +76,7 @@ function gruppe(X, Y, z, anteil, r0, r1, s) { const gx = Math.floor(X / z), gy =
   let best = 0; const a = e.a; for (let q2 = 0; q2 < e.n; q2 += 5) { const dx = X - a[q2], dy = (Y - a[q2 + 1]) * a[q2 + 3], r = a[q2 + 2], d2 = dx * dx + dy * dy; if (d2 >= r * r) continue; const v = 1 - Math.sqrt(d2) / r; if (v > best) { best = v; GR.id = a[q2 + 4]; } }
   return best; }
 G36.wiese = function (G, X, Y, sx, sy, GK, rq, fw, terr) {
+  if (JZA < 0) jzSetzen(jzJetzt());
   const k = GK > 2 ? GK : 1, px = Math.floor((X - Y) * k + 1e-4), py = Math.floor((X + Y) * 0.5 * k + 1e-4);
   let c = wieseFarbe(X, Y), h = 0.12;
   // bewusste Akzente: wenige satte Klee-Flecken
@@ -83,15 +96,22 @@ G36.wiese = function (G, X, Y, sx, sy, GK, rq, fw, terr) {
     if (bu > 0.2 && hh > 0.86 && ph === 0) { c = mixc(c, trock > 0.4 ? W_.stroh : W_.spitze, 0.55); h = 0.9; } }
   else { c = mulc(c, 0.965 + q1 * 0.07); h = q1 * 0.2; if (hoch && q1 > 0.7 && (py & 1)) { c = mixc(c, W_.spitze, 0.45); h = 0.9; } if (bu > 0.2 && q1 > 0.74 && (py & 1)) { c = mixc(c, trock > 0.4 ? W_.stroh : W_.spitze, 0.42); h = 0.6; } else if (bu > 0.25 && q1 < 0.14) c = mulc(c, 0.9); }
   // Blumen in Grüppchen, eine Farbe je Grüppchen
-  const bl = trock > 0.5 ? 0 : gruppe(X, Y, 29, 0.44, 3.2, 7, 391);
+  const bl = trock > 0.5 || !BLK ? 0 : gruppe(X, Y, 29, BLK, 3.2, 7, 391);
   if (bl > 0) { const art = (GR.id * 3) | 0, fc = art === 0 ? C.fl[0] : art === 1 ? C.fl[1] : C.fl[2], zx = Math.floor(X / 1.5), zy = Math.floor(Y / 1.5), fh = hash(zx, zy, 392);
     if (fh < 0.09 + bl * 0.5) { const mx = (zx + 0.5) * 1.5, my = (zy + 0.5) * 1.5;
       if (k > 1) { const dx = Math.round((X - Y - mx + my) * k), dy = Math.round(((X + Y - mx - my) / 2) * k), m = Math.abs(dx) + Math.abs(dy);
         if (m <= 1) { c = m === 0 ? (art === 0 ? C.fl[1] : mulc(fc, 1.12)) : mulc(fc, dy > 0 ? 0.8 : 0.98); h = 1.3; G.sp = 0.1; } else if (dx === 0 && dy > 1 && dy < 4) c = mulc(c, 0.82); }
       else if (Math.abs(X - Y - mx + my) < 0.5 && Math.abs((X + Y - mx - my) / 2) < 0.5) { c = mulc(fc, 0.86 + q1 * 0.12); h = 1.3; G.sp = 0.1; } } }
+  if (STK) c = mixc(c, W_.stroh, STK * (0.5 + vnoise(X * 0.07, Y * 0.07, 681)));
+  if (JZA === 2) { const ln = laubNah(X, Y); if (ln > 0) { const zx = Math.floor(X * (k > 1 ? 2 : 1)), zy = Math.floor(Y * (k > 1 ? 2 : 1)), lh = hash(zx, zy, 682); if (lh < ln * 0.55) { c = mulc(LAUB[(lh * 97 | 0) & 3], 0.8 + hash(zx, zy, 683) * 0.3); h = 0.5; } } }   // Herbst: Laub unter Laubbäumen
   if (fw > 0.32) c = mixc(c, (hash(px >> (k > 1 ? 1 : 0), 3, 246) < 0.3 ? C.reed : C.bank), clamp((fw - 0.32) * 4, 0, 0.8));
   G.c = c; G.h = h; return G;
 };
+
+// ---------- Wasser: immer blau-türkis lesbar; flache Kante heller, Tiefe dunkler (Himmelsfarbe kommt nur als Glanzstreifen dazu) ----------
+const WA_ = { tief: lin('#123a4e'), mitte: lin('#1d5868'), flach: lin('#3a8088'), kante: lin('#6aa8a0') };
+G36.wasser = function (G, depth) { const d = depth < 0.1 ? 0 : depth < 0.24 ? 1 : depth < 0.5 ? 2 : depth < 0.8 ? 3 : 4;   // klare Stufen statt Verlauf
+  G.c = d === 0 ? mixc(mulc(C.bank, 0.7), WA_.kante, depth / 0.1) : d === 1 ? WA_.kante : d === 2 ? WA_.flach : d === 3 ? WA_.mitte : WA_.tief; G.h = -2; G.sp = 1; G.sh = 160; G.wet = d === 0 ? 0.9 : 1; G.kind = 3; return G; };
 
 // ---------- Feldweg: zwei angedeutete Fahrspuren, wenige dunkle Kiesel in Grüppchen ----------
 const dSeg = (px, py, ax, ay, bx, by) => { const vx = bx - ax, vy = by - ay, t = clamp(((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy), 0, 1); return Math.hypot(px - ax - vx * t, py - ay - vy * t); };
@@ -224,11 +244,13 @@ G36.licht = function (F, time) { const tl = G36.teile; if (!tl.farbe && !tl.rand
   const T = tagAt(time); F.g36 = T; let k = '';
   if (tl.farbe) { const rk = 1 - F.wet * 0.6, sb = 1 + (F.snowL || 0) * 0.009 * F.day, jz = JZ[(window.SIM && SIM.season ? SIM.season() : 1) | 0] || JZ[1];
     F.sun = [T.s[0] * rk * jz[0], T.s[1] * rk * jz[1], T.s[2] * rk * jz[2]];
+    if (jz === JZ[3]) { const m = (F.sun[0] + F.sun[1] + F.sun[2]) / 3; F.sun = [F.sun[0] + (m - F.sun[0]) * 0.5, F.sun[1] + (m - F.sun[1]) * 0.5, F.sun[2] + (m * 1.04 - F.sun[2]) * 0.5]; }   // Winter: Schnee nimmt jede Tönung stark an → Sonne halb entfärbt
     const gr = (T.h[0] + T.h[1] + T.h[2]) / 3 * 0.9, w = F.wet * 0.45 * F.day, hs = sb * jz[3]; F.amb = [(T.h[0] + (gr - T.h[0]) * w) * hs, (T.h[1] + (gr - T.h[1]) * w) * hs, (T.h[2] + (gr - T.h[2]) * w) * hs];
     F.lamp = T.lampe + F.wet * 0.12 * (1 - F.dark); F.emiK = T.fenster; F.exp = T.bel + F.wet * 0.15;
     F.sunI = (F.sun[0] + F.sun[1] + F.sun[2]) / 3; F.warm = clamp((F.sun[0] - F.sun[2]) / (F.sun[0] + F.sun[2] + 0.01) * 0.6 + (F.amb[2] - F.amb[0]) / (F.amb[0] + F.amb[2] + 0.01) * 0.6 + 0.3, 0, 1);   // für die Licht-Schlüssel in render.js
-    F.spiegel = [T.nf[0] * 0.34 + T.h[0] * 0.2, T.nf[1] * 0.34 + T.h[1] * 0.2, T.nf[2] * 0.36 + T.h[2] * 0.24];   /* Himmel im Wasser */
-    k = 'f' + Math.round(F.lamp * 40) + ',' + Math.round(F.emiK * 40) + ',' + Math.round((F.amb[0] + F.amb[1] + F.amb[2]) * 30) + ',' + Math.round(F.spiegel[0] * 60); }
+    { const hl = (F.amb[0] + F.amb[1] + F.amb[2]) / 3 + F.sunI * 0.1; F.spiegel = [hl * 0.2 + F.amb[0] * 0.08, hl * 0.42 + F.amb[1] * 0.08, hl * 0.5 + F.amb[2] * 0.1];   /* Wasser: türkiser Grundschimmer, nur leicht vom Himmel getönt */
+      const gk = 0.3 + F.day * 0.45; F.glanz = [(T.nf[0] * 0.6 + F.sun[0] * 0.12) * gk, (T.nf[1] * 0.6 + F.sun[1] * 0.12) * gk, (T.nf[2] * 0.6 + F.sun[2] * 0.12) * gk]; }   /* Glanzstreifen in Himmelsfarbe (abends Gold/Rosa) */
+    k = 'j' + JZA + 'f' + Math.round(F.lamp * 40) + ',' + Math.round(F.emiK * 40) + ',' + Math.round((F.amb[0] + F.amb[1] + F.amb[2]) * 30) + ',' + Math.round(F.spiegel[0] * 60); }
   if (tl.rand) { randFarbe(F, T); k += 'r' + Math.round(TP[0] * 90) + ',' + Math.round(TP[2] * 90) + ',' + Math.round(TP[45] * 90); }
   F.g36k = k; return F; };
 // Schlagschatten weich: drei Strahlen, leicht gefächert (nur beim Backen). sh = shadow aus render.js

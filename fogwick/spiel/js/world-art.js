@@ -2108,6 +2108,7 @@ function ground(X, Y, sx, sy, terr) {
   const wq = fw + (n1 - 0.5) * 0.3;
   if (wq > 0.5) { // Wasser: Ufer flach und heller, Mitte tief und dunkel
     const depth = clamp((wq - 0.5) * 2.6, 0, 1);
+    if (window.GRAFIK36 && G36.teile.farbe) return G36.wasser(G, depth);   /* 36-GRAFIK */
     G.c = mixc(C.water2, C.water, depth); G.h = -2; G.sp = 1; G.sh = 160; G.wet = 1; G.kind = 3;
     if (depth < 0.1) { G.c = mixc(mulc(C.bank, 0.8), C.water2, depth / 0.1); G.wet = 0.9; }
     return G;

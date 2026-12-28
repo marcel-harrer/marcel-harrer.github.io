@@ -981,6 +981,7 @@ function frameLight() {
   const sun = mix3(MOON, mix3(NOON, WARMS, warm * 0.85), Math.min(1, day * 1.3)).map(v => v * sunI);
   const amb = mix3(mix3(AMBN, AMBD, day), RAINC, wet * 0.45 * day).map(v => v * (0.85 + day * 0.1) * (1 - wet * 0.1) * snowB);   // 28-WINTER: snowB
   const lamp = 0.07 + dark * 1.05 + wet * 0.12 * (1 - dark), emiK = 0.32 + dark * 0.9;
+  if (window.GRAFIK36 && G36.jzPruef() && bakeVer > 0 && !FOTOR) queueBake(0, 0, W - 1, H - 1, [0, 0, W - 1, H - 1], true);   /* 36-GRAFIK: Jahreszeit gewechselt → Boden einmal verteilt neu backen */
   if (window.GRAFIK36) { const g = G36.licht({ dark, day, warm, rain, wet, wet0, sun, amb, lamp, emiK, sunI, exp: 1.2 + dark * 0.55 + wet * 0.15, ver: 0, snowL, snowF: snowSky }, S.time);   /* 36-GRAFIK: Licht je Tageszeit; Schlüssel aus den neuen Werten */
     const ls = Math.round(g.sunI * 40) + Math.round(dark * 40) * 100 + Math.round(g.warm * 20) * 10000 + Math.round(wet * 10) * 1000000 + snowL * 100000000; if (ls !== lightSig || (g.g36k || '') !== g36Sig) { lightSig = ls; g36Sig = g.g36k || ''; lightVer++; } g.ver = lightVer; return g; }
   const lsig = Math.round(sunI * 40) + Math.round(dark * 40) * 100 + Math.round(warm * 20) * 10000 + Math.round(wet * 10) * 1000000 + snowL * 100000000; if (lsig !== lightSig) { lightSig = lsig; lightVer++; }
@@ -1179,6 +1180,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
     else { WS.ok = WS.ver; WS.cyc = -1; WS.n0 = wn; } }
   if (!WS.ok) WS.ok = WS.ver;
   const rb0 = WS.cyc >= 0 ? WS.cyc : 1e9, rb1 = rb0 + Math.ceil(VH / 4), okV = WS.ok, cvV = WS.cv;   /* 32-FPS: Zeilen rb0…rb1 dieses Bildes müssen mindestens Stand cv haben, alle anderen mindestens ok */
+  const GZ = F.glanz || null;   /* 36-GRAFIK */
   const g36R = !!(window.GRAFIK36 && G36.teile.rand), RC36 = g36R ? G36.rc : null; if (g36R) { G36.randInit({ LKM, FW4, FH4, W, H }); NAPI.g36o = G36.ro; }   /* 36-GRAFIK */
   const ver = WS.ver, WR = WS.r, WG = WS.g, WB = WS.b, WVv = WS.v, WA = WS.a, rn = F.rain, sl = Math.round(F.snowL * 21.25);   // 28-WINTER: sl = Schneehöhe ×255
   /* 32-FPS: ruhiges Bild (Kamera, Lichtstand, gebackene Welt gleich, kein Band offen) → statische Welt aus dem letzten Bild kopieren, nur bewegtes Wasser/Pfützen neu (gleiche Rechnung wie unten) */
@@ -1191,7 +1193,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
       if (k === 3) rip = 0.82 + 0.18 * Math.sin((x + cx) * 0.55 + (y + cy) * 1.3 + Tm * 2.2) * Math.sin((x + cx) * 0.21 - Tm * 1.1 + (y + cy) * 0.15);
       if (rn) rip *= RIP[((y + cy) % 7) * 9 + (x + cx) % 9];
       const sk2 = k === 3 ? wk * (0.42 + 0.25 * (rip - 0.82)) : wk;
-      fR[o] = r * rip + skyR * sk2; fG[o] = g * rip + skyG * sk2; fB[o] = b * rip + skyB * sk2; }
+      fR[o] = r * rip + skyR * sk2; fG[o] = g * rip + skyG * sk2; fB[o] = b * rip + skyB * sk2; if (GZ && k === 3 && rip > 0.925) { const q = rip > 0.97 ? 1 : 0.45; fR[o] += GZ[0] * q; fG[o] += GZ[1] * q; fB[o] += GZ[2] * q; } /* 36-GRAFIK */ }
     WB0.hit++; return; }
   if (!WB0.wl || WB0.wl.length < nV) WB0.wl = new Int32Array(VB.cap); const WLs = WB0.wl; let wln = 0;
   for (let y = 0; y < VH; y++) {
@@ -1225,7 +1227,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
       if (k === 3) rip = 0.82 + 0.18 * Math.sin((x + cx) * 0.55 + (y + cy) * 1.3 + Tm * 2.2) * Math.sin((x + cx) * 0.21 - Tm * 1.1 + (y + cy) * 0.15);
       if (rn) rip *= RIP[((y + cy) % 7) * 9 + (x + cx) % 9];
       const sk2 = k === 3 ? wk * (0.42 + 0.25 * (rip - 0.82)) : wk;
-      fR[o] = r * rip + skyR * sk2; fG[o] = g * rip + skyG * sk2; fB[o] = b * rip + skyB * sk2;
+      fR[o] = r * rip + skyR * sk2; fG[o] = g * rip + skyG * sk2; fB[o] = b * rip + skyB * sk2; if (GZ && k === 3 && rip > 0.925) { const q = rip > 0.97 ? 1 : 0.45; fR[o] += GZ[0] * q; fG[o] += GZ[1] * q; fB[o] += GZ[2] * q; }   /* 36-GRAFIK: Glanzstreifen in zwei harten Stufen */
     }
   }
   WB0.wn = wln; WB0.key = '';
