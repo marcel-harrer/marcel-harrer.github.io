@@ -56,6 +56,20 @@ void main() {
 // Durchgang B: je feinem Bildpunkt
 const FSB = HEAD + `
 uniform sampler2D tA0, tA1, tA2, tA3, tFR, tFG, tFB, tNOF, tMASK, tFOG, tBLO, tMAP;
+/* 36-GRAFIK Bodennebel 2: tSW = Nebel-Puffer aus grafik36.js (Lage 0: e je Nebel-Lage + Höhe, 1: Gefälle + Rand-Anteil, 2: Lampenlicht). e wird zwischen den normalen
+   Punkten interpoliert und erst je feinem Punkt geschnitten – dieselbe Rechnung wie swMix in grafik36.js. tNOF trägt zusätzlich die Höhen-Stufe der Figuren (untere Bits). */
+uniform highp sampler2DArray tSW;
+uniform int uSW;
+uniform vec3 uSC[9]; uniform vec3 uSA, uSZK, uSTP; uniform vec4 uSP;   /* uSA = Deckung je Ton, uSP = Saum-Deckung, Deckel, kd, Saum-Breite; uSQ = Ton-Grenzen */
+uniform vec2 uSQ;
+vec4 swMix(vec3 e, vec3 g, float z, vec3 la, float w) {
+  e -= z * uSZK; vec3 a = vec3(0.0); ivec3 q = ivec3(0);
+  for (int L = 0; L < 3; L++) if (e[L] > 0.0) { q[L] = g[L] > uSQ.y ? 2 : g[L] < uSQ.x ? 0 : 1; a[L] = e[L] <= uSP.w && q[L] != 2 ? uSP.x : uSA[q[L]]; }
+  if (a.x + a.y + a.z == 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
+  float A = 1.0 - (1.0 - a.x) * (1.0 - a.y) * (1.0 - a.z); if (A > uSP.y) a *= uSP.y / A;
+  float KD = uSP.z + (1.0 - uSP.z) * w, v = 1.0 - w, E = 1.0; vec3 c = vec3(0.0), t = uSTP * w + la * v;
+  for (int L = 0; L < 3; L++) if (a[L] > 0.0) { float k = 1.0 - a[L] * KD; c = c * k + (uSC[L * 3 + q[L]] * v + t) * a[L]; E *= k; }
+  return vec4(c, E); }
 uniform sampler2DArray tCR, tCS, tCE;
 uniform ivec4 uView;   /* VW, VH, OW, OH */
 uniform ivec4 uCam;    /* cx, cy, offx, offy */
@@ -91,7 +105,16 @@ void main() {
   }
   int qx = x + uCam.z, qy = y + uCam.w; ivec2 j = ivec2(qx >> 2, qy >> 2); float tx = float(qx & 3) * 0.25, ty = float(qy & 3) * 0.25;
   vec4 fg = mix(mix(texelFetch(tFOG, j, 0), texelFetch(tFOG, j + ivec2(0, 1), 0), ty), mix(texelFetch(tFOG, j + ivec2(1, 0), 0), texelFetch(tFOG, j + ivec2(1, 1), 0), ty), tx);
-  float fd = fg.r; if (fd <= 0.003 || texelFetch(tNOF, p, 0).r > 0.0) fd = 0.0;
+  int nofz = int(texelFetch(tNOF, p, 0).r * 255.0 + 0.5), zc = uSW == 1 ? nofz & 7 : 0; bool nofB = uSW == 1 ? nofz >= 128 : nofz > 0;
+  float fd = fg.r; if (fd <= 0.003 || nofB) fd = 0.0;
+  if (uSW == 1 && zc < 4 && (zc > 0 || !nofB)) { vec4 ce = texelFetch(tSW, ivec3(p, 0), 0);
+    if (ce.r + ce.g + ce.b > 0.0) {
+      vec2 uv = floor((vec2(float(X2), float(Y2)) + 0.5) / float(K) * 2.0) * 0.5 + 0.25 - 0.5, fl2 = floor(uv), fr = uv - fl2; ivec2 mx = ivec2(uView.x - 1, uView.y - 1), i0 = clamp(ivec2(fl2), ivec2(0), mx), i1 = clamp(ivec2(fl2) + 1, ivec2(0), mx);
+      float w00 = (1.0 - fr.x) * (1.0 - fr.y), w10 = fr.x * (1.0 - fr.y), w01 = (1.0 - fr.x) * fr.y, w11 = fr.x * fr.y;
+      vec3 ee = (texelFetch(tSW, ivec3(i0, 0), 0).rgb * w00 + texelFetch(tSW, ivec3(i1.x, i0.y, 0), 0).rgb * w10 + texelFetch(tSW, ivec3(i0.x, i1.y, 0), 0).rgb * w01 + texelFetch(tSW, ivec3(i1, 0), 0).rgb * w11) * 255.0 - 128.0;
+      vec3 gg = (texelFetch(tSW, ivec3(i0, 1), 0).rgb * w00 + texelFetch(tSW, ivec3(i1.x, i0.y, 1), 0).rgb * w10 + texelFetch(tSW, ivec3(i0.x, i1.y, 1), 0).rgb * w01 + texelFetch(tSW, ivec3(i1, 1), 0).rgb * w11) * 255.0 - 128.0;
+      vec4 m = swMix(ee, gg, ce.a * 255.0 * 0.0625, floor(texelFetch(tSW, ivec3(p, 2), 0).rgb * 255.0 + 0.5) * 0.01, texelFetch(tSW, ivec3(p, 1), 0).a);
+      float sf = zc == 2 ? 0.62 : zc == 3 ? 0.3 : 1.0; c = c * (1.0 - (1.0 - m.a) * sf) + m.rgb * sf; } }
   if (fd > 0.0) c += (fg.gba - c) * fd;
   float vx = float(x) / float(uView.x) - 0.5, vy = float(y) / float(uView.y) - 0.5, vig = (1.0 - vy * vy * uP.y) * uP.z - vx * vx * uP.y * uP.z;
   c *= vig; c.b *= uP.w;
@@ -152,7 +175,7 @@ function bind(P, tex) { gl.useProgram(P.p); P.names.forEach((nm, i) => { const t
 
 // ---------- Start / Ende ----------
 const NA = ['tKIND', 'tSKY', 'tSUNB', 'tALB', 'tEMI', 'tNRM', 'tSNW', 'tLD', 'tWR', 'tWG', 'tWB', 'tWV', 'tRO'];
-const NB = ['tA0', 'tA1', 'tA2', 'tA3', 'tFR', 'tFG', 'tFB', 'tNOF', 'tMASK', 'tFOG', 'tBLO', 'tMAP', 'tCR', 'tCS', 'tCE'];
+const NB = ['tA0', 'tA1', 'tA2', 'tA3', 'tFR', 'tFG', 'tFB', 'tNOF', 'tMASK', 'tFOG', 'tBLO', 'tMAP', 'tCR', 'tCS', 'tCE', 'tSW'];
 const NS = ['tKIND', 'tDEP'];
 // Speicher der Grafikkarte wirklich freigeben (Texturen und Leinwand); wird sie wieder gebraucht, legt init() alles neu an
 function leeren() { hideCv(); const g0 = gl, r = R; if (g0) { try { if (r && !g0.isContextLost()) { for (const o of [r.W, r.A, r.V, r.F, r.C, r.M]) del(o); g0.deleteBuffer(r.sbuf); g0.deleteFramebuffer(r.fbo); } const e = g0.getExtension('WEBGL_lose_context'); const c = cv; cv = null; gl = null; R = null; LOST = false; if (c) { if (c.parentNode) c.remove(); if (e && !g0.isContextLost()) e.loseContext(); c.width = c.height = 1; } } catch (e) { cv = null; gl = null; R = null; } } drew = false; Q0 = null; FVN = new Uint32Array(0); u8c = u8b = null; }
@@ -207,7 +230,7 @@ function draw(Q) {
     const u8 = gl.UNSIGNED_BYTE, u16 = gl.UNSIGNED_SHORT, r8 = () => tex2(gl.R8, gl.RED, u8, TW, TH), r16 = () => tex2(gl.R16UI, gl.RED_INTEGER, u16, TW, TH), rgb = () => tex2(gl.RGB8, gl.RGB, u8, TW, TH), rf = () => tex2(gl.R32F, gl.RED, gl.FLOAT, TW, TH);
     R.W = { tKIND: r8(), tSKY: r8(), tSUNB: r8(), tALB: rgb(), tEMI: rgb(), tNRM: tex2(gl.RGB8_SNORM, gl.RGB, gl.BYTE, TW, TH), tSNW: r8(), tLD: tex2(gl.RGB16UI, gl.RGB_INTEGER, u16, TW, TH), tWR: r16(), tWG: r16(), tWB: r16(), tWV: r16(), tDEP: rf(), tRO: r8() };
     const af = R.f32 ? gl.RGBA32F : gl.RGBA16F, at = R.f32 ? gl.FLOAT : gl.HALF_FLOAT, a = () => tex2(af, gl.RGBA, at, TW, TH); R.A = { tA0: a(), tA1: a(), tA2: a(), tA3: a() };
-    R.V = { tFR: rf(), tFG: rf(), tFB: rf(), tNOF: r8(), tMASK: r8() };
+    R.V = { tFR: rf(), tFG: rf(), tFB: rf(), tNOF: r8(), tMASK: r8(), tSW: null }; { ST.neu++; const t = R.V.tSW = gl.createTexture(), A2 = gl.TEXTURE_2D_ARRAY; gl.bindTexture(A2, t); gl.texStorage3D(A2, 1, gl.RGBA8, TW, TH, 3); gl.texParameteri(A2, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(A2, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(A2, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(A2, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); R.swg = -1; }   /* 36-GRAFIK */
     gl.bindFramebuffer(gl.FRAMEBUFFER, R.fbo); ['tA0', 'tA1', 'tA2', 'tA3'].forEach((k, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, R.A[k].t, 0));
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]);
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Zwischenbild nicht nutzbar');
@@ -247,13 +270,15 @@ function draw(Q) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, R.fbo); gl.viewport(0, 0, VW, VH); gl.bindVertexArray(R.vao); if (MESS) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); } gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     ST.up = ST.up * 0.9 + (performance.now() - ta) * 0.1; }
   // 5) je Bild: normales Bild, Masken, Nebel, Leuchten
-  const t2 = performance.now(), v = R.V, n = VW * VH; upAll(v.tFR, P.fR, VW, VH); upAll(v.tFG, P.fG, VW, VH); upAll(v.tFB, P.fB, VW, VH); upAll(v.tNOF, P.NOF, VW, VH); upAll(v.tMASK, Q.MASK.length === n ? Q.MASK : Q.MASK.subarray(0, n), VW, VH);
+  const t2 = performance.now(), v = R.V, n = VW * VH; upAll(v.tFR, P.fR, VW, VH); upAll(v.tFG, P.fG, VW, VH); upAll(v.tFB, P.fB, VW, VH); { const sw = P.swb && window.G36 ? G36.sw : null; if (sw) { if (NZ.length < n) NZ = new Uint8Array(R.tw * R.th); const NOF = P.NOF, Z = P.swz; for (let o = 0; o < n; o++) NZ[o] = (NOF[o] ? 128 : 0) | Z[o]; upAll(v.tNOF, NZ, VW, VH); } else upAll(v.tNOF, P.NOF, VW, VH); }   /* 36-GRAFIK: NOF + Höhen-Stufe der Figuren */ upAll(v.tMASK, Q.MASK.length === n ? Q.MASK : Q.MASK.subarray(0, n), VW, VH);
   upAll(R.F.tFOG, fogD.length === fw * fh * 4 ? fogD : fogD.subarray(0, fw * fh * 4), fw, fh);
+  const SWq = P.swb && window.G36 ? G36.sw : null, swOn = !!SWq; if (swOn && (R.swg !== SWq.gen || R.swn !== n)) { R.swg = SWq.gen; R.swn = n; gl.bindTexture(gl.TEXTURE_2D_ARRAY, v.tSW); [SWq.be, SWq.bg, SWq.bl].forEach((b, li) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, li, VW, VH, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(b.buffer, 0, n * 4))); }   /* 36-GRAFIK: nur hochladen, wenn sich der Puffer geändert hat */
   const bgain = Q.bgain; if (bgain) { const bd = P.bloom.data; if (u8c !== bd) { u8c = bd; u8b = new Uint8Array(bd.buffer, bd.byteOffset, bd.length); } upAll(R.F.tBLO, u8b, fw, fh); }
   const t3 = performance.now(); ST.tV = ST.tV * 0.9 + (t3 - t2) * 0.1;
   // 6) Durchgang B
   bind(R.PB, R.A); bind(R.PB, v); bind(R.PB, R.F); bind(R.PB, R.M); bind(R.PB, R.C); const U = R.PB.U, offx = cx & 3, offy = cy & 3, vk = 0.5 + night * 0.5;
-  gl.uniform4i(U.uView, VW, VH, OW, ch); gl.uniform4i(U.uCam, cx, cy, offx, offy); gl.uniform4i(U.uVT, Q.vtA, Q.vtB, K, 6); gl.uniform2i(U.uFog, fw, fh);
+  gl.uniform4i(U.uView, VW, VH, OW, ch); gl.uniform4i(U.uCam, cx, cy, offx, offy); gl.uniform4i(U.uVT, Q.vtA, Q.vtB, K, 6); gl.uniform2i(U.uFog, fw, fh); gl.uniform1i(U.uSW, swOn ? 1 : 0);
+  if (swOn) { const q = SWq, tp = q.tp || [0, 0, 0]; gl.uniform3fv(U.uSC, q.c); gl.uniform3f(U.uSA, q.al[0], q.al[1], q.al[2]); gl.uniform3f(U.uSZK, q.zk[0], q.zk[1], q.zk[2]); gl.uniform3f(U.uSTP, tp[0], tp[1], tp[2]); gl.uniform4f(U.uSP, q.at, q.cap, q.kd, q.fr); gl.uniform2f(U.uSQ, q.g0, q.g1); }
   gl.uniform3f(U.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(U.uSun, sun[0], sun[1], sun[2]); gl.uniform3f(U.uSNA, SNA[0], SNA[1], SNA[2]); gl.uniform4f(U.uP, ie, vk, ex, 1 + night * 0.05); gl.uniform1f(U.uBgain, bgain || 0); gl.uniform1i(U.uBoff, P.g36bl ? 0 : 2);
   if (!R.bay) { R.bay = 1; gl.uniform1fv(U.uBay, new Float32Array(P.BAY)); }
   gl.viewport(0, CHO, OW, OH); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindVertexArray(R.vao); if (MESS) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); } gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -282,12 +307,16 @@ function world(Q) {
   try { return draw(Q); }
   catch (e) { if (++fails >= 2) kill(String(e && e.message || e)); else { ST.fallback = String(e && e.message || e); R.keyS = ''; } return false; }
 }
+// 36-GRAFIK Bodennebel 2: fertig geschnittener Nebel eines normalen Bildpunkts für die Figuren (nach Höhe, sonst kein Nebel auf NOF-Punkten) – gleiche Regel wie render.js finalPass
+let NZ = new Uint8Array(0);
+function swOne(P, o) { const B = P.swb; if (!B) return 0; const s = B[o]; if (!(s & 255)) return 0; const zc = P.swz[o]; if (zc) return zc > 3 ? 0 : ((s & 0xffffff00) | Math.max(1, ((s & 255) * G36.swZT[zc]) | 0)) >>> 0; return P.NOF[o] ? 0 : s; }
 // Nebel/Randabdunklung für einen normalen Bildpunkt (für die Figuren in nahdetail.js put) – nur dort, wo wirklich eine Figur gezeichnet wird
 function fv(o, FV) {
   if (FVN[o] === fvS) return; FVN[o] = fvS; const Q = Q0, P = Q.P, VW = P.VW, x = o % VW, y = (o - x) / VW, fogD = P.fogD, fw4 = P.fw * 4;
   const qy = y + Q.offy, r0 = (qy >> 2) * fw4, r1 = r0 + fw4, ty = (qy & 3) * 0.25, qx = x + Q.offx, j0 = (qx >> 2) << 2, j1 = j0 + 4, tx = (qx & 3) * 0.25, f5 = o * 5;
   const a0 = fogD[r0 + j0] + (fogD[r1 + j0] - fogD[r0 + j0]) * ty, b0 = fogD[r0 + j1] + (fogD[r1 + j1] - fogD[r0 + j1]) * ty; let fd = a0 + (b0 - a0) * tx; if (fd <= 0.003 || P.NOF[o]) fd = 0; FV[f5] = fd;
   for (let k = 1; k < 4; k++) { const a = fogD[r0 + j0 + k] + (fogD[r1 + j0 + k] - fogD[r0 + j0 + k]) * ty, b = fogD[r0 + j1 + k] + (fogD[r1 + j1 + k] - fogD[r0 + j1 + k]) * ty; FV[f5 + k] = a + (b - a) * tx; }
+  const sw = swOne(P, o); if (sw) { const a = (sw & 255) * (1 / 510), f1 = 1 - (1 - a) * (1 - fd), w = a * (1 - fd) / f1, u = 1 - w; FV[f5 + 1] = ((sw >>> 8) & 255) * (1 / 120) * w + FV[f5 + 1] * u; FV[f5 + 2] = ((sw >>> 16) & 255) * (1 / 120) * w + FV[f5 + 2] * u; FV[f5 + 3] = (sw >>> 24) * (1 / 120) * w + FV[f5 + 3] * u; FV[f5] = f1; }   /* 36-GRAFIK */
   const vx = x / VW - 0.5, vy = y / P.VH - 0.5; FV[f5 + 4] = (1 - vy * vy * Q.vk) * Q.ex - vx * vx * Q.vk * Q.ex;
 }
 // NAH.frame einhüllen: zeichnet nahdetail.js in einem Bild nicht über die Grafikkarte (ausgeblendet, Rückfall, Übersicht), verschwindet die GL-Leinwand

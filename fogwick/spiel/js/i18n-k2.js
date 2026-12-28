@@ -203,7 +203,7 @@ window.K2TXT = {
     schule: L('Bauen → Öffentlich → Schule. Dazu weiter wachsen: Wohnhäuser, Bushaltestelle.', 'Build → Public → School. And keep growing: homes, bus stop.'),
     wache: L('Tippe den Polizeiposten an und wähle „Ausbauen“.', 'Tap the police post and choose “Upgrade”.'), wacheBau: L('Baue zuerst einen Polizeiposten (Bauen → Öffentlich).', 'First build a police post (Build → Public).'),
     fall: L('Tippe die goldenen Lupen in der Stadt an. Mit drei Spuren: Fall-Tafel links unter dem Postfach.', 'Tap the golden magnifiers in town. With three clues: case board on the left, under the mailbox.'),
-    huegel: L('Tippe das Schild am Hügel im Norden an und kaufe ihn. Zu wenig Geld? Kasse → Bank → Kredit.', 'Tap the sign on the hill in the north and buy it. Not enough money? Ledger → Bank → loan.'),
+    huegel: L('Tippe im Norden auf den Hügel im Nebel und kaufe ihn. Zu wenig Geld? Kasse → Bank → Kredit.', 'Tap the foggy hill in the north and buy it. Not enough money? Ledger → Bank → loan.'),
     sternwarte: L('Tippe die Sternwarte oben am Hügel an und richte sie her (600 G).', 'Tap the observatory on the hill and restore it (600 G).'),
     linse: L('Linse: Auf dem Hügel liegt zwischen den Bäumen etwas Gläsernes …', 'Lens: something glassy lies among the trees on the hill …'),
     key: L('Schlüssel: Tippe auf das Rathaus', 'Key: tap the town hall'),
@@ -224,6 +224,7 @@ window.K2TXT = {
     fZiel: L('Baum fällen', 'Fell a tree'),
   },
   misc: {
+    davor: L('Vorher brauchst du noch: {n}.', 'First you need: {n}.'),   // 37-LAND: Zwischengebiete bis zum Aufgaben-Land
     herrichten: L('Herrichten ({g}\u00a0G)', 'Restore ({g}\u00a0G)'), spaeter: L('Später', 'Later'), weiter: L('Weiter', 'Continue'),
     sternwarte: L('Arthurs Sternwarte. Die Tür klemmt, aber die Mauern sind gut. Sollen wir sie herrichten?', 'Arthur’s observatory. The door sticks, but the walls are sound. Shall we restore it?'),
     sternZu: L('Die Sternwarte ist verschlossen. Den Schlüssel hat jemand, der jede Nacht hinaufgeht.', 'The observatory is locked. Someone who goes up every night has the key.'),
