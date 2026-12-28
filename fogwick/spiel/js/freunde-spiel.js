@@ -167,7 +167,8 @@ Object.assign(FR, { knopf: () => F.P() ? '<button id="nx-fre" style="grid-column
 
 if (window.GAST40) {   // direkter Besuch aus dem Hauptmenü (gast40.js hat schon die fremde Stadt gestartet)
   document.body.classList.add('fr-visit'); try { ui.toast = () => {}; } catch (e) { /* egal */ } BESUCH.gast();
-  addEventListener('load', () => { if (!GAST40.da) return; BESUCH.gast(); ankunft(); requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => { try { window.parent.postMessage({ fogwick: 'besuchda' }, '*'); } catch (e) { /* egal */ } }, 250))); }); return;
+  addEventListener('load', () => BESUCH.gast());   // später geladene Dateien auch absichern
+  if (!GAST40.da) return; ankunft(); const da = () => { try { window.parent.postMessage({ fogwick: 'besuchda' }, '*'); } catch (e) { /* egal */ } }; requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(da, 60))); return;   /* nicht auf das Lade-Ereignis warten: das kommt erst viel später */
 }
 if (!F.P()) return;
 addEventListener('load', () => {
