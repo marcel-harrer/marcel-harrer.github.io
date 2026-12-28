@@ -2108,8 +2108,8 @@ def('busstop', 1, 1, 60, (m, v) => {
   m.box(1.6, 3.6, 12, 14.4, 10.6, 13.2, (o, u, vv) => { o.c = mulc(c, vv < 0.5 ? 0.7 : 1); }, (o) => { o.c = mulc(c, 1.1); o.sp = 0.3; });
   Q(m, 'y', 10, 2, 14, 13.2, 20, (o, u, vv) => { const e = u < 0.5 || u > 11.5 || vv < 0.5 || vv > 6.3; o.c = e ? P.weiss : mulc(c, 0.55); o.e = E(c, 0.25); o.bias = 0.3; }); pixText(m, 10, 3, 14, textRows('BUS'), P.weiss, 0.9);   // Schild „BUS“ über dem Dach
   bench(m, 4.5, 6, 'x', P.braun);
-  m.tube([14, 13, 0], [14, 13, 15], 0.4, o => { o.c = P.blechD; o.sp = 0.5; });
-  disc(m, 'y', 13.4, 14, 16.6, 2.4, (o, d) => { o.c = d > 1.7 ? P.gruen : P.gelb; o.e = E(o.c, 0.3); if (d < 1.2 && d > 0.5) o.c = P.gruen; });
+  m.tube([1.8, 14.9, 0], [1.8, 14.9, 14.8], 0.4, o => { o.c = P.blechD; o.sp = 0.5; });   /* 46-HD: Mast vorn links vor dem Dach, Plakette tiefer – sie verdeckt das S von BUS nicht mehr */
+  disc(m, 'y', 15.3, 1.8, 12.8, 2.2, (o, d) => { o.c = d > 1.6 ? P.gruen : P.gelb; o.e = E(o.c, 0.3); if (d < 1.1 && d > 0.5) o.c = P.gruen; });
   m.light(8, 8, 10, 34, P.kalt, 0.6, 'lamp');
 });
 // ---------- Bodenmaterial ----------
