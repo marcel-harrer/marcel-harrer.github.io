@@ -150,7 +150,7 @@ function compValley(L, img, p) {
   return { c, EXT, Wv, Hv };
 }
 // Baumgürtel am hinteren Talrand: setzt den Waldrücken ohne Lücke fort (hinten 1–3 wie die vorderste Reihe des Rückens, vorn 4–6 größer und dunkler),
-// Unterkante unregelmäßig mit vorgezogenen Tannen, Büschen und Laubbäumen (7–9). Das Stadtfoto beginnt erst unter dem Gürtel.
+// Unterkante unregelmäßig mit vorgezogenen großen und jungen Tannen. Das Stadtfoto beginnt erst unter dem Gürtel.
 // OBJ: was im Foto hoch aufragt (Foto-x von/bis, oberste Zeile) – dort weicht der Gürtel zurück: Rathausturm, BAKERY-Schild, SAVINGS-Schild
 const OBJ = [[885, 946, 119], [538, 614, 132], [975, 1070, 148]];
 function buildBelt(L) {
@@ -163,11 +163,9 @@ function buildBelt(L) {
   for (let x = -R(2), i = 0; x < w + R(4); i++) { const ht = R(6 + 4.5 * hash(i, 0, 75)); pine(m, x, base0(clamp(x, 0, w - 1)), ht, ht * (0.28 + 0.07 * hash(i, 0, 77)), B, -1, 78, false); x += Math.max(2, R(1.7 + 1.6 * hash(i, 0, 79))); }
   for (let x = -R(2), i = 0; x < w + R(4); i++) { const xc = clamp(x, 0, w - 1), ht = R(7.5 + 4 * hash(i, 4, 75)), by = Math.round((base0(xc) + edge[xc]) / 2 + R(1.5) * (hash(i, 4, 80) - 0.5)); if (by < edge[xc] - R(2)) pine(m, x, by, ht, ht * (0.28 + 0.07 * hash(i, 4, 77)), B, -1, 85, false); x += Math.max(2, R(2 + 2 * hash(i, 4, 79))); }
   for (let x = -R(2), i = 0; x < w + R(4); i++) { const xc = clamp(x, 0, w - 1), ht = R(8.5 + 6 * hash(i, 1, 75)); if (hash(i, 1, 76) < 0.84) pine(m, x, Math.round(edge[xc] + R(0.6) - R(2.4) * hash(i, 1, 80)), Math.min(ht, Math.round(edge[xc]) - 2), ht * (0.27 + 0.07 * hash(i, 1, 77)), F, -1, 79, false); x += Math.max(3, R(2.2 + 2.8 * hash(i, 1, 79))); }
-  const blob = (cx, cy, rx, ry, sd) => { for (let y = -Math.ceil(ry); y <= Math.ceil(ry); y++) for (let x = -Math.ceil(rx); x <= Math.ceil(rx); x++) { const q = Math.hypot(x / rx, y / ry) + (hash(cx + x, cy + y, sd) - 0.5) * 0.3; if (q > 1) continue; const li = (-x / rx * 0.6 - y / ry * 0.8); m.set(cx + x, cy + y, li > 0.55 ? 9 : li > -0.1 ? 8 : 7); } };
   for (let x = R(3), i = 0; x < w - R(3); i++) { const k = hash(i, 2, 81), dep = R(1 + 9 * hash(i, 3, 81) * hash(i, 5, 81)), y = Math.round(edge[x]) + dep;
     if (!free[x] && !free[Math.min(w - 1, x + R(5))] && !free[Math.max(0, x - R(5))]) {
-      if (k < 0.34) blob(x, y - R(1.2), R(1.8 + 1.6 * hash(i, 4, 81)), R(1.3 + 0.8 * hash(i, 6, 81)), 82);                                                     /* Busch */
-      else if (k < 0.62) { const r = R(3 + 2 * hash(i, 4, 81)); m.rect(x - 1, y - r, Math.max(2, R(0.7)), r + 1, 4); blob(x, y - r - R(1.5), r, r * 0.86, 83); }   /* Laubbaum */
+      if (k < 0.5) { const ht = R(4.5 + 3.5 * hash(i, 4, 81)); pine(m, x, y, ht, ht * 0.34, F, -1, 82, false); }                                               /* junge Tanne */
       else if (k < 0.9) { const ht = R(9 + 6 * hash(i, 4, 81)); pine(m, x, y, ht, ht * 0.3, F, -1, 84, false); } }                                           /* einzelne Tanne weiter vorn */
     x += R(2.5 + 6 * hash(i, 7, 81)); }
   return { m, up };
@@ -356,7 +354,7 @@ T.draw = function (g, t, dt, W, H) {
   T.phase = ph; const reduce = MH.reduceMotion;
   // Flüssig bleiben (nur Geräte mit Finger-Bedienung): läuft das Bild nach dem Laden zweimal 3 s lang unter 38 Bildern je Sekunde, einmal eine Stufe gröber neu aufbauen (und merken)
   { const pf = T.perf || (T.perf = { t0: 0, n: 0, last: 0 }), now = performance.now(); if (!pf.done && !document.hidden && now - T.readyAt > 2500) { if (!pf.t0 || now - pf.last > 400 || Object.keys(T.busy).length) { pf.t0 = now; pf.n = 0; } else if (++pf.n && now - pf.t0 > 3000) { pf.fps = pf.n * 1000 / (now - pf.t0); const slow = pf.fps < 38 && !MH.stage.hdBias && window.matchMedia && matchMedia('(pointer:coarse)').matches; if (slow && !pf.again) { pf.again = 1; pf.t0 = 0; } else pf.done = 1;   /* nur Handy/Tablet, und erst nach zwei schlechten Messungen hintereinander */
-      if (slow && pf.done) { MH.stage.hdBias = 1; try { localStorage.setItem('fogwick_titel_grob', '1'); } catch (e) { /* egal */ } if (MH.stage.onResize) setTimeout(MH.stage.onResize, 0); } } pf.last = now; } }
+      if (slow && pf.done) { MH.stage.hdBias = 1; try { localStorage.setItem('fogwick_titel_grob', String(Date.now())); } catch (e) { /* egal */ } if (MH.stage.onResize) setTimeout(MH.stage.onResize, 0); } } pf.last = now; } }
   const target = (reduce ? 0 : Math.sin(t * 0.045) * 0.62) + ((O && O.ptr) || 0) * 0.38; T.camX += (target - T.camX) * Math.min(1, dt * 2.2);
   const cam = clamp(T.camX * 0.5 + 0.5, 0, 1), off = q => -Math.round(cam * L.P * q);
   const X = (lyr, x, y, al) => { g.globalAlpha = al === undefined ? 1 : al; g.drawImage(lyr[ph.a], x, y); if (k > 0) { g.globalAlpha = (al === undefined ? 1 : al) * k; g.drawImage(lyr[ph.b], x, y); } g.globalAlpha = 1; };
