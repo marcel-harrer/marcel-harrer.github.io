@@ -60,11 +60,11 @@ function los(b, k) { const neu = () => { ui._bh = ''; ui.binfo(b, true); };
 
 // Beim Öffnen: Das Haus rückt in den freien Streifen über dem Fenster (sonst sieht man weder Dreieck noch Eingangs-Pfeil)
 let ruck = 0;
-function hoch(b) { const n = ++ruck, d = SIM.DB(b), t0 = performance.now(); const f = () => { const sh = document.getElementById('sheet'); if (n !== ruck || !sh || sh.hidden || ui.open !== 'binfo' || ui.wkB !== b || SIM.followId || performance.now() - t0 > 900) return;
+function hoch(b) { const n = ++ruck, d = SIM.DB(b), t0 = performance.now(); const f = () => { const sh = document.getElementById('sheet'); if (n !== ruck || !sh || sh.hidden || ui.open !== 'binfo' || ui.wkB !== b || SIM.followId || performance.now() - t0 > 3000) return;
     const r = sh.getBoundingClientRect(), c = document.getElementById('game').getBoundingClientRect(), v = G.view, wx = (b.x + d.w / 2) * 16, wy = (b.y + d.h / 2) * 16, p0 = G.clientOf(wx, wy, 0), D = SIM.doorOf(b), pD = G.clientOf(D[0] * 16 + 8, D[1] * 16 + 8, 0), p = [(p0[0] + pD[0]) / 2, (p0[1] + pD[1]) / 2], u = Math.max(p0[1], pD[1]), o = Math.min(p0[1], pD[1]);   // Haus und Eingang sollen frei liegen
     const hochf = innerHeight > innerWidth, ob = Math.min(150, r.top * 0.45), zy = hochf ? (ob + r.top) / 2 + 8 : innerHeight * 0.55, zx = hochf ? innerWidth * 0.58 : r.left > innerWidth * 0.3 ? r.left / 2 + 30 : innerWidth / 2;
     if (hochf ? u < r.top - 26 && o > ob + 10 && p[0] > 60 && p[0] < innerWidth - 40 : (Math.max(p0[0], pD[0]) < r.left - 30 && Math.min(p0[0], pD[0]) > 70 || Math.min(p0[0], pD[0]) > r.right + 30) && o > 70 && u < innerHeight - 40) return;
-    const k = 0.35, sx = (p[0] - zx) * v.VW / c.width, sy = (p[1] - zy) * v.VH / c.height; if (Math.abs(p[0] - zx) < 3 && Math.abs(p[1] - zy) < 3) return;
+    const k = performance.now() - t0 > 450 ? 1 : 0.35, sx = (p[0] - zx) * v.VW / c.width, sy = (p[1] - zy) * v.VH / c.height; if (Math.abs(p[0] - zx) < 3 && Math.abs(p[1] - zy) < 3) return;
     const mx = innerWidth / 2 - c.left, my = innerHeight / 2 - c.top, bx = (p[0] - c.left - mx) * v.VW / c.width, by = (p[1] - c.top - my) * v.VH / c.height, dx = bx - sx * k, dy = by - sy * k;   // Haus soll um k näher ans Ziel: Bildmitte = Haus − neuer Abstand
     G.focus(wx - (dy + dx / 2), wy - (dy - dx / 2)); requestAnimationFrame(f); }; requestAnimationFrame(f); }
 let t0 = 0;
