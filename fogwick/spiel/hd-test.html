@@ -102,6 +102,9 @@ function messen(W, sek, jeBild) {
       if (t - t0 < sek * 1000 && !ABBRUCH) W.requestAnimationFrame(f); else { T.sort((a, b) => a - b); const dur = (l - t0) / 1000 || 1; res({ fps: n / dur, max: mx, tief: T.length ? 1000 / T[Math.min(T.length - 1, Math.floor(T.length * 0.95))] : 0 }); } };
     W.requestAnimationFrame(f); });
 }
+const masse = W => W.innerWidth + '×' + (W.innerWidth > W.innerHeight ? 'quer' : 'hoch'), bildG = D => { const c = D.getElementById('game'); return c ? c.width + '×' + c.height : '?'; };
+// Gerät wurde gedreht: bis zu 20 s warten, bis es wieder so gehalten wird wie am Anfang
+async function dreh(W, soll) { const t = performance.now(); while (masse(W) !== soll && performance.now() - t < 20000 && !ABBRUCH) { hudZeig('Bitte wieder so halten wie am Anfang – diese Messung wird wiederholt', null, 0.5); await wait(300); } if (ABBRUCH) throw new Error('abgebrochen'); }
 async function lauf() {
   ABBRUCH = false; const vor = abbild(), s0 = summe(vor), ger = geraet(), t00 = Date.now();
   $('start').hidden = true; const alt = $('erg'); if (alt) alt.remove();
@@ -127,6 +130,7 @@ async function lauf() {
     still(); if (ABBRUCH) throw new Error('abgebrochen');
     safe(() => W.ui && W.ui.close && W.ui.close()); safe(() => W.G.cine.start()); safe(() => W.G.setRain(false)); safe(() => W.G.setTime(0.45)); safe(() => W.G.setSpeed(1));
     const st = D.createElement('style'); st.textContent = 'body>*:not(canvas){visibility:hidden!important}'; D.head.appendChild(st);   // nur das Spielbild, keine Fenster/Knöpfe
+    safe(() => W.GRAFIK.dynOff(true));   /* Bildausschnitt-Automatik aus: sonst ändert sich die Bildgröße mitten in der Messung */
     R.stufe = safe(() => W.GQ.lvl) || '?'; R.leute = safe(() => W.G.S.people.length) || 0; R.bauten = safe(() => W.G.S.b.length) || 0;
     // Stadtmitte + Zoom-Grenzen
     const S = W.G.S; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const b of S.b) { const d = safe(() => W.SIM.DB(b)) || { w: 1, h: 1 }; x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + (d.w || 1)); y1 = Math.max(y1, b.y + (d.h || 1)); }
@@ -135,9 +139,10 @@ async function lauf() {
     const ZO = [['weit', zmin], ['3', Math.min(zmax, Math.max(zmin, 3))], ['4,5', Math.min(zmax, Math.max(zmin, 4.5))]];
     const MODI = [['normal', 'Normal'], ['hd2d', 'HD wie bisher'], ['hdgl', 'HD Grafikkarte']];
     const SEK = 2, total = ZO.length * MODI.length * 2; let done = 0;
-    const GLOK = !!(W.NAHGL && W.NAHGL.an);
-    for (const [zn, z] of ZO) {
-      let ph = 0; const mitte = () => cam(mx, my, z); mitte(); await wait(700);
+    const GLOK = !!(W.NAHGL && W.NAHGL.an); let G0 = masse(W);
+    if (R.stufe === 'low') R.niedrig = safe(() => W.GRAFIK.choice) === 'low';
+    for (const [zn, z0] of ZO) {
+      let ph = 0, z = z0; const mitte = () => cam(mx, my, z); mitte(); await wait(900); z = W.G.cine.get().z || z0;   /* auf der eingerasteten Stufe messen – stehend und schwenkend gleich groß */
       const zEcht = +W.G.cine.get().z.toFixed(2);
       for (const [mk, mn] of MODI) {
         if (ABBRUCH) throw new Error('abgebrochen');
@@ -149,9 +154,15 @@ async function lauf() {
         if (mk !== 'normal' && !(W.NAH.alpha > 0)) row.hinweis = row.hinweis || 'HD nicht aktiv';
         const f0 = mk === 'hdgl' ? (safe(() => W.NAHGL.stats.frames) || 0) : 0;
         for (const sw of [0, 1]) {
+          for (let versuch = 0; ; versuch++) {   // Gerät gedreht oder Fenster geändert? Hinweis zeigen, warten, bis die Größe wieder stimmt, und diese Messung wiederholen
+            const g1 = masse(W);
           hudZeig('Zoom ' + zn + ' · ' + mn + ' · ' + (sw ? 'schwenkt' : 'steht'), row.steht ? Math.round(row.steht.fps) : null, done / total);
-          const m = await messen(W, SEK, sw ? dt => { ph += dt * 0.5; cam(mx + Math.sin(ph) * rad, my + Math.cos(ph * 0.7) * rad, z); } : null);
-          row[sw ? 'schwenkt' : 'steht'] = m; done++; if (ABBRUCH) throw new Error('abgebrochen');
+            const m = await messen(W, SEK, sw ? dt => { ph += dt * 0.5; cam(mx + Math.sin(ph) * rad, my + Math.cos(ph * 0.7) * rad, z); } : () => cam(mx, my, z));   /* auch stehend den Zoom halten: sonst rastet er weiter ein und das Bild wird kleiner */
+            m.bild = bildG(D); const g2 = masse(W); if (ABBRUCH) throw new Error('abgebrochen');
+            if ((g1 !== G0 || g2 !== G0) && versuch < 5) { R.gedreht = (R.gedreht || 0) + 1; await dreh(W, G0); if (masse(W) !== G0) { row.hinweis = row.hinweis || 'Bildschirm anders als zu Beginn'; G0 = masse(W); } mitte(); await wait(1500); continue; }
+            row[sw ? 'schwenkt' : 'steht'] = m; break;
+          }
+          done++; if (ABBRUCH) throw new Error('abgebrochen');
         }
         if (mk === 'hdgl' && !row.hinweis) { const g = safe(() => W.NAHGL.stats) || {}; if ((g.frames || 0) - f0 < 3) row.hinweis = g.fallback || g.dead || 'zeichnet nicht'; R.gl.mb = Math.max(R.gl.mb || 0, g.mb || 0); R.gl.lost = g.lost; }
         R.zeilen.push(row);
@@ -168,6 +179,14 @@ async function lauf() {
   zeig(R);
 }
 // ---------- Ergebnis ----------
+// So stellt sich das Spiel hier von selbst ein (gleiche Regeln wie der Regler in js/nahdetail.js: Grafikkarte zuerst am Handy, HD so weit draußen, wie es flüssig bleibt)
+function einstellung(R) {
+  const von = (z, m) => R.zeilen.find(r => r.zoom === z && r.modus === m), mi = r => r && !r.hinweis && r.steht && r.schwenkt ? Math.min(r.steht.fps, r.schwenkt.fps) : 0, Z = ['weit', '3', '4,5']; if (!von('4,5', 'hdgl')) return '';
+  if (R.niedrig) return 'So stellt sich das Spiel ein: HD ab Zoom 4, weil du die Grafikstufe „Niedrig“ gewählt hast.';
+  const lim = R.ger.touch ? 34 : 45, zahl = m => Z.reduce((a, z) => a + Math.min(60, mi(von(z, m))), 0), a = zahl('hdgl'), b = zahl('hd2d'), gl = a > 0 && (R.ger.touch ? a * 1.1 >= b : a > b * 1.1), w = gl ? 'hdgl' : 'hd2d', ok = Z.map(z => mi(von(z, w)) >= lim);
+  const ab = ok[2] && ok[1] && ok[0] ? 'in jedem Zoom' : ok[2] && ok[1] ? 'ab Zoom 3' : ok[2] ? 'ab Zoom 4' : 'nur ganz nah (ab Zoom 4)';
+  return 'So stellt sich das Spiel ein: HD ' + ab + ', Weg: ' + (gl ? 'Grafikkarte' : 'Prozessor (wie bisher)') + '.';
+}
 const kl = v => v >= 29.5 ? 'gut' : v >= 24 ? 'mittel' : 'schlecht', rd = m => m ? Math.round(m.fps) : '–';
 function urteil(R) {
   if (R.fehler && !R.zeilen.length) return 'Der Test konnte nicht laufen (' + R.fehler + ').';
@@ -183,11 +202,13 @@ function urteil(R) {
   const besser = v.filter((x, i) => x > alt[i] * 1.15).length; s = s.replace(/\.$/, '') + (besser >= 2 ? ' – klar schneller als bisher.' : besser === 0 ? ' – kein Gewinn gegenüber bisher.' : '.');
   return s;
 }
+const bilder = r => { const a = r.steht && r.steht.bild, b = r.schwenkt && r.schwenkt.bild; return !a ? '–' : !b || a === b ? a : a + ' / ' + b; };
 function text(R) {
-  const L = ['Fogwick HD-Test · ' + new Date().toLocaleString('de-AT'), 'Urteil: ' + urteil(R), '', 'Zoom | Modus | FPS steht / schwenkt | längstes Bild ms | Hinweis'];
-  for (const r of R.zeilen) L.push((r.zoom + ' (' + r.z + ')').padEnd(11) + '| ' + r.name.padEnd(15) + '| ' + (rd(r.steht) + ' / ' + rd(r.schwenkt)).padEnd(9) + '| ' + (r.steht ? Math.round(Math.max(r.steht.max, r.schwenkt ? r.schwenkt.max : 0)) : '–') + ' | ' + (r.hinweis || ''));
+  const L = ['Fogwick HD-Test · ' + new Date().toLocaleString('de-AT'), 'Urteil: ' + urteil(R), einstellung(R), '', 'Zoom | Modus | FPS steht / schwenkt | längstes Bild ms | Spielbild | Hinweis'];
+  for (const r of R.zeilen) L.push((r.zoom + ' (' + r.z + ')').padEnd(11) + '| ' + r.name.padEnd(15) + '| ' + (rd(r.steht) + ' / ' + rd(r.schwenkt)).padEnd(9) + '| ' + (r.steht ? Math.round(Math.max(r.steht.max, r.schwenkt ? r.schwenkt.max : 0)) : '–') + ' | ' + bilder(r) + ' | ' + (r.hinweis || ''));
+  if (R.gedreht) L.push('(Gerät während des Tests gedreht: ' + R.gedreht + ' Messung(en) wiederholt)');
   const g = R.ger, q = R.gl || {};
-  L.push('', 'Gerät: ' + [g.os, g.browser, g.modell].filter(Boolean).join(' · ') + ' · ' + g.kerne + ' Kerne · RAM ' + g.ram + (g.touch ? ' · Touch' : ' · Maus'), 'Grafikkarte: ' + (q.gpu || g.gpu), 'Bildschirm: ' + g.bild + ' · Spielbild zuletzt ' + (R.spiel || '?') + ' · Grafikstufe ' + R.stufe,
+  L.push('', 'Gerät: ' + [g.os, g.browser, g.modell].filter(Boolean).join(' · ') + ' · ' + g.kerne + ' Kerne · RAM ' + g.ram + (g.touch ? ' · Touch' : ' · Maus'), 'Grafikkarte: ' + (q.gpu || g.gpu), 'Bildschirm: ' + g.bild + ' · Grafikstufe ' + R.stufe,
     'Teststadt: ' + (R.bauten || '?') + ' Gebäude, ' + (R.leute || '?') + ' Einwohner · Dauer ' + R.dauer + ' s', 'Grafikkarten-Speicher: ' + (q.mb != null ? q.mb + ' MB (Deckel Kacheln ' + q.cap + ' MB' + (q.f32 === false ? ', halbe Genauigkeit' : '') + ')' : '–') + (q.lost ? ' · Kontext-Verluste: ' + q.lost : ''),
     'Spielstand: ' + (R.gleich ? 'unverändert' : 'VERÄNDERT!') + ' (Prüfsumme vorher ' + R.s0 + ', nachher ' + R.s1 + '; abgefangene Schreibzugriffe: ' + (R.schreib ? R.schreib.set + R.schreib.del + R.schreib.clr : '?') + ')');
   if (R.fehler) L.push('Abbruch/Fehler: ' + R.fehler);
@@ -197,9 +218,9 @@ function zeig(R) {
   const c = document.createElement('div'); c.className = 'karte'; c.id = 'erg'; const g = R.ger, q = R.gl || {};
   let rows = ''; let last = '';
   for (const r of R.zeilen) { const a = r.steht ? r.steht.fps : 0, b = r.schwenkt ? r.schwenkt.fps : 0;
-    rows += '<tr><td>' + (r.zoom !== last ? '<b>' + esc(r.zoom) + '</b>' : '') + '</td><td style="text-align:left">' + esc(r.name) + (r.hinweis ? '<br><span class="klein schlecht">' + esc(r.hinweis) + '</span>' : '') + '</td><td class="' + kl(a) + '">' + rd(r.steht) + '</td><td class="' + kl(b) + '">' + rd(r.schwenkt) + '</td></tr>'; last = r.zoom; }
-  c.innerHTML = '<h1>Ergebnis HD-Test</h1><div class="urteil">' + esc(urteil(R)) + '</div><div class="roll">'
-    + (R.zeilen.length ? '<table><tr><th>Zoom</th><th style="text-align:left">Modus</th><th>steht</th><th>schwenkt</th></tr>' + rows + '</table><p class="klein">Bilder pro Sekunde (FPS). Grün ab 30.</p>' : '')
+    rows += '<tr><td>' + (r.zoom !== last ? '<b>' + esc(r.zoom) + '</b>' : '') + '</td><td style="text-align:left">' + esc(r.name) + '<br><span class="klein">' + esc(bilder(r)) + '</span>' + (r.hinweis ? '<br><span class="klein schlecht">' + esc(r.hinweis) + '</span>' : '') + '</td><td class="' + kl(a) + '">' + rd(r.steht) + '</td><td class="' + kl(b) + '">' + rd(r.schwenkt) + '</td></tr>'; last = r.zoom; }
+  c.innerHTML = '<h1>Ergebnis HD-Test</h1><div class="urteil">' + esc(urteil(R)) + (einstellung(R) ? '<br><b>' + esc(einstellung(R)) + '</b>' : '') + '</div><div class="roll">'
+    + (R.zeilen.length ? '<table><tr><th>Zoom</th><th style="text-align:left">Modus</th><th>steht</th><th>schwenkt</th></tr>' + rows + '</table><p class="klein">Bilder pro Sekunde (FPS). Grün ab 30. Klein darunter: Größe des Spielbilds bei der Messung.' + (R.gedreht ? ' Gerät gedreht: ' + R.gedreht + ' Messung(en) wiederholt.' : '') + '</p>' : '')
     + '<div class="info"><b>Gerät:</b> ' + esc([g.os, g.browser, g.modell].filter(Boolean).join(' · ')) + ' · ' + esc(g.kerne) + ' Kerne<br><b>Grafikkarte:</b> ' + esc(q.gpu || g.gpu) + '<br><b>Größe:</b> ' + esc(g.bild) + ' · Stufe ' + esc(R.stufe) + (q.mb != null ? '<br><b>Speicher Grafikkarte:</b> ' + esc(q.mb) + ' MB' : '') + '</div>'
     + '<div class="' + (R.gleich ? 'ok' : 'warn') + '">' + (R.gleich ? 'Spielstand unverändert ✓' : 'Achtung: Speicher hat sich geändert!') + ' <span class="klein">(' + esc(R.s0) + ')</span></div>'
     + (R.fehler ? '<div class="warn">' + esc(R.fehler === 'abgebrochen' ? 'Test abgebrochen (Teil-Ergebnis)' : R.fehler) + '</div>' : '')

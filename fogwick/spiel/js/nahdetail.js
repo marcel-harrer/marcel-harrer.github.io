@@ -84,13 +84,14 @@ function regeln(now, z) {   // einmal je Bild mit Spielbild
   if (alpha > 0) { const m = c / M; if (!laden) { REG.mpp = REG.mpp ? REG.mpp * 0.7 + m * 0.3 : m; const b = Math.max(0, js - c); REG.jb = REG.jb ? REG.jb * 0.7 + b * 0.3 : b; if (fps >= 50 && alpha >= 1) REG.ok = Math.max(REG.ok || 0, M); if (now - (REG.sT || 0) > 30000) regSave(); }
     const karte = !teuer && glAn() && K === 2 && now > (REG.capT || 0);   // Prozessor hat Luft, Grafikkarte zeichnet: liegt es an ihr?
     if (lahm && kannNach(z) && (teuer || karte)) { REG.slow += laden ? (T ? 0.5 : 0.2) : 1; REG.fast = 0; if (REG.slow >= 2 && (karte || (!laden && !glAn())) && wegStart(now, fps, mv)) return;
-      if (REG.slow >= (T ? 3 : 4)) { REG.slow = 0; REG.chg++; if (now - REG.downAt < 40000) { REG.lockN++; REG.lock = now + 60000 * Math.pow(2, Math.min(6, REG.lockN)); } if (karte) REG.lock = Math.max(REG.lock, now + 120000); REG.prob = karte ? { fps, z: REG.z, t: now, n: 0, s: 0 } : null;
+      if (REG.slow >= (T ? 3 : 4)) { REG.slow = 0; REG.chg++; if (now - REG.downAt < (T ? 300000 : 40000)) { REG.lockN++; REG.lock = now + 60000 * Math.pow(2, Math.min(6, REG.lockN)); } if (karte) REG.lock = Math.max(REG.lock, now + 120000); REG.prob = karte ? { fps, z: REG.z, t: now, n: 0, s: 0 } : null;
         REG.z = vorsicht() ? (z < zStart() ? zStart() : zAlt) : Math.min(zAlt, z + 0.35); thresholds(); regSave(); return; } }
     else REG.slow = Math.max(0, REG.slow - 1); }
   else REG.slow = 0;
   if (REG.prob && alpha <= 0) { const p = REG.prob; p.s += fps; if (++p.n >= 3) { REG.prob = null; if (p.s / p.n < p.fps * 1.15) { REG.z = p.z; REG.capT = now + 1800000; REG.lock = 0; thresholds(); regSave(); return; } } } else if (REG.prob && now - REG.prob.t > 20000) REG.prob = null;   // ohne HD gleich langsam (z. B. Stromsparmodus mit 30 Bildern/s): HD war nicht schuld, wieder an
   if (alpha < 1 && z < zLo + 0.6 && z >= P.zMin - 0.01) { if (fps >= 55 && alpha <= 0) REG.mpp *= 0.996;   /* alte Messung verblasst (halb nach ~3 min) – war der Rechner nur kurz beschäftigt, wird es wieder versucht */ const dyn = window.GRAFIK && GRAFIK.dyn ? GRAFIK.dyn.lvl : 0;
-    if (fps >= 55 && !dyn && js + (alpha > 0 ? 0 : (REG.mpp || 60) * M) < 15 && now > REG.lock) { if (++REG.fast >= (!vorsicht() ? 8 : REG.ok ? 4 : 15)) { REG.fast = 0; REG.chg++; REG.downAt = now; REG.z = z - 0.65; thresholds(); regSave(); } } else REG.fast = Math.max(0, REG.fast - 2); }
+    const gut = T && REG.ok; /* Handy, bei Zoom 3 schon Luft gemessen: 45 Bilder/s ohne HD genügen für den Versuch (Ziel dort 34) */
+    if (fps >= (gut ? 45 : 55) && !dyn && js + (alpha > 0 ? 0 : (REG.mpp || 60) * M) < (gut ? 22 : 15) && now > REG.lock) { if (++REG.fast >= (!vorsicht() ? 8 : REG.ok ? 4 : 15)) { REG.fast = 0; REG.chg++; REG.downAt = now; REG.z = z - 0.65; thresholds(); regSave(); } } else REG.fast = Math.max(0, REG.fast - 2); }
   else REG.fast = 0;
 }
 addEventListener('resize', () => { thresholds(); REG.slow = REG.fast = 0; });
