@@ -422,18 +422,25 @@ G36.nebel = function (i, bx, by, kd) { let a = NA[i];
 // Ein Bildpunkt sieht eine Lage nur, wenn seine eigene Höhe darunter liegt: Dächer, Kronen und Schilder schauen heraus, an Wänden
 // schneidet der Nebel entlang der Hauskante ab. Wie viel vom Muster sichtbar wird, entscheidet eine Schwelle aus Ort (Wasser, Wald,
 // Friedhof, Kartenrand mehr; Stadt weniger) und Tageszeit. Je Schwade: helle Oberkante, dünner Körper, unten gerastert auslaufend.
-const SWW = 512, SWH = 256, SWZ = [1, 4, 7], SWV = [[0.45, 0.02], [0.7, -0.03], [1.0, 0.04]];
-const SW = G36.sw = { an: 0, k: 0, ms: 0, c: new Float32Array(27), lk: 0, al: [0.15, 0.21, 0.36], at: 0.12 };
+const SWW = 512, SWH = 256, SWZ = [1, 4, 7];
+const SW = G36.sw = { an: 0, k: 0, ms: 0, c: new Float32Array(27), lk: 0, al: [0.17, 0.19, 0.3], at: 0.1, kd: 0.75 };
 let SWT = null, SWM = null, swKey = '';
 // Muster je Lage: kachelbares, liegend gestrecktes Wolken-Rauschen. Je Punkt 1 Byte: Höhe (6 Bit, für die Schwelle) und Licht (2 Bit: 0 Unterseite, 1 Körper, 2 Oberkante).
-function swBau() { const T = [], per = (x, y, nx, ny, sd) => { const fx = x * nx / SWW, fy = y * ny / SWH, i = Math.floor(fx), j = Math.floor(fy), u = sm(fx - i), v = sm(fy - j), H = (a, b) => hash(((a % nx) + nx) % nx, ((b % ny) + ny) % ny, sd);
+// Alle Lagen teilen die große Form (Bänke mit freier Wiese dazwischen) und unterscheiden sich im Feinen. Kleine Inseln werden bei jeder Schwelle entfernt (Öffnen: erst
+// schrumpfen, dann wachsen). Die Höhe ist am Ende ein Rang (0…63): Schwelle = Anteil der bedeckten Fläche.
+function swBau() { const T = [], n = SWW * SWH, per = (x, y, nx, ny, sd) => { const fx = x * nx / SWW, fy = y * ny / SWH, i = Math.floor(fx), j = Math.floor(fy), u = sm(fx - i), v = sm(fy - j), H = (a, b) => hash(((a % nx) + nx) % nx, ((b % ny) + ny) % ny, sd);
     return (H(i, j) * (1 - u) + H(i + 1, j) * u) * (1 - v) + (H(i, j + 1) * (1 - u) + H(i + 1, j + 1) * u) * v; };
-  for (let L = 0; L < 3; L++) { const h = new Float32Array(SWW * SWH), sd = 440 + L * 10; let mn = 9, mx = -9;
-    for (let y = 0; y < SWH; y++) for (let x = 0; x < SWW; x++) { const wx = x + (per(x, y, 4, 4, sd + 5) - 0.5) * 26, wy = y + (per(x, y, 6, 5, sd + 6) - 0.5) * 9;
-      const v = per(wx, wy, 5, 14, sd) * 0.5 + per(wx, wy, 12, 30, sd + 1) * 0.28 + per(wx, wy, 30, 44, sd + 2) * 0.22; h[y * SWW + x] = v; if (v < mn) mn = v; if (v > mx) mx = v; }
-    const t = new Uint8Array(SWW * SWH);
-    for (let y = 0; y < SWH; y++) for (let x = 0; x < SWW; x++) { const o = y * SWW + x, v = (h[o] - mn) / (mx - mn), g = h[((y + 3) % SWH) * SWW + x] - h[((y + SWH - 2) % SWH) * SWW + x];
-      t[o] = (Math.min(63, (v * 64) | 0) << 2) | (g > 0.035 ? 2 : g < -0.03 ? 0 : 1); }
+  const lauf = (a, rx, ry, mn) => { const b = new Float32Array(n), c = new Float32Array(n), f = mn ? Math.min : Math.max;
+    for (let y = 0; y < SWH; y++) for (let x = 0; x < SWW; x++) { let v = a[y * SWW + x]; for (let d = 1; d <= rx; d++) v = f(v, a[y * SWW + ((x + d) & (SWW - 1))], a[y * SWW + ((x - d) & (SWW - 1))]); b[y * SWW + x] = v; }
+    for (let y = 0; y < SWH; y++) for (let x = 0; x < SWW; x++) { let v = b[y * SWW + x]; for (let d = 1; d <= ry; d++) v = f(v, b[((y + d) & (SWH - 1)) * SWW + x], b[((y - d) & (SWH - 1)) * SWW + x]); c[y * SWW + x] = v; } return c; };
+  for (let L = 0; L < 3; L++) { let h = new Float32Array(n); const sd = 440 + L * 10;
+    for (let y = 0; y < SWH; y++) for (let x = 0; x < SWW; x++) { const wx = x + (per(x, y, 4, 4, 445) - 0.5) * 30 + (per(x, y, 34, 17, sd + 7) - 0.5) * 5, wy = y + (per(x, y, 6, 5, 446) - 0.5) * 12 + (per(x, y, 40, 20, sd + 8) - 0.5) * 6;
+      h[y * SWW + x] = per(wx, wy, 4, 7, 447) * 0.36 + per(wx, wy, 7, 13, 448) * 0.36 + per(wx, wy, 16, 30, sd + 1) * 0.28; }
+    h = lauf(lauf(h, 7, 2, 1), 7, 2, 0);
+    const idx = new Uint32Array(n); for (let i = 0; i < n; i++) idx[i] = i; const ord = Array.from(idx).sort((a, b) => h[a] - h[b]), rk = new Uint8Array(n); for (let i = 0; i < n; i++) rk[ord[i]] = (i * 64 / n) | 0;
+    const t = new Uint8Array(n), gr = new Float32Array(n); for (let y = 0; y < SWH; y++) for (let x = 0; x < SWW; x++) gr[y * SWW + x] = h[((y + 3) % SWH) * SWW + x] - h[((y + SWH - 2) % SWH) * SWW + x];
+    const gs = Float32Array.from(gr).sort(), g0 = gs[(n * 0.3) | 0], g1 = gs[(n * 0.66) | 0];
+    for (let o = 0; o < n; o++) t[o] = (rk[o] << 2) | (gr[o] > g1 ? 2 : gr[o] < g0 ? 0 : 1);
     T.push(t); }
   return T; }
 // Ort: Nebel-Menge je 4-Punkte-Zelle (0…255), fest in der Welt. Wasser, Wald, Friedhof ziehen ihn an; breite, ruhige Senken dazu.
@@ -447,36 +454,42 @@ function swOrt(P) { const S = SIM.S, k = SIM.terVer + '|' + S.b.length + '|' + (
   const FW4 = P.FW4, FH4 = P.FH4; SWM = new Uint8Array(FW4 * FH4); const Lq = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH ? 0.6 : LO[y * MW + x]);
   for (let gy = 0; gy < FH4; gy++) for (let gx = 0; gx < FW4; gx++) { const sx = gx * 4 + 2 - P.OX, sy = gy * 4 + 2 - P.OY, X = sy + sx / 2, Y = sy - sx / 2, u = X / 16 - 0.5, v = Y / 16 - 0.5, i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0;
     const lok = (Lq(i0, j0) * (1 - fu) + Lq(i0 + 1, j0) * fu) * (1 - fv) + (Lq(i0, j0 + 1) * (1 - fu) + Lq(i0 + 1, j0 + 1) * fu) * fv, senke = vnoise(X * 0.0075 + 3, Y * 0.0095, 377);
-    SWM[gy * FW4 + gx] = clamp(0.33 + (senke - 0.5) * 0.22 + lok * 0.2, 0, 1) * 255; } }
+    SWM[gy * FW4 + gx] = clamp(0.21 + (senke - 0.5) * 0.12 + lok * 0.14, 0, 1) * 255; } }
 // Licht je Bild: Menge und Farben (Körper kb, Oberkante kr; je Lage etwas heller)
+const SWGO = [0.6, 0.42, 0.2], SWLI = [0.1, 0.02, 0.3];
 function swLicht(F, T) { const fk = 0.6 + 0.4 * clamp(SIM.fogK == null ? 1 : SIM.fogK, 0.2, 1.4), k = fk * T.dunst * (1 + F.dark * 1.0) * (1 + F.wet * 0.35); SW.k = k; if (k < 0.04) return; SW.an = 1;
   const nf = T.nf, am = F.amb, su = F.sun, d = F.day, C = SW.c, mo = [0.035 * F.dark, 0.06 * F.dark, 0.13 * F.dark];   /* mo: Mondschimmer, damit er nachts heller ist als der Boden */
   for (let L = 0; L < 3; L++) { const g = 0.92 + L * 0.08; for (let c = 0; c < 3; c++) { const o = L * 9 + c;
-      C[o] = (nf[c] * (0.15 + 0.6 * d) + am[c] * (0.55 - 0.3 * d) + mo[c] * 0.4) * g;                      /* Unterseite: kühler, im Schatten */
-      C[o + 3] = (nf[c] * (0.2 + 0.95 * d) + su[c] * 0.2 + am[c] * (0.45 - 0.3 * d) + mo[c] * 0.8) * g;   /* Körper */
-      C[o + 6] = (nf[c] * (0.25 + 0.6 * d) + su[c] * 0.58 + am[c] * (0.25 - 0.15 * d) + mo[c] * 1.5) * g; } }   /* Oberkante: vom Licht getroffen */
+      C[o] = (nf[c] * (0.15 + 0.2 * d) + am[c] * (0.55 + 0.25 * d) + SWLI[c] * d + mo[c] * 0.4) * g;                      /* Unterseite: kühl-lila, im Schatten */
+      C[o + 3] = (nf[c] * (0.2 + 0.42 * d) + su[c] * 0.16 + am[c] * (0.45 - 0.25 * d) + mo[c] * 0.8) * g;   /* Körper: rosé */
+      C[o + 6] = (nf[c] * (0.25 + 0.05 * d) + su[c] * (0.58 - 0.5 * d) + su[0] * SWGO[c] * d + am[c] * 0.25 + mo[c] * 1.5) * g; } }   /* Oberkante: golden vom Licht getroffen */
   SW.day = d;
   SW.lk = F.lamp * 0.2; }
 // Je Bild, nach Welt und Figuren, vor dem Zusammenführen: malt die Schwaden in fR/fG/fB
 G36.schwaden = function (P) { if (!SW.an) return; const t0 = performance.now(); if (!SWT) SWT = swBau(); swOrt(P);
-  const { fR, fG, fB, NOF, KIND, DEP, W, VW, VH, cx, cy, OY, FLM, LKM, FW4, Tm } = P, T0 = SWT[0], T1 = SWT[1], T2 = SWT[2], K = SW.k, C = SW.c, lk = SW.lk, M = SWM, D3 = 1 / 3, AL = SW.al, AT = SW.at;
-  const ox0 = Math.floor(Tm * SWV[0][0]), oy0 = Math.floor(Tm * SWV[0][1]) + SWZ[0], ox1 = Math.floor(Tm * SWV[1][0]) + 173, oy1 = Math.floor(Tm * SWV[1][1]) + 91 + SWZ[1], ox2 = Math.floor(Tm * SWV[2][0]) + 331, oy2 = Math.floor(Tm * SWV[2][1]) + 170 + SWZ[2];
+  const { fR, fG, fB, NOF, KIND, DEP, W, VW, VH, cx, cy, OY, FLM, LKM, FW4, Tm } = P, T0 = SWT[0], T1 = SWT[1], T2 = SWT[2], K = SW.k, C = SW.c, lk = SW.lk, M = SWM, D3 = 1 / 3, AL = SW.al, AT = SW.at, KD = SW.kd, RO = G36.teile.rand && G36.ro && G36.ro.length === W * P.H ? G36.ro : null;
+  const zx = Tm * 0.7, zy = Tm * 0.03, ox0 = Math.floor(zx + 7 * Math.sin(Tm * 0.011)), oy0 = Math.floor(zy) + SWZ[0], ox1 = Math.floor(zx + 9 + 8 * Math.sin(Tm * 0.017 + 2)), oy1 = Math.floor(zy + 3 * Math.sin(Tm * 0.009)) + 2 + SWZ[1], ox2 = Math.floor(zx + 21 + 9 * Math.sin(Tm * 0.013 + 4)), oy2 = Math.floor(zy + 3 * Math.sin(Tm * 0.007 + 1)) + 5 + SWZ[2];
   const z0 = SWZ[0], z1 = SWZ[1], z2 = SWZ[2], XM = SWW - 1, YM = SWH - 1, FR = 8;
   for (let y = 0; y < VH; y++) { const by = y + cy, row = by * W + cx, sy2 = 2 * (by - OY), cr = (by >> 2) * FW4;
     const r0 = ((by + oy0) & YM) * SWW, r1 = ((by + oy1) & YM) * SWW, r2 = ((by + oy2) & YM) * SWW;
     for (let x = 0, o = y * VW; x < VW; x++, o++) { if (NOF[o]) continue; const i = row + x, kd = KIND[i]; if (!kd) continue;
-      const bx = x + cx, c = cr + (bx >> 2); let am = M[c] * K + LKM[c] * 150; if (am < 20) continue; const thr = am >= 255 ? 0 : (255 - am) | 0;
+      const bx = x + cx, c = cr + (bx >> 2), lq = LKM[c]; if (lq > 0.02 && RO && RO[i]) continue; let am = M[c] * K + lq * 110; if (am < 12) continue; if (am > 100) am = 100; const thr = (255 - am) | 0;
       const z = kd === 2 ? (DEP[i] - sy2) * D3 : 0; if (z >= z2) continue;
       let a0 = 0, a1 = 0, a2 = 0, q0 = 0, q1 = 0, q2 = 0;
       { const u = (bx - ox2) & XM, h = T2[r2 + u]; if (h > thr) { q2 = h & 3; a2 = h - thr <= FR && q2 !== 2 ? ((u + by) & 1 ? AT : 0) : AL[q2]; } }
       if (z < z1) { const u = (bx - ox1) & XM, h = T1[r1 + u]; if (h > thr) { q1 = h & 3; a1 = h - thr <= FR && q1 !== 2 ? ((u + by) & 1 ? AT : 0) : AL[q1]; } }
       if (z < z0) { const u = (bx - ox0) & XM, h = T0[r0 + u]; if (h > thr) { q0 = h & 3; a0 = h - thr <= FR && q0 !== 2 ? ((u + by) & 1 ? AT : 0) : AL[q0]; } }
       if (a0 + a1 + a2 === 0) continue;
-      const A = 1 - (1 - a0) * (1 - a1) * (1 - a2), cap = am > 130 ? 0.4 + (am - 130) * 0.003 : 0.4; if (A > cap) { const f = cap / A; a0 *= f; a1 *= f; a2 *= f; }
+      const A = 1 - (1 - a0) * (1 - a1) * (1 - a2); if (A > 0.33) { const f = 0.33 / A; a0 *= f; a1 *= f; a2 *= f; }
       const c3 = c * 3, lr = FLM[c3] * lk, lg = FLM[c3 + 1] * lk, lb = FLM[c3 + 2] * lk; let r = fR[o], g = fG[o], b = fB[o];
-      if (a0) { const j = q0 * 3; r += (C[j] + lr - r) * a0; g += (C[j + 1] + lg - g) * a0; b += (C[j + 2] + lb - b) * a0; }
-      if (a1) { const j = 9 + q1 * 3; r += (C[j] + lr - r) * a1; g += (C[j + 1] + lg - g) * a1; b += (C[j + 2] + lb - b) * a1; }
-      if (a2) { const j = 18 + q2 * 3; r += (C[j] + lr - r) * a2; g += (C[j + 1] + lg - g) * a2; b += (C[j + 2] + lb - b) * a2; }
+      if (lq > 0.02) { const w = lq > 0.33 ? 1 : lq * 3, v = 1 - w, tr = TP[0] * w, tg = TP[1] * w, tb = TP[2] * w;   /* zum Kartenrand hin: Farbe des Rand-Nebels, deckend statt leuchtend */
+        if (a0) { const j = q0 * 3; r += (C[j] * v + tr - r) * a0; g += (C[j + 1] * v + tg - g) * a0; b += (C[j + 2] * v + tb - b) * a0; }
+        if (a1) { const j = 9 + q1 * 3; r += (C[j] * v + tr - r) * a1; g += (C[j + 1] * v + tg - g) * a1; b += (C[j + 2] * v + tb - b) * a1; }
+        if (a2) { const j = 18 + q2 * 3; r += (C[j] * v + tr - r) * a2; g += (C[j + 1] * v + tg - g) * a2; b += (C[j + 2] * v + tb - b) * a2; } }
+      else {   /* Nebel streut Licht dazu und nimmt dem Boden nur einen Teil (kd): das Gras bleibt grün, der Nebel leuchtet */
+        if (a0) { const j = q0 * 3, e = 1 - a0 * KD; r = r * e + (C[j] + lr) * a0; g = g * e + (C[j + 1] + lg) * a0; b = b * e + (C[j + 2] + lb) * a0; }
+        if (a1) { const j = 9 + q1 * 3, e = 1 - a1 * KD; r = r * e + (C[j] + lr) * a1; g = g * e + (C[j + 1] + lg) * a1; b = b * e + (C[j + 2] + lb) * a1; }
+        if (a2) { const j = 18 + q2 * 3, e = 1 - a2 * KD; r = r * e + (C[j] + lr) * a2; g = g * e + (C[j + 1] + lg) * a2; b = b * e + (C[j + 2] + lb) * a2; } }
       fR[o] = r; fG[o] = g; fB[o] = b; } }
   const ms = performance.now() - t0; SW.ms = SW.ms * 0.95 + ms * 0.05; };
 })();
