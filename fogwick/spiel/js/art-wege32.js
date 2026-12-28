@@ -176,6 +176,7 @@ function fahrT(X, Y, sx, sy, terr, ti, tj, t, a, I) {
       if (a.id === 'beton' && rn < 1.4) return set(mulc(mixc(P.kies, P.kies2, H(X * 2, Y * 2, 9212)), 0.88 + hash(sx, sy, 9213) * 0.2), 0.2, 0.06, 8);   // Kies-Bankett
       if (a.id === 'schotter' && rn < 0.9) { const o = FB.schotter(X, Y, lx, ly, sx, sy, 2); o.c = mixc(o.c, gr.c, 0.4); o.h = 0.4; return o; }
       if (rn < 2.2) { gr.c = mixc(gr.c, C.gDry, 0.3); gr.h = Math.max(gr.h, 0.6); } return gr; }
+    const R44 = self.RAND44; if (R44 && a.id !== 'allee') { const N0 = I.nk, d = Math.min(N0[0] ? 9 : 16 - lx, N0[1] ? 9 : 16 - ly, N0[2] ? 9 : lx, N0[3] ? 9 : ly, -R44.bogen(lx, ly, N0[0], N0[1], N0[2], N0[3], 4.2)); if (d < 0 || ueberwuchs(X, Y, d, 0.8)) { const g = g0f(); if (d > 0 && R44.erdig(X, Y) > 0.4) g.c = mixc(g.c, C.dirt, 0.45); return g; } }   // 44-WEGE: runde Ecken am Ende, Gras über der Kante
     let ox = 0, oy = 0; if (a.id === 'allee') { ox = ax === 0 ? lx - 8 : lx < 8 ? lx - 1.5 : lx - 14.5; oy = ax === 1 ? ly - 8 : ly < 8 ? ly - 1.5 : ly - 14.5; if (ax === 2) ox = oy = 9; }
     return (RAND[a.id] || RAND.ziegel)(X, Y, sx, sy, dK, g0f, ox, oy);
   }
@@ -278,6 +279,7 @@ function flaecheT(X, Y, sx, sy, terr, ti, tj, a, I) { const lx = X - ti * 16, ly
   const rough = a.id === 'trampel' || a.id === 'wald' || a.id === 'sand' || a.id === 'feldweg' ? 1.2 : a.id === 'rinde' ? 0.7 : 0, eG = dG + (rough ? (fbm(X * 0.21, Y * 0.21, 951, 2) - 0.5) * rough : 0);
   if (!drin || eG < 0) { const g = gr(); if (a.id === 'garten' && aus < 1.6) { const f = hash(Math.floor(X / 1.3), Math.floor(Y / 1.3), 9411); if (f < 0.16) { g.c = mulc(C.fl[(f * 31 | 0) % 5], 0.95); g.h = 1.4; g.sp = 0.1; } } else if (a.id !== 'tritt' && a.id !== 'trampel' && aus < 0.8) { g.c = mixc(g.c, C.gDry, 0.2); g.h = Math.min(g.h, 0.5); } return g; }
   if (a.id === 'tritt') return trittF(X, Y, sx, sy, gr);
+  if (a.id !== 'trampel' && ueberwuchs(X, Y, dG, a.id === 'bohlen' || a.id === 'promenade' || a.id === 'fussg' ? 0.35 : 0.6)) return gr();
   const weich = WEICH[a.id], e = weich ? eG : Math.min(eG, dW), lok = a.id === 'sand' || a.id === 'feldweg', ax = I.ax;
   const o = FW[a.id](X, Y, sx, sy, hw - Math.min(e, hw), ax ? Y : X, lok ? (ax ? lx : ly) - 8 : ax ? X : Y, hw, gr, !I.breit);
   if (weich && dW < 0.45) { o.c = mulc(o.c, 0.8); o.h = Math.min(o.h, 0.1); } return o; }   // weicher Belag: feine dunkle Fuge zur fremden Art
@@ -289,8 +291,9 @@ function fussT(X, Y, sx, sy, terr, ti, tj, a, I) { if (!I.linie) return flaecheT
   if (d > hw + (a.id === 'bohlen' ? 0.5 : 0)) { const g = gr();
     if (a.id === 'garten' && d < hw + 1.6) { const f = hash(Math.floor(X / 1.3), Math.floor(Y / 1.3), 9411); if (f < 0.16) { g.c = mulc(C.fl[(f * 31 | 0) % 5], 0.95); g.h = 1.4; g.sp = 0.1; } else g.h = Math.max(g.h, 0.8); }   // Blumen am Wegrand
     else if (a.id === 'tritt' || a.id === 'trampel') { /* Wiese bleibt */ }
-    else if (d < hw + 0.8) { g.c = mixc(g.c, C.gDry, 0.2); g.h = Math.min(g.h, 0.5); }   // plattgetretener Rand
+    else if (d < hw + 0.8) { const tr = clamp((fbm(X * 0.3, Y * 0.3, 9421, 2) - 0.48) * 5, 0, 1); if (tr > 0) g.c = mixc(g.c, C.gDry, 0.24 * tr); g.h = Math.min(g.h, 0.5); }   // plattgetretener Rand
     return g; }
+  if (a.id !== 'tritt' && a.id !== 'trampel' && ueberwuchs(X, Y, hw - d, a.id === 'bohlen' || a.id === 'promenade' || a.id === 'fussg' ? 0.35 : 0.6)) return gr();   /* 44-WEGE */
   return FW[a.id](X, Y, sx, sy, d, SK.u, SK.v, hw, gr);
 }
 // Einmündung eines Fußwegs in eine Straße (Gehsteig-Lücke): v = quer zur Wegrichtung, u = entlang, r = Abstand zum Feldrand des Fußwegs
@@ -300,11 +303,15 @@ function einm(X, Y, sx, sy, ni, nj, v, u, r) { const c = artAt(ni, nj), a = c &&
 
 // ---------- Hülle um den Boden ----------
 const g0 = A.ground;
+// 44-WEGE: Grasbüschel über der Außenkante. d = Abstand zur Wiese; true = hier steht Gras (bei harten Kanten nur stellenweise)
+const ueberwuchs = (X, Y, d, k) => { const R = self.RAND44; return !!R && d < 1.1 && d < R.saum(X, Y, 2) * k; };
 // 44-WEGE: Außenkurve einer Asphaltstraße direkt an einem fremden Weg: Gehsteig statt Wiesen-Zwickel
 function kurveAussen(g, X, Y, sx, sy, ti, tj, I) { if (I.linie || I.k !== 100) return g; const lx = X - ti * 16, ly = Y - tj * 16;
   for (let e = 0; e < 4; e++) { const f = (e + 1) & 3; if (I.li[e] && I.li[f] && I.se[(e + 2) & 3] === 2 && I.se[(e + 3) & 3] === 2 && !(I.ec[e] && !I.ef[e])) {
     const cx = ECKE[e][0] > 0 ? ASP1 : ASP0, cy = ECKE[e][1] > 0 ? ASP1 : ASP0; if (Math.hypot(lx - cx, ly - cy) > 12.6) return gehsteig(X, Y, sx, sy, 9, 0); } } return g; }
-function boden(X, Y, sx, sy, terr) { const ti = Math.floor(X / 16), tj = Math.floor(Y / 16), t = terr(ti, tj), alt = CT; CT = terr; let g;
+/* 44-WEGE: Höhen flach halten (nur fürs Licht im normalen Bild): große Sprünge gaben eine Reihe dunkler Kästchen an jeder Wegkante, in HD als grober Reißverschluss sichtbar */
+function boden(X, Y, sx, sy, terr) { const g = boden0(X, Y, sx, sy, terr); if (g && g.kind !== 3) { if (g.h > 0.3) g.h = 0.3 + (g.h - 0.3) * 0.22; else if (g.h < 0) g.h *= 0.2; } return g; }
+function boden0(X, Y, sx, sy, terr) { const ti = Math.floor(X / 16), tj = Math.floor(Y / 16), t = terr(ti, tj), alt = CT; CT = terr; let g;
   try {
     const c = t === 3 || t === 4 ? artAt(ti, tj) : 0, a = c ? BYC[c] : null, I = t >= 3 && t <= 5 ? info(ti, tj) : null;   /* 44-WEGE */
     const M = I && !I.rein ? MT : terr; if (I) { MI = ti; MJ = tj; MF = I; MT0 = terr; MOFF = (t === 4 || t === 5) && !a ? 1 : 0; }
