@@ -736,7 +736,7 @@
   let kbOn = false, kbOff = 0; const vv = window.visualViewport;
   // 31-WUNSCH2: Fenster nie höher als der Bildschirm (Rand 8 px) – auch wenn es am PC verschoben wurde (pcfenster.js merkt dann nur die Lage, Höhe = auto).
   // Nur die Liste scrollt (Mausrad, Touch, Balken). Größe ziehen am Griff unten rechts (pcfenster.js, gespeichert).
-  function hoehe() { if (!card || kbOn) return; const r = card.getBoundingClientRect(), lim = Math.max(160, Math.floor(innerHeight - 8 - Math.max(0, r.top))), v = lim + 'px'; if (card.style.getPropertyValue('max-height') !== v) card.style.setProperty('max-height', v, 'important'); }
+  function hoehe() { if (!card || kbOn) return; const r = card.getBoundingClientRect(), unten = r.bottom <= innerHeight + 0.5 && innerHeight - r.bottom < 7.5, lim = unten ? Math.max(160, innerHeight - 60) /* 49: klebt am unteren Rand (Handy) – sonst wurde es bei jeder Messung ein Stück kleiner, bis es weg war */ : Math.max(160, Math.floor(innerHeight - 8 - Math.max(0, r.top))), v = lim + 'px'; if (card.style.getPropertyValue('max-height') !== v) card.style.setProperty('max-height', v, 'important'); }
   setInterval(hoehe, 250); addEventListener('resize', () => setTimeout(hoehe, 30));
   const kbFit = () => { if (!kbOn || !card || !vv) return; const kb = Math.max(0, innerHeight - vv.height - vv.offsetTop); if (window.scrollY || document.documentElement.scrollTop) window.scrollTo(0, 0);
     if (kb < 80) { for (const k of ['bottom', 'top', 'height', 'max-height', 'min-height']) card.style.removeProperty(k); document.body.classList.remove('fikbd'); return; } document.body.classList.add('fikbd');
