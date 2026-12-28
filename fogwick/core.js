@@ -46,10 +46,11 @@ MH.u = { clamp, lerp, smooth, hash, vnoise, fbm, cv, hex, bay, IndexMap, bitmap,
 
 // ---------- Bühne ----------
 const Stage = MH.stage = { canvas: null, g: null, W: 0, H: 0, scale: 1, scene: null, t: 0, frames: 0, ft: [], paused: false, onResize: null, hd: null };
+try { Stage.hdBias = localStorage.getItem('fogwick_titel_grob') === '1' ? 1 : 0; } catch (e) { Stage.hdBias = 0; }
 // 37-TITEL: feine Bühne fürs Titelbild. n Gerätepunkte je Szenen-Punkt (PC 1080p: 2, Handy: 2), kurze Seite der Szene 320–640 Punkte.
 Stage.measureHD = function () {
   const vw = Math.max(200, window.innerWidth), vh = Math.max(200, window.innerHeight), dpr = Math.max(1, window.devicePixelRatio || 1);
-  let n = Math.max(1, Math.ceil(Math.min(vw, vh) * dpr / 640)); while (Math.max(vw, vh) * dpr / n > 1500) n++;
+  let n = Math.max(1, Math.ceil(Math.min(vw, vh) * dpr / 640)) + (Stage.hdBias | 0); while (Math.max(vw, vh) * dpr / n > 1500) n++;   /* hdBias 1 = eine Stufe gröber (langsames Gerät, siehe title-hd.js) */
   const s = n / dpr; return { W: Math.ceil(vw / s), H: Math.ceil(vh / s), scale: s, n };
 };
 Stage.measure = function () {

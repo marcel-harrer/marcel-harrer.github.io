@@ -102,7 +102,9 @@ LG.build = function (xh) {   /* 37-TITEL: e = Strichstärke der Kanten; bei gro�
 };
 LG.size = function (L) { if (L.f) return L.portrait ? clamp(Math.floor((L.W - 14 * L.f) / 10.4), 20, 52) : clamp(Math.floor(Math.min(L.hy * 0.62 / 2.9, (L.W * 0.5) / 10.4)), 20, 52);   /* 37-TITEL: HD */
   return L.portrait ? clamp(Math.floor((L.W - 14) / 10.4), 9, 17) : clamp(Math.floor(L.hy * 0.5 / 2.9), 9, 17); };
-LG.place = function (W, H, L) { if (L.f) return { x: Math.round((W - LG.w) / 2), y: L.portrait ? Math.max(8, Math.round(60 / ((MH.stage.hd && MH.stage.hd.scale) || 1))) : Math.round(3 * L.f) - 2 };   /* 37-TITEL: HD */
+LG.place = function (W, H, L) { if (L.f) { const sc = (MH.stage.hd && MH.stage.hd.scale) || 1, y = L.portrait ? Math.max(8, Math.round(60 / sc)) : Math.round(3 * L.f) - 2; let x = Math.round((W - LG.w) / 2);   /* 37-TITEL: HD */
+    if (!L.portrait) { const hud = document.getElementById('hud'), r = hud && hud.getBoundingClientRect(); if (r && r.width && r.left / sc < x + LG.w + 6 && r.bottom / sc > y) x = Math.max(2, Math.floor(r.left / sc) - LG.w - 8); }   /* Querformat am Handy: Logo links neben die Knöpfe oben rechts */
+    return { x, y }; }
   return { x: Math.round((W - LG.w) / 2), y: L.portrait ? Math.max(8, Math.round(60 / (MH.stage.scale || 2))) : 3 }; };
 LG.draw = function (g, t, W, H, L, V) {
   if (!LG.c) return; const p = LG.place(W, H, L), x = p.x, y = p.y;
