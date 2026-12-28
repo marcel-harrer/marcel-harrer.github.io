@@ -192,7 +192,7 @@ MH.FS = FS; MH.T = T; MH.TX = TX;
 // ---------- Sprache anwenden ----------
 function applyLang() {
   try { kreaMal(); } catch (e) { /* 34-KREATIV: beim allerersten Aufruf noch nicht bereit */ }
-  try { window.ONLINE && ONLINE.sprache(); } catch (e) { /* 38-ONLINE */ }
+  try { window.ONLINE && ONLINE.sprache(); window.FREUNDE && FREUNDE.sprache(); /* 40-FREUNDE */ } catch (e) { /* 38-ONLINE */ }
   de.lang = LANG; document.querySelectorAll('[data-i]').forEach(el => { el.textContent = T(el.dataset.i); });
   $('bLang').textContent = T('langName'); $('bLang').setAttribute('aria-label', T('language')); $('loadTxt').textContent = T('loading');
   document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
@@ -389,7 +389,7 @@ function placeSub() {
   let fs = Math.max(11, Math.floor(h * 0.9)); el.style.fontSize = fs + 'px'; while (fs > 10 && el.scrollWidth > w + 1) { fs--; el.style.fontSize = fs + 'px'; }
 }
 /* 38-ONLINE: Bausteine des Menüs für online.js */
-MH.menue = { open, close, say, toast, openCities, renderCities, refreshSave, slotInfo, slotHas, sKey, setMeta, firstEmpty, fill, esc, paintIcons, blip, houseURL, COLS, ICO, ist: id => openP === $(id), lang: () => LANG, neu: n => { freshN = n; }, kreaOk: () => kreaOk(), spaet: () => performance.now() - openT < 300,
+MH.menue = { open, close, say, toast, openCities, renderCities, refreshSave, slotInfo, slotHas, sKey, setMeta, firstEmpty, fill, esc, paintIcons, blip, houseURL, COLS, ICO, ist: id => openP === $(id), lang: () => LANG, neu: n => { freshN = n; }, kreaOk: () => kreaOk(), spaet: () => performance.now() - openT < 300, spiel: () => go(false), /* 40-FREUNDE */
   beschaeftigt: () => intro.on || !!pendingSlot && !!openP && openP.id !== 'pCities' || !!openP && /^(pName|pMode|pKrea|pRen|pAsk)$/.test(openP.id) || !$('game').hidden };
 async function boot() {
   MH.reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);

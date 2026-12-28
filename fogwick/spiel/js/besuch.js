@@ -220,9 +220,10 @@
     // KLEIN: „Verschickte Postkarten“ steht oben in der Liste (vor den Nachbarn), jede Karte mit „Link kopieren“ und „Zeigen“
     const sent = '<h4>' + esc(tx('sent')) + '</h4>' + (out.length ? out.map((x, i) => '<div class="nx-fr nx-sc"><div><b>' + esc(x.to) + '</b><small>' + esc(dstr(x.d)) + ' · ' + esc(tx('g_' + x.gift)) + (x.g ? ' · ' + esc(tx(x.paid ? 'sentPaid' : 'sentOpen')) : '') + '</small></div><button class="pri" data-cpk="' + i + '">' + esc(tx('copy')) + '</button><button class="ghost" data-re="' + i + '">' + esc(tx('resend')) + '</button></div>').join('')
       + (outAll.length > out.length ? '<button class="ghost nx-all" id="nx-all">' + esc(tx('sentMore', { n: outAll.length })) + '</button>' : '') : '<p class="nx-s">' + esc(tx('sentNone')) + '</p>');
-    const c = card('<h3>' + esc(tx('title')) + '</h3><p>' + esc((h => window.pName ? window.pName(h) : h.split(' {name}').join(''))(tx('hello', { name: ((window.player && player()) || {}).name ? myName() : '{name}' })))   /* K3-P1: ohne Namen keine Ersatz-Anrede */ + '' + '</p><div class="nx-g"><button class="pri" id="nx-sh">' + esc(tx('share')) + '</button><button id="nx-vi">' + esc(tx('visit')) + '</button><button id="nx-re">' + esc(tx('redeem')) + '</button><button id="nx-pt">' + esc(tx('pBtn')) + '</button>' + (window.NACHBAR && NACHBAR.unlocked(G.S) ? '<button id="nx-nb" style="grid-column:1/-1">' + esc(tx('nbBtn')) + '</button>' : '') + '</div>'   /* NACHBAR */
+    const c = card('<h3>' + esc(tx('title')) + '</h3><p>' + esc((h => window.pName ? window.pName(h) : h.split(' {name}').join(''))(tx('hello', { name: ((window.player && player()) || {}).name ? myName() : '{name}' })))   /* K3-P1: ohne Namen keine Ersatz-Anrede */ + '' + '</p><div class="nx-g"><button class="pri" id="nx-sh">' + esc(tx('share')) + '</button><button id="nx-vi">' + esc(tx('visit')) + '</button><button id="nx-re">' + esc(tx('redeem')) + '</button><button id="nx-pt">' + esc(tx('pBtn')) + '</button>' + (window.FWFR && FWFR.knopf ? FWFR.knopf() : '')   /* 40-FREUNDE */ + (window.NACHBAR && NACHBAR.unlocked(G.S) ? '<button id="nx-nb" style="grid-column:1/-1">' + esc(tx('nbBtn')) + '</button>' : '') + '</div>'   /* NACHBAR */
       + '<div class="nx-l">' + sent + '<h4>' + esc(tx('friends')) + '</h4>' + rows + '</div><div class="nx-r"><button class="ghost" id="nx-bk">' + esc(tx('back')) + '</button></div>');   // KLEIN
-    $(c, '#nx-sh').onclick = shareDlg; $(c, '#nx-vi').onclick = () => visitDlg(); $(c, '#nx-re').onclick = () => redeemDlg(); $(c, '#nx-pt').onclick = partnerDlg; { const nb = c.querySelector('#nx-nb'); if (nb) nb.onclick = () => { close(); window.NACHBAR && NACHBAR.open(); }; }   /* NACHBAR */ $(c, '#nx-bk').onclick = backMenu; c.querySelector('#nx-x').onclick = close;
+    $(c, '#nx-sh').onclick = shareDlg; $(c, '#nx-vi').onclick = () => visitDlg(); $(c, '#nx-re').onclick = () => redeemDlg(); $(c, '#nx-pt').onclick = partnerDlg; { const nb = c.querySelector('#nx-nb'); if (nb) nb.onclick = () => { close(); window.NACHBAR && NACHBAR.open(); }; }   /* NACHBAR */ { const fr = c.querySelector('#nx-fre'); if (fr) fr.onclick = () => FWFR.dlg(); }   /* 40-FREUNDE */
+    $(c, '#nx-bk').onclick = backMenu; c.querySelector('#nx-x').onclick = close;
     c.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => { const x = friends()[+b.dataset.go]; if (x && x.code) startVisit(x.code); }; });
     c.querySelectorAll('[data-del]').forEach(b => { b.onclick = () => { if (!b.dataset.ask) { b.dataset.ask = 1; b.textContent = tx('delAsk'); return; } delFriend(+b.dataset.del); home(); }; });
     c.querySelectorAll('[data-re]').forEach(b => { b.onclick = () => { const x = out[+b.dataset.re]; if (x) showCode(tx('cardT', { n: x.to }), tx('cardNote', { n: x.to }), x.code, false, true); }; });   // KLEIN
@@ -281,24 +282,24 @@
   function veil(on, text) { css(); let v = document.getElementById('nx-veil'); if (!on) { if (v) v.remove(); return; } if (!v) { v = document.createElement('div'); v.id = 'nx-veil'; document.body.appendChild(v); } v.textContent = text; }
   function banner() {
     css(); let b = document.getElementById('nx-ban'); if (b) b.remove(); b = document.createElement('div'); b.id = 'nx-ban';
-    b.innerHTML = '<b>' + esc(tx('ban', { t: VISIT.t, n: VISIT.n })) + '</b><div><button id="nx-pk">' + esc(tx('card')) + '</button><button class="pri" id="nx-hm">' + esc(tx('home')) + '</button></div>';
+    b.innerHTML = '<b>' + esc(tx('ban', { t: VISIT.t, n: VISIT.n })) + '</b><div>' + (VISIT.fr40 ? '' : '<button id="nx-pk">' + esc(tx('card')) + '</button>') /* 40-FREUNDE: Postkarten an Freunde kommen mit dem Server */ + '<button class="pri" id="nx-hm">' + esc(tx('home')) + '</button></div>';
     for (const ev of ['pointerdown', 'wheel', 'touchstart']) b.addEventListener(ev, e => e.stopPropagation(), { passive: true });
-    document.body.appendChild(b); $(b, '#nx-hm').onclick = goHome; $(b, '#nx-pk').onclick = cardDlg;
+    document.body.appendChild(b); $(b, '#nx-hm').onclick = goHome; if (!VISIT.fr40) $(b, '#nx-pk').onclick = cardDlg;
   }
   // Besuch beginnen: code = Link oder Stadt-Code. fromDlg → Fehler im Fenster zeigen
   let starting = false;
   async function startVisit(code, fromDlg) {
     if (VISIT || starting) return null; starting = true;
     try {
-      const r = await unpack('F1', code); if (r.err) return { msg: tx(r.err === 'old' ? 'old' : 'bad') };
-      const T = cleanTown(r.obj); if (!T) return { msg: tx('bad') };
+      const FR40 = code && code.frei40 ? code : null, r = FR40 ? { obj: FR40.obj } : await unpack('F1', code);   /* 40-FREUNDE: Schau-Stadt vom Server, in freunde-spiel.js schon geprüft */ if (r.err) return { msg: tx(r.err === 'old' ? 'old' : 'bad') };
+      const T = cleanTown(r.obj); if (!T) return { msg: tx('bad') }; if (FR40) T.s.flags = Object.assign({}, FR40.flags, T.s.flags);   /* 40-FREUNDE: erledigte Umbauten */
       if (T.sid && T.sid === mySid()) return { msg: tx('self') };
-      const m = String(code).match(/F1[zj]\.[0-9a-z]+\.[A-Za-z0-9_-]+/), pure = m ? m[0] : code;
+      const m = String(code).match(/F1[zj]\.[0-9a-z]+\.[A-Za-z0-9_-]+/), pure = FR40 ? '' : m ? m[0] : code;
       // eigener Spielstand: vorher sichern, Kasse/Name merken – ab hier wird nichts mehr geschrieben
-      try { G.save(true); /* 32-SPEICHER: sofort */ } catch (e) { /* egal */ }
+      if (!FR40 || !FR40.ohneSichern) try { G.save(true); /* 32-SPEICHER: sofort */ } catch (e) { /* egal */ }
       const me = { gold: Math.max(0, Math.floor((G.S && G.S.gold) || 0)), name: myName(), sid: mySid() };
-      addFriend({ sid: T.sid, n: T.n, t: T.t, code: pure }); try { refreshPartner(T, r.obj.d); } catch (e) { /* egal */ }
-      VISIT = { n: T.n, t: T.t, sid: T.sid, code: pure, me, s: T.s };
+      if (!FR40) addFriend({ sid: T.sid, n: T.n, t: T.t, code: pure }); try { if (!FR40) refreshPartner(T, r.obj.d); } catch (e) { /* egal */ }
+      VISIT = { n: T.n, t: T.t, sid: T.sid, code: pure, me, s: T.s, fr40: !!FR40, heim: FR40 && FR40.heim };
       close(); veil(true, tx('loading', { t: T.t }));
       lockUi();
       try { G.dialogOpen = false; } catch (e) { /* egal */ }
@@ -308,6 +309,7 @@
     } finally { starting = false; }
   }
   function goHome() {
+    if (VISIT && VISIT.heim && VISIT.heim()) return;   /* 40-FREUNDE: zurück ins Hauptmenü */
     try { sessionStorage.setItem('fogwick_besuch_seen', VISIT ? VISIT.code.slice(-24) : '1'); } catch (e) { /* egal */ }
     const strip = w => { try { const u = new URL(w.location.href); u.searchParams.delete('besuch'); if (/besuch=/.test(u.hash)) u.hash = ''; w.history.replaceState(null, '', u.pathname + u.search + u.hash); } catch (e) { /* egal */ } };
     try { if (window.parent && window.parent !== window) strip(window.parent); } catch (e) { /* fremde Seite */ }
@@ -482,5 +484,5 @@
   }
   init();
 
-  window.BESUCH = { partners: partnerDlg, pCalc, pDay, pTrips, open: home, share: shareDlg, visit: startVisit, visitDlg, redeem, redeemDlg, goHome, shareCode, friends, cardLink: cardLinkOf, /* KLEIN */ get visiting() { return VISIT ? { n: VISIT.n, t: VISIT.t, sid: VISIT.sid } : null; }, get sid() { return mySid(); }, LIM, menuHook };
+  window.BESUCH = { karte: card, /* 40-FREUNDE */ partners: partnerDlg, pCalc, pDay, pTrips, open: home, share: shareDlg, visit: startVisit, visitDlg, redeem, redeemDlg, goHome, shareCode, friends, cardLink: cardLinkOf, /* KLEIN */ get visiting() { return VISIT ? { n: VISIT.n, t: VISIT.t, sid: VISIT.sid } : null; }, get sid() { return mySid(); }, LIM, menuHook };
 })();
