@@ -1,0 +1,341 @@
+// Fogwick 1985 – Grafik-Probe 36 (js/grafik36.js) · PROBE, Standard AUS
+// Standard: boden, strasse, rauch sind an. ?g36=0 = alles aus (Vergleich). ?g36=1 in der Adresse (vor dem Laden) = alle Teile. Einzeln: ?g36=boden,strasse,rauch (Teile: boden, strasse, rauch, farbe, licht, nebel, glanz).
+// Ohne das bleibt alles bitgleich wie bisher – alle Haken fragen window.GRAFIK36 und den Teil-Schalter G36.teile.
+// Was die Probe zeigt (alles hinter dem einen Schalter):
+//  (1) Boden und Straßen beruhigt: Wiese als große, sanfte Flächen, Blumen und Halme in Grüppchen, trockene Ränder an Wegen,
+//      warmer Asphalt mit Flicken und Rissen, dunklerer Gehsteig mit Randstein, Gras wächst an die Kante. Rauch als Pixel-Wölkchen.
+//  (2) Licht je Tageszeit (Farbtabelle), tief stehende Sonne für lange Schatten (einmal beim Laden gewählt: ?g36s=abend|morgen),
+//      stärkerer Schein von Laternen und Fenstern am Boden, engere Schatten am Hausfuß.
+//  (3) Bodennebel nach Höhe (Dächer schauen heraus), sammelt sich am Wasser und in Senken, Lichtkegel der Laternen,
+//      Kartenrand als geschichtete Nebelbänke mit Baum- und Hügel-Umrissen.
+// Regeln: nichts verwischen. Alles hier wird in Welt-Punkten gerechnet und hart gerastert; nur Licht ist weich.
+// Haken in fremden Dateien tragen die Marke /* 36-GRAFIK */.
+(() => {
+'use strict';
+const A = window.WART; if (!A) return;
+const q = (window.location && location.search) || '';
+const TEILE = ['boden', 'strasse', 'rauch', 'farbe', 'licht', 'nebel', 'glanz'], wahl = /[?&]g36=([a-z0-9,]+)/.exec(q), wl = wahl ? wahl[1].split(',') : [];
+const STD = ['boden', 'strasse', 'rauch'];   // seit der Abnahme von Etappe 1 immer an; ?g36=0 schaltet alles ab (nur zum Vergleichen)
+const AN = window.GRAFIK36 = !wl.includes('0');
+const { lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P } = A;
+const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+const bay = (x, y) => BAY[((y & 3) << 2) | (x & 3)];
+const sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+const G36 = window.G36 = { an: AN, ms: { welt: 0, n: 0 }, teile: {} };
+for (const k of TEILE) G36.teile[k] = AN && (wl.includes('1') || wl.includes(k) || (!wahl && STD.includes(k))) ? 1 : 0;
+{ const m = /[?&]g36aus=([a-z,]+)/.exec(q); if (m) for (const k of m[1].split(',')) G36.teile[k] = 0; }   // einzelne Teile zum Vergleich weglassen
+G36.teile.rand = G36.teile.nebel; G36.teile.schatten = G36.teile.licht;   // Kartenrand gehört zum Nebel, tiefe Sonne zum Licht
+if (!AN) return;
+
+// ---------- Sonne (einmal beim Laden; für die Probe gebacken) ----------
+const SONNE = { abend: [-0.66, 0.44, 0.41], morgen: [0.6, -0.42, 0.36], mittag: null };
+{ const m = /[?&]g36s=([a-z]+)/.exec(q), v = m && SONNE[m[1]]; G36.sonne = m ? m[1] : 'mittag';
+  if (v && G36.teile.schatten) { const l = Math.hypot(v[0], v[1], v[2]); A.SUN[0] = v[0] / l; A.SUN[1] = v[1] / l; A.SUN[2] = v[2] / l; } }
+
+// =====================================================================================================================
+// (1) BODEN
+// =====================================================================================================================
+const W_ = { tief: lin('#35562a'), mitte: lin('#476a2c'), hell: lin('#5a7a30'), klee: lin('#2f5226'), stroh: lin('#8a8444'), strohD: lin('#6e6a3a'), spitze: lin('#86a04a'), erde: lin('#5e4c38') };
+const isRoad = t => t === 4 || t === 5;
+// Abstand (Welt-Einheiten) zur nächsten Straßen-Kachel; 99 = keine in der Nähe
+const SA = { t: null, ti: 1e9, tj: 0, c: -1, e: 0, w: 0, s: 0, n: 0, se: 0, sw: 0, ne: 0, nw: 0 };   // Nachbarn der letzten Kachel
+function strAbst(terr, X, Y) { const ti = Math.floor(X / 16), tj = Math.floor(Y / 16), lx = X - ti * 16, ly = Y - tj * 16, A = SA;
+  if (A.t !== terr || A.ti !== ti || A.tj !== tj || A.c !== terr(ti, tj)) { A.t = terr; A.ti = ti; A.tj = tj; A.c = terr(ti, tj); A.e = isRoad(terr(ti + 1, tj)); A.w = isRoad(terr(ti - 1, tj)); A.s = isRoad(terr(ti, tj + 1)); A.n = isRoad(terr(ti, tj - 1));
+    A.se = isRoad(terr(ti + 1, tj + 1)); A.sw = isRoad(terr(ti - 1, tj + 1)); A.ne = isRoad(terr(ti + 1, tj - 1)); A.nw = isRoad(terr(ti - 1, tj - 1)); }
+  let d = 99; const e = A.e, w = A.w, s = A.s, n = A.n;
+  if (e) d = 16 - lx; if (w && lx < d) d = lx; if (s && 16 - ly < d) d = 16 - ly; if (n && ly < d) d = ly;
+  if (d > 6) { if (!e && !s && A.se) d = Math.min(d, Math.hypot(16 - lx, 16 - ly)); if (!w && !s && A.sw) d = Math.min(d, Math.hypot(lx, 16 - ly));
+    if (!e && !n && A.ne) d = Math.min(d, Math.hypot(16 - lx, ly)); if (!w && !n && A.nw) d = Math.min(d, Math.hypot(lx, ly)); }
+  return d; }
+// Wiesen-Grundfarbe ohne Kleinkram (auch für den Grasrand am Gehsteig)
+function wieseFarbe(X, Y) {
+  const n = fbm(X * 0.011 + 11, Y * 0.011 + 3, 361, 2), m = vnoise(X * 0.04, Y * 0.04, 362);
+  const t = clamp((n - 0.5) * 2.4 + 0.5 + (m - 0.5) * 0.22, 0, 1);
+  return t < 0.5 ? mixc(W_.tief, W_.mitte, sm(t * 2)) : mixc(W_.mitte, W_.hell, sm(t * 2 - 1) * 0.75);
+}
+// Grüppchen: Zellen von z Einheiten, in einem Teil davon liegt ein Fleck. Liefert 0…1 (1 = Mitte) und merkt die Zell-Kennung in GR
+const GR = { id: 0 };
+const GC = new Map();   // je Muster die Flecken der letzten Zelle samt Nachbarn (Bildpunkte kommen der Reihe nach, fast immer dieselbe Zelle)
+function gruppe(X, Y, z, anteil, r0, r1, s) { const gx = Math.floor(X / z), gy = Math.floor(Y / z); let e = GC.get(s); if (!e) GC.set(s, e = { gx: 1e9, gy: 0, n: 0, a: new Float64Array(45) });
+  if (e.gx !== gx || e.gy !== gy) { e.gx = gx; e.gy = gy; let n = 0; const a = e.a;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cx = gx + i, cy = gy + j, h = hash(cx, cy, s); if (h > anteil) continue;
+      a[n] = (cx + 0.2 + hash(cx, cy, s + 1) * 0.6) * z; a[n + 1] = (cy + 0.2 + hash(cx, cy, s + 2) * 0.6) * z; a[n + 2] = r0 + (r1 - r0) * hash(cx, cy, s + 3); a[n + 3] = 0.8 + hash(cx, cy, s + 4) * 0.5; a[n + 4] = h / anteil; n += 5; }
+    e.n = n; }
+  let best = 0; const a = e.a; for (let q2 = 0; q2 < e.n; q2 += 5) { const dx = X - a[q2], dy = (Y - a[q2 + 1]) * a[q2 + 3], r = a[q2 + 2], d2 = dx * dx + dy * dy; if (d2 >= r * r) continue; const v = 1 - Math.sqrt(d2) / r; if (v > best) { best = v; GR.id = a[q2 + 4]; } }
+  return best; }
+G36.wiese = function (G, X, Y, sx, sy, GK, rq, fw, terr) {
+  const k = GK > 2 ? GK : 1, px = Math.floor((X - Y) * k + 1e-4), py = Math.floor((X + Y) * 0.5 * k + 1e-4);
+  let c = wieseFarbe(X, Y), h = 0.12;
+  // bewusste Akzente: wenige satte Klee-Flecken
+  const kl = gruppe(X, Y, 44, 0.45, 5, 10, 365); if (kl > 0) { const kv = kl + (vnoise(X * 0.22, Y * 0.22, 366) - 0.5) * 0.5, a = kv > 0.36 ? 1 : kv > 0.18 && (kv - 0.18) / 0.18 > bay(px, py) ? 1 : 0; if (a) c = mixc(c, W_.klee, 0.42); }
+  // trockener, ausgetretener Rand an Straße, Pflaster und Feldweg
+  const dS = terr ? strAbst(terr, X, Y) : 99, rn = dS < 5 || rq > 0.3 ? (vnoise(X * 0.33, Y * 0.33, 371) - 0.5) * 1.7 + (vnoise(X * 0.09, Y * 0.09, 372) - 0.5) * 1.6 : 0;
+  let trock = 0; if (dS < 5) trock = clamp(1 - (dS + rn) / 2.6, 0, 1); if (rq > 0.3) trock = Math.max(trock, clamp((rq - 0.3) * 5 + rn * 0.12, 0, 1));
+  if (trock > 0) { c = mixc(c, trock > 0.72 ? W_.strohD : W_.stroh, Math.min(0.62, trock * 0.75)); if (trock > 0.88 && hash(px >> (k > 1 ? 1 : 0), py >> (k > 1 ? 1 : 0), 373) > 0.55) c = mixc(c, W_.erde, 0.5); }
+  // hohes Gras in Grüppchen: etwas dunkler, mit hellen Spitzen
+  const hg = trock > 0 ? 0 : gruppe(X, Y, 39, 0.4, 4, 8.5, 671), hoch = hg > 0.3 || (hg > 0 && hg / 0.3 > bay(px + 2, py + 1));
+  if (hoch) c = mulc(c, 0.9);
+  // Halme: ruhig, nur in Büschel-Grüppchen kräftiger
+  const bu = gruppe(X, Y, 19, 0.42, 3, 6.5, 381), q1 = hash(px, py, 242);
+  if (k > 1) { const col = hash(px, 7, 383), ph = (py + Math.floor(col * 5)) % 5, hh = hash(px, Math.floor((py + Math.floor(col * 5)) / 5), 384), stark = bu > 0.12 ? 1 : 0.35;
+    let f = 1; if (hh > 0.5) f = ph === 0 ? 1.16 : ph === 1 ? 1.08 : ph === 2 ? 1.0 : ph === 3 ? 0.95 : 0.9; else if (hh < 0.12) f = 0.9;
+    f = 1 + (f - 1) * (hoch ? 1.5 : stark); c = mulc(c, f * (0.975 + q1 * 0.05)); h = 0.1 + (f - 0.9) * 1.2; if (hoch && hh > 0.62 && ph === 0) { c = mixc(c, W_.spitze, 0.6); h = 1.1; }
+    if (bu > 0.2 && hh > 0.86 && ph === 0) { c = mixc(c, trock > 0.4 ? W_.stroh : W_.spitze, 0.55); h = 0.9; } }
+  else { c = mulc(c, 0.965 + q1 * 0.07); h = q1 * 0.2; if (hoch && q1 > 0.7 && (py & 1)) { c = mixc(c, W_.spitze, 0.45); h = 0.9; } if (bu > 0.2 && q1 > 0.74 && (py & 1)) { c = mixc(c, trock > 0.4 ? W_.stroh : W_.spitze, 0.42); h = 0.6; } else if (bu > 0.25 && q1 < 0.14) c = mulc(c, 0.9); }
+  // Blumen in Grüppchen, eine Farbe je Grüppchen
+  const bl = trock > 0.5 ? 0 : gruppe(X, Y, 29, 0.44, 3.2, 7, 391);
+  if (bl > 0) { const art = (GR.id * 3) | 0, fc = art === 0 ? C.fl[0] : art === 1 ? C.fl[1] : C.fl[2], zx = Math.floor(X / 1.5), zy = Math.floor(Y / 1.5), fh = hash(zx, zy, 392);
+    if (fh < 0.09 + bl * 0.5) { const mx = (zx + 0.5) * 1.5, my = (zy + 0.5) * 1.5;
+      if (k > 1) { const dx = Math.round((X - Y - mx + my) * k), dy = Math.round(((X + Y - mx - my) / 2) * k), m = Math.abs(dx) + Math.abs(dy);
+        if (m <= 1) { c = m === 0 ? (art === 0 ? C.fl[1] : mulc(fc, 1.12)) : mulc(fc, dy > 0 ? 0.8 : 0.98); h = 1.3; G.sp = 0.1; } else if (dx === 0 && dy > 1 && dy < 4) c = mulc(c, 0.82); }
+      else if (Math.abs(X - Y - mx + my) < 0.5 && Math.abs((X + Y - mx - my) / 2) < 0.5) { c = mulc(fc, 0.86 + q1 * 0.12); h = 1.3; G.sp = 0.1; } } }
+  if (fw > 0.32) c = mixc(c, (hash(px >> (k > 1 ? 1 : 0), 3, 246) < 0.3 ? C.reed : C.bank), clamp((fw - 0.32) * 4, 0, 0.8));
+  G.c = c; G.h = h; return G;
+};
+
+// ---------- Feldweg: zwei angedeutete Fahrspuren, wenige dunkle Kiesel in Grüppchen ----------
+const dSeg = (px, py, ax, ay, bx, by) => { const vx = bx - ax, vy = by - ay, t = clamp(((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy), 0, 1); return Math.hypot(px - ax - vx * t, py - ay - vy * t); };
+const wegAn = t => t === 3 || t === 4 || t === 5 || t === 6 || t === 7 || t === 1;
+G36.weg = function (G, X, Y, sx, sy, GK, rq, pud, terr) {
+  const k = GK > 2 ? GK : 1, px = Math.floor((X - Y) * k + 1e-4), py = Math.floor((X + Y) * 0.5 * k + 1e-4), s1 = k > 1 ? 1 : 0;
+  const n2 = fbm(X * 0.18, Y * 0.18, 231, 3), q1 = hash(px, py, 232); let c = mulc(mixc(C.dirt, C.dirt2, n2 * 0.85), 0.95 + q1 * 0.08), h = n2 * 0.5;
+  const ti = Math.floor(X / 16), tj = Math.floor(Y / 16);
+  if (terr && terr(ti, tj) === 3) { const lx = X - ti * 16, ly = Y - tj * 16, e = wegAn(terr(ti + 1, tj)), s = wegAn(terr(ti, tj + 1)), w = wegAn(terr(ti - 1, tj)), n = wegAn(terr(ti, tj - 1)), cnt = e + s + w + n; let d = 99;
+    if (cnt === 2 && !(e && w) && !(n && s)) d = Math.abs(Math.hypot(lx - (e ? 16 : 0), ly - (s ? 16 : 0)) - 8);
+    else if (!cnt) d = Math.hypot(lx - 8, ly - 8);
+    else { if (e) d = Math.min(d, dSeg(lx, ly, 8, 8, 17, 8)); if (w) d = Math.min(d, dSeg(lx, ly, 8, 8, -1, 8)); if (s) d = Math.min(d, dSeg(lx, ly, 8, 8, 8, 17)); if (n) d = Math.min(d, dSeg(lx, ly, 8, 8, 8, -1)); }
+    const dn = d + (fbm(X * 0.2, Y * 0.2, 951, 2) - 0.5) * 1.5;
+    if (Math.abs(dn - 2.8) < 0.9) { c = mulc(c, 0.85); h = -0.25; }   // Fahrspur: festgefahren, dunkler
+    else if (dn < 1.6) { c = mulc(mixc(c, W_.stroh, 0.14), 1.06); if (gruppe(X, Y, 12, 0.55, 2, 4.2, 661) > 0.2 && hash(px >> s1, py >> s1, 662) > 0.62) { c = mulc(mixc(wieseFarbe(X, Y), W_.stroh, 0.5), 0.92 + q1 * 0.14); h = 0.7; } } }   // Mittelstreifen mit etwas Gras
+  const gp = gruppe(X, Y, 21, 0.4, 3, 6.5, 663), zx = Math.floor(X / 2.2), zy = Math.floor(Y / 2.2), ph = hash(zx, zy, 233);
+  if (ph < (gp > 0.15 ? 0.2 : 0.012)) { const mx = (zx + 0.5) * 2.2, my = (zy + 0.5) * 2.2, dd = (X - mx) ** 2 + (Y - my) ** 2; if (dd < 1) { c = mulc(C.peb[(ph * 97 | 0) % 3], 0.6 + hash(zx, zy, 234) * 0.2); h = 0.8 - dd * 0.4; G.sp = 0.12; G.sh = 14; if (k > 1) c = mulc(c, dd > 0.7 ? 0.76 : (X - mx) + (Y - my) < -0.3 ? 1.14 : 1); } }
+  if (rq < 0.6 && hash(px, py >> 1, 235) < (0.6 - rq) * 6) { c = mulc(mixc(wieseFarbe(X, Y), W_.stroh, 0.35), 0.92 + q1 * 0.14); h = 0.8; }
+  if (pud > 0.6) { const kk = clamp((pud - 0.6) * 5.5, 0, 1); G.wet = kk; c = mulc(c, 1 - 0.55 * kk); G.sp = 0.25 + kk * 0.85; G.sh = 20 + kk * 100; if (kk > 0.5) h = 0; }
+  G.c = c; G.h = h; return G;
+};
+
+// ---------- Straße ----------
+const S_ = { asp: lin('#4b4844'), asp2: lin('#43403c'), flick: lin('#383634'), teer: lin('#2a2826'), geh: lin('#8d8676'), geh2: lin('#9a927f'), fuge: lin('#6b6558'), rand: lin('#b4ad9c'), randD: lin('#7d776a'), linie: lin('#d8d0b4'), rinne: lin('#3b3935') };
+const SWK = 3, ASP0 = SWK, ASP1 = 16 - SWK;
+function asphalt(X, Y, px, py, k) { const n = fbm(X * 0.06 + 2, Y * 0.06, 604, 2), q1 = hash(px, py, 605);
+  let c = mulc(mixc(S_.asp, S_.asp2, n), 0.975 + q1 * 0.05);
+  if (k > 1) { const q2 = hash(px + 31, py, 617); if (q2 > 0.975) c = mulc(c, 1.22); else if (q2 < 0.03) c = mulc(c, 0.86); }
+  return c; }
+G36.asphalt = (X, Y) => asphalt(X, Y, Math.floor(X - Y), Math.floor((X + Y) / 2), 1);
+G36.linie = () => S_.linie;
+G36.strasse = function (G, X, Y, sx, sy, terr, ti, tj, t, GK) {
+  const k = GK > 2 ? GK : 1, px = Math.floor((X - Y) * k + 1e-4), py = Math.floor((X + Y) * 0.5 * k + 1e-4);
+  const lx = X - ti * 16, ly = Y - tj * 16;
+  const tE = terr(ti + 1, tj), tW = terr(ti - 1, tj), tS = terr(ti, tj + 1), tN = terr(ti, tj - 1);
+  const nE = isRoad(tE), nW = isRoad(tW), nS = isRoad(tS), nN = isRoad(tN), cnt = nE + nW + nS + nN;
+  const inX = lx >= ASP0 && lx < ASP1, inY = ly >= ASP0 && ly < ASP1;
+  let asp = (inX && inY) || (inY && ((lx >= ASP1 && nE) || (lx < ASP0 && nW))) || (inX && ((ly >= ASP1 && nS) || (ly < ASP0 && nN)));
+  // nebeneinander liegende Straßenfelder = EINE breite Straße: Ecken zwischen vier Straßenfeldern sind Fahrbahn
+  const bSE = nE && nS && isRoad(terr(ti + 1, tj + 1)), bSW = nW && nS && isRoad(terr(ti - 1, tj + 1)), bNE = nE && nN && isRoad(terr(ti + 1, tj - 1)), bNW = nW && nN && isRoad(terr(ti - 1, tj - 1)), block = bSE || bSW || bNE || bNW;
+  if (!asp && block) asp = (lx >= ASP1 && ly >= ASP1 && bSE) || (lx < ASP0 && ly >= ASP1 && bSW) || (lx >= ASP1 && ly < ASP0 && bNE) || (lx < ASP0 && ly < ASP0 && bNW);
+  const breitX = nE && nW && nS !== nN && (nS ? bSE && bSW : bNE && bNW), breitY = nN && nS && nE !== nW && (nE ? bNE && bSE : bNW && bSW);
+  let curve = null;
+  if (cnt === 2 && !block && !(nE && nW) && !(nN && nS)) { const cx = nE ? ASP1 : ASP0, cy = nS ? ASP1 : ASP0; curve = [cx, cy]; if (inX && inY && Math.hypot(lx - cx, ly - cy) > ASP1 - ASP0) asp = false; }
+  G.sp = 0.05; G.sh = 8; G.wet = 0; G.kind = 1;
+  if (!asp) {
+    if (curve && Math.hypot(lx - curve[0], ly - curve[1]) > 13.3 + (vnoise(X * 0.4, Y * 0.4, 634) - 0.5) * 0.8) return G36.wiese(G, X, Y, sx, sy, GK, 0, 0, terr);   // Außenkurve: Gehsteig rund, davor Wiese
+    if ((inY && ((lx >= ASP1 && tE === 3) || (lx < ASP0 && tW === 3))) || (inX && ((ly >= ASP1 && tS === 3) || (ly < ASP0 && tN === 3)))) { const n2 = fbm(X * 0.18, Y * 0.18, 231, 3); G.c = mulc(mixc(C.dirt, C.dirt2, n2), 0.9 + hash(px, py, 232) * 0.1); G.h = n2 * 0.5; if (hash(Math.floor(X / 2.2), Math.floor(Y / 2.2), 233) < 0.1) G.c = mulc(C.peb[1], 0.9); return G; }
+    // Gras wächst vom Rand her auf den Gehsteig (nur wo daneben Wiese ist)
+    let dA = 9; if (lx >= ASP1 && tE === 0) dA = Math.min(dA, 16 - lx); if (lx < ASP0 && tW === 0) dA = Math.min(dA, lx); if (ly >= ASP1 && tS === 0) dA = Math.min(dA, 16 - ly); if (ly < ASP0 && tN === 0) dA = Math.min(dA, ly);
+    if (dA < 2) { const rn = vnoise(X * 0.45, Y * 0.45, 631) * 1.5 + vnoise(X * 0.12, Y * 0.12, 632) * 0.9 - 0.75; if (dA < rn) { const hq = hash(px, py, 633); G.c = mulc(mixc(wieseFarbe(X, Y), W_.stroh, 0.42), 0.93 + hq * 0.14); if (hq > 0.86) G.c = mixc(G.c, W_.spitze, 0.4); G.h = 0.9 + hq * 0.3; return G; } }
+    // Gehsteig: warme, dunklere Platten, schmale Fugen
+    const a = ((X % 4) + 4) % 4, b = ((Y % 4) + 4) % 4, m = Math.min(a, b), n = hash(Math.floor(X / 4), Math.floor(Y / 4), 601), q1 = hash(px, py, 602);
+    let c = mulc(mixc(S_.geh, S_.geh2, n), 0.975 + q1 * 0.05);
+    if (k > 1) { if (m < 0.25) { c = mulc(S_.fuge, 0.94 + q1 * 0.1); if (dA < 3.2 && hash(px >> 1, py >> 1, 615) > 0.72) c = mulc(C.moss2, 0.78); } else if (m < 0.5) c = mulc(c, 1.06); else if (Math.max(a, b) > 3.75) c = mulc(c, 0.93); if (hash(Math.floor(X / 4), Math.floor(Y / 4), 612) < 0.07 && Math.abs(a - 1.2 - b * 0.45) < 0.12) c = mulc(c, 0.74); }
+    else if (m < 0.5) c = mixc(c, S_.fuge, 0.6);
+    G.c = c; G.h = 1.1; G.sp = 0.07; G.sh = 10;
+    // Randstein: helle Steine mit Stoßfugen, dunkle Kante zur Fahrbahn
+    const kx = (inY || (ly < ASP0 && nN) || (ly >= ASP1 && nS)), ky = (inX || (lx < ASP0 && nW) || (lx >= ASP1 && nE));
+    const dK = Math.min(kx ? Math.min(Math.abs(lx - ASP0 + 0.3), Math.abs(lx - ASP1 + 0.3)) : 9, ky ? Math.min(Math.abs(ly - ASP0 + 0.3), Math.abs(ly - ASP1 + 0.3)) : 9, curve ? Math.abs(Math.hypot(lx - curve[0], ly - curve[1]) - (ASP1 - ASP0) - 0.3) : 9);
+    if (dK < 0.6) { const st = Math.min(kx ? ((Y % 4) + 4) % 4 : 9, ky ? ((X % 4) + 4) % 4 : 9); G.c = mulc(S_.rand, 0.96 + hash(Math.floor(X / 4), Math.floor(Y / 4), 603) * 0.1); G.h = 1.35; if (k > 1) G.c = mulc(G.c, (st < 0.25 && !curve ? 0.7 : dK > 0.4 ? 0.84 : dK < 0.15 ? 1.08 : 1) * (0.97 + q1 * 0.05)); else if (st < 0.5 && !curve) G.c = mulc(G.c, 0.86); }
+    return G;
+  }
+  // Fahrbahn
+  let c = asphalt(X, Y, px, py, k); G.h = 0; G.sp = 0.1; G.sh = 16;
+  const alongX = (nE || nW) && !(nN || nS), alongY = (nN || nS) && !(nE || nW);
+  // Rinne am Randstein: schmaler dunkler Streifen
+  { const dR = Math.min(alongX || (cnt === 1 && (nE || nW)) ? Math.min(ly - ASP0, ASP1 - ly) : 9, alongY || (cnt === 1 && (nN || nS)) ? Math.min(lx - ASP0, ASP1 - lx) : 9, breitX ? (nS ? ly - ASP0 : ASP1 - ly) : 9, breitY ? (nE ? lx - ASP0 : ASP1 - lx) : 9); if (dR < 0.75) c = mixc(c, S_.rinne, 0.5); else if (dR < 1.6 && fbm(X * 0.2, Y * 0.2, 641, 2) > 0.52) c = mulc(c, 0.93); }
+  // helle, abgefahrene Fahrspuren
+  { const dq = alongX ? ly : alongY ? lx : -1; if (dq >= 0 && (Math.abs(dq - 5.6) < 0.9 || Math.abs(dq - 10.4) < 0.9)) c = mulc(c, 1.045); }
+  // Flicken: frischer, dunkler Asphalt mit Teerfuge (rund jede 5. Kachel)
+  { const fh = hash(ti, tj, 651); if (fh < 0.2 && cnt <= 2 && !curve) { const u = alongX ? lx : ly, v = alongX ? ly : lx, u0 = 2 + hash(ti, tj, 652) * 6, u1 = u0 + 4 + hash(ti, tj, 653) * 4, v0 = fh < 0.1 ? ASP0 + 0.6 : 8.4, v1 = v0 + 3.2 + hash(ti, tj, 654) * 1.2;
+      if (u >= u0 && u < u1 && v >= v0 && v < v1) { const kante = u - u0 < 0.5 || u1 - u < 0.5 || v - v0 < 0.5 || v1 - v < 0.5; c = kante ? mulc(S_.teer, 0.95 + hash(px, py, 655) * 0.15) : mulc(S_.flick, 0.96 + hash(px, py, 656) * 0.07); } } }
+  // Risse mit Teer: dünne Linien, nur stellenweise
+  { const wo = vnoise(X * 0.035 + 9, Y * 0.035, 619); if (wo > 0.6 && Math.abs(fbm(X * 0.13, Y * 0.13, 618, 3) - 0.47) < (k > 1 ? 0.0045 : 0.011)) c = mixc(c, S_.teer, 0.75); }
+  const line = S_.linie; let mark = 0;
+  const zebra = t === 5;
+  const abg = zebra || breitX || breitY || cnt >= 2 ? fbm(X * 0.7, Y * 0.7, 621, 2) : 1;   // abgefahrene Farbe
+  if (zebra && (alongX || cnt === 0 || cnt > 2 || (!alongX && !alongY))) { if (lx >= 4.5 && lx < 11.5 && inY) { if ((Math.floor((ly - ASP0) / 1.667) % 2) === 0) { G.c = mixc(c, line, abg > 0.36 ? 0.82 : 0.3); G.h = 0.1; G.sp = 0.16; return G; } G.c = c; return G; } }
+  else if (zebra && alongY) { if (ly >= 4.5 && ly < 11.5 && inX) { if ((Math.floor((lx - ASP0) / 1.667) % 2) === 0) { G.c = mixc(c, line, abg > 0.36 ? 0.82 : 0.3); G.h = 0.1; G.sp = 0.16; return G; } G.c = c; return G; } }
+  // Mittellinie: ein kurzer, dünner Strich je Kachel, nur auf gerader Strecke; an Kreuzungen und Kurven keiner
+  if (breitX || breitY) { const e = breitX ? (nS ? 16 - ly : ly) : (nE ? 16 - lx : lx); if (e < 0.55) mark = 0.66; }   // breite Straße: eine durchgehende Mittellinie auf der Naht
+  else if (block) mark = 0;
+  else if (cnt === 2 && !curve) { const u = alongX ? lx : ly, v = alongX ? ly : lx; if (Math.abs(v - 8) < 0.5 && u >= 5.5 && u < 10.5) mark = 0.62; }
+  else if (cnt > 2) { // Haltelinien: schmal
+    if (nE && lx >= ASP1 - 1.3 && lx < ASP1 - 0.3 && ly > 8 && inY) mark = 0.7;
+    if (nW && lx >= ASP0 + 0.3 && lx < ASP0 + 1.3 && ly < 8 && inY) mark = 0.7;
+    if (nS && ly >= ASP1 - 1.3 && ly < ASP1 - 0.3 && lx < 8 && inX) mark = 0.7;
+    if (nN && ly >= ASP0 + 0.3 && ly < ASP0 + 1.3 && lx > 8 && inX) mark = 0.7; }
+  if (mark) { c = mixc(c, line, abg > 0.34 ? mark : mark * 0.35); G.sp = 0.16; }
+  else {
+    const mh = hash(ti, tj, 609); if (mh < 0.16 && cnt <= 2) { const d = Math.hypot(lx - 5.6, ly - 10.4); if (d < 1.5) { c = d > 1.05 ? lin('#5c5a56') : mulc(lin('#34332f'), (Math.floor(lx * 2) + Math.floor(ly * 2)) % 2 ? 0.85 : 1.1); G.sp = 0.5; G.sh = 30; } }
+    const pud = fbm(X * 0.05 + 3, Y * 0.07, 211, 3); if (pud > 0.69) { const kk = clamp((pud - 0.69) * 7, 0, 1); G.wet = kk; c = mulc(c, 1 - 0.4 * kk); G.sp = 0.25 + kk * 0.8; G.sh = 20 + kk * 100; }
+  }
+  G.c = c; return G;
+};
+
+// =====================================================================================================================
+// (2) LICHT je Tageszeit
+// =====================================================================================================================
+// Stützpunkte: Tageszeit t (0 = Mitternacht, 0,5 = Mittag). sonne/himmel = Farbe (linear) × Stärke, lampe = Schein der Lampen, fenster = Leuchten,
+// bel = Belichtung, dunst = Bodennebel-Menge, nf = Nebelfarbe
+const K = (t, sonne, sI, himmel, hI, lampe, fenster, bel, dunst, nf) => ({ t, s: lin(sonne).map(v => v * sI), h: lin(himmel).map(v => v * hI), lampe, fenster, bel, dunst, nf: lin(nf) });
+const TAG = [
+  K(0.00, '#6f86c4', 0.30, '#2c3a70', 0.78, 1.15, 1.25, 1.78, 0.55, '#27375e'),   // tiefe Nacht: kaltes Mondlicht, warme Fenster
+  K(0.18, '#7088c4', 0.30, '#2f3e74', 0.80, 1.15, 1.20, 1.78, 0.75, '#2b3c64'),
+  K(0.235, '#c58aa6', 0.55, '#5a6aa4', 0.84, 0.75, 0.90, 1.55, 1.00, '#8e90b4'),  // Morgengrauen
+  K(0.275, '#ffab9c', 1.25, '#8d9cc9', 0.86, 0.28, 0.50, 1.30, 1.00, '#e0c4c8'),  // Morgen: kühl-rosa, Nebel
+  K(0.34, '#ffdcb8', 1.85, '#9eb0cc', 0.90, 0.08, 0.32, 1.22, 0.45, '#d8d4d4'),
+  K(0.42, '#fff0d6', 2.15, '#9aaec4', 0.92, 0.07, 0.30, 1.20, 0.05, '#c4ced4'),   // Mittag: warm und klar
+  K(0.62, '#ffeccc', 2.15, '#98aac2', 0.92, 0.07, 0.30, 1.20, 0.00, '#c8ccd0'),
+  K(0.69, '#ffcf8c', 2.35, '#8f97c0', 0.92, 0.14, 0.42, 1.20, 0.10, '#e4c8a4'),   // später Nachmittag
+  K(0.735, '#ffa850', 2.55, '#8a88c2', 0.98, 0.55, 0.85, 1.30, 0.13, '#f4c49c'),  // goldener Abend, blau-violette Schatten
+  K(0.775, '#ff7a52', 1.35, '#6468b0', 0.80, 0.85, 1.05, 1.36, 0.45, '#b88ca0'),  // Sonnenuntergang
+  K(0.815, '#8a7ac0', 0.42, '#3f4f9c', 0.92, 1.10, 1.22, 1.58, 0.60, '#4a5890'),  // blaue Stunde
+  K(0.87, '#6f86c4', 0.30, '#2e3c78', 0.80, 1.15, 1.25, 1.75, 0.55, '#2a3a64'),
+  K(1.00, '#6f86c4', 0.30, '#2c3a70', 0.78, 1.15, 1.25, 1.78, 0.55, '#27375e'),
+];
+G36.TAG = TAG;
+const L3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+let tagMerk = null;
+function tagAt(t) { const tq = Math.round(clamp(t, 0, 0.99999) * 720) / 720; if (tagMerk && tagMerk.tq === tq) return tagMerk;
+  let i = 0; while (i < TAG.length - 2 && TAG[i + 1].t <= tq) i++; const a = TAG[i], b = TAG[i + 1], k = sm((tq - a.t) / (b.t - a.t)), lf = (x, y) => x + (y - x) * k;
+  return tagMerk = { tq, s: L3(a.s, b.s, k), h: L3(a.h, b.h, k), lampe: lf(a.lampe, b.lampe), fenster: lf(a.fenster, b.fenster), bel: lf(a.bel, b.bel), dunst: lf(a.dunst, b.dunst), nf: L3(a.nf, b.nf, k) }; }
+// Aufruf am Ende von frameLight (render.js): F = bisherige Werte. Regen und Schnee bleiben wie gehabt als Dämpfer erhalten.
+G36.licht = function (F, time) { if (!G36.teile.farbe) return F;
+  const T = tagAt(time), rk = 1 - F.wet * 0.6, sb = 1 + (F.snowL || 0) * 0.009 * F.day;
+  F.sun = [T.s[0] * rk, T.s[1] * rk, T.s[2] * rk];
+  const gr = (T.h[0] + T.h[1] + T.h[2]) / 3 * 0.9, w = F.wet * 0.45 * F.day; F.amb = [(T.h[0] + (gr - T.h[0]) * w) * sb, (T.h[1] + (gr - T.h[1]) * w) * sb, (T.h[2] + (gr - T.h[2]) * w) * sb];
+  F.lamp = T.lampe + F.wet * 0.12 * (1 - F.dark); F.emiK = T.fenster; F.exp = T.bel + F.wet * 0.15;
+  F.spiegel = [T.nf[0] * 0.34 + T.h[0] * 0.2, T.nf[1] * 0.34 + T.h[1] * 0.2, T.nf[2] * 0.36 + T.h[2] * 0.24];   /* Himmel im Wasser */
+  F.g36 = T; F.g36k = 'g' + Math.round(T.tq * 720); return F; };
+// Schlagschatten weich: drei Strahlen, leicht gefächert (nur beim Backen). sh = shadow aus render.js
+const FA = 0.085;
+G36.schatten = function (sh, X, Y, Z, S, maxd) { if (!G36.teile.schatten) return sh(X, Y, Z, S[0], S[1], S[2], maxd);
+  const a = sh(X, Y, Z, S[0], S[1], S[2], 170), c = Math.cos(FA), s = Math.sin(FA);
+  const b = sh(X, Y, Z, S[0] * c - S[1] * s, S[0] * s + S[1] * c, S[2], 170), d = sh(X, Y, Z, S[0] * c + S[1] * s, -S[0] * s + S[1] * c, S[2], 170);
+  return (a * 2 + b + d) * 0.25; };
+// enger Schatten am Hausfuß (Boden dicht an der Wand dunkler): Faktor auf das Himmelslicht
+G36.fuss = function (HM, HMW, HMH, X, Y) { let m = 0; const cx = (X * 0.5) | 0, cy = (Y * 0.5) | 0;
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const x = cx + i, y = cy + j; if (x < 0 || y < 0 || x >= HMW || y >= HMH) continue; const h = HM[y * HMW + x]; if (h > m) m = h; }
+  return m > 2.5 ? 0.74 : m > 1 ? 0.9 : 1; };
+// Laternen und Fenster: Schein auf dem Boden kräftiger
+G36.schein = (bodenK, L) => !G36.teile.licht ? 1 : bodenK !== 2 ? (L.kind === 'win' ? 1.9 : 1.55) : 1.1;
+
+// =====================================================================================================================
+// (3) NEBEL, KARTENRAND, RAUCH – in Welt-Punkten gemalt
+// =====================================================================================================================
+let WP = null, wpKey = '', HT = null, RT = null, RN = null;
+// Nähe zum Wasser je 4-Punkte-Zelle (einmal je Gelände-Stand)
+function wasserNah(api) { const k = (window.SIM && SIM.terVer) + '|' + api.FW4; if (WP && wpKey === k) return WP; wpKey = k;
+  const { FW4, FH4, OX, OY, MW, MH } = api, T = SIM.terrain; WP = new Uint8Array(FW4 * FH4);
+  const wl = []; for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (T[y * MW + x] === 2) wl.push(x * 16 + 8, y * 16 + 8);
+  if (!wl.length) return WP;
+  const gz = 64, gw = Math.ceil(MW * 16 / gz) + 1, gh = Math.ceil(MH * 16 / gz) + 1, grid = new Array(gw * gh); for (let i = 0; i < wl.length; i += 2) { const g = Math.floor(wl[i + 1] / gz) * gw + Math.floor(wl[i] / gz); (grid[g] || (grid[g] = [])).push(wl[i], wl[i + 1]); }
+  for (let y = 0; y < FH4; y++) for (let x = 0; x < FW4; x++) { const sx = x * 4 + 2 - OX, sy = y * 4 + 2 - OY, X = sy + sx / 2, Y = sy - sx / 2; if (X < -70 || Y < -70 || X > MW * 16 + 70 || Y > MH * 16 + 70) continue;
+    const gx = Math.floor(X / gz), gy = Math.floor(Y / gz); let d = 1e9;
+    for (let j = gy - 1; j <= gy + 1; j++) for (let i = gx - 1; i <= gx + 1; i++) { if (i < 0 || j < 0 || i >= gw || j >= gh) continue; const L = grid[j * gw + i]; if (L) for (let q2 = 0; q2 < L.length; q2 += 2) { const dd = (L[q2] - X) * (L[q2] - X) + (L[q2 + 1] - Y) * (L[q2 + 1] - Y); if (dd < d) d = dd; } }
+    const v = 1 - (Math.sqrt(d) - 8) / 44; WP[y * FW4 + x] = v <= 0 ? 0 : v >= 1 ? 255 : (v * 255) | 0; }
+  return WP; }
+// Bodennebel-Menge je Zelle (ohne Höhe): Senken (ruhiges Muster, fest in der Welt) + Wassernähe
+function dunstZelle(X, Y, wn, menge) { const s = vnoise(X * 0.0075 + 3, Y * 0.0095, 377), f = vnoise(X * 0.03, Y * 0.036, 378);
+  const senke = sm((s - 0.52) / 0.22) * (0.75 + f * 0.5), w = wn * (1 / 255);
+  const breit = menge > 0.6 ? (menge - 0.6) * 1.1 * (0.5 + f * 0.6) : 0;   // morgens liegt er fast überall
+  return clamp((senke * 0.85 * clamp((menge - 0.3) * 3, 0, 1) + w * w * 1.15 + breit) * menge * 1.7 - 0.06, 0, 0.9); }
+// Kartenrand: Schicht-Ton je Welt-Punkt (0 = Nebel hell … 1 = Umriss dunkel), fest in der Welt, auf Vorrat gemerkt
+const RP = 30;
+function randTon(bx, by) {
+  for (let n = Math.floor(by / RP) + 2; n >= Math.floor(by / RP) - 1; n--) {
+    const wob = (vnoise(bx * 0.009 + n * 3.7, n * 1.3, 401) - 0.5) * 34 + (vnoise(bx * 0.04, n * 2.1, 402) - 0.5) * 9, kamm = n * RP + wob;
+    const zw = 7 + ((hash(n, 3, 403) * 4) | 0), zc = Math.floor((bx + n * 5) / zw), th = hash(zc, n, 404), wald = vnoise(bx * 0.013 + n * 9, n, 405) > 0.38;
+    let baum = 0; if (wald && th > 0.25) { const dx = Math.abs(bx + n * 5 - (zc + 0.5) * zw), hh = 7 + th * 11, r = dx / (zw * 0.52); if (r < 1) { const stufe = Math.floor((1 - r) * 3.999) / 3; baum = hh * (0.25 + 0.75 * stufe) * (1 - r * 0.25); } }
+    if (by < kamm - baum) continue;
+    const tief = Math.max(0, by - kamm) / (RP * 1.15);   // unter dem Kamm sammelt sich Nebel; die Bäume selbst sind ein Ton
+    return clamp((1 - sm(tief)) * (0.62 + 0.38 * hash(n, 7, 406)), 0, 1); }
+  return 0; }
+const TP = new Float32Array(16 * 3);
+function randFarbe(F, T) { const nf = T.nf, hell = 0.2 + F.day * 0.62, sil = F.day > 0.5 ? [0.30, 0.40, 0.42] : [0.10, 0.13, 0.24];
+  for (let i = 0; i < 16; i++) { const a = i / 15 * 0.78; TP[i * 3] = (nf[0] * (1 - a) + nf[0] * sil[0] * a * 1.6) * hell; TP[i * 3 + 1] = (nf[1] * (1 - a) + nf[1] * sil[1] * a * 1.6) * hell; TP[i * 3 + 2] = (nf[2] * (1 - a) + nf[2] * sil[2] * a * 1.6) * hell; } }
+const RLIG = [0.62, 0.6, 0.58];
+// Rauch-Stempel: fertige Wölkchen (Größe 0…9, Form 0…5, Dichte 0…5) als Liste [dx, dy, Ton 0 Schatten / 1 Mitte / 2 Licht] – einmal gerechnet, dann nur noch kopiert
+const STP = new Map(), sz = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+function stempel(gr, form, stufe, links) { const key = ((gr * 6 + form) * 6 + stufe) * 2 + (links < 0 ? 0 : 1); let S = STP.get(key); if (S) return S;
+  const R = 1.4 + gr * 0.5, dicht = stufe >= 5 ? 9 : (stufe + 0.5) / 4.3, m = new Map();
+  for (let b = 0; b < 3; b++) { const bx = Math.round((sz(form, b) - 0.5) * R * 1.5 + (b - 1) * R * 0.55), by = Math.round((sz(form, b + 7) - 0.5) * R * 0.9 - (b === 1 ? R * 0.35 : 0)), r = R * (b === 1 ? 1 : 0.72), r2 = r * r, ri = Math.ceil(r);
+    for (let y = -ri; y <= ri; y++) for (let x = -ri; x <= ri; x++) { const dd = x * x + y * y * 1.25; if (dd > r2) continue; const X = bx + x, Y = by + y; if (bay(X + 64, Y + 64) >= dicht * (1.15 - dd / r2 * 0.45)) continue;
+      const lage = (x * links * -0.55 - y * 0.85) / r; m.set((Y + 64) * 128 + X + 64, lage > 0.28 ? 2 : lage < -0.32 ? 0 : 1); } }
+  S = new Int8Array(m.size * 3); let q2 = 0; for (const [k2, t] of m) { S[q2++] = (k2 % 128) - 64; S[q2++] = ((k2 / 128) | 0) - 64; S[q2++] = t; }
+  STP.set(key, S); return S; }
+G36.welt = function (api) { const t0 = performance.now();
+  const { fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, F, LKM, FLM, FW4, FH4, merk, LIGHTS, vparts, toScreen } = api, T = F.g36 || tagAt(SIM.S.time), N = W * H;
+  const teile = G36.teile;
+  if (!HT) { HT = new Float32Array(64); for (let i = 0; i < 64; i++) HT[i] = Math.exp(-i / 2 / 4.2); }
+  // ---- Kartenrand + Bodennebel, zellenweise (4×4 Punkte): leere Zellen kosten fast nichts ----
+  if (teile.rand && (!RT || RT.length !== N)) { RT = new Uint8Array(N); RN = new Uint8Array(N); }
+  if (teile.nebel) {   // ohne Nebel-Teil: nur der Rauch (kostet dann nichts außer den Wölkchen selbst)
+  const WPm = teile.nebel ? wasserNah(api) : null, menge = teile.nebel ? T.dunst * (0.55 + 0.45 * (SIM.fogK == null ? 1 : SIM.fogK)) : 0;
+  randFarbe(F, T);
+  const hellN = 0.2 + F.day * 0.62, nfr = T.nf[0] * hellN, nfg = T.nf[1] * hellN, nfb = T.nf[2] * hellN, lk16 = F.lamp * 0.06;
+  const gx0 = Math.floor(cx / 4), gy0 = Math.floor(cy / 4), gx1 = Math.floor((cx + VW - 1) / 4), gy1 = Math.floor((cy + VH - 1) / 4);
+  const dz = (gx, gy) => { if (!menge) return 0; const sx = gx * 4 - OX, sy = gy * 4 - OY, X = sy + sx / 2, Y = sy - sx / 2, inn = gx >= 0 && gy >= 0 && gx < FW4 && gy < FH4; return dunstZelle(X, Y, inn ? WPm[gy * FW4 + gx] : 0, menge); };
+  const lkz = (gx, gy) => gx >= 0 && gy >= 0 && gx < FW4 && gy < FH4 ? LKM[gy * FW4 + gx] : 1;
+  const nx = gx1 - gx0 + 2; if (!G36._z || G36._z.length < nx * 4) G36._z = new Float32Array(nx * 4);
+  const Z = G36._z; for (let x = 0; x < nx; x++) { Z[x] = dz(gx0 + x, gy0); Z[nx + x] = teile.rand ? lkz(gx0 + x, gy0) : 0; }
+  for (let gy = gy0; gy <= gy1; gy++) {
+    for (let x = 0; x < nx; x++) { Z[nx * 2 + x] = dz(gx0 + x, gy + 1); Z[nx * 3 + x] = teile.rand ? lkz(gx0 + x, gy + 1) : 0; }
+    for (let gx = gx0; gx <= gx1; gx++) { const qq = gx - gx0, d00 = Z[qq], d10 = Z[qq + 1], d01 = Z[nx * 2 + qq], d11 = Z[nx * 2 + qq + 1], l00 = Z[nx + qq], l10 = Z[nx + qq + 1], l01 = Z[nx * 3 + qq], l11 = Z[nx * 3 + qq + 1];
+      const hatD = d00 + d10 + d01 + d11 > 0.01, hatL = teile.rand && l00 + l10 + l01 + l11 > 0.02; if (!hatD && !hatL) continue;
+      let lr = nfr, lg = nfg, lb = nfb; if (gx >= 0 && gy >= 0 && gx < FW4 && gy < FH4) { const k3 = (gy * FW4 + gx) * 3; lr += FLM[k3] * lk16; lg += FLM[k3 + 1] * lk16; lb += FLM[k3 + 2] * lk16; }
+      for (let j = 0; j < 4; j++) { const by = gy * 4 + j, vy = by - cy; if (vy < 0 || vy >= VH) continue; const fy = j * 0.25;
+        for (let i = 0; i < 4; i++) { const bx = gx * 4 + i, vx = bx - cx; if (vx < 0 || vx >= VW) continue; const fx = i * 0.25, o = vy * VW + vx, inn = bx >= 0 && by >= 0 && bx < W && by < H, wi = by * W + bx, kd = inn ? KIND[wi] : 0;
+          // Kartenrand
+          if (hatL) { const lk = kd ? (l00 + (l10 - l00) * fx) * (1 - fy) + (l01 + (l11 - l01) * fx) * fy : 1;
+            if (lk > 0.03 && inn) { let rn = RN[wi]; if (!rn) rn = RN[wi] = 1 + ((vnoise(bx * 0.03, by * 0.045, 411) * 0.7 + vnoise(bx * 0.11, by * 0.15, 412) * 0.3) * 254 | 0);
+              let ton = RT[wi]; if (!ton) ton = RT[wi] = 1 + (randTon(bx, by) * 15 + bay(bx, by) * 0.999 | 0); ton--; if (ton > 15) ton = 15;
+              const qv = lk + (rn / 255 - 0.5) * 0.5 * (kd ? 1 : 0) + ton * 0.012;
+              if (qv > 0.62 || !kd) { const p3 = ton * 3; fR[o] = TP[p3]; fG[o] = TP[p3 + 1]; fB[o] = TP[p3 + 2]; NOF[o] = 1; merk(o, kd ? DEP[wi] : 0); continue; }
+              if (qv > 0.34) { const a = (qv - 0.34) / 0.28, aq = a < 0.25 ? 0.2 : a < 0.5 ? 0.4 : a < 0.75 ? 0.6 : 0.8; { let hk = 1; if (kd === 2) { const z = DEP[wi] / 3 - (by - OY) / 1.5; hk = z < 3 ? 1 : z > 26 ? 0.15 : 1 - (z - 3) / 27; } const a2 = Math.min(1, aq * hk); fR[o] += (TP[0] - fR[o]) * a2; fG[o] += (TP[1] - fG[o]) * a2; fB[o] += (TP[2] - fB[o]) * a2; } } } }
+          // Bodennebel
+          if (hatD && kd) { let d = (d00 + (d10 - d00) * fx) * (1 - fy) + (d01 + (d11 - d01) * fx) * fy; if (d < 0.02) continue;
+            if (kd === 2) { const z = DEP[wi] / 3 - (by - OY) / 1.5; if (z > 0) d *= z >= 31 ? 0 : HT[(z * 2) | 0]; }
+            { const st = vnoise(bx * 0.021, by * 0.105, 421) * 0.65 + vnoise(bx * 0.05 + 7, by * 0.26, 422) * 0.35; d *= 0.15 + 1.75 * sm((st - 0.3) / 0.45); if (kd === 3) d *= 0.4; }
+            const aq = d < 0.14 ? 0 : d < 0.3 ? 0.2 : d < 0.5 ? 0.34 : d < 0.72 ? 0.47 : 0.6; if (aq <= 0) continue;   /* Schwaden in klaren Stufen statt Raster-Geflimmer */
+            fR[o] += (lr - fR[o]) * aq; fG[o] += (lg - fG[o]) * aq; fB[o] += (lb - fB[o]) * aq; } } } }
+    Z.copyWithin(0, nx * 2, nx * 3); Z.copyWithin(nx, nx * 3, nx * 4); }
+  // ---- Lichtkegel der Laternen im Dunst ----
+  if (teile.nebel && F.lamp > 0.25) { const st = (F.lamp - 0.25) * (0.12 + menge * 0.3);
+    for (const L of LIGHTS) { if (L.kind !== 'lamp' || L.Z < 9 || L.Z > 30) continue; const [sx, sy] = toScreen(L.X, L.Y, L.Z), x0 = Math.round(sx - cx), y0 = Math.round(sy - cy), hh = Math.round(L.Z); if (x0 < -20 || x0 > VW + 20 || y0 < -hh - 10 || y0 > VH + 4) continue;
+      const rb = 11, c = L.c, m0 = Math.max(c[0], c[1], c[2], 0.01), c0 = c[0] / m0 * st, c1 = c[1] / m0 * st, c2 = c[2] / m0 * st;
+      for (let j = 1; j <= hh + 5; j++) { const y = y0 + j; if (y < 0 || y >= VH) continue; const tt = Math.min(1, j / hh), halb = j <= hh ? 1.5 + (rb - 1.5) * tt : Math.sqrt(Math.max(0, 1 - ((j - hh) / 5.5) ** 2)) * rb, stz = j <= hh ? 0.4 + 0.6 * tt : 1;
+        for (let x = Math.max(0, Math.ceil(x0 - halb)); x <= Math.min(VW - 1, x0 + halb); x++) { const e = Math.abs(x - x0) / (halb + 0.01), a = (1 - e * e) * stz, aq = Math.floor(a * 4 + bay(x + cx, y + cy)) * 0.25; if (aq <= 0) continue; const o = y * VW + x; fR[o] += c0 * aq * (0.25 + fR[o]); fG[o] += c1 * aq * (0.25 + fG[o]); fB[o] += c2 * aq * (0.25 + fB[o]); } } } }
+  }
+  // ---- Rauch: geballte Wölkchen mit Licht- und Schattenseite, lösen sich gerastert auf ----
+  if (teile.rauch) { const am = F.amb, su = F.sun, links = A.SUN[0] - A.SUN[1] < 0 ? -1 : 1, RF = G36._rf || (G36._rf = new Float32Array(18));
+    for (let g = 0; g < 2; g++) { const grau = g ? 1.0 : 0.82; for (let t = 0; t < 3; t++) { const ton = t * 0.5, g2 = grau * (0.93 + ton * 0.16), q3 = (g * 3 + t) * 3;
+        RF[q3] = (am[0] * 1.25 + su[0] * 0.1 + 0.01 + (am[0] * 0.25 + su[0] * 0.32 + 0.01) * ton) * RLIG[0] * g2; RF[q3 + 1] = (am[1] * 1.25 + su[1] * 0.1 + 0.01 + (am[1] * 0.25 + su[1] * 0.32 + 0.01) * ton) * RLIG[1] * g2; RF[q3 + 2] = (am[2] * 1.3 + su[2] * 0.1 + 0.02 + (am[2] * 0.2 + su[2] * 0.32 + 0.01) * ton) * RLIG[2] * g2; } }
+    for (const p of vparts) { if (p.k !== 'smoke' || p.fog) continue; if (p.g == null) p.g = (Math.random() * 6) | 0;
+      const [sx, sy] = toScreen(p.x, p.y, p.z), a = p.t / p.life, px = Math.round(sx - cx), py = Math.round(sy - cy); if (px < -12 || py < -12 || px > VW + 12 || py > VH + 12) continue;
+      const R = (p.steam ? 1.4 : 1.6) + Math.min(1, a * 1.6) * (p.steam ? 2.6 : 3.6), dicht = a < 0.1 ? a / 0.1 + 0.4 : a < 0.6 ? 1.6 : 1.6 - (a - 0.6) / 0.4 * 1.6;
+      const S = stempel(Math.min(9, Math.round((R - 1.4) * 2)), p.g, dicht >= 1.15 ? 5 : Math.max(0, Math.min(4, (dicht * 4.3) | 0)), links), q0 = p.steam ? 9 : 0;
+      for (let k = 0; k < S.length; k += 3) { const X = px + S[k], Y = py + S[k + 1]; if (X < 0 || Y < 0 || X >= VW || Y >= VH) continue; const o = Y * VW + X, q3 = q0 + S[k + 2] * 3; fR[o] = RF[q3]; fG[o] = RF[q3 + 1]; fB[o] = RF[q3 + 2]; } } }   // ohne Merker: die feine Ebene übernimmt den Rauch über ihren Farbabgleich (Prozessor und Grafikkarte gleich)
+  const ms = performance.now() - t0; G36.ms.welt = G36.ms.welt * 0.95 + ms * 0.05; G36.ms.letzt = ms; G36.ms.n++;
+};
+// Nebel-Durchgang (render.js fogPass): Faktor für den alten, weichen Nebel
+G36.dunstK = () => (G36.teile.nebel ? 0.3 : 1);
+G36.weltAn = () => !!(G36.teile.rauch || G36.teile.nebel);
+})();

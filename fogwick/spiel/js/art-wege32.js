@@ -60,7 +60,8 @@ function fisch(a, b, seed) { const SW = 2.4, s = Math.floor(a / SW), fa = a - s 
 const FR = [0, 0];
 
 // ---------- Fahrstraßen: Fahrbahn + Rand je Art ----------
-const ASPH = (X, Y, a, b, d) => mulc(mixc(lin(a), lin(b), fbm(X * 0.3, Y * 0.3, 604, 2)), 0.9 + hash(Math.floor(X * 2), Math.floor(Y * 2), 605) * d);
+const S36 = window.WART.STR36, W36 = { '#56575b': '#5a5651', '#47484c': '#4b4844', '#36373c': '#383634', '#2e2f34': '#302e2c', '#2e2f35': '#34312f', '#26272c': '#2c2a28', '#44464c': '#4b4844', '#3a3c42': '#43403c' };   /* 36-GRAFIK: warme Töne wie die neue Straße */
+const ASPH = (X, Y, a, b, d) => S36 && S36.an() ? mulc(mixc(lin(W36[a] || a), lin(W36[b] || b), fbm(X * 0.06 + 2, Y * 0.06, 604, 2)), 0.975 + hash(Math.floor(X * 2), Math.floor(Y * 2), 605) * d * 0.35) /* 36-GRAFIK */ : mulc(mixc(lin(a), lin(b), fbm(X * 0.3, Y * 0.3, 604, 2)), 0.9 + hash(Math.floor(X * 2), Math.floor(Y * 2), 605) * d);
 const FB = {   // Fahrbahn: (X, Y, lx, ly, sx, sy, ax) → O; ax = Richtung (0 entlang X, 1 entlang Y, 2 Kreuzung/Kurve)
   flicken(X, Y) { let c = ASPH(X, Y, '#56575b', '#47484c', 0.16); const cx = Math.floor(X / 9), cy = Math.floor(Y / 9), pt = hash(cx, cy, 9101), fx = X - cx * 9, fy = Y - cy * 9, x0 = 0.5 + hash(cx, cy, 9104) * 3, x1 = x0 + 2.5 + hash(cx, cy, 9105) * 4, y0 = 0.5 + hash(cx, cy, 9106) * 3, y1 = y0 + 2 + hash(cx, cy, 9107) * 4.5;
     if (pt > 0.5 && fx > x0 && fx < x1 && fy > y0 && fy < y1) c = mulc(ASPH(X, Y, '#36373c', '#2e2f34', 0.08), (fx < x0 + 0.5 || fx > x1 - 0.5 || fy < y0 + 0.5 || fy > y1 - 0.5) ? 0.78 : 1);   // Flicken (frischer Teer, dunkler Rand)
@@ -88,9 +89,9 @@ const FB = {   // Fahrbahn: (X, Y, lx, ly, sx, sy, ax) → O; ax = Richtung (0 e
 };
 // Rand (außerhalb der Fahrbahn): dK = Abstand zum Bordstein, rd = Abstand zum Feldrand (quer), ax wie oben
 function gehsteig(X, Y, sx, sy, dK, rissig) { const e = (X % 4) < 0.5 || (Y % 4) < 0.5, n = hash(Math.floor(X / 4), Math.floor(Y / 4), 601);
-  let c = mulc(mixc(P.beton, P.cremeD, n * 0.5), (e ? 0.8 : 0.94 + hash(sx, sy, 602) * 0.1)); let h = 1.1;
+  const n36 = S36 && S36.an(); let c = n36 ? mulc(mixc(S36.geh, S36.geh2, n), e ? 0.84 : 0.975 + hash(sx, sy, 602) * 0.05) /* 36-GRAFIK */ : mulc(mixc(P.beton, P.cremeD, n * 0.5), (e ? 0.8 : 0.94 + hash(sx, sy, 602) * 0.1)); let h = 1.1;
   if (rissig) { if (e && H(X * 2, Y * 2, 9171) > 0.55) c = mixc(c, C.g2, 0.7); if (n > 0.86) c = mulc(c, 0.82); if (Math.abs(fbm(X * 0.3, Y * 0.3, 9172, 2) - 0.5) < 0.015) c = mulc(c, 0.7); }
-  if (dK < 0.55) { c = mulc(P.stein, 1.02 + hash(Math.floor(X / 2), Math.floor(Y / 2), 603) * 0.1); h = 1.3; } return set(c, h, 0.08, 10); }
+  if (dK < 0.55) { c = n36 ? mulc(S36.rand, 0.96 + hash(Math.floor(X / 4), Math.floor(Y / 4), 603) * 0.1) : mulc(P.stein, 1.02 + hash(Math.floor(X / 2), Math.floor(Y / 2), 603) * 0.1); h = 1.3; } return set(c, h, 0.08, 10); }
 const RAND = {
   flicken(X, Y, sx, sy, dK) { return gehsteig(X, Y, sx, sy, dK, 1); },
   haupt(X, Y, sx, sy, dK) { if (dK < 0.6) return set(mulc(lin('#b9b6ae'), 1 + hash(Math.floor(X / 2), Math.floor(Y / 2), 9181) * 0.08), 1.3, 0.12, 14);

@@ -402,6 +402,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
   BT('stamp');
   snowMask(x0, y0, x1, y1); BT('snow');   // 28-WINTER
   // 3) Sonne (mit Schatten) und Himmelslicht (mit Verdeckung)
+  const g36 = !!window.GRAFIK36;   /* 36-GRAFIK */
   const sx0 = sr ? Math.max(x0, sr[0]) : x0, sy0 = sr ? Math.max(y0, sr[1]) : y0, sx1 = sr ? Math.min(x1, sr[2]) : x1, sy1 = sr ? Math.min(y1, sr[3]) : y1;
   for (let by = sy0; by <= sy1; by++) for (let bx = sx0; bx <= sx1; bx++) {
     const i = by * W + bx, k = KIND[i]; if (!k) { SUNB[i] = 0; SKY[i] = 0; continue; }
@@ -410,7 +411,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
     const j = i * 3, nx = NRM[j] / 127, ny = NRM[j + 1] / 127, nz = NRM[j + 2] / 127;
     const nl = nx * SUN[0] + ny * SUN[1] + nz * SUN[2];
     { const tX = Math.floor(X / 16), tY = Math.floor(Y / 16); if (tX >= 0 && tY >= 0 && tX < MW && tY < MH && DL[tY * MW + tX]) { SUNB[i] = nl > 0 ? Math.min(255, nl * 235) : 0; SKY[i] = Math.min(255, (0.5 + 0.4 * nz) * 255); continue; } }   // tief im Nebel: ohne Schatten/Verdeckung (spart Ladezeit; wird beim Freischalten neu gebacken)
-    SUNB[i] = nl > 0 ? Math.min(255, nl * 255 * shadow(X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN[0], SUN[1], SUN[2], 130)) : 0;
+    SUNB[i] = nl > 0 ? Math.min(255, nl * 255 * (g36 && G36.teile.licht ? G36.schatten(shadow, X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN, 130) /* 36-GRAFIK */ : shadow(X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN[0], SUN[1], SUN[2], 130))) : 0;
     let sky = 0.55 + 0.45 * nz;
     if (Z < 4) {
       let occ = 0;
@@ -418,6 +419,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
       sky *= 1 - Math.min(0.7, occ);
     }
     if (k === 2 && Z < 7) sky *= 0.72 + 0.28 * Z / 7;
+    if (g36 && k === 1 && G36.teile.licht) sky *= G36.fuss(HM, HMW, HMH, X, Y);   /* 36-GRAFIK: enger Schatten am Hausfuß */
     SKY[i] = Math.min(255, sky * 255);
   }
   BT('sun');
@@ -449,7 +451,7 @@ function bakeLight(L, rx0, ry0, rx1, ry1) { bakeVer++;
         const att = (1 - dist / r) ** 2 / (1 + dist * dist / (r * r * 0.1));
         const vis = shadow(X + nx * 1.2, Y + ny * 1.2, Z + nz * 1.2 + 0.3, ux, uy, uz, dist - 4);
         if (vis > 0) {
-          dd = nl * att * vis;
+          dd = nl * att * vis; if (window.GRAFIK36 && G36.teile.licht) dd *= G36.schein(k, L);   /* 36-GRAFIK */
           const hx = ux + VX, hy = uy + VX, hz = uz + VX, hl = Math.sqrt(hx * hx + hy * hy + hz * hz), sp = SPC[i] / 255;
           if (sp > 0.02) ss = Math.min(k === 2 ? 3 : 0.5, Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hl), SHN[i] || 1) * sp * att * vis * 1.3);
         }
@@ -968,6 +970,7 @@ const SNA = lin('#e6edf4'), ICE = lin('#b8d2de');   // 29-BOOTE: ICE   // 28-WIN
 const MOON = lin('#7d93c8'), NOON = lin('#fff3e0'), WARMS = lin('#ffbe86'), AMBD = lin('#98a6b6'), AMBN = lin('#3a4c78'), FOGD = lin('#b8c4ce'), FOGN = lin('#2a3650'), LOCKD = lin('#9aa8b6'), LOCKN = lin('#1c2438'), BG = lin('#101814'), RAINC = lin('#7d8a96');
 let ghost = null, tool = null, sel = null, paintHover = null, snapT = 0, lastT = 0, paused = false, uiHold = false, uiT = 0, fps = 0, fpsA = 0, fpsN = 0;
 let lightSig = -1, lightVer = 0, skyT = 0, snowSky = 0;   // 28-WINTER: snowSky
+let g36Sig = '';   /* 36-GRAFIK */
 function frameLight() {
   const S = SIM.S, dl = SIM.dayLight(), dark = dl.dark, day = 1 - dark, warm = Math.max(dl.dusk, dl.dawn), rain = S.rainT > 0 ? 1 : 0, wet0 = S.wet || 0;
   // 28-WINTER: Schneefall = bedeckter Himmel (weich eingeblendet), liegender Schnee hellt das Umgebungslicht etwas auf; Stufe snowL (0–12) für die zwischengespeicherte Welt
@@ -979,6 +982,7 @@ function frameLight() {
   const amb = mix3(mix3(AMBN, AMBD, day), RAINC, wet * 0.45 * day).map(v => v * (0.85 + day * 0.1) * (1 - wet * 0.1) * snowB);   // 28-WINTER: snowB
   const lamp = 0.07 + dark * 1.05 + wet * 0.12 * (1 - dark), emiK = 0.32 + dark * 0.9;
   const lsig = Math.round(sunI * 40) + Math.round(dark * 40) * 100 + Math.round(warm * 20) * 10000 + Math.round(wet * 10) * 1000000 + snowL * 100000000; if (lsig !== lightSig) { lightSig = lsig; lightVer++; }
+  if (window.GRAFIK36) { const g = G36.licht({ dark, day, warm, rain, wet, wet0, sun, amb, lamp, emiK, sunI, exp: 1.2 + dark * 0.55 + wet * 0.15, ver: lightVer, snowL, snowF: snowSky }, S.time); if (g.g36k && g.g36k !== g36Sig) { g36Sig = g.g36k; g.ver = ++lightVer; } return g; }   /* 36-GRAFIK: Licht je Tageszeit */
   return { dark, day, warm, rain, wet, wet0, sun, amb, lamp, emiK, sunI, exp: 1.2 + dark * 0.55 + wet * 0.15, ver: lightVer, snowL, snowF: snowSky };   // 28-WINTER: wet0 = echte Nässe (Pfützen), wet = auch Schnee-Himmel
 }
 // ---------- Übersicht: ganze Stadt aus einem Zwischenbild (nur bei Änderungen neu, in Scheiben), Leute als Punkte, Wolkenrand ----------
@@ -1131,7 +1135,8 @@ function finalPass(cx, cy, F) {
 function fogPass(cx, cy, Tm, sun, lamp) {
   smk.fill(0);
   const ox4 = Math.floor(cx / 4), oy4 = Math.floor(cy / 4);
-  for (const p of vparts) if (p.k === 'smoke') {
+  const g36 = !!window.GRAFIK36, g36r = g36 && G36.teile.rauch, g36l = g36 && G36.teile.rand;   /* 36-GRAFIK */
+  for (const p of vparts) if (p.k === 'smoke' && !(g36r && !p.fog)) {
     const [sx, sy] = toScreen(p.x, p.y, p.z), gx = sx / 4 - ox4, gy = sy / 4 - oy4, rr = (p.r + p.t * (p.fog ? 3.5 : 2.2)) / 4, a = Math.sin(Math.PI * p.t / p.life) * (p.fog ? 0.5 : p.steam ? 0.36 : 0.42) * (1 - F.dark * 0.3);
     for (let y = Math.max(0, Math.floor(gy - rr)); y <= Math.min(fh - 1, gy + rr); y++) for (let x = Math.max(0, Math.floor(gx - rr)); x <= Math.min(fw - 1, gx + rr); x++) { const ex = x - gx, ey = (y - gy) * 1.2, q = Math.sqrt(ex * ex + ey * ey) / rr; if (q < 1) smk[y * fw + x] += (1 - q * q) * a; }
   }
@@ -1143,7 +1148,7 @@ function fogPass(cx, cy, Tm, sun, lamp) {
   for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
     const gx = x + ox4, gy = y + oy4, sx = gx * 4 + 2 - OX, sy = gy * 4 + 2 - OY, X = sy + sx / 2, Y = sy - sx / 2;
     let n = vnoise(X * 0.016 + wnd * 0.9, Y * 0.022 - Tm * 0.012, 41) * 0.62 + vnoise(X * 0.045 - Tm * 0.03, Y * 0.05 + Tm * 0.02, 42) * 0.38;
-    let d = clamp((n - 0.3) * 1.9, 0, 1) * fogA;
+    let d = clamp((n - 0.3) * 1.9, 0, 1) * fogA; if (g36 && G36.teile.nebel) d *= G36.dunstK();   /* 36-GRAFIK */
     let lr = fbr, lg = fbg, lb = fbb;
     const inMap = gx >= 0 && gy >= 0 && gx < FW4 && gy < FH4, ci = gy * FW4 + gx;
     if (inMap) {
@@ -1151,7 +1156,7 @@ function fogPass(cx, cy, Tm, sun, lamp) {
       const k3 = ci * 3; lr += FLM[k3] * lamp * 0.16; lg += FLM[k3 + 1] * lamp * 0.16; lb += FLM[k3 + 2] * lamp * 0.16;
     }
     const sm = smk[y * fw + x]; if (sm > 0) d += sm;
-    let lk = inMap ? LKM[ci] : 1;
+    let lk = g36l ? 0 /* 36-GRAFIK: Kartenrand malt G36.welt */ : inMap ? LKM[ci] : 1;
     if (lk > 0.01) { const nz = vnoise(X * 0.035 + Tm * 0.08, Y * 0.04 - Tm * 0.03, 43); if (lk < 0.99) lk = clamp(lk + (nz - 0.5) * 2.4 * lk * (1 - lk), 0, 1);   /* NEBELRAND: Rand wogt leicht */ const dn = lk * (0.84 + 0.14 * nz); if (dn > d) { const q = clamp((dn - d) * 2, 0, 1); lr += (lockC[0] * 0.9 - lr) * q * lk; lg += (lockC[1] * 0.9 - lg) * q * lk; lb += (lockC[2] * 0.9 - lb) * q * lk; d = dn; } }
     const j = (y * fw + x) * 4; fogD[j] = Math.min(0.94, d); fogD[j + 1] = lr; fogD[j + 2] = lg; fogD[j + 3] = lb;
   }
@@ -1160,9 +1165,9 @@ function fogPass(cx, cy, Tm, sun, lamp) {
 const WSQ = 16383.75, WSD = 1 / WSQ, wsq = v => { const q = Math.sqrt(v) * WSQ + 0.5 | 0; return q > 65535 ? 65535 : q; };   /* 31-PERF4: Wurzel-Kode für WS (NaN/negativ → 0) */
 function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB, wetAmt) {
   const ICEQ = window.BOOTE ? BOOTE.eisQ : 0;   // 29-BOOTE: zugefrorener See (0–1)
-  const wsig = Math.round(F.sunI * 160) + ',' + Math.round(F.dark * 160) + ',' + Math.round(F.warm * 80) + ',' + Math.round(F.wet * 100) + (F.rain ? 'r' : '') + 's' + F.snowL + 'i' + Math.round(ICEQ * 20);   // 28-WINTER: Schneestufe   // 29-BOOTE: Eis
+  const wsig = Math.round(F.sunI * 160) + ',' + Math.round(F.dark * 160) + ',' + Math.round(F.warm * 80) + ',' + Math.round(F.wet * 100) + (F.rain ? 'r' : '') + 's' + F.snowL + 'i' + Math.round(ICEQ * 20) + (F.g36k || '') /* 36-GRAFIK */;   // 28-WINTER: Schneestufe   // 29-BOOTE: Eis
   if (!WS.r) { WS.r = new Uint16Array(N); WS.g = new Uint16Array(N); WS.b = new Uint16Array(N); WS.v = new Uint16Array(N); WS.a = new Uint8Array(N); }   /* 31-PERF4: r/g/b als Wurzel-Kode (Uint16, Wert = (q / WSQ)², bis 16) statt Float32 – 20 MB weniger, Abweichung < 0,2 % */
-  if (WS.sig !== wsig) { const wn = [Math.round(F.sunI * 160), Math.round(F.dark * 160), Math.round(F.warm * 80), Math.round(F.wet * 100)], wk = (F.rain ? 'r' : '') + 's' + F.snowL + 'i' + Math.round(ICEQ * 20), B0 = WS.n0;
+  if (WS.sig !== wsig) { const wn = [Math.round(F.sunI * 160), Math.round(F.dark * 160), Math.round(F.warm * 80), Math.round(F.wet * 100)], wk = (F.rain ? 'r' : '') + 's' + F.snowL + 'i' + Math.round(ICEQ * 20) + (F.g36k || '') /* 36-GRAFIK */, B0 = WS.n0;
     /* 32-FPS: kleiner Lichtschritt (Dämmerung, Schnee-Himmel blendet ein) → nicht alles auf einmal neu beleuchten, sondern in 4 Zeilen-Bändern über 4 Bilder; Rest bleibt höchstens wenige 1/160-Schritte alt (unsichtbar). Großer Sprung, Regen, Schnee-/Eisstufe → sofort alles wie bisher */
     const small = !window.FPS32_AUS && B0 && WS.wk === wk && Math.abs(wn[0] - B0[0]) <= 4 && Math.abs(wn[1] - B0[1]) <= 4 && Math.abs(wn[2] - B0[2]) <= 2 && Math.abs(wn[3] - B0[3]) <= 3;
     WS.sig = wsig; WS.wk = wk; WS.n1 = wn;
@@ -1255,13 +1260,14 @@ function renderIn(dt) {
   const S = SIM.S, cx = Math.round(cam.x), cy = Math.round(cam.y), Tm = SIM.clockT;
   const amb = F.amb, sun = F.sun, lamp = F.lamp, emiK = F.emiK, wetAmt = 0.25 + 0.75 * F.wet0;   // 28-WINTER: Pfützen nur bei echter Nässe
   const ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = lamp / LSC, ie = emiK / ESC;
-  const skyR = ar * 0.32 + sun[0] * 0.035, skyG = ag * 0.36 + sun[1] * 0.035, skyB = ab * 0.48 + sun[2] * 0.04;
+  const g36s = F.spiegel /* 36-GRAFIK: Abendhimmel im Wasser */, skyR = g36s ? g36s[0] : ar * 0.32 + sun[0] * 0.035, skyG = g36s ? g36s[1] : ag * 0.36 + sun[1] * 0.035, skyB = g36s ? g36s[2] : ab * 0.48 + sun[2] * 0.04;
   if (F.rain) for (let q = 0; q < 63; q++) RIP[q] = 0.8 + 0.2 * Math.sin(Math.hypot(q % 9 - 4, ((q / 9) | 0) - 3) * 2.2 - Tm * 9);
   NOF.fill(0); let _t = performance.now(); const PR = (k) => { const n = performance.now(); PROF[k] = (PROF[k] || 0) * 0.95 + (n - _t) * 0.05; PRAW[k] = n - _t; /* 31-PERF */ _t = n; };
   // 1) statische Welt – fertig beleuchtet zwischengespeichert, solange Kamera, Licht (fein gestuft) und gebackene Welt gleich bleiben; nur Wasser wird je Bild neu berechnet
   worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB, wetAmt);   // 27B-LEISTUNG: eigene Funktion (wird vom Browser zuverlässig optimiert; in der Riesen-Funktion render() lief die Schleife je nach Stand bis 10× langsamer)
   PR('world');
   if (window.BAUANTRAG && BAUANTRAG.weltAn && !(FOTOR && VIEW.foto.ohneBau) /* 34-HD */) { VOR.n = 0; vorAn(); BAUANTRAG.welt({ fR, fG, fB, KIND, DEP, W, VW, VH, cx, cy, OX, OY, F, merk: vorMerk }); } else if (VOR.n) { vorAn(); VOR.n = 0; }   /* 34-HD: gemalte Punkte für die feine Ebene merken */   // BAUANTRAG: Absteckung (Pflöcke, Band, Schild) im Licht-Bild, Häuser davor verdecken sie
+  if (window.GRAFIK36 && G36.weltAn()) { if (G36.teile.nebel && !(window.BAUANTRAG && BAUANTRAG.weltAn && !(FOTOR && VIEW.foto.ohneBau))) { vorAn(); VOR.n = 0; } G36.welt({ fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, MW, MH, F, LKM, FLM, FW4, FH4, merk: vorMerk, LIGHTS, vparts, toScreen }); if (G36.teile.nebel) { const n = VW * VH; let v = NAPI.g36v; if (!v || v.r.length < n) v = NAPI.g36v = { r: new Float32Array(VB.cap), g: new Float32Array(VB.cap), b: new Float32Array(VB.cap) }; v.r.set(fR.subarray(0, n)); v.g.set(fG.subarray(0, n)); v.b.set(fB.subarray(0, n)); } PR('g36'); }   /* 36-GRAFIK: Bodennebel, Kartenrand, Rauch in Welt-Punkten */
   vorTief(true, cx, cy);   /* 34-HD */
   // 2) Figuren (von hinten nach vorne)
   const list = [];
@@ -1889,6 +1895,7 @@ function flThumb(id, d) {
 }
 // ---------- Anbindung an Logik und Menü ----------
 function fullBake() { buildInst(); bakeRegion(0, 0, W - 1, H - 1, true); bakeFogLights(); bakeLock(); bakeFogMachines(); }
+if (window.G36) G36.backMess = (x0, y0, x1, y1) => { const t = performance.now(); bakeRegion(x0, y0, x1, y1, true); return [Math.round(performance.now() - t), Object.assign({}, BPROF)]; };   /* 36-GRAFIK: Backzeit messen (Prüfskripte) */
 // TEMPO: Start ohne 2-Sekunden-Hänger – Bildausschnitt (+Rand) sofort backen, übrige Kacheln in die Warteschlange (sichtbare zuerst, beim Start größeres Zeitfenster je Bild)
 let bootQ = 0;   // Zeitpunkt, bis zu dem die Start-Warteschlange mit größerem Zeitfenster läuft
 function bootBake() {
