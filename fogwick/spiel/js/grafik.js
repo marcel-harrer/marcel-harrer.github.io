@@ -35,8 +35,8 @@
   const EKEY = 'fogwick_empf';   /* 31-WUNSCH2: Geräte-Empfehlung { lv, dyn, fps } */
   const empfAlt = () => { try { const o = JSON.parse(localStorage.getItem(EKEY) || 'null'); return o && P[o.lv] ? o : null; } catch (e) { return null; } };
   function startLevel() { { const e = empfAlt(); if (e) return e.lv; }
-    const c = navigator.hardwareConcurrency || 4, m = navigator.deviceMemory || 4;
-    if (touch()) return (c <= 4 || m <= 2) ? 'low' : 'mid';
+    const c = navigator.hardwareConcurrency || 4, dm = navigator.deviceMemory, m = dm || 4;
+    if (touch()) return (c <= 2 || m <= 2 || (c <= 4 && dm)) ? 'low' : 'mid';   /* 34-HANDY: iPhones melden immer 4 Kerne und keinen Speicher – daraus nicht auf „schwach“ schließen; die 2-Sekunden-Messung und die Automatik stufen bei Bedarf herunter */
     return c >= 8 && m >= 8 ? 'high' : 'mid';
   }
   let autoLv = startLevel(), autoTop = autoLv;

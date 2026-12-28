@@ -1,5 +1,6 @@
-// Fogwick 1985 – feine Ebene auf der Grafikkarte (js/nahgl.js) · 34-GL · PROBE, Standard AUS
-// Einschalten: ?gl=1 in der Adresse oder NAHGL.an(true). Ohne das läuft alles wie bisher (js/nahdetail.js, 2D).
+// Fogwick 1985 – feine Ebene auf der Grafikkarte (js/nahgl.js) · 34-GL
+// Automatik (Standard): am Handy zuerst die Grafikkarte, am PC zuerst 2D; ist der Weg zu langsam, vergleicht der Regler in nahdetail.js kurz mit dem anderen und behält den schnelleren (NAHGL.auto).
+// Festlegen: ?gl=1 / ?gl=0 in der Adresse oder NAHGL.an(true/false); NAHGL.an(null) = wieder Automatik. Nachgebildete Grafikkarten (Software) nimmt die Automatik nicht (Prüfskripte: ?gl=auto).
 // Was hier passiert: Die teure Rechnung der feinen Welt (nahWorld: je feinem Bildpunkt Licht, Abgleich mit dem normalen Bild,
 // Nebel, Randabdunklung, Tonwert, Dither, Leuchten) macht ein Fragment-Shader. Der Prozessor lädt nur noch Daten hoch:
 //  · Kacheln (Grundfarbe, Neigung, Leuchten; je CD×CD) als Textur-Stapel – nur wenn sich eine Kachel ändert (c.v).
@@ -16,7 +17,8 @@
 'use strict';
 const game = document.getElementById('game'); if (!game) return;
 const coarse = () => !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
-let WANT = /[?&]gl=1\b/.test(location.search), DEAD = '', LOST = false, fails = 0;
+let FEST = /[?&]gl=1\b/.test(location.search) ? true : /[?&]gl=0\b/.test(location.search) ? false : null, AUTO = coarse(), WANT = FEST === null ? AUTO : FEST; const SOFT = /[?&]gl=auto\b/.test(location.search);
+let DEAD = '', LOST = false, fails = 0;
 let cv = null, gl = null, R = null;   /* R = alles, was am Kontext hängt (Programme, Texturen) */
 let drew = false, shown = false, frameN = 0;
 const ST = { frames: 0, ms: 0, up: 0, tC: 0, tV: 0, tB: 0, upS: 0, upW: 0, passA: 0, chunksUp: 0, layers: 0, bytes: 0, fallback: '', lost: 0 };
@@ -149,7 +151,7 @@ function bind(P, tex) { gl.useProgram(P.p); P.names.forEach((nm, i) => { const t
 const NA = ['tKIND', 'tSKY', 'tSUNB', 'tALB', 'tEMI', 'tNRM', 'tSNW', 'tLD', 'tWR', 'tWG', 'tWB', 'tWV'];
 const NB = ['tA0', 'tA1', 'tA2', 'tA3', 'tFR', 'tFG', 'tFB', 'tNOF', 'tMASK', 'tFOG', 'tBLO', 'tMAP', 'tCR', 'tCS', 'tCE'];
 const NS = ['tKIND', 'tDEP'];
-function kill(why) { DEAD = why || 'aus'; ST.fallback = DEAD; hideCv(); if (cv && cv.parentNode) cv.remove(); if (why) console.warn('NAHGL aus, zurück auf 2D:', why); }
+function kill(why, leise) { DEAD = why || 'aus'; ST.fallback = DEAD; hideCv(); if (cv && cv.parentNode) cv.remove(); if (why && !leise) console.warn('NAHGL aus, zurück auf 2D:', why); }
 function build() {   /* alles am Kontext neu anlegen (Start und nach „Kontext wieder da“) */
   R = null;
   if (gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) < 16 || gl.getParameter(gl.MAX_DRAW_BUFFERS) < 4) throw new Error('zu wenige Textur-Plätze/Zielbilder');
@@ -164,11 +166,12 @@ function build() {   /* alles am Kontext neu anlegen (Start und nach „Kontext 
 function init() {
   if (gl) return true;
   cv = document.createElement('canvas'); cv.id = 'nahgl'; cv.style.cssText = 'position:fixed;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none;display:none';
-  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); LOST = true; R = null; ST.lost++; hideCv(); }, false);   /* iPhone: Kontext weg → still 2D, bis er wieder da ist */
-  cv.addEventListener('webglcontextrestored', () => { try { build(); LOST = false; fails = 0; } catch (e) { kill(String(e && e.message || e)); } }, false);
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); LOST = true; R = null; ST.lost++; hideCv(); if (ST.lost >= 4) kill('Kontext zu oft verloren'); }, false);   /* iPhone: Kontext weg → still 2D, bis er wieder da ist */
+  cv.addEventListener('webglcontextrestored', () => { if (DEAD) return; try { build(); LOST = false; fails = 0; } catch (e) { kill(String(e && e.message || e)); } }, false);
   try { gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' }); } catch (e) { gl = null; }
   if (!gl) { kill('kein WebGL2'); return false; }
   try { build(); } catch (e) { kill(String(e && e.message || e)); return false; }
+  if (FEST === null && !SOFT && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(R.gpu)) { kill('nur nachgebildete Grafikkarte', true); return false; }
   return true;
 }
 function hideCv() { if (cv && shown) { cv.style.display = 'none'; shown = false; } }
@@ -280,11 +283,13 @@ function fv(o, FV) {
 // NAH.frame einhüllen: zeichnet nahdetail.js in einem Bild nicht über die Grafikkarte (ausgeblendet, Rückfall, Übersicht), verschwindet die GL-Leinwand
 function wrap() { const N = window.NAH; if (!N || N._gl34) return !!N; const f0 = N.frame; N._gl34 = 1; N.frame = function (api, real) { drew = false; f0(api, real); if (!drew) hideCv(); }; return true; }
 if (!wrap()) addEventListener('load', wrap);
+if (WANT && FEST === null) init();   /* Handy: Grafikkarte schon beim Laden vorbereiten, damit später nichts hängt */
 
 let PROBE = null, MESS = false;   /* MESS (nur Prüfskripte ohne echte Grafikkarte): Grafikkarte zeichnet nur 1 Bildpunkt – alle Aufrufe und Uploads bleiben gleich, so lässt sich die reine Prozessor-Zeit messen */
 window.NAHGL = {
   get on() { return WANT && !DEAD && !LOST; },
-  an(v) { WANT = !!v; if (WANT) { if (DEAD && DEAD !== 'kein WebGL2') { DEAD = ''; fails = 0; } wrap(); } else hideCv(); return this.on; },
+  an(v) { FEST = v == null ? null : !!v; WANT = FEST === null ? AUTO : FEST; if (WANT) { if (DEAD && DEAD !== 'kein WebGL2' && FEST) { DEAD = ''; fails = 0; if (gl && !R && !LOST) try { build(); } catch (e) { kill(String(e && e.message || e)); } } wrap(); } else hideCv(); return this.on; },
+  /* Automatik (Regler in nahdetail.js): frei = darf wählen, auto = jetziger Weg */ get frei() { return FEST === null && !DEAD && !LOST; }, get auto() { return AUTO; }, set auto(v) { AUTO = !!v; if (FEST === null) { WANT = AUTO; if (!WANT) hideCv(); else if (!DEAD && !LOST && !gl) init(); } },
   world, fv,
   get anker() { return shown && cv && cv.parentNode && game.nextElementSibling === cv ? cv : null; },   /* nahdetail.js hängt seine Leinwand direkt dahinter */
   get dead() { return DEAD; }, get lost() { return LOST; }, get gpu() { return R ? R.gpu : ''; }, get cv() { return cv; },

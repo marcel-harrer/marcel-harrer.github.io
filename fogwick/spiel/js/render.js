@@ -1665,6 +1665,10 @@ const NAPI = { ground: gAtK, W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM,
 // ---------- Hauptschleife ----------
 // PRUEF26: Bildschleife läuft auch nach einem Fehler weiter
 function frame(ts) { try { frameIn(ts); } catch (e) { if (!frame.w) { frame.w = 1; console.error('frame', e); } } requestAnimationFrame(frame); }
+// 34-HANDY: Akku – Finger-Gerät, Spiel steht (Pause oder Fenster offen), nichts bewegt sich und nichts wird mehr gebaut: nur jedes 3. Bild zeichnen (Nebel und Feuer laufen ruhig weiter)
+const COARSE = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches); let ruhK = '', ruhT = 0, ruhN = 0, ruhR = 0;
+function ruhBild(ts) { if (!COARSE || !(paused || uiHold) || OVR || cineOn || gest || ghost || tool || bakeQ.size || (window.FOTO && FOTO.on) || pan.vx || pan.vy || !window.NAH) { ruhK = ''; return false; }
+  const k = cam.x + ',' + cam.y + ',' + zf + ',' + SCALE + ',' + VW + ',' + VH + ',' + (sel ? 1 : 0); if (k !== ruhK) { ruhK = k; ruhT = ts; } if (ts - ruhT < 1500 || NAH.voll) return false; NAH.ruh(); return ++ruhN % 3 !== 0; }
 let simDebt = 0;   // 27B-LEISTUNG: Spielzeit, die noch nachgerechnet wird
 function frameIn(ts) {
   BMRUN = true;   // BAUMOMENT: erst ab dem ersten Bild (nicht beim Laden)
@@ -1688,10 +1692,11 @@ function frameIn(ts) {
   const t2 = performance.now(); flushDirty(); VIEW.tFD = performance.now() - t2;   /* 31-PERF: Dauer Sim-/Spieler-Änderungen dieses Bildes (Prüfskripte) */ PROF.emit = (PROF.emit || 0) * 0.95 + (performance.now() - t1) * 0.05; }
   ZSQ.length = 0;   // ZOOMSCHARF
   if (OVR && BMB.size) bmFlush();   // 32-FERN: Bau-Momente, die beim Hinauszoomen noch liefen, abschließen (Haus wird im nächsten Bild gebacken)
-  const tr = performance.now(); let tn = tr; const malen = () => { if (OVR) renderOverview(real); else render(real);
-    tn = performance.now(); if (window.NAH) { if (!OVR) vorTief(true, Math.round(cam.x), Math.round(cam.y)); try { NAH.frame(OVR ? null : NAPI, real); } finally { vorTief(false); } } };
-  if (window.FOTO && FOTO.zeit != null) FOTO.mitZeit(malen); /* 34-HD: andere Tageszeit nur für dieses Bild, der Spielstand bleibt */ else malen();   // NAH: feine Detail-Ebene über dem Bild (js/nahdetail.js)
-  const tz = performance.now(); try { zsDraw(); } catch (er) { /* ZOOMSCHARF: Blasen fehlen dann kurz */ }
+  const tr = performance.now(); let tn = tr, bildR = real; const ruht = ruhBild(ts); if (ruht) ruhR += real; else { bildR = Math.min(0.1, real + ruhR); ruhR = 0; }
+  const malen = () => { if (OVR) renderOverview(bildR); else render(bildR);
+    tn = performance.now(); if (window.NAH) { if (!OVR) vorTief(true, Math.round(cam.x), Math.round(cam.y)); try { NAH.frame(OVR ? null : NAPI, bildR); } finally { vorTief(false); } } };
+  if (ruht) { /* Akku: letztes Bild bleibt stehen */ } else if (window.FOTO && FOTO.zeit != null) FOTO.mitZeit(malen); /* 34-HD: andere Tageszeit nur für dieses Bild, der Spielstand bleibt */ else malen();   // NAH: feine Detail-Ebene über dem Bild (js/nahdetail.js)
+  const tz = performance.now(); if (!ruht) try { zsDraw(); } catch (er) { /* ZOOMSCHARF: Blasen fehlen dann kurz */ }
   if (window.__FRREC) Object.assign(PRAW, { _pre: tr - ts0, _ren: tn - tr, _nah: tz - tn, _zs: performance.now() - tz });   // 31-PERF
   { const t1 = performance.now(); uiT += real; if (uiT > 0.25) { uiT = 0; ui.update(); } if (ghost && ui.lagePos) ui.lagePos(); PROF.ui = (PROF.ui || 0) * 0.95 + (performance.now() - t1) * 0.05; }
   const tq = performance.now(); flushQueue(ts0);   // TEMPO: Nachbacken mit dem Rest der Bildzeit
