@@ -1117,6 +1117,7 @@ function renderOverview(real) {
   ctx.fillStyle = F.day > 0.5 ? '#9fb1bb' : '#1c2533'; ctx.fillRect(0, 0, sw, sh);
   if (under && Src !== OV && OV.ready) { ctx.imageSmoothingEnabled = SCALE * OV.f < 1.6; ctx.drawImage(OV.cv, 0, 0, OV.ow, OV.oh, -cam.x * SCALE, -cam.y * SCALE, OV.ow * OV.f * SCALE, OV.oh * OV.f * SCALE); }
   if (Src.ready) { ctx.imageSmoothingEnabled = Src.fine ? SCALE < 1 : SCALE * Src.f < 1.6; ctx.drawImage(Src.cv, 0, 0, Src.ow, Src.oh, -cam.x * SCALE, -cam.y * SCALE, Src.ow * Src.f * SCALE, Src.oh * Src.f * SCALE); }
+  /* 45-NEBEL */ if (window.GRAFIK36 && G36.nebelOv && Src.ready) { const nv = G36.nebelOv({ FW4, FH4, OX, OY, Tm: SIM.clockT, ex: F.exp, TM }); if (nv) { ctx.imageSmoothingEnabled = true; ctx.drawImage(nv, 0, 0, FW4, FH4, -cam.x * SCALE, -cam.y * SCALE, FW4 * 4 * SCALE, FH4 * 4 * SCALE); } }   /* Übersicht: derselbe Bodennebel, vereinfacht */
   // Leute und Autos als kleine Punkte
   const ds = Math.max(1.5, SCALE * 3); ctx.fillStyle = F.day > 0.5 ? '#3a2a1a' : '#ffe7a0';
   for (const p of S.people) { if (p.st === 'in' || p.st === 'away') continue; const [sx, sy] = toScreen(p.x, p.y - 3, 0); ctx.fillRect((sx - cam.x) * SCALE - ds / 2, (sy - cam.y) * SCALE - ds, ds, ds); }
@@ -1137,6 +1138,7 @@ function finalPass(cx, cy, F) {
   const ex = F.exp, night = F.dark, offx = cx & 3, offy = cy & 3;
   const tq = !window.FPS32_AUS;   /* 32-FPS */
   const sb = SBf, sz = SZ, ZT = sb ? G36.swZT : null;   /* 36-GRAFIK */
+  if (sb) { const C = G36.sw.c, q = ex * 1024, t = v => TM[Math.min(8191, (v * q) | 0)] | 0; G36.sw.css = 'rgb(' + t(C[3]) + ',' + t(C[4]) + ',' + t(C[5]) + ')'; }   /* 45-NEBEL: Nebelfarbe als Bildschirm-Farbe (für Enten/Boote auf eigener Leinwand) */
   const gzL = SPG && window.GRAFIK36 && G36.teile.glanz ? G36.bahnLicht(F) : null, gzS = gzL ? SPG : null, gzP = gzL ? gzL.p : null, gzT = gzL ? gzL.s : null; NAPI.gz = gzL;   /* 36-GRAFIK Glanz: Lichtbahnen auf nassem Boden */
   const bd = bloomImg.data; bd.fill(0); BLANY = 0; const bth = 2.4 + F.day * 3.5;
   const vk = 0.5 + night * 0.5, bnight = 1 + night * 0.05; const g36b = !!(window.GRAFIK36 && G36.teile.licht) && (window.GQ && GQ.bloom != null ? GQ.bloom : 2) > 0; NAPI.g36bl = g36b;   /* 36-GRAFIK */
