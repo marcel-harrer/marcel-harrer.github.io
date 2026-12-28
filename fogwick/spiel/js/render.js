@@ -1127,13 +1127,13 @@ function finalPass(cx, cy, F) {
     for (let x = 0, o = y * VW; x < VW; x++, o++) {
       if (x && !((x + offx) & 3)) { const j0 = ((x + offx) >> 2) << 2, j1 = j0 + 4; fd = FROW[j0]; fcr = FROW[j0 + 1]; fcg = FROW[j0 + 2]; fcb = FROW[j0 + 3]; dd = (FROW[j1] - fd) * 0.25; dcr = (FROW[j1 + 1] - fcr) * 0.25; dcg = (FROW[j1 + 2] - fcg) * 0.25; dcb = (FROW[j1 + 3] - fcb) * 0.25; }
       let r = fR[o], g = fG[o], b = fB[o];
-      if (sb) { const s = sb[o]; if (s) { let a = (s & 255) * (1 / 510); const zc = sz[o]; if (zc) a *= ZT[zc]; else if (NOF[o]) a = 0; if (a) { r += (((s >>> 8) & 255) * (1 / 120) - r) * a; g += (((s >>> 16) & 255) * (1 / 120) - g) * a; b += ((s >>> 24) * (1 / 120) - b) * a; } } }   /* 36-GRAFIK: Bodennebel 2 */
+      let nb = 0; if (sb) { const s = sb[o]; if (s) { nb = 1; let a = (s & 255) * (1 / 510); const zc = sz[o]; if (zc) a *= ZT[zc]; else if (NOF[o]) a = 0; if (a) { r += (((s >>> 8) & 255) * (1 / 120) - r) * a; g += (((s >>> 16) & 255) * (1 / 120) - g) * a; b += ((s >>> 24) * (1 / 120) - b) * a; } } }   /* 36-GRAFIK: Bodennebel 2 */
       if (fd > 0.003 && !NOF[o]) { r += (fcr - r) * fd; g += (fcg - g) * fd; b += (fcb - b) * fd; }
       fd += dd; fcr += dcr; fcg += dcg; fcb += dcb;
       const vig = vbase - VXT[x] * vkx;
       r *= vig; g *= vig; b *= vig * bnight;
-      if (g36b) { if (r + g + b > bth) { const k = Math.min(1, (r + g + b - bth) * 0.35) * 0.55, bi = (g36by + ((x + offx) >> 2)) * 4, v = g * 90 * k; if (v > bd[bi + 1]) { bd[bi] = Math.min(255, r * 90 * k); bd[bi + 1] = Math.min(255, v); bd[bi + 2] = Math.min(255, b * 90 * k); bd[bi + 3] = 255; BLANY = 1; } } }   /* 36-GRAFIK: Schein mittig – Raster fest in der Welt, hellster Punkt je Zelle */
-      else if (brow && !(x & 3)) { const l = r + g + b; if (l > bth) { const k = Math.min(1, (l - bth) * 0.35), bi = ((y >> 2) * fw + (x >> 2)) * 4; bd[bi] = Math.min(255, r * 90 * k); bd[bi + 1] = Math.min(255, g * 90 * k); bd[bi + 2] = Math.min(255, b * 90 * k); bd[bi + 3] = 255; BLANY = 1; } }
+      if (g36b) { if (!nb && r + g + b > bth) {   /* Nebel-Punkte leuchten nicht nach (kein weicher Schein über den Schwaden) */ const k = Math.min(1, (r + g + b - bth) * 0.35) * 0.55, bi = (g36by + ((x + offx) >> 2)) * 4, v = g * 90 * k; if (v > bd[bi + 1]) { bd[bi] = Math.min(255, r * 90 * k); bd[bi + 1] = Math.min(255, v); bd[bi + 2] = Math.min(255, b * 90 * k); bd[bi + 3] = 255; BLANY = 1; } } }   /* 36-GRAFIK: Schein mittig – Raster fest in der Welt, hellster Punkt je Zelle */
+      else if (brow && !(x & 3)) { const l = r + g + b; if (!nb && l > bth) { const k = Math.min(1, (l - bth) * 0.35), bi = ((y >> 2) * fw + (x >> 2)) * 4; bd[bi] = Math.min(255, r * 90 * k); bd[bi + 1] = Math.min(255, g * 90 * k); bd[bi + 2] = Math.min(255, b * 90 * k); bd[bi + 3] = 255; BLANY = 1; } }
       let ri = (r * 1024) | 0, gi = (g * 1024) | 0, bi2 = (b * 1024) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi2 > 8191) bi2 = 8191; else if (bi2 < 0) bi2 = 0;
       if (tq) { const dO = (dy4 | (x & 3)) << 13; buf32[o] = 0xff000000 | (TMD[dO + bi2] << 16) | (TMD[dO + gi] << 8) | TMD[dO + ri]; continue; }   /* 32-FPS: Tonwert + Dithering aus fertiger Tabelle (bitgleich) */
       const dth = BAY[dy4 | (x & 3)];
