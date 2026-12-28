@@ -149,7 +149,7 @@
     { id: 'bmx', prio: 'C', welle: 3, name: L('BMX-Kid', 'BMX Kid'), sport: 'bmx', wer: ['sport', 'arcade'], herz: ['ehrgeizig'], achse: ['risikofreudig'], alter: [8, 17], ort: ['bmx', 'skatepark'],
       hoehe: 'rennen', auswaerts: 'rennserie', gipfel: L('Tal-Meister auf zwei Rädern', 'Valley champ on two wheels'), gruppe: 'clique', danach: L('Fahrradladen', 'bike shop') },
     { id: 'gaertner', prio: 'C', welle: 3, name: L('Kürbis-Züchter', 'Pumpkin Grower'), wer: ['natur'], herz: ['stur', 'abergläubisch'], alter: [30, 85], ort: ['feld', 'hofladen', 'schrebergarten'],
-      hoehe: 'kuerbiswaage', auswaerts: 'landschau', gipfel: L('Riesenkürbis zu Hollow\u2019s Eve am Markt', 'Giant pumpkin at the market on Hollow\u2019s Eve'), gruppe: 'verein', danach: L('Saatgut für alle', 'seeds for everyone') },
+      hoehe: 'kuerbiswaage', auswaerts: 'landschau', gipfel: L('Riesenkürbis zu Hollow\u2019s Eve am Hauptplatz', 'Giant pumpkin at the market on Hollow\u2019s Eve'), gruppe: 'verein', danach: L('Saatgut für alle', 'seeds for everyone') },
     { id: 'taenzer', prio: 'C', welle: 3, name: L('Rollschuh-Tänzerin', 'Roller Dancer'), wer: ['tanz'], herz: ['kreativ', 'ehrgeizig'], alter: [8, 30], ort: ['rollschuh', 'disco'],
       hoehe: 'kuer', auswaerts: 'turnier', gipfel: L('Kür zur Spuk-Melodie', 'Routine set to the haunting tune'), gruppe: 'clique', danach: L('Tanzkurs', 'dance class') }
   ];

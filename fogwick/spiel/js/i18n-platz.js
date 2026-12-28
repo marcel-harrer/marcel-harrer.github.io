@@ -10,7 +10,7 @@ if (window.I18N) {
     s_d_marktfl: 'Drag it out yourself, it can grow: weekly market three days a week and big festivals with stalls. The bigger it is, the bigger the party.' });
 }
 // K1-Aufgabe „platz“: nur der Wegweiser im Ziel-Text ändert sich (Mindestgröße 6 bleibt)
-{ const q = window.K1NEU && K1NEU.quests && K1NEU.quests.platz; if (q && q.goal) { q.goal.de = 'Lege einen Platz an (Bauen → Öffentlich → Hauptplatz, mindestens 6 Felder).'; q.goal.en = 'Lay out a square (Build → Public → Main Square, at least 6 tiles).'; } }
+{ const q = window.K1NEU && K1NEU.quests && K1NEU.quests.platz; if (q && q.goal) { q.goal.de = 'Lege einen Hauptplatz an (Bauen → Öffentlich, mindestens 6 Felder).'; q.goal.en = 'Lay out a main square (Build → Public, at least 6 tiles).'; } }
 window.HPTXT = {
   brief: { t: L('Der Platz kann wachsen', 'The square can grow'), x: [
     L('{name}, ich habe heute früh mit Hugo den Platz ausgemessen. Eher abgeschritten. Er kann wachsen – viel größer, als wir dachten.', '{name}, Hugo and I measured the square this morning. Paced it out, mostly. It can grow – much bigger than we thought.'),
@@ -65,8 +65,8 @@ window.FHTXT = {
     hollow: L(['keine Laternen (gratis)', 'Laternen am Platz · 120 G', 'ganze Hauptstraße · 300 G'], ['no lanterns (free)', 'lanterns on the square · 120 G', 'all down Main Street · 300 G']) },
   wahlKopf: { harvest: L('Ausstattung', 'Set-up'), hollow: L('Kürbis-Laternen', 'Pumpkin lanterns') },
   still: L('Ein stilles Fest am Abend: Kerzen am Brunnen, die Glocke schlägt einmal. Keine Buden, kostet nichts.', 'A quiet evening: candles at the fountain, the bell tolls once. No stalls, costs nothing.'),
-  ohneBuden: { harvest: L('Ohne Platz feiern alle vor dem Rathaus – Buden gibt es ab einem Dorfplatz.', 'Without a square everyone gathers at the town hall – stalls need a village green.'),
-    hollow: L('Der Kürbismarkt braucht einen Marktplatz (ab 12 Feldern). Die Spuk-Nacht findet trotzdem statt.', 'The pumpkin market needs a market square (12+ tiles). The spooky night happens anyway.') },
+  ohneBuden: { harvest: L('Ohne Platz feiern alle vor dem Rathaus – Buden gibt es ab einem Hauptplatz mit 6 Feldern.', 'Without a square everyone gathers at the town hall – stalls need a main square of 6 tiles.'),
+    hollow: L('Der Kürbismarkt braucht einen Hauptplatz mit mindestens 12 Feldern. Die Spuk-Nacht findet trotzdem statt.', 'The pumpkin market needs a main square with 12+ tiles. The spooky night happens anyway.') },
   gruselHin: L('Ab Hauptplatz (20 Felder): Grusel-Gasse aus Bettlaken in der Platzmitte.', 'From Main Square (20 tiles): a bedsheet spook alley in the middle.'),
   banner: { harvest: L('Harvest Fair – die Erntekrone hängt!', 'Harvest Fair – the harvest crown is up!'), hollow: L('Hollow’s Eve – die Kürbisse leuchten.', 'Hollow’s Eve – the pumpkins are glowing.'), bell: L('Die Glocke läutet.', 'The bell tolls.') },
   gzKopf: L('Fogwick Gazette', 'Fogwick Gazette'),
