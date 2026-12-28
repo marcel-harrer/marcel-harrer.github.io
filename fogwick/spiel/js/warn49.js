@@ -21,7 +21,7 @@ function plan(b) { const k = [b.id, b.x, b.y, b.q, b.lv, SIM.terVer, S().b.lengt
 function grund(b) { const d = SIM.DB(b); if (!d) return null;
   if (b.ohneWeg || b.keinWeg) { const p = plan(b);
     const t = b.ohneWeg ? (d.jobs ? L('Hier fehlt eine Straße am Grundstück. Ohne sie kommt niemand zur Arbeit.', 'There is no road at this lot. Without one nobody can come to work.') : d.cap ? L('Hier fehlt eine Straße am Grundstück. Ohne sie zieht niemand ein.', 'There is no road at this lot. Without one nobody moves in.') : L('Hier fehlt eine Straße am Grundstück. Ohne sie kommt niemand hin.', 'There is no road at this lot. Without one nobody gets here.'))
-      : L('Die Straße am Grundstück ist weg. Alles läuft weiter, aber die Leute ärgern sich.', 'The road at this lot is gone. Everything keeps running, but folks are annoyed.');
+      : L('Hier fehlt eine Straße am Grundstück. Alles läuft weiter, aber die Leute ärgern sich.', 'There is no road at this lot. Everything keeps running, but folks are annoyed.');
     return p ? { k: 'weg', t, bt: L('Weg bauen', 'Build road') + ' (' + fmt(p.cost) + '\u00a0G)' } : { k: 'schieb', t: t + ' ' + L('Von hier ist kein Weg möglich.', 'No road is possible from here.'), bt: L('Verschieben', 'Move') }; }
   if (niemand(b, d)) { const n = sucht().length;
     return n ? { k: 'leute', t: L('Niemand arbeitet hier, darum ist geschlossen. ', 'Nobody works here, so it is closed. ') + (n === 1 ? L('Eine Person im Ort sucht Arbeit.', 'One person in town is looking for work.') : L(n + ' Leute im Ort suchen Arbeit.', n + ' people in town are looking for work.')), bt: L('Leute einstellen', 'Hire people') }
@@ -43,7 +43,8 @@ function dreieck() { if (bild) return bild; const c = document.createElement('ca
 function css() { if (document.getElementById('w49-css')) return; const s = document.createElement('style'); s.id = 'w49-css';
   s.textContent = '#sheet .w49{display:grid;grid-template-columns:34px minmax(0,1fr);gap:6px 10px;align-items:center;margin:2px 0 8px;padding:8px 10px;border:2px solid #b8741a;border-radius:9px;background:#ffe9a6;color:#3a2410}'
     + '#sheet .w49 img{width:34px;height:30px;image-rendering:pixelated}#sheet .w49 p{margin:0;font-size:calc(16px * var(--fzg,1));line-height:1.25;overflow-wrap:break-word}#sheet .w49 button{grid-column:1/3;min-height:46px;width:100%;font-size:calc(17px * var(--fzg,1))}'
-    + '@media (orientation:portrait) and (max-width:639px){body #sheet.w49k{max-height:min(60vh,520px)!important}}';
+    + '@media (orientation:portrait) and (max-width:639px){body #sheet.w49k{max-height:min(60vh,520px)!important}}'
+    + '@media (orientation:landscape) and (max-height:520px){body #sheet.w49k{left:auto!important;right:8px!important;transform:none!important;translate:none!important;width:min(58vw,520px)!important}#sheet.w49k .kbw{display:block}#sheet.w49k .kbw .row{flex-wrap:wrap!important}}';
   document.head.appendChild(s); }
 function kasten(b) { const g = safe(() => grund(b), null); if (!g) return ''; css(); return '<div class="w49" role="alert"><img src="' + dreieck() + '" alt=""><p>' + esc(g.t) + '</p><button type="button" class="pri" data-w49="' + g.k + '">' + esc(g.bt) + '</button></div>'; }
 
@@ -61,8 +62,8 @@ function los(b, k) { const neu = () => { ui._bh = ''; ui.binfo(b, true); };
 let ruck = 0;
 function hoch(b) { const n = ++ruck, d = SIM.DB(b), t0 = performance.now(); const f = () => { const sh = document.getElementById('sheet'); if (n !== ruck || !sh || sh.hidden || ui.open !== 'binfo' || ui.wkB !== b || SIM.followId || performance.now() - t0 > 900) return;
     const r = sh.getBoundingClientRect(), c = document.getElementById('game').getBoundingClientRect(), v = G.view, wx = (b.x + d.w / 2) * 16, wy = (b.y + d.h / 2) * 16, p0 = G.clientOf(wx, wy, 0), D = SIM.doorOf(b), pD = G.clientOf(D[0] * 16 + 8, D[1] * 16 + 8, 0), p = [(p0[0] + pD[0]) / 2, (p0[1] + pD[1]) / 2], u = Math.max(p0[1], pD[1]), o = Math.min(p0[1], pD[1]);   // Haus und Eingang sollen frei liegen
-    const hochf = innerHeight > innerWidth, ob = Math.min(150, r.top * 0.45), zy = hochf ? (ob + r.top) / 2 + 8 : innerHeight * 0.55, zx = hochf ? innerWidth * 0.58 : r.left > innerWidth * 0.3 ? r.left / 2 : innerWidth / 2;
-    if (hochf ? u < r.top - 26 && o > ob + 10 && p[0] > 60 && p[0] < innerWidth - 40 : p[0] < r.left - 20 || p[0] > r.right + 20) return;
+    const hochf = innerHeight > innerWidth, ob = Math.min(150, r.top * 0.45), zy = hochf ? (ob + r.top) / 2 + 8 : innerHeight * 0.55, zx = hochf ? innerWidth * 0.58 : r.left > innerWidth * 0.3 ? r.left / 2 + 30 : innerWidth / 2;
+    if (hochf ? u < r.top - 26 && o > ob + 10 && p[0] > 60 && p[0] < innerWidth - 40 : (Math.max(p0[0], pD[0]) < r.left - 30 && Math.min(p0[0], pD[0]) > 70 || Math.min(p0[0], pD[0]) > r.right + 30) && o > 70 && u < innerHeight - 40) return;
     const k = 0.35, sx = (p[0] - zx) * v.VW / c.width, sy = (p[1] - zy) * v.VH / c.height; if (Math.abs(p[0] - zx) < 3 && Math.abs(p[1] - zy) < 3) return;
     const mx = innerWidth / 2 - c.left, my = innerHeight / 2 - c.top, bx = (p[0] - c.left - mx) * v.VW / c.width, by = (p[1] - c.top - my) * v.VH / c.height, dx = bx - sx * k, dy = by - sy * k;   // Haus soll um k näher ans Ziel: Bildmitte = Haus − neuer Abstand
     G.focus(wx - (dy + dx / 2), wy - (dy - dx / 2)); requestAnimationFrame(f); }; requestAnimationFrame(f); }
