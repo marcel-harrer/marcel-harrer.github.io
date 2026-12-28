@@ -50,7 +50,7 @@ const BUD = { low: [120000, 160000], mid: [180000, 240000], high: [240000, 30000
 // (unter 45 Bilder/s UND die feine Ebene selbst kostet spürbar), rückt die Schwelle um einen Zoom-Schritt hinauf (weich übergeblendet) und wird gemerkt; bei echter Luft
 // (≥ 55 Bilder/s, 8 s lang, vorausgerechnete Zeit MIT feiner Ebene unter 15 ms) wieder hinunter. Klappt das nicht, Sperre 2, 4, 8 … min – kein Hin und Her.
 // Nie schlechter als die alte feste Regel (zAlt). Handy (Finger) und Stufe „Niedrig“: unverändert feste Regel.
-const HKEY = 'fogwick_hdz', REG = { z: 0, mpp: 0, slow: 0, fast: 0, lock: 0, lockN: 0, downAt: -1e9, n: 0, acc: 0, cms: 0, cm: 0, fps: 0, last: 0, t: 0, js: 0, chg: 0 };
+const HKEY = 'fogwick_hdz', REG = { z: 0, mpp: 0, slow: 0, fast: 0, lock: 0, lockN: 0, downAt: -1e9, n: 0, acc: 0, cms: 0, cm: 0, fps: 0, last: 0, t: 0, js: 0, chg: 0, luft: 0, ln: 0 };
 const regKey = () => coarse() ? 't' + Math.min(screen.width, screen.height) + 'x' + Math.max(screen.width, screen.height) /* Handy: Drehen und Adressleiste ändern nichts */ : innerWidth + 'x' + innerHeight + '@' + (window.devicePixelRatio || 1) + 'k2';
 // Gemerkt je Fenstergröße (die letzten 8) + gemessene Zeit je Million Bildpunkte (m) + Grundzeit ohne feine Ebene (j). Unbekannte Größe: daraus schätzen statt neu lernen.
 function regLesen() { try { const o = JSON.parse(localStorage.getItem(HKEY) || 'null'); if (!o) return { l: {} }; if (!o.l) { o.l = {}; if (o.k) o.l[o.k] = +o.z || 0; } return o; } catch (e) { return { l: {} }; } }
@@ -76,6 +76,7 @@ function regeln(now, z) {   // einmal je Bild mit Spielbild
   const dt = now - REG.last; REG.last = now; if (!regAn || document.hidden || dt > 1500 || FORCE != null || OFF) { REG.n = REG.acc = REG.cms = REG.mv = REG.slow = REG.fast = 0; if (WEG.p) wegEnde(now, false, 'abgebrochen'); return; }
   REG.n++; REG.acc += dt; REG.cms += REG.cm; { const k = P.cam.x + ',' + P.cam.y; if (k !== REG.ck) { REG.ck = k; REG.mv = (REG.mv || 0) + 1; } } if (REG.acc < 1000) return;
   const fps = REG.n * 1000 / REG.acc, c = REG.cms / REG.n, mv = (REG.mv || 0) / REG.n, M = P.VW * P.VH / 1e6, G = window.G, js = (G && G.view && G.view.prof && G.view.prof().frame) || 0; REG.fps = fps; REG.c = c; REG.js = js; REG.n = REG.acc = REG.cms = REG.mv = 0;
+  if (!REG.luft && alpha <= 0 && now - REG.t0 > 1500) { if (fps >= 45 && js + (REG.mpp || 60) * M < 22) { if (++REG.ln >= 2) REG.luft = 1; } else REG.ln = 0; }   /* 34-HANDY: Startprüfung – erst 2 s ohne HD messen, dann HD unter Zoom 4 */
   if ((G && G.cine && G.cine.on) || now - REG.t0 < 5000) { REG.slow = REG.fast = 0; return; }
   const T = coarse(), lahm = fps < (T ? 34 : 45), teuer = REG.teuer = c > (T ? 5 : 6) && js > (T ? 18 : 14);
   const laden = REG.laden = alpha > 0 && !!(MQ.length || HWP || (window.VIEW && VIEW.bakeQ > 0) || VT.some(q => q && (q.needG || q.needS || q.miss)));   // wird gerade noch gebaut? Dann zählt die Messung nur halb
@@ -727,11 +728,12 @@ function frame(api, real) {
   if (++thrN > 30) { thrN = 0; thresholds(); }   // Grafikstufe kann sich ändern
   regeln(performance.now(), z); REG.cm = 0;
   if (z > zLast + 1e-4) zT = performance.now(); zLast = z;   // wird gerade hineingezoomt? Dann schon kurz vor der Schwelle vorbereiten
-  let tgt = OFF || busy ? 0 : smooth((z - zLo) / 0.6); if (FORCE != null && !OFF) tgt = FORCE;
+  const zu = regAn && vorsicht() && z < zAlt && (!REG.luft || (!REG.ok && zLo < zAlt && zLo === zStart() && z < zLo + 0.5));   /* 34-HANDY: noch keine Luft gemessen – nicht für 10 % Einblendung schon alles rechnen (das Spiel startet am Handy bei Zoom 2 bis 2,5) */
+  let tgt = OFF || busy || zu ? 0 : smooth((z - zLo) / 0.6); if (FORCE != null && !OFF) tgt = FORCE;
   const r = Math.min(0.1, real || 0.016); alpha += (tgt - alpha) * Math.min(1, r * 9); if (Math.abs(tgt - alpha) < 0.012) alpha = tgt;
   { const k = wahlK(z); if (k !== K) { waehle(k); cW = -1; cOk = false; if (k === 4) K4N++; else K4AUS = performance.now(); } if (K === 2 && K4AUS && performance.now() - K4AUS > 15000 && BU[4]) { K4AUS = 0; BU[4].CH.clear(); } }   /* 34-FEIN */
   const cx = Math.round(api.cam.x), cy = Math.round(api.cam.y), arb = K === 4 ? work4 : work;
-  if (alpha <= 0) { hide(); if (REC.length) REC.length = 0; api.rec = null; if (!OFF && !busy && z > zLo - 0.7 && performance.now() - zT < 1200) { try { arb(cx, cy); } catch (er) { /* nächstes Bild */ } } return; }
+  if (alpha <= 0) { hide(); if (REC.length) REC.length = 0; api.rec = null; if (!OFF && !busy && !zu && z > zLo - 0.7 && performance.now() - zT < 1200) { try { arb(cx, cy); } catch (er) { /* nächstes Bild */ } } return; }
   const t0 = performance.now(); ensureCanvas(); api.rec = REC;
   let tc = 0; try { arb(cx, cy); tc = performance.now(); if (compose(r)) { const st = cv.style, gs = api.cvs.style; if (st.width !== gs.width) st.width = gs.width; if (st.height !== gs.height) st.height = gs.height; const op = alpha >= 1 ? '1' : alpha.toFixed(3); if (st.opacity !== op) st.opacity = op; if (st.display !== 'block') st.display = 'block'; } else hide(); }
   catch (er) { hide(); if (!frame.err) { frame.err = 1; console.error('NAH', er); } }
