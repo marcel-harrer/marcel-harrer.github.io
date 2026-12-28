@@ -277,6 +277,7 @@ G36.welt = function (api) { const t0 = performance.now();
   if (!HT) { HT = new Float32Array(64); for (let i = 0; i < 64; i++) HT[i] = Math.exp(-i / 2 / 4.2); }
   // ---- Kartenrand + Bodennebel, zellenweise (4×4 Punkte): leere Zellen kosten fast nichts ----
   if (teile.rand && (!RT || RT.length !== N)) { RT = new Uint8Array(N); RN = new Uint8Array(N); }
+  if (teile.nebel) {   // ohne Nebel-Teil: nur der Rauch (kostet dann nichts außer den Wölkchen selbst)
   const WPm = teile.nebel ? wasserNah(api) : null, menge = teile.nebel ? T.dunst * (0.55 + 0.45 * (SIM.fogK == null ? 1 : SIM.fogK)) : 0;
   randFarbe(F, T);
   const hellN = 0.2 + F.day * 0.62, nfr = T.nf[0] * hellN, nfg = T.nf[1] * hellN, nfb = T.nf[2] * hellN, lk16 = F.lamp * 0.06;
@@ -312,6 +313,7 @@ G36.welt = function (api) { const t0 = performance.now();
       const rb = 11, c = L.c, m0 = Math.max(c[0], c[1], c[2], 0.01), c0 = c[0] / m0 * st, c1 = c[1] / m0 * st, c2 = c[2] / m0 * st;
       for (let j = 1; j <= hh + 5; j++) { const y = y0 + j; if (y < 0 || y >= VH) continue; const tt = Math.min(1, j / hh), halb = j <= hh ? 1.5 + (rb - 1.5) * tt : Math.sqrt(Math.max(0, 1 - ((j - hh) / 5.5) ** 2)) * rb, stz = j <= hh ? 0.4 + 0.6 * tt : 1;
         for (let x = Math.max(0, Math.ceil(x0 - halb)); x <= Math.min(VW - 1, x0 + halb); x++) { const e = Math.abs(x - x0) / (halb + 0.01), a = (1 - e * e) * stz, aq = Math.floor(a * 4 + bay(x + cx, y + cy)) * 0.25; if (aq <= 0) continue; const o = y * VW + x; fR[o] += c0 * aq * (0.25 + fR[o]); fG[o] += c1 * aq * (0.25 + fG[o]); fB[o] += c2 * aq * (0.25 + fB[o]); } } } }
+  }
   // ---- Rauch: geballte Wölkchen mit Licht- und Schattenseite, lösen sich gerastert auf ----
   if (teile.rauch) { const am = F.amb, su = F.sun, hl = [am[0] * 1.5 + su[0] * 0.42 + 0.02, am[1] * 1.5 + su[1] * 0.42 + 0.02, am[2] * 1.5 + su[2] * 0.42 + 0.03], sl = [am[0] * 1.25 + su[0] * 0.1 + 0.01, am[1] * 1.25 + su[1] * 0.1 + 0.01, am[2] * 1.3 + su[2] * 0.1 + 0.02], links = A.SUN[0] - A.SUN[1] < 0 ? -1 : 1;
     for (const p of vparts) { if (p.k !== 'smoke' || p.fog) continue; if (!p.g) p.g = [Math.random(), Math.random(), Math.random(), Math.random()];
