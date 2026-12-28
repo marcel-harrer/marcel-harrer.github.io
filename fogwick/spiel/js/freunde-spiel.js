@@ -137,23 +137,22 @@ const FR = window.FWFR = { rpc, liste, hole, schauHoch, setzWahl, zettel, merke,
 // ==================== Im Spiel ====================
 if (!window.SLOTS || !window.BESUCH) return;
 const TX = {
-  de: { btn: 'Freunde', t: 'Deine Freunde', nix: 'Noch keine Freunde. Im Hauptmenü unter Städte → Freunde kannst du welche hinzufügen.', mehr: 'Hinzufügen und verwalten kannst du deine Freunde im Hauptmenü unter Städte → Freunde.', z0: 'Heute da', z1: 'Diese Woche da', z2: 'Diesen Monat da', z3: 'Länger nicht da', tag: 'Tag {d}', keine: 'zeigt keine Stadt', go: 'Besuchen', zu: 'Zurück', laedt: 'Einen Moment …', fahrt: 'Der Bus fährt zu {n} …',
+  de: { btn: 'Freunde', t: 'Deine Freunde', nix: 'Noch keine Freunde. Im Hauptmenü unter Städte → Freunde kannst du welche hinzufügen.', mehr: 'Hinzufügen und verwalten kannst du deine Freunde im Hauptmenü unter Städte → Freunde.', z0: 'Heute da', z1: 'Diese Woche da', z2: 'Diesen Monat da', z3: 'Länger nicht da', tag: 'Tag {d}', keine: 'zeigt keine Stadt', go: 'Besuchen', zu: 'Zurück', laedt: 'Einen Moment …',
     netz: 'Gerade keine Verbindung. Versuch es bitte später noch einmal.', e_keine: 'Diese Stadt wird gerade nicht gezeigt.', neuer: 'Diese Stadt braucht eine neuere Fassung. Lade Fogwick bitte neu.', kaputt: 'Diese Stadt ließ sich nicht öffnen.', bald: 'Das ging etwas zu schnell. Warte bitte ein paar Minuten.', fehlt: 'Ihr seid nicht mehr befreundet.' },
-  en: { btn: 'Friends', t: 'Your friends', nix: 'No friends yet. You can add some in the main menu under Towns → Friends.', mehr: 'You can add and manage friends in the main menu under Towns → Friends.', z0: 'Here today', z1: 'Here this week', z2: 'Here this month', z3: 'Not here for a while', tag: 'Day {d}', keine: 'shows no town', go: 'Visit', zu: 'Back', laedt: 'One moment …', fahrt: 'The bus is heading to {n} …',
+  en: { btn: 'Friends', t: 'Your friends', nix: 'No friends yet. You can add some in the main menu under Towns → Friends.', mehr: 'You can add and manage friends in the main menu under Towns → Friends.', z0: 'Here today', z1: 'Here this week', z2: 'Here this month', z3: 'Not here for a while', tag: 'Day {d}', keine: 'shows no town', go: 'Visit', zu: 'Back', laedt: 'One moment …',
     netz: 'No connection right now. Please try again later.', e_keine: 'This town isn’t on show right now.', neuer: 'This town needs a newer version. Please reload Fogwick.', kaputt: 'This town couldn’t be opened.', bald: 'That was a little too fast. Please wait a few minutes.', fehlt: 'You are no longer friends.' },
 };
 const T = (k, o) => { let s = (window.LANG === 'en' ? TX.en : TX.de)[k] || k; for (const q in o || {}) s = s.split('{' + q + '}').join(o[q]); return s; };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), fehler = r => T(r.err === 'keine' ? 'e_keine' : TX.de[r.err] && /^(neuer|kaputt|bald|fehlt)$/.test(r.err) ? r.err : 'netz');
-function schleier(t) { let v = document.getElementById('fr-veil'); if (!t) { if (v) v.remove(); return; } if (!v) { v = document.createElement('div'); v.id = 'fr-veil'; v.style.cssText = 'position:fixed;inset:0;z-index:90;background:#0b1414;display:flex;align-items:center;justify-content:center;color:#ffe9b0;font-size:20px;text-align:center;padding:20px'; document.body.appendChild(v); } v.textContent = t; }
 
 { const st = document.createElement('style'); st.textContent = 'body.fr-visit #khud,body.fr-visit #nw-bell,body.fr-visit #toasts,body.fr-visit .rpf{display:none!important}'; document.head.appendChild(st); }   // Post, Glocke und Pfeile gehören dem Gastgeber
 
-// x = { name, s } schon geprüft. menu = vom Hauptmenü gekommen: der eigene Stand wird gar nicht erst angefasst, heim geht es wieder ins Menü
-async function los(x, menu) {
+function ankunft() { try { const b = G.S.b.find(q => q.t === 'rathaus') || G.S.b[0], d = b && G.BDEF[b.t]; if (b) G.focus((b.x + (d.w || 1) / 2) * 16, (b.y + (d.h || 1) / 2) * 16); } catch (e) { /* egal */ } }   // vor dem Rathaus
+// Besuch aus dem laufenden Spiel. x = { name, s } schon geprüft
+async function los(x) {
   const U = window.ui, toast0 = U && U.toast; document.body.classList.add('fr-visit'); if (U) U.toast = () => {};   // Meldungen der fremden Stadt gehen den Gast nichts an
-  const heim = menu ? () => { try { window.parent.postMessage({ fogwick: 'mainmenu', freunde: 1 }, '*'); return true; } catch (e) { return false; } } : null;
-  const r = await BESUCH.visit({ frei40: 1, obj: { v: 1, n: x.name, t: 'Fogwick', sid: '', d: Date.now(), s: x.s }, flags: x.s.flags, ohneSichern: !!menu, heim });
-  if (BESUCH.visiting) try { const b = G.S.b.find(q => q.t === 'rathaus') || G.S.b[0], d = b && G.BDEF[b.t]; if (b) G.focus((b.x + (d.w || 1) / 2) * 16, (b.y + (d.h || 1) / 2) * 16); } catch (e) { /* egal */ }   // Ankunft vor dem Rathaus
+  const r = await BESUCH.visit({ frei40: 1, obj: { v: 1, n: x.name, t: 'Fogwick', sid: '', d: Date.now(), s: x.s }, flags: x.s.flags });
+  if (BESUCH.visiting) ankunft();
   if (!BESUCH.visiting) { document.body.classList.remove('fr-visit'); if (U) U.toast = toast0; }
   return r && r.msg ? r.msg : '';
 }
@@ -166,14 +165,14 @@ async function dlg() {
 }
 Object.assign(FR, { knopf: () => F.P() ? '<button id="nx-fre" style="grid-column:1/-1">' + esc(T('btn')) + '</button>' : '', dlg });
 
-let paket = null; try { if (window.parent !== window && window.parent.FWFR && window.parent.FWFR.paket) { paket = JSON.parse(JSON.stringify(window.parent.FWFR.paket)); window.parent.FWFR.paket = null; } } catch (e) { paket = null; }
-if (paket) {   // Besuch aus dem Hauptmenü
-  schleier(T('fahrt', { n: paket.name })); let n = 0;
-  const go = () => { if (!(window.G && G.started && G.S)) { if (++n > 1200) return schleier(''); return setTimeout(go, 50); } los(paket, true).then(m => { setTimeout(() => schleier(''), 400); if (m) try { ui.toast(m); } catch (e) { /* egal */ } }); }; go();
+if (window.GAST40) {   // direkter Besuch aus dem Hauptmenü (gast40.js hat schon die fremde Stadt gestartet)
+  document.body.classList.add('fr-visit'); try { ui.toast = () => {}; } catch (e) { /* egal */ } BESUCH.gast();
+  addEventListener('load', () => BESUCH.gast());   // später geladene Dateien auch absichern
+  if (!GAST40.da) return; ankunft(); const da = () => { try { window.parent.postMessage({ fogwick: 'besuchda' }, '*'); } catch (e) { /* egal */ } }; requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(da, 60))); return;   /* nicht auf das Lade-Ereignis warten: das kommt erst viel später */
 }
 if (!F.P()) return;
 addEventListener('load', () => {
-  if (!paket) setTimeout(() => { if (F.P()) liste(); }, 75000);   // auf einem anderen Gerät gewählt? Einmal nachsehen
+  setTimeout(() => { if (F.P()) liste(); }, 75000);   // auf einem anderen Gerät gewählt? Einmal nachsehen
   setInterval(() => { if (!document.hidden && !(window.DEV && (DEV.test || DEV.busy)) && !BESUCH.visiting) schauHoch(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.hidden && !BESUCH.visiting) setTimeout(() => schauHoch(), 0); });
 });

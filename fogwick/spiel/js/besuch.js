@@ -78,7 +78,7 @@
   const clip = (s, n) => String(s == null ? '' : s).slice(0, n);
 
   // ---------- Speicher (eigene Schlüssel) + Schreibsperre während des Besuchs ----------
-  let VISIT = null;   // { n, t, sid, code } während eines Besuchs
+  let VISIT = window.GAST40 ? { n: GAST40.name, t: 'Fogwick', sid: '', code: '', fr40: true, heim: window.GAST_HEIM, me: { gold: 0, name: '', sid: '' } } : null;   /* 40-FREUNDE: gleich als Gast gestartet */   //   // { n, t, sid, code } während eines Besuchs
   const SP = Storage.prototype, bGet = SP.getItem, bSet = SP.setItem, bDel = SP.removeItem, bClr = SP.clear;
   const blocked = (st, k) => VISIT && st === localStorage && !MINE.includes(k);
   SP.setItem = function (k, v) { if (blocked(this, k)) return; return bSet.call(this, k, v); };
@@ -296,10 +296,10 @@
       if (T.sid && T.sid === mySid()) return { msg: tx('self') };
       const m = String(code).match(/F1[zj]\.[0-9a-z]+\.[A-Za-z0-9_-]+/), pure = FR40 ? '' : m ? m[0] : code;
       // eigener Spielstand: vorher sichern, Kasse/Name merken – ab hier wird nichts mehr geschrieben
-      if (!FR40 || !FR40.ohneSichern) try { G.save(true); /* 32-SPEICHER: sofort */ } catch (e) { /* egal */ }
+      try { G.save(true); /* 32-SPEICHER: sofort */ } catch (e) { /* egal */ }
       const me = { gold: Math.max(0, Math.floor((G.S && G.S.gold) || 0)), name: myName(), sid: mySid() };
       if (!FR40) addFriend({ sid: T.sid, n: T.n, t: T.t, code: pure }); try { if (!FR40) refreshPartner(T, r.obj.d); } catch (e) { /* egal */ }
-      VISIT = { n: T.n, t: T.t, sid: T.sid, code: pure, me, s: T.s, fr40: !!FR40, heim: FR40 && FR40.heim };
+      VISIT = { n: T.n, t: T.t, sid: T.sid, code: pure, me, s: T.s, fr40: !!FR40 };
       close(); veil(true, tx('loading', { t: T.t }));
       lockUi();
       try { G.dialogOpen = false; } catch (e) { /* egal */ }
@@ -482,7 +482,7 @@
     if (c) { const go = () => { if (!(window.G && G.started && G.S)) return setTimeout(go, 200); startVisit(c).then(r => { if (r && r.msg) { toast(r.msg); try { sessionStorage.setItem('fogwick_besuch_seen', c.slice(-24)); } catch (e) { /* egal */ } payOut(); } }); }; go(); return; }
     const pay = () => { if (window.G && G.started && G.S) { payOut(); pInit(); } else setTimeout(pay, 300); }; pay();
   }
-  init();
+  if (!window.GAST40) init();
 
-  window.BESUCH = { karte: card, /* 40-FREUNDE */ partners: partnerDlg, pCalc, pDay, pTrips, open: home, share: shareDlg, visit: startVisit, visitDlg, redeem, redeemDlg, goHome, shareCode, friends, cardLink: cardLinkOf, /* KLEIN */ get visiting() { return VISIT ? { n: VISIT.n, t: VISIT.t, sid: VISIT.sid } : null; }, get sid() { return mySid(); }, LIM, menuHook };
+  window.BESUCH = { karte: card, gast() { lockUi(); try { G.dialogOpen = false; ui.close(); } catch (e) { /* egal */ } banner(); }, /* 40-FREUNDE */ partners: partnerDlg, pCalc, pDay, pTrips, open: home, share: shareDlg, visit: startVisit, visitDlg, redeem, redeemDlg, goHome, shareCode, friends, cardLink: cardLinkOf, /* KLEIN */ get visiting() { return VISIT ? { n: VISIT.n, t: VISIT.t, sid: VISIT.sid } : null; }, get sid() { return mySid(); }, LIM, menuHook };
 })();

@@ -2826,7 +2826,7 @@ window.G = {
 G.start = () => {
   if (G.started) return; G.started = 1;
   let fresh = false, free = false, diff = ''; try { const q = new URLSearchParams(location.search); if (q.get('new') === '1' && q.get('kreativ') && !KRA()) { q.delete('new'); q.delete('kreativ'); }   /* 34-KREATIV: ohne aktiven Kreativmodus nie eine normale Stadt ersetzen */ if (q.get('new') === '1') { fresh = true; free = q.get('mode') === 'free'; diff = q.get('diff') || ''; q.delete('new'); q.delete('mode'); q.delete('diff'); const r = q.toString(); history.replaceState(null, '', location.pathname + (r ? '?' + r : '') + location.hash); } } catch (e) { }
-  if (fresh) { try { window.FWSPEICHER && FWSPEICHER.abbrechen(); /* 32-SPEICHER */ localStorage.removeItem(SAVE); localStorage.removeItem(SAVE_OLD); } catch (e) { } }
-  const s = fresh ? null : load(), ns = s || newState(diff); if (!s && free) ns.flags.free = 1; if (!s) { try { ns.player = JSON.parse(localStorage.getItem('fogwick_player') || 'null'); } catch (e) { } } boot(ns, !s); V() && V().run(); };
+  if (fresh && !window.GAST40) { try { window.FWSPEICHER && FWSPEICHER.abbrechen(); /* 32-SPEICHER */ localStorage.removeItem(SAVE); localStorage.removeItem(SAVE_OLD); } catch (e) { } }
+  const s = window.GAST40 ? GAST40.stand(BDEF, newState('')) /* 40-FREUNDE */ : fresh ? null : load(), ns = s || newState(diff); if (!s && free) ns.flags.free = 1; if (!s) { try { ns.player = JSON.parse(localStorage.getItem('fogwick_player') || 'null'); } catch (e) { } } boot(ns, !s); V() && V().run(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && S) save(true); /* 32-SPEICHER: sofort */ });
 }
