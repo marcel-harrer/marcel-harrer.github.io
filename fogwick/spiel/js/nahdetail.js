@@ -435,7 +435,7 @@ function nahWorld(fullF) {
         const sx2 = s & K1, sy2 = s >> KS, fi = fi0 + sy2 * OW + sx2, fl = fi - flD; if (!LA[fl]) { B[fi] = 0; continue; }
         const f3 = fl * 3; let r = LC[f3], gg = LC[f3 + 1], b = LC[f3 + 2];
         r = r * mr + dr; gg = gg * mg + dg; b = b * mb + db;
-        if (gzk && G36.bahnFein(GZS, wrow + x, W, (sx2 + 0.5) * KI, (sy2 + 0.5) * KI)) { r += GZO[0]; gg += GZO[1]; b += GZO[2]; }
+        if (gzk && G36.bahnFein(GZS, wrow + x, W, (sx2 + 0.5) * KI, (sy2 + 0.5) * KI)) { const fa = sw & 255, q = fa ? (fa > 250 ? 0 : 1 - fa * 0.004) : 1; r += GZO[0] * q; gg += GZO[1] * q; b += GZO[2] * q; }
         if (swk) { if (G36.swFein(o, x + (sx2 + 0.5) * KI, y + (sy2 + 0.5) * KI, VW, VH)) { const e = 1 - (1 - MX[3]) * swf; r = r * e + MX[0] * swf; gg = gg * e + MX[1] * swf; b = b * e + MX[2] * swf; } if (fdG) { r += (fcrG - r) * fdG; gg += (fcgG - gg) * fdG; b += (fcbG - b) * fdG; } }
         else if (fd) { r += (fcr - r) * fd; gg += (fcg - gg) * fd; b += (fcb - b) * fd; }
         r *= vig; gg *= vig; b *= vb;

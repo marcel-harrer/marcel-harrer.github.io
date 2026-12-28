@@ -427,22 +427,27 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
   // 4) Lampen, Fenster, Feuer
   for (let i = y0; i <= y1; i++) { const a = (i * W + x0) * 3; LD.fill(0, a, a + (x1 - x0 + 1) * 3); LS.fill(0, a, a + (x1 - x0 + 1) * 3); }
   for (const L of LIGHTS) bakeLight(L, x0, y0, x1, y1);
-  if (window.GRAFIK36 && G36.teile.glanz) glanzSpalten(x0, y0, x1, y1);   /* 36-GRAFIK Glanz */
+  if (window.GRAFIK36) glanzSpalten(x0, y0, x1, y1);   /* 36-GRAFIK Glanz: immer mitbacken, damit der Schalter im laufenden Spiel sofort wirkt */
   BT('lights'); BPROF.px = (x1 - x0 + 1) * (y1 - y0 + 1);
 }
 const BPROF = {};
-window.__GZDBG = () => { const h = {}, hs = {}; let n = 0; for (let i = 0; i < N; i += 7) { if (KIND[i] === 1) { const q = SPC[i] >> 3; h[q] = (h[q] || 0) + 1; } if (SPG && SPG[i]) { n++; const v = SPG[i] & 15; hs[v] = (hs[v] || 0) + 1; } } const eh = {}; for (let i = 0; i < N; i += 7) if (KIND[i] === 2) { const e = EMI[i * 3] + EMI[i * 3 + 1] + EMI[i * 3 + 2]; if (e) { const q = e >> 5; eh[q] = (eh[q] || 0) + 1; } } return { emi: eh, esc: ESC, spc: h, spgN: n, st: hs, lights: LIGHTS.length, arten: LIGHTS.reduce((o, l) => (o[l.kind] = (o[l.kind] || 0) + 1, o), {}), bsp: LIGHTS.slice(0, 6).map(l => [l.kind, l.Z, l.r, l.c.map(v => +v.toFixed(2))]) }; };   /* TEMP */
 let SPG = null;   /* 36-GRAFIK Glanz: Lichtbahnen auf nassem, hartem Boden – 1 Byte je Welt-Punkt (4 Bit Stärke weich, 4 Bit Farb-Nummer), nur mit Teil glanz */
-/* Alles, was im Welt-Bild leuchtet (Fenster, Leuchtschilder, Lampenköpfe), spiegelt sich senkrecht nach vorn: je Spalte von oben nach unten läuft das hellste Leuchten
-   mit und klingt ab (rund 36 Punkte Halbwert, hinter dunklen Bauten schneller). Harter Boden darunter bekommt daraus seine Bahn. Ein Durchgang je Spalte, nur beim Backen. */
-function glanzSpalten(x0, y0, x1, y1) { if (!SPG) SPG = new Uint8Array(N); const ya = Math.max(1, y0 - 120), yb = Math.min(H - 2, y1 + 120), S = SPG, st = G36.bahnS, fa = G36.bahnF;
-  for (let x = x0; x <= x1; x++) { let ar = 0, ag = 0, ab = 0;
-    for (let y = ya, i = ya * W + x; y <= yb; y++, i += W) { const k = KIND[i];
-      if (k === 2) { const j = i * 3, e0 = EMI[j], e1 = EMI[j + 1], e2 = EMI[j + 2]; if (e0 + e1 + e2 > 24) { if (e0 + e1 + e2 > ar + ag + ab) { ar = e0; ag = e1; ab = e2; } } else { ar *= 0.94; ag *= 0.94; ab *= 0.94; } continue; }
-      ar *= 0.981; ag *= 0.981; ab *= 0.981; if (!k) { ar = ag = ab = 0; continue; }
-      if (y < y0 || k !== 1) continue; const m = ar > ag ? (ar > ab ? ar : ab) : ag > ab ? ag : ab; let v = 0;
-      if (m > 5 && SPC[i] >= 16) { v = st(m, x, y, WETB[i] > 60); if (v) v |= fa(ar, ag, ab, m) << 4; }
-      S[i] = v; } } }
+/* Zwei Quellen je Spalte, von oben nach unten (nur beim Backen):
+   1) Lampen- und Fensterlicht, das schon auf dem Boden liegt (LD): mitlaufendes Maximum, klingt über rund 15 Punkte aus – jeder Glanz hängt sichtbar an seiner Quelle.
+   2) Direktes Spiegelbild von Leuchtendem (Fenster, Neon), nur nahe am Fuß der Quelle (höchstens 24 Punkte = 1,5 Felder), schwächer, nach unten breiter. */
+function glanzSpalten(x0, y0, x1, y1) { if (!SPG) SPG = new Uint8Array(N); const ya = Math.max(1, y0 - 48), S = SPG, fa = G36.bahnF, br = G36.bahnB, LQ = 0.8 / LSC;
+  for (let y = y0; y <= y1; y++) S.fill(0, y * W + x0, y * W + x1 + 1);
+  for (let x = Math.max(1, x0 - 1), xe = Math.min(W - 2, x1 + 1); x <= xe; x++) { let lr = 0, lg = 0, lb = 0, er = 0, eg = 0, eb = 0, d = 99;
+    for (let y = ya, i = ya * W + x; y <= y1; y++, i += W) { const k = KIND[i], j = i * 3;
+      if (k === 2) { const e0 = EMI[j], e1 = EMI[j + 1], e2 = EMI[j + 2]; if (e0 + e1 + e2 > 24) { if (d > 0 || e0 + e1 + e2 > er + eg + eb) { er = e0; eg = e1; eb = e2; } d = 0; } else { er *= 0.93; eg *= 0.93; eb *= 0.93; } lr *= 0.8; lg *= 0.8; lb *= 0.8; continue; }
+      if (!k) { lr = lg = lb = er = eg = eb = 0; d = 99; continue; }
+      const a0 = LD[j], a1 = LD[j + 1], a2 = LD[j + 2]; if (a0 + a1 + a2 >= lr + lg + lb) { lr = a0; lg = a1; lb = a2; } else { lr *= 0.9; lg *= 0.9; lb *= 0.9; }
+      d++; if (y < y0 || k !== 1 || SPC[i] < 16) continue;
+      const lm = lr > lg ? (lr > lb ? lr : lb) : lg > lb ? lg : lb; let vl = lm * LQ; if (vl > 1) vl = 1;
+      let ve = 0; if (d <= 24) { const em = er > eg ? (er > eb ? er : eb) : eg > eb ? eg : eb; ve = Math.pow(em > 80 ? 1 : em * (1 / 80), 0.7) * (1 - d * (1 / 26)) * 0.62; }
+      const b = br(x, y), sp = ve > vl; let v = ((sp ? ve : vl) * b * 15 + 0.5) | 0; if (v < 2) continue; if (v > 15) v = 15;
+      if (y <= y1 && x >= x0 && x <= x1 && v > (S[i] & 15)) S[i] = v | (sp ? fa(er, eg, eb) : fa(lr, lg, lb)) << 4;
+      if (sp && d > 7) { const v2 = (v * 0.55) | 0; if (v2 >= 2) { const f = fa(er, eg, eb) << 4; if (x - 1 >= x0 && KIND[i - 1] === 1 && SPC[i - 1] >= 16 && v2 > (S[i - 1] & 15)) S[i - 1] = v2 | f; if (x + 1 <= x1 && KIND[i + 1] === 1 && SPC[i + 1] >= 16 && v2 > (S[i + 1] & 15)) S[i + 1] = v2 | f; } } } } }
 const VX = 1 / Math.sqrt(3);
 function bakeLight(L, rx0, ry0, rx1, ry1) { bakeVer++;
   const r = L.r, lsx = OX + L.X - L.Y, gy = OY + (L.X + L.Y) / 2, lsy = gy - L.Z;
@@ -1141,7 +1146,7 @@ function finalPass(cx, cy, F) {
     for (let x = 0, o = y * VW; x < VW; x++, o++) {
       if (x && !((x + offx) & 3)) { const j0 = ((x + offx) >> 2) << 2, j1 = j0 + 4; fd = FROW[j0]; fcr = FROW[j0 + 1]; fcg = FROW[j0 + 2]; fcb = FROW[j0 + 3]; dd = (FROW[j1] - fd) * 0.25; dcr = (FROW[j1 + 1] - fcr) * 0.25; dcg = (FROW[j1 + 2] - fcg) * 0.25; dcb = (FROW[j1 + 3] - fcb) * 0.25; }
       let r = fR[o], g = fG[o], b = fB[o];
-      if (gzS) { const sq = gzS[(y + cy) * W + cx + x]; if (sq && !NOF[o]) { const st = gzT[sq & 15]; if (st) { const q = (sq >> 4) * 3; r += gzP[q] * st; g += gzP[q + 1] * st; b += gzP[q + 2] * st; } } }
+      if (gzS) { const sq = gzS[(y + cy) * W + cx + x]; if (sq && !NOF[o]) { let st = gzT[sq & 15]; if (st && sb) { const fa = sb[o] & 255; if (fa) st *= fa > 250 ? 0 : 1 - fa * 0.004; }   /* unter Bodennebel schwächer */ if (st) { const q = (sq >> 4) * 3; r += gzP[q] * st; g += gzP[q + 1] * st; b += gzP[q + 2] * st; } } }
       let nb = 0; if (sb) { const s = sb[o]; if (s & 255) { nb = 1; let a = (s & 255) * (1 / 510); const zc = sz[o]; if (zc) a *= ZT[zc]; else if (NOF[o]) a = 0; if (a) { r += (((s >>> 8) & 255) * (1 / 120) - r) * a; g += (((s >>> 16) & 255) * (1 / 120) - g) * a; b += ((s >>> 24) * (1 / 120) - b) * a; } } }   /* 36-GRAFIK: Bodennebel 2 */
       if (fd > 0.003 && !NOF[o]) { r += (fcr - r) * fd; g += (fcg - g) * fd; b += (fcb - b) * fd; }
       fd += dd; fcr += dcr; fcg += dcg; fcb += dcb;
@@ -1202,7 +1207,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
   if (!WS.ok) WS.ok = WS.ver;
   const rb0 = WS.cyc >= 0 ? WS.cyc : 1e9, rb1 = rb0 + Math.ceil(VH / 4), okV = WS.ok, cvV = WS.cv;   /* 32-FPS: Zeilen rb0…rb1 dieses Bildes müssen mindestens Stand cv haben, alle anderen mindestens ok */
   const GZ = F.glanz || null;   /* 36-GRAFIK */
-  const GB = SPG && window.GRAFIK36 && G36.teile.glanz ? G36.bahnLicht(F) : null, gbd = GB ? GB.d : 1, gbh = GB ? GB.h : 0;   /* 36-GRAFIK Glanz: nasser Boden (dunkler, Hauch Himmel, die Lichtbahnen kommen erst beim Zusammenführen dazu) – liegt danach im Welt-Zwischenspeicher */
+  const GB = SPG && window.GRAFIK36 && G36.teile.glanz ? G36.bahnLicht(F) : null, gbd = GB ? GB.d : 1, GBC = GB ? GB.c : null;   /* 36-GRAFIK Glanz: nasser Boden (dunkler, Hauch Himmel, die Lichtbahnen kommen erst beim Zusammenführen dazu) – liegt danach im Welt-Zwischenspeicher */
   const g36R = !!(window.GRAFIK36 && G36.teile.rand), RC36 = g36R ? G36.rc : null; if (g36R) { G36.randInit({ LKM, FW4, FH4, W, H }); NAPI.g36o = G36.ro; }   /* 36-GRAFIK */
   const ver = WS.ver, WR = WS.r, WG = WS.g, WB = WS.b, WVv = WS.v, WA = WS.a, rn = F.rain, sl = Math.round(F.snowL * 21.25);   // 28-WINTER: sl = Schneehöhe ×255
   /* 32-FPS: ruhiges Bild (Kamera, Lichtstand, gebackene Welt gleich, kein Band offen) → statische Welt aus dem letzten Bild kopieren, nur bewegtes Wasser/Pfützen neu (gleiche Rechnung wie unten) */
@@ -1233,7 +1238,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
         if (ICEQ && k === 3) { const ix = i % W, iy = (i / W) | 0, hh = ((Math.imul((ix + iy * 2) >> 3, 73856093) ^ Math.imul(iy >> 1, 19349663)) >>> 0) % 997 * 0.001, q = ICEQ * (0.8 + 0.2 * hh); a0 += (ICE[0] * (0.92 + 0.1 * hh) - a0) * q; a1 += (ICE[1] * (0.92 + 0.1 * hh) - a1) * q; a2 += (ICE[2] - a2) * q; if (ICEQ > 0.45) w = 0; }   // 29-BOOTE: zugefrorener See – matt, ohne Wellen
         if (GB && k === 1 && SPC[i] >= 16) { a0 *= gbd; a1 *= gbd; a2 *= gbd; }
         r = a0 * lr + LS[j] * il; g = a1 * lg + LS[j + 1] * il; b = a2 * lb + LS[j + 2] * il;
-        if (GB && k === 1 && SPC[i] >= 16) { r += skyR * gbh; g += skyG * gbh; b += skyB * gbh; }
+        if (GB && k === 1 && SPC[i] >= 16) { const sc = SPC[i]; let q = G36.nassQ(x + cx, y + cy); if (sc >= 22 ? SPC[i - W] < 22 || SPC[i - 2 * W] < 22 : SPC[i + W] >= 22) q += 0.9;   /* obere Straßenkante, Bordstein */ if (w > 60 && WETB[i - W] <= 60) q += 1.3;   /* Pfütze: helle Oberkante */ r += GBC[0] * q; g += GBC[1] * q; b += GBC[2] * q; }
         const e0 = EMI[j]; if (e0 | EMI[j + 1] | EMI[j + 2]) { r += e0 * ie; g += EMI[j + 1] * ie; b += EMI[j + 2] * ie; }
         if (g36R) { const q = G36.rand(i, x + cx, y + cy, k); if (q) { r += (RC36[0] - r) * q; g += (RC36[1] - g) * q; b += (RC36[2] - b) * q; if (q === 1) w = 0; } }   /* 36-GRAFIK: Kartenrand (Nebelschichten) – liegt danach im Zwischenspeicher */
         WVv[i] = ver; WA[i] = 0;

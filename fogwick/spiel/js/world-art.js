@@ -74,7 +74,7 @@ MP.put = function (X, Y, Z, nx, ny, nz) {
     if (Math.abs(nz) < 0.1 && (ny > 0.9 || nx > 0.9)) { const yw = ny > 0.9, mp = yw ? rc.wy : rc.wx, key = (yw ? i : j) * 4096 + Math.round(Z * 2), pos = yw ? Y : X, pr = (o.e ? 4 : 0) + o.bias; let a = mp.get(key); if (!a) mp.set(key, a = []); let e = a.find(q => Math.abs(q.p - pos) < 0.3); if (!e) a.push(e = { p: pos, pr: 99 }); if (pr < e.pr) { e.pr = pr; e.c = o.c; e.sp = o.sp; e.sh = o.sh; } }
     return; }
   const rt = this.rot; if (rt) { const A = this.FA, B = this.FB; let q; if (rt === 1) { q = X; X = B - Y; Y = q; q = nx; nx = -ny; ny = q; } else if (rt === 2) { X = A - X; Y = B - Y; nx = -nx; ny = -ny; } else { q = X; X = Y; Y = A - q; q = nx; nx = ny; ny = -q; } }   /* gedrehte Ansicht */
-  if (this.gz && o.sp >= 0.3 && !o.e && o.wet < 0.1 && !o.ng) glanzPunkt(o, nx, ny, nz);   /* 36-GRAFIK Glanz */
+  if (this.gz && o.sp >= 0.45 && !o.e && o.wet < 0.1 && !o.ng) glanzPunkt(o, nx, ny, nz);   /* 36-GRAFIK Glanz */
   if (this.K > 2) { const q = nx * nx + ny * ny + nz * nz; if (q !== 1) { const l = Math.sqrt(q) || 1; nx /= l; ny /= l; nz /= l; } if (nx + ny + nz < -0.15 && !vorn) return; return this.putF(X, Y, Z, nx, ny, nz); }   // FEIN: Maßstab 4
   const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
   if (nx + ny + nz < -0.15) return;
@@ -266,7 +266,7 @@ MP.finish = function () {
    Kante der Oberseite hell (Breite ein halber Welt-Punkt; bei einfacher Feinheit ein Punkt). An der vorderen Ecke (beide Seitenflächen sichtbar) sitzt ein einzelner heller
    Glanzpunkt. Kein Zufall, nichts flimmert. */
 function glanzKanten(S) { const w = S.w, h = S.h, K = S.K || 1, br = Math.max(1, K >> 1), st = K === 1 ? 0.5 : 0.7, dep = S.dep, nrm = S.nrm, sp = S.sp, emi = S.emi, wet = S.wet, al = S.alb, T = [];
-  const gl = k => dep[k] > -1e8 && sp[k] >= 0.3 && wet[k] < 0.1 && emi[k * 3] + emi[k * 3 + 1] + emi[k * 3 + 2] < 0.01;
+  const gl = k => dep[k] > -1e8 && sp[k] >= 0.4 && wet[k] < 0.1 && emi[k * 3] + emi[k * 3 + 1] + emi[k * 3 + 2] < 0.01;
   for (let y = 0; y < h - br; y++) for (let x = br; x < w - br; x++) { const k = y * w + x; if (!gl(k) || nrm[k * 3 + 2] < 0.6) continue; const u = k + br * w; if (!gl(u) || nrm[u * 3 + 2] > 0.3 || Math.abs(dep[u] - dep[k]) > 2.5) continue;
     let q = st; { const a = u - br, b = u + br; if (gl(a) && gl(b) && nrm[a * 3 + 2] < 0.3 && nrm[b * 3 + 2] < 0.3 && (nrm[a * 3] - nrm[b * 3]) * (nrm[a * 3] - nrm[b * 3]) + (nrm[a * 3 + 1] - nrm[b * 3 + 1]) * (nrm[a * 3 + 1] - nrm[b * 3 + 1]) > 0.5) q = 1; }
     T.push(k, q); }

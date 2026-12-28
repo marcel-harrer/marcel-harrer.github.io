@@ -287,6 +287,7 @@ G36.licht = function (F, time) { const tl = G36.teile; if (!tl.farbe && !tl.rand
     k = 'j' + JZA + 'f' + Math.round(F.lamp * 40) + ',' + Math.round(F.emiK * 40) + ',' + Math.round((F.amb[0] + F.amb[1] + F.amb[2]) * 30) + ',' + Math.round(F.spiegel[0] * 60); }
   SW.an = 0; if (tl.nebel && !(window.GQ && GQ.lvl === 'low')) swLicht(F, T);   /* Bodennebel 2: zieht je Bild, liegt nicht mehr im Welt-Licht */
   if (tl.rand) { randFarbe(F, T); k += 'r' + Math.round(TP[0] * 90) + ',' + Math.round(TP[2] * 90) + ',' + Math.round(TP[45] * 90); }
+  if (tl.glanz) k += 'z';   /* Schalter Glanz: Welt neu beleuchten */
   F.g36k = k; return F; };
 // Schlagschatten weich: drei Strahlen, leicht gefächert (nur beim Backen). sh = shadow aus render.js
 const FA = 0.085;
@@ -520,22 +521,24 @@ G36.swZT = new Float32Array([1, 1, 0.62, 0.3, 0]);
 // gerechnet (render.js SPG: 4 Bit Stärke, 4 Bit Farb-Nummer). Beim Zusammenführen kommt sie je nach Nässe als Licht dazu, in klaren Stufen geschnitten: der normale Weg je
 // Welt-Punkt, die feine Ebene zwischen den Welt-Punkten interpoliert und erst je feinem Punkt (auf halbe Punkte gerastert) – wie beim Bodennebel. In Pfützen steht die Bahn
 // ungebrochen und heller. Trocken kostet das nichts; nass ein Byte Lesen je Bildpunkt.
-const BPAL = [], BPF = new Float32Array(48), BST = new Float32Array(16), BL = { p: BPF, s: BST, d: 1, h: 0, o: new Float32Array(3) };
+const BPAL = [], BPF = new Float32Array(48), BST = new Float32Array(16), BL = { p: BPF, s: BST, d: 1, c: new Float32Array(3), o: new Float32Array(3) };
 const BLUT = new Int8Array(216).fill(-1);
 // Farb-Nummer (0…15) für ein Leuchten (r, g, b; m = größter Wert): auf 6 Stufen je Kanal gerundet, höchstens 16 verschiedene (danach die ähnlichste)
-G36.bahnF = function (r, g, b, m) { const q0 = (r / m * 5 + 0.5) | 0, q1 = (g / m * 5 + 0.5) | 0, q2 = (b / m * 5 + 0.5) | 0, k = q0 * 36 + q1 * 6 + q2; let i = BLUT[k]; if (i >= 0) return i;
+G36.bahnF = function (r, g, b) { const m = Math.max(r, g, b, 0.01), q0 = (r / m * 5 + 0.5) | 0, q1 = (g / m * 5 + 0.5) | 0, q2 = (b / m * 5 + 0.5) | 0, k = q0 * 36 + q1 * 6 + q2; let i = BLUT[k]; if (i >= 0) return i;
   if (BPAL.length < 16) { i = BPAL.length; BPAL.push(k); } else { let bd = 1e9; for (let n = 0; n < 16; n++) { const p = BPAL[n], d = Math.abs(((p / 36) | 0) - q0) + Math.abs((((p / 6) | 0) % 6) - q1) + Math.abs(p % 6 - q2); if (d < bd) { bd = d; i = n; } } }
   return BLUT[k] = i; };
-// Stärke 0…15 (weich) für Leuchten m (0…255, schon abgeklungen) am Welt-Punkt (x, y); pf = Pfütze. Unregelmäßig gebrochen: liegende Lücken verschiedener Länge und Breite
-G36.bahnS = function (m, x, y, pf) { let v = Math.pow(m > 80 ? 1 : m * (1 / 80), 0.7) * 1.2;   /* Leuchten liegt als Wert × 48 vor: helle Fenster um 50…100 */
-  if (pf) v *= 1.45; else { const g = vnoise(x * 0.09 + y * 0.013, y * 0.43, 613) * 0.6 + vnoise(x * 0.31, y * 1.35, 614) * 0.4; v *= 0.22 + 0.78 * sm((g - 0.34) / 0.2); }
-  return v <= 0.1 ? 0 : v >= 1 ? 15 : (v * 15 + 0.5) | 0; };
-// Je Bild (nur 16 Werte): Farben nach Nässe und Lampen-Stärke; Stufen-Tabelle. null = trocken
+// Brüche der Lichtbahn am Welt-Punkt (x, y): liegende Lücken verschiedener Länge, in 3 klaren Stufen
+G36.bahnB = function (x, y) { const g = vnoise(x * 0.09 + y * 0.013, y * 0.43, 613) * 0.6 + vnoise(x * 0.31, y * 1.35, 614) * 0.4; return g < 0.36 ? 0.3 : g < 0.47 ? 0.65 : 1; };
+// Himmels-/Mondglanz auf nassem Boden: lange, ruhige Flächen in 3 Stufen (fest in der Welt)
+G36.nassQ = function (x, y) { const n = vnoise(x * 0.016 + y * 0.008, y * 0.05, 617); return n > 0.6 ? 1 : n > 0.44 ? 0.55 : 0.22; };
+// Je Bild (nur 16 Werte): Farben nach Nässe und Lampen-Stärke; Stufen-Tabelle. null = trocken oder Schalter aus
 const bstufe = v => (v < 2.5 ? 0 : v < 5.5 ? 0.2 : v < 9.5 ? 0.45 : v < 13 ? 0.75 : 1.05);
 for (let i = 0; i < 16; i++) BST[i] = bstufe(i);
-G36.bahnLicht = function (F) { const n = clamp((F.wet0 || 0) * 1.35, 0, 1) * (1 - clamp((F.snowL || 0) / 3, 0, 1)); if (n < 0.03) return null; const k = n * Math.max(F.lamp, F.emiK * 0.7) * 1.05;
+G36.bahnLicht = function (F) { if (!G36.teile.glanz) return null; const n = clamp((F.wet0 || 0) * 1.35, 0, 1) * (1 - clamp((F.snowL || 0) / 3, 0, 1)); if (n < 0.03) return null; const k = n * Math.max(F.lamp, F.emiK * 0.7) * 0.42;
   for (let i = 0; i < BPAL.length; i++) { const p = BPAL[i], r = ((p / 36) | 0) / 5, g = (((p / 6) | 0) % 6) / 5, b = (p % 6) / 5; BPF[i * 3] = r * (0.35 + 0.65 * r) * k; BPF[i * 3 + 1] = g * (0.35 + 0.65 * g) * k; BPF[i * 3 + 2] = b * (0.35 + 0.65 * b) * k; }   /* etwas satter als die Lampe */
-  BL.d = 1 - 0.36 * n; BL.h = 0.1 * n; return BL; };
+  const a = F.amb, su = F.sun, c = BL.c; c[0] = (a[0] * 0.2 + su[0] * 0.012) * n; c[1] = (a[1] * 0.24 + su[1] * 0.014) * n; c[2] = (a[2] * 0.32 + su[2] * 0.018) * n;   /* kühler Himmels-/Mondglanz */
+  BL.d = 1 - 0.15 * n; return BL; };
+G36.kann = Object.assign(G36.kann || {}, { glanz: true });   /* das Grafik-Menü darf den Schalter zeigen: G36.teile.glanz wirkt im laufenden Spiel sofort */
 // Feine Ebene: liegt bei Welt-Punkt i (oder direkt daneben) eine Bahn?
 G36.bahnNah = function (S, i, W) { return (S[i] | S[i - 1] | S[i + 1] | S[i - W] | S[i + W] | S[i - W - 1] | S[i - W + 1] | S[i + W - 1] | S[i + W + 1]) !== 0; };
 // Feiner Punkt bei (fx, fy) im Welt-Punkt i (0…1, Mitte des feinen Punkts): Stärke zwischen den Nachbarn interpoliert, auf halbe Punkte gerastert, dann in Stufen
