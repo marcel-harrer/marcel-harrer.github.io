@@ -1127,7 +1127,7 @@ function finalPass(cx, cy, F) {
     for (let x = 0, o = y * VW; x < VW; x++, o++) {
       if (x && !((x + offx) & 3)) { const j0 = ((x + offx) >> 2) << 2, j1 = j0 + 4; fd = FROW[j0]; fcr = FROW[j0 + 1]; fcg = FROW[j0 + 2]; fcb = FROW[j0 + 3]; dd = (FROW[j1] - fd) * 0.25; dcr = (FROW[j1 + 1] - fcr) * 0.25; dcg = (FROW[j1 + 2] - fcg) * 0.25; dcb = (FROW[j1 + 3] - fcb) * 0.25; }
       let r = fR[o], g = fG[o], b = fB[o];
-      let nb = 0; if (sb) { const s = sb[o]; if (s) { nb = 1; let a = (s & 255) * (1 / 510); const zc = sz[o]; if (zc) a *= ZT[zc]; else if (NOF[o]) a = 0; if (a) { r += (((s >>> 8) & 255) * (1 / 120) - r) * a; g += (((s >>> 16) & 255) * (1 / 120) - g) * a; b += ((s >>> 24) * (1 / 120) - b) * a; } } }   /* 36-GRAFIK: Bodennebel 2 */
+      let nb = 0; if (sb) { const s = sb[o]; if (s & 255) { nb = 1; let a = (s & 255) * (1 / 510); const zc = sz[o]; if (zc) a *= ZT[zc]; else if (NOF[o]) a = 0; if (a) { r += (((s >>> 8) & 255) * (1 / 120) - r) * a; g += (((s >>> 16) & 255) * (1 / 120) - g) * a; b += ((s >>> 24) * (1 / 120) - b) * a; } } }   /* 36-GRAFIK: Bodennebel 2 */
       if (fd > 0.003 && !NOF[o]) { r += (fcr - r) * fd; g += (fcg - g) * fd; b += (fcb - b) * fd; }
       fd += dd; fcr += dcr; fcg += dcg; fcb += dcb;
       const vig = vbase - VXT[x] * vkx;

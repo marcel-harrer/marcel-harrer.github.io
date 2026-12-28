@@ -383,106 +383,127 @@ G36.weltAn = () => !!G36.teile.rauch;
 
 
 // =====================================================================================================================
-// Bodennebel 2 (Entwurf 28.12.): dünne Schwaden in drei Lagen über dem Boden
+// Bodennebel 2: dünne Schwaden in drei Lagen über dem Boden
 // =====================================================================================================================
-// Drei hauchdünne Nebel-Lagen hängen in fester Höhe (SWZ Punkte) über dem Boden. Jede Lage ist ein fertig gezeichnetes Schwaden-Muster
-// (SWW×SWH, kachelbar, in Welt-Punkten), das langsam und ganzzahlig durch die Welt zieht – nichts flimmert beim Schwenken.
-// Ein Bildpunkt sieht eine Lage nur, wenn seine eigene Höhe darunter liegt: Dächer, Kronen und Schilder schauen heraus, an Wänden
-// schneidet der Nebel entlang der Hauskante ab. Wie viel vom Muster sichtbar wird, entscheidet eine Schwelle aus Ort (Wasser, Wald,
-// Friedhof, Kartenrand mehr; Stadt weniger) und Tageszeit. Je Schwade: helle Oberkante, dünner Körper, unten in einer dünneren Stufe auslaufend.
-const SWW = 512, SWH = 256, SWZ = [1, 4, 7];
-const SW = G36.sw = { an: 0, k: 0, ms: 0, v: 1, buf: null, sum: 0, nb: 0, max: 0, dn: 0, get voll() { return SB.voll; }, c: new Float32Array(27), lk: 0, al: [0.17, 0.19, 0.3], at: 0.08, kd: 0.75 };
-let SWT = null, SWM = null, swKey = '';
-// Muster je Lage: kachelbares, liegend gestrecktes Wolken-Rauschen. Je Punkt 1 Byte: Höhe (6 Bit, für die Schwelle) und Licht (2 Bit: 0 Unterseite, 1 Körper, 2 Oberkante).
-// Alle Lagen teilen die große Form (Bänke mit freier Wiese dazwischen) und unterscheiden sich im Feinen. Kleine Inseln werden bei jeder Schwelle entfernt (Öffnen: erst
-// schrumpfen, dann wachsen). Die Höhe ist am Ende ein Rang (0…63): Schwelle = Anteil der bedeckten Fläche.
-function swBau() { const T = [], n = SWW * SWH, per = (x, y, nx, ny, sd) => { const fx = x * nx / SWW, fy = y * ny / SWH, i = Math.floor(fx), j = Math.floor(fy), u = sm(fx - i), v = sm(fy - j), H = (a, b) => hash(((a % nx) + nx) % nx, ((b % ny) + ny) % ny, sd);
+// Drei hauchdünne Nebel-Lagen. Jede Lage ist ein einmal gerechnetes, kachelbares Schwaden-Muster (SWW×SWH Welt-Punkte, glatter Rang 0…255), das langsam und
+// ganzzahlig durch die Welt zieht. Sichtbar ist eine Lage dort, wo ihr Rang über der Schwelle liegt (Schwelle = Ort × Tageszeit); der Abstand zur Schwelle
+// (e) wird je Bildpunkt abgelegt, NICHT die fertige Stufe. Der normale Weg schneidet e je Welt-Punkt in die Töne, die feine Ebene interpoliert e zwischen
+// den Welt-Punkten und schneidet erst dann je feinem Punkt (wie bei Distanzfeldern): feine, scharfe Kanten ohne Verwischen. Höhe: je Punkt Höhe z über dem
+// Boden wird von e abgezogen – Dächer, Kronen, Schilder schauen heraus, an Wänden läuft der Nebel mit der Schwaden-Form aus statt als waagrechte Kante.
+const SWW = 512, SWH = 256, SWZ = [1, 4, 7], SWZK = [90, 26, 14];
+const SW = G36.sw = { an: 0, k: 0, ms: 0, v: 1, gen: 1, buf: null, be: null, bg: null, bl: null, sum: 0, nb: 0, max: 0, dn: 0, get voll() { return SB.voll; }, get cam() { return [SB.cx, SB.cy]; }, c: new Float32Array(27), lk: 0, al: [0.18, 0.26, 0.36], at: 0.1, kd: 0.95, g0: -8, g1: 8, fr: 8, cap: 0.4, zk: SWZK, tp: null };
+let SWT = null, SWG = null, SWM = null, swKey = '';
+// Muster je Lage: liegend gestrecktes Wolken-Rauschen. Die große Form (Bänke, dazwischen freie Wiese) ist allen Lagen gemeinsam, aber je Lage versetzt – so
+// überlappen sie nur teilweise (Löcher, 2–3 Töne). Kleine Inseln fallen bei jeder Schwelle weg (Öffnen). SWT = Rang 0…255 (Schwelle = bedeckter Anteil),
+// SWG = Rang-Gefälle nach unten (für Oberkante / Körper / Unterseite).
+function swBau() { const T = [], Gd = [], n = SWW * SWH, per = (x, y, nx, ny, sd) => { const fx = x * nx / SWW, fy = y * ny / SWH, i = Math.floor(fx), j = Math.floor(fy), u = sm(fx - i), v = sm(fy - j), H = (a, b) => hash(((a % nx) + nx) % nx, ((b % ny) + ny) % ny, sd);
     return (H(i, j) * (1 - u) + H(i + 1, j) * u) * (1 - v) + (H(i, j + 1) * (1 - u) + H(i + 1, j + 1) * u) * v; };
   const lauf = (a, rx, ry, mn) => { const b = new Float32Array(n), c = new Float32Array(n), f = mn ? Math.min : Math.max;
     for (let y = 0; y < SWH; y++) for (let x = 0; x < SWW; x++) { let v = a[y * SWW + x]; for (let d = 1; d <= rx; d++) v = f(v, a[y * SWW + ((x + d) & (SWW - 1))], a[y * SWW + ((x - d) & (SWW - 1))]); b[y * SWW + x] = v; }
     for (let y = 0; y < SWH; y++) for (let x = 0; x < SWW; x++) { let v = b[y * SWW + x]; for (let d = 1; d <= ry; d++) v = f(v, b[((y + d) & (SWH - 1)) * SWW + x], b[((y - d) & (SWH - 1)) * SWW + x]); c[y * SWW + x] = v; } return c; };
   for (let L = 0; L < 3; L++) { let h = new Float32Array(n); const sd = 440 + L * 10;
-    for (let y = 0; y < SWH; y++) for (let x = 0; x < SWW; x++) { const wx = x + (per(x, y, 4, 4, 445) - 0.5) * 30 + (per(x, y, 34, 17, sd + 7) - 0.5) * 5, wy = y + (per(x, y, 6, 5, 446) - 0.5) * 12 + (per(x, y, 40, 20, sd + 8) - 0.5) * 6;
-      h[y * SWW + x] = per(wx, wy, 4, 7, 447) * 0.36 + per(wx, wy, 7, 13, 448) * 0.36 + per(wx, wy, 16, 30, sd + 1) * 0.28; }
-    h = lauf(lauf(h, 7, 2, 1), 7, 2, 0);
-    const idx = new Uint32Array(n); for (let i = 0; i < n; i++) idx[i] = i; const ord = Array.from(idx).sort((a, b) => h[a] - h[b]), rk = new Uint8Array(n); for (let i = 0; i < n; i++) rk[ord[i]] = (i * 64 / n) | 0;
-    const t = new Uint8Array(n), gr = new Float32Array(n); for (let y = 0; y < SWH; y++) for (let x = 0; x < SWW; x++) gr[y * SWW + x] = h[((y + 3) % SWH) * SWW + x] - h[((y + SWH - 2) % SWH) * SWW + x];
-    const gs = Float32Array.from(gr).sort(), g0 = gs[(n * 0.3) | 0], g1 = gs[(n * 0.66) | 0];
-    for (let o = 0; o < n; o++) t[o] = (rk[o] << 2) | (gr[o] > g1 ? 2 : gr[o] < g0 ? 0 : 1);
-    T.push(t); }
-  return T; }
+    for (let y = 0; y < SWH; y++) for (let x = 0; x < SWW; x++) { const wx = x + (per(x, y, 4, 4, 445) - 0.5) * 30 + (per(x, y, 34, 17, sd + 7) - 0.5) * 5, wy = y + (per(x, y, 6, 5, 446) - 0.5) * 12 + (per(x, y, 40, 20, sd + 8) - 0.5) * 3;
+      h[y * SWW + x] = per(wx + L * 31, wy + L * 9, 4, 7, 447) * 0.46 + per(wx, wy, 5, 20, sd) * 0.3 + per(wx, wy, 12, 44, sd + 1) * 0.24; }
+    h = lauf(lauf(h, 4, 1, 1), 4, 1, 0);
+    const ord = Array.from({ length: n }, (_, i) => i).sort((a, b) => h[a] - h[b]), rk = new Float32Array(n); for (let i = 0; i < n; i++) rk[ord[i]] = i * 256 / n;
+    const t = new Uint8Array(n), g = new Int8Array(n); for (let y = 0; y < SWH; y++) for (let x = 0; x < SWW; x++) { const o = y * SWW + x, d = (rk[((y + 3) % SWH) * SWW + x] - rk[((y + SWH - 2) % SWH) * SWW + x]) * 0.5; t[o] = rk[o] | 0; g[o] = d > 127 ? 127 : d < -127 ? -127 : d; }
+    if (!L) { const gs = Int8Array.from(g).sort(); SW.g0 = gs[(n * 0.22) | 0]; SW.g1 = gs[(n * 0.66) | 0]; }
+    T.push(t); Gd.push(g); }
+  SWG = Gd; return T; }
 // Ort: Nebel-Menge je 4-Punkte-Zelle (0…255), fest in der Welt. Wasser, Wald, Friedhof ziehen ihn an; breite, ruhige Senken dazu.
 function swOrt(P) { const S = SIM.S, k = SIM.terVer + '|' + S.b.length + '|' + (SIM.objs ? SIM.objs.length : 0); if (k === swKey && SWM) return; swKey = k;
-  const MW = SIM.MW, MH = SIM.MH, T = SIM.terrain, n = MW * MH, wa = new Float32Array(n), tr = new Float32Array(n), fr = new Float32Array(n), hs = new Float32Array(n);
+  const MW = SIM.MW, MH = SIM.MH, T = SIM.terrain, n = MW * MH, wa = new Float32Array(n), tr = new Float32Array(n), fr = new Float32Array(n);
   for (let i = 0; i < n; i++) if (T[i] === 2) wa[i] = 1;
   for (const o of SIM.objs || []) if ((o.kind === 'pine' || o.kind === 'dead') && o.x >= 0 && o.y >= 0 && o.x < MW && o.y < MH) tr[o.y * MW + o.x] += 1;
   for (const b of S.b) { const d = G.BDEF[b.t] || {}; if (b.t === 'pine' || b.t === 'forst') tr[b.y * MW + b.x] += 1; else if (b.t === 'friedhof' || b.t === 'chapel') { for (let j = -1; j <= (d.h || 1); j++) for (let i = -1; i <= (d.w || 1); i++) { const x = b.x + i, y = b.y + j; if (x >= 0 && y >= 0 && x < MW && y < MH) fr[y * MW + x] = 1; } } }
   const box = (a, r, x, y) => { let q2 = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const X = x + i, Y = y + j; if (X >= 0 && Y >= 0 && X < MW && Y < MH) q2 += a[Y * MW + X]; } return q2; };
   const LO = new Float32Array(n); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) LO[y * MW + x] = Math.max(Math.min(1, box(wa, 1, x, y) / 3.4), Math.min(1, box(tr, 2, x, y) / 9) * 0.75, fr[y * MW + x] * 0.8);
-  const FW4 = P.FW4, FH4 = P.FH4; SWM = new Uint8Array(FW4 * FH4); const Lq = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH ? 0.6 : LO[y * MW + x]);
+  const FW4 = P.FW4, FH4 = P.FH4; SWM = new Uint8Array(FW4 * FH4 + FW4 + 2); const Lq = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH ? 0.6 : LO[y * MW + x]);
   for (let gy = 0; gy < FH4; gy++) for (let gx = 0; gx < FW4; gx++) { const sx = gx * 4 + 2 - P.OX, sy = gy * 4 + 2 - P.OY, X = sy + sx / 2, Y = sy - sx / 2, u = X / 16 - 0.5, v = Y / 16 - 0.5, i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0;
     const lok = (Lq(i0, j0) * (1 - fu) + Lq(i0 + 1, j0) * fu) * (1 - fv) + (Lq(i0, j0 + 1) * (1 - fu) + Lq(i0 + 1, j0 + 1) * fu) * fv, senke = vnoise(X * 0.0075 + 3, Y * 0.0095, 377);
     SWM[gy * FW4 + gx] = clamp(0.21 + (senke - 0.5) * 0.12 + lok * 0.14, 0, 1) * 255; } }
-// Licht je Bild: Menge und Farben (Körper kb, Oberkante kr; je Lage etwas heller)
-const SWGO = [0.6, 0.42, 0.2], SWLI = [0.1, 0.02, 0.3];
-function swLicht(F, T) { const fk = 0.6 + 0.4 * clamp(SIM.fogK == null ? 1 : SIM.fogK, 0.2, 1.4), k = fk * T.dunst * (1 + F.dark * 1.0) * (1 + F.wet * 0.35); SW.k = k; if (k < 0.04) return; SW.an = 1;
+// Licht je Bild: Menge und Farben je Lage (Unterseite, Körper, Oberkante; obere Lagen etwas heller)
+const SWGO = [0.6, 0.42, 0.2], SWLI = [0.1, 0.02, 0.3], SWTI = [1.25, 1.05, 1.5], SWKA = [0.72, 0.84, 1.08];
+function swLicht(F, T) { const sn = clamp((F.snowL || 0) / 4, 0, 1), fk = 0.6 + 0.4 * clamp(SIM.fogK == null ? 1 : SIM.fogK, 0.2, 1.4), k = fk * T.dunst * (1 + F.dark * 1.0) * (1 + F.wet * 0.35) * (1 - 0.5 * sn); SW.k = k; if (k < 0.04) return; SW.an = 1;
   const nf = T.nf, am = F.amb, su = F.sun, d = F.day, C = SW.c, mo = [0.035 * F.dark, 0.06 * F.dark, 0.13 * F.dark];   /* mo: Mondschimmer, damit er nachts heller ist als der Boden */
-  for (let L = 0; L < 3; L++) { const g = 0.92 + L * 0.08; for (let c = 0; c < 3; c++) { const o = L * 9 + c;
-      C[o] = (nf[c] * (0.15 + 0.2 * d) + am[c] * (0.55 + 0.25 * d) + SWLI[c] * d + mo[c] * 0.4) * g;                      /* Unterseite: kühl-lila, im Schatten */
-      C[o + 3] = (nf[c] * (0.2 + 0.42 * d) + su[c] * 0.16 + am[c] * (0.45 - 0.25 * d) + mo[c] * 0.8) * g;   /* Körper: rosé */
-      C[o + 6] = (nf[c] * (0.25 + 0.05 * d) + su[c] * (0.58 - 0.5 * d) + su[0] * SWGO[c] * d + am[c] * 0.25 + mo[c] * 1.5) * g; } }   /* Oberkante: golden vom Licht getroffen */
-  SW.day = d;
-  SW.lk = F.lamp * 0.2; }
-// Je Bild vor dem Zusammenführen: füllt den Nebel-Puffer SW.b (je Bildpunkt 4 Byte: Deckung ×510, Farbe ×120; 0 = kein Nebel). Alle drei Wege (normal, feine Ebene
-// im Prozessor, Grafikkarte) mischen diesen Puffer gleich ein. Gerechnet wird nur, was neu ist: steht die Kamera, bleibt der Puffer bis zum nächsten Zug-Schritt
-// (rund 1× je Sekunde) liegen; beim Schwenken wird er verschoben und nur der neue Rand gerechnet.
-const SB = { b: null, w: 0, h: 0, cx: 0, cy: 0, key: '', n: 0, voll: 0, neu: 1, dr: [], pend: 1e9, vw: 0, vh: 0 };
+  for (let L = 0; L < 3; L++) { const g = 0.92 + L * 0.08; for (let c = 0; c < 3; c++) { const o = L * 9 + c, ti = 1 + (SWTI[c] - 1) * d, ka = (am[c] * 1.15 + su[c] * 0.06 + mo[c]) * SWKA[c];   /* ka: Winter – kühler, bläulicher Schatten-Dunst */
+      C[o] = ((nf[c] * (0.15 + 0.2 * d) + am[c] * (0.55 + 0.25 * d) + SWLI[c] * d + mo[c] * 0.4) * (1 - sn) + ka * 0.82 * sn) * g;                      /* Unterseite: kühl-lila, im Schatten */
+      C[o + 3] = (((nf[c] * (0.2 + 0.72 * d) + am[c] * (0.45 - 0.27 * d)) * ti + su[c] * 0.05 * d + mo[c] * 0.8) * (1 - sn) + ka * 0.92 * sn) * g;                          /* Körper: kühles Rosé-Weiß */
+      C[o + 6] = ((nf[c] * (0.25 + 0.05 * d) + su[c] * (0.58 - 0.5 * d) + su[0] * SWGO[c] * d + am[c] * 0.25 + mo[c] * 1.5) * (1 - sn) + ka * 1.04 * sn) * g; } }   /* Oberkante: golden vom Licht getroffen */
+  SW.day = d; SW.kd = 0.95 + 0.05 * sn; SW.tp = TP;
+  SW.lk = T.lampe * 0.2; }   /* ruhiger Tageswert der Lampen (ohne Flackern): der Puffer wird nur beim Zug-Schritt neu gerechnet */
+// Aus den abgelegten Werten eines Punkts (e je Lage = Abstand zur Schwelle, g je Lage = Gefälle, z = Höhe, Lampenlicht, w = Anteil Rand-Nebel) die Farbe:
+// Boden × MX[3] + (MX[0], MX[1], MX[2]). Dieselbe Rechnung steht als Shader in nahgl.js (swMix) – beide gleich halten.
+const MX = SW.mx = new Float32Array(4);
+function swMix(e0, e1, e2, g0, g1, g2, z, lr, lg, lb, w) { const AL = SW.al, AT = SW.at, FR = SW.fr, G0 = SW.g0, G1 = SW.g1, C = SW.c; let a0 = 0, a1 = 0, a2 = 0, q0 = 0, q1 = 0, q2 = 0;
+  e2 -= z * SWZK[2]; if (e2 > 0) { q2 = g2 > G1 ? 2 : g2 < G0 ? 0 : 1; a2 = e2 <= FR && q2 !== 2 ? AT : AL[q2]; }
+  e1 -= z * SWZK[1]; if (e1 > 0) { q1 = g1 > G1 ? 2 : g1 < G0 ? 0 : 1; a1 = e1 <= FR && q1 !== 2 ? AT : AL[q1]; }
+  e0 -= z * SWZK[0]; if (e0 > 0) { q0 = g0 > G1 ? 2 : g0 < G0 ? 0 : 1; a0 = e0 <= FR && q0 !== 2 ? AT : AL[q0]; }
+  if (a0 + a1 + a2 === 0) { MX[3] = 1; return 0; }
+  const A = 1 - (1 - a0) * (1 - a1) * (1 - a2), cap = SW.cap; if (A > cap) { const f = cap / A; a0 *= f; a1 *= f; a2 *= f; }
+  let r = 0, g = 0, b = 0, E = 1; const KD = SW.kd + (1 - SW.kd) * w, v = 1 - w, tr = TP[0] * w, tg = TP[1] * w, tb = TP[2] * w;   /* w: zum Kartenrand hin Farbe des Rand-Nebels, deckend statt leuchtend */
+  lr *= v; lg *= v; lb *= v;
+  if (a0) { const j = q0 * 3; r = (C[j] * v + tr + lr) * a0; g = (C[j + 1] * v + tg + lg) * a0; b = (C[j + 2] * v + tb + lb) * a0; E = 1 - a0 * KD; }
+  if (a1) { const j = 9 + q1 * 3, e = 1 - a1 * KD; r = r * e + (C[j] * v + tr + lr) * a1; g = g * e + (C[j + 1] * v + tg + lg) * a1; b = b * e + (C[j + 2] * v + tb + lb) * a1; E *= e; }
+  if (a2) { const j = 18 + q2 * 3, e = 1 - a2 * KD; r = r * e + (C[j] * v + tr + lr) * a2; g = g * e + (C[j + 1] * v + tg + lg) * a2; b = b * e + (C[j + 2] * v + tb + lb) * a2; E *= e; }
+  MX[0] = r; MX[1] = g; MX[2] = b; MX[3] = E; return 1; }
+// Nebel-Puffer je Bildpunkt (alle Uint32): SB.e = e0, e1, e2 (+128; 0 = kein Nebel in der Nähe), Höhe ×16 · SB.g = g0, g1, g2 (+128), Rand-Anteil · SB.l = Lampenlicht ×100
+// SB.b = fertig geschnitten für den normalen Weg (Deckung ×510, Farbe ×120; Deckung 0 mit Wert ≠ 0 = Nebel nur in der Nähe).
+// Gerechnet wird nur, was neu ist: steht die Kamera, bleibt alles bis zum nächsten Zug-Schritt liegen; beim Schwenken wird verschoben und nur der neue Rand gerechnet.
+const SB = { b: null, e: null, g: null, l: null, cx: 0, cy: 0, key: '', n: 0, voll: 0, neu: 1, dr: [], pend: 1e9, vw: 0, vh: 0 };
 G36.nebelDirty = function (x0, y0, x1, y1) { if (x0 === undefined || SB.dr.length >= 160) SB.neu = 1; else SB.dr.push(x0, y0, x1, y1); SW.dn++; };   /* render.js meldet neu gebackene Welt-Ausschnitte (Welt-Punkte, einschließlich) */
-function swRect(P, x0, y0, x1, y1, O) { const { NOF, KIND, DEP, W, VW, cx, cy, OY, FLM, LKM, FW4 } = P, T0 = SWT[0], T1 = SWT[1], T2 = SWT[2], K = SW.k, C = SW.c, lk = SW.lk, M = SWM, D3 = 1 / 3, AL = SW.al, AT = SW.at, KD = SW.kd, B = SB.b,
-    RO = G36.teile.rand && G36.ro && G36.ro.length === W * P.H ? G36.ro : null, z0 = SWZ[0], z1 = SWZ[1], z2 = SWZ[2], XM = SWW - 1, YM = SWH - 1, FR = 8, ox0 = O[0], oy0 = O[1], ox1 = O[2], oy1 = O[3], ox2 = O[4], oy2 = O[5];
-  for (let y = y0; y < y1; y++) { const by = y + cy, row = by * W + cx, sy2 = 2 * (by - OY), cr = (by >> 2) * FW4;
+function swRect(P, x0, y0, x1, y1, O) { const { KIND, DEP, W, VW, cx, cy, OY, FLM, LKM, FW4 } = P, T0 = SWT[0], T1 = SWT[1], T2 = SWT[2], H0 = SWG[0], H1 = SWG[1], H2 = SWG[2], K = SW.k, lk = SW.lk * 100, M = SWM, D3 = 16 / 3, B = SB.b, BE = SB.e, BG = SB.g, BL = SB.l,
+    RO = G36.teile.rand && G36.ro && G36.ro.length === W * P.H ? G36.ro : null, XM = SWW - 1, YM = SWH - 1, ox0 = O[0], oy0 = O[1], ox1 = O[2], oy1 = O[3], ox2 = O[4], oy2 = O[5], mM = M.length - 1, mL = LKM.length - 1, mF = FLM.length - 3;
+  for (let y = y0; y < y1; y++) { const by = y + cy, row = by * W + cx, sy2 = 2 * (by - OY), cr = (by >> 2) * FW4, fy = (by & 3) * 0.25;
     const r0 = ((by + oy0) & YM) * SWW, r1 = ((by + oy1) & YM) * SWW, r2 = ((by + oy2) & YM) * SWW;
-    let cc = -1, lq = 0, thr = 255, leer = true;
-    for (let x = x0, o = y * VW + x0; x < x1; x++, o++) { B[o] = 0; const bx = x + cx, c = cr + (bx >> 2); if (c !== cc) { cc = c; lq = LKM[c]; let am = M[c] * K + lq * 110; leer = am < 12; if (am > 100) am = 100; thr = (255 - am) | 0; }   /* Menge je 4er-Zelle nur einmal */
-      if (leer) continue; const i = row + x, kd = KIND[i]; if (!kd) continue; if (lq > 0.02 && RO && RO[i]) continue;
-      const z = kd === 2 ? (DEP[i] - sy2) * D3 : 0; if (z >= z2) continue;
-      let a0 = 0, a1 = 0, a2 = 0, q0 = 0, q1 = 0, q2 = 0;
-      { const u = (bx - ox2) & XM, h = T2[r2 + u]; if (h > thr) { q2 = h & 3; a2 = h - thr <= FR && q2 !== 2 ? AT : AL[q2]; } }
-      if (z < z1) { const u = (bx - ox1) & XM, h = T1[r1 + u]; if (h > thr) { q1 = h & 3; a1 = h - thr <= FR && q1 !== 2 ? AT : AL[q1]; } }
-      if (z < z0) { const u = (bx - ox0) & XM, h = T0[r0 + u]; if (h > thr) { q0 = h & 3; a0 = h - thr <= FR && q0 !== 2 ? AT : AL[q0]; } }
-      if (a0 + a1 + a2 === 0) continue;
-      const A = 1 - (1 - a0) * (1 - a1) * (1 - a2); if (A > 0.33) { const f = 0.33 / A; a0 *= f; a1 *= f; a2 *= f; }
-      let r = 0, g = 0, b = 0, E = 1;   /* Ergebnis: Boden × E + (r, g, b) */
-      if (lq > 0.02) { const w = lq > 0.33 ? 1 : lq * 3, v = 1 - w, tr = TP[0] * w, tg = TP[1] * w, tb = TP[2] * w;   /* zum Kartenrand hin: Farbe des Rand-Nebels, deckend statt leuchtend */
-        if (a0) { const j = q0 * 3; r = (C[j] * v + tr) * a0; g = (C[j + 1] * v + tg) * a0; b = (C[j + 2] * v + tb) * a0; E = 1 - a0; }
-        if (a1) { const j = 9 + q1 * 3, e = 1 - a1; r = r * e + (C[j] * v + tr) * a1; g = g * e + (C[j + 1] * v + tg) * a1; b = b * e + (C[j + 2] * v + tb) * a1; E *= e; }
-        if (a2) { const j = 18 + q2 * 3, e = 1 - a2; r = r * e + (C[j] * v + tr) * a2; g = g * e + (C[j + 1] * v + tg) * a2; b = b * e + (C[j + 2] * v + tb) * a2; E *= e; } }
-      else { const c3 = c * 3, lr = FLM[c3] * lk, lg = FLM[c3 + 1] * lk, lb = FLM[c3 + 2] * lk;   /* Nebel streut Licht dazu und nimmt dem Boden nur einen Teil (kd): das Gras bleibt grün, der Nebel leuchtet */
-        if (a0) { const j = q0 * 3; r = (C[j] + lr) * a0; g = (C[j + 1] + lg) * a0; b = (C[j + 2] + lb) * a0; E = 1 - a0 * KD; }
-        if (a1) { const j = 9 + q1 * 3, e = 1 - a1 * KD; r = r * e + (C[j] + lr) * a1; g = g * e + (C[j + 1] + lg) * a1; b = b * e + (C[j + 2] + lb) * a1; E *= e; }
-        if (a2) { const j = 18 + q2 * 3, e = 1 - a2 * KD; r = r * e + (C[j] + lr) * a2; g = g * e + (C[j + 1] + lg) * a2; b = b * e + (C[j + 2] + lb) * a2; E *= e; } }
-      const ax = 1 - E, q = 120 / ax; let A8 = (ax * 510 + 0.5) | 0, R8 = (r * q + 0.5) | 0, G8 = (g * q + 0.5) | 0, B8 = (b * q + 0.5) | 0; if (A8 < 1) A8 = 1; if (R8 > 255) R8 = 255; if (G8 > 255) G8 = 255; if (B8 > 255) B8 = 255;
+    let cc = -1, ma = 0, mb = 0, la = 0, lb2 = 0, leer = true, c = 0, f0 = 0, f1 = 0, f2 = 0, d0 = 0, d1 = 0, d2 = 0;
+    for (let x = x0, o = y * VW + x0; x < x1; x++, o++) { const bx = x + cx, fx = (bx & 3) * 0.25; c = cr + (bx >> 2);
+      if (c !== cc) { cc = c; const c1 = c < mM ? c + 1 : c, cu = c + FW4 <= mM ? c + FW4 : c, cv = cu < mM ? cu + 1 : cu, k1 = c < mL ? c + 1 : c, ku = c + FW4 <= mL ? c + FW4 : c, kv = ku < mL ? ku + 1 : ku;   /* Menge, Rand und Lampenlicht zwischen den 4er-Zellen weich (sonst Kanten im Zellen-Raster) */
+        ma = M[c] + (M[cu] - M[c]) * fy; mb = M[c1] + (M[cv] - M[c1]) * fy; la = LKM[c] + (LKM[ku] - LKM[c]) * fy; lb2 = LKM[k1] + (LKM[kv] - LKM[k1]) * fy; leer = Math.max(ma, mb) * K + Math.max(la, lb2) * 110 < 12;
+        if (!leer) { const a = Math.min(c * 3, mF), b = Math.min(c1 * 3, mF), u = Math.min(cu * 3, mF), v = Math.min(cv * 3, mF); f0 = FLM[a] + (FLM[u] - FLM[a]) * fy; f1 = FLM[a + 1] + (FLM[u + 1] - FLM[a + 1]) * fy; f2 = FLM[a + 2] + (FLM[u + 2] - FLM[a + 2]) * fy; d0 = FLM[b] + (FLM[v] - FLM[b]) * fy - f0; d1 = FLM[b + 1] + (FLM[v + 1] - FLM[b + 1]) * fy - f1; d2 = FLM[b + 2] + (FLM[v + 2] - FLM[b + 2]) * fy - f2; } }
+      B[o] = 0; BE[o] = 0; BG[o] = 0x808080; BL[o] = 0;
+      if (leer) continue; const i = row + x, kd = KIND[i]; if (!kd) continue; const lq = la + (lb2 - la) * fx; if (lq > 0.02 && RO && RO[i]) continue;
+      let zb = kd === 2 ? ((DEP[i] - sy2) * D3) | 0 : 0; if (zb < 0) zb = 0; if (zb > 150) continue;
+      let am = (ma + (mb - ma) * fx) * K + lq * 110; am *= 0.86; if (am > 80) am = 80; const thr = 127 - am;   /* 127 = 255 − 128: e gleich mit Versatz */
+      const u0 = r0 + ((bx - ox0) & XM), u1 = r1 + ((bx - ox1) & XM), u2 = r2 + ((bx - ox2) & XM); let e0 = (T0[u0] - thr) | 0, e1 = (T1[u1] - thr) | 0, e2 = (T2[u2] - thr) | 0;
+      if (e0 < 80 && e1 < 80 && e2 < 80) continue;   /* weiter als 48 unter der Schwelle: auch die feine Ebene findet hier nichts */
+      if (e0 < 1) e0 = 1; if (e1 < 1) e1 = 1; if (e2 < 1) e2 = 1;
+      const g0 = H0[u0] + 128, g1 = H1[u1] + 128, g2 = H2[u2] + 128, w8 = lq > 0.33 ? 255 : lq > 0.02 ? (lq * 765) | 0 : 0;
+      let l0 = ((f0 + d0 * fx) * lk) | 0, l1 = ((f1 + d1 * fx) * lk) | 0, l2 = ((f2 + d2 * fx) * lk) | 0; if (l0 > 255) l0 = 255; if (l1 > 255) l1 = 255; if (l2 > 255) l2 = 255;
+      BE[o] = (e0 | (e1 << 8) | (e2 << 16) | (zb << 24)) >>> 0; BG[o] = (g0 | (g1 << 8) | (g2 << 16) | (w8 << 24)) >>> 0; BL[o] = l0 | (l1 << 8) | (l2 << 16);
+      if (!swMix(e0 - 128, e1 - 128, e2 - 128, g0 - 128, g1 - 128, g2 - 128, zb * 0.0625, l0 * 0.01, l1 * 0.01, l2 * 0.01, w8 * (1 / 255))) { B[o] = 256; continue; }
+      const ax = 1 - MX[3], q = 120 / ax; let A8 = (ax * 510 + 0.5) | 0, R8 = (MX[0] * q + 0.5) | 0, G8 = (MX[1] * q + 0.5) | 0, B8 = (MX[2] * q + 0.5) | 0; if (A8 < 1) A8 = 1; if (R8 > 255) R8 = 255; if (G8 > 255) G8 = 255; if (B8 > 255) B8 = 255;
       B[o] = (A8 | (R8 << 8) | (G8 << 16) | (B8 << 24)) >>> 0; } } }
+// Feine Ebene (Prozessor): Ist Punkt o an einer Nebel-Kante (ein Nachbar hat eine andere Deckung)? Dann rechnet swFein je feinem Punkt, sonst gilt SB.b.
+G36.swKante = function (o, x, y, VW, VH) { const B = SB.b, a = B[o] & 255; if (x < 1 || y < 1 || x >= VW - 1 || y >= VH - 1) return true;
+  return (B[o - 1] & 255) !== a || (B[o + 1] & 255) !== a || (B[o - VW] & 255) !== a || (B[o + VW] & 255) !== a || (B[o - VW - 1] & 255) !== a || (B[o - VW + 1] & 255) !== a || (B[o + VW - 1] & 255) !== a || (B[o + VW + 1] & 255) !== a; };
+// Feiner Punkt (u, v in normalen Bildpunkten, Mitte des feinen Punkts) im normalen Punkt o: e und g zwischen den vier Nachbarn interpoliert, dann geschnitten → SW.mx; 0 = kein Nebel
+G36.swFein = function (o, u, v, VW, VH) { const BE = SB.e, BG = SB.g, c = BE[o], l = SB.l[o]; let xa = Math.floor(u - 0.5), ya = Math.floor(v - 0.5); const fx = u - 0.5 - xa, fy = v - 0.5 - ya; let xb = xa + 1, yb = ya + 1; if (xa < 0) xa = 0; if (ya < 0) ya = 0; if (xb >= VW) xb = VW - 1; if (yb >= VH) yb = VH - 1;
+  const o00 = ya * VW + xa, o10 = ya * VW + xb, o01 = yb * VW + xa, o11 = yb * VW + xb, w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy, E0 = BE[o00], E1 = BE[o10], E2 = BE[o01], E3 = BE[o11], G0 = BG[o00], G1 = BG[o10], G2 = BG[o01], G3 = BG[o11];
+  return swMix((E0 & 255) * w00 + (E1 & 255) * w10 + (E2 & 255) * w01 + (E3 & 255) * w11 - 128, ((E0 >> 8) & 255) * w00 + ((E1 >> 8) & 255) * w10 + ((E2 >> 8) & 255) * w01 + ((E3 >> 8) & 255) * w11 - 128, ((E0 >> 16) & 255) * w00 + ((E1 >> 16) & 255) * w10 + ((E2 >> 16) & 255) * w01 + ((E3 >> 16) & 255) * w11 - 128,
+    (G0 & 255) * w00 + (G1 & 255) * w10 + (G2 & 255) * w01 + (G3 & 255) * w11 - 128, ((G0 >> 8) & 255) * w00 + ((G1 >> 8) & 255) * w10 + ((G2 >> 8) & 255) * w01 + ((G3 >> 8) & 255) * w11 - 128, ((G0 >> 16) & 255) * w00 + ((G1 >> 16) & 255) * w10 + ((G2 >> 16) & 255) * w01 + ((G3 >> 16) & 255) * w11 - 128,
+    (c >>> 24) * 0.0625, (l & 255) * 0.01, ((l >> 8) & 255) * 0.01, ((l >> 16) & 255) * 0.01, (BG[o] >>> 24) * (1 / 255)); };
 G36.schwaden = function (P) { if (!SW.an) { SW.buf = null; return; } const t0 = performance.now(); if (!SWT) SWT = swBau(); const mk = swKey; swOrt(P);
-  const { VW, VH, cx, cy, Tm } = P, n = VW * VH, C = SW.c; if (!SB.b || SB.b.length < n) { SB.b = new Uint32Array(Math.ceil(n * 1.2)); SB.key = ''; }
+  const { VW, VH, cx, cy, Tm } = P, n = VW * VH; if (!SB.b || SB.b.length < n) { const m = Math.ceil(n * 1.2); SB.b = new Uint32Array(m); SB.e = new Uint32Array(m); SB.g = new Uint32Array(m); SB.l = new Uint32Array(m); SB.key = ''; SB.neu = 1; }
   const zx = Math.floor(Tm * 0.55), zy = Math.floor(Tm * 0.02), ru = Math.round, O = [zx + ru(7 * Math.sin(Tm * 0.006)), zy + SWZ[0], zx + 9 + ru(8 * Math.sin(Tm * 0.008 + 2)), zy + ru(3 * Math.sin(Tm * 0.005)) + 2 + SWZ[1], zx + 21 + ru(9 * Math.sin(Tm * 0.007 + 4)), zy + ru(3 * Math.sin(Tm * 0.004 + 1)) + 5 + SWZ[2]];   /* Zug: 0,55 Punkte je Sekunde nach rechts, alle Lagen im selben Takt; je Lage leichtes Pendeln */
-  /* Schlüssel: Zug-Schritt und nur grob das Licht – Farbe und Menge werden bei jedem Zug-Schritt (rund alle 1,5 s) ohnehin frisch übernommen */
-  const key = O.join(',') + ',' + ((SW.k * 10 + 0.5) | 0) + ',' + ((SW.day * 8 + 0.5) | 0) + ',' + ((SW.lk * 8 + 0.5) | 0) + ',' + TP[0].toFixed(1);
+  /* Schlüssel: Zug-Schritt und nur grob das Licht – Farbe und Menge werden bei jedem Zug-Schritt (rund alle 1,8 s) ohnehin frisch übernommen */
+  const key = O.join(',') + ',' + ((SW.k * 10 + 0.5) | 0) + ',' + ((SW.day * 8 + 0.5) | 0) + ',' + ((SW.lk * 8 + 0.5) | 0) + ',' + TP[0].toFixed(1) + ',' + ((SW.kd * 20) | 0);
   /* Zug-Schritt oder Lichtschritt: in drei Bändern über drei Bilder (1 Punkt Versatz für zwei Bilder sieht man nicht) – keine Spitze. Foto, erster Lauf, neue Welt: alles sofort. */
-  let voll = 0; const bh = Math.ceil(VH / 3);
-  if (SB.neu || mk !== swKey || P.ganz || SB.vw !== VW || SB.vh !== VH || (key !== SB.key && SB.pend < VH)) { swRect(P, 0, 0, VW, VH, O); SB.voll++; SW.v++; voll = 1; SB.pend = VH; }
+  let voll = 0, neu = 0; const bh = Math.ceil(VH / 3);
+  if (SB.neu || mk !== swKey || P.ganz || SB.vw !== VW || SB.vh !== VH || (key !== SB.key && SB.pend < VH)) { swRect(P, 0, 0, VW, VH, O); SB.voll++; neu = 1; voll = 1; SB.pend = VH; }
   else { if (cx !== SB.cx || cy !== SB.cy) { const dx = SB.cx - cx, dy = SB.cy - cy;   /* Schwenk: verschieben, nur den neuen Rand rechnen */
       if (Math.abs(dx) >= VW || Math.abs(dy) >= VH) { swRect(P, 0, 0, VW, VH, O); voll = 1; SB.pend = VH; }
-      else { const d = dy * VW + dx, B = SB.b; if (d > 0) B.copyWithin(d, 0, n - d); else if (d < 0) B.copyWithin(0, -d, n);
+      else { const d = dy * VW + dx; for (const B of [SB.b, SB.e, SB.g, SB.l]) { if (d > 0) B.copyWithin(d, 0, n - d); else if (d < 0) B.copyWithin(0, -d, n); }
         if (dy > 0) swRect(P, 0, 0, VW, dy, O); else if (dy < 0) swRect(P, 0, VH + dy, VW, VH, O);
         const ya = dy > 0 ? dy : 0, yb = dy < 0 ? VH + dy : VH; if (dx > 0) swRect(P, 0, ya, dx, yb, O); else if (dx < 0) swRect(P, VW + dx, ya, VW, yb, O);
         if (SB.pend < VH) SB.pend = Math.max(0, Math.min(VH, SB.pend + dy)); }
-      SW.v++; }
-    if (key !== SB.key) { SB.pend = 0; SB.voll++; }
-    if (SB.pend < VH && !voll) { const e = Math.min(VH, SB.pend + bh); swRect(P, 0, SB.pend, VW, e, O); SB.pend = e; SW.v++; } }
+      SW.gen++; }
+    if (key !== SB.key) { SB.pend = 0; SB.voll++; SW.wk = key + ' <- ' + SB.key; }
+    if (SB.pend < VH && !voll) { const e = Math.min(VH, SB.pend + bh); swRect(P, 0, SB.pend, VW, e, O); SB.pend = e; neu = 1; } }
   SB.vw = VW; SB.vh = VH;
-  if (SB.dr.length) { if (!voll) { const D = SB.dr; for (let q = 0; q < D.length; q += 4) { const xa = Math.max(0, D[q] - cx), ya = Math.max(0, D[q + 1] - cy - 8), xb = Math.min(VW, D[q + 2] - cx + 1), yb = Math.min(VH, D[q + 3] - cy + 1); if (xb > xa && yb > ya) { swRect(P, xa, ya, xb, yb, O); SW.v++; } } } SB.dr.length = 0; }
-  SB.neu = 0; SB.key = key; SB.cx = cx; SB.cy = cy; SW.buf = SB.b; SB.n++;
+  if (SB.dr.length) { if (!voll) { const D = SB.dr; for (let q = 0; q < D.length; q += 4) { const xa = Math.max(0, D[q] - cx), ya = Math.max(0, D[q + 1] - cy - 8), xb = Math.min(VW, D[q + 2] - cx + 1), yb = Math.min(VH, D[q + 3] - cy + 1); if (xb > xa && yb > ya) { swRect(P, xa, ya, xb, yb, O); neu = 1; } } } SB.dr.length = 0; }
+  if (neu) { SW.v++; SW.gen++; }   /* v: Inhalt neu (feine Ebene rechnet Nebel-Punkte nach) · gen: Puffer geändert, auch nur verschoben (Grafikkarte lädt neu hoch) */
+  SB.neu = 0; SB.key = key; SB.cx = cx; SB.cy = cy; SW.buf = SB.b; SW.be = SB.e; SW.bg = SB.g; SW.bl = SB.l; SB.n++;
   const ms = performance.now() - t0; SW.ms = SW.ms * 0.95 + ms * 0.05; SW.sum += ms; SW.nb++; if (ms > SW.max) SW.max = ms; };
 // Stufen für Figuren und Autos (Höhe über dem Boden): 0 = wie Boden, 1 = Fuß (alle drei Lagen), 2 = Knie (zwei), 3 = Hüfte (eine), 4 = darüber (frei)
 G36.swZT = new Float32Array([1, 1, 0.62, 0.3, 0]);
