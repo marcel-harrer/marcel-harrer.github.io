@@ -1260,7 +1260,7 @@ function renderIn(dt) {
   const S = SIM.S, cx = Math.round(cam.x), cy = Math.round(cam.y), Tm = SIM.clockT;
   const amb = F.amb, sun = F.sun, lamp = F.lamp, emiK = F.emiK, wetAmt = 0.25 + 0.75 * F.wet0;   // 28-WINTER: Pfützen nur bei echter Nässe
   const ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = lamp / LSC, ie = emiK / ESC;
-  const skyR = ar * 0.32 + sun[0] * 0.035, skyG = ag * 0.36 + sun[1] * 0.035, skyB = ab * 0.48 + sun[2] * 0.04;
+  const g36s = F.spiegel /* 36-GRAFIK: Abendhimmel im Wasser */, skyR = g36s ? g36s[0] : ar * 0.32 + sun[0] * 0.035, skyG = g36s ? g36s[1] : ag * 0.36 + sun[1] * 0.035, skyB = g36s ? g36s[2] : ab * 0.48 + sun[2] * 0.04;
   if (F.rain) for (let q = 0; q < 63; q++) RIP[q] = 0.8 + 0.2 * Math.sin(Math.hypot(q % 9 - 4, ((q / 9) | 0) - 3) * 2.2 - Tm * 9);
   NOF.fill(0); let _t = performance.now(); const PR = (k) => { const n = performance.now(); PROF[k] = (PROF[k] || 0) * 0.95 + (n - _t) * 0.05; PRAW[k] = n - _t; /* 31-PERF */ _t = n; };
   // 1) statische Welt – fertig beleuchtet zwischengespeichert, solange Kamera, Licht (fein gestuft) und gebackene Welt gleich bleiben; nur Wasser wird je Bild neu berechnet

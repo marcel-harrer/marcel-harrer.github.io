@@ -67,11 +67,11 @@ G36.wiese = function (G, X, Y, sx, sy, GK, rq, fw, terr) {
     let f = 1; if (hh > 0.5) f = ph === 0 ? 1.16 : ph === 1 ? 1.08 : ph === 2 ? 1.0 : ph === 3 ? 0.95 : 0.9; else if (hh < 0.12) f = 0.9;
     f = 1 + (f - 1) * stark; c = mulc(c, f * (0.975 + q1 * 0.05)); h = 0.1 + (f - 0.9) * 1.2;
     if (bu > 0.2 && hh > 0.86 && ph === 0) { c = mixc(c, trock > 0.4 ? W_.stroh : W_.spitze, 0.55); h = 0.9; } }
-  else { c = mulc(c, 0.965 + q1 * 0.07); h = q1 * 0.2; if (bu > 0.25 && q1 > 0.8 && (py & 1)) { c = mixc(c, trock > 0.4 ? W_.stroh : W_.spitze, 0.42); h = 0.6; } else if (bu > 0.25 && q1 < 0.14) c = mulc(c, 0.9); }
+  else { c = mulc(c, 0.965 + q1 * 0.07); h = q1 * 0.2; if (bu > 0.2 && q1 > 0.74 && (py & 1)) { c = mixc(c, trock > 0.4 ? W_.stroh : W_.spitze, 0.42); h = 0.6; } else if (bu > 0.25 && q1 < 0.14) c = mulc(c, 0.9); }
   // Blumen in Grüppchen, eine Farbe je Grüppchen
   const bl = trock > 0.5 ? 0 : gruppe(X, Y, 31, 0.27, 3.2, 6.5, 391);
   if (bl > 0) { const art = (GR.id * 3) | 0, fc = art === 0 ? C.fl[0] : art === 1 ? C.fl[1] : C.fl[2], zx = Math.floor(X / 1.5), zy = Math.floor(Y / 1.5), fh = hash(zx, zy, 392);
-    if (fh < 0.04 + bl * 0.3) { const mx = (zx + 0.5) * 1.5, my = (zy + 0.5) * 1.5;
+    if (fh < 0.07 + bl * 0.42) { const mx = (zx + 0.5) * 1.5, my = (zy + 0.5) * 1.5;
       if (k > 1) { const dx = Math.round((X - Y - mx + my) * k), dy = Math.round(((X + Y - mx - my) / 2) * k), m = Math.abs(dx) + Math.abs(dy);
         if (m <= 1) { c = m === 0 ? (art === 0 ? C.fl[1] : mulc(fc, 1.12)) : mulc(fc, dy > 0 ? 0.8 : 0.98); h = 1.3; G.sp = 0.1; } else if (dx === 0 && dy > 1 && dy < 4) c = mulc(c, 0.82); }
       else if (Math.abs(X - Y - mx + my) < 0.5 && Math.abs((X + Y - mx - my) / 2) < 0.5) { c = mulc(fc, 0.86 + q1 * 0.12); h = 1.3; G.sp = 0.1; } } }
@@ -162,7 +162,7 @@ const TAG = [
   K(0.42, '#fff0d6', 2.15, '#9aaec4', 0.92, 0.07, 0.30, 1.20, 0.05, '#c4ced4'),   // Mittag: warm und klar
   K(0.62, '#ffeccc', 2.15, '#98aac2', 0.92, 0.07, 0.30, 1.20, 0.00, '#c8ccd0'),
   K(0.69, '#ffcf8c', 2.35, '#8f97c0', 0.92, 0.14, 0.42, 1.20, 0.10, '#e4c8a4'),   // später Nachmittag
-  K(0.735, '#ffa850', 2.55, '#8a88c2', 0.98, 0.55, 0.85, 1.30, 0.24, '#f4c49c'),  // goldener Abend, blau-violette Schatten
+  K(0.735, '#ffa850', 2.55, '#8a88c2', 0.98, 0.55, 0.85, 1.30, 0.13, '#f4c49c'),  // goldener Abend, blau-violette Schatten
   K(0.775, '#ff7a52', 1.35, '#6468b0', 0.80, 0.85, 1.05, 1.36, 0.45, '#b88ca0'),  // Sonnenuntergang
   K(0.815, '#8a7ac0', 0.42, '#3f4f9c', 0.92, 1.10, 1.22, 1.58, 0.60, '#4a5890'),  // blaue Stunde
   K(0.87, '#6f86c4', 0.30, '#2e3c78', 0.80, 1.15, 1.25, 1.75, 0.55, '#2a3a64'),
@@ -180,6 +180,7 @@ G36.licht = function (F, time) { if (!G36.teile.licht) return F;
   F.sun = [T.s[0] * rk, T.s[1] * rk, T.s[2] * rk];
   const gr = (T.h[0] + T.h[1] + T.h[2]) / 3 * 0.9, w = F.wet * 0.45 * F.day; F.amb = [(T.h[0] + (gr - T.h[0]) * w) * sb, (T.h[1] + (gr - T.h[1]) * w) * sb, (T.h[2] + (gr - T.h[2]) * w) * sb];
   F.lamp = T.lampe + F.wet * 0.12 * (1 - F.dark); F.emiK = T.fenster; F.exp = T.bel + F.wet * 0.15;
+  F.spiegel = [T.nf[0] * 0.34 + T.h[0] * 0.2, T.nf[1] * 0.34 + T.h[1] * 0.2, T.nf[2] * 0.36 + T.h[2] * 0.24];   /* Himmel im Wasser */
   F.g36 = T; F.g36k = 'g' + Math.round(T.tq * 720); return F; };
 // Schlagschatten weich: drei Strahlen, leicht gefächert (nur beim Backen). sh = shadow aus render.js
 const FA = 0.085;
@@ -213,7 +214,7 @@ function wasserNah(api) { const k = (window.SIM && SIM.terVer) + '|' + api.FW4; 
 function dunstZelle(X, Y, wn, menge) { const s = vnoise(X * 0.0075 + 3, Y * 0.0095, 377), f = vnoise(X * 0.03, Y * 0.036, 378);
   const senke = sm((s - 0.52) / 0.22) * (0.75 + f * 0.5), w = wn * (1 / 255);
   const breit = menge > 0.6 ? (menge - 0.6) * 1.1 * (0.5 + f * 0.6) : 0;   // morgens liegt er fast überall
-  return clamp((senke * 0.85 + w * w * 1.15 + breit) * menge * 1.7 - 0.06, 0, 0.9); }
+  return clamp((senke * 0.85 * clamp((menge - 0.3) * 3, 0, 1) + w * w * 1.15 + breit) * menge * 1.7 - 0.06, 0, 0.9); }
 // Kartenrand: Schicht-Ton je Welt-Punkt (0 = Nebel hell … 1 = Umriss dunkel), fest in der Welt, auf Vorrat gemerkt
 const RP = 30;
 function randTon(bx, by) {
@@ -221,9 +222,9 @@ function randTon(bx, by) {
     const wob = (vnoise(bx * 0.009 + n * 3.7, n * 1.3, 401) - 0.5) * 34 + (vnoise(bx * 0.04, n * 2.1, 402) - 0.5) * 9, kamm = n * RP + wob;
     const zw = 7 + ((hash(n, 3, 403) * 4) | 0), zc = Math.floor((bx + n * 5) / zw), th = hash(zc, n, 404), wald = vnoise(bx * 0.013 + n * 9, n, 405) > 0.38;
     let baum = 0; if (wald && th > 0.25) { const dx = Math.abs(bx + n * 5 - (zc + 0.5) * zw), hh = 7 + th * 11, r = dx / (zw * 0.52); if (r < 1) { const stufe = Math.floor((1 - r) * 3.999) / 3; baum = hh * (0.25 + 0.75 * stufe) * (1 - r * 0.25); } }
-    const d = by - (kamm - baum); if (d < 0) continue;
-    const tief = d / (RP * 1.25);   // unten im Tal sammelt sich Nebel
-    return clamp((1 - sm(tief)) * (0.6 + 0.4 * hash(n, 7, 406)), 0, 1); }
+    if (by < kamm - baum) continue;
+    const tief = Math.max(0, by - kamm) / (RP * 1.15);   // unter dem Kamm sammelt sich Nebel; die Bäume selbst sind ein Ton
+    return clamp((1 - sm(tief)) * (0.62 + 0.38 * hash(n, 7, 406)), 0, 1); }
   return 0; }
 const TP = new Float32Array(16 * 3);
 function randFarbe(F, T) { const nf = T.nf, hell = 0.2 + F.day * 0.62, sil = F.day > 0.5 ? [0.30, 0.40, 0.42] : [0.10, 0.13, 0.24];
@@ -237,7 +238,7 @@ G36.welt = function (api) { const t0 = performance.now();
   if (teile.rand && (!RT || RT.length !== N)) { RT = new Uint8Array(N); RN = new Uint8Array(N); }
   const WPm = teile.nebel ? wasserNah(api) : null, menge = teile.nebel ? T.dunst * (0.55 + 0.45 * (SIM.fogK == null ? 1 : SIM.fogK)) : 0;
   randFarbe(F, T);
-  const hellN = 0.2 + F.day * 0.62, nfr = T.nf[0] * hellN, nfg = T.nf[1] * hellN, nfb = T.nf[2] * hellN, lk16 = F.lamp * 0.2;
+  const hellN = 0.2 + F.day * 0.62, nfr = T.nf[0] * hellN, nfg = T.nf[1] * hellN, nfb = T.nf[2] * hellN, lk16 = F.lamp * 0.06;
   const gx0 = Math.floor(cx / 4), gy0 = Math.floor(cy / 4), gx1 = Math.floor((cx + VW - 1) / 4), gy1 = Math.floor((cy + VH - 1) / 4);
   const dz = (gx, gy) => { if (!menge) return 0; const sx = gx * 4 - OX, sy = gy * 4 - OY, X = sy + sx / 2, Y = sy - sx / 2, inn = gx >= 0 && gy >= 0 && gx < FW4 && gy < FH4; return dunstZelle(X, Y, inn ? WPm[gy * FW4 + gx] : 0, menge); };
   const lkz = (gx, gy) => gx >= 0 && gy >= 0 && gx < FW4 && gy < FH4 ? LKM[gy * FW4 + gx] : 1;
@@ -256,15 +257,16 @@ G36.welt = function (api) { const t0 = performance.now();
               let ton = RT[wi]; if (!ton) ton = RT[wi] = 1 + (randTon(bx, by) * 15 + bay(bx, by) * 0.999 | 0); ton--; if (ton > 15) ton = 15;
               const qv = lk + (rn / 255 - 0.5) * 0.5 * (kd ? 1 : 0) + ton * 0.012;
               if (qv > 0.62 || !kd) { const p3 = ton * 3; fR[o] = TP[p3]; fG[o] = TP[p3 + 1]; fB[o] = TP[p3 + 2]; NOF[o] = 1; merk(o, kd ? DEP[wi] : 0); continue; }
-              if (qv > 0.2) { const a = (qv - 0.2) / 0.42, aq = a < 0.25 ? 0.2 : a < 0.5 ? 0.4 : a < 0.75 ? 0.6 : 0.8; { let hk = 1; if (kd === 2) { const z = DEP[wi] / 3 - (by - OY) / 1.5; hk = z < 3 ? 1 : z > 26 ? 0.15 : 1 - (z - 3) / 27; } const a2 = Math.min(1, aq * hk); fR[o] += (TP[0] - fR[o]) * a2; fG[o] += (TP[1] - fG[o]) * a2; fB[o] += (TP[2] - fB[o]) * a2; } } } }
+              if (qv > 0.34) { const a = (qv - 0.34) / 0.28, aq = a < 0.25 ? 0.2 : a < 0.5 ? 0.4 : a < 0.75 ? 0.6 : 0.8; { let hk = 1; if (kd === 2) { const z = DEP[wi] / 3 - (by - OY) / 1.5; hk = z < 3 ? 1 : z > 26 ? 0.15 : 1 - (z - 3) / 27; } const a2 = Math.min(1, aq * hk); fR[o] += (TP[0] - fR[o]) * a2; fG[o] += (TP[1] - fG[o]) * a2; fB[o] += (TP[2] - fB[o]) * a2; } } } }
           // Bodennebel
           if (hatD && kd) { let d = (d00 + (d10 - d00) * fx) * (1 - fy) + (d01 + (d11 - d01) * fx) * fy; if (d < 0.02) continue;
             if (kd === 2) { const z = DEP[wi] / 3 - (by - OY) / 1.5; if (z > 0) d *= z >= 31 ? 0 : HT[(z * 2) | 0]; }
-            const aq = d < 0.13 ? 0 : d < 0.3 ? 0.17 : d < 0.5 ? 0.3 : d < 0.7 ? 0.42 : 0.54; if (aq <= 0) continue;   /* Schwaden in klaren Stufen statt Raster-Geflimmer */
+            { const st = vnoise(bx * 0.021, by * 0.105, 421) * 0.65 + vnoise(bx * 0.05 + 7, by * 0.26, 422) * 0.35; d *= 0.15 + 1.75 * sm((st - 0.3) / 0.45); if (kd === 3) d *= 0.4; }
+            const aq = d < 0.14 ? 0 : d < 0.3 ? 0.2 : d < 0.5 ? 0.34 : d < 0.72 ? 0.47 : 0.6; if (aq <= 0) continue;   /* Schwaden in klaren Stufen statt Raster-Geflimmer */
             fR[o] += (lr - fR[o]) * aq; fG[o] += (lg - fG[o]) * aq; fB[o] += (lb - fB[o]) * aq; } } } }
     Z.copyWithin(0, nx * 2, nx * 3); Z.copyWithin(nx, nx * 3, nx * 4); }
   // ---- Lichtkegel der Laternen im Dunst ----
-  if (teile.nebel && F.lamp > 0.25) { const st = (F.lamp - 0.25) * (0.16 + menge * 0.5);
+  if (teile.nebel && F.lamp > 0.25) { const st = (F.lamp - 0.25) * (0.12 + menge * 0.3);
     for (const L of LIGHTS) { if (L.kind !== 'lamp' || L.Z < 9 || L.Z > 30) continue; const [sx, sy] = toScreen(L.X, L.Y, L.Z), x0 = Math.round(sx - cx), y0 = Math.round(sy - cy), hh = Math.round(L.Z); if (x0 < -20 || x0 > VW + 20 || y0 < -hh - 10 || y0 > VH + 4) continue;
       const rb = 11, c = L.c, m0 = Math.max(c[0], c[1], c[2], 0.01), c0 = c[0] / m0 * st, c1 = c[1] / m0 * st, c2 = c[2] / m0 * st;
       for (let j = 1; j <= hh + 5; j++) { const y = y0 + j; if (y < 0 || y >= VH) continue; const tt = Math.min(1, j / hh), halb = j <= hh ? 1.5 + (rb - 1.5) * tt : Math.sqrt(Math.max(0, 1 - ((j - hh) / 5.5) ** 2)) * rb, stz = j <= hh ? 0.4 + 0.6 * tt : 1;
@@ -273,7 +275,7 @@ G36.welt = function (api) { const t0 = performance.now();
   if (teile.rauch) { const am = F.amb, su = F.sun, hl = [am[0] * 1.5 + su[0] * 0.42 + 0.02, am[1] * 1.5 + su[1] * 0.42 + 0.02, am[2] * 1.5 + su[2] * 0.42 + 0.03], sl = [am[0] * 1.25 + su[0] * 0.1 + 0.01, am[1] * 1.25 + su[1] * 0.1 + 0.01, am[2] * 1.3 + su[2] * 0.1 + 0.02], links = A.SUN[0] - A.SUN[1] < 0 ? -1 : 1;
     for (const p of vparts) { if (p.k !== 'smoke' || p.fog) continue; if (!p.g) p.g = [Math.random(), Math.random(), Math.random(), Math.random()];
       const [sx, sy] = toScreen(p.x, p.y, p.z), a = p.t / p.life, px = Math.round(sx - cx), py = Math.round(sy - cy); if (px < -12 || py < -12 || px > VW + 12 || py > VH + 12) continue;
-      const R = (p.steam ? 1.4 : 1.6) + Math.min(1, a * 1.6) * (p.steam ? 2.6 : 3.6), dicht = a < 0.1 ? a / 0.1 + 0.4 : a < 0.6 ? 1.6 : 1.6 - (a - 0.6) / 0.4 * 1.6, grau = p.steam ? 1.05 : 0.8;
+      const R = (p.steam ? 1.4 : 1.6) + Math.min(1, a * 1.6) * (p.steam ? 2.6 : 3.6), dicht = a < 0.1 ? a / 0.1 + 0.4 : a < 0.6 ? 1.6 : 1.6 - (a - 0.6) / 0.4 * 1.6, grau = p.steam ? 1.0 : 0.72;
       for (let b = 0; b < 3; b++) { const bxp = px + Math.round((p.g[b] - 0.5) * R * 1.5 + (b - 1) * R * 0.55), byp = py + Math.round((p.g[(b + 1) & 3] - 0.5) * R * 0.9 - (b === 1 ? R * 0.35 : 0)), r = R * (b === 1 ? 1 : 0.72), r2 = r * r, ri = Math.ceil(r);
         for (let y = -ri; y <= ri; y++) { const Y = byp + y; if (Y < 0 || Y >= VH) continue; for (let x = -ri; x <= ri; x++) { const X = bxp + x; if (X < 0 || X >= VW) continue; const dd = x * x + y * y * 1.25; if (dd > r2) continue;
             if (bay(X + cx, Y + cy) >= dicht * (1.15 - dd / r2 * 0.45)) continue;
