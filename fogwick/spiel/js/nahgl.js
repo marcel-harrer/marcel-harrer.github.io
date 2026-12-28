@@ -18,10 +18,10 @@
 const game = document.getElementById('game'); if (!game) return;
 const coarse = () => !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
 let FEST = /[?&]gl=1\b/.test(location.search) ? true : /[?&]gl=0\b/.test(location.search) ? false : null, AUTO = coarse(), WANT = FEST === null ? AUTO : FEST; const SOFT = /[?&]gl=auto\b/.test(location.search);
-let DEAD = '', LOST = false, fails = 0;
+let DEAD = '', LOST = false, fails = 0, lostN = 0, wiederT = -1e9, ZUV = null;
 let cv = null, gl = null, R = null;   /* R = alles, was am Kontext hängt (Programme, Texturen) */
 let drew = false, shown = false, frameN = 0;
-const ST = { frames: 0, ms: 0, up: 0, tC: 0, tV: 0, tB: 0, upS: 0, upW: 0, passA: 0, chunksUp: 0, layers: 0, bytes: 0, fallback: '', lost: 0 };
+const ST = { frames: 0, ms: 0, up: 0, tC: 0, tV: 0, tB: 0, upS: 0, upW: 0, passA: 0, chunksUp: 0, layers: 0, bytes: 0, fallback: '', lost: 0, neu: 0, leinw: 0 };
 const WSD4 = 1 / 16383.75;
 
 // ---------- Shader ----------
@@ -32,7 +32,8 @@ precision highp float; precision highp int; precision highp sampler2D; precision
 `;
 // Durchgang A: je normalem Bildpunkt (Ausschnitt der Welt-Puffer)
 const FSA = HEAD + `
-uniform sampler2D tKIND, tSKY, tSUNB, tALB, tEMI, tNRM, tSNW;
+uniform sampler2D tKIND, tSKY, tSUNB, tALB, tEMI, tNRM, tSNW, tRO;
+uniform float uRO;   /* 36-GRAFIK: 1 = Maske des Kartenrands (G36.ro) gilt */
 uniform usampler2D tLD, tWR, tWG, tWB, tWV;
 uniform vec3 uAmb, uSun, uSNA, uSunV;
 uniform vec4 uQ;   /* il, ie, sl, okv */
@@ -50,7 +51,7 @@ void main() {
   if (float(texelFetch(tWV, p, 0).r) >= uQ.w) { vec3 w = vec3(float(texelFetch(tWR, p, 0).r), float(texelFetch(tWG, p, 0).r), float(texelFetch(tWB, p, 0).r)) * ${WSD4}; S = w * w; }
   vec3 n = texelFetch(tNRM, p, 0).rgb;
   float nlb = dot(n, uSunV), shv = nlb > 0.04 ? min(1.0, sdn / nlb) : 0.6, A0 = sky / (0.55 + 0.45 * n.z);
-  o0 = vec4(S - b0, A0); o1 = vec4(L, shv); o2 = vec4(S, kind > 0.0 ? 1.0 : 0.0); o3 = vec4(sky, sdn, sq, v);
+  o0 = vec4(S - b0, A0); o1 = vec4(L, shv); o2 = vec4(S, kind > 0.0 && (uRO < 0.5 || texelFetch(tRO, p, 0).r == 0.0) ? 1.0 : 0.0); o3 = vec4(sky, sdn, sq, v);
 }`;
 // Durchgang B: je feinem Bildpunkt
 const FSB = HEAD + `
@@ -134,30 +135,34 @@ function prog(vs, fs, names) {
   return { p, U, names };
 }
 // ---------- Texturen ----------
-function tex2(ifmt, fmt, type, w, h) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, ifmt, w, h);
+function tex2(ifmt, fmt, type, w, h) { ST.neu++; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, ifmt, w, h);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   return { t, fmt, type, w, h }; }
-function tex3(ifmt, w, n) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, ifmt, w, w, n);
+function tex3(ifmt, w, n) { ST.neu++; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, ifmt, w, w, n);
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   return t; }
 function del(o) { if (!o) return; for (const k in o) { const t = o[k]; if (t) gl.deleteTexture(t.t || t); } }
 // Ausschnitt (cx, cy, w×h) aus einem Welt-Feld der Breite W hochladen – ohne JS-Schleife
-function upWin(T, arr, W, cx, cy) { gl.bindTexture(gl.TEXTURE_2D, T.t); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, W); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, cx); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, cy); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, T.w, T.h, T.fmt, T.type, arr); }
-function upAll(T, arr) { gl.bindTexture(gl.TEXTURE_2D, T.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, T.w, T.h, T.fmt, T.type, arr); }
+// Texturen sind auf Vorrat größer (64er-Raster, wachsen nur) – gebraucht wird die Ecke w×h. So legt Fingerzoom nicht in jedem Bild alles neu an.
+const vorrat = (alt, w, r) => (w <= alt ? alt : Math.ceil(w / r) * r);
+function upWin(T, arr, W, cx, cy) { gl.bindTexture(gl.TEXTURE_2D, T.t); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, W); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, cx); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, cy); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, R.vw, R.vh, T.fmt, T.type, arr); }
+function upAll(T, arr, w, h) { gl.bindTexture(gl.TEXTURE_2D, T.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, T.fmt, T.type, arr); }
 const flat0 = () => { gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); };
 function bind(P, tex) { gl.useProgram(P.p); P.names.forEach((nm, i) => { const t = tex[nm]; if (!t) return; gl.activeTexture(gl.TEXTURE0 + i); if (t.t) gl.bindTexture(gl.TEXTURE_2D, t.t); else gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); }); gl.activeTexture(gl.TEXTURE0 + 15); }
 
 // ---------- Start / Ende ----------
-const NA = ['tKIND', 'tSKY', 'tSUNB', 'tALB', 'tEMI', 'tNRM', 'tSNW', 'tLD', 'tWR', 'tWG', 'tWB', 'tWV'];
+const NA = ['tKIND', 'tSKY', 'tSUNB', 'tALB', 'tEMI', 'tNRM', 'tSNW', 'tLD', 'tWR', 'tWG', 'tWB', 'tWV', 'tRO'];
 const NB = ['tA0', 'tA1', 'tA2', 'tA3', 'tFR', 'tFG', 'tFB', 'tNOF', 'tMASK', 'tFOG', 'tBLO', 'tMAP', 'tCR', 'tCS', 'tCE'];
 const NS = ['tKIND', 'tDEP'];
-function kill(why, leise) { DEAD = why || 'aus'; ST.fallback = DEAD; hideCv(); if (cv && cv.parentNode) cv.remove(); if (why && !leise) console.warn('NAHGL aus, zurück auf 2D:', why); }
+// Speicher der Grafikkarte wirklich freigeben (Texturen und Leinwand); wird sie wieder gebraucht, legt init() alles neu an
+function leeren() { hideCv(); const g0 = gl, r = R; if (g0) { try { if (r && !g0.isContextLost()) { for (const o of [r.W, r.A, r.V, r.F, r.C, r.M]) del(o); g0.deleteBuffer(r.sbuf); g0.deleteFramebuffer(r.fbo); } const e = g0.getExtension('WEBGL_lose_context'); const c = cv; cv = null; gl = null; R = null; LOST = false; if (c) { if (c.parentNode) c.remove(); if (e && !g0.isContextLost()) e.loseContext(); c.width = c.height = 1; } } catch (e) { cv = null; gl = null; R = null; } } drew = false; Q0 = null; FVN = new Uint32Array(0); u8c = u8b = null; }
+function kill(why, leise) { DEAD = why || 'aus'; ST.fallback = DEAD; leeren(); if (why && !leise) console.warn('NAHGL aus, zurück auf 2D:', why); }
 function build() {   /* alles am Kontext neu anlegen (Start und nach „Kontext wieder da“) */
   R = null;
   if (gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS) < 16 || gl.getParameter(gl.MAX_DRAW_BUFFERS) < 4) throw new Error('zu wenige Textur-Plätze/Zielbilder');
   const f32 = !!gl.getExtension('EXT_color_buffer_float'), f16 = f32 || !!gl.getExtension('EXT_color_buffer_half_float'); if (!f16) throw new Error('keine Kommazahl-Zielbilder');
   const r = { f32, PA: prog(VS, FSA, NA), PB: prog(VS, FSB, NB), PS: prog(VSS, FSS, NS), W: null, A: null, V: null, F: null, C: null, M: null, fbo: gl.createFramebuffer(), vao: gl.createVertexArray(), vaoS: gl.createVertexArray(), sbuf: gl.createBuffer(), scap: 0,
-    vw: 0, vh: 0, fw: 0, fh: 0, mw: 0, mh: 0, cd: 0, nl: 0, L: [], keyS: '', keyW: '', keyU: '', ageA: 0, maxL: gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS), maxT: gl.getParameter(gl.MAX_TEXTURE_SIZE), chk: 3 };
+    vw: 0, vh: 0, tw: 0, th: 0, fw: 0, fh: 0, mw: 0, mh: 0, gt: -1e9, cd: 0, nl: 0, L: [], keyS: '', keyW: '', keyU: '', ageA: 0, maxL: gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS), maxT: gl.getParameter(gl.MAX_TEXTURE_SIZE), chk: 3 };
   gl.bindVertexArray(r.vaoS); gl.bindBuffer(gl.ARRAY_BUFFER, r.sbuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 20, 0); gl.vertexAttribDivisor(0, 1); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 20, 16); gl.vertexAttribDivisor(1, 1); gl.bindVertexArray(null);
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.clearColor(0, 0, 0, 0);
   const dbg = gl.getExtension('WEBGL_debug_renderer_info'); r.gpu = String((dbg && gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '?');
@@ -166,8 +171,8 @@ function build() {   /* alles am Kontext neu anlegen (Start und nach „Kontext 
 function init() {
   if (gl) return true;
   cv = document.createElement('canvas'); cv.id = 'nahgl'; cv.style.cssText = 'position:fixed;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none;display:none';
-  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); LOST = true; R = null; ST.lost++; hideCv(); if (ST.lost >= 4) kill('Kontext zu oft verloren'); }, false);   /* iPhone: Kontext weg → still 2D, bis er wieder da ist */
-  cv.addEventListener('webglcontextrestored', () => { if (DEAD) return; try { build(); LOST = false; fails = 0; } catch (e) { kill(String(e && e.message || e)); } }, false);
+  const c = cv; c.addEventListener('webglcontextlost', e => { e.preventDefault(); if (cv !== c) return; LOST = true; R = null; ST.lost++; hideCv(); if (performance.now() - wiederT > 60000) lostN = 0; if (++lostN >= 4) kill('Kontext zu oft verloren'); }, false);   /* iPhone: Kontext weg → still 2D, bis er wieder da ist; nach 60 s stabilem Betrieb zählt es wieder von vorn */
+  c.addEventListener('webglcontextrestored', () => { if (cv !== c || DEAD) return; try { build(); LOST = false; fails = 0; wiederT = performance.now(); } catch (e) { kill(String(e && e.message || e)); } }, false);
   try { gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' }); } catch (e) { gl = null; }
   if (!gl) { kill('kein WebGL2'); return false; }
   try { build(); } catch (e) { kill(String(e && e.message || e)); return false; }
@@ -180,8 +185,8 @@ function hideCv() { if (cv && shown) { cv.style.display = 'none'; shown = false;
 // Kachel = CD×CD × (4 + 2 + 4) Byte. Handy: höchstens 16 MB Kacheln (K=2: 96 Stück), PC: 64 MB (K=2: 390 Stück).
 // Dazu Bildausschnitte (31 Byte je normalem Bildpunkt), 4 Zwischenbilder (je 16 Byte) und das Bild selbst: am Handy zusammen < 30 MB.
 const capBytes = () => (coarse() ? 16 : 64) * 1048576;
-function layersFor(need, CD) { const per = CD * CD * 10, max = Math.min(R.maxL, 1024, Math.floor(capBytes() / per)); if (need > max) return 0; return Math.min(max, Math.max(need + 8, Math.ceil(need * 1.25))); }
-function sizeNow() { if (!R) return 0; let b = R.nl * R.cd * R.cd * 10 + R.vw * R.vh * (31 + 4 * (R.f32 ? 16 : 8) + 14) + R.fw * R.fh * 20 + R.mw * R.mh * 4; if (cv) b += cv.width * cv.height * 8; return b; }
+function layersFor(need, CD) { const per = CD * CD * 10, max = Math.min(R.maxL, 1024, Math.floor(capBytes() / per)); if (need > max) return 0; return Math.min(max, Math.max(need + 8, Math.ceil(need * 1.25), CD <= 128 ? 64 : 0));   /* gleich Platz für den ganz weiten Zoom – Neuanlegen heißt alle Kacheln neu hochladen */ }
+function sizeNow() { if (!R) return 0; let b = R.nl * R.cd * R.cd * 10 + R.tw * R.th * (32 + 4 * (R.f32 ? 16 : 8) + 14) + R.fw * R.fh * 20 + R.mw * R.mh * 4; if (cv) b += cv.width * cv.height * 8; return b; }
 
 // ---------- ein Bild ----------
 let Q0 = null, FVN = new Uint32Array(0), fvS = 1, SH = new Float32Array(0), MAPB = new Uint8Array(0), u8c = null, u8b = null;
@@ -189,25 +194,30 @@ function draw(Q) {
   const P = Q.P, K = Q.K, CD = Q.CD, VW = P.VW, VH = P.VH, W = P.W, H = P.H, cx = Q.cx, cy = Q.cy, VT = Q.VT, vtW = Q.vtW, vtH = Q.vtH, F = P.F, WS = P.WS, fogD = P.fogD, fw = P.fw, fh = P.fh;
   if (!F || !WS || !WS.r || !fogD) return false;
   if (cx < 0 || cy < 0 || cx + VW > W || cy + VH > H) return miss('Rand');
-  const OW = VW * K, OH = VH * K; if (OW > R.maxT || OH > R.maxT || CD > R.maxT) return miss('Bild zu groß');
+  const OW = VW * K, OH = VH * K; if (OW > R.maxT || OH > R.maxT || CD > R.maxT) { ZUV = { n: 0, a: VW * VH }; return miss('Bild zu groß'); }
   const t0 = performance.now();
   // 1) Kachel-Stapel: genug Platz? (sonst 2D für dieses Bild)
   const need = vtW * vtH;
-  if (CD !== R.cd || need > R.nl) { const n = layersFor(need, CD); if (!n) return miss('zu viele Kacheln (' + need + ')'); del(R.C);
+  if (CD !== R.cd || need > R.nl) { const n = layersFor(need, CD); if (!n) { ZUV = { n: need, a: VW * VH }; return miss('zu viele Kacheln (' + need + ')'); } del(R.C);
     R.C = { tCR: tex3(gl.RGBA8, CD, n), tCS: tex3(gl.RG8, CD, n), tCE: tex3(gl.RGBA8, CD, n) }; R.cd = CD; R.nl = n; R.L = new Array(n).fill(null); ST.layers = n; }
   // 2) Bildausschnitt-Texturen bei neuer Größe
-  if (VW !== R.vw || VH !== R.vh) { del(R.W); del(R.A); del(R.V); R.vw = VW; R.vh = VH;
-    const u8 = gl.UNSIGNED_BYTE, u16 = gl.UNSIGNED_SHORT, r8 = () => tex2(gl.R8, gl.RED, u8, VW, VH), r16 = () => tex2(gl.R16UI, gl.RED_INTEGER, u16, VW, VH), rgb = () => tex2(gl.RGB8, gl.RGB, u8, VW, VH), rf = () => tex2(gl.R32F, gl.RED, gl.FLOAT, VW, VH);
-    R.W = { tKIND: r8(), tSKY: r8(), tSUNB: r8(), tALB: rgb(), tEMI: rgb(), tNRM: tex2(gl.RGB8_SNORM, gl.RGB, gl.BYTE, VW, VH), tSNW: r8(), tLD: tex2(gl.RGB16UI, gl.RGB_INTEGER, u16, VW, VH), tWR: r16(), tWG: r16(), tWB: r16(), tWV: r16(), tDEP: rf() };
-    const af = R.f32 ? gl.RGBA32F : gl.RGBA16F, at = R.f32 ? gl.FLOAT : gl.HALF_FLOAT, a = () => tex2(af, gl.RGBA, at, VW, VH); R.A = { tA0: a(), tA1: a(), tA2: a(), tA3: a() };
+  if (VW !== R.vw || VH !== R.vh) { R.vw = VW; R.vh = VH; R.gt = t0; }
+  if (VW > R.tw || VH > R.th) { del(R.W); del(R.A); del(R.V); const dreh = R.tw > VW * 1.5 || R.th > VH * 1.5;   /* gedreht: nicht in beide Richtungen aufblasen */
+    const TW = R.tw = Math.min(R.maxT, vorrat(dreh ? 0 : R.tw, VW, 64)), TH = R.th = Math.min(R.maxT, vorrat(dreh ? 0 : R.th, VH, 64));
+    const u8 = gl.UNSIGNED_BYTE, u16 = gl.UNSIGNED_SHORT, r8 = () => tex2(gl.R8, gl.RED, u8, TW, TH), r16 = () => tex2(gl.R16UI, gl.RED_INTEGER, u16, TW, TH), rgb = () => tex2(gl.RGB8, gl.RGB, u8, TW, TH), rf = () => tex2(gl.R32F, gl.RED, gl.FLOAT, TW, TH);
+    R.W = { tKIND: r8(), tSKY: r8(), tSUNB: r8(), tALB: rgb(), tEMI: rgb(), tNRM: tex2(gl.RGB8_SNORM, gl.RGB, gl.BYTE, TW, TH), tSNW: r8(), tLD: tex2(gl.RGB16UI, gl.RGB_INTEGER, u16, TW, TH), tWR: r16(), tWG: r16(), tWB: r16(), tWV: r16(), tDEP: rf(), tRO: r8() };
+    const af = R.f32 ? gl.RGBA32F : gl.RGBA16F, at = R.f32 ? gl.FLOAT : gl.HALF_FLOAT, a = () => tex2(af, gl.RGBA, at, TW, TH); R.A = { tA0: a(), tA1: a(), tA2: a(), tA3: a() };
     R.V = { tFR: rf(), tFG: rf(), tFB: rf(), tNOF: r8(), tMASK: r8() };
     gl.bindFramebuffer(gl.FRAMEBUFFER, R.fbo); ['tA0', 'tA1', 'tA2', 'tA3'].forEach((k, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, R.A[k].t, 0));
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]);
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error('Zwischenbild nicht nutzbar');
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); R.keyS = ''; FVN = new Uint32Array(VW * VH); }
-  if (fw !== R.fw || fh !== R.fh) { del(R.F); R.fw = fw; R.fh = fh; R.F = { tFOG: tex2(gl.RGBA32F, gl.RGBA, gl.FLOAT, fw, fh), tBLO: tex2(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, fw, fh) }; }
-  if (vtW !== R.mw || vtH !== R.mh) { del(R.M); R.mw = vtW; R.mh = vtH; R.M = { tMAP: tex2(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, vtW, vtH) }; if (MAPB.length < need * 4) MAPB = new Uint8Array(need * 4); }
-  if (cv.width !== OW || cv.height !== OH) { cv.width = OW; cv.height = OH; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); R.keyS = ''; }
+  if (FVN.length < VW * VH) FVN = new Uint32Array(R.tw * R.th);
+  if (fw > R.fw || fh > R.fh) { del(R.F); const dreh = R.fw > fw * 1.5 || R.fh > fh * 1.5; R.fw = vorrat(dreh ? 0 : R.fw, fw, 16); R.fh = vorrat(dreh ? 0 : R.fh, fh, 16); R.F = { tFOG: tex2(gl.RGBA32F, gl.RGBA, gl.FLOAT, R.fw, R.fh), tBLO: tex2(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, R.fw, R.fh) }; }
+  if (vtW > R.mw || vtH > R.mh) { del(R.M); R.mw = vorrat(R.mw, vtW, 8); R.mh = vorrat(R.mh, vtH, 8); R.M = { tMAP: tex2(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, R.mw, R.mh) }; } if (MAPB.length < need * 4) MAPB = new Uint8Array(need * 8);
+  // Leinwand: beim Zoomen nur wachsen lassen (gezeichnet wird die linke obere Ecke, der Rest ist durchsichtig); steht der Zoom 0,4 s, wieder genau passend
+  const ruhig = t0 - R.gt > 400, cw = ruhig ? OW : Math.max(OW <= cv.width ? cv.width : Math.min(R.maxT, R.tw * K), OW), ch = ruhig ? OH : Math.max(OH <= cv.height ? cv.height : Math.min(R.maxT, R.th * K), OH);
+  if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; ST.leinw++; } const CHO = ch - OH;
   // 3) Kacheln: Platz zuteilen, geänderte hochladen (höchstens ein paar je Bild – der Rest zeigt so lange das normale Bild)
   flat0(); frameN++; let ups = 0, vsum = 0; const L = R.L, nl = R.nl, upMax = coarse() ? 8 : 24, t = Q.t, mb = MAPB;
   for (let k = 0; k < need; k++) { const c = VT[k], li = c ? c._gl : undefined; if (li !== undefined && li < nl && L[li] && L[li].c === c) L[li].last = frameN; }   /* sichtbare Kacheln zuerst als gebraucht merken – nie eine sichtbare verdrängen */
@@ -223,35 +233,35 @@ function draw(Q) {
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, R.C.tCS); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, li, CD, CD, 1, gl.RG, gl.UNSIGNED_BYTE, new Uint8Array(c.sh.buffer, c.sh.byteOffset, CD * CD * 2));
         if (c.emi) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, R.C.tCE); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, li, CD, CD, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(c.emi.buffer, c.emi.byteOffset, CD * CD * 4)); } } }
     const age = t - c.t0; mb[m] = li & 255; mb[m + 1] = li >> 8; mb[m + 2] = age >= 260 ? 255 : Math.max(8, (age / 260 * 255) | 0); mb[m + 3] = e.emi ? 255 : 0; }
-  ST.chunksUp += ups; upAll(R.M.tMAP, mb.subarray(0, need * 4)); const t1 = performance.now(); ST.tC = ST.tC * 0.9 + (t1 - t0) * 0.1;
+  ST.chunksUp += ups; upAll(R.M.tMAP, mb.subarray(0, need * 4), vtW, vtH); const t1 = performance.now(); ST.tC = ST.tC * 0.9 + (t1 - t0) * 0.1;
   // 4) Durchgang A: nur wenn Kamera, Licht oder eine Kachel/Welt sich geändert hat (Welt-Ausschnitt zur Sicherheit spätestens jedes 30. Bild neu)
   const amb = F.amb, sun = F.sun, il = F.lamp / P.LSC, ie = F.emiK / P.ESC, night = F.dark, ex = F.exp, okv = WS.ok || WS.ver, sl = Q.sl, SNA = P.SNA || [0, 0, 0], SUN = (window.WART && WART.SUN) || [0, 0, 1];
   /* drei Schlüssel: Welt-Ausschnitt (Kamera/Kacheln), Zwischenspeicher WS (dazu Lichtstand, laufende Bänder), Licht-Werte. Wandert nur die Sonne, wird nichts hochgeladen – nur neu gerechnet */
-  const keyS = cx + ',' + cy + ',' + vsum + ',' + W, keyW = keyS + ',' + WS.ver + ',' + okv + ',' + WS.cyc, keyU = amb[0] + ',' + amb[1] + ',' + amb[2] + ',' + sun[0] + ',' + sun[1] + ',' + sun[2] + ',' + il + ',' + ie + ',' + sl;
+  const ro = (window.G36 && G36.teile && G36.teile.rand && G36.ro && G36.ro.length === W * H) ? G36.ro : null, keyS = cx + ',' + cy + ',' + vsum + ',' + W + ',' + VW + ',' + VH + ',' + (ro ? 1 : 0), keyW = keyS + ',' + WS.ver + ',' + okv + ',' + WS.cyc, keyU = amb[0] + ',' + amb[1] + ',' + amb[2] + ',' + sun[0] + ',' + sun[1] + ',' + sun[2] + ',' + il + ',' + ie + ',' + sl;
   const old = ++R.ageA >= 30, nS = old || keyS !== R.keyS, nW = nS || keyW !== R.keyW;
   if (nW || keyU !== R.keyU) { R.keyU = keyU; const w = R.W, ta = performance.now(); ST.passA++;
     if (nS) { R.keyS = keyS; R.ageA = 0; ST.upS++; upWin(w.tKIND, P.KIND, W, cx, cy); upWin(w.tSKY, P.SKY, W, cx, cy); upWin(w.tSUNB, P.SUNB, W, cx, cy); upWin(w.tALB, P.ALB, W, cx, cy); upWin(w.tEMI, P.EMI, W, cx, cy); upWin(w.tNRM, P.NRM, W, cx, cy);
       if (P.SNW) upWin(w.tSNW, P.SNW, W, cx, cy); upWin(w.tLD, P.LD, W, cx, cy); upWin(w.tDEP, P.DEP, W, cx, cy); }
-    if (nW) { R.keyW = keyW; ST.upW++; upWin(w.tWR, WS.r, W, cx, cy); upWin(w.tWG, WS.g, W, cx, cy); upWin(w.tWB, WS.b, W, cx, cy); upWin(w.tWV, WS.v, W, cx, cy); }
-    flat0(); bind(R.PA, w); const U = R.PA.U; gl.uniform3f(U.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(U.uSun, sun[0], sun[1], sun[2]); gl.uniform3f(U.uSNA, SNA[0], SNA[1], SNA[2]); gl.uniform3f(U.uSunV, SUN[0], SUN[1], SUN[2]); gl.uniform4f(U.uQ, il, ie, P.SNW ? sl : 0, okv);
+    if (nW) { R.keyW = keyW; ST.upW++; upWin(w.tWR, WS.r, W, cx, cy); upWin(w.tWG, WS.g, W, cx, cy); upWin(w.tWB, WS.b, W, cx, cy); upWin(w.tWV, WS.v, W, cx, cy); if (ro) upWin(w.tRO, ro, W, cx, cy); }
+    flat0(); bind(R.PA, w); const U = R.PA.U; gl.uniform3f(U.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(U.uSun, sun[0], sun[1], sun[2]); gl.uniform3f(U.uSNA, SNA[0], SNA[1], SNA[2]); gl.uniform3f(U.uSunV, SUN[0], SUN[1], SUN[2]); gl.uniform4f(U.uQ, il, ie, P.SNW ? sl : 0, okv); gl.uniform1f(U.uRO, ro ? 1 : 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, R.fbo); gl.viewport(0, 0, VW, VH); gl.bindVertexArray(R.vao); if (MESS) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); } gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     ST.up = ST.up * 0.9 + (performance.now() - ta) * 0.1; }
   // 5) je Bild: normales Bild, Masken, Nebel, Leuchten
-  const t2 = performance.now(), v = R.V, n = VW * VH; upAll(v.tFR, P.fR); upAll(v.tFG, P.fG); upAll(v.tFB, P.fB); upAll(v.tNOF, P.NOF); upAll(v.tMASK, Q.MASK.length === n ? Q.MASK : Q.MASK.subarray(0, n));
-  upAll(R.F.tFOG, fogD.length === fw * fh * 4 ? fogD : fogD.subarray(0, fw * fh * 4));
-  const bgain = Q.bgain; if (bgain) { const bd = P.bloom.data; if (u8c !== bd) { u8c = bd; u8b = new Uint8Array(bd.buffer, bd.byteOffset, bd.length); } upAll(R.F.tBLO, u8b); }
+  const t2 = performance.now(), v = R.V, n = VW * VH; upAll(v.tFR, P.fR, VW, VH); upAll(v.tFG, P.fG, VW, VH); upAll(v.tFB, P.fB, VW, VH); upAll(v.tNOF, P.NOF, VW, VH); upAll(v.tMASK, Q.MASK.length === n ? Q.MASK : Q.MASK.subarray(0, n), VW, VH);
+  upAll(R.F.tFOG, fogD.length === fw * fh * 4 ? fogD : fogD.subarray(0, fw * fh * 4), fw, fh);
+  const bgain = Q.bgain; if (bgain) { const bd = P.bloom.data; if (u8c !== bd) { u8c = bd; u8b = new Uint8Array(bd.buffer, bd.byteOffset, bd.length); } upAll(R.F.tBLO, u8b, fw, fh); }
   const t3 = performance.now(); ST.tV = ST.tV * 0.9 + (t3 - t2) * 0.1;
   // 6) Durchgang B
   bind(R.PB, R.A); bind(R.PB, v); bind(R.PB, R.F); bind(R.PB, R.M); bind(R.PB, R.C); const U = R.PB.U, offx = cx & 3, offy = cy & 3, vk = 0.5 + night * 0.5;
-  gl.uniform4i(U.uView, VW, VH, OW, OH); gl.uniform4i(U.uCam, cx, cy, offx, offy); gl.uniform4i(U.uVT, Q.vtA, Q.vtB, K, 6); gl.uniform2i(U.uFog, fw, fh);
+  gl.uniform4i(U.uView, VW, VH, OW, ch); gl.uniform4i(U.uCam, cx, cy, offx, offy); gl.uniform4i(U.uVT, Q.vtA, Q.vtB, K, 6); gl.uniform2i(U.uFog, fw, fh);
   gl.uniform3f(U.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(U.uSun, sun[0], sun[1], sun[2]); gl.uniform3f(U.uSNA, SNA[0], SNA[1], SNA[2]); gl.uniform4f(U.uP, ie, vk, ex, 1 + night * 0.05); gl.uniform1f(U.uBgain, bgain || 0);
   if (!R.bay) { R.bay = 1; gl.uniform1fv(U.uBay, new Float32Array(P.BAY)); }
-  gl.viewport(0, 0, OW, OH); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindVertexArray(R.vao); if (MESS) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); } gl.drawArrays(gl.TRIANGLES, 0, 3);
-  if (PROBE) { const px = new Uint8Array(OW * OH * 4); gl.readPixels(0, 0, OW, OH, gl.RGBA, gl.UNSIGNED_BYTE, px); PROBE = { w: OW, h: OH, px }; gl.bindVertexArray(null); return false; }   /* Prüfskript: GL-Bild (Welt, ohne Figuren-Schatten) merken, dann rechnet 2D dasselbe Bild */
+  gl.viewport(0, CHO, OW, OH); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindVertexArray(R.vao); if (MESS) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); } gl.drawArrays(gl.TRIANGLES, 0, 3);
+  if (PROBE) { const px = new Uint8Array(OW * OH * 4); gl.readPixels(0, CHO, OW, OH, gl.RGBA, gl.UNSIGNED_BYTE, px); PROBE = { w: OW, h: OH, px }; gl.bindVertexArray(null); return false; }   /* Prüfskript: GL-Bild (Welt, ohne Figuren-Schatten) merken, dann rechnet 2D dasselbe Bild */
   // 7) Bodenschatten der feinen Figuren
   const D = Q.DRAW; let ns = 0; if (D && D.length) { if (SH.length < D.length * 5) SH = new Float32Array(D.length * 5 + 100); const dx = Math.round(F.day * 2);
     for (const it of D) { if (it.t !== 0) continue; const sp = it.sp, rw = Math.max(3, it.h.w * 0.2), o = ns * 5; SH[o] = (it.x + sp.ax) * K + dx; SH[o + 1] = (it.y + sp.ay) * K; SH[o + 2] = rw; SH[o + 3] = rw * 0.45; SH[o + 4] = it.d; ns++; } }
-  if (ns) { bind(R.PS, R.W); const US = R.PS.U; gl.uniform2f(US.uO, OW, OH); gl.uniform2i(US.uOK, OH, K); gl.bindVertexArray(R.vaoS); gl.bindBuffer(gl.ARRAY_BUFFER, R.sbuf);
+  if (ns) { bind(R.PS, R.W); const US = R.PS.U; gl.uniform2f(US.uO, OW, OH); gl.uniform2i(US.uOK, ch, K); gl.bindVertexArray(R.vaoS); gl.bindBuffer(gl.ARRAY_BUFFER, R.sbuf);
     if (R.scap < ns * 20) { R.scap = Math.max(ns * 20, 2000); gl.bufferData(gl.ARRAY_BUFFER, R.scap, gl.DYNAMIC_DRAW); } gl.bufferSubData(gl.ARRAY_BUFFER, 0, SH, 0, ns * 5);
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ZERO, gl.SRC_COLOR, gl.ZERO, gl.ONE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, ns); gl.disable(gl.BLEND); }
   gl.bindVertexArray(null);
@@ -260,7 +270,7 @@ function draw(Q) {
   // 8) Leinwand direkt über dem Spielbild, unter der Figuren-Leinwand (#nah)
   if (game.nextElementSibling !== cv) game.after(cv);
   const st = cv.style, gs = P.cvs.style, a = window.NAH ? NAH.alpha : 1, op = a >= 1 ? '1' : (+a).toFixed(3);
-  if (st.width !== gs.width) st.width = gs.width; if (st.height !== gs.height) st.height = gs.height; if (st.opacity !== op) st.opacity = op; if (!shown) { st.display = 'block'; shown = true; }
+  const sw = cw === OW ? gs.width : parseFloat(gs.width) * cw / OW + 'px', sh = ch === OH ? gs.height : parseFloat(gs.height) * ch / OH + 'px'; if (st.width !== sw) st.width = sw; if (st.height !== sh) st.height = sh; if (st.opacity !== op) st.opacity = op; if (!shown) { st.display = 'block'; shown = true; }
   Q0 = Q; Q0.offx = offx; Q0.offy = offy; Q0.vk = vk; Q0.ex = ex; fvS++; drew = true; fails = 0;
   const t4 = performance.now(); ST.tB = ST.tB * 0.9 + (t4 - t3) * 0.1; ST.frames++; ST.ms = ST.ms * 0.9 + (t4 - t0) * 0.1; ST.bytes = sizeNow(); ST.fallback = '';
   return true;
@@ -281,13 +291,14 @@ function fv(o, FV) {
   const vx = x / VW - 0.5, vy = y / P.VH - 0.5; FV[f5 + 4] = (1 - vy * vy * Q.vk) * Q.ex - vx * vx * Q.vk * Q.ex;
 }
 // NAH.frame einhüllen: zeichnet nahdetail.js in einem Bild nicht über die Grafikkarte (ausgeblendet, Rückfall, Übersicht), verschwindet die GL-Leinwand
-function wrap() { const N = window.NAH; if (!N || N._gl34) return !!N; const f0 = N.frame; N._gl34 = 1; N.frame = function (api, real) { drew = false; f0(api, real); if (!drew) hideCv(); }; return true; }
+function wrap() { const N = window.NAH; if (!N || N._gl34) return !!N; const f0 = N.frame; N._gl34 = 1; N.frame = function (api, real) { drew = false; if (ZUV && api && api.VW * api.VH < ZUV.a) ZUV = null; f0(api, real); if (!drew) hideCv(); }; return true; }
 if (!wrap()) addEventListener('load', wrap);
-if (WANT && FEST === null) init();   /* Handy: Grafikkarte schon beim Laden vorbereiten, damit später nichts hängt */
+if (WANT && FEST === null) queueMicrotask(init);   /* Handy: Grafikkarte schon beim Laden vorbereiten, damit später nichts hängt */
 
 let PROBE = null, MESS = false;   /* MESS (nur Prüfskripte ohne echte Grafikkarte): Grafikkarte zeichnet nur 1 Bildpunkt – alle Aufrufe und Uploads bleiben gleich, so lässt sich die reine Prozessor-Zeit messen */
 window.NAHGL = {
-  get on() { return WANT && !DEAD && !LOST; },
+  get on() { return WANT && !DEAD && !LOST && !ZUV; },   /* ZUV: dieser Ausschnitt braucht mehr Kacheln als erlaubt – ehrlich „aus“ melden */
+  leeren,
   an(v) { FEST = v == null ? null : !!v; WANT = FEST === null ? AUTO : FEST; if (WANT) { if (DEAD && DEAD !== 'kein WebGL2' && FEST) { DEAD = ''; fails = 0; if (gl && !R && !LOST) try { build(); } catch (e) { kill(String(e && e.message || e)); } } wrap(); } else hideCv(); return this.on; },
   /* Automatik (Regler in nahdetail.js): frei = darf wählen, auto = jetziger Weg */ get frei() { return FEST === null && !DEAD && !LOST; }, get auto() { return AUTO; }, set auto(v) { AUTO = !!v; if (FEST === null) { WANT = AUTO; if (!WANT) hideCv(); else if (!DEAD && !LOST && !gl) init(); } },
   world, fv,
