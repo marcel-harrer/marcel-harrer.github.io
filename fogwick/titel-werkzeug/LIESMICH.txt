@@ -8,3 +8,5 @@ Stufe 2: backen.py stadt.json PRAEFIX '[[dusk…],[night 0.93],[dawn 0.265],[day
  - vier Tageszeiten derselben Stadt → 256 Farben → WebP verlustfrei (tal_dusk/night/dawn/day.webp)
  - "masks" backt 4 Hilfsfotos (m0…m3: alles / ohne Südwest / ohne Süd / ohne Ost). Unterschied m0–m2 = maske_A.png (was vor Straße A steht),
    m1–m3 = maske_B.png (vor Straße B); reine Schatten werden herausgerechnet. Damit fahren Bus, Autos und Leute hinter den Häusern durch.
+Stufe 3: backen.py schaltet den Spiel-Dunst ab (SIM.fogK = 0, G36.dunstK = 0), der Nebel kommt nur noch vom Titelbild selbst.
+ Nacht nach dem Backen abstimmen: kühle Punkte x(0.82, 0.93, 1.14), warme helle Punkte (Fenster, Laternen) x(1.12, 1.08, 0.98)+6.

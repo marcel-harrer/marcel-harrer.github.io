@@ -4,9 +4,9 @@
 'use strict';
 const MH = window.MH, U = MH.u, { clamp, lerp, smooth, hash, fbm, cv, hex, bay, IndexMap, glow, tint, mix, tick } = U, PH = MH.PH;
 const SEQ = ['dusk', 'night', 'dawn', 'day'], NUM = ['fogK', 'star', 'fly', 'lampK', 'pnight'];
-const IMG = { dusk: 'img/titel/tal_dusk.webp', night: 'img/titel/tal_night.webp', dawn: 'img/titel/tal_dawn.webp', day: 'img/titel/tal_day.webp', A: 'img/titel/maske_A.png', B: 'img/titel/maske_B.png' }, IMG_W = 1600, IMG_H = 640, IMG_CX = 800, IMG_TOWN = 300, VER = '37b';
+const IMG = { dusk: 'img/titel/tal_dusk.webp', night: 'img/titel/tal_night.webp', dawn: 'img/titel/tal_dawn.webp', day: 'img/titel/tal_day.webp', A: 'img/titel/maske_A.png', B: 'img/titel/maske_B.png' }, IMG_W = 1600, IMG_H = 640, IMG_CX = 800, IMG_TOWN = 300, VER = '37c';
 // Feld (u, v) der Spielkarte → Punkt im Foto (Straße A: v 28…29, Straße B: u 40…41, Kreuzung 40/28)
-const ipx = (u, v) => [410 + 32 * (u - v), 16 * (u + v) - 733], SMOKE = [[842, 166], [888, 144], [665, 170], [728, 176], [688, 106]];
+const ipx = (u, v) => [410 + 32 * (u - v), 16 * (u + v) - 733], SMOKE = [[843, 176], [890, 148], [662, 163], [730, 178], [676, 100]];
 const P4 = c => [c[0], c[1], c[2], 255];
 const tri = v => { v = v - Math.floor(v); return v < 0.5 ? v * 4 - 1 : 3 - v * 4; };   /* Dreieckswelle −1…1 */
 // Stufen mit feinem Raster nur an der Naht: v → ganze Stufe
@@ -15,9 +15,9 @@ const stepQ = (v, x, y, seam) => { const k = Math.floor(v), fr = v - k, s = seam
 // ---------- Aufteilung ----------
 function layout(W, H) {
   const portrait = H > W * 1.1, f = clamp(Math.min(W, H) / 210, 1.5, 3.05), L = { W, H, portrait, f }, R = v => Math.round(v * f); L.R = R;
-  L.hy = Math.round(H * (portrait ? 0.365 : 0.36)); L.vy = L.hy + R(6);
+  L.hy = Math.round(H * (portrait ? 0.365 : 0.36)); L.vy = portrait ? L.hy + R(6) : L.hy - R(2);
   L.crestC = portrait ? H - Math.round(H * 0.3) : H - R(20); L.crestE = L.crestC - R(portrait ? 7 : 12);
-  L.g = f * (portrait ? 1.12 : 1.36); L.imgTop = portrait ? 100 : 128; L.tcy = L.vy + (IMG_TOWN - L.imgTop); L.P = R(portrait ? 30 : 44); L.obsX = portrait ? 0.76 : 0.81;
+  L.g = f * (portrait ? 1.12 : 1.36); L.imgTop = portrait ? 100 : clamp(432 - (L.crestC - R(1) - L.vy), 96, 138);   /* quer: Foto so hoch, dass die vorderen Schilder (bis Foto-Zeile 432) über der Hügelkante bleiben */ L.tcy = L.vy + (IMG_TOWN - L.imgTop); L.P = R(portrait ? 30 : 44); L.obsX = portrait ? 0.76 : 0.81;
   return L;
 }
 
@@ -103,8 +103,8 @@ function pine(m, cx, base, ht, wd, T, dir, seed, big) {
 // Reihe r (0 hinten … 3 vorn): dunkel 1+3r, mittel 2+3r, hell 3+3r · 13 Wand, 14 Wand dunkel, 15 Kuppel, 16 Kuppel hell, 17 Spalt, 18 Fenster, 19 Mast, 20 Wand hell, 21 Kuppel dunkel
 function buildRidge(L, dir) {
   const R = L.R, f = L.f, w = L.W + Math.ceil(L.P * 0.38) + 2, h = R(66), m = new IndexMap(w, h), xo = Math.round(w * L.obsX), top = new Float32Array(w), flatW = R(9);
-  const gy0 = h - R(18) - R(11) * fbm(xo / R(46), 1.7, 41, 3) - R(L.portrait ? 14 : 24);
-  for (let x = 0; x < w; x++) { let y = h - R(18) - R(11) * fbm(x / R(46), 1.7, 41, 3) - R(L.portrait ? 14 : 24) * Math.exp(-Math.pow((x - xo) / R(36), 2)); if (Math.abs(x - xo) < flatW) y = Math.min(y, gy0 + R(0.6)); top[x] = y; }
+  const gy0 = h - R(18) - R(11) * fbm(xo / R(46), 1.7, 41, 3) - R(L.portrait ? 14 : 16);
+  for (let x = 0; x < w; x++) { let y = h - R(18) - R(11) * fbm(x / R(46), 1.7, 41, 3) - R(L.portrait ? 14 : 16) * Math.exp(-Math.pow((x - xo) / R(36), 2)); if (Math.abs(x - xo) < flatW) y = Math.min(y, gy0 + R(0.6)); top[x] = y; }
   { const kw = R(11), gk = Math.round(gy0) + R(1.2); for (let x = xo - kw - R(22); x <= xo + kw + R(22); x++) { const dx = Math.max(0, Math.abs(x - xo) - kw), y0 = gk + Math.round(dx * dx * 0.5 / R(9) + dx * 0.25); for (let y = y0; y < h; y++) m.set(x, y, y === y0 || (y === y0 + 1 && hash(x, 3, 87) < 0.5) ? 2 : 1); } }   /* Kuppe, auf der die Sternwarte steht */
   for (let r = 0; r < 4; r++) {
     const T = { d: 1 + 3 * r, m: 2 + 3 * r, l: 3 + 3 * r, trunk: 1 + 3 * r }, off = R(2 + r * 5.2);
@@ -115,7 +115,6 @@ function buildRidge(L, dir) {
       x += Math.max(2, Math.round(R(1.7 + 1.5 * hash(i, r, 65))));
     }
   }
-  { const hz = R(9); for (let x = 0; x < w; x++) for (let y = h - hz; y < h; y++) { const q = stepQ((y - (h - hz)) / hz * 4.6 + (fbm(x / R(20), 3.1, 85, 2) - 0.5) * 2, x, y, 0.5); if (q >= 4 || (q > 0 && bay(x, y) < q / 4)) m.set(x, y, 22); } }
   // Sternwarte (etwas größer als der Rest)
   const fo = f * 1.2, gy = Math.round(gy0) + R(1.2), X = v => xo + Math.round(v * fo), Yy = v => gy - Math.round(v * fo), rect = (a, b, ww, hh, i) => m.rect(X(a), Yy(b + hh), Math.max(1, Math.round(ww * fo)), Math.max(1, Math.round(hh * fo)), i);
   rect(-13, 0, 5.4, 4.6, 14); rect(-13.5, 4.6, 6.4, 0.7, 20); rect(-11.6, 1.6, 1.6, 1.8, 18);                                   /* Anbau */
@@ -143,20 +142,35 @@ function buildFog(L, seed, hh, o) {
 const imgs = {};
 function loadImg(k) { return imgs[k] || (imgs[k] = new Promise((res, rej) => { const i = new Image(); i.onload = () => { imgsOk[k] = 1; (i.decode ? i.decode().then(() => res(i), () => res(i)) : res(i)); }; i.onerror = () => rej(new Error('Titelbild fehlt: ' + k)); i.src = IMG[k] + '?v=' + VER; })); }
 function compValley(L, img, p) {
-  const R = L.R, EXT = R(13), Wv = Math.min(IMG_W, L.W + Math.ceil(L.P * 0.62) + 2), Hv = Math.min(IMG_H - L.imgTop + EXT, L.crestC + R(10) - L.vy + EXT), c = cv(Wv, Hv), g = c.getContext('2d');
+  const R = L.R, EXT = R(8), Wv = Math.min(IMG_W, L.W + Math.ceil(L.P * 0.62) + 2), Hv = Math.min(IMG_H - L.imgTop + EXT, L.crestC + R(10) - L.vy + EXT), c = cv(Wv, Hv), g = c.getContext('2d');
   g.imageSmoothingEnabled = false; g.drawImage(img, Math.round(IMG_CX - Wv / 2), L.imgTop - EXT, Wv, Hv, 0, 0, Wv, Hv);
   const hzH = Math.min(Hv, EXT + R(30)), hz = cv(Wv, hzH), hg = hz.getContext('2d'), im = hg.createImageData(Wv, hzH), D = im.data, hc = p.haze;
   for (let y = 0; y < hzH; y++) for (let x = 0; x < Wv; x++) { const t = 1 - y / hzH, a = stepQ((t * t * 0.42 + t * 0.06) * 8, x, y, 0.4) / 8, j = (y * Wv + x) * 4; D[j] = hc[0]; D[j + 1] = hc[1]; D[j + 2] = hc[2]; D[j + 3] = clamp(a, 0, 1) * 255; }
   hg.putImageData(im, 0, 0); g.globalCompositeOperation = 'source-atop'; g.drawImage(hz, 0, 0); g.globalCompositeOperation = 'source-over';
   return { c, EXT, Wv, Hv };
 }
-// Baumgürtel am hinteren Talrand (deckt die Naht zum Waldrücken): hinten 1–3, vorn 4–6
+// Baumgürtel am hinteren Talrand: setzt den Waldrücken ohne Lücke fort (hinten 1–3 wie die vorderste Reihe des Rückens, vorn 4–6 größer und dunkler),
+// Unterkante unregelmäßig mit vorgezogenen Tannen, Büschen und Laubbäumen (7–9). Das Stadtfoto beginnt erst unter dem Gürtel.
+// OBJ: was im Foto hoch aufragt (Foto-x von/bis, oberste Zeile) – dort weicht der Gürtel zurück: Rathausturm, BAKERY-Schild, SAVINGS-Schild
+const OBJ = [[885, 946, 119], [538, 614, 132], [975, 1070, 148]];
 function buildBelt(L) {
-  const R = L.R, w = L.W + Math.ceil(L.P * 0.62) + 2, h = R(22), m = new IndexMap(w, h);
-  for (let r = 0; r < 2; r++) { const T = { d: 1 + 3 * r, m: 2 + 3 * r, l: 3 + 3 * r, trunk: 1 + 3 * r }, base = x => Math.round(h - R(r ? 3.5 : 7.5) - R(2.4) * fbm(x / R(30), 4.4 + r, 71, 2));
-    for (let x = 0; x < w; x++) { const b = base(x), lo = b + Math.round(R(0.3) + R(4.2) * Math.pow(fbm(x / R(3), 1.1 + r, 73, 2), 1.5)); for (let y = b - R(1.8) - Math.round(R(1.4) * hash(x >> 1, r, 72)); y < lo; y++) m.set(x, y, hash(x >> 1, y >> 1, 74) < 0.25 ? T.m : T.d); }
-    for (let x = -R(2), i = 0; x < w + R(4); i++) { const ht = R((r ? 8 : 6) + 5 * hash(i, r, 75)); if (hash(i, r, 76) < 0.8) pine(m, x, base(clamp(x, 0, w - 1)), ht, ht * (0.27 + 0.07 * hash(i, r, 77)), T, -1, 78 + r, false); x += Math.max(3, R(2 + 2.8 * hash(i, r, 79))); } }
-  return m;
+  const R = L.R, w = L.W + Math.ceil(L.P * 0.62) + 2, up = R(22), EXT = R(8), h = up + R(30), m = new IndexMap(w, h), edge = new Float32Array(w), free = new Uint8Array(w);
+  for (let x = 0; x < w; x++) { let e = R(3.5) + R(5) * fbm(x / R(24), 2.2, 71, 2); const px = x - w / 2 + IMG_CX;
+    for (const o of OBJ) { const d = px < o[0] ? o[0] - px : px > o[1] ? px - o[1] : 0, mg = R(5); if (d < mg * 3) { free[x] = 1; e = Math.min(e, o[2] - L.imgTop - R(2) + Math.max(0, d - mg) * 0.9); } }
+    edge[x] = up + Math.max(-EXT + R(1.5), e); }
+  const B = { d: 1, m: 2, l: 3, trunk: 1 }, F = { d: 4, m: 5, l: 6, trunk: 4 }, base0 = x => Math.round(up - R(7) - R(2.4) * fbm(x / R(30), 4.4, 71, 2));
+  for (let x = 0; x < w; x++) { const lo = Math.max(up - EXT + 3, edge[x] - R(0.5) - R(3.2) * Math.pow(fbm(x / R(2.6), 1.1, 73, 2), 1.4)); for (let y = base0(x) - R(1.8) - Math.round(R(1.4) * hash(x >> 1, 0, 72)); y < lo; y++) m.set(x, y, y > lo - R(2.2) ? (hash(x >> 1, y >> 1, 74) < 0.3 ? F.m : F.d) : hash(x >> 1, y >> 1, 74) < 0.25 ? B.m : B.d); }
+  for (let x = -R(2), i = 0; x < w + R(4); i++) { const ht = R(6 + 4.5 * hash(i, 0, 75)); pine(m, x, base0(clamp(x, 0, w - 1)), ht, ht * (0.28 + 0.07 * hash(i, 0, 77)), B, -1, 78, false); x += Math.max(2, R(1.7 + 1.6 * hash(i, 0, 79))); }
+  for (let x = -R(2), i = 0; x < w + R(4); i++) { const xc = clamp(x, 0, w - 1), ht = R(7.5 + 4 * hash(i, 4, 75)), by = Math.round((base0(xc) + edge[xc]) / 2 + R(1.5) * (hash(i, 4, 80) - 0.5)); if (by < edge[xc] - R(2)) pine(m, x, by, ht, ht * (0.28 + 0.07 * hash(i, 4, 77)), B, -1, 85, false); x += Math.max(2, R(2 + 2 * hash(i, 4, 79))); }
+  for (let x = -R(2), i = 0; x < w + R(4); i++) { const xc = clamp(x, 0, w - 1), ht = R(8.5 + 6 * hash(i, 1, 75)); if (hash(i, 1, 76) < 0.84) pine(m, x, Math.round(edge[xc] + R(0.6) - R(2.4) * hash(i, 1, 80)), Math.min(ht, Math.round(edge[xc]) - 2), ht * (0.27 + 0.07 * hash(i, 1, 77)), F, -1, 79, false); x += Math.max(3, R(2.2 + 2.8 * hash(i, 1, 79))); }
+  const blob = (cx, cy, rx, ry, sd) => { for (let y = -Math.ceil(ry); y <= Math.ceil(ry); y++) for (let x = -Math.ceil(rx); x <= Math.ceil(rx); x++) { const q = Math.hypot(x / rx, y / ry) + (hash(cx + x, cy + y, sd) - 0.5) * 0.3; if (q > 1) continue; const li = (-x / rx * 0.6 - y / ry * 0.8); m.set(cx + x, cy + y, li > 0.55 ? 9 : li > -0.1 ? 8 : 7); } };
+  for (let x = R(3), i = 0; x < w - R(3); i++) { const k = hash(i, 2, 81), dep = R(1 + 9 * hash(i, 3, 81) * hash(i, 5, 81)), y = Math.round(edge[x]) + dep;
+    if (!free[x] && !free[Math.min(w - 1, x + R(5))] && !free[Math.max(0, x - R(5))]) {
+      if (k < 0.34) blob(x, y - R(1.2), R(1.8 + 1.6 * hash(i, 4, 81)), R(1.3 + 0.8 * hash(i, 6, 81)), 82);                                                     /* Busch */
+      else if (k < 0.62) { const r = R(3 + 2 * hash(i, 4, 81)); m.rect(x - 1, y - r, Math.max(2, R(0.7)), r + 1, 4); blob(x, y - r - R(1.5), r, r * 0.86, 83); }   /* Laubbaum */
+      else if (k < 0.9) { const ht = R(9 + 6 * hash(i, 4, 81)); pine(m, x, y, ht, ht * 0.3, F, -1, 84, false); } }                                           /* einzelne Tanne weiter vorn */
+    x += R(2.5 + 6 * hash(i, 7, 81)); }
+  return { m, up };
 }
 
 // ---------- Fahrzeuge (Iso-Quader, fein gerastert), Leute, Geist ----------
@@ -260,27 +274,40 @@ function buildFg(L) {
 }
 
 // ---------- Aufbau: erst die Tageszeit des Starts, die anderen danach im Hintergrund ----------
-const T = MH.titleHD = { hd: true, ready: false, L: null, lay: {}, force: null, camX: 0, have: {}, lag: 0, times: [], tok: 0, fail: {} };
+const T = MH.titleHD = { hd: true, ready: false, L: null, lay: {}, force: null, camX: 0, have: {}, busy: {}, lag: 0, times: [], tok: 0, fail: {} };
 const lightDir = k => (k === 'dawn' || k === 'night' ? 1 : -1);
-function buildPhase(L, lay, M, k, img) {
-  const p = PH[k], W = L.W, sunX = p.orb && p.orb.kind === 'sun' ? Math.round(W * p.orb.x) : null, dir = lightDir(k);
-  const mtn = o => { const id = o.seed + ':' + dir + ':' + (o.far ? sunX : ''); return M.mt[id] || (M.mt[id] = buildMtn(L, Object.assign({ dir, sunX: o.far ? sunX : null }, o))); };
+const LAYS = ['sky', 'cloud', 'far', 'mid', 'ridge', 'belt', 'fg', 'fogA', 'fogB', 'fogC', 'valley'];
+function freePhase(lay, k) { for (const n of LAYS) { const c = lay[n] && lay[n][k]; if (c) { c.width = c.height = 0; delete lay[n][k]; } } delete T.have[k]; }   /* Leinwand auf 0 = Speicher sofort frei (iPhone) */
+async function buildPhase(L, lay, M, k, img, tok) {
+  const p = PH[k], W = L.W, sunX = p.orb && p.orb.kind === 'sun' ? Math.round(W * p.orb.x) : null, dir = lightDir(k), o = {}, gone = () => tok !== T.tok;
+  const mtn = q => { const id = q.seed + ':' + dir + ':' + (q.far ? sunX : ''); return M.mt[id] || (M.mt[id] = buildMtn(L, Object.assign({ dir, sunX: q.far ? sunX : null }, q))); };
   const FAR = { far: 1, seed: 21, par: 0.12, hMin: 30, hMax: 60, gap: 34, slope: 0.66, snow: 38, base: 10, haze: 10 }, MID = { seed: 77, par: 0.22, hMin: 16, hMax: 36, gap: 26, slope: 0.52, snow: 0, base: 8, haze: 8 };
-  lay.sky[k] = buildSky(L, p);
-  lay.cloud[k] = M.cl.colorize(p.cloud.concat([P4(mix(hex(p.cloud[1]), hex(p.cloud[2]), 0.5))]));
-  { const c = hex(p.far[1]), l = hex(p.far[2]), sn = hex(p.far[3]), m = mtn(FAR); lay.far[k] = m.colorize([null, p.far[1], p.far[2], p.far[3], p.far[4], P4(mix(c, sn, 0.42)), P4(mix(l, c, 0.45))]); lay.farH = m.h; }
-  { const m = mtn(MID); lay.mid[k] = m.colorize([null, p.mid[1], p.mid[2], p.mid[2], p.mid[3], p.mid[1], P4(mix(hex(p.mid[2]), hex(p.mid[1]), 0.5))]); lay.midH = m.h; }
+  o.sky = buildSky(L, p); await tick(); if (gone()) return;
+  o.cloud = M.cl.colorize(p.cloud.concat([P4(mix(hex(p.cloud[1]), hex(p.cloud[2]), 0.5))]));
+  { const c = hex(p.far[1]), l = hex(p.far[2]), sn = hex(p.far[3]), m = mtn(FAR); o.far = m.colorize([null, p.far[1], p.far[2], p.far[3], p.far[4], P4(mix(c, sn, 0.42)), P4(mix(l, c, 0.45))]); lay.farH = m.h; }
+  { const m = mtn(MID); o.mid = m.colorize([null, p.mid[1], p.mid[2], p.mid[2], p.mid[3], p.mid[1], P4(mix(hex(p.mid[2]), hex(p.mid[1]), 0.5))]); lay.midH = m.h; }
+  await tick(); if (gone()) return;
   const rd = M.rdg[dir] || (M.rdg[dir] = buildRidge(L, dir)), q = p.ridge.map(c => c && hex(c)), hz = p.haze, pal = [null];
   for (let r = 0; r < 4; r++) { const a = [0.46, 0.3, 0.15, 0][r]; pal.push(P4(mix(q[3], hz, a)), P4(mix(q[1], hz, a)), P4(mix(q[2], hz, a * 0.8))); }
-  lay.ridge[k] = rd.m.colorize(pal.concat([p.ridge[4], p.ridge[5], p.ridge[6], p.ridge[7], p.ridge[8], p.ridge[9], p.ridge[10], P4(mix(q[4], [255, 255, 255], 0.3)), P4(mix(q[6], q[8], 0.45)), P4(mix(hz, q[1], 0.25))])); lay.ridgeH = rd.h; lay.beacon = rd.beacon;
-  { const gr = hex(p.fg[k === 'day' ? 2 : 1]), b = a => P4(mix(mix(q[a], gr, 0.35), hz, 0.2)), fr = a => P4(mix(q[a], gr, 0.5)); lay.belt[k] = M.belt.colorize([null, b(3), b(1), b(2), fr(3), fr(1), fr(2)]); }
-  { const full = M.fg.m.colorize(p.fg), c = cv(M.fg.w, M.fg.cut); c.getContext('2d').drawImage(full, 0, 0); lay.fg[k] = c; }   /* darunter ist der Hügel einfarbig → wird als Fläche gefüllt (schneller) */
-  lay.fogA[k] = tint(M.fogA, p.fog); lay.fogB[k] = tint(M.fogB, p.fog); lay.fogC[k] = tint(M.fogC, p.fog);
-  const v = compValley(L, img, p); lay.valley[k] = v.c; lay.vEXT = v.EXT; lay.vW = v.Wv; lay.vH = v.Hv;
+  o.ridge = rd.m.colorize(pal.concat([p.ridge[4], p.ridge[5], p.ridge[6], p.ridge[7], p.ridge[8], p.ridge[9], p.ridge[10], P4(mix(q[4], [255, 255, 255], 0.3)), P4(mix(q[6], q[8], 0.45)), P4(mix(hz, q[1], 0.25))])); lay.ridgeH = rd.h; lay.beacon = rd.beacon;
+  { const dk = hex(p.fg[16]), fr = (a, v) => P4(mix(q[a], dk, v)), lf = (a, i) => P4(mix(q[a], hex(p.fg[i]), 0.5)), wm = hex(p.fg[10]); o.belt = M.belt.m.colorize([null, P4(q[3]), P4(q[1]), P4(q[2]), fr(3, 0.35), fr(1, 0.25), P4(mix(q[2], wm, 0.18)), lf(3, 7), lf(1, 8), P4(mix(q[2], wm, 0.3))]); }
+  await tick(); if (gone()) return;
+  { const full = M.fg.m.colorize(p.fg), c = cv(M.fg.w, M.fg.cut); c.getContext('2d').drawImage(full, 0, 0); full.width = full.height = 0; o.fg = c; }   /* darunter ist der Hügel einfarbig → wird als Fläche gefüllt */
+  o.fogA = tint(M.fogA, p.fog); o.fogB = tint(M.fogB, p.fog); o.fogC = tint(M.fogC, p.fog);
+  await tick(); if (gone()) return;
+  if (lay.valley && img) { const v = compValley(L, img, p); o.valley = v.c; lay.vEXT = v.EXT; lay.vW = v.Wv; lay.vH = v.Hv; }
+  for (const n of LAYS) if (o[n]) lay[n][k] = o[n];
   T.have[k] = true;
 }
+// Tageszeit nachladen und aufbauen (Bild kommt aus dem Browser-Zwischenspeicher, das entpackte Bild wird danach wieder losgelassen)
+T.ensure = function (k) {
+  if (T.have[k] || T.busy[k] || !T.ready) return; const now = performance.now(); if (T.fail[k] && now - T.fail[k] < 20000) return;
+  const tok = T.tok; T.busy[k] = 1;
+  loadImg(k).then(img => (tok === T.tok ? buildPhase(T.L, T.lay, T.M, k, img, tok) : null)).catch(e => { T.fail[k] = performance.now(); console.warn(e && e.message); }).then(() => { delete T.busy[k]; delete imgs[k]; });
+};
 T.build = async function (W, H, onStep) {
-  T.ready = false; T.have = {}; T.lag = 0; T.last = null; T.first = null; const tok = ++T.tok, L = layout(W, H), R = L.R, lay = { sky: {}, cloud: {}, far: {}, mid: {}, ridge: {}, belt: {}, fg: {}, fogA: {}, fogB: {}, fogC: {}, valley: {} }, t0 = performance.now(), times = T.times = [], step = async s => { times.push(s + ':' + Math.round(performance.now() - t0)); if (onStep) onStep(s); await tick(); };
+  T.ready = false; if (T.lay && T.lay.sky) for (const k of Object.keys(T.have)) freePhase(T.lay, k); if (T.lay && T.lay.back) T.lay.back.width = T.lay.back.height = 0;
+  T.have = {}; T.busy = {}; T.fail = {}; T.perf = null; T.lag = 0; T.last = null; T.first = null; const tok = ++T.tok, L = layout(W, H), R = L.R, lay = { sky: {}, cloud: {}, far: {}, mid: {}, ridge: {}, belt: {}, fg: {}, fogA: {}, fogB: {}, fogC: {}, valley: {} }, t0 = performance.now(), times = T.times = [], step = async s => { times.push(s + ':' + Math.round(performance.now() - t0)); if (onStep) onStep(s); await tick(); };
   const O = MH.title, f0 = T.force || (O && O.force), first = SEQ.includes(f0) ? f0 : MH.phaseAt(MH.stage.t || 0).a, pre = loadImg(first); pre.catch(() => { });
   const M = { mt: {}, rdg: {} }; M.cl = buildClouds(L); lay.cloudW = M.cl.w; await step(0.15);
   M.fg = buildFg(L); lay.fgI = M.fg; await step(0.45);
@@ -288,7 +315,7 @@ T.build = async function (W, H, onStep) {
   M.belt = buildBelt(L); await step(0.6);
   let im = null; try { im = await pre; } catch (e) { console.warn(e && e.message); for (const k of SEQ) { if (im) break; try { im = await loadImg(k); T.first = k; } catch (e2) { /* nächste */ } } }
   if (tok !== T.tok) return; const fk = im && T.first && !imgsOk[first] ? T.first : first;
-  if (im) buildPhase(L, lay, M, fk, im); else { const e = cv(8, 8); buildPhase(L, lay, M, fk, e); lay.valley = null; }
+  if (!im) lay.valley = null; await buildPhase(L, lay, M, fk, im, tok); if (tok !== T.tok) return; delete imgs[fk];
   await step(0.85);
   lay.gLamp = glow(Math.round(19 * L.g), '#ffc860', 1.5); lay.gFly = glow(R(3), '#e8ff8a', 1.2); lay.gBeacon = glow(R(9), '#fff2c0', 1.3); lay.gHead = glow(22, '#ffe9a0', 1.3); lay.gRed = glow(8, '#ff5a4a', 1.2);
   { const bw = R(70), bh = R(21) | 1, c = lay.beam = cv(bw, bh), g = c.getContext('2d'), imd = g.createImageData(bw, bh), D = imd.data, mid = bh >> 1; for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const hw = 0.6 * L.f + x * 0.14, d = Math.abs(y - mid) / hw; if (d > 1) continue; const a = stepQ((1 - x / bw) * (1 - d * d) * 0.6 * 5, x, y, 0.4) / 5, j = (y * bw + x) * 4; D[j] = 255; D[j + 1] = 244; D[j + 2] = 200; D[j + 3] = a * 255; } g.putImageData(imd, 0, 0); }
@@ -297,29 +324,39 @@ T.build = async function (W, H, onStep) {
   lay.flies = []; for (let i = 0; i < (L.portrait ? 12 : 18); i++) lay.flies.push({ x: Rn(i, 6) * W, y: L.crestE - R(40) + Rn(i, 7) * R(56), a: 0.2 + Rn(i, 8) * 0.4, b: 0.3 + Rn(i, 9) * 0.5, p: Rn(i, 10) * 6.28, c: 0.7 + Rn(i, 11) * 1.4, r: R(6 + Rn(i, 12) * 14) });
   lay.leaf = []; for (let i = 0; i < 7; i++) lay.leaf.push({ p: Rn(i, 13) * 9, d: 7 + Rn(i, 14) * 5, sx: R(-14 + Rn(i, 15) * 44), sw: R(4 + Rn(i, 16) * 6), col: i % 2 ? '#e8a04a' : '#d86a3a' });
   lay.puffs = []; lay.tmp = cv(104, 80); lay.bus = carSet(BUS); lay.cars = CARS.map(carSet); lay.ghost = [ghostSprite(false), ghostSprite(true)];
-  const pp = [['#6a4a2a', '#e8b890', '#d84a4a', '#3a4a7a'], ['#e8d070', '#f0c8a0', '#6ab0d8', '#f0f0e0'], ['#201820', '#e8c8b0', '#3a2a4a', '#201820'], ['#c8c8d0', '#e8b890', '#b04a6a', '#4a6a4a'], ['#8a3a2a', '#d8a078', '#f0c040', '#5a4a3a'], ['#3a2a1a', '#f0c8a0', '#58a868', '#2a3a5a']];
-  lay.walk = [{ v: 28.04, a: 31, b: 39.6, s: 0.42 }, { v: 28.96, a: 35, b: 46, s: 0.36 }, { u: 40.96, a: 22, b: 27.8, s: 0.4 }, { v: 28.04, a: 41.2, b: 50, s: 0.47 }, { u: 40.04, a: 29.2, b: 37, s: 0.38 }, { v: 28.96, a: 27, b: 34.5, s: 0.44 }, { u: 40.04, a: 20, b: 27.6, s: 0.34 }].map((d, i) => Object.assign({ o: i * 4.7, pal: pp[i % pp.length] }, d));
+  lay.walk = [{ v: 28.04, a: 31, b: 39.6, s: 0.42 }, { v: 28.96, a: 35, b: 46, s: 0.36 }, { u: 40.96, a: 22, b: 27.8, s: 0.4 }, { v: 28.04, a: 41.2, b: 50, s: 0.47 }, { u: 40.04, a: 29.2, b: 37, s: 0.38 }, { v: 28.96, a: 27, b: 34.5, s: 0.44 }, { u: 40.04, a: 20, b: 27.6, s: 0.34 }].map((d, i) => Object.assign({ o: i * 4.7, seed: 11 + i * 7 }, d));
   T.veh = [{ t: -5, k: 'bus', route: 0 }, { t: -11, k: 0, route: 1 }, { t: -19, k: 1, route: 2 }, { t: -30, k: 2, route: 3 }]; T.ghost = { next: 13, t: -1 }; T.shoot = { next: 9, t: -1 }; T.birds = { next: 4, t: -1 };
   T.L = L; T.lay = lay; T.M = M; await step(1);
   T.ready = true;
-  // Rest im Hintergrund: Masken, dann die übrigen Tageszeiten. Fällt ein Bild aus, bleibt die geladene Tageszeit stehen.
+  T.readyAt = performance.now();
+  // Rest im Hintergrund: Masken, Figuren, dann die übrigen Tageszeiten nur in den Zwischenspeicher des Browsers holen (aufgebaut wird erst kurz vor der Überblendung).
   (async () => {
     try { const mk = await Promise.all([loadImg('A'), loadImg('B')]); if (tok !== T.tok || !lay.valley) return; const x0 = Math.round(IMG_CX - lay.vW / 2), y0 = L.imgTop - lay.vEXT;
-      mk.forEach((m, i) => { const c = cv(lay.vW, lay.vH), g = c.getContext('2d'); g.drawImage(m, x0, y0, lay.vW, lay.vH, 0, 0, lay.vW, lay.vH); const d = g.getImageData(0, 0, lay.vW, lay.vH), D = d.data; for (let j = 0; j < D.length; j += 4) D[j + 3] = D[j] > 127 ? 255 : 0; g.putImageData(d, 0, 0); lay[i ? 'maskB' : 'maskA'] = c; }); } catch (e) { console.warn(e && e.message); }
-    const i0 = SEQ.indexOf(fk); for (let n = 1; n < SEQ.length; n++) { const k = SEQ[(i0 + n) % SEQ.length]; await new Promise(r => setTimeout(r, 250)); if (tok !== T.tok) return; try { const img = await loadImg(k); if (tok !== T.tok) return; buildPhase(L, lay, M, k, img); } catch (e) { T.fail[k] = 1; console.warn(e && e.message); } }
+      mk.forEach((m, i) => { const c = cv(lay.vW, lay.vH), g = c.getContext('2d'); g.drawImage(m, x0, y0, lay.vW, lay.vH, 0, 0, lay.vW, lay.vH); const d = g.getImageData(0, 0, lay.vW, lay.vH), D = d.data; for (let j = 0; j < D.length; j += 4) D[j + 3] = D[j] > 127 ? 255 : 0; g.putImageData(d, 0, 0); lay[i ? 'maskB' : 'maskA'] = c; }); delete imgs.A; delete imgs.B; } catch (e) { console.warn(e && e.message); }
+    try { const PA = window.PEOPLEART; if (PA && PA.hires && PA.random) { const FK2 = 2 * (PA.FIG || 0.54); for (const w of lay.walk) { const look = PA.random(w.seed), sp = { f: [], b: [] }, onB = w.u !== undefined;
+        for (const [key, dir] of [['f', onB ? FIGDIR.vF : FIGDIR.uF], ['b', onB ? FIGDIR.vB : FIGDIR.uB]]) { for (let fr = 0; fr < 4; fr++) { sp[key].push(shadeFig(PA.hires(look, 'walk', dir, fr, FK2))); await new Promise(r => setTimeout(r, 25)); if (tok !== T.tok) return; } sp[key].idle = shadeFig(PA.hires(look, 'idle', dir, 0, FK2)); }
+        w.sp = sp; } } } catch (e) { console.warn('Titel-Figuren:', e && e.message); }
+    for (const k of SEQ) { if (k === fk) continue; await new Promise(r => setTimeout(r, 300)); if (tok !== T.tok) return; try { const r = await fetch(IMG[k] + '?v=' + VER); await r.blob(); } catch (e) { /* dann eben später */ } }
   })();
 };
+// Spielfigur (PEOPLEART.hires liefert Farbe + Flächenrichtung) mit festem, weichem Licht einfärben
+const FIGDIR = { uF: 0, uB: 2, vF: 1, vB: 3 };
+function shadeFig(s) { const c = cv(s.w, s.h), g = c.getContext('2d'), id = g.createImageData(s.w, s.h), D = id.data; for (let i = 0, n = s.w * s.h; i < n; i++) { const a = s.a[i]; if (!a) continue; const l = 255 * (0.72 + 0.28 * clamp(-s.nrm[i * 3] * 0.5 - s.nrm[i * 3 + 1] * 0.3 + s.nrm[i * 3 + 2] * 0.8, 0, 1)); D[i * 4] = s.alb[i * 3] * l; D[i * 4 + 1] = s.alb[i * 3 + 1] * l; D[i * 4 + 2] = s.alb[i * 3 + 2] * l; D[i * 4 + 3] = a * 255; } g.putImageData(id, 0, 0); c.ax = s.ax; c.ay = s.ay; return c; }
 const imgsOk = {};
 
 // ---------- Zeichnen ----------
 T.draw = function (g, t, dt, W, H) {
   const L = T.L, lay = T.lay, R = L.R, O = MH.title, f0 = T.force || (O && O.force);
-  let ph = f0 && T.have[f0] ? { a: f0, b: f0, k: 0 } : MH.phaseAt(t - T.lag);
-  if (!T.have[ph.a] || !T.have[ph.b]) { T.lag += dt; ph = T.last || { a: Object.keys(T.have)[0], b: Object.keys(T.have)[0], k: 0 }; } else if (!ph.k) T.last = ph;
+  const want = {}, forced = SEQ.includes(f0); let d;
+  if (forced) { d = { a: f0, b: f0, k: 0 }; want[f0] = 1; } else { d = MH.phaseAt(t - T.lag); const s2 = MH.phaseAt(t - T.lag + 7); want[d.a] = want[d.b] = want[s2.a] = want[s2.b] = 1; }
+  for (const q in want) if (!T.have[q]) T.ensure(q);
+  let ph = d; if (!T.have[d.a] || !T.have[d.b]) { if (!forced) T.lag += dt; const k0 = T.last && T.have[T.last] ? T.last : Object.keys(T.have)[0]; ph = { a: k0, b: k0, k: 0 }; } else T.last = d.k > 0.5 ? d.b : d.a;
+  for (const q of Object.keys(T.have)) if (!want[q] && q !== ph.a && q !== ph.b && !T.busy[q]) freePhase(lay, q);   /* nie mehr als zwei Tageszeiten im Speicher */
   const A = PH[ph.a], B = PH[ph.b], k = ph.k, V = {}; for (const n of NUM) V[n] = lerp(A[n], B[n], k);
   T.phase = ph; const reduce = MH.reduceMotion;
-  // Flüssig bleiben: läuft das Bild nach dem Laden 3 s lang unter 38 Bildern je Sekunde, einmal eine Stufe gröber neu aufbauen (und merken)
-  { const pf = T.perf || (T.perf = { t0: 0, n: 0, last: 0 }), now = performance.now(); if (!pf.done && !document.hidden && Object.keys(T.have).length + Object.keys(T.fail).length >= SEQ.length) { if (!pf.t0 || now - pf.last > 400) { pf.t0 = now; pf.n = 0; } else if (++pf.n && now - pf.t0 > 3000) { pf.done = 1; pf.fps = pf.n * 1000 / (now - pf.t0); if (pf.fps < 38 && !MH.stage.hdBias) { MH.stage.hdBias = 1; try { localStorage.setItem('fogwick_titel_grob', '1'); } catch (e) { /* egal */ } if (MH.stage.onResize) setTimeout(MH.stage.onResize, 0); } } pf.last = now; } }
+  // Flüssig bleiben (nur Geräte mit Finger-Bedienung): läuft das Bild nach dem Laden zweimal 3 s lang unter 38 Bildern je Sekunde, einmal eine Stufe gröber neu aufbauen (und merken)
+  { const pf = T.perf || (T.perf = { t0: 0, n: 0, last: 0 }), now = performance.now(); if (!pf.done && !document.hidden && now - T.readyAt > 2500) { if (!pf.t0 || now - pf.last > 400 || Object.keys(T.busy).length) { pf.t0 = now; pf.n = 0; } else if (++pf.n && now - pf.t0 > 3000) { pf.fps = pf.n * 1000 / (now - pf.t0); const slow = pf.fps < 38 && !MH.stage.hdBias && window.matchMedia && matchMedia('(pointer:coarse)').matches; if (slow && !pf.again) { pf.again = 1; pf.t0 = 0; } else pf.done = 1;   /* nur Handy/Tablet, und erst nach zwei schlechten Messungen hintereinander */
+      if (slow && pf.done) { MH.stage.hdBias = 1; try { localStorage.setItem('fogwick_titel_grob', '1'); } catch (e) { /* egal */ } if (MH.stage.onResize) setTimeout(MH.stage.onResize, 0); } } pf.last = now; } }
   const target = (reduce ? 0 : Math.sin(t * 0.045) * 0.62) + ((O && O.ptr) || 0) * 0.38; T.camX += (target - T.camX) * Math.min(1, dt * 2.2);
   const cam = clamp(T.camX * 0.5 + 0.5, 0, 1), off = q => -Math.round(cam * L.P * q);
   const X = (lyr, x, y, al) => { g.globalAlpha = al === undefined ? 1 : al; g.drawImage(lyr[ph.a], x, y); if (k > 0) { g.globalAlpha = (al === undefined ? 1 : al) * k; g.drawImage(lyr[ph.b], x, y); } g.globalAlpha = 1; };
@@ -354,9 +391,10 @@ T.draw = function (g, t, dt, W, H) {
   }
   g.fillStyle = Math.sin(t * 3.1) > 0.2 ? '#ff5a4a' : '#7a2a2a'; g.fillRect(bx, by - bs, bs, bs);
   const vx = off(0.62) + Math.round((W + Math.ceil(L.P * 0.62) + 2 - (lay.vW || 0)) / 2), vyy = L.vy - (lay.vEXT || 0);
-  if (lay.valley) { X(lay.valley, vx, vyy); drawTown(g, t, dt, vx, vyy, V, ph); X(lay.belt, off(0.62), L.vy - R(12)); }
+  if (lay.valley) { X(lay.valley, vx, vyy); drawTown(g, t, dt, vx, vyy, V, ph); X(lay.belt, off(0.62), L.vy - T.M.belt.up); }
   else { g.fillStyle = U.rgb(mix(hex(A.fg[2]), hex(B.fg[2]), k)); g.fillRect(0, L.vy, W, H - L.vy); }
-  tile(lay.fogA, 512, -t * 3.4 * f + off(0.5) + 190, L.vy + R(2), 0.75 * fogMul);
+  tile(lay.fogB, 512, t * 2 * f + off(0.5) + 70, L.vy - R(15), 0.4 * fogMul);   /* dünner Dunst zieht über den Baumgürtel */
+  tile(lay.fogA, 512, -t * 3.4 * f + off(0.5) + 190, L.vy - R(1), 0.45 * fogMul);
   tile(lay.fogC, 512, t * 2.6 * f + off(0.55) + 300, L.vy + R(12), 0.26 * fogMul);
   tile(lay.fogB, 512, -t * 5 * f + off(0.7) + 260, L.tcy - R(L.portrait ? 6 : 30), 0.16 * fogMul);
   tile(lay.fogC, 512, -t * 4.2 * f + off(0.85) + 90, L.crestE - R(L.portrait ? 22 : 12), 0.42 * fogMul);
@@ -386,12 +424,12 @@ function drawTown(g, t, dt, vx, vy, V, ph) {
   const L = T.L, lay = T.lay, nightK = clamp((V.pnight - 0.25) * 2.2, 0, 1), x0 = Math.round(IMG_CX - lay.vW / 2), y0 = L.imgTop - lay.vEXT, P = (u, v) => { const p = ipx(u, v); return [p[0] - x0, p[1] - y0]; }, yMin = lay.vEXT + L.R(16);
   if (!lay.maskA || !lay.maskB) return;   /* erst wenn die Abdeck-Masken da sind (sonst führen Bus und Leute durch Häuser) */
   for (const w of lay.walk) {
-    const span = w.b - w.a, per = span / w.s, cyc = 2 * per + 9, q = ((t + w.o * 3) % cyc + cyc) % cyc; let pos, idle = false, back = false;
-    if (q < per) pos = w.a + q * w.s; else if (q < per + 4.5) { pos = w.b; idle = true; } else if (q < 2 * per + 4.5) { pos = w.b - (q - per - 4.5) * w.s; back = true; } else { pos = w.a; idle = true; }
-    const onB = w.u !== undefined, p = onB ? P(w.u, pos) : P(pos, w.v); if (p[1] < yMin || p[0] < 4 || p[0] > lay.vW - 4) continue; const x = Math.round(p[0]) - 3, y = Math.round(p[1]) - 16, st = idle || MH.reduceMotion ? 0 : 1 + (Math.floor(t * 5 + w.o) & 1), C = w.pal;
-    const tmp = masked(lay, 7, 17, tg => { tg.fillStyle = C[0]; tg.fillRect(1, 0, 4, 2); tg.fillRect(back ? 1 : 4, 2, 1, 2); tg.fillStyle = C[1]; tg.fillRect(1, 2, 4, 3); tg.fillRect(back ? 2 : 1, 2, 3, 3); tg.fillStyle = C[0]; if (back) tg.fillRect(1, 1, 4, 3); tg.fillStyle = C[2]; tg.fillRect(0, 5, 6, 6); tg.fillStyle = C[1]; tg.fillRect(st === 1 ? 0 : 5, 9, 1, 2); tg.fillStyle = C[3]; tg.fillRect(1, 11, 4, 3); if (st === 1) { tg.fillRect(0, 14, 2, 2); tg.fillRect(4, 13, 2, 2); } else if (st === 2) { tg.fillRect(4, 14, 2, 2); tg.fillRect(0, 13, 2, 2); } else { tg.fillRect(1, 14, 2, 2); tg.fillRect(3, 14, 2, 2); }
-      if (nightK > 0) { tg.globalCompositeOperation = 'source-atop'; tg.globalAlpha = nightK * 0.6; tg.fillStyle = '#0a1030'; tg.fillRect(0, 0, 7, 17); tg.globalAlpha = 1; tg.globalCompositeOperation = 'source-over'; } }, x, y, onB ? lay.maskB : lay.maskA);
-    g.drawImage(tmp, 0, 0, 7, 17, vx + x, vy + y, 7, 17);
+    if (!w.sp) continue; const span = w.b - w.a, per = span / w.s, cyc = 2 * per + 9, q = ((t + w.o * 3) % cyc + cyc) % cyc; let pos, idle = false, back = false;
+    if (q < per) pos = w.a + q * w.s; else if (q < per + 4.5) { pos = w.b; idle = true; } else if (q < 2 * per + 4.5) { pos = w.b - (q - per - 4.5) * w.s; back = true; } else { pos = w.a; idle = true; back = true; }
+    const onB = w.u !== undefined, p = onB ? P(w.u, pos) : P(pos, w.v); if (p[1] < yMin || p[0] < 30 || p[0] > lay.vW - 30) continue;
+    const set = w.sp[back ? 'b' : 'f'], im = idle || MH.reduceMotion ? set.idle : set[Math.floor(t * 6 + w.o) & 3], x = Math.round(p[0]) - im.ax, y = Math.round(p[1]) - im.ay;
+    const tmp = masked(lay, im.width, im.height, tg => { tg.drawImage(im, 0, 0); if (nightK > 0) { tg.globalCompositeOperation = 'source-atop'; tg.globalAlpha = nightK * 0.55; tg.fillStyle = '#0a1030'; tg.fillRect(0, 0, im.width, im.height); tg.globalAlpha = 1; tg.globalCompositeOperation = 'source-over'; } }, x, y, onB ? lay.maskB : lay.maskA);
+    g.drawImage(tmp, 0, 0, im.width, im.height, vx + x, vy + y, im.width, im.height);
   }
   for (const v of T.veh) {
     v.t += dt; if (v.t < 0) continue; const p = vehPos(v, v.t);

@@ -5,9 +5,9 @@ d=json.load(open(town)); t=open('/home/claude/werk/titel/town.js').read()
 for k in ('TOWN','ROADS','CLEAR','LANES','RES'): t=t.replace('__%s__'%k,json.dumps(d[k]))
 t=t.replace('__LV__','1')
 raw=open('/home/claude/test/stand_02c8a3f.txt').read()
-PREP="""()=>{const s=G.S,B=G.BDEF; SIM.isOpen=()=>true; let add=0; const tpl=s.people.find(p=>p.home!=null)||s.people[0];
+PREP="""()=>{const s=G.S,B=G.BDEF; SIM.isOpen=()=>true; let fg=''; try{Object.defineProperty(SIM,'fogK',{get:()=>0,configurable:true}); fg+='fogK'+SIM.fogK}catch(e){fg+='E'+e} try{ if(window.G36) G36.dunstK=()=>0 }catch(e){fg+='E2'} let add=0; const tpl=s.people.find(p=>p.home!=null)||s.people[0];
  for(const b of s.b){ if(b.betrieb==='leer') b.betrieb='stadt'; b.closed=0; b.ohneWeg=0; const d=B[b.t]; if(d&&d.cap&&tpl&&!s.people.some(p=>p.home===b.id)){ const q={}; for(const k in tpl) if(k[0]!=='_') q[k]=tpl[k]; q.id=900000+add; q.home=b.id; q.st='in'; q.loc=b.id; s.people.push(q); add++; } }
- for(const p of s.people){ p.st='in'; } if(SIM.cars) SIM.cars.length=0; if(SIM.vans) SIM.vans.length=0; return {add,np:s.people.length,cars:(SIM.cars||[]).length,keys:Object.keys(SIM).filter(k=>/bus|car|van|truck|auto|lkw/i.test(k)).join(' ')}}"""
+ for(const p of s.people){ p.st='in'; } if(SIM.cars) SIM.cars.length=0; if(SIM.vans) SIM.vans.length=0; return {fg,add,np:s.people.length,cars:(SIM.cars||[]).length,keys:Object.keys(SIM).filter(k=>/bus|car|van|truck|auto|lkw/i.test(k)).join(' ')}}"""
 with sync_playwright() as p:
     b=p.chromium.launch(); x=b.new_context(viewport={'width':1280,'height':800},locale='en-US'); g=x.new_page(); err=[]
     g.on('pageerror',lambda e:err.append(str(e)[:300]))
