@@ -8,7 +8,7 @@
 'use strict';
 const WA = root.WART, K2 = WA && WA.K2, SL = root.SLART2, kit = SL && SL.kit; if (!K2 || !kit) { if (root.console) console.warn('art-mass47: SLART2.kit fehlt – alte Fahrzeuge bleiben'); return; }
 const { def, E, lin, mulc, mixc, hash } = K2, C = kit.C;
-const U_AUTO = 0.6, U_VAN = 0.55, U_BUS = 0.64;
+const U_AUTO = 0.6, U_VAN = 0.55, U_BUS = Math.max(0.6, (SL.VS || 0.6));   // Bus im Maß der Stadtleben-Familie
 const RDIR = [0, 1, 3, 2];   // Verkehr: 0 +X, 1 +Y, 2 −X, 3 −Y → Stadtleben: 0 +X, 1 +Y, 2 −Y, 3 −X
 // 8 Lackfarben der 80er (Reihenfolge wie bisher: Rot, Blau, Senf, Mint, Weiß, Anthrazit, Grün, Flieder)
 const LACK = ['#c8382a', '#3a6ab0', '#d9a82e', '#58a888', '#efe9da', '#4a4d58', '#5c8a52', '#9a84c0'].map(lin), HOLZ = lin('#8a5a30'), HOLZ2 = lin('#a8743e'), KOFFER = lin('#7a4e2c'), KOFFER2 = lin('#a06c3e'), ROT_AN = lin('#ff3020');
@@ -16,7 +16,7 @@ const LACK = ['#c8382a', '#3a6ab0', '#d9a82e', '#58a888', '#efe9da', '#4a4d58', 
 function wagen(m, v) {
   const u = kit.u, r = v & 3, kl = (v >> 5) & 3, taxi = (v >> 7) & 1, br = (v >> 8) & 1, form = kl === 0 ? 0 : kl === 2 ? 2 : 1;
   const T = kit.frame(m, RDIR[r], 8, 8), hd = T.hd;
-  const L = [19, 22, 23][form] * u, Wd = 8.4 * u, c0 = [2.4, 4.6, 0.9][form] * u, c1 = [11.4, 13.8, 14.6][form] * u, zF = 1.5 * u, belt = 5.7 * u, zT = 10 * u, deck = 5.4 * u;
+  const L = [19, 22, 23][form] * u, Wd = 8 * u, c0 = [2.4, 4.6, 0.9][form] * u, c1 = [11.4, 13.8, 14.6][form] * u, zF = 1.5 * u, belt = 5.7 * u, zT = 10 * u, deck = 5.4 * u;
   const col = taxi ? C.YELLOW : mulc(LACK[(v >> 2) & 7], form === 0 ? 0.9 : 1);
   const d = { L, Wd, zF, zS: 2.3 * u, col, fr: 0, lights: 0, wheels: [[(form === 0 ? 4 : 4.6) * u, 2 * u], [L - 4.8 * u, 2 * u]], hub: C.CHROME };
   T.org(L / 2, Wd / 2);
@@ -37,7 +37,7 @@ function wagen(m, v) {
     { l0: c0, l1: c1, zt: zT, ins: 0.7 * u, zi: belt, insB: form === 1 ? 0.5 * u : 0.2 * u, win: [6.4 * u, 9.3 * u], pil: form === 2 ? [c0 + 4.4 * u, tm + 1.6 * u] : [tm], paint, top: dach },
     { l0: c1, l1: L, zt: deck, paint }];
   kit.shell(T, d);
-  if (taxi) T.box(tm - 0.8 * u, Wd / 2 - 2.3 * u, zT, tm + 0.8 * u, Wd / 2 + 2.3 * u, zT + 1.6 * u, (o, s) => { o.c = C.AMBER; o.e = E(C.AMBER, 1.2); if (s.a > 0.4 && s.a < s.w - 0.4 && Math.abs(s.z - zT - 0.8 * u) < 0.28 && s.F !== 'r' && s.F !== 'l') { o.c = C.BLACK; o.e = null; } }, o => { o.c = mulc(C.AMBER, 1.1); o.e = E(C.AMBER, 0.3); });
+  if (taxi) T.box(tm - 0.8 * u, Wd / 2 - 2.2 * u, zT, tm + 0.8 * u, Wd / 2 + 2.2 * u, zT + 1.6 * u, (o, s) => { o.c = C.AMBER; o.e = E(C.AMBER, 1.2); if (s.a > 0.4 && s.a < s.w - 0.4 && Math.abs(s.z - zT - 0.8 * u) < 0.28 && s.F !== 'r' && s.F !== 'l') { o.c = C.BLACK; o.e = null; } }, o => { o.c = mulc(C.AMBER, 1.1); o.e = E(C.AMBER, 0.3); });
   else if (form === 2) { if (hd) for (const q of [1.1 * u, Wd - 1.1 * u]) T.tube([c0 + 1 * u, q, zT + 0.45], [c1 - 1.4 * u, q, zT + 0.45], 0.16, o => { o.c = C.CHROME; o.sp = 0.9; });
     T.box(c0 + 2.2 * u, 1.7 * u, zT + 0.4, c0 + 7.4 * u, Wd - 1.7 * u, zT + 0.4 + 2 * u, (o, s) => { o.c = Math.abs(s.a - s.w / 2) < 0.25 ? mulc(KOFFER, 0.7) : KOFFER; }, o => { o.c = KOFFER2; }); }
   else if (form === 0 && hd) T.tube([c1 + 0.4 * u, 0.7 * u, deck], [c1 - 0.3 * u, 0.7 * u, deck + 3.4 * u], 0.12, o => { o.c = C.CHROME; o.fine = true; });

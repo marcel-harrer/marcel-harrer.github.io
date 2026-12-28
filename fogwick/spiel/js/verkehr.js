@@ -8,7 +8,7 @@
 
 // ---------- Feste Werte ----------
 const T = 16, MITTE = 8;
-const LANE = 2.75;           /* 47-MASS: war 2,5 – Autos sind jetzt 5 breit (Fahrbahn 10): Gegenverkehr berührt sich nicht, Außenkante am Bordstein */
+const LANE = 3;              /* 47-MASS: war 2,5 – Autos sind jetzt 5 breit (Fahrbahn 10): Gegenverkehr berührt sich nicht, Außenkante am Bordstein */
 const HALT = 7.5;            /* 47-MASS: war 3 – Autos sind jetzt 13 lang: die Nase bleibt vor Haltelinie und Zebrastreifen */
 const HOLD = 7.5;  /* 47-MASS: war 6 (Wagenlänge) */            // altes Feld bleibt belegt, bis das Auto 6 Einheiten im neuen Feld ist → Abstand ≥ 16 beim Aufreihen
 const ACC = 190;             // 0 → 58 in 0,3 s (sanft anfahren / bremsen)

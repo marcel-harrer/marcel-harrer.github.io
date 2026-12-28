@@ -672,10 +672,11 @@ function zoomLimits() {
   zFar = Math.min(zMin, Math.max(0.1, Math.min(sw / (W * 1.05), sh / ((H - OY - 24) * 1.05))));   // NEBELRAND: ganz heraus = ganze Karte (alle Gebiete) mit schmalem Wolkenrand (~5 %), je Format – nicht weiter
   { const q = Math.max(1, Math.round(devicePixelRatio || 1)); ZMAX = Math.max(6, Math.floor(clamp(Math.min(sw, sh) / 36, 8, 12) * (coarse ? 1.5 : 2 /* 34-FEIN: PC bis 24 */) * q / 2) * 2 / q); }   // ZOOMSCHARF: größte Zoomstufe +50 % (PC 18, Handy ~15) – feine Ebene, feine Figuren und gedeckelte Blasen bleiben scharf   // NAH: Zoom-Obergrenze – am PC 12, am Handy so, dass noch gut ein Haus ins Bild passt; immer ein scharfer Schritt
   return Math.max(2, Math.floor(Math.min(sw / 300, sh / 170))); }
+let z47 = 0; function start47(base) { const zk = (window.PEOPLEART && PEOPLEART.zoomK) || 1, q = Math.max(1, Math.round(devicePixelRatio || 1)); const fein = window.matchMedia && matchMedia('(pointer:coarse)').matches ? 3 : 0; /* Handy: mindestens Zoom 3 – ab dort ist die feine Ebene samt feinen Figuren an (js/nahdetail.js), Gesichter bleiben erkennbar */ return zk > 1.01 ? Math.min(ZMAX, Math.max(base, fein, Math.round(Math.max(base, zMin1) * zk * q) / q)) : base; }   /* 47-MASS */
 function resize(ax, ay) { if (FOTOR) return;   /* 34-HD: nach dem Foto (VIEW.foto.aus) */
   if (OVR) { OVR = false; VW = -1; ovLabels(false); }   // Übersicht verlassen (Fenstergröße geändert)
   const sw = innerWidth, sh = innerHeight, base = zoomLimits(); zsBase = base;   // ZOOMSCHARF: Normalgröße der Blasen
-  if (!zf) zf = base;
+  if (!zf || zf === z47) zf = z47 = start47(base);   /* 47-MASS: Figuren sind kleiner (8,5 statt 11) → die Kamera startet um denselben Faktor näher (scharfe Stufe); hinaus geht es so weit wie bisher. Solange der Spieler nicht selbst gezoomt hat, folgt der Start-Zoom der Zoom-Untergrenze (die steht erst nach dem Laden der Grafikstufe fest) */
   const ns = clamp(zf, zMin, ZMAX);
   // Ankerpunkt (Bildschirm) bleibt über demselben Weltpunkt
   if (ax === undefined) { ax = sw / 2; ay = sh / 2; }
@@ -1974,7 +1975,7 @@ const VIEW = window.VIEW = {
     setTimeout(prewarm, 1500);   // TEMPO   // TEMPO: nur der sichtbare Teil sofort, der Rest verteilt (flushDirty)
   },
   run() { requestAnimationFrame(frame); },
-  requal() { if (FOTOR) return; /* 34-HD */ zoomLimits(); zf = clamp(zf || SCALE, zMin, ZMAX); applyZoom(); },
+  requal() { if (FOTOR) return; /* 34-HD */ const b47 = zoomLimits(); if (zf && zf === z47) zf = z47 = start47(b47); /* 47-MASS */ zf = clamp(zf || SCALE, zMin, ZMAX); applyZoom(); },
   dynRes(l) { l = Math.max(0, l | 0); if (l === dynL) return; dynL = l; zoomLimits(); },   // 31-PERF: Stufe der dynamischen Auflösung (grafik.js)
   fa31() { return { used: FA.used, mb: +(FA.used * 4 / 1048576).toFixed(1), sprites: FA.all.size, n: FA.n, stale: FA.stale, ev: FA.ev, lights: LIGHTS.length, lgrBusy: !!LGN }; },   // 31-PERF3: Figuren-Atlas (Prüfskripte)
   dynInfo() { const q = Math.max(1, Math.round(devicePixelRatio || 1)), s0 = Math.ceil(zMin1 * q - 1e-6) / q, s = l => s0 + l / q; return { lvl: dynL, ovr: OVR, scale: SCALE, zMin, zMin1, atLimit: !OVR && !cineOn && SCALE <= Math.ceil(zMin * q - 1e-6) / q + 0.5 / q, canDown: (s0 / s(dynL + 1)) ** 2 >= 0.6, ratioUp: dynL ? (s(dynL - 1) / s(dynL)) ** 2 : 1 }; },   // GRAFIK: Stufe gewechselt → Zoom-Grenze neu

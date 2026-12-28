@@ -419,7 +419,11 @@ function wilmaTeile(P, PB, hc, R, tw, td, bob) {
 // ---------- Figur erzeugen (zwischengespeichert, Bilder entstehen erst bei Bedarf) ----------
 // Größe der Figuren in der Welt (HD-Phase 1, B): FIG0 = alte Grundgröße (Bezug für hires() und die Requisiten in aktivitaet-art.js),
 // FSC = neue Größe. Erwachsene waren ~19 Bildpunkte hoch (2× Haustür, 9,4 hoch); Phase 1 ~12 (63 %), jetzt ~11 (FSC 0,45 = 54 %, ~1,15× Tür; Kind 9, Jugendliche 10).
-const FIG0 = { w: 26, h: 29, ox: 13, oy: 24, scale: 0.83 }, FSC = 0.45, FK = FSC / FIG0.scale;
+// 47-MASS (28.12.2026): Erwachsene jetzt 8,5 Bildpunkte (FSC 0,348) – bei 16 Punkten je Feld passen damit Türen (8–10), Autos (13 lang), Straße (16) und Häuser
+// zusammen; dafür startet die Kamera näher (render.js, PEOPLEART.zoomK). Prüf-Schalter: ?figur=9 (Zwischenwert) oder ?figur=11 (altes Maß); die Wahl bleibt
+// gemerkt (fogwick_figur), ?figur=0 löscht sie. Im Figuren-Thread kommt der Wert über dessen Adresse (js/nahdetail.js).
+const FIGPX = (() => { let v = 0; try { const m = /[?&]figur=([0-9.]+)/.exec((typeof location !== 'undefined' && location.search) || ''); if (m) { v = +m[1]; try { if (v >= 5 && v <= 11) localStorage.setItem('fogwick_figur', String(v)); else localStorage.removeItem('fogwick_figur'); } catch (e) { /* Thread */ } } else { try { v = +localStorage.getItem('fogwick_figur') || 0; } catch (e) { /* Thread */ } } } catch (e) { v = 0; } return v >= 5 && v <= 11 ? v : 8.5; })();
+const FIG0 = { w: 26, h: 29, ox: 13, oy: 24, scale: 0.83 }, FSC = 0.45 * FIGPX / 11, FK = FSC / FIG0.scale;
 const BOXS = { w: 2 * Math.round(FIG0.ox * FK), h: Math.ceil(FIG0.oy * FK) + Math.ceil((FIG0.h - FIG0.oy) * FK) + 1, ox: Math.round(FIG0.ox * FK), oy: Math.ceil(FIG0.oy * FK), scale: FSC }, figs = {};
 function make(look) {
   const key = keyOf(look); if (figs[key]) return figs[key];
@@ -543,6 +547,7 @@ window.PEOPLEART = {
   make, portrait, icon, shade, random, hairFits: fits, hairsFor, fixLook, HAIRFIT, preset: id => PRESET[id] ? JSON.parse(JSON.stringify(PRESET[id])) : null, presets: Object.keys(PRESET), bubble, bubbles: Object.keys(BI), moods: MOODS.slice(), NIGHT,
   get(look, frame, dir, anim) { return make(look).get(anim || 'walk', dir, frame); },
   hires(look, anim, dir, frame, K, hi) { K = K || 2; if (hi === undefined && Math.abs(K - 4 * FK) < 0.02) hi = true;   /* FEIN: 4-fache Feinheit bekommt das ausgearbeitete Gesicht der Porträts */ anim = anim === 'idle' || anim === 'talk' ? anim : 'walk'; return render(build(norm(look), anim, anim === 'walk' ? ((frame | 0) % 4 + 4) % 4 : 0, !!hi), YAW[(dir | 0) & 3], { w: Math.ceil(FIG0.w * K) + 1, h: Math.ceil(FIG0.h * K) + 1, ox: Math.round(FIG0.ox * K), oy: Math.round(FIG0.oy * K), scale: FIG0.scale * K }); },   // NAH: Figur K× so fein – K bezieht sich weiter auf die ALTE Grundgröße (0,83), damit js/nahdetail.js unverändert bleibt. Gleich groß wie die Welt-Figur, nur feiner: K = 2 * PEOPLEART.FIG
+  figPx: FIGPX, zoomK: 11 / FIGPX,   /* 47-MASS: Figurenhöhe in Bildpunkten; zoomK = um wie viel die Kamera näher startet (1 beim alten Maß) */
   FIG: FK, figScale: FSC, headZ: Math.round(18 * FK),   // FIG = Größe gegenüber früher (Requisiten, feine Figuren), headZ = Höhe für Sprechblasen über den Füßen
   parts: { body: Object.keys(BODY), skin: Object.keys(SKIN), hair: HAIRS.slice(), hairColor: Object.keys(HAIRCOL), face: FACES.slice(), faceDetail: DETAILS.slice(), top: Object.keys(TOPS), bottom: BOTTOMS.slice(), shoes: SHOES.slice(), jacket: JACKETS.slice(), head: HEADS.slice(), glasses: GLASSES.slice(), sunglasses: SUNGL.slice(), accessory: ACCS.slice(), color: Object.keys(COL) },
   colors: COL, hairColors: HAIRCOL, skins: SKIN,

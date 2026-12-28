@@ -364,7 +364,7 @@
     const I = RUN.find(x => x.sid === sid && !x.done); if (!I || !G.cine) return false; try { window.ui && ui.tempo1 && ui.tempo1('sl'); } catch (e) { /* egal */ }   // TEMPO1: vor dem Schließen der Akte, sonst springt das Tempo kurz zurück
     try { window.ui && ui.open && ui.close(); } catch (e) { /* egal */ }
     if (SIM.followId) G.follow(0);
-    const home = watch && watch.home ? watch.home : G.cine.get(), from = G.cine.get(), z1 = Math.max(from.z, 9);   // nah genug: Darsteller groß und mittig
+    const home = watch && watch.home ? watch.home : G.cine.get(), from = G.cine.get(), z1 = Math.max(from.z, 9 * ((window.PEOPLEART && PEOPLEART.zoomK) || 1) /* 47-MASS */);   // nah genug: Darsteller groß und mittig
     watch = { sid, home, from, t: 0, z1: Math.round(z1 * 2) / 2, user: false, glide: 1.1, back: 0, I };
     bar(true); return true;
   }

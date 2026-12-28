@@ -183,7 +183,7 @@ const uhrHalt = an => { pin = an && G.S ? { time: G.S.time, day: G.S.day } : nul
 const zoomZiel = () => { try { return Math.min(6, Math.max(G.cine.get().z + 1, 3.5)); } catch (e) { return 4; } };
 const hochkant = () => innerHeight > innerWidth;
 const zoomZug = () => { try { return hochkant() ? Math.max(G.cine.get().z + 1, 4.2) : Math.max(G.cine.get().z + 1.2, 4.8); } catch (e) { return 4.5; } };   // der ganze Zug im Bild
-const zoomNah = () => { try { return Math.max(G.cine.get().z + 3, hochkant() ? 7.5 : 8); } catch (e) { return 7.5; } };   // Nell und Wilma groß im Bild (render.js deckelt selbst)
+const zoomNah = () => { try { const zk = (window.PEOPLEART && PEOPLEART.zoomK) || 1; /* 47-MASS */ return Math.max(G.cine.get().z + 3, (hochkant() ? 7.5 : 8) * zk); } catch (e) { return 7.5; } };   // Nell und Wilma groß im Bild (render.js deckelt selbst)
 // Henrys Karte als Postkarte (Stempel), gleiche Form wie Henrys Brief in Kapitel 2 (#k2brief)
 function karteZeigen(jahr, text, knopf, done) {
   const c = document.createElement('div'); c.id = 'k2brief'; const t0 = performance.now(); X.scene(1);

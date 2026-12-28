@@ -278,7 +278,7 @@ function urgent(sp) { URG = 1; for (const q of FQ) if (q.sp === sp) { q.pri = -1
 let HK = new Map(), WSP = [], NHK = '_nh'; let FWK = null, FWN = 0, FWI = 0; const FWCB = new Map();
 const FWSRC = (document.currentScript && document.currentScript.src) || 'js/nahdetail.js';
 function FW() { if (FWK === false) return null; if (FWK) return FWK; if (!window.Worker || /[?&]figw=0/.test(location.search)) { FWK = false; return null; }
-  try { const src = FWSRC.replace(/nahdetail\.js/, 'hdworker.js'); FWK = new Worker(src + (src.indexOf('?') < 0 ? '?' : '&') + 'figw=1');
+  try { const src = FWSRC.replace(/nahdetail\.js/, 'hdworker.js'); FWK = new Worker(src + (src.indexOf('?') < 0 ? '?' : '&') + 'figw=1' + (window.PEOPLEART && PEOPLEART.figPx ? '&figur=' + PEOPLEART.figPx : '') /* 47-MASS: gleiches Figuren-Maß im Thread */);
     FWK.onmessage = ev => { const m = ev.data, q = FWCB.get(m.id); FWCB.delete(m.id); FWN--; if (q && q.sv === SV) mit(q.K, () => figDone(q, m.S)); };
     FWK.onerror = er => { console.warn('NAH Figuren-Thread aus', er && er.message); FWK = false; const qs = [...FWCB.values()]; FWCB.clear(); FWN = 0; for (const q of qs) mit(q.K, () => figDone(q, null)); }; } catch (e) { FWK = false; }
   return FWK || null; }
