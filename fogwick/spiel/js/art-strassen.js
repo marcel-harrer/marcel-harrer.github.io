@@ -274,7 +274,7 @@ function kz(VK) { const st = VK.stand | 0; if (st !== kzStand) { kzStand = st; k
 function strasseExtra(g, X, Y, sx, sy, ti, tj, t) { const VK = window.VERKEHR; if (!VK || !VK.zebraArm) return g; const lx = X - ti * 16, ly = Y - tj * 16;
   const zb = t === 4 ? VK.zebraArm(ti, tj) : 0;
   if (zb) { let a, q; if (zb & 1) { a = 16 - lx; q = ly; } else if (zb & 4) { a = lx; q = ly; } else if (zb & 2) { a = 16 - ly; q = lx; } else { a = ly; q = lx; }
-    if (a >= 1 && a < 7 && q >= 3 && q < 13) { let c = asph(X, Y); const streifen = (Math.floor((q - 3) / 1.667) % 2) === 0, spur = Math.abs(q - 5.5) < 1 || Math.abs(q - 10.5) < 1, w = fbm(X * 0.55, Y * 0.55, 941, 2);
+    if (a >= 1 && a < 7 && q >= 3 && q < 13) { let c = window.GRAFIK36 && G36.teile.strasse ? G36.asphalt(X, Y) /* 36-GRAFIK */ : asph(X, Y); const streifen = (Math.floor((q - 3) / 1.667) % 2) === 0, spur = Math.abs(q - 5.5) < 1 || Math.abs(q - 10.5) < 1, w = fbm(X * 0.55, Y * 0.55, 941, 2);
       g.h = 0; g.sp = 0.12; g.sh = 16; g.wet = 0; g.kind = 1;
       if (streifen) { if (w > (spur ? 0.4 : 0.22)) { c = mulc(LINIE, 0.84 + hash(sx, sy, 607) * 0.12); g.h = 0.1; g.sp = 0.2; } else c = mixc(c, LINIE, 0.22); }   // abgefahren: in den Fahrspuren fehlt Farbe
       g.c = c; return g; } }

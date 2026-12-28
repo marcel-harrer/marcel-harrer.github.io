@@ -2143,6 +2143,7 @@ function ground(X, Y, sx, sy, terr) {
     return G;
   }
   // Wiese
+  if (window.GRAFIK36 && G36.teile.boden) return G36.wiese(G, X, Y, sx, sy, GK, rq, fw, G36T);   /* 36-GRAFIK */
   const g = fbm(X * 0.05, Y * 0.05, 241, 3), blade = hash(sx, sy >> 1, 242), near = rq > 0.36;
   let c = g > 0.58 ? C.g3 : g > 0.42 ? C.g2 : C.g1;
   if (fbm(X * 0.03 + 7, Y * 0.03, 243, 2) > 0.66) c = mixc(c, C.gDry, 0.5);
@@ -2179,6 +2180,7 @@ function icon(kind) {
 const isRoadT = t => t === 4 || t === 5;
 const SWK = 3, ASP0 = SWK, ASP1 = 16 - SWK;
 function street(X, Y, sx, sy, terr, ti, tj, t) {
+  if (window.GRAFIK36 && G36.teile.strasse) return G36.strasse(G, X, Y, sx, sy, terr, ti, tj, t, GK);   /* 36-GRAFIK */
   const lx = X - ti * 16, ly = Y - tj * 16;
   const nE = isRoadT(terr(ti + 1, tj)), nW = isRoadT(terr(ti - 1, tj)), nS = isRoadT(terr(ti, tj + 1)), nN = isRoadT(terr(ti, tj - 1)), cnt = nE + nW + nS + nN;
   const inX = lx >= ASP0 && lx < ASP1, inY = ly >= ASP0 && ly < ASP1;
@@ -2234,7 +2236,8 @@ function street(X, Y, sx, sy, terr, ti, tj, t) {
 const ground0 = ground;
 // Straßenkachel, an die ein Feldweg stößt: für die weiche Überblendung des Feldwegs wie Feldweg behandeln
 const isDirtLink = (terr, i, j) => false;
-function ground2(X, Y, sx, sy, terr) {
+let G36T = null;   /* 36-GRAFIK: Gelände mit Straßen, für den trockenen Wiesenrand */
+function ground2(X, Y, sx, sy, terr) { G36T = terr;
   const ti = Math.floor(X / 16), tj = Math.floor(Y / 16), t = terr(ti, tj);
   if (isRoadT(t)) return street(X, Y, sx, sy, terr, ti, tj, t);
   return ground0(X, Y, sx, sy, (i, j) => { const q = terr(i, j); return isRoadT(q) ? (t === 3 || isDirtLink(terr, i, j) ? 3 : 0) : q; });

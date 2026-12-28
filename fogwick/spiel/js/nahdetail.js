@@ -392,6 +392,8 @@ function nahWorld(fullF) {
       if (VM && VM[o]) { mr = mg = mb = 0; if (MASK[o]) { dr = VR[o]; dg = VG[o]; db = VB[o]; } else { dr = fR[o]; dg = fG[o]; db = fB[o]; } }   /* 34-HD: gemaltes Schild (Bauantrag, Milo): deckt die feine Welt ganz ab – auch hinter Figuren kein Loch */
       else if (!MASK[o]) { const Br = fR[o], Bg = fG[o], Bb = fB[o];   // was sich im normalen Bild bewegt (Schatten, Funken, Geist, Markierungen): heller → dazuzählen, dunkler → abdunkeln
         if (Br !== Sr) { if (Br > Sr) dr = Br - Sr; else mr = Sr > 1e-6 ? Br / Sr : 1; } if (Bg !== Sg) { if (Bg > Sg) dg = Bg - Sg; else mg = Sg > 1e-6 ? Bg / Sg : 1; } if (Bb !== Sb) { if (Bb > Sb) db = Bb - Sb; else mb = Sb > 1e-6 ? Bb / Sb : 1; } }
+      else if (P.g36v) { const Br = P.g36v.r[o], Bg = P.g36v.g[o], Bb = P.g36v.b[o];   /* 36-GRAFIK: unter Figuren die Welt samt Bodennebel (Stand vor den Figuren) */
+        if (Br !== Sr) { if (Br > Sr) dr = Br - Sr; else mr = Sr > 1e-6 ? Br / Sr : 1; } if (Bg !== Sg) { if (Bg > Sg) dg = Bg - Sg; else mg = Sg > 1e-6 ? Bg / Sg : 1; } if (Bb !== Sb) { if (Bb > Sb) db = Bb - Sb; else mb = Sb > 1e-6 ? Bb / Sb : 1; } }
       else if (WV[i] >= okv) { let Br = WR[i] * WSD4, Bg = WG[i] * WSD4, Bb = WB[i] * WSD4; Br *= Br; Bg *= Bg; Bb *= Bb;   /* 34-HD TEMPO: unter Figuren den Licht-Rest gegen die normale Welt ohne Figur ausgleichen (bei gleichem Licht genau 1/0) */
         if (Br !== Sr) { if (Br > Sr) dr = Br - Sr; else mr = Sr > 1e-6 ? Br / Sr : 1; } if (Bg !== Sg) { if (Bg > Sg) dg = Bg - Sg; else mg = Sg > 1e-6 ? Bg / Sg : 1; } if (Bb !== Sb) { if (Bb > Sb) db = Bb - Sb; else mb = Sb > 1e-6 ? Bb / Sb : 1; } }
       const ca = c.ca; nF++;
