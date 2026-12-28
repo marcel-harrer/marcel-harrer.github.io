@@ -27,7 +27,7 @@
   }
 
   // ---------- Ebene über dem Spiel ----------
-  let cv = null, cx2 = null, frameCv = null;
+  let cv = null, cx2 = null, frameCv = null, kfein = 1;
   function ensureCanvas() {
     if (cv && cv.isConnected) return true; const game = $('game'); if (!game) return false;
     cv = document.createElement('canvas'); cv.id = 'mo-cv'; game.insertAdjacentElement('afterend', cv); cx2 = cv.getContext('2d');
@@ -422,9 +422,10 @@ body.mo-foto #mo-fbar{display:flex}
   function draw(rdt) {
     const V = G.view, game = $('game'); if (!V || !game) return; const VW = V.VW, VH = V.VH, ovr = Math.abs(game.width - VW) > 1 || Math.abs(game.height - VH) > 1;
     if (ovr) { if (cv.style.display !== 'none') cv.style.display = 'none'; return; } if (cv.style.display === 'none') cv.style.display = '';
-    if (cv.width !== VW || cv.height !== VH) { cv.width = VW; cv.height = VH; } if (cv.style.width !== game.style.width) cv.style.width = game.style.width; if (cv.style.height !== game.style.height) cv.style.height = game.style.height;
+    const KF = kfein = (V.zoomScale || G.zoomScale || 1) >= 3 && !(window.GQ && GQ.lvl === 'low') && A().duckFein ? 3 : 1;   /* 46-HD: nah heran zeichnet diese Ebene dreimal so fein (Enten, Küken) */
+    if (cv.width !== VW * KF || cv.height !== VH * KF) { cv.width = VW * KF; cv.height = VH * KF; } if (cv.style.width !== game.style.width) cv.style.width = game.style.width; if (cv.style.height !== game.style.height) cv.style.height = game.style.height;
     const x = cx2, cam = V.cam, ox = Math.round(cam.x), oy = Math.round(cam.y), ts = V.toScreen, S = G.S, hour = S.time * 24, tk = SIM.clockT, dl = SIM.dayLight();
-    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, VW, VH); x.imageSmoothingEnabled = false; x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+    x.setTransform(KF, 0, 0, KF, 0, 0); x.clearRect(0, 0, VW, VH); x.imageSmoothingEnabled = false; x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
     const lt = lightRGB(dl), vis = (sx, sy, m) => sx > -m && sy > -m && sx < VW + m && sy < VH + m;
     // Regenbogen (hinter allem, sehr zart)
     if (rb && rbImg) { const a = Math.min(1, rb.t / 5, (rb.dur - rb.t) / 7) * 0.3 * (1 - dl.dark); if (a > 0.01) { x.globalAlpha = a; x.drawImage(rbImg, Math.round(rb.bx - ox - rbImg.width / 2), Math.round(rb.by - oy - rbImg.height + 2)); x.globalAlpha = 1; } }
@@ -437,12 +438,13 @@ body.mo-foto #mo-fbar{display:flex}
     if (!eisZu) for (const d of ducks) {
       const [sx, sy] = ts(d.x, d.y, 0), X = Math.round(sx - ox), Y = Math.round(sy - oy); if (!vis(X, Y, 20)) continue;
       if (d.ring > 0) { const r = (1.2 - d.ring) * 7 + 2, a = d.ring / 1.2 * 0.6; x.strokeStyle = wc + a + ')'; x.lineWidth = 1; x.beginPath(); x.ellipse(X + 0.5, Y + 0.5, r, r / 2, 0, 0, Math.PI * 2); x.stroke(); }
-      if (d.st === 'dive') { const im = A().tint(A().duck(d.sex === 'm' ? 'md' : 'fd', d.right), lt); x.drawImage(im, X - 5, Y - 3); continue; }
+      if (d.st === 'dive') { if (KF > 1) { x.drawImage(A().tint(A().duckFein(d.sex === 'm' ? 'md' : 'fd', d.right), lt), X - 5, Y - 3, 11, 7); continue; } const im = A().tint(A().duck(d.sex === 'm' ? 'md' : 'fd', d.right), lt); x.drawImage(im, X - 5, Y - 3); continue; }
       const bob = d.st === 'sleep' ? 0 : Math.round(Math.sin(d.ph * 2.2) * 0.5), kind = d.st === 'sleep' ? d.sex + 's' : d.sex, im = A().tint(A().duck(kind, d.right), lt);
       x.fillStyle = wc + '0.45)'; const wl = 2 + Math.round((Math.sin(tk * 3 + d.ph) + 1) * 1.5); x.fillRect(X - 5 - wl, Y + 2, 2, 1); x.fillRect(X + 4 + wl, Y + 2, 2, 1); x.fillStyle = wc + '0.28)'; x.fillRect(X - 6, Y + 3, 13, 1);
+      if (KF > 1) x.drawImage(A().tint(A().duckFein(kind, d.right), lt), X - 5 + (d.peck > 0 ? (d.right ? 1 : -1) : 0), Y - 4 + bob + (d.peck > 0 ? 1 : 0), 11, 7); else
       x.drawImage(im, X - 5 + (d.peck > 0 ? (d.right ? 1 : -1) : 0), Y - 4 + bob + (d.peck > 0 ? 1 : 0));
       /* 45-NEBEL: die Ente schaut aus dem Bodennebel heraus, nur an der Wasserlinie zieht ein Hauch darüber */ if (window.G36 && G36.nebelBei) { const na = G36.nebelBei(X, Y + 2); if (na > 0.01 && G36.sw.css) { x.fillStyle = G36.sw.css; x.globalAlpha = Math.min(0.5, na * 1.6); x.fillRect(X - 6, Y + 2, 13, 2); x.globalAlpha = Math.min(0.3, na); x.fillRect(X - 4, Y + 1, 9, 1); x.globalAlpha = 1; } }
-      for (const k of d.kids) { const [kx, ky] = ts(k.x, k.y, 0), KX = Math.round(kx - ox), KY = Math.round(ky - oy); x.fillStyle = wc + '0.3)'; x.fillRect(KX - 2, KY + 2, 5, 1); x.drawImage(A().tint(A().duck('kuek', k.right), lt), KX - 2, KY - 2 + Math.round(Math.sin(tk * 4 + k.x) * 0.5)); }
+      for (const k of d.kids) { const [kx, ky] = ts(k.x, k.y, 0), KX = Math.round(kx - ox), KY = Math.round(ky - oy); x.fillStyle = wc + '0.3)'; x.fillRect(KX - 2, KY + 2, 5, 1); if (KF > 1) x.drawImage(A().tint(A().duckFein('kuek', k.right), lt), KX - 2, KY - 2 + Math.round(Math.sin(tk * 4 + k.x) * 0.5), 4, 3); else x.drawImage(A().tint(A().duck('kuek', k.right), lt), KX - 2, KY - 2 + Math.round(Math.sin(tk * 4 + k.x) * 0.5)); }
     }
     // Brotkrumen
     x.fillStyle = '#fff0c8'; for (const c of crumbs) { const q = Math.min(1, c.t / c.dur), wx = c.x0 + (c.x1 - c.x0) * q, wy = c.y0 + (c.y1 - c.y0) * q, z = c.t < c.dur ? 10 + Math.sin(q * Math.PI) * 10 - q * 10 : 0, [sx, sy] = ts(wx, wy, z); if (c.land > 0) { x.globalAlpha = Math.max(0, 1 - c.land / 1.6); } x.fillRect(Math.round(sx - ox), Math.round(sy - oy), 1, 1); x.globalAlpha = 1; }
@@ -492,7 +494,7 @@ body.mo-foto #mo-fbar{display:flex}
 
   // ---------- Schnittstelle (auch für Tests) ----------
   window.MOMENTE = {
-    zeichne() { if (ensureCanvas()) draw(0); return cv; },   /* 34-HD: Foto (foto.js) – Enten, Schneemänner, Regenbogen … in Foto-Größe */
+    zeichne() { if (ensureCanvas()) draw(0); return cv; }, get kf() { return kfein; },   /* 34-HD: Foto (foto.js) – Enten, Schneemänner, Regenbogen … in Foto-Größe */
     get state() { return { ducks: ducks.length, ponds: ponds.length, puffs: puffs.length, flies: flies.length, rb: !!rb, star: star ? { t: star.t } : null, feeds: feeds.length, crumbs: crumbs.length, sm: (M() || {}).sm, foto: foto.on, gz: (M() || {}).gz }; },
     force(kind) {
       if (kind === 'rainbow') return !!rainbowStart(); if (kind === 'star') return !!starStart(); if (kind === 'snow') return (G.S.snow || 0) >= 0.3 ? buildSnowman(true) : null;   // 28-WINTER
