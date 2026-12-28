@@ -109,7 +109,7 @@ void main() {
   float fd = fg.r; if (fd <= 0.003 || nofB) fd = 0.0;
   if (uSW == 1 && zc < 4 && (zc > 0 || !nofB)) { vec4 ce = texelFetch(tSW, ivec3(p, 0), 0);
     if (ce.r + ce.g + ce.b > 0.0) {
-      vec2 uv = (vec2(float(X2), float(Y2)) + 0.5) / float(K) - 0.5, fl2 = floor(uv), fr = uv - fl2; ivec2 mx = ivec2(uView.x - 1, uView.y - 1), i0 = clamp(ivec2(fl2), ivec2(0), mx), i1 = clamp(ivec2(fl2) + 1, ivec2(0), mx);
+      vec2 uv = floor((vec2(float(X2), float(Y2)) + 0.5) / float(K) * 2.0) * 0.5 + 0.25 - 0.5, fl2 = floor(uv), fr = uv - fl2; ivec2 mx = ivec2(uView.x - 1, uView.y - 1), i0 = clamp(ivec2(fl2), ivec2(0), mx), i1 = clamp(ivec2(fl2) + 1, ivec2(0), mx);
       float w00 = (1.0 - fr.x) * (1.0 - fr.y), w10 = fr.x * (1.0 - fr.y), w01 = (1.0 - fr.x) * fr.y, w11 = fr.x * fr.y;
       vec3 ee = (texelFetch(tSW, ivec3(i0, 0), 0).rgb * w00 + texelFetch(tSW, ivec3(i1.x, i0.y, 0), 0).rgb * w10 + texelFetch(tSW, ivec3(i0.x, i1.y, 0), 0).rgb * w01 + texelFetch(tSW, ivec3(i1, 0), 0).rgb * w11) * 255.0 - 128.0;
       vec3 gg = (texelFetch(tSW, ivec3(i0, 1), 0).rgb * w00 + texelFetch(tSW, ivec3(i1.x, i0.y, 1), 0).rgb * w10 + texelFetch(tSW, ivec3(i0.x, i1.y, 1), 0).rgb * w01 + texelFetch(tSW, ivec3(i1, 1), 0).rgb * w11) * 255.0 - 128.0;

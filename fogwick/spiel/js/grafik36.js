@@ -421,15 +421,17 @@ function swOrt(P) { const S = SIM.S, k = SIM.terVer + '|' + S.b.length + '|' + (
   const FW4 = P.FW4, FH4 = P.FH4; SWM = new Uint8Array(FW4 * FH4 + FW4 + 2); const Lq = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH ? 0.6 : LO[y * MW + x]);
   for (let gy = 0; gy < FH4; gy++) for (let gx = 0; gx < FW4; gx++) { const sx = gx * 4 + 2 - P.OX, sy = gy * 4 + 2 - P.OY, X = sy + sx / 2, Y = sy - sx / 2, u = X / 16 - 0.5, v = Y / 16 - 0.5, i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0;
     const lok = (Lq(i0, j0) * (1 - fu) + Lq(i0 + 1, j0) * fu) * (1 - fv) + (Lq(i0, j0 + 1) * (1 - fu) + Lq(i0 + 1, j0 + 1) * fu) * fv, senke = vnoise(X * 0.0075 + 3, Y * 0.0095, 377);
-    SWM[gy * FW4 + gx] = clamp(0.21 + (senke - 0.5) * 0.12 + lok * 0.14, 0, 1) * 255; } }
+    SWM[gy * FW4 + gx] = clamp(0.25 + (senke - 0.5) * 0.1 + lok * 0.07, 0, 1) * 255; } }
 // Licht je Bild: Menge und Farben je Lage (Unterseite, Körper, Oberkante; obere Lagen etwas heller)
-const SWGO = [0.6, 0.42, 0.2], SWLI = [0.1, 0.02, 0.3], SWTI = [1.25, 1.05, 1.5], SWKA = [0.72, 0.84, 1.08];
+const SWGO = [0.66, 0.42, 0.16], SWLI = [0.1, 0.02, 0.3], SWTI = [1.25, 1.05, 1.5], SWKA = [0.72, 0.84, 1.08];
 function swLicht(F, T) { const sn = clamp((F.snowL || 0) / 4, 0, 1), fk = 0.6 + 0.4 * clamp(SIM.fogK == null ? 1 : SIM.fogK, 0.2, 1.4), k = fk * T.dunst * (1 + F.dark * 1.0) * (1 + F.wet * 0.35) * (1 - 0.5 * sn); SW.k = k; if (k < 0.04) return; SW.an = 1;
   const nf = T.nf, am = F.amb, su = F.sun, d = F.day, C = SW.c, mo = [0.035 * F.dark, 0.06 * F.dark, 0.13 * F.dark];   /* mo: Mondschimmer, damit er nachts heller ist als der Boden */
   for (let L = 0; L < 3; L++) { const g = 0.92 + L * 0.08; for (let c = 0; c < 3; c++) { const o = L * 9 + c, ti = 1 + (SWTI[c] - 1) * d, ka = (am[c] * 1.15 + su[c] * 0.06 + mo[c]) * SWKA[c];   /* ka: Winter – kühler, bläulicher Schatten-Dunst */
-      C[o] = ((nf[c] * (0.15 + 0.2 * d) + am[c] * (0.55 + 0.25 * d) + SWLI[c] * d + mo[c] * 0.4) * (1 - sn) + ka * 0.82 * sn) * g;                      /* Unterseite: kühl-lila, im Schatten */
-      C[o + 3] = (((nf[c] * (0.2 + 0.72 * d) + am[c] * (0.45 - 0.27 * d)) * ti + su[c] * 0.05 * d + mo[c] * 0.8) * (1 - sn) + ka * 0.92 * sn) * g;                          /* Körper: kühles Rosé-Weiß */
-      C[o + 6] = ((nf[c] * (0.25 + 0.05 * d) + su[c] * (0.58 - 0.5 * d) + su[0] * SWGO[c] * d + am[c] * 0.25 + mo[c] * 1.5) * (1 - sn) + ka * 1.04 * sn) * g; } }   /* Oberkante: golden vom Licht getroffen */
+      const un = (nf[c] * (0.15 + 0.2 * d) + am[c] * (0.55 + 0.25 * d) + SWLI[c] * d + mo[c] * 0.4), ko = (nf[c] * (0.2 + 0.9 * d) + am[c] * (0.45 - 0.3 * d)) * ti + su[c] * 0.07 * d + mo[c] * 0.8;
+      C[o] = ((un + (ko * 0.96 - un) * d) * (1 - sn) + ka * 0.82 * sn) * g;                      /* Unterseite: nachts kühl im Schatten, am Tag fast wie der Körper (kein dunkler Umriss) */
+      C[o + 3] = (ko * (1 - sn) + ka * 0.92 * sn) * g;                                           /* Körper: helles, kühles Rosé */
+      C[o + 6] = ((nf[c] * (0.25 + 0.05 * d) + su[c] * (0.58 - 0.5 * d) + su[0] * SWGO[c] * d * 1.25 + am[c] * 0.25 + mo[c] * 1.5) * (1 - sn) + ka * 1.04 * sn) * g; } }   /* Oberkante: golden vom Licht getroffen */
+  { const A = SW.al; A[0] = 0.18 + 0.14 * d; A[1] = 0.26 + 0.08 * d; A[2] = 0.36 + 0.1 * d; SW.cap = 0.4 + 0.06 * d; }   /* am Tag deckt er mehr (heller Boden), nachts wie abgenommen */
   SW.day = d; SW.kd = 0.95 + 0.05 * sn; SW.tp = TP;
   SW.lk = T.lampe * 0.2; }   /* ruhiger Tageswert der Lampen (ohne Flackern): der Puffer wird nur beim Zug-Schritt neu gerechnet */
 // Aus den abgelegten Werten eines Punkts (e je Lage = Abstand zur Schwelle, g je Lage = Gefälle, z = Höhe, Lampenlicht, w = Anteil Rand-Nebel) die Farbe:
@@ -464,7 +466,7 @@ function swRect(P, x0, y0, x1, y1, O) { const { KIND, DEP, W, VW, cx, cy, OY, FL
       B[o] = 0; BE[o] = 0; BG[o] = 0x808080; BL[o] = 0;
       if (leer) continue; const i = row + x, kd = KIND[i]; if (!kd) continue; const lq = la + (lb2 - la) * fx; if (lq > 0.02 && RO && RO[i]) continue;
       let zb = kd === 2 ? ((DEP[i] - sy2) * D3) | 0 : 0; if (zb < 0) zb = 0; if (zb > 150) continue;
-      let am = (ma + (mb - ma) * fx) * K + lq * 110; am *= 0.86; if (am > 80) am = 80; const thr = 127 - am;   /* 127 = 255 − 128: e gleich mit Versatz */
+      let am = (ma + (mb - ma) * fx) * K + lq * 110; am *= 0.86; if (am > 70) am = 70; const thr = 127 - am;   /* 127 = 255 − 128: e gleich mit Versatz */
       const u0 = r0 + ((bx - ox0) & XM), u1 = r1 + ((bx - ox1) & XM), u2 = r2 + ((bx - ox2) & XM); let e0 = (T0[u0] - thr) | 0, e1 = (T1[u1] - thr) | 0, e2 = (T2[u2] - thr) | 0;
       if (e0 < 80 && e1 < 80 && e2 < 80) continue;   /* weiter als 48 unter der Schwelle: auch die feine Ebene findet hier nichts */
       if (e0 < 1) e0 = 1; if (e1 < 1) e1 = 1; if (e2 < 1) e2 = 1;
@@ -478,7 +480,7 @@ function swRect(P, x0, y0, x1, y1, O) { const { KIND, DEP, W, VW, cx, cy, OY, FL
 G36.swKante = function (o, x, y, VW, VH) { const B = SB.b, a = B[o] & 255; if (x < 1 || y < 1 || x >= VW - 1 || y >= VH - 1) return true;
   return (B[o - 1] & 255) !== a || (B[o + 1] & 255) !== a || (B[o - VW] & 255) !== a || (B[o + VW] & 255) !== a || (B[o - VW - 1] & 255) !== a || (B[o - VW + 1] & 255) !== a || (B[o + VW - 1] & 255) !== a || (B[o + VW + 1] & 255) !== a; };
 // Feiner Punkt (u, v in normalen Bildpunkten, Mitte des feinen Punkts) im normalen Punkt o: e und g zwischen den vier Nachbarn interpoliert, dann geschnitten → SW.mx; 0 = kein Nebel
-G36.swFein = function (o, u, v, VW, VH) { const BE = SB.e, BG = SB.g, c = BE[o], l = SB.l[o]; let xa = Math.floor(u - 0.5), ya = Math.floor(v - 0.5); const fx = u - 0.5 - xa, fy = v - 0.5 - ya; let xb = xa + 1, yb = ya + 1; if (xa < 0) xa = 0; if (ya < 0) ya = 0; if (xb >= VW) xb = VW - 1; if (yb >= VH) yb = VH - 1;
+G36.swFein = function (o, u, v, VW, VH) { u = Math.floor(u * 2) * 0.5 + 0.25; v = Math.floor(v * 2) * 0.5 + 0.25;   /* Kanten auf halbe normale Punkte gerastert (Pixel-Look) */ const BE = SB.e, BG = SB.g, c = BE[o], l = SB.l[o]; let xa = Math.floor(u - 0.5), ya = Math.floor(v - 0.5); const fx = u - 0.5 - xa, fy = v - 0.5 - ya; let xb = xa + 1, yb = ya + 1; if (xa < 0) xa = 0; if (ya < 0) ya = 0; if (xb >= VW) xb = VW - 1; if (yb >= VH) yb = VH - 1;
   const o00 = ya * VW + xa, o10 = ya * VW + xb, o01 = yb * VW + xa, o11 = yb * VW + xb, w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy, E0 = BE[o00], E1 = BE[o10], E2 = BE[o01], E3 = BE[o11], G0 = BG[o00], G1 = BG[o10], G2 = BG[o01], G3 = BG[o11];
   return swMix((E0 & 255) * w00 + (E1 & 255) * w10 + (E2 & 255) * w01 + (E3 & 255) * w11 - 128, ((E0 >> 8) & 255) * w00 + ((E1 >> 8) & 255) * w10 + ((E2 >> 8) & 255) * w01 + ((E3 >> 8) & 255) * w11 - 128, ((E0 >> 16) & 255) * w00 + ((E1 >> 16) & 255) * w10 + ((E2 >> 16) & 255) * w01 + ((E3 >> 16) & 255) * w11 - 128,
     (G0 & 255) * w00 + (G1 & 255) * w10 + (G2 & 255) * w01 + (G3 & 255) * w11 - 128, ((G0 >> 8) & 255) * w00 + ((G1 >> 8) & 255) * w10 + ((G2 >> 8) & 255) * w01 + ((G3 >> 8) & 255) * w11 - 128, ((G0 >> 16) & 255) * w00 + ((G1 >> 16) & 255) * w10 + ((G2 >> 16) & 255) * w01 + ((G3 >> 16) & 255) * w11 - 128,
@@ -487,7 +489,7 @@ G36.schwaden = function (P) { if (!SW.an) { SW.buf = null; return; } const t0 = 
   const { VW, VH, cx, cy, Tm } = P, n = VW * VH; if (!SB.b || SB.b.length < n) { const m = Math.ceil(n * 1.2); SB.b = new Uint32Array(m); SB.e = new Uint32Array(m); SB.g = new Uint32Array(m); SB.l = new Uint32Array(m); SB.key = ''; SB.neu = 1; }
   const zx = Math.floor(Tm * 0.55), zy = Math.floor(Tm * 0.02), ru = Math.round, O = [zx + ru(7 * Math.sin(Tm * 0.006)), zy + SWZ[0], zx + 9 + ru(8 * Math.sin(Tm * 0.008 + 2)), zy + ru(3 * Math.sin(Tm * 0.005)) + 2 + SWZ[1], zx + 21 + ru(9 * Math.sin(Tm * 0.007 + 4)), zy + ru(3 * Math.sin(Tm * 0.004 + 1)) + 5 + SWZ[2]];   /* Zug: 0,55 Punkte je Sekunde nach rechts, alle Lagen im selben Takt; je Lage leichtes Pendeln */
   /* Schlüssel: Zug-Schritt und nur grob das Licht – Farbe und Menge werden bei jedem Zug-Schritt (rund alle 1,8 s) ohnehin frisch übernommen */
-  const key = O.join(',') + ',' + ((SW.k * 10 + 0.5) | 0) + ',' + ((SW.day * 8 + 0.5) | 0) + ',' + ((SW.lk * 8 + 0.5) | 0) + ',' + TP[0].toFixed(1) + ',' + ((SW.kd * 20) | 0);
+  const key = O.join(',') + ',' + ((SW.k * 10 + 0.5) | 0) + ',' + ((SW.day * 8 + 0.5) | 0) + ',' + ((SW.lk * 8 + 0.5) | 0) + ',' + TP[0].toFixed(1) + ',' + ((SW.kd * 20) | 0);   /* SW.al/cap hängen nur an day */
   /* Zug-Schritt oder Lichtschritt: in drei Bändern über drei Bilder (1 Punkt Versatz für zwei Bilder sieht man nicht) – keine Spitze. Foto, erster Lauf, neue Welt: alles sofort. */
   let voll = 0, neu = 0; const bh = Math.ceil(VH / 3);
   if (SB.neu || mk !== swKey || P.ganz || SB.vw !== VW || SB.vh !== VH || (key !== SB.key && SB.pend < VH)) { swRect(P, 0, 0, VW, VH, O); SB.voll++; neu = 1; voll = 1; SB.pend = VH; }
