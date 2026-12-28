@@ -351,6 +351,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
   x0 = Math.max(1, Math.floor(x0)); y0 = Math.max(1, Math.floor(y0)); x1 = Math.min(W - 2, Math.ceil(x1)); y1 = Math.min(H - 2, Math.ceil(y1));
   if (x1 < x0 || y1 < y0) return;
   if (window.NAH) NAH.dirty(x0, y0, x1, y1, ground);   // NAH: feine Ansicht dort neu aufbauen
+  if (window.GRAFIK36 && G36.nebelDirty) G36.nebelDirty(x0, y0, x1, y1);   /* 36-GRAFIK */
   if (WS.v) for (let y = y0; y <= y1; y++) WS.v.fill(0, y * W + x0, y * W + x1 + 1);
   if (WB0.key && !(x1 < WB0.x0 || x0 > WB0.x1 || y1 < WB0.y0 || y0 > WB0.y1)) WB0.key = '';   /* 32-FPS: Backen im Bildausschnitt → Grundbild ungültig */
   let _b = performance.now(); const BT = k => { const n = performance.now(); BPROF[k] = Math.round(n - _b); _b = n; };
@@ -1154,7 +1155,7 @@ function fogPass(cx, cy, Tm, sun, lamp) {
   for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
     const gx = x + ox4, gy = y + oy4, sx = gx * 4 + 2 - OX, sy = gy * 4 + 2 - OY, X = sy + sx / 2, Y = sy - sx / 2;
     let n = vnoise(X * 0.016 + wnd * 0.9, Y * 0.022 - Tm * 0.012, 41) * 0.62 + vnoise(X * 0.045 - Tm * 0.03, Y * 0.05 + Tm * 0.02, 42) * 0.38;
-    let d = clamp((n - 0.3) * 1.9, 0, 1) * fogA; if (g36 && G36.teile.nebel) d *= G36.dunstK();   /* 36-GRAFIK */
+    let d = clamp((n - 0.3) * 1.9, 0, 1) * fogA; if (g36) d *= G36.dunstK();   /* 36-GRAFIK */
     let lr = fbr, lg = fbg, lb = fbb;
     const inMap = gx >= 0 && gy >= 0 && gx < FW4 && gy < FH4, ci = gy * FW4 + gx;
     if (inMap) {
@@ -1173,7 +1174,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
   const ICEQ = window.BOOTE ? BOOTE.eisQ : 0;   // 29-BOOTE: zugefrorener See (0–1)
   const wsig = Math.round(F.sunI * 160) + ',' + Math.round(F.dark * 160) + ',' + Math.round(F.warm * 80) + ',' + Math.round(F.wet * 100) + (F.rain ? 'r' : '') + 's' + F.snowL + 'i' + Math.round(ICEQ * 20) + (F.g36k || '') /* 36-GRAFIK */;   // 28-WINTER: Schneestufe   // 29-BOOTE: Eis
   if (!WS.r) { WS.r = new Uint16Array(N); WS.g = new Uint16Array(N); WS.b = new Uint16Array(N); WS.v = new Uint16Array(N); WS.a = new Uint8Array(N); }   /* 31-PERF4: r/g/b als Wurzel-Kode (Uint16, Wert = (q / WSQ)², bis 16) statt Float32 – 20 MB weniger, Abweichung < 0,2 % */
-  if (WS.sig !== wsig) { const wn = [Math.round(F.sunI * 160), Math.round(F.dark * 160), Math.round(F.warm * 80), Math.round(F.wet * 100)], wk = (F.rain ? 'r' : '') + 's' + F.snowL + 'i' + Math.round(ICEQ * 20) + (F.g36k || '') /* 36-GRAFIK */, B0 = WS.n0;
+  if (WS.sig !== wsig) { const wn = [Math.round(F.sunI * 160), Math.round(F.dark * 160), Math.round(F.warm * 80), Math.round(F.wet * 100)], wk = (F.rain ? 'r' : '') + 's' + F.snowL + 'i' + Math.round(ICEQ * 20) /* 36-GRAFIK: F.g36k steht nur im Schlüssel wsig – kleine Farbschritte laufen so wie bisher in 4 Bändern statt auf einmal */, B0 = WS.n0;
     /* 32-FPS: kleiner Lichtschritt (Dämmerung, Schnee-Himmel blendet ein) → nicht alles auf einmal neu beleuchten, sondern in 4 Zeilen-Bändern über 4 Bilder; Rest bleibt höchstens wenige 1/160-Schritte alt (unsichtbar). Großer Sprung, Regen, Schnee-/Eisstufe → sofort alles wie bisher */
     const small = !window.FPS32_AUS && B0 && WS.wk === wk && Math.abs(wn[0] - B0[0]) <= 4 && Math.abs(wn[1] - B0[1]) <= 4 && Math.abs(wn[2] - B0[2]) <= 2 && Math.abs(wn[3] - B0[3]) <= 3;
     WS.sig = wsig; WS.wk = wk; WS.n1 = wn;
@@ -1183,6 +1184,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
   if (!WS.ok) WS.ok = WS.ver;
   const rb0 = WS.cyc >= 0 ? WS.cyc : 1e9, rb1 = rb0 + Math.ceil(VH / 4), okV = WS.ok, cvV = WS.cv;   /* 32-FPS: Zeilen rb0…rb1 dieses Bildes müssen mindestens Stand cv haben, alle anderen mindestens ok */
   const GZ = F.glanz || null;   /* 36-GRAFIK */
+  const g36N = !!(window.GRAFIK36 && G36.nebelAktiv), NC36 = g36N ? G36.nc : null; if (g36N) G36.nebelInit({ W, H, OX, OY, DEP, FLM, FW4, lk: G36.nebelLk });   /* 36-GRAFIK */
   const g36R = !!(window.GRAFIK36 && G36.teile.rand), RC36 = g36R ? G36.rc : null; if (g36R) { G36.randInit({ LKM, FW4, FH4, W, H }); NAPI.g36o = G36.ro; }   /* 36-GRAFIK */
   const ver = WS.ver, WR = WS.r, WG = WS.g, WB = WS.b, WVv = WS.v, WA = WS.a, rn = F.rain, sl = Math.round(F.snowL * 21.25);   // 28-WINTER: sl = Schneehöhe ×255
   /* 32-FPS: ruhiges Bild (Kamera, Lichtstand, gebackene Welt gleich, kein Band offen) → statische Welt aus dem letzten Bild kopieren, nur bewegtes Wasser/Pfützen neu (gleiche Rechnung wie unten) */
@@ -1213,6 +1215,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
         if (ICEQ && k === 3) { const ix = i % W, iy = (i / W) | 0, hh = ((Math.imul((ix + iy * 2) >> 3, 73856093) ^ Math.imul(iy >> 1, 19349663)) >>> 0) % 997 * 0.001, q = ICEQ * (0.8 + 0.2 * hh); a0 += (ICE[0] * (0.92 + 0.1 * hh) - a0) * q; a1 += (ICE[1] * (0.92 + 0.1 * hh) - a1) * q; a2 += (ICE[2] - a2) * q; if (ICEQ > 0.45) w = 0; }   // 29-BOOTE: zugefrorener See – matt, ohne Wellen
         r = a0 * lr + LS[j] * il; g = a1 * lg + LS[j + 1] * il; b = a2 * lb + LS[j + 2] * il;
         const e0 = EMI[j]; if (e0 | EMI[j + 1] | EMI[j + 2]) { r += e0 * ie; g += EMI[j + 1] * ie; b += EMI[j + 2] * ie; }
+        if (g36N) { const q = G36.nebel(i, x + cx, y + cy, k); if (q) { r += (NC36[0] - r) * q; g += (NC36[1] - g) * q; b += (NC36[2] - b) * q; } }   /* 36-GRAFIK: Bodennebel – liegt danach im Zwischenspeicher */
         if (g36R) { const q = G36.rand(i, x + cx, y + cy, k); if (q) { r += (RC36[0] - r) * q; g += (RC36[1] - g) * q; b += (RC36[2] - b) * q; if (q === 1) w = 0; } }   /* 36-GRAFIK: Kartenrand (Nebelschichten) – liegt danach im Zwischenspeicher */
         WVv[i] = ver; WA[i] = 0;
         const qr = wsq(r), qg = wsq(g), qb = wsq(b); r = qr * WSD; r *= r; g = qg * WSD; g *= g; b = qb * WSD; b *= b;   /* 31-PERF4: gleich auf den gespeicherten Wert runden (erstes und folgende Bilder gleich) */
@@ -1276,7 +1279,7 @@ function renderIn(dt) {
   worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB, wetAmt);   // 27B-LEISTUNG: eigene Funktion (wird vom Browser zuverlässig optimiert; in der Riesen-Funktion render() lief die Schleife je nach Stand bis 10× langsamer)
   PR('world');
   if (window.BAUANTRAG && BAUANTRAG.weltAn && !(FOTOR && VIEW.foto.ohneBau) /* 34-HD */) { VOR.n = 0; vorAn(); BAUANTRAG.welt({ fR, fG, fB, KIND, DEP, W, VW, VH, cx, cy, OX, OY, F, merk: vorMerk }); } else if (VOR.n) { vorAn(); VOR.n = 0; }   /* 34-HD: gemalte Punkte für die feine Ebene merken */   // BAUANTRAG: Absteckung (Pflöcke, Band, Schild) im Licht-Bild, Häuser davor verdecken sie
-  if (window.GRAFIK36 && G36.weltAn()) { if (G36.teile.nebel && !(window.BAUANTRAG && BAUANTRAG.weltAn && !(FOTOR && VIEW.foto.ohneBau))) { vorAn(); VOR.n = 0; } G36.welt({ fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, MW, MH, F, LKM, FLM, FW4, FH4, merk: vorMerk, LIGHTS, vparts, toScreen }); if (G36.teile.nebel) { const n = VW * VH; let v = NAPI.g36v; if (!v || v.r.length < n) v = NAPI.g36v = { r: new Float32Array(VB.cap), g: new Float32Array(VB.cap), b: new Float32Array(VB.cap) }; v.r.set(fR.subarray(0, n)); v.g.set(fG.subarray(0, n)); v.b.set(fB.subarray(0, n)); } PR('g36'); }   /* 36-GRAFIK: Bodennebel, Kartenrand, Rauch in Welt-Punkten */
+  if (window.GRAFIK36 && G36.weltAn()) {  G36.welt({ fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, MW, MH, F, LKM, FLM, FW4, FH4, merk: vorMerk, LIGHTS, vparts, toScreen }); if (false) { const n = VW * VH; let v = NAPI.g36v; if (!v || v.r.length < n) v = NAPI.g36v = { r: new Float32Array(VB.cap), g: new Float32Array(VB.cap), b: new Float32Array(VB.cap) }; v.r.set(fR.subarray(0, n)); v.g.set(fG.subarray(0, n)); v.b.set(fB.subarray(0, n)); } PR('g36'); }   /* 36-GRAFIK: Bodennebel, Kartenrand, Rauch in Welt-Punkten */
   vorTief(true, cx, cy);   /* 34-HD */
   // 2) Figuren (von hinten nach vorne)
   const list = [];
