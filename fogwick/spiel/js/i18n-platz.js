@@ -5,9 +5,9 @@
 const L = (de, en) => ({ de, en });
 if (window.I18N) {
   Object.assign(I18N.de, { s_b_marktfl: 'Hauptplatz', s_fl_markt: 'Hauptplatz', s_l_bude: 'Weihnachtsmarkt & Buden',
-    s_d_marktfl: 'Gepflasterter Platz in der Stadtmitte: Wochenmarkt an drei Tagen, an Festtagen Buden der eigenen Läden. Je größer, desto größer das Fest.' });
+    s_d_marktfl: 'Selbst aufziehen, wächst mit: Wochenmarkt an drei Tagen und große Feste mit Buden. Je größer, desto größer das Fest.' });
   Object.assign(I18N.en, { s_b_marktfl: 'Main Square', s_fl_markt: 'Main Square', s_l_bude: 'Christmas market & stalls',
-    s_d_marktfl: 'A paved square in the heart of town: weekly market three days a week, festival stalls from your own shops on feast days. The bigger it is, the bigger the party.' });
+    s_d_marktfl: 'Drag it out yourself, it can grow: weekly market three days a week and big festivals with stalls. The bigger it is, the bigger the party.' });
 }
 // K1-Aufgabe „platz“: nur der Wegweiser im Ziel-Text ändert sich (Mindestgröße 6 bleibt)
 { const q = window.K1NEU && K1NEU.quests && K1NEU.quests.platz; if (q && q.goal) { q.goal.de = 'Lege einen Platz an (Bauen → Öffentlich → Hauptplatz, mindestens 6 Felder).'; q.goal.en = 'Lay out a square (Build → Public → Main Square, at least 6 tiles).'; } }

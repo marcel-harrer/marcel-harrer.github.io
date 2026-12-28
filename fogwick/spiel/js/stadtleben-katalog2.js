@@ -115,7 +115,7 @@
           ['go', 'a', 'vAt', { nowait: 1 }], ['go', 'b', 'vAt'], ['set', 'c0', 'pair', 1], ['sfx', 'hupe', 0.5], ['set', 'c0', 'run', 1], ['move', 'c0', 'vOut', 7], ['wait', 0.9], ['set', 'c1', 'run', 1], ['move', 'c1', 'vOut', 7], ['sfx', 'hupe', 0.4], ['wait', 0.9], ['set', 'c2', 'run', 1], ['move', 'c2', 'vOut', 7], ['wait', 7], ['unprop', 'c0'], ['unprop', 'c1'], ['unprop', 'c2']]),
         ['unprop', 'vl'], ['unprop', 'th'], ['call', (B, H, I) => { for (const r of ['x0', 'x1', 'x2', 'x3']) if (I.roles[r]) { H.mood(I.roles[r], 1.5); H.rel(B.roles.a, I.roles[r], 4); H.mem(I.roles[r], 'hochzeit', { a: B.roles.a.id, b: B.roles.b.id }); } }], ['rel', 'x0'], ['rel', 'x1'], ['rel', 'x2'], ['rel', 'x3'], ['wait', 2]],
       line: B => L(B.roles.a.first + ' und ' + B.roles.b.first + ' heiraten – gleich fliegt der Reis', B.roles.a.first + ' and ' + B.roles.b.first + ' are getting married – rice at the ready'),
-      res: B => B.feier === 'wirt' ? L('Jetzt wird im Wirtshaus gefeiert', 'Now the party moves to the inn') : L('Jetzt wird auf dem Marktplatz gefeiert', 'Now the party moves to the market square'),
+      res: B => B.feier === 'wirt' ? L('Jetzt wird im Wirtshaus gefeiert', 'Now the party moves to the inn') : L('Jetzt wird auf dem Platz gefeiert', 'Now the party moves to the square'),
       fin(B, H) { const f = H.sl.fol; f.verlobt = (f.verlobt || []).filter(v => v !== B.v && !(v.a === B.roles.a.id && v.b === B.roles.b.id)); (f.ehe || (f.ehe = [])).push({ a: B.roles.a.id, b: B.roles.b.id, d: H.day }); H.rel(B.roles.a, B.roles.b, 20); H.mood(B.roles.a, 3); H.mood(B.roles.b, 3); H.herz(B.feier === 'wirt' ? 1 : 2); } },
 
     { nr: 16, id: 'geburt', g: 'S', col: 'gelb', ic: 'storch', cat: 'familie', cool: 0.3, w: 1, ev: ['birth'], evOnly: true, main: 'p', demo: true,
@@ -454,7 +454,7 @@
         ['extras', 'x', 3, ['c0', 'c1', 'c2'], { r: 16, f: p => p.age >= 14, face: 'v0' }], ['prop', 'k0', 'basket', '@x0', { hold: 1 }], ['prop', 'k1', 'basket', '@x1', { hold: 1 }], ['talk', 'v0', 'x0', 2.5], ['fx', 'coin', '@x0', { to: 's0', dz: 5.5, dur: 0.8 }], ['sfx', 'geld', 0.3], ['bub', 'x0', 'nett'],
         ['talk', 'v1', 'x1', 2.5], ['fx', 'coin', '@x1', { to: 's1', dz: 5.5, dur: 0.8 }], ['bub', 'x1', 'lachen'], ['go', 'x2', 'c0'], ['face', 'x2', 'x0'], ['talk', 'x2', 'x0', 3], ['bub', 'x2', 'lachen'], ['wait', 4],
         ['call', (B, H, I) => { for (const r of ['x0', 'x1', 'x2']) if (I.roles[r]) H.mood(I.roles[r], 0.8); if (I.roles.x0 && I.roles.x2) H.rel(I.roles.x0, I.roles.x2, 3); }], ['unprop', 'k0'], ['unprop', 'k1'], ['rel', 'x0'], ['rel', 'x1'], ['rel', 'x2'], ['wait', 6], ['tween', 's0', 'up', 0, 1.5], ['tween', 's1', 'up', 0, 1.5], ['wait', 1.6], ['unprop', 's0'], ['unprop', 's1']],
-      line: B => L('Wochenmarkt auf dem Town Square – ' + B.roles.v0.first + ' hat den Stand aufgebaut', 'Weekly market on the Town Square – ' + B.roles.v0.first + ' has set up the stall'),
+      line: B => L('Wochenmarkt auf dem kleinen Stadtplatz – ' + B.roles.v0.first + ' hat den Stand aufgebaut', 'Weekly market on the Little Town Square – ' + B.roles.v0.first + ' has set up the stall'),
       res: () => L('Körbe voll, Kasse voll, und der neueste Tratsch ist auch verteilt', 'Baskets full, till full, and the latest gossip well distributed'),
       fin(B, H) { for (const r of ['v0', 'v1']) if (B.roles[r]) { B.roles[r].geld = (B.roles[r].geld || 0) + 6; H.mood(B.roles[r], 1); } H.herz(0.3); } },
 
