@@ -54,7 +54,16 @@ function storeyBand(m, st, X, Y, nx, ny, nz) { const o = m.o, c0 = o.c, e0 = o.e
     m.put(X, Y, st.zc + k, nx, ny, nz); }
   o.c = c0; o.e = e0; o.sp = sp0; o.dn = dn0; }
 const TRIM = lin('#e6dcc2'), GUT = lin('#c4cace'), GUT2 = lin('#8e989e');   // Windbrett am Giebel, Dachrinne
-MP.reset = function () { const o = this.o; o.sp = 0.05; o.sh = 8; o.e = null; o.dn = null; o.skip = false; o.wet = 0; o.bias = 0; o.noH = false; o.fine = false; return o; };
+/* 36-GRAFIK: Teil-Schalter für alles, was in die Modelle gebacken wird. Im Spiel fragt er G36.teile; im Bau-Thread (js/hdworker.js, ohne G36) steht die Liste in der Adresse
+   des Threads (&g36t=…, setzt render.js) – so rechnen beide dasselbe. */
+const T36 = (() => { const m = /[?&]g36t=([a-z,]*)/.exec((self.location && self.location.search) || ''), L = m ? m[1].split(',') : null; return n => (self.G36 ? !!(self.GRAFIK36 && self.G36.teile[n]) : L ? L.includes(n) : n !== 'glanz'); })();
+/* 36-GRAFIK Glanz b): fester Sonnen-Glanz, beim Bauen des Modells in die Farbe gerechnet (0 ms je Bild, alle Darstellungswege gleich). Zwei klare Stufen, kein Verlauf.
+   Runde und gewellte glänzende Flächen (Rohre, Tanks, Kugeln, Wellblech) bekommen den Glanzstreifen hier; Kanten glänzender Kästen (Autolack, Schilder, Chrom) in glanzKanten(). */
+const GH = [0, 0, 1]; let GHk = '';
+function glanzPunkt(o, nx, ny, nz) { const k = SUN[0] + ',' + SUN[1]; if (k !== GHk) { GHk = k; const a = SUN[0] + 0.57735, b = SUN[1] + 0.57735, c = SUN[2] + 0.57735, l = Math.hypot(a, b, c); GH[0] = a / l; GH[1] = b / l; GH[2] = c / l; }
+  const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, d = (nx * GH[0] + ny * GH[1] + nz * GH[2]) / l; if (d < 0.93) return;
+  const q = d > 0.972 ? 0.85 : 0.4, m = q * Math.min(1, o.sp + 0.35), c = o.c; o.c = [c[0] + (1.05 - c[0]) * m, c[1] + (1.02 - c[1]) * m, c[2] + (0.95 - c[2]) * m]; }
+MP.reset = function () { const o = this.o; o.ng = false; if (this.gz === undefined) this.gz = T36('glanz'); o.sp = 0.05; o.sh = 8; o.e = null; o.dn = null; o.skip = false; o.wet = 0; o.bias = 0; o.noH = false; o.fine = false; return o; };
 MP.put = function (X, Y, Z, nx, ny, nz) {
   const o = this.o; if (o.skip) return; X += this.tx; Y += this.ty;
   const st = this.st; if (st && !st.busy && X >= st.x0 && X <= st.x1 && Y >= st.y0 && Y <= st.y1) { if (Z > st.zc) Z += st.dh; else if (Z > st.zc - (this.K > 2 && this.hs ? 1 / this.K : 0.5)) { st.busy = 1; storeyBand(this, st, X - this.tx, Y - this.ty, nx, ny, nz); st.busy = 0; } }   // Aufstockung (Ausbaustufen)
@@ -65,6 +74,7 @@ MP.put = function (X, Y, Z, nx, ny, nz) {
     if (Math.abs(nz) < 0.1 && (ny > 0.9 || nx > 0.9)) { const yw = ny > 0.9, mp = yw ? rc.wy : rc.wx, key = (yw ? i : j) * 4096 + Math.round(Z * 2), pos = yw ? Y : X, pr = (o.e ? 4 : 0) + o.bias; let a = mp.get(key); if (!a) mp.set(key, a = []); let e = a.find(q => Math.abs(q.p - pos) < 0.3); if (!e) a.push(e = { p: pos, pr: 99 }); if (pr < e.pr) { e.pr = pr; e.c = o.c; e.sp = o.sp; e.sh = o.sh; } }
     return; }
   const rt = this.rot; if (rt) { const A = this.FA, B = this.FB; let q; if (rt === 1) { q = X; X = B - Y; Y = q; q = nx; nx = -ny; ny = q; } else if (rt === 2) { X = A - X; Y = B - Y; nx = -nx; ny = -ny; } else { q = X; X = Y; Y = A - q; q = nx; nx = ny; ny = -q; } }   /* gedrehte Ansicht */
+  if (this.gz && o.sp >= 0.3 && !o.e && o.wet < 0.1 && !o.ng) glanzPunkt(o, nx, ny, nz);   /* 36-GRAFIK Glanz */
   if (this.K > 2) { const q = nx * nx + ny * ny + nz * nz; if (q !== 1) { const l = Math.sqrt(q) || 1; nx /= l; ny /= l; nz /= l; } if (nx + ny + nz < -0.15 && !vorn) return; return this.putF(X, Y, Z, nx, ny, nz); }   // FEIN: Maßstab 4
   const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
   if (nx + ny + nz < -0.15) return;
@@ -248,9 +258,19 @@ MP.finish = function () {
     for (let c = 0; c < 3; c++) { S.alb[d * 3 + c] = this.alb[s * 3 + c]; S.nrm[d * 3 + c] = this.nrm[s * 3 + c]; S.emi[d * 3 + c] = this.emi[s * 3 + c]; }
   }
   if (this.K > 2) punktLinien(S);
+  if (T36('glanz')) glanzKanten(S);   /* 36-GRAFIK */
   polish(S);
   return S;
 };
+/* 36-GRAFIK Glanz b): klare Glanzkante an glänzenden Kästen (Autolack, Blechschilder, Chrom-Rahmen): wo eine glänzende Oberseite an ihre eigene Seitenfläche stößt, wird die
+   Kante der Oberseite hell (Breite ein halber Welt-Punkt; bei einfacher Feinheit ein Punkt). An der vorderen Ecke (beide Seitenflächen sichtbar) sitzt ein einzelner heller
+   Glanzpunkt. Kein Zufall, nichts flimmert. */
+function glanzKanten(S) { const w = S.w, h = S.h, K = S.K || 1, br = Math.max(1, K >> 1), st = K === 1 ? 0.5 : 0.7, dep = S.dep, nrm = S.nrm, sp = S.sp, emi = S.emi, wet = S.wet, al = S.alb, T = [];
+  const gl = k => dep[k] > -1e8 && sp[k] >= 0.3 && wet[k] < 0.1 && emi[k * 3] + emi[k * 3 + 1] + emi[k * 3 + 2] < 0.01;
+  for (let y = 0; y < h - br; y++) for (let x = br; x < w - br; x++) { const k = y * w + x; if (!gl(k) || nrm[k * 3 + 2] < 0.6) continue; const u = k + br * w; if (!gl(u) || nrm[u * 3 + 2] > 0.3 || Math.abs(dep[u] - dep[k]) > 2.5) continue;
+    let q = st; { const a = u - br, b = u + br; if (gl(a) && gl(b) && nrm[a * 3 + 2] < 0.3 && nrm[b * 3 + 2] < 0.3 && (nrm[a * 3] - nrm[b * 3]) * (nrm[a * 3] - nrm[b * 3]) + (nrm[a * 3 + 1] - nrm[b * 3 + 1]) * (nrm[a * 3 + 1] - nrm[b * 3 + 1]) > 0.5) q = 1; }
+    T.push(k, q); }
+  for (let i = 0; i < T.length; i += 2) { const j = T[i] * 3, q = T[i + 1]; al[j] += (1.05 - al[j]) * q; al[j + 1] += (1.02 - al[j + 1]) * q; al[j + 2] += (0.95 - al[j + 2]) * q; } }
 // FEIN: Punktlinien an Traufen und Ortgängen (jeder 2. Bildpunkt einer Kante gehört zur Nachbarfläche) glätten. Ein Punkt, dessen Nachbarn sich zu dritt einig sind, während er selbst
 // deutlich absticht, bekommt Farbe und Tiefe der Nachbarn – aber nur, wenn im Umkreis von 3 Punkten mindestens zwei gleiche solche Punkte liegen (einzelne Blüten, Nieten, Funken bleiben).
 function punktLinien(S) {
@@ -678,7 +698,7 @@ const rBlech = (col, s) => (o, u, v) => { const k = (v % 3); o.c = mulc(col, k <
 const HDR = x => Math.round(x * 2), HIGL = lin('#cfe4ee'), TERRA = lin('#b5623c');
 /* 36-GRAFIK: ruhiges Glas. Tag: Himmelsverlauf in 3 Tönen ohne Glitzer-Striche. Nacht: warmes Licht mit dunkleren Vorhang-Rändern und einer Lampen-Andeutung, rund jedes 5. kleine Fenster bleibt dunkel.
    Im Bau-Thread (ohne G36) immer an. g36e(iu, iv, nu, nv, sd, pl, klein) → Faktor fürs Leuchten (Raster des Fensters: nu × nv Punkte) */
-const G36GL = () => (window.G36 ? !!(window.GRAFIK36 && window.G36.teile.licht) : true);
+const G36GL = () => T36('licht');
 function g36e(iu, iv, nu, nv, sd, pl, klein) { if (klein && hash(sd, Math.floor(pl * 3), 991) < 0.2) return 0.1;
   const rb = Math.max(1, Math.round(nu * 0.16)), dm = Math.min(iu, nu - iu); let f = dm <= rb ? 0.62 : 0.95; if (iv < nv * 0.4) f *= 1.12;
   if (nu >= 6) { const lx = rb + 2 + ((hash(sd, 5, 992) * Math.max(1, nu - 2 * rb - 4)) | 0), ly = Math.round(nv * 0.38), r = nu >= 14 ? 2 : 1; if (Math.abs(iu - lx) <= r && Math.abs(iv - ly) <= r) f = 1.7; }

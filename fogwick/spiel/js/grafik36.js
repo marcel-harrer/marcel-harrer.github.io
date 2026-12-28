@@ -511,4 +511,37 @@ G36.schwaden = function (P) { if (!SW.an) { SW.buf = null; return; } const t0 = 
   const ms = performance.now() - t0; SW.ms = SW.ms * 0.95 + ms * 0.05; SW.sum += ms; SW.nb++; if (ms > SW.max) SW.max = ms; };
 // Stufen für Figuren und Autos (Höhe über dem Boden): 0 = wie Boden, 1 = Fuß (alle drei Lagen), 2 = Knie (zwei), 3 = Hüfte (eine), 4 = darüber (frei)
 G36.swZT = new Float32Array([1, 1, 0.62, 0.3, 0]);
+
+// =====================================================================================================================
+// Glanz (Teil glanz), a) nasser Boden
+// =====================================================================================================================
+// Jede Laterne, jedes Leuchtschild und Fenster zieht auf nassem, hartem Boden (Asphalt, Gehsteig, Pflaster) eine senkrechte Lichtbahn nach vorn: oben am Fuß am hellsten,
+// nach unten breiter und schwächer, unregelmäßig eingeschnürt und gebrochen (keine Striche im festen Abstand). Die weiche Form wird beim Lampen-Backen einmal je Welt-Punkt
+// gerechnet (render.js SPG: 4 Bit Stärke, 4 Bit Farb-Nummer). Beim Zusammenführen kommt sie je nach Nässe als Licht dazu, in klaren Stufen geschnitten: der normale Weg je
+// Welt-Punkt, die feine Ebene zwischen den Welt-Punkten interpoliert und erst je feinem Punkt (auf halbe Punkte gerastert) – wie beim Bodennebel. In Pfützen steht die Bahn
+// ungebrochen und heller. Trocken kostet das nichts; nass ein Byte Lesen je Bildpunkt.
+const BPAL = [], BPF = new Float32Array(48), BST = new Float32Array(16), BL = { p: BPF, s: BST, d: 1, h: 0, o: new Float32Array(3) };
+const BLUT = new Int8Array(216).fill(-1);
+// Farb-Nummer (0…15) für ein Leuchten (r, g, b; m = größter Wert): auf 6 Stufen je Kanal gerundet, höchstens 16 verschiedene (danach die ähnlichste)
+G36.bahnF = function (r, g, b, m) { const q0 = (r / m * 5 + 0.5) | 0, q1 = (g / m * 5 + 0.5) | 0, q2 = (b / m * 5 + 0.5) | 0, k = q0 * 36 + q1 * 6 + q2; let i = BLUT[k]; if (i >= 0) return i;
+  if (BPAL.length < 16) { i = BPAL.length; BPAL.push(k); } else { let bd = 1e9; for (let n = 0; n < 16; n++) { const p = BPAL[n], d = Math.abs(((p / 36) | 0) - q0) + Math.abs((((p / 6) | 0) % 6) - q1) + Math.abs(p % 6 - q2); if (d < bd) { bd = d; i = n; } } }
+  return BLUT[k] = i; };
+// Stärke 0…15 (weich) für Leuchten m (0…255, schon abgeklungen) am Welt-Punkt (x, y); pf = Pfütze. Unregelmäßig gebrochen: liegende Lücken verschiedener Länge und Breite
+G36.bahnS = function (m, x, y, pf) { let v = Math.pow(m > 80 ? 1 : m * (1 / 80), 0.7) * 1.2;   /* Leuchten liegt als Wert × 48 vor: helle Fenster um 50…100 */
+  if (pf) v *= 1.45; else { const g = vnoise(x * 0.09 + y * 0.013, y * 0.43, 613) * 0.6 + vnoise(x * 0.31, y * 1.35, 614) * 0.4; v *= 0.22 + 0.78 * sm((g - 0.34) / 0.2); }
+  return v <= 0.1 ? 0 : v >= 1 ? 15 : (v * 15 + 0.5) | 0; };
+// Je Bild (nur 16 Werte): Farben nach Nässe und Lampen-Stärke; Stufen-Tabelle. null = trocken
+const bstufe = v => (v < 2.5 ? 0 : v < 5.5 ? 0.2 : v < 9.5 ? 0.45 : v < 13 ? 0.75 : 1.05);
+for (let i = 0; i < 16; i++) BST[i] = bstufe(i);
+G36.bahnLicht = function (F) { const n = clamp((F.wet0 || 0) * 1.35, 0, 1) * (1 - clamp((F.snowL || 0) / 3, 0, 1)); if (n < 0.03) return null; const k = n * Math.max(F.lamp, F.emiK * 0.7) * 1.05;
+  for (let i = 0; i < BPAL.length; i++) { const p = BPAL[i], r = ((p / 36) | 0) / 5, g = (((p / 6) | 0) % 6) / 5, b = (p % 6) / 5; BPF[i * 3] = r * (0.35 + 0.65 * r) * k; BPF[i * 3 + 1] = g * (0.35 + 0.65 * g) * k; BPF[i * 3 + 2] = b * (0.35 + 0.65 * b) * k; }   /* etwas satter als die Lampe */
+  BL.d = 1 - 0.36 * n; BL.h = 0.1 * n; return BL; };
+// Feine Ebene: liegt bei Welt-Punkt i (oder direkt daneben) eine Bahn?
+G36.bahnNah = function (S, i, W) { return (S[i] | S[i - 1] | S[i + 1] | S[i - W] | S[i + W] | S[i - W - 1] | S[i - W + 1] | S[i + W - 1] | S[i + W + 1]) !== 0; };
+// Feiner Punkt bei (fx, fy) im Welt-Punkt i (0…1, Mitte des feinen Punkts): Stärke zwischen den Nachbarn interpoliert, auf halbe Punkte gerastert, dann in Stufen
+// geschnitten → Stufe (0 = nichts), Farbe in BL.o
+G36.bahnFein = function (S, i, W, fx, fy) { const ix = fx < 0.5 ? i - 1 : i + 1, dy = fy < 0.5 ? -W : W, a = S[i], b = S[ix], c = S[i + dy], d = S[ix + dy];
+  const v = ((a & 15) * 0.75 + (b & 15) * 0.25) * 0.75 + ((c & 15) * 0.75 + (d & 15) * 0.25) * 0.25, st = bstufe(v); if (!st) return 0;
+  let m = a, mv = a & 15; if ((b & 15) > mv) { m = b; mv = b & 15; } if ((c & 15) > mv) { m = c; mv = c & 15; } if ((d & 15) > mv) m = d;
+  const q = (m >> 4) * 3, o = BL.o; o[0] = BPF[q] * st; o[1] = BPF[q + 1] * st; o[2] = BPF[q + 2] * st; return st; };
 })();

@@ -28,7 +28,7 @@ const ARTMAP = { studentenheim: 'dorm1', seniorenheim: 'senior1', schreinerei: '
 const ARTID = window.ARTID = id => { const k = ARTMAP[id] || id; if (k === 'busstop' && !A.has('busstop')) return A.has('bench') ? 'bench' : 'lamp'; if (k === 'slamp' && !A.has('slamp')) return 'lamp'; return k; };
 // TEMPO: Bau-Thread – gleiche Bau-Dateien in einem Worker (js/hdworker.js). req(k, K, cb): cb(S | null). Ohne Worker: ok = false → wie bisher im Hauptprogramm.
 const ARTW = window.ARTW = (() => { let w = null, n = 0; const cb = new Map();
-  try { if (window.Worker && !/[?&]artw=0/.test(location.search)) { const src = (document.currentScript && document.currentScript.src) || 'js/render.js'; w = new Worker(src.replace(/render\.js/, 'hdworker.js'));
+  try { if (window.Worker && !/[?&]artw=0/.test(location.search)) { const src = (document.currentScript && document.currentScript.src) || 'js/render.js'; w = new Worker(src.replace(/render\.js/, 'hdworker.js') + (window.G36 ? (src.indexOf('?') < 0 ? '?' : '&') + 'g36t=' + Object.keys(G36.teile).filter(k => G36.teile[k]).join(',') : '') /* 36-GRAFIK: Bau-Thread rechnet mit denselben Teil-Schaltern */);
     w.onmessage = ev => { const m = ev.data, f = cb.get(m.id); cb.delete(m.id); if (f) try { f(m.S || null, m.err); } catch (e) { console.warn('ARTW', e); } };
     w.onerror = er => { console.warn('ARTW aus', er && er.message); w = null; const fs = [...cb.values()]; cb.clear(); for (const f of fs) try { f(null, 'worker'); } catch (e) { /* egal */ } }; } } catch (e) { w = null; }
   return { get ok() { return !!w; }, get busy() { return cb.size; }, req(k, K, f, kp) { if (!w) return false; const id = ++n; cb.set(id, f); try { w.postMessage({ id, k, K, kp: kp || null /* 34-FEIN: fertig verpackt zurück */ }); return true; } catch (e) { cb.delete(id); return false; } },
@@ -427,9 +427,22 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
   // 4) Lampen, Fenster, Feuer
   for (let i = y0; i <= y1; i++) { const a = (i * W + x0) * 3; LD.fill(0, a, a + (x1 - x0 + 1) * 3); LS.fill(0, a, a + (x1 - x0 + 1) * 3); }
   for (const L of LIGHTS) bakeLight(L, x0, y0, x1, y1);
+  if (window.GRAFIK36 && G36.teile.glanz) glanzSpalten(x0, y0, x1, y1);   /* 36-GRAFIK Glanz */
   BT('lights'); BPROF.px = (x1 - x0 + 1) * (y1 - y0 + 1);
 }
 const BPROF = {};
+window.__GZDBG = () => { const h = {}, hs = {}; let n = 0; for (let i = 0; i < N; i += 7) { if (KIND[i] === 1) { const q = SPC[i] >> 3; h[q] = (h[q] || 0) + 1; } if (SPG && SPG[i]) { n++; const v = SPG[i] & 15; hs[v] = (hs[v] || 0) + 1; } } const eh = {}; for (let i = 0; i < N; i += 7) if (KIND[i] === 2) { const e = EMI[i * 3] + EMI[i * 3 + 1] + EMI[i * 3 + 2]; if (e) { const q = e >> 5; eh[q] = (eh[q] || 0) + 1; } } return { emi: eh, esc: ESC, spc: h, spgN: n, st: hs, lights: LIGHTS.length, arten: LIGHTS.reduce((o, l) => (o[l.kind] = (o[l.kind] || 0) + 1, o), {}), bsp: LIGHTS.slice(0, 6).map(l => [l.kind, l.Z, l.r, l.c.map(v => +v.toFixed(2))]) }; };   /* TEMP */
+let SPG = null;   /* 36-GRAFIK Glanz: Lichtbahnen auf nassem, hartem Boden – 1 Byte je Welt-Punkt (4 Bit Stärke weich, 4 Bit Farb-Nummer), nur mit Teil glanz */
+/* Alles, was im Welt-Bild leuchtet (Fenster, Leuchtschilder, Lampenköpfe), spiegelt sich senkrecht nach vorn: je Spalte von oben nach unten läuft das hellste Leuchten
+   mit und klingt ab (rund 36 Punkte Halbwert, hinter dunklen Bauten schneller). Harter Boden darunter bekommt daraus seine Bahn. Ein Durchgang je Spalte, nur beim Backen. */
+function glanzSpalten(x0, y0, x1, y1) { if (!SPG) SPG = new Uint8Array(N); const ya = Math.max(1, y0 - 120), yb = Math.min(H - 2, y1 + 120), S = SPG, st = G36.bahnS, fa = G36.bahnF;
+  for (let x = x0; x <= x1; x++) { let ar = 0, ag = 0, ab = 0;
+    for (let y = ya, i = ya * W + x; y <= yb; y++, i += W) { const k = KIND[i];
+      if (k === 2) { const j = i * 3, e0 = EMI[j], e1 = EMI[j + 1], e2 = EMI[j + 2]; if (e0 + e1 + e2 > 24) { if (e0 + e1 + e2 > ar + ag + ab) { ar = e0; ag = e1; ab = e2; } } else { ar *= 0.94; ag *= 0.94; ab *= 0.94; } continue; }
+      ar *= 0.981; ag *= 0.981; ab *= 0.981; if (!k) { ar = ag = ab = 0; continue; }
+      if (y < y0 || k !== 1) continue; const m = ar > ag ? (ar > ab ? ar : ab) : ag > ab ? ag : ab; let v = 0;
+      if (m > 5 && SPC[i] >= 16) { v = st(m, x, y, WETB[i] > 60); if (v) v |= fa(ar, ag, ab, m) << 4; }
+      S[i] = v; } } }
 const VX = 1 / Math.sqrt(3);
 function bakeLight(L, rx0, ry0, rx1, ry1) { bakeVer++;
   const r = L.r, lsx = OX + L.X - L.Y, gy = OY + (L.X + L.Y) / 2, lsy = gy - L.Z;
@@ -1111,6 +1124,7 @@ function finalPass(cx, cy, F) {
   const ex = F.exp, night = F.dark, offx = cx & 3, offy = cy & 3;
   const tq = !window.FPS32_AUS;   /* 32-FPS */
   const sb = SBf, sz = SZ, ZT = sb ? G36.swZT : null;   /* 36-GRAFIK */
+  const gzL = SPG && window.GRAFIK36 && G36.teile.glanz ? G36.bahnLicht(F) : null, gzS = gzL ? SPG : null, gzP = gzL ? gzL.p : null, gzT = gzL ? gzL.s : null; NAPI.gz = gzL;   /* 36-GRAFIK Glanz: Lichtbahnen auf nassem Boden */
   const bd = bloomImg.data; bd.fill(0); BLANY = 0; const bth = 2.4 + F.day * 3.5;
   const vk = 0.5 + night * 0.5, bnight = 1 + night * 0.05; const g36b = !!(window.GRAFIK36 && G36.teile.licht) && (window.GQ && GQ.bloom != null ? GQ.bloom : 2) > 0; NAPI.g36bl = g36b;   /* 36-GRAFIK */
   if (!VXT || VXT.length !== VW) { VXT = new Float32Array(VW); FROW = new Float32Array(fw * 4); }
@@ -1127,6 +1141,7 @@ function finalPass(cx, cy, F) {
     for (let x = 0, o = y * VW; x < VW; x++, o++) {
       if (x && !((x + offx) & 3)) { const j0 = ((x + offx) >> 2) << 2, j1 = j0 + 4; fd = FROW[j0]; fcr = FROW[j0 + 1]; fcg = FROW[j0 + 2]; fcb = FROW[j0 + 3]; dd = (FROW[j1] - fd) * 0.25; dcr = (FROW[j1 + 1] - fcr) * 0.25; dcg = (FROW[j1 + 2] - fcg) * 0.25; dcb = (FROW[j1 + 3] - fcb) * 0.25; }
       let r = fR[o], g = fG[o], b = fB[o];
+      if (gzS) { const sq = gzS[(y + cy) * W + cx + x]; if (sq && !NOF[o]) { const st = gzT[sq & 15]; if (st) { const q = (sq >> 4) * 3; r += gzP[q] * st; g += gzP[q + 1] * st; b += gzP[q + 2] * st; } } }
       let nb = 0; if (sb) { const s = sb[o]; if (s & 255) { nb = 1; let a = (s & 255) * (1 / 510); const zc = sz[o]; if (zc) a *= ZT[zc]; else if (NOF[o]) a = 0; if (a) { r += (((s >>> 8) & 255) * (1 / 120) - r) * a; g += (((s >>> 16) & 255) * (1 / 120) - g) * a; b += ((s >>> 24) * (1 / 120) - b) * a; } } }   /* 36-GRAFIK: Bodennebel 2 */
       if (fd > 0.003 && !NOF[o]) { r += (fcr - r) * fd; g += (fcg - g) * fd; b += (fcb - b) * fd; }
       fd += dd; fcr += dcr; fcg += dcg; fcb += dcb;
@@ -1187,6 +1202,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
   if (!WS.ok) WS.ok = WS.ver;
   const rb0 = WS.cyc >= 0 ? WS.cyc : 1e9, rb1 = rb0 + Math.ceil(VH / 4), okV = WS.ok, cvV = WS.cv;   /* 32-FPS: Zeilen rb0…rb1 dieses Bildes müssen mindestens Stand cv haben, alle anderen mindestens ok */
   const GZ = F.glanz || null;   /* 36-GRAFIK */
+  const GB = SPG && window.GRAFIK36 && G36.teile.glanz ? G36.bahnLicht(F) : null, gbd = GB ? GB.d : 1, gbh = GB ? GB.h : 0;   /* 36-GRAFIK Glanz: nasser Boden (dunkler, Hauch Himmel, die Lichtbahnen kommen erst beim Zusammenführen dazu) – liegt danach im Welt-Zwischenspeicher */
   const g36R = !!(window.GRAFIK36 && G36.teile.rand), RC36 = g36R ? G36.rc : null; if (g36R) { G36.randInit({ LKM, FW4, FH4, W, H }); NAPI.g36o = G36.ro; }   /* 36-GRAFIK */
   const ver = WS.ver, WR = WS.r, WG = WS.g, WB = WS.b, WVv = WS.v, WA = WS.a, rn = F.rain, sl = Math.round(F.snowL * 21.25);   // 28-WINTER: sl = Schneehöhe ×255
   /* 32-FPS: ruhiges Bild (Kamera, Lichtstand, gebackene Welt gleich, kein Band offen) → statische Welt aus dem letzten Bild kopieren, nur bewegtes Wasser/Pfützen neu (gleiche Rechnung wie unten) */
@@ -1215,7 +1231,9 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
         let a0 = ALIN[ALB[j]], a1 = ALIN[ALB[j + 1]], a2 = ALIN[ALB[j + 2]], w = WETB[i];
         if (sl) { const th = SNW[i]; if (th && th < sl) { let q = (sl - th) * 0.035; if (q > 1) q = 1; const v = th > 211 ? 0.42 : 0.93 + (th & 7) * 0.011; if (th > 211) q *= 0.5; else if (q > 0.55) w = 0; a0 += (SNA[0] * v - a0) * q; a1 += (SNA[1] * v - a1) * q; a2 += (SNA[2] * v * 1.03 - a2) * q;   /* Straße: grauer Matsch */ } }   // 28-WINTER: Schneedecke
         if (ICEQ && k === 3) { const ix = i % W, iy = (i / W) | 0, hh = ((Math.imul((ix + iy * 2) >> 3, 73856093) ^ Math.imul(iy >> 1, 19349663)) >>> 0) % 997 * 0.001, q = ICEQ * (0.8 + 0.2 * hh); a0 += (ICE[0] * (0.92 + 0.1 * hh) - a0) * q; a1 += (ICE[1] * (0.92 + 0.1 * hh) - a1) * q; a2 += (ICE[2] - a2) * q; if (ICEQ > 0.45) w = 0; }   // 29-BOOTE: zugefrorener See – matt, ohne Wellen
+        if (GB && k === 1 && SPC[i] >= 16) { a0 *= gbd; a1 *= gbd; a2 *= gbd; }
         r = a0 * lr + LS[j] * il; g = a1 * lg + LS[j + 1] * il; b = a2 * lb + LS[j + 2] * il;
+        if (GB && k === 1 && SPC[i] >= 16) { r += skyR * gbh; g += skyG * gbh; b += skyB * gbh; }
         const e0 = EMI[j]; if (e0 | EMI[j + 1] | EMI[j + 2]) { r += e0 * ie; g += EMI[j + 1] * ie; b += EMI[j + 2] * ie; }
         if (g36R) { const q = G36.rand(i, x + cx, y + cy, k); if (q) { r += (RC36[0] - r) * q; g += (RC36[1] - g) * q; b += (RC36[2] - b) * q; if (q === 1) w = 0; } }   /* 36-GRAFIK: Kartenrand (Nebelschichten) – liegt danach im Zwischenspeicher */
         WVv[i] = ver; WA[i] = 0;
@@ -1682,7 +1700,7 @@ function overlays(cx, cy) {
 
 // NAH: was js/nahdetail.js vom Bild braucht (nur lesen). overlay(g) zeichnet die Anzeigen (Schilder, Markierungen, Blasen) noch einmal auf die Nah-Leinwand.
 const gAtK = (X, Y, sx, sy, K) => { if (!(K > 2)) return gAt(X, Y, sx, sy); const tx = Math.floor(X / 16), ty = Math.floor(Y / 16); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const z = FLB[ty * MW + tx]; if (z) { const g = z.k === 'sport' && window.SPART ? SPART.boden(X, Y, sx, sy, z) : FLART.boden(X, Y, sx, sy, z); if (g) return A.bodenKorn(g, sx, sy); } } return A.groundK(X, Y, sx, sy, terrF, K); };   /* 34-FEIN: 4-fach feiner Boden */
-const NAPI = { ground: gAtK, W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get swb() { return SBf; }, get swz() { return SZ; }, /* 36-GRAFIK */ get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
+const NAPI = { ground: gAtK, W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get spg() { return SPG; }, get swb() { return SBf; }, get swz() { return SZ; }, /* 36-GRAFIK */ get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
 // ---------- Hauptschleife ----------
 // PRUEF26: Bildschleife läuft auch nach einem Fehler weiter
 function frame(ts) { try { frameIn(ts); } catch (e) { if (!frame.w) { frame.w = 1; console.error('frame', e); } } requestAnimationFrame(frame); }
