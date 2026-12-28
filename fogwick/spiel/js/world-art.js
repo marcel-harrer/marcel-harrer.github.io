@@ -2134,6 +2134,7 @@ function ground(X, Y, sx, sy, terr) {
       return G;
     }
     // Feldweg mit Kieseln
+    if (window.GRAFIK36 && G36.teile.boden) return G36.weg(G, X, Y, sx, sy, GK, rq, pud, G36T);   /* 36-GRAFIK */
     const n2 = fbm(X * 0.18, Y * 0.18, 231, 3); G.c = mulc(mixc(C.dirt, C.dirt2, n2), 0.85 + hash(sx, sy, 232) * 0.2); G.h = n2 * 0.6; if (GK > 2) { const q = hash(sx >> 1, sy >> 1, 238); if (q > 0.94) G.c = mulc(C.peb[(q * 997 | 0) % 3], (sx & 1) + (sy & 1) === 0 ? 1.05 : (sx & 1) + (sy & 1) === 2 ? 0.62 : 0.85); else if (q < 0.05) G.c = mulc(G.c, 0.8); }   // FEIN: Steinchen im Weg
     const px = Math.floor(X / 2.2), py = Math.floor(Y / 2.2), ph = hash(px, py, 233);
     if (ph < 0.11) { const cx = (px + 0.5) * 2.2, cy = (py + 0.5) * 2.2, d = (X - cx) ** 2 + (Y - cy) ** 2; if (d < 1.1) { G.c = mulc(C.peb[(ph * 27) | 0 % 3] || C.peb[0], 0.85 + hash(px, py, 234) * 0.3); G.h = 0.9 - d * 0.5; G.sp = 0.15; G.sh = 14; if (GK > 2) G.c = mulc(G.c, d > 0.75 ? 0.72 : (X - cx) + (Y - cy) < -0.3 ? 1.16 : 0.98); } }

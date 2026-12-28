@@ -411,7 +411,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
     const j = i * 3, nx = NRM[j] / 127, ny = NRM[j + 1] / 127, nz = NRM[j + 2] / 127;
     const nl = nx * SUN[0] + ny * SUN[1] + nz * SUN[2];
     { const tX = Math.floor(X / 16), tY = Math.floor(Y / 16); if (tX >= 0 && tY >= 0 && tX < MW && tY < MH && DL[tY * MW + tX]) { SUNB[i] = nl > 0 ? Math.min(255, nl * 235) : 0; SKY[i] = Math.min(255, (0.5 + 0.4 * nz) * 255); continue; } }   // tief im Nebel: ohne Schatten/Verdeckung (spart Ladezeit; wird beim Freischalten neu gebacken)
-    SUNB[i] = nl > 0 ? Math.min(255, nl * 255 * (g36 ? G36.schatten(shadow, X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN, 130) /* 36-GRAFIK */ : shadow(X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN[0], SUN[1], SUN[2], 130))) : 0;
+    SUNB[i] = nl > 0 ? Math.min(255, nl * 255 * (g36 && G36.teile.licht ? G36.schatten(shadow, X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN, 130) /* 36-GRAFIK */ : shadow(X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN[0], SUN[1], SUN[2], 130))) : 0;
     let sky = 0.55 + 0.45 * nz;
     if (Z < 4) {
       let occ = 0;
@@ -419,7 +419,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
       sky *= 1 - Math.min(0.7, occ);
     }
     if (k === 2 && Z < 7) sky *= 0.72 + 0.28 * Z / 7;
-    if (g36 && k === 1) sky *= G36.fuss(HM, HMW, HMH, X, Y);   /* 36-GRAFIK: enger Schatten am Hausfuß */
+    if (g36 && k === 1 && G36.teile.licht) sky *= G36.fuss(HM, HMW, HMH, X, Y);   /* 36-GRAFIK: enger Schatten am Hausfuß */
     SKY[i] = Math.min(255, sky * 255);
   }
   BT('sun');
@@ -451,7 +451,7 @@ function bakeLight(L, rx0, ry0, rx1, ry1) { bakeVer++;
         const att = (1 - dist / r) ** 2 / (1 + dist * dist / (r * r * 0.1));
         const vis = shadow(X + nx * 1.2, Y + ny * 1.2, Z + nz * 1.2 + 0.3, ux, uy, uz, dist - 4);
         if (vis > 0) {
-          dd = nl * att * vis; if (window.GRAFIK36) dd *= G36.schein(k, L);   /* 36-GRAFIK */
+          dd = nl * att * vis; if (window.GRAFIK36 && G36.teile.licht) dd *= G36.schein(k, L);   /* 36-GRAFIK */
           const hx = ux + VX, hy = uy + VX, hz = uz + VX, hl = Math.sqrt(hx * hx + hy * hy + hz * hz), sp = SPC[i] / 255;
           if (sp > 0.02) ss = Math.min(k === 2 ? 3 : 0.5, Math.pow(Math.max(0, (nx * hx + ny * hy + nz * hz) / hl), SHN[i] || 1) * sp * att * vis * 1.3);
         }
@@ -1148,7 +1148,7 @@ function fogPass(cx, cy, Tm, sun, lamp) {
   for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
     const gx = x + ox4, gy = y + oy4, sx = gx * 4 + 2 - OX, sy = gy * 4 + 2 - OY, X = sy + sx / 2, Y = sy - sx / 2;
     let n = vnoise(X * 0.016 + wnd * 0.9, Y * 0.022 - Tm * 0.012, 41) * 0.62 + vnoise(X * 0.045 - Tm * 0.03, Y * 0.05 + Tm * 0.02, 42) * 0.38;
-    let d = clamp((n - 0.3) * 1.9, 0, 1) * fogA; if (g36) d *= G36.dunstK();   /* 36-GRAFIK */
+    let d = clamp((n - 0.3) * 1.9, 0, 1) * fogA; if (g36 && G36.teile.nebel) d *= G36.dunstK();   /* 36-GRAFIK */
     let lr = fbr, lg = fbg, lb = fbb;
     const inMap = gx >= 0 && gy >= 0 && gx < FW4 && gy < FH4, ci = gy * FW4 + gx;
     if (inMap) {
@@ -1267,7 +1267,7 @@ function renderIn(dt) {
   worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB, wetAmt);   // 27B-LEISTUNG: eigene Funktion (wird vom Browser zuverlässig optimiert; in der Riesen-Funktion render() lief die Schleife je nach Stand bis 10× langsamer)
   PR('world');
   if (window.BAUANTRAG && BAUANTRAG.weltAn && !(FOTOR && VIEW.foto.ohneBau) /* 34-HD */) { VOR.n = 0; vorAn(); BAUANTRAG.welt({ fR, fG, fB, KIND, DEP, W, VW, VH, cx, cy, OX, OY, F, merk: vorMerk }); } else if (VOR.n) { vorAn(); VOR.n = 0; }   /* 34-HD: gemalte Punkte für die feine Ebene merken */   // BAUANTRAG: Absteckung (Pflöcke, Band, Schild) im Licht-Bild, Häuser davor verdecken sie
-  if (window.GRAFIK36) { if (!(window.BAUANTRAG && BAUANTRAG.weltAn && !(FOTOR && VIEW.foto.ohneBau))) { vorAn(); VOR.n = 0; } G36.welt({ fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, MW, MH, F, LKM, FLM, FW4, FH4, merk: vorMerk, LIGHTS, vparts, toScreen }); { const n = VW * VH; let v = NAPI.g36v; if (!v || v.r.length < n) v = NAPI.g36v = { r: new Float32Array(VB.cap), g: new Float32Array(VB.cap), b: new Float32Array(VB.cap) }; v.r.set(fR.subarray(0, n)); v.g.set(fG.subarray(0, n)); v.b.set(fB.subarray(0, n)); } PR('g36'); }   /* 36-GRAFIK: Bodennebel, Kartenrand, Rauch in Welt-Punkten */
+  if (window.GRAFIK36 && G36.weltAn()) { if (!(window.BAUANTRAG && BAUANTRAG.weltAn && !(FOTOR && VIEW.foto.ohneBau))) { vorAn(); VOR.n = 0; } G36.welt({ fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, MW, MH, F, LKM, FLM, FW4, FH4, merk: vorMerk, LIGHTS, vparts, toScreen }); if (G36.teile.nebel) { const n = VW * VH; let v = NAPI.g36v; if (!v || v.r.length < n) v = NAPI.g36v = { r: new Float32Array(VB.cap), g: new Float32Array(VB.cap), b: new Float32Array(VB.cap) }; v.r.set(fR.subarray(0, n)); v.g.set(fG.subarray(0, n)); v.b.set(fB.subarray(0, n)); } PR('g36'); }   /* 36-GRAFIK: Bodennebel, Kartenrand, Rauch in Welt-Punkten */
   vorTief(true, cx, cy);   /* 34-HD */
   // 2) Figuren (von hinten nach vorne)
   const list = [];
@@ -1890,6 +1890,7 @@ function flThumb(id, d) {
 }
 // ---------- Anbindung an Logik und Menü ----------
 function fullBake() { buildInst(); bakeRegion(0, 0, W - 1, H - 1, true); bakeFogLights(); bakeLock(); bakeFogMachines(); }
+if (window.G36) G36.backMess = (x0, y0, x1, y1) => { const t = performance.now(); bakeRegion(x0, y0, x1, y1, true); return [Math.round(performance.now() - t), Object.assign({}, BPROF)]; };   /* 36-GRAFIK: Backzeit messen (Prüfskripte) */
 // TEMPO: Start ohne 2-Sekunden-Hänger – Bildausschnitt (+Rand) sofort backen, übrige Kacheln in die Warteschlange (sichtbare zuerst, beim Start größeres Zeitfenster je Bild)
 let bootQ = 0;   // Zeitpunkt, bis zu dem die Start-Warteschlange mit größerem Zeitfenster läuft
 function bootBake() {
