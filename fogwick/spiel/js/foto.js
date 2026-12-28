@@ -104,6 +104,7 @@ function open() {
 function close() {
   if (!on || rechnet) return false; const V = VIEW.foto, m = M; removeEventListener('keydown', taste, true); removeEventListener('resize', groesse); clearInterval(m.iv); clearTimeout(tipp.t);
   for (const id of ['ft-lage', 'ft-leiste', 'ft-tipp', 'ft-rahmen', 'ft-fertig']) { const e = $(id); if (e) e.remove(); }
+  if (window.G36 && G36.fotoZu) G36.fotoZu();   /* 36-GRAFIK */
   on = false; zeit = null; M = null; window.ALBUM_SAUBER = m.al; document.body.classList.remove('ft-an'); V.setze(m.st); G.hold(!!m.held); return true;
 }
 // Solange offen: Spiel steht, keine Fenster, keine Welt-Symbole (Album-Fotos schalten sie sonst wieder ein)
@@ -128,7 +129,7 @@ function knopf(cls, bild, text, fn, gross) { const b = document.createElement('b
 function leiste() { const el = document.createElement('div'); el.id = 'ft-leiste'; el.addEventListener('pointerdown', e => e.stopPropagation());
   const t = document.createElement('div'); t.className = 'ft-t'; let sy = symbol('sonne', 2); const r = document.createElement('input'); r.type = 'range'; r.id = 'ft-zeit'; r.min = 0; r.max = 95; r.step = 1; const j = () => Math.round(licht(() => G.S.time) * 96) % 96; r.value = j(); r.setAttribute('aria-label', L('Tageszeit im Bild', 'Time of day in the picture'));
   const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost'; b.id = 'ft-jetzt'; const zeig = () => { const v = +r.value, tag = v >= 24 && v < 80; b.textContent = zeit == null ? L('Jetzt', 'Now') : uhr(v); const n = symbol(tag ? 'sonne' : 'mond', 2); sy.replaceWith(n); sy = n; };
-  r.oninput = () => { if (rechnet) return; zeit = +r.value / 96; zeig(); }; b.title = L('Zurück zur jetzigen Uhrzeit', 'Back to the current time'); b.onclick = () => { if (rechnet) return; zeit = null; r.value = j(); zeig(); }; t.append(sy, r, b); el.append(t); zeig();
+  r.oninput = () => { if (rechnet) return; zeit = +r.value / 96; zeig(); }; b.title = L('Zurück zur jetzigen Uhrzeit', 'Back to the current time'); b.onclick = () => { if (rechnet) return; zeit = null; r.value = j(); zeig(); }; t.append(sy, r, b); el.append(t); zeig(); if (window.G36 && G36.fotoKnopf) G36.fotoKnopf(t, { L, tipp, grob, rechnet: () => rechnet, zeit: () => (zeit != null ? zeit : licht(() => G.S.time)) });   /* 36-GRAFIK: Schalter „Lange Schatten“ (nur PC) */
   const ra = knopf('ghost ft-k ft-r', 'karte', L('Rahmen', 'Frame'), k => { M.rahmen = !M.rahmen; k.classList.toggle('an', M.rahmen); k.setAttribute('aria-pressed', M.rahmen); rahmen(); }); ra.setAttribute('aria-pressed', 'false');
   const au = knopf('', 'kamera', '', () => ausloesen(), 2); au.id = 'ft-ausl'; au.setAttribute('aria-label', L('Foto machen', 'Take photo')); au.title = L('Foto machen', 'Take photo');
   const zu = knopf('ghost ft-k ft-z', 'zu', L('Schließen', 'Close'), () => close()); zu.id = 'ft-zu'; el.append(ra, au, zu); document.body.appendChild(el); }

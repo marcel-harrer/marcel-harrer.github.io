@@ -29,8 +29,41 @@ if (!AN) return;
 
 // ---------- Sonne (einmal beim Laden; für die Probe gebacken) ----------
 const SONNE = { abend: [-0.66, 0.44, 0.41], morgen: [0.6, -0.42, 0.36], mittag: null };
+const SUN0 = [A.SUN[0], A.SUN[1], A.SUN[2]];   // Sonne des Spiels
 { const m = /[?&]g36s=([a-z]+)/.exec(q), v = m && SONNE[m[1]]; G36.sonne = m ? m[1] : 'mittag';
-  if (v && G36.teile.schatten) { const l = Math.hypot(v[0], v[1], v[2]); A.SUN[0] = v[0] / l; A.SUN[1] = v[1] / l; A.SUN[2] = v[2] / l; } }
+  if (v && G36.teile.schatten) { const l = Math.hypot(v[0], v[1], v[2]); A.SUN[0] = v[0] / l; A.SUN[1] = v[1] / l; A.SUN[2] = v[2] / l; } else G36.sonne = 'mittag'; }
+
+// ---------- Lange Schatten im Foto-Modus (nur PC) ----------
+// Sonnenstand je Tageszeit: Morgen von der einen, Abend von der anderen Seite, Mittag wie im Spiel. Der Stand gilt nur, solange der Foto-Modus mit dem Schalter offen ist
+// bzw. für ein FOTO.machen({ schatten: true }); danach steht die Sonne wie vorher und die Schatten werden zurückgebacken. Nichts davon wird gespeichert.
+const sonneFuer = t => (t >= 0.2 && t < 0.42 ? 'morgen' : t > 0.62 && t < 0.86 ? 'abend' : 'mittag');
+G36.sonneSetzen = function (name) { name = SONNE[name] ? name : 'mittag'; if (name === G36.sonne) return false; const v = SONNE[name] || SUN0, l = Math.hypot(v[0], v[1], v[2]);
+  A.SUN[0] = v[0] / l; A.SUN[1] = v[1] / l; A.SUN[2] = v[2] / l; G36.sonne = name; if (A.sonneTag) A.sonneTag(name === 'mittag' ? '' : '~' + name); return true; };
+const zeitJetzt = () => { const F = window.FOTO, K = window.KREATIV; if (F && F.zeit != null) return F.zeit; return K && K.an && K.bild ? K.bild(() => SIM.S.time) : SIM.S.time; };
+const warte = ms => new Promise(r => setTimeout(r, ms));
+// FOTO.machen({ schatten: true }): nur der Bildausschnitt wird umgebacken und danach zurück
+function fotoHuelle() { const F = window.FOTO; if (!F || F._g36) return; F._g36 = 1; const innen = F.machen;
+  F.machen = async function (o) { if (!o || !o.schatten || FS.an || (window.matchMedia && matchMedia('(pointer:coarse)').matches)) return innen(o);
+    const V = VIEW.foto, name = sonneFuer(o.zeit != null ? o.zeit : zeitJetzt()); if (!G36.sonneSetzen(name)) return innen(o);
+    const z = Math.max(1, o.zoom || 4), vw = (o.w || 1920) / z, vh = (o.h || 1080) / z; let mx, my; if (o.x != null) { mx = G.view.OX + o.x - (o.y - 3); my = G.view.OY + (o.x + o.y - 3) / 2; } else { mx = G.view.cam.x + G.view.VW / 2; my = G.view.cam.y + G.view.VH / 2; }
+    const R = [mx - vw / 2 - 80, my - vh / 2 - 120, mx + vw / 2 + 80, my + vh / 2 + 80]; let ab = false; const esc = e => { if (e.key === 'Escape') ab = true; }; addEventListener('keydown', esc, true);
+    const backen = async stopp => { V.sonne(R); while (V.backen() > 0 || V.offen) { if (stopp && ab) break; await warte(0); } };
+    try { await backen(true); if (ab) { const e = new Error('FOTO: abgebrochen'); e.abbruch = true; throw e; } return await innen(o); }
+    finally { removeEventListener('keydown', esc, true); G36.sonneSetzen('mittag'); await backen(false); } }; }
+if (window.addEventListener) addEventListener('load', () => setTimeout(fotoHuelle, 0));
+// Schalter im Foto-Modus
+const FS = { an: false, name: 'mittag', iv: 0, k: null, api: null, n0: 0 };
+function fsSymbol() { const R = ['...........', '....rr.....', '...rrrr....', '..rrrrrr...', '..wwwwww...', '..wwbwww...', '..wwbwwwss.', '..wwwwwssss', '.....ssssss', '....sssss..', '...........'], P2 = { r: '#b5482e', w: '#f0e4c6', b: '#5f8aa2', s: '#2c2a3a' };
+  const c = document.createElement('canvas'); c.width = 11; c.height = 11; const x = c.getContext('2d'); R.forEach((z, j) => { for (let i = 0; i < 11; i++) if (P2[z[i]]) { x.fillStyle = P2[z[i]]; x.fillRect(i, j, 1, 1); } }); c.style.cssText = 'image-rendering:pixelated;image-rendering:crisp-edges;width:22px;height:22px'; c.setAttribute('aria-hidden', 'true'); return c; }
+function fsStellen(sofort) { const want = FS.an ? sonneFuer(FS.api.zeit()) : 'mittag'; if (want === G36.sonne) return; if (FS.api.rechnet()) return; G36.sonneSetzen(want); VIEW.foto.sonne(null); FS.n0 = Math.max(1, VIEW.foto.offen);
+  if (FS.an) FS.tipp = FS.api.tipp(FS.api.L('Schatten werden neu gerechnet …', 'Recalculating shadows …'), 0, true); }
+G36.fotoKnopf = function (zeile, api) { fotoHuelle(); if (api.grob()) return; FS.api = api; FS.an = false;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost ft-k'; b.id = 'ft-schatten'; b.style.cssText = 'min-width:44px;min-height:34px;padding:2px 8px'; b.append(fsSymbol()); const t = api.L('Lange Schatten', 'Long shadows'); b.title = t; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', 'false');
+  b.onclick = e => { e.stopPropagation(); if (api.rechnet()) return; FS.an = !FS.an; b.classList.toggle('an', FS.an); b.setAttribute('aria-pressed', FS.an); if (FS.an && sonneFuer(api.zeit()) === 'mittag') api.tipp(api.L('Lange Schatten gibt es am Morgen und am Abend: Zeit-Regler verschieben', 'Long shadows appear in the morning and evening: move the time slider'), 5000); fsStellen(); };
+  zeile.append(b); FS.k = b; clearInterval(FS.iv); let ruhe = 0, letzte = -1;
+  FS.iv = setInterval(() => { if (!FS.api) return; const z = api.zeit(); if (z !== letzte) { letzte = z; ruhe = 0; return; } if (++ruhe >= 2) fsStellen();   // erst wenn der Regler kurz ruht
+    const t2 = FS.tipp; if (t2 && t2._b) { const n = VIEW.foto.offen; t2._b.style.width = Math.round(100 * (1 - n / FS.n0)) + '%'; if (!n) { t2.classList.add('aus'); FS.tipp = null; } } }, 200); };
+G36.fotoZu = function () { clearInterval(FS.iv); FS.iv = 0; FS.an = false; FS.api = null; FS.k = null; FS.tipp = null; if (G36.sonneSetzen('mittag')) VIEW.foto.sonne(null); };
 
 // =====================================================================================================================
 // (1) BODEN
