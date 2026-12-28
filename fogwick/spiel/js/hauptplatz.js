@@ -38,7 +38,7 @@ function info(id) { const F = Fl(); id = id || hauptId(); const f = id && F && F
   const sq = squareAn(id), n = f.n + (sq ? 9 : 0), st = stufeVon(n), plan = F.inhalt(id), kg = plan && plan.gross.find(g => g.k === 'kern');
   return { id, n, nf: f.n, stufe: st, sq: sq ? sq.id : 0, buden: st ? BUDEN[st - 1] : 0, kern: kg ? [kg.x, kg.y] : null, name: st ? STUFE[st - 1][en() ? 1 : 0] : '', haupt: id === hauptId() }; }
 // Einwohner-Grenze für den Ausbau: Stufe 2 ab 30, 3 ab 80, 4 ab 200 [S]
-function maxLv() { const s = S(), p = s ? s.people.length : 0; let lv = 1; for (let i = 1; i < 4; i++) if (p >= POP[i]) lv = i + 1; return lv; }
+function maxLv() { if (window.KREATIV && KREATIV.an) return 4; /* 48-FEHLER */ const s = S(), p = s ? s.people.length : 0; let lv = 1; for (let i = 1; i < 4; i++) if (p >= POP[i]) lv = i + 1; return lv; }
 // ---------- 3. Ort für Feste (festort.js ortVon('platz')) ----------
 // Hauptplatz nur, wenn sein Fest-Kern liegt (Tanne/Bühne haben Platz) – sonst wie bisher square, dann Rathaus. Kleiner Platz = Fest am Rathaus.
 function ortPlatz() { const id = hauptId(); if (!id) return null; const I = info(id); return I && I.kern ? { o: 'platz', fl: id } : null; }

@@ -292,6 +292,13 @@
     c.querySelector('#gq-ok').onclick = () => { close(); try { window.ui && ui.menu && ui.menu(); } catch (e) { /* egal */ } };
   }
   function close() { const c = document.getElementById('gq-card'); if (c) c.remove(); }
+  /* 48-FEHLER: Esc schließt das Blatt; geht ein anderes Fenster auf, schließt es sich */
+  if (!MENUE) {
+    addEventListener('keydown', e => { if (e.key !== 'Escape' || !document.getElementById('gq-card')) return; e.preventDefault(); e.stopImmediatePropagation(); close(); }, true);
+    const F = ['sheet', 'sfb-panel', 'fi-card', 'nx-card', 'kdlg', 'k2brief', 'rp-card', 'bs-card', 'gb-card', 'dv-card', 'dv-code'], da = n => !!n && !n.hidden && n.getClientRects().length > 0;
+    const start = () => new MutationObserver(L => { if (!document.getElementById('gq-card')) return; if (L.some(m => m.type === 'childList' ? [...m.addedNodes].some(n => F.includes(n.id) || (n.classList && n.classList.contains('dv-card'))) : F.includes(m.target.id) && m.attributeName === 'hidden' && da(m.target)) || F.some(i => i !== 'sheet' && da(document.getElementById(i))) || (window.ui && ui.open && da(document.getElementById('sheet')))) close(); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    if (document.body) start(); else addEventListener('DOMContentLoaded', start);
+  }
 
   /* ---------- 39-GRAFIK: dieselbe Auswahl im Startmenü (Einstellungen → Grafik), im Holz-Stil von menu.css ---------- */
   /* index.html lädt diese Datei mit window.GRAFIK_MENUE = true; menu.js ruft GRAFIK.menue({ lang, open, blip }) in applyLang. Hier wird nur gespeichert – das Spiel liest es beim Start. */
