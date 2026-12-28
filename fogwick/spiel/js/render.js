@@ -620,13 +620,19 @@ const IDLEQ = []; const IDLEK = new Set();
 function runIdle(ts0) { if (!IDLEQ.length) return; const t0 = performance.now(), lim = Math.max(2, Math.min(6, 30 - (t0 - ts0))); let n = 0;
   while (IDLEQ.length && (!n || performance.now() - t0 < lim)) { const e = IDLEQ.shift(); n++; let more = false; try { more = e.fn(Math.max(1, lim - (performance.now() - t0))) === true; } catch (er) { console.warn('VIEW.idle', er); }
     if (more) IDLEQ.push(e); else if (e.k) IDLEK.delete(e.k); } }
-function flushQueue(ts0) {
+/* 45-VORLADEN: neu gebackener Boden im Bild blendet wolkig ein (statt Kachel-Kanten); während des Backens steht dort der schlichte Boden */
+const BL45 = [];
+function blende45(cx, cy, F) { const t = performance.now(); for (let n = BL45.length - 1; n >= 0; n--) { const e = BL45[n], r = e.r, alt = e.t ? t - e.t : 0; if (alt > 420 || t - e.a > 6000) { BL45.splice(n, 1); continue; }
+    const x0 = Math.max(r[0], cx), x1 = Math.min(r[2], cx + VW - 1), y0 = Math.max(r[1], cy), y1 = Math.min(r[3], cy + VH - 1); if (window.NAH && NAH.vor) NAH.vor.sanft(r[0], r[1], r[2], r[3], t); if (x0 > x1 || y0 > y1) continue; const p = alt / 420 * 1.7;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const a = e.t ? p - vnoise(x * 0.045, y * 0.09, 45) * 0.7 : 0; if (a >= 1 || LKM[(y >> 2) * FW4 + (x >> 2)] > 0.05 || !rohBoden(x, y, F)) continue; const o = (y - cy) * VW + x - cx, q = a <= 0 ? 0 : a * a * (3 - 2 * a); fR[o] = ROHC[0] + (fR[o] - ROHC[0]) * q; fG[o] = ROHC[1] + (fG[o] - ROHC[1]) * q; fB[o] = ROHC[2] + (fB[o] - ROHC[2]) * q; } } }
+function flushQueue(ts0, ms45) {
   if (FLQ.length) { const t0 = performance.now(), lim = Math.max(1.5, Math.min(8, 28 - (t0 - ts0)));   // Nebel-Lampenschein (unauffällig, darf ein paar Bilder später kommen)
     while (FLQ.length) { const f = FLQ[0]; if (!f.Ls) { const B = f.b; f.Ls = LIGHTS.filter(L => { const lsx = (OX + L.X - L.Y) / 4, lsy = (OY + (L.X + L.Y) / 2 - L.Z) / 4, R = L.r * 1.3 / 4; return lsx + R * 1.2 > B[0] && lsx - R * 1.2 < B[2] + 1 && lsy + R * 1.2 > B[1] && lsy - R * 1.2 < B[3] + 1; }); }
       while (f.y <= f.b[3]) { fogRow(f, f.y++); if (performance.now() - t0 > lim) break; }
       if (f.y > f.b[3]) FLQ.shift(); if (performance.now() - t0 > lim) break; } }
   if (!bakeQ.size) { VIEW.bakeQ = 0; return; }
-  const t0 = performance.now(), mx = cam.x + (OVR ? innerWidth / SCALE : VW) / 2, my = cam.y + (OVR ? innerHeight / SCALE : VH) / 2, vx0 = cam.x, vy0 = cam.y, vx1 = cam.x + (OVR ? innerWidth / SCALE : VW), vy1 = cam.y + (OVR ? innerHeight / SCALE : VH);   /* 48-FEHLER: Übersicht: wirklicher Ausschnitt */
+  const r45 = window.VOR45 && !VOR45.deckt ? VOR45.richtung : [0, 0];   /* 45-VORLADEN: beim Wischen in Wischrichtung voraus */
+  const t0 = performance.now(), mx = cam.x + (OVR ? innerWidth / SCALE : VW) * (0.5 + r45[0] * 0.7), my = cam.y + (OVR ? innerHeight / SCALE : VH) * (0.5 + r45[1] * 0.7), vx0 = cam.x, vy0 = cam.y, vx1 = cam.x + (OVR ? innerWidth / SCALE : VW), vy1 = cam.y + (OVR ? innerHeight / SCALE : VH);   /* 48-FEHLER: Übersicht: wirklicher Ausschnitt */
   // nächste Kachel ohne Sortieren der ganzen Schlange (bei 2000 Kacheln kostete das Sortieren selbst mehrere ms je Bild)
   const vis = q => q.r[2] >= vx0 - 24 && q.r[0] <= vx1 + 24 && q.r[3] >= vy0 - 24 && q.r[1] <= vy1 + 48;
   const dq = a => { const x = a.tx * BQW - mx, y = (a.ty * BQH - my) * 2; return x * x + y * y + (vis(a) ? 0 : 1e12); };   // 31-PERF: sichtbare Kacheln immer zuerst (vorher nur nach Abstand zur Mitte – bei Hochformat kamen seitliche unsichtbare vor sichtbaren oben/unten)
@@ -634,18 +640,19 @@ function flushQueue(ts0) {
   let q = next(); const boot = !!(bootQ && t0 < bootQ) || (!!q.g && vis(q) && KIND[(q.r[1] + ((q.r[3] - q.r[1]) >> 1)) * W + ((q.r[0] + q.r[2]) >> 1)] === 0) /* 48-FEHLER: sichtbare Lücken zuerst und zügig füllen */, spent = t0 - ts0;
   // 31-PERF: Zeitdeckel – sichtbar höchstens 8 ms (Bild bleibt ≤ ~36 ms JS), unsichtbar nur 1,5–2,5 ms (vorher 6–20 bzw. 3–12 ms → Ruckler beim Tag/Nacht-Wechsel); Start-Warteschlange wie bisher großzügig
   const limV = boot ? Math.max(6, Math.min(20, 42 - spent)) : Math.max(3, Math.min(8, 36 - spent)), limI = boot ? Math.max(3, Math.min(12, 30 - spent)) : Math.max(1.5, Math.min(2.5, 32 - spent));
-  let n = 0, lim = vis(q) ? limV : limI;
+  let n = 0, lim = ms45 || (vis(q) ? limV : limI);
   for (; q; q = bakeQ.size ? next() : null) {
-    if (n && !vis(q)) lim = Math.min(lim, limI);   // 31-PERF: nach den sichtbaren nur noch der kleine Deckel
+    if (n && !ms45 && !vis(q)) lim = Math.min(lim, limI);   // 31-PERF: nach den sichtbaren nur noch der kleine Deckel
     const el = performance.now() - t0; if (n && el > lim) break;
     const w = q.r[2] - q.r[0] + 1, rows = q.r[3] - q.r[1] + 1; let y1 = q.r[3];
     const can = Math.floor((lim - el) / (BK.ms * w));
     if (can < rows) { y1 = q.r[1] + Math.max(6, can) - 1; if ((y1 + 1) & 1) y1--; if (y1 < q.r[1]) y1 = q.r[1] + 1; if (y1 >= q.r[3] - 1) y1 = q.r[3]; }   // nächste Scheibe beginnt auf gerader Zeile
     if (q.gt == null) q.gt = Math.max(1, q.r[1] - 1);
+    if (q.n45 == null) { q.n45 = 0; if (window.VOR45 && !VOR45.deckt && !OVR && !FOTOR && q.g && vis(q) && KIND[((q.r[1] + q.r[3]) >> 1) * W + ((q.r[0] + q.r[2]) >> 1)] === 0) BL45.push(q.n45 = { r: q.r.slice(), a: performance.now(), t: 0 }); }   /* 45-VORLADEN */
     const a = performance.now(); bakeRegion(q.r[0], q.r[1], q.r[2], y1, !!q.g, q.s, q.gt); const d = performance.now() - a, px = w * (y1 - q.r[1] + 1);
     { const m = d / px; BK.ms = m > BK.ms ? BK.ms * 0.4 + m * 0.6 : BK.ms * 0.9 + m * 0.1; }
     n++;
-    if (y1 >= q.r[3]) bakeQ.delete(q.tx + ',' + q.ty); else { q.r = [q.r[0], y1 + 1, q.r[2], q.r[3]]; break; }   // Rest der Kachel im nächsten Bild
+    if (y1 >= q.r[3]) { if (q.n45) q.n45.t = performance.now(); bakeQ.delete(q.tx + ',' + q.ty); } else { q.r = [q.r[0], y1 + 1, q.r[2], q.r[3]]; break; }   // Rest der Kachel im nächsten Bild
   }
   VIEW.lastSlice = Math.round(performance.now() - t0); VIEW.bakeQ = bakeQ.size; if (!bakeQ.size) bootQ = 0;
 }
@@ -1330,7 +1337,7 @@ function renderIn(dt) {
   if (F.rain) for (let q = 0; q < 63; q++) RIP[q] = 0.8 + 0.2 * Math.sin(Math.hypot(q % 9 - 4, ((q / 9) | 0) - 3) * 2.2 - Tm * 9);
   NOF.fill(0); SZq = null; SBf = null; if (window.GRAFIK36 && G36.sw && G36.sw.an) { if (SZ.length < VW * VH) SZ = new Uint8Array(VB.cap); SZ.fill(0, 0, VW * VH); SZq = SZ; } else if (SZ.length) { SZ = new Uint8Array(0); if (window.GRAFIK36 && G36.swFrei) G36.swFrei(); }   /* kein Nebel (Tag, Stufe niedrig, Schalter aus): Puffer freigeben */   /* 36-GRAFIK */ let _t = performance.now(); const PR = (k) => { const n = performance.now(); PROF[k] = (PROF[k] || 0) * 0.95 + (n - _t) * 0.05; PRAW[k] = n - _t; /* 31-PERF */ _t = n; };
   // 1) statische Welt – fertig beleuchtet zwischengespeichert, solange Kamera, Licht (fein gestuft) und gebackene Welt gleich bleiben; nur Wasser wird je Bild neu berechnet
-  worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB, wetAmt);   // 27B-LEISTUNG: eigene Funktion (wird vom Browser zuverlässig optimiert; in der Riesen-Funktion render() lief die Schleife je nach Stand bis 10× langsamer)
+  worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB, wetAmt); if (BL45.length) blende45(cx, cy, F); /* 45-VORLADEN */   // 27B-LEISTUNG: eigene Funktion (wird vom Browser zuverlässig optimiert; in der Riesen-Funktion render() lief die Schleife je nach Stand bis 10× langsamer)
   PR('world');
   if (window.BAUANTRAG && BAUANTRAG.weltAn && !(FOTOR && VIEW.foto.ohneBau) /* 34-HD */) { VOR.n = 0; vorAn(); BAUANTRAG.welt({ fR, fG, fB, KIND, DEP, W, VW, VH, cx, cy, OX, OY, F, merk: vorMerk }); } else if (VOR.n) { vorAn(); VOR.n = 0; }   /* 34-HD: gemalte Punkte für die feine Ebene merken */   // BAUANTRAG: Absteckung (Pflöcke, Band, Schild) im Licht-Bild, Häuser davor verdecken sie
   if (window.GRAFIK36 && G36.weltAn()) {  G36.welt({ fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, MW, MH, F, LKM, FLM, FW4, FH4, merk: vorMerk, LIGHTS, vparts, toScreen }); if (false) { const n = VW * VH; let v = NAPI.g36v; if (!v || v.r.length < n) v = NAPI.g36v = { r: new Float32Array(VB.cap), g: new Float32Array(VB.cap), b: new Float32Array(VB.cap) }; v.r.set(fR.subarray(0, n)); v.g.set(fG.subarray(0, n)); v.b.set(fB.subarray(0, n)); } PR('g36'); }   /* 36-GRAFIK: Bodennebel, Kartenrand, Rauch in Welt-Punkten */
@@ -1747,6 +1754,7 @@ let simDebt = 0;   // 27B-LEISTUNG: Spielzeit, die noch nachgerechnet wird
 function frameIn(ts) {
   BMRUN = true;   // BAUMOMENT: erst ab dem ersten Bild (nicht beim Laden)
   if (FOTOR) { lastT = ts; return; }   /* 34-HD: Foto wird gerechnet – Spiel und Bild stehen */
+  if (window.VOR45 && VOR45.darf()) { lastT = ts; VOR45.bild(); return; }   /* 45-VORLADEN: Ladeseite davor – Spiel und Bild stehen, es wird nur geladen */
   const ts0 = performance.now();
   const real = Math.min(0.1, (ts - lastT) / 1000 || 0); lastT = ts;
   const S = SIM.S;
@@ -2027,6 +2035,8 @@ const VIEW = window.VIEW = {
   camSave() { return { x: cam.x + VW / 2, y: cam.y + VH / 2 }; },
   get fps() { return fps; },
   // 34-HD: Foto in beliebiger Größe (js/foto.js). an(vw, vh, X, Y) → backen()/bild() → aus(). Zustand (Ausschnitt, Zoom, Kamera, Übersicht) kommt genau zurück.
+  vor45: { api: NAPI, offen(R) { if (!R) return bakeQ.size; let n = 0; for (const q of bakeQ.values()) if (q.r[2] >= R[0] && q.r[0] <= R[2] && q.r[3] >= R[1] && q.r[1] <= R[3]) n++; return n; },
+    backe(ms) { const t = performance.now(); do { const u = performance.now(); flushQueue(u, Math.max(1, ms - (u - t))); } while (bakeQ.size && performance.now() - t < ms); } },   /* 45-VORLADEN: normaler Boden voraus (js/vorladen45.js) */
   foto: { api: NAPI, W, H, s: null, ohneBau: false,
     an(o) { const s = this.s = { VW, VH, SCALE, zf, x: cam.x, y: cam.y, OVR, cw: cvs.width, ch: cvs.height, iw: innerWidth, ih: innerHeight, fl: flakes.slice(), mf: window.__MAXFIG, gq: Object.assign({}, window.GQ) };
       Object.assign(window.GQ || {}, { shadow: true, charLights: true, bloom: 2, cars: 1e9, rainK: 1 }); window.__MAXFIG = 1e9; pan.vx = pan.vy = 0;
