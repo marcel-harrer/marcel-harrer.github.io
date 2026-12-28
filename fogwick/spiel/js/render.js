@@ -427,7 +427,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
   // 4) Lampen, Fenster, Feuer
   for (let i = y0; i <= y1; i++) { const a = (i * W + x0) * 3; LD.fill(0, a, a + (x1 - x0 + 1) * 3); LS.fill(0, a, a + (x1 - x0 + 1) * 3); }
   for (const L of LIGHTS) bakeLight(L, x0, y0, x1, y1);
-  if (window.GRAFIK36) glanzSpalten(x0, y0, x1, y1);   /* 36-GRAFIK Glanz: immer mitbacken, damit der Schalter im laufenden Spiel sofort wirkt */
+  if (window.GRAFIK36) { if (G36.kann.bahnen) glanzSpalten(x0, y0, x1, y1); else if (!SPG) SPG = new Uint8Array(N); }   /* 36-GRAFIK Glanz: Lichtbahnen aus (wirkten wie lose Farbflecken); nasser Himmelsglanz, Pfützen und Modell-Glanz bleiben */
   BT('lights'); BPROF.px = (x1 - x0 + 1) * (y1 - y0 + 1);
 }
 const BPROF = {};
