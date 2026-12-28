@@ -3228,8 +3228,12 @@ const rid = id => BUILD[id] ? id : (ALIAS[id] || id);
 const NEW_IDS = ['caravan', 'cabin', 'bungalow', 'rowhouse', 'farm', 'field', 'henhouse', 'kiosk', 'general', 'bakery', 'video', 'snack', 'cafe', 'inn', 'arcade', 'minigolf', 'gas', 'laundry', 'townhall', 'park', 'cemetery', 'police', 'clinic', 'estate', 'station', 'medhouse', 'sawmill', 'wholesale', 'farmshop'];
 const DECO_IDS = ['tree', 'bench', 'phone', 'slamp', 'trash', 'hedge', 'busstop', 'fountain'];
 const cache = {};
-function model(kind, v, rot) { kind = rid(kind); rot = (rot | 0) & 3; const k = kind + ':' + (v || 0) + (rot ? ':r' + rot : ''); if (!cache[k]) { cache[k] = BUILD[kind] ? BUILD[kind](v || 0, rot) : BUILD.rock(0); if (!cache[k]._k) cache[k]._k = [BUILD[kind] ? kind : 'rock', BUILD[kind] ? v || 0 : 0, BUILD[kind] ? rot : 0]; /* NAH: Kennung für das feine Bild */ } return cache[k]; }
-function modelK(kind, v, rot, K) { const f = BUILD[rid(kind)]; if (!f) return null; MK = K || 2; try { return f(v || 0, (rot | 0) & 3); } finally { MK = 1; } }   // NAH: dasselbe Modell K× so fein (nicht zwischengespeichert – das macht js/nahdetail.js)
+/* 36-GRAFIK: Sonnen-Kennung. Steht die Sonne für ein Foto anders (lange Schatten), bekommen die Modelle eine Kennung „art~abend“ (gleiches Bild, eigener Eintrag) –
+   die feine Ebene rechnet ihre Bilder dann unter dieser Kennung neu und findet nach dem Foto die alten unverändert wieder. */
+let SONNE_TAG = ''; const ohneTag = kind => { const q = typeof kind === 'string' ? kind.indexOf('~') : -1; return q < 0 ? kind : kind.slice(0, q); };
+function model(kind, v, rot) { { const q = typeof kind === 'string' ? kind.indexOf('~') : -1, tag = q >= 0 ? kind.slice(q) : SONNE_TAG; if (tag) { const b = model0(q >= 0 ? kind.slice(0, q) : kind, v, rot), k2 = b._k.join(':') + tag; return cache[k2] || (cache[k2] = Object.assign({}, b, { _k: [b._k[0] + tag, b._k[1], b._k[2]] })); } } return model0(kind, v, rot); }
+function model0(kind, v, rot) { kind = rid(kind); rot = (rot | 0) & 3; const k = kind + ':' + (v || 0) + (rot ? ':r' + rot : ''); if (!cache[k]) { cache[k] = BUILD[kind] ? BUILD[kind](v || 0, rot) : BUILD.rock(0); if (!cache[k]._k) cache[k]._k = [BUILD[kind] ? kind : 'rock', BUILD[kind] ? v || 0 : 0, BUILD[kind] ? rot : 0]; /* NAH: Kennung für das feine Bild */ } return cache[k]; }
+function modelK(kind, v, rot, K) { const f = BUILD[rid(ohneTag(kind))]; if (!f) return null; MK = K || 2; try { return f(v || 0, (rot | 0) & 3); } finally { MK = 1; } }   // NAH: dasselbe Modell K× so fein (nicht zwischengespeichert – das macht js/nahdetail.js)
 
 const L_AMBD = lin('#98a6b6'), L_AMBN = lin('#3a4c78'), L_NOON = lin('#fff3e0'), L_MOON = lin('#7d93c8');
 function envOf(night) { const d = 1 - (night || 0), sunI = 0.34 + d * 1.75; return { amb: mixc(L_AMBN, L_AMBD, d).map(x => x * (0.85 + d * 0.1)), sun: mixc(L_MOON, L_NOON, Math.min(1, d * 1.3)).map(x => x * sunI), lamp: 0.07 + (night || 0) * 1.05, emiK: 0.32 + (night || 0) * 0.9, exp: 1.2 + (night || 0) * 0.55, sunI }; }
@@ -3285,7 +3289,7 @@ window.ART2 = {
   road, roadCode: k => ROADK[k], thumb: thumb2, lit: litSprite, scene, palette: P,
 };
 window.WART = {
-  lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P, SUN, STR36, cv, ground: ground2, groundK, bodenKorn, groundOld: ground0, model, modelK, cached: (kind, v, rot) => { kind = rid(kind); rot = (rot | 0) & 3; return !!cache[kind + ':' + (v || 0) + (rot ? ':r' + rot : '')]; },   /* TEMPO: Modell schon gebaut? (ohne zu bauen) */ put: (kind, v, rot, S) => { kind = rid(kind); rot = (rot | 0) & 3; if (!BUILD[kind] || !S || !S.alb) return false; const k = kind + ':' + (v || 0) + (rot ? ':r' + rot : ''); if (!cache[k]) { S._k = [kind, v || 0, rot]; cache[k] = S; } return true; },   /* TEMPO: fertiges Modell aus dem Bau-Thread (js/hdworker.js) übernehmen */ /* NAH */
+  lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P, SUN, STR36, cv, ground: ground2, groundK, bodenKorn, groundOld: ground0, model, modelK, sonneTag: t => { SONNE_TAG = t || ''; }, cached: (kind, v, rot) => { kind = rid(ohneTag(kind)); rot = (rot | 0) & 3; return !!cache[kind + ':' + (v || 0) + (rot ? ':r' + rot : '')]; },   /* TEMPO: Modell schon gebaut? (ohne zu bauen) */ put: (kind, v, rot, S) => { kind = rid(kind); rot = (rot | 0) & 3; if (!BUILD[kind] || !S || !S.alb) return false; const k = kind + ':' + (v || 0) + (rot ? ':r' + rot : ''); if (!cache[k]) { S._k = [kind, v || 0, rot]; cache[k] = S; } return true; },   /* TEMPO: fertiges Modell aus dem Bau-Thread (js/hdworker.js) übernehmen */ /* NAH */
   has: k => !!BUILD[rid(k)],
   icon: { hungry: icon('hungry'), tired: icon('tired'), hurt: icon('hurt'), angry: icon('angry'), happy: icon('happy'), zz: icon('zz') },
 };
