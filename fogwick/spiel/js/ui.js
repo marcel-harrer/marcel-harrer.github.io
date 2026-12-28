@@ -591,6 +591,7 @@ function showTbar() {
   $('tbdone').textContent = T('k_done'); $('tbar').hidden = false; $('place').hidden = true;
 }
 // ---------- Anheften ----------
+{ const st = document.createElement('style'); st.textContent = '#sheet .who h2{hyphens:auto;overflow-wrap:anywhere;padding-right:48px}'; document.head.appendChild(st); }   // 48: lange Namen (Gebrauchtwagenplatz) nicht unter das X
 let pins = []; try { pins = JSON.parse(localStorage.getItem('nebeltal_pins') || '[]').filter(x => +x); } catch (e) { pins = []; }
 let pinS = null;   // 27B-MENSCHEN: Pins im Spielstand (S.pins); alte Geräte-Pins werden beim ersten Laden übernommen
 const pinSync = () => { const S0 = safe(() => GG().S, null); if (!S0 || S0 === pinS) return; pinS = S0; if (Array.isArray(S0.pins)) pins = S0.pins.filter(x => +x).slice(0, 5); else S0.pins = pins.slice(); try { localStorage.setItem('nebeltal_pins', JSON.stringify(pins)); } catch (e) { /* egal */ } };

@@ -1118,7 +1118,12 @@ function vanTick(dt) {
 }
 // ---------- Autos: Bewohner kaufen beim Autohändler in ihrem Viertel (3 Preisklassen), Autos parken sichtbar und fahren zur Arbeit ----------
 const AUTO_P = [120, 320, 750], AUTO_COL = { rot: 0, weinrot: 0, blau: 1, navy: 1, gelb: 2, senf: 2, orange: 2, mint: 3, tuerkis: 3, weiss: 4, creme: 4, schwarz: 5, grau: 5, gruen: 6, oliv: 6, violett: 7, rosa: 7, pink: 7, flieder: 7 };
+// 48: Verpachtet? Dann bestimmt der Pächter sein Sortiment selbst – einmal im Monat (4 Tage), nach dem Geldbeutel der Leute im Einzugsgebiet. Du bestimmst nur die Pacht.
+function sortWahl(b) { if (b.betrieb !== 'pacht' || (b.sortP === b.paechter && S.day - (b.sortD || 0) < 4)) return; b.sortP = b.paechter; b.sortD = S.day; let a = 0, m = 0, h2 = 0;
+  for (const p of S.people) { if (p.auto || p.role === 'schueler' || p.age < 18) continue; const h = bOf(p.home); if (!h || Math.abs(b.x - h.x) + Math.abs(b.y - h.y) > DB(b).cover) continue; if (p.inc >= 4) h2++; else if (p.inc >= 2) m++; else a++; }
+  const n = a + m + h2, k = !n ? (b.sort || 'm') : h2 / n >= 0.6 ? 't' : a / n >= 0.6 ? 'g' : 'm'; if (k !== b.sort) { b.sort = k; b.sold = 0; b.miss = 0; } }
 function carDay() {
+  for (const b of S.b) if (b.t === 'autohaendler' && !b.closed) sortWahl(b);
   const deal = S.b.filter(b => b.t === 'autohaendler' && !b.closed && b.betrieb !== 'leer' && b.staff > 0); if (!deal.length) return;
   for (const p of S.people) { if (p.auto || p.role === 'schueler' || p.age < 18) continue; const h = bOf(p.home); if (!h) continue;
     const dl = deal.filter(b => Math.abs(b.x - h.x) + Math.abs(b.y - h.y) <= DB(b).cover).sort((a, b) => (Math.abs(a.x - h.x) + Math.abs(a.y - h.y)) - (Math.abs(b.x - h.x) + Math.abs(b.y - h.y)))[0]; if (!dl) continue;
@@ -2654,7 +2659,7 @@ function buildingInfo(b) {
   if (d.rooms && !b.closed) o.lines.unshift(...gastLines(b, d));   // WELLE 1: Motel   // 28-GAST: Quellen- + Bremse-Zeile
   if (KOMBO_P[b.t] && !b.closed) { const kl = komboLine(b); if (kl) o.lines.splice(Math.min(2, o.lines.length), 0, kl); o.kombo = komboOf(b).map(nm); }   // WELLE 1: Kombo-Bonus im Gebäudefenster
   if (d.saison && !saisonOk(d)) o.lines.unshift(t('s_bi_saison'));
-  if (d.haendler && !b.closed && b.betrieb !== 'leer') { o.lines.push(t('s_au_line', { n: b.sold || 0, m: b.miss || 0 })); o.sort = { cur: b.sort || 'm', label: t('s_au_sort'), opts: ['g', 'm', 't'].map(k => ({ id: k, label: t('s_au_' + k) })), hint: t('s_au_h' + (b.sort || 'm')), set: k => { b.sort = k; b.sold = 0; b.miss = 0; stat('sortiment'); } }; }
+  if (d.haendler && !b.closed && b.betrieb !== 'leer') { o.lines.push(t('s_au_line', { n: b.sold || 0, m: b.miss || 0 })); if (b.betrieb === 'pacht') { if (b.sortP !== b.paechter) sortWahl(b); const pp = personById(b.paechter); o.lines.push(t('s_au_pacht', { s: t('s_au_' + (b.sort || 'm')), n: pp ? pp.first : '?' })); } else o.sort = { cur: b.sort || 'm', label: t('s_au_sort'), opts: ['g', 'm', 't'].map(k => ({ id: k, label: t('s_au_' + k) })), hint: t('s_au_h' + (b.sort || 'm')), set: k => { b.sort = k; b.sold = 0; b.miss = 0; stat('sortiment'); } }; }
   if (d.bau && !b.closed && b.betrieb !== 'leer') o.lines.push(t('s_bau_line', { n: Math.round((1 - bauF()) * 100) }));
   if (d.taxi) o.lines.push(t('s_bi_cover', { n: coverCount(b).n, m: coverCount(b).tot }) + ' · ' + t('s_taxi_line'));
   if (d.ware && b.betrieb !== 'leer') o.lines.push(t('s_bi_ware', { n: o.stock, s: b.kette && Object.keys(b.kette).length ? t(Object.values(b.kette).every(x => x === 1) ? 's_sup_ort' : Object.values(b.kette).some(x => x === 1) ? 's_sup_teil' : 's_sup_fern') : o.supplyText || '–' }));
