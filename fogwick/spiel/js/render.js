@@ -1329,6 +1329,15 @@ function vorTief(an, cx, cy) {
   else if (VOR.t) { for (let q = VOR.t - 1; q >= 0; q--) { const i = VOR.i[q]; KIND[i] = VOR.kk[q]; DEP[i] = VOR.dd[q]; } VOR.t = 0; } }
 function vorAn() { const n = VW * VH; if (VOR.m.length < n || !VOR.r) { const c = Math.ceil(n * 1.3); VOR.m = new Uint8Array(c); VOR.r = new Float32Array(c); VOR.g = new Float32Array(c); VOR.b = new Float32Array(c); VOR.l = new Int32Array(c); VOR.d = new Float32Array(c); VOR.i = new Int32Array(c); VOR.kk = new Uint8Array(c); VOR.dd = new Float32Array(c); VOR.z = 0; } const L = VOR.l, m = VOR.m; for (let q = 0; q < VOR.z; q++) m[L[q]] = 0; VOR.z = 0; }
 function vorMerk(o, D) { if (!VOR.m[o]) { VOR.m[o] = 1; VOR.l[VOR.z] = o; VOR.d[VOR.z++] = D; VOR.n = VOR.z; } VOR.r[o] = fR[o]; VOR.g[o] = fG[o]; VOR.b[o] = fB[o]; }
+// 48-WILMA: Der Geist steht nur im normalen Bild. Die feine Ebene malt um jeden Fußgänger ein Stück Boden neu – dort fehlte Wilma (ausgeschnittenes Rechteck).
+// Darum wird sie vor allen Leuten gemalt und wie ein Schild gemerkt (VOR): deckt auch die feine Welt, Leute dahinter bleiben dahinter, Leute davor stehen davor.
+function wilmaVor(e, cx, cy) {
+  const sp = figFrame(e, dirOf(e), Math.floor(e.anim) & 3), ea = Math.max(0, e.a); if (!sp || !sp.alb) return false; if (!VOR.n) { vorAn(); VOR.n = 0; }
+  drawChar(e, cx, cy); const X = e.x, Y = e.y - 3, sx = OX + X - Y, sy = OY + (X + Y) / 2 - (e.lift || 0), f = faOf(sp); let fx = Math.round(sx - cx - sp.ax), fy = Math.round(sy - cy - sp.ay);
+  for (let py = 0; py < sp.h; py++) { const vy = fy + py; if (vy < 0 || vy >= VH) continue; const D = X + Y + sp.ay - py;
+    for (let i = f.RS[py]; i < f.RS[py + 1]; i++) { if (f.A[i] * ea <= 0.02) continue; const vx = fx + f.PX[i]; if (vx < 0 || vx >= VW) continue; const wi = (vy + cy) * W + cx + vx; if (KIND[wi] === 2 && DEP[wi] > D + 3) continue; vorMerk(vy * VW + vx, D); } }
+  return true;
+}
 let FOTOR = false;   // 34-HD: es wird gerade ein Foto gerechnet (VIEW.foto) – alle Bild-Budgets aus
 function render(dt) { try { renderIn(dt); } finally { vorTief(false); } }
 function renderIn(dt) {
@@ -1344,6 +1353,7 @@ function renderIn(dt) {
   PR('world');
   if (window.BAUANTRAG && BAUANTRAG.weltAn && !(FOTOR && VIEW.foto.ohneBau) /* 34-HD */) { VOR.n = 0; vorAn(); BAUANTRAG.welt({ fR, fG, fB, KIND, DEP, W, VW, VH, cx, cy, OX, OY, F, merk: vorMerk }); } else if (VOR.n) { vorAn(); VOR.n = 0; }   /* 34-HD: gemalte Punkte für die feine Ebene merken */   // BAUANTRAG: Absteckung (Pflöcke, Band, Schild) im Licht-Bild, Häuser davor verdecken sie
   if (window.GRAFIK36 && G36.weltAn()) {  G36.welt({ fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, MW, MH, F, LKM, FLM, FW4, FH4, merk: vorMerk, LIGHTS, vparts, toScreen }); if (false) { const n = VW * VH; let v = NAPI.g36v; if (!v || v.r.length < n) v = NAPI.g36v = { r: new Float32Array(VB.cap), g: new Float32Array(VB.cap), b: new Float32Array(VB.cap) }; v.r.set(fR.subarray(0, n)); v.g.set(fG.subarray(0, n)); v.b.set(fB.subarray(0, n)); } PR('g36'); }   /* 36-GRAFIK: Bodennebel, Kartenrand, Rauch in Welt-Punkten */
+  const wlVor = NAHQ && SIM.wilma ? wilmaVor(SIM.wilma, cx, cy) : false;   /* 48-WILMA */
   vorTief(true, cx, cy);   /* 34-HD */
   // 2) Figuren (von hinten nach vorne)
   const list = [];
@@ -1351,7 +1361,7 @@ function renderIn(dt) {
     { const inC = new Set(list); for (let i = 0, n = list.length; i < n; i++) { const e = list[i]; if (e.talkT > 0 && e.talkW) { const o = SIM.personById(e.talkW); if (o && !inC.has(o) && o.st !== 'in' && o.st !== 'away') { const Y = o.y - 3, sx = OX + o.x - Y - cx, sy = OY + (o.x + Y) / 2 - cy; o._sd = (sx - hw) * (sx - hw) + (sy - hh) * (sy - hh); list.push(o); inC.add(o); } } } }   // Gesprächspartner am Bildrand mitzeichnen
     const MAXF = window.__MAXFIG || (window.GQ && GQ.maxFig) || 250; /* GRAFIK */ if (list.length > MAXF) { const fid = SIM.followId; list.sort((a, b) => (a.id === fid ? -1 : b.id === fid ? 1 : a._sd - b._sd)); list.length = MAXF; const inL = new Set(list); for (let i = 0, n = list.length; i < n; i++) { const e = list[i]; if (e.talkT > 0 && e.talkW) { const o = SIM.personById(e.talkW); if (o && !inL.has(o) && o.st !== 'in' && o.st !== 'away') { list.push(o); inL.add(o); } } } } }   // Gesprächspaare nie trennen   // nur Sichtbares; bei Grafikstufe höchstens MAXF Figuren (die nächsten zur Bildmitte)
   for (const q of S.queue) for (const p of q.members) if (!p.hid) list.push(p);
-  if (SIM.wilma) list.push(SIM.wilma);
+  if (SIM.wilma && !wlVor) list.push(SIM.wilma);
   const spDyn = []; if (spPlan.size) spFrame(list, cx, cy, spDyn);   /* SPORT: Spieler, erste Reihe, Füllbilder, Flutlicht */
   if (window.REPARATUR && REPARATUR.figuren) REPARATUR.figuren(list);
   if (window.BAUANTRAG && BAUANTRAG.figuren && !(FOTOR && VIEW.foto.ohneBau) /* 34-HD */) BAUANTRAG.figuren(list);
