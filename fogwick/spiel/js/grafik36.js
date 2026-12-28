@@ -1,5 +1,5 @@
 // Fogwick 1985 – Grafik-Probe 36 (js/grafik36.js) · PROBE, Standard AUS
-// Einschalten: ?g36=1 in der Adresse (vor dem Laden) = alle Teile. Einzeln: ?g36=boden,strasse,rauch (Teile: boden, strasse, rauch, farbe, licht, nebel, glanz).
+// Standard: boden, strasse, rauch sind an. ?g36=0 = alles aus (Vergleich). ?g36=1 in der Adresse (vor dem Laden) = alle Teile. Einzeln: ?g36=boden,strasse,rauch (Teile: boden, strasse, rauch, farbe, licht, nebel, glanz).
 // Ohne das bleibt alles bitgleich wie bisher – alle Haken fragen window.GRAFIK36 und den Teil-Schalter G36.teile.
 // Was die Probe zeigt (alles hinter dem einen Schalter):
 //  (1) Boden und Straßen beruhigt: Wiese als große, sanfte Flächen, Blumen und Halme in Grüppchen, trockene Ränder an Wegen,
@@ -15,13 +15,14 @@
 const A = window.WART; if (!A) return;
 const q = (window.location && location.search) || '';
 const TEILE = ['boden', 'strasse', 'rauch', 'farbe', 'licht', 'nebel', 'glanz'], wahl = /[?&]g36=([a-z0-9,]+)/.exec(q), wl = wahl ? wahl[1].split(',') : [];
-const AN = window.GRAFIK36 = window.GRAFIK36 === true || wl.some(k => k === '1' || TEILE.includes(k));
+const STD = ['boden', 'strasse', 'rauch'];   // seit der Abnahme von Etappe 1 immer an; ?g36=0 schaltet alles ab (nur zum Vergleichen)
+const AN = window.GRAFIK36 = !wl.includes('0');
 const { lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P } = A;
 const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
 const bay = (x, y) => BAY[((y & 3) << 2) | (x & 3)];
 const sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 const G36 = window.G36 = { an: AN, ms: { welt: 0, n: 0 }, teile: {} };
-for (const k of TEILE) G36.teile[k] = AN && (window.GRAFIK36 === true && !wahl || wl.includes('1') || wl.includes(k)) ? 1 : 0;
+for (const k of TEILE) G36.teile[k] = AN && (wl.includes('1') || wl.includes(k) || (!wahl && STD.includes(k))) ? 1 : 0;
 { const m = /[?&]g36aus=([a-z,]+)/.exec(q); if (m) for (const k of m[1].split(',')) G36.teile[k] = 0; }   // einzelne Teile zum Vergleich weglassen
 G36.teile.rand = G36.teile.nebel; G36.teile.schatten = G36.teile.licht;   // Kartenrand gehört zum Nebel, tiefe Sonne zum Licht
 if (!AN) return;

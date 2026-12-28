@@ -2179,6 +2179,8 @@ function icon(kind) {
 // ---------- Straßen: zweispurig mit Gehsteig, Bordstein, Mittellinie, Zebrastreifen ----------
 // Gelände-Kennzahlen: 0 Wiese, 1 Pflaster (Platz), 2 Wasser, 3 Feldweg, 4 Straße, 5 Zebrastreifen
 const isRoadT = t => t === 4 || t === 5;
+/* 36-GRAFIK: Farben der neuen Straße, auch für Brücken (art-strassen.js) und Straßen-Arten (art-wege32.js). an(): im Bau-Thread (ohne G36) immer an */
+const STR36 = { an: () => (window.G36 ? !!(window.GRAFIK36 && window.G36.teile.strasse) : true), asp: lin('#4b4844'), asp2: lin('#43403c'), geh: lin('#8d8676'), geh2: lin('#9a927f'), fuge: lin('#6b6558'), rand: lin('#b4ad9c'), linie: lin('#d8d0b4') };
 const SWK = 3, ASP0 = SWK, ASP1 = 16 - SWK;
 function street(X, Y, sx, sy, terr, ti, tj, t) {
   if (window.GRAFIK36 && G36.teile.strasse) return G36.strasse(G, X, Y, sx, sy, terr, ti, tj, t, GK);   /* 36-GRAFIK */
@@ -3273,7 +3275,7 @@ window.ART2 = {
   road, roadCode: k => ROADK[k], thumb: thumb2, lit: litSprite, scene, palette: P,
 };
 window.WART = {
-  lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P, SUN, cv, ground: ground2, groundK, bodenKorn, groundOld: ground0, model, modelK, cached: (kind, v, rot) => { kind = rid(kind); rot = (rot | 0) & 3; return !!cache[kind + ':' + (v || 0) + (rot ? ':r' + rot : '')]; },   /* TEMPO: Modell schon gebaut? (ohne zu bauen) */ put: (kind, v, rot, S) => { kind = rid(kind); rot = (rot | 0) & 3; if (!BUILD[kind] || !S || !S.alb) return false; const k = kind + ':' + (v || 0) + (rot ? ':r' + rot : ''); if (!cache[k]) { S._k = [kind, v || 0, rot]; cache[k] = S; } return true; },   /* TEMPO: fertiges Modell aus dem Bau-Thread (js/hdworker.js) übernehmen */ /* NAH */
+  lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P, SUN, STR36, cv, ground: ground2, groundK, bodenKorn, groundOld: ground0, model, modelK, cached: (kind, v, rot) => { kind = rid(kind); rot = (rot | 0) & 3; return !!cache[kind + ':' + (v || 0) + (rot ? ':r' + rot : '')]; },   /* TEMPO: Modell schon gebaut? (ohne zu bauen) */ put: (kind, v, rot, S) => { kind = rid(kind); rot = (rot | 0) & 3; if (!BUILD[kind] || !S || !S.alb) return false; const k = kind + ':' + (v || 0) + (rot ? ':r' + rot : ''); if (!cache[k]) { S._k = [kind, v || 0, rot]; cache[k] = S; } return true; },   /* TEMPO: fertiges Modell aus dem Bau-Thread (js/hdworker.js) übernehmen */ /* NAH */
   has: k => !!BUILD[rid(k)],
   icon: { hungry: icon('hungry'), tired: icon('tired'), hurt: icon('hurt'), angry: icon('angry'), happy: icon('happy'), zz: icon('zz') },
 };
