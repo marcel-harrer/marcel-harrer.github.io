@@ -429,6 +429,7 @@ function matOf(p, Pm, n) {
   let m = p.m; if (typeof m === 'function') m = m(local(p, Pm), Pm, n); return M[m || 'skin'] || M.skin;
 }
 
+const GS47 = (() => { let v = 0; try { const g = typeof self !== 'undefined' ? self : globalThis, m = /[?&]figur=([0-9.]+)/.exec((g.location && g.location.search) || ''); if (m) v = +m[1]; else { try { v = +g.localStorage.getItem('fogwick_figur') || 0; } catch (e) { /* Thread */ } } } catch (e) { v = 0; } return v >= 5 && v <= 11 ? v : 7; })() / 11;   /* 47-MASS: Geist und alte Wesen im Verhältnis zur Figur (7 statt 11 Punkte) kleiner; ?figur=11 = altes Maß */
 function renderOne(prims, dir, box0) {
   const { w, h, ox, oy } = box0;
   const th = YAW[dir], ct = Math.cos(th), st = Math.sin(th);
@@ -441,7 +442,7 @@ function renderOne(prims, dir, box0) {
   const bw = prims.map(p => { const [x, y, z, r] = p.b; return [x * ct + y * st, -x * st + y * ct, z, r]; });
   const cand = [];
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-    const sx = i - ox + 0.5, sy = j - oy + 0.5;
+    const sx = (i - ox + 0.5) / GS47, sy = (j - oy + 0.5) / GS47;   /* 47-MASS */
     const Bx = sx, By = sy * SE, Bz = -sy * CE; // Punkt mit Tiefe 0
     cand.length = 0; let tmin = 1e9, tmax = -1e9;
     for (let k = 0; k < prims.length; k++) {
@@ -506,7 +507,7 @@ function boundsFor(type) {
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
   for (let f = 0; f < FR; f++) for (let d = 0; d < 4; d++) {
     const th = YAW[d], ct = Math.cos(th), st = Math.sin(th);
-    for (const p of B[type](f)) { const [x, y, z, r] = p.b; const X = x * ct + y * st, Y = -x * st + y * ct; const sx = X, sy = Y * SE - z * CE; x0 = Math.min(x0, sx - r); x1 = Math.max(x1, sx + r); y0 = Math.min(y0, sy - r); y1 = Math.max(y1, sy + r); }
+    for (const p of B[type](f)) { const [x, y, z, r] = p.b; const X = x * ct + y * st, Y = -x * st + y * ct; const sx = X * GS47, sy = (Y * SE - z * CE) * GS47, rr = r * GS47; /* 47-MASS */ x0 = Math.min(x0, sx - rr); x1 = Math.max(x1, sx + rr); y0 = Math.min(y0, sy - rr); y1 = Math.max(y1, sy + rr); }
   }
   const pad = 2;
   const ox = Math.ceil(-x0) + pad, oy = Math.ceil(-y0) + pad;

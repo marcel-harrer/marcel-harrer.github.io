@@ -28,7 +28,7 @@ const ARTMAP = { studentenheim: 'dorm1', seniorenheim: 'senior1', schreinerei: '
 const ARTID = window.ARTID = id => { const k = ARTMAP[id] || id; if (k === 'busstop' && !A.has('busstop')) return A.has('bench') ? 'bench' : 'lamp'; if (k === 'slamp' && !A.has('slamp')) return 'lamp'; return k; };
 // TEMPO: Bau-Thread – gleiche Bau-Dateien in einem Worker (js/hdworker.js). req(k, K, cb): cb(S | null). Ohne Worker: ok = false → wie bisher im Hauptprogramm.
 const ARTW = window.ARTW = (() => { let w = null, n = 0; const cb = new Map();
-  try { if (window.Worker && !/[?&]artw=0/.test(location.search)) { const src = (document.currentScript && document.currentScript.src) || 'js/render.js'; w = new Worker(src.replace(/render\.js/, 'hdworker.js') + (window.G36 ? (src.indexOf('?') < 0 ? '?' : '&') + 'g36t=' + Object.keys(G36.teile).filter(k => G36.teile[k]).join(',') : '') /* 36-GRAFIK: Bau-Thread rechnet mit denselben Teil-Schaltern */);
+  try { if (window.Worker && !/[?&]artw=0/.test(location.search)) { const src = (document.currentScript && document.currentScript.src) || 'js/render.js'; w = new Worker(src.replace(/render\.js/, 'hdworker.js') + (window.G36 ? (src.indexOf('?') < 0 ? '?' : '&') + 'g36t=' + Object.keys(G36.teile).filter(k => G36.teile[k]).join(',') : '') /* 36-GRAFIK: Bau-Thread rechnet mit denselben Teil-Schaltern */ + (A.figPx ? (src.indexOf('?') < 0 && !window.G36 ? '?' : '&') + 'figur=' + A.figPx : '') /* 47-MASS: gleiches Figuren-Maß im Bau-Thread */);
     w.onmessage = ev => { const m = ev.data, f = cb.get(m.id); cb.delete(m.id); if (f) try { f(m.S || null, m.err); } catch (e) { console.warn('ARTW', e); } };
     w.onerror = er => { console.warn('ARTW aus', er && er.message); w = null; const fs = [...cb.values()]; cb.clear(); for (const f of fs) try { f(null, 'worker'); } catch (e) { /* egal */ } }; } } catch (e) { w = null; }
   return { get ok() { return !!w; }, get busy() { return cb.size; }, req(k, K, f, kp) { if (!w) return false; const id = ++n; cb.set(id, f); try { w.postMessage({ id, k, K, kp: kp || null /* 34-FEIN: fertig verpackt zurück */ }); return true; } catch (e) { cb.delete(id); return false; } },
@@ -680,7 +680,7 @@ function zoomLimits() {
   zFar = Math.min(zMin, Math.max(0.1, Math.min(sw / (W * 1.05), sh / ((H - OY - 24) * 1.05))));   // NEBELRAND: ganz heraus = ganze Karte (alle Gebiete) mit schmalem Wolkenrand (~5 %), je Format – nicht weiter
   { const q = Math.max(1, Math.round(devicePixelRatio || 1)); ZMAX = Math.max(6, Math.floor(clamp(Math.min(sw, sh) / 36, 8, 12) * (coarse ? 1.5 : 2 /* 34-FEIN: PC bis 24 */) * q / 2) * 2 / q); }   // ZOOMSCHARF: größte Zoomstufe +50 % (PC 18, Handy ~15) – feine Ebene, feine Figuren und gedeckelte Blasen bleiben scharf   // NAH: Zoom-Obergrenze – am PC 12, am Handy so, dass noch gut ein Haus ins Bild passt; immer ein scharfer Schritt
   return Math.max(2, Math.floor(Math.min(sw / 300, sh / 170))); }
-let z47 = 0; function start47(base) { const zk = (window.PEOPLEART && PEOPLEART.zoomK) || 1, q = Math.max(1, Math.round(devicePixelRatio || 1)); const fein = window.matchMedia && matchMedia('(pointer:coarse)').matches ? 3 : 0; /* Handy: mindestens Zoom 3 – ab dort ist die feine Ebene samt feinen Figuren an (js/nahdetail.js), Gesichter bleiben erkennbar */ return zk > 1.01 ? Math.min(ZMAX, Math.max(base, fein, Math.round(Math.max(base, zMin1) * zk * q) / q)) : base; }   /* 47-MASS */
+let z47 = 0; function start47(base) { const zk = (window.PEOPLEART && PEOPLEART.startK) || 1, q = Math.max(1, Math.round(devicePixelRatio || 1)); const fein = window.matchMedia && matchMedia('(pointer:coarse)').matches ? 3 : 0; /* Handy: mindestens Zoom 3 – ab dort ist die feine Ebene samt feinen Figuren an (js/nahdetail.js), Gesichter bleiben erkennbar */ return zk > 1.01 ? Math.min(ZMAX, Math.max(base, fein, Math.round(Math.max(base, zMin1) * zk * q) / q)) : base; }   /* 47-MASS */
 function resize(ax, ay) { if (FOTOR) return;   /* 34-HD: nach dem Foto (VIEW.foto.aus) */
   if (OVR) { OVR = false; VW = -1; ovLabels(false); }   // Übersicht verlassen (Fenstergröße geändert)
   const sw = innerWidth, sh = innerHeight, base = zoomLimits(); zsBase = base;   // ZOOMSCHARF: Normalgröße der Blasen
@@ -848,8 +848,17 @@ function drawChar(e, cx, cy) {
   const sq = Math.round(sunVis * 6), aq = Math.round(ao * 6), fa = faOf(sp), lc = faLit(sp, fa, F.ver * 64 + sq * 8 + aq, sq, aq);
   // 31-PERF3: Bildpunkte in eigenen kleinen Funktionen (ohne / mit Lampen) – laufen so deutlich schneller als mitten in drawChar; Rechnung und Reihenfolge wie vorher
   const inside = fx >= 0 && fy >= 0 && fx + w <= VW && fy + h <= VH;
+  if (!NAHQ && !ghost && RAND47 && fx > 0 && fy > 0 && fx + w < VW - 1 && fy + h < VH - 1) figRand(fx, fy, cx, cy, feetD, fa, sp.ay, h);   /* 47-MASS: kleine Figuren in der weiten Ansicht (ohne feine Ebene) mit dünnem dunklem Rand – bleiben erkennbar */
   if (nL) figPxL(fx, fy, cx, cy, feetD, ealpha, inside, fa, lc, sp.ay, h, nL, LTMP, sp.nrm, sp.alb, sp.spec);
   else figPx0(fx, fy, cx, cy, feetD, ealpha, inside, fa, lc, sp.ay, h);
+}
+const RAND47 = !!(window.PEOPLEART && PEOPLEART.figPx < 9.5), RK47 = 0.6;
+function figRand(fx, fy, cx, cy, feetD, f, ay, h) {   /* 47-MASS: je Zeile der Punkt links und rechts neben der Figur, dazu die Zeile über dem Kopf – jeder Rand-Punkt genau einmal abgedunkelt */
+  const FX = f.PX, RS = f.RS, R = fR, G = fG, B = fB, Wd = W, vw = VW; let top = -1;
+  const dk = (vx, vy, D3) => { const wi = (vy + cy) * Wd + cx + vx; if (KIND[wi] === 2 && DEP[wi] > D3) return; const o = vy * vw + vx; R[o] *= RK47; G[o] *= RK47; B[o] *= RK47; };
+  for (let py = 0; py < h; py++) { const i0 = RS[py], i1 = RS[py + 1]; if (i0 === i1) continue; const vy = fy + py, D3 = feetD + (ay - py) + 3, xa = FX[i0], xb = FX[i1 - 1];
+    if (top < 0) { top = py; for (let x = xa; x <= xb; x++) dk(fx + x, vy - 1, D3); }
+    dk(fx + xa - 1, vy, D3); dk(fx + xb + 1, vy, D3); }
 }
 // Zeile für Zeile, nur über die deckenden Punkte der Zeile (RS); deckend (a = 1): fR·0 + r·1 = r (bitgleich)
 function figPx0(fx, fy, cx, cy, feetD, ealpha, inside, f, lc, ay, h) {

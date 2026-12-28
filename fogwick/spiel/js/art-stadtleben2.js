@@ -12,8 +12,8 @@
 'use strict';
 const WA = root.WART, K2 = WA && WA.K2; if (!K2) { if (root.console) console.warn('art-stadtleben2: WART.K2 fehlt'); return; }
 const { def, E, lin, mulc, mixc, hash, fbm } = K2;
-const MK47 = (() => { try { const m = /[?&]figur=([0-9.]+)/.exec((typeof location !== 'undefined' && location.search) || ''); let v = m ? +m[1] : 0; if (!m) { try { v = +localStorage.getItem('fogwick_figur') || 0; } catch (e) { /* Thread */ } } return (v >= 5 && v <= 11 ? v : 8.5) / 11; } catch (e) { return 8.5 / 11; } })();   /* 47-MASS: Figur 8,5 statt 11 → Fahrzeuge, Tiere und Requisiten im selben Verhältnis kleiner (Fahrzeuge 0,7 → 0,6 wie die Straßenautos; Tiere/Requisiten 1 → 0,8). ?figur=11 = altes Maß */
-const VS = MK47 > 0.99 ? 0.7 : 0.6, FS = MK47 > 0.99 ? 1 : MK47 > 0.8 ? 0.84 : 0.8; let u = VS;   /* 47-MASS: u ist umstellbar (SLART2.kit.mass) – dieselben Fahrzeuge in einem zweiten Maß für die Straße, siehe js/art-mass47.js */
+const MK47 = (() => { try { const m = /[?&]figur=([0-9.]+)/.exec((typeof location !== 'undefined' && location.search) || ''); let v = m ? +m[1] : 0; if (!m) { try { v = +localStorage.getItem('fogwick_figur') || 0; } catch (e) { /* Thread */ } } return (v >= 5 && v <= 11 ? v : 7) / 11; } catch (e) { return 7 / 11; } })();   /* 47-MASS: Figur 8,5 statt 11 → Fahrzeuge, Tiere und Requisiten im selben Verhältnis kleiner (Fahrzeuge 0,7 → 0,6 wie die Straßenautos; Tiere/Requisiten 1 → 0,8). ?figur=11 = altes Maß */
+const VS = MK47 > 0.99 ? 0.7 : 0.6, FS = MK47 > 0.99 ? 1 : Math.min(1, MK47 * 1.02) /* Figur 7 → 0,65 · 8,5 → 0,79 */; let u = VS;   /* 47-MASS: u ist umstellbar (SLART2.kit.mass) – dieselben Fahrzeuge in einem zweiten Maß für die Straße, siehe js/art-mass47.js */
 const cl = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // ---------- Farben (linear) ----------
@@ -90,7 +90,7 @@ function frame(m, dir, cx, cy, ol, oq) {
 }
 // kleine Figur als Punktmodell (Fahrer, Müllmänner): o = { top, legs, skin, hair, hat, sit, arm: 'up' | 'fwd' | 'side', k: Größe }
 function man(T, l, q, z0, o) {
-  const k = (o.k || 1) * (T.k !== 1 ? 1 : u / 0.7) /* 47-MASS: Fahrer und Helfer im Maß des Fahrzeugs */, sk = o.skin || SKINS[0], top = o.top || BLUE, leg = o.legs || NAVY, hz = z0 + (o.sit ? 6.2 : 10) * k;
+  const k = (o.k || 1) * (T.k !== 1 ? 1 : MK47) /* 47-MASS: Fahrer und Helfer im Figuren-Maß */, sk = o.skin || SKINS[0], top = o.top || BLUE, leg = o.legs || NAVY, hz = z0 + (o.sit ? 6.2 : 10) * k;
   if (!o.sit) for (const dq of [-0.75, 0.75]) T.tube([l, q + dq * k, z0], [l, q + dq * k, z0 + 4.6 * k], 0.62 * k, leg);
   else for (const dq of [-0.75, 0.75]) { T.tube([l, q + dq * k, z0 + 0.6 * k], [l + 2.4 * k, q + dq * k, z0 + 0.9 * k], 0.62 * k, leg); T.tube([l + 2.4 * k, q + dq * k, z0 + 0.9 * k], [l + 2.8 * k, q + dq * k, z0 - 2 * k], 0.55 * k, leg); }
   const tz = z0 + (o.sit ? 2.9 : 6.6) * k; T.ell(l, q, tz, 1.25 * k, 1.75 * k, 2.5 * k, (c, t, p, X, Y, Z) => { c.c = top; if (o.vest && Math.abs(Z - T.dz - tz) < 0.5 * k) c.c = lin('#f4f0c0'); });
@@ -111,7 +111,8 @@ function enc(name, o) { o = o || {}; let v = 0, mul = 1; for (const [k, n, fn] o
 function dec(name, v) { const s = {}; for (const [k, n] of SCH[name]) { s[k] = v % n; v = Math.floor(v / n); } return s; }
 // D(name, Höhe, Schema, Baufunktion, Info): Info = { g: Gruppe, dirs: Zahl der Ansichten, sc: Maßstab }
 const FNS = {};   /* 47-MASS */
-function D(name, top, sch, fn, info) { FNS[name] = fn; SCH[name] = sch; TOPS[name] = top; INFO[name] = Object.assign({ g: 'prop', dirs: sch.some(q => q[0] === 'dir') ? 4 : 1 }, info); def('sl2_' + name, 1, 1, top, (m, v) => { const s = dec(name, v | 0), T = frame(m, s.dir || 0, 8, 8); if (INFO[name].sc !== VS) T.k = FS; /* 47-MASS: Tiere, Requisiten, Moped/Rad im Figuren-Maß */ fn(m, s, T); }); }
+const KA47 = { dog: 0.8, cat: 0.62, stork: 0.72, ducks: 0.75 };   /* 47-MASS: diese Tiere waren schon im alten Maß zu groß (Katze so lang wie ein Hund, Storch so hoch wie ein Mensch) */
+function D(name, top, sch, fn, info) { FNS[name] = fn; SCH[name] = sch; TOPS[name] = top; INFO[name] = Object.assign({ g: 'prop', dirs: sch.some(q => q[0] === 'dir') ? 4 : 1 }, info); def('sl2_' + name, 1, 1, top, (m, v) => { const s = dec(name, v | 0), T = frame(m, s.dir || 0, 8, 8); if (INFO[name].sc !== VS) T.k = FS * (MK47 > 0.99 ? 1 : KA47[name] || 1); /* 47-MASS: Tiere, Requisiten, Moped/Rad im Figuren-Maß */ fn(m, s, T); }); }
 
 // =====================================================================================================================
 // 1. Fahrzeug-Baukasten
