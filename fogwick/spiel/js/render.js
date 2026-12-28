@@ -1857,7 +1857,7 @@ function hitsAt(cxp, cyp) { const [bx, by] = toBuf(cxp, cyp), S = SIM.S, out = [
   const [tx, ty] = tileAt(cxp, cyp); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const id = SIM.occ[ty * MW + tx], b = id > 0 && SIM.bOf(id); if (b && !seen.has(b) && !(G.BDEF[b.t].flat && !(tx === b.x && ty === b.y))) hb.push({ k: 'b', ref: b, z: -1e9 }); if (!hb.length && SIM.isRoad(tx, ty) && SIM.unlocked(tx, ty)) hb.push({ k: 'r', x: tx, y: ty, z: -2e9 }); }
   if (window.AUTOKARTE) AUTOKARTE.hits(cxp, cyp, out);   // AUTOKARTE: Autos/Lieferwagen/Bus unter dem Finger (nur beim Tipp)
   out.sort((a, b) => b.z - a.z); hb.sort((a, b) => b.z - a.z); return out.slice(0, hb.length ? 4 : 5).concat(hb).slice(0, 5); }   // WAHL: Gebäude bleibt in der Liste, auch wenn viele Leute davor stehen
-function openHit(h, pick) { const ST = window.STORY, e = h.ref; if (h.k === 'p') { if (e.kind === 'ghost') return ST && ST.tapWilma(); if (e.queue && !pick) return ui.arrivals ? ui.arrivals() : null; sel = e; if (ST) return ST.openFile(e); return ui.file && ui.file(G.person(e)); } if (h.k === 'b') { sel = e; if (ST && ST.tapBuilding(e)) return; return ui.binfo(e); } }
+function openHit(h, pick) { const ST = window.STORY, e = h.ref; if (h.k === 'p') { if (e.kind === 'ghost') return ST && ST.tapWilma(); if (e.queue && !pick) return ui.arrivals ? ui.arrivals() : null; sel = e; if (ST) return ST.openFile(e); return ui.file && ui.file(G.person(e)); } if (h.k === 'b') { sel = e; if (ST && ST.tapBuilding(e)) { sel = null; return; }   /* 47: Geschichte statt Fenster → Rahmen weg */ return ui.binfo(e); } }
 function tap(cxp, cyp) {
   { const el = document.elementFromPoint(cxp, cyp); if (el && el !== cvs) return; }   // VIERTEL: liegt am Tipp-Punkt Leiste/Knopf/Fenster, geht der Tipp nie an die Welt
   if (window.VIERTEL && VIERTEL.tap && !ghost && VIERTEL.tap(cxp, cyp, tileAt(cxp, cyp))) return;   // VIERTEL: Schild setzen (Verschiebe-Modus) / Hinweis
@@ -1895,7 +1895,7 @@ function tap(cxp, cyp) {
   { const bsId = bb && bb.bs ? bb.bs : (!bb && window.BESONDER && tx >= 0 && ty >= 0 && tx < MW && ty < MH ? BESONDER.at(tx, ty) : null); if (bsId) { sel = null; ui.close && ui.close(); return BESONDER.tap(bsId); } }   // BESONDER: Besonderheit antippen
   if (!bb && tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const id = SIM.occ[ty * MW + tx]; if (id > 0) bb = SIM.bOf(id); }
   if (bb && G.BDEF[bb.t].flat && !(tx >= bb.x && ty >= bb.y && tx < bb.x + 1 && ty < bb.y + 1)) bb = null;
-  if (bb) { sel = bb; if (ST && ST.tapBuilding(bb)) return; return ui.binfo(bb); }
+  if (bb) { sel = bb; if (ST && ST.tapBuilding(bb)) { sel = null; return; }   /* 47: Geschichte statt Fenster → Rahmen weg */ return ui.binfo(bb); }
   { const ga = window.GEBIET && signAt(bx, by) || (window.GEBIET && tx >= 0 && ty >= 0 && tx < MW && ty < MH && !SIM.unlocked(tx, ty) ? GEBIET.areaAt(tx, ty) : null); if (ga && !GEBIET.has(ga.id)) { sel = null; ui.close && ui.close(); return GEBIET.offer(ga.id); } }   // GEBIET: Nebel-Gebiet → Kaufkarte
   if (tx >= 0 && ty >= 0 && tx < MW && ty < MH && !SIM.unlocked(tx, ty)) { if (tx >= 44 || ty >= 30 || tx === 0 || ty === 0) { sel = null; return ui.close && ui.close(); } sel = null; return ui.expand(); }
   if (window.FLAECHE && tx >= 0 && ty >= 0 && tx < MW && ty < MH && FLAECHE.at(tx, ty) && ui.flInfo) { sel = null; wkFl = FLAECHE.at(tx, ty); return ui.flInfo(wkFl); }   /* WIRKUNG: Fläche merken */   // FLAECHE: Fläche antippen → Flächen-Fenster
