@@ -820,11 +820,11 @@ function figPx0(fx, fy, cx, cy, feetD, ealpha, inside, f, lc, ay, h) {
   const FX = f.PX, RS = f.RS, A = f.A, R = fR, G = fG, B = fB, Wd = W, vw = VW, vh = VH;
   for (let py = 0; py < h; py++) {
     const i0 = RS[py], i1 = RS[py + 1]; if (i0 === i1) continue;
-    const vy = fy + py; if (vy < 0 || vy >= vh) continue; const Dc = feetD + (ay - py), D3 = Dc + 3, wrow = (vy + cy) * Wd + cx, orow = vy * vw;
+    const vy = fy + py; if (vy < 0 || vy >= vh) continue; const Dc = feetD + (ay - py), D3 = Dc + 3, wrow = (vy + cy) * Wd + cx, orow = vy * vw; const zq = SZq, zc = ay - py < 1 ? 1 : ay - py < 4 ? 2 : ay - py < 7 ? 3 : 4;   /* 36-GRAFIK */
     for (let i = i0; i < i1; i++) {
       const a = A[i] * ealpha; if (a <= 0.02) continue; const vx = fx + FX[i]; if (!inside && (vx < 0 || vx >= vw)) continue;
       const wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > D3) continue;
-      const i3 = i * 3, o = orow + vx, r = lc[i3], g = lc[i3 + 1], b = lc[i3 + 2];
+      const i3 = i * 3, o = orow + vx, r = lc[i3], g = lc[i3 + 1], b = lc[i3 + 2]; if (zq) zq[o] = zc;
       if (a === 1) { R[o] = r; G[o] = g; B[o] = b; } else { R[o] = R[o] * (1 - a) + r * a; G[o] = G[o] * (1 - a) + g * a; B[o] = B[o] * (1 - a) + b * a; }
     }
   }
@@ -833,11 +833,11 @@ function figPxL(fx, fy, cx, cy, feetD, ealpha, inside, f, lc, ay, h, nL, LT, nrm
   const FJ = f.J, FX = f.PX, RS = f.RS, A = f.A, R = fR, G = fG, B = fB, Wd = W, vw = VW, vh = VH, k7e = nL * 7;
   for (let py = 0; py < h; py++) {
     const i0 = RS[py], i1 = RS[py + 1]; if (i0 === i1) continue;
-    const vy = fy + py; if (vy < 0 || vy >= vh) continue; const Dc = feetD + (ay - py), D3 = Dc + 3, wrow = (vy + cy) * Wd + cx, orow = vy * vw;
+    const vy = fy + py; if (vy < 0 || vy >= vh) continue; const Dc = feetD + (ay - py), D3 = Dc + 3, wrow = (vy + cy) * Wd + cx, orow = vy * vw; const zq = SZq, zc = ay - py < 1 ? 1 : ay - py < 4 ? 2 : ay - py < 7 ? 3 : 4;   /* 36-GRAFIK */
     for (let i = i0; i < i1; i++) {
       const a = A[i] * ealpha; if (a <= 0.02) continue; const vx = fx + FX[i]; if (!inside && (vx < 0 || vx >= vw)) continue;
       const wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > D3) continue;
-      const i3 = i * 3, o = orow + vx; let r = lc[i3], g = lc[i3 + 1], b = lc[i3 + 2];
+      const i3 = i * 3, o = orow + vx; let r = lc[i3], g = lc[i3 + 1], b = lc[i3 + 2]; if (zq) zq[o] = zc;
       const j = FJ[i], j3 = j * 3, nx = nrm[j3], ny = nrm[j3 + 1], nz = nrm[j3 + 2], wx = (nx + ny) * SQ, wy = (ny - nx) * SQ; let lr = 0, lg = 0, lb = 0, hs = 0;
       for (let k7 = 0; k7 < k7e; k7 += 7) { const at = LT[k7 + 3], d0 = wx * LT[k7] + wy * LT[k7 + 1] + nz * LT[k7 + 2], n2 = (d0 > 0 ? d0 : 0) * 0.75 + 0.25; lr += LT[k7 + 4] * n2; lg += LT[k7 + 5] * n2; lb += LT[k7 + 6] * n2; hs += at * n2 * n2; }
       const hl = spec[j] * hs * 0.5; r += alb[j3] * lr + hl; g += alb[j3 + 1] * lg + hl; b += alb[j3 + 2] * lb + hl;
@@ -912,7 +912,7 @@ function drawSpriteLit(sp, bx, by, alpha, cx, cy, occD) {
     const k3 = k * 3, nx = sp.nrm[k3], ny = sp.nrm[k3 + 1], nz = sp.nrm[k3 + 2], nl = Math.max(0, nx * SUN[0] + ny * SUN[1] + nz * SUN[2]), sk = 0.55 + 0.45 * nz;
     const l0 = amb[0] * sk + sun[0] * nl + lamp * 0.25, l1 = amb[1] * sk + sun[1] * nl + lamp * 0.2, l2 = amb[2] * sk + sun[2] * nl + lamp * 0.15;
     const o = vy * VW + vx, r = sp.alb[k3] * l0 + sp.emi[k3] * F.emiK, g = sp.alb[k3 + 1] * l1 + sp.emi[k3 + 1] * F.emiK, b = sp.alb[k3 + 2] * l2 + sp.emi[k3 + 2] * F.emiK;
-    fR[o] = fR[o] * (1 - alpha) + r * alpha; fG[o] = fG[o] * (1 - alpha) + g * alpha; fB[o] = fB[o] * (1 - alpha) + b * alpha; NOF[o] = 1;
+    fR[o] = fR[o] * (1 - alpha) + r * alpha; fG[o] = fG[o] * (1 - alpha) + g * alpha; fB[o] = fB[o] * (1 - alpha) + b * alpha; NOF[o] = 1; if (SZq && occD !== undefined) { const z = occD * 0.5 - (vy + cy - OY); SZq[o] = z < 1 ? 1 : z < 4 ? 2 : z < 7 ? 3 : 4; }   /* 36-GRAFIK */
   } }
 }
 // Autos/Lieferwagen: fertig beleuchtete Farben je Modell zwischenspeichern (neu nur, wenn sich das Tageslicht merklich ändert) – pro Bild wird dann nur noch kopiert
@@ -921,7 +921,7 @@ function drawSpriteFast(sp, bx, by, cx, cy, occD) {
   const key = ((F.amb[0] * 48) | 0) + ',' + ((F.amb[1] * 48) | 0) + ',' + ((F.amb[2] * 48) | 0) + ',' + ((F.sun[0] * 48) | 0) + ',' + ((F.sun[2] * 48) | 0) + ',' + ((F.lamp * 24) | 0) + ',' + ((F.emiK * 12) | 0); let c = litC.get(sp);
   if (!c || c.key !== key) { const n = sp.w * sp.h, buf = c ? c.buf : new Float32Array(n * 3), amb = F.amb, sun = F.sun, lamp = F.lamp; for (let k = 0; k < n; k++) { if (sp.dep[k] < -1e8) continue; const k3 = k * 3, nl = Math.max(0, sp.nrm[k3] * SUN[0] + sp.nrm[k3 + 1] * SUN[1] + sp.nrm[k3 + 2] * SUN[2]), sk = 0.55 + 0.45 * sp.nrm[k3 + 2]; buf[k3] = sp.alb[k3] * (amb[0] * sk + sun[0] * nl + lamp * 0.25) + sp.emi[k3] * F.emiK; buf[k3 + 1] = sp.alb[k3 + 1] * (amb[1] * sk + sun[1] * nl + lamp * 0.2) + sp.emi[k3 + 1] * F.emiK; buf[k3 + 2] = sp.alb[k3 + 2] * (amb[2] * sk + sun[2] * nl + lamp * 0.15) + sp.emi[k3 + 2] * F.emiK; } litC.set(sp, c = { key, buf }); }
   const buf = c.buf, y0 = Math.max(0, cy - by), y1 = Math.min(sp.h, VH + cy - by), x0 = Math.max(0, cx - bx), x1 = Math.min(sp.w, VW + cx - bx); if (NAHQ && y1 > y0 && x1 > x0) NAHQ.push(null, sp, bx - cx, by - cy, occD, 0);   // NAH
-  for (let y = y0; y < y1; y++) { const vy = by + y - cy, row = y * sp.w, wrow = (vy + cy) * W + bx; for (let x = x0; x < x1; x++) { const k = row + x; if (sp.dep[k] < -1e8) continue; const wi = wrow + x; if (KIND[wi] === 2 && DEP[wi] > occD + 3) continue; const o = vy * VW + bx + x - cx, k3 = k * 3; fR[o] = buf[k3]; fG[o] = buf[k3 + 1]; fB[o] = buf[k3 + 2]; NOF[o] = 1; } }
+  for (let y = y0; y < y1; y++) { const vy = by + y - cy, row = y * sp.w, wrow = (vy + cy) * W + bx; for (let x = x0; x < x1; x++) { const k = row + x; if (sp.dep[k] < -1e8) continue; const wi = wrow + x; if (KIND[wi] === 2 && DEP[wi] > occD + 3) continue; const o = vy * VW + bx + x - cx, k3 = k * 3; fR[o] = buf[k3]; fG[o] = buf[k3 + 1]; fB[o] = buf[k3 + 2]; NOF[o] = 1; if (SZq) { const z = occD * 0.5 - (vy + cy - OY); SZq[o] = z < 1 ? 1 : z < 4 ? 2 : z < 7 ? 3 : 4; } /* 36-GRAFIK */ } }
 }
 // Raute einer Kachel einfärben (Bau-Vorschau)
 function tintTile(tx, ty, col, k, cx, cy, outline) {
@@ -1104,11 +1104,13 @@ function renderOverview(real) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
 }
 const TMD = new Uint8Array(16 * 8192); for (let d = 0; d < 16; d++) for (let i = 0; i < 8192; i++) TMD[(d << 13) + i] = (TM[i] + BAY[d]) | 0;   /* 32-FPS: Tonwert je Dither-Stufe (gleiche Rechnung wie im Bild-Durchgang) */
+let SZ = new Uint8Array(0), SZq = null, SBf = null;   /* 36-GRAFIK Bodennebel 2: SZ = Höhen-Stufe der Figuren/Autos je Bildpunkt, SBf = Nebel-Puffer dieses Bildes */
 let BLANY = 1;   /* 32-FPS: hat das Leuchtbild dieses Bildes einen hellen Punkt? */
 function finalPass(cx, cy, F) {
   // 7) Zusammenführen: Nebel, Vignette, Tonwert, Dithering, Glanz-Schein
   const ex = F.exp, night = F.dark, offx = cx & 3, offy = cy & 3;
   const tq = !window.FPS32_AUS;   /* 32-FPS */
+  const sb = SBf, sz = SZ, ZT = sb ? G36.swZT : null;   /* 36-GRAFIK */
   const bd = bloomImg.data; bd.fill(0); BLANY = 0; const bth = 2.4 + F.day * 3.5;
   const vk = 0.5 + night * 0.5, bnight = 1 + night * 0.05; const g36b = !!(window.GRAFIK36 && G36.teile.licht) && (window.GQ && GQ.bloom != null ? GQ.bloom : 2) > 0; NAPI.g36bl = g36b;   /* 36-GRAFIK */
   if (!VXT || VXT.length !== VW) { VXT = new Float32Array(VW); FROW = new Float32Array(fw * 4); }
@@ -1125,6 +1127,7 @@ function finalPass(cx, cy, F) {
     for (let x = 0, o = y * VW; x < VW; x++, o++) {
       if (x && !((x + offx) & 3)) { const j0 = ((x + offx) >> 2) << 2, j1 = j0 + 4; fd = FROW[j0]; fcr = FROW[j0 + 1]; fcg = FROW[j0 + 2]; fcb = FROW[j0 + 3]; dd = (FROW[j1] - fd) * 0.25; dcr = (FROW[j1 + 1] - fcr) * 0.25; dcg = (FROW[j1 + 2] - fcg) * 0.25; dcb = (FROW[j1 + 3] - fcb) * 0.25; }
       let r = fR[o], g = fG[o], b = fB[o];
+      if (sb) { const s = sb[o]; if (s) { let a = (s & 255) * (1 / 510); const zc = sz[o]; if (zc) a *= ZT[zc]; else if (NOF[o]) a = 0; if (a) { r += (((s >>> 8) & 255) * (1 / 120) - r) * a; g += (((s >>> 16) & 255) * (1 / 120) - g) * a; b += ((s >>> 24) * (1 / 120) - b) * a; } } }   /* 36-GRAFIK: Bodennebel 2 */
       if (fd > 0.003 && !NOF[o]) { r += (fcr - r) * fd; g += (fcg - g) * fd; b += (fcb - b) * fd; }
       fd += dd; fcr += dcr; fcg += dcg; fcb += dcb;
       const vig = vbase - VXT[x] * vkx;
@@ -1184,7 +1187,6 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
   if (!WS.ok) WS.ok = WS.ver;
   const rb0 = WS.cyc >= 0 ? WS.cyc : 1e9, rb1 = rb0 + Math.ceil(VH / 4), okV = WS.ok, cvV = WS.cv;   /* 32-FPS: Zeilen rb0…rb1 dieses Bildes müssen mindestens Stand cv haben, alle anderen mindestens ok */
   const GZ = F.glanz || null;   /* 36-GRAFIK */
-  const g36N = !!(window.GRAFIK36 && G36.nebelAktiv), NC36 = g36N ? G36.nc : null; if (g36N) G36.nebelInit({ W, H, OX, OY, DEP, FLM, FW4, lk: G36.nebelLk });   /* 36-GRAFIK */
   const g36R = !!(window.GRAFIK36 && G36.teile.rand), RC36 = g36R ? G36.rc : null; if (g36R) { G36.randInit({ LKM, FW4, FH4, W, H }); NAPI.g36o = G36.ro; }   /* 36-GRAFIK */
   const ver = WS.ver, WR = WS.r, WG = WS.g, WB = WS.b, WVv = WS.v, WA = WS.a, rn = F.rain, sl = Math.round(F.snowL * 21.25);   // 28-WINTER: sl = Schneehöhe ×255
   /* 32-FPS: ruhiges Bild (Kamera, Lichtstand, gebackene Welt gleich, kein Band offen) → statische Welt aus dem letzten Bild kopieren, nur bewegtes Wasser/Pfützen neu (gleiche Rechnung wie unten) */
@@ -1215,7 +1217,6 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
         if (ICEQ && k === 3) { const ix = i % W, iy = (i / W) | 0, hh = ((Math.imul((ix + iy * 2) >> 3, 73856093) ^ Math.imul(iy >> 1, 19349663)) >>> 0) % 997 * 0.001, q = ICEQ * (0.8 + 0.2 * hh); a0 += (ICE[0] * (0.92 + 0.1 * hh) - a0) * q; a1 += (ICE[1] * (0.92 + 0.1 * hh) - a1) * q; a2 += (ICE[2] - a2) * q; if (ICEQ > 0.45) w = 0; }   // 29-BOOTE: zugefrorener See – matt, ohne Wellen
         r = a0 * lr + LS[j] * il; g = a1 * lg + LS[j + 1] * il; b = a2 * lb + LS[j + 2] * il;
         const e0 = EMI[j]; if (e0 | EMI[j + 1] | EMI[j + 2]) { r += e0 * ie; g += EMI[j + 1] * ie; b += EMI[j + 2] * ie; }
-        if (g36N) { const q = G36.nebel(i, x + cx, y + cy, k); if (q) { r += (NC36[0] - r) * q; g += (NC36[1] - g) * q; b += (NC36[2] - b) * q; } }   /* 36-GRAFIK: Bodennebel – liegt danach im Zwischenspeicher */
         if (g36R) { const q = G36.rand(i, x + cx, y + cy, k); if (q) { r += (RC36[0] - r) * q; g += (RC36[1] - g) * q; b += (RC36[2] - b) * q; if (q === 1) w = 0; } }   /* 36-GRAFIK: Kartenrand (Nebelschichten) – liegt danach im Zwischenspeicher */
         WVv[i] = ver; WA[i] = 0;
         const qr = wsq(r), qg = wsq(g), qb = wsq(b); r = qr * WSD; r *= r; g = qg * WSD; g *= g; b = qb * WSD; b *= b;   /* 31-PERF4: gleich auf den gespeicherten Wert runden (erstes und folgende Bilder gleich) */
@@ -1274,7 +1275,7 @@ function renderIn(dt) {
   const ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = lamp / LSC, ie = emiK / ESC;
   const g36s = F.spiegel /* 36-GRAFIK: Abendhimmel im Wasser */, skyR = g36s ? g36s[0] : ar * 0.32 + sun[0] * 0.035, skyG = g36s ? g36s[1] : ag * 0.36 + sun[1] * 0.035, skyB = g36s ? g36s[2] : ab * 0.48 + sun[2] * 0.04;
   if (F.rain) for (let q = 0; q < 63; q++) RIP[q] = 0.8 + 0.2 * Math.sin(Math.hypot(q % 9 - 4, ((q / 9) | 0) - 3) * 2.2 - Tm * 9);
-  NOF.fill(0); let _t = performance.now(); const PR = (k) => { const n = performance.now(); PROF[k] = (PROF[k] || 0) * 0.95 + (n - _t) * 0.05; PRAW[k] = n - _t; /* 31-PERF */ _t = n; };
+  NOF.fill(0); SZq = null; SBf = null; if (window.GRAFIK36 && G36.sw && G36.sw.an) { if (SZ.length < VW * VH) SZ = new Uint8Array(VB.cap); SZ.fill(0, 0, VW * VH); SZq = SZ; }   /* 36-GRAFIK */ let _t = performance.now(); const PR = (k) => { const n = performance.now(); PROF[k] = (PROF[k] || 0) * 0.95 + (n - _t) * 0.05; PRAW[k] = n - _t; /* 31-PERF */ _t = n; };
   // 1) statische Welt – fertig beleuchtet zwischengespeichert, solange Kamera, Licht (fein gestuft) und gebackene Welt gleich bleiben; nur Wasser wird je Bild neu berechnet
   worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB, wetAmt);   // 27B-LEISTUNG: eigene Funktion (wird vom Browser zuverlässig optimiert; in der Riesen-Funktion render() lief die Schleife je nach Stand bis 10× langsamer)
   PR('world');
@@ -1446,7 +1447,7 @@ function renderIn(dt) {
       for (let y = -1; y <= sh; y++) for (let x = -1; x <= sw; x++) { if (F0(x, y) || !(F0(x - 1, y) || F0(x + 1, y) || F0(x, y - 1) || F0(x, y + 1))) continue; const vx = gbx + x - cx, vy = gby + y - cy; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const o = vy * VW + vx; fR[o] = 2.6; fG[o] = 2.7; fB[o] = 2.9; NOF[o] = 1; } } } }
   if (paintHover && tool) tintTile(paintHover[0], paintHover[1], SIM.canPaint(tool, paintHover[0], paintHover[1]) ? [1.4, 1.2, 0.5] : [1.2, 0.2, 0.2], 0.55, cx, cy, true);
   PR('rain+ghost');
-  if (window.GRAFIK36 && G36.sw && G36.sw.an) { G36.schwaden({ fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, FLM, LKM, FW4, FH4, Tm }); PR('g36n'); }   /* 36-GRAFIK: Bodennebel 2 (Schwaden in drei Lagen) */
+  if (SZq) { G36.schwaden({ NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, FLM, LKM, FW4, FH4, Tm }); SBf = G36.sw.buf; PR('g36n'); }   /* 36-GRAFIK: Bodennebel 2 (Schwaden in drei Lagen) → Puffer, alle Wege mischen ihn gleich ein */
   // 6) Nebel: Bodennebel, gesperrtes Land, Nebelmaschinen, Rauch
   const fkey = cx + ',' + cy + ',' + fw + ',' + fh; FC.n++;
   if (FC.k !== fkey || FC.buf !== fogD || !(FC.n % ((window.GQ && GQ.fogEvery) || 2))) { FC.k = fkey; FC.buf = fogD;
@@ -1681,7 +1682,7 @@ function overlays(cx, cy) {
 
 // NAH: was js/nahdetail.js vom Bild braucht (nur lesen). overlay(g) zeichnet die Anzeigen (Schilder, Markierungen, Blasen) noch einmal auf die Nah-Leinwand.
 const gAtK = (X, Y, sx, sy, K) => { if (!(K > 2)) return gAt(X, Y, sx, sy); const tx = Math.floor(X / 16), ty = Math.floor(Y / 16); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const z = FLB[ty * MW + tx]; if (z) { const g = z.k === 'sport' && window.SPART ? SPART.boden(X, Y, sx, sy, z) : FLART.boden(X, Y, sx, sy, z); if (g) return A.bodenKorn(g, sx, sy); } } return A.groundK(X, Y, sx, sy, terrF, K); };   /* 34-FEIN: 4-fach feiner Boden */
-const NAPI = { ground: gAtK, W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
+const NAPI = { ground: gAtK, W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get swb() { return SBf; }, get swz() { return SZ; }, /* 36-GRAFIK */ get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
 // ---------- Hauptschleife ----------
 // PRUEF26: Bildschleife läuft auch nach einem Fehler weiter
 function frame(ts) { try { frameIn(ts); } catch (e) { if (!frame.w) { frame.w = 1; console.error('frame', e); } } requestAnimationFrame(frame); }
