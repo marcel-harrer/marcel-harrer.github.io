@@ -988,7 +988,7 @@ function emitters(dt) {
     const sp = s.spr; if (!sp.smoke.length && !sp.steam.length && !sp.fogE.length || (s.isB && BORN.has(s.ref))) continue;   // BAUMOMENT: kein Rauch während des Baus
     const busy = s.isB && s.ref.inside && s.ref.inside.length;
     for (const [X, Y, Z] of sp.smoke) if (Math.random() < dt * (busy ? 5 : 2.2)) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: 1.5, vy: -1, vz: 7, t: 0, life: 5 + Math.random() * 2, r: 2 });
-    for (const [X, Y, Z] of sp.steam) if (Math.random() < dt * (busy ? 3 : 1.2)) vparts.push({ k: 'smoke', x: s.tx * 16 + X + (Math.random() - 0.5) * 8, y: s.ty * 16 + Y + (Math.random() - 0.5) * 8, z: Z, vx: 0.5, vy: 0, vz: 5, t: 0, life: 3, r: 3, steam: 1 });
+    if (!(s.ref && s.ref.t === 'hof')) for (const [X, Y, Z] of sp.steam) if (Math.random() < dt * (busy ? 3 : 1.2)) vparts.push({ k: 'smoke', x: s.tx * 16 + X + (Math.random() - 0.5) * 8, y: s.ty * 16 + Y + (Math.random() - 0.5) * 8, z: Z, vx: 0.5, vy: 0, vz: 5, t: 0, life: 3, r: 3, steam: 1 });   /* 48: der Misthaufen am Hof dampft nicht mehr wie ein Schlot */
     for (const [X, Y, Z] of sp.fogE) if (Math.random() < dt * 2) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, vz: 2, t: 0, life: 6, r: 6, fog: 1 });
   }
   if (window.K3FIN && K3FIN.nebel) K3FIN.nebel(vparts, dt);   // K3-P7 (K3ZUG): Nebelwand und Dampf des Abendzugs
