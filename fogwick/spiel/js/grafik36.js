@@ -534,6 +534,13 @@ G36.nebelOv = function (P) { if (!SW.an) return null; if (!SWT) SWT = swBau(); s
   x2.putImageData(OVN.im, 0, 0); return OVN.cv; };
 /* 45-NEBEL: Deckung des Bodennebels (0…1) am Bildpunkt (x, y) des normalen Bildes – für Dinge, die nachträglich auf eigener Leinwand gezeichnet werden (Enten, Boote): Fuß leicht umspielen */
 G36.nebelBei = function (x, y) { const B = SB.b; if (!SW.an || !B || x < 0 || y < 0 || x >= SB.vw || y >= SB.vh) return 0; return (B[y * SB.vw + x] & 255) * (1 / 510); };
+/* 46-HD: Schein der Lampen für die feine Ebene weich und rund. Das Leucht-Raster hat je 4 × 4 Punkte nur einen Wert; fein vergrößert steht sonst ein Rechteck um jede
+   Laternenkugel. Zweimal 1-2-1 geglättet (quer und hoch), Helligkeit ausgeglichen. Das normale Bild benutzt weiter das ungeglättete Raster (bleibt pixelgleich). */
+let BWa = new Uint8ClampedArray(0), BWb = new Float32Array(0);
+G36.scheinWeich = function (bd, fw, fh) { const n = fw * fh * 4; if (BWa.length !== bd.length) { BWa = new Uint8ClampedArray(bd.length); BWb = new Float32Array(bd.length); } const A = BWa, T = BWb, r4 = fw * 4;
+  for (let y = 0; y < fh; y++) { const r = y * r4; for (let x = 0; x < fw; x++) { const o = r + x * 4, l = x > 0 ? o - 4 : o, q = x < fw - 1 ? o + 4 : o; T[o] = bd[l] + bd[o] * 2 + bd[q]; T[o + 1] = bd[l + 1] + bd[o + 1] * 2 + bd[q + 1]; T[o + 2] = bd[l + 2] + bd[o + 2] * 2 + bd[q + 2]; } }
+  for (let y = 0; y < fh; y++) { const r = y * r4, u = y > 0 ? -r4 : 0, d = y < fh - 1 ? r4 : 0; for (let x = 0; x < fw; x++) { const o = r + x * 4; A[o] = (T[o + u] + T[o] * 2 + T[o + d]) * 0.11; A[o + 1] = (T[o + 1 + u] + T[o + 1] * 2 + T[o + 1 + d]) * 0.11; A[o + 2] = (T[o + 2 + u] + T[o + 2] * 2 + T[o + 2 + d]) * 0.11; A[o + 3] = 255; } }
+  return A; };
 G36.swFrei = function () { SB.b = SB.e = SB.g = SB.l = SB.rv = null; SW.buf = SW.be = SW.bg = SW.bl = SW.rv = null; SB.key = ''; SB.neu = 1; };   /* Puffer freigeben (kein Nebel) */
 /* Muster beim Laden in einer ruhigen Pause vorbereiten, nicht im ersten Nebel-Bild mitten im Spiel */
 if (G36.teile.nebel) { const vor = () => { try { if (!SWT) SWT = swBau(); } catch (e) { /* dann eben beim ersten Nebel */ } }; if (window.requestIdleCallback) requestIdleCallback(vor, { timeout: 6000 }); else setTimeout(vor, 2500); }
