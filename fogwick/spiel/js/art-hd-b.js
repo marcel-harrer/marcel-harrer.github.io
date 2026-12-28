@@ -90,7 +90,8 @@ function laundryHD(m, x0, y0, x1, y1, seed) { const cy = (y0 + y1) / 2, a = x0 +
     let u = a + 1, k = 0; while (true) { const g = GARM[(k + seed) % GARM.length], w = g[0].length; if (u + w * 0.5 > b - 0.6) break; const c = cols[(k * 3 + seed) % cols.length], c2 = c === P.weiss ? P.himmel : P.weiss;
       bmp(m, f, pl, u, 6.5 - g.length * 0.5, g, { A: c, a: c2, P: P.braunD }, 0.55); u += w * 0.5 + 0.5; k++; } } }
 // Sonnenschirm: Bahnen mit Naht, Zacken-Volant, Spitze
-function parasolHD(m, x, y, r0, z0, h, c1, c2, n) { const L = Math.hypot(r0, h), fn = m.K > 2, qs = fn ? m.hsOn() : 0;   /* FEIN: bei K = 4 dicht abtasten (sonst Kammzähne an den Bahnen) */
+function parasolHD(m, ...a) { free(m, () => schirm(m, ...a)); }   // steht am Boden: die Aufstockung darf ihn nicht strecken
+function schirm(m, x, y, r0, z0, h, c1, c2, n) { const L = Math.hypot(r0, h), fn = m.K > 2, qs = fn ? m.hsOn() : 0;   /* FEIN: bei K = 4 dicht abtasten (sonst Kammzähne an den Bahnen) */
   for (let t = 0; t <= 1.0001; t += (fn ? 0.8 * qs : 0.22) / L) { const r = r0 * (1 - t) + 0.3 * t, z = z0 + h * t, na = Math.max(10, Math.ceil(6.283 * r / (fn ? 0.8 * qs : 0.28)));
     for (let i = 0; i < na; i++) { const an = i / na * 6.283, sg = an / 6.283 * n, k = sg - Math.floor(sg), o = m.reset(); o.c = mulc(Math.floor(sg) % 2 ? c1 : c2, (k < 0.09 || k > 0.91 ? 0.76 : 1) * (t < 0.07 ? 0.84 : 1)); o.sp = 0.1; o.bias = 0.35; o.noH = true; m.put(x + Math.cos(an) * r, y + Math.sin(an) * r, z, Math.cos(an) * h, Math.sin(an) * h, r0); } }
   if (fn) m.hsOff();

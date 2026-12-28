@@ -1297,7 +1297,8 @@ def('bungalow', 2, 2, 70, (m, v) => {
   door(m, 'x', 15, 20.5, 4.6, 11, { col: dc, fr: P.weiss, glass: 1 });
   Q(m, 'x', 15.25, 25.8, 27.4, 2, 11, mGlasb);
   gnd(m, 15.5, 19.5, 30.5, 30.5, (o, u, vv, X, Y) => { o.c = mulc((Math.floor(X / 3) + Math.floor(Y / 3)) % 2 ? P.beton : P.cremeD, 0.9 + hash(Math.floor(X), Math.floor(Y), 325) * 0.12); });
-  m.tube([24, 25.5, 0], [24, 25.5, 12], 0.35, o => { o.c = P.weiss; }); m.cone(24, 25.5, 5.6, 0.3, 9.6, 2.8, (o, t) => { o.c = Math.floor(t / 6.283 * 8) % 2 ? dc : P.weiss; o.sp = 0.1; });
+  if (m.st) m.st.busy++;   /* Sonnenschirm steht am Boden: Aufstockung darf ihn nicht strecken */
+  m.tube([24, 25.5, 0], [24, 25.5, 12], 0.35, o => { o.c = P.weiss; }); m.cone(24, 25.5, 5.6, 0.3, 9.6, 2.8, (o, t) => { o.c = Math.floor(t / 6.283 * 8) % 2 ? dc : P.weiss; o.sp = 0.1; }); if (m.st) m.st.busy--;
   m.cyl(24, 25.5, 2, 3.4, 4, o => { o.c = P.weiss; }, o => { o.c = P.weiss; o.sp = 0.3; });
   for (const [x, y] of [[20.4, 25.5], [27.4, 26.5]]) m.box(x - 0.9, y - 0.9, 0, x + 0.9, y + 0.9, 2.6, mFlat(dc), mFlat(mulc(dc, 1.1)));
   hedge(m, 17, 29.6, 30.6, 31.2, 3.4, 326);
@@ -2863,7 +2864,8 @@ function martPlot(lv) { return (m, v) => {
 }; }
 [78, 80, 82, 86].forEach((top, i) => def('mart' + (i + 1), 3, 2, top, martPlot(i + 1)));
 // ====================== Paket C: 80er-Freizeit – Eisdiele, Kino, Disco, Bowling, Rollschuhbahn, Spielhalle, Videothek (je 4 Stufen) ======================
-function parasol(m, x, y, c) { m.cyl(x, y, 1.6, 3, 3.4, o => { o.c = P.weiss; }); m.tube([x, y, 0], [x, y, 9], 0.25, o => { o.c = P.blech; }); m.cone(x, y, 4, 0.3, 8.4, 2.2, (o, t) => { o.c = Math.floor(t * 8 / 6.283) % 2 ? c : P.weiss; }); }
+function parasol(m, x, y, c) { const st = m.st; if (st) st.busy++;   /* steht am Boden: die Aufstockung darf ihn nicht strecken */ try { schirm(m, x, y, c); } finally { if (st) st.busy--; } }
+function schirm(m, x, y, c) { m.cyl(x, y, 1.6, 3, 3.4, o => { o.c = P.weiss; }); m.tube([x, y, 0], [x, y, 9], 0.25, o => { o.c = P.blech; }); m.cone(x, y, 4, 0.3, 8.4, 2.2, (o, t) => { o.c = Math.floor(t * 8 / 6.283) % 2 ? c : P.weiss; }); }
 function cow(m, x, y) { const pat = s => (o, u, vv) => { o.c = hash(Math.floor(u * 1.2), Math.floor(vv * 1.2), s) > 0.55 ? P.schwarz : P.weiss; }; m.box(x, y, 1.6, x + 4, y + 2, 3.8, pat(1099), pat(1098)); for (const [lx, ly] of [[x + 0.4, y + 0.3], [x + 3.4, y + 0.3], [x + 0.4, y + 1.7], [x + 3.4, y + 1.7]]) m.tube([lx, ly, 0], [lx, ly, 1.6], 0.3, o => { o.c = P.weiss; }); m.box(x + 4, y + 0.4, 2.6, x + 5.4, y + 1.6, 4.2, o => { o.c = P.weiss; }, o => { o.c = P.schwarz; }); m.ell(x + 5.5, y + 1, 2.9, 0.5, 0.6, 0.5, o => { o.c = P.rosa; }); }
 function bulbs(m, x0, x1, y, z, n) { for (let k = 0; k < n; k++) m.ell(x0 + (x1 - x0) * k / (n - 1), y, z, 0.4, 0.4, 0.4, o => { const c = [P.nGelb, P.nPink, P.nCyan][k % 3]; o.c = c; o.e = E(c, 2.2); }); }
 function mirrorBall(m, x, y, z, r) { m.tube([x, y, z - r - 2], [x, y, z - r], 0.2, o => { o.c = P.blechD; }); m.ell(x, y, z, r, r, r, (o, t, p) => { const k = (Math.floor(t * 4) + Math.floor(p * 4)) % 2; o.c = k ? P.chrom : P.weiss; o.sp = 0.9; o.sh = 60; o.e = E([P.nPink, P.nCyan, P.nGelb][(Math.floor(t * 4) + Math.floor(p * 3)) % 3], k ? 0.5 : 1.4); }); m.light(x, y, z, 40, P.nPink, 0.5, 'neon'); }
