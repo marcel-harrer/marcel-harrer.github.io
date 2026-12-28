@@ -104,8 +104,9 @@ function open() {
 function close() {
   if (!on || rechnet) return false; const V = VIEW.foto, m = M; removeEventListener('keydown', taste, true); removeEventListener('resize', groesse); clearInterval(m.iv); clearTimeout(tipp.t);
   for (const id of ['ft-lage', 'ft-leiste', 'ft-tipp', 'ft-rahmen', 'ft-fertig']) { const e = $(id); if (e) e.remove(); }
-  if (window.G36 && G36.fotoZu) G36.fotoZu();   /* 36-GRAFIK */
-  on = false; zeit = null; M = null; window.ALBUM_SAUBER = m.al; document.body.classList.remove('ft-an'); V.setze(m.st); G.hold(!!m.held); return true;
+  on = false; zeit = null; M = null; window.ALBUM_SAUBER = m.al; document.body.classList.remove('ft-an'); try { V.setze(m.st); } finally { G.hold(!!m.held);
+    try { if (window.G36 && G36.fotoZu) G36.fotoZu(); } catch (e) { console.error('FOTO', e); setTimeout(() => { try { if (!on) { G36.sonneSetzen('mittag'); VIEW.foto.sonne(null); } } catch (e2) { /* egal */ } }, 500); } }   /* 36-GRAFIK: zuletzt – ein Fehler hier lässt nie das Spiel angehalten zurück */
+  return true;
 }
 // Solange offen: Spiel steht, keine Fenster, keine Welt-Symbole (Album-Fotos schalten sie sonst wieder ein)
 function wache() { if (!on || rechnet) return; window.ALBUM_SAUBER = 1; try { if (window.ui && ui.open) ui.close(); if (!G.held) G.hold(true); } catch (e) { /* egal */ } }

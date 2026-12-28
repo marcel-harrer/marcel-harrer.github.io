@@ -47,9 +47,9 @@ function fotoHuelle() { const F = window.FOTO; if (!F || F._g36) return; F._g36 
     const V = VIEW.foto, name = sonneFuer(o.zeit != null ? o.zeit : zeitJetzt()); if (!G36.sonneSetzen(name)) return innen(o);
     const z = Math.max(1, o.zoom || 4), vw = (o.w || 1920) / z, vh = (o.h || 1080) / z; let mx, my; if (o.x != null) { mx = G.view.OX + o.x - (o.y - 3); my = G.view.OY + (o.x + o.y - 3) / 2; } else { mx = G.view.cam.x + G.view.VW / 2; my = G.view.cam.y + G.view.VH / 2; }
     const R = [mx - vw / 2 - 80, my - vh / 2 - 120, mx + vw / 2 + 80, my + vh / 2 + 80]; let ab = false; const esc = e => { if (e.key === 'Escape') ab = true; }; addEventListener('keydown', esc, true);
-    const backen = async stopp => { V.sonne(R); while (V.backen() > 0 || V.offen) { if (stopp && ab) break; await warte(0); } };
-    try { await backen(true); if (ab) { const e = new Error('FOTO: abgebrochen'); e.abbruch = true; throw e; } return await innen(o); }
-    finally { removeEventListener('keydown', esc, true); G36.sonneSetzen('mittag'); await backen(false); } }; }
+    const backen = async () => { V.sonne(R); while (V.backen() > 0 || V.offen) { if (ab) break; await warte(0); } };
+    try { await backen(); if (ab) { const e = new Error('FOTO: abgebrochen'); e.abbruch = true; throw e; } return await innen(o); }
+    finally { removeEventListener('keydown', esc, true); try { G36.sonneSetzen('mittag'); V.sonne(R); } catch (e) { console.error('G36', e); } } }; }   // zurück: das Foto ist sofort da, die Schatten bäckt die normale Schlange nebenbei
 if (window.addEventListener) addEventListener('load', () => setTimeout(fotoHuelle, 0));
 // Schalter im Foto-Modus
 const FS = { an: false, name: 'mittag', iv: 0, k: null, api: null, n0: 0 };

@@ -245,7 +245,7 @@ function compactFig(S) {
 // 34-FEIN: Figur bei K = 4 – erst wenn ALLE Schrittbilder 4-fach da sind, sonst die 2-fache vergrößert (kein Wechsel von Schritt zu Schritt)
 function fig4(sp, pri) { const h2 = mit(2, () => figHi(sp, pri)), h = figHi(sp, pri), nk = sp._nk; if (h && (!nk || nk[1] !== 'walk' || !h.key || [0, 1, 2, 3].every(f => HK.get(nk[0].key + '|walk' + nk[2] + f)))) return h; return h2 ? hoch(h2) : h || null; }
 function figHi(sp, pri) {
-  let h = sp[NHK]; if (h) { if ((h.K || 2) === K) { h.last = frameNo; return h; } if (!h.K) return null; h = sp[NHK] = undefined; } if (h === null) return null;   /* 34-HD: Bild aus anderer Feinheit gilt nicht mehr */
+  let h = sp[NHK]; if (h) { if ((h.K || 2) === K && (h.sv === SV || h.sv === undefined /* eigene feine Bilder, z. B. die Hexe */)) { h.last = frameNo; return h; } if (!h.K && h.sv === undefined) return null; h = sp[NHK] = undefined; } if (h === null) return null;   /* 34-HD: Bild aus anderer Feinheit gilt nicht mehr */
   if (h === undefined) { const nk = sp._nk, look = nk && nk[0] && nk[0].look; const akOk = !!(window.AKTART && AKTART.hd);   // 31-HDFIG: Freizeit-Requisiten (Angel, Rad, Schirm …) gibt es jetzt auch fein (aktivitaet-art.js) – nur ohne diesen Haken bleibt das grobe Bild
     if (!look || (!akOk && (look.__akt || /\}\|A[a-z]/.test(nk[0].key || ''))) || !window.PEOPLEART || !PEOPLEART.hires) { sp[NHK] = null; return null; }
     // ZOOMSCHARF: plain Figuren (ohne Requisite/Werkzeug) im Figuren-Thread; Ergebnis je Look+Bild gemerkt (HK), die übrigen Schritt-Bilder gleich mitbestellt
@@ -278,26 +278,32 @@ let HK = new Map(), WSP = [], NHK = '_nh'; let FWK = null, FWN = 0, FWI = 0; con
 const FWSRC = (document.currentScript && document.currentScript.src) || 'js/nahdetail.js';
 function FW() { if (FWK === false) return null; if (FWK) return FWK; if (!window.Worker || /[?&]figw=0/.test(location.search)) { FWK = false; return null; }
   try { const src = FWSRC.replace(/nahdetail\.js/, 'hdworker.js'); FWK = new Worker(src + (src.indexOf('?') < 0 ? '?' : '&') + 'figw=1');
-    FWK.onmessage = ev => { const m = ev.data, q = FWCB.get(m.id); FWCB.delete(m.id); FWN--; if (q) mit(q.K, () => figDone(q, m.S)); };
+    FWK.onmessage = ev => { const m = ev.data, q = FWCB.get(m.id); FWCB.delete(m.id); FWN--; if (q && q.sv === SV) mit(q.K, () => figDone(q, m.S)); };
     FWK.onerror = er => { console.warn('NAH Figuren-Thread aus', er && er.message); FWK = false; const qs = [...FWCB.values()]; FWCB.clear(); FWN = 0; for (const q of qs) mit(q.K, () => figDone(q, null)); }; } catch (e) { FWK = false; }
   return FWK || null; }
 const PREF = () => !coarse() && /^(high|ultra)$/.test((window.GQ && GQ.lvl) || 'high');   // Schritt-Bilder vorbestellen nur am PC auf hoher Stufe
 function figDone(q, S) {
   if (!S) { HK.delete(q.key); if (q.sp && q.sp[NHK] === 0) q.sp[NHK] = FWK === false ? undefined : null; if (FWK === false) { for (const sp of WSP) if (sp[NHK] === 0) sp[NHK] = undefined; WSP.length = 0; } return; }
-  const h = { w: S.w, h: S.h, ax: S.ax, ay: S.ay, rgb: S.rgb, sh: S.sh, emi: S.emi || null, last: frameNo, key: q.key, sp: q.sp || null, K }; HK.set(q.key, h); FIGS.push(h); ST.figs++;
+  const h = { w: S.w, h: S.h, ax: S.ax, ay: S.ay, rgb: S.rgb, sh: S.sh, emi: S.emi || null, last: frameNo, key: q.key, sp: q.sp || null, K, sv: SV }; HK.set(q.key, h); FIGS.push(h); ST.figs++;
   if (q.sp) { q.sp[NHK] = h; if (K === 4) SP4.add(q.sp); }
   for (let i = WSP.length - 1; i >= 0; i--) { const sp = WSP[i], nk = sp._nk; if (nk && nk[0].key + '|' + nk[1] + nk[2] + nk[3] === q.key) { sp[NHK] = h; WSP.splice(i, 1); } }
   if (WSP.length > 200) for (const sp of WSP.splice(0, 100)) if (sp[NHK] === 0) sp[NHK] = undefined;
   if (FIGS.length > FIGCAP && !FO) evict();
 }
 const FIGCAP = PCM ? 3000 : 900;   /* 34-HD: PC zeigt beim Herauszoomen viel mehr Leute (je Bild ~9 KB) */
+// 36-GRAFIK: Feine Figuren tragen das Sonnenlicht schon in sich. Steht die Sonne anders (lange Schatten im Foto), gelten die alten Bilder nicht mehr – auch die noch bestellten.
+let SV = 0, SVK = SUN[0] + ',' + SUN[1] + ',' + SUN[2];
+function sonneNeu() { const k = SUN[0] + ',' + SUN[1] + ',' + SUN[2]; if (k === SVK) return; SVK = k; SV++;
+  for (const q of FWCB.values()) { const n = q.K === 4 ? '_nh4' : '_nh'; if (q.sp && q.sp[n] === 0) q.sp[n] = undefined; }
+  const weg = () => { for (const q of FQ) if (q.sp && q.sp[NHK] === 0) q.sp[NHK] = undefined; for (const sp of WSP) if (sp[NHK] === 0) sp[NHK] = undefined; FQ.length = 0; WSP.length = 0; HK.clear(); FIGS.length = 0; };
+  weg(); if (BU[2] && BU[4]) mit(K === 4 ? 2 : 4, weg); }
 function evict() { FIGS.sort((a, b) => a.last - b.last); for (const o of FIGS.splice(0, 300)) { if (o.sp) o.sp[NHK] = undefined; if (o.key) HK.delete(o.key); } }
 function buildFig(q0) {   // ZOOMSCHARF: q0 = bestimmter Eintrag (schon aus FQ genommen)
   if (!q0 && !FQ.length) return false; let bi = 0; if (!q0) for (let i = 1; i < FQ.length; i++) if (FQ[i].pri < FQ[bi].pri) bi = i; const q = q0 || FQ.splice(bi, 1)[0], sp = q.sp;
-  if (q.key) { const w = FW(); if (w) { const id = ++FWI; q.K = K; FWCB.set(id, q); FWN++; try { w.postMessage({ id, sun: SUN, fig: { look: q.look, anim: q.anim, dir: q.dir, frame: q.frame, K: K * FS, akt: (q.look && q.look.__akt) || null /* 31-HDFIG */ } }); return true; } catch (er) { FWCB.delete(id); FWN--; } }   // ZOOMSCHARF: an den Figuren-Thread
+  if (q.key) { const w = FW(); if (w) { const id = ++FWI; q.K = K; q.sv = SV; FWCB.set(id, q); FWN++; try { w.postMessage({ id, sun: SUN, fig: { look: q.look, anim: q.anim, dir: q.dir, frame: q.frame, K: K * FS, akt: (q.look && q.look.__akt) || null /* 31-HDFIG */ } }); return true; } catch (er) { FWCB.delete(id); FWN--; } }   // ZOOMSCHARF: an den Figuren-Thread
     HK.delete(q.key); if (!sp) return true; }
   const nk = sp._nk;
-  try { const h = compactFig(PEOPLEART.hires(nk[0].look, nk[1], nk[2], nk[3], K * FS)); h.sp = sp; h.K = K; sp[NHK] = h; FIGS.push(h); ST.figs++; } catch (er) { sp[NHK] = null; }
+  try { const h = compactFig(PEOPLEART.hires(nk[0].look, nk[1], nk[2], nk[3], K * FS)); h.sp = sp; h.K = K; h.sv = SV; sp[NHK] = h; FIGS.push(h); ST.figs++; } catch (er) { sp[NHK] = null; }
   if (FIGS.length > FIGCAP && !FO) evict();   // ZOOMSCHARF: gemeinsame Aufräum-Regel
   return true;
 }
@@ -729,7 +735,7 @@ function frame(api, real) {
   if (!api.busy) bauHd = null; else if (bauHd === null) bauHd = coarse() && regAn && REG.fps >= 50 && (alpha > 0 || api.SCALE < zLo);   /* 34-HANDY: beim Bauen bleibt HD an, wenn vorher genug Luft war */
   const z = api.SCALE, busy = document.body.classList.contains('mo-foto') || (api.busy && !bauHd && !(window.matchMedia && matchMedia('(pointer:fine)').matches && innerWidth >= 1024 && /^(high|ultra)$/.test((window.GQ && GQ.lvl) || '')));   // ZOOMSCHARF: Bau-Werkzeuge (Straße, Gebäude, Flächen) schalten die feine Ebene nur noch am Handy/kleiner Grafikstufe ab (Leistung); am PC (Maus, ≥1024 breit, Stufe hoch) bleibt sie an – Vorschau/Raster kommen wie Markierungen aus dem normalen Bild darüber; neu gebaute Felder werden über NAH.dirty nur dort neu gerechnet
   if (++thrN > 30) { thrN = 0; thresholds(); }   // Grafikstufe kann sich ändern
-  regeln(performance.now(), z); REG.cm = 0;
+  sonneNeu(); regeln(performance.now(), z); REG.cm = 0;
   if (z > zLast + 1e-4) zT = performance.now(); zLast = z;   // wird gerade hineingezoomt? Dann schon kurz vor der Schwelle vorbereiten
   const zu = regAn && vorsicht() && z < zAlt && (!REG.luft || (!REG.ok && zLo < zAlt && zLo === zStart() && z < zLo + 0.5));   /* 34-HANDY: noch keine Luft gemessen – nicht für 10 % Einblendung schon alles rechnen (das Spiel startet am Handy bei Zoom 2 bis 2,5) */
   let tgt = OFF || busy || zu ? 0 : smooth((z - zLo) / 0.6); if (FORCE != null && !OFF) tgt = FORCE;
@@ -748,8 +754,8 @@ function setK(n) { KF = n === 4 ? 4 : n === 2 ? 2 : null; return KF || 'auto'; }
 // an(api) → render() füllt REC → vor(api, ms) bis offen = 0 → mal(api) = Leinwand der feinen Ebene (ohne Deckel, ohne Einblenden) → aus()
 const FOTO_NAH = {
   an(api, k) { this.k0 = K; waehle(k === 4 ? 4 : 2); FO = true; P = api; REC.length = 0; api.rec = REC; }, neu() { REC.length = 0; },
-  vorab(api) { P = api; frameNo++; index(); const cx = api.cam.x, cy = api.cam.y; for (const s of P.inst) if (s.bx < cx + api.VW + 64 && s.by < cy + api.VH + 64 && s.bx + s.spr.w > cx - 64 && s.by + s.spr.h > cy - 64) hiOf(s.spr, 1); while (MQ.length && HW && HW.ok && buildModel()) { /* Bau-Thread füttern, während das Licht noch bäckt */ } },
-  vor(api, ms) { const t0 = performance.now(), tE = t0 + ms, W2 = api.VW, H2 = api.VH, cx = Math.round(api.cam.x), cy = Math.round(api.cam.y); P = api; frameNo++; index();
+  vorab(api) { P = api; sonneNeu(); frameNo++; index(); const cx = api.cam.x, cy = api.cam.y; for (const s of P.inst) if (s.bx < cx + api.VW + 64 && s.by < cy + api.VH + 64 && s.bx + s.spr.w > cx - 64 && s.by + s.spr.h > cy - 64) hiOf(s.spr, 1); while (MQ.length && HW && HW.ok && buildModel()) { /* Bau-Thread füttern, während das Licht noch bäckt */ } },
+  vor(api, ms) { const t0 = performance.now(), tE = t0 + ms, W2 = (sonneNeu(), api.VW), H2 = api.VH, cx = Math.round(api.cam.x), cy = Math.round(api.cam.y); P = api; frameNo++; index();
     let m = 0, f = 0, k = 0; const seen = new Set(), will = sp => { if (seen.has(sp)) return; seen.add(sp); if (!hiOf(sp, 1)) m++; };
     for (const s of P.inst) if (s.bx < cx + W2 + 64 && s.by < cy + H2 + 64 && s.bx + s.spr.w > cx - 64 && s.by + s.spr.h > cy - 64) will(s.spr);
     for (let q = 0; q < REC.length; q += 6) { const e = REC[q], sp = REC[q + 1]; if (!e) will(sp); else if (e.kind !== 'ghost' && sp._nk && sp.a) { if (!figHi(sp, q) && sp[NHK] !== null) f++; } }
