@@ -29,7 +29,7 @@ const TX = {
     mask: L(['zu Fuß (gratis)', 'Faschingswagen · 200 G'], ['on foot (free)', 'Parade float · 200 G']) },
   wahlKopf: { bloom: L('Ausstattung', 'Set-up'), founders: L('Ausstattung', 'Set-up'), rock: L('Musik', 'Music'), mask: L('Umzug', 'Parade') },
   ohneBuden: { bloom: L('Buden gibt es ab einem Platz. Gefeiert wird trotzdem.', 'Stalls need a square. The day happens anyway.'), founders: L('Buden gibt es ab einem Platz. Gefeiert wird trotzdem.', 'Stalls need a square. The day happens anyway.'),
-    rock: L('Bühne und Buden ab Marktplatz (20 Felder) – bis dahin spielt jemand am Brunnen.', 'Stage and stalls from Market Square (20 tiles) – until then someone plays by the fountain.'),
+    rock: L('Bühne und Buden ab Hauptplatz (20 Felder) – bis dahin spielt jemand am Brunnen.', 'Stage and stalls from Main Square (20 tiles) – until then someone plays by the fountain.'),
     mask: L('Krapfen- und Punsch-Buden ab Marktplatz (12 Felder). Der Umzug findet trotzdem statt.', 'Doughnut and punch stalls from a market square (12 tiles). The parade happens anyway.') },
   banner: { bloom: L('Bloom Day – Fogwick steht in Blüte!', 'Bloom Day – Fogwick is in bloom!'), founders: L('Founders’ Day – alles Gute, Fogwick!', 'Founders’ Day – happy birthday, Fogwick!'),
     rock: L('Midsummer Rock – eins, zwei, drei, vier!', 'Midsummer Rock – one, two, three, four!'), mask: L('Mask Week – Konfetti los, der Umzug kommt!', 'Mask Week – here comes the parade!') },

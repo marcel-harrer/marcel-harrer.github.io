@@ -112,9 +112,9 @@ const K1 = {
 
     platz: { need: ['any', ['count', ['markt'], 1], ['count', ['square'], 1]], gold: 300, ansehen: 5, mood: 'lachen',
       title: L('Ein Platz für den Markt', 'A square for the market'),
-      kurz: { intro: L('Früher war jeden Samstag Markt. Leg einen Marktplatz an, wo alle vorbeikommen.', 'We used to have a market every Saturday. Lay out a square where everyone passes by.'),
+      kurz: { intro: L('Früher war jeden Samstag Markt. Leg einen Platz an, wo alle vorbeikommen.', 'We used to have a market every Saturday. Lay out a square where everyone passes by.'),
         outro: L('Kopfsteinpflaster! Jetzt müssen wir nur noch genug sein, um den Platz zu füllen.', 'Cobblestones! Now there just need to be enough of us to fill the square.') },
-      goal: L('Lege einen Marktplatz an (Bauen → Öffentlich → Wochenmarkt, mindestens 6 Felder).', 'Lay out a market square (Build → Public → Market stalls, at least 6 tiles).'),
+      goal: L('Lege einen Platz an (Bauen → Öffentlich → Hauptplatz, mindestens 6 Felder).', 'Lay out a square (Build → Public → Main Square, at least 6 tiles).'),
       intro: [
         L('Früher war in Fogwick jeden Samstag Markt. Äpfel, Eier, Tratsch – vor allem Tratsch.', 'Fogwick used to have a market every Saturday. Apples, eggs, gossip – mostly gossip.'),
         L('Uns fehlt nur der Platz dafür. Leg einen an, wo alle vorbeikommen – Hugo bringt die ersten Kisten.', 'All we lack is the square. Lay one out where everyone passes by – Hugo will bring the first crates.')],

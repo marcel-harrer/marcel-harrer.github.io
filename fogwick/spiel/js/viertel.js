@@ -14,7 +14,7 @@
 (() => {
   const POOL = {
     wohnen: ['Maple Row', 'Elm Court', 'Willow Heights', 'Rosewood Lane', 'Cedar Park', 'Birch Hollow', 'Lilac Gardens', 'Ivy Terrace', 'Primrose Close', 'Hazel Grove', 'Juniper Way', 'Orchard View'],
-    laeden: ['Main Street', 'Market Square', 'Merchant’s Row', 'High Street', 'Bargain Lane', 'Penny Lane', 'Shopkeeper’s Walk', 'Golden Arcade', 'Corner Market', 'Bazaar Row', 'Old Town Mall'],
+    laeden: ['Main Street', 'Market Row', 'Merchant’s Row', 'High Street', 'Bargain Lane', 'Penny Lane', 'Shopkeeper’s Walk', 'Golden Arcade', 'Corner Market', 'Bazaar Row', 'Old Town Mall'],
     freizeit: ['Fairground Lane', 'Neon Boulevard', 'Jukebox Alley', 'Arcade Row', 'Starlight Strip', 'Carousel Corner', 'Funfair Walk', 'Disco Mile', 'Popcorn Plaza', 'Moonlight Promenade'],
     industrie: ['Ironworks District', 'Foundry Row', 'Millstone Yard', 'Copperfield Works', 'Sawdust Flats', 'Anvil Lane', 'Steamgate', 'Brickyard End', 'Cogwheel Corner', 'Smokestack Row'],
     hoefe: ['Harvest Fields', 'Clover Acres', 'Haystack Hollow', 'Barnyard Bend', 'Sunny Meadows', 'Wheatfield Way', 'Pumpkin Patch', 'Cornrow Farms', 'Apple Hill', 'Goose Green'],
