@@ -169,6 +169,7 @@ const toast = s => { try { W.ui && W.ui.toast ? W.ui.toast(s) : null; } catch (e
 const kapitel = () => { const s = S(); return +(s && s.flags && s.flags.kapitel) || 1; };
 const tutorial = () => { const s = S(); return !!((W.STORY && W.STORY.tutorial) || (s && s.flags && s.flags.arrival)); };
 const busy = () => { try { return !!(W.ui && W.ui.open) || !!G().ghost || !!G().tool || !!(W.STORY && W.STORY.showing) || !!(W.REGIE && W.REGIE.busy) || !!G().dialogOpen || !!(SIM().relocating); } catch (e) { return true; } };
+const selbst = () => !!(W.KREATIV && W.KREATIV.an && W.KREATIV.selbst);   // 50: Kreativmodus, Schalter „Leute bauen selbst“ – kein Warten, keine Kosten, keine Briefe
 const anzahl = t => S().b.filter(b => b.t === t).length;
 const dims = (t, r) => { const d = BD(t); return r & 1 ? [d.h, d.w] : [d.w, d.h]; };
 // Spiel-Umgebung für die Regeln (Straße, frei, gesperrte Felder)
@@ -347,7 +348,7 @@ function schritt(ms, t0) {
   return false;
 }
 let letzte = null;
-function gebietFrei(x, y) { const B = st(), a = gebiet(x, y); if (a && B.sperre[a]) return false; if (!a) return true; const d = day(); return B.log.filter(l => l.a === a && d - l.d <= CFG.gebietTage).length < CFG.gebietMax; }
+function gebietFrei(x, y) { if (selbst()) return true; /* 50 */ const B = st(), a = gebiet(x, y); if (a && B.sperre[a]) return false; if (!a) return true; const d = day(); return B.log.filter(l => l.a === a && d - l.d <= CFG.gebietTage).length < CFG.gebietMax; }
 function gueltig(rec) { if (!rec || rec.art === 'pacht') return true; const Sm = SIM(), r0 = Sm.rot; try { Sm.setRot(rec.r); return Sm.canPlace(rec.t, rec.x, rec.y); } finally { Sm.setRot(r0); } }
 
 // ---------- Brief ----------
@@ -375,7 +376,7 @@ function briefTexte(rec) {
   return { title, lines: l };
 }
 const fmt = v => Math.round(v || 0).toLocaleString(lang() === 'en' ? 'en-US' : 'de-DE');
-function geldJetzt(rec) { const p = pById(rec.pid), d = BD(rec.t); if (!p || !d) return { eigen: 0, kredit: 0, zusch: 0, fehl: 0 }; if (rec.art === 'invest') return { eigen: d.cost, kredit: 0, zusch: 0, fehl: 0 };
+function geldJetzt(rec) { const p = pById(rec.pid), d = BD(rec.t); if (!p || !d || selbst() /* 50 */) return { eigen: 0, kredit: 0, zusch: 0, fehl: 0 }; if (rec.art === 'invest') return { eigen: d.cost, kredit: 0, zusch: 0, fehl: 0 };
   if (rec.art === 'milo') { const e = Math.floor(Math.min(Math.max(0, p.geld) * CFG.kontoMax, d.cost) / 10) * 10; return { eigen: e, kredit: d.cost - e, zusch: 0, fehl: 0 }; }   // MILO: Bankkredit aus der Kapitel-Aufgabe
   const cost = d.cost, bank = bankOn(), verf = (rec.fertigGespart ? 0 : Math.max(0, p.geld) * CFG.kontoMax) + (rec.topf || 0),   /* nach dem Sparen liegt der Eigenanteil fest im Topf */ eig = Math.floor(Math.min(verf, cost) / 10) * 10;   // Erspartes (höchstens 80 % des Kontos) + Spar-Topf
   const kr = bank && eig >= cost * CFG.eigenMin ? Math.min(cost - eig, Math.round(cost * CFG.kreditMax)) : 0; let z = cost - eig - kr;
@@ -544,18 +545,21 @@ function tagesArbeit() {
   if (s.gruend) return;   // alter Gründungs-Antrag wird gerade platziert
   if (zzWartet()) return;   // ZUZUGBAU: ein wartender Bauherr hat Vorrang – an seinen 1–2 Wartetagen keine normalen Anträge
   { const zc = zuzugKandidat(); if (zc) { if (kapBrief()) return; { const pl = planNimm('z' + zc.zz); if (pl) { wartet = { c: zc, best: pl }; return; } }   /* 28-BAUPLATZ */ wartet = zc; suche(zc, best => { if (!best) { wartet = null; B.zw[zc.zz] = d; B.last = d - CFG.abstand + 2; news('bauAs' + zc.p.id + d, { de: fill(TXT.newsSucht.de, { n: pname(zc.p), a: TXT.wo.de }), en: fill(TXT.newsSucht.en, { n: pname(zc.p), a: TXT.wo.en }) }, 'blau'); return; } wartet = { c: zc, best }; }); return; } }   // ZUZUGBAU: Wartende mit genug Geld vor normalen Anträgen (nicht vor Kapitel-Briefen)
-  if (Math.random() > (W.WIRT ? W.WIRT.chance() : CFG.chance)) return; const c = kandidat(); if (!c) return;   /* 32-WIRT */
+  if (!selbst() /* 50 */ && Math.random() > (W.WIRT ? W.WIRT.chance() : CFG.chance)) return; const c = kandidat(); if (!c) return;   /* 32-WIRT */
   if (c.art === 'pacht') { poste(c, null); return; }
   wartet = c; suche(c, best => { if (!best) { wartet = null; const nm2 = nameB(c.t); news('bauAs' + c.p.id + d, { de: fill(TXT.newsSucht.de, { n: pname(c.p), a: c.art === 'haus' ? TXT.wo.de : nameB(c.t, 'de') }), en: fill(TXT.newsSucht.en, { n: pname(c.p), a: c.art === 'haus' ? TXT.wo.en : nameB(c.t, 'en') }) }, 'blau'); void nm2; B.last = d - CFG.abstand + 2; return; } wartet = { c, best }; });
 }
-let diagW = '';
-function sperreJetzt() { const B = st(), d = day(), WI = W.WIRT && !W.WIRT_AUS ? W.WIRT : null; return sperre({ day: d, last: B.last, /* 32-WIRT2: Ausbau hat eigenen Takt */ abst: WI ? WI.abstand() : 0, schon: B.schon, k1: kapitel() <= 1, demo: !!(W.DEMO && W.DEMO.on), tutorial: tutorial(), offen: !!B.offen || !!wartet || !!job || !!(WI && WI.offenSperre()), /* 32-WIRT: gemeinsame Brief-Drossel mit den Ausbau-Anträgen */ zu: !!(W.ENTSCH && W.ENTSCH.zu), entHeute: entHeute(), ausbauD: WI ? null : B.ausbauD });   /* 32-WIRT2 */ }
+let diagW = '', selbstVT = -1, selbstT = 0;
+function sperreJetzt() { if (selbst()) return st().offen || wartet || job ? 'offen' : ''; /* 50 */ const B = st(), d = day(), WI = W.WIRT && !W.WIRT_AUS ? W.WIRT : null; return sperre({ day: d, last: B.last, /* 32-WIRT2: Ausbau hat eigenen Takt */ abst: WI ? WI.abstand() : 0, schon: B.schon, k1: kapitel() <= 1, demo: !!(W.DEMO && W.DEMO.on), tutorial: tutorial(), offen: !!B.offen || !!wartet || !!job || !!(WI && WI.offenSperre()), /* 32-WIRT: gemeinsame Brief-Drossel mit den Ausbau-Anträgen */ zu: !!(W.ENTSCH && W.ENTSCH.zu), entHeute: entHeute(), ausbauD: WI ? null : B.ausbauD });   /* 32-WIRT2 */ }
 function entHeute() { try { const E = W.ENTSCH && W.ENTSCH.state; return !!(E && E.last === day()); } catch (e) { return false; } }
 function buch(k, v) { const Ld = S().ledger; if (!Ld || !v) return; Ld.today[k] = (Ld.today[k] || 0) + v; Ld.month[k] = (Ld.month[k] || 0) + v; }
 function tick() {
   const s = S(); if (!s || !s.people || !s.b || !SIM() || !G().post) return; const B = st(); wrapRead();
   if (!B._mig) { B._mig = 1; migriere(); }
   const d = day(); if (d !== lastDay) { const erst = lastDay < 0; lastDay = d; if (!erst) { try { tagesArbeit(); } catch (e) { console.warn('BAUANTRAG Tag', e); } } }
+  if (selbst()) try { const jt = performance.now(), rec = B.offen;   // 50: offene Absteckung sofort bauen, sonst viermal am Tag eine neue Idee
+    if (rec && !busy()) { if (rec.art === 'milo' || !gueltig(rec) && rec.art !== 'pacht') { if (rec.art !== 'milo') schliesse(rec, true); } else if (!autoTry(rec, null) && B.offen === rec) schliesse(rec, true); }
+    const vt = Math.floor((s.day + s.time) * 4); if (!B.offen && !wartet && !job && vt !== selbstVT && jt - selbstT > 900 && !G().paused) { selbstVT = vt; selbstT = jt; tagesArbeit(); } } catch (e) { console.warn('BAUANTRAG selbst', e); }
   try { milo(); } catch (e) { console.warn('BAUANTRAG milo', e); }
   try { gruenderTakt(); } catch (e) { console.warn('BAUANTRAG gruender', e); }
   try { planTakt(); } catch (e) { console.warn('BAUANTRAG plan', e); }   // 28-BAUPLATZ
@@ -775,7 +779,7 @@ const AT = {
   nL: L('Genehmigt: {b} von {n}{v}{z}', 'Approved: {b} by {n}{v}{z}'), nH: L('Genehmigt: Eigenheim ({b}) von {n}{v}{z}', 'Approved: new home ({b}) for {n}{v}{z}'), nZ: L(' · Stadt: {g} G', ' · town: {g} G'),
   nP: L('Genehmigt: {n} übernimmt {b}{v}', 'Approved: {n} takes over {b}{v}'), nA: L('Genehmigt: Ausbau zu „{b}“ von {n}{v}{z}', 'Approved: expansion to “{b}” by {n}{v}{z}'),
 };
-const autoM = () => { const B = st(); return B ? clamp(B.auto | 0, 0, 2) : 0; };
+const autoM = () => { if (selbst()) return 2; /* 50 */ const B = st(); return B ? clamp(B.auto | 0, 0, 2) : 0; };
 const autoStufe = art => (art === 'haus' ? 2 : art === 'laden' || art === 'pacht' || art === 'gruender' || art === 'invest' ? 1 : 9);   // milo & Unbekanntes: nie still
 function autoPasst(rec) { const m = autoM(); if (!m || !rec || autoStufe(rec.art) > m || tutorial()) return false;
   if (rec.art === 'pacht') return true; if (rec.angebot != null || rec.spart) return false; const g = geldJetzt(rec); return g.fehl <= 0 && (g.zusch <= 0 || autoKasse(g.zusch)) && gueltig(rec); }

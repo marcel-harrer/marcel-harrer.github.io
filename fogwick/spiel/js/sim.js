@@ -638,7 +638,14 @@ function upgrade(b) { const n = nextLv(b); if (!n || b.closed || upOwner(b) !== 
 const upgradePlan = b => nextLv(b) ? { t: b.t, x: b.x, y: b.y, shift: 0, lv: (b.lv || 1) + 1 } : null;
 // Bauantrag der Besitzer: wer genug gespart hat (oder mit Förderung auskommt) und es will, fragt im Rathaus an
 const antragMoney = b => { const o = upOwner(b), ppl = o === 'paechter' ? [personById(b.paechter)].filter(Boolean) : resOf(b.id).filter(p => p.role !== 'schueler'); return { ppl, geld: ppl.reduce((s, p) => s + Math.max(0, p.geld), 0) }; };
-function antragDay() { /* 34-KREATIV */ if (KRA()) return;
+// 50: Kreativmodus „Leute bauen selbst“: Bewohner und Pächter bauen aus, volle Betriebe werden Firmen – ohne Briefe
+function selbstPacht() { let n = 1 + Math.floor(S.b.length / 60); for (const b of S.b.slice().sort(() => R() - 0.5)) { if (n <= 0) break; if (b.betrieb !== 'stadt' || !DB(b).lease || b.closed || b.ohneWeg || S.day - (b.built || 0) < 1) continue;   // Läden der Stadt übernimmt jemand, am liebsten aus der eigenen Belegschaft
+    const ok = p => p && p.role === 'erwachsen' && !p.pacht, p = staffOf(b).find(ok) || S.people.find(p => ok(p) && !p.job); if (!p) continue;
+    if (p.job && p.job !== b.id) { const o = bOf(p.job); if (o) o.staff--; } p.job = b.id; pDirty(); p.pacht = b.id; b.betrieb = 'pacht'; b.paechter = p.id; delete b.schild; b.pq = clamp(0.8 + (p.stats.fleiss + p.stats.herz + p.stats.ordnung - 15) * 0.03, 0.75, 1.25); P().init(p); P().mem(p, 'pacht', { t: b.t }); p.glow = 3; p.zielOk = 1; stat('pacht'); buildOcc(); hire(); emit('event', { type: 'lease', p, b }); n--; } }
+function selbstAusbau() { selbstPacht(); let n = 2 + Math.floor(S.b.length / 40); for (const b of S.b.slice().sort(() => R() - 0.5)) { if (n <= 0) break; if (b.closed || b.betrieb !== 'pacht' && !b.eigen && !DB(b).cap || S.day - (b.built || 0) < 2 || !nextLv(b) || S.day - (b.antragD || -9) < 3) continue; if (levelUp(b, 0)) n--; } }
+function selbstFirma() { const bs = S.b.filter(b => b.betrieb === 'pacht' && !b.firma && firmaKann(b).ok && personById(b.paechter) && FIRMA[b.t]); if (!bs.length) return; const b = pick(bs), a = personById(b.paechter);
+  b.firma = { name: t('s_fi_name_' + FIRMA[b.t].kind), lv: 1, owner: a.id, werbung: 0, gd: S.day, ws: 0, ein: 0, rl: 0 }; b.firma.rl = firmaFix(b) * 10; a.glow = 3; P().bubble(a, 'herz', true); stat('firma'); emit('event', { type: 'firma', b }); }
+function antragDay() { /* 34-KREATIV */ if (KRA()) { if (KREATIV.selbst) selbstAusbau(); return; }
   for (const it of (S.post || []).filter(x => x.bau && !x.done && !x.firma)) { const b = bOf(it.bau); if (!b || !b.antrag || S.day - it.day > 6) { it.done = 1; it.read = 1; if (b) { delete b.antrag; b.antragD = S.day; } } }
   if ((S.post || []).filter(x => x.bau && !x.done && !x.firma).length >= 2) return;
   if (window.BAUANTRAG && !BAUANTRAG.ausbauOk()) return;   // BAUANTRAG: gemeinsamer Takt – nie am Tag eines Bauantrags
@@ -1681,7 +1688,7 @@ const FIRMA_CITY = 0.25;   // Bewohner-Firma: Gewerbesteuer + kleiner Anteil fü
 // ---------- FIRMA26: ein Ablauf für alle Betriebe (Stadtbetrieb → verpachtet → Firma), echte Folgen, Firma kann scheitern ----------
 // Wer führt, baut aus, gründet, vergrößert und trägt das Risiko. Firma ändert nie den Besitz. Geld: Ertrag × (Auslastung × 0,9 − 30 % Fixkosten) – voll ausgelastet 60 % des alten Bonus, unter ~33 % Auslastung Minus. Jede Firmen-Stufe braucht genug Einwohner (40 / 120 / 240), sonst ist sie zu groß für den Ort.
 const FIRMA_FIX = 0.3, FIRMA_VAR = 0.9, FIRMA_NEED = [40, 120, 240], FT = { eng: 3, minus: 5, not: 12, ende: 20, frist: 3, schon: 10, ruhe: 2, reife: 10, wb: 10 };
-const firmaAb2 = () => !(window.DEMO && DEMO.on) && ((+S.flags.kapitel || 1) >= 2 || !!S.flags.free || !window.STORY);   // Firma gründen erst ab Kapitel 2 (alte Firmen bleiben)
+const firmaAb2 = () => KRA() /* 50 */ || !(window.DEMO && DEMO.on) && ((+S.flags.kapitel || 1) >= 2 || !!S.flags.free || !window.STORY);   // Firma gründen erst ab Kapitel 2 (alte Firmen bleiben)
 const firmaMax = () => clamp(Math.ceil(S.people.length / 40), 1, 12);
 // 29-FIRMA: Firmen-Stufe an Gebäude-Stufe gekoppelt (Firma 1 ab Gebäude 2, Firma 2 ab 3, Firma 3 ab 4) – Details/Deckel in firmen.js
 const fiNeed = (b, lvNew) => BDEF[b.t].lvs ? Math.min(lvNew + 1, BDEF[b.t].lvs.length + 1) : 1, fiLvOk = (b, lvNew) => (b.lv || 1) >= fiNeed(b, lvNew);
@@ -1759,7 +1766,7 @@ function firmaBuy(b) { const o = firmaOwner(b), K = firmaKauf(b), F = b.firma; i
   if (b.betrieb === 'pacht') { if (o.pacht === b.id) o.pacht = 0; b.betrieb = 'stadt'; b.paechter = 0; delete b.schild; buildOcc(); hire(); }
   sfx('geld'); stat('firmaBuy'); toast(t('s_fa_bought', { f: F.name })); return true; }
 // Wer führt, gründet: nur der Pächter/Besitzer eines voll ausgebauten Betriebs fragt per Brief (höchstens 1 je Spielwoche). Nein ist straffrei.
-function firmaAntragDay() { /* 34-KREATIV */ if (KRA()) return;
+function firmaAntragDay() { /* 34-KREATIV */ if (KRA()) { if (KREATIV.selbst) selbstFirma(); return; }
   for (const it of (S.post || []).filter(x => x.firma && !x.done)) if (S.day - it.day > 10) { it.done = 1; it.read = 1; }
   if (S.day - (S.firmaAD != null ? S.firmaAD : -99) < 7 || (S.post || []).some(x => x.firma && !x.done) || (window.BAUANTRAG && !BAUANTRAG.ausbauOk()) || R() > 0.45) return;
   const bs = S.b.filter(b => b.betrieb === 'pacht' && firmaKann(b).ok && !(BDEF[b.t].lvs && nextLv(b)) && (!window.FIRMEN || !FIRMEN.npcOk || FIRMEN.npcOk(b)) /* 29-FIRMA: Bewohner gründen ab Stufe 4/4 */ && S.day - (b.firmaNein != null ? b.firmaNein : -99) >= 20 && (() => { const a = personById(b.paechter), L = firmaL(b, 0); return a && L && a.geld >= L.cost * 0.6; })()); if (!bs.length) return;
@@ -2416,7 +2423,7 @@ function dayParts() { const o = {}, P0 = [];
     let ap = 0; for (const b of S.b) ap += (DB(b).appeal || 0) * (KOMBO_P[b.t] ? komboF(b) : 1);
     fame(Math.min(3, ap * 0.04) + (S.herz > 60 ? 2 : S.herz > 50 ? 1 : S.herz < 30 ? -1 : 0) + (S.tax.gewerbe < 12 ? 0.5 : 0) - (S.tax.grund > 18 ? 1 : 0));
     if (S.festGlow > 0) S.festGlow--; });
-  addR('move', moveDayIt()); add('auszug', () => { try { heimFristDay(); } catch (e) { console.warn('32-NAH3', e); } /* 32-NAH3 */ studAuszugDay(); if (S.people.some(famAlone)) famKids(); }); /* 28-AUSZUG · 28-FAMILIE: wartende Kinder täglich neu versuchen */ add('unmut', () => rentUnmutDay()); add('queue', () => queueDay()); add('wish', () => { wishSweep(0); wishDay(); });   /* WUNSCH: erst schon Erfülltes schließen */ add('antrag', () => { if (window.WIRT && WIRT.ausbauOk()) antragDay(); });   /* 32-WIRT: Ausbau-Anträge wieder an (nicht Kapitel 1, gemeinsame Brief-Drossel) */
+  addR('move', moveDayIt()); add('auszug', () => { try { heimFristDay(); } catch (e) { console.warn('32-NAH3', e); } /* 32-NAH3 */ studAuszugDay(); if (S.people.some(famAlone)) famKids(); }); /* 28-AUSZUG · 28-FAMILIE: wartende Kinder täglich neu versuchen */ add('unmut', () => rentUnmutDay()); add('queue', () => queueDay()); add('wish', () => { wishSweep(0); wishDay(); });   /* WUNSCH: erst schon Erfülltes schließen */ add('antrag', () => { if (KRA() /* 50 */ || window.WIRT && WIRT.ausbauOk()) antragDay(); });   /* 32-WIRT: Ausbau-Anträge wieder an (nicht Kapitel 1, gemeinsame Brief-Drossel) */
   add('seniorZug', () => {   // 31-SENIOR: allein lebende Rentner ab 72 (oder Rentner-Paare) ziehen von sich aus ins Seniorenheim – höchstens 1 Haushalt je Tag, nie unter Zwang
     const heime = S.b.filter(b => b.t === 'seniorenheim' && !b.closed && !b.ohneWeg && freeIn(b) > 0); if (!heime.length || R() > 0.35) return;
     const seen = new Set();
