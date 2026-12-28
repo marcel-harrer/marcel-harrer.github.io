@@ -115,6 +115,7 @@ const hook = () => { if (!window.ui || !ui._bm || !ui._sheet) return setTimeout(
   addEventListener('keydown', e => { if (ui.open !== 'build' || e.target.matches('input')) { if (e.key === 'b' && !e.target.matches('input') && !ui.open) { /* nichts */ } return; }
     if (e.key === '/') { e.preventDefault(); const q = $('bmq'); q && q.focus(); } else if (/^[1-9]$/.test(e.key)) { const t2 = document.querySelectorAll('#sheet .tab')[+e.key - 1]; t2 && t2.click(); } else if (e.key === 'Enter' && sel) go(sel); }); };
 hook();
+// 37-KLEIN: ohne Reiter rückt das Suchfeld ganz nach oben → rechts Platz fürs X (.bm-sq margin-right)
 // iPhone-Tastatur (r31b): solange das Suchfeld Fokus hat, sitzt das Baumenü direkt über der Tastatur (visualViewport), die Seite selbst rutscht nicht
 (() => {
   const vv = window.visualViewport, sh = () => document.getElementById('sheet'); let on = false, tOff = 0;
@@ -130,7 +131,7 @@ hook();
   if (vv) { vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
   addEventListener('input', e => { if (e.target && e.target.id === 'bmq') setTimeout(fit, 0); }, true);
   setInterval(() => { if (on && ui.open !== 'build') stop(); }, 500);
-  const st = document.createElement('style'); st.textContent = '#bmq{font-size:16px!important}body.bmkbd #sheet.bm2 .tabs,body.bmkbd #sheet.bm2 .grip,body.bmkbd #sheet.bm2 .subs{display:none!important}body.bmkbd #sheet.bm2{transition:none!important}body.bmkbd #sheet.bm2 .cards{min-height:0}@media (orientation:landscape) and (max-height:520px){body.bmkbd #sheet.bm2 .card .pic{height:40px!important}body.bmkbd #sheet.bm2 .card .pic img{max-height:36px!important;width:auto!important;height:auto!important}body.bmkbd #sheet.bm2 .card .row2,body.bmkbd #sheet.bm2 .card .want{display:none!important}body.bmkbd #sheet.bm2 .card{padding:2px!important}}';
+  const st = document.createElement('style'); st.textContent = '#bmq{font-size:16px!important}body.bmkbd #sheet.bm2 .tabs,body.bmkbd #sheet.bm2 .grip,body.bmkbd #sheet.bm2 .subs{display:none!important}body.bmkbd #sheet.bm2{transition:none!important}body.bmkbd #sheet.bm2 .cards{min-height:0}body.bmkbd #sheet.bm2 .bm-sq{margin-right:54px!important}@media (orientation:landscape) and (max-height:520px){body.bmkbd #sheet.bm2 .card .pic{height:40px!important}body.bmkbd #sheet.bm2 .card .pic img{max-height:36px!important;width:auto!important;height:auto!important}body.bmkbd #sheet.bm2 .card .row2,body.bmkbd #sheet.bm2 .card .want{display:none!important}body.bmkbd #sheet.bm2 .card{padding:2px!important}}';
   document.head.appendChild(st);
 })();
 })();
