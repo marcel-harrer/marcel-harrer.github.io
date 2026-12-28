@@ -295,7 +295,7 @@ function draw(Q) {
     if (key !== R.gzk) { R.gzk = key; if (GL2.length < n) GL2 = new Uint32Array(R.tw * R.th); for (let y = 0, o = 0; y < VH; y++) { const wi = (y + cy) * W + cx; if (bl) for (let x = 0; x < VW; x++, o++) GL2[o] = ((bl[o] & 0xffffff) | (S[wi + x] << 24)) >>> 0; else for (let x = 0; x < VW; x++, o++) GL2[o] = (S[wi + x] << 24) >>> 0; }
       gl.bindTexture(A3, v.tSW); gl.texSubImage3D(A3, 0, 0, 0, 2, VW, VH, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(GL2.buffer, 0, n * 4)); } }
   else if (R.gzk) { R.gzk = ''; R.swg = -1; }
-  const bgain = Q.bgain; if (bgain) { const bd = P.bloom.data; if (u8c !== bd) { u8c = bd; u8b = new Uint8Array(bd.buffer, bd.byteOffset, bd.length); } upAll(R.F.tBLO, u8b, fw, fh); }
+  const bgain = Q.bgain; if (bgain) { const bd = window.G36 && G36.scheinWeich ? G36.scheinWeich(P.bloom.data, fw, fh) /* 46-HD: Lampenschein weich und rund */ : P.bloom.data; if (u8c !== bd) { u8c = bd; u8b = new Uint8Array(bd.buffer, bd.byteOffset, bd.length); } upAll(R.F.tBLO, u8b, fw, fh); }
   const t3 = performance.now(); ST.tV = ST.tV * 0.9 + (t3 - t2) * 0.1;
   // 6) Durchgang B
   bind(R.PB, R.A); bind(R.PB, v); bind(R.PB, R.F); bind(R.PB, R.M); bind(R.PB, R.C); const U = R.PB.U, offx = cx & 3, offy = cy & 3, vk = 0.5 + night * 0.5;

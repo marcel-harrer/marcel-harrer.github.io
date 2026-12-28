@@ -495,7 +495,7 @@ function compose(real) {
       { const fx = x + sp.ax, fy = y + sp.ay, rw = Math.ceil(Math.max(4, sp.w * 0.32)) + 4, rh = Math.ceil(Math.max(4, sp.w * 0.32) * 0.45) + 1; for (let py = Math.max(0, fy - rh); py <= Math.min(VH - 1, fy + rh); py++) for (let px = Math.max(0, fx - rw); px <= Math.min(VW - 1, fx + rw); px++) MASK[py * VW + px] = 1; } } }   // auch der große Bodenschatten der normalen Figur – die feine bekommt ihren eigenen
   ST.drawnP = nP;
   // 2) Leuchten (Schein um Lampen und Fenster) wie im normalen Bild
-  const bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2, bd = P.bloom.data, fh = P.fh; let bgain = 0;
+  const bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2, fh = P.fh, bd = bl > 0 && window.G36 && G36.scheinWeich ? G36.scheinWeich(P.bloom.data, P.fw, P.fh) /* 46-HD: Lampenschein weich und rund */ : P.bloom.data; let bgain = 0;
   if (bl > 0) { let any = false; for (let i = 3, n = fw * fh * 4; i < n; i += 4) if (bd[i]) { any = true; break; } if (any) bgain = 0.32 + night * 0.22 + (bl > 1 ? 0.18 + night * 0.12 : 0); }
   // 3) Welt: je normalem Bildpunkt Licht/Nebel einmal, dann seine 4 feinen Punkte
   // 31-PERF: beleuchtete feine Welt zwischengespeichert (LC) – neu nur bei Licht-/Kachel-Änderung, beim Schwenken nur der neue Rand (Rest verschoben);
