@@ -224,6 +224,7 @@ window.K2TXT = {
     fZiel: L('Baum fällen', 'Fell a tree'),
   },
   misc: {
+    davor: L('Vorher brauchst du noch: {n}.', 'You still need first: {n}.'),   // 37-LAND: Zwischengebiete bis zum Aufgaben-Land
     herrichten: L('Herrichten ({g}\u00a0G)', 'Restore ({g}\u00a0G)'), spaeter: L('Später', 'Later'), weiter: L('Weiter', 'Continue'),
     sternwarte: L('Arthurs Sternwarte. Die Tür klemmt, aber die Mauern sind gut. Sollen wir sie herrichten?', 'Arthur’s observatory. The door sticks, but the walls are sound. Shall we restore it?'),
     sternZu: L('Die Sternwarte ist verschlossen. Den Schlüssel hat jemand, der jede Nacht hinaufgeht.', 'The observatory is locked. Someone who goes up every night has the key.'),
