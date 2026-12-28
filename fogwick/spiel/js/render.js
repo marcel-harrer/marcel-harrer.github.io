@@ -1904,6 +1904,7 @@ function litCanvas(w, h, get) {
 function thumb(id) {
   if (thumbs[id]) return thumbs[id];
   if (id === 'tier_kuh' || id === 'tier_schaf') { try { return thumbs[id] = tierThumb(id === 'tier_kuh' ? 'fl_kuh' : 'fl_schaf'); } catch (e) { return null; } }   /* 32-HOF: Bild-Knöpfe Tierwahl */
+  if (id === 'deko_ab' && window.FWEG) return thumbs[id] = FWEG.thumb(thumb);   /* 42-FLAECHE */
   const d = G.BDEF[id];
   try { const A2 = window.ART2; if (A2 && A2.thumb) { if (d && d.paint && d.terr > 2) return thumbs[id] = A2.thumb(id === 'road_cross' ? 'crossing' : id, 0, 0); if (d && !d.paint && A2.has(ARTID(id))) return thumbs[id] = A2.thumb(ARTID(id), 0, 0); } } catch (e) { /* alter Weg unten */ }
   if (d && (d.fl || d.flAb) && window.FLART && !(d.fl === 'park' && !d.paintObj)) return thumbs[id] = flThumb(id, d);   // FLAECHE: Vorschaubild Boden + typisches Teil

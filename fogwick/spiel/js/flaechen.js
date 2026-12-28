@@ -125,6 +125,10 @@ function pruefen(typ, ax, ay, bx, by, o) {
   const frei = o.frei || (() => true), lvP = clampI(o.lvPlus || 0, 0, 3), lvNeu = clampI((o.lv || 1) + lvP, 1, 4),   // MARKTZUG: o.lvPlus = Vorschau „nach dem Ausbauen“
     cand = [], blockiert = [], ab = [], zuTeuer = [], schmal = []; let schon = 0;
   const gleich = v => v && v !== TEMP && D.list[v] && D.list[v].typ === typ;
+  // 42-FLAECHE: überlappt oder berührt das Rechteck schon eine Fläche dieser Art, wächst es von dort aus (nie ein zweites Stück daneben)
+  { let bd = 1e9, bx0 = -1, by0 = -1; const nimm = (x, y, z) => { const d = Math.abs(x - ax) + Math.abs(y - ay) + z; if (d < bd) { bd = d; bx0 = x; by0 = y; } };
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (gleich(FL[y * MW + x])) { nimm(x, y, 0); continue; } if ((x > x0 && x < x1 && y > y0 && y < y1) || FL[y * MW + x] || !frei(x, y)) continue; for (const [dx, dy] of DIRS) { const X = x + dx, Y = y + dy; if (inMap(X, Y) && gleich(FL[Y * MW + X])) { nimm(x, y, 1000); break; } } }
+    if (bx0 >= 0) { ax = bx0; ay = by0; } }
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * MW + x, v = FL[i];
     if (v) { if (gleich(v)) schon++; else blockiert.push([x, y, 'flaeche']); continue; }
     if (!frei(x, y)) { blockiert.push([x, y, 'frei']); continue; } cand.push(i); }
@@ -207,7 +211,7 @@ function entfernen(ax, ay, bx, by, o) {
     while (ch) { ch = false; for (const i of [...cs]) if (!breitOk(i, b, inn)) { cs.delete(i); FL[i] = 0; mit.push(i); mitId.push(id); ch = true; } } }
   for (const v of alt) { const t = D.list[v].typ; jeTyp[t] = (jeTyp[t] || 0) + 1; }
   for (const v of mitId) { const t = D.list[v].typ; jeTyp[t] = (jeTyp[t] || 0) + 1; }
-  if (o.nurPruefen) { for (let k = 0; k < raus.length; k++) FL[raus[k]] = alt[k]; for (let k = 0; k < mit.length; k++) FL[mit[k]] = mitId[k]; return { felder: raus.length, mitEntfernt: mit.length, jeTyp, nurPruefen: 1 }; }
+  if (o.nurPruefen) { for (let k = 0; k < raus.length; k++) FL[raus[k]] = alt[k]; for (let k = 0; k < mit.length; k++) FL[mit[k]] = mitId[k]; let e0 = 0; for (const t in jeTyp) e0 += jeTyp[t] * FLDEF[t].kostenFeld * (o.erstattung ?? 0.5); return { felder: raus.length, mitEntfernt: mit.length, jeTyp, nurPruefen: 1, betroffen: [...betr], mit: mit.map(i => [i % MW, (i / MW) | 0]), erstattung: Math.floor(e0) }; }   /* 42-FLAECHE: Vorschau zeigt Reste und Geld */
   const geteilt = [];
   for (const id of betr) { const r = teilen(id); if (r.weg) weg.push(id); else if (r.neu.length) geteilt.push({ id, neu: r.neu }); }
   let erstattung = 0; for (const t in jeTyp) erstattung += jeTyp[t] * FLDEF[t].kostenFeld * (o.erstattung ?? 0.5);

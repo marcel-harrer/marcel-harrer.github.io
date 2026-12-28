@@ -4,7 +4,7 @@
 'use strict';
 // ---------- Texte (müssen vor dem Spielstart da sein: Baumenü, Meldungen) ----------
 const DE = {
-  s_b_weide: 'Weide', s_b_forst: 'Forst', s_b_marktfl: 'Wochenmarkt', s_b_park_mal: 'Park erweitern', s_b_fl_ab: 'Fläche abreißen',
+  s_b_weide: 'Weide', s_b_forst: 'Forst', s_b_marktfl: 'Wochenmarkt', s_b_park_mal: 'Park', s_b_fl_ab: 'Fläche abreißen',
   s_d_park: 'Start-Park 2×2. Danach wächst er durch Anbauen – mit Bänken, Teich, Pavillon. Macht alle ringsum zufriedener.',
   s_d_feld: 'Zwei Tipps: Startpunkt, dann am Griff ziehen. Braucht einen Hof in der Nähe.',
   s_d_weide: 'Eingezäunte Wiese für Kühe (Milch, Fleisch) oder Schafe (Wolle). Tierart wählen, Herde kaufen – gehört zu einem Hof in der Nähe.',   /* 32-HOF */
@@ -18,7 +18,7 @@ const DE = {
   s_fl_sport: 'Sportgelände', s_fl_eis: 'Eis-Gelände', s_sp_kap2: 'Diese Stufe gibt es ab Kapitel 2.', s_sp_kap3: 'Diese Stufe gibt es ab Kapitel 3.',
 };
 const EN = {
-  s_b_weide: 'Pasture', s_b_forst: 'Woodland', s_b_marktfl: 'Market stalls', s_b_park_mal: 'Expand park', s_b_fl_ab: 'Remove area',
+  s_b_weide: 'Pasture', s_b_forst: 'Woodland', s_b_marktfl: 'Market stalls', s_b_park_mal: 'Park', s_b_fl_ab: 'Remove area',
   s_d_park: 'Starter park 2×2. Then it grows as you add on – benches, pond, gazebo. Makes everyone nearby happier.',
   s_d_feld: 'Two taps: starting point, then drag the handle. Needs a farm nearby.',
   s_d_weide: 'A fenced meadow for cows (milk, meat) or sheep (wool). Choose the animals, buy a herd – belongs to a farm nearby.',   /* 32-HOF */
