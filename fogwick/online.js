@@ -15,7 +15,7 @@ const NS = 4, wait = ms => new Promise(r => setTimeout(r, ms)), esc = M.esc, fil
 // ---------- Texte ----------
 const TX = {
   de: {
-    gerS: 'Geräte und Sicherung', meineS: 'Meine Städte',
+    gerS: 'Geräte und Sicherung',
     titel: 'Online-Profil', streif: 'Online-Profil', streifK: 'Gleiche Städte auf Handy und PC', allesOk: 'Alle Städte sind gesichert', wartetN: 'Wird gesichert, sobald es geht', laedt: 'Sieht nach deinen Städten …', wahlN: 'Eine Stadt braucht deine Wahl', ohneNetz: 'Gerade keine Verbindung – alles bleibt hier gespeichert', abgem: 'Dieses Gerät ist abgemeldet. Deine Städte sind alle noch da.',
     intro: 'Mit einem Profil hast du überall dieselben Städte: am Handy bauen, am PC weiterspielen. Und du kannst Freunde finden und ihre Hauptstadt besuchen. Kostenlos, ohne E-Mail und ohne Passwort.', introB: 'Deine Städte auf diesem Gerät bleiben, wie sie sind.', anlegen: 'Profil anlegen', verbinden: 'Ich habe schon ein Profil', ds: 'Datenschutz', alt: 'Dieser Browser ist dafür leider zu alt. Nach einem Update klappt es. Deine Städte bleiben hier gespeichert.',
     nameL: 'Name im Tal', wuerfel: 'Vorschlag', alterL: 'Wie alt bist du?', a14: '14 oder älter', a13: 'Jünger', jung: 'Bitte frag zuerst deine Eltern. Du bekommst einen Namen aus Rosies Liste. In der Suche tauchst du nicht auf; Freunde fügst du mit einem Code hinzu.', zust: 'Ja, Fogwick darf meine Städte online aufheben.', zustE: 'Ja, meine Eltern sind einverstanden.', los: 'Profil anlegen', zurueck: 'Zurück', abbr: 'Abbrechen',
@@ -36,7 +36,7 @@ const TX = {
     f_code: 'Dieser Code passt nicht oder ist abgelaufen.', f_bald: 'Das ging etwas zu schnell. Warte bitte ein paar Minuten.', f_name: 'Diesen Namen gibt es in Rosies Liste nicht.', f_geraete: 'An diesem Profil hängen schon zu viele Geräte. Melde zuerst eines ab.', f_alt: 'Dieser Browser ist dafür leider zu alt.', f_speicher: 'Der Speicher dieses Geräts ist voll.',
   },
   en: {
-    gerS: 'Devices and backup', meineS: 'My towns',
+    gerS: 'Devices and backup',
     titel: 'Online profile', streif: 'Online profile', streifK: 'The same towns on phone and PC', allesOk: 'All towns are safe online', wartetN: 'Will be saved online as soon as possible', laedt: 'Looking after your towns …', wahlN: 'One town needs your choice', ohneNetz: 'No connection right now – everything stays saved here', abgem: 'This device has been signed out. All your towns are still here.',
     intro: 'With a profile you have the same towns everywhere: build on your phone, carry on at your PC. And you can find friends and visit their home towns. Free, no email, no password.', introB: 'The towns on this device stay just as they are.', anlegen: 'Create a profile', verbinden: 'I already have a profile', ds: 'Privacy', alt: 'Sadly this browser is too old for this. It will work after an update. Your towns stay saved here.',
     nameL: 'Your name in the valley', wuerfel: 'Suggest', alterL: 'How old are you?', a14: '14 or older', a13: 'Younger', jung: 'Please ask your parents first. You get a name from Rosie\'s list. You won\'t appear in the search; you add friends with a code.', zust: 'Yes, Fogwick may keep my towns online.', zustE: 'Yes, my parents agree.', los: 'Create profile', zurueck: 'Back', abbr: 'Cancel',
@@ -282,8 +282,8 @@ const sichten = {
   start() { titel(T('titel')); if (!kann()) return; setze((F.lies('fogwick_online_ab') ? '<p class="onmeld gut">' + esc(T('abgem')) + '</p>' : '') + hinw(T('intro')) + hinw(T('introB')) + '<div class="onk">' + knopf('zneu', T('anlegen'), 'plus', 'pri') + knopf('zverb', T('verbinden'), 'house') + '</div>' + DS()); },
   neu() {
     titel(T('anlegen')); if (!NEU) NEU = { name: vorschlag(), zu: false, find: null, bild: crypto.getRandomValues(new Uint8Array(1))[0] % BILDER.length };
-    setze('<label class="onl1" for="onName">' + esc(T('nameL')) + '</label><div class="onzeile"><button class="onbild" type="button" data-o="bildneu" title="' + esc(T('bildW')) + '" aria-label="' + esc(T('bildW')) + '">' + portrait(NEU.bild) + '</button><input id="onName" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="done"' + (jung ? ' readonly' : '') + '>' + knopf('wuerfel', T('wuerfel'), '') + '</div><label class="onl1">' + esc(T('alterL')) + '</label><div class="seg onseg"><button type="button" data-o="a14"' + (jung === false ? ' class="on"' : '') + '>' + esc(T('a14')) + '</button><button type="button" data-o="a13"' + (jung ? ' class="on"' : '') + '>' + esc(T('a13')) + '</button></div>'
-      + (jung ? hinw(T('jung')) : jung === false && window.FREUNDE ? FREUNDE.frage(NEU.find) : '') /* 41-PROFIL: gefunden werden? */ + '<label class="onhak"><input id="onZu" type="checkbox"' + (NEU.zu ? ' checked' : '') + '><span>' + esc(T(jung ? 'zustE' : 'zust')) + '</span></label>' + MELD + '<div class="onk">' + knopf('anlegen', T('los'), 'cont', 'pri') + knopf('zstart', T('zurueck')) + DS() + '</div>');
+    setze('<div class="onspalten"><div><label class="onl1" for="onName">' + esc(T('nameL')) + '</label><div class="onzeile"><button class="onbild" type="button" data-o="bildneu" title="' + esc(T('bildW')) + '" aria-label="' + esc(T('bildW')) + '">' + portrait(NEU.bild) + '</button><input id="onName" maxlength="16" autocomplete="off" spellcheck="false" enterkeyhint="done"' + (jung ? ' readonly' : '') + '>' + knopf('wuerfel', T('wuerfel'), '') + '</div><label class="onl1">' + esc(T('alterL')) + '</label><div class="seg onseg"><button type="button" data-o="a14"' + (jung === false ? ' class="on"' : '') + '>' + esc(T('a14')) + '</button><button type="button" data-o="a13"' + (jung ? ' class="on"' : '') + '>' + esc(T('a13')) + '</button></div>'
+      + '<label class="onhak"><input id="onZu" type="checkbox"' + (NEU.zu ? ' checked' : '') + '><span>' + esc(T(jung ? 'zustE' : 'zust')) + '</span></label></div><div>' + (jung ? hinw(T('jung')) : jung === false && window.FREUNDE ? FREUNDE.frage(NEU.find) : '') /* 41-PROFIL: gefunden werden? */ + MELD + '<div class="onk">' + knopf('anlegen', T('los'), 'cont', 'pri') + knopf('zstart', T('zurueck')) + '</div>' + DS() + '</div></div>');
     $('onName').value = NEU.name; pruefNeu();
   },
   verb() { titel(T('codeT')); if (!kann()) return; setze(hinw(T('codeP')) + '<input id="onCode" class="oncode" maxlength="44" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCD-2345">' + MELD + '<div class="onk">' + knopf('schau', T('weiter'), 'cont', 'pri') + knopf('zstart', T('zurueck')) + '</div>' + hinw(T('codeWo')) + hinw(T('schlAuch')) + (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? hinw(T('iph')) : '')); $('onCode').value = CODE; },
@@ -323,7 +323,7 @@ function profil(leise) {
   const v = JSON.stringify([p.name, p.bild, p.fc, L, G.map(g => [g.id, vor(g.vor)]), M.lang()]); if (leise && v === profV && $('onGer')) return; if (leise && inh.querySelector('[data-t]')) return; profV = v;
   titel(p.name); const alt = leise && inh.querySelector('.onmeld'), sagt = alt && !alt.hidden ? [alt.textContent, alt.className] : null;
   const h = '<div class="onspalten onprof"><div><div class="onlage"><button class="onbild" type="button" data-o="bildprof" title="' + esc(T('bildW')) + '" aria-label="' + esc(T('bildW')) + '">' + portrait(p.bild) + '</button><p>' + esc(L[1]) + '</p>' + wolke(L[0]) + '</div>' + MELD + (window.FREUNDE ? FREUNDE.profil() : '')
-    + '</div><div><div class="onk">' + knopf('zcode', T('anderes'), 'plus') + '<button class="mbtn" type="button" id="onGer" data-o="zger">' + ico('gear') + '<span>' + esc(T('gerS')) + (G.length ? ' (' + G.length + ')' : '') + '</span></button>' + knopf('zstaedte', T('meineS'), 'house') + '</div>' + DS() + '</div></div>';
+    + '</div><div>' + (window.FREUNDE ? FREUNDE.findZeile() : '') + '<div class="onk">' + knopf('zcode', T('anderes'), 'plus') + '<button class="mbtn" type="button" id="onGer" data-o="zger">' + ico('gear') + '<span>' + esc(T('gerS')) + (G.length ? ' (' + G.length + ')' : '') + '</span></button>' + '</div>' + DS() + '</div></div>';
   if (leise && $('onGer')) M.flick(inh, h); else setze(h); if (sagt) { const m = inh.querySelector('.onmeld'); if (m) { m.hidden = false; m.textContent = sagt[0]; m.className = sagt[1]; } }
 }
 function pruefNeu() { NEU.name = $('onName').value; NEU.zu = $('onZu').checked; const b = inh.querySelector('[data-o="anlegen"]'); if (b) b.disabled = !($('onName').value.trim() && jung !== null && $('onZu').checked); }
@@ -334,7 +334,7 @@ const nurCode = s => s.toUpperCase().replace(/[^0-9A-Z]/g, '');
 const TAT = {
   profil() { M.blip(); jung = null; NEU = null; zu(F.P() ? 'profil' : 'start'); if (F.P() && Date.now() - standT > 5000) bald(50); },
   zstart() { M.blip('back'); CODE = ''; zu(F.P() ? 'profil' : 'start'); }, zneu() { M.blip(); zu('neu'); }, zverb() { M.blip(); zu('verb'); }, zprofil() { M.blip('back'); zu('profil'); }, zweg() { M.blip(); zu('weg'); }, zcities() { M.blip('back'); M.openCities(); },
-  zger() { M.blip(); zu('ger'); }, zstaedte() { M.blip(); M.openCities(); },
+  zger() { M.blip(); zu('ger'); },
   reload() { location.reload(); }, neuere() { M.blip(); zu('neuere'); },
   wuerfel() { M.blip('tick'); $('onName').value = vorschlag(); pruefNeu(); },
   bildneu() { M.blip(); zu('bild', 'neu'); }, bildprof() { M.blip(); zu('bild', 'profil'); },
