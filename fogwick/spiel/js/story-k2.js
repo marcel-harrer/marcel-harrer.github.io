@@ -83,7 +83,7 @@ function k2goal(q) { const T = QT(q.id); return tx(q.id === 'bank' && !bankType(
 const HL = () => K2T.hilfe || {};
 const linseN = () => Math.max(0, Math.min(2, ((G.S.flags.fundCut || {}).huegel || 0) - (k2().cut0 || 0)));
 // 37-LAND: Land nur noch neben eigenem Land → Aufgaben nennen, welche Gebiete davor fehlen, und rechnen mit dem ganzen Weg
-const landWeg = id => { try { return window.GEBIET && GEBIET.pfad ? GEBIET.pfad(id) : null; } catch (e) { return null; } };
+const landM = {}; const landWeg = id => { try { const S = G.S, k = S.ring + '|' + (S.gebiete || []).join() + '|' + S.flags.kapitel + '|' + S.flags.land31, m = landM[id]; if (m && m.S === S && m.k === k) return m.w; const w = window.GEBIET && GEBIET.pfad ? GEBIET.pfad(id) : null; landM[id] = { S, k, w }; return w; } catch (e) { return null; } };
 const landDavor = id => { const w = landWeg(id); if (!w || w.ids.length < 2) return ''; const L0 = GEBIET.list(); return tx(K2T.misc.davor).replace('{n}', w.ids.slice(0, -1).map(i => (L0.find(a => a.id === i) || {}).name).join(', ')) + ' '; };
 function k2wo(q) {
   const H = HL(), F = G.S.flags, K = k2(), id = q.id, x = k => tx(H[k] || '');
