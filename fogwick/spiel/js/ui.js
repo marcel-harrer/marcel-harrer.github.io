@@ -1092,8 +1092,10 @@ window.ui = {
       box.querySelectorAll('[data-lwq]').forEach(b => b.onclick = () => { if (b.disabled) return; safe(() => LW.fragen(d.id, b.dataset.lwq)); window.SND && safe(() => SND.play('klick')); sig = ''; draw(); });   // 27B-MENSCHEN
       box.querySelectorAll('[data-gsq]').forEach(b => b.onclick = () => { if (b.disabled) return; safe(() => GESCH.fragen(d.id)); window.SND && safe(() => SND.play('klick')); sig = ''; draw(); });   // GESCH
       if (AKQ('kfhaus')) AKQ('kfhaus').onclick = () => { const hb = hmB(); if (!hb) return; const pp = safe(() => SIM.personById(d.id), null), U = safe(() => SIM.DB(hb).units, 0) || 0, per = U <= 4 ? 6 : 9, pg = U && pp ? Math.floor((pp.unit || 0) / per) : 0;   // 28-WOHNEN
-        ui.close(); try { const dd = SIM.DB(hb), cx = hb.x + (dd.w || 1) / 2, cy = hb.y + (dd.h || 1) / 2; window.STADTLEBEN && STADTLEBEN.jump ? STADTLEBEN.jump(cx, cy) : window.G && G.cine && G.cine.go && G.cine.go(cx, cy); } catch (e) { /* egal */ }
+        ui.close(); const rein = () => {
         if (safe(() => HAUS.open(hb, { page: pg, back: () => { try { ui.file({ id: d.id }); } catch (e) { /* egal */ } } })   /* 28-ZURUECK */, false) && HAUS.state && pp) { HAUS.state.sel = pp.id; HAUS.state.lkey = ''; HAUS.state.sig = ''; } };
+        if (window.FINDER && FINDER.hier) return setTimeout(() => FINDER.hier(hb, ((o) => window.LANG === 'en' ? o.en : o.de)({ de: d.first + ' wohnt hier', en: d.first + ' lives here' }), ((o) => window.LANG === 'en' ? o.en : o.de)({ de: 'Wohnung ansehen', en: 'Look inside' }), rein), 60);   /* 49: erst zeigen, WO das Haus steht */
+        rein(); };
       box.querySelectorAll('[data-lwst]').forEach(b => b.onclick = () => { safe(() => LW.stelle(d.id, b.dataset.lwst)); window.SND && safe(() => SND.play('klick')); sig = ''; draw(); });   // 28-STELLE
       box.querySelectorAll('[data-foe]').forEach(b => b.onclick = () => { if (b.disabled) return; safe(() => FOERDER.act(d.id, b.dataset.foe)); window.SND && safe(() => SND.play('klick')); sig = ''; draw(); });   // 29-FOERDER
       const bigL = box.querySelector('.kf-big'); if (bigL) bigL.appendChild(portrait(d.look, d.moodKey, 0, d));
