@@ -97,6 +97,9 @@ create table if not exists fogwick.bremse (
   n        integer not null,
   primary key (topf, fenster)
 );
+create table if not exists fogwick.diagnose (                -- siehe fogwick.diagnose_an(): nur NAMEN von Kopfzeilen, nie Werte
+  nr bigint generated always as identity primary key, namen text[], xff_stellen integer, zeit timestamptz
+);
 create table if not exists fogwick.salz (tag date primary key, wert uuid not null default gen_random_uuid());
 
 alter table fogwick.profile   enable row level security;
@@ -107,6 +110,7 @@ alter table fogwick.fassungen enable row level security;
 alter table fogwick.geloescht enable row level security;
 alter table fogwick.codes     enable row level security;
 alter table fogwick.bremse    enable row level security;
+alter table fogwick.diagnose  enable row level security;
 alter table fogwick.salz      enable row level security;
 
 -- ---------- innere Helfer (nicht über die API erreichbar) ----------
@@ -127,18 +131,31 @@ language sql immutable set search_path = '' as $$
   select btrim(left(btrim(regexp_replace(coalesce(p, ''), '[\u0001-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]', '', 'g')), p_max)) $$;
 
 -- Zähler je Zeitfenster. true = noch erlaubt (und gezählt)
-create or replace function fogwick.bremsen(p_topf text, p_max integer, p_sek integer) returns boolean
+--   p_menge: statt 1 z. B. KB. Gesamtzähler „alarm:…“ sperren nie jemanden aus (sonst könnte einer alle aussperren), sie sind nur zum Nachsehen: fogwick.lage()
+create or replace function fogwick.bremsen(p_topf text, p_max integer, p_sek integer, p_menge integer default 1) returns boolean
 language plpgsql set search_path = '' as $$
 declare v_n integer;
 begin
   insert into fogwick.bremse as b (topf, fenster, n)
-    values (p_topf, to_timestamp(floor(extract(epoch from now()) / p_sek) * p_sek), 1)
-    on conflict (topf, fenster) do update set n = b.n + 1 returning n into v_n;
+    values (p_topf, to_timestamp(floor(extract(epoch from now()) / p_sek) * p_sek), p_menge)
+    on conflict (topf, fenster) do update set n = least(b.n::bigint + p_menge, 2000000000)::integer returning n into v_n;
   return v_n <= p_max;
 end $$;
 create or replace function fogwick.gezaehlt(p_topf text, p_sek integer) returns integer
 language sql stable set search_path = '' as $$
   select coalesce((select n from fogwick.bremse where topf = p_topf and fenster = to_timestamp(floor(extract(epoch from now()) / p_sek) * p_sek)), 0) $$;
+
+-- Welche Kopfzeilen schickt der echte Server? Nur Namen, keine Werte. So prüfen:
+--   select fogwick.diagnose_an();   → im Spiel einmal irgendeinen Code eingeben   → select * from fogwick.diagnose;
+-- Gebraucht wird cf-connecting-ip. Fehlt es, zählt der letzte Eintrag von x-forwarded-for. Der nächste Aufruf füllt die Zeile, danach ist es wieder aus.
+create or replace function fogwick.kopfzeilen() returns text[]
+language plpgsql stable set search_path = '' as $$
+begin
+  return array(select k from jsonb_object_keys(nullif(current_setting('request.headers', true), '')::jsonb) k order by k);
+exception when others then return null;
+end $$;
+create or replace function fogwick.diagnose_an() returns void
+language sql volatile set search_path = '' as $$ delete from fogwick.diagnose; insert into fogwick.diagnose (namen) values (null) $$;
 
 -- Kurzzeit-Kennung der Leitung: gesalzener Hash, das Salz wechselt täglich und wird danach gelöscht. Die Adresse selbst wird nie gespeichert.
 create or replace function fogwick.leitung() returns text
@@ -146,7 +163,10 @@ language plpgsql set search_path = '' as $$
 declare h jsonb; ip text; w uuid;
 begin
   begin h := nullif(current_setting('request.headers', true), '')::jsonb; exception when others then h := null; end;
-  ip := btrim(coalesce(h ->> 'cf-connecting-ip', split_part(h ->> 'x-forwarded-for', ',', 1), ''));
+  if exists (select 1 from fogwick.diagnose where namen is null) then
+    update fogwick.diagnose set namen = coalesce(fogwick.kopfzeilen(), '{}'), xff_stellen = cardinality(string_to_array(h ->> 'x-forwarded-for', ',')), zeit = now() where namen is null; end if;
+  -- Vordere Einträge von x-forwarded-for kann der Aufrufer selbst erfinden, nur den letzten setzt der Server davor
+  ip := btrim(coalesce(nullif(btrim(h ->> 'cf-connecting-ip'), ''), split_part(h ->> 'x-forwarded-for', ',', -1), ''));
   if ip = '' then return null; end if;
   begin   -- IPv6: ein Anschluss hat ein ganzes /64
     if family(ip::inet) = 6 then ip := host(network(set_masklen(ip::inet, 64))); end if;
@@ -190,15 +210,40 @@ begin
   return r;
 end $$;
 
--- Bremse gegen Durchprobieren: 10 Fehlversuche je Leitung und 10 Minuten, 3000 insgesamt je Stunde (bei 32^8 Codes)
+-- Bremse gegen Durchprobieren: 10 Fehlversuche je Leitung und 10 Minuten. Keine Gesamtsperre: bei 32^8 = 1,1 Billionen Codes, die 10 Minuten leben,
+-- bräuchte selbst ein Netz aus 10.000 Leitungen (600.000 Versuche je Stunde) bei 100 offenen Codes im Schnitt rund 2 Jahre für einen Treffer.
 create or replace function fogwick.raten_zu(p_leitung text) returns boolean
 language sql stable set search_path = '' as $$
-  select fogwick.gezaehlt('rat:alle', 3600) >= 3000 or (p_leitung is not null and fogwick.gezaehlt('rat:' || p_leitung, 600) >= 10) $$;
+  select p_leitung is not null and fogwick.gezaehlt('rat:' || p_leitung, 600) >= 10 $$;
 create or replace function fogwick.raten_fehl(p_leitung text) returns void
 language plpgsql set search_path = '' as $$
 begin
-  perform fogwick.bremsen('rat:alle', 3000, 3600);
+  perform fogwick.bremsen('alarm:rat', 0, 3600);
   if p_leitung is not null then perform fogwick.bremsen('rat:' || p_leitung, 10, 600); end if;
+end $$;
+
+-- Nachsehen, was los ist (nur im SQL-Editor): Füllstand und Gesamtzähler der laufenden Stunde
+create or replace function fogwick.lage() returns jsonb
+language sql stable set search_path = '' as $$
+  select jsonb_build_object('profile', (select count(*) from fogwick.profile), 'staedte', (select count(*) from fogwick.staedte),
+    'mb_daten', (select round(coalesce(sum(groesse), 0) / 1048576.0, 1) from fogwick.fassungen), 'mb_platte', round(pg_total_relation_size('fogwick.fassungen') / 1048576.0, 1),
+    'neue_profile_stunde', fogwick.gezaehlt('alarm:neu', 3600), 'fehlversuche_stunde', fogwick.gezaehlt('alarm:rat', 3600), 'hochgeladen_kb_stunde', fogwick.gezaehlt('alarm:kb', 3600)) $$;
+
+-- Platz schaffen in einem Profil: frühere Fassungen weglassen, älteste zuerst. Nie eine aktuelle Fassung, also auch nie eine aufgehobene Kopie
+-- (die ist eine eigene Stadt und vielleicht das Einzige, was von einem Stand übrig ist). Reicht das nicht, sagt fw_hoch „viele“ und der Spieler entscheidet.
+create or replace function fogwick.platz(p_profil uuid, p_max bigint, p_neu integer) returns boolean
+language plpgsql set search_path = '' as $$
+declare v bigint; x record;
+begin
+  select coalesce(sum(f.groesse), 0) + p_neu into v from fogwick.fassungen f join fogwick.staedte t on t.id = f.stadt where t.profil = p_profil;
+  if v <= p_max then return true; end if;
+  -- erst rechnen, dann löschen: wird trotzdem abgelehnt, bleibt alles, wie es war
+  if v - (select coalesce(sum(f.groesse), 0) from fogwick.fassungen f join fogwick.staedte t on t.id = f.stadt where t.profil = p_profil and f.version < t.version) > p_max then return false; end if;
+  for x in select f.stadt, f.version, f.groesse from fogwick.fassungen f join fogwick.staedte t on t.id = f.stadt where t.profil = p_profil and f.version < t.version order by f.zeit loop
+    delete from fogwick.fassungen where stadt = x.stadt and version = x.version; v := v - x.groesse;
+    if v <= p_max then return true; end if;
+  end loop;
+  return false;
 end $$;
 
 -- Aufräumen: Profile, die 24 Monate niemand benutzt hat, und Kurzzeit-Daten. Noch NICHT geplant. Später z. B.:
@@ -226,7 +271,8 @@ begin
   g := fogwick.wer(p_key);
   if g.id is not null then return jsonb_build_object('ok', true, 'name', (select name from fogwick.profile where id = g.profil)); end if;
   l := fogwick.leitung();
-  if not fogwick.bremsen('neu:alle', 300, 3600) or (l is not null and (not fogwick.bremsen('neu:' || l, 5, 3600) or not fogwick.bremsen('neut:' || l, 15, 86400))) then return fogwick.nein('bald'); end if;
+  perform fogwick.bremsen('alarm:neu', 0, 3600);
+  if l is not null and not fogwick.bremsen('neu:' || l, 3, 86400) then return fogwick.nein('bald'); end if;
   delete from fogwick.bremse where fenster < now() - interval '1 day'; delete from fogwick.salz where tag < current_date; delete from fogwick.codes where bis < now();
   insert into fogwick.profile (name, bild, ab14) values (v_name, p_bild, p_ab14) returning id into v_id;
   perform fogwick.freundcode_neu(v_id);
@@ -255,19 +301,29 @@ begin
 end $$;
 
 -- Stadt sichern.
+-- Grenzen (gratis sind 500 MB Datenbank) und warum normales Spielen sie nie berührt. Gemessen: 300 Leute = 240 KB, 450 Leute = 405 KB,
+-- 900 Leute frisch gebaut = 256 KB, nach 44 Spieltagen = 1,09 MB (Beziehungen wachsen mit und flachen dann ab).
+--   · je Stadt 2 MB gepackt. 1 MB wäre zu knapp: genau die alten, großen Lieblingsstädte würden irgendwann nicht mehr gesichert.
+--   · je Profil 12 MB: 4 Städte + Kreativstadt mit 450 Leuten und je 3 Fassungen = 6 MB. Selbst 5 Städte zu je 2 MB passen; dann werden zuerst
+--     frühere Fassungen weggelassen (fogwick.platz), nie eine aktuelle.
+--   · je Stadt 90 Mal und je Profil 240 Mal je Stunde: das Spiel sichert alle 5 Minuten (12 Mal) und beim Weggehen, dazwischen immer mindestens
+--     45 Sekunden (höchstens 80 Mal). Zwei Geräte mit zwei Städten: höchstens 160 Mal je Profil.
+--   · je Leitung 800 MB am Tag: zwei Geräte, 16 Stunden, je 1,1 MB alle 5 Minuten = 422 MB. Üblich (2 Stunden, 250 KB) sind 6 MB.
+--   · neue Profile 3 am Tag je Leitung: von einem Anschluss kommen so höchstens 36 MB am Tag dazu statt 360.
+--   · ab 330 MB insgesamt keine neuen Städte, ab 370 MB kein Hochladen mehr. Auf den Geräten läuft alles weiter.
 --   p_basis   = Fassung, auf der dieses Gerät aufbaut (0 = neu)
 --   p_bekannt = Prüfsummen eigener Versuche ohne Antwort: ist die aktuelle Fassung eine davon, war es unser eigener abgerissener Versuch
 --   p_trotz   = vom Spieler gesehene fremde Fassung, die zur Kopie werden soll; nur gültig, wenn sie noch die aktuelle ist
 create or replace function public.fw_hoch(p_key text, p_id uuid, p_name text, p_farbe integer, p_sorte text, p_archiv boolean, p_basis integer, p_bekannt text[],
   p_trotz integer, p_kopie text, p_sha text, p_dsha text, p_kopf jsonb, p_daten text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare g fogwick.geraete; s fogwick.staedte; f record; d bytea; v_kopf jsonb; v_name text := fogwick.sauber(p_name, 20); v_neu boolean := false; v_n integer; v_summe bigint; v_alle bigint; v_kopie uuid; v_ver integer;
+declare g fogwick.geraete; s fogwick.staedte; f record; d bytea; v_kopf jsonb; v_name text := fogwick.sauber(p_name, 20); v_neu boolean := false; v_n integer; v_alle bigint; v_kopie uuid; v_ver integer; v_kb integer; l text; v_dazu integer := 0;
 begin
   g := fogwick.wer(p_key); if g.id is null then return fogwick.nein('schluessel'); end if;
   if p_id is null or v_name = '' or p_farbe is null or p_farbe not between 0 and 9 or p_sorte is null or p_sorte not in ('stadt', 'kreativ') or p_basis is null or p_basis < 0
      or p_sha is null or p_sha !~ '^[0-9a-f]{64}$' or p_dsha is null or p_dsha !~ '^[0-9a-f]{64}$' or p_kopf is null or jsonb_typeof(p_kopf) <> 'object' or p_daten is null
      or coalesce(cardinality(p_bekannt), 0) > 12 then return fogwick.nein('eingabe'); end if;
-  if char_length(p_daten) > 2000000 then return fogwick.nein('gross'); end if;                     -- 1,5 MB gepackt
+  if char_length(p_daten) > 2796204 then return fogwick.nein('gross'); end if;                     -- 2 MB als Base64
   perform 1 from fogwick.profile where id = g.profil for update;                                   -- je Profil immer nur ein Schreiber
   g := fogwick.wer(p_key); if g.id is null then return fogwick.nein('schluessel'); end if;         -- inzwischen abgemeldet oder umgezogen
   select * into s from fogwick.staedte where id = p_id;
@@ -281,19 +337,24 @@ begin
     if exists (select 1 from fogwick.geloescht where id = p_id) then return fogwick.nein('weg'); end if;
     v_neu := true;
   end if;
-  if not fogwick.bremsen('hoch:' || p_id, 20, 3600) or not fogwick.bremsen('hochp:' || g.profil, 90, 3600) then
+  v_kb := char_length(p_daten) * 3 / 4096 + 1; l := fogwick.leitung(); perform fogwick.bremsen('alarm:kb', 0, 3600, v_kb);
+  if l is not null and not fogwick.bremsen('kb:' || l, 819200, 86400, v_kb) then return fogwick.nein('bald', jsonb_build_object('warte', 86400 - (extract(epoch from now())::bigint % 86400))); end if;
+  if not fogwick.bremsen('hoch:' || p_id, 90, 3600) or not fogwick.bremsen('hochp:' || g.profil, 240, 3600) then
     return fogwick.nein('bald', jsonb_build_object('warte', 3600 - (extract(epoch from now())::bigint % 3600))); end if;
   begin d := decode(p_daten, 'base64'); exception when others then return fogwick.nein('daten'); end;
   if length(d) < 40 or encode(sha256(d), 'hex') <> p_dsha then return fogwick.nein('daten'); end if;   -- halb angekommen: nichts ändern
 
   select coalesce(sum(groesse), 0) into v_alle from fogwick.fassungen;                              -- gratis sind 500 MB; Rest bleibt Luft fürs Aufräumen der Datenbank
   if v_alle > (case when v_neu then 330 else 370 end) * 1048576::bigint then return fogwick.nein('voll'); end if;
-  select coalesce(sum(x.groesse), 0) into v_summe from fogwick.fassungen x join fogwick.staedte t on t.id = x.stadt where t.profil = g.profil;
-  if v_summe + length(d) > 24 * 1048576 then return fogwick.nein('viele'); end if;
   if v_neu or p_trotz = s.version then
     select count(*) into v_n from fogwick.staedte where profil = g.profil;
     if v_n >= (case when coalesce(p_archiv, false) or not v_neu then 30 else 16 end) then return fogwick.nein('viele'); end if;
   end if;
+
+  if not v_neu then   -- eine Kopie des anderen Stands braucht auch Platz
+    if s.version <> p_basis and not (f.sha = any (coalesce(p_bekannt, '{}'))) then v_dazu := (select groesse from fogwick.fassungen where stadt = s.id and version = s.version); end if;
+  end if;
+  if not fogwick.platz(g.profil, 12 * 1048576, length(d) + v_dazu) then return fogwick.nein('viele'); end if;
 
   v_kopf := jsonb_build_object('v', fogwick.zahl(p_kopf, 'v', 9999), 'day', fogwick.zahl(p_kopf, 'day', 9999999), 'pop', fogwick.zahl(p_kopf, 'pop', 999999),
     'kap', fogwick.zahl(p_kopf, 'kap', 99), 'frei', fogwick.zahl(p_kopf, 'frei', 1), 'bau', fogwick.zahl(p_kopf, 'bau', 99999999));
@@ -312,7 +373,11 @@ begin
     update fogwick.staedte set version = v_ver, archiv = archiv and coalesce(p_archiv, false) where id = s.id;   -- weitergespielte Kopie wird wieder eine normale Stadt
   end if;
   insert into fogwick.fassungen (stadt, version, sha, dsha, groesse, kopf, geraet, art, daten) values (p_id, v_ver, p_sha, p_dsha, length(d), v_kopf, g.id, g.art, d);
-  delete from fogwick.fassungen where stadt = p_id and version < v_ver - 2;                         -- die letzten 2 früheren Fassungen bleiben
+  -- Zwei frühere Fassungen bleiben: die letzte und eine „von gestern“ (die neueste, die schon 20 Stunden alt ist; gibt es noch keine, die älteste, damit
+  -- sie dahin reifen kann). 20 statt 24, damit auch jemand, der jeden Abend etwas früher spielt, einen frischen Tagesstand hat.
+  delete from fogwick.fassungen where stadt = p_id and version < v_ver - 1 and version <> coalesce(
+    (select max(version) from fogwick.fassungen where stadt = p_id and version < v_ver - 1 and zeit < now() - interval '20 hours'),
+    (select min(version) from fogwick.fassungen where stadt = p_id));
   return jsonb_build_object('ok', true, 'version', v_ver, 'kopie', v_kopie);
 end $$;
 
@@ -322,7 +387,7 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare g fogwick.geraete; r record;
 begin
   g := fogwick.wer(p_key); if g.id is null then return fogwick.nein('schluessel'); end if;
-  if not fogwick.bremsen('runter:' || g.profil, 90, 3600) then return fogwick.nein('bald'); end if;
+  if not fogwick.bremsen('runter:' || g.profil, 120, 3600) then return fogwick.nein('bald'); end if;
   select f.*, s.name, s.farbe, s.sorte into r from fogwick.staedte s join fogwick.fassungen f on f.stadt = s.id and f.version = coalesce(p_version, s.version) where s.id = p_id and s.profil = g.profil;
   if not found then return fogwick.nein('fehlt'); end if;
   return jsonb_build_object('ok', true, 'version', r.version, 'sha', r.sha, 'dsha', r.dsha, 'kopf', r.kopf, 'name', r.name, 'farbe', r.farbe, 'sorte', r.sorte,
@@ -457,6 +522,12 @@ begin
   delete from fogwick.profile where id = g.profil;
   return jsonb_build_object('ok', true);
 end $$;
+
+-- Zeitgrenze: anon darf bei Supabase 3 s je Aufruf. Gemessen am Testrechner: 1,1 MB hoch 0,1 s, 2 MB hoch 0,19 s, 2 MB holen 0,11 s
+-- (die Zeit fürs Übertragen zählt nicht mit). Die kleine Gratis-Maschine kann unter Last vielfach langsamer sein, darum 10 s als Reserve nur für diese zwei.
+-- PostgREST übernimmt diese Einstellung der Funktion vor dem Aufruf in die Transaktion (ab Version 12); ohne das gilt einfach weiter die 3-s-Grenze.
+alter function public.fw_hoch(text, uuid, text, integer, text, boolean, integer, text[], integer, text, text, text, jsonb, text) set statement_timeout = '10s';
+alter function public.fw_runter(text, uuid, integer) set statement_timeout = '10s';
 
 -- ---------- Rechte ----------
 revoke all on all tables    in schema fogwick from public, anon, authenticated;
