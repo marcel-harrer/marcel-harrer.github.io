@@ -272,6 +272,15 @@ const TP = new Float32Array(16 * 3);
 function randFarbe(F, T) { const nf = T.nf, hell = 0.2 + F.day * 0.62, sil = F.day > 0.5 ? [0.30, 0.40, 0.42] : [0.10, 0.13, 0.24];
   for (let i = 0; i < 16; i++) { const a = i / 15 * 0.78; TP[i * 3] = (nf[0] * (1 - a) + nf[0] * sil[0] * a * 1.6) * hell; TP[i * 3 + 1] = (nf[1] * (1 - a) + nf[1] * sil[1] * a * 1.6) * hell; TP[i * 3 + 2] = (nf[2] * (1 - a) + nf[2] * sil[2] * a * 1.6) * hell; } }
 const RLIG = [0.62, 0.6, 0.58];
+// Rauch-Stempel: fertige Wölkchen (Größe 0…9, Form 0…5, Dichte 0…5) als Liste [dx, dy, Ton 0 Schatten / 1 Mitte / 2 Licht] – einmal gerechnet, dann nur noch kopiert
+const STP = new Map(), sz = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+function stempel(gr, form, stufe, links) { const key = ((gr * 6 + form) * 6 + stufe) * 2 + (links < 0 ? 0 : 1); let S = STP.get(key); if (S) return S;
+  const R = 1.4 + gr * 0.5, dicht = stufe >= 5 ? 9 : (stufe + 0.5) / 4.3, m = new Map();
+  for (let b = 0; b < 3; b++) { const bx = Math.round((sz(form, b) - 0.5) * R * 1.5 + (b - 1) * R * 0.55), by = Math.round((sz(form, b + 7) - 0.5) * R * 0.9 - (b === 1 ? R * 0.35 : 0)), r = R * (b === 1 ? 1 : 0.72), r2 = r * r, ri = Math.ceil(r);
+    for (let y = -ri; y <= ri; y++) for (let x = -ri; x <= ri; x++) { const dd = x * x + y * y * 1.25; if (dd > r2) continue; const X = bx + x, Y = by + y; if (bay(X + 64, Y + 64) >= dicht * (1.15 - dd / r2 * 0.45)) continue;
+      const lage = (x * links * -0.55 - y * 0.85) / r; m.set((Y + 64) * 128 + X + 64, lage > 0.28 ? 2 : lage < -0.32 ? 0 : 1); } }
+  S = new Int8Array(m.size * 3); let q2 = 0; for (const [k2, t] of m) { S[q2++] = (k2 % 128) - 64; S[q2++] = ((k2 / 128) | 0) - 64; S[q2++] = t; }
+  STP.set(key, S); return S; }
 G36.welt = function (api) { const t0 = performance.now();
   const { fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, F, LKM, FLM, FW4, FH4, merk, LIGHTS, vparts, toScreen } = api, T = F.g36 || tagAt(SIM.S.time), N = W * H;
   const teile = G36.teile;
@@ -316,15 +325,14 @@ G36.welt = function (api) { const t0 = performance.now();
         for (let x = Math.max(0, Math.ceil(x0 - halb)); x <= Math.min(VW - 1, x0 + halb); x++) { const e = Math.abs(x - x0) / (halb + 0.01), a = (1 - e * e) * stz, aq = Math.floor(a * 4 + bay(x + cx, y + cy)) * 0.25; if (aq <= 0) continue; const o = y * VW + x; fR[o] += c0 * aq * (0.25 + fR[o]); fG[o] += c1 * aq * (0.25 + fG[o]); fB[o] += c2 * aq * (0.25 + fB[o]); } } } }
   }
   // ---- Rauch: geballte Wölkchen mit Licht- und Schattenseite, lösen sich gerastert auf ----
-  if (teile.rauch) { const am = F.amb, su = F.sun, hl = [am[0] * 1.5 + su[0] * 0.42 + 0.02, am[1] * 1.5 + su[1] * 0.42 + 0.02, am[2] * 1.5 + su[2] * 0.42 + 0.03], sl = [am[0] * 1.25 + su[0] * 0.1 + 0.01, am[1] * 1.25 + su[1] * 0.1 + 0.01, am[2] * 1.3 + su[2] * 0.1 + 0.02], links = A.SUN[0] - A.SUN[1] < 0 ? -1 : 1;
-    for (const p of vparts) { if (p.k !== 'smoke' || p.fog) continue; if (!p.g) p.g = [Math.random(), Math.random(), Math.random(), Math.random()];
+  if (teile.rauch) { const am = F.amb, su = F.sun, links = A.SUN[0] - A.SUN[1] < 0 ? -1 : 1, RF = G36._rf || (G36._rf = new Float32Array(18));
+    for (let g = 0; g < 2; g++) { const grau = g ? 1.0 : 0.82; for (let t = 0; t < 3; t++) { const ton = t * 0.5, g2 = grau * (0.93 + ton * 0.16), q3 = (g * 3 + t) * 3;
+        RF[q3] = (am[0] * 1.25 + su[0] * 0.1 + 0.01 + (am[0] * 0.25 + su[0] * 0.32 + 0.01) * ton) * RLIG[0] * g2; RF[q3 + 1] = (am[1] * 1.25 + su[1] * 0.1 + 0.01 + (am[1] * 0.25 + su[1] * 0.32 + 0.01) * ton) * RLIG[1] * g2; RF[q3 + 2] = (am[2] * 1.3 + su[2] * 0.1 + 0.02 + (am[2] * 0.2 + su[2] * 0.32 + 0.01) * ton) * RLIG[2] * g2; } }
+    for (const p of vparts) { if (p.k !== 'smoke' || p.fog) continue; if (p.g == null) p.g = (Math.random() * 6) | 0;
       const [sx, sy] = toScreen(p.x, p.y, p.z), a = p.t / p.life, px = Math.round(sx - cx), py = Math.round(sy - cy); if (px < -12 || py < -12 || px > VW + 12 || py > VH + 12) continue;
-      const R = (p.steam ? 1.4 : 1.6) + Math.min(1, a * 1.6) * (p.steam ? 2.6 : 3.6), dicht = a < 0.1 ? a / 0.1 + 0.4 : a < 0.6 ? 1.6 : 1.6 - (a - 0.6) / 0.4 * 1.6, grau = p.steam ? 1.0 : 0.72;
-      for (let b = 0; b < 3; b++) { const bxp = px + Math.round((p.g[b] - 0.5) * R * 1.5 + (b - 1) * R * 0.55), byp = py + Math.round((p.g[(b + 1) & 3] - 0.5) * R * 0.9 - (b === 1 ? R * 0.35 : 0)), r = R * (b === 1 ? 1 : 0.72), r2 = r * r, ri = Math.ceil(r);
-        for (let y = -ri; y <= ri; y++) { const Y = byp + y; if (Y < 0 || Y >= VH) continue; for (let x = -ri; x <= ri; x++) { const X = bxp + x; if (X < 0 || X >= VW) continue; const dd = x * x + y * y * 1.25; if (dd > r2) continue;
-            if (bay(X + cx, Y + cy) >= dicht * (1.15 - dd / r2 * 0.45)) continue;
-            const lage = (x * links * -0.55 - y * 0.85) / r, o = Y * VW + X, ton = lage > 0.28 ? 1 : lage < -0.32 ? 0.0 : 0.5, g2 = grau * (0.93 + ton * 0.16);
-            fR[o] = (sl[0] + (hl[0] - sl[0]) * ton) * RLIG[0] * g2; fG[o] = (sl[1] + (hl[1] - sl[1]) * ton) * RLIG[1] * g2; fB[o] = (sl[2] + (hl[2] - sl[2]) * ton) * RLIG[2] * g2; merk(o, 1e6); } } } } }
+      const R = (p.steam ? 1.4 : 1.6) + Math.min(1, a * 1.6) * (p.steam ? 2.6 : 3.6), dicht = a < 0.1 ? a / 0.1 + 0.4 : a < 0.6 ? 1.6 : 1.6 - (a - 0.6) / 0.4 * 1.6;
+      const S = stempel(Math.min(9, Math.round((R - 1.4) * 2)), p.g, dicht >= 1.15 ? 5 : Math.max(0, Math.min(4, (dicht * 4.3) | 0)), links), q0 = p.steam ? 9 : 0;
+      for (let k = 0; k < S.length; k += 3) { const X = px + S[k], Y = py + S[k + 1]; if (X < 0 || Y < 0 || X >= VW || Y >= VH) continue; const o = Y * VW + X, q3 = q0 + S[k + 2] * 3; fR[o] = RF[q3]; fG[o] = RF[q3 + 1]; fB[o] = RF[q3 + 2]; } } }   // ohne Merker: die feine Ebene übernimmt den Rauch über ihren Farbabgleich (Prozessor und Grafikkarte gleich)
   const ms = performance.now() - t0; G36.ms.welt = G36.ms.welt * 0.95 + ms * 0.05; G36.ms.letzt = ms; G36.ms.n++;
 };
 // Nebel-Durchgang (render.js fogPass): Faktor für den alten, weichen Nebel
