@@ -382,7 +382,7 @@ function nahWorld(fullF) {
     for (let x = 0; x < VW; x++) {
       const q = x + offx, o = o0 + x, wx = x + cx, oc = o - ocD; if (x === 0 || !(wx & 63)) { c = VT[crow + (wx >> 6)]; neu = fullF || !!(c && (c.dv || c.da)); }
       const mk = MASK[o] | (NOF[o] << 2) | (VM ? VM[o] << 3 : 0) | (RO && RO[wrow + x] ? 64 : 0);
-      let sw = 0, swf = 1; if (SWB) { sw = SWB[o]; if (sw) { const zc = SWZ[o]; if (zc) { swf = SWT[zc]; if (zc > 3) sw = 0; else if (sw & 255) sw = ((sw & 0xffffff00) | Math.max(1, ((sw & 255) * swf) | 0)) >>> 0; } else if (NOF[o]) sw = 0; } }   /* 36-GRAFIK Bodennebel 2: wirksamer Wert dieses Punkts (Figuren nach Höhe) */
+      let sw = 0, swf = 1; if (SWB) { sw = SWB[o]; if (sw) { const fgM = MASK[o] === 1, zc = fgM ? 0 : SWZ[o];   /* 45-NEBEL: hinter fein gezeichneten Figuren liegt Boden – voller Nebel bis an die Figur heran */ if (zc) { swf = SWT[zc]; if (zc > 3) sw = 0; else if (sw & 255) sw = ((sw & 0xffffff00) | Math.max(1, ((sw & 255) * swf) | 0)) >>> 0; } else if (NOF[o] && !fgM) sw = 0; } }   /* 36-GRAFIK Bodennebel 2: wirksamer Wert dieses Punkts (Figuren nach Höhe) */
       if (!neu && LV[oc] !== 0 && BD[bdr + (q >> 2)] === 0 && fR[o] === QR[o] && fG[o] === QG[o] && fB[o] === QB[o] && mk === QM[o] && sw === QS[o] && (!sw || QV[o] === swv) && QZ[o] === (gzn & 255)) continue;   // nichts geändert → fertige Punkte bleiben
       if (merk) { QR[o] = fR[o]; QG[o] = fG[o]; QB[o] = fB[o]; QM[o] = mk; QS[o] = sw; QV[o] = swv; QZ[o] = gzn & 255; }
       if (mk & 64) { const f0 = oy * OW + x * K; for (let s = 0; s < KK; s++) B[f0 + (s >> KS) * OW + (s & K1)] = 0; continue; }

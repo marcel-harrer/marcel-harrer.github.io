@@ -66,7 +66,7 @@ uniform vec3 uSC[9]; uniform vec3 uSA, uSZK, uSTP; uniform vec4 uSP;   /* uSA = 
 uniform vec2 uSQ;
 vec4 swMix(vec3 e, vec3 g, float z, vec3 la, float w) {
   e -= z * uSZK; vec3 a = vec3(0.0); ivec3 q = ivec3(0);
-  for (int L = 0; L < 3; L++) if (e[L] > 0.0) { q[L] = g[L] > uSQ.y ? 2 : g[L] < uSQ.x ? 0 : 1; a[L] = e[L] <= uSP.w && q[L] != 2 ? uSP.x : uSA[q[L]]; }
+  for (int L = 0; L < 3; L++) if (e[L] > 0.0) { q[L] = 1; a[L] = e[L] <= uSP.w ? uSA.x : e[L] <= uSP.w * 2.0 ? uSA.y : e[L] <= uSP.w * 3.5 ? uSA.z : uSP.x; }   /* 45-NEBEL: ein Ton je Lage, vier Stufen zum Rand (wie swMix in grafik36.js) */
   if (a.x + a.y + a.z == 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
   float A = 1.0 - (1.0 - a.x) * (1.0 - a.y) * (1.0 - a.z); if (A > uSP.y) a *= uSP.y / A;
   float KD = uSP.z + (1.0 - uSP.z) * w, v = 1.0 - w, E = 1.0; vec3 c = vec3(0.0), t = uSTP * w + la * v;
@@ -110,7 +110,8 @@ void main() {
   int nofz = int(texelFetch(tNOF, p, 0).r * 255.0 + 0.5), zc = uSW == 1 ? nofz & 7 : 0; bool nofB = uSW == 1 ? nofz >= 128 : nofz > 0;
   float fd = fg.r; if (fd <= 0.003 || nofB) fd = 0.0;
   vec4 m = vec4(0.0, 0.0, 0.0, 1.0); float sf = 0.0;
-  if (uSW == 1 && zc < 4 && (zc > 0 || !nofB)) { vec4 ce = texelFetch(tSW, ivec3(p, 0), 0);
+  bool figM = mk > 0.002 && mk < 0.006; if (figM) zc = 0;   /* 45-NEBEL: hinter fein gezeichneten Figuren liegt Boden – voller Nebel bis an die Figur heran (kein freier Rand) */
+  if (uSW == 1 && zc < 4 && (zc > 0 || !nofB || figM)) { vec4 ce = texelFetch(tSW, ivec3(p, 0), 0);
     if (ce.r + ce.g + ce.b > 0.0) {
       vec2 uv = floor((vec2(float(X2), float(Y2)) + 0.5) / float(K) * 2.0) * 0.5 + 0.25 - 0.5, fl2 = floor(uv), fr = uv - fl2; ivec2 mx = ivec2(uView.x - 1, uView.y - 1), i0 = clamp(ivec2(fl2), ivec2(0), mx), i1 = clamp(ivec2(fl2) + 1, ivec2(0), mx);
       float w00 = (1.0 - fr.x) * (1.0 - fr.y), w10 = fr.x * (1.0 - fr.y), w01 = (1.0 - fr.x) * fr.y, w11 = fr.x * fr.y;

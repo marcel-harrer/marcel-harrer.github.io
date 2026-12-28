@@ -441,6 +441,7 @@ body.mo-foto #mo-fbar{display:flex}
       const bob = d.st === 'sleep' ? 0 : Math.round(Math.sin(d.ph * 2.2) * 0.5), kind = d.st === 'sleep' ? d.sex + 's' : d.sex, im = A().tint(A().duck(kind, d.right), lt);
       x.fillStyle = wc + '0.45)'; const wl = 2 + Math.round((Math.sin(tk * 3 + d.ph) + 1) * 1.5); x.fillRect(X - 5 - wl, Y + 2, 2, 1); x.fillRect(X + 4 + wl, Y + 2, 2, 1); x.fillStyle = wc + '0.28)'; x.fillRect(X - 6, Y + 3, 13, 1);
       x.drawImage(im, X - 5 + (d.peck > 0 ? (d.right ? 1 : -1) : 0), Y - 4 + bob + (d.peck > 0 ? 1 : 0));
+      /* 45-NEBEL: die Ente schaut aus dem Bodennebel heraus, nur an der Wasserlinie zieht ein Hauch darüber */ if (window.G36 && G36.nebelBei) { const na = G36.nebelBei(X, Y + 2); if (na > 0.01 && G36.sw.css) { x.fillStyle = G36.sw.css; x.globalAlpha = Math.min(0.5, na * 1.6); x.fillRect(X - 6, Y + 2, 13, 2); x.globalAlpha = Math.min(0.3, na); x.fillRect(X - 4, Y + 1, 9, 1); x.globalAlpha = 1; } }
       for (const k of d.kids) { const [kx, ky] = ts(k.x, k.y, 0), KX = Math.round(kx - ox), KY = Math.round(ky - oy); x.fillStyle = wc + '0.3)'; x.fillRect(KX - 2, KY + 2, 5, 1); x.drawImage(A().tint(A().duck('kuek', k.right), lt), KX - 2, KY - 2 + Math.round(Math.sin(tk * 4 + k.x) * 0.5)); }
     }
     // Brotkrumen
