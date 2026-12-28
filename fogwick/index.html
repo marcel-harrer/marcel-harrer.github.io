@@ -86,7 +86,9 @@
   <button class="x" type="button" data-close><i data-ico="x"></i></button>
   <h2 id="hCities" data-i="cities"></h2>
   <p id="citiesHint" class="note" hidden></p>
+  <div id="onOben"></div><!-- 38-ONLINE -->
   <div id="tList" class="tlist"></div>
+  <div id="onUnten"></div><!-- 38-ONLINE -->
   <button id="bKrea" class="mbtn" type="button" hidden><i data-ico="house"></i><span data-i="krea"></span></button><!-- 34-KREATIV -->
 </section>
 <section id="pRen" class="panel" role="dialog" aria-modal="true" aria-labelledby="hRen" data-back="pCities" hidden>
@@ -100,6 +102,12 @@
   <h2 id="hAsk"></h2>
   <p id="askTxt" class="note"></p>
   <div class="askrow"><button id="bAskNo" class="mbtn" type="button"><span data-i="cancel"></span></button><button id="bAskYes" class="mbtn warn" type="button"></button></div>
+</section>
+
+<section id="pOn" class="panel" role="dialog" aria-modal="true" aria-labelledby="hOn" data-back="pCities" hidden><!-- 38-ONLINE: Inhalt aus online.js -->
+  <button class="x" type="button" data-close><i data-ico="x"></i></button>
+  <h2 id="hOn"></h2>
+  <div id="onInhalt"></div>
 </section>
 
 <section id="pSet" class="panel" role="dialog" aria-modal="true" aria-labelledby="hSet" hidden>
@@ -152,6 +160,8 @@
 <script src="intro.js?v=12280500"></script>
 <script src="spiel/js/edition.js?v=12280500"></script><!-- 34-KREATIV: Demo erkennen -->
 <script src="spiel/js/speicher.js?v=12280500"></script><!-- 32-SPEICHER: Städte-Menü liest gepackte Stände -->
+<script src="spiel/js/online-sync.js?v=12280500"></script><!-- 38-ONLINE -->
 <script src="menu.js?v=12280500"></script>
+<script src="online.js?v=12280500"></script><!-- 38-ONLINE -->
 </body>
 </html>
