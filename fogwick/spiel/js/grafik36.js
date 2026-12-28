@@ -285,9 +285,7 @@ G36.licht = function (F, time) { const tl = G36.teile; if (!tl.farbe && !tl.rand
     { const hl = (F.amb[0] + F.amb[1] + F.amb[2]) / 3 + F.sunI * 0.1; F.spiegel = [hl * 0.2 + F.amb[0] * 0.08, hl * 0.42 + F.amb[1] * 0.08, hl * 0.5 + F.amb[2] * 0.1];   /* Wasser: türkiser Grundschimmer, nur leicht vom Himmel getönt */
       const gk = 0.3 + F.day * 0.45; F.glanz = [(T.nf[0] * 0.6 + F.sun[0] * 0.12) * gk, (T.nf[1] * 0.6 + F.sun[1] * 0.12) * gk, (T.nf[2] * 0.6 + F.sun[2] * 0.12) * gk]; }   /* Glanzstreifen in Himmelsfarbe (abends Gold/Rosa) */
     k = 'j' + JZA + 'f' + Math.round(F.lamp * 40) + ',' + Math.round(F.emiK * 40) + ',' + Math.round((F.amb[0] + F.amb[1] + F.amb[2]) * 30) + ',' + Math.round(F.spiegel[0] * 60); }
-  G36.nebelAktiv = false; if (tl.nebel && !(window.GQ && GQ.lvl === 'low')) { const fk = 0.25 + 0.75 * clamp(SIM.fogK == null ? 1 : SIM.fogK, 0.2, 1.4), d = T.dunst, m = clamp((d - 0.6) / 0.4, 0, 1), regen = 1 + F.wet * 0.5;   // Herz des Tals (fogK klein) macht ihn dünner
-    KA = fk * d * (1.0 + F.dark * 0.9) * regen; KB = fk * (m * 0.95 + d * 0.1) * regen; G36.nebelAktiv = true; const hell = 0.5 + F.day * 0.62; NF[0] = T.nf[0] * hell; NF[1] = T.nf[1] * hell; NF[2] = T.nf[2] * hell; G36.nebelLk = F.lamp * 0.07;
-    k += 'n' + Math.round(KA * 10) + ',' + Math.round(KB * 10) + ',' + Math.round(NF[0] * 60) + ',' + Math.round(NF[2] * 60); }
+  G36.nebelAktiv = false; SW.an = 0; if (tl.nebel && !(window.GQ && GQ.lvl === 'low')) swLicht(F, T);   /* Bodennebel 2: zieht je Bild, liegt nicht mehr im Welt-Licht */
   if (tl.rand) { randFarbe(F, T); k += 'r' + Math.round(TP[0] * 90) + ',' + Math.round(TP[2] * 90) + ',' + Math.round(TP[45] * 90); }
   F.g36k = k; return F; };
 // Schlagschatten weich: drei Strahlen, leicht gefächert (nur beim Backen). sh = shadow aus render.js
@@ -385,7 +383,7 @@ G36.glitz = function (wx, wy, Tm) { if (wy & 1) return 0; const g = ih(wx >> 5, 
   const u = wx + ((wy * 7) % 13), seg = (u / 7) | 0; if (u - seg * 7 > 3 + (wy & 2)) return 0; const h = ih(seg, wy); if ((h & 255) > 44) return 0;
   const t = ((Tm * 0.35 + ((h >>> 8) & 255) * 0.03) | 0) & 3; if (t > 1) return 0; return ((h >>> 16) & 255) < 14 && t === 0 ? 2 : 1; };
 // Nebel-Durchgang (render.js fogPass): Faktor für den alten, weichen Nebel
-G36.dunstK = () => (G36.nebelAktiv ? 0 : 1);   // der alte weiche Dunst entfällt, solange der neue Bodennebel läuft (Nebelmaschinen, Rauch und Sperr-Nebel bleiben)
+G36.dunstK = () => (G36.nebelAktiv || SW.an ? 0 : 1);   // der alte weiche Dunst entfällt, solange der neue Bodennebel läuft (Nebelmaschinen, Rauch und Sperr-Nebel bleiben)
 G36.weltAn = () => !!G36.teile.rauch;
 
 // ---------- Bodennebel (neuer Entwurf): fest in der Welt, je Welt-Punkt einmal gerechnet und gemerkt, im Welt-Licht zwischengespeichert ----------
@@ -415,4 +413,70 @@ G36.nebel = function (i, bx, by, kd) { let a = NA[i];
   let q = Math.floor(raw * 5 + (bay(bx, by) - 0.5) * 0.18); if (q <= 0) return 0; if (q > 4) q = 4;
   const P = NAPI36, c = ((by >> 2) * P.FW4 + (bx >> 2)) * 3, F = P.FLM, lk = P.lk; NC[0] = NF[0] + F[c] * lk; NC[1] = NF[1] + F[c + 1] * lk; NC[2] = NF[2] + F[c + 2] * lk;
   return q * 0.13; };
+
+// =====================================================================================================================
+// Bodennebel 2 (Entwurf 28.12.): dünne Schwaden in drei Lagen über dem Boden
+// =====================================================================================================================
+// Drei hauchdünne Nebel-Lagen hängen in fester Höhe (SWZ Punkte) über dem Boden. Jede Lage ist ein fertig gezeichnetes Schwaden-Muster
+// (SWW×SWH, kachelbar, in Welt-Punkten), das langsam und ganzzahlig durch die Welt zieht – nichts flimmert beim Schwenken.
+// Ein Bildpunkt sieht eine Lage nur, wenn seine eigene Höhe darunter liegt: Dächer, Kronen und Schilder schauen heraus, an Wänden
+// schneidet der Nebel entlang der Hauskante ab. Wie viel vom Muster sichtbar wird, entscheidet eine Schwelle aus Ort (Wasser, Wald,
+// Friedhof, Kartenrand mehr; Stadt weniger) und Tageszeit. Je Schwade: helle Oberkante, dünner Körper, unten gerastert auslaufend.
+const SWW = 512, SWH = 256, SWZ = [1, 4, 7], SWV = [[0.45, 0.02], [0.7, -0.03], [1.0, 0.04]];
+const SW = G36.sw = { an: 0, k: 0, ms: 0, c: new Float32Array(27), lk: 0, al: [0.15, 0.21, 0.36], at: 0.12 };
+let SWT = null, SWM = null, swKey = '';
+// Muster je Lage: kachelbares, liegend gestrecktes Wolken-Rauschen. Je Punkt 1 Byte: Höhe (6 Bit, für die Schwelle) und Licht (2 Bit: 0 Unterseite, 1 Körper, 2 Oberkante).
+function swBau() { const T = [], per = (x, y, nx, ny, sd) => { const fx = x * nx / SWW, fy = y * ny / SWH, i = Math.floor(fx), j = Math.floor(fy), u = sm(fx - i), v = sm(fy - j), H = (a, b) => hash(((a % nx) + nx) % nx, ((b % ny) + ny) % ny, sd);
+    return (H(i, j) * (1 - u) + H(i + 1, j) * u) * (1 - v) + (H(i, j + 1) * (1 - u) + H(i + 1, j + 1) * u) * v; };
+  for (let L = 0; L < 3; L++) { const h = new Float32Array(SWW * SWH), sd = 440 + L * 10; let mn = 9, mx = -9;
+    for (let y = 0; y < SWH; y++) for (let x = 0; x < SWW; x++) { const wx = x + (per(x, y, 4, 4, sd + 5) - 0.5) * 26, wy = y + (per(x, y, 6, 5, sd + 6) - 0.5) * 9;
+      const v = per(wx, wy, 5, 14, sd) * 0.5 + per(wx, wy, 12, 30, sd + 1) * 0.28 + per(wx, wy, 30, 44, sd + 2) * 0.22; h[y * SWW + x] = v; if (v < mn) mn = v; if (v > mx) mx = v; }
+    const t = new Uint8Array(SWW * SWH);
+    for (let y = 0; y < SWH; y++) for (let x = 0; x < SWW; x++) { const o = y * SWW + x, v = (h[o] - mn) / (mx - mn), g = h[((y + 3) % SWH) * SWW + x] - h[((y + SWH - 2) % SWH) * SWW + x];
+      t[o] = (Math.min(63, (v * 64) | 0) << 2) | (g > 0.035 ? 2 : g < -0.03 ? 0 : 1); }
+    T.push(t); }
+  return T; }
+// Ort: Nebel-Menge je 4-Punkte-Zelle (0…255), fest in der Welt. Wasser, Wald, Friedhof ziehen ihn an; breite, ruhige Senken dazu.
+function swOrt(P) { const S = SIM.S, k = SIM.terVer + '|' + S.b.length + '|' + (SIM.objs ? SIM.objs.length : 0); if (k === swKey && SWM) return; swKey = k;
+  const MW = SIM.MW, MH = SIM.MH, T = SIM.terrain, n = MW * MH, wa = new Float32Array(n), tr = new Float32Array(n), fr = new Float32Array(n), hs = new Float32Array(n);
+  for (let i = 0; i < n; i++) if (T[i] === 2) wa[i] = 1;
+  for (const o of SIM.objs || []) if ((o.kind === 'pine' || o.kind === 'dead') && o.x >= 0 && o.y >= 0 && o.x < MW && o.y < MH) tr[o.y * MW + o.x] += 1;
+  for (const b of S.b) { const d = G.BDEF[b.t] || {}; if (b.t === 'pine' || b.t === 'forst') tr[b.y * MW + b.x] += 1; else if (b.t === 'friedhof' || b.t === 'chapel') { for (let j = -1; j <= (d.h || 1); j++) for (let i = -1; i <= (d.w || 1); i++) { const x = b.x + i, y = b.y + j; if (x >= 0 && y >= 0 && x < MW && y < MH) fr[y * MW + x] = 1; } } }
+  const box = (a, r, x, y) => { let q2 = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const X = x + i, Y = y + j; if (X >= 0 && Y >= 0 && X < MW && Y < MH) q2 += a[Y * MW + X]; } return q2; };
+  const LO = new Float32Array(n); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) LO[y * MW + x] = Math.max(Math.min(1, box(wa, 1, x, y) / 3.4), Math.min(1, box(tr, 2, x, y) / 9) * 0.75, fr[y * MW + x] * 0.8);
+  const FW4 = P.FW4, FH4 = P.FH4; SWM = new Uint8Array(FW4 * FH4); const Lq = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH ? 0.6 : LO[y * MW + x]);
+  for (let gy = 0; gy < FH4; gy++) for (let gx = 0; gx < FW4; gx++) { const sx = gx * 4 + 2 - P.OX, sy = gy * 4 + 2 - P.OY, X = sy + sx / 2, Y = sy - sx / 2, u = X / 16 - 0.5, v = Y / 16 - 0.5, i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0;
+    const lok = (Lq(i0, j0) * (1 - fu) + Lq(i0 + 1, j0) * fu) * (1 - fv) + (Lq(i0, j0 + 1) * (1 - fu) + Lq(i0 + 1, j0 + 1) * fu) * fv, senke = vnoise(X * 0.0075 + 3, Y * 0.0095, 377);
+    SWM[gy * FW4 + gx] = clamp(0.33 + (senke - 0.5) * 0.22 + lok * 0.2, 0, 1) * 255; } }
+// Licht je Bild: Menge und Farben (Körper kb, Oberkante kr; je Lage etwas heller)
+function swLicht(F, T) { const fk = 0.6 + 0.4 * clamp(SIM.fogK == null ? 1 : SIM.fogK, 0.2, 1.4), k = fk * T.dunst * (1 + F.dark * 1.0) * (1 + F.wet * 0.35); SW.k = k; if (k < 0.04) return; SW.an = 1;
+  const nf = T.nf, am = F.amb, su = F.sun, d = F.day, C = SW.c, mo = [0.035 * F.dark, 0.06 * F.dark, 0.13 * F.dark];   /* mo: Mondschimmer, damit er nachts heller ist als der Boden */
+  for (let L = 0; L < 3; L++) { const g = 0.92 + L * 0.08; for (let c = 0; c < 3; c++) { const o = L * 9 + c;
+      C[o] = (nf[c] * (0.15 + 0.6 * d) + am[c] * (0.55 - 0.3 * d) + mo[c] * 0.4) * g;                      /* Unterseite: kühler, im Schatten */
+      C[o + 3] = (nf[c] * (0.2 + 0.95 * d) + su[c] * 0.2 + am[c] * (0.45 - 0.3 * d) + mo[c] * 0.8) * g;   /* Körper */
+      C[o + 6] = (nf[c] * (0.25 + 0.6 * d) + su[c] * 0.58 + am[c] * (0.25 - 0.15 * d) + mo[c] * 1.5) * g; } }   /* Oberkante: vom Licht getroffen */
+  SW.day = d;
+  SW.lk = F.lamp * 0.2; }
+// Je Bild, nach Welt und Figuren, vor dem Zusammenführen: malt die Schwaden in fR/fG/fB
+G36.schwaden = function (P) { if (!SW.an) return; const t0 = performance.now(); if (!SWT) SWT = swBau(); swOrt(P);
+  const { fR, fG, fB, NOF, KIND, DEP, W, VW, VH, cx, cy, OY, FLM, LKM, FW4, Tm } = P, T0 = SWT[0], T1 = SWT[1], T2 = SWT[2], K = SW.k, C = SW.c, lk = SW.lk, M = SWM, D3 = 1 / 3, AL = SW.al, AT = SW.at;
+  const ox0 = Math.floor(Tm * SWV[0][0]), oy0 = Math.floor(Tm * SWV[0][1]) + SWZ[0], ox1 = Math.floor(Tm * SWV[1][0]) + 173, oy1 = Math.floor(Tm * SWV[1][1]) + 91 + SWZ[1], ox2 = Math.floor(Tm * SWV[2][0]) + 331, oy2 = Math.floor(Tm * SWV[2][1]) + 170 + SWZ[2];
+  const z0 = SWZ[0], z1 = SWZ[1], z2 = SWZ[2], XM = SWW - 1, YM = SWH - 1, FR = 8;
+  for (let y = 0; y < VH; y++) { const by = y + cy, row = by * W + cx, sy2 = 2 * (by - OY), cr = (by >> 2) * FW4;
+    const r0 = ((by + oy0) & YM) * SWW, r1 = ((by + oy1) & YM) * SWW, r2 = ((by + oy2) & YM) * SWW;
+    for (let x = 0, o = y * VW; x < VW; x++, o++) { if (NOF[o]) continue; const i = row + x, kd = KIND[i]; if (!kd) continue;
+      const bx = x + cx, c = cr + (bx >> 2); let am = M[c] * K + LKM[c] * 150; if (am < 20) continue; const thr = am >= 255 ? 0 : (255 - am) | 0;
+      const z = kd === 2 ? (DEP[i] - sy2) * D3 : 0; if (z >= z2) continue;
+      let a0 = 0, a1 = 0, a2 = 0, q0 = 0, q1 = 0, q2 = 0;
+      { const u = (bx - ox2) & XM, h = T2[r2 + u]; if (h > thr) { q2 = h & 3; a2 = h - thr <= FR && q2 !== 2 ? ((u + by) & 1 ? AT : 0) : AL[q2]; } }
+      if (z < z1) { const u = (bx - ox1) & XM, h = T1[r1 + u]; if (h > thr) { q1 = h & 3; a1 = h - thr <= FR && q1 !== 2 ? ((u + by) & 1 ? AT : 0) : AL[q1]; } }
+      if (z < z0) { const u = (bx - ox0) & XM, h = T0[r0 + u]; if (h > thr) { q0 = h & 3; a0 = h - thr <= FR && q0 !== 2 ? ((u + by) & 1 ? AT : 0) : AL[q0]; } }
+      if (a0 + a1 + a2 === 0) continue;
+      const A = 1 - (1 - a0) * (1 - a1) * (1 - a2), cap = am > 130 ? 0.4 + (am - 130) * 0.003 : 0.4; if (A > cap) { const f = cap / A; a0 *= f; a1 *= f; a2 *= f; }
+      const c3 = c * 3, lr = FLM[c3] * lk, lg = FLM[c3 + 1] * lk, lb = FLM[c3 + 2] * lk; let r = fR[o], g = fG[o], b = fB[o];
+      if (a0) { const j = q0 * 3; r += (C[j] + lr - r) * a0; g += (C[j + 1] + lg - g) * a0; b += (C[j + 2] + lb - b) * a0; }
+      if (a1) { const j = 9 + q1 * 3; r += (C[j] + lr - r) * a1; g += (C[j + 1] + lg - g) * a1; b += (C[j + 2] + lb - b) * a1; }
+      if (a2) { const j = 18 + q2 * 3; r += (C[j] + lr - r) * a2; g += (C[j + 1] + lg - g) * a2; b += (C[j + 2] + lb - b) * a2; }
+      fR[o] = r; fG[o] = g; fB[o] = b; } }
+  const ms = performance.now() - t0; SW.ms = SW.ms * 0.95 + ms * 0.05; };
 })();

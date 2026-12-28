@@ -1446,6 +1446,7 @@ function renderIn(dt) {
       for (let y = -1; y <= sh; y++) for (let x = -1; x <= sw; x++) { if (F0(x, y) || !(F0(x - 1, y) || F0(x + 1, y) || F0(x, y - 1) || F0(x, y + 1))) continue; const vx = gbx + x - cx, vy = gby + y - cy; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const o = vy * VW + vx; fR[o] = 2.6; fG[o] = 2.7; fB[o] = 2.9; NOF[o] = 1; } } } }
   if (paintHover && tool) tintTile(paintHover[0], paintHover[1], SIM.canPaint(tool, paintHover[0], paintHover[1]) ? [1.4, 1.2, 0.5] : [1.2, 0.2, 0.2], 0.55, cx, cy, true);
   PR('rain+ghost');
+  if (window.GRAFIK36 && G36.sw && G36.sw.an) { G36.schwaden({ fR, fG, fB, NOF, KIND, DEP, W, VW, VH, cx, cy, OX, OY, FLM, LKM, FW4, FH4, Tm }); PR('g36n'); }   /* 36-GRAFIK: Bodennebel 2 (Schwaden in drei Lagen) */
   // 6) Nebel: Bodennebel, gesperrtes Land, Nebelmaschinen, Rauch
   const fkey = cx + ',' + cy + ',' + fw + ',' + fh; FC.n++;
   if (FC.k !== fkey || FC.buf !== fogD || !(FC.n % ((window.GQ && GQ.fogEvery) || 2))) { FC.k = fkey; FC.buf = fogD;
