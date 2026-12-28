@@ -103,7 +103,7 @@ function staedte() {
 const schauName = () => { const s = L && L.schau && staedte().find(x => x.id === L.schau.stadt); return s ? s.name : 'Fogwick'; };
 
 async function laden() { if (!F.P()) { L = null; punkt(); return null; } const r = await FR.liste(); if (r.ok) { L = r; zeit = Date.now(); punkt(); } else if (r.err === 'schluessel') { L = null; F.abgemeldet(); M.refreshSave(); punkt(); } return r; }
-function punkt() { const n = L ? L.rein.length : 0, b = $('bCities'); if (b) { b.classList.toggle('frruf', n > 0); b.dataset.fr = n; } const s = document.querySelector('.onstreif.frs'); if (s) { const h = API.streif(); if (h !== gezeigt) { const d = document.createElement('div'); d.innerHTML = h; M.paintIcons(d); s.replaceWith(d.firstChild); } gezeigt = h; } }
+function punkt() { const n = L ? L.rein.length : 0, b = $('bCities'); if (b) { b.classList.toggle('frruf', n > 0); b.dataset.fr = n; } const s = document.querySelector('.onstreif.frs'); if (s) { const h = API.streif(); if (h !== gezeigt) { const d = document.createElement('div'); d.innerHTML = h; M.paintIcons(d); s.replaceChildren(...d.firstChild.childNodes); /* Knopf bleibt derselbe, damit kein Tipp verloren geht */ } gezeigt = h; } }
 
 // ---------- Ansichten ----------
 const sichten = {
