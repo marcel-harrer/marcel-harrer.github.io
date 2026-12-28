@@ -46,11 +46,11 @@ let cur = 0, t0 = 0, sure = 0;
 function open(id, refresh) {
   const I = window.SIM && SIM.flInfo && SIM.flInfo(id); if (!I) { if (refresh) ui.close(); return; }
   const S = window.G.S, ex = (window.ui && ui._bm) || null, thumb = ex ? ex.thumb(THUMB[I.typ] || 'park') : '';
-  const au = I.au.length && window.auImg ? '<h3>' + esc(t('s_bi_aus')) + '</h3><div class="klgl kaul">' + I.au.map(a => '<i class="' + (a[1] > 0 ? 'p' : 'm') + '"><span>' + auImg(a[0]) + ' ' + esc(t('s_ak_' + a[0])) + '</span><u>' + (a[1] > 0 ? '+' : '−') + Math.abs(+a[1].toFixed(1)) + ' · ' + esc(L(a[2] + ' Felder', a[2] + ' tiles')) + '</u></i>').join('') + '</div>' + (window.I18N && I18N.de.s_wk_leg ? '<p class="sm mut kwkleg">' + esc(t('s_wk_leg')) + '</p>' : '') : '';   // KLEIN: Legende zur Karten-Ansicht wie bei Gebäuden (ui.js // WIRKUNG)
+  const au = I.au.length && window.auImg ? '<h3>' + esc(t('s_bi_aus')) + '</h3><div class="klgl kaul">' + I.au.map(a => '<i class="' + (a[1] > 0 ? 'p' : 'm') + '"><span>' + auImg(a[0]) + ' ' + esc(t('s_ak_' + a[0])) + '</span><u>' + (a[1] > 0 ? '+' : '−') + String(Math.abs(+a[1].toFixed(1))).replace('.', window.LANG === 'en' ? '.' : ',') /* 48-FEHLER */ + ' · ' + esc(L(a[2] + ' Felder', a[2] + ' tiles')) + '</u></i>').join('') + '</div>' + (window.I18N && I18N.de.s_wk_leg ? '<p class="sm mut kwkleg">' + esc(t('s_wk_leg')) + '</p>' : '') : '';   // KLEIN: Legende zur Karten-Ansicht wie bei Gebäuden (ui.js // WIRKUNG)
   const lines = [L('Größe: {n} von {m} Feldern', 'Size: {n} of {m} tiles').replace('{n}', I.n).replace('{m}', I.max) + (I.alt ? L(' (alter Bestand)', ' (grandfathered)') : ''),
     L('Stufe {l} von 4', 'Level {l} of 4').replace('{l}', I.lv) + (STUFE(I.typ) ? ' · ' + STUFE(I.typ)[I.lv - 1] : '')];
   if (I.up) lines.push(L('Unterhalt: {g} G im Monat', 'Upkeep: {g} G a month').replace('{g}', fmt(I.up)));
-  const fo = I.typ === 'sport' && window.FLAECHE ? FLAECHE.get(id) : null, hs = fo ? fo.hs || 'fussball' : '', kap = +(S.flags && S.flags.kapitel) || 1;   /* SPORT */
+  const fo = I.typ === 'sport' && window.FLAECHE ? FLAECHE.get(id) : null, hs = fo ? fo.hs || 'fussball' : '', kap = window.KREATIV && KREATIV.an ? 3 /* 48-FEHLER */ : +(S.flags && S.flags.kapitel) || 1;   /* SPORT */
   const hsOk = ['fussball'].concat(kap >= 2 ? ['football'] : [], kap >= 3 ? ['baseball'] : []);
   if (fo) lines.push(L('Hauptsport: {s}', 'Main sport: {s}').replace('{s}', HS[hs](L)));
   const hz = window.HOFFELD && HOFFELD.flZeilen(id, I);   // 29-H2: „Bestellt von Hof Hartley 36 (60 %) · …“, Brach-Rest
@@ -93,7 +93,7 @@ const fx = (s, o) => { for (const k in o) s = s.split('{' + k + '}').join(o[k]);
 const sum = a => a.reduce((p, q) => p + q, 0);
 const bName = b => { try { return SIM.bn(b); } catch (e) { return ''; } };
 function plan(typ, a, c, R) { const F = window.FLAECHE; if (!F || !R || !typ || typ === 'campus' || typ === 'beet') return null; const d = F.FLDEF[typ]; if (!d || !d.lvKosten) return null;
-  const S = G.S, kap = +(S.flags && S.flags.kapitel) || 1, maxLv = typ === 'sport' || typ === 'eis' ? Math.min(4, Math.max(2, kap + 1)) : typ === 'markt' && window.HPLATZ ? HPLATZ.maxLv() /* HPLATZ: Einwohner-Grenze */ : 4;
+  const S = G.S, kap = window.KREATIV && KREATIV.an ? 3 /* 48-FEHLER */ : +(S.flags && S.flags.kapitel) || 1, maxLv = typ === 'sport' || typ === 'eis' ? Math.min(4, Math.max(2, kap + 1)) : typ === 'markt' && window.HPLATZ ? HPLATZ.maxLv() /* HPLATZ: Einwohner-Grenze */ : 4;
   const P = k => F.pruefen(typ, a[0], a[1], c[0], c[1], { frei: SIM.flFrei, lvPlus: k });
   const R0 = P(0), lv0 = R0.glv || 1, kMax = Math.max(0, maxLv - lv0), Rf = kMax ? P(kMax) : R0; let k = 0, Rk = R0; while (k < kMax && Rk.erlaubt < Rf.erlaubt) { k++; Rk = k === kMax ? Rf : P(k); }
   const ids = (Rk.gids || []).slice().sort((p, q) => F.get(q).lv - F.get(p).lv), id = ids[0] || 0, f = id && F.get(id), n0 = f ? f.n : Math.min(R0.erlaubt, d.max[0]), lvS = f ? f.lv : 1;
