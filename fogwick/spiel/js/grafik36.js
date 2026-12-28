@@ -196,19 +196,19 @@ G36.strasse = function (G, X, Y, sx, sy, terr, ti, tj, t, GK) {
 // bel = Belichtung, dunst = Bodennebel-Menge, nf = Nebelfarbe
 const K = (t, sonne, sI, himmel, hI, lampe, fenster, bel, dunst, nf) => ({ t, s: lin(sonne).map(v => v * sI), h: lin(himmel).map(v => v * hI), lampe, fenster, bel, dunst, nf: lin(nf) });
 const TAG = [
-  K(0.00, '#6f86c4', 0.30, '#2c3a70', 0.78, 1.15, 1.25, 1.78, 0.55, '#27375e'),   // tiefe Nacht: kaltes Mondlicht, warme Fenster
-  K(0.18, '#7088c4', 0.30, '#2f3e74', 0.80, 1.15, 1.20, 1.78, 0.75, '#2b3c64'),
-  K(0.235, '#c58aa6', 0.55, '#5a6aa4', 0.84, 0.75, 0.90, 1.55, 1.00, '#8e90b4'),  // Morgengrauen
-  K(0.275, '#ffab9c', 1.25, '#8d9cc9', 0.86, 0.28, 0.50, 1.30, 1.00, '#e0c4c8'),  // Morgen: kühl-rosa, Nebel
+  K(0.00, '#6f86c4', 0.34, '#2f3f7c', 0.92, 1.15, 1.25, 1.78, 0.55, '#27375e'),   // tiefe Nacht: kaltes Mondlicht, warme Fenster
+  K(0.18, '#7088c4', 0.34, '#31427e', 0.92, 1.15, 1.20, 1.78, 0.75, '#2b3c64'),
+  K(0.235, '#c58aa6', 0.70, '#5a6aa4', 0.92, 0.75, 0.90, 1.55, 1.00, '#8e90b4'),  // Morgengrauen
+  K(0.275, '#ffb4a2', 1.70, '#8d9cc9', 0.96, 0.28, 0.50, 1.36, 1.00, '#e0c4c8'),  // Morgen: kühl-rosa, Nebel
   K(0.34, '#ffdcb8', 1.85, '#9eb0cc', 0.90, 0.08, 0.32, 1.22, 0.45, '#d8d4d4'),
   K(0.42, '#fff0d6', 2.15, '#9aaec4', 0.92, 0.07, 0.30, 1.20, 0.05, '#c4ced4'),   // Mittag: warm und klar
   K(0.62, '#ffeccc', 2.15, '#98aac2', 0.92, 0.07, 0.30, 1.20, 0.00, '#c8ccd0'),
   K(0.69, '#ffcf8c', 2.35, '#8f97c0', 0.92, 0.14, 0.42, 1.20, 0.10, '#e4c8a4'),   // später Nachmittag
-  K(0.735, '#ffa850', 2.55, '#8a88c2', 0.98, 0.55, 0.85, 1.30, 0.13, '#f4c49c'),  // goldener Abend, blau-violette Schatten
+  K(0.735, '#ffb264', 2.45, '#8688c8', 1.04, 0.55, 0.85, 1.30, 0.13, '#f4c49c'),  // goldener Abend, blau-violette Schatten
   K(0.775, '#ff7a52', 1.35, '#6468b0', 0.80, 0.85, 1.05, 1.36, 0.45, '#b88ca0'),  // Sonnenuntergang
   K(0.815, '#8a7ac0', 0.42, '#3f4f9c', 0.92, 1.10, 1.22, 1.58, 0.60, '#4a5890'),  // blaue Stunde
-  K(0.87, '#6f86c4', 0.30, '#2e3c78', 0.80, 1.15, 1.25, 1.75, 0.55, '#2a3a64'),
-  K(1.00, '#6f86c4', 0.30, '#2c3a70', 0.78, 1.15, 1.25, 1.78, 0.55, '#27375e'),
+  K(0.87, '#6f86c4', 0.34, '#30407e', 0.92, 1.15, 1.25, 1.75, 0.55, '#2a3a64'),
+  K(1.00, '#6f86c4', 0.34, '#2f3f7c', 0.92, 1.15, 1.25, 1.78, 0.55, '#27375e'),
 ];
 G36.TAG = TAG;
 const L3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
