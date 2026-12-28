@@ -44,9 +44,10 @@ const css = document.createElement('style'); css.textContent = `
 .frroll .onh{margin:6px 0 0;font-size:1.02em}.frroll .onh:first-child{margin-top:0}
 .frp{width:48px;height:48px;flex:none;image-rendering:pixelated;background:radial-gradient(#fff6dc,#d8bd84);border:2px solid var(--brass)}.frp.gr{width:96px;height:96px}
 .fr1{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:6px 6px 7px 8px;background:#0003;border:1px solid var(--brass-dk);border-radius:3px}.fr1.neu{background:#4a3214aa;border-color:var(--brass)}
-.fr1>span{flex:1 1 118px;display:flex;flex-direction:column;gap:1px}.fr1 b{font-weight:400;font-size:1.08em;line-height:1.02;overflow-wrap:anywhere}.fr1 small{font:calc(var(--fs)*.84)/1.08 Vt,ui-monospace,monospace;color:#d8c49a}
+.fr1>span{flex:1 1 84px;display:flex;flex-direction:column;gap:1px}.fr1 b{font-weight:400;font-size:1.08em;line-height:1.02;overflow-wrap:anywhere}.fr1 small{font:calc(var(--fs)*.84)/1.08 Vt,ui-monospace,monospace;color:#d8c49a}
 .fr1 .mbtn{flex:none;font-size:1em;min-height:44px;padding:4px 12px;gap:7px;line-height:1.05}.fr1 .chip{flex:none;min-width:44px;width:44px;min-height:44px;padding:0}.fr1 .frz{flex:1 1 100%;display:flex;gap:6px}.fr1 .frz .mbtn{flex:1}
 .frbild{width:100%;height:auto;display:block;image-rendering:pixelated;border:2px solid var(--brass-dk);border-radius:3px}
+.frfuss{display:flex;flex-direction:column;gap:8px}.frfuss .fr1>span{flex-basis:118px}
 .frzwei{display:flex;gap:9px}.frzwei .mbtn{flex:1 1 auto;font-size:1.05em;padding:4px 7px;white-space:normal;line-height:1.05;gap:8px}
 .frkopf{display:flex;align-items:center;gap:14px}.frkopf>div{flex:1;display:flex;flex-direction:column;gap:4px}.frkopf b{font-weight:400;font-size:1.4em;line-height:1.05;color:var(--gold);overflow-wrap:anywhere}
 #frCode{font:inherit;font-size:1.25em;width:100%;padding:8px 12px;border:3px solid #8a6a3a;border-radius:6px;background:#fff8e2;color:#3a2410;text-align:center;letter-spacing:.1em;text-transform:uppercase;user-select:text;-webkit-user-select:text}#frCode::placeholder{color:#b9a57c}
@@ -56,7 +57,7 @@ const css = document.createElement('style'); css.textContent = `
 body.kbd #pFr{top:max(10px,env(safe-area-inset-top));transform:translate(-50%,0)}
 .frqr{display:flex;align-items:center;gap:14px}.frqr canvas{flex:none;width:min(190px,42vw);image-rendering:pixelated;border:3px solid #8a6a3a}.frqr>div{flex:1;display:flex;flex-direction:column;gap:6px}.frqr .ongross{font-size:1.7em;letter-spacing:.03em;white-space:nowrap}
 @media (max-width:430px){.frqr{flex-direction:column;text-align:center}.frqr canvas{width:min(200px,52vw)}}
-@media (max-height:480px) and (min-width:600px){#pFr{width:min(96vw,720px)}#frInhalt{gap:6px}.frbild{width:auto;height:88px;align-self:center}.fr1 .frz{flex:none}.fr1 .frz .mbtn{flex:none}.frzwei .mbtn,#frInhalt .onk .mbtn{min-height:44px}.frp.gr{width:64px;height:64px}.frqr canvas{width:140px}#frInhalt h3{margin-top:2px}.frwahl{display:grid;grid-template-columns:1fr 1fr;gap:6px}}`;
+@media (max-height:480px) and (min-width:600px){#pFr{width:min(96vw,720px)}#frInhalt{gap:6px}.frfuss{flex-direction:row}.frfuss>*{flex:1 1 0}.frfuss .fr1{padding:3px 4px 3px 8px}.frfuss .frzwei{gap:6px}.frfuss .frzwei .mbtn{font-size:1em;padding:4px 5px;gap:6px}.frbild{width:auto;height:88px;align-self:center}.fr1 .frz{flex:none}.fr1 .frz .mbtn{flex:none}.frzwei .mbtn,#frInhalt .onk .mbtn{min-height:44px}.frp.gr{width:64px;height:64px}.frqr canvas{width:140px}#frInhalt h3{margin-top:2px}.frwahl{display:grid;grid-template-columns:1fr 1fr;gap:6px}}`;
 document.head.appendChild(css);
 
 // Kleines Bild: zwei Häuser im Nebeltal, dazwischen Laterne, Bus und Wimpelkette
@@ -115,8 +116,8 @@ const sichten = {
     if (L.sperren.length) h += '<h3 class="onh">' + esc(T('ge')) + '</h3>' + L.sperren.map(x => '<div class="fr1"' + id(x) + '>' + por(x.bild) + '<span><b>' + esc(x.name) + '</b></span>' + knopf('frei', T('frei')) + '</div>').join('');
     const S = L.schau, unklar = !S && !FR.zettel().aus, leer = !h;
     setze(MELD + (leer ? '<img class="frbild" alt="" src="' + talbild() + '">' + hinw(T('leer')) : '<div class="frroll">' + h + '</div>')
-      + '<div class="fr1' + (unklar ? ' neu' : '') + '"><span><b>' + esc(unklar ? T('schauF') : S ? T('schauA', { n: schauName() }) : T('schauN')) + '</b></span>' + knopf('schau', T(unklar ? 'wahl' : 'aend'), '', unklar && !leer ? 'pri' : '') + '</div>'
-      + '<div class="frzwei">' + knopf('add', T('add'), 'plus', 'pri') + knopf('zeig', T('zeig'), 'heart') + '</div>');
+      + '<div class="frfuss"><div class="fr1' + (unklar ? ' neu' : '') + '"><span><b>' + esc(unklar ? T('schauF') : S ? T('schauA', { n: schauName() }) : T('schauN')) + '</b></span>' + knopf('schau', T(unklar ? 'wahl' : 'aend'), '', unklar && !leer ? 'pri' : '') + '</div>'
+      + '<div class="frzwei">' + knopf('add', T('add'), 'plus', 'pri') + knopf('zeig', T('zeig'), 'heart') + '</div></div>');
     const r = inh.querySelector('.frroll'); if (r) r.scrollTop = sc;
   },
   add() { titel(T('addT')); setze(hinw(T('addP')) + '<input id="frCode" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="FOG-7K2M-9Q" aria-label="' + esc(T('addT')) + '">' + MELD + '<div class="onk">' + knopf('such', T('weiter'), 'cont', 'pri') + knopf('liste', T('zurueck')) + '</div>'); const c = merkCode(); if (c) $('frCode').value = fcSchoen(c); },

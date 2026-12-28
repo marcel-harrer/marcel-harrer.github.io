@@ -52,7 +52,8 @@ if (WORKER) {
 async function ruf(url, apikey, fn, args, ms) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms || 12000);
   try {
-    const r = await fetch(url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey, 'Content-Type': 'application/json' }, body: JSON.stringify(args), signal: c.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    const los = () => fetch(url + '/rest/v1/rpc/' + fn, { method: 'POST', headers: Object.assign({ apikey, 'Content-Type': 'application/json' }, ruf.auth ? { Authorization: 'Bearer ' + apikey } : null), body: JSON.stringify(args), signal: c.signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    let r = await los(); if (r.status === 401 && !ruf.auth) { ruf.auth = 1; r = await los(); if (r.status === 401) ruf.auth = 0; }   // neuer Schlüssel (sb_publishable): apikey genügt; will der Server auch Authorization, wird es einmal nachgereicht und gemerkt
     const j = await r.json(); return r.ok && j && typeof j === 'object' && 'ok' in j ? j : { ok: false, err: 'netz', was: String(j && j.message || r.status).slice(0, 200) };
   } catch (e) { return { ok: false, err: 'netz' }; } finally { clearTimeout(t); }
 }
@@ -62,7 +63,7 @@ if (WORKER) return;
 let LS = null; try { LS = window.localStorage; LS.length; } catch (e) { LS = null; }
 const FREI = false;   // SCHALTER: true = für alle sichtbar. Vorher Name und Anschrift in datenschutz.html eintragen und online/schema.sql einspielen.
 const LOKAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);   // Tests am eigenen Rechner reden nie mit der echten Datenbank
-const URL_ = LOKAL ? 'http://127.0.0.1:8106' : 'https://kgwlswqagrxzflypexru.supabase.co', KEY = 'sb_publishable_wn14nncvKE1IY0VLTLI7aw_E0PpxJ5Y';   // öffentlicher Schlüssel
+const URL_ = LOKAL ? 'http://127.0.0.1:8195' : 'https://kgwlswqagrxzflypexru.supabase.co', KEY = 'sb_publishable_wn14nncvKE1IY0VLTLI7aw_E0PpxJ5Y';   // öffentlicher Schlüssel
 const SRC = (document.currentScript && document.currentScript.src) || '', BAU = +((/[?&]v=(\d{8})/.exec(SRC) || [])[1] || 0);   // Spielversion MMTTSSMM
 const SAVE_V = 3;   // wie SAVE_V in sim.js (im Spiel wird der echte Wert gemerkt)
 const K_P = 'fogwick_online', K_ST = 'fogwick_online_st', K_WEG = 'fogwick_online_weg', K_AN = 'fogwick_online_an', KREA = 'fogwick_kreativ_v1', ALLE5 = 5 * 60000;
@@ -73,7 +74,7 @@ const jl = (k, d) => { try { const o = JSON.parse(lies(k) || 'null'); return o &
 try { if (/[?&]online=1\b/.test(location.search)) schreib(K_AN, '1'); } catch (e) { /* egal */ }
 
 const P = () => { const p = jl(K_P, null); return p && p.k && !p.offen ? p : null; };
-const kann = !!(LS && window.Worker && window.CompressionStream && window.DecompressionStream && window.crypto && crypto.subtle && window.AbortController);
+const kann = !!(LS && window.Worker && window.CompressionStream && window.DecompressionStream && window.crypto && crypto.subtle && window.AbortController && navigator.locks && navigator.locks.request && navigator.locks.query);   // ohne navigator.locks kein Abgleich: nur damit weiß ein Tab sicher, dass kein zweiter dieselbe Stadt offen hat
 const an = () => !window.FOGWICK_DEMO && !!LS && (FREI || lies(K_AN) === '1' || lies('fogwick_dev') === '1' || !!P());
 const zufall = n => { const a = crypto.getRandomValues(new Uint8Array(n)); let s = ''; for (const x of a) s += '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[x & 31]; return s; };   // 32 Zeichen = 160 Bit
 const kennung = () => crypto.randomUUID ? crypto.randomUUID() : (() => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; const h = hex(b); return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join('-'); })();
@@ -102,24 +103,24 @@ function arbeit(op, m) {
 }
 const rpc = (fn, args) => ruf(URL_, KEY, fn, args);
 // Nur ein Tab gleichzeitig gleicht ab
-const allein = fn => navigator.locks && navigator.locks.request ? navigator.locks.request('fogwick-online', fn) : fn();
+const allein = fn => navigator.locks.request('fogwick-online', fn);
 
 function abgemeldet() { const p = P(); if (p) { schreib('fogwick_online_ab', '1'); weg(K_P); } }   // Schlüssel gilt nicht mehr: Städte bleiben, das Menü sagt Bescheid
 
 // ---------- Eine Stadt sichern ----------
 // Antwort: { ok } | { gleich } | { err }. o: { trotz, kopie } wenn der Spieler im Menü diesen Stand gewählt hat
 async function hoch(key, o) {
-  o = o || {}; const p = P(), raw = lies(key); if (!p || !raw || !an()) return { err: 'aus' };
+  o = o || {}; const p = P(), raw = lies(key), vorher = (st(key) || {}).id; if (!p || !raw || !an()) return { err: 'aus' };
   let e = st(key) || {}; if (e.aus && !o.neu) return { err: 'weg' }; if (e.konf && !o.trotz) return { err: 'andere' };
   const pk = await arbeit('packen', { raw }); if (!pk.sha) return { err: pk.err || 'kaputt' };
-  e = st(key) || {};
-  if (!e.id || (e.v && pk.kopf.day < (e.tag | 0))) e = { id: kennung(), v: 0 };   // neu, oder die Uhr der Stadt läuft rückwärts: eine andere Stadt – die alte bleibt online, wie sie ist
+  e = st(key) || {}; if ((e.id || '') !== (vorher || '') || (!vorher && lies(key) !== raw)) return { err: 'anders' };   // während des Packens wurde der Platz neu vergeben
+  if (!e.id || (!o.trotz && e.v && pk.kopf.day < (e.tag | 0))) e = { id: kennung(), v: 0 };   // neu, oder die Uhr der Stadt läuft rückwärts: eine andere Stadt – die alte bleibt online, wie sie ist
   if (e.v && e.sha === pk.sha) { if (e.q !== kurz(raw)) { e.q = kurz(raw); stSetz(key, e); } return { gleich: 1 }; }
   e.vs = (e.vs || []).filter(x => x !== pk.sha).slice(-9).concat(pk.sha); if (!stSetz(key, e)) return { err: 'speicher' };   // ohne Merkzettel nicht senden
-  const M = meta(key), basis = e.v | 0;
+  const M = meta(key), basis = o.trotz ? 0 : e.v | 0;   // bei einer Wahl: Basis 0, damit der Server den anderen Stand immer erst als Kopie aufhebt
   const r = await arbeit('senden', { raw, sha: pk.sha, args: { p_key: p.k, p_id: e.id, p_name: M.name, p_farbe: M.c, p_sorte: key === KREA ? 'kreativ' : 'stadt', p_archiv: false, p_basis: basis, p_bekannt: e.vs, p_trotz: o.trotz || null, p_kopie: o.kopie || null } });
   const f = st(key); if (!f || f.id !== e.id) return { err: 'anders' };   // Platz wurde inzwischen neu vergeben
-  if (r.ok) { Object.assign(f, { v: r.version, sha: pk.sha, tag: pk.kopf.day, q: kurz(raw), t: Date.now() }); if (basis === 0 || o.trotz) { f.nm = M.name; f.fb = M.c; } f.vs = []; delete f.konf; delete f.grund; stSetz(key, f); return { ok: 1, kopie: r.kopie }; }
+  if (r.ok) { Object.assign(f, { v: r.version, sha: pk.sha, tag: pk.kopf.day, q: kurz(raw), kb: pk.kb, t: Date.now() }); delete f.fremd; delete f.kid; if (basis === 0 || o.trotz) { f.nm = M.name; f.fb = M.c; } f.vs = []; delete f.konf; delete f.grund; stSetz(key, f); return { ok: 1, kopie: r.kopie }; }
   if (r.err === 'andere') { if ((f.v | 0) === basis) { f.konf = r.version; stSetz(key, f); } }
   else if (r.err === 'weg') { f.aus = 1; stSetz(key, f); }
   else if (r.err === 'id') { stSetz(key, { id: kennung(), v: 0 }); }
@@ -135,23 +136,29 @@ const neuer = kopf => { if (!kopf) return false; if ((kopf.v | 0) > Math.max(SAV
 const FWO = window.FWO = { FREI, kann, an, P, rpc, arbeit, allein, hoch, st, stAlle, stSetz, wegListe, wegSetz, meta, lies, schreib, weg, jl, zufall, kennung, kurz, neuer, abgemeldet, KREA, K_P, BAU,
   art: (() => { const c = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches); return !c ? 'pc' : Math.min(screen.width, screen.height) < 600 ? 'handy' : 'tablet'; })(),
   // Welche Plätze sind gerade in einem anderen Fenster offen?
-  async offen() { try { const q = await navigator.locks.query(); return q.held.map(l => l.name).filter(n => n.indexOf('fogwick-auf:') === 0).map(n => n.slice(12)); } catch (e) { return []; } } };
+  async offen() { try { const q = await navigator.locks.query(); return q.held.map(l => l.name).filter(n => n.indexOf('fogwick-auf:') === 0).map(n => n.slice(12)); } catch (e) { return ['fogwick_v1', 'fogwick_v1_s2', 'fogwick_v1_s3', 'fogwick_v1_s4', KREA]; } } };   // unbekannt = alles als offen behandeln
 
 // ==================== Im Spiel ====================
 if (!window.SLOTS) return;
 const key = SLOTS.key || 'fogwick_v1';   // Platz 1–4 oder Kreativstadt
 if (/[?&]new=1\b/.test(location.search) && st(key)) stSetz(key, null);   // neue Stadt auf diesem Platz: neue Kennung, die alte bleibt online
+try { !window.FOGWICK_DEMO && navigator.locks && navigator.locks.request('fogwick-auf:' + key, () => new Promise(() => {})); } catch (e) { /* egal */ }   // immer, auch ohne Profil: das Menü könnte in einem anderen Tab gerade eines anlegen
 if (!an() || !kann) return;
-try { navigator.locks && navigator.locks.request('fogwick-auf:' + key, () => new Promise(() => {})); } catch (e) { /* egal */ }
 let laeuft = false, zuletzt = 0, letzteQ = '';
 const stoert = () => !!(window.DEV && (DEV.test || DEV.busy)) || !!(window.BENCH && BENCH.running);
+// Zweite Sicherung neben der Sperre: hat ein anderer Tab diesem Platz unter dem laufenden Spiel einen geholten Stand gegeben, fragt das Menü, statt ihn zu überschreiben
+let geholt = (st(key) || {}).h;
+addEventListener('storage', ev => { if (ev.key !== key && ev.key !== K_ST) return; const e = st(key); if (e && e.h && e.h !== geholt) { geholt = e.h; e.fremd = 1; e.konf = e.v; stSetz(key, e); } });
+// „Neues Spiel“ im Spielmenü ersetzt die Stadt auf diesem Platz: Merkzettel lösen, die alte Stadt bleibt online, wie sie ist. (Teststadt und Belastungstest ändern den Platz nicht.)
+const resetHuelle = () => { const o = window.G && G.reset; if (!o || o._on) return; G.reset = function () { const v = lies(key), r = o.apply(this, arguments); if (v && lies(key) !== v) { stSetz(key, null); geholt = undefined; letzteQ = ''; } return r; }; G.reset._on = 1; };
 async function sichern(sofort) {
-  if (laeuft || !P() || stoert()) return; const t = Date.now(); if (t - zuletzt < (sofort ? 15000 : ALLE5)) return;
-  const e = st(key), raw = lies(key); if (!raw || (e && (e.konf || e.aus))) return; const q = kurz(raw); if (q === letzteQ || (e && e.q === q)) return;
+  if (laeuft || !P() || stoert()) return; const t = Date.now(), e = st(key); if (t - zuletzt < (sofort ? 45000 : e && e.kb > 500 ? 2 * ALLE5 : ALLE5)) return;   // große Städte (über 500 KB) alle 10 Minuten: schont mobile Daten
+  const raw = lies(key); if (!raw || (e && (e.konf || e.aus))) return; const q = kurz(raw); if (q === letzteQ || (e && e.q === q)) return;
   laeuft = true; zuletzt = t;
   try { const r = await allein(() => hoch(key)); if (r && (r.ok || r.gleich)) letzteQ = q; else if (r && r.err === 'netz') zuletzt = t - ALLE5 + 60000; } catch (err) { /* still weiterspielen */ } finally { laeuft = false; }
 }
 addEventListener('load', () => {
+  resetHuelle();
   zuletzt = Date.now() - ALLE5 + 90000;   // erstes Mal frühestens 90 s nach dem Start
   setInterval(() => sichern(false), 20000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) setTimeout(() => sichern(true), 0); });   // sim.js hat da gerade gespeichert

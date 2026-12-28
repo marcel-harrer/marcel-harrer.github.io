@@ -8,6 +8,8 @@
 'use strict';
 const F = window.FWO, M = window.MH && MH.menue, $ = id => document.getElementById(id);
 if (!F || !M) return;
+let LINK = (/[#&]k=([A-Za-z0-9-]{8,9})\b/.exec(location.hash) || [])[1] || ''; if (LINK && !window.FOGWICK_DEMO) F.schreib('fogwick_online_an', '1');   // gescannter Code schaltet das Online-Profil hier ein
+if (!F.an()) return;   // Schalter aus: kein window.ONLINE, kein Zeitgeber, kein Eintrag im Speicher
 const NS = 4, wait = ms => new Promise(r => setTimeout(r, ms)), esc = M.esc, fill = M.fill;
 
 // ---------- Texte ----------
@@ -29,7 +31,7 @@ const TX = {
     i_ok: 'Diese Stadt ist online gesichert. Du kannst auf jedem deiner Geräte weiterspielen.', i_wartet: 'Diese Stadt ist auf diesem Gerät gespeichert und wird online gesichert, sobald es geht.', i_aus: 'Diese Stadt wurde online gelöscht und liegt nur noch auf diesem Gerät.', i_voll: 'Online ist gerade kein Platz mehr. Auf diesem Gerät ist alles sicher, wir versuchen es wieder.', i_viele: 'Dein Profil ist voll. Lösche online eine Stadt oder Kopie, die du nicht mehr brauchst.', i_gross: 'Diese Stadt ist zu groß zum Online-Sichern. Auf diesem Gerät bleibt sie gespeichert.', i_kaputt: 'Dieser Stand lässt sich nicht lesen und wird darum nicht hochgeladen. Er bleibt unverändert hier liegen.', wieder: 'Wieder online sichern', jetztS: 'Jetzt sichern',
     fr: 'Frühere Stände', frK: 'Als Kopie holen', frG: 'Sicherung auf diesem Gerät', frO: 'online', frN: 'Noch keine früheren Stände.', kopie: '{n} (Tag {d})', frOk: 'Als „{n}“ auf Platz {p} gelegt.', keinPlatz: 'Kein freier Platz. Lösche zuerst eine Stadt auf diesem Gerät – online bleibt sie erhalten.', krPlatz: 'Hier liegt schon eine Kreativstadt. Lösche sie zuerst auf diesem Gerät – online bleibt sie erhalten.', krDev: 'Die Kreativstadt lässt sich nur im Entwicklermodus öffnen.', voll: 'Der Speicher dieses Geräts ist voll. „{n}“ bleibt sicher online.', kaputt: '„{n}“ kam nicht heil an. Hier wurde nichts geändert, wir versuchen es wieder.', netz: 'Gerade keine Verbindung. Versuch es bitte später noch einmal.',
     nurOn: 'Nur online', hol: 'Holen', kr: 'Kreativ', kp: 'Kopie', holOk: '„{n}“ ist da!', standOk: '„{n}“ ist jetzt auf dem Stand {g} (Tag {d}).', lT: '„{n}“ online löschen?', lP: 'Diese Stadt liegt nur online ({i}). Danach ist sie mit allen früheren Ständen für immer weg.', lJa: 'Online löschen', lJa2: 'Für immer? Nochmal tippen', lOk: '„{n}“ wurde online gelöscht.',
-    delOn: 'Online bleibt der Stand von Tag {d}. Du kannst die Stadt jederzeit zurückholen.', delOnW: 'Online liegt nur der ältere Stand von Tag {d}. Was danach kam, ist dann weg.', fcL: 'Dein Freundescode', fcP: 'Damit können dich Freunde bald hinzufügen. Er öffnet keine deiner Städte.', bildT: 'Such dir ein Bild aus', bildW: 'Bild wechseln', f_freund: 'Das ist ein Freundescode. Zum Verbinden brauchst du den Code aus „Anderes Gerät verbinden“.', krK: 'Kreativstadt', hierL: 'Hier löschen',
+    delOn: 'Online bleibt der Stand von Tag {d}. Du kannst die Stadt jederzeit zurückholen.', delOnW: 'Online liegt nur der ältere Stand von Tag {d}. Was danach kam, ist dann weg.', fcL: 'Dein Freundescode', fcP: 'Damit können dich Freunde bald hinzufügen. Er öffnet keine deiner Städte.', bildT: 'Such dir ein Bild aus', bildW: 'Bild wechseln', f_freund: 'Das ist ein Freundescode. Zum Verbinden brauchst du den Code aus „Anderes Gerät verbinden“.', krK: 'Kreativstadt', hierL: 'Löschen', linkP: 'Dieses Gerät hat schon ein Profil. Willst du beide zusammenlegen? Dann tippe den Code selbst ein.', jaZ: 'Zusammenlegen', jaZ2: 'Wirklich? Nochmal tippen', stattC: 'Code von dort eingeben',
     f_code: 'Dieser Code passt nicht oder ist abgelaufen.', f_bald: 'Das ging etwas zu schnell. Warte bitte ein paar Minuten.', f_name: 'Diesen Namen gibt es in Rosies Liste nicht.', f_geraete: 'An diesem Profil hängen schon zu viele Geräte. Melde zuerst eines ab.', f_alt: 'Dieser Browser ist dafür leider zu alt.', f_speicher: 'Der Speicher dieses Geräts ist voll.',
   },
   en: {
@@ -49,7 +51,7 @@ const TX = {
     i_ok: 'This town is saved online. You can carry on from any of your devices.', i_wartet: 'This town is saved on this device and will be saved online as soon as possible.', i_aus: 'This town was deleted online and is only on this device now.', i_voll: 'There is no room online right now. Everything is safe on this device, and we\'ll try again.', i_viele: 'Your profile is full. Delete a town or copy online that you no longer need.', i_gross: 'This town is too big to be saved online. It stays saved on this device.', i_kaputt: 'This save can\'t be read, so it isn\'t uploaded. It stays here untouched.', wieder: 'Save online again', jetztS: 'Save now',
     fr: 'Earlier saves', frK: 'Get as a copy', frG: 'Backup on this device', frO: 'online', frN: 'No earlier saves yet.', kopie: '{n} (day {d})', frOk: 'Placed on plot {p} as “{n}”.', keinPlatz: 'No empty plot. Delete a town on this device first – it stays online.', krPlatz: 'There already is a creative town here. Delete it on this device first – it stays online.', krDev: 'The creative town only opens in developer mode.', voll: 'This device\'s storage is full. “{n}” stays safe online.', kaputt: '“{n}” didn\'t arrive in one piece. Nothing was changed here, and we\'ll try again.', netz: 'No connection right now. Please try again later.',
     nurOn: 'Online only', hol: 'Get', kr: 'Creative', kp: 'Copy', holOk: '“{n}” is here!', standOk: '“{n}” now matches the save {g} (day {d}).', lT: 'Delete “{n}” online?', lP: 'This town is only online ({i}). After that it is gone for good, with all earlier saves.', lJa: 'Delete online', lJa2: 'For good? Tap again', lOk: '“{n}” was deleted online.',
-    delOn: 'The save from day {d} stays online. You can bring the town back any time.', delOnW: 'Online there is only the older save from day {d}. Anything after that would be gone.', fcL: 'Your friend code', fcP: 'Friends will soon be able to add you with it. It doesn\'t open any of your towns.', bildT: 'Pick a picture', bildW: 'Change picture', f_freund: 'That is a friend code. To connect, use the code from “Connect another device”.', krK: 'Creative town', hierL: 'Delete here',
+    delOn: 'The save from day {d} stays online. You can bring the town back any time.', delOnW: 'Online there is only the older save from day {d}. Anything after that would be gone.', fcL: 'Your friend code', fcP: 'Friends will soon be able to add you with it. It doesn\'t open any of your towns.', bildT: 'Pick a picture', bildW: 'Change picture', f_freund: 'That is a friend code. To connect, use the code from “Connect another device”.', krK: 'Creative town', hierL: 'Delete', linkP: 'This device already has a profile. Want to merge the two? Then type the code yourself.', jaZ: 'Merge', jaZ2: 'Really? Tap again', stattC: 'Enter a code instead',
     f_code: 'This code doesn\'t fit or has expired.', f_bald: 'That was a little too fast. Please wait a few minutes.', f_name: 'That name isn\'t on Rosie\'s list.', f_geraete: 'This profile already has too many devices. Sign one out first.', f_alt: 'Sadly this browser is too old for this.', f_speicher: 'This device\'s storage is full.',
   },
 };
@@ -137,7 +139,7 @@ async function schreibe(key, raw, alt, was) {
   return '';
 }
 async function hole(id, version) { const p = F.P(); return p ? F.arbeit('holen', { args: { p_key: p.k, p_id: id, p_version: version || null } }) : { err: 'schluessel' }; }
-const eintrag = (id, r) => ({ id, v: r.version, sha: r.sha, tag: r.kopf.day, q: F.kurz(r.raw), nm: r.name, fb: r.farbe, vs: [], t: Date.now() });
+const eintrag = (id, r) => ({ id, v: r.version, sha: r.sha, tag: r.kopf.day, q: F.kurz(r.raw), nm: r.name, fb: r.farbe, vs: [], h: Date.now(), t: Date.now() });   // h = geholt: ein Tab, der die Stadt noch offen hat, erkennt daran den Wechsel
 function metaSetz(key, name, farbe) { const n = key === F.KREA ? 0 : [1, 2, 3, 4].find(i => M.sKey(i) === key); if (n) { M.setMeta(n, { name: String(name).slice(0, 20), c: farbe % M.COLS.length }); M.neu(n); } return n; }
 function albumFrei(key, id) { try { const a = F.jl('fogwick_online_alb', {}); if (a[key] !== id) F.weg('fogwick_album_meta:' + key); } catch (e) { /* egal */ } }   // Fotos der vorher hier gelöschten Stadt nicht mitzeigen
 
@@ -171,11 +173,12 @@ async function runde() {
     if (s) {
       if (s.version !== e.v && (e.vs || []).includes(s.sha)) { e.v = s.version; e.sha = s.sha; e.tag = s.kopf.day; e.nm = s.name; e.fb = s.farbe; delete e.konf; F.stSetz(key, e); }   // eigener Versuch, dessen Antwort verloren ging
       const h = (await F.arbeit('sha', { raw })).sha; if (!h) return 60000; e = F.st(key); if (!e) continue;
-      if (h === s.sha || (s.version === e.v && h === e.sha)) { Object.assign(e, { v: s.version, sha: h, q: F.kurz(raw), vs: [], tag: s.kopf.day }); delete e.konf; delete e.neu; delete e.grund; F.stSetz(key, e); name(key, e, s); continue; }
+      if (h === s.sha || (s.version === e.v && h === e.sha)) { delete e.fremd; delete e.kid; Object.assign(e, { v: s.version, sha: h, q: F.kurz(raw), vs: [], tag: s.kopf.day }); delete e.konf; delete e.neu; delete e.grund; F.stSetz(key, e); name(key, e, s); continue; }
       if (s.version !== e.v) {
         if (h === e.sha) { if (await nachziehen(key, raw, e, s)) neu = true; continue; }   // hier unverändert, dort weitergespielt
         e.konf = s.version; F.stSetz(key, e); continue;   // beide weitergespielt: Spieler fragen
       }
+      if (e.fremd) { e.konf = s.version; F.stSetz(key, e); continue; }   // ein offener Tab hat über einen geholten Stand gespeichert: beide Stände gibt es, der Spieler wählt
       if (e.konf) { delete e.konf; F.stSetz(key, e); }
     } else if (e && e.v) { e.v = 0; e.sha = ''; e.vs = []; delete e.konf; delete e.aus; F.stSetz(key, e); }   // online (noch) unbekannt, z. B. neues Profil
     const r = await F.hoch(key); if (r.ok) neu = true; else if (r.err === 'netz') { netz = false; spaeter = 20000; } else if (r.err === 'schluessel') { STAND = null; return; } else if (r.err === 'id' || r.err === 'andere') { neu = true; spaeter = 2000; } else if (r.err === 'bald') spaeter = Math.min(600000, (r.warte || 60) * 1000);
@@ -213,7 +216,8 @@ async function waehle(key, dort, version) {
   // Zuerst den hiesigen Stand online als Kopie ablegen, dann erst den anderen holen. Klappt etwas nicht, bleibt alles, wie es war.
   const pk = await F.arbeit('packen', { raw }); if (!pk.sha) return 'i_kaputt';
   if (!STAND.staedte.some(x => x.archiv && x.sha === pk.sha)) {
-    const r = await F.arbeit('senden', { raw, sha: pk.sha, args: { p_key: p.k, p_id: F.kennung(), p_name: titel(F.art), p_farbe: m.c, p_sorte: key === F.KREA ? 'kreativ' : 'stadt', p_archiv: true, p_basis: 0, p_bekannt: [], p_trotz: null, p_kopie: null } });
+    if (!e.kid || e.kid.sha !== pk.sha) { e.kid = { sha: pk.sha, id: F.kennung() }; if (!F.stSetz(key, e)) return 'f_speicher'; }   // Kennung der Kopie vorher merken: nach einem Abbruch entsteht keine zweite
+    const r = await F.arbeit('senden', { raw, sha: pk.sha, args: { p_key: p.k, p_id: e.kid.id, p_name: titel(F.art), p_farbe: m.c, p_sorte: key === F.KREA ? 'kreativ' : 'stadt', p_archiv: true, p_basis: 0, p_bekannt: [], p_trotz: null, p_kopie: null } });
     if (!r.ok) return r.err === 'viele' ? 'i_viele' : r.err === 'voll' ? 'i_voll' : 'kNetz';
   }
   const r = await hole(s.id); if (!r.ok) return 'kNetz'; if (F.neuer(r.kopf)) return 'neuP';
@@ -259,8 +263,7 @@ const API = window.ONLINE = {
   los() { halt = true; clearTimeout(tm); },
   heim() { halt = false; punkt(); bald(300); },
   bald, sprache() { if (M.ist('pOn')) sichten[sicht] && sichten[sicht](); },
-  start() { const c = /[#&]k=([A-Za-z0-9-]{8,9})\b/.exec(location.hash); if (c && !window.FOGWICK_DEMO) F.schreib('fogwick_online_an', '1');   /* gescannter Code schaltet das Online-Profil hier ein */
-    if (!F.an()) return; M.refreshSave(); punkt(); if (c) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* egal */ } CODE = c[1].replace(/^(.{4})-?(.{4})$/, '$1-$2'); M.open('pOn'); zu('verb'); } if (F.P()) bald(c ? 4000 : 500); else if (F.lies('fogwick_online_ab')) punkt(); },
+  start() { const c = LINK; LINK = ''; M.refreshSave(); punkt(); if (c) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* egal */ } M.open('pOn'); CODE = F.P() ? '' : c.replace(/^(.{4})-?(.{4})$/, '$1-$2'); zu('verb'); if (F.P()) sag(T('linkP')); }   /* hat das Gerät schon ein Profil, wird nie per Link zusammengelegt: Code selbst tippen */ if (F.P()) bald(c ? 4000 : 500); else if (F.lies('fogwick_online_ab')) punkt(); },
   get stand() { return STAND; }, get laeuft() { return laeuft; }, abgleich, zustand, qr, sicher,   // für Prüfskripte
 };
 
@@ -281,10 +284,10 @@ const sichten = {
     $('onName').value = NEU.name; pruefNeu();
   },
   verb() { titel(T('codeT')); if (!kann()) return; setze(hinw(T('codeP')) + '<input id="onCode" class="oncode" maxlength="44" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCD-2345">' + MELD + '<div class="onk">' + knopf('schau', T('weiter'), 'cont', 'pri') + knopf('zstart', T('zurueck')) + '</div>' + hinw(T('codeWo')) + hinw(T('schlAuch')) + (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone ? hinw(T('iph')) : '')); $('onCode').value = CODE; },
-  ja() { const p = F.P(), n = ARG.staedte; titel(T('codeT')); setze('<p class="onfrage">' + esc(T(n > 1 ? 'ja1' : n ? 'ja11' : 'ja10', { n: ARG.name, s: n })) + '</p>' + hinw(T('ja2')) + (p ? hinw(T('ja3', { a: p.name })) : '') + hinw(T('jaF')) + MELD + '<div class="onk">' + knopf('verbinde', T('jaB'), 'cont', 'pri') + knopf('zstart', T('abbr')) + '</div>' + DS()); },
+  ja() { const p = F.P(), n = ARG.staedte; titel(T('codeT')); setze('<p class="onfrage">' + esc(T(n > 1 ? 'ja1' : n ? 'ja11' : 'ja10', { n: ARG.name, s: n })) + '</p>' + hinw(T('ja2')) + (p ? hinw(T('ja3', { a: p.name })) : '') + hinw(T('jaF')) + MELD + '<div class="onk">' + knopf('verbinde', T(p ? 'jaZ' : 'jaB'), 'cont', p ? '' : 'pri') + knopf('zstart', T('abbr')) + '</div>' + DS()); },
   profil() { profil(); },
   code() {
-    titel(T('anderes')); setze('<div class="oncodeb"><canvas id="onQr"></canvas><div><p class="note">' + esc(T('qr1')) + '</p><b class="ongross" id="onCodeT">…</b><p class="note">' + esc(T('qr2')) + '</p><p class="note" id="onUhr"></p></div></div>' + MELD + hinw(T('gibNie')) + '<div class="onk">' + knopf('zcode', T('neuC')) + knopf('zprofil', T('zurueck')) + '</div>');
+    titel(T('anderes')); setze('<div class="oncodeb"><canvas id="onQr"></canvas><div><p class="note">' + esc(T('qr1')) + '</p><b class="ongross" id="onCodeT">…</b><p class="note">' + esc(T('qr2')) + '</p><p class="note" id="onUhr"></p></div></div>' + MELD + hinw(T('gibNie')) + '<div class="onk ondrei">' + knopf('zcode', T('neuC')) + knopf('zverb', T('stattC')) + knopf('zprofil', T('zurueck')) + '</div>');
     if (!ARG) return; $('onCodeT').textContent = ARG.code.slice(0, 4) + '-' + ARG.code.slice(4); qrMal($('onQr'), location.origin + location.pathname.replace(/index\.html$/, '') + '#k=' + ARG.code);
     const t = () => { const s = Math.max(0, Math.round((ARG.bis - Date.now()) / 1000)), el = $('onUhr'); if (!el) return clearInterval(uhr); el.textContent = !s ? T('aus') : s > 90 ? T('gilt', { m: Math.ceil(s / 60) }) : T('giltS', { m: s }); if (!s) { $('onQr').style.opacity = '.15'; $('onCodeT').style.opacity = '.3'; clearInterval(uhr); }
       if (s % 5 === 0 && s) frisch().then(ok => { if (ok && sicht === 'code' && ARG && STAND.geraete.length > ARG.n) { bald(200); zu('profil'); } }); }; t(); uhr = setInterval(t, 1000);
@@ -331,14 +334,16 @@ const TAT = {
   async fckop() { try { await navigator.clipboard.writeText(fcSchoen(F.P().fc)); sag(T('kopOk'), true); } catch (e) { const w = getSelection(), x = document.createRange(); x.selectNodeContents($('onFc')); w.removeAllRanges(); w.addRange(x); } },
   a14() { M.blip(); jung = false; sichten.neu(); }, a13() { M.blip(); jung = true; NEU.name = vorschlag(); sichten.neu(); },
   async anlegen() {
-    let p = F.jl(F.K_P, null); if (!p || !p.offen) p = { k: F.zufall(32), offen: 1, seit: Date.now() }; p.name = $('onName').value.trim(); if (window.FREUNDE && !FREUNDE.nameOk(p.name)) return sag(FREUNDE.nameT()); /* 40-FREUNDE */ if (!F.schreib(F.K_P, JSON.stringify(p))) return sag(T('f_speicher'));   // Schlüssel zuerst merken: so geht kein Profil verloren, wenn die Antwort ausbleibt
+    let p = F.jl(F.K_P, null); if (!p || p.offen !== 'neu') p = { k: F.zufall(32), offen: 'neu', seit: Date.now() }; p.name = $('onName').value.trim(); if (window.FREUNDE && !FREUNDE.nameOk(p.name)) return sag(FREUNDE.nameT()); /* 40-FREUNDE */ if (!F.schreib(F.K_P, JSON.stringify(p))) return sag(T('f_speicher'));   // Schlüssel zuerst merken: so geht kein Profil verloren, wenn die Antwort ausbleibt
     const r = await F.rpc('fw_profil_neu', { p_key: p.k, p_name: p.name, p_bild: NEU.bild, p_ab14: !jung, p_art: F.art }); if (!r.ok) return sag(fehler(r));
     delete p.offen; p.name = r.name; p.bild = NEU.bild; F.schreib(F.K_P, JSON.stringify(p)); F.weg('fogwick_online_ab'); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* egal */ }
     M.blip('go'); STAND = null; zu('profil'); sag(T('angelegt', { n: r.name }), true); abgleich();
   },
   async schau() { CODE = $('onCode').value; const c = nurCode(CODE); if (/^FOG[2-9A-HJ-NP-Z]{6}$/.test(c)) return sag(T('f_freund')); if (c.length !== 8 && c.length !== 32) return sag(T('f_code')); const r = await F.rpc('fw_schau', { p_code: c }); if (!r.ok) return sag(fehler(r)); M.blip(); zu('ja', { name: r.name, staedte: r.staedte, c }); },
-  async verbinde() {
-    const alt = F.P(); let p = alt || F.jl(F.K_P, null); if (!p || !p.k) p = { k: F.zufall(32), offen: 1, seit: Date.now() }; if (!alt && !F.schreib(F.K_P, JSON.stringify(p))) return sag(T('f_speicher'));
+  async verbinde(b) {
+    const alt = F.P(); if (alt && !doppelt(b, T('jaZ2'))) return;
+    let p = alt || F.jl(F.K_P, null); if (!p || !p.k || (!alt && p.offen !== 'verb')) p = { k: F.zufall(32), offen: 'verb', seit: Date.now() };   // Rest eines halb angelegten Profils nicht weiterverwenden: der Server könnte es schon kennen
+    if (!alt && !F.schreib(F.K_P, JSON.stringify(p))) return sag(T('f_speicher'));
     const r = await F.rpc('fw_verbinden', { p_code: ARG.c, p_key: p.k, p_art: F.art, p_zusammen: !!alt }); if (!r.ok) { if (r.err === 'code' || r.err === 'netz') { const s = await F.rpc('fw_stand', { p_key: p.k }); if (!(s.ok && s.name === ARG.name && !alt)) return sag(fehler(r)); r.name = s.name; } else return sag(fehler(r)); }   // Antwort verloren, aber schon verbunden
     delete p.offen; p.name = r.name; if (ARG.c.length === 32) p.s = ARG.c; F.schreib(F.K_P, JSON.stringify(p)); F.weg('fogwick_online_ab'); CODE = ''; STAND = null; M.blip('go'); zu('profil'); sag(T('verbunden'), true); abgleich();
   },
@@ -367,7 +372,7 @@ const TAT = {
 };
 const neuName = (n, d) => { const x = ' (' + T('tag', { d: (d | 0) + 1 }) + ')'; return n.slice(0, 20 - x.length) + x; };
 const sagUnten = t => { const e = inh.querySelector('.m2'); if (e) { e.hidden = false; e.textContent = t; } };
-async function entscheide(dort) { const a = ARG, r = await F.allein(() => waehle(a.key, dort, a.v)); if (r === 'kWeg') { await frisch(); if (F.st(a.key)) { const e = F.st(a.key), s = online(e.id); if (s) { e.konf = s.version; F.stSetz(a.key, e); } } sichten.wahl(); } if (r) return sag(T(r)); await frisch(); M.refreshSave(); M.openCities(); M.say(T('kOk')); punkt(); bald(1500); }
+async function entscheide(dort) { const a = ARG, r = await F.allein(() => waehle(a.key, dort, a.v)); if (r === 'kWeg') { await frisch(); if (F.st(a.key)) { const e = F.st(a.key), s = online(e.id); if (s && (e.vs || []).includes(s.sha)) { M.openCities(); return abgleich(); }   /* war unsere eigene Wahl, nur die Antwort fehlte */ if (s) { e.konf = s.version; F.stSetz(a.key, e); } } sichten.wahl(); } if (r) return sag(T(r)); await frisch(); M.refreshSave(); M.openCities(); M.say(T('kOk')); punkt(); bald(1500); }
 
 let taetig = false;
 async function tipp(e) {
