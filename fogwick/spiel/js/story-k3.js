@@ -116,11 +116,12 @@ function k3wo(q) {
   if (CASE[id]) return x('fall');
   if (id === 'motel') return bOfT('motel') ? x('motel') : x('motelBau');
   if (id === 'hotel') { if (window.K3BAU && K3BAU.sternOffen && K3BAU.sternOffen() && H.hotelPlatz) return x('hotelPlatz');   // TEST27: Seeufer verbaut → Hinweis auf Rosies Bau-Stern statt „Ruine antippen“
-    const see = areaDa('see') && !GEBIET.has('see'); return see && H.hotelSee ? x('hotelSee') : x('hotel'); }
+    const see = areaDa('see') && !GEBIET.has('see'); return see && H.hotelSee ? X.landDavor('see') /* 37-LAND */ + x('hotelSee') : x('hotel'); }
   if (id === 'nell') return stufeOk(5) ? x('nell') : x('wachsen');
   if (id === 'stadtbus') return NEED.halte(3)[0] >= 3 ? x('wachsen') : x('stadtbus');
   if (id === 'mittelstadt') { if (!bOfT('hotel') && H.hotelPlatz && window.K3BAU && K3BAU.sternOffen && K3BAU.sternOffen()) return x('hotelPlatz'); if (stufeOk(6) && NEED.lvl('hotel', 2)[0] < 1) return x('hotelStufe'); /* 35-KAP: sonst stand hier weiter „Wohnhäuser bauen“ */ return x('wachsen'); }   // HOTFIX-FALL5: Grand fehlt (abgerissen) → Hinweis auf Rosies Bau-Stern
   if (id === 'schluessel') return [['key_rosie', 'keyR'], ['key_victor', 'keyV'], ['key_alma', 'keyA']].map(([f, k]) => (F[f] ? '✓ ' : '○ ') + x(k)).join(' · ');
+  if (id === 'werktor') return X.landDavor('werk') + x('werktor');   // 37-LAND
   if (id === 'abendzug') return !festOffen() /* K3-P7 */ ? x('festNacht') : x('fest');
   return x(id);
 }

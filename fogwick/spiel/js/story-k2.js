@@ -82,12 +82,15 @@ function k2goal(q) { const T = QT(q.id); return tx(q.id === 'bank' && !bankType(
 // Wo/was je Aufgabe (eine klare Zeile; bei der Lampe je Teil mit Haken)
 const HL = () => K2T.hilfe || {};
 const linseN = () => Math.max(0, Math.min(2, ((G.S.flags.fundCut || {}).huegel || 0) - (k2().cut0 || 0)));
+// 37-LAND: Land nur noch neben eigenem Land → Aufgaben nennen, welche Gebiete davor fehlen, und rechnen mit dem ganzen Weg
+const landM = {}; const landWeg = id => { try { const S = G.S, k = S.ring + '|' + (S.gebiete || []).join() + '|' + S.flags.kapitel + '|' + S.flags.land31, m = landM[id]; if (m && m.S === S && m.k === k) return m.w; const w = window.GEBIET && GEBIET.pfad ? GEBIET.pfad(id) : null; landM[id] = { S, k, w }; return w; } catch (e) { return null; } };
+const landDavor = id => { const w = landWeg(id); if (!w || w.ids.length < 2) return ''; const L0 = GEBIET.list(); return tx(K2T.misc.davor).replace('{n}', w.ids.slice(0, -1).map(i => (L0.find(a => a.id === i) || {}).name).join(', ')) + ' '; };
 function k2wo(q) {
   const H = HL(), F = G.S.flags, K = k2(), id = q.id, x = k => tx(H[k] || '');
   if (id === 'postfach') return x('postfach'); if (id === 'bank') return bankType() ? x('bank') : x('bankAlt'); if (id === 'zins') return x('zins'); if (id === 'gruender') return x('gruender');
   if (id === 'gemeinde' || id === 'kleinstadt') return x('wachsen'); if (id === 'schule') return G.S.b.some(b => b.t === 'schule') ? x('wachsen') : x('schule');
   if (id === 'wache') return G.S.b.some(b => b.t === 'polizei') ? x('wache') : x('wacheBau'); if (caseOf(id)) return x('fall');
-  if (id === 'huegel') return x('huegel'); if (id === 'sternwarte') return x('sternwarte');
+  if (id === 'huegel') return landDavor('huegel') + x('huegel'); if (id === 'sternwarte') return x('sternwarte');
   if (id === 'lampe') return [[window.FUND && FUND.has('linse'), x('linse').replace('{n}', window.FUND && FUND.has('linse') ? 2 : linseN())], [F.lamp_key, x('key')], [F.lamp_brenner, x('brenner')]].map(([ok, t2]) => (ok ? '✓ ' : '○ ') + t2).join(' · ');
   if (id === 'bahnsteig') return K.bahnNah ? x('bahnNacht') : x('bahnBau'); if (id === 'stadtfest') return G.S.stat.stadtfest ? x('festNacht') : x('fest'); if (id === 'epilog') return x('epilog');
   return '';
@@ -96,7 +99,7 @@ function k2hint(q) {
   const S0 = G.S, n = q.need, sto = k => tx(K2T.misc.stufe).replace('{p}', S0.people.length).replace('{P}', STUFE2[k].pop).replace('{a}', Math.round(S0.ansehen)).replace('{A}', STUFE2[k].ans);
   let pre = '';
   if (q.id === 'gemeinde') pre = sto(2); else if (q.id === 'schule') pre = sto(3); else if (q.id === 'kleinstadt') pre = sto(4);
-  else if (q.id === 'huegel') { const a = window.GEBIET && GEBIET.AREAS && GEBIET.AREAS.find(x => x.id === 'huegel'); pre = a && S0.gold < a.cost ? tx(K2T.misc.gold).replace('{n}', Math.ceil(a.cost - S0.gold).toLocaleString(window.LANG === 'en' ? 'en' : 'de-AT')) : ''; }
+  else if (q.id === 'huegel') { const a = window.GEBIET && GEBIET.AREAS && GEBIET.AREAS.find(x => x.id === 'huegel'); const w = landWeg('huegel'), c = w ? w.sum : a && a.cost; /* 37-LAND */ pre = a && S0.gold < c ? tx(K2T.misc.gold).replace('{n}', Math.ceil(c - S0.gold).toLocaleString(window.LANG === 'en' ? 'en' : 'de-AT')) : ''; }
   else if (caseOf(q.id)) pre = tx(K2T.tafel.spuren).replace('{n}', Object.keys(k2().spur[caseOf(q.id)] || {}).length);
   else if (n[0] === 'stat' || n[0] === 'pop') pre = progress(q).join(' / ');
   const wo = k2wo(q); return [pre, wo].filter(Boolean).join(' – ');
@@ -135,7 +138,7 @@ function k2intro(q) {
   if (q.id === 'fall2' && !K.almaPost) { K.almaPost = 1; const sp = K2T.FALL.licht.spuren[1]; G.post.add({ kind: 'story', k2spur: 'licht.alma', who: k2who('alma').who, key: 'alma', title: tx(sp.t).slice(0, 60) + ' …', lines: [tx(sp.t), tx(sp.t2)], mood: 'idee' }); }
   if (q.id === 'lampe') K.cut0 = (G.S.flags.fundCut || {}).huegel || 0;
   if (q.id === 'bahnsteig') k2menu();
-  if (q.id === 'huegel') { const a = window.GEBIET && GEBIET.AREAS.find(x => x.id === 'huegel'); k2say(T.intro, Object.assign({ auto: 1, after: () => { if (a && G.S.gold < a.cost && !K.quillHill) { K.quillHill = 1; k2say(T.quill, { auto: 1 }); window.ui && ui.toast && ui.toast(tx(T.tipp)); } } }, qz)); return; }
+  if (q.id === 'huegel') { const a = window.GEBIET && GEBIET.AREAS.find(x => x.id === 'huegel'); k2say(T.intro, Object.assign({ auto: 1, after: () => { const w = landWeg('huegel'); /* 37-LAND */ if (a && G.S.gold < (w ? w.sum : a.cost) && !K.quillHill) { K.quillHill = 1; k2say(T.quill, { auto: 1 }); window.ui && ui.toast && ui.toast(tx(T.tipp)); } } }, qz)); return; }
   if (T.intro) k2say(T.intro, Object.assign({ auto: 1 }, qz));
 }
 function k2done(q) {
@@ -485,7 +488,7 @@ const K2 = window.K2 = {   // Schnittstelle für fund.js, Tests
   get list() { const K = k2(); return Q2.map((q, i) => ({ id: 'k2_' + q.id, title: tx(QT(q.id).t), goal: k2goal(q) + (i === K.i && k2hint(q) ? ' — ' + k2hint(q) : ''), done: !!K.done[q.id], active: i === K.i, gold: q.gold })); },
 };
 
-window.K2X = {   // K3-P1: Helfer für js/story-k3.js
+window.K2X = { landDavor, /* 37-LAND */   // K3-P1: Helfer für js/story-k3.js
   k2, k2say, k2who, gold2, bCenter, bOfT, camTo, tapB, pickBuild, sternB, bahnB, bankB, bankType, spurChoices, spurFound, tafel, festSheet, fireworks, beam, k2End, STUFE2, K2T, HL,
   scene(d) { sceneFlag = Math.max(0, sceneFlag + d); },
 };

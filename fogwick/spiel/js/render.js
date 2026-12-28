@@ -1529,7 +1529,7 @@ function zsDraw() {
 window.ZSBLASE = { push(im, wx, wy, wz, a, lift) { if (!im || OVR) return; const [sx, sy] = toScreen(wx, wy, wz || 0); ZSE.push({ im, sx, sy, a: a == null ? 1 : a, lift: lift || 0 }); }, get px() { return zsPx(); } };
 // ---------- GEBIET: Schilder am Nebelrand, Sternwarte, Nebel hebt sich ----------
 function signPos(a) { const [sx, sy] = toScreen(a.sign[0] * 16 + 8, a.sign[1] * 16 + 8, 0); return [sx, sy]; }
-function signAreas() { const S = SIM.S, R = (window.GEBIET && GEBIET.RINGA) || [], all = ghost || tool; return GEBIET.AREAS.concat(R.filter(r => S && S.ring === r.ring - 1)).filter(a => all || !GEBIET.kaufbar || GEBIET.kaufbar(a.id)); }   // GEBIET: Schild nur, wenn kaufbar (im Bau-Modus alle)
+function signAreas() { const S = SIM.S, R = (window.GEBIET && GEBIET.RINGA) || [], nurKauf = !!GEBIET.kaufbar; return GEBIET.AREAS.concat(R.filter(r => S && S.ring === r.ring - 1)).filter(a => !nurKauf || GEBIET.kaufbar(a.id)); }   // GEBIET: Schild nur an kaufbarem Land (auch im Bau-Modus)
 function signAt(bx, by) { if (!window.GEBIET) return null; for (const a of signAreas()) { if (GEBIET.has(a.id)) continue; const [sx, sy] = signPos(a); if (Math.abs(bx - sx) < Math.max(14, 24 / SCALE) && by > sy - 30 && by < sy + Math.max(4, 10 / SCALE)) return a; } return null; }
 function signText(x, y, s) {   // kleine Pixelschrift (Ziffern + Punkt) mit Schatten
   const Fn = { '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001', '5': '111100111001111', '6': '111100111101111', '7': '111001010010010', '8': '111101111101111', '9': '111101111001111' };

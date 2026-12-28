@@ -6,41 +6,41 @@
 (() => {
   const OLD_W = 44, OLD_H = 30;
   const AREAS = [
-    { id: 'wald', weg: 1, x0: 43, y0: 8, x1: 53, y1: 21, cost: 1500, sign: [44, 13], tree: 0.5, kind: ['pine', 'pine', 'pine', 'bush'],
+    { id: 'wald', x0: 43, y0: 8, x1: 53, y1: 21, cost: 1500, sign: [44, 13], tree: 0.5, kind: ['pine', 'pine', 'pine', 'bush'],
       de: ['Waldrand', 'Hohe Fichten an der Hauptstraße nach Osten. Holz, Ruhe und Platz für die ersten neuen Häuser.'],
       en: ['Forest Edge', 'Tall spruces along the main road east. Timber, quiet and room for the first new houses.'] },
-    { id: 'wiese', weg: 1, x0: 1, y0: 29, x1: 22, y1: 42, cost: 2000, sign: [21, 30], tree: 0.07, kind: ['bush', 'bush', 'pine', 'rock'],
+    { id: 'wiese', x0: 1, y0: 29, x1: 22, y1: 42, cost: 2000, sign: [21, 30], tree: 0.07, kind: ['bush', 'bush', 'pine', 'rock'],
       de: ['Südwiese', 'Weite, flache Wiesen entlang der Landstraße. Ideal für Felder, Höfe und Siedlungen.'],
       en: ['South Meadow', 'Wide, flat meadows along the country road. Ideal for fields, farms and housing.'] },
-    { id: 'see', weg: 1, x0: 23, y0: 29, x1: 42, y1: 42, cost: 4500, special: 1, sign: [23, 31], tree: 0.16, kind: ['pine', 'bush', 'bush', 'rock'],
+    { id: 'see', x0: 23, y0: 29, x1: 42, y1: 42, cost: 4500, special: 1, sign: [23, 31], tree: 0.16, kind: ['pine', 'bush', 'bush', 'rock'],
       de: ['Seeufer', 'Ein stiller See im Süden. Die Leute lieben Plätze mit Blick aufs Wasser.'],
       en: ['Lakeshore', 'A quiet lake to the south. People love places with a view of the water.'] },
-    { id: 'ost', weg: 1, x0: 54, y0: 8, x1: 62, y1: 21, cost: 2500, sign: [55, 14], tree: 0.09, kind: ['bush', 'rock', 'pine', 'bush'],
+    { id: 'ost', x0: 54, y0: 8, x1: 62, y1: 21, cost: 2500, sign: [55, 14], tree: 0.09, kind: ['bush', 'rock', 'pine', 'bush'],
       de: ['Ostfeld', 'Offenes Land hinter dem Wald, wo die Hauptstraße die Stadt verlässt. Gut für Gewerbe.'],
       en: ['East Field', 'Open land beyond the forest where the main road leaves town. Good for business.'] },
-    { id: 'bach', nb: ['talrand', 'wald', 'ost', 'see'], x0: 43, y0: 22, x1: 62, y1: 42, cost: 5500, special: 1, sign: [44, 33], tree: 0.22, kind: ['pine', 'dead', 'bush', 'rock'],
+    { id: 'bach', x0: 43, y0: 22, x1: 62, y1: 42, cost: 5500, special: 1, sign: [44, 33], tree: 0.22, kind: ['pine', 'dead', 'bush', 'rock'],
       de: ['Mühlbach', 'Ein Bach schlängelt sich durchs Tal im Südosten. Viel Platz für eine große Stadt.'],
       en: ['Mill Brook', 'A brook winds through the south-east valley. Lots of room for a big town.'] },
-    { id: 'huegel', weg: 1, x0: 43, y0: 1, x1: 62, y1: 7, cost: 9000, special: 1, sign: [50, 7], tree: 0.3, kind: ['rock', 'pine', 'rock', 'dead'], lock: 2,
+    { id: 'huegel', x0: 43, y0: 1, x1: 62, y1: 7, cost: 9000, special: 1, sign: [50, 7], tree: 0.3, kind: ['rock', 'pine', 'rock', 'dead'], lock: 2,
       de: ['Hügel mit Sternwarte', 'Oben auf dem Hügel steht eine alte Sternwarte. Was dort nachts leuchtet? Öffnet sich in Kapitel 2.'],
       en: ['Observatory Hill', 'An old observatory stands on the hilltop. What glows up there at night? Opens in chapter 2.'] },
     // ---- erweiterte Karte (80×56): Osten und Süden ----
-    { id: 'fels', weg: 1, x0: 63, y0: 1, x1: 78, y1: 14, cost: 3000, sign: [64, 13], tree: 0.28, kind: ['rock', 'pine', 'rock', 'bush'],
+    { id: 'fels', x0: 63, y0: 1, x1: 78, y1: 14, cost: 3000, sign: [64, 13], tree: 0.28, kind: ['rock', 'pine', 'rock', 'bush'],
       de: ['Felsenhang', 'Steiniger Hang über der Ostfeld-Straße. Robust gebaut, mit weitem Blick.'], en: ['Rocky Slope', 'A stony slope above the east road. Built sturdy, with a wide view.'] },
-    { id: 'fluss', weg: 1, x0: 63, y0: 15, x1: 78, y1: 28, cost: 6500, special: 1, sign: [64, 16], tree: 0.12, kind: ['bush', 'pine', 'bush', 'rock'],
+    { id: 'fluss', x0: 63, y0: 15, x1: 78, y1: 28, cost: 6500, special: 1, sign: [64, 16], tree: 0.12, kind: ['bush', 'pine', 'bush', 'rock'],
       de: ['Flussaue', 'Ein Fluss mit Brücke trennt das Land. Uferplätze sind begehrt und teuer.'], en: ['River Meadows', 'A river with a bridge splits the land. Riverside spots are wanted – and pricey.'] },
-    { id: 'obst', nb: ['fluss', 'bach'], x0: 63, y0: 29, x1: 78, y1: 42, cost: 4000, sign: [64, 33], tree: 0.18, kind: ['bush', 'bush', 'pine', 'bush'],
+    { id: 'obst', x0: 63, y0: 29, x1: 78, y1: 42, cost: 4000, sign: [64, 33], tree: 0.18, kind: ['bush', 'bush', 'pine', 'bush'],
       de: ['Obstgärten', 'Alte Obstbäume auf sanften Hügeln. Gut für Höfe und ruhiges Wohnen.'], en: ['Orchards', 'Old fruit trees on gentle hills. Good for farms and quiet living.'] },
-    { id: 'suedwald', weg: 1, x0: 1, y0: 43, x1: 22, y1: 54, cost: 3500, sign: [21, 44], tree: 0.4, kind: ['pine', 'pine', 'dead', 'bush'],
+    { id: 'suedwald', x0: 1, y0: 43, x1: 22, y1: 54, cost: 3500, sign: [21, 44], tree: 0.4, kind: ['pine', 'pine', 'dead', 'bush'],
       de: ['Südwald', 'Dichter Wald an der Landstraße nach Süden. Wer rodet, findet Platz – und vielleicht mehr.'], en: ['South Woods', 'Dense forest along the southern road. Clear it for room – and maybe more.'] },
-    { id: 'moor', weg: 1, x0: 23, y0: 43, x1: 42, y1: 54, cost: 4000, sign: [23, 48], tree: 0.14, kind: ['dead', 'bush', 'rock', 'bush'],
+    { id: 'moor', x0: 23, y0: 43, x1: 42, y1: 54, cost: 4000, sign: [23, 48], tree: 0.14, kind: ['dead', 'bush', 'rock', 'bush'],
       de: ['Moorwiesen', 'Feuchte Wiesen mit kleinen Tümpeln. Nebel hält sich hier besonders lange.'], en: ['Moor Meadows', 'Damp meadows with small ponds. The fog lingers here the longest.'] },
-    { id: 'muehle', nb: ['bach', 'moor'], x0: 43, y0: 43, x1: 62, y1: 54, cost: 5000, sign: [44, 48], tree: 0.16, kind: ['bush', 'pine', 'rock', 'bush'],
+    { id: 'muehle', x0: 43, y0: 43, x1: 62, y1: 54, cost: 5000, sign: [44, 48], tree: 0.16, kind: ['bush', 'pine', 'rock', 'bush'],
       de: ['Mühlenweg', 'Wo der Mühlbach das Tal verlässt. Platz für Gewerbe und Werkstätten.'], en: ['Mill Lane', 'Where the brook leaves the valley. Room for trade and workshops.'] },
-    { id: 'fernblick', nb: ['obst', 'muehle'], x0: 63, y0: 43, x1: 78, y1: 54, cost: 6000, sign: [64, 48], tree: 0.2, kind: ['pine', 'bush', 'rock', 'pine'],
+    { id: 'fernblick', x0: 63, y0: 43, x1: 78, y1: 54, cost: 6000, sign: [64, 48], tree: 0.2, kind: ['pine', 'bush', 'rock', 'pine'],
       de: ['Fernblick', 'Die äußerste Ecke des Tals. Von hier sieht man an klaren Tagen bis zu den Bergen.'], en: ['Far View', 'The far corner of the valley. On clear days you can see the mountains.'] },
     // ---- K3-P2: Ostband (Spalten 79–94, Karte 96×56), Kapitel 3. Namen/Beschreibung kommen aus K3TXT.gebiet (P6), Preise [S] ----
-    { id: 'werk', weg: 1, lock: 3, x0: 79, y0: 1, x1: 94, y1: 21, cost: 5000, special: 1, sign: [80, 20], tree: 0.2, kind: ['bush', 'dead', 'pine', 'rock'], k3: 'Works Gate' },
+    { id: 'werk', lock: 3, x0: 79, y0: 1, x1: 94, y1: 21, cost: 5000, special: 1, sign: [80, 20], tree: 0.2, kind: ['bush', 'dead', 'pine', 'rock'], k3: 'Works Gate' },
     { id: 'trasse1', lock: 3, fest: 1, nb: ['werk'], x0: 79, y0: 22, x1: 93, y1: 33, cost: 3000, sign: [80, 27], tree: 0.42, kind: ['bush', 'bush', 'bush', 'dead'], k3: 'Old Line 1' },
     { id: 'trasse2', lock: 3, fest: 1, nb: ['trasse1'], x0: 79, y0: 34, x1: 93, y1: 44, cost: 3500, sign: [80, 37], tree: 0.42, kind: ['bush', 'bush', 'dead', 'pine'], k3: 'Old Line 2' },
     { id: 'trasse3', lock: 3, fest: 1, nb: ['trasse2'], x0: 79, y0: 45, x1: 93, y1: 54, cost: 4000, sign: [80, 49], tree: 0.42, kind: ['bush', 'bush', 'pine', 'dead'], k3: 'Old Line 3' },
@@ -53,6 +53,8 @@
     { id: 'dorfrand', ring: 1, cost: 900, sign: [8, 14], de: ['Dorfrand', 'Das Land gleich hinter den ersten Häusern. Günstig und nah am Rathaus.'], en: ['Village Edge', 'The land just past the first houses. Cheap and close to the town hall.'] },
     { id: 'talrand', ring: 2, cost: 2600, sign: [4, 14], de: ['Talrand', 'Bis an die Hänge des Tals. Danach geht es nur noch über die Nebel-Gebiete weiter.'], en: ['Valley Rim', 'Up to the valley slopes. Beyond lie only the fog lands.'] },
   ];
+  // 37-LAND: Kauf-Regel „nur, was an eigenes Land grenzt“ (gemeinsame Kante) – in neuen UND alten Ständen. Nachbarn kommen aus den echten Rechtecken;
+  // nur die alte Bahntrasse (fest) behält ihre Reihenfolge über nb. Die Ringe gehen weiter der Reihe nach (Dorfrand → Talrand). Gekauftes bleibt gekauft.
   const BY = {}; for (const a of RINGA) BY[a.id] = a; for (const a of AREAS) BY[a.id] = a;
   const L = () => (window.LANG === 'en' ? 'en' : 'de');
   const SIMr = () => window.SIM, Sr = () => window.SIM && SIM.S;
@@ -86,6 +88,9 @@
   function ringAt(x, y) { const R = SIMr() && SIM.RINGS; if (!R) return null; if (inR(R[0], x, y)) return null; if (inR(R[1], x, y)) return BY.dorfrand; if (inR(R[2], x, y)) return BY.talrand; return null; }
   function areaAt(x, y) { const r = ringAt(x, y); if (r) return r; for (const a of AREAS) if (x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1) return a; return null; }
   function chapter() { const S = Sr(); return (S && S.flags && +S.flags.kapitel) || 1; }   // Kapitel-Nummer setzt story.js (S.flags.kapitel); Sternwarte ab 2
+  const kasten = a => { if (!a.ring) return a; const R = SIM.RINGS[a.ring]; return { x0: R.x, y0: R.y, x1: R.x + R.w - 1, y1: R.y + R.h - 1 }; };   // 37-LAND
+  const kante = (p, q) => { const ox = Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0), oy = Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0); return (ox === -1 && oy >= 0) || (oy === -1 && ox >= 0); };   // 37-LAND: genau eine Kante, Ecke zählt nicht
+  const NB = {}; const nachbarn = a => NB[a.id] || (NB[a.id] = a.ring ? (a.ring > 1 ? ['dorfrand'] : []) : a.fest ? a.nb : RINGA.concat(AREAS).filter(b => b !== a && kante(kasten(a), kasten(b))).map(b => b.id));   // 37-LAND
   const lockedByChapter = a => !!(a.lock && chapter() < a.lock);
 
   // Gelände der neuen Gebiete: Straßen-Anschlüsse, See, Bach (nur außerhalb des alten Tals; das alte Tal bleibt unverändert)
@@ -152,8 +157,8 @@
   // ---------- Kaufkarte ----------
   const fmt = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, L() === 'en' ? ',' : '.');
   const TX = {
-    de: { t: 'Neues Land', buy: 'Kaufen', later: 'Später', miss: 'Es fehlen {g} G', cap: 'Öffnet sich in Kapitel {k}', first: 'Erst {n} kaufen', road: 'Ein Weg führt hin – hier kannst du anfangen.', got: 'Der Nebel weicht: {n}', via: 'Kaufen für {g} G (mit {n})', all: 'Alle kaufen', back: 'Zurück', sum: 'Summe', step: 'Dazwischen liegt Land, das du noch nicht hast. Alles auf einmal:', mehr: 'Jedes weitere Land kostet etwas mehr.', zusch: 'Das Land gibt einen Zuschuss für das alte Denkmal.' },   // 28-GEBIET   // 31-LAND: mehr, zusch
-    en: { t: 'New land', buy: 'Buy', later: 'Later', miss: '{g} G missing', cap: 'Opens in chapter {k}', first: 'Buy {n} first', road: 'A dirt path leads in – a good place to start.', got: 'The fog lifts: {n}', via: 'Buy for {g} G (with {n})', all: 'Buy all', back: 'Back', sum: 'Total', step: 'There is land in between you don\'t own yet. All at once:', mehr: 'Each new piece of land costs a little more.', zusch: 'The county pays part of it to save the old monument.' },   // 28-GEBIET   // 31-LAND: mehr, zusch
+    de: { t: 'Neues Land', buy: 'Kaufen', later: 'Später', miss: 'Es fehlen {g} G', cap: 'Öffnet sich in Kapitel {k}', first: 'Erst {n} kaufen', got: 'Der Nebel weicht: {n}', via: 'Kaufen für {g} G (mit {n})', all: 'Alle kaufen', back: 'Zurück', sum: 'Summe', step: 'Dazwischen liegt Land, das du noch nicht hast. Alles auf einmal:', mehr: 'Jedes weitere Land kostet etwas mehr.', zusch: 'Das Land gibt einen Zuschuss für das alte Denkmal.' },   // 28-GEBIET   // 31-LAND: mehr, zusch
+    en: { t: 'New land', buy: 'Buy', later: 'Later', miss: '{g} G missing', cap: 'Opens in chapter {k}', first: 'Buy {n} first', got: 'The fog lifts: {n}', via: 'Buy for {g} G (with {n})', all: 'Buy all', back: 'Back', sum: 'Total', step: 'There is land in between you don\'t own yet. All at once:', mehr: 'Each new piece of land costs a little more.', zusch: 'The county pays part of it to save the old monument.' },   // 28-GEBIET   // 31-LAND: mehr, zusch
   };
   const tx = (k, o) => { let s = TX[L()][k]; for (const q in (o || {})) s = s.split('{' + q + '}').join(o[q]); return s; };
   function css() {
@@ -162,7 +167,7 @@
       + '#gb-card h3{margin:0 0 4px;font-size:24px;font-weight:400;line-height:1.08;color:var(--brass-hi,#7a4a10)}#gb-card p{margin:4px 0 8px;font-size:19px;line-height:1.08}'
       + '#gb-card .gb-row{display:flex;gap:8px;justify-content:flex-end;align-items:center}#gb-card .gb-pr{margin-right:auto;font-size:21px;font-weight:400}'
       + '#gb-card button{min-height:42px;min-width:96px;font-family:inherit}#gb-card button:disabled{opacity:.5}'
-      + '#gb-card .gb-road{margin:-4px 0 6px;font-size:17px;color:var(--green,#3d7a2a)}#gb-card .gb-mehr{margin:-4px 0 6px;font-size:16px;opacity:.8}#gb-card .gb-miss{font-size:17px;color:var(--red,#c0392b);margin-top:4px;text-align:right}'
+      + '#gb-card .gb-mehr{margin:-4px 0 6px;font-size:16px;opacity:.8}#gb-card .gb-miss{font-size:17px;color:var(--red,#c0392b);margin-top:4px;text-align:right}'
       + '#gb-card .gb-via{margin:-2px 0 6px;font-size:18px;color:var(--brass-hi,#7a4a10)}#gb-card .gb-ls{margin:2px 0 8px;padding:4px 8px;border-top:2px dashed rgba(90,48,16,.35);border-bottom:2px dashed rgba(90,48,16,.35)}'
       + '#gb-card .gb-li{display:flex;justify-content:space-between;gap:8px;font-size:18px;line-height:1.25}#gb-card .gb-li b{font-weight:400;white-space:nowrap}#gb-card .gb-li.gb-sum{margin-top:3px;font-size:20px;color:var(--brass-hi,#7a4a10)}'
       + '@media (max-height:460px){#gb-card .gb-stp{display:none}#gb-card .gb-mehr{display:none}#gb-card .gb-li{font-size:16px;line-height:1.1}#gb-card .gb-li.gb-sum{font-size:17px}#gb-card .gb-ls{margin:0 0 4px}}';   // 28-GEBIET
@@ -176,23 +181,25 @@
     let bottom = Math.max(10, innerHeight - top + 8); if (innerHeight - bottom - r.height < hb + 4) bottom = Math.max(10, innerHeight - r.height - hb - 4);
     c.style.bottom = bottom + 'px';
   }
+  // 37-LAND: die Karte öffnet beim Loslassen – der Klick desselben Tipps traf sonst „Später“ (Karte sofort wieder zu, v. a. Handy quer) oder „Kaufen“
+  function schutz(c) { const t0 = performance.now(); c.addEventListener('click', e => { if (e.isTrusted && performance.now() - t0 < 400) { e.stopPropagation(); e.preventDefault(); } }, true); }
   function close() { const c = document.getElementById('gb-card'); if (c) c.remove(); }
   const ringBlock = a => a.ring && Sr() && Sr().ring < a.ring - 1;
-  const nachbarFehlt = a => !!((frei() || a.fest) && !a.ring && !a.weg && a.nb && !a.nb.some(has));   // K3-P2: fest = feste Reihenfolge auch bei alten Ständen   // WEG: Kauf-Regel „grenzt an eigenes Land oder an einen Weg“
-  const nbNamen = a => a.nb.map(n => BY[n] && BY[n][L()][0]).filter(Boolean).join(L() === 'en' ? ' or ' : ' oder ');
+  const nachbarFehlt = a => !a.ring && !nachbarn(a).some(has);   // 37-LAND: kein eigenes Land grenzt an
+  const nbNamen = a => nachbarn(a).filter(n => !lockedByChapter(BY[n])).map(n => BY[n][L()][0]).join(L() === 'en' ? ' or ' : ' oder ');
   function offer(id) {
     const a = BY[id]; if (!a || has(id)) return false; css(); close();
     const [name, desc] = a[L()], S = Sr(), gold = S ? S.gold : 0, rb = ringBlock(a), nf = nachbarFehlt(a), lk = lockedByChapter(a) || rb || nf;   // WEG
     const pf = lk && !lockedByChapter(a) ? pfad(a) : null; if (pf && pf.ids.length > 1) return offerPfad(a, pf);   // 28-GEBIET: nicht angrenzend → Zwischengebiete mitkaufen
     const c = document.createElement('div'); c.id = 'gb-card';
-    c.innerHTML = '<h3>' + tx('t') + ': ' + name + '</h3><p>' + desc + '</p>' + (frei() && a.weg ? '<p class="gb-road">' + tx('road') + '</p>' : '') + (lk || !(a.id in FEST || imStaffel(a)) ? '' : '<p class="gb-mehr">' + tx(a.id in FEST ? 'zusch' : 'mehr') + '</p>')   // WEG   // 31-LAND
-      + '<div class="gb-row"><span class="gb-pr">' + (lk ? (window.FWICO ? FWICO('lock') + ' ' : '') /* 32-JOB2: Schloss gezeichnet */ + (rb ? tx('first', { n: BY.dorfrand[L()][0] }) : nf ? tx('first', { n: nbNamen(a) }) : tx('cap', { k: a.lock })) : fmt(a.cost) + ' G') + '</span>'
+    c.innerHTML = '<h3>' + tx('t') + ': ' + name + '</h3><p>' + desc + '</p>' + (lk || !(a.id in FEST || imStaffel(a)) ? '' : '<p class="gb-mehr">' + tx(a.id in FEST ? 'zusch' : 'mehr') + '</p>')   // 31-LAND
+      + '<div class="gb-row"><span class="gb-pr">' + (lk ? (window.FWICO ? FWICO('lock') + ' ' : '') /* 32-JOB2: Schloss gezeichnet */ + (lockedByChapter(a) ? tx('cap', { k: a.lock }) /* 37-LAND: Kapitel zuerst */ : rb ? tx('first', { n: BY.dorfrand[L()][0] }) : tx('first', { n: nbNamen(a) })) : fmt(a.cost) + ' G') + '</span>'
       + '<button class="gb-n">' + tx('later') + '</button>' + (lk ? '' : '<button class="gb-y pri"' + (gold < a.cost ? ' disabled' : '') + '>' + tx('buy') + '</button>') + '</div>'
       + (!lk && gold < a.cost ? '<div class="gb-miss">' + tx('miss', { g: fmt(a.cost - gold) }) + '</div>' : '');
     document.body.appendChild(c); place(c);
     c.querySelector('.gb-n').onclick = close;
     const y = c.querySelector('.gb-y'); if (y) y.onclick = () => { if (buy(id)) close(); };
-    c.addEventListener('pointerdown', e => e.stopPropagation());
+    c.addEventListener('pointerdown', e => e.stopPropagation()); schutz(c);
     return true;
   }
   // 28-GEBIET: günstigster Weg über noch nicht gekaufte Zwischengebiete (Dijkstra nach Preis). Kapitel-gesperrte Gebiete werden nie übersprungen.
@@ -202,8 +209,8 @@
     const N = RINGA.concat(AREAS).filter(a => !has(a.id) && !lockedByChapter(a)), dist = {}, prev = {}, done = {}, node = {};
     const st = a => (imStaffel(a) ? 1 : 0);
     for (const a of N) if (kaufbar(a)) { const k = a.id + '|' + st(a); dist[k] = preis(a, k0); node[k] = [a, st(a), preis(a, k0)]; }
-    // Wer schaltet wen frei? Ring n → Ring n+1; Nachbar-Regel (nb) nur dort, wo sie gilt (sonst ist das Gebiet ohnehin direkt kaufbar)
-    const opens = (p, x) => x.ring ? (p.ring === x.ring - 1) : (!!x.nb && x.nb.includes(p.id) && !x.weg && (frei() || x.fest));
+    // Wer schaltet wen frei? Ring n → Ring n+1, sonst jeder Nachbar (37-LAND)
+    const opens = (p, x) => nachbarn(x).includes(p.id);
     const inWeg = (k, id) => { for (; k; k = prev[k]) if (node[k][0].id === id) return true; return false; };
     let ziel = null;
     for (;;) {
@@ -226,7 +233,7 @@
       + '<div class="gb-row"><button class="gb-b">' + tx('back') + '</button><button class="gb-y pri"' + (arm ? ' disabled' : '') + '>' + tx('all') + '</button></div>' + miss;
       c.querySelector('.gb-b').onclick = kurz; const y = c.querySelector('.gb-y'); if (!arm) y.onclick = () => { if (buyPfad(a.id)) close(); }; place(c); };
     document.body.appendChild(c); kurz();
-    c.addEventListener('pointerdown', e => e.stopPropagation());
+    c.addEventListener('pointerdown', e => e.stopPropagation()); schutz(c);
     return true;
   }
   // 28-GEBIET: alle Gebiete des Weges nacheinander kaufen (jedes mit eigener Freischalt-Logik); Ereignisse gestaffelt, damit Fundstück-Karten sich nicht verdrängen
@@ -275,9 +282,9 @@
   }
   window.GEBIET = {
     AREAS, OLD_W, OLD_H,
-    count: () => owned().length,
+    count: () => { const S = Sr(); return owned().length + (S ? Math.min(2, S.ring || 0) : 0); },   // 37-LAND: Dorfrand und Talrand zählen mit (sonst wäre das „erste Gebiet“ am Schwarzen Brett erst der dritte Kauf)
     RINGA,
-    list: () => RINGA.concat(AREAS).map(a => ({ id: a.id, name: a[L()][0], desc: a[L()][1], cost: a.cost, owned: has(a.id), locked: lockedByChapter(a), box: a.ring ? (R => [R.x, R.y, R.x + R.w - 1, R.y + R.h - 1])(SIM.RINGS[a.ring]) : [a.x0, a.y0, a.x1, a.y1], sign: a.sign, special: !!a.special, ring: a.ring || 0, blocked: nachbarFehlt(a), weg: !!a.weg, buyable: kaufbar(a), spots: spots(a) })),   // WEG   // GEBIET: buyable, spots
+    list: () => RINGA.concat(AREAS).map(a => ({ id: a.id, name: a[L()][0], desc: a[L()][1], cost: a.cost, owned: has(a.id), locked: lockedByChapter(a), box: a.ring ? (R => [R.x, R.y, R.x + R.w - 1, R.y + R.h - 1])(SIM.RINGS[a.ring]) : [a.x0, a.y0, a.x1, a.y1], sign: a.sign, special: !!a.special, ring: a.ring || 0, blocked: nachbarFehlt(a) || !!ringBlock(a), nachbarn: nachbarn(a).slice(), buyable: kaufbar(a), spots: spots(a) })),   // WEG   // GEBIET: buyable, spots
     has, buy: id => buy(id), buyPfad, pfad: id => { const p = pfad(BY[id]); return p && { ids: p.ids.slice(), pr: p.pr.slice(), sum: p.sum }; }, zahl, preis: (id, k) => BY[id] && preis(BY[id], k == null ? zahl() : k), STAFFEL, /* 31-LAND */ offer, close, areaAt, ter, gen, terAlt, terNeu, EINFAHRT, nachbarFehlt: id => !!BY[id] && nachbarFehlt(BY[id]),   // WEG   // 28-GEBIET: buy/buyPfad/pfad
     kaufbar: id => kaufbar(BY[id]),   // GEBIET
     owned(x, y) { rebuild(); return grid[y * SIM.MW + x] === 1; },

@@ -269,7 +269,7 @@ window.K3TXT = {
   },
   hilfe: {
     brief3: L('Tippe auf den Brief-Knopf links oben oder im Rathaus auf „Postfach“.', 'Tap the letter button at the top left, or “Mailbox” in the town hall.'),
-    werktor: L('Tippe das Schild im Osten hinter der Flussaue an und kaufe „Works Gate“. Zu wenig Geld? Kasse → Bank → Kredit.', 'Tap the sign in the east beyond the river meadow and buy “Works Gate”. Short of money? Ledger → Bank → loan.'),
+    werktor: L('Tippe im Osten hinter der Flussaue auf den Nebel und kaufe „Works Gate“. Zu wenig Geld? Kasse → Bank → Kredit.', 'Tap the fog in the east beyond the river meadow and buy “Works Gate”. Short of money? Ledger → Bank → loan.'),
     fall: L('Tippe die goldenen Lupen in der Stadt an. Mit drei Spuren: Fall-Tafel links unter dem Postfach.', 'Tap the golden magnifiers in town. With three clues: case board on the left, under the mailbox.'),
     motel: L('Tippe das Motel an und wähle „Ausbauen“. Gäste kommen von selbst – schneller mit gutem Ruf.', 'Tap the motel and choose “Upgrade”. Guests arrive on their own – faster with a good reputation.'), motelBau: L('Baue zuerst das Motel (Bauen → Dienste).', 'First build the motel (Build → Services).'),
     hotel: L('Tippe die Hotel-Ruine am Seeufer an und richte sie her (2.500 G).', 'Tap the hotel ruin by the lakeshore and restore it (2,500 G).'), hotelSee: L('Die Ruine steht am Seeufer. Kaufe zuerst das Gebiet am See.', 'The ruin stands by the lakeshore. Buy the land by the lake first.'), hotelPlatz: L('Im Postfach liegt Rosies Brief mit dem Bau-Stern. Setze das Grand, wo Platz ist (gratis).', 'Rosie’s letter with the building star is in the mailbox. Place the Grand wherever there is room (free).'),
