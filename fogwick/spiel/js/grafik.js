@@ -19,10 +19,10 @@
       d_ultra: 'Alles an, alle Leute zu sehen, weiter herauszoomen – für starke PCs.',
       dyn: 'Bild\u00adausschnitt anpassen', d_dyn: 'Ruckelt es ganz weit draußen, rückt das Bild ein kleines Stück heran – flüssiger, gleich scharf.', on: 'An', off: 'Aus',   // 31-PERF
       g_ton: 'Ton', g_grafik: 'Grafik', g_spiel: 'Spiel', g_stadt: 'Stadt', k_auto: 'Auto', k_low: 'Niedrig', k_mid: 'Mittel', k_high: 'Hoch', k_ultra: 'Ultra', w_auto: 'Auto', w_an: 'An', w_aus: 'Aus',
-      s_auto: 'Das Spiel wählt selbst (jetzt: {s}) und geht still eine Stufe zurück, wenn es ruckelt.', s_low: 'Höchstens 60 Leute zu sehen, kein Lichtschein, keine Schatten unter den Leuten, kein Bodennebel.', s_mid: 'Bis zu 120 Leute zu sehen, mit Schatten und einem einfachen Lichtschein um Lampen.',
-      s_high: 'Bis zu 250 Leute zu sehen und der volle, weiche Lichtschein um Lampen und Fenster.', s_ultra: 'Alle Leute zu sehen, voller Lichtschein, und du kannst weiter herauszoomen.',
-      o_hd: 'HD-Grafik', u_hd: 'feine Zeichnung beim Heranzoomen', o_nebel: 'Bodennebel', u_nebel: 'zieht abends durch die Straßen', o_glanz: 'Glanz', u_glanz: 'nasse Straßen spiegeln das Licht', o_dyn: 'Bildausschnitt anpassen', u_dyn: 'rückt bei Ruckeln ein Stück heran',
-      ruckel: 'Es ruckelt gerade stark. Unter Menü, Grafik hilft „Auto“ bei HD-Grafik und Bodennebel.',
+      s_auto: 'Das Spiel wählt selbst (jetzt: {s}) und geht still eine Stufe zurück, wenn es ruckelt.', s_low: 'Schlichtes Licht ohne Schein und ohne Nebel, wenige Leute auf der Straße – für ältere Handys.', s_mid: 'Sanfter Schein um Lampen, Schatten unter den Leuten, mehr los auf der Straße – für die meisten Handys.',
+      s_high: 'Volles Licht um Lampen und Fenster, viele Leute auf der Straße – für neuere Handys und PCs.', s_ultra: 'Alles an: jeder ist zu sehen, und du kannst weiter herauszoomen – für starke PCs.',
+      o_hd: 'HD-Grafik', u_hd: 'feine Zeichnung beim Heranzoomen', o_nebel: 'Bodennebel', u_nebel: 'zieht abends durch die Straßen', o_glanz: 'Glanz', u_glanz: 'nasse Straßen spiegeln das Licht', o_dyn: 'Bei Ruckeln näher heran', u_dyn: 'rückt das Bild ein Stück heran',
+      m_note: 'Gilt ab dem nächsten Spielstart.', ruckel: 'Es ruckelt gerade stark. Unter Menü, Grafik hilft „Auto“ bei HD-Grafik und Bodennebel.',
       emp: 'Empfohlen', d_emp: 'Gerät kurz prüfen (2 Sekunden) und die passende Stufe setzen.', empIst: 'Empfohlen für dein Gerät: {s}', mess: 'Gerät wird geprüft …', kerne: '{n} Kerne', gb: '{n} GB' },   // 31-WUNSCH2
     en: { title: 'Graphics', auto: 'Automatic', low: 'Low', mid: 'Medium', high: 'High', ultra: 'Ultra', now: 'now', close: 'Done',
       d_auto: 'The game picks for you and quietly steps down one level if it stutters.',
@@ -32,13 +32,14 @@
       d_ultra: 'Everything on, everyone visible, zoom out further – for strong PCs.',
       dyn: 'Adapt view', d_dyn: 'If it stutters when fully zoomed out, the view moves in a little – smoother, just as sharp.', on: 'On', off: 'Off',   // 31-PERF
       g_ton: 'Sound', g_grafik: 'Graphics', g_spiel: 'Game', g_stadt: 'Town', k_auto: 'Auto', k_low: 'Low', k_mid: 'Medium', k_high: 'High', k_ultra: 'Ultra', w_auto: 'Auto', w_an: 'On', w_aus: 'Off',
-      s_auto: 'The game picks for you (now: {s}) and quietly steps down one level if it stutters.', s_low: 'At most 60 people visible, no glow, no shadows under people, no ground fog.', s_mid: 'Up to 120 people visible, with shadows and a simple glow around lamps.',
-      s_high: 'Up to 250 people visible and the full, soft glow around lamps and windows.', s_ultra: 'Everyone visible, full glow, and you can zoom out further.',
-      o_hd: 'HD graphics', u_hd: 'fine drawing when you zoom in', o_nebel: 'Ground fog', u_nebel: 'drifts through the streets at dusk', o_glanz: 'Shine', u_glanz: 'wet streets mirror the light', o_dyn: 'Adapt view', u_dyn: 'moves in a little if it stutters',
-      ruckel: 'It is stuttering a lot right now. Under Menu, Graphics, “Auto” for HD graphics and ground fog helps.',
+      s_auto: 'The game picks for you (now: {s}) and quietly steps down one level if it stutters.', s_low: 'Plain light with no glow and no fog, few people in the street – for older phones.', s_mid: 'Soft glow around lamps, shadows under people, a busier street – for most phones.',
+      s_high: 'Full light around lamps and windows, lots of people in the street – for newer phones and PCs.', s_ultra: 'Everything on: everyone is visible, and you can zoom out further – for strong PCs.',
+      o_hd: 'HD graphics', u_hd: 'fine drawing when you zoom in', o_nebel: 'Ground fog', u_nebel: 'drifts through the streets at dusk', o_glanz: 'Shine', u_glanz: 'wet streets mirror the light', o_dyn: 'Closer when it stutters', u_dyn: 'the view moves in a little',
+      m_note: 'Applies the next time you start the game.', ruckel: 'It is stuttering a lot right now. Under Menu, Graphics, “Auto” for HD graphics and ground fog helps.',
       emp: 'Recommended', d_emp: 'Check your device briefly (2 seconds) and pick the matching level.', empIst: 'Recommended for your device: {s}', mess: 'Checking your device …', kerne: '{n} cores', gb: '{n} GB' },   // 31-WUNSCH2
   };
-  const L = () => (window.LANG === 'en' ? 'en' : 'de'), tx = k => TX[L()][k] || k;
+  const MENUE = !!window.GRAFIK_MENUE; let mLang = '';   /* 39-GRAFIK: im Startmenü geladen – nur wählen und speichern, nichts regeln */
+  const L = () => ((mLang || window.LANG) === 'en' ? 'en' : 'de'), tx = k => TX[L()][k] || k;
   const touch = () => !!(window.matchMedia && matchMedia('(pointer:coarse)').matches);
   let choice = 'auto'; try { choice = localStorage.getItem(KEY) || 'auto'; } catch (e) { /* egal */ }
   if (choice !== 'auto' && !P[choice]) choice = 'auto';
@@ -84,7 +85,7 @@
     }
     requestAnimationFrame(tick);
   }
-  requestAnimationFrame(tick);
+  if (!MENUE) requestAnimationFrame(tick);
 
   // ---------- 31-PERF: Dynamische Auflösung ----------
   // Ganz weit draußen (Zoom-Untergrenze) und ≥ 2 s unter 40 Bildern/s → render.js hebt die Untergrenze um einen scharfen Schritt an (weniger Bildpunkte, gleich scharf).
@@ -125,7 +126,7 @@
   function empfKnopf() {
     return pruefen().then(e => { letzte = e; set(e.lv); dynSetzen(e.dyn); if (document.getElementById('gq-card')) open(); hinweis(empfText(e)); return e; }); }
   function hinweis(s) { try { if (window.ui && ui.toast) ui.toast(s); } catch (x) { /* egal */ } }
-  (function ersterStart() { if (window.FOGWICK_DEMO) return; let neu = false; try { neu = localStorage.getItem(EKEY) === null; } catch (x) { return; } if (!neu) return;
+  (function ersterStart() { if (window.FOGWICK_DEMO || MENUE) return; let neu = false; try { neu = localStorage.getItem(EKEY) === null; } catch (x) { return; } if (!neu) return;
     const t0 = performance.now(), warte = () => { if (document.hidden || !window.G || !G.started || !quiet() || performance.now() - t0 < 6000) { setTimeout(warte, 1500); return; }   // erst, wenn das Spiel ruhig läuft
       pruefen().then(e => { letzte = e; if (choice !== 'auto') return; autoLv = autoTop = e.lv; apply(); let dk = null; try { dk = localStorage.getItem(DKEY); } catch (x) { /* egal */ } if (dk === null) dynSetzen(e.dyn); hinweis(empfText(e)); }); };
     setTimeout(warte, 1500); })();
@@ -136,13 +137,15 @@
   const OKEY = 'fogwick_gopt', opt = { hd: 'auto', nebel: 'auto', glanz: '' };
   try { const o = JSON.parse(localStorage.getItem(OKEY) || 'null'); if (o) { if (/^(auto|an|aus)$/.test(o.hd)) opt.hd = o.hd; if (/^(auto|an|aus)$/.test(o.nebel)) opt.nebel = o.nebel; if (/^(an|aus)$/.test(o.glanz)) opt.glanz = o.glanz; } } catch (e) { /* egal */ }
   let t36 = null;   /* was grafik36.js beim Laden selbst gewählt hat (Adresse ?g36=…): ein dort abgeschalteter Teil bleibt aus */
-  const kannGlanz = () => !!(window.G36 && G36.kann && G36.kann.glanz);
+  const GKEY = 'fogwick_gkann';   /* merkt fürs Startmenü, ob es den Glanz gibt ('1') und ob er von selbst an ist ('2') */
+  const gk = () => { try { return localStorage.getItem(GKEY) || ''; } catch (e) { return ''; } };
+  const kannGlanz = () => (MENUE ? !!gk() : !!(window.G36 && G36.kann && G36.kann.glanz));
   const nebelAn = () => (opt.nebel === 'aus' ? false : opt.nebel === 'an' ? true : level() !== 'low');
-  const glanzAn = () => (opt.glanz ? opt.glanz === 'an' : !!(t36 && t36.glanz));
+  const glanzAn = () => (opt.glanz ? opt.glanz === 'an' : MENUE ? gk() === '2' : !!(t36 && t36.glanz));
   function optApply() {
     const N = window.NAH, T = window.G36 && G36.teile; GQ.hd = opt.hd; GQ.nebel = nebelAn();
     if (N) { const aus = opt.hd === 'aus'; if (N.off !== aus) N.off = aus; }
-    if (T) { if (!t36) t36 = { nebel: T.nebel, glanz: T.glanz }; if (t36.nebel) T.nebel = GQ.nebel ? 1 : 0; if (kannGlanz()) { GQ.glanz = glanzAn(); T.glanz = GQ.glanz ? 1 : 0; } }
+    if (T) { if (!t36) t36 = { nebel: T.nebel, glanz: T.glanz }; if (t36.nebel) T.nebel = GQ.nebel ? 1 : 0; if (kannGlanz()) { const m = t36.glanz ? '2' : '1'; if (gk() !== m) try { localStorage.setItem(GKEY, m); } catch (e) { /* egal */ } GQ.glanz = glanzAn(); T.glanz = GQ.glanz ? 1 : 0; } }
   }
   function setOpt(k, v) { if (!(k in opt)) return; opt[k] = v; try { localStorage.setItem(OKEY, JSON.stringify(opt)); } catch (e) { /* egal */ } optApply(); rSlow = 0; }
   addEventListener('load', () => setTimeout(optApply, 0));
@@ -193,10 +196,10 @@
     /* Baum links */
     R(2, 30, 2, 9, '#4a3526'); scheibe(2.5, 24.5, 6, 6.5, '#27433a'); scheibe(1.5, 23, 3.5, 3.5, '#335744'); F(6, 40, 2, 1, '#44705a'); F(11, 46, 1, 2, '#44705a'); F(3, 51, 2, 1, '#1d332c'); F(14, 54, 2, 1, '#1d332c'); F(5, 62, 1, 10, '#5f4632');
     /* Haus: Seitenwand mit Giebel, Dach, Vorderwand */
-    R(36, 19, 8, 20, '#8d7f7c'); for (let y = 9; y < 19; y++) { const d = (y - 9) * 4 / 9; R(Math.round(40 - d), y, Math.max(1, Math.round(d * 2)), 1, '#8d7f7c'); }
+    R(36, 19, 8, 20, '#3f7076'); for (let y = 9; y < 19; y++) { const d = (y - 9) * 4 / 9; R(Math.round(40 - d), y, Math.max(1, Math.round(d * 2)), 1, '#3f7076'); }
     R(39, 25, 3, 6, '#2b3654'); R(38, 24, 5, 1, '#5a463c'); R(38, 31, 5, 1, '#5a463c'); F(79, 51, 1, 10, '#44557c'); F(81, 56, 4, 1, '#5a463c');
-    R(8, 18, 28, 21, '#cbb89a'); R(8, 37, 28, 2, '#9a8a77'); R(8, 19, 28, 1, '#a8977f');
-    for (let y = 43; y < 74; y += 5) F(16, y, 56, 1, '#a8977f', 0.55);
+    R(8, 18, 28, 21, '#62aaa2'); R(8, 37, 28, 2, '#6f7f84'); R(8, 19, 28, 1, '#4b8a86'); R(8, 20, 1, 17, '#e9dcc0'); R(35, 20, 1, 17, '#e9dcc0');
+    for (let y = 43; y < 74; y += 5) F(18, y, 52, 1, '#4b8a86', 0.6);
     for (let y = 9; y < 19; y++) { const xl = Math.round(12 - (y - 9) * 6 / 9), xr = Math.round(40 - (y - 9) * 4 / 9); R(xl, y, xr - xl, 1, y === 9 ? '#c96447' : '#a5452f'); if (hd && y > 9) for (let x = xl * 2 + ((y & 1) ? 1 : 4); x < xr * 2 - 1; x += 6) F(x, y * 2, 1, 2, '#7f3223'); F(xl * 2, y * 2 + 1, (xr - xl) * 2, 1, '#8e3a28', y > 9 ? 0.7 : 0); }
     R(5, 18, 32, 1, '#70291d'); F(10, 38, 62, 1, '#4f1d14');
     R(28, 4, 4, 6, '#8a5c4a'); R(27, 3, 6, 1, '#5c3c31'); F(57, 10, 1, 8, '#a8745e'); F(60, 12, 3, 1, '#6f4638'); F(57, 16, 3, 1, '#6f4638');
@@ -206,6 +209,8 @@
     F(28, 46, 3, 4, '#f4b9a0'); F(28, 50, 2, 3, '#f4b9a0'); F(39, 46, 3, 4, '#f4b9a0'); F(40, 50, 2, 3, '#f4b9a0');
     R(12, 32, 11, 1, '#77543a'); R(13, 33, 9, 1, '#5b4031'); [[14, '#d8607a'], [16, '#f3c64a'], [18, '#d8607a'], [20, '#f1ede0']].forEach(p => { R(p[0], 31, 1, 1, p[1]); F(p[0] * 2 - 1, 63, 1, 1, '#4f8a4a'); F(p[0] * 2 + 2, 62, 1, 2, '#4f8a4a'); });
     /* Tür */
+    R(24, 20, 11, 5, '#241d33'); R(24, 20, 11, 1, '#3a3050'); if (hd) { const Z = { C: ['111', '100', '100', '100', '111'], A: ['111', '101', '111', '101', '101'], F: ['111', '100', '110', '100', '100'], E: ['111', '100', '110', '100', '111'] }; 'CAFE'.split('').forEach((ch, n) => Z[ch].forEach((r, j) => { for (let i = 0; i < 3; i++) if (r[i] === '1') F(51 + n * 4 + i, 43 + j, 1, 1, n & 1 ? '#ffd0e4' : '#ff6fb0'); })); } else { R(25, 22, 2, 2, '#ff6fb0'); R(28, 22, 2, 2, '#ff9cc8'); R(31, 22, 2, 2, '#ff6fb0'); }
+    if (li) scheibe(29.5, 22.5, li > 1 ? 9 : 7, li > 1 ? 5 : 4, '#ff6fb0', li > 1 ? 0.14 : 0.1);
     R(25, 26, 9, 1, '#4b2e1f'); R(26, 27, 7, 12, '#6d432b'); R(31, 33, 1, 1, '#e2b24e'); R(25, 39, 9, 1, '#b9af9d');
     F(54, 56, 4, 8, '#58341f'); F(60, 56, 4, 8, '#58341f'); F(54, 68, 4, 8, '#58341f'); F(60, 68, 4, 8, '#58341f'); F(52, 54, 1, 24, '#84563a'); F(57, 50, 4, 2, '#ffd464');
     R(34, 36, 3, 3, '#2f5239'); R(35, 35, 2, 1, '#3e6844'); F(69, 72, 1, 1, '#5c8f5c'); F(72, 74, 1, 1, '#5c8f5c'); F(70, 76, 1, 1, '#1f3a2a');
@@ -232,7 +237,7 @@
     if (li >= 3) { bild(KATZE, 65, 39, { k: '#2a2630' }); F(131, 80, 1, 1, '#f3c64a'); F(134, 80, 1, 1, '#f3c64a'); F(140, 76, 1, 3, '#2a2630'); }
     /* Glanz: nasse Straße spiegelt Laterne, Fenster und Himmel */
     if (o.glanz) { [[LX, 46, 1, 2, 0.85], [LX - 1, 48, 2, 1, 0.55], [LX, 49, 1, 2, 0.65], [LX + 1, 51, 1, 1, 0.4], [LX, 52, 1, 2, 0.35]].forEach(p => R(p[0], p[1], p[2], p[3], '#ffe08a', p[4]));
-      [[17, 46, 2, 1, 0.4], [17, 48, 1, 2, 0.3], [16, 51, 2, 1, 0.2]].forEach(p => R(p[0], p[1], p[2], p[3], '#ffd464', p[4]));
+      [[17, 46, 2, 1, 0.4], [17, 48, 1, 2, 0.3], [16, 51, 2, 1, 0.2]].forEach(p => R(p[0], p[1], p[2], p[3], '#ffd464', p[4])); [[29, 46, 2, 1, 0.45], [30, 48, 1, 2, 0.35], [29, 51, 1, 1, 0.25]].forEach(p => R(p[0], p[1], p[2], p[3], '#ff6fb0', p[4]));
       [[5, 47, 4], [27, 52, 3], [46, 47, 3], [63, 50, 5], [10, 51, 2]].forEach(p => R(p[0], p[1], p[2], 1, '#8f82ac', 0.45));
       scheibe(38, 49.5, 4, 1, '#77699a'); R(39, 49, 2, 1, '#f6eecb', 0.9); R(0, 44, W, 1, '#fff6dc', 0.25); R(LX - 2, 14, 2, 1, '#8f8cae'); R(13, 22, 2, 1, '#8d6a52');
       F(LX * 2 + 1, 92, 1, 6, '#fff6d0', 0.7); F(LX * 2 - 1, 101, 1, 3, '#fff6d0', 0.5); F(73, 98, 5, 1, '#b6a8d2', 0.8); F(12, 95, 6, 1, '#b6a8d2', 0.5); F(126, 99, 8, 1, '#b6a8d2', 0.5); F(88, 105, 5, 1, '#b6a8d2', 0.4); }
@@ -246,9 +251,10 @@
     st.textContent = '#gq-card{position:fixed;z-index:70;box-sizing:border-box;display:flex;flex-direction:column;background:linear-gradient(var(--pap,#f7e8c4),#f1dcab);border:4px solid var(--wood,#8a5228);border-radius:14px;box-shadow:0 0 0 2px #4a2a12,inset 0 3px 0 #fffbe9,0 6px 0 2px rgba(45,22,6,.4),0 10px 22px rgba(30,15,5,.35);padding:8px 10px 10px;color:var(--ink,#4a2a12);font:17px/1.2 Jx,Px,ui-monospace,monospace;touch-action:manipulation}'
       + '#gq-card{left:max(6px,env(safe-area-inset-left));right:max(6px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 8px);max-height:55vh}'
       + '@media (min-aspect-ratio:1/1){#gq-card{left:auto;right:max(10px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 64px);bottom:auto;width:356px;max-height:calc(100vh - 76px)}}'
-      + '@media (min-aspect-ratio:1/1) and (max-height:520px){#gq-card{top:calc(env(safe-area-inset-top) + 6px);bottom:calc(env(safe-area-inset-bottom) + 6px);max-height:none;width:340px}}'
+      + '@media (min-aspect-ratio:1/1) and (max-height:520px){#gq-card{top:calc(env(safe-area-inset-top) + 58px);bottom:calc(env(safe-area-inset-bottom) + 6px);max-height:none;width:340px;padding-top:6px}body #gq-card .gq-v{width:96px;height:72px}body #gq-card h3{font-size:19px;margin-bottom:3px}body #gq-card .gq-s{font-size:15px;padding:3px 6px}body #gq-card .gq-lv{margin:6px 0 2px}body #gq-card .gq-r{margin-top:0;padding:6px 0 8px;position:sticky;bottom:0;z-index:2;background:#f1dcab;box-shadow:0 -2px 0 #e3c995}body #gq-card{display:block;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding-bottom:0}body #gq-card .gq-b{overflow:visible}}'
+      + '@media (max-aspect-ratio:1/1),(max-height:520px){body:has(#gq-card) #dock{visibility:hidden}}'   /* wie bei jedem Fenster am Handy: die Knopfleiste liegt sonst unter dem Blatt */
       + '#gq-card .gq-b{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;min-height:0;flex:1 1 auto;margin:0 -4px;padding:0 4px}'
-      + '#gq-card .gq-k{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:stretch}#gq-card .gq-v{display:block;width:144px;height:108px;image-rendering:pixelated;image-rendering:crisp-edges;border:3px solid var(--wood,#8a5228);border-radius:8px;box-shadow:0 0 0 2px #4a2a12,0 3px 0 rgba(45,22,6,.35);background:#252a52}'
+      + '#gq-card .gq-k,#gq-card .gq-lv{flex:none}#gq-card .gq-b .gq-z:first-child{border-top:0}#gq-card .gq-k{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:stretch}#gq-card .gq-v{display:block;width:144px;height:108px;image-rendering:pixelated;image-rendering:crisp-edges;border:3px solid var(--wood,#8a5228);border-radius:8px;box-shadow:0 0 0 2px #4a2a12,0 3px 0 rgba(45,22,6,.35);background:#252a52}'
       + '#gq-card .gq-t{display:flex;flex-direction:column;min-width:0}#gq-card h3{display:flex;align-items:center;gap:7px;margin:1px 0 5px;font-size:22px;line-height:1;font-weight:400}#gq-card .gm-ico,.kmenu .gm-ico{image-rendering:pixelated;image-rendering:crisp-edges;flex:none}'
       + '#gq-card .gq-s{margin:0;font-size:17px;line-height:1.12;background:#fff6da;border:2px solid #dcc08a;border-radius:8px;padding:5px 7px;flex:1 1 auto}#gq-card .gq-s b{font-weight:600;color:#7a4a10}'
       + '#gq-card .gq-seg{display:flex}#gq-card .gq-seg button{flex:1 1 0;min-width:0;min-height:40px;padding:0 2px;border-radius:0;margin-left:-2px;font-size:17px;line-height:1;white-space:nowrap}#gq-card .gq-seg button:first-child{margin-left:0;border-radius:9px 0 0 9px}#gq-card .gq-seg button:last-child{border-radius:0 9px 9px 0}'
@@ -264,7 +270,7 @@
       + '.kmenu .gm-c>.row{flex:1 1 100%;margin:0;align-items:center}.kmenu .gm-c>.row>span{flex:1 1 auto}.kmenu .gm-c>.kvol{flex:1 1 100%;margin:0}'
       + '.kmenu .gm-c>#kgfx{flex:1 1 100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:2px 10px}.kmenu #kgfx span{min-width:0;overflow:hidden;text-overflow:ellipsis}'
       + '@media (min-width:640px){#sheet.kfit .body.kmenu.gm{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-items:start}.kmenu.gm .kver{grid-column:1/3}.kmenu.gm .gm-g{margin-bottom:8px}}'
-      + '@media (min-width:640px) and (max-height:480px){.kmenu.gm .kvol{margin:0!important}}';
+      + '@media (min-width:640px) and (max-height:480px){.kmenu.gm .kvol{margin:0!important}}.kmenu.gm .row button{min-height:40px}';
     document.head.appendChild(st);
   }
   const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
@@ -275,8 +281,8 @@
   const zeile = (id, werte, ist) => '<div class="gq-z"><div><b>' + esc(tx('o_' + id)) + '</b><small>' + esc(tx('u_' + id)) + '</small></div>' + seg(id, werte, ist) + '</div>';
   function open() {
     css(); optApply(); const alt = document.getElementById('gq-card'), sc = alt ? alt.querySelector('.gq-b').scrollTop : 0; close(); const c = document.createElement('div'); c.id = 'gq-card'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', tx('title'));
-    c.innerHTML = '<div class="gq-b"><div class="gq-k"><canvas class="gq-v" id="gq-v" width="144" height="108" aria-hidden="true"></canvas><div class="gq-t"><h3>' + sym('grafik') + esc(tx('title')) + '</h3><p class="gq-s" id="gq-s">' + esc(satz()) + '</p></div></div>'
-      + '<div class="gq-lv">' + seg('lv', ['auto'].concat(LV), choice) + '</div>'
+    c.innerHTML = '<div class="gq-k"><canvas class="gq-v" id="gq-v" width="144" height="108" aria-hidden="true"></canvas><div class="gq-t"><h3>' + sym('grafik') + esc(tx('title')) + '</h3><p class="gq-s" id="gq-s">' + esc(satz()) + '</p></div></div>'
+      + '<div class="gq-lv">' + seg('lv', ['auto'].concat(LV), choice) + '</div><div class="gq-b">'
       + zeile('hd', ['auto', 'an', 'aus'], opt.hd) + (window.G36 && t36 && t36.nebel ? zeile('nebel', ['auto', 'an', 'aus'], opt.nebel) : '') + (kannGlanz() ? zeile('glanz', ['an', 'aus'], glanzAn() ? 'an' : 'aus') : '') + zeile('dyn', ['an', 'aus'], dynOn ? 'an' : 'aus')
       + '</div><div class="gq-r"><button class="ghost" id="gq-emp" title="' + esc(letzte && letzte.d ? geraetZeile(letzte) : tx('d_emp')) + '">' + esc(tx('emp') + (letzte ? ': ' + tx(letzte.lv) : '')) + '</button><button class="pri" id="gq-ok">' + esc(tx('close')) + '</button></div>';
     document.body.appendChild(c); c.querySelector('.gq-b').scrollTop = sc;
@@ -286,6 +292,37 @@
     c.querySelector('#gq-ok').onclick = () => { close(); try { window.ui && ui.menu && ui.menu(); } catch (e) { /* egal */ } };
   }
   function close() { const c = document.getElementById('gq-card'); if (c) c.remove(); }
+
+  /* ---------- 39-GRAFIK: dieselbe Auswahl im Startmenü (Einstellungen → Grafik), im Holz-Stil von menu.css ---------- */
+  /* index.html lädt diese Datei mit window.GRAFIK_MENUE = true; menu.js ruft GRAFIK.menue({ lang, open, blip }) in applyLang. Hier wird nur gespeichert – das Spiel liest es beim Start. */
+  let mApi = null;
+  function cssM() { if (document.getElementById('gq-cssm')) return; const st = document.createElement('style'); st.id = 'gq-cssm';
+    st.textContent = '#pGfx{width:min(94vw,560px)}#gfxHost .gqm-k{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;margin-bottom:8px}'
+      + '#gfxHost .gq-v{display:block;width:144px;height:108px;image-rendering:pixelated;image-rendering:crisp-edges;border:2px solid var(--brass);border-radius:3px;box-shadow:0 3px 0 #0a0603;background:#252a52}'
+      + '#gfxHost .gqm-s{margin:0;padding:6px 9px;background:#00000030;border:1px solid #4a3018;border-radius:3px;line-height:1.1;color:var(--ink)}'
+      + '#gfxHost .seg{gap:4px}#gfxHost .seg button{min-width:0;flex:1 1 0;padding:2px 1px;white-space:nowrap;font-size:.95em;letter-spacing:0}html.big #gfxHost .seg button{font-size:.8em}#gfxHost .gqm-lv{margin-bottom:8px}'
+      + '#gfxHost .rows{gap:6px}#gfxHost .row{min-height:52px;padding:3px 8px}#gfxHost .row label{flex:1 1 0;min-width:0}#gfxHost .row label b{display:block;font-weight:400;line-height:1}#gfxHost .row label small{display:block;font-size:.8em;line-height:1;opacity:.85;color:var(--ink);margin-top:2px}'
+      + '#gfxHost .row .seg{flex:0 0 min(50%,236px)}#gfxHost .gqm-n{margin:6px 2px 0;font-size:.85em;opacity:.85}#gfxHost .gqm-r{display:flex;justify-content:space-between;gap:8px;margin-top:8px}#gfxHost .gqm-r .tog{white-space:nowrap}'
+      + '@media (max-width:400px){#gfxHost .gq-v{width:120px;height:90px}#gfxHost .row .seg{flex-basis:46%}}'
+      + '@media (max-height:480px) and (min-width:600px){#pGfx{width:min(96vw,800px)}#pGfx h2{min-height:38px;margin-bottom:2px}#gfxHost{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:0 14px;align-items:start}#gfxHost .gqm-z{grid-column:2;grid-row:1/5;gap:4px}#gfxHost .row{min-height:48px;padding:1px 8px}#gfxHost .gqm-k{margin-bottom:6px}#gfxHost .gqm-lv{margin-bottom:4px}#gfxHost .gqm-n{margin-top:2px}#gfxHost .gqm-r{margin-top:4px}}';
+    document.head.appendChild(st); }
+  const segM = (id, werte, ist) => '<div class="seg" data-o="' + id + '">' + werte.map(w => '<button type="button" class="' + (w === ist ? 'on' : '') + '" data-w="' + w + '" aria-pressed="' + (w === ist) + '">' + esc(tx(id === 'lv' ? 'k_' + w : 'w_' + w)) + '</button>').join('') + '</div>';
+  const zeileM = (id, werte, ist) => '<div class="row"><label><b>' + esc(tx('o_' + id)) + '</b><small>' + esc(tx('u_' + id)) + '</small></label>' + segM(id, werte, ist) + '</div>';
+  function bauM() { const host = document.getElementById('gfxHost'); if (!host) return; cssM(); const sc = host.parentElement ? host.parentElement.scrollTop : 0;
+    host.innerHTML = '<div class="gqm-k"><canvas class="gq-v" id="gq-v" width="144" height="108" aria-hidden="true"></canvas><p class="gqm-s" id="gq-s">' + esc(satz()) + '</p></div><div class="gqm-lv">' + segM('lv', ['auto'].concat(LV), choice) + '</div>'
+      + '<div class="rows gqm-z">' + zeileM('hd', ['auto', 'an', 'aus'], opt.hd) + zeileM('nebel', ['auto', 'an', 'aus'], opt.nebel) + (kannGlanz() ? zeileM('glanz', ['an', 'aus'], glanzAn() ? 'an' : 'aus') : '') + zeileM('dyn', ['an', 'aus'], dynOn ? 'an' : 'aus') + '</div>'
+      + '<p class="note gqm-n">' + esc(tx('m_note')) + '</p><div class="gqm-r"><button class="tog" type="button" id="gq-emp">' + esc(tx('emp') + (letzte ? ': ' + tx(letzte.lv) : '')) + '</button><button class="tog on" type="button" id="gq-ok">' + esc(tx('close')) + '</button></div>';
+    if (host.parentElement) host.parentElement.scrollTop = sc;
+    vorschau(host.querySelector('#gq-v'), { lv: level(), hd: opt.hd !== 'aus', nebel: nebelAn(), glanz: kannGlanz() && glanzAn() });
+    const ton = () => { try { mApi && mApi.blip && mApi.blip(); } catch (e) { /* egal */ } };
+    host.querySelectorAll('.seg button').forEach(b => { b.onclick = () => { ton(); const o = b.parentElement.dataset.o, w = b.dataset.w; if (o === 'lv') set(w); else if (o === 'dyn') dynSetzen(w === 'an'); else setOpt(o, w); bauM(); knopfM(); }; });
+    host.querySelector('#gq-emp').onclick = ev => { if (messLauf) return; ton(); ev.currentTarget.textContent = tx('mess'); ev.currentTarget.disabled = true; empfKnopf().then(() => { bauM(); knopfM(); }); };
+    host.querySelector('#gq-ok').onclick = () => { ton(); try { mApi.open('pSet'); } catch (e) { /* egal */ } }; }
+  function knopfM() { const b = document.getElementById('bGfx'); if (b) b.textContent = tx(choice); }
+  function menue(api) { mApi = api || mApi; if (!mApi) return; mLang = mApi.lang || mLang; const row = document.getElementById('gfxRow'), b = document.getElementById('bGfx'), h = document.getElementById('hGfx'); if (!row || !b) return;
+    row.querySelector('label').textContent = tx('title'); if (h) h.textContent = tx('title'); knopfM();
+    if (!b._g) { b._g = 1; b.addEventListener('click', () => { try { mApi.blip && mApi.blip(); mApi.open('pGfx'); } catch (e) { /* egal */ } bauM(); }); }
+    const p = document.getElementById('pGfx'); if (p && !p.hidden) bauM(); }
 
   /* ---------- 39-GRAFIK: Spielmenü in Gruppen ordnen (nur Ordnung – jeder Knopf und jede id bleibt) ---------- */
   /* ui.menu() baut wie bisher, andere Dateien hängen ihre Knöpfe wie bisher an (snd, kgfx, kmain …). Danach, noch vor dem nächsten Bild, wandern alle Knöpfe in vier Gruppen.
@@ -315,6 +352,6 @@
   }
   window.GRAFIK = { get choice() { return choice; }, get level() { return level(); }, set, open, close, menuHook, levels: LV, P,
     empfehlen: empfKnopf, pruefen, get empf() { return letzte; },   /* 31-WUNSCH2 */
-    get opt() { return { hd: opt.hd, nebel: opt.nebel, glanz: opt.glanz, nebelAn: nebelAn(), glanzAn: kannGlanz() && glanzAn(), kannGlanz: kannGlanz() }; }, setOpt, vorschau, ordnen,   /* 39-GRAFIK */
+    get opt() { return { hd: opt.hd, nebel: opt.nebel, glanz: opt.glanz, nebelAn: nebelAn(), glanzAn: kannGlanz() && glanzAn(), kannGlanz: kannGlanz() }; }, setOpt, vorschau, ordnen, menue, get ruckel() { return { n: rSlow, gesagt: rGesagt, ruhig: quiet() }; },   /* 39-GRAFIK */
     get dyn() { return { on: dynOn, lvl: dynL, slow: dSlow, fast: dFast, since: dSince, lock: Math.max(0, Math.round(dLock - performance.now())) }; }, dynOff(v) { dynTestOff = !!v; if (v && dynL) dynSet(0); } };   // 31-PERF: dynOff nur für Prüfskripte (nicht gespeichert)
 })();

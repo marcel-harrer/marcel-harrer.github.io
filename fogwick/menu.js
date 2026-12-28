@@ -197,6 +197,7 @@ function applyLang() {
   $('bLang').textContent = T('langName'); $('bLang').setAttribute('aria-label', T('language')); $('loadTxt').textContent = T('loading');
   document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
   document.querySelectorAll('[data-close]').forEach(b => b.setAttribute('aria-label', 'Close'));
+  /* 39-GRAFIK */ try { if (window.GRAFIK && GRAFIK.menue) GRAFIK.menue({ lang: LANG, open, blip }); } catch (e) { /* egal */ }
   $('tBig').textContent = T(SET.big ? 'on' : 'off'); FS.paint(); if (intro.on) intro.text(true); placeSub(); document.title = 'Fogwick – ' + T('sub');
 }
 function setLang(l, keep) { LANG = l; if (keep !== false) { ls.set(K_LANG, l); ls.set('monsterspa_lang', l); } applyLang(); }
