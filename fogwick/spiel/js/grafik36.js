@@ -1,5 +1,5 @@
 // Fogwick 1985 – Grafik-Probe 36 (js/grafik36.js) · PROBE, Standard AUS
-// Standard: boden, strasse, rauch sind an. ?g36=0 = alles aus (Vergleich). ?g36=1 in der Adresse (vor dem Laden) = alle Teile. Einzeln: ?g36=boden,strasse,rauch (Teile: boden, strasse, rauch, farbe, rand, licht, nebel, glanz).
+// Standard: alles außer glanz ist an. ?g36=0 = alles aus (Vergleich). ?g36=1 in der Adresse (vor dem Laden) = alle Teile. Einzeln: ?g36=boden,strasse,rauch (Teile: boden, strasse, rauch, farbe, rand, licht, nebel, glanz).
 // Ohne das bleibt alles bitgleich wie bisher – alle Haken fragen window.GRAFIK36 und den Teil-Schalter G36.teile.
 // Was die Probe zeigt (alles hinter dem einen Schalter):
 //  (1) Boden und Straßen beruhigt: Wiese als große, sanfte Flächen, Blumen und Halme in Grüppchen, trockene Ränder an Wegen,
@@ -15,7 +15,7 @@
 const A = window.WART; if (!A) return;
 const q = (window.location && location.search) || '';
 const TEILE = ['boden', 'strasse', 'rauch', 'farbe', 'rand', 'licht', 'nebel', 'glanz'], wahl = /[?&]g36=([a-z0-9,]+)/.exec(q), wl = wahl ? wahl[1].split(',') : [];
-const STD = ['boden', 'strasse', 'rauch', 'farbe', 'rand', 'licht'];   // nebel bleibt aus (alter Dunst), bis der neue Entwurf sich bewegt und dicht nicht mehr wie Pfützen wirkt   // seit der Abnahme von Etappe 1 immer an; ?g36=0 schaltet alles ab (nur zum Vergleichen)
+const STD = ['boden', 'strasse', 'rauch', 'farbe', 'rand', 'licht', 'nebel'];   // alles außer glanz ist Standard; ?g36=0 schaltet alles ab (nur zum Vergleichen), ?g36aus=nebel lässt einzelne Teile weg
 const AN = window.GRAFIK36 = !wl.includes('0');
 const { lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P } = A;
 const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
@@ -391,7 +391,7 @@ G36.weltAn = () => !!G36.teile.rauch;
 // den Welt-Punkten und schneidet erst dann je feinem Punkt (wie bei Distanzfeldern): feine, scharfe Kanten ohne Verwischen. Höhe: je Punkt Höhe z über dem
 // Boden wird von e abgezogen – Dächer, Kronen, Schilder schauen heraus, an Wänden läuft der Nebel mit der Schwaden-Form aus statt als waagrechte Kante.
 const SWW = 512, SWH = 256, SWZ = [1, 4, 7], SWZK = [90, 26, 14];
-const SW = G36.sw = { an: 0, k: 0, ms: 0, v: 1, gen: 1, buf: null, be: null, bg: null, bl: null, sum: 0, nb: 0, max: 0, dn: 0, get voll() { return SB.voll; }, get cam() { return [SB.cx, SB.cy]; }, c: new Float32Array(27), lk: 0, al: [0.18, 0.26, 0.36], at: 0.1, kd: 0.95, g0: -8, g1: 8, fr: 8, cap: 0.4, zk: SWZK, tp: null };
+const SW = G36.sw = { an: 0, k: 0, ms: 0, v: 1, gen: 1, gr: '', grn: {}, buf: null, be: null, bg: null, bl: null, sum: 0, nb: 0, max: 0, dn: 0, get voll() { return SB.voll; }, get cam() { return [SB.cx, SB.cy]; }, c: new Float32Array(27), lk: 0, al: [0.18, 0.26, 0.36], at: 0.1, kd: 0.95, g0: -8, g1: 8, fr: 8, cap: 0.4, zk: SWZK, tp: null };
 let SWT = null, SWG = null, SWM = null, swKey = '';
 // Muster je Lage: liegend gestrecktes Wolken-Rauschen. Die große Form (Bänke, dazwischen freie Wiese) ist allen Lagen gemeinsam, aber je Lage versetzt – so
 // überlappen sie nur teilweise (Löcher, 2–3 Töne). Kleine Inseln fallen bei jeder Schwelle weg (Öffnen). SWT = Rang 0…255 (Schwelle = bedeckter Anteil),
@@ -452,7 +452,7 @@ function swMix(e0, e1, e2, g0, g1, g2, z, lr, lg, lb, w) { const AL = SW.al, AT 
 // Nebel-Puffer je Bildpunkt (alle Uint32): SB.e = e0, e1, e2 (+128; 0 = kein Nebel in der Nähe), Höhe ×16 · SB.g = g0, g1, g2 (+128), Rand-Anteil · SB.l = Lampenlicht ×100
 // SB.b = fertig geschnitten für den normalen Weg (Deckung ×510, Farbe ×120; Deckung 0 mit Wert ≠ 0 = Nebel nur in der Nähe).
 // Gerechnet wird nur, was neu ist: steht die Kamera, bleibt alles bis zum nächsten Zug-Schritt liegen; beim Schwenken wird verschoben und nur der neue Rand gerechnet.
-const SB = { b: null, e: null, g: null, l: null, cx: 0, cy: 0, key: '', n: 0, voll: 0, neu: 1, dr: [], pend: 1e9, vw: 0, vh: 0 };
+const SB = { b: null, e: null, g: null, l: null, cx: 0, cy: 0, key: '', n: 0, voll: 0, neu: 1, dr: [], pend: 1e9, vw: 0, vh: 0, tn: 0, O: null };
 G36.nebelDirty = function (x0, y0, x1, y1) { if (x0 === undefined || SB.dr.length >= 160) SB.neu = 1; else SB.dr.push(x0, y0, x1, y1); SW.dn++; };   /* render.js meldet neu gebackene Welt-Ausschnitte (Welt-Punkte, einschließlich) */
 function swRect(P, x0, y0, x1, y1, O) { const { KIND, DEP, W, VW, cx, cy, OY, FLM, LKM, FW4 } = P, T0 = SWT[0], T1 = SWT[1], T2 = SWT[2], H0 = SWG[0], H1 = SWG[1], H2 = SWG[2], K = SW.k, lk = SW.lk * 100, M = SWM, D3 = 16 / 3, B = SB.b, BE = SB.e, BG = SB.g, BL = SB.l,
     RO = G36.teile.rand && G36.ro && G36.ro.length === W * P.H ? G36.ro : null, XM = SWW - 1, YM = SWH - 1, ox0 = O[0], oy0 = O[1], ox1 = O[2], oy1 = O[3], ox2 = O[4], oy2 = O[5], mM = M.length - 1, mL = LKM.length - 1, mF = FLM.length - 3;
@@ -463,12 +463,12 @@ function swRect(P, x0, y0, x1, y1, O) { const { KIND, DEP, W, VW, cx, cy, OY, FL
       if (c !== cc) { cc = c; const c1 = c < mM ? c + 1 : c, cu = c + FW4 <= mM ? c + FW4 : c, cv = cu < mM ? cu + 1 : cu, k1 = c < mL ? c + 1 : c, ku = c + FW4 <= mL ? c + FW4 : c, kv = ku < mL ? ku + 1 : ku;   /* Menge, Rand und Lampenlicht zwischen den 4er-Zellen weich (sonst Kanten im Zellen-Raster) */
         ma = M[c] + (M[cu] - M[c]) * fy; mb = M[c1] + (M[cv] - M[c1]) * fy; la = LKM[c] + (LKM[ku] - LKM[c]) * fy; lb2 = LKM[k1] + (LKM[kv] - LKM[k1]) * fy; leer = Math.max(ma, mb) * K + Math.max(la, lb2) * 110 < 12;
         if (!leer) { const a = Math.min(c * 3, mF), b = Math.min(c1 * 3, mF), u = Math.min(cu * 3, mF), v = Math.min(cv * 3, mF); f0 = FLM[a] + (FLM[u] - FLM[a]) * fy; f1 = FLM[a + 1] + (FLM[u + 1] - FLM[a + 1]) * fy; f2 = FLM[a + 2] + (FLM[u + 2] - FLM[a + 2]) * fy; d0 = FLM[b] + (FLM[v] - FLM[b]) * fy - f0; d1 = FLM[b + 1] + (FLM[v + 1] - FLM[b + 1]) * fy - f1; d2 = FLM[b + 2] + (FLM[v + 2] - FLM[b + 2]) * fy - f2; } }
-      B[o] = 0; BE[o] = 0; BG[o] = 0x808080; BL[o] = 0;
-      if (leer) continue; const i = row + x, kd = KIND[i]; if (!kd) continue; const lq = la + (lb2 - la) * fx; if (lq > 0.02 && RO && RO[i]) continue;
-      let zb = kd === 2 ? ((DEP[i] - sy2) * D3) | 0 : 0; if (zb < 0) zb = 0; if (zb > 150) continue;
-      let am = (ma + (mb - ma) * fx) * K + lq * 110; am *= 0.86; if (am > 70) am = 70; const thr = 127 - am;   /* 127 = 255 − 128: e gleich mit Versatz */
+      B[o] = 0; BE[o] = 0; BG[o] = 0x808080;
+      if (leer) continue; const lq = la + (lb2 - la) * fx; let am = (ma + (mb - ma) * fx) * K + lq * 110; am *= 0.86; if (am > 70) am = 70; const thr = 127 - am;   /* 127 = 255 − 128: e gleich mit Versatz */
       const u0 = r0 + ((bx - ox0) & XM), u1 = r1 + ((bx - ox1) & XM), u2 = r2 + ((bx - ox2) & XM); let e0 = (T0[u0] - thr) | 0, e1 = (T1[u1] - thr) | 0, e2 = (T2[u2] - thr) | 0;
       if (e0 < 80 && e1 < 80 && e2 < 80) continue;   /* weiter als 48 unter der Schwelle: auch die feine Ebene findet hier nichts */
+      const i = row + x, kd = KIND[i]; if (!kd) continue; if (lq > 0.02 && RO && RO[i]) continue;
+      let zb = kd === 2 ? ((DEP[i] - sy2) * D3) | 0 : 0; if (zb < 0) zb = 0; if (zb > 150) continue;
       if (e0 < 1) e0 = 1; if (e1 < 1) e1 = 1; if (e2 < 1) e2 = 1;
       const g0 = H0[u0] + 128, g1 = H1[u1] + 128, g2 = H2[u2] + 128, w8 = lq > 0.33 ? 255 : lq > 0.02 ? (lq * 765) | 0 : 0;
       let l0 = ((f0 + d0 * fx) * lk) | 0, l1 = ((f1 + d1 * fx) * lk) | 0, l2 = ((f2 + d2 * fx) * lk) | 0; if (l0 > 255) l0 = 255; if (l1 > 255) l1 = 255; if (l2 > 255) l2 = 255;
@@ -487,12 +487,13 @@ G36.swFein = function (o, u, v, VW, VH) { u = Math.floor(u * 2) * 0.5 + 0.25; v 
     (c >>> 24) * 0.0625, (l & 255) * 0.01, ((l >> 8) & 255) * 0.01, ((l >> 16) & 255) * 0.01, (BG[o] >>> 24) * (1 / 255)); };
 G36.schwaden = function (P) { if (!SW.an) { SW.buf = null; return; } const t0 = performance.now(); if (!SWT) SWT = swBau(); const mk = swKey; swOrt(P);
   const { VW, VH, cx, cy, Tm } = P, n = VW * VH; if (!SB.b || SB.b.length < n) { const m = Math.ceil(n * 1.2); SB.b = new Uint32Array(m); SB.e = new Uint32Array(m); SB.g = new Uint32Array(m); SB.l = new Uint32Array(m); SB.key = ''; SB.neu = 1; }
-  const zx = Math.floor(Tm * 0.55), zy = Math.floor(Tm * 0.02), ru = Math.round, O = [zx + ru(7 * Math.sin(Tm * 0.006)), zy + SWZ[0], zx + 9 + ru(8 * Math.sin(Tm * 0.008 + 2)), zy + ru(3 * Math.sin(Tm * 0.005)) + 2 + SWZ[1], zx + 21 + ru(9 * Math.sin(Tm * 0.007 + 4)), zy + ru(3 * Math.sin(Tm * 0.004 + 1)) + 5 + SWZ[2]];   /* Zug: 0,55 Punkte je Sekunde nach rechts, alle Lagen im selben Takt; je Lage leichtes Pendeln */
+  const zx = Math.floor(Tm * 0.4), Tq = zx * 2.5, zy = Math.floor(Tq * 0.02), ru = Math.round; let O = [zx + ru(7 * Math.sin(Tq * 0.006)), zy + SWZ[0], zx + 9 + ru(8 * Math.sin(Tq * 0.008 + 2)), zy + ru(3 * Math.sin(Tq * 0.005)) + 2 + SWZ[1], zx + 21 + ru(9 * Math.sin(Tq * 0.007 + 4)), zy + ru(3 * Math.sin(Tq * 0.004 + 1)) + 5 + SWZ[2]];   /* Zug: 0,4 Punkte je Sekunde nach rechts; Pendeln und Sinken der Lagen nur im selben Takt (ein Neu-Rechnen je Schritt, alle 2,5 s) */
   /* Schlüssel: Zug-Schritt und nur grob das Licht – Farbe und Menge werden bei jedem Zug-Schritt (rund alle 1,8 s) ohnehin frisch übernommen */
-  const key = O.join(',') + ',' + ((SW.k * 10 + 0.5) | 0) + ',' + ((SW.day * 8 + 0.5) | 0) + ',' + ((SW.lk * 8 + 0.5) | 0) + ',' + TP[0].toFixed(1) + ',' + ((SW.kd * 20) | 0);   /* SW.al/cap hängen nur an day */
+  let key = O.join(',') + ',' + ((SW.k * 10 + 0.5) | 0) + ',' + ((SW.day * 8 + 0.5) | 0) + ',' + ((SW.lk * 8 + 0.5) | 0) + ',' + TP[0].toFixed(1) + ',' + ((SW.kd * 20) | 0);   /* SW.al/cap hängen nur an day */
   /* Zug-Schritt oder Lichtschritt: in drei Bändern über drei Bilder (1 Punkt Versatz für zwei Bilder sieht man nicht) – keine Spitze. Foto, erster Lauf, neue Welt: alles sofort. */
+  { const nw = performance.now(); if (key !== SB.key && SB.O && !P.ganz && nw - SB.tn < 1200) { O = SB.O; key = SB.key; } else if (key !== SB.key) { SB.tn = nw; SB.O = O; } }   /* höchstens ein Schritt je 1,2 s echter Zeit – im Zeitraffer springt der Nebel dann weiter, rechnet aber nicht öfter */
   let voll = 0, neu = 0; const bh = Math.ceil(VH / 3);
-  if (SB.neu || mk !== swKey || P.ganz || SB.vw !== VW || SB.vh !== VH || (key !== SB.key && SB.pend < VH)) { swRect(P, 0, 0, VW, VH, O); SB.voll++; neu = 1; voll = 1; SB.pend = VH; }
+  if (SB.neu || mk !== swKey || P.ganz || SB.vw !== VW || SB.vh !== VH || (key !== SB.key && SB.pend < VH)) { SW.gr = (SB.neu ? 'neu ' : '') + (mk !== swKey ? 'ort ' : '') + (SB.vw !== VW || SB.vh !== VH ? 'groesse ' : '') + (key !== SB.key ? 'schluessel' : ''); SW.grn[SW.gr] = (SW.grn[SW.gr] || 0) + 1; swRect(P, 0, 0, VW, VH, O); SB.voll++; neu = 1; voll = 1; SB.pend = VH; }
   else { if (cx !== SB.cx || cy !== SB.cy) { const dx = SB.cx - cx, dy = SB.cy - cy;   /* Schwenk: verschieben, nur den neuen Rand rechnen */
       if (Math.abs(dx) >= VW || Math.abs(dy) >= VH) { swRect(P, 0, 0, VW, VH, O); voll = 1; SB.pend = VH; }
       else { const d = dy * VW + dx; for (const B of [SB.b, SB.e, SB.g, SB.l]) { if (d > 0) B.copyWithin(d, 0, n - d); else if (d < 0) B.copyWithin(0, -d, n); }
@@ -500,7 +501,7 @@ G36.schwaden = function (P) { if (!SW.an) { SW.buf = null; return; } const t0 = 
         const ya = dy > 0 ? dy : 0, yb = dy < 0 ? VH + dy : VH; if (dx > 0) swRect(P, 0, ya, dx, yb, O); else if (dx < 0) swRect(P, VW + dx, ya, VW, yb, O);
         if (SB.pend < VH) SB.pend = Math.max(0, Math.min(VH, SB.pend + dy)); }
       SW.gen++; }
-    if (key !== SB.key) { SB.pend = 0; SB.voll++; SW.wk = key + ' <- ' + SB.key; }
+    if (key !== SB.key) { SB.pend = 0; SB.voll++; SW.wk = key + ' <- ' + SB.key; SW.grn.band = (SW.grn.band || 0) + 1; }
     if (SB.pend < VH && !voll) { const e = Math.min(VH, SB.pend + bh); swRect(P, 0, SB.pend, VW, e, O); SB.pend = e; neu = 1; } }
   SB.vw = VW; SB.vh = VH;
   if (SB.dr.length) { if (!voll) { const D = SB.dr; for (let q = 0; q < D.length; q += 4) { const xa = Math.max(0, D[q] - cx), ya = Math.max(0, D[q + 1] - cy - 8), xb = Math.min(VW, D[q + 2] - cx + 1), yb = Math.min(VH, D[q + 3] - cy + 1); if (xb > xa && yb > ya) { swRect(P, xa, ya, xb, yb, O); neu = 1; } } } SB.dr.length = 0; }
