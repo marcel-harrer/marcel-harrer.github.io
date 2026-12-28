@@ -75,7 +75,7 @@ try { if (/[?&]online=1\b/.test(location.search)) schreib(K_AN, '1'); } catch (e
 
 const P = () => { const p = jl(K_P, null); return p && p.k && !p.offen ? p : null; };
 const kann = !!(LS && window.Worker && window.CompressionStream && window.DecompressionStream && window.crypto && crypto.subtle && window.AbortController && navigator.locks && navigator.locks.request && navigator.locks.query);   // ohne navigator.locks kein Abgleich: nur damit weiß ein Tab sicher, dass kein zweiter dieselbe Stadt offen hat
-const BEREIT = false;   // erst true, wenn online/schema.sql in der echten Datenbank liegt; bis dahin sieht niemand das Online-Profil (auch nicht im Entwicklermodus)
+const BEREIT = true;   // Datenbank steht seit 28.12.2026 (online/schema.sql eingespielt)
 const an = () => (BEREIT || LOKAL) && !window.FOGWICK_DEMO && !!LS && (FREI || lies(K_AN) === '1' || lies('fogwick_dev') === '1' || !!P());
 const zufall = n => { const a = crypto.getRandomValues(new Uint8Array(n)); let s = ''; for (const x of a) s += '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'[x & 31]; return s; };   // 32 Zeichen = 160 Bit
 const kennung = () => crypto.randomUUID ? crypto.randomUUID() : (() => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; const h = hex(b); return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join('-'); })();
