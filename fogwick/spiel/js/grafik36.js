@@ -1,5 +1,5 @@
 // Fogwick 1985 – Grafik-Probe 36 (js/grafik36.js) · PROBE, Standard AUS
-// Standard: boden, strasse, rauch sind an. ?g36=0 = alles aus (Vergleich). ?g36=1 in der Adresse (vor dem Laden) = alle Teile. Einzeln: ?g36=boden,strasse,rauch (Teile: boden, strasse, rauch, farbe, licht, nebel, glanz).
+// Standard: boden, strasse, rauch sind an. ?g36=0 = alles aus (Vergleich). ?g36=1 in der Adresse (vor dem Laden) = alle Teile. Einzeln: ?g36=boden,strasse,rauch (Teile: boden, strasse, rauch, farbe, rand, licht, nebel, glanz).
 // Ohne das bleibt alles bitgleich wie bisher – alle Haken fragen window.GRAFIK36 und den Teil-Schalter G36.teile.
 // Was die Probe zeigt (alles hinter dem einen Schalter):
 //  (1) Boden und Straßen beruhigt: Wiese als große, sanfte Flächen, Blumen und Halme in Grüppchen, trockene Ränder an Wegen,
@@ -14,7 +14,7 @@
 'use strict';
 const A = window.WART; if (!A) return;
 const q = (window.location && location.search) || '';
-const TEILE = ['boden', 'strasse', 'rauch', 'farbe', 'licht', 'nebel', 'glanz'], wahl = /[?&]g36=([a-z0-9,]+)/.exec(q), wl = wahl ? wahl[1].split(',') : [];
+const TEILE = ['boden', 'strasse', 'rauch', 'farbe', 'rand', 'licht', 'nebel', 'glanz'], wahl = /[?&]g36=([a-z0-9,]+)/.exec(q), wl = wahl ? wahl[1].split(',') : [];
 const STD = ['boden', 'strasse', 'rauch'];   // seit der Abnahme von Etappe 1 immer an; ?g36=0 schaltet alles ab (nur zum Vergleichen)
 const AN = window.GRAFIK36 = !wl.includes('0');
 const { lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P } = A;
@@ -24,7 +24,7 @@ const sm = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 const G36 = window.G36 = { an: AN, ms: { welt: 0, n: 0 }, teile: {} };
 for (const k of TEILE) G36.teile[k] = AN && (wl.includes('1') || wl.includes(k) || (!wahl && STD.includes(k))) ? 1 : 0;
 { const m = /[?&]g36aus=([a-z,]+)/.exec(q); if (m) for (const k of m[1].split(',')) G36.teile[k] = 0; }   // einzelne Teile zum Vergleich weglassen
-G36.teile.rand = G36.teile.nebel; G36.teile.schatten = G36.teile.licht;   // Kartenrand gehört zum Nebel, tiefe Sonne zum Licht
+G36.teile.schatten = G36.teile.licht;   // tiefe Sonne gehört zum Licht
 if (!AN) return;
 
 // ---------- Sonne (einmal beim Laden; für die Probe gebacken) ----------
@@ -216,14 +216,21 @@ let tagMerk = null;
 function tagAt(t) { const tq = Math.round(clamp(t, 0, 0.99999) * 720) / 720; if (tagMerk && tagMerk.tq === tq) return tagMerk;
   let i = 0; while (i < TAG.length - 2 && TAG[i + 1].t <= tq) i++; const a = TAG[i], b = TAG[i + 1], k = sm((tq - a.t) / (b.t - a.t)), lf = (x, y) => x + (y - x) * k;
   return tagMerk = { tq, s: L3(a.s, b.s, k), h: L3(a.h, b.h, k), lampe: lf(a.lampe, b.lampe), fenster: lf(a.fenster, b.fenster), bel: lf(a.bel, b.bel), dunst: lf(a.dunst, b.dunst), nf: L3(a.nf, b.nf, k) }; }
-// Aufruf am Ende von frameLight (render.js): F = bisherige Werte. Regen und Schnee bleiben wie gehabt als Dämpfer erhalten.
-G36.licht = function (F, time) { if (!G36.teile.farbe) return F;
-  const T = tagAt(time), rk = 1 - F.wet * 0.6, sb = 1 + (F.snowL || 0) * 0.009 * F.day;
-  F.sun = [T.s[0] * rk, T.s[1] * rk, T.s[2] * rk];
-  const gr = (T.h[0] + T.h[1] + T.h[2]) / 3 * 0.9, w = F.wet * 0.45 * F.day; F.amb = [(T.h[0] + (gr - T.h[0]) * w) * sb, (T.h[1] + (gr - T.h[1]) * w) * sb, (T.h[2] + (gr - T.h[2]) * w) * sb];
-  F.lamp = T.lampe + F.wet * 0.12 * (1 - F.dark); F.emiK = T.fenster; F.exp = T.bel + F.wet * 0.15;
-  F.spiegel = [T.nf[0] * 0.34 + T.h[0] * 0.2, T.nf[1] * 0.34 + T.h[1] * 0.2, T.nf[2] * 0.36 + T.h[2] * 0.24];   /* Himmel im Wasser */
-  F.g36 = T; F.g36k = 'g' + Math.round(T.tq * 720); return F; };
+// Jahreszeit färbt leicht mit (0 Frühling, 1 Sommer, 2 Herbst, 3 Winter): [Sonne r, g, b, Himmel-Stärke]
+const JZ = [[1.0, 1.01, 0.98, 1.0], [1.03, 1.0, 0.96, 1.0], [1.05, 0.99, 0.9, 0.97], [0.96, 1.0, 1.07, 1.06]];
+// Aufruf in frameLight (render.js), VOR dem Licht-Schlüssel: F = bisherige Werte. Regen und Schnee bleiben wie gehabt als Dämpfer erhalten.
+// F.g36k ändert sich nur, wenn sich Lampen, Fenster, Himmel oder Nebelfarbe sichtbar ändern (mittags und nachts also nie) – dann wird die Welt neu beleuchtet.
+G36.licht = function (F, time) { const tl = G36.teile; if (!tl.farbe && !tl.rand && !tl.nebel) return F;
+  const T = tagAt(time); F.g36 = T; let k = '';
+  if (tl.farbe) { const rk = 1 - F.wet * 0.6, sb = 1 + (F.snowL || 0) * 0.009 * F.day, jz = JZ[(window.SIM && SIM.season ? SIM.season() : 1) | 0] || JZ[1];
+    F.sun = [T.s[0] * rk * jz[0], T.s[1] * rk * jz[1], T.s[2] * rk * jz[2]];
+    const gr = (T.h[0] + T.h[1] + T.h[2]) / 3 * 0.9, w = F.wet * 0.45 * F.day, hs = sb * jz[3]; F.amb = [(T.h[0] + (gr - T.h[0]) * w) * hs, (T.h[1] + (gr - T.h[1]) * w) * hs, (T.h[2] + (gr - T.h[2]) * w) * hs];
+    F.lamp = T.lampe + F.wet * 0.12 * (1 - F.dark); F.emiK = T.fenster; F.exp = T.bel + F.wet * 0.15;
+    F.sunI = (F.sun[0] + F.sun[1] + F.sun[2]) / 3; F.warm = clamp((F.sun[0] - F.sun[2]) / (F.sun[0] + F.sun[2] + 0.01) * 0.6 + (F.amb[2] - F.amb[0]) / (F.amb[0] + F.amb[2] + 0.01) * 0.6 + 0.3, 0, 1);   // für die Licht-Schlüssel in render.js
+    F.spiegel = [T.nf[0] * 0.34 + T.h[0] * 0.2, T.nf[1] * 0.34 + T.h[1] * 0.2, T.nf[2] * 0.36 + T.h[2] * 0.24];   /* Himmel im Wasser */
+    k = 'f' + Math.round(F.lamp * 40) + ',' + Math.round(F.emiK * 40) + ',' + Math.round((F.amb[0] + F.amb[1] + F.amb[2]) * 30) + ',' + Math.round(F.spiegel[0] * 60); }
+  if (tl.rand) { randFarbe(F, T); k += 'r' + Math.round(TP[0] * 90) + ',' + Math.round(TP[2] * 90) + ',' + Math.round(TP[45] * 90); }
+  F.g36k = k; return F; };
 // Schlagschatten weich: drei Strahlen, leicht gefächert (nur beim Backen). sh = shadow aus render.js
 const FA = 0.085;
 G36.schatten = function (sh, X, Y, Z, S, maxd) { if (!G36.teile.schatten) return sh(X, Y, Z, S[0], S[1], S[2], maxd);
@@ -257,16 +264,30 @@ function dunstZelle(X, Y, wn, menge) { const s = vnoise(X * 0.0075 + 3, Y * 0.00
   const senke = sm((s - 0.52) / 0.22) * (0.75 + f * 0.5), w = wn * (1 / 255);
   const breit = menge > 0.6 ? (menge - 0.6) * 1.1 * (0.5 + f * 0.6) : 0;   // morgens liegt er fast überall
   return clamp((senke * 0.85 * clamp((menge - 0.3) * 3, 0, 1) + w * w * 1.15 + breit) * menge * 1.7 - 0.06, 0, 0.9); }
-// Kartenrand: Schicht-Ton je Welt-Punkt (0 = Nebel hell … 1 = Umriss dunkel), fest in der Welt, auf Vorrat gemerkt
-const RP = 30;
-function randTon(bx, by) {
-  for (let n = Math.floor(by / RP) + 2; n >= Math.floor(by / RP) - 1; n--) {
-    const wob = (vnoise(bx * 0.009 + n * 3.7, n * 1.3, 401) - 0.5) * 34 + (vnoise(bx * 0.04, n * 2.1, 402) - 0.5) * 9, kamm = n * RP + wob;
-    const zw = 7 + ((hash(n, 3, 403) * 4) | 0), zc = Math.floor((bx + n * 5) / zw), th = hash(zc, n, 404), wald = vnoise(bx * 0.013 + n * 9, n, 405) > 0.38;
-    let baum = 0; if (wald && th > 0.25) { const dx = Math.abs(bx + n * 5 - (zc + 0.5) * zw), hh = 7 + th * 11, r = dx / (zw * 0.52); if (r < 1) { const stufe = Math.floor((1 - r) * 3.999) / 3; baum = hh * (0.25 + 0.75 * stufe) * (1 - r * 0.25); } }
-    if (by < kamm - baum) continue;
-    const tief = Math.max(0, by - kamm) / (RP * 1.15);   // unter dem Kamm sammelt sich Nebel; die Bäume selbst sind ein Ton
-    return clamp((1 - sm(tief)) * (0.62 + 0.38 * hash(n, 7, 406)), 0, 1); }
+// Kartenrand: geschichtete Nebelbänke mit Hügel- und Tannen-Umrissen, fest in der Welt.
+// Je Schicht n liegt der Verlauf einmal als Zeile vor (Kamm und Baumhöhe je Bildspalte); je Welt-Punkt wird der Ton (0 = Nebel hell … 15 = Umriss dunkel) beim ersten Mal gemerkt.
+const RP = 30, RPROF = new Map(); let RW = 0, RH = 0, RL = null, RFW = 0, RFH = 0, RO = null;   // RO: 1 = Punkt ist ganz vom Rand verdeckt (die feine Ebene zeichnet dort nichts)
+function randProf(n) { let P = RPROF.get(n); if (P) return P; const k = new Float32Array(RW), b = new Float32Array(RW), zw = 7 + ((hash(n, 3, 403) * 4) | 0);
+  for (let bx = 0; bx < RW; bx++) { k[bx] = n * RP + (vnoise(bx * 0.009 + n * 3.7, n * 1.3, 401) - 0.5) * 34 + (vnoise(bx * 0.04, n * 2.1, 402) - 0.5) * 9;
+    const zc = Math.floor((bx + n * 5) / zw), th = hash(zc, n, 404); if (th > 0.25 && vnoise(bx * 0.013 + n * 9, n, 405) > 0.38) { const r = Math.abs(bx + n * 5 - (zc + 0.5) * zw) / (zw * 0.52); if (r < 1) b[bx] = (7 + th * 11) * (0.25 + 0.75 * Math.floor((1 - r) * 3.999) / 3) * (1 - r * 0.25); } }
+  P = { k, b, f: 0.62 + 0.38 * hash(n, 7, 406) }; RPROF.set(n, P); return P; }
+function randTon(bx, by) { const n0 = Math.floor(by / RP);
+  for (let n = n0 + 2; n >= n0 - 1; n--) { const P = randProf(n), ka = P.k[bx]; if (by < ka - P.b[bx]) continue;
+    const t = by > ka ? (by - ka) / (RP * 1.15) : 0; return t >= 1 ? 0 : (1 - t * t * (3 - 2 * t)) * P.f; }
+  return 0; }
+// render.js meldet die Nebel-Karte an (LKM = gesperrtes Land je 4-Punkte-Zelle, 0…1; ändert sich beim Freischalten)
+G36.randInit = function (o) { RL = o.LKM; RFW = o.FW4; RFH = o.FH4; if (RW !== o.W || RH !== o.H) { RW = o.W; RH = o.H; RT = new Uint8Array(RW * RH); RN = new Uint8Array(RW * RH); RO = G36.ro = new Uint8Array(RW * RH); RPROF.clear(); } };
+// Für einen Welt-Punkt (Index i, Spalte bx, Zeile by, kd = Art des Punkts, 0 = außerhalb der Karte): Deckung 0…1; Farbe steht danach in G36.rc.
+// Wird nur gerufen, wenn render.js den Punkt neu beleuchtet (das Ergebnis liegt dann im Welt-Zwischenspeicher) – je Bild kostet der Rand nichts.
+const RC = G36.rc = new Float32Array(3);
+G36.rand = function (i, bx, by, kd) { const q = rand0(i, bx, by, kd); RO[i] = q >= 0.6 ? 1 : 0; return q; };
+function rand0(i, bx, by, kd) { let lk = 1;
+  if (kd) { const gx = bx >> 2, gy = by >> 2; if (gx >= RFW - 1 || gy >= RFH - 1) return 0; const c = gy * RFW + gx, l00 = RL[c], l10 = RL[c + 1], l01 = RL[c + RFW], l11 = RL[c + RFW + 1]; if (l00 + l10 + l01 + l11 < 0.08) return 0;
+    const fx = (bx & 3) * 0.25, fy = (by & 3) * 0.25; lk = (l00 + (l10 - l00) * fx) * (1 - fy) + (l01 + (l11 - l01) * fx) * fy; if (lk < 0.1) return 0; }
+  let ton = RT[i]; if (!ton) ton = RT[i] = 1 + Math.min(15, (randTon(bx, by) * 15 + bay(bx, by) * 0.999) | 0); ton--;
+  let qv = lk; if (kd && lk < 0.97) { let rn = RN[i]; if (!rn) rn = RN[i] = 1 + ((vnoise(bx * 0.03, by * 0.045, 411) * 0.7 + vnoise(bx * 0.11, by * 0.15, 412) * 0.3) * 254 | 0); qv = lk + (rn * (1 / 255) - 0.5) * 0.5 + ton * 0.012; }
+  if (qv > 0.62) { const p = ton * 3; RC[0] = TP[p]; RC[1] = TP[p + 1]; RC[2] = TP[p + 2]; return 1; }
+  if (qv > 0.34) { RC[0] = TP[0]; RC[1] = TP[1]; RC[2] = TP[2]; const a = (qv - 0.34) / 0.28; return a < 0.25 ? 0.2 : a < 0.5 ? 0.4 : a < 0.75 ? 0.6 : 0.8; }
   return 0; }
 const TP = new Float32Array(16 * 3);
 function randFarbe(F, T) { const nf = T.nf, hell = 0.2 + F.day * 0.62, sil = F.day > 0.5 ? [0.30, 0.40, 0.42] : [0.10, 0.13, 0.24];
@@ -283,13 +304,11 @@ function stempel(gr, form, stufe, links) { const key = ((gr * 6 + form) * 6 + st
   STP.set(key, S); return S; }
 G36.welt = function (api) { const t0 = performance.now();
   const { fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, F, LKM, FLM, FW4, FH4, merk, LIGHTS, vparts, toScreen } = api, T = F.g36 || tagAt(SIM.S.time), N = W * H;
-  const teile = G36.teile;
+  const teile = Object.assign({}, G36.teile, { rand: 0 });   // der Kartenrand liegt im Welt-Licht (G36.rand), nicht mehr hier
   if (!HT) { HT = new Float32Array(64); for (let i = 0; i < 64; i++) HT[i] = Math.exp(-i / 2 / 4.2); }
   // ---- Kartenrand + Bodennebel, zellenweise (4×4 Punkte): leere Zellen kosten fast nichts ----
-  if (teile.rand && (!RT || RT.length !== N)) { RT = new Uint8Array(N); RN = new Uint8Array(N); }
   if (teile.nebel) {   // ohne Nebel-Teil: nur der Rauch (kostet dann nichts außer den Wölkchen selbst)
   const WPm = teile.nebel ? wasserNah(api) : null, menge = teile.nebel ? T.dunst * (0.55 + 0.45 * (SIM.fogK == null ? 1 : SIM.fogK)) : 0;
-  randFarbe(F, T);
   const hellN = 0.2 + F.day * 0.62, nfr = T.nf[0] * hellN, nfg = T.nf[1] * hellN, nfb = T.nf[2] * hellN, lk16 = F.lamp * 0.06;
   const gx0 = Math.floor(cx / 4), gy0 = Math.floor(cy / 4), gx1 = Math.floor((cx + VW - 1) / 4), gy1 = Math.floor((cy + VH - 1) / 4);
   const dz = (gx, gy) => { if (!menge) return 0; const sx = gx * 4 - OX, sy = gy * 4 - OY, X = sy + sx / 2, Y = sy - sx / 2, inn = gx >= 0 && gy >= 0 && gx < FW4 && gy < FH4; return dunstZelle(X, Y, inn ? WPm[gy * FW4 + gx] : 0, menge); };

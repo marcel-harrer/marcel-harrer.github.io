@@ -495,7 +495,7 @@ function bakeFogLights(B) {
     }
   }
 }
-function bakeLock() {
+function bakeLock() { if (window.GRAFIK36 && G36.teile.rand) WS.sig = '';   /* 36-GRAFIK */
   const S = SIM.S, lk = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? 1 : SIM.unlocked(x, y) ? 0 : 1;
   for (let y = 0; y < FH4; y++) for (let x = 0; x < FW4; x++) {
     const sx = x * 4 + 2 - OX, sy = y * 4 + 2 - OY, X = sy + sx / 2, Y = sy - sx / 2;
@@ -981,8 +981,9 @@ function frameLight() {
   const sun = mix3(MOON, mix3(NOON, WARMS, warm * 0.85), Math.min(1, day * 1.3)).map(v => v * sunI);
   const amb = mix3(mix3(AMBN, AMBD, day), RAINC, wet * 0.45 * day).map(v => v * (0.85 + day * 0.1) * (1 - wet * 0.1) * snowB);   // 28-WINTER: snowB
   const lamp = 0.07 + dark * 1.05 + wet * 0.12 * (1 - dark), emiK = 0.32 + dark * 0.9;
+  if (window.GRAFIK36) { const g = G36.licht({ dark, day, warm, rain, wet, wet0, sun, amb, lamp, emiK, sunI, exp: 1.2 + dark * 0.55 + wet * 0.15, ver: 0, snowL, snowF: snowSky }, S.time);   /* 36-GRAFIK: Licht je Tageszeit; Schlüssel aus den neuen Werten */
+    const ls = Math.round(g.sunI * 40) + Math.round(dark * 40) * 100 + Math.round(g.warm * 20) * 10000 + Math.round(wet * 10) * 1000000 + snowL * 100000000; if (ls !== lightSig || (g.g36k || '') !== g36Sig) { lightSig = ls; g36Sig = g.g36k || ''; lightVer++; } g.ver = lightVer; return g; }
   const lsig = Math.round(sunI * 40) + Math.round(dark * 40) * 100 + Math.round(warm * 20) * 10000 + Math.round(wet * 10) * 1000000 + snowL * 100000000; if (lsig !== lightSig) { lightSig = lsig; lightVer++; }
-  if (window.GRAFIK36) { const g = G36.licht({ dark, day, warm, rain, wet, wet0, sun, amb, lamp, emiK, sunI, exp: 1.2 + dark * 0.55 + wet * 0.15, ver: lightVer, snowL, snowF: snowSky }, S.time); if (g.g36k && g.g36k !== g36Sig) { g36Sig = g.g36k; g.ver = ++lightVer; } return g; }   /* 36-GRAFIK: Licht je Tageszeit */
   return { dark, day, warm, rain, wet, wet0, sun, amb, lamp, emiK, sunI, exp: 1.2 + dark * 0.55 + wet * 0.15, ver: lightVer, snowL, snowF: snowSky };   // 28-WINTER: wet0 = echte Nässe (Pfützen), wet = auch Schnee-Himmel
 }
 // ---------- Übersicht: ganze Stadt aus einem Zwischenbild (nur bei Änderungen neu, in Scheiben), Leute als Punkte, Wolkenrand ----------
@@ -997,6 +998,7 @@ function ovWork(budget, O = OV) {
   const t0 = performance.now(), f = O.f, ow = O.ow, oh = O.oh, D = O.d, amb = F.amb, sun = F.sun, ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = F.lamp / LSC, ie = F.emiK / ESC, ex = F.exp;
   const lc = mix3(LOCKN, LOCKD, F.day), lr0 = lc[0] * 0.9, lg0 = lc[1] * 0.9, lb0 = lc[2] * 0.9, osl = Math.round((F.snowL || 0) * 21.25);   // 28-WINTER: osl
   const xs = O.fine ? O.R[0] : 0, xe = O.fine ? O.R[2] : ow, ye = O.fine ? O.R[3] : oh;
+  const g36R = !!(window.GRAFIK36 && G36.teile.rand); if (g36R) G36.randInit({ LKM, FW4, FH4, W, H });   /* 36-GRAFIK */
   while (O.y < ye && (performance.now() - t0 < budget)) {
     const y = O.y++, py = Math.min(H - 1, y * f), rowL = Math.floor(py / 4) * FW4;
     for (let x = xs; x < xe; x++) {
@@ -1005,7 +1007,8 @@ function ovWork(budget, O = OV) {
       let a0 = ALIN[ALB[j]], a1 = ALIN[ALB[j + 1]], a2 = ALIN[ALB[j + 2]]; if (osl) { const th = SNW[i]; if (th && th < osl) { let q = (osl - th) * 0.035; if (q > 1) q = 1; const v = th > 211 ? 0.42 : 0.95; if (th > 211) q *= 0.5; a0 += (SNA[0] * v - a0) * q; a1 += (SNA[1] * v - a1) * q; a2 += (SNA[2] * v * 1.03 - a2) * q; } }   // 28-WINTER: Schnee auch in der Übersicht
       let r = a0 * (ar * sky + sr * sd + LD[j] * il) + LS[j] * il, g = a1 * (ag * sky + sg * sd + LD[j + 1] * il) + LS[j + 1] * il, b = a2 * (ab * sky + sb * sd + LD[j + 2] * il) + LS[j + 2] * il;
       const e0 = EMI[j]; if (e0 | EMI[j + 1] | EMI[j + 2]) { r += e0 * ie; g += EMI[j + 1] * ie; b += EMI[j + 2] * ie; }
-      let lk = LKM[rowL + Math.floor(px / 4)]; if (lk > 0.01) { if (lk < 0.99) { const X = py - OY + (px - OX) / 2, Y = py - OY - (px - OX) / 2; lk = clamp(lk + (vnoise(X * 0.035, Y * 0.04, 43) - 0.5) * 2.4 * lk * (1 - lk), 0, 1); }   /* NEBELRAND: wolkiger Rand */ const q = Math.min(1, lk) * 0.7;   /* Übersicht: Land unter dem Nebel bleibt erahnbar – Grenze zu den Wolken sichtbar */ r += (lr0 - r) * q; g += (lg0 - g) * q; b += (lb0 - b) * q; }
+      if (g36R) { const q = G36.rand(i, px, py, k); if (q) { r += (G36.rc[0] - r) * q; g += (G36.rc[1] - g) * q; b += (G36.rc[2] - b) * q; } }   /* 36-GRAFIK: Kartenrand auch in der Übersicht */
+      let lk = g36R ? 0 : LKM[rowL + Math.floor(px / 4)]; if (lk > 0.01) { if (lk < 0.99) { const X = py - OY + (px - OX) / 2, Y = py - OY - (px - OX) / 2; lk = clamp(lk + (vnoise(X * 0.035, Y * 0.04, 43) - 0.5) * 2.4 * lk * (1 - lk), 0, 1); }   /* NEBELRAND: wolkiger Rand */ const q = Math.min(1, lk) * 0.7;   /* Übersicht: Land unter dem Nebel bleibt erahnbar – Grenze zu den Wolken sichtbar */ r += (lr0 - r) * q; g += (lg0 - g) * q; b += (lb0 - b) * q; }
       let ri = (r * ex * 1024) | 0, gi = (g * ex * 1024) | 0, bi = (b * ex * 1024) | 0; if (ri > 8191) ri = 8191; if (gi > 8191) gi = 8191; if (bi > 8191) bi = 8191; if (ri < 0) ri = 0; if (gi < 0) gi = 0; if (bi < 0) bi = 0;
       D[o] = 0xff000000 | ((TM[bi] | 0) << 16) | ((TM[gi] | 0) << 8) | (TM[ri] | 0);
     }
@@ -1176,6 +1179,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
     else { WS.ok = WS.ver; WS.cyc = -1; WS.n0 = wn; } }
   if (!WS.ok) WS.ok = WS.ver;
   const rb0 = WS.cyc >= 0 ? WS.cyc : 1e9, rb1 = rb0 + Math.ceil(VH / 4), okV = WS.ok, cvV = WS.cv;   /* 32-FPS: Zeilen rb0…rb1 dieses Bildes müssen mindestens Stand cv haben, alle anderen mindestens ok */
+  const g36R = !!(window.GRAFIK36 && G36.teile.rand), RC36 = g36R ? G36.rc : null; if (g36R) { G36.randInit({ LKM, FW4, FH4, W, H }); NAPI.g36o = G36.ro; }   /* 36-GRAFIK */
   const ver = WS.ver, WR = WS.r, WG = WS.g, WB = WS.b, WVv = WS.v, WA = WS.a, rn = F.rain, sl = Math.round(F.snowL * 21.25);   // 28-WINTER: sl = Schneehöhe ×255
   /* 32-FPS: ruhiges Bild (Kamera, Lichtstand, gebackene Welt gleich, kein Band offen) → statische Welt aus dem letzten Bild kopieren, nur bewegtes Wasser/Pfützen neu (gleiche Rechnung wie unten) */
   const nV = VW * VH, wbKey = window.FPS32_AUS ? '' : cx + ',' + cy + ',' + VW + ',' + VH + ',' + ver + ',' + okV + ',' + (WS.cyc >= 0 ? 'c' : '');
@@ -1194,7 +1198,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
     const row = (y + cy) * W + cx; let o = y * VW; const vmin = y >= rb0 && y < rb1 ? cvV : okV;   /* 32-FPS */
     for (let x = 0; x < VW; x++, o++) {
       const i = row + x, k = KIND[i];
-      if (!k) { fR[o] = BG[0]; fG[o] = BG[1]; fB[o] = BG[2]; continue; }
+      if (!k) { if (g36R && G36.rand(i, x + cx, y + cy, 0)) { fR[o] = RC36[0]; fG[o] = RC36[1]; fB[o] = RC36[2]; } /* 36-GRAFIK: Kartenrand außerhalb der Karte */ else { fR[o] = BG[0]; fG[o] = BG[1]; fB[o] = BG[2]; } continue; }
       let r, g, b;
       if (WVv[i] >= vmin) { r = WR[i] * WSD; r *= r; g = WG[i] * WSD; g *= g; b = WB[i] * WSD; b *= b; /* 31-PERF4 */ if (!WA[i]) { fR[o] = r; fG[o] = g; fB[o] = b; continue; } }
       else {
@@ -1205,6 +1209,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
         if (ICEQ && k === 3) { const ix = i % W, iy = (i / W) | 0, hh = ((Math.imul((ix + iy * 2) >> 3, 73856093) ^ Math.imul(iy >> 1, 19349663)) >>> 0) % 997 * 0.001, q = ICEQ * (0.8 + 0.2 * hh); a0 += (ICE[0] * (0.92 + 0.1 * hh) - a0) * q; a1 += (ICE[1] * (0.92 + 0.1 * hh) - a1) * q; a2 += (ICE[2] - a2) * q; if (ICEQ > 0.45) w = 0; }   // 29-BOOTE: zugefrorener See – matt, ohne Wellen
         r = a0 * lr + LS[j] * il; g = a1 * lg + LS[j + 1] * il; b = a2 * lb + LS[j + 2] * il;
         const e0 = EMI[j]; if (e0 | EMI[j + 1] | EMI[j + 2]) { r += e0 * ie; g += EMI[j + 1] * ie; b += EMI[j + 2] * ie; }
+        if (g36R) { const q = G36.rand(i, x + cx, y + cy, k); if (q) { r += (RC36[0] - r) * q; g += (RC36[1] - g) * q; b += (RC36[2] - b) * q; if (q === 1) w = 0; } }   /* 36-GRAFIK: Kartenrand (Nebelschichten) – liegt danach im Zwischenspeicher */
         WVv[i] = ver; WA[i] = 0;
         const qr = wsq(r), qg = wsq(g), qb = wsq(b); r = qr * WSD; r *= r; g = qg * WSD; g *= g; b = qb * WSD; b *= b;   /* 31-PERF4: gleich auf den gespeicherten Wert runden (erstes und folgende Bilder gleich) */
         let wk = w * (1 / 255); if (k === 1) wk *= wetAmt;
@@ -1598,6 +1603,7 @@ function wirkung(cx, cy) {
     put(sx - 1, sy, CR, 1); put(sx, sy, CR, 1); put(sx + 1, sy, CR, 1); if (plus) { put(sx, sy - 1, CR, 1); put(sx, sy + 1, CR, 1); } }
 }
 function liftTick(real) {
+  if (LIFT && window.GRAFIK36 && G36.teile.rand) WS.sig = '';   /* 36-GRAFIK: Kartenrand folgt dem sich hebenden Nebel */
   if (!LIFT) return; const L = LIFT; L.t += real; const k = L.t / L.dur, [x0, y0, x1, y1] = L.box, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, R = Math.hypot(x1 - mx, (y1 - my) * 2) || 1;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = y * FW4 + x, d = Math.hypot(x - mx, (y - my) * 2) / R, q = clamp((k * 1.6 - d * 0.6), 0, 1), e = q * q * (3 - 2 * q); LKM[i] = L.from[i] + (L.to[i] - L.from[i]) * e; }
   if (L.t < L.dur * 0.6 && Math.random() < real * 14) { const a = L.a, tx = a.x0 + Math.random() * (a.x1 - a.x0 + 1), ty = a.y0 + Math.random() * (a.y1 - a.y0 + 1); vparts.push({ k: 'smoke', x: tx * 16, y: ty * 16, z: 4, vx: (Math.random() - 0.5) * 6, vy: (Math.random() - 0.5) * 6, vz: 14, t: 0, life: 3.5, r: 9, fog: 1 }); }
