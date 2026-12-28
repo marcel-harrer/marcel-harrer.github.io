@@ -118,7 +118,7 @@ void main() {
       vec3 ee = (texelFetch(tSW, ivec3(i0, 0), 0).rgb * w00 + texelFetch(tSW, ivec3(i1.x, i0.y, 0), 0).rgb * w10 + texelFetch(tSW, ivec3(i0.x, i1.y, 0), 0).rgb * w01 + texelFetch(tSW, ivec3(i1, 0), 0).rgb * w11) * 255.0 - 128.0;
       vec3 gg = (texelFetch(tSW, ivec3(i0, 1), 0).rgb * w00 + texelFetch(tSW, ivec3(i1.x, i0.y, 1), 0).rgb * w10 + texelFetch(tSW, ivec3(i0.x, i1.y, 1), 0).rgb * w01 + texelFetch(tSW, ivec3(i1, 1), 0).rgb * w11) * 255.0 - 128.0;
       m = swMix(ee, gg, ce.a * 255.0 * 0.0625, floor(texelFetch(tSW, ivec3(p, 2), 0).rgb * 255.0 + 0.5) * 0.01, texelFetch(tSW, ivec3(p, 1), 0).a);
-      sf = zc == 2 ? 0.62 : zc == 3 ? 0.3 : 1.0; } }
+      sf = zc == 2 ? 0.4 : zc == 3 ? 0.12 : 1.0; } }
   if (uGZ == 1 && !nofB) {   /* wie G36.bahnFein: zwischen den Nachbarn interpoliert, auf halbe Punkte gerastert, dann in Stufen geschnitten; unter Bodennebel schwächer */
     int sx2 = X2 - x * K, sy2 = Y2 - y * K; ivec2 dq = ivec2(sx2 * 2 < K ? -1 : 1, sy2 * 2 < K ? -1 : 1), mx2 = ivec2(uView.x - 1, uView.y - 1);
     int a = int(texelFetch(tSW, ivec3(p, 2), 0).a * 255.0 + 0.5), b = int(texelFetch(tSW, ivec3(clamp(p + ivec2(dq.x, 0), ivec2(0), mx2), 2), 0).a * 255.0 + 0.5), cc = int(texelFetch(tSW, ivec3(clamp(p + ivec2(0, dq.y), ivec2(0), mx2), 2), 0).a * 255.0 + 0.5), d = int(texelFetch(tSW, ivec3(clamp(p + dq, ivec2(0), mx2), 2), 0).a * 255.0 + 0.5);
