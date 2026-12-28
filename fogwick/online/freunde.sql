@@ -129,8 +129,7 @@ begin
   update fogwick.schaustadt set profil = new.profil where profil = old.profil and not exists (select 1 from fogwick.schaustadt where profil = new.profil);
   return null;
 end $$;
-drop trigger if exists freunde_umzug on fogwick.freundcodes;
-create trigger freunde_umzug after update of profil on fogwick.freundcodes for each row execute function fogwick.freunde_umzug();
+create or replace trigger freunde_umzug after update of profil on fogwick.freundcodes for each row execute function fogwick.freunde_umzug();
 
 -- ---------- öffentliche Funktionen ----------
 

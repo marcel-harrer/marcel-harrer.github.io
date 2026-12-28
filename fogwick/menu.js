@@ -312,6 +312,18 @@ function openCities(mode) {
   citiesMode = mode || ''; renderCities(); open('pCities'); window.ONLINE && ONLINE.auf(); /* 38-ONLINE */
   const f = $('tList').querySelector(citiesMode === 'new' ? '.tcard.empty' : '.tcard.act [data-a="play"]'); if (f) f.focus({ preventScroll: true });
 }
+// 40-FREUNDE: nur ändern, was sich wirklich geändert hat. Knöpfe bleiben dieselben Elemente, darum geht ein Tipp während des Abgleichs nicht verloren.
+// Karten mit eigener Kennung (data-n, data-id) werden nie zu einer anderen Karte umgeschrieben: ein Tipp trifft immer die, die man gesehen hat.
+function flick(alt, h) {
+  const neu = document.createElement(alt.tagName); neu.innerHTML = h; paintIcons(neu);
+  const key = x => x.nodeType === 1 ? x.dataset.id || x.dataset.n || '' : '', passt = (o, n) => o.nodeName === n.nodeName && key(o) === key(n);
+  const kinder = (a, b) => { let i = 0;
+    for (const n of [...b.childNodes]) { let o = a.childNodes[i]; if (key(n) && !(o && passt(o, n))) { const f = [...a.childNodes].slice(i).find(x => passt(x, n)); if (f) while (a.childNodes[i] !== f) a.childNodes[i].remove(); o = f; }
+      if (!o || !passt(o, n)) a.insertBefore(n, a.childNodes[i] || null); else if (n.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; }
+      else { for (const x of [...o.attributes]) if (!n.hasAttribute(x.name)) o.removeAttribute(x.name); for (const x of n.attributes) if (o.getAttribute(x.name) !== x.value) o.setAttribute(x.name, x.value); kinder(o, n); } i++; }
+    while (a.childNodes.length > i) a.lastChild.remove(); };
+  kinder(alt, neu);
+}
 function renderCities() {
   const hint = $('citiesHint'); hint.hidden = false; hint.classList.toggle('say', !!citiesMsg); hint.textContent = citiesMsg || (citiesMode === 'new' ? T(firstEmpty() ? 'pickFree' : 'allFull') : T('citiesHint')); citiesMsg = '';
   let h = '';
@@ -330,7 +342,7 @@ function renderCities() {
       + '<button class="chip" type="button" data-a="dup" title="' + esc(T('dup')) + '" aria-label="' + esc(T('dup')) + '"' + (I.ok ? '' : ' disabled') + '><i data-ico="copy"></i></button>'
       + '<button class="chip" type="button" data-a="del" title="' + esc(T('del')) + '" aria-label="' + esc(T('del')) + '"><i data-ico="bin"></i></button></div>' + OK[1] + '</div>';
   }
-  $('tList').innerHTML = h; paintIcons($('tList')); freshN = 0; window.ONLINE && ONLINE.unten(); /* 38-ONLINE */
+  flick($('tList'), h); freshN = 0; window.ONLINE && ONLINE.unten(); /* 38-ONLINE */
 }
 $('tList').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const n = +b.closest('[data-n]').dataset.n, a = b.dataset.a;
@@ -390,7 +402,7 @@ function placeSub() {
   let fs = Math.max(11, Math.floor(h * 0.9)); el.style.fontSize = fs + 'px'; while (fs > 10 && el.scrollWidth > w + 1) { fs--; el.style.fontSize = fs + 'px'; }
 }
 /* 38-ONLINE: Bausteine des Menüs für online.js */
-MH.menue = { open, close, say, toast, openCities, renderCities, refreshSave, slotInfo, slotHas, sKey, setMeta, firstEmpty, fill, esc, paintIcons, blip, houseURL, COLS, ICO, ist: id => openP === $(id), lang: () => LANG, neu: n => { freshN = n; }, kreaOk: () => kreaOk(), spaet: () => performance.now() - openT < 300, spiel: () => go(false), /* 40-FREUNDE */
+MH.menue = { open, close, say, toast, openCities, renderCities, refreshSave, slotInfo, slotHas, sKey, setMeta, firstEmpty, fill, esc, paintIcons, blip, houseURL, COLS, ICO, ist: id => openP === $(id), lang: () => LANG, neu: n => { freshN = n; }, kreaOk: () => kreaOk(), spaet: () => performance.now() - openT < 300, gast: () => insSpiel(GAME + '?gast=1'), flick, /* 40-FREUNDE */
   beschaeftigt: () => intro.on || !!pendingSlot && !!openP && openP.id !== 'pCities' || !!openP && /^(pName|pMode|pKrea|pRen|pAsk)$/.test(openP.id) || !$('game').hidden };
 async function boot() {
   MH.reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);

@@ -250,11 +250,11 @@ const API = window.ONLINE = {
   },
   unten() {
     bildV = zeichen(); const o = $('onOben'), u = $('onUnten'); if (!F.an()) { o.innerHTML = u.innerHTML = ''; return; } const p = F.P(), L = lage(), ab = !p && F.lies('fogwick_online_ab');
-    o.innerHTML = '<button class="onstreif" type="button" data-o="profil">' + (p ? portrait(p.bild) : wolke('leer')) + '<span><b>' + esc(p ? p.name : T('streif')) + '</b><small>' + esc(p ? L[1] : ab ? T('abgem') : T('streifK')) + '</small></span>' + (p ? wolke(L[0]) : '') + ico('cont') + '</button>' + (window.FREUNDE ? FREUNDE.streif() : ''); /* 40-FREUNDE */
+    M.flick(o, '<button class="onstreif" type="button" data-o="profil">' + (p ? portrait(p.bild) : wolke('leer')) + '<span><b>' + esc(p ? p.name : T('streif')) + '</b><small>' + esc(p ? L[1] : ab ? T('abgem') : T('streifK')) + '</small></span>' + (p ? wolke(L[0]) : '') + ico('cont') + '</button>' + (window.FREUNDE ? FREUNDE.streif() : '')); /* 40-FREUNDE */
     let h = ''; const kz = p && F.lies(F.KREA) && zustand(F.KREA); if (kz === 'wahl' && M.kreaOk()) h += '<div class="tcard onl" data-n="0">' + knopf('wahl', T('krK') + ': ' + T('wahlB'), '', 'warn onz') + '</div>';
     const l = nurOnline(); if (l.length) h += '<h3 class="onh">' + wolke('ok') + esc(T('nurOn')) + '</h3>';
     for (const s of l) h += '<div class="tcard onl" data-id="' + esc(s.id) + '" style="--tc:' + M.COLS[s.farbe % M.COLS.length] + '"><img class="thouse" alt="" src="' + M.houseURL(M.COLS[s.farbe % M.COLS.length]) + '"><div class="tinfo"><b>' + esc(s.name) + '</b><small>' + (s.sorte === 'kreativ' ? '<em>' + esc(T('kr')) + '</em> ' : '') + (s.archiv ? '<em>' + esc(T('kp')) + '</em> ' : '') + '<span>' + esc(infoVon(s.kopf, ' · ')) + '</span></small><small>' + esc(T(s.art) + ', ' + vor(s.vor + (Date.now() - standT) / 1000)) + '</small></div><div class="tact">' + knopf('hol', T('hol'), 'cont', 'pri') + '<button class="chip" type="button" data-o="loesch" title="' + esc(T('lJa')) + '" aria-label="' + esc(T('lJa')) + '">' + ico('bin') + '</button></div></div>';
-    u.innerHTML = h ? '<div class="tlist">' + h + '</div>' : ''; M.paintIcons(o); M.paintIcons(u);
+    M.flick(u, h ? '<div class="tlist">' + h + '</div>' : ''); /* 40-FREUNDE: Knöpfe bleiben stehen */
   },
   auf() { if (F.P() && Date.now() - standT > 20000) bald(50); },
   geloescht(key) { const e = F.st(key); if (e && e.id) { F.wegSetz(e.id, true); const a = F.jl('fogwick_online_alb', {}); a[key] = e.id; F.schreib('fogwick_online_alb', JSON.stringify(a)); } F.stSetz(key, null); bald(1500); },
