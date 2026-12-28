@@ -433,7 +433,7 @@ function swLicht(F, T) { const sn = clamp((F.snowL || 0) / 4, 0, 1), fk = 0.6 + 
       C[o] = ((un + (ko * 0.96 - un) * d) * (1 - sn) + ka * 0.82 * sn) * g;                      /* Unterseite: nachts kühl im Schatten, am Tag fast wie der Körper (kein dunkler Umriss) */
       C[o + 3] = (ko * (1 - sn) + ka * 0.92 * sn) * g;                                           /* Körper: helles, kühles Rosé */
       C[o + 6] = ((nf[c] * (0.25 + 0.05 * d) + su[c] * (0.58 - 0.5 * d) + su[0] * SWGO[c] * d * 1.25 + am[c] * 0.25 + mo[c] * 1.5) * (1 - sn) + ka * 1.04 * sn) * g; } }   /* Oberkante: golden vom Licht getroffen */
-  { const A = SW.al; A[0] = 0.18 + 0.14 * d; A[1] = 0.26 + 0.08 * d; A[2] = 0.36 + 0.1 * d; SW.cap = 0.4 + 0.06 * d; }   /* am Tag deckt er mehr (heller Boden), nachts wie abgenommen */
+  { const A = SW.al; A[0] = 0.18 + 0.14 * d; A[1] = 0.26 + 0.08 * d; A[2] = 0.36 + 0.1 * d; SW.cap = 0.4 + 0.06 * d; const du = 0.62 - 0.3 * d; A[0] *= du; A[1] *= du; A[2] *= du; SW.cap *= du; SW.at = 0.1 * du; }   /* 28.12. abends: deutlich dünner (Marcel: Brücke im Nebel nicht zu sehen) */   /* am Tag deckt er mehr (heller Boden), nachts wie abgenommen */
   SW.day = d; SW.kd = 0.95 + 0.05 * sn; SW.tp = TP;
   SW.lk = T.lampe * 0.2; }   /* ruhiger Tageswert der Lampen (ohne Flackern): der Puffer wird nur beim Zug-Schritt neu gerechnet */
 // Aus den abgelegten Werten eines Punkts (e je Lage = Abstand zur Schwelle, g je Lage = Gefälle, z = Höhe, Lampenlicht, w = Anteil Rand-Nebel) die Farbe:
