@@ -124,11 +124,11 @@ function zeichne(ctx, toScreen, cx, cy, VW, VH, night) { if (!spurenAn() || !nah
 const busy = () => { const g = G(); return !!(root.ui && ui.open) || !!(root.STORY && STORY.showing) || !!(root.ALBUM && ALBUM.offen) || !!document.querySelector('#kdlg,#bs-card,#hx-karte,#hx-akte,.fd-card,#eof,#hxf') || !!(g && g.dialogOpen) || !!(root.EROEFFNUNG && EROEFFNUNG.playing) || !!(root.REGIE && REGIE.busy); };
 let ersatzT = 0, hinweisT = 0;
 function tapAt(X, Y) {   // Boden-Punkt in Welt-Punkten (render.js tap → FUND.tapAt); true = Tipp verbraucht
-  const g = G(); if (!g || g.ghost || g.tool) return false; const r = rec(); if (!r) return false; const tx = Math.floor(X / 16), ty = Math.floor(Y / 16);
-  if (spurenAn() && nahGenug()) { const sp = spurenBerechnen(); const auf = sp && (sp.tiles.some(([x, y]) => x === tx && y === ty) || sp.prints.some(([x, y]) => Math.abs(x - X) < 5 && Math.abs(y - Y) < 5) || istHut(r, tx, ty));
+  const g = G(); if (!g || g.ghost || g.tool) return false; const r = rec(); if (!r) return false; const fx = Math.floor(X / 16), fy = Math.floor(Y / 16); if (root.GEBIET && GEBIET.owned && safe(() => !GEBIET.owned(fx, fy), false)) return false;   /* 38-LAND: Land im Nebel zeigt immer die Kaufkarte */
+  if (spurenAn() && nahGenug()) { const sp = spurenBerechnen(); const auf = sp && (sp.tiles.some(([x, y]) => x === fx && y === fy) || sp.prints.some(([x, y]) => Math.abs(x - X) < 5 && Math.abs(y - Y) < 5) || istHut(r, fx, fy));
     if (auf) { if (busy()) { if (performance.now() - ersatzT > 2500) { ersatzT = performance.now(); safe(() => ui.toast(tx('spur'), false, true)); } return true; } entdecken(); return true; } }
-  if (ZC && SIM()) { const s = SIM(), o0 = s.occ[ty * s.MW + tx]; if (o0 > 0) return false;   // Laterne/Bank/Blumen in der Zone: deren eigenes Fenster
-    for (let k = 0; k <= 2; k++) { const x = tx + k, y = ty + k; if (!inZ(x, y) || istHut(r, x, y)) continue; if (s.objs.some(o => o.x === x && o.y === y && o.block && !o.bs)) { if (performance.now() - hinweisT > 1800) { hinweisT = performance.now(); safe(() => ui.toast(tx(entdeckt() ? 's_nach' : 's_vor'), false, true)); } return true; } } }
+  if (ZC && SIM()) { const s = SIM(), o0 = s.occ[fy * s.MW + fx]; if (o0 > 0) return false;   // Laterne/Bank/Blumen in der Zone: deren eigenes Fenster
+    for (let k = 0; k <= 2; k++) { const x = fx + k, y = fy + k; if (!inZ(x, y) || istHut(r, x, y)) continue; if (s.objs.some(o => o.x === x && o.y === y && o.block && !o.bs)) { if (performance.now() - hinweisT > 1800) { hinweisT = performance.now(); safe(() => ui.toast(tx(entdeckt() ? 's_nach' : 's_vor'), false, true)); } return true; } } }
   return false; }
 
 // ------------------------------------------------------------------------------------------------ Entdecken: Film → Gespräch → Album
