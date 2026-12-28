@@ -44,7 +44,7 @@ const css = document.createElement('style'); css.textContent = `
 .frroll .onh{margin:6px 0 0;font-size:1.02em}.frroll .onh:first-child{margin-top:0}
 .frp{width:48px;height:48px;flex:none;image-rendering:pixelated;background:radial-gradient(#fff6dc,#d8bd84);border:2px solid var(--brass)}.frp.gr{width:96px;height:96px}
 .fr1{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:6px 6px 7px 8px;background:#0003;border:1px solid var(--brass-dk);border-radius:3px}.fr1.neu{background:#4a3214aa;border-color:var(--brass)}
-.fr1>span{flex:1 1 84px;display:flex;flex-direction:column;gap:1px}.fr1 b{font-weight:400;font-size:1.08em;line-height:1.02;overflow-wrap:anywhere}.fr1 small{font:calc(var(--fs)*.84)/1.08 Vt,ui-monospace,monospace;color:#d8c49a}
+.fr1>span{flex:1 1 72px;display:flex;flex-direction:column;gap:1px}.fr1 b{font-weight:400;font-size:1.08em;line-height:1.02;overflow-wrap:anywhere}.fr1 small{font:calc(var(--fs)*.84)/1.08 Vt,ui-monospace,monospace;color:#d8c49a}
 .fr1 .mbtn{flex:none;font-size:1em;min-height:44px;padding:4px 12px;gap:7px;line-height:1.05}.fr1 .chip{flex:none;min-width:44px;width:44px;min-height:44px;padding:0}.fr1 .frz{flex:1 1 100%;display:flex;gap:6px}.fr1 .frz .mbtn{flex:1}
 .frbild{width:100%;height:auto;display:block;image-rendering:pixelated;border:2px solid var(--brass-dk);border-radius:3px}
 .frfuss{display:flex;flex-direction:column;gap:8px}.frfuss .fr1>span{flex-basis:118px}
@@ -56,6 +56,7 @@ const css = document.createElement('style'); css.textContent = `
 #bCities.frruf{position:relative}#bCities.frruf:not(.onruf)::after{content:attr(data-fr);position:absolute;right:-6px;top:-8px;min-width:26px;padding:2px 5px;text-align:center;background:#c23a26;border:2px solid #ffd9c8;color:#fff;border-radius:3px;line-height:1}
 body.kbd #pFr{top:max(10px,env(safe-area-inset-top));transform:translate(-50%,0)}
 .frqr{display:flex;align-items:center;gap:14px}.frqr canvas{flex:none;width:min(190px,42vw);image-rendering:pixelated;border:3px solid #8a6a3a}.frqr>div{flex:1;display:flex;flex-direction:column;gap:6px}.frqr .ongross{font-size:1.7em;letter-spacing:.03em;white-space:nowrap}
+@media (max-width:400px){.fr1>.mbtn{padding:4px 7px}.fr1{gap:6px}}
 @media (max-width:430px){.frqr{flex-direction:column;text-align:center}.frqr canvas{width:min(200px,52vw)}}
 @media (max-height:480px) and (min-width:600px){#pFr{width:min(96vw,720px)}#frInhalt{gap:6px}.frfuss{flex-direction:row}.frfuss>*{flex:1 1 0}.frfuss .fr1{padding:3px 4px 3px 8px}.frfuss .frzwei{gap:6px}.frfuss .frzwei .mbtn{font-size:1em;padding:4px 5px;gap:6px}.frbild{width:auto;height:88px;align-self:center}.fr1 .frz{flex:none}.fr1 .frz .mbtn{flex:none}.frzwei .mbtn,#frInhalt .onk .mbtn{min-height:44px}.frp.gr{width:64px;height:64px}.frqr canvas{width:140px}#frInhalt h3{margin-top:2px}.frwahl{display:grid;grid-template-columns:1fr 1fr;gap:6px}}`;
 document.head.appendChild(css);
@@ -83,7 +84,7 @@ function talbild() {
 }
 
 // ---------- Zustand ----------
-let L = null, zeit = 0, sicht = 'liste', ARG = null, uhr = 0, taetig = false, fokusT = 0; const inh = $('frInhalt');
+let gezeigt = '', L = null, zeit = 0, sicht = 'liste', ARG = null, uhr = 0, taetig = false, fokusT = 0; const inh = $('frInhalt');
 const ico = n => '<i data-ico="' + n + '"></i>', knopf = (a, t, i, k, x) => '<button class="mbtn' + (k ? ' ' + k : '') + '" type="button" data-f="' + a + '"' + (x || '') + '>' + (i ? ico(i) : '') + '<span>' + esc(t) + '</span></button>';
 const chip = (a, t, i, x) => '<button class="chip" type="button" data-f="' + a + '" title="' + esc(t) + '" aria-label="' + esc(t) + '"' + (x || '') + '>' + ico(i) + '</button>';
 const por = (n, gr) => '<img class="frp' + (gr ? ' gr' : '') + '" alt="" src="' + FR.portrait(n) + '">', hinw = t => '<p class="note">' + esc(t) + '</p>', MELD = '<p class="onmeld" role="status" hidden></p>', titel = t => { $('hFr').textContent = t; };
@@ -102,7 +103,7 @@ function staedte() {
 const schauName = () => { const s = L && L.schau && staedte().find(x => x.id === L.schau.stadt); return s ? s.name : 'Fogwick'; };
 
 async function laden() { if (!F.P()) { L = null; punkt(); return null; } const r = await FR.liste(); if (r.ok) { L = r; zeit = Date.now(); punkt(); } else if (r.err === 'schluessel') { L = null; F.abgemeldet(); M.refreshSave(); punkt(); } return r; }
-function punkt() { const n = L ? L.rein.length : 0, b = $('bCities'); if (b) { b.classList.toggle('frruf', n > 0); b.dataset.fr = n; } const s = document.querySelector('.onstreif.frs'); if (s) { const d = document.createElement('div'); d.innerHTML = API.streif(); M.paintIcons(d); s.replaceWith(d.firstChild); } }
+function punkt() { const n = L ? L.rein.length : 0, b = $('bCities'); if (b) { b.classList.toggle('frruf', n > 0); b.dataset.fr = n; } const s = document.querySelector('.onstreif.frs'); if (s) { const h = API.streif(); if (h !== gezeigt) { const d = document.createElement('div'); d.innerHTML = h; M.paintIcons(d); s.replaceWith(d.firstChild); } gezeigt = h; } }
 
 // ---------- Ansichten ----------
 const sichten = {
