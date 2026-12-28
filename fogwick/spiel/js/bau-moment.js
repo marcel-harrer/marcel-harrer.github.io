@@ -147,6 +147,7 @@ function draw(ctx, toScreen, cx, cy, VW, VH, dark) {
 
 window.BAUMOMENT = {
   start, anfang, vor, draw, dauer,
+  reihe(Q) { for (const m of pend) Q.welt(() => eins(m), m.tx, m.ty, m.w, m.h, Math.max(m.zH || 0, m.ger ? m.stufen * 7.5 + 13 : 0)); pend = []; },   /* 46-REIHE: Baustellen in der gemeinsamen Reihenfolge */
   get n() { return L.length; }, get teilchen() { return PT.length; },
   has: id => L.some(m => m.id === id && !m.ende),
   // Kennungen der Momente, die fertig sind und nur noch auf das gebackene Bild warten (render.js ruft dann fertig(id))
