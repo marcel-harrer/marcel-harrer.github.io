@@ -391,7 +391,7 @@ G36.weltAn = () => !!G36.teile.rauch;
 // schneidet der Nebel entlang der Hauskante ab. Wie viel vom Muster sichtbar wird, entscheidet eine Schwelle aus Ort (Wasser, Wald,
 // Friedhof, Kartenrand mehr; Stadt weniger) und Tageszeit. Je Schwade: helle Oberkante, dünner Körper, unten in einer dünneren Stufe auslaufend.
 const SWW = 512, SWH = 256, SWZ = [1, 4, 7];
-const SW = G36.sw = { an: 0, k: 0, ms: 0, v: 1, buf: null, sum: 0, nb: 0, max: 0, c: new Float32Array(27), lk: 0, al: [0.17, 0.19, 0.3], at: 0.08, kd: 0.75 };
+const SW = G36.sw = { an: 0, k: 0, ms: 0, v: 1, buf: null, sum: 0, nb: 0, max: 0, dn: 0, get voll() { return SB.voll; }, c: new Float32Array(27), lk: 0, al: [0.17, 0.19, 0.3], at: 0.08, kd: 0.75 };
 let SWT = null, SWM = null, swKey = '';
 // Muster je Lage: kachelbares, liegend gestrecktes Wolken-Rauschen. Je Punkt 1 Byte: Höhe (6 Bit, für die Schwelle) und Licht (2 Bit: 0 Unterseite, 1 Körper, 2 Oberkante).
 // Alle Lagen teilen die große Form (Bänke mit freier Wiese dazwischen) und unterscheiden sich im Feinen. Kleine Inseln werden bei jeder Schwelle entfernt (Öffnen: erst
@@ -436,14 +436,15 @@ function swLicht(F, T) { const fk = 0.6 + 0.4 * clamp(SIM.fogK == null ? 1 : SIM
 // Je Bild vor dem Zusammenführen: füllt den Nebel-Puffer SW.b (je Bildpunkt 4 Byte: Deckung ×510, Farbe ×120; 0 = kein Nebel). Alle drei Wege (normal, feine Ebene
 // im Prozessor, Grafikkarte) mischen diesen Puffer gleich ein. Gerechnet wird nur, was neu ist: steht die Kamera, bleibt der Puffer bis zum nächsten Zug-Schritt
 // (rund 1× je Sekunde) liegen; beim Schwenken wird er verschoben und nur der neue Rand gerechnet.
-const SB = { b: null, w: 0, h: 0, cx: 0, cy: 0, key: '', n: 0, voll: 0, neu: 1 };
-G36.nebelDirty = function () { SB.neu = 1; };
+const SB = { b: null, w: 0, h: 0, cx: 0, cy: 0, key: '', n: 0, voll: 0, neu: 1, dr: [], pend: 1e9, vw: 0, vh: 0 };
+G36.nebelDirty = function (x0, y0, x1, y1) { if (x0 === undefined || SB.dr.length >= 160) SB.neu = 1; else SB.dr.push(x0, y0, x1, y1); SW.dn++; };   /* render.js meldet neu gebackene Welt-Ausschnitte (Welt-Punkte, einschließlich) */
 function swRect(P, x0, y0, x1, y1, O) { const { NOF, KIND, DEP, W, VW, cx, cy, OY, FLM, LKM, FW4 } = P, T0 = SWT[0], T1 = SWT[1], T2 = SWT[2], K = SW.k, C = SW.c, lk = SW.lk, M = SWM, D3 = 1 / 3, AL = SW.al, AT = SW.at, KD = SW.kd, B = SB.b,
     RO = G36.teile.rand && G36.ro && G36.ro.length === W * P.H ? G36.ro : null, z0 = SWZ[0], z1 = SWZ[1], z2 = SWZ[2], XM = SWW - 1, YM = SWH - 1, FR = 8, ox0 = O[0], oy0 = O[1], ox1 = O[2], oy1 = O[3], ox2 = O[4], oy2 = O[5];
   for (let y = y0; y < y1; y++) { const by = y + cy, row = by * W + cx, sy2 = 2 * (by - OY), cr = (by >> 2) * FW4;
     const r0 = ((by + oy0) & YM) * SWW, r1 = ((by + oy1) & YM) * SWW, r2 = ((by + oy2) & YM) * SWW;
-    for (let x = x0, o = y * VW + x0; x < x1; x++, o++) { B[o] = 0; const i = row + x, kd = KIND[i]; if (!kd) continue;
-      const bx = x + cx, c = cr + (bx >> 2), lq = LKM[c]; if (lq > 0.02 && RO && RO[i]) continue; let am = M[c] * K + lq * 110; if (am < 12) continue; if (am > 100) am = 100; const thr = (255 - am) | 0;
+    let cc = -1, lq = 0, thr = 255, leer = true;
+    for (let x = x0, o = y * VW + x0; x < x1; x++, o++) { B[o] = 0; const bx = x + cx, c = cr + (bx >> 2); if (c !== cc) { cc = c; lq = LKM[c]; let am = M[c] * K + lq * 110; leer = am < 12; if (am > 100) am = 100; thr = (255 - am) | 0; }   /* Menge je 4er-Zelle nur einmal */
+      if (leer) continue; const i = row + x, kd = KIND[i]; if (!kd) continue; if (lq > 0.02 && RO && RO[i]) continue;
       const z = kd === 2 ? (DEP[i] - sy2) * D3 : 0; if (z >= z2) continue;
       let a0 = 0, a1 = 0, a2 = 0, q0 = 0, q1 = 0, q2 = 0;
       { const u = (bx - ox2) & XM, h = T2[r2 + u]; if (h > thr) { q2 = h & 3; a2 = h - thr <= FR && q2 !== 2 ? AT : AL[q2]; } }
@@ -464,16 +465,23 @@ function swRect(P, x0, y0, x1, y1, O) { const { NOF, KIND, DEP, W, VW, cx, cy, O
       B[o] = (A8 | (R8 << 8) | (G8 << 16) | (B8 << 24)) >>> 0; } } }
 G36.schwaden = function (P) { if (!SW.an) { SW.buf = null; return; } const t0 = performance.now(); if (!SWT) SWT = swBau(); const mk = swKey; swOrt(P);
   const { VW, VH, cx, cy, Tm } = P, n = VW * VH, C = SW.c; if (!SB.b || SB.b.length < n) { SB.b = new Uint32Array(Math.ceil(n * 1.2)); SB.key = ''; }
-  const zx = Tm * 0.7, zy = Tm * 0.03, O = [Math.floor(zx + 7 * Math.sin(Tm * 0.011)), Math.floor(zy) + SWZ[0], Math.floor(zx + 9 + 8 * Math.sin(Tm * 0.017 + 2)), Math.floor(zy + 3 * Math.sin(Tm * 0.009)) + 2 + SWZ[1], Math.floor(zx + 21 + 9 * Math.sin(Tm * 0.013 + 4)), Math.floor(zy + 3 * Math.sin(Tm * 0.007 + 1)) + 5 + SWZ[2]];
-  let fk = 0; for (let i = 0; i < 27; i++) fk = (fk * 31 + ((C[i] * 60) | 0)) | 0;
-  const key = VW + ',' + VH + ',' + O.join(',') + ',' + ((SW.k * 80) | 0) + ',' + fk + ',' + ((SW.lk * 60) | 0) + ',' + TP[0].toFixed(2) + (P.sig || '');
-  if (SB.neu || mk !== swKey || key !== SB.key) { swRect(P, 0, 0, VW, VH, O); SB.voll++; SW.v++; }
-  else if (cx !== SB.cx || cy !== SB.cy) { const dx = SB.cx - cx, dy = SB.cy - cy;   /* Schwenk: verschieben, nur den neuen Rand rechnen */
-    if (Math.abs(dx) >= VW || Math.abs(dy) >= VH) swRect(P, 0, 0, VW, VH, O);
-    else { const d = dy * VW + dx, B = SB.b; if (d > 0) B.copyWithin(d, 0, n - d); else if (d < 0) B.copyWithin(0, -d, n);
-      if (dy > 0) swRect(P, 0, 0, VW, dy, O); else if (dy < 0) swRect(P, 0, VH + dy, VW, VH, O);
-      const ya = dy > 0 ? dy : 0, yb = dy < 0 ? VH + dy : VH; if (dx > 0) swRect(P, 0, ya, dx, yb, O); else if (dx < 0) swRect(P, VW + dx, ya, VW, yb, O); }
-    SW.v++; }
+  const zx = Math.floor(Tm * 0.55), zy = Math.floor(Tm * 0.02), ru = Math.round, O = [zx + ru(7 * Math.sin(Tm * 0.006)), zy + SWZ[0], zx + 9 + ru(8 * Math.sin(Tm * 0.008 + 2)), zy + ru(3 * Math.sin(Tm * 0.005)) + 2 + SWZ[1], zx + 21 + ru(9 * Math.sin(Tm * 0.007 + 4)), zy + ru(3 * Math.sin(Tm * 0.004 + 1)) + 5 + SWZ[2]];   /* Zug: 0,55 Punkte je Sekunde nach rechts, alle Lagen im selben Takt; je Lage leichtes Pendeln */
+  /* Schlüssel: Zug-Schritt und nur grob das Licht – Farbe und Menge werden bei jedem Zug-Schritt (rund alle 1,5 s) ohnehin frisch übernommen */
+  const key = O.join(',') + ',' + ((SW.k * 10 + 0.5) | 0) + ',' + ((SW.day * 8 + 0.5) | 0) + ',' + ((SW.lk * 8 + 0.5) | 0) + ',' + TP[0].toFixed(1);
+  /* Zug-Schritt oder Lichtschritt: in drei Bändern über drei Bilder (1 Punkt Versatz für zwei Bilder sieht man nicht) – keine Spitze. Foto, erster Lauf, neue Welt: alles sofort. */
+  let voll = 0; const bh = Math.ceil(VH / 3);
+  if (SB.neu || mk !== swKey || P.ganz || SB.vw !== VW || SB.vh !== VH || (key !== SB.key && SB.pend < VH)) { swRect(P, 0, 0, VW, VH, O); SB.voll++; SW.v++; voll = 1; SB.pend = VH; }
+  else { if (cx !== SB.cx || cy !== SB.cy) { const dx = SB.cx - cx, dy = SB.cy - cy;   /* Schwenk: verschieben, nur den neuen Rand rechnen */
+      if (Math.abs(dx) >= VW || Math.abs(dy) >= VH) { swRect(P, 0, 0, VW, VH, O); voll = 1; SB.pend = VH; }
+      else { const d = dy * VW + dx, B = SB.b; if (d > 0) B.copyWithin(d, 0, n - d); else if (d < 0) B.copyWithin(0, -d, n);
+        if (dy > 0) swRect(P, 0, 0, VW, dy, O); else if (dy < 0) swRect(P, 0, VH + dy, VW, VH, O);
+        const ya = dy > 0 ? dy : 0, yb = dy < 0 ? VH + dy : VH; if (dx > 0) swRect(P, 0, ya, dx, yb, O); else if (dx < 0) swRect(P, VW + dx, ya, VW, yb, O);
+        if (SB.pend < VH) SB.pend = Math.max(0, Math.min(VH, SB.pend + dy)); }
+      SW.v++; }
+    if (key !== SB.key) { SB.pend = 0; SB.voll++; }
+    if (SB.pend < VH && !voll) { const e = Math.min(VH, SB.pend + bh); swRect(P, 0, SB.pend, VW, e, O); SB.pend = e; SW.v++; } }
+  SB.vw = VW; SB.vh = VH;
+  if (SB.dr.length) { if (!voll) { const D = SB.dr; for (let q = 0; q < D.length; q += 4) { const xa = Math.max(0, D[q] - cx), ya = Math.max(0, D[q + 1] - cy - 8), xb = Math.min(VW, D[q + 2] - cx + 1), yb = Math.min(VH, D[q + 3] - cy + 1); if (xb > xa && yb > ya) { swRect(P, xa, ya, xb, yb, O); SW.v++; } } } SB.dr.length = 0; }
   SB.neu = 0; SB.key = key; SB.cx = cx; SB.cy = cy; SW.buf = SB.b; SB.n++;
   const ms = performance.now() - t0; SW.ms = SW.ms * 0.95 + ms * 0.05; SW.sum += ms; SW.nb++; if (ms > SW.max) SW.max = ms; };
 // Stufen für Figuren und Autos (Höhe über dem Boden): 0 = wie Boden, 1 = Fuß (alle drei Lagen), 2 = Knie (zwei), 3 = Hüfte (eine), 4 = darüber (frei)
