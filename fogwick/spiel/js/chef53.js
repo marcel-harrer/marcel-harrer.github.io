@@ -27,6 +27,12 @@
   const oben = () => !!(window.LB && LB.an && LB.an() && LB._53), k0 = window.LB && LB.karteHtml;
   if (k0) { LB._53 = 1; LB.karteHtml = function (id) { let h = k0.apply(this, arguments); try { if (geht(byB(id))) { css(); h += '<button type="button" class="ghost cw-k" data-cw53="' + id + '">' + esc(L('Chef aussuchen', 'Choose the boss')) + '</button>'; } } catch (e) { console.warn('CHEF', e); } return h; }; }
   document.addEventListener('click', e => { const k = e.target.closest && e.target.closest('[data-cw53]'); if (!k) return; e.stopPropagation(); const b = byB(+k.dataset.cw53); if (b) { try { SND.play('klick'); } catch (er) { /* egal */ } dlg(b); } }, true);
-  const alt = G.buildingInfo; G.buildingInfo = function (b) { const o = alt.apply(this, arguments); try { const B = typeof b === 'object' ? b : byB(b); if (o && !oben() && geht(B)) { o.actions = o.actions || []; if (!o.actions.some(a => a.id === 'chefw')) o.actions.push({ id: 'chefw', label: L('Chef aussuchen', 'Choose the boss'), fn: () => dlg(B) }); } } catch (e) { console.warn('CHEF', e); } return o; };
+  // 54: Was der Chef verdient, warum es nicht weiter ausgebaut wird und was mehr bringt
+  function zeilen(b, o) { const p = b.chefK && b.chefK === b.paechter && byP(b.chefK); if (!p) return; const l = SIM.chefLohn(p), a = SIM.chefAnteil(p), F = n => Math.round(n).toLocaleString(window.LANG === 'en' ? 'en-US' : 'de-DE'), w = p.sex === 'f' ? 'Chefin' : 'Chef', fehlt = SIM.chefPartner(b).slice(0, 5).map(t => SIM.nm(t));
+    o.lines = o.lines || []; const Z = [L(p.first + ' verdient als ' + w + ' ' + F(l + a) + ' G je Tag (Lohn ' + F(l) + ' + Gewinn-Anteil ' + F(a) + ')', p.first + ' earns ' + F(l + a) + ' G a day as boss (wage ' + F(l) + ' + profit share ' + F(a) + ')')];
+    if (SIM.chefVoll(b)) Z.push(SIM.FIRMA[b.t] ? L('Voll ausgebaut.', 'Fully upgraded.') : L('Voll ausgebaut. Dieser Betrieb kann keine Firma werden.', 'Fully upgraded. This business cannot become a company.'));
+    if (fehlt.length) Z.push(L('Mehr Gewinn mit diesen Nachbarn (bis 5 Felder, je +8 %): ', 'More profit with these neighbors (within 5 tiles, +8% each): ') + fehlt.join(', '));
+    o.lines.unshift(...Z); }
+  const alt = G.buildingInfo; G.buildingInfo = function (b) { const o = alt.apply(this, arguments); try { const B = typeof b === 'object' ? b : byB(b); if (o && B && an()) zeilen(B, o); if (o && !oben() && geht(B)) { o.actions = o.actions || []; if (!o.actions.some(a => a.id === 'chefw')) o.actions.push({ id: 'chefw', label: L('Chef aussuchen', 'Choose the boss'), fn: () => dlg(B) }); } } catch (e) { console.warn('CHEF', e); } return o; };
   window.CHEF53 = { dlg, geht, liste };
 })();
