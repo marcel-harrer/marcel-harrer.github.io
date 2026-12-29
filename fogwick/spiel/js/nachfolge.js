@@ -177,7 +177,7 @@ function gibAuf(b, o) { const z = o.nf4 || (o.nf4 = {}); z.a = day(); z.n = (z.n
   if (!S().fresh) { safe(() => PE().mem(o, 'nfZu', { t: b.t, fix: 1 })); o.mood = Math.max(-10, (o.mood || 0) - 1); }
   if (aufgabe(b, o)) return 'ab'; const nb = bn(b); schliessen(b, o); news4('nf4_zu', T4.zu, { a: nm(o), b: nb }, T4.bunZ, 'schild'); zaehl('zu'); return 'zu'; }
 /* Lebenswege 2, 3.2: 12 Tage im Minus ohne Polster → gibt selbst auf (jede Pachthöhe). Nein/Spieler: kein Abzug. */
-function minusTag() { const S0 = S(); if (!lbAn()) return; for (const b of S0.b) { if (b.betrieb !== 'pacht' || b.eigen || b.firma || b.closed) continue; const o = pById(b.paechter); if (!o || story(o) || o.pacht !== b.id) continue;
+function minusTag() { const S0 = S(); if (!lbAn()) return; for (const b of S0.b) { if (b.betrieb !== 'pacht' || b.eigen || b.chefK && b.chefK === b.paechter /* 53 */ || b.firma || b.closed) continue; const o = pById(b.paechter); if (!o || story(o) || o.pacht !== b.id) continue;
     const z = o.nf4 || (o.nf4 = {}); if ((o.geld || 0) < 0) z.m = (z.m || 0) + 1; else if (z.m) delete z.m;
     if (z.m === CFG.minusWarn) news4('nf4_warn', T4.warn, { a: o.first, b: bn(b) }, T4.bunW, 'tupfer');
     if ((z.m || 0) >= CFG.minusTage) { delete z.m; gibAuf(b, o); } }
