@@ -18,7 +18,7 @@ const TX = {
     language: 'Language', fullscreen: 'Fullscreen', on: 'On', off: 'Off', music: 'Music', sound: 'Sound', bigText: 'Larger text', speed: 'Game speed',
     speedHint: 'You set the pace in the game, at the top right: pause, 1×, 2× or 3×. Take your time – Fogwick isn\'t going anywhere.',
     fsHint: 'Fullscreen isn\'t available in this browser. Tip: use “Add to Home Screen” – then the game opens in fullscreen.', fsBack: 'Tap anywhere to return to fullscreen.', fsEnter: 'Fullscreen', fsExit: 'Exit fullscreen',
-    credGame: 'Fogwick: Small Town Secrets – a cozy town-building mystery', credBy: 'Idea, design and direction: the Fogwick team. Pixel art, code and words: made by hand, with a lot of help from Claude.',
+    credGame: 'Fogwick 1985 – Small Town Secrets. A cozy town-building mystery', credBy: 'Idea, design and direction: the Fogwick team. Art, code, words, music and sound created with AI tools (Claude, ElevenLabs) and shaped by hand.',
     credFonts: 'Fonts', credPix: '© The Pixelify Sans Project Authors', credThanks: 'Thank you', credThanksText: 'To everyone who tests, breaks and loves this little town. And to Rosie, for the cake.',
     skip: 'Skip', next: 'Next', go: 'Let\'s go!', mayor: 'Mayor of Fogwick',
     letter: 'Fogwick, March 1985\n\n{greet},\n\nour little town has been asleep far too long, and the fog simply won\'t lift. I need someone with a kind heart at the town hall – I think that someone is you.\n\nTake the night bus. I\'ll be waiting with cake.', sealHint: 'Tap the seal to open',
@@ -45,7 +45,7 @@ const TX = {
     language: 'Sprache', fullscreen: 'Vollbild', on: 'An', off: 'Aus', music: 'Musik', sound: 'Ton', bigText: 'Größere Schrift', speed: 'Spieltempo',
     speedHint: 'Das Tempo stellst du im Spiel oben rechts ein: Pause, 1×, 2× oder 3×. Lass dir Zeit – Fogwick läuft dir nicht davon.',
     fsHint: 'Vollbild geht in diesem Browser nicht. Tipp: „Zum Home-Bildschirm hinzufügen“ – dann öffnet sich das Spiel im Vollbild.', fsBack: 'Tippe irgendwohin, um wieder ins Vollbild zu wechseln.', fsEnter: 'Vollbild', fsExit: 'Vollbild verlassen',
-    credGame: 'Fogwick: Geheimnisse einer Kleinstadt – ein gemütliches Aufbauspiel mit Geheimnis', credBy: 'Idee, Gestaltung und Leitung: das Fogwick-Team. Pixelgrafik, Code und Texte: von Hand gemacht, mit viel Hilfe von Claude.',
+    credGame: 'Fogwick 1985 – Geheimnisse einer Kleinstadt. Ein gemütliches Aufbauspiel mit Geheimnis', credBy: 'Idee, Gestaltung und Leitung: das Fogwick-Team. Grafik, Code, Texte, Musik und Töne: mit KI-Werkzeugen (Claude, ElevenLabs) erstellt und von Hand geformt.',
     credFonts: 'Schriften', credPix: '© The Pixelify Sans Project Authors', credThanks: 'Danke', credThanksText: 'An alle, die dieses Städtchen testen, kaputt machen und lieb gewinnen. Und an Rosie, für den Kuchen.',
     skip: 'Überspringen', next: 'Weiter', go: 'Los geht\'s!', mayor: 'Bürgermeisterin von Fogwick',
     letter: 'Fogwick, im März 1985\n\n{greet},\n\nunser Städtchen schläft schon viel zu lange, und der Nebel will einfach nicht weichen. Ich brauche im Rathaus jemanden mit gutem Herzen – ich glaube, das bist du.\n\nNimm den Nachtbus. Ich warte mit Kuchen.', sealHint: 'Siegel antippen zum Öffnen',
@@ -200,7 +200,7 @@ function applyLang() {
   document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
   document.querySelectorAll('[data-close]').forEach(b => b.setAttribute('aria-label', 'Close'));
   /* 39-GRAFIK */ try { if (window.GRAFIK && GRAFIK.menue) GRAFIK.menue({ lang: LANG, open, blip }); } catch (e) { /* egal */ }
-  $('tBig').textContent = T(SET.big ? 'on' : 'off'); FS.paint(); if (intro.on) intro.text(true); placeSub(); document.title = 'Fogwick – ' + T('sub');
+  $('tBig').textContent = T(SET.big ? 'on' : 'off'); FS.paint(); if (intro.on) intro.text(true); placeSub(); document.title = 'Fogwick 1985 – ' + T('sub');
 }
 function setLang(l, keep) { LANG = l; if (keep !== false) { ls.set(K_LANG, l); ls.set('monsterspa_lang', l); } applyLang(); }
 // Titelbild: Musik / Geräusche direkt an-aus (gespeichert in fogwick_audio, gilt auch im Spiel)

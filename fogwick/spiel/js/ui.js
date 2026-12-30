@@ -50,7 +50,7 @@ Object.assign(I18N.de, {
   k_all: 'Alle', k_size: 'Größe', k_perTile: 'pro Feld', k_gratis: 'gratis', k_empty: 'Hier gibt es noch nichts zu bauen.', k_needStage: 'ab Stufe „{n}“', k_needBak: 'wenn die Bäckerei läuft', k_favCol: 'Lieblingsfarbe', k_favNot: '(trägt heute etwas anderes)', k_monthHH: 'Monat (Haushalt)', k_sit: 'Wohnsituation', k_flat: 'Wohnung', k_flats: 'Wohnungen', k_lockWhy: 'Gesperrt bis Stufe „{s}“.', k_lockNeed: 'Dafür nötig: {p} Einwohner (jetzt {pn}), Ansehen {a} (jetzt {an}).', k_lockFest: 'Und ein Fest.', k_poorX: 'Zu wenig Geld (es fehlen {g} G).', k_folBar: 'Du folgst:', k_qDone: '{n} von {m} erledigt', k_qNext: 'Danach', k_qNow: 'Jetzt', k_qSide: 'Nebenaufgabe', k_homes: 'Platz für {n}', k_jobs: 'Jobs: {n}', k_profit: '+{n} G/Monat', k_rentM: '{n} G Miete',
   k_roadHint: 'Straße legen – tippen oder ziehen', k_removeHint: 'Entfernen – tippen oder ziehen', k_paintHint: 'Setzen – tippen oder ziehen', k_done: 'Fertig',
   k_residents: 'Bewohner', k_staff: 'Personal', k_noise: 'Lärm', k_fumes: 'Abgas', k_charm: 'Anziehung', k_land: 'Lage', k_restore: 'Herrichten ({g} G)', k_tear: 'Abreißen', k_customers: 'Kunden heute', k_earned: 'Einnahmen',
-  k_regie: 'Regie-Momente', k_volM: 'Musik', k_volS: 'Töne', k_quests: 'Aufgaben', k_menu: 'Menü', k_main: 'Hauptmenü', k_sound: 'Ton', k_on: 'an', k_off: 'aus', k_lang: 'Sprache', k_version: "Fogwick – Geheimnisse einer Kleinstadt · Version " + GAME_VERSION, k_fonts: 'Schriften: Jersey 10, VT323 (SIL Open Font License)', k_pins: 'Angeheftet',
+  k_regie: 'Regie-Momente', k_volM: 'Musik', k_volS: 'Töne', k_quests: 'Aufgaben', k_menu: 'Menü', k_main: 'Hauptmenü', k_sound: 'Ton', k_on: 'an', k_off: 'aus', k_lang: 'Sprache', k_version: "Fogwick 1985 – Geheimnisse einer Kleinstadt · Version " + GAME_VERSION, k_fonts: 'Schriften: Jersey 10, VT323 (SIL Open Font License)', k_pins: 'Angeheftet',
   k_cat_living: 'Wohnen', k_cat_farm: 'Land', k_cat_shops: 'Läden', k_cat_food: 'Essen', k_cat_fun: 'Freizeit', k_cat_services: 'Dienste', k_cat_public: 'Öffentlich', k_cat_industry: 'Industrie', k_cat_roads: 'Straßen', k_cat_land: 'Landschaft', k_cat_deco: 'Deko',
 });
 Object.assign(I18N.en, {
@@ -64,7 +64,7 @@ Object.assign(I18N.en, {
   k_all: 'All', k_size: 'Size', k_perTile: 'per tile', k_gratis: 'free', k_empty: 'Nothing to build here yet.', k_needStage: 'from “{n}” on', k_needBak: 'once the bakery runs', k_favCol: 'Favourite colour', k_favNot: '(wearing something else today)', k_monthHH: 'month (household)', k_sit: 'Housing situation', k_flat: 'Flat', k_flats: 'Flats', k_lockWhy: 'Locked until rank “{s}”.', k_lockNeed: 'You need: {p} residents (now {pn}), renown {a} (now {an}).', k_lockFest: 'And a festival.', k_poorX: 'Not enough money ({g} G short).', k_folBar: 'Following:', k_qDone: '{n} of {m} done', k_qNext: 'Up next', k_qNow: 'Now', k_qSide: 'Side task', k_homes: 'room for {n}', k_jobs: 'Jobs: {n}', k_profit: '+{n} G/month', k_rentM: '{n} G rent',
   k_roadHint: 'Lay road – tap or drag', k_removeHint: 'Remove – tap or drag', k_paintHint: 'Place – tap or drag', k_done: 'Done',
   k_residents: 'Residents', k_staff: 'Staff', k_noise: 'Noise', k_fumes: 'Fumes', k_charm: 'Appeal', k_land: 'Location', k_restore: 'Restore ({g} G)', k_tear: 'Demolish', k_customers: 'Customers today', k_earned: 'Takings',
-  k_regie: 'Cinematic moments', k_volM: 'Music', k_volS: 'Sounds', k_quests: 'Tasks', k_menu: 'Menu', k_main: 'Main menu', k_sound: 'Sound', k_on: 'on', k_off: 'off', k_lang: 'Language', k_version: "Fogwick – Small Town Secrets · Version " + GAME_VERSION, k_fonts: 'Fonts: Jersey 10, VT323 (SIL Open Font License)', k_pins: 'Pinned',
+  k_regie: 'Cinematic moments', k_volM: 'Music', k_volS: 'Sounds', k_quests: 'Tasks', k_menu: 'Menu', k_main: 'Main menu', k_sound: 'Sound', k_on: 'on', k_off: 'off', k_lang: 'Language', k_version: "Fogwick 1985 – Small Town Secrets · Version " + GAME_VERSION, k_fonts: 'Fonts: Jersey 10, VT323 (SIL Open Font License)', k_pins: 'Pinned',
   k_cat_living: 'Housing', k_cat_farm: 'Farming', k_cat_shops: 'Shops', k_cat_food: 'Food', k_cat_fun: 'Leisure', k_cat_services: 'Services', k_cat_public: 'Public', k_cat_industry: 'Industry', k_cat_roads: 'Roads', k_cat_land: 'Scenery', k_cat_deco: 'Decor',
 });
 
@@ -1324,7 +1324,7 @@ window.ui = {
     $('exb').disabled = S.gold < g; $('exb').onclick = ev => { if (ev && ev.isTrusted && performance.now() - t0 < 600) return; G.expand(); ui.close(); }; $('exn').onclick = () => ui.close();
   },
   win() { sheet('win', '<h2>' + esc(T('winTitle')) + '</h2><div class="body"><p>' + esc(T('winText')) + '</p><div class="row"><button class="pri" id="wok">OK</button></div></div>'); $('wok').onclick = () => ui.close(); },
-  lang(l) { LANG = l; try { localStorage.setItem('monsterspa_lang', l); localStorage.setItem('nebeltal_lang', l); } catch (e) { /* egal */ } document.documentElement.lang = l; document.title = T('k_title') + ' – ' + T('k_sub'); pinSig = ''; ui.labels(); ui.menu(); ui.update(); },
+  lang(l) { LANG = l; try { localStorage.setItem('monsterspa_lang', l); localStorage.setItem('nebeltal_lang', l); } catch (e) { /* egal */ } document.documentElement.lang = l; document.title = T('k_title') + ' 1985 – ' + T('k_sub'); pinSig = ''; ui.labels(); ui.menu(); ui.update(); },
   labels() { for (const el of document.querySelectorAll('[data-i]')) el.textContent = T(el.dataset.i); if ($('rot')) $('rot').textContent = ''; if (!$('tbar').hidden) showTbar(); },
   pin(id) { pinSync(); id = id && id.id !== undefined ? id.id : +id; if (id && !pins.includes(id) && pins.length < 5) { pins.push(id); savePins(); pinSig = ''; drawPins(); } },
   portrait, pix,
@@ -1361,7 +1361,7 @@ $('okb').onclick = () => { { const kb = safe(() => window.K3BUS ? K3BUS.ok() : f
 $('nob').onclick = () => toolOff();
 $('tbdone').onclick = () => toolOff();
 try { const l = localStorage.getItem('nebeltal_lang') || localStorage.getItem('monsterspa_lang'); LANG = l || ((navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en'); } catch (e) { LANG = 'de'; }
-document.documentElement.lang = LANG; document.title = T('k_title') + ' – ' + T('k_sub');
+document.documentElement.lang = LANG; document.title = T('k_title') + ' 1985 – ' + T('k_sub');
 ui.labels();
 setInterval(() => ui.update(), 1000);
 if (window.G && typeof G.start === 'function') G.start();

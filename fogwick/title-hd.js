@@ -1,10 +1,10 @@
 // Fogwick – Titelbild in HD (37-TITEL): gleiche Szene wie title.js, aber mit feinen Punkten neu gezeichnet.
-// Die Stadt im Tal ist ein gebackenes Foto der echten Spielgrafik (feine Ebene, img/titel/tal_*.png, siehe titel-werkzeug/).
+// Die Stadt im Tal ist ein gebackenes Foto der echten Spielgrafik (feine Ebene, img/titel/tal_*.webp, siehe titel-werkzeug/).
 (function () {
 'use strict';
 const MH = window.MH, U = MH.u, { clamp, lerp, smooth, hash, fbm, cv, hex, bay, IndexMap, glow, tint, mix, tick } = U, PH = MH.PH;
 const SEQ = ['dusk', 'night', 'dawn', 'day'], NUM = ['fogK', 'star', 'fly', 'lampK', 'pnight'];
-const IMG = { dusk: 'img/titel/tal_dusk.webp', night: 'img/titel/tal_night.webp', dawn: 'img/titel/tal_dawn.webp', day: 'img/titel/tal_day.webp', A: 'img/titel/maske_A.png', B: 'img/titel/maske_B.png' }, IMG_W = 1600, IMG_H = 640, IMG_CX = 800, IMG_TOWN = 300, VER = '37c';
+const IMG = { dusk: 'img/titel/tal_dusk.webp', night: 'img/titel/tal_night.webp', dawn: 'img/titel/tal_dawn.webp', day: 'img/titel/tal_day.webp', A: 'img/titel/maske_A.png', B: 'img/titel/maske_B.png' }, IMG_W = 1600, IMG_H = 640, IMG_CX = 800, IMG_TOWN = 300, VER = '61a';
 // Feld (u, v) der Spielkarte → Punkt im Foto (Straße A: v 28…29, Straße B: u 40…41, Kreuzung 40/28)
 const ipx = (u, v) => [410 + 32 * (u - v), 16 * (u + v) - 733], SMOKE = [[843, 176], [890, 148], [662, 163], [730, 178], [676, 100]];
 const P4 = c => [c[0], c[1], c[2], 255];
@@ -156,7 +156,7 @@ const OBJ = [[885, 946, 119], [538, 614, 132], [975, 1070, 148]];
 function buildBelt(L) {
   const R = L.R, w = L.W + Math.ceil(L.P * 0.62) + 2, up = R(22), EXT = R(8), h = up + R(30), m = new IndexMap(w, h), edge = new Float32Array(w), free = new Uint8Array(w);
   for (let x = 0; x < w; x++) { let e = R(3.5) + R(5) * fbm(x / R(24), 2.2, 71, 2); const px = x - w / 2 + IMG_CX;
-    for (const o of OBJ) { const d = px < o[0] ? o[0] - px : px > o[1] ? px - o[1] : 0, mg = R(5); if (d < mg * 3) { free[x] = 1; e = Math.min(e, o[2] - L.imgTop - R(2) + Math.max(0, d - mg) * 0.9); } }
+    for (const o of OBJ) { const d = px < o[0] ? o[0] - px : px > o[1] ? px - o[1] : 0, mg = R(5); if (d < mg * 3) free[x] = 1; e = Math.min(e, o[2] - L.imgTop - R(2) + Math.max(0, d - mg) * 0.6 + R(1.6) * (fbm(x / R(5), 7.7, 71, 2) - 0.5)); }   /* 61-TITEL: der Waldrand läuft schräg aus, bis er den übrigen Rand trifft (vorher sprang er: senkrechte Kante am See) */
     edge[x] = up + Math.max(-EXT + R(1.5), e); }
   const B = { d: 1, m: 2, l: 3, trunk: 1 }, F = { d: 4, m: 5, l: 6, trunk: 4 }, base0 = x => Math.round(up - R(7) - R(2.4) * fbm(x / R(30), 4.4, 71, 2));
   for (let x = 0; x < w; x++) { const lo = Math.max(up - EXT + 3, edge[x] - R(0.5) - R(3.2) * Math.pow(fbm(x / R(2.6), 1.1, 73, 2), 1.4)); for (let y = base0(x) - R(1.8) - Math.round(R(1.4) * hash(x >> 1, 0, 72)); y < lo; y++) m.set(x, y, y > lo - R(2.2) ? (hash(x >> 1, y >> 1, 74) < 0.3 ? F.m : F.d) : hash(x >> 1, y >> 1, 74) < 0.25 ? B.m : B.d); }
@@ -321,7 +321,7 @@ T.build = async function (W, H, onStep) {
   lay.stars = []; for (let i = 0; i < Math.round(W * L.hy / (190 * L.f)); i++) lay.stars.push({ x: Math.floor(Rn(i, 1) * W), y: Math.floor(Math.pow(Rn(i, 2), 1.5) * (L.hy - R(26))), p: Rn(i, 3) * 6.28, s: 0.6 + Rn(i, 4) * 2, b: Rn(i, 5) < 0.14 });
   lay.flies = []; for (let i = 0; i < (L.portrait ? 12 : 18); i++) lay.flies.push({ x: Rn(i, 6) * W, y: L.crestE - R(40) + Rn(i, 7) * R(56), a: 0.2 + Rn(i, 8) * 0.4, b: 0.3 + Rn(i, 9) * 0.5, p: Rn(i, 10) * 6.28, c: 0.7 + Rn(i, 11) * 1.4, r: R(6 + Rn(i, 12) * 14) });
   lay.leaf = []; for (let i = 0; i < 7; i++) lay.leaf.push({ p: Rn(i, 13) * 9, d: 7 + Rn(i, 14) * 5, sx: R(-14 + Rn(i, 15) * 44), sw: R(4 + Rn(i, 16) * 6), col: i % 2 ? '#e8a04a' : '#d86a3a' });
-  lay.puffs = []; lay.tmp = cv(104, 80); lay.bus = carSet(BUS); lay.cars = CARS.map(carSet); lay.ghost = [ghostSprite(false), ghostSprite(true)];
+  lay.tmp = cv(104, 80); lay.bus = carSet(BUS); lay.cars = CARS.map(carSet); lay.ghost = [ghostSprite(false), ghostSprite(true)];
   lay.walk = [{ v: 28.04, a: 31, b: 39.6, s: 0.42 }, { v: 28.96, a: 35, b: 46, s: 0.36 }, { u: 40.96, a: 22, b: 27.8, s: 0.4 }, { v: 28.04, a: 41.2, b: 50, s: 0.47 }, { u: 40.04, a: 29.2, b: 37, s: 0.38 }, { v: 28.96, a: 27, b: 34.5, s: 0.44 }, { u: 40.04, a: 20, b: 27.6, s: 0.34 }].map((d, i) => Object.assign({ o: i * 4.7, seed: 11 + i * 7 }, d));
   T.veh = [{ t: -5, k: 'bus', route: 0 }, { t: -11, k: 0, route: 1 }, { t: -19, k: 1, route: 2 }, { t: -30, k: 2, route: 3 }]; T.ghost = { next: 13, t: -1 }; T.shoot = { next: 9, t: -1 }; T.birds = { next: 4, t: -1 };
   T.L = L; T.lay = lay; T.M = M; await step(1);
@@ -410,6 +410,15 @@ T.draw = function (g, t, dt, W, H) {
 };
 
 // ---------- Leben in der Stadt: Leute, Bus, Autos, Rauch ----------
+// Rauchwölkchen: Form und Licht wie rauchBild() in js/render.js, drei nahe Töne je Tageszeit (Schatten, Mitte, Licht)
+const PUFF = { takt: 2.6, life: 7, ton: { dusk: [[150, 122, 134], [172, 142, 146], [198, 166, 158]], night: [[62, 72, 104], [74, 86, 120], [90, 104, 138]], dawn: [[176, 164, 176], [198, 184, 188], [220, 204, 200]], day: [[188, 194, 196], [210, 214, 212], [232, 234, 230]] }, b: {} };
+const PBALL = [[[0, 0, 0.78], [0.62, 0.2, 0.52], [-0.6, 0.24, 0.5], [0.16, -0.42, 0.52]], [[0, 0, 0.76], [-0.62, 0.12, 0.54], [0.58, 0.3, 0.46], [-0.2, -0.44, 0.5]], [[0, 0.04, 0.8], [0.56, -0.16, 0.5], [-0.58, 0.26, 0.48], [-0.1, -0.4, 0.48]], [[0, 0, 0.78], [-0.56, -0.14, 0.5], [0.6, 0.24, 0.5], [0.24, 0.34, 0.5]]];
+function puffBild(k, form) { const id = k + form; if (PUFF.b[id]) return PUFF.b[id]; const N = 24, G = 15, m = N * 2, c = cv(m, m), x = c.getContext('2d'), im = x.createImageData(m, m), D = im.data, C = PUFF.ton[k], st = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+  for (let v = 0; v < m; v++) for (let u = 0; u < m; u++) { let d = -1e9, l = -9; for (const [a, b, q] of PBALL[form]) { const r = q * G, dx = u + 0.5 - N - a * G, dy = (v + 0.5 - N - b * G) * 1.08, e = Math.sqrt(dx * dx + dy * dy), h = (-dx * 0.5 - dy) / r; if (r - e > d) d = r - e; if (e < r + 3 && h > l) l = h; }
+    const al = st(-5, 4, d); if (al <= 0) continue; const w0 = 1 - st(-0.5, 0, l), w2 = st(0.25, 0.75, l), o = (v * m + u) * 4; for (let j = 0; j < 3; j++) D[o + j] = C[0][j] * w0 + C[1][j] * (1 - w0 - w2) + C[2][j] * w2; D[o + 3] = 255 * al; }
+  x.putImageData(im, 0, 0); return (PUFF.b[id] = c); }
+// in halben Punkten fertig verkleinert (rund 20 Größen): beim Zeichnen muss nichts mehr umgerechnet werden
+function puffKlein(k, form, n) { const id = k + form + '_' + n; if (PUFF.b[id]) return PUFF.b[id]; const c = cv(n + 2, n + 2), x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(puffBild(k, form), 1, 1, n, n); return (PUFF.b[id] = c); }
 function vehPos(v, t) {   /* → { u, v, ax, front, stop } oder null (Fahrt zu Ende) */
   const sp = 2.3;
   if (v.route === 0) { const stopU = 41.9, d0 = 20, tA = (stopU - d0) / sp, wait = 3.6; if (t < tA - 1) return { u: d0 + t * sp, v: 28.7, ax: 1, front: 1 }; if (t < tA) { const q = tA - t; return { u: stopU - sp * q * q * 0.5 - 0 * q, v: 28.7, ax: 1, front: 1 }; } if (t < tA + wait) return { u: stopU, v: 28.7, ax: 1, front: 1, stop: 1 }; const q = t - tA - wait, d = q < 1.6 ? sp * q * q / 3.2 : sp * (q - 0.8); return stopU + d < 58 ? { u: stopU + d, v: 28.7, ax: 1, front: 1 } : null; }
@@ -439,9 +448,13 @@ function drawTown(g, t, dt, vx, vy, V, ph) {
     if (nightK > 0.02 && p.front) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = nightK * 0.6; const hx = p.ax ? x + 84 : x + 20, hy2 = y + 60; g.drawImage(lay.gHead, vx + hx - 22, vy + hy2 - 22); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
   }
   if (!MH.reduceMotion) {
-    T.puffT = (T.puffT || 0) + dt; if (T.puffT > 0.3) { T.puffT = 0; const s = SMOKE[Math.floor(hash(Math.floor(t * 9), 1, 7) * SMOKE.length)]; if (lay.puffs.length < 40) lay.puffs.push({ x: s[0] - x0, y: s[1] - y0, t: 0, d: 3 + hash(Math.floor(t * 10), 2, 7) * 2.5, w: hash(Math.floor(t * 10), 3, 7) }); }
-    g.fillStyle = U.rgb(mix(hex(PH[ph.a].fog), hex(PH[ph.b].fog), ph.k));
-    for (let i = lay.puffs.length - 1; i >= 0; i--) { const p = lay.puffs[i]; p.t += dt; const q = p.t / p.d; if (q >= 1) { lay.puffs.splice(i, 1); continue; } if (p.y < yMin) continue; const x = Math.round(vx + p.x + q * (10 + p.w * 14) + Math.sin(q * 5 + p.w * 6) * 3), y = Math.round(vy + p.y - q * 34), sz = q < 0.3 ? 2 : q < 0.65 ? 3 : 4; g.globalAlpha = 0.34 * (1 - q) * (q < 0.1 ? q * 10 : 1); g.fillRect(x, y, sz, sz - 1); if (sz > 2) g.fillRect(x + 1, y - 1, sz - 2, sz + 1); }
+    /* 61-TITEL: derselbe ruhige, runde Rauch wie im Spiel (js/render.js, 61-RAUCH): je Schornstein im festen Takt ein Wölkchen, weich verschoben. Hängt nur an der Zeit t, merkt sich nichts. */
+    const gs = g.imageSmoothingEnabled; g.imageSmoothingEnabled = true;
+    SMOKE.forEach((s, i) => { const tk = t + i * 1.13, n0 = Math.floor(tk / PUFF.takt);
+      for (let n = n0; n >= 0 && tk - n * PUFF.takt < PUFF.life; n--) { const q = tk - n * PUFF.takt, a = q / PUFF.life, al = 0.72 * Math.min(1, a / 0.14) * Math.min(1, (1 - a) / 0.7); if (al < 0.02) continue;
+        const px = s[0] - x0 + q * 5 + q * q * 0.35, py = s[1] - y0 - q * 7 + q * q * 0.2, hz = clamp((py - lay.vEXT) / L.R(9), 0, 1); if (hz <= 0) continue;   /* oben löst er sich im Dunst am Waldrand auf */
+        const r = (1.8 + a * 3.2) * 3.2, f = (n + i) & 3, put = (k, m) => { if (m > 0.01) { g.globalAlpha = al * hz * m; const b = puffKlein(k, f, Math.round(r * 2)); g.drawImage(b, vx + px - b.width / 2, vy + py - b.width / 2); } }; put(ph.a, 1); put(ph.b, ph.k); } });
+    g.imageSmoothingEnabled = gs;
     g.globalAlpha = 1;
   }
 }

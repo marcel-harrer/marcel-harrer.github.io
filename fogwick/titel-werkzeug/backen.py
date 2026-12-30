@@ -11,10 +11,12 @@ PREP="""()=>{const s=G.S,B=G.BDEF; SIM.isOpen=()=>true; let fg=''; try{Object.de
 with sync_playwright() as p:
     b=p.chromium.launch(); x=b.new_context(viewport={'width':1280,'height':800},locale='en-US'); g=x.new_page(); err=[]
     g.on('pageerror',lambda e:err.append(str(e)[:300]))
-    g.goto('http://127.0.0.1:8104/spiel/js/slots.js'); g.evaluate("r=>localStorage.setItem('fogwick_v1',r)",raw)
-    g.goto('http://127.0.0.1:8104/spiel/index.html'); g.wait_for_function('window.G&&G.S&&window.SIM&&window.FOTO&&window.VIEW&&VIEW.foto',timeout=90000); g.wait_for_timeout(2500)
+    g.goto('http://127.0.0.1:8139/spiel/js/slots.js'); g.evaluate("r=>localStorage.setItem('fogwick_v1',r)",raw)
+    g.goto('http://127.0.0.1:8139/spiel/index.html'); g.wait_for_function('window.G&&G.S&&window.SIM&&window.FOTO&&window.VIEW&&VIEW.foto',timeout=90000); g.wait_for_timeout(2500)
     print('town',json.dumps(g.evaluate(t),ensure_ascii=False)[:1500],flush=True); g.wait_for_timeout(1000)
     print('people',g.evaluate("()=>{try{DEV.quietly(()=>DEV.addPeople(40))}catch(e){return ''+e} return [G.S.people.length,G.S.b.length]}"),flush=True)
+    # Hinteres Seeufer: die Wasserfelder am Bildrand zuschuetten, sonst schneidet der Waldrand den See gerade ab; drei Baeume direkt am Waldrand werden Buesche (ihre Kronen waeren halb verdeckt)
+    print('ufer',g.evaluate("()=>{const r=[];for(const [x,y] of [[35,17],[34,18],[33,19],[35,18],[34,19]]){let e='';try{SIM.paint('water_fill',x,y,true)}catch(q){e=''+q} r.push([x,y,SIM.ter(x,y)===SIM.TER.WATER,e])} for(const b of G.S.b) if(b.t==='baum'&&[[38,17],[33,22],[33,23]].some(q=>q[0]===b.x&&q[1]===b.y)){b.t='bush';r.push('bush')} try{G.boot(G.S,false)}catch(e){r.push(''+e)} G.setSpeed(0); return JSON.stringify(r)}"),flush=True); g.wait_for_timeout(1000)
     for name,o in jobs:
         g.evaluate("z=>{G.setSpeed(0);G.setTime(z)}",o['zeit']); print('prep',g.evaluate(PREP)); g.wait_for_timeout(2500); g.evaluate(PREP)
         t0=time.time()
