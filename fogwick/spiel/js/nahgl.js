@@ -45,7 +45,7 @@ void main() {
   vec3 l = uAmb * sky + uSun * sdn + L;
   vec3 a = texelFetch(tALB, p, 0).rgb, c = a * a;
   float sq = 0.0, v = 0.0; int th = int(texelFetch(tSNW, p, 0).r * 255.0 + 0.5), sl = int(uQ.z + 0.5);
-  if (sl > 0 && th > 0 && th < sl) { sq = min(1.0, float(sl - th) * 0.035); v = th > 211 ? 0.42 : 0.93 + float(th & 7) * 0.011; if (th > 211) sq *= 0.5; vec3 s = uSNA * v; s.b *= 1.03; c += (s - c) * sq; }
+  if (sl > 0 && th > 0 && th < sl) { sq = min(1.0, float(sl - th) * 0.035); v = th > 211 ? 0.42 : 0.965; if (th > 211) sq *= 0.5; vec3 s = uSNA * v; s.b *= 1.03; c += (s - c) * sq; }
   vec3 b0 = c * l + texelFetch(tEMI, p, 0).rgb * (255.0 * uQ.y);
   vec3 S = b0;
   if (float(texelFetch(tWV, p, 0).r) >= uQ.w) { vec3 w = vec3(float(texelFetch(tWR, p, 0).r), float(texelFetch(tWG, p, 0).r), float(texelFetch(tWB, p, 0).r)) * ${WSD4}; S = w * w; }

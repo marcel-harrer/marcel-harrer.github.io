@@ -12,6 +12,7 @@ const ALB = new Uint8Array(N * 3), NRM = new Int8Array(N * 3), EMI = new Uint8Ar
 const SPC = new Uint8Array(N), SHN = new Uint8Array(N), WETB = new Uint8Array(N), KIND = new Uint8Array(N), SKY = new Uint8Array(N), SUNB = new Uint8Array(N);
 const LD = new Uint16Array(N * 3), LS = new Uint16Array(N * 3), GH = new Float32Array(N), HM = new Float32Array(HMW * HMH);
 // Boden-Zwischenspeicher (damit beim Bauen der Boden nicht neu berechnet werden muss)
+const UMR = new Uint8Array(N);   /* 57-RUHE: Umriss der Modelle (kein Schnee darauf) */
 const SNW = new Uint8Array(N);   // 28-WINTER: Schnee-Schwelle je Bildpunkt (0 = nie, 1–210 = ab dieser Schneehöhe ×255 weiß, 212–254 = Straße/Weg: nur grauer Matsch)
 const GALB = new Uint8Array(N * 3), GNRM = new Int8Array(N * 3), GSPC = new Uint8Array(N), GSHN = new Uint8Array(N), GWET = new Uint8Array(N), GKIND = new Uint8Array(N);
 const ALIN = new Float32Array(256); for (let i = 0; i < 256; i++) ALIN[i] = (i / 255) ** 2;
@@ -339,7 +340,8 @@ function snowMask(x0, y0, x1, y1) {
     const i = by * W + bx, k = KIND[i]; if (!k || k === 3 || WETB[i] > 200) { SNW[i] = 0; continue; }
     const j = i * 3; if (EMI[j] | EMI[j + 1] | EMI[j + 2]) { SNW[i] = 0; continue; }
     const nz = NRM[j + 2] * (1 / 127); if (nz < 0.42) { SNW[i] = 0; continue; }
-    const fine = ((Math.imul(bx >> 1, 73856093) ^ Math.imul(by, 19349663)) >>> 0) % 1000 * 0.001, n = vnoise(bx * 0.055, by * 0.1, 2801) * 0.72 + fine * 0.28;
+    if (k === 2 && UMR[i]) { SNW[i] = 0; continue; }   /* 57-RUHE: Umriss bleibt auch im Schnee sichtbar */
+    const n = vnoise(bx * 0.055, by * 0.1, 2801);   /* 57-RUHE: Schneedecke ohne Einzelpunkte */
     let th;
     if (k === 1) { const sx = bx - OX, sy = by - OY, tx = Math.floor((sy + sx / 2) / 16), ty = Math.floor((sy - sx / 2) / 16);
       if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const z = FLB[ty * MW + tx]; if (z && z.k === 'sport') { SNW[i] = 0; continue; } }
@@ -397,7 +399,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
   for (const s of inst) {
     if (s.isB && BORN.has(s.ref)) continue;   // BAUMOMENT: Haus wird erst nach dem Bau-Moment gebacken
     const sp = s.spr, ix0 = Math.max(x0, s.bx), iy0 = Math.max(y0, s.by), ix1 = Math.min(x1, s.bx + sp.w - 1), iy1 = Math.min(y1, s.by + sp.h - 1);
-    if (ix1 < ix0 || iy1 < iy0) continue;
+    if (ix1 < ix0 || iy1 < iy0) continue; const um = sp.um;
     for (let y = iy0; y <= iy1; y++) for (let x = ix0; x <= ix1; x++) {
       const k = (y - s.by) * sp.w + (x - s.bx), d = sp.dep[k]; if (d < -1e8) continue;
       const D = d + s.base, i = y * W + x; if (D < DEP[i] - 0.6) continue;
@@ -405,7 +407,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
       ALB[j] = enc(sp.alb[k3]); ALB[j + 1] = enc(sp.alb[k3 + 1]); ALB[j + 2] = enc(sp.alb[k3 + 2]);
       NRM[j] = sp.nrm[k3] * 127; NRM[j + 1] = sp.nrm[k3 + 1] * 127; NRM[j + 2] = sp.nrm[k3 + 2] * 127;
       EMI[j] = Math.min(255, sp.emi[k3] * ESC); EMI[j + 1] = Math.min(255, sp.emi[k3 + 1] * ESC); EMI[j + 2] = Math.min(255, sp.emi[k3 + 2] * ESC);
-      SPC[i] = Math.min(255, sp.sp[k] * 255); SHN[i] = Math.min(255, sp.sh[k]); WETB[i] = sp.wet[k] * 255; KIND[i] = 2; DEP[i] = D;
+      SPC[i] = Math.min(255, sp.sp[k] * 255); SHN[i] = Math.min(255, sp.sh[k]); WETB[i] = sp.wet[k] * 255; KIND[i] = 2; DEP[i] = D; UMR[i] = um ? um[k] : 0;
     }
   }
   BT('stamp');

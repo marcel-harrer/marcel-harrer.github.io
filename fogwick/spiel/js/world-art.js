@@ -367,6 +367,7 @@ function ruhig(S) { if (!RUHE.an) return; const w = S.w, h = S.h, n = w * h, K =
     if (q) O[i] = q; }
   for (let i = 0; i < n; i++) if (O[i] > 2) { const a = i * 3, m = O[i] === 3 ? 0.7 : 1.32; al[a] *= m; al[a + 1] *= m; al[a + 2] *= m; }
   for (let i = 0; i < n; i++) if (O[i] === 1 || O[i] === 2) { const a = i * 3, l = Math.sqrt(al[a] * 0.3 + al[a + 1] * 0.59 + al[a + 2] * 0.11) * 255, q = O[i] === 1 ? Math.min(R, 62 / (l + 1)) : Math.min(R + 0.2, 95 / (l + 1)), m = q * q;   /* helle Farben (Weiß, Gelb) stärker abdunkeln, sonst wäre ihr Umriss so hell wie das Gras */ al[a] *= m; al[a + 1] *= m; al[a + 2] *= m; }
+  if (K === 1) S.um = O.map(v => v === 1 || v === 2 ? 1 : 0);   /* Umriss-Maske für render.js (bleibt im Schnee sichtbar) */
   S.farben = P0.length;
 }
 /* 57-RUHE << */
@@ -1361,7 +1362,7 @@ function backDeco(m, rc, ax, FA, FB, sd) { const n = rc.n, hf = rc.hf, H = (a, b
   if (hh >= 12 && L >= 16) { const u = a0 + L * (sd < 0.5 ? 0.9 : 0.06), z = hh >= 20 ? 9.5 : hh - 4.2; if (u + 3 < a0 + L - 0.5 && !(u < du + 5.5 && u + 3 > du - 1)) bq(u, u + 3, z, z + 2, (o, a, b) => { o.c = (Math.round(b * 2) % 2) ? P.blechD : P.blech; o.sp = 0.4; if (a < 0.4 || a > 2.6) o.c = P.blechD; }); }
   if (pl >= 3.2) { const u = du + (sd < 0.5 ? -3 : 7.6); if (u > 1.5 && u < (ax ? FB : FA) - 1.5) { if (ax) bin(m, pl - 2, u, sd < 0.3 ? P.zGruen : null); else bin(m, u, pl - 2, sd < 0.3 ? P.zGruen : null); } }
 }
-for (const k of ['ell', 'cyl', 'cone', 'rod', 'tube']) { const f = MP[k]; if (f) MP[k] = function (...a) { if (!this.fr) return f.apply(this, a); this.rd = (this.rd || 0) + 1; try { return f.apply(this, a); } finally { this.rd--; } }; }   // FEIN: siehe put (Mess-Durchgang)
+for (const k of ['ell', 'cyl', 'cone', 'rod', 'tube']) { const f = MP[k]; if (f) MP[k] = function (...a) { if (!this.fr && !this.rec) return f.apply(this, a); this.rd = (this.rd || 0) + 1; try { return f.apply(this, a); } finally { this.rd--; } }; }   // FEIN: siehe put (Mess-Durchgang)
 function backFill(m, rc) { const n = rc.n, hf = rc.hw || rc.hf, o = m.o;
   const pick = (mp, key, pos) => { const a = mp.get(key); if (!a) return null; let b = null; for (const e of a) if (e.p >= pos - 0.26 && e.c && (!b || e.p < b.p)) b = e; return b; };
   for (let j = 1; j < n; j++) for (let i = 1; i < n; i++) { const h = hf[j * n + i]; if (h <= 0.6) continue; const X = (i - RO) / 2, Y = (j - RO) / 2;
@@ -1376,7 +1377,7 @@ function backFill(m, rc) { const n = rc.n, hf = rc.hw || rc.hf, o = m.o;
         m.reset(); o.c = e.c; o.sp = e.sp; o.sh = e.sh; o.fine = m.K > 1; if (side) m.put(X, Y, Z, -1, 0, 0); else m.put(X, Y, Z, 0, -1, 0); } } } }
 const TOPS = {};
 const def = (id, fw, fh, top, fn) => { FN[id] = fn; DIM[id] = [fw, fh]; TOPS[id] = top; BUILD[id] = (v, rot) => { rot = (rot | 0) & 3; const od = rot & 1, m = new Model(od ? fh : fw, od ? fw : fh, top + (rot ? 12 : 0)); m.rot = rot; m.FA = fw * 16; m.FB = fh * 16;
-  let rec = null; if (rot) { const r0 = new Model(1, 1, 8); if (r0.K > 2) { r0.K = 2; r0.h5 = 0.5; r0.fr = rot === 1 ? 1 : rot === 3 ? 2 : 3; }   /* FEIN: gemessen wird wie bei HD, dazu merkt recFein die Wandfarben in voller Feinheit */ rec = r0.rec = { n: Math.max(fw, fh) * 32 + 2 * RO, wy: new Map(), wx: new Map() }; r0.rec.hf = new Float32Array(r0.rec.n * r0.rec.n); if (r0.fr) r0.rec.hw = new Float32Array(r0.rec.n * r0.rec.n); FN[id](r0, v | 0); m.door = null; }
+  let rec = null; if (rot) { const r0 = new Model(1, 1, 8); if (r0.K > 2) { r0.K = 2; r0.h5 = 0.5; r0.fr = rot === 1 ? 1 : rot === 3 ? 2 : 3; }   /* FEIN: gemessen wird wie bei HD, dazu merkt recFein die Wandfarben in voller Feinheit */ rec = r0.rec = { n: Math.max(fw, fh) * 32 + 2 * RO, wy: new Map(), wx: new Map() }; r0.rec.hf = new Float32Array(r0.rec.n * r0.rec.n); r0.rec.hw = new Float32Array(r0.rec.n * r0.rec.n); FN[id](r0, v | 0); m.door = null; }
   m.recS = rec; m.sid = id;   /* SCHILD: Höhenfeld für Rückwand-Schilder */ FN[id](m, v | 0); if (rot) { backFill(m, rec); if (m.door && Math.max(fw, fh) >= 2) backDeco(m, rec, m.door[0] >= fw ? 1 : 0, fw * 16, fh * 16, hash(fw * 7 + id.length, fh * 3 + id.charCodeAt(0), 5)); if (m.rueck) m.rueck(m); }   /* 31-BUG: m.rueck */
   const S = m.finish(); S.door = m.door || [fw / 2, fh + 0.2]; S.sign = m.sign || null; S.id = id; S.variant = v | 0; S.rot = rot;
   if (rot) { const T = (x, y, k) => rot === 1 ? [fh * k - y, x] : rot === 2 ? [fw * k - x, fh * k - y] : [y, fw * k - x]; for (const l of S.lights) { const q = T(l.X, l.Y, 16); l.X = q[0]; l.Y = q[1]; } for (const a of [S.smoke, S.steam, S.fogE]) for (let k = 0; k < a.length; k++) { const q = T(a[k][0], a[k][1], 16); a[k] = [q[0], q[1], a[k][2]]; } S.door = T(S.door[0], S.door[1], 1); if (S.sign) { const q = T(S.sign.X, S.sign.Y, 16); S.sign = Object.assign({}, S.sign, { X: q[0], Y: q[1], back: rot === 1 || rot === 2 }); } }
