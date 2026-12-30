@@ -1033,15 +1033,26 @@ function tintTile(tx, ty, col, k, cx, cy, outline) {
 
 // ---------- Effekt-Partikel (nur Darstellung) ----------
 let vparts = [], drops = [], flakes = [];   // 28-WINTER: flakes
+/* 58-RAUCH: ruhiger Rauch. Früher bis zu 5 kleine, gerasterte Tupfer je Sekunde und Schornstein an zufälliger Stelle – das flimmerte. Jetzt steigt im festen Takt ein rundes Wölkchen nach dem anderen
+   auf derselben weichen Bahn auf, wächst langsam und verblasst; drei nahe Töne (Schatten, Grund, Licht), keine Rasterung. Jeder Schornstein hat seinen eigenen Versatz im Takt. */
+const ZUG = new Map(); function zug58(sp, s, X, Y, dt, alle) { const k = s.tx * 16 + X + (s.ty * 16 + Y) * 65536; let e = ZUG.get(k); if (e === undefined) { if (ZUG.size > 3000) ZUG.clear(); e = ((k * 0.61803) % 1) * alle; } e -= dt; const ja = e <= 0; if (ja) { e += alle; if (e < 0) e = alle; } ZUG.set(k, e); return ja; }
+const WOLK = new Map(); function wolke(r2, form) { const key = r2 * 4 + form; let S = WOLK.get(key); if (S) return S; const R0 = r2 / 2, L = [], B = [[0, 0, 1], [form & 1 ? -0.75 : 0.75, 0.22, 0.68], [form & 1 ? 0.6 : -0.6, form & 2 ? -0.3 : 0.32, 0.6]], n = Math.ceil(R0 * 1.8) + 1;
+  for (let y = -n; y <= n; y++) for (let x = -n; x <= n; x++) { let in1 = 0; for (const [a, b, q] of B) { const dx = x - a * R0, dy = (y - b * R0) * 1.15, r = q * R0 + 0.3; if (dx * dx + dy * dy <= r * r) { in1 = 1; break; } } if (!in1) continue; const l = (-x * 0.45 - y) / (R0 + 0.5); L.push(x, y, l > 0.42 ? 2 : l < -0.38 ? 0 : 1); } S = Int8Array.from(L); WOLK.set(key, S); return S; }
+const RFB = new Float32Array(18); function rauchMalen(cx, cy) { const am = F.amb, su = F.sun, G = [0.62, 0.6, 0.58];
+  for (let g = 0; g < 2; g++) for (let t = 0; t < 3; t++) { const ton = 0.25 + t * 0.25, q = (g ? 1.3 : 1.18) * (0.88 + ton * 0.24), o = (g * 3 + t) * 3; for (let k = 0; k < 3; k++) RFB[o + k] = (am[k] * 1.25 + su[k] * 0.1 + 0.012 + (am[k] * 0.24 + su[k] * 0.32 + 0.01) * ton) * G[k] * q; }
+  for (const p of vparts) { if (p.k !== 'smoke' || p.fog) continue; const X = OX + p.x - p.y - cx, Y = OY + (p.x + p.y) / 2 - p.z - cy; if (X < -12 || Y < -12 || X > VW + 12 || Y > VH + 12) continue; if (p.f == null) p.f = (RFN = (RFN + 1) & 3);
+    const a = p.t / p.life, R2 = Math.round(((p.steam ? 1.2 : 1.3) + Math.min(1, a * 1.15) * (p.steam ? 2 : 2.9)) * 2), al = (a < 0.06 ? 0.4 + a * 6 : 0.76 * Math.min(1, (1 - a) / 0.8)) * (p.steam ? 0.8 : 1); if (al < 0.04) continue;
+    const S = wolke(R2, p.f), px = Math.round(X), py = Math.round(Y), q0 = p.steam ? 9 : 0, b = 1 - al; for (let k = 0; k < S.length; k += 3) { const x = px + S[k], y = py + S[k + 1]; if (x < 0 || y < 0 || x >= VW || y >= VH) continue; const o = y * VW + x, c = q0 + S[k + 2] * 3; fR[o] = fR[o] * b + RFB[c] * al; fG[o] = fG[o] * b + RFB[c + 1] * al; fB[o] = fB[o] * b + RFB[c + 2] * al; } } }
+let RFN = 0; const KEINE = [];
 function emitters(dt) {
   if (dt <= 0) return;
   const S = SIM.S, dark = F ? F.dark : 0;
   for (const s of inst) {
     const sp = s.spr; if (!sp.smoke.length && !sp.steam.length && !sp.fogE.length || (s.isB && BORN.has(s.ref))) continue;   // BAUMOMENT: kein Rauch während des Baus
     const busy = s.isB && s.ref.inside && s.ref.inside.length;
-    for (const [X, Y, Z] of sp.smoke) if (Math.random() < dt * (busy ? 5 : 2.2)) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: 1.5, vy: -1, vz: 7, t: 0, life: 5 + Math.random() * 2, r: 2 });
-    if (!(s.ref && s.ref.t === 'hof')) for (const [X, Y, Z] of sp.steam) if (Math.random() < dt * (busy ? 3 : 1.2)) vparts.push({ k: 'smoke', x: s.tx * 16 + X + (Math.random() - 0.5) * 8, y: s.ty * 16 + Y + (Math.random() - 0.5) * 8, z: Z, vx: 0.5, vy: 0, vz: 5, t: 0, life: 3, r: 3, steam: 1 });   /* 48: der Misthaufen am Hof dampft nicht mehr wie ein Schlot */
-    for (const [X, Y, Z] of sp.fogE) if (Math.random() < dt * 2) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, vz: 2, t: 0, life: 6, r: 6, fog: 1 });
+    for (const [X, Y, Z] of sp.smoke) if (zug58(sp, s, X, Y, dt, busy ? 0.75 : 1.15)) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: 1.5, vy: -1, vz: 6.5, t: 0, life: 5, r: 2 });   /* 58-RAUCH */
+    if (!(s.ref && s.ref.t === 'hof')) for (const [X, Y, Z] of sp.steam) if (zug58(sp, s, X, Y, dt, busy ? 0.8 : 1.5)) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: 0.5, vy: 0, vz: 5, t: 0, life: 3.4, r: 3, steam: 1 });   /* 48: der Misthaufen am Hof dampft nicht mehr wie ein Schlot */
+    for (const [X, Y, Z] of sp.fogE) if (Math.random() < dt * 0.7 /* 58-RAUCH: vorher 2 – die Obergrenze der Teilchen (400, voller Schornsteinrauch) hatte den Nebel gestutzt */) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, vz: 2, t: 0, life: 6, r: 6, fog: 1 });
   }
   if (window.K3FIN && K3FIN.nebel) K3FIN.nebel(vparts, dt);   // K3-P7 (K3ZUG): Nebelwand und Dampf des Abendzugs
   let nf = 0; for (const p of vparts) if (p.k === 'fly') nf++;
@@ -1226,15 +1237,15 @@ function miBew(cx, cy, st) {
     for (let y = 0; y < th; y++) { const r = y * tw; for (let x = 0; x < tw; x++) { if (!TL[r + x]) continue; let e = x; while (e < tw && TL[r + e]) e++; T.push(x * 8, y * 8, Math.min(vw, e * 8), Math.min(vh, y * 8 + 8)); x = e; } }
     if (!T.length) return; worldPass(cx, cy, MI.v ? MI.v.Tm : SIM.clockT, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], T);
     for (let q = 0; q < T.length; q += 4) for (let y = T[q + 1]; y < T[q + 3]; y++) { const p = y * vw + T[q], e = y * vw + T[q + 2]; B.sr.set(B.r.subarray(p, e), p); B.sg.set(B.g.subarray(p, e), p); B.sb.set(B.b.subarray(p, e), p); }
-    if (rauch) G36.welt({ fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, F, vparts, toScreen });   /* Schornstein-Rauch wie nah, unter Figuren und Autos */
+    if (rauch) rauchMalen(cx, cy);   /* Schornstein-Rauch wie nah, unter Figuren und Autos */
     B.n = malt.length; for (const o of malt) { if (o.art === 2) drawChar(o.e, cx, cy); else if (o.art === 0) drawSpriteFast(o.sp, o.bx, o.by, cx, cy, o.occ); else drawSpriteLit(o.sp, o.bx, o.by, o.alpha, cx, cy, o.occ); } });
-  const r = B.r, g = B.g, b = B.b, sr = B.sr, sg = B.sg, sb = B.sb, du = MI.du && MI.du.da, DP = du && du.im.data, sa = st / 255, v = MI.v, blS = window.GQ && GQ.bloom != null ? GQ.bloom : 2, LB = v && blS > 0 ? v.bi.data : null, bx4 = v ? v.R[0] >> 2 : 0, by4 = v ? v.R[1] >> 2 : 0, bw = v ? v.bi.width : 0, bh = v ? v.bi.height : 0, sb1 = st * (0.32 + F.dark * 0.22 + (blS > 1 ? 0.18 + F.dark * 0.12 : 0)), vigK = miVigK();
+  const r = B.r, g = B.g, b = B.b, sr = B.sr, sg = B.sg, sb = B.sb, du = MI.du && MI.du.da, DP = du && du.im.data, sa = st / 255, v = MI.v, blS = window.GQ && GQ.bloom != null ? GQ.bloom : 2, LB = v && blS > 0 ? v.bi.data : null, bx4 = v ? v.R[0] >> 2 : 0, by4 = v ? v.R[1] >> 2 : 0, bw = v ? v.bi.width : 0, bh = v ? v.bi.height : 0, sb1 = st * (0.32 + F.dark * 0.22 + (blS > 1 ? 0.18 + F.dark * 0.12 : 0)), vt = miVigT();
   for (let q = 0; q < T.length; q += 4) for (let y = T[q + 1]; y < T[q + 3]; y++) { const dy = ((y + cy) & 3) << 2; for (let o = y * vw + T[q], x = T[q] + cx, e = y * vw + T[q + 2]; o < e; o++, x++) { if (r[o] === sr[o] && g[o] === sg[o] && b[o] === sb[o]) continue;
     let ri = (r[o] * ex) | 0, gi = (g[o] * ex) | 0, bi = (b[o] * bn * ex) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi > 8191) bi = 8191; else if (bi < 0) bi = 0; const dO = (dy | (x & 3)) << 13;
     /* 58-TEMPO: Dunst, Lampenschein und Randabdunkelung gleich je Punkt – so muss die Grafik darüber nicht für jedes Bild neu gemischt werden */
     let q0 = TMD[dO + ri], q1 = TMD[dO + gi], q2 = TMD[dO + bi]; if (st > 0.01) { if (du) { const u = (x >> 2) - du.ox, w = ((y + cy) >> 2) - du.oy; if (u >= 0 && w >= 0 && u < du.w && w < du.h) { const m = (w * du.w + u) * 4, al = DP[m + 3] * sa; q0 += (DP[m] - q0) * al; q1 += (DP[m + 1] - q1) * al; q2 += (DP[m + 2] - q2) * al; } }
       if (LB) { const u = (x >> 2) - bx4, w = ((y + cy) >> 2) - by4; if (u >= 0 && w >= 0 && u < bw && w < bh) { const m = (w * bw + u) * 4; if (LB[m + 3]) { q0 += LB[m] * sb1; q1 += LB[m + 1] * sb1; q2 += LB[m + 2] * sb1; } } }
-      const vx = (x - cx + 0.5) / vw - 0.5, vy = (y + 0.5) / vh - 0.5, vk = 1 - st * vigK * (vx * vx + vy * vy); q0 *= vk; q1 *= vk; q2 *= vk; if (q0 > 255) q0 = 255; if (q1 > 255) q1 = 255; if (q2 > 255) q2 = 255; }
+      const vx = (x - cx + 0.5) / vw - 0.5, vy = (y + 0.5) / vh - 0.5, vk = 1 - st * vt[((vx * vx + vy * vy) * 128) | 0]; q0 *= vk; q1 *= vk; q2 *= vk; if (q0 > 255) q0 = 255; if (q1 > 255) q1 = 255; if (q2 > 255) q2 = 255; }
     P32[o] = 0xff000000 | (q2 << 16) | (q1 << 8) | (q0 | 0); } }
   B.x.putImageData(B.im, 0, 0); const nv = T.length && window.GRAFIK36 && G36.nebelAktiv && MI.nv; if (nv) { B.x.globalCompositeOperation = 'source-atop'; B.x.imageSmoothingEnabled = true; B.x.drawImage(nv, -cx, -cy, FW4 * 4, FH4 * 4); B.x.globalCompositeOperation = 'source-over'; } B.cx = cx; B.cy = cy;
 }
@@ -1250,9 +1261,9 @@ function miDunst(cx, cy) {
   j.y += h1; if (j.y >= z.h) { z.cv.getContext('2d').putImageData(z.im, 0, 0); z.t = jetzt; D.frei = D.da; D.da = z; D.job = null; }
 }
 // Randabdunkelung wie nah (finalPass: Licht × (1 − (x² + y²) · k))
-const miVigK = () => { const k = 0.5 + F.dark * 0.5, q = 0.28 * F.exp * 1024; return (1 - TM[(q * (1 - k * 0.5)) | 0] / TM[q | 0]) * 2; };   /* 58-TEMPO: gleiche Abdunkelung als Zahl (je Punkt der bewegten Dinge) */
+const VTAB = new Float32Array(66); function miVigT() { const k = 0.5 + F.dark * 0.5, q = 0.28 * F.exp * 1024, t0 = TM[q | 0]; for (let i = 0; i < 66; i++) VTAB[i] = 1 - TM[(q * (1 - k * i / 128)) | 0] / t0; return VTAB; }   /* 58-TEMPO: Abdunkelung (0…1) nach Abstand² zur Mitte (0…0,5), für die Punkte der bewegten Dinge und die Rand-Lage */
 function miVigBild(st) { const key = Math.round((0.5 + F.dark * 0.5) * 40) + ',' + VW + ',' + VH + ',' + st.toFixed(2); let V = MI.vb; if (V && V.key === key) return V.cv; if (!V) V = MI.vb = { cv: A.cv(VW, VH) }; const c = V.cv, n = 48; if (c.width !== VW) c.width = VW; if (c.height !== VH) c.height = VH;
-  const im = new ImageData(n, n), kl = A.cv(n, n), k = miVigK(); for (let y = 0; y < n; y++) for (let i = 0; i < n; i++) { const a = (i + 0.5) / n - 0.5, b = (y + 0.5) / n - 0.5; im.data[(y * n + i) * 4 + 3] = 255 * st * k * (a * a + b * b) + 0.5; } kl.getContext('2d').putImageData(im, 0, 0); const x = c.getContext('2d'); x.clearRect(0, 0, VW, VH); x.imageSmoothingEnabled = true; x.drawImage(kl, 0, 0, VW, VH); V.key = key; return c; }
+  const im = new ImageData(n, n), kl = A.cv(n, n), k = 0.5 + F.dark * 0.5, q = 0.28 * F.exp * 1024; for (let y = 0; y < n; y++) for (let i = 0; i < n; i++) { const a = (i + 0.5) / n - 0.5, b = (y + 0.5) / n - 0.5; im.data[(y * n + i) * 4 + 3] = 255 * st * (1 - TM[(q * (1 - k * (a * a + b * b))) | 0] / TM[q | 0]) + 0.5; } kl.getContext('2d').putImageData(im, 0, 0); const x = c.getContext('2d'); x.clearRect(0, 0, VW, VH); x.imageSmoothingEnabled = true; x.drawImage(kl, 0, 0, VW, VH); V.key = key; return c; }
 /* 58-TEMPO: Boden, Bodennebel, Dunst und Lampenschein als EIN fertiges Bild (mit Rand), in Streifen über mehrere Bilder gemischt. Beim Schieben wird es nur verschoben; vorher wurden fünf bildschirmgroße
    Lagen weich vergrößert und in jedem Bild neu gemischt – das war der größte Teil der Zeit. */
 function miFertig(st) {
@@ -1574,7 +1585,7 @@ function renderIn(dt) {
   worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB, wetAmt); if (BL45.length) blende45(cx, cy, F); /* 45-VORLADEN */   // 27B-LEISTUNG: eigene Funktion (wird vom Browser zuverlässig optimiert; in der Riesen-Funktion render() lief die Schleife je nach Stand bis 10× langsamer)
   PR('world');
   if (window.BAUANTRAG && BAUANTRAG.weltAn && !(FOTOR && VIEW.foto.ohneBau) /* 34-HD */) { VOR.n = 0; vorAn(); BAUANTRAG.welt({ fR, fG, fB, KIND, DEP, W, VW, VH, cx, cy, OX, OY, F, merk: vorMerk }); } else if (VOR.n) { vorAn(); VOR.n = 0; }   /* 34-HD: gemalte Punkte für die feine Ebene merken */   // BAUANTRAG: Absteckung (Pflöcke, Band, Schild) im Licht-Bild, Häuser davor verdecken sie
-  if (window.GRAFIK36 && G36.weltAn()) {  G36.welt({ fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, MW, MH, F, LKM, FLM, FW4, FH4, merk: vorMerk, LIGHTS, vparts, toScreen }); if (false) { const n = VW * VH; let v = NAPI.g36v; if (!v || v.r.length < n) v = NAPI.g36v = { r: new Float32Array(VB.cap), g: new Float32Array(VB.cap), b: new Float32Array(VB.cap) }; v.r.set(fR.subarray(0, n)); v.g.set(fG.subarray(0, n)); v.b.set(fB.subarray(0, n)); } PR('g36'); }   /* 36-GRAFIK: Bodennebel, Kartenrand, Rauch in Welt-Punkten */
+  if (window.GRAFIK36 && G36.weltAn()) {  G36.welt({ fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, MW, MH, F, LKM, FLM, FW4, FH4, merk: vorMerk, LIGHTS, vparts: KEINE, toScreen }); rauchMalen(cx, cy); /* 58-RAUCH */ if (false) { const n = VW * VH; let v = NAPI.g36v; if (!v || v.r.length < n) v = NAPI.g36v = { r: new Float32Array(VB.cap), g: new Float32Array(VB.cap), b: new Float32Array(VB.cap) }; v.r.set(fR.subarray(0, n)); v.g.set(fG.subarray(0, n)); v.b.set(fB.subarray(0, n)); } PR('g36'); }   /* 36-GRAFIK: Bodennebel, Kartenrand, Rauch in Welt-Punkten */
   const wlVor = NAHQ && SIM.wilma ? wilmaVor(SIM.wilma, cx, cy) : false;   /* 48-WILMA */
   vorTief(true, cx, cy);   /* 34-HD */
   const spDyn = sammleBew(S, cx, cy, wlVor, false);   /* 49-FERN: eigene Funktion, auch für die Übersicht */
