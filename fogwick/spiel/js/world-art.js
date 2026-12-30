@@ -367,9 +367,9 @@ function ruhig(S) { if (!RUHE.an) return; const w = S.w, h = S.h, n = w * h, K =
   kantenForm(S, F);   /* 57-KANTE */
   // 4) Umriss
   const TI = K === 1 ? 13 : 9, RB = K > 1 ? 2 : 1, R = RUHE.rand, O = new Uint8Array(n), leer = (x, y) => x < 0 || y < 0 || x >= w || y >= h || !F[y * w + x];
-  // außen: überall, wo daneben nichts steht (oder nur der Boden des Grundstücks). Breite 2 feine Punkte (normal 1); Teile unter 3,5 Einheiten bekommen 1 feinen Punkt, unter 2,7 Einheiten keinen.
+  // außen: überall, wo daneben nichts steht (oder nur der Boden des Grundstücks). Breite 2 feine Punkte (normal 1); Teile unter 3,5 Einheiten bekommen 1 feinen Punkt, dünne Stäbe keinen.
   const HO = new Uint8Array(n); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (F[i] && !(N0[i * 3 + 2] > 0.9 && dep[i] - (dep[i] + (y - S.ay) / K) / 1.5 < 0.8)) HO[i] = 1; }   // alles außer der Bodenplatte des Grundstücks
-  const frei = (x, y) => x < 0 || y < 0 || x >= w || y >= h || !HO[y * w + x], d1 = K === 1 ? 4 : Math.round(2.7 * K), d2 = Math.round(3.5 * K);
+  const frei = (x, y) => x < 0 || y < 0 || x >= w || y >= h || !HO[y * w + x], d1 = K === 1 ? 4 : K === 2 ? 5 : 6, d2 = Math.round(3.5 * K);
   const DU = new Uint8Array(n); for (const [s1, s2, A, B] of [[1, w, w, h], [w, 1, h, w]]) for (let b = 0; b < B; b++) for (let a = 0; a < A;) { const i = b * s2 + a * s1; if (!HO[i]) { a++; continue; } let l = 1; while (a + l < A && HO[i + l * s1]) l++; if (l < d1) for (let t = 0; t < l; t++) DU[i + t * s1] = 1; a += l; }   // dünn in einer Richtung (Latten, Riegel, Masten): kein Umriss
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (F[i] !== 1 || !HO[i] || DU[i]) continue; const d = dep[i]; let o = 0, nah = 0;
     for (let q = 0; q < 4; q++) { const dx = q === 1 ? 1 : q === 3 ? -1 : 0, dy = q === 0 ? -1 : q === 2 ? 1 : 0; let t = 0; if (frei(x + dx, y + dy)) t = 1; else if (RB > 1 && frei(x + 2 * dx, y + 2 * dy)) t = 2; if (!t) continue; nah = 1; 
@@ -385,19 +385,20 @@ function ruhig(S) { if (!RUHE.an) return; const w = S.w, h = S.h, n = w * h, K =
     if (q) O[i] = q; }
   for (let i = 0; i < n; i++) if (O[i] > 2) { const a = i * 3, m = O[i] === 3 ? 0.7 : 1.32; al[a] *= m; al[a + 1] *= m; al[a + 2] *= m; }
   for (let i = 0; i < n; i++) if (O[i] === 1 || O[i] === 2) { const a = i * 3, l = Math.sqrt(al[a] * 0.3 + al[a + 1] * 0.59 + al[a + 2] * 0.11) * 255, q = O[i] === 1 ? Math.min(R, 62 / (l + 1)) : Math.min(R + 0.2, 95 / (l + 1)), m = q * q;   /* helle Farben (Weiß, Gelb) stärker abdunkeln, sonst wäre ihr Umriss so hell wie das Gras */ al[a] *= m; al[a + 1] *= m; al[a + 2] *= m; }
-  if (K === 1) S.um = O.map(v => v === 1 || v === 2 ? 1 : 0);   /* Umriss-Maske für render.js (bleibt im Schnee sichtbar) */
+  if (K === 1) S.um = O.map((v, i) => v === 1 || v === 2 || tp[i] === 1 ? 1 : 0);   /* Umriss-Maske für render.js (bleibt im Schnee sichtbar) */
   S.farben = P0.length;
 }
 /* 57-KANTE >> Kanten-Regeln für den Außenrand des fertigen Modells (alles, was höher als 0,6 Einheiten über dem Boden steht):
    a) Kerben (1 Punkt tief) werden gefüllt, Nasen (1 Punkt) entfernt, Löcher geschlossen. Enden dünner Stäbe bleiben.
    b) Schräge Ränder bekommen gleich lange Stufen (1:1, 2:1, 3:1, 4:1), wenn der Rand dafür höchstens einen Spielpunkt wandern muss. Runde Ränder bleiben rund.
    c) Dünne Stäbe und Leinen werden mindestens einen Spielpunkt stark. */
-function kantenForm(S, F) { const w = S.w, h = S.h, n = w * h, K = S.K || 1, dep = S.dep, al = S.alb, emi = S.emi, N0 = S.nrm, R = new Uint8Array(n);
+function kantenForm(S, F) { const w = S.w, h = S.h, n = w * h, K = S.K || 1, dep = S.dep, al = S.alb, emi = S.emi, N0 = S.nrm, NZ = S.tp, R = new Uint8Array(n);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (F[i] && dep[i] - (dep[i] + (y - S.ay) / K) / 1.5 > 0.6) R[i] = 1; }
   const kopie = (von, nach, dd, f) => { const a = von * 3, b = nach * 3; for (let c = 0; c < 3; c++) { al[b + c] = al[a + c]; emi[b + c] = emi[a + c]; N0[b + c] = N0[a + c]; } S.sp[nach] = S.sp[von]; S.sh[nach] = S.sh[von]; S.wet[nach] = S.wet[von]; dep[nach] = dep[von] + dd; F[nach] = F[von]; R[nach] = f; };
   const weg = (i, von) => { if (von >= 0 && F[von] && !R[von]) { kopie(von, i, 0, 0); return; } R[i] = F[i] = 0; dep[i] = -1e9; const a = i * 3; for (let c = 0; c < 3; c++) al[a + c] = emi[a + c] = N0[a + c] = 0; S.sp[i] = S.sh[i] = S.wet[i] = 0; };
   const D = [-w, 1, w, -1], Q = [1, w, 1, w];   // Q = quer zur Richtung
   const putzen = () => { for (let p = 0; p < 2; p++) { let c = 0; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, m = R[i - w] + R[i + 1] + R[i + w] + R[i - 1];
+      if (NZ && (NZ[i] === 2 || NZ[i - 1] === 2 || NZ[i + 1] === 2)) continue;   // Netz
       if (!R[i]) { if (m < 3) continue; let q = 0; while (q < 4 && R[i + D[q]]) q++; if (q < 4) { const j = i + D[q]; if (j >= w && j < n - w && R[j + Q[q]] && R[j - Q[q]]) continue; q = (q + 2) & 3; } else q = 2; kopie(i + D[q], i, 0, 1); c++; }
       else if (m <= 1) { let q = 0; while (q < 4 && !R[i + D[q]]) q++; if (q === 4) { if (!(R[i - w - 1] + R[i - w + 1] + R[i + w - 1] + R[i + w + 1])) continue; } else { const j = i + D[q]; if (j < w || j >= n - w) continue; if (!(R[j + Q[q]] || R[j - Q[q]])) { const e = j + D[q]; if (K === 1 || e < w || e >= n - w || !R[e] || !(R[e + Q[q]] || R[e - Q[q]])) continue; } } weg(i, i + D[(q + 2) & 3]); c++; } }
     if (!c) break; } };
@@ -421,6 +422,9 @@ function kantenForm(S, F) { const w = S.w, h = S.h, n = w * h, K = S.K || 1, dep
   // steile Dächer (Turmhelme): waagrechte Lücken von 1–3 Punkten zwischen zwei Reihen derselben Fläche schließen
   if (K < 3) for (let x = 0; x < w; x++) for (let y = 1; y < h - 1; y++) { const i = y * w + x; if (R[i] || !R[i - w]) continue; let t = 1; while (t < 4 && y + t < h && !R[i + t * w]) t++; if (t > 3 || y + t >= h) continue; const a = i - w, b = i + t * w; if (N0[a * 3 + 2] < 0.15 || N0[b * 3 + 2] < 0.15 || N0[a * 3 + 2] > 0.8 || N0[a * 3] * N0[b * 3] + N0[a * 3 + 1] * N0[b * 3 + 1] + N0[a * 3 + 2] * N0[b * 3 + 2] < 0.95 || Math.abs(dep[a] - dep[b]) > 5) continue; for (let q = 0; q < t; q++) kopie(a, i + q * w, (dep[b] - dep[a]) * (q + 1) / (t + 1), 1); }
   putzen(); if (T > 1) { dick(0); dick(1); }
+  // Schlitze und Löcher von 1 Punkt Breite zwischen zwei Teilen auf gleicher Tiefe (Latten, Stäbe, Sprossen): kein Durchblick, sondern eine dunkle Fuge – der Rand bleibt geschlossen, der Takt sichtbar
+  if (K < 3) { const Fu = []; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (R[i]) continue; if (R[i - 1] && R[i + 1] && Math.abs(dep[i - 1] - dep[i + 1]) < 4) { if (!NZ || (NZ[i - 1] !== 2 && NZ[i + 1] !== 2)) Fu.push(i, i - 1); } else if (R[i - w] && R[i + w] && (!NZ || (NZ[i - w] !== 2 && NZ[i + w] !== 2)) && Math.abs(dep[i - w] - dep[i + w]) < 5) Fu.push(i, i - w); }
+    for (let q = 0; q < Fu.length; q += 2) { kopie(Fu[q + 1], Fu[q], -0.5, 1); const b = Fu[q] * 3; for (let c = 0; c < 3; c++) { al[b + c] *= 0.42; emi[b + c] = 0; } if (F[Fu[q]] > 1) F[Fu[q]] = 1; } }
   for (let p = 0; p < 2; p++) { rand(w, h, (a, b) => b * w + a, w, 1); rand(h, w, (a, b) => a * w + b, 1, 0); rand(h, w, (a, b) => a * w + w - 1 - b, 1, 0); putzen(); }
 }
 /* 57-KANTE << */

@@ -29,7 +29,7 @@ const TXC = {};
 function txt(str) { if (TXC[str]) return TXC[str]; const r = ['', '', '', '', '']; for (const ch of str) { let g; if (ch === 'I') g = ['#', '#', '#', '#', '#']; else if (ch === ' ') g = ['.', '.', '.', '.', '.']; else if (ch === '.') g = ['.', '.', '.', '.', '#']; else if (ch === "'") g = ['#', '#', '.', '.', '.']; else { const s = GLY[ch] || GLY.O; g = [0, 1, 2, 3, 4].map(i => s.substr(i * 3, 3)); } for (let i = 0; i < 5; i++) r[i] += (r[i] ? '.' : '') + g[i]; } return TXC[str] = r; }
 // Schrift/Bild auf einer Kastenseite: ac = Mitte (lokal längs der Seite), zb = Unterkante. Normal-Ansicht: angedeutete Wort-Balken.
 function lab(o, s, hd, rows, ac, zb, col) { const wU = rows[0].length * 0.5, du = s.u - (s.U(ac) - wU / 2), dv = s.z - zb; if (du < 0 || dv < 0 || du >= wU || dv >= 2.5) return false;
-  if (hd) { const r = rows[4 - Math.floor(dv * 2 + 0.01)]; if (r && r[Math.floor(du * 2 + 0.01)] === '#') { o.c = col; return true; } return false; }
+  if (hd) { const r = rows[4 - Math.floor(dv * 2 + 0.01)]; if (r && r[Math.floor(du * 2 + 0.01)] === '#') { o.c = col; o.txt = 1; return true; } return false; }
   if (dv < 0.6 || dv >= 1.9) return false; const i = Math.floor(du) * 2; for (let j = 1; j < 4; j++) if (rows[j][i] === '#' || rows[j][i + 1] === '#') { o.c = mixc(col, o.c, 0.25); return true; } return false; }
 function pic(o, s, rows, pal, ac, zb, sc) { sc = sc || 0.5; const wU = rows[0].length * sc, du = s.u - (s.U(ac) - wU / 2), dv = s.z - zb; if (du < 0 || dv < 0 || du >= wU || dv >= rows.length * sc) return false; const ch = rows[rows.length - 1 - Math.floor(dv / sc + 0.01)][Math.floor(du / sc + 0.01)], c = pal[ch]; if (!c) return false; o.c = c; return true; }
 
@@ -502,7 +502,8 @@ D('salesign', 30, [DIR, ['t', 2, x => /EVERY/i.test(String(x)) ? 1 : 0]], (m, s,
 D('leasesign', 34, [DIR, ['sw', 3, (x, o) => [1, 0, 2, 0][frOf(o, 2, 4)]]], (m, s, T) => { T.org(0, 0); const w = s.sw === 1 ? 0.7 : s.sw === 2 ? -0.7 : 0;
   T.tube([0, 0, 0], [0, 0, 13], 0.42, F(WHITE)); T.tube([0, 0, 12], [0, 11.6, 12], 0.34, F(WHITE)); T.ell(0, 0, 13.4, 0.6, 0.6, 0.6, F(GOLD));
   for (const q of [1.6, 10.6]) T.tube([0, q, 12], [w * 0.3, q, 10.6], 0.12, o => { o.c = CHROMED; o.fine = true; });
-  T.box(w - 0.25, 0.8, 4.2, w + 0.25, 11.4, 10.6, (o, s2) => { const e = s2.a < 0.5 || s2.a > s2.w - 0.5 || s2.z < 4.7 || s2.z > 10.1; o.c = e ? NAVY : WHITE; if (!e) { lab(o, s2, T.hd, txt('FOR'), 5.3, 7.6, RED); lab(o, s2, T.hd, txt('LEASE'), 5.3, 4.9, NAVY); } }, F(NAVY)); }, PI);
+  const LQ = WART.K2.hd.ruhe ? [0.4, 12.2, 5.9] : [0.8, 11.4, 5.3];   /* 57-SCHILD: Rand um „LEASE“ */
+  T.box(w - 0.25, LQ[0], 4.2, w + 0.25, LQ[1], 10.6, (o, s2) => { const e = s2.a < 0.5 || s2.a > s2.w - 0.5 || s2.z < 4.7 || s2.z > 10.1; o.c = e ? NAVY : WHITE; if (!e) { lab(o, s2, T.hd, txt('FOR'), LQ[2], 7.6, RED); lab(o, s2, T.hd, txt('LEASE'), LQ[2], 4.9, NAVY); } }, F(NAVY)); }, PI);
 const DOGB = ['.....##.', '#...####', '#######.', '.#####..', '.#...#..'];
 D('lostposter', 20, [DIR, ['fl', 2, (x, o) => frOf(o, 3)]], (m, s, T) => { T.org(0, 2.5); T.box(-0.2, 0, 0, 0.2, 5, 6.4, (o, s2) => { o.c = lin('#f4efe0'); if (s2.z > 5.2) { if (!lab(o, s2, T.hd, txt('LOST'), 2.5, 3.6, RED) && s2.z > 5.2 && s2.z < 5.9 && s2.a > 0.8 && s2.a < 4.2) o.c = RED; } pic(o, s2, DOGB, { '#': lin('#7a5230') }, 2.5, 2.2); if (s2.z < 1.6 && s2.z > 0.5 && (Math.floor(s2.a * 2) % 2)) o.c = lin('#8a8478'); if (s.fl && s2.z < 0.6 && s2.a > 2.6) o.skip = true; }, F(lin('#f4efe0')));
   if (s.fl) T.quad([0, 2.6, 0.6], [0, 5, 0.6], [0.9, 2.6, 0], F(lin('#e8e2d0'))); T.dot(0.3, 2.5, 6.1, RED); }, PI);

@@ -208,9 +208,9 @@ function huette(m, x0, y0, x1, y1, h, wc, rc, rc2, sd) { B(m, x0, y0, 0, x1, y1,
 // Gehege-Boden (Wiese mit Trampelpfaden) – über G abgedeckt; Voliere: Pfosten + Netz (Maschen) auf allen Seiten und oben
 function voliere(m, x0, y0, x1, y1, h) { for (const [px, py] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1], [(x0 + x1) / 2, y0], [(x0 + x1) / 2, y1]]) post(m, px, py, h, HOLZD, 0.4);
   for (const [a, b] of [[[x0, y0], [x1, y0]], [[x0, y1], [x1, y1]], [[x0, y0], [x0, y1]], [[x1, y0], [x1, y1]]]) TUBE(m, [a[0], a[1], h], [b[0], b[1], h], 0.3, HOLZD);
-  const mesh = (o, u, vv) => { if (!((u % 3.5) < 0.4 || (vv % 3.5) < 0.4)) { o.skip = true; return; } o.c = lin('#9aa2a2'); o.noH = true; o.fine = true; };
+  const mesh = (o, u, vv) => { if (!((u % 3.5) < 0.4 || (vv % 3.5) < 0.4)) { o.skip = true; return; } o.c = lin('#9aa2a2'); o.txt = 2; o.noH = true; o.fine = true; };
   F(m, 'y', y1, x0, x1, 0.5, h, mesh, 0.2); F(m, 'b', y0, x0, x1, 0.5, h, mesh, 0.2); F(m, 'x', x1, y0, y1, 0.5, h, mesh, 0.2); F(m, 'l', x0, y0, y1, 0.5, h, mesh, 0.2);
-  TOP(m, x0, y0, x1, y1, h, (o, u, vv) => { if (!((u % 3.5) < 0.4 || (vv % 3.5) < 0.4)) { o.skip = true; return; } o.c = lin('#8a9292'); o.fine = true; }, 1); }
+  TOP(m, x0, y0, x1, y1, h, (o, u, vv) => { if (!((u % 3.5) < 0.4 || (vv % 3.5) < 0.4)) { o.skip = true; return; } o.c = lin('#8a9292'); o.txt = 2; o.fine = true; }, 1); }
 function ast(m, x0, x1, y, z) { TUBE(m, [x0, y, z], [x1, y, z + 0.6], 0.4, lin('#6a4a32')); }
 // Aussichtsturm: vier Stämme, Treppe (Zickzack), Plattform mit Geländer, Spitzdach
 function turm(m, cx, cy, hz, ac) { const r = 3.6; for (const [dx, dy] of [[-r, -r], [r, -r], [-r, r], [r, r]]) TUBE(m, [cx + dx * 1.15, cy + dy * 1.15, 0], [cx + dx, cy + dy, hz + 6], 0.55, lin('#8a5e3a'));
