@@ -5,7 +5,7 @@
 //   · als Worker: Entpacken, Auszug und Packen laufen neben dem Spielbild
 // Ohne Profil tut diese Datei nichts: kein Aufruf, kein Zeitgeber, kein Eintrag. Server: online/freunde.sql.
 // Hochgeladen wird nie der Spielstand, sondern ein kleiner Auszug: Karte, Häuser, Bewohner (Name, Aussehen). Nicht dabei: Spielername, selbst eingetippte
-// Namen von Häusern und Vierteln, Tagebuch, Post, Geschichte, Erinnerungen und Beziehungen der Bewohner.
+// Namen von Häusern, Vierteln und Firmen, Tagebuch, Post, Geschichte, Erinnerungen und Beziehungen der Bewohner.
 (function () {
 'use strict';
 const WORKER = typeof document === 'undefined', MAX = 300 * 1024, MAXTXT = 3e6;
@@ -30,7 +30,8 @@ function auszug(o, leute) {   // aus einem gelesenen Spielstand der Teil, den Fr
   if (s.ledger && typeof s.ledger === 'object') s.ledger = Object.assign({}, s.ledger, { hist: [] });
   const da = new Set();
   s.people = o.people.slice(0, leute).map(p => { const q = {}; for (const k in p) if (P_JA.has(k) && p[k] != null) q[k] = r1(p[k]); for (const k of ['needs', 'stats']) if (q[k]) q[k] = flach(q[k]); da.add(p.id); return q; });
-  s.b = o.b.map(b => { const n = {}; for (const k in b) if (!B_NEIN.has(k)) n[k] = b[k]; n.inside = (Array.isArray(b.inside) ? b.inside : []).filter(i => da.has(i)); if (n.paechter && !da.has(n.paechter)) { delete n.paechter; n.betrieb = 'stadt'; } return n; });
+  s.b = o.b.map(b => { const n = {}; for (const k in b) if (!B_NEIN.has(k)) n[k] = b[k]; n.inside = (Array.isArray(b.inside) ? b.inside : []).filter(i => da.has(i)); if (n.paechter && !da.has(n.paechter)) { delete n.paechter; n.betrieb = 'stadt'; } if (n.firma && typeof n.firma === 'object') n.firma = Object.assign({}, n.firma, { name: '' }); return n; });
+  if (s.fi29 && typeof s.fi29 === 'object') s.fi29 = Object.assign({}, s.fi29, { l: (Array.isArray(s.fi29.l) ? s.fi29.l : []).filter(f => f && typeof f === 'object').map(f => Object.assign({}, f, { name: '' })), ask: [] });   /* 57-PROFIL: Firmennamen kann man selbst eintippen: nie mitschicken, der Besucher sieht den Namen des Betriebs (firmenNamen) */
   const F = o.flags || {}; s.flags = {}; for (const k in F) if (F_JA.has(k)) s.flags[k] = F[k];
   if (F.viertel && typeof F.viertel === 'object') { s.flags.viertel = {}; for (const k in F.viertel) if (F.viertel[k] && !F.viertel[k].own) s.flags.viertel[k] = F.viertel[k]; }   // selbst getippte Viertel-Namen bleiben daheim
   return s;
@@ -137,9 +138,9 @@ const FR = window.FWFR = { rpc, liste, hole, schauHoch, setzWahl, zettel, merke,
 // ==================== Im Spiel ====================
 if (!window.SLOTS || !window.BESUCH) return;
 const TX = {
-  de: { btn: 'Freunde', t: 'Deine Freunde', nix: 'Noch keine Freunde. Im Hauptmenü unter Städte → Freunde kannst du welche hinzufügen.', mehr: 'Hinzufügen und verwalten kannst du deine Freunde im Hauptmenü unter Städte → Freunde.', z0: 'Heute da', z1: 'Diese Woche da', z2: 'Diesen Monat da', z3: 'Länger nicht da', tag: 'Tag {d}', keine: 'zeigt keine Stadt', go: 'Besuchen', zu: 'Zurück', laedt: 'Einen Moment …',
+  de: { btn: 'Freunde', t: 'Deine Freunde', nix: 'Noch keine Freunde. Im Hauptmenü unter Profil → Freunde kannst du welche hinzufügen.', mehr: 'Hinzufügen und verwalten kannst du deine Freunde im Hauptmenü unter Profil → Freunde.', z0: 'Heute da', z1: 'Diese Woche da', z2: 'Diesen Monat da', z3: 'Länger nicht da', tag: 'Tag {d}', keine: 'zeigt keine Stadt', go: 'Besuchen', zu: 'Zurück', laedt: 'Einen Moment …',
     netz: 'Gerade keine Verbindung. Versuch es bitte später noch einmal.', e_keine: 'Diese Stadt wird gerade nicht gezeigt.', neuer: 'Diese Stadt braucht eine neuere Fassung. Lade Fogwick bitte neu.', kaputt: 'Diese Stadt ließ sich nicht öffnen.', bald: 'Das ging etwas zu schnell. Warte bitte ein paar Minuten.', fehlt: 'Ihr seid nicht mehr befreundet.' },
-  en: { btn: 'Friends', t: 'Your friends', nix: 'No friends yet. You can add some in the main menu under Towns → Friends.', mehr: 'You can add and manage friends in the main menu under Towns → Friends.', z0: 'Here today', z1: 'Here this week', z2: 'Here this month', z3: 'Not here for a while', tag: 'Day {d}', keine: 'shows no town', go: 'Visit', zu: 'Back', laedt: 'One moment …',
+  en: { btn: 'Friends', t: 'Your friends', nix: 'No friends yet. You can add some in the main menu under Profile → Friends.', mehr: 'You can add and manage friends in the main menu under Profile → Friends.', z0: 'Here today', z1: 'Here this week', z2: 'Here this month', z3: 'Not here for a while', tag: 'Day {d}', keine: 'shows no town', go: 'Visit', zu: 'Back', laedt: 'One moment …',
     netz: 'No connection right now. Please try again later.', e_keine: 'This town isn’t on show right now.', neuer: 'This town needs a newer version. Please reload Fogwick.', kaputt: 'This town couldn’t be opened.', bald: 'That was a little too fast. Please wait a few minutes.', fehlt: 'You are no longer friends.' },
 };
 const T = (k, o) => { let s = (window.LANG === 'en' ? TX.en : TX.de)[k] || k; for (const q in o || {}) s = s.split('{' + q + '}').join(o[q]); return s; };
@@ -147,7 +148,9 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.ch
 
 { const st = document.createElement('style'); st.textContent = 'body.fr-visit #khud,body.fr-visit #nw-bell,body.fr-visit #toasts,body.fr-visit .rpf{display:none!important}'; document.head.appendChild(st); }   // Post, Glocke und Pfeile gehören dem Gastgeber
 
-function ankunft() { try { const b = G.S.b.find(q => q.t === 'rathaus') || G.S.b[0], d = b && G.BDEF[b.t]; if (b) G.focus((b.x + (d.w || 1) / 2) * 16, (b.y + (d.h || 1) / 2) * 16); } catch (e) { /* egal */ } }   // vor dem Rathaus
+// Firmen heißen beim Besuch wie ihr erster Betrieb (selbst eingetippte Namen kommen nie mit)
+function firmenNamen() { try { const S = G.S, bn = id => { const b = S.b.find(x => x.id === id); return b ? String(SIM.bn(b)).slice(0, 28) : ''; }; for (const f of (S.fi29 && S.fi29.l) || []) if (!f.name) f.name = bn((f.mem || [])[0]) || 'Fogwick'; for (const b of S.b) if (b.firma && !b.firma.name) { const f = ((S.fi29 && S.fi29.l) || []).find(x => x.id === b.firma.fid); b.firma.name = f ? f.name : bn(b.id); } } catch (e) { /* egal */ } }
+function ankunft() { firmenNamen(); try { const b = G.S.b.find(q => q.t === 'rathaus') || G.S.b[0], d = b && G.BDEF[b.t]; if (b) G.focus((b.x + (d.w || 1) / 2) * 16, (b.y + (d.h || 1) / 2) * 16); } catch (e) { /* egal */ } }   // vor dem Rathaus
 // Besuch aus dem laufenden Spiel. x = { name, s } schon geprüft
 async function los(x) {
   const U = window.ui, toast0 = U && U.toast; document.body.classList.add('fr-visit'); if (U) U.toast = () => {};   // Meldungen der fremden Stadt gehen den Gast nichts an

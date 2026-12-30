@@ -29,6 +29,7 @@
   <button id="bCont" class="mbtn pri" type="button" hidden><i data-ico="cont"></i><span data-i="continue"></span></button>
   <button id="bCities" class="mbtn" type="button" hidden><i data-ico="house"></i><span data-i="cities"></span></button>
   <button id="bNew" class="mbtn pri" type="button"><i data-ico="new"></i><span data-i="newGame"></span></button>
+  <button id="bProf" class="mbtn" type="button" hidden><i data-ico="prof"></i><span data-i="profile"></span></button><!-- 41-PROFIL -->
   <button id="bSet" class="mbtn" type="button"><i data-ico="gear"></i><span data-i="settings"></span></button>
   <button id="bCred" class="mbtn" type="button"><i data-ico="heart"></i><span data-i="credits"></span></button>
 </nav>
@@ -104,13 +105,13 @@
   <div class="askrow"><button id="bAskNo" class="mbtn" type="button"><span data-i="cancel"></span></button><button id="bAskYes" class="mbtn warn" type="button"></button></div>
 </section>
 
-<section id="pOn" class="panel" role="dialog" aria-modal="true" aria-labelledby="hOn" data-back="pCities" hidden><!-- 38-ONLINE: Inhalt aus online.js -->
+<section id="pOn" class="panel" role="dialog" aria-modal="true" aria-labelledby="hOn" hidden><!-- 38-ONLINE: Inhalt aus online.js -->
   <button class="x" type="button" data-close><i data-ico="x"></i></button>
   <h2 id="hOn"></h2>
   <div id="onInhalt"></div>
 </section>
 
-<section id="pFr" class="panel" role="dialog" aria-modal="true" aria-labelledby="hFr" data-back="pCities" hidden><!-- 40-FREUNDE: Inhalt aus freunde.js -->
+<section id="pFr" class="panel" role="dialog" aria-modal="true" aria-labelledby="hFr" data-back="pOn" hidden><!-- 40-FREUNDE: Inhalt aus freunde.js -->
   <button class="x" type="button" data-close><i data-ico="x"></i></button>
   <h2 id="hFr"></h2>
   <div id="frInhalt"></div>
