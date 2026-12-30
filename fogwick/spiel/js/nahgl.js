@@ -51,7 +51,7 @@ void main() {
   if (float(texelFetch(tWV, p, 0).r) >= uQ.w) { vec3 w = vec3(float(texelFetch(tWR, p, 0).r), float(texelFetch(tWG, p, 0).r), float(texelFetch(tWB, p, 0).r)) * ${WSD4}; S = w * w; }
   vec3 n = texelFetch(tNRM, p, 0).rgb;
   float nlb = dot(n, uSunV), shv = nlb > 0.04 ? min(1.0, sdn / nlb) : 0.6, A0 = sky / (0.55 + 0.45 * n.z);
-  o0 = vec4(S - b0, A0); o1 = vec4(L, shv); o2 = vec4(S, kind > 0.0 && (uRO < 0.5 || texelFetch(tRO, p, 0).r == 0.0) ? 1.0 : 0.0); o3 = vec4(sky, sdn, sq, v);
+  o0 = vec4(S - b0, A0); o1 = vec4(L, kind > 0.002 && kind < 0.006 ? max(nlb, 0.0) : shv); /* 57-RUHE: Boden trägt hier seine volle Sonne (für die Schattenkante in Durchgang B) */ o2 = vec4(S, kind > 0.0 && (uRO < 0.5 || texelFetch(tRO, p, 0).r == 0.0) ? 1.0 : 0.0); o3 = vec4(sky, sdn, sq, v);
 }`;
 // Durchgang B: je feinem Bildpunkt
 const FSB = HEAD + `
@@ -103,7 +103,12 @@ void main() {
   if (a3.z > 0.0) { vec3 s = uSNA * a3.w; s.b *= 1.03; f += (s - f) * a3.z; }
   vec3 c;
   if (fl < 255) { vec2 sv = texelFetch(tCS, ci, 0).rg; c = f * (uAmb * (sv.g * a0.a) + uSun * (sv.r * a1.a) + a1.rgb) + a0.rgb; }
-  else c = f * (uAmb * a3.x + uSun * a3.y + a1.rgb) + a0.rgb;
+  else { float su = a3.y;   /* 57-RUHE: Schattenkante auf dem Boden je feinem Punkt schneiden (wie schattenFein in nahdetail.js) */
+    if (((int(texelFetch(tNOF, p, 0).r * 255.0 + 0.5) >> 3) & 3) == 1) { vec2 uv = (vec2(float(X2 - x * K), float(Y2 - y * K)) + 0.5) / float(K) - 0.5; ivec2 dq = ivec2(uv.x < 0.0 ? -1 : 1, uv.y < 0.0 ? -1 : 1), mx = ivec2(uView.x - 1, uView.y - 1); uv = abs(uv);
+      float s0 = a3.y > 0.03 ? 1.0 : 0.0, w = s0 * (1.0 - uv.x) * (1.0 - uv.y); for (int q = 0; q < 3; q++) { ivec2 pd = clamp(p + (q == 0 ? ivec2(dq.x, 0) : q == 1 ? ivec2(0, dq.y) : dq), ivec2(0), mx);
+        float sq = ((int(texelFetch(tNOF, pd, 0).r * 255.0 + 0.5) >> 3) & 3) == 1 ? (texelFetch(tA3, pd, 0).y > 0.03 ? 1.0 : 0.0) : s0; w += sq * (q == 0 ? uv.x * (1.0 - uv.y) : q == 1 ? (1.0 - uv.x) * uv.y : uv.x * uv.y); }
+      float hell = w > 0.5 ? 1.0 : 0.0; if (hell != s0) su = hell * a1.a; }
+    c = f * (uAmb * a3.x + uSun * su + a1.rgb) + a0.rgb; }
   if (mp.a > 0.5) c += texelFetch(tCE, ci, 0).rgb * (255.0 * uP.x);
   float mk = texelFetch(tMASK, p, 0).r; if (mk > 0.006) c = vec3(texelFetch(tFR, p, 0).r, texelFetch(tFG, p, 0).r, texelFetch(tFB, p, 0).r);   /* 34-HD: gemaltes Schild deckt */
   else if (mk == 0.0) {   /* was sich im normalen Bild bewegt: heller dazuzählen, dunkler abdunkeln */

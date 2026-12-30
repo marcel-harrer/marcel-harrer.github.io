@@ -27,7 +27,7 @@ function boardX(m, y0, y1, x, z0, lines, op) { op = op || {}; const sz = op.size
   return z0 + h; }
 const post = (m, x, y, h, col, r) => { r = r || 0.5; B(m, x - r, y - r, 0, x + r, y + r, h, (o, u, vv) => { o.c = mulc(col, 0.9 + (vv % 2 < 0.5 ? 0.1 : 0)); }, mulc(col, 1.1)); };
 // Wellblech senkrecht (Rippen alle 1,5), leicht verwittert
-const mWell = (col, s, rost) => (o, u, v) => { const k = ((u % 1.5) + 1.5) % 1.5, n = H2(u * 0.2, v * 0.15, s); o.c = mulc(col, (k < 0.5 ? 0.76 : k < 1 ? 1.07 : 0.95) * (0.93 + n * 0.12)); if (rost && n > 0.86 && v < 6) o.c = mixc(o.c, P.rost, 0.45); o.sp = 0.25; o.sh = 16; };
+const mWell = (col, s, rost) => WART.K2.hd.ruhe ? WART.K2.hd.blech(col, s, rost ? undefined : 0) : (o, u, v) => { const k = ((u % 1.5) + 1.5) % 1.5, n = H2(u * 0.2, v * 0.15, s); o.c = mulc(col, (k < 0.5 ? 0.76 : k < 1 ? 1.07 : 0.95) * (0.93 + n * 0.12)); if (rost && n > 0.86 && v < 6) o.c = mixc(o.c, P.rost, 0.45); o.sp = 0.25; o.sh = 16; };
 // Gleis entlang X: Schotter, Schwellen, zwei Schienen (y0 … y0+6)
 function rails(m, x0, x1, y0) { TOP(m, x0, y0, x1, y0 + 6, 0.45, (o, u, v, X, Y) => { o.c = mulc(P.kies2, 0.78 + H2(X, Y, 951) * 0.25); const t = ((X % 2.2) + 2.2) % 2.2; if (t < 0.9 && Y > y0 + 0.6 && Y < y0 + 5.4) o.c = mulc(HOLZD, 0.85 + H2(X, 3, 952) * 0.2); }, 1);
   for (const yy of [y0 + 1.6, y0 + 4.4]) B(m, x0, yy - 0.25, 0.5, x1, yy + 0.25, 1, (o, u, v, w, h, f) => { o.c = f === 'y' || f === 'b' ? mulc(P.rost, 0.9) : P.blechD; }, o => { o.c = STAHL; o.sp = 0.9; o.sh = 60; }); }

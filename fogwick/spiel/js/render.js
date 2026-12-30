@@ -420,7 +420,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
     const j = i * 3, nx = NRM[j] / 127, ny = NRM[j + 1] / 127, nz = NRM[j + 2] / 127;
     const nl = nx * SUN[0] + ny * SUN[1] + nz * SUN[2];
     { const tX = Math.floor(X / 16), tY = Math.floor(Y / 16); if (tX >= 0 && tY >= 0 && tX < MW && tY < MH && DL[tY * MW + tX]) { SUNB[i] = nl > 0 ? Math.min(255, nl * 235) : 0; SKY[i] = Math.min(255, (0.5 + 0.4 * nz) * 255); continue; } }   // tief im Nebel: ohne Schatten/Verdeckung (spart Ladezeit; wird beim Freischalten neu gebacken)
-    SUNB[i] = nl > 0 ? Math.min(255, nl * 255 * (g36 && G36.teile.licht ? G36.schatten(shadow, X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN, 130) /* 36-GRAFIK */ : shadow(X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN[0], SUN[1], SUN[2], 130))) : 0;
+    SUNB[i] = nl > 0 && (g36 && G36.teile.licht ? G36.schatten(shadow, X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN, 130) /* 36-GRAFIK */ : shadow(X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN[0], SUN[1], SUN[2], 130)) > 0.5 ? Math.min(255, nl * 255) : 0;   /* 57-RUHE: Schlagschatten mit klarer Kante (Sonne an oder aus) */
     let sky = 0.55 + 0.45 * nz;
     if (Z < 4) {
       let occ = 0;
