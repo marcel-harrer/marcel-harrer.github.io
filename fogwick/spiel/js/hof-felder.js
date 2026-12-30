@@ -205,7 +205,7 @@ const boot = () => { if (!window.G || !G.buildingInfo || !G.on || !window.SIM) r
   if (!G.buildingInfo._h29) { const bi0 = G.buildingInfo; const f = function (b) { const o = bi0.apply(this, arguments); try { const bb = typeof b === 'object' ? b : G.S.b.find(x => x.id === b); if (o && istHalter(bb)) { const z = hofZeilen(bb); if (z.length) { o.lines = o.lines || []; o.lines.splice(Math.min(1, o.lines.length), 0, ...z); } } } catch (e) { console.warn('hof-felder info', e); } return o; };
     for (const k in bi0) f[k] = bi0[k]; f._h29 = 1; try { G.buildingInfo = f; } catch (e) { /* egal */ } }
   G.on('event', e => { if (!e) return; if (e.type === 'day') { try { tag(); } catch (er) { console.warn('hof-felder tag', er); } }
-    if (e.type === 'moved' && window.ui && ui.endPlacing) setTimeout(() => { const g = window.G.ghost; if (g && e.b && g.t === e.b.t && !SIM.movingB) ui.endPlacing(); }, 0); });   // 29-H1: nach Verschieben über moveMitWeg Schatten weg (wie ui.js G.place-Haken)
+    if (e.type === 'moved' && window.ui && ui.endPlacing && !(window.ZUSAMMEN && ZUSAMMEN.fremd) /* 58-ZUSAMMEN */) setTimeout(() => { const g = window.G.ghost; if (g && e.b && g.t === e.b.t && !SIM.movingB) ui.endPlacing(); }, 0); });   // 29-H1: nach Verschieben über moveMitWeg Schatten weg (wie ui.js G.place-Haken)
   if (window.I18N) { Object.assign(I18N.de, TX.de); Object.assign(I18N.en, TX.en); } };
 boot();
 
