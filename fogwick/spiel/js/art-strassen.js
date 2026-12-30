@@ -70,16 +70,16 @@ const grasB = (m, x, y, s) => { if (m.rec) return; for (let k = 0; k < 5; k++) {
 const SX = 14, SY = 2.5;
 const BBR = [[0.5, -0.5], [-0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]], BBN = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
 // fn(o, i, j, hd, W2, H2): i von links, j von oben im Raster (normal W×H, HD 2W×2H). zu = Unterkante.
-function plakat(m, cx, cy, zu, W, H, fn, bias) { if (m.rec) return; const hd = m.K > 1, k = hd ? 2 : 1, r = BBR[m.rot || 0], n = BBN[m.rot || 0], W2 = W * k, H2 = H * k;
+function plakat(m, cx, cy, zu, W, H, fn, bias, fein) { if (m.rec) return; const hd = m.K > 1, k = fein && m.K > 2 ? 4 /* 47-MASS: kleine Tafeln in Nah+ mit eigenem, feinerem Raster */ : hd ? 2 : 1, r = BBR[m.rot || 0], n = BBN[m.rot || 0], W2 = W * k, H2 = H * k;
   for (let i = 0; i < W2; i++) for (let j = 0; j < H2; j++) { const o = m.reset(); o.fine = true; o.noH = true; o.bias = bias === undefined ? 0.6 : bias; o.sp = 0.25; o.sh = 30; fn(o, i, j, hd, W2, H2); if (o.skip) continue; const u = (i + 0.5) / k - W / 2; m.put(cx + u * r[0], cy + u * r[1], zu + (H2 - 1 - j) / k, n[0], n[1], 0.7); } }
 const glyph = (rows, i, j, i0, j0) => { const r = rows[j - j0]; return !!r && r[i - i0] === '#'; };
 function pfosten(m, x, y, h) { linie(m, [x, y, 0], [x, y, h], k => mulc(PFOSTEN, 0.9 + (Math.floor(k * h) % 2) * 0.14), true, 0.35); }
 def('st_stop', 1, 1, 30, (m, v) => { if (m.rec) return; const rows = mrows('STOP'); pfosten(m, SX, SY, 10 /* 47-MASS: war 7 – Tafel über Kopfhöhe (Figur 8,5) */); grasB(m, SX + 0.8, SY - 0.2, 11 + (v & 3));
-  plakat(m, SX, SY, 9.5 /* 47-MASS: war 6 */, 9, 9, (o, i, j, hd, W2) => { const c = (W2 - 1) / 2, a = Math.abs(i - c), b = Math.abs(j - c), cut = hd ? 12.2 : 5.9, in8 = d => a <= c - d && b <= c - d && a + b <= cut - d * 1.41;
-    if (!in8(0)) { o.skip = true; return; } if (!in8(1)) { o.c = SCHILDW; return; } o.c = STOPROT;
-    if (hd ? glyph(rows, i, j, 2, 7) : (j === 4 && i >= 2 && i <= 6 && i !== 4)) o.c = SCHILDW; }); });
+  plakat(m, SX, SY, 9.8, 7, 7, (o, i, j, hd, W2) => { const k = W2 / 7, c = (W2 - 1) / 2, a = Math.abs(i - c), b = Math.abs(j - c), cut = W2 * 0.68, rd = k > 2 ? 1.5 : 1, in8 = d => a <= c - d && b <= c - d && a + b <= cut - d * 1.41;   /* 47-MASS: Tafel 7 statt 9 Punkte (etwa Kopf und Schultern einer Figur) */
+    if (!in8(0)) { o.skip = true; return; } if (!in8(rd)) { o.c = SCHILDW; return; } o.c = STOPROT;
+    if (k > 2 ? glyph(rows, i, 9 + ((j - 9) >> 1), 6, 9) && j >= 9 && j < 19 : k > 1 ? j >= 5 && j <= 8 && i >= 2 && i <= 11 && (i - 2) % 3 !== 2 && !((i - 2) % 3 === 1 && (j === 6 || j === 7) && i > 8) : j === 3 && i !== 3 && i > 0 && i < 6) o.c = SCHILDW; }, undefined, true); });
 def('st_yield', 1, 1, 30, (m, v) => { if (m.rec) return; pfosten(m, SX, SY, 10 /* 47-MASS: war 7 */); grasB(m, SX + 0.8, SY - 0.2, 12 + (v & 3));
-  plakat(m, SX, SY, 10 /* 47-MASS: war 6,5 */, 9, 8, (o, i, j, hd, W2, H2) => { const c = (W2 - 1) / 2, a = Math.abs(i - c), k = hd ? 2 : 1, w = d => c + 0.5 - (j + d) * (c + 0.5) / H2;   // Spitze unten
+  plakat(m, SX, SY, 10 /* 47-MASS: war 6,5; Tafel 7 statt 9 breit */, 7, 6, (o, i, j, hd, W2, H2) => { const c = (W2 - 1) / 2, a = Math.abs(i - c), k = hd ? 2 : 1, w = d => c + 0.5 - (j + d) * (c + 0.5) / H2;   // Spitze unten
     if (a > w(0)) { o.skip = true; return; } o.c = (j < 1.5 * k || a > w(0) - 1.6 * k) ? STOPROT : SCHILDW; }); });
 // PED XING: gelbe Raute mit Fußgänger, darunter Zusatz-Tafel „XING“
 const WALK_N = [' # ', '###', ' # ', '# #'], WALK_H = ['  ##  ', '  ##  ', ' ###  ', '# ## #', '  ##  ', '  ##  ', ' #  # ', ' #  # ', '#    #'];

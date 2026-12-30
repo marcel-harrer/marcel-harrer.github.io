@@ -216,11 +216,12 @@ function mischen(c, t) { const s = [1, 2, 4][Math.min(2, Math.floor((t - c.mt) /
 function work(cxw, cyw) {
   const t0 = performance.now(), VW = P.VW, VH = P.VH, co = coarse(); index();
   const ck = cxw + ',' + cyw + ',' + P.SCALE; if (ck !== camK) { camK = ck; moveT = t0; } const still = t0 - moveT > 220;   // steht das Bild? Große Brocken (Modelle) nur dann – beim Schieben und Zoomen ruckelt nichts
-  const knapp = regAn && z4() && REG.fps > 0 && REG.fps < 45, tEnd = t0 + (still ? (co ? 5 : knapp ? 4 : 8) : (co ? 2 : knapp ? 2 : 4));   /* 34-HD: weit draußen und knapp → kleinere Häppchen, es wird etwas später scharf */
+  const knapp = regAn && z4() && REG.fps > 0 && REG.fps < 45, tEnd0 = t0 + (still ? (co ? 5 : knapp ? 4 : 8) : (co ? 2 : knapp ? 2 : 4));   /* 34-HD: weit draußen und knapp → kleinere Häppchen, es wird etwas später scharf */
   vtA = cxw >> 6; vtB = cyw >> 6; vtW = ((cxw + VW - 1) >> 6) - vtA + 1; vtH = ((cyw + VH - 1) >> 6) - vtB + 1; VT.length = vtW * vtH;
   const todo = [], ma = vtA + (vtW - 1) / 2, mb = vtB + (vtH - 1) / 2;
   for (let b = 0; b < vtH; b++) for (let a = 0; a < vtW; a++) { const c = chunkAt(vtA + a, vtB + b); c.last = frameNo; VT[b * vtW + a] = c; if (c.miss && c.mv !== ST.models) { c.mv = ST.models; if (!c.mw || c.mw.some(fertigM)) c.needS = true; }   /* 34-HD: nur neu stempeln, wenn ein Modell DIESER Kachel fertig wurde */
      if (c.needG || c.needS) { c.d = Math.abs(vtA + a - ma) + Math.abs(vtB + b - mb); todo.push(c); } }
+  const tEnd = tEnd0 + (still && !knapp && todo.some(c => c.t0) ? (co ? 3 : 5) : 0);   /* 49: im Bild wurde etwas gebaut oder abgerissen → zügiger nachziehen, sonst bleiben kurz Reste stehen */
   todo.sort((p, q) => p.d - q.d);
   for (const c of todo) { if (performance.now() > tEnd) break; if (c.needG) { if (!bakeGround(c, tEnd)) break; c.needG = false; c.needS = true; } if (c.needS) { stamp(c); c.needS = false; } }
   // Modelle kosten je 15–100 ms: nur wenn das Bild steht, höchstens eines alle paar Bilder (nächste zuerst). Figuren (je ~6 ms) in der übrigen Zeit
