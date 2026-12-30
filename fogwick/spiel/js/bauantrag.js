@@ -256,9 +256,13 @@ function stadtExtra(l) { const F = W.FLAECHE, d = day(); if (!F || exT === d) re
   if (li('park').length < Math.min(8, 1 + Math.floor(l.pop / 140)) && l.pop >= 40 && flaecheBau('park', 3 + Math.floor(Math.random() * 3), 3 + Math.floor(Math.random() * 2), stufe, Math.random() * 14)) return true;
   for (const t of ['markt', 'park']) for (const id of li(t)) if (F.get(id).lv < stufe && Math.random() < 0.3) { SIM().flAusbau(id); return true; }
   return false; }
+// 55: Besitzer bauen dazu, was ihren Betrieben fehlt (Nachbar, Lieferant, Abnehmer); höchstens 2 je Tag und nur, solange es genug Arbeiter gibt
+let kzT = -1, kzN = 0;
+function konzernIdee(l) { if (kzT !== day()) { kzT = day(); kzN = 0; } if (kzN >= 2 || l.offen > l.ohne + l.pop * 0.05 || Math.random() < 0.4) return null; const w = SIM().konzernWunsch(t => { const d = BD(t); return !!d.lease && LADEN_CAT.includes(d.cat) && !d.hidden && !d.rights && !(plNie['s' + t] > day()); }); if (!w || !bById(w.p.home)) return null; kzN++; return { p: w.p, t: w.t, art: 'laden', g: { eigen: 0, kredit: 0, zusch: 0 }, it: [], fach: true, ort: [w.b.x, w.b.y] }; }
 function stadtIdee() { const s = S(), l = stadtLage(), erw = s.people.filter(p => p.role === 'erwachsen' && !p.main && bById(p.home)); if (!erw.length) return null; try { if (stadtExtra(l)) return null; } catch (e) { console.warn('51 flaeche', e); } const wahl = a => a[Math.floor(Math.random() * a.length)];
   if (l.pop >= 40 && busT !== day() && anzahl('stadtbus') < Math.min(12, 1 + Math.floor(l.pop / 70))) { busT = day(); const H = s.b.filter(b => b.t === 'stadtbus' || b.t === 'bushalt'); let w = null, wd = 7;   // Haltestelle dorthin, wo es zur nächsten am weitesten ist
     for (const b of s.b) { if (!SIM().DB(b).cap) continue; let m = 99; for (const h of H) m = Math.min(m, Math.abs(h.x - b.x) + Math.abs(h.y - b.y)); if (m > wd) { wd = m; w = b; } } if (w) return { p: wahl(erw), t: 'stadtbus', art: 'haus', g: { eigen: 0, kredit: 0, zusch: 0 }, ort: [w.x, w.y] }; }
+  { const kz = konzernIdee(l); if (kz) return kz; }
   const arm = l.ohne - l.offen, wohnen = l.frei < Math.max(3, l.pop * 0.05) && (l.pop < 40 || arm < l.pop * 0.08);
   if (!wohnen && arm > 0) return stadtArbeit(l, wahl, erw);
   if (!wohnen || l.pop >= SELBST_MAX) return null; const t = stadtHaus(l); let ort = null; if (l.pop >= 12 && Math.random() < (MIET[t] ? 0.12 : 0.5) && ortT !== day()) { ortT = day(); ort = SIM().selbstOrt(); }   // eigener Platz abseits: Straße wird dorthin gebaut, höchstens eine am Tag
@@ -267,7 +271,8 @@ function stadtIdee() { const s = S(), l = stadtLage(), erw = s.people.filter(p =
 function kandidat() {   if (selbst()) return stadtIdee(); /* 51 */   // eine Person + Idee (rollierend höchstens 60 Personen je Tag)
   const s = S(), B = st(), bank = bankOn(), d = day();
   for (const p of s.people) if (p.invest && !p.pacht && bById(p.home) && BD(p.invest) && !anzahl(p.invest)) return { p, t: p.invest, art: 'invest', g: { eigen: BD(p.invest).cost, kredit: 0, zusch: 0 } };
-  const typen = ladenTypen(), L2 = s.people, n = L2.length; if (!n) return null; let best = null, bs = -1;
+  const typen = ladenTypen(), L2 = s.people, n = L2.length; if (!n) return null;
+  if (Math.random() < 0.2 && SIM().konzernWunsch && (+s.flags.kapitel || 1) >= 2) { const w = SIM().konzernWunsch(t => typen.includes(t)); if (w && bById(w.p.home) && !(B.nein[w.p.id] && d < B.nein[w.p.id].nach)) { const g = geld(w.p.geld, BD(w.t).cost, bank, false); if (g) return { p: w.p, t: w.t, art: 'laden', g, it: [], fach: true }; } }   /* 55: Besitzer fragt per Brief nach einem weiteren Betrieb */ let best = null, bs = -1;
   for (let k = 0; k < Math.min(CFG.rollen, n); k++) { const p = L2[(B.cur + k) % n];
     if (p.role !== 'erwachsen' || p.main || p.pacht || p.age < 22 || p.invest || !bById(p.home)) continue; const nz = B.nein[p.id]; if (nz && d < nz.nach) continue;
     const sc0 = (p.ziel === 'laden' ? 3 : 0) + (W.ZL && W.ZL.bauWill && W.ZL.bauWill(p) ? 3 : 0) /* 32-LEBFIX */ + (p.ziel === 'haus' ? 2 : 0) + (p.stats ? p.stats.fleiss * 0.2 : 0) + Math.random();

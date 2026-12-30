@@ -35,7 +35,9 @@ const pName = p => p ? safe(() => PEOPLE.name(p), p.first || '') : '';
 const DB = b => safe(() => SIM.DB(b), G.BDEF[b.t]) || {};
 const lvMax = b => (G.BDEF[b.t] && G.BDEF[b.t].lvs ? G.BDEF[b.t].lvs.length : 1);   /* 32-FIRMA: lvs enthält schon Stufe 1 (war +1 → „Stufe 4/5“) */
 const stadtL = () => D().l.filter(f => !f.own);
-const memCap = f => f.own ? CFG.bewMax : CFG.memStadt.find(x => S().people.length >= x[0])[1];
+const stufeMax = f => { let s = 0; for (const id of f.mem) { const b = bOf(id); if (b && b.firma) s = Math.max(s, b.firma.lv || 1); } return s; }, BEW = [2, 3, 5, 8];   /* 55: Bewohner-Firma Stufe 1/2/3 = 3/5/8 Betriebe, ohne Firma 2 */
+const maxVon = pid => { const L1 = (D().l || []).filter(f => f.own === pid); return BEW[Math.min(3, L1.reduce((m, f) => Math.max(m, stufeMax(f)), 0))]; };
+const memCap = f => f.own ? BEW[Math.min(3, Math.max(1, stufeMax(f)))] : CFG.memStadt.find(x => S().people.length >= x[0])[1];
 const room = f => f.mem.length < memCap(f);
 
 // ---------------------------------------------------------------- Logos: 12 gezeichnete Zeichen × 6 Farben (16×16, einmal je Sitzung)
@@ -55,7 +57,7 @@ const ZE = [
 ];
 const ZE_N = ['stern', 'aehre', 'krug', 'hammer', 'zahnrad', 'tanne', 'haus', 'apfel', 'blitz', 'krone', 'schluessel', 'sonne'];
 const FARB = [['#3f6fb0', '#9cc0ec'], ['#b8453a', '#f2a08a'], ['#3f9a35', '#a8dc8c'], ['#8a5a2a', '#e0b070'], ['#6a3f9a', '#c0a0e8'], ['#2a7a7a', '#90d8d0']];
-const ARTZ = { bake: 1, mill: 1, farm: 1, milk: 2, inn: 2, cafe: 2, snack: 2, ice: 2, diy: 3, wood: 3, build: 3, saw: 5, stone: 3, garage: 4, cars: 4, tractor: 4, cargo: 4, taxi: 8, gas: 8, store: 6, kiosk: 6, butch: 6, furn: 6, cine: 11, disco: 8, bowl: 0, rink: 0, arcade: 8, golf: 0, video: 11, laundry: 10 };
+const ARTZ = { bake: 1, mill: 1, farm: 1, milk: 2, inn: 2, cafe: 2, snack: 2, ice: 2, diy: 3, wood: 3, build: 3, saw: 5, stone: 3, garage: 4, cars: 4, tractor: 4, cargo: 4, taxi: 8, gas: 8, store: 6, kiosk: 6, butch: 6, furn: 6, cine: 11, disco: 8, bowl: 0, rink: 0, arcade: 8, golf: 0, video: 11, laundry: 10, wild: 5, toyf: 9, orch: 7, grain: 1, feed: 1, hydro: 8, soda: 2, brew: 2, tv: 11, stage: 9, fair: 11, bee: 11, dept: 9 };
 const logoFor = (b, id) => { const k = safe(() => SIM.FIRMA[b.t].kind, ''); return { z: ARTZ[k] != null ? ARTZ[k] : (id * 5) % 12, c: (id - 1) % 6 }; };
 const lgC = {};
 function logo(lg) { lg = lg || { z: 0, c: 0 }; const key = lg.z + ':' + lg.c; if (lgC[key] != null) return lgC[key]; const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'), F = FARB[lg.c % 6];
@@ -70,7 +72,7 @@ let ziel = 0;   // Wunsch-Firma für die nächste Gründung/Aufnahme (gesetzt vo
 function neu(b, o) { const d = D(), id = d.n++, f = { id, name: (b.firma.name || bn(b)).slice(0, 28), own: o, logo: logoFor(b, id), mem: [b.id], gd: S().day, pa: [] }; d.l.push(f); b.firma.fid = id; return f; }
 function join(f, b, still) { if (!f.mem.includes(b.id)) f.mem.push(b.id); b.firma.fid = f.id; if (!still) b.firma.name = f.name; }
 function assign(b, mig) { const o = ownId(b), d = D();
-  if (o) { const f = d.l.find(x => x.own === o && room(x)); if (f && (!mig || true)) { join(f, b, false); return f; } return neu(b, o); }   // Bewohner mit 2 Einzel-Firmen → eine Firma (Rücklagen bleiben je Mitglied, Summe gleich)
+  if (o) { const f = d.l.find(x => x.own === o); /* 55: eine Person = eine Firma */ if (f) { join(f, b, false); return f; } return neu(b, o); }   // Bewohner mit 2 Einzel-Firmen → eine Firma (Rücklagen bleiben je Mitglied, Summe gleich)
   if (mig) return neu(b, 0);   // Migration: jede Stadt-Firma bleibt eigene Firma (auch über dem Deckel)
   const z = ziel && fOf(ziel); ziel = 0; if (z && !z.own && room(z)) { join(z, b); return z; }
   const L0 = stadtL(); if (L0.length < CFG.stadtMax) return neu(b, 0);
@@ -184,7 +186,7 @@ function uebernehmen(fid, zielF) { const B = fOf(fid); if (!B) return; let preis
 function askDay() { const d = D(), day = S().day;
   for (const it of S().post || []) if (it.fi29 && !it.done && day - it.day > CFG.briefTage) { it.done = 1; it.read = 1; if (it.fi29 === 'kauf') { const q = pOf(it.pid); if (q) q.kaufNein = day; } }   /* 32-JOB2: abgelaufener Kauf-Brief zählt wie „Später“ – sonst fragten immer dieselben zuerst und andere Pächter kamen nie dran */   // läuft still ab
   for (const x of d.ask.slice()) { if (day < x.ab) continue; d.ask.splice(d.ask.indexOf(x), 1); const A = fOf(x.a), B = fOf(x.b); if (!A || !B) continue;
-    if (x.k === 'fusion') { const o = pOf(A.own), ob = pOf(B.own); if (!o || A.mem.length + B.mem.length > CFG.bewMax) continue; let ein = 0;
+    if (x.k === 'fusion') { const o = pOf(A.own), ob = pOf(B.own); if (!o || A.mem.length + B.mem.length > memCap(A)) continue; let ein = 0;
       for (const id of B.mem) { const b = bOf(id); if (b && b.firma) { ein += b.firma.ein || 0; b.firma.owner = o.id; } }
       if (ob) { ob.geld = (ob.geld || 0) + ein; o.geld = Math.max(0, (o.geld || 0) - ein); }   // fair: Einlage wird ausgezahlt
       sync(false); cache.k = ''; news(fillB('„{b}“ gehört jetzt zu „{a}“ von {n}.', '“{b}” now belongs to “{a}” of {n}.', { a: A.name, b: B.name, n: o.first })); }
@@ -195,7 +197,7 @@ function askDay() { const d = D(), day = S().day;
   if (day - (d.ad != null ? d.ad : -99) < CFG.takt || day - (d.bd || -99) < 7 || (S().post || []).some(it => it.fi29 && !it.done)) return;
   const bew = d.l.filter(f => f.own && pOf(f.own));
   // NPC-Firmen schließen sich zusammen, wenn eine sehr gut läuft (alle Mitglieder Stufe 4, ≥ 90 %)
-  for (const A of bew) { if (!stark(A)) continue; const B = bew.find(x => x !== A && !stark(x) && A.mem.length + x.mem.length <= CFG.bewMax && verbunden(A, x)) || bew.find(x => x !== A && !stark(x) && A.mem.length + x.mem.length <= CFG.bewMax);
+  for (const A of bew) { if (!stark(A)) continue; const B = bew.find(x => x !== A && !stark(x) && A.mem.length + x.mem.length <= memCap(A) && verbunden(A, x)) || bew.find(x => x !== A && !stark(x) && A.mem.length + x.mem.length <= memCap(A));
     if (!B) continue; const o = pOf(A.own), ob = pOf(B.own); d.ad = day;
     post({ bau: A.mem[0], fi29: 'fusion', fa: A.id, fb: B.id, who: pName(o), pid: o.id, title: fill(L('„{a}“ und „{b}“ wollen zusammengehen', '“{a}” and “{b}” want to join forces'), { a: A.name, b: B.name }),
       lines: [fill(L('„{a}“ läuft sehr gut. {m} möchte „{b}“ übernehmen und bekommt seine Einlage ausgezahlt.', '“{a}” is doing very well. {m} would like to take over “{b}” and gets the stake paid out.'), { a: A.name, b: B.name, m: ob ? ob.first : '' }), fill(L('Stimmst du zu, sind sie in {d} Tagen eine Firma. Nein ändert nichts.', 'If you agree, they become one company in {d} days. No changes nothing.'), { d: CFG.fusVor })] }); return; }
@@ -287,7 +289,8 @@ function css32() { if (document.getElementById('fi32-css')) return; const s = do
     + '#fn-card h3{margin:0;font-size:19px;font-weight:400;display:flex;align-items:center;gap:8px}#fn-card h3 img{width:20px;height:20px;image-rendering:pixelated}#fn-card input{min-height:44px;font:inherit;font-size:18px;padding:4px 10px;border:2px solid #6b4a24;border-radius:6px;background:#fffaf0;color:#3a2410}#fn-card small{font-size:13px;opacity:.8}#fn-card .r{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}#fn-card .r button{min-height:44px;padding:2px 14px;font-size:16px}';
   document.head.appendChild(s); }
 const thumb = tp => safe(() => ui._bm.thumb(tp), '');
-function zeile(I) { const sub = [I.inhaber, fill(L('{n}/{m} Betriebe', '{n}/{m} businesses'), { n: I.mem.length, m: I.cap }), fill(L('Stufe {s}/3', 'Level {s}/3'), { s: I.stufe })].join(' · ');
+const anzB = I => I.own ? Math.max(I.mem.length, safe(() => SIM.betriebeVon(pOf(I.own)).length, 0)) : I.mem.length;   /* 55: alle Betriebe des Besitzers, auch die ohne Firmen-Stufe */
+function zeile(I) { const sub = [I.inhaber, fill(L('{n}/{m} Betriebe', '{n}/{m} businesses'), { n: anzB(I), m: Math.max(I.cap, anzB(I)) }), fill(L('Stufe {s}/3', 'Level {s}/3'), { s: I.stufe })].join(' · ');
   return '<div class="fi-r" role="button" tabindex="0" data-fid="' + I.id + '"><img src="' + I.logo + '" alt=""><span><b>' + esc(I.name) + '</b><small>' + esc(sub) + '</small></span><em class="' + (I.erg <= -0.5 ? 'm' : '') + '">' + esc(sg(I.erg)) + '<small>' + esc(L('G/Tag', 'G/day')) + '</small></em></div>'; }
 function kandidaten(fid) { const f = fid && fOf(fid), out = []; for (const b of S().b) { if (!safe(() => SIM.FIRMA[b.t], null) || b.closed || b.betrieb !== 'stadt' || b.firma) continue; const K = safe(() => SIM.firmaKann(b), { ok: false, t: '' }), Lc = safe(() => SIM.firmaL(b, 0), null);
     let ok = K.ok && !!Lc, t = K.t || ''; if (ok && f && !room(f)) { ok = false; t = L('Firma ist voll', 'company is full'); } out.push({ b, ok, t, cost: Lc ? Lc.cost : 0 }); }
@@ -477,7 +480,7 @@ function vKarte() { const I = info(ansicht.fid); if (!I) { ansicht = { r: ansich
   bt += '</div>';
   if (eigen && ansicht.conf) { let g = 0; for (const b of I.mem) g += einsatz(b); bt = '<div class="fi-id"><p>' + esc(fill(L('„{f}“ auflösen? Alle Betriebe laufen weiter wie vorher, {g} G Einsatz kommen zurück in die Kasse.', 'Dissolve “{f}”? All businesses carry on as before, {g} G of stake go back into the town fund.'), { f: I.name, g: fmt(g) })) + '</p><div class="fi-bt"><button class="ghost" data-fa="nein">' + esc(L('Nein, behalten', 'No, keep it')) + '</button><button class="pri" data-fa="aufl2">' + esc(L('Ja, auflösen', 'Yes, dissolve')) + '</button></div></div>'; }
   return '<div class="fi-kp"><div class="fi-bt"><button class="ghost" data-fa="zur">‹ ' + esc(L(RT[ansicht.r || 'fir'][0], RT[ansicht.r || 'fir'][1])) + '</button></div><div class="fi-k"><img class="fi-lg" src="' + I.logo + '" alt=""><b>' + esc(I.name) + '</b></div>'
-    + '<p class="fi-h">' + inhH(I) + esc([fill(L('Stufe {s}/3', 'Level {s}/3'), { s: I.stufe }), L(RANG[I.rang][0], RANG[I.rang][1]), fill(L('{n}/{m} Betriebe', '{n}/{m} businesses'), { n: I.mem.length, m: I.cap })].join(' · ')) + '</p>'
+    + '<p class="fi-h">' + inhH(I) + esc([fill(L('Stufe {s}/3', 'Level {s}/3'), { s: I.stufe }), L(RANG[I.rang][0], RANG[I.rang][1]), fill(L('{n}/{m} Betriebe', '{n}/{m} businesses'), { n: anzB(I), m: Math.max(I.cap, anzB(I)) })].join(' · ')) + '</p>'
     + '<p class="fi-h">' + esc(fill(L('Ergebnis: {g} G/Tag', 'Result: {g} G/day'), { g: sg(I.erg) }) + (fp ? ' · ' + L('Partner-Firma: ', 'Partner company: ') + fp : '') + (I.foerder ? ' · ' + L('mit Fördergeld der Stadt', 'with town support money') : '')) + '</p>'
     + (eigen ? '<p class="fi-h">' + esc(L('Höfe einer Firma bestellen Felder gemeinsam. Lieferungen gehen zuerst an die eigene Firma. „Dabei“ = angeschlossen, ohne Firmen-Stufe.', 'Farms of one company work fields together. Deliveries go to your own company first. “Linked” = joined without a company level.')) + '</p>' : '') + bt + mn + '</div>'
     + '<div class="fi-l body" id="ladl">' + pl + '</div>'; }
@@ -564,6 +567,6 @@ let sv = null;
 function tag() { const s = S(); if (!s) return; if (sv !== s) { sv = s; cache.k = ''; } migrate(); sync(false); safe(askDay); safe(kaufDay); safe(() => rentDay(false)); cache.k = ''; IC.k = ''; /* 32-FIRMA */ safe(frei); if (host && host.isConnected && window.ui && ui.open === 'firmen') safe(render); }
 const boot = () => { if (!G.on) return setTimeout(boot, 200); G.on('event', e => { if (!e || !S()) return; if (e.type === 'day') safe(tag); else if (e.type === 'firma' || e.type === 'firmaEnde') { safe(() => { migrate(); sync(false); cache.k = ''; }); } }); safe(() => { if (S() && S().b) migrate(); }); };
 boot();
-window.FIRMEN = { menu, alleP, /* 51 */ hud, frei, ideen, raus, aufloesen, einsatz, icon, anschl, abkop, anL, anKost, umbenennen, stift, /* 32-NAME */ neuAnfang, neuAnfrage, /* 32-FIRMA */ liste, ofB, info, kann, stufeOk, npcOk, choices, tab, gleich, partnerOf, erbeJung, rentAufT, WAREN, CFG, logo, merge: mergeStadt, loesen, anfragen, uebernehmen,
+window.FIRMEN = { menu, alleP, /* 51 */ maxVon, /* 55 */ hud, frei, ideen, raus, aufloesen, einsatz, icon, anschl, abkop, anL, anKost, umbenennen, stift, /* 32-NAME */ neuAnfang, neuAnfrage, /* 32-FIRMA */ liste, ofB, info, kann, stufeOk, npcOk, choices, tab, gleich, partnerOf, erbeJung, rentAufT, WAREN, CFG, logo, merge: mergeStadt, loesen, anfragen, uebernehmen,
   dbg: { sync: () => { sync(false); cache.k = ''; }, migrate, rentDay, askDay, stark, D, setZiel: id => { ziel = id; }, partner: (a, b) => partner(fOf(a), fOf(b), 0), kaufDay: () => { D().kd = -99; kaufDay(); }, kaufChoices, fusionBrief: () => { D().ad = -99; D().bd = -99; askDay(); } } };
 })();
