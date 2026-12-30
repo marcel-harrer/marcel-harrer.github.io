@@ -728,7 +728,8 @@ function dynStep(real) {
   if (zMin > z0) { if (zf < zMin) { zf = zMin; applyZoom(); dynFol = true; zSettleT = Math.max(zSettleT, 0.1); } }
   else if (dynFol && zf <= z0 + 0.02) { zf = zMin; applyZoom(); zSettleT = Math.max(zSettleT, 0.1); }   // während des Übergangs nicht einrasten, danach rastet zoomSettle scharf ein
 }
-function zoomBy(k, ax, ay, soft) { dynFol = false;   /* 31-PERF: Spieler zoomt selbst */ const lo = (tool ? zMin : zFar) /* 31-WUNSCH2: Bau-Schatten darf in die Umschau */ * (soft ? 0.88 : 1), hi = ZMAX * (soft ? 1.1 : 1); zf = clamp(zf * k, lo, hi); applyZoom(ax, ay); zSettleT = 0.22; }
+let zDir = 0;   /* 49-FERN: letzte Zoom-Richtung */
+function zoomBy(k, ax, ay, soft) { if (k !== 1) zDir = k > 1 ? 1 : -1; dynFol = false;   /* 31-PERF: Spieler zoomt selbst */ const lo = (tool ? zMin : zFar) /* 31-WUNSCH2: Bau-Schatten darf in die Umschau */ * (soft ? 0.88 : 1), hi = ZMAX * (soft ? 1.1 : 1); zf = clamp(zf * k, lo, hi); applyZoom(ax, ay); zSettleT = 0.22; }
 function applyZoom(ax, ay) { const sw = innerWidth, sh = innerHeight; if (ax === undefined) { ax = sw / 2; ay = sh / 2; } const wx = cam.x + ax / SCALE, wy = cam.y + ay / SCALE, ns = clamp(zf, (tool ? zMin : zFar) /* 31-WUNSCH2 */ * 0.88, ZMAX * 1.1); if (ns === SCALE) return; if (ns < zMin || OVR) { zfApply(ns, ax, ay, wx, wy); return; } SCALE = ns; const nVW = Math.ceil(sw / SCALE), nVH = Math.ceil(sh / SCALE); if (nVW !== VW || nVH !== VH) { const s = SCALE; VW = -1; zfApply(s, ax, ay, wx, wy); return; } cvs.style.width = VW * SCALE + 'px'; cvs.style.height = VH * SCALE + 'px'; cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; clampCam(); }
 function zfApply(s, ax, ay, wx, wy) {
   const sw = innerWidth, sh = innerHeight; SCALE = s;
@@ -748,20 +749,20 @@ function zfApply(s, ax, ay, wx, wy) {
 // Darum das alte Bild vorher sichern und sofort wieder hineinzeichnen (gestreckt als Rand, darüber pixelgenau an der neuen Kamera) – kein Schwarz mehr.
 // 49-FERN: Das alte Bild liegt beim Überblenden immer deckungsgleich über dem neuen (gleicher Welt-Punkt an gleicher Stelle), auch während weiter gezoomt oder geschoben wird.
 let oldHD = null, oldCv = null, oldX = null, oldW = 0, oldH = 0, oldP = null; const bildS = { x: 0, y: 0, s: 0, m: 1 };   // bildS: Kamera, Zoom und Welt-Punkte je Leinwand-Punkt des zuletzt gezeichneten Bildes
-function bildMerk() { const weit = OVR && MI.stufe !== 1; bildS.x = weit ? cam.x : Math.round(cam.x); bildS.y = weit ? cam.y : Math.round(cam.y); bildS.s = SCALE; bildS.m = weit ? innerWidth / SCALE / cvs.width : 1; }
+function bildMerk(aus) { const weit = OVR && MI.stufe !== 1; bildS.x = weit ? cam.x : Math.round(cam.x); bildS.y = weit ? cam.y : Math.round(cam.y); bildS.s = SCALE; bildS.m = weit ? innerWidth / SCALE / cvs.width : 1; bildS.echt = !aus; }
 function keepOld(ov) { const w = cvs.width, h = cvs.height; if ((OVR && !ov) || w < 2 || h < 2 || w > 4096 || h > 4096 || !bildS.s) return false; try { if (!oldCv) { oldCv = document.createElement('canvas'); oldX = oldCv.getContext('2d'); } if (oldCv.width < w || oldCv.height < h) { oldCv.width = Math.max(oldCv.width, w); oldCv.height = Math.max(oldCv.height, h); } oldX.clearRect(0, 0, w, h); oldX.drawImage(cvs, 0, 0); { const nc = !ov && window.NAH && NAH.leinwand; oldHD = nc ? nc : null; }   /* 34-HD */ oldW = w; oldH = h; oldP = Object.assign({}, bildS); return true; } catch (e) { return false; } }
 let fdCv = null, fdP = null, fdT = 0; const FDMS = 320;   // 28-FLACKERN: Überblend-Leinwand (nur beim Wechsel Übersicht ↔ Pixelbild)
-function fadeOld() { try { if (!fdCv) { fdCv = document.createElement('canvas'); fdCv.id = 'game-fade'; fdCv.style.cssText = 'position:fixed;left:0;top:0;transform-origin:0 0;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges;opacity:0'; cvs.after(fdCv); }
+function fadeOld() { if (!oldP.echt) { oldHD = null; return; }   /* noch kein echtes Bild dazwischen (Doppel-Sprung) */ try { if (!fdCv) { fdCv = document.createElement('canvas'); fdCv.id = 'game-fade'; fdCv.style.cssText = 'position:fixed;left:0;top:0;transform-origin:0 0;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges;opacity:0'; cvs.after(fdCv); }
   const hk = oldHD ? Math.max(1, Math.round(oldHD.width / oldW)) : 1; fdCv.width = oldW * hk; fdCv.height = oldH * hk; const g = fdCv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(oldCv, 0, 0, oldW, oldH, 0, 0, oldW * hk, oldH * hk); if (oldHD) g.drawImage(oldHD, 0, 0); oldHD = null; /* 34-HD: Übergang in die Übersicht blendet vom feinen Bild aus */ fdP = { x: oldP.x, y: oldP.y, m: oldP.m / hk }; fdT = performance.now(); fdCv.style.display = ''; fadeStep(); } catch (e) { fdP = null; } }
 function fadeStep() { if (!fdP) return; const q = (performance.now() - fdT) / FDMS; if (q >= 1) { fdP = null; fdCv.style.display = 'none'; fdCv.width = fdCv.height = 1; return; } const k = fdP.m * SCALE, weit = OVR && MI.stufe !== 1, cx = weit ? cam.x : Math.round(cam.x), cy = weit ? cam.y : Math.round(cam.y); fdCv.style.transform = 'translate(' + (fdP.x - cx) * SCALE + 'px,' + (fdP.y - cy) * SCALE + 'px) scale(' + k + ')'; fdCv.style.opacity = (1 - q * q * (3 - 2 * q)).toFixed(3); }
-function putOld() { try { const c = cvs.getContext('2d'), weit = OVR && MI.stufe !== 1, m = weit ? innerWidth / SCALE / cvs.width : 1, k = oldP.m / m, cx = weit ? cam.x : Math.round(cam.x), cy = weit ? cam.y : Math.round(cam.y); c.imageSmoothingEnabled = false; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.drawImage(oldCv, 0, 0, oldW, oldH, 0, 0, weit ? cvs.width : VW, weit ? cvs.height : VH); c.drawImage(oldCv, 0, 0, oldW, oldH, Math.round((oldP.x - cx) / m), Math.round((oldP.y - cy) / m), Math.ceil(oldW * k), Math.ceil(oldH * k)); } catch (e) { /* egal */ } }
+function putOld() { try { const c = cvs.getContext('2d'), weit = OVR && MI.stufe !== 1, m = weit ? innerWidth / SCALE / cvs.width : 1, k = oldP.m / m, cx = weit ? cam.x : Math.round(cam.x), cy = weit ? cam.y : Math.round(cam.y); c.imageSmoothingEnabled = false; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.drawImage(oldCv, 0, 0, oldW, oldH, 0, 0, weit ? cvs.width : VW, weit ? cvs.height : VH); c.drawImage(oldCv, 0, 0, oldW, oldH, Math.round((oldP.x - cx) / m), Math.round((oldP.y - cy) / m), Math.ceil(oldW * k), Math.ceil(oldH * k)); bildMerk(true); } catch (e) { /* egal */ } }
 // nach der Geste: zurück in die Grenzen federn und auf scharfe Stufe (Vielfaches von 1/Gerätepixel) einrasten
 let cineOn = false, cineT = 0, cineZ0 = 1;   // 28-FLACKERN: cineZ0
 function zoomSettle(real) {
   if (cineOn) return;
   if (gest && gest.mode === 'pan2') return; if (zSettleT > 0) { zSettleT -= real; return; }
-  const q0 = Math.max(1, Math.round(devicePixelRatio || 1)), q = window.NAH && NAH.zTeiler ? q0 / NAH.zTeiler(zf) : q0, /* 34-HD/FEIN: am PC ab 4 gerade Stufen, mit 4-facher Feinheit ab 8 Viererstufen (jeder feine Punkt gleich groß) */ /* NAH: in der Nahansicht nur gerade Schritte – dann sind auch die halb so großen Detail-Pixel alle gleich groß und scharf */ tgt = clamp(Math.round(clamp(zf, zMin, ZMAX) * q) / q, Math.ceil(zMin * q) / q, ZMAX);
-  if (zf < zMin && !tool && zf >= zMin * 0.5 && zf * q0 >= 0.8) { const lo = Math.ceil(zMin * 0.5 * q0 - 1e-6) / q0, z = Math.max(lo, Math.round(zf * q0) / q0); if (Math.abs(z - zf) < 0.0005) return; zf += (z - zf) * Math.min(1, real * 9); if (Math.abs(z - zf) < 0.004) zf = z; applyZoom(zAx, zAy); return; }   /* 49-FERN: auch hier gleich große, scharfe Punkte */
+  const q0 = Math.max(1, Math.round(devicePixelRatio || 1)), q = window.NAH && NAH.zTeiler ? q0 / NAH.zTeiler(zf) : q0, /* 34-HD/FEIN: am PC ab 4 gerade Stufen, mit 4-facher Feinheit ab 8 Viererstufen (jeder feine Punkt gleich groß) */ /* NAH: in der Nahansicht nur gerade Schritte – dann sind auch die halb so großen Detail-Pixel alle gleich groß und scharf */ u0 = zf * q, r0 = Math.round(u0), rr = Math.abs(u0 - r0) < 0.12 || !zDir ? r0 : zDir > 0 ? Math.ceil(u0) : Math.floor(u0) /* 49-FERN: in Zoom-Richtung einrasten */, tgt = zDir < 0 && zf >= zMin && !tool && rr / q < zMin - 1e-6 && rr / q >= zMin * 0.5 ? rr / q : clamp(rr / q, Math.ceil(zMin * q - 1e-6) / q, ZMAX);
+  if (zf < zMin && !tool && zf >= zMin * 0.5 && zf * q0 >= 0.8) { const u = zf * q0, r = Math.round(u); let z = (Math.abs(u - r) < 0.12 ? r : zDir > 0 ? Math.ceil(u) : Math.floor(u)) / q0; if (z < zMin * 0.5) z = zMin * 0.495; if (Math.abs(z - zf) < 0.0005) return; zf += (z - zf) * Math.min(1, real * 9); if (Math.abs(z - zf) < 0.004) zf = z; applyZoom(zAx, zAy); return; }   /* 49-FERN: auch hier gleich große, scharfe Punkte; eingerastet wird in Zoom-Richtung, sonst käme man mit kleinen Schritten nie weiter */
   if (zf < zMin && !tool /* 31-WUNSCH2 */) { if (zf < zFar) { zf += (zFar - zf) * Math.min(1, real * 9); applyZoom(zAx, zAy); } return; }   // Übersicht: kein Einrasten
   if (Math.abs(tgt - zf) < 0.0005) return;
   zf += (tgt - zf) * Math.min(1, real * 9); if (Math.abs(tgt - zf) < 0.004) zf = tgt; applyZoom(zAx, zAy);
@@ -1061,9 +1062,10 @@ function frameLight() {
   return { dark, day, warm, rain, wet, wet0, sun, amb, lamp, emiK, sunI, exp: 1.2 + dark * 0.55 + wet * 0.15, ver: lightVer, snowL, snowF: snowSky };   // 28-WINTER: wet0 = echte Nässe (Pfützen), wet = auch Schnee-Himmel
 }
 // ---------- Übersicht: ganze Stadt aus einem Zwischenbild (nur bei Änderungen neu, in Scheiben), Leute als Punkte, Wolkenrand ----------
+let ovVor = 600;   /* 49-FERN */
 const OV = { cv: null, f: 0, y: 0, sig: '', ready: false, t: 0 };
 function ovWork(budget, O = OV) {
-  if (!O.cv) { O.f = N > 2.2e6 ? 3 : 2; O.ow = Math.ceil(W / O.f); O.oh = Math.ceil(H / O.f); O.cv = A.cv(O.ow, O.oh); O.x = O.cv.getContext('2d'); O.img = O.x.createImageData(O.ow, O.oh); O.d = new Uint32Array(O.img.data.buffer); }
+  if (!O.cv) { O.f = N > 7.5e6 ? 3 : 2;   /* 49-FERN: schärfer (vorher ab 2,2 Mio. Punkten nur jeder dritte) */ O.ow = Math.ceil(W / O.f); O.oh = Math.ceil(H / O.f); O.cv = A.cv(O.ow, O.oh); O.x = O.cv.getContext('2d'); O.img = O.x.createImageData(O.ow, O.oh); O.d = new Uint32Array(O.img.data.buffer); }
   const sig = F.ver + '|' + bakeVer + '|' + dlKey + '|' + (LIFT ? Math.floor(performance.now() / 250) : '') + '|' + (SIM.S.ring || 0);
   if (O.y === 0) { if (O.ready && O.sig === sig && performance.now() - O.t < 5000) return; O.sig = sig; O.dkB = F.dark; }   /* 28-FLACKERN: dkB */
   const t0 = performance.now(), f = O.f, ow = O.ow, oh = O.oh, D = O.d, amb = F.amb, sun = F.sun, ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = F.lamp / LSC, ie = F.emiK / ESC, ex = F.exp;
@@ -1102,12 +1104,12 @@ let CLV = null;
 function drawClouds(sw, sh, tk) {   // Wolken außerhalb der Karte, weicher Übergang am Rand; leicht bewegt
   const q = 4, w = Math.ceil(sw / q), h = Math.ceil(sh / q); if (!CLV || CLV.width !== w || CLV.height !== h) { CLV = A.cv(w, h); }
   const x = CLV.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h);
-  const day = F ? F.day : 1, base = day > 0.5 ? 'rgba(226,232,238,' : 'rgba(70,82,104,';
-  x.fillStyle = base + '0.55)'; x.fillRect(0, 0, w, h);
-  const pat = x.createPattern(cloudTex(), 'repeat'); x.save(); x.translate((tk * 3) % 128, (tk * 1.3) % 128); x.fillStyle = pat; x.globalAlpha = day > 0.5 ? 0.9 : 0.45; x.fillRect(-128, -128, w + 256, h + 256); x.restore();
+  const day = F ? F.day : 1, tp = window.GRAFIK36 && G36.teile.rand && F ? G36.sw.tp : null, tn = v => TM[Math.max(0, Math.min(8191, (v * F.exp * 1024) | 0))] | 0, base = tp ? 'rgba(' + tn(tp[0]) + ',' + tn(tp[1]) + ',' + tn(tp[2]) + ',' : day > 0.5 ? 'rgba(226,232,238,' : 'rgba(70,82,104,';   /* 49-FERN: gleiche Farbe wie der gezeichnete Kartenrand, kein heller Streifen am Abend */
+  x.fillStyle = base + (tp ? '1)' : '0.55)'); x.fillRect(0, 0, w, h);
+  const pat = x.createPattern(cloudTex(), 'repeat'); x.save(); x.translate((tk * 3) % 128, (tk * 1.3) % 128); x.fillStyle = pat; x.globalAlpha = tp ? 0.08 + day * 0.22 : day > 0.5 ? 0.9 : 0.45; x.fillRect(-128, -128, w + 256, h + 256); x.restore();
   // Karte freischneiden (Raute), Rand weich in 5 Stufen
   const P = (window.GRAFIK36 && G36.teile.rand ? [[0, 0], [W, 0], [W, H], [0, H]] : [[0, 0], [MW * 16, 0], [MW * 16, MH * 16], [0, MH * 16]].map(([a, b]) => toScreen(a, b, 0))).map(([sx, sy]) => { /* 48-FEHLER: der Rand der Karte ist gezeichnet, Wolken erst außerhalb des Bildes */ return [(sx - cam.x) * SCALE / q, (sy - cam.y) * SCALE / q]; }), cxm = (P[0][0] + P[2][0]) / 2, cym = (P[0][1] + P[2][1]) / 2;
-  x.globalCompositeOperation = 'destination-out';
+  x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000';   /* 49-FERN: vorher mit halb durchsichtiger Farbe geschnitten – über der ganzen Stadt blieb ein weißer Schleier */
   for (let k = 0; k < 5; k++) { const sc = 1.02 - k * 0.035; x.globalAlpha = k === 4 ? 1 : 0.3; x.beginPath(); P.forEach(([a, b], i) => { const X = cxm + (a - cxm) * sc, Y = cym + (b - cym) * sc; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.closePath(); x.fill(); }
   x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
   ctx.imageSmoothingEnabled = true; ctx.drawImage(CLV, 0, 0, w, h, 0, 0, w * q, h * q);
@@ -1194,9 +1196,11 @@ function miBew(cx, cy) {
     let L = []; try { sammleBew(SIM.S, cx, cy, false, true); } finally { const Q = RQ; RQ = null; if (Q) L = Q.fertig(); }
     const malt = []; for (const o of L) { if (o.art === 3) continue; let u0 = o.u0, u1 = o.u1, v0 = o.v0, v1 = o.v1; if (o.art === 2) { const e = o.e, X = OX + e.x - e.y + 3 - cx, Y = OY + (e.x + e.y - 3) / 2 - (e.lift || 0) - cy, sp = e._spr, hw = (sp ? Math.max(sp.ax, sp.w - sp.ax) : 14) + 4; u0 = X - hw; u1 = X + hw; v0 = Y - (sp ? sp.ay : 30) - 3; v1 = Y + 6; }
       const x0 = Math.max(0, Math.floor(u0) >> 3), x1 = Math.min(tw - 1, Math.floor(u1) >> 3), y0 = Math.max(0, Math.floor(v0) >> 3), y1 = Math.min(th - 1, Math.floor(v1) >> 3); if (x0 > x1 || y0 > y1) continue; malt.push(o); for (let y = y0; y <= y1; y++) TL.fill(1, y * tw + x0, y * tw + x1 + 1); }
+    const rauch = window.GRAFIK36 && G36.weltAn(); if (rauch) for (const p of vparts) { if (p.k !== 'smoke' || p.fog) continue; const X = OX + p.x - p.y - cx, Y = OY + (p.x + p.y) / 2 - p.z - cy, x0 = Math.max(0, Math.floor(X - 12) >> 3), x1 = Math.min(tw - 1, Math.floor(X + 12) >> 3), y0 = Math.max(0, Math.floor(Y - 11) >> 3), y1 = Math.min(th - 1, Math.floor(Y + 11) >> 3); if (x0 <= x1) for (let y = y0; y <= y1; y++) TL.fill(1, y * tw + x0, y * tw + x1 + 1); }
     for (let y = 0; y < th; y++) { const r = y * tw; for (let x = 0; x < tw; x++) { if (!TL[r + x]) continue; let e = x; while (e < tw && TL[r + e]) e++; T.push(x * 8, y * 8, Math.min(vw, e * 8), Math.min(vh, y * 8 + 8)); x = e; } }
     if (!T.length) return; worldPass(cx, cy, MI.v ? MI.v.Tm : SIM.clockT, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], T);
     for (let q = 0; q < T.length; q += 4) for (let y = T[q + 1]; y < T[q + 3]; y++) { const p = y * vw + T[q], e = y * vw + T[q + 2]; B.sr.set(B.r.subarray(p, e), p); B.sg.set(B.g.subarray(p, e), p); B.sb.set(B.b.subarray(p, e), p); }
+    if (rauch) G36.welt({ fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, F, vparts, toScreen });   /* Schornstein-Rauch wie nah, unter Figuren und Autos */
     B.n = malt.length; for (const o of malt) { if (o.art === 2) drawChar(o.e, cx, cy); else if (o.art === 0) drawSpriteFast(o.sp, o.bx, o.by, cx, cy, o.occ); else drawSpriteLit(o.sp, o.bx, o.by, o.alpha, cx, cy, o.occ); } });
   const r = B.r, g = B.g, b = B.b, sr = B.sr, sg = B.sg, sb = B.sb;
   for (let q = 0; q < T.length; q += 4) for (let y = T[q + 1]; y < T[q + 3]; y++) { const dy = ((y + cy) & 3) << 2; for (let o = y * vw + T[q], x = T[q] + cx, e = y * vw + T[q + 2]; o < e; o++, x++) { if (r[o] === sr[o] && g[o] === sg[o] && b[o] === sb[o]) continue;
@@ -1219,11 +1223,11 @@ function miVig() { const k = 0.5 + F.dark * 0.5, key = Math.round(k * 40); if (M
 const miStufe = () => SCALE >= zMin * 0.5;
 function ovGroesse() { const sw = innerWidth, sh = innerHeight; if (miStufe()) { const z = zMin * 0.5, w = Math.ceil(sw / z) + 2, h = Math.ceil(sh / z) + 2, neu = Math.abs(cvs.width - w) > 1 || Math.abs(cvs.height - h) > 1 || MI.stufe !== 1; if (neu) { cvs.width = w; cvs.height = h; ovKey = ''; } MI.stufe = 1;
     const st = cvs.style, a = w * SCALE + 'px', b = h * SCALE + 'px', ir = SCALE * (devicePixelRatio || 1) < 0.99 ? 'auto' : ''; if (st.width !== a) st.width = a; if (st.height !== b) st.height = b; if (MI.ir !== ir) { MI.ir = ir; st.imageRendering = ir; } return neu; }
-  const co = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), d = Math.min(1, Math.sqrt((co ? 180000 : 520000) / (sw * sh))), w = Math.round(sw * d), h = Math.round(sh * d), neu = cvs.width !== w || cvs.height !== h || MI.stufe !== 2; if (neu) { cvs.width = w; cvs.height = h; ovKey = ''; } MI.stufe = 2; if (MI.ir) { MI.ir = ''; cvs.style.imageRendering = ''; } const a = sw + 'px', b = sh + 'px'; if (cvs.style.width !== a) cvs.style.width = a; if (cvs.style.height !== b) cvs.style.height = b; return neu; }
+  const co = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), d = Math.min(1, Math.sqrt((co ? 420000 : 1000000) / (sw * sh))), w = Math.round(sw * d), h = Math.round(sh * d), neu = cvs.width !== w || cvs.height !== h || MI.stufe !== 2; if (neu) { cvs.width = w; cvs.height = h; ovKey = ''; } MI.stufe = 2; if (MI.ir) { MI.ir = ''; cvs.style.imageRendering = ''; } const a = sw + 'px', b = sh + 'px'; if (cvs.style.width !== a) cvs.style.width = a; if (cvs.style.height !== b) cvs.style.height = b; return neu; }
 function renderMitte(real) {
   MI.fT = 0; const sw = innerWidth, sh = innerHeight, tk = SIM.clockT, co = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), cx = Math.round(cam.x), cy = Math.round(cam.y), t0 = performance.now();
   const V = miSicht(), n0 = MI.v; if (MI.v && MI.v.dk != null && Math.abs(MI.v.dk - F.dark) > 0.08) { MI.v = null; MI.job = null; }   /* ganz anderes Licht: nie zeigen */
-  miWork(miIn(MI.v && MI.v.R, V, 0) ? (co ? 3 : 5) : co ? 14 : 24); const deckt = miIn(MI.v && MI.v.R, V, 0);
+  miWork(miIn(MI.v && MI.v.R, V, 0) ? (co ? 3 : 5) : co ? 20 : 26); const deckt = miIn(MI.v && MI.v.R, V, 0);
   if (!deckt || !OV.ready) { ovWork(OV.ready ? 2 : 8, OV); ovFresh(OV); } else ovWork(1.5, OV);   /* grobes Bild als Unterlage und für ganz weit draußen */
   const t1 = performance.now(), k = cx + ',' + cy + ',' + SCALE.toFixed(4) + (ghost ? ',' + ghost.x + ',' + ghost.y + ',' + SIM.rot : ''), neuB = t1 - MI.tB > (co ? 45 : 22) && !(paused && MI.bew && MI.bew.cx === cx && MI.bew.cy === cy && t1 - MI.tB < 250);
   if (!neuB && k === ovKey && n0 === MI.v) return; const camMoved = k !== ovKey; ovKey = k;
@@ -1917,13 +1921,14 @@ function frameIn(ts) {
   nah47Step(real);   /* 47-NAH+ */
   zoomSettle(real);
   if (snapT > 0) snapT -= real;
-  { const t1 = performance.now(); if (!OVR) emitters(paused || uiHold ? 0 : real * S.speed);   // Übersicht: keine Rauch-/Funken-Erzeugung
+  { const t1 = performance.now(); if (!OVR || miStufe()) emitters(paused || uiHold ? 0 : real * S.speed);   // weite Übersicht: keine Rauch-/Funken-Erzeugung
   const t2 = performance.now(); flushDirty(); VIEW.tFD = performance.now() - t2;   /* 31-PERF: Dauer Sim-/Spieler-Änderungen dieses Bildes (Prüfskripte) */ PROF.emit = (PROF.emit || 0) * 0.95 + (performance.now() - t1) * 0.05; }
   ZSQ.length = 0;   // ZOOMSCHARF
   if (OVR && BMB.size) bmFlush();   // 32-FERN: Bau-Momente, die beim Hinauszoomen noch liefen, abschließen (Haus wird im nächsten Bild gebacken)
   const tr = performance.now(); let tn = tr, bildR = real; const ruht = ruhBild(ts); if (ruht) ruhR += real; else { bildR = Math.min(0.1, real + ruhR); ruhR = 0; }
   const malen = () => { if (OVR) renderOverview(bildR); else render(bildR);
     tn = performance.now(); if (window.NAH) { if (!OVR) vorTief(true, Math.round(cam.x), Math.round(cam.y)); try { NAH.frame(OVR ? null : NAPI, bildR); } finally { vorTief(false); } } };
+  if (!OVR && ovVor > 0 && --ovVor % 6 === 0 && ts0 > 9000 && !OV.ready && !(VIEW.bakeQ > 0)) { ovWork(2.5, OV); if (!OV.ready) ovVor += 6; }   /* 49-FERN: das weite Bild einmal in Ruhe vorbereiten */
   if (!OVR && MI.v && performance.now() - MI.tB > 15000) MI.v = MI.b = MI.job = MI.bew = MI.du = null;   /* 49-FERN: länger nah – Speicher der mittleren Stufe frei */
   if (ruht) { /* Akku: letztes Bild bleibt stehen */ } else if (window.FOTO && FOTO.zeit != null) FOTO.mitZeit(malen); /* 34-HD: andere Tageszeit nur für dieses Bild, der Spielstand bleibt */ else malen();   // NAH: feine Detail-Ebene über dem Bild (js/nahdetail.js)
   if (!ruht) bildMerk(); fadeStep();   /* 49-FERN */
@@ -2165,6 +2170,7 @@ const VIEW = window.VIEW = {
   requal() { if (FOTOR) return; /* 34-HD */ const b47 = zoomLimits(); if (zf && zf === z47) zf = z47 = start47(b47); /* 47-MASS */ zf = clamp(zf || SCALE, zMin, ZMAX); applyZoom(); },
   dynRes(l) { l = Math.max(0, l | 0); if (l === dynL) return; dynL = l; zoomLimits(); },   // 31-PERF: Stufe der dynamischen Auflösung (grafik.js)
   fa31() { return { used: FA.used, mb: +(FA.used * 4 / 1048576).toFixed(1), sprites: FA.all.size, n: FA.n, stale: FA.stale, ev: FA.ev, lights: LIGHTS.length, lgrBusy: !!LGN }; },   // 31-PERF3: Figuren-Atlas (Prüfskripte)
+  mi49: () => MI.ms,   /* 49-FERN: Zeiten der mittleren Stufe (Prüfskripte) */
   dynInfo() { const q = Math.max(1, Math.round(devicePixelRatio || 1)), s0 = Math.ceil(zMin1 * q - 1e-6) / q, s = l => s0 + l / q; return { lvl: dynL, ovr: OVR, scale: SCALE, zMin, zMin1, atLimit: !OVR && !cineOn && SCALE <= Math.ceil(zMin * q - 1e-6) / q + 0.5 / q, canDown: (s0 / s(dynL + 1)) ** 2 >= 0.6, ratioUp: dynL ? (s(dynL - 1) / s(dynL)) ** 2 : 1 }; },   // GRAFIK: Stufe gewechselt → Zoom-Grenze neu
   lift(a, fn) {   // GEBIET: Gebiet gekauft → Nebel hebt sich (3,5 s), Gebiet neu backen; fn = Kauf selbst (z. B. alter Ring über G.expand)
     const from = LKM.slice(); if (fn) fn(); bakeLock(); const to = LKM.slice(); LKM.set(from);
