@@ -433,14 +433,15 @@ body.sl-urgent #kpost{border-color:#f08a2a!important;box-shadow:0 0 0 2px #f08a2
   }
   let symHits = [];
   function draw() {
-    const V = G.view, game = $('game'); if (!V || !game) return; const VW = V.VW, VH = V.VH, ovr = Math.abs(game.width - VW) > 1 || Math.abs(game.height - VH) > 1;
+    const V = G.view, game = $('game'); if (!V || !game) return; const VW = V.VW, VH = V.VH, ovr = Math.abs(game.width - VW) > 1 || Math.abs(game.height - VH) > 1 || !!(window.VIEW && VIEW.fern);
     if (ovr || document.body.classList.contains('kregie')) { if (cv.style.display !== 'none') cv.style.display = 'none'; symHits = []; return; } if (cv.style.display === 'none') cv.style.display = '';
     const nah = $('nah'); K = nah && nah.style.display !== 'none' && nah.width >= VW * 1.9 ? 2 : 1;
     if (cv.width !== VW * K || cv.height !== VH * K) { cv.width = VW * K; cv.height = VH * K; } if (cv.style.width !== game.style.width) cv.style.width = game.style.width; if (cv.style.height !== game.style.height) cv.style.height = game.style.height;
     const x = cx; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cv.width, cv.height); x.imageSmoothingEnabled = false; x.globalAlpha = 1;
     symHits = []; if (!RUN.length) return;
     occT -= 1; if (occT <= 0 || !HMr) { occT = 120; buildOccl(); } if (++hcT > 20 || HC.size > 400) { hcT = 0; HC.clear(); }
-    const cam = V.cam, ox = Math.round(cam.x), oy = Math.round(cam.y), ts = V.toScreen, u = unit(), s = u * K, lt = lightRGB(), g = { x, col: colFn(lt), a: 1 }, dark = SIM.dayLight().dark;
+    const cam = V.cam, ox = cv._cx = Math.floor(cam.x), oy = cv._cy = Math.floor(cam.y) /* 61-KAMERA */, ts = V.toScreen, u = unit(), s = u * K, lt = lightRGB(), g = { x, col: colFn(lt), a: 1 }, dark = SIM.dayLight().dark;
+    if (window.VIEW && VIEW.versatz) VIEW.versatz(cv);   /* 61-KAMERA */
     const scr = (wx, wy, wz) => { const [a, b] = ts(wx, wy, wz || 0); return [(a - ox) * K, (b - oy) * K]; };
     const vis = (X, Y, m) => X > -m && Y > -m && X < cv.width + m && Y < cv.height + m;
     const list = []; SL2MOD = [];   // STADTLEBEN2 S2
