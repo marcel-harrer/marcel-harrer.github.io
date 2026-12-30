@@ -266,7 +266,7 @@ function draw(Q) {
   // 3) Kacheln: Platz zuteilen, geänderte hochladen (höchstens ein paar je Bild – der Rest zeigt so lange das normale Bild)
   flat0(); frameN++; let ups = 0, vsum = 0; const L = R.L, nl = R.nl, upMax = coarse() ? 8 : 24, t = Q.t, mb = MAPB;
   for (let k = 0; k < need; k++) { const c = VT[k], li = c ? c._gl : undefined; if (li !== undefined && li < nl && L[li] && L[li].c === c) L[li].last = frameN; }   /* sichtbare Kacheln zuerst als gebraucht merken – nie eine sichtbare verdrängen */
-  for (let k = 0; k < need; k++) { const c = VT[k], m = k * 4; mb[m + 2] = 0; if (!c || !c.t0 || !c.rgb) continue; vsum += c.v;
+  for (let k = 0; k < need; k++) { const c = VT[k], m = k * 4; mb[m + 2] = 0; if (!c || !c.an || !c.rgb) continue; vsum += c.v;
     let li = c._gl; let e = li !== undefined && li < nl ? L[li] : null;
     if (!e || e.c !== c) { if (ups >= upMax) continue; li = -1; let old = -1, ot = frameN;
       for (let q = 0; q < nl; q++) { const o = L[q]; if (!o) { li = q; break; } if (o.last < ot) { ot = o.last; old = q; } }
@@ -277,7 +277,7 @@ function draw(Q) {
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, R.C.tCR); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, li, CD, CD, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(c.rgb.buffer, c.rgb.byteOffset, CD * CD * 4));
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, R.C.tCS); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, li, CD, CD, 1, gl.RG, gl.UNSIGNED_BYTE, new Uint8Array(c.sh.buffer, c.sh.byteOffset, CD * CD * 2));
         if (c.emi) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, R.C.tCE); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, li, CD, CD, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(c.emi.buffer, c.emi.byteOffset, CD * CD * 4)); } } }
-    const age = t - c.t0; mb[m] = li & 255; mb[m + 1] = li >> 8; mb[m + 2] = age >= 260 ? 255 : Math.max(8, (age / 260 * 255) | 0); mb[m + 3] = e.emi ? 255 : 0; }
+    const age = t - c.zs; mb[m] = li & 255; mb[m + 1] = li >> 8; mb[m + 2] = age >= 120 ? 255 : Math.max(8, (age / 120 * 255) | 0); mb[m + 3] = e.emi ? 255 : 0; }
   ST.chunksUp += ups; upAll(R.M.tMAP, mb.subarray(0, need * 4), vtW, vtH); const t1 = performance.now(); ST.tC = ST.tC * 0.9 + (t1 - t0) * 0.1;
   // 4) Durchgang A: nur wenn Kamera, Licht oder eine Kachel/Welt sich geändert hat (Welt-Ausschnitt zur Sicherheit spätestens jedes 30. Bild neu)
   const amb = F.amb, sun = F.sun, il = F.lamp / P.LSC, ie = F.emiK / P.ESC, night = F.dark, ex = F.exp, okv = WS.ok || WS.ver, sl = Q.sl, SNA = P.SNA || [0, 0, 0], SUN = (window.WART && WART.SUN) || [0, 0, 1];
