@@ -10,15 +10,14 @@ const STEIG = [0, 1 / 8, 1 / 6, 1 / 4, 1 / 3, 1 / 2, 1, 2, 3, 4, 1e9];
 let C = new WeakMap(), sk = '';
 const lauf = () => { const S = A.SUN; return (S[1] - S[0]) / S[2]; };   // Bildpunkte nach rechts je Höhe
 
-// Verdicken (an = 1) bzw. Abtragen (an = 0) entlang (2, dy) um n Schritte; Abtragen = Verdicken des Gegenteils
-function lauf1(M, w, h, dy, n, an) {
-  const O = new Uint8Array(w * h), D = new Uint8Array(w * h), y0 = dy > 0 ? 0 : h - 1, st = dy > 0 ? 1 : -1;
-  for (let y = y0; y >= 0 && y < h; y += st) { const p = y - dy, ok = p >= 0 && p < h;
-    for (let x = 0; x < w; x++) { const i = y * w + x; let v; if (M[i] === an) v = 0; else { v = ok && x >= 2 ? D[p * w + x - 2] + 1 : 99; if (v > 99) v = 99; } D[i] = v; O[i] = v <= n ? an : 1 - an; } }
-  return O; }
-// Raute (Spielfeld-Quadrat) der Kantenlänge n; mittig, damit nichts wandert: erst nach vorn, dann nach hinten
-function raute(M, w, h, n, an) { const spiegel = Q => { const O = new Uint8Array(Q.length); for (let i = 0, j = Q.length - 1; j >= 0; i++, j--) O[i] = Q[j]; return O; };
-  let Q = M; Q = lauf1(Q, w, h, 1, n, an); Q = lauf1(Q, w, h, -1, n, an); Q = spiegel(Q); Q = lauf1(Q, w, h, 1, n, an); Q = lauf1(Q, w, h, -1, n, an); return spiegel(Q); }
+// Verdicken (an = 1) bzw. Abtragen (an = 0) entlang (2·sx, sy) um n Schritte, Ergebnis in M. D = Abstand zum letzten Treffer
+let D = new Uint8Array(0);
+function strecke(M, w, h, sx, sy, n, an) {
+  if (D.length < w * h) D = new Uint8Array(w * h); const Q = D, aus = 1 - an, v0 = -sy * w - 2 * sx, xa = sx > 0 ? 0 : w - 1;
+  for (let k = 0, y = sy > 0 ? 0 : h - 1; k < h; k++, y += sy) { const o = y * w;
+    for (let c = 0, i = o + xa; c < w; c++, i += sx) { if (M[i] === an) Q[i] = 0; else { const v = k && c > 1 ? Q[i + v0] + 1 : 99; if (v <= n) { Q[i] = v; M[i] = an; } else Q[i] = 99; } } } }
+// Raute (Spielfeld-Quadrat) der Kantenlänge 2·n: vor und zurück entlang beider Spielfeld-Achsen
+function raute(M, w, h, n, an) { strecke(M, w, h, 1, 1, n, an); strecke(M, w, h, 1, -1, n, an); strecke(M, w, h, -1, -1, n, an); strecke(M, w, h, -1, 1, n, an); }
 
 // Umrisse (außen und Löcher) als geschlossene Punktfolgen auf den Gitterecken
 function umrisse(M, w, h) {
@@ -52,18 +51,18 @@ function einrasten(V, tol) {
   for (let i = 0; i < n; i++) { const a = E[(i + n - 1) % n], b = E[i], c = a.ux * b.uy - a.uy * b.ux; if (Math.abs(c) < 0.03) return null; const t = ((b.x - a.x) * b.uy - (b.y - a.y) * b.ux) / c, x = a.x + a.ux * t, y = a.y + a.uy * t;
     const ex = a.x + a.ux * a.l / 2, ey = a.y + a.uy * a.l / 2, gx = b.x - b.ux * b.l / 2, gy = b.y - b.uy * b.l / 2; if (Math.hypot(x - (ex + gx) / 2, y - (ey + gy) / 2) > tol * 6) return null; O.push([x, y]); }
   return O; }
-// Vielecke füllen (gerade/ungerade), f = feine Punkte je Einheit
-function fuellen(PS, w, h, f) { const O = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) { const yy = (y + 0.5) / f, X = []; for (const P of PS) for (let i = 0, n = P.length; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; if ((a[1] <= yy) !== (b[1] <= yy)) X.push(a[0] + (yy - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); }
-    if (!X.length) continue; X.sort((p, q) => p - q); for (let k = 0; k + 1 < X.length; k += 2) { const x0 = Math.max(0, Math.ceil(X[k] * f - 0.5 - 1e-6)), x1 = Math.min(w, Math.ceil(X[k + 1] * f - 0.5 - 1e-6)); if (x1 > x0) O.fill(1, y * w + x0, y * w + x1); } }
-  return O; }
+// Vielecke füllen (gerade/ungerade), 4 feine Punkte je Bildpunkt, gleich als Bits in B (w×h Bildpunkte)
+function fuellen(PS, B, w, h) { const f = 4 / R, w4 = w * 4, X = [];
+  for (let y = 0; y < h * 4; y++) { const yy = (y + 0.5) / f, o = (y >> 2) * w, z = (y & 3) << 2; X.length = 0;
+    for (const P of PS) for (let i = 0, n = P.length, a = P[n - 1]; i < n; i++) { const b = P[i]; if ((a[1] <= yy) !== (b[1] <= yy)) X.push(a[0] + (yy - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); a = b; }
+    if (!X.length) continue; X.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < X.length; k += 2) { const x1 = Math.min(w4, Math.ceil(X[k + 1] * f - 0.5 - 1e-6)); for (let x = Math.max(0, Math.ceil(X[k] * f - 0.5 - 1e-6)); x < x1;) { if (!(x & 3) && x + 4 <= x1) { B[o + (x >> 2)] |= 15 << z; x += 4; } else { B[o + (x >> 2)] |= 1 << (z | (x & 3)); x++; } } } } }
 
 // Eine Lage (Liste Z: Mitte x, Mitte y, Länge) → beruhigte Vielecke in Rechen-Punkten
-function lage(Z, x0, y0, w2, h2, gr, zu) { let M = new Uint8Array(w2 * h2);
+function lage(Z, x0, y0, w2, h2, gr) { const M = new Uint8Array(w2 * h2);
   // jede Zelle wird waagrecht so weit gezogen, wie sie hoch ist (ab ihrer Mitte: auf der Sonnenseite kein dunkler Saum)
   for (let k = 0; k < Z.length; k += 3) { const cx = (Z[k] - x0) * R, cy = (Z[k + 1] - y0) * R, l = Z[k + 2] * R; for (let y = Math.floor(cy - R); y < cy + R; y++) { const b = (R - Math.abs(y + 0.5 - cy)) * 2; if (b <= 0) continue; const a = Math.round(cx + Math.min(0, l) - (l < 0 ? b : 0)), e = Math.round(cx + Math.max(0, l) + (l < 0 ? 0 : b)); M.fill(1, y * w2 + a, y * w2 + e); } }
-  if (gr > 14) { M = raute(M, w2, h2, zu, 1); M = raute(M, w2, h2, zu, 0);            // Lücken zu (Latten → Band)
-    M = raute(M, w2, h2, 1, 0); M = raute(M, w2, h2, 1, 1); }                         // Nasen weg
+  if (gr > 14) { raute(M, w2, h2, 1, 1); raute(M, w2, h2, 2, 0); raute(M, w2, h2, 1, 1); }   // Lücken zu (Latten → Band), dann Nasen weg
   const tol = (gr < 30 ? 1.1 : gr < 70 ? 1.5 : 2) * R, PS = [];
   for (const U of umrisse(M, w2, h2)) { const f = Math.abs(flaeche(U)); if (f < 10 * R * R) continue; const V = ecken(U, tol); if (V.length < 3) continue; const E = einrasten(V, tol); PS.push(E && Math.abs(Math.abs(flaeche(E)) - f) < f * 0.2 + 30 ? E : V); }
   return PS; }
@@ -73,7 +72,7 @@ function bauen(sp) {
   if (x1 < x0) return null;
   x0 = Math.floor(x0) - 10; y0 = Math.floor(y0) - 8; x1 = Math.ceil(x1) + 10; y1 = Math.ceil(y1) + 8; const w = x1 - x0, h = y1 - y0, gr = Math.min(w - 20, (h - 16) * 2), B = new Uint16Array(w * h);
   // hohe Teile (Haus, Mast, Baum) und niedrige (Zaun, Hecke, Beet) getrennt: sonst verschmilzt der Vorgarten zu einem dunklen Fleck
-  for (let q = 0; q < 2; q++) if (Z[q].length) { const F = fuellen(lage(Z[q], x0, y0, w * R, h * R, gr, 1), w * 4, h * 4, 4 / R); for (let y = 0; y < h * 4; y++) for (let x = 0, i = y * w * 4; x < w * 4; x++, i++) if (F[i]) B[(y >> 2) * w + (x >> 2)] |= 1 << (((y & 3) << 2) | (x & 3)); }
+  for (const z of Z) if (z.length) fuellen(lage(z, x0, y0, w * R, h * R, gr), B, w, h);
   return { x: x0, y: y0, w, h, B }; }
 
 const S57 = window.SCHATTEN57 = { ms: 0, n: 0,
