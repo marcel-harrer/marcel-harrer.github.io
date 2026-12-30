@@ -147,7 +147,7 @@ const ROSA = lin('#f2a6bc'), ROSAD = lin('#d67892'), MINZ = lin('#9adcc4'), MINZ
 const inCandy = (o, u, vv) => { const r = vv % 2.6; if (r < 0.45) { o.c = mulc(lin('#e0d0c0'), 0.9); o.e = null; return; } const k = u % 1.7; if (k > 1.3 || r > 2.3) return;
   if (r > 1.9) { o.c = pick(Math.floor(u / 1.7), [ROSAD, MINZD, P.gold, ROSAD]); o.e = E(o.c, 0.3); o.sp = 0.6; return; } o.c = mixc(lin('#e8f0f4'), pick(Math.floor(u * 2.5) + Math.floor(vv * 2.5) * 3, CANDY), 0.75); o.e = E(o.c, 0.55); o.sp = 0.8; };
 // Popcorn-Kessel im Fenster (Glaskasten mit Kessel, Popcorn-Haufen)
-const inPop = (o, u, vv, w, h) => { const cx = w / 2; if (vv < h * 0.5) { const top = h * 0.5 - Math.abs(u - cx) * 0.35 - 0.4 + Math.sin(u * 5) * 0.25; if (vv < top) { o.c = mixc(POPC, lin('#f0c060'), hash(Math.floor(u * 3), Math.floor(vv * 3), 3201) * 0.5); o.e = E(lin('#ffd070'), 0.6); return; } }
+const inPop = (o, u, vv, w, h) => { const cx = w / 2; if (vv < h * 0.5) { const top = h * 0.5 - Math.abs(u - cx) * 0.35 - 0.4 + Math.sin(u * 5) * 0.25; if (vv < top) { o.c = mixc(POPC, lin('#f0c060'), KORN(u * 3, vv * 3, 3201) * 0.5); o.e = E(lin('#ffd070'), 0.6); return; } }
   if (Math.hypot((u - cx) / 1.3, vv - h * 0.7) < 1.1) { o.c = P.chrom; o.sp = 0.9; o.e = E(P.warm, 0.3); return; } if (Math.abs(u - cx) < 0.2 && vv > h * 0.75) { o.c = P.chrom; return; } };
 // Lutscher (Spirale, beidseitig) auf Stiel; z = Mitte der Scheibe
 function lolli(m, cx, cy, z, r, c1, c2, stick) { if (stick) TUBE(m, [cx, cy, 0], [cx, cy, z - r], 0.3, P.weiss, 0.3);

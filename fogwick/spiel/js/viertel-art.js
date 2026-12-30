@@ -66,9 +66,9 @@ function schild(m, v, st) {
       zyl(m, px, py, 4.2, 0, 1.3, (o, u, vv) => { o.c = mulc(P.stein, 0.85 + hash(Math.floor(u * 0.6), Math.floor(vv * 1.5), sd + 5) * 0.28); }, (o, X, Y) => { o.c = Math.hypot(X, Y) > 3.4 ? P.stein : P.erde; });
       for (let k = 0; k < 8; k++) { const a = k * 0.785 + 0.3 + dreh, r = 2.1 + (k % 2) * 0.8, hh = hash(k, 7, sd + 6); m.ell(px + Math.cos(a) * r, py + Math.sin(a) * r, 1.6, 0.9, 0.9, 0.6, o => { o.c = k & 1 ? P.laub : P.laub2; }); blume(m, px + Math.cos(a) * r, py + Math.sin(a) * r, 2.5 + hh * 0.5, BLUMEN[(k + (v & 7)) % 6], 0.62); }
     } else {
-      zyl(m, px, py, 1.9, 0, 0.3, flach(P.erde), (o, X, Y) => { o.c = mulc(P.erde2, 0.85 + hash(Math.floor(X * 2), Math.floor(Y * 2), sd + 5) * 0.3); o.noH = true; });
+      zyl(m, px, py, 1.9, 0, 0.3, flach(P.erde), (o, X, Y) => { o.c = mulc(P.erde2, 0.85 + KORN(X * 2, Y * 2, sd + 5) * 0.3); o.noH = true; });
       const sg = dreh & 1 ? -1 : 1; gras(m, px - 2.2 * sg, py + 1.5 * sg, sd); gras(m, px + 2 * sg, py - 1.7 * sg, sd + 3);
-      if (st >= 2) { for (const [dx, dy, r] of [[2.2, 1.6, 0.95], [-1.9, 2.3, 0.7]]) m.ell(px + dx * sg, py + dy, 0.2, r, r, r * 0.75, (o, t, p) => { o.c = mulc(P.stein, 0.9 + hash(Math.floor(t * 3), Math.floor(p * 3), sd + 8) * 0.2); }); blume(m, px + 3 * sg, py + 0.2, 1.5, BLUMEN[(v + 1) % 6], 0.55); blume(m, px - 0.2, py + 3 * sg, 1.4, BLUMEN[(v + 4) % 6], 0.55); }
+      if (st >= 2) { for (const [dx, dy, r] of [[2.2, 1.6, 0.95], [-1.9, 2.3, 0.7]]) m.ell(px + dx * sg, py + dy, 0.2, r, r, r * 0.75, (o, t, p) => { o.c = mulc(P.stein, 0.9 + KORN(t * 3, p * 3, sd + 8) * 0.2); }); blume(m, px + 3 * sg, py + 0.2, 1.5, BLUMEN[(v + 1) % 6], 0.55); blume(m, px - 0.2, py + 3 * sg, 1.4, BLUMEN[(v + 4) % 6], 0.55); }
       if (st >= 3) B(m, px - 1.5, py - 1.5, 0, px + 1.5, py + 1.5, 1.5, (o, u, vv) => { o.c = mulc(P.stein, 0.85 + hash(Math.floor(u * 0.9), Math.floor(vv * 1.4), sd + 9) * 0.25); }, o => { o.c = P.stein; });
     }
     // Pfosten (reicht hinter der Tafel bis knapp über ihre Oberkante)

@@ -96,7 +96,7 @@ function strAbst(terr, X, Y) { const ti = Math.floor(X / 16), tj = Math.floor(Y 
 // Wiesen-Grundfarbe ohne Kleinkram (auch für den Grasrand am Gehsteig)
 function wieseFarbe(X, Y) {
   const n = fbm(X * 0.011 + 11, Y * 0.011 + 3, 361, 2), m = vnoise(X * 0.04, Y * 0.04, 362);
-  const t = clamp((n - 0.5) * 2.4 + 0.5 + (m - 0.5) * 0.22, 0, 1);
+  const t = clamp((n - 0.5) * 1.9 + 0.5 + (m - 0.5) * 0.16, 0, 1);   /* 57-RUHE: sehr weiter, ruhiger Verlauf (keine Körnung) */
   return t < 0.5 ? mixc(W_.tief, W_.mitte, sm(t * 2)) : mixc(W_.mitte, W_.hell, sm(t * 2 - 1) * 0.75);
 }
 // Grüppchen: Zellen von z Einheiten, in einem Teil davon liegt ein Fleck. Liefert 0…1 (1 = Mitte) und merkt die Zell-Kennung in GR
@@ -109,36 +109,34 @@ function gruppe(X, Y, z, anteil, r0, r1, s) { const gx = Math.floor(X / z), gy =
     e.n = n; }
   let best = 0; const a = e.a; for (let q2 = 0; q2 < e.n; q2 += 5) { const dx = X - a[q2], dy = (Y - a[q2 + 1]) * a[q2 + 3], r = a[q2 + 2], d2 = dx * dx + dy * dy; if (d2 >= r * r) continue; const v = 1 - Math.sqrt(d2) / r; if (v > best) { best = v; GR.id = a[q2 + 4]; } }
   return best; }
+/* 57-RUHE: gezeichneter Boden. Große ruhige Flächen in festen Tönen, darauf einzelne Büschel, Blüten und Blätter als kleine Zeichen (feste Bildpunkt-Muster, kein Würfeln je Punkt).
+   GK = Feinheit (1, 2, 4): dieselben Zeichen am selben Ort, nur feiner gezeichnet. */
+// Zeichen-Raster: Zelle zw × zh Welt-Punkte im Bild; ZE.x/y = Bildpunkt im Zeichen ab dessen Anker, ZE.h = Zufallszahl der Zelle
+const ZE = { x: 0, y: 0, h: 0, c: 0, r: 0 };
+function zeichen(px, py, k, zw, zh, s) { const W1 = zw * k, H1 = zh * k, r = Math.floor(py / H1), q = px + (r & 1) * ((W1 / 2) | 0), c = Math.floor(q / W1); ZE.c = c; ZE.r = r; ZE.h = hash(c, r, s); ZE.x = q - c * W1 - (((0.15 + hash(c, r, s + 1) * 0.45) * W1) | 0); ZE.y = py - r * H1 - (((0.1 + hash(c, r, s + 2) * 0.4) * H1) | 0); return ZE.h; }
+// Büschel: 3 Halme (4-fach 5), Spitze hell, Fuß dunkel. 0 = nichts, 1 = Halm, 2 = Spitze, 3 = Fuß
+function bueschel(k) { const x = ZE.x, y = ZE.y, h = k === 1 ? 2 : k === 2 ? 4 : 7, m = k === 1 ? 1 : k === 2 ? 2 : 4; if (x < 0 || y < 0 || x > 2 * m || y > h) return 0; const d = Math.abs(x - m); if (y === h) return d < m ? 3 : 0; if (d & 1 && k > 1) return 0; const o = d === 0 ? 0 : k === 1 ? 1 : d === m ? (k === 4 ? 3 : 2) : 1; if (y < o) return 0; return y < o + (k > 2 ? 2 : 1) ? 2 : 1; }
 G36.wiese = function (G, X, Y, sx, sy, GK, rq, fw, terr) {
   if (JZA < 0) jzSetzen(jzJetzt());
-  const k = GK > 2 ? GK : 1, px = Math.floor((X - Y) * k + 1e-4), py = Math.floor((X + Y) * 0.5 * k + 1e-4);
+  const k = GK > 2 ? 4 : GK > 1 ? 2 : 1, px = Math.floor((X - Y) * k + 1e-4), py = Math.floor((X + Y) * 0.5 * k + 1e-4);
   let c = wieseFarbe(X, Y), h = 0.12;
-  // bewusste Akzente: wenige satte Klee-Flecken
-  const kl = gruppe(X, Y, 44, 0.45, 5, 10, 365); if (kl > 0) { const kv = kl + (vnoise(X * 0.22, Y * 0.22, 366) - 0.5) * 0.5, a = kv > 0.36 ? 1 : kv > 0.18 && (kv - 0.18) / 0.18 > bay(px, py) ? 1 : 0; if (a) c = mixc(c, W_.klee, 0.42); }
-  // trockener, ausgetretener Rand an Straße, Pflaster und Feldweg
+  const kl = gruppe(X, Y, 44, 0.45, 5, 10, 365); if (kl > 0 && kl + (vnoise(X * 0.22, Y * 0.22, 366) - 0.5) * 0.5 > 0.27) c = mixc(c, W_.klee, 0.4);   // wenige satte Klee-Flecken, klarer Rand
+  // trockener, ausgetretener Rand an Straße, Pflaster und Feldweg: zwei Töne
   const dS = terr ? strAbst(terr, X, Y) : 99, rn = dS < 5 || rq > 0.3 ? (vnoise(X * 0.33, Y * 0.33, 371) - 0.5) * 1.7 + (vnoise(X * 0.09, Y * 0.09, 372) - 0.5) * 1.6 : 0;
   let trock = 0; if (dS < 5) trock = clamp(1 - (dS + rn) / 2.6, 0, 1); if (rq > 0.3) trock = Math.max(trock, clamp((rq - 0.3) * 5 + rn * 0.12, 0, 1));
-  if (trock > 0) { c = mixc(c, trock > 0.72 ? W_.strohD : W_.stroh, Math.min(0.62, trock * 0.75)); if (trock > 0.88 && hash(px >> (k > 1 ? 1 : 0), py >> (k > 1 ? 1 : 0), 373) > 0.55) c = mixc(c, W_.erde, 0.5); }
-  // hohes Gras in Grüppchen: etwas dunkler, mit hellen Spitzen
-  const hg = trock > 0 ? 0 : gruppe(X, Y, 39, 0.4, 4, 8.5, 671), hoch = hg > 0.3 || (hg > 0 && hg / 0.3 > bay(px + 2, py + 1));
-  if (hoch) c = mulc(c, 0.9);
-  // Halme: ruhig, nur in Büschel-Grüppchen kräftiger
-  const bu = gruppe(X, Y, 19, 0.42, 3, 6.5, 381), q1 = hash(px, py, 242);
-  if (k > 1) { const col = hash(px, 7, 383), ph = (py + Math.floor(col * 5)) % 5, hh = hash(px, Math.floor((py + Math.floor(col * 5)) / 5), 384), stark = bu > 0.12 ? 1 : 0.35;
-    let f = 1; if (hh > 0.5) f = ph === 0 ? 1.16 : ph === 1 ? 1.08 : ph === 2 ? 1.0 : ph === 3 ? 0.95 : 0.9; else if (hh < 0.12) f = 0.9;
-    f = 1 + (f - 1) * (hoch ? 1.5 : stark); c = mulc(c, f * (0.975 + q1 * 0.05)); h = 0.1 + (f - 0.9) * 1.2; if (hoch && hh > 0.62 && ph === 0) { c = mixc(c, W_.spitze, 0.6); h = 1.1; }
-    if (bu > 0.2 && hh > 0.86 && ph === 0) { c = mixc(c, trock > 0.4 ? W_.stroh : W_.spitze, 0.55); h = 0.9; } }
-  else { c = mulc(c, 0.965 + q1 * 0.07); h = q1 * 0.2; if (hoch && q1 > 0.7 && (py & 1)) { c = mixc(c, W_.spitze, 0.45); h = 0.9; } if (bu > 0.2 && q1 > 0.74 && (py & 1)) { c = mixc(c, trock > 0.4 ? W_.stroh : W_.spitze, 0.42); h = 0.6; } else if (bu > 0.25 && q1 < 0.14) c = mulc(c, 0.9); }
-  // Blumen in Grüppchen, eine Farbe je Grüppchen
-  const bl = trock > 0.5 || !BLK ? 0 : gruppe(X, Y, 29, BLK, 3.2, 7, 391);
-  if (bl > 0) { const art = (GR.id * 3) | 0, fc = art === 0 ? C.fl[0] : art === 1 ? C.fl[1] : C.fl[2], zx = Math.floor(X / 1.5), zy = Math.floor(Y / 1.5), fh = hash(zx, zy, 392);
-    if (fh < 0.09 + bl * 0.5) { const mx = (zx + 0.5) * 1.5, my = (zy + 0.5) * 1.5;
-      if (k > 1) { const dx = Math.round((X - Y - mx + my) * k), dy = Math.round(((X + Y - mx - my) / 2) * k), m = Math.abs(dx) + Math.abs(dy);
-        if (m <= 1) { c = m === 0 ? (art === 0 ? C.fl[1] : mulc(fc, 1.12)) : mulc(fc, dy > 0 ? 0.8 : 0.98); h = 1.3; G.sp = 0.1; } else if (dx === 0 && dy > 1 && dy < 4) c = mulc(c, 0.82); }
-      else if (Math.abs(X - Y - mx + my) < 0.5 && Math.abs((X + Y - mx - my) / 2) < 0.5) { c = mulc(fc, 0.86 + q1 * 0.12); h = 1.3; G.sp = 0.1; } } }
-  if (STK) c = mixc(c, JZA === 2 ? GOLD : W_.stroh, STK * (0.5 + vnoise(X * 0.07, Y * 0.07, 681)));
-  if (JZA === 2) { const ln = laubNah(X, Y); if (ln > 0) { const zx = Math.floor(X * (k > 1 ? 2 : 1)), zy = Math.floor(Y * (k > 1 ? 2 : 1)), lh = hash(zx, zy, 682); if (lh < ln * 0.55) { c = mulc(LAUB[(lh * 97 | 0) & 3], 0.8 + hash(zx, zy, 683) * 0.3); h = 0.5; } } }   // Herbst: Laub unter Laubbäumen
-  if (fw > 0.32) c = mixc(c, (hash(px >> (k > 1 ? 1 : 0), 3, 246) < 0.3 ? C.reed : C.bank), clamp((fw - 0.32) * 4, 0, 0.8));
+  if (trock > 0.78) c = mixc(c, W_.strohD, 0.55); else if (trock > 0.3) c = mixc(c, W_.stroh, 0.32);
+  const hg = trock > 0 ? 0 : gruppe(X, Y, 39, 0.4, 4, 8.5, 671), hoch = hg > 0.15; if (hoch) c = mulc(c, 0.9);   // hohes Gras: etwas dunkler, dichter mit Büscheln
+  const bu = gruppe(X, Y, 19, 0.42, 3, 6.5, 381);
+  if (STK) c = mixc(c, JZA === 2 ? GOLD : W_.stroh, STK * (vnoise(X * 0.07, Y * 0.07, 681) > 0.5 ? 1.3 : 0.8));
+  const bl = trock > 0.3 || !BLK ? 0 : gruppe(X, Y, 29, BLK, 3.2, 7, 391), blF = bl > 0 ? (GR.id * 3) | 0 : 0; let fertig = 0;
+  if (bl > 0 && zeichen(px, py, k, 4, 3, 392) < 0.16 + bl * 0.5) { const fc = C.fl[blF], x = ZE.x, y = ZE.y;   // Blumen in Grüppchen, eine Farbe je Grüppchen; Blüte = kleines Kreuz bzw. Doppelpunkt
+    if (k === 1) { if (y === 0 && (x === 0 || x === 1)) { c = mulc(fc, 0.92); fertig = 1; } }
+    else if (k === 2) { if (x >= 0 && x < 2 && y >= 0 && y < 2) { c = mulc(fc, y ? 0.84 : 1.05); fertig = 1; } else if (y >= 2 && y < 4 && x === 0) { c = mulc(c, 0.76); fertig = 1; } }
+    else { const m = Math.abs(x - 1) + Math.abs(y - 1); if (m <= 1) { c = m === 0 ? (blF === 0 ? C.fl[1] : mulc(fc, 0.8)) : mulc(fc, y > 1 ? 0.86 : 1.05); fertig = 1; } else if (x === 1 && y > 2 && y < 6) { c = mulc(c, 0.76); fertig = 1; } }
+    if (fertig) { h = 1.3; G.sp = 0.1; } }
+  if (!fertig) { zeichen(px, py, k, 9, 7, 383); if (ZE.h < (hoch ? 0.62 : bu > 0.1 ? 0.45 : trock > 0.3 ? 0.1 : 0.12)) { const b = bueschel(k); if (b) c = b === 3 ? mulc(c, 0.8) : mixc(c, trock > 0.3 ? W_.stroh : W_.spitze, b === 2 ? 0.5 : 0.24); } }
+  if (JZA === 2) { const ln = laubNah(X, Y); if (ln > 0 && zeichen(px, py, k, 4, 3, 682) < ln * 0.75) { const w = k === 1 ? 2 : k === 2 ? 3 : 5, hh = k === 1 ? 1 : k === 2 ? 2 : 3; if (ZE.x >= 0 && ZE.y >= 0 && ZE.x < w && ZE.y < hh && !(k > 1 && (ZE.x === 0 && ZE.y === hh - 1))) c = mulc(LAUB[(ZE.h * 97 | 0) & 3], ZE.y ? 0.82 : 1); } }   // Herbst: Laub unter Laubbäumen
+  if (fw > 0.32) c = mixc(c, C.bank, fw > 0.5 ? 0.75 : fw > 0.4 ? 0.45 : 0.2);
   G.c = c; G.h = h; return G;
 };
 
@@ -151,8 +149,8 @@ G36.wasser = function (G, depth) { const d = depth < 0.1 ? 0 : depth < 0.24 ? 1 
 const dSeg = (px, py, ax, ay, bx, by) => { const vx = bx - ax, vy = by - ay, t = clamp(((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy), 0, 1); return Math.hypot(px - ax - vx * t, py - ay - vy * t); };
 const wegAn = t => t === 3 || t === 4 || t === 5 || t === 6 || t === 7 || t === 1;
 G36.weg = function (G, X, Y, sx, sy, GK, rq, pud, terr) {
-  const k = GK > 2 ? GK : 1, px = Math.floor((X - Y) * k + 1e-4), py = Math.floor((X + Y) * 0.5 * k + 1e-4), s1 = k > 1 ? 1 : 0;
-  const n2 = fbm(X * 0.18, Y * 0.18, 231, 3), q1 = hash(px, py, 232); let c = mulc(mixc(C.dirt, C.dirt2, n2 * 0.85), 0.95 + q1 * 0.08), h = n2 * 0.5;
+  const k = GK > 2 ? 4 : GK > 1 ? 2 : 1, px = Math.floor((X - Y) * k + 1e-4), py = Math.floor((X + Y) * 0.5 * k + 1e-4);
+  const n2 = fbm(X * 0.1, Y * 0.1, 231, 2); let c = mixc(C.dirt, C.dirt2, n2 > 0.56 ? 0.75 : 0.3), h = 0.2;   /* 57-RUHE: zwei Erdtöne */
   const ti = Math.floor(X / 16), tj = Math.floor(Y / 16);
   if (terr && terr(ti, tj) === 3) { const lx = X - ti * 16, ly = Y - tj * 16, e = wegAn(terr(ti + 1, tj)), s = wegAn(terr(ti, tj + 1)), w = wegAn(terr(ti - 1, tj)), n = wegAn(terr(ti, tj - 1)), cnt = e + s + w + n; let d = 99;
     if (cnt === 2 && !(e && w) && !(n && s)) d = Math.abs(Math.hypot(lx - (e ? 16 : 0), ly - (s ? 16 : 0)) - 8);
@@ -160,10 +158,10 @@ G36.weg = function (G, X, Y, sx, sy, GK, rq, pud, terr) {
     else { if (e) d = Math.min(d, dSeg(lx, ly, 8, 8, 17, 8)); if (w) d = Math.min(d, dSeg(lx, ly, 8, 8, -1, 8)); if (s) d = Math.min(d, dSeg(lx, ly, 8, 8, 8, 17)); if (n) d = Math.min(d, dSeg(lx, ly, 8, 8, 8, -1)); }
     const dn = d + (fbm(X * 0.2, Y * 0.2, 951, 2) - 0.5) * 1.5;
     if (Math.abs(dn - 2.8) < 0.9) { c = mulc(c, 0.85); h = -0.25; }   // Fahrspur: festgefahren, dunkler
-    else if (dn < 1.6) { c = mulc(mixc(c, W_.stroh, 0.14), 1.06); if (gruppe(X, Y, 12, 0.55, 2, 4.2, 661) > 0.2 && hash(px >> s1, py >> s1, 662) > 0.62) { c = mulc(mixc(wieseFarbe(X, Y), W_.stroh, 0.5), 0.92 + q1 * 0.14); h = 0.7; } } }   // Mittelstreifen mit etwas Gras
+    else if (dn < 1.6) { c = mulc(mixc(c, W_.stroh, 0.14), 1.06); if (gruppe(X, Y, 12, 0.55, 2, 4.2, 661) > 0.2) { c = mixc(wieseFarbe(X, Y), W_.stroh, 0.5); if (zeichen(px, py, k, 9, 7, 383) < 0.5) { const b = bueschel(k); if (b) c = mulc(c, b === 3 ? 0.8 : b === 2 ? 1.25 : 1.1); } h = 0.7; } } }   // Mittelstreifen mit etwas Gras
   const gp = gruppe(X, Y, 21, 0.4, 3, 6.5, 663), zx = Math.floor(X / 2.2), zy = Math.floor(Y / 2.2), ph = hash(zx, zy, 233);
-  if (ph < (gp > 0.15 ? 0.2 : 0.012)) { const mx = (zx + 0.5) * 2.2, my = (zy + 0.5) * 2.2, dd = (X - mx) ** 2 + (Y - my) ** 2; if (dd < 1) { c = mulc(C.peb[(ph * 97 | 0) % 3], 0.6 + hash(zx, zy, 234) * 0.2); h = 0.8 - dd * 0.4; G.sp = 0.12; G.sh = 14; if (k > 1) c = mulc(c, dd > 0.7 ? 0.76 : (X - mx) + (Y - my) < -0.3 ? 1.14 : 1); } }
-  if (rq < 0.6 && hash(px, py >> 1, 235) < (0.6 - rq) * 6) { c = mulc(mixc(wieseFarbe(X, Y), W_.stroh, 0.35), 0.92 + q1 * 0.14); h = 0.8; }
+  if (ph < (gp > 0.15 ? 0.2 : 0.012)) { const mx = (zx + 0.5) * 2.2, my = (zy + 0.5) * 2.2, dd = (X - mx) ** 2 + (Y - my) ** 2; if (dd < 1) { c = mulc(C.peb[(ph * 97 | 0) % 3], 0.7); h = 0.8 - dd * 0.4; G.sp = 0.12; G.sh = 14; if (k > 1) c = mulc(c, dd > 0.7 ? 0.76 : (X - mx) + (Y - my) < -0.3 ? 1.14 : 1); } }
+  if (rq < 0.54) { c = mixc(wieseFarbe(X, Y), W_.stroh, 0.35); h = 0.8; }
   if (pud > 0.6) { const kk = clamp((pud - 0.6) * 5.5, 0, 1); G.wet = kk; c = mulc(c, 1 - 0.55 * kk); G.sp = 0.25 + kk * 0.85; G.sh = 20 + kk * 100; if (kk > 0.5) h = 0; }
   G.c = c; G.h = h; return G;
 };
@@ -171,14 +169,11 @@ G36.weg = function (G, X, Y, sx, sy, GK, rq, pud, terr) {
 // ---------- Straße ----------
 const S_ = { asp: lin('#4b4844'), asp2: lin('#43403c'), flick: lin('#383634'), teer: lin('#2a2826'), geh: lin('#8d8676'), geh2: lin('#9a927f'), fuge: lin('#6b6558'), rand: lin('#b4ad9c'), randD: lin('#7d776a'), linie: lin('#d8d0b4'), rinne: lin('#3b3935') };
 const SWK = 3, ASP0 = SWK, ASP1 = 16 - SWK;
-function asphalt(X, Y, px, py, k) { const n = fbm(X * 0.06 + 2, Y * 0.06, 604, 2), q1 = hash(px, py, 605);
-  let c = mulc(mixc(S_.asp, S_.asp2, n), 0.975 + q1 * 0.05);
-  if (k > 1) { const q2 = hash(px + 31, py, 617); if (q2 > 0.975) c = mulc(c, 1.22); else if (q2 < 0.03) c = mulc(c, 0.86); }
-  return c; }
-G36.asphalt = (X, Y) => asphalt(X, Y, Math.floor(X - Y), Math.floor((X + Y) / 2), 1);
+function asphalt(X, Y) { return fbm(X * 0.045 + 2, Y * 0.045, 604, 2) > 0.6 ? S_.asp2 : S_.asp; }   /* 57-RUHE: glatte Fahrbahn, wenige große dunklere Flecken */
+G36.asphalt = (X, Y) => asphalt(X, Y);
 G36.linie = () => S_.linie;
 G36.strasse = function (G, X, Y, sx, sy, terr, ti, tj, t, GK) {
-  const k = GK > 2 ? GK : 1, px = Math.floor((X - Y) * k + 1e-4), py = Math.floor((X + Y) * 0.5 * k + 1e-4);
+  const k = GK > 2 ? 4 : GK > 1 ? 2 : 1, px = Math.floor((X - Y) * k + 1e-4), py = Math.floor((X + Y) * 0.5 * k + 1e-4);
   const lx = X - ti * 16, ly = Y - tj * 16;
   const tE = terr(ti + 1, tj), tW = terr(ti - 1, tj), tS = terr(ti, tj + 1), tN = terr(ti, tj - 1);
   const nE = isRoad(tE), nW = isRoad(tW), nS = isRoad(tS), nN = isRoad(tN), cnt = nE + nW + nS + nN;
@@ -193,39 +188,39 @@ G36.strasse = function (G, X, Y, sx, sy, terr, ti, tj, t, GK) {
   G.sp = 0.05; G.sh = 8; G.wet = 0; G.kind = 1;
   if (!asp) {
     if (curve && Math.hypot(lx - curve[0], ly - curve[1]) > 13.3 + (vnoise(X * 0.4, Y * 0.4, 634) - 0.5) * 0.8) return G36.wiese(G, X, Y, sx, sy, GK, 0, 0, terr);   // Außenkurve: Gehsteig rund, davor Wiese
-    if ((inY && ((lx >= ASP1 && tE === 3) || (lx < ASP0 && tW === 3))) || (inX && ((ly >= ASP1 && tS === 3) || (ly < ASP0 && tN === 3)))) { const n2 = fbm(X * 0.18, Y * 0.18, 231, 3); G.c = mulc(mixc(C.dirt, C.dirt2, n2), 0.9 + hash(px, py, 232) * 0.1); G.h = n2 * 0.5; if (hash(Math.floor(X / 2.2), Math.floor(Y / 2.2), 233) < 0.1) G.c = mulc(C.peb[1], 0.9); return G; }
+    if ((inY && ((lx >= ASP1 && tE === 3) || (lx < ASP0 && tW === 3))) || (inX && ((ly >= ASP1 && tS === 3) || (ly < ASP0 && tN === 3)))) { const n2 = fbm(X * 0.18, Y * 0.18, 231, 3); G.c = mixc(C.dirt, C.dirt2, n2 > 0.55 ? 0.75 : 0.3); G.h = 0.2; return G; }
     // Gras wächst vom Rand her auf den Gehsteig (nur wo daneben Wiese ist)
     let dA = 9; if (lx >= ASP1 && tE === 0) dA = Math.min(dA, 16 - lx); if (lx < ASP0 && tW === 0) dA = Math.min(dA, lx); if (ly >= ASP1 && tS === 0) dA = Math.min(dA, 16 - ly); if (ly < ASP0 && tN === 0) dA = Math.min(dA, ly);
-    if (dA < 2) { const rn = vnoise(X * 0.45, Y * 0.45, 631) * 1.5 + vnoise(X * 0.12, Y * 0.12, 632) * 0.9 - 0.75; if (dA < rn) { const hq = hash(px, py, 633); G.c = mulc(mixc(wieseFarbe(X, Y), W_.stroh, 0.42), 0.93 + hq * 0.14); if (hq > 0.86) G.c = mixc(G.c, W_.spitze, 0.4); G.h = 0.9 + hq * 0.3; return G; } }
+    if (dA < 2) { const rn = vnoise(X * 0.45, Y * 0.45, 631) * 1.5 + vnoise(X * 0.12, Y * 0.12, 632) * 0.9 - 0.75; if (dA < rn) { G.c = mixc(wieseFarbe(X, Y), W_.stroh, 0.36); G.h = 1; return G; } }
     // Gehsteig: warme, dunklere Platten, schmale Fugen
-    const a = ((X % 4) + 4) % 4, b = ((Y % 4) + 4) % 4, m = Math.min(a, b), n = hash(Math.floor(X / 4), Math.floor(Y / 4), 601), q1 = hash(px, py, 602);
-    let c = mulc(mixc(S_.geh, S_.geh2, n), 0.975 + q1 * 0.05);
-    if (k > 1) { if (m < 0.25) { c = mulc(S_.fuge, 0.94 + q1 * 0.1); if (dA < 3.2 && hash(px >> 1, py >> 1, 615) > 0.72) c = mulc(C.moss2, 0.78); } else if (m < 0.5) c = mulc(c, 1.06); else if (Math.max(a, b) > 3.75) c = mulc(c, 0.93); if (hash(Math.floor(X / 4), Math.floor(Y / 4), 612) < 0.07 && Math.abs(a - 1.2 - b * 0.45) < 0.12) c = mulc(c, 0.74); }
+    const a = ((X % 4) + 4) % 4, b = ((Y % 4) + 4) % 4, m = Math.min(a, b), n = hash(Math.floor(X / 4), Math.floor(Y / 4), 601);
+    let c = n < 0.18 ? mulc(S_.geh, 0.9) : n > 0.82 ? S_.geh2 : mixc(S_.geh, S_.geh2, 0.4);   /* 57-RUHE: 3 Plattentöne */
+    if (k > 1) { if (m < (k > 2 ? 0.25 : 0.5)) c = S_.fuge; else if (k > 2 && m < 0.5) c = mulc(c, 1.06); if (hash(Math.floor(X / 4), Math.floor(Y / 4), 612) < 0.07 && Math.abs(a - 1.2 - b * 0.45) < 0.12) c = mulc(c, 0.74); }
     else if (m < 0.5) c = mixc(c, S_.fuge, 0.6);
     G.c = c; G.h = 1.1; G.sp = 0.07; G.sh = 10;
     // Randstein: helle Steine mit Stoßfugen, dunkle Kante zur Fahrbahn
     const kx = (inY || (ly < ASP0 && nN) || (ly >= ASP1 && nS)), ky = (inX || (lx < ASP0 && nW) || (lx >= ASP1 && nE));
     const dK = Math.min(kx ? Math.min(Math.abs(lx - ASP0 + 0.3), Math.abs(lx - ASP1 + 0.3)) : 9, ky ? Math.min(Math.abs(ly - ASP0 + 0.3), Math.abs(ly - ASP1 + 0.3)) : 9, curve ? Math.abs(Math.hypot(lx - curve[0], ly - curve[1]) - (ASP1 - ASP0) - 0.3) : 9);
-    if (dK < 0.6) { const st = Math.min(kx ? ((Y % 4) + 4) % 4 : 9, ky ? ((X % 4) + 4) % 4 : 9); G.c = mulc(S_.rand, 0.96 + hash(Math.floor(X / 4), Math.floor(Y / 4), 603) * 0.1); G.h = 1.35; if (k > 1) G.c = mulc(G.c, (st < 0.25 && !curve ? 0.7 : dK > 0.4 ? 0.84 : dK < 0.15 ? 1.08 : 1) * (0.97 + q1 * 0.05)); else if (st < 0.5 && !curve) G.c = mulc(G.c, 0.86); }
+    if (dK < 0.6) { const st = Math.min(kx ? ((Y % 4) + 4) % 4 : 9, ky ? ((X % 4) + 4) % 4 : 9); G.c = S_.rand; G.h = 1.35; if (k > 1) G.c = mulc(G.c, (st < 0.25 && !curve ? 0.7 : dK > 0.4 ? 0.84 : dK < 0.15 ? 1.08 : 1) ); else if (st < 0.5 && !curve) G.c = mulc(G.c, 0.86); }
     return G;
   }
   // Fahrbahn
-  let c = asphalt(X, Y, px, py, k); G.h = 0; G.sp = 0.1; G.sh = 16;
+  let c = asphalt(X, Y); G.h = 0; G.sp = 0.1; G.sh = 16;
   const alongX = (nE || nW) && !(nN || nS), alongY = (nN || nS) && !(nE || nW);
   // Rinne am Randstein: schmaler dunkler Streifen
-  { const dR = Math.min(alongX || (cnt === 1 && (nE || nW)) ? Math.min(ly - ASP0, ASP1 - ly) : 9, alongY || (cnt === 1 && (nN || nS)) ? Math.min(lx - ASP0, ASP1 - lx) : 9, breitX ? (nS ? ly - ASP0 : ASP1 - ly) : 9, breitY ? (nE ? lx - ASP0 : ASP1 - lx) : 9); if (dR < 0.75) c = mixc(c, S_.rinne, 0.5); else if (dR < 1.6 && fbm(X * 0.2, Y * 0.2, 641, 2) > 0.52) c = mulc(c, 0.93); }
+  { const dR = Math.min(alongX || (cnt === 1 && (nE || nW)) ? Math.min(ly - ASP0, ASP1 - ly) : 9, alongY || (cnt === 1 && (nN || nS)) ? Math.min(lx - ASP0, ASP1 - lx) : 9, breitX ? (nS ? ly - ASP0 : ASP1 - ly) : 9, breitY ? (nE ? lx - ASP0 : ASP1 - lx) : 9); if (dR < 0.75) c = mixc(c, S_.rinne, 0.5); }
   // helle, abgefahrene Fahrspuren
   { const dq = alongX ? ly : alongY ? lx : -1; if (dq >= 0 && (Math.abs(dq - 5.6) < 0.9 || Math.abs(dq - 10.4) < 0.9)) c = mulc(c, 1.045); }
   // Flicken: frischer, dunkler Asphalt mit Teerfuge (rund jede 5. Kachel)
   { const fh = hash(ti, tj, 651); if (fh < 0.2 && cnt <= 2 && !curve) { const u = alongX ? lx : ly, v = alongX ? ly : lx, u0 = 2 + hash(ti, tj, 652) * 6, u1 = u0 + 4 + hash(ti, tj, 653) * 4, v0 = fh < 0.1 ? ASP0 + 0.6 : 8.4, v1 = v0 + 3.2 + hash(ti, tj, 654) * 1.2;
-      if (u >= u0 && u < u1 && v >= v0 && v < v1) { const kante = u - u0 < 0.5 || u1 - u < 0.5 || v - v0 < 0.5 || v1 - v < 0.5; c = kante ? mulc(S_.teer, 0.95 + hash(px, py, 655) * 0.15) : mulc(S_.flick, 0.96 + hash(px, py, 656) * 0.07); } } }
+      if (u >= u0 && u < u1 && v >= v0 && v < v1) { const kante = u - u0 < 0.5 || u1 - u < 0.5 || v - v0 < 0.5 || v1 - v < 0.5; c = kante ? S_.teer : S_.flick; } } }
   // Risse mit Teer: dünne Linien, nur stellenweise
-  { const wo = vnoise(X * 0.035 + 9, Y * 0.035, 619); if (wo > 0.6 && Math.abs(fbm(X * 0.13, Y * 0.13, 618, 3) - 0.47) < (k > 1 ? 0.0045 : 0.011)) c = mixc(c, S_.teer, 0.75); }
+  { const wo = vnoise(X * 0.035 + 9, Y * 0.035, 619); if (wo > 0.66 && Math.abs(fbm(X * 0.1, Y * 0.1, 618, 2) - 0.47) < (k > 2 ? 0.0045 : 0.009)) c = mixc(c, S_.teer, 0.6); }
   const line = S_.linie; let mark = 0;
   const zebra = t === 5;
-  const abg = zebra || breitX || breitY || cnt >= 2 ? fbm(X * 0.7, Y * 0.7, 621, 2) : 1;   // abgefahrene Farbe
-  if (zebra && (alongX || cnt === 0 || cnt > 2 || (!alongX && !alongY))) { if (lx >= 4.5 && lx < 11.5 && inY) { if ((Math.floor((ly - ASP0) / 1.667) % 2) === 0) { G.c = mixc(c, line, abg > 0.36 ? 0.82 : 0.3); G.h = 0.1; G.sp = 0.16; return G; } G.c = c; return G; } }
-  else if (zebra && alongY) { if (ly >= 4.5 && ly < 11.5 && inX) { if ((Math.floor((lx - ASP0) / 1.667) % 2) === 0) { G.c = mixc(c, line, abg > 0.36 ? 0.82 : 0.3); G.h = 0.1; G.sp = 0.16; return G; } G.c = c; return G; } }
+  const abg = zebra || breitX || breitY || cnt >= 2 ? fbm(X * 0.3, Y * 0.3, 621, 2) : 1;   // abgefahrene Farbe
+  if (zebra && (alongX || cnt === 0 || cnt > 2 || (!alongX && !alongY))) { if (lx >= 4.5 && lx < 11.5 && inY) { if ((Math.floor((ly - ASP0) / 1.667) % 2) === 0) { G.c = mixc(c, line, abg > 0.33 ? 0.82 : 0.5); G.h = 0.1; G.sp = 0.16; return G; } G.c = c; return G; } }
+  else if (zebra && alongY) { if (ly >= 4.5 && ly < 11.5 && inX) { if ((Math.floor((lx - ASP0) / 1.667) % 2) === 0) { G.c = mixc(c, line, abg > 0.33 ? 0.82 : 0.5); G.h = 0.1; G.sp = 0.16; return G; } G.c = c; return G; } }
   // Mittellinie: ein kurzer, dünner Strich je Kachel, nur auf gerader Strecke; an Kreuzungen und Kurven keiner
   if (breitX || breitY) { const e = breitX ? (nS ? 16 - ly : ly) : (nE ? 16 - lx : lx); if (e < 0.55) mark = 0.66; }   // breite Straße: eine durchgehende Mittellinie auf der Naht
   else if (block) mark = 0;
@@ -237,7 +232,7 @@ G36.strasse = function (G, X, Y, sx, sy, terr, ti, tj, t, GK) {
     if (nN && ly >= ASP0 + 0.3 && ly < ASP0 + 1.3 && lx > 8 && inX) mark = 0.7; }
   if (mark) { c = mixc(c, line, abg > 0.34 ? mark : mark * 0.35); G.sp = 0.16; }
   else {
-    const mh = hash(ti, tj, 609); if (mh < 0.16 && cnt <= 2) { const d = Math.hypot(lx - 5.6, ly - 10.4); if (d < 1.5) { c = d > 1.05 ? lin('#5c5a56') : mulc(lin('#34332f'), (Math.floor(lx * 2) + Math.floor(ly * 2)) % 2 ? 0.85 : 1.1); G.sp = 0.5; G.sh = 30; } }
+    const mh = hash(ti, tj, 609); if (mh < 0.16 && cnt <= 2) { const d = Math.hypot(lx - 5.6, ly - 10.4); if (d < 1.5) { c = d > 1.05 ? lin('#5c5a56') : lin('#34332f'); G.sp = 0.5; G.sh = 30; } }
     const pud = fbm(X * 0.05 + 3, Y * 0.07, 211, 3); if (pud > 0.69) { const kk = clamp((pud - 0.69) * 7, 0, 1); G.wet = kk; c = mulc(c, 1 - 0.4 * kk); G.sp = 0.25 + kk * 0.8; G.sh = 20 + kk * 100; }
   }
   G.c = c; return G;

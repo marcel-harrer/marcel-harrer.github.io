@@ -7,7 +7,7 @@ const K = window.WART && WART.K2; if (!K) { console.warn('besonder-art: WART.K2 
 const { def, P, C, E, lin, mulc, mixc, hash, fbm, mFlat, gnd, disc, bench, lampGlobe, windowY, windowX, doorY, stoneBlocks, planks, slate, Q } = K;
 const IRON = lin('#2e3238'), SKIN = lin('#e8b48e'), BEARD = lin('#f2eee6'), STRAW = lin('#d8bc62'), MOSS = lin('#4d602a'), WATER = lin('#1d4a4c'), WATER2 = lin('#2f6a64');
 const GLOW = lin('#7dff6a'), GLOWD = lin('#2e8a3a'), CANDLE = lin('#ffcf7a'), RUNE = lin('#8fd8ff');
-const H2 = (x, y, s) => hash(Math.floor(x * 2), Math.floor(y * 2), s);
+const H2 = (x, y, s) => KORN(x * 2, y * 2, s);
 const grass = s => (o, u, v, X, Y) => { const n = fbm(X * 0.2, Y * 0.2, s, 2); o.c = mulc(n > 0.5 ? P.rasen2 : P.rasen, 0.8 + H2(X, Y, s + 1) * 0.35); if (H2(X, Y, s + 7) > 0.985) o.c = [P.gelb, P.weiss, P.rosa][Math.floor(H2(Y, X, s) * 3)]; };
 const moss = s => (o, u, v, X, Y) => { const n = fbm(X * 0.18, Y * 0.18, s, 3); o.c = mulc(mixc(lin('#3a4a26'), lin('#56622e'), n), 0.75 + H2(X, Y, s + 1) * 0.35); };
 const dirt = s => (o, u, v, X, Y) => { o.c = mulc(mixc(P.erde, P.erde2, fbm(X * 0.2, Y * 0.2, s, 2)), 0.85 + H2(X, Y, s + 1) * 0.3); };
@@ -19,7 +19,7 @@ const blob = (fn, cx, cy, rx, ry, sd) => (o, u, v, X, Y) => { const d = ((X - cx
 const flower = (m, x, y, col, h) => m.ell(x, y, (h || 1), 0.9, 0.9, 0.9, (o, t, p) => { o.c = p < 1.1 ? col : P.laub; o.sp = 0.1; });
 function tree(m, x, y, s, c1, c2, c3, seed, fruit) {
   m.tube([x, y, 0], [x, y, 9 * s], 1.2 * s, (o, t, k) => { o.c = mulc(C.bark, 0.85 + hash(Math.floor(t * 3), Math.floor(k * 9), 131) * 0.4); });
-  for (const [dx, dy, dz, r] of [[0, 0, 15, 6.2], [-3.4, 1.5, 11.5, 4.4], [3.2, -1, 12, 4.6], [0.5, 3.2, 11, 4], [-1, -3, 13, 4.2]]) m.ell(x + dx * s, y + dy * s, dz * s, r * s, r * s, r * s * 0.9, (o, t, p, X, Y, Z) => { if (WART.K2.hd.fein()) return WART.K2.hd.laub(o, X, Y, Z, seed || 151, c1, c2, c3, 0.5, 0.86); const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), seed || 151); o.c = mulc(n > 0.86 ? c3 : n > 0.5 ? c2 : c1, 0.72 + n * 0.5); o.sp = 0.06; o.dn = [(n - 0.5) * 0.9, (hash(Math.floor(Z * 2), Math.floor(X * 2), 152) - 0.5) * 0.9, 0]; if (fruit && n > 0.955) { o.c = fruit; o.sp = 0.4; o.sh = 30; o.dn = null; } });
+  for (const [dx, dy, dz, r] of [[0, 0, 15, 6.2], [-3.4, 1.5, 11.5, 4.4], [3.2, -1, 12, 4.6], [0.5, 3.2, 11, 4], [-1, -3, 13, 4.2]]) m.ell(x + dx * s, y + dy * s, dz * s, r * s, r * s, r * s * 0.9, (o, t, p, X, Y, Z) => { if (WART.K2.hd.fein()) return WART.K2.hd.laub(o, X, Y, Z, seed || 151, c1, c2, c3, 0.5, 0.86); const n = KORN(X * 2, Y * 2 + Z * 2, seed || 151); o.c = mulc(n > 0.86 ? c3 : n > 0.5 ? c2 : c1, 0.72 + n * 0.5); o.sp = 0.06; o.dn = [(n - 0.5) * 0.9, (KORN(Z * 2, X * 2, 152) - 0.5) * 0.9, 0]; if (fruit && n > 0.955) { o.c = fruit; o.sp = 0.4; o.sh = 30; o.dn = null; } });
 }
 function fence(m, pts, h, col) { const w = o => { o.c = col; o.sp = 0.05; };
   for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 3)); for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n; m.box(x - 0.35, y - 0.35, 0, x + 0.35, y + 0.35, h, w); } m.tube([a[0], a[1], h * 0.6], [b[0], b[1], h * 0.6], 0.25, w); } }
@@ -40,7 +40,7 @@ def('bs_brunnen', 1, 1, 64, m => {
   gnd(m, 0.5, 0.5, 15.5, 15.5, blob(gravel(701), 8, 8.5, 7.6, 7.2, 700));
   // runder Steinkranz aus hellen Feldsteinen, Efeu, Wasser mit Münzen
   m.cyl(8, 8, 5.8, 0, 5.4, (o, u, v, X, Y, Z) => { stoneBlocks(o, u, v, X, Y, Z, 702, 2.9, 1.8, lin('#b8b0a0'), lin('#948c7e')); if (fbm(u * 0.5, Z * 0.6, 707, 2) > 0.6 && Z < 4.5) { o.c = mulc(mixc(P.hecke2, P.laub2, H2(u, Z, 708)), 0.8 + H2(Z, u, 709) * 0.4); o.dn = [(H2(u, Z, 710) - 0.5) * 0.8, 0, 0.3]; } },
-    (o, X, Y) => { const d = Math.hypot(X, Y); if (d > 4.6) { o.c = mulc(lin('#c8c0b0'), 0.9 + H2(X, Y, 711) * 0.2); o.sp = 0.1; return; } o.c = mixc(WATER, WATER2, fbm(X * 0.8, Y * 0.8, 703, 2)); o.sp = 0.95; o.sh = 80; o.wet = 1; if (hash(Math.floor(X * 2 + 9), Math.floor(Y * 2 + 9), 704) > 0.86) { o.c = hash(Math.floor(X * 2), Math.floor(Y * 2), 705) > 0.5 ? P.gold : lin('#d8d8d0'); o.e = E(P.gold, 0.7); o.sp = 1; o.sh = 90; } });
+    (o, X, Y) => { const d = Math.hypot(X, Y); if (d > 4.6) { o.c = mulc(lin('#c8c0b0'), 0.9 + H2(X, Y, 711) * 0.2); o.sp = 0.1; return; } o.c = mixc(WATER, WATER2, fbm(X * 0.8, Y * 0.8, 703, 2)); o.sp = 0.95; o.sh = 80; o.wet = 1; if (KORN(X * 2 + 9, Y * 2 + 9, 704) > 0.86) { o.c = KORN(X * 2, Y * 2, 705) > 0.5 ? P.gold : lin('#d8d8d0'); o.e = E(P.gold, 0.7); o.sp = 1; o.sh = 90; } });
   for (let a = 0; a < 6.28; a += 0.7) { const x = 8 + Math.cos(a) * 5.9, y = 8 + Math.sin(a) * 5.9; if (Math.cos(a) + Math.sin(a) > -0.2) m.ell(x, y, 2.2 + Math.sin(a * 3) * 1.2, 0.9, 0.9, 1.3, o => { o.c = mulc(P.hecke2, 0.85 + hash(Math.floor(a * 9), 1, 712) * 0.3); o.dn = [0.2, 0.2, 0.3]; }); }
   // Pfosten, kleines Schindeldach (First entlang X), Kurbel, Seil, Eimer
   for (const x of [2.4, 13.6]) m.box(x - 0.55, 7.45, 5.4, x + 0.55, 8.55, 15.5, wood(C.wood2, 705));
@@ -165,7 +165,7 @@ def('bs_waggon', 3, 1, 60, m => {
   m.box(x0, y0, 3.4, x1, y1, 13, body, body);
   for (let x = x0 + 3; x < x1 - 4; x += 6) {   // Fenster: manche zerbrochen, eines leuchtet nachts kalt
     const k = Math.floor((x - x0) / 6), broken = k === 1 || k === 4, lit = k === 3;
-    Q(m, 'y', y1 + 0.1, x, x + 3.6, 7, 11, (o, u, v) => { o.bias = 0.2; const f = u < 0.5 || u > 3.1 || v < 0.5 || v > 3.5; if (f) { o.c = lin('#c8a046'); return; } o.c = lit ? lin('#3a4a5a') : P.glas; o.sp = 0.9; o.sh = 60; if (lit) o.e = E(RUNE, 0.9); if (broken && hash(Math.floor(u * 2), Math.floor(v * 2), 755 + k) > 0.55) { o.c = lin('#14161a'); o.sp = 0; } });
+    Q(m, 'y', y1 + 0.1, x, x + 3.6, 7, 11, (o, u, v) => { o.bias = 0.2; const f = u < 0.5 || u > 3.1 || v < 0.5 || v > 3.5; if (f) { o.c = lin('#c8a046'); return; } o.c = lit ? lin('#3a4a5a') : P.glas; o.sp = 0.9; o.sh = 60; if (lit) o.e = E(RUNE, 0.9); if (broken && KORN(u * 2, v * 2, 755 + k) > 0.55) { o.c = lin('#14161a'); o.sp = 0; } });
   }
   Q(m, 'x', x1 + 0.1, y0 + 2, y0 + 6.5, 3.8, 11.6, (o, u, v) => { o.bias = 0.2; o.c = mulc(GRN, 0.75); if (v > 5 && u > 0.6 && u < 3.9 && v < 7.4) { o.c = P.glas; o.sp = 0.8; } });
   m.roofX(x0, y0, x1, y1, 13, 2.2, 0.8, (o, u, v, X) => { o.c = mulc(mixc(lin('#5a5e62'), P.rost, fbm(X * 0.2, v * 0.3, 756, 2) > 0.5 ? 0.6 : 0.1), 0.9); o.sp = 0.3; });
@@ -208,7 +208,7 @@ def('bs_steine', 2, 2, 72, m => {
       const f = -(Math.cos(t) * Math.cos(a) + Math.sin(t) * Math.sin(a)), cz = h * 0.55, lat = -(X - x) * Math.sin(a) + (Y - y) * Math.cos(a), d = Math.hypot(lat, (Z - cz) * 0.8);
       if (i % 2 === 0 && f > 0.45 && (Math.abs(d - 1.5) < 0.32 || d < 0.45 || (Math.abs(lat) < 0.25 && Z > cz + 1.8 && Z < cz + 3.4))) { o.c = RUNE; o.e = E(RUNE, 1.3); o.sp = 0.3; }
       o.dn = [(H2(X, Z, 781 + i) - 0.5) * 0.5, (H2(Z, Y, 782 + i) - 0.5) * 0.4, tw]; o.sp = 0.08;
-    }, (t, p) => 1 + (hash(Math.floor(t * 3), Math.floor(p * 4), 783 + i) - 0.5) * 0.12 - (p < 0.5 ? (0.5 - p) * 0.35 : 0));
+    }, (t, p) => 1 + (KORN(t * 3, p * 4, 783 + i) - 0.5) * 0.12 - (p < 0.5 ? (0.5 - p) * 0.35 : 0));
   }
   // liegender Altarstein mit Rune in der Mitte
   m.ell(16, 16, 0.6, 3.6, 2.4, 1.6, (o, t, p, X, Y, Z) => { o.c = mulc(mixc(lin('#9a968c'), lin('#7a766e'), fbm(X * 0.5, Y * 0.5, 784, 2)), 0.85 + H2(X, Y, 785) * 0.25); if (Z > 1.6 && Math.abs(Math.hypot(X - 16, Y - 16) - 1.2) < 0.35) { o.c = RUNE; o.e = E(RUNE, 1); } if (Z < 0.8) o.c = mixc(o.c, MOSS, 0.6); });
@@ -281,7 +281,7 @@ def('bs_baumhaus', 2, 2, 100, m => {
   gnd(m, 0.5, 0.5, 31.5, 31.5, blob(dirt(811), 15, 16, 10, 10, 812));
   m.cyl(13, 12, 3.4, 0, 34, (o, u, v) => { o.c = mulc(C.bark, 0.8 + hash(Math.floor(u * 1.5), Math.floor(v / 2), 813) * 0.4); o.dn = [(hash(Math.floor(u * 1.5), 1, 814) - 0.5) * 0.6, 0, 0]; });
   for (const [dx, dy] of [[-4, 3], [4, -2], [3, 4]]) m.tube([13, 12, 1.5], [13 + dx, 12 + dy, 0], 1.2, o => { o.c = C.bark; });
-  for (const [dx, dy, dz, r] of [[0, 0, 38, 11], [-7, 4, 33, 7], [7, -4, 34, 7.5], [-5, -6, 36, 7]]) m.ell(13 + dx, 12 + dy, dz, r, r, r * 0.8, (o, t, p, X, Y, Z) => { const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), 815); o.c = mulc(n > 0.86 ? P.laubH : n > 0.5 ? P.laub2 : P.laub, 0.72 + n * 0.5); o.dn = [(n - 0.5) * 0.9, (hash(Math.floor(Z * 2), Math.floor(X * 2), 816) - 0.5) * 0.9, 0]; }, null, 26);
+  for (const [dx, dy, dz, r] of [[0, 0, 38, 11], [-7, 4, 33, 7], [7, -4, 34, 7.5], [-5, -6, 36, 7]]) m.ell(13 + dx, 12 + dy, dz, r, r, r * 0.8, (o, t, p, X, Y, Z) => { const n = KORN(X * 2, Y * 2 + Z * 2, 815); o.c = mulc(n > 0.86 ? P.laubH : n > 0.5 ? P.laub2 : P.laub, 0.72 + n * 0.5); o.dn = [(n - 0.5) * 0.9, (KORN(Z * 2, X * 2, 816) - 0.5) * 0.9, 0]; }, null, 26);
   // Plattform
   m.box(3, 4, 15.5, 25, 24, 16.8, wood(C.wood2, 817), (o, u, v, X) => { o.c = mulc(C.wood, (X % 2.4) < 0.4 ? 0.6 : 0.95 + hash(Math.floor(X / 2.4), 1, 818) * 0.2); });
   for (const [x, y] of [[3.6, 23.4], [24.4, 23.4], [24.4, 4.6]]) m.tube([x, y, 0], [x, y, 15.5], 0.7, o => { o.c = C.woodD; });
@@ -316,7 +316,7 @@ def('bs_hexe', 2, 2, 90, m => {
   m.box(x0, y0, 0, x1, y1, 3, stone(833), mFlat(C.rock2));
   m.box(x0, y0, 3, x1, y1, 11, (o, u, v, X, Y, Z) => { wood(lin('#4a3828'), 834)(o, u, v); if (fbm(X * 0.2 + Y * 0.2, Z * 0.3, 835, 2) > 0.62) o.c = mixc(o.c, MOSS, 0.6); }, mFlat(lin('#3a2a1e')));
   // schiefes, tiefes Dach (Stroh mit Moos)
-  m.roofX(x0, y0, x1, y1, 11, 9, 1.2, (o, u, v, X, Y, Z) => { const n = fbm(X * 0.3, Y * 0.3 + Z * 0.2, 836, 3); o.c = mulc(mixc(lin('#6a5a32'), MOSS, n > 0.5 ? 0.75 : 0.25), 0.75 + hash(Math.floor(X * 2), Math.floor(Z * 3), 837) * 0.35); o.dn = [0, 0, (hash(Math.floor(X * 3), Math.floor(Y), 838) - 0.5) * 0.5]; }, wood(lin('#4a3828'), 839));
+  m.roofX(x0, y0, x1, y1, 11, 9, 1.2, (o, u, v, X, Y, Z) => { const n = fbm(X * 0.3, Y * 0.3 + Z * 0.2, 836, 3); o.c = mulc(mixc(lin('#6a5a32'), MOSS, n > 0.5 ? 0.75 : 0.25), 0.75 + KORN(X * 2, Z * 3, 837) * 0.35); o.dn = [0, 0, (hash(Math.floor(X * 3), Math.floor(Y), 838) - 0.5) * 0.5]; }, wood(lin('#4a3828'), 839));
   m.box(7, 8, 17, 10, 11, 27, stone(840)); m.box(6.5, 7.5, 27, 10.5, 11.5, 28, mFlat(C.rock2)); m.smoke.push([8.5, 9.5, 28.5]);
   doorY(m, 7, 4.4, 8, y1, lin('#3a2a3a'));
   disc(m, 'y', y1 + 0.2, 15.5, 7.2, 2.2, (o, d, an) => { if (d > 1.7) { o.c = lin('#2a1f16'); return; } o.c = mixc(GLOW, P.gelb, 0.1); o.e = E(GLOW, 2.2); o.sp = 0.9; if (Math.abs(Math.sin(an * 2)) < 0.12) { o.c = lin('#2a1f16'); o.e = null; } });
@@ -324,7 +324,7 @@ def('bs_hexe', 2, 2, 90, m => {
   m.light(16, y1 + 4, 7, 56, GLOW, 1.1, 'lamp');
   // Kessel mit grünem Gebräu
   m.ell(14, 26, 2.6, 3, 3, 2.6, (o, t, p, X, Y, Z) => { if (Z > 4.6) { o.skip = true; return; } o.c = lin('#1c1c22'); o.sp = 0.6; o.sh = 40; });
-  m.top(11.2, 23.2, 16.8, 28.8, 4.4, (o, u, v, X, Y) => { const d = Math.hypot(X - 14, Y - 26); if (d > 2.7) { o.skip = true; return; } o.c = d > 2.3 ? lin('#2a2a30') : GLOW; if (d <= 2.3) { o.e = E(GLOW, 1.6 + hash(Math.floor(X * 2), Math.floor(Y * 2), 841) * 1.2); o.sp = 0.6; } });
+  m.top(11.2, 23.2, 16.8, 28.8, 4.4, (o, u, v, X, Y) => { const d = Math.hypot(X - 14, Y - 26); if (d > 2.7) { o.skip = true; return; } o.c = d > 2.3 ? lin('#2a2a30') : GLOW; if (d <= 2.3) { o.e = E(GLOW, 1.6 + KORN(X * 2, Y * 2, 841) * 1.2); o.sp = 0.6; } });
   for (const [x, y] of [[11.5, 24], [16.5, 24], [14, 28.6]]) m.tube([x, y, 0], [x, y, 2], 0.3, o => { o.c = IRON; });
   m.ell(14, 26, 0.4, 1.4, 1.4, 0.6, o => { o.c = C.fire; o.e = E(C.fire, 2); });
   m.light(14, 26, 6, 40, GLOW, 0.9, 'lamp');

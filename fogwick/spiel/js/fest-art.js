@@ -44,7 +44,7 @@ function stern(m, P, cx, cy, cz, R, an) { const ins = (u, v) => { const a = Math
 // ---------- Tanne ----------
 function tanne(m, P, size, an, sn, nurAufrecht) { const g = GR[size], sc = g.sc;
   // Stamm
-  zyl(m, P, 16, 16, 1.1 + sc * 0.5, 0, g.zb + 4, (o, t, z) => { o.c = mulc(hash(Math.floor(t * 4), Math.floor(z), 7) > 0.5 ? C.stamm : C.stammD, 0.85 + hash(Math.floor(t * 3), Math.floor(z * 2), 3) * 0.3); o.sp = 0.04; });
+  zyl(m, P, 16, 16, 1.1 + sc * 0.5, 0, g.zb + 4, (o, t, z) => { o.c = mulc(hash(Math.floor(t * 4), Math.floor(z), 7) > 0.5 ? C.stamm : C.stammD, 0.85 + KORN(t * 3, z * 2, 3) * 0.3); o.sp = 0.04; });
   // Fuß: kleine Tanne im Holzbottich mit rotem Band, große auf einem Holzkreuz mit Strohkranz
   if (nurAufrecht) {
     if (size === 0) { zyl(m, P, 16, 16, 3.4, 0, 4.2, (o, t, z) => { const st = Math.floor(t * 3.4 / 1.2) % 2; o.c = z > 2.6 && z < 3.4 ? C.rot : mulc(st ? C.holz : C.holzD, 0.9 + hash(Math.floor(t * 6), Math.floor(z * 2), 5) * 0.2); o.sp = 0.06; if (z > 2.6 && z < 3.4) o.sp = 0.2; }, o => { o.c = C.stroh; if (sn) o.c = C.schnee; }); }
@@ -61,11 +61,11 @@ function tanne(m, P, size, an, sn, nurAufrecht) { const g = GR[size], sc = g.sc;
   for (let t = 0; t < g.n; t++) { const z0 = g.zb + t * (g.H - g.zb) / g.n * 0.92, r = g.R * (1 - t / (g.n + 0.4)), h = r * 1.45, nt = Math.ceil(2 * Math.PI * r / 0.42) + 6, sl = r / h;
     for (let b = 0; b < nt; b++) { const a = b / nt * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); if (c + s < -0.55) continue; const zw = 0.86 + 0.14 * hash(Math.floor(a * r / 1.6), t, 21) + 0.06 * Math.sin(a * 7 + t);
       for (let z = 0; z <= h + 1e-6; z += 0.45) { const k = z / h, rr = r * (1 - k) * (k < 0.25 ? zw : 1), droop = k < 0.12 ? (0.12 - k) * 4 * (1 - zw) * 6 : 0; if (rr < 0.25) continue;
-        const X = 16 + c * rr, Y = 16 + s * rr, Z = z0 + z - droop, nd = hash(Math.floor(X * 2), Math.floor(Z * 2), 31 + t + Math.floor(Y * 2) * 3);
+        const X = 16 + c * rr, Y = 16 + s * rr, Z = z0 + z - droop, nd = KORN(X * 2, Z * 2, 31 + t + Math.floor(Y * 2) * 3);
         if (k < 0.1 && nd < 0.35) continue;   // ausgefranster Rand
         const o = m.reset(); o.c = mulc(nd > 0.94 ? C.nadel3 : nd > 0.6 ? C.nadel2 : nd < 0.12 ? C.nadelD : C.nadel, 0.74 + nd * 0.46 + (1 - k) * 0.08); if (k < 0.16 && nd > 0.72) o.c = C.nadel3;
         if (sn && nd > 0.46 && k > 0.18 && k < 0.8 && ((z * 2.2 + nd * 3) % 3) < 1.3) { o.c = mulc(C.schnee, 0.9 + nd * 0.1); o.sp = 0.2; }
-        o.sp = o.sp || 0.04; o.dn = [(nd - 0.5) * 0.5, (hash(Math.floor(Y * 2), Math.floor(Z * 2), 77 + t) - 0.5) * 0.5, 0.15]; P(X, Y, Z, c, s, sl); } } }
+        o.sp = o.sp || 0.04; o.dn = [(nd - 0.5) * 0.5, (KORN(Y * 2, Z * 2, 77 + t) - 0.5) * 0.5, 0.15]; P(X, Y, Z, c, s, sl); } } }
   // Kugeln (rot, gold, blau, silber) am unteren Rand jeder Etage
   if (nurAufrecht) { const KC = [C.rot, C.gold, C.blau, C.silber, C.rot, C.gold]; let i = 0;
     for (let t = 0; t < g.n; t++) { const z0 = g.zb + t * (g.H - g.zb) / g.n * 0.92, r = g.R * (1 - t / (g.n + 0.4)), nk = Math.max(3, Math.round(r * 0.9));
@@ -87,7 +87,7 @@ function paket(m, P, [x, y, w, d, h, z0, c, b, mu], sn) { const st = 0.45, bw = 
   const band = o => { o.c = b; o.sp = 0.45; o.sh = 30; o.bias = 0.35; };
   for (let u = 0; u <= w + 1e-6; u += st) for (let z = 0; z <= h + 1e-6; z += st) { const o = m.reset(); pap(o, u, z, 1); if (Math.abs(u - w / 2) < bw || Math.abs(z - h * 0.5) < bw * 0.7) band(o); P(x + u, y + d, z0 + z, 0, 1, 0); }
   for (let v = 0; v <= d + 1e-6; v += st) for (let z = 0; z <= h + 1e-6; z += st) { const o = m.reset(); pap(o, v, z, 0.9); if (Math.abs(v - d / 2) < bw || Math.abs(z - h * 0.5) < bw * 0.7) band(o); P(x + w, y + v, z0 + z, 1, 0, 0); }
-  for (let u = 0; u <= w + 1e-6; u += st) for (let v = 0; v <= d + 1e-6; v += st) { const o = m.reset(); pap(o, u, v, 1.08); if (sn && hash(Math.floor((x + u) * 2), Math.floor((y + v) * 2), 81) > 0.72) o.c = C.schnee; if (Math.abs(u - w / 2) < bw || Math.abs(v - d / 2) < bw) band(o); P(x + u, y + v, z0 + h, 0, 0, 1); }
+  for (let u = 0; u <= w + 1e-6; u += st) for (let v = 0; v <= d + 1e-6; v += st) { const o = m.reset(); pap(o, u, v, 1.08); if (sn && KORN((x + u) * 2, (y + v) * 2, 81) > 0.72) o.c = C.schnee; if (Math.abs(u - w / 2) < bw || Math.abs(v - d / 2) < bw) band(o); P(x + u, y + v, z0 + h, 0, 0, 1); }
   const cx = x + w / 2, cy = y + d / 2, r = Math.min(0.95, w * 0.26); for (const s of [-1, 1]) kugel(m, P, cx + s * r * 0.95, cy - s * r * 0.35, z0 + h + r * 0.75, r * 0.8, o => { o.c = mulc(b, 1.08); o.sp = 0.5; o.bias = 0.7; }); kugel(m, P, cx, cy + 0.2, z0 + h + r * 0.6, r * 0.5, o => { o.c = mulc(b, 0.7); o.bias = 1; }); }   // Schleife: zwei Schlaufen und Knoten
 def('fest_tanne', 2, 2, 74, (m, v) => { const size = v & 3, an = (v >> 2) & 1, sn = (v >> 3) & 1, P = mk(m); tanne(m, P, Math.min(2, size), an, sn, true); if (v & 16) for (const q of PAKETE[size ? 1 : 0]) paket(m, P, q, sn); });
 // beim Aufstellen: liegt in Richtung −X auf dem Platz (Stamm am Standplatz), Neigung um die Achse durch den Fuß
@@ -115,7 +115,7 @@ def('fest_bude', 1, 1, 40, (m, v) => { const art = v & 1, sn = (v >> 1) & 1, li 
       const o = m.reset(); o.c = C.seil; P(x, y1 + 0.2, 8.6, 0, 1, 0); }
     for (const [x, c] of [[4.5, C.rot], [6.2, C.gold], [7.9, C.blau], [9.6, C.silber], [11.3, C.rot]]) kugel(m, P, x, y1 + 0.8, 5.4, 0.62, o => { o.c = c; o.sp = 0.85; o.sh = 50; }); }
   // Satteldach (First entlang X), Schnee auf den Ziegeln
-  m.roofX(x0, y0, x1, y1, zt, 4.2, 1.2, (o, u, w, X, Y, Z, f) => { const r = Math.floor(u / 1.1); o.c = mulc(r % 2 ? C.dach : C.dachD, 0.9 + hash(Math.floor(w / 1.6) + r * 5, r, 3) * 0.2); if (sn && f !== 'e' && hash(Math.floor(X * 2), Math.floor(Y * 2), 41) > 0.12) { o.c = mulc(C.schnee, 0.88 + hash(X * 2 | 0, Y * 2 | 0, 7) * 0.12); o.sp = 0.2; } }, (o, u, z) => planke(o, u, z));
+  m.roofX(x0, y0, x1, y1, zt, 4.2, 1.2, (o, u, w, X, Y, Z, f) => { const r = Math.floor(u / 1.1); o.c = mulc(r % 2 ? C.dach : C.dachD, 0.9 + hash(Math.floor(w / 1.6) + r * 5, r, 3) * 0.2); if (sn && f !== 'e' && KORN(X * 2, Y * 2, 41) > 0.12) { o.c = mulc(C.schnee, 0.88 + hash(X * 2 | 0, Y * 2 | 0, 7) * 0.12); o.sp = 0.2; } }, (o, u, z) => planke(o, u, z));
   // Schild über der Öffnung (Art: rot = Punsch, grün = Lebkuchen), kleine Messing-Kanten
   m.box(x0 + 2.4, y1 + 0.1, 8.6, x1 - 2.4, y1 + 0.5, 9.4, o => { o.c = art ? C.gruen : C.rotD; }, o => { o.c = C.gold; });
   for (let u = x0 + 3.2; u <= x1 - 3.2; u += 0.5) { const o = m.reset(); o.c = (Math.floor(u * 2) % 3) ? C.creme : (art ? C.gruen : C.rotD); o.fine = true; o.bias = 0.6; m.put(u, y1 + 0.55, 9, 0, 1, 0); }

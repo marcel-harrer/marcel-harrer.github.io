@@ -8,14 +8,14 @@
 'use strict';
 const K = window.WART && WART.K2; if (!K) { console.warn('art-hexe: WART.K2 fehlt'); return; }
 const { def, P, C, E, lin, mulc, mixc, hash, fbm, mFlat, gnd, Q } = K;
-const H2 = (x, y, s) => hash(Math.floor(x * 2), Math.floor(y * 2), s);
+const H2 = (x, y, s) => KORN(x * 2, y * 2, s);
 const MOSS = lin('#4d602a'), MOSS2 = lin('#36461e'), PLANK = lin('#5c4530'), PLANKD = lin('#33261a'), NEEDLE = lin('#3a3022'), GLOWG = lin('#7dff6a');
 const litter = s => (o, u, v, X, Y) => { const n = fbm(X * 0.22, Y * 0.22, s, 3); o.c = mulc(mixc(mixc(NEEDLE, MOSS2, n), C.soil || lin('#5a4028'), H2(X, Y, s + 3) > 0.8 ? 0.4 : 0), 0.72 + H2(X, Y, s + 1) * 0.35); if (H2(X, Y, s + 9) > 0.975) o.c = mulc(MOSS, 1.2); };
 const planks = s => (o, u, v, X, Y, Z) => { const g = (v % 2.5) < 0.45; o.c = mulc(PLANK, g ? 0.55 : 0.78 + hash(Math.floor(v / 2.5), Math.floor(u / 7), s) * 0.32); if (fbm(X * 0.25 + Y * 0.25, Z * 0.35, s + 1, 2) > 0.64) o.c = mixc(o.c, MOSS, 0.55); o.sp = 0.04; };
 function fichte(m, x, y, s, seed, gebunden) {   // junge Fichte (Kegel-Etagen wie BUILD.pine), optional Äste mit Schnur zurückgebunden
   const H = 30 * s, R0 = 7.5 * s; m.cyl(x, y, 0.9 * s, 0, 5 * s, (o, u, vv) => { o.c = mulc(C.bark, 0.8 + hash(Math.floor(u * 2), Math.floor(vv), seed) * 0.4); });
   const tiers = 4; for (let t = 0; t < tiers; t++) { const z0 = 3.5 * s + t * (H - 5 * s) / tiers * 0.95, r = R0 * (1 - t / (tiers + 0.6)) * (gebunden ? 0.72 : 1), h = r * 1.4;
-    m.cone(x, y, r, 0.3, z0, h, (o, a, k, X, Y, Z) => { const nd = hash(Math.floor(X * 2), Math.floor(Z * 2), seed + t); if (k < 0.12 && nd < 0.45) { o.skip = true; return; } o.c = mulc(nd > 0.66 ? C.needle2 : nd > 0.93 ? C.needle3 : C.needle, 0.66 + nd * 0.52 + (1 - k) * 0.1); o.sp = 0.04; o.dn = [(nd - 0.5) * 0.6, (hash(Math.floor(Y * 2), Math.floor(Z * 2), seed + 7) - 0.5) * 0.6, 0]; }); }
+    m.cone(x, y, r, 0.3, z0, h, (o, a, k, X, Y, Z) => { const nd = KORN(X * 2, Z * 2, seed + t); if (k < 0.12 && nd < 0.45) { o.skip = true; return; } o.c = mulc(nd > 0.66 ? C.needle2 : nd > 0.93 ? C.needle3 : C.needle, 0.66 + nd * 0.52 + (1 - k) * 0.1); o.sp = 0.04; o.dn = [(nd - 0.5) * 0.6, (KORN(Y * 2, Z * 2, seed + 7) - 0.5) * 0.6, 0]; }); }
   if (gebunden) for (const z of [9 * s]) for (let a = -0.4; a < 2.0; a += 0.45) { const rr = R0 * 0.6 * (1 - (z - 3.5 * s) / H) + 0.2; m.ell(x + Math.cos(a) * rr, y + Math.sin(a) * rr, z, 0.3, 0.3, 0.3, o => { o.c = lin('#6a5634'); o.sp = 0.05; }); }   // Schnur: nur ein Band, dunkel
 }
 function pilz(m, x, y, s) { m.cyl(x, y, 0.35 * s, 0, 1.4 * s, o => { o.c = lin('#efe6d0'); }); m.ell(x, y, 1.5 * s, 1.1 * s, 1.1 * s, 0.7 * s, (o, t, p, X, Y) => { o.c = H2(X * 3, Y * 3, 17) > 0.82 ? lin('#f6f0e4') : lin('#c8281e'); o.sp = 0.35; o.sh = 30; }, null, 1.4 * s); }

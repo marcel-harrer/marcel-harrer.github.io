@@ -68,7 +68,7 @@ def('k3_bus', 2, 1, 30, bus); def('citybus', 2, 1, 30, bus);
 
 // ==================== Wilmas Linde (kahl / grün / blühend) ====================
 function linde(m, v) { const st = ((v | 0) % 3 + 3) % 3, cx = 8, cy = 8;
-  gnd(m, 0.5, 0.5, 15.5, 15.5, (o, u, vv, X, Y) => { const d = Math.hypot(X - cx, Y - cy); if (d < 3.2) { o.c = mulc(P.erde, 0.85 + hash(Math.floor(X * 2), Math.floor(Y * 2), 1101) * 0.3); } else LAWN(o, u, vv, X, Y); if (st === 2 && hash(Math.floor(X * 2), Math.floor(Y * 2), 1102) > 0.9) o.c = lin('#f6efb8'); if (st === 0 && d > 3.2 && hash(Math.floor(X * 2), Math.floor(Y * 2), 1103) > 0.86) o.c = lin('#b8873a'); });
+  gnd(m, 0.5, 0.5, 15.5, 15.5, (o, u, vv, X, Y) => { const d = Math.hypot(X - cx, Y - cy); if (d < 3.2) { o.c = mulc(P.erde, 0.85 + KORN(X * 2, Y * 2, 1101) * 0.3); } else LAWN(o, u, vv, X, Y); if (st === 2 && KORN(X * 2, Y * 2, 1102) > 0.9) o.c = lin('#f6efb8'); if (st === 0 && d > 3.2 && KORN(X * 2, Y * 2, 1103) > 0.86) o.c = lin('#b8873a'); });
   const rinde = (o, t, k) => { o.c = mulc(lin('#5a4634'), 0.8 + hash(Math.floor(t * 4), Math.floor(k * 14), 1104) * 0.45); };
   m.cone(cx, cy, 2, 1.3, 0, 13, rinde);
   const ast = [[-6, 1, 22], [5.5, -1.5, 23], [1, 5.5, 21], [-1.5, -5, 24], [0, 0, 28], [-4, -3.5, 26], [4, 3.6, 25.5]];
@@ -77,7 +77,7 @@ function linde(m, v) { const st = ((v | 0) % 3 + 3) % 3, cx = 8, cy = 8;
     for (let k = 0; k < 9; k++) m.ell(cx + (hash(k, 1, 1107) - 0.5) * 13, cy + (hash(k, 2, 1107) - 0.5) * 13, 18 + hash(k, 3, 1107) * 10, 0.6, 0.6, 0.5, o => { o.c = lin('#c8963a'); o.noH = true; }); }
   else { const bl = st === 2;
     for (const [dx, dy, dz, r] of [[0, 0, 26, 7.4], [-5.2, 1.4, 21.5, 5.4], [5, -1.2, 22, 5.6], [1, 5, 20.5, 5], [-1.2, -4.8, 23, 5.2], [-3.4, -3, 27, 4.4], [3.6, 3.2, 26.5, 4.4], [0, 0, 31.5, 4.6]])
-      m.ell(cx + dx, cy + dy, dz, r, r, r * 0.92, (o, t, pp, X, Y, Z) => { if (WART.K2.hd.fein()) { WART.K2.hd.laub(o, X, Y, Z, 1108, LINDE[0], LINDE[1], LINDE[2], 0.45, 0.82); o.noH = true; if (pp < 1.2) o.c = mulc(o.c, 1.08); const b = WART.K2.hd.bl(); if (bl && b[1] > 0.7 && !b[2]) { o.c = mulc(b[1] > 0.88 ? lin('#fff6c0') : lin('#f0e08a'), 0.9 + b[0] * 0.15); o.e = E(lin('#ffe9a0'), 0.35); } return; } const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), 1108), n2 = hash(Math.floor(X * 1.3 + Z), Math.floor(Y * 1.3 - Z), 1109); o.c = mulc(n > 0.82 ? LINDE[2] : n > 0.42 ? LINDE[1] : LINDE[0], 0.74 + n * 0.5); o.sp = 0.06; o.noH = true; o.dn = [(n - 0.5) * 0.9, (n2 - 0.5) * 0.9, 0];
+      m.ell(cx + dx, cy + dy, dz, r, r, r * 0.92, (o, t, pp, X, Y, Z) => { if (WART.K2.hd.fein()) { WART.K2.hd.laub(o, X, Y, Z, 1108, LINDE[0], LINDE[1], LINDE[2], 0.45, 0.82); o.noH = true; if (pp < 1.2) o.c = mulc(o.c, 1.08); const b = WART.K2.hd.bl(); if (bl && b[1] > 0.7 && !b[2]) { o.c = mulc(b[1] > 0.88 ? lin('#fff6c0') : lin('#f0e08a'), 0.9 + b[0] * 0.15); o.e = E(lin('#ffe9a0'), 0.35); } return; } const n = KORN(X * 2, Y * 2 + Z * 2, 1108), n2 = hash(Math.floor(X * 1.3 + Z), Math.floor(Y * 1.3 - Z), 1109); o.c = mulc(n > 0.82 ? LINDE[2] : n > 0.42 ? LINDE[1] : LINDE[0], 0.74 + n * 0.5); o.sp = 0.06; o.noH = true; o.dn = [(n - 0.5) * 0.9, (n2 - 0.5) * 0.9, 0];
         if (bl && n2 > 0.72) { o.c = n2 > 0.9 ? lin('#fff6c0') : lin('#f0e08a'); o.e = E(lin('#ffe9a0'), 0.35); } });
     if (bl) { m.light(cx, cy + 6, 20, 34, lin('#ffe9a0'), 0.45, 'lamp'); m.fogE.push([cx, cy, 22]); m.fogE.pop(); } }
   // Schildchen am Pflock: „1927 – H. A.“ (nur ein Messingfleck, den Text zeigt die Baum-Akte)
@@ -91,7 +91,7 @@ function arm(m, a0, z, s, bg, fg, links, yy) { const w = txt(s)[0].length + 1.2,
   const xT = links ? a0 : a0 + w, d = links ? -1 : 1; for (let k = 0; k <= 2; k += 0.5)   // TEST27: kürzere Pfeilspitze Q(m, 'y', yy, Math.min(xT, xT + d * 0.5) + (links ? -k : k), Math.max(xT, xT + d * 0.5) + (links ? -k : k), z + k * 1.1, z + h - k * 1.1, o => { o.c = bg; o.bias = 0.35; });
   return w; }
 function wegweiser(m, v) { const dreh = v & 1, cx = 8, cy = 8, W_ = lin('#f3efe2'), SW = lin('#1c2230');
-  gnd(m, 0.5, 0.5, 15.5, 15.5, (o, u, vv, X, Y) => { LAWN(o, u, vv, X, Y); if (Math.hypot(X - cx, Y - cy) < 2) o.c = mulc(P.erde, 0.9 + hash(Math.floor(X * 2), Math.floor(Y * 2), 1111) * 0.2); if (dreh) for (const [hx, hy] of [[4, 11], [7.4, 13.4], [8, 10.2]]) if (Math.hypot(X - hx, Y - hy) < 0.6) o.c = lin('#2a2019'); });
+  gnd(m, 0.5, 0.5, 15.5, 15.5, (o, u, vv, X, Y) => { LAWN(o, u, vv, X, Y); if (Math.hypot(X - cx, Y - cy) < 2) o.c = mulc(P.erde, 0.9 + KORN(X * 2, Y * 2, 1111) * 0.2); if (dreh) for (const [hx, hy] of [[4, 11], [7.4, 13.4], [8, 10.2]]) if (Math.hypot(X - hx, Y - hy) < 0.6) o.c = lin('#2a2019'); });
   m.cyl(cx, cy, 1.1, 0, 1.4, o => { o.c = P.stein; }); m.tube([cx, cy, 0], [cx, cy, 21], 0.55, (o, t, k) => { o.c = (dreh && k > 0.3 && k < 0.36 && Math.cos(t) > 0.2) ? lin('#fffdf0') : mulc(W_, 0.92 + 0.08 * Math.cos(t)); o.noH = true; }); m.ell(cx, cy, 21.6, 0.9, 0.9, 0.9, o => { o.c = SW; o.noH = true; });
   // TEST27: kleiner (Straßenschild-Größe statt Gebäude): Pfosten 21 statt 27, zwei Arme auf einer Höhe, Arme direkt am Pfosten
   if (!dreh) { arm(m, cx - 0.7, 13.8, 'LAKE', W_, SW, true, cy + 0.6); arm(m, cx + 0.7, 13.8, 'WORKS', W_, SW, false, cy + 0.6); arm(m, cx - 0.7, 6.8, 'TOWN', W_, SW, true, cy + 0.6); }
@@ -103,9 +103,9 @@ def('k3_wegweiser', 1, 1, 46, wegweiser);
 
 // ==================== Victors Lastendreirad ====================
 function dreirad(m, v) { const an = v & 1, y0 = 5, y1 = 11, gr = lin('#2f5a44');
-  gnd(m, 0.5, 0.5, 15.5, 15.5, (o, u, vv, X, Y) => { COBBLE(1121)(o, u, vv, X, Y); if (Math.abs(Y - 5.2) < 0.4 || Math.abs(Y - 10.8) < 0.4 || Math.abs(Y - 8) < 0.4) { if (X < 4.5 && hash(Math.floor(X * 2), Math.floor(Y * 2), 1122) > 0.3) o.c = mixc(o.c, DARK, 0.6); } });
+  gnd(m, 0.5, 0.5, 15.5, 15.5, (o, u, vv, X, Y) => { COBBLE(1121)(o, u, vv, X, Y); if (Math.abs(Y - 5.2) < 0.4 || Math.abs(Y - 10.8) < 0.4 || Math.abs(Y - 8) < 0.4) { if (X < 4.5 && KORN(X * 2, Y * 2, 1122) > 0.3) o.c = mixc(o.c, DARK, 0.6); } });
   // Kasten vorn (+X) zwischen zwei Rädern, Kohlensäcke
-  m.box(7.6, y0 + 0.6, 2, 13.6, y1 - 0.6, 5.2, (o, u, vv) => { o.c = mulc(gr, ((u % 1.5) < 0.3 ? 0.72 : 1) * (0.9 + hash(Math.floor(u), Math.floor(vv), 1123) * 0.2)); if (vv > 2.7) o.c = mulc(lin('#7a5a3e'), 0.9); }, (o, u, vv) => { const k = hash(Math.floor(u * 2), Math.floor(vv * 2), 1124); o.c = k > 0.55 ? lin('#1c1a1c') : lin('#34302e'); });
+  m.box(7.6, y0 + 0.6, 2, 13.6, y1 - 0.6, 5.2, (o, u, vv) => { o.c = mulc(gr, ((u % 1.5) < 0.3 ? 0.72 : 1) * (0.9 + hash(Math.floor(u), Math.floor(vv), 1123) * 0.2)); if (vv > 2.7) o.c = mulc(lin('#7a5a3e'), 0.9); }, (o, u, vv) => { const k = KORN(u * 2, vv * 2, 1124); o.c = k > 0.55 ? lin('#1c1a1c') : lin('#34302e'); });
   m.ell(9.4, 7, 5.9, 1.5, 1.3, 1.2, o => { o.c = lin('#8a7a5a'); }); m.ell(12, 9, 5.8, 1.4, 1.3, 1.1, o => { o.c = lin('#7a6a4c'); });
   rad(m, 10.6, y1 + 0.1, y0 - 0.1, 2.2, 2.2, lin('#8e969c')); rad(m, 3.6, 8.3, 7.7, 2.2, 2.2, lin('#8e969c'));
   m.tube([3.6, 8, 2.2], [7.6, 8, 3.6], 0.3, o => { o.c = gr; o.noH = true; }); m.tube([4.4, 8, 2.6], [5, 8, 6], 0.28, o => { o.c = gr; o.noH = true; }); m.box(3.8, 7.3, 6, 5.8, 8.7, 6.6, o => { o.c = lin('#3a2a20'); o.noH = true; });
@@ -115,11 +115,11 @@ function dreirad(m, v) { const an = v & 1, y0 = 5, y1 = 11, gr = lin('#2f5a44');
 def('k3_dreirad', 1, 1, 22, dreirad);
 
 // ==================== Ostband: Brombeeren, altes Gleis, Viadukt, Meilenstein ====================
-function dornen(m, cx, cy, r, h, s, n) { m.ell(cx, cy, 0, r, r * 0.9, h, (o, t, pp, X, Y, Z) => { const k = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), s), k2 = hash(Math.floor(X * 3 + Z), Math.floor(Y * 3), s + 1); o.c = mulc(k > 0.7 ? THORN[2] : k > 0.35 ? THORN[1] : THORN[0], 0.72 + k * 0.5); if (k2 > 0.93) o.c = BERRY; else if (k2 > 0.9) o.c = lin('#8a2434'); else if (k2 < 0.02) o.c = lin('#f2ecec'); o.dn = [(k - 0.5) * 1.1, (k2 - 0.5) * 1.1, 0]; o.noH = true; }, (t, pp) => 0.84 + hash(Math.floor(t * 5), Math.floor(pp * 5), s + 2) * 0.3, 0.3);
+function dornen(m, cx, cy, r, h, s, n) { m.ell(cx, cy, 0, r, r * 0.9, h, (o, t, pp, X, Y, Z) => { const k = KORN(X * 2, Y * 2 + Z * 2, s), k2 = KORN(X * 3 + Z, Y * 3, s + 1); o.c = mulc(k > 0.7 ? THORN[2] : k > 0.35 ? THORN[1] : THORN[0], 0.72 + k * 0.5); if (k2 > 0.93) o.c = BERRY; else if (k2 > 0.9) o.c = lin('#8a2434'); else if (k2 < 0.02) o.c = lin('#f2ecec'); o.dn = [(k - 0.5) * 1.1, (k2 - 0.5) * 1.1, 0]; o.noH = true; }, (t, pp) => 0.84 + hash(Math.floor(t * 5), Math.floor(pp * 5), s + 2) * 0.3, 0.3);
   for (let k = 0; k < (n || 5); k++) { const a = hash(k, 1, s) * 6.283, l = r * (0.7 + hash(k, 2, s) * 0.6); m.poly([[cx, cy, h * 0.5], [cx + Math.cos(a) * l * 0.6, cy + Math.sin(a) * l * 0.6, h * (0.9 + hash(k, 3, s) * 0.5)], [cx + Math.cos(a) * l * 1.15, cy + Math.sin(a) * l * 1.15, 0.4]], 0.25, o => { o.c = lin('#5a2a3a'); o.noH = true; }); } }
 function brombeer(m, v) { gnd(m, 0.5, 0.5, 15.5, 15.5, WILD(1131 + v)); dornen(m, 8 + (v & 1), 8 - (v >> 1), 5.6 + (v & 1) * 0.6, 4.2 + (v >> 1), 1132 + v * 7, 6); dornen(m, 4 + (v >> 1) * 6, 11.4 - (v & 1) * 7, 3, 2.6, 1140 + v * 5, 3); unkraut(m, 1, 1, 15, 15, 1150 + v, 6); }
 def('k3_brombeer', 1, 1, 24, brombeer);
-function boden(m, v) { gnd(m, 0, 0, 16, 16, (o, u, vv, X, Y) => { WILD(1161)(o, u, vv, X + v * 37, Y + v * 11); const n = fbm((X + v * 9) * 0.35, (Y + v * 5) * 0.35, 1162, 2); if (n > 0.58) { const k = hash(Math.floor(X * 2), Math.floor(Y * 2), 1163); o.c = mulc(k > 0.5 ? THORN[1] : THORN[0], 0.8 + k * 0.4); if (k > 0.94) o.c = BERRY; } }); for (let k = 0; k < 2 + (v & 1); k++) dornen(m, 3 + hash(k, v, 1164) * 10, 3 + hash(k, v, 1165) * 10, 1.8, 1.3, 1166 + k + v * 3, 2); }
+function boden(m, v) { gnd(m, 0, 0, 16, 16, (o, u, vv, X, Y) => { WILD(1161)(o, u, vv, X + v * 37, Y + v * 11); const n = fbm((X + v * 9) * 0.35, (Y + v * 5) * 0.35, 1162, 2); if (n > 0.58) { const k = KORN(X * 2, Y * 2, 1163); o.c = mulc(k > 0.5 ? THORN[1] : THORN[0], 0.8 + k * 0.4); if (k > 0.94) o.c = BERRY; } }); for (let k = 0; k < 2 + (v & 1); k++) dornen(m, 3 + hash(k, v, 1164) * 10, 3 + hash(k, v, 1165) * 10, 1.8, 1.3, 1166 + k + v * 3, 2); }
 def('k3_boden', 1, 1, 16, boden);
 // Gleisstück entlang Y: Schotterbett, Schwellen, zwei Schienen. alt = rostig, Schwellen fehlen, Gras und Ranken
 function gleisBett(m, y0, y1, alt, s, z) { z = z || 0;
@@ -145,14 +145,14 @@ function viadukt(m, v) { const frei = v & 1, stein = s => (o, u, vv, X, Y, Z) =>
   for (const [a, b, z0, z1] of [[0, 10, 0, 3.6], [38, 48, 3.6, 0]]) { for (const rx of [5.6, 10.4]) m.tube([rx, a, z0 + 1.1], [rx, b, z1 + 1.1], 0.32, o => { o.c = frei ? lin('#b0b8bc') : RUST; o.sp = frei ? 0.7 : 0.1; o.noH = true; }); for (let Y = a + 0.6; Y < b - 0.6; Y += 2.4) { const Z = z0 + (z1 - z0) * (Y - a) / (b - a); m.box(3.8, Y, Math.max(0, Z), 12.2, Y + 1.1, Z + 0.7, o => { o.c = lin('#4e4236'); o.noH = true; }); } }
   if (!frei) { dornen(m, 2.6, 5, 2.4, 2.2, 1231, 3); dornen(m, 13.2, 43, 2.6, 2.4, 1232, 3); unkraut(m, 3, 1, 13, 9, 1233, 6); unkraut(m, 3, 39, 13, 47, 1234, 6); efeuX(m, 13.8, 10, 17.6, 1235); }
 }
-function efeuX(m, x, a0, a1, s) { Q(m, 'x', x + 0.3, a0, a1, 0, 3.4, (o, u, vv) => { if (fbm(u * 0.5, vv * 0.5, s, 2) < 0.5) { o.skip = true; return; } o.c = mulc(C.leaf, 0.8 + hash(Math.floor(u * 2), Math.floor(vv * 2), s + 1) * 0.5); o.bias = 0.5; }); }
+function efeuX(m, x, a0, a1, s) { Q(m, 'x', x + 0.3, a0, a1, 0, 3.4, (o, u, vv) => { if (fbm(u * 0.5, vv * 0.5, s, 2) < 0.5) { o.skip = true; return; } o.c = mulc(C.leaf, 0.8 + KORN(u * 2, vv * 2, s + 1) * 0.5); o.bias = 0.5; }); }
 def('k3_viadukt', 1, 3, 26, viadukt);
 // Meilenstein Null: „Fogwick 0 – Marrow Jn. 14“, darunter mit Kreide „fast“
 function meilenstein(m, v) { gnd(m, 0.5, 0.5, 15.5, 15.5, WILD(1241));
-  m.box(3.6, 6, 0, 12.4, 9, 13, (o, u, vv, X, Y, Z, f) => { o.c = mulc(lin('#d9d4c4'), 0.9 + hash(Math.floor(u * 2), Math.floor(vv * 2), 1242) * 0.14); if (vv < 2.4 && fbm(u * 0.5, vv * 0.6, 1243, 2) > 0.45) o.c = mixc(o.c, C.moss, 0.6); }, o => { o.c = lin('#c4bfae'); });
+  m.box(3.6, 6, 0, 12.4, 9, 13, (o, u, vv, X, Y, Z, f) => { o.c = mulc(lin('#d9d4c4'), 0.9 + KORN(u * 2, vv * 2, 1242) * 0.14); if (vv < 2.4 && fbm(u * 0.5, vv * 0.6, 1243, 2) > 0.45) o.c = mixc(o.c, C.moss, 0.6); }, o => { o.c = lin('#c4bfae'); });
   m.ell(8, 7.5, 13, 4.4, 1.5, 2, o => { o.c = lin('#d9d4c4'); }, null, 13);
   HD.bitmapN(m, 'y', 9.15, 6.5, 7.5, txtRoh('0'), { '#': lin('#22262c') }, 1, 0.5); HD.bitmapN(m, 'y', 9.15, 4.5, 1.5, txtRoh('14'), { '#': lin('#22262c') }, 1, 0.5);
-  back(m, 'Y', 6, 3.6, 12.4, 0, 13, (o, u, vv) => { o.c = mulc(lin('#c9c4b4'), 0.9 + hash(Math.floor(u * 2), Math.floor(vv * 2), 1245) * 0.14); if (vv < 3 && fbm(u * 0.5, vv * 0.6, 1246, 2) > 0.4) o.c = mixc(o.c, C.moss, 0.7); });
+  back(m, 'Y', 6, 3.6, 12.4, 0, 13, (o, u, vv) => { o.c = mulc(lin('#c9c4b4'), 0.9 + KORN(u * 2, vv * 2, 1245) * 0.14); if (vv < 3 && fbm(u * 0.5, vv * 0.6, 1246, 2) > 0.4) o.c = mixc(o.c, C.moss, 0.7); });
   if (!(v & 1)) { dornen(m, 3, 9.6, 3, 3, 1247, 4); dornen(m, 12.6, 5, 2.6, 2.6, 1248, 3); } unkraut(m, 1, 10, 15, 15, 1249, 6);
 }
 def('k3_meilenstein', 1, 1, 26, meilenstein);
@@ -173,7 +173,7 @@ function lok(m, v) { const an = v & 1, gr = lin('#1f4a3a'), grD = lin('#16382c')
   const fh = (o, u, vv, X, Y, Z, f) => { o.c = mulc(gr, 0.95); o.sp = 0.5; if (vv > 5 && vv < 8.6 && u > 1.6 && u < (f === 'y' ? 7.6 : 6)) { o.c = GLAS_U; o.sp = 0.9; if (an) { o.c = lin('#ffb060'); o.e = E(lin('#ff8a2a'), 1.4); } } if (vv < 0.5 || vv > 9.2) o.c = grD; };
   m.box(12, 4, 3.8, 23, 12, 13.6, fh, o => { o.c = lin('#2a2c30'); }); back(m, 'Y', 4, 12, 23, 3.8, 13.6, (o, u, vv) => fh(o, u, vv, 0, 0, 0, 'y')); back(m, 'X', 12, 4, 12, 3.8, 13.6, (o, u, vv) => fh(o, u + 1, vv, 0, 0, 0, 'x'));
   m.box(11.4, 3.4, 13.6, 23.6, 12.6, 14.4, o => { o.c = lin('#2a2c30'); o.noH = true; }, (o, u, vv) => { o.c = mulc(lin('#3a3e46'), (vv % 2) < 0.4 ? 0.8 : 1); o.noH = true; });
-  m.box(5.4, 4.6, 3.8, 12, 11.4, 9.4, (o, u, vv) => { o.c = mulc(gr, 0.93); if (vv > 5) o.c = grD; }, (o, u, vv) => { const k = hash(Math.floor(u * 2), Math.floor(vv * 2), 1302); o.c = k > 0.5 ? lin('#1c1a1c') : lin('#34302e'); });
+  m.box(5.4, 4.6, 3.8, 12, 11.4, 9.4, (o, u, vv) => { o.c = mulc(gr, 0.93); if (vv > 5) o.c = grD; }, (o, u, vv) => { const k = KORN(u * 2, vv * 2, 1302); o.c = k > 0.5 ? lin('#1c1a1c') : lin('#34302e'); });
   // Räder mit Kuppelstange
   for (const wx of [27, 33, 39]) rad(m, wx, 11.9, 4.1, 2.6, 2.6, lin('#8a2a24'), lin('#2a2c30')); rad(m, 17, 11.9, 4.1, 2, 2, lin('#8a2a24'), lin('#2a2c30')); rad(m, 9, 11.9, 4.1, 2, 2, lin('#8a2a24'), lin('#2a2c30'));
   m.tube([27, 12.2, 2.2], [39, 12.2, 2.2], 0.3, o => { o.c = lin('#c9d0d4'); o.sp = 0.8; o.noH = true; }); m.tube([27, 3.8, 2.2], [39, 3.8, 2.2], 0.3, o => { o.c = lin('#c9d0d4'); o.sp = 0.8; o.noH = true; });

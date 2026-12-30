@@ -47,7 +47,7 @@ function B(m, x0, y0, z0, x1, y1, z1, side, top) { m.box(x0, y0, z0, x1, y1, z1,
     for (let Y = y0; Y <= y1 + 1e-6; Y += m.h5) for (let Z = z0; Z <= z1 + 1e-6; Z += m.h5) { const o = m.reset(); side(o, Y - y0, Z - z0, x0, Y, Z, 'x'); m.put(x0, Y, Z, -1, 0, 0); } m.ex--; } }
 const holz = (c, s, hor) => (o, u, v) => { planks(o, u, v, s, hor); o.c = mulc(mixc(o.c, c, 0.75), 1.05); };
 const lack = (c, k) => o => { o.c = c; o.sp = k == null ? 0.35 : k; o.sh = 26; };
-const laubM = (c1, c2, c3, s) => (o, t, p, X, Y, Z) => { if (K.hd.fein()) { K.hd.laub(o, X, Y, Z, s, c1, c2, c3, 0.45, 0.84); if (p < 1.2) o.c = mulc(o.c, 1.08); return; } const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), s), n2 = hash(Math.floor(Z * 2), Math.floor(X * 2 + Y), s + 1);
+const laubM = (c1, c2, c3, s) => (o, t, p, X, Y, Z) => { if (K.hd.fein()) { K.hd.laub(o, X, Y, Z, s, c1, c2, c3, 0.45, 0.84); if (p < 1.2) o.c = mulc(o.c, 1.08); return; } const n = KORN(X * 2, Y * 2 + Z * 2, s), n2 = KORN(Z * 2, X * 2 + Y, s + 1);
   o.c = mulc(n > 0.84 ? c3 : n > 0.45 ? c2 : c1, 0.72 + n2 * 0.34 + clamp(p < 1.2 ? 0.14 : 0, 0, 1)); o.sp = 0.06; o.dn = [(n - 0.5) * 0.9, (n2 - 0.5) * 0.9, 0]; };
 function blume(m, x, y, z, c, r) { r = r || 0.6; m.ell(x, y, z, r, r, r * 0.9, (o, t, p) => { o.c = p < 1.25 ? c : P.laub; o.sp = 0.12; }); }
 function tuff(m, x, y, s, n) { for (let k = 0; k < (n || 4); k++) { const a = k * 2.4 + s, r = 0.5 + (k % 3) * 0.45; blume(m, x + Math.cos(a) * r, y + Math.sin(a) * r, 1 + (k % 2) * 0.4, pick(s + k, BLUETE), 0.55); } }
@@ -80,7 +80,7 @@ function fleck(X, Y, cell, dens, s) { const fx = Math.floor(X / cell), fy = Math
   const cx = (fx + 0.3 + hash(fx, fy, s + 1) * 0.4) * cell, cy = (fy + 0.3 + hash(fx, fy, s + 2) * 0.4) * cell; fleck.h = h / dens; return Math.hypot(X - cx, Y - cy); }
 function gRasen(X, Y, u, v, z, d) {
   if (d < 0.12) return null;
-  const n = hash(Math.floor(X * 4), Math.floor(Y * 4), 3102), st = Math.floor((X + Y) / 4) & 1, vv = z.v | 0;
+  const n = KORN(X * 4, Y * 4, 3102), st = Math.floor((X + Y) / 4) & 1, vv = z.v | 0;
   let c = mulc(st ? RASEN_H : RASEN_D, 0.93 + n * 0.14); G.h = 0;   // gemähte Streifen wie beim alten Park, flach (kein Wiesen-Relief)
   if (n > 0.95) c = mixc(c, lin('#8fd04a'), 0.45);
   if (d < 0.75) { G.c = mulc(lin('#3f7a2c'), 0.9 + n * 0.14); return G; }   // gestochene Rasenkante
@@ -96,11 +96,11 @@ function gWeg(X, Y, u, v, z, d) {
   const w = (z.platz === 99 ? -9 : wegD(u, v, z.mask | 0, z.platz)) + (fbm(X * 0.5, Y * 0.5, 3111, 2) - 0.5) * 0.9, hw = 3;
   if (w > hw + 0.85) return gRasen(X, Y, u, v, z, d);
   if (w > hw) { const e = hash(Math.floor(X / 1.3), Math.floor(Y / 1.3), 3113); G.c = mulc(e > 0.5 ? P.stein : P.steinD, 0.88 + e * 0.18); G.h = 0.6; G.sp = 0.1; return G; }
-  const n = hash(Math.floor(X * 4), Math.floor(Y * 4), 3112); let c = mulc(mixc(P.kies, P.kies2, n), 0.93 + hash(Math.floor(X * 2), Math.floor(Y * 2), 3114) * 0.14 + 0.05 * (1 - clamp(w / hw, 0, 1)));
+  const n = KORN(X * 4, Y * 4, 3112); let c = mulc(mixc(P.kies, P.kies2, n), 0.93 + KORN(X * 2, Y * 2, 3114) * 0.14 + 0.05 * (1 - clamp(w / hw, 0, 1)));
   const p = fleck(X, Y, 1.2, 0.13, 3115); if (p >= 0 && p < 0.4) c = mulc(fleck.h > 0.5 ? lin('#d2cab4') : lin('#857c68'), 1); G.h = n * 0.3; G.sp = 0.07; G.c = c; return G; }
 function gWaldboden(X, Y, u, v, z, d) {
   if (d < 0.5 + fbm(X * 0.3, Y * 0.3, 3121, 2) * 2.8) return null;
-  const n = hash(Math.floor(X * 4), Math.floor(Y * 4), 3122), g = fbm(X * 0.11, Y * 0.11, 3123, 3), vv = z.v | 0;
+  const n = KORN(X * 4, Y * 4, 3122), g = fbm(X * 0.11, Y * 0.11, 3123, 3), vv = z.v | 0;
   let c = mulc(mixc(lin('#705a3a'), lin('#5a4a30'), g), 0.86 + n * 0.28); G.h = n * 0.5;
   if (n > (API.jz === 2 ? 0.7 : 0.86)) c = mulc(pick(Math.floor(n * 97), API.jz === 2 ? [lin('#c8622a'), lin('#e0a030'), lin('#b8482a'), lin('#d8c040')] : [lin('#9a6a2c'), lin('#b0803a'), lin('#7a4a24'), lin('#6a5a30')]), 0.9);
   const mo = fbm(X * 0.13 + 9, Y * 0.13, 3124, 2) + (vv === 3 ? 0.1 : 0); if (mo > 0.48) c = mixc(c, n > 0.5 ? lin('#6a9a3e') : lin('#4f7f34'), clamp((mo - 0.48) * 6, 0, 0.85));
@@ -110,13 +110,13 @@ function gWaldboden(X, Y, u, v, z, d) {
   if (d < 3.6) c = mixc(c, C.g2, 0.4 * (1 - d / 3.6)); G.c = c; return G; }
 function gWaldweg(X, Y, u, v, z, d) { const w = wegD(u, v, z.mask | 0, 0) + (fbm(X * 0.35, Y * 0.35, 3131, 2) - 0.5) * 1.6, hw = 2.3;
   if (w > hw + 0.9) return gWaldboden(X, Y, u, v, z, d);
-  const n = hash(Math.floor(X * 4), Math.floor(Y * 4), 3132), n2 = fbm(X * 0.2, Y * 0.2, 3133, 2); let c = mulc(mixc(C.dirt, lin('#86705a'), n2), 0.86 + n * 0.22);
+  const n = KORN(X * 4, Y * 4, 3132), n2 = fbm(X * 0.2, Y * 0.2, 3133, 2); let c = mulc(mixc(C.dirt, lin('#86705a'), n2), 0.86 + n * 0.22);
   if (w > hw) { const q = gWaldboden(X, Y, u, v, z, d); if (!q) return null; c = mixc(c, q.c, 0.5 + n * 0.3); }
   else if (n > 0.92) c = mulc(lin('#9a6a2c'), 0.9); else if (Math.abs(w - 0.9) < 0.35 && n2 > 0.4) c = mulc(c, 0.86);
   G.h = n * 0.3; G.c = c; return G; }
 function gWeide(X, Y, u, v, z, d) {
   if (d < 0.3 + fbm(X * 0.4, Y * 0.4, 3141, 2) * 1.3) return null;
-  const n = hash(Math.floor(X * 4), Math.floor(Y * 4), 3142), g = fbm(X * 0.08, Y * 0.08, 3143, 3), vv = z.v | 0;
+  const n = KORN(X * 4, Y * 4, 3142), g = fbm(X * 0.08, Y * 0.08, 3143, 3), vv = z.v | 0;
   let c = mulc(mixc(lin('#5f8a34'), lin('#86a444'), clamp(g * 1.3 - 0.15, 0, 1)), 0.86 + n * 0.26); G.h = n * 0.5;
   const t = fleck(X, Y, 2.1, 0.3, 3144); if (t >= 0 && t < 0.8) { c = mulc(lin('#4c7a2c'), 0.85 + n * 0.3); G.h = 1.1 - t; if (n > 0.8) c = C.gTip; }
   if (vv === 2) { const b = Math.hypot(u - 8, v - 8) + (fbm(X * 0.3, Y * 0.3, 3145, 2) - 0.5) * 5; if (b < 4.2) { c = mixc(c, mulc(mixc(C.dirt, C.dirt2, n), 0.95), clamp((4.2 - b) / 1.6, 0, 0.92)); G.h = n * 0.25; } }
@@ -124,18 +124,18 @@ function gWeide(X, Y, u, v, z, d) {
   G.c = c; return G; }
 function gPflaster(X, Y, u, v, z, d) {
   if (d < 1.4) { const al = (z.rand & 5) && Math.min(16 - v, v) < 1.4 ? X : Y, e = (al % 4) < 0.3 || d < 0.25; G.c = mulc(lin('#bdb8ac'), e ? 0.7 : 0.96 + hash(Math.floor(al / 4), 7, 3151) * 0.1); G.h = e ? 0.2 : 0.9; G.sp = 0.14; return G; }
-  const row = Math.floor(Y / 1.9), off = (row & 1) * 1.45, col = Math.floor((X + off) / 2.9), ju = (X + off) - col * 2.9, jv = Y - row * 1.9, k = hash(col, row, 3152), n = hash(Math.floor(X * 4), Math.floor(Y * 4), 3153), vv = z.v | 0;
+  const row = Math.floor(Y / 1.9), off = (row & 1) * 1.45, col = Math.floor((X + off) / 2.9), ju = (X + off) - col * 2.9, jv = Y - row * 1.9, k = hash(col, row, 3152), n = KORN(X * 4, Y * 4, 3153), vv = z.v | 0;
   const fuge = ju < 0.36 || jv < 0.36;
   let c = fuge ? (vv === 1 && fbm(X * 0.3, Y * 0.3, 3154, 2) > 0.45 ? mulc(C.moss2, 0.9) : lin('#5c564c')) : mulc(pick(Math.floor(k * 23), [P.stein, lin('#b8a88c'), P.cremeD, P.steinD, lin('#a89078'), lin('#b4ac9c'), P.stein]), 0.9 + n * 0.1 + (ju > 2.3 || jv > 1.4 ? -0.07 : 0.04));
   if (!fuge && (col + row * 3) % 7 === 0) c = mulc(mixc(c, P.klinker, 0.42), 1);
   if (vv === 2 && fbm(X * 0.22, Y * 0.22, 3155, 2) > 0.6) c = mulc(c, 0.86);
   if (vv === 3 && Math.abs(u - 8) < 1.6 && Math.abs(v - 8) < 1.6) { const rim = Math.abs(u - 8) > 1.2 || Math.abs(v - 8) > 1.2; c = rim ? IRON2 : (Math.floor((u + v) * 1.4) & 1 ? IRON : lin('#15171a')); G.sp = 0.3; G.h = 0.3; G.c = c; return G; }
   G.h = fuge ? 0 : 0.7; G.sp = 0.12; G.sh = 12; G.c = c; return G; }
-function gBeet(X, Y, u, v, z, d) { if (d < 0.3) return null; const n = hash(Math.floor(X * 4), Math.floor(Y * 4), 3161);
+function gBeet(X, Y, u, v, z, d) { if (d < 0.3) return null; const n = KORN(X * 4, Y * 4, 3161);
   if (d < 1.3) { const e = hash(Math.floor(X / 1.4), Math.floor(Y / 1.4), 3162); G.c = mulc(e > 0.5 ? P.stein : lin('#b8a88c'), 0.88 + e * 0.16); G.h = 0.8; return G; }
   G.c = mulc(mixc(C.soil, P.erde, fbm(X * 0.3, Y * 0.3, 3163, 2)), 0.85 + n * 0.3); if (n > 0.9) G.c = lin('#7a5a3a'); G.h = n * 0.6; return G; }
 function gAcker(X, Y, u, v, z, d) { if (d < 0.3 + fbm(X * 0.5, Y * 0.5, 3171, 2) * 1.1) return null;
-  const a = z.dir & 1 ? X : Y, k = ((a % 4) + 4) % 4 / 4, ridge = Math.sin(k * Math.PI), n = hash(Math.floor(X * 4), Math.floor(Y * 4), 3172), jz = z.jz == null ? API.jz : z.jz;
+  const a = z.dir & 1 ? X : Y, k = ((a % 4) + 4) % 4 / 4, ridge = Math.sin(k * Math.PI), n = KORN(X * 4, Y * 4, 3172), jz = z.jz == null ? API.jz : z.jz;
   let c = mulc(mixc(SOIL, SOIL2, ridge), 0.84 + n * 0.28); G.h = 0.2 + ridge * 1.1;
   if (jz === 3 && API.sn !== 0) { if ((1 - ridge) * 0.8 + fbm(X * 0.22, Y * 0.22, 3173, 3) * 0.75 > 0.5) { c = mulc(SNOW, 0.88 + n * 0.1 + ridge * 0.04); G.sp = 0.3; } } else if (jz === 2 && n > 0.9) c = mulc(P.stroh, 0.85);
   if (d < 2) c = mixc(c, C.g2, 0.35 * (1 - d / 2)); G.c = c; return G; }
@@ -177,13 +177,13 @@ const LAUBJ = { linde: [[P.laub2, P.laubH, lin('#a4d060')], [P.laub, P.laub2, P.
   kirsche: [[P.rosaD, P.rosa, lin('#fbe6ea')], [P.hecke2, P.laub, P.laub2], [lin('#b8482a'), lin('#d86a30'), P.senf]],
   ahorn: [[lin('#8a3a34'), lin('#a85040'), lin('#c8724a')], [lin('#7a2a30'), lin('#9a3a38'), lin('#b85040')], [lin('#c8622a'), P.senf, lin('#e89a3c')]],
   birke: [[lin('#7ab048'), lin('#9cd05c'), lin('#c0e074')], [lin('#6aa040'), lin('#8cc054'), lin('#b4d86a')], [lin('#c8a830'), lin('#e0c040'), lin('#f0d860')]] };
-const kahlM = (s, ns) => (o, t, p, X, Y, Z) => { const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), s); if (n < 0.5) { o.skip = true; return; } o.c = !ns && p < 0.95 && n > 0.62 ? mulc(SNOW, 0.94) : mulc(lin('#6a5848'), 0.8 + n * 0.3); o.dn = [(n - 0.5) * 0.9, 0, 0]; };
+const kahlM = (s, ns) => (o, t, p, X, Y, Z) => { const n = KORN(X * 2, Y * 2 + Z * 2, s); if (n < 0.5) { o.skip = true; return; } o.c = !ns && p < 0.95 && n > 0.62 ? mulc(SNOW, 0.94) : mulc(lin('#6a5848'), 0.8 + n * 0.3); o.dn = [(n - 0.5) * 0.9, 0, 0]; };
 const laubJ = (T, jz, seed, c, ns) => jz === 3 ? kahlM(seed, ns) :   /* 28-WINTER: ns = kahl ohne Schnee */ (c = (jz === 1 && T.c2) || LAUBJ[T.n][jz], laubM(c[0], c[1], c[2], seed));
 function baum(m, x, y, T, s, seed, jz, ns) { jz = jz == null ? 1 : jz; stamm(m, x, y, T.h * s, (T.birke ? 0.7 : 0.92) * s * T.s, T.birke); if (!T.birke) { m.rod([x, y, T.h * s * 0.7], [x - 2.6 * s, y + 1.2 * s, T.h * s + 3 * s], 0.5 * s, o => { o.c = C.bark; }); m.rod([x, y, T.h * s * 0.75], [x + 2.4 * s, y - 0.6 * s, T.h * s + 3.4 * s], 0.5 * s, o => { o.c = C.bark; }); }
   krone(m, x, y, T.h * s, s * T.s, T.bl, laubJ(T, jz, seed, undefined, ns));
   if (jz === 1 && T.n === 'kirsche' && !T.c2) for (let k = 0; k < 16; k++) { const b = T.bl[k % T.bl.length], a = k * 2.4, r = b[3] * s * T.s; m.ell(x + b[0] * s * T.s + Math.cos(a) * r * 0.8, y + b[1] * s * T.s + Math.sin(a) * r * 0.8, T.h * s + b[2] * s * T.s + r * 0.45, 0.42, 0.42, 0.42, o => { o.c = P.rot; o.sp = 0.5; o.bias = 0.3; }); } }
 def('fl_baum', 1, 1, 64, (m, v) => { const T = BAUM[v & 3], [ox, oy] = VERS[(v >> 2) & 3], x = 8 + ox, y = 8 + oy, jz = (v >> 4) & 3, kl = (v >> 6) & 1; baum(m, x, y, T, kl ? 0.7 : 1.1, 3200 + (v & 15), jz, (v >> 12) & 1);   /* 28-WINTER */
-  if ((T.n === 'kirsche' && jz === 0) || jz === 2) { const c = LAUBJ[T.n][jz]; gnd(m, x - 7, y - 7, x + 7, y + 7, (o, u, vv, X, Y) => { const h = hash(Math.floor(X * 2), Math.floor(Y * 2), 3210); if (h > 0.04 || Math.hypot(X - x, Y - y) > (kl ? 4.5 : 7)) { o.skip = true; return; } o.c = c[h > 0.02 ? 1 : 2]; }); }
+  if ((T.n === 'kirsche' && jz === 0) || jz === 2) { const c = LAUBJ[T.n][jz]; gnd(m, x - 7, y - 7, x + 7, y + 7, (o, u, vv, X, Y) => { const h = KORN(X * 2, Y * 2, 3210); if (h > 0.04 || Math.hypot(X - x, Y - y) > (kl ? 4.5 : 7)) { o.skip = true; return; } o.c = c[h > 0.02 ? 1 : 2]; }); }
   if (T.n === 'linde' && jz < 2 && !kl) { tuff(m, x + 2.4, y + 2.2, 5 + (v & 15), 3); } });
 def('fl_busch', 1, 1, 36, (m, v) => { const [ox, oy] = VERS[v & 3], x = 8 + ox, y = 8 + oy, vv = v & 3;
   strauch(m, x, y, vv === 3 ? 2.6 : 3.4, vv === 1 ? [P.hecke, P.hecke2, P.laub] : vv === 2 ? [P.laub, P.laub2, lin('#f4f0f2')] : [P.hecke2, P.laub, P.laub2], 3220 + v);
@@ -192,7 +192,7 @@ def('fl_busch', 1, 1, 36, (m, v) => { const [ox, oy] = VERS[v & 3], x = 8 + ox, 
 // Blumenbeet: ovales Beet mit Steinrand, Reihen in zwei Farben, in der Mitte ein Buchs
 const BEETC = [[P.rot, P.gelb], [P.rosa, P.weiss], [P.flieder, lin('#5a78d0')], [P.orange, P.weiss]];
 function beet(m, cx, cy, rx, ry, cols, s, mitte) {
-  m.top(cx - rx - 1, cy - ry - 1, cx + rx + 1, cy + ry + 1, 0.7, (o, u, v, X, Y) => { const d = Math.hypot((X - cx) / rx, (Y - cy) / ry); if (d > 1.14) { o.skip = true; return; } o.noH = true; if (d > 0.9) { const e = hash(Math.floor(Math.atan2(Y - cy, X - cx) * 5), 3, s); o.c = mulc(e > 0.5 ? P.stein : lin('#b8a88c'), 0.9 + e * 0.15); } else o.c = mulc(C.soil, 0.9 + hash(Math.floor(X * 2), Math.floor(Y * 2), s) * 0.3); });
+  m.top(cx - rx - 1, cy - ry - 1, cx + rx + 1, cy + ry + 1, 0.7, (o, u, v, X, Y) => { const d = Math.hypot((X - cx) / rx, (Y - cy) / ry); if (d > 1.14) { o.skip = true; return; } o.noH = true; if (d > 0.9) { const e = hash(Math.floor(Math.atan2(Y - cy, X - cx) * 5), 3, s); o.c = mulc(e > 0.5 ? P.stein : lin('#b8a88c'), 0.9 + e * 0.15); } else o.c = mulc(C.soil, 0.9 + KORN(X * 2, Y * 2, s) * 0.3); });
   for (let ring = 1; ring <= 2; ring++) { const n = ring === 1 ? 7 : 13, f = ring === 1 ? 0.42 : 0.74; for (let k = 0; k < n; k++) { const a = k / n * TAU + ring; blume(m, cx + Math.cos(a) * rx * f, cy + Math.sin(a) * ry * f, 1.7 + (k % 2) * 0.35 + (2 - ring) * 0.4, cols[(ring + (k % 5 === 0 ? 1 : 0)) % 2], 0.62); } }
   if (mitte) m.ell(cx, cy, 2.4, 1.5, 1.5, 1.6, laubM(P.hecke, P.hecke2, P.laub, s + 1)); else blume(m, cx, cy, 2.4, cols[0], 0.7); }
 def('fl_beet', 1, 1, 30, (m, v) => { beet(m, 8, 8.4, 6, 3.6, BEETC[v & 3], 3230 + v, 1); });
@@ -273,10 +273,10 @@ def('fl_teich2', 2, 2, 36, (m, v) => { teich(m, 16, 15.4, 11.4, 2, [[-4.6, 2.6, 
   ente(m, 12.4, 13.6, 1, 0.3); ente(m, 15.6, 11.6, 0, 0.9); ente(m, 21.4, 17.4, 0, 2.6); });
 // Spielecke: Sandkasten, Schaukel, Rutsche, Federwippe
 def('fl_spielecke', 2, 2, 50, (m, v) => { const ROT_ = P.rot, GELB = P.gelb, BLAU = lin('#2f6ac0');
-  gnd(m, 1, 1, 31, 31, (o, u, vv, X, Y) => { const dS = Math.hypot((X - 22.8) / 5.4, (Y - 23) / 4.4), dM = Math.hypot((X - 10.5) / 9.5, (Y - 7.5) / 5.2); if (dS < 1) { o.c = mulc(P.stroh, 0.95 + hash(Math.floor(X * 2), Math.floor(Y * 2), 3301) * 0.12); return; } if (dM < 1) { o.c = mulc(mixc(lin('#8a6a48'), lin('#6e5236'), hash(Math.floor(X * 2), Math.floor(Y * 2), 3302)), 1); return; } o.skip = true; });
+  gnd(m, 1, 1, 31, 31, (o, u, vv, X, Y) => { const dS = Math.hypot((X - 22.8) / 5.4, (Y - 23) / 4.4), dM = Math.hypot((X - 10.5) / 9.5, (Y - 7.5) / 5.2); if (dS < 1) { o.c = mulc(P.stroh, 0.95 + KORN(X * 2, Y * 2, 3301) * 0.12); return; } if (dM < 1) { o.c = mulc(mixc(lin('#8a6a48'), lin('#6e5236'), KORN(X * 2, Y * 2, 3302)), 1); return; } o.skip = true; });
   // Sandkasten
   const sx0 = 2.6, sy0 = 17.4, sx1 = 13, sy1 = 28;
-  m.top(sx0, sy0, sx1, sy1, 0.7, (o, u, vv, X, Y) => { o.c = mulc(P.stroh, 0.96 + hash(Math.floor(X * 2), Math.floor(Y * 2), 3303) * 0.12 - (fbm(X * 0.5, Y * 0.5, 3304, 2) > 0.6 ? 0.08 : 0)); o.noH = true; });
+  m.top(sx0, sy0, sx1, sy1, 0.7, (o, u, vv, X, Y) => { o.c = mulc(P.stroh, 0.96 + KORN(X * 2, Y * 2, 3303) * 0.12 - (fbm(X * 0.5, Y * 0.5, 3304, 2) > 0.6 ? 0.08 : 0)); o.noH = true; });
   for (const [a, b, c, d] of [[sx0 - 0.5, sy0 - 0.5, sx1 + 0.5, sy0 + 0.4], [sx0 - 0.5, sy1 - 0.4, sx1 + 0.5, sy1 + 0.5], [sx0 - 0.5, sy0, sx0 + 0.4, sy1], [sx1 - 0.4, sy0, sx1 + 0.5, sy1]]) B(m, a, b, 0, c, d, 1.2, holz(HOLZ, 3305, true));
   m.ell(6.4, 21.6, 0.9, 1.5, 1.5, 1.2, o => { o.c = mulc(P.stroh, 0.9); }); m.cyl(6.4, 21.6, 0.5, 1.7, 2.3, o => { o.c = mulc(P.stroh, 0.86); });
   m.cyl(10.2, 25, 0.8, 0.7, 1.9, lack(ROT_), o => { o.c = mulc(P.stroh, 0.9); }); m.rod([8.2, 25.8, 0.9], [9.4, 26.8, 1], 0.2, lack(GELB)); m.ell(8, 25.6, 0.9, 0.5, 0.4, 0.2, lack(GELB));
@@ -322,7 +322,7 @@ def('fl_tor', 1, 1, 50, (m, v) => { const y = 15.6, st = (o, u, z, X, Y, Z) => s
   m.ell(8, y, 14.6, 0.45, 0.45, 0.6, lack(P.gold, 0.9));
   B(m, 3.9, y - 0.2, 5.9, 12.1, y + 0.2, 9.4, (o, u, z) => { const e = u < 0.25 || u > 7.95 || z < 0.25 || z > 3.25; o.c = e ? BRASS : lin('#1f3a2a'); o.sp = e ? 0.7 : 0.2; });
   schrift(m, y + 0.25, 4.5, 6.4, 'PARK', 0.5, lin('#f4d470'), false); if (m.rot) schrift(m, y - 0.25, 4.5, 6.4, 'PARK', 0.5, lin('#f4d470'), true);
-  for (const [a, b] of [[0.2, 1.8], [14.2, 15.8]]) B(m, a, y - 0.9, 0, b, y + 0.9, 3, (o, u, z, X, Y, Z) => { const n = hash(Math.floor(X * 2 + Y * 2), Math.floor(Z * 2), 3322); o.c = mulc(n > 0.55 ? P.hecke2 : P.hecke, 0.78 + n * 0.5); }, (o, u, z, X, Y) => { const n = hash(Math.floor(X * 2), Math.floor(Y * 2), 3323); o.c = mulc(n > 0.5 ? P.hecke2 : P.laub, 0.85 + n * 0.4); }); });
+  for (const [a, b] of [[0.2, 1.8], [14.2, 15.8]]) B(m, a, y - 0.9, 0, b, y + 0.9, 3, (o, u, z, X, Y, Z) => { const n = KORN(X * 2 + Y * 2, Z * 2, 3322); o.c = mulc(n > 0.55 ? P.hecke2 : P.hecke, 0.78 + n * 0.5); }, (o, u, z, X, Y) => { const n = KORN(X * 2, Y * 2, 3323); o.c = mulc(n > 0.5 ? P.hecke2 : P.laub, 0.85 + n * 0.4); }); });
 // Weidezaun (Kante +Y): Pfosten an den Kachel-Ecken und Dritteln, zwei Riegel
 def('fl_zaun', 1, 1, 24, (m, v) => { const y = 16, h = 4.6, vv = v & 3, gt = v & 4, c = vv === 2 ? lin('#f2ead8') : lin('#a08a6c'), pm = (o, t, k) => { o.c = mulc(c, 0.8 + hash(Math.floor(t * 2), Math.floor(k * 9), 3331 + vv) * 0.3); };
   const riegel = (xa, xb) => { for (const z of [1.9, 3.7]) m.tube([xa, y, z], [xb, y, z + (vv === 1 && z > 3 ? -0.3 : 0)], 0.26, (o, t, k) => { o.c = mulc(c, (z > 3 ? 0.96 : 0.84) + hash(Math.floor(k * 20), 2, 3332 + vv) * 0.2); }); };
@@ -349,7 +349,7 @@ function phase() { if (API.ph != null) return API.ph; const S = window.SIM && SI
 def('fl_acker', 1, 1, 34, (m, v) => { const dir = v & 1, ku = (v >> 1) & 7, st = (v >> 4) & 7, kahl = (v >> 7) & 1, sn = (v >> 8) & 1, S0 = 3400 + ((v >> 9) & 1) * 40;
   const gL = lin('#92c85a'), gW = lin('#6cac40'), gY = lin('#6aa83a'), gD = lin('#3e7a2c'), gK = lin('#78b64c'), kohlC = lin('#5aa684'), kohlR = lin('#8a4a86'), ORG = lin('#e8842a');
   const saeule = (X, Y, h, c, sp, n, n2) => { for (let z = 0.6; z <= h + 1e-6; z += m.h5) { const o = m.reset(), tp = z > h - 0.6; o.c = tp ? (sn && n2 > 0.3 ? mulc(SNOW, 0.9 + n * 0.1) : c) : mulc(c, 0.64 + 0.22 * z / h); o.sp = sp; o.noH = true; m.put(X, Y, z, (n - 0.5) * 0.6, (n2 - 0.5) * 0.6, tp ? 1 : 0.35); } };
-  for (let b = 0.25; b < 16; b += 0.5) for (let a = 0.25; a < 16; a += 0.5) { const X = dir ? b : a, Y = dir ? a : b, kc = (b % 4) - 2, ar = Math.abs(kc), ridge = Math.cos(kc * Math.PI / 4), row = Math.floor(b / 4), n = hash(Math.floor(a * 2), Math.floor(b * 2), S0 + 1), n2 = hash(Math.floor(a), row, S0 + 2);
+  for (let b = 0.25; b < 16; b += 0.5) for (let a = 0.25; a < 16; a += 0.5) { const X = dir ? b : a, Y = dir ? a : b, kc = (b % 4) - 2, ar = Math.abs(kc), ridge = Math.cos(kc * Math.PI / 4), row = Math.floor(b / 4), n = KORN(a * 2, b * 2, S0 + 1), n2 = hash(Math.floor(a), row, S0 + 2);
     let c = null, h = 0, sp = 0.05;
     if (kahl) { if (!(ar < 0.5 && n > 0.9)) continue; c = mulc(gY, 0.8); h = 0.8; }
     else if (ku === 0) {   // Weizen: Wintersaat, im Sommer goldgelb
@@ -408,13 +408,13 @@ def('fl_wasserfass', 1, 1, 34, (m, v) => { fass(m, 7, 8, 2.5, 5.2);
   m.tube([11, 7, 0], [11, 7, 7.4], 0.36, lack(lin('#3e6e58'), 0.4)); m.ell(11, 7, 7.9, 0.6, 0.6, 0.6, lack(lin('#3e6e58'), 0.4)); m.rod([11, 7, 6.4], [9.2, 7.6, 5.9], 0.28, lack(lin('#3e6e58'), 0.4)); m.rod([11, 7, 7.4], [13.4, 6.4, 8.6], 0.2, lack(IRON, 0.5));
   giesskanne(m, 11.4, 11.4, lin('#4a8a6a')); m.tube([4.2, 11.6, 0], [4.6, 10.2, 6.6], 0.18, o => { o.c = HOLZ; }); B(m, 3.8, 11.4, 0, 4.8, 11.9, 1.2, lack(P.blechD, 0.5)); tuff(m, 3.2, 4.2, 4, 3); });
 const strohM = s => (o, a, k) => { const n = hash(Math.floor(a * 5), Math.floor(k * 2), s); o.c = mulc(n > 0.6 ? P.stroh : lin('#c8a850'), 0.8 + n * 0.3); o.dn = [0, (n - 0.5) * 0.5, (n - 0.5) * 0.5]; };
-function sack(m, x, y, c, s) { m.ell(x, y, 1.3 * s, 1.15 * s, 1 * s, 1.35 * s, (o, t, p, X, Y, Z) => { o.c = mulc(c, 0.86 + hash(Math.floor(X * 2), Math.floor(Z * 2), 3414) * 0.2); }); m.ell(x, y, 2.75 * s, 0.5 * s, 0.5 * s, 0.35 * s, o => { o.c = mulc(c, 0.7); }); }
+function sack(m, x, y, c, s) { m.ell(x, y, 1.3 * s, 1.15 * s, 1 * s, 1.35 * s, (o, t, p, X, Y, Z) => { o.c = mulc(c, 0.86 + KORN(X * 2, Z * 2, 3414) * 0.2); }); m.ell(x, y, 2.75 * s, 0.5 * s, 0.5 * s, 0.35 * s, o => { o.c = mulc(c, 0.7); }); }
 function schubkarre(m, x, y, c) { const w = holz(HOLZ, 3415, true);
   walze(m, x - 0.3, x + 0.3, y + 3.6, 1.1, 1.1, o => { o.c = lin('#2a2c30'); }, (o, d) => { o.c = d < 0.45 ? IRON2 : lin('#2a2c30'); });
-  B(m, x - 1.7, y - 2.4, 1.6, x + 1.7, y + 2.2, 3.2, lack(c, 0.3), (o, u, vv) => { const e = u < 0.4 || vv < 0.4 || u > 3 || vv > 4.2; o.c = e ? mulc(c, 0.8) : mulc(C.soil, 0.9 + hash(Math.floor(u * 2), Math.floor(vv * 2), 3416) * 0.3); });
+  B(m, x - 1.7, y - 2.4, 1.6, x + 1.7, y + 2.2, 3.2, lack(c, 0.3), (o, u, vv) => { const e = u < 0.4 || vv < 0.4 || u > 3 || vv > 4.2; o.c = e ? mulc(c, 0.8) : mulc(C.soil, 0.9 + KORN(u * 2, vv * 2, 3416) * 0.3); });
   for (const s of [-1, 1]) { m.tube([x + s * 1.5, y - 2.2, 2.2], [x + s * 1.9, y - 5, 3], 0.2, w); m.tube([x + s * 1.3, y - 2, 0], [x + s * 1.3, y - 2, 1.6], 0.2, lack(IRON, 0.4)); m.tube([x + s * 0.5, y + 3.6, 1.1], [x + s * 1.2, y + 2, 1.8], 0.16, lack(IRON, 0.4)); } }
 // Hof-Ecke am Feld, je Jahreszeit: v = Variante | Jahreszeit << 2 (Frühling Saatsäcke + Schubkarre, Sommer Kisten + Gießkanne, Herbst Heuballen, Winter Ballen im Schnee)
-def('fl_heuballen', 1, 1, 30, (m, v) => { const jz = (v >> 2) & 3, vv = v & 3, end = (o, d, an) => { const sp = (d * 2.2 + an / TAU * 1) % 1; o.c = mulc(sp < 0.3 ? lin('#b8963c') : P.stroh, 0.9 + hash(Math.floor(d * 3), Math.floor(an * 3), 3411) * 0.14); };
+def('fl_heuballen', 1, 1, 30, (m, v) => { const jz = (v >> 2) & 3, vv = v & 3, end = (o, d, an) => { const sp = (d * 2.2 + an / TAU * 1) % 1; o.c = mulc(sp < 0.3 ? lin('#b8963c') : P.stroh, 0.9 + KORN(d * 3, an * 3, 3411) * 0.14); };
   if (jz === 0) { schubkarre(m, 6, 8.6, lin('#3e8a5a')); sack(m, 11.4, 6.4, lin('#d8c8a0'), 1); sack(m, 12.6, 9, lin('#c8b488'), 0.85); if (vv & 1) sack(m, 10.2, 10.6, lin('#d8c8a0'), 0.7); }
   else if (jz === 1) { kiste(m, 3.4, 5.2, 0, 4, 3.2, 1.7, [P.rot, lin('#d8402c'), P.orange], 3417); kiste(m, 8, 6, 0, 4, 3.2, 1.7, [lin('#6aa83a'), lin('#8ab850')], 3418); if (vv & 1) kiste(m, 5.4, 5.6, 1.7, 4, 3, 1.5, [P.gelb, P.orange], 3419); giesskanne(m, 11, 11.6, lin('#4a8a6a')); eimer(m, 4.6, 11.4, P.blech); }
   else { const sn = jz === 3 && !(v & 4096), sm = s => (o, a, k) => { strohM(s)(o, a, k);   /* 28-WINTER */ if (sn && Math.sin(a) > 0.55) { o.c = mulc(SNOW, 0.94); o.dn = null; } };
@@ -426,7 +426,7 @@ def('fl_leiterwagen', 1, 1, 40, (m, v) => { const w = holz(lin('#8a6a48'), 3421,
   for (const x of [x0 + 1.6, x1 - 1.6]) { rad(x, y1 + 0.6, 1); rad(x, y0 - 0.6, -1); }
   B(m, x0, y0, zb, x1, y1, zb + 0.6, w);
   for (const [y, ny] of [[y1, 1], [y0, -1]]) { for (let x = x0; x <= x1 + 0.01; x += 2) m.tube([x, y, zb + 0.6], [x, y + ny * 0.9, zb + 4.4], 0.2, o => { o.c = HOLZ; }); m.tube([x0, y + ny * 0.9, zb + 4.4], [x1, y + ny * 0.9, zb + 4.4], 0.24, o => { o.c = HOLZ; }); m.tube([x0, y + ny * 0.45, zb + 2.5], [x1, y + ny * 0.45, zb + 2.5], 0.18, o => { o.c = HOLZ; }); }
-  for (const [dx, dz, r] of [[0, 2.4, 3], [-2.4, 1.9, 2.4], [2.4, 2, 2.5]]) m.ell(8 + dx, 8, zb + dz, r, 2.3, r * 0.7, (o, t, p, X, Y, Z) => { const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), 3422); o.c = mulc(n > 0.6 ? P.stroh : lin('#c8a850'), 0.8 + n * 0.32); o.dn = [(n - 0.5) * 0.8, 0, 0]; });
+  for (const [dx, dz, r] of [[0, 2.4, 3], [-2.4, 1.9, 2.4], [2.4, 2, 2.5]]) m.ell(8 + dx, 8, zb + dz, r, 2.3, r * 0.7, (o, t, p, X, Y, Z) => { const n = KORN(X * 2, Y * 2 + Z * 2, 3422); o.c = mulc(n > 0.6 ? P.stroh : lin('#c8a850'), 0.8 + n * 0.32); o.dn = [(n - 0.5) * 0.8, 0, 0]; });
   m.tube([x1, 8, zb], [15.6, 8, 0.6], 0.24, o => { o.c = HOLZD; }); m.rod([8.6, 9.6, zb + 4], [10.4, 12.6, zb + 6.6], 0.16, o => { o.c = HOLZ; }); });
 // kleine Figur im Punkt-Stil (Marktleute, Musikant): ~11 Punkte hoch, schaut nach +Y
 function figur(m, x, y, f) { const haut = f.haut || lin('#e8b890'), hose = f.hose || lin('#4a5a78'), hemd = f.hemd || P.weiss, haar = f.haar || lin('#5a3a22'), z0 = f.z0 || 0, zb = z0 + 4.2;
@@ -454,7 +454,7 @@ def('fl_kuh', 1, 1, 30, (m, v) => { const mi = v & 64, [ox, oy] = mi ? [0, 0] : 
   kuh(m, 8 + ox * 0.8 - (kalb ? 1.6 : 0), (mi ? 7.2 : 7.4) + oy * 0.8, v, 1); if (kalb) kuh(m, 11.6 + (mi ? 0 : ox * 0.3), 8.6, (v & 3) === 2 ? 1 : v & 3, 0.58); });
 function schaf(m, x, y, s, schwarz) { const wo = schwarz ? lin('#3a342e') : lin('#f0ead8'), dk = schwarz ? lin('#1e1a18') : lin('#3a302a');
   for (const [lx, ly] of [[-0.9, -1.6], [0.9, -1.6], [-0.9, 1.5], [0.9, 1.5]]) m.tube([x + lx * s, y + ly * s, 0], [x + lx * s, y + ly * s, 2.2 * s], 0.32 * s, o => { o.c = dk; });
-  m.ell(x, y, 3.3 * s, 1.75 * s, 2.65 * s, 1.75 * s, (o, t, p, X, Y, Z) => { const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), 3511); o.c = mulc(wo, 0.84 + n * 0.22); o.dn = [(n - 0.5) * 1.1, (hash(Math.floor(Z * 2), Math.floor(X * 2), 3512) - 0.5) * 1.1, 0]; });
+  m.ell(x, y, 3.3 * s, 1.75 * s, 2.65 * s, 1.75 * s, (o, t, p, X, Y, Z) => { const n = KORN(X * 2, Y * 2 + Z * 2, 3511); o.c = mulc(wo, 0.84 + n * 0.22); o.dn = [(n - 0.5) * 1.1, (KORN(Z * 2, X * 2, 3512) - 0.5) * 1.1, 0]; });
   m.ell(x, y + 2.9 * s, 3.7 * s, 0.8 * s, 1.05 * s, 0.85 * s, o => { o.c = dk; }); m.ell(x, y + 2.3 * s, 4.5 * s, 0.9 * s, 0.7 * s, 0.6 * s, o => { o.c = mulc(wo, 1.04); });
   for (const sd of [-1, 1]) m.ell(x + sd * 0.95 * s, y + 2.6 * s, 4 * s, 0.45 * s, 0.25 * s, 0.25 * s, o => { o.c = dk; }); m.ell(x, y - 2.6 * s, 3.6 * s, 0.4 * s, 0.4 * s, 0.4 * s, o => { o.c = wo; }); }
 // v = Art (0–3) | Versatz << 2 | mit Lamm (16) | mittig am Zaun (64)
@@ -468,7 +468,7 @@ def('fl_heuraufe', 1, 1, 30, (m, v) => { const x0 = 3.6, x1 = 12.4, y = 7.6, pf 
   for (const x of [x0, x1]) { m.tube([x, y - 2, 0], [x, y + 0.2, 5.6], 0.34, pf); m.tube([x, y + 2, 0], [x, y - 0.2, 5.6], 0.34, pf); }
   m.tube([x0, y - 1.9, 5.2], [x1, y - 1.9, 5.2], 0.26, pf); m.tube([x0, y + 1.9, 5.2], [x1, y + 1.9, 5.2], 0.26, pf); m.tube([x0, y, 2.6], [x1, y, 2.6], 0.26, pf);
   for (let x = x0 + 1.1; x < x1; x += 1.1) for (const s of [-1, 1]) m.rod([x, y, 2.6], [x, y + s * 1.9, 5.2], 0.13, o => { o.c = HOLZ; });
-  for (const [dx, r] of [[-2.4, 1.9], [0, 2.2], [2.4, 1.9]]) m.ell(8 + dx, y, 5, r, 1.5, 1.5, (o, t, p, X, Y, Z) => { const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), 3541); o.c = mulc(n > 0.6 ? P.stroh : lin('#b8a04a'), 0.8 + n * 0.34); o.dn = [(n - 0.5) * 0.9, (n - 0.5) * 0.5, 0]; });
+  for (const [dx, r] of [[-2.4, 1.9], [0, 2.2], [2.4, 1.9]]) m.ell(8 + dx, y, 5, r, 1.5, 1.5, (o, t, p, X, Y, Z) => { const n = KORN(X * 2, Y * 2 + Z * 2, 3541); o.c = mulc(n > 0.6 ? P.stroh : lin('#b8a04a'), 0.8 + n * 0.34); o.dn = [(n - 0.5) * 0.9, (n - 0.5) * 0.5, 0]; });
   m.tube([13.8, 11.6, 0], [13.8, 11.6, 3], 0.32, pf); B(m, 13.1, 10.9, 3, 14.5, 12.3, 4.2, o => { o.c = lin('#f0d8d0'); o.sp = 0.3; }); if (v & 1) tuff(m, 3, 12, 6, 3); });
 // Milchkannen am Melkschemel, Eimer
 function kanne(m, x, y, s) { m.cyl(x, y, 1 * s, 0, 2.6 * s, (o, u, z) => { o.c = mulc(P.blech, z < 0.4 || Math.abs(z - 1.9 * s) < 0.3 ? 0.78 : 1); o.sp = 0.6; o.sh = 30; }); kegel(m, x, y, 1 * s, 0.55 * s, 2.6 * s, 0.7 * s, lack(P.blech, 0.6)); m.cyl(x, y, 0.62 * s, 3.3 * s, 3.8 * s, lack(P.blechD, 0.6), lack(P.blech, 0.7)); }
@@ -477,14 +477,14 @@ def('fl_milchkannen', 1, 1, 26, (m, v) => { kanne(m, 6, 7, 1); kanne(m, 8.6, 6.2
   if (v & 1) eimer(m, 4.2, 10.6, P.blech); else tuff(m, 4, 11, 3, 3); });
 // Unterstand: offener Holzschuppen (offen nach +Y) mit Pultdach, Heuraufe und Trog
 def('fl_unterstand', 2, 2, 56, (m, v) => { const x0 = 4, x1 = 28, y0 = 5, y1 = 20, zh = 8.4, zv = 12.2, wd = holz(lin('#8a6a48'), 3531, false);
-  gnd(m, 3, 4, 29, 30, (o, u, vv, X, Y) => { const n = hash(Math.floor(X * 2), Math.floor(Y * 2), 3532), d = Math.hypot((X - 16) / 12.5, (Y - 17) / 12); if (d > 1 + (n - 0.5) * 0.3) { o.skip = true; return; } o.c = Y < 20.4 && n > 0.45 ? mulc(P.stroh, 0.82 + n * 0.25) : mulc(mixc(C.dirt, C.dirt2, n), 0.95); });
+  gnd(m, 3, 4, 29, 30, (o, u, vv, X, Y) => { const n = KORN(X * 2, Y * 2, 3532), d = Math.hypot((X - 16) / 12.5, (Y - 17) / 12); if (d > 1 + (n - 0.5) * 0.3) { o.skip = true; return; } o.c = Y < 20.4 && n > 0.45 ? mulc(P.stroh, 0.82 + n * 0.25) : mulc(mixc(C.dirt, C.dirt2, n), 0.95); });
   B(m, x0, y0, 0, x1, y0 + 0.6, zh, wd); B(m, x0, y0, 0, x0 + 0.6, y1 - 3, zh + 2, wd); B(m, x1 - 0.6, y0, 0, x1, y1 - 3, zh + 2, wd);
   for (const x of [x0 + 0.4, 16, x1 - 0.4]) m.tube([x, y1, 0], [x, y1, zv - 0.2], 0.55, o => { o.c = HOLZD; });
   m.tube([x0, y1, zv - 0.5], [x1, y1, zv - 0.5], 0.5, o => { o.c = HOLZD; });
   schraeg(m, x0 - 1.2, y0 - 1.4, x1 + 1.2, y1 + 1.6, zh - 0.4, zv + 0.5, (o, u, t, X, Y) => slate(o, t * 17, u, X, Y, 3533, P.zBraun, P.zBraun2, P.zBraun3, 0.08));
   Q(m, 'y', y1 + 1.6, x0 - 1.2, x1 + 1.2, zv - 0.2, zv + 0.5, o => { o.c = mulc(P.zBraun2, 0.8); }); m.wallX(x1 + 1.2, y0 - 1.4, y1 + 1.6, zh - 1.1, zh - 0.4, (o, u, z, X, Y) => { o.c = mulc(P.zBraun2, 0.8); });
   // Heuraufe an der Rückwand, Trog, Strohballen
-  B(m, 7, y0 + 0.8, 3, 14, y0 + 2.4, 5.6, (o, u, z) => { o.c = (u % 1) < 0.35 ? HOLZD : mulc(P.stroh, 0.85 + hash(Math.floor(u * 2), Math.floor(z * 2), 3534) * 0.25); }, o => { o.c = P.stroh; });
+  B(m, 7, y0 + 0.8, 3, 14, y0 + 2.4, 5.6, (o, u, z) => { o.c = (u % 1) < 0.35 ? HOLZD : mulc(P.stroh, 0.85 + KORN(u * 2, z * 2, 3534) * 0.25); }, o => { o.c = P.stroh; });
   B(m, 19, 9, 0.8, 26, 11.4, 2.6, holz(HOLZ, 3535, true), (o, u, vv) => { const e = u < 0.5 || vv < 0.5 || u > 6.5 || vv > 1.9; if (e) { o.c = mulc(HOLZ, 0.9); return; } wasserM(2)(o, u, vv); });
   walze(m, 7, 11, 14, 2.2, 2.2, strohM(3536), (o, d, an) => { o.c = mulc(((d * 2.2 + an / TAU) % 1) < 0.3 ? lin('#b8963c') : P.stroh, 0.95); });
   m.ell(24.6, 26, 0.5, 1, 0.9, 0.7, o => { o.c = lin('#f2f0ea'); o.sp = 0.3; }); m.light(16, 14, zh - 1, 36, P.warm, 0.35, 'lamp');
@@ -496,7 +496,7 @@ def('fl_laubbaum', 1, 1, 76, (m, v) => { const vv = v & 3, [ox, oy] = VERS[(v >>
 function kiefer(m, x, y, s, seed, schnee) { const H = 34 * s, R0 = 8.6 * s, tiers = s < 0.7 ? 3 : 5;
   kegel(m, x, y, 2 * s, 1.1 * s, 0, 2.4, o => { o.c = mulc(C.bark, 0.85); }); m.cyl(x, y, 1.15 * s, 0, 8 * s, (o, u, vv) => { o.c = mulc(lin('#5a3c28'), 0.8 + hash(Math.floor(u * 2), Math.floor(vv), 131) * 0.4); });
   for (let t = 0; t < tiers; t++) { const z0 = 6 * s + t * (H - 8 * s) / tiers * 0.96, r = R0 * (1 - t / (tiers + 0.55)), h = r * 1.4;
-    kegel(m, x, y, r, 0.3, z0, h, (o, a, k, X, Y, Z) => { const nd = hash(Math.floor(X * 2), Math.floor(Z * 2), seed + t); if (k < 0.14 && nd < 0.45) { o.skip = true; return; } o.c = mulc(nd > 0.93 ? C.needle3 : nd > 0.62 ? C.needle2 : C.needle, 0.72 + nd * 0.5 + (1 - k) * 0.1); if (k < 0.16 && nd > 0.7) o.c = C.needle3; if (schnee && nd > 0.5 && k < 0.7) o.c = mulc(SNOW, 0.9 + nd * 0.08); o.sp = 0.04; o.dn = [(nd - 0.5) * 0.6, (hash(Math.floor(Y * 2), Math.floor(Z * 2), seed + 9) - 0.5) * 0.6, 0.2]; }); } }
+    kegel(m, x, y, r, 0.3, z0, h, (o, a, k, X, Y, Z) => { const nd = KORN(X * 2, Z * 2, seed + t); if (k < 0.14 && nd < 0.45) { o.skip = true; return; } o.c = mulc(nd > 0.93 ? C.needle3 : nd > 0.62 ? C.needle2 : C.needle, 0.72 + nd * 0.5 + (1 - k) * 0.1); if (k < 0.16 && nd > 0.7) o.c = C.needle3; if (schnee && nd > 0.5 && k < 0.7) o.c = mulc(SNOW, 0.9 + nd * 0.08); o.sp = 0.04; o.dn = [(nd - 0.5) * 0.6, (KORN(Y * 2, Z * 2, seed + 9) - 0.5) * 0.6, 0.2]; }); } }
 def('fl_kiefer', 1, 1, 84, (m, v) => { const vv = v & 3, [ox, oy] = VERS[(v >> 2) & 3]; const sn = ((v >> 4) & 3) === 3 && !(v & 4096); kiefer(m, 8 + ox, 8 + oy, KS[vv], 3611 + (v & 15), sn); if (vv === 3) kiefer(m, 11.6 + ox, 11 + oy, 0.4, 3619, sn); });
 def('fl_pilze', 1, 1, 20, (m, v) => { for (const [x, y, s, c] of [[7, 8, 1, P.rot], [9.4, 9.4, 0.7, P.rot], [5.6, 10.2, 0.55, lin('#b07a48')], [10.4, 6.6, 0.5, lin('#b07a48')]]) { m.tube([x, y, 0], [x, y, 1.7 * s], 0.42 * s, o => { o.c = CREAM; });
     m.ell(x, y, 1.7 * s, 1.5 * s, 1.5 * s, 1.15 * s, (o, t, p, X, Y, Z) => { o.c = c === P.rot && hash(Math.floor(X * 2.5), Math.floor(Y * 2.5 + Z * 2), 3621) > 0.78 ? P.weiss : c; o.sp = 0.35; }, null, 1.7 * s); } });
@@ -518,7 +518,7 @@ def('fl_hochsitz', 1, 1, 60, (m, v) => { const cx = 8, cy = 7.4, zp = 16, w = ho
 // Försterhütte: Blockhaus mit Schindeldach, Kamin, Geweih über der Tür, Holzvorrat, Bank, Laterne
 def('fl_foersterhuette', 2, 2, 76, (m, v) => { const x0 = 4, x1 = 27, y0 = 4, y1 = 19, wh = 11;
   const logs = s => (o, u, z, X, Y, Z) => { const row = Math.floor(z / 2), k = z % 2; o.c = mulc(mixc(lin('#8a5c36'), lin('#6e4a2c'), hash(row, Math.floor((u + row * 5) / 9), s)), 0.74 + Math.sin(k / 2 * Math.PI) * 0.4); o.dn = [0, 0, (k - 1) * 0.4]; o.sp = 0.06; if (u < 1.2 || u > (Math.abs(X - x1) < 0.1 ? y1 - y0 : x1 - x0) - 1.2) o.c = mulc(lin('#4a3222'), 0.85 + Math.sin(k / 2 * Math.PI) * 0.4); };
-  gnd(m, 6, 19, 26, 31, (o, u, vv, X, Y) => { const d = Math.abs(X - 12.5) + (Y - 19) * 0.12; if (d > 3.2 + (hash(Math.floor(X * 2), Math.floor(Y * 2), 3651) - 0.5)) { o.skip = true; return; } o.c = mulc(mixc(C.dirt, lin('#86705a'), hash(Math.floor(X * 2), Math.floor(Y * 2), 3652)), 0.95); });
+  gnd(m, 6, 19, 26, 31, (o, u, vv, X, Y) => { const d = Math.abs(X - 12.5) + (Y - 19) * 0.12; if (d > 3.2 + (KORN(X * 2, Y * 2, 3651) - 0.5)) { o.skip = true; return; } o.c = mulc(mixc(C.dirt, lin('#86705a'), KORN(X * 2, Y * 2, 3652)), 0.95); });
   m.wallX(x1, y0, y1, 0, wh, logs(3653)); m.wallY(y1, x0, x1, 0, wh, logs(3654));
   m.roofX(x0, y0, x1, y1, wh, 7.4, 1.8, (o, u, vv, X, Y) => slate(o, u, vv, X, Y, 3655, C.shin, C.shin2, C.shin3, 0.22), logs(3656));
   doorY(m, 10.2, 4.6, 8.8, y1, P.zGruen); windowY(m, 18.4, 4.2, 4.6, 4, y1 + 0.1); K.windowX(m, 9, 4.2, 4.2, 4, x1 + 0.1);
@@ -539,7 +539,7 @@ function farn(m, x, y, s, n, seed) { for (let k = 0; k < n; k++) { const a = k /
 def('fl_farn', 1, 1, 22, (m, v) => { const vv = v & 3, [ox, oy] = VERS[(v >> 2) & 3]; farn(m, 7 + ox, 8 + oy, 1.1, 8, vv); if (vv !== 1) farn(m, 11.6 + ox * 0.4, 10.6, 0.75, 7, vv + 3); if (vv === 2) farn(m, 4, 4.6, 0.7, 6, 9);
   if (vv === 3) for (let k = 0; k < 5; k++) blume(m, 3.6 + k * 0.9 + (k % 2) * 0.5, 12 - (k % 3) * 0.8, 1 + (k % 2) * 0.3, k % 2 ? lin('#b07ad0') : P.weiss, 0.5); });
 function pilz(m, x, y, s, c) { m.tube([x, y, 0], [x, y, 1.7 * s], 0.42 * s, o => { o.c = CREAM; }); m.ell(x, y, 1.7 * s, 1.5 * s, 1.5 * s, 1.15 * s, (o, t, p, X, Y, Z) => { o.c = c === P.rot && hash(Math.floor(X * 2.5), Math.floor(Y * 2.5 + Z * 2), 3621) > 0.78 ? P.weiss : c; o.sp = 0.35; }, null, 1.7 * s); }
-const moosM = s => (o, t, p, X, Y, Z) => { const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z), s); o.c = mulc(n > 0.5 ? C.moss2 : C.moss, 0.85 + n * 0.35); };
+const moosM = s => (o, t, p, X, Y, Z) => { const n = KORN(X * 2, Y * 2 + Z, s); o.c = mulc(n > 0.5 ? C.moss2 : C.moss, 0.85 + n * 0.35); };
 // Baumstumpf mit Jahresringen, Moos und Pilzen
 def('fl_stumpf', 1, 1, 24, (m, v) => { const vv = v & 3, [ox, oy] = VERS[(v >> 2) & 3], x = 8 + ox * 0.7, y = 8 + oy * 0.7, r = vv === 2 ? 2.3 : 1.8, h = vv === 1 ? 3 : 2.1;
   kegel(m, x, y, r * 1.3, r, 0, 0.9, o => { o.c = mulc(C.bark, 0.8); }); m.cyl(x, y, r, 0.6, h + 0.6, (o, u, z) => { o.c = mulc(lin('#5a4230'), 0.78 + hash(Math.floor(u * 2), Math.floor(z), 3671) * 0.4); }, (o, X, Y) => { stammEnde(o, Math.hypot(X, Y) / r * 0.95); if (Math.hypot(X, Y) > r - 0.45) o.c = lin('#4a3426'); });
@@ -551,7 +551,7 @@ def('fl_totholz', 1, 1, 24, (m, v) => { const vv = v & 3; walze(m, 2.6, 13.2, 8.
 // Reh: v 0 äsend, 1 steht und sichert, 2 liegt, 3 Kitz dabei
 function reh(m, x, y, s, lage) { const fell = lin('#a8703e'), dk = lin('#6a4426'), hell = lin('#e8d8b8'), zb = lage === 2 ? 1.5 * s : 4.1 * s;
   if (lage !== 2) for (const [lx, ly] of [[-0.6, -1.9], [0.6, -1.9], [-0.6, 1.7], [0.6, 1.7]]) m.tube([x + lx * s, y + ly * s, 0], [x + lx * s, y + ly * s, 3.2 * s], 0.27 * s, o => { o.c = dk; });
-  m.ell(x, y, zb, 1.15 * s, 2.7 * s, 1.25 * s, (o, t, p, X, Y, Z) => { o.c = Y < y - 1.9 * s && Z > zb - 0.4 * s ? hell : Z < zb - 0.7 * s ? mulc(hell, 0.9) : mulc(fell, 0.9 + hash(Math.floor(X * 2), Math.floor(Y * 2), 3691) * 0.16); });
+  m.ell(x, y, zb, 1.15 * s, 2.7 * s, 1.25 * s, (o, t, p, X, Y, Z) => { o.c = Y < y - 1.9 * s && Z > zb - 0.4 * s ? hell : Z < zb - 0.7 * s ? mulc(hell, 0.9) : mulc(fell, 0.9 + KORN(X * 2, Y * 2, 3691) * 0.16); });
   const hz = lage === 0 ? 1.6 * s : zb + 3.2 * s, hy = y + (lage === 0 ? 4.2 : 3.2) * s;
   m.rod([x, y + 2.2 * s, zb + 0.3 * s], [x, hy - 0.2 * s, hz - 0.2 * s], 0.7 * s, o => { o.c = fell; }); m.ell(x, hy, hz, 0.7 * s, 1.05 * s, 0.75 * s, o => { o.c = fell; }); m.ell(x, hy + 0.9 * s, hz - 0.25 * s, 0.4 * s, 0.45 * s, 0.38 * s, o => { o.c = lin('#3a2a20'); });
   for (const sd of [-1, 1]) m.ell(x + sd * 0.75 * s, hy - 0.5 * s, hz + 0.85 * s, 0.3 * s, 0.25 * s, 0.6 * s, o => { o.c = dk; }); }
@@ -559,7 +559,7 @@ def('fl_reh', 1, 1, 28, (m, v) => { const vv = v & 3, [ox, oy] = VERS[(v >> 2) &
 // Futterkrippe: überdachte Raufe mit Heu
 def('fl_futterkrippe', 1, 1, 40, (m, v) => { const x0 = 3.4, x1 = 12.6, y0 = 5.6, y1 = 10.4, pf = o => { o.c = HOLZD; };
   for (const x of [x0, x1]) for (const y of [y0, y1]) m.tube([x, y, 0], [x, y, 7.6], 0.4, pf);
-  B(m, x0 + 0.4, y0 + 0.6, 2.6, x1 - 0.4, y1 - 0.6, 4.4, (o, u, z) => { o.c = (u % 1.4) < 0.4 ? HOLZD : mulc(P.stroh, 0.8 + hash(Math.floor(u * 2), Math.floor(z * 2), 3701) * 0.3); }, (o, u, vv) => { o.c = mulc(hash(Math.floor(u * 2), Math.floor(vv * 2), 3702) > 0.5 ? P.stroh : lin('#b8a04a'), 0.9); });
+  B(m, x0 + 0.4, y0 + 0.6, 2.6, x1 - 0.4, y1 - 0.6, 4.4, (o, u, z) => { o.c = (u % 1.4) < 0.4 ? HOLZD : mulc(P.stroh, 0.8 + KORN(u * 2, z * 2, 3701) * 0.3); }, (o, u, vv) => { o.c = mulc(KORN(u * 2, vv * 2, 3702) > 0.5 ? P.stroh : lin('#b8a04a'), 0.9); });
   m.roofX(x0 - 1, y0 - 1, x1 + 1, y1 + 1, 7.6, 2.6, 0.8, (o, u, vv, X, Y) => slate(o, u, vv, X, Y, 3703, P.zBraun, P.zBraun2, P.zBraun3, 0.18), o => { o.c = mulc(HOLZ, 0.85); });
   m.tube([14, 12.6, 0], [14, 12.6, 2.6], 0.3, pf); B(m, 13.3, 11.9, 2.6, 14.7, 13.3, 3.7, o => { o.c = lin('#f0d8d0'); o.sp = 0.3; }); });
 // Rastplatz: Tisch mit zwei Bänken, Feuerstelle im Steinring (glimmt nachts)
@@ -580,7 +580,7 @@ const WIMPEL = [P.rot, P.gelb, lin('#2f6ac0'), P.weiss, lin('#3e8a5a'), P.orange
 const LEUTE = [{ hemd: P.weiss, schuerze: lin('#3e8a5a'), hose: lin('#4a5a78'), hut: P.stroh, band: P.rot }, { hemd: lin('#d8e4f0'), schuerze: lin('#b4553e'), hose: lin('#5a4634'), haar: lin('#c8a060') }, { hemd: lin('#f0d8a0'), schuerze: P.weiss, hose: lin('#3a4a40'), haar: lin('#3a2a20'), hut: lin('#f4f0e8'), band: lin('#f4f0e8') }, { hemd: P.rosa, schuerze: lin('#2f6ac0'), hose: lin('#4a4a52'), haar: lin('#8a8a90') }];
 function kiste(m, x, y, z, w, d, h, cols, s) { B(m, x, y, z, x + w, y + d, z + h, (o, u, vv) => { o.c = mulc(P.holzH, (vv % 1) < 0.4 ? 0.7 : 1); }, (o, u, vv) => { const e = u < 0.4 || vv < 0.4 || u > w - 0.4 || vv > d - 0.4; if (e) { o.c = mulc(P.holzH, 0.85); return; } if (!cols) { o.c = mulc(P.holzH, 0.55 + (Math.floor(u * 1.2) % 2) * 0.1); return; } const c = pick(Math.floor(hash(Math.floor(u / 0.9), Math.floor(vv / 0.9), s) * 97), cols), dd = Math.hypot((u % 0.9) - 0.45, (vv % 0.9) - 0.45); o.c = mulc(c, dd < 0.3 ? 1.12 : 0.8); o.sp = 0.3; }); }
 // Warenhaufen: gesprenkelter runder Berg in den Farben cols
-function haufen(m, x, y, z, rx, ry, rz, cols, s) { m.ell(x, y, z, rx, ry, rz, (o, t, p, X, Y, Z) => { const n = hash(Math.floor(X * 1.5), Math.floor(Y * 1.5 + Z * 1.5), s); o.c = mulc(cols[Math.floor(n * cols.length * 0.999)], 0.88 + hash(Math.floor(X * 2), Math.floor(Z * 2 + Y), s + 1) * 0.26); o.sp = 0.25; o.noH = true; }); }
+function haufen(m, x, y, z, rx, ry, rz, cols, s) { m.ell(x, y, z, rx, ry, rz, (o, t, p, X, Y, Z) => { const n = hash(Math.floor(X * 1.5), Math.floor(Y * 1.5 + Z * 1.5), s); o.c = mulc(cols[Math.floor(n * cols.length * 0.999)], 0.88 + KORN(X * 2, Z * 2 + Y, s + 1) * 0.26); o.sp = 0.25; o.noH = true; }); }
 // Wimpelkette zwischen zwei Pfosten (hängt leicht durch), von beiden Seiten farbig
 function wimpel(m, x0, x1, y, z, n, s) { const L = x1 - x0, w = L / n;
   for (let X = x0; X <= x1 + 1e-6; X += 0.25) { const t = (X - x0) / L, zz = z - Math.sin(t * Math.PI) * 1.1, k = Math.min(n - 1, Math.floor((X - x0) / w)), u = (X - x0) / w - k, hg = 2.3 * (1 - Math.abs(u - 0.5) * 2);

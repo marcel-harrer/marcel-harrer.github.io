@@ -163,7 +163,7 @@ function winter(m, v) {
   for (let l = -hl - 0.3; l <= hl + 0.3 + 1e-6; l += st) { const u = l / hl, w = hw * Math.sqrt(Math.max(0.05, 1 - Math.pow(Math.abs(u), 2.4))) + 0.25;
     for (let a = 0; a <= Math.PI + 1e-6; a += st / Math.max(1, w)) { const q = Math.cos(a) * w, z = 1.7 + Math.sin(a) * 1.9 * (0.55 + 0.45 * Math.sqrt(Math.max(0, 1 - u * u))), p = P3(l, q, z);
       const rope = Math.abs(((l + 20) % 3.2) - 1.6) < 0.18, top = Math.sin(a) > 0.9;   /* 31-BUG: nur ein Schnee-Streifen am First, die Plane bleibt farbig sichtbar */
-      let c = rope ? L('#d8c8a0') : mulc(tc, 0.85 + 0.15 * hash(Math.floor(l * 2), Math.floor(a * 4), 821)); if (snow && top && hash(Math.floor(l * 3), Math.floor(a * 9), 822) > 0.4) c = SNOW;
+      let c = rope ? L('#d8c8a0') : mulc(tc, 0.85 + 0.15 * KORN(l * 2, a * 4, 821)); if (snow && top && hash(Math.floor(l * 3), Math.floor(a * 9), 822) > 0.4) c = SNOW;
       pt(m, p[0], p[1], p[2], s[0] * Math.cos(a), s[1] * Math.cos(a), Math.sin(a) + 0.2, c, snow && top ? 0.35 : 0.12, 20); } }
   // Plane hängt an den Enden etwas herab
   for (const sg of [-1, 1]) for (let q = -hw; q <= hw; q += st) for (let z = 0.4; z <= 1.8; z += st) { const p = P3(sg * (hl + 0.3), q * 0.9, z); pt(m, p[0], p[1], p[2], f[0] * sg, f[1] * sg, 0.1, mulc(tc, 0.78), 0.1); }

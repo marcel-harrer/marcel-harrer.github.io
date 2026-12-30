@@ -40,7 +40,7 @@ const stilOf = s => typeof s === 'number' ? s & 3 : (STIL[s] == null ? 0 : STIL[
 // ---------- Modell-Rahmen: kein Rückwand-Füller (alle Seiten werden selbst gebaut), Schnee als Überlagerung beim Bauen ----------
 // Schnee: jede nach oben zeigende, nicht leuchtende Fläche wird weiß (m.ns = 1 schaltet das für überdachte Stellen und Leute ab).
 function schneeAn(m) { const put0 = m.put; m.put = function (X, Y, Z, nx, ny, nz) { const o = this.o;
-    if (!this.ns && !o.e && !o.skip && nz > 0 && Z > 0.45 && nz >= 0.72 * Math.hypot(nx, ny, nz)) { const n = hash(Math.floor(X * 2), Math.floor(Y * 2), 771); if (n > 0.05) { o.c = mulc(n > 0.8 ? SNOWD : SNOW, 0.95 + n * 0.07); o.sp = 0.28; o.sh = 14; o.dn = null; o.wet = 0; } }
+    if (!this.ns && !o.e && !o.skip && nz > 0 && Z > 0.45 && nz >= 0.72 * Math.hypot(nx, ny, nz)) { const n = KORN(X * 2, Y * 2, 771); if (n > 0.05) { o.c = mulc(n > 0.8 ? SNOWD : SNOW, 0.95 + n * 0.07); o.sp = 0.28; o.sh = 14; o.dn = null; o.wet = 0; } }
     return put0.call(this, X, Y, Z, nx, ny, nz); }; }
 const IDS = [];
 function def(id, top, fn, o) { o = o || {}; IDS.push(id); def0(id, o.fw || 1, o.fh || 1, top, (m, v) => { if (m.rec) return; m.ns = 0; m.sn = 0; m.TX = []; m.pass = 0;
@@ -66,7 +66,7 @@ const holz = (c, s, hor) => (o, u, v) => { planks(o, u, v, s, hor); o.c = mulc(m
 const bretter = (c, w, s) => (o, u, v) => { const k = Math.floor(u / w), e = (u - k * w) < 0.34; o.c = mulc(c, e ? 0.72 : 0.92 + hash(k, Math.floor(v / 5), s) * 0.14); o.sp = 0.08; };   // senkrechte Bretter
 const latten = (c, w, s) => (o, u, v) => { const k = Math.floor(v / w), e = (v - k * w) < 0.34; o.c = mulc(c, e ? 0.72 : 0.92 + hash(k, Math.floor(u / 5), s) * 0.14); o.sp = 0.08; };    // waagrechte Bretter
 const blech = (c, s) => (o, u, v) => { const k = u % 1.5; o.c = mulc(c, k < 0.5 ? 0.76 : 0.96 + hash(Math.floor(u / 1.5), Math.floor(v / 6), s) * 0.08); o.sp = 0.4; o.sh = 24; };
-const beton = s => (o, u, v, X, Y, Z) => { o.c = mulc(BETON, 0.88 + hash(Math.floor((X + Y) * 2), Math.floor((Z == null ? 0 : Z) * 2 + X), s) * 0.14); o.sp = 0.06; };
+const beton = s => (o, u, v, X, Y, Z) => { o.c = mulc(BETON, 0.88 + KORN((X + Y) * 2, (Z == null ? 0 : Z) * 2 + X, s) * 0.14); o.sp = 0.06; };
 const ziegel = (c1, c2, s) => (o, u, v) => { const row = Math.floor(v / 1), st = (row % 2) * 1.1, k = Math.floor((u + st) / 2.2), fu = (u + st) - k * 2.2, fv = v - row; if (fu < 0.3 || fv < 0.22) { o.c = lin('#8a7c6c'); return; } o.c = mulc(hash(k, row, s) > 0.6 ? c2 : c1, 0.9 + hash(k, row, s + 1) * 0.2); };
 // Rechteck-Fläche auf einer der vier Seiten: f = 'y' (+Y), 'Y' (−Y), 'x' (+X), 'X' (−X); u läuft in Leserichtung (von links nach rechts für den Betrachter)
 function quad(m, f, pl, a0, a1, z0, z1, mat, st) { const yF = f === 'y' || f === 'Y', nx = f === 'x' ? 1 : f === 'X' ? -1 : 0, ny = f === 'y' ? 1 : f === 'Y' ? -1 : 0, fw = f === 'y' || f === 'X'; st = st || 0.5; m.ex = (m.ex || 0) + 1;
@@ -146,7 +146,7 @@ function standBau(m, q, pass) { const st = q.st, T = VF[q.tf], tc = T.c, t2 = T.
       B(m, 0.6, a + 0.5, z + 1.3, 15.4, a + 1.6, z + 1.8, flat(mulc(GRUENH, 0.85)), (o, u, v) => { o.c = mulc(GRUENH, (v % 0.55) < 0.2 ? 0.8 : 1.05); });
       B(m, 0.6, a + 0.25, z + 2.3, 15.4, a + 0.5, z + 3.7, (o, u, v) => { o.c = (v % 0.75) < 0.22 ? mulc(GRUEN, 0.8) : GRUENH; }, flat(CREAM));
       for (const x of [1, 8, 15]) rohr(m, [x, a + 0.4, z], [x, a + 0.4, z + 3.6], 0.26, GRUEN); }
-    else { B(m, 0, a, 0, 16, a + TR.D, z, beton(5131 + k), (o, u, v, X, Y) => { o.c = mulc(BETON, 0.92 + hash(Math.floor(X * 2), Math.floor(Y * 2), 5132) * 0.12); if (v > TR.D - 0.45) o.c = lin('#e8d44a'); });
+    else { B(m, 0, a, 0, 16, a + TR.D, z, beton(5131 + k), (o, u, v, X, Y) => { o.c = mulc(BETON, 0.92 + KORN(X * 2, Y * 2, 5132) * 0.12); if (v > TR.D - 0.45) o.c = lin('#e8d44a'); });
       for (let i = 0; i < 6; i++) { const x = 1.75 + i * 2.5, c = ((i + k) % 3 === 0) ? WHITE : (k % 2 ? TEAL : EISB); B(m, x - 0.95, a + 0.55, z + 1.2, x + 0.95, a + 1.7, z + 1.75, flat(mulc(c, 0.8), 0.3), flat(c, 0.4)); B(m, x - 0.95, a + 0.3, z + 1.75, x + 0.95, a + 0.6, z + 3.4, flat(c, 0.4), flat(mulc(c, 1.1), 0.4)); } } }
   // ---- Unterbau Stahlrohr (Football): Schrägen und Kreuze ----
   if (st === 1) { for (const x of [1.2, 8, 14.8]) { rohr(m, [x, trA(0) + 3, trZ(0) - 0.6], [x, A3 + 0.3, Z3 + 1.2], 0.28, IRON2); rohr(m, [x, A3 + 0.9, 0], [x, trA(1) + 0.9, trZ(1) + 1], 0.22, ALUD); }
@@ -549,7 +549,7 @@ function gEis(g, X, Y, a, b, PL, PW, n) { const lv = g.lv, natur = lv === 1, r =
     if (Math.abs(a - PL * 0.36) < 0.5 || Math.abs(a - PL * 0.64) < 0.5) c = BL; if (Math.abs(dC - Math.min(5, PW * 0.2)) < 0.35) c = BL; if (Math.abs(a - PL / 2) < 0.5) c = (Math.floor(b / 1.6) & 1) && !roll ? WHITE : RT; if (dC < 0.8) c = BL;
     for (const fa of [gl + (PL * 0.36 - gl) * 0.5, PL - gl - (PL * 0.36 - gl) * 0.5]) for (const fb of [cy - PW * 0.24, cy + PW * 0.24]) { const d = Math.hypot(a - fa, b - fb); if (d < 0.8) c = RT; else if (PW > 40 && Math.abs(d - 3.4) < 0.28) c = RT; } }
   G.c = mulc(c, 0.98 + n * 0.03); return G; }
-function boden(X, Y, sx, sy, z) { const g = z.g; if (!g) return null; G.h = 0; G.sp = 0.05; G.sh = 8; G.wet = 0; G.kind = 1; const n = hash(Math.floor(X * 4), Math.floor(Y * 4), 7001);
+function boden(X, Y, sx, sy, z) { const g = z.g; if (!g) return null; G.h = 0; G.sp = 0.05; G.sh = 8; G.wet = 0; G.kind = 1; const n = KORN(X * 4, Y * 4, 7001);
   const dR = Math.min(X - g.X0, Y - g.Y0, g.X1 - X, g.Y1 - Y); if (dR < 0.1) return null;
   const inP = X >= g.fx0 && X < g.fx1 && Y >= g.fy0 && Y < g.fy1, a = g.ax ? Y - g.fy0 : X - g.fx0, b = g.ax ? X - g.fx0 : Y - g.fy0, PL = g.ax ? g.fy1 - g.fy0 : g.fx1 - g.fx0, PW = g.ax ? g.fx1 - g.fx0 : g.fy1 - g.fy0;
   if (g.art === 'eis') { if (inP) return gEis(g, X, Y, a, b, PL, PW, n); if (g.lv >= 4) { G.c = mulc(BETON, 0.9 + n * 0.12); if ((X % 8) < 0.45 || (Y % 8) < 0.45) G.c = mulc(G.c, 0.84); return G; } if (g.schnee) return gSchnee(X, Y, n, 1); return g.lv >= 2 ? gKies(X, Y, n) : gWiese(X, Y, n, 1); }
@@ -558,7 +558,7 @@ function boden(X, Y, sx, sy, z) { const g = z.g; if (!g) return null; G.h = 0; G
   if (dR < 0.8 && g.lv === 1) { G.c = mulc(lin('#3f7a2c'), 0.9 + n * 0.14); return G; }
   return gRasenFeld(g, X, Y, a, b, PL, PW, n); }
 // Boden-Kachel als Modell (Symbole / Baumenü): v = 0 Rasen · 1 Rasen mit Linie · 2 Eis · 3 Lehm
-def('sp_b', 20, (m, v) => { m.top(0, 0, 16, 16, 0.3, (o, u, vv, X, Y) => { const n = hash(Math.floor(X * 4), Math.floor(Y * 4), 7001); o.noH = true; if (v === 2) { o.c = mixc(EIS1, EIS2, fbm(X * 0.2, Y * 0.2, 7152, 2)); o.sp = 0.8; if (Math.abs(X - 8) < 0.5) o.c = lin('#d8322a'); return; } if (v === 3) { o.c = mulc(LEHM, 0.93 + n * 0.12); return; } o.c = mulc((Math.floor(X / 6) & 1) ? RASEN1 : RASEN2, 0.95 + n * 0.1); if (v === 1 && (Math.abs(Y - 8) < LW || Math.abs(Math.hypot(X - 8, Y - 8) - 4.5) < LW)) o.c = WHITE; }); });
+def('sp_b', 20, (m, v) => { m.top(0, 0, 16, 16, 0.3, (o, u, vv, X, Y) => { const n = KORN(X * 4, Y * 4, 7001); o.noH = true; if (v === 2) { o.c = mixc(EIS1, EIS2, fbm(X * 0.2, Y * 0.2, 7152, 2)); o.sp = 0.8; if (Math.abs(X - 8) < 0.5) o.c = lin('#d8322a'); return; } if (v === 3) { o.c = mulc(LEHM, 0.93 + n * 0.12); return; } o.c = mulc((Math.floor(X / 6) & 1) ? RASEN1 : RASEN2, 0.95 + n * 0.1); if (v === 1 && (Math.abs(Y - 8) < LW || Math.abs(Math.hypot(X - 8, Y - 8) - 4.5) < LW)) o.c = WHITE; }); });
 
 // =====================================================================================================================
 // Plan: aus einem Gelände (Rechteck) werden Boden-Zellen, Teile, Ränge-Angaben und Plätze der ersten Reihe.

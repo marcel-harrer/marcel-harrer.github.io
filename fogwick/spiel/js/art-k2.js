@@ -6,8 +6,8 @@
 const K = window.WART && WART.K2; if (!K) { console.warn('art-k2: WART.K2 fehlt'); return; }
 const { def, P, C, E, lin, mulc, mixc, hash, fbm, mFlat, gnd, disc, bench, lampGlobe, windowY, doorY, stoneBlocks, slate, Q } = K;
 const BRASS = lin('#c8a046'), BRASSD = lin('#8a6a2a'), IRON = lin('#2e3238'), CREAM = lin('#efe3c4'), DOME = lin('#5ea890'), DOMED = lin('#3e8470');
-const grass = s => (o, u, v, X, Y) => { const n = fbm(X * 0.2, Y * 0.2, s, 2); o.c = mulc(n > 0.5 ? P.rasen2 : P.rasen, 0.8 + hash(Math.floor(X * 2), Math.floor(Y * 2), s + 1) * 0.35); };
-const gravel = s => (o, u, v, X, Y) => { o.c = mulc(mixc(P.kies, P.kies2, hash(Math.floor(X * 2), Math.floor(Y * 2), s)), 0.85 + hash(Math.floor(X), Math.floor(Y), s + 2) * 0.25); };
+const grass = s => (o, u, v, X, Y) => { const n = fbm(X * 0.2, Y * 0.2, s, 2); o.c = mulc(n > 0.5 ? P.rasen2 : P.rasen, 0.8 + KORN(X * 2, Y * 2, s + 1) * 0.35); };
+const gravel = s => (o, u, v, X, Y) => { o.c = mulc(mixc(P.kies, P.kies2, KORN(X * 2, Y * 2, s)), 0.85 + hash(Math.floor(X), Math.floor(Y), s + 2) * 0.25); };
 const stone = s => (o, u, v, X, Y, Z) => stoneBlocks(o, u, v, X, Y, Z, s, 5, 2.5, C.rock, C.rock2);
 // Bahnhofsuhr auf einer +Y-Fläche: steht immer auf 21:40
 function clock(m, y, x, z, r) {

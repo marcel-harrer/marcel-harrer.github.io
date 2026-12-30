@@ -40,17 +40,17 @@ const mrows = s => { const r = ['', '', '', '', '']; [...s].forEach((ch, k) => {
 function fine(m, f, pl, a0, z0, s, col, glow, bias) { if (m.K < 2) return 0; const rows = mrows(s); pic(m, f, pl, a0, z0, rows, { '#': glow ? { c: mixc(col, [1, 1, 1], 0.4), e: E(col, glow) } : col }, bias === undefined ? 0.6 : bias, rows); return rows[0].length / 2; }
 
 // ---------- Materialien (normal wie world-art.js, HD über WART.K2.hd) ----------
-const klinker = (c1, c2, s) => hdOn() ? HD.mKlinker(c1, c2, s) : (o, u, v) => { const r = Math.floor(v / 2), off = (r % 2) * 2, b = Math.floor((u + off) / 4), edge = ((u + off) % 4) < 0.5 || (v % 2) < 0.5; o.c = mulc(mixc(c1, c2, hash(b, r, s)), (edge ? 0.72 : 0.9 + hash(b, r, s + 1) * 0.22)); o.sp = 0.05; };
-const putz = (col, s, sock) => hdOn() ? HD.mPutz(col, s, sock) : (o, u, v, X, Y, Z) => { let c = mulc(col, (0.93 + fbm(u * 0.3, v * 0.3, s, 2) * 0.14) * (0.95 + 0.07 * Math.min(1, v / 12))); if (fbm(u * 0.5, v * 0.12, s + 11, 2) > 0.7) c = mulc(c, 0.93); if (Z < 2.4) c = mulc(sock || mulc(col, 0.6), 0.9 + hash(Math.floor(u), Math.floor(v), s) * 0.15); o.c = c; o.sp = 0.04; };
-const vsiding = (col, s, w) => hdOn() ? HD.mVSiding(col, s, w) : (o, u, v) => { w = w || 2; const row = Math.floor(u / w), k = u % w; o.c = mulc(col, (k < 0.5 ? 0.7 : 1) * (0.9 + hash(row, 3, s) * 0.18) * (0.95 + vnoise(row * 3.1, v * 0.4, s) * 0.1)); o.sp = 0.05; };
+const klinker = (c1, c2, s) => HD.on() || HD.ruhe ? HD.mKlinker(c1, c2, s) : (o, u, v) => { const r = Math.floor(v / 2), off = (r % 2) * 2, b = Math.floor((u + off) / 4), edge = ((u + off) % 4) < 0.5 || (v % 2) < 0.5; o.c = mulc(mixc(c1, c2, hash(b, r, s)), (edge ? 0.72 : 0.9 + hash(b, r, s + 1) * 0.22)); o.sp = 0.05; };
+const putz = (col, s, sock) => HD.on() || HD.ruhe ? HD.mPutz(col, s, sock) : (o, u, v, X, Y, Z) => { let c = mulc(col, (0.93 + fbm(u * 0.3, v * 0.3, s, 2) * 0.14) * (0.95 + 0.07 * Math.min(1, v / 12))); if (fbm(u * 0.5, v * 0.12, s + 11, 2) > 0.7) c = mulc(c, 0.93); if (Z < 2.4) c = mulc(sock || mulc(col, 0.6), 0.9 + hash(Math.floor(u), Math.floor(v), s) * 0.15); o.c = c; o.sp = 0.04; };
+const vsiding = (col, s, w) => HD.on() || HD.ruhe ? HD.mVSiding(col, s, w) : (o, u, v) => { w = w || 2; const row = Math.floor(u / w), k = u % w; o.c = mulc(col, (k < 0.5 ? 0.7 : 1) * (0.9 + hash(row, 3, s) * 0.18) * (0.95 + vnoise(row * 3.1, v * 0.4, s) * 0.1)); o.sp = 0.05; };
 const blech = (col, s, rust) => (o, u, v, X, Y, Z, f) => { const k = (u % 2) * Math.PI; let c = mulc(col, 0.84 + 0.16 * Math.cos(k)); if (rust !== 0 && fbm(u * 0.5, v * 0.07, s, 2) > 0.74) c = mixc(c, P.rost, 0.35); o.c = c; const d = Math.sin(k) * 0.45; o.dn = f === 'x' ? [0, d, 0] : [d, 0, 0]; o.sp = 0.35; o.sh = 20; };
-const rKies = (col, s) => (o, u, v, X, Y) => { o.c = mulc(col, 0.84 + hash(Math.floor(X * 2), Math.floor(Y * 2), s) * 0.3); o.sp = 0.04; };
+const rKies = (col, s) => (o, u, v, X, Y) => { o.c = mulc(col, 0.84 + KORN(X * 2, Y * 2, s) * 0.3); o.sp = 0.04; };
 const rBlech = (col, s) => (o, u, v) => { const k = (v % 3); o.c = mulc(col, k < 0.5 ? 0.72 : 0.94 + hash(Math.floor(v / 3), Math.floor(u / 6), s) * 0.1); o.sp = 0.4; o.sh = 24; };
-const ASPH = (o, u, v, X, Y) => { if (WART.K2.hd.fein()) return WART.K2.hd.asph(o, X, Y, P.asphalt, 815); o.c = mulc(P.asphalt, 0.9 + hash(Math.floor(X * 2), Math.floor(Y * 2), 815) * 0.2); };
-const GRAVEL = (o, u, v, X, Y) => { if (WART.K2.hd.fein()) return WART.K2.hd.kies(o, X, Y, P.kies, P.kies2, 813); o.c = mulc(hash(Math.floor(X * 2), Math.floor(Y * 2), 813) > 0.5 ? P.kies : P.kies2, 0.9 + hash(Math.floor(X * 3), Math.floor(Y * 3), 814) * 0.2); };
-const LAWN = (o, u, v, X, Y) => { const s = Math.floor((X + Y) / 3) % 2; o.c = mulc(s ? P.rasen : P.rasen2, 0.92 + hash(Math.floor(X * 2), Math.floor(Y * 2), 811) * 0.16); if (hdOn()) HD.lawn(o, X, Y); };
+const ASPH = (o, u, v, X, Y) => { if (WART.K2.hd.fein()) return WART.K2.hd.asph(o, X, Y, P.asphalt, 815); o.c = mulc(P.asphalt, 0.9 + KORN(X * 2, Y * 2, 815) * 0.2); };
+const GRAVEL = (o, u, v, X, Y) => { if (WART.K2.hd.fein()) return WART.K2.hd.kies(o, X, Y, P.kies, P.kies2, 813); o.c = mulc(KORN(X * 2, Y * 2, 813) > 0.5 ? P.kies : P.kies2, 0.9 + KORN(X * 3, Y * 3, 814) * 0.2); };
+const LAWN = (o, u, v, X, Y) => { const s = Math.floor((X + Y) / 3) % 2; o.c = mulc(s ? P.rasen : P.rasen2, 0.92 + KORN(X * 2, Y * 2, 811) * 0.16); if (hdOn()) HD.lawn(o, X, Y); };
 const PAVE = (o, u, v, X, Y) => { if (hdOn()) return HD.pave(o, X, Y); const e = (Math.floor(X) % 3 === 0) || (Math.floor(Y) % 3 === 0); o.c = mulc(P.stein, e ? 0.78 : 0.95 + hash(Math.floor(X / 3), Math.floor(Y / 3), 812) * 0.12); };
-const BETON = s => (o, u, v, X, Y) => { o.c = mulc(P.beton, 0.86 + hash(Math.floor(X * 2), Math.floor(Y * 2), s) * 0.16); if ((X % 8) < 0.5 || (Y % 8) < 0.5) o.c = mulc(o.c, 0.78); o.sp = 0.06; };
+const BETON = s => (o, u, v, X, Y) => { o.c = mulc(P.beton, 0.86 + KORN(X * 2, Y * 2, s) * 0.16); if ((X % 8) < 0.5 || (Y % 8) < 0.5) o.c = mulc(o.c, 0.78); o.sp = 0.06; };
 const glass = (o, iu, iv, nv, glow, lit, sd) => { let c = iv > nv * 0.55 ? GLAS_O : GLAS_U; const d = (iu + iv + (sd || 0)) % 11; if (d < 2 && iv > 1) c = mixc(c, HIGL, d ? 0.22 : 0.4); o.c = c; o.sp = 0.9; o.sh = 60; o.e = lit ? E(glow || P.warm, lit) : null; };
 
 // ---------- Bauteile ----------
@@ -84,7 +84,7 @@ function wheel(m, ax, cx, cy, cz, r, t, hub) { const face = (o, d, an) => { if (
   if (ax === 'y') K.disc(m, 'y', cy, cx, cz, r, face); else K.disc(m, 'x', cx, cy, cz, r, face);
   for (let an = 0; an < 6.283; an += (m.K > 2 ? 0.4 / 2 : 0.4) / r) for (let d = 0; d <= t; d += m.h5) { const o = m.reset(); o.c = mulc(TYRE, 0.85 + (Math.floor(an * r) % 2) * 0.25); const c = Math.cos(an), s = Math.sin(an); if (ax === 'y') m.put(cx + c * r, cy - d, cz + s * r, c, 0, s); else m.put(cx - d, cy + c * r, cz + s * r, 0, c, s); } }
 // Haufen (Sand, Streusalz, Splitt): unregelmäßiger Hügel mit Körnung, heller Kuppe und dunklem Fuß
-function pile(m, cx, cy, rx, ry, h, c1, c2, s, soft) { const k = soft || 1; m.ell(cx, cy, 0, rx, ry, h, (o, t, p, X, Y, Z) => { const g = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), s); o.c = mulc(mixc(c2, c1, Math.min(1, Z / h + 0.25)), 1 - 0.11 * k + g * 0.22 * k); if (g > 0.93) o.c = mulc(c1, 1.1); o.sp = 0.1; o.dn = [(g - 0.5) * 0.5 * k, (hash(Math.floor(Z * 2), Math.floor(X * 2), s + 1) - 0.5) * 0.5 * k, 0]; },
+function pile(m, cx, cy, rx, ry, h, c1, c2, s, soft) { const k = soft || 1; m.ell(cx, cy, 0, rx, ry, h, (o, t, p, X, Y, Z) => { const g = KORN(X * 2, Y * 2 + Z * 2, s); o.c = mulc(mixc(c2, c1, Math.min(1, Z / h + 0.25)), 1 - 0.11 * k + g * 0.22 * k); if (g > 0.93) o.c = mulc(c1, 1.1); o.sp = 0.1; o.dn = [(g - 0.5) * 0.5 * k, (KORN(Z * 2, X * 2, s + 1) - 0.5) * 0.5 * k, 0]; },
   (t, p) => 0.86 + 0.14 * Math.sin(t * 3 + s) * Math.sin(p * 2) + 0.07 * Math.sin(t * 7 + s * 2), 0.2); }
 // Verkehrshütchen (orange mit weißem Ring), Stapel = n übereinander
 function cone(m, x, y, n) { m.box(x - 0.9, y - 0.9, 0, x + 0.9, y + 0.9, 0.4, mFlat(ORANGED), mFlat(ORANGE)); const hh = 2.6 + (n || 1) * 0.6; m.cone(x, y, 0.75, 0.15, 0.4, hh, (o, t, k) => { const z = k * hh; o.c = (z > hh * 0.42 && z < hh * 0.66) ? P.weiss : ORANGE; o.sp = 0.25; }); }
@@ -207,7 +207,7 @@ function bauhof(lv) { return (m, v) => {
     if (Y > 15 && Y < 19.5 && X > 3 && X < 36.5) { BETON(3132)(o, u, vv, X, Y); if (Y > 18.6 && Y < 19.3) o.c = (Math.floor(X / 1.5) % 2) ? GELBW : mulc(P.schwarz, 1.6); return; }
     ASPH(o, u, vv, X, Y); const st = fbm(X * 0.3, Y * 0.3, 3133, 2); if (st > 0.7) o.c = mulc(o.c, 0.82);
     if (Y > 21.4 && Y < 29.6 && X > 9 && X < 36 && ((X - 9) % 13.4) < 0.6) o.c = mixc(o.c, P.weiss, 0.75);   // Stellplatz-Linien
-    if (hd && hash(Math.floor(X * 2), Math.floor(Y * 2), 3134) > 0.985) o.c = mulc(o.c, 1.35); });
+    if (hd && KORN(X * 2, Y * 2, 3134) > 0.985) o.c = mulc(o.c, 1.35); });
   draht(m, [[0.9, H - 0.9], [0.9, 0.9], [W - 0.9, 0.9]], lv === 1 ? 3.4 : 4.4);
   let dx = 11.5;
   if (lv === 1) {
@@ -309,7 +309,7 @@ function handwerk(lv) { return (m, v) => {
   const x0 = lv === 1 ? 5 : 1, x1 = lv === 1 ? 27 : 31, y0 = 3, y1 = lv === 1 ? 14.5 : 16, fl = lv === 4 ? 2 : 1, wh1 = lv === 1 ? 14.5 : 16, wh = lv === 4 ? 26.5 : wh1, yP = y1 + 1.5;
   gnd(m, 0.6, 0.6, W - 0.6, H - 0.6, (o, u, vv, X, Y) => { if (Y > yP) { if (lv === 1) GRAVEL(o, u, vv, X, Y); else if (X > 10.5 && Y > 20.5) { ASPH(o, u, vv, X, Y); if (hd && fbm(X * 0.3, Y * 0.3, 3211, 2) > 0.72) o.c = mulc(o.c, 0.84); } else PAVE(o, u, vv, X, Y); } else if (X < x0 || X > x1 || Y < y0) LAWN(o, u, vv, X, Y); else PAVE(o, u, vv, X, Y); });
   // Hecke hinten (Stufe 1 auch links), wie bei den Nachbarn
-  const hedge = (a0, b0, a1, b1, s) => m.box(a0, b0, 0, a1, b1, 2.6, (o, u, vv, X, Y, Z) => { const n = hash(Math.floor(X * 2 + Y * 2), Math.floor(Z * 2), s); o.c = mulc(n > 0.55 ? P.hecke2 : P.hecke, 0.75 + n * 0.5); o.dn = [(n - 0.5) * 0.8, (n - 0.5) * 0.6, 0]; }, (o, u, vv, X, Y) => { const n = hash(Math.floor(X * 2), Math.floor(Y * 2), s + 1); o.c = mulc(n > 0.5 ? P.hecke2 : P.laub, 0.8 + n * 0.45); o.dn = [(n - 0.5) * 0.7, (n - 0.5) * 0.7, 0]; });
+  const hedge = (a0, b0, a1, b1, s) => m.box(a0, b0, 0, a1, b1, 2.6, (o, u, vv, X, Y, Z) => { const n = KORN(X * 2 + Y * 2, Z * 2, s); o.c = mulc(n > 0.55 ? P.hecke2 : P.hecke, 0.75 + n * 0.5); o.dn = [(n - 0.5) * 0.8, (n - 0.5) * 0.6, 0]; }, (o, u, vv, X, Y) => { const n = KORN(X * 2, Y * 2, s + 1); o.c = mulc(n > 0.5 ? P.hecke2 : P.laub, 0.8 + n * 0.45); o.dn = [(n - 0.5) * 0.7, (n - 0.5) * 0.7, 0]; });
   hedge(0.4, 0.4, W - 0.4, 1.6, 3221); if (lv === 1) hedge(0.4, 0.4, 1.6, H - 1, 3222);
   const dx = lv === 1 ? 9.4 : 5.4;
   if (lv === 1) {

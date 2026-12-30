@@ -141,7 +141,7 @@ function bude(m, art, zu, sn, fig, th) { th = th | 0; const x0 = 1.4, x1 = 14.6,
   m.wallY(yt, x0 - 0.2, x1 + 0.2, 0, oz0 - 0.5, (o, u, z) => brett(o, u, z, 31 + art, 1.2, zu ? grau(C.holzD) : C.holzD));
   // eigenes Satteldach (kein dunkler Ortgang), Schnee oben, helle Traufkante
   for (let Y = y0 - 0.6; Y <= y1 + 0.6 + 1e-6; Y += 0.45) { const k = Math.abs(Y - ym) / hw, Z = zt + rise * (1 - k), fr = Y >= ym, s = rise / hw;
-    for (let X = x0 - 0.5; X <= x1 + 0.5 + 1e-6; X += 0.45) { const r = Math.floor((Math.abs(Y - ym)) / 1.05), n = hash(Math.floor(X * 2), Math.floor(Y * 2), 41);
+    for (let X = x0 - 0.5; X <= x1 + 0.5 + 1e-6; X += 0.45) { const r = Math.floor((Math.abs(Y - ym)) / 1.05), n = KORN(X * 2, Y * 2, 41);
       let c = mulc(r % 2 ? C.dach : C.dachD, 0.92 + hash(Math.floor(X / 1.4) + r * 5, r, 3 + art) * 0.18); if (zu) c = grau(c);
       if (sn && (k < 0.2 || (k < 0.34 && n > 0.6))) c = mulc(C.schnee /* HPLATZ2: schmale Kappe */, (fr ? 0.95 : 0.86) + n * 0.06);   // Schnee nur als Kappe
       if (k > 0.9) c = mulc(zu ? grau(C.holzD) : C.holzD, 0.9);   // Traufkante

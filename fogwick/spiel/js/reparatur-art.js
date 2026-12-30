@@ -173,7 +173,7 @@
     // ---- Ast quer über der Straße: v Bit 0 = liegt entlang Y, Bit 1 = andere Form, Bit 2 = Herbstlaub ----
     def('rep_ast', 1, 1, 34, (m, v) => { const ay = v & 1, alt = (v >> 1) & 1, herbst = (v >> 2) & 1, W = (a, b, z) => ay ? [CX + b, CY + a, z] : [CX + a, CY + b, z];
       const lc = herbst ? [L('#c8641e'), L('#e0a02c'), L('#9a4a1c'), L('#e8c84a')] : [P.laub, P.laub2, P.laubH, L('#2f6428')], bark = (o, t, k) => { o.c = mulc(mixc(C.bark, C.wood2, 0.45), 0.8 + hash(Math.floor(t * 3), Math.floor(k * 14), 41 + v) * 0.5); o.sp = 0.05; };
-      const leaf = (p, r, sd) => m.ell(p[0], p[1], p[2], r, r, r * 0.8, (o, t, pp, X, Y, Z) => { const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), sd); o.c = mulc(lc[n > 0.86 ? 2 : n > 0.5 ? 1 : n > 0.12 ? 0 : 3], 0.75 + n * 0.45); o.dn = [(n - 0.5) * 0.9, (hash(Math.floor(Z * 2), Math.floor(X * 2), sd + 1) - 0.5) * 0.9, 0]; }, (t, p) => 0.8 + 0.2 * Math.sin(t * 4 + sd) * Math.sin(p * 3));
+      const leaf = (p, r, sd) => m.ell(p[0], p[1], p[2], r, r, r * 0.8, (o, t, pp, X, Y, Z) => { const n = KORN(X * 2, Y * 2 + Z * 2, sd); o.c = mulc(lc[n > 0.86 ? 2 : n > 0.5 ? 1 : n > 0.12 ? 0 : 3], 0.75 + n * 0.45); o.dn = [(n - 0.5) * 0.9, (KORN(Z * 2, X * 2, sd + 1) - 0.5) * 0.9, 0]; }, (t, p) => 0.8 + 0.2 * Math.sin(t * 4 + sd) * Math.sin(p * 3));
       const a = W(-6.6, alt ? 1 : -0.8, 0.9), b = W(6.4, alt ? -1.2 : 0.9, 1);
       // Schatten am Boden (dunkler Asphalt unter dem Ast)
       for (let t = 0; t <= 1; t += 0.03) for (const d of [-0.8, 0, 0.8]) { const p = W(-6.6 + 13 * t, (alt ? 1 - 2.2 * t : -0.8 + 1.7 * t) + d + 0.6, 0); const o = m.reset(); o.c = mulc(P.asphalt2, 0.62); o.noH = true; m.put(p[0], p[1], 0.32, 0, 0, 1); }
@@ -187,7 +187,7 @@
     // ---- Müll am Gehsteig: volle Säcke, Karton, Dose, Papier. v Bit 0 = andere Mischung, Bit 1 = umgekippte Tonne ----
     def('rep_muell', 1, 1, 30, (m, v) => { const alt = v & 1, bag = (x, y, r, col, sd) => { m.ell(x, y, r * 0.86, r, r * 0.92, r * 0.9, (o, t, p, X, Y, Z) => { const f = fbm(t * 2.2 + sd, p * 3, 71 + sd, 2); o.c = mulc(col, 0.72 + f * 0.6); o.sp = 0.55; o.sh = 26; o.dn = [(f - 0.5) * 0.9, (hash(Math.floor(t * 5), Math.floor(p * 6), sd) - 0.5) * 0.7, 0]; }, (t, p) => 0.9 + 0.1 * Math.sin(t * 5 + sd) * Math.sin(p * 4));
         m.ell(x, y, r * 1.78, r * 0.34, r * 0.34, r * 0.3, o => { o.c = mulc(col, 1.3); o.sp = 0.5; }); m.ell(x + 0.2, y + 0.1, r * 1.6, r * 0.2, r * 0.2, r * 0.16, o => { o.c = alt ? P.gelb : P.rot; }); };
-      for (let Y = -4.4; Y <= 4.4; Y += 0.5) for (let X = -5; X <= 5; X += 0.5) { const q = (X / 5) ** 2 + (Y / 4.4) ** 2 + (fbm(X * 0.5, Y * 0.5, 73, 2) - 0.5) * 0.5; if (q < 0.78 && hash(Math.floor(X * 2), Math.floor(Y * 2), 74) > 0.25) gpt(m, CX + X, CY + Y, mulc(P.asphalt2, 0.72)); }   // Schmutzfleck
+      for (let Y = -4.4; Y <= 4.4; Y += 0.5) for (let X = -5; X <= 5; X += 0.5) { const q = (X / 5) ** 2 + (Y / 4.4) ** 2 + (fbm(X * 0.5, Y * 0.5, 73, 2) - 0.5) * 0.5; if (q < 0.78 && KORN(X * 2, Y * 2, 74) > 0.25) gpt(m, CX + X, CY + Y, mulc(P.asphalt2, 0.72)); }   // Schmutzfleck
       bag(CX - 1.6, CY - 1, 1.9, L('#2c2e36'), 1); bag(CX + 1.7, CY - 0.4, 1.6, alt ? L('#2f4a36') : L('#33353d'), 2); bag(CX, CY + 1.6, 1.4, L('#3a3c46'), 3);
       if (v & 2) { m.tube([CX + 3.6, CY - 3.4, 1.4], [CX + 6.6, CY - 3, 1.4], 1.4, (o, t, k) => { o.c = mulc(P.blechD, 0.85 + (Math.floor(k * 6) % 2) * 0.18); o.sp = 0.45; }); K.disc(m, 'x', CX + 6.7, CY - 3, 1.4, 1.3, (o, d) => { o.c = d > 1 ? P.blech : mulc(P.schwarz, 1.4); }); }
       else m.box(CX + 2.8, CY + 1.4, 0, CX + 5.2, CY + 3.4, 1.6, (o, u, vv) => { o.c = mulc(P.holzH, 0.8 + (vv > 1.1 ? 0.2 : 0)); }, (o, u, vv) => { const e = u < 0.5 || vv < 0.5 || u > 1.9 || vv > 1.5; o.c = e ? mulc(P.holzH, 0.95) : mulc(P.braunD, 0.9); });   // offener Karton
@@ -196,7 +196,7 @@
       gpt(m, CX + 1.2, CY + 3.6, P.gelb); gpt(m, CX + 1.7, CY + 3.9, mulc(P.gelb, 0.75)); gpt(m, CX - 4.6, CY + 0.6, L('#9ad0e8')); });
     // ---- Schlagloch: aufgebrochener Asphalt, dunkle Mulde, Risse, Brocken. v Bit 0 = mit Pfütze ----
     def('rep_loch', 1, 1, 24, (m, v) => { const sd = 81 + (v & 1) * 7, edge = (X, Y) => (X / 4.6) ** 2 + (Y / 3.5) ** 2 + (fbm(X * 0.55 + sd, Y * 0.55, sd, 2) - 0.5) * 0.7;
-      for (let Y = -5; Y <= 5; Y += 0.5) for (let X = -6.4; X <= 6.4; X += 0.5) { const q = edge(X, Y); if (q > 1.16) continue; const h = hash(Math.floor(X * 2), Math.floor(Y * 2), sd + 1);
+      for (let Y = -5; Y <= 5; Y += 0.5) for (let X = -6.4; X <= 6.4; X += 0.5) { const q = edge(X, Y); if (q > 1.16) continue; const h = KORN(X * 2, Y * 2, sd + 1);
         if (q > 0.86) { if (h > 0.2) gpt(m, CX + X, CY + Y, mulc(L('#74767e'), 0.85 + h * 0.35), { dn: [X * 0.06, Y * 0.06, 0] }); }                        // heller Bruchrand
         else if (q > 0.55) gpt(m, CX + X, CY + Y, mulc(L('#3a342e'), 0.8 + h * 0.4));                                                                       // Schotter im Hang
         else if ((v & 1) && q < 0.3) gpt(m, CX + X, CY + Y, mulc(L('#3c566a'), 0.9 + h * 0.2), { sp: 0.95, sh: 70, wet: 1 });                                // Pfütze

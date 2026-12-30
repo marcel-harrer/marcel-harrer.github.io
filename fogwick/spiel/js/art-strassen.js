@@ -56,11 +56,11 @@ const inTxt = (rows, u, v, u0, v0) => { const c = Math.round((u - u0) * 2), r = 
 const txtW = rows => (rows[0].length - 1) / 2;
 
 // ---------- Materialien ----------
-const zinkR = (o, u, v, hd) => { o.c = mulc(ZINK, 0.9 + hash(Math.floor(u * 2), Math.floor(v * 2), 4101) * 0.14); o.sp = 0.45; o.sh = 24; };
-const altholz = s => (o, u, v, X, Y, Z) => { const g = hash(Math.floor((X + Y) * 2), Math.floor(Z * 0.7), s); o.c = mulc(mixc(HOLZG, HOLZG2, g), 0.86 + hash(Math.floor(X * 2 + Y * 2), Math.floor(Z * 2), s + 1) * 0.24); if (Z < 1.2) o.c = mixc(o.c, MOOS, 0.35); o.sp = 0.04; };
+const zinkR = (o, u, v, hd) => { o.c = mulc(ZINK, 0.9 + KORN(u * 2, v * 2, 4101) * 0.14); o.sp = 0.45; o.sh = 24; };
+const altholz = s => (o, u, v, X, Y, Z) => { const g = hash(Math.floor((X + Y) * 2), Math.floor(Z * 0.7), s); o.c = mulc(mixc(HOLZG, HOLZG2, g), 0.86 + KORN(X * 2 + Y * 2, Z * 2, s + 1) * 0.24); if (Z < 1.2) o.c = mixc(o.c, MOOS, 0.35); o.sp = 0.04; };
 const holzStab = s => (t, k) => mulc(mixc(HOLZG, HOLZG2, hash(Math.floor(k * 9), Math.floor(t * 2), s)), 0.9 + hash(Math.floor(k * 23), 3, s) * 0.2);
 const S36 = A.STR36;   /* 36-GRAFIK */
-const asph = (X, Y) => S36 && S36.an() ? mulc(mixc(S36.asp, S36.asp2, fbm(X * 0.06 + 2, Y * 0.06, 604, 2)), 0.975 + hash(Math.floor(X * 2), Math.floor(Y * 2), 605) * 0.05) /* 36-GRAFIK */ : mulc(mixc(P.asphalt, P.asphalt2, fbm(X * 0.3, Y * 0.3, 604, 2)), 0.92 + hash(Math.floor(X * 2), Math.floor(Y * 2), 605) * 0.14);
+const asph = (X, Y) => S36 && S36.an() ? mulc(mixc(S36.asp, S36.asp2, fbm(X * 0.06 + 2, Y * 0.06, 604, 2)), 0.975 + KORN(X * 2, Y * 2, 605) * 0.05) /* 36-GRAFIK */ : mulc(mixc(P.asphalt, P.asphalt2, fbm(X * 0.3, Y * 0.3, 604, 2)), 0.92 + KORN(X * 2, Y * 2, 605) * 0.14);
 const grasB = (m, x, y, s) => { if (m.rec) return; for (let k = 0; k < 5; k++) { const dx = (hash(k, s, 4201) - 0.5) * 2.2, dy = (hash(k, s, 4202) - 0.5) * 2.2, h = 1 + hash(k, s, 4203) * 1.6; stab(m, [x + dx, y + dy, 0], [x + dx * 1.3, y + dy * 1.3, h], 0.2, mulc(hash(k, s, 4204) > 0.5 ? C.g3 : C.gTip, 0.9 + hash(k, s, 4205) * 0.3), true); } };
 
 // ====================== Schilder (Stufe 1 und 2) ======================
@@ -186,13 +186,13 @@ def('st_bruecke', 1, 1, 24, (m, v) => { if (m.rec) return; const n = v & 1, s = 
   // Fahrbahn und Gehsteige
   for (let Y = 0; Y <= 16; Y += 0.5) for (let X = 0; X <= 16; X += 0.5) { const o = m.reset(); o.fine = true; o.noH = true; let z = dz;
     const n36 = S36 && S36.an();   /* 36-GRAFIK: Brücke wie die neue Straße */
-    if (X < 3 || X >= 13) { const e = (X % 4) < 0.5 || (Y % 4) < 0.5; o.c = n36 ? mulc(mixc(S36.geh, S36.geh2, hash(Math.floor(X / 4), Math.floor(Y / 4), 601)), e ? 0.84 : 0.975 + hash(Math.floor(X * 2), Math.floor(Y * 2), 602) * 0.05) : mulc(mixc(BETON, P.cremeD, hash(Math.floor(X / 4), Math.floor(Y / 4), 601) * 0.5), e ? 0.8 : 0.94 + hash(Math.floor(X * 2), Math.floor(Y * 2), 602) * 0.1); z = dz + 0.3; if (Math.abs(X - 2.75) < 0.3 || Math.abs(X - 13) < 0.3) o.c = n36 ? S36.rand : mulc(P.stein, 1.05); o.sp = 0.08; }
+    if (X < 3 || X >= 13) { const e = (X % 4) < 0.5 || (Y % 4) < 0.5; o.c = n36 ? mulc(mixc(S36.geh, S36.geh2, hash(Math.floor(X / 4), Math.floor(Y / 4), 601)), e ? 0.84 : 0.975 + KORN(X * 2, Y * 2, 602) * 0.05) : mulc(mixc(BETON, P.cremeD, hash(Math.floor(X / 4), Math.floor(Y / 4), 601) * 0.5), e ? 0.8 : 0.94 + KORN(X * 2, Y * 2, 602) * 0.1); z = dz + 0.3; if (Math.abs(X - 2.75) < 0.3 || Math.abs(X - 13) < 0.3) o.c = n36 ? S36.rand : mulc(P.stein, 1.05); o.sp = 0.08; }
     else { o.c = asph(X, Y); o.sp = 0.12; o.sh = 16; if (n36 ? Math.abs(X - 8) < 0.5 && Y >= 5.5 && Y < 10.5 : Math.abs(X - 8) < 0.8 && ((Y + 2) % 8) < 5) o.c = n36 ? mixc(o.c, S36.linie, 0.62) : mulc(LINIE, 0.9); else if (m.K > 1 && (Math.abs(Y - 0.5) < 0.3 || Math.abs(Y - 15.5) < 0.3)) o.c = mulc(SCHW, 1.6); /* Dehnfuge */ }
     m.put(X, Y, z, 0, 0, 1); }
   // Stirnträger (Beton) außen, darunter Schatten; Widerlager an Land-Enden, sonst Pfeiler in der Mitte
   const seite = (o, u, vv, X, Y, Z) => { const fest = (n && Y < 2.6) || (s && Y > 13.4) || (!n && !s && Math.abs(Y - 8) < 1.6) || ((n ^ s) && Math.abs(Y - (n ? 13.5 : 2.5)) < 1.3);
     if (Z > -0.6) { o.c = mulc(BETON, 0.86 + hash(Math.floor(Y / 4), 1, 4701) * 0.1); if (Z < -0.2) o.c = mulc(BETOND, 0.8); if (fbm(Y * 0.4, Z * 0.9, 4702, 2) > 0.66) o.c = mulc(o.c, 0.86); o.sp = 0.08; return; }
-    if (!fest) { o.skip = true; return; } o.c = mulc(BETOND, 0.78 + hash(Math.floor(Y * 2), Math.floor(Z * 2), 4703) * 0.12); if (Z < -1.6) o.c = mixc(mulc(o.c, 0.7), MOOS, 0.45); };
+    if (!fest) { o.skip = true; return; } o.c = mulc(BETOND, 0.78 + KORN(Y * 2, Z * 2, 4703) * 0.12); if (Z < -1.6) o.c = mixc(mulc(o.c, 0.7), MOOS, 0.45); };
   for (const [f, pl] of [['x', 16], ['X', 0]]) F(m, f, pl, 0, UZ, 16, dz + 0.3 - UZ, 0, (o, u, vv) => { const Y = f === 'x' ? 16 - u : u; seite(o, u, vv, pl, Y, UZ + vv); });
   for (const [f, pl, land] of [['y', 16, s], ['Y', 0, n]]) if (!land) F(m, f, pl, 0, 0, 16, dz, 0, (o, u) => { o.c = mulc(BETOND, 0.7); });
   // Brüstung: Betonpfosten + zwei Rohre
@@ -200,7 +200,7 @@ def('st_bruecke', 1, 1, 24, (m, v) => { if (m.rec) return; const n = v & 1, s = 
     for (const z of [2.5, 3.7]) linie(m, [xa + 0.4, 0.7, z], [xa + 0.4, 15.3, z], k => mulc(lin('#4f7868'), 0.9 + (Math.floor(k * 30) % 7 === 0 ? -0.2 : 0.1)), true, 0.5); } });
 // Alte Steinbrücke (Landmarke in der Flussaue): Bruchstein-Bogen, bemooste Mauer, Kopfsteinpflaster, vier Eckpfeiler
 def('st_steinbruecke', 1, 1, 26, (m, v) => { if (m.rec) return; const dz = 1.2;
-  for (let Y = 0; Y <= 16; Y += m.h5) for (let X = 1.5; X <= 14.5; X += m.h5) { const o = m.reset(); o.fine = true; o.noH = true; const bx = Math.floor((X + (Math.floor(Y / 2) % 2)) / 2), by = Math.floor(Y / 2), fu = ((X + (by % 2)) % 2) < 0.5 || (Y % 2) < 0.5; o.c = fu ? mixc(C.mortar, C.moss, hash(bx, by, 4801) > 0.6 ? 0.6 : 0.15) : mulc(C.st[(hash(bx, by, 4802) * 6) | 0], 0.86 + hash(Math.floor(X * 2), Math.floor(Y * 2), 4803) * 0.16); if (Math.abs(X - 5.5) < 0.8 || Math.abs(X - 10.5) < 0.8) o.c = mulc(o.c, 0.88); /* alte Fahrspuren */ o.sp = 0.1; m.put(X, Y, dz, 0, 0, 1); }
+  for (let Y = 0; Y <= 16; Y += m.h5) for (let X = 1.5; X <= 14.5; X += m.h5) { const o = m.reset(); o.fine = true; o.noH = true; const bx = Math.floor((X + (Math.floor(Y / 2) % 2)) / 2), by = Math.floor(Y / 2), fu = ((X + (by % 2)) % 2) < 0.5 || (Y % 2) < 0.5; o.c = fu ? mixc(C.mortar, C.moss, hash(bx, by, 4801) > 0.6 ? 0.6 : 0.15) : mulc(C.st[(hash(bx, by, 4802) * 6) | 0], 0.86 + KORN(X * 2, Y * 2, 4803) * 0.16); if (Math.abs(X - 5.5) < 0.8 || Math.abs(X - 10.5) < 0.8) o.c = mulc(o.c, 0.88); /* alte Fahrspuren */ o.sp = 0.1; m.put(X, Y, dz, 0, 0, 1); }
   const bogen = Y => -2.7 + 3.1 * Math.sqrt(Math.max(0, 1 - ((Y - 8) / 5.6) ** 2));
   const stein = (o, u, vv, X, Y, Z, s) => { stoneBlocks(o, u, vv, X, Y, Z, s, 3, 1.5, P.stein, P.steinD); const mo = fbm(u * 0.35, vv * 0.5, s + 5, 2); if (Z < -0.9 || mo > 0.62 + Z * 0.035) o.c = mixc(o.c, mo > 0.7 ? C.moss2 : MOOS, Z < -1.6 ? 0.7 : 0.5); o.sp = 0.06; };
   for (const [f, pl] of [['x', 16], ['X', 0]]) F(m, f, pl, 0, UZ, 16, 5 - UZ, 0, (o, u, vv) => { const Y = f === 'x' ? 16 - u : u, Z = UZ + vv, zb = Math.abs(Y - 8) < 5.6 ? bogen(Y) : -9, top = 4.4 + 0.5 * Math.cos((Y - 8) / 8 * 1.5);
@@ -245,7 +245,7 @@ function auto(m, v) { const r = v & 3, ax = r & 1, neg = r >= 2, kl = (v >> 5) &
     if (lang(f)) { if (Z < 1.4) { o.c = cD; return; }
       if (kl === 2 && Z >= 1.5 && Z < 2.3 && l > 0.6 && l < L - 0.6) { o.c = mulc(lin('#8a5a30'), hd && (Math.floor(l * 2) % 3 === 0) ? 0.85 : 1.02); o.sp = 0.2; }
       else if (kl === 1 && !taxi && hd && Math.abs(Z - 2) < 0.26) { o.c = P.chrom; o.sp = 0.8; } else if (taxi && Z >= 1.9 && Z < 2.5) o.c = (Math.floor(l) + Math.floor(Z * 2)) % 2 ? SCHW : SCHILDW;
-      if (hd && kl === 0 && l < 1.6 && Z < 2 && hash(Math.floor(l * 2), Math.floor(Z * 2), 5001) > 0.5) o.c = mixc(col, P.rost, 0.7);
+      if (hd && kl === 0 && l < 1.6 && Z < 2 && KORN(l * 2, Z * 2, 5001) > 0.5) o.c = mixc(col, P.rost, 0.7);
       if (hd && (Math.abs(l - c0 - 0.2) < 0.2 || Math.abs(l - (c0 + c1) / 2) < 0.2 || Math.abs(l - c1) < 0.2) && Z > 1.5) o.c = cD;   // Türfugen
       if (hd && Math.abs(l - (c0 + c1) / 2 + 0.7) < 0.3 && Math.abs(Z - 2.6) < 0.2) { o.c = P.chrom; o.sp = 0.8; } return; }
     // Stirnseite: Bug (Scheinwerfer, Grill) oder Heck (Rücklichter, Kennzeichen)

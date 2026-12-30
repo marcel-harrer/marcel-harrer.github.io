@@ -12,12 +12,12 @@ const def = (id, fw, fh, top, fn) => def0(id, fw, fh, top, (m, v) => { if (m.rec
 const TAU = Math.PI * 2;
 const ERDE = lin('#4e3624'), ERDE2 = lin('#6a4a30'), HOLZ = lin('#a47a4c'), HOLZD = lin('#6e5234'), HOLZH = lin('#c79d66'), SCHNUR = lin('#e8dcc0'), BAND = lin('#d8322a'), BAND2 = lin('#a8221c');
 const RINDE = lin('#5a4230'), RINDE2 = lin('#3e2e22'), BIRKE = lin('#ece8da'), BIRKEK = lin('#2e2a26'), EISEN = lin('#2e3238'), EISEN2 = lin('#4a4f58');
-const laub = (c1, c2, c3, s) => (o, t, p, X, Y, Z) => { if (WART.K2.hd.fein()) return WART.K2.hd.laub(o, X, Y, Z, s, c1, c2, c3, 0.45, 0.84); const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), s), n2 = hash(Math.floor(Z * 2), Math.floor(X * 2 + Y), s + 1);
+const laub = (c1, c2, c3, s) => (o, t, p, X, Y, Z) => { if (WART.K2.hd.fein()) return WART.K2.hd.laub(o, X, Y, Z, s, c1, c2, c3, 0.45, 0.84); const n = KORN(X * 2, Y * 2 + Z * 2, s), n2 = KORN(Z * 2, X * 2 + Y, s + 1);
   o.c = mulc(n > 0.84 ? c3 : n > 0.45 ? c2 : c1, 0.74 + n2 * 0.32 + (p < 1.2 ? 0.12 : 0)); o.sp = 0.06; o.dn = [(n - 0.5) * 0.9, (n2 - 0.5) * 0.9, 0]; };
 const rinde = (c, s) => (o, t, k) => { const n = hash(Math.floor(t * 3), Math.floor(k * 9), s); o.c = mulc(c, 0.78 + n * 0.4); o.sp = 0.05; };
 const birkeM = (o, t, k) => { const n = hash(Math.floor(t * 3), Math.floor(k * 14), 8801); o.c = n < 0.2 ? BIRKEK : mulc(BIRKE, 0.86 + n * 0.16); o.sp = 0.1; };
 // Baumscheibe: frisch gelockerte Erde (Setzling) bzw. Mulch-Kranz mit Rasenrand
-function scheibe(m, x, y, r, frisch, s) { gnd(m, x - r - 1, y - r - 1, x + r + 1, y + r + 1, (o, u, v, X, Y) => { const d = Math.hypot(X - x, Y - y), n = hash(Math.floor(X * 2), Math.floor(Y * 2), s); if (d > r + (n - 0.5) * 0.8) { o.skip = true; return; }
+function scheibe(m, x, y, r, frisch, s) { gnd(m, x - r - 1, y - r - 1, x + r + 1, y + r + 1, (o, u, v, X, Y) => { const d = Math.hypot(X - x, Y - y), n = KORN(X * 2, Y * 2, s); if (d > r + (n - 0.5) * 0.8) { o.skip = true; return; }
   o.c = mulc(d > r - 0.8 ? ERDE2 : frisch ? (n > 0.7 ? ERDE2 : ERDE) : (n > 0.6 ? lin('#7a5a3a') : lin('#5e4430')), 0.86 + n * 0.24); o.sp = 0.04; }); }
 // Holztäfelchen am Fuß: kleiner Pfosten, schräges Brettchen mit heller Schrift-Zeile und rotem Punkt (Herz der Nachbarn)
 function taefelchen(m, x, y) { m.box(x - 0.4, y - 0.4, 0, x + 0.4, y + 0.4, 2.4, o => { o.c = HOLZD; o.sp = 0.05; });
@@ -81,7 +81,7 @@ for (let g = 1; g <= 4; g++) {
   const fn = (m, v) => { const cols = LCOL[v & 3], y = 8.4, x0 = 1.6, x1 = 14.4, H = [10, 11, 12, 13][g - 1], durch = [2.6, 2.4, 2.2, 2][g - 1], n = [3, 5, 7, 9][g - 1];
     // Pfosten: 1–2 Holz mit Querholz, 3 Holz mit Eisenhaken und Steinsockel, 4 Eisenbogen mit Schnörkeln
     for (const x of [x0, x1]) {
-      if (g >= 3) m.box(x - 1, y - 1, 0, x + 1, y + 1, 1.2, (o, u, vv) => { const h = hash(Math.floor(u * 2), Math.floor(vv * 2), 8830); o.c = mulc(lin('#a8a296'), 0.82 + h * 0.25); o.sp = 0.1; });
+      if (g >= 3) m.box(x - 1, y - 1, 0, x + 1, y + 1, 1.2, (o, u, vv) => { const h = KORN(u * 2, vv * 2, 8830); o.c = mulc(lin('#a8a296'), 0.82 + h * 0.25); o.sp = 0.1; });
       if (g === 4) m.tube([x, y, 0.8], [x, y, H], 0.42, o => { o.c = EISEN; o.sp = 0.5; o.sh = 30; });
       else m.box(x - 0.5, y - 0.5, g >= 3 ? 1.2 : 0, x + 0.5, y + 0.5, H, (o, u, vv) => { const n2 = hash(Math.floor(u * 3), Math.floor(vv * 1.5), 8831); o.c = mulc(HOLZ, 0.8 + n2 * 0.3); o.sp = 0.05; }, o => { o.c = HOLZH; });
       m.ell(x, y, H + 0.3, 0.7, 0.7, 0.55, o => { o.c = g === 4 ? lin('#c8a046') : HOLZD; o.sp = g === 4 ? 0.6 : 0.1; });

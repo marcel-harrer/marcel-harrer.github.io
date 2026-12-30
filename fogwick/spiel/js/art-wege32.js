@@ -61,7 +61,7 @@ const FR = [0, 0];
 
 // ---------- Fahrstraßen: Fahrbahn + Rand je Art ----------
 const S36 = window.WART.STR36, W36 = { '#56575b': '#5a5651', '#47484c': '#4b4844', '#36373c': '#383634', '#2e2f34': '#302e2c', '#2e2f35': '#34312f', '#26272c': '#2c2a28', '#44464c': '#4b4844', '#3a3c42': '#43403c' };   /* 36-GRAFIK: warme Töne wie die neue Straße */
-const ASPH = (X, Y, a, b, d) => S36 && S36.an() ? mulc(mixc(lin(W36[a] || a), lin(W36[b] || b), fbm(X * 0.06 + 2, Y * 0.06, 604, 2)), 0.975 + hash(Math.floor(X * 2), Math.floor(Y * 2), 605) * d * 0.35) /* 36-GRAFIK */ : mulc(mixc(lin(a), lin(b), fbm(X * 0.3, Y * 0.3, 604, 2)), 0.9 + hash(Math.floor(X * 2), Math.floor(Y * 2), 605) * d);
+const ASPH = (X, Y, a, b, d) => S36 && S36.an() ? mulc(mixc(lin(W36[a] || a), lin(W36[b] || b), fbm(X * 0.06 + 2, Y * 0.06, 604, 2)), 0.975 + KORN(X * 2, Y * 2, 605) * d * 0.35) /* 36-GRAFIK */ : mulc(mixc(lin(a), lin(b), fbm(X * 0.3, Y * 0.3, 604, 2)), 0.9 + KORN(X * 2, Y * 2, 605) * d);
 const FB = {   // Fahrbahn: (X, Y, lx, ly, sx, sy, ax) → O; ax = Richtung (0 entlang X, 1 entlang Y, 2 Kreuzung/Kurve)
   flicken(X, Y) { let c = ASPH(X, Y, '#56575b', '#47484c', 0.16); const cx = Math.floor(X / 9), cy = Math.floor(Y / 9), pt = hash(cx, cy, 9101), fx = X - cx * 9, fy = Y - cy * 9, x0 = 0.5 + hash(cx, cy, 9104) * 3, x1 = x0 + 2.5 + hash(cx, cy, 9105) * 4, y0 = 0.5 + hash(cx, cy, 9106) * 3, y1 = y0 + 2 + hash(cx, cy, 9107) * 4.5;
     if (pt > 0.5 && fx > x0 && fx < x1 && fy > y0 && fy < y1) c = mulc(ASPH(X, Y, '#36373c', '#2e2f34', 0.08), (fx < x0 + 0.5 || fx > x1 - 0.5 || fy < y0 + 0.5 || fy > y1 - 0.5) ? 0.78 : 1);   // Flicken (frischer Teer, dunkler Rand)
@@ -70,19 +70,19 @@ const FB = {   // Fahrbahn: (X, Y, lx, ly, sx, sy, ax) → O; ax = Richtung (0 e
   haupt(X, Y) { const c = ASPH(X, Y, '#2e2f35', '#26272c', 0.12); return set(fbm(X * 0.6, Y * 0.6, 9111, 2) > 0.7 ? mulc(c, 1.12) : c, 0, 0.16, 20); },
   kopf(X, Y, lx, ly, sx, sy, ax) { const a0 = ax === 1 ? Y : X, b = ax === 1 ? X : Y, fb = ((b % 8) + 8) % 8 - 4, a = a0 + 2.2 * (1 - fb * fb / 16), r = bond(b, a, 2.2, 1.9, 9121), e = r[0], id = r[1];   // Bogenpflaster: Reihen in flachen Bögen
     if (e < 0.24) return set(mixc(lin('#56524a'), C.moss, H(X * 2, Y * 2, 9122) > 0.85 ? 0.6 : 0.08), -0.4, 0.04, 6);
-    const c = mulc(mixc(C.st[(id * 6) | 0], lin('#a49f95'), 0.45 + hash(Math.floor(id * 97), 3, 9124) * 0.25), 0.9 + hash(Math.floor(X * 2), Math.floor(Y * 2), 9123) * 0.12 + Math.min(0.16, e * 0.2)); const o = set(c, Math.min(0.9, e * 0.9), 0.14, 14); return pud(X, Y, 0.68, o); },
+    const c = mulc(mixc(C.st[(id * 6) | 0], lin('#a49f95'), 0.45 + hash(Math.floor(id * 97), 3, 9124) * 0.25), 0.9 + KORN(X * 2, Y * 2, 9123) * 0.12 + Math.min(0.16, e * 0.2)); const o = set(c, Math.min(0.9, e * 0.9), 0.14, 14); return pud(X, Y, 0.68, o); },
   pflaster(X, Y, lx, ly, sx, sy, ax) { const a = ax === 1 ? Y : X, b = ax === 1 ? X : Y, r = bond(b, a, 3, 1.5, 9131), q = ax === 2 ? 99 : Math.abs((ax === 1 ? lx : ly) - 8);
     if (r[0] < 0.22) return set(lin('#76726a'), -0.1, 0.04, 6); const rot = q > 4.2 && q < 5.2 || (ax !== 2 && Math.abs(((ax === 1 ? Y : X) % 32) - 16) < 1.1);   // rote Bänder an den Rändern + Querbänder
-    return set(mulc(rot ? lin('#8f4236') : lin('#8e8c86'), 0.9 + r[1] * 0.14 + hash(Math.floor(X * 2), Math.floor(Y * 2), 9132) * 0.06), 0.1, 0.08, 10); },
+    return set(mulc(rot ? lin('#8f4236') : lin('#8e8c86'), 0.9 + r[1] * 0.14 + KORN(X * 2, Y * 2, 9132) * 0.06), 0.1, 0.08, 10); },
   ziegel(X, Y) { const r = fisch(X, Y, 9141); if (r[0] < 0.14) return set(lin('#64483a'), -0.2, 0.04, 6);
-    const c = mulc(r[1] > 0.66 ? lin('#9a4430') : r[1] > 0.33 ? lin('#86392a') : lin('#a5523a'), 0.9 + hash(Math.floor(X * 2), Math.floor(Y * 2), 9142) * 0.14); return pud(X, Y, 0.7, set(c, 0.2, 0.1, 12)); },
+    const c = mulc(r[1] > 0.66 ? lin('#9a4430') : r[1] > 0.33 ? lin('#86392a') : lin('#a5523a'), 0.9 + KORN(X * 2, Y * 2, 9142) * 0.14); return pud(X, Y, 0.7, set(c, 0.2, 0.1, 12)); },
   schotter(X, Y, lx, ly, sx, sy, ax) { const n2 = fbm(X * 0.2, Y * 0.2, 9151, 3); let c = mulc(mixc(lin('#8c8476'), lin('#76705f'), n2), 0.86 + hash(sx, sy, 9152) * 0.2);
     const q = ax === 2 ? 99 : Math.abs((ax === 1 ? lx : ly) - 8); if (Math.abs(q - 2.6) < 1) c = mulc(c, 0.84);   // Fahrspuren
     const ph = H(X / 1.4, Y / 1.4, 9153); if (ph < 0.18) { const cx = (Math.floor(X / 1.4) + 0.5) * 1.4, cy = (Math.floor(Y / 1.4) + 0.5) * 1.4, d = (X - cx) ** 2 + (Y - cy) ** 2; if (d < 0.35) c = mulc(C.peb[(ph * 17 | 0) % 3], 0.95 + ph); }
     return pud(X, Y, 0.62, set(c, n2 * 0.4, 0.06, 8)); },
   beton(X, Y, lx, ly, sx, sy, ax) { const a = ax === 1 ? Y : X, b = ax === 1 ? X : Y, fa = ((a % 8) + 8) % 8, fb = ((b - 8) % 5 + 5) % 5;
     if (fa < 0.6 || (ax !== 2 && Math.abs((ax === 1 ? lx : ly) - 8) < 0.35)) return set(mixc(lin('#3a3632'), lin('#8d8b84'), 0.25), -0.1, 0.2, 20);   // Teerfuge quer und Mittelfuge
-    let c = mulc(mixc(lin('#a19f98'), lin('#8d8b84'), fbm(X * 0.15, Y * 0.15, 9161, 2)), 0.92 + hash(Math.floor(a / 8), Math.floor(b / 5), 9162) * 0.12 + hash(Math.floor(X * 2), Math.floor(Y * 2), 9163) * 0.06);
+    let c = mulc(mixc(lin('#a19f98'), lin('#8d8b84'), fbm(X * 0.15, Y * 0.15, 9161, 2)), 0.92 + hash(Math.floor(a / 8), Math.floor(b / 5), 9162) * 0.12 + KORN(X * 2, Y * 2, 9163) * 0.06);
     if (fbm(X * 0.4, Y * 0.4, 9164, 2) > 0.72) c = mulc(c, 0.86); if (fb < 0.2 && H(a, b, 9165) > 0.7) c = mulc(c, 0.75);   // Flecken, Haarrisse
     return pud(X, Y, 0.7, set(c, 0, 0.07, 10)); },
   allee(X, Y) { return pud(X, Y, 0.7, set(ASPH(X, Y, '#44464c', '#3a3c42', 0.18), 0, 0.12, 16)); },
@@ -95,7 +95,7 @@ function gehsteig(X, Y, sx, sy, dK, rissig) { const e = (X % 4) < 0.5 || (Y % 4)
 const RAND = {
   flicken(X, Y, sx, sy, dK) { return gehsteig(X, Y, sx, sy, dK, 1); },
   haupt(X, Y, sx, sy, dK) { if (dK < 0.6) return set(mulc(lin('#b9b6ae'), 1 + hash(Math.floor(X / 2), Math.floor(Y / 2), 9181) * 0.08), 1.3, 0.12, 14);
-    const r = bond(X, Y, 2.5, 1.25, 9182); if (r[0] < 0.12) return set(lin('#6e4a3a'), 1.02, 0.04, 6); return set(mulc(r[1] > 0.66 ? lin('#9a4632') : r[1] > 0.33 ? lin('#a5503a') : lin('#8e4030'), 0.92 + hash(Math.floor(X * 2), Math.floor(Y * 2), 9183) * 0.08), 1.12, 0.08, 10); },
+    const r = bond(X, Y, 2.5, 1.25, 9182); if (r[0] < 0.12) return set(lin('#6e4a3a'), 1.02, 0.04, 6); return set(mulc(r[1] > 0.66 ? lin('#9a4632') : r[1] > 0.33 ? lin('#a5503a') : lin('#8e4030'), 0.92 + KORN(X * 2, Y * 2, 9183) * 0.08), 1.12, 0.08, 10); },
   kopf(X, Y, sx, sy, dK) { if (dK < 1.6) { const r = bond(X + Y, dK, 1.6, 0.8, 9191); return set(mulc(C.st[(r[1] * 6) | 0], r[0] < 0.14 ? 0.55 : 1.05), r[0] < 0.14 ? 0.4 : 0.6, 0.12, 12); }   // Rinne aus zwei Reihen größerer Steine
     const e = (X % 5) < 0.4 || (Y % 5) < 0.4; return set(mulc(lin('#a9a59c'), e ? 0.72 : 0.94 + hash(Math.floor(X / 5), Math.floor(Y / 5), 9192) * 0.1 + hash(sx, sy, 9193) * 0.05), 1.1, 0.1, 12); },
   pflaster(X, Y, sx, sy, dK) { const r = bond(X, Y, 3, 1.5, 9201); if (dK < 0.5) return set(mulc(P.stein, 1.05), 0.4, 0.1, 12); if (r[0] < 0.2) return set(lin('#6e5048'), 0.3, 0.04, 6);
@@ -228,7 +228,7 @@ const FW = {
     if (dd < rr / 1.25) { const ed = rr / 1.25 - dd; return set(mulc(mixc(lin('#9d9a92'), lin('#b5b1a6'), hash(k, 3, 9332)), 0.86 + Math.min(0.18, ed * 0.5) + hash(sx, sy, 9333) * 0.06), 0.4 + Math.min(0.5, ed), 0.1, 12); }
     const g = gr(); if (dd < rr / 1.25 + 0.3) { g.c = mulc(g.c, 0.7); g.h = 0.1; } return g; },
   platten(X, Y, sx, sy, d, u, v, hw, gr) { const L = 3, fu = ((u % L) + L) % L, fv = ((v + hw) % L + L) % L; if (fu < 0.5 || fv < 0.5 || d > hw - 0.3) return set(lin('#6a675e'), 0.3, 0.05, 6);
-    const pl = hash(Math.floor(u / L), Math.floor((v + hw) / L), 9341); let c = mulc(mixc(lin('#a8a196'), lin('#9c958a'), pl), 0.92 + pl * 0.08); const k = hash(Math.floor(X * 3), Math.floor(Y * 3), 9342);
+    const pl = hash(Math.floor(u / L), Math.floor((v + hw) / L), 9341); let c = mulc(mixc(lin('#a8a196'), lin('#9c958a'), pl), 0.92 + pl * 0.08); const k = KORN(X * 3, Y * 3, 9342);
     if (k > 0.8) c = mulc(lin('#c9bfae'), 1); else if (k < 0.16) c = mulc(lin('#6f675c'), 1); else if (k < 0.3) c = mulc(lin('#8a7f70'), 1);   // Waschbeton-Körner
     if (pl > 0.93) c = mulc(c, 0.82); return pud(X, Y, 0.72, set(c, 0.6, 0.08, 10)); },
   garten(X, Y, sx, sy, d, u, v, hw, gr) { if (d > hw - 0.8) { const r = bond(u, d, 1.4, 0.8, 9351); return set(mulc(lin('#8f3b2a'), r[0] < 0.12 ? 0.6 : 0.92 + r[1] * 0.16), 0.7, 0.06, 8); }   // Ziegelkante (hochkant)
@@ -243,7 +243,7 @@ const FW = {
   promenade(X, Y, sx, sy, d, u, v, hw, gr) { if (d > hw - 1.3) { const r = bond(u, d, 3, 1.3, 9371); return set(mulc(lin('#b8b4ab'), r[0] < 0.12 ? 0.62 : 0.92 + r[1] * 0.12), 0.7, 0.14, 16); }   // Granitband
     { const fu = ((u % 16) + 16) % 16; if (fu < 1.2) { const r = bond(v, fu, 2.4, 1.2, 9372); return set(mulc(lin('#aaa59b'), r[0] < 0.12 ? 0.62 : 0.94 + r[1] * 0.1), 0.6, 0.14, 16); } }   // Granit-Querband alle 16 Einheiten
     const r = fisch(u, v + 20, 9373); if (r[0] < 0.15) return set(lin('#4e4036'), 0.4, 0.04, 6);
-    return pud(X, Y, 0.74, set(mulc(r[1] > 0.66 ? lin('#8e4a34') : r[1] > 0.33 ? lin('#7a3e2c') : lin('#a35a3e'), 0.9 + hash(Math.floor(X * 2), Math.floor(Y * 2), 9374) * 0.12), 0.6, 0.1, 12)); },
+    return pud(X, Y, 0.74, set(mulc(r[1] > 0.66 ? lin('#8e4a34') : r[1] > 0.33 ? lin('#7a3e2c') : lin('#a35a3e'), 0.9 + KORN(X * 2, Y * 2, 9374) * 0.12), 0.6, 0.1, 12)); },
   fussg(X, Y, sx, sy, d, u, v, hw, gr) { if (d > hw - 0.3) return set(mulc(P.stein, 1.02), 0.6, 0.1, 12); const L = 2, kx = Math.floor(X / L), ky = Math.floor(Y / L), fx = X - kx * L, fy = Y - ky * L;
     const rot = ((kx + ky) % 8 + 8) % 8 === 0 || ((kx - ky) % 8 + 8) % 8 === 0;   // rotes Rautengitter im grauen Pflaster
     if (fx < 0.16 || fy < 0.16) return set(rot ? lin('#7a4034') : lin('#7a766e'), 0.3, 0.04, 6);
@@ -336,7 +336,7 @@ function jungbaum(m, x, y, s, sorte, kahl /* 48-FEHLER: Winter */) { const L = s
   m.tube([x + 0.9, y + 0.6, 0], [x + 0.6, y + 0.4, 6 * s], 0.22, o => { o.c = PFAHL; o.sp = 0.05; });
   if (k) m.tube([x + 0.65, y + 0.42, 4.6 * s], [x + 0.05, y + 0.05, 4.6 * s], 0.12, o => { o.c = lin('#3a3a36'); });
   const bl = [[0, 0, 13.5, 3.6], [-1.9, 0.9, 11.2, 2.6], [1.9, -0.6, 11.6, 2.7], [0.4, 1.9, 10.6, 2.4], [-0.5, -1.7, 12.4, 2.5]];
-  for (const [dx, dy, dz, r] of bl) m.ell(x + dx * s, y + dy * s, dz * s, r * s, r * s, r * s * 0.92, (o, t2, p, X, Y, Z) => { if (kahl) { const h = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), 9512 + sorte); if (h < 0.62) { o.skip = true; return; } o.c = p < 0.95 && h > 0.74 ? lin('#e6edf4') : mulc(BARK, 0.85 + h * 0.3); return; } if (WART.K2.hd.fein()) return WART.K2.hd.laub(o, X, Y, Z, 9502 + sorte, L[0], L[1], L[2], 0.45, 0.86); const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), 9502 + sorte); o.c = mulc(n > 0.86 ? L[2] : n > 0.45 ? L[1] : L[0], 0.74 + n * 0.46); o.sp = 0.06; }); }
+  for (const [dx, dy, dz, r] of bl) m.ell(x + dx * s, y + dy * s, dz * s, r * s, r * s, r * s * 0.92, (o, t2, p, X, Y, Z) => { if (kahl) { const h = KORN(X * 2, Y * 2 + Z * 2, 9512 + sorte); if (h < 0.62) { o.skip = true; return; } o.c = p < 0.95 && h > 0.74 ? lin('#e6edf4') : mulc(BARK, 0.85 + h * 0.3); return; } if (WART.K2.hd.fein()) return WART.K2.hd.laub(o, X, Y, Z, 9502 + sorte, L[0], L[1], L[2], 0.45, 0.86); const n = KORN(X * 2, Y * 2 + Z * 2, 9502 + sorte); o.c = mulc(n > 0.86 ? L[2] : n > 0.45 ? L[1] : L[0], 0.74 + n * 0.46); o.sp = 0.06; }); }
 def('w32_baum', 1, 1, 40, (m, v) => { if (m.rec) return; const ay = v & 1, so = (v >> 1) & 1, s = 0.82 - ((v >> 2) & 1) * 0.08, wi = (v >> 5) & 1;
   const e1 = !(v & 8), e2 = !(v & 16);   /* 44-WEGE: Bit 3/4 = ohne Baum an der ersten/zweiten Seite (breite Allee) */
   if (ay) { if (e1) jungbaum(m, 1.5, 8, s, so, wi); if (e2) jungbaum(m, 14.5, 8, s * 0.95, so ^ 1, wi); } else { if (e1) jungbaum(m, 8, 1.5, s, so, wi); if (e2) jungbaum(m, 8, 14.5, s * 0.95, so ^ 1, wi); } });
