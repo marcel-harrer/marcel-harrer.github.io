@@ -13,6 +13,7 @@ const SPC = new Uint8Array(N), SHN = new Uint8Array(N), WETB = new Uint8Array(N)
 const LD = new Uint16Array(N * 3), LS = new Uint16Array(N * 3), GH = new Float32Array(N), HM = new Float32Array(HMW * HMH);
 // Boden-Zwischenspeicher (damit beim Bauen der Boden nicht neu berechnet werden muss)
 const NEU = !!(A.RUHE && A.RUHE.an);   /* 57-STIL: Zeichenstil „Gezeichnet“ (false = „Klassisch“) */
+const SF = NEU && window.SCHATTEN57 ? new Uint16Array(N) : null;   /* 57-SCHATTEN: Bodenschatten in 4×4 feinen Punkten je Bildpunkt (js/schatten57.js) */
 const UMR = new Uint8Array(NEU ? N : 1);   /* 57-RUHE: Umriss der Modelle (kein Schnee darauf) */
 const SNW = new Uint8Array(N);   // 28-WINTER: Schnee-Schwelle je Bildpunkt (0 = nie, 1–210 = ab dieser Schneehöhe ×255 weiß, 212–254 = Straße/Weg: nur grauer Matsch)
 const GALB = new Uint8Array(N * 3), GNRM = new Int8Array(N * 3), GSPC = new Uint8Array(N), GSHN = new Uint8Array(N), GWET = new Uint8Array(N), GKIND = new Uint8Array(N);
@@ -416,14 +417,16 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
   // 3) Sonne (mit Schatten) und Himmelslicht (mit Verdeckung)
   const g36 = !!window.GRAFIK36;   /* 36-GRAFIK */
   const sx0 = sr ? Math.max(x0, sr[0]) : x0, sy0 = sr ? Math.max(y0, sr[1]) : y0, sx1 = sr ? Math.min(x1, sr[2]) : x1, sy1 = sr ? Math.min(y1, sr[3]) : y1;
+  if (SF) SCHATTEN57.stempeln(SF, W, inst, OX, OY, sx0, sy0, sx1, sy1);   /* 57-SCHATTEN */
   for (let by = sy0; by <= sy1; by++) for (let bx = sx0; bx <= sx1; bx++) {
     const i = by * W + bx, k = KIND[i]; if (!k) { SUNB[i] = 0; SKY[i] = 0; continue; }
     const sx = bx - OX, sy = by - OY; let X, Y, Z;
     if (k !== 2) { X = sy + sx / 2; Y = sy - sx / 2; Z = 0; } else { const s = (DEP[i] + sy) / 1.5; Z = DEP[i] - s; X = (s + sx) / 2; Y = (s - sx) / 2; }
     const j = i * 3, nx = NRM[j] / 127, ny = NRM[j + 1] / 127, nz = NRM[j + 2] / 127;
     const nl = nx * SUN[0] + ny * SUN[1] + nz * SUN[2];
-    { const tX = Math.floor(X / 16), tY = Math.floor(Y / 16); if (tX >= 0 && tY >= 0 && tX < MW && tY < MH && DL[tY * MW + tX]) { SUNB[i] = nl > 0 ? Math.min(255, nl * 235) : 0; SKY[i] = Math.min(255, (0.5 + 0.4 * nz) * 255); continue; } }   // tief im Nebel: ohne Schatten/Verdeckung (spart Ladezeit; wird beim Freischalten neu gebacken)
-    const vs = nl <= 0 ? 0 : (g36 && G36.teile.licht ? G36.schatten(shadow, X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN, 130) /* 36-GRAFIK */ : shadow(X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN[0], SUN[1], SUN[2], 130)) ; SUNB[i] = nl > 0 ? Math.min(255, nl * 255 * (NEU ? (vs > 0.5 ? 1 : 0) : vs)) : 0;   /* 57-RUHE: Schlagschatten mit klarer Kante (Sonne an oder aus) */
+    { const tX = Math.floor(X / 16), tY = Math.floor(Y / 16); if (tX >= 0 && tY >= 0 && tX < MW && tY < MH && DL[tY * MW + tX]) { SUNB[i] = nl > 0 ? Math.min(255, nl * (SF ? 255 : 235)) : 0; if (SF) SF[i] = 0; SKY[i] = Math.min(255, (0.5 + 0.4 * nz) * 255); continue; } }   // tief im Nebel: ohne Schatten/Verdeckung (spart Ladezeit; wird beim Freischalten neu gebacken)
+    const eben = SF !== null && (k !== 2 || (Z < 1.3 && nz > 0.9));   /* 57-SCHATTEN: ebener Boden (auch Hof und Vorplatz) nimmt die gezeichnete Form, Wände und Dächer den Strahl */
+    const vs = nl <= 0 ? 0 : eben ? (SF[i] & 32 ? 0 : 1) : (g36 && G36.teile.licht ? G36.schatten(shadow, X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN, 130) /* 36-GRAFIK */ : shadow(X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN[0], SUN[1], SUN[2], 130)) ; SUNB[i] = nl > 0 ? Math.min(255, nl * 255 * (NEU ? (vs > 0.5 ? 1 : 0) : vs)) : 0;   /* 57-RUHE: Schlagschatten mit klarer Kante (Sonne an oder aus) */
     let sky = 0.55 + 0.45 * nz;
     if (Z < 4) {
       let occ = 0;
@@ -1759,7 +1762,7 @@ function overlays(cx, cy) {
 
 // NAH: was js/nahdetail.js vom Bild braucht (nur lesen). overlay(g) zeichnet die Anzeigen (Schilder, Markierungen, Blasen) noch einmal auf die Nah-Leinwand.
 const gAtK = (X, Y, sx, sy, K) => { if (!(K > (NEU ? 1 : 2))) return gAt(X, Y, sx, sy); const tx = Math.floor(X / 16), ty = Math.floor(Y / 16); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const z = FLB[ty * MW + tx]; if (z) { const g = z.k === 'sport' && window.SPART ? SPART.boden(X, Y, sx, sy, z) : FLART.boden(X, Y, sx, sy, z); if (g) return A.bodenKorn(g, sx, sy); } } return A.groundK(X, Y, sx, sy, terrF, K); };   /* 34-FEIN: 4-fach feiner Boden */
-const NAPI = { ground: gAtK, W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, SPC, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get spg() { return SPG; }, get bakeV() { return bakeVer; }, get swb() { return SBf; }, get swz() { return SZ; }, /* 36-GRAFIK */ get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
+const NAPI = { ground: gAtK, W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, SPC, DEP, SKY, SUNB, SF, SF8: SF ? new Uint8Array(SF.buffer) : null, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get spg() { return SPG; }, get bakeV() { return bakeVer; }, get swb() { return SBf; }, get swz() { return SZ; }, /* 36-GRAFIK */ get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
 // ---------- Hauptschleife ----------
 // PRUEF26: Bildschleife läuft auch nach einem Fehler weiter
 function frame(ts) { try { frameIn(ts); } catch (e) { if (!frame.w) { frame.w = 1; console.error('frame', e); } } requestAnimationFrame(frame); }

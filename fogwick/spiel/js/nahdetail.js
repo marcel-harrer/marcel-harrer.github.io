@@ -341,11 +341,14 @@ const NB4 = new Float32Array(9 * 7);
 /* 46-HD: An Umrissen gehören feiner Punkt und normaler Punkt zu verschiedenen Dingen (feiner Boden im Punkt einer Baumkrone oder umgekehrt). Dann kommen Licht, Schatten und
    Rest vom nächsten Nachbarn der passenden Art (want: 1 Boden, 2 Körper) – sonst steht um jedes feine Ding eine Treppe aus groben Kästchen im falschen Licht.
    DN = Licht r, g, b (flach) · Schatten-Faktor · Himmels-Faktor · Lampe r, g, b · Rest r, g, b. Dieselbe Regel steht im Shader (nahgl.js, Durchgang B). */
-const DN = new Float32Array(11); let dnM = -1;
+const DN = new Float32Array(13); let dnM = -1;   /* 57-SCHATTEN: 11 = Himmel, 12 = volle Sonne des Nachbarn */
+// 57-SCHATTEN: liegt der feine Punkt (a, b) des normalen Punkts i im gezeichneten Bodenschatten (js/schatten57.js)? eben57 = Punkt ist ebener Boden, auch Hof/Vorplatz eines Modells
+const bit57 = (v, K, a, b) => (v >> (K === 4 ? (b << 2) | a : (((b << 1) | 1) << 2) | (a << 1) | 1)) & 1;
+const eben57 = (i, wy) => P.KIND[i] !== 2 || (P.NRM[i * 3 + 2] > 114 && P.DEP[i] - (P.DEP[i] + wy - P.OY) / 1.5 < 1.3);
 function donor(i, W, want, dx, dy) { const KIND = P.KIND; let m = i + dx; if (KIND[m] !== want) { m = i + dy * W; if (KIND[m] !== want) { m = i + dy * W + dx; if (KIND[m] !== want) { m = i - dx; if (KIND[m] !== want) { m = i - dy * W; if (KIND[m] !== want) return false; } } } }
   if (m === dnM) return true; dnM = m; const Q = NW, j = m * 3, NRM = P.NRM, LD = P.LD, ALIN = P.ALIN, ALB = P.ALB, EMI = P.EMI, WS = P.WS, il = Q.il, sky = P.SKY[m] * (1 / 255), sd = P.SUNB[m], Lr = LD[j] * il, Lg = LD[j + 1] * il, Lb = LD[j + 2] * il;
   const lr = Q.ar * sky + Q.sr * sd + Lr, lg = Q.ag * sky + Q.sg * sd + Lg, lb = Q.ab * sky + Q.sb * sd + Lb, nl = NRM[j] * Q.S0 + NRM[j + 1] * Q.S1 + NRM[j + 2] * Q.S2;
-  DN[0] = lr; DN[1] = lg; DN[2] = lb; DN[3] = nl > 0.04 ? Math.min(1, sd / (255 * nl)) : 0.6; DN[4] = sky / (0.55 + 0.45 * NRM[j + 2] * (1 / 127)); DN[5] = Lr; DN[6] = Lg; DN[7] = Lb; DN[8] = DN[9] = DN[10] = 0;
+  DN[0] = lr; DN[1] = lg; DN[2] = lb; DN[3] = nl > 0.04 ? Math.min(1, sd / (255 * nl)) : 0.6; DN[4] = sky / (0.55 + 0.45 * NRM[j + 2] * (1 / 127)); DN[5] = Lr; DN[6] = Lg; DN[7] = Lb; DN[11] = sky; DN[12] = Math.max(0, nl) * 255; DN[8] = DN[9] = DN[10] = 0;
   if (WS.v[m] >= (WS.ok || Q.ver)) { const a = WS.r[m] * WSD4, b = WS.g[m] * WSD4, c = WS.b[m] * WSD4; DN[8] = a * a - (ALIN[ALB[j]] * lr + EMI[j] * Q.ie); DN[9] = b * b - (ALIN[ALB[j + 1]] * lg + EMI[j + 1] * Q.ie); DN[10] = c * c - (ALIN[ALB[j + 2]] * lb + EMI[j + 2] * Q.ie); if (NEU) for (let q = 8; q < 11; q++) if (DN[q] < 0) DN[q] = 0; }
   return true; }
 function fein4(c, i, x, wx, wy, ly, lx, f0, OW, W, shv, A0, Lr, Lg, Lb, sky, sd, sq, s0, s1, s2, adr, adg, adb, sl) {
@@ -355,10 +358,11 @@ function fein4(c, i, x, wx, wy, ly, lx, f0, OW, W, shv, A0, Lr, Lg, Lb, sky, sd,
   if (!gleich) { gleich = true; for (let q = 0, b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++, q += 7) { const m = i + b * W + a, m3 = m * 3;
     if ((a || b) && (KIND[m] !== k0 || Math.abs(DEP[m] - d0) > 3.2 || Math.abs(NRM[m3] - n0) + Math.abs(NRM[m3 + 1] - n1) + Math.abs(NRM[m3 + 2] - n2) > 40)) { N[q] = shv; N[q + 1] = A0; N[q + 2] = Lr; N[q + 3] = Lg; N[q + 4] = Lb; N[q + 5] = sky; N[q + 6] = sd; continue; }
     if (a || b) gleich = false; const nl = NRM[m3] * S0 + NRM[m3 + 1] * S1 + NRM[m3 + 2] * S2, sk = SKY[m] * (1 / 255), su = SUNB[m]; N[q] = nl > 0.04 ? Math.min(1, su / (255 * nl)) : 0.6; N[q + 1] = sk / (0.55 + 0.45 * NRM[m3 + 2] * (1 / 127)); N[q + 2] = LD[m3] * il; N[q + 3] = LD[m3 + 1] * il; N[q + 4] = LD[m3 + 2] * il; N[q + 5] = sk; N[q + 6] = su; } }
-  dnM = -1;
+  dnM = -1; const sf = P.SF ? P.SF[i] : 0, eb = P.SF ? eben57(i, wy) : false, svoll = Math.max(0, n0 * S0 + n1 * S1 + n2 * S2) * 255;
   for (let s = 0; s < 16; s++) { const sx2 = s & 3, sy2 = s >> 2, ci = (ly + sy2) * CD + lx + sx2, pv = cr[ci], fi = f0 + sy2 * OW + sx2; if (pv < 0x1000000) { LA[fi] = 0; continue; }
     { const want = pv < 0xff000000 ? 2 : 1; if (!sl && k0 !== want && donor(i, W, want, sx2 < 2 ? -1 : 1, sy2 < 2 ? -1 : 1)) { const f = ALIN[pv & 255], f1 = ALIN[(pv >> 8) & 255], f2 = ALIN[(pv >> 16) & 255], D = DN; let r, g2, b;   /* 46-HD */
         if (want === 2) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * D[3], sk = (sv >> 8) * (1 / 255) * D[4]; r = f * (ar * sk + su0 * sn + D[5]) + D[8]; g2 = f1 * (ag * sk + su1 * sn + D[6]) + D[9]; b = f2 * (ab * sk + su2 * sn + D[7]) + D[10]; }
+        else if (P.SF) { const sB = bit57(sf, 4, sx2, sy2) ? 0 : D[12]; r = f * (ar * D[11] + sr * sB + D[5]) + D[8]; g2 = f1 * (ag * D[11] + sg * sB + D[6]) + D[9]; b = f2 * (ab * D[11] + sb * sB + D[7]) + D[10]; }   /* 57-SCHATTEN */
         else { r = f * D[0] + D[8]; g2 = f1 * D[1] + D[9]; b = f2 * D[2] + D[10]; }
         if (ce) { const ev = ce[ci]; if (ev) { r += (ev & 255) * ie; g2 += ((ev >> 8) & 255) * ie; b += ((ev >> 16) & 255) * ie; } }
         LA[fi] = 1; const f3 = fi * 3; LC[f3] = r; LC[f3 + 1] = g2; LC[f3 + 2] = b; continue; } }
@@ -366,6 +370,7 @@ function fein4(c, i, x, wx, wy, ly, lx, f0, OW, W, shv, A0, Lr, Lg, Lb, sky, sd,
     if (!gleich) { let vh = 0; let u = (sx2 - 1.5) * 0.25, w = (sy2 - 1.5) * 0.25; const qa = u < 0 ? 21 : 35, qb = w < 0 ? 7 : 49, qc = qb + (u < 0 ? -7 : 7); u = Math.abs(u); w = Math.abs(w); const e0 = (1 - u) * (1 - w), e1 = u * (1 - w), e2 = (1 - u) * w, e3 = u * w, M = 28;
       if (pv < 0xff000000) { v = N[M] * e0 + N[qa] * e1 + N[qb] * e2 + N[qc] * e3; a0 = N[M + 1] * e0 + N[qa + 1] * e1 + N[qb + 1] * e2 + N[qc + 1] * e3; if (NEU) v = v > 0.5 ? 1 : 0; /* 57-RUHE: klare Schattenkante */ } else { vh = N[M] * e0 + N[qa] * e1 + N[qb] * e2 + N[qc] * e3; sy = N[M + 5] * e0 + N[qa + 5] * e1 + N[qb + 5] * e2 + N[qc + 5] * e3; su = !NEU ? N[M + 6] * e0 + N[qa + 6] * e1 + N[qb + 6] * e2 + N[qc + 6] * e3 : vh > 0.5 ? Math.max(0, n0 * S0 + n1 * S1 + n2 * S2) * 255 : 0; }
       l0 = N[M + 2] * e0 + N[qa + 2] * e1 + N[qb + 2] * e2 + N[qc + 2] * e3; l1 = N[M + 3] * e0 + N[qa + 3] * e1 + N[qb + 3] * e2 + N[qc + 3] * e3; l2 = N[M + 4] * e0 + N[qa + 4] * e1 + N[qb + 4] * e2 + N[qc + 4] * e3; }
+    if (eb) { if (bit57(sf, 4, sx2, sy2)) v = su = 0; else { v = 1; su = svoll; } }   /* 57-SCHATTEN */
     let f = ALIN[pv & 255], f1 = ALIN[(pv >> 8) & 255], f2 = ALIN[(pv >> 16) & 255], r, g2, b; if (sq) { f += (s0 - f) * sq; f1 += (s1 - f1) * sq; f2 += (s2 - f2) * sq; }
     if (pv < 0xff000000) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * v, sk = (sv >> 8) * (1 / 255) * a0; r = f * (ar * sk + su0 * sn + l0) * KRA[0] + adr; g2 = f1 * (ag * sk + su1 * sn + l1) * KRA[1] + adg; b = f2 * (ab * sk + su2 * sn + l2) * KRA[2] + adb; }
     else { r = f * (ar * sy + sr * su + l0) * KRA[0] + adr; g2 = f1 * (ag * sy + sg * su + l1) * KRA[1] + adg; b = f2 * (ab * sy + sb * su + l2) * KRA[2] + adb; }
@@ -432,14 +437,14 @@ function nahWorld(fullF) {
           const cr = c.rgb, ce = c.emi, cs = c.sh, lx = (wx & 63) * K;
           const nlb = NRM[j] * S0 + NRM[j + 1] * S1 + NRM[j + 2] * S2, shv = nlb > 0.04 ? Math.min(1, sd / (255 * nlb)) : 0.6, A0 = sky / (0.55 + 0.45 * NRM[j + 2] * (1 / 127)), Lr = LD[j] * il, Lg = LD[j + 1] * il, Lb = LD[j + 2] * il;
           if (K === 4 && (c.echt || FO)) { fein4(c, i, x, wx, wy, ly, lx, fi0 - flD, OW, W, shv, A0, Lr, Lg, Lb, sky, sd, sq, s0, s1, s2, adr, adg, adb, sl); } else
-          { dnM = -1; const KH = K >> 1; let kante = 0; if (NEU && k0h === 1) { const a = SUNB[i] > 8; if (SUNB[i - 1] > 8 !== a || SUNB[i + 1] > 8 !== a || SUNB[i - W] > 8 !== a || SUNB[i + W] > 8 !== a) kante = 1; }   /* 57-RUHE: Schattenkante auf dem Boden je feinem Punkt schneiden */
+          { dnM = -1; const KH = K >> 1; let kante = 0; const sf = P.SF ? P.SF[i] : 0, sm = sf !== 0 && sf !== 65535 && eben57(i, wy);   /* 57-SCHATTEN: Kante läuft durch diesen Punkt */ if (NEU && !P.SF && k0h === 1) { const a = SUNB[i] > 8; if (SUNB[i - 1] > 8 !== a || SUNB[i + 1] > 8 !== a || SUNB[i - W] > 8 !== a || SUNB[i + W] > 8 !== a) kante = 1; }   /* 57-RUHE: Schattenkante auf dem Boden je feinem Punkt schneiden */
           for (let s = 0; s < KK; s++) {
             const sx2 = s & K1, sy2 = s >> KS, ci = (ly + sy2) * CD + lx + sx2, pv = cr[ci], fi = fi0 - flD + sy2 * OW + sx2; if (pv < 0x1000000) { LA[fi] = 0; continue; }
             let r, gg, b; const want = pv < 0xff000000 ? 2 : 1, dn = !sl && k0h !== want && donor(i, W, want, sx2 < KH ? -1 : 1, sy2 < KH ? -1 : 1), D = DN;   /* 46-HD: Licht vom Nachbarn der passenden Art */
             let f0 = ALIN[pv & 255], f1 = ALIN[(pv >> 8) & 255], f2 = ALIN[(pv >> 16) & 255]; if (sq) { f0 += (s0 - f0) * sq; f1 += (s1 - f1) * sq; f2 += (s2 - f2) * sq; }   // 28-WINTER
-            if (dn) { if (want === 2) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * D[3], sk = (sv >> 8) * (1 / 255) * D[4]; r = f0 * (ar * sk + su0 * sn + D[5]) + D[8]; gg = f1 * (ag * sk + su1 * sn + D[6]) + D[9]; b = f2 * (ab * sk + su2 * sn + D[7]) + D[10]; } else { r = f0 * D[0] + D[8]; gg = f1 * D[1] + D[9]; b = f2 * D[2] + D[10]; } }
-            else if (pv < 0xff000000) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * shv, sk = (sv >> 8) * (1 / 255) * A0; r = f0 * (ar * sk + su0 * sn + Lr) * kr0 + adr; gg = f1 * (ag * sk + su1 * sn + Lg) * kr1 + adg; b = f2 * (ab * sk + su2 * sn + Lb) * kr2 + adb; }
-            else if (kante) { const su = schattenFein(i, W, (sx2 + 0.5) / K, (sy2 + 0.5) / K) ? Math.max(0, nlb) * 255 : 0; r = f0 * (ar * sky + sr * su + Lr) * kr0 + adr; gg = f1 * (ag * sky + sg * su + Lg) * kr1 + adg; b = f2 * (ab * sky + sb * su + Lb) * kr2 + adb; }
+            if (dn) { if (want === 2) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * D[3], sk = (sv >> 8) * (1 / 255) * D[4]; r = f0 * (ar * sk + su0 * sn + D[5]) + D[8]; gg = f1 * (ag * sk + su1 * sn + D[6]) + D[9]; b = f2 * (ab * sk + su2 * sn + D[7]) + D[10]; } else if (P.SF) { const sB = bit57(sf, K, sx2, sy2) ? 0 : D[12]; r = f0 * (ar * D[11] + sr * sB + D[5]) + D[8]; gg = f1 * (ag * D[11] + sg * sB + D[6]) + D[9]; b = f2 * (ab * D[11] + sb * sB + D[7]) + D[10]; } else { r = f0 * D[0] + D[8]; gg = f1 * D[1] + D[9]; b = f2 * D[2] + D[10]; } }
+            else if (pv < 0xff000000) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * (sm ? 1 - bit57(sf, K, sx2, sy2) : shv), sk = (sv >> 8) * (1 / 255) * A0; r = f0 * (ar * sk + su0 * sn + Lr) * kr0 + adr; gg = f1 * (ag * sk + su1 * sn + Lg) * kr1 + adg; b = f2 * (ab * sk + su2 * sn + Lb) * kr2 + adb; }
+            else if (kante || sm) { const su = (sm ? !bit57(sf, K, sx2, sy2) : schattenFein(i, W, (sx2 + 0.5) / K, (sy2 + 0.5) / K)) ? Math.max(0, nlb) * 255 : 0; r = f0 * (ar * sky + sr * su + Lr) * kr0 + adr; gg = f1 * (ag * sky + sg * su + Lg) * kr1 + adg; b = f2 * (ab * sky + sb * su + Lb) * kr2 + adb; }
             else { r = f0 * lr * kr0 + adr; gg = f1 * lg * kr1 + adg; b = f2 * lb * kr2 + adb; }
             if (ce) { const ev = ce[ci]; if (ev) { r += (ev & 255) * ie; gg += ((ev >> 8) & 255) * ie; b += ((ev >> 16) & 255) * ie; } }
             LA[fi] = 1; const f3 = fi * 3; LC[f3] = r; LC[f3 + 1] = gg; LC[f3 + 2] = b;

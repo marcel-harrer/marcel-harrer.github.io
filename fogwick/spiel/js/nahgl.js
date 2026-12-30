@@ -33,7 +33,7 @@ precision highp float; precision highp int; precision highp sampler2D; precision
 `;
 // Durchgang A: je normalem Bildpunkt (Ausschnitt der Welt-Puffer)
 const FSA = HEAD + `
-uniform sampler2D tKIND, tSKY, tSUNB, tALB, tEMI, tNRM, tSNW, tRO;
+uniform sampler2D tKIND, tSKY, tSUNB, tALB, tEMI, tNRM, tSNW, tRO${NEU ? ', tSF, tDEP; uniform float uSY' : ''};
 uniform float uRO;   /* 36-GRAFIK: 1 = Maske des Kartenrands (G36.ro) gilt */
 uniform usampler2D tLD, tWR, tWG, tWB, tWV;
 uniform vec3 uAmb, uSun, uSNA, uSunV;
@@ -52,16 +52,12 @@ void main() {
   if (float(texelFetch(tWV, p, 0).r) >= uQ.w) { vec3 w = vec3(float(texelFetch(tWR, p, 0).r), float(texelFetch(tWG, p, 0).r), float(texelFetch(tWB, p, 0).r)) * ${WSD4}; S = w * w; }
   vec3 n = texelFetch(tNRM, p, 0).rgb;
   float nlb = dot(n, uSunV), shv = nlb > 0.04 ? min(1.0, sdn / nlb) : 0.6, A0 = sky / (0.55 + 0.45 * n.z);
-  ${NEU ? 'o0 = vec4(vec3(S.r < b0.r ? S.r / b0.r - 1.0 : S.r - b0.r, S.g < b0.g ? S.g / b0.g - 1.0 : S.g - b0.g, S.b < b0.b ? S.b / b0.b - 1.0 : S.b - b0.b), A0); o1 = vec4(L, kind > 0.002 && kind < 0.006 ? max(nlb, 0.0) : shv);' : 'o0 = vec4(S - b0, A0); o1 = vec4(L, shv);'} /* 57-RUHE: Boden trägt hier seine volle Sonne (für die Schattenkante in Durchgang B) */ o2 = vec4(S, kind > 0.0 && (uRO < 0.5 || texelFetch(tRO, p, 0).r == 0.0) ? 1.0 : 0.0); o3 = vec4(sky, sdn, sq, v);
+  ${NEU ? 'if (kind > 0.006 && kind < 0.01) { float d = texelFetch(tDEP, p, 0).r; if (n.z > 0.898 && d - (d + float(p.y) + uSY) / 1.5 < 1.3) shv = 2.0; } vec2 sf = floor(texelFetch(tSF, p, 0).rg * 255.0 + 0.5); /* 57-SCHATTEN: 16 Schatten-Bits in o2.a und o3.y; 2.0 = ebener Vorplatz */ o0 = vec4(vec3(S.r < b0.r ? S.r / b0.r - 1.0 : S.r - b0.r, S.g < b0.g ? S.g / b0.g - 1.0 : S.g - b0.g, S.b < b0.b ? S.b / b0.b - 1.0 : S.b - b0.b), A0); o1 = vec4(L, (kind > 0.002 && kind < 0.006) || kind > 0.01 ? max(nlb, 0.0) : shv);' : 'o0 = vec4(S - b0, A0); o1 = vec4(L, shv);'} /* 57-RUHE: Boden trägt hier seine volle Sonne (für die Schattenkante in Durchgang B) */ o2 = vec4(S, kind > 0.0 && (uRO < 0.5 || texelFetch(tRO, p, 0).r == 0.0) ? ${NEU ? '1.0 + sf.r' : '1.0'} : 0.0); o3 = vec4(sky, ${NEU ? 'sf.g' : 'sdn'}, sq, v);
 }`;
 // Durchgang B: je feinem Bildpunkt. Licht-Zeilen je Stil (57-STIL): LICHTB = Gezeichnet, LICHTK = Klassisch
-const LICHTB = `  if (fl < 255) { vec2 sv = texelFetch(tCS, ci, 0).rg; c = f * (uAmb * (sv.g * a0.a) + uSun * (sv.r * a1.a) + a1.rgb) * (1.0 + min(a0.rgb, 0.0)) + max(a0.rgb, 0.0); }
-  else { float su = a3.y;   /* 57-RUHE: Schattenkante auf dem Boden je feinem Punkt schneiden (wie schattenFein in nahdetail.js) */
-    if (((int(texelFetch(tNOF, p, 0).r * 255.0 + 0.5) >> 3) & 3) == 1) { vec2 uv = (vec2(float(X2 - x * K), float(Y2 - y * K)) + 0.5) / float(K) - 0.5; ivec2 dq = ivec2(uv.x < 0.0 ? -1 : 1, uv.y < 0.0 ? -1 : 1), mx = ivec2(uView.x - 1, uView.y - 1); uv = abs(uv);
-      float s0 = a3.y > 0.03 ? 1.0 : 0.0, w = s0 * (1.0 - uv.x) * (1.0 - uv.y); for (int q = 0; q < 3; q++) { ivec2 pd = clamp(p + (q == 0 ? ivec2(dq.x, 0) : q == 1 ? ivec2(0, dq.y) : dq), ivec2(0), mx);
-        float sq = ((int(texelFetch(tNOF, pd, 0).r * 255.0 + 0.5) >> 3) & 3) == 1 ? (texelFetch(tA3, pd, 0).y > 0.03 ? 1.0 : 0.0) : s0; w += sq * (q == 0 ? uv.x * (1.0 - uv.y) : q == 1 ? (1.0 - uv.x) * uv.y : uv.x * uv.y); }
-      float hell = w > 0.5 ? 1.0 : 0.0; if (hell != s0) su = hell * a1.a; }
-    c = f * (uAmb * a3.x + uSun * su + a1.rgb) * (1.0 + min(a0.rgb, 0.0)) + max(a0.rgb, 0.0); }
+const LICHTB = `  { ivec2 fq = ivec2(X2 - x * K, Y2 - y * K); if (K == 2) fq = fq * 2 + 1; int fb = fq.y * 4 + fq.x, sf = int(a2.a - 0.5) | (int(texelFetch(tA3, p, 0).y + 0.5) << 8); float hell = ((sf >> fb) & 1) == 1 ? 0.0 : 1.0;   /* 57-SCHATTEN: gezeichneter Bodenschatten je feinem Punkt (js/schatten57.js), wie bit57 in nahdetail.js */
+  if (fl < 255) { vec2 sv = texelFetch(tCS, ci, 0).rg; c = f * (uAmb * (sv.g * a0.a) + uSun * (sv.r * (a1.a > 1.5 ? hell : a1.a)) + a1.rgb) * (1.0 + min(a0.rgb, 0.0)) + max(a0.rgb, 0.0); }
+  else c = f * (uAmb * a3.x + uSun * (hell * (a1.a > 1.5 ? 0.7 : a1.a)) + a1.rgb) * (1.0 + min(a0.rgb, 0.0)) + max(a0.rgb, 0.0); }
 `, LICHTK = `  if (fl < 255) { vec2 sv = texelFetch(tCS, ci, 0).rg; c = f * (uAmb * (sv.g * a0.a) + uSun * (sv.r * a1.a) + a1.rgb) + a0.rgb; }
   else c = f * (uAmb * a3.x + uSun * a3.y + a1.rgb) + a0.rgb;
 `;
@@ -200,7 +196,7 @@ const flat0 = () => { gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl
 function bind(P, tex) { gl.useProgram(P.p); P.names.forEach((nm, i) => { const t = tex[nm]; if (!t) return; gl.activeTexture(gl.TEXTURE0 + i); if (t.t) gl.bindTexture(gl.TEXTURE_2D, t.t); else gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); }); gl.activeTexture(gl.TEXTURE0 + 15); }
 
 // ---------- Start / Ende ----------
-const NA = ['tKIND', 'tSKY', 'tSUNB', 'tALB', 'tEMI', 'tNRM', 'tSNW', 'tLD', 'tWR', 'tWG', 'tWB', 'tWV', 'tRO'];
+const NA = ['tKIND', 'tSKY', 'tSUNB', 'tALB', 'tEMI', 'tNRM', 'tSNW', 'tLD', 'tWR', 'tWG', 'tWB', 'tWV', 'tRO'].concat(NEU ? ['tSF', 'tDEP'] : []);
 const NB = ['tA0', 'tA1', 'tA2', 'tA3', 'tFR', 'tFG', 'tFB', 'tNOF', 'tMASK', 'tFOG', 'tBLO', 'tMAP', 'tCR', 'tCS', 'tCE', 'tSW'];
 const NS = ['tKIND', 'tDEP'];
 // Speicher der Grafikkarte wirklich freigeben (Texturen und Leinwand); wird sie wieder gebraucht, legt init() alles neu an
@@ -254,7 +250,7 @@ function draw(Q) {
   if (VW > R.tw || VH > R.th) { del(R.W); del(R.A); del(R.V); const dreh = R.tw > VW * 1.5 || R.th > VH * 1.5;   /* gedreht: nicht in beide Richtungen aufblasen */
     const TW = R.tw = Math.min(R.maxT, vorrat(dreh ? 0 : R.tw, VW, 64)), TH = R.th = Math.min(R.maxT, vorrat(dreh ? 0 : R.th, VH, 64));
     const u8 = gl.UNSIGNED_BYTE, u16 = gl.UNSIGNED_SHORT, r8 = () => tex2(gl.R8, gl.RED, u8, TW, TH), r16 = () => tex2(gl.R16UI, gl.RED_INTEGER, u16, TW, TH), rgb = () => tex2(gl.RGB8, gl.RGB, u8, TW, TH), rf = () => tex2(gl.R32F, gl.RED, gl.FLOAT, TW, TH);
-    R.W = { tKIND: r8(), tSKY: r8(), tSUNB: r8(), tALB: rgb(), tEMI: rgb(), tNRM: tex2(gl.RGB8_SNORM, gl.RGB, gl.BYTE, TW, TH), tSNW: r8(), tLD: tex2(gl.RGB16UI, gl.RGB_INTEGER, u16, TW, TH), tWR: r16(), tWG: r16(), tWB: r16(), tWV: r16(), tDEP: rf(), tRO: r8() };
+    R.W = { tKIND: r8(), tSKY: r8(), tSUNB: r8(), tALB: rgb(), tEMI: rgb(), tNRM: tex2(gl.RGB8_SNORM, gl.RGB, gl.BYTE, TW, TH), tSNW: r8(), tLD: tex2(gl.RGB16UI, gl.RGB_INTEGER, u16, TW, TH), tWR: r16(), tWG: r16(), tWB: r16(), tWV: r16(), tDEP: rf(), tRO: r8() }; if (NEU) R.W.tSF = tex2(gl.RG8, gl.RG, u8, TW, TH);
     const af = R.f32 ? gl.RGBA32F : gl.RGBA16F, at = R.f32 ? gl.FLOAT : gl.HALF_FLOAT, a = () => tex2(af, gl.RGBA, at, TW, TH); R.A = { tA0: a(), tA1: a(), tA2: a(), tA3: a() };
     R.V = { tFR: rf(), tFG: rf(), tFB: rf(), tNOF: r8(), tMASK: r8(), tSW: null }; { ST.neu++; const t = R.V.tSW = gl.createTexture(), A2 = gl.TEXTURE_2D_ARRAY; gl.bindTexture(A2, t); gl.texStorage3D(A2, 1, gl.RGBA8, TW, TH, 3); gl.texParameteri(A2, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(A2, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(A2, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(A2, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); R.swg = -1; }   /* 36-GRAFIK */
     gl.bindFramebuffer(gl.FRAMEBUFFER, R.fbo); ['tA0', 'tA1', 'tA2', 'tA3'].forEach((k, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, R.A[k].t, 0));
@@ -290,9 +286,9 @@ function draw(Q) {
   const old = ++R.ageA >= 30, nS = old || keyS !== R.keyS, nW = nS || keyW !== R.keyW;
   if (nW || keyU !== R.keyU) { R.keyU = keyU; const w = R.W, ta = performance.now(); ST.passA++;
     if (nS) { R.keyS = keyS; R.ageA = 0; ST.upS++; upWin(w.tKIND, P.KIND, W, cx, cy); upWin(w.tSKY, P.SKY, W, cx, cy); upWin(w.tSUNB, P.SUNB, W, cx, cy); upWin(w.tALB, P.ALB, W, cx, cy); upWin(w.tEMI, P.EMI, W, cx, cy); upWin(w.tNRM, P.NRM, W, cx, cy);
-      if (P.SNW) upWin(w.tSNW, P.SNW, W, cx, cy); upWin(w.tLD, P.LD, W, cx, cy); upWin(w.tDEP, P.DEP, W, cx, cy); }
+      if (P.SNW) upWin(w.tSNW, P.SNW, W, cx, cy); upWin(w.tLD, P.LD, W, cx, cy); upWin(w.tDEP, P.DEP, W, cx, cy); if (NEU && P.SF8) upWin(w.tSF, P.SF8, W, cx, cy); }
     if (nW) { R.keyW = keyW; ST.upW++; upWin(w.tWR, WS.r, W, cx, cy); upWin(w.tWG, WS.g, W, cx, cy); upWin(w.tWB, WS.b, W, cx, cy); upWin(w.tWV, WS.v, W, cx, cy); if (ro) upWin(w.tRO, ro, W, cx, cy); }
-    flat0(); bind(R.PA, w); const U = R.PA.U; gl.uniform3f(U.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(U.uSun, sun[0], sun[1], sun[2]); gl.uniform3f(U.uSNA, SNA[0], SNA[1], SNA[2]); gl.uniform3f(U.uSunV, SUN[0], SUN[1], SUN[2]); gl.uniform4f(U.uQ, il, ie, P.SNW ? sl : 0, okv); gl.uniform1f(U.uRO, ro ? 1 : 0);
+    flat0(); bind(R.PA, w); const U = R.PA.U; gl.uniform3f(U.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(U.uSun, sun[0], sun[1], sun[2]); gl.uniform3f(U.uSNA, SNA[0], SNA[1], SNA[2]); gl.uniform3f(U.uSunV, SUN[0], SUN[1], SUN[2]); gl.uniform4f(U.uQ, il, ie, P.SNW ? sl : 0, okv); gl.uniform1f(U.uRO, ro ? 1 : 0); if (NEU) gl.uniform1f(U.uSY, cy - P.OY);
     gl.bindFramebuffer(gl.FRAMEBUFFER, R.fbo); gl.viewport(0, 0, VW, VH); gl.bindVertexArray(R.vao); if (MESS) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); } gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     ST.up = ST.up * 0.9 + (performance.now() - ta) * 0.1; }
   // 5) je Bild: normales Bild, Masken, Nebel, Leuchten
