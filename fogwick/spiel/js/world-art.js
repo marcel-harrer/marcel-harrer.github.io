@@ -38,7 +38,7 @@ function Model(fw, fh, top) {
   this.ox = fh * 16 + M; this.oy = top;
   const N = this.W * this.H; if (K > 1) this.prim = new Uint8Array(N);   // NAH
   this.alb = new Float32Array(N * 3); this.nrm = new Float32Array(N * 3); this.emi = new Float32Array(N * 3);
-  this.dep = new Float32Array(N).fill(-1e9); this.sp = new Float32Array(N); this.sh = new Float32Array(N); this.wet = new Float32Array(N);
+  this.dep = new Float32Array(N).fill(-1e9); this.sp = new Float32Array(N); this.sh = new Float32Array(N); this.wet = new Float32Array(N); if (RUHE.an) this.tp = new Uint8Array(N);   /* 57-KANTE: 1 = Schrift (bleibt beim Aufräumen unberührt) */
   this.hw = fw * 8 + 32; this.hh = fh * 8 + 32; this.hmap = new Float32Array(this.hw * this.hh);
   this.lights = []; this.smoke = []; this.fogE = []; this.steam = []; this.tx = 0; this.ty = 0;
   this.o = { c: null, sp: 0, sh: 8, e: null, dn: null, skip: false, wet: 0, bias: 0, noH: false, fine: false }; if (K > 2 || RUHE.an) this.o.m = this; this.h5 = K > 2 ? 1 / K : 0.5;   // FEIN: h5 = Abtastschritt für direkte Schleifen. HD: fine = Punkt ohne Lückenfüller
@@ -62,8 +62,8 @@ const T36 = (() => { const m = /[?&]g36t=([a-z,]*)/.exec((self.location && self.
 const GH = [0, 0, 1]; let GHk = '';
 function glanzPunkt(o, nx, ny, nz) { const k = SUN[0] + ',' + SUN[1]; if (k !== GHk) { GHk = k; const a = SUN[0] + 0.57735, b = SUN[1] + 0.57735, c = SUN[2] + 0.57735, l = Math.hypot(a, b, c); GH[0] = a / l; GH[1] = b / l; GH[2] = c / l; }
   const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, d = (nx * GH[0] + ny * GH[1] + nz * GH[2]) / l; if (d < 0.93) return;
-  const q = d > 0.972 ? 0.85 : 0.4, m = q * Math.min(1, o.sp + 0.35), c = o.c; o.c = [c[0] + (1.05 - c[0]) * m, c[1] + (1.02 - c[1]) * m, c[2] + (0.95 - c[2]) * m]; }
-MP.reset = function () { const o = this.o; o.ng = false; if (this.gz === undefined) this.gz = T36('mglanz'); o.sp = 0.05; o.sh = 8; o.e = null; o.dn = null; o.skip = false; o.wet = 0; o.bias = 0; o.noH = false; o.fine = false; return o; };
+  const q = RUHE.an ? (d > 0.972 ? 0.42 : 0.2) /* 57-RUHE: sonst sind ganze Dachflächen weiß */ : d > 0.972 ? 0.85 : 0.4, m = q * Math.min(1, o.sp + 0.35), c = o.c; o.c = [c[0] + (1.05 - c[0]) * m, c[1] + (1.02 - c[1]) * m, c[2] + (0.95 - c[2]) * m]; }
+MP.reset = function () { const o = this.o; o.ng = false; o.txt = 0; if (this.gz === undefined) this.gz = T36('mglanz'); o.sp = 0.05; o.sh = 8; o.e = null; o.dn = null; o.skip = false; o.wet = 0; o.bias = 0; o.noH = false; o.fine = false; return o; };
 MP.put = function (X, Y, Z, nx, ny, nz) {
   const o = this.o; if (o.skip) return; X += this.tx; Y += this.ty;
   const st = this.st; if (st && !st.busy && X >= st.x0 && X <= st.x1 && Y >= st.y0 && Y <= st.y1) { if (Z > st.zc) Z += st.dh; else if (Z > st.zc - (this.K > 2 && this.hs ? 1 / this.K : 0.5)) { st.busy = 1; storeyBand(this, st, X - this.tx, Y - this.ty, nx, ny, nz); st.busy = 0; } }   // Aufstockung (Ausbaustufen)
@@ -87,7 +87,7 @@ MP.put = function (X, Y, Z, nx, ny, nz) {
   this.alb[j] = c[0]; this.alb[j + 1] = c[1]; this.alb[j + 2] = c[2];
   this.nrm[j] = nx; this.nrm[j + 1] = ny; this.nrm[j + 2] = nz;
   const e = o.e; this.emi[j] = e ? e[0] : 0; this.emi[j + 1] = e ? e[1] : 0; this.emi[j + 2] = e ? e[2] : 0;
-  this.sp[i] = o.sp; this.sh[i] = o.sh; this.wet[i] = o.wet;
+  this.sp[i] = o.sp; this.sh[i] = o.sh; this.wet[i] = o.wet; if (this.tp) this.tp[i] = o.txt;
   if (Z > 0.6 && !o.noH) { const cx = Math.floor(X / 2) + 16, cy = Math.floor(Y / 2) + 16; if (cx >= 0 && cy >= 0 && cx < this.hw && cy < this.hh) { const k = cy * this.hw + cx; if (Z > this.hmap[k]) this.hmap[k] = Z; } }
 };
 // NAH/HD: wie put, aber K× so fein. Der Punkt selbst hat Vorrang; die Nachbarn rechts/unten füllen nur Lücken (steile Dächer, Rundungen), damit das
@@ -100,7 +100,7 @@ MP.putK = function (X, Y, Z, nx, ny, nz) {
   for (let q = 0; q < (one ? 1 : 4); q++) { const x = sx + (q & 1), y = sy + (q >> 1); if (x < 0 || y < 0 || x >= W || y >= this.H) continue; const i = y * W + x; let dq = d;
     if (q === 0) { if (pr[i] ? d < this.dep[i] : d < this.dep[i] - 0.8) continue; pr[i] = 1; } else { dq = d + (q & 1) * dR + (q >> 1) * dD; if (dq <= this.dep[i] + (pr[i] ? 0.8 : 0)) continue; pr[i] = 0; }
     this.dep[i] = dq; const j = i * 3; this.alb[j] = c[0]; this.alb[j + 1] = c[1]; this.alb[j + 2] = c[2]; this.nrm[j] = nx; this.nrm[j + 1] = ny; this.nrm[j + 2] = nz;
-    this.emi[j] = e ? e[0] : 0; this.emi[j + 1] = e ? e[1] : 0; this.emi[j + 2] = e ? e[2] : 0; this.sp[i] = o.sp; this.sh[i] = o.sh; this.wet[i] = o.wet; }
+    this.emi[j] = e ? e[0] : 0; this.emi[j + 1] = e ? e[1] : 0; this.emi[j + 2] = e ? e[2] : 0; this.sp[i] = o.sp; this.sh[i] = o.sh; this.wet[i] = o.wet; if (this.tp) this.tp[i] = o.txt; }
   if (Z > 0.6 && !o.noH) { const cx = Math.floor(X / 2) + 16, cy = Math.floor(Y / 2) + 16; if (cx >= 0 && cy >= 0 && cx < this.hw && cy < this.hh) { const k = cy * this.hw + cx; if (Z > this.hmap[k]) this.hmap[k] = Z; } }
 };
 // FEIN >> Maßstab 4 (K > 2). Zwei Arten von Punkten:
@@ -126,7 +126,7 @@ MP.putF = function (X, Y, Z, nx, ny, nz) {
   if (Z > 0.6 && !o.noH) { const cx = Math.floor(X / 2) + 16, cy = Math.floor(Y / 2) + 16; if (cx >= 0 && cy >= 0 && cx < this.hw && cy < this.hh) { const k = cy * this.hw + cx; if (Z > this.hmap[k]) this.hmap[k] = Z; } }
 };
 MP.setF = function (i, d, nx, ny, nz) { const o = this.o, c = o.c, e = o.e, j = i * 3; this.dep[i] = d; this.alb[j] = c[0]; this.alb[j + 1] = c[1]; this.alb[j + 2] = c[2]; this.nrm[j] = nx; this.nrm[j + 1] = ny; this.nrm[j + 2] = nz;
-  this.emi[j] = e ? e[0] : 0; this.emi[j + 1] = e ? e[1] : 0; this.emi[j + 2] = e ? e[2] : 0; this.sp[i] = o.sp; this.sh[i] = o.sh; this.wet[i] = o.wet; };
+  this.emi[j] = e ? e[0] : 0; this.emi[j + 1] = e ? e[1] : 0; this.emi[j + 2] = e ? e[2] : 0; this.sp[i] = o.sp; this.sh[i] = o.sh; this.wet[i] = o.wet; if (this.tp) this.tp[i] = o.txt; };
 // Schritt der Grundbauteile: halb = 0,5 (K 1/2) bzw. 1/K. hsOn/hsOff klammern alles ein, was mit diesem Schritt abtastet.
 MP.hsOn = function () { this.hs = (this.hs || 0) + 1; return 1 / this.K; };
 MP.hsOff = function () { this.hs--; };
@@ -169,8 +169,10 @@ MP.probe = function (X, Y, Z) { X += this.tx; Y += this.ty; const st = this.st; 
   const rt = this.rot; if (rt) { const A = this.FA, B = this.FB; let q; if (rt === 1) { q = X; X = B - Y; Y = q; } else if (rt === 2) { X = A - X; Y = B - Y; } else { q = X; X = Y; Y = A - q; } }
   const K = this.K, sx = Math.floor(K * (this.ox + X - Y) + K / 2), sy = Math.floor(K * (this.oy + (X + Y) / 2 - Z) + K / 2); if (this.rec || sx < 0 || sy < 0 || sx >= this.W || sy >= this.H) return 1e9; return this.dep[sy * this.W + sx] - (X + Y + Z); };
 // Flächen: mat(o, u, v, X, Y, Z) füllt o
-MP.wallY = function (y, x0, x1, z0, z1, mat) { if (this.K > 2) return this.wand('y', y, x0, x1, z0, z1, mat); if (this.fr & 1) this.recFein('y', y, x0, x1, z0, z1, mat); const hd = this.K > 1; if (hd) this.ex = (this.ex || 0) + 1; for (let X = x0; X <= x1 + 1e-6; X += 0.5) for (let Z = z0; Z <= z1 + 1e-6; Z += 0.5) { const o = this.reset(); mat(o, X - x0, Z - z0, X, y, Z, 'y'); this.put(X, y, Z, 0, 1, 0); } if (hd) this.ex--; };
-MP.wallX = function (x, y0, y1, z0, z1, mat) { if (this.K > 2) return this.wand('x', x, y0, y1, z0, z1, mat); if (this.fr & 2) this.recFein('x', x, y0, y1, z0, z1, mat); const hd = this.K > 1; if (hd) this.ex = (this.ex || 0) + 1; for (let Y = y0; Y <= y1 + 1e-6; Y += 0.5) for (let Z = z0; Z <= z1 + 1e-6; Z += 0.5) { const o = this.reset(); mat(o, y1 - Y, Z - z0, x, Y, Z, 'x'); this.put(x, Y, Z, 1, 0, 0); } if (hd) this.ex--; };
+// 57-KANTE: normales Bild – Bänder auf Wänden (Sockel, Fugen, Gesims) sind immer ganze Punkte hoch, sonst zerfallen sie auf der 2:1-Schräge zu Strichen
+function stufe1(v, h) { return v > h - 1 + 1e-6 ? h : Math.floor(v + 1e-6) + 0.25; }
+MP.wallY = function (y, x0, x1, z0, z1, mat) { if (this.K > 2) return this.wand('y', y, x0, x1, z0, z1, mat); const kl = RUHE.an && this.K === 1; if (this.fr & 1) this.recFein('y', y, x0, x1, z0, z1, mat); const hd = this.K > 1; if (hd) this.ex = (this.ex || 0) + 1; for (let X = x0; X <= x1 + 1e-6; X += 0.5) for (let Z = z0; Z <= z1 + 1e-6; Z += 0.5) { const o = this.reset(), q = kl ? stufe1(Z - z0, z1 - z0) : Z - z0; mat(o, X - x0, q, X, y, z0 + q, 'y'); this.put(X, y, Z, 0, 1, 0); } if (hd) this.ex--; };
+MP.wallX = function (x, y0, y1, z0, z1, mat) { if (this.K > 2) return this.wand('x', x, y0, y1, z0, z1, mat); const kl = RUHE.an && this.K === 1; if (this.fr & 2) this.recFein('x', x, y0, y1, z0, z1, mat); const hd = this.K > 1; if (hd) this.ex = (this.ex || 0) + 1; for (let Y = y0; Y <= y1 + 1e-6; Y += 0.5) for (let Z = z0; Z <= z1 + 1e-6; Z += 0.5) { const o = this.reset(), q = kl ? stufe1(Z - z0, z1 - z0) : Z - z0; mat(o, y1 - Y, q, x, Y, z0 + q, 'x'); this.put(x, Y, Z, 1, 0, 0); } if (hd) this.ex--; };
 MP.top = function (x0, y0, x1, y1, z, mat) { if (this.K > 2) return this.deck(x0, y0, x1, y1, z, mat); const hd = this.K > 1; if (hd) this.ex = (this.ex || 0) + 1; for (let Y = y0; Y <= y1 + 1e-6; Y += 0.5) for (let X = x0; X <= x1 + 1e-6; X += 0.5) { const o = this.reset(); mat(o, X - x0, Y - y0, X, Y, z, 'z'); this.put(X, Y, z, 0, 0, 1); } if (hd) this.ex--; };
 MP.box = function (x0, y0, z0, x1, y1, z1, side, top) { this.wallX(x1, y0, y1, z0, z1, side); this.wallY(y1, x0, x1, z0, z1, side); this.top(x0, y0, x1, y1, z1, top || side); };
 // Satteldach, First entlang X (Vorderseite zeigt nach +Y)
@@ -205,6 +207,7 @@ MP.roofY = function (x0, y0, x1, y1, zb, rise, ov, mat, gable) {
   if (fn) this.hsOff();
   if (hd) gutterHD(this, [x1 + ov + 0.45, y0 - ov, ze - 1], [x1 + ov + 0.45, y1 + ov, ze - 1], zb, own, [x1 + 0.55, y1 - 0.7]);
 };
+let KUG = NaN;
 // Ellipsoid (optional mit Verformung disp(theta, phi) -> Faktor)
 MP.ell = function (cx, cy, cz, rx, ry, rz, mat, disp, cutZ) {
   const fn = this.K > 2, sg = fn ? 0.9 * this.hsOn() : 0.45, R = Math.max(rx, ry, rz), np = Math.ceil(Math.PI * R / sg) + 2, nt = Math.ceil(2 * Math.PI * R / sg) + 3;
@@ -220,7 +223,8 @@ MP.ell = function (cx, cy, cz, rx, ry, rz, mat, disp, cutZ) {
       if (disp) { const e = 0.02, a1 = GP ? G3(a, b + kt) : P(t + e, p), a2 = GP ? G3(a, b - kt) : P(t - e, p), b1 = GP ? G3(a + kp, b) : P(t, Math.min(Math.PI - 1e-3, p + e)), b2 = GP ? G3(a - kp, b) : P(t, Math.max(1e-3, p - e)); const tx = [a1[0] - a2[0], a1[1] - a2[1], a1[2] - a2[2]], px = [b1[0] - b2[0], b1[1] - b2[1], b1[2] - b2[2]]; nx = px[1] * tx[2] - px[2] * tx[1]; ny = px[2] * tx[0] - px[0] * tx[2]; nz = px[0] * tx[1] - px[1] * tx[0]; if (nx * (q[0] - cx) + ny * (q[1] - cy) + nz * (q[2] - cz) < 0) { nx = -nx; ny = -ny; nz = -nz; } if (p < 0.05) { nx = 0; ny = 0; nz = 1; } }
       else { nx = (q[0] - cx) / (rx * rx); ny = (q[1] - cy) / (ry * ry); nz = (q[2] - cz) / (rz * rz); }
       if (fn && (this.weg(nx, ny, nz) || this.zu(q[0], q[1], q[2]))) continue;
-      const o = this.reset(); mat(o, t, p, q[0], q[1], q[2]); this.put(q[0], q[1], q[2], nx, ny, nz);
+      if (RUHE.an) { const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, rt = this.rot | 0, a = rt === 1 ? -ny : rt === 2 ? -nx : rt === 3 ? ny : nx, b = rt === 1 ? nx : rt === 2 ? -ny : rt === 3 ? -nx : ny; KUG = (-0.42 * a + 0.3 * b + 0.86 * nz) / l; }   /* 57-RUHE: Licht von oben links, wie es auf dem Bild ankommt (für Laub in Bändern) */
+      const o = this.reset(); mat(o, t, p, q[0], q[1], q[2]); KUG = NaN; this.put(q[0], q[1], q[2], nx, ny, nz);
     }
   }
   if (fn) this.hsOff();
@@ -257,10 +261,11 @@ MP.finish = function () {
     const s = (y + y0) * W + x + x0, d = y * w + x; S.dep[d] = this.dep[s]; S.sp[d] = this.sp[s]; S.sh[d] = this.sh[s]; S.wet[d] = this.wet[s];
     for (let c = 0; c < 3; c++) { S.alb[d * 3 + c] = this.alb[s * 3 + c]; S.nrm[d * 3 + c] = this.nrm[s * 3 + c]; S.emi[d * 3 + c] = this.emi[s * 3 + c]; }
   }
+  if (this.tp) { S.tp = new Uint8Array(n); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) S.tp[y * w + x] = this.tp[(y + y0) * W + x + x0]; }
   if (this.K > 2) punktLinien(S);
   if (T36('mglanz')) glanzKanten(S);   /* 36-GRAFIK */
   polish(S);
-  ruhig(S);   /* 57-RUHE */
+  ruhig(S); delete S.tp;   /* 57-RUHE */
   return S;
 };
 /* 36-GRAFIK Glanz b): klare Glanzkante an glänzenden Kästen (Autolack, Blechschilder, Chrom-Rahmen): wo eine glänzende Oberseite an ihre eigene Seitenfläche stößt, wird die
@@ -323,13 +328,16 @@ function polish(S) {
    3) Einzelpunkte und Krümel gehen in die ähnlichste Nachbarfläche; Leuchtendes und kräftige bunte Akzente (Blüten, Klinken) bleiben.
    4) Umriss: eigene Farbe, dunkler – außen und wo ein Teil weit vor dem anderen steht. */
 /* 57-STIL: EINE Weiche für das ganze Spiel. „neu“ = Gezeichnet (Standard), „klassisch“ = bildgleich wie bis 30.12.2026. Merker: localStorage fogwick_stil; der Bau-Thread (ohne localStorage)
-   bekommt ihn in der Adresse (&stil=…, setzt render.js). Gilt ab dem Laden, wird nie im laufenden Spiel gewechselt – darum ist immer nur ein Stil im Speicher. Umschalten: js/zeichenstil.js */
+   bekommt ihn in der Adresse (&stil=…, setzt render.js). Gilt ab dem Laden, wird nie im laufenden Spiel gewechselt – darum ist immer nur ein Stil im Speicher. Umschalten: js/grafik.js (Grafik-Blatt) */
 const STIL = self.FOGSTIL = (() => { const m = /[?&]stil=(neu|klassisch)/.exec((self.location && self.location.search) || ''); if (m) return m[1]; try { return self.localStorage && localStorage.getItem('fogwick_stil') === 'klassisch' ? 'klassisch' : 'neu'; } catch (e) { return 'neu'; } })();
 const RUHE = { an: STIL === 'klassisch' ? 0 : 1, sig: 0.1, stufe: 0.1, min: { 1: 3, 2: 4, 4: 8 }, rand: 0.5 };
 function ruhig(S) { if (!RUHE.an) return; const w = S.w, h = S.h, n = w * h, K = S.K || 1, dep = S.dep, al = S.alb, emi = S.emi, N0 = S.nrm; if (n < 9) return;
   const F = new Uint8Array(n), LIM = K === 1 ? 2.4 : K === 2 ? 1.5 : 1.1, D4 = [-w, -1, 1, w], D8 = [-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1]; let nv = 0;
-  for (let i = 0; i < n; i++) if (dep[i] > -1e8) { F[i] = emi[i * 3] + emi[i * 3 + 1] + emi[i * 3 + 2] > 0.02 ? 2 : 1; nv++; }
+  const tp = S.tp || new Uint8Array(n);   /* Schrift: Klasse 3 – eigene Fläche, wird nie geglättet, nie als Krümel entfernt, nie vom Umriss überdeckt */
+  for (let i = 0; i < n; i++) if (dep[i] > -1e8) { F[i] = tp[i] ? 3 : emi[i * 3] + emi[i * 3 + 1] + emi[i * 3 + 2] > 0.02 ? 2 : 1; nv++; }
   if (!nv) return;
+  // Haarriss im Grundstück (leere Spalte, 1 Punkt breit, entsteht beim Runden krummer Bodenmaße): vom Nachbarn füllen
+  for (let y = 0; y < h; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (F[i] || !F[i - 1] || !F[i + 1]) continue; const a = dep[i - 1], b = dep[i + 1]; if (Math.abs(a - b) > 3 || a - (a + (y - S.ay) / K) / 1.5 > 0.6 || b - (b + (y - S.ay) / K) / 1.5 > 0.6) continue; for (let c = 0; c < 3; c++) { al[i * 3 + c] = al[i * 3 - 3 + c]; N0[i * 3 + c] = N0[i * 3 - 3 + c]; } dep[i] = a; S.sp[i] = S.sp[i - 1]; S.sh[i] = S.sh[i - 1]; S.wet[i] = S.wet[i - 1]; F[i] = 1; }
   // Nachbarn auf derselben Fläche, je Punkt als 8 Bit (einmal rechnen)
   const G = new Uint8Array(n); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (!F[i]) continue; const a = i * 3, d = dep[i], f = F[i]; let g = 0;
     for (let q = 0; q < 8; q++) { const j = i + D8[q]; if (F[j] !== f) continue; const e = dep[j] - d; if (e > LIM || e < -LIM) continue; const b = j * 3; if (N0[a] * N0[b] + N0[a + 1] * N0[b + 1] + N0[a + 2] * N0[b + 2] > 0.55) g |= 1 << q; } G[i] = g; }
@@ -356,12 +364,19 @@ function ruhig(S) { if (!RUHE.an) return; const w = S.w, h = S.h, n = w * h, K =
       for (const i of T) for (let q = 0; q < 4; q++) { const j = i + D4[q]; if (F[j] !== 1 || L[j] === lb) continue; const e = dep[j] - dep[i]; const d = ds(c[0], c[1], c[2], P0[L[j]]) + (e > 4 || e < -4 ? 25 : 0); if (d < bd) { bd = d; bi = L[j]; } }
       if (bi < 0 || (bd > 60 && (sz > 1 || (K < 2 && sat > 80)))) continue; for (const i of T) L[i] = bi; } }
   for (let i = 0; i < n; i++) if (F[i]) { const a = i * 3, p = P0[L[i]]; for (let c = 0; c < 3; c++) { const v = p[c] / 255; al[a + c] = v * v; } }
+  kantenForm(S, F);   /* 57-KANTE */
   // 4) Umriss
-  const RB = K, R = RUHE.rand, O = new Uint8Array(n), leer = (x, y) => x < 0 || y < 0 || x >= w || y >= h || !F[y * w + x];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (F[i] !== 1) continue; const d = dep[i], Z = d - (d + (y - S.ay) / K) / 1.5; if (Z < 0.8) continue; const t = RB, dn = Math.round(3.5 * K);   /* schmaler als 3,5 Welt-Punkte (Blüten, Latten, Masten): kein Umriss */
-    const l = leer(x - t, y), r = leer(x + t, y), o = leer(x, y - t), u = leer(x, y + t); if (l || r || o || u) { let voll = 0; if ((l || r) && !leer(l ? x + dn : x - dn, y)) voll = 1; if ((o || u) && !leer(x, o ? y + dn : y - dn)) voll = 1; if (l && r || o && u) voll = 0; if (voll) O[i] = 1; continue; }
+  const TI = K === 1 ? 13 : 9, RB = K > 1 ? 2 : 1, R = RUHE.rand, O = new Uint8Array(n), leer = (x, y) => x < 0 || y < 0 || x >= w || y >= h || !F[y * w + x];
+  // außen: überall, wo daneben nichts steht (oder nur der Boden des Grundstücks). Breite 2 feine Punkte (normal 1); Teile unter 3,5 Einheiten bekommen 1 feinen Punkt, unter 2,7 Einheiten keinen.
+  const HO = new Uint8Array(n); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (F[i] && !(N0[i * 3 + 2] > 0.9 && dep[i] - (dep[i] + (y - S.ay) / K) / 1.5 < 0.8)) HO[i] = 1; }   // alles außer der Bodenplatte des Grundstücks
+  const frei = (x, y) => x < 0 || y < 0 || x >= w || y >= h || !HO[y * w + x], d1 = K === 1 ? 4 : Math.round(2.7 * K), d2 = Math.round(3.5 * K);
+  const DU = new Uint8Array(n); for (const [s1, s2, A, B] of [[1, w, w, h], [w, 1, h, w]]) for (let b = 0; b < B; b++) for (let a = 0; a < A;) { const i = b * s2 + a * s1; if (!HO[i]) { a++; continue; } let l = 1; while (a + l < A && HO[i + l * s1]) l++; if (l < d1) for (let t = 0; t < l; t++) DU[i + t * s1] = 1; a += l; }   // dünn in einer Richtung (Latten, Riegel, Masten): kein Umriss
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (F[i] !== 1 || !HO[i] || DU[i]) continue; const d = dep[i]; let o = 0, nah = 0;
+    for (let q = 0; q < 4; q++) { const dx = q === 1 ? 1 : q === 3 ? -1 : 0, dy = q === 0 ? -1 : q === 2 ? 1 : 0; let t = 0; if (frei(x + dx, y + dy)) t = 1; else if (RB > 1 && frei(x + 2 * dx, y + 2 * dy)) t = 2; if (!t) continue; nah = 1; 
+      let l = 1; while (l < d2 && !frei(x - l * dx, y - l * dy)) l++; if (l >= d2 ? 1 : l >= d1 && t === 1) o = 1; }
+    if (o) { O[i] = 1; continue; } if (nah && leer(x, y - 1) + leer(x, y + 1) + leer(x - 1, y) + leer(x + 1, y)) continue;
     // innen: dahinter liegt etwas viel Ferneres
-    if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue; const e = Math.min(dep[i - 1], dep[i + 1], dep[i - w]); if (d - e > 9) { let q = 0; if (dep[i - 1] < d - 9 && dep[i + 1] < d - 9) q = 1; if (!q) O[i] = 2; } }
+    if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue; const e = Math.min(dep[i - 1], dep[i + 1], dep[i - w]); if (d - e > TI) { let q = 0; if (dep[i - 1] < d - TI && dep[i + 1] < d - TI) q = 1; if (!q) O[i] = 2; } }
   // Dach: heller Streifen am First (gleich unter dem Umriss), dunkler Streifen über der Traufe
   const DA = i => { if (F[i] !== 1) return 0; const z = N0[i * 3 + 2]; return z > 0.35 && z < 0.97; }, tr = Math.round(K * 1.5);
   for (let y = 1; y < h - 1; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!DA(i) || O[i]) continue; const d = dep[i]; if (d - (d + (y - S.ay) / K) / 1.5 < 6) continue; let q = 0;
@@ -373,6 +388,42 @@ function ruhig(S) { if (!RUHE.an) return; const w = S.w, h = S.h, n = w * h, K =
   if (K === 1) S.um = O.map(v => v === 1 || v === 2 ? 1 : 0);   /* Umriss-Maske für render.js (bleibt im Schnee sichtbar) */
   S.farben = P0.length;
 }
+/* 57-KANTE >> Kanten-Regeln für den Außenrand des fertigen Modells (alles, was höher als 0,6 Einheiten über dem Boden steht):
+   a) Kerben (1 Punkt tief) werden gefüllt, Nasen (1 Punkt) entfernt, Löcher geschlossen. Enden dünner Stäbe bleiben.
+   b) Schräge Ränder bekommen gleich lange Stufen (1:1, 2:1, 3:1, 4:1), wenn der Rand dafür höchstens einen Spielpunkt wandern muss. Runde Ränder bleiben rund.
+   c) Dünne Stäbe und Leinen werden mindestens einen Spielpunkt stark. */
+function kantenForm(S, F) { const w = S.w, h = S.h, n = w * h, K = S.K || 1, dep = S.dep, al = S.alb, emi = S.emi, N0 = S.nrm, R = new Uint8Array(n);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (F[i] && dep[i] - (dep[i] + (y - S.ay) / K) / 1.5 > 0.6) R[i] = 1; }
+  const kopie = (von, nach, dd, f) => { const a = von * 3, b = nach * 3; for (let c = 0; c < 3; c++) { al[b + c] = al[a + c]; emi[b + c] = emi[a + c]; N0[b + c] = N0[a + c]; } S.sp[nach] = S.sp[von]; S.sh[nach] = S.sh[von]; S.wet[nach] = S.wet[von]; dep[nach] = dep[von] + dd; F[nach] = F[von]; R[nach] = f; };
+  const weg = (i, von) => { if (von >= 0 && F[von] && !R[von]) { kopie(von, i, 0, 0); return; } R[i] = F[i] = 0; dep[i] = -1e9; const a = i * 3; for (let c = 0; c < 3; c++) al[a + c] = emi[a + c] = N0[a + c] = 0; S.sp[i] = S.sh[i] = S.wet[i] = 0; };
+  const D = [-w, 1, w, -1], Q = [1, w, 1, w];   // Q = quer zur Richtung
+  const putzen = () => { for (let p = 0; p < 2; p++) { let c = 0; for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, m = R[i - w] + R[i + 1] + R[i + w] + R[i - 1];
+      if (!R[i]) { if (m < 3) continue; let q = 0; while (q < 4 && R[i + D[q]]) q++; if (q < 4) { const j = i + D[q]; if (j >= w && j < n - w && R[j + Q[q]] && R[j - Q[q]]) continue; q = (q + 2) & 3; } else q = 2; kopie(i + D[q], i, 0, 1); c++; }
+      else if (m <= 1) { let q = 0; while (q < 4 && !R[i + D[q]]) q++; if (q === 4) { if (!(R[i - w - 1] + R[i - w + 1] + R[i + w - 1] + R[i + w + 1])) continue; } else { const j = i + D[q]; if (j < w || j >= n - w) continue; if (!(R[j + Q[q]] || R[j - Q[q]])) { const e = j + D[q]; if (K === 1 || e < w || e >= n - w || !R[e] || !(R[e + Q[q]] || R[e - Q[q]])) continue; } } weg(i, i + D[(q + 2) & 3]); c++; } }
+    if (!c) break; } };
+  // b) ein Rand als Zahlenreihe p[a] = Lage quer dazu; aussen = Richtung nach draußen (−1/+1). Liefert die neue Reihe oder null
+  const TOL = K === 1 ? 1 : K === 2 ? 2 : 3;
+  const stufen = (p, m, tu) => { let i = 0; while (i < m - 1) { const s = p[i + 1] - p[i]; if (s !== 1 && s !== -1) { i++; continue; } const g = [i]; let j = i; for (;;) { let k = j + 1; while (k < m - 1 && p[k + 1] === p[k]) k++; if (k < m - 1 && p[k + 1] - p[k] === s) { g.push(k); j = k; } else break; }
+      i = j + 1; const c = g.length - 1; if (c < 4) continue;   // g = Stellen, an denen eine Stufe liegt; Längen = Abstände
+      const L = []; let un = 0; for (let k = 0; k < c; k++) { L.push(g[k + 1] - g[k]); if (L[k] !== L[0]) un = 1; } if (!un) continue;
+      const mit = (a, b) => { let t = 0; for (let k = a; k < b; k++) t += L[k]; return t / (b - a); }, d3 = Math.max(1, Math.round(c / 3)), v = mit(0, d3), e = mit(c - d3, c), ge = mit(0, c), mi = mit(d3, Math.max(d3 + 1, c - d3));
+      if (c > 5 && Math.abs(e - v) > 0.45 * ge && (mi - v) * (e - mi) >= 0) continue;   // rund: Stufen werden stetig länger oder kürzer
+      let bl = 0, bo = 0, bf = 1e9; for (const l of [1, 2, 3, 4]) { let lo = 1e9, hi = -1e9; for (let k = 0; k <= c; k++) { const q = g[k] - k * l; if (q < lo) lo = q; if (q > hi) hi = q; } const f = (hi - lo) / 2 / l; if (f < bf) { bf = f; bl = l; bo = Math.round((lo + hi) / 2); } }
+      if (bf > TOL) continue; const a0 = g[0], a1 = g[c], p0 = p[a0]; for (let a = a0 + 1; a <= a1; a++) { const k = Math.max(0, Math.min(c, Math.floor((a - 1 - bo) / bl) + 1)); tu(a, p[a], p0 + s * k); } } };
+  const breit = 2 * K;
+  const rand = (len, tief, at, quer, dd) => { const p = new Int32Array(len), ok = new Uint8Array(len); for (let a = 0; a < len; a++) { p[a] = -9; for (let b = 0; b < tief; b++) if (R[at(a, b)]) { p[a] = b; break; } if (p[a] >= 0) { let t = 1; while (t < breit && p[a] + t < tief && R[at(a, p[a] + t)]) t++; ok[a] = t >= breit ? 1 : 0; } }
+    let a = 0; while (a < len) { if (!ok[a]) { a++; continue; } let e = a; while (e + 1 < len && ok[e + 1]) e++; if (e - a >= 5) { const q = p.slice(a, e + 1), a00 = a; stufen(q, q.length, (k, alt, neu) => { const x = a00 + k; if (neu < 0) return; if (neu < alt) { const v = at(x, alt); for (let b = alt - 1; b >= neu; b--) kopie(v, at(x, b), dd * (alt - b) / K, 1); } else for (let b = alt; b < neu && b < tief; b++) weg(at(x, b), b > 0 ? at(x, b - 1) : -1); }); } a = e + 1; } };
+  // c) dünne Stäbe: Zeilen- bzw. Spaltenstücke unter T Punkten, die über mindestens 3 Einheiten zusammenhängen, wachsen nach rechts bzw. unten auf T
+  const T = K === 1 ? 1 : K === 2 ? 2 : 3;
+  const dick = quer => { const s1 = quer ? w : 1, s2 = quer ? 1 : w, A = quer ? h : w, B = quer ? w : h, X = new Uint8Array(n); for (let b = 1; b < B - 1; b++) for (let a = 1; a < A - T - 1; a++) { const i = b * s2 + a * s1; if (!R[i] || R[i - s1]) continue; let l = 1; while (R[i + l * s1]) if (++l >= T) break; if (l >= T || a + T + 1 >= A) continue; let frei = 1; for (let t = l; t <= T; t++) if (R[i + t * s1]) frei = 0; if (frei) X[i] = l; }
+    const V = new Uint16Array(n), H = new Uint16Array(n); for (let b = 1; b < B - 1; b++) for (let a = 1; a < A - 1; a++) { const i = b * s2 + a * s1; if (X[i]) V[i] = 1 + Math.max(V[i - s2], V[i - s2 - s1], V[i - s2 + s1]); } for (let b = B - 2; b > 0; b--) for (let a = 1; a < A - 1; a++) { const i = b * s2 + a * s1; if (X[i]) H[i] = 1 + Math.max(H[i + s2], H[i + s2 - s1], H[i + s2 + s1]); }
+    for (let i = 0; i < n; i++) if (X[i] && V[i] + H[i] > 3 * K) for (let t = X[i]; t < T; t++) kopie(i, i + t * s1, 0, 1); };
+  // steile Dächer (Turmhelme): waagrechte Lücken von 1–3 Punkten zwischen zwei Reihen derselben Fläche schließen
+  if (K < 3) for (let x = 0; x < w; x++) for (let y = 1; y < h - 1; y++) { const i = y * w + x; if (R[i] || !R[i - w]) continue; let t = 1; while (t < 4 && y + t < h && !R[i + t * w]) t++; if (t > 3 || y + t >= h) continue; const a = i - w, b = i + t * w; if (N0[a * 3 + 2] < 0.15 || N0[b * 3 + 2] < 0.15 || N0[a * 3 + 2] > 0.8 || N0[a * 3] * N0[b * 3] + N0[a * 3 + 1] * N0[b * 3 + 1] + N0[a * 3 + 2] * N0[b * 3 + 2] < 0.95 || Math.abs(dep[a] - dep[b]) > 5) continue; for (let q = 0; q < t; q++) kopie(a, i + q * w, (dep[b] - dep[a]) * (q + 1) / (t + 1), 1); }
+  putzen(); if (T > 1) { dick(0); dick(1); }
+  for (let p = 0; p < 2; p++) { rand(w, h, (a, b) => b * w + a, w, 1); rand(h, w, (a, b) => a * w + b, 1, 0); rand(h, w, (a, b) => a * w + w - 1 - b, 1, 0); putzen(); }
+}
+/* 57-KANTE << */
 /* 57-RUHE << */
 
 /* 57-RUHE >> Gezeichnete Flächen. EIN Material-System für normales Bild und HD (Feinheit 1, 2, 4): je Fläche eine Grundfarbe, darauf durchgehende Linien in festem Abstand und wenige
@@ -417,7 +468,13 @@ function zLawn(o, X, Y) { bild(o, X, Y, 0.3); const zw = 7, zh = 5, r = Math.flo
 function zKies(o, X, Y, c1, c2, s) { const n = korn(X * 2, Y * 2, s); o.c = n > 0.9 ? mulc(c1, 1.12) : n < 0.2 ? mulc(c2, 0.84) : mixc(c1, c2, 0.5); }
 function zAsph(o, X, Y, c, s) { const n = vnoise(X * 0.16, Y * 0.16, s); o.c = n > 0.78 ? mulc(c, 0.84) : c; }
 // Laub: Blattbüschel mit klarer Ober- und Unterkante – normal und HD grob gestuft, 4-fach mit einzelnen Blättern
-function zLaub(o, X, Y, Z, s, c1, c2, c3, t2, t3) { if (MK > 2) { const f = blatt(o, X, Y, Z, s), g = korn(SX * 1.2 + 80, SY * 1.6 + 80, s + 2); o.c = mulc(BL > t3 ? c3 : g > 0.5 ? c2 : c1, f < 1 ? (f < 0.7 ? 0.74 : 0.9) : f > 1.1 ? 1.14 : 1); o.sp = 0.05; return; }
+function zLaub(o, X, Y, Z, s, c1, c2, c3, t2, t3) {
+  if (KUG === KUG) {   /* Baumkrone, Busch: drei klare Töne mit gebuchtetem Rand (Blattkanten), dazu wenige einzelne Blätter */
+    bild(o, X, Y, Z); const zw = 3.4, zh = 1.9, r = Math.floor(SY / zh), q = SX + (r & 1) * 1.7 + 200, c = Math.floor(q / zw), x = (q - c * zw) / zw * 2 - 1, y = (SY - r * zh) / zh, h = hash(c, r, s), k = KUG + (0.32 - x * x * 0.5) * 0.34 - (y - 0.5) * 0.1 + (h - 0.5) * 0.12; BL = h; BR = 0; o.sp = 0.05;
+    const n = k > 0.74 ? 3 : k > 0.22 ? 2 : 1; let col = n === 3 ? mixc(c2, c3, 0.55) : n === 2 ? c2 : mulc(c1, 0.92);
+    if (MK > 1 && h < (MK > 2 ? 0.3 : 0.16)) { const d = Math.abs(x) * 1.7, e = y * zh - 0.35 - d * d * 0.35; if (d < 1 && e >= 0 && e < (MK > 2 ? 0.45 : 0.5)) col = mulc(col, n === 1 ? 1.28 : 0.8); }   // einzelnes Blatt: kurzer Bogen
+    o.c = col; return; }
+  if (MK > 2) { const f = blatt(o, X, Y, Z, s), g = korn(SX * 1.2 + 80, SY * 1.6 + 80, s + 2); o.c = mulc(BL > t3 ? c3 : g > 0.5 ? c2 : c1, f < 1 ? (f < 0.7 ? 0.74 : 0.9) : f > 1.1 ? 1.14 : 1); o.sp = 0.05; return; }
   bild(o, X, Y, Z); const zh = MK === 1 ? 3 : 2.5, zw = MK === 1 ? 5 : 4.5, r = Math.floor(SY / zh), q = SX + (r & 1) * zw / 2 + hash(r, 5, s) * 1.5, c = Math.floor(q / zw), y = SY - r * zh, x = q - c * zw, h = hash(c, r, s); BL = h; BR = 0; const rand = (x < 0.99 || x >= zw - 0.99) && y < 0.99;
   o.sp = 0.05; const b = h > t3 ? c3 : h > t2 ? c2 : c1; o.c = rand ? mulc(c1, 0.8) : y < 0.99 ? mulc(b, 1.2) : y >= zh - (MK === 1 ? 1 : 0.75) ? mulc(b, 0.76) : b; }
 /* 57-RUHE << */
@@ -955,7 +1012,7 @@ function doorYHD(m, X0, w, h, y, col) { if (m.K > 2) return doorYF(m, X0, w, h, 
     const hu = Math.round(nu * 0.75), hv = Math.round(nv * 0.45); if (Math.abs(iu - hu) <= 1 && Math.abs(iv - hv) <= 1) { o.c = iu === hu && iv === hv ? mulc(base, 0.5) : C.gold; o.sp = 0.8; o.sh = 40; } });
 }
 // ---------- Lattenzaun HD: einzelne Latten (2 Punkte breit, 1 Punkt Lücke) mit Spitze, zwei Riegel, Pfosten mit Kappe ----------
-function picketHD(m, x0, y0, x1, y1, h, col) { if (m.K > 2) return picketF(m, x0, y0, x1, y1, h, col); const hor = Math.abs(x1 - x0) > Math.abs(y1 - y0), a0 = hor ? Math.min(x0, x1) : Math.min(y0, y1), a1 = hor ? Math.max(x0, x1) : Math.max(y0, y1), pl = hor ? y0 : x0, n = HDR(a1 - a0), nv = HDR(h), r1 = Math.round(nv * 0.3), r2 = Math.round(nv * 0.75);
+function picketHD(m, x0, y0, x1, y1, h, col) { if (RUHE.an) return zPicket(m, x0, y0, x1, y1, h, col); if (m.K > 2) return picketF(m, x0, y0, x1, y1, h, col); const hor = Math.abs(x1 - x0) > Math.abs(y1 - y0), a0 = hor ? Math.min(x0, x1) : Math.min(y0, y1), a1 = hor ? Math.max(x0, x1) : Math.max(y0, y1), pl = hor ? y0 : x0, n = HDR(a1 - a0), nv = HDR(h), r1 = Math.round(nv * 0.3), r2 = Math.round(nv * 0.75);
   for (let iu = 0; iu <= n; iu++) { const k = iu % 3, post = iu <= 1 || iu >= n - 1 || (iu % 24) < 2;
     for (let iv = 0; iv <= nv + 2; iv++) { let f;
       if (post) { if (iv > nv + 2) continue; f = iv === nv + 2 ? 1.1 : (iu % 24 === 0 || iu === 0 || iu === n - 1) ? 0.98 : 0.8; }
@@ -1111,6 +1168,21 @@ function picketF(m, x0, y0, x1, y1, h, col) { const hor = Math.abs(x1 - x0) > Ma
       else if (q >= 4) { if (Math.abs(j - r1) > 1 && Math.abs(j - r2) > 1) continue; k = j === r1 + 1 || j === r2 + 1 ? 0.78 : 0.56; }
       else { const top = nv + (q === 0 || q === 3 ? 1 : 3); if (j > top) continue; k = j === top ? 1.12 : q === 0 ? 1.06 : q === 3 ? 0.7 : 0.97; if ((j === r1 || j === r2) && q === 1) k = 0.62; k *= 0.97 + hash(i, j >> 2, 77) * 0.06; if (j < 2) k *= 0.8; }
       for (const s of [1, -1]) { const o = m.reset(); o.c = mulc(col, k); o.bias = 0.2; o.noH = true; o.fine = true; if (hor) m.put(a0 + i * 0.25, pl, 0.05 + j * 0.25, 0, s, 0); else m.put(pl, a0 + i * 0.25, 0.05 + j * 0.25, s, 0, 0); } } } m.ex--; m.hsOff(); }
+/* 57-KANTE: gezeichnete Zäune. Alle Punkte werden auf dem Bildraster gesetzt: Latten sind aufrecht (beide Spalten gleich hoch), der Zaun läuft in gleichmäßigen 2:1-Stufen. */
+function bildLage(m, X, Y, Z) { X += m.tx || 0; Y += m.ty || 0; const r = m.rot | 0; let q; if (r === 1) { q = X; X = m.FB - Y; Y = q; } else if (r === 2) { X = m.FA - X; Y = m.FB - Y; } else if (r === 3) { q = X; X = Y; Y = m.FA - q; } return [m.K * (m.ox + X - Y), m.K * (m.oy + (X + Y) / 2 - Z)]; }
+// malt je Bildspalte: fn(k = Spalten-Paar, i = Spalte im Paar, a = Lage am Zaun 0…L, setz(z0, z1, Farbfaktor)); z in Einheiten
+function zZeile(m, x0, y0, x1, y1, col, fn) { const K = m.K, hor = Math.abs(x1 - x0) > Math.abs(y1 - y0), a0 = hor ? Math.min(x0, x1) : Math.min(y0, y1), L = Math.abs(hor ? x1 - x0 : y1 - y0), pl = hor ? y0 : x0, n = Math.round(L * K), g = K > 2 ? 4 : 2, hs = K > 2; if (hs) { m.hsOn(); m.ex = (m.ex || 0) + 1; }
+  for (let i = 0; i <= n; i++) { const a = a0 + i / K, X = hor ? a : pl, Y = hor ? pl : a, q = bildLage(m, X, Y, 0), sx = Math.floor(q[0] + 0.25), k = Math.floor(sx / g), d = sx - k * g, q0 = bildLage(m, hor ? a + 1 / K : pl, hor ? pl : a + 1 / K, 0), st = (q0[1] - q[1]) * (q0[0] > q[0] ? 1 : -1), dz = st * d / K, rest = q[1] - st * d, fr = (rest - Math.floor(rest + 0.25)) / K;
+    fn(k, d, i / K, (z0, z1, f) => { const b0 = Math.round(z0 * K), b1 = Math.round(z1 * K); for (let b = b0; b <= b1; b++) for (const s of [1, -1]) { const o = m.reset(); o.c = f === 1 ? col : mulc(col, f); o.bias = 0.2 - 3 * dz - fr; o.noH = true; o.fine = true; m.put(X, Y, b / K + dz + fr + 0.02, hor ? 0 : s, hor ? s : 0, 0); } }, L); }
+  if (hs) { m.ex--; m.hsOff(); } }
+function zPicket(m, x0, y0, x1, y1, h, col) { const K = m.K, g = K > 2 ? 4 : 2, p = 1 / K; zZeile(m, x0, y0, x1, y1, col, (k, d, a, setz, L) => { const ende = a < g * p || a > L - g * p;
+  if (K === 1) { setz(0, h, k & 1 ? 0.8 : 1); return; }   // normal: geschlossenes Band mit Latten-Takt
+  if (ende) { setz(0, h + 1, d < g / 2 ? 1.04 : 0.86); return; }
+  if (k & 1) { setz(h * 0.35, Math.max(h * 0.35 + p, h - 2 * p), 0.66); return; } setz(0, h, d < g / 2 ? 1 : 0.86); }); }
+function zFence(m, pts, h, col, rails) { const K = m.K, p = 1 / K; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; if (Math.abs(a[0] - b[0]) > 0.01 && Math.abs(a[1] - b[1]) > 0.01) return false; }
+  for (let i = 0; i < pts.length - 1; i++) { const A = pts[i], B = pts[i + 1], L0 = Math.abs(A[0] - B[0]) + Math.abs(A[1] - B[1]); if (L0 < 0.4) continue; const n = Math.max(1, Math.round(L0 / 5)), oben = K === 1 ? Math.round(h) : h, dick = K > 1 || oben >= 3 ? 1 - (K > 1 ? p : 0) : 0, zu0 = Math.round(oben * 0.42 * K) / K, zwei = (rails || 2) > 1 && K > 1 && oben - (K > 1 ? 0.5 : 0) - dick - (zu0 + dick / 2) >= 3 * p - 1e-6;
+    zZeile(m, A[0], A[1], B[0], B[1], col, (k, d, a, setz, L) => { const t = a / L * n, q = Math.round(t), w = Math.abs(a - q * L / n); if (w < 0.5 - 1e-3 || (q === 0 && a < 1 - 1e-3) || (q === n && a > L - 1 + 1e-3)) { setz(0, oben + (K > 1 ? 0.5 : 0), K > 1 && d >= (K > 2 ? 2 : 1) ? 0.84 : 1); return; } setz(oben - dick - (K > 1 ? 0.5 : 0), oben - (K > 1 ? 0.5 : 0), 0.93); if (zwei) setz(zu0 - dick / 2, zu0 + dick / 2, 0.8); }); }
+  return true; }
 // Markise: Streifen mit Saum, weiche Falten zwischen den Stangen, gewebter Stoff, Volant mit runden Bögen und Naht
 function awningF(m, f, pl, a0, a1, zt, d, drop, c1, c2, sw) { const L = Math.hypot(d, drop); sw = sw || 2; const st = m.hsOn(), nt = Math.ceil(L / (0.6 * st)), col = A => Math.floor((A - a0 + 1e-4) / sw) % 2 ? c1 : c2;
   for (let i = 0; i <= nt; i++) { const t = i / nt; for (let A = a0; A <= a1 + 1e-6; A += st) { const o = m.reset(), k = ((A - a0) % sw), n = (Math.round(A * 4) + i) & 1; let q = 0.9 + t * 0.15; if (k < 0.24) q *= 0.8; else if (k >= sw - 0.26) q *= 0.93; q *= 0.965 + n * 0.035 + (vnoise(A * 0.55, t * 1.5, 71) - 0.5) * 0.1; if (t < 0.06) q *= 0.75; if (A < a0 + 0.2 || A > a1 - 0.2) q *= 0.85; o.c = mulc(col(A), q); o.bias = 0.45; const z = zt - t * drop; if (f === 'y') m.put(A, pl + t * d, z, 0, drop, d); else m.put(pl + t * d, A, z, drop, 0, d); } }
@@ -1207,7 +1279,7 @@ const hdTag = (rows, s, big, F) => { rows.txt = s; rows.big = !!big; rows.F = F;
 // Schrift punktgenau (1 Schrift-Punkt = 1 feiner Bildpunkt), in den Drehungen 1/2 trägt die Rückseite denselben Schriftzug
 function pixTextHD(m, y, a0, z0, rows, col, glow) { const R2 = hdRows(rows), H = R2.length, yr = y; a0 = Math.round(a0); y = Math.ceil(y - 1e-6); z0 = Math.round(z0);
   const fn = m.K > 2 && !m.rec, R4 = fn ? hdRows4(rows) : null, H4 = 2 * H, frF = q => (((q % 0.5) + 0.5) % 0.5) / 2; if (fn) { m.hsOn(); m.ex = (m.ex || 0) + 1; }   // FEIN
-  const pt = (X, Yp, Z, ny, bi) => { const o = m.reset(); o.c = col; if (glow) o.e = E(col, glow); o.bias = bi || 1.7; o.sp = 0.1; o.fine = true; m.put(X, Yp, Z, 0, ny, 0); };
+  const pt = (X, Yp, Z, ny, bi) => { const o = m.reset(); o.c = col; if (glow) o.e = E(col, glow); o.bias = bi || 1.7; o.sp = 0.1; o.txt = 1; o.fine = true; m.put(X, Yp, Z, 0, ny, 0); };
   if (m.rec) schildMerk(m, 'y', yr, a0 - 0.5, R2[0].length / 2, z0, H / 2);   // SCHILD
   if (!m.rec && (m.rot === 1 || m.rot === 2)) { const Wd = R2[0].length, hi = schildHinten(m, 'y', yr, a0 - 0.5, Wd / 2, z0, H / 2), ok = hi && !hi.alt, yb = ok ? Math.floor(hi.p) : Math.floor(yr + 1e-6) - 1, zb = ok ? Math.round(hi.z) : z0, bi = ok && (hi.R.p = yb, schildBrett(m, 'y', hi, col, SCHILD_BG)) ? 3.2 : 1.7;   /* SCHILD */
     if (fn) { for (let r = 0; r < H4; r++) for (let c = 0; c < 2 * Wd; c++) { if (R4[H4 - 1 - r][2 * Wd - 1 - c] !== '#') continue; const X = a0 - 0.75 + c * 0.25; pt(X, yb, zb - 0.25 + r * 0.25 + frF(m.rot === 1 ? X - yb : -X - yb), -1, bi); } }
@@ -1216,12 +1288,12 @@ function pixTextHD(m, y, a0, z0, rows, col, glow) { const R2 = hdRows(rows), H =
   for (let r = 0; r < H; r++) for (let c = 0; c < R2[r].length; c++) { if (R2[H - 1 - r][c] !== '#') continue; const X = a0 + (c - 1) * 0.5; pt(X, y, z0 + r * 0.5 + (((X + y) % 1) + 1) % 1 / 2, 1); } }
 function bitmapHD(m, f, pl, a0, z0, rows, pal, sc, bias) { sc = sc || 1; const fn = m.K > 2, R2 = fn ? hdRows4(rows) : hdRows(rows), H = R2.length, Wd = Math.max(...R2.map(r => r.length)), s2 = fn ? sc / 4 : sc / 2, rd = fn ? 0.25 : 0.5;   // FEIN
   const F = fn ? (mm, ff, pp, x0, x1, y0, y1, g) => mm.wand(ff, pp, x0, x1, y0, y1, g, 0, 1) : Q; F(m, f, pl, a0, a0 + Wd * s2 - (fn ? 0.5 : rd), z0, z0 + H * s2 - (fn ? 0.5 : rd), (o, u, v) => { const ch = R2[H - 1 - Math.min(H - 1, Math.floor(v / s2 + 1e-6))][Math.min(Wd - 1, Math.floor(u / s2 + 1e-6))]; if (ch === ' ' || ch === undefined) { o.skip = true; return; }
-    const p = pal[ch]; if (!p) { o.skip = true; return; } o.bias = bias === undefined ? 0.5 : bias; if (p.c) { o.c = p.c; if (p.e) o.e = p.e; o.sp = p.sp || 0.1; o.sh = 30; } else o.c = p; }); }
+    const p = pal[ch]; if (!p) { o.skip = true; return; } o.bias = bias === undefined ? 0.5 : bias; if (rows.txt !== undefined) o.txt = 1; if (p.c) { o.c = p.c; if (p.e) o.e = p.e; o.sp = p.sp || 0.1; o.sh = 30; } else o.c = p; }); }
 function hdRows4(rows) { return rows._h4 || (rows._h4 = epx2(hdRows(rows))); }   // FEIN: Buchstaben noch einmal kantengeglättet verdoppelt
 function backTextHD(m, pl, a0, z0, rows, sc, fg, glow) { if (m.rec || (m.rot !== 1 && m.rot !== 2)) return; const fn = m.K > 2, R2 = fn ? hdRows4(rows) : hdRows(rows), H = R2.length, Wd = R2[0].length, s2 = fn ? sc / 4 : sc / 2, o = m.o, rd = m.h5; if (fn) { m.hsOn(); m.ex = (m.ex || 0) + 1; z0 -= 0.25; }
-  for (let u = 0; u <= Wd * s2 - rd + 1e-6; u += rd) for (let vv = 0; vv <= H * s2 - rd + 1e-6; vv += rd) { const ch = R2[H - 1 - Math.min(H - 1, Math.floor(vv / s2 + 1e-6))][Wd - 1 - Math.min(Wd - 1, Math.floor(u / s2 + 1e-6))]; if (ch !== '#') continue; m.reset(); o.c = fg; if (glow) o.e = E(fg, glow); o.bias = 1.2; o.fine = true; m.put(a0 + u, pl, z0 + vv, 0, -1, 0); } if (fn) { m.ex--; m.hsOff(); } }
+  for (let u = 0; u <= Wd * s2 - rd + 1e-6; u += rd) for (let vv = 0; vv <= H * s2 - rd + 1e-6; vv += rd) { const ch = R2[H - 1 - Math.min(H - 1, Math.floor(vv / s2 + 1e-6))][Wd - 1 - Math.min(Wd - 1, Math.floor(u / s2 + 1e-6))]; if (ch !== '#') continue; m.reset(); o.c = fg; if (glow) o.e = E(fg, glow); o.bias = 1.2; o.txt = 1; o.fine = true; m.put(a0 + u, pl, z0 + vv, 0, -1, 0); } if (fn) { m.ex--; m.hsOff(); } }
 // Weitergabe an die Zusatz-Dateien (art-neu.js, art-k2.js, besonder-art.js): dort stehen Kopien der Helfer, die bei Maßstab 2 hierher umleiten
-const HDX = { ruhe: RUHE.an, zLogs, zBlech, zPlanks, zAsph,  on: () => MK > 1, fein: () => MK > 2, blatt, laub: laubF, frucht: fruchtF, kies: feinKies, asph: feinAsph, halme: feinLawn, h4, awning: awningF, faceE: faceEpx, topE: topEpx, rows4: hdRows4, faceF, bl: () => [BL, BL2, BR], face: faceHD, mKlinker: RUHE.an ? zKlinker : hdKlinker, mPutz: RUHE.an ? zPutz : hdPutz, mWasch: RUHE.an ? zWasch : hdWasch, blech: zBlech, mSiding: RUHE.an ? zSiding : hdSiding, mVSiding: RUHE.an ? zVSiding : hdVSiding, win: winHD, door: doorHD, doorY: doorYHD, picket: picketHD, pave: paveHD, lawn: lawnHD, rows: hdRows, tag: hdTag, epx: epx2, pixText: pixTextHD, bitmap: bitmapHD, backText: backTextHD, gutter: gutterHD, flowerBox: flowerBoxHD, FONT6, FONT6N, FONT6W, add6, pixTextN: (m, y, a0, z0, rows, col, glow) => pixText(m, y, a0, z0, rows, col, glow), bitmapN: (m, f, pl, a0, z0, rows, pal, sc, bias) => bitmap(m, f, pl, a0, z0, rows, pal, sc, bias) };   // SCHILD: pixTextN/bitmapN = vollständige Helfer (alle Drehungen) für die Zusatz-Dateien
+const HDX = { ruhe: RUHE.an, zFence, zPicket, zAntenne,  zLogs, zBlech, zPlanks, zAsph,  on: () => MK > 1, fein: () => MK > 2, blatt, laub: laubF, frucht: fruchtF, kies: feinKies, asph: feinAsph, halme: feinLawn, h4, awning: awningF, faceE: faceEpx, topE: topEpx, rows4: hdRows4, faceF, bl: () => [BL, BL2, BR], face: faceHD, mKlinker: RUHE.an ? zKlinker : hdKlinker, mPutz: RUHE.an ? zPutz : hdPutz, mWasch: RUHE.an ? zWasch : hdWasch, blech: zBlech, mSiding: RUHE.an ? zSiding : hdSiding, mVSiding: RUHE.an ? zVSiding : hdVSiding, win: winHD, door: doorHD, doorY: doorYHD, picket: picketHD, pave: paveHD, lawn: lawnHD, rows: hdRows, tag: hdTag, epx: epx2, pixText: pixTextHD, bitmap: bitmapHD, backText: backTextHD, gutter: gutterHD, flowerBox: flowerBoxHD, FONT6, FONT6N, FONT6W, add6, pixTextN: (m, y, a0, z0, rows, col, glow) => pixText(m, y, a0, z0, rows, col, glow), bitmapN: (m, f, pl, a0, z0, rows, pal, sc, bias) => bitmap(m, f, pl, a0, z0, rows, pal, sc, bias) };   // SCHILD: pixTextN/bitmapN = vollständige Helfer (alle Drehungen) für die Zusatz-Dateien
 
 // ---------- Bauteile ----------
 // Fenster: op = { fr, lit, glow, arch, bars (0 keine, 1 senkrecht, 2 Kreuz), sh (Läden-Farbe), box (Blumenkasten), sill, inner(o,u,v), light }
@@ -1233,7 +1305,7 @@ function win(m, f, pl, a, z, w, h, op) {
     if (op.arch && v > h - r) { const d = (u - r) ** 2 + (v - (h - r)) ** 2; if (d > r * r) { o.skip = true; return; } if (d > (r - 0.95) ** 2) { o.c = fr; return; } }
     if (u < 0.9 || v < 0.9 || u > w - 0.9 || v > h - 0.9 || (bars && Math.abs(u - w / 2) < 0.45) || (bars === 2 && Math.abs(v - h * 0.55) < 0.45)) { o.c = fr; return; }
     o.c = op.glass || (v > h * 0.52 ? GLAS_O : (u - 0.9) < (w - 1.8) * 0.45 && v > h * 0.3 ? GLAS_O : GLAS_U); o.sp = 0.9; o.sh = 60; if (lit) o.e = E(glow, lit * (0.95 + hash(Math.floor(u), Math.floor(v), 7) * 0.4));
-    if (op.inner) op.inner(o, u, v);
+    if (op.inner) RUHE.an && MK === 1 ? op.inner(o, Math.floor(u / 2) * 2 + 0.75, Math.floor(v / 2) * 2 + 0.75) /* 57-KANTE: Auslage in 2×2-Klötzen statt Einzelpunkten */ : op.inner(o, u, v);
   });
   if (op.sill !== 0) Q(m, f, pl + 0.8, a - 0.5, a + w + 0.5, z - 1, z - 0.3, o => { o.c = op.sill || P.stein; o.bias = 0.4; });
   if (op.sh) for (const s0 of [a - 2.3, a + w + 0.3]) Q(m, f, pl + 0.5, s0, s0 + 2, z, z + h, (o, u, v) => { o.c = mulc(op.sh, v > h - 0.6 ? 1.25 : (v % 1.5) < 0.5 ? 0.72 : 1.05); o.bias = 0.3; });
@@ -1275,7 +1347,7 @@ function bitmap(m, f, pl, a0, z0, rows, pal, sc, bias) {
   sc = sc || 1; const H = rows.length, Wd = Math.max(...rows.map(r => r.length));
   Q(m, f, pl, a0, a0 + Wd * sc - 0.5, z0, z0 + H * sc - 0.5, (o, u, v) => {
     const ch = rows[H - 1 - Math.min(H - 1, Math.floor(v / sc))][Math.min(Wd - 1, Math.floor(u / sc))]; if (ch === ' ' || ch === undefined) { o.skip = true; return; }
-    const p = pal[ch]; if (!p) { o.skip = true; return; } o.bias = bias === undefined ? 0.5 : bias;
+    const p = pal[ch]; if (!p) { o.skip = true; return; } o.bias = bias === undefined ? 0.5 : bias; if (rows.txt !== undefined) o.txt = 1;
     if (p.c) { o.c = p.c; if (p.e) o.e = p.e; o.sp = p.sp || 0.1; o.sh = 30; } else o.c = p;
   });
 }
@@ -1293,7 +1365,8 @@ function chimney80(m, x0, y0, x1, y1, z0, z1, col, col2) {
   m.box(x0 - 0.5, y0 - 0.5, z1 - 1.2, x1 + 0.5, y1 + 0.5, z1 - 0.4, mFlat(P.betonD));
   m.smoke.push([(x0 + x1) / 2, (y0 + y1) / 2, z1 + 1]);
 }
-function antenna(m, x, y, z, h) {
+function zAntenne(m, x, y, z, h) { const mt = o => { o.c = P.blechD; o.sp = 0.2; }; m.tube([x, y, z], [x, y, z + h], 0.45, mt); for (const [k, l] of [[0.96, 2.5], [0.68, 3.5]]) m.tube([x - l, y, z + h * k], [x + l, y, z + h * k], 0.4, mt); }   /* 57-KANTE: Mast mit zwei klaren Querstäben */
+function antenna(m, x, y, z, h) { if (RUHE.an) return zAntenne(m, x, y, z, h);
   const mt = o => { o.c = P.blech; o.sp = 0.6; o.sh = 30; };
   m.tube([x, y, z], [x, y, z + h], 0.3, mt);
   for (const [k, l] of [[0.95, 2.4], [0.8, 3], [0.65, 3.6]]) m.tube([x - l, y, z + h * k], [x + l, y, z + h * k], 0.25, mt);
@@ -1313,7 +1386,7 @@ function tree0(m, x, y, s, c1, c2, c3, seed, kahl /* 48-FEHLER: Winter */) {
   s = s || 1; m.tube([x, y, 0], [x, y, 9 * s], 1.1 * s, (o, t, k) => { o.c = mulc(C.bark, 0.85 + hash(Math.floor(t * 3), Math.floor(k * 9), 131) * 0.4); });
   for (const [dx, dy, dz, r] of [[0, 0, 15, 6.2], [-3.4, 1.5, 11.5, 4.4], [3.2, -1, 12, 4.6], [0.5, 3.2, 11, 4], [-1, -3, 13, 4.2]]) m.ell(x + dx * s, y + dy * s, dz * s, r * s, r * s, r * s * 0.9, (o, t, p, X, Y, Z) => { if (kahl) { const h = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), (seed || 151) + 7); if (h < 0.6) { o.skip = true; return; } o.c = p < 0.95 && h > 0.74 ? lin('#e6edf4') : mulc(C.bark, 0.85 + h * 0.3); return; } if (MK > 2 || RUHE.an) return laubF(o, X, Y, Z, seed || 151, c1, c2, c3, 0.5, 0.86); const n = KORN(X * 2, Y * 2 + Z * 2, seed || 151); o.c = mulc(n > 0.86 ? c3 : n > 0.5 ? c2 : c1, 0.72 + n * 0.5); o.sp = 0.06; o.dn = [(n - 0.5) * 0.9, (KORN(Z * 2, X * 2, 152) - 0.5) * 0.9, 0]; });
 }
-function fence(m, pts, h, col, rails) {
+function fence(m, pts, h, col, rails) { if (RUHE.an && zFence(m, pts, h, col, rails)) return;
   const w = o => { o.c = col; o.sp = 0.05; };
   for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 4)); for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n; m.box(x - 0.4, y - 0.4, 0, x + 0.4, y + 0.4, h, w); } for (let r = 0; r < (rails || 2); r++) { const z = h * (0.45 + r * 0.4); m.tube([a[0], a[1], z], [b[0], b[1], z], 0.3, w); } }
 }
@@ -2242,7 +2315,7 @@ function ground(X, Y, sx, sy, terr) {
   const w00 = (1 - fu) * (1 - fv), w10 = fu * (1 - fv), w01 = (1 - fu) * fv, w11 = fu * fv;
   const F = k => (t00 === k ? w00 : 0) + (t10 === k ? w10 : 0) + (t01 === k ? w01 : 0) + (t11 === k ? w11 : 0);
   const fw = F(2), fc = F(1), fd = F(3);
-  const n1 = fbm(X * 0.09, Y * 0.09, 201, 3);
+  const n1 = RUHE.an ? fbm(X * 0.07, Y * 0.07, 201, 1) : fbm(X * 0.09, Y * 0.09, 201, 3);   /* 57-KANTE: Ränder von Wegen und Ufern schwingen weit statt auszufransen */
   G.sp = 0.05; G.sh = 8; G.wet = 0; G.kind = 1; G.h = 0;
   const wq = fw + (n1 - 0.5) * 0.3;
   if (wq > 0.5) { // Wasser: Ufer flach und heller, Mitte tief und dunkel
@@ -2254,6 +2327,10 @@ function ground(X, Y, sx, sy, terr) {
   }
   if (wq > 0.4) { // nasses Ufer mit Schilf
     const k = (wq - 0.4) / 0.1, rd = hash(sx, sy >> 1, 247);
+    if (RUHE.an) {   /* 57-KANTE: Ufer in drei ruhigen Bändern, Schilf in Büscheln aus geraden Halmen */
+      G.c = k > 0.72 ? mulc(C.bank, 0.66) : k > 0.3 ? C.bank : mixc(C.g1, C.bank, 0.45); G.h = 0.2; G.wet = k * 0.5; G.sp = 0.15 + k * 0.3; G.sh = 20;
+      const S = X - Y, T = (X + Y) / 2, zc = Math.floor(S / 7), zr = Math.floor(T / 5), hh = hash(zc, zr, 249); if (hh < 0.42) { const a = S - zc * 7 - 1 - hh * 5, b = T - zr * 5 - 0.4, q = Math.floor(a / 1.5), w1 = GK > 1 ? 0.6 : 1, hi = 1 + (q & 1) * 0.9; if (a >= 0 && q < 3 && a - q * 1.5 < w1 && b > 1.9 - hi && b < 4) { G.c = b < 2.7 - hi ? lin('#9a9148') : q === 1 ? C.reed : mulc(C.reed, 0.84); G.h = 1.2; G.wet = 0; } }
+      return G; }
     G.c = mulc(mixc(C.g1, C.bank, k), 0.8 + rd * 0.3); G.h = rd * 0.6; G.wet = k * 0.5; G.sp = 0.15 + k * 0.3; G.sh = 20;
     if (rd > 0.86 - k * 0.2 && (sx & 1)) { G.c = mulc(hash(sx, 5, 248) < 0.5 ? C.reed : lin('#7a7a3a'), 0.9 + rd * 0.3); G.h = 1.2; G.wet = 0; }
     return G;
@@ -2264,12 +2341,13 @@ function ground(X, Y, sx, sy, terr) {
       const cell = 5.2, gx = Math.floor(X / cell), gy = Math.floor(Y / cell);
       let d1 = 1e9, d2 = 1e9, id = 0;
       for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cx = (gx + i + 0.15 + hash(gx + i, gy + j, 221) * 0.7) * cell, cy = (gy + j + 0.15 + hash(gx + i, gy + j, 222) * 0.7) * cell, d = (X - cx) ** 2 + (Y - cy) ** 2; if (d < d1) { d2 = d1; d1 = d; id = hash(gx + i, gy + j, 223); } else if (d < d2) d2 = d; }
-      const e = Math.sqrt(d2) - Math.sqrt(d1), edgeZone = rq < 0.6;
+      const e = Math.sqrt(d2) - Math.sqrt(d1), edgeZone = !RUHE.an && rq < 0.6;
       if (e < 1.0 || (edgeZone && hash(Math.floor(id * 999), 1, 224) < (0.6 - rq) * 6)) {
-        const mo = fbm(X * 0.25, Y * 0.25, 225, 2);
+        const mo = fbm(X * 0.25, Y * 0.25, 225, 2); if (RUHE.an) { G.c = mixc(C.mortar, mo > 0.5 ? C.moss2 : C.moss, mo > 0.45 ? 0.6 : 0.15); G.h = -0.5; G.wet = 0.06; return G; }
         if (GK > 2) { if (e >= 0.62 && !(edgeZone && e >= 1.0)) { G.c = mulc(C.st[(id * 6) | 0], 0.58 + (e - 0.62) * 0.9); G.h = 0; G.sp = 0.1; G.wet = 0.06; return G; } if (edgeZone && e >= 1.0) { G.c = mulc(C.g2, 0.92 * halmeB(sx, sy, 226)); G.h = 0.3; G.wet = 0.06; return G; } }   // FEIN: runde Steinkante, schmale Fuge
         G.c = edgeZone && e >= 1.0 ? mulc(C.g2, 0.8 + hash(sx, sy >> 1, 226) * 0.4) : mixc(C.mortar, mo > 0.5 ? C.moss2 : C.moss, mo > 0.45 ? 0.75 : 0.15); G.h = -0.5;
-      } else { G.c = mulc(C.st[(id * 6) | 0], 0.82 + hash(sx, sy, 227) * 0.2 + Math.min(0.12, e * 0.03)); G.h = Math.min(1.2, e * 0.32); G.sp = 0.12; G.sh = 12; if (GK > 2) { const q = hash(sx, sy, 228), a = vnoise(X * 1.4 + id * 50, Y * 1.4, 229); G.c = mulc(C.st[(id * 6) | 0], (0.86 + Math.min(0.12, e * 0.03) + a * 0.16) * (e < 1.35 ? 0.86 : e < 1.75 ? 1.1 : 1) * (q < 0.04 ? 0.8 : q > 0.97 ? 1.14 : 1)); } }
+      } else if (RUHE.an) { G.c = mulc(C.st[(id * 6) | 0], e < 1.5 ? 0.84 : 0.98); G.h = Math.min(1.2, e * 0.32); G.sp = 0.12; G.sh = 12; }   /* 57-RUHE: Stein flach, dunkler Rand */
+      else { G.c = mulc(C.st[(id * 6) | 0], 0.82 + hash(sx, sy, 227) * 0.2 + Math.min(0.12, e * 0.03)); G.h = Math.min(1.2, e * 0.32); G.sp = 0.12; G.sh = 12; if (GK > 2) { const q = hash(sx, sy, 228), a = vnoise(X * 1.4 + id * 50, Y * 1.4, 229); G.c = mulc(C.st[(id * 6) | 0], (0.86 + Math.min(0.12, e * 0.03) + a * 0.16) * (e < 1.35 ? 0.86 : e < 1.75 ? 1.1 : 1) * (q < 0.04 ? 0.8 : q > 0.97 ? 1.14 : 1)); } }
       if (pud > 0.64) { const k = clamp((pud - 0.64) * 6, 0, 1); G.wet = k; G.c = mulc(G.c, 1 - 0.5 * k); G.sp = 0.25 + k * 0.8; G.sh = 20 + k * 90; if (k > 0.5) G.h = 0; } else G.wet = 0.06;
       return G;
     }
@@ -2401,7 +2479,7 @@ const PAVE = (o, u, v, X, Y) => { if (RUHE.an) return zPave(o, X, Y); if (MK > 1
 const GRAVEL = (o, u, v, X, Y) => { if (RUHE.an || MK > 2) return feinKies(o, X, Y, P.kies, P.kies2, 813); o.c = mulc(KORN(X * 2, Y * 2, 813) > 0.5 ? P.kies : P.kies2, 0.9 + KORN(X * 3, Y * 3, 814) * 0.2); };
 const ASPH = (o, u, v, X, Y) => { if (RUHE.an || MK > 2) return feinAsph(o, X, Y, P.asphalt, 815); o.c = mulc(P.asphalt, 0.9 + KORN(X * 2, Y * 2, 815) * 0.2); };
 // Zaun mit Tor-Lücke an der Vorderkante (y) bzw. durchgehend an den anderen Kanten
-function picket(m, x0, y0, x1, y1, h, col) { if (m.K > 1) return picketHD(m, x0, y0, x1, y1, h, col); const hor = Math.abs(x1 - x0) > Math.abs(y1 - y0), L = hor ? x1 - x0 : y1 - y0; const n = Math.max(1, Math.round(L / 3)); for (let k = 0; k <= n; k++) { const x = hor ? x0 + L * k / n : x0, y = hor ? y0 : y0 + L * k / n; m.box(x - 0.4, y - 0.4, 0, x + 0.4, y + 0.4, h, o => { o.c = col; }); } const r = o => { o.c = mulc(col, 0.88); }; m.tube([x0, y0, h * 0.7], [x1, y1, h * 0.7], 0.3, r); }
+function picket(m, x0, y0, x1, y1, h, col) { if (m.K > 1 || RUHE.an) return picketHD(m, x0, y0, x1, y1, h, col); const hor = Math.abs(x1 - x0) > Math.abs(y1 - y0), L = hor ? x1 - x0 : y1 - y0; const n = Math.max(1, Math.round(L / 3)); for (let k = 0; k <= n; k++) { const x = hor ? x0 + L * k / n : x0, y = hor ? y0 : y0 + L * k / n; m.box(x - 0.4, y - 0.4, 0, x + 0.4, y + 0.4, h, o => { o.c = col; }); } const r = o => { o.c = mulc(col, 0.88); }; m.tube([x0, y0, h * 0.7], [x1, y1, h * 0.7], 0.3, r); }
 function frontFence(m, W, H, gx, gw, kind, col) {   // vorne und rechts niedrig (verdeckt nichts), hinten und links höher
   const f = (a, b, c, d) => kind === 'hecke' ? hedge(m, Math.min(a, c) - 0.6, Math.min(b, d) - 0.6, Math.max(a, c) + 0.6, Math.max(b, d) + 0.6, 2.4, 820 + a + b) : kind === 'draht' ? fence(m, [[a, b], [c, d]], 3.2, P.blechD, 3) : picket(m, a, b, c, d, 2, col || P.weiss);
   if (gx - gw / 2 > 1.6) f(0.9, H - 0.9, gx - gw / 2, H - 0.9); if (gx + gw / 2 < W - 1.6) f(gx + gw / 2, H - 0.9, W - 0.9, H - 0.9); f(W - 0.9, 0.9, W - 0.9, H - 0.9);
@@ -2463,7 +2541,7 @@ let SCHILD_BG = null, SCHILD_AUS = 0, SCHILD_FEST = 0;   // SCHILD_FEST: Rückse
 // gerasterte Rückseiten-Schrift (Y-Wand: Drehung 1/2, X-Wand: Drehung 2/3)
 function schildRaster(m, f, h, a0, rows, sc, fg, em) { if (m.K === 1 && sc > 0.7 && sc < 1.3) sc = 1;   /* normal: fast-1:1-Schrift punktgenau statt verwaschen */ const fn = m.K > 2, rd = m.h5, R = fn ? hdRows4(rows) : m.K > 1 ? hdRows(rows) : rows, s2 = fn ? sc / 4 : m.K > 1 ? sc / 2 : sc, H = R.length, Wd = Math.max(...R.map(r => r.length)), o = m.o, bi = h.R.brett ? 3.2 : 1.2; if (sc === 1) a0 += schildAus(m, f === 'y', h.p, a0);
   if (fn) { m.hsOn(); m.ex = (m.ex || 0) + 1; }
-  for (let u = 0; u <= Wd * s2 - rd + 1e-6; u += rd) for (let vv = 0; vv <= H * s2 - rd + 1e-6; vv += rd) { const c = Math.min(Wd - 1, Math.floor(u / s2 + 1e-6)), ch = R[H - 1 - Math.min(H - 1, Math.floor(vv / s2 + 1e-6))][f === 'y' ? Wd - 1 - c : c]; if (ch !== '#') continue; m.reset(); o.c = fg; if (em) o.e = em; o.bias = bi; o.sp = 0.1; o.fine = m.K > 1; if (f === 'y') m.put(a0 + u, h.p, h.z + vv, 0, -1, 0); else m.put(h.p, a0 + u, h.z + vv, -1, 0, 0); } if (fn) { m.ex--; m.hsOff(); } }
+  for (let u = 0; u <= Wd * s2 - rd + 1e-6; u += rd) for (let vv = 0; vv <= H * s2 - rd + 1e-6; vv += rd) { const c = Math.min(Wd - 1, Math.floor(u / s2 + 1e-6)), ch = R[H - 1 - Math.min(H - 1, Math.floor(vv / s2 + 1e-6))][f === 'y' ? Wd - 1 - c : c]; if (ch !== '#') continue; m.reset(); o.c = fg; if (em) o.e = em; o.bias = bi; o.sp = 0.1; o.txt = 1; o.fine = m.K > 1; if (f === 'y') m.put(a0 + u, h.p, h.z + vv, 0, -1, 0); else m.put(h.p, a0 + u, h.z + vv, -1, 0, 0); } if (fn) { m.ex--; m.hsOff(); } }
 function schildAuto(m, f, pl, a0, z0, rows, pal, sc) { if (SCHILD_AUS || rows.txt === undefined) return; const p = pal['#']; if (!p) return; const w = rows[0].length * sc, hh = rows.length * sc; if (m.rec) return schildMerk(m, f, pl, a0, w, z0, hh);
   if (!m.recS || (m.K > 1 && SCHILD_HD_AUS.has(String(m.sid).replace(/\d+$/, '')))) return; const fg = p.c || p, h = schildHinten(m, f, pl, a0, w, z0, hh, 1); if (!h) return;
   schildBrett(m, f, h, fg, SCHILD_BG); schildRaster(m, f, h, a0, rows, sc, fg, p.e || null); }
@@ -2471,7 +2549,7 @@ function schildAuto(m, f, pl, a0, z0, rows, pal, sc) { if (SCHILD_AUS || rows.tx
 function textRows(s, big) { const F = big ? FONT7 : FONT, n = big ? 7 : 5, r = Array(n).fill(''); for (const ch of s) { const g = F[ch] || F[' ']; for (let i = 0; i < n; i++) r[i] += g[i] + ' '; } return hdTag(MIR ? r.map(x => [...x].reverse().join('')) : r, s, big, F); }
 const textW = (s, big) => textRows(s, big)[0].length;
 // In den Drehungen 1 und 2 sieht man Schilder von hinten: dort trägt die Rückseite denselben Schriftzug (nicht gespiegelt lesbar).
-function backText(m, pl, a0, z0, rows, sc, fg, glow) { if (m.rec) return schildMerk(m, 'y', pl + 1.2, a0, rows[0].length * sc, z0, rows.length * sc); if (m.rot !== 1 && m.rot !== 2) return; { const h = schildHinten(m, 'y', pl + 1.2, a0, rows[0].length * sc, z0, rows.length * sc); if (h && !h.alt) { schildBrett(m, 'y', h, fg, SCHILD_BG); schildRaster(m, 'y', h, a0, rows, sc, fg, glow ? E(fg, glow) : null); return; } }   /* SCHILD */ if (m.K > 1) return backTextHD(m, pl, a0, z0, rows, sc, fg, glow); const H = rows.length, Wd = rows[0].length, o = m.o; for (let u = 0; u <= Wd * sc - 0.5 + 1e-6; u += m.h5) for (let vv = 0; vv <= H * sc - 0.5 + 1e-6; vv += m.h5) { const ch = rows[H - 1 - Math.min(H - 1, Math.floor(vv / sc))][Wd - 1 - Math.min(Wd - 1, Math.floor(u / sc))]; if (ch !== '#') continue; m.reset(); o.c = fg; if (glow) o.e = E(fg, glow); o.bias = 1.2; m.put(a0 + u, pl, z0 + vv, 0, -1, 0); } }
+function backText(m, pl, a0, z0, rows, sc, fg, glow) { if (m.rec) return schildMerk(m, 'y', pl + 1.2, a0, rows[0].length * sc, z0, rows.length * sc); if (m.rot !== 1 && m.rot !== 2) return; { const h = schildHinten(m, 'y', pl + 1.2, a0, rows[0].length * sc, z0, rows.length * sc); if (h && !h.alt) { schildBrett(m, 'y', h, fg, SCHILD_BG); schildRaster(m, 'y', h, a0, rows, sc, fg, glow ? E(fg, glow) : null); return; } }   /* SCHILD */ if (m.K > 1) return backTextHD(m, pl, a0, z0, rows, sc, fg, glow); const H = rows.length, Wd = rows[0].length, o = m.o; for (let u = 0; u <= Wd * sc - 0.5 + 1e-6; u += m.h5) for (let vv = 0; vv <= H * sc - 0.5 + 1e-6; vv += m.h5) { const ch = rows[H - 1 - Math.min(H - 1, Math.floor(vv / sc))][Wd - 1 - Math.min(Wd - 1, Math.floor(u / sc))]; if (ch !== '#') continue; m.reset(); o.c = fg; if (glow) o.e = E(fg, glow); o.bias = 1.2; o.txt = 1; m.put(a0 + u, pl, z0 + vv, 0, -1, 0); } }
 function signBoard(m, f, pl, a0, z0, txt, sc, bg, fg, glow, big) { const rows = textRows(txt, big), w = rows[0].length * sc + 1.2, h = rows.length * sc + 1.6; const px = f === 'y' && sc === 1; SCHILD_BG = bg; SCHILD_AUS = f === 'y' ? 1 : 0; try { signBoard0(m, f, pl, a0, z0, sc, bg, fg, glow, rows, w, h, px); } finally { SCHILD_BG = null; SCHILD_AUS = 0; } return w; }   // SCHILD: Brettfarbe für die Rückwand-Kopie
 function signBoard0(m, f, pl, a0, z0, sc, bg, fg, glow, rows, w, h, px) { if (f === 'y' && !px) backText(m, pl - 1.2, a0 + 0.3, z0 + 0.9, rows, sc, fg, glow); Q(m, f, pl, a0, a0 + w, z0, z0 + h, (o, u, vv) => { o.c = bg; o.bias = 0.35; if (glow) o.e = E(bg, glow * 0.4); if (m.K > 1) { if (u < 0.25 || vv < 0.25 || u > w - 0.7 || vv > h - 0.7) o.c = mulc(bg, 0.62); else if (vv > h - 1.2) o.c = mulc(bg, 1.16); } }); if (px) pixText(m, pl, a0 + 0.9, z0 + 0.9, rows, fg, glow); else bitmap(m, f, pl + 0.15, a0 + 0.9, z0 + 0.9, rows, { '#': glow ? { c: fg, e: E(fg, glow) } : fg }, sc, 0.5); return w; }   // Schrift pixelgenau (jeder Buchstabe klar), nur skalierte Schilder über die alte Rasterung
 // ---------- Garten-Dinge, die sich Bewohner selbst hinstellen (Feld x0,y0 … x1,y1) ----------
@@ -3159,8 +3237,8 @@ const F4 = t => { const r = ['', '', '', '', '']; for (const ch of t) { const g 
 function pixText(m, y, a0, z0, rows, col, glow) { if (m.K > 1) return pixTextHD(m, y, a0, z0, rows, col, glow); const H = rows.length, yr = y; a0 = Math.round(a0); y = Math.ceil(y - 1e-6); z0 = Math.round(z0); const gm = gMid(rows);   // POLISH: jeder Buchstabe aufrecht (Treppe je Buchstabe statt je Spalte – sonst las sich O wie D)
   if (m.rec) schildMerk(m, 'y', yr, a0, rows[0].length, z0, H);   // SCHILD
   if (!m.rec && (m.rot === 1 || m.rot === 2)) { const Wd = rows[0].length, hi = schildHinten(m, 'y', yr, a0, Wd, z0, H), ok = hi && !hi.alt, yb = ok ? hi.p : Math.floor(yr + 1e-6) - 1, zb = ok ? Math.round(hi.z) : z0, bi = ok && schildBrett(m, 'y', hi, col, SCHILD_BG) ? 3.2 : 1.7;   /* SCHILD: Rückseite an Tafel-Rückseite / Rückwand / hinter dem Verdecker; je Buchstabe aufrecht (Vorzeichen war vertauscht → Schrift lag schief) */
-    for (let r = 0; r < H; r++) for (let c = 0; c < Wd; c++) { if (rows[H - 1 - r][Wd - 1 - c] !== '#') continue; const X = a0 + c, o = m.reset(), fr = (X - a0 - (Wd - 1 - gm[Wd - 1 - c])) / 2; o.c = col; if (glow) o.e = E(col, glow); o.bias = bi; o.sp = 0.1; m.put(X, yb, zb + r + (m.rot === 1 ? fr : -fr), 0, -1, 0); } }
-  for (let r = 0; r < H; r++) for (let c = 0; c < rows[r].length; c++) { if (rows[H - 1 - r][c] !== '#') continue; const X = a0 + c, o = m.reset(); o.c = col; if (glow) o.e = E(col, glow); o.bias = 1.7; o.sp = 0.1; m.put(X, y, z0 + r + (m.rot === 3 ? gm[c] - c : c - gm[c]) / 2, 0, 1, 0); } }   // SCHILD: Drehung 3 – Wand läuft am Bildschirm aufwärts, Treppe je Buchstabe andersherum
+    for (let r = 0; r < H; r++) for (let c = 0; c < Wd; c++) { if (rows[H - 1 - r][Wd - 1 - c] !== '#') continue; const X = a0 + c, o = m.reset(), fr = (X - a0 - (Wd - 1 - gm[Wd - 1 - c])) / 2; o.c = col; if (glow) o.e = E(col, glow); o.bias = bi; o.sp = 0.1; o.txt = 1; m.put(X, yb, zb + r + (m.rot === 1 ? fr : -fr), 0, -1, 0); } }
+  for (let r = 0; r < H; r++) for (let c = 0; c < rows[r].length; c++) { if (rows[H - 1 - r][c] !== '#') continue; const X = a0 + c, o = m.reset(); o.c = col; if (glow) o.e = E(col, glow); o.bias = 1.7; o.sp = 0.1; o.txt = 1; m.put(X, y, z0 + r + (m.rot === 3 ? gm[c] - c : c - gm[c]) / 2, 0, 1, 0); } }   // SCHILD: Drehung 3 – Wand läuft am Bildschirm aufwärts, Treppe je Buchstabe andersherum
 function gMid(rows) { if (rows._gm) return rows._gm; const Wd = Math.max(...rows.map(r => r.length)), on = c => rows.some(r => r[c] === '#'), gm = new Array(Wd).fill(0); let c = 0; while (c < Wd) { if (!on(c)) { gm[c] = c; c++; continue; } let e = c; while (e + 1 < Wd && on(e + 1)) e++; for (let k = c; k <= e; k++) gm[k] = (c + e) / 2; c = e + 1; } rows._gm = gm; return gm; }   // POLISH: Mitte des Buchstabens je Spalte
 // ---------- Bank „Fogwick Savings“ (Grundstück 2×2): kleine Sparkasse → Bankfiliale → Bankhaus → großes Bankhaus mit Uhr ----------
 function savingsPlot(lv) { return (m, v) => {

@@ -47,7 +47,7 @@ function B(m, x0, y0, z0, x1, y1, z1, side, top) { m.box(x0, y0, z0, x1, y1, z1,
     for (let Y = y0; Y <= y1 + 1e-6; Y += m.h5) for (let Z = z0; Z <= z1 + 1e-6; Z += m.h5) { const o = m.reset(); side(o, Y - y0, Z - z0, x0, Y, Z, 'x'); m.put(x0, Y, Z, -1, 0, 0); } m.ex--; } }
 const holz = (c, s, hor) => (o, u, v) => { planks(o, u, v, s, hor); o.c = mulc(mixc(o.c, c, 0.75), 1.05); };
 const lack = (c, k) => o => { o.c = c; o.sp = k == null ? 0.35 : k; o.sh = 26; };
-const laubM = (c1, c2, c3, s) => (o, t, p, X, Y, Z) => { if (K.hd.fein()) { K.hd.laub(o, X, Y, Z, s, c1, c2, c3, 0.45, 0.84); if (p < 1.2) o.c = mulc(o.c, 1.08); return; } const n = KORN(X * 2, Y * 2 + Z * 2, s), n2 = KORN(Z * 2, X * 2 + Y, s + 1);
+const laubM = (c1, c2, c3, s) => (o, t, p, X, Y, Z) => { if (K.hd.fein() || K.hd.ruhe) { K.hd.laub(o, X, Y, Z, s, c1, c2, c3, 0.45, 0.84); if (K.hd.ruhe) return; if (p < 1.2) o.c = mulc(o.c, 1.08); return; } const n = KORN(X * 2, Y * 2 + Z * 2, s), n2 = KORN(Z * 2, X * 2 + Y, s + 1);
   o.c = mulc(n > 0.84 ? c3 : n > 0.45 ? c2 : c1, 0.72 + n2 * 0.34 + clamp(p < 1.2 ? 0.14 : 0, 0, 1)); o.sp = 0.06; o.dn = [(n - 0.5) * 0.9, (n2 - 0.5) * 0.9, 0]; };
 function blume(m, x, y, z, c, r) { r = r || 0.6; m.ell(x, y, z, r, r, r * 0.9, (o, t, p) => { o.c = p < 1.25 ? c : P.laub; o.sp = 0.12; }); }
 function tuff(m, x, y, s, n) { for (let k = 0; k < (n || 4); k++) { const a = k * 2.4 + s, r = 0.5 + (k % 3) * 0.45; blume(m, x + Math.cos(a) * r, y + Math.sin(a) * r, 1 + (k % 2) * 0.4, pick(s + k, BLUETE), 0.55); } }

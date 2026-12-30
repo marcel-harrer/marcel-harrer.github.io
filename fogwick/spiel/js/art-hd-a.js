@@ -45,9 +45,9 @@ function dot(m, f, pl, A, Z, set) { const ya = f === 'y' || f === 'b', X = ya ? 
 const snapPl = (f, pl) => f === 'y' || f === 'x' ? Math.ceil(pl * 2 - 1e-6) / 2 : Math.floor(pl * 2 + 1e-6) / 2, snapZ = (m, z) => m.K > 1 ? Math.round(z * 2) / 2 : Math.round(z), snapA = a => Math.round(a * 2) / 2, tBias = m => m.K > 1 ? 1.5 : 2.2;
 // Schrift: size 1 = 3×5 Einheiten je Buchstabe (HD 6×10 Punkte), size 2 = doppelt. a = kleinste Weltkoordinate des Schriftzugs. op: glow, bias, hot
 function T(m, f, pl, a, z, str, col, op) { op = op || {}; if (!vis(m, f)) return; const size = op.size || 1, hd = m.K > 1, fe = m.K > 2, res = size * (fe ? 4 : hd ? 2 : 1), cell = fe ? 0.25 : hd ? 0.5 : 1, cE = hd ? 0.5 : 1, Wd = tw(str, size), fw = f === 'y' || f === 'l', glow = op.glow, hot = glow ? mixc(col, W1, op.hot === undefined ? 0.4 : op.hot) : col; pl = snapPl(f, pl); z = snapZ(m, z); a = snapA(a);
-  let c0 = 0; for (const ch of str) { const g = glyph(ch, res), off = g.off || 0, gw = g[0].length - 2 * off, H = g.length; for (let r = 0; r < H; r++) for (let c = -off; c < gw + off; c++) { if (g[H - 1 - r][c + off] !== '#') continue; const u = (c0 + c) * cell; dot(m, f, pl, fw ? a + u : a + Wd - cE - u, z + r * cell, o => { o.c = hot; if (glow) o.e = E(col, glow); o.bias = Math.max(op.bias || 0, tBias(m)); o.sp = 0.1; }); } c0 += gw + res; } }
+  let c0 = 0; for (const ch of str) { const g = glyph(ch, res), off = g.off || 0, gw = g[0].length - 2 * off, H = g.length; for (let r = 0; r < H; r++) for (let c = -off; c < gw + off; c++) { if (g[H - 1 - r][c + off] !== '#') continue; const u = (c0 + c) * cell; dot(m, f, pl, fw ? a + u : a + Wd - cE - u, z + r * cell, o => { o.c = hot; if (glow) o.e = E(col, glow); o.bias = Math.max(op.bias || 0, tBias(m)); o.sp = 0.1; o.txt = 1; }); } c0 += gw + res; } }
 // winzige Schrift (nur HD lesbar: 3×5 Punkte je Zeichen); normal: kleine Leuchtstriche wie eine Anzeige
-function Tt(m, f, pl, a, z, str, col, glow, bias) { if (!vis(m, f)) return; const hd = m.K > 1, fw = f === 'y' || f === 'l', Wd = tw(str, 1) * 0.5, set = o => { o.c = glow ? mixc(col, W1, 0.3) : col; if (glow) o.e = E(col, glow); o.bias = Math.max(bias || 0, tBias(m)); }; pl = snapPl(f, pl); z = snapZ(m, z); a = snapA(a);
+function Tt(m, f, pl, a, z, str, col, glow, bias) { if (!vis(m, f)) return; const hd = m.K > 1, fw = f === 'y' || f === 'l', Wd = tw(str, 1) * 0.5, set = o => { o.c = glow ? mixc(col, W1, 0.3) : col; if (glow) o.e = E(col, glow); o.bias = Math.max(bias || 0, tBias(m)); o.txt = 1; }; pl = snapPl(f, pl); z = snapZ(m, z); a = snapA(a);
   let c0 = 0; for (const ch of str) { const g = F3[ch] || F3[' '], gw = g[0].length;
     if (m.K > 2) { const g2 = glyph3(ch); for (let r = 0; r < 10; r++) for (let c = 0; c < gw * 2; c++) if (g2[9 - r][c] === '#') { const u = c0 * 0.5 + c * 0.25; dot(m, f, pl, fw ? a + u : a + Wd - 0.5 - u, z + r * 0.25, set); } }   // FEIN
     else if (hd) { for (let r = 0; r < 5; r++) for (let c = 0; c < gw; c++) if (g[4 - r][c] === '#') { const u = (c0 + c) * 0.5; dot(m, f, pl, fw ? a + u : a + Wd - 0.5 - u, z + r * 0.5, set); } }
@@ -68,7 +68,7 @@ function WIN(m, f, pl, a, z, w, h, op) { op = op || {}; const t = px(m), fr = op
     if ((mx && u > t && (u % mx) < t - 1e-6) || (my && v >= my - 1e-6 && v < my + t - 1e-6)) { o.c = mulc(fr, 0.92); if (m.K > 2) o.c = mulc(fr, mx && u > t && (u % mx) < t - 1e-6 ? ((u % mx) < 0.24 ? 1.04 : 0.76) : (v - my < 0.24 ? 0.76 : 1.04)); o.sp = op.frsp || 0.1; return; }
     let c = mixc(GLU, GLO, Math.min(1, v / h * 1.1)); const dg = (((u + v) * 2 + sd) % 13 + 13) % 13; if (dg < 2 && v > t * 2) c = mixc(c, HIGL, dg < 1 ? 0.34 : 0.18);
     if (m.K > 2 && (u < t + 0.24 || v > h - t - 0.24)) c = mulc(c, 0.55); o.c = op.glass || c; o.sp = 0.9; o.sh = 60; if (lit) o.e = E(glow, lit * (0.9 + hash(Math.floor(u), Math.floor(v), sd) * 0.25));
-    if (op.inner) op.inner(o, u - t, v - t, w - 2 * t, h - 2 * t);
+    if (op.inner) HD.ruhe && m.K === 1 ? op.inner(o, Math.floor((u - t) / 2) * 2 + 0.75, Math.floor((v - t) / 2) * 2 + 0.75, w - 2 * t, h - 2 * t) : op.inner(o, u - t, v - t, w - 2 * t, h - 2 * t);
   }, 0.25);
   if (op.sill) F(m, f, PL(f, pl, 0.5), a - 0.5, a + w + 0.5, z - 1, z - 0.5, (o, u, v) => { o.c = mulc(op.sill, v > 0.2 ? 1.1 : 0.85); }, 0.3);
   if (op.light) LIGHT(m, f, pl, a + w / 2, z + h / 2, 4, op.lr || 40, glow, op.light, 'win'); }
@@ -156,6 +156,9 @@ const reg = (id, fw, fh, tops, fn, one) => tops.forEach((t, i) => def(i || one ?
 
 // ---------- Tankstelle „Valley Fuel“ (2×2): Zapfinsel → mit Laden und Blumen → mit Lichterkette → Großtankstelle mit Werkstatt-Tor ----------
 const VA = (f, lo, hi, uoff, Wd) => (f === 'y' || f === 'l') ? lo + uoff : hi - uoff - Wd;
+// 57-SCHILD: Wort passt nicht auf die Fläche -> ein kleines Zeichen (Eintrittskarte bzw. Herz) statt abgeschnittener Schrift
+const ZKARTE = ['#####', '## ##', '#####'], ZHERZ = ['# #', '###', ' # '];
+function ZEICHEN(m, f, pl, a0, a1, z, s, col, glow, bias) { const R = s === 'TICKETS' && a1 - a0 >= 5.4 ? ZKARTE : ZHERZ, w = R[0].length; if (a1 - a0 < w) return; BMP(m, f, pl, Math.round(((a0 + a1) / 2 - w / 2) * 2) / 2, z, R, { '#': glow ? { c: col, e: E(col, glow) } : { c: col } }, bias || 1.2); }
 const ttw = (m, s) => m.K > 1 ? tw(s, 1) * 0.5 : Math.ceil(tw(s, 1) * 0.5);
 const shelf = cols => (o, u, v, w, h) => { const r = ((v % 2.5) + 2.5) % 2.5; if (r < 0.5) { o.c = mulc(P.blechD, 0.8); o.e = null; return; } if (r > 2) return; const c = pick(Math.floor(u / 1) * 7 + Math.floor(v / 2.5) * 3 + Math.floor(hash(Math.floor(u), Math.floor(v / 2.5), 77) * 5), cols); o.c = c; o.e = E(c, 0.5); o.sp = 0.2; };
 function tyres(m, x, y, n) { for (let k = 0; k < n; k++) CYL(m, x, y, 2, k * 1.5, k * 1.5 + 1.3, (o, u) => { o.c = mulc(TYRE, (Math.floor(u * 1.5) % 2) ? 1.25 : 0.95); }, (o, dx, dy) => { const d = Math.hypot(dx, dy); o.c = d < 0.9 ? DARK : d < 1.3 ? mulc(P.blechD, 0.8) : mulc(TYRE, 1.15); }); }
@@ -457,7 +460,7 @@ reg('cine', 3, 2, [80, 92, 100, 112], (m, v, lv) => {
     B(m, 18.5, 26.5, 0, 24.5, 30.5, 6.5, (o, u, vv, w, h, f) => { mVSid(P.creme, 1103, 1.5)(o, u, vv); if (f === 'b' && vv > 3.5 && vv < 5.5 && Math.abs(u - w / 2) < 1.2) { o.c = P.kalt; o.e = E(P.kalt, 2.4); } if (f === 'y' && u > 2 && u < 4.4 && vv < 5.4) o.c = vv > 2.4 && vv < 3 && u > 3.6 ? P.gold : P.braunD; }, o => { o.c = P.blechD; }); m.light(21.5, 25, 5, 24, P.kalt, 0.6, 'lamp');
     const bx0 = 39.5, bx1 = 46.5, by0 = 19, by1 = 27; B(m, bx0, by0, 0, bx1, by1, 8.5, (o, u, vv, w, h) => { mVSid(rc, 1111, 1.5)(o, u, vv); if (vv > h - 1) o.c = P.weiss; }, 0); FLAT(m, bx0, by0, bx1, by1, 8.5, 0.8, rKies(P.kies2, 1112), P.weiss);
     WIN(m, 'y', by1, bx0 + 1, 3.2, 5, 3.6, { fr: P.weiss, light: 0.8, inner: (o, u, vv) => { if (vv < 1.2) { o.c = pick(Math.floor(u / 0.8), [P.gelb, P.rot, P.weiss]); o.e = E(o.c, 0.6); } } }); AWN(m, 'y', by1, bx0, bx1, 8.4, 2.2, 1, rc, P.weiss, 1.5); WIN(m, 'l', bx0, by0 + 1.5, 3.2, 4, 3.6, { fr: P.weiss, lit: 0.9 }); DOOR(m, 'b', by0, bx0 + 2, 3.4, 7.4, { col: mulc(rc, 0.7), fr: P.weiss });
-    for (const f of 'y') { const s = 'TICKETS', Wt = ttw(m, s); Tt(m, f, by1, bx0 + (7 - Wt) / 2, m.K > 1 ? 0.5 : 1, s, P.weiss, 0, 1.2); }
+    for (const f of 'y') { const s = 'TICKETS', Wt = ttw(m, s); (HD.ruhe ? (mm, ff, pp, aa, zz, ss, cc) => ZEICHEN(mm, ff, pp, bx0, bx0 + 7, 0.5, ss, cc, 0, 1.2) : Tt)(m, f, by1, bx0 + (7 - Wt) / 2, m.K > 1 ? 0.5 : 1, s, P.weiss, 0, 1.2); }
     // Popcorn-Becher auf dem Dach
     m.cone(43, 23, 1.3, 1.9, 9.3, 3.6, (o, t) => { o.c = Math.floor(((t % 6.2832) + 6.2832) % 6.2832 / 6.2832 * 8) % 2 ? P.rot : P.weiss; }); m.ell(43, 23, 13.4, 2.1, 2.1, 1.5, (o, t, p, X, Y, Z) => { const n = KORN(X * 2, Y * 2 + Z * 2, 1113); o.c = mulc(n > 0.7 ? P.gelb : P.creme, 0.9 + n * 0.15); o.e = E(P.warm, 0.15); });
     // Schranke an der Einfahrt
@@ -666,6 +669,6 @@ reg('minigolf', 3, 2, [80, 80, 84, 92], (m, v, lv) => {
   m.door = [39 / 16, 12.5 / 16];
 });
 
-WART.K2.HDA = { F, TOP, G, B, CYL, T, Tt, BMP, WIN, DOOR, AWN, NEON, TUBE, LAMP, CHAIN, TUB, BED, HEDGE, BUSH, TREE, BENCH, BIN, PARASOL, TABLE, FLAG, CAR, BIKE, SHED, STAND, DISCY, GABLE, ARCHWIN, BARREL, FENCE, FLAT, LIGHT, gAsph, gBet, gLawn, gKies, gTile, mPutz, mSiding, mVSid, mKlink, rKies, mLeaf, VA, ttw, tw, vis, FXY, PL, NRM, H2, px, fnOf, tyres, drum, BLOOM, GLO, GLU, HIGL, NAVY, TYRE, TERRA, DARK, W1 };   /* 32-NEU: Werkzeug für js/art-neu32.js (Getränkemarkt, Brauerei, Gärtnerei, Imkerei) */
+WART.K2.HDA = { ZEICHEN, F, TOP, G, B, CYL, T, Tt, BMP, WIN, DOOR, AWN, NEON, TUBE, LAMP, CHAIN, TUB, BED, HEDGE, BUSH, TREE, BENCH, BIN, PARASOL, TABLE, FLAG, CAR, BIKE, SHED, STAND, DISCY, GABLE, ARCHWIN, BARREL, FENCE, FLAT, LIGHT, gAsph, gBet, gLawn, gKies, gTile, mPutz, mSiding, mVSid, mKlink, rKies, mLeaf, VA, ttw, tw, vis, FXY, PL, NRM, H2, px, fnOf, tyres, drum, BLOOM, GLO, GLU, HIGL, NAVY, TYRE, TERRA, DARK, W1 };   /* 32-NEU: Werkzeug für js/art-neu32.js (Getränkemarkt, Brauerei, Gärtnerei, Imkerei) */
 
 })();

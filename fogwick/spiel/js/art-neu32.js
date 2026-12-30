@@ -19,17 +19,17 @@ const HONIG = lin('#e8a62a'), HONIGD = lin('#b8741a'), HONIGH = lin('#ffd36a'), 
   TOM = lin('#d8402a'), MOEHRE = lin('#e8822a'), KUPF = lin('#c8763c'), KUPFD = lin('#8a4a24'), STAHL = lin('#c8d0d6'), BIER = lin('#e0a028'), KRONE = lin('#d8b048');
 const ZZ = m => m.K > 1 ? 0.5 : 1;   // ein Bildpunkt (Schritt der feinen Bauteile)
 // Text mittig auf einer Fläche (a0…a1 = Weltbereich), beidseitig nutzbar
-function TC(m, f, pl, a0, a1, z, s, col, op) { const w = tw(s, (op && op.size) || 1); T(m, f, pl, (a0 + a1) / 2 - w / 2, z, s, col, op); }
-function TCt(m, f, pl, a0, a1, z, s, col, glow, bias) { const w = ttw(m, s); Tt(m, f, pl, Math.round(((a0 + a1) / 2 - w / 2) * 2) / 2, z, s, col, glow, bias); }
+function TC(m, f, pl, a0, a1, z, s, col, op) { const w = tw(s, (op && op.size) || 1); if (WART.K2.hd.ruhe && w > a1 - a0 + 0.3) return TCt(m, f, pl, a0, a1, z + ((op && op.size) || 1) * 1.2, s, col, (op && op.glow) || 0, op && op.bias);   /* 57-SCHILD: passt nicht -> kleine Schrift -> Zeichen */  T(m, f, pl, (a0 + a1) / 2 - w / 2, z, s, col, op); }
+function TCt(m, f, pl, a0, a1, z, s, col, glow, bias) { const w = ttw(m, s); if (WART.K2.hd.ruhe && w > a1 - a0 + 0.3) return WART.K2.HDA.ZEICHEN(m, f, pl, a0, a1, z, s, col, glow, bias);  Tt(m, f, pl, Math.round(((a0 + a1) / 2 - w / 2) * 2) / 2, z, s, col, glow, bias); }
 // Schildtafel quer zur Y-Achse (vorne/hinten lesbar), mit Rahmen; lines: Zeilen von oben; op: bg, fg, rim, glow, size
-function boardY(m, x0, x1, y, z0, lines, op) { op = op || {}; const sz = op.size || 1, lh = 6 * sz, h = lines.length * lh + 2, bg = op.bg || P.anthr, rim = op.rim || HOLZD;
+function boardY(m, x0, x1, y, z0, lines, op) { op = op || {}; if (WART.K2.hd.ruhe) { const b = Math.max(...lines.map(s => op.tiny ? ttw(m, s) : tw(s, op.size || 1))) + 2.4 - (x1 - x0); if (b > 0) { x0 -= b / 2; x1 += b / 2; } }   /* 57-SCHILD: Tafel so breit wie die Schrift */ const sz = op.size || 1, lh = 6 * sz, h = lines.length * lh + 2, bg = op.bg || P.anthr, rim = op.rim || HOLZD;
   B(m, x0, y - 0.5, z0, x1, y + 0.5, z0 + h, (o, u, vv, w, hh, f) => { const e = u < 0.6 || u > w - 0.6 || vv < 0.6 || vv > hh - 0.6; o.c = e || f === 'x' || f === 'l' ? rim : bg; o.sp = 0.15; if (!e && op.glow && (f === 'y' || f === 'b')) o.e = E(bg, op.glow * 0.25); }, o => { o.c = rim; });
-  lines.forEach((s, i) => { const fg = Array.isArray(op.fg) ? op.fg[i % op.fg.length] : op.fg || P.creme; for (const f of 'yb') TC(m, f, f === 'y' ? y + 0.5 : y - 0.5, x0, x1, z0 + 1.5 + (lines.length - 1 - i) * lh, s, fg, { size: sz, glow: op.glow, bias: 1.4 }); });
+  lines.forEach((s, i) => { const fg = Array.isArray(WART.K2.hd.ruhe ? op.fg && op.fg[0] : op.fg) /* 57-SCHILD */ ? op.fg[i % op.fg.length] : op.fg || P.creme; for (const f of 'yb') TC(m, f, f === 'y' ? y + 0.5 : y - 0.5, x0, x1, z0 + 1.5 + (lines.length - 1 - i) * lh, s, fg, { size: sz, glow: op.glow, bias: 1.4 }); });
   return z0 + h; }
 // dasselbe quer zur X-Achse (rechts/links lesbar)
-function boardX(m, y0, y1, x, z0, lines, op) { op = op || {}; const sz = op.size || 1, lh = 6 * sz, h = lines.length * lh + 2, bg = op.bg || P.anthr, rim = op.rim || HOLZD;
+function boardX(m, y0, y1, x, z0, lines, op) { op = op || {}; if (WART.K2.hd.ruhe) { const b = Math.max(...lines.map(s => op.tiny ? ttw(m, s) : tw(s, op.size || 1))) + 2.4 - (y1 - y0); if (b > 0) { y0 -= b / 2; y1 += b / 2; } } const sz = op.size || 1, lh = 6 * sz, h = lines.length * lh + 2, bg = op.bg || P.anthr, rim = op.rim || HOLZD;
   B(m, x - 0.5, y0, z0, x + 0.5, y1, z0 + h, (o, u, vv, w, hh, f) => { const e = u < 0.6 || u > w - 0.6 || vv < 0.6 || vv > hh - 0.6; o.c = e || f === 'y' || f === 'b' ? rim : bg; o.sp = 0.15; if (!e && op.glow && (f === 'x' || f === 'l')) o.e = E(bg, op.glow * 0.25); }, o => { o.c = rim; });
-  lines.forEach((s, i) => { const fg = Array.isArray(op.fg) ? op.fg[i % op.fg.length] : op.fg || P.creme; for (const f of 'xl') TC(m, f, f === 'x' ? x + 0.5 : x - 0.5, y0, y1, z0 + 1.5 + (lines.length - 1 - i) * lh, s, fg, { size: sz, glow: op.glow, bias: 1.4 }); });
+  lines.forEach((s, i) => { const fg = Array.isArray(WART.K2.hd.ruhe ? op.fg && op.fg[0] : op.fg) /* 57-SCHILD */ ? op.fg[i % op.fg.length] : op.fg || P.creme; for (const f of 'xl') TC(m, f, f === 'x' ? x + 0.5 : x - 0.5, y0, y1, z0 + 1.5 + (lines.length - 1 - i) * lh, s, fg, { size: sz, glow: op.glow, bias: 1.4 }); });
   return z0 + h; }
 // kleine Punkte (Bienen, Glühwürmchen-Lichter): immer sichtbar, kein Schatten
 function dots(m, cx, cy, cz, n, rad, sd, cols, glow) { for (let k = 0; k < n; k++) { const a = hash(k, 1, sd) * 6.283, r = rad * (0.3 + 0.7 * hash(k, 2, sd)), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, z = cz + (hash(k, 3, sd) - 0.5) * rad * 0.8, c = cols[k % cols.length];

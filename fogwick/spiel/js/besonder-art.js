@@ -21,7 +21,7 @@ function tree(m, x, y, s, c1, c2, c3, seed, fruit) {
   m.tube([x, y, 0], [x, y, 9 * s], 1.2 * s, (o, t, k) => { o.c = mulc(C.bark, 0.85 + hash(Math.floor(t * 3), Math.floor(k * 9), 131) * 0.4); });
   for (const [dx, dy, dz, r] of [[0, 0, 15, 6.2], [-3.4, 1.5, 11.5, 4.4], [3.2, -1, 12, 4.6], [0.5, 3.2, 11, 4], [-1, -3, 13, 4.2]]) m.ell(x + dx * s, y + dy * s, dz * s, r * s, r * s, r * s * 0.9, (o, t, p, X, Y, Z) => { if (WART.K2.hd.fein() || WART.K2.hd.ruhe) return WART.K2.hd.laub(o, X, Y, Z, seed || 151, c1, c2, c3, 0.5, 0.86); const n = KORN(X * 2, Y * 2 + Z * 2, seed || 151); o.c = mulc(n > 0.86 ? c3 : n > 0.5 ? c2 : c1, 0.72 + n * 0.5); o.sp = 0.06; o.dn = [(n - 0.5) * 0.9, (KORN(Z * 2, X * 2, 152) - 0.5) * 0.9, 0]; if (fruit && n > 0.955) { o.c = fruit; o.sp = 0.4; o.sh = 30; o.dn = null; } });
 }
-function fence(m, pts, h, col) { const w = o => { o.c = col; o.sp = 0.05; };
+function fence(m, pts, h, col) { if (WART.K2.hd.ruhe && WART.K2.hd.zFence(m, pts, h, col, 1)) return; const w = o => { o.c = col; o.sp = 0.05; };
   for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 3)); for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n; m.box(x - 0.35, y - 0.35, 0, x + 0.35, y + 0.35, h, w); } m.tube([a[0], a[1], h * 0.6], [b[0], b[1], h * 0.6], 0.25, w); } }
 function pumpkin(m, x, y, r) { m.ell(x, y, r * 0.8, r, r, r * 0.8, (o, t) => { o.c = mulc(Math.abs(Math.sin(t * 4)) < 0.25 ? C.pumpkin2 : C.pumpkin, 1); o.sp = 0.2; }); m.tube([x, y, r * 1.5], [x + 0.3, y, r * 1.5 + 0.9], 0.3, o => { o.c = C.stem; }); }
 function lantern(m, x, y, z, col, k) {   // kleine Laterne (hängt oder steht)

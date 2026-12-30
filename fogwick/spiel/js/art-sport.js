@@ -51,7 +51,7 @@ function schriftAn(m) { const put0 = m.put, TX = m.TX; m.put = function (X, Y, Z
       if (f) { const yF = f === 'y' || f === 'Y', fw = f === 'y' || f === 'X', c = yF ? Y : X, a = yF ? X : Y; for (let k = TX.length - 1; k >= 0; k--) { const t = TX[k]; if (t.f !== f || Math.abs(c - t.pl) > 0.5) continue; const u = fw ? a - (t.ac - t.tot / 2) : (t.ac + t.tot / 2) - a; if (u < 0 || u >= t.tot) continue;
           if (t.rows) { const zc = Z - t.z0; if (zc < 0 || zc >= t.H * t.px) continue; const col = t.pal[t.rows[t.H - 1 - Math.floor(zc / t.px)][Math.floor(u / t.px)]]; if (!col) continue; o.c = col; o.e = t.glow ? E(col, t.glow) : null; o.dn = null; break; }
           const ci = Math.floor(u / t.sc), l0 = t.T.ls[ci]; if (l0 < 0) continue; const zc = Z - t.z0 - aufr(this, f, u - l0 * t.sc - t.sc); if (zc < 0 || zc >= 5 * t.sc) continue; const ri = 4 - Math.floor(zc / t.sc);
-          if (this.K < 2 && t.sc < 0.9) { if (ri === 0 || ri === 4 || ((ci - l0) & 1)) continue; } else if (t.T.r[ri][ci] !== '#') continue; o.c = t.col; o.sp = 0.3; o.e = t.glow ? E(t.col, t.glow) : null; o.dn = null; break; } } }
+          if (this.K < 2 && t.sc < 0.9) { if (ri === 0 || ri === 4 || ((ci - l0) & 1)) continue; } else if (t.T.r[ri][ci] !== '#') continue; o.c = t.col; o.txt = 1; o.sp = 0.3; o.e = t.glow ? E(t.col, t.glow) : null; o.dn = null; break; } } }
     return put0.call(this, X, Y, Z, nx, ny, nz); }; }
 
 // ---------- kleine Bau-Helfer ----------

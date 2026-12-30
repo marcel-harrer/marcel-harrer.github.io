@@ -100,7 +100,7 @@ function chimney80(m, x0, y0, x1, y1, z0, z1, col, col2) {
   m.box(x0 - 0.5, y0 - 0.5, z1 - 1.2, x1 + 0.5, y1 + 0.5, z1 - 0.4, mFlat(P.betonD));
   m.smoke.push([(x0 + x1) / 2, (y0 + y1) / 2, z1 + 1]);
 }
-function antenna(m, x, y, z, h) {
+function antenna(m, x, y, z, h) { if (HD.ruhe) return HD.zAntenne(m, x, y, z, h);
   const mt = o => { o.c = P.blech; o.sp = 0.6; o.sh = 30; };
   m.tube([x, y, z], [x, y, z + h], 0.3, mt);
   for (const [k, l] of [[0.95, 2.4], [0.8, 3], [0.65, 3.6]]) m.tube([x - l, y, z + h * k], [x + l, y, z + h * k], 0.25, mt);
@@ -113,7 +113,7 @@ function tree(m, x, y, s, c1, c2, c3, seed) {
   s = s || 1; m.tube([x, y, 0], [x, y, 9 * s], 1.1 * s, (o, t, k) => { o.c = mulc(C.bark, 0.85 + hash(Math.floor(t * 3), Math.floor(k * 9), 131) * 0.4); });
   for (const [dx, dy, dz, r] of [[0, 0, 15, 6.2], [-3.4, 1.5, 11.5, 4.4], [3.2, -1, 12, 4.6], [0.5, 3.2, 11, 4], [-1, -3, 13, 4.2]]) m.ell(x + dx * s, y + dy * s, dz * s, r * s, r * s, r * s * 0.9, (o, t, p, X, Y, Z) => { if (WART.K2.hd.fein() || WART.K2.hd.ruhe) return WART.K2.hd.laub(o, X, Y, Z, seed || 151, c1, c2, c3, 0.5, 0.86); const n = KORN(X * 2, Y * 2 + Z * 2, seed || 151); o.c = mulc(n > 0.86 ? c3 : n > 0.5 ? c2 : c1, 0.72 + n * 0.5); o.sp = 0.06; o.dn = [(n - 0.5) * 0.9, (KORN(Z * 2, X * 2, 152) - 0.5) * 0.9, 0]; });
 }
-function fence(m, pts, h, col, rails) {
+function fence(m, pts, h, col, rails) { if (HD.ruhe && HD.zFence(m, pts, h, col, rails)) return;
   const w = o => { o.c = col; o.sp = 0.05; };
   for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 4)); for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n; m.box(x - 0.4, y - 0.4, 0, x + 0.4, y + 0.4, h, w); } for (let r = 0; r < (rails || 2); r++) { const z = h * (0.45 + r * 0.4); m.tube([a[0], a[1], z], [b[0], b[1], z], 0.3, w); } }
 }
@@ -127,7 +127,7 @@ const LAWN = (o, u, v, X, Y) => { const s = Math.floor((X + Y) / 3) % 2; o.c = m
 const PAVE = (o, u, v, X, Y) => { if (HD.on()) return HD.pave(o, X, Y); const e = (Math.floor(X) % 3 === 0) || (Math.floor(Y) % 3 === 0); o.c = mulc(P.stein, e ? 0.78 : 0.95 + hash(Math.floor(X / 3), Math.floor(Y / 3), 812) * 0.12); };
 const GRAVEL = (o, u, v, X, Y) => { if (WART.K2.hd.fein() || WART.K2.hd.ruhe) return WART.K2.hd.kies(o, X, Y, P.kies, P.kies2, 813); o.c = mulc(KORN(X * 2, Y * 2, 813) > 0.5 ? P.kies : P.kies2, 0.9 + KORN(X * 3, Y * 3, 814) * 0.2); };
 const ASPH = (o, u, v, X, Y) => { if (WART.K2.hd.fein() || WART.K2.hd.ruhe) return WART.K2.hd.asph(o, X, Y, P.asphalt, 815); o.c = mulc(P.asphalt, 0.9 + KORN(X * 2, Y * 2, 815) * 0.2); };
-function picket(m, x0, y0, x1, y1, h, col) { if (m.K > 1) return HD.picket(m, x0, y0, x1, y1, h, col); const hor = Math.abs(x1 - x0) > Math.abs(y1 - y0), L = hor ? x1 - x0 : y1 - y0; const n = Math.max(1, Math.round(L / 3)); for (let k = 0; k <= n; k++) { const x = hor ? x0 + L * k / n : x0, y = hor ? y0 : y0 + L * k / n; m.box(x - 0.4, y - 0.4, 0, x + 0.4, y + 0.4, h, o => { o.c = col; }); } const r = o => { o.c = mulc(col, 0.88); }; m.tube([x0, y0, h * 0.7], [x1, y1, h * 0.7], 0.3, r); }
+function picket(m, x0, y0, x1, y1, h, col) { if (m.K > 1 || HD.ruhe) return HD.picket(m, x0, y0, x1, y1, h, col); const hor = Math.abs(x1 - x0) > Math.abs(y1 - y0), L = hor ? x1 - x0 : y1 - y0; const n = Math.max(1, Math.round(L / 3)); for (let k = 0; k <= n; k++) { const x = hor ? x0 + L * k / n : x0, y = hor ? y0 : y0 + L * k / n; m.box(x - 0.4, y - 0.4, 0, x + 0.4, y + 0.4, h, o => { o.c = col; }); } const r = o => { o.c = mulc(col, 0.88); }; m.tube([x0, y0, h * 0.7], [x1, y1, h * 0.7], 0.3, r); }
 function path(m, x, y0, y1, w, mat) { gnd(m, x - w / 2, y0, x + w / 2, y1, mat || PAVE); }
 function mailbox(m, x, y, col) { m.tube([x, y, 0], [x, y, 3.2], 0.3, o => { o.c = P.braunD; }); m.box(x - 0.9, y - 0.6, 3.2, x + 0.9, y + 0.6, 4.6, o => { o.c = col; o.sp = 0.4; }, o => { o.c = mulc(col, 1.15); }); }
 function car(m, x, y, col, ax) {   // kleines 80er-Auto (7 lang, 3.4 breit), ax 'x' = Länge entlang X
@@ -191,7 +191,7 @@ function vit(m, f, pl, a0, a1, z0, z1, op) { op = op || {}; const w = a1 - a0, h
       o.c = c; o.sp = 0.9; o.sh = 60; o.e = E(glow, lit * (0.9 + hash(iu >> 1, iv >> 1, 7) * 0.3)); if (op.inner) op.inner(o, iu * 0.5, iv * 0.5, w, h); });
     if (op.light) { const c = (a0 + a1) / 2; if (f === 'y') m.light(c, pl + 4, (z0 + z1) / 2, op.lr || 40, glow, op.light, 'win'); else m.light(pl + 4, c, (z0 + z1) / 2, op.lr || 40, glow, op.light, 'win'); } return; }
   Q(m, f, pl + 0.25, a0, a1, z0, z1, (o, u, v) => { o.bias = 0.25; if (u < 0.6 || u > w - 0.6 || v < 0.6 || v > h - 0.6 || (mu && (u % mu) < 0.4 && u > 1)) { o.c = fr; o.sp = 0.15; return; }
-    o.c = v > h * 0.6 ? GLAS_O : GLAS_U; o.sp = 0.9; o.sh = 60; o.e = E(glow, lit * (0.9 + hash(Math.floor(u), Math.floor(v), 7) * 0.3)); if (op.inner) op.inner(o, u, v, w, h); });
+    o.c = v > h * 0.6 ? GLAS_O : GLAS_U; o.sp = 0.9; o.sh = 60; o.e = E(glow, lit * (0.9 + hash(Math.floor(u), Math.floor(v), 7) * 0.3)); if (op.inner) HD.ruhe && m.K === 1 ? op.inner(o, Math.floor(u / 2) * 2 + 0.75, Math.floor(v / 2) * 2 + 0.75, w, h) : op.inner(o, u, v, w, h); });
   if (op.light) { const c = (a0 + a1) / 2; if (f === 'y') m.light(c, pl + 4, (z0 + z1) / 2, op.lr || 40, glow, op.light, 'win'); else m.light(pl + 4, c, (z0 + z1) / 2, op.lr || 40, glow, op.light, 'win'); } }
 // Auslagen hinter dem Glas (80er): Röhren-Fernseher, Schallplatten, grüne Monitore, Blumen, Hefte, Trockenhauben
 const inTV = (o, u, v) => { const k = u % 5.6, s = Math.floor(u / 5.6); if (v > 4.6 || k < 0.9 || k > 5.1) return; if (k > 1.5 && k < 4.1 && v > 1.4 && v < 4) { const c = [P.nCyan, P.kalt, P.nPink, P.nGruen][s % 4]; o.c = mixc(c, [1, 1, 1], 0.3 + 0.35 * KORN(u * 2, v * 2, 31)); o.e = E(c, 1.3); } else { o.c = v < 1 ? P.braunD : P.braun; o.e = null; o.sp = 0.2; } };
@@ -207,7 +207,7 @@ function flowers(m, x0, y0, x1, y1, cols, s) { m.box(x0, y0, 0, x1, y1, 0.8, mFl
 // Apfelbaum (Krone mit roten Früchten / Blüten)
 function fruitTree(m, x, y, s, seed, fruit, k) {
   m.tube([x, y, 0], [x, y, 8 * s], 1.1 * s, (o, t, q) => { o.c = mulc(C.bark, 0.85 + hash(Math.floor(t * 3), Math.floor(q * 9), 131) * 0.4); });
-  for (const [dx, dy, dz, r] of [[0, 0, 13, 5.4], [-2.8, 1.6, 10.4, 4], [3, 0.6, 10.8, 4.1]]) m.ell(x + dx * s, y + dy * s, dz * s, r * s, r * s, r * s * 0.88, (o, t, p, X, Y, Z) => { const n = KORN(X * 2, Y * 2 + Z * 2, seed); if (WART.K2.hd.fein() || WART.K2.hd.ruhe) WART.K2.hd.laub(o, X, Y, Z, seed, P.laub, P.laub2, P.laubH, 0.5, 0.86); else o.c = mulc(n > 0.86 ? P.laubH : n > 0.5 ? P.laub2 : P.laub, 0.72 + n * 0.5); o.sp = 0.06; o.dn = [(n - 0.5) * 0.9, (KORN(Z * 2, X * 2, seed + 1) - 0.5) * 0.9, 0]; if (fruit && WART.K2.hd.fein()) WART.K2.hd.frucht(o, seed + 2, (1 - (k || 0.93)) * 5, fruit); else if (fruit && hash(Math.floor(X * 1.3), Math.floor(Y * 1.3 + Z * 1.3), seed + 2) > (k || 0.93)) { o.c = fruit; o.sp = 0.4; o.sh = 30; o.dn = null; } }, null, 5 * s);
+  for (const [dx, dy, dz, r] of [[0, 0, 13, 5.4], [-2.8, 1.6, 10.4, 4], [3, 0.6, 10.8, 4.1]]) m.ell(x + dx * s, y + dy * s, dz * s, r * s, r * s, r * s * 0.88, (o, t, p, X, Y, Z) => { const n = KORN(X * 2, Y * 2 + Z * 2, seed); if (WART.K2.hd.fein() || WART.K2.hd.ruhe) WART.K2.hd.laub(o, X, Y, Z, seed, P.laub, P.laub2, P.laubH, 0.5, 0.86); else o.c = mulc(n > 0.86 ? P.laubH : n > 0.5 ? P.laub2 : P.laub, 0.72 + n * 0.5); o.sp = 0.06; o.dn = [(n - 0.5) * 0.9, (KORN(Z * 2, X * 2, seed + 1) - 0.5) * 0.9, 0]; if (fruit && (WART.K2.hd.fein() || WART.K2.hd.ruhe)) WART.K2.hd.frucht(o, seed + 2, (1 - (k || 0.93)) * 5, fruit); else if (fruit && hash(Math.floor(X * 1.3), Math.floor(Y * 1.3 + Z * 1.3), seed + 2) > (k || 0.93)) { o.c = fruit; o.sp = 0.4; o.sh = 30; o.dn = null; } }, null, 5 * s);
 }
 // Telefonzelle (5,2 breit), lv 2+: Leuchtdach mit Überstand
 function booth(m, x, y, c, lv, glow) { glow = glow || P.kalt;
