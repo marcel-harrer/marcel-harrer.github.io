@@ -126,7 +126,7 @@ const LANGK = () => (en() ? 'e' : 'd');
 // ---------- Bau-Leiste: „Bauen“ und „Bauen + Weg“ nebeneinander ----------
 let modus = null;
 function grundKosten(g) { const G = window.G; if (safe(() => SIM.relocating, 0)) return SIM.moveCost(); const gr = safe(() => G.S.gruend, null), d = G.BDEF[g.t] || {}; return (d.cost || 0) - (gr && gr.t === g.t ? gr.share : 0) - safe(() => window.BAUANTRAG ? BAUANTRAG.anteil(g.t) : 0, 0); }
-function zeigt(g) { const d = g ? safe(() => SIM.PD(g.t), null) : null; return !!(d && !d.decor && !d.flat && !d.land && !d.paintObj && !d.paint && !d.fl && !d.flAb && !safe(() => window.K3BUS && K3BUS.pair, null) && !safe(() => SIM.canPlace(g.t, g.x, g.y), true)); }
+function zeigt(g) { const d = g ? safe(() => SIM.PD(g.t), null) : null; return !!(d && !d.decor && !d.flat && !d.land && !d.paintObj && !d.paint && !d.fl && !d.flAb && !safe(() => window.K3BUS && K3BUS.pair, null) && !safe(() => SIM.canPlace(g.t, g.x, g.y), true) && !safe(() => SIM.canPlaceWeg(g.t, g.x, g.y).rand, 0) /* 49-FIRMA: Straße liegt schon am Grundstück */); }
 function leiste() { const p = $('place'), G = window.G, g = G && G.ghost && p && !p.hidden ? G.ghost : null; let wb = $('w32wb'), wa = $('w32wa');
   const zeig = !!(g && zeigt(g)); p && p.classList.toggle('w32', zeig);
   const br0 = $('w32br'); if (!zeig) { if (wb) wb.hidden = true; if (wa) wa.hidden = true; if (br0) br0.hidden = true; return; }

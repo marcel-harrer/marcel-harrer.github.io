@@ -27,6 +27,7 @@ function smoothPts(p, closed) { // Catmull-Rom
   for (let i = 0; i < (closed ? n : n - 1); i++) { const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2); for (let k = 0; k < 6; k++) { const t = k / 6, t2 = t * t, t3 = t2 * t; out.push([0.5 * (2 * b[0] + (c[0] - a[0]) * t + (2 * a[0] - 5 * b[0] + 4 * c[0] - d[0]) * t2 + (3 * b[0] - a[0] - 3 * c[0] + d[0]) * t3), 0.5 * (2 * b[1] + (c[1] - a[1]) * t + (2 * a[1] - 5 * b[1] + 4 * c[1] - d[1]) * t2 + (3 * b[1] - a[1] - 3 * c[1] + d[1]) * t3)]); } }
   out.push(closed ? out[0] : p[n - 1]); return out;
 }
+const KERN = { Fo: -0.25 };   /* 59: unter dem F-Balken ist Luft, darum rückt das o heran – Abstand wie bei den anderen Buchstaben */
 // Text → Strecken in Pixeln (y nach unten); gibt Breite zurück
 function segsOf(text, xh, gap, shear, x0, base, arc) {
   const segs = [], dots = []; let x = x0; const n = text.length;
@@ -36,7 +37,7 @@ function segsOf(text, xh, gap, shear, x0, base, arc) {
     const map = q => [x + (q[0] + (shear || 0) * q[1]) * xh, base + dy - q[1] * xh];
     for (const s of G.s) { const pts = (s.c ? smoothPts(s.p, s.closed) : s.p).map(map); for (let k = 0; k < pts.length - 1; k++) segs.push([pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], i]); }
     if (G.dot) dots.push(map(G.dot));
-    x += (G.w + gap) * xh;
+    x += (G.w + gap + (KERN[text.substr(i, 2)] || 0)) * xh;
   }
   return { segs, dots, x1: x - gap * xh };
 }
