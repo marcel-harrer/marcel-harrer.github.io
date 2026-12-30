@@ -30,9 +30,9 @@ function buendel(k) { return { CH: new Map(), HI: new Map(), MQ: [], HIW: new We
 function waehle(k) { if (k === K) return; BU[K] = { CH, HI, MQ, HIW, LOW, DTMP, FQ, FIGS, HK, WSP, NHK }; const b = BU[k] || (BU[k] = buendel(k)); K = k; KS = k === 4 ? 2 : 1; KK = k * k; CD = CS * k; HO = (k - 1) / (2 * k);
   CH = b.CH; HI = b.HI; MQ = b.MQ; HIW = b.HIW; LOW = b.LOW; DTMP = b.DTMP; FQ = b.FQ; FIGS = b.FIGS; HK = b.HK; WSP = b.WSP; NHK = b.NHK; }
 function mit(k, fn) { const k0 = K; if (k === k0) return fn(); waehle(k); try { return fn(); } finally { waehle(k0); } }
-const k4Darf = () => PCM && regAn && /^(high|ultra)$/.test((window.GQ && GQ.lvl) || 'high') && performance.now() >= K4LOCK;
+const k4Darf = () => regAn && (PCM ? /^(high|ultra)$/ : /^(mid|high|ultra)$/) /* 47-NAH+: auch am Handy – so nah sind es weniger Bildpunkte als bei Zoom 4 mit Feinheit 2 */.test((window.GQ && GQ.lvl) || 'high') && performance.now() >= K4LOCK;
 // ab Zoom 8 vierfach fein (zurück erst unter 7,4), wenn die gemessene Zeit es hergibt
-function wahlK(z) { if (KF) return KF; if (!k4Darf() || alpha <= 0) return K4AN = false, 2; if (K4AN) K4AN = z >= 7.4; else if (z >= 7.9 && (!REG.mpp || REG.js + REG.mpp * 3 * P.VW * P.VH / 1e6 < 17)) K4AN = true; return K4AN ? 4 : 2; }
+function wahlK(z) { if (KF) return KF; if (!k4Darf() || alpha <= 0) return K4AN = false, 2; if (K4AN) K4AN = z >= 7.4; else if (z >= 7.9 && (!REG.mpp || REG.js + REG.mpp * 3 * P.VW * P.VH / 1e6 < (PCM ? 17 : 27))) K4AN = true; return K4AN ? 4 : 2; }
 // doppelt vergrößertes Bild der Feinheit 2 (Modell oder Figur) als Ersatz bei K = 4
 const UP2 = new WeakMap(), SP4 = new Set();   // SP4 = Figurenbilder, an denen eine 4-fache Fassung hängt (zum Freigeben nach einem Foto)
 function hoch(h) { let u = UP2.get(h); if (u) return u; const w = h.w * 2, hh = h.h * 2, z = (a, T) => { if (!a) return null; const o = new T(w * hh); for (let y = 0; y < hh; y++) { const r = (y >> 1) * h.w, q = y * w; for (let x = 0; x < w; x++) o[q + x] = a[r + (x >> 1)]; } return o; };
@@ -136,7 +136,7 @@ let HWP = 0; const HW = window.ARTW && window.ARTW.ok ? window.ARTW : null;   //
 function modelDone(e, S) {
   if (!S) { try { e.hi = compactBase(A.model(e.k[0], e.k[1], e.k[2]), P.ESC); } catch (er) { HI.delete(e.key); return; } } else e.hi = S.kp ? { w: S.w, h: S.h, ax: S.ax, ay: S.ay, rgb: S.rgb, emi: S.emi || null, dep: S.dep, sh: S.sh } : compact(S, true, P.ESC);   /* 34-FEIN: K = 4 kommt schon fertig verpackt aus dem Thread */
   e.hi.e = e; ST.models++; if (S && VOR.leg && K === 2 && HW && HW.ok) VOR.leg(e.key, e.hi);   /* 45-VORLADEN: ins Gerät legen */
-  const cap = K === 2 && VOR.capM ? Math.max(coarse() ? 90 : 420, VOR.capM) /* 45-VORLADEN */ : coarse() ? 90 : K > 2 ? 70 : 420; /* 34-HD */ if (!FO && HI.size > cap) { const old = [...HI.values()].filter(q => q.hi && q.last < frameNo - 600).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && HI.size > cap * 0.8; i++) { for (const sp of old[i].sps) HIW.delete(sp); HI.delete(old[i].key); } }   // lange nicht gebrauchte feine Modelle vergessen
+  const cap = K === 2 && VOR.capM ? Math.max(coarse() ? 90 : 420, VOR.capM) /* 45-VORLADEN */ : K > 2 ? (coarse() ? 24 : 70) /* 47-NAH+: Handy-Speicher */ : coarse() ? 90 : 420; /* 34-HD */ if (!FO && HI.size > cap) { const old = [...HI.values()].filter(q => q.hi && q.last < frameNo - 600).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && HI.size > cap * 0.8; i++) { for (const sp of old[i].sps) HIW.delete(sp); HI.delete(old[i].key); } }   // lange nicht gebrauchte feine Modelle vergessen
 }
 function buildModel() {
   if (!MQ.length) return false; if (HW && HWP >= (FO ? 16 : VOR.viel /* 45-VORLADEN: sonst 2 */)) return false;   // TEMPO: höchstens 2 unterwegs
@@ -205,7 +205,7 @@ function work4(cxw, cyw) {
     mix++; const alt = c.t0 ? { rgb: c.rgb, sh: c.sh, emi: c.emi } : null; c.rgb = c.sh = c.emi = null; stamp(c); c.needS = false; c.echt = true; c.ts = t0; if (alt) { c.alt = alt; c.neu = { rgb: c.rgb, sh: c.sh, emi: c.emi }; c.mt = performance.now(); c.ms = -1; c.rgb = c.sh = null; mischen(c, c.mt); } }
   if (MQ.length && !BU[2].MQ.length) buildModel();
   if (FWK && !BU[2].FQ.length) while (FWN < 5) { let bq = null; for (const q of FQ) if (q.key && (!bq || q.pri < bq.pri)) bq = q; if (!bq) break; FQ.splice(FQ.indexOf(bq), 1); buildFig(bq); }
-  if (CH.size > w * h + 26) { const old = [...CH.values()].filter(c => c.last < frameNo - 30).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && CH.size > w * h + 14; i++) CH.delete(old[i].key); }
+  const re = PCM ? 26 : 8;   /* 47-NAH+: Handy hält weniger 4-fach-Kacheln vor */ if (CH.size > w * h + re) { const old = [...CH.values()].filter(c => c.last < frameNo - 30).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && CH.size > w * h + (re >> 1) + 1; i++) CH.delete(old[i].key); }
 }
 function kachelHoch(c, q) { const n = CD * CD, d = CD >> 1, m = (a, T) => { if (!a) return null; const o = new T(n); for (let y = 0; y < CD; y++) { const r = (y >> 1) * d, z = y * CD; for (let x = 0; x < CD; x++) o[z + x] = a[r + (x >> 1)]; } return o; }; c.rgb = m(q.rgb, Uint32Array); c.sh = m(q.sh, Uint16Array); c.emi = m(q.emi, Uint32Array); c.t0 = q.t0; c.v++; }
 // weicher Übergang alt → neu in 3 Stufen (0,15 s), auf Grundfarbe und Neigung – Licht, Nebel und Figuren laufen normal weiter
@@ -795,7 +795,7 @@ function frame(api, real) {
   const zu = regAn && vorsicht() && z < zAlt && (!REG.luft || (!REG.ok && zLo < zAlt && zLo === zStart() && z < zLo + 0.5));   /* 34-HANDY: noch keine Luft gemessen – nicht für 10 % Einblendung schon alles rechnen (das Spiel startet am Handy bei Zoom 2 bis 2,5) */
   let tgt = OFF || hdW() === 'aus' || busy || zu ? 0 : smooth((z - zLo) / 0.6); if (FORCE != null && !OFF) tgt = FORCE;
   const r = Math.min(0.1, real || 0.016); alpha += (tgt - alpha) * Math.min(1, r * 9); if (Math.abs(tgt - alpha) < 0.012) alpha = tgt;
-  { const k = wahlK(z); if (k !== K) { waehle(k); cW = -1; cOk = false; if (k === 4) K4N++; else K4AUS = performance.now(); } if (K === 2 && K4AUS && performance.now() - K4AUS > 15000 && BU[4]) { K4AUS = 0; BU[4].CH.clear(); } }   /* 34-FEIN */
+  { const k = wahlK(z); if (k !== K) { waehle(k); cW = -1; cOk = false; if (k === 4) K4N++; else K4AUS = performance.now(); } if (K === 2 && K4AUS && performance.now() - K4AUS > 15000 && BU[4]) { K4AUS = 0; BU[4].CH.clear(); if (!PCM) { const o = BU[4]; for (const [k, e] of o.HI) if (e.hi) { for (const sp of e.sps) o.HIW.delete(sp); o.HI.delete(k); } } } }   /* 34-FEIN */
   const cx = Math.round(api.cam.x), cy = Math.round(api.cam.y), arb = K === 4 ? work4 : work;
   if (alpha <= 0) { hide(); if (REC.length) REC.length = 0; api.rec = null; if (!OFF && hdW() !== 'aus' && !busy && !zu && z > zLo - 0.7 && performance.now() - zT < 1200) { try { arb(cx, cy); } catch (er) { /* nächstes Bild */ } } return; }
   const t0 = performance.now(); ensureCanvas(); api.rec = REC;

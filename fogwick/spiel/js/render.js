@@ -1807,6 +1807,7 @@ function frameIn(ts) {
   if (pan.vx || pan.vy) { cam.x += pan.vx * real; cam.y += pan.vy * real; pan.vx *= 0.9; pan.vy *= 0.9; if (Math.abs(pan.vx) < 2) pan.vx = 0; if (Math.abs(pan.vy) < 2) pan.vy = 0; clampCam(); }
   const fp = cineOn || (window.FOTO && FOTO.on) /* 34-HD */ ? null : SIM.followPos(); if (fp && !gest) { const [sx, sy] = toScreen(fp[0], fp[1] - 3, 0), k = Math.min(1, real * 4); cam.x += (sx - VW / 2 - cam.x) * k; cam.y += (sy - VH / 2 - cam.y) * k; clampCam(); }
   dynStep(real);   // 31-PERF
+  nah47Step(real);   /* 47-NAH+ */
   zoomSettle(real);
   if (snapT > 0) snapT -= real;
   { const t1 = performance.now(); if (!OVR) emitters(paused || uiHold ? 0 : real * S.speed);   // Übersicht: keine Rauch-/Funken-Erzeugung
@@ -1866,6 +1867,16 @@ cvs.addEventListener('pointermove', e => {
   if (!gest.drag && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 8) gest.drag = true;
   if (gest.drag) { /* 28-FOLGEN: Ziehen beendet das Verfolgen nicht – nach dem Loslassen gleitet die Kamera zurück */ cam.x -= dx / SCALE; cam.y -= dy / SCALE; clampCam(); const now = performance.now(), dtt = Math.max(1, now - p.t) / 1000; pan.vx = -dx / SCALE / dtt * 0.5; pan.vy = -dy / SCALE / dtt * 0.5; p.t = now; }
 });
+/* 47-NAH+: Doppeltipp auf eine Person → Kamera gleitet ganz nah heran (4-fach feine Zeichnung) und bleibt bei ihr; noch einmal Doppeltipp → zurück zum Zoom davor.
+   Der erste Tipp öffnet wie immer sofort die Akte (keine Wartezeit); kommt der zweite, geht sie wieder zu. */
+let dt47 = null, nah47 = null, schluck47 = 0;
+const NAHZ = () => Math.min(ZMAX, Math.max(8, Math.min(12, Math.min(innerWidth, innerHeight) / 40)));
+function merk47(e) { dt47 = null; if (OVR || ghost || tool || (e.pointerType === 'mouse' && e.button)) return; const h = hitsAt(e.clientX, e.clientY).find(q => q.k === 'p'); if (h && h.ref.kind !== 'ghost' && !h.ref.queue && h.ref.id) dt47 = { id: h.ref.id, x: e.clientX, y: e.clientY, t: performance.now(), f: SIM.followId }; }
+function nahPlus(id) { const p = SIM.personById(id); if (!p || p.st === 'in' || p.st === 'away') return false; const z = NAHZ(), zu = nah47 && nah47.z1 === z ? zf > z * 0.8 : zf > z * 0.9; nah47 = zu ? { z1: (nah47 && nah47.zurueck) || start47(zsBase), t: 0, z0: zf } : { z1: z, t: 0, z0: zf, zurueck: zf }; G.follow(zu ? 0 : id); return true; }
+function nah47Step(real) { const n = nah47; if (!n || n.t >= 1) return; if (gest || cineOn) { n.t = 1; return; } n.t = Math.min(1, n.t + real / 0.7); const q = n.t * n.t * (3 - 2 * n.t); zAx = innerWidth / 2; zAy = innerHeight / 2; zf = n.z0 * Math.pow(n.z1 / n.z0, q); applyZoom(zAx, zAy); zSettleT = 0.1; }
+document.addEventListener('pointerdown', e => { const d = dt47; if (!d || !e.isPrimary) return; dt47 = null; if (performance.now() - d.t > 340 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 30 || cineOn || (window.REGIE && REGIE.busy)) return; if (!nahPlus(d.id)) return;
+  e.stopPropagation(); e.preventDefault(); schluck47 = performance.now() + 500; sel = null; try { if (window.TIPP && TIPP.close) TIPP.close(); ui.close && ui.close(); } catch (er) { /* egal */ } }, true);
+for (const ev of ['pointerup', 'click', 'touchend', 'dblclick']) document.addEventListener(ev, e => { if (schluck47 && performance.now() < schluck47) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); if (ev === 'click') schluck47 = 0; } }, { capture: true, passive: false });
 function endPtr(e, cancel) {
   const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); if (!p || !gest) return;
   const g = gest; if (ptrs.size === 0) gest = null; else { if (g.mode === 'pan2') gest = { mode: 'none' }; return; }
@@ -1873,7 +1884,7 @@ function endPtr(e, cancel) {
   if (cancel) return;
   if (g.mode === 'paint') { lastPaint = null; setTimeout(() => { if (!gest) paintHover = null; }, 350); ui.update(); return; }
   if (g.mode === 'ghost') { if (g.hold && window.TIPP) TIPP.drop(); return; }   // TIPP: loslassen = absetzen
-  if (g.mode === 'pan') { if (performance.now() - p.t > 80 || SIM.followId) pan.vx = pan.vy = 0;   /* 28-FOLGEN: kein Nachschwung gegen das Zurückgleiten */ if (!g.drag && !(performance.now() - e.timeStamp > 400)) tap(e.clientX, e.clientY); }   // 28-HAENGER: aufgestaute Tipps nach einer Blockade verwerfen
+  if (g.mode === 'pan') { if (performance.now() - p.t > 80 || SIM.followId) pan.vx = pan.vy = 0;   /* 28-FOLGEN: kein Nachschwung gegen das Zurückgleiten */ if (!g.drag && !(performance.now() - e.timeStamp > 400)) { merk47(e); tap(e.clientX, e.clientY); } }   // 28-HAENGER: aufgestaute Tipps nach einer Blockade verwerfen
 }
 cvs.addEventListener('pointerup', e => endPtr(e));
 cvs.addEventListener('pointercancel', e => endPtr(e, true));
