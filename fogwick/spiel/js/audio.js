@@ -60,7 +60,11 @@ function scene(name, o) {
   const p = el.play(); if (p && p.catch) p.catch(() => { if (sceneEl === el) sceneEnd(); });
   if (o.max) sceneT = setTimeout(() => { if (sceneEl === el) sceneEnd(); }, o.max * 1000); return true;
 }
-const jingle = (name, fallback) => scene('jingle_' + name) || (fallback ? play(fallback) : false);
+// 47: Festbeginn = nur ein kurzer, weicher Ton (früher 15 s Erfolgsmusik, die die Festmusik verdrängte); danach gleich „musik_fest“
+function festTon() { if (!started || !AC || muted || AC.state !== 'running') return false; if (sceneOn) sceneEnd(); jump = true;
+  const go = b => { if (!b) return; try { const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(), t = AC.currentTime; s.buffer = b; s.playbackRate.value = 0.84; f.type = 'lowpass'; f.frequency.value = 1300; f.Q.value = 0.3; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.5, t + 0.04); g.gain.setValueAtTime(0.5, t + 0.7); g.gain.linearRampToValueAtTime(0, t + 1.5); s.connect(f); f.connect(g); g.connect(sfxG); s.start(t); s.stop(t + 1.6); } catch (e) { /* egal */ } };
+  const b = load('aufgabe'); if (b && b.then) b.then(go); else go(b); return true; }
+const jingle = (name, fallback) => name === 'fest' ? festTon() : scene('jingle_' + name) || (fallback ? play(fallback) : false);
 // Bus kommt an: Motor nähert sich (leise und dumpf → laut und klar), Bremse, Tür, Schritte
 function busSeq(withJingle) {
   if (!started || !AC || muted || AC.state !== 'running') return false; if (!have('sfx_bus_motor')) return play('bus');

@@ -114,6 +114,35 @@ const fussArt = (i, j) => { const c = artAt(i, j); return c && BYC[c] && !BYC[c]
 const T0 = (i, j) => { const q = CT(i, j); return q === 3 && fussArt(i, j) ? 0 : q; };   // Fußweg-Arten zählen für den alten Boden als Wiese (kein Erd-Rand)
 const T1 = (i, j) => CT(i, j);
 let WI = -1, WJ = -1; const TW = (i, j) => i === WI && j === WJ ? 0 : T0(i, j);   // Wiese unter einem Fahrstraßen-Feld (Bankett, Grünstreifen)   // im Feldweg-Feld: alles wie bisher (Erde läuft bis an den Rand)
+/* 44-WEGE: Wer schließt an wen an? (nur Aussehen – Laufwege und Verkehr rechnen unverändert)
+   Gleiche Art: immer verbunden (nebeneinander = geschlossene Fläche). Verschiedene Arten: nur, wenn eine von beiden dort ENDET (Ende trifft Seite oder Ende trifft Ende).
+   Seite an Seite = gerade Kante bis zum Feldrand, kein Stummel. Richtungen: 0 Ost, 1 Süd, 2 West, 3 Nord. */
+const DX4 = [1, 0, -1, 0], DY4 = [0, 1, 0, -1], ECKE = [[1, 1], [-1, 1], [-1, -1], [1, -1]];   // Ecke e liegt zwischen Richtung e und e + 1
+const artK = (i, j) => { const q = CT(i, j); if (q === 4) { const c = artAt(i, j); return c && BYC[c] && BYC[c].fahr ? c : 100; } if (q === 3) { const c = artAt(i, j); return c && BYC[c] && !BYC[c].fahr ? c : 101; } return q === 5 ? 100 : q === 6 ? 102 : q === 7 ? 103 : 0; };
+const wiesig = k => k === 12 || k === 18, istStrK = k => k === 100 || k === 102 || !!(BYC[k] && BYC[k].fahr);   // Trittsteine und Trampelpfad: der Rasen bleibt
+function endet(i, j, d) { const k = artK(i, j), dx = DX4[d], dy = DY4[d]; let n = 0, br = 1; while (n < 4 && artK(i - dx * (n + 1), j - dy * (n + 1)) === k) n++;
+  for (const s of [1, -1]) for (let w = 1; w <= 3; w++) { const x = i + dy * s * w, y = j + dx * s * w; if (artK(x, y) !== k) break; if (artK(x - dx, y - dy) !== k) return false; br++; }
+  return n + 1 > br || (n === 0 && br === 1); }
+function anschluss(i, j, d) { const a = artK(i, j), x = i + DX4[d], y = j + DY4[d], b = artK(x, y); return !a || !b ? 0 : a === b ? 1 : endet(i, j, d) || endet(x, y, (d + 2) & 3) ? 1 : 0; }
+// Feld-Info: li = Anschlüsse, se = Seiten (0 Wiese, 1 Anschluss, 2 fremder Weg daneben), ec = Ecken gefüllt, ef = Ecke stößt an fremde Art, linie = einfacher Weg wie bisher
+let LI = -1, LJ = -1, LX = null, IM = new Map(), IST = '', ITV = -1, IWV = -1, ITE = null; const SIGS = new Map();
+function rechne(i, j) { const k = artK(i, j), li = [0, 0, 0, 0], se = [0, 0, 0, 0], nk = [0, 0, 0, 0], ec = [0, 0, 0, 0], ef = [0, 0, 0, 0]; let linie = true;
+  for (let d = 0; d < 4; d++) { const b = nk[d] = artK(i + DX4[d], j + DY4[d]); li[d] = anschluss(i, j, d); se[d] = li[d] ? 1 : b && b < 102 && !wiesig(b) && !wiesig(k) ? 2 : 0; if (se[d] === 2) linie = false; }
+  for (let e = 0; e < 4; e++) { const dk = artK(i + ECKE[e][0], j + ECKE[e][1]), f = (e + 1) & 3; if (se[e] && se[f] && dk && dk < 102 && (dk === k || (!wiesig(dk) && !wiesig(k)))) { ec[e] = 1; linie = false; if (dk !== k && nk[e] === k && nk[f] === k) ef[e] = 1; } }
+  let rx = 1, ry = 1; for (const s of [1, -1]) { for (let n = 1; n < 6 && artK(i + s * n, j) === k; n++) rx++; for (let n = 1; n < 6 && artK(i, j + s * n) === k; n++) ry++; }
+  const innen = [0, 1, 2, 3].filter(d => se[d] === 1); let ring = -1; if (innen.length === 2) for (let e = 0; e < 4; e++) if (se[e] === 1 && se[(e + 1) & 3] === 1 && ec[e] && !se[(e + 2) & 3] && !se[(e + 3) & 3]) ring = e;
+  const breit = (ry > rx ? nk[0] === k || nk[2] === k : nk[1] === k || nk[3] === k), I = { k, li, se, nk, ec, ef, linie, ax: ry > rx ? 1 : 0, ring, breit };
+  I.rein = [0, 1, 2, 3].every(d => { const dk = artK(i + ECKE[d][0], j + ECKE[d][1]); return (!nk[d] || li[d]) && (!dk || dk === k); });   // nur gleiche oder angeschlossene Wege ringsum: Boden rechnet wie immer, ohne Umweg
+  I.sig = [k, ...li, ...se, ...ec, ...ef, I.ax, breit ? 1 : 0].join(','); return I; }
+function info(i, j) { if (PROBE) return rechne(i, j); const tv = self.SIM ? SIM.terVer : 0, wv = self.WEGE32 ? WEGE32.ver : 0; if (tv !== ITV || wv !== IWV || ITE !== CT) { IM.clear(); LX = null; ITV = tv; IWV = wv; ITE = CT; }
+  if (LX && i === LI && j === LJ) return LX; const q = j * 4096 + i; let I = IM.get(q); if (!I) { I = rechne(i, j); IM.set(q, I); SIGS.set(q, I.sig); } LI = i; LJ = j; return LX = I; }
+const echt = (f, terr) => { const alt = CT; CT = terr; try { return f(); } finally { CT = alt; } };
+// Nach einer Änderung bei (x, y): welche weiteren Felder (weiter weg als 1) sehen jetzt anders aus als zuletzt gebacken?
+function anders44(terr, x, y) { return echt(() => { const out = []; for (let j = -7; j <= 7; j++) for (let i = -7; i <= 7; i++) { if (Math.abs(i) <= 1 && Math.abs(j) <= 1) continue; const q = (y + j) * 4096 + x + i, a = SIGS.get(q); if (a !== undefined && x + i >= 0 && y + j >= 0 && artK(x + i, y + j) && rechne(x + i, y + j).sig !== a) out.push([x + i, y + j]); } return out; }, terr); }
+// Gelände, wie es dieses eine Feld sieht: nicht angeschlossene Nachbarwege zählen nicht als Weg
+let MI = 0, MJ = 0, MF = null, MT0 = null, MOFF = 0;
+const MT = (i, j) => { const q = MT0(i, j), di = i - MI, dj = j - MJ; if (q < 3 || (!di && !dj) || Math.abs(di) > 1 || Math.abs(dj) > 1) return q;
+  if (!di || !dj) return MF.li[di === 1 ? 0 : dj === 1 ? 1 : di === -1 ? 2 : 3] ? q : MOFF; const a = CT; CT = MT0; const k = artK(i, j); CT = a; return k === MF.k ? q : MOFF; };
 const isF = q => q === 4 || q === 5 || q === 6, isWeg = q => q >= 3 && q <= 7;
 
 // Zebrastreifen an Kreuzungs-Armen (wie art-strassen.js)
@@ -123,13 +152,17 @@ function zebra(X, Y, sx, sy, ti, tj, lx, ly, o) { const VK = self.VERKEHR; if (!
   if (streifen) { if (w > (spur ? 0.4 : 0.22)) { o.c = mulc(LINIE, 0.84 + hash(sx, sy, 607) * 0.12); o.h = Math.max(o.h, 0.1); o.sp = 0.2; } else o.c = mixc(o.c, LINIE, 0.22); }
   return true; }
 
-function fahrT(X, Y, sx, sy, terr, ti, tj, t, a) {
+function fahrT(X, Y, sx, sy, terr, ti, tj, t, a, I) {
   const lx = X - ti * 16, ly = Y - tj * 16, qE = terr(ti + 1, tj), qW = terr(ti - 1, tj), qS = terr(ti, tj + 1), qN = terr(ti, tj - 1);
   const nE = isF(qE), nW = isF(qW), nS = isF(qS), nN = isF(qN), cnt = nE + nW + nS + nN;
   const inX = lx >= ASP0 && lx < ASP1, inY = ly >= ASP0 && ly < ASP1;
   let asp = (inX && inY) || (inY && ((lx >= ASP1 && nE) || (lx < ASP0 && nW))) || (inX && ((ly >= ASP1 && nS) || (ly < ASP0 && nN)));
-  let curve = null; if (cnt === 2 && !(nE && nW) && !(nN && nS)) { const cx = nE ? ASP1 : ASP0, cy = nS ? ASP1 : ASP0; curve = [cx, cy]; if (inX && inY && Math.hypot(lx - cx, ly - cy) > ASP1 - ASP0) asp = false; }
-  const ax = (nE || nW) && !(nN || nS) ? 0 : (nN || nS) && !(nE || nW) ? 1 : cnt === 0 ? 0 : 2;
+  /* 44-WEGE: gleiche Straßen nebeneinander = eine breite Straße (wie Asphalt in grafik36.js) */
+  const bSE = nE && nS && isF(terr(ti + 1, tj + 1)), bSW = nW && nS && isF(terr(ti - 1, tj + 1)), bNE = nE && nN && isF(terr(ti + 1, tj - 1)), bNW = nW && nN && isF(terr(ti - 1, tj - 1)), block = bSE || bSW || bNE || bNW;
+  if (!asp && block) asp = (lx >= ASP1 && ly >= ASP1 && bSE) || (lx < ASP0 && ly >= ASP1 && bSW) || (lx >= ASP1 && ly < ASP0 && bNE) || (lx < ASP0 && ly < ASP0 && bNW);
+  const breitX = nE && nW && nS !== nN && (nS ? bSE && bSW : bNE && bNW), breitY = nN && nS && nE !== nW && (nE ? bNE && bSE : bNW && bSW);
+  let curve = null; if (cnt === 2 && !block && !(nE && nW) && !(nN && nS)) { const cx = nE ? ASP1 : ASP0, cy = nS ? ASP1 : ASP0; curve = [cx, cy]; if (inX && inY && Math.hypot(lx - cx, ly - cy) > ASP1 - ASP0) asp = false; }
+  const ax = breitX ? 0 : breitY ? 1 : block ? (I.breit || I.ax ? I.ax : 0) : (nE || nW) && !(nN || nS) ? 0 : (nN || nS) && !(nE || nW) ? 1 : cnt === 0 ? 0 : 2;
   if (!asp) {
     // Einmündung eines Fußwegs / Feldwegs: Gehsteig abgesenkt, Weg bis an die Fahrbahn
     const gE = inY && lx >= ASP1 && (qE === 3 || qE === 7), gW = inY && lx < ASP0 && (qW === 3 || qW === 7), gS = inX && ly >= ASP1 && (qS === 3 || qS === 7), gN = inX && ly < ASP0 && (qN === 3 || qN === 7);
@@ -137,19 +170,23 @@ function fahrT(X, Y, sx, sy, terr, ti, tj, t, a) {
     const kx = (inY || (ly < ASP0 && nN) || (ly >= ASP1 && nS)), ky = (inX || (lx < ASP0 && nW) || (lx >= ASP1 && nE));
     const dK = Math.min(kx ? Math.min(Math.abs(lx - ASP0 + 0.25), Math.abs(lx - ASP1 + 0.25)) : 9, ky ? Math.min(Math.abs(ly - ASP0 + 0.25), Math.abs(ly - ASP1 + 0.25)) : 9, curve ? Math.abs(Math.hypot(lx - curve[0], ly - curve[1]) - (ASP1 - ASP0) - 0.25) : 9);
     const g0f = () => { CT = terr; WI = ti; WJ = tj; return g0(X, Y, sx, sy, TW); };
+    if (SCHULTER[a.id] && ((I.se[0] === 2 && lx >= ASP1) || (I.se[1] === 2 && ly >= ASP1) || (I.se[2] === 2 && lx < ASP0) || (I.se[3] === 2 && ly < ASP0) || (I.ef[0] && lx >= ASP1 && ly >= ASP1) || (I.ef[1] && lx < ASP0 && ly >= ASP1) || (I.ef[2] && lx < ASP0 && ly < ASP0) || (I.ef[3] && lx >= ASP1 && ly < ASP0) || (curve && I.se[nE ? 2 : 0] === 2 && I.se[nS ? 3 : 1] === 2))) {   // 44-WEGE: fremder Weg direkt daneben → Belag bis an die Kante
+      const o = FB[a.id](X, Y, lx, ly, sx, sy, a.id === 'beton' ? ax : 2), rd = Math.min(I.se[0] === 2 ? 16 - lx : 9, I.se[1] === 2 ? 16 - ly : 9, I.se[2] === 2 ? lx : 9, I.se[3] === 2 ? ly : 9); if (rd < 0.7) o.c = mulc(o.c, 0.68); return o; }
     if (SCHULTER[a.id]) { const gr = g0f(), rn = dK + (fbm(X * 0.3, Y * 0.3, 9211, 2) - 0.5) * 1.6;
       if (a.id === 'beton' && rn < 1.4) return set(mulc(mixc(P.kies, P.kies2, H(X * 2, Y * 2, 9212)), 0.88 + hash(sx, sy, 9213) * 0.2), 0.2, 0.06, 8);   // Kies-Bankett
       if (a.id === 'schotter' && rn < 0.9) { const o = FB.schotter(X, Y, lx, ly, sx, sy, 2); o.c = mixc(o.c, gr.c, 0.4); o.h = 0.4; return o; }
       if (rn < 2.2) { gr.c = mixc(gr.c, C.gDry, 0.3); gr.h = Math.max(gr.h, 0.6); } return gr; }
+    const R44 = self.RAND44; if (R44 && a.id !== 'allee') { const N0 = I.nk, d = Math.min(N0[0] ? 9 : 16 - lx, N0[1] ? 9 : 16 - ly, N0[2] ? 9 : lx, N0[3] ? 9 : ly, -R44.bogen(lx, ly, N0[0], N0[1], N0[2], N0[3], 4.2)); if (d < 0 || ueberwuchs(X, Y, d, 0.8)) { const g = g0f(); if (d > 0 && R44.erdig(X, Y) > 0.4) g.c = mixc(g.c, C.dirt, 0.45); return g; } }   // 44-WEGE: runde Ecken am Ende, Gras über der Kante
     let ox = 0, oy = 0; if (a.id === 'allee') { ox = ax === 0 ? lx - 8 : lx < 8 ? lx - 1.5 : lx - 14.5; oy = ax === 1 ? ly - 8 : ly < 8 ? ly - 1.5 : ly - 14.5; if (ax === 2) ox = oy = 9; }
     return (RAND[a.id] || RAND.ziegel)(X, Y, sx, sy, dK, g0f, ox, oy);
   }
-  const o = FB[a.id](X, Y, lx, ly, sx, sy, ax);
+  const o = FB[a.id](X, Y, breitY && (nE ? lx > 8 : lx < 8) ? 8 : lx, breitX && (nS ? ly > 8 : ly < 8) ? 8 : ly, sx, sy, ax);   /* 44-WEGE: rote Bänder nur außen */
   if (t === 4 && zebra(X, Y, sx, sy, ti, tj, lx, ly, o)) return o;
   // Markierungen
   const mid = 8, LW = a.id === 'haupt' ? 1.5 : 0.8, dashX = ((X + 2) % 8) < 5, dashY = ((Y + 2) % 8) < 5; let mark = 0;
   if (a.id === 'flicken' || a.id === 'allee' || a.id === 'haupt') {
-    if (cnt <= 2) { if (curve) { const d = Math.hypot(lx - curve[0], ly - curve[1]); if (inX && inY) mark = Math.abs(d - 5) < LW && (a.id === 'haupt' || Math.floor(Math.atan2(ly - curve[1], lx - curve[0]) * 3 + 20) % 2 === 0); else mark = (inY && Math.abs(ly - mid) < LW && dashX) || (inX && Math.abs(lx - mid) < LW && dashY); }
+    if (block) { const e = breitX ? (nS ? 16 - ly : ly) : breitY ? (nE ? 16 - lx : lx) : 9; mark = a.id === 'haupt' ? (e > 0.5 && e < 1.5 ? 3 : 0) : e < 0.8 && (breitX ? dashX : dashY); }   /* 44-WEGE: eine Mittellinie auf der Naht */
+    else if (cnt <= 2) { if (curve) { const d = Math.hypot(lx - curve[0], ly - curve[1]); if (inX && inY) mark = Math.abs(d - 5) < LW && (a.id === 'haupt' || Math.floor(Math.atan2(ly - curve[1], lx - curve[0]) * 3 + 20) % 2 === 0); else mark = (inY && Math.abs(ly - mid) < LW && dashX) || (inX && Math.abs(lx - mid) < LW && dashY); }
       else if (ax === 0 || (cnt === 1 && (nE || nW))) mark = Math.abs(ly - mid) < LW && (dashX || a.id === 'haupt') && (cnt === 2 || (nE ? lx > 6 : lx < 10));
       else if (ax === 1 || (cnt === 1 && (nN || nS))) mark = Math.abs(lx - mid) < LW && (dashY || a.id === 'haupt') && (cnt === 2 || (nS ? ly > 6 : ly < 10)); }
     else { if (nE && lx >= ASP1 - 1.8 && lx < ASP1 - 0.2 && ly > mid && inY) mark = 2; if (nW && lx >= ASP0 + 0.2 && lx < ASP0 + 1.8 && ly < mid && inY) mark = 2; if (nS && ly >= ASP1 - 1.8 && ly < ASP1 - 0.2 && lx < mid && inX) mark = 2; if (nN && ly >= ASP0 + 0.2 && ly < ASP0 + 1.8 && lx > mid && inX) mark = 2; }
@@ -219,16 +256,44 @@ const FW = {
     const k = H(X * 1.7 + Y * 0.9, Y * 2.6 - X * 0.5, 9401), k2 = H(X * 3, Y * 3, 9402); let c = k > 0.7 ? lin('#6e4628') : k > 0.35 ? lin('#5a3a22') : lin('#3e281a'); if (k2 > 0.92) c = lin('#8a6040');
     return set(mulc(c, 0.86 + hash(sx, sy, 9403) * 0.22), 0.3 + k * 0.5, 0.04, 6); },
 };
-function fussT(X, Y, sx, sy, terr, ti, tj, a) {
-  const lx = X - ti * 16, ly = Y - tj * 16, e = isWeg(terr(ti + 1, tj)), s = isWeg(terr(ti, tj + 1)), w = isWeg(terr(ti - 1, tj)), n = isWeg(terr(ti, tj - 1));
+/* 44-WEGE: Fläche aus Fußwegen. Das Feld ist in 3 × 3 Zellen geteilt (Kern = Wegbreite); gefüllt wird, wo gleiche Wege oder ein fremder Weg daneben liegen.
+   dG = Abstand zur Wiese, dW = Abstand zur Kante an eine fremde Art – Holzkante, Ziegelkante, Granitband sitzen nur dort. */
+const FELD = { id: 'feldweg', hw: 7.4 }, WEICH = { sand: 1, wald: 1, rinde: 1, feldweg: 1, kies: 0 };
+const RG = { dG: 0, dW: 0, aus: 0 };
+function rechteck(I, hw, lx, ly) { const a = 8 - hw, b = 8 + hw, cx = lx < a ? 0 : lx < b ? 1 : 2, cy = ly < a ? 0 : ly < b ? 1 : 2; let dG = 99, dW = 99, aus = 99, drin = false;
+  for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) { const v = x === 1 && y === 1 ? 1 : x === 1 ? I.se[y === 2 ? 1 : 3] : y === 1 ? I.se[x === 2 ? 0 : 2] : I.ec[x === 2 ? (y === 2 ? 0 : 3) : (y === 2 ? 1 : 2)]; if (x === cx && y === cy) drin = !!v;
+    const x0 = x === 0 ? 0 : x === 1 ? a : b, x1 = x === 0 ? a : x === 1 ? b : 16, y0 = y === 0 ? 0 : y === 1 ? a : b, y1 = y === 0 ? a : y === 1 ? b : 16, q = Math.hypot(Math.max(x0 - lx, 0, lx - x1), Math.max(y0 - ly, 0, ly - y1)); if (v) { if (q < aus) aus = q; } else if (q < dG) dG = q; }
+  if (I.ring >= 0) { const e = ECKE[I.ring], r = Math.hypot(lx - (e[0] > 0 ? 16 : 0), ly - (e[1] > 0 ? 16 : 0)) - 8 - hw; drin = r <= 0; dG = -r; aus = Math.max(0, r); }   // Außenkurve bleibt rund
+  if (I.se[0] === 2) dW = 16 - lx; if (I.se[1] === 2) dW = Math.min(dW, 16 - ly); if (I.se[2] === 2) dW = Math.min(dW, lx); if (I.se[3] === 2) dW = Math.min(dW, ly);
+  for (let e = 0; e < 4; e++) if (I.ef[e]) dW = Math.min(dW, Math.hypot(lx - (ECKE[e][0] > 0 ? 16 : 0), ly - (ECKE[e][1] > 0 ? 16 : 0)));
+  RG.dG = drin ? dG : 0; RG.dW = dW; RG.aus = drin ? 0 : aus; return drin; }
+FW.feldweg = function (X, Y, sx, sy, d, u, v, hw, gr, ein) { const n2 = fbm(X * 0.18, Y * 0.18, 231, 3); let c = mulc(mixc(C.dirt, C.dirt2, n2 * 0.85), 0.93 + hash(sx, sy, 232) * 0.1), h = n2 * 0.4; const q = Math.abs(Math.abs(v) - 2.8 + (fbm(X * 0.2, Y * 0.2, 951, 2) - 0.5) * 1.5);
+  if (ein && q < 0.9) { c = mulc(c, 0.85); h = -0.2; } const px = Math.floor(X / 2.2), py = Math.floor(Y / 2.2), ph = hash(px, py, 233); if (ph < 0.05) { const dd = (X - (px + 0.5) * 2.2) ** 2 + (Y - (py + 0.5) * 2.2) ** 2; if (dd < 0.8) { c = mulc(C.peb[(ph * 97 | 0) % 3], 0.75); h = 0.6; } }
+  return pud(X, Y, 0.68, set(c, h, 0.05, 8)); };
+// Trittsteine als Fläche: gleichmäßiges Raster, 4 × 4 Steine je Feld, jede zweite Reihe versetzt
+function trittF(X, Y, sx, sy, gr) { const r = Math.floor(Y / 4), off = (r & 1) ? 2 : 0, k = Math.floor((X + off) / 4), fx = X + off - k * 4 - 2 + (hash(k, r, 9334) - 0.5) * 0.5, fy = Y - r * 4 - 2 + (hash(k, r, 9335) - 0.5) * 0.5, rr = 1.15 + hash(k, r, 9331) * 0.3, dd = Math.hypot(fx, fy * 1.08);
+  if (dd < rr) return set(mulc(mixc(lin('#9d9a92'), lin('#b5b1a6'), hash(k, r, 9332)), 0.86 + Math.min(0.18, (rr - dd) * 0.5) + hash(sx, sy, 9333) * 0.06), 0.4 + Math.min(0.5, rr - dd), 0.1, 12);
+  const g = gr(); if (dd < rr + 0.3) { g.c = mulc(g.c, 0.7); g.h = 0.1; } return g; }
+function flaecheT(X, Y, sx, sy, terr, ti, tj, a, I) { const lx = X - ti * 16, ly = Y - tj * 16, hw = a.hw, drin = rechteck(I, hw, lx, ly), dG = RG.dG, dW = RG.dW, aus = RG.aus;
+  const gr = () => { const alt = CT; CT = terr; try { return g0(X, Y, sx, sy, T0); } finally { CT = alt; } };
+  const rough = a.id === 'trampel' || a.id === 'wald' || a.id === 'sand' || a.id === 'feldweg' ? 1.2 : a.id === 'rinde' ? 0.7 : 0, eG = dG + (rough ? (fbm(X * 0.21, Y * 0.21, 951, 2) - 0.5) * rough : 0);
+  if (!drin || eG < 0) { const g = gr(); if (a.id === 'garten' && aus < 1.6) { const f = hash(Math.floor(X / 1.3), Math.floor(Y / 1.3), 9411); if (f < 0.16) { g.c = mulc(C.fl[(f * 31 | 0) % 5], 0.95); g.h = 1.4; g.sp = 0.1; } } else if (a.id !== 'tritt' && a.id !== 'trampel' && aus < 0.8) { g.c = mixc(g.c, C.gDry, 0.2); g.h = Math.min(g.h, 0.5); } return g; }
+  if (a.id === 'tritt') return trittF(X, Y, sx, sy, gr);
+  if (a.id !== 'trampel' && ueberwuchs(X, Y, dG, a.id === 'bohlen' || a.id === 'promenade' || a.id === 'fussg' ? 0.35 : 0.6)) return gr();
+  const weich = WEICH[a.id], e = weich ? eG : Math.min(eG, dW), lok = a.id === 'sand' || a.id === 'feldweg', ax = I.ax;
+  const o = FW[a.id](X, Y, sx, sy, hw - Math.min(e, hw), ax ? Y : X, lok ? (ax ? lx : ly) - 8 : ax ? X : Y, hw, gr, !I.breit);
+  if (weich && dW < 0.45) { o.c = mulc(o.c, 0.8); o.h = Math.min(o.h, 0.1); } return o; }   // weicher Belag: feine dunkle Fuge zur fremden Art
+function fussT(X, Y, sx, sy, terr, ti, tj, a, I) { if (!I.linie) return flaecheT(X, Y, sx, sy, terr, ti, tj, a, I);
+  const lx = X - ti * 16, ly = Y - tj * 16, e = !!I.li[0], s = !!I.li[1], w = !!I.li[2], n = !!I.li[3];
   gerust(lx, ly, X, Y, e, s, w, n); let hw = a.hw; if (SK.n === 0) hw = Math.min(hw + 1, 7.6);
   const rough = a.id === 'trampel' || a.id === 'wald' || a.id === 'sand' ? 1.2 : a.id === 'rinde' ? 0.7 : 0, d = SK.d + (rough ? (fbm(X * 0.21, Y * 0.21, 951, 2) - 0.5) * rough : 0);
   let gc = null; const gr = () => { if (!gc) { CT = terr; const g = g0(X, Y, sx, sy, T0); gc = g; } return gc; };
   if (d > hw + (a.id === 'bohlen' ? 0.5 : 0)) { const g = gr();
     if (a.id === 'garten' && d < hw + 1.6) { const f = hash(Math.floor(X / 1.3), Math.floor(Y / 1.3), 9411); if (f < 0.16) { g.c = mulc(C.fl[(f * 31 | 0) % 5], 0.95); g.h = 1.4; g.sp = 0.1; } else g.h = Math.max(g.h, 0.8); }   // Blumen am Wegrand
     else if (a.id === 'tritt' || a.id === 'trampel') { /* Wiese bleibt */ }
-    else if (d < hw + 0.8) { g.c = mixc(g.c, C.gDry, 0.2); g.h = Math.min(g.h, 0.5); }   // plattgetretener Rand
+    else if (d < hw + 0.8) { const tr = clamp((fbm(X * 0.3, Y * 0.3, 9421, 2) - 0.48) * 5, 0, 1); if (tr > 0) g.c = mixc(g.c, C.gDry, 0.24 * tr); g.h = Math.min(g.h, 0.5); }   // plattgetretener Rand
     return g; }
+  if (a.id !== 'tritt' && a.id !== 'trampel' && ueberwuchs(X, Y, hw - d, a.id === 'bohlen' || a.id === 'promenade' || a.id === 'fussg' ? 0.35 : 0.6)) return gr();   /* 44-WEGE */
   return FW[a.id](X, Y, sx, sy, d, SK.u, SK.v, hw, gr);
 }
 // Einmündung eines Fußwegs in eine Straße (Gehsteig-Lücke): v = quer zur Wegrichtung, u = entlang, r = Abstand zum Feldrand des Fußwegs
@@ -238,20 +303,30 @@ function einm(X, Y, sx, sy, ni, nj, v, u, r) { const c = artAt(ni, nj), a = c &&
 
 // ---------- Hülle um den Boden ----------
 const g0 = A.ground;
-function boden(X, Y, sx, sy, terr) { const ti = Math.floor(X / 16), tj = Math.floor(Y / 16), t = terr(ti, tj), alt = CT; CT = terr; let g;
+// 44-WEGE: Grasbüschel über der Außenkante. d = Abstand zur Wiese; true = hier steht Gras (bei harten Kanten nur stellenweise)
+const ueberwuchs = (X, Y, d, k) => { const R = self.RAND44; return !!R && d < 1.1 && d < R.saum(X, Y, 2) * k; };
+// 44-WEGE: Außenkurve einer Asphaltstraße direkt an einem fremden Weg: Gehsteig statt Wiesen-Zwickel
+function kurveAussen(g, X, Y, sx, sy, ti, tj, I) { if (I.linie || I.k !== 100) return g; const lx = X - ti * 16, ly = Y - tj * 16;
+  for (let e = 0; e < 4; e++) { const f = (e + 1) & 3; if (I.li[e] && I.li[f] && I.se[(e + 2) & 3] === 2 && I.se[(e + 3) & 3] === 2 && !(I.ec[e] && !I.ef[e])) {
+    const cx = ECKE[e][0] > 0 ? ASP1 : ASP0, cy = ECKE[e][1] > 0 ? ASP1 : ASP0; if (Math.hypot(lx - cx, ly - cy) > 12.6) return gehsteig(X, Y, sx, sy, 9, 0); } } return g; }
+/* 44-WEGE: Höhen flach halten (nur fürs Licht im normalen Bild): große Sprünge gaben eine Reihe dunkler Kästchen an jeder Wegkante, in HD als grober Reißverschluss sichtbar */
+function boden(X, Y, sx, sy, terr) { const g = boden0(X, Y, sx, sy, terr); if (g && g.kind !== 3) { if (g.h > 0.3) g.h = 0.3 + (g.h - 0.3) * 0.22; else if (g.h < 0) g.h *= 0.2; } return g; }
+function boden0(X, Y, sx, sy, terr) { const ti = Math.floor(X / 16), tj = Math.floor(Y / 16), t = terr(ti, tj), alt = CT; CT = terr; let g;
   try {
-    const c = t === 3 || t === 4 ? artAt(ti, tj) : 0, a = c ? BYC[c] : null;
-    if (a && a.fahr && t === 4) g = fahrT(X, Y, sx, sy, terr, ti, tj, t, a);
-    else if (a && !a.fahr && t === 3) g = fussT(X, Y, sx, sy, terr, ti, tj, a);
-    else if (t === 4 || t === 5) { g = g0(X, Y, sx, sy, T0); if (g.h > 0.9 || g.kind === 1) { const lx = X - ti * 16, ly = Y - tj * 16, inX = lx >= ASP0 && lx < ASP1, inY = ly >= ASP0 && ly < ASP1;   // Asphalt neben Fußweg-Art: Lücke im Gehsteig
-        const gE = inY && lx >= ASP1 && fussArt(ti + 1, tj) && terr(ti + 1, tj) === 3, gW = inY && lx < ASP0 && fussArt(ti - 1, tj) && terr(ti - 1, tj) === 3, gS = inX && ly >= ASP1 && fussArt(ti, tj + 1) && terr(ti, tj + 1) === 3, gN = inX && ly < ASP0 && fussArt(ti, tj - 1) && terr(ti, tj - 1) === 3;
+    const c = t === 3 || t === 4 ? artAt(ti, tj) : 0, a = c ? BYC[c] : null, I = t >= 3 && t <= 5 ? info(ti, tj) : null;   /* 44-WEGE */
+    const M = I && !I.rein ? MT : terr; if (I) { MI = ti; MJ = tj; MF = I; MT0 = terr; MOFF = (t === 4 || t === 5) && !a ? 1 : 0; }
+    if (a && a.fahr && t === 4) { CT = M; g = fahrT(X, Y, sx, sy, M, ti, tj, t, a, I); }
+    else if (a && !a.fahr && t === 3) g = fussT(X, Y, sx, sy, terr, ti, tj, a, I);
+    else if (t === 3 && !I.linie) g = flaecheT(X, Y, sx, sy, terr, ti, tj, FELD, I);   /* 44-WEGE */
+    else if (t === 4 || t === 5) { CT = M; g = g0(X, Y, sx, sy, T0); g = kurveAussen(g, X, Y, sx, sy, ti, tj, I); if (g.h > 0.9 || g.kind === 1) { const lx = X - ti * 16, ly = Y - tj * 16, inX = lx >= ASP0 && lx < ASP1, inY = ly >= ASP0 && ly < ASP1;   // Asphalt neben Fußweg-Art: Lücke im Gehsteig
+        const gE = inY && lx >= ASP1 && I.li[0] && fussArt(ti + 1, tj) && terr(ti + 1, tj) === 3, gW = inY && lx < ASP0 && I.li[2] && fussArt(ti - 1, tj) && terr(ti - 1, tj) === 3, gS = inX && ly >= ASP1 && I.li[1] && fussArt(ti, tj + 1) && terr(ti, tj + 1) === 3, gN = inX && ly < ASP0 && I.li[3] && fussArt(ti, tj - 1) && terr(ti, tj - 1) === 3;
         if (gE || gW || gS || gN) { const r = einm(X, Y, sx, sy, ti + (gE ? 1 : gW ? -1 : 0), tj + (gS ? 1 : gN ? -1 : 0), gE || gW ? ly - 8 : lx - 8, gE || gW ? X : Y, 0); if (r) g = r; } } }
-    else g = g0(X, Y, sx, sy, t === 3 ? T1 : T0);
+    else if (t === 3) { CT = M; g = g0(X, Y, sx, sy, T1); } else g = g0(X, Y, sx, sy, T0);
   } finally { CT = alt; }
   return g; }
 A.ground = boden; A.groundVorWege32 = g0;
 // Vorschau (Vorschaubilder im Menü): fn(i, j) → Art-Kennzahl statt der Karte
-self.W32GROUND = { probe(fn) { PROBE = fn || null; } };
+self.W32GROUND = { probe(fn) { PROBE = fn || null; }, arme: (terr, i, j) => echt(() => { let m = 0; for (let d = 0; d < 4; d++) m |= anschluss(i, j, d) << d; return m; }, terr), art: (terr, i, j) => echt(() => artK(i, j), terr), anders: anders44 };   /* 44-WEGE: arme = Anschluss-Bits Ost 1, Süd 2, West 4, Nord 8 */
 
 // ====================== Modelle (Normal + HD, auch im Bau-Thread) ======================
 const BARK = lin('#5a4634'), PFAHL = lin('#a08060'), LAUB = [lin('#3f7a30'), lin('#58963c'), lin('#7ab04a')], LAUB2 = [lin('#4a7a2e'), lin('#6b9a3a'), lin('#9ab858')];
@@ -262,8 +337,9 @@ function jungbaum(m, x, y, s, sorte, kahl /* 48-FEHLER: Winter */) { const L = s
   if (k) m.tube([x + 0.65, y + 0.42, 4.6 * s], [x + 0.05, y + 0.05, 4.6 * s], 0.12, o => { o.c = lin('#3a3a36'); });
   const bl = [[0, 0, 13.5, 3.6], [-1.9, 0.9, 11.2, 2.6], [1.9, -0.6, 11.6, 2.7], [0.4, 1.9, 10.6, 2.4], [-0.5, -1.7, 12.4, 2.5]];
   for (const [dx, dy, dz, r] of bl) m.ell(x + dx * s, y + dy * s, dz * s, r * s, r * s, r * s * 0.92, (o, t2, p, X, Y, Z) => { if (kahl) { const h = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), 9512 + sorte); if (h < 0.62) { o.skip = true; return; } o.c = p < 0.95 && h > 0.74 ? lin('#e6edf4') : mulc(BARK, 0.85 + h * 0.3); return; } if (WART.K2.hd.fein()) return WART.K2.hd.laub(o, X, Y, Z, 9502 + sorte, L[0], L[1], L[2], 0.45, 0.86); const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), 9502 + sorte); o.c = mulc(n > 0.86 ? L[2] : n > 0.45 ? L[1] : L[0], 0.74 + n * 0.46); o.sp = 0.06; }); }
-def('w32_baum', 1, 1, 40, (m, v) => { if (m.rec) return; const ay = v & 1, so = (v >> 1) & 1, s = 0.82 - ((v >> 2) & 1) * 0.08, wi = (v >> 3) & 1;
-  if (ay) { jungbaum(m, 1.5, 8, s, so, wi); jungbaum(m, 14.5, 8, s * 0.95, so ^ 1, wi); } else { jungbaum(m, 8, 1.5, s, so, wi); jungbaum(m, 8, 14.5, s * 0.95, so ^ 1, wi); } });
+def('w32_baum', 1, 1, 40, (m, v) => { if (m.rec) return; const ay = v & 1, so = (v >> 1) & 1, s = 0.82 - ((v >> 2) & 1) * 0.08, wi = (v >> 5) & 1;
+  const e1 = !(v & 8), e2 = !(v & 16);   /* 44-WEGE: Bit 3/4 = ohne Baum an der ersten/zweiten Seite (breite Allee) */
+  if (ay) { if (e1) jungbaum(m, 1.5, 8, s, so, wi); if (e2) jungbaum(m, 14.5, 8, s * 0.95, so ^ 1, wi); } else { if (e1) jungbaum(m, 8, 1.5, s, so, wi); if (e2) jungbaum(m, 8, 14.5, s * 0.95, so ^ 1, wi); } });
 // Promenaden-Laterne (Gusseisen grün, Kugel-Leuchte, kleiner Sockel). v: Bit 0 = Weg entlang Y (Laterne am Westrand), sonst am Nordrand
 const GUSS = lin('#2f4a3a'), GUSSH = lin('#46685a');
 def('w32_lampe', 1, 1, 34, (m, v) => { if (m.rec) return; const ay = v & 1, x = ay ? 8 - 4.9 : 8, y = ay ? 8 : 8 - 4.9, H2 = 12.5;

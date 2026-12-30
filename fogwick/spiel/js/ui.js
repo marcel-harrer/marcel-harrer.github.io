@@ -591,6 +591,7 @@ function showTbar() {
   $('tbdone').textContent = T('k_done'); $('tbar').hidden = false; $('place').hidden = true;
 }
 // ---------- Anheften ----------
+{ const st = document.createElement('style'); st.textContent = '#sheet .who h2{hyphens:auto;overflow-wrap:anywhere;padding-right:48px}'; document.head.appendChild(st); }   // 48: lange Namen (Gebrauchtwagenplatz) nicht unter das X
 let pins = []; try { pins = JSON.parse(localStorage.getItem('nebeltal_pins') || '[]').filter(x => +x); } catch (e) { pins = []; }
 let pinS = null;   // 27B-MENSCHEN: Pins im Spielstand (S.pins); alte Geräte-Pins werden beim ersten Laden übernommen
 const pinSync = () => { const S0 = safe(() => GG().S, null); if (!S0 || S0 === pinS) return; pinS = S0; if (Array.isArray(S0.pins)) pins = S0.pins.filter(x => +x).slice(0, 5); else S0.pins = pins.slice(); try { localStorage.setItem('nebeltal_pins', JSON.stringify(pins)); } catch (e) { /* egal */ } };
@@ -920,7 +921,7 @@ window.ui = {
   _lupe: () => akLupe(),
   _akFixRaum: () => { if (!akMine()) return false; if (akWide()) safe(() => akSeiteAuf()); akRaum = 1; try { ui.close(); } finally { akRaum = 0; } return true; },   /* 32-FIX: Suche & Co. – angeheftete Akte wird zur Karte (finder.js) */   /* 32-PORTRAIT: für firmen.js */
   _bm: { pinWish: t0 => bmPinWish(t0), wishers: t0 => bmWishers(t0), /* 31-WUNSCH2 */ lockOf: d => lockOf(d), lockWhy: d => lockWhy(d), thumb: id => thumb(id), bName: id => bName(id), bDesc: id => bDesc(id), pickTool: id => pickTool(id), cats: () => cats(), catName: id => catName(id), isRoad: id => isRoad(id), fmt: n => fmt(n), get lastCat() { return lastCat; }, set lastCat(v) { lastCat = v; } },   // für js/baumenu.js
-  get open() { return sheetKind; }, _sheet: (k, h, o, c) => sheet(k, h, o, c),
+  get open() { return sheetKind; }, get akPin() { return akPin; } /* 53 */, _sheet: (k, h, o, c) => sheet(k, h, o, c),
 
   // ---------- Questfenster wie in Dungeon Village: Porträt, Name, Schreibmaschinen-Text, antippen = weiter ----------
   dialog(d) {
@@ -1091,8 +1092,10 @@ window.ui = {
       box.querySelectorAll('[data-lwq]').forEach(b => b.onclick = () => { if (b.disabled) return; safe(() => LW.fragen(d.id, b.dataset.lwq)); window.SND && safe(() => SND.play('klick')); sig = ''; draw(); });   // 27B-MENSCHEN
       box.querySelectorAll('[data-gsq]').forEach(b => b.onclick = () => { if (b.disabled) return; safe(() => GESCH.fragen(d.id)); window.SND && safe(() => SND.play('klick')); sig = ''; draw(); });   // GESCH
       if (AKQ('kfhaus')) AKQ('kfhaus').onclick = () => { const hb = hmB(); if (!hb) return; const pp = safe(() => SIM.personById(d.id), null), U = safe(() => SIM.DB(hb).units, 0) || 0, per = U <= 4 ? 6 : 9, pg = U && pp ? Math.floor((pp.unit || 0) / per) : 0;   // 28-WOHNEN
-        ui.close(); try { const dd = SIM.DB(hb), cx = hb.x + (dd.w || 1) / 2, cy = hb.y + (dd.h || 1) / 2; window.STADTLEBEN && STADTLEBEN.jump ? STADTLEBEN.jump(cx, cy) : window.G && G.cine && G.cine.go && G.cine.go(cx, cy); } catch (e) { /* egal */ }
+        ui.close(); const rein = () => {
         if (safe(() => HAUS.open(hb, { page: pg, back: () => { try { ui.file({ id: d.id }); } catch (e) { /* egal */ } } })   /* 28-ZURUECK */, false) && HAUS.state && pp) { HAUS.state.sel = pp.id; HAUS.state.lkey = ''; HAUS.state.sig = ''; } };
+        if (window.FINDER && FINDER.hier) return setTimeout(() => FINDER.hier(hb, ((o) => window.LANG === 'en' ? o.en : o.de)({ de: d.first + ' wohnt hier', en: d.first + ' lives here' }), ((o) => window.LANG === 'en' ? o.en : o.de)({ de: 'Wohnung ansehen', en: 'Look inside' }), rein), 60);   /* 49: erst zeigen, WO das Haus steht */
+        rein(); };
       box.querySelectorAll('[data-lwst]').forEach(b => b.onclick = () => { safe(() => LW.stelle(d.id, b.dataset.lwst)); window.SND && safe(() => SND.play('klick')); sig = ''; draw(); });   // 28-STELLE
       box.querySelectorAll('[data-foe]').forEach(b => b.onclick = () => { if (b.disabled) return; safe(() => FOERDER.act(d.id, b.dataset.foe)); window.SND && safe(() => SND.play('klick')); sig = ''; draw(); });   // 29-FOERDER
       const bigL = box.querySelector('.kf-big'); if (bigL) bigL.appendChild(portrait(d.look, d.moodKey, 0, d));
@@ -1233,7 +1236,7 @@ window.ui = {
     for (const ub of document.querySelectorAll('#sheet .kunits b[data-p]')) ub.onclick = () => whGo(whFrom(), +ub.dataset.p);
     for (const pb of document.querySelectorAll('#sheet .plist button, #sheet .wh-l button[data-p]')) pb.onclick = ev => { if (ev && ev.isTrusted && performance.now() - (ui._bt0 || 0) < 450) return; whGo(whFrom(), +pb.dataset.p); };
     for (const mb of document.querySelectorAll('#sheet [data-whm]')) mb.onclick = () => { whOpen[b.id] = 1; ui._bh = ''; ui.binfo(b, true); };
-    for (const ab of document.querySelectorAll('#sheet .row [data-sa]')) ab.onclick = ev => { if (ev && ev.isTrusted && performance.now() - (ui._bt0 || 0) < 450) return; const a = (safe(() => G.buildingInfo(b).actions, []) || []).find(x => x.id === ab.dataset.sa); if (a) safe(() => a.fn()); if (ab.dataset.sa === 'move' || ab.dataset.sa === 'firma') return; if (ab.dataset.sa === 'up') ui._bt0 = performance.now(); /* 37-KLEIN: Doppeltipp baut nicht gleich die nächste Stufe */ ui._bh = ''; ui.binfo(b, true); };
+    for (const ab of document.querySelectorAll('#sheet .row [data-sa]')) ab.onclick = ev => { if (ev && ev.isTrusted && performance.now() - (ui._bt0 || 0) < 450) return; const a = (safe(() => G.buildingInfo(b).actions, []) || []).find(x => x.id === ab.dataset.sa); if (a) safe(() => a.fn()); if (ab.dataset.sa === 'move' || ab.dataset.sa === 'firma' || ab.dataset.sa === 'chefw' /* 53 */) return; if (ab.dataset.sa === 'up') ui._bt0 = performance.now(); /* 37-KLEIN: Doppeltipp baut nicht gleich die nächste Stufe */ ui._bh = ''; ui.binfo(b, true); };
     for (const pb2 of document.querySelectorAll('#sheet .krent [data-pl]')) pb2.onclick = ev => { if (ev && ev.isTrusted && performance.now() - (ui._bt0 || 0) < 450) return; safe(() => G.buildingInfo(b).pachtSel.set(+pb2.dataset.pl)); safe(() => window.SND && SND.play('klick')); ui._bh = ''; ui.binfo(b, true); };   // 31-PACHT
     for (const rb2 of document.querySelectorAll('#sheet .krent [data-rl]')) rb2.onclick = ev => { if (ev && ev.isTrusted && performance.now() - (ui._bt0 || 0) < 450) return; safe(() => G.buildingInfo(b).rent.set(+rb2.dataset.rl)); safe(() => window.SND && SND.play('klick')); ui._bh = ''; ui.binfo(b, true); };
     for (const sb of document.querySelectorAll('#sheet .krent [data-so]')) sb.onclick = ev => { if (ev && ev.isTrusted && performance.now() - (ui._bt0 || 0) < 450) return; safe(() => G.buildingInfo(b).sort.set(sb.dataset.so)); ui._bh = ''; ui.binfo(b, true); };

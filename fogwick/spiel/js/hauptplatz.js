@@ -13,7 +13,7 @@ const T = 16;
 const Fl = () => window.FLAECHE, S = () => window.SIM && SIM.S, safe = (f, d) => { try { return f(); } catch (e) { return d; } };
 const en = () => window.LANG === 'en', L = (de, e) => en() ? e : de, fill = (s, p) => { for (const k in p) s = s.split('{' + k + '}').join(p[k]); return s; };
 const MAXF = [11, 19, 35, 54], AB = [6, 12, 20, 36], POP = [20, 30, 80, 200], BUDEN = [2, 4, 7, 10];
-const STUFE = [['Dorfplatz', 'Village Green'], ['Marktplatz', 'Market Square'], ['Hauptplatz', 'Main Square'], ['Großer Hauptplatz', 'Grand Main Square']];
+const STUFE = [['Kleiner Hauptplatz', 'Little Main Square'], ['Mittlerer Hauptplatz', 'Medium Main Square'], ['Hauptplatz', 'Main Square'], ['Großer Hauptplatz', 'Grand Main Square']];
 const GRATIS = 4;
 // ---------- 1. Flächen-Katalog umbauen (vor dem Laden: FLDEF ist ein geteiltes Objekt) ----------
 function umbau() { const F = Fl(); if (!F || !F.FLDEF || !F.FLDEF.markt) return false; const d = F.FLDEF.markt; if (d._hp) return true; d._hp = 1; d.max = MAXF.slice();
@@ -79,7 +79,7 @@ function teil(t, id, rot) { if (!t) return null; const sn = snow() ? 1 : 0;
   if (j < deko.length) return { id: deko[j], v: sn | (z.zu ? 0 : 2), rot: 0, tx: t.x, ty: t.y };
   return { id: 'hp_bude', v: ((j * 3 + 1) % 6) | 8 | (sn << 4), rot: 0, tx: t.x, ty: t.y }; }
 // ---------- 5. Texte für Vorschau und Fenster ----------
-function vorschau(n) { const st = stufeVon(n); if (!st) return fill(L('noch {k} Felder bis zum Dorfplatz', '{k} more tiles to a village green'), { k: AB[0] - n });
+function vorschau(n) { const st = stufeVon(n); if (!st) return fill(L('noch {k} Felder bis zum Kleinen Hauptplatz', '{k} more tiles to a little main square'), { k: AB[0] - n });
   let z = fill(L('{p} ({b} Buden)', '{p} ({b} stalls)'), { p: STUFE[st - 1][en() ? 1 : 0], b: BUDEN[st - 1] });
   if (st < 4) z += ' · ' + fill(L('noch {k} Felder bis {p} ({b} Buden)', '{k} more tiles to {p} ({b} stalls)'), { k: AB[st] - n, p: STUFE[st][en() ? 1 : 0], b: BUDEN[st] });
   return z; }
