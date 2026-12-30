@@ -1230,9 +1230,9 @@ window.ui = {
     let scM = null;   /* 32-SCROLL */
     if (refresh && sheetKind === 'binfo' && $('sheet').querySelector('.body')) { if (h === ui._bh) return; if (ui._bh !== '' && !scrRuhig()) return;   /* 37-KLEIN: _bh leer = Knopf auf der Karte gedrückt → sofort neu (der Tipp selbst zählte sonst als Wischen: 1–2 s alte Stufe) */ scM = scrMerk();   /* 32-SCROLL: nie während Wischen neu bauen */ const whs = $('sheet').querySelector('.wh-l.sc'), whY = whs ? whs.scrollTop : 0; $('sheet').querySelector('.body').innerHTML = h; const whs2 = $('sheet').querySelector('.wh-l.sc'); if (whs2) whs2.scrollTop = whY; }   /* 28-WERHIER: aufgeklappte Liste behält Scroll */ else { ui._bt0 = performance.now(); sheet('binfo', '<div class="body">' + h + '</div>', b); sheetT = setInterval(() => sheetKind === 'binfo' && sheetObj === b ? ui.binfo(b, true) : clearInterval(sheetT), 1200); }
     ui._bh = h; if (ui.statFill) ui.statFill();   // STAT
-    if (window.WARN49) WARN49.bind(b, refresh);   // 49-FIRMA: Knopf im Hinweis-Kasten, Haus über das Fenster rücken
-    { const sh = $('sheet'), bd = sh && sh.querySelector(':scope > .body'), w = bd && bd.querySelector('.kbw .who'); if (w) { let hd = sh.querySelector(':scope > .kbi-hd'); if (!hd) { hd = document.createElement('div'); hd.className = 'kbi-hd'; sh.insertBefore(hd, bd); } hd.replaceChildren(w); } }   /* 32-SCROLL: Kopf (Bild, Name, X) steht fest, nur der Inhalt scrollt darunter – nichts liegt unter dem X */
+        { const sh = $('sheet'), bd = sh && sh.querySelector(':scope > .body'), w = bd && bd.querySelector('.kbw .who'); if (w) { let hd = sh.querySelector(':scope > .kbi-hd'); if (!hd) { hd = document.createElement('div'); hd.className = 'kbi-hd'; sh.insertBefore(hd, bd); } hd.replaceChildren(w); } }   /* 32-SCROLL: Kopf (Bild, Name, X) steht fest, nur der Inhalt scrollt darunter – nichts liegt unter dem X */
     if (scM) scrSetz(scM);   /* 32-SCROLL: Scroll-Stand nach dem Neuaufbau zurück */
+    if (window.BF49) safe(() => BF49.nach(b, refresh)); if (window.WARN49) WARN49.bind(b, refresh);   // 49-FIRMA: zwei Höhen am Handy · Knopf im Hinweis-Kasten
     const whFrom = () => ({ k: 'b', id: b.id, sc: (($('sheet') || {}).querySelector ? ($('sheet').querySelector('.body') || {}).scrollTop : 0) || 0 });   // 28-WERHIER
     for (const ub of document.querySelectorAll('#sheet .kunits b[data-p]')) ub.onclick = () => whGo(whFrom(), +ub.dataset.p);
     for (const pb of document.querySelectorAll('#sheet .plist button, #sheet .wh-l button[data-p]')) pb.onclick = ev => { if (ev && ev.isTrusted && performance.now() - (ui._bt0 || 0) < 450) return; whGo(whFrom(), +pb.dataset.p); };
@@ -2052,36 +2052,35 @@ try {
     if (!o || o.kind === 'none') return '';
     if (o.leer) return '';   // „Steht leer“ steht schon in den Zeilen darunter
     const deko = o.kind === 'deko', home = o.kind === 'home', sp = window.G && G.S ? Math.max(1, G.S.speed || 1) : 1, ps = L('/s', '/s') + (sp > 1 ? ' (' + sp + '×)' : '');
-    const lIn = home ? L('Miete/Steuer', 'Rent/tax') : o.pacht ? L('Pacht', 'Lease') : L('Einnahmen', 'Income');
     const cell = (lab, v, cls, extra) => '<span' + (extra ? ' class="' + extra + '"' : '') + '><small>' + esc(lab) + '</small><b class="' + cls + '">' + (extra ? coin() : '') + esc(fS(v)) + '</b></span>';
     let r = '';
-    if (!deko) r += cell(lIn + ' ' + ps, o.inS, o.inS > 0 ? 'p' : 'o');
-    if (o.upS > 0 || deko && o.upD > 0) r += cell(L('Unterhalt', 'Upkeep') + ' ' + ps, -o.upS, 'm');
+    if (deko && o.upD > 0) r += cell(L('Unterhalt', 'Upkeep') + ' ' + ps, -o.upS, 'm');
     else if (deko) r += '<span><small>' + esc(L('Unterhalt', 'Upkeep')) + '</small><b class="p">' + esc(L('keiner', 'none')) + '</b></span>';
-    if (!deko) r += cell(o.netS >= 0 ? L('Plus', 'Profit') : L('Minus', 'Loss'), o.netS, o.netS >= 0 ? 'p' : 'm', 'kst-n');
+    if (!deko) r += cell((o.netS >= 0 ? L('Plus', 'Profit') : L('Minus', 'Loss')) + ' ' + ps, o.netS, o.netS >= 0 ? 'p' : 'm', 'kst-n');   /* 49-FIRMA: Einnahmen, Unterhalt und Plus sagten dasselbe – nur das Ergebnis bleibt groß */
+    const gz = !o.fl && !(deko && !(o.upD > 0)), tg = (lab, v) => '<span><small>' + esc(lab) + '</small><b class="' + (v == null || Math.abs(v) < 0.5 ? 'o' : v > 0 ? 'p' : 'm') + '">' + esc(v == null ? '–' : fG(v)) + '</b></span>'; if (gz) r += tg(L('Heute', 'Today'), o.heute) + tg(L('Gestern', 'Yesterday'), o.gestern);
     if (deko && o.n != null) r += '<span><small>' + esc(L('Wirkt auf', 'Reaches')) + '</small><b class="p">' + esc(L(o.n + (o.n === 1 ? ' Haus · ' : ' Häuser · ') + o.p + ' Bew.', o.n + (o.n === 1 ? ' home · ' : ' homes · ') + o.p + ' res.')) + '</b></span>';
     const v = (o.verlauf || []).map(x => [x, 0]); if (v.length && !o.fl) v.push([o.heute, 1]);
     if (v.length >= 2) r += bars(v);
     const s = [];
-    if (!o.fl && !(deko && !(o.upD > 0))) { s.push(L('Heute ', 'Today ') + fG(o.heute)); s.push(L('Gestern ', 'Yesterday ') + (o.gestern == null ? '–' : fG(o.gestern))); }
-    else if (o.fl) s.push(L('Pro Tag ', 'Per day ') + fG(-o.upD));
+    if (o.fl) s.push(L('Pro Tag ', 'Per day ') + fG(-o.upD));
     if (o.kunden != null) s.push(L('Kunden ' + o.kunden + ' (gestern ' + o.kundenY + ')', 'Customers ' + o.kunden + ' (yesterday ' + o.kundenY + ')'));
     if (o.ausl != null) s.push(L('Auslastung ', 'Utilization ') + o.ausl + '\u00a0%');
+    if (!deko && o.upS > 0 && o.inS > 0) s.push(L('Unterhalt ', 'Upkeep ') + fS(-o.upS) + '/s');
     if (home && o.cap) s.push(L('Bewohner ', 'Residents ') + o.bew + '/' + o.cap);
     if (deko && o.anz) s.push(L('Anziehung +', 'Appeal +') + (+o.anz).toLocaleString(loc()) + ' · ' + L(o.rad + ' Felder', o.rad + ' tiles'));
     if (o.zu) s.unshift(L('Steht still', 'Not running'));
     if (o.firma) s.push(L('mit Firma', 'incl. company'));
-    return '<div class="kst-r">' + r + '</div><p class="kst-s">' + esc(s.map(x => x.replace(/ /g, '\u00a0')).join(' · ')) + '</p>';
+    return '<div class="kst-r">' + r + '</div>' + (s.length ? '<p class="kst-s">' + esc(s.map(x => x.replace(/ /g, '\u00a0')).join(' · ')) + '</p>' : '');
   }
   let iv = 0;
   const fill = () => { const el = document.querySelector('#sheet .kst[data-stk]'); if (!el) { clearInterval(iv); iv = 0; return; }
     const k = el.dataset.stk, o = window.SIM ? (k[0] === 'f' ? (SIM.flStat && SIM.flStat(+k.slice(1))) : (SIM.bStat && SIM.bStat(+k))) : null, h0 = html(o), kk = h0 && k[0] !== 'f' && ui.ketteHtml ? ui.ketteHtml(+k) : '', h = h0 + kk + (h0 && k[0] !== 'f' && window.BILDUNG ? (() => { try { return BILDUNG.cardHtml(+k); } catch (e) { return ''; } })() : '') + (h0 && k[0] !== 'f' && window.VERK ? (() => { try { return VERK.cardHtml(+k); } catch (e) { return ''; } })() : '') /* 29-VERK */ + (h0 && k[0] !== 'f' && window.TANKEN ? TANKEN.cardHtml(+k) : '');   /* 29-TANK */   // KETTE · 29-EDU: Lage-Zeilen + Schlüsselstelle
-    ui._kkeOn = !!kk; if (kk && !el._kke && ui.ketteClick) { el._kke = 1; el.addEventListener('click', ui.ketteClick); }   // KETTE
+    ui._kkeOn = !!kk; if (!el._kke && ui.ketteClick) { el._kke = 1; el.addEventListener('click', ui.ketteClick); }   // KETTE
     if (el._h !== h) { el._h = h; el.innerHTML = h; } el.hidden = !h; };
   const start = () => { css(); fill(); if (!iv) iv = setInterval(fill, 500); };
   const prefix = () => { try { return t('s_bi_kunden', { n: 0, y: 0, e: 0 }).slice(0, 6); } catch (e) { return '\u0000'; } };
   const boot = () => { if (!window.ui) return setTimeout(boot, 60);
-    const zwei = () => { try { return matchMedia('(max-height:480px) and (min-width:640px)').matches; } catch (e) { return false; } };   // wie .kbw: zwei Spalten nur im flachen Querformat → Block rechts oben, links bleibt Platz für Knöpfe
+    const zwei = () => { if (window.BF49 && BF49.an()) return false; /* 49-FIRMA: schmale Leiste = eine Spalte */ try { return matchMedia('(max-height:480px) and (min-width:640px)').matches; } catch (e) { return false; } };   // wie .kbw: zwei Spalten nur im flachen Querformat → Block rechts oben, links bleibt Platz für Knöpfe
     ui.statPh = (b, col) => { if (!!col !== zwei()) return ''; const o = window.SIM && SIM.bStat ? SIM.bStat(b) : null; return o && o.kind !== 'none' ? '<div class="kst" data-stk="' + b.id + '"></div>' : ''; };
     ui.statFlPh = id => '<div class="kst" data-stk="f' + id + '"></div>';
     ui.statLines = ls => { const pf = prefix(); return (ls || []).filter(l => String(l).indexOf(pf) !== 0); };
@@ -2457,13 +2456,15 @@ try {
     return h + '</div>'; }
   const info = id => { try { const b = G.S.b.find(x => x.id === id); return b && G.ketteInfo ? G.ketteInfo(b) : null; } catch (e) { return null; } };
   const boot = () => { if (!window.ui || !ui.statLines || !ui._bm || !window.SIM) return setTimeout(boot, 80); css();
-    let lastT = 0; ui.ketteHtml = id => { const I = info(id), now = performance.now(); if (now - lastT > 1500) openId = null; lastT = now; if (!I) return ''; if (openId != null && openId !== id) openId = null; /* KETTE: Fenster neu geöffnet → Ansicht zu */ return I.erz ? rowE(I) + (openId === id ? panelE(I) : '') : ''; };   /* 31-KETTE2: Abnehmer zeigt nur VERK.cardHtml */
+    let lastT = 0; ui.ketteHtml = id => { const I = info(id), now = performance.now(); if (now - lastT > 1500) openId = null; lastT = now; if (!I) return ''; if (openId != null && openId !== id) openId = null; /* KETTE: Fenster neu geöffnet → Ansicht zu */ return I.erz && !(window.VERK && VERK.ein) ? rowE(I) + (openId === id ? panelE(I) : '') : ''; };
+    ui.ketteErz = { nodes: I => eNodes(I).map(n => node(n[0], n[1])).join(arr), panel: I => panelE(Object.assign({}, I, { warn: I.warn.slice(1) })).replace(/<h4>.*?<\/h4>/, ''), warn: I => I.warn.length ? wTxt(I.warn[0], I) : '', abs: absTxt };   /* 49-FIRMA: Erzeuger zeigt EINEN Lieferketten-Kasten (verknuepfung.js) */   /* 31-KETTE2: Abnehmer zeigt nur VERK.cardHtml */
     ui.ketteClick = ev => { const el = ev.currentTarget, id = +el.dataset.stk, bb = ev.target.closest && ev.target.closest('[data-kkeb]');
       if (bb) { ev.stopPropagation(); const tp = bb.dataset.kkeb; ui.close(); setTimeout(() => ui._bm.pickTool(tp), 30); return; }
       { const bg = ev.target.closest && ev.target.closest('[data-kkeg]'); if (bg) { ev.stopPropagation(); if (bg.disabled || !window.BAUANTRAG) return; const r = BAUANTRAG.gruenderSuchen(bg.dataset.kkeg); ui.toast(r.text); el._h = ''; ui.statFill && ui.statFill(); return; } }   // GRUENDER
       if (ev.target.closest && ev.target.closest('[data-kke]')) { ev.stopPropagation(); openId = openId === id ? null : id; try { window.SND && SND.play('klick'); } catch (e) { /* egal */ } el._h = ''; ui.statFill && ui.statFill(); } };
     const pf = () => { try { return t('s_bi_ware', { n: 0, s: '' }).slice(0, 5); } catch (e) { return '\u0000'; } }, old = ui.statLines;
     const kp = () => ['ok', 'kein', 'weit', 'weit2', 'knapp'].map(k => { try { const v = t('s_ke_' + k, { g: '\u0001', b: '\u0001' }); return v && v !== 's_ke_' + k ? v.split('\u0001')[0] : null; } catch (e) { return null; } }).filter(x => x && x.length > 3);   /* 31-KETTE2: Waren-Zeilen der Abnehmer stehen im Lieferketten-Kasten */
-    ui.statLines = ls => { const r = old(ls); if (!window.SIM || !G.ketteInfo) return r; const p = pf(), q = kp(); return r.filter(l => String(l).indexOf(p) !== 0 && !q.some(x => String(l).indexOf(x) === 0)); }; };
+    ui.statLines = ls => { const r = old(ls); if (!window.SIM || !G.ketteInfo) return r; const p = pf(), q = kp(); let lg = ''; try { lg = window.VERK && VERK.ein ? t('s_ke_lager', { g: '\u0001', n: '\u0001', v: '\u0001' }).split('\u0001')[2] || '' : ''; } catch (e) { lg = ''; }   /* 49-FIRMA: „heute: n hergestellt, n verkauft“ steht unter Lieferkette → Details */
+      return r.filter(l => String(l).indexOf(p) !== 0 && !q.some(x => String(l).indexOf(x) === 0) && !(lg.length > 4 && String(l).includes(lg))); }; };
   boot();
 })();

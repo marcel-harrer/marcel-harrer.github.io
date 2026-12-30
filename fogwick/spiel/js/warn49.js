@@ -43,8 +43,7 @@ function dreieck() { if (bild) return bild; const c = document.createElement('ca
 function css() { if (document.getElementById('w49-css')) return; const s = document.createElement('style'); s.id = 'w49-css';
   s.textContent = '#sheet .w49{display:grid;grid-template-columns:34px minmax(0,1fr);gap:6px 10px;align-items:center;margin:2px 0 8px;padding:8px 10px;border:2px solid #b8741a;border-radius:9px;background:#ffe9a6;color:#3a2410}'
     + '#sheet .w49 img{width:34px;height:30px;image-rendering:pixelated}#sheet .w49 p{margin:0;font-size:calc(16px * var(--fzg,1));line-height:1.25;overflow-wrap:break-word}#sheet .w49 button{grid-column:1/3;min-height:46px;width:100%;font-size:calc(17px * var(--fzg,1))}'
-    + '@media (orientation:portrait) and (max-width:639px){body #sheet.w49k{max-height:min(60vh,520px)!important}}'
-    + '@media (orientation:landscape) and (max-height:520px){body #sheet.w49k{left:auto!important;right:8px!important;transform:none!important;translate:none!important;width:min(58vw,520px)!important}#sheet.w49k .kbw{display:block}#sheet.w49k .kbw .row{flex-wrap:wrap!important}}';
+    ;
   document.head.appendChild(s); }
 function kasten(b) { const g = safe(() => grund(b), null); if (!g) return ''; css(); return '<div class="w49" role="alert"><img src="' + dreieck() + '" alt=""><p>' + esc(g.t) + '</p><button type="button" class="pri" data-w49="' + g.k + '">' + esc(g.bt) + '</button></div>'; }
 
@@ -60,7 +59,7 @@ function los(b, k) { const neu = () => { ui._bh = ''; ui.binfo(b, true); };
 
 // Beim Öffnen: Das Haus rückt in den freien Streifen über dem Fenster (sonst sieht man weder Dreieck noch Eingangs-Pfeil)
 let ruck = 0;
-function hoch(b) { const n = ++ruck, d = SIM.DB(b), t0 = performance.now(); const f = () => { const sh = document.getElementById('sheet'); if (n !== ruck || !sh || sh.hidden || ui.open !== 'binfo' || ui.wkB !== b || SIM.followId || performance.now() - t0 > 3000) return;
+function hoch(b) { if (!(window.BF49 && BF49.an()) && !document.querySelector('#sheet .w49')) return; const n = ++ruck, d = SIM.DB(b), t0 = performance.now(); const f = () => { const sh = document.getElementById('sheet'); if (n !== ruck || !sh || sh.hidden || ui.open !== 'binfo' || ui.wkB !== b || SIM.followId || performance.now() - t0 > 3000) return;
     const r = sh.getBoundingClientRect(), c = document.getElementById('game').getBoundingClientRect(), v = G.view, wx = (b.x + d.w / 2) * 16, wy = (b.y + d.h / 2) * 16, p0 = G.clientOf(wx, wy, 0), D = SIM.doorOf(b), pD = G.clientOf(D[0] * 16 + 8, D[1] * 16 + 8, 0), p = [(p0[0] + pD[0]) / 2, (p0[1] + pD[1]) / 2], u = Math.max(p0[1], pD[1]), o = Math.min(p0[1], pD[1]);   // Haus und Eingang sollen frei liegen
     const hochf = innerHeight > innerWidth, ob = Math.min(150, r.top * 0.45), zy = hochf ? (ob + r.top) / 2 + 8 : innerHeight * 0.55, zx = hochf ? innerWidth * 0.58 : r.left > innerWidth * 0.3 ? r.left / 2 + 30 : innerWidth / 2;
     if (hochf ? u < r.top - 26 && o > ob + 10 && p[0] > 60 && p[0] < innerWidth - 40 : (Math.max(p0[0], pD[0]) < r.left - 30 && Math.min(p0[0], pD[0]) > 70 || Math.min(p0[0], pD[0]) > r.right + 30) && o > 70 && u < innerHeight - 40) return;
@@ -68,9 +67,9 @@ function hoch(b) { const n = ++ruck, d = SIM.DB(b), t0 = performance.now(); cons
     const mx = innerWidth / 2 - c.left, my = innerHeight / 2 - c.top, bx = (p[0] - c.left - mx) * v.VW / c.width, by = (p[1] - c.top - my) * v.VH / c.height, dx = bx - sx * k, dy = by - sy * k;   // Haus soll um k näher ans Ziel: Bildmitte = Haus − neuer Abstand
     G.focus(wx - (dy + dx / 2), wy - (dy - dx / 2)); requestAnimationFrame(f); }; requestAnimationFrame(f); }
 let t0 = 0;
-function bind(b, refresh) { if (!refresh) t0 = performance.now(); const q = document.querySelector('#sheet [data-w49]'); if (!q) return;
-  q.onclick = ev => { ev.stopPropagation(); if (ev.isTrusted && performance.now() - t0 < 450) return; safe(() => SND.play('klick')); los(b, q.dataset.w49); };
-  if (!refresh) { const sh = document.getElementById('sheet'); if (sh) sh.classList.add('w49k'); hoch(b); } }   // Fenster bleibt auch nach dem Lösen niedrig, damit man das Haus sieht
+function bind(b, refresh) { if (!refresh) t0 = performance.now(); if (!refresh) hoch(b); for (const q of document.querySelectorAll('#sheet [data-w49]'))
+  q.onclick = ev => { ev.stopPropagation(); if (ev.isTrusted && performance.now() - t0 < 450) return; safe(() => SND.play('klick')); los(b, q.dataset.w49); }; }
+addEventListener('pointerdown', e => { if (e.target && e.target.id === 'game') ruck++; }, { capture: true, passive: true });   // Spieler schiebt selbst: Kamera sofort loslassen
 
 // Pfeil am Eingang, solange die Karte offen ist (gezeichnet, 11 × 13)
 let pfB = null;
@@ -90,5 +89,5 @@ function steine(b) { const q = SIM.seitWeg(b); if (!q) return []; const d = SIM.
 const hook = () => { const R = window.STRASSENART; if (!R || !R.instanzen) return setTimeout(hook, 300); if (R._w49) return; R._w49 = 1; const o = R.instanzen;
   R.instanzen = function () { const out = o.apply(this, arguments); try { const da = new Set(); for (const b of S().b) { const d = SIM.DB(b); if (!d || b.closed || b.moving || !SIM.needRoad(d)) continue; for (const p of steine(b)) { const k = p.y * SIM.MW + p.x; if (da.has(k)) continue; da.add(k); out.push({ id: 'zu49_tritt', v: p.v, rot: 0, x: p.x, y: p.y }); } } } catch (e) { console.warn('49-FIRMA Zugang', e); } return out; }; };
 hook();
-window.WARN49 = { auf, grund, zeilen, kasten, bind, pfeil, steine, dreieck, einstellen };
+window.WARN49 = { hoch, auf, grund, zeilen, kasten, bind, pfeil, steine, dreieck, einstellen };
 })();
