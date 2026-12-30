@@ -1247,6 +1247,10 @@ function renderMitte(real) {
     ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = st; ctx.drawImage(miVig(), 0, 0, VW + 1, VH + 1);
     const bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2; if (v && bl > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = st * (0.32 + F.dark * 0.22); const bx = v.R[0] - cx, by = v.R[1] - cy, bw = v.bi.width * 4, bh = v.bi.height * 4; ctx.drawImage(v.bc, bx, by, bw, bh); if (bl > 1) { ctx.globalAlpha = st * (0.18 + F.dark * 0.12); ctx.drawImage(v.bc, bx - 6, by - 4, bw + 12, bh + 8); } }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  /* Regen und Schnee fallen weiter (gleiche Dichte und Farbe wie nah, Lage aus der Uhr gerechnet) */
+  if (st > 0.01 && (F.rain || F.snowF > 0.05)) { const sn = !F.rain, n = Math.round(Math.min(420, VW * VH / (sn ? 260 : 420)) * (sn ? F.snowF : 1) * ((window.GQ && GQ.rainK) || 1)), tm = (paused ? MI.rT || 0 : MI.rT = t0) / 1000, fr = x => x - Math.floor(x), v = k => TM[Math.min(8191, (k * F.exp * 1024) | 0)] | 0, a = F.amb, su = F.sun; ctx.globalAlpha = st * (sn ? 0.75 : 0.34);
+    ctx.fillStyle = sn ? 'rgb(' + v((a[0] + su[0]) * 2.1 + 0.1) + ',' + v((a[1] + su[1]) * 2.15 + 0.12) + ',' + v((a[2] + su[2]) * 2.25 + 0.16) + ')' : 'rgb(' + v(a[0] * 2.2 + 0.25) + ',' + v(a[1] * 2.2 + 0.27) + ',' + v(a[2] * 2.2 + 0.32) + ')';
+    for (let k = 0; k < n; k++) { const h = fr(k * 0.61803), g = fr(k * 0.7548777 + 0.31), b = sn ? 12 + h * 8 : 170 + h * 50; ctx.fillRect(Math.floor(fr(g + (sn ? Math.sin(tm * (0.6 + h) + k) * 3 + tm * 2 : tm * 14) / VW) * VW), Math.floor(fr(h * 7.3 + tm * b / VH) * (VH + 8)) - 6, 1, sn ? 1 : 5); } ctx.globalAlpha = 1; }
   const d = 1 / SCALE; ctx.setTransform(d, 0, 0, d, 0, 0); const t3 = performance.now();
   if (window.VIERTEL && VIERTEL.drawOv) VIERTEL.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);
   if (window.BAUANTRAG && BAUANTRAG.weltAn) BAUANTRAG.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);
