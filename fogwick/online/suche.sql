@@ -1,4 +1,5 @@
--- Fogwick 1985 – Freunde finden (41-SUCHE). Reihenfolge: schema.sql, freunde.sql, dann diese Datei (danach oder davor meldungen.sql). Mehrfach ausführbar, löscht nichts.
+-- Fogwick 1985 – Freunde finden (41-SUCHE). Reihenfolge: schema.sql, freunde.sql, dann diese Datei. Mehrfach ausführbar, löscht nichts.
+-- Wird freunde.sql noch einmal eingespielt, danach immer auch diese Datei: hier stehen neuere Fassungen von karte und fw_freund_melden.
 --
 -- Gefunden wird nur, wer es selbst eingeschaltet hat (findbar = true). null = noch nie gefragt und damit nicht findbar.
 -- Unter 14 (ab14 = false): nie in Treffern, darf nicht suchen und sich nicht findbar schalten. Für sie bleiben Code und Link.
@@ -20,54 +21,7 @@ create index if not exists treffer_wen on fogwick.treffer (wen);
 create index if not exists treffer_bis on fogwick.treffer (bis);
 alter table fogwick.treffer enable row level security;
 
--- ---------- Meldungen über Spieler: eigener Tabellenname ----------
--- „meldungen“ hieß hier bis 30.12.2026 auch die Tabelle für gemeldete Spieler. Den Namen braucht meldungen.sql (Tester). Steht unter dem Namen noch die alte
--- Freunde-Tabelle (Spalte „wen“), wird sie nur umbenannt; der Inhalt bleibt.
-do $$
-begin
-  if to_regclass('fogwick.freund_meldungen') is null and exists (select 1 from pg_catalog.pg_attribute where attrelid = to_regclass('fogwick.meldungen') and attname = 'wen' and not attisdropped) then
-    alter table fogwick.meldungen rename to freund_meldungen;
-  end if;
-end $$;
-create table if not exists fogwick.freund_meldungen (              -- sieht Marcel im SQL-Editor: select * from fogwick.freund_meldungen order by zeit desc;
-  id     bigint generated always as identity primary key,
-  von    uuid references fogwick.profile on delete set null,
-  wen    uuid not null references fogwick.profile on delete cascade,
-  name   text not null,                                     -- Name, wie er bei der Meldung war
-  grund  text not null check (grund in ('name', 'stadt', 'nervt')),
-  zeit   timestamptz not null default now()
-);
-create index if not exists freund_meldungen_wen on fogwick.freund_meldungen (wen);
-alter table fogwick.freund_meldungen enable row level security;
-
--- wie in freunde.sql, nur mit dem neuen Tabellennamen
-create or replace function fogwick.freunde_aufraeumen() returns void
-language sql set search_path = '' as $$
-  delete from fogwick.freundschaften where stand <> 'freund' and seit < now() - interval '60 days';
-  delete from fogwick.freund_meldungen where zeit < now() - interval '6 months' $$;
-create or replace function fogwick.freunde_umzug() returns trigger
-language plpgsql set search_path = '' as $$
-declare r record; x record;
-begin
-  if new.profil = old.profil then return null; end if;
-  for r in select * from fogwick.freundschaften where von = old.profil or an = old.profil loop
-    if r.von = new.profil or r.an = new.profil then delete from fogwick.freundschaften where id = r.id; continue; end if;   -- war mit sich selbst befreundet
-    select * into x from fogwick.freundschaften f where least(f.von, f.an) = least(new.profil, case when r.von = old.profil then r.an else r.von end)
-      and greatest(f.von, f.an) = greatest(new.profil, case when r.von = old.profil then r.an else r.von end);
-    if found then   -- beide kannten dieselbe Person: die Freundschaft gewinnt
-      if r.stand = 'freund' and x.stand <> 'freund' then update fogwick.freundschaften set stand = 'freund', weg = false where id = x.id; end if;
-      delete from fogwick.freundschaften where id = r.id; continue;
-    end if;
-    update fogwick.freundschaften set von = case when von = old.profil then new.profil else von end, an = case when an = old.profil then new.profil else an end where id = r.id;
-  end loop;
-  delete from fogwick.sperren where (wer = old.profil and wen = new.profil) or (wer = new.profil and wen = old.profil);
-  insert into fogwick.sperren (wer, wen, seit) select new.profil, wen, seit from fogwick.sperren where wer = old.profil on conflict do nothing;
-  insert into fogwick.sperren (wer, wen, seit) select wer, new.profil, seit from fogwick.sperren where wen = old.profil on conflict do nothing;
-  delete from fogwick.freundschaften f using fogwick.sperren s where f.stand = 'freund' and ((s.wer = new.profil and s.wen in (f.von, f.an)) or (s.wen = new.profil and s.wer in (f.von, f.an))) and new.profil in (f.von, f.an);
-  update fogwick.freund_meldungen set wen = new.profil where wen = old.profil;
-  update fogwick.schaustadt set profil = new.profil where profil = old.profil and not exists (select 1 from fogwick.schaustadt where profil = new.profil);
-  return null;
-end $$;
+-- wie in freunde.sql, dazu: Meldungen verschwinden nach 6 Monaten, so steht es im Datenschutz
 create or replace function public.fw_freund_melden(p_key text, p_id uuid, p_grund text, p_sperren boolean) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare g fogwick.geraete; v uuid;
@@ -77,9 +31,9 @@ begin
   select case when von = g.profil then an else von end into v from fogwick.freundschaften where id = p_id and g.profil in (von, an) and (stand = 'freund' or (an = g.profil and stand = 'offen'));
   if v is null then return fogwick.nein('fehlt'); end if;
   if not fogwick.bremsen('meld:' || g.profil, 10, 86400) then return fogwick.nein('bald'); end if;
-  if not exists (select 1 from fogwick.freund_meldungen where von = g.profil and wen = v and grund = p_grund and zeit > now() - interval '1 day') then
-    delete from fogwick.freund_meldungen where zeit < now() - interval '6 months';                -- so steht es im Datenschutz
-    insert into fogwick.freund_meldungen (von, wen, name, grund) select g.profil, v, name, p_grund from fogwick.profile where id = v; end if;
+  if not exists (select 1 from fogwick.meldungen where von = g.profil and wen = v and grund = p_grund and zeit > now() - interval '1 day') then
+    delete from fogwick.meldungen where zeit < now() - interval '6 months';
+    insert into fogwick.meldungen (von, wen, name, grund) select g.profil, v, name, p_grund from fogwick.profile where id = v; end if;
   if p_sperren is true then perform fogwick.sperre(g.profil, p_id); end if;
   return jsonb_build_object('ok', true);
 end $$;

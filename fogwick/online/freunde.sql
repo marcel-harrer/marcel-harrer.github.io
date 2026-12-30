@@ -1,5 +1,4 @@
 -- Fogwick 1985 – Freunde (40-FREUNDE). Setzt auf online/schema.sql auf: erst schema.sql einspielen, dann diese Datei. Mehrfach ausführbar, löscht nie Daten.
--- Wird diese Datei noch einmal eingespielt, danach immer auch suche.sql (dort stehen neuere Fassungen von karte und fw_freund_melden).
 --
 -- Gleiche Regeln wie dort: Tabellen im Schema fogwick (nicht über die API sichtbar, RLS an, keine Rechte für anon); Zugriff nur über die fw_-Funktionen
 -- in public (security definer, leerer search_path, nur für anon). Antworten {"ok":true,…} oder {"ok":false,"err":"…"}, nie ein Wurf.
@@ -34,15 +33,7 @@ create table if not exists fogwick.sperren (
 );
 create index if not exists sperren_wen on fogwick.sperren (wen);
 
--- „meldungen“ hieß hier bis 30.12.2026 auch die Tabelle für gemeldete Spieler. Den Namen braucht meldungen.sql (Tester). Steht unter dem Namen noch die alte
--- Freunde-Tabelle (Spalte „wen“), wird sie nur umbenannt; der Inhalt bleibt.
-do $$
-begin
-  if to_regclass('fogwick.freund_meldungen') is null and exists (select 1 from pg_catalog.pg_attribute where attrelid = to_regclass('fogwick.meldungen') and attname = 'wen' and not attisdropped) then
-    alter table fogwick.meldungen rename to freund_meldungen;
-  end if;
-end $$;
-create table if not exists fogwick.freund_meldungen (              -- sieht Marcel im SQL-Editor: select * from fogwick.freund_meldungen order by zeit desc;
+create table if not exists fogwick.meldungen (              -- sieht Marcel im SQL-Editor: select * from fogwick.meldungen order by zeit desc;
   id     bigint generated always as identity primary key,
   von    uuid references fogwick.profile on delete set null,
   wen    uuid not null references fogwick.profile on delete cascade,
@@ -50,7 +41,7 @@ create table if not exists fogwick.freund_meldungen (              -- sieht Marc
   grund  text not null check (grund in ('name', 'stadt', 'nervt')),
   zeit   timestamptz not null default now()
 );
-create index if not exists freund_meldungen_wen on fogwick.freund_meldungen (wen);
+create index if not exists meldungen_wen on fogwick.meldungen (wen);
 
 create table if not exists fogwick.schaustadt (             -- eigener kleiner Schnappschuss, nie der Spielstand. Keine Zeile = Spieler zeigt nichts
   profil   uuid primary key references fogwick.profile on delete cascade,
@@ -68,7 +59,7 @@ alter table fogwick.schaustadt set (autovacuum_vacuum_scale_factor = 0.05, autov
 
 alter table fogwick.freundschaften enable row level security;
 alter table fogwick.sperren        enable row level security;
-alter table fogwick.freund_meldungen enable row level security;
+alter table fogwick.meldungen      enable row level security;
 alter table fogwick.schaustadt     enable row level security;
 
 -- ---------- innere Helfer ----------
@@ -112,7 +103,7 @@ end $$;
 create or replace function fogwick.freunde_aufraeumen() returns void
 language sql set search_path = '' as $$
   delete from fogwick.freundschaften where stand <> 'freund' and seit < now() - interval '60 days';
-  delete from fogwick.freund_meldungen where zeit < now() - interval '6 months' $$;
+  delete from fogwick.meldungen where zeit < now() - interval '6 months' $$;
 
 -- Zwei Profile werden eines (fw_verbinden in schema.sql): die Freundescodes ziehen um, damit auch Freunde, Sperren und Schau-Stadt. So bleibt schema.sql unverändert.
 create or replace function fogwick.freunde_umzug() returns trigger
@@ -134,7 +125,7 @@ begin
   insert into fogwick.sperren (wer, wen, seit) select new.profil, wen, seit from fogwick.sperren where wer = old.profil on conflict do nothing;
   insert into fogwick.sperren (wer, wen, seit) select wer, new.profil, seit from fogwick.sperren where wen = old.profil on conflict do nothing;
   delete from fogwick.freundschaften f using fogwick.sperren s where f.stand = 'freund' and ((s.wer = new.profil and s.wen in (f.von, f.an)) or (s.wen = new.profil and s.wer in (f.von, f.an))) and new.profil in (f.von, f.an);
-  update fogwick.freund_meldungen set wen = new.profil where wen = old.profil;
+  update fogwick.meldungen set wen = new.profil where wen = old.profil;
   update fogwick.schaustadt set profil = new.profil where profil = old.profil and not exists (select 1 from fogwick.schaustadt where profil = new.profil);
   return null;
 end $$;
@@ -285,9 +276,8 @@ begin
   select case when von = g.profil then an else von end into v from fogwick.freundschaften where id = p_id and g.profil in (von, an) and (stand = 'freund' or (an = g.profil and stand = 'offen'));
   if v is null then return fogwick.nein('fehlt'); end if;
   if not fogwick.bremsen('meld:' || g.profil, 10, 86400) then return fogwick.nein('bald'); end if;
-  if not exists (select 1 from fogwick.freund_meldungen where von = g.profil and wen = v and grund = p_grund and zeit > now() - interval '1 day') then
-    delete from fogwick.freund_meldungen where zeit < now() - interval '6 months';                -- so steht es im Datenschutz
-    insert into fogwick.freund_meldungen (von, wen, name, grund) select g.profil, v, name, p_grund from fogwick.profile where id = v; end if;
+  if not exists (select 1 from fogwick.meldungen where von = g.profil and wen = v and grund = p_grund and zeit > now() - interval '1 day') then
+    insert into fogwick.meldungen (von, wen, name, grund) select g.profil, v, name, p_grund from fogwick.profile where id = v; end if;
   if p_sperren is true then perform fogwick.sperre(g.profil, p_id); end if;
   return jsonb_build_object('ok', true);
 end $$;
