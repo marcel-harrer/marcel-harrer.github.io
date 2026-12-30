@@ -2,16 +2,14 @@
 // Stadt, Wald und Sternwarte sind ein gebackenes Foto der echten Spielgrafik (feine Ebene, img/titel/quer_*.webp und hoch_*.webp, siehe titel-werkzeug/).
 (function () {
 'use strict';
-const MH = window.MH, U = MH.u, { clamp, lerp, smooth, hash, fbm, cv, hex, bay, IndexMap, glow, tint, mix, tick } = U, PH = MH.PH;
-const SEQ = ['dusk', 'night', 'dawn', 'day'], NUM = ['fogK', 'star', 'fly', 'lampK', 'pnight'], VER = '62a';
+const MH = window.MH, U = MH.u, { clamp, lerp, smooth, hash, fbm, cv, hex, bay, glow, tint, mix, tick } = U, PH = MH.PH;
+const SEQ = ['dusk', 'night', 'dawn', 'day'], NUM = ['fogK', 'star', 'fly', 'lampK', 'pnight'], VER = '62c';
 // 62-TITEL: das ganze Bild ist EIN Foto der echten Spielgrafik (Stadt, Wald, Sternwarte), dahinter nur Himmel. Ausschnitt quer und hoch aus demselben Foto; x, y = Lage im großen Foto (1700×1140).
 const FOTOS = { quer: { x: 80, y: 125, w: 1540, h: 590 }, hoch: { x: 590, y: 125, w: 690, h: 1015 } }, PLATZ = 515;   /* PLATZ = Zeile des Marktplatzes im großen Foto */
 // Feld (u, v) der Spielkarte → Punkt im großen Foto (Straße A: v 28…29, Straße B: u 40…41, Kreuzung 40/28)
 const ipx = (u, v) => [460 + 32 * (u - v), 16 * (u + v) - 525], SMOKE = [[893, 384], [940, 356], [712, 371], [780, 386]];
 // Rand unten und seitlich: ruhig dunkler, damit die Knöpfe lesbar sind
 const RAND = { dusk: [20, 14, 38], night: [4, 8, 24], dawn: [30, 28, 48], day: [16, 46, 34] };
-const P4 = c => [c[0], c[1], c[2], 255];
-const tri = v => { v = v - Math.floor(v); return v < 0.5 ? v * 4 - 1 : 3 - v * 4; };   /* Dreieckswelle −1…1 */
 // Stufen mit feinem Raster nur an der Naht: v → ganze Stufe
 const stepQ = (v, x, y, seam) => { const k = Math.floor(v), fr = v - k, s = seam || 0.3; return fr > 1 - s && bay(x, y) < (fr - (1 - s)) / s ? k + 1 : k; };
 
@@ -23,6 +21,7 @@ function layout(W, H) {
   L.tcx = portrait ? 930 : 850; L.hz = L.tcy - 268;                                   /* hz = hier geht der Wald in den Himmel über */
   L.foto = portrait ? 'hoch' : 'quer'; const F = L.F = FOTOS[L.foto]; L.P = clamp(Math.min(R(portrait ? 12 : 16), F.w - W), 0, 60);   /* so weit wandert der Blick */
   L.fx = F.x - L.tcx + Math.round(W / 2) + Math.round(L.P / 2); L.fy = L.tcy - (PLATZ - F.y);
+  L.rand = portrait ? 128 : 46;                                                       /* Höhe der Abdunklung unten */
   L.sun = { x: Math.round(W * (portrait ? 0.24 : 0.17)), y: L.hz - R(4) };
   return L;
 }
@@ -55,7 +54,7 @@ const imgs = {}, imgsOk = {}, datei = (L, k) => 'img/titel/' + L.foto + '_' + k 
 function loadImg(L, k) { const u = datei(L, k); return imgs[u] || (imgs[u] = new Promise((res, rej) => { const i = new Image(); i.onload = () => { imgsOk[k] = 1; (i.decode ? i.decode().then(() => res(i), () => res(i)) : res(i)); }; i.onerror = () => { delete imgs[u]; rej(new Error('Titelbild fehlt: ' + u)); }; i.src = u + '?v=' + VER; })); }
 function buildFoto(L, img, k) {
   const F = L.F, R = L.R, c = cv(F.w, Math.max(1, Math.min(F.h, L.H - L.fy))), g = c.getContext('2d'), h = c.height; g.drawImage(img, 0, 0);
-  const u = L.H - L.fy, d0 = u - R(L.portrait ? 128 : 62), dh = u - d0, C = RAND[k], v = cv(64, h), q = v.getContext('2d'), im = q.createImageData(64, h), D = im.data;   /* Kachel 64 breit: der Verlauf hängt nur von der Zeile ab */
+  const u = L.H - L.fy, d0 = u - R(L.rand), dh = u - d0, C = RAND[k], v = cv(64, h), q = v.getContext('2d'), im = q.createImageData(64, h), D = im.data;   /* Kachel 64 breit: der Verlauf hängt nur von der Zeile ab */
   for (let y = Math.max(0, d0); y < h; y++) { const t = clamp((y - d0) / dh, 0, 1); for (let x = 0; x < 64; x++) { const a = stepQ(smooth(t) * 0.9 * 24, x, y, 0.7) / 24, j = (y * 64 + x) * 4; D[j] = C[0]; D[j + 1] = C[1]; D[j + 2] = C[2]; D[j + 3] = a * 255; } }
   q.putImageData(im, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = g.createPattern(v, 'repeat-x'); g.fillRect(0, 0, F.w, h); return c;
 }
@@ -203,14 +202,15 @@ function vehPos(v, t) {   /* → { u, v, ax, front, stop } oder null (Fahrt zu E
 }
 function masked(lay, w, h, draw, x, y, mask) { const tmp = lay.tmp, tg = tmp.getContext('2d'); tg.globalCompositeOperation = 'source-over'; tg.globalAlpha = 1; tg.clearRect(0, 0, w, h); draw(tg); if (mask) { tg.globalCompositeOperation = 'destination-out'; tg.drawImage(mask, -x, -y); } return tmp; }
 function drawTown(g, t, dt, vx, vy, V, ph) {
-  const L = T.L, lay = T.lay, nightK = clamp((V.pnight - 0.25) * 2.2, 0, 1), x0 = L.F.x, y0 = L.F.y, P = (u, v) => { const p = ipx(u, v); return [p[0] - x0, p[1] - y0]; };
+  const L = T.L, lay = T.lay, nightK = clamp((V.pnight - 0.25) * 2.2, 0, 1), x0 = L.F.x, y0 = L.F.y, rf = U.rgb(mix(RAND[ph.a], RAND[ph.b], ph.k)), dunkel = y => 0.9 * smooth((vy + y - (L.H - L.R(L.rand))) / L.R(L.rand)), schatten = (tg, y, w, h) => { const a = dunkel(y); if (a > 0.02) { tg.globalCompositeOperation = 'source-atop'; tg.globalAlpha = a; tg.fillStyle = rf; tg.fillRect(0, 0, w, h); tg.globalAlpha = 1; tg.globalCompositeOperation = 'source-over'; } },   /* Leute und Autos werden am unteren Rand gleich dunkel wie das Foto */
+    P = (u, v) => { const p = ipx(u, v); return [p[0] - x0, p[1] - y0]; };
   if (!lay.maskA || !lay.maskB) return;   /* erst wenn die Abdeck-Masken da sind (sonst führen Bus und Leute durch Häuser) */
   for (const w of lay.walk) {
     if (!w.sp) continue; const span = w.b - w.a, per = span / w.s, cyc = 2 * per + 9, q = ((t + w.o * 3) % cyc + cyc) % cyc; let pos, idle = false, back = false;
     if (q < per) pos = w.a + q * w.s; else if (q < per + 4.5) { pos = w.b; idle = true; } else if (q < 2 * per + 4.5) { pos = w.b - (q - per - 4.5) * w.s; back = true; } else { pos = w.a; idle = true; back = true; }
     const onB = w.u !== undefined, p = onB ? P(w.u, pos) : P(pos, w.v); if (p[0] < 30 || p[0] > L.F.w - 30) continue;
     const set = w.sp[back ? 'b' : 'f'], im = idle || MH.reduceMotion ? set.idle : set[Math.floor(t * 6 + w.o) & 3], x = Math.round(p[0]) - im.ax, y = Math.round(p[1]) - im.ay;
-    const tmp = masked(lay, im.width, im.height, tg => { tg.drawImage(im, 0, 0); if (nightK > 0) { tg.globalCompositeOperation = 'source-atop'; tg.globalAlpha = nightK * 0.55; tg.fillStyle = '#0a1030'; tg.fillRect(0, 0, im.width, im.height); tg.globalAlpha = 1; tg.globalCompositeOperation = 'source-over'; } }, x, y, onB ? lay.maskB : lay.maskA);
+    const tmp = masked(lay, im.width, im.height, tg => { tg.drawImage(im, 0, 0); if (nightK > 0) { tg.globalCompositeOperation = 'source-atop'; tg.globalAlpha = nightK * 0.55; tg.fillStyle = '#0a1030'; tg.fillRect(0, 0, im.width, im.height); tg.globalAlpha = 1; tg.globalCompositeOperation = 'source-over'; } schatten(tg, p[1], im.width, im.height); }, x, y, onB ? lay.maskB : lay.maskA);
     g.drawImage(tmp, 0, 0, im.width, im.height, vx + x, vy + y, im.width, im.height);
   }
   for (const v of T.veh) {
@@ -218,13 +218,13 @@ function drawTown(g, t, dt, vx, vy, V, ph) {
     if (!p) { v.t = -(7 + 14 * hash(Math.floor(t), 8 + v.route, 5)); if (v.k === 'bus') v.route = 0; continue; }
     const q = P(p.u, p.v); const set = v.k === 'bus' ? lay.bus : lay.cars[v.k], s = set[p.ax + '' + p.front], x = Math.round(q[0] - s.d.ax), y = Math.round(q[1] - s.d.ay);
     if (x < -104 || x > L.F.w || y > L.F.h) continue;
-    const tmp = masked(lay, 104, 80, tg => { tg.drawImage(s.d.c, 0, 0); if (nightK > 0.02) { tg.globalAlpha = nightK; tg.drawImage(s.n.c, 0, 0); tg.globalAlpha = 1; } }, x, y, p.ax ? lay.maskA : lay.maskB);
+    const tmp = masked(lay, 104, 80, tg => { tg.drawImage(s.d.c, 0, 0); if (nightK > 0.02) { tg.globalAlpha = nightK; tg.drawImage(s.n.c, 0, 0); tg.globalAlpha = 1; } schatten(tg, q[1], 104, 80); }, x, y, p.ax ? lay.maskA : lay.maskB);
     g.globalAlpha = p.v < 29 && p.v > 27 ? clamp((p.u - 23) / 2.5, 0, 1) : 1; g.drawImage(tmp, vx + x, vy + y); g.globalAlpha = 1;   /* am Waldrand links taucht der Verkehr weich auf */
-    if (nightK > 0.02 && p.front) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = nightK * 0.6; const hx = p.ax ? x + 84 : x + 20, hy2 = y + 60; g.drawImage(lay.gHead, vx + hx - 22, vy + hy2 - 22); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
+    if (nightK > 0.02 && p.front) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = nightK * 0.6 * (1 - dunkel(q[1])); const hx = p.ax ? x + 84 : x + 20, hy2 = y + 60; g.drawImage(lay.gHead, vx + hx - 22, vy + hy2 - 22); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
   }
   // Geist (Wilma) schaut neben der alten Kapelle hinter der Tanne hervor
   { const gh = T.ghost; if (gh.t < 0 && t > gh.next && ph.a !== 'day' && !T.quiet) gh.t = 0;
-    if (gh.t >= 0) { gh.t += dt; const q = gh.t, sl = smooth(q / 1.2) - smooth((q - 4.2) / 0.9); if (q > 5.2) { gh.t = -1; gh.next = t + 38 + 40 * hash(Math.floor(t), 7, 5); gh.seen = (gh.seen || 0) + 1; } else { const im = lay.ghost[(q % 2.6) > 2.4 ? 1 : 0], x = 1086 - x0 + Math.round(sl * 38), y = 478 - y0 + Math.round(Math.sin(q * 2.4) * 3), tmp = masked(lay, im.width, im.height, tg => tg.drawImage(im, 0, 0), x, y, lay.maskB); g.globalAlpha = 0.86 * clamp(sl * 1.4, 0, 1); g.drawImage(tmp, 0, 0, im.width, im.height, vx + x, vy + y, im.width, im.height); g.globalAlpha = 1; } } }
+    if (gh.t >= 0) { gh.t += dt; const q = gh.t, sl = smooth(q / 1.2) - smooth((q - 4.2) / 0.9); if (q > 5.2) { gh.t = -1; gh.next = t + 38 + 40 * hash(Math.floor(t), 7, 5); gh.seen = (gh.seen || 0) + 1; } else { const im = lay.ghost[(q % 2.6) > 2.4 ? 1 : 0], x = 1080 - x0 + Math.round(sl * 42), y = 496 - y0 + Math.round(Math.sin(q * 2.4) * 3), tmp = masked(lay, im.width, im.height, tg => { tg.drawImage(im, 0, 0); for (let i = 0; i < im.height; i++) { const Y = y + y0 + i, hw = Y < 477 ? 0 : Y < 492 ? 11 : Y < 508 ? 12 + (Y - 492) * 0.6 : Math.min(29, 22 + (Y - 508) * 0.35); if (hw) tg.clearRect(1101 - hw - x0 - x, i, hw * 2, 1); } }, x, y, null);   /* Umriss der Tanne: dahinter bleibt sie verborgen */ g.globalAlpha = 0.86 * clamp(sl * 1.4, 0, 1); g.drawImage(tmp, 0, 0, im.width, im.height, vx + x, vy + y, im.width, im.height); g.globalAlpha = 1; } } }
   if (!MH.reduceMotion) {
     /* 61-TITEL: derselbe ruhige, runde Rauch wie im Spiel (js/render.js, 61-RAUCH): je Schornstein im festen Takt ein Wölkchen, weich verschoben. Hängt nur an der Zeit t, merkt sich nichts. */
     const gs = g.imageSmoothingEnabled; g.imageSmoothingEnabled = true;

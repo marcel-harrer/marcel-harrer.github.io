@@ -23,4 +23,4 @@ def maske(a, b):   # a = mit, b = ohne die Haeuser davor
     schatten = (hi - lo < 0.2 * hi + 0.03) & (lo > 0.22) & (hi < 1.12)
     return aufraeumen((d > 14) & ~schatten, 14, 250)
 for n, a, b in (('A', 'm0', 'm2'), ('B', 'm1', 'm3')):
-    m = maske(L(a), L(b)); Image.fromarray((m * 255).astype('uint8')).convert('1').save(f'{ziel}/maske_{n}.png', optimize=True); print(n, m.mean())
+    m = maske(L(a), L(b)); [Image.fromarray((m[y:y+h, x:x+w] * 255).astype('uint8')).convert('1').save(f'{ziel}/{k}_{n}.png', optimize=True) for k, (x, y, w, h) in dict(quer=(80,125,1540,590), hoch=(590,125,690,1015)).items()]; print(n, m.mean())

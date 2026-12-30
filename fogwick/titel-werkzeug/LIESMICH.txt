@@ -1,16 +1,13 @@
-37-TITEL: So entsteht img/titel/tal_*.png (Stadt im Titelbild, Foto der echten Spielgrafik).
-1. Server auf den Ordner fogwick/ (Port in backen.py, Zeile mit 127.0.0.1) und ein beliebiger Spielstand (Pfad in backen.py).
-2. python3 backen.py stadt.json PRAEFIX '[["dusk",{"w":1600,"h":640,"zoom":2,"fein":2,"zeit":0.77,"x":624,"y":432,"bau":false,"momente":false}]]'
-   baut die Stadt aus stadt.json (stadt.js), setzt Bewohner in alle Häuser (Fensterlicht), blendet Figuren und Autos aus und ruft FOTO.machen.
-3. Ergebnis auf 256 Farben ohne Raster bringen (PIL: quantize(256, method=0, kmeans=3, dither=NONE)) und als img/titel/tal_<tageszeit>.png ablegen.
-title-hd.js: IMG_CX/IMG_TOP/IMG_TOWN sagen, wo im Foto Mitte, oberer Rand und Marktplatz liegen.
-Stufe 2: backen.py stadt.json PRAEFIX '[[dusk…],[night 0.93],[dawn 0.265],[day 0.5]]' masks
- - vier Tageszeiten derselben Stadt → 256 Farben → WebP verlustfrei (tal_dusk/night/dawn/day.webp)
- - "masks" backt 4 Hilfsfotos (m0…m3: alles / ohne Südwest / ohne Süd / ohne Ost). Unterschied m0–m2 = maske_A.png (was vor Straße A steht),
-   m1–m3 = maske_B.png (vor Straße B); reine Schatten werden herausgerechnet. Damit fahren Bus, Autos und Leute hinter den Häusern durch.
-Stufe 3: backen.py schaltet den Spiel-Dunst ab (SIM.fogK = 0, G36.dunstK = 0), der Nebel kommt nur noch vom Titelbild selbst.
- Nacht nach dem Backen abstimmen: kühle Punkte x(0.82, 0.93, 1.14), warme helle Punkte (Fenster, Laternen) x(1.12, 1.08, 0.98)+6.
-Stufe 4 (61-TITEL, Zeichenstil „Gezeichnet“): backen.py schuettet das hintere Seeufer zu und macht drei Baeume am Waldrand zu Bueschen.
- python3 masken.py PFAD_PRAEFIX ZIEL   (m0…m3 → maske_A/B.png)   ·   python3 fertig.py PFAD_PRAEFIX ZIEL   (Nacht abstimmen, 256 Farben, WebP)
- backen.py braucht stadt.js als /home/claude/werk/titel/town.js. Nach neuen Fotos VER in title-hd.js hochzaehlen.
- Dazu (61b): backen.py nimmt den Zwergengarten (40/20) von Strasse B weg und zieht sie durch; der Kiesweg (stadt.json, LANES) reicht bis zum Feldweg bei x 47.
+62-TITEL: So entstehen img/titel/quer_*.webp, hoch_*.webp und die Masken quer_A/B.png, hoch_A/B.png.
+Das ganze Titelbild ist EIN Foto der echten Spielgrafik (1700x1140, FOTO.machen): Stadt, Wald aus Spieltannen, Sternwarte.
+0. Server auf den Ordner fogwick/ (Port in backen.py), ein Spielstand und stadt.js (Pfade stehen oben in backen.py). Aus diesem Ordner starten (wald.js wird hier gelesen).
+1. python3 backen.py stadt.json PRAEFIX "$(cat auftrag.json)" tiefe,masks
+   stadt.json/stadt.js = Stadtplan, wald.js = Wald, Laubbaeume, Luecken, Waldweg, Sternwarte mit Kiesweg, Schilder am Rand weg.
+   backen.py aendert dafuer nur beim Ausliefern ein paar Zeilen des Spiels (8 Tannengroessen, 4 Gruentoene, versetzte Standorte, Tor im Zaun). Das Spiel selbst bleibt gleich.
+   "tiefe" = Hilfsfotos t…, in denen die Baeume hinter Reihe k fehlen; "masks" = Hilfsfotos m0…m3 (was vor den Strassen steht).
+2. python3 tiefe.py PFAD_PRAEFIX                 → tiefe.png (wie weit hinten jeder Bildpunkt liegt)
+3. python3 nebel.py PFAD_PRAEFIX ZIELORDNER      → Nebel nach Tiefe, Nacht abstimmen, Leuchtschrift nachts lesbar, Zuschnitt quer/hoch, 256 Farben, WebP verlustfrei
+4. python3 masken.py PFAD_PRAEFIX ZIELORDNER     → Masken fuer Bus, Autos, Leute, Geist
+5. VER in title-hd.js hochzaehlen. Zuschnitte stehen in nebel.py, masken.py und title-hd.js (FOTOS) und muessen gleich sein; ipx() rechnet Kartenfeld → Fotopunkt.
+Himmel, Sonnen-/Mondschein, Sterne, duenne Schwaden, Randabdunklung, Rauch und Verkehr zeichnet title-hd.js selbst.
+Doppelte Feinheit fuer Ladenbilder: Auftrag mit w 3840, h 2280, zoom 4, fein 4; dann tiefe.py PFAD 2 110 tiefeS.png, danach ladenbilder.py (Pfade oben anpassen).
