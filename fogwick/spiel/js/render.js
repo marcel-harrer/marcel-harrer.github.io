@@ -1043,11 +1043,13 @@ const RFB = new Float32Array(18); function rauchMalen(cx, cy) { const am = F.amb
   for (const p of vparts) { if (p.k !== 'smoke' || p.fog) continue; const X = OX + p.x - p.y - cx, Y = OY + (p.x + p.y) / 2 - p.z - cy; if (X < -12 || Y < -12 || X > VW + 12 || Y > VH + 12) continue; if (p.f == null) p.f = (RFN = (RFN + 1) & 3);
     const a = p.t / p.life, R2 = Math.round(((p.steam ? 1.2 : 1.3) + Math.min(1, a * 1.15) * (p.steam ? 2 : 2.9)) * 2), al = (a < 0.06 ? 0.4 + a * 6 : 0.76 * Math.min(1, (1 - a) / 0.8)) * (p.steam ? 0.8 : 1); if (al < 0.04) continue;
     const S = wolke(R2, p.f), px = Math.round(X), py = Math.round(Y), q0 = p.steam ? 9 : 0, b = 1 - al; for (let k = 0; k < S.length; k += 3) { const x = px + S[k], y = py + S[k + 1]; if (x < 0 || y < 0 || x >= VW || y >= VH) continue; const o = y * VW + x, c = q0 + S[k + 2] * 3; fR[o] = fR[o] * b + RFB[c] * al; fG[o] = fG[o] * b + RFB[c + 1] * al; fB[o] = fB[o] * b + RFB[c + 2] * al; } } }
-let RFN = 0; const KEINE = [];
+let RFN = 0; const KEINE = [], RAU = { i: null, n: 0, t: 0, l: [] };
 function emitters(dt) {
   if (dt <= 0) return;
   const S = SIM.S, dark = F ? F.dark : 0;
-  for (const s of inst) {
+  if (RAU.i !== inst || RAU.n !== inst.length || (RAU.t += dt) > 3) { RAU.t = 0; RAU.i = inst; RAU.n = inst.length; RAU.l = inst.filter(s => s.spr.smoke.length || s.spr.steam.length || s.spr.fogE.length); }
+  const x0 = cam.x - VW * 0.4 - 40, x1 = cam.x + VW * 1.4 + 40, y0 = cam.y - VH * 0.3 - 20, y1 = cam.y + VH * 1.3 + 90;   /* 58-TEMPO: Rauch nur rund um den Ausschnitt (vorher für die ganze Stadt, bis zu 400 Teilchen) */
+  for (const s of RAU.l) { { const X = OX + (s.tx - s.ty) * 16, Y = OY + (s.tx + s.ty) * 8; if (X < x0 || X > x1 || Y < y0 || Y > y1) continue; }
     const sp = s.spr; if (!sp.smoke.length && !sp.steam.length && !sp.fogE.length || (s.isB && BORN.has(s.ref))) continue;   // BAUMOMENT: kein Rauch während des Baus
     const busy = s.isB && s.ref.inside && s.ref.inside.length;
     for (const [X, Y, Z] of sp.smoke) if (zug58(sp, s, X, Y, dt, busy ? 0.75 : 1.15)) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: 1.5, vy: -1, vz: 6.5, t: 0, life: 5, r: 2 });   /* 58-RAUCH */
@@ -1229,19 +1231,19 @@ function miWork(ms) {
     j.b.x.putImageData(MI.im, x0 - j.R[0], y0 - j.R[1], 0, 0, w, h); j.y += h; if (performance.now() - t0 > ms) break; }
   if (j.k >= j.L.length) { const b = j.b; b.bc.width = b.bi.width; b.bc.height = b.bi.height; b.bx.putImageData(b.bi, 0, 0); b.sig = j.sig; b.Tm = j.Tm; b.dk = j.dk; b.lw = j.lw; b.fv = j.fv; b.t = performance.now(); b.nr = MI.nr = (MI.nr || 0) + 1; MI.b = MI.v; MI.v = b; MI.job = null; }
 }
-// Bewegtes: gleiche Funktionen wie nah, gerechnet nur in 8 × 8-Feldern unter Figuren und Fahrzeugen
+// Bewegtes: gleiche Funktionen wie nah, gerechnet nur in 4 × 4-Feldern unter Figuren und Fahrzeugen
 function miBew(cx, cy, st) {
   const vw = VW, vh = VH, n = vw * vh; let B = MI.bew; if (!B) { const c = A.cv(vw, vh); B = MI.bew = { cv: c, x: c.getContext('2d'), cap: 0, T: [] }; }
   if (B.cap < n) { const m = B.cap = Math.ceil(n * 1.15); for (const k of ['r', 'g', 'b', 'sr', 'sg', 'sb']) B[k] = new Float32Array(m); B.nof = new Uint8Array(m); B.px = new ArrayBuffer(m * 4); B.vw = 0; }
   const P32 = new Uint32Array(B.px, 0, n); if (B.vw !== vw || B.vh !== vh) { B.vw = vw; B.vh = vh; B.im = new ImageData(new Uint8ClampedArray(B.px, 0, n * 4), vw, vh); if (B.cv.width !== vw || B.cv.height !== vh) { B.cv.width = vw; B.cv.height = vh; } P32.fill(0); B.T = []; }
   const alt = B.T; for (let q = 0; q < alt.length; q += 4) for (let y = alt[q + 1]; y < alt[q + 3]; y++) P32.fill(0, y * vw + alt[q], y * vw + alt[q + 2]);
-  const tw = (vw + 7) >> 3, th = (vh + 7) >> 3; if (!B.t || B.t.length < tw * th) B.t = new Uint8Array(tw * th + 64); const TL = B.t; TL.fill(0, 0, tw * th); const T = B.T = [], a = lichtWerte(), ex = F.exp * 1024, bn = 1 + F.dark * 0.05;
+  const tw = (vw + 3) >> 2, th = (vh + 3) >> 2; if (!B.t || B.t.length < tw * th) B.t = new Uint8Array(tw * th + 64); const TL = B.t; TL.fill(0, 0, tw * th); const T = B.T = [], a = lichtWerte(), ex = F.exp * 1024, bn = 1 + F.dark * 0.05;
   mitBild(vw, vh, B.r, B.g, B.b, B.nof, () => {
     let L = []; try { sammleBew(SIM.S, cx, cy, false, true); } finally { const Q = RQ; RQ = null; if (Q) L = Q.fertig(); }
     const malt = []; for (const o of L) { if (o.art === 3) continue; let u0 = o.u0, u1 = o.u1, v0 = o.v0, v1 = o.v1; if (o.art === 2) { const e = o.e, X = OX + e.x - e.y + 3 - cx, Y = OY + (e.x + e.y - 3) / 2 - (e.lift || 0) - cy, sp = e._spr, hw = (sp ? Math.max(sp.ax, sp.w - sp.ax) : 14) + 4; u0 = X - hw; u1 = X + hw; v0 = Y - (sp ? sp.ay : 30) - 3; v1 = Y + 6; }
-      const x0 = Math.max(0, Math.floor(u0) >> 3), x1 = Math.min(tw - 1, Math.floor(u1) >> 3), y0 = Math.max(0, Math.floor(v0) >> 3), y1 = Math.min(th - 1, Math.floor(v1) >> 3); if (x0 > x1 || y0 > y1) continue; malt.push(o); for (let y = y0; y <= y1; y++) TL.fill(1, y * tw + x0, y * tw + x1 + 1); }
-    const rauch = window.GRAFIK36 && G36.weltAn(); if (rauch) for (const p of vparts) { if (p.k !== 'smoke' || p.fog) continue; const X = OX + p.x - p.y - cx, Y = OY + (p.x + p.y) / 2 - p.z - cy, x0 = Math.max(0, Math.floor(X - 12) >> 3), x1 = Math.min(tw - 1, Math.floor(X + 12) >> 3), y0 = Math.max(0, Math.floor(Y - 11) >> 3), y1 = Math.min(th - 1, Math.floor(Y + 11) >> 3); if (x0 <= x1) for (let y = y0; y <= y1; y++) TL.fill(1, y * tw + x0, y * tw + x1 + 1); }
-    for (let y = 0; y < th; y++) { const r = y * tw; for (let x = 0; x < tw; x++) { if (!TL[r + x]) continue; let e = x; while (e < tw && TL[r + e]) e++; T.push(x * 8, y * 8, Math.min(vw, e * 8), Math.min(vh, y * 8 + 8)); x = e; } }
+      const x0 = Math.max(0, Math.floor(u0) >> 2), x1 = Math.min(tw - 1, Math.floor(u1) >> 2), y0 = Math.max(0, Math.floor(v0) >> 2), y1 = Math.min(th - 1, Math.floor(v1) >> 2); if (x0 > x1 || y0 > y1) continue; malt.push(o); for (let y = y0; y <= y1; y++) TL.fill(1, y * tw + x0, y * tw + x1 + 1); }
+    const rauch = window.GRAFIK36 && G36.weltAn(); if (rauch) for (const p of vparts) { if (p.k !== 'smoke' || p.fog) continue; const X = OX + p.x - p.y - cx, Y = OY + (p.x + p.y) / 2 - p.z - cy, x0 = Math.max(0, Math.floor(X - 12) >> 2), x1 = Math.min(tw - 1, Math.floor(X + 12) >> 2), y0 = Math.max(0, Math.floor(Y - 11) >> 2), y1 = Math.min(th - 1, Math.floor(Y + 11) >> 2); if (x0 <= x1) for (let y = y0; y <= y1; y++) TL.fill(1, y * tw + x0, y * tw + x1 + 1); }
+    for (let y = 0; y < th; y++) { const r = y * tw; for (let x = 0; x < tw; x++) { if (!TL[r + x]) continue; let e = x; while (e < tw && TL[r + e]) e++; T.push(x * 4, y * 4, Math.min(vw, e * 4), Math.min(vh, y * 4 + 4)); x = e; } }
     if (!T.length) return; worldPass(cx, cy, MI.v ? MI.v.Tm : SIM.clockT, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], T);
     for (let q = 0; q < T.length; q += 4) for (let y = T[q + 1]; y < T[q + 3]; y++) { const p = y * vw + T[q], e = y * vw + T[q + 2]; B.sr.set(B.r.subarray(p, e), p); B.sg.set(B.g.subarray(p, e), p); B.sb.set(B.b.subarray(p, e), p); }
     if (rauch) rauchMalen(cx, cy);   /* Schornstein-Rauch wie nah, unter Figuren und Autos */
@@ -1297,7 +1299,7 @@ function renderMitte(real) {
   if (!deckt || !OV.ready) { ovWork(OV.ready ? 2 : 8, OV); ovFresh(OV); }   /* grobes Bild als Unterlage. 58-TEMPO: nicht mehr ständig neu, solange das gute Bild alles deckt – die weite Stufe zieht es selbst nach */
   const q = clamp((SCALE / zMin - 0.5) / 0.32, 0, 1), st = Math.round(q * q * (3 - 2 * q) * 50) / 50, v = MI.v;   /* st: Dunst, Schein, Rand – zum weiten Bild hin weich auslaufend */
   miDunst(cx, cy); const w0 = MI.w, fert = deckt ? miFertig(st) : null;
-  const t1 = performance.now(), k = cx + ',' + cy + ',' + SCALE.toFixed(4) + (ghost ? ',' + ghost.x + ',' + ghost.y + ',' + SIM.rot : ''), takt = co ? clamp((MI.mk || 6) * 5, 33, 100) : 22, neuB = t1 - MI.tB > takt && !(paused && MI.bew && MI.bew.cx === cx && MI.bew.cy === cy && t1 - MI.tB < 250);   /* 58-TEMPO: Handy – Bewegtes so oft, wie es das Gerät leicht schafft (12–30-mal je Sekunde) */
+  const t1 = performance.now(), k = cx + ',' + cy + ',' + SCALE.toFixed(4) + (ghost ? ',' + ghost.x + ',' + ghost.y + ',' + SIM.rot : ''), takt = co ? clamp((MI.mk || 6) * 7, 33, 125) : 22, neuB = t1 - MI.tB > takt && !(paused && MI.bew && MI.bew.cx === cx && MI.bew.cy === cy && t1 - MI.tB < 250);   /* 58-TEMPO: Handy – Bewegtes so oft, wie es das Gerät leicht schafft (8–30-mal je Sekunde) */
   if (!neuB && k === ovKey && n0 === MI.v && w0 === MI.w) return; const camMoved = k !== ovKey; ovKey = k;
   if (neuB || !MI.bew) { MI.tB = t1; try { miBew(cx, cy, st); } catch (e) { if (!MI.err) { MI.err = 1; console.error('49-FERN', e); } } } const t2 = performance.now(); if (neuB) MI.mk = (MI.mk || 6) * 0.8 + (t2 - t1) * 0.2;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false;
