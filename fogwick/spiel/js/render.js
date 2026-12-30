@@ -687,19 +687,23 @@ function viewBufs() {
 // in Ruhe rastet der Zoom sanft auf ein Vielfaches von 1/Gerätepixel ein, damit alle Pixel gleich groß und scharf sind.
 let zsBase = 3, zsCv = null, zsG = null, zsDirty = []; const ZSQ = [], ZSE = [];   // ZOOMSCHARF: Blasen-Leinwand (siehe zsDraw), ZSQ = Blasen dieses Bildes, ZSE = von außen (stadtleben.js)
 let zf = 0, zMin = 1, zFar = 0.3, OVR = false, zSettleT = 0; let ZMAX = 12, NAHQ = null;   // NAH: doppelt so weit hinein (vorher fest 6; Handy je nach Bildschirm, siehe zoomLimits); NAHQ = Liste der gezeichneten Figuren/Autos für js/nahdetail.js
+/* 60-RASTER: Jeder Spielpunkt ist genau n Gerätepunkte breit (n ganzzahlig, teilbar durch die Feinheit der HD-Ebene) – auch bei 110/125/150/175 % Windows-Skalierung oder Browser-Zoom. Erlaubte Zoomstufen sind n / devicePixelRatio. */
+const DPR = () => Math.max(0.5, devicePixelRatio || 1), teilK = z => (window.NAH && NAH.zTeiler ? NAH.zTeiler(z) : 1);
+function rast(z, r) { const d = DPR(), k = teilK(z), u = z * d / k; return Math.max(1, r > 0 ? Math.ceil(u - 1e-4) : r < 0 ? Math.floor(u + 1e-4) : Math.round(u)) * k / d; }
+let dprMQ = null; function dprWacht() { try { if (dprMQ) dprMQ.onchange = null; dprMQ = matchMedia('(resolution: ' + (devicePixelRatio || 1) + 'dppx)'); dprMQ.onchange = () => { dprWacht(); zDir = 0; resize(); }; } catch (e) { /* alter Browser */ } } setTimeout(dprWacht, 0);
 function zoomLimits() {
   const sw = innerWidth, sh = innerHeight; const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), budget = window.GQ && GQ.budget ? GQ.budget(coarse) : coarse ? 100000 : 250000;   // GRAFIK: Bildschärfe/Zoom-Grenze je Stufe   // Handy: weniger Bildpunkte, damit es flüssig bleibt
   let zP = Math.sqrt(sw * sh / budget);
-  if (!coarse) { const q = Math.max(1, Math.round(devicePixelRatio || 1)), s0 = Math.ceil(zP * q - 1e-6) / q; let n = 0; while (n < 2 && s0 - (n + 1) / q >= 1 && sw * sh / ((s0 - (n + 1) / q) ** 2) <= budget * 2.2) n++; zP = Math.min(zP, s0 - n / q); }   /* 31-PERF4: PC – 1–2 scharfe Stufen weiter hinaus in der normalen Grafik (Figuren, Blasen, Ereignis-Symbole), höchstens 2,2× Bildpunkt-Budget; die dynamische Auflösung darf wieder anheben; Handy unverändert */
+  if (!coarse) { const q = DPR(), s0 = Math.ceil(zP * q - 1e-6) / q; let n = 0; while (n < 2 && s0 - (n + 1) / q >= 1 && sw * sh / ((s0 - (n + 1) / q) ** 2) <= budget * 2.2) n++; zP = Math.min(zP, s0 - n / q); }   /* 31-PERF4: PC – 1–2 scharfe Stufen weiter hinaus in der normalen Grafik (Figuren, Blasen, Ereignis-Symbole), höchstens 2,2× Bildpunkt-Budget; die dynamische Auflösung darf wieder anheben; Handy unverändert */
   zMin = Math.max(1, zP, sw / (W - 8), sh / (H - 8));
-  zMin1 = zMin; { const q = Math.max(1, Math.round(devicePixelRatio || 1)); dynT = dynL ? Math.ceil(zMin1 * q - 1e-6) / q + dynL / q - 1e-6 : 0; } if (dynC > zMin) zMin = dynC;   // 31-PERF: dynamische Auflösung – Untergrenze des Zooms (siehe dynStep)
+  zMin1 = zMin; { const q = DPR(); dynT = dynL ? Math.ceil(zMin1 * q - 1e-6) / q + dynL / q - 1e-6 : 0; } if (dynC > zMin) zMin = dynC;   // 31-PERF: dynamische Auflösung – Untergrenze des Zooms (siehe dynStep)
   zFar = Math.min(zMin, Math.max(0.1, Math.min(sw / (W * 1.05), sh / ((H - OY - 24) * 1.05))));   // NEBELRAND: ganz heraus = ganze Karte (alle Gebiete) mit schmalem Wolkenrand (~5 %), je Format – nicht weiter
-  { const q = Math.max(1, Math.round(devicePixelRatio || 1)); ZMAX = Math.max(6, Math.floor(clamp(Math.min(sw, sh) / 36, 8, 12) * (coarse ? 1.5 : 2 /* 34-FEIN: PC bis 24 */) * q / 2) * 2 / q); }   // ZOOMSCHARF: größte Zoomstufe +50 % (PC 18, Handy ~15) – feine Ebene, feine Figuren und gedeckelte Blasen bleiben scharf   // NAH: Zoom-Obergrenze – am PC 12, am Handy so, dass noch gut ein Haus ins Bild passt; immer ein scharfer Schritt
+  { const q = DPR(); ZMAX = Math.max(Math.ceil(6 * q / 4) * 4, Math.floor(clamp(Math.min(sw, sh) / 36, 8, 12) * (coarse ? 1.5 : 2 /* 34-FEIN: PC bis 24 */) * q / 4) * 4) / q; }   // ZOOMSCHARF: größte Zoomstufe +50 % (PC 18, Handy ~15) – feine Ebene, feine Figuren und gedeckelte Blasen bleiben scharf   // NAH: Zoom-Obergrenze – am PC 12, am Handy so, dass noch gut ein Haus ins Bild passt; immer ein scharfer Schritt
   return Math.max(2, Math.floor(Math.min(sw / 300, sh / 170))); }
 function resize(ax, ay) { if (FOTOR) return;   /* 34-HD: nach dem Foto (VIEW.foto.aus) */
   if (OVR) { OVR = false; VW = -1; ovLabels(false); }   // Übersicht verlassen (Fenstergröße geändert)
   const sw = innerWidth, sh = innerHeight, base = zoomLimits(); zsBase = base;   // ZOOMSCHARF: Normalgröße der Blasen
-  if (!zf) zf = base;
+  if (!zf) zf = rast(Math.max(base, zMin), 1);
   const ns = clamp(zf, zMin, ZMAX);
   // Ankerpunkt (Bildschirm) bleibt über demselben Weltpunkt
   if (ax === undefined) { ax = sw / 2; ay = sh / 2; }
@@ -726,7 +730,8 @@ function dynStep(real) {
   if (zMin > z0) { if (zf < zMin) { zf = zMin; applyZoom(); dynFol = true; zSettleT = Math.max(zSettleT, 0.1); } }
   else if (dynFol && zf <= z0 + 0.02) { zf = zMin; applyZoom(); zSettleT = Math.max(zSettleT, 0.1); }   // während des Übergangs nicht einrasten, danach rastet zoomSettle scharf ein
 }
-function zoomBy(k, ax, ay, soft) { dynFol = false;   /* 31-PERF: Spieler zoomt selbst */ const lo = (tool ? zMin : zFar) /* 31-WUNSCH2: Bau-Schatten darf in die Umschau */ * (soft ? 0.88 : 1), hi = ZMAX * (soft ? 1.1 : 1); zf = clamp(zf * k, lo, hi); applyZoom(ax, ay); zSettleT = 0.22; }
+let zDir = 0;   /* 60-RASTER: letzte Zoom-Richtung */
+function zoomBy(k, ax, ay, soft) { if (k !== 1) zDir = k > 1 ? 1 : -1; dynFol = false;   /* 31-PERF: Spieler zoomt selbst */ const lo = (tool ? zMin : zFar) /* 31-WUNSCH2: Bau-Schatten darf in die Umschau */ * (soft ? 0.88 : 1), hi = ZMAX * (soft ? 1.1 : 1); zf = clamp(zf * k, lo, hi); applyZoom(ax, ay); zSettleT = 0.22; }
 function applyZoom(ax, ay) { const sw = innerWidth, sh = innerHeight; if (ax === undefined) { ax = sw / 2; ay = sh / 2; } const wx = cam.x + ax / SCALE, wy = cam.y + ay / SCALE, ns = clamp(zf, (tool ? zMin : zFar) /* 31-WUNSCH2 */ * 0.88, ZMAX * 1.1); if (ns === SCALE) return; if (ns < zMin || OVR) { zfApply(ns, ax, ay, wx, wy); return; } SCALE = ns; const nVW = Math.ceil(sw / SCALE), nVH = Math.ceil(sh / SCALE); if (nVW !== VW || nVH !== VH) { const s = SCALE; VW = -1; zfApply(s, ax, ay, wx, wy); return; } cvs.style.width = VW * SCALE + 'px'; cvs.style.height = VH * SCALE + 'px'; cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; clampCam(); }
 function zfApply(s, ax, ay, wx, wy) {
   const sw = innerWidth, sh = innerHeight; SCALE = s;
@@ -756,9 +761,10 @@ let cineOn = false, cineT = 0, cineZ0 = 1;   // 28-FLACKERN: cineZ0
 function zoomSettle(real) {
   if (cineOn) return;
   if (gest && gest.mode === 'pan2') return; if (zSettleT > 0) { zSettleT -= real; return; }
-  const q0 = Math.max(1, Math.round(devicePixelRatio || 1)), q = window.NAH && NAH.zTeiler ? q0 / NAH.zTeiler(zf) : q0, /* 34-HD/FEIN: am PC ab 4 gerade Stufen, mit 4-facher Feinheit ab 8 Viererstufen (jeder feine Punkt gleich groß) */ /* NAH: in der Nahansicht nur gerade Schritte – dann sind auch die halb so großen Detail-Pixel alle gleich groß und scharf */ tgt = clamp(Math.round(clamp(zf, zMin, ZMAX) * q) / q, Math.ceil(zMin * q) / q, ZMAX);
+  const z0 = clamp(zf, zMin, ZMAX), u0 = z0 * DPR() / teilK(z0), tgt = clamp(rast(z0, Math.abs(u0 - Math.round(u0)) < 0.12 ? 0 : zDir) /* einrasten in Zoom-Richtung: auch ein kleiner Raddreh kommt eine Stufe weiter */, rast(zMin, 1), ZMAX);   /* 60-RASTER; NAH: in der Nahansicht nur durch die Feinheit teilbare Stufen – dann sind auch die Detail-Pixel alle gleich groß und scharf */
+  if (zDir < 0 && !tool && zf >= zMin && Math.abs(u0 - Math.round(u0)) >= 0.12 && rast(z0, -1) < zMin - 1e-6) { zf = zMin * 0.97; applyZoom(zAx, zAy); return; }   /* 60-RASTER: keine scharfe Stufe mehr darunter → weiter in die Übersicht, nicht zurückspringen */
   if (zf < zMin && !tool /* 31-WUNSCH2 */) { if (zf < zFar) { zf += (zFar - zf) * Math.min(1, real * 9); applyZoom(zAx, zAy); } return; }   // Übersicht: kein Einrasten
-  if (Math.abs(tgt - zf) < 0.0005) return;
+  if (Math.abs(tgt - zf) < 1e-9) return;
   zf += (tgt - zf) * Math.min(1, real * 9); if (Math.abs(tgt - zf) < 0.004) zf = tgt; applyZoom(zAx, zAy);
 }
 let zAx, zAy;
