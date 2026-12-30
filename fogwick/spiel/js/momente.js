@@ -420,11 +420,11 @@ body.mo-foto #mo-fbar{display:flex}
 
   // ---------- Zeichnen ----------
   function draw(rdt) {
-    const V = G.view, game = $('game'); if (!V || !game) return; const VW = V.VW, VH = V.VH, ovr = Math.abs(game.width - VW) > 1 || Math.abs(game.height - VH) > 1;
+    const V = G.view, game = $('game'); if (!V || !game) return; const VW = V.VW, VH = V.VH, ovr = Math.abs(game.width - VW) > 1 || Math.abs(game.height - VH) > 1 || !!(window.VIEW && VIEW.fern);
     if (ovr) { if (cv.style.display !== 'none') cv.style.display = 'none'; return; } if (cv.style.display === 'none') cv.style.display = '';
     const KF = kfein = (V.zoomScale || G.zoomScale || 1)   >= 3 && Math.round((V.zoomScale || G.zoomScale) * (devicePixelRatio || 1)) % 3 === 0 /* 58-RASTER: nur, wenn ein Spielpunkt sich in drei gleich breite teilen lässt */ && !(window.GQ && GQ.lvl === 'low') && A().duckFein ? 3 : 1;   /* 46-HD: nah heran zeichnet diese Ebene dreimal so fein (Enten, Küken) */
     if (cv.width !== VW * KF || cv.height !== VH * KF) { cv.width = VW * KF; cv.height = VH * KF; } if (cv.style.width !== game.style.width) cv.style.width = game.style.width; if (cv.style.height !== game.style.height) cv.style.height = game.style.height;
-    const x = cx2, cam = V.cam, ox = Math.round(cam.x), oy = Math.round(cam.y), ts = V.toScreen, S = G.S, hour = S.time * 24, tk = SIM.clockT, dl = SIM.dayLight();
+    const x = cx2, cam = V.cam, ox = cv._cx = Math.floor(cam.x), oy = cv._cy = Math.floor(cam.y) /* 58-KAMERA */, ts = V.toScreen, S = G.S, hour = S.time * 24, tk = SIM.clockT, dl = SIM.dayLight();
     x.setTransform(KF, 0, 0, KF, 0, 0); x.clearRect(0, 0, VW, VH); x.imageSmoothingEnabled = false; x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
     const lt = lightRGB(dl), vis = (sx, sy, m) => sx > -m && sy > -m && sx < VW + m && sy < VH + m;
     // Regenbogen (hinter allem, sehr zart)

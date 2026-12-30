@@ -168,7 +168,7 @@ instHook();
 
 // ---------- Weg-Karte beim Antippen: Art im Titel + „Umwandeln“ ----------
 let tapT = null;
-addEventListener('pointerdown', e => { if (!e.target || e.target.id !== 'game') return; const G = window.G, v = G && G.view; if (!v) return; const r = e.target.getBoundingClientRect(), bx = (e.clientX - r.left) * v.VW / r.width + v.cam.x, by = (e.clientY - r.top) * v.VH / r.height + v.cam.y, sx = bx - v.OX, sy = by - v.OY; tapT = [Math.floor((sy + sx / 2) / 16), Math.floor((sy - sx / 2) / 16)]; }, true);
+addEventListener('pointerdown', e => { if (!e.target || e.target.id !== 'game') return; const G = window.G, v = G && G.view; if (!v) return; const r = e.target.getBoundingClientRect(), bx = (e.clientX - r.left) * v.VW / r.width + Math.floor(v.cam.x), by = (e.clientY - r.top) * v.VH / r.height + Math.floor(v.cam.y), sx = bx - v.OX, sy = by - v.OY; tapT = [Math.floor((sy + sx / 2) / 16), Math.floor((sy - sx / 2) / 16)]; }, true);
 new MutationObserver(() => { const b = $('tippwahl'); if (!b || !b.dataset.weg || b._w32 || !tapT) return; b._w32 = 1; const [x, y] = tapT; if (!safe(() => SIM.isRoad(x, y), false)) return; const c = at(x, y), a = c ? BYC[c] : null;
   if (a && !/kz|ampel/.test(b.dataset.weg)) { const h = b.querySelector('.tw-h'); if (h) h.textContent = nm(a); const pp = b.querySelector('.tw-p'); if (pp) pp.textContent = ds(a); }
   { const ta = c ? BYC[c] : (() => { const t0 = SIM.ter(x, y); return t0 === 3 || t0 === 7 ? BYID.feldweg : BYID.asphalt; })(), wb = document.createElement('button'); wb.id = 'krdw32w'; wb.className = 'pri';   /* 32-WEG: Weiterbauen mit genau dieser Art (Pipette) */

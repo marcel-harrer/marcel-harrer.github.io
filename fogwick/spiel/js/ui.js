@@ -1571,7 +1571,7 @@ try {
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!SPARSE.includes(tp) || (x === a[0] && y === a[1]) || hash(x, y) < 0.55) push(x, y); }
     return o; }
   // Bildschirm → Kachel (gleiche Rechnung wie render.js)
-  const tileAt = (cx, cy) => { const v = G.view, r = $('game').getBoundingClientRect(), bx = (cx - r.left) * v.VW / r.width + v.cam.x, by = (cy - r.top) * v.VH / r.height + v.cam.y, sx = bx - v.OX, sy = by - v.OY; return [Math.floor((sy + sx / 2) / 16), Math.floor((sy - sx / 2) / 16)]; };
+  const tileAt = (cx, cy) => { const v = G.view, r = $('game').getBoundingClientRect(), bx = (cx - r.left) * v.VW / r.width + Math.floor(v.cam.x), by = (cy - r.top) * v.VH / r.height + Math.floor(v.cam.y), sx = bx - v.OX, sy = by - v.OY; return [Math.floor((sy + sx / 2) / 16), Math.floor((sy - sx / 2) / 16)]; };
   const near = (t, u) => u && Math.abs(t[0] - u[0]) <= 1 && Math.abs(t[1] - u[1]) <= 1;
   let g = null;
   addEventListener('pointerdown', e => { const tp = window.G && G.tool; if (!kind(tp) || (window.FWEG && FWEG.eing(tp)) /* 42-FLAECHE: Eingabe macht flaeche-weg.js */ || e.target.id !== 'game' || (e.button && e.button !== 0)) return;
@@ -1886,7 +1886,7 @@ try {
 // r31c: Tipp auf den Bau-Schatten selbst (oder seinen Rand) versetzt ihn auch dorthin – wichtig beim Verschieben, wo der Schatten auf dem alten Platz startet
 (() => {
   let d = null;
-  const tileAt = (cx, cy) => { const v = G.view, r = document.getElementById('game').getBoundingClientRect(), bx = (cx - r.left) * v.VW / r.width + v.cam.x, by = (cy - r.top) * v.VH / r.height + v.cam.y, sx = bx - v.OX, sy = by - v.OY; return [(sy + sx / 2) / 16, (sy - sx / 2) / 16]; };
+  const tileAt = (cx, cy) => { const v = G.view, r = document.getElementById('game').getBoundingClientRect(), bx = (cx - r.left) * v.VW / r.width + Math.floor(v.cam.x), by = (cy - r.top) * v.VH / r.height + Math.floor(v.cam.y), sx = bx - v.OX, sy = by - v.OY; return [(sy + sx / 2) / 16, (sy - sx / 2) / 16]; };
   addEventListener('pointerdown', e => { d = null; if (!window.G || !G.ghost || e.target.id !== 'game' || !e.isPrimary) return; d = { x: e.clientX, y: e.clientY, t: performance.now(), gx: G.ghost.x, gy: G.ghost.y }; }, true);
   addEventListener('pointerup', e => { const s = d; d = null; if (!s || !G.ghost || e.target.id !== 'game') return; if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > 8 || performance.now() - s.t > 450) return;
     setTimeout(() => { const g = G.ghost; if (!g || g.x !== s.gx || g.y !== s.gy) return; const P = SIM.PD(g.t), [X, Y] = tileAt(e.clientX, e.clientY), c = SIM.clampGhost(g.t, Math.floor(X - P.w / 2 + 0.5), Math.floor(Y - P.h / 2 + 0.5));
