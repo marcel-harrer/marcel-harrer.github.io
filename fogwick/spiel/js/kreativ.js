@@ -24,7 +24,7 @@ try { if (LS) roh.del.call(LS, FUELL); } catch (e) { /* egal */ }
 // ---------- 1. Start ----------
 let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
 const NEU = q.get('kreativ') === 'neu'; if (NEU) q.set('kreativ', '1'); else if (q.get('kreativ') !== '1') return;   /* „neu“ statt new=1 in der Adresse: lädt diese Datei einmal nicht, wird nie eine normale Stadt ersetzt */
-const setzeUrl = () => { const r = q.toString(); try { history.replaceState(null, '', location.pathname + (r ? '?' + r : '')); } catch (e) { /* egal */ } };
+const setzeUrl = () => { const r = q.toString(); try { history.replaceState(null, '', location.pathname + (r ? '?' + r : '') + (window.ZGAST ? location.hash : '') /* 58-ZUSAMMEN */); } catch (e) { /* egal */ } };
 if (!devAn()) { for (const k of ['kreativ', 'new', 'mode', 'diff', 'ok']) q.delete(k); setzeUrl(); return; }   // nicht freigeschaltet: wie ein normaler Aufruf, löscht nie etwas
 if (q.get('new') === '1' && hatStadt() && q.get('ok') !== '1') { q.delete('new'); q.delete('mode'); }   // vorhandene Kreativstadt nie ohne bestätigte Rückfrage ersetzen
 if (NEU || !hatStadt()) { q.set('new', '1'); q.set('mode', 'free'); }
