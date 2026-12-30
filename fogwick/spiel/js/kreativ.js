@@ -10,8 +10,8 @@
 const SP = Storage.prototype, SAVE = 'fogwick_v1', KSAVE = 'fogwick_kreativ_v1', VOR = 'fogwick_kr_';
 let LS = null; try { LS = window.localStorage; } catch (e) { LS = null; }
 const roh = { get: SP.getItem, set: SP.setItem, del: SP.removeItem };
-const devAn = () => { try { return !window.FOGWICK_DEMO && !!LS && roh.get.call(LS, 'fogwick_dev') === '1'; } catch (e) { return false; } };
-const hatStadt = () => { try { return !!LS && roh.get.call(LS, KSAVE) !== null; } catch (e) { return false; } };
+const devAn = () => { if (window.ZGAST) return true; /* 58-ZUSAMMEN */ try { return !window.FOGWICK_DEMO && !!LS && roh.get.call(LS, 'fogwick_dev') === '1'; } catch (e) { return false; } };
+const hatStadt = () => { if (window.ZGAST) return true; /* 58-ZUSAMMEN: legt beim Gast nie eine Stadt an */ try { return !!LS && roh.get.call(LS, KSAVE) !== null; } catch (e) { return false; } };
 const url = neu => location.pathname + '?kreativ=' + (neu ? 'neu' : '1');
 const K = window.KREATIV = { an: false, get selbst() { return !!E.selbst; } /* 50 */, get frei() { return devAn(); }, get vorhanden() { return hatStadt(); }, SAVE: KSAVE,
   start(neu) { try { window.G && G.save && G.save(true); } catch (e) { /* egal */ } location.href = url(neu); } };
@@ -247,7 +247,7 @@ function koerper(frei) {
   let h = '<div class="kr-r kr-t">' + [['zeit', 'uhr'], ['foto', 'foto'], ['leute', 'leute'], ['stadt', 'haus']].map(([id, ic]) => knopf('tab:' + id, ico(ic) + '<span>' + tx('t_' + id) + '</span>', E.tab === id)).join('') + '</div>';
   if (E.tab === 'zeit') h += sprung ? '<div class="kr-r"><div class="kr-p"><i></i></div>' + knopf('stopp', tx('stopp')) + '</div>' : '<div class="kr-r">' + Object.keys(SPRUNG).map(k => knopf('sprung:' + k, '<span>' + tx(k) + '</span><small>' + (SPRUNG[k] > 1 ? tx('tage', { n: SPRUNG[k] }) : tx('tag1')) + '</small>')).join('') + '</div>';
   else if (E.tab === 'foto') h += reihe('licht', [[null, 'frei'], ['morgen', 'morgen'], ['mittag', 'mittag'], ['abend', 'abend'], ['nacht', 'nacht']], foto.z, 'z') + reihe('jahr', [[null, 'frei'], [0, 'j0'], [1, 'j1'], [2, 'j2'], [3, 'j3']], foto.j, 'j') + reihe('wetter', [[null, 'frei'], ['klar', 'klar'], ['nebel', 'nebel'], ['regen', 'regen'], ['schnee', 'schnee']], foto.w, 'w') + '<div class="kr-h">' + tx('nurbild') + '</div>';
-  else if (E.tab === 'leute') h += '<div class="kr-r">' + knopf('hol:10', tx('p10') + '<small>' + tx('einw') + '</small>') + knopf('hol:50', tx('p50') + '<small>' + tx('einw') + '</small>') + knopf('zuzug', tx(E.zuzug ? 'an' : 'aus') + '<small>' + tx('zuzug') + '</small>', !!E.zuzug) + '</div><div class="kr-h">' + tx(frei === 1 ? 'wohn1' : 'wohn', { n: frei }) + '</div><div class="kr-r">' + knopf('selbst', tx(E.selbst ? 'an' : 'aus') + '<small>' + tx('selbst') + '</small>', !!E.selbst) + '</div><div class="kr-r">' + knopf('firmen', tx('firmen')) + knopf('pacht', tx('pacht')) + '</div><div class="kr-h kr-lang">' + tx(E.selbst ? 'selbstA' : 'selbstZ') + '</div>';   /* 50 */
+  else if (E.tab === 'leute') h += '<div class="kr-r">' + knopf('hol:10', tx('p10') + '<small>' + tx('einw') + '</small>') + knopf('hol:50', tx('p50') + '<small>' + tx('einw') + '</small>') + knopf('zuzug', tx(E.zuzug ? 'an' : 'aus') + '<small>' + tx('zuzug') + '</small>', !!E.zuzug) + '</div><div class="kr-h">' + tx(frei === 1 ? 'wohn1' : 'wohn', { n: frei }) + '</div><div class="kr-r">' + knopf('selbst', tx(E.selbst ? 'an' : 'aus') + '<small>' + tx('selbst') + '</small>', !!E.selbst) + '</div><div class="kr-r">' + knopf('firmen', tx('firmen')) + knopf('pacht', tx('pacht')) + '</div><div class="kr-h kr-lang">' + tx(E.selbst ? 'selbstA' : 'selbstZ') + '</div>' + (window.ZUSAMMEN ? ZUSAMMEN.knopf(knopf) : '') /* 58-ZUSAMMEN */;   /* 50 */
   else h += '<div class="kr-h">' + tx('stufe') + '</div><div class="kr-r">' + [1, 2, 3, 9].map(n => knopf('stufe:' + n, n === 9 ? tx('max') : String(n), E.stufe === n)).join('') + '</div><div class="kr-r">' + knopf('speichern', ico('disk') + '<small>' + tx('speichern') + '</small>') + knopf('raus', ico('raus') + '<small>' + tx('raus') + '</small>') + '</div>' + (platz ? '<div class="kr-h kr-warn kr-lang">' + tx(platz === 'voll' ? 'vollT' : 'knappT') + '</div>' : '');
   return h;
 }
@@ -273,7 +273,7 @@ function klick(a, w) {
   else if (a === 'tab') { E.tab = w; merke(); } else if (a === 'sprung') K.sprung(SPRUNG[w]); else if (a === 'stopp') K.stopp();
   else if (a === 'z') foto.z = w || null; else if (a === 'j') foto.j = w === '' ? null : +w; else if (a === 'w') foto.w = w || null;
   else if (a === 'hol') hol(+w); else if (a === 'zuzug') { E.zuzug = E.zuzug ? 0 : 1; merke(); } else if (a === 'firmen') safe(() => FIRMEN.menu({ r: 'betr' })); else if (a === 'pacht') safe(() => FIRMEN.alleP()); else if (a === 'selbst') { E.selbst = E.selbst ? 0 : 1; merke(); } else if (a === 'stufe') { E.stufe = +w; merke(); }
-  else if (a === 'speichern') { G.save(true); const l = safe(() => FWSPEICHER.stat.last, null); sag(tx(l && !l.ok ? 'schlecht' : platz ? 'knappT' : 'gespeichert')); } else if (a === 'raus') K.raus();
+  else if (a === 'speichern') { G.save(true); const l = safe(() => FWSPEICHER.stat.last, null); sag(tx(l && !l.ok ? 'schlecht' : platz ? 'knappT' : 'gespeichert')); } else if (a === 'raus') K.raus(); else if (a === 'zusammen') ZUSAMMEN.open(); /* 58-ZUSAMMEN */
   mal(true);
 }
 K.raus = () => { K.stopp(); safe(() => G.save(true)); location.href = location.pathname; };

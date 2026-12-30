@@ -140,7 +140,7 @@ const FWO = window.FWO = { FREI, kann, an, P, rpc, arbeit, allein, hoch, st, stA
   async offen() { try { const q = await navigator.locks.query(); return q.held.map(l => l.name).filter(n => n.indexOf('fogwick-auf:') === 0).map(n => n.slice(12)); } catch (e) { return ['fogwick_v1', 'fogwick_v1_s2', 'fogwick_v1_s3', 'fogwick_v1_s4', KREA]; } } };   // unbekannt = alles als offen behandeln
 
 // ==================== Im Spiel ====================
-if (!window.SLOTS) return;
+if (!window.SLOTS || window.ZGAST /* 58-ZUSAMMEN: der Gast sichert nichts */) return;
 const key = SLOTS.key || 'fogwick_v1';   // Platz 1–4 oder Kreativstadt
 if (/[?&]new=1\b/.test(location.search) && st(key)) stSetz(key, null);   // neue Stadt auf diesem Platz: neue Kennung, die alte bleibt online
 try { !window.FOGWICK_DEMO && navigator.locks && navigator.locks.request('fogwick-auf:' + key, () => new Promise(() => {})); } catch (e) { /* egal */ }   // immer, auch ohne Profil: das Menü könnte in einem anderen Tab gerade eines anlegen

@@ -2908,10 +2908,16 @@ window.G = {
   _tick(real) { dayPipeF = 0; dqMs = 0;   // TEMPO: neues Bild
     saveT += real; if (saveT > 60) { saveT = 0; saveSoon(); } },
 };
+/* 58-ZUSAMMEN: Zugang für js/zusammen.js. Beim Mitbauen laufen beim Gast nur Leute, Autos, Lieferwagen; Tag, Geld und Wetter kommen vom Gastgeber */
+if (window.ZUSAMMEN) { const fort = new Map(); ZUSAMMEN.sim(SIMAPI, G, { flNeu: flChanged,
+  schritt(dt) { clockT += dt; S.fresh = 0; if (dlgOpen) return updParts(dt); S.time += dt / DAY_SEC; if (S.time >= 1) S.time -= 1; const tk = Math.floor(S.time * TPD); if (S.tickOfDay !== tk) { S.tickOfDay = tk; S.tick++; P().tick(); }
+    P().move(dt); vanTick(dt); carTick(dt); for (const b of bubbles) { b.t += dt; if (b.follow) { b.x = b.follow.x; b.y = b.follow.y; } } bubbles = bubbles.filter(b => b.t < b.life); updParts(dt); },
+  natur(weg, her) { const w = new Set(weg), g = objs.filter(o => w.has(o.n)), z = her.map(n => fort.get(n)).filter(o => o && !objs.includes(o)); for (const n of weg) S.cut[n] = 1; for (const n of her) delete S.cut[n]; for (const o of g) fort.set(o.n, o); if (g.length) objs = objs.filter(o => !w.has(o.n)); objs.push(...z); buildOcc(); for (const o of g.concat(z)) { o.mv = 1; V() && V().changed('o', o); delete o.mv; } } }); }
 G.start = () => {
+  if (window.ZGAST && ZGAST.warte(G.start)) return;   /* 58-ZUSAMMEN: erst starten, wenn die Stadt des Gastgebers da ist */
   if (G.started) return; G.started = 1;
   let fresh = false, free = false, diff = ''; try { const q = new URLSearchParams(location.search); if (q.get('new') === '1' && q.get('kreativ') && !KRA()) { q.delete('new'); q.delete('kreativ'); }   /* 34-KREATIV: ohne aktiven Kreativmodus nie eine normale Stadt ersetzen */ if (q.get('new') === '1') { fresh = true; free = q.get('mode') === 'free'; diff = q.get('diff') || ''; q.delete('new'); q.delete('mode'); q.delete('diff'); const r = q.toString(); history.replaceState(null, '', location.pathname + (r ? '?' + r : '') + location.hash); } } catch (e) { }
   if (fresh && !window.GAST40) { try { window.FWSPEICHER && FWSPEICHER.abbrechen(); /* 32-SPEICHER */ localStorage.removeItem(SAVE); localStorage.removeItem(SAVE_OLD); } catch (e) { } }
-  const s = window.GAST40 ? GAST40.stand(BDEF, newState('')) /* 40-FREUNDE */ : fresh ? null : load(), ns = s || newState(diff); if (!s && free) ns.flags.free = 1; if (!s) { try { ns.player = JSON.parse(localStorage.getItem('fogwick_player') || 'null'); } catch (e) { } } boot(ns, !s); V() && V().run(); };
+  const s = window.ZGAST ? ZGAST.stand(BDEF, newState('')) /* 58-ZUSAMMEN */ : window.GAST40 ? GAST40.stand(BDEF, newState('')) /* 40-FREUNDE */ : fresh ? null : load(), ns = s || newState(diff); if (!s && free) ns.flags.free = 1; if (!s) { try { ns.player = JSON.parse(localStorage.getItem('fogwick_player') || 'null'); } catch (e) { } } boot(ns, !s); V() && V().run(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden && S) save(true); /* 32-SPEICHER: sofort */ });
 }
