@@ -698,7 +698,9 @@ let dprMQ = null; function dprWacht() { try { if (dprMQ) dprMQ.onchange = null; 
 function zoomLimits() {
   const sw = innerWidth, sh = innerHeight; const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), budget = window.GQ && GQ.budget ? GQ.budget(coarse) : coarse ? 100000 : 250000;   // GRAFIK: Bildschärfe/Zoom-Grenze je Stufe   // Handy: weniger Bildpunkte, damit es flüssig bleibt
   let zP = Math.sqrt(sw * sh / budget);
-  if (!coarse) { const q = DPR(), s0 = Math.ceil(zP * q - 1e-6) / q; let n = 0; while (n < 2 && s0 - (n + 1) / q >= 1 && sw * sh / ((s0 - (n + 1) / q) ** 2) <= budget * 2.2) n++; zP = Math.min(zP, s0 - n / q); }   /* 31-PERF4: PC – 1–2 scharfe Stufen weiter hinaus in der normalen Grafik (Figuren, Blasen, Ereignis-Symbole), höchstens 2,2× Bildpunkt-Budget; die dynamische Auflösung darf wieder anheben; Handy unverändert */
+  if (!coarse) { const q = DPR(), s0 = Math.ceil(zP * q - 1e-6) / q; let n = 0; while (n < 2 && s0 - (n + 1) / q >= 1 && sw * sh / ((s0 - (n + 1) / q) ** 2) <= budget * 2.2) n++; let zP0 = zP; zP = Math.min(zP, s0 - n / q);
+    /* 58-TEMPO: krumme Skalierung (125 % …): Durch das feinere Raster rückte die nahe Ansicht samt HD eine Stufe weiter hinaus als früher (bis +41 % Bildpunkte, 3- bis 4-mal so teuer). Höchstens +30 % gegenüber der alten Regel; darüber zeigt die Stufe die mittlere Übersicht (sieht gleich aus, kostet fast nichts) */
+    if (Math.abs(q - Math.round(q)) > 0.01) { const r = Math.max(1, Math.round(q)), t = Math.ceil(zP0 * r - 1e-6) / r; let m = 0; while (m < 2 && t - (m + 1) / r >= 1 && sw * sh / ((t - (m + 1) / r) ** 2) <= budget * 2.2) m++; zP0 = Math.min(zP0, t - m / r); if ((zP0 / zP) ** 2 > 1.3) zP += 0.001; } }   /* 31-PERF4: PC – 1–2 scharfe Stufen weiter hinaus in der normalen Grafik (Figuren, Blasen, Ereignis-Symbole), höchstens 2,2× Bildpunkt-Budget; die dynamische Auflösung darf wieder anheben; Handy unverändert */
   zMin = Math.max(1, zP, sw / (W - 8), sh / (H - 8));
   zMin1 = zMin; { const q = DPR(); dynT = dynL ? Math.ceil(zMin1 * q - 1e-6) / q + dynL / q - 1e-6 : 0; } if (dynC > zMin) zMin = dynC;   // 31-PERF: dynamische Auflösung – Untergrenze des Zooms (siehe dynStep)
   zFar = Math.min(zMin, Math.max(0.1, Math.min(sw / (W * 1.05), sh / ((H - OY - 24) * 1.05))));   // NEBELRAND: ganz heraus = ganze Karte (alle Gebiete) mit schmalem Wolkenrand (~5 %), je Format – nicht weiter
@@ -1299,7 +1301,7 @@ function renderMitte(real) {
   if (!deckt || !OV.ready) { ovWork(OV.ready ? 2 : 8, OV); ovFresh(OV); }   /* grobes Bild als Unterlage. 58-TEMPO: nicht mehr ständig neu, solange das gute Bild alles deckt – die weite Stufe zieht es selbst nach */
   const q = clamp((SCALE / zMin - 0.5) / 0.32, 0, 1), st = Math.round(q * q * (3 - 2 * q) * 50) / 50, v = MI.v;   /* st: Dunst, Schein, Rand – zum weiten Bild hin weich auslaufend */
   miDunst(cx, cy); const w0 = MI.w, fert = deckt ? miFertig(st) : null;
-  const t1 = performance.now(), k = cx + ',' + cy + ',' + SCALE.toFixed(4) + (ghost ? ',' + ghost.x + ',' + ghost.y + ',' + SIM.rot : ''), takt = co ? clamp((MI.mk || 6) * 7, 33, 125) : 22, neuB = t1 - MI.tB > takt && !(paused && MI.bew && MI.bew.cx === cx && MI.bew.cy === cy && t1 - MI.tB < 250);   /* 58-TEMPO: Handy – Bewegtes so oft, wie es das Gerät leicht schafft (8–30-mal je Sekunde) */
+  const t1 = performance.now(), k = cx + ',' + cy + ',' + SCALE.toFixed(4) + (ghost ? ',' + ghost.x + ',' + ghost.y + ',' + SIM.rot : ''), takt = clamp((MI.mk || 4) * (co ? 7 : 5), co ? 33 : 20, co ? 125 : 70), neuB = t1 - MI.tB > takt && !(paused && MI.bew && MI.bew.cx === cx && MI.bew.cy === cy && t1 - MI.tB < 250);   /* 58-TEMPO: Handy – Bewegtes so oft, wie es das Gerät leicht schafft (8–30-mal je Sekunde) */
   if (!neuB && k === ovKey && n0 === MI.v && w0 === MI.w) return; const camMoved = k !== ovKey; ovKey = k;
   if (neuB || !MI.bew) { MI.tB = t1; try { miBew(cx, cy, st); } catch (e) { if (!MI.err) { MI.err = 1; console.error('49-FERN', e); } } } const t2 = performance.now(); if (neuB) MI.mk = (MI.mk || 6) * 0.8 + (t2 - t1) * 0.2;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false;
@@ -1440,10 +1442,12 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
   if (WS.sig !== wsig) { const wn = [Math.round(F.sunI * 160), Math.round(F.dark * 160), Math.round(F.warm * 80), Math.round(F.wet * 100)], wk = (F.rain ? 'r' : '') + 's' + F.snowL + 'i' + Math.round(ICEQ * 20) /* 36-GRAFIK: F.g36k steht nur im Schlüssel wsig – kleine Farbschritte laufen so wie bisher in 4 Bändern statt auf einmal */, B0 = WS.n0;
     /* 32-FPS: kleiner Lichtschritt (Dämmerung, Schnee-Himmel blendet ein) → nicht alles auf einmal neu beleuchten, sondern in 4 Zeilen-Bändern über 4 Bilder; Rest bleibt höchstens wenige 1/160-Schritte alt (unsichtbar). Großer Sprung, Regen, Schnee-/Eisstufe → sofort alles wie bisher */
     const small = !window.FPS32_AUS && B0 && WS.wk === wk && Math.abs(wn[0] - B0[0]) <= 4 && Math.abs(wn[1] - B0[1]) <= 4 && Math.abs(wn[2] - B0[2]) <= 2 && Math.abs(wn[3] - B0[3]) <= 3;
-    WS.sig = wsig; WS.wk = wk; WS.n1 = wn;
+    /* 58-TEMPO: Tagsüber kam alle paar Bilder ein winziger Lichtschritt, das ganze Bild wurde fast ununterbrochen neu beleuchtet. Jetzt sammeln sich kleine Schritte höchstens 0,8 s (unter 2 % Helligkeit) */
+    const jz = performance.now(); if (small && WS.sig !== '' && !FOTOR && (WS.cyc >= 0 || jz - (WS.tL || 0) < 800)) { if (WS.cyc >= 0) WS.tL = jz; } else {
+    WS.sig = wsig; WS.wk = wk; WS.n1 = wn; WS.tL = jz;
     if (++WS.ver > 65000) { WS.v.fill(0); WS.ver = 1; WS.ok = 1; WS.cyc = -1; WS.n0 = wn; }
     else if (small) { if (!(WS.cyc >= 0)) { WS.cyc = 0; WS.cv = WS.ver; WS.cn = wn; } }
-    else { WS.ok = WS.ver; WS.cyc = -1; WS.n0 = wn; } }
+    else { WS.ok = WS.ver; WS.cyc = -1; WS.n0 = wn; } } }
   if (!WS.ok) WS.ok = WS.ver;
   const rb0 = WS.cyc >= 0 && !T ? WS.cyc : 1e9, rb1 = rb0 + Math.ceil(VH / 4), okV = WS.ok, cvV = WS.cv;   /* 32-FPS: Zeilen rb0…rb1 dieses Bildes müssen mindestens Stand cv haben, alle anderen mindestens ok */
   const GZ = F.glanz || null;   /* 36-GRAFIK */
