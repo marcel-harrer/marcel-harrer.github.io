@@ -842,20 +842,28 @@ function figFrame(e, dir, fr) {
 }
 const figDone = new Set(); let figBudget = 1, figMkT = 0;   /* 31-PERF4: figMkT = ms für Aussehenswechsel in diesem Bild */
 const NOL = []; let LTMP = new Float32Array(56);
+/* 61-FIGUR: Sonne und Himmelslicht der ganzen Figur hingen an EINEM (verrauschten) Bodenpunkt – sie flackerte beim Gehen durch Schatten. Jetzt Mittel aus 5 × 5 Punkten um die Füße; die Stufe (0–6) wechselt
+   erst, wenn der Wert mehr als 0,6 Stufen vom gemerkten entfernt ist. Verdeckt ein Haus oder Baum den Boden (KIND 2), bleibt der gemerkte Wert – sonst käme das Licht vom Dach davor. */
+const FLI = new WeakMap(); function figLicht(e, fwi) {
+  let m = FLI.get(e), a = -1, b = 6; if (fwi > 2 * W + 2 && fwi < N - 2 * W - 2) { let p = 0, q = 0, n = 0; for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) { const i = fwi + y * W + x, k = KIND[i]; if (!k || k === 2) continue; p += SUNB[i]; q += SKY[i]; n++; } if (n > 7 || (n && !m)) { a = clamp(p / n / (255 * SUN[2] * 0.95), 0, 1) * 6; b = q / n / 255 * 6; } }
+  if (!m) { m = a < 0 ? [6, 6] : [Math.round(a), Math.round(b)]; if (a >= 0) FLI.set(e, m); } else if (a >= 0) { if (Math.abs(a - m[0]) > 0.6) m[0] = Math.round(a); if (Math.abs(b - m[1]) > 0.6) m[1] = Math.round(b); } return m; }
+/* Schräge Wege: x runden, y in festen 2:1-Schritten daraus ableiten – gleichmäßige Treppe statt getrennt springender Achsen. laengsX: bewegt sich entlang der X-Achse (sonst Y). Welt-Bildpunkte */
+const TRP = [0, 0]; function treppe(X, Y, laengsX) { const u = Math.round(X - Y); TRP[0] = OX + u; TRP[1] = OY + (laengsX ? Math.round(Y) + Math.floor(u / 2) : Math.round(X) + Math.floor(-u / 2)); return TRP; }
 function drawChar(e, cx, cy) {
   const knocked = false, dir = dirOf(e), fr = Math.floor(e.anim) & 3, ealpha = e.kind === 'ghost' ? Math.max(0, e.a) : 1;
   const sp = figFrame(e, dir, fr); if (!sp) return;
   const X = e.x, Y = e.y - 3, sxW = OX + X - Y, syW = OY + (X + Y) / 2 - (e.lift || 0);   /* SPORT: lift = Sitzhöhe (erste Reihe) */
-  let fx = Math.round(sxW - cx - sp.ax), fy = Math.round(syW - cy - sp.ay);
+  treppe(X, Y, dir === 0 || dir === 3); const sxR = TRP[0], syR = TRP[1] - Math.round(e.lift || 0);   /* 61-FIGUR */
+  let fx = sxR - cx - sp.ax, fy = syR - cy - sp.ay;
   if (e.lunge > 0) { const d = dir; fx += d === 0 || d === 2 ? 2 : -2; fy += d < 2 ? 1 : -1; }
   if (fx > VW || fy > VH || fx + sp.w < 0 || fy + sp.h < 0) { if (NAHQ && window.NAH && NAH.want && e.kind !== 'ghost') NAH.want(sp, fx, fy); return; }   // 31-HDFIG: knapp außerhalb schon fein vorbereiten (kommt die Person ins Bild, ist sie gleich HD)
   const feetD = X + Y, fwi = Math.round(syW) * W + Math.round(sxW); if (NAHQ) NAHQ.push(e, sp, fx, fy, feetD, fwi);   // NAH
   const gb = fwi > 0 && fwi < N && KIND[fwi] !== 0;   /* 48-FEHLER: Boden noch nicht gebacken → volles Licht statt schwarzer Figur */
-  const sunVis = gb ? clamp(SUNB[fwi] / (255 * SUN[2] * 0.95), 0, 1) : 1, ao = gb ? SKY[fwi] / 255 : 1;
+  const LI = gb ? figLicht(e, fwi) : null, sunVis = LI ? LI[0] / 6 : 1, ao = LI ? LI[1] / 6 : 1;   /* 61-FIGUR */
   // Schatten am Boden (bei Sonne leicht nach rechts versetzt)
   const ghost = e.kind === 'ghost', shw = Math.max(4, sp.w * 0.32), shh = shw * 0.45, so = F.day * 2;
   if (!window.GQ || GQ.shadow !== false) {   // GRAFIK: Figuren-Schatten   // 31-PERF3: Form fertig aus shadowT (gleiche Punkte, gleiche Werte, gleiche Reihenfolge)
-    figShadow(shadowT(shw, shh, so, ghost), Math.round(sxW - cx), Math.round(syW - cy));
+    figShadow(shadowT(shw, shh, so, ghost), sxR - cx, syR - cy);
   }
   let Ls = F.lamp > 0.12 && !(window.GQ && GQ.charLights === false) ? lightsNear(X, Y, 12) : NOL; /* GRAFIK */   // 31-PERF3: Vorprüfung „reicht keine Lampe?“ entfällt – unten zählen ohnehin nur Lampen mit Wirkung (att > 0)
   const lamp = F.lamp, amb = F.amb, sun = F.sun, ek = F.emiK;
@@ -1421,7 +1429,7 @@ function renderIn(dt) {
   if (window.STADTLEBEN && STADTLEBEN.modelle) STADTLEBEN.modelle(REPAPI || { spr: drawSpriteFast, lit: drawSpriteLit, A, modelOf, OX, OY, cx, cy, VW, VH, dark: F.dark });   // STADTLEBEN2 S2: Fahrzeuge, Tiere, Requisiten   // REPARATUR R12: Dienst-Wagen mit Rundumlicht
   for (const vn of SIM.vans || []) { const sp = A.model('van', (vn.dir & 1) | (vn.col << 1)); drawSpriteFast(sp, Math.round(OX + (vn.x - 8) - (vn.y - 8) - sp.ax), Math.round(OY + (vn.x - 8 + vn.y - 8) / 2 - sp.ay), cx, cy, vn.x + vn.y + 6); }   // Lieferwagen der Spedition
   let nCar = 0; const maxCar = (window.GQ && GQ.cars) || 48;
-  for (const c of SIM.cars || []) { if (nCar >= maxCar) break; const sx = OX + (c.x - 8) - (c.y - 8) - cx, sy = OY + (c.x - 8 + c.y - 8) / 2 - cy; if (sx < -40 || sy < -40 || sx > VW + 20 || sy > VH + 20) continue; nCar++; const sp = window.STRASSENART ? STRASSENART.auto(c) : A.model('pkw', (c.dir & 1) | c.v); drawSpriteFast(sp, Math.round(sx + cx - sp.ax), Math.round(sy + cy - sp.ay), cx, cy, c.x + c.y + 6); }   /* STRASSEN G3 */
+  for (const c of SIM.cars || []) { if (nCar >= maxCar) break; const sx = OX + (c.x - 8) - (c.y - 8) - cx, sy = OY + (c.x - 8 + c.y - 8) / 2 - cy; if (sx < -40 || sy < -40 || sx > VW + 20 || sy > VH + 20) continue; nCar++; const sp = window.STRASSENART ? STRASSENART.auto(c) : A.model('pkw', (c.dir & 1) | c.v); treppe(c.x - 8, c.y - 8, !(c.dir & 1)); /* 61-FIGUR */ drawSpriteFast(sp, TRP[0] - sp.ax, TRP[1] - sp.ay, cx, cy, c.x + c.y + 6); }   /* STRASSEN G3 */
   if (window.STRASSENART && window.VERKEHR) STRASSENART.zeichne({ spr: drawSpriteFast, A, OX, OY, cx, cy, VW, VH }, VERKEHR, performance.now() / 1000);   /* STRASSEN G4: Ampel-Lichter */   // Autos der Bewohner und Taxis
   vorTief(false); PR('chars');
   // 3) Partikel, Geschosse, bewegte Lichter
@@ -1789,7 +1797,7 @@ function overlays(cx, cy) {
 
 // NAH: was js/nahdetail.js vom Bild braucht (nur lesen). overlay(g) zeichnet die Anzeigen (Schilder, Markierungen, Blasen) noch einmal auf die Nah-Leinwand.
 const gAtK = (X, Y, sx, sy, K) => { if (!(K > (NEU ? 1 : 2))) return gAt(X, Y, sx, sy); const tx = Math.floor(X / 16), ty = Math.floor(Y / 16); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const z = FLB[ty * MW + tx]; if (z) { const g = z.k === 'sport' && window.SPART ? SPART.boden(X, Y, sx, sy, z) : FLART.boden(X, Y, sx, sy, z); if (g) return A.bodenKorn(g, sx, sy); } } return A.groundK(X, Y, sx, sy, terrF, K); };   /* 34-FEIN: 4-fach feiner Boden */
-const NAPI = { ground: gAtK, W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, SPC, DEP, SKY, SUNB, SF, SF8: SF ? new Uint8Array(SF.buffer) : null, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get spg() { return SPG; }, get bakeV() { return bakeVer; }, get swb() { return SBf; }, get swz() { return SZ; }, /* 36-GRAFIK */ get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
+const NAPI = { ground: gAtK, figLicht, W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, SPC, DEP, SKY, SUNB, SF, SF8: SF ? new Uint8Array(SF.buffer) : null, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get spg() { return SPG; }, get bakeV() { return bakeVer; }, get swb() { return SBf; }, get swz() { return SZ; }, /* 36-GRAFIK */ get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
 // ---------- Hauptschleife ----------
 // PRUEF26: Bildschleife läuft auch nach einem Fehler weiter
 function frame(ts) { try { frameIn(ts); } catch (e) { if (!frame.w) { frame.w = 1; console.error('frame', e); } } requestAnimationFrame(frame); }
