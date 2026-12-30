@@ -238,6 +238,7 @@ body.kbd #pOn{top:max(10px,env(safe-area-inset-top));transform:translate(-50%,0)
 
 /* 41-PROFIL: sechs Knöpfe im Hauptmenü */
 #menu .mbtn.mitzahl{position:relative}#menu .mbtn.mitzahl::after{content:attr(data-fr);position:absolute;right:-6px;top:-8px;min-width:26px;padding:2px 5px;text-align:center;background:#c23a26;border:2px solid #ffd9c8;color:#fff;border-radius:3px;line-height:1}
+@media (min-width:600px){#menu .mbtn.mitzahl::after{right:-10px;top:-20px}}
 @media (orientation:landscape){#menu.sechs{gap:10px}#menu.sechs .mbtn{min-width:0;flex:0 1 auto;padding-left:16px;padding-right:16px}}
 @media (orientation:landscape) and (max-height:520px){#menu.sechs{gap:6px;padding:0 8px}#menu.sechs .mbtn{padding:4px 7px;font-size:.95em;gap:5px}#menu.sechs .mbtn i{width:18px;height:18px}}
 @media (orientation:portrait) and (max-height:680px){#menu.sechs{gap:7px;bottom:calc(env(safe-area-inset-bottom) + 10px)}#menu.sechs .mbtn{min-height:44px}}
