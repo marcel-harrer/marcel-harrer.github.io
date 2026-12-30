@@ -590,6 +590,15 @@
   // Eine Zeichen-Schleife für Markierung + Welt-Stecknadeln; läuft nur, solange es etwas zu zeichnen gibt
   let ovRaf = 0;
   function markB(b) { mark = { b, t0: performance.now() }; overlay(); }
+  // 49: „Wohnung“ in der Akte: hinfliegen, Haus einrahmen, blauer Pfeil mit Namen darüber (ca. 9 s). Tipp auf das Schild = hineinschauen.
+  let hierEl = null, hierRaf = 0;
+  function hierWeg() { cancelAnimationFrame(hierRaf); if (hierEl) hierEl.remove(); hierEl = null; }
+  function hier(b, text, knopf, run) { hierWeg(); flyTo(b); markB(b); const d = D(b), cx = (b.x + (d.w || 1) / 2) * 16, cy = (b.y + (d.h || 1) / 2) * 16, t0 = performance.now();
+    if (!$('fi-hier-st')) { const st = document.createElement('style'); st.id = 'fi-hier-st'; st.textContent = '.fi-hier{position:fixed;z-index:7;left:0;top:0;padding:7px 12px 8px;border:3px solid #17406b;border-radius:10px;background:linear-gradient(#4da3ec,#2673c0);color:#fff;font:17px/1.15 Px,monospace;text-align:center;cursor:pointer;min-height:44px;max-width:min(240px,70vw);box-shadow:0 3px 0 #0e2a48,inset 0 2px 0 #8cc8ff;transition:opacity .3s}.fi-hier small{display:block;font-size:14px;color:#dcefff}.fi-hier i{position:absolute;left:50%;top:100%;width:28px;height:26px;margin-left:-14px;background:linear-gradient(90deg,transparent 0 4px,transparent 4px);pointer-events:none;animation:fihi .8s ease-in-out infinite}.fi-hier i svg{display:block;width:28px;height:26px}@keyframes fihi{50%{transform:translateY(6px)}}'; document.head.appendChild(st); }
+    const e = hierEl = document.createElement('button'); e.type = 'button'; e.className = 'fi-hier'; const sp = document.createElement('span'); sp.textContent = text; const sm = document.createElement('small'); sm.textContent = knopf; e.append(sp, sm); e.insertAdjacentHTML('beforeend', '<i><svg viewBox="0 0 14 13" shape-rendering="crispEdges"><path d="M4 0h6v5h4v2h-2v2h-2v2h-2v2h-2v-2h-2v-2h-2v-2h-2v-2h4z" fill="#17406b"/><path d="M5 0h4v6h3v1h-2v2h-2v2h-2v-2h-2v-2h-2v-1h3z" fill="#4da3ec"/></svg></i>');
+    e.addEventListener('pointerdown', ev => ev.stopPropagation()); e.onclick = ev => { ev.stopPropagation(); hierWeg(); run(); }; document.body.appendChild(e);
+    let hoch = 30 + (d.h || 1) * 6; try { const sp2 = window.WART && WART.model && WART.model(b.t, b.v || 0); if (sp2 && sp2.ay) hoch = Math.max(hoch, sp2.ay - ((d.w || 1) + (d.h || 1)) * 4); } catch (er) { /* egal */ }
+    const lauf = () => { if (hierEl !== e) return; const al = performance.now() - t0; if (al > 9000 || !G.S || !G.S.b.includes(b) || (window.ui && ui.open)) return hierWeg(); let p = null; try { p = G.clientOf(cx, cy, hoch); } catch (er) { /* egal */ } if (p) { const w = e.offsetWidth, h = e.offsetHeight; e.style.transform = 'translate(' + Math.round(Math.max(6, Math.min(innerWidth - w - 6, p[0] - w / 2))) + 'px,' + Math.round(Math.max(60, p[1] - h - 30)) + 'px)'; } if (al > 8600) e.style.opacity = 0; hierRaf = requestAnimationFrame(lauf); }; lauf(); }
   function overlay() { if (!ovRaf) ovRaf = requestAnimationFrame(drawOv); }
   function drawOv() {
     ovRaf = 0; if (!window.G || !G.S) return;
@@ -736,7 +745,7 @@
   let kbOn = false, kbOff = 0; const vv = window.visualViewport;
   // 31-WUNSCH2: Fenster nie höher als der Bildschirm (Rand 8 px) – auch wenn es am PC verschoben wurde (pcfenster.js merkt dann nur die Lage, Höhe = auto).
   // Nur die Liste scrollt (Mausrad, Touch, Balken). Größe ziehen am Griff unten rechts (pcfenster.js, gespeichert).
-  function hoehe() { if (!card || kbOn) return; const r = card.getBoundingClientRect(), lim = Math.max(160, Math.floor(innerHeight - 8 - Math.max(0, r.top))), v = lim + 'px'; if (card.style.getPropertyValue('max-height') !== v) card.style.setProperty('max-height', v, 'important'); }
+  function hoehe() { if (!card || kbOn) return; const r = card.getBoundingClientRect(), unten = r.bottom <= innerHeight + 0.5 && innerHeight - r.bottom < 7.5, lim = unten ? Math.max(160, innerHeight - 60) /* 49: klebt am unteren Rand (Handy) – sonst wurde es bei jeder Messung ein Stück kleiner, bis es weg war */ : Math.max(160, Math.floor(innerHeight - 8 - Math.max(0, r.top))), v = lim + 'px'; if (card.style.getPropertyValue('max-height') !== v) card.style.setProperty('max-height', v, 'important'); }
   setInterval(hoehe, 250); addEventListener('resize', () => setTimeout(hoehe, 30));
   const kbFit = () => { if (!kbOn || !card || !vv) return; const kb = Math.max(0, innerHeight - vv.height - vv.offsetTop); if (window.scrollY || document.documentElement.scrollTop) window.scrollTo(0, 0);
     if (kb < 80) { for (const k of ['bottom', 'top', 'height', 'max-height', 'min-height']) card.style.removeProperty(k); document.body.classList.remove('fikbd'); return; } document.body.classList.add('fikbd');
@@ -817,5 +826,5 @@
   window.LRAIL = { tick: lrTick, base: lrBase, TOP: LR_TOP, STEP: LR_STEP };
   addEventListener('keydown', e => { if (card || e.target.matches && e.target.matches('input,textarea')) return; if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!busy()) { e.preventDefault(); open(); } } });
 
-  window.FINDER = { flyTo, markB, /* LADEN: Hinzoomen aus der Übersicht */ open, close, get isOpen() { return !!card; }, matchTypes, search(q) { if (!card) open(); if (!card) return; $('fiq').value = q; query = q; typeSel = null; selId = 0; render(true); }, pick, get sel() { return selId; }, get psel() { return pselId; }, setMode, pickP, grenzen, /* 28-FILTER */ setFilter(o) { Object.assign(pf, o || {}); if (card) render(true); }, get filter() { return pf; }, setView, warum: () => warumHtml(plist().all), get why() { return busy(); } };
+  window.FINDER = { flyTo, markB, hier, /* LADEN: Hinzoomen aus der Übersicht */ open, close, get isOpen() { return !!card; }, matchTypes, search(q) { if (!card) open(); if (!card) return; $('fiq').value = q; query = q; typeSel = null; selId = 0; render(true); }, pick, get sel() { return selId; }, get psel() { return pselId; }, setMode, pickP, grenzen, /* 28-FILTER */ setFilter(o) { Object.assign(pf, o || {}); if (card) render(true); }, get filter() { return pf; }, setView, warum: () => warumHtml(plist().all), get why() { return busy(); } };
 })();

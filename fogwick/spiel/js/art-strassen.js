@@ -167,6 +167,20 @@ def('st_steg', 1, 1, 24, (m, v) => { if (m.rec) return; const n = v & 1, s = (v 
       for (let z = tief; z < h; z += 0.5) { const xx = x + lean * Math.max(0, z) / h; kasten(m, xx - 0.45, y - 0.45, z, xx + 0.45, y + 0.45, Math.min(h, z + 0.5), (o, u, vv, X, Y, Z) => { altholz(4605 + i)(o, u, vv, X, Y, Z); if (Z < 0.2) o.c = mixc(mulc(o.c, 0.55), MOOS, 0.4); }, o => { o.c = mulc(HOLZG, 1.12); }, true); } });
     linie(m, [x, ys[0], 4.5], [x, ys[2], 4.5], holzL(4610 + x), true); linie(m, [x, ys[0], 3], [x, ys[2], 3], holzL(4620 + x)); }
   if (lamp) { const lx = x1 + 0.4, ly = ys[1]; kasten(m, lx - 0.5, ly - 0.5, 5.4, lx + 0.5, ly + 0.5, 6.6, o => { o.c = [1, 0.78, 0.4]; o.e = E(P.warm, 2.2); o.sp = 0.5; }, o => { o.c = lin('#2c2620'); }, true); linie(m, [lx, ly, 6.7], [lx, ly, 7.3], lin('#2c2620')); m.light(lx, ly, 6, 46, P.warm, 0.9, 'lamp'); } });
+/* 44-WEGE: Holzsteg um Ecken, als T-Stück, Kreuzung oder mehrere Felder breit. v: Bits 0–3 Anschluss Ost/Süd/West/Nord, 4–7 dort Land, 8–11 Ecke SO/SW/NW/NO ist Steg, 12 Laterne, 13 Bohlenrichtung */
+def('st_stegk', 1, 1, 24, (m, v) => { if (m.rec) return; const a = 3.5, b = 12.5, dz = 1.4, an = d => (v >> d) & 1, land = d => (v >> (4 + d)) & 1, eck = e => (v >> (8 + e)) & 1, quer = (v >> 13) & 1;
+  const voll = (cx, cy) => cx === 1 && cy === 1 ? 1 : cx === 1 ? an(cy === 2 ? 1 : 3) : cy === 1 ? an(cx === 2 ? 0 : 2) : eck(cx === 2 ? (cy === 2 ? 0 : 3) : (cy === 2 ? 1 : 2)), G = [0, a, b, 16], zelle = q => q < a ? 0 : q <= b ? 1 : 2;
+  for (let Y = 0; Y <= 16; Y += m.h5) for (let X = 0; X <= 16; X += m.h5) { if (!voll(zelle(X), zelle(Y))) continue; const q = quer ? X : Y, r = quer ? Y : X, o = m.reset(), br = Math.floor(q / 1.5), gap = (q % 1.5) < 0.5; o.fine = true; o.noH = true; o.c = mulc(mixc(HOLZG, HOLZN, 0.25 + hash(br, 7, 4601) * 0.5), (gap ? (m.K > 1 ? 0.55 : 0.78) : 0.88 + hash(br, Math.floor(r * 2), 4602) * 0.2)); if (br === 6 && !gap) o.c = mixc(o.c, HOLZN, 0.55); m.put(X, Y, dz, 0, 0, 1); }
+  const pf = (x, y, tief) => { for (let z = tief; z < 5; z += 0.5) kasten(m, x - 0.45, y - 0.45, z, x + 0.45, y + 0.45, Math.min(5, z + 0.5), (o, u, vv, X, Y, Z) => { altholz(4605)(o, u, vv, X, Y, Z); if (Z < 0.2) o.c = mixc(mulc(o.c, 0.55), MOOS, 0.4); }, o => { o.c = mulc(HOLZG, 1.12); }, true); };
+  // Ränder: überall, wo eine Zelle offen endet, Stirnbalken, Pfähle und Geländer (nicht zum Land hin)
+  for (let cy = 0; cy < 3; cy++) for (let cx = 0; cx < 3; cx++) { if (!voll(cx, cy)) continue; const x0 = G[cx], x1 = G[cx + 1], y0 = G[cy], y1 = G[cy + 1];
+    for (let d = 0; d < 4; d++) { const nx = cx + [1, 0, -1, 0][d], ny = cy + [0, 1, 0, -1][d]; if (nx < 0 || ny < 0 || nx > 2 || ny > 2 || voll(nx, ny)) continue;   // Feldrand: dort geht der nächste Steg weiter
+      const ox = d === 0 || d === 2, pl = d === 0 ? x1 : d === 2 ? x0 : d === 1 ? y1 : y0, q0 = ox ? y0 : x0, q1 = ox ? y1 : x1, f = ['x', 'y', 'X', 'Y'][d];
+      F(m, f, pl, q0, 0.2, q1 - q0, 1.2, 0.1, (o, u, vv) => { o.c = mulc(HOLZG2, vv > 0.9 ? 0.85 : 0.68); });
+      const p = q => ox ? [pl, q] : [q, pl], e0 = q0 === 0 ? 0 : q0, e1 = q1; linie(m, [...p(e0), 4.5], [...p(e1), 4.5], holzL(4610 + d), true); linie(m, [...p(e0), 3], [...p(e1), 3], holzL(4620 + d));
+      const amLand = q0 === 0 && land(ox ? 3 : 2) ? 1 : q1 === 16 && land(ox ? 1 : 0) ? 2 : 0; const kern = ox ? voll(cx, 1) && !voll(nx, 1) : voll(1, cy) && !voll(1, ny);
+      if (q1 - q0 > 6) { const v0 = ox ? voll(cx, 0) && !voll(nx, 0) : voll(0, cy) && !voll(0, ny), v1 = ox ? voll(cx, 2) && !voll(nx, 2) : voll(2, cy) && !voll(2, ny); if (v0 && v1) pf(...p(8), UZ); else { if (!v0) pf(...p(q0), UZ); if (!v1) pf(...p(q1), UZ); } } else if (!kern) pf(...p(q0 === 0 ? 1 : 15), amLand ? 0 : UZ); } }
+  if ((v >> 12) & 1) { let l = null; for (const [x, y, d1, d2] of [[b, a, 0, 3], [a, a, 2, 3], [b, b, 0, 1], [a, b, 2, 1]]) if (!l && !(an(d1) && an(d2))) l = [x, y]; if (l) { const lx = l[0], ly = l[1]; kasten(m, lx - 0.5, ly - 0.5, 5.4, lx + 0.5, ly + 0.5, 6.6, o => { o.c = [1, 0.78, 0.4]; o.e = E(P.warm, 2.2); o.sp = 0.5; }, o => { o.c = lin('#2c2620'); }, true); linie(m, [lx, ly, 4.9], [lx, ly, 5.4], lin('#2c2620')); m.light(lx, ly, 6, 46, P.warm, 0.9, 'lamp'); } } });
 // Kleine Straßenbrücke: Fahrbahn wie die Straße (Asphalt, Mittellinie, Gehsteige), Beton-Brüstung mit Rohr-Geländer, Pfeiler im Wasser
 def('st_bruecke', 1, 1, 24, (m, v) => { if (m.rec) return; const n = v & 1, s = (v >> 1) & 1, dz = 1;
   // Fahrbahn und Gehsteige
@@ -182,7 +196,7 @@ def('st_bruecke', 1, 1, 24, (m, v) => { if (m.rec) return; const n = v & 1, s = 
   for (const [f, pl] of [['x', 16], ['X', 0]]) F(m, f, pl, 0, UZ, 16, dz + 0.3 - UZ, 0, (o, u, vv) => { const Y = f === 'x' ? 16 - u : u; seite(o, u, vv, pl, Y, UZ + vv); });
   for (const [f, pl, land] of [['y', 16, s], ['Y', 0, n]]) if (!land) F(m, f, pl, 0, 0, 16, dz, 0, (o, u) => { o.c = mulc(BETOND, 0.7); });
   // Brüstung: Betonpfosten + zwei Rohre
-  for (const xa of [0.2, 15]) { for (const y of [0.7, 5.6, 10.4, 15.3]) kasten(m, xa, y - 0.5, dz + 0.3, xa + 0.8, y + 0.5, 4.3, (o, u, vv) => { o.c = mulc(BETON, 0.9 + (vv > 2.4 ? 0.08 : 0)); o.sp = 0.08; }, o => { o.c = mulc(BETON, 1.08); }, false);
+  for (const xa of [0.2, 15]) { if ((v >> (xa < 1 ? 2 : 3)) & 1) continue; /* 44-WEGE: Bit 2/3 = Seite offen (Abzweig oder zweite Spur) */ for (const y of [0.7, 5.6, 10.4, 15.3]) kasten(m, xa, y - 0.5, dz + 0.3, xa + 0.8, y + 0.5, 4.3, (o, u, vv) => { o.c = mulc(BETON, 0.9 + (vv > 2.4 ? 0.08 : 0)); o.sp = 0.08; }, o => { o.c = mulc(BETON, 1.08); }, false);
     for (const z of [2.5, 3.7]) linie(m, [xa + 0.4, 0.7, z], [xa + 0.4, 15.3, z], k => mulc(lin('#4f7868'), 0.9 + (Math.floor(k * 30) % 7 === 0 ? -0.2 : 0.1)), true, 0.5); } });
 // Alte Steinbrücke (Landmarke in der Flussaue): Bruchstein-Bogen, bemooste Mauer, Kopfsteinpflaster, vier Eckpfeiler
 def('st_steinbruecke', 1, 1, 26, (m, v) => { if (m.rec) return; const dz = 1.2;
@@ -331,6 +345,15 @@ API.instanzen = VK => { const out = []; if (!VK || !VK.kreuzungen) return out;
 API.bruecke = (terr, x, y) => { const t = terr(x, y); if (!B_(t)) return null; const off = q => q != null && q !== 2 && !B_(q), weg = q => fahrbar(q);
   const ns = weg(terr(x, y - 1)) || weg(terr(x, y + 1)), we = weg(terr(x + 1, y)) || weg(terr(x - 1, y)), laengs = ns || !we;   // Achse: dorthin, wo ein Weg anschließt
   const v = laengs ? (off(terr(x, y - 1)) ? 1 : 0) | (off(terr(x, y + 1)) ? 2 : 0) : (off(terr(x + 1, y)) ? 1 : 0) | (off(terr(x - 1, y)) ? 2 : 0);
+  const W44 = window.W32GROUND, am = W44 && W44.arme ? W44.arme(terr, x, y) : 0;   /* 44-WEGE: Anschlüsse Ost 1, Süd 2, West 4, Nord 8 */
+  if (am) { const lg = (am & 10) && !(am & 5) ? true : (am & 5) && !(am & 10) ? false : null, Q = [[1, 0], [0, 1], [-1, 0], [0, -1]], lamp = ((x * 3 + y * 5) % 3) === 0 ? 1 : 0;
+    const vv = l => l ? (off(terr(x, y - 1)) ? 1 : 0) | (off(terr(x, y + 1)) ? 2 : 0) : (off(terr(x + 1, y)) ? 1 : 0) | (off(terr(x - 1, y)) ? 2 : 0);
+    if (t === TER.STEG) { if (lg !== null) return { id: 'st_steg', v: vv(lg) | lamp << 2, rot: lg ? 0 : 1, x, y };
+      let w = am | lamp << 12; for (let d = 0; d < 4; d++) { const q = terr(x + Q[d][0], y + Q[d][1]); if ((am >> d & 1) && off(q)) w |= 16 << d; const e = Q[d], f = Q[(d + 1) & 3]; if ((am >> d & 1) && (am >> ((d + 1) & 3) & 1) && B_(terr(x + e[0] + f[0], y + e[1] + f[1]))) w |= 256 << d; }
+      let rx = 1, ry = 1; for (const s of [1, -1]) { for (let n = 1; n < 5 && terr(x + s * n, y) === t; n++) rx++; for (let n = 1; n < 5 && terr(x, y + s * n) === t; n++) ry++; } if (rx > ry) w |= 8192;
+      return { id: 'st_stegk', v: w, rot: 0, x, y }; }
+    if (!API.steinBruecke(x, y)) { let l = lg; if (l === null) { let rx = 1, ry = 1; for (const s of [1, -1]) { for (let n = 1; n < 5 && B_(terr(x + s * n, y)); n++) rx++; for (let n = 1; n < 5 && B_(terr(x, y + s * n)); n++) ry++; } l = ry >= rx; }
+      const o1 = l ? am & 4 : am & 8, o2 = l ? am & 1 : am & 2; return { id: 'st_bruecke', v: vv(l) | (o1 ? 4 : 0) | (o2 ? 8 : 0), rot: l ? 0 : 1, x, y }; } }
   if (t === TER.STEG) return { id: 'st_steg', v: v | (((x * 3 + y * 5) % 3) === 0 ? 4 : 0), rot: laengs ? 0 : 1, x, y };
   return { id: API.steinBruecke(x, y) ? 'st_steinbruecke' : 'st_bruecke', v, rot: laengs ? 0 : 1, x, y }; };
 // Gatter der Feldeinfahrten (zweites Feld jeder Einfahrt): [{ id, v, rot, x, y }]
@@ -359,6 +382,6 @@ let warm = null;
 API.vorwaermen = n => { if (!warm) { warm = []; for (const a of [[0, 2], [2, 0], [0, 0], [1, 0], [3, 4], [4, 4], [5, 0], [5, 2], [5, 1], [0, 5], [2, 5], [1, 5]]) for (const s of [0, 64]) warm.push(['st_kopf3', a[0] | a[1] << 3 | s, 0]);
     for (const rot of [0, 3]) for (const q of [0, 8, 2, 10, 1, 9, 19, 20]) warm.push(['st_kopf4', q, rot]); for (let v = 0; v < 512; v++) if (!(v & 256) || (v & 3) >= 2) warm.push(['st_auto', v, 0]); }
   for (let i = 0; i < (n || 1) && warm.length; i++) { const w = warm.shift(); A.model(w[0], w[1], w[2]); } return warm.length; };
-API.ids = ['st_stop', 'st_yield', 'st_ped', 'st_ampel3', 'st_kopf3', 'st_mast4', 'st_kopf4', 'st_gatter', 'st_steg', 'st_bruecke', 'st_steinbruecke', 'st_keinweg', 'st_auto'];
+API.ids = ['st_stop', 'st_yield', 'st_ped', 'st_ampel3', 'st_kopf3', 'st_mast4', 'st_kopf4', 'st_gatter', 'st_steg', 'st_stegk', 'st_bruecke', 'st_steinbruecke', 'st_keinweg', 'st_auto'];
 window.STRASSENART = API;
 })();

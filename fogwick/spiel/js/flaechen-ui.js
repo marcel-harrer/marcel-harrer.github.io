@@ -134,6 +134,6 @@ const st = document.createElement('style'); st.textContent = '#tbar:has(#flaus:n
   '#tbar:has(#flaus:not([hidden])) .txt{flex:1 1 calc(100% - 50px)!important;max-width:none!important}#tbar:has(#flaus:not([hidden])) #tbhint{white-space:normal}' +
   '#tbar:has(#flaus:not([hidden])) #fldok,#tbar:has(#flaus:not([hidden])) #flaus{flex:1 1 0!important;min-width:0!important;white-space:normal!important;min-height:48px;line-height:1.1;padding:4px 8px!important;letter-spacing:0!important}' +
   '#tbar:has(#flaus:not([hidden])) #tbdone{flex:0 0 auto!important;min-height:48px}#flaus b{display:block;font-weight:400}#flaus small{display:block;font-size:14px;opacity:.9;margin-top:2px}' +
-  '#tbar:has(#flaus:not([hidden])) #w32ta{flex:0 0 auto!important}@media (max-width:520px){#tbar:has(#flaus:not([hidden])) #flaus{flex:1.8 1 0!important}#tbar:has(#flaus:not([hidden])) #tbdone{padding:4px 8px!important}}';
+  '#tbar:has(#flaus:not([hidden])) #w32ta{flex:0 0 auto!important}@media (max-width:620px){#tbar:has(#flaus:not([hidden])) #fldok,#tbar:has(#flaus:not([hidden])) #flaus{flex:1 1 100%!important;order:5}#tbar:has(#flaus:not([hidden])) #tbdone{margin-left:auto}}@media (max-width:520px){#tbar:has(#flaus:not([hidden])) #flaus{flex:1.8 1 0!important}#tbar:has(#flaus:not([hidden])) #tbdone{padding:4px 8px!important}}';
 document.head.appendChild(st);
 })();

@@ -239,7 +239,15 @@ function arrivalScript() { const bs = G.S.b.find(b => b.t === 'bushalt'), rh = G
 // Rathaus herrichten: sichtbare Verwandlung – Kamera hin, Funken und Staub, Musik-Schwung
 function renoShow(b) { if (!window.REGIE || !REGIE.enabled) return false; const x = (b.x + 1.5) * 16, y = (b.y + 1.5) * 16, z = Math.min(6, Math.max(G.cine.get().z + 1.5, 4)), burst = n => { for (let i = 0; i < n; i++) SIM.addP('spark', x + (Math.random() - 0.5) * 50, y + (Math.random() - 0.5) * 40, { z: 6 + Math.random() * 40, vx: (Math.random() - 0.5) * 70, vy: (Math.random() - 0.5) * 30, vz: 20 + Math.random() * 60, life: 1.1, col: ['#ffd27a', '#ffefc2', '#ffffff', '#a6f0a0'][i % 4] }); };
   return REGIE.play([['camTo', x, y, z, 1.4], ['sfx', 'bauen'], ['call', () => burst(24)], ['wait', 0.5], ['sfx', 'aufwerten'], ['call', () => { burst(40); window.SND && SND.jingle && SND.jingle('aufgabe', 'aufgabe'); }], ['text', L('Hämmern, Pinseln, frische Farbe – das Rathaus erwacht!', 'Hammering, brushing, fresh paint – the town hall wakes up!'), 2.8], ['call', () => burst(30)], ['back', 1.6]], { done: () => { G.S.flags.arrival = 0; } }); }
-G.on('event', e => { const h = G.S.time * 24; if (e.type === 'busIn' && e.cam && h >= 6.5 && h < 20.5 && window.REGIE && REGIE.enabled && !REGIE.busy) { const sc = REGIE.MOMENTS.bus(); if (!sc) return; if (REGIE.play(sc, { live: 1 })) G.S.flags.busCam = (G.S.flags.busCam || 0) + 1; } });   // Bus-Szene nur tagsüber (Tempo 1× setzt regie.js für jede Szene)
+G.on('event', e => { const h = G.S.time * 24; if (e.type === 'busIn' && e.cam && h >= 6.5 && h < 20.5 && window.REGIE && REGIE.enabled && !REGIE.busy) { busWarten(); } });
+// 47: Die Kamera fährt erst hin, wenn der Bus gleich an der Haltestelle ist (früher stand sie dort mehrere Sekunden allein). Baut man gerade, bleibt sie, wo sie ist.
+let busTimer = 0;
+function busWarten() { clearInterval(busTimer); const t0 = performance.now(), S0 = G.S; busTimer = setInterval(() => {
+  const b = window.SIM && SIM.bus, hs = G.S && G.S.b.find(q => q.t === 'bushalt'), aus = () => { clearInterval(busTimer); busTimer = 0; };
+  if (G.S !== S0 || !b || !hs || b.ph === 'out' || performance.now() - t0 > 60000) return aus();
+  if (b.ph !== 'halt' && Math.hypot(b.x - hs.x * 16 - 8, b.y - hs.y * 16 - 8) > 100) return;
+  aus(); if (REGIE.busy || G.tool || G.ghost || document.body.classList.contains('dlg-open')) return;
+  const sc = REGIE.MOMENTS.bus(); if (sc && REGIE.play(sc, { live: 1 })) G.S.flags.busCam = (G.S.flags.busCam || 0) + 1; }, 80); }   // Bus-Szene nur tagsüber (Tempo 1× setzt regie.js für jede Szene)
 G.on('event', e => { if (e.type === 'renovated' && e.b && e.b.t === 'rathaus' && window.REGIE && REGIE.enabled) { G.S.flags.arrival = 1; setTimeout(() => { if (!renoShow(e.b)) G.S.flags.arrival = 0; }, 450); setTimeout(() => { G.S.flags.arrival = 0; }, 12000); } });
 // Legende „Herz des Tals“: erst, wenn die Herz-Anzeige zum ersten Mal spürbar steigt
 const LEGENDE = [L('Spürst du das, {name}? Das Herz oben ist gerade gestiegen.', 'Can you feel it, {name}? The heart up there just rose.'), L('Im Tal sagt man: „Der Nebel hebt sich, wenn das Herz des Tals wieder schlägt.“ Ich glaube fest daran.', 'Folks in the valley say: “The fog will lift when the heart of the valley beats again.” I truly believe it.')];

@@ -48,7 +48,7 @@ async function machen(o) {
     // 3) zusammensetzen – ganzzahlig vergrößert, nichts geglättet
     out = document.createElement('canvas'); out.width = w; out.height = h; const x = out.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#0b1414'; x.fillRect(0, 0, w, h);
     x.drawImage(cvs, 0, 0, vw * z, vh * z); if (fein && fein.cv) x.drawImage(fein.cv, 0, 0, vw * z, vh * z);
-    try { const m = o.momente !== false && window.MOMENTE && MOMENTE.zeichne ? T(() => MOMENTE.zeichne()) : null; if (m && m.width === vw && m.height === vh && m.style.display !== 'none') x.drawImage(m, 0, 0, vw * z, vh * z); } catch (e) { /* Enten fehlen dann */ }
+    try { const m = o.momente !== false && window.MOMENTE && MOMENTE.zeichne ? T(() => MOMENTE.zeichne()) : null; if (m && (m.width === vw || m.width === vw * (MOMENTE.kf || 1)) /* 46-HD: feine Enten-Ebene */ && m.style.display !== 'none') x.drawImage(m, 0, 0, vw * z, vh * z); } catch (e) { /* Enten fehlen dann */ }
     info = { w, h, zoom: z, wunsch, hd: !!(fein && fein.cv), K: hd ? K : 1, punkt: hd ? z / K : z, vw, vh, figuren: fein ? fein.figuren : null, grob: fein ? fein.grob : 0, offen: offen.m + offen.f + offen.k, zeit: zt };
     if (fein && fein.cv) { fein.cv.width = fein.cv.height = 1; } melde(1);
     await pause(0); weiter();

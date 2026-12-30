@@ -367,7 +367,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
   deepLock();
   if (ground) {
     // Boden mit 1 px Rand rechnen, damit die Neigung (Nachbarn) an Kachelgrenzen stimmt; tief im Nebel nur jeden 2. Punkt (Rest kopiert – unter dichtem Nebel unsichtbar, beim Freischalten neu)
-    const gx0 = Math.max(1, x0 - 1), gy0 = Math.max(1, y0 - 1), gx1 = Math.min(W - 2, x1 + 1), gy1 = Math.min(H - 2, y1 + 1);
+    const gx0 = Math.max(1, x0 - 1), gy0 = Math.max(1, y0 - 2) /* 44-WEGE: die Uferkante schaut 2 Zeilen nach oben – mit 1 Zeile Rand blieben dunkle Striche quer übers Wasser an den Kachelgrenzen */, gx1 = Math.min(W - 2, x1 + 1), gy1 = Math.min(H - 2, y1 + 1);
     for (let by = gy0; by <= gy1; by++) for (let bx = gx0; bx <= gx1; bx++) {
       const i = by * W + bx, sx = bx - OX, sy = by - OY, X = sy + sx / 2, Y = sy - sx / 2, j = i * 3;
       if (X < 0 || Y < 0 || X >= MW * 16 || Y >= MH * 16) { GKIND[i] = 0; GH[i] = 0; continue; }
@@ -605,7 +605,17 @@ function plChanges() {
     const pad = 72, sr = [bx[0] - 20, bx[1] - 34, bx[2] + 70, bx[3] + 20]; markDirty(bx[0] - 4, bx[1] - 4, bx[2] + 4, bx[3] + 4, false, sr); queueBake(bx[0] - pad, bx[1] - pad, bx[2] + pad, bx[3] + pad, sr, false); }
   fogLightsSync(); bakeFogMachines();
 }
-function flushDirty() {
+/* 44-WEGE: Stege, Brücken, Schilder, Allee-Bäume nach einer Gelände-Änderung. Früher wurde der Boden sofort gebacken, die Teile kamen aber erst ein Bild später dazu
+   (VERKEHR.stand) und nie mehr aufs Bild, außer ein anderes Backen streifte sie zufällig – daher die schräg/gerade abgeschnittenen Stege. Jetzt: erst Teile neu, dann backen, geänderte Teile gezielt nach. */
+let terNeu44 = null; const kStr44 = s => s.ref.strasse + ',' + s.spr.w + ',' + s.spr.h + ',' + s.bx + ',' + s.by + ',' + hmKeyOf(s);
+function strNeu44(spaeter) { const alt = new Map(); for (const s of inst) if (s.ref && s.ref.strasse) alt.set(kStr44(s), s);
+  buildInst(); const weg = [], wo = s => { const b = instBox(s); weg.push(s.spr.lights && s.spr.lights.length ? [b[0] - 70, b[1] - 50, b[2] + 70, b[3] + 70, b] : [b[0] - 4, b[1] - 4, b[2] + 4, b[3] + 4, b]); };
+  for (const s of inst) if (s.ref && s.ref.strasse) { const k = kStr44(s); if (alt.has(k)) alt.delete(k); else wo(s); } for (const s of alt.values()) wo(s); if (!weg.length) return;
+  for (const [x0, y0, x1, y1, b] of weg) { const sr = [b[0] - 20, b[1] - 34, b[2] + 70, b[3] + 20]; if (!spaeter) markDirty(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, false, [b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2]); queueBake(Math.min(x0, sr[0]), Math.min(y0, sr[1]), Math.max(x1, sr[2]), Math.max(y1, sr[3]), sr, false); }
+  fogLightsSync(); }
+function terFertig44() { const L = terNeu44; terNeu44 = null; if (!window.STRASSENART) return; strNeu44(false); const W4 = window.W32GROUND; if (!W4 || !W4.anders) return; const da = new Set();
+  for (const [x, y] of L.slice(0, 400)) for (const q of W4.anders(SIM.ter, x, y)) { const k = q[1] * 4096 + q[0]; if (da.has(k)) continue; da.add(k); const b = tileBox(q[0], q[1], q[0], q[1]), r = [b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2]; queueBake(r[0], r[1], r[2], r[3], r, true); } }
+function flushDirty() { if (terNeu44) terFertig44();   /* 44-WEGE */
   if (window.BAUMOMENT && BAUMOMENT.n && !simCh.length && !bakeQ.size && !dirty) for (const id of BAUMOMENT.wartend) BAUMOMENT.fertig(id);   // BAUMOMENT: gebackenes Bild steht → unser Haus-Bild blendet aus
   plChanges(); simChanges();
   if (dirty) { const d = dirty, g = dirtyG, sr = dirtyS; dirty = null; dirtyG = false; dirtyS = null; const t0 = performance.now(); bakeRegion(d[0], d[1], d[2], d[3], g, sr); VIEW.lastBake = Math.round(performance.now() - t0);
@@ -988,7 +998,7 @@ function emitters(dt) {
     const sp = s.spr; if (!sp.smoke.length && !sp.steam.length && !sp.fogE.length || (s.isB && BORN.has(s.ref))) continue;   // BAUMOMENT: kein Rauch während des Baus
     const busy = s.isB && s.ref.inside && s.ref.inside.length;
     for (const [X, Y, Z] of sp.smoke) if (Math.random() < dt * (busy ? 5 : 2.2)) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: 1.5, vy: -1, vz: 7, t: 0, life: 5 + Math.random() * 2, r: 2 });
-    for (const [X, Y, Z] of sp.steam) if (Math.random() < dt * (busy ? 3 : 1.2)) vparts.push({ k: 'smoke', x: s.tx * 16 + X + (Math.random() - 0.5) * 8, y: s.ty * 16 + Y + (Math.random() - 0.5) * 8, z: Z, vx: 0.5, vy: 0, vz: 5, t: 0, life: 3, r: 3, steam: 1 });
+    if (!(s.ref && s.ref.t === 'hof')) for (const [X, Y, Z] of sp.steam) if (Math.random() < dt * (busy ? 3 : 1.2)) vparts.push({ k: 'smoke', x: s.tx * 16 + X + (Math.random() - 0.5) * 8, y: s.ty * 16 + Y + (Math.random() - 0.5) * 8, z: Z, vx: 0.5, vy: 0, vz: 5, t: 0, life: 3, r: 3, steam: 1 });   /* 48: der Misthaufen am Hof dampft nicht mehr wie ein Schlot */
     for (const [X, Y, Z] of sp.fogE) if (Math.random() < dt * 2) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, vz: 2, t: 0, life: 6, r: 6, fog: 1 });
   }
   if (window.K3FIN && K3FIN.nebel) K3FIN.nebel(vparts, dt);   // K3-P7 (K3ZUG): Nebelwand und Dampf des Abendzugs
@@ -1329,6 +1339,15 @@ function vorTief(an, cx, cy) {
   else if (VOR.t) { for (let q = VOR.t - 1; q >= 0; q--) { const i = VOR.i[q]; KIND[i] = VOR.kk[q]; DEP[i] = VOR.dd[q]; } VOR.t = 0; } }
 function vorAn() { const n = VW * VH; if (VOR.m.length < n || !VOR.r) { const c = Math.ceil(n * 1.3); VOR.m = new Uint8Array(c); VOR.r = new Float32Array(c); VOR.g = new Float32Array(c); VOR.b = new Float32Array(c); VOR.l = new Int32Array(c); VOR.d = new Float32Array(c); VOR.i = new Int32Array(c); VOR.kk = new Uint8Array(c); VOR.dd = new Float32Array(c); VOR.z = 0; } const L = VOR.l, m = VOR.m; for (let q = 0; q < VOR.z; q++) m[L[q]] = 0; VOR.z = 0; }
 function vorMerk(o, D) { if (!VOR.m[o]) { VOR.m[o] = 1; VOR.l[VOR.z] = o; VOR.d[VOR.z++] = D; VOR.n = VOR.z; } VOR.r[o] = fR[o]; VOR.g[o] = fG[o]; VOR.b[o] = fB[o]; }
+// 48-WILMA: Der Geist steht nur im normalen Bild. Die feine Ebene malt um jeden Fußgänger ein Stück Boden neu – dort fehlte Wilma (ausgeschnittenes Rechteck).
+// Darum wird sie vor allen Leuten gemalt und wie ein Schild gemerkt (VOR): deckt auch die feine Welt, Leute dahinter bleiben dahinter, Leute davor stehen davor.
+function wilmaVor(e, cx, cy) {
+  const sp = figFrame(e, dirOf(e), Math.floor(e.anim) & 3), ea = Math.max(0, e.a); if (!sp || !sp.alb) return false; if (!VOR.n) { vorAn(); VOR.n = 0; }
+  drawChar(e, cx, cy); const X = e.x, Y = e.y - 3, sx = OX + X - Y, sy = OY + (X + Y) / 2 - (e.lift || 0), f = faOf(sp); let fx = Math.round(sx - cx - sp.ax), fy = Math.round(sy - cy - sp.ay);
+  for (let py = 0; py < sp.h; py++) { const vy = fy + py; if (vy < 0 || vy >= VH) continue; const D = X + Y + sp.ay - py;
+    for (let i = f.RS[py]; i < f.RS[py + 1]; i++) { if (f.A[i] * ea <= 0.02) continue; const vx = fx + f.PX[i]; if (vx < 0 || vx >= VW) continue; const wi = (vy + cy) * W + cx + vx; if (KIND[wi] === 2 && DEP[wi] > D + 3) continue; vorMerk(vy * VW + vx, D); } }
+  return true;
+}
 let FOTOR = false;   // 34-HD: es wird gerade ein Foto gerechnet (VIEW.foto) – alle Bild-Budgets aus
 function render(dt) { try { renderIn(dt); } finally { vorTief(false); } }
 function renderIn(dt) {
@@ -1344,6 +1363,7 @@ function renderIn(dt) {
   PR('world');
   if (window.BAUANTRAG && BAUANTRAG.weltAn && !(FOTOR && VIEW.foto.ohneBau) /* 34-HD */) { VOR.n = 0; vorAn(); BAUANTRAG.welt({ fR, fG, fB, KIND, DEP, W, VW, VH, cx, cy, OX, OY, F, merk: vorMerk }); } else if (VOR.n) { vorAn(); VOR.n = 0; }   /* 34-HD: gemalte Punkte für die feine Ebene merken */   // BAUANTRAG: Absteckung (Pflöcke, Band, Schild) im Licht-Bild, Häuser davor verdecken sie
   if (window.GRAFIK36 && G36.weltAn()) {  G36.welt({ fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, MW, MH, F, LKM, FLM, FW4, FH4, merk: vorMerk, LIGHTS, vparts, toScreen }); if (false) { const n = VW * VH; let v = NAPI.g36v; if (!v || v.r.length < n) v = NAPI.g36v = { r: new Float32Array(VB.cap), g: new Float32Array(VB.cap), b: new Float32Array(VB.cap) }; v.r.set(fR.subarray(0, n)); v.g.set(fG.subarray(0, n)); v.b.set(fB.subarray(0, n)); } PR('g36'); }   /* 36-GRAFIK: Bodennebel, Kartenrand, Rauch in Welt-Punkten */
+  const wlVor = NAHQ && SIM.wilma ? wilmaVor(SIM.wilma, cx, cy) : false;   /* 48-WILMA */
   vorTief(true, cx, cy);   /* 34-HD */
   // 2) Figuren (von hinten nach vorne)
   const list = [];
@@ -1351,7 +1371,7 @@ function renderIn(dt) {
     { const inC = new Set(list); for (let i = 0, n = list.length; i < n; i++) { const e = list[i]; if (e.talkT > 0 && e.talkW) { const o = SIM.personById(e.talkW); if (o && !inC.has(o) && o.st !== 'in' && o.st !== 'away') { const Y = o.y - 3, sx = OX + o.x - Y - cx, sy = OY + (o.x + Y) / 2 - cy; o._sd = (sx - hw) * (sx - hw) + (sy - hh) * (sy - hh); list.push(o); inC.add(o); } } } }   // Gesprächspartner am Bildrand mitzeichnen
     const MAXF = window.__MAXFIG || (window.GQ && GQ.maxFig) || 250; /* GRAFIK */ if (list.length > MAXF) { const fid = SIM.followId; list.sort((a, b) => (a.id === fid ? -1 : b.id === fid ? 1 : a._sd - b._sd)); list.length = MAXF; const inL = new Set(list); for (let i = 0, n = list.length; i < n; i++) { const e = list[i]; if (e.talkT > 0 && e.talkW) { const o = SIM.personById(e.talkW); if (o && !inL.has(o) && o.st !== 'in' && o.st !== 'away') { list.push(o); inL.add(o); } } } } }   // Gesprächspaare nie trennen   // nur Sichtbares; bei Grafikstufe höchstens MAXF Figuren (die nächsten zur Bildmitte)
   for (const q of S.queue) for (const p of q.members) if (!p.hid) list.push(p);
-  if (SIM.wilma) list.push(SIM.wilma);
+  if (SIM.wilma && !wlVor) list.push(SIM.wilma);
   const spDyn = []; if (spPlan.size) spFrame(list, cx, cy, spDyn);   /* SPORT: Spieler, erste Reihe, Füllbilder, Flutlicht */
   if (window.REPARATUR && REPARATUR.figuren) REPARATUR.figuren(list);
   if (window.BAUANTRAG && BAUANTRAG.figuren && !(FOTOR && VIEW.foto.ohneBau) /* 34-HD */) BAUANTRAG.figuren(list);
@@ -1762,7 +1782,7 @@ function frameIn(ts) {
   const real = Math.min(0.1, (ts - lastT) / 1000 || 0); lastT = ts;
   const S = SIM.S;
   liftTick(real);   // GEBIET
-  if (window.STRASSENART && window.VERKEHR && VERKEHR.stand !== strStand) buildInst();   // WEG: Schilder/Ampeln/Brücken neu (Gelände- oder Stufen-Wechsel)
+  if (window.STRASSENART && window.VERKEHR && VERKEHR.stand !== strStand) strNeu44(true);   /* 44-WEGE */   // WEG: Schilder/Ampeln/Brücken neu (Gelände- oder Stufen-Wechsel)
   if (!strWarm && window.STRASSENART && STRASSENART.vorwaermen) { strWarm = 1; VIEW.idle(() => STRASSENART.vorwaermen(2) > 0, 'strWarm'); }   // WEG G9: Auto-/Ampel-Bilder vorab (gegen Stocken beim ersten Auto)
   if (window.FOTO && FOTO.zeit != null) FOTO.mitZeit(() => litPoll(real)); /* 34-HD */ else litPoll(real); flPoll(real); wlPoll(real); /* 48-FEHLER */ spPoll(real);   // FLAECHE · SPORT
   if (cineOn && performance.now() - cineT > 6000 && !(window.REGIE && REGIE.busy)) cineOn = false;   // Sicherung: Regie-Kamera ohne Regie hängt fest → Eingaben wieder frei
@@ -1858,7 +1878,7 @@ function hitsAt(cxp, cyp) { const [bx, by] = toBuf(cxp, cyp), S = SIM.S, out = [
   const [tx, ty] = tileAt(cxp, cyp); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const id = SIM.occ[ty * MW + tx], b = id > 0 && SIM.bOf(id); if (b && !seen.has(b) && !(G.BDEF[b.t].flat && !(tx === b.x && ty === b.y))) hb.push({ k: 'b', ref: b, z: -1e9 }); if (!hb.length && SIM.isRoad(tx, ty) && SIM.unlocked(tx, ty)) hb.push({ k: 'r', x: tx, y: ty, z: -2e9 }); }
   if (window.AUTOKARTE) AUTOKARTE.hits(cxp, cyp, out);   // AUTOKARTE: Autos/Lieferwagen/Bus unter dem Finger (nur beim Tipp)
   out.sort((a, b) => b.z - a.z); hb.sort((a, b) => b.z - a.z); return out.slice(0, hb.length ? 4 : 5).concat(hb).slice(0, 5); }   // WAHL: Gebäude bleibt in der Liste, auch wenn viele Leute davor stehen
-function openHit(h, pick) { const ST = window.STORY, e = h.ref; if (h.k === 'p') { if (e.kind === 'ghost') return ST && ST.tapWilma(); if (e.queue && !pick) return ui.arrivals ? ui.arrivals() : null; sel = e; if (ST) return ST.openFile(e); return ui.file && ui.file(G.person(e)); } if (h.k === 'b') { sel = e; if (ST && ST.tapBuilding(e)) return; return ui.binfo(e); } }
+function openHit(h, pick) { const ST = window.STORY, e = h.ref; if (h.k === 'p') { if (e.kind === 'ghost') return ST && ST.tapWilma(); if (e.queue && !pick) return ui.arrivals ? ui.arrivals() : null; sel = e; if (ST) return ST.openFile(e); return ui.file && ui.file(G.person(e)); } if (h.k === 'b') { sel = e; if (ST && ST.tapBuilding(e)) { sel = null; return; }   /* 47: Geschichte statt Fenster → Rahmen weg */ return ui.binfo(e); } }
 function tap(cxp, cyp) {
   { const el = document.elementFromPoint(cxp, cyp); if (el && el !== cvs) return; }   // VIERTEL: liegt am Tipp-Punkt Leiste/Knopf/Fenster, geht der Tipp nie an die Welt
   if (window.VIERTEL && VIERTEL.tap && !ghost && VIERTEL.tap(cxp, cyp, tileAt(cxp, cyp))) return;   // VIERTEL: Schild setzen (Verschiebe-Modus) / Hinweis
@@ -1896,7 +1916,7 @@ function tap(cxp, cyp) {
   { const bsId = bb && bb.bs ? bb.bs : (!bb && window.BESONDER && tx >= 0 && ty >= 0 && tx < MW && ty < MH ? BESONDER.at(tx, ty) : null); if (bsId) { sel = null; ui.close && ui.close(); return BESONDER.tap(bsId); } }   // BESONDER: Besonderheit antippen
   if (!bb && tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const id = SIM.occ[ty * MW + tx]; if (id > 0) bb = SIM.bOf(id); }
   if (bb && G.BDEF[bb.t].flat && !(tx >= bb.x && ty >= bb.y && tx < bb.x + 1 && ty < bb.y + 1)) bb = null;
-  if (bb) { sel = bb; if (ST && ST.tapBuilding(bb)) return; return ui.binfo(bb); }
+  if (bb) { sel = bb; if (ST && ST.tapBuilding(bb)) { sel = null; return; }   /* 47: Geschichte statt Fenster → Rahmen weg */ return ui.binfo(bb); }
   { const ga = window.GEBIET && signAt(bx, by) || (window.GEBIET && tx >= 0 && ty >= 0 && tx < MW && ty < MH && !SIM.unlocked(tx, ty) ? GEBIET.areaAt(tx, ty) : null); if (ga && !GEBIET.has(ga.id)) { sel = null; ui.close && ui.close(); return GEBIET.offer(ga.id); } }   // GEBIET: Nebel-Gebiet → Kaufkarte
   if (tx >= 0 && ty >= 0 && tx < MW && ty < MH && !SIM.unlocked(tx, ty)) { if (tx >= 44 || ty >= 30 || tx === 0 || ty === 0) { sel = null; return ui.close && ui.close(); } sel = null; return ui.expand(); }
   if (window.FLAECHE && tx >= 0 && ty >= 0 && tx < MW && ty < MH && FLAECHE.at(tx, ty) && ui.flInfo) { sel = null; wkFl = FLAECHE.at(tx, ty); return ui.flInfo(wkFl); }   /* WIRKUNG: Fläche merken */   // FLAECHE: Fläche antippen → Flächen-Fenster
@@ -2029,7 +2049,7 @@ const VIEW = window.VIEW = {
     if (kind === 'o' && window.FUND && !(o && o.bs)) try { FUND.cut(o); } catch (e) { /* egal */ }   // Fundstücke: Baum gefällt (BESONDER: Ausbau einer Besonderheit zählt nicht)
     if (kind === 'ring') { bakeLock(); { const R = SIM.RINGS[Math.min(2, SIM.S.ring)], b = tileBox(R.x - 1, R.y - 1, R.x + R.w, R.y + R.h); queueBake(b[0], b[1] - 60, b[2], b[3], [b[0], b[1] - 60, b[2], b[3]], true); } return; }   // altes Tal neu backen (Schatten/Verdeckung, verteilt)
     if (inSim && kind !== 't' && o) { simCh.push(o); return; }   // aus der Simulation: gesammelt und verteilt nachbacken (flushDirty)
-    if (kind === 't') { const b = tileBox(o.x - 1, o.y - 1, o.x + 1, o.y + 1); markDirty(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, true); return; }
+    if (kind === 't') { (terNeu44 || (terNeu44 = [])).push([o.x, o.y]); /* 44-WEGE */ const b = tileBox(o.x - 1, o.y - 1, o.x + 1, o.y + 1); markDirty(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2, true); return; }
     // Gebäude/Objekt geändert: altes und neues Bild + Schatten/Lichtbereich neu backen – TEMPO: gesammelt am Anfang des nächsten Bildes (plChanges)
     if (o && !plCh.includes(o)) plCh.push(o);
   },

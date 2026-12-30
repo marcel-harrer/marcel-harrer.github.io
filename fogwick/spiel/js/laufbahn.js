@@ -323,7 +323,7 @@ function wechsle(p, b, z, g) { const o = z.o, w = p.wohl, d = day(), an0 = safe(
   return true; }
 /* Offene Lücke Etappe 3: Tierarzt-Praxis/Apotheke mit Pächter ohne Abschluss (1 Stelle → keine Fachkraft passt hinein) → Pacht an eine qualifizierte Person, alter Pächter bekommt 1 Jahr 15 % */
 function pflichtPacht() { const s = S(), d = day(); if (!an4() || schonfrist() || !W.NF || !W.NF.tausch) return;
-  for (const b of s.b) { const pf = pfOf(b); if (!pf || pf.k === 'buero' || pf.k === 'polizei' || b.betrieb !== 'pacht' || b.eigen || b.closed || b.firma) { if (b.lbP != null) delete b.lbP; continue; }
+  for (const b of s.b) { const pf = pfOf(b); if (!pf || pf.k === 'buero' || pf.k === 'polizei' || b.betrieb !== 'pacht' || b.eigen || b.chefK && b.chefK === b.paechter /* 53 */ || b.closed || b.firma) { if (b.lbP != null) delete b.lbP; continue; }
     const pa = byId(b.paechter); if (!pa || story(pa) || pflichtOk(pa, b) || !vertretung(b)) { delete b.lbP; continue; } if (b.lbP == null) { b.lbP = d; continue; }
     if (d - b.lbP < C4.pflTage || (b.id + d) % C4.pflTakt) continue;
     let c = null, cs = -1e9; for (const q of s.people) { if (q === pa || story(q) || q.role !== 'erwachsen' || q.pacht || q.stu || q.wgFort || q.queue || !pflichtOk(q, b) || (q.age || 0) < 21 || (q.age || 0) > 60) continue;
@@ -407,7 +407,7 @@ function jobText(p, b, bn) { if (!an() || !p || !b || story(p) || p.pacht || b.e
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 let openId = null, lastT = 0;
 function liste(b) { const L = workers(b).slice(), out = [], s = S(); const pa = b.paechter ? byId(b.paechter) : b.eigen ? byId(b.eigen) : null;
-  if (pa && !story(pa)) out.push({ p: pa, t: titel(pa, b), r: 9 }); else if (pa) out.push({ p: pa, t: tx(pa.sex === 'f' ? T.chefin : T.chef), r: 9 });
+  if (pa && !story(pa) && b.chefK !== pa.id /* 53: vom Spieler bestimmt → „Chef“ */) out.push({ p: pa, t: titel(pa, b), r: 9 }); else if (pa) out.push({ p: pa, t: tx(pa.sex === 'f' ? T.chefin : T.chef), r: 9 });
   L.sort((x, y) => ((y.wohl && y.wohl.rg) | 0) - ((x.wohl && x.wohl.rg) | 0) || ((y.wohl && y.wohl.lp) || 0) - ((x.wohl && x.wohl.lp) || 0));
   for (const p of L) if (p !== pa) out.push({ p, t: titel(p, b), r: p.wohl && p.wohl.rg != null ? p.wohl.rg | 0 : quali(p, b) }); return out; }
 function gruppiert(Ls) {   /* Übersicht am Handy: ab 3 Gleichen unter der Fachkraft eine Sammelzeile */
