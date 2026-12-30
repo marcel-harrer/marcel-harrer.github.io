@@ -105,6 +105,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:24px;background:linear-gra
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;transition-duration:.01s!important}}
 
 #sub{position:fixed;z-index:2;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:visible;text-transform:uppercase;letter-spacing:.14em;color:#fff3cf;text-shadow:0 2px 0 #2a1220,2px 0 0 #2a1220,-2px 0 0 #2a1220,0 -2px 0 #2a1220,0 4px 0 #18091c88;pointer-events:none;line-height:1}
+@media (max-width:600px) and (orientation:portrait){#sub{letter-spacing:.1em;text-shadow:0 1px 0 #18091c;background:#2a1220d9;margin-top:1px;border-bottom:2px solid #18091c66}}   /* 62: am Handy klar lesbar auf hellem Himmel */
 /* Querformat (niedrig): Einstellungen zweispaltig, ohne Scrollen; Schließen-X überdeckt nichts */
 @media (max-height:480px) and (min-width:600px){
   #pSet{width:min(96vw,780px)}#pSet h2{min-height:38px;margin-bottom:2px}
