@@ -355,7 +355,7 @@ function snowMask(x0, y0, x1, y1) {
 window.WD_REMASK = cells => { let u0 = 1e9, v0 = 1e9, u1 = -1e9, v1 = -1e9; for (const [tx, ty] of cells) { const b = tileBox(tx, ty, tx, ty), x0 = Math.max(1, b[0] - 1), y0 = Math.max(1, b[1] - 1), x1 = Math.min(W - 2, b[2] + 1), y1 = Math.min(H - 2, b[3] + 1); if (x1 < x0 || y1 < y0) continue;
   snowMask(x0, y0, x1, y1); if (WS.v) for (let y = y0; y <= y1; y++) WS.v.fill(0, y * W + x0, y * W + x1 + 1); u0 = Math.min(u0, x0); v0 = Math.min(v0, y0); u1 = Math.max(u1, x1); v1 = Math.max(v1, y1); if (window.NAH && NAH.dirty && cells.length <= 8) NAH.dirty(x0, y0, x1, y1, false); }
   if (u1 < u0) return; if (WB0.key && !(u1 < WB0.x0 || u0 > WB0.x1 || v1 < WB0.y0 || v0 > WB0.y1)) WB0.key = ''; if (window.NAH && NAH.dirty && cells.length > 8 && (u1 - u0) * (v1 - v0) < 400000) NAH.dirty(u0, v0, u1, v1, false); };
-function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
+function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++; miNeu(x0, y0, x1, y1);
   x0 = Math.max(1, Math.floor(x0)); y0 = Math.max(1, Math.floor(y0)); x1 = Math.min(W - 2, Math.ceil(x1)); y1 = Math.min(H - 2, Math.ceil(y1));
   if (x1 < x0 || y1 < y0) return;
   if (window.NAH) NAH.dirty(x0, y0, x1, y1, ground);   // NAH: feine Ansicht dort neu aufbauen
@@ -465,7 +465,7 @@ function glanzSpalten(x0, y0, x1, y1) { if (!SPG) SPG = new Uint8Array(N); const
       if (x >= x0 && x <= x1 && v > (S[i] & 15)) S[i] = v | f;
       if (breit) { const v2 = (v * 0.6) | 0; if (v2 >= 2) { if (x - 1 >= x0 && KIND[i - 1] === 1 && SPC[i - 1] >= 16 && v2 > (S[i - 1] & 15)) S[i - 1] = v2 | f; if (x + 1 <= x1 && KIND[i + 1] === 1 && SPC[i + 1] >= 16 && v2 > (S[i + 1] & 15)) S[i + 1] = v2 | f; } } } } }
 const VX = 1 / Math.sqrt(3);
-function bakeLight(L, rx0, ry0, rx1, ry1) { bakeVer++;
+function bakeLight(L, rx0, ry0, rx1, ry1) { bakeVer++; miNeu(rx0, ry0, rx1, ry1);
   const r = L.r, lsx = OX + L.X - L.Y, gy = OY + (L.X + L.Y) / 2, lsy = gy - L.Z;
   const x0 = Math.max(rx0, Math.floor(lsx - r * 1.45)), x1 = Math.min(rx1, Math.ceil(lsx + r * 1.45));
   const y0 = Math.max(ry0, Math.floor(gy - r * 0.75 - 64)), y1 = Math.min(ry1, Math.ceil(gy + r * 0.75 + L.Z + 24));
@@ -1191,26 +1191,33 @@ let ovKey = '', ovT = 0, ovLT = 0;   // GEBIET: ovLT
 // Früher: eigenes, helleres Zwischenbild mit Punkten statt Leuten – man sah den Wechsel. Jetzt: dieselbe Rechnung wie nah (worldPass, gleicher Licht-Zwischenspeicher WS), gleiche Tonwerte und
 // Raster-Punkte, gleicher Dunst, Lampenschein und Randabdunkelung. Der Boden mit den Häusern wird nur bei Änderungen gerechnet (MI.v, in Häppchen); Leute, Autos, Busse, Boote kommen als eigene
 // Lage darüber (miBew): gezeichnet von denselben Funktionen in derselben Reihenfolge (js/reihe.js), gerechnet nur dort, wo sich etwas bewegt.
-const MI = { v: null, b: null, job: null, fr: null, fg: null, fb: null, im: null, bew: null, tB: 0, du: null, duT: 0, vg: null, ms: {}, stufe: 0 };
+const MI = { dr: [], v: null, b: null, job: null, fr: null, fg: null, fb: null, im: null, bew: null, tB: 0, du: null, duT: 0, vg: null, ms: {}, stufe: 0 };
 function lichtWerte() { const amb = F.amb, sun = F.sun, g = F.spiegel; return [amb[0], amb[1], amb[2], sun[0] / 255, sun[1] / 255, sun[2] / 255, F.lamp / LSC, F.emiK / ESC, g ? g[0] : amb[0] * 0.32 + sun[0] * 0.035, g ? g[1] : amb[1] * 0.36 + sun[1] * 0.035, g ? g[2] : amb[2] * 0.48 + sun[2] * 0.04, 0.25 + 0.75 * F.wet0]; }
 // Rechenbild (Größe, Farb-Puffer) für die Dauer von fn umhängen
 function mitBild(w, h, r, g, b, nof, fn) { const a = [VW, VH, fR, fG, fB, NOF, SZq, NAHQ]; VW = w; VH = h; fR = r; fG = g; fB = b; NOF = nof; SZq = null; NAHQ = null; try { return fn(); } finally { [VW, VH, fR, fG, fB, NOF, SZq, NAHQ] = a; } }
 const miSicht = () => { const cx = Math.floor(cam.x), cy = Math.floor(cam.y); return [Math.max(0, cx), Math.max(0, cy), Math.min(W, cx + VW), Math.min(H, cy + VH)]; };
 const miIn = (R, V, p) => !!R && Math.max(0, V[0] - p) >= R[0] && Math.max(0, V[1] - p) >= R[1] && Math.min(W & ~3, V[2] + p) <= R[2] && Math.min(H & ~3, V[3] + p) <= R[3];
-function miFrei() { MI.v = MI.b = MI.job = MI.bew = MI.du = MI.w = MI.wf = MI.wj = MI.st = MI.vb = MI.nv = null; }
+/* 58-TEMPO: neu gebackene Stellen einzeln nachziehen (früher: jede Änderung irgendwo in der Stadt → ganzes Bild neu) */
+function miNeu(x0, y0, x1, y1) { if (!MI.v && !MI.job) return; if (x0 === undefined) { MI.dr = [[0, 0, W, H]]; return; } const L = MI.dr; if (L.length > 40) { const a = L[0]; for (const b of L) { a[0] = Math.min(a[0], b[0]); a[1] = Math.min(a[1], b[1]); a[2] = Math.max(a[2], b[2]); a[3] = Math.max(a[3], b[3]); } L.length = 1; } L.push([Math.max(0, x0) & ~3, Math.max(0, y0) & ~3, Math.min(W & ~3, (x1 + 4) & ~3), Math.min(H & ~3, (y1 + 4) & ~3)]); }
+const miLicht = (a, b) => { let m = 0; for (let k = 0; k < 8; k++) { const d = Math.abs(a[k] - b[k]) / Math.max(k < 3 ? 0.08 : k < 6 ? 0.0006 : 0.1 * Math.max(a[6], a[7], 0.001), b[k]); if (d > m) m = d; } return m; };
+function miFrei() { MI.dr.length = 0; MI.v = MI.b = MI.job = MI.bew = MI.du = MI.w = MI.wf = MI.wj = MI.st = MI.vb = MI.nv = MI.nd = null; }
 function miWork(ms) {
-  const t0 = performance.now(), V = miSicht(), sig = F.ver + '|' + bakeVer + '|' + dlKey + '|' + (LIFT ? Math.floor(t0 / 250) : '') + '|' + (SIM.S.ring || 0); let j = MI.job; const v = MI.v;
+  const t0 = performance.now(), V = miSicht(), sig = dlKey + '|' + (LIFT ? Math.floor(t0 / 250) : '') + '|' + (SIM.S.ring || 0) + '|' + Math.round((F.snowL || 0) * 21.25) + '|' + (F.rain ? 1 : 0), lw = lichtWerte(); lw.push(F.exp); let j = MI.job; const v = MI.v;
   if (j && !miIn(j.R, V, 0) && !miIn(v && v.R, V, 0)) j = MI.job = null;   /* Ausschnitt ist schon ganz woanders */
-  if (!j) { if (v && v.sig === sig && miIn(v.R, V, Math.min(60, VW * 0.1))) return;
-    const gut = miIn(v && v.R, V, 0), px = gut ? Math.ceil(VW * 0.28) : 8, py = gut ? Math.ceil(VH * 0.22) : 8;   /* zuerst genau der Ausschnitt, der Rand danach */
-    const Q = [Math.max(0, V[0] - px) & ~3, Math.max(0, V[1] - py) & ~3, Math.min(W & ~3, (V[2] + px + 3) & ~3), Math.min(H & ~3, (V[3] + py + 3) & ~3)], w = Q[2] - Q[0], h = Q[3] - Q[1]; if (w < 4 || h < 4) return;
-    let b = MI.b; if (!b) { const c = A.cv(w, h), cb = A.cv(4, 4); b = { cv: c, x: c.getContext('2d'), bc: cb, bx: cb.getContext('2d') }; } MI.b = null; if (b.cv.width !== w || b.cv.height !== h) { b.cv.width = w; b.cv.height = h; } b.R = Q; b.sig = sig;
-    const bw = w >> 2, bh = h >> 2; b.bi = new ImageData(bw, bh); let L = [Q];
-    if (v && v.sig === sig) { const a = [Math.max(Q[0], v.R[0]), Math.max(Q[1], v.R[1]), Math.min(Q[2], v.R[2]), Math.min(Q[3], v.R[3])]; if (a[2] - a[0] > 8 && a[3] - a[1] > 8) {   /* Überlappung übernehmen, nur den neuen Rand rechnen */
+  if (!j) { const gut = miIn(v && v.R, V, 0); let ld = 1, neuA = null;
+    if (v) { ld = v.sig === sig && Math.abs(v.lw[12] - lw[12]) < 0.02 ? miLicht(lw, v.lw) : 1; if (ld < 0.02 && F.ver !== v.fv && t0 - v.t > 15000) ld = 1; }   /* 58-TEMPO: winzige Lichtschritte (unter 2 %, unsichtbar) nicht jedes Mal ganz neu rechnen */
+    if (v && ld < 0.02 && miIn(v.R, V, Math.min(60, VW * 0.1))) { if (!MI.dr.length || t0 - v.t < 200) return; neuA = []; for (const r of MI.dr) { const q = [Math.max(r[0], v.R[0]), Math.max(r[1], v.R[1]), Math.min(r[2], v.R[2]), Math.min(r[3], v.R[3])]; if (q[2] > q[0] && q[3] > q[1]) neuA.push(q); } if (!neuA.length) { MI.dr.length = 0; return; } }
+    const px = gut ? Math.ceil(VW * 0.28) : 8, py = gut ? Math.ceil(VH * 0.22) : 8;   /* zuerst genau der Ausschnitt, der Rand danach */
+    const Q = neuA ? v.R : [Math.max(0, V[0] - px) & ~3, Math.max(0, V[1] - py) & ~3, Math.min(W & ~3, (V[2] + px + 3) & ~3), Math.min(H & ~3, (V[3] + py + 3) & ~3)], w = Q[2] - Q[0], h = Q[3] - Q[1]; if (w < 4 || h < 4) return;
+    let b = MI.b; if (!b) { const c = A.cv(w, h), cb = A.cv(4, 4); b = { cv: c, x: c.getContext('2d'), bc: cb, bx: cb.getContext('2d') }; } MI.b = null; if (b.cv.width !== w || b.cv.height !== h) { b.cv.width = w; b.cv.height = h; } b.R = Q;
+    const bw = w >> 2, bh = h >> 2; b.bi = new ImageData(bw, bh); let L = [Q]; const alt = v && ld < 0.02;
+    if (alt) { const a = [Math.max(Q[0], v.R[0]), Math.max(Q[1], v.R[1]), Math.min(Q[2], v.R[2]), Math.min(Q[3], v.R[3])]; if (a[2] - a[0] > 8 && a[3] - a[1] > 8) {   /* Überlappung übernehmen, nur den neuen Rand rechnen */
       b.x.drawImage(v.cv, a[0] - v.R[0], a[1] - v.R[1], a[2] - a[0], a[3] - a[1], a[0] - Q[0], a[1] - Q[1], a[2] - a[0], a[3] - a[1]);
       const S1 = v.bi.data, D1 = b.bi.data, vw4 = v.bi.width; for (let y = a[1] >> 2; y < a[3] >> 2; y++) { const so = ((y - (v.R[1] >> 2)) * vw4 + (a[0] >> 2) - (v.R[0] >> 2)) * 4; D1.set(S1.subarray(so, so + (a[2] - a[0])), ((y - (Q[1] >> 2)) * bw + (a[0] >> 2) - (Q[0] >> 2)) * 4); }
-      L = [[Q[0], Q[1], Q[2], a[1]], [Q[0], a[3], Q[2], Q[3]], [Q[0], a[1], a[0], a[3]], [a[2], a[1], Q[2], a[3]]].filter(r => r[2] > r[0] && r[3] > r[1]); } }
-    j = MI.job = { b, R: Q, sig, L, k: 0, y: L.length ? L[0][1] : 0, Tm: v && v.sig === sig ? v.Tm : SIM.clockT, dk: F.dark }; }
+      L = neuA || [[Q[0], Q[1], Q[2], a[1]], [Q[0], a[3], Q[2], Q[3]], [Q[0], a[1], a[0], a[3]], [a[2], a[1], Q[2], a[3]]].filter(r => r[2] > r[0] && r[3] > r[1]);
+      if (!neuA) for (const r of MI.dr) { const q = [Math.max(r[0], a[0]), Math.max(r[1], a[1]), Math.min(r[2], a[2]), Math.min(r[3], a[3])]; if (q[2] > q[0] && q[3] > q[1]) L.push(q); }
+      for (const r of L) for (let y = r[1] >> 2; y < r[3] >> 2; y++) { const o = ((y - (Q[1] >> 2)) * bw + (r[0] >> 2) - (Q[0] >> 2)) * 4; D1.fill(0, o, o + (r[2] - r[0])); } } }
+    MI.dr.length = 0; const uv = alt && L[0] !== Q; j = MI.job = { b, R: Q, sig, L, k: 0, y: L.length ? L[0][1] : 0, Tm: uv ? v.Tm : SIM.clockT, dk: uv ? v.dk : F.dark, lw: uv ? v.lw : lw, fv: uv ? v.fv : F.ver }; }
   const a = lichtWerte(), ex = F.exp * 1024, bn = 1 + F.dark * 0.05, bth = 2.4 + F.day * 3.5, gz = SPG && window.GRAFIK36 && G36.teile.glanz ? G36.bahnLicht(F) : null, bl = (window.GQ && GQ.bloom != null ? GQ.bloom : 2) > 0;
   while (j.k < j.L.length) { const r = j.L[j.k], w = r[2] - r[0], h = Math.min(8, r[3] - j.y), n = w * h; if (h <= 0) { if (++j.k < j.L.length) j.y = j.L[j.k][1]; continue; }
     if (!MI.fr || MI.fr.length < n) { MI.fr = new Float32Array(n); MI.fg = new Float32Array(n); MI.fb = new Float32Array(n); } if (!MI.im || MI.im.width !== w || MI.im.height < 8) { MI.im = new ImageData(w, 8); MI.i32 = new Uint32Array(MI.im.data.buffer); }
@@ -1220,7 +1227,7 @@ function miWork(ms) {
         if (bl) { const l = q + g + b; if (l > bth) { const k = Math.min(1, (l - bth) * 0.35) * 49.5, i = (br + ((x0 + x) >> 2)) * 4, z = g * k; if (z >= BD[i + 1]) { BD[i] = Math.min(255, q * k); BD[i + 1] = Math.min(255, z); BD[i + 2] = Math.min(255, b * k); BD[i + 3] = 255; } } }
         let ri = (q * ex) | 0, gi = (g * ex) | 0, bi = (b * bn * ex) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi > 8191) bi = 8191; else if (bi < 0) bi = 0; const dO = (dy | ((x0 + x) & 3)) << 13; D[o] = 0xff000000 | (TMD[dO + bi] << 16) | (TMD[dO + gi] << 8) | TMD[dO + ri]; } }
     j.b.x.putImageData(MI.im, x0 - j.R[0], y0 - j.R[1], 0, 0, w, h); j.y += h; if (performance.now() - t0 > ms) break; }
-  if (j.k >= j.L.length) { const b = j.b; b.bc.width = b.bi.width; b.bc.height = b.bi.height; b.bx.putImageData(b.bi, 0, 0); b.sig = j.sig; b.Tm = j.Tm; b.dk = j.dk; b.nr = MI.nr = (MI.nr || 0) + 1; MI.b = MI.v; MI.v = b; MI.job = null; }
+  if (j.k >= j.L.length) { const b = j.b; b.bc.width = b.bi.width; b.bc.height = b.bi.height; b.bx.putImageData(b.bi, 0, 0); b.sig = j.sig; b.Tm = j.Tm; b.dk = j.dk; b.lw = j.lw; b.fv = j.fv; b.t = performance.now(); b.nr = MI.nr = (MI.nr || 0) + 1; MI.b = MI.v; MI.v = b; MI.job = null; }
 }
 // Bewegtes: gleiche Funktionen wie nah, gerechnet nur in 8 × 8-Feldern unter Figuren und Fahrzeugen
 function miBew(cx, cy, st) {
@@ -1239,22 +1246,23 @@ function miBew(cx, cy, st) {
     for (let q = 0; q < T.length; q += 4) for (let y = T[q + 1]; y < T[q + 3]; y++) { const p = y * vw + T[q], e = y * vw + T[q + 2]; B.sr.set(B.r.subarray(p, e), p); B.sg.set(B.g.subarray(p, e), p); B.sb.set(B.b.subarray(p, e), p); }
     if (rauch) rauchMalen(cx, cy);   /* Schornstein-Rauch wie nah, unter Figuren und Autos */
     B.n = malt.length; for (const o of malt) { if (o.art === 2) drawChar(o.e, cx, cy); else if (o.art === 0) drawSpriteFast(o.sp, o.bx, o.by, cx, cy, o.occ); else drawSpriteLit(o.sp, o.bx, o.by, o.alpha, cx, cy, o.occ); } });
-  const r = B.r, g = B.g, b = B.b, sr = B.sr, sg = B.sg, sb = B.sb, du = MI.du && MI.du.da, DP = du && du.im.data, sa = st / 255, v = MI.v, blS = window.GQ && GQ.bloom != null ? GQ.bloom : 2, LB = v && blS > 0 ? v.bi.data : null, bx4 = v ? v.R[0] >> 2 : 0, by4 = v ? v.R[1] >> 2 : 0, bw = v ? v.bi.width : 0, bh = v ? v.bi.height : 0, sb1 = st * (0.32 + F.dark * 0.22 + (blS > 1 ? 0.18 + F.dark * 0.12 : 0)), vt = miVigT();
+  const ND = MI.nd, r = B.r, g = B.g, b = B.b, sr = B.sr, sg = B.sg, sb = B.sb, du = MI.du && MI.du.da, DP = du && du.im.data, sa = st / 255, v = MI.v, blS = window.GQ && GQ.bloom != null ? GQ.bloom : 2, LB = v && blS > 0 ? v.bi.data : null, bx4 = v ? v.R[0] >> 2 : 0, by4 = v ? v.R[1] >> 2 : 0, bw = v ? v.bi.width : 0, bh = v ? v.bi.height : 0, sb1 = st * (0.32 + F.dark * 0.22 + (blS > 1 ? 0.18 + F.dark * 0.12 : 0)), vt = miVigT();
   for (let q = 0; q < T.length; q += 4) for (let y = T[q + 1]; y < T[q + 3]; y++) { const dy = ((y + cy) & 3) << 2; for (let o = y * vw + T[q], x = T[q] + cx, e = y * vw + T[q + 2]; o < e; o++, x++) { if (r[o] === sr[o] && g[o] === sg[o] && b[o] === sb[o]) continue;
     let ri = (r[o] * ex) | 0, gi = (g[o] * ex) | 0, bi = (b[o] * bn * ex) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi > 8191) bi = 8191; else if (bi < 0) bi = 0; const dO = (dy | (x & 3)) << 13;
     /* 58-TEMPO: Dunst, Lampenschein und Randabdunkelung gleich je Punkt – so muss die Grafik darüber nicht für jedes Bild neu gemischt werden */
-    let q0 = TMD[dO + ri], q1 = TMD[dO + gi], q2 = TMD[dO + bi]; if (st > 0.01) { if (du) { const u = (x >> 2) - du.ox, w = ((y + cy) >> 2) - du.oy; if (u >= 0 && w >= 0 && u < du.w && w < du.h) { const m = (w * du.w + u) * 4, al = DP[m + 3] * sa; q0 += (DP[m] - q0) * al; q1 += (DP[m + 1] - q1) * al; q2 += (DP[m + 2] - q2) * al; } }
+    let q0 = TMD[dO + ri], q1 = TMD[dO + gi], q2 = TMD[dO + bi]; if (ND) { const u = (x >> 2) - ND.ox, w = ((y + cy) >> 2) - ND.oy; if (u >= 0 && w >= 0 && u < ND.w && w < ND.h) { const m = (w * ND.w + u) * 4, al = ND.d[m + 3] / 255; if (al) { q0 += (ND.d[m] - q0) * al; q1 += (ND.d[m + 1] - q1) * al; q2 += (ND.d[m + 2] - q2) * al; } } }   /* Bodennebel */
+      if (st > 0.01) { if (du) { const u = (x >> 2) - du.ox, w = ((y + cy) >> 2) - du.oy; if (u >= 0 && w >= 0 && u < du.w && w < du.h) { const m = (w * du.w + u) * 4, al = DP[m + 3] * sa; q0 += (DP[m] - q0) * al; q1 += (DP[m + 1] - q1) * al; q2 += (DP[m + 2] - q2) * al; } }
       if (LB) { const u = (x >> 2) - bx4, w = ((y + cy) >> 2) - by4; if (u >= 0 && w >= 0 && u < bw && w < bh) { const m = (w * bw + u) * 4; if (LB[m + 3]) { q0 += LB[m] * sb1; q1 += LB[m + 1] * sb1; q2 += LB[m + 2] * sb1; } } }
       const vx = (x - cx + 0.5) / vw - 0.5, vy = (y + 0.5) / vh - 0.5, vk = 1 - st * vt[((vx * vx + vy * vy) * 128) | 0]; q0 *= vk; q1 *= vk; q2 *= vk; if (q0 > 255) q0 = 255; if (q1 > 255) q1 = 255; if (q2 > 255) q2 = 255; }
     P32[o] = 0xff000000 | (q2 << 16) | (q1 << 8) | (q0 | 0); } }
-  B.x.putImageData(B.im, 0, 0); const nv = T.length && window.GRAFIK36 && G36.nebelAktiv && MI.nv; if (nv) { B.x.globalCompositeOperation = 'source-atop'; B.x.imageSmoothingEnabled = true; B.x.drawImage(nv, -cx, -cy, FW4 * 4, FH4 * 4); B.x.globalCompositeOperation = 'source-over'; } B.cx = cx; B.cy = cy;
+  B.x.putImageData(B.im, 0, 0); B.cx = cx; B.cy = cy;
 }
 // Dunst wie nah (fogPass), als kleines Bild (4 Welt-Punkte je Punkt), in Streifen über mehrere Bilder
 function miDunst(cx, cy) {
   let D = MI.du; const vR = MI.v && miIn(MI.v.R, miSicht(), 0) ? MI.v.R : null, da = D && D.da, da0 = da && (cx >> 2) >= da.ox && (cy >> 2) >= da.oy && (cx + VW) >> 2 < da.ox + da.w - 1 && (cy + VH) >> 2 < da.oy + da.h - 1;
   /* 58-TEMPO: Dunst so groß wie das Bodenbild samt Rand (erst nur der Ausschnitt, damit sofort etwas da ist) */ const gr = da0 && vR, w = gr ? Math.max(Math.ceil(VW / 4) + 4, (vR[2] - vR[0]) / 4 + 2) : Math.ceil(VW / 4) + 14, h = gr ? Math.max(Math.ceil(VH / 4) + 4, (vR[3] - vR[1]) / 4 + 2) : Math.ceil(VH / 4) + 14, ox = gr ? Math.min((cx >> 2) - 1, (vR[0] >> 2) - 1) : (cx >> 2) - 6, oy = gr ? Math.min((cy >> 2) - 1, (vR[1] >> 2) - 1) : (cy >> 2) - 6, paßt = da && (cx >> 2) >= da.ox && (cy >> 2) >= da.oy && (cx + VW) >> 2 < da.ox + da.w - 1 && (cy + VH) >> 2 < da.oy + da.h - 1;
   if (!D) D = MI.du = { da: null, job: null, frei: null }; let j = D.job; const jetzt = performance.now();
-  if (j && !paßt) j = D.job = null; if (!j) { if (paßt && jetzt - da.t < (da.ox === ox && da.oy === oy && da.w === w ? 600 : 60)) return; let z = D.frei; D.frei = null; if (!z || z.w !== w || z.h !== h) z = { w, h, cv: A.cv(w, h), im: new ImageData(w, h), t: 0 }; z.ox = ox; z.oy = oy; j = D.job = { z, y: 0 }; }
+  if (j && !paßt) j = D.job = null; if (!j) { if (paßt && jetzt - da.t < (da.ox === ox && da.oy === oy && da.w === w ? clamp((MI.mk || 6) * 30, 600, 1200) : 60)) return; let z = D.frei; D.frei = null; if (!z || z.w !== w || z.h !== h) z = { w, h, cv: A.cv(w, h), im: new ImageData(w, h), t: 0 }; z.ox = ox; z.oy = oy; j = D.job = { z, y: 0 }; }
   const z = j.z, rows = paßt ? Math.max(5, Math.round(1500 / z.w)) : z.h, h1 = Math.min(rows, z.h - j.y), nf = z.w * h1; if (!D.f || D.f.length < nf * 4) { D.f = new Float32Array(nf * 4); D.s = new Float32Array(nf); }
   const a = [fw, fh, fogD, smk]; fw = z.w; fh = h1; fogD = D.f; smk = D.s; try { fogPass(z.ox * 4, (z.oy + j.y) * 4, SIM.clockT, F.sun, F.lamp); } finally { [fw, fh, fogD, smk] = a; }
   const P = z.im.data, ex = F.exp * 1024, tn = v => { let i = (v * ex) | 0; return TM[i > 8191 ? 8191 : i < 0 ? 0 : i]; }; for (let k = 0, o = j.y * z.w * 4; k < nf * 4; k += 4, o += 4) { P[o] = tn(D.f[k + 1]); P[o + 1] = tn(D.f[k + 2]); P[o + 2] = tn(D.f[k + 3]); P[o + 3] = D.f[k] * 255; }
@@ -1270,7 +1278,8 @@ function miFertig(st) {
   const v = MI.v, da = MI.du && MI.du.da, V = miSicht(); let j = MI.wj, w = MI.w; if (!v || !da) return null; if (w && (!miIn(w.R, V, 0) || Math.abs(w.dk - F.dark) > 0.08)) w = null;
   const key = v.nr + '|' + da.t + '|' + st.toFixed(2); if (j && j.v !== v && !w) j = MI.wj = null;
   if (!j) { if (w && w.key === key) return w; const R = v.R, bw = R[2] - R[0], bh = R[3] - R[1]; let b = MI.wf; MI.wf = null; if (!b) { const c = A.cv(bw, bh); b = { cv: c, x: c.getContext('2d', { alpha: false }) }; } if (b.cv.width !== bw || b.cv.height !== bh) { b.cv.width = bw; b.cv.height = bh; } b.R = R; b.dk = v.dk; b.key = key;
-    MI.nv = window.GRAFIK36 && G36.nebelOv ? G36.nebelOv({ FW4, FH4, OX, OY, Tm: SIM.clockT, ex: F.exp, TM }) : null; j = MI.wj = { b, v, da, st, y: 0, nv: MI.nv }; }
+    MI.nv = window.GRAFIK36 && G36.nebelOv ? G36.nebelOv({ FW4, FH4, OX, OY, Tm: SIM.clockT, ex: F.exp, TM }) : null; j = MI.wj = { b, v, da, st, y: 0, nv: MI.nv };
+    { const ox = Math.max(0, R[0] >> 2), oy = Math.max(0, R[1] >> 2), nw = Math.min(FW4, R[2] >> 2) - ox, nh = Math.min(FH4, R[3] >> 2) - oy; MI.nd = MI.nv && nw > 0 && nh > 0 ? { ox, oy, w: nw, h: nh, d: MI.nv.getContext('2d').getImageData(ox, oy, nw, nh).data } : null; } }
   const b = j.b, x = b.x, R = b.R, bw = R[2] - R[0], bh = R[3] - R[1], h = w ? Math.min(bh - j.y, Math.ceil(bh / 10)) : bh - j.y, q = j.v, d = j.da, bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2;
   x.save(); x.beginPath(); x.rect(0, j.y, bw, h); x.clip(); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.imageSmoothingEnabled = false; x.drawImage(q.cv, 0, j.y, bw, h, 0, j.y, bw, h); x.imageSmoothingEnabled = true;
   if (j.nv) x.drawImage(j.nv, -R[0], -R[1], FW4 * 4, FH4 * 4);
@@ -1288,7 +1297,7 @@ function renderMitte(real) {
   if (!deckt || !OV.ready) { ovWork(OV.ready ? 2 : 8, OV); ovFresh(OV); }   /* grobes Bild als Unterlage. 58-TEMPO: nicht mehr ständig neu, solange das gute Bild alles deckt – die weite Stufe zieht es selbst nach */
   const q = clamp((SCALE / zMin - 0.5) / 0.32, 0, 1), st = Math.round(q * q * (3 - 2 * q) * 50) / 50, v = MI.v;   /* st: Dunst, Schein, Rand – zum weiten Bild hin weich auslaufend */
   miDunst(cx, cy); const w0 = MI.w, fert = deckt ? miFertig(st) : null;
-  const t1 = performance.now(), k = cx + ',' + cy + ',' + SCALE.toFixed(4) + (ghost ? ',' + ghost.x + ',' + ghost.y + ',' + SIM.rot : ''), takt = co ? clamp((MI.mk || 6) * 5, 33, 80) : 22, neuB = t1 - MI.tB > takt && !(paused && MI.bew && MI.bew.cx === cx && MI.bew.cy === cy && t1 - MI.tB < 250);   /* 58-TEMPO: Handy – Bewegtes so oft, wie es das Gerät leicht schafft (12–30-mal je Sekunde) */
+  const t1 = performance.now(), k = cx + ',' + cy + ',' + SCALE.toFixed(4) + (ghost ? ',' + ghost.x + ',' + ghost.y + ',' + SIM.rot : ''), takt = co ? clamp((MI.mk || 6) * 5, 33, 100) : 22, neuB = t1 - MI.tB > takt && !(paused && MI.bew && MI.bew.cx === cx && MI.bew.cy === cy && t1 - MI.tB < 250);   /* 58-TEMPO: Handy – Bewegtes so oft, wie es das Gerät leicht schafft (12–30-mal je Sekunde) */
   if (!neuB && k === ovKey && n0 === MI.v && w0 === MI.w) return; const camMoved = k !== ovKey; ovKey = k;
   if (neuB || !MI.bew) { MI.tB = t1; try { miBew(cx, cy, st); } catch (e) { if (!MI.err) { MI.err = 1; console.error('49-FERN', e); } } } const t2 = performance.now(); if (neuB) MI.mk = (MI.mk || 6) * 0.8 + (t2 - t1) * 0.2;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false;
@@ -1457,8 +1466,9 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
     const row = (y + cy) * W + cx; let o = y * VW + tx0; const vmin = y >= rb0 && y < rb1 ? cvV : okV;   /* 32-FPS */
     for (let x = tx0; x < tx1; x++, o++) {
       const i = row + x, k = KIND[i];
+      if (!k && WVv[i] >= vmin) { let q = WR[i] * WSD; fR[o] = q * q; q = WG[i] * WSD; fG[o] = q * q; q = WB[i] * WSD; fB[o] = q * q; continue; }   /* 58-TEMPO: auch der Kartenrand außerhalb der Karte liegt im Zwischenspeicher */
       if (!k && rohBoden(x + cx, y + cy, F)) { let r = ROHC[0], g = ROHC[1], b = ROHC[2]; if (g36R) { const q = G36.rand(i, x + cx, y + cy, 1); if (q) { r += (RC36[0] - r) * q; g += (RC36[1] - g) * q; b += (RC36[2] - b) * q; } } fR[o] = r; fG[o] = g; fB[o] = b; continue; }   /* 48-FEHLER */
-      if (!k) { if (g36R && G36.rand(i, x + cx, y + cy, 0)) { fR[o] = RC36[0]; fG[o] = RC36[1]; fB[o] = RC36[2]; } /* 36-GRAFIK: Kartenrand außerhalb der Karte */ else { fR[o] = BG[0]; fG[o] = BG[1]; fB[o] = BG[2]; } continue; }
+      if (!k) { if (g36R && G36.rand(i, x + cx, y + cy, 0)) { fR[o] = RC36[0]; fG[o] = RC36[1]; fB[o] = RC36[2]; WR[i] = wsq(RC36[0]); WG[i] = wsq(RC36[1]); WB[i] = wsq(RC36[2]); WVv[i] = ver; WA[i] = 0; } /* 36-GRAFIK: Kartenrand außerhalb der Karte */ else { fR[o] = BG[0]; fG[o] = BG[1]; fB[o] = BG[2]; } continue; }
       let r, g, b;
       if (WVv[i] >= vmin) { r = WR[i] * WSD; r *= r; g = WG[i] * WSD; g *= g; b = WB[i] * WSD; b *= b; /* 31-PERF4 */ if (!WA[i]) { fR[o] = r; fG[o] = g; fB[o] = b; continue; } }
       else {
