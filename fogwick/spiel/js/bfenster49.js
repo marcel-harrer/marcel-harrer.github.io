@@ -28,7 +28,7 @@ function zustand(b) { const d = SIM.DB(b) || {}, w = safe(() => WARN49.grund(b),
   const F = b.firma && safe(() => SIM.firmaInfo(b), null), ws = F && F.warnung ? F.warnung.stufe : 0;
   if (ws >= 2) return { c: 'r', t: ws === 2 ? L('Firma macht seit ' + F.warnung.minusTage + ' Tagen Minus', 'Company has lost money for ' + F.warnung.minusTage + ' days') : L('Firma in Not', 'Company in trouble') };
   if (d.jobs && (b.staff || 0) < d.jobs) return { c: 'y', t: L((d.jobs - (b.staff || 0)) + ' von ' + d.jobs + ' Stellen frei', (d.jobs - (b.staff || 0)) + ' of ' + d.jobs + ' jobs open') };
-  const v = safe(() => VERK.ampel(b), null); if (v && (v.col === 'y' || v.col === 'r')) return { c: v.col, t: v.txt };
+  const v = safe(() => VERK.ampel(b), null); if (v && !v.tip && (v.col === 'y' || v.col === 'r')) return { c: v.col, t: v.txt };
   if (d.cap) { const n = S().people.filter(p => p.home === b.id).length, I = safe(() => SIM.lageOf(b), null); if (!n) return { c: 'y', t: L('Noch niemand wohnt hier', 'Nobody lives here yet') };
     return { c: 'g', t: L('Bewohner ', 'Residents ') + n + '/' + d.cap + (I && I.label ? ' · ' + L('Lage ', 'Location ') + I.label : '') }; }
   const o = safe(() => SIM.bStat(b), null); if (d.gewinn && !d.fixed && o && o.netS < -0.0005) return { c: 'y', t: L('Macht gerade Verlust', 'Losing money right now') };
@@ -57,7 +57,7 @@ function css() { if ($('g49-css')) return; const s = document.createElement('sty
     + H + ' .g49z .p{flex:none;display:flex;flex-direction:column;align-items:flex-end;line-height:1.05;white-space:nowrap}' + H + ' .g49z .p:empty{display:none}' + H + ' .g49z .p small{font-size:12px;opacity:.75}' + H + ' .g49z .p b{font-weight:400;font-size:calc(17px * var(--fzg,1))}' + H + ' .g49z .p i{font-style:normal;font-size:12px}' + H + ' .g49z .p .p{color:#2f7a2a;display:inline}' + H + ' .g49z .p .m{color:#b0362a}'
     + H + ' .g49z button{flex:none;min-height:46px;min-width:72px;margin:0;padding:2px 14px;font-size:calc(17px * var(--fzg,1))}'
     + H + '>.g49a{flex:none}' + H + '>.g49a:empty{display:none}' + H + '>.g49a .w49{margin:0 0 6px}' + H + '>.g49a>button{width:100%;min-height:46px;margin:2px 0 6px;font-size:calc(17px * var(--fzg,1));white-space:normal;line-height:1.15}'
-    + H + '.g49w>.g49z .a,' + H + '.g49w>.g49z .t{display:none}' + H + '.g49w>.g49z{justify-content:flex-end}' + H + '.g49w>.g49z .p{margin-right:auto;align-items:flex-start}'
+    + H + '.g49k.g49w>.g49z .in{display:none!important}' + H + '.g49k.g49w>.g49z{position:absolute;right:20px;bottom:18px;min-height:0}' + H + '.g49k.g49w>.g49a .w49{margin:0}' + H + '.g49k.g49w>.g49a .w49 button{width:auto;margin-right:82px;min-height:46px}'   /* Problem: Lösungs-Knopf und „Mehr“ in einer Reihe */
     // Quer: rechts – klein als Karte unten, voll als schmale Leiste
     + '@media (orientation:landscape){' + H + '{left:auto!important;right:calc(env(safe-area-inset-right) + 8px)!important;width:min(312px,46vw)!important;margin:0!important}' + H + '.g49v{height:auto!important;top:calc(env(safe-area-inset-top) + 60px)!important}'
     + H + ' .kbw{display:block!important}' + H + ' .kbw .row,' + H + ' .row{flex-wrap:wrap!important}' + H + ' .kbw .row button{flex:1 1 auto;font-size:15px!important;min-height:44px;white-space:normal!important}' + H + ' .kbw>div:last-child{padding:0!important;border:0!important;margin-top:4px}' + H + '.g49v .kbi-hd .who img{width:44px;height:44px}' + H + '.g49v .kbi-hd .who p{display:none}' + H + '.g49v .kbi-hd .who{min-height:44px;align-items:center}}'
