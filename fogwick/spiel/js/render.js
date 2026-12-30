@@ -858,10 +858,10 @@ let RQ = null;   /* 46-REIHE: solange gesetzt, werden Figuren und Dinge nur gesa
 function reiheMalen(cx, cy) { const Q = RQ; RQ = null; if (!Q) return; const L = Q.fertig(); VIEW.reihe = L;   /* für Prüfskripte */
   for (const o of L) { if (o.art === 2) drawChar(o.e, cx, cy); else if (o.art === 0) drawSpriteFast(o.sp, o.bx, o.by, cx, cy, o.occ); else if (o.art === 3) o.fn(); else { if (NAHQ && o.l > 0 && o.alpha > 0.4) NAHQ.push(null, o.sp, o.bx - cx, o.by - cy, o.occ == null ? 1e9 : o.occ, -1); /* −1 = nur im normalen Bild (durchscheinend) */ drawSpriteLit(o.sp, o.bx, o.by, o.alpha, cx, cy, o.occ); } } }
 /* 58-FIGUR (A4): Sonne und Himmelslicht der ganzen Figur hingen an EINEM (verrauschten) Bodenpunkt – sie flackerte beim Gehen. Jetzt Mittel aus 5 × 5 Punkten um die Füße; die Stufe (0–6) wechselt
-   erst, wenn der Wert mehr als 0,6 Stufen vom gemerkten entfernt ist. */
+   erst, wenn der Wert mehr als 0,6 Stufen vom gemerkten entfernt ist. Verdeckt ein Haus oder Baum den Boden (KIND 2), bleibt der gemerkte Wert – sonst käme das Licht vom Dach davor. */
 const FLI = new WeakMap(); function figLicht(e, fwi) {
-  let m = FLI.get(e), a = 6, b = 6; if (fwi > 2 * W + 2 && fwi < N - 2 * W - 2) { let p = 0, q = 0, n = 0; for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) { const i = fwi + y * W + x; if (KIND[i] !== 1 && KIND[i] !== KIND[fwi]) continue; p += SUNB[i]; q += SKY[i]; n++; } if (n) { a = clamp(p / n / (255 * SUN[2] * 0.95), 0, 1) * 6; b = q / n / 255 * 6; } }
-  if (!m) FLI.set(e, m = [Math.round(a), Math.round(b)]); else { if (Math.abs(a - m[0]) > 0.6) m[0] = Math.round(a); if (Math.abs(b - m[1]) > 0.6) m[1] = Math.round(b); } return m; }
+  let m = FLI.get(e), a = -1, b = 6; if (fwi > 2 * W + 2 && fwi < N - 2 * W - 2) { let p = 0, q = 0, n = 0; for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) { const i = fwi + y * W + x, k = KIND[i]; if (!k || k === 2) continue; p += SUNB[i]; q += SKY[i]; n++; } if (n > 7 || (n && !m)) { a = clamp(p / n / (255 * SUN[2] * 0.95), 0, 1) * 6; b = q / n / 255 * 6; } }
+  if (!m) FLI.set(e, m = a < 0 ? [6, 6] : [Math.round(a), Math.round(b)]); else if (a >= 0) { if (Math.abs(a - m[0]) > 0.6) m[0] = Math.round(a); if (Math.abs(b - m[1]) > 0.6) m[1] = Math.round(b); } return m; }
 /* Schräge Wege: x runden, y in festen 2:1-Schritten daraus ableiten – gleichmäßige Treppe statt getrennt springender Achsen. laengsX: bewegt sich entlang der X-Achse (sonst Y). Welt-Bildpunkte */
 const TRP = [0, 0]; function treppe(X, Y, laengsX) { const u = Math.round(X - Y); TRP[0] = OX + u; TRP[1] = OY + (laengsX ? Math.round(Y) + Math.floor(u / 2) : Math.round(X) + Math.floor(-u / 2)); return TRP; }
 function drawChar(e, cx, cy) {
