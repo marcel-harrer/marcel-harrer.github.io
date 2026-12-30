@@ -300,6 +300,8 @@ if (!G.started) G.start();
     const b = document.body; if (!b) return; const s = $('sheet');
     if (!sheetOpen() || blocked()) { cls(b, false); one = false; free(s); return; }
     if (PC()) { free(s); one = false; cls(b, true); return; }   // PC: pcfenster.js hält das Fenster von der Leiste fern
+    if (s.classList.contains('g49')) { free(s); one = false; const r = s.getBoundingClientRect(); cls(b, r.left > innerWidth * 0.4 || !window.BF49 || r.top >= BF49.oben(1) - 9); return; }   /* 49-FIRMA: Gebäude-Blatt weicht selbst aus und beginnt unter Lupe/Glocke */
+    if (s.classList.contains('kfi32') && innerHeight > innerWidth && innerWidth < 640) { free(s); one = false; cls(b, false); return; }   /* 49-FIRMA: Firmen-Fenster nutzt am Handy die ganze Breite */
     const B = window.LRAIL && LRAIL.base(); if (!B) return; const L = B.L, R = B.T, pn = $('kpins'), pins = pn ? pn.children.length : 0, ST = (LRAIL.STEP || 60);
     // rechte Kante der Leiste: Spalte 1 = Knöpfe; Spalte 2 = Personen (oder Zeitung/Fall-Tafel im Querformat)
     let col2 = 0, c1 = 2, bot = R + ST + BTN; for (const id of ['mo-gzb', 'k2fb']) { const e = $(id); if (!vis(e)) continue; const q = e.getBoundingClientRect(); bot = Math.max(bot, q.bottom); if (q.left > L + BTN) col2++; else c1++; }
