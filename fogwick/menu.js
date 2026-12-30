@@ -9,7 +9,7 @@ const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return
 const VERSION = '0.30';   /* 48-FEHLER: Spielversion im Hauptmenü – gleich halten mit GAME_VERSION in spiel/js/ui.js */
 const TX = {
   en: {
-    loading: 'The fog is lifting …', sub: 'Small Town Secrets', newGame: 'New Game', continue: 'Continue', settings: 'Settings', credits: 'Credits', version: window.FOGWICK_DEMO ? 'Demo · Chapter 1' : 'Version ' + VERSION /* 48-FEHLER */,
+    loading: 'The fog is lifting …', sub: 'Small Town Secrets', newGame: 'New Game', profile: 'Profile', continue: 'Continue', settings: 'Settings', credits: 'Credits', version: window.FOGWICK_DEMO ? 'Demo · Chapter 1' : 'Version ' + VERSION /* 48-FEHLER */,
     chooseMode: 'How would you like to play?', story: 'With Rosie', storyDesc: 'Mayor Rosie Crane needs your help. Wake the sleepy town – and find out what the fog is hiding.', start: 'Start',
     endless: 'Free play', endlessDesc: 'No tasks – just the learning helper. Your valley, your pace.', soon: 'Coming soon', lockedMsg: 'Endless Mode is still wrapped in fog. Coming soon!',
     saveWarn: 'Note: a new game replaces your saved town.',
@@ -36,7 +36,7 @@ const TX = {
     months: 'January|February|March|April|May|June|July|August|September|October|November|December',
   },
   de: {
-    loading: 'Der Nebel lichtet sich …', sub: 'Geheimnisse einer Kleinstadt', newGame: 'Neues Spiel', continue: 'Weiterspielen', settings: 'Einstellungen', credits: 'Mitwirkende', version: window.FOGWICK_DEMO ? 'Demo · Kapitel 1' : 'Version ' + VERSION /* 48-FEHLER */,
+    loading: 'Der Nebel lichtet sich …', sub: 'Geheimnisse einer Kleinstadt', newGame: 'Neues Spiel', profile: 'Profil', continue: 'Weiterspielen', settings: 'Einstellungen', credits: 'Mitwirkende', version: window.FOGWICK_DEMO ? 'Demo · Kapitel 1' : 'Version ' + VERSION /* 48-FEHLER */,
     chooseMode: 'Wie möchtest du spielen?', story: 'Mit Rosie', storyDesc: 'Bürgermeisterin Rosie Crane braucht deine Hilfe. Weck das verschlafene Städtchen auf – und finde heraus, was der Nebel verbirgt.', start: 'Starten',
     endless: 'Freies Spiel', endlessDesc: 'Keine Aufträge – nur der Lern-Helfer. Dein Tal, dein Tempo.', soon: 'Bald', lockedMsg: 'Der Endlos-Modus liegt noch im Nebel. Kommt bald!',
     saveWarn: 'Hinweis: Ein neues Spiel ersetzt deine gespeicherte Stadt.',
@@ -86,6 +86,7 @@ const ICO = {
   new: ['...........', '..gg...gg..', '.gggg.gggg.', '.ggggggggg.', '..ggggggg..', '....ggg....', '.....c.....', '.....c.....', '....ccc....', '..ccccccc..', '...........'],
   cont: ['...........', '..cc.......', '..cccc.....', '..cccccc...', '..cccccccc.', '..ccccccccc', '..cccccccc.', '..cccccc...', '..cccc.....', '..cc.......', '...........'],
   gear: ['....ccc....', '.c..ccc..c.', '.ccccccccc.', '..ccc.ccc..', 'ccc.....ccc', 'ccc.....ccc', 'ccc.....ccc', '..ccc.ccc..', '.ccccccccc.', '.c..ccc..c.', '....ccc....'],
+  prof: ['...rrrrr...', '..rrrrrrr..', '..rwwwwwr..', '..rwbwbwr..', '...wwwww...', '...wwpww...', '....www....', '..ggggggg..', '.ggggggggg.', '.gggwwwggg.', '.ggggggggg.'],
   heart: ['...........', '.ppp...ppp.', 'ppppp.ppppp', 'ppppppppppp', 'ppppppppppp', '.ppppppppp.', '..ppppppp..', '...ppppp...', '....ppp....', '.....p.....', '...........'],
   note: ['.....cccc..', '.....c..cc.', '.....c...c.', '.....c.....', '.....c.....', '.....c.....', '..cccc.....', '.ccccc.....', '.cccc......', '..cc.......', '...........'],
   spk: ['.....c.....', '....cc..c..', '...ccc...c.', 'ccccc..c.c.', 'ccccc...c.c', 'ccccc...c.c', 'ccccc..c.c.', '...ccc...c.', '....cc..c..', '.....c.....', '...........'],
@@ -214,7 +215,7 @@ function applySet() { try { paintTog(); } catch (e) { /* noch nicht bereit */ }
 let openP = null, lastFocus = null;
 function open(id) { close(true); openT = performance.now(); openP = $(id); lastFocus = document.activeElement; $('shade').hidden = false; openP.hidden = false; $('menu').inert = true; const f = openP.querySelector('.mode:not(.locked), .seg button.on, .x'); if (f) f.focus({ preventScroll: true }); }
 let openT = 0;
-function close(silent) { if (!openP) return; if (!silent && performance.now() - openT < 350) return; const back = !silent && openP.dataset.back; openP.hidden = true; $('shade').hidden = true; openP = null; $('menu').inert = false; if (!silent) { blip('back'); if (back) { openCities(); return; } if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true }); } }
+function close(silent) { if (!openP) return; if (!silent && performance.now() - openT < 350) return; const back = !silent && openP.dataset.back; openP.hidden = true; $('shade').hidden = true; openP = null; $('menu').inert = false; if (!silent) { blip('back'); if (back === 'pOn' && window.ONLINE) { ONLINE.profil(); return; } /* 41-PROFIL */ if (back) { openCities(); return; } if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true }); } }
 
 // ---------- Schleier ----------
 const veil = { el: $('veil'), show(flash) { this.el.classList.toggle('flash', !!flash); this.el.classList.remove('off'); }, hide() { this.el.classList.add('off'); } };
@@ -278,7 +279,7 @@ window.addEventListener('message', async e => {
 // ---------- Start ----------
 function refreshSave() {
   if (!slotHas(ACT)) { const f = firstUsed(); if (f) setAct(f); }   // letzte Stadt gelöscht → nächste vorhandene weiterspielen
-  const has = slotHas(ACT) || q.has('save'), any = !!firstUsed(); $('bCont').hidden = !has; $('bCities').hidden = !any && !(window.ONLINE && ONLINE.an()); /* 38-ONLINE */ $('saveWarn').hidden = true; kreaMal(); $('bNew').classList.toggle('pri', !has); paintIcons($('menu')); }
+  const has = slotHas(ACT) || q.has('save'), any = !!firstUsed(); $('bCont').hidden = !has; $('bCities').hidden = !any && !(window.ONLINE && ONLINE.an()); /* 38-ONLINE */ $('saveWarn').hidden = true; { const p = !!window.ONLINE && ONLINE.an(); $('bProf').hidden = !p; $('menu').classList.toggle('sechs', p && has); } /* 41-PROFIL */ kreaMal(); $('bNew').classList.toggle('pri', !has); paintIcons($('menu')); }
 
 // ---------- Städte: 4 Spielstand-Plätze (Platz 1 = bisheriger Spielstand fogwick_v1, Platz 2–4 = fogwick_v1_s2 … s4; Spiel: spiel/js/slots.js) ----------
 const NS = 4, K_SLOT = 'fogwick_slot', K_META = 'fogwick_slots';
@@ -403,7 +404,7 @@ function placeSub() {
   let fs = Math.max(11, Math.floor(h * 0.9)); el.style.fontSize = fs + 'px'; while (fs > 10 && el.scrollWidth > w + 1) { fs--; el.style.fontSize = fs + 'px'; }
 }
 /* 38-ONLINE: Bausteine des Menüs für online.js */
-MH.menue = { open, close, say, toast, openCities, renderCities, refreshSave, slotInfo, slotHas, sKey, setMeta, firstEmpty, fill, esc, paintIcons, blip, houseURL, COLS, ICO, ist: id => openP === $(id), lang: () => LANG, neu: n => { freshN = n; }, kreaOk: () => kreaOk(), spaet: () => performance.now() - openT < 300, gast: () => insSpiel(GAME + '?gast=1'), flick, /* 40-FREUNDE */
+MH.menue = { open, close, say, toast, openCities, renderCities, refreshSave, slotInfo, slotHas, sKey, setMeta, firstEmpty, fill, esc, paintIcons, blip, houseURL, COLS, ICO, ist: id => openP === $(id), lang: () => LANG, neu: n => { freshN = n; }, kreaOk: () => kreaOk(), spaet: () => performance.now() - openT < 300, gast: () => insSpiel(GAME + '?gast=1'), flick, t: k => T(k), /* 40-FREUNDE */
   beschaeftigt: () => intro.on || !!pendingSlot && !!openP && openP.id !== 'pCities' || !!openP && /^(pName|pMode|pKrea|pRen|pAsk)$/.test(openP.id) || !$('game').hidden };
 async function boot() {
   MH.reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -426,6 +427,7 @@ const on = (id, fn) => $(id).addEventListener('click', fn);
 let modeT = 0; const bootT = performance.now(), calm = () => performance.now() - bootT > 900;
 on('bNew', () => { if (!calm()) return; blip(); refreshSave(); if (firstUsed()) { openCities('new'); return; } pendingSlot = firstEmpty() || ACT; nameCard(); });
 on('bCities', () => { if (!calm()) return; blip(); openCities(); });
+on('bProf', () => { if (!calm() || !window.ONLINE) return; ONLINE.profil(); });   /* 41-PROFIL */
 let anSel = 'hallo';
 /* 31-WUNSCH2: Startkapital (leicht 25.000 / normal 15.000 / schwer 8.000 G), gemerkt als Vorliebe, geht per ?diff= an das neue Spiel */
 const K_DIFF = 'fogwick_diff', DIFFS = ['leicht', 'normal', 'schwer']; let diffSel = DIFFS.includes(ls.get(K_DIFF)) ? ls.get(K_DIFF) : 'normal';

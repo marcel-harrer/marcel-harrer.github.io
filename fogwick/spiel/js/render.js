@@ -1868,9 +1868,10 @@ function overlays(cx, cy) {
     if (X < -60 || Y < -60 || X > VW + 60 || Y > VH + 80) continue;
     // Schild über leeren Läden („Pächter gesucht“) und geschlossenen Gebäuden
     if ((b.betrieb === 'leer' || b.closed) && !b.hidden && ctx === cvs0ctx) ZSQ.push({ im: zsSign(!!b.closed), sx, sy: sy - 30 - d.h * 6 + 10 + 4, a: 1, lift: -Math.sin(tk * 2 + b.id) * 1.5 });
-    else if ((b.ohneWeg || b.keinWeg) && !b.hidden && ctx === cvs0ctx) ZSQ.push({ im: zsWarn(), sx, sy: sy - 30 - d.h * 6 + 8, a: 1, lift: -Math.sin(tk * 2.5 + b.id) * 2 });   /* 31-WARN */   // ZOOMSCHARF: Schild „Pächter gesucht“/geschlossen auf der Blasen-Leinwand (gleiches Bild wie vorher)
+    else if ((window.WARN49 ? WARN49.auf(b, d) : b.ohneWeg || b.keinWeg) /* 49-FIRMA */ && !b.hidden && ctx === cvs0ctx) ZSQ.push({ w49: b, im: zsWarn(), sx, sy: sy - 30 - d.h * 6 + 8, a: 1, lift: -Math.sin(tk * 2.5 + b.id) * 2 });   /* 31-WARN */   // ZOOMSCHARF: Schild „Pächter gesucht“/geschlossen auf der Blasen-Leinwand (gleiches Bild wie vorher)
     if (sel === b) { ctx.strokeStyle = '#ffd27a'; ctx.lineWidth = 1; ctx.beginPath(); const P = (x, y) => { const [a, c] = toScreen(x * 16, y * 16); return [Math.round(a - cx) + 0.5, Math.round(c - cy) + 0.5]; }; const p = [P(b.x, b.y), P(b.x + d.w, b.y), P(b.x + d.w, b.y + d.h), P(b.x, b.y + d.h)]; ctx.moveTo(...p[0]); for (const q of p.slice(1)) ctx.lineTo(...q); ctx.closePath(); ctx.stroke(); }
   }
+  if (window.WARN49 && ctx === cvs0ctx) WARN49.pfeil(ZSQ, toScreen, tk);   // 49-FIRMA: Pfeil am Eingang, solange die Gebäudekarte offen ist
   // Markierung: verfolgte Person (Ring + Pfeil), Auswahl
   const mark = (e, col) => { const [sx, sy] = toScreen(e.x, e.y - 3, 0), X = Math.round(sx - cx), Y = Math.round(sy - cy); ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(X + 0.5, Y + 0.5, 8, 4, 0, 0, Math.PI * 2); ctx.stroke(); const b = Math.round(Math.sin(tk * 5) * 1.5); ctx.fillStyle = col; ctx.fillRect(X - 2, Y - 29 + b, 5, 2); ctx.fillRect(X - 1, Y - 27 + b, 3, 1); ctx.fillRect(X, Y - 26 + b, 1, 1); };
   if (fid) { const p = SIM.personById(fid); if (p && p.st !== 'in' && p.st !== 'away') mark(p, '#7df0ff'); else if (p && p.st === 'in') { const b = SIM.bOf(p.loc); if (b) { const d = SIM.DB(b), [sx, sy] = toScreen((b.x + d.w / 2) * 16, (b.y + d.h / 2) * 16); ctx.fillStyle = '#7df0ff'; const X = Math.round(sx - cx), Y = Math.round(sy - cy) - 34 - d.h * 6 + Math.round(Math.sin(tk * 5) * 1.5); ctx.fillRect(X - 2, Y, 5, 2); ctx.fillRect(X - 1, Y + 2, 3, 1); ctx.fillRect(X, Y + 3, 1, 1); } } }
@@ -2036,6 +2037,7 @@ function tap(cxp, cyp) {
   { const oh = window.GEBIET && ovHit(cxp, cyp); if (oh) { sel = null; ui.close && ui.close(); return GEBIET.offer(oh); } }   // GEBIET: Schild in der Übersicht → Kaufkarte
   const [bx, by] = toBuf(cxp, cyp), S = SIM.S, ST = window.STORY;
   if (window.FUND) { const [X, Y] = screenToGround(bx, by + 8); if (FUND.tapAt(X, Y)) return; }   // Glühwürmchen-Schwarm
+  if (!OVR) for (const q of ZSQ) if (q.w49 && S.b.includes(q.w49)) { const zb = zsBox(q.sx, q.sy, q.im, q.lift), m = Math.max(zb[2] / 2, 22 / SCALE); if (Math.abs(bx - q.sx) < m && by > zb[1] - zb[3] - 6 / SCALE && by < zb[1] + 6 / SCALE) { sel = q.w49; if (ST && ST.tapBuilding(sel)) return; return ui.binfo(q.w49); } }   /* 49-FIRMA: Tipp aufs Dreieck öffnet die Gebäudekarte */
   if (window.BUSLINIEN && BUSLINIEN.tapBuf(bx, by)) return;   // 29-BUS: gelbes Schild → Fahrplan
   if (window.K3GAST) { const [X, Y] = screenToGround(bx, by + 8); if (K3GAST.tapAt(X, Y)) return; }   // K3-P5: wartende Figur antippen → Szene
   { const [hx, hy] = tileAt(cxp, cyp); if (window.K3WELT && K3WELT.at && hx >= 0 && hy >= 0 && hx < MW && hy < MH && K3WELT.at(hx, hy) === 'k3_hotel') { sel = null; ui.close && ui.close(); return K3WELT.tap('hotel'); } }   // HOTFIX-HOTEL: Tipp auf die Fläche der Hotel-Ruine hat Vorrang (Gebäude daneben/dahinter fangen ihn nicht ab)

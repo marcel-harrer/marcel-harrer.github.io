@@ -193,11 +193,13 @@ function aStern(s, t) {
       const m = nf * 4 + d, g = g0 + k; if (stp[m] === -stamp) continue; if (stp[m] === stamp && gS[m] <= g) continue; stp[m] = stamp; gS[m] = g; par[m] = n; push(m, g + hz(nf)); } }
   if (ziel < 0) return null; const out = []; for (let n = ziel; n >= 0; n = par[n]) out.push(n >> 2); out.reverse(); return Int32Array.from(out);
 }
-function naechste(x, y) {   // befahrbares Feld am Eingang (Tür-Feld selbst oder bis 2 Felder daneben)
+function naechste(x, y, ab) {   // befahrbares Feld am Eingang (Tür-Feld selbst oder bis 2 Felder daneben)
   if (x >= 0 && y >= 0 && x < W && y < H && typ[y * W + x]) return y * W + x;
   for (let r = 1; r <= 2; r++) { let best = -1, bd = 9; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const X = x + i, Y = y + j, d = Math.abs(i) + Math.abs(j); if (d > r || X < 0 || Y < 0 || X >= W || Y >= H || !typ[Y * W + X]) continue; const pr = d * 2 + (typ[Y * W + X] === 2 ? 1 : 0); if (pr < bd) { bd = pr; best = Y * W + X; } } if (best >= 0) return best; }
+  if (!ab && Z49) { const q = Z49(x, y); if (q) return naechste(q[0], q[1], 1); }   /* 49-FIRMA: Straße liegt an einer anderen Seite des Grundstücks */
   return -1;
 }
+const Z49 = typeof window !== 'undefined' ? (x, y) => { try { return window.SIM && SIM.zugangAb ? SIM.zugangAb(x, y) : null; } catch (e) { return null; } } : null;
 function pfad(sx, sy, tx, ty) {
   pruefe(0); const s = naechste(sx, sy), t = naechste(tx, ty); if (s < 0 || t < 0) return null;
   const kk = s * N + t; let r = cache.get(kk); if (r !== undefined) { Z.pfadCache++; cache.delete(kk); cache.set(kk, r); return r; }
