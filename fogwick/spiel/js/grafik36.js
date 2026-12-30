@@ -164,7 +164,7 @@ G36.weg = function (G, X, Y, sx, sy, GK, rq, pud, terr) {
     else if (dn < 1.6) { c = mulc(mixc(c, W_.stroh, 0.14), 1.06); if (gruppe(X, Y, 12, 0.55, 2, 4.2, 661) > 0.2) { c = mixc(wieseFarbe(X, Y), W_.stroh, 0.5); if (zeichen(px, py, k, 9, 7, 383) < 0.5) { const b = bueschel(k); if (b) c = mulc(c, b === 3 ? 0.8 : b === 2 ? 1.25 : 1.1); } h = 0.7; } } }   // Mittelstreifen mit etwas Gras
   const gp = gruppe(X, Y, 21, 0.4, 3, 6.5, 663), zx = Math.floor(X / 2.2), zy = Math.floor(Y / 2.2), ph = hash(zx, zy, 233);
   if (ph < (gp > 0.15 ? 0.2 : 0.012)) { const mx = (zx + 0.5) * 2.2, my = (zy + 0.5) * 2.2, dd = (X - mx) ** 2 + (Y - my) ** 2; if (dd < 1) { c = mulc(C.peb[(ph * 97 | 0) % 3], 0.7); h = 0.8 - dd * 0.4; G.sp = 0.12; G.sh = 14; if (k > 1) c = mulc(c, dd > 0.7 ? 0.76 : (X - mx) + (Y - my) < -0.3 ? 1.14 : 1); } }
-  if (rq < 0.54) { c = mixc(wieseFarbe(X, Y), W_.stroh, 0.35); h = 0.8; }
+  if (rq < (k === 1 ? 0.6 : k === 2 ? 0.56 : 0.54)) { c = mulc(mixc(C.dirt, C.dirt2, 0.75), 0.72); h = 0.1; }   /* 57-KANTE: Wegrand als eine durchgehende dunkle Linie */
   if (pud > 0.6) { const kk = clamp((pud - 0.6) * 5.5, 0, 1); G.wet = kk; c = mulc(c, 1 - 0.55 * kk); G.sp = 0.25 + kk * 0.85; G.sh = 20 + kk * 100; if (kk > 0.5) h = 0; }
   G.c = c; G.h = h; return G;
 };
@@ -175,7 +175,7 @@ const SWK = 3, ASP0 = SWK, ASP1 = 16 - SWK;
 function asphalt(X, Y) { return fbm(X * 0.045 + 2, Y * 0.045, 604, 2) > 0.6 ? S_.asp2 : S_.asp; }   /* 57-RUHE: glatte Fahrbahn, wenige große dunklere Flecken */
 G36.asphalt = (X, Y) => asphalt(X, Y);
 G36.linie = () => S_.linie;
-G36.strasse = function (G, X, Y, sx, sy, terr, ti, tj, t, GK) {
+G36.strasse = function (G, X, Y, sx, sy, terr, ti, tj, t, GK) {   /* 57-RUHE */
   const k = GK > 2 ? 4 : GK > 1 ? 2 : 1, px = Math.floor((X - Y) * k + 1e-4), py = Math.floor((X + Y) * 0.5 * k + 1e-4);
   const lx = X - ti * 16, ly = Y - tj * 16;
   const tE = terr(ti + 1, tj), tW = terr(ti - 1, tj), tS = terr(ti, tj + 1), tN = terr(ti, tj - 1);
@@ -189,36 +189,38 @@ G36.strasse = function (G, X, Y, sx, sy, terr, ti, tj, t, GK) {
   let curve = null;
   if (cnt === 2 && !block && !(nE && nW) && !(nN && nS)) { const cx = nE ? ASP1 : ASP0, cy = nS ? ASP1 : ASP0; curve = [cx, cy]; if (inX && inY && Math.hypot(lx - cx, ly - cy) > ASP1 - ASP0) asp = false; }
   G.sp = 0.05; G.sh = 8; G.wet = 0; G.kind = 1;
+  // 57-KANTE: liegt (x, y) auf der Fahrbahn? Daraus folgen Bordstein (innen am Gehsteig) und Rinne (außen an der Fahrbahn) als lückenlose Bänder in ganzen Punkten
+  const F_ = (x, y) => { const ax = x >= ASP0 && x < ASP1, ay = y >= ASP0 && y < ASP1; if (curve && ax && ay && Math.hypot(x - curve[0], y - curve[1]) > ASP1 - ASP0) return false; return (ax && ay) || (ay && ((x >= ASP1 && nE) || (x < ASP0 && nW))) || (ax && ((y >= ASP1 && nS) || (y < ASP0 && nN))) || (block && ((x >= ASP1 && y >= ASP1 && bSE) || (x < ASP0 && y >= ASP1 && bSW) || (x >= ASP1 && y < ASP0 && bNE) || (x < ASP0 && y < ASP0 && bNW))); };
+  const RD = (f, d) => F_(lx + d, ly) === f || F_(lx - d, ly) === f || F_(lx, ly + d) === f || F_(lx, ly - d) === f || F_(lx + d, ly + d) === f || F_(lx - d, ly - d) === f || F_(lx + d, ly - d) === f || F_(lx - d, ly + d) === f;
   if (!asp) {
-    if (curve && Math.hypot(lx - curve[0], ly - curve[1]) > 13.3 + (vnoise(X * 0.4, Y * 0.4, 634) - 0.5) * 0.8) return G36.wiese(G, X, Y, sx, sy, GK, 0, 0, terr);   // Außenkurve: Gehsteig rund, davor Wiese
+    if (curve && Math.hypot(lx - curve[0], ly - curve[1]) > 13) return G36.wiese(G, X, Y, sx, sy, GK, 0, 0, terr);   // Außenkurve: Gehsteig rund, davor Wiese
     if ((inY && ((lx >= ASP1 && tE === 3) || (lx < ASP0 && tW === 3))) || (inX && ((ly >= ASP1 && tS === 3) || (ly < ASP0 && tN === 3)))) { const n2 = fbm(X * 0.18, Y * 0.18, 231, 3); G.c = mixc(C.dirt, C.dirt2, n2 > 0.55 ? 0.75 : 0.3); G.h = 0.2; return G; }
     // Gras wächst vom Rand her auf den Gehsteig (nur wo daneben Wiese ist)
     let dA = 9; if (lx >= ASP1 && tE === 0) dA = Math.min(dA, 16 - lx); if (lx < ASP0 && tW === 0) dA = Math.min(dA, lx); if (ly >= ASP1 && tS === 0) dA = Math.min(dA, 16 - ly); if (ly < ASP0 && tN === 0) dA = Math.min(dA, ly);
-    if (dA < 2) { const rn = vnoise(X * 0.45, Y * 0.45, 631) * 1.5 + vnoise(X * 0.12, Y * 0.12, 632) * 0.9 - 0.75; if (dA < rn) { G.c = mixc(wieseFarbe(X, Y), W_.stroh, 0.36); G.h = 1; return G; } }
+    if (dA < 2.4 && gruppe(X, Y, 23, 0.32, 1.8, 3.4, 631) > 0.3) { G.c = mixc(wieseFarbe(X, Y), W_.stroh, 0.36); G.h = 1; return G; }   /* 57-KANTE: gerade Außenkante, nur ab und zu wächst ein Büschel herein */
     // Gehsteig: warme, dunklere Platten, schmale Fugen
     const a = ((X % 4) + 4) % 4, b = ((Y % 4) + 4) % 4, m = Math.min(a, b), n = hash(Math.floor(X / 4), Math.floor(Y / 4), 601);
     let c = n < 0.18 ? mulc(S_.geh, 0.9) : n > 0.82 ? S_.geh2 : mixc(S_.geh, S_.geh2, 0.4);   /* 57-RUHE: 3 Plattentöne */
     if (k > 1) { if (m < (k > 2 ? 0.25 : 0.5)) c = S_.fuge; else if (k > 2 && m < 0.5) c = mulc(c, 1.06); if (hash(Math.floor(X / 4), Math.floor(Y / 4), 612) < 0.07 && Math.abs(a - 1.2 - b * 0.45) < 0.12) c = mulc(c, 0.74); }
     else if (m < 1) c = mixc(c, S_.fuge, 0.45);
     G.c = c; G.h = 1.1; G.sp = 0.07; G.sh = 10;
-    // Randstein: helle Steine mit Stoßfugen, dunkle Kante zur Fahrbahn
-    const kx = (inY || (ly < ASP0 && nN) || (ly >= ASP1 && nS)), ky = (inX || (lx < ASP0 && nW) || (lx >= ASP1 && nE));
-    const dK = Math.min(kx ? Math.min(Math.abs(lx - ASP0 + 0.3), Math.abs(lx - ASP1 + 0.3)) : 9, ky ? Math.min(Math.abs(ly - ASP0 + 0.3), Math.abs(ly - ASP1 + 0.3)) : 9, curve ? Math.abs(Math.hypot(lx - curve[0], ly - curve[1]) - (ASP1 - ASP0) - 0.3) : 9);
-    if (dK < (k > 2 ? 0.6 : 0.5)) { const st = Math.min(kx ? ((Y % 4) + 4) % 4 : 9, ky ? ((X % 4) + 4) % 4 : 9); G.c = S_.rand; G.h = 1.35; if (k > 1) G.c = mulc(G.c, (st < 0.25 && !curve ? 0.7 : dK > 0.4 ? 0.84 : dK < 0.15 ? 1.08 : 1) ); else if (st < 1 && !curve) G.c = mulc(G.c, 0.86); }
+    if (dA < (k === 1 ? 1 : 0.5)) G.c = mulc(S_.fuge, 0.92);   // Außenkante des Gehsteigs zur Wiese: eine dunkle Linie
+    // Randstein: durchgehendes helles Band, 1 Einheit breit; fein: Oberkante heller, alle 4 Einheiten eine Stoßfuge
+    if (RD(true, 1)) { G.c = S_.rand; G.h = 1.35; if (k > 1) { const st = Math.min(F_(lx + 1, ly) || F_(lx - 1, ly) ? ((Y % 4) + 4) % 4 : 9, F_(lx, ly + 1) || F_(lx, ly - 1) ? ((X % 4) + 4) % 4 : 9); G.c = st < (k > 2 ? 0.25 : 0.5) && !curve ? mulc(S_.rand, 0.78) : RD(true, k > 2 ? 0.25 : 0.5) ? mulc(S_.rand, 1.1) : S_.rand; } }
     return G;
   }
   // Fahrbahn
   let c = asphalt(X, Y); G.h = 0; G.sp = 0.1; G.sh = 16;
   const alongX = (nE || nW) && !(nN || nS), alongY = (nN || nS) && !(nE || nW);
-  // Rinne am Randstein: schmaler dunkler Streifen
-  { const dR = Math.min(alongX || (cnt === 1 && (nE || nW)) ? Math.min(ly - ASP0, ASP1 - ly) : 9, alongY || (cnt === 1 && (nN || nS)) ? Math.min(lx - ASP0, ASP1 - lx) : 9, breitX ? (nS ? ly - ASP0 : ASP1 - ly) : 9, breitY ? (nE ? lx - ASP0 : ASP1 - lx) : 9); if (dR < (k > 2 ? 0.75 : 1)) c = mixc(c, S_.rinne, 0.5); }
+  // Rinne am Randstein: eine dunkle Linie (1 Spielpunkt), fein mit noch dunklerer Fuge direkt am Stein
+  if (RD(false, 1)) c = k > 1 && RD(false, k > 2 ? 0.25 : 0.5) ? mulc(S_.rinne, 0.62) : mixc(c, S_.rinne, k > 1 ? 0.6 : 0.85);
   // helle, abgefahrene Fahrspuren
   { const dq = alongX ? ly : alongY ? lx : -1; if (dq >= 0 && (Math.abs(dq - 5.6) < 0.9 || Math.abs(dq - 10.4) < 0.9)) c = mulc(c, 1.045); }
   // Flicken: frischer, dunkler Asphalt mit Teerfuge (rund jede 5. Kachel)
   { const fh = hash(ti, tj, 651); if (fh < 0.2 && cnt <= 2 && !curve) { const u = alongX ? lx : ly, v = alongX ? ly : lx, u0 = 2 + hash(ti, tj, 652) * 6, u1 = u0 + 4 + hash(ti, tj, 653) * 4, v0 = fh < 0.1 ? ASP0 + 0.6 : 8.4, v1 = v0 + 3.2 + hash(ti, tj, 654) * 1.2;
       if (u >= u0 && u < u1 && v >= v0 && v < v1) { const kante = u - u0 < 0.5 || u1 - u < 0.5 || v - v0 < 0.5 || v1 - v < 0.5; c = kante ? S_.teer : S_.flick; } } }
   // Risse mit Teer: dünne Linien, nur stellenweise
-  { const wo = vnoise(X * 0.035 + 9, Y * 0.035, 619); if (wo > 0.66 && Math.abs(fbm(X * 0.1, Y * 0.1, 618, 2) - 0.47) < (k > 2 ? 0.0045 : 0.009)) c = mixc(c, S_.teer, 0.6); }
+  { const wo = vnoise(X * 0.035 + 9, Y * 0.035, 619); if (wo > 0.66 && Math.abs(fbm(X * 0.1, Y * 0.1, 618, 2) - 0.47) < (k > 2 ? 0.013 : 0) && wo > 0.72) c = mixc(c, S_.teer, 0.4); }
   const line = S_.linie; let mark = 0;
   const zebra = t === 5;
   const abg = zebra || breitX || breitY || cnt >= 2 ? fbm(X * 0.3, Y * 0.3, 621, 2) : 1;   // abgefahrene Farbe
@@ -227,7 +229,7 @@ G36.strasse = function (G, X, Y, sx, sy, terr, ti, tj, t, GK) {
   // Mittellinie: ein kurzer, dünner Strich je Kachel, nur auf gerader Strecke; an Kreuzungen und Kurven keiner
   if (breitX || breitY) { const e = breitX ? (nS ? 16 - ly : ly) : (nE ? 16 - lx : lx); if (e < 0.55) mark = 0.66; }   // breite Straße: eine durchgehende Mittellinie auf der Naht
   else if (block) mark = 0;
-  else if (cnt === 2 && !curve) { const u = alongX ? lx : ly, v = alongX ? ly : lx; if (Math.abs(v - 8) < 0.5 && u >= 5.5 && u < 10.5) mark = 0.62; }
+  else if (cnt === 2 && !curve) { const u = alongX ? lx : ly, v = alongX ? ly : lx; if (v >= 7.5 && v < 8.5 && u >= 5.5 && u < 10.5) mark = 0.62; }
   else if (cnt > 2) { // Haltelinien: schmal
     if (nE && lx >= ASP1 - 1.3 && lx < ASP1 - 0.3 && ly > 8 && inY) mark = 0.7;
     if (nW && lx >= ASP0 + 0.3 && lx < ASP0 + 1.3 && ly < 8 && inY) mark = 0.7;
