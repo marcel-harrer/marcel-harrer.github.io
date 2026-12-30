@@ -993,15 +993,34 @@ function tintTile(tx, ty, col, k, cx, cy, outline) {
 
 // ---------- Effekt-Partikel (nur Darstellung) ----------
 let vparts = [], drops = [], flakes = [];   // 28-WINTER: flakes
+/* 61-RAUCH: ruhiger Rauch. Früher bis zu 5 kleine, gerasterte Tupfer je Sekunde und Schornstein an zufälliger Stelle – das flimmerte und war im HD-Bild klotzig. Jetzt steigt im festen Takt ein rundes
+   Wölkchen nach dem anderen auf derselben Bahn auf, wächst langsam und verweht. Gezeichnet wird es mit den Anzeigen (overlays), also in der Feinheit der jeweiligen Ebene (1, 2 oder 4 Punkte je Spielpunkt),
+   aus fertigen kleinen Bildern in drei nahen Grautönen – ohne Raster. Kostet je Wölkchen ein drawImage. */
+const ZUG = new Map(); function zug61(s, X, Y, dt, alle) { const k = s.tx * 16 + X + (s.ty * 16 + Y) * 65536; let e = ZUG.get(k); if (e === undefined) { if (ZUG.size > 3000) ZUG.clear(); e = ((k * 0.61803) % 1) * alle; } e -= dt; const ja = e <= 0; if (ja) { e += alle; if (e < 0) e = alle; } ZUG.set(k, e); return ja; }
+const RAU = { i: null, n: 0, t: 0, l: [], z: 0, key: '', css: [], b: new Map() };
+const RBALL = [[[0, 0, 0.78], [0.62, 0.2, 0.52], [-0.6, 0.24, 0.5], [0.16, -0.42, 0.52]], [[0, 0, 0.76], [-0.62, 0.12, 0.54], [0.58, 0.3, 0.46], [-0.2, -0.44, 0.5]], [[0, 0.04, 0.8], [0.56, -0.16, 0.5], [-0.58, 0.26, 0.48], [-0.1, -0.4, 0.48]], [[0, 0, 0.78], [-0.56, -0.14, 0.5], [0.6, 0.24, 0.5], [0.24, 0.34, 0.5]]];
+function rauchBild(R, form, g, K) { const key = g * 4096 + form * 1024 + K * 128 + R; let c = RAU.b.get(key); if (c) return c; const r0 = R / 2, n = Math.ceil(r0 * 1.2) + 1, m = n * 2 + 1; c = document.createElement('canvas'); c.width = c.height = m; c.n = n; const x = c.getContext('2d'), im = x.createImageData(m, m), D = im.data, B = RBALL[form];
+  for (let v = -n; v <= n; v++) for (let u = -n; u <= n; u++) { let in1 = 0, l = -9; for (const [a, b, q] of B) { const r = q * r0 + 0.25, dx = u - a * r0, dy = (v - b * r0) * 1.08, d = dx * dx + dy * dy; if (d > r * r) continue; in1 = 1; const h = (-dx * 0.5 - dy) / r; if (h > l) l = h; } if (!in1) continue;   /* jede Kugel des Wölkchens hat oben links Licht */
+    const t = RAU.css[g * 3 + (l > 0.4 ? 2 : l < -0.3 ? 0 : 1)], o = ((v + n) * m + u + n) * 4; D[o] = t[0]; D[o + 1] = t[1]; D[o + 2] = t[2]; D[o + 3] = 255; }
+  x.putImageData(im, 0, 0); RAU.b.set(key, c); return c; }
+function rauchMalen(cx, cy) { if (!F || !vparts.length || (window.GRAFIK36 && !G36.weltAn())) return; const am = F.amb, su = F.sun, G = [0.62, 0.6, 0.58], C = [], K = ctx === cvs0ctx ? 1 : Math.max(1, Math.round(ctx.getTransform().a));
+  for (let g = 0; g < 2; g++) for (let t = 0; t < 3; t++) { const ton = 0.25 + t * 0.25, q = (g ? 1.3 : 1.18) * (0.88 + ton * 0.24); C.push([0, 1, 2].map(k => TM[Math.min(8191, ((am[k] * 1.25 + su[k] * 0.1 + 0.012 + (am[k] * 0.24 + su[k] * 0.32 + 0.01) * ton) * G[k] * q * F.exp * 1024) | 0)] & 252)); }
+  const key = C.join(); if (key !== RAU.key) { RAU.key = key; RAU.css = C; RAU.b.clear(); }   /* Tageslicht hat sich merklich geändert: Bilder neu */
+  const ga = ctx.globalAlpha; for (const p of vparts) { if (p.k !== 'smoke' || p.fog) continue; const X = OX + p.x - p.y - cx, Y = OY + (p.x + p.y) / 2 - p.z - cy; if (X < -12 || Y < -12 || X > VW + 12 || Y > VH + 12) continue; if (p.f == null) p.f = RAU.z = (RAU.z + 1) & 3;
+    const a = p.t / p.life, al = (a < 0.08 ? 0.35 + a * 6 : 0.83 * Math.min(1, (1 - a) / 0.75)) * (p.steam ? 0.8 : 1); if (al < 0.03) continue;
+    const c = rauchBild(Math.max(3, Math.round(((p.steam ? 1.5 : 1.7) + Math.min(1, a * 1.15) * (p.steam ? 2.2 : 3.2)) * 2 * K)), p.f, p.steam ? 1 : 0, K); ctx.globalAlpha = al; ctx.drawImage(c, (Math.round(X * K) - c.n) / K, (Math.round(Y * K) - c.n) / K, c.width / K, c.height / K); } ctx.globalAlpha = ga; }
+const KEINE = [];
 function emitters(dt) {
   if (dt <= 0) return;
   const S = SIM.S, dark = F ? F.dark : 0;
-  for (const s of inst) {
+  if (RAU.i !== inst || RAU.n !== inst.length || (RAU.t += dt) > 3) { RAU.t = 0; RAU.i = inst; RAU.n = inst.length; RAU.l = inst.filter(s => s.spr.smoke.length || s.spr.steam.length || s.spr.fogE.length); }
+  const x0 = cam.x - VW * 0.4 - 40, x1 = cam.x + VW * 1.4 + 40, y0 = cam.y - VH * 0.3 - 20, y1 = cam.y + VH * 1.3 + 90;   /* 61-RAUCH: nur rund um den Ausschnitt (vorher für die ganze Stadt, bis zu 400 Teilchen) */
+  for (const s of RAU.l) { { const X = OX + (s.tx - s.ty) * 16, Y = OY + (s.tx + s.ty) * 8; if (X < x0 || X > x1 || Y < y0 || Y > y1) continue; }
     const sp = s.spr; if (!sp.smoke.length && !sp.steam.length && !sp.fogE.length || (s.isB && BORN.has(s.ref))) continue;   // BAUMOMENT: kein Rauch während des Baus
     const busy = s.isB && s.ref.inside && s.ref.inside.length;
-    for (const [X, Y, Z] of sp.smoke) if (Math.random() < dt * (busy ? 5 : 2.2)) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: 1.5, vy: -1, vz: 7, t: 0, life: 5 + Math.random() * 2, r: 2 });
-    if (!(s.ref && s.ref.t === 'hof')) for (const [X, Y, Z] of sp.steam) if (Math.random() < dt * (busy ? 3 : 1.2)) vparts.push({ k: 'smoke', x: s.tx * 16 + X + (Math.random() - 0.5) * 8, y: s.ty * 16 + Y + (Math.random() - 0.5) * 8, z: Z, vx: 0.5, vy: 0, vz: 5, t: 0, life: 3, r: 3, steam: 1 });   /* 48: der Misthaufen am Hof dampft nicht mehr wie ein Schlot */
-    for (const [X, Y, Z] of sp.fogE) if (Math.random() < dt * 2) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, vz: 2, t: 0, life: 6, r: 6, fog: 1 });
+    for (const [X, Y, Z] of sp.smoke) if (zug61(s, X, Y, dt, busy ? 0.75 : 1.15)) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: 1.5, vy: -1, vz: 6.5, t: 0, life: 5, r: 2 });   /* 61-RAUCH */
+    if (!(s.ref && s.ref.t === 'hof')) for (const [X, Y, Z] of sp.steam) if (zug61(s, X, Y, dt, busy ? 0.8 : 1.5)) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: 0.5, vy: 0, vz: 5, t: 0, life: 3.4, r: 3, steam: 1 });   /* 48: der Misthaufen am Hof dampft nicht mehr wie ein Schlot */
+    for (const [X, Y, Z] of sp.fogE) if (Math.random() < dt * 0.7 /* 61-RAUCH: vorher 2 – da stutzte die Obergrenze von 400 Teilchen den Nebel */) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, vz: 2, t: 0, life: 6, r: 6, fog: 1 });
   }
   if (window.K3FIN && K3FIN.nebel) K3FIN.nebel(vparts, dt);   // K3-P7 (K3ZUG): Nebelwand und Dampf des Abendzugs
   let nf = 0; for (const p of vparts) if (p.k === 'fly') nf++;
@@ -1364,7 +1383,7 @@ function renderIn(dt) {
   worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB, wetAmt);   // 27B-LEISTUNG: eigene Funktion (wird vom Browser zuverlässig optimiert; in der Riesen-Funktion render() lief die Schleife je nach Stand bis 10× langsamer)
   PR('world');
   if (window.BAUANTRAG && BAUANTRAG.weltAn && !(FOTOR && VIEW.foto.ohneBau) /* 34-HD */) { VOR.n = 0; vorAn(); BAUANTRAG.welt({ fR, fG, fB, KIND, DEP, W, VW, VH, cx, cy, OX, OY, F, merk: vorMerk }); } else if (VOR.n) { vorAn(); VOR.n = 0; }   /* 34-HD: gemalte Punkte für die feine Ebene merken */   // BAUANTRAG: Absteckung (Pflöcke, Band, Schild) im Licht-Bild, Häuser davor verdecken sie
-  if (window.GRAFIK36 && G36.weltAn()) {  G36.welt({ fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, MW, MH, F, LKM, FLM, FW4, FH4, merk: vorMerk, LIGHTS, vparts, toScreen }); if (false) { const n = VW * VH; let v = NAPI.g36v; if (!v || v.r.length < n) v = NAPI.g36v = { r: new Float32Array(VB.cap), g: new Float32Array(VB.cap), b: new Float32Array(VB.cap) }; v.r.set(fR.subarray(0, n)); v.g.set(fG.subarray(0, n)); v.b.set(fB.subarray(0, n)); } PR('g36'); }   /* 36-GRAFIK: Bodennebel, Kartenrand, Rauch in Welt-Punkten */
+  if (window.GRAFIK36 && G36.weltAn()) {  G36.welt({ fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, MW, MH, F, LKM, FLM, FW4, FH4, merk: vorMerk, LIGHTS, vparts: KEINE /* 61-RAUCH: malt overlays() */, toScreen }); if (false) { const n = VW * VH; let v = NAPI.g36v; if (!v || v.r.length < n) v = NAPI.g36v = { r: new Float32Array(VB.cap), g: new Float32Array(VB.cap), b: new Float32Array(VB.cap) }; v.r.set(fR.subarray(0, n)); v.g.set(fG.subarray(0, n)); v.b.set(fB.subarray(0, n)); } PR('g36'); }   /* 36-GRAFIK: Bodennebel, Kartenrand, Rauch in Welt-Punkten */
   const wlVor = NAHQ && SIM.wilma ? wilmaVor(SIM.wilma, cx, cy) : false;   /* 48-WILMA */
   vorTief(true, cx, cy);   /* 34-HD */
   // 2) Figuren (von hinten nach vorne)
@@ -1720,6 +1739,7 @@ function drawFund(cx, cy) {
   const k = W.spark; if (k) { const [sx, sy] = toScreen(k.x, k.y, 0), R = 4 + k.t * 14, a = Math.max(0, 1 - k.t / 2); ctx.globalAlpha = a; ctx.fillStyle = '#fff3b0'; for (let i = 0; i < 28; i++) { const q = i / 28 * Math.PI * 2; ctx.fillRect(Math.round(sx - cx + Math.cos(q) * R), Math.round(sy - cy + Math.sin(q) * R * 0.5), 1, 1); } ctx.globalAlpha = 1; }
 }
 function overlays(cx, cy) {
+  rauchMalen(cx, cy);   /* 61-RAUCH: unter allen Anzeigen, auch auf Fotos */
   if (window.ALBUM_SAUBER) return;   // ALBUM: Album-Foto ohne Welt-Symbole (Info-/Wunsch-Symbole, Blasen, Schilder, Raster, Auswahl)
   if (window.HOFFELD) HOFFELD.draw(ctx, toScreen, cx, cy, VW, VH, sel);   // 29-H2: Umriss der Felder eines gewählten Hofs (unter Schildern)
   drawSigns(cx, cy); drawFund(cx, cy); if (window.BAUMOMENT && BAUMOMENT.teilchen) BAUMOMENT.draw(ctx, toScreen, cx, cy, VW, VH, F ? F.dark : 0);   // BAUMOMENT
