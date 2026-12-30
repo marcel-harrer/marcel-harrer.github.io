@@ -58,7 +58,7 @@ async function machen(o) {
 const zwei = () => new Promise(r => { let f = 0; const go = () => { if (!f) { f = 1; r(); } }; requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 400); });
 // Standbild über dem Spiel, solange gerechnet wird (dahinter ändert sich die Leinwand)
 function decke() { const c = document.createElement('canvas'), g = $('game'), n = $('nah'), gl = $('nahgl'), m = $('mo-cv'), q = Math.min(2, window.devicePixelRatio || 1); c.id = 'ft-decke'; c.width = Math.round(innerWidth * q); c.height = Math.round(innerHeight * q); const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-  for (const e of [g, gl, n, m]) if (e && e.style.display !== 'none' && e.width) { x.globalAlpha = e.style.opacity === '' ? 1 : +e.style.opacity; x.drawImage(e, 0, 0, (parseFloat(e.style.width) || innerWidth) * q, (parseFloat(e.style.height) || innerHeight) * q); }
+  for (const e of [g, gl, n, m]) if (e && e.style.display !== 'none' && e.width) { x.globalAlpha = e.style.opacity === '' ? 1 : +e.style.opacity; x.drawImage(e, (e._vx || 0) * q, (e._vy || 0) * q, (parseFloat(e.style.width) || innerWidth) * q, (parseFloat(e.style.height) || innerHeight) * q); }
   c.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:auto;z-index:2'; (n && n.parentNode ? n : g).after(c); return c; }
 
 // ---------- Gezeichnete Symbole (Pixelbilder) ----------

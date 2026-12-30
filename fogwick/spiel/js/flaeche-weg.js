@@ -94,7 +94,7 @@ function commit() { const tp = tool(); if (!P.a || !hat(tp)) return; ausf(rechne
 function set(a, b) { P.a = a.slice(); P.b = (b || a).slice(); P.sel = null; P.r = rechne(tool(), P.a, P.b); leiste(); }
 
 // ---------- Eingabe ----------
-const tileAt = (cx, cy) => { const v = G.view, r = $('game').getBoundingClientRect(), sx = (cx - r.left) * v.VW / r.width + v.cam.x - v.OX, sy = (cy - r.top) * v.VH / r.height + v.cam.y - v.OY; return [Math.max(0, Math.min(SIM.MW - 1, Math.floor((sy + sx / 2) / 16))), Math.max(0, Math.min(SIM.MH - 1, Math.floor((sy - sx / 2) / 16)))]; };
+const tileAt = (cx, cy) => { const v = G.view, sx = cx / v.SCALE + v.cam.x - v.OX, sy = cy / v.SCALE + v.cam.y - v.OY; return [Math.max(0, Math.min(SIM.MW - 1, Math.floor((sy + sx / 2) / 16))), Math.max(0, Math.min(SIM.MH - 1, Math.floor((sy - sx / 2) / 16)))]; };
 const offen = tp => eing(tp) ? !!(window.PLAN && PLAN.start) : !!P.a, merk = tp => eing(tp) ? [PLAN.start, PLAN.cur, PLAN.sel] : [P.a, P.b, P.sel];
 const zeig = (tp, a, b, sel) => { if (eing(tp)) { if (a) PLAN.ziehen(a, b, sel); else PLAN.leer(); leiste(); return; } P.a = a; P.b = b; P.sel = sel || null; neu(); leiste(); };
 addEventListener('pointerdown', e => { const tp = tool(); if (!(hat(tp) || eing(tp)) || e.target.id !== 'game' || (e.button && e.button !== 0)) return; live = true;
