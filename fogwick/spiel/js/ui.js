@@ -2066,7 +2066,6 @@ try {
     if (o.kunden != null) s.push(L('Kunden ' + o.kunden + ' (gestern ' + o.kundenY + ')', 'Customers ' + o.kunden + ' (yesterday ' + o.kundenY + ')'));
     if (o.ausl != null) s.push(L('Auslastung ', 'Utilization ') + o.ausl + '\u00a0%');
     if (!deko && o.upS > 0 && o.inS > 0) s.push(L('Unterhalt ', 'Upkeep ') + fS(-o.upS) + '/s');
-    if (home && o.cap) s.push(L('Bewohner ', 'Residents ') + o.bew + '/' + o.cap);
     if (deko && o.anz) s.push(L('Anziehung +', 'Appeal +') + (+o.anz).toLocaleString(loc()) + ' · ' + L(o.rad + ' Felder', o.rad + ' tiles'));
     if (o.zu) s.unshift(L('Steht still', 'Not running'));
     if (o.firma) s.push(L('mit Firma', 'incl. company'));

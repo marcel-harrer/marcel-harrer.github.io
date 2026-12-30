@@ -9,11 +9,14 @@ const $ = id => document.getElementById(id), en = () => window.LANG === 'en' || 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const safe = (f, d) => { try { return f(); } catch (e) { return d; } };
 const PC = () => matchMedia('(pointer: fine)').matches && innerWidth >= 1024, an = () => !PC();
-let voll = false, bid = 0, tipT = -1e9, tauf = 0, iv = 0;
+let voll = false, bid = 0, tipT = -1e9, tauf = 0, karteT = 0, iv = 0;
 
 // Kommt der Aufruf von einem Tipp auf die Karte (oder auf die kleine Auswahl „Was meinst du?“)?
 addEventListener('pointerup', e => { const t = e.target; if (t && (t.id === 'game' || (t.closest && t.closest('#tippwahl')))) tipT = performance.now(); }, true);
 addEventListener('click', e => { const t = e.target; if (t && t.closest && t.closest('#tippwahl')) tipT = performance.now(); }, true);
+
+// Der Finger-Tipp, der das Fenster öffnet, löst danach noch einen „click“ an derselben Stelle aus – der darf nicht gleich X, „Mehr“ oder „Chef aussuchen“ treffen
+addEventListener('click', e => { if (e.isTrusted && karteT && performance.now() - karteT < 450 && e.target && e.target.closest && e.target.closest('#sheet.g49')) { e.stopPropagation(); e.preventDefault(); } }, true);
 
 // Lern-Hinweise und Story-Schritte, die einen Knopf in der Karte meinen → gleich voll öffnen
 function braucht(b) { const d = SIM.DB(b) || {}, k = safe(() => LERN.current, '') || '', id = typeof k === 'string' ? k : k.id;
@@ -67,9 +70,9 @@ function css() { if ($('g49-css')) return; const s = document.createElement('sty
     + '@media (orientation:landscape){body.ksheet:has(#sheet.g49:not([hidden])) #goal{max-width:calc(100vw - 420px)!important}}';
   document.head.appendChild(s); }
 
-function oben() { let t = 96; for (const id of ['goal']) { const e = $(id); if (e && !e.hidden && e.getClientRects().length) t = Math.max(t, e.getBoundingClientRect().bottom); }   // freie Kante unter Aufgabe, Lupe, Glocke
+function oben(roh) { let t = 96; for (const id of ['goal']) { const e = $(id); if (e && !e.hidden && e.getClientRects().length) t = Math.max(t, e.getBoundingClientRect().bottom); }   // freie Kante unter Aufgabe, Lupe, Glocke
   const B = safe(() => LRAIL.base(), null); if (B) t = Math.max(t, B.T + 50 + (['nw-bell', 'mo-gzb', 'k2fb'].some(i => { const e = $(i); return e && !e.hidden && e.getClientRects().length && getComputedStyle(e).display !== 'none'; }) ? (LRAIL.STEP || 60) : 0));
-  return Math.min(t + 8, Math.max(100, innerHeight - 400)); }
+  return roh ? t + 8 : Math.min(t + 8, Math.max(100, innerHeight - 340)); }
 
 function zeile(b) { const s = $('sheet'); if (!s || !s.classList.contains('g49')) return; const z = s.querySelector(':scope>.g49z'), a = s.querySelector(':scope>.g49a'); if (!z || !a) return; const q = zustand(b);
   const h = '<i class="a ' + q.c + '"></i><span class="t">' + esc(q.t || '') + '</span><span class="p">' + plusH(b) + '</span>'; const m = z.querySelector('.in'); if (m._h !== h) { m._h = h; m.innerHTML = h; }
@@ -89,7 +92,7 @@ function griff(g) { let y0 = null, zog = false;
 
 function nach(b, refresh) { const s = $('sheet'); if (!s) return; if (!an()) { if (s.classList.contains('g49')) s.classList.remove('g49', 'g49k', 'g49v', 'g49w'); return; }
   if (refresh && s.querySelector(':scope>.g49z')) return zeile(b);
-  css(); tauf = performance.now(); const karte = tauf - tipT < 700; tipT = -1e9;
+  css(); tauf = performance.now(); const karte = tauf - tipT < 700; tipT = -1e9; karteT = karte ? tauf : 0;
   const weiter = iv && bid; voll = braucht(b) ? true : weiter ? voll : !karte; bid = b.id;   // offenes Fenster: Tipp aufs nächste Haus tauscht nur den Inhalt
   const g = document.createElement('button'); g.type = 'button'; g.className = 'g49g'; g.innerHTML = '<i></i>'; griff(g); s.insertBefore(g, s.firstChild);
   const z = document.createElement('div'); z.className = 'g49z'; z.innerHTML = '<span class="in" style="display:contents"></span><button type="button" class="ghost">' + esc(L('Mehr', 'More')) + '</button>'; z.querySelector('button').onclick = e => { e.stopPropagation(); if (e.isTrusted && performance.now() - tauf < 350) return; um(true); };
