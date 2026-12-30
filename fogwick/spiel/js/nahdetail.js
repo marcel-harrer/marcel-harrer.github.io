@@ -327,7 +327,7 @@ function pools(VW, VH, fw) {
 }
 // 31-PERF: Zwischenspeicher der feinen Welt (Bildschirm-Raster): BASE = fertige Punkte, LC/LA = beleuchtete Farbe je feinem Punkt (vor Abgleich/Nebel/Tonwert) + deckend?,
 // SC = Vergleichswert S je normalem Punkt, LV = 0 ungültig / 1 gültig / 2 leer, QR/QG/QB/QM = normales Bild und Masken bei der letzten Fertigstellung, NG/BG = Nebel-/Leucht-Gitter dazu (34-HD TEMPO: ungeänderte Punkte kosten nur noch 4 Vergleiche)
-let BASE = new Uint32Array(0), LC = new Float32Array(0), LA = new Uint8Array(0), SC = new Float32Array(0), LV = new Uint8Array(0), QR = new Float32Array(0), QG = QR, QB = QR, QM = new Uint8Array(0), QS = new Uint32Array(0), QV = new Uint8Array(0), QZ = new Uint8Array(0), NG = new Float32Array(0), BG = new Uint8Array(0), BD = new Uint8Array(0), cW = -1, cH = -1, cCX = 0, cCY = 0, cLK = '', cFK = '', cOk = false;
+let BASE = new Uint32Array(0), LC = new Float32Array(0), LA = new Uint8Array(0), SC = new Float32Array(0), LV = new Uint8Array(0), QR = new Float32Array(0), QG = QR, QB = QR, QM = new Uint8Array(0), QS = new Uint32Array(0), QV = new Uint8Array(0), QZ = new Uint8Array(0), NG = new Float32Array(0), BG = new Uint8Array(0), BD = new Uint8Array(0), cW = -1, cH = -1, cCX = 0, cCY = 0, cLK = '', cFK = '', cOk = false, cSV = -1;
 const NW = {};
 function cacheBufs(VW, VH) {
   if (VW === cW && VH === cH) return; cW = VW; cH = VH; cOk = false; const n = VW * VH, no = n * K * K;
@@ -340,6 +340,8 @@ function shiftBuf(a, w, h, ch, dx, dy) {   // neu[y][x] = alt[y + dy][x + dx]
 }
 function shiftAll(VW, VH, dx, dy) {
   const OW = VW * K, OH = VH * K; shiftBuf(LC, OW, OH, 3, dx * K, dy * K); shiftBuf(LA, OW, OH, 1, dx * K, dy * K); shiftBuf(SC, VW, VH, 3, dx, dy); shiftBuf(LV, VW, VH, 1, dx, dy);
+  /* 58-TEMPO: beim Schieben auch die FERTIGEN Punkte mitnehmen (vorher wurde das ganze feine Bild bei jedem Schritt neu gerechnet); neu ist nur der Rand und was sich bewegt */
+  shiftBuf(BASE, OW, OH, 1, dx * K, dy * K); shiftBuf(QR, VW, VH, 1, dx, dy); shiftBuf(QG, VW, VH, 1, dx, dy); shiftBuf(QB, VW, VH, 1, dx, dy); shiftBuf(QM, VW, VH, 1, dx, dy); shiftBuf(QS, VW, VH, 1, dx, dy); shiftBuf(QV, VW, VH, 1, dx, dy); shiftBuf(QZ, VW, VH, 1, dx, dy); shiftBuf(FV, VW, VH, 5, dx, dy);
   if (dx > 0) for (let y = 0; y < VH; y++) LV.fill(0, y * VW + VW - dx, y * VW + VW); else if (dx < 0) for (let y = 0; y < VH; y++) LV.fill(0, y * VW, y * VW - dx);
   if (dy > 0) LV.fill(0, (VH - dy) * VW, VH * VW); else if (dy < 0) LV.fill(0, 0, -dy * VW);
 }
@@ -381,6 +383,13 @@ function fein4(c, i, x, wx, wy, ly, lx, f0, OW, W, shv, A0, Lr, Lg, Lb, sky, sd,
     LA[fi] = 1; const f3 = fi * 3; LC[f3] = r; LC[f3 + 1] = g2; LC[f3 + 2] = b; }
 }
 let CDK = new Uint8Array(0);
+function gitterSchieb(fw, fh, dx, dy) {   /* 58-TEMPO: Nebel-/Leucht-Gitter liegt fest in der Welt: mit der Kamera weiterrücken, neue Randfelder als geändert merken */
+  if (Math.abs(dx) >= fw || Math.abs(dy) >= fh) { BG.fill(255); NG.fill(-1); return; } shiftBuf(NG, fw, fh, 4, dx, dy); shiftBuf(BG, fw, fh, 4, dx, dy); const weg = (x0, y0, x1, y1) => { for (let y = y0; y < y1; y++) { NG.fill(-1, (y * fw + x0) * 4, (y * fw + x1) * 4); BG.fill(255, (y * fw + x0) * 4, (y * fw + x1) * 4); } };
+  if (dx > 0) weg(fw - dx, 0, fw, fh); else if (dx < 0) weg(0, 0, -dx, fh); if (dy > 0) weg(0, fh - dy, fw, fh); else if (dy < 0) weg(0, 0, fw, -dy); }
+/* 58-TEMPO: Die Randabdunkelung hängt am Bildschirm, nicht an der Welt. Sie liegt darum nicht mehr in jedem Punkt, sondern als eine Lage über dem feinen Bild (nur wo es deckt). */
+const RD = { cv: null, key: '' }; function rand(vk, ex) { const TM = P.TM, q = 0.28 * ex * 1024, k = (1 - TM[(q * (1 - vk * 0.5)) | 0] / TM[q | 0]) * 2, key = outW + ',' + outH + ',' + k.toFixed(3); if (RD.key === key) return RD.cv; RD.key = key; const c = RD.cv || (RD.cv = document.createElement('canvas')), n = 48, im = new ImageData(n, n), s = document.createElement('canvas'); s.width = s.height = n; if (c.width !== outW) c.width = outW; if (c.height !== outH) c.height = outH;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = (x + 0.5) / n - 0.5, b = (y + 0.5) / n - 0.5; im.data[(y * n + x) * 4 + 3] = 255 * k * (a * a + b * b) + 0.5; } s.getContext('2d').putImageData(im, 0, 0); const x = c.getContext('2d'); x.clearRect(0, 0, outW, outH); x.imageSmoothingEnabled = true; x.drawImage(s, 0, 0, outW, outH); return c; }
+let DX4 = 0, DY4 = 0;   /* Raster-Punkte (Dithering) fest in der Welt */
 function gitter(voll, fogD, bd, fw, fh, leucht) {
   const n = fw * fh; if (NG.length < n * 4) { const m = Math.ceil(n * 1.3); NG = new Float32Array(m * 4); BG = new Uint8Array(m * 4); BD = new Uint8Array(m); CDK = new Uint8Array(m); voll = true; }
   if (voll) { NG.set(fogD.subarray(0, n * 4)); if (leucht) BG.set(bd.subarray(0, n * 4)); BD.fill(1, 0, n); return; }
@@ -400,7 +409,7 @@ function nahWorld(fullF) {
   const OW = VW * K, fw4 = fw * 4, vtw = vtW, B = Q.B, merk = !FO; let nL = 0, nF = 0;
   for (let y = ya; y < yb; y++) { if (SWRV) swv = (SWRV[y - 1] + SWRV[y] + SWRV[y + 1]) & 255;   /* 36-GRAFIK: Stand der Nebel-Zeilen (nur neu gerechnete Bänder werden fein nachgezogen) */
     const fy = (y + offy) / 4, fy0 = fy | 0, ty = fy - fy0, vy = y / VH - 0.5, r0 = fy0 * fw4, r1 = r0 + fw4, bdr = fy0 * fw; let zeile = false;   // Nebelzeile erst rechnen, wenn in der Zeile etwas neu ist
-    const vbase = (1 - vy * vy * vk) * ex, vkx = vk * ex, wy = y + cy, crow = ((wy >> 6) - vtB) * vtw - vtA, ly = (wy & 63) * K, wrow = wy * W + cx, o0 = y * VW, oy = y * K, ocD = yc * VW, flD = yc * K * OW;
+    const vbase = FO ? (1 - vy * vy * vk) * ex : ex, vkx = FO ? vk * ex : 0 /* 58-TEMPO: Rand siehe rand() */, wy = y + cy, crow = ((wy >> 6) - vtB) * vtw - vtA, ly = (wy & 63) * K, wrow = wy * W + cx, o0 = y * VW, oy = y * K, ocD = yc * VW, flD = yc * K * OW;
     let bfy = 0, by0 = 0, by1 = 0; if (bgain) { const v = (y + offy + (P.g36bl ? 0 : 2) /* 36-GRAFIK */) / 4 - 0.5; by0 = Math.max(0, Math.min(fh - 1, Math.floor(v))); by1 = Math.min(fh - 1, by0 + 1); bfy = Math.max(0, Math.min(1, v - by0)); }
     let c = null, neu = true;
     for (let x = 0; x < VW; x++) {
@@ -470,7 +479,7 @@ function nahWorld(fullF) {
         if (swk) { if (G36.swFein(o, x + (sx2 + 0.5) * KI, y + (sy2 + 0.5) * KI, VW, VH)) { const e = 1 - (1 - MX[3]) * swf; r = r * e + MX[0] * swf; gg = gg * e + MX[1] * swf; b = b * e + MX[2] * swf; } if (fdG) { r += (fcrG - r) * fdG; gg += (fcgG - gg) * fdG; b += (fcbG - b) * fdG; } }
         else if (fd) { r += (fcr - r) * fd; gg += (fcg - gg) * fd; b += (fcb - b) * fd; }
         r *= vig; gg *= vig; b *= vb;
-        const X2 = x * K + sx2, Y2 = oy + sy2, dth = BAY[((Y2 & 3) << 2) | (X2 & 3)];
+        const X2 = x * K + sx2, Y2 = oy + sy2, dth = BAY[(((Y2 + DY4) & 3) << 2) | ((X2 + DX4) & 3)];
         let ri = (r * 1024) | 0, gi = (gg * 1024) | 0, bi = (b * 1024) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi > 8191) bi = 8191; else if (bi < 0) bi = 0;
         let R = (TM[ri] + dth + blr) | 0, G2 = (TM[gi] + dth + blg) | 0, Bq = (TM[bi] + dth + blb) | 0; if (R > 255) R = 255; if (G2 > 255) G2 = 255; if (Bq > 255) Bq = 255;
         B[fi] = ((ca << 24) | (Bq << 16) | (G2 << 8) | R) >>> 0;
@@ -521,7 +530,9 @@ function compose(real) {
   if (!fullL && moved) { const dx = cx - cCX, dy = cy - cCY; if (Math.abs(dx) * 3 < VW && Math.abs(dy) * 3 < VH) shiftAll(VW, VH, dx, dy); else fullL = true; if (!fullL && LI.p >= 0) LI.p = Math.max(0, LI.p - dy); }
   if (!fullL && !alt0) { const d = lichtWeg(cur, LI.alt); if (d > 0.06) fullL = true; else { if (LI.p < 0 && d > 0.004) { LI.p = 0; LI.st = cur; } if (LI.p >= 0) { const y1 = Math.min(VH, LI.p + Math.ceil(VH / (d > 0.03 ? 4 : 12))); LV.fill(0, LI.p * VW, y1 * VW); LI.p = y1; if (y1 >= VH) { LI.p = -1; LI.alt = LI.st; } } } }
   if (fullL) { LI.alt = cur; LI.p = -1; }
-  const fk = ex + ',' + night + ',' + bgain + ',' + offx + ',' + offy, fullF = fullL || moved || fk !== cFK;
+  const sv = P.swb ? G36.sw.v : -1, fk = ex + ',' + night + ',' + bgain, fullF = fullL || fk !== cFK; DX4 = FO ? 0 : (cx * K) & 3; DY4 = FO ? 0 : (cy * K) & 3;
+  if (!fullF && moved) { const gx = (cx >> 2) - (cCX >> 2), gy = (cy >> 2) - (cCY >> 2); if (gx || gy) gitterSchieb(fw, fh, gx, gy);
+    if (P.swb) { const V = G36.sw.rv, u = sv === cSV ? 0 : 1; for (let y = 0; y < VH; y++) QV.fill(((V[y - 1] + V[y] + V[y + 1]) & 255) ^ u, y * VW, y * VW + VW); } } cSV = sv;   /* Schwaden nur mitverschoben (gleicher Inhalt): Zeilen-Stand übernehmen; ist er weitergezogen, alle Nebel-Punkte neu */   /* 58-TEMPO */
   if (fullL) LV.fill(0, 0, VW * VH);
   { for (const c of VT) if (c) { c.an = FO ? !!c.t0 : !!c.zs; c.dv = c.cv !== c.v; const age = FO ? 1e9 : t - c.zs, ca = !c.an || age >= 120 ? 255 : Math.max(8, (age / 120 * 255) | 0); c.da = c.ca !== ca; c.ca = ca; } }   // da = Kachel blendet gerade ein
   if (!FO) gitter(fullF, fogD, bd, fw, fh, bgain > 0);
@@ -537,7 +548,7 @@ function compose(real) {
   if (FO) cOk = false; else out.set(BASE.subarray(0, outW * outH));
   // 4) Gärten, Autos, Figuren – von hinten nach vorn
   folge(cx, cy); malAlle(cx, cy);   /* 46-REIHE */
-  g.putImageData(img, 0, 0);
+  g.putImageData(img, 0, 0); if (!FO) { g.globalCompositeOperation = 'source-atop'; g.drawImage(rand(vk, ex), 0, 0); g.globalCompositeOperation = 'source-over'; }
   g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = false; try { P.overlay(g); } catch (er) { /* Anzeigen bleiben dann im normalen Bild */ } g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
   return true;
 }
@@ -555,7 +566,7 @@ function put(idx, o, X2, Y2, r, gg, b, a, fog) {
   const f5 = o * 5, fd = FV[f5], vig = FV[f5 + 4], TM = P.TM;
   if (fog && fd) { r += (FV[f5 + 1] - r) * fd; gg += (FV[f5 + 2] - gg) * fd; b += (FV[f5 + 3] - b) * fd; }
   r *= vig; gg *= vig; b *= vig * (1 + P.F.dark * 0.05);
-  const dth = P.BAY[((Y2 & 3) << 2) | (X2 & 3)];
+  const dth = P.BAY[(((Y2 + DY4) & 3) << 2) | ((X2 + DX4) & 3)];
   let ri = (r * 1024) | 0, gi = (gg * 1024) | 0, bi = (b * 1024) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi > 8191) bi = 8191; else if (bi < 0) bi = 0;
   let R = (TM[ri] + dth) | 0, G2 = (TM[gi] + dth) | 0, B = (TM[bi] + dth) | 0; if (R > 255) R = 255; if (G2 > 255) G2 = 255; if (B > 255) B = 255;
   if (a < 250) { const d = out[idx], da = d >>> 24; if (da) { const k = a / 255, k1 = 1 - k; R = (R * k + (d & 255) * k1) | 0; G2 = (G2 * k + ((d >> 8) & 255) * k1) | 0; B = (B * k + ((d >> 16) & 255) * k1) | 0; a = da > a ? da : a; } }

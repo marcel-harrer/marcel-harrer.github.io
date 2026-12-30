@@ -628,8 +628,9 @@ const BK = { ms: 0.004 };
 // fn(ms) → true = noch nicht fertig. key: gleiche Aufgabe nicht doppelt einreihen.
 const IDLEQ = []; const IDLEK = new Set();
 function runIdle(ts0) { if (!IDLEQ.length) return; const t0 = performance.now(), lim = Math.max(2, Math.min(6, 30 - (t0 - ts0))); let n = 0;
-  while (IDLEQ.length && (!n || performance.now() - t0 < lim)) { const e = IDLEQ.shift(); n++; let more = false; try { more = e.fn(Math.max(1, lim - (performance.now() - t0))) === true; } catch (er) { console.warn('VIEW.idle', er); }
-    if (more) IDLEQ.push(e); else if (e.k) IDLEK.delete(e.k); } }
+  let sp = null;   /* 58-TEMPO: fn → 2 = „diesmal nichts, nächstes Bild wieder“ (vorher drehte die Schleife leer, bis die Zeit um war: 2–6 ms je Bild) */
+  while (IDLEQ.length && (!n || performance.now() - t0 < lim)) { const e = IDLEQ.shift(); n++; let more = false; try { more = e.fn(Math.max(1, lim - (performance.now() - t0))); } catch (er) { console.warn('VIEW.idle', er); }
+    if (more === true) IDLEQ.push(e); else if (more === 2) (sp || (sp = [])).push(e); else if (e.k) IDLEK.delete(e.k); } if (sp) IDLEQ.push(...sp); }
 /* 45-VORLADEN: neu gebackener Boden im Bild blendet wolkig ein (statt Kachel-Kanten); während des Backens steht dort der schlichte Boden */
 const BL45 = [];
 function blende45(cx, cy, F) { const t = performance.now(); for (let n = BL45.length - 1; n >= 0; n--) { const e = BL45[n], r = e.r, alt = e.t ? t - e.t : 0; if (alt > 420 || t - e.a > 6000) { BL45.splice(n, 1); continue; }
@@ -1185,6 +1186,7 @@ function lichtWerte() { const amb = F.amb, sun = F.sun, g = F.spiegel; return [a
 function mitBild(w, h, r, g, b, nof, fn) { const a = [VW, VH, fR, fG, fB, NOF, SZq, NAHQ]; VW = w; VH = h; fR = r; fG = g; fB = b; NOF = nof; SZq = null; NAHQ = null; try { return fn(); } finally { [VW, VH, fR, fG, fB, NOF, SZq, NAHQ] = a; } }
 const miSicht = () => { const cx = Math.floor(cam.x), cy = Math.floor(cam.y); return [Math.max(0, cx), Math.max(0, cy), Math.min(W, cx + VW), Math.min(H, cy + VH)]; };
 const miIn = (R, V, p) => !!R && Math.max(0, V[0] - p) >= R[0] && Math.max(0, V[1] - p) >= R[1] && Math.min(W & ~3, V[2] + p) <= R[2] && Math.min(H & ~3, V[3] + p) <= R[3];
+function miFrei() { MI.v = MI.b = MI.job = MI.bew = MI.du = MI.w = MI.wf = MI.wj = MI.st = MI.vb = MI.nv = null; }
 function miWork(ms) {
   const t0 = performance.now(), V = miSicht(), sig = F.ver + '|' + bakeVer + '|' + dlKey + '|' + (LIFT ? Math.floor(t0 / 250) : '') + '|' + (SIM.S.ring || 0); let j = MI.job; const v = MI.v;
   if (j && !miIn(j.R, V, 0) && !miIn(v && v.R, V, 0)) j = MI.job = null;   /* Ausschnitt ist schon ganz woanders */
@@ -1207,10 +1209,10 @@ function miWork(ms) {
         if (bl) { const l = q + g + b; if (l > bth) { const k = Math.min(1, (l - bth) * 0.35) * 49.5, i = (br + ((x0 + x) >> 2)) * 4, z = g * k; if (z >= BD[i + 1]) { BD[i] = Math.min(255, q * k); BD[i + 1] = Math.min(255, z); BD[i + 2] = Math.min(255, b * k); BD[i + 3] = 255; } } }
         let ri = (q * ex) | 0, gi = (g * ex) | 0, bi = (b * bn * ex) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi > 8191) bi = 8191; else if (bi < 0) bi = 0; const dO = (dy | ((x0 + x) & 3)) << 13; D[o] = 0xff000000 | (TMD[dO + bi] << 16) | (TMD[dO + gi] << 8) | TMD[dO + ri]; } }
     j.b.x.putImageData(MI.im, x0 - j.R[0], y0 - j.R[1], 0, 0, w, h); j.y += h; if (performance.now() - t0 > ms) break; }
-  if (j.k >= j.L.length) { const b = j.b; b.bc.width = b.bi.width; b.bc.height = b.bi.height; b.bx.putImageData(b.bi, 0, 0); b.sig = j.sig; b.Tm = j.Tm; b.dk = j.dk; MI.b = MI.v; MI.v = b; MI.job = null; }
+  if (j.k >= j.L.length) { const b = j.b; b.bc.width = b.bi.width; b.bc.height = b.bi.height; b.bx.putImageData(b.bi, 0, 0); b.sig = j.sig; b.Tm = j.Tm; b.dk = j.dk; b.nr = MI.nr = (MI.nr || 0) + 1; MI.b = MI.v; MI.v = b; MI.job = null; }
 }
 // Bewegtes: gleiche Funktionen wie nah, gerechnet nur in 8 × 8-Feldern unter Figuren und Fahrzeugen
-function miBew(cx, cy) {
+function miBew(cx, cy, st) {
   const vw = VW, vh = VH, n = vw * vh; let B = MI.bew; if (!B) { const c = A.cv(vw, vh); B = MI.bew = { cv: c, x: c.getContext('2d'), cap: 0, T: [] }; }
   if (B.cap < n) { const m = B.cap = Math.ceil(n * 1.15); for (const k of ['r', 'g', 'b', 'sr', 'sg', 'sb']) B[k] = new Float32Array(m); B.nof = new Uint8Array(m); B.px = new ArrayBuffer(m * 4); B.vw = 0; }
   const P32 = new Uint32Array(B.px, 0, n); if (B.vw !== vw || B.vh !== vh) { B.vw = vw; B.vh = vh; B.im = new ImageData(new Uint8ClampedArray(B.px, 0, n * 4), vw, vh); if (B.cv.width !== vw || B.cv.height !== vh) { B.cv.width = vw; B.cv.height = vh; } P32.fill(0); B.T = []; }
@@ -1226,47 +1228,68 @@ function miBew(cx, cy) {
     for (let q = 0; q < T.length; q += 4) for (let y = T[q + 1]; y < T[q + 3]; y++) { const p = y * vw + T[q], e = y * vw + T[q + 2]; B.sr.set(B.r.subarray(p, e), p); B.sg.set(B.g.subarray(p, e), p); B.sb.set(B.b.subarray(p, e), p); }
     if (rauch) G36.welt({ fR, fG, fB, NOF, KIND, DEP, W, H, VW, VH, cx, cy, OX, OY, F, vparts, toScreen });   /* Schornstein-Rauch wie nah, unter Figuren und Autos */
     B.n = malt.length; for (const o of malt) { if (o.art === 2) drawChar(o.e, cx, cy); else if (o.art === 0) drawSpriteFast(o.sp, o.bx, o.by, cx, cy, o.occ); else drawSpriteLit(o.sp, o.bx, o.by, o.alpha, cx, cy, o.occ); } });
-  const r = B.r, g = B.g, b = B.b, sr = B.sr, sg = B.sg, sb = B.sb;
+  const r = B.r, g = B.g, b = B.b, sr = B.sr, sg = B.sg, sb = B.sb, du = MI.du && MI.du.da, DP = du && du.im.data, sa = st / 255, v = MI.v, blS = window.GQ && GQ.bloom != null ? GQ.bloom : 2, LB = v && blS > 0 ? v.bi.data : null, bx4 = v ? v.R[0] >> 2 : 0, by4 = v ? v.R[1] >> 2 : 0, bw = v ? v.bi.width : 0, bh = v ? v.bi.height : 0, sb1 = st * (0.32 + F.dark * 0.22 + (blS > 1 ? 0.18 + F.dark * 0.12 : 0)), vigK = miVigK();
   for (let q = 0; q < T.length; q += 4) for (let y = T[q + 1]; y < T[q + 3]; y++) { const dy = ((y + cy) & 3) << 2; for (let o = y * vw + T[q], x = T[q] + cx, e = y * vw + T[q + 2]; o < e; o++, x++) { if (r[o] === sr[o] && g[o] === sg[o] && b[o] === sb[o]) continue;
-    let ri = (r[o] * ex) | 0, gi = (g[o] * ex) | 0, bi = (b[o] * bn * ex) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi > 8191) bi = 8191; else if (bi < 0) bi = 0; const dO = (dy | (x & 3)) << 13; P32[o] = 0xff000000 | (TMD[dO + bi] << 16) | (TMD[dO + gi] << 8) | TMD[dO + ri]; } }
-  B.x.putImageData(B.im, 0, 0); B.cx = cx; B.cy = cy;
+    let ri = (r[o] * ex) | 0, gi = (g[o] * ex) | 0, bi = (b[o] * bn * ex) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi > 8191) bi = 8191; else if (bi < 0) bi = 0; const dO = (dy | (x & 3)) << 13;
+    /* 58-TEMPO: Dunst, Lampenschein und Randabdunkelung gleich je Punkt – so muss die Grafik darüber nicht für jedes Bild neu gemischt werden */
+    let q0 = TMD[dO + ri], q1 = TMD[dO + gi], q2 = TMD[dO + bi]; if (st > 0.01) { if (du) { const u = (x >> 2) - du.ox, w = ((y + cy) >> 2) - du.oy; if (u >= 0 && w >= 0 && u < du.w && w < du.h) { const m = (w * du.w + u) * 4, al = DP[m + 3] * sa; q0 += (DP[m] - q0) * al; q1 += (DP[m + 1] - q1) * al; q2 += (DP[m + 2] - q2) * al; } }
+      if (LB) { const u = (x >> 2) - bx4, w = ((y + cy) >> 2) - by4; if (u >= 0 && w >= 0 && u < bw && w < bh) { const m = (w * bw + u) * 4; if (LB[m + 3]) { q0 += LB[m] * sb1; q1 += LB[m + 1] * sb1; q2 += LB[m + 2] * sb1; } } }
+      const vx = (x - cx + 0.5) / vw - 0.5, vy = (y + 0.5) / vh - 0.5, vk = 1 - st * vigK * (vx * vx + vy * vy); q0 *= vk; q1 *= vk; q2 *= vk; if (q0 > 255) q0 = 255; if (q1 > 255) q1 = 255; if (q2 > 255) q2 = 255; }
+    P32[o] = 0xff000000 | (q2 << 16) | (q1 << 8) | (q0 | 0); } }
+  B.x.putImageData(B.im, 0, 0); const nv = T.length && window.GRAFIK36 && G36.nebelAktiv && MI.nv; if (nv) { B.x.globalCompositeOperation = 'source-atop'; B.x.imageSmoothingEnabled = true; B.x.drawImage(nv, -cx, -cy, FW4 * 4, FH4 * 4); B.x.globalCompositeOperation = 'source-over'; } B.cx = cx; B.cy = cy;
 }
 // Dunst wie nah (fogPass), als kleines Bild (4 Welt-Punkte je Punkt), in Streifen über mehrere Bilder
 function miDunst(cx, cy) {
-  let D = MI.du; const w = Math.ceil(VW / 4) + 14, h = Math.ceil(VH / 4) + 14, ox = (cx >> 2) - 6, oy = (cy >> 2) - 6, da = D && D.da, paßt = da && (cx >> 2) >= da.ox && (cy >> 2) >= da.oy && (cx + VW) >> 2 < da.ox + da.w - 1 && (cy + VH) >> 2 < da.oy + da.h - 1;
+  let D = MI.du; const vR = MI.v && miIn(MI.v.R, miSicht(), 0) ? MI.v.R : null, da = D && D.da, da0 = da && (cx >> 2) >= da.ox && (cy >> 2) >= da.oy && (cx + VW) >> 2 < da.ox + da.w - 1 && (cy + VH) >> 2 < da.oy + da.h - 1;
+  /* 58-TEMPO: Dunst so groß wie das Bodenbild samt Rand (erst nur der Ausschnitt, damit sofort etwas da ist) */ const gr = da0 && vR, w = gr ? Math.max(Math.ceil(VW / 4) + 4, (vR[2] - vR[0]) / 4 + 2) : Math.ceil(VW / 4) + 14, h = gr ? Math.max(Math.ceil(VH / 4) + 4, (vR[3] - vR[1]) / 4 + 2) : Math.ceil(VH / 4) + 14, ox = gr ? Math.min((cx >> 2) - 1, (vR[0] >> 2) - 1) : (cx >> 2) - 6, oy = gr ? Math.min((cy >> 2) - 1, (vR[1] >> 2) - 1) : (cy >> 2) - 6, paßt = da && (cx >> 2) >= da.ox && (cy >> 2) >= da.oy && (cx + VW) >> 2 < da.ox + da.w - 1 && (cy + VH) >> 2 < da.oy + da.h - 1;
   if (!D) D = MI.du = { da: null, job: null, frei: null }; let j = D.job; const jetzt = performance.now();
-  if (j && !paßt) j = D.job = null; if (!j) { if (paßt && jetzt - da.t < 450) return; let z = D.frei; D.frei = null; if (!z || z.w !== w || z.h !== h) z = { w, h, cv: A.cv(w, h), im: new ImageData(w, h), t: 0 }; z.ox = ox; z.oy = oy; j = D.job = { z, y: 0 }; }
-  const z = j.z, rows = paßt ? 14 : z.h, h1 = Math.min(rows, z.h - j.y), nf = z.w * h1; if (!D.f || D.f.length < nf * 4) { D.f = new Float32Array(nf * 4); D.s = new Float32Array(nf); }
+  if (j && !paßt) j = D.job = null; if (!j) { if (paßt && jetzt - da.t < (da.ox === ox && da.oy === oy && da.w === w ? 600 : 60)) return; let z = D.frei; D.frei = null; if (!z || z.w !== w || z.h !== h) z = { w, h, cv: A.cv(w, h), im: new ImageData(w, h), t: 0 }; z.ox = ox; z.oy = oy; j = D.job = { z, y: 0 }; }
+  const z = j.z, rows = paßt ? Math.max(5, Math.round(1500 / z.w)) : z.h, h1 = Math.min(rows, z.h - j.y), nf = z.w * h1; if (!D.f || D.f.length < nf * 4) { D.f = new Float32Array(nf * 4); D.s = new Float32Array(nf); }
   const a = [fw, fh, fogD, smk]; fw = z.w; fh = h1; fogD = D.f; smk = D.s; try { fogPass(z.ox * 4, (z.oy + j.y) * 4, SIM.clockT, F.sun, F.lamp); } finally { [fw, fh, fogD, smk] = a; }
   const P = z.im.data, ex = F.exp * 1024, tn = v => { let i = (v * ex) | 0; return TM[i > 8191 ? 8191 : i < 0 ? 0 : i]; }; for (let k = 0, o = j.y * z.w * 4; k < nf * 4; k += 4, o += 4) { P[o] = tn(D.f[k + 1]); P[o + 1] = tn(D.f[k + 2]); P[o + 2] = tn(D.f[k + 3]); P[o + 3] = D.f[k] * 255; }
   j.y += h1; if (j.y >= z.h) { z.cv.getContext('2d').putImageData(z.im, 0, 0); z.t = jetzt; D.frei = D.da; D.da = z; D.job = null; }
 }
-// Randabdunkelung wie nah (finalPass: Licht × (1 − (x² + y²) · k)), als kleines Bild zum Multiplizieren
-function miVig() { const k = 0.5 + F.dark * 0.5, key = Math.round(k * 40); if (MI.vg && MI.vg.key === key) return MI.vg.cv; const n = 48, c = MI.vg ? MI.vg.cv : A.cv(n, n), x = c.getContext('2d'), im = new ImageData(n, n), q = 0.28 * F.exp * 1024, t0 = TM[q | 0]; for (let y = 0; y < n; y++) for (let i = 0; i < n; i++) { const a = (i + 0.5) / n - 0.5, b = (y + 0.5) / n - 0.5, v = TM[(q * (1 - (a * a + b * b) * k)) | 0] / t0 * 255, o = (y * n + i) * 4; im.data[o] = im.data[o + 1] = im.data[o + 2] = v; im.data[o + 3] = 255; } x.putImageData(im, 0, 0); MI.vg = { key, cv: c }; return c; }
+// Randabdunkelung wie nah (finalPass: Licht × (1 − (x² + y²) · k))
+const miVigK = () => { const k = 0.5 + F.dark * 0.5, q = 0.28 * F.exp * 1024; return (1 - TM[(q * (1 - k * 0.5)) | 0] / TM[q | 0]) * 2; };   /* 58-TEMPO: gleiche Abdunkelung als Zahl (je Punkt der bewegten Dinge) */
+function miVigBild(st) { const key = Math.round((0.5 + F.dark * 0.5) * 40) + ',' + VW + ',' + VH + ',' + st.toFixed(2); let V = MI.vb; if (V && V.key === key) return V.cv; if (!V) V = MI.vb = { cv: A.cv(VW, VH) }; const c = V.cv, n = 48; if (c.width !== VW) c.width = VW; if (c.height !== VH) c.height = VH;
+  const im = new ImageData(n, n), kl = A.cv(n, n), k = miVigK(); for (let y = 0; y < n; y++) for (let i = 0; i < n; i++) { const a = (i + 0.5) / n - 0.5, b = (y + 0.5) / n - 0.5; im.data[(y * n + i) * 4 + 3] = 255 * st * k * (a * a + b * b) + 0.5; } kl.getContext('2d').putImageData(im, 0, 0); const x = c.getContext('2d'); x.clearRect(0, 0, VW, VH); x.imageSmoothingEnabled = true; x.drawImage(kl, 0, 0, VW, VH); V.key = key; return c; }
+/* 58-TEMPO: Boden, Bodennebel, Dunst und Lampenschein als EIN fertiges Bild (mit Rand), in Streifen über mehrere Bilder gemischt. Beim Schieben wird es nur verschoben; vorher wurden fünf bildschirmgroße
+   Lagen weich vergrößert und in jedem Bild neu gemischt – das war der größte Teil der Zeit. */
+function miFertig(st) {
+  const v = MI.v, da = MI.du && MI.du.da, V = miSicht(); let j = MI.wj, w = MI.w; if (!v || !da) return null; if (w && (!miIn(w.R, V, 0) || Math.abs(w.dk - F.dark) > 0.08)) w = null;
+  const key = v.nr + '|' + da.t + '|' + st.toFixed(2); if (j && j.v !== v && !w) j = MI.wj = null;
+  if (!j) { if (w && w.key === key) return w; const R = v.R, bw = R[2] - R[0], bh = R[3] - R[1]; let b = MI.wf; MI.wf = null; if (!b) { const c = A.cv(bw, bh); b = { cv: c, x: c.getContext('2d', { alpha: false }) }; } if (b.cv.width !== bw || b.cv.height !== bh) { b.cv.width = bw; b.cv.height = bh; } b.R = R; b.dk = v.dk; b.key = key;
+    MI.nv = window.GRAFIK36 && G36.nebelOv ? G36.nebelOv({ FW4, FH4, OX, OY, Tm: SIM.clockT, ex: F.exp, TM }) : null; j = MI.wj = { b, v, da, st, y: 0, nv: MI.nv }; }
+  const b = j.b, x = b.x, R = b.R, bw = R[2] - R[0], bh = R[3] - R[1], h = w ? Math.min(bh - j.y, Math.ceil(bh / 10)) : bh - j.y, q = j.v, d = j.da, bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2;
+  x.save(); x.beginPath(); x.rect(0, j.y, bw, h); x.clip(); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.imageSmoothingEnabled = false; x.drawImage(q.cv, 0, j.y, bw, h, 0, j.y, bw, h); x.imageSmoothingEnabled = true;
+  if (j.nv) x.drawImage(j.nv, -R[0], -R[1], FW4 * 4, FH4 * 4);
+  if (j.st > 0.01) { x.globalAlpha = j.st; x.drawImage(d.cv, d.ox * 4 - R[0], d.oy * 4 - R[1], d.w * 4, d.h * 4); if (bl > 0) { x.globalCompositeOperation = 'lighter'; x.globalAlpha = j.st * (0.32 + F.dark * 0.22); x.drawImage(q.bc, 0, 0, bw, bh); if (bl > 1) { x.globalAlpha = j.st * (0.18 + F.dark * 0.12); x.drawImage(q.bc, -6, -4, bw + 12, bh + 8); } } }
+  x.restore(); j.y += h; if (j.y < bh) return w; MI.wj = null; MI.wf = MI.w; MI.w = b; return b; }
 // Leinwand der mittleren Stufe: 1 Punkt = 1 Welt-Punkt, genau der Ausschnitt (VW × VH) – so stimmen alle Umrechnungen (Leinwandbreite / VW) wie nah
 const miStufe = () => SCALE >= zMin * 0.5 - 1e-3;
-function ovGroesse() { const sw = innerWidth, sh = innerHeight; if (miStufe()) { const w = VW, h = VH, neu = cvs.width !== w || cvs.height !== h || MI.stufe !== 1; if (neu) { cvs.width = w; cvs.height = h; ovKey = ''; } MI.stufe = 1;
-    const st = cvs.style, a = w * SCALE + 'px', b = h * SCALE + 'px', ir = SCALE * (devicePixelRatio || 1) < 0.99 ? 'auto' : ''; if (st.width !== a) st.width = a; if (st.height !== b) st.height = b; if (MI.ir !== ir) { MI.ir = ir; st.imageRendering = ir; } return neu; }
+function ovGroesse() { if (MI.stufe !== 1) MI.sw = ''; const sw = innerWidth, sh = innerHeight; if (miStufe()) { const w = VW, h = VH, neu = cvs.width !== w || cvs.height !== h || MI.stufe !== 1; if (neu) { cvs.width = w; cvs.height = h; ovKey = ''; } MI.stufe = 1;
+    const st = cvs.style, a = w * SCALE + 'px', b = h * SCALE + 'px', ir = SCALE * (devicePixelRatio || 1) < 0.99 ? 'auto' : ''; if (neu || MI.sw !== a || MI.sh !== b) { MI.sw = a; MI.sh = b; st.width = a; st.height = b; }   /* 58-TEMPO: nicht mit dem gerundeten Browser-Wert vergleichen (setzte die Größe in jedem Bild neu) */ if (MI.ir !== ir) { MI.ir = ir; st.imageRendering = ir; } return neu; }
   const co = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), d = Math.min(1, Math.sqrt((co ? 420000 : 1000000) / (sw * sh))), w = Math.round(sw * d), h = Math.round(sh * d), neu = cvs.width !== w || cvs.height !== h || MI.stufe !== 2; if (neu) { cvs.width = w; cvs.height = h; ovKey = ''; } MI.stufe = 2; if (MI.ir) { MI.ir = ''; cvs.style.imageRendering = ''; } const a = sw + 'px', b = sh + 'px'; if (cvs.style.width !== a) cvs.style.width = a; if (cvs.style.height !== b) cvs.style.height = b; return neu; }
 function renderMitte(real) {
-  MI.fT = 0; const sw = innerWidth, sh = innerHeight, tk = SIM.clockT, co = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), cx = Math.floor(cam.x), cy = Math.floor(cam.y), t0 = performance.now();
+  MI.fT = 0; const sw = innerWidth, sh = innerHeight, tk = SIM.clockT, co = COARSE, cx = Math.floor(cam.x), cy = Math.floor(cam.y), t0 = performance.now();
   const V = miSicht(), n0 = MI.v; if (MI.v && MI.v.dk != null && Math.abs(MI.v.dk - F.dark) > 0.08) { MI.v = null; MI.job = null; }   /* ganz anderes Licht: nie zeigen */
   miWork(miIn(MI.v && MI.v.R, V, 0) ? (co ? 3 : 5) : co ? 20 : 26); const deckt = miIn(MI.v && MI.v.R, V, 0);
-  if (!deckt || !OV.ready) { ovWork(OV.ready ? 2 : 8, OV); ovFresh(OV); } else ovWork(1.5, OV);   /* grobes Bild als Unterlage und für ganz weit draußen */
-  const t1 = performance.now(), k = cx + ',' + cy + ',' + SCALE.toFixed(4) + (ghost ? ',' + ghost.x + ',' + ghost.y + ',' + SIM.rot : ''), neuB = t1 - MI.tB > (co ? 45 : 22) && !(paused && MI.bew && MI.bew.cx === cx && MI.bew.cy === cy && t1 - MI.tB < 250);
-  if (!neuB && k === ovKey && n0 === MI.v) return; const camMoved = k !== ovKey; ovKey = k;
-  if (neuB || !MI.bew) { MI.tB = t1; try { miBew(cx, cy); } catch (e) { if (!MI.err) { MI.err = 1; console.error('49-FERN', e); } } } const t2 = performance.now(); miDunst(cx, cy);
-  const q = clamp((SCALE / zMin - 0.5) / 0.32, 0, 1), st = q * q * (3 - 2 * q), v = MI.v;   /* st: Dunst, Schein, Rand – zum weiten Bild hin weich auslaufend */
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false; ctx.fillStyle = F.day > 0.5 ? '#9fb1bb' : '#1c2533'; ctx.fillRect(0, 0, VW + 2, VH + 2);
-  if (!deckt) { if (OV.ready) { ctx.imageSmoothingEnabled = true; ctx.drawImage(OV.cv, -cx, -cy, OV.ow * OV.f, OV.oh * OV.f); ctx.imageSmoothingEnabled = false; } else { ctx.fillStyle = F.day > 0.5 ? (F.snowL > 3 ? '#dfe6ec' : '#4f7a2c') : (F.snowL > 3 ? '#5a6488' : '#22341f'); ctx.beginPath(); [[0, 0], [MW, 0], [MW, MH], [0, MH]].forEach(([a, b], i) => { const [x, y] = toScreen(a * 16, b * 16, 0); i ? ctx.lineTo(x - cx, y - cy) : ctx.moveTo(x - cx, y - cy); }); ctx.closePath(); ctx.fill(); } }
-  if (v) ctx.drawImage(v.cv, v.R[0] - cx, v.R[1] - cy); else if (MI.job) ctx.drawImage(MI.job.b.cv, MI.job.R[0] - cx, MI.job.R[1] - cy);
+  if (!deckt || !OV.ready) { ovWork(OV.ready ? 2 : 8, OV); ovFresh(OV); }   /* grobes Bild als Unterlage. 58-TEMPO: nicht mehr ständig neu, solange das gute Bild alles deckt – die weite Stufe zieht es selbst nach */
+  const q = clamp((SCALE / zMin - 0.5) / 0.32, 0, 1), st = Math.round(q * q * (3 - 2 * q) * 50) / 50, v = MI.v;   /* st: Dunst, Schein, Rand – zum weiten Bild hin weich auslaufend */
+  miDunst(cx, cy); const w0 = MI.w, fert = deckt ? miFertig(st) : null;
+  const t1 = performance.now(), k = cx + ',' + cy + ',' + SCALE.toFixed(4) + (ghost ? ',' + ghost.x + ',' + ghost.y + ',' + SIM.rot : ''), takt = co ? clamp((MI.mk || 6) * 5, 33, 80) : 22, neuB = t1 - MI.tB > takt && !(paused && MI.bew && MI.bew.cx === cx && MI.bew.cy === cy && t1 - MI.tB < 250);   /* 58-TEMPO: Handy – Bewegtes so oft, wie es das Gerät leicht schafft (12–30-mal je Sekunde) */
+  if (!neuB && k === ovKey && n0 === MI.v && w0 === MI.w) return; const camMoved = k !== ovKey; ovKey = k;
+  if (neuB || !MI.bew) { MI.tB = t1; try { miBew(cx, cy, st); } catch (e) { if (!MI.err) { MI.err = 1; console.error('49-FERN', e); } } } const t2 = performance.now(); if (neuB) MI.mk = (MI.mk || 6) * 0.8 + (t2 - t1) * 0.2;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingEnabled = false;
+  const S = MI.st || (MI.st = { cv: A.cv(VW, VH), key: '' }), sk = fert ? k + '|' + fert.key : ''; if (fert && S.key === sk) ctx.drawImage(S.cv, 0, 0);   /* ruhige Kamera: fertiges Bild samt Rand */
+  else { if (!fert || cx < 0 || cy < 0 || cx + VW > (W & ~3) || cy + VH > (H & ~3)) { ctx.fillStyle = F.day > 0.5 ? '#9fb1bb' : '#1c2533'; ctx.fillRect(0, 0, VW + 2, VH + 2); }
+    if (fert) ctx.drawImage(fert.cv, fert.R[0] - cx, fert.R[1] - cy);
+    else { if (!deckt) { if (OV.ready) { ctx.imageSmoothingEnabled = true; ctx.drawImage(OV.cv, -cx, -cy, OV.ow * OV.f, OV.oh * OV.f); ctx.imageSmoothingEnabled = false; } else { ctx.fillStyle = F.day > 0.5 ? (F.snowL > 3 ? '#dfe6ec' : '#4f7a2c') : (F.snowL > 3 ? '#5a6488' : '#22341f'); ctx.beginPath(); [[0, 0], [MW, 0], [MW, MH], [0, MH]].forEach(([a, b], i) => { const [x, y] = toScreen(a * 16, b * 16, 0); i ? ctx.lineTo(x - cx, y - cy) : ctx.moveTo(x - cx, y - cy); }); ctx.closePath(); ctx.fill(); } }
+      if (v) ctx.drawImage(v.cv, v.R[0] - cx, v.R[1] - cy); else if (MI.job) ctx.drawImage(MI.job.b.cv, MI.job.R[0] - cx, MI.job.R[1] - cy);
+      ctx.imageSmoothingEnabled = true; if (st > 0.01) { const da = MI.du && MI.du.da; if (da) { ctx.globalAlpha = st; ctx.drawImage(da.cv, da.ox * 4 - cx, da.oy * 4 - cy, da.w * 4, da.h * 4); ctx.globalAlpha = 1; } } ctx.imageSmoothingEnabled = false; }
+    if (st > 0.01) ctx.drawImage(miVigBild(st), 0, 0);
+    if (fert && !camMoved) { if (S.cv.width !== VW || S.cv.height !== VH) { S.cv.width = VW; S.cv.height = VH; } const sx = S.cv.getContext('2d', { alpha: false }); sx.drawImage(cvs, 0, 0); S.key = sk; } }
   if (MI.bew) ctx.drawImage(MI.bew.cv, MI.bew.cx - cx, MI.bew.cy - cy);
-  /* 45-NEBEL */ if (window.GRAFIK36 && G36.nebelOv) { const nv = G36.nebelOv({ FW4, FH4, OX, OY, Tm: SIM.clockT, ex: F.exp, TM }); if (nv) { ctx.imageSmoothingEnabled = true; ctx.drawImage(nv, -cx, -cy, FW4 * 4, FH4 * 4); } }
-  ctx.imageSmoothingEnabled = true;
-  if (st > 0.01) { const da = MI.du && MI.du.da; if (da) { ctx.globalAlpha = st; ctx.drawImage(da.cv, da.ox * 4 - cx, da.oy * 4 - cy, da.w * 4, da.h * 4); }
-    ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = st; ctx.drawImage(miVig(), 0, 0, VW + 1, VH + 1);
-    const bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2; if (v && bl > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = st * (0.32 + F.dark * 0.22); const bx = v.R[0] - cx, by = v.R[1] - cy, bw = v.bi.width * 4, bh = v.bi.height * 4; ctx.drawImage(v.bc, bx, by, bw, bh); if (bl > 1) { ctx.globalAlpha = st * (0.18 + F.dark * 0.12); ctx.drawImage(v.bc, bx - 6, by - 4, bw + 12, bh + 8); } }
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   /* Regen und Schnee fallen weiter (gleiche Dichte und Farbe wie nah, Lage aus der Uhr gerechnet) */
   if (st > 0.01 && (F.rain || F.snowF > 0.05)) { const sn = !F.rain, n = Math.round(Math.min(420, VW * VH / (sn ? 260 : 420)) * (sn ? F.snowF : 1) * ((window.GQ && GQ.rainK) || 1)), tm = (paused ? MI.rT || 0 : MI.rT = t0) / 1000, fr = x => x - Math.floor(x), v = k => TM[Math.min(8191, (k * F.exp * 1024) | 0)] | 0, a = F.amb, su = F.sun; ctx.globalAlpha = st * (sn ? 0.75 : 0.34);
     ctx.fillStyle = sn ? 'rgb(' + v((a[0] + su[0]) * 2.1 + 0.1) + ',' + v((a[1] + su[1]) * 2.15 + 0.12) + ',' + v((a[2] + su[2]) * 2.25 + 0.16) + ')' : 'rgb(' + v(a[0] * 2.2 + 0.25) + ',' + v(a[1] * 2.2 + 0.27) + ',' + v(a[2] * 2.2 + 0.32) + ')';
@@ -1286,7 +1309,7 @@ const PFA = new WeakMap(); function punktFarbe(sp, auto, id) { if (!sp || !sp.al
 function renderOverview(real) {
   { const war = MI.stufe, wird = miStufe() ? 1 : 2, kp = war && war !== wird && keepOld(true); ovGroesse(); if (kp) { putOld(); fadeOld(); } }   /* 49-FERN: mittlere ↔ weite Stufe weich */
   F = frameLight(); if (miStufe()) return renderMitte(real); const S = SIM.S, sw = innerWidth, sh = innerHeight, d = cvs.width / sw, tk = SIM.clockT;
-  if (MI.v && !(MI.fT > performance.now())) { if (MI.fT) { MI.v = MI.b = MI.job = MI.bew = null; MI.fT = 0; } else MI.fT = performance.now() + 4000; }   /* länger ganz draußen: Speicher der mittleren Stufe frei */
+  if (MI.v && !(MI.fT > performance.now())) { if (MI.fT) { miFrei(); MI.fT = 0; } else MI.fT = performance.now() + 4000; }   /* länger ganz draußen: Speicher der mittleren Stufe frei */
   const mid = false, Q = OV, wasReady = Q.ready, n0 = Q.n; ovWork(Q.ready ? 4 : 40, Q); ovFresh(Q); const under = false, Src = OV;
   // nur neu zeichnen, wenn sich etwas geändert hat (Kamera/Zoom, neues Zwischenbild) oder alle 1/12 s (Punkte, Wolken)
   const k = cam.x.toFixed(1) + ',' + cam.y.toFixed(1) + ',' + SCALE.toFixed(4) + ',' + cvs.width + (ghost ? ',' + ghost.x + ',' + ghost.y + ',' + SIM.rot : '') /* 31-WUNSCH2 */; ovT += real;
@@ -1958,7 +1981,7 @@ function frameIn(ts) {
   const malen = () => { if (OVR) renderOverview(bildR); else render(bildR);
     tn = performance.now(); if (window.NAH) { if (!OVR) vorTief(true, Math.floor(cam.x), Math.floor(cam.y)); try { NAH.frame(OVR ? null : NAPI, bildR); } finally { vorTief(false); } } };
   if (!OVR && ovVor > 0 && --ovVor % 6 === 0 && ts0 > 9000 && !OV.ready && !(VIEW.bakeQ > 0)) { ovWork(2.5, OV); if (!OV.ready) ovVor += 6; }   /* 49-FERN: das weite Bild einmal in Ruhe vorbereiten */
-  if (!OVR && MI.v && performance.now() - MI.tB > 15000) MI.v = MI.b = MI.job = MI.bew = MI.du = null;   /* 49-FERN: länger nah – Speicher der mittleren Stufe frei */
+  if (!OVR && MI.v && performance.now() - MI.tB > 15000) miFrei();   /* 49-FERN: länger nah – Speicher der mittleren Stufe frei */
   if (ruht) { /* Akku: letztes Bild bleibt stehen */ } else if (window.FOTO && FOTO.zeit != null) FOTO.mitZeit(malen); /* 34-HD: andere Tageszeit nur für dieses Bild, der Spielstand bleibt */ else malen();   // NAH: feine Detail-Ebene über dem Bild (js/nahdetail.js)
   if (!ruht) { bildMerk(); versatz(); } fadeStep();   /* 49-FERN */
   const tz = performance.now(); if (!ruht) try { zsDraw(); } catch (er) { /* ZOOMSCHARF: Blasen fehlen dann kurz */ }
