@@ -1933,8 +1933,8 @@ def('arcade', 2, 2, 100, (m, v) => {
   m.box(13, y1, 0, 27, y1 + 2.4, 0.8, o => { o.c = lin('#7a1c3a'); }, (o, u, vv) => { o.c = (Math.floor(u / 2) + Math.floor(vv / 1.2)) % 2 ? lin('#7a1c3a') : lin('#9a2a4a'); });
   // Plakat links: Stern
   Q(m, 'y', y1 + 0.3, 4.6, 11.4, 2.4, 9.6, (o, u, vv) => { o.bias = 0.3; const e = u < 0.6 || u > 6.2 || vv < 0.6 || vv > 6.6; o.c = e ? P.chrom : lin('#14142a'); if (e) { o.sp = 0.6; return; } const dx = Math.abs(u - 3.4), dz = Math.abs(vv - 3.6); if (dx + dz < 2.6 && (dx < 0.7 || dz < 0.7 || dx + dz < 1.6)) { o.c = P.nGelb; o.e = E(P.nGelb, 1.8); } });
-  // Pixel-Alien als Neon an der Seitenwand
-  bitmap(m, 'x', x1 + 0.3, 6.2, 3.4, ['  X     X  ', '   X   X   ', '  XXXXXXX  ', ' XX XXX XX ', 'XXXXXXXXXXX', 'X XXXXXXX X', 'X X     X X', '   XX XX   '], { X: { c: mixc(n2, P.weiss, 0.35), e: E(n2, 2.6) } }, 1.5);
+  // 60: Blitz (eigenes Zeichen der Spielhalle) als Neon an der Seitenwand
+  bitmap(m, 'x', x1 + 0.3, 6.2, 3.4, ['      XXXX ', '     XXXX  ', '    XXXX   ', '   XXXXXXX ', '      XXX  ', '     XXX   ', '    XX     ', '   X       '], { X: { c: mixc(n2, P.weiss, 0.35), e: E(n2, 2.6) } }, 1.5);
   // Joystick auf dem Dach
   m.box(5, 8, wh + 1.4, 16, 17, wh + 4.6, (o, u, vv) => { o.c = vv < 0.6 || vv > 2.6 ? lin('#c8342c') : lin('#22222a'); o.sp = 0.4; o.sh = 30; }, (o, u, vv) => { o.c = lin('#2c2c36'); o.sp = 0.4; });
   for (const [x, y, c] of [[13.2, 10.4, P.nGelb], [13.2, 14.2, P.nCyan]]) m.cyl(x, y, 1.3, wh + 4.6, wh + 5.4, o => { o.c = c; o.e = E(c, 1.6); }, o => { o.c = mixc(c, P.weiss, 0.3); o.e = E(c, 1.8); });

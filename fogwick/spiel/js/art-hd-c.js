@@ -116,8 +116,8 @@ for (let lv = 1; lv <= 4; lv++) wrap('taxi' + lv, (m, v) => { const o = { x0: lv
   if (lv >= 2) roofAC(m, o.x0 + 3, o.y0 + 2.5, o.x0 + 7, o.y0 + 5.5, o.wh + 0.2);
 });
 
-// ====================== Spielhalle (arc2–4; arc1 ist die alte „arcade“): Automaten im Schaufenster, Neon-Männchen, Plakat ======================
-const ALIEN = ['....GGG....', '..GGGGGGG..', '.GGGGGGGGG.', '.GG.GGG.GG.', '.GGGGGGGGG.', '..G.G.G.G..', '.G..G.G..G.', '...........'];
+// ====================== Spielhalle (arc2–4; arc1 ist die alte „arcade“): Automaten im Schaufenster, Neon-Blitz, Plakat ======================
+const BLITZ = ['......GGGG.', '.....GGGG..', '....GGGG...', '...GGGGGGG.', '......GGG..', '.....GGG...', '....GG.....', '...G.......'];
 for (let lv = 2; lv <= 4; lv++) wrap('arc' + lv, (m, v) => { const o = { x0: 4, x1: 28, y0: 3, y1: 15.5, wh: [0, 0, 13, 15, 22][lv] }, pl = o.y1 + 0.3, ROOM = lin('#241c3a');
   const SCR = [P.nCyan, P.nGruen, P.nPink, P.nGelb], CAB = [lin('#2a4a9a'), lin('#9a2a3a'), lin('#2a7a5a'), lin('#7a3a9a')];
   face(m, 'y', pl + 0.04, 6, 2.5, 12, 6, 0.27, (q, iu, iv, nu, nv) => { const k = Math.min(3, Math.floor(iu / 6)), ju = iu - k * 6;
@@ -130,7 +130,7 @@ for (let lv = 2; lv <= 4; lv++) wrap('arc' + lv, (m, v) => { const o = { x0: 4, 
     else if (iv <= 7) { if (ju === 1 || ju === 5) { q.c = mulc(c, 0.5); return; } const h = hash(iu, iv, 7301 + lv); q.c = h > 0.55 ? s : lin('#0c1024'); q.e = E(s, h > 0.55 ? 1.5 : 0.35); q.sp = 0.8; }
     else if (iv === 8) { q.c = ju % 2 ? P.weiss : s; q.e = E(s, 1.2); }
     else if (iv === 9) { q.c = mulc(c, 0.7); } });
-  sideWin(m, o, P.tuerkis, icon(ALIEN, { G: lit(P.nGruen, 1.7) }, (q, x, y) => { q.c = ROOM; q.e = E(P.nLila, 0.3); q.sp = 0.7; if ((x + y) % 9 === 0) q.c = mulc(ROOM, 1.5); }));
+  sideWin(m, o, P.tuerkis, icon(BLITZ, { G: lit(P.nGruen, 1.7) }, (q, x, y) => { q.c = ROOM; q.e = E(P.nLila, 0.3); q.sp = 0.7; if ((x + y) % 9 === 0) q.c = mulc(ROOM, 1.5); }));
   // Plakat neben der Tür: Rakete vor Sternenhimmel
   poster(m, pl, 25, 3, ['WWWWWW', 'WnnynW', 'WnrnnW', 'WrwrnW', 'WrwrnW', 'WrrrnW', 'WryrnW', 'WnynyW', 'WWWWWW'], { W: P.weiss, n: lit(lin('#1a2050'), 0.3), y: lit(P.nGelb, 1), r: lit(P.rot, 0.4), w: lit(P.weiss, 0.6) });
   roofAC(m, o.x1 - 8, o.y0 + 2.5, o.x1 - 4, o.y0 + 5.5, o.wh + 0.2);
