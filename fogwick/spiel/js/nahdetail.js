@@ -399,6 +399,13 @@ function gitter(voll, fogD, bd, fw, fh, leucht) {
     if (d) { NG[q] = f1; NG[q + 1] = fogD[q + 1]; NG[q + 2] = fogD[q + 2]; NG[q + 3] = fogD[q + 3]; if (leucht) { BG[q] = bd[q]; BG[q + 1] = bd[q + 1]; BG[q + 2] = bd[q + 2]; } } CDK[k] = d; }
   for (let j = 0; j < fh; j++) { const a = j * fw, b = j + 1 < fh ? a + fw : a; for (let i = 0; i < fw; i++) { const e = i + 1 < fw ? i + 1 : i; BD[a + i] = CDK[a + i] | CDK[a + e] | CDK[b + i] | CDK[b + e]; } }
 }
+/* 58-TEMPO: Vorprüfung in einer kleinen eigenen Funktion (läuft im Browser viel schneller als mitten in nahWorld): 1 = an diesem Punkt hat sich nichts geändert. Gleiche Regel wie in nahWorld;
+   Punkte unter Bodennebel entscheidet weiter nahWorld selbst. */
+let SKP = new Uint8Array(0);
+function pruefen(VW, VH, W, cx, cy, offx, offy, fw, gz, fR, fG, fB, NOF, VM, RO, SWB) { const n = VW * VH; if (SKP.length < n) SKP = new Uint8Array(Math.ceil(n * 1.3)); const S = SKP, R0 = QR, G0 = QG, B0 = QB, M0 = QM, S0 = QS, Z0 = QZ, L = LV, MA = MASK, D = BD;
+  for (let y = 0, o = 0; y < VH; y++) { const bdr = ((y + offy) >> 2) * fw, wr = (y + cy) * W + cx;
+    for (let x = 0; x < VW; x++, o++) { if (fR[o] !== R0[o] || fG[o] !== G0[o] || fB[o] !== B0[o] || L[o] === 0 || S0[o] !== 0 || Z0[o] !== gz || D[bdr + ((x + offx) >> 2)] !== 0) { S[o] = 0; continue; }
+      if (SWB !== null && SWB[o] !== 0) { S[o] = 0; continue; } let mk = MA[o] | (NOF[o] << 2); if (VM !== null) mk |= VM[o] << 3; if (RO !== null && RO[wr + x] !== 0) mk |= 64; S[o] = (mk & 255) === M0[o] ? 1 : 0; } } }
 function nahWorld(fullF) {
   const Q = NW, K = Q.K, KS = Q.KS, KK = K * K, K1 = K - 1, CD = Q.CD, ya = Q.ya, yb = Q.yb, yc = Q.yc, VM = Q.VM, VR = Q.VR, VG = Q.VG, VB = Q.VB,   /* 34-HD: Zeilen ya…yb; yc = erste Zeile der Zwischenspeicher (Foto rechnet in Bändern); VM = im Bild gemalte Schilder (render.js VOR) */
     VW = Q.VW, VH = Q.VH, W = Q.W, cx = Q.cx, cy = Q.cy, fw = Q.fw, fh = Q.fh, fogD = Q.fogD, offx = Q.offx, offy = Q.offy, vk = Q.vk, ex = Q.ex, bnight = Q.bnight, t = Q.t, bgain = Q.bgain, bd = Q.bd, sl = Q.sl;
@@ -406,7 +413,7 @@ function nahWorld(fullF) {
   const GZS = P.gz && P.spg ? P.spg : null, GZO = GZS ? P.gz.o : null, gzn = GZS ? (((P.gz.p[0] + P.gz.p[1] + P.gz.p[2]) * 200) | 0) + 1 : 0;   /* 36-GRAFIK Glanz */
   const SWB = P.swb || null, SWZ = P.swz, SWT = SWB ? G36.swZT : null, MX = SWB ? G36.sw.mx : null, KI = 1 / K, SWRV = SWB ? G36.sw.rv : null; let swv = 0;   /* 36-GRAFIK */
   const fR = P.fR, fG = P.fG, fB = P.fB, NOF = P.NOF, KIND = P.KIND, ALB = P.ALB, EMI = P.EMI, SKY = P.SKY, SUNB = P.SUNB, LD = P.LD, ALIN = P.ALIN, TM = P.TM, BAY = P.BAY, WS = P.WS, WR = WS.r, WG = WS.g, WB = WS.b, WV = WS.v, okv = WS.ok || ver, NRM = P.NRM, SNW = P.SNW, SNA = P.SNA, RO = window.G36 && G36.teile && G36.teile.rand && G36.ro && G36.ro.length === W * P.H ? G36.ro : null;   /* 36-GRAFIK: 1 = Punkt vom Kartenrand verdeckt */
-  const OW = VW * K, fw4 = fw * 4, vtw = vtW, B = Q.B, merk = !FO; let nL = 0, nF = 0;
+  const OW = VW * K, fw4 = fw * 4, vtw = vtW, B = Q.B, merk = !FO; let nL = 0, nF = 0; const SK = !FO && !fullF; if (SK) pruefen(VW, VH, W, cx, cy, offx, offy, fw, gzn & 255, fR, fG, fB, NOF, VM, RO, SWB);
   for (let y = ya; y < yb; y++) { if (SWRV) swv = (SWRV[y - 1] + SWRV[y] + SWRV[y + 1]) & 255;   /* 36-GRAFIK: Stand der Nebel-Zeilen (nur neu gerechnete Bänder werden fein nachgezogen) */
     const fy = (y + offy) / 4, fy0 = fy | 0, ty = fy - fy0, vy = y / VH - 0.5, r0 = fy0 * fw4, r1 = r0 + fw4, bdr = fy0 * fw; let zeile = false;   // Nebelzeile erst rechnen, wenn in der Zeile etwas neu ist
     const vbase = FO ? (1 - vy * vy * vk) * ex : ex, vkx = FO ? vk * ex : 0 /* 58-TEMPO: Rand siehe rand() */, wy = y + cy, crow = ((wy >> 6) - vtB) * vtw - vtA, ly = (wy & 63) * K, wrow = wy * W + cx, o0 = y * VW, oy = y * K, ocD = yc * VW, flD = yc * K * OW;
@@ -414,6 +421,7 @@ function nahWorld(fullF) {
     let c = null, neu = true;
     for (let x = 0; x < VW; x++) {
       const q = x + offx, o = o0 + x, wx = x + cx, oc = o - ocD; if (x === 0 || !(wx & 63)) { c = VT[crow + (wx >> 6)]; neu = fullF || !!(c && (c.dv || c.da)); }
+      if (SK && !neu && SKP[o] === 1) continue;   /* 58-TEMPO */
       const mk = MASK[o] | (NOF[o] << 2) | (VM ? VM[o] << 3 : 0) | (RO && RO[wrow + x] ? 64 : 0);
       let sw = 0, swf = 1, swF = 0; if (SWB) { sw = SWB[o]; if (sw && MASK[o] === 1) { const zf = SWZ[o]; swF = zf ? (zf > 3 || !(sw & 255) ? 0 : ((sw & 0xffffff00) | Math.max(1, ((sw & 255) * SWT[zf]) | 0)) >>> 0) : 0; }   /* 45-NEBEL: swF = Nebel für die feine Figur selbst (nach Höhe: nur der Fuß), sw = für den Boden dahinter (voll) */ if (sw) { const fgM = MASK[o] === 1, zc = fgM ? 0 : SWZ[o];   /* 45-NEBEL: hinter fein gezeichneten Figuren liegt Boden – voller Nebel bis an die Figur heran */ if (zc) { swf = SWT[zc]; if (zc > 3) sw = 0; else if (sw & 255) sw = ((sw & 0xffffff00) | Math.max(1, ((sw & 255) * swf) | 0)) >>> 0; } else if (NOF[o] && !fgM) sw = 0; } }   /* 36-GRAFIK Bodennebel 2: wirksamer Wert dieses Punkts (Figuren nach Höhe) */
       if (!neu && LV[oc] !== 0 && BD[bdr + (q >> 2)] === 0 && fR[o] === QR[o] && fG[o] === QG[o] && fB[o] === QB[o] && mk === QM[o] && sw === QS[o] && (!sw || QV[o] === swv) && QZ[o] === (gzn & 255)) continue;   // nichts geändert → fertige Punkte bleiben
@@ -528,7 +536,7 @@ function compose(real) {
   const alt0 = FO || window.__NAHLICHT === 0, cur = [amb[0], amb[1], amb[2], sun[0], sun[1], sun[2], F.lamp, F.emiK], lk = alt0 ? cur.join() + ',' + sl + ',' + ver + ',' + W : sl + ',' + W;
   let fullL = FO || !cOk || lk !== cLK || !!window.__NAHFULL; const moved = !cOk || cx !== cCX || cy !== cCY;
   if (!fullL && moved) { const dx = cx - cCX, dy = cy - cCY; if (Math.abs(dx) * 3 < VW && Math.abs(dy) * 3 < VH) shiftAll(VW, VH, dx, dy); else fullL = true; if (!fullL && LI.p >= 0) LI.p = Math.max(0, LI.p - dy); }
-  if (!fullL && !alt0) { const d = lichtWeg(cur, LI.alt); if (d > 0.06) fullL = true; else { if (LI.p < 0 && d > 0.004) { LI.p = 0; LI.st = cur; } if (LI.p >= 0) { const y1 = Math.min(VH, LI.p + Math.ceil(VH / (d > 0.03 ? 4 : 12))); LV.fill(0, LI.p * VW, y1 * VW); LI.p = y1; if (y1 >= VH) { LI.p = -1; LI.alt = LI.st; } } } }
+  if (!fullL && !alt0) { const d = lichtWeg(cur, LI.alt); if (d > 0.06) fullL = true; else { if (LI.p < 0 && d > 0.012 /* 58-TEMPO: vorher 0,004 – den Rest gleicht der Abgleich je Punkt ohnehin aus */) { LI.p = 0; LI.st = cur; } if (LI.p >= 0) { const y1 = Math.min(VH, LI.p + Math.ceil(VH / (d > 0.03 ? 4 : 12))); LV.fill(0, LI.p * VW, y1 * VW); LI.p = y1; if (y1 >= VH) { LI.p = -1; LI.alt = LI.st; } } } }
   if (fullL) { LI.alt = cur; LI.p = -1; }
   const sv = P.swb ? G36.sw.v : -1, fk = ex + ',' + night + ',' + bgain, fullF = fullL || fk !== cFK; DX4 = FO ? 0 : (cx * K) & 3; DY4 = FO ? 0 : (cy * K) & 3;
   if (!fullF && moved) { const gx = (cx >> 2) - (cCX >> 2), gy = (cy >> 2) - (cCY >> 2); if (gx || gy) gitterSchieb(fw, fh, gx, gy);
