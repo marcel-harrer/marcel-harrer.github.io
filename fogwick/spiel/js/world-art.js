@@ -1181,8 +1181,12 @@ function zZeile(m, x0, y0, x1, y1, col, fn) { const K = m.K, hor = Math.abs(x1 -
   if (hs) { m.ex--; m.hsOff(); } }
 function zPicket(m, x0, y0, x1, y1, h, col) { const K = m.K, g = K > 2 ? 4 : 2, p = 1 / K; zZeile(m, x0, y0, x1, y1, col, (k, d, a, setz, L) => { const ende = a < g * p || a > L - g * p;
   if (K === 1) { setz(0, h, k & 1 ? 0.8 : 1); return; }   // normal: geschlossenes Band mit Latten-Takt
-  if (ende) { setz(0, h + 1, d < g / 2 ? 1.04 : 0.86); return; }
-  if (k & 1) { setz(h * 0.35, Math.max(h * 0.35 + p, h - 2 * p), 0.66); return; } setz(0, h, d < g / 2 ? 1 : 0.86); }); }
+  if (K > 2) {   // Ultra: einzelne Latten mit gebrochenen Ecken, dahinter zwei schmale Riegel, dazwischen Durchblick
+    if (ende) { setz(0, h + 1.5, d === 0 ? 1.06 : d === 3 ? 0.76 : 0.94); return; }
+    if (k & 1) { setz(h * 0.32, h * 0.32 + p, 0.66); setz(h * 0.82, h * 0.82 + p, 0.72); return; }
+    const o = h + (d === 0 || d === 3 ? 0.5 : 0.75); setz(0, o - 2 * p, d === 0 ? 1.04 : d === 3 ? 0.74 : 0.94); setz(o - p, o, 1.1); return; }
+  if (ende) { setz(0, h + 1.5, d < g / 2 ? 1.04 : 0.86); return; }
+  if (k & 1) { setz(h * 0.35, h - p, 0.62); return; } setz(0, h + 0.5, d < g / 2 ? 1 : 0.86); }); }
 function zFence(m, pts, h, col, rails) { const K = m.K, p = 1 / K; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; if (Math.abs(a[0] - b[0]) > 0.01 && Math.abs(a[1] - b[1]) > 0.01) return false; }
   for (let i = 0; i < pts.length - 1; i++) { const A = pts[i], B = pts[i + 1], L0 = Math.abs(A[0] - B[0]) + Math.abs(A[1] - B[1]); if (L0 < 0.4) continue; const n = Math.max(1, Math.round(L0 / 5)), oben = K === 1 ? Math.round(h) : h, dick = K > 1 || oben >= 3 ? 1 - (K > 1 ? p : 0) : 0, zu0 = Math.round(oben * 0.42 * K) / K, zwei = (rails || 2) > 1 && K > 1 && oben - (K > 1 ? 0.5 : 0) - dick - (zu0 + dick / 2) >= 3 * p - 1e-6;
     zZeile(m, A[0], A[1], B[0], B[1], col, (k, d, a, setz, L) => { const t = a / L * n, q = Math.round(t), w = Math.abs(a - q * L / n); if (w < 0.5 - 1e-3 || (q === 0 && a < 1 - 1e-3) || (q === n && a > L - 1 + 1e-3)) { setz(0, oben + (K > 1 ? 0.5 : 0), K > 1 && d >= (K > 2 ? 2 : 1) ? 0.84 : 1); return; } setz(oben - dick - (K > 1 ? 0.5 : 0), oben - (K > 1 ? 0.5 : 0), 0.93); if (zwei) setz(zu0 - dick / 2, zu0 + dick / 2, 0.8); }); }
@@ -2490,7 +2494,7 @@ function frontFence(m, W, H, gx, gw, kind, col) {   // vorne und rechts niedrig 
   for (const px of [gx - gw / 2, gx + gw / 2]) { m.box(px - 0.5, H - 1.4, 0, px + 0.5, H - 0.4, 2.8, o => { o.c = kind === 'draht' ? P.betonD : mulc(col || P.weiss, 0.92); }); }
 }
 function backHedge(m, W, H, s, h) { hedge(m, 0.4, 0.4, W - 0.4, 1.8, h || 3.4, s); hedge(m, 0.4, 0.4, 1.8, H - 1, h || 3.4, s + 1); }
-function path(m, x, y0, y1, w, mat) { gnd(m, x - w / 2, y0, x + w / 2, y1, mat || PAVE); }
+function path(m, x, y0, y1, w, mat) { const mt = mat || PAVE; gnd(m, x - w / 2, y0, x + w / 2, y1, RUHE.an ? (o, u, v, X, Y, Z) => { mt(o, u, v, X, Y, Z); if (m.K === 2) o.bias += 0.7; } /* 57-KANTE: liegt auf dem Rasen (gleiche Höhe → Streifen) */ : mt); }
 function mailbox(m, x, y, col) { m.tube([x, y, 0], [x, y, 3.2], 0.3, o => { o.c = P.braunD; }); m.box(x - 0.9, y - 0.6, 3.2, x + 0.9, y + 0.6, 4.6, o => { o.c = col; o.sp = 0.4; }, o => { o.c = mulc(col, 1.15); }); }
 function car(m, x, y, col, ax) {   // kleines 80er-Auto (7 lang, 3.4 breit), ax 'x' = Länge entlang X
   const body = o => { o.c = col; o.sp = 0.5; o.sh = 40; }, glass = o => { o.c = P.glasT; o.sp = 0.9; o.sh = 60; };
