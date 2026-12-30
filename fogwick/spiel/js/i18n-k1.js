@@ -111,13 +111,13 @@ const K1 = {
         L('Sieh nur, {name} – man kann fast bis zum Waldrand schauen! So klar war es seit Arthurs Zeiten nicht.', 'Just look, {name} – you can almost see the forest’s edge! It hasn’t been this clear since Arthur’s days.')] },
 
     platz: { need: ['any', ['count', ['markt'], 1], ['count', ['square'], 1]], gold: 300, ansehen: 5, mood: 'lachen',
-      title: L('Ein Platz für den Markt', 'A square for the market'),
-      kurz: { intro: L('Früher war jeden Samstag Markt. Leg einen Platz an, wo alle vorbeikommen.', 'We used to have a market every Saturday. Lay out a square where everyone passes by.'),
+      title: L('Ein Hauptplatz für Fogwick', 'A main square for Fogwick'),
+      kurz: { intro: L('Fogwick braucht wieder einen Hauptplatz. Leg ihn an, wo alle vorbeikommen.', 'Fogwick needs a main square again. Lay it out where everyone passes by.'),
         outro: L('Kopfsteinpflaster! Jetzt müssen wir nur noch genug sein, um den Platz zu füllen.', 'Cobblestones! Now there just need to be enough of us to fill the square.') },
-      goal: L('Lege einen Platz an (Bauen → Öffentlich → Hauptplatz, mindestens 6 Felder).', 'Lay out a square (Build → Public → Main Square, at least 6 tiles).'),
+      goal: L('Lege einen Hauptplatz an (Bauen → Öffentlich, mindestens 6 Felder).', 'Lay out a main square (Build → Public, at least 6 tiles).'),
       intro: [
-        L('Früher war in Fogwick jeden Samstag Markt. Äpfel, Eier, Tratsch – vor allem Tratsch.', 'Fogwick used to have a market every Saturday. Apples, eggs, gossip – mostly gossip.'),
-        L('Uns fehlt nur der Platz dafür. Leg einen an, wo alle vorbeikommen – Hugo bringt die ersten Kisten.', 'All we lack is the square. Lay one out where everyone passes by – Hugo will bring the first crates.')],
+        L('Früher traf sich jeden Samstag ganz Fogwick am Hauptplatz. Äpfel, Eier, Tratsch – vor allem Tratsch.', 'Every Saturday, all of Fogwick used to meet on the main square. Apples, eggs, gossip – mostly gossip.'),
+        L('Den gibt es längst nicht mehr. Leg einen neuen an, wo alle vorbeikommen – Hugo bringt die ersten Kisten.', 'It is long gone. Lay out a new one where everyone passes by – Hugo will bring the first crates.')],
       outro: [
         L('Kopfsteinpflaster! Meine Knie schimpfen, mein Herz nicht. Jetzt müssen wir nur noch genug sein, um ihn zu füllen.', 'Cobblestones! My knees complain, my heart doesn’t. Now there just need to be enough of us to fill it.')] },
 
@@ -139,7 +139,7 @@ const K1 = {
     marktWachsen: L('{p}/30 Einwohner · {a}/100 Ansehen – hilft: mehr Häuser, Wünsche, Park', '{p}/30 residents · {a}/100 renown – helps: more homes, wishes, park'),
     marktBereit: L('Alles bereit: Rathaus antippen → „Markttag eröffnen“ (9 bis 18 Uhr).', 'All set: tap the town hall → “Open the market day” (9 am to 6 pm).'),
     marktLaeuft: L('Der Markt läuft – schau zu!', 'The market is on – enjoy the view!'),
-    platzKlein: L('Der Platz braucht mindestens 6 Felder ({a}/6).', 'The square needs at least 6 tiles ({a}/6).'),
+    platzKlein: L('Der Hauptplatz braucht mindestens 6 Felder ({a}/6).', 'The main square needs at least 6 tiles ({a}/6).'),
   },
 
   // ---------- Anlässe (Neben-Kärtchen über STORY.side, blockieren nie) → story.js, neuer Block „ANLASS“ ----------

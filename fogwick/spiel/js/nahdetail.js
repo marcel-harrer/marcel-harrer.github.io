@@ -338,6 +338,16 @@ function shiftAll(VW, VH, dx, dy) {
 // 34-HD TEMPO: welche Nebel-/Leucht-Felder (4×4 Punkte) haben sich seit der letzten Fertigstellung merklich geändert? (Schwelle unter einer Farbstufe; verglichen wird mit dem zuletzt GEZEICHNETEN Wert, nichts läuft davon)
 // 34-FEIN: bei K = 4 laufen Sonnenschatten, Himmelslicht und Lampenlicht zwischen benachbarten normalen Punkten derselben Fläche fein über (sonst stehen Schattenkanten als große Klötze im feinen Bild).
 const NB4 = new Float32Array(9 * 7);
+/* 46-HD: An Umrissen gehören feiner Punkt und normaler Punkt zu verschiedenen Dingen (feiner Boden im Punkt einer Baumkrone oder umgekehrt). Dann kommen Licht, Schatten und
+   Rest vom nächsten Nachbarn der passenden Art (want: 1 Boden, 2 Körper) – sonst steht um jedes feine Ding eine Treppe aus groben Kästchen im falschen Licht.
+   DN = Licht r, g, b (flach) · Schatten-Faktor · Himmels-Faktor · Lampe r, g, b · Rest r, g, b. Dieselbe Regel steht im Shader (nahgl.js, Durchgang B). */
+const DN = new Float32Array(11); let dnM = -1;
+function donor(i, W, want, dx, dy) { const KIND = P.KIND; let m = i + dx; if (KIND[m] !== want) { m = i + dy * W; if (KIND[m] !== want) { m = i + dy * W + dx; if (KIND[m] !== want) { m = i - dx; if (KIND[m] !== want) { m = i - dy * W; if (KIND[m] !== want) return false; } } } }
+  if (m === dnM) return true; dnM = m; const Q = NW, j = m * 3, NRM = P.NRM, LD = P.LD, ALIN = P.ALIN, ALB = P.ALB, EMI = P.EMI, WS = P.WS, il = Q.il, sky = P.SKY[m] * (1 / 255), sd = P.SUNB[m], Lr = LD[j] * il, Lg = LD[j + 1] * il, Lb = LD[j + 2] * il;
+  const lr = Q.ar * sky + Q.sr * sd + Lr, lg = Q.ag * sky + Q.sg * sd + Lg, lb = Q.ab * sky + Q.sb * sd + Lb, nl = NRM[j] * Q.S0 + NRM[j + 1] * Q.S1 + NRM[j + 2] * Q.S2;
+  DN[0] = lr; DN[1] = lg; DN[2] = lb; DN[3] = nl > 0.04 ? Math.min(1, sd / (255 * nl)) : 0.6; DN[4] = sky / (0.55 + 0.45 * NRM[j + 2] * (1 / 127)); DN[5] = Lr; DN[6] = Lg; DN[7] = Lb; DN[8] = DN[9] = DN[10] = 0;
+  if (WS.v[m] >= (WS.ok || Q.ver)) { const a = WS.r[m] * WSD4, b = WS.g[m] * WSD4, c = WS.b[m] * WSD4; DN[8] = a * a - (ALIN[ALB[j]] * lr + EMI[j] * Q.ie); DN[9] = b * b - (ALIN[ALB[j + 1]] * lg + EMI[j + 1] * Q.ie); DN[10] = c * c - (ALIN[ALB[j + 2]] * lb + EMI[j + 2] * Q.ie); }
+  return true; }
 function fein4(c, i, x, wx, wy, ly, lx, f0, OW, W, shv, A0, Lr, Lg, Lb, sky, sd, sq, s0, s1, s2, adr, adg, adb, sl) {
   const Q = NW, KIND = P.KIND, DEP = P.DEP, NRM = P.NRM, SKY = P.SKY, SUNB = P.SUNB, LD = P.LD, ALIN = P.ALIN, CD = 256, cr = c.rgb, cs = c.sh, ce = c.emi, il = Q.il, ar = Q.ar, ag = Q.ag, ab = Q.ab, sr = Q.sr, sg = Q.sg, sb = Q.sb, su0 = Q.su0, su1 = Q.su1, su2 = Q.su2, ie = Q.ie, S0 = Q.S0, S1 = Q.S1, S2 = Q.S2, N = NB4, j = i * 3, k0 = KIND[i], d0 = DEP[i], n0 = NRM[j], n1 = NRM[j + 1], n2 = NRM[j + 2]; let gleich = true;
   // zuerst billig: haben alle 8 Nachbarn (fast) dieselben Rohwerte? Dann ist nichts zu glätten (der Regelfall)
@@ -345,7 +355,13 @@ function fein4(c, i, x, wx, wy, ly, lx, f0, OW, W, shv, A0, Lr, Lg, Lb, sky, sd,
   if (!gleich) { gleich = true; for (let q = 0, b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++, q += 7) { const m = i + b * W + a, m3 = m * 3;
     if ((a || b) && (KIND[m] !== k0 || Math.abs(DEP[m] - d0) > 3.2 || Math.abs(NRM[m3] - n0) + Math.abs(NRM[m3 + 1] - n1) + Math.abs(NRM[m3 + 2] - n2) > 40)) { N[q] = shv; N[q + 1] = A0; N[q + 2] = Lr; N[q + 3] = Lg; N[q + 4] = Lb; N[q + 5] = sky; N[q + 6] = sd; continue; }
     if (a || b) gleich = false; const nl = NRM[m3] * S0 + NRM[m3 + 1] * S1 + NRM[m3 + 2] * S2, sk = SKY[m] * (1 / 255), su = SUNB[m]; N[q] = nl > 0.04 ? Math.min(1, su / (255 * nl)) : 0.6; N[q + 1] = sk / (0.55 + 0.45 * NRM[m3 + 2] * (1 / 127)); N[q + 2] = LD[m3] * il; N[q + 3] = LD[m3 + 1] * il; N[q + 4] = LD[m3 + 2] * il; N[q + 5] = sk; N[q + 6] = su; } }
+  dnM = -1;
   for (let s = 0; s < 16; s++) { const sx2 = s & 3, sy2 = s >> 2, ci = (ly + sy2) * CD + lx + sx2, pv = cr[ci], fi = f0 + sy2 * OW + sx2; if (pv < 0x1000000) { LA[fi] = 0; continue; }
+    { const want = pv < 0xff000000 ? 2 : 1; if (!sl && k0 !== want && donor(i, W, want, sx2 < 2 ? -1 : 1, sy2 < 2 ? -1 : 1)) { const f = ALIN[pv & 255], f1 = ALIN[(pv >> 8) & 255], f2 = ALIN[(pv >> 16) & 255], D = DN; let r, g2, b;   /* 46-HD */
+        if (want === 2) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * D[3], sk = (sv >> 8) * (1 / 255) * D[4]; r = f * (ar * sk + su0 * sn + D[5]) + D[8]; g2 = f1 * (ag * sk + su1 * sn + D[6]) + D[9]; b = f2 * (ab * sk + su2 * sn + D[7]) + D[10]; }
+        else { r = f * D[0] + D[8]; g2 = f1 * D[1] + D[9]; b = f2 * D[2] + D[10]; }
+        if (ce) { const ev = ce[ci]; if (ev) { r += (ev & 255) * ie; g2 += ((ev >> 8) & 255) * ie; b += ((ev >> 16) & 255) * ie; } }
+        LA[fi] = 1; const f3 = fi * 3; LC[f3] = r; LC[f3 + 1] = g2; LC[f3 + 2] = b; continue; } }
     let v = shv, a0 = A0, l0 = Lr, l1 = Lg, l2 = Lb, sy = sky, su = sd;
     if (!gleich) { let u = (sx2 - 1.5) * 0.25, w = (sy2 - 1.5) * 0.25; const qa = u < 0 ? 21 : 35, qb = w < 0 ? 7 : 49, qc = qb + (u < 0 ? -7 : 7); u = Math.abs(u); w = Math.abs(w); const e0 = (1 - u) * (1 - w), e1 = u * (1 - w), e2 = (1 - u) * w, e3 = u * w, M = 28;
       if (pv < 0xff000000) { v = N[M] * e0 + N[qa] * e1 + N[qb] * e2 + N[qc] * e3; a0 = N[M + 1] * e0 + N[qa + 1] * e1 + N[qb + 1] * e2 + N[qc + 1] * e3; } else { sy = N[M + 5] * e0 + N[qa + 5] * e1 + N[qb + 5] * e2 + N[qc + 5] * e3; su = N[M + 6] * e0 + N[qa + 6] * e1 + N[qb + 6] * e2 + N[qc + 6] * e3; }
@@ -382,7 +398,7 @@ function nahWorld(fullF) {
     for (let x = 0; x < VW; x++) {
       const q = x + offx, o = o0 + x, wx = x + cx, oc = o - ocD; if (x === 0 || !(wx & 63)) { c = VT[crow + (wx >> 6)]; neu = fullF || !!(c && (c.dv || c.da)); }
       const mk = MASK[o] | (NOF[o] << 2) | (VM ? VM[o] << 3 : 0) | (RO && RO[wrow + x] ? 64 : 0);
-      let sw = 0, swf = 1; if (SWB) { sw = SWB[o]; if (sw) { const zc = SWZ[o]; if (zc) { swf = SWT[zc]; if (zc > 3) sw = 0; else if (sw & 255) sw = ((sw & 0xffffff00) | Math.max(1, ((sw & 255) * swf) | 0)) >>> 0; } else if (NOF[o]) sw = 0; } }   /* 36-GRAFIK Bodennebel 2: wirksamer Wert dieses Punkts (Figuren nach Höhe) */
+      let sw = 0, swf = 1, swF = 0; if (SWB) { sw = SWB[o]; if (sw && MASK[o] === 1) { const zf = SWZ[o]; swF = zf ? (zf > 3 || !(sw & 255) ? 0 : ((sw & 0xffffff00) | Math.max(1, ((sw & 255) * SWT[zf]) | 0)) >>> 0) : 0; }   /* 45-NEBEL: swF = Nebel für die feine Figur selbst (nach Höhe: nur der Fuß), sw = für den Boden dahinter (voll) */ if (sw) { const fgM = MASK[o] === 1, zc = fgM ? 0 : SWZ[o];   /* 45-NEBEL: hinter fein gezeichneten Figuren liegt Boden – voller Nebel bis an die Figur heran */ if (zc) { swf = SWT[zc]; if (zc > 3) sw = 0; else if (sw & 255) sw = ((sw & 0xffffff00) | Math.max(1, ((sw & 255) * swf) | 0)) >>> 0; } else if (NOF[o] && !fgM) sw = 0; } }   /* 36-GRAFIK Bodennebel 2: wirksamer Wert dieses Punkts (Figuren nach Höhe) */
       if (!neu && LV[oc] !== 0 && BD[bdr + (q >> 2)] === 0 && fR[o] === QR[o] && fG[o] === QG[o] && fB[o] === QB[o] && mk === QM[o] && sw === QS[o] && (!sw || QV[o] === swv) && QZ[o] === (gzn & 255)) continue;   // nichts geändert → fertige Punkte bleiben
       if (merk) { QR[o] = fR[o]; QG[o] = fG[o]; QB[o] = fB[o]; QM[o] = mk; QS[o] = sw; QV[o] = swv; QZ[o] = gzn & 255; }
       if (mk & 64) { const f0 = oy * OW + x * K; for (let s = 0; s < KK; s++) B[f0 + (s >> KS) * OW + (s & K1)] = 0; continue; }
@@ -392,11 +408,12 @@ function nahWorld(fullF) {
       if (fd <= 0.003 || NOF[o]) fd = 0;
       const gzk = GZS !== null && !NOF[o] && G36.bahnNah(GZS, wrow + x, W);   /* 36-GRAFIK Glanz: Lichtbahn auf nassem Boden an diesem Punkt */
       const fdG = fd, fcrG = fcr, fcgG = fcg, fcbG = fcb, swk = sw !== 0 && G36.swKante(o, x, y, VW, VH);   /* 36-GRAFIK: an Nebel-Kanten je feinem Punkt (unten), sonst der fertige Wert des normalen Punkts */
+      let Ffd = -1, Ffr = 0, Ffg = 0, Ffb = 0; if (SWB && MASK[o] === 1) { Ffd = fd; Ffr = fcr; Ffg = fcg; Ffb = fcb; if (swF & 255) { const a = (swF & 255) * (1 / 510), f1 = 1 - (1 - a) * (1 - fd), w = a * (1 - fd) / f1, u = 1 - w; Ffr = ((swF >>> 8) & 255) * (1 / 120) * w + fcr * u; Ffg = ((swF >>> 16) & 255) * (1 / 120) * w + fcg * u; Ffb = (swF >>> 24) * (1 / 120) * w + fcb * u; Ffd = f1; } }
       if (sw & 255) { const a = (sw & 255) * (1 / 510), f1 = 1 - (1 - a) * (1 - fd), w = a * (1 - fd) / f1, u = 1 - w; fcr = ((sw >>> 8) & 255) * (1 / 120) * w + fcr * u; fcg = ((sw >>> 16) & 255) * (1 / 120) * w + fcg * u; fcb = (sw >>> 24) * (1 / 120) * w + fcb * u; fd = f1; }   /* 36-GRAFIK: erst Schwaden, dann Gitter-Nebel – als eine Mischung */
       let blr = 0, blg = 0, blb = 0;
       if (bgain) { const u = (x + offx + (P.g36bl ? 0 : 2) /* 36-GRAFIK */) / 4 - 0.5, bx0 = Math.max(0, Math.min(fw - 1, Math.floor(u))), bx1 = Math.min(fw - 1, bx0 + 1), bfx = Math.max(0, Math.min(1, u - bx0)), p00 = (by0 * fw + bx0) * 4, p10 = (by0 * fw + bx1) * 4, p01 = (by1 * fw + bx0) * 4, p11 = (by1 * fw + bx1) * 4, w00 = (1 - bfx) * (1 - bfy) * bgain, w10 = bfx * (1 - bfy) * bgain, w01 = (1 - bfx) * bfy * bgain, w11 = bfx * bfy * bgain;
         blr = bd[p00] * w00 + bd[p10] * w10 + bd[p01] * w01 + bd[p11] * w11; blg = bd[p00 + 1] * w00 + bd[p10 + 1] * w10 + bd[p01 + 1] * w01 + bd[p11 + 1] * w11; blb = bd[p00 + 2] * w00 + bd[p10 + 2] * w10 + bd[p01 + 2] * w01 + bd[p11 + 2] * w11; }
-      FV[f5] = fd; FV[f5 + 1] = fcr; FV[f5 + 2] = fcg; FV[f5 + 3] = fcb; FV[f5 + 4] = vig;
+      if (Ffd >= 0) { FV[f5] = Ffd; FV[f5 + 1] = Ffr; FV[f5 + 2] = Ffg; FV[f5 + 3] = Ffb; } else { FV[f5] = fd; FV[f5 + 1] = fcr; FV[f5 + 2] = fcg; FV[f5 + 3] = fcb; } FV[f5 + 4] = vig;
       const i = wrow + x, fi0 = oy * OW + x * K; let lv = LV[oc]; const rec = lv === 0 || !!(c && c.dv);
       if (rec) { nL++;
         const k0h = KIND[i];
@@ -411,15 +428,17 @@ function nahWorld(fullF) {
           const cr = c.rgb, ce = c.emi, cs = c.sh, lx = (wx & 63) * K;
           const nlb = NRM[j] * S0 + NRM[j + 1] * S1 + NRM[j + 2] * S2, shv = nlb > 0.04 ? Math.min(1, sd / (255 * nlb)) : 0.6, A0 = sky / (0.55 + 0.45 * NRM[j + 2] * (1 / 127)), Lr = LD[j] * il, Lg = LD[j + 1] * il, Lb = LD[j + 2] * il;
           if (K === 4 && (c.echt || FO)) { fein4(c, i, x, wx, wy, ly, lx, fi0 - flD, OW, W, shv, A0, Lr, Lg, Lb, sky, sd, sq, s0, s1, s2, adr, adg, adb, sl); } else
+          { dnM = -1; const KH = K >> 1;
           for (let s = 0; s < KK; s++) {
             const sx2 = s & K1, sy2 = s >> KS, ci = (ly + sy2) * CD + lx + sx2, pv = cr[ci], fi = fi0 - flD + sy2 * OW + sx2; if (pv < 0x1000000) { LA[fi] = 0; continue; }
-            let r, gg, b;
+            let r, gg, b; const want = pv < 0xff000000 ? 2 : 1, dn = !sl && k0h !== want && donor(i, W, want, sx2 < KH ? -1 : 1, sy2 < KH ? -1 : 1), D = DN;   /* 46-HD: Licht vom Nachbarn der passenden Art */
             let f0 = ALIN[pv & 255], f1 = ALIN[(pv >> 8) & 255], f2 = ALIN[(pv >> 16) & 255]; if (sq) { f0 += (s0 - f0) * sq; f1 += (s1 - f1) * sq; f2 += (s2 - f2) * sq; }   // 28-WINTER
-            if (pv < 0xff000000) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * shv, sk = (sv >> 8) * (1 / 255) * A0; r = f0 * (ar * sk + su0 * sn + Lr) + adr; gg = f1 * (ag * sk + su1 * sn + Lg) + adg; b = f2 * (ab * sk + su2 * sn + Lb) + adb; }
+            if (dn) { if (want === 2) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * D[3], sk = (sv >> 8) * (1 / 255) * D[4]; r = f0 * (ar * sk + su0 * sn + D[5]) + D[8]; gg = f1 * (ag * sk + su1 * sn + D[6]) + D[9]; b = f2 * (ab * sk + su2 * sn + D[7]) + D[10]; } else { r = f0 * D[0] + D[8]; gg = f1 * D[1] + D[9]; b = f2 * D[2] + D[10]; } }
+            else if (pv < 0xff000000) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * shv, sk = (sv >> 8) * (1 / 255) * A0; r = f0 * (ar * sk + su0 * sn + Lr) + adr; gg = f1 * (ag * sk + su1 * sn + Lg) + adg; b = f2 * (ab * sk + su2 * sn + Lb) + adb; }
             else { r = f0 * lr + adr; gg = f1 * lg + adg; b = f2 * lb + adb; }
             if (ce) { const ev = ce[ci]; if (ev) { r += (ev & 255) * ie; gg += ((ev >> 8) & 255) * ie; b += ((ev >> 16) & 255) * ie; } }
             LA[fi] = 1; const f3 = fi * 3; LC[f3] = r; LC[f3 + 1] = gg; LC[f3 + 2] = b;
-          } }
+          } } }
         if (GZS && lv === 1 && k0h === 1 && P.SPC[i] >= 16) { const GC = P.gz.c, q0 = G36.nassQ(wx, wy), a = G36.nassQ(wx - 0.25, wy - 0.25), b2 = G36.nassQ(wx + 0.25, wy - 0.25), c2 = G36.nassQ(wx - 0.25, wy + 0.25), d2 = G36.nassQ(wx + 0.25, wy + 0.25);   /* 36-GRAFIK Glanz: Stufen des Himmelsglanzes auf halbe Punkte fein schneiden */
           if (a !== q0 || b2 !== q0 || c2 !== q0 || d2 !== q0) { const h = K >> 1, fb = fi0 - flD; for (let s = 0; s < KK; s++) { const sx2 = s & K1, sy2 = s >> KS, fl = fb + sy2 * OW + sx2; if (!LA[fl]) continue; const dq = (sy2 < h ? (sx2 < h ? a : b2) : sx2 < h ? c2 : d2) - q0; if (dq) { const f3 = fl * 3; LC[f3] += GC[0] * dq; LC[f3 + 1] += GC[1] * dq; LC[f3 + 2] += GC[2] * dq; } } } }
         LV[oc] = lv; }
@@ -476,7 +495,7 @@ function compose(real) {
       { const fx = x + sp.ax, fy = y + sp.ay, rw = Math.ceil(Math.max(4, sp.w * 0.32)) + 4, rh = Math.ceil(Math.max(4, sp.w * 0.32) * 0.45) + 1; for (let py = Math.max(0, fy - rh); py <= Math.min(VH - 1, fy + rh); py++) for (let px = Math.max(0, fx - rw); px <= Math.min(VW - 1, fx + rw); px++) MASK[py * VW + px] = 1; } } }   // auch der große Bodenschatten der normalen Figur – die feine bekommt ihren eigenen
   ST.drawnP = nP;
   // 2) Leuchten (Schein um Lampen und Fenster) wie im normalen Bild
-  const bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2, bd = P.bloom.data, fh = P.fh; let bgain = 0;
+  const bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2, fh = P.fh, bd = bl > 0 && window.G36 && G36.scheinWeich ? G36.scheinWeich(P.bloom.data, P.fw, P.fh) /* 46-HD: Lampenschein weich und rund */ : P.bloom.data; let bgain = 0;
   if (bl > 0) { let any = false; for (let i = 3, n = fw * fh * 4; i < n; i += 4) if (bd[i]) { any = true; break; } if (any) bgain = 0.32 + night * 0.22 + (bl > 1 ? 0.18 + night * 0.12 : 0); }
   // 3) Welt: je normalem Bildpunkt Licht/Nebel einmal, dann seine 4 feinen Punkte
   // 31-PERF: beleuchtete feine Welt zwischengespeichert (LC) – neu nur bei Licht-/Kachel-Änderung, beim Schwenken nur der neue Rand (Rest verschoben);
@@ -537,7 +556,7 @@ function put(idx, o, X2, Y2, r, gg, b, a, fog) {
 }
 function drawFig(it, cx, cy) {
   const h = it.h, sp = it.sp, VW = P.VW, VH = P.VH, W = P.W, F = P.F, KIND = P.KIND, DEP = P.DEP, ALIN = P.ALIN, OW = outW, OH = outH, X0 = (it.x + sp.ax) * K - h.ax, Y0 = (it.y + sp.ay) * K - h.ay, fwi = it.fwi, N = P.W * P.H;
-  const ok = fwi > 0 && fwi < N, sv = ok ? Math.max(0, Math.min(1, P.SUNB[fwi] / (255 * SUN[2] * 0.95))) : 1, ao = ok ? P.SKY[fwi] / 255 : 1, il = F.lamp / P.LSC * 0.7, lmr = ok ? P.LD[fwi * 3] * il : 0, lmg = ok ? P.LD[fwi * 3 + 1] * il : 0, lmb = ok ? P.LD[fwi * 3 + 2] * il : 0;
+  const ok = fwi > 0 && fwi < N && KIND[fwi] !== 0 /* 48-FEHLER: ungebackener Boden → volles Licht */, sv = ok ? Math.max(0, Math.min(1, P.SUNB[fwi] / (255 * SUN[2] * 0.95))) : 1, ao = ok ? P.SKY[fwi] / 255 : 1, il = F.lamp / P.LSC * 0.7, lmr = ok ? P.LD[fwi * 3] * il : 0, lmg = ok ? P.LD[fwi * 3 + 1] * il : 0, lmb = ok ? P.LD[fwi * 3 + 2] * il : 0;
   const a0 = F.amb[0] * ao, a1 = F.amb[1] * ao, a2 = F.amb[2] * ao, s0 = F.sun[0] * sv, s1 = F.sun[1] * sv, s2 = F.sun[2] * sv, ek = F.emiK / 48, rgb = h.rgb, shd = h.sh, emi = h.emi;
   const y0 = Math.max(0, -Y0), y1 = Math.min(h.h, OH - Y0), x0 = Math.max(0, -X0), x1 = Math.min(h.w, OW - X0);
   { const fx = (it.x + sp.ax) * K + Math.round(F.day * K), fy = (it.y + sp.ay) * K, rw = Math.max(3, h.w * 0.2), rh = rw * 0.45;   // kleiner Bodenschatten
@@ -731,7 +750,7 @@ function drawFlat(it, cx, cy) {
   const sxW = P.OX + it.X - it.Y, syW = P.OY + (it.X + it.Y) / 2, X0 = Math.floor((sxW - cx) * K + K / 2 + it.xo * (K >> 1)) - h.ax, Y0 = Math.floor((syW - cy) * K + K / 2 - it.zo * K) - h.ay;
   if (X0 >= OW || Y0 >= OH || X0 + h.w <= 0 || Y0 + h.h <= 0) return;
   const fx = Math.round(sxW), fy = Math.round(syW); if (fx < 1 || fy < 1 || fx >= W - 1 || fy >= P.H - 1) return; const fi = fy * W + fx, j = fi * 3;
-  const sky = P.SKY[fi] / 255, sd = P.SUNB[fi], il = F.lamp / P.LSC, lr = F.amb[0] * sky + F.sun[0] / 255 * sd + P.LD[j] * il, lg = F.amb[1] * sky + F.sun[1] / 255 * sd + P.LD[j + 1] * il, lb = F.amb[2] * sky + F.sun[2] / 255 * sd + P.LD[j + 2] * il;
+  const roh = !KIND[fi] /* 48-FEHLER */, sky = roh ? 1 : P.SKY[fi] / 255, sd = roh ? 200 : P.SUNB[fi], il = F.lamp / P.LSC, lr = F.amb[0] * sky + F.sun[0] / 255 * sd + P.LD[j] * il, lg = F.amb[1] * sky + F.sun[1] / 255 * sd + P.LD[j + 1] * il, lb = F.amb[2] * sky + F.sun[2] / 255 * sd + P.LD[j + 2] * il;
   const D = it.X + it.Y + 3, rgb = h.rgb, al = it.a, y0 = Math.max(0, -Y0), y1 = Math.min(h.h, OH - Y0), x0 = Math.max(0, -X0), x1 = Math.min(h.w, OW - X0), glow = F.emiK * 1.4;
   for (let y = y0; y < y1; y++) { const Y2 = y + Y0, vy = Y2 >> KS, wrow = (vy + cy) * W + cx, ro = y * h.w, Dc = D + (h.ay - y) / K + it.zo;
     for (let x = x0; x < x1; x++) { const pv = rgb[ro + x]; let a = pv >>> 24; if (!a) continue; const X2 = x + X0, vx = X2 >> KS, wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > Dc) continue;

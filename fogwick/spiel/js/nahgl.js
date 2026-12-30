@@ -66,7 +66,7 @@ uniform vec3 uSC[9]; uniform vec3 uSA, uSZK, uSTP; uniform vec4 uSP;   /* uSA = 
 uniform vec2 uSQ;
 vec4 swMix(vec3 e, vec3 g, float z, vec3 la, float w) {
   e -= z * uSZK; vec3 a = vec3(0.0); ivec3 q = ivec3(0);
-  for (int L = 0; L < 3; L++) if (e[L] > 0.0) { q[L] = g[L] > uSQ.y ? 2 : g[L] < uSQ.x ? 0 : 1; a[L] = e[L] <= uSP.w && q[L] != 2 ? uSP.x : uSA[q[L]]; }
+  for (int L = 0; L < 3; L++) if (e[L] > 0.0) { q[L] = 1; a[L] = e[L] <= uSP.w ? uSA.x : e[L] <= uSP.w * 2.0 ? uSA.y : e[L] <= uSP.w * 3.5 ? uSA.z : uSP.x; }   /* 45-NEBEL: ein Ton je Lage, vier Stufen zum Rand (wie swMix in grafik36.js) */
   if (a.x + a.y + a.z == 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
   float A = 1.0 - (1.0 - a.x) * (1.0 - a.y) * (1.0 - a.z); if (A > uSP.y) a *= uSP.y / A;
   float KD = uSP.z + (1.0 - uSP.z) * w, v = 1.0 - w, E = 1.0; vec3 c = vec3(0.0), t = uSTP * w + la * v;
@@ -94,6 +94,12 @@ void main() {
   vec4 pv = texelFetch(tCR, ci, 0); int fl = int(pv.a * 255.0 + 0.5); if (fl == 0) { o = vec4(0.0); return; }
   vec3 f = pv.rgb * pv.rgb;
   vec4 a0 = texelFetch(tA0, p, 0), a1 = texelFetch(tA1, p, 0), a3 = texelFetch(tA3, p, 0);
+  /* 46-HD: feiner Punkt und normaler Punkt gehören an Umrissen zu verschiedenen Dingen (feiner Boden im Punkt einer Baumkrone oder umgekehrt). Dann Licht, Schatten und
+     Rest vom nächsten Nachbarn der passenden Art nehmen – sonst steht um jedes feine Ding eine Treppe aus groben Kästchen im falschen Licht. */
+  { int kd0 = (int(texelFetch(tNOF, p, 0).r * 255.0 + 0.5) >> 3) & 3, want = fl < 255 ? 2 : 1;
+    if (kd0 != 0 && kd0 != want) { ivec2 dq = ivec2((X2 - x * K) * 2 < K ? -1 : 1, (Y2 - y * K) * 2 < K ? -1 : 1), mx0 = ivec2(uView.x - 1, uView.y - 1);
+      for (int q = 0; q < 5; q++) { ivec2 pd = clamp(p + (q == 0 ? ivec2(dq.x, 0) : q == 1 ? ivec2(0, dq.y) : q == 2 ? dq : q == 3 ? ivec2(-dq.x, 0) : ivec2(0, -dq.y)), ivec2(0), mx0);
+        if (((int(texelFetch(tNOF, pd, 0).r * 255.0 + 0.5) >> 3) & 3) == want) { a0 = texelFetch(tA0, pd, 0); a1 = texelFetch(tA1, pd, 0); a3 = texelFetch(tA3, pd, 0); break; } } } }
   if (a3.z > 0.0) { vec3 s = uSNA * a3.w; s.b *= 1.03; f += (s - f) * a3.z; }
   vec3 c;
   if (fl < 255) { vec2 sv = texelFetch(tCS, ci, 0).rg; c = f * (uAmb * (sv.g * a0.a) + uSun * (sv.r * a1.a) + a1.rgb) + a0.rgb; }
@@ -107,17 +113,18 @@ void main() {
   }
   int qx = x + uCam.z, qy = y + uCam.w; ivec2 j = ivec2(qx >> 2, qy >> 2); float tx = float(qx & 3) * 0.25, ty = float(qy & 3) * 0.25;
   vec4 fg = mix(mix(texelFetch(tFOG, j, 0), texelFetch(tFOG, j + ivec2(0, 1), 0), ty), mix(texelFetch(tFOG, j + ivec2(1, 0), 0), texelFetch(tFOG, j + ivec2(1, 1), 0), ty), tx);
-  int nofz = int(texelFetch(tNOF, p, 0).r * 255.0 + 0.5), zc = uSW == 1 ? nofz & 7 : 0; bool nofB = uSW == 1 ? nofz >= 128 : nofz > 0;
+  int nofz = int(texelFetch(tNOF, p, 0).r * 255.0 + 0.5), zc = uSW == 1 ? nofz & 7 : 0; bool nofB = nofz >= 128;
   float fd = fg.r; if (fd <= 0.003 || nofB) fd = 0.0;
   vec4 m = vec4(0.0, 0.0, 0.0, 1.0); float sf = 0.0;
-  if (uSW == 1 && zc < 4 && (zc > 0 || !nofB)) { vec4 ce = texelFetch(tSW, ivec3(p, 0), 0);
+  bool figM = mk > 0.002 && mk < 0.006; if (figM) zc = 0;   /* 45-NEBEL: hinter fein gezeichneten Figuren liegt Boden – voller Nebel bis an die Figur heran (kein freier Rand) */
+  if (uSW == 1 && zc < 4 && (zc > 0 || !nofB || figM)) { vec4 ce = texelFetch(tSW, ivec3(p, 0), 0);
     if (ce.r + ce.g + ce.b > 0.0) {
       vec2 uv = floor((vec2(float(X2), float(Y2)) + 0.5) / float(K) * 2.0) * 0.5 + 0.25 - 0.5, fl2 = floor(uv), fr = uv - fl2; ivec2 mx = ivec2(uView.x - 1, uView.y - 1), i0 = clamp(ivec2(fl2), ivec2(0), mx), i1 = clamp(ivec2(fl2) + 1, ivec2(0), mx);
       float w00 = (1.0 - fr.x) * (1.0 - fr.y), w10 = fr.x * (1.0 - fr.y), w01 = (1.0 - fr.x) * fr.y, w11 = fr.x * fr.y;
       vec3 ee = (texelFetch(tSW, ivec3(i0, 0), 0).rgb * w00 + texelFetch(tSW, ivec3(i1.x, i0.y, 0), 0).rgb * w10 + texelFetch(tSW, ivec3(i0.x, i1.y, 0), 0).rgb * w01 + texelFetch(tSW, ivec3(i1, 0), 0).rgb * w11) * 255.0 - 128.0;
       vec3 gg = (texelFetch(tSW, ivec3(i0, 1), 0).rgb * w00 + texelFetch(tSW, ivec3(i1.x, i0.y, 1), 0).rgb * w10 + texelFetch(tSW, ivec3(i0.x, i1.y, 1), 0).rgb * w01 + texelFetch(tSW, ivec3(i1, 1), 0).rgb * w11) * 255.0 - 128.0;
       m = swMix(ee, gg, ce.a * 255.0 * 0.0625, floor(texelFetch(tSW, ivec3(p, 2), 0).rgb * 255.0 + 0.5) * 0.01, texelFetch(tSW, ivec3(p, 1), 0).a);
-      sf = zc == 2 ? 0.62 : zc == 3 ? 0.3 : 1.0; } }
+      sf = zc == 2 ? 0.4 : zc == 3 ? 0.12 : 1.0; } }
   if (uGZ == 1 && !nofB) {   /* wie G36.bahnFein: zwischen den Nachbarn interpoliert, auf halbe Punkte gerastert, dann in Stufen geschnitten; unter Bodennebel schwächer */
     int sx2 = X2 - x * K, sy2 = Y2 - y * K; ivec2 dq = ivec2(sx2 * 2 < K ? -1 : 1, sy2 * 2 < K ? -1 : 1), mx2 = ivec2(uView.x - 1, uView.y - 1);
     int a = int(texelFetch(tSW, ivec3(p, 2), 0).a * 255.0 + 0.5), b = int(texelFetch(tSW, ivec3(clamp(p + ivec2(dq.x, 0), ivec2(0), mx2), 2), 0).a * 255.0 + 0.5), cc = int(texelFetch(tSW, ivec3(clamp(p + ivec2(0, dq.y), ivec2(0), mx2), 2), 0).a * 255.0 + 0.5), d = int(texelFetch(tSW, ivec3(clamp(p + dq, ivec2(0), mx2), 2), 0).a * 255.0 + 0.5);
@@ -280,7 +287,7 @@ function draw(Q) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, R.fbo); gl.viewport(0, 0, VW, VH); gl.bindVertexArray(R.vao); if (MESS) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); } gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     ST.up = ST.up * 0.9 + (performance.now() - ta) * 0.1; }
   // 5) je Bild: normales Bild, Masken, Nebel, Leuchten
-  const t2 = performance.now(), v = R.V, n = VW * VH; upAll(v.tFR, P.fR, VW, VH); upAll(v.tFG, P.fG, VW, VH); upAll(v.tFB, P.fB, VW, VH); { const sw = P.swb && window.G36 ? G36.sw : null; if (sw) { if (NZ.length < n) NZ = new Uint8Array(R.tw * R.th); const NOF = P.NOF, Z = P.swz; for (let o = 0; o < n; o++) NZ[o] = (NOF[o] ? 128 : 0) | Z[o]; upAll(v.tNOF, NZ, VW, VH); } else upAll(v.tNOF, P.NOF, VW, VH); }   /* 36-GRAFIK: NOF + Höhen-Stufe der Figuren */ upAll(v.tMASK, Q.MASK.length === n ? Q.MASK : Q.MASK.subarray(0, n), VW, VH);
+  const t2 = performance.now(), v = R.V, n = VW * VH; upAll(v.tFR, P.fR, VW, VH); upAll(v.tFG, P.fG, VW, VH); upAll(v.tFB, P.fB, VW, VH); { const sw = P.swb && window.G36 ? G36.sw : null; if (NZ.length < n) NZ = new Uint8Array(R.tw * R.th); const NOF = P.NOF, Z = sw ? P.swz : null, KD = P.KIND;   /* 46-HD: dazu die Art des normalen Punkts (Bit 3–4: 1 Boden, 2 Körper) – Durchgang B holt an Umrissen das Licht vom passenden Nachbarn */ for (let y = 0, o = 0; y < VH; y++) { const wr = (y + cy) * W + cx; for (let x = 0; x < VW; x++, o++) NZ[o] = (NOF[o] ? 128 : 0) | ((KD[wr + x] & 3) << 3) | (Z ? Z[o] : 0); } upAll(v.tNOF, NZ, VW, VH); }   /* 36-GRAFIK: NOF + Höhen-Stufe der Figuren */ upAll(v.tMASK, Q.MASK.length === n ? Q.MASK : Q.MASK.subarray(0, n), VW, VH);
   upAll(R.F.tFOG, fogD.length === fw * fh * 4 ? fogD : fogD.subarray(0, fw * fh * 4), fw, fh);
   const SWq = P.swb && window.G36 ? G36.sw : null, swOn = !!SWq, GZq = P.gz && P.spg ? P.gz : null, A3 = gl.TEXTURE_2D_ARRAY;   /* 36-GRAFIK: Nebel-Puffer nur hochladen, wenn er sich geändert hat */
   if (swOn && (R.swg !== SWq.gen || R.swn !== n)) { R.swg = SWq.gen; R.swn = n; gl.bindTexture(A3, v.tSW); [SWq.be, SWq.bg].forEach((b, li) => gl.texSubImage3D(A3, 0, 0, 0, li, VW, VH, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(b.buffer, 0, n * 4))); if (!GZq) { gl.texSubImage3D(A3, 0, 0, 0, 2, VW, VH, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(SWq.bl.buffer, 0, n * 4)); R.gzk = ''; } }
@@ -288,7 +295,7 @@ function draw(Q) {
     if (key !== R.gzk) { R.gzk = key; if (GL2.length < n) GL2 = new Uint32Array(R.tw * R.th); for (let y = 0, o = 0; y < VH; y++) { const wi = (y + cy) * W + cx; if (bl) for (let x = 0; x < VW; x++, o++) GL2[o] = ((bl[o] & 0xffffff) | (S[wi + x] << 24)) >>> 0; else for (let x = 0; x < VW; x++, o++) GL2[o] = (S[wi + x] << 24) >>> 0; }
       gl.bindTexture(A3, v.tSW); gl.texSubImage3D(A3, 0, 0, 0, 2, VW, VH, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(GL2.buffer, 0, n * 4)); } }
   else if (R.gzk) { R.gzk = ''; R.swg = -1; }
-  const bgain = Q.bgain; if (bgain) { const bd = P.bloom.data; if (u8c !== bd) { u8c = bd; u8b = new Uint8Array(bd.buffer, bd.byteOffset, bd.length); } upAll(R.F.tBLO, u8b, fw, fh); }
+  const bgain = Q.bgain; if (bgain) { const bd = window.G36 && G36.scheinWeich ? G36.scheinWeich(P.bloom.data, fw, fh) /* 46-HD: Lampenschein weich und rund */ : P.bloom.data; if (u8c !== bd) { u8c = bd; u8b = new Uint8Array(bd.buffer, bd.byteOffset, bd.length); } upAll(R.F.tBLO, u8b, fw, fh); }
   const t3 = performance.now(); ST.tV = ST.tV * 0.9 + (t3 - t2) * 0.1;
   // 6) Durchgang B
   bind(R.PB, R.A); bind(R.PB, v); bind(R.PB, R.F); bind(R.PB, R.M); bind(R.PB, R.C); const U = R.PB.U, offx = cx & 3, offy = cy & 3, vk = 0.5 + night * 0.5;

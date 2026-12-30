@@ -420,29 +420,34 @@ function swOrt(P) { const S = SIM.S, k = SIM.terVer + '|' + S.b.length + '|' + (
   for (const b of S.b) { const d = G.BDEF[b.t] || {}; if (b.t === 'pine' || b.t === 'forst') tr[b.y * MW + b.x] += 1; else if (b.t === 'friedhof' || b.t === 'chapel') { for (let j = -1; j <= (d.h || 1); j++) for (let i = -1; i <= (d.w || 1); i++) { const x = b.x + i, y = b.y + j; if (x >= 0 && y >= 0 && x < MW && y < MH) fr[y * MW + x] = 1; } } }
   const box = (a, r, x, y) => { let q2 = 0; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const X = x + i, Y = y + j; if (X >= 0 && Y >= 0 && X < MW && Y < MH) q2 += a[Y * MW + X]; } return q2; };
   const LO = new Float32Array(n); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) LO[y * MW + x] = Math.max(Math.min(1, box(wa, 1, x, y) / 3.4), Math.min(1, box(tr, 2, x, y) / 9) * 0.75, fr[y * MW + x] * 0.8);
-  const FW4 = P.FW4, FH4 = P.FH4; SWM = new Uint8Array(FW4 * FH4 + FW4 + 2); const Lq = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH ? 0.6 : LO[y * MW + x]);
+  /* 45-NEBEL: Bebautes (Wege, Plätze, Häuser) trägt weniger Nebel, Stege und Brücken liegen über dem Wasser und bleiben fast frei */
+  const BF = new Float32Array(n).fill(1); for (let i = 0; i < n; i++) { const t = T[i]; if (t === 6 || t === 7) BF[i] = 0.1; else if (t === 1 || t === 3 || t === 4 || t === 5) BF[i] = 0.5; }
+  for (const b of S.b) { if (b.t === 'pine' || b.t === 'forst' || b.t === 'friedhof' || b.t === 'chapel') continue; const d = G.BDEF[b.t] || {}; for (let j = 0; j < (d.h || 1); j++) for (let i = 0; i < (d.w || 1); i++) { const x = b.x + i, y = b.y + j; if (x >= 0 && y >= 0 && x < MW && y < MH && BF[y * MW + x] > 0.45) BF[y * MW + x] = 0.45; } }
+  const FW4 = P.FW4, FH4 = P.FH4; SWM = new Uint8Array(FW4 * FH4 + FW4 + 2); const Lq = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH ? 0.6 : LO[y * MW + x]), Bq = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH ? 1 : BF[y * MW + x]);
   for (let gy = 0; gy < FH4; gy++) for (let gx = 0; gx < FW4; gx++) { const sx = gx * 4 + 2 - P.OX, sy = gy * 4 + 2 - P.OY, X = sy + sx / 2, Y = sy - sx / 2, u = X / 16 - 0.5, v = Y / 16 - 0.5, i0 = Math.floor(u), j0 = Math.floor(v), fu = u - i0, fv = v - j0;
-    const lok = (Lq(i0, j0) * (1 - fu) + Lq(i0 + 1, j0) * fu) * (1 - fv) + (Lq(i0, j0 + 1) * (1 - fu) + Lq(i0 + 1, j0 + 1) * fu) * fv, senke = vnoise(X * 0.0075 + 3, Y * 0.0095, 377);
-    SWM[gy * FW4 + gx] = clamp(0.25 + (senke - 0.5) * 0.1 + lok * 0.07, 0, 1) * 255; } }
+    const lok = (Lq(i0, j0) * (1 - fu) + Lq(i0 + 1, j0) * fu) * (1 - fv) + (Lq(i0, j0 + 1) * (1 - fu) + Lq(i0 + 1, j0 + 1) * fu) * fv, bf = (Bq(i0, j0) * (1 - fu) + Bq(i0 + 1, j0) * fu) * (1 - fv) + (Bq(i0, j0 + 1) * (1 - fu) + Bq(i0 + 1, j0 + 1) * fu) * fv, senke = vnoise(X * 0.0075 + 3, Y * 0.0095, 377);
+    SWM[gy * FW4 + gx] = clamp((0.12 + Math.max(0, senke - 0.42) * 0.55 + lok * 0.16) * bf, 0, 1) * 255; } }   /* flache Wiese wenig, Senken und Wasser mehr */
 // Licht je Bild: Menge und Farben je Lage (Unterseite, Körper, Oberkante; obere Lagen etwas heller)
 const SWGO = [0.66, 0.42, 0.16], SWLI = [0.1, 0.02, 0.3], SWTI = [1.25, 1.05, 1.5], SWKA = [0.72, 0.84, 1.08];
-function swLicht(F, T) { const sn = clamp((F.snowL || 0) / 4, 0, 1), fk = 0.6 + 0.4 * clamp(SIM.fogK == null ? 1 : SIM.fogK, 0.2, 1.4), k = fk * T.dunst * (1 + F.dark * 1.0) * (1 + F.wet * 0.35) * (1 - 0.5 * sn); SW.k = k; if (k < 0.04) return; SW.an = 1;
-  const nf = T.nf, am = F.amb, su = F.sun, d = F.day, C = SW.c, mo = [0.035 * F.dark, 0.06 * F.dark, 0.13 * F.dark];   /* mo: Mondschimmer, damit er nachts heller ist als der Boden */
-  for (let L = 0; L < 3; L++) { const g = 0.92 + L * 0.08; for (let c = 0; c < 3; c++) { const o = L * 9 + c, ti = 1 + (SWTI[c] - 1) * d, ka = (am[c] * 1.15 + su[c] * 0.06 + mo[c]) * SWKA[c];   /* ka: Winter – kühler, bläulicher Schatten-Dunst */
-      const un = (nf[c] * (0.15 + 0.2 * d) + am[c] * (0.55 + 0.25 * d) + SWLI[c] * d + mo[c] * 0.4), ko = (nf[c] * (0.2 + 0.9 * d) + am[c] * (0.45 - 0.3 * d)) * ti + su[c] * 0.07 * d + mo[c] * 0.8;
-      C[o] = ((un + (ko * 0.96 - un) * d) * (1 - sn) + ka * 0.82 * sn) * g;                      /* Unterseite: nachts kühl im Schatten, am Tag fast wie der Körper (kein dunkler Umriss) */
-      C[o + 3] = (ko * (1 - sn) + ka * 0.92 * sn) * g;                                           /* Körper: helles, kühles Rosé */
-      C[o + 6] = ((nf[c] * (0.25 + 0.05 * d) + su[c] * (0.58 - 0.5 * d) + su[0] * SWGO[c] * d * 1.25 + am[c] * 0.25 + mo[c] * 1.5) * (1 - sn) + ka * 1.04 * sn) * g; } }   /* Oberkante: golden vom Licht getroffen */
-  { const A = SW.al; A[0] = 0.18 + 0.14 * d; A[1] = 0.26 + 0.08 * d; A[2] = 0.36 + 0.1 * d; SW.cap = 0.4 + 0.06 * d; const du = 0.62 - 0.3 * d; A[0] *= du; A[1] *= du; A[2] *= du; SW.cap *= du; SW.at = 0.1 * du; }   /* 28.12. abends: deutlich dünner (Marcel: Brücke im Nebel nicht zu sehen) */   /* am Tag deckt er mehr (heller Boden), nachts wie abgenommen */
+/* 45-NEBEL: zarte Schwaden. Eine ruhige Farbe (Nebelfarbe der Tageszeit, halb entfärbt, mit Himmelslicht), keine getönten Ober-/Unterkanten mehr.
+   Deckung je Lage in vier feinen Stufen zum Rand hin (SW.al[0…2], SW.at = voll), alle Lagen zusammen höchstens SW.cap: 25 % am Tag, 35 % in der Nacht.
+   Menge: am Tag nur ein Hauch (Senken, Wasser), Morgen/Abend/Nacht mehr, Herbst mehr; mit Werkzeug in der Hand fast weg. */
+const swBau3 = () => { const g = window.G; return !!(g && (g.tool || g.ghost)); };
+function swLicht(F, T) { const sn = clamp((F.snowL || 0) / 4, 0, 1), fk = 0.6 + 0.4 * clamp(SIM.fogK == null ? 1 : SIM.fogK, 0.2, 1.4), hb = (window.SIM && SIM.season ? SIM.season() : 1) === 2 ? 1.3 : 1;
+  const k = fk * Math.max(T.dunst, 0.14) * (1 + F.dark * 1.0) * (1 + F.wet * 0.35) * (1 - 0.5 * sn) * hb * (swBau3() ? 0.15 : 1); SW.k = k; if (k < 0.04) return; SW.an = 1;
+  const nf = T.nf, am = F.amb, su = F.sun, d = F.day, C = SW.c, mo = [0.035 * F.dark, 0.06 * F.dark, 0.13 * F.dark], gm = (nf[0] + nf[1] + nf[2]) / 3, KU = [0.98, 1, 1.03];   /* mo: Mondschimmer, damit er nachts heller ist als der Boden */
+  for (let L = 0; L < 3; L++) { const g = 0.97 + L * 0.03; for (let c = 0; c < 3; c++) { const o = L * 9 + c, ka = (am[c] * 1.15 + su[c] * 0.06 + mo[c]) * SWKA[c], n = nf[c] + (gm * KU[c] - nf[c]) * 0.55;
+      const v = ((n * (0.2 + 1.02 * d) + am[c] * (0.5 - 0.2 * d) + su[c] * 0.07 * d + mo[c] * 0.9) * (1 - sn) + ka * 0.92 * sn) * g; C[o] = C[o + 3] = C[o + 6] = v; } }
+  { const A = SW.al, m = 0.11 + 0.04 * F.dark; A[0] = m * 0.3; A[1] = m * 0.55; A[2] = m * 0.8; SW.at = m; SW.cap = 0.25 + 0.1 * F.dark; SW.fr = 6; }
   SW.day = d; SW.kd = 0.95 + 0.05 * sn; SW.tp = TP;
   SW.lk = T.lampe * 0.2; }   /* ruhiger Tageswert der Lampen (ohne Flackern): der Puffer wird nur beim Zug-Schritt neu gerechnet */
 // Aus den abgelegten Werten eines Punkts (e je Lage = Abstand zur Schwelle, g je Lage = Gefälle, z = Höhe, Lampenlicht, w = Anteil Rand-Nebel) die Farbe:
 // Boden × MX[3] + (MX[0], MX[1], MX[2]). Dieselbe Rechnung steht als Shader in nahgl.js (swMix) – beide gleich halten.
 const MX = SW.mx = new Float32Array(4);
-function swMix(e0, e1, e2, g0, g1, g2, z, lr, lg, lb, w) { const AL = SW.al, AT = SW.at, FR = SW.fr, G0 = SW.g0, G1 = SW.g1, C = SW.c; let a0 = 0, a1 = 0, a2 = 0, q0 = 0, q1 = 0, q2 = 0;
-  e2 -= z * SWZK[2]; if (e2 > 0) { q2 = g2 > G1 ? 2 : g2 < G0 ? 0 : 1; a2 = e2 <= FR && q2 !== 2 ? AT : AL[q2]; }
-  e1 -= z * SWZK[1]; if (e1 > 0) { q1 = g1 > G1 ? 2 : g1 < G0 ? 0 : 1; a1 = e1 <= FR && q1 !== 2 ? AT : AL[q1]; }
-  e0 -= z * SWZK[0]; if (e0 > 0) { q0 = g0 > G1 ? 2 : g0 < G0 ? 0 : 1; a0 = e0 <= FR && q0 !== 2 ? AT : AL[q0]; }
+function swMix(e0, e1, e2, g0, g1, g2, z, lr, lg, lb, w) { const AL = SW.al, AT = SW.at, FR = SW.fr, F2 = FR * 2, F3 = FR * 3.5, C = SW.c; let a0 = 0, a1 = 0, a2 = 0; const q0 = 1, q1 = 1, q2 = 1;   /* 45-NEBEL: ein Ton je Lage, Deckung in vier Stufen nach Abstand zum Rand */
+  e2 -= z * SWZK[2]; if (e2 > 0) a2 = e2 <= FR ? AL[0] : e2 <= F2 ? AL[1] : e2 <= F3 ? AL[2] : AT;
+  e1 -= z * SWZK[1]; if (e1 > 0) a1 = e1 <= FR ? AL[0] : e1 <= F2 ? AL[1] : e1 <= F3 ? AL[2] : AT;
+  e0 -= z * SWZK[0]; if (e0 > 0) a0 = e0 <= FR ? AL[0] : e0 <= F2 ? AL[1] : e0 <= F3 ? AL[2] : AT;
   if (a0 + a1 + a2 === 0) { MX[3] = 1; return 0; }
   const A = 1 - (1 - a0) * (1 - a1) * (1 - a2), cap = SW.cap; if (A > cap) { const f = cap / A; a0 *= f; a1 *= f; a2 *= f; }
   let r = 0, g = 0, b = 0, E = 1; const KD = SW.kd + (1 - SW.kd) * w, v = 1 - w, tr = TP[0] * w, tg = TP[1] * w, tb = TP[2] * w;   /* w: zum Kartenrand hin Farbe des Rand-Nebels, deckend statt leuchtend */
@@ -488,12 +493,13 @@ G36.swFein = function (o, u, v, VW, VH) { u = Math.floor(u * 2) * 0.5 + 0.25; v 
   return swMix((E0 & 255) * w00 + (E1 & 255) * w10 + (E2 & 255) * w01 + (E3 & 255) * w11 - 128, ((E0 >> 8) & 255) * w00 + ((E1 >> 8) & 255) * w10 + ((E2 >> 8) & 255) * w01 + ((E3 >> 8) & 255) * w11 - 128, ((E0 >> 16) & 255) * w00 + ((E1 >> 16) & 255) * w10 + ((E2 >> 16) & 255) * w01 + ((E3 >> 16) & 255) * w11 - 128,
     (G0 & 255) * w00 + (G1 & 255) * w10 + (G2 & 255) * w01 + (G3 & 255) * w11 - 128, ((G0 >> 8) & 255) * w00 + ((G1 >> 8) & 255) * w10 + ((G2 >> 8) & 255) * w01 + ((G3 >> 8) & 255) * w11 - 128, ((G0 >> 16) & 255) * w00 + ((G1 >> 16) & 255) * w10 + ((G2 >> 16) & 255) * w01 + ((G3 >> 16) & 255) * w11 - 128,
     (c >>> 24) * 0.0625, (l & 255) * 0.01, ((l >> 8) & 255) * 0.01, ((l >> 16) & 255) * 0.01, (BG[o] >>> 24) * (1 / 255)); };
+function swZug(Tm) { const zx = Math.floor(Tm * 0.4), Tq = zx * 2.5, zy = Math.floor(Tq * 0.02), ru = Math.round; return [zx + ru(7 * Math.sin(Tq * 0.006)), zy + SWZ[0], zx + 9 + ru(8 * Math.sin(Tq * 0.008 + 2)), zy + ru(3 * Math.sin(Tq * 0.005)) + 2 + SWZ[1], zx + 21 + ru(9 * Math.sin(Tq * 0.007 + 4)), zy + ru(3 * Math.sin(Tq * 0.004 + 1)) + 5 + SWZ[2]]; }
 G36.schwaden = function (P) { if (!SW.an) { SW.buf = null; return; } const t0 = performance.now(); if (!SWT) SWT = swBau(); const mk = swKey; swOrt(P);
   const { VW, VH, cx, cy, Tm } = P, n = VW * VH; if (!SB.b || SB.b.length < n || SB.b.length > n * 3 /* nach einem großen Foto wieder klein */) { const m = Math.ceil(n * 1.2); SB.b = new Uint32Array(m); SB.e = new Uint32Array(m); SB.g = new Uint32Array(m); SB.l = new Uint32Array(m); SB.key = ''; SB.neu = 1; }
   if (!SB.rv || SB.rv.length < VH) SB.rv = new Uint8Array(VH + 64); SW.rv = SB.rv;
-  const zx = Math.floor(Tm * 0.4), Tq = zx * 2.5, zy = Math.floor(Tq * 0.02), ru = Math.round; let O = [zx + ru(7 * Math.sin(Tq * 0.006)), zy + SWZ[0], zx + 9 + ru(8 * Math.sin(Tq * 0.008 + 2)), zy + ru(3 * Math.sin(Tq * 0.005)) + 2 + SWZ[1], zx + 21 + ru(9 * Math.sin(Tq * 0.007 + 4)), zy + ru(3 * Math.sin(Tq * 0.004 + 1)) + 5 + SWZ[2]];   /* Zug: 0,4 Punkte je Sekunde nach rechts; Pendeln und Sinken der Lagen nur im selben Takt (ein Neu-Rechnen je Schritt, alle 2,5 s) */
+  let O = swZug(Tm);   /* Zug: 0,4 Punkte je Sekunde nach rechts; Pendeln und Sinken der Lagen nur im selben Takt (ein Neu-Rechnen je Schritt, alle 2,5 s) */
   /* Schlüssel: Zug-Schritt und nur grob das Licht – Farbe und Menge werden bei jedem Zug-Schritt (alle 2,5 s) ohnehin frisch übernommen */
-  let key = O.join(',') + ',' + ((SW.k * 10 + 0.5) | 0) + ',' + ((SW.day * 8 + 0.5) | 0) + ',' + ((SW.lk * 8 + 0.5) | 0) + ',' + TP[0].toFixed(1) + ',' + ((SW.kd * 20) | 0);   /* SW.al/cap hängen nur an day */
+  let key = O.join(',') + ',' + ((SW.k * 25 + 0.5) | 0) + ',' + ((SW.day * 8 + 0.5) | 0) + ',' + ((SW.lk * 8 + 0.5) | 0) + ',' + TP[0].toFixed(1) + ',' + ((SW.kd * 20) | 0);   /* SW.al/cap hängen nur an day */
   /* Zug-Schritt oder Lichtschritt: in drei Bändern über drei Bilder (1 Punkt Versatz für zwei Bilder sieht man nicht) – keine Spitze. Foto, erster Lauf, neue Welt: alles sofort. */
   { const nw = performance.now(); if (key !== SB.key && SB.O && !P.ganz && nw - SB.tn < 1200) { O = SB.O; key = SB.key; } else if (key !== SB.key) { SB.tn = nw; SB.O = O; } }   /* höchstens ein Schritt je 1,2 s echter Zeit – im Zeitraffer springt der Nebel dann weiter, rechnet aber nicht öfter */
   let voll = 0, neu = 0; const bh = Math.ceil(VH / 3);
@@ -512,11 +518,34 @@ G36.schwaden = function (P) { if (!SW.an) { SW.buf = null; return; } const t0 = 
   if (neu) { SW.v++; SW.gen++; }   /* v: Inhalt neu (feine Ebene rechnet Nebel-Punkte nach) · gen: Puffer geändert, auch nur verschoben (Grafikkarte lädt neu hoch) */
   SB.neu = 0; SB.key = key; SB.cx = cx; SB.cy = cy; SW.buf = SB.b; SW.be = SB.e; SW.bg = SB.g; SW.bl = SB.l; SB.n++;
   const ms = performance.now() - t0; SW.ms = SW.ms * 0.95 + ms * 0.05; };
+/* 45-NEBEL Übersicht: derselbe Nebel vereinfacht – gleiche Muster, gleicher Zug, gleiche Menge je Ort, gleiche Stufen und Farbe; je 4 Welt-Punkte ein Wert, ohne Höhen.
+   P: FW4, FH4, OX, OY, Tm, ex (Belichtung), TM (Tonwert-Tabelle). Liefert eine Leinwand FW4 × FH4 (Welt/4) oder null. Neu gerechnet nur je Zug-Schritt oder Lichtschritt. */
+const OVN = { cv: null, key: '', im: null };
+G36.nebelOv = function (P) { if (!SW.an) return null; if (!SWT) SWT = swBau(); swOrt(P); const O = swZug(P.Tm), FW4 = P.FW4, FH4 = P.FH4, C = SW.c;
+  const key = O.join(',') + ',' + ((SW.k * 25 + 0.5) | 0) + ',' + ((SW.day * 12 + 0.5) | 0) + ',' + ((P.ex * 20) | 0) + ',' + swKey + ',' + FW4; if (key === OVN.key && OVN.cv) return OVN.cv; OVN.key = key;
+  if (!OVN.cv || OVN.cv.width !== FW4 || OVN.cv.height !== FH4) { OVN.cv = document.createElement('canvas'); OVN.cv.width = FW4; OVN.cv.height = FH4; OVN.im = null; } const x2 = OVN.cv.getContext('2d'); if (!OVN.im) OVN.im = x2.createImageData(FW4, FH4);
+  const D = new Uint32Array(OVN.im.data.buffer), K = SW.k, M = SWM, XM = SWW - 1, YM = SWH - 1, AL = SW.al, AT = SW.at, FR = SW.fr, F2 = FR * 2, F3 = FR * 3.5, cap = SW.cap, MWp = SIM.MW * 16, MHp = SIM.MH * 16, TM = P.TM, q = P.ex * 1024, col = [0, 0, 0];
+  for (let L = 0; L < 3; L++) { let v = 0xff000000; for (let c = 0; c < 3; c++) { let i = (C[L * 9 + 3 + c] * q) | 0; if (i > 8191) i = 8191; v |= (TM[i] & 255) << (c * 8); } col[L] = v >>> 0; }
+  const st = e => (e <= 0 ? 0 : e <= FR ? AL[0] : e <= F2 ? AL[1] : e <= F3 ? AL[2] : AT);
+  for (let gy = 0; gy < FH4; gy++) { const by = gy * 4 + 2, r0 = ((by + O[1]) & YM) * SWW, r1 = ((by + O[3]) & YM) * SWW, r2 = ((by + O[5]) & YM) * SWW, sy = by - P.OY;
+    for (let gx = 0, o = gy * FW4; gx < FW4; gx++, o++) { D[o] = 0; let am = M[o] * K * 0.86; if (am < 10) continue; if (am > 70) am = 70; const bx = gx * 4 + 2, sx = bx - P.OX, X = sy + sx / 2, Y = sy - sx / 2; if (X < 0 || Y < 0 || X >= MWp || Y >= MHp) continue;
+      const thr = 255 - am; let a0 = st(SWT[0][r0 + ((bx - O[0]) & XM)] - thr), a1 = st(SWT[1][r1 + ((bx - O[2]) & XM)] - thr), a2 = st(SWT[2][r2 + ((bx - O[4]) & XM)] - thr); if (a0 + a1 + a2 === 0) continue;
+      let A = (1 - (1 - a0) * (1 - a1) * (1 - a2)) * 1.45; if (A > cap * 1.2) A = cap * 1.2;   /* etwas kräftiger: das Weichzeichnen der Übersicht nimmt die Spitzen weg */ const cc = col[a2 >= a1 && a2 >= a0 ? 2 : a1 >= a0 ? 1 : 0]; D[o] = ((cc & 0xffffff) | (((A * 255 + 0.5) | 0) << 24)) >>> 0; } }
+  x2.putImageData(OVN.im, 0, 0); return OVN.cv; };
+/* 45-NEBEL: Deckung des Bodennebels (0…1) am Bildpunkt (x, y) des normalen Bildes – für Dinge, die nachträglich auf eigener Leinwand gezeichnet werden (Enten, Boote): Fuß leicht umspielen */
+G36.nebelBei = function (x, y) { const B = SB.b; if (!SW.an || !B || x < 0 || y < 0 || x >= SB.vw || y >= SB.vh) return 0; return (B[y * SB.vw + x] & 255) * (1 / 510); };
+/* 46-HD: Schein der Lampen für die feine Ebene weich und rund. Das Leucht-Raster hat je 4 × 4 Punkte nur einen Wert; fein vergrößert steht sonst ein Rechteck um jede
+   Laternenkugel. Zweimal 1-2-1 geglättet (quer und hoch), Helligkeit ausgeglichen. Das normale Bild benutzt weiter das ungeglättete Raster (bleibt pixelgleich). */
+let BWa = new Uint8ClampedArray(0), BWb = new Float32Array(0);
+G36.scheinWeich = function (bd, fw, fh) { const n = fw * fh * 4; if (BWa.length !== bd.length) { BWa = new Uint8ClampedArray(bd.length); BWb = new Float32Array(bd.length); } const A = BWa, T = BWb, r4 = fw * 4;
+  for (let y = 0; y < fh; y++) { const r = y * r4; for (let x = 0; x < fw; x++) { const o = r + x * 4, l = x > 0 ? o - 4 : o, q = x < fw - 1 ? o + 4 : o; T[o] = bd[l] + bd[o] * 2 + bd[q]; T[o + 1] = bd[l + 1] + bd[o + 1] * 2 + bd[q + 1]; T[o + 2] = bd[l + 2] + bd[o + 2] * 2 + bd[q + 2]; } }
+  for (let y = 0; y < fh; y++) { const r = y * r4, u = y > 0 ? -r4 : 0, d = y < fh - 1 ? r4 : 0; for (let x = 0; x < fw; x++) { const o = r + x * 4; A[o] = (T[o + u] + T[o] * 2 + T[o + d]) * 0.11; A[o + 1] = (T[o + 1 + u] + T[o + 1] * 2 + T[o + 1 + d]) * 0.11; A[o + 2] = (T[o + 2 + u] + T[o + 2] * 2 + T[o + 2 + d]) * 0.11; A[o + 3] = 255; } }
+  return A; };
 G36.swFrei = function () { SB.b = SB.e = SB.g = SB.l = SB.rv = null; SW.buf = SW.be = SW.bg = SW.bl = SW.rv = null; SB.key = ''; SB.neu = 1; };   /* Puffer freigeben (kein Nebel) */
 /* Muster beim Laden in einer ruhigen Pause vorbereiten, nicht im ersten Nebel-Bild mitten im Spiel */
 if (G36.teile.nebel) { const vor = () => { try { if (!SWT) SWT = swBau(); } catch (e) { /* dann eben beim ersten Nebel */ } }; if (window.requestIdleCallback) requestIdleCallback(vor, { timeout: 6000 }); else setTimeout(vor, 2500); }
 // Stufen für Figuren und Autos (Höhe über dem Boden): 0 = wie Boden, 1 = Fuß (alle drei Lagen), 2 = Knie (zwei), 3 = Hüfte (eine), 4 = darüber (frei)
-G36.swZT = new Float32Array([1, 1, 0.62, 0.3, 0]);
+G36.swZT = new Float32Array([1, 1, 0.4, 0.12, 0]);   /* 45-NEBEL: nur der Fuß wird umspielt, Knie und Hüfte fast frei (im Shader nahgl.js dieselben Werte) */
 
 // =====================================================================================================================
 // Glanz (Teil glanz), a) nasser Boden

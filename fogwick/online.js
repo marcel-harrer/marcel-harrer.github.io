@@ -240,7 +240,7 @@ function punkt() { const b = $('bCities'); if (b) b.classList.toggle('onruf', !!
 function lage() { if (!F.P()) return ['wartet', '']; const z = keys().map(zustand); return z.includes('wahl') ? ['wahl', T('wahlN')] : !netz ? ['wartet', T('ohneNetz')] : laeuft && !STAND ? ['wartet', T('laedt')] : z.includes('wartet') ? ['wartet', T(laeuft ? 'laedt' : 'wartetN')] : ['ok', T('allesOk')]; }
 
 const API = window.ONLINE = {
-  an: () => F.an(),
+  an: () => F.an(), profil: () => TAT.profil(), /* 40-FREUNDE */
   // Haken aus renderCities: [Wolke, Zusatz-Zeile]
   karte(n) {
     if (!F.an() || !F.P()) return ['', '']; const key = keyVon(n), z = zustand(key), e = F.st(key) || {}, s = e.id && online(e.id); let u = '';
@@ -250,11 +250,11 @@ const API = window.ONLINE = {
   },
   unten() {
     bildV = zeichen(); const o = $('onOben'), u = $('onUnten'); if (!F.an()) { o.innerHTML = u.innerHTML = ''; return; } const p = F.P(), L = lage(), ab = !p && F.lies('fogwick_online_ab');
-    o.innerHTML = '<button class="onstreif" type="button" data-o="profil">' + (p ? portrait(p.bild) : wolke('leer')) + '<span><b>' + esc(p ? p.name : T('streif')) + '</b><small>' + esc(p ? L[1] : ab ? T('abgem') : T('streifK')) + '</small></span>' + (p ? wolke(L[0]) : '') + ico('cont') + '</button>';
+    M.flick(o, '<button class="onstreif" type="button" data-o="profil">' + (p ? portrait(p.bild) : wolke('leer')) + '<span><b>' + esc(p ? p.name : T('streif')) + '</b><small>' + esc(p ? L[1] : ab ? T('abgem') : T('streifK')) + '</small></span>' + (p ? wolke(L[0]) : '') + ico('cont') + '</button>' + (window.FREUNDE ? FREUNDE.streif() : '')); /* 40-FREUNDE */
     let h = ''; const kz = p && F.lies(F.KREA) && zustand(F.KREA); if (kz === 'wahl' && M.kreaOk()) h += '<div class="tcard onl" data-n="0">' + knopf('wahl', T('krK') + ': ' + T('wahlB'), '', 'warn onz') + '</div>';
     const l = nurOnline(); if (l.length) h += '<h3 class="onh">' + wolke('ok') + esc(T('nurOn')) + '</h3>';
     for (const s of l) h += '<div class="tcard onl" data-id="' + esc(s.id) + '" style="--tc:' + M.COLS[s.farbe % M.COLS.length] + '"><img class="thouse" alt="" src="' + M.houseURL(M.COLS[s.farbe % M.COLS.length]) + '"><div class="tinfo"><b>' + esc(s.name) + '</b><small>' + (s.sorte === 'kreativ' ? '<em>' + esc(T('kr')) + '</em> ' : '') + (s.archiv ? '<em>' + esc(T('kp')) + '</em> ' : '') + '<span>' + esc(infoVon(s.kopf, ' · ')) + '</span></small><small>' + esc(T(s.art) + ', ' + vor(s.vor + (Date.now() - standT) / 1000)) + '</small></div><div class="tact">' + knopf('hol', T('hol'), 'cont', 'pri') + '<button class="chip" type="button" data-o="loesch" title="' + esc(T('lJa')) + '" aria-label="' + esc(T('lJa')) + '">' + ico('bin') + '</button></div></div>';
-    u.innerHTML = h ? '<div class="tlist">' + h + '</div>' : ''; M.paintIcons(o); M.paintIcons(u);
+    M.flick(u, h ? '<div class="tlist">' + h + '</div>' : ''); /* 40-FREUNDE: Knöpfe bleiben stehen */
   },
   auf() { if (F.P() && Date.now() - standT > 20000) bald(50); },
   geloescht(key) { const e = F.st(key); if (e && e.id) { F.wegSetz(e.id, true); const a = F.jl('fogwick_online_alb', {}); a[key] = e.id; F.schreib('fogwick_online_alb', JSON.stringify(a)); } F.stSetz(key, null); bald(1500); },
@@ -316,7 +316,7 @@ function profil(leise) {
   const p = F.P(); if (!p) { zu('start'); return; } const L = lage(), G = STAND ? STAND.geraete : [];
   const v = JSON.stringify([p.name, p.bild, p.fc, L, G.map(g => [g.id, vor(g.vor)]), M.lang()]); if (leise && v === profV && $('onGer')) return; if (leise && inh.querySelector('[data-t]')) return; profV = v;
   titel(p.name); setze('<div class="onspalten"><div><div class="onlage"><button class="onbild" type="button" data-o="bildprof" title="' + esc(T('bildW')) + '" aria-label="' + esc(T('bildW')) + '">' + portrait(p.bild) + '</button><p>' + esc(L[1]) + '</p>' + wolke(L[0]) + '</div>' + MELD
-    + (p.fc ? '<div class="onr onfc"><span><small>' + esc(T('fcL')) + '</small><b id="onFc">' + fcSchoen(p.fc) + '</b></span>' + knopf('fckop', T('kop'), 'copy') + '</div><p class="note onfcp">' + esc(T('fcP')) + '</p>' : '') + '<div class="onk">' + knopf('zcode', T('anderes'), 'plus', 'pri') + '</div></div><div><h3 class="onh">' + esc(T('geraete')) + '</h3><div id="onGer" class="onliste">'
+    + (p.fc ? '<div class="onr onfc"><span><small>' + esc(T('fcL')) + '</small><b id="onFc">' + fcSchoen(p.fc) + '</b></span>' + knopf('fckop', T('kop'), 'copy') + '</div>' + (window.FREUNDE ? FREUNDE.profil() : '<p class="note onfcp">' + esc(T('fcP')) + '</p>') /* 40-FREUNDE */ : '') + '<div class="onk">' + knopf('zcode', T('anderes'), 'plus', 'pri') + '</div></div><div><h3 class="onh">' + esc(T('geraete')) + '</h3><div id="onGer" class="onliste">'
     + G.map(g => '<div class="onr"><span><b>' + esc(T(g.art)) + '</b><small>' + esc(g.ich ? T('dies') : vor(Math.max(g.vor, 0))) + '</small></span>' + knopf('abm', T('abmelden'), '', '', ' data-g="' + esc(g.id) + '"') + '</div>').join('') + '</div><div class="onk zwei">' + knopf('zschl', T('schl'), 'lock') + knopf('zweg', T('profWeg'), 'bin') + '</div>' + DS() + '</div></div>');
 }
 function pruefNeu() { NEU.name = $('onName').value; NEU.zu = $('onZu').checked; const b = inh.querySelector('[data-o="anlegen"]'); if (b) b.disabled = !($('onName').value.trim() && jung !== null && $('onZu').checked); }
@@ -334,7 +334,7 @@ const TAT = {
   async fckop() { try { await navigator.clipboard.writeText(fcSchoen(F.P().fc)); sag(T('kopOk'), true); } catch (e) { const w = getSelection(), x = document.createRange(); x.selectNodeContents($('onFc')); w.removeAllRanges(); w.addRange(x); } },
   a14() { M.blip(); jung = false; sichten.neu(); }, a13() { M.blip(); jung = true; NEU.name = vorschlag(); sichten.neu(); },
   async anlegen() {
-    let p = F.jl(F.K_P, null); if (!p || p.offen !== 'neu') p = { k: F.zufall(32), offen: 'neu', seit: Date.now() }; p.name = $('onName').value.trim(); if (!F.schreib(F.K_P, JSON.stringify(p))) return sag(T('f_speicher'));   // Schlüssel zuerst merken: so geht kein Profil verloren, wenn die Antwort ausbleibt
+    let p = F.jl(F.K_P, null); if (!p || p.offen !== 'neu') p = { k: F.zufall(32), offen: 'neu', seit: Date.now() }; p.name = $('onName').value.trim(); if (window.FREUNDE && !FREUNDE.nameOk(p.name)) return sag(FREUNDE.nameT()); /* 40-FREUNDE */ if (!F.schreib(F.K_P, JSON.stringify(p))) return sag(T('f_speicher'));   // Schlüssel zuerst merken: so geht kein Profil verloren, wenn die Antwort ausbleibt
     const r = await F.rpc('fw_profil_neu', { p_key: p.k, p_name: p.name, p_bild: NEU.bild, p_ab14: !jung, p_art: F.art }); if (!r.ok) return sag(fehler(r));
     delete p.offen; p.name = r.name; p.bild = NEU.bild; F.schreib(F.K_P, JSON.stringify(p)); F.weg('fogwick_online_ab'); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* egal */ }
     M.blip('go'); STAND = null; zu('profil'); sag(T('angelegt', { n: r.name }), true); abgleich();

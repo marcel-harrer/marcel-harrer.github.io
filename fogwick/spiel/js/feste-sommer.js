@@ -30,7 +30,7 @@ const TX = {
   wahlKopf: { bloom: L('Ausstattung', 'Set-up'), founders: L('Ausstattung', 'Set-up'), rock: L('Musik', 'Music'), mask: L('Umzug', 'Parade') },
   ohneBuden: { bloom: L('Buden gibt es ab einem Platz. Gefeiert wird trotzdem.', 'Stalls need a square. The day happens anyway.'), founders: L('Buden gibt es ab einem Platz. Gefeiert wird trotzdem.', 'Stalls need a square. The day happens anyway.'),
     rock: L('Bühne und Buden ab Hauptplatz (20 Felder) – bis dahin spielt jemand am Brunnen.', 'Stage and stalls from Main Square (20 tiles) – until then someone plays by the fountain.'),
-    mask: L('Krapfen- und Punsch-Buden ab Marktplatz (12 Felder). Der Umzug findet trotzdem statt.', 'Doughnut and punch stalls from a market square (12 tiles). The parade happens anyway.') },
+    mask: L('Krapfen- und Punsch-Buden ab 12 Feldern Hauptplatz. Der Umzug findet trotzdem statt.', 'Doughnut and punch stalls from a main square of 12 tiles. The parade happens anyway.') },
   banner: { bloom: L('Bloom Day – Fogwick steht in Blüte!', 'Bloom Day – Fogwick is in bloom!'), founders: L('Founders’ Day – alles Gute, Fogwick!', 'Founders’ Day – happy birthday, Fogwick!'),
     rock: L('Midsummer Rock – eins, zwei, drei, vier!', 'Midsummer Rock – one, two, three, four!'), mask: L('Mask Week – Konfetti los, der Umzug kommt!', 'Mask Week – here comes the parade!') },
   centName: L('Fogwick Centennial', 'Fogwick Centennial'), centBanner: L('Fogwick Centennial – 100 Jahre, 1885 bis 1985!', 'Fogwick Centennial – 100 years, 1885 to 1985!'),
@@ -49,7 +49,7 @@ const TX = {
     rock: { t: L('Bald: {fest}', '{fest} soon'), x: [L('{name}, übermorgen ist Midsummer Rock. Die Schulband übt schon im Keller – im Rathaus wackeln die Kaffeetassen.', '{name}, Midsummer Rock is the day after tomorrow. The school band is practising in a basement – the cups are rattling at the town hall.')] },
     mask: { t: L('Bald: {fest}', '{fest} soon'), x: [L('Übermorgen beginnt die Mask Week, {name}. Zu Fuß oder mit Wagen? Spaß macht beides – ich suche schon meinen Hut.', 'Mask Week starts the day after tomorrow, {name}. On foot or with a float? Both are fun – I’m already hunting for my hat.')] } },
   // Planer-Feste
-  ui: { stufe2: L('Braucht einen Marktplatz (ab 12 Feldern).', 'Needs a market square (12+ tiles).'), stufe3: L('Braucht einen Hauptplatz (ab 20 Feldern).', 'Needs a main square (20+ tiles).') },
+  ui: { stufe2: L('Braucht einen Hauptplatz ab 12 Feldern.', 'Needs a main square of 12+ tiles.'), stufe3: L('Braucht einen Hauptplatz ab 20 Feldern.', 'Needs a main square (20+ tiles).') },
   filme: ['Starfall over Mill Creek', 'Summer of the Moon Bike', 'Tin Can Sheriff II'],
   kinoBanner: L('Freiluft-Kino – Film ab für „{f}“!', 'Starlight Movie Night – tonight: “{f}”!'),
   flohGz: L('Flohmarkt – Stände aus der Nachbarschaft: {n}. Röhrenfernseher, Schallplatten und ein Fondue-Set fanden ein neues Zuhause.', 'Rummage Sunday – stalls from the neighbourhood: {n}. Tube TVs, records and one fondue set found new homes.'),

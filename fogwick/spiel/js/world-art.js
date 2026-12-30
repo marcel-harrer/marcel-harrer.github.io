@@ -1198,9 +1198,9 @@ function bench(m, x, y, ax, col) {
   else { m.box(x, y, 2, x + 2.4, y + 7, 2.8, w, (o, u, v) => { o.c = mulc(c, Math.floor(u / 0.8) % 2 ? 1 : 0.8); }); m.wallX(x, y, y + 7, 3.4, 5.6, (o, u, v) => { o.c = mulc(c, v < 0.5 ? 0.6 : 1); }); for (const yy of [y + 0.6, y + 6.4]) m.box(x, yy - 0.4, 0, x + 2.2, yy + 0.4, 2, mFlat(P.anthr)); }
 }
 function hedge(m, x0, y0, x1, y1, h, s) { m.box(x0, y0, 0, x1, y1, h, (o, u, v, X, Y, Z) => { if (MK > 2) return laubF(o, X, Y, Z, s || 3, P.hecke, P.hecke2, P.laub, 0.5, 0.88); const n = hash(Math.floor(X * 2 + Y * 2), Math.floor(Z * 2), s || 3); o.c = mulc(n > 0.55 ? P.hecke2 : P.hecke, 0.75 + n * 0.5); o.dn = [(n - 0.5) * 0.8, (n - 0.5) * 0.6, 0]; }, (o, u, v, X, Y) => { if (MK > 2) return laubF(o, X, Y, h, (s || 3) + 1, P.laub, P.hecke2, P.laub2, 0.5, 0.85); const n = hash(Math.floor(X * 2), Math.floor(Y * 2), (s || 3) + 1); o.c = mulc(n > 0.5 ? P.hecke2 : P.laub, 0.8 + n * 0.45); o.dn = [(n - 0.5) * 0.7, (n - 0.5) * 0.7, 0]; }); }
-function tree(m, x, y, s, c1, c2, c3, seed) {
+function tree(m, x, y, s, c1, c2, c3, seed, kahl /* 48-FEHLER: Winter */) {
   s = s || 1; m.tube([x, y, 0], [x, y, 9 * s], 1.1 * s, (o, t, k) => { o.c = mulc(C.bark, 0.85 + hash(Math.floor(t * 3), Math.floor(k * 9), 131) * 0.4); });
-  for (const [dx, dy, dz, r] of [[0, 0, 15, 6.2], [-3.4, 1.5, 11.5, 4.4], [3.2, -1, 12, 4.6], [0.5, 3.2, 11, 4], [-1, -3, 13, 4.2]]) m.ell(x + dx * s, y + dy * s, dz * s, r * s, r * s, r * s * 0.9, (o, t, p, X, Y, Z) => { if (MK > 2) return laubF(o, X, Y, Z, seed || 151, c1, c2, c3, 0.5, 0.86); const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), seed || 151); o.c = mulc(n > 0.86 ? c3 : n > 0.5 ? c2 : c1, 0.72 + n * 0.5); o.sp = 0.06; o.dn = [(n - 0.5) * 0.9, (hash(Math.floor(Z * 2), Math.floor(X * 2), 152) - 0.5) * 0.9, 0]; });
+  for (const [dx, dy, dz, r] of [[0, 0, 15, 6.2], [-3.4, 1.5, 11.5, 4.4], [3.2, -1, 12, 4.6], [0.5, 3.2, 11, 4], [-1, -3, 13, 4.2]]) m.ell(x + dx * s, y + dy * s, dz * s, r * s, r * s, r * s * 0.9, (o, t, p, X, Y, Z) => { if (kahl) { const h = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), (seed || 151) + 7); if (h < 0.6) { o.skip = true; return; } o.c = p < 0.95 && h > 0.74 ? lin('#e6edf4') : mulc(C.bark, 0.85 + h * 0.3); return; } if (MK > 2) return laubF(o, X, Y, Z, seed || 151, c1, c2, c3, 0.5, 0.86); const n = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), seed || 151); o.c = mulc(n > 0.86 ? c3 : n > 0.5 ? c2 : c1, 0.72 + n * 0.5); o.sp = 0.06; o.dn = [(n - 0.5) * 0.9, (hash(Math.floor(Z * 2), Math.floor(X * 2), 152) - 0.5) * 0.9, 0]; });
 }
 function fence(m, pts, h, col, rails) {
   const w = o => { o.c = col; o.sp = 0.05; };
@@ -2071,7 +2071,7 @@ def('farmshop', 3, 2, 100, (m, v) => {
   m.sign = { X: 19, Y: 8.3, Z: wh + 9, c: 'white' };
 });
 // ---------- Deko und Landschaft im 80er-Stil ----------
-def('tree', 1, 1, 70, (m, v) => { const t = pick(v, [[P.laub, P.laub2, P.laubH], [P.hecke, P.laub, P.laub2], [P.orange, P.senf, P.koralle], [P.rosaD, P.rosa, P.weiss]]); tree(m, 8, 8, [1, 0.86, 1.08, 0.92][v & 3], t[0], t[1], t[2], 591 + v); });
+def('tree', 1, 1, 70, (m, v) => { const t = pick(v, [[P.laub, P.laub2, P.laubH], [P.hecke, P.laub, P.laub2], [P.orange, P.senf, P.koralle], [P.rosaD, P.rosa, P.weiss]]); tree(m, 8, 8, [1, 0.86, 1.08, 0.92][v & 3], t[0], t[1], t[2], 591 + (v & 3), v & 4); });
 def('bench', 1, 1, 40, (m, v) => { bench(m, 4.5, 6.5, 'x', pick(v, [P.zGruen, P.braun, P.rot, P.blau])); });
 def('phone', 1, 1, 60, (m, v) => {
   const c = pick(v, [P.gelb, P.rot, P.tuerkis, P.orange]);
@@ -2108,8 +2108,8 @@ def('busstop', 1, 1, 60, (m, v) => {
   m.box(1.6, 3.6, 12, 14.4, 10.6, 13.2, (o, u, vv) => { o.c = mulc(c, vv < 0.5 ? 0.7 : 1); }, (o) => { o.c = mulc(c, 1.1); o.sp = 0.3; });
   Q(m, 'y', 10, 2, 14, 13.2, 20, (o, u, vv) => { const e = u < 0.5 || u > 11.5 || vv < 0.5 || vv > 6.3; o.c = e ? P.weiss : mulc(c, 0.55); o.e = E(c, 0.25); o.bias = 0.3; }); pixText(m, 10, 3, 14, textRows('BUS'), P.weiss, 0.9);   // Schild „BUS“ über dem Dach
   bench(m, 4.5, 6, 'x', P.braun);
-  m.tube([14, 13, 0], [14, 13, 15], 0.4, o => { o.c = P.blechD; o.sp = 0.5; });
-  disc(m, 'y', 13.4, 14, 16.6, 2.4, (o, d) => { o.c = d > 1.7 ? P.gruen : P.gelb; o.e = E(o.c, 0.3); if (d < 1.2 && d > 0.5) o.c = P.gruen; });
+  m.tube([1.8, 14.9, 0], [1.8, 14.9, 14.8], 0.4, o => { o.c = P.blechD; o.sp = 0.5; });   /* 46-HD: Mast vorn links vor dem Dach, Plakette tiefer – sie verdeckt das S von BUS nicht mehr */
+  disc(m, 'y', 15.3, 1.8, 12.8, 2.2, (o, d) => { o.c = d > 1.6 ? P.gruen : P.gelb; o.e = E(o.c, 0.3); if (d < 1.1 && d > 0.5) o.c = P.gruen; });
   m.light(8, 8, 10, 34, P.kalt, 0.6, 'lamp');
 });
 // ---------- Bodenmaterial ----------

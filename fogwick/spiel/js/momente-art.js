@@ -71,6 +71,29 @@
   const KP = { y: '#f6d848', Y: '#e0b030', o: '#e88a20', k: '#2a2010' };
   const KUEKEN = ['.yy.', 'yyko', 'YyY.'];
   const duckC = {};
+  /* 46-HD: feine Enten und Küken (3 feine Punkte je normalem Punkt, also 33 × 21 statt 11 × 7; Küken 12 × 9). Gleiche Farben und Haltung wie oben, aber runde Formen:
+     Körper, Brust, Kopf als Ovale, Flügel mit blauem Spiegel, Schnabel mit dunkler Unterkante, Schwanzfedern. Gezeichnet wird nach rechts, links = gespiegelt. */
+  const duckF = {};
+  function duckFein(kind, right) { const k = kind + (right ? 'r' : 'l'); if (duckF[k]) return duckF[k];
+    const kk = kind === 'kuek', c = cv(kk ? 12 : 33, kk ? 9 : 21), x = c.getContext('2d'), R = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+    const E = (mx, my, rx, ry, col, y0, y1) => { x.fillStyle = col; for (let y = Math.ceil(my - ry); y <= Math.floor(my + ry); y++) { if ((y0 !== undefined && y < y0) || (y1 !== undefined && y > y1)) continue; const d = (y - my) / ry, w = rx * Math.sqrt(Math.max(0, 1 - d * d)), a = Math.round(mx - w), b = Math.round(mx + w); if (b > a) x.fillRect(a, y, b - a, 1); } };
+    if (kk) { E(5, 5.6, 4.6, 2.9, KP.y); E(5, 6.6, 4.2, 1.9, KP.Y, 7); E(8.2, 3, 2.7, 2.7, KP.y); R(7, 1, 2, 1, '#fbe878'); R(9, 3, 1, 1, KP.k); R(11, 3, 1, 1, KP.o); R(10, 3, 1, 2, KP.o); R(2, 4, 2, 1, KP.Y); R(1, 8, 8, 1, '#a88420'); }
+    else { const w = kind[0] === 'f', P = DP, hd = w ? P.h : P.g, hl = w ? P.f : P.G, bo = w ? P.f : P.b, bs = w ? P.F : P.B, br = w ? P.F : P.r, tl = w ? P.s : P.t, tw = w ? P.f : P.W, fl = w ? P.s : P.c, sn = w ? P.Y : P.y, sd = w ? '#a06a14' : P.Y;
+      if (kind[1] === 'd') {   /* taucht: Bürzel steht aus dem Wasser */
+        E(8, 8.5, 4.2, 6.5, bo); E(9.2, 9.5, 3, 5.4, bs); R(6, 1, 3, 2, tl); R(7, 0, 2, 1, tl); R(5, 3, 2, 2, tw); R(8, 3, 2, 3, fl); R(3, 11, 11, 1, P.o); R(4, 12, 9, 1, P.o); }
+      else { const sl = kind[1] === 's';
+        R(0, 11, 3, 2, tl); R(1, 13, 4, 2, tl); R(3, 12, 3, 1, tl); R(3, 14, 3, 2, tw);                                    /* Schwanzfedern */
+        E(15.5, 15, 12, 4.6, bo); E(15.5, 16.6, 11.4, 3, bs, 16);                                                        /* Körper, unten schattiert */
+        E(26, 14.6, 4.4, 4.4, br); if (!w) E(26.6, 16.2, 3.4, 2.6, '#5e3220', 16);                                         /* Brust */
+        E(13, 14.4, 7.4, 2.6, fl); R(7, 13, 10, 1, w ? P.f : '#8a7860'); R(11, 15, 4, 1, P.u); R(11, 16, 3, 1, w ? P.s : '#4a4038');   /* Flügel mit blauem Spiegel */
+        if (w) for (const q of [[9, 12], [13, 11], [18, 12], [21, 14], [6, 15], [17, 16], [22, 17], [12, 17], [25, 12], [27, 16]]) R(q[0], q[1], 2, 1, P.s);   /* gesprenkelt */
+        if (sl) { E(18, 9.6, 4.4, 3.2, hd); E(17, 8.6, 2.2, 1.4, hl); R(20, 10, 2, 1, P.k); R(14, 11, 3, 1, hd); }               /* schläft: Kopf im Gefieder */
+        else { R(21, 8, 5, 4, hd); if (!w) R(21, 11, 5, 1, P.w); else R(21, 11, 5, 1, P.F);                               /* Hals, Erpel mit weißem Ring */
+          E(23.4, 4.6, 4.2, 4.2, hd); E(22.4, 3.4, 2.2, 1.6, hl); if (w) R(20, 5, 7, 1, P.s);                               /* Kopf, Glanz, Augenstreif */
+          R(25, 4, 1, 1, P.k); R(25, 3, 1, 1, w ? P.f : '#8fd6a0');                                                       /* Auge mit Lichtpunkt */
+          R(27, 4, 5, 1, sn); R(27, 5, 6, 1, sn); R(27, 6, 4, 1, sd); R(32, 5, 1, 1, sd); }                                 /* Schnabel */
+        R(4, 19, 23, 1, P.o); R(6, 20, 19, 1, P.o); } }
+    return duckF[k] = right ? c : flip(c); }
   function duck(kind, right) { const k = kind + (right ? 'r' : 'l'); if (duckC[k]) return duckC[k]; const base = kind === 'kuek' ? grid(KUEKEN, KP) : grid(DUCK[kind], DP); return duckC[k] = right ? base : flip(base); }
 
   // ---------- Schneemann (3 Kugeln, Licht von links oben, blauer Schatten), Varianten Hut/Mütze/Schal ----------
@@ -203,5 +226,5 @@
     x.restore();
   }
 
-  window.MOMART = { grid, flip, tint, duck, snowman, snowPatch, puff, newsIcon, engraving, postcard };
+  window.MOMART = { grid, flip, tint, duck, duckFein, snowman, snowPatch, puff, newsIcon, engraving, postcard };
 })();
