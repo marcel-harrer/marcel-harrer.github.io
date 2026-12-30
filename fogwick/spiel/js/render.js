@@ -709,7 +709,7 @@ function resize(ax, ay) { if (FOTOR) return;   /* 34-HD: nach dem Foto (VIEW.fot
   if (ax === undefined) { ax = sw / 2; ay = sh / 2; }
   const wx = cam.w ? cam.x + ax / SCALE : null, wy = cam.w ? cam.y + ay / SCALE : null;
   SCALE = ns;
-  const nVW = Math.ceil(sw / SCALE), nVH = Math.ceil(sh / SCALE);
+  const nVW = Math.ceil(sw / SCALE - 1e-6) + 1, nVH = Math.ceil(sh / SCALE - 1e-6) + 1;   /* 61-KAMERA: ein Punkt mehr – das Bild wird um den Bruchteil der Kamera verschoben gezeigt (versatz) */
   if (nVW !== VW || nVH !== VH || !img) {
     VW = nVW; VH = nVH;
     cvs.width = VW; cvs.height = VH;
@@ -732,30 +732,35 @@ function dynStep(real) {
 }
 let zDir = 0;   /* 60-RASTER: letzte Zoom-Richtung */
 function zoomBy(k, ax, ay, soft) { if (k !== 1) zDir = k > 1 ? 1 : -1; dynFol = false;   /* 31-PERF: Spieler zoomt selbst */ const lo = (tool ? zMin : zFar) /* 31-WUNSCH2: Bau-Schatten darf in die Umschau */ * (soft ? 0.88 : 1), hi = ZMAX * (soft ? 1.1 : 1); zf = clamp(zf * k, lo, hi); applyZoom(ax, ay); zSettleT = 0.22; }
-function applyZoom(ax, ay) { const sw = innerWidth, sh = innerHeight; if (ax === undefined) { ax = sw / 2; ay = sh / 2; } const wx = cam.x + ax / SCALE, wy = cam.y + ay / SCALE, ns = clamp(zf, (tool ? zMin : zFar) /* 31-WUNSCH2 */ * 0.88, ZMAX * 1.1); if (ns === SCALE) return; if (ns < zMin || OVR) { zfApply(ns, ax, ay, wx, wy); return; } SCALE = ns; const nVW = Math.ceil(sw / SCALE), nVH = Math.ceil(sh / SCALE); if (nVW !== VW || nVH !== VH) { const s = SCALE; VW = -1; zfApply(s, ax, ay, wx, wy); return; } cvs.style.width = VW * SCALE + 'px'; cvs.style.height = VH * SCALE + 'px'; cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; clampCam(); }
+function applyZoom(ax, ay) { const sw = innerWidth, sh = innerHeight; if (ax === undefined) { ax = sw / 2; ay = sh / 2; } const wx = cam.x + ax / SCALE, wy = cam.y + ay / SCALE, ns = clamp(zf, (tool ? zMin : zFar) /* 31-WUNSCH2 */ * 0.88, ZMAX * 1.1); if (ns === SCALE) return; if (ns < zMin || OVR) { zfApply(ns, ax, ay, wx, wy); return; } SCALE = ns; const nVW = Math.ceil(sw / SCALE - 1e-6) + 1, nVH = Math.ceil(sh / SCALE - 1e-6) + 1; if (nVW !== VW || nVH !== VH) { const s = SCALE; VW = -1; zfApply(s, ax, ay, wx, wy); return; } cvs.style.width = VW * SCALE + 'px'; cvs.style.height = VH * SCALE + 'px'; cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; clampCam(); }
+/* 61-KAMERA: Gerechnet wird mit ganzen Spielpunkten (Math.floor der Kamera); der Rest verschiebt die fertigen Ebenen in GANZEN Gerätepunkten – weiches Schieben ohne Weichzeichnen und ohne Neurechnen.
+   Jede Ebene merkt sich, mit welcher Kamera sie gezeichnet wurde (_cx, _cy). js/momente.js und js/stadtleben.js zeichnen in eigenem Takt und rufen VIEW.versatz(leinwand) selbst. */
+const VERS = [0, 0], EB = {}; function versEl(e) { const d = DPR(), q = e._cx !== undefined ? e : cvs, weit = OVR || q._cx === undefined, x = weit ? 0 : -Math.round((cam.x - q._cx) * SCALE * d) / d, y = weit ? 0 : -Math.round((cam.y - q._cy) * SCALE * d) / d; if (e === cvs) { VERS[0] = x; VERS[1] = y; }
+  if (e._vx !== x || e._vy !== y) { e._vx = x; e._vy = y; e.style.transform = x || y ? 'translate(' + x + 'px,' + y + 'px)' : ''; } }
+function versatz() { versEl(cvs); for (const id of ['nah', 'nahgl', 'mo-cv', 'sl-cv']) { let e = EB[id]; if (!e || !e.isConnected) e = EB[id] = document.getElementById(id); if (e) versEl(e); } }
 function zfApply(s, ax, ay, wx, wy) {
   const sw = innerWidth, sh = innerHeight; SCALE = s;
   if (SCALE < zMin - 1e-6) {   // Übersicht: kein Pixel-Puffer, Bild aus dem Zwischenspeicher (renderOverview)
     VW = Math.ceil(sw / SCALE); VH = Math.ceil(sh / SCALE);
     if (!OVR) { const kp = keepOld(); OVR = true; const coarse = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches), d = Math.min(1, Math.sqrt((coarse ? 420000 : 1000000) / (sw * sh)));   /* MITTEL: Übersicht in Bildschirmauflösung, damit das scharfe Zwischenbild nicht wieder grob wird */ /* Übersicht in kleiner Auflösung (wie das normale Bild), CSS skaliert hoch */ cvs.width = Math.round(sw * d); cvs.height = Math.round(sh * d); if (kp) { putOld(0, 0, true); fadeOld(); } ovKey = ''; }   // 28-FLACKERN: Übergang in die Übersicht ohne leeres Bild
-    cvs.style.width = sw + 'px'; cvs.style.height = sh + 'px'; cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; clampCam(); return;
+    cvs._cx = undefined; versEl(cvs); cvs.style.width = sw + 'px'; cvs.style.height = sh + 'px'; cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; clampCam(); return;
   }
   let wasO = false; if (OVR) { OVR = false; VW = -1; ovLabels(false); wasO = true; }   // 28-FLACKERN: wasO
-  const vw0 = VW, vh0 = VH; VW = Math.min(W - 2, Math.ceil(sw / SCALE)); VH = Math.min(H - 2, Math.ceil(sh / SCALE));
+  const vw0 = VW, vh0 = VH; VW = Math.min(W - 2, Math.ceil(sw / SCALE - 1e-6) + 1); VH = Math.min(H - 2, Math.ceil(sh / SCALE - 1e-6) + 1);
   const cx0 = cam.x, cy0 = cam.y; let kept = false;   // 28-FLACKERN
   if (VW !== vw0 || VH !== vh0 || cvs.width !== VW || cvs.height !== VH) { kept = keepOld(wasO); cvs.width = VW; cvs.height = VH; viewBufs(); }   // SCHWARZ: gleiche Größe → Leinwand nicht neu setzen (Zuweisen leert sie; bei Kamerafahrten außerhalb des Bild-Takts blitzte sie schwarz)
   cvs.style.width = VW * SCALE + 'px'; cvs.style.height = VH * SCALE + 'px'; cam.x = wx - ax / SCALE; cam.y = wy - ay / SCALE; clampCam();
-  if (kept) { putOld(cx0, cy0, wasO); if (wasO) fadeOld(); }   // 28-FLACKERN: Wechsel Übersicht → Pixelbild weich überblenden (Übersichtsbild ist heller, erstes Pixelbild braucht länger)
+  if (kept) { cvs._cx = Math.floor(cam.x); cvs._cy = Math.floor(cam.y); putOld(cx0, cy0, wasO); versatz(); if (wasO) fadeOld(); }   // 28-FLACKERN: Wechsel Übersicht → Pixelbild weich überblenden (Übersichtsbild ist heller, erstes Pixelbild braucht länger)
 }
 // 28-FLACKERN: Neue Leinwandgröße leert die Leinwand. Kamerafahrten (Regie, Finder …) zoomen außerhalb des Bild-Takts → bis zum nächsten Bild war sie schwarz (ca. 1/3 der Bilder).
 // Darum das alte Bild vorher sichern und sofort wieder hineinzeichnen (gestreckt als Rand, darüber pixelgenau an der neuen Kamera) – kein Schwarz mehr.
 let oldHD = null, oldCv = null, oldX = null, oldW = 0, oldH = 0;
-function keepOld(ov) { const w = cvs.width, h = cvs.height; if ((OVR && !ov) || w < 2 || h < 2 || w > 4096 || h > 4096) return false; try { if (!oldCv) { oldCv = document.createElement('canvas'); oldX = oldCv.getContext('2d'); } if (oldCv.width < w || oldCv.height < h) { oldCv.width = Math.max(oldCv.width, w); oldCv.height = Math.max(oldCv.height, h); } oldX.clearRect(0, 0, w, h); oldX.drawImage(cvs, 0, 0); { const nc = !ov && window.NAH && NAH.leinwand; oldHD = nc ? nc : null; }   /* 34-HD */ fdW = cvs.style.width; fdH = cvs.style.height; oldW = w; oldH = h; return true; } catch (e) { return false; } }
-let fdCv = null, fdW = '', fdH = '';   // 28-FLACKERN: Überblend-Leinwand (nur beim Wechsel Übersicht ↔ Pixelbild)
+function keepOld(ov) { const w = cvs.width, h = cvs.height; if ((OVR && !ov) || w < 2 || h < 2 || w > 4096 || h > 4096) return false; try { if (!oldCv) { oldCv = document.createElement('canvas'); oldX = oldCv.getContext('2d'); } if (oldCv.width < w || oldCv.height < h) { oldCv.width = Math.max(oldCv.width, w); oldCv.height = Math.max(oldCv.height, h); } oldX.clearRect(0, 0, w, h); oldX.drawImage(cvs, 0, 0); { const nc = !ov && window.NAH && NAH.leinwand; oldHD = nc ? nc : null; }   /* 34-HD */ fdW = cvs.style.width; fdH = cvs.style.height; fdT = cvs.style.transform; oldW = w; oldH = h; return true; } catch (e) { return false; } }
+let fdCv = null, fdW = '', fdH = '', fdT = '';   // 28-FLACKERN: Überblend-Leinwand (nur beim Wechsel Übersicht ↔ Pixelbild)
 function fadeOld() { try { if (!fdCv) { fdCv = document.createElement('canvas'); fdCv.id = 'game-fade'; fdCv.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges;opacity:0'; cvs.after(fdCv); }
-  const hk = oldHD ? Math.max(1, Math.round(oldHD.width / oldW)) : 1; fdCv.width = oldW * hk; fdCv.height = oldH * hk; const g = fdCv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(oldCv, 0, 0, oldW, oldH, 0, 0, oldW * hk, oldH * hk); if (oldHD) g.drawImage(oldHD, 0, 0); oldHD = null; /* 34-HD: Übergang in die Übersicht blendet vom feinen Bild aus */ fdCv.style.width = fdW; fdCv.style.height = fdH; fdCv.style.transition = 'none'; fdCv.style.opacity = '1'; void fdCv.offsetWidth;
+  const hk = oldHD ? Math.max(1, Math.round(oldHD.width / oldW)) : 1; fdCv.width = oldW * hk; fdCv.height = oldH * hk; const g = fdCv.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(oldCv, 0, 0, oldW, oldH, 0, 0, oldW * hk, oldH * hk); if (oldHD) g.drawImage(oldHD, 0, 0); oldHD = null; /* 34-HD: Übergang in die Übersicht blendet vom feinen Bild aus */ fdCv.style.width = fdW; fdCv.style.height = fdH; fdCv.style.transform = fdT; fdCv.style.transition = 'none'; fdCv.style.opacity = '1'; void fdCv.offsetWidth;
   fdCv.style.transition = 'opacity .35s ease-out'; requestAnimationFrame(() => requestAnimationFrame(() => { fdCv.style.opacity = '0'; })); } catch (e) { /* egal */ } }
-function putOld(cx0, cy0, stretchOnly) { try { const c = cvs.getContext('2d'); c.imageSmoothingEnabled = false; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.drawImage(oldCv, 0, 0, oldW, oldH, 0, 0, cvs.width, cvs.height); if (!stretchOnly) c.drawImage(oldCv, 0, 0, oldW, oldH, Math.round(cx0 - cam.x), Math.round(cy0 - cam.y), oldW, oldH); } catch (e) { /* egal */ } }
+function putOld(cx0, cy0, stretchOnly) { try { const c = cvs.getContext('2d'); c.imageSmoothingEnabled = false; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.drawImage(oldCv, 0, 0, oldW, oldH, 0, 0, cvs.width, cvs.height); if (!stretchOnly) c.drawImage(oldCv, 0, 0, oldW, oldH, Math.floor(cx0) - Math.floor(cam.x), Math.floor(cy0) - Math.floor(cam.y), oldW, oldH); } catch (e) { /* egal */ } }
 // nach der Geste: zurück in die Grenzen federn und auf scharfe Stufe (Vielfaches von 1/Gerätepixel) einrasten
 let cineOn = false, cineT = 0, cineZ0 = 1;   // 28-FLACKERN: cineZ0
 function zoomSettle(real) {
@@ -1382,7 +1387,7 @@ let FOTOR = false;   // 34-HD: es wird gerade ein Foto gerechnet (VIEW.foto) –
 function render(dt) { try { renderIn(dt); } finally { vorTief(false); } }
 function renderIn(dt) {
   F = frameLight();
-  const S = SIM.S, cx = Math.round(cam.x), cy = Math.round(cam.y), Tm = SIM.clockT;
+  const S = SIM.S, cx = cvs._cx = Math.floor(cam.x), cy = cvs._cy = Math.floor(cam.y) /* 61-KAMERA */, Tm = SIM.clockT;
   const amb = F.amb, sun = F.sun, lamp = F.lamp, emiK = F.emiK, wetAmt = 0.25 + 0.75 * F.wet0;   // 28-WINTER: Pfützen nur bei echter Nässe
   const ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = lamp / LSC, ie = emiK / ESC;
   const g36s = F.spiegel /* 36-GRAFIK: Abendhimmel im Wasser */, skyR = g36s ? g36s[0] : ar * 0.32 + sun[0] * 0.035, skyG = g36s ? g36s[1] : ag * 0.36 + sun[1] * 0.035, skyB = g36s ? g36s[2] : ab * 0.48 + sun[2] * 0.04;
@@ -1634,7 +1639,7 @@ function zsDraw() {
   for (const d of zsDirty) g.clearRect(d[0], d[1], d[2], d[3]); zsDirty = [];
   if (OVR || (!ZSQ.length && !ZSE.length)) { ZSE.length = 0; if (zsCv.style.display !== 'none') zsCv.style.display = 'none'; return; }   // ZOOMSCHARF: ohne Blasen keine zusätzliche Bild-Ebene (spart Zusammensetzen am Handy)
   if (zsCv.style.display === 'none') zsCv.style.display = '';
-  const r = cvs.getBoundingClientRect(), kx = r.width / VW, ky = r.height / VH, cx = Math.round(cam.x), cy = Math.round(cam.y), zc = zsCv._c || 1, sd = Math.round(zsPx() * dpr) / zc;   // 31-PERF: in Leinwand-Punkten (zc Gerätepunkte); sd ist ganzzahlig, wenn zc passt, sonst kurz (≤ 1 s beim Zoomen) leicht ungleich
+  const r = { left: VERS[0], top: VERS[1] }, kx = SCALE, ky = SCALE, cx = cvs._cx, cy = cvs._cy /* 61-KAMERA */, zc = zsCv._c || 1, sd = Math.round(zsPx() * dpr) / zc;   // 31-PERF: in Leinwand-Punkten (zc Gerätepunkte); sd ist ganzzahlig, wenn zc passt, sonst kurz (≤ 1 s beim Zoomen) leicht ungleich
   g.imageSmoothingEnabled = false;
   for (const q of ZSQ.concat(ZSE)) { const [bx, by] = zsBox(q.sx, q.sy, q.im, q.lift), w = q.im.width * sd, h = q.im.height * sd;
     const X = Math.round((((bx - cx) * kx + r.left) * dpr - w * zc / 2) / zc), Y = Math.round(((by - cy) * ky + r.top) * dpr / zc - h); if (X < -w || Y < -h || X > zsCv.width || Y > zsCv.height) continue;
@@ -1797,7 +1802,7 @@ function overlays(cx, cy) {
 
 // NAH: was js/nahdetail.js vom Bild braucht (nur lesen). overlay(g) zeichnet die Anzeigen (Schilder, Markierungen, Blasen) noch einmal auf die Nah-Leinwand.
 const gAtK = (X, Y, sx, sy, K) => { if (!(K > (NEU ? 1 : 2))) return gAt(X, Y, sx, sy); const tx = Math.floor(X / 16), ty = Math.floor(Y / 16); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const z = FLB[ty * MW + tx]; if (z) { const g = z.k === 'sport' && window.SPART ? SPART.boden(X, Y, sx, sy, z) : FLART.boden(X, Y, sx, sy, z); if (g) return A.bodenKorn(g, sx, sy); } } return A.groundK(X, Y, sx, sy, terrF, K); };   /* 34-FEIN: 4-fach feiner Boden */
-const NAPI = { ground: gAtK, figLicht, W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, SPC, DEP, SKY, SUNB, SF, SF8: SF ? new Uint8Array(SF.buffer) : null, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get spg() { return SPG; }, get bakeV() { return bakeVer; }, get swb() { return SBf; }, get swz() { return SZ; }, /* 36-GRAFIK */ get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
+const NAPI = { ground: gAtK, figLicht, W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, SPC, DEP, SKY, SUNB, SF, SF8: SF ? new Uint8Array(SF.buffer) : null, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get spg() { return SPG; }, get bakeV() { return bakeVer; }, get swb() { return SBf; }, get swz() { return SZ; }, /* 36-GRAFIK */ get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.floor(cam.x), Math.floor(cam.y)); } finally { ctx = c0; } } };
 // ---------- Hauptschleife ----------
 // PRUEF26: Bildschleife läuft auch nach einem Fehler weiter
 function frame(ts) { try { frameIn(ts); } catch (e) { if (!frame.w) { frame.w = 1; console.error('frame', e); } } requestAnimationFrame(frame); }
@@ -1819,7 +1824,7 @@ function frameIn(ts) {
   if (cineOn && performance.now() - cineT > 6000 && !(window.REGIE && REGIE.busy)) cineOn = false;   // Sicherung: Regie-Kamera ohne Regie hängt fest → Eingaben wieder frei
   if (cineOn) SIM.cineTick(real);
   { const t0 = performance.now(); if (!paused && !uiHold) { let dt = real * S.speed + simDebt; simDebt = 0; inSim = true; SIM.inFrame = true; try { while (dt > 0) { const d = Math.min(dt, 0.05); SIM.step(d); dt -= d; if (dt > 0 && performance.now() - t0 > 14) { simDebt = Math.min(dt, 0.6); break; } } } finally { inSim = false; SIM.inFrame = false; }   /* 27B-LEISTUNG: höchstens ~14 ms Simulation je Bild, der Rest kommt in den nächsten Bildern (vorher stapelten sich bei 3× nach einem schweren Schritt bis zu 6 Schritte in einem Bild) */ } else simDebt = 0; if (!paused && !uiHold) { /* TEMPO: SIM.inFrame */ G._tick(real); } PROF.sim = (PROF.sim || 0) * 0.95 + (performance.now() - t0) * 0.05; }
-  if (pan.vx || pan.vy) { cam.x += pan.vx * real; cam.y += pan.vy * real; pan.vx *= 0.9; pan.vy *= 0.9; if (Math.abs(pan.vx) < 2) pan.vx = 0; if (Math.abs(pan.vy) < 2) pan.vy = 0; clampCam(); }
+  if (pan.vx || pan.vy) { cam.x += pan.vx * real; cam.y += pan.vy * real; { const q = Math.pow(0.9, real * 60); pan.vx *= q; pan.vy *= q; } /* 61-KAMERA: gleich weit bei jeder Bildrate */ if (Math.abs(pan.vx) < 2) pan.vx = 0; if (Math.abs(pan.vy) < 2) pan.vy = 0; clampCam(); }
   const fp = cineOn || (window.FOTO && FOTO.on) /* 34-HD */ ? null : SIM.followPos(); if (fp && !gest) { const [sx, sy] = toScreen(fp[0], fp[1] - 3, 0), k = Math.min(1, real * 4); cam.x += (sx - VW / 2 - cam.x) * k; cam.y += (sy - VH / 2 - cam.y) * k; clampCam(); }
   dynStep(real);   // 31-PERF
   zoomSettle(real);
@@ -1830,8 +1835,9 @@ function frameIn(ts) {
   if (OVR && BMB.size) bmFlush();   // 32-FERN: Bau-Momente, die beim Hinauszoomen noch liefen, abschließen (Haus wird im nächsten Bild gebacken)
   const tr = performance.now(); let tn = tr, bildR = real; const ruht = ruhBild(ts); if (ruht) ruhR += real; else { bildR = Math.min(0.1, real + ruhR); ruhR = 0; }
   const malen = () => { if (OVR) renderOverview(bildR); else render(bildR);
-    tn = performance.now(); if (window.NAH) { if (!OVR) vorTief(true, Math.round(cam.x), Math.round(cam.y)); try { NAH.frame(OVR ? null : NAPI, bildR); } finally { vorTief(false); } } };
+    tn = performance.now(); if (window.NAH) { if (!OVR) vorTief(true, Math.floor(cam.x), Math.floor(cam.y)); try { NAH.frame(OVR ? null : NAPI, bildR); } finally { vorTief(false); } } };
   if (ruht) { /* Akku: letztes Bild bleibt stehen */ } else if (window.FOTO && FOTO.zeit != null) FOTO.mitZeit(malen); /* 34-HD: andere Tageszeit nur für dieses Bild, der Spielstand bleibt */ else malen();   // NAH: feine Detail-Ebene über dem Bild (js/nahdetail.js)
+  versatz();   /* 61-KAMERA */
   const tz = performance.now(); if (!ruht) try { zsDraw(); } catch (er) { /* ZOOMSCHARF: Blasen fehlen dann kurz */ }
   if (window.__FRREC) Object.assign(PRAW, { _pre: tr - ts0, _ren: tn - tr, _nah: tz - tn, _zs: performance.now() - tz });   // 31-PERF
   { const t1 = performance.now(); uiT += real; if (uiT > 0.25) { uiT = 0; ui.update(); } if (ghost && ui.lagePos) ui.lagePos(); PROF.ui = (PROF.ui || 0) * 0.95 + (performance.now() - t1) * 0.05; }
@@ -1904,7 +1910,7 @@ function hitsAt(cxp, cyp) { const [bx, by] = toBuf(cxp, cyp), S = SIM.S, out = [
   const bigId = S.flags && S.flags.showP, tw = Math.max(12, 24 / SCALE), th = Math.max(18, 26 / SCALE);
   for (const e of cand) { const [sx, sy] = toScreen(e.x, e.y - 3, 0), dx = bx - sx, dy = by - (sy - 10), hit = e.id === bigId ? Math.abs(dx) < tw && Math.abs(dy) < th : Math.abs(dx) < pw && dy < pd && dy > -Math.max(30, pd); if (hit) out.push({ k: 'p', ref: e, z: -(dx * dx + dy * dy) }); }
   if (!out.length) for (const bu of SIM.bubbles) { const p = bu.pid && SIM.personById(bu.pid); if (!p || p.st === 'in' || p.st === 'away') continue; const im = bubbleImg(bu.kind); if (!im) continue; const [sx, sy] = toScreen(bu.x, bu.y - 3, bu.z), m = Math.max(2, 6 / SCALE), zb = zsBox(sx, sy, im, 5); if (Math.abs(bx - sx) < zb[2] / 2 + m && by > zb[1] - zb[3] - m && by < sy + m) { out.push({ k: 'p', ref: p, z: 0 }); break; } }   // ZOOMSCHARF: Tipp-Fläche = sichtbare Blase   // Sprechblase zählt als Person
-  const ix = Math.round(bx), iy = Math.round(by);
+  const ix = Math.floor(bx), iy = Math.floor(by);
   for (const s of inst) { const r = s.ref; if (!r || r.bs || r.moving) continue; const isO = !s.isB && r.kind && r.n != null; if (!s.isB && !isO) continue; const sp = s.spr, x = ix - s.bx, y = iy - s.by; if (x < 0 || y < 0 || x >= sp.w || y >= sp.h) continue; const d = sp.dep[y * sp.w + x]; if (!(d > -1e8) || seen.has(r)) continue; seen.add(r); hb.push({ k: s.isB ? 'b' : 'o', ref: r, z: d + s.base }); }
   const [tx, ty] = tileAt(cxp, cyp); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const id = SIM.occ[ty * MW + tx], b = id > 0 && SIM.bOf(id); if (b && !seen.has(b) && !(G.BDEF[b.t].flat && !(tx === b.x && ty === b.y))) hb.push({ k: 'b', ref: b, z: -1e9 }); if (!hb.length && SIM.isRoad(tx, ty) && SIM.unlocked(tx, ty)) hb.push({ k: 'r', x: tx, y: ty, z: -2e9 }); }
   if (window.AUTOKARTE) AUTOKARTE.hits(cxp, cyp, out);   // AUTOKARTE: Autos/Lieferwagen/Bus unter dem Finger (nur beim Tipp)
@@ -1941,7 +1947,7 @@ function tap(cxp, cyp) {
   }
   if (window.BAUANTRAG && BAUANTRAG.weltAn /* 28-BAUPLATZ */) { const [X, Y] = screenToGround(bx, by + 8); if (BAUANTRAG.tapAt(X, Y)) return; }   // BAUANTRAG: Absteckung antippen → Brief
   { const sg = window.GEBIET && signAt(bx, by); if (sg && !GEBIET.has(sg.id)) { sel = null; ui.close && ui.close(); return GEBIET.offer(sg.id); } }   // GEBIET: Schild
-  let bb = null, bD = -1e9, bbB = null, bBD = -1e9;   /* TEST27 */ const ix = Math.round(bx), iy = Math.round(by); const BSf = window.BESONDER ? BESONDER.found() : [];   // BESONDER (Schleife darunter: Besonderheiten antippbar)
+  let bb = null, bD = -1e9, bbB = null, bBD = -1e9;   /* TEST27 */ const ix = Math.floor(bx), iy = Math.floor(by); const BSf = window.BESONDER ? BESONDER.found() : [];   // BESONDER (Schleife darunter: Besonderheiten antippbar)
   for (const s of inst) { if (!s.isB && !(s.ref && s.ref.bs && !s.ref.fill && BSf.includes(s.ref.bs))) continue; const sp = s.spr, x = ix - s.bx, y = iy - s.by; if (x < 0 || y < 0 || x >= sp.w || y >= sp.h) continue; const d = sp.dep[y * sp.w + x]; if (d > -1e8 && d + s.base > bD) { bD = d + s.base; bb = s.ref; } if (s.isB && d > -1e8 && d + s.base > bBD) { bBD = d + s.base; bbB = s.ref; } }
   if (bb && bbB && bb.bs && /^k3_/.test(bb.bs)) bb = bbB;   // TEST27: ein Kapitel-3-Ort fängt nie den Tipp auf ein Gebäude darunter ab
   const [tx, ty] = tileAt(cxp, cyp);
@@ -2047,6 +2053,7 @@ function bootBake() {
     if (!outdoorOk) { const home = b && b.id === p.home, nm = b ? SIM.bn(b) : ''; d.doing = d.gerade = p.st === 'walk' ? (home ? (en ? 'on the way home' : 'auf dem Heimweg') : nm ? (en ? 'on the way to ' : 'auf dem Weg: ') + nm : (en ? 'out for a walk' : 'ist unterwegs')) : (en ? 'standing outside' : 'steht draußen'); } }
 } catch (e) { /* egal */ } return d; }; w._akte = 1; G.person = w; } }
 const VIEW = window.VIEW = {
+  get fern() { return OVR; }, versatz: versEl,   /* 61-KAMERA: Übersicht? · Ebene nach dem eigenen Zeichnen zurechtrücken (js/momente.js, js/stadtleben.js) */
   boot(fresh) {
     ghost = null; tool = null; sel = null; vparts = [];
     resize();
@@ -2097,7 +2104,7 @@ const VIEW = window.VIEW = {
     licht() { litT = 0; litPoll(1); },
     backen() { flushDirty(); const t = performance.now(); do { const u = performance.now(); bootQ = u + 100; flushQueue(u); } while (bakeQ.size && performance.now() - t < 45); let n = FLQ.length; for (const q of bakeQ.values()) if (q.r[2] >= cam.x - 24 && q.r[0] <= cam.x + VW + 24 && q.r[3] >= cam.y - 24 && q.r[1] <= cam.y + VH + 48) n++; return n; },
     bild() { WS.sig = ''; WS.n0 = null; WS.cyc = -1; FC.k = ''; render(0); return cvs; },
-    tief(an) { vorTief(an, Math.round(cam.x), Math.round(cam.y)); },
+    tief(an) { vorTief(an, Math.floor(cam.x), Math.floor(cam.y)); },
     aus() { const s = this.s; if (!s) return; this.s = null; FOTOR = false; if (s.mf === undefined) delete window.__MAXFIG; else window.__MAXFIG = s.mf; if (window.GQ && GQ.lvl === s.gq.lvl) for (const k of ['shadow', 'charLights', 'bloom', 'cars', 'rainK']) GQ[k] = s.gq[k];
       VW = s.VW; VH = s.VH; SCALE = s.SCALE; zf = s.zf; cam.x = s.x; cam.y = s.y; OVR = s.OVR; cvs.width = s.cw; cvs.height = s.ch; VB.cap = VB.fcap = 0; WB0.key = ''; WB0.r = WB0.g = WB0.b = WB0.wl = null; VOR.m = new Uint8Array(0); VOR.r = null; VOR.n = VOR.z = VOR.t = 0; if (OVR) ovKey = ''; else viewBufs(); FC.k = ''; WS.sig = ''; WS.n0 = null; WS.cyc = -1; flakes.length = 0; for (const f of s.fl) flakes.push(f);
       if (innerWidth !== s.iw || innerHeight !== s.ih) { img = null; resize(); } else zoomLimits(); if (!OVR) render(0); },
@@ -2150,7 +2157,7 @@ Object.defineProperties(G, Object.getOwnPropertyDescriptors({
     set(x, y, z) { cineT = performance.now(); if (z) { zf = clamp(z, cineOn ? Math.min(zMin, cineZ0) : zMin, ZMAX * 1.1); applyZoom(); }   /* 28-FLACKERN: Szene aus der Übersicht fährt sanft hinein und wieder hinaus (statt hartem Sprung auf zMin) */ const [sx, sy] = toScreen(x, y - 3, 0); cam.x = sx - VW / 2; cam.y = sy - VH / 2; clampCam(); },
   },
   canGhost() { return !!ghost && (SIM.canPlace(ghost.t, ghost.x, ghost.y) || (wegModus(ghost) && SIM.canPlaceWeg(ghost.t, ghost.x, ghost.y).ok)); },   /* WEG */ ghostLage() { return ghost ? SIM.lageInfo(ghost.t, ghost.x, ghost.y) : null; },
-  clientOf(wx, wy, z) { const r = cvs.getBoundingClientRect(), s = toScreen(wx, wy, z || 0); return [r.left + (s[0] - cam.x) * r.width / VW, r.top + (s[1] - cam.y) * r.height / VH]; }, ghostWish() { return ghost ? SIM.ghostWish(ghost.t, ghost.x, ghost.y) : []; }, ghostWhy() { if (!ghost) return ''; const w = SIM.whyNot(ghost.t, ghost.x, ghost.y); return w === 's_no_weg' && wegModus(ghost) && SIM.canPlaceWeg(ghost.t, ghost.x, ghost.y).ok ? '' : w; },   // WEG
+  clientOf(wx, wy, z) { const s = toScreen(wx, wy, z || 0); return [(s[0] - cam.x) * SCALE, (s[1] - cam.y) * SCALE]; }, ghostWish() { return ghost ? SIM.ghostWish(ghost.t, ghost.x, ghost.y) : []; }, ghostWhy() { if (!ghost) return ''; const w = SIM.whyNot(ghost.t, ghost.x, ghost.y); return w === 's_no_weg' && wegModus(ghost) && SIM.canPlaceWeg(ghost.t, ghost.x, ghost.y).ok ? '' : w; },   // WEG
   thumb,
   setSpeed(s) { if (s === 0) paused = true; else { paused = false; G.S.speed = s; } }, get paused() { return paused; }, hold(v) { uiHold = !!v; }, get held() { return uiHold; },
   zoom(d) { zAx = innerWidth / 2; zAy = innerHeight / 2; zoomBy(Math.pow(1.3, d), zAx, zAy); zSettleT = 0; }, get zoomScale() { return SCALE; },
