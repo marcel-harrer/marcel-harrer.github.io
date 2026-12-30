@@ -484,5 +484,5 @@
   }
   if (!window.GAST40) init();
 
-  window.BESUCH = { karte: card, gast() { lockUi(); try { G.dialogOpen = false; ui.close(); } catch (e) { /* egal */ } banner(); }, /* 40-FREUNDE */ partners: partnerDlg, pCalc, pDay, pTrips, open: home, share: shareDlg, visit: startVisit, visitDlg, redeem, redeemDlg, goHome, shareCode, friends, cardLink: cardLinkOf, /* KLEIN */ get visiting() { return VISIT ? { n: VISIT.n, t: VISIT.t, sid: VISIT.sid } : null; }, get sid() { return mySid(); }, LIM, menuHook };
+  window.BESUCH = { pruef58: cleanTown, auszug58: extract, /* 58-ZUSAMMEN */ karte: card, gast() { lockUi(); try { G.dialogOpen = false; ui.close(); } catch (e) { /* egal */ } banner(); }, /* 40-FREUNDE */ partners: partnerDlg, pCalc, pDay, pTrips, open: home, share: shareDlg, visit: startVisit, visitDlg, redeem, redeemDlg, goHome, shareCode, friends, cardLink: cardLinkOf, /* KLEIN */ get visiting() { return VISIT ? { n: VISIT.n, t: VISIT.t, sid: VISIT.sid } : null; }, get sid() { return mySid(); }, LIM, menuHook };
 })();
