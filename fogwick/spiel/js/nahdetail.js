@@ -487,8 +487,8 @@ function compose(real) {
   { const hw = VW / 2, hh = VH / 2, cand = [];
     for (let k = 0; k < REC.length; k += 6) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3]; if (REC[k + 5] === -1 && !e) continue;   /* 46-REIHE: durchscheinend, nur im normalen Bild */
       if (e) { if (e.kind === 'ghost' || !sp._nk || !sp.a) continue; const dx = x + sp.ax - hw, dy = y + sp.ay - hh; cand.push([dx * dx + dy * dy, k]); }
-      else { let h = hiOf(sp, 1); if (!h && K === 4 && !FO) h = ersatz(sp); if (!h || !h.sh) continue; const d = REC[k + 4]; DRAW.push({ t: 1, sp, h, x, y, d, z: d, k });
-        const y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x); for (let py = y0; py < y1; py++) { const wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x; for (let px = x0; px < x1; px++) { if (sp.dep[py * sp.w + px] < -1e8) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > d + 3) continue; MASK[orow + px] = 1; } } } }
+      else { let h = hiOf(sp, 1); if (!h && K === 4 && !FO) h = ersatz(sp); if (!h || !h.sh) continue; const d = REC[k + 4]; DRAW.push({ t: 1, sp, h, x, y, d, z: d, k }); const tg = P.tiefGrund ? P.tiefGrund(sp, y + cy, d) : NaN, tp = tg === tg;   /* 49-TIEFE */
+        const y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x); for (let py = y0; py < y1; py++) { const wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x; for (let px = x0; px < x1; px++) { const dq = sp.dep[py * sp.w + px]; if (dq < -1e8) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > (tp ? tg + dq : d + 3)) continue; MASK[orow + px] = 1; } } } }
     if (cand.length > MAXP && !FO) { cand.sort((p, q) => p[0] - q[0]); cand.length = MAXP; }
     for (const [dist, k] of cand) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3], d = REC[k + 4], h0 = K === 4 ? fig4(sp, dist) : figHi(sp, dist); let h = h0; if (h) LASTH.set(e, [h, frameNo]); else { const L = LASTH.get(e); if (L && !FO && frameNo - L[1] < 50 && (L[0].K || 2) === K) { h = L[0]; urgent(sp); ST.fallP++; } else { ST.coarseP++; if (ST.coarseK.length < 8) ST.coarseK.push(((sp._nk && sp._nk[0] && sp._nk[0].key) || '?').slice(-24) + '|' + (sp._nk ? sp._nk[1] : '') + '@' + x + ',' + y); continue; } } nP++;   /* 31-HDFIG: Übergang ohne groben Zwischenschritt */ DRAW.push({ t: 0, sp, h, x, y, d, z: d + 0.01, fwi: REC[k + 5], e, k });
       const al = sp.a, y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x); for (let py = y0; py < y1; py++) { const wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x, Dc = d + sp.ay - py + 3; for (let px = x0; px < x1; px++) { if (al[py * sp.w + px] <= 0.02) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > Dc) continue; MASK[orow + px] = 1; } }
@@ -570,8 +570,8 @@ function malAlle(cx, cy) { for (const it of DRAW) { if (it.t === 0) drawFig(it, 
 let TOPN = new Int32Array(0);
 function grobe(VW, VH, W, cx, cy, KIND, DEP) {
   ST.grob = 0; const da = new Set(); for (const it of DRAW) da.add(it.k); if (!DRAW.length || da.size * 6 >= REC.length) return;
-  const jedes = (k, f) => { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3], d = REC[k + 4], y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x), al = e ? sp.a : null, dep = sp.dep;
-    for (let py = y0; py < y1; py++) { const D = e ? d + sp.ay - py + 3 : d + 3, wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x, r = py * sp.w; for (let px = x0; px < x1; px++) { if (e ? !(al && al[r + px] > 0.5) : dep[r + px] < -1e8) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > D) continue; f(orow + px); } } };
+  const jedes = (k, f) => { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3], d = REC[k + 4], y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x), al = e ? sp.a : null, dep = sp.dep, tg = !e && P.tiefGrund ? P.tiefGrund(sp, y + cy, d) : NaN, tp = tg === tg;   /* 49-TIEFE */
+    for (let py = y0; py < y1; py++) { const D = e ? d + sp.ay - py + 3 : d + 3, wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x, r = py * sp.w; for (let px = x0; px < x1; px++) { if (e ? !(al && al[r + px] > 0.5) : dep[r + px] < -1e8) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > (tp ? tg + dep[r + px] : D)) continue; f(orow + px); } } };
   let G = null; for (let k = 0; k < REC.length; k += 6) { if (da.has(k)) continue; let hit = false; jedes(k, o => { if (MASK[o]) hit = true; }); if (hit) (G || (G = [])).push(k); }
   if (!G) return; const n = VW * VH; if (TOPN.length < n) TOPN = new Int32Array(Math.ceil(n * 1.2)); TOPN.fill(-1, 0, n);
   for (let k = 0; k < REC.length; k += 6) jedes(k, o => { TOPN[o] = k; });
@@ -592,10 +592,10 @@ function drawFig(it, cx, cy) {
       put(Y2 * OW + X2, vy * VW + vx, X2, Y2, r, gg, b, a, true); } }
 }
 function drawCar(it, cx, cy) {
-  const h = it.h, sp = it.sp, VW = P.VW, W = P.W, F = P.F, KIND = P.KIND, DEP = P.DEP, ALIN = P.ALIN, OW = outW, OH = outH, X0 = (it.x + sp.ax) * K - h.ax, Y0 = (it.y + sp.ay) * K - h.ay, lamp = F.lamp, amb = F.amb, sun = F.sun, ek = F.emiK / P.ESC, D = it.d + 3;
+  const h = it.h, sp = it.sp, VW = P.VW, W = P.W, F = P.F, KIND = P.KIND, DEP = P.DEP, ALIN = P.ALIN, OW = outW, OH = outH, X0 = (it.x + sp.ax) * K - h.ax, Y0 = (it.y + sp.ay) * K - h.ay, lamp = F.lamp, amb = F.amb, sun = F.sun, ek = F.emiK / P.ESC, D = it.d + 3, tg = P.tiefGrund ? P.tiefGrund(sp, it.y + cy, it.d) : NaN, tp = tg === tg && !!h.dep, hdep = h.dep;   /* 49-TIEFE */
   const y0 = Math.max(0, -Y0), y1 = Math.min(h.h, OH - Y0), x0 = Math.max(0, -X0), x1 = Math.min(h.w, OW - X0), rgb = h.rgb, shd = h.sh, emi = h.emi;
   for (let y = y0; y < y1; y++) { const Y2 = y + Y0, vy = Y2 >> KS, wrow = (vy + cy) * W + cx, ro = y * h.w;
-    for (let x = x0; x < x1; x++) { const pv = rgb[ro + x]; if (pv < 0x1000000) continue; const X2 = x + X0, vx = X2 >> KS, wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > D) continue;
+    for (let x = x0; x < x1; x++) { const pv = rgb[ro + x]; if (pv < 0x1000000) continue; const X2 = x + X0, vx = X2 >> KS, wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > (tp ? tg + hdep[ro + x] : D)) continue;
       const s = shd[ro + x], nl = (s & 255) * (1 / 255), sk = (s >> 8) * (1 / 255); let r = ALIN[pv & 255] * (amb[0] * sk + sun[0] * nl + lamp * 0.25), gg = ALIN[(pv >> 8) & 255] * (amb[1] * sk + sun[1] * nl + lamp * 0.2), b = ALIN[(pv >> 16) & 255] * (amb[2] * sk + sun[2] * nl + lamp * 0.15);
       if (emi) { const ev = emi[ro + x]; if (ev) { r += (ev & 255) * ek; gg += ((ev >> 8) & 255) * ek; b += ((ev >> 16) & 255) * ek; } }
       put(Y2 * OW + X2, vy * VW + vx, X2, Y2, r, gg, b, 255, false); } }
