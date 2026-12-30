@@ -27,6 +27,7 @@ const WSD4 = 1 / 16383.75;
 // ---------- Shader ----------
 const VS = `#version 300 es
 void main() { vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+const NEU = !!(window.WART && WART.RUHE && WART.RUHE.an);   /* 57-STIL: der Stil wird beim Übersetzen des Shaders entschieden, nicht je Bildpunkt */
 const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp usampler2D; precision highp sampler2DArray;
 `;
@@ -45,15 +46,25 @@ void main() {
   vec3 l = uAmb * sky + uSun * sdn + L;
   vec3 a = texelFetch(tALB, p, 0).rgb, c = a * a;
   float sq = 0.0, v = 0.0; int th = int(texelFetch(tSNW, p, 0).r * 255.0 + 0.5), sl = int(uQ.z + 0.5);
-  if (sl > 0 && th > 0 && th < sl) { sq = min(1.0, float(sl - th) * 0.035); v = th > 211 ? 0.42 : 0.965; if (th > 211) sq *= 0.5; vec3 s = uSNA * v; s.b *= 1.03; c += (s - c) * sq; }
+  if (sl > 0 && th > 0 && th < sl) { sq = min(1.0, float(sl - th) * 0.035); v = th > 211 ? 0.42 : ${NEU ? '0.965' : '0.93 + float(th & 7) * 0.011'}; if (th > 211) sq *= 0.5; vec3 s = uSNA * v; s.b *= 1.03; c += (s - c) * sq; }
   vec3 b0 = c * l + texelFetch(tEMI, p, 0).rgb * (255.0 * uQ.y);
   vec3 S = b0;
   if (float(texelFetch(tWV, p, 0).r) >= uQ.w) { vec3 w = vec3(float(texelFetch(tWR, p, 0).r), float(texelFetch(tWG, p, 0).r), float(texelFetch(tWB, p, 0).r)) * ${WSD4}; S = w * w; }
   vec3 n = texelFetch(tNRM, p, 0).rgb;
   float nlb = dot(n, uSunV), shv = nlb > 0.04 ? min(1.0, sdn / nlb) : 0.6, A0 = sky / (0.55 + 0.45 * n.z);
-  o0 = vec4(S - b0, A0); o1 = vec4(L, kind > 0.002 && kind < 0.006 ? max(nlb, 0.0) : shv); /* 57-RUHE: Boden trägt hier seine volle Sonne (für die Schattenkante in Durchgang B) */ o2 = vec4(S, kind > 0.0 && (uRO < 0.5 || texelFetch(tRO, p, 0).r == 0.0) ? 1.0 : 0.0); o3 = vec4(sky, sdn, sq, v);
+  ${NEU ? 'o0 = vec4(vec3(S.r < b0.r ? S.r / b0.r - 1.0 : S.r - b0.r, S.g < b0.g ? S.g / b0.g - 1.0 : S.g - b0.g, S.b < b0.b ? S.b / b0.b - 1.0 : S.b - b0.b), A0); o1 = vec4(L, kind > 0.002 && kind < 0.006 ? max(nlb, 0.0) : shv);' : 'o0 = vec4(S - b0, A0); o1 = vec4(L, shv);'} /* 57-RUHE: Boden trägt hier seine volle Sonne (für die Schattenkante in Durchgang B) */ o2 = vec4(S, kind > 0.0 && (uRO < 0.5 || texelFetch(tRO, p, 0).r == 0.0) ? 1.0 : 0.0); o3 = vec4(sky, sdn, sq, v);
 }`;
-// Durchgang B: je feinem Bildpunkt
+// Durchgang B: je feinem Bildpunkt. Licht-Zeilen je Stil (57-STIL): LICHTB = Gezeichnet, LICHTK = Klassisch
+const LICHTB = `  if (fl < 255) { vec2 sv = texelFetch(tCS, ci, 0).rg; c = f * (uAmb * (sv.g * a0.a) + uSun * (sv.r * a1.a) + a1.rgb) * (1.0 + min(a0.rgb, 0.0)) + max(a0.rgb, 0.0); }
+  else { float su = a3.y;   /* 57-RUHE: Schattenkante auf dem Boden je feinem Punkt schneiden (wie schattenFein in nahdetail.js) */
+    if (((int(texelFetch(tNOF, p, 0).r * 255.0 + 0.5) >> 3) & 3) == 1) { vec2 uv = (vec2(float(X2 - x * K), float(Y2 - y * K)) + 0.5) / float(K) - 0.5; ivec2 dq = ivec2(uv.x < 0.0 ? -1 : 1, uv.y < 0.0 ? -1 : 1), mx = ivec2(uView.x - 1, uView.y - 1); uv = abs(uv);
+      float s0 = a3.y > 0.03 ? 1.0 : 0.0, w = s0 * (1.0 - uv.x) * (1.0 - uv.y); for (int q = 0; q < 3; q++) { ivec2 pd = clamp(p + (q == 0 ? ivec2(dq.x, 0) : q == 1 ? ivec2(0, dq.y) : dq), ivec2(0), mx);
+        float sq = ((int(texelFetch(tNOF, pd, 0).r * 255.0 + 0.5) >> 3) & 3) == 1 ? (texelFetch(tA3, pd, 0).y > 0.03 ? 1.0 : 0.0) : s0; w += sq * (q == 0 ? uv.x * (1.0 - uv.y) : q == 1 ? (1.0 - uv.x) * uv.y : uv.x * uv.y); }
+      float hell = w > 0.5 ? 1.0 : 0.0; if (hell != s0) su = hell * a1.a; }
+    c = f * (uAmb * a3.x + uSun * su + a1.rgb) * (1.0 + min(a0.rgb, 0.0)) + max(a0.rgb, 0.0); }
+`, LICHTK = `  if (fl < 255) { vec2 sv = texelFetch(tCS, ci, 0).rg; c = f * (uAmb * (sv.g * a0.a) + uSun * (sv.r * a1.a) + a1.rgb) + a0.rgb; }
+  else c = f * (uAmb * a3.x + uSun * a3.y + a1.rgb) + a0.rgb;
+`;
 const FSB = HEAD + `
 uniform sampler2D tA0, tA1, tA2, tA3, tFR, tFG, tFB, tNOF, tMASK, tFOG, tBLO, tMAP;
 /* 36-GRAFIK Bodennebel 2: tSW = Nebel-Puffer aus grafik36.js (Lage 0: e je Nebel-Lage + Höhe, 1: Gefälle + Rand-Anteil, 2: Lampenlicht). e wird zwischen den normalen
@@ -102,14 +113,7 @@ void main() {
         if (((int(texelFetch(tNOF, pd, 0).r * 255.0 + 0.5) >> 3) & 3) == want) { a0 = texelFetch(tA0, pd, 0); a1 = texelFetch(tA1, pd, 0); a3 = texelFetch(tA3, pd, 0); break; } } } }
   if (a3.z > 0.0) { vec3 s = uSNA * a3.w; s.b *= 1.03; f += (s - f) * a3.z; }
   vec3 c;
-  if (fl < 255) { vec2 sv = texelFetch(tCS, ci, 0).rg; c = f * (uAmb * (sv.g * a0.a) + uSun * (sv.r * a1.a) + a1.rgb) + a0.rgb; }
-  else { float su = a3.y;   /* 57-RUHE: Schattenkante auf dem Boden je feinem Punkt schneiden (wie schattenFein in nahdetail.js) */
-    if (((int(texelFetch(tNOF, p, 0).r * 255.0 + 0.5) >> 3) & 3) == 1) { vec2 uv = (vec2(float(X2 - x * K), float(Y2 - y * K)) + 0.5) / float(K) - 0.5; ivec2 dq = ivec2(uv.x < 0.0 ? -1 : 1, uv.y < 0.0 ? -1 : 1), mx = ivec2(uView.x - 1, uView.y - 1); uv = abs(uv);
-      float s0 = a3.y > 0.03 ? 1.0 : 0.0, w = s0 * (1.0 - uv.x) * (1.0 - uv.y); for (int q = 0; q < 3; q++) { ivec2 pd = clamp(p + (q == 0 ? ivec2(dq.x, 0) : q == 1 ? ivec2(0, dq.y) : dq), ivec2(0), mx);
-        float sq = ((int(texelFetch(tNOF, pd, 0).r * 255.0 + 0.5) >> 3) & 3) == 1 ? (texelFetch(tA3, pd, 0).y > 0.03 ? 1.0 : 0.0) : s0; w += sq * (q == 0 ? uv.x * (1.0 - uv.y) : q == 1 ? (1.0 - uv.x) * uv.y : uv.x * uv.y); }
-      float hell = w > 0.5 ? 1.0 : 0.0; if (hell != s0) su = hell * a1.a; }
-    c = f * (uAmb * a3.x + uSun * su + a1.rgb) + a0.rgb; }
-  if (mp.a > 0.5) c += texelFetch(tCE, ci, 0).rgb * (255.0 * uP.x);
+${NEU ? LICHTB : LICHTK}  if (mp.a > 0.5) c += texelFetch(tCE, ci, 0).rgb * (255.0 * uP.x);
   float mk = texelFetch(tMASK, p, 0).r; if (mk > 0.006) c = vec3(texelFetch(tFR, p, 0).r, texelFetch(tFG, p, 0).r, texelFetch(tFB, p, 0).r);   /* 34-HD: gemaltes Schild deckt */
   else if (mk == 0.0) {   /* was sich im normalen Bild bewegt: heller dazuzählen, dunkler abdunkeln */
     vec3 B = vec3(texelFetch(tFR, p, 0).r, texelFetch(tFG, p, 0).r, texelFetch(tFB, p, 0).r), S = a2.rgb;

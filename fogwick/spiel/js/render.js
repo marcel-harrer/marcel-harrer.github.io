@@ -12,7 +12,8 @@ const ALB = new Uint8Array(N * 3), NRM = new Int8Array(N * 3), EMI = new Uint8Ar
 const SPC = new Uint8Array(N), SHN = new Uint8Array(N), WETB = new Uint8Array(N), KIND = new Uint8Array(N), SKY = new Uint8Array(N), SUNB = new Uint8Array(N);
 const LD = new Uint16Array(N * 3), LS = new Uint16Array(N * 3), GH = new Float32Array(N), HM = new Float32Array(HMW * HMH);
 // Boden-Zwischenspeicher (damit beim Bauen der Boden nicht neu berechnet werden muss)
-const UMR = new Uint8Array(N);   /* 57-RUHE: Umriss der Modelle (kein Schnee darauf) */
+const NEU = !!(A.RUHE && A.RUHE.an);   /* 57-STIL: Zeichenstil „Gezeichnet“ (false = „Klassisch“) */
+const UMR = new Uint8Array(NEU ? N : 1);   /* 57-RUHE: Umriss der Modelle (kein Schnee darauf) */
 const SNW = new Uint8Array(N);   // 28-WINTER: Schnee-Schwelle je Bildpunkt (0 = nie, 1–210 = ab dieser Schneehöhe ×255 weiß, 212–254 = Straße/Weg: nur grauer Matsch)
 const GALB = new Uint8Array(N * 3), GNRM = new Int8Array(N * 3), GSPC = new Uint8Array(N), GSHN = new Uint8Array(N), GWET = new Uint8Array(N), GKIND = new Uint8Array(N);
 const ALIN = new Float32Array(256); for (let i = 0; i < 256; i++) ALIN[i] = (i / 255) ** 2;
@@ -29,7 +30,7 @@ const ARTMAP = { studentenheim: 'dorm1', seniorenheim: 'senior1', schreinerei: '
 const ARTID = window.ARTID = id => { const k = ARTMAP[id] || id; if (k === 'busstop' && !A.has('busstop')) return A.has('bench') ? 'bench' : 'lamp'; if (k === 'slamp' && !A.has('slamp')) return 'lamp'; return k; };
 // TEMPO: Bau-Thread – gleiche Bau-Dateien in einem Worker (js/hdworker.js). req(k, K, cb): cb(S | null). Ohne Worker: ok = false → wie bisher im Hauptprogramm.
 const ARTW = window.ARTW = (() => { let w = null, n = 0; const cb = new Map();
-  try { if (window.Worker && !/[?&]artw=0/.test(location.search)) { const src = (document.currentScript && document.currentScript.src) || 'js/render.js'; w = new Worker(src.replace(/render\.js/, 'hdworker.js') + (window.G36 ? (src.indexOf('?') < 0 ? '?' : '&') + 'g36t=' + Object.keys(G36.teile).filter(k => G36.teile[k]).join(',') : '') /* 36-GRAFIK: Bau-Thread rechnet mit denselben Teil-Schaltern */);
+  try { if (window.Worker && !/[?&]artw=0/.test(location.search)) { const src = (document.currentScript && document.currentScript.src) || 'js/render.js'; w = new Worker(src.replace(/render\.js/, 'hdworker.js') + (window.G36 ? (src.indexOf('?') < 0 ? '?' : '&') + 'g36t=' + Object.keys(G36.teile).filter(k => G36.teile[k]).join(',') + '&stil=' + (window.FOGSTIL || 'neu') /* 57-STIL */ : '') /* 36-GRAFIK: Bau-Thread rechnet mit denselben Teil-Schaltern */);
     w.onmessage = ev => { const m = ev.data, f = cb.get(m.id); cb.delete(m.id); if (f) try { f(m.S || null, m.err); } catch (e) { console.warn('ARTW', e); } };
     w.onerror = er => { console.warn('ARTW aus', er && er.message); w = null; const fs = [...cb.values()]; cb.clear(); for (const f of fs) try { f(null, 'worker'); } catch (e) { /* egal */ } }; } } catch (e) { w = null; }
   return { get ok() { return !!w; }, get busy() { return cb.size; }, req(k, K, f, kp) { if (!w) return false; const id = ++n; cb.set(id, f); try { w.postMessage({ id, k, K, kp: kp || null /* 34-FEIN: fertig verpackt zurück */ }); return true; } catch (e) { cb.delete(id); return false; } },
@@ -340,8 +341,8 @@ function snowMask(x0, y0, x1, y1) {
     const i = by * W + bx, k = KIND[i]; if (!k || k === 3 || WETB[i] > 200) { SNW[i] = 0; continue; }
     const j = i * 3; if (EMI[j] | EMI[j + 1] | EMI[j + 2]) { SNW[i] = 0; continue; }
     const nz = NRM[j + 2] * (1 / 127); if (nz < 0.42) { SNW[i] = 0; continue; }
-    if (k === 2 && UMR[i]) { SNW[i] = 0; continue; }   /* 57-RUHE: Umriss bleibt auch im Schnee sichtbar */
-    const n = vnoise(bx * 0.055, by * 0.1, 2801);   /* 57-RUHE: Schneedecke ohne Einzelpunkte */
+    if (NEU && k === 2 && UMR[i]) { SNW[i] = 0; continue; }   /* 57-RUHE: Umriss bleibt auch im Schnee sichtbar */
+    const fine = NEU ? 0 : ((Math.imul(bx >> 1, 73856093) ^ Math.imul(by, 19349663)) >>> 0) % 1000 * 0.001, n = NEU ? vnoise(bx * 0.055, by * 0.1, 2801) : vnoise(bx * 0.055, by * 0.1, 2801) * 0.72 + fine * 0.28;   /* 57-RUHE: Schneedecke ohne Einzelpunkte */
     let th;
     if (k === 1) { const sx = bx - OX, sy = by - OY, tx = Math.floor((sy + sx / 2) / 16), ty = Math.floor((sy - sx / 2) / 16);
       if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const z = FLB[ty * MW + tx]; if (z && z.k === 'sport') { SNW[i] = 0; continue; } }
@@ -407,7 +408,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
       ALB[j] = enc(sp.alb[k3]); ALB[j + 1] = enc(sp.alb[k3 + 1]); ALB[j + 2] = enc(sp.alb[k3 + 2]);
       NRM[j] = sp.nrm[k3] * 127; NRM[j + 1] = sp.nrm[k3 + 1] * 127; NRM[j + 2] = sp.nrm[k3 + 2] * 127;
       EMI[j] = Math.min(255, sp.emi[k3] * ESC); EMI[j + 1] = Math.min(255, sp.emi[k3 + 1] * ESC); EMI[j + 2] = Math.min(255, sp.emi[k3 + 2] * ESC);
-      SPC[i] = Math.min(255, sp.sp[k] * 255); SHN[i] = Math.min(255, sp.sh[k]); WETB[i] = sp.wet[k] * 255; KIND[i] = 2; DEP[i] = D; UMR[i] = um ? um[k] : 0;
+      SPC[i] = Math.min(255, sp.sp[k] * 255); SHN[i] = Math.min(255, sp.sh[k]); WETB[i] = sp.wet[k] * 255; KIND[i] = 2; DEP[i] = D; if (NEU) UMR[i] = um ? um[k] : 0;
     }
   }
   BT('stamp');
@@ -422,7 +423,7 @@ function bakeRegion(x0, y0, x1, y1, ground, sr, gyTop) { bakeVer++;
     const j = i * 3, nx = NRM[j] / 127, ny = NRM[j + 1] / 127, nz = NRM[j + 2] / 127;
     const nl = nx * SUN[0] + ny * SUN[1] + nz * SUN[2];
     { const tX = Math.floor(X / 16), tY = Math.floor(Y / 16); if (tX >= 0 && tY >= 0 && tX < MW && tY < MH && DL[tY * MW + tX]) { SUNB[i] = nl > 0 ? Math.min(255, nl * 235) : 0; SKY[i] = Math.min(255, (0.5 + 0.4 * nz) * 255); continue; } }   // tief im Nebel: ohne Schatten/Verdeckung (spart Ladezeit; wird beim Freischalten neu gebacken)
-    SUNB[i] = nl > 0 && (g36 && G36.teile.licht ? G36.schatten(shadow, X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN, 130) /* 36-GRAFIK */ : shadow(X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN[0], SUN[1], SUN[2], 130)) > 0.5 ? Math.min(255, nl * 255) : 0;   /* 57-RUHE: Schlagschatten mit klarer Kante (Sonne an oder aus) */
+    const vs = nl <= 0 ? 0 : (g36 && G36.teile.licht ? G36.schatten(shadow, X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN, 130) /* 36-GRAFIK */ : shadow(X + nx * 1.6, Y + ny * 1.6, Z + nz * 1.6 + 0.3, SUN[0], SUN[1], SUN[2], 130)) ; SUNB[i] = nl > 0 ? Math.min(255, nl * 255 * (NEU ? (vs > 0.5 ? 1 : 0) : vs)) : 0;   /* 57-RUHE: Schlagschatten mit klarer Kante (Sonne an oder aus) */
     let sky = 0.55 + 0.45 * nz;
     if (Z < 4) {
       let occ = 0;
@@ -1276,7 +1277,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
         const j = i * 3, sky = SKY[i] * (1 / 255), sd = SUNB[i];
         const lr = ar * sky + sr * sd + LD[j] * il, lg = ag * sky + sg * sd + LD[j + 1] * il, lb = ab * sky + sb * sd + LD[j + 2] * il;
         let a0 = ALIN[ALB[j]], a1 = ALIN[ALB[j + 1]], a2 = ALIN[ALB[j + 2]], w = WETB[i];
-        if (sl) { const th = SNW[i]; if (th && th < sl) { let q = (sl - th) * 0.035; if (q > 1) q = 1; const v = th > 211 ? 0.42 : 0.93 + (th & 7) * 0.011; if (th > 211) q *= 0.5; else if (q > 0.55) w = 0; a0 += (SNA[0] * v - a0) * q; a1 += (SNA[1] * v - a1) * q; a2 += (SNA[2] * v * 1.03 - a2) * q;   /* Straße: grauer Matsch */ } }   // 28-WINTER: Schneedecke
+        if (sl) { const th = SNW[i]; if (th && th < sl) { let q = (sl - th) * 0.035; if (q > 1) q = 1; const v = th > 211 ? 0.42 : (NEU ? 0.965 : 0.93 + (th & 7) * 0.011); if (th > 211) q *= 0.5; else if (q > 0.55) w = 0; a0 += (SNA[0] * v - a0) * q; a1 += (SNA[1] * v - a1) * q; a2 += (SNA[2] * v * 1.03 - a2) * q;   /* Straße: grauer Matsch */ } }   // 28-WINTER: Schneedecke
         if (ICEQ && k === 3) { const ix = i % W, iy = (i / W) | 0, hh = ((Math.imul((ix + iy * 2) >> 3, 73856093) ^ Math.imul(iy >> 1, 19349663)) >>> 0) % 997 * 0.001, q = ICEQ * (0.8 + 0.2 * hh); a0 += (ICE[0] * (0.92 + 0.1 * hh) - a0) * q; a1 += (ICE[1] * (0.92 + 0.1 * hh) - a1) * q; a2 += (ICE[2] - a2) * q; if (ICEQ > 0.45) w = 0; }   // 29-BOOTE: zugefrorener See – matt, ohne Wellen
         if (GB && k === 1 && SPC[i] >= 16) { a0 *= gbd; a1 *= gbd; a2 *= gbd; }
         r = a0 * lr + LS[j] * il; g = a1 * lg + LS[j + 1] * il; b = a2 * lb + LS[j + 2] * il;
@@ -1757,7 +1758,7 @@ function overlays(cx, cy) {
 }
 
 // NAH: was js/nahdetail.js vom Bild braucht (nur lesen). overlay(g) zeichnet die Anzeigen (Schilder, Markierungen, Blasen) noch einmal auf die Nah-Leinwand.
-const gAtK = (X, Y, sx, sy, K) => { if (!(K > 1)) return gAt(X, Y, sx, sy); const tx = Math.floor(X / 16), ty = Math.floor(Y / 16); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const z = FLB[ty * MW + tx]; if (z) { const g = z.k === 'sport' && window.SPART ? SPART.boden(X, Y, sx, sy, z) : FLART.boden(X, Y, sx, sy, z); if (g) return A.bodenKorn(g, sx, sy); } } return A.groundK(X, Y, sx, sy, terrF, K); };   /* 34-FEIN: 4-fach feiner Boden */
+const gAtK = (X, Y, sx, sy, K) => { if (!(K > (NEU ? 1 : 2))) return gAt(X, Y, sx, sy); const tx = Math.floor(X / 16), ty = Math.floor(Y / 16); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const z = FLB[ty * MW + tx]; if (z) { const g = z.k === 'sport' && window.SPART ? SPART.boden(X, Y, sx, sy, z) : FLART.boden(X, Y, sx, sy, z); if (g) return A.bodenKorn(g, sx, sy); } } return A.groundK(X, Y, sx, sy, terrF, K); };   /* 34-FEIN: 4-fach feiner Boden */
 const NAPI = { ground: gAtK, W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, SPC, DEP, SKY, SUNB, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get spg() { return SPG; }, get bakeV() { return bakeVer; }, get swb() { return SBf; }, get swz() { return SZ; }, /* 36-GRAFIK */ get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.round(cam.x), Math.round(cam.y)); } finally { ctx = c0; } } };
 // ---------- Hauptschleife ----------
 // PRUEF26: Bildschleife läuft auch nach einem Fehler weiter

@@ -41,7 +41,7 @@ function Model(fw, fh, top) {
   this.dep = new Float32Array(N).fill(-1e9); this.sp = new Float32Array(N); this.sh = new Float32Array(N); this.wet = new Float32Array(N);
   this.hw = fw * 8 + 32; this.hh = fh * 8 + 32; this.hmap = new Float32Array(this.hw * this.hh);
   this.lights = []; this.smoke = []; this.fogE = []; this.steam = []; this.tx = 0; this.ty = 0;
-  this.o = { c: null, sp: 0, sh: 8, e: null, dn: null, skip: false, wet: 0, bias: 0, noH: false, fine: false }; this.o.m = this; this.h5 = K > 2 ? 1 / K : 0.5;   // FEIN: h5 = Abtastschritt für direkte Schleifen. HD: fine = Punkt ohne Lückenfüller
+  this.o = { c: null, sp: 0, sh: 8, e: null, dn: null, skip: false, wet: 0, bias: 0, noH: false, fine: false }; if (K > 2 || RUHE.an) this.o.m = this; this.h5 = K > 2 ? 1 / K : 0.5;   // FEIN: h5 = Abtastschritt für direkte Schleifen. HD: fine = Punkt ohne Lückenfüller
 }
 const MP = Model.prototype;
 // Aufstockung: Alles oberhalb der Schnitthöhe zc rückt um dh nach oben, die Wand an der Schnitthöhe wird als neues Band hochgezogen
@@ -322,7 +322,10 @@ function polish(S) {
    2) Kleine Farbpalette je Modell: jede Farbe wird einer Stufe zugeordnet.
    3) Einzelpunkte und Krümel gehen in die ähnlichste Nachbarfläche; Leuchtendes und kräftige bunte Akzente (Blüten, Klinken) bleiben.
    4) Umriss: eigene Farbe, dunkler – außen und wo ein Teil weit vor dem anderen steht. */
-const RUHE = { an: 1, sig: 0.1, stufe: 0.1, min: { 1: 3, 2: 4, 4: 8 }, rand: 0.5 };
+/* 57-STIL: EINE Weiche für das ganze Spiel. „neu“ = Gezeichnet (Standard), „klassisch“ = bildgleich wie bis 30.12.2026. Merker: localStorage fogwick_stil; der Bau-Thread (ohne localStorage)
+   bekommt ihn in der Adresse (&stil=…, setzt render.js). Gilt ab dem Laden, wird nie im laufenden Spiel gewechselt – darum ist immer nur ein Stil im Speicher. Umschalten: js/zeichenstil.js */
+const STIL = self.FOGSTIL = (() => { const m = /[?&]stil=(neu|klassisch)/.exec((self.location && self.location.search) || ''); if (m) return m[1]; try { return self.localStorage && localStorage.getItem('fogwick_stil') === 'klassisch' ? 'klassisch' : 'neu'; } catch (e) { return 'neu'; } })();
+const RUHE = { an: STIL === 'klassisch' ? 0 : 1, sig: 0.1, stufe: 0.1, min: { 1: 3, 2: 4, 4: 8 }, rand: 0.5 };
 function ruhig(S) { if (!RUHE.an) return; const w = S.w, h = S.h, n = w * h, K = S.K || 1, dep = S.dep, al = S.alb, emi = S.emi, N0 = S.nrm; if (n < 9) return;
   const F = new Uint8Array(n), LIM = K === 1 ? 2.4 : K === 2 ? 1.5 : 1.1, D4 = [-w, -1, 1, w], D8 = [-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1]; let nv = 0;
   for (let i = 0; i < n; i++) if (dep[i] > -1e8) { F[i] = emi[i * 3] + emi[i * 3 + 1] + emi[i * 3 + 2] > 0.02 ? 2 : 1; nv++; }
@@ -355,7 +358,7 @@ function ruhig(S) { if (!RUHE.an) return; const w = S.w, h = S.h, n = w * h, K =
   for (let i = 0; i < n; i++) if (F[i]) { const a = i * 3, p = P0[L[i]]; for (let c = 0; c < 3; c++) { const v = p[c] / 255; al[a + c] = v * v; } }
   // 4) Umriss
   const RB = K, R = RUHE.rand, O = new Uint8Array(n), leer = (x, y) => x < 0 || y < 0 || x >= w || y >= h || !F[y * w + x];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (F[i] !== 1) continue; const d = dep[i], Z = d - (d + (y - S.ay) / K) / 1.5; if (Z < 0.8) continue; const t = RB, dn = 2 * K + 1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (F[i] !== 1) continue; const d = dep[i], Z = d - (d + (y - S.ay) / K) / 1.5; if (Z < 0.8) continue; const t = RB, dn = Math.round(3.5 * K);   /* schmaler als 3,5 Welt-Punkte (Blüten, Latten, Masten): kein Umriss */
     const l = leer(x - t, y), r = leer(x + t, y), o = leer(x, y - t), u = leer(x, y + t); if (l || r || o || u) { let voll = 0; if ((l || r) && !leer(l ? x + dn : x - dn, y)) voll = 1; if ((o || u) && !leer(x, o ? y + dn : y - dn)) voll = 1; if (l && r || o && u) voll = 0; if (voll) O[i] = 1; continue; }
     // innen: dahinter liegt etwas viel Ferneres
     if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue; const e = Math.min(dep[i - 1], dep[i + 1], dep[i - w]); if (d - e > 9) { let q = 0; if (dep[i - 1] < d - 9 && dep[i + 1] < d - 9) q = 1; if (!q) O[i] = 2; } }
@@ -375,7 +378,7 @@ function ruhig(S) { if (!RUHE.an) return; const w = S.w, h = S.h, n = w * h, K =
 /* 57-RUHE >> Gezeichnete Flächen. EIN Material-System für normales Bild und HD (Feinheit 1, 2, 4): je Fläche eine Grundfarbe, darauf durchgehende Linien in festem Abstand und wenige
    bewusst gesetzte Zeichen (angedeutete Steine, Astlöcher, Putzstriche). Kein Würfeln je Punkt, keine gestörte Neigung (o.dn) – das Licht ist auf einer Fläche überall gleich.
    Feiner heißt: dünnere Linien und mehr Zeichen, nicht mehr Körnung. */
-const korn = self.KORN = (a, b, s) => { const r = Math.floor(b / 4), c = Math.floor((a + (r & 1) * 3 + hash(r, 3, s) * 2) / 6), h = hash(c, r, s); return h < 0.2 ? 0.1 : h < 0.45 ? 0.35 : h < 0.72 ? 0.55 : h < 0.9 ? 0.78 : 0.97; };   // Ersatz für „hash je halbem Welt-Punkt“: zusammenhängende Flecken (3 × 2 Welt-Punkte) in 5 Stufen
+const korn = self.KORN = !RUHE.an ? (a, b, s) => hash(Math.floor(a), Math.floor(b), s) : (a, b, s) => { const r = Math.floor(b / 4), c = Math.floor((a + (r & 1) * 3 + hash(r, 3, s) * 2) / 6), h = hash(c, r, s); return h < 0.2 ? 0.1 : h < 0.45 ? 0.35 : h < 0.72 ? 0.55 : h < 0.9 ? 0.78 : 0.97; };   // Ersatz für „hash je halbem Welt-Punkt“: zusammenhängende Flecken (3 × 2 Welt-Punkte) in 5 Stufen
 const LW = () => MK === 1 ? 0.99 : MK === 2 ? 0.5 : 0.375, md = (a, b) => ((a % b) + b) % b, STUFE3 = h => h < 0.16 ? 0.84 : h > 0.9 ? 1.14 : 1;
 const zPutz = (col, s, sock) => (o, u, v, X, Y, Z) => { o.sp = 0.04;
   if (Z < 2.4) { o.c = mulc(sock || mulc(col, 0.62), MK > 1 && Z >= 1.9 ? 1.2 : 1); return; }
@@ -1305,7 +1308,7 @@ function bench(m, x, y, ax, col) {
   else { m.box(x, y, 2, x + 2.4, y + 7, 2.8, w, (o, u, v) => { o.c = mulc(c, Math.floor(u / 0.8) % 2 ? 1 : 0.8); }); m.wallX(x, y, y + 7, 3.4, 5.6, (o, u, v) => { o.c = mulc(c, v < 0.5 ? 0.6 : 1); }); for (const yy of [y + 0.6, y + 6.4]) m.box(x, yy - 0.4, 0, x + 2.2, yy + 0.4, 2, mFlat(P.anthr)); }
 }
 function hedge(m, x0, y0, x1, y1, h, s) { m.box(x0, y0, 0, x1, y1, h, (o, u, v, X, Y, Z) => { if (MK > 2 || RUHE.an) return laubF(o, X, Y, Z, s || 3, P.hecke, P.hecke2, P.laub, 0.5, 0.88); const n = KORN(X * 2 + Y * 2, Z * 2, s || 3); o.c = mulc(n > 0.55 ? P.hecke2 : P.hecke, 0.75 + n * 0.5); o.dn = [(n - 0.5) * 0.8, (n - 0.5) * 0.6, 0]; }, (o, u, v, X, Y) => { if (MK > 2) return laubF(o, X, Y, h, (s || 3) + 1, P.laub, P.hecke2, P.laub2, 0.5, 0.85); const n = KORN(X * 2, Y * 2, (s || 3) + 1); o.c = mulc(n > 0.5 ? P.hecke2 : P.laub, 0.8 + n * 0.45); o.dn = [(n - 0.5) * 0.7, (n - 0.5) * 0.7, 0]; }); }
-function tree(m, ...a) { const st = m.st; m.st = null; try { tree0(m, ...a); } finally { m.st = st; } }   /* 57-RUHE: ein Baum neben dem Haus wird nicht mit aufgestockt (sonst hingen grüne Streifen aus der Krone) */
+function tree(m, ...a) { if (!RUHE.an) return tree0(m, ...a); const st = m.st; m.st = null; try { tree0(m, ...a); } finally { m.st = st; } }   /* 57-RUHE: ein Baum neben dem Haus wird nicht mit aufgestockt (sonst hingen grüne Streifen aus der Krone) */
 function tree0(m, x, y, s, c1, c2, c3, seed, kahl /* 48-FEHLER: Winter */) {
   s = s || 1; m.tube([x, y, 0], [x, y, 9 * s], 1.1 * s, (o, t, k) => { o.c = mulc(C.bark, 0.85 + hash(Math.floor(t * 3), Math.floor(k * 9), 131) * 0.4); });
   for (const [dx, dy, dz, r] of [[0, 0, 15, 6.2], [-3.4, 1.5, 11.5, 4.4], [3.2, -1, 12, 4.6], [0.5, 3.2, 11, 4], [-1, -3, 13, 4.2]]) m.ell(x + dx * s, y + dy * s, dz * s, r * s, r * s, r * s * 0.9, (o, t, p, X, Y, Z) => { if (kahl) { const h = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), (seed || 151) + 7); if (h < 0.6) { o.skip = true; return; } o.c = p < 0.95 && h > 0.74 ? lin('#e6edf4') : mulc(C.bark, 0.85 + h * 0.3); return; } if (MK > 2 || RUHE.an) return laubF(o, X, Y, Z, seed || 151, c1, c2, c3, 0.5, 0.86); const n = KORN(X * 2, Y * 2 + Z * 2, seed || 151); o.c = mulc(n > 0.86 ? c3 : n > 0.5 ? c2 : c1, 0.72 + n * 0.5); o.sp = 0.06; o.dn = [(n - 0.5) * 0.9, (KORN(Z * 2, X * 2, 152) - 0.5) * 0.9, 0]; });
@@ -1362,7 +1365,7 @@ function backDeco(m, rc, ax, FA, FB, sd) { const n = rc.n, hf = rc.hf, H = (a, b
   if (hh >= 12 && L >= 16) { const u = a0 + L * (sd < 0.5 ? 0.9 : 0.06), z = hh >= 20 ? 9.5 : hh - 4.2; if (u + 3 < a0 + L - 0.5 && !(u < du + 5.5 && u + 3 > du - 1)) bq(u, u + 3, z, z + 2, (o, a, b) => { o.c = (Math.round(b * 2) % 2) ? P.blechD : P.blech; o.sp = 0.4; if (a < 0.4 || a > 2.6) o.c = P.blechD; }); }
   if (pl >= 3.2) { const u = du + (sd < 0.5 ? -3 : 7.6); if (u > 1.5 && u < (ax ? FB : FA) - 1.5) { if (ax) bin(m, pl - 2, u, sd < 0.3 ? P.zGruen : null); else bin(m, u, pl - 2, sd < 0.3 ? P.zGruen : null); } }
 }
-for (const k of ['ell', 'cyl', 'cone', 'rod', 'tube']) { const f = MP[k]; if (f) MP[k] = function (...a) { if (!this.fr && !this.rec) return f.apply(this, a); this.rd = (this.rd || 0) + 1; try { return f.apply(this, a); } finally { this.rd--; } }; }   // FEIN: siehe put (Mess-Durchgang)
+for (const k of ['ell', 'cyl', 'cone', 'rod', 'tube']) { const f = MP[k]; if (f) MP[k] = function (...a) { if (!this.fr && !(RUHE.an && this.rec)) return f.apply(this, a); this.rd = (this.rd || 0) + 1; try { return f.apply(this, a); } finally { this.rd--; } }; }   // FEIN: siehe put (Mess-Durchgang)
 function backFill(m, rc) { const n = rc.n, hf = rc.hw || rc.hf, o = m.o;
   const pick = (mp, key, pos) => { const a = mp.get(key); if (!a) return null; let b = null; for (const e of a) if (e.p >= pos - 0.26 && e.c && (!b || e.p < b.p)) b = e; return b; };
   for (let j = 1; j < n; j++) for (let i = 1; i < n; i++) { const h = hf[j * n + i]; if (h <= 0.6) continue; const X = (i - RO) / 2, Y = (j - RO) / 2;
@@ -1377,7 +1380,7 @@ function backFill(m, rc) { const n = rc.n, hf = rc.hw || rc.hf, o = m.o;
         m.reset(); o.c = e.c; o.sp = e.sp; o.sh = e.sh; o.fine = m.K > 1; if (side) m.put(X, Y, Z, -1, 0, 0); else m.put(X, Y, Z, 0, -1, 0); } } } }
 const TOPS = {};
 const def = (id, fw, fh, top, fn) => { FN[id] = fn; DIM[id] = [fw, fh]; TOPS[id] = top; BUILD[id] = (v, rot) => { rot = (rot | 0) & 3; const od = rot & 1, m = new Model(od ? fh : fw, od ? fw : fh, top + (rot ? 12 : 0)); m.rot = rot; m.FA = fw * 16; m.FB = fh * 16;
-  let rec = null; if (rot) { const r0 = new Model(1, 1, 8); if (r0.K > 2) { r0.K = 2; r0.h5 = 0.5; r0.fr = rot === 1 ? 1 : rot === 3 ? 2 : 3; }   /* FEIN: gemessen wird wie bei HD, dazu merkt recFein die Wandfarben in voller Feinheit */ rec = r0.rec = { n: Math.max(fw, fh) * 32 + 2 * RO, wy: new Map(), wx: new Map() }; r0.rec.hf = new Float32Array(r0.rec.n * r0.rec.n); r0.rec.hw = new Float32Array(r0.rec.n * r0.rec.n); FN[id](r0, v | 0); m.door = null; }
+  let rec = null; if (rot) { const r0 = new Model(1, 1, 8); if (r0.K > 2) { r0.K = 2; r0.h5 = 0.5; r0.fr = rot === 1 ? 1 : rot === 3 ? 2 : 3; }   /* FEIN: gemessen wird wie bei HD, dazu merkt recFein die Wandfarben in voller Feinheit */ rec = r0.rec = { n: Math.max(fw, fh) * 32 + 2 * RO, wy: new Map(), wx: new Map() }; r0.rec.hf = new Float32Array(r0.rec.n * r0.rec.n); if (r0.fr || RUHE.an) r0.rec.hw = new Float32Array(r0.rec.n * r0.rec.n); FN[id](r0, v | 0); m.door = null; }
   m.recS = rec; m.sid = id;   /* SCHILD: Höhenfeld für Rückwand-Schilder */ FN[id](m, v | 0); if (rot) { backFill(m, rec); if (m.door && Math.max(fw, fh) >= 2) backDeco(m, rec, m.door[0] >= fw ? 1 : 0, fw * 16, fh * 16, hash(fw * 7 + id.length, fh * 3 + id.charCodeAt(0), 5)); if (m.rueck) m.rueck(m); }   /* 31-BUG: m.rueck */
   const S = m.finish(); S.door = m.door || [fw / 2, fh + 0.2]; S.sign = m.sign || null; S.id = id; S.variant = v | 0; S.rot = rot;
   if (rot) { const T = (x, y, k) => rot === 1 ? [fh * k - y, x] : rot === 2 ? [fw * k - x, fh * k - y] : [y, fw * k - x]; for (const l of S.lights) { const q = T(l.X, l.Y, 16); l.X = q[0]; l.Y = q[1]; } for (const a of [S.smoke, S.steam, S.fogE]) for (let k = 0; k < a.length; k++) { const q = T(a[k][0], a[k][1], 16); a[k] = [q[0], q[1], a[k][2]]; } S.door = T(S.door[0], S.door[1], 1); if (S.sign) { const q = T(S.sign.X, S.sign.Y, 16); S.sign = Object.assign({}, S.sign, { X: q[0], Y: q[1], back: rot === 1 || rot === 2 }); } }
@@ -2228,7 +2231,7 @@ const sm = t => t * t * (3 - 2 * t);
 // groundK(X, Y, sx, sy, terr, K): wie ground, aber sx/sy zählen Bildpunkte im feinen Raster (sx = Bildspalte, sy = Bildzeile bei K Punkten je Welt-Punkt).
 // Bis K = 2 genau dasselbe wie ground(X, Y, sx, sy, terr). Ab K = 4: Halme, Pflasterfugen mit Kante, Asphaltkörnung und Risse, Gehsteigplatten, Bordsteine, abgefahrene Farbe.
 let GK = 1;
-function groundK(X, Y, sx, sy, terr, K) { const f = window.WART.ground; if (!(K > 1)) return f(X, Y, sx, sy, terr); const k0 = GK; GK = K; let g; try { g = f(X, Y, sx, sy, terr); } finally { GK = k0; } return bodenKorn(g, sx, sy); }
+function groundK(X, Y, sx, sy, terr, K) { const f = window.WART.ground; if (!(K > (RUHE.an ? 1 : 2))) return f(X, Y, sx, sy, terr); const k0 = GK; GK = K; let g; try { g = f(X, Y, sx, sy, terr); } finally { GK = k0; } return bodenKorn(g, sx, sy); }
 // feine Körnung für jeden Boden (auch FLART.boden / SPART.boden bei K = 4): bodenKorn(g, sx, sy) → g
 function bodenKorn(g, sx, sy) { if (RUHE.an) return g; /* 57-RUHE: keine Körnung */ if (g && g.kind !== 3) g.c = mulc(g.c, 0.965 + hash(sx, sy, 619) * 0.07); return g; }
 function halmeB(sx, sy, s) { const q = sy + Math.floor(hash(sx, 7, s) * 6), z = Math.floor(q / 6), p = q - z * 6, h = hash(sx, z, s + 1); HH = h; return h > 0.42 ? (p === 0 ? 1.3 : p === 1 ? 1.18 : p === 2 ? 1.06 : p === 3 ? 0.96 : p === 4 ? 0.86 : 0.78) : h < 0.14 ? 0.76 : 0.92 + hash(sx, sy, s + 2) * 0.1; }
