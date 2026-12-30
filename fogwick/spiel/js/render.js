@@ -1018,9 +1018,9 @@ function emitters(dt) {
   for (const s of RAU.l) { { const X = OX + (s.tx - s.ty) * 16, Y = OY + (s.tx + s.ty) * 8; if (X < x0 || X > x1 || Y < y0 || Y > y1) continue; }
     const sp = s.spr; if (!sp.smoke.length && !sp.steam.length && !sp.fogE.length || (s.isB && BORN.has(s.ref))) continue;   // BAUMOMENT: kein Rauch während des Baus
     const busy = s.isB && s.ref.inside && s.ref.inside.length;
-    for (const [X, Y, Z] of sp.smoke) if (zug61(s, X, Y, dt, busy ? 0.75 : 1.15)) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: 1.5, vy: -1, vz: 6.5, t: 0, life: 5, r: 2 });   /* 61-RAUCH */
-    if (!(s.ref && s.ref.t === 'hof')) for (const [X, Y, Z] of sp.steam) if (zug61(s, X, Y, dt, busy ? 0.8 : 1.5)) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: 0.5, vy: 0, vz: 5, t: 0, life: 3.4, r: 3, steam: 1 });   /* 48: der Misthaufen am Hof dampft nicht mehr wie ein Schlot */
-    for (const [X, Y, Z] of sp.fogE) if (Math.random() < dt * 0.7 /* 61-RAUCH: vorher 2 – da stutzte die Obergrenze von 400 Teilchen den Nebel */) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, vz: 2, t: 0, life: 6, r: 6, fog: 1 });
+    for (const [X, Y, Z] of sp.smoke) if (zug61(s, X, Y, dt, busy ? 1.2 : 1.7)) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: 1.5, vy: -1, vz: 5, t: 0, life: 6, r: 2 });   /* 61-RAUCH */
+    if (!(s.ref && s.ref.t === 'hof')) for (const [X, Y, Z] of sp.steam) if (zug61(s, X, Y, dt, busy ? 1.3 : 2)) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: 0.5, vy: 0, vz: 4, t: 0, life: 4, r: 3, steam: 1 });   /* 48: der Misthaufen am Hof dampft nicht mehr wie ein Schlot */
+    for (const [X, Y, Z] of sp.fogE) if (Math.random() < dt * 0.8 /* 61-RAUCH: vorher 2 – da stutzte die Obergrenze von 400 Teilchen den Nebel */) vparts.push({ k: 'smoke', x: s.tx * 16 + X, y: s.ty * 16 + Y, z: Z, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, vz: 2, t: 0, life: 3.6, r: 5, fog: 1, m: 0.35 /* dünner: sonst jetzt ein grauer Klecks */ });
   }
   if (window.K3FIN && K3FIN.nebel) K3FIN.nebel(vparts, dt);   // K3-P7 (K3ZUG): Nebelwand und Dampf des Abendzugs
   let nf = 0; for (const p of vparts) if (p.k === 'fly') nf++;
@@ -1231,7 +1231,7 @@ function fogPass(cx, cy, Tm, sun, lamp) {
   const ox4 = Math.floor(cx / 4), oy4 = Math.floor(cy / 4);
   const g36 = !!window.GRAFIK36, g36r = g36 && G36.teile.rauch, g36l = g36 && G36.teile.rand;   /* 36-GRAFIK */
   for (const p of vparts) if (p.k === 'smoke' && !(g36r && !p.fog)) {
-    const [sx, sy] = toScreen(p.x, p.y, p.z), gx = sx / 4 - ox4, gy = sy / 4 - oy4, rr = (p.r + p.t * (p.fog ? 3.5 : 2.2)) / 4, a = Math.sin(Math.PI * p.t / p.life) * (p.fog ? 0.5 : p.steam ? 0.36 : 0.42) * (1 - F.dark * 0.3);
+    const [sx, sy] = toScreen(p.x, p.y, p.z), gx = sx / 4 - ox4, gy = sy / 4 - oy4, rr = (p.r + p.t * (p.fog ? 3.5 : 2.2)) / 4, a = Math.sin(Math.PI * p.t / p.life) * (p.fog ? 0.5 * (p.m || 1) : p.steam ? 0.36 : 0.42) * (1 - F.dark * 0.3);
     for (let y = Math.max(0, Math.floor(gy - rr)); y <= Math.min(fh - 1, gy + rr); y++) for (let x = Math.max(0, Math.floor(gx - rr)); x <= Math.min(fw - 1, gx + rr); x++) { const ex = x - gx, ey = (y - gy) * 1.2, q = Math.sqrt(ex * ex + ey * ey) / rr; if (q < 1) smk[y * fw + x] += (1 - q * q) * a; }
   }
   const S0 = SIM.S, dl = SIM.dayLight(), morning = S0.time > 0.16 && S0.time < 0.42 ? Math.sin((S0.time - 0.16) / 0.26 * Math.PI) : 0;
