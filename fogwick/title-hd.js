@@ -4,7 +4,7 @@
 'use strict';
 const MH = window.MH, U = MH.u, { clamp, lerp, smooth, hash, fbm, cv, hex, bay, IndexMap, glow, tint, mix, tick } = U, PH = MH.PH;
 const SEQ = ['dusk', 'night', 'dawn', 'day'], NUM = ['fogK', 'star', 'fly', 'lampK', 'pnight'];
-const IMG = { dusk: 'img/titel/tal_dusk.webp', night: 'img/titel/tal_night.webp', dawn: 'img/titel/tal_dawn.webp', day: 'img/titel/tal_day.webp', A: 'img/titel/maske_A.png', B: 'img/titel/maske_B.png' }, IMG_W = 1600, IMG_H = 640, IMG_CX = 800, IMG_TOWN = 300, VER = '61a';
+const IMG = { dusk: 'img/titel/tal_dusk.webp', night: 'img/titel/tal_night.webp', dawn: 'img/titel/tal_dawn.webp', day: 'img/titel/tal_day.webp', A: 'img/titel/maske_A.png', B: 'img/titel/maske_B.png' }, IMG_W = 1600, IMG_H = 640, IMG_CX = 800, IMG_TOWN = 300, VER = '61b';
 // Feld (u, v) der Spielkarte → Punkt im Foto (Straße A: v 28…29, Straße B: u 40…41, Kreuzung 40/28)
 const ipx = (u, v) => [410 + 32 * (u - v), 16 * (u + v) - 733], SMOKE = [[843, 176], [890, 148], [662, 163], [730, 178], [676, 100]];
 const P4 = c => [c[0], c[1], c[2], 255];
@@ -18,6 +18,8 @@ function layout(W, H) {
   L.hy = Math.round(H * (portrait ? 0.365 : 0.36)); L.vy = portrait ? L.hy + R(6) : L.hy - R(2);
   L.crestC = portrait ? H - Math.round(H * 0.3) : H - R(20); L.crestE = L.crestC - R(portrait ? 7 : 12);
   L.g = f * (portrait ? 1.12 : 1.36); L.imgTop = portrait ? 100 : clamp(432 - (L.crestC - R(1) - L.vy), 96, 138);   /* quer: Foto so hoch, dass die vorderen Schilder (bis Foto-Zeile 432) über der Hügelkante bleiben */ L.tcy = L.vy + (IMG_TOWN - L.imgTop); L.P = R(portrait ? 30 : 44); L.obsX = portrait ? 0.76 : 0.81;
+  /* 61-MOND: freier Himmel links, weg von Sternwarte und Knöpfen: sehr hohe Handys unter dem Schriftzug, sonst oben links */
+  L.moon = portrait && H > W * 1.95 ? { x: Math.round(W * 0.2), y: Math.round(L.hy * 0.74), r: R(8) } : { x: Math.round(W * (portrait ? 0.13 : 0.18)), y: R(portrait ? 20 : 14), r: R(8) };
   return L;
 }
 
@@ -25,7 +27,7 @@ function layout(W, H) {
 function buildSky(L, p) {
   const R = L.R, w = L.W, h = L.hy + R(4), c = cv(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), D = im.data, S = p.sky.map(hex), n = S.length - 1, NB = n * 3, band = [];
   for (let i = 0; i <= NB + 1; i++) { const t = Math.min(n, i / 3), k = Math.min(n - 1, Math.floor(t)); band.push(mix(S[k], S[k + 1], t - k)); }
-  const o = p.orb, ox = o ? Math.round(w * o.x) : 0, oy = o ? (o.kind === 'moon' ? Math.round(L.hy * (L.portrait ? 0.74 : 0.3)) : L.hy - R(24)) : 0, r = o ? R(o.r * (o.kind === 'moon' ? 1 : 0.86)) : 0;
+  const o = p.orb, ox = o ? (o.kind === 'moon' ? L.moon.x : Math.round(w * o.x)) : 0, oy = o ? (o.kind === 'moon' ? L.moon.y : L.hy - R(24)) : 0, r = o ? R(o.r * (o.kind === 'moon' ? 1 : 0.86)) : 0;
   const C = o && hex(o.c), G1 = o && hex(o.g1), G2 = o && hex(o.g2), TR = [0, R(4), R(13), R(30), R(56)];
   for (let y = 0; y < h; y++) { const tv = Math.pow(y / (h - 1), 0.85) * NB;
     for (let x = 0; x < w; x++) {
@@ -46,7 +48,8 @@ function buildSky(L, p) {
 function buildClouds(L) {
   const R = L.R, f = L.f, w = L.W + R(90), h = Math.max(R(40), L.hy - R(26)), m = new IndexMap(w, h), n = L.portrait ? 4 : 6;
   for (let k = 0; k < n; k++) {
-    const cx = Math.round((k + 0.5) * w / n + (hash(k * 7 + 3, 31, 1) - 0.5) * R(30)), cy = Math.round(h * [0.5, 0.86, 0.3, 0.7, 0.42, 0.94][k % 6]), len = R(12 + hash(k * 5 + 1, 17, 3) * 22), th = R(4 + hash(k * 3 + 2, 9, 4) * 4);
+    const cx = Math.round((k + 0.5) * w / n + (hash(k * 7 + 3, 31, 1) - 0.5) * R(30)), len = R(12 + hash(k * 5 + 1, 17, 3) * 22), th = R(4 + hash(k * 3 + 2, 9, 4) * 4); let cy = Math.round(h * [0.5, 0.86, 0.3, 0.7, 0.42, 0.94][k % 6]);
+    { const mt = L.moon.y - L.moon.r - R(2) - R(6), mb = L.moon.y + L.moon.r + R(2) - R(6), up = Math.ceil(th * 2); if (cy + 2 > mt && cy - up < mb) cy = mb + up <= h || mt - 2 - up < 0 ? mb + up : mt - 2; }   /* 61-MOND: jede Wolke zieht in einer Bahn über oder unter dem Mond, nie davor (Wolkenebene liegt R(6) tiefer) */
     const bl = []; for (let i = 0; i < 7; i++) bl.push([(hash(k * 11 + i * 3, i * 7 + 1, 11) - 0.5) * len * 1.7, -hash(k * 5 + i, i * 13 + 2, 12) * th * 0.9, th * (0.55 + 0.6 * hash(k * 3 + i * 5, i + 4, 13))]);
     for (let y = -th * 2; y <= 1; y++) for (let x = -len - th * 2; x <= len + th * 2; x++) {
       const taper = (len + th - Math.abs(x)) * 0.5; let ins = y <= 0 && y > -Math.min(R(1.6), taper) && Math.abs(x) < len + th * 0.6, top = false, dm = 9;
@@ -273,7 +276,7 @@ function buildFg(L) {
 
 // ---------- Aufbau: erst die Tageszeit des Starts, die anderen danach im Hintergrund ----------
 const T = MH.titleHD = { hd: true, ready: false, L: null, lay: {}, force: null, camX: 0, have: {}, busy: {}, lag: 0, times: [], tok: 0, fail: {} };
-const lightDir = k => (k === 'dawn' || k === 'night' ? 1 : -1);
+const lightDir = k => (k === 'dawn' ? 1 : -1);
 const LAYS = ['sky', 'cloud', 'far', 'mid', 'ridge', 'belt', 'fg', 'fogA', 'fogB', 'fogC', 'valley'];
 function freePhase(lay, k) { for (const n of LAYS) { const c = lay[n] && lay[n][k]; if (c) { c.width = c.height = 0; delete lay[n][k]; } } delete T.have[k]; }   /* Leinwand auf 0 = Speicher sofort frei (iPhone) */
 async function buildPhase(L, lay, M, k, img, tok) {
@@ -365,7 +368,7 @@ T.draw = function (g, t, dt, W, H) {
   const rx = off(0.38), ry = L.vy + R(3) - lay.ridgeH, bk = lay.back || (lay.back = cv(W, L.vy + R(3))), bkey = [ph.a, ph.b, Math.round(k * 30), off(0.12), off(0.22), rx, Math.round(t * 1.6 * f), Math.round(t * 2.2 * f), Math.floor(t * 5), sh.t >= 0 ? t : 0].join();
   const g0 = g; if (bkey !== lay.backKey) { lay.backKey = bkey; g = bk.getContext('2d');
   X(lay.sky, 0, 0);
-  if (V.star > 0.02) { g.fillStyle = '#fff'; for (const s of lay.stars) { const a = V.star * (0.45 + 0.55 * Math.sin(t * s.s + s.p)); if (a < 0.08) continue; g.globalAlpha = Math.min(1, a); g.fillRect(s.x, s.y, s.b ? 2 : 1, s.b ? 2 : 1); if (s.b && a > 0.75) { g.globalAlpha = a * 0.5; g.fillRect(s.x - 2, s.y, 6, 2); g.fillRect(s.x, s.y - 2, 2, 6); } } g.globalAlpha = 1; }
+  if (V.star > 0.02) { g.fillStyle = '#fff'; for (const s of lay.stars) { if (Math.hypot(s.x - L.moon.x, s.y - L.moon.y) < L.moon.r + 5) continue; const a = V.star * (0.45 + 0.55 * Math.sin(t * s.s + s.p)); if (a < 0.08) continue; g.globalAlpha = Math.min(1, a); g.fillRect(s.x, s.y, s.b ? 2 : 1, s.b ? 2 : 1); if (s.b && a > 0.75) { g.globalAlpha = a * 0.5; g.fillRect(s.x - 2, s.y, 6, 2); g.fillRect(s.x, s.y - 2, 2, 6); } } g.globalAlpha = 1; }
   if (sh.t >= 0) { sh.t += dt; const q = sh.t / 0.7; if (q > 1) { sh.t = -1; sh.next = t + 16 + 22 * hash(Math.floor(t), 3, 5); } else { g.fillStyle = '#fff'; for (let i = 0; i < 16; i++) { g.globalAlpha = (1 - q) * (1 - i / 16); g.fillRect(Math.round(sh.x + q * R(46) - i * 2), Math.round(sh.y + q * R(20) - i), i < 4 ? 2 : 1, i < 4 ? 2 : 1); } g.globalAlpha = 1; } }
   tile(lay.cloud, lay.cloudW, -t * 1.6 * f, R(6), 1);
   X(lay.far, off(0.12), L.hy - lay.farH + R(2));
@@ -378,8 +381,6 @@ T.draw = function (g, t, dt, W, H) {
   const bd = T.birds; if (bd.t < 0 && t > bd.next && (ph.a === 'day' || ph.a === 'dawn') && k < 0.3 && !reduce) { bd.t = 0; bd.y = L.hy * (0.3 + 0.3 * hash(Math.floor(t), 4, 5)); bd.dir = hash(Math.floor(t), 5, 5) < 0.5 ? 1 : -1; }
   if (bd.t >= 0) { bd.t += dt; const sp = 15 * f, bx0 = bd.dir > 0 ? -R(14) + bd.t * sp : W + R(14) - bd.t * sp; if (bx0 < -R(40) || bx0 > W + R(40)) { bd.t = -1; bd.next = t + 14 + 12 * hash(Math.floor(t), 6, 5); } else { g.fillStyle = ph.a === 'day' ? '#2c3a4a' : '#4a3a5a'; for (let i = 0; i < 5; i++) { const x = Math.round(bx0 - bd.dir * i * R(7) + (i % 2) * R(2)), y = Math.round(bd.y + i * R(3) * (i % 2 ? 1 : -1) + Math.sin(t * 2 + i) * R(1.5)), w = Math.sin(t * 9 + i * 1.7), up = w > 0.3 ? -1 : w < -0.3 ? 1 : 0; g.fillRect(x - 1, y, 3, 2); for (let q = 1; q <= 4; q++) { const yy = y + Math.round(up * q * 0.8); g.fillRect(x - 1 - q, yy, 1, q < 3 ? 2 : 1); g.fillRect(x + 1 + q, yy, 1, q < 3 ? 2 : 1); } } } }
   const bx = rx + lay.beacon.x, by = ry + lay.beacon.y, bs = Math.max(1, R(0.7));
-  // Fahne am Mast der Sternwarte
-  { const fw = R(5), wy = by + R(3.4); g.fillStyle = U.rgb(mix([226, 92, 80], [70, 60, 110], V.pnight * 0.7)); for (let i = 0; i < fw; i++) { const d = reduce ? 0 : Math.round(Math.sin(t * 4.2 - i * 0.9 / f * 2.5) * (i / fw) * R(0.9)); g.fillRect(bx + bs + i, wy + d + (i > fw - 3 ? 1 : 0), 1, R(2.6) - (i > fw - 3 ? 2 : 0)); } }
   if (V.lampK > 0.05) {
     const an = t * 0.55, cs = Math.cos(an), sn = Math.sin(an), bw = lay.beam.width, bh = lay.beam.height, len = Math.round(Math.abs(cs) * bw), gr = (lay.gBeacon.width - 1) / 2;
     g.globalCompositeOperation = 'lighter';
@@ -387,6 +388,9 @@ T.draw = function (g, t, dt, W, H) {
     g.globalAlpha = V.lampK * (0.5 + 0.5 * Math.max(0, sn)); g.drawImage(lay.gBeacon, bx - gr, by - gr);
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#fffbe0'; g.fillRect(bx, by, bs, bs);
   }
+  // Fahne am Mast der Sternwarte (nach dem Lichtkegel): eine ruhige Welle, heller Streifen, dunkler Rand. Liegt sie unter den Knöpfen oben (Handy quer), bleibt sie weg statt als Rest hervorzuschauen.
+  { const fw = R(7), fh = R(4), wy = by + R(3.2); if (L.portrait || wy * innerHeight / H > 62) { const n = V.pnight * 0.45, dim = c => U.rgb(mix(c, [60, 70, 130], n)), tuch = dim([38, 158, 146]), lite = dim([255, 208, 92]), dk = dim([20, 40, 62]), s0 = Math.round(fh * 0.38), s1 = Math.max(1, Math.round(fh * 0.26));
+    for (let i = 0; i <= fw; i++) { const y = wy + (reduce ? 0 : Math.round(Math.sin(t * 2.6 - i / fw * 4.2) * (i / fw) * R(0.8))); g.fillStyle = dk; g.fillRect(bx + bs + i, y - 1, 1, fh + 2); if (i === fw) break; g.fillStyle = tuch; g.fillRect(bx + bs + i, y, 1, fh); g.fillStyle = lite; g.fillRect(bx + bs + i, y + s0, 1, s1); } } }
   g.fillStyle = Math.sin(t * 3.1) > 0.2 ? '#ff5a4a' : '#7a2a2a'; g.fillRect(bx, by - bs, bs, bs);
   const vx = off(0.62) + Math.round((W + Math.ceil(L.P * 0.62) + 2 - (lay.vW || 0)) / 2), vyy = L.vy - (lay.vEXT || 0);
   if (lay.valley) { X(lay.valley, vx, vyy); drawTown(g, t, dt, vx, vyy, V, ph); X(lay.belt, off(0.62), L.vy - T.M.belt.up); }
