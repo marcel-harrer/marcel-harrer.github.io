@@ -485,14 +485,15 @@ function compose(real) {
   // 1) welche Figuren/Autos gibt es fein? Deren Umriss im normalen Bild merken (dort zeigt die Ebene die Welt ohne die grobe Figur)
   DRAW.length = 0; let nP = 0; ST.coarseP = 0; ST.fallP = 0; ST.coarseK = [];   // 31-HDFIG: Zähler für Tests (grob gezeichnete / mit letztem feinem Bild überbrückte Figuren)
   { const hw = VW / 2, hh = VH / 2, cand = [];
-    for (let k = 0; k < REC.length; k += 6) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3];
+    for (let k = 0; k < REC.length; k += 6) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3]; if (REC[k + 5] === -1 && !e) continue;   /* 46-REIHE: durchscheinend, nur im normalen Bild */
       if (e) { if (e.kind === 'ghost' || !sp._nk || !sp.a) continue; const dx = x + sp.ax - hw, dy = y + sp.ay - hh; cand.push([dx * dx + dy * dy, k]); }
-      else { let h = hiOf(sp, 1); if (!h && K === 4 && !FO) h = ersatz(sp); if (!h || !h.sh) continue; const d = REC[k + 4]; DRAW.push({ t: 1, sp, h, x, y, d, z: d });
+      else { let h = hiOf(sp, 1); if (!h && K === 4 && !FO) h = ersatz(sp); if (!h || !h.sh) continue; const d = REC[k + 4]; DRAW.push({ t: 1, sp, h, x, y, d, z: d, k });
         const y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x); for (let py = y0; py < y1; py++) { const wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x; for (let px = x0; px < x1; px++) { if (sp.dep[py * sp.w + px] < -1e8) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > d + 3) continue; MASK[orow + px] = 1; } } } }
     if (cand.length > MAXP && !FO) { cand.sort((p, q) => p[0] - q[0]); cand.length = MAXP; }
-    for (const [dist, k] of cand) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3], d = REC[k + 4], h0 = K === 4 ? fig4(sp, dist) : figHi(sp, dist); let h = h0; if (h) LASTH.set(e, [h, frameNo]); else { const L = LASTH.get(e); if (L && !FO && frameNo - L[1] < 50 && (L[0].K || 2) === K) { h = L[0]; urgent(sp); ST.fallP++; } else { ST.coarseP++; if (ST.coarseK.length < 8) ST.coarseK.push(((sp._nk && sp._nk[0] && sp._nk[0].key) || '?').slice(-24) + '|' + (sp._nk ? sp._nk[1] : '') + '@' + x + ',' + y); continue; } } nP++;   /* 31-HDFIG: Übergang ohne groben Zwischenschritt */ DRAW.push({ t: 0, sp, h, x, y, d, z: d + 0.01, fwi: REC[k + 5], e });
+    for (const [dist, k] of cand) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3], d = REC[k + 4], h0 = K === 4 ? fig4(sp, dist) : figHi(sp, dist); let h = h0; if (h) LASTH.set(e, [h, frameNo]); else { const L = LASTH.get(e); if (L && !FO && frameNo - L[1] < 50 && (L[0].K || 2) === K) { h = L[0]; urgent(sp); ST.fallP++; } else { ST.coarseP++; if (ST.coarseK.length < 8) ST.coarseK.push(((sp._nk && sp._nk[0] && sp._nk[0].key) || '?').slice(-24) + '|' + (sp._nk ? sp._nk[1] : '') + '@' + x + ',' + y); continue; } } nP++;   /* 31-HDFIG: Übergang ohne groben Zwischenschritt */ DRAW.push({ t: 0, sp, h, x, y, d, z: d + 0.01, fwi: REC[k + 5], e, k });
       const al = sp.a, y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x); for (let py = y0; py < y1; py++) { const wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x, Dc = d + sp.ay - py + 3; for (let px = x0; px < x1; px++) { if (al[py * sp.w + px] <= 0.02) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > Dc) continue; MASK[orow + px] = 1; } }
       { const fx = x + sp.ax, fy = y + sp.ay, rw = Math.ceil(Math.max(4, sp.w * 0.32)) + 4, rh = Math.ceil(Math.max(4, sp.w * 0.32) * 0.45) + 1; for (let py = Math.max(0, fy - rh); py <= Math.min(VH - 1, fy + rh); py++) for (let px = Math.max(0, fx - rw); px <= Math.min(VW - 1, fx + rw); px++) MASK[py * VW + px] = 1; } } }   // auch der große Bodenschatten der normalen Figur – die feine bekommt ihren eigenen
+  grobe(VW, VH, W, cx, cy, KIND, DEP);   /* 46-REIHE */
   ST.drawnP = nP;
   // 2) Leuchten (Schein um Lampen und Fenster) wie im normalen Bild
   const bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2, fh = P.fh, bd = bl > 0 && window.G36 && G36.scheinWeich ? G36.scheinWeich(P.bloom.data, P.fw, P.fh) /* 46-HD: Lampenschein weich und rund */ : P.bloom.data; let bgain = 0;
@@ -526,9 +527,7 @@ function compose(real) {
   cOk = true; cLK = lk; cFK = fk; cCX = cx; cCY = cy;
   if (FO) cOk = false; else out.set(BASE.subarray(0, outW * outH));
   // 4) Gärten, Autos, Figuren – von hinten nach vorn
-  gardens(cx, cy, DRAW);
-  DRAW.sort((p, q) => p.z - q.z);
-  for (const it of DRAW) { if (it.t === 0) drawFig(it, cx, cy); else if (it.t === 1) drawCar(it, cx, cy); else drawFlat(it, cx, cy); }
+  folge(cx, cy); malAlle(cx, cy);   /* 46-REIHE */
   g.putImageData(img, 0, 0);
   g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = false; try { P.overlay(g); } catch (er) { /* Anzeigen bleiben dann im normalen Bild */ } g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
   return true;
@@ -536,8 +535,7 @@ function compose(real) {
 /* 34-GL: Die Welt hat die Grafikkarte gezeichnet (js/nahgl.js, eigene Leinwand darunter) – hier nur noch Gärten, Autos, Figuren und Anzeigen in die durchsichtige Leinwand */
 let GLM = false;
 function composeGL(cx, cy) {
-  cOk = false; out.fill(0); gardens(cx, cy, DRAW); DRAW.sort((p, q) => p.z - q.z);
-  for (const it of DRAW) { if (it.t === 0) drawFig(it, cx, cy); else if (it.t === 1) drawCar(it, cx, cy); else drawFlat(it, cx, cy); }
+  cOk = false; out.fill(0); folge(cx, cy); malAlle(cx, cy);   /* 46-REIHE */
   g.putImageData(img, 0, 0);
   g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = false; try { P.overlay(g); } catch (er) { /* Anzeigen bleiben dann im normalen Bild */ } g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
   return true;
@@ -554,6 +552,32 @@ function put(idx, o, X2, Y2, r, gg, b, a, fog) {
   if (a < 250) { const d = out[idx], da = d >>> 24; if (da) { const k = a / 255, k1 = 1 - k; R = (R * k + (d & 255) * k1) | 0; G2 = (G2 * k + ((d >> 8) & 255) * k1) | 0; B = (B * k + ((d >> 16) & 255) * k1) | 0; a = da > a ? da : a; } }
   out[idx] = ((a << 24) | (B << 16) | (G2 << 8) | R) >>> 0;
 }
+/* 46-REIHE: Bewegliches kommt in der Reihenfolge des normalen Bildes (REC, js/reihe.js). Garten-Bilder gibt es nur hier: jedes kommt direkt vor das hinterste Ding, das vor ihm steht. */
+function folge(cx, cy) {
+  const M = DRAW.slice().sort((a, b) => a.k - b.k), G = []; gardens(cx, cy, G); DRAW.length = 0; if (!G.length) { for (const m of M) DRAW.push(m); return; }
+  const OX = P.OX - cx, OY = P.OY - cy, RE = window.REIHE, n = M.length; G.sort((a, b) => a.z - b.z);
+  for (const m of M) { m.u0 = m.x - 1; m.u1 = m.x + m.sp.w + 1; m.v0 = m.y - 1; m.v1 = m.y + m.sp.h + 1; if (m.t !== 0) { m.l = 1; RE.kasten(m, m.sp, m.x + m.sp.ax - OX, m.y + m.sp.ay - OY, m.d, 0); } }
+  for (let i = G.length - 1; i >= 0; i--) { const q = G[i], h = q.h, sx = OX + q.X - q.Y, sy = OY + (q.X + q.Y) / 2 - q.zo; q.u0 = sx - h.w / 2 - 2; q.u1 = sx + h.w / 2 + 2; q.v0 = sy - h.ay / 2 - 2; q.v1 = sy + (h.h - h.ay) / 2 + 2; q.p = n;
+    const hit = o => o.u0 < q.u1 && o.u1 > q.u0 && o.v0 < q.v1 && o.v1 > q.v0;
+    if (q.u1 > 0 && q.u0 < P.VW && q.v1 > 0 && q.v0 < P.VH) { q.l = 1; q.x0 = q.X - 2; q.x1 = q.X + 2; q.y0 = q.Y - 2; q.y1 = q.Y + 2; q.z0 = q.zo; q.z1 = q.zo + h.ay / 2; q.s = q.X + q.Y;
+      for (let j = 0; j < n; j++) { const m = M[j]; if (hit(m) && (m.t === 0 ? m.z > q.z : RE.vor(m, q) > 0)) { q.p = j; break; } }
+      for (let j = i + 1; j < G.length; j++) { const o = G[j]; if (o.p < q.p && hit(o)) q.p = o.p; } } }
+  G.sort((a, b) => a.p - b.p || a.z - b.z); let j = 0; for (let i = 0; i <= n; i++) { while (j < G.length && G[j].p <= i) DRAW.push(G[j++]); if (i < n) DRAW.push(M[i]); }
+}
+function malAlle(cx, cy) { for (const it of DRAW) { if (it.t === 0) drawFig(it, cx, cy); else if (it.t === 1) drawCar(it, cx, cy); else if (it.t === 3) drawGrob(it, cx, cy); else drawFlat(it, cx, cy); } }
+/* 46-REIHE: Was (noch) kein feines Bild hat (Modell wird gerade gebaut, durchscheinend, Geist), steht nur im normalen Bild. Liegt etwas Feines dahinter, würde es darüber gemalt –
+   darum kommen genau die Punkte, an denen das grobe Ding das vorderste ist, an seiner Stelle der Reihenfolge fertig aus dem normalen Bild. */
+let TOPN = new Int32Array(0);
+function grobe(VW, VH, W, cx, cy, KIND, DEP) {
+  ST.grob = 0; const da = new Set(); for (const it of DRAW) da.add(it.k); if (!DRAW.length || da.size * 6 >= REC.length) return;
+  const jedes = (k, f) => { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3], d = REC[k + 4], y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x), al = e ? sp.a : null, dep = sp.dep;
+    for (let py = y0; py < y1; py++) { const D = e ? d + sp.ay - py + 3 : d + 3, wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x, r = py * sp.w; for (let px = x0; px < x1; px++) { if (e ? !(al && al[r + px] > 0.5) : dep[r + px] < -1e8) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > D) continue; f(orow + px); } } };
+  let G = null; for (let k = 0; k < REC.length; k += 6) { if (da.has(k)) continue; let hit = false; jedes(k, o => { if (MASK[o]) hit = true; }); if (hit) (G || (G = [])).push(k); }
+  if (!G) return; const n = VW * VH; if (TOPN.length < n) TOPN = new Int32Array(Math.ceil(n * 1.2)); TOPN.fill(-1, 0, n);
+  for (let k = 0; k < REC.length; k += 6) jedes(k, o => { TOPN[o] = k; });
+  for (const k of G) { const L = []; jedes(k, o => { if (TOPN[o] === k && MASK[o]) L.push(o); }); if (L.length) { const C = new Float32Array(L.length * 3); L.forEach((o, i) => { C[i * 3] = P.fR[o]; C[i * 3 + 1] = P.fG[o]; C[i * 3 + 2] = P.fB[o]; }); DRAW.push({ t: 3, k, L, C, sp: REC[k + 1], x: REC[k + 2], y: REC[k + 3], d: REC[k + 4], z: REC[k + 4] }); ST.grob++; } }
+}
+function drawGrob(it) { const VW = P.VW, NOF = P.NOF, C = it.C; for (let i = 0; i < it.L.length; i++) { const o = it.L[i], vy = (o / VW) | 0, vx = o - vy * VW; for (let b = 0; b < K; b++) for (let a = 0; a < K; a++) { const X2 = vx * K + a, Y2 = vy * K + b; put(Y2 * outW + X2, o, X2, Y2, C[i * 3], C[i * 3 + 1], C[i * 3 + 2], 255, !NOF[o]); } } }
 function drawFig(it, cx, cy) {
   const h = it.h, sp = it.sp, VW = P.VW, VH = P.VH, W = P.W, F = P.F, KIND = P.KIND, DEP = P.DEP, ALIN = P.ALIN, OW = outW, OH = outH, X0 = (it.x + sp.ax) * K - h.ax, Y0 = (it.y + sp.ay) * K - h.ay, fwi = it.fwi, N = P.W * P.H;
   const ok = fwi > 0 && fwi < N && KIND[fwi] !== 0 /* 48-FEHLER: ungebackener Boden → volles Licht */, sv = ok ? Math.max(0, Math.min(1, P.SUNB[fwi] / (255 * SUN[2] * 0.95))) : 1, ao = ok ? P.SKY[fwi] / 255 : 1, il = F.lamp / P.LSC * 0.7, lmr = ok ? P.LD[fwi * 3] * il : 0, lmg = ok ? P.LD[fwi * 3 + 1] * il : 0, lmb = ok ? P.LD[fwi * 3 + 2] * il : 0;
@@ -789,7 +813,7 @@ const FOTO_NAH = {
   vor(api, ms) { const t0 = performance.now(), tE = t0 + ms, W2 = (sonneNeu(), api.VW), H2 = api.VH, cx = Math.round(api.cam.x), cy = Math.round(api.cam.y); P = api; frameNo++; index();
     let m = 0, f = 0, k = 0; const seen = new Set(), will = sp => { if (seen.has(sp)) return; seen.add(sp); if (!hiOf(sp, 1)) m++; };
     for (const s of P.inst) if (s.bx < cx + W2 + 64 && s.by < cy + H2 + 64 && s.bx + s.spr.w > cx - 64 && s.by + s.spr.h > cy - 64) will(s.spr);
-    for (let q = 0; q < REC.length; q += 6) { const e = REC[q], sp = REC[q + 1]; if (!e) will(sp); else if (e.kind !== 'ghost' && sp._nk && sp.a) { if (!figHi(sp, q) && sp[NHK] !== null) f++; } }
+    for (let q = 0; q < REC.length; q += 6) { const e = REC[q], sp = REC[q + 1]; if (!e) { if (REC[q + 5] !== -1) will(sp); /* 46-REIHE */ } else if (e.kind !== 'ghost' && sp._nk && sp.a) { if (!figHi(sp, q) && sp[NHK] !== null) f++; } }
     while (MQ.length) { if (!buildModel() || performance.now() > tE) break; }
     while (FQ.length && FWN < 8 && performance.now() < tE) buildFig();
     vtA = cx >> 6; vtB = cy >> 6; vtW = ((cx + W2 - 1) >> 6) - vtA + 1; vtH = ((cy + H2 - 1) >> 6) - vtB + 1; VT.length = vtW * vtH;

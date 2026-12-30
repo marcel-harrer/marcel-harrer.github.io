@@ -261,8 +261,9 @@ const dampf = { on: 0, puff: 0 };
 let tLast = 0, eis = 0, perfMs = 0, nDraw = 0;
 const LIVE = [];   // Boote dieses Bildes (für Tests)
 function view(api, wx, wy, big) { const sx = api.OX + wx - wy - api.cx, sy = api.OY + (wx + wy) / 2 - api.cy, m = big ? 70 : 40; return sx > -m && sy > -m && sx < api.VW + m && sy < api.VH + m + 20; }
-function put(api, id, v, wx, wy, big, dz) {
+function put(api, id, v, wx, wy, big, dz, p) {
   const sp = api.A.model(id, v, 0); if (!sp) return; const o = big ? 16 : 8;
+  if (dz != null && dz < 0 && p && window.REIHE) { api.spr(sp, Math.round(api.OX + (wx - o) - (wy - o) - sp.ax), Math.round(api.OY + (wx - o + wy - o) / 2 - sp.ay), api.cx, api.cy, wx + wy + 6, { an: p, u: dz === -2 ? 1 : -1 }); nDraw++; return; }   /* 46-REIHE: Rumpf – Figur – Segel gehören zusammen, in jeder Ansicht */
   if (dz != null && dz < 0 && api.lit) { api.lit(sp, Math.round(api.OX + (wx - o) - (wy - o) - sp.ax), Math.round(api.OY + (wx - o + wy - o) / 2 - sp.ay), 1, api.cx, api.cy, wx + wy + 6); nDraw++; return; }   // besetzt: im normalen Bild (wie die Figur darin) – ein feines Modell in der Nahansicht läge sonst über der Person
   api.spr(sp, Math.round(api.OX + (wx - o) - (wy - o) - sp.ax), Math.round(api.OY + (wx - o + wy - o) / 2 - sp.ay), api.cx, api.cy, wx + wy + (dz != null ? dz : big ? 14 : 6)); nDraw++;   // dz: Tiefe (besetzte Rümpfe knapp hinter der Figur, sonst wäre der Rumpf in der Nahansicht vor der Person)
 }
@@ -276,10 +277,10 @@ function zeichne(api, teil) {
     const crew = window.AKT && AKT.boote ? AKT.boote() : [], out = new Set();
     for (const c of crew) { if (c.land) continue; if (c.slot) out.add(c.slot); const p = c.p, wx = p.x, wy = p.y - 3; if (!view(api, wx, wy)) continue;
       const sl = c.slot ? SLOTS.find(s => s.id === c.slot) : null, md = MDIR[(p._dir || 0) & 3];
-      if (c.id === 'segeln') { const v = md | ((sl ? sl.col : 0) << 2) | 128 | ((Math.floor(tk / 9 + p.id) & 1) << 6); if (teil === 0) put(api, 'bo_jolle', v, wx, wy, 0, -1); else if (md <= 1) put(api, 'bo_jolle', v | 256, wx, wy, 0, -2); LIVE.push({ k: 'jolle', pid: p.id, x: wx, y: wy }); continue; }
+      if (c.id === 'segeln') { const v = md | ((sl ? sl.col : 0) << 2) | 128 | ((Math.floor(tk / 9 + p.id) & 1) << 6); if (teil === 0) put(api, 'bo_jolle', v, wx, wy, 0, -1, p); else if (md <= 1) put(api, 'bo_jolle', v | 256, wx, wy, 0, -2, p); LIVE.push({ k: 'jolle', pid: p.id, x: wx, y: wy }); continue; }
       if (teil !== 0) continue;
-      if (c.id === 'tret') put(api, 'bo_tret', md | ((sl ? sl.col : p.id & 3) << 2) | 128 | ((c.moving ? ph : 0) << 6), wx, wy, 0, -1);
-      else put(api, 'bo_ruder', md | ((sl ? sl.col : 3) << 2) | 128, wx, wy, 0, -1);
+      if (c.id === 'tret') put(api, 'bo_tret', md | ((sl ? sl.col : p.id & 3) << 2) | 128 | ((c.moving ? ph : 0) << 6), wx, wy, 0, -1, p);
+      else put(api, 'bo_ruder', md | ((sl ? sl.col : 3) << 2) | 128, wx, wy, 0, -1, p);
       LIVE.push({ k: c.id, pid: p.id, x: wx, y: wy });
     }
     if (H) {

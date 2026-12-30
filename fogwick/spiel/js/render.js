@@ -838,7 +838,11 @@ function figFrame(e, dir, fr) {
 }
 const figDone = new Set(); let figBudget = 1, figMkT = 0;   /* 31-PERF4: figMkT = ms für Aussehenswechsel in diesem Bild */
 const NOL = []; let LTMP = new Float32Array(56);
+let RQ = null;   /* 46-REIHE: solange gesetzt, werden Figuren und Dinge nur gesammelt; reiheMalen() zeichnet sie von hinten nach vorne */
+function reiheMalen(cx, cy) { const Q = RQ; RQ = null; if (!Q) return; const L = Q.fertig(); VIEW.reihe = L;   /* für Prüfskripte */
+  for (const o of L) { if (o.art === 2) drawChar(o.e, cx, cy); else if (o.art === 0) drawSpriteFast(o.sp, o.bx, o.by, cx, cy, o.occ); else if (o.art === 3) o.fn(); else { if (NAHQ && o.l > 0 && o.alpha > 0.4) NAHQ.push(null, o.sp, o.bx - cx, o.by - cy, o.occ == null ? 1e9 : o.occ, -1); /* −1 = nur im normalen Bild (durchscheinend) */ drawSpriteLit(o.sp, o.bx, o.by, o.alpha, cx, cy, o.occ); } } }
 function drawChar(e, cx, cy) {
+  if (RQ) { RQ.figur(e); return; }   /* 46-REIHE */
   const knocked = false, dir = dirOf(e), fr = Math.floor(e.anim) & 3, ealpha = e.kind === 'ghost' ? Math.max(0, e.a) : 1;
   const sp = figFrame(e, dir, fr); if (!sp) return;
   const X = e.x, Y = e.y - 3, sxW = OX + X - Y, syW = OY + (X + Y) / 2 - (e.lift || 0);   /* SPORT: lift = Sitzhöhe (erste Reihe) */
@@ -966,7 +970,8 @@ function shadowT(shw, shh, so, ghost) {
   T = { n: xs.length, x: Int16Array.from(xs), y: Int16Array.from(ys), k: Float64Array.from(ks) }; SHT.set(key, T); return T;
 }
 // Vorschau-Bild eines Modells (ohne Schatten) beleuchtet ins Bild legen
-function drawSpriteLit(sp, bx, by, alpha, cx, cy, occD) {
+function drawSpriteLit(sp, bx, by, alpha, cx, cy, occD, h) {
+  if (RQ) { RQ.bild(1, sp, bx, by, alpha, occD, h); return; }   /* 46-REIHE */
   const amb = F.amb, sun = F.sun, lamp = F.lamp;
   for (let y = 0; y < sp.h; y++) { const vy = by + y - cy; if (vy < 0 || vy >= VH) continue; for (let x = 0; x < sp.w; x++) {
     const k = y * sp.w + x; if (sp.dep[k] < -1e8) continue; const vx = bx + x - cx; if (vx < 0 || vx >= VW) continue;
@@ -979,7 +984,8 @@ function drawSpriteLit(sp, bx, by, alpha, cx, cy, occD) {
 }
 // Autos/Lieferwagen: fertig beleuchtete Farben je Modell zwischenspeichern (neu nur, wenn sich das Tageslicht merklich ändert) – pro Bild wird dann nur noch kopiert
 const litC = new WeakMap();
-function drawSpriteFast(sp, bx, by, cx, cy, occD) {
+function drawSpriteFast(sp, bx, by, cx, cy, occD, h) {
+  if (RQ) { RQ.bild(0, sp, bx, by, 1, occD, h); return; }   /* 46-REIHE */
   const key = ((F.amb[0] * 48) | 0) + ',' + ((F.amb[1] * 48) | 0) + ',' + ((F.amb[2] * 48) | 0) + ',' + ((F.sun[0] * 48) | 0) + ',' + ((F.sun[2] * 48) | 0) + ',' + ((F.lamp * 24) | 0) + ',' + ((F.emiK * 12) | 0); let c = litC.get(sp);
   if (!c || c.key !== key) { const n = sp.w * sp.h, buf = c ? c.buf : new Float32Array(n * 3), amb = F.amb, sun = F.sun, lamp = F.lamp; for (let k = 0; k < n; k++) { if (sp.dep[k] < -1e8) continue; const k3 = k * 3, nl = Math.max(0, sp.nrm[k3] * SUN[0] + sp.nrm[k3 + 1] * SUN[1] + sp.nrm[k3 + 2] * SUN[2]), sk = 0.55 + 0.45 * sp.nrm[k3 + 2]; buf[k3] = sp.alb[k3] * (amb[0] * sk + sun[0] * nl + lamp * 0.25) + sp.emi[k3] * F.emiK; buf[k3 + 1] = sp.alb[k3 + 1] * (amb[1] * sk + sun[1] * nl + lamp * 0.2) + sp.emi[k3 + 1] * F.emiK; buf[k3 + 2] = sp.alb[k3 + 2] * (amb[2] * sk + sun[2] * nl + lamp * 0.15) + sp.emi[k3 + 2] * F.emiK; } litC.set(sp, c = { key, buf }); }
   const buf = c.buf, y0 = Math.max(0, cy - by), y1 = Math.min(sp.h, VH + cy - by), x0 = Math.max(0, cx - bx), x1 = Math.min(sp.w, VW + cx - bx); if (NAHQ && y1 > y0 && x1 > x0) NAHQ.push(null, sp, bx - cx, by - cy, occD, 0);   // NAH
@@ -1160,8 +1166,8 @@ function renderOverview(real) {
   /* 45-NEBEL */ if (window.GRAFIK36 && G36.nebelOv && Src.ready) { const nv = G36.nebelOv({ FW4, FH4, OX, OY, Tm: SIM.clockT, ex: F.exp, TM }); if (nv) { ctx.imageSmoothingEnabled = true; ctx.drawImage(nv, 0, 0, FW4, FH4, -cam.x * SCALE, -cam.y * SCALE, FW4 * 4 * SCALE, FH4 * 4 * SCALE); } }   /* Übersicht: derselbe Bodennebel, vereinfacht */
   // Leute und Autos als kleine Punkte
   const ds = Math.max(1.5, SCALE * 3); ctx.fillStyle = F.day > 0.5 ? '#3a2a1a' : '#ffe7a0';
-  for (const p of S.people) { if (p.st === 'in' || p.st === 'away') continue; const [sx, sy] = toScreen(p.x, p.y - 3, 0); ctx.fillRect((sx - cam.x) * SCALE - ds / 2, (sy - cam.y) * SCALE - ds, ds, ds); }
-  ctx.fillStyle = '#c8302a'; for (const c of SIM.cars || []) { const [sx, sy] = toScreen(c.x, c.y, 0); ctx.fillRect((sx - cam.x) * SCALE - ds / 2, (sy - cam.y) * SCALE - ds / 2, ds, ds * 0.7); }
+  { const PF = ctx.fillStyle, L = []; for (const p of S.people) if (p.st !== 'in' && p.st !== 'away') L.push([p.x, p.y - 3, 0]); for (const c of SIM.cars || []) L.push([c.x, c.y, 1]); L.sort((a, b) => a[0] + a[1] - b[0] - b[1]);   /* 46-REIHE: auch die Punkte von hinten nach vorne */
+    for (const [x, y, au] of L) { const [sx, sy] = toScreen(x, y, 0); ctx.fillStyle = au ? '#c8302a' : PF; ctx.fillRect((sx - cam.x) * SCALE - ds / 2, (sy - cam.y) * SCALE - (au ? ds / 2 : ds), ds, au ? ds * 0.7 : ds); } }
   if (mid && window.VIERTEL && VIERTEL.drawOv) VIERTEL.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);
   if (window.BAUANTRAG && BAUANTRAG.weltAn /* 28-BAUPLATZ */ /* 31-WUNSCH2: auch ganz weit draußen */) BAUANTRAG.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);   // BAUANTRAG
   if (mid && window.REPARATUR) REPARATUR.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);   // REPARATUR R14: Schilder in der mittleren Stufe   // VIERTEL: Holzschilder auch in der mittleren Stufe
@@ -1356,7 +1362,7 @@ function wilmaVor(e, cx, cy) {
   return true;
 }
 let FOTOR = false;   // 34-HD: es wird gerade ein Foto gerechnet (VIEW.foto) – alle Bild-Budgets aus
-function render(dt) { try { renderIn(dt); } finally { vorTief(false); } }
+function render(dt) { try { renderIn(dt); } finally { vorTief(false); RQ = null; /* 46-REIHE */ } }
 function renderIn(dt) {
   F = frameLight();
   const S = SIM.S, cx = Math.round(cam.x), cy = Math.round(cam.y), Tm = SIM.clockT;
@@ -1379,6 +1385,7 @@ function renderIn(dt) {
     const MAXF = window.__MAXFIG || (window.GQ && GQ.maxFig) || 250; /* GRAFIK */ if (list.length > MAXF) { const fid = SIM.followId; list.sort((a, b) => (a.id === fid ? -1 : b.id === fid ? 1 : a._sd - b._sd)); list.length = MAXF; const inL = new Set(list); for (let i = 0, n = list.length; i < n; i++) { const e = list[i]; if (e.talkT > 0 && e.talkW) { const o = SIM.personById(e.talkW); if (o && !inL.has(o) && o.st !== 'in' && o.st !== 'away') { list.push(o); inL.add(o); } } } } }   // Gesprächspaare nie trennen   // nur Sichtbares; bei Grafikstufe höchstens MAXF Figuren (die nächsten zur Bildmitte)
   for (const q of S.queue) for (const p of q.members) if (!p.hid) list.push(p);
   if (SIM.wilma && !wlVor) list.push(SIM.wilma);
+  RQ = new REIHE.Sammler({ OX, OY, cx, cy });   /* 46-REIHE: ab hier sammeln */
   const spDyn = []; if (spPlan.size) spFrame(list, cx, cy, spDyn);   /* SPORT: Spieler, erste Reihe, Füllbilder, Flutlicht */
   if (window.REPARATUR && REPARATUR.figuren) REPARATUR.figuren(list);
   if (window.BAUANTRAG && BAUANTRAG.figuren && !(FOTOR && VIEW.foto.ohneBau) /* 34-HD */) BAUANTRAG.figuren(list);
@@ -1389,16 +1396,16 @@ function renderIn(dt) {
   VIEW.drawn = list;   // für Prüfskripte: wer in diesem Bild gezeichnet wird
   figBudget = FOTOR ? 1 : Math.min(1, figBudget + 0.34); figMkT = 0;   /* 31-PERF4 */   // höchstens jedes 3. Bild ein neues Figuren-Bild erzeugen
   faFrame(); if (FOTOR) FA.bud = 1e12; /* 34-HD */ lgrStep(FOTOR);   // 31-PERF3: Figuren-Atlas (Budget, Speicher-Deckel) + Lampen-Raster in Häppchen
-  const REPAPI = window.REPARATUR && REPARATUR.boden ? { spr: drawSpriteFast, lit: drawSpriteLit, A, modelOf, OX, OY, cx, cy, VW, VH, dark: F.dark } : null; if (REPAPI) REPARATUR.boden(REPAPI);   // REPARATUR R12b: Schäden am Boden / an der Wand
+  const REPAPI = window.REPARATUR && REPARATUR.boden ? { spr: drawSpriteFast, lit: drawSpriteLit, A, modelOf, OX, OY, cx, cy, VW, VH, dark: F.dark } : null; if (REPAPI) { RQ.boden = true; REPARATUR.boden(REPAPI); RQ.boden = false; }   // REPARATUR R12b: Schäden am Boden / an der Wand
   if (window.MASS47 && MASS47.boden) MASS47.boden({ fR, fG, fB, VW, VH, cx, cy, W, KIND, OX, OY });   /* 47-MASS: Schotter-Stellplatz unter parkenden Autos (vor Figuren und Fahrzeugen) */
   const BM = window.BAUMOMENT && BAUMOMENT.n ? BAUMOMENT : null; if (BM) { BAPI = BAPI || { fR: null, W, KIND, DEP, OX, OY, SUN }; BAPI.fR = fR; BAPI.fG = fG; BAPI.fB = fB; BAPI.NOF = NOF; BAPI.VW = VW; BAPI.VH = VH; BAPI.cx = cx; BAPI.cy = cy; BAPI.F = F; BM.anfang(BAPI); }   // BAUMOMENT
   const FV = window.FESTE && FESTE.on ? FESTE.anfang({ spr: drawSpriteFast, lit: drawSpriteLit, OX, OY, cx, cy, VW, VH }) : null;   // 29-FEST: Tanne/Buden in Figuren-Tiefe
   if (window.BALLSAAL33 && BALLSAAL33.on) { const bl = []; BALLSAAL33.licht(bl, toScreen, cx, cy, F.dark); dynLights(bl, cx, cy); }   /* 33-BALL: Schein auf Haus und Boden VOR Bogen, Tanzpaaren und Gästen – sonst bleicht er sie in der Farbe der Wand dahinter aus */
   const B33 = window.BALLSAAL33 && BALLSAAL33.on ? BALLSAAL33.anfang({ spr: drawSpriteFast, OX, OY, cx, cy, VW, VH }) : null;   /* 33-BALL: Blumenbogen, Masten, Tanzpaare */
   const BOA = window.BOOTE ? { spr: drawSpriteFast, lit: drawSpriteLit, A, OX, OY, cx, cy, VW, VH, dark: F.dark } : null; if (BOA) BOOTE.zeichne(BOA, 0);   // 29-BOOTE: Rümpfe/vertäute Boote vor den Figuren (Leute sitzen darin)
-  { const tf = performance.now(); for (const e of list) { if (BM) BM.vor(e.x, e.y); if (FV) FV(e.x + e.y); if (B33) B33(e.x + e.y); drawChar(e, cx, cy); } PROF.figs = (PROF.figs || 0) * 0.95 + (performance.now() - tf) * 0.05; }   // 31-PERF3: PROF.figs = nur die Figuren (Prüfskripte)
+  { const tf = performance.now(); for (const e of list) drawChar(e, cx, cy); PRAW.reihe = performance.now() - tf; }   /* 46-REIHE: nur gesammelt */
   if (BOA) BOOTE.zeichne(BOA, 1);   // 29-BOOTE: Segel vor dem Segler
-  if (BM) BM.vor(1e9, 1e9); if (FV) FV(1e9); if (B33) B33(1e9);
+  if (BM) BM.reihe(RQ); if (FV) FV(1e9); if (B33) B33(1e9);
   if (window.FKAL && FKAL.wagen) FKAL.wagen(drawSpriteFast, OX, OY, cx, cy, drawSpriteLit, VW, VH);   /* HPLATZ4: + Kinder-Laternen, Straßen-Kürbisse, Wilma */   // HPLATZ: Lieferwagen am Vortag eines eigenen Festes / Aufbau Weihnachtsmarkt
   if (window.KRAFT33) KRAFT33.zeichne(drawSpriteFast, OX, OY, cx, cy);   /* 33-KRAFT: Paar in der Riesenrad-Gondel */
   { const bu = SIM.bus; if (bu) { const sp = A.model('bus', (bu.dir & 1) | (bu.neg ? 4 : 0) | (SIM.dayLight && SIM.dayLight() < 0.5 ? 2 : 0)); drawSpriteFast(sp, Math.round(OX + (bu.x - 16) - (bu.y - 16) - sp.ax), Math.round(OY + (bu.x - 16 + bu.y - 16) / 2 - sp.ay), cx, cy, bu.x + bu.y - 6); } }   // Bus der Zuzügler (Tiefe = Mitte, damit das Wartehäuschen davor liegt)
@@ -1409,6 +1416,7 @@ function renderIn(dt) {
   let nCar = 0; const maxCar = (window.GQ && GQ.cars) || 48;
   for (const c of SIM.cars || []) { if (nCar >= maxCar) break; const sx = OX + (c.x - 8) - (c.y - 8) - cx, sy = OY + (c.x - 8 + c.y - 8) / 2 - cy; if (sx < -40 || sy < -40 || sx > VW + 20 || sy > VH + 20) continue; nCar++; const sp = window.STRASSENART ? STRASSENART.auto(c) : A.model('pkw', (c.dir & 1) | c.v); drawSpriteFast(sp, Math.round(sx + cx - sp.ax), Math.round(sy + cy - sp.ay), cx, cy, c.x + c.y + 6); }   /* STRASSEN G3 */
   if (window.STRASSENART && window.VERKEHR) STRASSENART.zeichne({ spr: drawSpriteFast, A, OX, OY, cx, cy, VW, VH }, VERKEHR, performance.now() / 1000);   /* STRASSEN G4: Ampel-Lichter */   // Autos der Bewohner und Taxis
+  { const tf = performance.now(); reiheMalen(cx, cy); PROF.figs = (PROF.figs || 0) * 0.95 + (performance.now() - tf) * 0.05; }   /* 46-REIHE: alles Bewegliche in einer Reihenfolge; PROF.figs = Figuren und Dinge (Prüfskripte) */
   vorTief(false); PR('chars');
   // 3) Partikel, Geschosse, bewegte Lichter
   const dyn = [];

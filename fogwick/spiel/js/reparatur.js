@@ -424,7 +424,7 @@
       else if (d.k === 'rohr') put('rep_rohr', dran ? 4 : Math.floor(tk * 6) & 3, X, Y);
       else if (d.k === 'graffiti') { const g = grafWand(d, api); if (g) { gwNow.set(d.id, g); const fx_ = g.f === 'x' ? 1 : 0, sp = A.model('rep_graf', fx_ | ((d.id & 3) << 1)); if (sp) {
           const ix = Math.round(api.OX + (g.bx - g.by) * 16 - g.ax), iy = Math.round(api.OY + (g.bx + g.by) * 8 - g.ay), bx = ix + g.px - Math.round(sp.ax - (fx_ ? 4.5 : 6)), by = iy + g.py - Math.round(sp.ay + (fx_ ? 8.25 : 3));
-          const al = dran ? Math.max(0, 1 - (w.w - gehT(w)) / Math.max(1, w.work - 2 * gehT(w))) : 1; if (al >= 0.999 || !api.lit) api.spr(sp, bx, by, api.cx, api.cy, g.occ); else if (al > 0.03) api.lit(sp, bx, by, al, api.cx, api.cy, g.occ); } }
+          const al = dran ? Math.max(0, 1 - (w.w - gehT(w)) / Math.max(1, w.work - 2 * gehT(w))) : 1; if (al >= 0.999 || !api.lit) api.spr(sp, bx, by, api.cx, api.cy, g.occ, { l: 0 } /* 46-REIHE: klebt an der Wand */); else if (al > 0.03) api.lit(sp, bx, by, al, api.cx, api.cy, g.occ); } }
         else { const sp = A.model('rep_graf', 8 | ((d.id & 3) << 1)); if (sp) { const bx = Math.round(api.OX + (X - 8) - (Y - 8) - sp.ax), by = Math.round(api.OY + (X - 8 + Y - 8) / 2 - sp.ay), al = dran ? Math.max(0, 1 - (w.w - gehT(w)) / Math.max(1, w.work - 2 * gehT(w))) : 1; if (al >= 0.999 || !api.lit) api.spr(sp, bx, by, api.cx, api.cy, X + Y + 6); else if (al > 0.03) api.lit(sp, bx, by, al, api.cx, api.cy, X + Y + 6); } } }
       if (!w) continue;
       // Baustelle: Hütchen an den Ecken, Warndreieck, Haufen / Werkzeugkiste
