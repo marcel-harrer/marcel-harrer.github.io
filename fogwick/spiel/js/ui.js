@@ -2446,7 +2446,7 @@ try {
   const absTxt = I => I.absatz != null ? L('Absatz ', 'Sales ') + pct(Math.min(1, I.absatz)) + '\u00a0%' : L('Erzeugung ', 'Output ') + I.prod;
   function rowE(I) { return '<button type="button" class="kke-z" data-kke="1"><small>' + esc(L('Liefert', 'Supplies')) + '</small><span class="kke-k">' + eNodes(I).map(n => node(n[0], n[1])).join(arr) + '</span><i class="kke-d ' + I.col + '"></i><b>' + esc(absTxt(I)) + '</b><span class="kke-mehr">' + esc(openId != null ? L('zu', 'close') : L('Lieferkette', 'Supply chain')) + '</span></button>'; }
   function panelE(I) { let h = '<div class="kke-p"><h4>' + esc(L('Lieferkette', 'Supply chain')) + '</h4><div class="kke-c">' + eNodes(I).map(n => '<span class="kke-col">' + node(n[0], n[1]) + '<small>' + esc(nm(n[0])) + '</small></span>').join(arr) + '</div>';
-    const ab = I.abn.length ? I.abn.map(a => nm(a.t) + (a.n > 1 ? ' (' + a.n + ')' : '') + (I.g && a.ok < a.n ? L(' – nicht alle beliefert', ' – not all supplied') : '')).join(', ') : '–';
+    const ab = I.abn.length ? I.abn.map(a => nm(a.t) + (a.n > 1 ? ' (' + a.n + ')' : '')).join(', ') + (I.g && I.abn.some(a => a.ok < a.n) ? L(' – nicht alle werden beliefert', ' – not all get supplied') : '') : '–';   /* 49-FIRMA: Hinweis einmal statt je Abnehmer */
     const tp = [L('Erzeugung/Tag: ', 'Output/day: ') + I.prod + (I.verk != null ? L(' · verkauft ', ' · sold ') + I.verk : ''), L('Liefert an: ', 'Supplies: ') + ab];
     if (I.absatz != null) tp.push(L('Absatz ', 'Sales ') + pct(Math.min(1, I.absatz)) + '\u00a0%');
     h += '<ul class="kke-t">' + tp.map(x => '<li>' + esc(x) + '</li>').join('') + I.warn.map(w => '<li class="kke-w">' + esc(wTxt(w, I)) + '</li>').join('') + '</ul>';
