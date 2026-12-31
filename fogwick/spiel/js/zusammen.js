@@ -101,7 +101,7 @@ function leitung(code, ich) {
 // ==================== 4. Abbild und Änderungen ====================
 let H = null;   // Zugang zu sim.js (Haken dort): schritt, natur, flNeu
 const O = {};   // ursprüngliche Bau-Befehle
-const FELD = ['t', 'x', 'y', 'v', 'lv', 'r', 'q', 'skin', 'closed', 'betrieb', 'ohneWeg', 'keinWeg', 'eigName', 'nat', 'eigen', 'paechter', 'chefK', 'garden', 'built', 'gOpen', 'schild', 'staff', 'firma'], NPRUEF = 14;   // die ersten 14 zählen für die Prüfsumme
+const FELD = ['t', 'x', 'y', 'v', 'lv', 'r', 'q', 'skin', 'closed', 'betrieb', 'ohneWeg', 'keinWeg', 'eigName', 'nat', 'eigen', 'paechter', 'chefK', 'garden', 'built', 'gOpen', 'schild', 'staff', 'firma', 'pl', 'pn' /* 71-ERTRAG: Pachthöhe und Preis-Marke, damit der Gast dieselben Zahlen zeigt */], NPRUEF = 14;   // die ersten 14 zählen für die Prüfsumme
 const bauBild = b => { const o = { id: b.id }; for (const f of FELD) if (b[f] !== undefined) o[f] = f === 'firma' && b.firma ? { name: b.firma.name, lv: b.firma.lv, kind: b.firma.kind, owner: b.firma.owner } : b[f]; return rein(o); };
 const sigB = b => { const z = [b.id]; for (let i = 0; i < NPRUEF; i++) { const v = b[FELD[i]]; z.push(v === undefined ? '' : typeof v === 'string' ? text(v, 300) : v); } return JSON.stringify(z); };
 const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return ((a ^ b >>> 15) >>> 0).toString(36) + ((b ^ a >>> 13) >>> 0).toString(36); };

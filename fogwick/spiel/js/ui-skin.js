@@ -300,7 +300,7 @@ function chips(id) {
   const d = window.G && G.BDEF[id]; if (!d) return ''; const o = [];
   if (d.au && window.auImg) { const gd = d.au.filter(a => a[1] > 0)[0], bd = d.au.filter(a => a[1] < 0)[0]; o.push('<span class="chip au">' + (gd ? '<em class="p">' + auImg(gd[0]) + '</em>' : '') + (bd ? '<em class="m">' + auImg(bd[0]) + '</em>' : '') + '</span>'); }
   if (d.cap) o.push('<span class="chip">' + img('person', 1) + d.cap + '</span>'); else if (d.jobs) o.push('<span class="chip">' + img('hammer', 1) + d.jobs + '</span>');
-  if (d.gewinn && o.length < 3) o.push('<span class="chip">' + img('coin', 1) + '+' + d.gewinn + '</span>'); else if (d.cover && o.length < 3) o.push('<span class="chip">' + img('flag', 1) + d.cover + '</span>');
+  if (d.gewinn && o.length < 3) o.push('<span class="chip">' + img('coin', 1) + '+' + (window.ERTRAG ? ERTRAG.gew(id) /* 71-ERTRAG */ : d.gewinn) + '</span>'); else if (d.cover && o.length < 3) o.push('<span class="chip">' + img('flag', 1) + d.cover + '</span>');
   return '<span class="fxc">' + o.slice(0, 2).join('') + '</span>';
 }
 window.SKIN = { icon: cat => iconUrl(CATICO[cat] || 'star').url, iconUrl, img, chips, upd };

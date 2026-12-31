@@ -141,12 +141,12 @@
       const units = d.units || 1; let r = 0, full = 0; for (let u = 0; u < units; u++) { const n = (cnt.unit[b.id] || {})[u] || 0; r += n > 0 ? d.miete / units / MD * (n >= 2 ? 1 : 0.8) * (b.mf || 1) : 0; full += d.miete / units / MD * (b.mf || 1); }
       inc = r * tg * ECO; pot = full * tg * ECO; if (!res) { note = tr('noRes'); kind = 'idle'; }
     } else if (d.gewinn) {
-      pot = d.gewinn / MD * tw * ECO;
-      if (b.closed) { inc = 0; note = tr('zu'); kind = 'idle'; } else if (b.betrieb === 'leer') { inc = 0; note = tr('leer'); kind = 'idle'; } else if (b.betrieb === 'pacht') inc = d.gewinn * 0.55 / MD * tw * ECO;
+      const dg = d.gewinn * (SIM.zf ? SIM.zf(b) : 1); /* 71-ERTRAG */ pot = dg / MD * tw * ECO;
+      if (b.closed) { inc = 0; note = tr('zu'); kind = 'idle'; } else if (b.betrieb === 'leer') { inc = 0; note = tr('leer'); kind = 'idle'; } else if (b.betrieb === 'pacht') inc = dg * 0.55 / MD * tw * ECO;
       else {
         const Lv = d.jobs ? (b.leistung != null ? b.leistung : Math.min(1, st / d.jobs)) : 1, base = d.exp ? (d.werbe ? 0.5 : 0.4) : 1;
-        inc = d.gewinn / MD * base * Lv * (b.brach ? 0 : 1) * (b.absatz != null ? b.absatz : 1) * tw * ECO;
-        if (d.exp) inc += (b.custY || b.cust || 0) * d.gewinn * 0.6 / (MD * d.exp) * tw * ECO * (b.supF || 1);
+        inc = dg / MD * base * Lv * (b.brach ? 0 : 1) * (b.absatz != null ? b.absatz : 1) * tw * ECO;
+        if (d.exp) inc += (b.custY || b.cust || 0) * dg * 0.6 / (MD * d.exp) * tw * ECO * (b.supF || 1);
         if (d.jobs && !st) { note = tr('noStaff'); kind = 'idle'; }
       }
     } else if (b.closed) { note = tr('zu'); kind = 'idle'; }

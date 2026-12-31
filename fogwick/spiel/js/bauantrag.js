@@ -393,7 +393,7 @@ function gebietFrei(x, y) { if (selbst()) return true; /* 50 */ const B = st(), 
 function gueltig(rec) { if (!rec || rec.art === 'pacht') return true; const Sm = SIM(), r0 = Sm.rot; try { Sm.setRot(rec.r); return Sm.canPlace(rec.t, rec.x, rec.y); } finally { Sm.setRot(r0); } }
 
 // ---------- Brief ----------
-function steuerTag(t) { const d = BD(t), md = (G().MONTH_DAYS || 4), eco = 2; if (d.cap) return Math.max(1, Math.round((d.miete || 0) / md * eco * CFG.hausSteuer)); return Math.max(1, Math.round((d.gewinn || 0) * (d.exp ? 0.4 : 1) * CFG.ladenSteuer / md * eco)); }
+function steuerTag(t) { const d = BD(t), md = (G().MONTH_DAYS || 4), eco = 2; if (d.cap) return Math.max(1, Math.round((d.miete || 0) / md * eco * CFG.hausSteuer)); return Math.max(1, Math.round((window.ERTRAG ? ERTRAG.gew(t) /* 71-ERTRAG */ : d.gewinn || 0) * (d.exp ? 0.4 : 1) * CFG.ladenSteuer / md * eco)); }
 function gruende(rec, p) {
   const l = lang(), o = []; const g = k => tx(TXT[k]);
   if (rec.art === 'invest') o.push(g('gKapital'), g('gFehlt'));

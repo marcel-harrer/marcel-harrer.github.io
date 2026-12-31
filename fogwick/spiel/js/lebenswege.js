@@ -226,7 +226,8 @@ function zielKey(p) {   // Lage-S채tze haben Vorrang vor Ton-S채tzen; fertige B�
 }
 const gatO = (p, l) => { const G = gat(p); return (l || (en() ? 'en' : 'de')) === 'en' ? { g: G.g } : { G: G.G, ga: G.ga, gp: G.gp }; };
 const zielSatz = (p, l) => tx(zielKey(p), gatO(p, l), l);
-const wert = b => { const d = BD(b.t) || {}; let w = d.cost || 0; for (let i = 0; i < Math.min((b.lv || 1) - 1, (d.lvs || []).length); i++) w += d.lvs[i].cost || 0; return w; };
+const W71 = (b, d) => window.SIM && SIM.preisVon ? SIM.preisVon(b) : d.cost || 0;   /* 71-ERTRAG: alter Preis f체r alte Geb채ude */
+const wert = b => { const d = BD(b.t) || {}; let w = W71(b, d); for (let i = 0; i < Math.min((b.lv || 1) - 1, (d.lvs || []).length); i++) w += d.lvs[i].cost || 0; return w; };
 const kaufPreis = b => Math.round(wert(b) / 10) * 10;
 function kaufBereit(p) {   // vorbereitet f체r Etappe 6 (Kauf-Brief im Rathaus: Ja / Sp채ter / Nein ohne Strafe): wer darf jetzt fragen?
   const L = p && p.lw, b = p && bOf(p.pacht); if (!L || L.done || L.ks !== 'pacht' || !b || b.eigen || !L.kap[0] || !L.kap[1] || L.kap[2]) return null; return { b, preis: kaufPreis(b) }; }

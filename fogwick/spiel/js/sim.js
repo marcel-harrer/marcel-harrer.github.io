@@ -627,7 +627,10 @@ function flUp() { if (!flOn()) return 0; return Math.max(0, FLAECHE.unterhaltGes
 function flGewinn(f) { let g = 0; if (!flOn()) return 0;
   if (!S.flEco) { const hofs = S.b.filter(b => b.t === 'hof' && !b.closed), sold = S.eco && S.eco.sold != null ? S.eco.sold : 1; flEcoDay(hofs, S.b.some(b => b.t === 'landmaschinen' && !b.closed)); for (const k in S.flEco) S.flEco[k].absatz = 0.6 + 0.4 * sold; }   // gleich nach dem Laden (vor dem ersten Tageswechsel)
   const E = S.flEco || {}; for (const id of FLAECHE.liste()) { const fl = FLAECHE.get(id), e = E[id]; if (!e || e.brach || !FLAECHE.FLDEF[fl.typ].farm) continue; g += FLAECHE.ertrag(id) * (e.anteil != null ? e.anteil : 1) /* 29-H2 */ / MONTH_DAYS * (e.absatz != null ? e.absatz : 1) * taxW(); } return g; }
-function mkB(tp, x, y) { const d = BDEF[tp]; return { id: S.nextId++, t: tp, x, y, v: (x * 7 + y * 13 + S.nextId) & 3, lv: 1, r: (rotG & 1) && !d.paint ? 1 : 0, q: d.paint ? 0 : rotG & 3, uses: 0, earned: 0, inside: [], stock: d.ware ? d.exp : 0, staff: 0, cust: 0, custY: 0, built: S.day, betrieb: d.lease ? 'leer' : 'stadt', mf: 1 }; }
+const zf = b => window.ERTRAG ? ERTRAG.f(b) : 1;   // 71-ERTRAG: Zugpferd-Bonus – die eine Stelle, von der Buchung, Anteile und Anzeigen den Faktor holen
+const preisVon = b => { const d = DB(b); return d.preisAlt && !b.pn ? Math.min(d.cost, d.preisAlt) : d.cost || 0; };   // 71-ERTRAG: Gebäude von vor der Preisänderung zählen mit dem alten Preis
+function mkB(tp, x, y) { const d = BDEF[tp], b = mkB0(tp, x, y); if (d.preisAlt) b.pn = 1; return b; }   /* 71-ERTRAG */
+function mkB0(tp, x, y) { const d = BDEF[tp]; return { id: S.nextId++, t: tp, x, y, v: (x * 7 + y * 13 + S.nextId) & 3, lv: 1, r: (rotG & 1) && !d.paint ? 1 : 0, q: d.paint ? 0 : rotG & 3, uses: 0, earned: 0, inside: [], stock: d.ware ? d.exp : 0, staff: 0, cust: 0, custY: 0, built: S.day, betrieb: d.lease ? 'leer' : 'stadt', mf: 1 }; }
 const kidsN = () => S.people.filter(p => p.age < 14).length;
 const reqLock = tp => { if (tp === 'dairyfarm') return 's_req_kuhstall';   /* 32-HOF */ /* 34-KREATIV */ if (KRA()) return window.LEITER ? LEITER.lock(tp) : ''; /* 69-LEITER: Kreativ ohne Geld bleibt frei */ { const dl = window.DEMO && DEMO.lock(tp); if (dl) return dl; }   /* DEMO: Gebäude über 130 Einwohnern */ { const ll = window.LEITER && LEITER.lock(tp); if (ll) return ll; }   /* 69-LEITER: Einwohner, „braucht vorher“, Aufgabe, Kinder */ { const sl = window.SCHULEN && SCHULEN.lock(tp); if (sl) return sl; }   /* 29-SCHULE */ const d = BDEF[tp]; if (d && d.nb === 'trees' && !(S.nb && S.nb.trees && S.nb.trees.length)) return 's_req_nbbaum'; if (d && d.nb === 'laterne' && !(S.flags && S.flags.nb_laterne > 0)) return 's_req_nblat';   /* NA26 */ if (d && d.req === 'baeckerei' && !S.b.some(b => b.t === 'baeckerei' && !b.closed && b.betrieb !== 'leer')) return 's_req_baeckerei'; const n = d && d.need; if (n && !n.fs /* 69-LEITER */) { if (n.quest && window.STORY && !S.flags.free && !S.story.done[n.quest]) return 's_req_spaeter'; if (n.kids && kidsN() < n.kids && !S.b.some(b => b.t === tp)) return 's_req_kids'; if (n.b && !S.b.some(b => b.t === n.b)) return 's_req_' + n.b; if (n.pop && S.people.length < n.pop && !S.b.some(b => b.t === tp)) return n.pop === 15 ? 's_req_pop' : 's_req_pop' + n.pop; } return ''; };
 // ---------- Ausbau: das Gebäude wächst auf seinem festen Grundstück (kein Umplatzieren mehr nötig) ----------
@@ -706,7 +709,7 @@ function konzernTag() { if (!firmaAb2()) return; const frei = S.b.filter(b => !b
 function konzernNews(p, b, neu) { try { const o = { n: P().name(p), b: bn(b) }, T = neu ? ['{n} baut dazu: {b}.', '{n} expands: {b}.'] : ['{n} führt jetzt auch: {b}.', '{n} now also runs: {b}.'], f = s => s.replace('{n}', o.n).replace('{b}', o.b); if (window.NEWS) NEWS.add({ k: 'konzern' + p.id, cat: 'meldung', ic: 'haus', col: 'gelb', t: { de: f(T[0]), en: f(T[1]) } }); } catch (e) { /* egal */ } }
 function chefWeg(b, still) { const o = personById(b.paechter); if (o && o.pacht === b.id) { if (!still) delete o.chefV; o.pacht = 0; o.pachtNot = 0; P().init(o); } if (b.firma) b.firma.owner = 0; delete b.eigen; delete b.chefK; delete b.schild; delete b.nfA; b.betrieb = 'stadt'; b.paechter = 0; if (!still) { pDirty(); besitzPflege(); buildOcc(); hire(); saveSoon(); } return true; }
 // 54: Gewinn-Anteil je Spieltag zusätzlich zum Lohn: 60 % dessen, was die Stadt aus dem Betrieb bekommt × Leistung × Nachbar-Kombos; zusammen mit dem Lohn mindestens 20 % mehr als auf der alten Stelle
-function chefAnteil(p) { if (!KRA() || !p || !p.pacht) return 0; let sum = 0; for (const b of betriebeVon(p)) { if (b.chefK !== p.id || b.closed || b.ohneWeg) continue; const d = DB(b), a = (d.gewinn || 0) * 0.55 * PACHT[pachtLv(b)] / MONTH_DAYS * taxW() * ECO * 0.6 * leistung(b); sum += Math.max(a, b.id === p.pacht ? (p.chefV || 0) * 1.2 - wageOf(p) : 0, 0) * komboF(b); } return Math.round(sum); }
+function chefAnteil(p) { if (!KRA() || !p || !p.pacht) return 0; let sum = 0; for (const b of betriebeVon(p)) { if (b.chefK !== p.id || b.closed || b.ohneWeg) continue; const d = DB(b), a = (d.gewinn || 0) * zf(b) /* 71-ERTRAG */ * 0.55 * PACHT[pachtLv(b)] / MONTH_DAYS * taxW() * ECO * 0.6 * leistung(b); sum += Math.max(a, b.id === p.pacht ? (p.chefV || 0) * 1.2 - wageOf(p) : 0, 0) * komboF(b); } return Math.round(sum); }
 const CHEF_MAX = 8;
 function chefSetzen(b, p) { if (!KRA() || !b || !p || b.closed) return false; if (b.paechter === p.id && b.betrieb === 'pacht') return true; const d = DB(b), eig = !!b.eigen, dazu = fuehrtSchon(p, b); if (dazu && betriebeVon(p).length >= CHEF_MAX) { toast(ftx('{n} führt schon {m} Betriebe – mehr geht nicht.', '{n} already runs {m} businesses – that is the limit.', { n: p.first, m: CHEF_MAX })); return false; }
   if (!dazu) p.chefV = Math.round(wageOf(p));   // nur der Lohn vor dem ersten Chef-Posten zählt
@@ -781,7 +784,7 @@ function place(tp, x, y) {
   if (!d.paintObj) toast(t(d.lease ? 's_builtLease' : d.cap ? 's_builtHome' : 'built', { b: nm(tp) }));
   const bm = !d.flat && window.BAUMOMENT && !window.__BM_AUS;   // BAUMOMENT: Staub und Ton macht der Bau-Moment (sonst doppelt)
   for (let i = 0; i < (bm ? 0 : d.flat ? 5 : 18); i++) { const a = R() * Math.PI * 2; addP('dust', (x + dm.w / 2) * T + Math.cos(a) * dm.w * 8, (y + dm.h / 2) * T + Math.sin(a) * dm.h * 8, { vx: Math.cos(a) * 24, vy: Math.sin(a) * 24, vz: 10 + R() * 18, g: 60, life: 0.7 + R() * 0.3 }); }
-  if (!bm) sfx(d.flat ? 'tick' : 'build'); stat('built_' + tp); stat('built');
+  if (!bm) sfx(d.flat ? 'tick' : 'build'); stat('built_' + tp); stat('built'); if (window.ERTRAG) ERTRAG.gebaut(b);   /* 71-ERTRAG: erstes Liebhaberstück */
   V() && V().changed('b', b);
   if (grP) gruendDone(b, gr, grP);
   if (baZ) BAUANTRAG.gebaut(b);   // BAUANTRAG: Gebäude gehört dem Antragsteller (vor placeWaiting, damit niemand anderes einzieht)
@@ -852,7 +855,7 @@ function demolish(b, still) {
   S.b = S.b.filter(x => x !== b);
   for (const p of S.people) { if (p.loc === b.id) { P().leave(p); p.st = 'out'; p.act = { type: 'warten', until: 0 }; } if (p.job === b.id) { p.job = 0; pDirty(); p.pacht = 0; P().hit(p, 14, 'jobweg'); P().mem(p, 'jobweg', { t: b.t }); P().init(p); } else if (p.pacht === b.id) p.pacht = 0; /* 32-ABRISS */ if (p.act && (p.act.bid === b.id || (p.act.then && p.act.then.bid === b.id))) { p.act = { type: 'warten', until: 0 }; if (p.st === 'walk') { p.path = []; p.st = 'out'; } } /* 32-ABRISS */ }
   if (um) { setTimeout(() => toast(um.gast ? t(um.gast >= um.n ? 's_ab_gastA' : 's_ab_gast', { n: um.n, g: um.gast }) : t('s_ab_ok', { n: um.n }), true), 60); emit('event', { type: 'abriss', b, um }); }   // 32-ABRISS
-  const back = GRA() /* 34-KREATIV · 66-GELD */ ? 0 : Math.round(d.cost * 0.3); S.gold += back; if (back) led('s_l_bau', back);
+  const back = GRA() /* 34-KREATIV · 66-GELD */ ? 0 : Math.round(preisVon(b) /* 71-ERTRAG */ * 0.3); S.gold += back; if (back) led('s_l_bau', back);
   buildOcc(); V() && V().changed('b', b); V() && V().unsel(b); hire();
 }
 // 32-ABRISS: Bewohntes Haus abreißen – Rückfrage zeigt die Zahl (abrissInfo), danach zieht jeder Haushalt sofort um: freie passende Wohnung (Familie zusammen, nahe Arbeit/Schule),
@@ -903,7 +906,7 @@ if (window.I18N) { Object.assign(I18N.de, { s_ab_ask: 'Hier wohnen {n} Leute –
 // Alte Gebäude herrichten (Rathaus, geschlossene Bäckerei)
 const RENO = { rathaus: 0, baeckerei: 500 };   // Rathaus: Rosie zahlt aus der Keksdose
 function renovate(b) {
-  if (!b || !b.closed) return false; const c = b.t in RENO ? RENO[b.t] : Math.round(DB(b).cost * 0.4);
+  if (!b || !b.closed) return false; const c = b.t in RENO ? RENO[b.t] : Math.round(preisVon(b) /* 71-ERTRAG */ * 0.4);
   if (S.gold < c) { toast(t('notEnough')); return false; }
   S.gold -= c; led('s_l_bau', -c); b.closed = 0; S.flags['reno_' + b.t] = 1; if (window.WEG) WEG.rebuild();   /* WEG2 */
   sparkle((b.x + 1) * T, (b.y + 1) * T); sfx('combo'); toast(t('s_renovated', { b: bn(b) })); V() && V().changed('b', b); hire(); emit('event', { type: 'renovated', b }); return true;
@@ -1051,7 +1054,7 @@ setInterval(() => { try { if (!window.WEG || !S || !V() || !V().idle) return; co
 const shiftOf = p => { if (p.role === 'schueler') return [7.5, 13]; if (!p.job) return null; const b = bOf(p.job); const sh = b && !b.closed ? DB(b).shift || [8, 17] : null; return window.LB && sh ? LB.shift(p, sh) : sh; };   /* LW3-3: Arzt länger */
 const workDay = p => { if (p.role === 'schueler') return S.day % 7 < 5; const b = bOf(p.job); const ok = !!b && dayOk(DB(b).days); return window.LB && b ? LB.workDay(p, ok) : ok; };   /* LW3-3: Arzt-Bereitschaft 1× je Woche */
 // Läden: Pacht durch einen Unternehmer ODER Stadtbetrieb ODER leer („Pächter gesucht“)
-const leaseNeed = b => Math.round(DB(b).cost * 0.04);
+const leaseNeed = b => Math.round(preisVon(b) /* 71-ERTRAG */ * 0.04);
 const PACHT = [0.75, 1, 1.3], PANT = [0.42, 0.35, 0.27];   // 31-PACHT: Pachthöhe niedrig/normal/hoch (Stadt-Anteil, Pächter-Anteil am Umsatz)
 const pachtLv = b => (b && b.pl != null ? b.pl : 1);
 function setPacht(b, i) { if (typeof b !== 'object') b = bOf(b); if (!b) return; b.pl = clamp(Math.round(+i) || 0, 0, 2); if (b.pl === 1) delete b.pl; const o = personById(b.paechter); if (o) { o.base = moodBase(o); if (pachtLv(b) < 2) o.pachtNot = 0; } stat('pachtSet'); return pachtLv(b); }
@@ -1082,9 +1085,10 @@ function sell(b, p, mult) {
   const d = DB(b);
   if (d.ware) { if (b.stock < mult) { b.leer = S.day; if (p) (p.soldOut = p.soldOut || {})[b.id] = S.day; return false; } b.stock -= mult; }
   b.uses++; b.cust++; if (p && p.st !== 'away' && d.cat === 'shops' && window.SND && SND.shopBell) SND.shopBell(b);
+  const zb = window.ERTRAG && b.cust <= ERTRAG.soll(b) ? zf(b) : 1;   /* 71-ERTRAG: Bonus für Verkäufe bis zum Kunden-Soll des Tages, darüber wie immer */
   const pay = (d.price || 1) * 2.2 * mult; if (p) { const zp = (window.WOHL ? window.WOHL.ladenPreis(pay) : pay) * (d.food && nearHof(p) ? 0.8 : 1); p.geld -= zp; if (window.WOHL) window.WOHL.ausgabe(p, zp); if (p.geld < (window.WG ? WG.kBoden(p) : 0) /* LW3-1 */ && window.WOHL && (window.WOHL.istKind(p) || (p.age || 0) < 18)) kindKosten(p);   /* 32-LEBFIX */   /* WOHL: Kunde zahlt echte G */ if ((b.pq || 1) > 1.05) /* PQ */ p.mood = clamp(p.mood + 0.2, -10, 10); }
-  if (b.betrieb === 'pacht') { const o = personById(b.paechter); if (o) { let pg = (window.WOHL ? window.WOHL.ladenPreis(pay) : pay) * (b.eigen ? 0.35 : PANT[pachtLv(b)]); if (b.nfA && window.NF) pg = NF.abl(b, pg); /* 32-NACHF: Ablöse an den Rentner */ o.geld += pg; } }   // WOHL · 31-PACHT
-  else if (d.gewinn && d.exp) { const g = d.gewinn * 0.6 / (MONTH_DAYS * d.exp) * mult * taxW() * (b.supF || 1) * komboF(b) * ECO; S.gold += g; b.earned += g; led('s_l_betrieb', g); S.saleAcc = (S.saleAcc || 0) + g; stSale.set(b.id, (stSale.get(b.id) || 0) + g);   /* STAT */ if (S.dayBk) S.dayBk.biz += g; }
+  if (b.betrieb === 'pacht') { const o = personById(b.paechter); if (o) { let pg = (window.WOHL ? window.WOHL.ladenPreis(pay) : pay) * (b.eigen ? 0.35 : PANT[pachtLv(b)]) * zb /* 71-ERTRAG */; if (b.nfA && window.NF) pg = NF.abl(b, pg); /* 32-NACHF: Ablöse an den Rentner */ o.geld += pg; } }   // WOHL · 31-PACHT
+  else if (d.gewinn && d.exp) { const g = d.gewinn * zb /* 71-ERTRAG */ * 0.6 / (MONTH_DAYS * d.exp) * mult * taxW() * (b.supF || 1) * komboF(b) * ECO; S.gold += g; b.earned += g; led('s_l_betrieb', g); S.saleAcc = (S.saleAcc || 0) + g; stSale.set(b.id, (stSale.get(b.id) || 0) + g);   /* STAT */ if (S.dayBk) S.dayBk.biz += g; }
   if (p && p.st !== 'away' && d.exp) coinP(doorOf(b)[0] * T + 8, doorOf(b)[1] * T + 6);
   return true;
 }
@@ -1773,7 +1777,7 @@ const fiNeed = (b, lvNew) => BDEF[b.t].lvs ? Math.min(lvNew + 1, BDEF[b.t].lvs.l
 const firmaL = (b, lv) => { const L = FIRMA_LV[lv], F = FIRMA[b.t]; if (!L || !F) return null; const k = F.k || 1; return { cost: Math.round(L.cost * k / 50) * 50, inc: L.inc * k }; };
 const firmaOwner = b => { const F = b.firma; if (!F) return null; return (F.owner && personById(F.owner)) || (b.betrieb === 'pacht' ? personById(b.paechter) : null); };   // Firma auf Pacht-Laden gehört dem, der führt
 const firmaInc = b => { const F = b.firma, L = F && (firmaL(b, F.lv - 1) || FIRMA_LV[F.lv - 1]); return L ? L.inc : 0; };
-const firmaVor = (b, lv) => { const L = firmaL(b, lv - 1); return L ? L.inc * (firmaLage(b, lv).a * FIRMA_VAR - FIRMA_FIX) * ECO : 0; };   /* 49-FIRMA: ehrliche Vorschau G/Tag */
+const firmaVor = (b, lv) => { const L = firmaL(b, lv - 1); const v = L ? L.inc * (firmaLage(b, lv).a * FIRMA_VAR - FIRMA_FIX) * ECO : 0; return v > 0 ? v * zf(b) /* 71-ERTRAG */ : v; };   /* 49-FIRMA: ehrliche Vorschau G/Tag */
 const firmaFix = b => firmaInc(b) * FIRMA_FIX * ECO;   // Fixkosten in G je Tag
 const firmaEin = b => { let c = 0; for (let i = 0; i < (b.firma ? b.firma.lv : 0); i++) c += (firmaL(b, i) || { cost: 0 }).cost; return c; };
 const ydayOk = days => { const wd = (S.day + 6) % 7; return !days || days === 'all' ? true : days === 'mofr' ? wd < 5 : days === 'mosa' ? wd < 6 : days === 'frso' ? wd >= 4 : days === 'frsoS' ? wd >= 4 || season() === 1 : true; };   /* 32-GROSS: Jahrmarkt Fr–So (Stufe 2: im Sommer täglich) */
@@ -1813,7 +1817,8 @@ function eigenWare(b) { const k = S.day + ':' + S.b.length; if (k !== eigK) { ei
       const oc = c.betrieb === 'pacht' ? c.paechter : 0, op = p.betrieb === 'pacht' ? p.paechter : 0; if (!oc || oc !== op) continue; eigM.set(c.id, (eigM.get(c.id) || 0) + 0.10); eigM.set(p.id, (eigM.get(p.id) || 0) + 0.05); } }
   return Math.min(0.3, eigM.get(b.id) || 0); }
 function firmaErg(b) { const F = b.firma, g = firmaLage(b), o = firmaOwner(b), eig = o ? eigenWare(b) : 0, inc = firmaInc(b) * (1 + eig); if (eig) g.r = g.r.concat([{ k: 'eigen', f: 1 + eig }]); const k = F.sf && S.day < F.sf ? clamp((F.sf - S.day) / FT.schon, 0, 1) : 0;   // Schonfrist: Fixkosten gleiten in 10 Tagen herein
-  const erg = g.ruht ? 0 : inc * (g.a * (FIRMA_VAR + (1 - FIRMA_VAR) * k) - FIRMA_FIX * (1 - k)); return { a: g.a, r: g.r, flaute: g.flaute, ruht: !!g.ruht, inc, erg, o, stadt: o ? (erg > 0 ? erg * FIRMA_CITY : 0) : erg }; }
+  let erg = g.ruht ? 0 : inc * (g.a * (FIRMA_VAR + (1 - FIRMA_VAR) * k) - FIRMA_FIX * (1 - k)); { const z = zf(b); if (z > 1 && erg > 0) { erg *= z; g.r = g.r.concat([{ k: 'zug', f: z }]); } }   /* 71-ERTRAG: nur auf den Gewinn, nie auf ein Minus */
+  return { a: g.a, r: g.r, flaute: g.flaute, ruht: !!g.ruht, inc, erg, o, stadt: o ? (erg > 0 ? erg * FIRMA_CITY : 0) : erg }; }
 // läuft in bookDay (f = Tagesanteil): Stadt-Firma = Gewinn UND Verlust in die Stadtkasse. Firma von …: 25 % Gewerbesteuer, 35 % Rücklage (bis 30 Tage Fixkosten), Rest an den Besitzer; Minus zahlt die Rücklage, dann der Besitzer.
 function firmaBook(b, f) { const F = b.firma, E = firmaErg(b), v = E.erg * ECO * f; if (E.ruht) return 0;
   F.gh = (F.gh || 0) + v; F.sh = (F.sh || 0) + E.stadt * ECO * f; if (v > 0) b.earned += v;
@@ -1821,7 +1826,7 @@ function firmaBook(b, f) { const F = b.firma, E = firmaErg(b), v = E.erg * ECO *
     else { const rest = (F.rl || 0) + v; F.rl = Math.max(0, rest); if (rest < 0) E.o.geld = Math.max(0, E.o.geld + rest); } }
   return E.stadt; }
 const FG_T = { zu: ['Geschlossen', 'Closed'], personal: ['Stellen unbesetzt', 'Jobs unfilled'], zuliefer: ['Ware kommt von auswärts', 'Goods come from out of town'], kunden: ['Zu wenige Kunden (Schnitt {p}\u00a0% der Plätze)', 'Too few customers (avg. {p}\u00a0% of seats)'], absatz: ['Zu wenige Abnehmer im Ort', 'Too few buyers in town'],
-  preis: ['Preise zu hoch', 'Prices too high'], markt: ['Ort zu klein für Firma {l}/3', 'Town too small for company {l}/3'], steuer: ['Gewerbesteuer hoch', 'High business tax'], konkurrenz: ['Konkurrenz: {n}', 'Competition: {n}'], flaute: ['Flaute in {o}', 'Slump in {o}'], werbung: ['Werbung', 'Advertising'], eigen: ['Eigene Ware', 'Own goods'] };
+  preis: ['Preise zu hoch', 'Prices too high'], markt: ['Ort zu klein für Firma {l}/3', 'Town too small for company {l}/3'], steuer: ['Gewerbesteuer hoch', 'High business tax'], konkurrenz: ['Konkurrenz: {n}', 'Competition: {n}'], flaute: ['Flaute in {o}', 'Slump in {o}'], werbung: ['Werbung', 'Advertising'], eigen: ['Eigene Ware', 'Own goods'], zug: ['Zugpferd', 'Crowd-puller'] /* 71-ERTRAG */ };
 const FG_W = { zu: ['erst wieder öffnen.', 'reopen first.'], personal: ['Stellen besetzen ({n}/{m}) – Wohnraum in der Nähe hilft.', 'fill the jobs ({n}/{m}) – homes nearby help.'], zuliefer: ['{b} im Ort bauen – Ware kommt teuer von auswärts.', 'build {b} in town – goods are costly from outside.'],
   kunden: ['mehr Kundschaft – Wohnhäuser in der Nähe oder Werbung.', 'more customers – homes nearby or advertising.'], absatz: ['Abnehmer im Ort ansiedeln.', 'bring buyers to town.'], markt: ['Fogwick muss wachsen – Firma {l}/3 ist ab {n} Einwohnern voll ausgelastet.', 'Fogwick has to grow – company {l}/3 is fully busy from {n} residents.'], preis: ['Preise senken.', 'lower the prices.'], steuer: ['Gewerbesteuer senken.', 'lower the business tax.'],
   konkurrenz: ['Konkurrenz im Ort – Werbung hilft.', 'competition in town – advertising helps.'], flaute: ['Flaute in {o} abwarten – Werbung hilft.', 'wait out the slump in {o} – advertising helps.'] };
@@ -1968,12 +1973,12 @@ function stAdd(b, bi, bu, f) { const s = stSale.get(b.id) || 0; if (s) stSale.se
   if (!iv && !bu) return; const B = stRoll(), h = B.h[b.id] || (B.h[b.id] = [0, 0]); h[0] += bi * f + s; h[1] += bu * f; }
 const stNear = (x, y, w, h, r, gap) => { let n = 0, p = 0; for (const o of S.b) { const d = DB(o); if (!d.cap || o.closed) continue; if (gap(o) <= r) { n++; p += resOf(o.id).length; } } return { n, p }; };
 function bStat(b) {   // STAT: Daten für den Statistik-Block im Gebäude-Fenster (Werte pro echter Sekunde bei aktuellem Tempo)
-  if (typeof b !== 'object') b = bOf(b); if (!b) return null; const d = DB(b), B = stRoll(), id = b.id, r0 = stR.get(id), r = r0 ? [r0[0] + r0[2], r0[1]] : [0, d.up && !b.closed && !b.ohneWeg ? d.up / MONTH_DAYS : 0], k = Math.max(1, S.speed || 1) / DAY_SEC, h = B.h[id] || [0, 0], y = B.y[id];
+  if (typeof b !== 'object') b = bOf(b); if (!b) return null; const d = DB(b), B = stRoll(), id = b.id, r0 = stR.get(id), r = r0 ? [r0[0] + r0[2], r0[1]] : window.ZGAST && b.betrieb === 'pacht' && d.gewinn && !b.closed && !b.ohneWeg ? [pachtG(b, d) * ECO, 0] /* 71-ERTRAG: beim Gast bucht niemand – gleiche Zahl wie beim Gastgeber */ : [0, d.up && !b.closed && !b.ohneWeg ? d.up / MONTH_DAYS : 0], k = Math.max(1, S.speed || 1) / DAY_SEC, h = B.h[id] || [0, 0], y = B.y[id];
   const kind = d.gewinn || d.rooms ? 'biz' : d.cap || d.miete ? 'home' : d.up || d.decor || d.fx ? 'deko' : 'none';
   const o = { kind, inS: r[0] * k, upS: r[1] * k, netS: (r[0] - r[1]) * k, inD: r[0], upD: r[1], heute: h[0] - h[1], hIn: h[0], hUp: h[1], gestern: y ? y[0] - y[1] : null, verlauf: (B.w[id] || []).slice(),
     pacht: b.betrieb === 'pacht', leer: b.betrieb === 'leer', zu: !!(b.closed || b.ohneWeg), firma: !!b.firma };
   if (o.gestern == null && B.y && Object.keys(B.y).length) o.gestern = 0;
-  if (d.exp && b.betrieb !== 'leer') { o.kunden = b.cust || 0; o.kundenY = b.custY || 0; const n = o.kundenY || o.kunden; o.ausl = Math.round(100 * n / d.exp); o.auslY = !!o.kundenY; }
+  if (d.exp && b.betrieb !== 'leer') { o.kunden = b.cust || 0; o.kundenY = b.custY || 0; const n = o.kundenY || o.kunden; o.ausl = Math.round(100 * n / (window.ERTRAG ? ERTRAG.soll(b) /* 71-ERTRAG: wie „Kunden am Tag: bis …“ */ : d.exp)); o.auslY = !!o.kundenY; }
   if (d.rooms) o.ausl = Math.round(100 * (b.gaeste || 0) / d.rooms);
   if (d.cap) { o.bew = resOf(id).length; o.cap = d.cap; }
   if (kind === 'deko' && d.fx && !d.jobs) { const fx = d.fx || {}, rr = fx.r || 3; Object.assign(o, stNear(b.x, b.y, d.w, d.h, rr, q => gapTo(q, b.x, b.y, d.w, d.h)), { anz: fx.P || 0, rad: rr }); }
@@ -1991,15 +1996,17 @@ function betriebe() { const L = [];
 function flStat(id) {   // STAT: Flächen (Park, Forst …): Unterhalt und Wirkung, kein Plus
   const I = flInfo(id); if (!I) return null; const k = Math.max(1, S.speed || 1) / DAY_SEC, upD = (I.up || 0) / MONTH_DAYS, rr = I.r || 4;
   return Object.assign({ kind: 'deko', fl: 1, inS: 0, upS: upD * k, netS: -upD * k, upD, rad: rr }, stNear(0, 0, 0, 0, rr, q => { const dq = DB(q); return FLAECHE.abstand(id, q.x, q.y, dq.w, dq.h); })); }
+const pachtG = (b, d) => d.gewinn * zf(b) * (b.eigen ? (d.exp ? 0.4 : 1) * 0.4 : 0.55 * PACHT[pachtLv(b)]) / MONTH_DAYS * taxW();   // 71-ERTRAG: Pacht je Spieltag (vor ECO) – auch für die Anzeige beim Gast
 function bookDay(f) {   // f = Anteil des Tages: gebucht wird laufend (etwa jede Sekunde bei 1×), Geld fließt sekündlich
   f = f || 1; let rent = 0, biz = 0, pacht = 0, up = 0, roads = 0, firma = 0, lohn = 0, zins = 0, kredit = 0; const WS = window.WOHL ? window.WOHL.stadt(S) : null, kF = WS ? WS.konsumF : 1;   // WOHL: Konsum-Faktor einmal je Aufruf
+  if (window.ERTRAG) ERTRAG.frisch();   // 71-ERTRAG
   for (const b of S.b) {
     const d = DB(b); let bi = 0, bu = 0;   // STAT: Anteil dieses Gebäudes (je Spieltag, vor ECO)
     if (d.miete) { const g = rentHouse(b) * clamp(landValue(b.x, b.y) / 70, 0.6, 1.5) * taxG() * komboF(b) * (b.eigen ? 0.5 : 1);   /* BAUANTRAG: Eigenheim = Grundsteuer (50 % der Miete) */ rent += g; bi += g; }
     if (d.gewinn && !b.closed && !b.ohneWeg && b.betrieb !== 'leer') {   /* WEG */
       const L = leistung(b); b.leistung = L;
-      if (b.betrieb === 'pacht') { const g = d.gewinn * (b.eigen ? (d.exp ? 0.4 : 1) * 0.4 : 0.55 * PACHT[pachtLv(b)]) / MONTH_DAYS * taxW();   /* BAUANTRAG: eigener Laden = Gewerbesteuer (40 % des Stadtbetrieb-Ertrags) */ pacht += g; bi += g; b.earned += g * ECO * f; }   // earned nur mit Tagesanteil f (vorher ~600× zu groß)
-      else { const base = d.exp ? (d.werbe ? 0.5 : 0.4) : 1; const g = d.gewinn / MONTH_DAYS * base * L * (kF !== 1 && (d.cat === 'shops' || d.cat === 'food' || d.cat === 'fun') ? kF : 1) * (b.brach ? 0 : 1) * (b.absatz != null ? b.absatz : 1) * taxW() * komboF(b) * (d.saison && !saisonOk(d) ? 0.15 : 1) * (window.GROSS32B ? GROSS32B.kundF(b) : 1) /* 32-GROSS: Werbeblock, Markttag, Buden, Zirkus */; biz += g; bi += g; b.earned += g * ECO * f; if (d.lease) { up += d.gewinn * 0.12 / MONTH_DAYS; bu += d.gewinn * 0.12 / MONTH_DAYS; }   // STAT
+      if (b.betrieb === 'pacht') { const g = pachtG(b, d);   /* BAUANTRAG: eigener Laden = Gewerbesteuer (40 % des Stadtbetrieb-Ertrags) */ pacht += g; bi += g; b.earned += g * ECO * f; }   // earned nur mit Tagesanteil f (vorher ~600× zu groß)
+      else { const base = d.exp ? (d.werbe ? 0.5 : 0.4) : 1; const g = d.gewinn * zf(b) /* 71-ERTRAG */ / MONTH_DAYS * base * L * (kF !== 1 && (d.cat === 'shops' || d.cat === 'food' || d.cat === 'fun') ? kF : 1) * (b.brach ? 0 : 1) * (b.absatz != null ? b.absatz : 1) * taxW() * komboF(b) * (d.saison && !saisonOk(d) ? 0.15 : 1) * (window.GROSS32B ? GROSS32B.kundF(b) : 1) /* 32-GROSS: Werbeblock, Markttag, Buden, Zirkus */; biz += g; bi += g; b.earned += g * ECO * f; if (d.lease) { up += d.gewinn * 0.12 / MONTH_DAYS; bu += d.gewinn * 0.12 / MONTH_DAYS; }   // STAT
         }
       if (b.firma) { const g = firmaBook(b, f); firma += g; if (g >= 0) bi += g; else bu -= g * ECO; }   // FIRMA26: Firma zählt für jede Besitz-Art (auch Pacht), Minus ist möglich
     }
@@ -2732,7 +2739,7 @@ function buildingInfo(b) {
     units: d.units ? Array.from({ length: d.units }, (_, u) => { const oc = inUnit(b, u); return { n: u + 1, people: oc.map(p => ({ id: p.id, name: P().name(p), first: p.first })), label: !oc.length ? t('s_u_frei') : oc.length > 1 && oc.every(p => p.last === oc[0].last) ? t('s_fam', { n: oc[0].last }) + ' (' + oc.length + ')' : oc.map(p => p.first).join(', ') + (oc.length > 1 && oc.some(p => p.hh !== oc[0].hh) ? ' · ' + t('s_u_wg') : '') }; }) : null,
     residents: res.map(p => ({ id: p.id, name: P().name(p) })), cap: d.cap || 0, jobs: d.jobs || 0, staff: st.map(p => ({ id: p.id, name: P().name(p), da: p.loc === b.id && p.st === 'in' })), eingeschraenkt: !!d.jobs && !b.closed && b.betrieb !== 'leer' && st.length < d.jobs,
     lease: !!d.lease, betrieb: b.betrieb, paechter: pa ? { id: pa.id, name: P().name(pa) } : null, leistung: d.jobs ? Math.round(leistung(b) * 100) : null, mf: b.mf || 1,
-    kunden: b.cust, kundenGestern: b.custY, earned: Math.round(b.earned), stock: d.ware ? Math.round(b.stock) : null, supply: b.supply || null, supplyText: b.supply ? t('s_sup_' + b.supply) : '', miete: Math.round((d.miete || 0) * (b.mf || 1)), gewinn: d.gewinn || 0, up: d.up || 0, reno: b.closed ? RENO[b.t] || 0 : 0, inside: b.inside.length,
+    kunden: b.cust, kundenGestern: b.custY, earned: Math.round(b.earned), stock: d.ware ? Math.round(b.stock) : null, supply: b.supply || null, supplyText: b.supply ? t('s_sup_' + b.supply) : '', miete: Math.round((d.miete || 0) * (b.mf || 1)), gewinn: Math.round((d.gewinn || 0) * zf(b)) /* 71-ERTRAG */, up: d.up || 0, reno: b.closed ? RENO[b.t] || 0 : 0, inside: b.inside.length,
     drinnen: (b.inside || []).map(personById).filter(p => p && p.job !== b.id && p.home !== b.id).map(p => ({ id: p.id, name: P().name(p) })),   // 28-WERHIER: Kunden/Gäste/Besuch (Reihenfolge = Eintritt)
     chef: (() => { const F = b.firma, ow = F && F.owner ? personById(F.owner) : null; if (ow) return { id: ow.id, name: P().name(ow), r: 'inhaber' }; if (pa && b.betrieb === 'pacht') return { id: pa.id, name: P().name(pa), r: b.gruender === pa.id ? 'inhaber' : 'pacht' }; return null; })(),   // 28-WERHIER
     fans: (d.fans || []).map(k => t('s_g_' + k)), gegner: (d.gegner || []).map(k => t('s_g_' + k)) };
@@ -2787,7 +2794,7 @@ function buildingInfo(b) {
   if (b.closed) o.actions.push({ id: 'reno', cost: o.reno || 0, label: o.reno ? t('s_btnReno', { g: o.reno }) : t('s_btnRenoFree'), fn: () => renovate(b) });
   if (d.lease && !b.closed) { if (b.betrieb !== 'stadt' && !(b.eigen && b.betrieb === 'pacht')) o.actions.push({ id: 'stadt', label: b.betrieb === 'pacht' ? ftx('Pacht kündigen', 'End the lease') : t('s_btnStadt'), fn: () => setBetrieb(b, 'stadt') });   /* FIRMA26: klarer Name; eigener Laden (BAUANTRAG) kann nicht gekündigt werden */ if (b.betrieb === 'stadt') o.actions.push({ id: 'pacht', label: t('s_btnPacht'), fn: () => setBetrieb(b, 'pacht') }); }
   if (d.cap && d.miete && (S.flags.mieteOk || S.flags.free || (S.story && S.story.done.zuzug) || !window.STORY)) { o.rent = { lv: rentLv(b), unmut: +rentUnmut(b).toFixed(2), opts: RENT.map((f, i) => ({ lv: i, label: t('s_rent' + i), g: Math.round(d.miete * f), hint: t('s_rentH' + i) })), set: i => setRent(b, RENT[i]) }; }
-  if (d.lease && d.gewinn && !b.eigen && (b.betrieb === 'pacht' || b.betrieb === 'leer')) { o.pachtSel = { lv: pachtLv(b), warn: (() => { const pp = personById(b.paechter); return pp ? (pp.pachtNot || 0) >= 3 : false; })(), opts: (() => { const st = bStat(b) || {}, cur = PACHT[pachtLv(b)], live = b.betrieb === 'pacht' && (st.inD || 0) > 0; return PACHT.map((f, i) => ({ lv: i, label: t('s_pacht' + i), g: Math.max(0, Math.round(live ? (st.inD || 0) * f / cur - (st.upD || 0) : d.gewinn * 0.55 * f / MONTH_DAYS * taxW() * ECO)), hint: t('s_pachtH' + i) })); })(), set: i => setPacht(b, i) }; }   // 31-PACHT
+  if (d.lease && d.gewinn && !b.eigen && (b.betrieb === 'pacht' || b.betrieb === 'leer')) { o.pachtSel = { lv: pachtLv(b), warn: (() => { const pp = personById(b.paechter); return pp ? (pp.pachtNot || 0) >= 3 : false; })(), opts: (() => { const st = bStat(b) || {}, cur = PACHT[pachtLv(b)], live = b.betrieb === 'pacht' && (st.inD || 0) > 0; return PACHT.map((f, i) => ({ lv: i, label: t('s_pacht' + i), g: Math.max(0, Math.round(live ? (st.inD || 0) * f / cur - (st.upD || 0) : d.gewinn * zf(b) /* 71-ERTRAG */ * 0.55 * f / MONTH_DAYS * taxW() * ECO)), hint: t('s_pachtH' + i) })); })(), set: i => setPacht(b, i) }; }   // 31-PACHT
   if (window.WARN49) try { WARN49.zeilen(b, o); } catch (e) { console.warn('49-FIRMA', e); }   /* 49-FIRMA: ein Hinweis-Kasten statt drei Sätzen */
   return o;
 }
@@ -2872,9 +2879,9 @@ function boot(state, fresh) {
 
   V() && V().boot(fresh);
   window.ui && ui.update && ui.update(); window.ui && ui.close && ui.close();
-  window.STORY && STORY.boot(fresh); /* 34-KREATIV */ if (KRA()) KREATIV.nachBoot(S, fresh); /* 69-LEITER */ if (window.LEITER) try { LEITER.boot(S, fresh); } catch (e) { console.warn('69-LEITER', e); }
+  window.STORY && STORY.boot(fresh); /* 34-KREATIV */ if (KRA()) KREATIV.nachBoot(S, fresh); /* 69-LEITER */ if (window.LEITER) try { LEITER.boot(S, fresh); } catch (e) { console.warn('69-LEITER', e); } /* 71-ERTRAG */ if (window.ERTRAG) try { ERTRAG.boot(S, fresh); } catch (e) { console.warn('71-ERTRAG', e); }
 }
-const SIMAPI = window.SIM = { _heimFrist: () => heimFristDay(), /* 32-NAH3 */ abrissInfo, _gastUmzug: () => gastUmzug(), /* 32-ABRISS */
+const SIMAPI = window.SIM = { zf, preisVon, fame, /* 71-ERTRAG */ _heimFrist: () => heimFristDay(), /* 32-NAH3 */ abrissInfo, _gastUmzug: () => gastUmzug(), /* 32-ABRISS */
   hofScore, hofMig, /* 32-HOF: Tests */ k3Neu() { buildOcc(); }, k3Weg: (sx, sy, tx, ty) => pathFor(sx, sy, tx, ty),   /* K3-P7: Wilmas Nacht-Weg */   /* K3KARTE K3-P2: nach K3WELT.gib */
   flHs(id, hs) { const f = flOn() && FLAECHE.get(id); if (!f || f.typ !== 'sport' || !['fussball', 'football', 'baseball'].includes(hs)) return false; f.hs = hs; flChanged([[f.box[0], f.box[1]], [f.box[2], f.box[3]]]); saveSoon(); return true; },   /* SPORT: Hauptsport umstellen (kostenlos) */
   flMalen, flSetzen, flAbriss, flAusbau, flInfo, flSpot, flSpotNear, flCount, flCanStart, flFrei, flAt, flName, flUp, get flMigInfo() { return S.flMigInfo || null; },   // FLAECHE

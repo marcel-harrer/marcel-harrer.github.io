@@ -148,7 +148,7 @@ const dist = (p, b) => { const h = bOf(p.home); return h ? Math.abs(b.x - h.x) +
 const MC = { d: -1, h: 0, m: new Map() };   // Wegzeit-Speicher je Tag (die Liste zeichnet alle 0,7 s neu)
 const minOf = (p, b) => { const h = bOf(p.home); if (!h || !W.WEG || !W.WEG.minutes) return null; if (MC.d !== day()) { MC.d = day(); MC.m.clear(); } const k = h.id + ':' + b.id + ':' + (p.auto ? 1 : 0); if (MC.m.has(k)) return MC.m.get(k);
   let m = safe(() => W.WEG.minutes(h, b, { car: !!p.auto }).min, null); m = m == null || !isFinite(m) ? null : Math.round(m); if (MC.m.size > 4000) MC.m.clear(); MC.m.set(k, m); return m; };
-const need = b => { const n = Math.round((DB(b).cost || 0) * 0.04), w = W.WOHL ? safe(() => W.WOHL.betrag(n), n) : n; return Math.round(w * ((b.pl != null ? b.pl : 1) === 2 ? 1.6 : 1)); };
+const need = b => { const n = Math.round((SIM() && SIM().preisVon ? SIM().preisVon(b) /* 71-ERTRAG */ : DB(b).cost || 0) * 0.04), w = W.WOHL ? safe(() => W.WOHL.betrag(n), n) : n; return Math.round(w * ((b.pl != null ? b.pl : 1) === 2 ? 1.6 : 1)); };
 const edu = p => (W.BILDUNG ? safe(() => W.BILDUNG.eduOf(p), 1) : 1);
 const keyReq = b => (W.BILDUNG ? safe(() => W.BILDUNG.keyReq(b), 0) : 0);
 const tageIm = p => { const L0 = p.lw; return L0 && L0.jd && L0.jd.id === p.job ? day() - L0.jd.s : 0; };
