@@ -7509,7 +7509,7 @@ function uiOnMove(e){
  if(e.pointerId!==uiStick.id)return;
  const p=uiToLogical(e);uiStick.x=p.x;uiStick.y=p.y;
  const dx=p.x-uiStick.ox,dy=p.y-uiStick.oy,d=Math.hypot(dx,dy);
- if(d>60){uiStick.ox+=dx/d*(d-60);uiStick.oy+=dy/d*(d-60);}
+ 
 }
 function uiOnUp(e){if(e.pointerId===uiStick.id)uiStickReset();}
 function uiDrawStick0(){
@@ -7785,7 +7785,7 @@ function uiBind(){
  addEventListener('keyup',e=>{uiKeys[e.code]=false;});
  addEventListener('blur',()=>{for(const k in uiKeys)uiKeys[k]=false;uiStickReset();});
  const away=()=>{uiStickReset();if(VIEW.scene==='play'&&G&&!G.over)uiPause();};
- document.addEventListener('visibilitychange',()=>{if(document.hidden)away();else if(uiAC)uiAudio();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){away();if(uiAC)uiAC.suspend();}else if(uiAC){uiAC.resume();uiAudio();}});addEventListener('pagehide',()=>{if(uiAC)uiAC.suspend();});addEventListener('pageshow',()=>{if(uiAC&&!document.hidden)uiAC.resume();});
  addEventListener('pagehide',away);
  addEventListener('resize',fit);addEventListener('orientationchange',()=>{fit();setTimeout(fit,300);});
  if(window.visualViewport)visualViewport.addEventListener('resize',fit);
@@ -7928,7 +7928,7 @@ function uiKeepVillage(ui){
  const dot=uiEl('div','abs',hud);dot.id='dStick';dot.style.cssText='display:none;width:104px;height:104px;margin:-52px 0 0 -52px;border:3px solid rgba(233,223,198,.4);border-radius:50%;background:rgba(0,0,0,.25);pointer-events:none';
  uiEl('div','abs',dot).style.cssText='left:27px;top:27px;width:44px;height:44px;border-radius:50%;background:rgba(233,223,198,.65);border:3px solid #000';
  hud.addEventListener('pointerdown',e=>{if(uiVStick||e.target.closest('button'))return;const p=uiToLogical(e);uiVStick={id:e.pointerId,ox:p.x,oy:p.y,x:p.x,y:p.y};try{hud.setPointerCapture(e.pointerId);}catch(_){}});
- hud.addEventListener('pointermove',e=>{const k=uiVStick;if(!k||e.pointerId!==k.id)return;const p=uiToLogical(e);k.x=p.x;k.y=p.y;const dx=p.x-k.ox,dy=p.y-k.oy,d=Math.hypot(dx,dy);if(d>60){k.ox+=dx/d*(d-60);k.oy+=dy/d*(d-60);}});
+ hud.addEventListener('pointermove',e=>{const k=uiVStick;if(!k||e.pointerId!==k.id)return;const p=uiToLogical(e);k.x=p.x;k.y=p.y;const dx=p.x-k.ox,dy=p.y-k.oy,d=Math.hypot(dx,dy);});
  for(const n of['pointerup','pointercancel','lostpointercapture'])hud.addEventListener(n,e=>{if(uiVStick&&e.pointerId===uiVStick.id)uiVStick=null;});
  uiTxt(hud,'Gold '+SAVE.gold,16,16,160,'title','color:var(--gold);font-size:16px;text-shadow:0 1px 3px #000;pointer-events:none');
  uiTxt(hud,'Shards '+uiEmbers()+'/3',16,40,160,'title','color:var(--ember);font-size:16px;text-shadow:0 1px 3px #000;pointer-events:none');
