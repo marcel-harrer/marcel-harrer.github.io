@@ -4,44 +4,60 @@
 "kb": 1056
 },
 "boss_grimbald": {
-"datei": "atlas/boss_grimbald.08cf24c2.webp",
-"kb": 714
+"datei": "atlas/boss_grimbald.f8bde87a.webp",
+"kb": 727
 },
 "boss_grimbald_n": {
-"datei": "atlas/boss_grimbald_n.46e03f2b.webp",
-"kb": 162
+"datei": "atlas/boss_grimbald_n.9e6c4bd9.webp",
+"kb": 164
 },
 "boss_haldan": {
-"datei": "atlas/boss_haldan.dcb44a1e.webp",
-"kb": 2123
+"datei": "atlas/boss_haldan.87cfa792.webp",
+"kb": 2183
 },
 "boss_haldan2": {
-"datei": "atlas/boss_haldan2.75b28f20.webp",
-"kb": 2337
+"datei": "atlas/boss_haldan2.b4123aba.webp",
+"kb": 2397
 },
 "boss_haldan2_n": {
-"datei": "atlas/boss_haldan2_n.6075870d.webp",
+"datei": "atlas/boss_haldan2_n.2df1e668.webp",
 "kb": 209
 },
+"boss_haldan_klein": {
+"datei": "atlas/boss_haldan_klein.33524c19.webp",
+"kb": 783
+},
+"boss_haldan_klein2": {
+"datei": "atlas/boss_haldan_klein2.e548c992.webp",
+"kb": 868
+},
+"boss_haldan_klein2_n": {
+"datei": "atlas/boss_haldan_klein2_n.6510df2c.webp",
+"kb": 67
+},
+"boss_haldan_klein_n": {
+"datei": "atlas/boss_haldan_klein_n.f0a0f0b3.webp",
+"kb": 66
+},
 "boss_haldan_n": {
-"datei": "atlas/boss_haldan_n.15a719e5.webp",
+"datei": "atlas/boss_haldan_n.7761ee72.webp",
 "kb": 204
 },
 "boss_tithe": {
-"datei": "atlas/boss_tithe.59b83aad.webp",
-"kb": 388
+"datei": "atlas/boss_tithe.74c84387.webp",
+"kb": 399
 },
 "boss_tithe_n": {
-"datei": "atlas/boss_tithe_n.67409a77.webp",
-"kb": 88
+"datei": "atlas/boss_tithe_n.bce85037.webp",
+"kb": 91
 },
 "boss_vigil": {
-"datei": "atlas/boss_vigil.b51e3aff.webp",
-"kb": 124
+"datei": "atlas/boss_vigil.e041383a.webp",
+"kb": 128
 },
 "boss_vigil_n": {
-"datei": "atlas/boss_vigil_n.57e8630b.webp",
-"kb": 28
+"datei": "atlas/boss_vigil_n.ce887445.webp",
+"kb": 29
 },
 "brust_edda": {
 "datei": "atlas/brust_edda.77d929da.webp",
@@ -188,36 +204,36 @@
 "kb": 625
 },
 "hd_bram_axe_color": {
-"datei": "atlas/hd_bram_axe_color.c8535e42.webp",
-"kb": 837
+"datei": "atlas/hd_bram_axe_color.584b1c66.webp",
+"kb": 1150
 },
 "hd_bram_axe_normal": {
-"datei": "atlas/hd_bram_axe_normal.6f725f9a.webp",
-"kb": 122
+"datei": "atlas/hd_bram_axe_normal.6f22c022.webp",
+"kb": 152
 },
 "hd_bram_dual_color": {
 "datei": "atlas/hd_bram_dual_color.760a11f5.webp",
 "kb": 864
 },
 "hd_bram_dual_normal": {
-"datei": "atlas/hd_bram_dual_normal.5cd135bd.webp",
-"kb": 125
+"datei": "atlas/hd_bram_dual_normal.c9f66c79.webp",
+"kb": 113
 },
 "hd_bram_great_color": {
-"datei": "atlas/hd_bram_great_color.3cebd52f.webp",
-"kb": 788
+"datei": "atlas/hd_bram_great_color.a4d87a70.webp",
+"kb": 1152
 },
 "hd_bram_great_normal": {
-"datei": "atlas/hd_bram_great_normal.0e6f7ff1.webp",
-"kb": 118
+"datei": "atlas/hd_bram_great_normal.b68e52e7.webp",
+"kb": 155
 },
 "hd_bram_shield_color": {
-"datei": "atlas/hd_bram_shield_color.908c85ec.webp",
-"kb": 832
+"datei": "atlas/hd_bram_shield_color.cf88d10e.webp",
+"kb": 1201
 },
 "hd_bram_shield_normal": {
-"datei": "atlas/hd_bram_shield_normal.d1676d9a.webp",
-"kb": 123
+"datei": "atlas/hd_bram_shield_normal.14876120.webp",
+"kb": 158
 },
 "hd_kaz_chain_color": {
 "datei": "atlas/hd_kaz_chain_color.bdcac5e9.webp",
@@ -244,12 +260,12 @@
 "kb": 116
 },
 "hd_waffen_color": {
-"datei": "atlas/hd_waffen_color.31592014.webp",
-"kb": 54
+"datei": "atlas/hd_waffen_color.bc171d3f.webp",
+"kb": 67
 },
 "hd_waffen_normal": {
-"datei": "atlas/hd_waffen_normal.34c56c3e.webp",
-"kb": 5
+"datei": "atlas/hd_waffen_normal.5fd2765f.webp",
+"kb": 3
 },
 "hd_wren_bow_color": {
 "datei": "atlas/hd_wren_bow_color.175f3159.webp",
@@ -278,6 +294,54 @@
 "keep": {
 "datei": "music/keep.77914926.mp3",
 "kb": 1056
+},
+"titel_bram_l": {
+"datei": "atlas/titel_bram_l.432e1268.webp",
+"kb": 26
+},
+"titel_bram_r": {
+"datei": "atlas/titel_bram_r.cf8122a4.webp",
+"kb": 29
+},
+"titel_bramt": {
+"datei": "atlas/titel_bramt.7e04d583.webp",
+"kb": 138
+},
+"titel_flamme": {
+"datei": "atlas/titel_flamme.d8ca12e4.webp",
+"kb": 25
+},
+"titel_grund": {
+"datei": "atlas/titel_grund.fc783bad.webp",
+"kb": 438
+},
+"titel_held_bram": {
+"datei": "atlas/titel_held_bram.5e6ba8a3.webp",
+"kb": 42
+},
+"titel_held_kaz": {
+"datei": "atlas/titel_held_kaz.7d41051b.webp",
+"kb": 44
+},
+"titel_held_wren": {
+"datei": "atlas/titel_held_wren.777f965b.webp",
+"kb": 34
+},
+"titel_logo": {
+"datei": "atlas/titel_logo.3ff03a70.webp",
+"kb": 104
+},
+"titel_platte": {
+"datei": "atlas/titel_platte.b4ac2187.webp",
+"kb": 89
+},
+"titel_ring": {
+"datei": "atlas/titel_ring.e6238bd3.webp",
+"kb": 16
+},
+"titel_stein": {
+"datei": "atlas/titel_stein.2826973d.webp",
+"kb": 25
 },
 "title": {
 "datei": "music/title.34a527dd.mp3",
