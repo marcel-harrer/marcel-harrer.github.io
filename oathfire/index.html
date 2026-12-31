@@ -73,7 +73,7 @@ button.card:disabled{filter:brightness(.6)}
 .bar i{display:block;height:100%;background:linear-gradient(#a8443a,#8a1218 45%,#5c0f13);border-radius:3px}
 .scroll{position:absolute;overflow-y:auto;overflow-x:hidden;touch-action:pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 .scroll,.scroll *{touch-action:pan-y}
-.scr.baum{background:#0a090b center top/390px 730px no-repeat}
+.baum{position:absolute;left:0;top:0;width:390px;height:730px;transform-origin:0 0;background:#0a090b center top/390px 730px no-repeat}
 .baumkopf{position:absolute;left:46px;top:40px;width:210px;height:60px;pointer-events:none;text-shadow:0 2px 2px #000,0 0 6px #000}
 .node{position:absolute;border:none;border-image:none;padding:0;min-width:0;min-height:0;border-radius:50%;background:none;box-shadow:none;overflow:visible;z-index:1}
 .node::before{content:'';position:absolute;inset:-6px;border-radius:50%}
@@ -11157,17 +11157,17 @@ function uiNodeState(n,h){
 }
 function uiTree(ui){
  const t=UI_TREE,hero=SAVE.hero,list=uiTreeData(hero);
- if(t.hero!==hero){t.hero=hero;t.sel=null;}
- const view=uiEl('div','scr solid baum',ui);view.id='treeView';
- if(MENU_BILD.baum)view.style.backgroundImage='url('+MENU_BILD.baum+')';
- const c=uiEl('canvas','abs',view);c.width=780;c.height=1688;uiPos(c,0,0,390,844);c.id='treeLinks';c.style.pointerEvents='none';
+ if(t.hero!==hero){t.hero=hero;t.sel=null;}t.z=1;t.zx=t.zy=0;
+ const view=uiEl('div','scr solid',ui);view.id='treeView';view.style.cssText+=';overflow:hidden;touch-action:none;background:#0a090b';
+ const welt=t.welt=uiEl('div','baum',view);welt.id='treeWelt';if(MENU_BILD.baum)welt.style.backgroundImage='url('+MENU_BILD.baum+')';
+ const c=uiEl('canvas','abs',welt);c.width=1170;c.height=2532;uiPos(c,0,0,390,844);c.id='treeLinks';c.style.pointerEvents='none';
  const pos=uiTreeLayout(list);
  t.nodes=list.map(n=>{
   const neu=!TREE_KERBEN[n.id],sz=n.kind!=='small'?60:neu?50:40,p=pos[n.id];
-  const b=uiEl('button','node '+n.kind,view);uiPos(b,p.x-sz/2,p.y-sz/2,sz,sz);b.dataset.id=n.id;b.id='n_'+n.id;b.setAttribute('aria-label',n.name);
+  const b=uiEl('button','node '+n.kind,welt);uiPos(b,p.x-sz/2,p.y-sz/2,sz,sz);b.dataset.id=n.id;b.id='n_'+n.id;b.setAttribute('aria-label',n.name);
   const i=uiEl('i','',b);if(MENU_BILD['z_'+treeZ(n.id)])i.style.backgroundImage='url('+MENU_BILD['z_'+treeZ(n.id)]+')';
   const k=TREE_KERBEN[n.id];if(k)uiEl('b','kerben',b,'').innerHTML='<u></u>'.repeat(k);
-  b.addEventListener('click',()=>{snd('tree_spark');t.sel=t.sel===n.id?null:n.id;uiTreeRefresh();});
+  b.addEventListener('click',()=>{if(t.zog)return;snd('tree_spark');t.sel=t.sel===n.id?null:n.id;uiTreeRefresh();});
   return{n,b,p,sz};
  });
  const head=uiEl('div','baumkopf',view);head.id='treeHead';
@@ -11176,7 +11176,27 @@ function uiTree(ui){
  const bar=uiEl('div','bar',head);uiPos(bar,0,48,196);uiEl('i','',bar).id='tBar';
  const rs=uiBtn(view,'RESPEC',252,40,96,50,'blood',()=>uiConfirm('Reset all skills? It’s free.',()=>{respecHero(SAVE.heroes[hero],hero);uiSave();uiTreeRefresh();}));rs.id='bRespec';rs.style.fontSize='11.5px';
  const card=uiEl('div','panel',view);uiPos(card,12,664,366,170);card.id='treeCard';
- uiTreeRefresh();
+ uiTreeZoom(view);uiTreeLage();uiTreeRefresh();
+}
+/* Zoomen mit zwei Fingern oder Mausrad, Ziehen mit einem Finger oder der Maus (Marcel 12:05). 1 = ganzer Baum */
+function uiTreeLage(){
+ const t=UI_TREE;t.z=uiCl(t.z||1,1,2.6);t.zx=uiCl(t.zx||0,390*(1-t.z),0);t.zy=uiCl(t.zy||0,Math.min(0,664-730*t.z),0);
+ t.welt.style.transform='translate('+t.zx+'px,'+t.zy+'px) scale('+t.z+')';
+}
+function uiTreeZu(z,x,y){const t=UI_TREE,k=uiCl(z,1,2.6)/t.z;t.zx=x-(x-t.zx)*k;t.zy=y-(y-t.zy)*k;t.z*=k;uiTreeLage();}
+function uiTreeZoom(view){
+ const t=UI_TREE,F=new Map();let ab=0,weg=0;t.zog=false;
+ const frei=e=>e.target.closest('#treeCard,#bRespec');
+ view.addEventListener('pointerdown',e=>{if(frei(e))return;if(!F.size){weg=0;t.zog=false;}F.set(e.pointerId,uiToLogical(e));if(F.size===2){const[a,b]=[...F.values()];ab=Math.hypot(a.x-b.x,a.y-b.y);t.zog=true;}});
+ view.addEventListener('pointermove',e=>{
+  const v=F.get(e.pointerId);if(!v)return;const q=uiToLogical(e);
+  if(F.size===1){weg+=Math.hypot(q.x-v.x,q.y-v.y);if(weg>8){t.zog=true;t.zx+=q.x-v.x;t.zy+=q.y-v.y;uiTreeLage();}F.set(e.pointerId,q);return;}
+  const[a0,b0]=[...F.values()],mx=(a0.x+b0.x)/2,my=(a0.y+b0.y)/2;F.set(e.pointerId,q);const[a,b]=[...F.values()],d=Math.hypot(a.x-b.x,a.y-b.y),nx=(a.x+b.x)/2,ny=(a.y+b.y)/2;
+  t.zx+=nx-mx;t.zy+=ny-my;if(ab>0)uiTreeZu(t.z*d/ab,nx,ny);else uiTreeLage();ab=d;
+ });
+ const aus=e=>{F.delete(e.pointerId);if(F.size<2)ab=0;if(!F.size&&t.zog)setTimeout(()=>{t.zog=false;},60);};
+ view.addEventListener('pointerup',aus);view.addEventListener('pointercancel',aus);view.addEventListener('pointerleave',aus);
+ view.addEventListener('wheel',e=>{if(frei(e))return;e.preventDefault();const q=uiToLogical(e);uiTreeZu(t.z*Math.exp(-e.deltaY*.0015),q.x,q.y);},{passive:false});
 }
 /* Dornenranke zwischen zwei Punkten: gebogene Tuscherute mit Dornen, gelernt laeuft Glut darin */
 function uiTreeRanke(g,a,b,stand,saat){
@@ -11192,7 +11212,7 @@ function uiTreeRanke(g,a,b,stand,saat){
 }
 function mulTree(a){a=a*7919+13|0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 function uiTreeLinks(h){
- const c=byId('treeLinks'),g=c.getContext('2d'),t=UI_TREE;g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,390,844);
+ const c=byId('treeLinks'),g=c.getContext('2d'),t=UI_TREE;g.setTransform(3,0,0,3,0,0);g.clearRect(0,0,390,844);
  const at={};for(const q of t.nodes)at[q.n.id]=q.p;
  const L=[];t.nodes.forEach((q,i)=>{const req=q.n.req&&q.n.req.length?q.n.req:[null];req.forEach((r,j)=>{const a=r?at[r]:TREE_WURZEL;if(a)L.push([a,q.p,uiNodeState(q.n,h),i*5+j]);});});
  const rang={lock:0,can:1,got:2};L.sort((a,b)=>rang[a[2]]-rang[b[2]]).forEach(l=>uiTreeRanke(g,...l));uiTreeFeuer(g);
