@@ -14,7 +14,7 @@ const esc = M.esc;
 
 const TX = {
   de: {
-    bau: 'Zusammen bauen', bauP: 'Such dir eine Welt aus. Danach bekommst du gleich einen Link für deine Freunde.', leer: 'Noch keine gemeinsame Welt. Fang neu an oder nimm eine Kopie deiner Stadt mit.', neu: 'Neue Welt', kopie: 'Kopie einer Stadt', voll3: 'Alle 3 Plätze sind belegt. Lösche zuerst eine Welt.',
+    bau: 'Zusammen bauen', bauP: 'Such dir eine Welt aus. Danach bekommst du gleich einen Link für deine Freunde.', bauL: 'Such dir eine Welt aus. In der Lobby lädst du dann deine Freunde ein.', leer: 'Noch keine gemeinsame Welt. Fang neu an oder nimm eine Kopie deiner Stadt mit.', neu: 'Neue Welt', kopie: 'Kopie einer Stadt', voll3: 'Alle 3 Plätze sind belegt. Lösche zuerst eine Welt.',
     einl: 'Einladung annehmen', einlPh: 'Link oder Code', rein: 'Mitbauen', codeX: 'Dieser Code passt nicht. Er hat 24 Zeichen. Am besten fügst du den ganzen Link ein.', codeF: 'Das ist ein Freundescode. Den gibst du unten bei „Freunde“ ein.',
     fr: 'Freunde', frP: 'Besuch die Städte deiner Freunde.', frO: 'Mit einem Profil findest du Freunde und besuchst ihre Städte.', frN: 'Freundesliste und Besuche kommen später. Zum Bauen einladen geht jetzt schon mit dem Link.', frB: 'Freunde öffnen', prB: 'Zum Profil',
     neuT: 'Neue Welt', nameL: 'Wie soll sie heißen?', welt: 'Welt {n}', los: 'Los geht\'s', zur: 'Zurück', regel: 'In gemeinsamen Welten ist alles gratis und es gibt keine Aufgaben. Wer deinen Link hat, kann bauen und abreißen.',
@@ -23,7 +23,7 @@ const TX = {
     platz: 'Der Speicher dieses Geräts ist fast voll. Lösche zuerst eine Stadt oder Welt, die du nicht mehr brauchst. Es wurde nichts geändert.', auf: 'Diese Welt ist noch in einem anderen Fenster offen.',
   },
   en: {
-    bau: 'Build together', bauP: 'Pick a world. Right after that you get a link for your friends.', leer: 'No shared world yet. Start fresh or bring a copy of your town.', neu: 'New world', kopie: 'Copy of a town', voll3: 'All 3 spots are taken. Delete a world first.',
+    bau: 'Build together', bauP: 'Pick a world. Right after that you get a link for your friends.', bauL: 'Pick a world. In the lobby you then invite your friends.', leer: 'No shared world yet. Start fresh or bring a copy of your town.', neu: 'New world', kopie: 'Copy of a town', voll3: 'All 3 spots are taken. Delete a world first.',
     einl: 'Accept an invitation', einlPh: 'Link or code', rein: 'Join in', codeX: 'This code doesn\'t fit. It has 24 characters. It\'s easiest to paste the whole link.', codeF: 'That\'s a friend code. Enter it below under “Friends”.',
     fr: 'Friends', frP: 'Visit your friends\' towns.', frO: 'With a profile you can find friends and visit their towns.', frN: 'The friends list and visits will come later. Inviting someone to build already works with the link.', frB: 'Open friends', prB: 'Go to profile',
     neuT: 'New world', nameL: 'What should it be called?', welt: 'World {n}', los: 'Let\'s go', zur: 'Back', regel: 'In shared worlds everything is free and there are no tasks. Anyone with your link can build and demolish.',
@@ -48,6 +48,7 @@ function putz(n) {   // Reste einer Welt: nur Schlüssel dieser einen Welt, dazu
   try { indexedDB.deleteDatabase('fogwick_zusammen_w' + n); const r = indexedDB.open('fogwick_album'); r.onupgradeneeded = () => r.transaction.abort(); r.onerror = e => e.preventDefault(); r.onsuccess = () => { const d = r.result; try { d.transaction('fotos', 'readwrite').objectStore('fotos').delete(IDBKeyRange.bound(SAVE(n) + '|', SAVE(n) + '|\uffff')); } catch (e) { /* kein Album */ } d.close(); }; } catch (e) { /* egal */ }
 }
 function los(n, neu) { weg(FUELL); M.close(true); M.spiel('?kreativ=' + (neu ? 'neu' : '1') + '&welt=' + n + '&zusammen=1&einladen=1'); }
+const LB = () => !!window.LOBBY && LOBBY.geht();   // 64-LOBBY: mit Online-Schalter geht es erst in die Lobby (lobby.js), sonst gleich in die Welt
 const offen = async n => { try { return navigator.locks ? (await navigator.locks.query()).held.some(l => l.name === 'fogwick-auf:' + SAVE(n)) : false; } catch (e) { return false; } };
 
 // ---------- Fenster ----------
@@ -57,11 +58,11 @@ const bildH = w => w.bild ? '<img alt="" src="' + w.bild + '">' : '<i data-ico="
 const sichten = {
   haupt() {
     const l = welten(), voll = !frei(), P = F && F.an() && window.FREUNDE && window.ONLINE ? (F.P() ? 'fr' : 'pr') : '';
-    return ['Online', '<div class="ntsp"><section class="ntbau"><h3 class="onh">' + esc(T('bau')) + '</h3>' + '<p class="note">' + esc(T(l.length ? 'bauP' : 'leer')) + '</p>'
+    return ['Online', '<div class="ntsp"><section class="ntbau"><h3 class="onh">' + esc(T('bau')) + '</h3>' + '<p class="note">' + esc(T(l.length ? LB() ? 'bauL' : 'bauP' : 'leer')) + '</p>'
       + (l.length ? '<div class="ntroll">' + l.map(w => '<div class="ntw"><button class="ntgo" type="button" data-nt="welt" data-n="' + w.n + '"' + (w.k ? '' : ' disabled') + '>' + bildH(w) + '<span><b>' + esc(w.name) + '</b><small>' + esc(infoT(w.k)) + (w.mit.length ? ' · ' + esc(T('mit', { n: w.mit.join(', ') })) : '') + '</small></span></button><button class="chip' + (delN === w.n ? ' ntja' : '') + '" type="button" data-nt="del" data-n="' + w.n + '" title="' + esc(T('del')) + '" aria-label="' + esc(T('del')) + '">' + (delN === w.n ? esc(T('del2')) : '<i data-ico="bin"></i>') + '</button></div>').join('') + '</div>' : '')
       + '<div class="ntzwei">' + kn('neu', T('neu'), 'plus', l.length ? '' : 'pri', voll ? ' disabled' : '') + kn('kopie', T('kopie'), 'copy', '', voll ? ' disabled' : '') + '</div>' + (voll ? '<p class="note">' + esc(T('voll3')) + '</p>' : '') + '</section>'
       + '<div class="ntre">' + meldH() + '<section><h3 class="onh">' + esc(T('einl')) + '</h3><div class="ntzeile"><input id="ntCode" class="ntin" maxlength="300" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="' + esc(T('einlPh')) + '" aria-label="' + esc(T('einlPh')) + '" value="' + esc(eingabe) + '">' + kn('rein', T('rein'), '', 'pri') + '</div></section>'
-      + '<section><h3 class="onh">' + esc(T('fr')) + '</h3><p class="note">' + esc(T(P === 'fr' ? 'frP' : P === 'pr' ? 'frO' : 'frN')) + '</p>' + (P ? kn(P === 'fr' ? 'freunde' : 'profil', T(P === 'fr' ? 'frB' : 'prB'), 'prof', 'ntvoll') : '') + '</section></div></div>'];
+      + '<section><h3 class="onh">' + esc(T('fr')) + '</h3>' + (P === 'fr' && LB() ? LOBBY.schalter() /* 64-LOBBY */ : '<p class="note">' + esc(T(P === 'fr' ? 'frP' : P === 'pr' ? 'frO' : 'frN')) + '</p>') + (P ? kn(P === 'fr' ? 'freunde' : 'profil', T(P === 'fr' ? 'frB' : 'prB'), 'prof', 'ntvoll') : '') + '</section></div></div>'];
   },
   neu() { const n = frei() || 1; return [T('neuT'), '<p>' + esc(T('nameL')) + '</p><input id="ntName" class="ntin" maxlength="20" autocomplete="off" autocapitalize="words" enterkeyhint="go" aria-label="' + esc(T('nameL')) + '" placeholder="' + esc(T('welt', { n })) + '"><p class="note">' + esc(T('regel')) + '</p>' + meldH() + '<div class="ntzwei">' + kn('haupt', T('zur')) + kn('anlegen', T('los'), 'cont', 'pri') + '</div>']; },
   kopie() {
@@ -76,15 +77,19 @@ function auf() { if (!sichtbar()) return; setz(K_AN, '1'); von = false; eingabe 
 const TAT = {
   haupt() { M.blip('back'); zu('haupt'); }, kopie() { M.blip(); zu('kopie'); },
   neu() { M.blip(); zu('neu'); if (matchMedia('(pointer: fine)').matches) $('ntName').focus(); },
-  async welt(b) { const n = +b.dataset.n; if (!lies(SAVE(n))) return zu('haupt'); if (await offen(n)) return zu('haupt', T('auf')); los(n, false); },
+  async welt(b) { const n = +b.dataset.n; if (!lies(SAVE(n))) return zu('haupt'); if (await offen(n)) return zu('haupt', T('auf')); if (LB()) { const w = welten().find(x => x.n === n); return LOBBY.auf({ n, neu: false, name: w.name, bild: w.bild, vor: async () => !lies(SAVE(n)) ? 'welt' : await offen(n) ? T('auf') : '' }); } /* 64-LOBBY */ los(n, false); },
   del(b) {   // zweimal tippen
     const n = +b.dataset.n; if (delN !== n) { M.blip(); delN = n; delT = performance.now(); mal(); setTimeout(() => { if (delN === n && performance.now() - delT > 4900 && M.ist('pNetz') && sicht === 'haupt') { delN = 0; const c = $('ntCode'); eingabe = c ? c.value : ''; mal(); } }, 5000); return; }
     if (performance.now() - delT < 350) return; offen(n).then(o => { if (o) return zu('haupt', T('auf')); const w = welten().find(x => x.n === n); putz(n); M.blip('back'); zu('haupt', T('delOk', { n: w ? w.name : '' }), true); });
   },
-  anlegen() { const n = frei(), v = $('ntName').value.trim().slice(0, 20); if (!n) return zu('haupt', T('voll3')); if (!luft()) return zu('neu', T('platz')); putz(n); if (!zettelSetz(n, { name: v || T('welt', { n }), t: Date.now() })) return zu('neu', T('platz')); los(n, true); },
+  anlegen() { const n = frei(), v = $('ntName').value.trim().slice(0, 20); if (!n) return zu('haupt', T('voll3')); if (!luft()) return zu('neu', T('platz'));
+    if (LB()) { const w = { n, neu: true, name: v || T('welt', { n }), bild: '', vor: () => { if (lies(SAVE(n)) !== null) return 'welt'; if (!luft()) return T('platz'); putz(n); return zettelSetz(n, { name: w.name, t: Date.now() }) ? '' : T('platz'); } }; return LOBBY.auf(w); }   // 64-LOBBY: angelegt wird erst beim Start
+    putz(n); if (!zettelSetz(n, { name: v || T('welt', { n }), t: Date.now() })) return zu('neu', T('platz')); los(n, true); },
   nimm(b) {   // Kopie: nur lesen und in den freien Platz schreiben; geht das nicht ganz, verschwindet der angefangene Rest wieder
-    const n = frei(), raw = lies(b.dataset.q); if (!n) return zu('haupt', T('voll3')); if (!raw) return zu('kopie', T('kopX')); weg(FUELL); putz(n);
-    if (!setz(SAVE(n), raw) || !luft() || !zettelSetz(n, { name: b.dataset.name.slice(0, 20), t: Date.now() })) { putz(n); return zu('kopie', T('platz')); } los(n, false);
+    const n = frei(), raw = lies(b.dataset.q); if (!n) return zu('haupt', T('voll3')); if (!raw) return zu('kopie', T('kopX'));
+    const mach = () => { weg(FUELL); putz(n); if (setz(SAVE(n), raw) && luft() && zettelSetz(n, { name: b.dataset.name.slice(0, 20), t: Date.now() })) return ''; putz(n); return T('platz'); };
+    if (LB()) return LOBBY.auf({ n, neu: false, name: b.dataset.name.slice(0, 20), bild: '', vor: () => lies(SAVE(n)) !== null ? 'welt' : mach() });   // 64-LOBBY: kopiert wird erst beim Start
+    const x = mach(); if (x) return zu('kopie', x); los(n, false);
   },
   rein() {
     const v = eingabe = $('ntCode').value.trim(), c = ((/zb=([0-9A-Za-z-]+)/.exec(v) || [0, v])[1]).toUpperCase().replace(/[^0-9A-Z]/g, '');
@@ -96,6 +101,6 @@ inh.addEventListener('click', e => { const b = e.target.closest('[data-nt]'); if
 inh.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.preventDefault(); e.target.blur(); if (e.target.id === 'ntCode') TAT.rein(); else TAT.anlegen(); });
 inh.addEventListener('focusin', e => { if (e.target.tagName === 'INPUT') document.body.classList.add('kbd'); }); inh.addEventListener('focusout', () => setTimeout(() => document.body.classList.remove('kbd'), 150));
 $('menu').addEventListener('click', () => { von = false; }, true);
-window.ONLINETAB = { sichtbar, auf, sprache() { if (M.ist('pNetz')) { const c = $('ntCode'); if (c) eingabe = c.value; mal(); } }, zurueck(id) { if (!von || (id !== 'pFr' && id !== 'pOn')) return false; auf(); return true; }, welten, frei };
+window.ONLINETAB = { sichtbar, auf, hak: { sichten, TAT, zu, mal, kn, los, sicht: () => sicht, setz: x => { sicht = x; meld = ''; }, von: () => { von = true; } }, /* 64-LOBBY */ sprache() { if (window.LOBBY) LOBBY.sprache(); if (M.ist('pNetz')) { const c = $('ntCode'); if (c) eingabe = c.value; mal(); } }, zurueck(id) { if (!von || (id !== 'pFr' && id !== 'pOn')) return false; auf(); return true; }, welten, frei };
 M.refreshSave();
 })();

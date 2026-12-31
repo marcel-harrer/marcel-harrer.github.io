@@ -15,7 +15,9 @@ const zq = q.get('zusammen'), roh = Storage.prototype.setItem;
 const CODE = /^[2-9A-HJ-NP-Z]{24}$/, putz = s => String(s || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
 const hc = putz((/[#&]zb=([0-9A-Za-z-]+)/.exec(location.hash) || [])[1]), GAST = CODE.test(hc);
 if (!GAST) { if (zq === '1') safe(() => localStorage.setItem(K_AN, '1')); else if (zq === '0') { safe(() => localStorage.removeItem(K_AN)); return; } if (safe(() => localStorage.getItem(K_AN), null) !== '1') return; }
-const WELT = GAST ? 0 : +((/^[1-3]$/.exec(q.get('welt') || '') || [0])[0]), EINLADEN = !!WELT && q.get('einladen') === '1', rohLies = Storage.prototype.getItem;   // 63-ONLINETAB: gemeinsame Welt aus dem Hauptmenü (Reiter „Online“), Einladung geht von selbst auf
+const WELT = GAST ? 0 : +((/^[1-3]$/.exec(q.get('welt') || '') || [0])[0]), EINLADEN = !!WELT && q.get('einladen') === '1', rohLies = Storage.prototype.getItem;
+const LOB = safe(() => { const o = JSON.parse(sessionStorage.getItem('fogwick_lobby') || 'null'); if (!o || !CODE.test(o.code)) return null; if (GAST) return o.gast && o.code === hc ? o : null; if (!EINLADEN || o.gast || o.welt !== WELT || Date.now() - o.t > 600000) return null; sessionStorage.removeItem('fogwick_lobby'); return o; }, null);   // 64-LOBBY: Übergabe aus lobby.js (Code, eigener Name, wer kommt)
+if (LOB) for (const k of ['name', 'mit', 'host']) LOB[k] = String(LOB[k] || '').slice(0, 16);   // 63-ONLINETAB: gemeinsame Welt aus dem Hauptmenü (Reiter „Online“), Einladung geht von selbst auf
 const LOKAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);   // Tests am eigenen Rechner reden nie mit dem echten Server
 const L = (d, e) => (window.LANG || document.documentElement.lang) === 'en' ? e : d, $ = id => document.getElementById(id), jetzt = () => performance.now();
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -150,7 +152,7 @@ function uebernehmenGanz(d) {   // ganzer Aufbau: nur der Unterschied wird angef
 
 // ==================== 5. Gastgeber ====================
 const Z = window.ZUSAMMEN = { an: true, gast: GAST, lt: null, code: '', host: '', partner: null, fremd: false, zahl: { befehle: 0, ok: 0, nein: 0, voll: 0, abweichung: 0 } };
-const ICHNAME = () => text(safe(() => player().name, '') || (spieler && spieler.name) || '', 16).trim(), LAUF = zufall(6);
+const ICHNAME = () => text(LOB && LOB.name /* 64-LOBBY */ || safe(() => player().name, '') || (spieler && spieler.name) || '', 16).trim(), LAUF = zufall(6);
 const linkVon = c => (LOKAL ? location.origin + location.pathname : 'https://marcel-harrer.github.io/fogwick/spiel/index.html') + '?zusammen=1#zb=' + c, schoen = c => c.replace(/(.{4})(?=.)/g, '$1-');
 const merkS = o => safe(() => o ? sessionStorage.setItem('fogwick_zb', JSON.stringify(o)) : sessionStorage.removeItem('fogwick_zb'));
 const merk = () => merkS({ code: Z.code, sich: Z.sich, gast: Z.gastSid, ich: Z.ich, welt: WELT /* 63-ONLINETAB */ });
@@ -158,7 +160,7 @@ let hostT = 0, nr = 0, takt = 0, erledigt = new Map(), eimer = 60, eimerT = 0, s
 async function start(weiter) {
   if (Z.lt || !window.KREATIV || !KREATIV.an) return false; let s = weiter && weiter.sich;
   if (!weiter) { s = await sichern('sitzung').catch(() => 0); if (!s) { meld(L('Die Sicherungskopie ging nicht. Ohne Kopie startet keine Sitzung.', 'The backup copy failed. No session starts without one.')); return false; } }
-  Z.code = weiter ? weiter.code : zufall(24); Z.sich = s; Z.gastSid = weiter ? weiter.gast : ''; Z.ich = weiter && weiter.ich || zufall(16); merk(); merken(); nr = 0; Z.lt = leitung(Z.code, Z.ich); Z.lt.empfangen(hostHoert); Z.lt.stand(() => { nr && (Z.vollNoetig = 1); mal(); });
+  Z.code = weiter ? weiter.code : LOB && !LOB.weg ? LOB.code : zufall(24); if (LOB) LOB.weg = 1; /* 64-LOBBY: der Code, den der Freund schon hat, gilt genau für diese eine Sitzung */ Z.sich = s; Z.gastSid = weiter ? weiter.gast : ''; Z.ich = weiter && weiter.ich || zufall(16); merk(); merken(); nr = 0; Z.lt = leitung(Z.code, Z.ich); Z.lt.empfangen(hostHoert); Z.lt.stand(() => { nr && (Z.vollNoetig = 1); mal(); });
   clearInterval(hostT); hostT = setInterval(hostTakt, 500); mal(); return true;
 }
 function hostHoert(von, a, d) {
@@ -217,7 +219,7 @@ function beenden(still) { if (!Z.lt) return; if (Z.lt.da) Z.lt.senden('ende', {}
 // ==================== 6. Gast ====================
 let gLos = null, gStand = null, gLauf = false, gN = 0, gL = '', gWart = [], bNr = 0, offen = new Map(), gTaktT = 0, wegSeit = 0, falsch = 0, vollT = 0, gName = '', U = null, bereit = false, puffer = [];
 const SID = () => { let s = safe(() => sessionStorage.getItem('fogwick_zb_sid'), ''); if (!/^[2-9A-HJ-NP-Z]{16}$/.test(s || '')) { s = zufall(16); safe(() => sessionStorage.setItem('fogwick_zb_sid', s)); } return s; };
-function gastWarte(los) { if (bereit) return false; if (!gLos) { gLos = los; css(); beitritt(); } return true; }   // aus sim.js, G.start: erst starten, wenn die Stadt da ist
+function gastWarte(los) { if (bereit) return false; if (!gLos) { gLos = los; css(); if (LOB) gleichRein(LOB.name); /* 64-LOBBY */ else beitritt(); } return true; }   // aus sim.js, G.start: erst starten, wenn die Stadt da ist
 function gastStand(B, neu) { const s = gStand.s; gStand = null; s.b = s.b.filter(b => hat(B, b.t) && ganz(b.id, 1, 1e9) && ganz(b.x, 0, SIM.MW - 1) && ganz(b.y, 0, SIM.MH - 1)); for (const k in neu) if (s[k] == null) s[k] = neu[k]; s.speed = 1; if (!s.cut || typeof s.cut !== 'object') s.cut = {}; return s; }
 function verbinden(name) {
   gName = name; Z.lt = leitung(hc, SID()); Z.lt.empfangen(gastHoert); wegSeit = jetzt(); const hallo = () => Z.lt && Z.lt.da && Z.lt.senden('hallo', { n: gName, bau: BAU, wieder: gLauf ? 1 : 0 }, Z.host || undefined); Z.hallo = hallo;
@@ -247,7 +249,7 @@ function gastBoot() {
   gLauf = true; document.body.classList.add('zb-gast'); uhrSoll(U); for (const [a, d] of gWart.splice(0)) nimm(a, d); vollT = 0; verlang(); Z.lt.senden('da', {}, Z.host); kZu(); mal();
 }
 function gastTakt() {
-  if (!Z.lt) return; const l = Z.lt; if (!gLauf) { if (!gStand && jetzt() - wegSeit > 45000) beitritt(L('Niemand da. Ist die Sitzung beim Gastgeber offen?', 'Nobody there. Is the session open on the host’s side?'), true); else if (!gStand && (gastTakt.n = (gastTakt.n | 0) + 1) % 6 === 0) Z.hallo(); return; }
+  if (!Z.lt) return; const l = Z.lt; if (!gLauf) { if (!gStand && jetzt() - wegSeit > (LOB ? 150000 : 45000) /* 64-LOBBY: der Gastgeber macht die Welt gerade erst auf */) beitritt(L('Niemand da. Ist die Sitzung beim Gastgeber offen?', 'Nobody there. Is the session open on the host’s side?'), true); else if (!gStand && (gastTakt.n = (gastTakt.n | 0) + 1) % 6 === 0) Z.hallo(); return; }
   if (l.da) l.senden('da', {}, Z.host); const still = !l.da || !l.anwesend().includes(Z.host); if (still && !Z.weg) { Z.weg = jetzt(); zeigerWeg(); SIM.S.speed = 0; } else if (!still && Z.weg) { Z.weg = 0; Z.hallo(); }
   if (Z.weg && jetzt() - Z.weg > 60000 && !Z.verloren) { Z.verloren = 1; l.zu(); Z.lt = null; clearInterval(gTaktT); verlorenKarte(); }
   for (const [n, o] of offen) if (jetzt() - o.t > 3000) { if (o.v++ > 2) { offen.delete(n); if (!Z.weg) grund('warte'); } else { o.t = jetzt(); l.senden('b', o.c, Z.host); } } mal();
@@ -341,7 +343,7 @@ async function open() {
   if (l.length) h += '<h4>' + esc(L('Sicherungskopien', 'Backup copies')) + '</h4>' + l.map(x => '<div class="zb-s"><span>' + esc(zeit(x.id)) + '<small>' + esc((x.grund === 'sitzung' ? L('vor der Sitzung', 'before a session') : L('vor dem Zurückholen', 'before restoring')) + ' · ' + L(x.haeuser + ' Bauten, ' + x.pop + ' Leute', x.haeuser + ' structures, ' + x.pop + ' people')) + '</small></span>' + kn('alt:' + x.id, L('Zurückholen', 'Restore')) + '</div>').join('');
   karte(h);
 }
-const standTxt = () => { const P = Z.partner; return '<i class="zb-p' + (!Z.lt || !Z.lt.da || P && P.weg ? ' w' : P ? '' : ' a') + '"></i>' + esc(!Z.lt && WELT ? L('Freunde einladen', 'Invite friends') /* 63-ONLINETAB */ : !Z.lt || !Z.lt.da ? L('Verbindung wird aufgebaut …', 'Connecting …') : !P ? L('Bereit. Es ist noch niemand da.', 'Ready. Nobody has joined yet.') : P.weg ? L(P.name + ' ist gerade weg', P.name + ' is away') : !P.da ? L(P.name + ' kommt gerade an …', P.name + ' is arriving …') : L(P.name + ' baut mit', P.name + ' is building with you')); };
+const standTxt = () => { const P = Z.partner; return '<i class="zb-p' + (!Z.lt || !Z.lt.da || P && P.weg ? ' w' : P ? '' : ' a') + '"></i>' + esc(!Z.lt && WELT ? L('Freunde einladen', 'Invite friends') /* 63-ONLINETAB */ : !Z.lt || !Z.lt.da ? L('Verbindung wird aufgebaut …', 'Connecting …') : !P && LOB && LOB.mit && jetzt() < 180000 ? L(LOB.mit + ' kommt gleich …', LOB.mit + ' is on the way …') /* 64-LOBBY */ : !P ? L('Bereit. Es ist noch niemand da.', 'Ready. Nobody has joined yet.') : P.weg ? L(P.name + ' ist gerade weg', P.name + ' is away') : !P.da ? L(P.name + ' kommt gerade an …', P.name + ' is arriving …') : L(P.name + ' baut mit', P.name + ' is building with you')); };
 function mal() {   // kleine Pille: wer ist da?
   css(); let p = $('zb-pille'); const zeigen = GAST ? gLauf && !!Z.lt : !!Z.lt || !!WELT && !!(window.KREATIV && KREATIV.an) /* 63-ONLINETAB */; if (!zeigen) { if (p) p.remove(); } else { if (!p) { p = document.createElement('button'); p.id = 'zb-pille'; p.type = 'button'; for (const ev of ['pointerdown', 'pointerup', 'touchstart']) p.addEventListener(ev, e => e.stopPropagation(), { passive: true }); p.onclick = e => { e.stopPropagation(); open(); }; document.body.appendChild(p); }
     const h = GAST ? '<i class="zb-p' + (Z.weg ? ' w' : '') + '"></i><span>' + esc(Z.weg ? L('Kurz keine Verbindung, ich suche weiter …', 'Connection dropped, still looking …') : L('Du baust bei ' + Z.hostName + ' mit', 'Building with ' + Z.hostName)) + '</span>' : standTxt().replace('</i>', '</i><span>') + '</span>'; if (p._h !== h) { p._h = h; p.innerHTML = h; } }
@@ -350,13 +352,14 @@ function mal() {   // kleine Pille: wer ist da?
 function lage() { const p = $('zb-pille'), k = $('kr'); if (!p || GAST || !k) return; const r = k.getBoundingClientRect(); if (r.height) { const t_ = Math.round(r.bottom + 8) + 'px'; if (p.style.top !== t_) p.style.top = t_; } }
 const heim = () => { const raus = () => { if (window.parent === window) return false; window.parent.postMessage({ fogwick: 'mainmenu' }, '*'); return true; };   /* 63-ONLINETAB: im Spiel-Rahmen das Menü wieder zeigen, nicht im Rahmen noch einmal laden */ if (Z.lt) { Z.lt.senden('tschuess', {}, Z.host || undefined); const l = Z.lt; Z.lt = null; clearInterval(gTaktT); setTimeout(() => l.zu(), 100); } setTimeout(() => { if (safe(raus, false)) return; location.href = location.pathname.replace(/spiel\/[^/]*$/, ''); }, 350); };
 async function kopie(s) { try { await navigator.clipboard.writeText(s); } catch (e) { const i = $('zb-l'); if (!i) return false; i.focus(); i.select(); if (!safe(() => document.execCommand('copy'), false)) return false; } return true; }
+function gleichRein(name) { const n = text(name, 16).trim() || L('Gast', 'Guest'); karte('<h3>' + esc(L('Zusammen bauen', 'Build together')) + '</h3><p id="zb-lt">' + esc(LOB && LOB.host ? L(LOB.host + ' macht die Welt gerade auf. Der Bus ist schon unterwegs …', LOB.host + ' is opening the world. The bus is already on its way …') /* 64-LOBBY */ : L('Der Bus fährt in die Stadt …', 'The bus is on its way to the town …')) + '</p><div class="zb-r">' + kn('heim', L('Abbrechen', 'Cancel')) + '</div>', true); return verbinden(n); }
 async function knopfZ(z, b) {
   safe(() => window.SND && SND.play('klick')); if (z === 'zu') return kZu();
   if (z === 'start') { b.disabled = true; await start(); return open(); } if (z === 'ende') { beenden(); return kZu(); }
   if (z === 'kopie') return meld(await kopie(linkVon(Z.code)) ? L('Link kopiert', 'Link copied') : L('Kopieren ging nicht. Bitte den Link oben markieren.', 'Copying failed. Please select the link above.')); if (z === 'teil') return void navigator.share({ title: 'Fogwick', text: L('Bau mit mir an meiner Stadt!', 'Come build my town with me!'), url: linkVon(Z.code) }).catch(() => { });
   if (z.slice(0, 4) === 'alt:') { if (!b.dataset.sicher) { b.dataset.sicher = '1'; b.classList.add('pri'); b.textContent = L('Sicher? Der jetzige Stand wird vorher kopiert.', 'Sure? The current state is copied first.'); return; } b.disabled = true; if (!await zurueck(+z.slice(4))) { b.disabled = false; meld(L('Zurückholen ging nicht.', 'Restoring failed.')); } return; }
   if (z === 'hin') { const v = $('zb-c').value, c = putz((/zb=([0-9A-Za-z-]+)/.exec(v) || [0, v])[1]); if (!CODE.test(c)) return meld(L('Dieser Code passt nicht. Er hat 24 Zeichen.', 'This code does not fit. It has 24 characters.')); safe(() => G.save(true)); location.href = location.pathname + '?zusammen=1#zb=' + c; return; }
-  if (z === 'rein') { const n = text($('zb-n').value, 16).trim() || L('Gast', 'Guest'); karte('<h3>' + esc(L('Zusammen bauen', 'Build together')) + '</h3><p id="zb-lt">' + esc(L('Der Bus fährt in die Stadt …', 'The bus is on its way to the town …')) + '</p><div class="zb-r">' + kn('heim', L('Abbrechen', 'Cancel')) + '</div>', true); return verbinden(n); }
+  if (z === 'rein') return gleichRein($('zb-n').value);
   if (z === 'neu') return location.reload(); if (z === 'heim' || z === 'heim2') heim();
 }
 // ---------- 63-ONLINETAB: gemeinsame Welt ----------
@@ -365,7 +368,7 @@ const K_W = 'fogwick_zwelten';
 function weltMerk(name) { if (!WELT) return; safe(() => { const A = JSON.parse(rohLies.call(localStorage, K_W) || '{}') || {}, m = A[WELT] = A[WELT] || {}; m.t = Date.now(); if (name) m.mit = [name].concat((m.mit || []).filter(x => x !== name)).slice(0, 3); const b = weltBild(); if (b) m.bild = b; roh.call(localStorage, K_W, JSON.stringify(A)); }); }
 function weltBild() { return safe(() => { const v = $('game'), h = Math.min(v.height, v.width / 1.6) * 0.8, w = h * 1.6; if (h < 60 || (G.S && G.S.b.length < 1)) return ''; const c = document.createElement('canvas'); c.width = 160; c.height = 100; const x = c.getContext('2d'); x.drawImage(v, (v.width - w) / 2, (v.height - h) / 2, w, h, 0, 0, 160, 100); const s = c.toDataURL('image/jpeg', 0.72); return s.length < 16000 && s.length > 1500 ? s : ''; }, ''); }
 async function weltStart(s) {   // dieselbe Welt noch einmal offen: gleicher Code; sonst neue Sitzung, sobald man aus dem Menü kommt
-  const alt_ = s && CODE.test(s.code) && s.welt === WELT ? s : null; if (alt_ || EINLADEN) { await start(alt_); if (EINLADEN) open(); } mal();
+  const alt_ = !LOB /* 64-LOBBY */ && s && CODE.test(s.code) && s.welt === WELT ? s : null; if (alt_ || EINLADEN) { await start(alt_); if (EINLADEN && !(LOB && LOB.link) /* 64-LOBBY: der Freund weiß schon Bescheid */) open(); } mal();
   setTimeout(() => weltMerk(), 6000); setInterval(() => { if (!document.hidden) weltMerk(); }, 60000);
 }
 Object.defineProperties(Z, Object.getOwnPropertyDescriptors({ open, start, beenden, sichern, sicherungen, zurueck, pruefsumme, rein, _befehl: befehl, _mess: () => { const m = f => { const t = jetzt(); for (let i = 0; i < 20; i++) f(); return +((jetzt() - t) / 20).toFixed(2); }; return { aenderungen: m(aenderungen), pruefsumme: m(pruefsumme), flaechen: m(flText), gelaende: m(gelaende), haeuser: m(() => SIM.S.b.map(bauBild)) }; }, _schick: c => schickB(c), get offen() { return offen.size; }, get lauf() { return gLauf; }, get verlauf() { return { nr, gN, gL }; } }));

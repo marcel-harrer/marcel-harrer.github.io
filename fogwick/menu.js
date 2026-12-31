@@ -274,7 +274,7 @@ window.addEventListener('message', async e => {
   if (!e.data || e.data.fogwick !== 'mainmenu') return; const f = $('game'); if (f.hidden) return;
   veil.show(true); await wait(300); f.hidden = true; f.removeAttribute('src'); f.src = 'about:blank'; S.paused = false;
   $('menu').hidden = false; $('ver').hidden = false; $('sub').hidden = false; $('hud').hidden = false; refreshSave(); veil.hide(); AUDIO.resume(3); window.ONLINE && ONLINE.heim(); /* 38-ONLINE */
-  if (e.data.cities) openCities(); else if (e.data.online && window.ONLINETAB) ONLINETAB.auf(); /* 63-ONLINETAB */
+  if (e.data.cities) openCities(); else if (e.data.online && window.ONLINETAB) ONLINETAB.auf(); /* 63-ONLINETAB */ else if (e.data.lobby && window.LOBBY) LOBBY.zeig(); /* 64-LOBBY */
 });
 
 // ---------- Start ----------
