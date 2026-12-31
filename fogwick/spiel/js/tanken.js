@@ -57,7 +57,7 @@ function pass(p) { const T0 = st(), m = menge(tankOf(p)); p.auto.tank = 100; p.a
   p.geld -= m * 2.2 * PREIS_PASS;   // Geld bleibt nicht im Ort, etwas teurer
   try { PEOPLE.hit(p, 1 + Math.min(3, p.auto.pass * 0.4), 'pass'); PEOPLE.mem(p, 'pass', {}); } catch (e) { /* egal */ }
   wunsch(p); }
-function wunsch(p) { const s = S(); if ((p.auto.pass | 0) < 2 || !s.wishes) return; const d = SIM.DB({ t: 'tankstelle' }); if (d && d.tier > (s.stage || 0)) return;
+function wunsch(p) { const s = S(); if ((p.auto.pass | 0) < 2 || !s.wishes) return; const d = SIM.DB({ t: 'tankstelle' }); if (d && d.tier > (s.stage || 0) || window.LEITER && LEITER.zu('tankstelle') /* 69-LEITER */) return;
   if (stationen().length || s.wishes.some(w => w.t === 'tankstelle' || w.pid === p.id) || s.wishes.length >= 4) return;
   const w = { id: s.nextId++, pid: p.id, t: 'tankstelle', day: s.day }; s.wishes.push(w); p.wish = w.t;
   try { PEOPLE.bubble(p, 'idee', true); } catch (e) { /* egal */ } try { SIM.emit && SIM.emit('event', { type: 'wish', w, p }); } catch (e) { /* egal */ } }

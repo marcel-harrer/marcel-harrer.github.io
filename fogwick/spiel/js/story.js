@@ -481,7 +481,7 @@ function stufeMoment() {
   if (!ok) fertig(); else setTimeout(() => { if (F.mtStufe === 1) fertig(); }, 70000);   // Regie-Wunsch verfällt nach 60 s → trotzdem weiter
 }
 function paket() {
-  const D = G.BDEF, neu = Object.keys(D).filter(k => D[k].tier === 1 && D[k].cost && !D[k].hidden && !D[k].rights && !(window.DEMO && DEMO.lock && DEMO.lock(k))).slice(0, 4).map(k => G.name(k));
+  const D = G.BDEF, neu = (window.LEITER ? LEITER.paket(30) : Object.keys(D).filter(k => D[k].tier === 1)) /* 69-LEITER */.filter(k => D[k].cost && !D[k].hidden && !D[k].rights && !(window.DEMO && DEMO.lock && DEMO.lock(k))).slice(0, 4).map(k => G.name(k));
   window.ui && ui.toast && ui.toast(tx(K1.finale.paket) + (neu.length ? ' ' + tx(K1.finale.paketListe).replace('{l}', neu.join(', ')) : ''));
   const bb = document.getElementById('bBuild'); if (bb) { bb.classList.add('k1paket'); const weg = () => { if (window.ui && ui.open === 'build') { bb.classList.remove('k1paket'); return; } setTimeout(weg, 700); }; setTimeout(weg, 700); }
 }

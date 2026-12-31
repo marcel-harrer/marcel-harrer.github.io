@@ -188,10 +188,10 @@
     s.flags.reno_rathaus = 1; s.flags.mieteOk = 1; s.flags.rosiWait = 0; s.festN = Math.max(1, s.festN || 0);
     for (const b of s.b) if ((b.t === 'rathaus' || b.t === 'baeckerei') && b.closed) { b.closed = 0; try { window.VIEW && VIEW.changed('b', b); } catch (e) { /* egal */ } }
     try { G.releaseRosie(); } catch (e) { /* egal */ }
-    close(); upd(); toast(tx('t_skip1')); try { STORY.chapterEnd(); } catch (e) { /* egal */ }
+    if (window.LEITER) LEITER.sprung(30); /* 69-LEITER */ close(); upd(); toast(tx('t_skip1')); try { STORY.chapterEnd(); } catch (e) { /* egal */ }
   }
   // K3-P1: Sprung „Kapitel 3“ (Kapitel 1 und 2 gelten als fertig) und „laufende Aufgabe erfüllen“ (js/story-k3.js)
-  function skipCh3(n) { const s = S(); if (!s || !window.K3) return toast(tx('t_k3no')); if (!s.flags.kapEnd && !s.flags.free) skipCh1(); K3.dev(n || 1); close(); upd(); toast(tx('t_skip3', { n: K3.state.i + 1 })); }
+  function skipCh3(n) { const s = S(); if (!s || !window.K3) return toast(tx('t_k3no')); if (!s.flags.kapEnd && !s.flags.free) skipCh1(); K3.dev(n || 1); if (window.LEITER) LEITER.sprung(130); /* 69-LEITER */ close(); upd(); toast(tx('t_skip3', { n: K3.state.i + 1 })); }
   function k3Next() { if (!window.K3 || !K3.on) return toast(tx('t_k3no')); K3.devNext(); upd(); toast(tx('t_skip3', { n: K3.state.i + 1 })); }
   // 29-DEVENDE: ganze Geschichte still überspringen (Kapitel 1–3 fertig, wie nach echtem Durchspielen) → Endlos-Modus. Keine Dialoge/Filme, nur ein Toast.
   function skipAll() {

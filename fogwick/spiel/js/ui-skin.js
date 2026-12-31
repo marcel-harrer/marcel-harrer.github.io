@@ -235,7 +235,7 @@ function build() {
   pz = document.createElement('button'); pz.id = 'hpause'; pz.innerHTML = '<img class="pxi" id="hpico" alt="">';   // PAUSE
   top.insertBefore(band, top.firstChild); top.appendChild(pz); top.appendChild(tempo);
   pzv = document.createElement('div'); pzv.id = 'hpzv'; { const gm = $('game'); if (gm && gm.parentNode) gm.parentNode.insertBefore(pzv, gm.nextSibling); else document.body.prepend(pzv); }   // PAUSE: dezenter Rahmen ums Spielbild
-  band.onclick = e => { if (e.target.closest('#hgseg')) { closeInfo(); try { ui.geld(); } catch (er) { /* egal */ } return; } info ? closeInfo() : openInfo(); };   // Münzen antippen = Kasse mit Tagesübersicht
+  band.onclick = e => { if (!info && e.target.closest('.fs-seg') && window.LEITER && LEITER.zeige()) return;   /* 69-LEITER: Einwohner antippen */ if (e.target.closest('#hgseg')) { closeInfo(); try { ui.geld(); } catch (er) { /* egal */ } return; } info ? closeInfo() : openInfo(); };   // Münzen antippen = Kasse mit Tagesübersicht
   // Tempo: Tippen = 1× → 2× → 3× → 1×; in der Pause: Tippen = weiter im gewählten Tempo. PAUSE: Pause hat jetzt einen eigenen Knopf (+ Leertaste am PC)
   const G = () => window.G;
   pz.addEventListener('click', () => { togglePause(); });

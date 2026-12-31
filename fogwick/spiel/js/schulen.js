@@ -78,9 +78,9 @@ function schoolFor(p) { if (!p || p.role !== 'schueler' || !S()) return undefine
 // ---------- Freischaltung, Ausbau-Sperre, Brief, Gutschein ----------
 function lock(tp) {
   const s = S(); if (!s) return '';
-  if (tp === 'hauptschule') { if (s.b.some(b => isHS(b))) return ''; if (!s.flags.free && kapitel() < 2) return 's_req_kap2'; if (s.people.length < 80) return 's_req_pop80';
+  if (tp === 'hauptschule') { if (s.b.some(b => isHS(b))) return ''; if (!s.flags.free && kapitel() < 2) return 's_req_kap2'; if (window.LEITER && LEITER.an()) { if (LEITER.popZu(tp)) return LEITER.lock(tp); } /* 69-LEITER */ else if (s.people.length < 80) return 's_req_pop80';
     if (!s.b.some(b => isVS(b) && !b.closed && (b.lv || 1) >= 2)) return 's_req_hs_vs2'; if (jugend() < 6) return 's_req_hs_jug'; return ''; }
-  if (tp === 'campusfl') { if (window.FLAECHE && FLAECHE.liste('campus').length) return ''; if (!s.flags.free && kapitel() < 3) return 's_req_kap3'; if (s.people.length < 200) return 's_req_pop200';
+  if (tp === 'campusfl') { if (window.FLAECHE && FLAECHE.liste('campus').length) return ''; if (!s.flags.free && kapitel() < 3) return 's_req_kap3'; if (window.LEITER && LEITER.an()) { if (LEITER.popZu(tp)) return LEITER.lock(tp); } /* 69-LEITER */ else if (s.people.length < 200) return 's_req_pop200';
     if (!s.b.some(b => !b.closed && (isHS(b) || (isVS(b) && (b.gymAlt || (b.lv || 1) >= 3))))) return 's_req_cp_hs'; return ''; }
   return null; }
 function upLock(b) { if (isHS(b) && (b.lv || 1) === 3 && S().people.length < 130) return 's_req_pop130'; return ''; }

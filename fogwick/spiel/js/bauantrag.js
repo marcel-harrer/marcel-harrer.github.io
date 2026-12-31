@@ -191,7 +191,7 @@ const gebiet = (x, y) => { try { const a = W.GEBIET && W.GEBIET.areaAt(x, y); re
 function questT() { try { const q = W.STORY && W.STORY.current; if (!q) return []; return Object.values(q).filter(v => typeof v === 'string'); } catch (e) { return []; } }
 function ladenTypen() {
   const Sm = SIM(), s = S(), qt = questT(), pop = s.people.length, out = [];
-  for (const t in Sm.BDEF) { const d = Sm.BDEF[t]; if (!d.lease || (d.tier || 0) > (W.WIRT ? W.WIRT.tierMax() : 0) /* 32-WIRT2: viele ohne Arbeit → auch Stufe-1-Läden */ || !LADEN_CAT.includes(d.cat) || d.decor || d.flat || d.fl || d.paint || d.cap || d.rights || d.fixed || d.hidden) continue;
+  for (const t in Sm.BDEF) { const d = Sm.BDEF[t]; if (!d.lease || (d.tierA || d.tier || 0) /* 69-LEITER: frühere Stufe-1-Läden */ > (W.WIRT ? W.WIRT.tierMax() : 0) /* 32-WIRT2: viele ohne Arbeit → auch Stufe-1-Läden */ || !LADEN_CAT.includes(d.cat) || d.decor || d.flat || d.fl || d.paint || d.cap || d.rights || d.fixed || d.hidden) continue;
     if (Sm.reqLock(t) || (d.tier || 0) > (s.stage || 0) || qt.includes(t)) continue; const n = anzahl(t); if (n && n >= Math.max(1, Math.floor(pop / (W.WIRT ? W.WIRT.ladenJe() : 40)))) continue;   /* 32-WIRT: Deckel lockern, wenn viele Arbeit suchen */ out.push(t); }
   return out;
 }
