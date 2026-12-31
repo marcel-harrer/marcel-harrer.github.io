@@ -1,7 +1,7 @@
-// leiter69.js – 69-LEITER: Freischaltungen über die Einwohnerzahl (Plan: Fable, „Freischalten Konzept.md“).
+// leiter69.js – 69-LEITER: Freischaltungen über die Einwohnerzahl · 70-FEIER: Kärtchen, Tagebuch, Gazette (Plan: Fable, „Freischalten Konzept.md“).
 // Es zählt der höchste je erreichte Stand (S.fs.max). Was einmal frei ist, bleibt frei; „braucht vorher“ gilt, sobald das Gebäude einmal stand.
 // Muss nach sim.js und allen Gebäude-Dateien, aber VOR ui.js laden (ui.js startet das Spiel).
-// Spielstand: S.fs = { v, max, frei: [Typen], da: [schon gebaute Voraussetzungen], ziel: 'Typ' } · alles: 1 = Welt ohne Leiter (Kreativmodus, gemeinsame Welten von früher).
+// Spielstand: S.fs = { v, max, frei: [Typen], da: [schon gebaute Voraussetzungen], ziel: 'Typ', k: wartende Karte, z: Gazette } · alles: 1 = Welt ohne Leiter (Kreativmodus, gemeinsame Welten von früher).
 // Sperr-Schlüssel 's_fs_<Typ>' stehen als Getter in I18N: jede Stelle, die t(SIM.reqLock(tp)) zeigt, bekommt denselben Satz aus dieser Datei.
 // Haken: sim.js (reqLock, boot, Wünsche), ui.js, baumenu.js, ui-skin.js, schulen.js, bauantrag.js, zusammen.js, kreativ.js, brett.js, story.js, dev.js.
 (() => {
@@ -89,7 +89,7 @@ function altFrei(t) {   // genau die Regeln von vorher (sim.js reqLock + Stufe)
   if (t === 'stadtbus') return (+s.flags.kapitel || 1) >= 3 || !!s.flags.free; if (!n) return true;
   return !(n.quest && window.STORY && !s.flags.free && !s.story.done[n.quest]) && !(n.kids && s.people.filter(p => p.age < 14).length < n.kids && !steht(t)) && !(n.b && !steht(n.b)) && !(n.pop && s.people.length < n.pop && !steht(t)); }
 function boot(s, fresh) {   // aus sim.js boot(), ganz am Ende
-  bub(); if (!s) return; if (gast()) { s.fs = { v: 1, alles: 1 }; return; } const geld = KR() && KREATIV.geld;
+  bub(); karteWeg(false); if (!s) return; if (gast()) { s.fs = { v: 1, alles: 1 }; return; } const geld = KR() && KREATIV.geld;
   if (!s.fs || typeof s.fs !== 'object' || !(s.fs.alles || (Array.isArray(s.fs.frei) && Array.isArray(s.fs.da)))) {
     if (KR() && !(fresh && geld)) s.fs = { v: 1, alles: 1 };   // Kreativmodus und Welten von früher: alles bleibt frei
     else if (fresh) s.fs = { v: 1, max: 0, frei: [], da: [] };
@@ -101,12 +101,12 @@ function brief() { const z = naechstes(), p = z && z.t ? { b: name(z.t) } : null
 // ---------- 4. Takt: was ist neu frei? ----------
 const REIHE = () => { const o = new Set(); for (const c of (window.G && G.CATS) || []) for (const t of c.items) o.add(t); return o; };   // was im Baumenü steht
 function pruefe(still) {
-  const s = S(), F = s && s.fs; if (!an() || !window.SIM) return; const n = s.people.length; if (n > F.max) F.max = n;
+  const s = S(), F = s && s.fs; if (!an() || !window.SIM) return; const n = s.people.length, vor = F.max; if (n > F.max) F.max = n;
   for (const t of BRAUCH) if (!F.da.includes(t) && steht(t)) F.da.push(t);
   const neu = [], im = REIHE(); for (const t of FOLGE) { if (F.frei.includes(t)) continue; const d = BD()[t]; if (!d || !d.need || !d.need.fs) continue; const quest = T[t].q && story();
     if (questZu(t) || (!quest && popZu(t)) || bZu(t) || kidsZu(t) || SIM.reqLock(t)) continue; F.frei.push(t); if (!quest && im.has(t) && !d.hidden) neu.push(t); }
-  if (neu.length) { safe(() => { if (ui.open === 'build') ui.buildRefresh(true); }); if (!still) feier(neu); } }
-let feier = () => { };
+  if (neu.length) { safe(() => { if (ui.open === 'build') ui.buildRefresh(true); }); if (!still) feier(neu, vor); } }
+let feier = () => { };   // 70-FEIER, unten
 // ---------- 5. Was kommt als Nächstes? ----------
 function naechstes() {   // { t, mehr, pop, von, liste } · { t, a } (nur noch die Voraussetzung fehlt) · { ms } Meilenstein
   const s = S(); if (!an()) return s ? meilen() : null; const m = hoch(), im = REIHE(), of = FOLGE.filter(t => !s.fs.frei.includes(t) && im.has(t) && BD()[t] && !BD()[t].hidden && !questZu(t));
@@ -162,10 +162,52 @@ function html() {   // feste erste Zeile im Aufgaben-Fenster (ui.js goals)
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#sheet .fs-zeile [data-fs]'); if (!b) return; e.stopPropagation(); safe(() => window.SND && SND.play('klick')); const t = b.closest('.fs-zeile').dataset.fst; if (b.dataset.fs === 'los') { merke(t); const bd = document.querySelector('#sheet .body'), y = bd ? bd.scrollTop : 0; ui.goals(); const b2 = document.querySelector('#sheet .body'); if (b2) b2.scrollTop = y; } else auf(t); }, true);
 function auf(t) { safe(() => ui.close()); setTimeout(() => safe(() => ui.buildZeig(t)), 40); }
 const sternHtml = t => { const z = S().fs.ziel === t; return '<button class="ghost star zl' + (z ? ' an' : '') + '" id="bmziel">' + (z ? '★ ' : '☆ ') + esc(tx(z ? TX.anz.meinZielAus : TX.anz.meinZielAn)) + '</button>'; };   // baumenu.js: Stern bei gesperrten Gebäuden
-const API = window.LEITER = { T, SCHRITTE, STUFEN, TX, tx, name, lock, zu, an, satz, warum, fortschritt, boot, pruefe, naechstes, stand, ziel, merke, zeige, html, mal, auf, sternHtml, popZu: t => an() && !S().fs.frei.includes(t) && popZu(t),
+// ==================== 70-FEIER: ein Kärtchen, das wartet · Zeile im Tagebuch · Fogwick Gazette am nächsten Morgen ====================
+// S.fs.k = { t: [Typen], b: Voraussetzung } wartet auf Ruhe (nichts in der Hand, kein Fenster, kein Dialog, kein Film) · S.fs.z = Meldung für die Gazette
+const FTX = {
+  feier: { titel: L('Neu im Baumenü', 'New in the build menu'), titelStufe: L('Fogwick ist jetzt {s}', 'Fogwick is now a {s}'), grundPop: L('{n} Leute nennen Fogwick ihr Zuhause.', '{n} people call Fogwick home.'), grundBau: L('Dein Bau macht es möglich: {a}.', 'Your own building made this possible: {a}.'), liste1: L('Jetzt baubar: {b}', 'Now available: {b}'), liste2: L('Jetzt baubar: {b} und {c}', 'Now available: {b} and {c}'), liste3: L('Jetzt baubar: {b}, {c} und {d}', 'Now available: {b}, {c} and {d}'), mehr: L('und {n} weitere', 'and {n} more'), knopf: L('Ansehen', 'Show me'), spaeter: L('Später', 'Later'), chronik: L('Tag {t}: {b} freigeschaltet ({n} Einwohner)', 'Day {t}: {b} unlocked ({n} residents)') },
+  pop: [L('{n} Einwohner! Im Rathaus spricht man schon von {b}.', '{n} residents! Word at the town hall is: {b} next.'), L('Fogwick wächst auf {n} Köpfe. Platz für {b} wäre jetzt da.', 'Fogwick grows to {n} souls. There is room for {b} now.'), L('Die Gazette zählt nach: {n}. Wer baut {b}?', 'The Gazette counted twice: {n}. Who will build {b}?')],
+  stufe: L('Es ist amtlich: Fogwick ist {s}. Das Ortsschild bekommt frische Farbe.', 'It is official: Fogwick is a {s}. The town sign gets a fresh coat of paint.'),
+};
+const KARTE_MS = 6000; let kEl = null, kSeit = 0, kZeit = 0, ruheS = 0, finger = 0, fingerT = -1e9;
+for (const ev of ['pointerdown', 'pointerup', 'pointercancel']) addEventListener(ev, e => { finger = ev === 'pointerdown' && !(kEl && kEl.contains(e.target)) ? 1 : 0; fingerT = performance.now(); }, true);
+const inHand = () => !!(G.ghost || G.tool || SIM.movingB), ruhig = () => !document.hidden && !finger && performance.now() - fingerT > 700 && !inHand() && !ui.open && !G.dialogOpen && !(window.STORY && STORY.showing) && !(window.REGIE && REGIE.busy) && !(G.cine && G.cine.on) && !(window.FOTO && FOTO.on) && !(S().flags || {}).arrival
+  && !document.querySelector('#kdlg,#sfb-panel,.fd-card,#zb-decke,#eof.on,#ldr,#tippwahl') && !document.body.classList.contains('kregie') && !document.body.classList.contains('dlg-open');
+const kopf = l => l.slice().sort((a, b) => T[b].pop - T[a].pop || FOLGE.indexOf(a) - FOLGE.indexOf(b)).filter((t, i, A) => !LEISE.includes(t) || A.every(x => LEISE.includes(x)));   // höchster Schritt zuerst, ohne Beiwerk
+const stufeZu = l => { const i = Math.max(-1, ...l.map(t => STUFEN.findIndex(x => x.pop === T[t].pop && x.pop > 0))); return i > 0 && safe(() => ORTAUF.ziel() > i, false) ? i : 0; };   // nur, wenn Fogwick die Ortsstufe wirklich hat
+feier = (neu, vor) => { const s = S(), F = s.fs, gr = t => T[t].b && T[t].pop <= vor ? T[t].b : BD()[t].req === 'baeckerei' ? 'baeckerei' : '', b = neu.every(gr) ? gr(neu[0]) : ''; if (F.k) { F.k.t.push(...neu.filter(t => !F.k.t.includes(t))); if (!b) F.k.b = ''; } else F.k = { t: neu.slice(), b };
+  if (KR()) return; const K = kopf(neu); if (!K.length) return; F.z = { t: K[0], n: s.people.length, d: s.day, st: stufeZu(neu) }; safe(() => { const L0 = Array.isArray(s.tagebuch) ? s.tagebuch : (s.tagebuch = []); L0.push({ k: 'FS.' + s.people.length + '.' + K.join('-'), d: s.day, c: +s.flags.kapitel || 1 }); }); };
+const aufz = (l, max, sp) => l.length <= max ? l.map(t => name(t, sp)).join(', ') : l.slice(0, max - 1).map(t => name(t, sp)).join(', ') + ' ' + tx(FTX.feier.mehr, { n: l.length - max + 1 }, sp);
+function karteBau() {
+  const F = S().fs, l = kopf(F.k.t), st = stufeZu(F.k.t), n = l.length, N = l.slice(0, 3).map(t => name(t)), li = n === 1 ? ['liste1', { b: N[0] }] : n === 2 ? ['liste2', { b: N[0], c: N[1] }] : n === 3 ? ['liste3', { b: N[0], c: N[1], d: N[2] }] : ['liste1', { b: aufz(l, 3) }];
+  const e = document.createElement('div'); e.id = 'fs-karte'; e.setAttribute('role', 'status'); e.dataset.t = l.join(' '); const sn = tx(STUFEN[st].n), stern = '<img class="fs-st" src="' + safe(() => SKIN.iconUrl('star').url, '') + '" alt="">';
+  e.innerHTML = '<div class="fs-bild"><img src="' + safe(() => ui._bm.thumb(l[0]), '') + '" alt=""><em>' + esc(tx({ de: 'NEU', en: 'NEW' })) + '</em>' + stern + stern + stern + '</div><div class="fs-tx"><small>' + esc(st ? tx(FTX.feier.titelStufe, { s: spr() === 'en' ? sn.toLowerCase() : sn }) : tx(FTX.feier.titel)) + '</small><b>' + esc(name(l[0])) + '</b><p>' + esc(F.k.b ? tx(FTX.feier.grundBau, { a: name(F.k.b) }) : tx(FTX.feier.grundPop, { n: S().people.length })) + '</p>' + (n > 1 ? '<p class="li">' + esc(tx(FTX.feier[li[0]], li[1])) + '</p>' : '') + '</div><button type="button" class="fs-ok">' + esc(tx(FTX.feier.knopf)) + '</button><button type="button" class="fs-zu" aria-label="' + esc(tx(FTX.feier.spaeter)) + '" title="' + esc(tx(FTX.feier.spaeter)) + '">×</button>';
+  const im = e.querySelector('.fs-bild>img'), fit = () => { const w = im.naturalWidth, h = im.naturalHeight; if (!w) return; const B = innerWidth >= 900 && innerHeight >= 560 ? 132 : 84, k = Math.max(1, Math.floor(Math.min(B / w, B * 0.85 / h))); im.style.width = w * k + 'px'; im.style.height = h * k + 'px'; }; im.onload = fit; if (im.complete) fit();
+  for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'wheel']) e.addEventListener(ev, x => x.stopPropagation(), { passive: true });
+  e.addEventListener('click', x => { x.stopPropagation(); const b = x.target.closest('button'); if (!b) return; safe(() => window.SND && SND.play('klick')); const t = l[0]; karteWeg(true); if (b.classList.contains('fs-ok')) auf(t); }); return e; }
+function karteWeg(fertig) { if (kEl) { const e = kEl; kEl = null; e.classList.add('aus'); setTimeout(() => e.remove(), fertig ? 260 : 0); } if (fertig && an()) S().fs.k = null; ruheS = 0; }
+const kLage = e => { e.classList.remove('eng'); const ys = h => reihe_(innerHeight - h - 8, 56, -8), xs = w => [8, (innerWidth - w) / 2, innerWidth - w - 8]; if (legen(e, xs, ys)) return true; e.classList.add('eng'); return legen(e, xs, ys); };
+function karteTakt() {
+  if (!an() || !window.ui || !G.BDEF) { if (kEl) karteWeg(false); return; } const F = S().fs, now = performance.now();
+  if (F.k && !(F.k.t = (F.k.t || []).filter(t => T[t])).length) F.k = null;
+  if (kEl) { if (!F.k || inHand() || ui.open || $('kdlg') || G.dialogOpen || document.body.classList.contains('kregie')) return karteWeg(kZeit > 3000 || !F.k); const da_ = kLage(kEl); kEl.style.visibility = da_ ? '' : 'hidden'; if (da_ && !document.hidden) kZeit += Math.min(400, now - kSeit); kSeit = now; if (kZeit >= KARTE_MS) karteWeg(true); return; }   // Lesezeit zählt nur, solange sie zu sehen ist
+  if (!F.k) return; if (!ruhig()) { ruheS = 0; return; } if (!ruheS) ruheS = now; if (now - ruheS < 1200) return;
+  bub(); const e = karteBau(); e.style.visibility = 'hidden'; document.body.appendChild(e); if (!kLage(e)) { e.remove(); ruheS = now; return; } e.style.visibility = ''; kEl = e; kZeit = 0; kSeit = now; API.zahl++; safe(() => window.SND && SND.play('aufgabe')); }
+function gazette() { const s = S(), F = s && s.fs, z = F && F.z; if (!z || KR() || !(s.day > z.d) || s.time * 24 < 7) return; F.z = null; if (!T[z.t]) return; const m = l => 'Fogwick Gazette: ' + (z.st ? tx(FTX.stufe, { s: l === 'en' ? STUFEN[z.st].n.en.toLowerCase() : STUFEN[z.st].n.de }, l) : tx(FTX.pop[z.n % FTX.pop.length], { n: z.n, b: name(z.t, l) }, l)); safe(() => NEWS.add({ k: 'leiter_gz', cat: 'meldung', ic: 'fest', col: 'blau', t: { de: m('de'), en: m('en') } })); }
+function tagebuch(k) { const p = String(k).split('.'), l = (p[2] || '').split('-').filter(t => T[t]); if (!l.length) return null; const z = tx(FTX.feier.chronik, { t: '', b: aufz(l, 4), n: p[1] }).replace(/^[^:]*:\s*/, ''); return { blocks: [{ who: '', lines: [z] }], kurz: z, kurzX: z, who: '' }; }   // Tag steht im Tagebuch schon daneben
+css.textContent += `#fs-karte{position:fixed;z-index:19;${PAP};border-color:#b8741a;border-radius:11px;box-sizing:border-box;width:min(348px,calc(100vw - 16px));padding:9px 10px 10px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 11px;align-items:center;font-family:inherit;text-align:left;animation:fsRein .35s ease-out}
+#fs-karte.aus{opacity:0;transform:translateY(8px);transition:opacity .22s,transform .22s;pointer-events:none}@keyframes fsRein{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+#fs-karte .fs-bild{position:relative;align-self:center;display:flex;align-items:center;justify-content:center;min-width:76px;min-height:66px;padding:5px;background:#6a9a55;border:2px solid #4a2a12;border-radius:7px;box-shadow:inset 0 0 0 2px #86b56c}#fs-karte .fs-bild>img{image-rendering:pixelated;display:block}#fs-karte .fs-bild em{position:absolute;left:-7px;top:-6px;padding:1px 7px;font-style:normal;font-size:12px;line-height:1.25;background:#e8485a;color:#fff;border-radius:3px;box-shadow:0 2px 0 #7a1a1a}
+#fs-karte .fs-bild .fs-st{position:absolute;width:13px;height:13px;image-rendering:pixelated;opacity:0;animation:fsStern 1.5s ease-out .3s 2}#fs-karte .fs-st:nth-of-type(2){right:-6px;top:-7px}#fs-karte .fs-st:nth-of-type(3){right:4px;bottom:-6px;animation-delay:.65s}#fs-karte .fs-st:nth-of-type(4){left:-7px;bottom:8px;animation-delay:1s}@keyframes fsStern{0%{opacity:0;transform:scale(.3)}35%{opacity:1;transform:scale(1.25)}100%{opacity:0;transform:scale(.8) translateY(-7px)}}
+#fs-karte .fs-tx{min-width:0;padding-right:26px}#fs-karte small{display:block;font-size:13px;line-height:1.15;color:#8a4a10}#fs-karte b{display:block;font-weight:400;font-size:20px;line-height:1.1;color:#7a3d10;overflow-wrap:anywhere}#fs-karte p{margin:3px 0 0;font-size:14px;line-height:1.2}#fs-karte p.li{color:#6b4a24;font-size:13px}
+#fs-karte .fs-ok{grid-column:1/-1;min-height:42px;margin-top:4px;padding:2px 12px;font-family:inherit;font-size:17px;color:#3a2410;background:linear-gradient(#ffd98a,#eab04a);border:2px solid #8a5228;border-radius:8px;cursor:pointer}#fs-karte .fs-zu{position:absolute;right:5px;top:5px;width:34px;min-height:34px;padding:0;font-family:inherit;font-size:20px;line-height:1;color:#6b3a12;background:none;border:0;box-shadow:none;cursor:pointer}
+#fs-karte.eng{width:min(300px,calc(100vw - 16px));grid-template-columns:auto minmax(0,1fr) auto;padding:5px 7px;gap:2px 8px}#fs-karte.eng .fs-bild{min-width:52px;min-height:44px;padding:2px}#fs-karte.eng .fs-bild>img{max-width:60px;max-height:44px;object-fit:contain}#fs-karte.eng p{display:none}#fs-karte.eng .fs-tx{padding-right:0}#fs-karte.eng b{font-size:16px}#fs-karte.eng .fs-ok{grid-column:auto;margin:0;min-height:40px;font-size:15px}#fs-karte.eng .fs-zu{display:none}
+@media (max-height:520px){#fs-karte{width:min(392px,calc(100vw - 16px));grid-template-columns:auto minmax(0,1fr) auto}#fs-karte .fs-ok{grid-column:auto;margin:24px 0 0;align-self:end}}
+@media (prefers-reduced-motion:reduce){#fs-karte,#fs-karte .fs-st{animation:none}}`;
+const API = window.LEITER = { zahl: 0, tagebuch, get karte() { return kEl; }, _ruhig: () => ruhig(), T, SCHRITTE, STUFEN, TX, tx, name, lock, zu, an, satz, warum, fortschritt, boot, pruefe, naechstes, stand, ziel, merke, zeige, html, mal, auf, sternHtml, popZu: t => an() && !S().fs.frei.includes(t) && popZu(t),
   hoch(n) { if (an() && Number.isInteger(n) && n > S().fs.max && n < 1e5) S().fs.max = n; }, sprung(n) { if (an()) { S().fs.max = Math.max(S().fs.max, n); pruefe(true); } },   // hoch: Stand vom Gastgeber · sprung: Test-Menü (Kapitel übersprungen)
-  paket: p => FOLGE.filter(t => T[t].pop === p && BD()[t] && !BD()[t].hidden), meilenstein: n => SCHRITTE.find(v => v > n), set _feier(f) { feier = f; }, regeln, ALT };
+  paket: p => FOLGE.filter(t => T[t].pop === p && BD()[t] && !BD()[t].hidden), meilenstein: n => SCHRITTE.find(v => v > n), regeln, ALT };
 regeln();
-setInterval(() => { if (!S()) return; safe(() => { pruefe(); mal(); }); }, 600);
+setInterval(() => { if (!S()) return; safe(() => { pruefe(); mal(); gazette(); }); }, 600); setInterval(() => { if (S()) safe(karteTakt); }, 250);
 addEventListener('resize', bub);
 })();

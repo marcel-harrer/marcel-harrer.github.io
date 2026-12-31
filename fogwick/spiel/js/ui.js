@@ -993,7 +993,7 @@ window.ui = {
   },
   // ---------- 31-KARTE: Stufe C „Tagebuch“ – alles zum Nachlesen, neueste oben, nach Kapitel ----------
   tagebuch() {
-    kflCss(); const L = safe(() => STORY.tagebuch ? STORY.tagebuch() : [], []) || [], kz = x => { x = String(x || ''); if (x.length <= 90) return x; const c = x.slice(0, 89), k = c.lastIndexOf(' '); return (k > 50 ? c.slice(0, k) : c) + ' …'; }, so = L.slice(0, 3).reverse().map(e => kz(e.kurz)).filter(Boolean);   // „Was bisher geschah“: die letzten 3 Kurz-Sätze, je höchstens 90 Zeichen
+    kflCss(); const L = safe(() => STORY.tagebuch ? STORY.tagebuch() : [], []) || [], kz = x => { x = String(x || ''); if (x.length <= 90) return x; const c = x.slice(0, 89), k = c.lastIndexOf(' '); return (k > 50 ? c.slice(0, k) : c) + ' …'; }, so = L.filter(e => !/^FS/.test(e.k)) /* 70-FEIER: nur Geschichte */.slice(0, 3).reverse().map(e => kz(e.kurz)).filter(Boolean);   // „Was bisher geschah“: die letzten 3 Kurz-Sätze, je höchstens 90 Zeichen
     let h = '<h2>' + esc(T('k_tb')) + '</h2><div class="body ktb">';
     if (!L.length) h += '<p class="mut">' + esc(T('k_tbLeer')) + '</p>';
     else { h += '<div class="ktb-so"><small>' + esc(T('k_tbSo')) + '</small><p>' + esc(so.join(' ')) + '</p></div>'; let kap = null;

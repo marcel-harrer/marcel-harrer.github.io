@@ -26,7 +26,7 @@
   // ---------- MELD: Stufen A/B/C, Faden, Tageskopf (Meldungen-Konzept 0.26) ----------
   // A = wichtig (Karte, „Offen“), B = interessant (eigene Zeile, Glocken-Zahl), C = Hintergrund (nur Zahl im Tageskopf)
   const QUIET = /^(s_rain|w_rain|s_dawn|s_lamp_|s_abend_spaet|s_festTime|s_q_done|heute$|x:)/;   // nie eine Zeile im Stapel (w_rain = gleicher Text wie s_rain!)
-  const B_K = /^(sl\d|fam_|entm_|entn|s_pachtNeu$|s_fa_ok$|s_fa_bought$|s_wishDone$|s_wb_done$|nebelpost$|s_stageUp$|rep_neu_|bilanz$)/;   /* LW3-8: bilanz = Monatsbilanz-Zeile (story.js) */
+  const B_K = /^(sl\d|fam_|entm_|entn|s_pachtNeu$|s_fa_ok$|s_fa_bought$|s_wishDone$|s_wb_done$|nebelpost$|s_stageUp$|rep_neu_|bilanz$|leiter_gz$)/;   /* LW3-8: bilanz = Monatsbilanz-Zeile (story.js) */
   const PPL = /^(sl\d|fam_|tal_|wl_|s_n_verknallt|s_unfall|entm_|entn)/;
   const ROWS_A = 12, ROWS_C = 16, DAYS_ROWS = 3, DAYS_HEAD = 7;
   let pinC = [], pinT = -1e9, pinRe = null;

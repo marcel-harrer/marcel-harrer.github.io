@@ -17,7 +17,8 @@ const T = {
   toast: L('Neue Ortsstufe: {s}! Das Ortsschild wartet auf frische Farbe – tippe drauf, wenn du magst.', 'New town level: {s}! The town sign is waiting for fresh paint – tap it whenever you like.'),
   hin: L('Streichen', 'Paint it'),
   kurz: L('Neue Ortsstufe „{s}“ – frische Farbe fürs Schild am Ortseingang.', 'New town level “{s}” – fresh paint for the sign at the entrance.'),
-  moment: L('Frische Farbe, {name} – so sieht eine {s} aus!', 'Fresh paint, {name} – that is what a {s} looks like!'),
+  moment: L('Frische Farbe – so sieht eine {s} aus!', 'Fresh paint – that is what a {s} looks like!'),
+  rosie: L('Das hast du geschafft, {name}. Nicht ich, nicht das Land. Du.', 'You did this, {name}. Not me, not the county. You.'),   // 70-FEIER
   fertig: L('Neues Ortsschild: {s} · +2 Ansehen', 'New town sign: {s} · +2 renown'),
   still: L('Das Ortsschild wurde über Nacht frisch gestrichen: {s}.', 'The town sign got a fresh coat of paint overnight: {s}.'),
   knopf: L('Ortsschild erneuern', 'Renew the town sign'),
@@ -164,7 +165,7 @@ function starten() {
   const aus = () => { if (M.lauf === R && !R.fertig) ende(); };   // Regie übersprungen: sofort fertig streichen
   if (window.REGIE && REGIE.enabled && G.cine) {
     const z = Math.min(3.9, Math.max(G.cine.get().z, 3.4));   // knapp unter der Nah-Detail-Schwelle (nahdetail.js: ab 4) – sonst läge die feine Ebene über dem Moment
-    const ok = REGIE.play([['camTo', mx, my - 10, z, 1.4], ['call', los], ['text', { de: T.moment.de.replace('{s}', NAMEN[zu].de), en: T.moment.en.replace('{s}', NAMEN[zu].en.toLowerCase()) }, 3.2], ['wait', 0.25], ['call', ende], ['wait', 1], ['back', 1.2]], { live: 1, done: aus });
+    const ok = REGIE.play([['camTo', mx, my - 10, z, 1.4], ['call', los], ['text', { de: T.moment.de.replace('{s}', NAMEN[zu].de), en: T.moment.en.replace('{s}', NAMEN[zu].en.toLowerCase()) }, 3.2], ['wait', 0.25], ['call', ende], ['wait', 1], ['text', T.rosie, 3.2] /* 70-FEIER */, ['back', 1.2]], { live: 1, done: aus });
     if (!ok) { M.lauf = null; neuBacken(); return false; }
   } else { los(); setTimeout(ende, R.dauer + 100); }
   return true;

@@ -477,7 +477,7 @@ function stufeMoment() {
   const o = ortMitte(), z = Math.min(6, Math.max(G.cine.get().z + 1.2, 4)), ham = h => { try { window.TONMOMENT && TONMOMENT.spiel('hammer', { hoch: h }); } catch (e) { /* egal */ } }, funken = n => { for (let i = 0; i < n; i++) SIM.addP('spark', o[0] + (Math.random() - 0.5) * 40, o[1] - 8 + (Math.random() - 0.5) * 16, { z: 10 + Math.random() * 20, vx: (Math.random() - 0.5) * 50, vy: (Math.random() - 0.5) * 20, vz: 20 + Math.random() * 40, life: 1, col: ['#ffd27a', '#ffefc2', '#ffffff'][i % 3] }); };
   const ok = REGIE.request('stufe1', () => [['camTo', o[0], o[1] - 6, z, 2], ['call', () => ham(0)], ['wait', 0.35], ['call', () => ham(1)], ['text', K1.finale.stufe[0], 2.8],
     ['call', () => { ham(2); try { window.ORTSSCHILD && ORTSSCHILD.setze(); } catch (e) { /* egal */ } funken(26); try { window.TONMOMENT && TONMOMENT.spiel('fanfare'); } catch (e) { /* egal */ } window.SND && SND.jingle && SND.jingle('kapitel', 'aufgabe'); }],
-    ['text', K1.finale.stufe[1], 3], ['call', () => { if (!albumHas('k1_4')) albumFoto('k1_4', o[0], o[1], tx(K1.album.s4).replace('{p}', G.S.people.length), 'marke', true); window.ALBUM && ALBUM.klick(); }], ['wait', 0.8], ['back', 2]], { done: fertig });
+    ['text', K1.finale.stufe[1], 3], ['text', { de: 'Das hast du geschafft, {name}. Nicht ich, nicht das Land. Du.', en: 'You did this, {name}. Not me, not the county. You.' }, 3] /* 70-FEIER */, ['call', () => { if (!albumHas('k1_4')) albumFoto('k1_4', o[0], o[1], tx(K1.album.s4).replace('{p}', G.S.people.length), 'marke', true); window.ALBUM && ALBUM.klick(); }], ['wait', 0.8], ['back', 2]], { done: fertig });
   if (!ok) fertig(); else setTimeout(() => { if (F.mtStufe === 1) fertig(); }, 70000);   // Regie-Wunsch verfällt nach 60 s → trotzdem weiter
 }
 function paket() {
@@ -605,7 +605,7 @@ const STORY = window.STORY = {
 function kurzOf(q, f) { const v = q && q.kurz && q.kurz[f]; return v ? clean(tx(v)) : undefined; }
 const clean = s0 => fill(String(s0 || '')).replace(/\{\w+\}/g, '').replace(/\s{2,}/g, ' ').trim();
 function tbRes(key) { try {
-  const p = String(key).split('.'), A = p[0]; let src = null, par = null, f = p[p.length - 1], wer = R;
+  const p = String(key).split('.'), A = p[0]; if (A === 'FS') return window.LEITER ? LEITER.tagebuch(key) : null;   /* 70-FEIER: Freischaltung */ let src = null, par = null, f = p[p.length - 1], wer = R;
   if (A === 'K1' && p[1] === 'WM') { par = WM; src = WM[f]; if (/^(told|waiting|thanks)$/.test(f)) wer = 'wilma'; }
   else if (A === 'K1') { par = quests.find(q => q.id === p[1]); src = par && par[f]; }
   else if (/^K[23]F?$/.test(A)) { const T = A[1] === '2' ? window.K2TXT : window.K3TXT, box = T && (A.length > 2 ? T.FALL : T.Q); par = box && box[p[1]]; src = par; for (const x of p.slice(2)) src = src && src[x]; }
