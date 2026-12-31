@@ -19,6 +19,7 @@
 <canvas id="stage" aria-hidden="true"></canvas>
 
 <div id="hud">
+  <button id="bPost" class="chip ico-only" type="button" hidden><i data-ico="brief"></i></button><!-- 68-POST -->
   <button id="bMus" class="chip tog2" type="button" role="switch"><i data-ico="note"></i><span class="tl"></span></button>
   <button id="bSnd" class="chip tog2" type="button" role="switch"><i data-ico="spk"></i><span class="tl"></span></button>
   <button id="bLang" class="chip" type="button"></button>
@@ -124,6 +125,12 @@
   <div id="ntInhalt"></div>
 </section>
 
+<section id="pPost" class="panel" role="dialog" aria-modal="true" aria-labelledby="hPost" hidden><!-- 68-POST: Inhalt aus post.js -->
+  <button class="x" type="button" data-close><i data-ico="x"></i></button>
+  <h2 id="hPost"></h2>
+  <div id="poInhalt"></div>
+</section>
+
 <section id="pSet" class="panel" role="dialog" aria-modal="true" aria-labelledby="hSet" hidden>
   <button class="x" type="button" data-close><i data-ico="x"></i></button>
   <h2 id="hSet" data-i="settings"></h2>
@@ -196,6 +203,7 @@
 <script src="freunde.js?v=12311420"></script><!-- 40-FREUNDE -->
 <script src="onlinetab.js?v=12311420"></script><!-- 63-ONLINETAB: nach freunde.js -->
 <script src="lobby.js?v=12311420"></script><!-- 64-LOBBY: nach onlinetab.js -->
+<script src="post.js?v=12311420"></script><!-- 68-POST: nach lobby.js -->
 <script src="melde.js?v=12311420"></script><!-- 56: Melde-Knopf für Tester -->
 </body>
 </html>

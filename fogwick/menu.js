@@ -88,6 +88,7 @@ const ICO = {
   gear: ['....ccc....', '.c..ccc..c.', '.ccccccccc.', '..ccc.ccc..', 'ccc.....ccc', 'ccc.....ccc', 'ccc.....ccc', '..ccc.ccc..', '.ccccccccc.', '.c..ccc..c.', '....ccc....'],
   prof: ['...rrrrr...', '..rrrrrrr..', '..rwwwwwr..', '..rwbwbwr..', '...wwwww...', '...wwpww...', '....www....', '..ggggggg..', '.ggggggggg.', '.gggwwwggg.', '.ggggggggg.'],
   netz: ['...lllll...', '..llggglll.', '.llggggllll', 'lllggglllgl', 'llllgglllgg', 'lllllgllggg', 'lgglllllggg', 'lggglllllgg', '.lggglllll.', '..lgglllll.', '...lllll...'],   /* 63-ONLINETAB */
+  brief: ['...........', '...........', 'ccccccccccc', 'cdcccccccdc', 'ccdcccccdcc', 'cccdcccdccc', 'ccccdrdcccc', 'cccccrccccc', 'ccccccccccc', 'ccccccccccc', '...........'],   /* 68-POST */
   heart: ['...........', '.ppp...ppp.', 'ppppp.ppppp', 'ppppppppppp', 'ppppppppppp', '.ppppppppp.', '..ppppppp..', '...ppppp...', '....ppp....', '.....p.....', '...........'],
   note: ['.....cccc..', '.....c..cc.', '.....c...c.', '.....c.....', '.....c.....', '.....c.....', '..cccc.....', '.ccccc.....', '.cccc......', '..cc.......', '...........'],
   spk: ['.....c.....', '....cc..c..', '...ccc...c.', 'ccccc..c.c.', 'ccccc...c.c', 'ccccc...c.c', 'ccccc..c.c.', '...ccc...c.', '....cc..c..', '.....c.....', '...........'],
@@ -195,7 +196,7 @@ MH.FS = FS; MH.T = T; MH.TX = TX;
 // ---------- Sprache anwenden ----------
 function applyLang() {
   try { kreaMal(); } catch (e) { /* 34-KREATIV: beim allerersten Aufruf noch nicht bereit */ }
-  try { window.ONLINE && ONLINE.sprache(); window.FREUNDE && FREUNDE.sprache(); /* 40-FREUNDE */ window.ONLINETAB && ONLINETAB.sprache(); /* 63-ONLINETAB */ } catch (e) { /* 38-ONLINE */ }
+  try { window.ONLINE && ONLINE.sprache(); window.FREUNDE && FREUNDE.sprache(); /* 40-FREUNDE */ window.ONLINETAB && ONLINETAB.sprache(); /* 63-ONLINETAB */ window.POST && window.POST.sprache(); /* 68-POST */ } catch (e) { /* 38-ONLINE */ }
   de.lang = LANG; document.querySelectorAll('[data-i]').forEach(el => { el.textContent = T(el.dataset.i); });
   $('bLang').textContent = T('langName'); $('bLang').setAttribute('aria-label', T('language')); $('loadTxt').textContent = T('loading');
   document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
@@ -280,7 +281,7 @@ window.addEventListener('message', async e => {
 // ---------- Start ----------
 function refreshSave() {
   if (!slotHas(ACT)) { const f = firstUsed(); if (f) setAct(f); }   // letzte Stadt gelöscht → nächste vorhandene weiterspielen
-  const has = slotHas(ACT) || q.has('save'), any = !!firstUsed(); $('bCont').hidden = !has; $('bCities').hidden = !any && !(window.ONLINE && ONLINE.an()); /* 38-ONLINE */ $('saveWarn').hidden = true; { const p = !!window.ONLINE && ONLINE.an(); $('bProf').hidden = !p; const nt = !!window.ONLINETAB && ONLINETAB.sichtbar(), n = 3 + has + !$('bCities').hidden + p + nt; /* 63-ONLINETAB */ $('bNetz').hidden = !nt; $('menu').classList.toggle('sechs', n >= 6); $('menu').classList.toggle('sieben', n >= 7); } /* 41-PROFIL */ kreaMal(); $('bNew').classList.toggle('pri', !has); paintIcons($('menu')); }
+  const has = slotHas(ACT) || q.has('save'), any = !!firstUsed(); $('bCont').hidden = !has; $('bCities').hidden = !any && !(window.ONLINE && ONLINE.an()); /* 38-ONLINE */ $('saveWarn').hidden = true; { const p = !!window.ONLINE && ONLINE.an(); $('bProf').hidden = !p; const nt = !!window.ONLINETAB && ONLINETAB.sichtbar(), n = 3 + has + !$('bCities').hidden + p + nt; /* 63-ONLINETAB */ $('bNetz').hidden = !nt; $('menu').classList.toggle('sechs', n >= 6); $('menu').classList.toggle('sieben', n >= 7); } /* 41-PROFIL */ kreaMal(); $('bNew').classList.toggle('pri', !has); paintIcons($('menu')); window.POST && window.POST.punkte(); /* 68-POST */ }
 
 // ---------- Städte: 4 Spielstand-Plätze (Platz 1 = bisheriger Spielstand fogwick_v1, Platz 2–4 = fogwick_v1_s2 … s4; Spiel: spiel/js/slots.js) ----------
 const NS = 4, K_SLOT = 'fogwick_slot', K_META = 'fogwick_slots';
