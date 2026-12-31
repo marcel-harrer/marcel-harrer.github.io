@@ -22,8 +22,8 @@
       de: ['Mühlbach', 'Ein Bach schlängelt sich durchs Tal im Südosten. Viel Platz für eine große Stadt.'],
       en: ['Mill Brook', 'A brook winds through the south-east valley. Lots of room for a big town.'] },
     { id: 'huegel', x0: 43, y0: 1, x1: 62, y1: 7, cost: 9000, special: 1, sign: [50, 7], tree: 0.3, kind: ['rock', 'pine', 'rock', 'dead'], lock: 2,
-      de: ['Hügel mit Sternwarte', 'Oben auf dem Hügel steht eine alte Sternwarte. Was dort nachts leuchtet? Öffnet sich in Kapitel 2.'],
-      en: ['Observatory Hill', 'An old observatory stands on the hilltop. What glows up there at night? Opens in chapter 2.'] },
+      de: ['Hügel mit Sternwarte', 'Oben auf dem Hügel steht eine alte Sternwarte. Was dort nachts leuchtet?'],
+      en: ['Observatory Hill', 'An old observatory stands on the hilltop. What glows up there at night?'] },
     // ---- erweiterte Karte (80×56): Osten und Süden ----
     { id: 'fels', x0: 63, y0: 1, x1: 78, y1: 14, cost: 3000, sign: [64, 13], tree: 0.28, kind: ['rock', 'pine', 'rock', 'bush'],
       de: ['Felsenhang', 'Steiniger Hang über der Ostfeld-Straße. Robust gebaut, mit weitem Blick.'], en: ['Rocky Slope', 'A stony slope above the east road. Built sturdy, with a wide view.'] },

@@ -2890,6 +2890,7 @@ const SIMAPI = window.SIM = { zf, preisVon, fame, /* 71-ERTRAG */ _heimFrist: ()
   T, MW, MH, RINGS, TER, BDEF, TPD, DAY_SEC, pairDay: {}, talkN: 0, MTYPE: {}, HTYPE: {}, CAVE: null,
   get S() { return S; }, get terrain() { return terrain; }, get objs() { return objs; }, get occ() { return occ; }, get occVer() { return occVer; },
   get heroes() { return []; }, get shots() { return []; }, get parts() { return parts; }, get clockT() { return clockT; }, get bubbles() { return bubbles; }, get wilma() { return wilma; }, get followId() { return followId; },
+  get freiWohn() { return freeUnits().length; },   /* 69-LEITER: Rat „Leute warten auf eine Wohnung“ */
   get fogK() { /* 34-KREATIV */ if (KRA() && KREATIV.nebel() != null) return KREATIV.nebel(); const k = clamp(1.45 - S.herz / 100 * 1.25, 0.2, 1.4); return window.K3FIN ? K3FIN.fogK(k) : k; /* K3-P7: Nebel-Hebel */ }, set side(v) { SIDE = v; pathCache.clear(); }, setzeLeute, freieWohnungen: () => batch(freeUnits), /* 34-KREATIV */
   pDirty, resOf, jobOf, batch,   // TEMPO
   _weg: p => leaveTown([p], 'fort', true), betriebeVon, betriebMax, konzernWunsch, konzernNews, konzernTag, besitzPflege, eigenWare, firmaGratis, firmaKann: b => firmaKann(b), /* 55 */ chefSetzen, chefWeg, chefAnteil, chefLohn: p => Math.round(wageOf(p)), chefVoll: b => !!BDEF[b.t].lvs && !nextLv(b), chefPartner: b => (KOMBO_P[b.t] || []).filter(t => !komboOf(b).includes(t)), /* 53 */ selbstPacht, selbstStrasse, selbstOrt, selbstUmzug, /* 51 */ bauaFertig, bauaPacht,   // BAUANTRAG

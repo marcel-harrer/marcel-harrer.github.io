@@ -122,11 +122,14 @@ function zeile(t, mehr) {   // „Noch 12 Einwohner bis Pizzeria“
   if (p) return tx(mehr ? TX.anz.popMehr : n === 1 ? TX.anz.pop1 : TX.anz.pop, { n, b, m: mehr }) + plus(t); const k = lock(t) || safe(() => SIM.reqLock(t), ''); return b + (k ? ': ' + safe(() => window.t(k), '') : ''); }
 const ziel = () => { const t = an() && S().fs.ziel; return t && T[t] && BD()[t] && !S().fs.frei.includes(t) ? t : ''; };
 function merke(t) { if (!an() || !T[t]) return; S().fs.ziel = S().fs.ziel === t ? '' : t; sig = ''; mal(); safe(() => G.save()); }
+// Hängt das Wachsen nur an Wohnungen? Dann sagt die Anzeige genau das, statt „Danach: …“
+const wartet = () => { const q = S().queue || []; if (q.length < 3 || safe(() => SIM.freiWohn, 1)) return 0; return q.reduce((a, x) => a + ((x.members && x.members.length) || 1), 0); };
+function rat() { const n = wartet(); return n ? tx(L('{n} Leute warten auf eine Wohnung. Bau ein Haus!', '{n} people are waiting for a home. Build a house!'), { n }) : ''; }
 function stand() {   // eine Rechnung für Balken, Satz und Aufgaben-Fenster
   const s = S(); if (!s || gast() || (KR() && !KREATIV.geld)) return null; const n = s.people.length, k = v => Math.max(0, Math.min(1, v)), z = ziel(), N = naechstes(); if (!N) return null; const nTx = N.t ? zeile(N.t, N.mehr) : N.fz ? N.fz.t : tx(TX.anz.meilenstein, { n: N.ms });
   const nK = N.pop ? k((n - N.von) / (N.pop - N.von)) : N.a ? 1 : N.fz ? k(N.fz.cur / N.fz.max) : k((n - N.von) / 50);
-  if (z) return { ziel: 1, t: z, s: zeile(z), k: k(n / T[z].pop), unter: nTx };
-  return { t: N.t || '', s: nTx, k: nK, unter: N.pop ? offenB(N.t) || danach(N.pop) : '', alles: !N.t && an() }; }
+  if (z) return { ziel: 1, t: z, s: zeile(z), k: k(n / T[z].pop), unter: rat() || nTx };
+  return { t: N.t || '', s: nTx, k: nK, unter: rat() || (N.pop ? offenB(N.t) || danach(N.pop) : ''), alles: !N.t && an() }; }
 // ---------- 6. Anzeige: Balken an der Einwohnerzahl, Satz beim Antippen, Zeile im Aufgaben-Fenster ----------
 const PAP = 'background:linear-gradient(#f7e8c4,#f1dcab);border:3px solid #8a5228;color:#3a2410;box-shadow:0 0 0 2px #5a3010,inset 0 2px 0 #fff6dc,0 4px 0 1px rgba(45,22,6,.4)';
 const css = document.createElement('style'); css.textContent = `#hband .seg.fs-seg{position:relative;align-self:stretch;cursor:pointer}
@@ -158,7 +161,7 @@ function zeige() { const st = stand(), p = $('hpop'); if (!st || !p) return fals
   const t0 = performance.now(), of = ui.open; safe(() => window.SND && SND.play('klick')); bubT = setInterval(() => { if (performance.now() - t0 > 4000 || ui.open !== of || $('kdlg')) bub(); else l(false); }, 200); return true; }
 function html() {   // feste erste Zeile im Aufgaben-Fenster (ui.js goals)
   const st = stand(); if (!st) return ''; const bild = st.t ? '<button type="button" class="fs-b" data-fs="auf" aria-label="' + esc(name(st.t)) + '"><img src="' + safe(() => ui._bm.thumb(st.t), '') + '" alt=""></button>' : '<span class="fs-b st"><img src="' + safe(() => SKIN.iconUrl('person').url, '') + '" alt="" style="width:26px"></span>';
-  return '<div class="fs-zeile' + (st.ziel ? ' z' : '') + '" data-fst="' + esc(st.t) + '">' + bild + '<small><span>' + esc(tx(st.ziel ? TX.anz.meinZiel : TX.anz.zeileTitel)) + '</span>' + (st.ziel ? '<button type="button" class="fs-x" data-fs="los">' + esc(tx(TX.anz.meinZielAus)) + '</button>' : '') + '</small><b>' + esc(st.s) + '</b><span class="fs-bar"><i style="width:' + Math.round(st.k * 100) + '%"></i></span><span class="d">' + esc(st.alles ? tx(TX.anz.alles) : st.unter || '') + '</span></div>'; }
+  return '<div class="fs-zeile' + (st.ziel ? ' z' : '') + '" data-fst="' + esc(st.t) + '">' + bild + '<small><span>' + esc(tx(st.ziel ? TX.anz.meinZiel : TX.anz.zeileTitel)) + '</span>' + (st.ziel ? '<button type="button" class="fs-x" data-fs="los">' + esc(tx(TX.anz.meinZielAus)) + '</button>' : '') + '</small><b>' + esc(st.s) + '</b><span class="fs-bar"><i style="width:' + Math.round(st.k * 100) + '%"></i></span><span class="d">' + esc(st.alles && !st.unter ? tx(TX.anz.alles) : st.unter || '') + '</span></div>'; }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#sheet .fs-zeile [data-fs]'); if (!b) return; e.stopPropagation(); safe(() => window.SND && SND.play('klick')); const t = b.closest('.fs-zeile').dataset.fst; if (b.dataset.fs === 'los') { merke(t); const bd = document.querySelector('#sheet .body'), y = bd ? bd.scrollTop : 0; ui.goals(); const b2 = document.querySelector('#sheet .body'); if (b2) b2.scrollTop = y; } else auf(t); }, true);
 function auf(t) { safe(() => ui.close()); setTimeout(() => safe(() => ui.buildZeig(t)), 40); }
 const sternHtml = t => { const z = S().fs.ziel === t; return '<button class="ghost star zl' + (z ? ' an' : '') + '" id="bmziel">' + (z ? '★ ' : '☆ ') + esc(tx(z ? TX.anz.meinZielAus : TX.anz.meinZielAn)) + '</button>'; };   // baumenu.js: Stern bei gesperrten Gebäuden

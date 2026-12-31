@@ -457,8 +457,8 @@
     }
     // 3) Funkel-Ring nach dem Richten
     for (const k of fx) { const a = Math.max(0, 1 - k.t / CFG.fertigFx); if (a <= 0) continue; const [sx, sy] = toScreen(k.x, k.y, k.z), X = sx - cx, Y = sy - cy, R = 5 + k.t * 12; ctx.globalAlpha = a; ctx.fillStyle = '#fff3b0'; for (let i = 0; i < 24; i++) { const q = i / 24 * Math.PI * 2; ctx.fillRect(Math.round(X + Math.cos(q) * R), Math.round(Y + Math.sin(q) * R * 0.5), 1, 1); } ctx.globalAlpha = 1; }
-    // 4) Schilder (Plaketten wie die Gedankenblasen), mit Fortschritt
-    for (const d of r.list) {
+    // 4) Schilder (Plaketten wie die Gedankenblasen), mit Fortschritt; in Filmen und Regie-Momenten nicht
+    if (!(root.REGIE && root.REGIE.busy)) for (const d of r.list) {
       const [px, py, pz] = zielPos(d), [sx, sy] = toScreen(px, py, pz), w = wagen.find(x => x.id === d.id && x.phase !== 'heim'), ring = w ? (w.phase === 'arbeit' ? 'gruen' : 'blau') : wartetDienst(d) ? 'blau' : 'gelb';
       const P = A.schild(w ? (w.phase === 'arbeit' ? 'schluessel' : 'wagen') : wartetDienst(d) ? 'wagen' : SCH[d.k].pict, ring), bob = ring === 'gelb' ? Math.round(Math.sin(tk * 2.4 + d.id) * 1.2) : 0;
       const X = Math.round(sx - cx - 8), Y = Math.round(sy - cy - 21 + bob); d._sx = sx; d._sy = sy; if (!vis(X, Y, 20)) continue;
@@ -473,7 +473,7 @@
   const dienstCache = S => { const t = performance.now(); if (t - dcT > 500) { dcT = t; dcL = dienste(S); } return dcL; };
   // mittlere Zoomstufe: nur die Schilder, in Bildschirm-Pixeln (doppelt groß, damit man sie sieht und trifft)
   function drawOv(ctx, toScreen, cam, SCALE, sw, sh, dark, tk) {
-    lastOv = performance.now(); const A = ART(), r = st(); if (!A || !r) return; const q = 2;
+    lastOv = performance.now(); const A = ART(), r = st(); if (!A || !r || (root.REGIE && root.REGIE.busy)) return; const q = 2;
     ctx.save(); ctx.imageSmoothingEnabled = false;
     for (const d of r.list) { const [px, py, pz] = zielPos(d), [sx, sy] = toScreen(px, py, pz), X = (sx - cam.x) * SCALE, Y = (sy - cam.y) * SCALE; if (X < -40 || Y < -40 || X > sw + 40 || Y > sh + 40) continue;
       const w = wagen.find(x => x.id === d.id && x.phase !== 'heim'), ring = w ? (w.phase === 'arbeit' ? 'gruen' : 'blau') : wartetDienst(d) ? 'blau' : 'gelb', P = A.schild(w ? (w.phase === 'arbeit' ? 'schluessel' : 'wagen') : ring === 'blau' ? 'wagen' : SCH[d.k].pict, ring);
