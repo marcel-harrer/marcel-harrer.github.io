@@ -107,6 +107,7 @@ button.card:disabled{filter:brightness(.6)}
 .krund:not(.da):not(#bPause) canvas{opacity:.62}
 .krund .klade{position:absolute;inset:10%;border-radius:50%;pointer-events:none}
 .krund>b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 1em/1 var(--font-serif);letter-spacing:0;color:#f3e6c6;-webkit-text-stroke:4px #0d0b0c;paint-order:stroke fill;pointer-events:none}
+.krund.laeuft::before{content:'';position:absolute;inset:-6%;border-radius:50%;border:4px solid #f2a33c;box-shadow:0 0 0 2px #0d0b0c,inset 0 0 0 2px #0d0b0c;pointer-events:none}
 .krund .kname{position:absolute;left:50%;top:calc(100% + 1px);transform:translateX(-50%);white-space:nowrap;font:700 13px/15px var(--font-serif);letter-spacing:.02em;text-transform:none;color:#eadfc0;-webkit-text-stroke:3px #0d0b0c;paint-order:stroke fill;pointer-events:none}
 .krund.puls::after{content:'';position:absolute;inset:2%;border-radius:50%;border:3px solid #e39a45;animation:kpuls .35s ease-out both;pointer-events:none}
 @keyframes kpuls{to{transform:scale(1.28);opacity:0}}
@@ -4942,7 +4943,7 @@ const CFG={
  /* Stellschrauben */
  tune:{hp:1,wave:1.45,xp:.5,boss:1.2,dmg:1.4,side:.11,grave:.07,shield:.3,calm:.6,melee:5,spawn:2.2,waveMin:30,waveMax:44,next:.8,cap:150,waves:4},
  heroes:{
-  wren:{dash:{name:'Vault',len:4,t:.4,cd:4},name:'Wren',line:'Thornwood Huntress',hp:135,speed:165,r:10,armor:0,klass:'R',main:'bow',form:'bow',skill:{id:'volley',name:'Volley',cd:12,check:300},keep:160,home:'thornwood'},
+  wren:{dash:{name:'Vault',len:4,t:.4,cd:4},name:'Wren',line:'Thornwood Huntress',hp:135,speed:165,r:10,armor:0,klass:'R',main:'bow',form:'bow',skill:{id:'volley',name:'Triple Shot',cd:12,dur:8,check:300},keep:160,home:'thornwood'},
   kaz:{dash:{name:'Chain Pull',len:5,t:.3,cd:5},name:'Kaz',line:'Ashlander Chain Dancer',hp:115,speed:155,r:10,armor:0,klass:'D',main:'chain',form:'chain',skill:{id:'whirlwind',name:'Whirlwind',cd:11,check:150},keep:120,home:'cinder'},
   bram:{dash:{name:'Shield Rush',len:3,t:.35,cd:5},name:'Bram',line:'Knight of Stonehall',hp:118,speed:142,r:11,armor:2,klass:'M',main:'sword',form:'sword',skill:{id:'slam',name:'Shield Slam',cd:12,check:115},keep:40,home:'crypt'}
  },
@@ -5569,7 +5570,7 @@ Thornwood Huntress|Jägerin von Thornwood
 Ashlander Chain Dancer|Kettentänzer der Aschlande
 Knight of Stonehall|Ritter von Stonehall
 Elven Longbow|Elfenbogen
-Volley|Salve
+Triple Shot|Dreifachschuss
 Chain Blades|Klingenketten
 Whirlwind|Wirbel
 He forged his chains from his own shackles. The Ashlanders bow to no king, least of all a hollow one.|Seine Ketten schmiedete er aus den eigenen Fesseln. Die Aschländer knien vor keinem König, schon gar keinem hohlen.
@@ -5947,15 +5948,15 @@ SPIRIT WOLF|GEISTERWOLF
 Spirit Wolf|Geisterwolf
 A spirit wolf fights at your side|Ein Geisterwolf kämpft an deiner Seite
 Quick Draw|Schneller Zug
-Volley recharges 2s faster|Salve lädt 2 s schneller
-Wide Rain|Breiter Regen
-Volley covers a larger area|Salve deckt mehr Fläche
+Triple Shot recharges 2s faster|Dreifachschuss lädt 2 s schneller
+Steady Hands|Ruhige Hand
+Triple Shot lasts 2s longer|Dreifachschuss hält 2 s länger
 Eager|Ungeduld
-Volley triggers on 3 enemies, 2s faster again|Salve ab 3 Feinden, nochmal 2 s schneller
-Heavy Rain|Schwerer Regen
-Volley deals 50% more damage|Salve: 50% mehr Schaden
+Triple Shot triggers on 3 enemies, 2s faster again|Dreifachschuss ab 3 Feinden, nochmal 2 s schneller
+Heavy Heads|Schwere Spitzen
+The two side arrows deal 50% more damage|Die zwei Seitenpfeile: 50% mehr Schaden
 ARROW STORM|PFEILSTURM
-Volley becomes a storm cloud that hunts enemies for 5s|Salve wird zur Wolke, die 5 s lang jagt
+Triple Shot fires three arrows in all four directions|Dreifachschuss: je drei Pfeile in alle vier Richtungen
 BLOODTHORN|BLUTDORN
 Rooted enemies bleed three times as hard. When one dies, the roots leap to enemies nearby|Verwurzelte bluten dreifach. Stirbt einer, springen die Wurzeln weiter
 Hot Iron|Heißes Eisen
@@ -6353,7 +6354,7 @@ function makePlayer(i,o){
   room:-1,olv:clamp(o.olv|0,1,20),abil:{},dash:{cd:0,max:c.dash.cd,t:0,dx:0,dy:0,hit:null,len:c.dash.len,charges:1,maxN:1,re:0},dashBuff:false,castB:false,budgetT:0,flame:0,dead:false,gone:false,cloak:0,tp:0,remote:null,input:{dx:0,dy:0},flow:null,flowB:null,flowT:0,fireT:9,recent:[],kills:0,swing:0,shots:0,wrath:false,god:false,reviveT:0,rested:false,shrined:false,damage:{},offId:null,forge:cleanForge(o.forge),camx:0,camy:0};
  /* Haende: [Haupthand, Nebenhand]; Zweihaender belegt beide. weapons[0] ist die Hauptwaffe, offId eine spaetere zweite */
  /* Plaetze ueber dem Dash-Knopf: B = Eid-Faehigkeit (selbsttaetig, darf frueher gezuendet werden); A folgt mit L5 */
- Object.defineProperty(p,'slots',{get(){return{B:{name:c.skill.name,cd:p.skill.cd,max:p.skill.max,ready:p.skill.cd<=0&&!p.down}};}});
+ Object.defineProperty(p,'slots',{get(){return{B:{name:c.skill.name,cd:p.skill.active>0?0:p.skill.cd,max:p.skill.max,active:p.skill.active||0,ready:p.skill.cd<=0&&!p.down}};}});
  Object.defineProperty(p,'active',{get(){return p.weapons[0]||null;}});
  /* Griff (nur Bram): great = Zweihaender, twin = zwei Einhaender, sonst guard = Einhaender und Schild */
  Object.defineProperty(p,'grip',{get(){return p.hero!=='bram'?null:p.offId?'twin':CFG.weapons[p.mainForm]&&CFG.weapons[p.mainForm].hand==='two'?'great':'guard';}});
@@ -8197,7 +8198,7 @@ function branch(hero,prefix,br,dir,nodes){
 branch('wren','w_','root','NW',[['Clinging Vines','Arrows slow enemies by 25%'],['Long Reach','+20 bow range'],['Strangle','Slowed enemies take 15% more damage'],['Deep Roots','Slow is 40% and lasts longer'],['ROOTSHOT','Every 3rd arrow is a thorn spear: roots burst from the ground, hold enemies and tear at them']]);
 branch('wren','w_','blood','NE',[['Barbed Heads','Arrows make enemies bleed'],['Through and Through','Arrows pierce 1 more enemy'],['Open Wounds','Bleed is stronger. Twice the blood'],['Blood Price','Heal 1 HP every 10 kills'],['BLOOD ARROWS','Arrows pierce everything. Enemies that die bleeding burst and spread the bleed']]);
 branch('wren','w_','beast','SE',[['Falcon','A falcon strikes an enemy in range every 5s'],['Sharp Talons','The falcon strikes every 3.5s'],['Marked Prey','Falcon hits stun and mark: +20% damage taken'],['Twin Hunters','Two falcon strikes at once'],['SPIRIT WOLF','A spirit wolf fights at your side']]);
-branch('wren','w_','volley','SW',[['Quick Draw','Volley recharges 2s faster'],['Wide Rain','Volley covers a larger area'],['Eager','Volley triggers on 3 enemies, 2s faster again'],['Heavy Rain','Volley deals 50% more damage'],['ARROW STORM','Volley becomes a storm cloud that hunts enemies for 5s']]);
+branch('wren','w_','volley','SW',[['Quick Draw','Triple Shot recharges 2s faster'],['Steady Hands','Triple Shot lasts 2s longer'],['Eager','Triple Shot triggers on 3 enemies, 2s faster again'],['Heavy Heads','The two side arrows deal 50% more damage'],['ARROW STORM','Triple Shot fires three arrows in all four directions']]);
 branch('kaz','k_','fire','NW',[['Hot Iron','Lashes set enemies on fire'],['Wildfire','Burning enemies spread fire when they die'],['White Heat','Burn is stronger'],['Long Chain','+20 chain range'],['BURNING CHAINS','Every lash leaves a line of fire on the ground']]);
 branch('kaz','k_','hook','NE',[['Barbs','Lashes drag enemies toward you'],['Whiplash','Dragged enemies are stunned briefly'],['Easy Meat','+25% damage to stunned enemies'],['Overreach','Every 4th lash reaches much farther'],['MEAT HOOK','Every 3rd lash hooks the farthest enemy and rips everything on the line to your feet']]);
 branch('kaz','k_','reap','SE',[['Bloodthirst','Heal 1 HP every 8 kills'],['Frenzy','Kills make you stronger: up to +30% damage'],['Blood Rush','Frenzy also makes you faster'],['Glutton','Heal 1 HP every 5 kills'],['REAPER','Every 12th kill erupts in a nova of blood']]);
@@ -9686,7 +9687,7 @@ function kitFrage(parent,text,ja,nein,fnJa,gefahr,fnNein){
 const KIT_BILD={
  'Shield Slam':z=>{for(const a of[-2.75,-2.2,-.95,-.4])z.st(32+Math.cos(a)*23,34+Math.sin(a)*23,32+Math.cos(a)*31,34+Math.sin(a)*31,5,'#e39a45');
   z.f('M32 11C39 15 46 16.500 51 16.500 51.500 36 46 48.500 32 56 18 48.500 12.500 36 13 16.500 18 16.500 25 15 32 11Z','#7d8288');z.f('M32 16.500C37 19.500 42 21 46.500 21.300 46.200 35.500 42 44.700 32 50.500Z','#33486f',1);z.f('M32 16.500C27 19.500 22 21 17.500 21.300 17.800 35.500 22 44.700 32 50.500Z','#4d679c',1);z.f('M24 26H28V29H30V26H34V29H36V26H40V32H38V42H26V32H24Z','#d8c8a0',1);z.l('M16.500 20.500C22 20 27 18.500 31 16','rgba(255,250,235,.7)',1.8);},
- Volley:z=>{for(const a of[-.42,.42,0]){z.g.save();z.g.translate(32,60);z.g.rotate(a);z.l('M0-10V-40','#0d0b0c',6.500);z.l('M0-10V-40','#9a6c40',2.800);z.f('M0-55 6.500-39 0-42-6.500-39Z','#c4c8ce');z.f('M0-17 6-11V-3L0-8-6-3V-11Z',a?'#4f6a45':'#a9c46a');z.g.restore();}},
+ 'Triple Shot':z=>{for(const a of[-.42,.42,0]){z.g.save();z.g.translate(32,60);z.g.rotate(a);z.l('M0-10V-40','#0d0b0c',6.500);z.l('M0-10V-40','#9a6c40',2.800);z.f('M0-55 6.500-39 0-42-6.500-39Z','#c4c8ce');z.f('M0-17 6-11V-3L0-8-6-3V-11Z',a?'#4f6a45':'#a9c46a');z.g.restore();}},
  Whirlwind:z=>{z.l('M32 32C36 25 45 30 42 39 37 50 19 47 17 33 15 17 33 8 47 17','#0d0b0c',9);z.l('M32 32C36 25 45 30 42 39 37 50 19 47 17 33 15 17 33 8 47 17','#8a4f2c',5);z.l('M32 32C36 25 45 30 42 39 37 50 19 47 17 33 15 17 33 8 47 17','#d9a07a',1.600,[2,4.500]);z.f('M42 9 59 15 52 32C51 24 48 19 41 17Z','#c4c8ce');z.l('M45 11.500 56 16','#f4efe2',1.600);z.f('M10 47 22 49 13 58Z','#c4c8ce');},
  'Shield Rush':z=>{for(const[y,l]of[[20,15],[31,20],[42,13]])z.st(4,y,4+l,y,5,'#d8c8a0');
   z.f('M27 7H45L44 31C49 35 57 36 59 42V51H26C24 42 26 33 28 27Z','#5c6067');z.f('M28 8.500H35L33.500 33 31 49H27.500C26 42 28 33 29.500 27Z','#8d9197',1);z.l('M28 17H44.500M28 25H44M31 34 44 31.500M39 37.500 49 35.500','#0d0b0c',2.200);z.f('M25 50H60V56H25Z','#54402c');z.f('M25 7H47V12H25Z','#8a6a3a');z.l('M46 40C50 40.500 54 41.500 56.500 44','rgba(255,250,235,.65)',1.700);},
@@ -10515,7 +10516,7 @@ function boot(){
 
 /* ================= Titel, Burg, Helden, Ausrüstung, Tor-Wahl ================= */
 const UI_HERO={
- wren:{name:'Wren',line:'Thornwood Huntress',hp:85,spd:4,rng:4,weapon:'Elven Longbow',skill:'Volley',mark:'➶',col:'#4f7a3a',
+ wren:{name:'Wren',line:'Thornwood Huntress',hp:85,spd:4,rng:4,weapon:'Elven Longbow',skill:'Triple Shot',mark:'➶',col:'#4f7a3a',
   story:'The Thornwood does not forgive. Neither does she. The Crown burned her grove; she counts her arrows by its dead.'},
  kaz:{name:'Kaz',line:'Ashlander Chain Dancer',hp:105,spd:3,rng:2,weapon:'Chain Blades',skill:'Whirlwind',mark:'✺',col:'#a4482a',
   story:'He forged his chains from his own shackles. The Ashlanders bow to no king, least of all a hollow one.'},
@@ -11409,7 +11410,7 @@ function ctlFrame(){
  const p=G&&G.players[VIEW.me];if(!p)return;
  const show=(id,o)=>{const b=byId(id);if(b)kitRundStand(b,o&&o.cd||0,o&&o.max||0);};
  show('bDash',p.dash);
- for(const s of['A','B']){const o=p.slots&&p.slots[s],b=byId('bSlot'+s);if(!b)continue;const d=o?'':'none';if(b.style.display!==d)b.style.display=d;if(o){kitRundBild(b,o.name);ctlName(b,o.name);show('bSlot'+s,o);}}
+ for(const s of['A','B']){const o=p.slots&&p.slots[s],b=byId('bSlot'+s);if(!b)continue;const d=o?'':'none';if(b.style.display!==d)b.style.display=d;if(o){kitRundBild(b,o.name);ctlName(b,o.name);b.classList.toggle('laeuft',o.active>0);show('bSlot'+s,o);}}
 }
 /* ---------- Ton steht, sobald die Seite verdeckt ist (jede Szene) ---------- */
 function ctlSilence(){if(typeof uiAC!=='undefined'&&uiAC&&uiAC.state!=='closed'){if(document.hidden){try{uiAC.suspend();}catch(e){}}else uiAudio();}}
@@ -12402,7 +12403,9 @@ const FIRE={
    else if(w.legendary)b=a+(i-(n-1)/2)*.12;
    else{ox=-Math.sin(a)*(i-(n-1)/2)*10;oy=Math.cos(a)*(i-(n-1)/2)*10;}
    if(solidAt(p.x+ox,p.y+oy,1))ox=oy=0;
-   shot({kind:'arrow',p:p.i,x:p.x+ox,y:p.y+oy,vx:Math.cos(b)*v,vy:Math.sin(b)*v,life:ball?2:(s.rng*rangeMul(p)+40)/v,d:s.d,pierce,r:5,ball,kb:ball?s.kbShot:0,wid:w.id,death:'pierce',gold:w.legendary,thorn:thorn&&i===((n-1)>>1),main});
+   const pfeil=(b,d,th)=>shot({kind:'arrow',p:p.i,x:p.x+ox,y:p.y+oy,vx:Math.cos(b)*v,vy:Math.sin(b)*v,life:ball?2:(s.rng*rangeMul(p)+40)/v,d,pierce,r:5,ball,kb:ball?s.kbShot:0,wid:w.id,death:'pierce',gold:w.legendary,thorn:th,main});
+   const drei=main&&!ball&&p.hero==='wren'&&p.skill.active>0,sd=s.d*(has(p,'w_volley4')?1.5:1);
+   for(let q=0;q<(drei&&has(p,'w_volleyK')?4:1);q++){const c=b+q*Math.PI/2;pfeil(c,s.d,thorn&&!q&&i===((n-1)>>1));if(drei&&i===((n-1)>>1)){pfeil(c-.22,sd,false);pfeil(c+.22,sd,false);}}
   }
   fired(p,w,a,t.x,t.y,{thorn,form:main?p.mainForm:w.id,smoke:!!ball});emit('sfx',{id:ball?'ballista':'arrow',p:p.i});if(ball)emit('shake',{px:4,p:p.i});
  },
@@ -12604,6 +12607,7 @@ function updateZones(dt){
 
 /* ---------- Eid-Faehigkeiten: nur bei >=4 Feinden (oder Elite/Boss) im Pruefkreis ---------- */
 function updateOath(p,dt){
+ if(p.hero==='wren'&&p.skill.active>0){p.skill.active=p.down?0:Math.max(0,p.skill.active-dt);if(p.skill.active>0)return;}
  if(p.skill.cd>0)p.skill.cd=Math.max(0,p.skill.cd-dt);
  if(p.skill.cd>0||p.down)return;
  const c=CFG.heroes[p.hero].skill,S=p.abil.slam;
@@ -12615,9 +12619,8 @@ function updateOath(p,dt){
  if(c.id==='volley'){
   const t=pickTarget(p.x,p.y,300,'dense')||(p.castB?{x:p.x+Math.cos(p.aim)*120,y:p.y+Math.sin(p.aim)*120}:null);if(!t)return;
   if(has(p,'w_volley1'))cd-=2;if(has(p,'w_volley3'))cd-=2;
-  const d=10*(has(p,'w_volley4')?1.5:1),r=90+(has(p,'w_volley2')?25:0);
-  if(has(p,'w_volleyK'))G.zones.push({kind:'storm',x:t.x,y:t.y,r:r+10,t:0,life:5,tick:.3,seek:0,d:d*1.2,owner:p.i});
-  else G.zones.push({kind:'rain',x:t.x,y:t.y,r,t:0,life:1.5,delay:.5,tick:0,d,owner:p.i});
+  /* Dreifachschuss (Marcel 15:34): 8 s lang jeder Schuss mit drei Pfeilen; die Abklingzeit laeuft erst danach */
+  p.skill.active=c.dur+(has(p,'w_volley2')?2:0);
  }else if(c.id==='whirlwind'){
   if(has(p,'k_whirl1'))cd-=2;
   const fuse=has(p,'k_fuse_fs'),r=150+(has(p,'k_whirl2')?25:0)+(fuse?40:0);
@@ -12780,19 +12783,28 @@ function comboFire(p,w,df,s,t,a){
  if(G.t>(w.until||0)+1.2)w.step=0;
  const i=(w.step||0)%C.length;let st=C[i];w.step=i+1;
  if(w.level>=3&&st.l3)st=Object.assign({},st,st.l3);if(w.level>=5&&st.l5)st=Object.assign({},st,st.l5);
+ /* Eidbaum: Bogen, doppelter dritter Hieb, Rundumhieb gelten auch fuer die Dreier-Folge */
+ const spin=comboBaum(p,w,st);if(spin)st=spin;
  const spd=s.cd/base.cd*cdMul(p),rm=s.rng/base.rng*rangeMul(p),dm=s.d/base.d;
  const bash=st.bash&&p.grip==='guard'?st.bash:null;
  const dur=st.dur*spd,end=dur+(bash?bash.dur*spd:0)+(st.fin?df.pause*spd:0);
  const ang=a+(st.off?st.off*(G.r()<.5?-1:1):0);
  w.cd=end;w.until=G.t+end;w.pend={t:st.wind*spd,a:ang,st,rm,dm,bash,i};
  const reach=(st.shape==='slam'?st.at+st.r:st.r)*rm;
- fired(p,w,ang,t.x,t.y,{r:reach,arc:(st.arc||360)*Math.PI/180,form:p.mainForm,step:i,back:!!st.back,fin:!!st.fin,dur,wind:st.wind*spd});
+ fired(p,w,ang,t.x,t.y,{r:reach,arc:(st.arc||360)*Math.PI/180,form:p.mainForm,step:i,back:!!st.back,fin:!!st.fin,spin:!!st.spin,dur,wind:st.wind*spd});
+}
+function comboBaum(p,w,st){
+ if(!isMain(p,w)||p.hero!=='bram')return null;const c1=has(p,'b_cleave1'),c4=has(p,'b_cleave4'),x2=st.fin&&has(p,'b_cleave3'),K=st.fin&&has(p,'b_cleaveK');if(!(c1||x2||K))return null;
+ const n=Object.assign({},st);if(x2)n.d*=2;
+ if(st.shape==='slam'){const f=c4?1.2:1.1;if(c1){n.r*=f;if(n.ring)n.ring*=f;}if(K)n.spin=true;}
+ else{if(c4)n.arc=Math.max(n.arc,200);else if(c1)n.arc=Math.min(360,n.arc+30);if(K){n.spin=true;n.arc=360;n.r+=25;n.kb=Math.max(n.kb||0,120);}}
+ return n;
 }
 function comboStrike(p,w,q){
  const st=q.st,a=q.a,kind=st.kind==='shock'||st.shape==='slam'?'crush':'slash';
  const main=isMain(p,w)&&p.hero==='bram';if(main)p.swing++;
- const up=main&&isUpswing(p),caught=[];
- const hit=(e,d,death,kb,force,stun)=>{if(e.dead||e.rise<.5||e.invul||!los(p.x,p.y,e.x,e.y))return;if(stun)addStun(e,stun);if(up)caught.push(e);
+ const up=main&&isUpswing(p),caught=[],glut=main&&has(p,'b_flame1')?(has(p,'b_flame4')?9:5):0;
+ const hit=(e,d,death,kb,force,stun)=>{if(e.dead||e.rise<.5||e.invul||!los(p.x,p.y,e.x,e.y))return;if(glut)addBurn(e,glut,2,p.i);if(stun)addStun(e,stun);if(up)caught.push(e);
   damageEnemy(e,d,{p:p.i,wid:w.id,form:p.mainForm,combo:true,fin:!!st.fin,death:up?'crush':death,kb:up?0:kb,kx:e.x-p.x,ky:e.y-p.y,force:up?400:force||0});};
  let cx=p.x,cy=p.y;
  const strike=()=>{
@@ -12816,6 +12828,9 @@ function comboStrike(p,w,q){
   for(const e of list){const dx=e.x-p.x,dy=e.y-p.y,l=Math.hypot(dx,dy)||1;if(angDiff(Math.atan2(dy,dx),a)<=B.arc*Math.PI/360+Math.asin(Math.min(1,e.r/l)))hit(e,B.d*q.dm,'crush',B.kb,0,0);}
   emit('bash',{p:p.i,x:p.x,y:p.y,a});emit('sfx',{id:'block',p:p.i});}
  if(main)swingAbilities(p,a,main,up?caught:null);
+ if(st.spin&&st.shape==='slam')arcHit(p,a,TAU,(st.at+st.r)*q.rm,st.d*q.dm*.6,w.id,120,'crush',glut?e=>addBurn(e,glut,2,p.i):null);
+ if(main&&has(p,'b_flameK'))fireWave(p,a,st.d*q.dm*.6);
+ if(st.spin&&has(p,'b_fuse_is'))for(let i=0;i<8;i++)fireWave(p,a+i*TAU/8,st.d*q.dm*.6);
  emit('sfx',{id:st.shape==='slam'?(st.fin?'seal':'hit'):st.throw?'slash':'slash',p:p.i});
 }
 /* Haken fuer Welt-Dinge: Waffentreffer und Dash rufen obj.use(by,kind) (heute hat noch nichts eines) */
