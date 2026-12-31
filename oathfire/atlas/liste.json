@@ -268,84 +268,84 @@
 "kb": 54
 },
 "hd_gerta_axe_color": {
-"datei": "atlas/hd_gerta_axe_color.79991635.webp",
-"kb": 1556
+"datei": "atlas/hd_gerta_axe_color.89240b6f.webp",
+"kb": 1520
 },
 "hd_gerta_axe_normal": {
-"datei": "atlas/hd_gerta_axe_normal.3e957748.webp",
-"kb": 196
+"datei": "atlas/hd_gerta_axe_normal.686fd7ba.webp",
+"kb": 193
 },
 "hd_gerta_dual_color": {
-"datei": "atlas/hd_gerta_dual_color.8526c403.webp",
-"kb": 1137
+"datei": "atlas/hd_gerta_dual_color.4f2169cb.webp",
+"kb": 1123
 },
 "hd_gerta_dual_normal": {
-"datei": "atlas/hd_gerta_dual_normal.09c28783.webp",
-"kb": 143
+"datei": "atlas/hd_gerta_dual_normal.72b42cda.webp",
+"kb": 141
 },
 "hd_gerta_great_color": {
-"datei": "atlas/hd_gerta_great_color.6c239063.webp",
-"kb": 1579
+"datei": "atlas/hd_gerta_great_color.94f491ff.webp",
+"kb": 1543
 },
 "hd_gerta_great_normal": {
-"datei": "atlas/hd_gerta_great_normal.f7ee7fda.webp",
-"kb": 204
+"datei": "atlas/hd_gerta_great_normal.3a434565.webp",
+"kb": 199
 },
 "hd_gerta_shield_color": {
-"datei": "atlas/hd_gerta_shield_color.20b0a69b.webp",
-"kb": 1620
+"datei": "atlas/hd_gerta_shield_color.acb205a5.webp",
+"kb": 1612
 },
 "hd_gerta_shield_normal": {
-"datei": "atlas/hd_gerta_shield_normal.e43bae69.webp",
-"kb": 209
+"datei": "atlas/hd_gerta_shield_normal.ef6bfbfc.webp",
+"kb": 204
 },
 "hd_gerta_x_gauntlets_color": {
-"datei": "atlas/hd_gerta_x_gauntlets_color.d9232418.webp",
-"kb": 450
+"datei": "atlas/hd_gerta_x_gauntlets_color.9cebde23.webp",
+"kb": 442
 },
 "hd_gerta_x_gauntlets_normal": {
-"datei": "atlas/hd_gerta_x_gauntlets_normal.f46c698e.webp",
-"kb": 58
+"datei": "atlas/hd_gerta_x_gauntlets_normal.ca271f1d.webp",
+"kb": 57
 },
 "hd_gerta_x_pike_color": {
-"datei": "atlas/hd_gerta_x_pike_color.48f55400.webp",
-"kb": 458
+"datei": "atlas/hd_gerta_x_pike_color.cfdd7b77.webp",
+"kb": 443
 },
 "hd_gerta_x_pike_normal": {
-"datei": "atlas/hd_gerta_x_pike_normal.f600b7a7.webp",
-"kb": 60
+"datei": "atlas/hd_gerta_x_pike_normal.a7fc21db.webp",
+"kb": 58
 },
 "hd_gerta_x_squire_color": {
-"datei": "atlas/hd_gerta_x_squire_color.d7ec0eb3.webp",
-"kb": 386
+"datei": "atlas/hd_gerta_x_squire_color.a809ae54.webp",
+"kb": 377
 },
 "hd_gerta_x_squire_normal": {
-"datei": "atlas/hd_gerta_x_squire_normal.5606ec43.webp",
-"kb": 50
+"datei": "atlas/hd_gerta_x_squire_normal.9e3ba376.webp",
+"kb": 49
 },
 "hd_kaz_chain_color": {
-"datei": "atlas/hd_kaz_chain_color.bdcac5e9.webp",
-"kb": 894
+"datei": "atlas/hd_kaz_chain_color.44f00ae2.webp",
+"kb": 1250
 },
 "hd_kaz_chain_normal": {
-"datei": "atlas/hd_kaz_chain_normal.7619fab4.webp",
-"kb": 116
+"datei": "atlas/hd_kaz_chain_normal.d29d1f6f.webp",
+"kb": 153
 },
 "hd_kaz_dual_color": {
-"datei": "atlas/hd_kaz_dual_color.d72398f6.webp",
-"kb": 882
+"datei": "atlas/hd_kaz_dual_color.acd97d3e.webp",
+"kb": 1238
 },
 "hd_kaz_dual_normal": {
-"datei": "atlas/hd_kaz_dual_normal.133cc478.webp",
-"kb": 115
+"datei": "atlas/hd_kaz_dual_normal.5f0adbe2.webp",
+"kb": 154
 },
 "hd_kaz_throw_color": {
-"datei": "atlas/hd_kaz_throw_color.35d43b95.webp",
-"kb": 889
+"datei": "atlas/hd_kaz_throw_color.6e788792.webp",
+"kb": 1249
 },
 "hd_kaz_throw_normal": {
-"datei": "atlas/hd_kaz_throw_normal.87cdb3b3.webp",
-"kb": 116
+"datei": "atlas/hd_kaz_throw_normal.95d817b2.webp",
+"kb": 154
 },
 "hd_mechthild_axe_color": {
 "datei": "atlas/hd_mechthild_axe_color.4a2c2656.webp",
@@ -468,28 +468,28 @@
 "kb": 4
 },
 "hd_wren_bow_color": {
-"datei": "atlas/hd_wren_bow_color.175f3159.webp",
-"kb": 774
+"datei": "atlas/hd_wren_bow_color.19d46443.webp",
+"kb": 1093
 },
 "hd_wren_bow_normal": {
-"datei": "atlas/hd_wren_bow_normal.4b8f80b7.webp",
-"kb": 107
+"datei": "atlas/hd_wren_bow_normal.da4da6b1.webp",
+"kb": 142
 },
 "hd_wren_focus_color": {
-"datei": "atlas/hd_wren_focus_color.d0141b16.webp",
-"kb": 773
+"datei": "atlas/hd_wren_focus_color.5b5482b1.webp",
+"kb": 1101
 },
 "hd_wren_focus_normal": {
-"datei": "atlas/hd_wren_focus_normal.25c82740.webp",
-"kb": 107
+"datei": "atlas/hd_wren_focus_normal.a8f1c28c.webp",
+"kb": 146
 },
 "hd_wren_gun_color": {
-"datei": "atlas/hd_wren_gun_color.dc11a6d7.webp",
-"kb": 771
+"datei": "atlas/hd_wren_gun_color.5842176d.webp",
+"kb": 1074
 },
 "hd_wren_gun_normal": {
-"datei": "atlas/hd_wren_gun_normal.f4deb34e.webp",
-"kb": 106
+"datei": "atlas/hd_wren_gun_normal.93742a0a.webp",
+"kb": 139
 },
 "held_bram": {
 "datei": "atlas/held_bram.d93671d2.webp",
