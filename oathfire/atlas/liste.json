@@ -1,0 +1,290 @@
+{
+"boss": {
+"datei": "music/boss.fcd7408a.mp3",
+"kb": 1056
+},
+"boss_grimbald": {
+"datei": "atlas/boss_grimbald.08cf24c2.webp",
+"kb": 714
+},
+"boss_grimbald_n": {
+"datei": "atlas/boss_grimbald_n.46e03f2b.webp",
+"kb": 162
+},
+"boss_haldan": {
+"datei": "atlas/boss_haldan.dcb44a1e.webp",
+"kb": 2123
+},
+"boss_haldan2": {
+"datei": "atlas/boss_haldan2.75b28f20.webp",
+"kb": 2337
+},
+"boss_haldan2_n": {
+"datei": "atlas/boss_haldan2_n.6075870d.webp",
+"kb": 209
+},
+"boss_haldan_n": {
+"datei": "atlas/boss_haldan_n.15a719e5.webp",
+"kb": 204
+},
+"boss_tithe": {
+"datei": "atlas/boss_tithe.59b83aad.webp",
+"kb": 388
+},
+"boss_tithe_n": {
+"datei": "atlas/boss_tithe_n.67409a77.webp",
+"kb": 88
+},
+"boss_vigil": {
+"datei": "atlas/boss_vigil.b51e3aff.webp",
+"kb": 124
+},
+"boss_vigil_n": {
+"datei": "atlas/boss_vigil_n.57e8630b.webp",
+"kb": 28
+},
+"brust_edda": {
+"datei": "atlas/brust_edda.77d929da.webp",
+"kb": 82
+},
+"brust_edda_rede": {
+"datei": "atlas/brust_edda_rede.cb773f24.webp",
+"kb": 84
+},
+"brust_ilwen": {
+"datei": "atlas/brust_ilwen.1bd8dbbe.webp",
+"kb": 45
+},
+"brust_ilwen_rede": {
+"datei": "atlas/brust_ilwen_rede.edd0343c.webp",
+"kb": 47
+},
+"brust_maren": {
+"datei": "atlas/brust_maren.d32f6a0e.webp",
+"kb": 51
+},
+"brust_maren_rede": {
+"datei": "atlas/brust_maren_rede.f1de1d3c.webp",
+"kb": 50
+},
+"brust_osk": {
+"datei": "atlas/brust_osk.9d9354fc.webp",
+"kb": 39
+},
+"brust_osk_ohne": {
+"datei": "atlas/brust_osk_ohne.5d82cbce.webp",
+"kb": 72
+},
+"brust_osk_ohne_rede": {
+"datei": "atlas/brust_osk_ohne_rede.11c69307.webp",
+"kb": 70
+},
+"brust_osk_rede": {
+"datei": "atlas/brust_osk_rede.44df01cc.webp",
+"kb": 38
+},
+"brust_pip": {
+"datei": "atlas/brust_pip.9589852e.webp",
+"kb": 56
+},
+"brust_pip_rede": {
+"datei": "atlas/brust_pip_rede.ac02fa38.webp",
+"kb": 57
+},
+"brust_torv": {
+"datei": "atlas/brust_torv.dbf1a895.webp",
+"kb": 38
+},
+"brust_torv_rede": {
+"datei": "atlas/brust_torv_rede.6e7f0c4d.webp",
+"kb": 38
+},
+"crypt": {
+"datei": "music/crypt.8da0266b.mp3",
+"kb": 1407
+},
+"crypt_rise": {
+"datei": "music/crypt_rise.0ef958e0.mp3",
+"kb": 781
+},
+"dorfleute": {
+"datei": "atlas/dorfleute.a3d6855f.webp",
+"kb": 183
+},
+"dorfleute_n": {
+"datei": "atlas/dorfleute_n.ce0376e2.webp",
+"kb": 47
+},
+"gegner_butcher": {
+"datei": "atlas/gegner_butcher.ec6c2607.webp",
+"kb": 414
+},
+"gegner_ghoul": {
+"datei": "atlas/gegner_ghoul.120dc625.webp",
+"kb": 230
+},
+"gegner_gloombat": {
+"datei": "atlas/gegner_gloombat.d9db2e35.webp",
+"kb": 43
+},
+"gegner_gore": {
+"datei": "atlas/gegner_gore.62a1f595.webp",
+"kb": 322
+},
+"gegner_hexer": {
+"datei": "atlas/gegner_hexer.2f930c29.webp",
+"kb": 215
+},
+"gegner_hollow": {
+"datei": "atlas/gegner_hollow.7db02e38.webp",
+"kb": 313
+},
+"gegner_imp": {
+"datei": "atlas/gegner_imp.b9eeb55e.webp",
+"kb": 139
+},
+"gegner_maw": {
+"datei": "atlas/gegner_maw.3f3b01fe.webp",
+"kb": 466
+},
+"gegner_rattler": {
+"datei": "atlas/gegner_rattler.7c4117bb.webp",
+"kb": 232
+},
+"gesicht_edda": {
+"datei": "atlas/gesicht_edda.97c0fa44.webp",
+"kb": 4
+},
+"gesicht_ilwen": {
+"datei": "atlas/gesicht_ilwen.57c0fc6a.webp",
+"kb": 4
+},
+"gesicht_maren": {
+"datei": "atlas/gesicht_maren.1afca393.webp",
+"kb": 4
+},
+"gesicht_osk": {
+"datei": "atlas/gesicht_osk.93f19651.webp",
+"kb": 3
+},
+"gesicht_osk_ohne": {
+"datei": "atlas/gesicht_osk_ohne.dcb3e080.webp",
+"kb": 4
+},
+"gesicht_pip": {
+"datei": "atlas/gesicht_pip.db2114c0.webp",
+"kb": 5
+},
+"gesicht_torv": {
+"datei": "atlas/gesicht_torv.8499d285.webp",
+"kb": 3
+},
+"haldan": {
+"datei": "music/haldan.a208ed98.mp3",
+"kb": 400
+},
+"haldan2": {
+"datei": "music/haldan2.8fd011c8.mp3",
+"kb": 625
+},
+"hd_bram_axe_color": {
+"datei": "atlas/hd_bram_axe_color.c8535e42.webp",
+"kb": 837
+},
+"hd_bram_axe_normal": {
+"datei": "atlas/hd_bram_axe_normal.6f725f9a.webp",
+"kb": 122
+},
+"hd_bram_dual_color": {
+"datei": "atlas/hd_bram_dual_color.760a11f5.webp",
+"kb": 864
+},
+"hd_bram_dual_normal": {
+"datei": "atlas/hd_bram_dual_normal.5cd135bd.webp",
+"kb": 125
+},
+"hd_bram_great_color": {
+"datei": "atlas/hd_bram_great_color.3cebd52f.webp",
+"kb": 788
+},
+"hd_bram_great_normal": {
+"datei": "atlas/hd_bram_great_normal.0e6f7ff1.webp",
+"kb": 118
+},
+"hd_bram_shield_color": {
+"datei": "atlas/hd_bram_shield_color.908c85ec.webp",
+"kb": 832
+},
+"hd_bram_shield_normal": {
+"datei": "atlas/hd_bram_shield_normal.d1676d9a.webp",
+"kb": 123
+},
+"hd_kaz_chain_color": {
+"datei": "atlas/hd_kaz_chain_color.bdcac5e9.webp",
+"kb": 894
+},
+"hd_kaz_chain_normal": {
+"datei": "atlas/hd_kaz_chain_normal.7619fab4.webp",
+"kb": 116
+},
+"hd_kaz_dual_color": {
+"datei": "atlas/hd_kaz_dual_color.d72398f6.webp",
+"kb": 882
+},
+"hd_kaz_dual_normal": {
+"datei": "atlas/hd_kaz_dual_normal.133cc478.webp",
+"kb": 115
+},
+"hd_kaz_throw_color": {
+"datei": "atlas/hd_kaz_throw_color.35d43b95.webp",
+"kb": 889
+},
+"hd_kaz_throw_normal": {
+"datei": "atlas/hd_kaz_throw_normal.87cdb3b3.webp",
+"kb": 116
+},
+"hd_waffen_color": {
+"datei": "atlas/hd_waffen_color.31592014.webp",
+"kb": 54
+},
+"hd_waffen_normal": {
+"datei": "atlas/hd_waffen_normal.34c56c3e.webp",
+"kb": 5
+},
+"hd_wren_bow_color": {
+"datei": "atlas/hd_wren_bow_color.175f3159.webp",
+"kb": 774
+},
+"hd_wren_bow_normal": {
+"datei": "atlas/hd_wren_bow_normal.4b8f80b7.webp",
+"kb": 107
+},
+"hd_wren_focus_color": {
+"datei": "atlas/hd_wren_focus_color.d0141b16.webp",
+"kb": 773
+},
+"hd_wren_focus_normal": {
+"datei": "atlas/hd_wren_focus_normal.25c82740.webp",
+"kb": 107
+},
+"hd_wren_gun_color": {
+"datei": "atlas/hd_wren_gun_color.dc11a6d7.webp",
+"kb": 771
+},
+"hd_wren_gun_normal": {
+"datei": "atlas/hd_wren_gun_normal.f4deb34e.webp",
+"kb": 106
+},
+"keep": {
+"datei": "music/keep.77914926.mp3",
+"kb": 1056
+},
+"title": {
+"datei": "music/title.34a527dd.mp3",
+"kb": 953
+},
+"victory": {
+"datei": "music/victory.8427af47.mp3",
+"kb": 142
+}
+}
