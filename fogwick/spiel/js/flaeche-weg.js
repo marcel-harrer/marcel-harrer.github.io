@@ -50,7 +50,7 @@ function rechne(tp, a, b, sel) { const mx = RM[tp] ? MAXR : MAXB, lim = (p, q) =
     r.n = r.deko.length; if (fest) r.hint = fx(L('{n} geschützt – bleibt', '{n} protected – stays'), { n: fest }); return r; }
   const rm = tp === 'road_remove', fill = tp === 'water_fill';
   const w0 = SIM.MW, Lf = []; if (sel) { r.sel = 1; for (const i of sel) Lf.push([i % w0, (i / w0) | 0]); } else for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) Lf.push([x, y]);
-  for (const [x, y] of Lf) { const k = SIM.ter(x, y); if (AREA[tp]) { if (SPARSE[tp] && !sel && !(x === a[0] && y === a[1]) && hash(x, y) >= 0.55) continue; if (SIM.canPlace(tp, x, y)) { r.tiles.push([x, y]); r.kost += window.KREATIV && KREATIV.an ? 0 : SIM.BDEF[tp].cost || 0; } else r.rot.push([x, y]); continue; }
+  for (const [x, y] of Lf) { const k = SIM.ter(x, y); if (AREA[tp]) { if (SPARSE[tp] && !sel && !(x === a[0] && y === a[1]) && hash(x, y) >= 0.55) continue; if (SIM.canPlace(tp, x, y)) { r.tiles.push([x, y]); r.kost += window.KREATIV && KREATIV.an && !KREATIV.geld /* 66-GELD */ ? 0 : SIM.BDEF[tp].cost || 0; } else r.rot.push([x, y]); continue; }
     if (rm) { if (!SIM.isRoad(x, y)) continue; if ((k === 6 || k === 7) && !one) { r.br++; r.rot.push([x, y]); continue; } }   // Brücken/Stege nur einzeln
     else if (fill && k !== 2) continue;
     if (SIM.canPaint(tp, x, y)) { r.tiles.push([x, y]); r.kost += SIM.paintCost(tp, x, y) || 0; } else { if (!rm && !fill && tp !== 'pond' && SIM.isRoad(x, y)) continue; r.rot.push([x, y]); if (fill && !r.grund) r.grund = SIM.wasserSchutz(x, y) || ''; } }
@@ -59,7 +59,7 @@ function rechne(tp, a, b, sel) { const mx = RM[tp] ? MAXR : MAXB, lim = (p, q) =
   if (!RM[tp]) { let bm = 0; for (const [x, y] of r.tiles) bm += SIM.treesAt ? SIM.treesAt(x, y) : 0; if (bm) r.hint = fx(L('fällt {n} Bäume', 'fells {n} trees'), { n: bm }) + (r.hint ? ' · ' + r.hint : ''); }
   return r; }
 const nTxt = r => r.tp === 'deko_ab' || SPARSE[r.tp] ? (r.n === 1 ? L('1 Teil', '1 item') : fx(L('{n} Teile', '{n} items'), { n: r.n })) : r.n === 1 ? L('1 Feld', '1 tile') : fx(L('{n} Felder', '{n} tiles'), { n: fmt(r.n) });
-const gTxt = r => window.KREATIV && KREATIV.an ? '' : r.geld ? ' · +' + fmt(r.geld) + NB + 'G ' + L('zurück', 'back') : r.kost ? ' · –' + fmt(r.kost) + NB + 'G' : '';
+const gTxt = r => window.KREATIV && KREATIV.an && !KREATIV.geld /* 66-GELD */ ? '' : r.geld ? ' · +' + fmt(r.geld) + NB + 'G ' + L('zurück', 'back') : r.kost ? ' · –' + fmt(r.kost) + NB + 'G' : '';
 const leer = tp => ({ road_remove: L('Hier liegt kein Weg', 'No road here'), water_fill: L('Hier ist kein Wasser', 'No water here'), fl_ab: L('Hier ist keine Fläche', 'No area here'), deko_ab: L('Hier steht keine Deko', 'No decorations here') })[tp] || L('Hier geht es nicht', 'Not possible here');
 
 // ---------- Ausführen + Rückgängig ----------
@@ -127,7 +127,7 @@ const BILD = {}; function bild(k) { if (BILD[k]) return BILD[k]; const c = docum
   else { for (let i = 0; i < 6; i++) p(7 + i, 5 - i, 2, 2, '#a5682e'); p(5, 5, 4, 3, '#c8ccd4'); p(2, 7, 5, 4, '#5f9a3e'); p(1, 9, 3, 2, '#9bd46a'); }
   return (BILD[k] = '<img alt="" src="' + c.toDataURL() + '">'); }
 // Schild und Hinweis für Flächen (ui.js PLAN)
-function schild(R, typ) { const kf = FLAECHE.FLDEF[typ].kostenFeld || 0, kr = window.KREATIV && KREATIV.an, z = typ === 'markt' ? '' : ' (' + R.text + ')', a = R.erlaubt + R.zuTeuer.length; if (R.zuTeuer.length && !kr) return fx(L('{n} Felder · {k}\u00a0G – es fehlen {g}\u00a0G', '{n} tiles · {k}\u00a0G – {g}\u00a0G short'), { n: a, k: fmt(a * kf), g: fmt(Math.ceil(a * kf - SIM.S.gold)) });
+function schild(R, typ) { const kf = FLAECHE.FLDEF[typ].kostenFeld || 0, kr = window.KREATIV && KREATIV.an && !KREATIV.geld /* 66-GELD */, z = typ === 'markt' ? '' : ' (' + R.text + ')', a = R.erlaubt + R.zuTeuer.length; if (R.zuTeuer.length && !kr) return fx(L('{n} Felder · {k}\u00a0G – es fehlen {g}\u00a0G', '{n} tiles · {k}\u00a0G – {g}\u00a0G short'), { n: a, k: fmt(a * kf), g: fmt(Math.ceil(a * kf - SIM.S.gold)) });
   return (R.erlaubt ? '+' + (R.erlaubt === 1 ? L('1 Feld', '1 tile') : fx(L('{n} Felder', '{n} tiles'), { n: fmt(R.erlaubt) })) + (kr ? '' : ' · –' + fmt(R.kosten) + NB + 'G') : L('keine neuen Felder', 'no new tiles')) + z; }
 const hinweis = tp => pinsel(tp) ? (matchMedia('(pointer:coarse)').matches ? L('Mit dem Pinsel malen · zwei Finger: Karte', 'Paint with the brush · two fingers: map') : L('Mit dem Pinsel malen · rechte Maustaste: Karte', 'Paint with the brush · right button: map')) : matchMedia('(pointer:coarse)').matches ? L('Fläche aufziehen, auch über die alte · zwei Finger: Karte', 'Drag an area, also across the old one · two fingers: map') : L('Fläche aufziehen, auch über die alte · rechte Maustaste: Karte', 'Drag an area, also across the old one · right button: map');
 function leiste() { const tb = $('tbar'), tp = tool(), done = $('tbdone'); if (!tb || !done) return; let b = $('fwok'), m = $('fwmod');

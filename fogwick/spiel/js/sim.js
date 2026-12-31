@@ -289,6 +289,8 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const R = Math.random, pick = a => a[(R() * a.length) | 0];
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 const KRA = () => !!(window.KREATIV && KREATIV.an);   /* 34-KREATIV: läuft gerade der Kreativmodus (js/kreativ.js)? sonst überall wirkungslos */
+const GRA = () => KRA() && !KREATIV.geld;   /* 66-GELD: alles gratis? (Kreativmodus und Welten „frei bauen“; in Welten „mit Geld“ gelten die normalen Preise) */
+const ZWEIT = () => !!(window.ZUSAMMEN && ZUSAMMEN.zuzweit);   /* 67-TEMPO: baut gerade jemand mit? Dann hält kein Fenster das Spiel an */
 const V = () => window.VIEW || null;
 const nm = id => t('s_b_' + id);
 const P = () => window.PEOPLE;
@@ -715,7 +717,7 @@ function chefSetzen(b, p) { if (!KRA() || !b || !p || b.closed) return false; if
 // Firma sofort und gratis gründen (Kreativmodus: Knopf in der Karte und Schalter „Leute bauen selbst“)
 // 55: kein Name doppelt – gibt es ihn schon bei jemand anderem, kommt der Nachname davor
 const firmaName = (b, a) => { const n = t('s_fi_name_' + FIRMA[b.t].kind); return a && S.b.some(x => x.firma && x.firma.name === n && (firmaOwner(x) || {}).id !== a.id) ? ((a.last || a.first) + '’s ' + n).slice(0, 28) : n; };
-function firmaGratis(b) { const a = b && b.betrieb === 'pacht' && personById(b.paechter); if (!KRA() || !a || b.firma || !FIRMA[b.t]) return false; b.firma = { name: firmaName(b, a), lv: 1, owner: a.id, werbung: 0, gd: S.day, ws: 0, ein: 0, rl: 0 }; b.firma.rl = firmaFix(b) * 10; a.glow = 3; P().bubble(a, 'herz', true); stat('firma'); emit('event', { type: 'firma', b }); saveSoon(); return true; }
+function firmaGratis(b) { const a = b && b.betrieb === 'pacht' && personById(b.paechter); if (!GRA() /* 66-GELD */ || !a || b.firma || !FIRMA[b.t]) return false; b.firma = { name: firmaName(b, a), lv: 1, owner: a.id, werbung: 0, gd: S.day, ws: 0, ein: 0, rl: 0 }; b.firma.rl = firmaFix(b) * 10; a.glow = 3; P().bubble(a, 'herz', true); stat('firma'); emit('event', { type: 'firma', b }); saveSoon(); return true; }
 function antragDay() { /* 34-KREATIV */ if (KRA()) { for (const b of S.b) if (b.chefK && b.betrieb === 'leer' && !DB(b).lease) { b.betrieb = 'stadt'; delete b.chefK; }   // 53: große Betriebe fallen an die Stadt zurück
   if (KREATIV.selbst) selbstAusbau(); return; }
   for (const it of (S.post || []).filter(x => x.bau && !x.done && !x.firma)) { const b = bOf(it.bau); if (!b || !b.antrag || S.day - it.day > 6) { it.done = 1; it.read = 1; if (b) { delete b.antrag; b.antragD = S.day; } } }
@@ -812,7 +814,7 @@ function terrZiel(d, cur) { if (d.terr === TER.STREET) return cur === TER.WATER 
   if (d === BDEF.road_remove) return cur === TER.BRUECKE || cur === TER.STEG ? TER.WATER : cur === TER.WATER ? -1 : d.terr;   // 29-WASSER: Wasser nicht mehr gratis weg (dafür „Zuschütten“)
   return d.terr; }
 const PREIS = { 6: 40, 7: 12 };   // WEG: Brücke/Steg je Feld
-function paintCost(tp, x, y) { /* 34-KREATIV */ if (KRA()) return 0; const d = BDEF[tp]; if (!d || !d.paint || x < 0 || y < 0 || x >= MW || y >= MH) return d ? d.cost : 0; const cur = terrain[y * MW + x], nt = terrZiel(d, cur);   // WEG
+function paintCost(tp, x, y) { /* 34-KREATIV */ if (GRA() /* 66-GELD */) return 0; const d = BDEF[tp]; if (!d || !d.paint || x < 0 || y < 0 || x >= MW || y >= MH) return d ? d.cost : 0; const cur = terrain[y * MW + x], nt = terrZiel(d, cur);   // WEG
   if (PREIS[nt]) return PREIS[nt]; if (d.wa && window.WEGE32) return WEGE32.kosten(tp, x, y, cur, nt); /* 32-WEG */ if (nt === TER.STREET && cur === TER.DIRT) return 6; return d.cost; }
 function treesAt(x, y) { let n = 0; for (const o of objs) if (o.x === x && o.y === y && o.block && (o.kind === 'pine' || o.kind === 'dead' || o.kind === 'bush' || o.kind === 'rock')) n++; return n; }
 function paint(tp, x, y, quiet) {
@@ -835,7 +837,7 @@ let malN = 0;
 function malListe(tp, L) { let n = 0; malN = L.length || 1; try { for (const [x, y] of L) { if (S.gold < paintCost(tp, x, y)) break; if (paint(tp, x, y, true)) n++; } } finally { malN = 0; } if (n) { saveTer(); const d = BDEF[tp]; sfx(d.terr === TER.WATER || d.fill ? 'splash' : 'tick'); saveSoon(); } return n; }
 function terZurueck(L) { for (const [x, y, k, art] of L) { const i = y * MW + x; terrain[i] = k; if (art) (S.wegA || (S.wegA = {}))[i] = art; else if (S.wegA) delete S.wegA[i]; }   // L: [x, y, Gelände, Wege-Art]
   saveTer(); if (window.WEGE32) WEGE32.rebuild(); occVer++; terVer++; pathCache.clear(); seeC = null; fxVer = -1; pcache.k = ''; wegSoon(); for (const [x, y] of L) V() && V().changed('t', { x, y }); saveSoon(); }
-const dekoGeld = b => KRA() ? 0 : Math.round((DB(b).cost || 0) * 0.3);   // wie demolish
+const dekoGeld = b => GRA() /* 66-GELD */ ? 0 : Math.round((DB(b).cost || 0) * 0.3);   // wie demolish
 function dekoWeg(L) { const ids = new Set(L.map(b => b.id)); if (!ids.size) return 0; let g = 0; S.b = S.b.filter(b => !ids.has(b.id));
   for (const p of S.people) { if (ids.has(p.loc)) { P().leave(p); p.st = 'out'; p.act = { type: 'warten', until: 0 }; } if (p.act && (ids.has(p.act.bid) || (p.act.then && ids.has(p.act.then.bid)))) { p.act = { type: 'warten', until: 0 }; if (p.st === 'walk') { p.path = []; p.st = 'out'; } } }
   for (const b of L) g += dekoGeld(b); S.gold += g; if (g) led('s_l_bau', g); window.SND && SND.play('abriss'); buildOcc(); pcache.k = ''; for (const b of L) if (V()) { V().changed('b', b); V().unsel(b); } saveSoon(); return g; }
@@ -850,7 +852,7 @@ function demolish(b, still) {
   S.b = S.b.filter(x => x !== b);
   for (const p of S.people) { if (p.loc === b.id) { P().leave(p); p.st = 'out'; p.act = { type: 'warten', until: 0 }; } if (p.job === b.id) { p.job = 0; pDirty(); p.pacht = 0; P().hit(p, 14, 'jobweg'); P().mem(p, 'jobweg', { t: b.t }); P().init(p); } else if (p.pacht === b.id) p.pacht = 0; /* 32-ABRISS */ if (p.act && (p.act.bid === b.id || (p.act.then && p.act.then.bid === b.id))) { p.act = { type: 'warten', until: 0 }; if (p.st === 'walk') { p.path = []; p.st = 'out'; } } /* 32-ABRISS */ }
   if (um) { setTimeout(() => toast(um.gast ? t(um.gast >= um.n ? 's_ab_gastA' : 's_ab_gast', { n: um.n, g: um.gast }) : t('s_ab_ok', { n: um.n }), true), 60); emit('event', { type: 'abriss', b, um }); }   // 32-ABRISS
-  const back = KRA() /* 34-KREATIV */ ? 0 : Math.round(d.cost * 0.3); S.gold += back; if (back) led('s_l_bau', back);
+  const back = GRA() /* 34-KREATIV · 66-GELD */ ? 0 : Math.round(d.cost * 0.3); S.gold += back; if (back) led('s_l_bau', back);
   buildOcc(); V() && V().changed('b', b); V() && V().unsel(b); hire();
 }
 // 32-ABRISS: Bewohntes Haus abreißen – Rückfrage zeigt die Zahl (abrissInfo), danach zieht jeder Haushalt sofort um: freie passende Wohnung (Familie zusammen, nahe Arbeit/Schule),
@@ -2013,7 +2015,7 @@ function bookDay(f) {   // f = Anteil des Tages: gebucht wird laufend (etwa jede
   if (WS) lohn = (S.wohl && S.wohl.g ? WS.lohnSteuer : lstEst()) * f; else { for (const p of S.people) lohn += wageOf(p) * LOHN_TAX; lohn *= f; }   // Gemeindesteuer auf Löhne · WOHL: Gemeindeanteil der echten Lohnsteuer
   if (bankOn()) { let dep = 0; for (const p of S.people) if (p.geld > 0) dep += p.geld; zins = WS ? window.WOHL.stadt(S, dep, bankR().dep, bankK()).bankGewinn * f : dep * bankR().dep * bankK() * f; }   // WOHL: Bank verdient nur ihre Marge   // Bank: Gewinn aus Spareinlagen
   if (S.loan && S.loan.debt > 0) { kredit = Math.min(S.loan.debt, Math.max(30, S.loan.debt * 0.1) * f); S.loan.debt -= kredit; if (S.loan.debt < 0.5) S.loan = null; }   // Kreditrate läuft sekündlich ab
-  const foer = S.ansehen * (S.stage === 0 ? 2.4 : 1.5) / MONTH_DAYS * f;   // Landesförderung fließt laufend statt als Monats-Schub
+  const foer = (S.ansehen * (S.stage === 0 ? 2.4 : 1.5) + (KRA() && KREATIV.geld ? 4800 : 0) /* 66-GELD: gemeinsame Welt ohne Aufträge und Prämien, dafür 1.200 G Förderung am Tag */) / MONTH_DAYS * f;   // Landesförderung fließt laufend statt als Monats-Schub
   const sale = S.saleAcc || 0; S.saleAcc = 0;
   S.gold += rent + biz + pacht + foer + firma + lohn + zins - up - kredit; led('s_l_foerder', foer); if (lohn) led('s_l_lohnst', lohn); if (zins) led('s_l_zins', zins); if (firma) led('s_l_firma', firma); if (kredit) led('s_l_rate', -kredit);
   { const R = S.rateT || (S.rateT = { rent: 0, biz: 0, pacht: 0, foer: 0, sale: 0, up: 0 }), k = Math.min(1, f * 40), v = { rent, biz, pacht, foer, sale, up, firma, lohn, zins, kredit }; for (const x in v) if (R[x] == null) R[x] = 0;   // geglättete Raten pro Spieltag
@@ -2595,7 +2597,7 @@ const dayLight = () => {
 function step(dt) {
   if (dayPipe) { if (!live()) { dayRun(1e9); const d = dayRest; dayRest = 0; stepRest(d); return; } if (dayPipeF) { clockT += dt; updParts(dt); return; } dayPipeF = 1; if (!dayRun(6)) { clockT += dt; updParts(dt); return; } const d = dayRest; dayRest = 0; stepRest(d); return; }   // TEMPO: Tageswechsel läuft noch – Zeit steht so lange still
   clockT += dt;
-  if (dlgOpen) { updParts(dt); return; }
+  if (dlgOpen && !ZWEIT() /* 67-TEMPO */) { updParts(dt); return; }
   const prev = S.time; S.time += dt / DAY_SEC; S.fresh = 0;
   { const dd = S.time - prev; if (dd > 0 && dd < 0.5) { S.bkAcc = (S.bkAcc || 0) + dd; if (S.bkAcc >= (KRA() && KREATIV.laeuft ? 1 / 72 : 1 / 600)) { /* 34-KREATIV: beim Sprung alle 20 Spielminuten buchen */ bookDay(S.bkAcc); S.bkAcc = 0; } } }   // Einkommen sekündlich (alle 0,5 s bei 1×)
   if (dayQ.length && (dqMs < 4 || !live())) { const n0 = performance.now(), lv = live();   // TEMPO: Bild-Budget (dqMs wird je Bild in _tick zurückgesetzt; Reihenfolge bleibt, nur ggf. ein paar Schritte später)
@@ -2921,7 +2923,7 @@ window.G = {
 };
 /* 58-ZUSAMMEN: Zugang für js/zusammen.js. Beim Mitbauen laufen beim Gast nur Leute, Autos, Lieferwagen; Tag, Geld und Wetter kommen vom Gastgeber */
 if (window.ZUSAMMEN) { const fort = new Map(); ZUSAMMEN.sim(SIMAPI, G, { flNeu: flChanged,
-  schritt(dt) { clockT += dt; S.fresh = 0; if (dlgOpen) return updParts(dt); S.time += dt / DAY_SEC; if (S.time >= 1) S.time -= 1; const tk = Math.floor(S.time * TPD); if (S.tickOfDay !== tk) { S.tickOfDay = tk; S.tick++; P().tick(); }
+  schritt(dt) { clockT += dt; S.fresh = 0; if (dlgOpen && !ZWEIT() /* 67-TEMPO */) return updParts(dt); S.time += dt / DAY_SEC; if (S.time >= 1) S.time -= 1; const tk = Math.floor(S.time * TPD); if (S.tickOfDay !== tk) { S.tickOfDay = tk; S.tick++; P().tick(); }
     P().move(dt); vanTick(dt); carTick(dt); for (const b of bubbles) { b.t += dt; if (b.follow) { b.x = b.follow.x; b.y = b.follow.y; } } bubbles = bubbles.filter(b => b.t < b.life); updParts(dt); },
   natur(weg, her) { const w = new Set(weg), g = objs.filter(o => w.has(o.n)), z = her.map(n => fort.get(n)).filter(o => o && !objs.includes(o)); for (const n of weg) S.cut[n] = 1; for (const n of her) delete S.cut[n]; for (const o of g) fort.set(o.n, o); if (g.length) objs = objs.filter(o => !w.has(o.n)); objs.push(...z); buildOcc(); for (const o of g.concat(z)) { o.mv = 1; V() && V().changed('o', o); delete o.mv; } } }); }
 G.start = () => {

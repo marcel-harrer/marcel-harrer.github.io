@@ -1061,6 +1061,7 @@ const mix3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a
 const SNA = lin('#e6edf4'), ICE = lin('#b8d2de');   // 29-BOOTE: ICE   // 28-WINTER: Schnee (Albedo)
 const MOON = lin('#7d93c8'), NOON = lin('#fff3e0'), WARMS = lin('#ffbe86'), AMBD = lin('#98a6b6'), AMBN = lin('#3a4c78'), FOGD = lin('#b8c4ce'), FOGN = lin('#2a3650'), LOCKD = lin('#9aa8b6'), LOCKN = lin('#1c2438'), BG = lin('#101814'), RAINC = lin('#7d8a96');
 let ghost = null, tool = null, sel = null, paintHover = null, snapT = 0, lastT = 0, paused = false, uiHold = false, uiT = 0, fps = 0, fpsA = 0, fpsN = 0;
+const halt = () => uiHold && !(window.ZUSAMMEN && ZUSAMMEN.zuzweit);   // 67-TEMPO: zu zweit hält ein offenes Fenster die Stadt nicht an
 let lightSig = -1, lightVer = 0, skyT = 0, snowSky = 0;   // 28-WINTER: snowSky
 let g36Sig = '';   /* 36-GRAFIK */
 function frameLight() {
@@ -1808,7 +1809,7 @@ const NAPI = { ground: gAtK, figLicht, W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs,
 function frame(ts) { try { frameIn(ts); } catch (e) { if (!frame.w) { frame.w = 1; console.error('frame', e); } } requestAnimationFrame(frame); }
 // 34-HANDY: Akku – Finger-Gerät, Spiel steht (Pause oder Fenster offen), nichts bewegt sich und nichts wird mehr gebaut: nur jedes 3. Bild zeichnen (Nebel und Feuer laufen ruhig weiter)
 const COARSE = !!(window.matchMedia && matchMedia('(pointer:coarse)').matches); let ruhK = '', ruhT = 0, ruhN = 0, ruhR = 0;
-function ruhBild(ts) { if (!COARSE || !(paused || uiHold) || OVR || cineOn || gest || ghost || tool || bakeQ.size || (window.FOTO && FOTO.on) || pan.vx || pan.vy || !window.NAH) { ruhK = ''; return false; }
+function ruhBild(ts) { if (!COARSE || !(paused || halt()) || OVR || cineOn || gest || ghost || tool || bakeQ.size || (window.FOTO && FOTO.on) || pan.vx || pan.vy || !window.NAH) { ruhK = ''; return false; }
   const k = cam.x + ',' + cam.y + ',' + zf + ',' + SCALE + ',' + VW + ',' + VH + ',' + (sel ? 1 : 0); if (k !== ruhK) { ruhK = k; ruhT = ts; } if (ts - ruhT < 1500 || NAH.voll) return false; NAH.ruh(); return ++ruhN % 3 !== 0; }
 let simDebt = 0;   // 27B-LEISTUNG: Spielzeit, die noch nachgerechnet wird
 function frameIn(ts) {
@@ -1823,13 +1824,13 @@ function frameIn(ts) {
   if (window.FOTO && FOTO.zeit != null) FOTO.mitZeit(() => litPoll(real)); /* 34-HD */ else litPoll(real); flPoll(real); wlPoll(real); /* 48-FEHLER */ spPoll(real);   // FLAECHE · SPORT
   if (cineOn && performance.now() - cineT > 6000 && !(window.REGIE && REGIE.busy)) cineOn = false;   // Sicherung: Regie-Kamera ohne Regie hängt fest → Eingaben wieder frei
   if (cineOn) SIM.cineTick(real);
-  { const t0 = performance.now(); if (!paused && !uiHold) { let dt = real * S.speed + simDebt; simDebt = 0; inSim = true; SIM.inFrame = true; try { while (dt > 0) { const d = Math.min(dt, 0.05); SIM.step(d); dt -= d; if (dt > 0 && performance.now() - t0 > 14) { simDebt = Math.min(dt, 0.6); break; } } } finally { inSim = false; SIM.inFrame = false; }   /* 27B-LEISTUNG: höchstens ~14 ms Simulation je Bild, der Rest kommt in den nächsten Bildern (vorher stapelten sich bei 3× nach einem schweren Schritt bis zu 6 Schritte in einem Bild) */ } else simDebt = 0; if (!paused && !uiHold) { /* TEMPO: SIM.inFrame */ G._tick(real); } PROF.sim = (PROF.sim || 0) * 0.95 + (performance.now() - t0) * 0.05; }
+  { const t0 = performance.now(); if (!paused && !halt()) { let dt = real * S.speed + simDebt; simDebt = 0; inSim = true; SIM.inFrame = true; try { while (dt > 0) { const d = Math.min(dt, 0.05); SIM.step(d); dt -= d; if (dt > 0 && performance.now() - t0 > 14) { simDebt = Math.min(dt, 0.6); break; } } } finally { inSim = false; SIM.inFrame = false; }   /* 27B-LEISTUNG: höchstens ~14 ms Simulation je Bild, der Rest kommt in den nächsten Bildern (vorher stapelten sich bei 3× nach einem schweren Schritt bis zu 6 Schritte in einem Bild) */ } else simDebt = 0; if (!paused && !uiHold) { /* TEMPO: SIM.inFrame */ G._tick(real); } PROF.sim = (PROF.sim || 0) * 0.95 + (performance.now() - t0) * 0.05; }
   if (pan.vx || pan.vy) { cam.x += pan.vx * real; cam.y += pan.vy * real; { const q = Math.pow(0.9, real * 60); pan.vx *= q; pan.vy *= q; } /* 61-KAMERA: gleich weit bei jeder Bildrate */ if (Math.abs(pan.vx) < 2) pan.vx = 0; if (Math.abs(pan.vy) < 2) pan.vy = 0; clampCam(); }
   const fp = cineOn || (window.FOTO && FOTO.on) /* 34-HD */ ? null : SIM.followPos(); if (fp && !gest) { const [sx, sy] = toScreen(fp[0], fp[1] - 3, 0), k = Math.min(1, real * 4); cam.x += (sx - VW / 2 - cam.x) * k; cam.y += (sy - VH / 2 - cam.y) * k; clampCam(); }
   dynStep(real);   // 31-PERF
   zoomSettle(real);
   if (snapT > 0) snapT -= real;
-  { const t1 = performance.now(); if (!OVR) emitters(paused || uiHold ? 0 : real * S.speed);   // Übersicht: keine Rauch-/Funken-Erzeugung
+  { const t1 = performance.now(); if (!OVR) emitters(paused || halt() ? 0 : real * S.speed);   // Übersicht: keine Rauch-/Funken-Erzeugung
   const t2 = performance.now(); flushDirty(); VIEW.tFD = performance.now() - t2;   /* 31-PERF: Dauer Sim-/Spieler-Änderungen dieses Bildes (Prüfskripte) */ PROF.emit = (PROF.emit || 0) * 0.95 + (performance.now() - t1) * 0.05; }
   ZSQ.length = 0;   // ZOOMSCHARF
   if (OVR && BMB.size) bmFlush();   // 32-FERN: Bau-Momente, die beim Hinauszoomen noch liefen, abschließen (Haus wird im nächsten Bild gebacken)

@@ -123,6 +123,7 @@ function targets() {
 function tick() {
   const r = ruf(); if (!r) return; const tg = safe(targets, null); if (!tg) return; if (window.ENTSCH) safe(() => ENTSCH.rufZiel(tg), null);   /* ENTSCH: abklingender Ruf-Zuschlag */
   for (const x of RUFE) { const v = r.v[x.k]; r.v[x.k] = v < 0 ? tg[x.k] : v + (tg[x.k] - v) * 0.25; }
+  if (window.ZGAST) return;   // 66-GELD: Prämien, Boni und Karte „Neue Stadtstufe“ nur beim Gastgeber (seine Kasse kommt ohnehin herüber)
   checkStufe(); dayBonus();
 }
 // tägliche kleine Boni (einmal je Spieltag; ein verpasster Tag zählt nicht nach)
@@ -148,7 +149,7 @@ const busy = () => { const sh = $('sheet'), pl = $('place');
 // KLEIN: Stadtstufen-Karte neben oder unter die festen Knöpfe setzen (Chips links, Ziel, Glocke, Lupe, Postfach, Kopfleiste) – auf allen Größen ohne Überlappung
 function banPlace(el) {
   const W = innerWidth, H = innerHeight, m = 8, vis = e => { if (!e || e === el || el.contains(e) || !e.getClientRects().length) return false; const cs = getComputedStyle(e); return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05; };
-  const els = ['top', 'khud', 'hband', 'hpause', 'htempo', 'hinfo', 'speed', 'goal', 'kpost', 'fi-btn', 'nw-bell', 'mo-gzb', 'k2fb', 'sl-bar', 'dock', 'bBuild'].map(i => $(i)).concat([...document.querySelectorAll('#kpins button, #kpins .pl, #goal, .kgoal, #klern')]);
+  const els = ['top', 'khud', 'hband', 'hpause', 'htempo', 'hinfo', 'speed', 'goal', 'kpost', 'fi-btn', 'nw-bell', 'mo-gzb', 'k2fb', 'sl-bar', 'dock', 'bBuild', 'zb-pille', 'zb-te' /* 66 · 67 */].map(i => $(i)).concat([...document.querySelectorAll('#kpins button, #kpins .pl, #goal, .kgoal, #klern')]);
   const R = [...new Set(els)].filter(vis).map(e => e.getBoundingClientRect()).filter(q => q.width > 4 && q.height > 4 && q.height < H * 0.6);
   el.style.width = 'max-content'; el.style.maxWidth = ''; const w0 = el.offsetWidth, h = el.offsetHeight, topMin = R.filter(q => q.top < 70 && q.width > W * 0.4).reduce((a, q) => Math.max(a, q.bottom + 6), m);
   const cut = (x, y, w) => R.some(q => !(x + w <= q.left - 4 || x >= q.right + 4 || y + h <= q.top - 4 || y >= q.bottom + 4));
