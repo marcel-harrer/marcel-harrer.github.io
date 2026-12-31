@@ -15,7 +15,7 @@ const roh = { get: SP.getItem, set: SP.setItem, del: SP.removeItem };
 const devAn = () => { if (window.ZGAST) return true; /* 58-ZUSAMMEN */ try { return !window.FOGWICK_DEMO && !!LS && roh.get.call(LS, 'fogwick_dev') === '1'; } catch (e) { return false; } };
 const hatStadt = () => { if (window.ZGAST) return true; /* 58-ZUSAMMEN: legt beim Gast nie eine Stadt an */ try { return !!LS && roh.get.call(LS, KSAVE) !== null; } catch (e) { return false; } };
 const url = neu => location.pathname + '?kreativ=' + (neu ? 'neu' : '1');
-const K = window.KREATIV = { an: false, get selbst() { return !!E.selbst; } /* 50 */, get frei() { return devAn(); }, welt: WELT, /* 63-ONLINETAB */ get vorhanden() { return hatStadt(); }, SAVE: KSAVE,
+const K = window.KREATIV = { an: false, geld: false, /* 66-GELD: gemeinsame Welt „mit Geld“ (steht als S.zwArt im Spielstand) */ get selbst() { return !!E.selbst && !K.geld; } /* 50 */, get frei() { return devAn(); }, welt: WELT, /* 63-ONLINETAB */ get vorhanden() { return hatStadt(); }, SAVE: KSAVE,
   start(neu) { try { window.G && G.save && G.save(true); } catch (e) { /* egal */ } location.href = url(neu); } };
 
 // Platz-Reserve: solange die Kreativstadt läuft, hält ein Füller Speicher frei, den sie selbst nicht belegen kann. Das normale Spiel und das Hauptmenü
@@ -117,7 +117,7 @@ function momente(S) { let v = S.mom; const k = () => momKopie || (momKopie = v ?
   Object.defineProperty(S, 'mom', { configurable: true, enumerable: true, get: () => anzeige && fotoLicht() ? k() : v, set: x => { if (anzeige && fotoLicht()) momKopie = x; else v = x; } }); momKopie = null; }
 function felder(S) {
   for (const k in BILD) { let v = S[k]; const f = BILD[k]; Object.defineProperty(S, k, { configurable: true, enumerable: true, get: () => { if (anzeige) { const a = f(); if (a !== undefined) return a; } return v; }, set: x => { v = x; } }); }
-  momente(S);
+  momente(S); if (K.geld) { if (!Number.isFinite(S.gold)) S.gold = 0; return; }   // 66-GELD: echte Kasse
   Object.defineProperty(S, 'gold', { configurable: true, enumerable: true, get: () => GOLD, set: () => { } });   // Kasse ohne Ende: jede Ausgabe und jede Einnahme verpufft
 }
 
@@ -129,12 +129,17 @@ K.goldT = () => tx('gold');
 let offen = 0;
 function oeffnen() {   // Kosten, Stadtstufen, Baurechte und Bedingungen nur im Arbeitsspeicher dieser Sitzung
   if (offen || !window.SIM || !SIM.BDEF) return; offen = 1; const D = SIM.BDEF, set = (o, f, v) => { try { if (o[f] !== v) o[f] = v; } catch (e) { /* nur lesbar */ } };
-  for (const k in D) { const d = D[k]; set(d, 'cost', 0); set(d, 'tier', 0); set(d, 'rights', 0); delete d.need; delete d.req; delete d.nb; for (const e of d.lvs || []) { set(e, 'cost', 0); set(e, 'upCost', 0); } }
-  const FL = safe(() => FLAECHE.FLDEF, null); if (FL) for (const k in FL) { FL[k].kostenFeld = 0; if (FL[k].lvKosten) FL[k].lvKosten = FL[k].lvKosten.map(() => 0); }
+  for (const k in D) { const d = D[k]; if (!K.geld /* 66-GELD */) set(d, 'cost', 0); set(d, 'tier', 0); set(d, 'rights', 0); delete d.need; delete d.req; delete d.nb; if (!K.geld) for (const e of d.lvs || []) { set(e, 'cost', 0); set(e, 'upCost', 0); } }
+  const FL = safe(() => FLAECHE.FLDEF, null); if (FL && !K.geld /* 66-GELD */) for (const k in FL) { FL[k].kostenFeld = 0; if (FL[k].lvKosten) FL[k].lvKosten = FL[k].lvKosten.map(() => 0); }
+  if (K.geld) for (const [k, c] of [['hotel', 9000], ['sternwarte', 7000], ['werk_t', 24000], ['werk_g', 24000], ['werk_k', 16000], ['talbaum', 500]]) { const d = D[k]; if (!d || d.cost) continue; set(d, 'cost', c); if (d.lvs && d.lvs[0] && !d.lvs[0].cost) set(d.lvs[0], 'cost', c); }   // 66-GELD: in der Geschichte ein Geschenk, hier mit Preis (sonst gäbe es Ertrag umsonst)
   // Bauten der Geschichte frei setzbar
   for (const [k, c] of [['hotel', 'fun'], ['sternwarte', 'public'], ['bahnsteig', 'public'], ['werk_t', 'industry'], ['werk_g', 'industry'], ['werk_k', 'fun']]) { const d = D[k], C = G.CATS.find(x => x.id === c); if (!d || !C) continue; d.hidden = 0; d.fixed = 0; if (!C.items.includes(k)) C.items.push(k); }
 }
+const STARTGELD = 30000, HILFE = 2500;   // 66-GELD
 K.boot = (S, fresh) => {   // ganz am Anfang von sim.js boot(): vor Karte und Belegung
+  /* 66-GELD: Art der gemeinsamen Welt. Neue Welt: Wahl aus dem Menü (fehlt sie: mit Geld). Welten von früher haben kein Feld und bleiben „frei bauen“ */
+  if (fresh && WELT) { S.zwArt = window.ZUSAMMEN && ZUSAMMEN.wunschArt === 'frei' ? 'frei' : 'geld'; if (S.zwArt === 'geld') { S.gold = STARTGELD; S.diff = 'normal'; } }
+  K.geld = !!(WELT || window.ZGAST) && S.zwArt === 'geld'; if (K.geld) E.stufe = 1;
   safe(oeffnen); sprung = null; faktor = 1;
   S.ring = 2; S.gebiete = safe(() => GEBIET.list().filter(a => !a.ring).map(a => a.id), S.gebiete || []);
   S.rights = 999; S.stage = Math.max(1, (window.G && G.STAGE ? G.STAGE.length : 2) - 1); S.speed = 1;
@@ -161,8 +166,10 @@ function hol(n) {   // +10 / +50: in Häppchen, damit nichts stockt
     if (da < n && frei.length && leer <= 3) return void oST(los, 0); holT = 0; safe(() => G.debug.hire()); safe(() => ui.update()); mal(true); sag(tx(da >= n || (da === 1 && !plaetze().length) ? (da === 1 ? 'ein1' : 'ein') : !plaetze().length ? 'voll' : da ? 'teils' : 'niemand', { n: da })); }; los();
 }
 let letzterTick = -1;
+function kasse(S) {   // 66-GELD: nie pleite hängen bleiben – unter 500 G hilft das Land höchstens einmal am Spieltag aus
+  if (!K.geld || S.gold >= 500 || S.zwHilf === S.day) return; S.zwHilf = S.day; const g = HILFE + Math.max(0, Math.round(-S.gold)); S.gold += g; const L = S.ledger; for (const k of ['today', 'month']) if (L && L[k]) L[k].s_l_hilfe = (L[k].s_l_hilfe || 0) + g; safe(() => ZUSAMMEN.hilfe(g)); }
 function zuzug(S) {   // jede Spielstunde von 7 bis 20 Uhr ziehen ein paar Haushalte ein, solange Wohnungen frei sind
-  if (S.tick === letzterTick) return; letzterTick = S.tick; if (!E.zuzug || holT || S.tick % 6) return; const h = S.time * 24; if (h < 7 || h > 20) return;
+  if (S.tick === letzterTick) return; letzterTick = S.tick; kasse(S); if (!E.zuzug && !K.geld || holT || S.tick % 6) return; const h = S.time * 24; if (h < 7 || h > 20) return;
   const frei = plaetze(); if (!frei.length) return; const n = Math.max(1, Math.min(5, Math.round(frei.length * 0.08))); for (let i = 0; i < n; i++) if (!SIM.setzeLeute(frei)) break;
 }
 
@@ -185,10 +192,10 @@ function schritt(d) {
   const w = (T - mess[0][0]) / 1000; erreicht = w > 0.7 ? mess.slice(1).reduce((a, x) => a + x[1], 0) / w : 0;
 }
 const neuMessen = () => { schuld = 0; letzt = jetzt(); mess = []; erreicht = 0; };
-K.tempo = n => { if (n === 0) return void G.setSpeed(0); setSpeed0.call(G, Math.min(3, n)); faktor = n; neuMessen(); mal(true); };
+K.tempo = n => { if (window.ZUSAMMEN && ZUSAMMEN.zuzweit) return void ZUSAMMEN.tempo(n); /* 67-TEMPO */ if (n === 0) return void G.setSpeed(0); setSpeed0.call(G, Math.min(3, n)); faktor = n; neuMessen(); mal(true); };
 const kanal = new MessageChannel();   // Takt ohne Warten auf das nächste Bild; Eingaben kommen dazwischen dran
 K.sprung = tage => {   // echte Simulation im Zeitraffer; Bild bleibt bedienbar
-  if (sprung || G.dialogOpen || fotoAn()) return Promise.resolve(false);
+  if (sprung || G.dialogOpen || fotoAn() || K.geld || (window.ZUSAMMEN && ZUSAMMEN.zuzweit) /* 67-TEMPO */) return Promise.resolve(false);
   return new Promise(ok => { sprung = { ziel: tage * SIM.DAY_SEC, lief: 0, t0: jetzt(), bilder: 0, max: 0, ok }; mal(true);
     const lauf = () => { const s = sprung; if (!s) return; if (fotoAn()) return void K.stopp(); if (s.lief >= s.ziel - 1e-6) return void ende(true);
       kanal.port2.postMessage(0); const t = jetzt(); s.lief += rechne(s.ziel - s.lief, 40); s.max = Math.max(s.max, jetzt() - t); s.bilder++; mal(); };
@@ -239,15 +246,15 @@ const CSS = '#kr{position:fixed;z-index:7;left:calc(env(safe-area-inset-left) + 
   + '#kr .kr-p{height:16px;border:2px solid #8a5228;border-radius:6px;background:#fffaf0;overflow:hidden;flex:1 1 120px;align-self:center;min-width:110px}#kr .kr-p i{display:block;height:100%;width:0;background:linear-gradient(#ffd27a,#d99a2b)}'
   + '#kr .kr-warn{color:#b0301c;opacity:1}#kr .kr-lang{max-width:250px;line-height:1.2}'
   + '.kr-unend{vertical-align:middle;display:inline-block}'
-  + 'body.kr-an #kpost,body.kr-an #kq,body.kr-an #kfirma,body.kr-an #goal,body.kr-an #nw-bell,body.kr-an #hrate,body.kr-an #hgold,body.kr-an #heroes,body.kr-an #bGoals,body.kr-an #bMoney{display:none!important}'
-  + 'body.kr-welt #newg{display:none!important}' /* 63-ONLINETAB: Welten löscht man nur im Reiter „Online“ */ + 'body.kr-an #htempo{display:none!important}body.kr-eng #kr .kr-b{display:none}body.kr-weg #kr,body.dlg-open #kr{display:none}'
+  + 'body.kr-an #kpost,body.kr-an #kq,body.kr-an #kfirma,body.kr-an #goal,body.kr-an #nw-bell,body.kr-an:not(.kr-geld) #hrate,body.kr-an:not(.kr-geld) #hgold,body.kr-an #heroes,body.kr-an #bGoals,body.kr-an:not(.kr-geld) #bMoney{display:none!important}body.kr-geld #kr{display:none!important}' /* 66-GELD */
+  + 'body.kr-welt #newg{display:none!important}' /* 63-ONLINETAB: Welten löscht man nur im Reiter „Online“ */ + 'body.kr-an:not(.kr-welt):not(.zb-gast):not(.zb-zwei) #htempo{display:none!important}' /* 67-TEMPO */ + 'body.kr-eng #kr .kr-b{display:none}body.kr-weg #kr,body.dlg-open #kr{display:none}'
   + '@media(max-width:560px){#kr button{min-width:36px;font-size:14px;padding:2px 4px}#kr .kr-m{min-width:58px;font-size:11px}#kr .kr-kl{min-width:32px}}'
   + '@media(max-height:460px){#kr{top:calc(env(safe-area-inset-top) + 58px)}#kr .kr-b{padding:4px}}';
 let el = null, sig = '', malT = 0;
 const knopf = (a, inh, an, extra) => { const c = [an ? 'on' : '', extra && extra.cls || ''].filter(Boolean).join(' '), t = extra && extra.t; return '<button type="button" data-k="' + a + '"' + (c ? ' class="' + c + '"' : '') + (an ? ' aria-pressed="true"' : '') + (t ? ' title="' + t + '" aria-label="' + t + '"' : '') + '>' + inh + '</button>'; };
 function reihe(gr, werte, ist, pre) { return '<div class="kr-r kr-f" role="group" aria-label="' + tx(gr) + '">' + werte.map(([id, ic]) => { const n = tx(pre + '_' + (id == null ? 'frei' : id)); return knopf(pre + ':' + (id == null ? '' : id), ico(ic) + '<small>' + n + '</small>', ist === id, { t: tx(gr) + ': ' + n }); }).join('') + '</div>'; }
 function koerper(frei) {
-  let h = '<div class="kr-r kr-t">' + [['zeit', 'uhr'], ['foto', 'foto'], ['leute', 'leute'], ['stadt', 'haus']].map(([id, ic]) => knopf('tab:' + id, ico(ic) + '<span>' + tx('t_' + id) + '</span>', E.tab === id)).join('') + '</div>';
+  let h = '<div class="kr-r kr-t">' + [...(window.ZUSAMMEN && ZUSAMMEN.zuzweit ? [] : [['zeit', 'uhr']]) /* 67-TEMPO */, ['foto', 'foto'], ['leute', 'leute'], ['stadt', 'haus']].map(([id, ic]) => knopf('tab:' + id, ico(ic) + '<span>' + tx('t_' + id) + '</span>', E.tab === id)).join('') + '</div>';
   if (E.tab === 'zeit') h += sprung ? '<div class="kr-r"><div class="kr-p"><i></i></div>' + knopf('stopp', tx('stopp')) + '</div>' : '<div class="kr-r">' + Object.keys(SPRUNG).map(k => knopf('sprung:' + k, '<span>' + tx(k) + '</span><small>' + (SPRUNG[k] > 1 ? tx('tage', { n: SPRUNG[k] }) : tx('tag1')) + '</small>')).join('') + '</div>';
   else if (E.tab === 'foto') h += reihe('licht', [[null, 'frei'], ['morgen', 'morgen'], ['mittag', 'mittag'], ['abend', 'abend'], ['nacht', 'nacht']], foto.z, 'z') + reihe('jahr', [[null, 'frei'], [0, 'j0'], [1, 'j1'], [2, 'j2'], [3, 'j3']], foto.j, 'j') + reihe('wetter', [[null, 'frei'], ['klar', 'klar'], ['nebel', 'nebel'], ['regen', 'regen'], ['schnee', 'schnee']], foto.w, 'w') + '<div class="kr-h">' + tx('nurbild') + '</div>';
   else if (E.tab === 'leute') h += '<div class="kr-r">' + knopf('hol:10', tx('p10') + '<small>' + tx('einw') + '</small>') + knopf('hol:50', tx('p50') + '<small>' + tx('einw') + '</small>') + knopf('zuzug', tx(E.zuzug ? 'an' : 'aus') + '<small>' + tx('zuzug') + '</small>', !!E.zuzug) + '</div><div class="kr-h">' + tx(frei === 1 ? 'wohn1' : 'wohn', { n: frei }) + '</div><div class="kr-r">' + knopf('selbst', tx(E.selbst ? 'an' : 'aus') + '<small>' + tx('selbst') + '</small>', !!E.selbst) + '</div><div class="kr-r">' + knopf('firmen', tx('firmen')) + knopf('pacht', tx('pacht')) + '</div><div class="kr-h kr-lang">' + tx(E.selbst ? 'selbstA' : 'selbstZ') + '</div>' + (window.ZUSAMMEN ? ZUSAMMEN.knopf(knopf) : '') /* 58-ZUSAMMEN */;   /* 50 */
@@ -256,13 +263,14 @@ function koerper(frei) {
 }
 let pT = 0; const PM = new MutationObserver(() => { if (pT) return; pT = 1; Promise.resolve().then(() => { pT = 0; for (const n of beob.values()) if (n.isConnected) safe(() => putzen(n)); }); }), beob = new Map();
 function anbau() {   // Teile, die das Spiel erst später anlegt: „∞“ im oberen Band, Preis-Knöpfe
+  if (K.geld) return;   // 66-GELD
   const h = document.getElementById('hgold'); if (h && !(h.nextElementSibling && h.nextElementSibling.classList.contains('kr-unend'))) { h.insertAdjacentHTML('afterend', K.unendlich); h.parentNode.title = tx('gold'); }
   for (const id of ['okb', 'sheet', 'tbar']) { const n = document.getElementById(id); if (n && beob.get(id) !== n) { beob.set(id, n); PM.observe(n, { childList: true, subtree: true, characterData: true }); } }
 }
 function mal(sofort) {
-  if (!el || !window.G || !G.S) return; const T = jetzt(); if (!sofort && T - malT < 150) return; malT = T; anbau();
-  const frei = E.tab === 'leute' && !E.zu ? plaetze().length : 0, pa = G.paused, s = [window.LANG, E.zu, E.tab, E.stufe, E.zuzug, E.selbst, faktor, pa, !!sprung, foto.z, foto.j, foto.w, frei, platz].join('|');
-  if (s !== sig) { sig = s; el.innerHTML = '<div class="kr-k">' + TEMPO.map(n => knopf('tempo:' + n, n + '×', !pa && faktor === n)).join('') + '<div class="kr-m"></div>' + knopf('klapp', ico(E.zu ? 'auf' : 'zu'), false, { cls: 'kr-kl', t: tx(E.zu ? 'auf' : 'zu') }) + '</div>' + (E.zu ? '' : '<div class="kr-b">' + koerper(frei) + '</div>'); }
+  if (!el || !window.G || !G.S) return; if (K.geld !== document.body.classList.contains('kr-geld')) document.body.classList.toggle('kr-geld', K.geld); /* 66-GELD: beim Gast steht die Art erst fest, wenn die Stadt da ist */ const T = jetzt(); if (!sofort && T - malT < 150) return; malT = T; anbau();
+  const zz = !!(window.ZUSAMMEN && ZUSAMMEN.zuzweit); if (zz && E.tab === 'zeit') E.tab = 'foto'; const frei = E.tab === 'leute' && !E.zu ? plaetze().length : 0, pa = G.paused, s = [window.LANG, zz, E.zu, E.tab, E.stufe, E.zuzug, E.selbst, faktor, pa, !!sprung, foto.z, foto.j, foto.w, frei, platz].join('|');
+  if (s !== sig) { sig = s; el.innerHTML = '<div class="kr-k">' + (zz ? [] : TEMPO) /* 67-TEMPO: zu zweit nur 1–3× (Tempo-Knopf oben rechts) */.map(n => knopf('tempo:' + n, n + '×', !pa && faktor === n)).join('') + '<div class="kr-m"></div>' + knopf('klapp', ico(E.zu ? 'auf' : 'zu'), false, { cls: 'kr-kl', t: tx(E.zu ? 'auf' : 'zu') }) + '</div>' + (E.zu ? '' : '<div class="kr-b">' + koerper(frei) + '</div>'); }
   const p = sprung ? Math.floor(sprung.lief / sprung.ziel * 100) : 0, m = sprung ? tx('springt', { p }) : platz ? tx(platz === 'voll' ? 'volls' : 'knapp') : pa ? tx('pause') : faktor <= 3 ? tx('kreativ') : erreicht ? tx('echt', { n: erreicht >= 9.5 ? Math.round(erreicht) : erreicht.toFixed(1) }) : tx('messe');
   { const e = el.querySelector('.kr-m'); if (e && e.textContent !== m) e.textContent = m; if (e) e.classList.toggle('kr-warn', !!platz && !sprung); } if (sprung) { const i = el.querySelector('.kr-p i'); if (i) i.style.width = p + '%'; }
   const breit = innerWidth >= 900 && innerHeight >= 600, w = window.ui;   // Handy: beim Bauen nur die Tempo-Zeile, unter Fenstern ganz weg
@@ -285,7 +293,7 @@ const NULLG = /\s*(?:\((?:\+\s*)?0\u00a0?\s?G\)|·\s*0\u00a0?\s?G(?![\w/]))/g;
 function putzen(n) { const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let k; while ((k = w.nextNode())) if (k.data.indexOf('0') >= 0) { const v = k.data.replace(NULLG, ''); if (v !== k.data) k.data = v; } }
 function spaet() {   // alle Dateien sind geladen
   window.setInterval = oSI; window.setTimeout = oST;
-  if (!window.G || !window.SIM || !window.ui) return; document.body.classList.add('kr-an'); if (WELT) document.body.classList.add('kr-welt'); /* 63-ONLINETAB */
+  if (!window.G || !window.SIM || !window.ui) return; document.body.classList.add('kr-an'); if (WELT) document.body.classList.add('kr-welt'); /* 63-ONLINETAB */ if (K.geld) document.body.classList.add('kr-geld'); /* 66-GELD */
   schritt0 = SIM.step; SIM.step = function (d) { return schritt(d); }; for (const k in schritt0) SIM.step[k] = schritt0[k];
   setSpeed0 = G.setSpeed; G.setSpeed = function (n) { if (n === 0) setSpeed0.call(G, 0); else if (faktor > 3 && G.paused) { setSpeed0.call(G, 3); neuMessen(); } else { setSpeed0.call(G, Math.min(3, n)); faktor = n; neuMessen(); } mal(true); };   // Pause aus → weiter im gewählten Tempo
   toast0 = ui.toast; ui.toast = function (s, minor) { { const e = window.event; if (rechnet || !e || !e.isTrusted || jetzt() - tippT > 900 || unnoetig(String(s))) return; } return toast0.call(ui, s, minor, true); };
@@ -294,7 +302,7 @@ function spaet() {   // alle Dateien sind geladen
   if (window.NEWS) { NEWS.add = () => null; NEWS.toast = () => false; NEWS.card = () => null; }
   if (window.FUND) { FUND.reveal = () => null; FUND.cut = () => { }; }
   G.on('event', e => { if (e && e.type === 'built' && e.b) safe(() => gebaut(e.b)); });
-  { const o = G.buildingInfo; G.buildingInfo = function (b) { const I = o.apply(this, arguments); safe(() => { const B = typeof b === 'object' && b.t ? b : SIM.bOf(b && b.id || b), D = B && SIM.BDEF[B.t]; if (!I || !D) return; for (const a of I.actions) { a.label = String(a.label).replace(NULLG, ''); a.cost = 0; }
+  { const o = G.buildingInfo; G.buildingInfo = function (b) { const I = o.apply(this, arguments); safe(() => { const B = typeof b === 'object' && b.t ? b : SIM.bOf(b && b.id || b), D = B && SIM.BDEF[B.t]; if (!I || !D || K.geld /* 66-GELD */) return; for (const a of I.actions) { a.label = String(a.label).replace(NULLG, ''); a.cost = 0; }
       const i = I.actions.findIndex(a => a.id === 'up'); if (i >= 0 && D.lvs && (B.lv || 1) + 1 < D.lvs.length) I.actions.splice(i + 1, 0, { id: 'krvoll', cost: 0, label: tx('vollaus'), fn: () => K.ausbau(B, 9) }); }); return I; }; }
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   el = document.createElement('div'); el.id = 'kr'; el.setAttribute('role', 'toolbar'); document.body.appendChild(el);

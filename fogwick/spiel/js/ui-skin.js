@@ -249,7 +249,7 @@ function closeInfo() { if (info) info.remove(); info = null; }
 function fillInfo() {
   if (!info) return; const G = window.G, S = G.S, c = G.calendar(), ns = G.nextStage;
   const row = (ic, name, val, sub) => '<div>' + img(ic, 2) + '<span>' + name + '</span><b>' + val + '</b></div>' + (sub ? '<small>' + sub + '</small>' : '');
-  const h = row('coin', tr('gold'), window.KREATIV && KREATIV.an ? KREATIV.unendlich : /* 34-KREATIV */ fmt(S.gold) + '\u00a0G') + row('star', tr('s_ui_ansehen'), fmt(G.ansehen), G.stageName + (ns ? ' → ' + tr('s_stage' + (S.stage + 1)) + ': ' + ns.popNow + '/' + ns.pop + ' · ' + ns.ansehenNow + '/' + ns.ansehen : '')) + row(isNight() ? 'moon' : 'sun', c.date, c.clock, c.seasonName) + row('person', tr('s_ui_people'), S.people.length, tr('s_hi_frei', { n: G.freeUnits() })) + row('heart', tr('s_ui_herz'), G.herz + ' %');
+  const h = row('coin', tr('gold'), window.KREATIV && KREATIV.an && !KREATIV.geld /* 66-GELD */ ? KREATIV.unendlich : /* 34-KREATIV */ fmt(S.gold) + '\u00a0G') + row('star', tr('s_ui_ansehen'), fmt(G.ansehen), G.stageName + (ns ? ' → ' + tr('s_stage' + (S.stage + 1)) + ': ' + ns.popNow + '/' + ns.pop + ' · ' + ns.ansehenNow + '/' + ns.ansehen : '')) + row(isNight() ? 'moon' : 'sun', c.date, c.clock, c.seasonName) + row('person', tr('s_ui_people'), S.people.length, tr('s_hi_frei', { n: G.freeUnits() })) + row('heart', tr('s_ui_herz'), G.herz + ' %');
   if (info._h !== h) { info._h = h; info.innerHTML = h; }
 }
 const isNight = () => { try { const h = G.S.time * 24; return h >= 20 || h < 5.5; } catch (e) { return false; } };
