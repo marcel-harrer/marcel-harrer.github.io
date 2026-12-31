@@ -144,8 +144,8 @@
 "kb": 43
 },
 "gegner_gore": {
-"datei": "atlas/gegner_gore.62a1f595.webp",
-"kb": 322
+"datei": "atlas/gegner_gore.2ce9defc.webp",
+"kb": 321
 },
 "gegner_hexer": {
 "datei": "atlas/gegner_hexer.2f930c29.webp",
@@ -204,12 +204,12 @@
 "kb": 625
 },
 "hd_bram_axe_color": {
-"datei": "atlas/hd_bram_axe_color.584b1c66.webp",
-"kb": 1150
+"datei": "atlas/hd_bram_axe_color.8ee03b08.webp",
+"kb": 1710
 },
 "hd_bram_axe_normal": {
-"datei": "atlas/hd_bram_axe_normal.6f22c022.webp",
-"kb": 152
+"datei": "atlas/hd_bram_axe_normal.d89bc800.webp",
+"kb": 221
 },
 "hd_bram_dual_color": {
 "datei": "atlas/hd_bram_dual_color.760a11f5.webp",
@@ -220,20 +220,20 @@
 "kb": 113
 },
 "hd_bram_great_color": {
-"datei": "atlas/hd_bram_great_color.a4d87a70.webp",
-"kb": 1152
+"datei": "atlas/hd_bram_great_color.f4613f6a.webp",
+"kb": 1721
 },
 "hd_bram_great_normal": {
-"datei": "atlas/hd_bram_great_normal.b68e52e7.webp",
-"kb": 155
+"datei": "atlas/hd_bram_great_normal.acd4a30f.webp",
+"kb": 227
 },
 "hd_bram_shield_color": {
-"datei": "atlas/hd_bram_shield_color.cf88d10e.webp",
-"kb": 1201
+"datei": "atlas/hd_bram_shield_color.7db01feb.webp",
+"kb": 1801
 },
 "hd_bram_shield_normal": {
-"datei": "atlas/hd_bram_shield_normal.14876120.webp",
-"kb": 158
+"datei": "atlas/hd_bram_shield_normal.acc5fa62.webp",
+"kb": 233
 },
 "hd_kaz_chain_color": {
 "datei": "atlas/hd_kaz_chain_color.bdcac5e9.webp",
