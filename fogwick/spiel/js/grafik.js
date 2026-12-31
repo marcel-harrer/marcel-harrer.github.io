@@ -198,6 +198,7 @@
     if (!b.complete || !b.naturalWidth) { b.addEventListener('load', () => { if (cv.isConnected) vorschau(cv, o); }, { once: true }); return; }
     const g = cv.getContext('2d'), s = Math.max(0, LV.indexOf(o.lv)), feld = (x, y) => g.drawImage(b, x * W, y * H, W, H, 0, 0, W, H); g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, H);
     for (let i = 0; i <= s; i++) feld(i, 0); if (o.glanz) feld(s, 1); if (o.nebel) feld(s, 2); if (o.stil === 'klassisch') feld(s, o.nebel ? 4 : 3);
+    g.drawImage(cv, 183, 84, 5, 28, 187, 84, 5, 28);   /* angeschnittenes Neonschild am rechten Rand überdecken */
     bogen(o.hd ? 'grob' : 'fein'); }   /* der andere Bogen kommt gleich nach, dann springt der HD-Schalter sofort um */
   const vorschauJetzt = cv => vorschau(cv, { lv: level(), hd: opt.hd !== 'aus', nebel: nebelAn(), glanz: kannGlanz() ? glanzAn() : MENUE, stil: stil() });   /* Startmenü vor dem ersten Spiel: Glanz ist von selbst an */
 
