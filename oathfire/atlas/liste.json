@@ -204,36 +204,124 @@
 "kb": 625
 },
 "hd_bram_axe_color": {
-"datei": "atlas/hd_bram_axe_color.b02645dd.webp",
-"kb": 1704
+"datei": "atlas/hd_bram_axe_color.41369cf2.webp",
+"kb": 1656
 },
 "hd_bram_axe_normal": {
-"datei": "atlas/hd_bram_axe_normal.97f10f45.webp",
-"kb": 221
+"datei": "atlas/hd_bram_axe_normal.403c8607.webp",
+"kb": 216
 },
 "hd_bram_dual_color": {
-"datei": "atlas/hd_bram_dual_color.760a11f5.webp",
-"kb": 864
+"datei": "atlas/hd_bram_dual_color.963ed072.webp",
+"kb": 1213
 },
 "hd_bram_dual_normal": {
-"datei": "atlas/hd_bram_dual_normal.c9f66c79.webp",
-"kb": 113
+"datei": "atlas/hd_bram_dual_normal.bbef159b.webp",
+"kb": 153
 },
 "hd_bram_great_color": {
-"datei": "atlas/hd_bram_great_color.f4613f6a.webp",
-"kb": 1721
+"datei": "atlas/hd_bram_great_color.52d12a30.webp",
+"kb": 1669
 },
 "hd_bram_great_normal": {
-"datei": "atlas/hd_bram_great_normal.acd4a30f.webp",
-"kb": 227
+"datei": "atlas/hd_bram_great_normal.745d7768.webp",
+"kb": 221
 },
 "hd_bram_shield_color": {
-"datei": "atlas/hd_bram_shield_color.7db01feb.webp",
-"kb": 1801
+"datei": "atlas/hd_bram_shield_color.186d8fd2.webp",
+"kb": 1752
 },
 "hd_bram_shield_normal": {
-"datei": "atlas/hd_bram_shield_normal.acc5fa62.webp",
-"kb": 233
+"datei": "atlas/hd_bram_shield_normal.04590c31.webp",
+"kb": 225
+},
+"hd_bram_wall_color": {
+"datei": "atlas/hd_bram_wall_color.561782d9.webp",
+"kb": 858
+},
+"hd_bram_wall_normal": {
+"datei": "atlas/hd_bram_wall_normal.7d37e325.webp",
+"kb": 114
+},
+"hd_bram_x_gauntlets_color": {
+"datei": "atlas/hd_bram_x_gauntlets_color.21d42fda.webp",
+"kb": 466
+},
+"hd_bram_x_gauntlets_normal": {
+"datei": "atlas/hd_bram_x_gauntlets_normal.09a39f85.webp",
+"kb": 64
+},
+"hd_bram_x_pike_color": {
+"datei": "atlas/hd_bram_x_pike_color.4170ae94.webp",
+"kb": 486
+},
+"hd_bram_x_pike_normal": {
+"datei": "atlas/hd_bram_x_pike_normal.1a66cf2e.webp",
+"kb": 65
+},
+"hd_bram_x_squire_color": {
+"datei": "atlas/hd_bram_x_squire_color.1ce6afbf.webp",
+"kb": 403
+},
+"hd_bram_x_squire_normal": {
+"datei": "atlas/hd_bram_x_squire_normal.eea72346.webp",
+"kb": 54
+},
+"hd_gerta_axe_color": {
+"datei": "atlas/hd_gerta_axe_color.79991635.webp",
+"kb": 1556
+},
+"hd_gerta_axe_normal": {
+"datei": "atlas/hd_gerta_axe_normal.3e957748.webp",
+"kb": 196
+},
+"hd_gerta_dual_color": {
+"datei": "atlas/hd_gerta_dual_color.8526c403.webp",
+"kb": 1137
+},
+"hd_gerta_dual_normal": {
+"datei": "atlas/hd_gerta_dual_normal.09c28783.webp",
+"kb": 143
+},
+"hd_gerta_great_color": {
+"datei": "atlas/hd_gerta_great_color.6c239063.webp",
+"kb": 1579
+},
+"hd_gerta_great_normal": {
+"datei": "atlas/hd_gerta_great_normal.f7ee7fda.webp",
+"kb": 204
+},
+"hd_gerta_shield_color": {
+"datei": "atlas/hd_gerta_shield_color.20b0a69b.webp",
+"kb": 1620
+},
+"hd_gerta_shield_normal": {
+"datei": "atlas/hd_gerta_shield_normal.e43bae69.webp",
+"kb": 209
+},
+"hd_gerta_x_gauntlets_color": {
+"datei": "atlas/hd_gerta_x_gauntlets_color.d9232418.webp",
+"kb": 450
+},
+"hd_gerta_x_gauntlets_normal": {
+"datei": "atlas/hd_gerta_x_gauntlets_normal.f46c698e.webp",
+"kb": 58
+},
+"hd_gerta_x_pike_color": {
+"datei": "atlas/hd_gerta_x_pike_color.48f55400.webp",
+"kb": 458
+},
+"hd_gerta_x_pike_normal": {
+"datei": "atlas/hd_gerta_x_pike_normal.f600b7a7.webp",
+"kb": 60
+},
+"hd_gerta_x_squire_color": {
+"datei": "atlas/hd_gerta_x_squire_color.d7ec0eb3.webp",
+"kb": 386
+},
+"hd_gerta_x_squire_normal": {
+"datei": "atlas/hd_gerta_x_squire_normal.5606ec43.webp",
+"kb": 50
 },
 "hd_kaz_chain_color": {
 "datei": "atlas/hd_kaz_chain_color.bdcac5e9.webp",
@@ -259,13 +347,125 @@
 "datei": "atlas/hd_kaz_throw_normal.87cdb3b3.webp",
 "kb": 116
 },
-"hd_waffen_color": {
-"datei": "atlas/hd_waffen_color.bc171d3f.webp",
+"hd_mechthild_axe_color": {
+"datei": "atlas/hd_mechthild_axe_color.4a2c2656.webp",
+"kb": 1510
+},
+"hd_mechthild_axe_normal": {
+"datei": "atlas/hd_mechthild_axe_normal.7f601ebf.webp",
+"kb": 216
+},
+"hd_mechthild_dual_color": {
+"datei": "atlas/hd_mechthild_dual_color.65b05055.webp",
+"kb": 1092
+},
+"hd_mechthild_dual_normal": {
+"datei": "atlas/hd_mechthild_dual_normal.47a2c82c.webp",
+"kb": 152
+},
+"hd_mechthild_great_color": {
+"datei": "atlas/hd_mechthild_great_color.5fe83dad.webp",
+"kb": 1551
+},
+"hd_mechthild_great_normal": {
+"datei": "atlas/hd_mechthild_great_normal.140bf901.webp",
+"kb": 223
+},
+"hd_mechthild_shield_color": {
+"datei": "atlas/hd_mechthild_shield_color.b9e7d304.webp",
+"kb": 1656
+},
+"hd_mechthild_shield_normal": {
+"datei": "atlas/hd_mechthild_shield_normal.78381007.webp",
+"kb": 218
+},
+"hd_mechthild_x_gauntlets_color": {
+"datei": "atlas/hd_mechthild_x_gauntlets_color.9c27eb42.webp",
+"kb": 449
+},
+"hd_mechthild_x_gauntlets_normal": {
+"datei": "atlas/hd_mechthild_x_gauntlets_normal.def7a111.webp",
+"kb": 69
+},
+"hd_mechthild_x_pike_color": {
+"datei": "atlas/hd_mechthild_x_pike_color.da309ed1.webp",
+"kb": 460
+},
+"hd_mechthild_x_pike_normal": {
+"datei": "atlas/hd_mechthild_x_pike_normal.06bf6334.webp",
 "kb": 67
 },
+"hd_mechthild_x_squire_color": {
+"datei": "atlas/hd_mechthild_x_squire_color.ce057356.webp",
+"kb": 393
+},
+"hd_mechthild_x_squire_normal": {
+"datei": "atlas/hd_mechthild_x_squire_normal.2b1c91e7.webp",
+"kb": 60
+},
+"hd_ulf_axe_color": {
+"datei": "atlas/hd_ulf_axe_color.cfbb0dd0.webp",
+"kb": 1547
+},
+"hd_ulf_axe_normal": {
+"datei": "atlas/hd_ulf_axe_normal.ec855b29.webp",
+"kb": 188
+},
+"hd_ulf_dual_color": {
+"datei": "atlas/hd_ulf_dual_color.36564018.webp",
+"kb": 1205
+},
+"hd_ulf_dual_normal": {
+"datei": "atlas/hd_ulf_dual_normal.251f10d4.webp",
+"kb": 135
+},
+"hd_ulf_great_color": {
+"datei": "atlas/hd_ulf_great_color.7a8af193.webp",
+"kb": 1561
+},
+"hd_ulf_great_normal": {
+"datei": "atlas/hd_ulf_great_normal.8659fcae.webp",
+"kb": 192
+},
+"hd_ulf_shield_color": {
+"datei": "atlas/hd_ulf_shield_color.2a666dc3.webp",
+"kb": 1746
+},
+"hd_ulf_shield_normal": {
+"datei": "atlas/hd_ulf_shield_normal.0c7ff506.webp",
+"kb": 195
+},
+"hd_ulf_x_gauntlets_color": {
+"datei": "atlas/hd_ulf_x_gauntlets_color.55c04190.webp",
+"kb": 458
+},
+"hd_ulf_x_gauntlets_normal": {
+"datei": "atlas/hd_ulf_x_gauntlets_normal.fa116c1c.webp",
+"kb": 57
+},
+"hd_ulf_x_pike_color": {
+"datei": "atlas/hd_ulf_x_pike_color.de9c172e.webp",
+"kb": 462
+},
+"hd_ulf_x_pike_normal": {
+"datei": "atlas/hd_ulf_x_pike_normal.497761c8.webp",
+"kb": 57
+},
+"hd_ulf_x_squire_color": {
+"datei": "atlas/hd_ulf_x_squire_color.37b81031.webp",
+"kb": 389
+},
+"hd_ulf_x_squire_normal": {
+"datei": "atlas/hd_ulf_x_squire_normal.73123866.webp",
+"kb": 49
+},
+"hd_waffen_color": {
+"datei": "atlas/hd_waffen_color.90dc97a4.webp",
+"kb": 79
+},
 "hd_waffen_normal": {
-"datei": "atlas/hd_waffen_normal.5fd2765f.webp",
-"kb": 3
+"datei": "atlas/hd_waffen_normal.7a69b3e2.webp",
+"kb": 4
 },
 "hd_wren_bow_color": {
 "datei": "atlas/hd_wren_bow_color.175f3159.webp",
@@ -291,6 +491,30 @@
 "datei": "atlas/hd_wren_gun_normal.f4deb34e.webp",
 "kb": 106
 },
+"held_bram": {
+"datei": "atlas/held_bram.d93671d2.webp",
+"kb": 159
+},
+"held_gerta": {
+"datei": "atlas/held_gerta.df84b011.webp",
+"kb": 136
+},
+"held_kaz": {
+"datei": "atlas/held_kaz.d02bbc76.webp",
+"kb": 126
+},
+"held_mechthild": {
+"datei": "atlas/held_mechthild.ee99bf57.webp",
+"kb": 120
+},
+"held_ulf": {
+"datei": "atlas/held_ulf.24e8b3af.webp",
+"kb": 165
+},
+"held_wren": {
+"datei": "atlas/held_wren.e9c8b889.webp",
+"kb": 135
+},
 "keep": {
 "datei": "music/keep.77914926.mp3",
 "kb": 1056
@@ -302,6 +526,174 @@
 "menu_holz": {
 "datei": "atlas/menu_holz.bba85027.webp",
 "kb": 64
+},
+"menu_it_arquebus": {
+"datei": "atlas/menu_it_arquebus.cf9468e0.webp",
+"kb": 6
+},
+"menu_it_axes": {
+"datei": "atlas/menu_it_axes.f41d908a.webp",
+"kb": 10
+},
+"menu_it_bow": {
+"datei": "atlas/menu_it_bow.6d225c19.webp",
+"kb": 6
+},
+"menu_it_briar": {
+"datei": "atlas/menu_it_briar.53fc24bc.webp",
+"kb": 6
+},
+"menu_it_chain": {
+"datei": "atlas/menu_it_chain.9e320460.webp",
+"kb": 9
+},
+"menu_it_claw": {
+"datei": "atlas/menu_it_claw.7fcaa9bf.webp",
+"kb": 11
+},
+"menu_it_cleaver": {
+"datei": "atlas/menu_it_cleaver.d15e2894.webp",
+"kb": 7
+},
+"menu_it_daggers": {
+"datei": "atlas/menu_it_daggers.3faac2fb.webp",
+"kb": 9
+},
+"menu_it_flail": {
+"datei": "atlas/menu_it_flail.79b3a815.webp",
+"kb": 6
+},
+"menu_it_flask": {
+"datei": "atlas/menu_it_flask.9b44e58b.webp",
+"kb": 7
+},
+"menu_it_g_apron": {
+"datei": "atlas/menu_it_g_apron.0a0323a5.webp",
+"kb": 8
+},
+"menu_it_g_brand": {
+"datei": "atlas/menu_it_g_brand.1e939e05.webp",
+"kb": 6
+},
+"menu_it_g_candle": {
+"datei": "atlas/menu_it_g_candle.f1fb9dea.webp",
+"kb": 6
+},
+"menu_it_g_claw": {
+"datei": "atlas/menu_it_g_claw.460834f2.webp",
+"kb": 7
+},
+"menu_it_g_coin": {
+"datei": "atlas/menu_it_g_coin.8a1e467d.webp",
+"kb": 12
+},
+"menu_it_g_crownless": {
+"datei": "atlas/menu_it_g_crownless.36299682.webp",
+"kb": 11
+},
+"menu_it_g_heavy": {
+"datei": "atlas/menu_it_g_heavy.f1e02590.webp",
+"kb": 9
+},
+"menu_it_g_horn": {
+"datei": "atlas/menu_it_g_horn.924219e5.webp",
+"kb": 7
+},
+"menu_it_g_leather": {
+"datei": "atlas/menu_it_g_leather.6495416f.webp",
+"kb": 10
+},
+"menu_it_g_mail": {
+"datei": "atlas/menu_it_g_mail.5362a2e3.webp",
+"kb": 12
+},
+"menu_it_g_rags": {
+"datei": "atlas/menu_it_g_rags.88327109.webp",
+"kb": 8
+},
+"menu_it_g_ratbell": {
+"datei": "atlas/menu_it_g_ratbell.267c5b83.webp",
+"kb": 9
+},
+"menu_it_g_ring": {
+"datei": "atlas/menu_it_g_ring.a2821c5a.webp",
+"kb": 10
+},
+"menu_it_g_rope": {
+"datei": "atlas/menu_it_g_rope.c177ded4.webp",
+"kb": 15
+},
+"menu_it_g_shroud": {
+"datei": "atlas/menu_it_g_shroud.2e34ae7c.webp",
+"kb": 9
+},
+"menu_it_g_thorn": {
+"datei": "atlas/menu_it_g_thorn.3d1448df.webp",
+"kb": 12
+},
+"menu_it_gauntlets": {
+"datei": "atlas/menu_it_gauntlets.45221d69.webp",
+"kb": 13
+},
+"menu_it_greatsword": {
+"datei": "atlas/menu_it_greatsword.43a4c71b.webp",
+"kb": 4
+},
+"menu_it_hammer": {
+"datei": "atlas/menu_it_hammer.ee154542.webp",
+"kb": 4
+},
+"menu_it_maul": {
+"datei": "atlas/menu_it_maul.3ae8e6be.webp",
+"kb": 8
+},
+"menu_it_oathbrand": {
+"datei": "atlas/menu_it_oathbrand.d6eefe4b.webp",
+"kb": 7
+},
+"menu_it_pike": {
+"datei": "atlas/menu_it_pike.fcf2c10c.webp",
+"kb": 4
+},
+"menu_it_plan": {
+"datei": "atlas/menu_it_plan.146c6199.webp",
+"kb": 8
+},
+"menu_it_rustchain": {
+"datei": "atlas/menu_it_rustchain.b7240bde.webp",
+"kb": 11
+},
+"menu_it_scythe": {
+"datei": "atlas/menu_it_scythe.16dcd76b.webp",
+"kb": 6
+},
+"menu_it_sickle": {
+"datei": "atlas/menu_it_sickle.93579fdd.webp",
+"kb": 6
+},
+"menu_it_sling": {
+"datei": "atlas/menu_it_sling.901e842e.webp",
+"kb": 9
+},
+"menu_it_splintershield": {
+"datei": "atlas/menu_it_splintershield.5561f563.webp",
+"kb": 12
+},
+"menu_it_squire": {
+"datei": "atlas/menu_it_squire.38392227.webp",
+"kb": 5
+},
+"menu_it_sword": {
+"datei": "atlas/menu_it_sword.6c1273d1.webp",
+"kb": 5
+},
+"menu_it_thornbow": {
+"datei": "atlas/menu_it_thornbow.6b78814e.webp",
+"kb": 6
+},
+"menu_it_wand": {
+"datei": "atlas/menu_it_wand.9d9e174b.webp",
+"kb": 4
 },
 "menu_kerze": {
 "datei": "atlas/menu_kerze.e2370117.webp",
@@ -330,6 +722,22 @@
 "menu_kn-leer": {
 "datei": "atlas/menu_kn-leer.27455d65.webp",
 "kb": 16
+},
+"menu_mat_bone": {
+"datei": "atlas/menu_mat_bone.47912b64.webp",
+"kb": 12
+},
+"menu_mat_ember": {
+"datei": "atlas/menu_mat_ember.802a37a0.webp",
+"kb": 10
+},
+"menu_mat_sinew": {
+"datei": "atlas/menu_mat_sinew.6a8846c6.webp",
+"kb": 10
+},
+"menu_mat_steel": {
+"datei": "atlas/menu_mat_steel.3e37a9ad.webp",
+"kb": 8
 },
 "menu_platte": {
 "datei": "atlas/menu_platte.255cc9cd.webp",
