@@ -30,6 +30,7 @@
   <button id="bCities" class="mbtn" type="button" hidden><i data-ico="house"></i><span data-i="cities"></span></button>
   <button id="bNew" class="mbtn pri" type="button"><i data-ico="new"></i><span data-i="newGame"></span></button>
   <button id="bProf" class="mbtn" type="button" hidden><i data-ico="prof"></i><span data-i="profile"></span></button><!-- 41-PROFIL -->
+  <button id="bNetz" class="mbtn" type="button" hidden><i data-ico="netz"></i><span>Online</span></button><!-- 63-ONLINETAB -->
   <button id="bSet" class="mbtn" type="button"><i data-ico="gear"></i><span data-i="settings"></span></button>
   <button id="bCred" class="mbtn" type="button"><i data-ico="heart"></i><span data-i="credits"></span></button>
 </nav>
@@ -117,6 +118,12 @@
   <div id="frInhalt"></div>
 </section>
 
+<section id="pNetz" class="panel" role="dialog" aria-modal="true" aria-labelledby="hNetz" hidden><!-- 63-ONLINETAB: Inhalt aus onlinetab.js -->
+  <button class="x" type="button" data-close><i data-ico="x"></i></button>
+  <h2 id="hNetz">Online</h2>
+  <div id="ntInhalt"></div>
+</section>
+
 <section id="pSet" class="panel" role="dialog" aria-modal="true" aria-labelledby="hSet" hidden>
   <button class="x" type="button" data-close><i data-ico="x"></i></button>
   <h2 id="hSet" data-i="settings"></h2>
@@ -181,6 +188,7 @@
 <script src="menu.js?v=12310100"></script>
 <script src="online.js?v=12310100"></script><!-- 38-ONLINE -->
 <script src="freunde.js?v=12310100"></script><!-- 40-FREUNDE -->
+<script src="onlinetab.js?v=12310100"></script><!-- 63-ONLINETAB: nach freunde.js -->
 <script src="melde.js?v=12310100"></script><!-- 56: Melde-Knopf für Tester -->
 </body>
 </html>

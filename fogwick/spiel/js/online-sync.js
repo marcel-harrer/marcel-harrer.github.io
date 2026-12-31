@@ -144,6 +144,7 @@ if (!window.SLOTS || window.ZGAST /* 58-ZUSAMMEN: der Gast sichert nichts */) re
 const key = SLOTS.key || 'fogwick_v1';   // Platz 1–4 oder Kreativstadt
 if (/[?&]new=1\b/.test(location.search) && st(key)) stSetz(key, null);   // neue Stadt auf diesem Platz: neue Kennung, die alte bleibt online
 try { !window.FOGWICK_DEMO && navigator.locks && navigator.locks.request('fogwick-auf:' + key, () => new Promise(() => {})); } catch (e) { /* egal */ }   // immer, auch ohne Profil: das Menü könnte in einem anderen Tab gerade eines anlegen
+if (/^fogwick_zwelt_/.test(key)) return;   // 63-ONLINETAB: gemeinsame Welten bleiben auf diesem Gerät (sonst landeten sie online auf dem Platz einer normalen Stadt)
 if (!an() || !kann) return;
 let laeuft = false, zuletzt = 0, letzteQ = '';
 const stoert = () => !!(window.DEV && (DEV.test || DEV.busy)) || !!(window.BENCH && BENCH.running);

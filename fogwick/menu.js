@@ -87,6 +87,7 @@ const ICO = {
   cont: ['...........', '..cc.......', '..cccc.....', '..cccccc...', '..cccccccc.', '..ccccccccc', '..cccccccc.', '..cccccc...', '..cccc.....', '..cc.......', '...........'],
   gear: ['....ccc....', '.c..ccc..c.', '.ccccccccc.', '..ccc.ccc..', 'ccc.....ccc', 'ccc.....ccc', 'ccc.....ccc', '..ccc.ccc..', '.ccccccccc.', '.c..ccc..c.', '....ccc....'],
   prof: ['...rrrrr...', '..rrrrrrr..', '..rwwwwwr..', '..rwbwbwr..', '...wwwww...', '...wwpww...', '....www....', '..ggggggg..', '.ggggggggg.', '.gggwwwggg.', '.ggggggggg.'],
+  netz: ['...lllll...', '..llggglll.', '.llggggllll', 'lllggglllgl', 'llllgglllgg', 'lllllgllggg', 'lgglllllggg', 'lggglllllgg', '.lggglllll.', '..lgglllll.', '...lllll...'],   /* 63-ONLINETAB */
   heart: ['...........', '.ppp...ppp.', 'ppppp.ppppp', 'ppppppppppp', 'ppppppppppp', '.ppppppppp.', '..ppppppp..', '...ppppp...', '....ppp....', '.....p.....', '...........'],
   note: ['.....cccc..', '.....c..cc.', '.....c...c.', '.....c.....', '.....c.....', '.....c.....', '..cccc.....', '.ccccc.....', '.cccc......', '..cc.......', '...........'],
   spk: ['.....c.....', '....cc..c..', '...ccc...c.', 'ccccc..c.c.', 'ccccc...c.c', 'ccccc...c.c', 'ccccc..c.c.', '...ccc...c.', '....cc..c..', '.....c.....', '...........'],
@@ -101,7 +102,7 @@ const ICO = {
   x: ['...........', '.cc.....cc.', '.ccc...ccc.', '..ccc.ccc..', '...ccccc...', '....ccc....', '...ccccc...', '..ccc.ccc..', '.ccc...ccc.', '.cc.....cc.', '...........'],
 };
 const icoURL = {};
-function ico(name, dark) { const k = name + (dark ? 'd' : ''); if (!icoURL[k]) icoURL[k] = MH.u.bitmap(ICO[name], dark ? { c: '#2a1708', g: '#2f6a2a', p: '#a02a4a', r: '#a8341c', w: '#3a2414', b: '#f1cf7a', d: '#7a4a1c' } : { c: '#f6e7c4', g: '#9ad06a', p: '#ff7aa8', r: '#e8785a', w: '#f6e7c4', b: '#3a5a8a', d: '#8a5a2a' }).toDataURL(); return icoURL[k]; }
+function ico(name, dark) { const k = name + (dark ? 'd' : ''); if (!icoURL[k]) icoURL[k] = MH.u.bitmap(ICO[name], dark ? { c: '#2a1708', g: '#2f6a2a', p: '#a02a4a', r: '#a8341c', w: '#3a2414', b: '#f1cf7a', d: '#7a4a1c', l: '#2f5a9a' /* 63-ONLINETAB */ } : { c: '#f6e7c4', g: '#9ad06a', p: '#ff7aa8', r: '#e8785a', w: '#f6e7c4', b: '#3a5a8a', d: '#8a5a2a', l: '#7fb2e6' }).toDataURL(); return icoURL[k]; }
 // Haus-Bild einer Stadt (Dach in der Stadtfarbe)
 function houseURL(col) { const k = 'h' + col; if (!icoURL[k]) icoURL[k] = MH.u.bitmap(ICO.house, { r: col, w: '#fff3d6', b: '#5a8ac8', d: '#7a4a1c' }).toDataURL(); return icoURL[k]; }
 function paintIcons(root) { (root || document).querySelectorAll('i[data-ico]').forEach(i => { i.style.backgroundImage = 'url(' + ico(i.dataset.ico, !!i.closest('.pri,.lockbox')) + ')'; }); }
@@ -194,7 +195,7 @@ MH.FS = FS; MH.T = T; MH.TX = TX;
 // ---------- Sprache anwenden ----------
 function applyLang() {
   try { kreaMal(); } catch (e) { /* 34-KREATIV: beim allerersten Aufruf noch nicht bereit */ }
-  try { window.ONLINE && ONLINE.sprache(); window.FREUNDE && FREUNDE.sprache(); /* 40-FREUNDE */ } catch (e) { /* 38-ONLINE */ }
+  try { window.ONLINE && ONLINE.sprache(); window.FREUNDE && FREUNDE.sprache(); /* 40-FREUNDE */ window.ONLINETAB && ONLINETAB.sprache(); /* 63-ONLINETAB */ } catch (e) { /* 38-ONLINE */ }
   de.lang = LANG; document.querySelectorAll('[data-i]').forEach(el => { el.textContent = T(el.dataset.i); });
   $('bLang').textContent = T('langName'); $('bLang').setAttribute('aria-label', T('language')); $('loadTxt').textContent = T('loading');
   document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
@@ -215,7 +216,7 @@ function applySet() { try { paintTog(); } catch (e) { /* noch nicht bereit */ }
 let openP = null, lastFocus = null;
 function open(id) { close(true); openT = performance.now(); openP = $(id); lastFocus = document.activeElement; $('shade').hidden = false; openP.hidden = false; $('menu').inert = true; const f = openP.querySelector('.mode:not(.locked), .seg button.on, .x'); if (f) f.focus({ preventScroll: true }); }
 let openT = 0;
-function close(silent) { if (!openP) return; if (!silent && performance.now() - openT < 350) return; const back = !silent && openP.dataset.back; openP.hidden = true; $('shade').hidden = true; openP = null; $('menu').inert = false; if (!silent) { blip('back'); if (back === 'pOn' && window.ONLINE) { ONLINE.profil(); return; } /* 41-PROFIL */ if (back) { openCities(); return; } if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true }); } }
+function close(silent) { if (!openP) return; if (!silent && performance.now() - openT < 350) return; const back = !silent && openP.dataset.back, wer = openP.id; openP.hidden = true; $('shade').hidden = true; openP = null; $('menu').inert = false; if (!silent) { blip('back'); if (window.ONLINETAB && ONLINETAB.zurueck(wer)) return; /* 63-ONLINETAB */ if (back === 'pOn' && window.ONLINE) { ONLINE.profil(); return; } /* 41-PROFIL */ if (back) { openCities(); return; } if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true }); } }
 
 // ---------- Schleier ----------
 const veil = { el: $('veil'), show(flash) { this.el.classList.toggle('flash', !!flash); this.el.classList.remove('off'); }, hide() { this.el.classList.add('off'); } };
@@ -273,13 +274,13 @@ window.addEventListener('message', async e => {
   if (!e.data || e.data.fogwick !== 'mainmenu') return; const f = $('game'); if (f.hidden) return;
   veil.show(true); await wait(300); f.hidden = true; f.removeAttribute('src'); f.src = 'about:blank'; S.paused = false;
   $('menu').hidden = false; $('ver').hidden = false; $('sub').hidden = false; $('hud').hidden = false; refreshSave(); veil.hide(); AUDIO.resume(3); window.ONLINE && ONLINE.heim(); /* 38-ONLINE */
-  if (e.data.cities) openCities();
+  if (e.data.cities) openCities(); else if (e.data.online && window.ONLINETAB) ONLINETAB.auf(); /* 63-ONLINETAB */
 });
 
 // ---------- Start ----------
 function refreshSave() {
   if (!slotHas(ACT)) { const f = firstUsed(); if (f) setAct(f); }   // letzte Stadt gelöscht → nächste vorhandene weiterspielen
-  const has = slotHas(ACT) || q.has('save'), any = !!firstUsed(); $('bCont').hidden = !has; $('bCities').hidden = !any && !(window.ONLINE && ONLINE.an()); /* 38-ONLINE */ $('saveWarn').hidden = true; { const p = !!window.ONLINE && ONLINE.an(); $('bProf').hidden = !p; $('menu').classList.toggle('sechs', p && has); } /* 41-PROFIL */ kreaMal(); $('bNew').classList.toggle('pri', !has); paintIcons($('menu')); }
+  const has = slotHas(ACT) || q.has('save'), any = !!firstUsed(); $('bCont').hidden = !has; $('bCities').hidden = !any && !(window.ONLINE && ONLINE.an()); /* 38-ONLINE */ $('saveWarn').hidden = true; { const p = !!window.ONLINE && ONLINE.an(); $('bProf').hidden = !p; const nt = !!window.ONLINETAB && ONLINETAB.sichtbar(), n = 3 + has + !$('bCities').hidden + p + nt; /* 63-ONLINETAB */ $('bNetz').hidden = !nt; $('menu').classList.toggle('sechs', n >= 6); $('menu').classList.toggle('sieben', n >= 7); } /* 41-PROFIL */ kreaMal(); $('bNew').classList.toggle('pri', !has); paintIcons($('menu')); }
 
 // ---------- Städte: 4 Spielstand-Plätze (Platz 1 = bisheriger Spielstand fogwick_v1, Platz 2–4 = fogwick_v1_s2 … s4; Spiel: spiel/js/slots.js) ----------
 const NS = 4, K_SLOT = 'fogwick_slot', K_META = 'fogwick_slots';
@@ -404,7 +405,7 @@ function placeSub() {
   let fs = Math.max(11, Math.floor(h * 0.9)); el.style.fontSize = fs + 'px'; while (fs > 10 && el.scrollWidth > w + 1) { fs--; el.style.fontSize = fs + 'px'; }
 }
 /* 38-ONLINE: Bausteine des Menüs für online.js */
-MH.menue = { open, close, say, toast, openCities, renderCities, refreshSave, slotInfo, slotHas, sKey, setMeta, firstEmpty, fill, esc, paintIcons, blip, houseURL, COLS, ICO, ist: id => openP === $(id), lang: () => LANG, neu: n => { freshN = n; }, kreaOk: () => kreaOk(), spaet: () => performance.now() - openT < 300, gast: () => insSpiel(GAME + '?gast=1'), flick, t: k => T(k), /* 40-FREUNDE */
+MH.menue = { open, close, say, toast, openCities, renderCities, refreshSave, slotInfo, slotHas, sKey, setMeta, firstEmpty, fill, esc, paintIcons, blip, houseURL, COLS, ICO, ist: id => openP === $(id), lang: () => LANG, neu: n => { freshN = n; }, kreaOk: () => kreaOk(), spaet: () => performance.now() - openT < 300, gast: () => insSpiel(GAME + '?gast=1'), spiel: u => insSpiel(GAME + u), /* 63-ONLINETAB */ flick, t: k => T(k), /* 40-FREUNDE */
   beschaeftigt: () => intro.on || !!pendingSlot && !!openP && openP.id !== 'pCities' || !!openP && /^(pName|pMode|pKrea|pRen|pAsk)$/.test(openP.id) || !$('game').hidden };
 async function boot() {
   MH.reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -417,7 +418,7 @@ async function boot() {
   S.scene = MH.titleHD /* 37-TITEL */; $('menu').hidden = false; $('ver').hidden = false; $('sub').hidden = false; placeSub(); veil.hide();
   // Vollbild wieder anbieten: Browser erlauben es nur nach einem Tipp
   if (FS.want() && FS.can && !FS.on() && !FS.standalone) { toast(T('fsBack'), 5000); const again = () => { window.removeEventListener('pointerup', again, true); window.removeEventListener('keyup', again, true); if (FS.want() && !FS.on()) FS.enter().then(FS.paint); $('toast').hidden = true; }; window.addEventListener('pointerup', again, true); window.addEventListener('keyup', again, true); }
-  const sc = q.get('screen'); if (sc === 'cities') openCities(); else if (sc === 'mode') open('pMode'); else if (sc === 'settings') open('pSet'); else if (sc === 'credits') open('pCred'); else if (sc && sc.startsWith('intro')) { await intro.start(); const n = +sc.slice(5) - 1; if (n > 0) await intro.show(n); if (q.has('full')) intro.text(true); }
+  const sc = q.get('screen'); if (sc === 'cities') openCities(); else if (sc === 'online') { if (window.ONLINETAB) ONLINETAB.auf(); /* 63-ONLINETAB */ } else if (sc === 'mode') open('pMode'); else if (sc === 'settings') open('pSet'); else if (sc === 'credits') open('pCred'); else if (sc && sc.startsWith('intro')) { await intro.start(); const n = +sc.slice(5) - 1; if (n > 0) await intro.show(n); if (q.has('full')) intro.text(true); }
   MH.booted = true; window.ONLINE && ONLINE.start(); /* 38-ONLINE */
 }
 
@@ -427,6 +428,7 @@ const on = (id, fn) => $(id).addEventListener('click', fn);
 let modeT = 0; const bootT = performance.now(), calm = () => performance.now() - bootT > 900;
 on('bNew', () => { if (!calm()) return; blip(); refreshSave(); if (firstUsed()) { openCities('new'); return; } pendingSlot = firstEmpty() || ACT; nameCard(); });
 on('bCities', () => { if (!calm()) return; blip(); openCities(); });
+on('bNetz', () => { if (!calm() || !window.ONLINETAB) return; blip(); ONLINETAB.auf(); });   /* 63-ONLINETAB */
 on('bProf', () => { if (!calm() || !window.ONLINE) return; ONLINE.profil(); });   /* 41-PROFIL */
 let anSel = 'hallo';
 /* 31-WUNSCH2: Startkapital (leicht 25.000 / normal 15.000 / schwer 8.000 G), gemerkt als Vorliebe, geht per ?diff= an das neue Spiel */

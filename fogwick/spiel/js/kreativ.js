@@ -7,25 +7,28 @@
 // Haken in anderen Dateien sind mit 34-KREATIV markiert (sim.js, story.js, ui-skin.js, dev.js) und ohne Kreativmodus wirkungslos.
 (() => {
 'use strict';
-const SP = Storage.prototype, SAVE = 'fogwick_v1', KSAVE = 'fogwick_kreativ_v1', VOR = 'fogwick_kr_';
+const SP = Storage.prototype, SAVE = 'fogwick_v1',
+  WELT = (() => { try { return window.FOGWICK_DEMO || window.ZGAST || !window.ZUSAMMEN ? 0 : +((/^[1-3]$/.exec(new URLSearchParams(location.search).get('welt') || '') || [0])[0]); } catch (e) { return 0; } })(),   // 63-ONLINETAB: gemeinsame Welt 1–3 (?kreativ=1&welt=N, Reiter „Online“): eigener Speicherplatz, läuft ohne Entwicklermodus
+  KSAVE = WELT ? 'fogwick_zwelt_' + WELT : 'fogwick_kreativ_v1', VOR = WELT ? 'fogwick_zw' + WELT + '_' : 'fogwick_kr_';
 let LS = null; try { LS = window.localStorage; } catch (e) { LS = null; }
 const roh = { get: SP.getItem, set: SP.setItem, del: SP.removeItem };
 const devAn = () => { if (window.ZGAST) return true; /* 58-ZUSAMMEN */ try { return !window.FOGWICK_DEMO && !!LS && roh.get.call(LS, 'fogwick_dev') === '1'; } catch (e) { return false; } };
 const hatStadt = () => { if (window.ZGAST) return true; /* 58-ZUSAMMEN: legt beim Gast nie eine Stadt an */ try { return !!LS && roh.get.call(LS, KSAVE) !== null; } catch (e) { return false; } };
 const url = neu => location.pathname + '?kreativ=' + (neu ? 'neu' : '1');
-const K = window.KREATIV = { an: false, get selbst() { return !!E.selbst; } /* 50 */, get frei() { return devAn(); }, get vorhanden() { return hatStadt(); }, SAVE: KSAVE,
+const K = window.KREATIV = { an: false, get selbst() { return !!E.selbst; } /* 50 */, get frei() { return devAn(); }, welt: WELT, /* 63-ONLINETAB */ get vorhanden() { return hatStadt(); }, SAVE: KSAVE,
   start(neu) { try { window.G && G.save && G.save(true); } catch (e) { /* egal */ } location.href = url(neu); } };
 
 // Platz-Reserve: solange die Kreativstadt läuft, hält ein Füller Speicher frei, den sie selbst nicht belegen kann. Das normale Spiel und das Hauptmenü
 // löschen ihn zuerst – normale Städte haben dadurch immer noch Luft, auch wenn die Kreativstadt den Browser-Speicher vollmacht.
-const FUELL = VOR + 'platz', RESERVE = 600000, KNAPP = 300000;
+const FUELL = 'fogwick_kr_platz' /* 63-ONLINETAB: ein Füller für alle, Menü und normales Spiel löschen genau diesen */, RESERVE = 600000, KNAPP = 300000;
 try { if (LS) roh.del.call(LS, FUELL); } catch (e) { /* egal */ }
 
 // ---------- 1. Start ----------
 let q; try { q = new URLSearchParams(location.search); } catch (e) { return; }
-const NEU = q.get('kreativ') === 'neu'; if (NEU) q.set('kreativ', '1'); else if (q.get('kreativ') !== '1') return;   /* „neu“ statt new=1 in der Adresse: lädt diese Datei einmal nicht, wird nie eine normale Stadt ersetzt */
+const NEU = q.get('kreativ') === 'neu' && !(WELT && hatStadt()) /* 63-ONLINETAB: eine vorhandene Welt wird nie ersetzt */; if (WELT && !NEU && q.get('kreativ') === 'neu') q.set('kreativ', '1'); q.delete('einladen'); if (NEU) q.set('kreativ', '1'); else if (q.get('kreativ') !== '1') return;   /* „neu“ statt new=1 in der Adresse: lädt diese Datei einmal nicht, wird nie eine normale Stadt ersetzt */
 const setzeUrl = () => { const r = q.toString(); try { history.replaceState(null, '', location.pathname + (r ? '?' + r : '') + (window.ZGAST ? location.hash : '') /* 58-ZUSAMMEN */); } catch (e) { /* egal */ } };
-if (!devAn()) { for (const k of ['kreativ', 'new', 'mode', 'diff', 'ok']) q.delete(k); setzeUrl(); return; }   // nicht freigeschaltet: wie ein normaler Aufruf, löscht nie etwas
+if (WELT) q.delete('new');   /* 63-ONLINETAB: nur „neu“ auf einem freien Platz legt an */
+if (!devAn() && !WELT /* 63-ONLINETAB */) { for (const k of ['kreativ', 'new', 'mode', 'diff', 'ok', 'welt']) q.delete(k); setzeUrl(); return; }   // nicht freigeschaltet: wie ein normaler Aufruf, löscht nie etwas
 if (q.get('new') === '1' && hatStadt() && q.get('ok') !== '1') { q.delete('new'); q.delete('mode'); }   // vorhandene Kreativstadt nie ohne bestätigte Rückfrage ersetzen
 if (NEU || !hatStadt()) { q.set('new', '1'); q.set('mode', 'free'); }
 q.delete('ok'); setzeUrl();
@@ -53,13 +56,13 @@ const TX = {
     z_frei: 'Echt', z_morgen: 'Morgen', z_mittag: 'Mittag', z_abend: 'Abend', z_nacht: 'Nacht', j_frei: 'Echt', j_0: 'Frühling', j_1: 'Sommer', j_2: 'Herbst', j_3: 'Winter',
     w_frei: 'Echt', w_klar: 'Klar', w_nebel: 'Nebel', w_regen: 'Regen', w_schnee: 'Schnee', licht: 'Licht', jahr: 'Jahreszeit', wetter: 'Wetter', nurbild: 'Nur fürs Bild – das Leben läuft weiter.',
     p10: '+10', p50: '+50', einw: 'Einwohner', zuzug: 'Zuzug', an: 'an', aus: 'aus', wohn: '{n} Wohnungen frei', wohn1: '1 Wohnung frei', keine: 'Keine Wohnung frei – bau zuerst Häuser.', firmen: 'Firmen & Zahlen', pacht: 'Alle verpachten', selbst: 'Leute bauen selbst', selbstA: 'Der Ort wächst allein: Wohnhäuser, Läden, Straßen, Firmen. Was du selbst baust, bleibt immer stehen.', selbstZ: 'Bewohner stecken nur Plätze ab und warten auf dich.', ein: '{n} Personen sind eingezogen', ein1: '1 Person ist eingezogen', voll: 'Nur {n} eingezogen – jetzt ist alles voll.', niemand: 'Für die freien Wohnungen passt gerade niemand.', teils: '{n} eingezogen – für die übrigen Wohnungen passt gerade niemand.',
-    stufe: 'Neue Gebäude gleich in Stufe', max: 'Voll', raus: 'Normales Spiel', speichern: 'Speichern', gespeichert: 'Kreativstadt gespeichert', schlecht: 'Speichern ging nicht – der Browser-Speicher ist voll.', vollaus: 'Voll ausbauen', zu: 'Einklappen', auf: 'Ausklappen' },
+    stufe: 'Neue Gebäude gleich in Stufe', max: 'Voll', raus: WELT ? 'Hauptmenü' : 'Normales Spiel', speichern: 'Speichern', gespeichert: WELT ? 'Welt gespeichert' : 'Kreativstadt gespeichert', schlecht: 'Speichern ging nicht – der Browser-Speicher ist voll.', vollaus: 'Voll ausbauen', zu: 'Einklappen', auf: 'Ausklappen' },
   en: { kreativ: 'Creative', gold: 'Everything is free', t_zeit: 'Time', t_foto: 'Photo', t_leute: 'People', t_stadt: 'Town',
     tag: '+1 day', monat: '+1 month', saison: '+1 season', tage: '{n} days', tag1: '24 hrs', stopp: 'Cancel', springt: 'Skipping {p}%', echt: 'reaching {n}×', messe: 'measuring …', pause: 'Paused', knapp: 'Storage nearly full', volls: 'Storage full!', knappT: 'Browser storage is nearly full. Demolish a few buildings or delete a town in the main menu. Your normal towns have their own room.', vollT: 'Saving failed: browser storage is full. Your latest changes are not saved yet.',
     z_frei: 'Real', z_morgen: 'Morning', z_mittag: 'Noon', z_abend: 'Evening', z_nacht: 'Night', j_frei: 'Real', j_0: 'Spring', j_1: 'Summer', j_2: 'Autumn', j_3: 'Winter',
     w_frei: 'Real', w_klar: 'Clear', w_nebel: 'Fog', w_regen: 'Rain', w_schnee: 'Snow', licht: 'Light', jahr: 'Season', wetter: 'Weather', nurbild: 'Picture only – life goes on.',
     p10: '+10', p50: '+50', einw: 'residents', zuzug: 'Move-ins', an: 'on', aus: 'off', wohn: '{n} homes free', wohn1: '1 home free', keine: 'No home free – build houses first.', firmen: 'Companies & stats', pacht: 'Lease out all', selbst: 'People build on their own', selbstA: 'The town grows by itself: homes, shops, roads, companies. Whatever you build yourself always stays.', selbstZ: 'Residents only mark plots and wait for you.', ein: '{n} people moved in', ein1: '1 person moved in', voll: 'Only {n} moved in – everything is full now.', niemand: 'Nobody suits the free homes right now.', teils: '{n} moved in – nobody suits the remaining homes right now.',
-    stufe: 'New buildings start at level', max: 'Full', raus: 'Normal game', speichern: 'Save', gespeichert: 'Creative town saved', schlecht: 'Saving failed – the browser storage is full.', vollaus: 'Upgrade fully', zu: 'Collapse', auf: 'Expand' },
+    stufe: 'New buildings start at level', max: 'Full', raus: WELT ? 'Main menu' : 'Normal game', speichern: 'Save', gespeichert: WELT ? 'World saved' : 'Creative town saved', schlecht: 'Saving failed – the browser storage is full.', vollaus: 'Upgrade fully', zu: 'Collapse', auf: 'Expand' },
 };
 const tx = (k, o) => { let s = (TX[window.LANG === 'en' ? 'en' : 'de'] || TX.de)[k] || k; for (const p in o || {}) s = s.split('{' + p + '}').join(o[p]); return s; };
 const safe = (f, d) => { try { return f(); } catch (e) { return d; } };
@@ -237,7 +240,7 @@ const CSS = '#kr{position:fixed;z-index:7;left:calc(env(safe-area-inset-left) + 
   + '#kr .kr-warn{color:#b0301c;opacity:1}#kr .kr-lang{max-width:250px;line-height:1.2}'
   + '.kr-unend{vertical-align:middle;display:inline-block}'
   + 'body.kr-an #kpost,body.kr-an #kq,body.kr-an #kfirma,body.kr-an #goal,body.kr-an #nw-bell,body.kr-an #hrate,body.kr-an #hgold,body.kr-an #heroes,body.kr-an #bGoals,body.kr-an #bMoney{display:none!important}'
-  + 'body.kr-an #htempo{display:none!important}body.kr-eng #kr .kr-b{display:none}body.kr-weg #kr,body.dlg-open #kr{display:none}'
+  + 'body.kr-welt #newg{display:none!important}' /* 63-ONLINETAB: Welten löscht man nur im Reiter „Online“ */ + 'body.kr-an #htempo{display:none!important}body.kr-eng #kr .kr-b{display:none}body.kr-weg #kr,body.dlg-open #kr{display:none}'
   + '@media(max-width:560px){#kr button{min-width:36px;font-size:14px;padding:2px 4px}#kr .kr-m{min-width:58px;font-size:11px}#kr .kr-kl{min-width:32px}}'
   + '@media(max-height:460px){#kr{top:calc(env(safe-area-inset-top) + 58px)}#kr .kr-b{padding:4px}}';
 let el = null, sig = '', malT = 0;
@@ -276,13 +279,13 @@ function klick(a, w) {
   else if (a === 'speichern') { G.save(true); const l = safe(() => FWSPEICHER.stat.last, null); sag(tx(l && !l.ok ? 'schlecht' : platz ? 'knappT' : 'gespeichert')); } else if (a === 'raus') K.raus(); else if (a === 'zusammen') ZUSAMMEN.open(); /* 58-ZUSAMMEN */
   mal(true);
 }
-K.raus = () => { K.stopp(); safe(() => G.save(true)); location.href = location.pathname; };
+K.raus = () => { K.stopp(); safe(() => G.save(true)); if (WELT) { /* 63-ONLINETAB: zurück zum Reiter „Online“ */ if (window.parent !== window) return void window.parent.postMessage({ fogwick: 'mainmenu', online: 1 }, '*'); return void (location.href = '../index.html?screen=online'); } location.href = location.pathname; };
 // Kosten sind 0: leere Preise „(0 G)“ an Knöpfen weglassen
 const NULLG = /\s*(?:\((?:\+\s*)?0\u00a0?\s?G\)|·\s*0\u00a0?\s?G(?![\w/]))/g;
 function putzen(n) { const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let k; while ((k = w.nextNode())) if (k.data.indexOf('0') >= 0) { const v = k.data.replace(NULLG, ''); if (v !== k.data) k.data = v; } }
 function spaet() {   // alle Dateien sind geladen
   window.setInterval = oSI; window.setTimeout = oST;
-  if (!window.G || !window.SIM || !window.ui) return; document.body.classList.add('kr-an');
+  if (!window.G || !window.SIM || !window.ui) return; document.body.classList.add('kr-an'); if (WELT) document.body.classList.add('kr-welt'); /* 63-ONLINETAB */
   schritt0 = SIM.step; SIM.step = function (d) { return schritt(d); }; for (const k in schritt0) SIM.step[k] = schritt0[k];
   setSpeed0 = G.setSpeed; G.setSpeed = function (n) { if (n === 0) setSpeed0.call(G, 0); else if (faktor > 3 && G.paused) { setSpeed0.call(G, 3); neuMessen(); } else { setSpeed0.call(G, Math.min(3, n)); faktor = n; neuMessen(); } mal(true); };   // Pause aus → weiter im gewählten Tempo
   toast0 = ui.toast; ui.toast = function (s, minor) { { const e = window.event; if (rechnet || !e || !e.isTrusted || jetzt() - tippT > 900 || unnoetig(String(s))) return; } return toast0.call(ui, s, minor, true); };
