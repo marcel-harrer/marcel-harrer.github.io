@@ -4640,36 +4640,49 @@ const CFG={
  },
  pickup:60,invul:0.5,
  weapons:{
-  sword:{name:"Knight's Sword",klass:'M',pick:'near',partner:'whetstone',legend:'oathblade',desc:'A wide slash at the nearest foe',
+  sword:{name:"Knight's Sword",klass:'M',owner:'bram',rar:1,pat:'arc',hand:'main',stance:'shield',tags:['blade','oath'],gate:'target',vis:{held:'ic_sword',grip:'r',rest:'hip'},pick:'near',partner:'whetstone',legend:'oathblade',desc:'A wide slash at the nearest foe',
    up:['','+6 damage','Wider swing','Swings faster','+8 damage, every 3rd swing hits twice'],
    st:[{rng:82,d:18,cd:.65,arc:120,k:40},{rng:82,d:24,cd:.65,arc:120,k:40},{rng:82,d:24,cd:.65,arc:160,k:40},{rng:82,d:24,cd:.45,arc:160,k:40},{rng:82,d:32,cd:.45,arc:160,k:40,twice:1}]},
-  daggers:{name:'Twin Daggers',klass:'M',pick:'near',partner:'boots',desc:'Fast stabs, sometimes critical',
+  daggers:{name:'Twin Daggers',klass:'M',owner:'kaz',rar:1,pat:'thrust',hand:'main',stance:'dual',tags:['blade'],gate:'target',vis:{held:'ic_daggers',grip:'r',rest:'hip'},pick:'near',partner:'boots',desc:'Fast stabs, sometimes critical',
    up:['','+3 damage','Stabs faster','Hits 2 enemies','30% critical hits'],
    st:[{rng:62,d:7,cd:.22,n:1,crit:.15},{rng:62,d:10,cd:.22,n:1,crit:.15},{rng:62,d:10,cd:.16,n:1,crit:.15},{rng:62,d:10,cd:.16,n:2,crit:.15},{rng:62,d:10,cd:.16,n:2,crit:.3}]},
-  ward:{name:'Ward Blades',klass:'M',pick:'near',partner:'plate',desc:'Ghost blades circle while foes are near',
+  ward:{name:'Ward Blades',klass:'M',owner:'all',rar:1,pat:'orbit',hand:'none',stance:'none',tags:['spirit'],gate:'near',vis:{held:'ic_ward',grip:'r',rest:'back'},pick:'near',partner:'plate',desc:'Ghost blades circle while foes are near',
    up:['','+1 blade','+4 damage','+1 blade, wider circle','+5 damage'],
    st:[{rng:130,d:9,cd:0,n:2,ro:64},{rng:130,d:9,cd:0,n:3,ro:64},{rng:130,d:13,cd:0,n:3,ro:64},{rng:130,d:13,cd:0,n:4,ro:76},{rng:130,d:18,cd:0,n:4,ro:76}]},
-  chain:{name:'Chain Blades',klass:'D',pick:'near',partner:'hourglass',legend:'dragonchain',desc:'Lashes a line through your foes',
+  chain:{name:'Chain Blades',klass:'D',owner:'kaz',rar:1,pat:'thrust',hand:'main',stance:'chain',tags:['blade','chain'],gate:'target',fire:'lash',vis:{held:'ic_chain',grip:'r',rest:'hip'},pick:'near',partner:'hourglass',legend:'dragonchain',desc:'Lashes a line through your foes',
    up:['','+5 damage','Lashes faster','Longer, wider lash','Lash strikes twice'],
-   st:[{rng:165,d:14,cd:.9,w:30},{rng:165,d:19,cd:.9,w:30},{rng:165,d:19,cd:.65,w:30},{rng:185,d:19,cd:.65,w:44},{rng:185,d:19,cd:.65,w:44,twice:1}]},
-  greatsword:{name:'Two-Handed Sword',klass:'M',pick:'near',partner:'plate',desc:'A huge slow sweep that hurls foes back',
+   st:[{rng:165,d:16,cd:.86,w:36},{rng:165,d:22,cd:.86,w:36},{rng:165,d:22,cd:.63,w:36},{rng:185,d:22,cd:.63,w:48},{rng:185,d:22,cd:.63,w:48,twice:1}]},
+  greatsword:{name:'Two-Handed Sword',klass:'M',owner:'bram',rar:1,pat:'arc',hand:'two',stance:'great',tags:['blade'],gate:'target',fire:'sweep',vis:{held:'ic_greatsword',grip:'2h',rest:'back'},pick:'near',partner:'plate',desc:'A huge slow sweep that hurls foes back',
    up:['','+10 damage','Swings faster','Wider sweep','+16 damage'],
    st:[{rng:115,d:46,cd:1.35,arc:180,k:110},{rng:115,d:56,cd:1.35,arc:180,k:110},{rng:115,d:56,cd:1.1,arc:180,k:110},{rng:115,d:56,cd:1.1,arc:220,k:110},{rng:115,d:72,cd:1.1,arc:220,k:110}]},
-  axes:{name:'Throwing Axes',klass:'D',pick:'near',partner:'whetstone',desc:'Heavy axes that cut through',
+  axes:{name:'Throwing Axes',klass:'D',owner:'kaz',rar:1,pat:'shot',hand:'main',stance:'throw',tags:['blade','thrown'],gate:'target',fire:'axe',vis:{held:'ic_axes',grip:'r',rest:'hip'},pick:'near',partner:'whetstone',desc:'Heavy axes that cut through',
    up:['','+1 axe','+8 damage','Throws faster','Axes return to you'],
    st:[{rng:190,d:20,cd:1.3,n:1},{rng:190,d:20,cd:1.3,n:2},{rng:190,d:28,cd:1.3,n:2},{rng:190,d:28,cd:.9,n:2},{rng:190,d:28,cd:.9,n:2,ret:1}]},
-  flask:{name:'Fire Flask',klass:'D',pick:'dense',partner:'magnet',desc:'Bursts into flames in the thick of them',
+  flask:{name:'Fire Flask',klass:'D',owner:'wren',rar:3,pat:'lob',hand:'main',stance:'focus',tags:['fire','thrown'],gate:'target',vis:{held:'ic_flask',grip:'r',rest:'hip'},pick:'dense',partner:'magnet',desc:'Bursts into flames in the thick of them',
    up:['','Bigger blast','Throws faster','+12 damage','+1 flask'],
    st:[{rng:210,d:22,cd:2.4,ra:55,n:1},{rng:210,d:22,cd:2.4,ra:70,n:1},{rng:210,d:22,cd:1.6,ra:70,n:1},{rng:210,d:34,cd:1.6,ra:70,n:1},{rng:210,d:34,cd:1.6,ra:70,n:2}]},
-  bow:{name:'Elven Longbow',klass:'R',pick:'near',partner:'quiver',legend:'starfall',desc:'Swift arrows from far away',
+  bow:{name:'Elven Longbow',klass:'R',owner:'wren',rar:1,pat:'shot',hand:'two',stance:'bow',tags:['arrow'],gate:'target',vis:{held:'ic_bow',grip:'l',rest:'back'},pick:'near',partner:'quiver',legend:'starfall',desc:'Swift arrows from far away',
    up:['','Shoots faster','+1 arrow','+5 damage, pierces 3','Shoots much faster'],
    st:[{rng:320,d:12,cd:.55,n:1,p:2},{rng:320,d:12,cd:.42,n:1,p:2},{rng:320,d:12,cd:.42,n:2,p:2},{rng:320,d:17,cd:.42,n:2,p:4},{rng:320,d:17,cd:.3,n:2,p:4}]},
-  wand:{name:'Storm Wand',klass:'R',pick:'near',partner:'hourglass',desc:'Lightning that leaps between foes',
+  wand:{name:'Storm Wand',klass:'R',owner:'wren',rar:1,pat:'chainhit',hand:'main',stance:'focus',tags:['storm'],gate:'target',vis:{held:'ic_wand',grip:'r',rest:'hip'},pick:'near',partner:'hourglass',desc:'Lightning that leaps between foes',
    up:['','+2 jumps','Casts faster','+6 damage','+3 jumps, shocks for 0.3s'],
    st:[{rng:290,d:13,cd:1.5,j:3},{rng:290,d:13,cd:1.5,j:5},{rng:290,d:13,cd:1,j:5},{rng:290,d:19,cd:1,j:5},{rng:290,d:19,cd:1,j:8,stun:.3}]},
-  ballista:{name:'Ballista',klass:'R',pick:'near',partner:'quiver',desc:'Sets up a turret beside you',
+  ballista:{name:'Ballista',klass:'R',owner:'all',rar:1,pat:'ally',hand:'none',stance:'none',tags:['siege'],gate:'place',vis:{held:'ic_ballista',grip:'r',rest:'back'},pick:'near',partner:'quiver',desc:'Sets up a turret beside you',
    up:['','+4 damage','+1 ballista, lasts longer','Shoots faster','+1 ballista, +5 damage'],
-   st:[{rng:260,d:10,cd:6,m:1,life:7,every:.7},{rng:260,d:14,cd:6,m:1,life:7,every:.7},{rng:260,d:14,cd:6,m:2,life:9,every:.7},{rng:260,d:14,cd:6,m:2,life:9,every:.45},{rng:260,d:19,cd:6,m:3,life:9,every:.45}]}
+   st:[{rng:260,d:10,cd:6,m:1,life:7,every:.7},{rng:260,d:14,cd:6,m:1,life:7,every:.7},{rng:260,d:14,cd:6,m:2,life:9,every:.7},{rng:260,d:14,cd:6,m:2,life:9,every:.45},{rng:260,d:19,cd:6,m:3,life:9,every:.45}]},
+  /* Formen aus dem Schmied: Werte = Grundwaffe (base) + mod; noch keine eigenen Karten */
+  thornbow:{base:'bow',name:'Thornbow',desc:'3 arrows in a fan. Shorter range, slower',
+   owner:'wren',rar:2,pat:'shot',hand:'two',stance:'bow',tags:['arrow','thorn'],gate:'target',fire:'arrow',vis:{held:'ic_thornbow',grip:'l',rest:'back'},
+   mod:s=>{s.rng=Math.round(s.rng*250/320);s.cd*=1.3;s.fan=12;s.n=Math.max(3,(s.n||1)+1);}},
+  arquebus:{base:'bow',name:'Old Arquebus',desc:'One heavy ball through a whole row. Very slow',
+   owner:'wren',rar:1,pat:'shot',hand:'two',stance:'gun',tags:['shot','smoke'],gate:'target',fire:'arrow',vis:{held:'ic_arquebus',grip:'2h',rest:'back'},
+   mod:s=>{s.d*=(s.n||1)*1.7/s.cd;s.cd=1.7;s.n=1;s.rng=340;s.ball=1;s.speed=1100;s.kbShot=55;}},
+  sickle:{base:'chain',name:'Chain Sickle',desc:'Sweeps a half circle instead of a line',
+   owner:'kaz',rar:2,pat:'arc',hand:'main',stance:'chain',tags:['blade','chain'],gate:'target',fire:'lash',vis:{held:'ic_sickle',grip:'r',rest:'hip'},
+   mod:s=>{s.rng-=25;s.sickle=1;}},
+  hammer:{base:'sword',name:'Warhammer',desc:'Slow crushing blow that stuns',
+   owner:'bram',rar:1,pat:'arc',hand:'main',stance:'axe',tags:['blunt'],gate:'target',fire:'slash',vis:{held:'ic_hammer',grip:'r',rest:'hip'},
+   mod:s=>{s.rng-=2;s.d*=2.1;s.cd*=1.9;s.hammer=1;}}
  },
  legends:{
   oathblade:{name:'Oathblade',from:'sword',text:'Every swing is a burning full circle',st:{rng:110,d:55,cd:.4,arc:360,k:60}},
@@ -4712,8 +4725,17 @@ const CFG={
  ],
  hunt:{first:18,every:15,dark:540,darkEvery:12,base:12,step:3,max:45},
  xp:{a:5,b:3,c:1.1},
- forms:{thornbow:{rng:250},arquebus:{rng:340,cd:1.7,speed:1100,kb:55},sickle:{rng:140},hammer:{rng:80}}
+ /* circleOnly: Lauf-Plaetze 1-3 nur noch Begleitwaffen (owner 'all'). Erst an, wenn es genug davon gibt (WAFFEN_SYSTEM Schritt 7/8) */
+ rules:{circleOnly:false},
+ /* Skills, die nur die Reichweite einer Waffe verlaengern: [Skill, Waffe, Pixel] */
+ rangeSkills:[['w_root2','bow',20],['k_fire4','chain',20],['b_cleave2','sword',12]]
 };
+for(const id in CFG.weapons){const w=CFG.weapons[id];if(!w.base)continue;const b=CFG.weapons[w.base];
+ Object.assign(w,{klass:b.klass,pick:b.pick,up:b.up,st:b.st.map(x=>{const s=Object.assign({},x);w.mod(s);return s;})});}
+for(const k in CFG.legends){const l=CFG.legends[k],w=CFG.weapons[l.from];
+ Object.assign(l,{owner:w.owner,rar:w.rar,pat:w.pat,hand:w.hand,stance:w.stance,tags:w.tags.slice(),gate:w.gate,vis:{held:'ic_'+k,grip:w.vis.grip,rest:w.vis.rest}});}
+/* Waffen, die im Lauf als Karte/am Staender vorkommen (ohne Formen) */
+const RUN_WEAPONS=Object.keys(CFG.weapons).filter(id=>!CFG.weapons[id].base);
 CFG.enemies.warden=CFG.enemies.butcher;/* alte ID als Alias */
 
 /* ================= Spielstand (einzige Datei mit localStorage) ================= */
@@ -4831,7 +4853,10 @@ function makePlayer(i,o){
  if(gear.weapon){const g=CFG.gear[gear.weapon];if(g&&g.hero===hero)form=g.form;else gear.weapon=null;}
  const p={i,hero,mainForm:form,x:0,y:0,hp:0,maxHp:c.hp,face:1,moving:false,walk:0,dirx:0,diry:-1,down:false,inv:0,hurtT:0,aim:-Math.PI/2,combat:false,atkT:0,tgt:0,
   level:1,xp:0,pending:0,viewW:260,viewH:560,move:0,weapons:[],items:{},sk:new Set(o.sk||[]),gear,skill:{cd:0,max:c.skill.cd,active:0},shieldT:0,frenzy:0,menu:null,menuT:0,cards:null,reward:null,rack:null,rackSkip:0,menuSeq:0,rev:0,blades:[],chestQ:[],rerolls:1,
-  room:-1,flame:0,dead:false,gone:false,cloak:0,tp:0,remote:null,input:{dx:0,dy:0},flow:null,flowB:null,flowT:0,fireT:9,recent:[],kills:0,swing:0,shots:0,wrath:false,god:false,reviveT:0,rested:false,shrined:false,damage:{},camx:0,camy:0};
+  room:-1,flame:0,dead:false,gone:false,cloak:0,tp:0,remote:null,input:{dx:0,dy:0},flow:null,flowB:null,flowT:0,fireT:9,recent:[],kills:0,swing:0,shots:0,wrath:false,god:false,reviveT:0,rested:false,shrined:false,damage:{},offId:null,camx:0,camy:0};
+ /* Haende: [Haupthand, Nebenhand]; Zweihaender belegt beide. weapons[0] ist die Hauptwaffe, offId eine spaetere zweite */
+ Object.defineProperty(p,'active',{get(){return p.weapons[0]||null;}});
+ Object.defineProperty(p,'hands',{get(){const w=p.active;return[w,p.offId?getW(p,p.offId)||null:w&&CFG.weapons[w.id].hand==='two'?w:null];}});
  p.maxHp=c.hp+(gear.armor==='g_mail'?25:0)+(p.sk.has('b_guard3')?20:0);p.hp=p.maxHp;
  addWeapon(p,c.main,1);
  return p;
@@ -4918,7 +4943,8 @@ function updatePlayers(dt){
 /* Koop: Am Boden brennt die Flamme 30 s; Partner 3 s im Umkreis 1,3 m = 40 % Leben. Flamme aus = tot bis zum naechsten Siegel */
 /* Stehen bleiben = verlieren: wer 3 s am Fleck kaempft, unter dem bricht der Boden auf (Warnkreis 0,8 s) */
 function graveWatch(p,dt){
- if(G.arena||p.menu||dist2(p.x,p.y,p.ax||0,p.ay||0)>55*55){p.ax=p.x;p.ay=p.y;p.stillT=0;p.graves=0;return;}
+ /* wer gerade einen Partner aufhebt, darf stehen */
+ if(G.arena||p.menu||G.players.some(q=>q!==p&&q.down&&!q.dead&&dist2(p.x,p.y,q.x,q.y)<REVIVE_R*REVIVE_R)||dist2(p.x,p.y,p.ax||0,p.ay||0)>55*55){p.ax=p.x;p.ay=p.y;p.stillT=0;p.graves=0;return;}
  if(G.active<0&&!G.enemies.some(e=>!e.dead&&!e.asleep&&dist2(e.x,e.y,p.x,p.y)<300*300))return;
  p.stillT=(p.stillT||0)+dt;
  if(p.stillT>=3){p.stillT=1.8;G.zones.push({kind:'warn',x:p.x,y:p.y,r:52,t:0,life:.8,owner:-1,grave:true,who:p.i,n:++p.graves});emit('rise',{x:p.x,y:p.y,kind:'floor',t:.8,grave:true});}
@@ -4952,7 +4978,7 @@ function hurtPlayer(p,dmg,from,missile){
  const armor=CFG.heroes[p.hero].armor+itemLv(p,'plate')+(p.gear.armor==='g_heavy'?3:0);
  let v=Math.max(1,dmg*(1+.1*threat())*CFG.tune.dmg-armor);
  /* Brams Schild faengt vorn einen Teil ab */
- if(p.hero==='bram'&&from&&p.weapons[0].id!=='greatsword'&&angDiff(Math.atan2(from.y-p.y,from.x-p.x),p.aim)<=Math.PI/2.4){v*=1-CFG.tune.shield;emit('block',{p:p.i,x:p.x,y:p.y});}
+ if(p.hero==='bram'&&from&&p.active&&CFG.weapons[p.active.id].hand!=='two'&&angDiff(Math.atan2(from.y-p.y,from.x-p.x),p.aim)<=Math.PI/2.4){v*=1-CFG.tune.shield;emit('block',{p:p.i,x:p.x,y:p.y});}
  emit('hurt',{p:p.i,x:p.x,y:p.y,dir:from?Math.atan2(p.y-from.y,p.x-from.x):0,power:Math.min(1,v/p.maxHp*4),type:p.hero,death:null,flesh:true,hero:true});
  p.hp-=v;p.hurtT=.15;
  emit('shake',{px:6,p:p.i});emit('sfx',{id:'hurt',p:p.i});emit('blood',{x:p.x,y:p.y,size:8,dir:from?Math.atan2(p.y-from.y,p.x-from.x):0,kind:'hero'});
@@ -4963,7 +4989,7 @@ function hurtPlayer(p,dmg,from,missile){
 /* ---------- Waffenstaender ---------- */
 function openRack(p,o){
  /* schon vorhandene Waffen gegen neue ersetzen */
- for(let i=0;i<o.ids.length;i++)if(getW(p,o.ids[i])){const pool=Object.keys(CFG.weapons).filter(id=>!getW(p,id)&&!o.ids.includes(id));if(pool.length)o.ids[i]=pool[Math.floor(G.r()*pool.length)];}
+ for(let i=0;i<o.ids.length;i++)if(getW(p,o.ids[i])){const pool=RUN_WEAPONS.filter(id=>!getW(p,id)&&canSlot(p,id)&&!o.ids.includes(id));if(pool.length)o.ids[i]=pool[Math.floor(G.r()*pool.length)];}
  p.rack={prop:o.id,free:p.weapons.length<4,offers:o.ids.map(id=>({id,icon:'ic_'+id,name:CFG.weapons[id].name,text:CFG.weapons[id].desc,own:!!getW(p,id)}))};
  p.menu='rack';p.menuT=8;p.menuSeq++;
  emit('rack',{p:p.i,id:o.id,x:o.x,y:o.y,state:'open'});emit('sfx',{id:'ui',p:p.i});
@@ -5343,12 +5369,16 @@ function addWeapon(p,id,level){
  return w;
 }
 const getW=(p,id)=>p.weapons.find(w=>w.id===id);
+const isMainId=(p,id)=>(!!p.active&&p.active.id===id)||p.offId===id;
+const isMain=(p,w)=>!!w&&(w===p.active||w.id===p.offId);
+const mains=p=>p.weapons.filter(w=>isMain(p,w));
+const canSlot=(p,id)=>!CFG.rules.circleOnly||CFG.weapons[id].owner==='all';
 function cardPool(p){
  const pool=[],klass=CFG.heroes[p.hero].klass;
- for(const id in CFG.weapons){
+ for(const id of RUN_WEAPONS){
   const w=getW(p,id);
   if(w){if(!w.legendary&&w.level<5)pool.push({kind:'weapon',id,weight:3,fresh:false});}
-  else if(p.weapons.length<4)pool.push({kind:'weapon',id,weight:CFG.weapons[id].klass===klass?3:2,fresh:true});
+  else if(p.weapons.length<4&&canSlot(p,id))pool.push({kind:'weapon',id,weight:CFG.weapons[id].klass===klass?3:2,fresh:true});
  }
  for(const id in CFG.items){const l=itemLv(p,id);if(l?l<5:Object.keys(p.items).length<4)pool.push({kind:'item',id,weight:2,fresh:!l});}
  return pool;
@@ -6054,10 +6084,10 @@ function genDungeon(){
 function placeRacks(){
  const side=G.rooms.filter(r=>r.type==='TREASURE'||r.type==='SHRINE');if(!side.length)return;
  if(side.length>1&&G.r()<.5)side.reverse();
- const start=G.players.map(p=>p.weapons[0]&&p.weapons[0].id||CFG.heroes[p.hero].main),n=G.r()<.5?1:Math.min(2,side.length);
+ const start=G.players.map(p=>p.active&&p.active.id||CFG.heroes[p.hero].main),n=G.r()<.5?1:Math.min(2,side.length);
  for(let k=0;k<n;k++){
   const room=side[k],cx=room.mx*TILE+24,cy=room.my*TILE+24,s=placeFree(cx+TILE*2,cy+TILE,20,0,cx,cy);
-  const pool=Object.keys(CFG.weapons).filter(id=>!start.includes(id)),ids=[];
+  const pool=RUN_WEAPONS.filter(id=>!start.includes(id)&&(!CFG.rules.circleOnly||CFG.weapons[id].owner==='all')),ids=[];
   while(ids.length<2&&pool.length)ids.push(pool.splice(Math.floor(G.r()*pool.length),1)[0]);
   G.props.push({id:++G.uid,kind:'weaponrack',x:s.x,y:s.y,cls:'use',broken:false,open:false,v:ri(0,3),room:room.id,ids});
  }
@@ -6931,7 +6961,9 @@ const UI_FH={rattler:40,gloombat:24,hollow:52,ooze:26,imp:32,hexer:46,warden:84,
 function uiFoeDraw(g,e){
  const f=uiFace(g,e,false);
  if(typeof vwFoe==='function'){vwFoe(cx,g,e,f);return;}
- const r=e.r||12,feet=e.y+r*.8,rise=e.rise>0?uiCl(1-e.rise/.5,.15,1):1;
+ const r=e.r||12,feet=e.y+r*.8,rise=uiCl(e.rise,.15,1);
+ /* noch unten: nur das Vorwarnzeichen am Boden */
+ if(e.riseDelay>0&&e.rise<=0){cx.fillStyle='rgba(20,6,10,.55)';cx.beginPath();cx.ellipse(e.x,feet,r*1.2,r*.55,0,0,6.283);cx.fill();return;}
  uiShadow(e.x,feet,r);
  if(uiHas(e.type)&&typeof stand==='function'){const n=SPR[e.type].f.length;stand(e.type,n>1&&!e.asleep?Math.floor(e.age*6+(e.ph||0))%n:0,e.x,feet,f.flip,e.champ?1.3:1,rise*(e.champ?1.3:1));}
  else{
@@ -8062,7 +8094,7 @@ function damageEnemy(e,base,o){
   dmg*=dmgMul(p);
   const w=CFG.weapons[o.wid];if(w&&w.klass===CFG.heroes[p.hero].klass)dmg*=1.25;
   /* Nebenwaffen wirken schwaecher als die Hauptwaffe */
-  if(w&&o.wid!==p.weapons[0].id)dmg*=CFG.tune.side;
+  if(w&&!isMainId(p,o.wid))dmg*=CFG.tune.side;
   if(e.slowT>0&&has(p,'w_root3'))dmg*=1.15;
   if(e.stunT>0&&has(p,'k_hook3'))dmg*=1.25;
   if(e.burnT>0&&has(p,'b_flame2'))dmg*=1.12;
@@ -8160,20 +8192,15 @@ function burst(p,x,y,r,d,wid,death,fn){
 function statsOf(p,w){
  const d=CFG.weapons[w.id];
  let s=w.legendary?CFG.legends[d.legend].st:d.st[w.level-1];
- if(w!==p.weapons[0])return s;
+ if(!isMain(p,w))return s;
  s=Object.assign({},s);
- const f=p.mainForm;
- if(f==='thornbow'){s.rng=Math.round(s.rng*250/320);s.cd*=1.3;s.fan=12;s.n=Math.max(3,(s.n||1)+1);}
- else if(f==='arquebus'){const a=CFG.forms.arquebus;s.d*=(s.n||1)*a.cd/s.cd;s.cd=a.cd;s.n=1;s.rng=a.rng;s.ball=1;}
- else if(f==='sickle'){s.rng=s.rng-25;s.sickle=1;}
- else if(f==='hammer'){s.rng=s.rng-2;s.d*=2.1;s.cd*=1.9;s.hammer=1;}
- if(has(p,'w_root2')&&w.id==='bow')s.rng+=20;
- if(has(p,'k_fire4')&&w.id==='chain')s.rng+=20;
- if(has(p,'b_cleave2')&&w.id==='sword')s.rng+=12;
+ const form=CFG.weapons[p.mainForm];
+ if(form&&form.base===w.id)form.mod(s);
+ for(const [sk,id,v] of CFG.rangeSkills)if(id===w.id&&has(p,sk))s.rng+=v;
  return s;
 }
-const rangeOf=(p,w)=>statsOf(p,w).rng*(w.id==='ward'?1:rangeMul(p));
-const fired=(p,w,a,tx,ty,extra)=>{G.stats.fires++;p.fireT=0;if(w===p.weapons[0])p.atkT=1;emit('fire',Object.assign({p:p.i,id:w.id,leg:w.legendary,a,x:p.x,y:p.y,tx,ty},extra));};
+const rangeOf=(p,w)=>statsOf(p,w).rng*(CFG.weapons[w.id].pat==='orbit'?1:rangeMul(p));
+const fired=(p,w,a,tx,ty,extra)=>{G.stats.fires++;p.fireT=0;if(isMain(p,w))p.atkT=1;emit('fire',Object.assign({p:p.i,id:w.id,leg:w.legendary,a,x:p.x,y:p.y,tx,ty},extra));};
 function shot(o){G.shots.push(Object.assign({id:++G.uid,hit:new Set(),life:1,pierce:1,r:6},o,{a:o.a!==undefined?o.a:Math.atan2(o.vy,o.vx)}));}
 /* Bogen/Hammer: Kegel mit Sichtlinie */
 function arcHit(p,a,arc,R,d,wid,kb,death,fn){
@@ -8216,10 +8243,10 @@ function lash(p,w,s,a,len,width,d){
 function fireWave(p,a,d){
  shot({kind:'wave',p:p.i,x:p.x,y:p.y,vx:Math.cos(a)*420,vy:Math.sin(a)*420,life:200/420,d,pierce:999,r:30,wid:'sword',death:'fire',burn:has(p,'b_flame4')?9:5});
 }
-/* t = gueltiges Ziel */
-const WEAPON={
- sword(p,w,s,t,a){
-  p.swing++;const main=w===p.weapons[0];
+/* Feuer-Funktionen; t = gueltiges Ziel. Welche laeuft: weapons[id].fire, sonst der Standard des Musters (PAT) */
+const FIRE={
+ slash(p,w,s,t,a){
+  p.swing++;const main=isMain(p,w);
   let R=s.rng*rangeMul(p),arc=s.arc*Math.PI/180,d=s.d,kb=s.k,spin=false;
   if(main){
    if(has(p,'b_cleave4'))arc=Math.max(arc,200*Math.PI/180);else if(has(p,'b_cleave1'))arc+=Math.PI/6;
@@ -8239,16 +8266,16 @@ const WEAPON={
   }else for(let h=0;h<hits;h++)arcHit(p,a,arc,R,d,w.id,kb,'slash',ignite);
   if(main&&has(p,'b_flameK'))fireWave(p,a,d*.6);
   if(spin&&has(p,'b_fuse_is'))for(let i=0;i<8;i++)fireWave(p,a+i*TAU/8,d*.6);
-  fired(p,w,a,t.x,t.y,{r:R,arc,spin,form:main?p.mainForm:'sword'});emit('sfx',{id:'slash',p:p.i});
+  fired(p,w,a,t.x,t.y,{r:R,arc,spin,form:main?p.mainForm:w.id});emit('sfx',{id:'slash',p:p.i});
  },
- daggers(p,w,s,t,a){
+ stab(p,w,s,t,a){
   const list=[t];if(s.n>1){const o=nearestN(p.x,p.y,s.rng*rangeMul(p),1,new Set([t.uid]))[0];if(o)list.push(o);}
   for(const e of list)damageEnemy(e,s.d,{p:p.i,wid:w.id,death:'pierce',crit:G.r()<s.crit,kx:e.x-p.x,ky:e.y-p.y,kb:6});
   breakAround(t.x,t.y,18);
   fired(p,w,a,t.x,t.y,{r:s.rng});emit('sfx',{id:'stab',p:p.i});
  },
- chain(p,w,s,t,a){
-  p.swing++;const main=w===p.weapons[0];
+ lash(p,w,s,t,a){
+  p.swing++;const main=isMain(p,w);
   let len=s.rng*rangeMul(p);if(main&&has(p,'k_hook4')&&p.swing%4===0)len+=60;
   let L=len;
   if(s.sickle){
@@ -8272,23 +8299,23 @@ const WEAPON={
   }
   fired(p,w,a,p.x+Math.cos(a)*L,p.y+Math.sin(a)*L,{r:L,w:s.w,arc:s.sickle?Math.PI:0});emit('sfx',{id:'lash',p:p.i});
  },
- greatsword(p,w,s,t,a){
+ sweep(p,w,s,t,a){
   const R=s.rng*rangeMul(p),arc=s.arc*Math.PI/180;
   arcHit(p,a,arc,R,s.d,w.id,s.k,'slash');
-  fired(p,w,a,t.x,t.y,{r:R,arc,form:'greatsword'});emit('sfx',{id:'slash',p:p.i});emit('shake',{px:3,p:p.i});
+  fired(p,w,a,t.x,t.y,{r:R,arc,form:w.id});emit('sfx',{id:'slash',p:p.i});emit('shake',{px:3,p:p.i});
  },
- axes(p,w,s,t,a){
+ axe(p,w,s,t,a){
   for(let i=0;i<s.n;i++){const b=a+(i-(s.n-1)/2)*14*Math.PI/180;shot({kind:'axe',p:p.i,x:p.x,y:p.y,vx:Math.cos(b)*380,vy:Math.sin(b)*380,life:(s.rng*rangeMul(p)+30)/380,d:s.d,pierce:3,r:12,wid:w.id,death:'slash',ret:s.ret?1:0});}
   fired(p,w,a,t.x,t.y);emit('sfx',{id:'axe',p:p.i});
  },
- flask(p,w,s,t,a){
+ lob(p,w,s,t,a){
   const list=[t];if(s.n>1){const o=nearestN(p.x,p.y,s.rng*rangeMul(p),12,new Set([t.uid])).find(o=>dist2(o.x,o.y,t.x,t.y)>s.ra*s.ra);list.push(o||t);}
   for(const e of list)shot({kind:'flask',p:p.i,x:p.x,y:p.y,x0:p.x,y0:p.y,tx:e.x,ty:e.y,age:0,dur:.6,d:s.d,ra:s.ra,a,vx:0,vy:0,wid:w.id});
   fired(p,w,a,t.x,t.y);emit('sfx',{id:'flask',p:p.i});
  },
- bow(p,w,s,t,a){
-  p.shots++;const main=w===p.weapons[0],n=s.n;
-  const ball=s.ball,v=ball?CFG.forms.arquebus.speed:620;
+ arrow(p,w,s,t,a){
+  p.shots++;const main=isMain(p,w),n=s.n;
+  const ball=s.ball,v=ball?s.speed:620;
   const pierce=ball||(main&&has(p,'w_bloodK'))?999:s.p+(main&&has(p,'w_blood2')?1:0);
   const thorn=main&&has(p,'w_rootK')&&p.shots%3===0;
   for(let i=0;i<n;i++){
@@ -8297,11 +8324,11 @@ const WEAPON={
    else if(w.legendary)b=a+(i-(n-1)/2)*.12;
    else{ox=-Math.sin(a)*(i-(n-1)/2)*10;oy=Math.cos(a)*(i-(n-1)/2)*10;}
    if(solidAt(p.x+ox,p.y+oy,1))ox=oy=0;
-   shot({kind:'arrow',p:p.i,x:p.x+ox,y:p.y+oy,vx:Math.cos(b)*v,vy:Math.sin(b)*v,life:ball?2:(s.rng*rangeMul(p)+40)/v,d:s.d,pierce,r:5,ball,kb:ball?CFG.forms.arquebus.kb:0,wid:w.id,death:'pierce',gold:w.legendary,thorn:thorn&&i===((n-1)>>1),main});
+   shot({kind:'arrow',p:p.i,x:p.x+ox,y:p.y+oy,vx:Math.cos(b)*v,vy:Math.sin(b)*v,life:ball?2:(s.rng*rangeMul(p)+40)/v,d:s.d,pierce,r:5,ball,kb:ball?s.kbShot:0,wid:w.id,death:'pierce',gold:w.legendary,thorn:thorn&&i===((n-1)>>1),main});
   }
-  fired(p,w,a,t.x,t.y,{thorn,form:main?p.mainForm:'bow',smoke:!!ball});emit('sfx',{id:ball?'ballista':'arrow',p:p.i});if(ball)emit('shake',{px:4,p:p.i});
+  fired(p,w,a,t.x,t.y,{thorn,form:main?p.mainForm:w.id,smoke:!!ball});emit('sfx',{id:ball?'ballista':'arrow',p:p.i});if(ball)emit('shake',{px:4,p:p.i});
  },
- wand(p,w,s,t,a){
+ zap(p,w,s,t,a){
   const hit=new Set(),pts=[[p.x,p.y]];let cur=t;
   for(let j=0;j<=s.j&&cur;j++){
    hit.add(cur.uid);pts.push([cur.x,cur.y]);const x=cur.x,y=cur.y;
@@ -8311,7 +8338,7 @@ const WEAPON={
   }
   emit('bolt',{pts});fired(p,w,a,t.x,t.y);emit('sfx',{id:'zap',p:p.i});
  },
- ballista(p,w,s,t,a){
+ turret(p,w,s,t,a){
   const mine=G.turrets.filter(c=>c.p===p.i);
   if(mine.length>=s.m)G.turrets.splice(G.turrets.indexOf(mine[0]),1);
   const k=(G.uid%3)-1||1;let x=p.x+Math.cos(a+1.6)*34*k,y=p.y+Math.sin(a+1.6)*34*k;
@@ -8347,6 +8374,12 @@ function updateWard(p,w,s,dt){
   for(const e of list){e.boardT[p.i]=G.t+.4*cdMul(p);damageEnemy(e,s.d,{p:p.i,wid:w.id,death:'slash',kx:e.x-p.x,ky:e.y-p.y,kb:16});}
  }
 }
+/* Muster: fire = schiesst bei gueltigem Ziel, tick = laeuft jeden Schritt selbst.
+   roll und trap sind vorbereitet; ihr Ablauf kommt mit den ersten Waffen dieser Muster (WAFFEN_SYSTEM Schritt 5/7). */
+const PAT={
+ arc:{fire:FIRE.slash},thrust:{fire:FIRE.stab},shot:{fire:FIRE.arrow},return:{fire:FIRE.axe},lob:{fire:FIRE.lob},chainhit:{fire:FIRE.zap},
+ orbit:{tick:updateWard},ally:{fire:FIRE.turret},roll:{fire:null},trap:{fire:null}
+};
 function updateWeapons(dt){
  for(const p of G.players){
   if(p.shieldT>0)p.shieldT-=dt;
@@ -8355,12 +8388,13 @@ function updateWeapons(dt){
   if(p.down||(G.players.length>1&&p.menu)){p.combat=false;p.tgt=0;continue;}
   let mainT=null;
   for(let k=0;k<p.weapons.length;k++){
-   const w=p.weapons[k],s=statsOf(p,w);
-   if(w.id==='ward'){updateWard(p,w,s,dt);continue;}
-   const R=s.rng*rangeMul(p),mode=CFG.weapons[w.id].pick;w.rng=R;
+   const w=p.weapons[k],s=statsOf(p,w),d=CFG.weapons[w.id],pat=PAT[d.pat];
+   if(pat.tick){pat.tick(p,w,s,dt);continue;}
+   const fire=d.fire?FIRE[d.fire]:pat.fire;if(!fire)continue;
+   const R=s.rng*rangeMul(p),mode=d.pick;w.rng=R;
    if(w.cd>0)w.cd=Math.max(0,w.cd-dt);
    let t=null;
-   if(k===0){
+   if(w===p.active){
     /* Halten: bisheriges Ziel bis rng*1.08; geschossen wird nur bis rng */
     if(p.tgtE&&p.tgtE.uid===p.tgt&&validT(p.x,p.y,p.tgtE,R*1.08))t=p.tgtE;
     if(w.cd<=0&&!validT(p.x,p.y,t,R))t=pickTarget(p.x,p.y,R,mode)||t;
@@ -8370,8 +8404,8 @@ function updateWeapons(dt){
    }else if(w.cd<=0)t=pickTarget(p.x,p.y,R,mode);
    if(w.cd<=0){
     if(t){
-     const a=Math.atan2(t.y-p.y,t.x-p.x);if(k===0){p.aim=a;p.face=Math.cos(a)<0?-1:1;}
-     WEAPON[w.id](p,w,s,t,a);w.cd=s.cd*cdMul(p);
+     const a=Math.atan2(t.y-p.y,t.x-p.x);if(w===p.active){p.aim=a;p.face=Math.cos(a)<0?-1:1;}
+     fire(p,w,s,t,a);w.cd=s.cd*cdMul(p);
     }
    }
   }
@@ -8546,7 +8580,7 @@ function updatePets(dt){
    const hx=p.x+Math.cos(G.t*2)*40,hy=p.y-55+Math.sin(G.t*3)*8;
    if(q.strike<=0){q.x+=(hx-q.x)*Math.min(1,6*dt);q.y+=(hy-q.y)*Math.min(1,6*dt);}
    if(q.cd<=0&&!p.down){
-    const list=nearestN(p.x,p.y,rangeOf(p,p.weapons[0]),has(p,'w_beast4')?2:1);
+    const list=nearestN(p.x,p.y,rangeOf(p,p.active),has(p,'w_beast4')?2:1);
     if(list.length){
      q.cd=has(p,'w_beast2')?3.5:5;
      for(const e of list){
@@ -8746,8 +8780,8 @@ function botCard(p){
  let best=0,bs=-1;
  p.cards.forEach((c,i)=>{
   let s=0;
-  if(c.kind==='weapon'){const w=getW(p,c.id);s=w?50+w.level*4+(w===p.weapons[0]?8:0):60;}
-  else if(c.kind==='item'){const main=p.weapons[0];s=CFG.weapons[main.id].partner===c.id&&!itemLv(p,c.id)?75:c.id==='whetstone'?48:c.id==='plate'?40:25+itemLv(p,c.id);}
+  if(c.kind==='weapon'){const w=getW(p,c.id);s=w?50+w.level*4+(isMain(p,w)?8:0):60;}
+  else if(c.kind==='item'){const main=p.active;s=CFG.weapons[main.id].partner===c.id&&!itemLv(p,c.id)?75:c.id==='whetstone'?48:c.id==='plate'?40:25+itemLv(p,c.id);}
   else s=c.kind==='heal'&&p.hp<p.maxHp*.6?70:1;
   if(s>bs){bs=s;best=i;}
  });
@@ -9381,7 +9415,7 @@ function guest(link,env){
   while(S.queue.length&&(S.queue[0].t<=G.t+.02||S.queue.length>20)){
    for(const d of S.queue.shift().w){
     if(!obj(d)||typeof d.e!=='string'||G.events.length>400)continue;
-    if(d.e==='fire'&&d.p===1&&me.weapons[0]&&d.id===me.weapons[0].id){const known=!!S.tpl&&S.tpl.id===d.id;S.tpl=d;if(known)continue;}
+    if(d.e==='fire'&&d.p===1&&me.active&&d.id===me.active.id){const known=!!S.tpl&&S.tpl.id===d.id;S.tpl=d;if(known)continue;}
     if(d.e==='fuse'){const o=G.props.find(q=>q.id===d.uid);if(o)o.fuse=.4;}
     G.events.push(d);
    }
@@ -9389,7 +9423,7 @@ function guest(link,env){
  };
  /* eigene Hiebe sofort sichtbar; den Schaden entscheidet der Host */
  function strikeAhead(me,dt,off,q){
-  const w=me.weapons[0];
+  const w=me.active;
   if(S.cd>0)S.cd-=dt;S.aimT-=dt;
   if(me.atkT>0)me.atkT=Math.max(0,me.atkT-dt/.18);
   let best=null,bd=1e9;
