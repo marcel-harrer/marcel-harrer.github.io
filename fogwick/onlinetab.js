@@ -1,6 +1,7 @@
-// onlinetab.js – 63-ONLINETAB: Reiter „Online“ im Hauptmenü: zusammen bauen (Welt aussuchen, neue Welt, Kopie einer Stadt), Einladung annehmen, Freunde.
-// Gemeinsame Welten: bis zu 3, eigener Speicherplatz fogwick_zwelt_1…3 (dazu fogwick_zw1_… für ihre Einstellungen), Merkzettel fogwick_zwelten (Name, mit wem, Bild).
-// Sie laufen im Kreativmodus (spiel/js/kreativ.js, ?kreativ=1&welt=N), ohne dass der Entwicklermodus offen ist. Eingeladen wird mit spiel/js/zusammen.js.
+// onlinetab.js – 63-ONLINETAB, neu geordnet mit 68-POST: Reiter „Online“ im Hauptmenü. Ein einziger Bildschirm: wer sitzt da, wen lädst du ein, wo baut ihr, „Los geht's“.
+// Daneben nur drei kleine Unterseiten: Welt aussuchen (welt, kopie) und Einladung mit Link oder Code annehmen (rein). Plätze, Freunde und Start kommen aus lobby.js.
+// Gemeinsame Welten: bis zu 3, eigener Speicherplatz fogwick_zwelt_1…3 (dazu fogwick_zw1_… für ihre Einstellungen), Merkzettel fogwick_zwelten (Name, Art, mit wem, Bild).
+// Sie laufen im Kreativmodus (spiel/js/kreativ.js, ?kreativ=1&welt=N), ohne dass der Entwicklermodus offen ist. Gebaut wird zusammen mit spiel/js/zusammen.js.
 // Regel: Diese Datei schreibt und löscht nur Schlüssel gemeinsamer Welten. Normale Städte und die Kreativstadt werden höchstens gelesen.
 (function () {
 'use strict';
@@ -14,20 +15,18 @@ const esc = M.esc;
 
 const TX = {
   de: {
-    bau: 'Zusammen bauen', bauP: 'Such dir eine Welt aus. Danach bekommst du gleich einen Link für deine Freunde.', bauL: 'Such dir eine Welt aus. In der Lobby lädst du dann deine Freunde ein.', leer: 'Noch keine gemeinsame Welt. Fang neu an oder nimm eine Kopie deiner Stadt mit.', neu: 'Neue Welt', kopie: 'Kopie einer Stadt', voll3: 'Alle 3 Plätze sind belegt. Lösche zuerst eine Welt.',
-    einl: 'Einladung annehmen', einlPh: 'Link oder Code', rein: 'Mitbauen', codeX: 'Dieser Code passt nicht. Er hat 24 Zeichen. Am besten fügst du den ganzen Link ein.', codeF: 'Das ist ein Freundescode. Den gibst du unten bei „Freunde“ ein.',
-    fr: 'Freunde', frP: 'Besuch die Städte deiner Freunde.', frO: 'Mit einem Profil findest du Freunde und besuchst ihre Städte.', frN: 'Freundesliste und Besuche kommen später. Zum Bauen einladen geht jetzt schon mit dem Link.', frB: 'Freunde öffnen', prB: 'Zum Profil',
-    neuT: 'Neue Welt', nameL: 'Wie soll sie heißen?', welt: 'Welt {n}', los: 'Los geht\'s', zur: 'Zurück', regel: 'In gemeinsamen Welten ist alles gratis und es gibt keine Aufgaben. Wer deinen Link hat, kann bauen und abreißen.',
-    kopT: 'Kopie einer Stadt', kopP: 'Deine Stadt bleibt genau, wie sie ist. Ihr baut an einer Kopie.', kopX: 'Du hast noch keine Stadt, die man kopieren kann.', krea: 'Kreativstadt', nimm: 'Kopie nehmen',
+    wo: 'Wo baut ihr?', aend: 'Ändern', neu: 'Neue Welt', geld: 'Mit Geld', geldP: 'Bauen kostet, ihr verdient es gemeinsam.', frei: 'Frei bauen', freiP: 'Alles gratis, ohne Aufgaben.', rein0: 'Link eingeben', fr0: 'Freunde verwalten',
+    weltT: 'Wo baut ihr?', weiter: 'Weiterbauen', nameL: 'Name, wenn du magst', kopie: 'Kopie einer Stadt', voll3: 'Alle 3 Plätze sind belegt. Lösche zuerst eine Welt.', welt: 'Welt {n}', zur: 'Zurück',
+    reinT: 'Einladung annehmen', reinP: 'Hat dir jemand einen Link oder Code geschickt? Füg ihn hier ein.', einlPh: 'Link oder Code', rein: 'Mitbauen', codeX: 'Dieser Code passt nicht. Er hat 24 Zeichen. Am besten fügst du den ganzen Link ein.', codeF: 'Das ist ein Freundescode. Den gibst du bei „Freunde verwalten“ ein.',
+    kopT: 'Kopie einer Stadt', kopP: 'Deine Stadt bleibt genau, wie sie ist. Ihr baut an einer Kopie, dort ist alles gratis.', kopX: 'Du hast noch keine Stadt, die man kopieren kann.', kopS: 'Kopie · alles gratis', krea: 'Kreativstadt', nimm: 'Kopie nehmen',
     tag: 'Tag {d}', leute: '{p} Leute', leute1: '1 Person', mit: 'mit {n}', kaputt: 'Stand nicht lesbar, bleibt aufgehoben', del: 'Welt löschen', del2: 'Sicher?', delOk: '„{n}“ ist gelöscht.',
     platz: 'Der Speicher dieses Geräts ist fast voll. Lösche zuerst eine Stadt oder Welt, die du nicht mehr brauchst. Es wurde nichts geändert.', auf: 'Diese Welt ist noch in einem anderen Fenster offen.',
   },
   en: {
-    bau: 'Build together', bauP: 'Pick a world. Right after that you get a link for your friends.', bauL: 'Pick a world. In the lobby you then invite your friends.', leer: 'No shared world yet. Start fresh or bring a copy of your town.', neu: 'New world', kopie: 'Copy of a town', voll3: 'All 3 spots are taken. Delete a world first.',
-    einl: 'Accept an invitation', einlPh: 'Link or code', rein: 'Join in', codeX: 'This code doesn\'t fit. It has 24 characters. It\'s easiest to paste the whole link.', codeF: 'That\'s a friend code. Enter it below under “Friends”.',
-    fr: 'Friends', frP: 'Visit your friends\' towns.', frO: 'With a profile you can find friends and visit their towns.', frN: 'The friends list and visits will come later. Inviting someone to build already works with the link.', frB: 'Open friends', prB: 'Go to profile',
-    neuT: 'New world', nameL: 'What should it be called?', welt: 'World {n}', los: 'Let\'s go', zur: 'Back', regel: 'In shared worlds everything is free and there are no tasks. Anyone with your link can build and demolish.',
-    kopT: 'Copy of a town', kopP: 'Your town stays exactly as it is. You build on a copy.', kopX: 'You don\'t have a town to copy yet.', krea: 'Creative town', nimm: 'Use a copy',
+    wo: 'Where will you build?', aend: 'Change', neu: 'New world', geld: 'With money', geldP: 'Building costs money, you earn it together.', frei: 'Free building', freiP: 'Everything is free, no tasks.', rein0: 'Enter a link', fr0: 'Manage friends',
+    weltT: 'Where will you build?', weiter: 'Keep building', nameL: 'Name, if you like', kopie: 'Copy of a town', voll3: 'All 3 spots are taken. Delete a world first.', welt: 'World {n}', zur: 'Back',
+    reinT: 'Accept an invitation', reinP: 'Did someone send you a link or code? Paste it here.', einlPh: 'Link or code', rein: 'Join in', codeX: 'This code doesn\'t fit. It has 24 characters. It\'s easiest to paste the whole link.', codeF: 'That\'s a friend code. Enter it under “Manage friends”.',
+    kopT: 'Copy of a town', kopP: 'Your town stays exactly as it is. You build on a copy, where everything is free.', kopX: 'You don\'t have a town to copy yet.', kopS: 'Copy · everything free', krea: 'Creative town', nimm: 'Use a copy',
     tag: 'Day {d}', leute: '{p} people', leute1: '1 person', mit: 'with {n}', kaputt: 'Save can\'t be read, kept safe', del: 'Delete world', del2: 'Sure?', delOk: '“{n}” is deleted.',
     platz: 'This device\'s storage is almost full. Delete a town or world you no longer need first. Nothing was changed.', auf: 'This world is still open in another window.',
   },
@@ -48,59 +47,70 @@ function putz(n) {   // Reste einer Welt: nur Schlüssel dieser einen Welt, dazu
   try { indexedDB.deleteDatabase('fogwick_zusammen_w' + n); const r = indexedDB.open('fogwick_album'); r.onupgradeneeded = () => r.transaction.abort(); r.onerror = e => e.preventDefault(); r.onsuccess = () => { const d = r.result; try { d.transaction('fotos', 'readwrite').objectStore('fotos').delete(IDBKeyRange.bound(SAVE(n) + '|', SAVE(n) + '|\uffff')); } catch (e) { /* kein Album */ } d.close(); }; } catch (e) { /* egal */ }
 }
 function los(n, neu) { weg(FUELL); M.close(true); M.spiel('?kreativ=' + (neu ? 'neu' : '1') + '&welt=' + n + '&zusammen=1&einladen=1'); }
-const LB = () => !!window.LOBBY && LOBBY.geht();   // 64-LOBBY: mit Online-Schalter geht es erst in die Lobby (lobby.js), sonst gleich in die Welt
 const offen = async n => { try { return navigator.locks ? (await navigator.locks.query()).held.some(l => l.name === 'fogwick-auf:' + SAVE(n)) : false; } catch (e) { return false; } };
 
+// ---------- Welche Welt? Vorausgewählt: die zuletzt gemeinsam gespielte, sonst eine neue mit Geld. Angelegt oder kopiert wird erst bei „Los geht's“ ----------
+let wahl = null;   // { typ: 'alt', n } | { typ: 'neu', art, name } | { typ: 'kopie', q, name }, dazu text und bild für die Zeile
+const altWahl = w => ({ typ: 'alt', n: w.n, name: w.name, bild: w.bild, text: infoT(w.k) + (w.mit.length ? ' · ' + T('mit', { n: w.mit.join(', ') }) : '') });
+const gewaehlt = () => { if (wahl && wahl.typ === 'alt' && !lies(SAVE(wahl.n))) wahl = null; if (!wahl) { const w = welten().find(x => x.k); wahl = w ? altWahl(w) : { typ: 'neu', art: 'geld', name: '' }; } return wahl; };
+const wText = w => w.typ === 'neu' ? T(w.art) : w.typ === 'kopie' ? T('kopS') : w.text, wName = w => w.name || T('neu');
+function weltFuerStart() {   // für lobby.js: vor() legt die Welt bereit. Antwort '' = geht, 'welt' = gibt es nicht mehr, sonst ein Satz
+  const w = gewaehlt(), n = w.typ === 'alt' ? w.n : frei(), name = w.name || T('welt', { n });
+  return { n, neu: w.typ === 'neu', art: w.typ === 'alt' ? '' : w.typ === 'neu' ? w.art : 'frei', name,
+    async vor() {
+      if (w.typ === 'alt') return !lies(SAVE(n)) ? 'welt' : await offen(n) ? T('auf') : ''; if (!n || lies(SAVE(n)) !== null) return T('voll3');
+      if (w.typ === 'neu') { if (!luft()) return T('platz'); putz(n); return zettelSetz(n, { name, art: w.art, t: Date.now() }) ? '' : T('platz'); }
+      const raw = lies(w.q); if (!raw) return 'welt'; weg(FUELL); putz(n);   // Kopie: nur lesen und in den freien Platz schreiben; geht das nicht ganz, verschwindet der angefangene Rest wieder
+      if (setz(SAVE(n), raw) && luft() && zettelSetz(n, { name, art: 'frei', t: Date.now() })) { wahl = altWahl(welten().find(x => x.n === n)); return ''; } putz(n); return T('platz');
+    } };
+}
+
 // ---------- Fenster ----------
-let sicht = 'haupt', meld = '', gut = false, von = false, delN = 0, delT = 0, eingabe = '';
+let sicht = 'haupt', meld = '', gut = false, von = false, delN = 0, delT = 0, eingabe = '', nameE = '';
 const inh = $('ntInhalt'), kn = (a, t, ic, art, x) => '<button class="mbtn' + (art ? ' ' + art : '') + '" type="button" data-nt="' + a + '"' + (x || '') + '>' + (ic ? '<i data-ico="' + ic + '"></i>' : '') + '<span>' + esc(t) + '</span></button>', meldH = () => meld ? '<p class="onmeld' + (gut ? ' gut' : '') + '" role="status">' + esc(meld) + '</p>' : '';
-const bildH = w => w.bild ? '<img alt="" src="' + w.bild + '">' : '<i data-ico="netz"></i>';
+const bildH = w => w.bild ? '<img' + (w.typ === 'kopie' ? ' class="haus"' : '') + ' alt="" src="' + w.bild + '">' : '<i data-ico="netz"></i>', h3 = k => '<h3 class="onh">' + esc(T(k)) + '</h3>', chip = (a, k) => '<button class="ntkl" type="button" data-nt="' + a + '">' + esc(T(k)) + '</button>';
 const sichten = {
   haupt() {
-    const l = welten(), voll = !frei(), P = F && F.an() && window.FREUNDE && window.ONLINE ? (F.P() ? 'fr' : 'pr') : '';
-    return ['Online', '<div class="ntsp"><section class="ntbau"><h3 class="onh">' + esc(T('bau')) + '</h3>' + '<p class="note">' + esc(T(l.length ? LB() ? 'bauL' : 'bauP' : 'leer')) + '</p>'
-      + (l.length ? '<div class="ntroll">' + l.map(w => '<div class="ntw"><button class="ntgo" type="button" data-nt="welt" data-n="' + w.n + '"' + (w.k ? '' : ' disabled') + '>' + bildH(w) + '<span><b>' + esc(w.name) + '</b><small>' + esc(infoT(w.k)) + (w.mit.length ? ' · ' + esc(T('mit', { n: w.mit.join(', ') })) : '') + '</small></span></button><button class="chip' + (delN === w.n ? ' ntja' : '') + '" type="button" data-nt="del" data-n="' + w.n + '" title="' + esc(T('del')) + '" aria-label="' + esc(T('del')) + '">' + (delN === w.n ? esc(T('del2')) : '<i data-ico="bin"></i>') + '</button></div>').join('') + '</div>' : '')
-      + '<div class="ntzwei">' + kn('neu', T('neu'), 'plus', l.length ? '' : 'pri', voll ? ' disabled' : '') + kn('kopie', T('kopie'), 'copy', '', voll ? ' disabled' : '') + '</div>' + (voll ? '<p class="note">' + esc(T('voll3')) + '</p>' : '') + '</section>'
-      + '<div class="ntre">' + meldH() + '<section><h3 class="onh">' + esc(T('einl')) + '</h3><div class="ntzeile"><input id="ntCode" class="ntin" maxlength="300" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="' + esc(T('einlPh')) + '" aria-label="' + esc(T('einlPh')) + '" value="' + esc(eingabe) + '">' + kn('rein', T('rein'), '', 'pri') + '</div></section>'
-      + '<section><h3 class="onh">' + esc(T('fr')) + '</h3>' + (P === 'fr' && LB() ? LOBBY.schalter() /* 64-LOBBY */ : '<p class="note">' + esc(T(P === 'fr' ? 'frP' : P === 'pr' ? 'frO' : 'frN')) + '</p>') + (P ? kn(P === 'fr' ? 'freunde' : 'profil', T(P === 'fr' ? 'frB' : 'prB'), 'prof', 'ntvoll') : '') + '</section></div></div>'];
+    const w = gewaehlt(), L = LOBBY.teile();
+    return ['Online', '<div class="lb' + (L.gast ? ' voll' : '') + '">' + L.sitze + '<div class="lbre">' + L.wen + '</div><div class="lbwo">' + h3('wo') + '<button class="ntgo" type="button" data-nt="wo">' + bildH(w) + '<span><b>' + esc(wName(w)) + '</b><small>' + esc(wText(w)) + '</small></span><em>' + esc(T('aend')) + '</em></button></div>'
+      + '<div class="lbk">' + L.meld + L.los + (L.gast ? '' : '<div class="ntklein">' + chip('reinS', 'rein0') + (L.profil ? chip('freunde', 'fr0') : '') + '</div>') + '</div></div>'];
   },
-  neu() { const n = frei() || 1; return [T('neuT'), '<p>' + esc(T('nameL')) + '</p><input id="ntName" class="ntin" maxlength="20" autocomplete="off" autocapitalize="words" enterkeyhint="go" aria-label="' + esc(T('nameL')) + '" placeholder="' + esc(T('welt', { n })) + '"><p class="note">' + esc(T('regel')) + '</p>' + meldH() + '<div class="ntzwei">' + kn('haupt', T('zur')) + kn('anlegen', T('los'), 'cont', 'pri') + '</div>']; },
+  welt() {
+    const l = welten(), voll = !frei(), w = gewaehlt(), art = k => '<button class="ntart' + (w.typ === 'neu' && w.art === k ? ' on' : '') + '" type="button" data-nt="art" data-art="' + k + '"><b>' + esc(T(k)) + '</b><small>' + esc(T(k + 'P')) + '</small></button>';
+    return [T('weltT'), '<div class="ntsp"><section class="ntbau">' + h3('neu') + (voll ? '<p class="note">' + esc(T('voll3')) + '</p>' : '<input id="ntName" class="ntin" maxlength="20" autocomplete="off" autocapitalize="words" enterkeyhint="done" aria-label="' + esc(T('nameL')) + '" placeholder="' + esc(T('nameL')) + '" value="' + esc(nameE) + '"><div class="ntzwei">' + art('geld') + art('frei') + '</div>') + '</section>'
+      + '<div class="ntre">' + (l.length ? '<section class="ntalt">' + h3('weiter') + '<div class="ntroll">' + l.map(x => '<div class="ntw" data-id="w' + x.n + '"><button class="ntgo' + (w.typ === 'alt' && w.n === x.n ? ' on' : '') + '" type="button" data-nt="alt" data-n="' + x.n + '"' + (x.k ? '' : ' disabled') + '>' + bildH(x) + '<span><b>' + esc(x.name) + '</b><small>' + esc(infoT(x.k)) + (x.mit.length ? ' · ' + esc(T('mit', { n: x.mit.join(', ') })) : '') + '</small></span></button><button class="chip' + (delN === x.n ? ' ntja' : '') + '" type="button" data-nt="del" data-n="' + x.n + '" title="' + esc(T('del')) + '" aria-label="' + esc(T('del')) + '">' + (delN === x.n ? esc(T('del2')) : '<i data-ico="bin"></i>') + '</button></div>').join('') + '</div></section>' : '')
+      + meldH() + '<div class="ntzwei">' + kn('haupt', T('zur')) + kn('kopie', T('kopie'), 'copy', '', voll ? ' disabled' : '') + '</div></div></div>'];
+  },
   kopie() {
     const l = []; for (let n = 1; n <= 4; n++) { const I = lies(M.sKey(n)) && M.slotInfo(n); if (I && I.ok) l.push({ q: M.sKey(n), name: I.name, k: { d: I.day, p: I.pop }, bild: M.houseURL(M.COLS[I.c]) }); }
     if (M.kreaOk() && lies(K_KREA)) { const k = kopf(lies(K_KREA)); if (k) l.push({ q: K_KREA, name: T('krea'), k, bild: M.houseURL('#7d97c4') }); }
-    return [T('kopT'), '<p class="ntgut">' + esc(T('kopP')) + '</p>' + (l.length ? '<div class="ntroll">' + l.map(s => '<button class="ntgo" type="button" data-nt="nimm" data-q="' + s.q + '" data-name="' + esc(s.name) + '"><img class="haus" alt="" src="' + s.bild + '"><span><b>' + esc(s.name) + '</b><small>' + esc(infoT(s.k)) + '</small></span><em>' + esc(T('nimm')) + '</em></button>').join('') + '</div>' : '<p>' + esc(T('kopX')) + '</p>') + '<p class="note">' + esc(T('regel')) + '</p>' + meldH() + '<div class="ntzwei">' + kn('haupt', T('zur')) + '</div>'];
+    return [T('kopT'), '<p class="ntgut">' + esc(T('kopP')) + '</p>' + (l.length ? '<div class="ntroll">' + l.map(s => '<button class="ntgo" type="button" data-nt="nimm" data-q="' + s.q + '" data-name="' + esc(s.name) + '"><img class="haus" alt="" src="' + s.bild + '"><span><b>' + esc(s.name) + '</b><small>' + esc(infoT(s.k)) + '</small></span><em>' + esc(T('nimm')) + '</em></button>').join('') + '</div>' : '<p>' + esc(T('kopX')) + '</p>') + meldH() + '<div class="ntzwei">' + kn('wo', T('zur')) + '</div>'];
   },
+  rein: () => [T('reinT'), '<p class="note">' + esc(T('reinP')) + '</p><input id="ntCode" class="ntin" maxlength="300" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="' + esc(T('einlPh')) + '" aria-label="' + esc(T('einlPh')) + '" value="' + esc(eingabe) + '">' + meldH() + '<div class="ntzwei">' + kn('haupt', T('zur')) + kn('rein', T('rein'), 'cont', 'pri') + '</div>'],
 };
-function mal() { const [t, h] = sichten[sicht](); $('hNetz').textContent = t; inh.dataset.s = sicht; inh.innerHTML = h; M.paintIcons(inh); }
+const merkE = () => { const c = $('ntCode'), n = $('ntName'); if (c) eingabe = c.value; if (n) nameE = n.value; };   // Getipptes übersteht jedes neue Zeichnen
+function mal() { merkE(); const [t, h] = sichten[sicht](); if ($('hNetz').textContent !== t) $('hNetz').textContent = t; if (inh.dataset.s === sicht && inh.firstElementChild && (sicht === 'haupt' || sicht === 'lobby')) return M.flick(inh, h); inh.dataset.s = sicht; inh.innerHTML = h; M.paintIcons(inh); }
 function zu(s, m, g) { sicht = s; meld = m || ''; gut = !!g; delN = 0; mal(); inh.scrollTop = 0; }
-function auf() { if (!sichtbar()) return; setz(K_AN, '1'); von = false; eingabe = ''; zu('haupt'); M.open('pNetz'); }
+function auf() { if (!sichtbar() || !window.LOBBY) return; setz(K_AN, '1'); von = false; inh.innerHTML = ''; eingabe = nameE = ''; wahl = null; sicht = 'haupt'; const p = LOBBY.beginn(); zu('haupt'); M.open('pNetz'); return p; }
+const waehle = w => { M.blip(); wahl = w; zu('haupt'); LOBBY.weltNeu(); };
 const TAT = {
-  haupt() { M.blip('back'); zu('haupt'); }, kopie() { M.blip(); zu('kopie'); },
-  neu() { M.blip(); zu('neu'); if (matchMedia('(pointer: fine)').matches) $('ntName').focus(); },
-  async welt(b) { const n = +b.dataset.n; if (!lies(SAVE(n))) return zu('haupt'); if (await offen(n)) return zu('haupt', T('auf')); if (LB()) { const w = welten().find(x => x.n === n); return LOBBY.auf({ n, neu: false, name: w.name, bild: w.bild, vor: async () => !lies(SAVE(n)) ? 'welt' : await offen(n) ? T('auf') : '' }); } /* 64-LOBBY */ los(n, false); },
+  haupt() { M.blip('back'); zu('haupt'); }, kopie() { M.blip(); zu('kopie'); }, wo() { M.blip(); zu('welt'); }, reinS() { M.blip(); zu('rein'); if (matchMedia('(pointer: fine)').matches) $('ntCode').focus(); },
+  art(b) { waehle({ typ: 'neu', art: b.dataset.art === 'frei' ? 'frei' : 'geld', name: $('ntName').value.trim().slice(0, 20) }); },
+  async alt(b) { const n = +b.dataset.n, w = welten().find(x => x.n === n); if (!w || !w.k) return zu('welt'); if (await offen(n)) return zu('welt', T('auf')); waehle(altWahl(w)); },
   del(b) {   // zweimal tippen
-    const n = +b.dataset.n; if (delN !== n) { M.blip(); delN = n; delT = performance.now(); mal(); setTimeout(() => { if (delN === n && performance.now() - delT > 4900 && M.ist('pNetz') && sicht === 'haupt') { delN = 0; const c = $('ntCode'); eingabe = c ? c.value : ''; mal(); } }, 5000); return; }
-    if (performance.now() - delT < 350) return; offen(n).then(o => { if (o) return zu('haupt', T('auf')); const w = welten().find(x => x.n === n); putz(n); M.blip('back'); zu('haupt', T('delOk', { n: w ? w.name : '' }), true); });
+    const n = +b.dataset.n; if (delN !== n) { M.blip(); delN = n; delT = performance.now(); mal(); setTimeout(() => { if (delN === n && performance.now() - delT > 4900 && M.ist('pNetz') && sicht === 'welt') { delN = 0; mal(); } }, 5000); return; }
+    if (performance.now() - delT < 350) return; offen(n).then(o => { if (o) return zu('welt', T('auf')); const w = welten().find(x => x.n === n); putz(n); if (wahl && wahl.n === n) { wahl = null; LOBBY.weltNeu(); } M.blip('back'); zu('welt', T('delOk', { n: w ? w.name : '' }), true); });
   },
-  anlegen() { const n = frei(), v = $('ntName').value.trim().slice(0, 20); if (!n) return zu('haupt', T('voll3')); if (!luft()) return zu('neu', T('platz'));
-    if (LB()) { const w = { n, neu: true, name: v || T('welt', { n }), bild: '', vor: () => { if (lies(SAVE(n)) !== null) return 'welt'; if (!luft()) return T('platz'); putz(n); return zettelSetz(n, { name: w.name, t: Date.now() }) ? '' : T('platz'); } }; return LOBBY.auf(w); }   // 64-LOBBY: angelegt wird erst beim Start
-    putz(n); if (!zettelSetz(n, { name: v || T('welt', { n }), t: Date.now() })) return zu('neu', T('platz')); los(n, true); },
-  nimm(b) {   // Kopie: nur lesen und in den freien Platz schreiben; geht das nicht ganz, verschwindet der angefangene Rest wieder
-    const n = frei(), raw = lies(b.dataset.q); if (!n) return zu('haupt', T('voll3')); if (!raw) return zu('kopie', T('kopX'));
-    const mach = () => { weg(FUELL); putz(n); if (setz(SAVE(n), raw) && luft() && zettelSetz(n, { name: b.dataset.name.slice(0, 20), t: Date.now() })) return ''; putz(n); return T('platz'); };
-    if (LB()) return LOBBY.auf({ n, neu: false, name: b.dataset.name.slice(0, 20), bild: '', vor: () => lies(SAVE(n)) !== null ? 'welt' : mach() });   // 64-LOBBY: kopiert wird erst beim Start
-    const x = mach(); if (x) return zu('kopie', x); los(n, false);
-  },
+  nimm(b) { if (!frei()) return zu('welt', T('voll3')); if (!lies(b.dataset.q)) return zu('kopie', T('kopX')); waehle({ typ: 'kopie', q: b.dataset.q, name: b.dataset.name.slice(0, 20), bild: b.querySelector('img').src }); },
   rein() {
     const v = eingabe = $('ntCode').value.trim(), c = ((/zb=([0-9A-Za-z-]+)/.exec(v) || [0, v])[1]).toUpperCase().replace(/[^0-9A-Z]/g, '');
-    if (!/^[2-9A-HJ-NP-Z]{24}$/.test(c)) return zu('haupt', T(/^FOG|[#&]f=/i.test(v) && F && F.an() ? 'codeF' : 'codeX')); eingabe = ''; M.close(true); M.spiel('?zusammen=1#zb=' + c);
+    if (!/^[2-9A-HJ-NP-Z]{24}$/.test(c)) return zu('rein', T(/^FOG|[#&]f=/i.test(v) && F && F.an() ? 'codeF' : 'codeX')); eingabe = $('ntCode').value = ''; M.close(true); M.spiel('?zusammen=1#zb=' + c);
   },
   freunde() { M.blip(); von = true; FREUNDE.auf(); }, profil() { von = true; ONLINE.profil(); },
 };
 inh.addEventListener('click', e => { const b = e.target.closest('[data-nt]'); if (!b || b.disabled || M.spaet()) return; TAT[b.dataset.nt](b); });
-inh.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.preventDefault(); e.target.blur(); if (e.target.id === 'ntCode') TAT.rein(); else TAT.anlegen(); });
+inh.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return; e.preventDefault(); e.target.blur(); if (e.target.id === 'ntCode') TAT.rein(); });
 inh.addEventListener('focusin', e => { if (e.target.tagName === 'INPUT') document.body.classList.add('kbd'); }); inh.addEventListener('focusout', () => setTimeout(() => document.body.classList.remove('kbd'), 150));
 $('menu').addEventListener('click', () => { von = false; }, true);
-window.ONLINETAB = { sichtbar, auf, hak: { sichten, TAT, zu, mal, kn, los, sicht: () => sicht, setz: x => { sicht = x; meld = ''; }, von: () => { von = true; } }, /* 64-LOBBY */ sprache() { if (window.LOBBY) LOBBY.sprache(); if (M.ist('pNetz')) { const c = $('ntCode'); if (c) eingabe = c.value; mal(); } }, zurueck(id) { if (!von || (id !== 'pFr' && id !== 'pOn')) return false; auf(); return true; }, welten, frei };
-M.refreshSave();
+window.ONLINETAB = { sichtbar: () => sichtbar() && !!window.LOBBY, auf, hak: { sichten, TAT, zu, mal, kn, los, weltFuerStart, servername: () => gewaehlt().name, sicht: () => sicht, setz: x => { sicht = x; meld = ''; }, von: () => { von = true; } }, /* 64-LOBBY */ sprache() { if (window.LOBBY) LOBBY.sprache(); if (M.ist('pNetz')) { if (wahl && wahl.typ === 'alt') wahl = altWahl(welten().find(x => x.n === wahl.n)); mal(); } }, zurueck(id) { if (!von || (id !== 'pFr' && id !== 'pOn')) return false; auf(); return true; }, welten, frei };
 })();
