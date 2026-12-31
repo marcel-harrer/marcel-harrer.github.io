@@ -10732,7 +10732,7 @@ function uiLoadout(parent,p,y,h){
 const UI_SKILL_SATZ={volley:'For 8 seconds every shot looses three arrows.',slam:'Slams everyone around you and stuns them.',cry:'Your roar throws everyone around you back. It does not stun.',whirlwind:'Spins the chains around you and cuts everything near.'};
 function uiOvPause(s,p){
  uiEl('div','head',s,'PAUSED').style.top='44px';
- uiLoadout(s,p,96,330);
+ uiLoadout(s,p,96,G.pause?302:330);
  if(G.pause){
   const who=UI_HERO[G.pause.hero]?UI_HERO[G.pause.hero].name:'';
   uiTxt(s,T('{a} has paused',{a:who}),0,414,390,'cen','color:var(--gold)').id='pauseBy';
@@ -10753,7 +10753,7 @@ function uiOvMap(s,p){
 }
 function uiOvCo(s,p){
  uiEl('div','head',s,'THE FIGHT GOES ON').style.cssText='top:44px;font-size:22px';
- uiLoadout(s,p,96,330);
+ uiLoadout(s,p,96,G.pause?302:330);
  uiBtn(s,'BACK',65,444,260,72,'ember',uiResume).id='bCoBack';
  uiBtn(s,'SETTINGS',65,532,260,68,'',uiSettings);
  uiBtn(s,'LEAVE RUN',65,616,260,68,'blood',()=>uiConfirm('Leave your oathsworn? You keep what you found.',()=>{uiCoOpen=false;OFUI.quit();})).id='bCoLeave';
