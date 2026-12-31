@@ -127,16 +127,22 @@
 <section id="pSet" class="panel" role="dialog" aria-modal="true" aria-labelledby="hSet" hidden>
   <button class="x" type="button" data-close><i data-ico="x"></i></button>
   <h2 id="hSet" data-i="settings"></h2>
-  <div class="rows">
-    <div class="row"><label data-i="language"></label><div class="seg"><button type="button" data-lang="en">English</button><button type="button" data-lang="de">Deutsch</button></div></div>
-    <div class="row"><label for="tFs" data-i="fullscreen"></label><button id="tFs" class="tog" type="button" role="switch"></button></div>
-    <p id="fsHint" class="note" hidden data-i="fsHint"></p>
-    <div class="row"><label for="rMusic" data-i="music"></label><input id="rMusic" type="range" min="0" max="100" step="5"><output id="oMusic"></output></div>
-    <div class="row"><label for="rSfx" data-i="sound"></label><input id="rSfx" type="range" min="0" max="100" step="5"><output id="oSfx"></output></div>
-    <div class="row"><label for="tBig" data-i="bigText"></label><button id="tBig" class="tog" type="button" role="switch"></button></div>
-    <div class="row" id="gfxRow"><label for="bGfx"></label><button id="bGfx" class="tog" type="button"></button></div><!-- 39-GRAFIK -->
-    <div class="row tip"><label data-i="speed"></label><span class="speedDemo"><kbd>II</kbd><kbd class="on">1×</kbd><kbd>2×</kbd><kbd>3×</kbd></span></div>
-    <p class="note" data-i="speedHint"></p>
+  <div class="einst"><!-- 65-EINST: Gruppen Ton, Grafik, Spiel wie im Spielmenü; Überschriften und Symbole setzt spiel/js/grafik.js -->
+    <div class="eg eg-ton"><h3 data-g="ton"></h3>
+      <div class="row"><label for="rMusic" data-i="music"></label><input id="rMusic" type="range" min="0" max="100" step="5"><output id="oMusic"></output></div>
+      <div class="row"><label for="rSfx" data-i="sound"></label><input id="rSfx" type="range" min="0" max="100" step="5"><output id="oSfx"></output></div>
+    </div>
+    <div class="eg eg-grafik"><h3 data-g="grafik"></h3>
+      <div class="row" id="gfxRow"><button id="bGfx" class="tog" type="button"></button></div><!-- 39-GRAFIK -->
+      <div class="row"><label for="tBig" data-i="bigText"></label><button id="tBig" class="tog" type="button" role="switch"></button></div>
+      <div class="row"><label for="tFs" data-i="fullscreen"></label><button id="tFs" class="tog" type="button" role="switch"></button></div>
+      <p id="fsHint" class="note" hidden data-i="fsHint"></p>
+    </div>
+    <div class="eg eg-spiel"><h3 data-g="spiel"></h3>
+      <div class="row"><label data-i="language"></label><div class="seg"><button type="button" data-lang="de">Deutsch</button><button type="button" data-lang="en">English</button></div></div>
+      <div class="row tip"><label data-i="speed"></label><span class="speedDemo"><kbd>II</kbd><kbd class="on">1×</kbd><kbd>2×</kbd><kbd>3×</kbd></span></div>
+      <p class="note" data-i="speedHint"></p>
+    </div>
   </div>
 </section>
 
