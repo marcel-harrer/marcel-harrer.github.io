@@ -43,6 +43,14 @@
 "datei": "atlas/boss_haldan_n.7761ee72.webp",
 "kb": 204
 },
+"boss_motley": {
+"datei": "atlas/boss_motley.4f6e6e44.webp",
+"kb": 1299
+},
+"boss_motley_n": {
+"datei": "atlas/boss_motley_n.d07442c2.webp",
+"kb": 115
+},
 "boss_tithe": {
 "datei": "atlas/boss_tithe.74c84387.webp",
 "kb": 399
@@ -131,9 +139,21 @@
 "datei": "atlas/dorfleute_n.ce0376e2.webp",
 "kb": 47
 },
+"fair": {
+"datei": "music/fair.9ff00b97.mp3",
+"kb": 806
+},
+"fair_rise": {
+"datei": "music/fair_rise.78090da0.mp3",
+"kb": 707
+},
 "gegner_butcher": {
 "datei": "atlas/gegner_butcher.ec6c2607.webp",
 "kb": 414
+},
+"gegner_fool": {
+"datei": "atlas/gegner_fool.28eb005a.webp",
+"kb": 909
 },
 "gegner_ghoul": {
 "datei": "atlas/gegner_ghoul.120dc625.webp",
@@ -155,9 +175,17 @@
 "datei": "atlas/gegner_hollow.7db02e38.webp",
 "kb": 313
 },
+"gegner_horse": {
+"datei": "atlas/gegner_horse.710292c6.webp",
+"kb": 871
+},
 "gegner_imp": {
 "datei": "atlas/gegner_imp.b9eeb55e.webp",
 "kb": 139
+},
+"gegner_juggler": {
+"datei": "atlas/gegner_juggler.8aaad816.webp",
+"kb": 441
 },
 "gegner_leech": {
 "datei": "atlas/gegner_leech.f93dc698.webp",
@@ -178,6 +206,10 @@
 "gegner_rootborne": {
 "datei": "atlas/gegner_rootborne.ac1e23e2.webp",
 "kb": 1337
+},
+"gegner_stilter": {
+"datei": "atlas/gegner_stilter.d3f7dc46.webp",
+"kb": 473
 },
 "gegner_yoke": {
 "datei": "atlas/gegner_yoke.f076484c.webp",
