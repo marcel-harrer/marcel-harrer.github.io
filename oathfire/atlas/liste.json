@@ -460,12 +460,12 @@
 "kb": 49
 },
 "hd_waffen_color": {
-"datei": "atlas/hd_waffen_color.90dc97a4.webp",
-"kb": 79
+"datei": "atlas/hd_waffen_color.c11dac46.webp",
+"kb": 128
 },
 "hd_waffen_normal": {
-"datei": "atlas/hd_waffen_normal.7a69b3e2.webp",
-"kb": 4
+"datei": "atlas/hd_waffen_normal.bac12dd0.webp",
+"kb": 6
 },
 "hd_wren_bow_color": {
 "datei": "atlas/hd_wren_bow_color.59dbf052.webp",
@@ -534,6 +534,10 @@
 "menu_it_axes": {
 "datei": "atlas/menu_it_axes.f41d908a.webp",
 "kb": 10
+},
+"menu_it_bell": {
+"datei": "atlas/menu_it_bell.f9f9114a.webp",
+"kb": 5
 },
 "menu_it_bow": {
 "datei": "atlas/menu_it_bow.6d225c19.webp",
@@ -655,13 +659,25 @@
 "datei": "atlas/menu_it_pike.fcf2c10c.webp",
 "kb": 4
 },
+"menu_it_pila": {
+"datei": "atlas/menu_it_pila.ddf35277.webp",
+"kb": 4
+},
 "menu_it_plan": {
 "datei": "atlas/menu_it_plan.146c6199.webp",
+"kb": 8
+},
+"menu_it_portcullis": {
+"datei": "atlas/menu_it_portcullis.052eca1a.webp",
 "kb": 8
 },
 "menu_it_rustchain": {
 "datei": "atlas/menu_it_rustchain.b7240bde.webp",
 "kb": 11
+},
+"menu_it_scepter": {
+"datei": "atlas/menu_it_scepter.1d9a350f.webp",
+"kb": 7
 },
 "menu_it_scythe": {
 "datei": "atlas/menu_it_scythe.16dcd76b.webp",
@@ -681,6 +697,14 @@
 },
 "menu_it_squire": {
 "datei": "atlas/menu_it_squire.38392227.webp",
+"kb": 5
+},
+"menu_it_standard": {
+"datei": "atlas/menu_it_standard.098775cb.webp",
+"kb": 6
+},
+"menu_it_stilt": {
+"datei": "atlas/menu_it_stilt.25e9d630.webp",
 "kb": 5
 },
 "menu_it_sword": {
