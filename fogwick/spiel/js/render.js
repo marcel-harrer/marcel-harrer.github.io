@@ -625,7 +625,7 @@ function flushDirty() { if (terNeu44) terFertig44();   /* 44-WEGE */
   if (window.BAUMOMENT && BAUMOMENT.n && !simCh.length && !bakeQ.size && !dirty) for (const id of BAUMOMENT.wartend) BAUMOMENT.fertig(id);   // BAUMOMENT: gebackenes Bild steht → unser Haus-Bild blendet aus
   plChanges(); simChanges();
   if (dirty) { const d = dirty, g = dirtyG, sr = dirtyS; dirty = null; dirtyG = false; dirtyS = null; const t0 = performance.now(); bakeRegion(d[0], d[1], d[2], d[3], g, sr); VIEW.lastBake = Math.round(performance.now() - t0);
-    for (const [k, q] of bakeQ) if (q.r[0] >= d[0] && q.r[1] >= d[1] && q.r[2] <= d[2] && q.r[3] <= d[3]) bakeQ.delete(k); }   // schon mit erledigt
+    for (const [k, q] of bakeQ) if ((g || !q.g) /* 75-BODEN: wartet die Kachel noch auf ihren Boden (Start), bleibt sie in der Schlange – sonst blieb dort für immer der grobe Ersatz-Boden als Rechteck stehen */ && q.r[0] >= d[0] && q.r[1] >= d[1] && q.r[2] <= d[2] && q.r[3] <= d[3]) bakeQ.delete(k); }   // schon mit erledigt
 }
 // TEMPO: Warteschlange am Bildende mit Zeitbudget nach der schon verbrauchten Bildzeit (Ziel ≤ 30 ms je Bild, sichtbare Lücken ≤ 42 ms);
 // eine Kachel wird in Zeilen-Scheiben gebacken (gerade Startzeilen + gyTop → bitgleich wie ungeteilt), Kosten je Bildpunkt gelernt (BK.ms).
