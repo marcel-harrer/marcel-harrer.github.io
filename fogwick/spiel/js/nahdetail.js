@@ -173,7 +173,7 @@ function bakeGround(c, tEnd) {
   return true;
 }
 // Modelle in die Kachel stempeln (gleiche Reihenfolge und Tiefen-Regel wie render.js)
-let DTMP = new Float32Array(CD * CD);
+let DTMP = new Float32Array(CD * CD); const NATUR = /baum|bush|busch|tanne|fichte|pine|tree|hecke/i;
 const fertigM = sp => { if (HIW.has(sp)) return true; const k = sp._k; if (!k) return true; const e = HI.get(k[0] + ':' + k[1] + ':' + k[2]); return !e || !!e.hi; };   /* 34-HD: gibt es das feine Modell inzwischen? */
 function stamp(c) {
   const list = IDX.get(c.key) || [], his = []; let miss = 0; c.mw = null;
@@ -181,9 +181,9 @@ function stamp(c) {
   c.miss = miss; c.mv = ST.models;
   const rgb = c.rgb || (c.rgb = new Uint32Array(CD * CD)), csh = c.sh || (c.sh = new Uint16Array(CD * CD)); rgb.set(c.g); let emi = c.emi; if (emi) emi.fill(0);
   const D = DTMP, OY = P.OY, cx0 = c.x0 * K, cy0 = c.y0 * K; for (let dy = 0; dy < CD; dy++) D.fill(2 * (c.y0 + dy / K - HO - OY), dy * CD, dy * CD + CD);
-  for (let n = 0; n < list.length; n++) { const s = list[n], h = his[n], sp = s.spr, X0 = (s.bx + sp.ax) * K - h.ax - cx0, Y0 = (s.by + sp.ay) * K - h.ay - cy0, base = s.base;
+  for (let n = 0; n < list.length; n++) { const s = list[n], h = his[n], sp = s.spr, X0 = (s.bx + sp.ax) * K - h.ax - cx0, Y0 = (s.by + sp.ay) * K - h.ay - cy0, base = s.base, art = NATUR.test((sp._k && sp._k[0]) || '') ? 0xfd000000 : 0xfe000000 /* 74-REST: 253 = Baum/Busch (Schnee bleibt auf den hellen Büscheln) */;
     const y0 = Math.max(0, -Y0), y1 = Math.min(h.h, CD - Y0), x0 = Math.max(0, -X0), x1 = Math.min(h.w, CD - X0); if (y1 <= y0 || x1 <= x0) continue; const hd = h.dep, hr = h.rgb, he = h.emi, hs = h.sh;
-    for (let y = y0; y < y1; y++) { const ro = y * h.w, co = (y + Y0) * CD + X0; for (let x = x0; x < x1; x++) { const d = hd[ro + x]; if (d < -1e8) continue; const DD = d + base, i = co + x; if (DD < D[i] - 0.6) continue; D[i] = DD; rgb[i] = ((hr[ro + x] & 0xffffff) | 0xfe000000) >>> 0; csh[i] = hs[ro + x];   // 254 = Punkt mit eigener Neigung (Modell), 255 = Boden
+    for (let y = y0; y < y1; y++) { const ro = y * h.w, co = (y + Y0) * CD + X0; for (let x = x0; x < x1; x++) { const d = hd[ro + x]; if (d < -1e8) continue; const DD = d + base, i = co + x; if (DD < D[i] - 0.6) continue; D[i] = DD; rgb[i] = ((hr[ro + x] & 0xffffff) | art) >>> 0; csh[i] = hs[ro + x];   // 254 = Punkt mit eigener Neigung (Modell), 255 = Boden
       if (he) { const ev = he[ro + x]; if (ev) { if (!emi) emi = c.emi = new Uint32Array(CD * CD); emi[i] = ev; } else if (emi) emi[i] = 0; } else if (emi) emi[i] = 0; } } }
   if (!c.t0) c.t0 = performance.now(); c.v++; /* 31-PERF */ ST.chunks++; return true;
 }
@@ -356,37 +356,71 @@ const DN = new Float32Array(13); let dnM = -1;   /* 57-SCHATTEN: 11 = Himmel, 12
 // 57-SCHATTEN: liegt der feine Punkt (a, b) des normalen Punkts i im gezeichneten Bodenschatten (js/schatten57.js)? eben57 = Punkt ist ebener Boden, auch Hof/Vorplatz eines Modells
 const bit57 = (v, K, a, b) => (v >> (K === 4 ? (b << 2) | a : (((b << 1) | 1) << 2) | (a << 1) | 1)) & 1;
 const eben57 = (i, wy) => P.KIND[i] !== 2 || (P.NRM[i * 3 + 2] > 114 && P.DEP[i] - (P.DEP[i] + wy - P.OY) / 1.5 < 1.3);
+/* ---------- 74-REST: feine Kanten innerhalb eines normalen Punkts ----------
+   Ein normaler Punkt wird in K×K feine geteilt. Was nur je normalem Punkt bekannt ist (Schnee, Sonnenschatten auf Körpern), steht sonst als Treppe im feinen Bild. Hier wird es aus den
+   3×3 Nachbarn mit einer weichen Glocke (B-Spline) gemittelt und dann je feinem Punkt geschnitten. Gerechnet wird nur an Kanten und nur, wenn die Kachel neu beleuchtet wird (LC) – nicht je Bild.
+   Dieselben Regeln stehen im Shader (nahgl.js). */
+const KERN = {}; function kern(K) { let T = KERN[K]; if (T) return T; T = KERN[K] = new Float32Array(K * K * 9); const w = u => [0.5 * (0.5 - u) ** 2, 0.75 - u * u, 0.5 * (0.5 + u) ** 2]; for (let s = 0; s < K * K; s++) { const a = w(((s % K) + 0.5) / K - 0.5), b = w((Math.floor(s / K) + 0.5) / K - 0.5); for (let q = 0; q < 9; q++) T[s * 9 + q] = a[q % 3] * b[(q / 3) | 0]; } return T; }
+/* Sonnenkante auf einem Körper: 9 Bits (Nachbar in der Sonne?), -1 = keine Kante hier. Nachbarn einer anderen Fläche zählen wie der Punkt selbst */
+function sonnenBits(i, W) { const S = P.SUNB, KI = P.KIND, a = S[i] > 8; if ((S[i - 1] > 8) === a && (S[i + 1] > 8) === a && (S[i - W] > 8) === a && (S[i + W] > 8) === a) return -1;
+  const D = P.DEP, N = P.NRM, j = i * 3, d0 = D[i], n0 = N[j], n1 = N[j + 1], n2 = N[j + 2]; let b = 0;
+  for (let q = 0; q < 9; q++) { const m = i + (q % 3) - 1 + (((q / 3) | 0) - 1) * W, k = m * 3; if (KI[m] === 2 && Math.abs(D[m] - d0) < 3.2 && Math.abs(N[k] - n0) + Math.abs(N[k + 1] - n1) + Math.abs(N[k + 2] - n2) <= 40 ? S[m] > 8 : a) b |= 1 << q; }
+  return b === 0 || b === 511 ? -1 : b; }
+const sonneFein = (b, T, s) => { let v = 0; for (let q = 0, o = s * 9; q < 9; q++) if (b >> q & 1) v += T[o + q]; return v > 0.5 ? 1 : 0; };
+/* Schnee eines normalen Punkts: Deckung SQ, Helligkeit SV (wie render.js) */
+let SQ1 = 0, SV1 = 0; const schneeP = (m, sl) => { const th = P.SNW[m]; SV1 = th > 211 ? 0.42 : NEU ? 0.965 : 0.93 + (th & 7) * 0.011; if (!th || th >= sl) { SQ1 = 0; return; } SQ1 = Math.min(1, (sl - th) * 0.035) * (th > 211 ? 0.5 : 1); };
+/* Schnee rund um den Punkt i für die Art want (1 Boden, 2 Körper) sammeln; Umriss- und Fensterpunkte (Schwelle 0) zählen bei Körpern nur wenig, damit die Decke bis an die feine Kante reicht */
+const SNG = [0, 1].map(() => ({ q: new Float32Array(9), c: new Float32Array(9), v: new Float32Array(9), m: 0, u: false, da: -1 }));
+function schneeSammeln(i, W, want, sl) { const G = SNG[want - 1]; if (G.da === i) return G; G.da = i; let mx = 0, u = true; for (let q = 0; q < 9; q++) { const m = i + (q % 3) - 1 + (((q / 3) | 0) - 1) * W; if (P.KIND[m] !== want) { G.c[q] = G.q[q] = G.v[q] = 0; u = false; continue; } schneeP(m, sl); G.q[q] = SQ1; G.v[q] = SV1; G.c[q] = P.SNW[m] || want === 1 ? 1 : 0.3; if (SQ1 > mx) mx = SQ1; if (G.c[q] !== 1 || SQ1 !== G.q[0]) u = false; } G.m = mx; G.u = u; return G; }
+const klem = v => v < 0 ? 0 : v > 1 ? 1 : v, SNF = [0, 0, 0, 0];
+/* Deckung und Farbe für einen feinen Punkt: pv = Farbwert mit Art (253 = Baum/Busch), sv = Neigung, f0…f2 = Farbe, lc = Helligkeit des normalen Punkts */
+function schneeFein(i, W, want, sl, T, s, pv, sv, f0, f1, f2, lc) { const G = schneeSammeln(i, W, want, sl), A = SNA0; SNF[3] = 0; if (!G.m) return; let S = 0, C = 0, V = 0; for (let q = 0, o = s * 9; q < 9; q++) { const w = T[o + q]; C += w * G.c[q]; S += w * G.q[q]; V += w * G.q[q] * G.v[q]; } if (S <= 0) return; V /= S; S /= C;
+  if (want === 2) { const r = S / G.m, t = (f0 * 0.3 + f1 * 0.55 + f2 * 0.15) / (lc + 0.004), up = klem(((sv >> 8) * (1 / 255) - 0.55) * 22 - 3.4);
+    if (pv < 0xfe000000 || (f1 > f0 * 1.6 && f1 > f2 * 2.6)) { S = G.m * klem((r * 0.9 + (t - 1) * 1.1 - 0.62) * 3.5 + 0.5) * Math.min(1, up + 0.25); V *= 0.82 + 0.18 * klem((t - 0.7) * 1.3); }   /* Laub und Nadeln: helle Büschel tragen Schnee, dunkle schauen durch */
+    else { S = (G.u ? S : G.m * klem((r - 0.5) * 2.2 + 0.5)) * up; V *= 0.925 + 0.075 * klem(t); } }
+  else { if (!G.u) S = G.m * klem((S / G.m - 0.5) * 1.5 + 0.5); const th = P.SNW[i]; if (th && th < 211) V *= 1.01 - th * 0.00028; }   /* Boden: ganz leichte, breite Wellen */
+  SNF[0] = A[0] * V; SNF[1] = A[1] * V; SNF[2] = A[2] * V * 1.03; SNF[3] = S; }
+let SNA0 = [0, 0, 0];
+/* feiner Punkt zeigt Wasser, der normale Punkt aber Baum, Steg oder Ufer: Farbe des nächsten Wasserpunkts (o = Bildpunkt) */
+function wasser(i, o, x, W, VW, n, dx, dy) { const KI = P.KIND; let a = dx, b = 0; if (KI[i + dx] !== 3) { a = 0; b = dy; if (KI[i + dy * W] !== 3) { a = dx; if (KI[i + dy * W + dx] !== 3) { a = -dx; b = 0; if (KI[i - dx] !== 3) { a = 0; b = -dy; if (KI[i - dy * W] !== 3) return -1; } } } }
+  const q = o + a + b * VW; return x + a < 0 || x + a >= VW || q < 0 || q >= n || MASK[q] ? -1 : q; }
 function donor(i, W, want, dx, dy) { const KIND = P.KIND; let m = i + dx; if (KIND[m] !== want) { m = i + dy * W; if (KIND[m] !== want) { m = i + dy * W + dx; if (KIND[m] !== want) { m = i - dx; if (KIND[m] !== want) { m = i - dy * W; if (KIND[m] !== want) return false; } } } }
   if (m === dnM) return true; dnM = m; const Q = NW, j = m * 3, NRM = P.NRM, LD = P.LD, ALIN = P.ALIN, ALB = P.ALB, EMI = P.EMI, WS = P.WS, il = Q.il, sky = P.SKY[m] * (1 / 255), sd = P.SUNB[m], Lr = LD[j] * il, Lg = LD[j + 1] * il, Lb = LD[j + 2] * il;
   const lr = Q.ar * sky + Q.sr * sd + Lr, lg = Q.ag * sky + Q.sg * sd + Lg, lb = Q.ab * sky + Q.sb * sd + Lb, nl = NRM[j] * Q.S0 + NRM[j + 1] * Q.S1 + NRM[j + 2] * Q.S2;
   DN[0] = lr; DN[1] = lg; DN[2] = lb; DN[3] = nl > 0.04 ? Math.min(1, sd / (255 * nl)) : 0.6; DN[4] = sky / (0.55 + 0.45 * NRM[j + 2] * (1 / 127)); DN[5] = Lr; DN[6] = Lg; DN[7] = Lb; DN[11] = sky; DN[12] = Math.max(0, nl) * 255; DN[8] = DN[9] = DN[10] = 0;
-  if (WS.v[m] >= (WS.ok || Q.ver)) { const a = WS.r[m] * WSD4, b = WS.g[m] * WSD4, c = WS.b[m] * WSD4; DN[8] = a * a - (ALIN[ALB[j]] * lr + EMI[j] * Q.ie); DN[9] = b * b - (ALIN[ALB[j + 1]] * lg + EMI[j + 1] * Q.ie); DN[10] = c * c - (ALIN[ALB[j + 2]] * lb + EMI[j + 2] * Q.ie); if (NEU) for (let q = 8; q < 11; q++) if (DN[q] < 0) DN[q] = 0; }
+  if (WS.v[m] >= (WS.ok || Q.ver) && !(Q.RO && Q.RO[m])) { const a = WS.r[m] * WSD4, b = WS.g[m] * WSD4, c = WS.b[m] * WSD4; let a0 = ALIN[ALB[j]], a1 = ALIN[ALB[j + 1]], a2 = ALIN[ALB[j + 2]]; if (Q.sl) { schneeP(m, Q.sl); if (SQ1) { const s = SNA0; a0 += (s[0] * SV1 - a0) * SQ1; a1 += (s[1] * SV1 - a1) * SQ1; a2 += (s[2] * SV1 * 1.03 - a2) * SQ1; } }   /* 74-REST: auch bei Schnee */
+    DN[8] = a * a - (a0 * lr + EMI[j] * Q.ie); DN[9] = b * b - (a1 * lg + EMI[j + 1] * Q.ie); DN[10] = c * c - (a2 * lb + EMI[j + 2] * Q.ie); if (NEU) for (let q = 8; q < 11; q++) if (DN[q] < 0) DN[q] = 0; }
   return true; }
-function fein4(c, i, x, wx, wy, ly, lx, f0, OW, W, shv, A0, Lr, Lg, Lb, sky, sd, sq, s0, s1, s2, adr, adg, adb, sl) {
-  const Q = NW, KIND = P.KIND, DEP = P.DEP, NRM = P.NRM, SKY = P.SKY, SUNB = P.SUNB, LD = P.LD, ALIN = P.ALIN, CD = 256, cr = c.rgb, cs = c.sh, ce = c.emi, il = Q.il, ar = Q.ar, ag = Q.ag, ab = Q.ab, sr = Q.sr, sg = Q.sg, sb = Q.sb, su0 = Q.su0, su1 = Q.su1, su2 = Q.su2, ie = Q.ie, S0 = Q.S0, S1 = Q.S1, S2 = Q.S2, N = NB4, j = i * 3, k0 = KIND[i], d0 = DEP[i], n0 = NRM[j], n1 = NRM[j + 1], n2 = NRM[j + 2]; let gleich = true;
+/* Deckung des Randnebels je feinem Punkt (zwischen den normalen Punkten interpoliert) */
+function randFein(i, W, r0, u, w) { const R = NW.RO, a = u < 0 ? -1 : 1, b = w < 0 ? -W : W, g = m => { const v = R[m]; return v ? (v > 254 ? 1 : v * (1 / 254)) : r0 > 0.3 ? r0 : 0; }; u = Math.abs(u); w = Math.abs(w); return r0 * (1 - u) * (1 - w) + g(i + a) * u * (1 - w) + g(i + b) * (1 - u) * w + g(i + a + b) * u * w; }
+let Q0RT = new Float32Array(3);   /* 74-REST: Ton des Randnebels */
+function fein4(c, i, x, wx, wy, ly, lx, f0, OW, W, shv, A0, Lr, Lg, Lb, sky, sd, lc, rq, adr, adg, adb, sl, o, n) {
+  const TK = kern(4), TPR = Q0RT, Q = NW, KIND = P.KIND, DEP = P.DEP, NRM = P.NRM, SKY = P.SKY, SUNB = P.SUNB, LD = P.LD, ALIN = P.ALIN, CD = 256, cr = c.rgb, cs = c.sh, ce = c.emi, il = Q.il, ar = Q.ar, ag = Q.ag, ab = Q.ab, sr = Q.sr, sg = Q.sg, sb = Q.sb, su0 = Q.su0, su1 = Q.su1, su2 = Q.su2, ie = Q.ie, S0 = Q.S0, S1 = Q.S1, S2 = Q.S2, N = NB4, j = i * 3, k0 = KIND[i], d0 = DEP[i], n0 = NRM[j], n1 = NRM[j + 1], n2 = NRM[j + 2]; let gleich = true;
   // zuerst billig: haben alle 8 Nachbarn (fast) dieselben Rohwerte? Dann ist nichts zu glätten (der Regelfall)
   const inn = wx > 0 && wy > 0 && wx < W - 1 && wy < P.H - 1, u0 = SUNB[i], y0 = SKY[i], l00 = LD[j]; if (inn) for (let q = 0; q < 8; q++) { const m = i + (q < 3 ? q - 1 - W : q === 3 ? -1 : q === 4 ? 1 : q - 6 + W), e = SUNB[m] - u0, h = SKY[m] - y0; if (e > 5 || e < -5 || h > 6 || h < -6 || Math.abs(LD[m * 3] - l00) * il > 0.006) { gleich = false; break; } }
   if (!gleich) { gleich = true; for (let q = 0, b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++, q += 7) { const m = i + b * W + a, m3 = m * 3;
     if ((a || b) && (KIND[m] !== k0 || Math.abs(DEP[m] - d0) > 3.2 || Math.abs(NRM[m3] - n0) + Math.abs(NRM[m3 + 1] - n1) + Math.abs(NRM[m3 + 2] - n2) > 40)) { N[q] = shv; N[q + 1] = A0; N[q + 2] = Lr; N[q + 3] = Lg; N[q + 4] = Lb; N[q + 5] = sky; N[q + 6] = sd; continue; }
     if (a || b) gleich = false; const nl = NRM[m3] * S0 + NRM[m3 + 1] * S1 + NRM[m3 + 2] * S2, sk = SKY[m] * (1 / 255), su = SUNB[m]; N[q] = nl > 0.04 ? Math.min(1, su / (255 * nl)) : 0.6; N[q + 1] = sk / (0.55 + 0.45 * NRM[m3 + 2] * (1 / 127)); N[q + 2] = LD[m3] * il; N[q + 3] = LD[m3 + 1] * il; N[q + 4] = LD[m3 + 2] * il; N[q + 5] = sk; N[q + 6] = su; } }
-  dnM = -1; const sf = P.SF ? P.SF[i] : 0, eb = P.SF ? eben57(i, wy) : false, svoll = Math.max(0, n0 * S0 + n1 * S1 + n2 * S2) * 255;
-  for (let s = 0; s < 16; s++) { const sx2 = s & 3, sy2 = s >> 2, ci = (ly + sy2) * CD + lx + sx2, pv = cr[ci], fi = f0 + sy2 * OW + sx2; if (pv < 0x1000000) { LA[fi] = 0; continue; }
-    { const want = pv < 0xff000000 ? 2 : 1; if (!sl && k0 !== want && donor(i, W, want, sx2 < 2 ? -1 : 1, sy2 < 2 ? -1 : 1)) { const f = ALIN[pv & 255], f1 = ALIN[(pv >> 8) & 255], f2 = ALIN[(pv >> 16) & 255], D = DN; let r, g2, b;   /* 46-HD */
-        if (want === 2) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * D[3], sk = (sv >> 8) * (1 / 255) * D[4]; r = f * (ar * sk + su0 * sn + D[5]) + D[8]; g2 = f1 * (ag * sk + su1 * sn + D[6]) + D[9]; b = f2 * (ab * sk + su2 * sn + D[7]) + D[10]; }
-        else if (P.SF) { const sB = bit57(sf, 4, sx2, sy2) ? 0 : D[12]; r = f * (ar * D[11] + sr * sB + D[5]) + D[8]; g2 = f1 * (ag * D[11] + sg * sB + D[6]) + D[9]; b = f2 * (ab * D[11] + sb * sB + D[7]) + D[10]; }   /* 57-SCHATTEN */
-        else { r = f * D[0] + D[8]; g2 = f1 * D[1] + D[9]; b = f2 * D[2] + D[10]; }
+  dnM = -1; const sf = P.SF ? P.SF[i] : 0, eb = P.SF ? eben57(i, wy) : false, svoll = Math.max(0, n0 * S0 + n1 * S1 + n2 * S2) * 255, rz = rq ? 0 : 1;
+  for (let s = 0; s < 16; s++) { const sx2 = s & 3, sy2 = s >> 2, ci = (ly + sy2) * CD + lx + sx2, pv = cr[ci], fi = f0 + sy2 * OW + sx2; if (pv < 0x1000000) { LA[fi] = 0; if (k0 !== 3) { const w = wasser(i, o, x, W, Q.VW, n, sx2 < 2 ? -1 : 1, sy2 < 2 ? -1 : 1); if (w >= 0) { const f3 = fi * 3; LA[fi] = 1; LC[f3] = P.fR[w]; LC[f3 + 1] = P.fG[w]; LC[f3 + 2] = P.fB[w]; } } continue; }
+    let sm4 = 0; if (sl) { schneeFein(i, W, pv < 0xff000000 ? 2 : 1, sl, TK, s, pv, cs[ci], ALIN[pv & 255], ALIN[(pv >> 8) & 255], ALIN[(pv >> 16) & 255], lc); sm4 = SNF[3]; }
+    { const want = pv < 0xff000000 ? 2 : 1; if (k0 !== want && donor(i, W, want, sx2 < 2 ? -1 : 1, sy2 < 2 ? -1 : 1)) { let f = ALIN[pv & 255], f1 = ALIN[(pv >> 8) & 255], f2 = ALIN[(pv >> 16) & 255]; const D = DN; let r, g2, b; if (sm4) { f += (SNF[0] - f) * sm4; f1 += (SNF[1] - f1) * sm4; f2 += (SNF[2] - f2) * sm4; }   /* 46-HD */
+        if (want === 2) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * D[3], sk = (sv >> 8) * (1 / 255) * D[4]; r = f * (ar * sk + su0 * sn + D[5]) + D[8] * rz; g2 = f1 * (ag * sk + su1 * sn + D[6]) + D[9] * rz; b = f2 * (ab * sk + su2 * sn + D[7]) + D[10] * rz; }
+        else if (P.SF) { const sB = bit57(sf, 4, sx2, sy2) ? 0 : D[12]; r = f * (ar * D[11] + sr * sB + D[5]) + D[8] * rz; g2 = f1 * (ag * D[11] + sg * sB + D[6]) + D[9] * rz; b = f2 * (ab * D[11] + sb * sB + D[7]) + D[10] * rz; }   /* 57-SCHATTEN */
+        else { r = f * D[0] + D[8] * rz; g2 = f1 * D[1] + D[9] * rz; b = f2 * D[2] + D[10] * rz; }
         if (ce) { const ev = ce[ci]; if (ev) { r += (ev & 255) * ie; g2 += ((ev >> 8) & 255) * ie; b += ((ev >> 16) & 255) * ie; } }
-        LA[fi] = 1; const f3 = fi * 3; LC[f3] = r; LC[f3 + 1] = g2; LC[f3 + 2] = b; continue; } }
+        if (rq) { const rf = randFein(i, W, rq, (sx2 - 1.5) * 0.25, (sy2 - 1.5) * 0.25); r += (TPR[0] - r) * rf; g2 += (TPR[1] - g2) * rf; b += (TPR[2] - b) * rf; } LA[fi] = 1; const f3 = fi * 3; LC[f3] = r; LC[f3 + 1] = g2; LC[f3 + 2] = b; continue; } }
     let v = shv, a0 = A0, l0 = Lr, l1 = Lg, l2 = Lb, sy = sky, su = sd;
     if (!gleich) { let vh = 0; let u = (sx2 - 1.5) * 0.25, w = (sy2 - 1.5) * 0.25; const qa = u < 0 ? 21 : 35, qb = w < 0 ? 7 : 49, qc = qb + (u < 0 ? -7 : 7); u = Math.abs(u); w = Math.abs(w); const e0 = (1 - u) * (1 - w), e1 = u * (1 - w), e2 = (1 - u) * w, e3 = u * w, M = 28;
-      if (pv < 0xff000000) { v = N[M] * e0 + N[qa] * e1 + N[qb] * e2 + N[qc] * e3; a0 = N[M + 1] * e0 + N[qa + 1] * e1 + N[qb + 1] * e2 + N[qc + 1] * e3; if (NEU) v = v > 0.5 ? 1 : 0; /* 57-RUHE: klare Schattenkante */ } else { vh = N[M] * e0 + N[qa] * e1 + N[qb] * e2 + N[qc] * e3; sy = N[M + 5] * e0 + N[qa + 5] * e1 + N[qb + 5] * e2 + N[qc + 5] * e3; su = !NEU ? N[M + 6] * e0 + N[qa + 6] * e1 + N[qb + 6] * e2 + N[qc + 6] * e3 : vh > 0.5 ? Math.max(0, n0 * S0 + n1 * S1 + n2 * S2) * 255 : 0; }
+      if (pv < 0xff000000) { v = N[M] * e0 + N[qa] * e1 + N[qb] * e2 + N[qc] * e3; a0 = N[M + 1] * e0 + N[qa + 1] * e1 + N[qb + 1] * e2 + N[qc + 1] * e3; if (NEU) { v = 0; for (let q = 0, t = s * 9; q < 9; q++) v += TK[t + q] * N[q * 7]; v = v > 0.5 ? 1 : 0; } /* 57-RUHE: klare Schattenkante, 74-REST: über 3×3 geglättet */ } else { vh = N[M] * e0 + N[qa] * e1 + N[qb] * e2 + N[qc] * e3; sy = N[M + 5] * e0 + N[qa + 5] * e1 + N[qb + 5] * e2 + N[qc + 5] * e3; su = !NEU ? N[M + 6] * e0 + N[qa + 6] * e1 + N[qb + 6] * e2 + N[qc + 6] * e3 : vh > 0.5 ? Math.max(0, n0 * S0 + n1 * S1 + n2 * S2) * 255 : 0; }
       l0 = N[M + 2] * e0 + N[qa + 2] * e1 + N[qb + 2] * e2 + N[qc + 2] * e3; l1 = N[M + 3] * e0 + N[qa + 3] * e1 + N[qb + 3] * e2 + N[qc + 3] * e3; l2 = N[M + 4] * e0 + N[qa + 4] * e1 + N[qb + 4] * e2 + N[qc + 4] * e3; }
     if (eb) { if (bit57(sf, 4, sx2, sy2)) v = su = 0; else { v = 1; su = svoll; } }   /* 57-SCHATTEN */
-    let f = ALIN[pv & 255], f1 = ALIN[(pv >> 8) & 255], f2 = ALIN[(pv >> 16) & 255], r, g2, b; if (sq) { f += (s0 - f) * sq; f1 += (s1 - f1) * sq; f2 += (s2 - f2) * sq; }
+    if (sm4 > 0.5 && k0 === 1 && pv >= 0xff000000) su = su > 8 ? SUN[2] * 255 : 0;   /* 74-REST */
+    let f = ALIN[pv & 255], f1 = ALIN[(pv >> 8) & 255], f2 = ALIN[(pv >> 16) & 255], r, g2, b; if (sm4) { f += (SNF[0] - f) * sm4; f1 += (SNF[1] - f1) * sm4; f2 += (SNF[2] - f2) * sm4; }
     if (pv < 0xff000000) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * v, sk = (sv >> 8) * (1 / 255) * a0; r = f * (ar * sk + su0 * sn + l0) * KRA[0] + adr; g2 = f1 * (ag * sk + su1 * sn + l1) * KRA[1] + adg; b = f2 * (ab * sk + su2 * sn + l2) * KRA[2] + adb; }
     else { r = f * (ar * sy + sr * su + l0) * KRA[0] + adr; g2 = f1 * (ag * sy + sg * su + l1) * KRA[1] + adg; b = f2 * (ab * sy + sb * su + l2) * KRA[2] + adb; }
     if (ce) { const ev = ce[ci]; if (ev) { r += (ev & 255) * ie; g2 += ((ev >> 8) & 255) * ie; b += ((ev >> 16) & 255) * ie; } }
-    LA[fi] = 1; const f3 = fi * 3; LC[f3] = r; LC[f3 + 1] = g2; LC[f3 + 2] = b; }
+    if (rq) { const rf = randFein(i, W, rq, (sx2 - 1.5) * 0.25, (sy2 - 1.5) * 0.25); r += (TPR[0] - r) * rf; g2 += (TPR[1] - g2) * rf; b += (TPR[2] - b) * rf; } LA[fi] = 1; const f3 = fi * 3; LC[f3] = r; LC[f3 + 1] = g2; LC[f3 + 2] = b; }
 }
 // 57-RUHE: liegt der feine Punkt (u, v = Lage im normalen Punkt, 0…1) in der Sonne? Zwischen den 4 nächsten Boden-Punkten interpoliert, dann hart geschnitten (dieselbe Regel in nahgl.js)
 function schattenFein(i, W, u, v) { const S = P.SUNB, KI = P.KIND, a = u < 0.5 ? -1 : 1, b = v < 0.5 ? -W : W, s0 = S[i] > 8 ? 1 : 0, g = m => KI[m] === 1 ? (S[m] > 8 ? 1 : 0) : s0; u = Math.abs(u - 0.5); v = Math.abs(v - 0.5); return s0 * (1 - u) * (1 - v) + g(i + a) * u * (1 - v) + g(i + b) * (1 - u) * v + g(i + a + b) * u * v > 0.5 - (s0 ? 0 : 1e-6); }
@@ -414,7 +448,7 @@ let SKP = new Uint8Array(0);
 function pruefen(VW, VH, W, cx, cy, offx, offy, fw, gz, fR, fG, fB, NOF, VM, RO, SWB) { const n = VW * VH; if (SKP.length < n) SKP = new Uint8Array(Math.ceil(n * 1.3)); const S = SKP, R0 = QR, G0 = QG, B0 = QB, M0 = QM, S0 = QS, Z0 = QZ, L = LV, MA = MASK, D = BD;
   for (let y = 0, o = 0; y < VH; y++) { const bdr = ((y + offy) >> 2) * fw, wr = (y + cy) * W + cx;
     for (let x = 0; x < VW; x++, o++) { if (fR[o] !== R0[o] || fG[o] !== G0[o] || fB[o] !== B0[o] || L[o] === 0 || S0[o] !== 0 || Z0[o] !== gz || D[bdr + ((x + offx) >> 2)] !== 0) { S[o] = 0; continue; }
-      if (SWB !== null && SWB[o] !== 0) { S[o] = 0; continue; } let mk = MA[o] | (NOF[o] << 2); if (VM !== null) mk |= VM[o] << 3; if (RO !== null && RO[wr + x] !== 0) mk |= 64; S[o] = (mk & 255) === M0[o] ? 1 : 0; } } }
+      if (SWB !== null && SWB[o] !== 0) { S[o] = 0; continue; } let mk = MA[o] | (NOF[o] << 2); if (VM !== null) mk |= VM[o] << 3; if (RO !== null && RO[wr + x] === 255) mk |= 64; S[o] = (mk & 255) === M0[o] ? 1 : 0; } } }
 function nahWorld(fullF) {
   const Q = NW, K = Q.K, KS = Q.KS, KK = K * K, K1 = K - 1, CD = Q.CD, ya = Q.ya, yb = Q.yb, yc = Q.yc, VM = Q.VM, VR = Q.VR, VG = Q.VG, VB = Q.VB,   /* 34-HD: Zeilen ya…yb; yc = erste Zeile der Zwischenspeicher (Foto rechnet in Bändern); VM = im Bild gemalte Schilder (render.js VOR) */
     VW = Q.VW, VH = Q.VH, W = Q.W, cx = Q.cx, cy = Q.cy, fw = Q.fw, fh = Q.fh, fogD = Q.fogD, offx = Q.offx, offy = Q.offy, vk = Q.vk, ex = Q.ex, bnight = Q.bnight, t = Q.t, bgain = Q.bgain, bd = Q.bd, sl = Q.sl;
@@ -422,7 +456,7 @@ function nahWorld(fullF) {
   const GZS = P.gz && P.spg ? P.spg : null, GZO = GZS ? P.gz.o : null, gzn = GZS ? (((P.gz.p[0] + P.gz.p[1] + P.gz.p[2]) * 200) | 0) + 1 : 0;   /* 36-GRAFIK Glanz */
   const SWB = P.swb || null, SWZ = P.swz, SWT = SWB ? G36.swZT : null, MX = SWB ? G36.sw.mx : null, KI = 1 / K, SWRV = SWB ? G36.sw.rv : null; let swv = 0;   /* 36-GRAFIK */
   const fR = P.fR, fG = P.fG, fB = P.fB, NOF = P.NOF, KIND = P.KIND, ALB = P.ALB, EMI = P.EMI, SKY = P.SKY, SUNB = P.SUNB, LD = P.LD, ALIN = P.ALIN, TM = P.TM, BAY = P.BAY, WS = P.WS, WR = WS.r, WG = WS.g, WB = WS.b, WV = WS.v, okv = WS.ok || ver, NRM = P.NRM, SNW = P.SNW, SNA = P.SNA, RO = window.G36 && G36.teile && G36.teile.rand && G36.ro && G36.ro.length === W * P.H ? G36.ro : null;   /* 36-GRAFIK: 1 = Punkt vom Kartenrand verdeckt */
-  const OW = VW * K, fw4 = fw * 4, vtw = vtW, B = Q.B, merk = !FO; let nL = 0, nF = 0; const SK = !FO && !fullF; if (SK) pruefen(VW, VH, W, cx, cy, offx, offy, fw, gzn & 255, fR, fG, fB, NOF, VM, RO, SWB);
+  const OW = VW * K, fw4 = fw * 4, vtw = vtW, B = Q.B, merk = !FO; let nL = 0, nF = 0; const SK = !FO && !fullF; SNG[0].da = SNG[1].da = -1; Q.RO = RO; if (sl) SNA0 = SNA; if (RO) Q0RT = G36.randTP; const TK = kern(K), nBild = VW * VH; if (SK) pruefen(VW, VH, W, cx, cy, offx, offy, fw, gzn & 255, fR, fG, fB, NOF, VM, RO, SWB);
   for (let y = ya; y < yb; y++) { if (SWRV) swv = (SWRV[y - 1] + SWRV[y] + SWRV[y + 1]) & 255;   /* 36-GRAFIK: Stand der Nebel-Zeilen (nur neu gerechnete Bänder werden fein nachgezogen) */
     const fy = (y + offy) / 4, fy0 = fy | 0, ty = fy - fy0, vy = y / VH - 0.5, r0 = fy0 * fw4, r1 = r0 + fw4, bdr = fy0 * fw; let zeile = false;   // Nebelzeile erst rechnen, wenn in der Zeile etwas neu ist
     const vbase = FO ? (1 - vy * vy * vk) * ex : ex, vkx = FO ? vk * ex : 0 /* 58-TEMPO: Rand siehe rand() */, wy = y + cy, crow = ((wy >> 6) - vtB) * vtw - vtA, ly = (wy & 63) * K, wrow = wy * W + cx, o0 = y * VW, oy = y * K, ocD = yc * VW, flD = yc * K * OW;
@@ -431,11 +465,12 @@ function nahWorld(fullF) {
     for (let x = 0; x < VW; x++) {
       const q = x + offx, o = o0 + x, wx = x + cx, oc = o - ocD; if (x === 0 || !(wx & 63)) { c = VT[crow + (wx >> 6)]; neu = fullF || !!(c && (c.dv || c.da)); }
       if (SK && !neu && SKP[o] === 1) continue;   /* 58-TEMPO */
-      const mk = MASK[o] | (NOF[o] << 2) | (VM ? VM[o] << 3 : 0) | (RO && RO[wrow + x] ? 64 : 0);
+      const mk = MASK[o] | (NOF[o] << 2) | (VM ? VM[o] << 3 : 0) | (RO && RO[wrow + x] === 255 ? 64 : 0);
       let sw = 0, swf = 1, swF = 0; if (SWB) { sw = SWB[o]; if (sw && MASK[o] === 1) { const zf = SWZ[o]; swF = zf ? (zf > 3 || !(sw & 255) ? 0 : ((sw & 0xffffff00) | Math.max(1, ((sw & 255) * SWT[zf]) | 0)) >>> 0) : 0; }   /* 45-NEBEL: swF = Nebel für die feine Figur selbst (nach Höhe: nur der Fuß), sw = für den Boden dahinter (voll) */ if (sw) { const fgM = MASK[o] === 1, zc = fgM ? 0 : SWZ[o];   /* 45-NEBEL: hinter fein gezeichneten Figuren liegt Boden – voller Nebel bis an die Figur heran */ if (zc) { swf = SWT[zc]; if (zc > 3) sw = 0; else if (sw & 255) sw = ((sw & 0xffffff00) | Math.max(1, ((sw & 255) * swf) | 0)) >>> 0; } else if (NOF[o] && !fgM) sw = 0; } }   /* 36-GRAFIK Bodennebel 2: wirksamer Wert dieses Punkts (Figuren nach Höhe) */
       if (!neu && LV[oc] !== 0 && BD[bdr + (q >> 2)] === 0 && fR[o] === QR[o] && fG[o] === QG[o] && fB[o] === QB[o] && mk === QM[o] && sw === QS[o] && (!sw || QV[o] === swv) && QZ[o] === (gzn & 255)) continue;   // nichts geändert → fertige Punkte bleiben
       if (merk) { QR[o] = fR[o]; QG[o] = fG[o]; QB[o] = fB[o]; QM[o] = mk; QS[o] = sw; QV[o] = swv; QZ[o] = gzn & 255; }
-      if (mk & 64) { const f0 = oy * OW + x * K; for (let s = 0; s < KK; s++) B[f0 + (s >> KS) * OW + (s & K1)] = 0; continue; }
+      const voll = (mk & 64) !== 0 && mk < 72;   /* 74-REST: ganz vom Randnebel verdeckt – der Nebel selbst, zwischen den normalen Punkten weich überblendet */
+      if (mk & 64 && (!c || !c.an || !voll)) { const f0 = oy * OW + x * K; for (let s = 0; s < KK; s++) B[f0 + (s >> KS) * OW + (s & K1)] = 0; continue; }
       if (!zeile) { zeile = true; for (let k = 0; k < fw4; k++) FROW[k] = fogD[r0 + k] + (fogD[r1 + k] - fogD[r0 + k]) * ty; }
       const j0 = (q >> 2) << 2, j1 = j0 + 4, tx = (q & 3) * 0.25, f5 = o * 5;
       let fd = FROW[j0] + (FROW[j1] - FROW[j0]) * tx, fcr = FROW[j0 + 1] + (FROW[j1 + 1] - FROW[j0 + 1]) * tx, fcg = FROW[j0 + 2] + (FROW[j1 + 2] - FROW[j0 + 2]) * tx, fcb = FROW[j0 + 3] + (FROW[j1 + 3] - FROW[j0 + 3]) * tx; const vig = vbase - VXT[x] * vkx;
@@ -451,31 +486,37 @@ function nahWorld(fullF) {
       const i = wrow + x, fi0 = oy * OW + x * K; let lv = LV[oc]; const rec = lv === 0 || !!(c && c.dv);
       if (rec) { nL++;
         const k0h = KIND[i];
-        if (!c || !c.an || !KIND[i]) lv = 2;   /* 36-GRAFIK: vom Kartenrand verdeckte Punkte sind oben schon ausgelassen (RO) */
+        if (voll) { lv = 1; const o3 = oc * 3, f0 = fi0 - flD; SC[o3] = fR[o]; SC[o3 + 1] = fG[o]; SC[o3 + 2] = fB[o];
+          for (let s = 0; s < KK; s++) { const u = ((s & K1) + 0.5) / K - 0.5, w = ((s >> KS) + 0.5) / K - 0.5, a = u < 0 ? (x > 0 ? -1 : 0) : x < VW - 1 ? 1 : 0, b = w < 0 ? (y > 0 ? -VW : 0) : y < VH - 1 ? VW : 0, p = Math.abs(u), q2 = Math.abs(w), e0 = (1 - p) * (1 - q2), e1 = p * (1 - q2), e2 = (1 - p) * q2, e3 = p * q2, fl = f0 + (s >> KS) * OW + (s & K1), f3 = fl * 3; LA[fl] = 1;
+            LC[f3] = fR[o] * e0 + fR[o + a] * e1 + fR[o + b] * e2 + fR[o + a + b] * e3; LC[f3 + 1] = fG[o] * e0 + fG[o + a] * e1 + fG[o + b] * e2 + fG[o + a + b] * e3; LC[f3 + 2] = fB[o] * e0 + fB[o + a] * e1 + fB[o + b] * e2 + fB[o + a + b] * e3; } }
+        else if (!c || !c.an || !KIND[i]) lv = 2;   /* 36-GRAFIK: vom Kartenrand verdeckte Punkte sind oben schon ausgelassen (RO) */
         else { lv = 1;
           const j = i * 3, sky = SKY[i] * (1 / 255), sd = SUNB[i], lr = ar * sky + sr * sd + LD[j] * il, lg = ag * sky + sg * sd + LD[j + 1] * il, lb = ab * sky + sb * sd + LD[j + 2] * il;
           let sq = 0, s0 = 0, s1 = 0, s2 = 0, c0 = ALIN[ALB[j]], c1 = ALIN[ALB[j + 1]], c2 = ALIN[ALB[j + 2]];
           if (sl) { const th = SNW[i]; if (th && th < sl) { sq = (sl - th) * 0.035; if (sq > 1) sq = 1; const v = th > 211 ? 0.42 : NEU ? 0.965 : 0.93 + (th & 7) * 0.011; if (th > 211) sq *= 0.5; s0 = SNA[0] * v; s1 = SNA[1] * v; s2 = SNA[2] * v * 1.03; c0 += (s0 - c0) * sq; c1 += (s1 - c1) * sq; c2 += (s2 - c2) * sq; } }   // 28-WINTER
           const b0r = c0 * lr + EMI[j] * ie, b0g = c1 * lg + EMI[j + 1] * ie, b0b = c2 * lb + EMI[j + 2] * ie;
           let Sr = b0r, Sg = b0g, Sb = b0b; if (WV[i] >= (WS.ok || ver) /* 32-FPS: auch Bänder der laufenden Neubeleuchtung (render.js) */) { Sr = WR[i] * WSD4; Sr *= Sr; Sg = WG[i] * WSD4; Sg *= Sg; Sb = WB[i] * WSD4; Sb *= Sb; }   /* 31-PERF4: WS als Wurzel-Kode (render.js wsq) */
-          let adr = Sr - b0r, adg = Sg - b0g, adb = Sb - b0b; KRA[0] = KRA[1] = KRA[2] = 1; if (NEU) { if (adr < 0) { KRA[0] = Sr / b0r; adr = 0; } if (adg < 0) { KRA[1] = Sg / b0g; adg = 0; } if (adb < 0) { KRA[2] = Sb / b0b; adb = 0; } }   /* 57-RUHE: dunkler (nasser Boden) als Faktor statt Abzug – sonst schwarze Krümel, wo der feine Punkt eine andere Farbe hat */
+          let adr = Sr - b0r, adg = Sg - b0g, adb = Sb - b0b; KRA[0] = KRA[1] = KRA[2] = 1; const rq = RO ? RO[i] * (1 / 254) : 0, rz = rq ? 0 : 1, lc = ALIN[ALB[j]] * 0.3 + ALIN[ALB[j + 1]] * 0.55 + ALIN[ALB[j + 2]] * 0.15; if (rq) adr = adg = adb = 0;   /* 74-REST: im Auslauf des Randnebels mischt jeder feine Punkt selbst */
+          else if (NEU) { if (adr < 0) { KRA[0] = Sr / b0r; adr = 0; } if (adg < 0) { KRA[1] = Sg / b0g; adg = 0; } if (adb < 0) { KRA[2] = Sb / b0b; adb = 0; } }   /* 57-RUHE: dunkler (nasser Boden) als Faktor statt Abzug – sonst schwarze Krümel, wo der feine Punkt eine andere Farbe hat */
           const kr0 = KRA[0], kr1 = KRA[1], kr2 = KRA[2], o3 = oc * 3; SC[o3] = Sr; SC[o3 + 1] = Sg; SC[o3 + 2] = Sb;
           const cr = c.rgb, ce = c.emi, cs = c.sh, lx = (wx & 63) * K;
           const nlb = NRM[j] * S0 + NRM[j + 1] * S1 + NRM[j + 2] * S2, shv = nlb > 0.04 ? Math.min(1, sd / (255 * nlb)) : 0.6, A0 = sky / (0.55 + 0.45 * NRM[j + 2] * (1 / 127)), Lr = LD[j] * il, Lg = LD[j + 1] * il, Lb = LD[j + 2] * il;
-          if (K === 4 && (c.echt || FO)) { fein4(c, i, x, wx, wy, ly, lx, fi0 - flD, OW, W, shv, A0, Lr, Lg, Lb, sky, sd, sq, s0, s1, s2, adr, adg, adb, sl); } else
-          { dnM = -1; const KH = K >> 1; let kante = 0; const sf = P.SF ? P.SF[i] : 0, sm = sf !== 0 && sf !== 65535 && eben57(i, wy);   /* 57-SCHATTEN: Kante läuft durch diesen Punkt */ if (NEU && !P.SF && k0h === 1) { const a = SUNB[i] > 8; if (SUNB[i - 1] > 8 !== a || SUNB[i + 1] > 8 !== a || SUNB[i - W] > 8 !== a || SUNB[i + W] > 8 !== a) kante = 1; }   /* 57-RUHE: Schattenkante auf dem Boden je feinem Punkt schneiden */
+          if (K === 4 && (c.echt || FO)) { fein4(c, i, x, wx, wy, ly, lx, fi0 - flD, OW, W, shv, A0, Lr, Lg, Lb, sky, sd, lc, rq, adr, adg, adb, sl, o, nBild); } else
+          { dnM = -1; const KH = K >> 1; let kante = 0; const sf = P.SF ? P.SF[i] : 0, sm = sf !== 0 && sf !== 65535 && eben57(i, wy);   /* 57-SCHATTEN: Kante läuft durch diesen Punkt */ if (NEU && !P.SF && k0h === 1) { const a = SUNB[i] > 8; if (SUNB[i - 1] > 8 !== a || SUNB[i + 1] > 8 !== a || SUNB[i - W] > 8 !== a || SUNB[i + W] > 8 !== a) kante = 1; }   /* 57-RUHE: Schattenkante auf dem Boden je feinem Punkt schneiden */ const sbt = NEU && k0h === 2 && !sm && nlb > 0.04 ? sonnenBits(i, W) : -1;
           for (let s = 0; s < KK; s++) {
-            const sx2 = s & K1, sy2 = s >> KS, ci = (ly + sy2) * CD + lx + sx2, pv = cr[ci], fi = fi0 - flD + sy2 * OW + sx2; if (pv < 0x1000000) { LA[fi] = 0; continue; }
-            let r, gg, b; const want = pv < 0xff000000 ? 2 : 1, dn = !sl && k0h !== want && donor(i, W, want, sx2 < KH ? -1 : 1, sy2 < KH ? -1 : 1), D = DN;   /* 46-HD: Licht vom Nachbarn der passenden Art */
-            let f0 = ALIN[pv & 255], f1 = ALIN[(pv >> 8) & 255], f2 = ALIN[(pv >> 16) & 255]; if (sq) { f0 += (s0 - f0) * sq; f1 += (s1 - f1) * sq; f2 += (s2 - f2) * sq; }   // 28-WINTER
-            if (dn) { if (want === 2) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * D[3], sk = (sv >> 8) * (1 / 255) * D[4]; r = f0 * (ar * sk + su0 * sn + D[5]) + D[8]; gg = f1 * (ag * sk + su1 * sn + D[6]) + D[9]; b = f2 * (ab * sk + su2 * sn + D[7]) + D[10]; } else if (P.SF) { const sB = bit57(sf, K, sx2, sy2) ? 0 : D[12]; r = f0 * (ar * D[11] + sr * sB + D[5]) + D[8]; gg = f1 * (ag * D[11] + sg * sB + D[6]) + D[9]; b = f2 * (ab * D[11] + sb * sB + D[7]) + D[10]; } else { r = f0 * D[0] + D[8]; gg = f1 * D[1] + D[9]; b = f2 * D[2] + D[10]; } }
-            else if (pv < 0xff000000) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * (sm ? 1 - bit57(sf, K, sx2, sy2) : shv), sk = (sv >> 8) * (1 / 255) * A0; r = f0 * (ar * sk + su0 * sn + Lr) * kr0 + adr; gg = f1 * (ag * sk + su1 * sn + Lg) * kr1 + adg; b = f2 * (ab * sk + su2 * sn + Lb) * kr2 + adb; }
+            const sx2 = s & K1, sy2 = s >> KS, ci = (ly + sy2) * CD + lx + sx2, pv = cr[ci], fi = fi0 - flD + sy2 * OW + sx2; if (pv < 0x1000000) { LA[fi] = 0; if (k0h !== 3) { const w = wasser(i, o, x, W, VW, nBild, sx2 < KH ? -1 : 1, sy2 < KH ? -1 : 1); if (w >= 0) { const f3 = fi * 3; LA[fi] = 1; LC[f3] = fR[w]; LC[f3 + 1] = fG[w]; LC[f3 + 2] = fB[w]; } } continue; }   /* 74-REST: kein grober Saum um Bäume, Stege und Ufer am Wasser */
+            let r, gg, b; const want = pv < 0xff000000 ? 2 : 1, dn = k0h !== want && donor(i, W, want, sx2 < KH ? -1 : 1, sy2 < KH ? -1 : 1), D = DN;   /* 46-HD: Licht vom Nachbarn der passenden Art */
+            let f0 = ALIN[pv & 255], f1 = ALIN[(pv >> 8) & 255], f2 = ALIN[(pv >> 16) & 255]; if (sl) { schneeFein(i, W, want, sl, TK, s, pv, cs[ci], f0, f1, f2, lc); const sg = SNF[3]; if (sg) { f0 += (SNF[0] - f0) * sg; f1 += (SNF[1] - f1) * sg; f2 += (SNF[2] - f2) * sg; } }   // 28-WINTER, 74-REST
+            if (dn) { if (want === 2) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * D[3], sk = (sv >> 8) * (1 / 255) * D[4]; r = f0 * (ar * sk + su0 * sn + D[5]) + D[8] * rz; gg = f1 * (ag * sk + su1 * sn + D[6]) + D[9] * rz; b = f2 * (ab * sk + su2 * sn + D[7]) + D[10] * rz; } else if (P.SF) { const sB = bit57(sf, K, sx2, sy2) ? 0 : D[12]; r = f0 * (ar * D[11] + sr * sB + D[5]) + D[8] * rz; gg = f1 * (ag * D[11] + sg * sB + D[6]) + D[9] * rz; b = f2 * (ab * D[11] + sb * sB + D[7]) + D[10] * rz; } else { r = f0 * D[0] + D[8] * rz; gg = f1 * D[1] + D[9] * rz; b = f2 * D[2] + D[10] * rz; } }
+            else if (pv < 0xff000000) { const sv = cs[ci], sn = (sv & 255) * (1 / 255) * (sm ? 1 - bit57(sf, K, sx2, sy2) : sbt >= 0 ? sonneFein(sbt, TK, s) : shv), sk = (sv >> 8) * (1 / 255) * A0; r = f0 * (ar * sk + su0 * sn + Lr) * kr0 + adr; gg = f1 * (ag * sk + su1 * sn + Lg) * kr1 + adg; b = f2 * (ab * sk + su2 * sn + Lb) * kr2 + adb; }
+            else if (sl && k0h === 1 && SNF[3] > 0.5 && !kante && !sm) { const su = sd > 8 ? SUN[2] * 255 : 0; r = f0 * (ar * sky + sr * su + Lr) * kr0 + adr; gg = f1 * (ag * sky + sg * su + Lg) * kr1 + adg; b = f2 * (ab * sky + sb * su + Lb) * kr2 + adb; }   /* 74-REST: Schnee deckt die Grashuckel zu */
             else if (kante || sm) { const su = (sm ? !bit57(sf, K, sx2, sy2) : schattenFein(i, W, (sx2 + 0.5) / K, (sy2 + 0.5) / K)) ? Math.max(0, nlb) * 255 : 0; r = f0 * (ar * sky + sr * su + Lr) * kr0 + adr; gg = f1 * (ag * sky + sg * su + Lg) * kr1 + adg; b = f2 * (ab * sky + sb * su + Lb) * kr2 + adb; }
             else { r = f0 * lr * kr0 + adr; gg = f1 * lg * kr1 + adg; b = f2 * lb * kr2 + adb; }
             if (ce) { const ev = ce[ci]; if (ev) { r += (ev & 255) * ie; gg += ((ev >> 8) & 255) * ie; b += ((ev >> 16) & 255) * ie; } }
+            if (rq) { const rf = randFein(i, W, rq, (sx2 + 0.5) / K - 0.5, (sy2 + 0.5) / K - 0.5); r += (Q0RT[0] - r) * rf; gg += (Q0RT[1] - gg) * rf; b += (Q0RT[2] - b) * rf; }
             LA[fi] = 1; const f3 = fi * 3; LC[f3] = r; LC[f3 + 1] = gg; LC[f3 + 2] = b;
           } } }
-        if (GZS && lv === 1 && k0h === 1 && P.SPC[i] >= 16) { const GC = P.gz.c, q0 = G36.nassQ(wx, wy), a = G36.nassQ(wx - 0.25, wy - 0.25), b2 = G36.nassQ(wx + 0.25, wy - 0.25), c2 = G36.nassQ(wx - 0.25, wy + 0.25), d2 = G36.nassQ(wx + 0.25, wy + 0.25);   /* 36-GRAFIK Glanz: Stufen des Himmelsglanzes auf halbe Punkte fein schneiden */
+        if (GZS && lv === 1 && !voll && k0h === 1 && P.SPC[i] >= 16) { const GC = P.gz.c, q0 = G36.nassQ(wx, wy), a = G36.nassQ(wx - 0.25, wy - 0.25), b2 = G36.nassQ(wx + 0.25, wy - 0.25), c2 = G36.nassQ(wx - 0.25, wy + 0.25), d2 = G36.nassQ(wx + 0.25, wy + 0.25);   /* 36-GRAFIK Glanz: Stufen des Himmelsglanzes auf halbe Punkte fein schneiden */
           if (a !== q0 || b2 !== q0 || c2 !== q0 || d2 !== q0) { const h = K >> 1, fb = fi0 - flD; for (let s = 0; s < KK; s++) { const sx2 = s & K1, sy2 = s >> KS, fl = fb + sy2 * OW + sx2; if (!LA[fl]) continue; const dq = (sy2 < h ? (sx2 < h ? a : b2) : sx2 < h ? c2 : d2) - q0; if (dq) { const f3 = fl * 3; LC[f3] += GC[0] * dq; LC[f3 + 1] += GC[1] * dq; LC[f3 + 2] += GC[2] * dq; } } } }
         LV[oc] = lv; }
       if (lv === 2) { if (rec || fullF) for (let s = 0; s < KK; s++) B[fi0 + (s >> KS) * OW + (s & K1)] = 0; continue; }
@@ -566,7 +607,7 @@ function compose(real) {
   cOk = true; cLK = lk; cFK = fk; cCX = cx; cCY = cy;
   if (FO) cOk = false; else out.set(BASE.subarray(0, outW * outH));
   // 4) Gärten, Autos, Figuren – von hinten nach vorn
-  folge(cx, cy); malAlle(cx, cy);   /* 46-REIHE */
+  folge(cx, cy); malAlle(cx, cy); staubFein();   /* 46-REIHE */
   g.putImageData(img, 0, 0); if (!FO) { g.globalCompositeOperation = 'source-atop'; g.drawImage(rand(vk, ex), 0, 0); g.globalCompositeOperation = 'source-over'; }
   g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = false; try { P.overlay(g); } catch (er) { /* Anzeigen bleiben dann im normalen Bild */ } g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
   return true;
@@ -574,7 +615,7 @@ function compose(real) {
 /* 34-GL: Die Welt hat die Grafikkarte gezeichnet (js/nahgl.js, eigene Leinwand darunter) – hier nur noch Gärten, Autos, Figuren und Anzeigen in die durchsichtige Leinwand */
 let GLM = false;
 function composeGL(cx, cy) {
-  cOk = false; out.fill(0); folge(cx, cy); malAlle(cx, cy);   /* 46-REIHE */
+  cOk = false; out.fill(0); folge(cx, cy); malAlle(cx, cy); staubFein();   /* 46-REIHE */
   g.putImageData(img, 0, 0);
   g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = false; try { P.overlay(g); } catch (er) { /* Anzeigen bleiben dann im normalen Bild */ } g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
   return true;
@@ -603,6 +644,8 @@ function folge(cx, cy) {
       for (let j = i + 1; j < G.length; j++) { const o = G[j]; if (o.p < q.p && hit(o)) q.p = o.p; } } }
   G.sort((a, b) => a.p - b.p || a.z - b.z); let j = 0; for (let i = 0; i <= n; i++) { while (j < G.length && G[j].p <= i) DRAW.push(G[j++]); if (i < n) DRAW.push(M[i]); }
 }
+/* 74-REST: Bau- und Straßenstaub, Funken (render.js NAPI.staub) als Körnchen in halber Größe */
+function staubFein() { const L = P.staub; if (!L) return; const OW = outW, OH = outH, h = K >> 1; for (let k = 0; k < L.length; k += 6) { const X = Math.round(L[k] * K), Y = Math.round(L[k + 1] * K); for (let b = 0; b < h; b++) for (let a = 0; a < h; a++) { const x = X + a, y = Y + b; if (x < 0 || y < 0 || x >= OW || y >= OH) continue; put(y * OW + x, (y >> KS) * P.VW + (x >> KS), x, y, L[k + 2], L[k + 3], L[k + 4], Math.max(1, Math.min(249, L[k + 5] * 255)) | 0, true); } } }
 function malAlle(cx, cy) { for (const it of DRAW) { if (it.t === 0) drawFig(it, cx, cy); else if (it.t === 1) drawCar(it, cx, cy); else if (it.t === 3) drawGrob(it, cx, cy); else drawFlat(it, cx, cy); } }
 /* 46-REIHE: Was (noch) kein feines Bild hat (Modell wird gerade gebaut, durchscheinend, Geist), steht nur im normalen Bild. Liegt etwas Feines dahinter, würde es darüber gemalt –
    darum kommen genau die Punkte, an denen das grobe Ding das vorderste ist, an seiner Stelle der Reihenfolge fertig aus dem normalen Bild. */

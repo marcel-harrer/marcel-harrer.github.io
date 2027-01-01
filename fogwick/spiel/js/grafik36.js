@@ -468,18 +468,18 @@ G36.randInit = function (o) { RL = o.LKM; RFW = o.FW4; RFH = o.FH4; if (RW !== o
 // Für einen Welt-Punkt (Index i, Spalte bx, Zeile by, kd = Art des Punkts, 0 = außerhalb der Karte): Deckung 0…1; Farbe steht danach in G36.rc.
 // Wird nur gerufen, wenn render.js den Punkt neu beleuchtet (das Ergebnis liegt dann im Welt-Zwischenspeicher) – je Bild kostet der Rand nichts.
 const RC = G36.rc = new Float32Array(3);
-G36.rand = function (i, bx, by, kd) { const q = rand0(i, bx, by, kd); RO[i] = q >= 0.6 ? 1 : 0; return q; };
+G36.rand = function (i, bx, by, kd) { const q = rand0(i, bx, by, kd); RO[i] = q >= 1 ? 255 : q * 254; return q; };   /* 74-REST: RO = Deckung 0…255; erst 255 heißt ganz verdeckt, dazwischen mischt die feine Ebene selbst */
 /* 74-WEIT: Zu den vier Bildkanten der Welt hin laufen Hügel und Tannen wolkig in den glatten Nebelton aus (gleicher Ton wie die Wolken draußen, render.js drawClouds) – keine eckige Kante mehr */
 function randAus(bx, by) { const d = Math.min(bx, RW - 1 - bx, by * 1.4, (RH - 1 - by) * 1.4); if (d > 330) return 1; const q = (d - 12 - (vnoise(bx * 0.012, by * 0.02, 413) * 0.75 + vnoise(bx * 0.05, by * 0.09, 414) * 0.25) * 190) / 120; return q <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q); }
 function rand0(i, bx, by, kd) { let lk = 1;
   if (kd) { const gx = bx >> 2, gy = by >> 2; if (gx >= RFW - 1 || gy >= RFH - 1) return 0; const c = gy * RFW + gx, l00 = RL[c], l10 = RL[c + 1], l01 = RL[c + RFW], l11 = RL[c + RFW + 1]; if (l00 + l10 + l01 + l11 < 0.08) return 0;
     const fx = (bx & 3) * 0.25, fy = (by & 3) * 0.25; lk = (l00 + (l10 - l00) * fx) * (1 - fy) + (l01 + (l11 - l01) * fx) * fy; if (lk < 0.1) return 0; }
   let ton = RT[i]; if (!ton) ton = RT[i] = 1 + Math.min(15, (randTon(bx, by) * randAus(bx, by) * 15 + bay(bx, by) * 0.999) | 0); ton--;
-  let qv = lk; if (kd && lk < 0.97) { let rn = RN[i]; if (!rn) rn = RN[i] = 1 + ((vnoise(bx * 0.03, by * 0.045, 411) * 0.7 + vnoise(bx * 0.11, by * 0.15, 412) * 0.3) * 254 | 0); qv = lk + (rn * (1 / 255) - 0.5) * 0.5 + ton * 0.012; }
-  if (qv > 0.62) { const p = ton * 3; RC[0] = TP[p]; RC[1] = TP[p + 1]; RC[2] = TP[p + 2]; return 1; }
-  if (qv > 0.34) { RC[0] = TP[0]; RC[1] = TP[1]; RC[2] = TP[2]; const a = (qv - 0.34) / 0.28; return a < 0.25 ? 0.2 : a < 0.5 ? 0.4 : a < 0.75 ? 0.6 : 0.8; }
+  let qv = lk; if (kd && lk < 0.97) { let rn = RN[i]; if (!rn) rn = RN[i] = 1 + ((vnoise(bx * 0.03, by * 0.045, 411) * 0.7 + vnoise(bx * 0.11, by * 0.15, 412) * 0.3) * 254 | 0); qv = lk + (rn * (1 / 255) - 0.5) * 0.5; }
+  if (qv > 0.62) { const p = ((qv < 0.97 ? ton * (qv - 0.62) / 0.35 : ton) | 0) * 3;   /* 74-REST: Umrisse tauchen erst im dichten Nebel auf */ RC[0] = TP[p]; RC[1] = TP[p + 1]; RC[2] = TP[p + 2]; return 1; }
+  if (qv > 0.34) { RC[0] = TP[0]; RC[1] = TP[1]; RC[2] = TP[2]; const a = (qv - 0.34) / 0.28; return a * a * (3 - 2 * a); }   /* 74-REST: weicher Auslauf statt vier Stufen */
   return 0; }
-const TP = new Float32Array(16 * 3);
+const TP = G36.randTP = new Float32Array(16 * 3);
 function randFarbe(F, T) { const nf = T.nf, hell = 0.2 + F.day * 0.62, sil = F.day > 0.5 ? [0.30, 0.40, 0.42] : [0.10, 0.13, 0.24];
   for (let i = 0; i < 16; i++) { const a = i / 15 * 0.78; TP[i * 3] = (nf[0] * (1 - a) + nf[0] * sil[0] * a * 1.6) * hell; TP[i * 3 + 1] = (nf[1] * (1 - a) + nf[1] * sil[1] * a * 1.6) * hell; TP[i * 3 + 2] = (nf[2] * (1 - a) + nf[2] * sil[2] * a * 1.6) * hell; } }
 const RLIG = [0.62, 0.6, 0.58];
@@ -611,7 +611,7 @@ function swRect(P, x0, y0, x1, y1, O) { const { KIND, DEP, W, VW, cx, cy, OY, FL
       if (leer) continue; const lq = la + (lb2 - la) * fx; let am = (ma + (mb - ma) * fx) * K + lq * 110; am *= 0.86; if (am > 70) am = 70; const thr = 127 - am;   /* 127 = 255 − 128: e gleich mit Versatz */
       const u0 = r0 + ((bx - ox0) & XM), u1 = r1 + ((bx - ox1) & XM), u2 = r2 + ((bx - ox2) & XM); let e0 = (T0[u0] - thr) | 0, e1 = (T1[u1] - thr) | 0, e2 = (T2[u2] - thr) | 0;
       if (e0 < 80 && e1 < 80 && e2 < 80) continue;   /* weiter als 48 unter der Schwelle: auch die feine Ebene findet hier nichts */
-      const i = row + x, kd = KIND[i]; if (!kd) continue; if (lq > 0.02 && RO && RO[i]) continue;
+      const i = row + x, kd = KIND[i]; if (!kd) continue; if (lq > 0.02 && RO && RO[i] > 150) continue;
       let zb = kd === 2 ? ((DEP[i] - sy2) * D3) | 0 : 0; if (zb < 0) zb = 0; if (zb > 150) continue;
       if (e0 < 1) e0 = 1; if (e1 < 1) e1 = 1; if (e2 < 1) e2 = 1;
       const g0 = H0[u0] + 128, g1 = H1[u1] + 128, g2 = H2[u2] + 128, w8 = lq > 0.33 ? 255 : lq > 0.02 ? (lq * 765) | 0 : 0;

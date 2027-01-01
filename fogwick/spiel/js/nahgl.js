@@ -32,9 +32,19 @@ const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D; precision highp usampler2D; precision highp sampler2DArray;
 `;
 // Durchgang A: je normalem Bildpunkt (Ausschnitt der Welt-Puffer)
+/* 74-REST (wie nahdetail.js): Schnee ebnet den Boden; Sonnenkante auf Körpern als 9 Bits (+4) in o1.a; im Auslauf des Randnebels Licht × (1 − Deckung) + Nebelton × Deckung */
+const RANDA = `  if (sq > 0.5 && kind > 0.002 && kind < 0.006) o1.a = uSunV.z;
+  if (rq > 0.0 && rq < 0.999) { o0 = vec4(uRT * rq, A0 * (1.0 - rq)); o1 = vec4(L * (1.0 - rq), kind > 0.006 && kind < 0.01 ? shv * step(shv, 1.5) * (1.0 - rq) : o1.a * (1.0 - rq)); o3.x *= 1.0 - rq; }
+  else if (kind > 0.006 && kind < 0.01 && nlb > 0.04 && shv < 1.5) { float a = step(0.033, sdn); ivec2 mx = textureSize(tSUNB, 0) - 1;
+    if (step(0.033, texelFetch(tSUNB, max(p - ivec2(1, 0), ivec2(0)), 0).r) != a || step(0.033, texelFetch(tSUNB, min(p + ivec2(1, 0), mx), 0).r) != a || step(0.033, texelFetch(tSUNB, max(p - ivec2(0, 1), ivec2(0)), 0).r) != a || step(0.033, texelFetch(tSUNB, min(p + ivec2(0, 1), mx), 0).r) != a) {
+      float d = texelFetch(tDEP, p, 0).r; int b = 0; for (int q = 0; q < 9; q++) { ivec2 m = clamp(p + ivec2(q % 3 - 1, q / 3 - 1), ivec2(0), mx); float km = texelFetch(tKIND, m, 0).r, s = a; vec3 e = abs(texelFetch(tNRM, m, 0).rgb - n);
+        if (km > 0.006 && km < 0.01 && abs(texelFetch(tDEP, m, 0).r - d) < 3.2 && e.x + e.y + e.z <= 0.317) s = step(0.033, texelFetch(tSUNB, m, 0).r); if (s > 0.5) b |= 1 << q; }
+      if (b != 0 && b != 511) o1.a = 4.0 + float(b); } }
+`;
 const FSA = HEAD + `
 uniform sampler2D tKIND, tSKY, tSUNB, tALB, tEMI, tNRM, tSNW, tRO${NEU ? ', tSF, tDEP; uniform float uSY' : ''};
 uniform float uRO;   /* 36-GRAFIK: 1 = Maske des Kartenrands (G36.ro) gilt */
+uniform vec3 uRT;    /* 74-REST: Ton des Randnebels */
 uniform usampler2D tLD, tWR, tWG, tWB, tWV;
 uniform vec3 uAmb, uSun, uSNA, uSunV;
 uniform vec4 uQ;   /* il, ie, sl, okv */
@@ -44,19 +54,20 @@ void main() {
   float kind = texelFetch(tKIND, p, 0).r, sky = texelFetch(tSKY, p, 0).r, sdn = texelFetch(tSUNB, p, 0).r;
   vec3 L = vec3(texelFetch(tLD, p, 0).rgb) * uQ.x;
   vec3 l = uAmb * sky + uSun * sdn + L;
-  vec3 a = texelFetch(tALB, p, 0).rgb, c = a * a;
+  vec3 a = texelFetch(tALB, p, 0).rgb, c = a * a; float lc = min(1.0, dot(c, vec3(0.3, 0.55, 0.15)));
   float sq = 0.0, v = 0.0; int th = int(texelFetch(tSNW, p, 0).r * 255.0 + 0.5), sl = int(uQ.z + 0.5);
   if (sl > 0 && th > 0 && th < sl) { sq = min(1.0, float(sl - th) * 0.035); v = th > 211 ? 0.42 : ${NEU ? '0.965' : '0.93 + float(th & 7) * 0.011'}; if (th > 211) sq *= 0.5; vec3 s = uSNA * v; s.b *= 1.03; c += (s - c) * sq; }
   vec3 b0 = c * l + texelFetch(tEMI, p, 0).rgb * (255.0 * uQ.y);
   vec3 S = b0;
   if (float(texelFetch(tWV, p, 0).r) >= uQ.w) { vec3 w = vec3(float(texelFetch(tWR, p, 0).r), float(texelFetch(tWG, p, 0).r), float(texelFetch(tWB, p, 0).r)) * ${WSD4}; S = w * w; }
+  float rq = uRO > 0.5 ? min(1.0, texelFetch(tRO, p, 0).r * (255.0 / 254.0)) : 0.0;
   vec3 n = texelFetch(tNRM, p, 0).rgb;
   float nlb = dot(n, uSunV), shv = nlb > 0.04 ? min(1.0, sdn / nlb) : 0.6, A0 = sky / (0.55 + 0.45 * n.z);
-  ${NEU ? 'if (kind > 0.006 && kind < 0.01) { float d = texelFetch(tDEP, p, 0).r; if (n.z > 0.898 && d - (d + float(p.y) + uSY) / 1.5 < 1.3) shv = 2.0; } vec2 sf = floor(texelFetch(tSF, p, 0).rg * 255.0 + 0.5); /* 57-SCHATTEN: 16 Schatten-Bits in o2.a und o3.y; 2.0 = ebener Vorplatz */ o0 = vec4(vec3(S.r < b0.r ? S.r / b0.r - 1.0 : S.r - b0.r, S.g < b0.g ? S.g / b0.g - 1.0 : S.g - b0.g, S.b < b0.b ? S.b / b0.b - 1.0 : S.b - b0.b), A0); o1 = vec4(L, (kind > 0.002 && kind < 0.006) || kind > 0.01 ? max(nlb, 0.0) : shv);' : 'o0 = vec4(S - b0, A0); o1 = vec4(L, shv);'} /* 57-RUHE: Boden trägt hier seine volle Sonne (für die Schattenkante in Durchgang B) */ o2 = vec4(S, kind > 0.0 && (uRO < 0.5 || texelFetch(tRO, p, 0).r == 0.0) ? ${NEU ? '1.0 + sf.r' : '1.0'} : 0.0); o3 = vec4(sky, ${NEU ? 'sf.g' : 'sdn'}, sq, v);
-}`;
+  ${NEU ? 'if (kind > 0.006 && kind < 0.01) { float d = texelFetch(tDEP, p, 0).r; if (n.z > 0.898 && d - (d + float(p.y) + uSY) / 1.5 < 1.3) shv = 2.0; } vec2 sf = floor(texelFetch(tSF, p, 0).rg * 255.0 + 0.5); /* 57-SCHATTEN: 16 Schatten-Bits in o2.a und o3.y; 2.0 = ebener Vorplatz */ o0 = vec4(vec3(S.r < b0.r ? S.r / b0.r - 1.0 : S.r - b0.r, S.g < b0.g ? S.g / b0.g - 1.0 : S.g - b0.g, S.b < b0.b ? S.b / b0.b - 1.0 : S.b - b0.b), A0); o1 = vec4(L, (kind > 0.002 && kind < 0.006) || kind > 0.01 ? max(nlb, 0.0) : shv);' : 'o0 = vec4(S - b0, A0); o1 = vec4(L, shv);'} /* 57-RUHE: Boden trägt hier seine volle Sonne (für die Schattenkante in Durchgang B) */ o2 = vec4(S, kind > 0.0 || rq > 0.999 ? ${NEU ? '1.0 + sf.r' : '1.0'} : 0.0); o3 = vec4(sky, ${NEU ? 'sf.g' : 'sdn'}, sq, rq > 0.999 ? -1.0 : (v > 0.0 && v < 0.5 ? 1.0 : 0.0) + (th == 0 ? 2.0 : 0.0) + lc * 0.9);   /* 74-REST: w = Schnee-Art (1 Matsch, 2 Umriss/Fenster ohne Schnee) + Helligkeit; -1 = ganz im Randnebel */
+${NEU ? RANDA : ''}}`;
 // Durchgang B: je feinem Bildpunkt. Licht-Zeilen je Stil (57-STIL): LICHTB = Gezeichnet, LICHTK = Klassisch
-const LICHTB = `  { ivec2 fq = ivec2(X2 - x * K, Y2 - y * K); if (K == 2) fq = fq * 2 + 1; int fb = fq.y * 4 + fq.x, sf = int(a2.a - 0.5) | (int(texelFetch(tA3, p, 0).y + 0.5) << 8); float hell = ((sf >> fb) & 1) == 1 ? 0.0 : 1.0;   /* 57-SCHATTEN: gezeichneter Bodenschatten je feinem Punkt (js/schatten57.js), wie bit57 in nahdetail.js */
-  if (fl < 255) { vec2 sv = texelFetch(tCS, ci, 0).rg; c = f * (uAmb * (sv.g * a0.a) + uSun * (sv.r * (a1.a > 1.5 ? hell : a1.a)) + a1.rgb) * (1.0 + min(a0.rgb, 0.0)) + max(a0.rgb, 0.0); }
+const LICHTB = `  { ivec2 fq = ivec2(X2 - x * K, Y2 - y * K); if (K == 2) fq = fq * 2 + 1; int fb = fq.y * 4 + fq.x, sf = int(a2.a - 0.5) | (int(texelFetch(tA3, p, 0).y + 0.5) << 8); float hell = ((sf >> fb) & 1) == 1 ? 0.0 : 1.0, so = a1.a; if (so > 3.5) { int b = int(so - 3.5); if (dnr) so = float((b >> 4) & 1); else { float v = 0.0; for (int q = 0; q < 9; q++) if (((b >> q) & 1) == 1) v += kern(q, kp); so = v > 0.5 ? 1.0 : 0.0; } } else if (so > 1.5) so = hell;   /* 57-SCHATTEN: gezeichneter Bodenschatten je feinem Punkt (js/schatten57.js), wie bit57 in nahdetail.js */
+  if (fl < 255) { vec2 sv = texelFetch(tCS, ci, 0).rg; c = f * (uAmb * (sv.g * a0.a) + uSun * (sv.r * so) + a1.rgb) * (1.0 + min(a0.rgb, 0.0)) + max(a0.rgb, 0.0); }
   else c = f * (uAmb * a3.x + uSun * (hell * (a1.a > 1.5 ? 0.7 : a1.a)) + a1.rgb) * (1.0 + min(a0.rgb, 0.0)) + max(a0.rgb, 0.0); }
 `, LICHTK = `  if (fl < 255) { vec2 sv = texelFetch(tCS, ci, 0).rg; c = f * (uAmb * (sv.g * a0.a) + uSun * (sv.r * a1.a) + a1.rgb) + a0.rgb; }
   else c = f * (uAmb * a3.x + uSun * a3.y + a1.rgb) + a0.rgb;
@@ -71,6 +82,8 @@ uniform int uGZ; uniform vec3 uGP[16];   /* 36-GRAFIK Glanz: Lichtbahnen auf nas
 float gzSt(float v) { return v < 2.5 ? 0.0 : v < 5.5 ? 0.2 : v < 9.5 ? 0.45 : v < 13.0 ? 0.75 : 1.05; }
 uniform vec3 uSC[9]; uniform vec3 uSA, uSZK, uSTP; uniform vec4 uSP;   /* uSA = Deckung je Ton, uSP = Saum-Deckung, Deckel, kd, Saum-Breite; uSQ = Ton-Grenzen */
 uniform vec2 uSQ;
+uniform float uSL;   /* 74-REST: Schneehöhe (0 = keiner) */
+float kern(int q, vec2 u) { float a = q % 3 == 0 ? 0.5 * (0.5 - u.x) * (0.5 - u.x) : q % 3 == 1 ? 0.75 - u.x * u.x : 0.5 * (0.5 + u.x) * (0.5 + u.x), b = q < 3 ? 0.5 * (0.5 - u.y) * (0.5 - u.y) : q < 6 ? 0.75 - u.y * u.y : 0.5 * (0.5 + u.y) * (0.5 + u.y); return a * b; }   /* wie kern() in nahdetail.js */
 vec4 swMix(vec3 e, vec3 g, float z, vec3 la, float w) {
   e -= z * uSZK; vec3 a = vec3(0.0); ivec3 q = ivec3(0);
   for (int L = 0; L < 3; L++) if (e[L] > 0.0) { q[L] = 1; a[L] = e[L] <= uSP.w ? uSA.x : e[L] <= uSP.w * 2.0 ? uSA.y : e[L] <= uSP.w * 3.5 ? uSA.z : uSP.x; }   /* 45-NEBEL: ein Ton je Lage, vier Stufen zum Rand (wie swMix in grafik36.js) */
@@ -98,20 +111,36 @@ void main() {
   vec4 mp = texelFetch(tMAP, ivec2((wx >> 6) - uVT.x, (wy >> 6) - uVT.y), 0);
   float ca = mp.b; if (ca <= 0.0) { o = vec4(0.0); return; }
   ivec3 ci = ivec3((wx & 63) * K + (X2 - x * K), (wy & 63) * K + (Y2 - y * K), int(mp.r * 255.0 + 0.5) + int(mp.g * 255.0 + 0.5) * 256);
-  vec4 pv = texelFetch(tCR, ci, 0); int fl = int(pv.a * 255.0 + 0.5); if (fl == 0) { o = vec4(0.0); return; }
-  vec3 f = pv.rgb * pv.rgb;
+  vec4 pv = texelFetch(tCR, ci, 0); int fl = int(pv.a * 255.0 + 0.5); vec3 f = pv.rgb * pv.rgb, c = vec3(0.0); ivec2 mxp = uView.xy - 1, fs = ivec2(X2 - x * K, Y2 - y * K), nh = ivec2(fs.x * 2 < K ? -1 : 1, fs.y * 2 < K ? -1 : 1); vec2 kp = (vec2(fs) + 0.5) / float(K) - 0.5; bool dnr = false; float w3 = texelFetch(tA3, p, 0).a; int fest = 0;
+  if (w3 < -0.5) {   /* 74-REST: ganz im Randnebel – das normale Bild, weich zwischen den Punkten */
+    fest = 1; vec2 k = abs(kp); ivec2 pa = clamp(p + ivec2(nh.x, 0), ivec2(0), mxp), pb = clamp(p + ivec2(0, nh.y), ivec2(0), mxp), pc = clamp(p + nh, ivec2(0), mxp); float e0 = (1.0 - k.x) * (1.0 - k.y), e1 = k.x * (1.0 - k.y), e2 = (1.0 - k.x) * k.y, e3 = k.x * k.y;
+    c = vec3(texelFetch(tFR, p, 0).r, texelFetch(tFG, p, 0).r, texelFetch(tFB, p, 0).r) * e0 + vec3(texelFetch(tFR, pa, 0).r, texelFetch(tFG, pa, 0).r, texelFetch(tFB, pa, 0).r) * e1 + vec3(texelFetch(tFR, pb, 0).r, texelFetch(tFG, pb, 0).r, texelFetch(tFB, pb, 0).r) * e2 + vec3(texelFetch(tFR, pc, 0).r, texelFetch(tFG, pc, 0).r, texelFetch(tFB, pc, 0).r) * e3; }
+  else if (fl == 0) {   /* 74-REST: fein ist hier Wasser, der normale Punkt aber Baum, Steg oder Ufer: Farbe des nächsten Wasserpunkts */
+    if (((int(texelFetch(tNOF, p, 0).r * 255.0 + 0.5) >> 3) & 3) == 3) { o = vec4(0.0); return; }
+    for (int q = 0; q < 5; q++) { ivec2 pd = p + (q == 0 ? ivec2(nh.x, 0) : q == 1 ? ivec2(0, nh.y) : q == 2 ? nh : q == 3 ? ivec2(-nh.x, 0) : ivec2(0, -nh.y)); if (pd.x < 0 || pd.y < 0 || pd.x > mxp.x || pd.y > mxp.y) continue; if (((int(texelFetch(tNOF, pd, 0).r * 255.0 + 0.5) >> 3) & 3) == 3 && texelFetch(tMASK, pd, 0).r == 0.0) { fest = 1; c = vec3(texelFetch(tFR, pd, 0).r, texelFetch(tFG, pd, 0).r, texelFetch(tFB, pd, 0).r); break; } }
+    if (fest == 0) { o = vec4(0.0); return; } }
+  if (fest == 0) {
   vec4 a0 = texelFetch(tA0, p, 0), a1 = texelFetch(tA1, p, 0), a3 = texelFetch(tA3, p, 0);
   /* 46-HD: feiner Punkt und normaler Punkt gehören an Umrissen zu verschiedenen Dingen (feiner Boden im Punkt einer Baumkrone oder umgekehrt). Dann Licht, Schatten und
      Rest vom nächsten Nachbarn der passenden Art nehmen – sonst steht um jedes feine Ding eine Treppe aus groben Kästchen im falschen Licht. */
   { int kd0 = (int(texelFetch(tNOF, p, 0).r * 255.0 + 0.5) >> 3) & 3, want = fl < 255 ? 2 : 1;
     if (kd0 != 0 && kd0 != want) { ivec2 dq = ivec2((X2 - x * K) * 2 < K ? -1 : 1, (Y2 - y * K) * 2 < K ? -1 : 1), mx0 = ivec2(uView.x - 1, uView.y - 1);
       for (int q = 0; q < 5; q++) { ivec2 pd = clamp(p + (q == 0 ? ivec2(dq.x, 0) : q == 1 ? ivec2(0, dq.y) : q == 2 ? dq : q == 3 ? ivec2(-dq.x, 0) : ivec2(0, -dq.y)), ivec2(0), mx0);
-        if (((int(texelFetch(tNOF, pd, 0).r * 255.0 + 0.5) >> 3) & 3) == want) { a0 = texelFetch(tA0, pd, 0); a1 = texelFetch(tA1, pd, 0); a3 = texelFetch(tA3, pd, 0); break; } } } }
-  if (a3.z > 0.0) { vec3 s = uSNA * a3.w; s.b *= 1.03; f += (s - f) * a3.z; }
-  vec3 c;
+        if (((int(texelFetch(tNOF, pd, 0).r * 255.0 + 0.5) >> 3) & 3) == want) { a0 = texelFetch(tA0, pd, 0); a1 = texelFetch(tA1, pd, 0); a3 = texelFetch(tA3, pd, 0); dnr = true; break; } } } }
+  if (uSL > 0.5) {   /* 74-REST: Schnee je feinem Punkt (wie schneeFein in nahdetail.js) */
+    int want = fl < 255 ? 2 : 1; float S = 0.0, C = 0.0, V = 0.0, mx = 0.0, s0 = -1.0; bool eins = true;
+    for (int q = 0; q < 9; q++) { ivec2 m = clamp(p + ivec2(q % 3 - 1, q / 3 - 1), ivec2(0), mxp); if (((int(texelFetch(tNOF, m, 0).r * 255.0 + 0.5) >> 3) & 3) != want) { eins = false; continue; }
+      vec2 z = texelFetch(tA3, m, 0).zw; if (z.y < 0.0) z = vec2(0.0); float w = kern(q, kp), ar = floor(z.y * 0.999), cw = ar > 1.5 && want == 2 ? 0.3 : 1.0; C += w * cw; S += w * z.x; V += w * z.x * (mod(ar, 2.0) > 0.5 ? 0.42 : 0.965); mx = max(mx, z.x); if (s0 < -0.5) s0 = z.x; if (cw < 1.0 || z.x != s0) eins = false; }
+    if (S > 0.0) { V /= S; S /= C; vec2 sv = texelFetch(tCS, ci, 0).rg; float lc = fract(w3 * 0.999) * 1.112, t = dot(f, vec3(0.3, 0.55, 0.15)) / (lc + 0.004), r = S / mx;
+      if (want == 2) { float up = clamp((sv.g - 0.55) * 22.0 - 3.4, 0.0, 1.0);
+        if (fl < 254 || (f.g > f.r * 1.6 && f.g > f.b * 2.6)) { S = mx * clamp((r * 0.9 + (t - 1.0) * 1.1 - 0.62) * 3.5 + 0.5, 0.0, 1.0) * min(1.0, up + 0.25); V *= 0.82 + 0.18 * clamp((t - 0.7) * 1.3, 0.0, 1.0); }
+        else { S = (eins ? S : mx * clamp((r - 0.5) * 2.2 + 0.5, 0.0, 1.0)) * up; V *= 0.925 + 0.075 * clamp(t, 0.0, 1.0); } }
+      else if (!eins) S = mx * clamp((r - 0.5) * 1.5 + 0.5, 0.0, 1.0);
+      vec3 s = uSNA * V; s.b *= 1.03; f += (s - f) * S; } }
 ${NEU ? LICHTB : LICHTK}  if (mp.a > 0.5) c += texelFetch(tCE, ci, 0).rgb * (255.0 * uP.x);
+  }
   float mk = texelFetch(tMASK, p, 0).r; if (mk > 0.006) c = vec3(texelFetch(tFR, p, 0).r, texelFetch(tFG, p, 0).r, texelFetch(tFB, p, 0).r);   /* 34-HD: gemaltes Schild deckt */
-  else if (mk == 0.0) {   /* was sich im normalen Bild bewegt: heller dazuzählen, dunkler abdunkeln */
+  else if (mk == 0.0 && fest == 0) {   /* was sich im normalen Bild bewegt: heller dazuzählen, dunkler abdunkeln */
     vec3 B = vec3(texelFetch(tFR, p, 0).r, texelFetch(tFG, p, 0).r, texelFetch(tFB, p, 0).r), S = a2.rgb;
     vec3 d = max(B - S, 0.0), m = mix(vec3(1.0), B / max(S, vec3(1e-6)), vec3(lessThan(B, S)) * vec3(greaterThan(S, vec3(1e-6))));
     c = c * m + d;
@@ -288,7 +317,7 @@ function draw(Q) {
     if (nS) { R.keyS = keyS; R.ageA = 0; ST.upS++; upWin(w.tKIND, P.KIND, W, cx, cy); upWin(w.tSKY, P.SKY, W, cx, cy); upWin(w.tSUNB, P.SUNB, W, cx, cy); upWin(w.tALB, P.ALB, W, cx, cy); upWin(w.tEMI, P.EMI, W, cx, cy); upWin(w.tNRM, P.NRM, W, cx, cy);
       if (P.SNW) upWin(w.tSNW, P.SNW, W, cx, cy); upWin(w.tLD, P.LD, W, cx, cy); upWin(w.tDEP, P.DEP, W, cx, cy); if (NEU && P.SF8) upWin(w.tSF, P.SF8, W, cx, cy); }
     if (nW) { R.keyW = keyW; ST.upW++; upWin(w.tWR, WS.r, W, cx, cy); upWin(w.tWG, WS.g, W, cx, cy); upWin(w.tWB, WS.b, W, cx, cy); upWin(w.tWV, WS.v, W, cx, cy); if (ro) upWin(w.tRO, ro, W, cx, cy); }
-    flat0(); bind(R.PA, w); const U = R.PA.U; gl.uniform3f(U.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(U.uSun, sun[0], sun[1], sun[2]); gl.uniform3f(U.uSNA, SNA[0], SNA[1], SNA[2]); gl.uniform3f(U.uSunV, SUN[0], SUN[1], SUN[2]); gl.uniform4f(U.uQ, il, ie, P.SNW ? sl : 0, okv); gl.uniform1f(U.uRO, ro ? 1 : 0); if (NEU) gl.uniform1f(U.uSY, cy - P.OY);
+    flat0(); bind(R.PA, w); const U = R.PA.U; gl.uniform3f(U.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(U.uSun, sun[0], sun[1], sun[2]); gl.uniform3f(U.uSNA, SNA[0], SNA[1], SNA[2]); gl.uniform3f(U.uSunV, SUN[0], SUN[1], SUN[2]); gl.uniform4f(U.uQ, il, ie, P.SNW ? sl : 0, okv); gl.uniform1f(U.uRO, ro ? 1 : 0); { const T = window.G36 && G36.randTP || [0, 0, 0]; gl.uniform3f(U.uRT, T[0], T[1], T[2]); } if (NEU) gl.uniform1f(U.uSY, cy - P.OY);
     gl.bindFramebuffer(gl.FRAMEBUFFER, R.fbo); gl.viewport(0, 0, VW, VH); gl.bindVertexArray(R.vao); if (MESS) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); } gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     ST.up = ST.up * 0.9 + (performance.now() - ta) * 0.1; }
   // 5) je Bild: normales Bild, Masken, Nebel, Leuchten
@@ -306,7 +335,7 @@ function draw(Q) {
   bind(R.PB, R.A); bind(R.PB, v); bind(R.PB, R.F); bind(R.PB, R.M); bind(R.PB, R.C); const U = R.PB.U, offx = cx & 3, offy = cy & 3, vk = 0.5 + night * 0.5;
   gl.uniform4i(U.uView, VW, VH, OW, ch); gl.uniform4i(U.uCam, cx, cy, offx, offy); gl.uniform4i(U.uVT, Q.vtA, Q.vtB, K, 6); gl.uniform2i(U.uFog, fw, fh); gl.uniform1i(U.uSW, swOn ? 1 : 0); gl.uniform1i(U.uGZ, GZq ? 1 : 0); if (GZq) gl.uniform3fv(U.uGP, GZq.p);
   if (swOn) { const q = SWq, tp = q.tp || [0, 0, 0]; gl.uniform3fv(U.uSC, q.c); gl.uniform3f(U.uSA, q.al[0], q.al[1], q.al[2]); gl.uniform3f(U.uSZK, q.zk[0], q.zk[1], q.zk[2]); gl.uniform3f(U.uSTP, tp[0], tp[1], tp[2]); gl.uniform4f(U.uSP, q.at, q.cap, q.kd, q.fr); gl.uniform2f(U.uSQ, q.g0, q.g1); }
-  gl.uniform3f(U.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(U.uSun, sun[0], sun[1], sun[2]); gl.uniform3f(U.uSNA, SNA[0], SNA[1], SNA[2]); gl.uniform4f(U.uP, ie, vk, ex, 1 + night * 0.05); gl.uniform1f(U.uBgain, bgain || 0); gl.uniform1i(U.uBoff, P.g36bl ? 0 : 2);
+  gl.uniform3f(U.uAmb, amb[0], amb[1], amb[2]); gl.uniform3f(U.uSun, sun[0], sun[1], sun[2]); gl.uniform3f(U.uSNA, SNA[0], SNA[1], SNA[2]); gl.uniform4f(U.uP, ie, vk, ex, 1 + night * 0.05); gl.uniform1f(U.uSL, P.SNW ? sl : 0); gl.uniform1f(U.uBgain, bgain || 0); gl.uniform1i(U.uBoff, P.g36bl ? 0 : 2);
   if (!R.bay) { R.bay = 1; gl.uniform1fv(U.uBay, new Float32Array(P.BAY)); }
   gl.viewport(0, CHO, OW, OH); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.clear(gl.COLOR_BUFFER_BIT); gl.bindVertexArray(R.vao); if (MESS) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1); } gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (PROBE) { const px = new Uint8Array(OW * OH * 4); gl.readPixels(0, CHO, OW, OH, gl.RGBA, gl.UNSIGNED_BYTE, px); PROBE = { w: OW, h: OH, px }; gl.bindVertexArray(null); return false; }   /* Prüfskript: GL-Bild (Welt, ohne Figuren-Schatten) merken, dann rechnet 2D dasselbe Bild */

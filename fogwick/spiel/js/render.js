@@ -1426,7 +1426,8 @@ function fogPass(cx, cy, Tm, sun, lamp) {
   const g36 = !!window.GRAFIK36, g36r = g36 && G36.teile.rauch, g36l = g36 && G36.teile.rand;   /* 36-GRAFIK */
   for (const p of vparts) if (p.k === 'smoke' && !(g36r && !p.fog)) {
     const [sx, sy] = toScreen(p.x, p.y, p.z), gx = sx / 4 - ox4, gy = sy / 4 - oy4, rr = (p.r + p.t * (p.fog ? 3.5 : 2.2)) / 4, a = Math.sin(Math.PI * p.t / p.life) * (p.fog ? 0.5 * (p.m || 1) : p.steam ? 0.36 : 0.42) * (1 - F.dark * 0.3);
-    for (let y = Math.max(0, Math.floor(gy - rr)); y <= Math.min(fh - 1, gy + rr); y++) for (let x = Math.max(0, Math.floor(gx - rr)); x <= Math.min(fw - 1, gx + rr); x++) { const ex = x - gx, ey = (y - gy) * 1.2, q = Math.sqrt(ex * ex + ey * ey) / rr; if (q < 1) smk[y * fw + x] += (1 - q * q) * a; }
+    const rx = p.fog ? rr * 1.7 + 1.6 : rr, af = p.fog ? a * (0.95 - 0.83 * F.day) : a;   /* 74-REST: Nebelmaschinen und Friedhof: breiter, flacher Schleier mit weichem Saum statt Klötzchen; am Tag nur ein Hauch */
+    for (let y = Math.max(0, Math.floor(gy - rx)); y <= Math.min(fh - 1, gy + rx); y++) for (let x = Math.max(0, Math.floor(gx - rx)); x <= Math.min(fw - 1, gx + rx); x++) { const ex = x - gx, ey = (y - gy) * (p.fog ? 1.9 : 1.2), q = (ex * ex + ey * ey) / (rx * rx); if (q < 1) smk[y * fw + x] += (p.fog ? (1 - q) * (1 - q) : 1 - q) * af; }
   }
   const S0 = SIM.S, dl = SIM.dayLight(), morning = S0.time > 0.16 && S0.time < 0.42 ? Math.sin((S0.time - 0.16) / 0.26 * Math.PI) : 0;
   const fk = SIM.fogK, fogA = (0.035 + morning * 0.2 + F.dark * 0.16 + F.wet * 0.2) * fk + Math.max(0, fk - 0.55) * 0.3 * Math.max(F.dark, morning); // Herz des Tals lichtet den Nebel
@@ -1635,10 +1636,12 @@ function renderIn(dt) {
   for (const q of spDyn) dyn.push(q);   /* SPORT: Flutlicht-Schein */
   if (window.REPARATUR && REPARATUR.lichter) REPARATUR.lichter(dyn, toScreen, cx, cy, F.dark);
   if (window.WINTERD) WINTERD.lichter(dyn, toScreen, cx, cy, F.dark);   /* 32-WINTER: Rundumlicht + Scheinwerfer des Pflugs */   // REPARATUR R12d: Schein des Rundumlichts
+  const stF = window.NAH && P_FEIN(), ST_ = NAPI.staub; ST_.length = 0;   /* 74-REST */
   for (const p of SIM.parts) {
     if (p.kind === 'num') continue;
     const [sx, sy] = toScreen(p.x, p.y - 3, p.z), vx = Math.round(sx - cx), vy = Math.round(sy - cy); if (vx < 1 || vy < 1 || vx >= VW - 1 || vy >= VH - 1) continue;
     const o = vy * VW + vx, a = 1 - p.t / p.life;
+    if (stF && p.kind !== 'coin') { if (p.kind === 'dust') { const c = p.col === 's' ? [0.82, 0.86, 0.92] : p.col === 'w' ? [0.35, 0.45, 0.55] : [0.32, 0.24, 0.16], l = ar + sun[0] * 0.6 + lamp * 0.2; if (((p.x * 7.3 + p.y * 3.1) | 0) % 2) ST_.push(sx - cx, sy - cy, c[0] * l, c[1] * l, c[2] * l, a * 0.8); } else if (p.kind === 'spark') { const c = HX(p.col); ST_.push(sx - cx, sy - cy, c[0] * 2.5, c[1] * 2.5, c[2] * 2.5, a); } continue; }   /* 74-REST: in der feinen Ebene kleine Körnchen statt ganzer Spielpunkte, halb so viele (js/nahdetail.js, staubFein) */
     if (p.kind === 'dust') { const c = p.col === 's' ? [0.82, 0.86, 0.92] /* 32-WINTER: Schnee-/Salzstaub */ : p.col === 'w' ? [0.35, 0.45, 0.55] : [0.32, 0.24, 0.16], l = ar + sun[0] * 0.6 + lamp * 0.2; fR[o] = fR[o] * (1 - a) + c[0] * l * a; fG[o] = fG[o] * (1 - a) + c[1] * l * a; fB[o] = fB[o] * (1 - a) + c[2] * l * a; }
     else if (p.kind === 'coin') { for (const d of [0, 1, VW, VW + 1]) { fR[o + d] = 1.6; fG[o + d] = 1.1; fB[o + d] = 0.25; } fR[o] = 3; fG[o] = 2.6; fB[o] = 1.4; }
     else if (p.kind === 'spark') { const c = HX(p.col); fR[o] += c[0] * 2.5 * a; fG[o] += c[1] * 2.5 * a; fB[o] += c[2] * 2.5 * a; }
@@ -1651,7 +1654,7 @@ function renderIn(dt) {
   }
   for (const p of vparts) if (p.k === 'fly') {
     const [sx, sy] = toScreen(p.x, p.y, p.z), vx = Math.round(sx - cx), vy = Math.round(sy - cy); if (vx < 1 || vy < 1 || vx >= VW - 1 || vy >= VH - 1) continue;
-    const b = Math.max(0, Math.sin(p.t * 2.6 + p.ph)) * F.dark * Math.min(1, (p.life - p.t)); if (b < 0.05) continue; const o = vy * VW + vx;
+    const b = Math.max(0, Math.sin(p.t * 2.6 + p.ph)) * F.dark * Math.min(1, (p.life - p.t)); if (b < 0.05) continue; if (stF) { const X = sx - cx, Y = sy - cy; ST_.push(X, Y, 1.6, 2.2, 0.5, Math.min(1, b)); for (const [d, e] of [[-0.5, 0], [0.5, 0], [0, -0.5], [0, 0.5]]) ST_.push(X + d, Y + e, 0.7, 1, 0.2, b * 0.4); continue; }   /* 74-REST: Glühwürmchen fein */ const o = vy * VW + vx;
     fR[o] += 1.6 * b; fG[o] += 2.2 * b; fB[o] += 0.5 * b; for (const d of [-1, 1, -VW, VW]) { fR[o + d] += 0.35 * b; fG[o + d] += 0.5 * b; fB[o + d] += 0.1 * b; }
   }
   const wl = SIM.wilma; if (wl) { const [sx, sy] = toScreen(wl.x, wl.y - 3, 0); const fl = 0.75 + 0.25 * Math.sin(wl.ph * 9) * Math.sin(wl.ph * 3.1), born = wl.a < 1 && !wl.gone ? 1 + (1 - wl.a) * 1.6 : 1; dyn.push([Math.round(sx - cx), Math.round(sy - cy), 30 * born, [0.55, 0.8, 1.2], 0.55 * wl.a * fl * born]); }   // flackerndes Glühen, beim Erscheinen größer
@@ -1994,7 +1997,8 @@ function overlays(cx, cy) {
 
 // NAH: was js/nahdetail.js vom Bild braucht (nur lesen). overlay(g) zeichnet die Anzeigen (Schilder, Markierungen, Blasen) noch einmal auf die Nah-Leinwand.
 const gAtK = (X, Y, sx, sy, K) => { if (!(K > (NEU ? 1 : 2))) return gAt(X, Y, sx, sy); const tx = Math.floor(X / 16), ty = Math.floor(Y / 16); if (tx >= 0 && ty >= 0 && tx < MW && ty < MH) { const z = FLB[ty * MW + tx]; if (z) { const g = z.k === 'sport' && window.SPART ? SPART.boden(X, Y, sx, sy, z) : FLART.boden(X, Y, sx, sy, z); if (g) return A.bodenKorn(g, sx, sy); } } return A.groundK(X, Y, sx, sy, terrF, K); };   /* 34-FEIN: 4-fach feiner Boden */
-const NAPI = { ground: gAtK, figLicht, tiefGrund, /* 49-TIEFE */ W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, SPC, DEP, SKY, SUNB, SF, SF8: SF ? new Uint8Array(SF.buffer) : null, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get spg() { return SPG; }, get bakeV() { return bakeVer; }, get swb() { return SBf; }, get swz() { return SZ; }, /* 36-GRAFIK */ get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.floor(cam.x), Math.floor(cam.y)); } finally { ctx = c0; } } };
+const P_FEIN = () => FOTOR ? !!NAPI.rec : NAH.alpha >= 1;
+const NAPI = { staub: [] /* 74-REST */, ground: gAtK, figLicht, tiefGrund, /* 49-TIEFE */ W, H, OX, OY, MW, MH, LSC, ESC, cam, cvs, ALB, NRM, EMI, KIND, SPC, DEP, SKY, SUNB, SF, SF8: SF ? new Uint8Array(SF.buffer) : null, LD, WS, ALIN, TM, BAY, SNW, SNA, /* 28-WINTER */ get VW() { return VW; }, get VH() { return VH; }, get SCALE() { return SCALE; }, get zMin() { return zMin; }, get zMin1() { return zMin1; }, get vor() { return VOR.n ? VOR : null; }, /* 34-HD */ get ZMAX() { return ZMAX; }, get F() { return F; }, get fR() { return fR; }, get fG() { return fG; }, get fB() { return fB; }, get NOF() { return NOF; }, get fogD() { return fogD; }, get spg() { return SPG; }, get bakeV() { return bakeVer; }, get swb() { return SBf; }, get swz() { return SZ; }, /* 36-GRAFIK */ get fw() { return fw; }, get fh() { return fh; }, get bloom() { return bloomImg; }, get inst() { return inst; }, get busy() { return !!(ghost || tool); }, set rec(v) { NAHQ = v; }, overlay(g) { const c0 = ctx; ctx = g; try { overlays(Math.floor(cam.x), Math.floor(cam.y)); } finally { ctx = c0; } } };
 // ---------- Hauptschleife ----------
 // PRUEF26: Bildschleife läuft auch nach einem Fehler weiter
 function frame(ts) { try { frameIn(ts); } catch (e) { if (!frame.w) { frame.w = 1; console.error('frame', e); } } requestAnimationFrame(frame); }
