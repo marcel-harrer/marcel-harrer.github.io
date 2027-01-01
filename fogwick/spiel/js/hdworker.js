@@ -43,6 +43,7 @@ try { importScripts('art-gross32c.js' + q); } catch (e) { /* 32-GROSS3: Abfüllw
 try { importScripts('art-neu32c.js' + q); } catch (e) { /* 32-NEU: Landhandel, Süßwaren, Modeladen, Spielwaren auch im Bau-Thread */ }
 try { importScripts('art-fein73e.js' + q); } catch (e) { /* 73-FEIN Paket 4: Landhandel, Foto, Jugendtreff, Disco, Skatepark, BMX, Freibad, Sportplatz (nach art-neu32c.js) */ }
 try { importScripts('art-k3.js' + q, 'art-k3b.js' + q); } catch (e) { /* K3-P3: Kapitel-3-Gebäude und -Orte auch im Bau-Thread (Demo ohne Datei: nichts) */ }
+try { importScripts('art-fein73f.js' + q); } catch (e) { /* 73-FEIN Paket 5: Arzt, Schreinerei, Werkstatt, Videothek, Modeladen, Möbelhaus, Rollschuhhalle, Taxi (nach art-neu32c.js) */ }
 try { importScripts('boote.js' + q); } catch (e) { /* 29-BOOTE: Boot-Modelle (fein) auch im Bau-Thread */ }
 try { importScripts('freiziel.js' + q); } catch (e) { /* 33-ZIEL: Wimpelkette, City-Fahne (fein) auch im Bau-Thread */ }
 for (const f of ['art-moment.js', 'fest-art.js', 'platz-art.js', 'art-hexe.js', 'art-k3c.js', 'reparatur-art.js']) { try { importScripts(f + q); } catch (e) { /* 46-HD, 73-NATUR: Ortsschild, Fest- und Platz-Teile, Hexenhaus, Schäden – kannte der Bau-Thread nicht, sie blieben darum im HD-Bild grob. viertel-art.js NICHT: Namen liegen nur im Hauptprogramm */ } }

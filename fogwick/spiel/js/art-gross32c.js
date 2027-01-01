@@ -86,12 +86,12 @@ reg('abfuellwerk', 7, 4, [66, 70, 78, 84], (m, v, lv) => {
   const wall = (o, u, vv, w, h) => { mKlink(br1, br2, 4805)(o, u, vv); if (vv < 1.5) o.c = mulc(lin('#4a4440'), 0.9 + H2(u, vv, 4806) * 0.1); if (Math.abs(vv - wh + 1.2) < 0.6) o.c = lime; };
   // Abfüllhalle mit Tonnendach (Stehfalz-Blech, Oberlicht-Band im Scheitel), Giebel-Bögen links/rechts mit Rundfenster
   B(m, x0, y0, 0, x1, y1, wh, wall, 0);
-  BARREL(m, x0 - 0.5, x1 + 0.5, y0 - 0.5, y1 + 0.5, wh, rise, (o, X, a) => { const sky = a > 0.42 && a < 0.58 && (X % 8) > 1.2; o.c = sky ? mixc(GLU, GLO, 0.55) : mulc(roof, (X % 1.5) < 0.35 ? 0.8 : 0.98 + (a < 0.3 || a > 0.7 ? -0.04 : 0.04)); o.sp = sky ? 0.9 : 0.45; o.sh = 30; if (sky) o.e = E(P.warm, 0.4); },
+  BARREL(m, x0 - 0.5, x1 + 0.5, y0 - 0.5, y1 + 0.5, wh, rise, (o, X, a) => { const sky = a > 0.42 && a < 0.58 && (X % 8) > 1.2; o.c = sky ? mixc(GLU, GLO, 0.55) : roof; o.sp = 0.9; if (sky) { if ((X % 8) < 1.7 || (X % 8) > 7.5 || a < 0.435 || a > 0.565) { o.c = P.weiss; o.sp = 0.2; return; } } else K.F73.BLECHDACH(o, X, a * (y1 - y0) * 1.2, roof, 4820); o.sh = 30; if (sky) o.e = E(P.warm, 0.4); },
     (o, u, vv, w) => { mKlink(br1, br2, 4807)(o, u, vv + wh); const d = Math.hypot(u - w / 2, vv - rise * 0.45); if (d < 2.6) { o.c = d > 2 ? lime : mixc(GLU, GLO, 0.6); o.sp = d > 2 ? 0.1 : 0.9; if (d <= 2) o.e = E(P.warm, 0.5); } });
   for (const lx of [40, 56]) { CYL(m, lx, (y0 + y1) / 2, 1.6, wh + rise - 0.4, wh + rise + 2.2, (o, u) => { o.c = mulc(P.blech, (Math.floor(u * 2) % 2) ? 0.8 : 1); o.sp = 0.5; }, P.blechD); m.cone(lx, (y0 + y1) / 2, 2.2, 0.3, wh + rise + 2.2, 1.4, o => { o.c = P.blechD; o.sp = 0.5; }); }
   // Bürokopf links vorn (2 Geschosse, Putz, Flachdach) – trägt die Riesenflasche
   { const ow = (o, u, vv, w, h) => { mPutz(lime, 4808)(o, u, vv); if (vv < 1.5) o.c = mulc(br2, 0.9); if (Math.abs(vv - 9.5) < 0.5 || vv > h - 1) o.c = mulc(br1, 0.9); };
-    B(m, x0, oy0, 0, ox1, oy1, oh, ow, 0); FLAT(m, x0, oy0, ox1, oy1, oh, 1.3, rKies(P.kies2, 4809), o => { o.c = ac; o.sp = 0.3; });
+    B(m, x0, oy0, 0, ox1, oy1, oh, ow, 0); FLAT(m, x0, oy0, ox1, oy1, oh, 1.3, (o, u, vv, X, Y) => K.F73.PAPPDACH(o, X, Y, P.kies2, 4809), o => { o.c = ac; o.sp = 0.3; });
     for (const z of [2.5, 11.5]) { if (z > 5) WIN(m, 'y', oy1, x0 + 2, z, 4.5, 5, { fr: ac, lit: 0.5, my: 2.5, sill: lime }); WIN(m, 'y', oy1, x0 + 8.5, z, 4.5, 5, { fr: ac, lit: 0.5, my: 2.5, sill: lime }); WIN(m, 'l', x0, oy0 + 4, z, 5, 5, { fr: ac, lit: 0.45, my: 2.5 }); WIN(m, 'l', x0, oy0 + 12, z, 5, 5, { fr: ac, lit: 0.45, my: 2.5 }); WIN(m, 'x', ox1, y1 + 0.5, z, 1, 5, { fr: ac, lit: 0.4 }); }
     DOOR(m, 'y', oy1, x0 + 2.5, 4, 7.4, { col: ac, fr: lime, glass: 1, mat: ac }); B(m, x0 + 1.5, oy1, 7.8, x0 + 7.5, oy1 + 2.4, 8.4, ac, mulc(ac, 1.1)); TCt(m, 'y', oy1 + 2.4, x0 + 0.5, x0 + 8.5, 7.9, 'OFFICE', P.weiss, 0, 1.3);
     TCt(m, 'y', oy1, x0, ox1, oh - 2.4, 'EST. 1921', lime, 0, 1.3); }
@@ -122,7 +122,7 @@ reg('abfuellwerk', 7, 4, [66, 70, 78, 84], (m, v, lv) => {
   if (lv >= 2) { TOP(m, x1, 18, 80, 40, 2, (o, u, vv) => { o.c = mulc(P.beton, 0.92 + H2(u, vv, 4810) * 0.1); if (u > 9.2) o.c = (Math.floor(vv / 1.5) % 2) ? P.gelb : P.anthr; });
     F(m, 'x', 80, 18, 40, 0, 2, o => { o.c = mulc(P.betonD, 0.95); }, 0.2); F(m, 'y', 40, x1, 80, 0, 2, o => { o.c = mulc(P.betonD, 0.9); }, 0.2); F(m, 'b', 18, x1, 80, 0, 2, o => { o.c = mulc(P.betonD, 0.9); }, 0.2);
     for (const py of [19, 29.5, 39]) TUBE(m, [79.4, py, 2], [79.4, py, 11], 0.3, P.anthr, 0.4);
-    { const zf = 11, zb = 12.6; for (let Y = 18; Y <= 40 + 1e-6; Y += m.h5) for (let X = x1; X <= 81 + 1e-6; X += m.h5) { const t = (X - x1) / 11, o = m.reset(); o.c = mulc(ac, (Y % 2) < 0.4 ? 0.82 : 1); o.sp = 0.3; o.bias = 0.3; m.put(X, Y, zb - (zb - zf) * t, 0.14, 0, 1); }
+    { const zf = 11, zb = 12.6; for (let Y = 18; Y <= 40 + 1e-6; Y += m.h5) for (let X = x1; X <= 81 + 1e-6; X += m.h5) { const t = (X - x1) / 11, o = m.reset(); K.F73.BLECHDACH(o, Y, X - x1, ac, 4821); o.bias = 0.3; m.put(X, Y, zb - (zb - zf) * t, 0.14, 0, 1); }
       F(m, 'x', 81, 18, 40, zf - 1, zf, o => { o.c = lime; }, 0.3); }
     for (const ry of [21, 31]) F(m, 'x', x1, ry, ry + 7, 2, 10, (o, u, vv, w, h) => { if (u < 0.5 || u > w - 0.5 || vv > h - 0.5) { o.c = lime; return; } o.c = mulc(P.blech, (vv % 0.8) < 0.3 ? 0.75 : 1); o.sp = 0.4; }, 0.3);
     kisten(m, x1 + 1, 24, 6, 3); kisten(m, x1 + 1, 34, 3, 5); truck(m, 92, 32, lin('#e8e0cc'), ac2, 'FIZZ', ac, 1); }
@@ -137,7 +137,7 @@ reg('abfuellwerk', 7, 4, [66, 70, 78, 84], (m, v, lv) => {
     for (const px of [76, 84]) TUBE(m, [px, 2.8, 0], [px, 2.8, 13], 0.3, P.anthr, 0.3); }
   // Stufe 4: Probierstube vorn rechts (Glas, Markise, Tische), Limo-Automaten, Fahnen, Lichterkette an der Front
   if (lv >= 4) { const px0 = 76, px1 = 98, py0 = 46, py1 = 58, ph = 8.5;
-    B(m, px0, py0, 0, px1, py1, ph, (o, u, vv, w, h, f) => { mPutz(lime, 4814)(o, u, vv); if (vv < 1.2) o.c = mulc(br1, 0.85); if (vv > h - 1.2) o.c = ac; }, 0); FLAT(m, px0, py0, px1, py1, ph, 1, rKies(P.kies2, 4815), o => { o.c = ac; });
+    B(m, px0, py0, 0, px1, py1, ph, (o, u, vv, w, h, f) => { mPutz(lime, 4814)(o, u, vv); if (vv < 1.2) o.c = mulc(br1, 0.85); if (vv > h - 1.2) o.c = ac; }, 0); FLAT(m, px0, py0, px1, py1, ph, 1, (o, u, vv, X, Y) => K.F73.PAPPDACH(o, X, Y, P.kies2, 4815), o => { o.c = ac; });
     WIN(m, 'y', py1, px0 + 1.5, 1.5, 9, 5.5, { fr: ac, lit: 0.9, light: 0.5, mx: 3 }); WIN(m, 'y', py1, px0 + 15, 1.5, 5.5, 5.5, { fr: ac, lit: 0.9, mx: 2.75 }); DOOR(m, 'y', py1, px0 + 11, 3.6, 7, { col: ac, fr: lime, glass: 2, glow: P.warm, mat: ac });
     for (const [f, pl] of [['x', px1], ['l', px0]]) WIN(m, f, pl, py0 + 3, 2, 6, 5, { fr: ac, lit: 0.8, mx: 3 }); WIN(m, 'b', py0, px0 + 4, 2, 6, 4.5, { fr: ac, lit: 0.5 });
     AWN(m, 'y', py1, px0 + 0.5, px1 - 0.5, 7.2, 2.6, 1.2, ac, P.weiss, 2);

@@ -203,7 +203,7 @@ reg('kaufhaus', 6, 4, [86, 88, 100, 112], (m, v, lv) => {
     gTile(lin('#d0c4b0'), lin('#c0b4a0'), 2, 1004)(o, u, vv, X, Y); if (Y > y1 && Y < y1 + 2 && X > ex0 && X < ex1) o.c = mulc(ac, 0.9); });
   const wall = (o, u, vv, w, h, f) => { mKlink(br1, br2, 1005)(o, u, vv); if (vv < 1.5) o.c = mulc(lin('#4a4440'), 0.9 + H2(u, vv, 1006) * 0.1); if (vv > gh - 2.5 && vv < gh) o.c = mulc(lime, 0.95 + H2(u, vv, 1007) * 0.08);
     for (const z of floors) if (vv > z + fh - 0.6 && vv < z + fh) o.c = lime; if (vv > h - 2) o.c = mulc(lime, vv > h - 0.6 ? 1.06 : 0.96); };
-  B(m, x0, y0, 0, x1, y1, wh, wall, 0); FLAT(m, x0, y0, x1, y1, wh, 2, rKies(P.kies2, 1008), o => { o.c = lime; o.sp = 0.15; });
+  B(m, x0, y0, 0, x1, y1, wh, wall, 0); FLAT(m, x0, y0, x1, y1, wh, 2, (o, u, vv, X, Y) => K.F73.PAPPDACH(o, X, Y, P.kies2, 1008), o => { o.c = lime; o.sp = 0.15; });
   // Gesims vorn (springt vor)
   B(m, x0 - 0.5, y1, wh - 1.5, x1 + 0.5, y1 + 1, wh, mulc(lime, 0.92), mulc(lime, 1.08));
   // Pilaster (Kalkstein) zwischen den Feldern
@@ -247,11 +247,11 @@ reg('kaufhaus', 6, 4, [86, 88, 100, 112], (m, v, lv) => {
   // Stufe 3+: Uhrturm an der linken vorderen Ecke
   if (lv >= 3) { const tx0 = x0 - 1, tx1 = x0 + 11, ty0 = y1 - 11, ty1 = y1 + 1, th = wh + 14; B(m, tx0, ty0, 0, tx1, ty1, th, (o, u, vv, w, h, f) => { mKlink(br1, br2, 1013)(o, u, vv); if (vv < 1.5) o.c = mulc(lin('#4a4440'), 0.95); if ((u < 1 || u > w - 1) && vv > 1.5) o.c = mulc(lime, 0.92); if (vv > h - 1.5 || Math.abs(vv - wh) < 0.6) o.c = lime; }, 0);
     for (const [f, pl, a] of [['y', ty1, (tx0 + tx1) / 2], ['l', tx0, (ty0 + ty1) / 2], ['b', ty0, (tx0 + tx1) / 2], ['x', tx1, (ty0 + ty1) / 2]]) { clock(m, f, pl, a, wh + 7, 3.6, ac2); if (f === 'y' || f === 'l') ARCHWIN(m, f, pl, a - 2, gh + 2.5, 4, 7, { fr: lime, lit: 0.7 }); }
-    pyr(m, tx0, ty0, tx1, ty1, th, 9, 0.8, (o, q, a) => { o.c = mulc(lin('#5a9a82'), 0.86 + ((a % 2) < 0.5 ? 0.12 : 0) + q * 0.01); o.sp = 0.5; o.sh = 30; }, lime);
+    pyr(m, tx0, ty0, tx1, ty1, th, 9, 0.8, (o, q, a) => { o.c = mulc(lin('#5a9a82'), (a % 2.5) < 0.5 ? 1.12 : (a % 2.5) < 1 ? 0.7 : 0.88 + q * 0.01); o.sp = 0.5; o.sh = 30; }, lime);
     TUBE(m, [(tx0 + tx1) / 2, (ty0 + ty1) / 2, th + 9], [(tx0 + tx1) / 2, (ty0 + ty1) / 2, th + 13], 0.25, ac2, 0.8); m.ell((tx0 + tx1) / 2, (ty0 + ty1) / 2, th + 13.4, 0.6, 0.6, 0.6, o => { o.c = ac2; o.sp = 0.9; }); }
   // Stufe 4: Imbiss-Anbau „LUNCH“ rechts statt Parkplatz, Lichterketten, Laternen
   if (lv >= 4) { const lx0 = x1, lx1 = 94, ly0 = 22, ly1 = y1, lh = 9; const lw = (o, u, vv, w, h) => { mPutz(lin('#f0e8d8'), 1014)(o, u, vv); if (vv > 1.5 && vv < 2.3) o.c = P.rot; if (vv > h - 1) o.c = P.rot; };
-    B(m, lx0, ly0, 0, lx1, ly1, lh, lw, 0); FLAT(m, lx0, ly0, lx1, ly1, lh, 1, rKies(P.kies, 1015), o => { o.c = P.rot; });
+    B(m, lx0, ly0, 0, lx1, ly1, lh, lw, 0); FLAT(m, lx0, ly0, lx1, ly1, lh, 1, (o, u, vv, X, Y) => K.F73.PAPPDACH(o, X, Y, P.kies, 1015), o => { o.c = P.rot; });
     WIN(m, 'y', ly1, lx0 + 1.5, 2.5, 11, 5.5, { fr: P.chrom, frsp: 0.8, lit: 0.9, light: 0.5, inner: (o, u, vv) => { if (vv < 1.2) { o.c = P.chrom; o.sp = 0.8; return; } if (vv < 2.2 && (u % 2.2) < 1.2) { o.c = P.rot; o.e = E(P.rot, 0.3); return; } o.c = mixc(lin('#f8e8c8'), lin('#e0b880'), vv / 5); o.e = E(P.warm, 0.6); } });
     WIN(m, 'x', lx1, ly0 + 3, 2.5, 14, 5.5, { fr: P.chrom, lit: 0.9, mx: 3.5 }); DOOR(m, 'x', lx1, ly1 - 4, 3.2, 7, { col: P.rot, fr: P.chrom, glass: 2 }); WIN(m, 'b', ly0, lx0 + 3, 3, 4, 3.6, { fr: P.chrom, lit: 0.5 });
     AWN(m, 'y', ly1, lx0 + 1, lx1 - 1, 8.4, 2.4, 1.2, P.rot, P.weiss, 1.5);
