@@ -3388,7 +3388,8 @@ ADD(['cine2', 'cine3', 'cine4'], (m, v, lv, free, hAt) => { const z = (hAt(20, 9
 // --- Supermarkt: Einkaufswagen-Reihe, Neonschild „OPEN“ auf dem Parkplatz, Obstkisten am Eingang ---
 ADD(['mart1', 'mart2', 'mart3', 'mart4'], (m, v, lv, free) => {
   for (let k = 0; k < 3; k++) if (free(6.4 + k * 2.2, 20.4, 8 + k * 2.2, 23)) cart(m, 6.4 + k * 2.2, 20.6);
-  if (free(35, 18.4, 46, 20.4)) { for (const px of [36, 45]) m.tube([px, 19.2, 0], [px, 19.2, 7], 0.35, o => { o.c = P.anthr; }); Q(m, 'y', 19.5, 33, 48, 6.6, 14, (o, u, vv) => { const e = u < 0.5 || u > 14.5 || vv < 0.5 || vv > 6.9; o.c = e ? P.nPink : lin('#1c1c28'); if (e) o.e = E(P.nPink, 1.6); o.bias = 0.3; }); pixText(m, 19.5, 34, 8, textRows('OPEN'), mixc(P.nGruen, [1, 1, 1], 0.4), 2.2); m.light(40, 21, 10, 30, P.nGruen, 0.5, 'neon'); }
+  const sy = [19.2, 18.6, 20.4, 22, 30, 31].find(y => free(35.4, y - 0.5, 36.6, y + 0.5) && free(44.4, y - 0.5, 45.6, y + 0.5));   /* 74-MASS: Schild hängt über den größeren Autos, nur die zwei Pfosten brauchen Platz */
+  if (sy) { for (const px of [36, 45]) m.tube([px, sy, 0], [px, sy, 7], 0.35, o => { o.c = P.anthr; }); Q(m, 'y', sy + 0.3, 33, 48, 6.6, 14, (o, u, vv) => { const e = u < 0.5 || u > 14.5 || vv < 0.5 || vv > 6.9; o.c = e ? P.nPink : lin('#1c1c28'); if (e) o.e = E(P.nPink, 1.6); o.bias = 0.3; }); pixText(m, sy + 0.3, 34, 8, textRows('OPEN'), mixc(P.nGruen, [1, 1, 1], 0.4), 2.2); m.light(40, sy + 1.8, 10, 30, P.nGruen, 0.5, 'neon'); }
   if (free(18, 18.6, 22, 19.4)) crate(m, 18.4, 18.4, 0, 3, 2, 1.6, P.holzH, [P.rot, P.gruen, P.orange]);
 });
 // --- Schule: Fahrradständer mit Rädern, Hüpfkästchen und Ball auf dem Hof, Wippe ---
