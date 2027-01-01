@@ -165,7 +165,7 @@ function truck(m, x, y, ax, neg, typ, bc, night, parked) {
     else if (typ === 0) { put(cabL0 + 0.9, 1.6, 2.9, 0, o => { o.c = P.weiss; }); } }
 }
 // fahrender Wagen: Kachel 1×1, Mitte bei (8, 8) wie der Lieferwagen. v: Bit 0 Achse, Bit 1 Gegenrichtung, Bits 2–3 Typ, Bits 4–5 Rundumlicht, Bit 6 Nacht
-def('dienstwagen', 1, 1, 44, (m, v) => { const ax = v & 1, neg = (v >> 1) & 1, typ = (v >> 2) & 3, bc = (v >> 4) & 3, night = (v >> 6) & 1; if (ax) truck(m, 5.8, 2.7, 1, neg, typ, bc, night); else truck(m, 2.7, 5.8, 0, neg, typ, bc, night); });
+def('dienstwagen', 1, 1, 44, (m, v) => { const ax = v & 1, neg = (v >> 1) & 1, typ = (v >> 2) & 3, bc = (v >> 4) & 3, night = (v >> 6) & 1; if (window.WART && WART.PARK) m = WART.PARK.gross(m, 8, 8, 1.28); /* 74-MASS */ if (ax) truck(m, 5.8, 2.7, 1, neg, typ, bc, night); else truck(m, 2.7, 5.8, 0, neg, typ, bc, night); });
 
 // ====================== Bauhof – Municipal Works Yard (3×2): Geräteschuppen → Works Yard → Bauhof mit Salzsilo → Valley Works ======================
 const BH = [{ wall: () => klinker(P.klinker, P.klinker2, 3101), trim: ORANGE }, { wall: () => klinker(P.klinkerG, P.klinkerG2, 3102), trim: P.zGruen }, { wall: () => putz(P.creme, 3103, P.betonD), trim: ORANGE }, { wall: () => putz(lin('#c9d2c4'), 3104, P.betonD), trim: NAVY }];

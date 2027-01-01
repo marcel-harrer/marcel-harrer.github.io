@@ -31,7 +31,7 @@ const glass = (o, iu, iv, nv, glow, lit, sd) => { let c = iv > nv * 0.55 ? GLAS_
 const wrapAll = (id, fn) => { const old = FN[id]; if (!old) return; def(id, DIM[id][0], DIM[id][1], TOPS[id], (m, v) => { old(m, v); fn(m, v); }); };
 const wrap = (id, fn) => { const old = FN[id]; if (!old) return; def(id, DIM[id][0], DIM[id][1], TOPS[id], (m, v) => { old(m, v); if (m.K > 1) fn(m, v); }); };
 // 80er-Auto (Länge entlang Y, Heck nach vorne): Seitenwand mit Türfuge, Griff, Stoßstangen, Fenster mit Säulen; Heck mit Rücklichtern und Kennzeichen
-function carHD(m, x, y, col, stripe) {
+function carHD(m, x, y, col, stripe) { if (window.WART && WART.PARK) return;   /* 74-MASS: das Auto der Fahrzeug-Familie ist selbst fein */
   const wheelAt = (iu, iv) => Math.hypot(iu - 3.2, iv) < 2.4 || Math.hypot(iu - 10.8, iv) < 2.4;
   face(m, 'x', x + 3.45, y, 1, 7, 1.5, 0.45, (o, iu, iv, nu) => { if (wheelAt(iu, iv)) { o.skip = true; return; }
     if (iu === 0 || iu === nu) { o.c = iv === 1 ? P.chrom : mulc(col, 0.7); o.sp = 0.7; return; }
@@ -110,7 +110,7 @@ for (let lv = 1; lv <= 4; lv++) wrap('taxi' + lv, (m, v) => { const o = { x0: lv
     else if (iu < 17) { if (iv >= 5 && iv <= 7 && iu >= 11 && iu <= 15) { q.c = lin('#6a4a30'); q.e = E(P.warm, 0.3); if (iv === 6 && iu % 2 === 0) { q.c = P.gold; q.sp = 0.9; } } if (iv <= 2 && iu >= 11 && iu <= 15) { q.c = iv === 2 ? mulc(P.zGruen, 1.2) : P.zGruen; q.e = E(P.warm, 0.2); } }
     else { const tr = mrows('24'), ty = 7 - iv, tx = iu - 19; if (iv >= 2 && iv <= 8 && iu >= 18 && iu <= 25) { const on = ty >= 0 && ty < 5 && tr[ty][tx] === '#'; q.c = on ? P.schwarz : P.gelb; q.e = on ? null : E(P.nGelb, 0.6); q.sp = 0.1; } } });
   sideWin(m, o, P.anthr, (q, x, y) => { glass(q, x, y, 8, P.warm, 0.7, 6); if (y >= 5 && x >= 1 && x <= 9) { q.c = y === 6 && x % 2 ? P.schwarz : P.gelb; q.e = E(P.nGelb, 0.5); } if (y <= 1 && x >= 2 && x <= 8) { q.c = mulc(P.braun, y ? 1.1 : 0.85); q.e = E(P.warm, 0.25); } });
-  const n = [1, 2, 2, 3][lv - 1]; for (let k = 0; k < n; k++) { const px = 22 - k * 6.4, py = 20.4; carHD(m, px, py, P.gelb, P.anthr);
+  const n = [1, 2, 2, 3][lv - 1]; for (let k = 0; k < n; k++) { const px = 22 - k * 6.4, py = 20.4; carHD(m, px, py, P.gelb, P.anthr); if (window.WART && WART.PARK) continue;   /* 74-MASS */
     face(m, 'x', px + 3.5, py + 0.5, 2, 6, 0, 0.5, (q, iu) => { q.c = iu % 2 ? P.anthr : P.weiss; });
     bmp(m, 'y', py + 4.26, px + 1, 4.5, ['KKK', 'YYY'], { K: P.anthr, Y: lit(lin('#fff3a0'), 1.8) }, 0.5); }
   if (lv >= 2) roofAC(m, o.x0 + 3, o.y0 + 2.5, o.x0 + 7, o.y0 + 5.5, o.wh + 0.2);

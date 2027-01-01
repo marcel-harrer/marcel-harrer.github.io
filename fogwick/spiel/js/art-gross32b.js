@@ -231,7 +231,8 @@ reg('viehmarkt', 6, 5, [64, 66, 68, 72], (m, v, lv) => {
   m.light(xm, y1 + 6, 8, 50, P.warm, 0.7, 'lamp'); m.door = [xm / 16, (y1 + 1) / 16];
 });
 // Pritschenwagen entlang Y (für die Viehhalle)
-function pickup0(m, x, y, col) { const L = 8.2, Wd = 3.8; B(m, x, y, 0.9, x + Wd, y + L, 2.8, (o, u, vv, w, h, f) => { o.c = mulc(col, vv > 1.3 ? 1.06 : 0.9); o.sp = 0.5; o.sh = 30; if ((f === 'y' || f === 'b') && vv > 0.9 && vv < 1.5 && (u < 0.9 || u > w - 0.9)) { o.c = f === 'y' ? P.nGelb : P.nRot; o.e = E(o.c, 0.8); } }, (o, u, vv) => { o.c = vv < 4.4 ? mulc(lin('#3a3430'), 1) : mulc(col, 1.1); });
+function pickup0(m, x, y, col) { const PK = window.WART && WART.PARK; if (PK) return PK.auto(m, x, y, col, 'y', 1, { form: 2 });   /* 74-MASS */
+  const L = 8.2, Wd = 3.8; B(m, x, y, 0.9, x + Wd, y + L, 2.8, (o, u, vv, w, h, f) => { o.c = mulc(col, vv > 1.3 ? 1.06 : 0.9); o.sp = 0.5; o.sh = 30; if ((f === 'y' || f === 'b') && vv > 0.9 && vv < 1.5 && (u < 0.9 || u > w - 0.9)) { o.c = f === 'y' ? P.nGelb : P.nRot; o.e = E(o.c, 0.8); } }, (o, u, vv) => { o.c = vv < 4.4 ? mulc(lin('#3a3430'), 1) : mulc(col, 1.1); });
   B(m, x + 0.3, y + 4.6, 2.8, x + Wd - 0.3, y + 7.4, 4.8, (o, u, vv, w, h, f) => { o.c = (f === 'y' || f === 'b' || u > 0.5 && u < w - 0.5) && vv > 0.4 ? mixc(GLU, GLO, vv / h) : col; o.sp = 0.8; }, mulc(col, 1.12));
   for (const wy of [1.6, 6.6]) for (const wx of [x - 0.1, x + Wd - 0.5]) B(m, wx, y + wy - 1, 0, wx + 0.6, y + wy + 1, 2, TYRE, TYRE); heu(m, x + 0.4, y + 0.6, 'y'); }
 
