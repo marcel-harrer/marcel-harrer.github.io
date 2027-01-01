@@ -75,4 +75,12 @@ function malTier(prop) { return (s, base, d, ph, o, H) => { const [c, hell, dk] 
   else { p(-2, -4, dk); p(2, -4, dk); p(-2, -5, c); p(2, -5, c); p(0, -2, '#3a2010'); p(-1, -2, hell); p(1, -2, hell); }
   if (!fr) H.blit(s, base, 0, 0); }; }
 for (const k in TIER) A.ext(k, [6, 3, 6, 3], 1, malTier(k));
+/* 75-LEBEN: Sitzen und Liegen auf den Plätzen (js/platz-leben.js); Füße der Figur = Sitzfläche. pball = nur der Ball, ohne Figur */
+function sitzen(s, base, d, H, lang) {
+  const f = H.FW[d], sd = H.SD[d], fr = H.front(d), hgt = base.ay - H.topOf(base), legC = H.sampleC(base, 0, -4), shoe = H.sampleC(base, 1, -1), o = { u: fr ? 0 : 1 };
+  const beine = () => { for (const q of [-1, 1]) for (const e of [0, 0.5]) { const a = [sd[0] * q * 1.2, sd[1] * q * 1.2 - 0.5 + e], k = [a[0] + f[0] * (lang ? 5 : 2.6), a[1] + f[1] * (lang ? 5 : 2.6)]; H.line(s, a[0], a[1], k[0], k[1], legC, o); if (!lang) H.line(s, k[0], k[1], k[0], k[1] + 2.4, legC, o); H.px(s, k[0], k[1] + (lang ? -0.4 : 2.9), shoe, o); } };
+  if (!fr) beine(); H.blitTop(s, base, Math.round(hgt * 0.74), lang ? Math.round(-f[1] * 1.5) : 0, null, lang ? -f[0] * 1.5 : 0); if (fr) beine(); }
+A.ext('sitz', [4, 0, 4, 5], 1, (s, base, d, ph, o, H) => sitzen(s, base, d, H, 0));
+A.ext('liege', [7, 2, 7, 5], 1, (s, base, d, ph, o, H) => sitzen(s, base, d, H, 1));
+A.ext('pball', [0, 0, 0, 1], 2, (s, base, d, ph, o, H) => H.ell(s, 0, -1.5, 2, 2, (x, y) => (ph ? (x === 0 && y === 0) || (Math.abs(x) === 2 && y === 0) : Math.abs(x) === 1 && Math.abs(y) === 1) ? '#26262a' : '#f4f4f0', { sp: 0.3 }));
 })();
