@@ -1117,7 +1117,7 @@ function ovWork(budget, O = OV) {
   if (O.y === 0) { if (O.ready && O.sig === sig && performance.now() - O.t < 5000) return; O.sig = sig; O.dkB = F.dark; }   /* 28-FLACKERN: dkB */
   const t0 = performance.now(), f = O.f, ow = O.ow, oh = O.oh, D = O.d, amb = F.amb, sun = F.sun, ar = amb[0], ag = amb[1], ab = amb[2], sr = sun[0] / 255, sg = sun[1] / 255, sb = sun[2] / 255, il = F.lamp / LSC, ie = F.emiK / ESC, ex = F.exp;
   const lc = mix3(LOCKN, LOCKD, F.day), lr0 = lc[0] * 0.9, lg0 = lc[1] * 0.9, lb0 = lc[2] * 0.9, osl = Math.round((F.snowL || 0) * 21.25);   // 28-WINTER: osl
-  const xs = 0, xe = ow, ye = oh, lw = lichtWerte();
+  const xs = 0, xe = ow, ye = oh, lw = lichtWerte(), bth = 2.4 + F.day * 3.5, wrm = nachtLicht() > 1 ? 1 + F.dark * 0.11 : 1, BD = O.bi ? O.bi.data : (O.bi = new ImageData(FW4, FH4)).data; if (O.y === 0) BD.fill(0);   /* 74-WEIT: BD = Lampenschein wie nah (ein Punkt je 4 × 4 Welt-Punkte) */
   const g36R = !!(window.GRAFIK36 && G36.teile.rand); if (g36R) G36.randInit({ LKM, FW4, FH4, W, H });   /* 36-GRAFIK */
   while (O.y < ye && (performance.now() - t0 < budget)) {
     const y = O.y++, py = Math.min(H - 1, y * f), rowL = Math.floor(py / 4) * FW4;
@@ -1125,7 +1125,7 @@ function ovWork(budget, O = OV) {
       const px = Math.min(W - 1, x * f), i = py * W + px, k = KIND[i], o = y * ow + x;
       if (!k) { let r = 0, g = 0, b = 0, da = 0; if (rohBoden(px, py, F)) { da = 1; r = ROHC[0]; g = ROHC[1]; b = ROHC[2]; }   /* 48-FEHLER: Kartenrand wie nah (Nebelbänke mit Hügeln), ungebackener Boden schlicht */
         if (g36R) { const q = G36.rand(i, px, py, da); if (q) { r += (G36.rc[0] - r) * q; g += (G36.rc[1] - g) * q; b += (G36.rc[2] - b) * q; da = 1; } }
-        if (!da) { D[o] = 0; continue; } const T3 = v => TM[Math.max(0, Math.min(8191, (v * ex * 1024) | 0))] | 0; D[o] = 0xff000000 | (T3(b) << 16) | (T3(g) << 8) | T3(r); continue; }
+        if (!da) { D[o] = 0; continue; } const T3 = v => TM[Math.max(0, Math.min(8191, (v * ex * 1024) | 0))] | 0; D[o] = 0xff000000 | (T3(b * (1 + F.dark * 0.05)) << 16) | (T3(g) << 8) | T3(r); continue; }
       const j = i * 3, sky = SKY[i] * (1 / 255), sd = SUNB[i];
       let a0 = ALIN[ALB[j]], a1 = ALIN[ALB[j + 1]], a2 = ALIN[ALB[j + 2]]; if (osl) { const th = SNW[i]; if (th && th < osl) { let q = (osl - th) * 0.035; if (q > 1) q = 1; const v = th > 211 ? 0.42 : 0.95; if (th > 211) q *= 0.5; a0 += (SNA[0] * v - a0) * q; a1 += (SNA[1] * v - a1) * q; a2 += (SNA[2] * v * 1.03 - a2) * q; } }   // 28-WINTER: Schnee auch in der Übersicht
       let r = a0 * (ar * sky + sr * sd + LD[j] * il) + LS[j] * il, g = a1 * (ag * sky + sg * sd + LD[j + 1] * il) + LS[j + 1] * il, b = a2 * (ab * sky + sb * sd + LD[j + 2] * il) + LS[j + 2] * il;
@@ -1133,11 +1133,13 @@ function ovWork(budget, O = OV) {
       if (k === 3) { const q = WETB[i] * (0.4 / 255); r = r * 0.82 + lw[8] * q; g = g * 0.82 + lw[9] * q; b = b * 0.82 + lw[10] * q; }   /* 49-FERN: Wasser spiegelt den Himmel wie nah */
       if (g36R) { const q = G36.rand(i, px, py, k); if (q) { r += (G36.rc[0] - r) * q; g += (G36.rc[1] - g) * q; b += (G36.rc[2] - b) * q; } }   /* 36-GRAFIK: Kartenrand auch in der Übersicht */
       let lk = g36R ? 0 : LKM[rowL + Math.floor(px / 4)]; if (lk > 0.01) { if (lk < 0.99) { const X = py - OY + (px - OX) / 2, Y = py - OY - (px - OX) / 2; lk = clamp(lk + (vnoise(X * 0.035, Y * 0.04, 43) - 0.5) * 2.4 * lk * (1 - lk), 0, 1); }   /* NEBELRAND: wolkiger Rand */ const q = Math.min(1, lk) * 0.7;   /* Übersicht: Land unter dem Nebel bleibt erahnbar – Grenze zu den Wolken sichtbar */ r += (lr0 - r) * q; g += (lg0 - g) * q; b += (lb0 - b) * q; }
-      let ri = (r * ex * 1024) | 0, gi = (g * ex * 1024) | 0, bi = (b * ex * 1024) | 0; if (ri > 8191) ri = 8191; if (gi > 8191) gi = 8191; if (bi > 8191) bi = 8191; if (ri < 0) ri = 0; if (gi < 0) gi = 0; if (bi < 0) bi = 0;
+      { const gr = (r + g + b) / 3; r = Math.max(0, gr + (r - gr) * 1.025) * wrm; g = Math.max(0, gr + (g - gr) * 1.025); b = Math.max(0, gr + (b - gr) * 1.025); }   /* 74-WEIT: beim Verkleinern mischen sich Nachbarpunkte grauer – gemessen ausgeglichen; wrm = warme Fenster der feinen Ebene in der Nacht */
+      { const l = (r + g + b) * ex; if (l > bth) { const q = Math.min(1, (l - bth) * 0.35) * 49.5 * ex, m = (rowL + (px >> 2)) * 4, z = g * q; if (z >= BD[m + 1]) { BD[m] = Math.min(255, r * q); BD[m + 1] = Math.min(255, z); BD[m + 2] = Math.min(255, b * q); BD[m + 3] = 255; } } }
+      let ri = (r * ex * 1024) | 0, gi = (g * ex * 1024) | 0, bi = (b * (1 + F.dark * 0.05) * ex * 1024) | 0; if (ri > 8191) ri = 8191; if (gi > 8191) gi = 8191; if (bi > 8191) bi = 8191; if (ri < 0) ri = 0; if (gi < 0) gi = 0; if (bi < 0) bi = 0;
       D[o] = 0xff000000 | ((TM[bi] | 0) << 16) | ((TM[gi] | 0) << 8) | (TM[ri] | 0);
     }
   }
-  if (O.y >= ye) { O.x.putImageData(O.img, 0, 0); O.y = 0; O.ready = true; O.t = performance.now(); O.n = (O.n || 0) + 1; O.dk = O.dkB; }   /* 28-FLACKERN: Helligkeit, mit der dieses Zwischenbild gebacken ist */
+  if (O.y >= ye) { O.x.putImageData(O.img, 0, 0); if (!O.bc) O.bc = A.cv(FW4, FH4); O.bc.getContext('2d').putImageData(O.bi, 0, 0); O.y = 0; O.ready = true; O.t = performance.now(); O.n = (O.n || 0) + 1; O.dk = O.dkB; }   /* 28-FLACKERN: Helligkeit, mit der dieses Zwischenbild gebacken ist */
 }
 // 28-FLACKERN: Zwischenbild mit ganz anderem Licht (z. B. am Tag gebacken, jetzt Nacht) nie zeigen – sofort fertig backen statt kurz Tageslicht aufblitzen zu lassen
 function ovFresh(O) { if (O.ready && O.dk != null && Math.abs(O.dk - F.dark) > 0.08) { for (let i = 0; i < 3 && Math.abs(O.dk - F.dark) > 0.08; i++) ovWork(250, O); } }
@@ -1148,16 +1150,26 @@ function cloudTex() {   // weiche, kachelbare Wolken (einmal erzeugt)
   return CLD = c;
 }
 let CLV = null;
+/* 74-WEIT: Ist nah die feine Ebene an, leuchten dort nachts die vielen einzelnen Fenster stärker als im normalen Bild (gemessen +6 % Rot) – der Schein der Übersichten gleicht das aus */
+const nachtLicht = weit => 1 + F.dark * (weit ? 0.95 : 0.6) * (window.NAH && NAH.zTeiler && NAH.zTeiler(zMin + 0.001) > 1 ? 1 : 0);
+/* 74-WEIT: Dunst wie nah als EIN Mittelwert [Rot, Grün, Blau, Deckung] aus einer kleinen Probe in der Bildmitte – für die weite Stufe und die Wolken außerhalb des Weltbildes */
+const DUM = { t: -1e9, v: null, f: null, s: null }; function dunstMittel() { const t = performance.now(); if (DUM.v && t - DUM.t < 1500) return DUM.v; DUM.t = t; const w = 48, h = 28, n = w * h; if (!DUM.f) { DUM.f = new Float32Array(n * 4); DUM.s = new Float32Array(n); }
+  const a = [fw, fh, fogD, smk]; fw = w; fh = h; fogD = DUM.f; smk = DUM.s; try { fogPass(clamp(Math.floor(cam.x + innerWidth / SCALE / 2) - w * 2, 0, W - w * 4) & ~3, clamp(Math.floor(cam.y + innerHeight / SCALE / 2) - h * 2, 0, H - h * 4) & ~3, SIM.clockT, F.sun, F.lamp); } finally { [fw, fh, fogD, smk] = a; }
+  const D = DUM.f, q = F.exp * 1024, tn = v => TM[clamp((v * q) | 0, 0, 8191)]; let A0 = 0, r = 0, g = 0, b = 0; for (let k = 0; k < n * 4; k += 4) { const d = D[k]; A0 += d; r += tn(D[k + 1]) * d; g += tn(D[k + 2]) * d; b += tn(D[k + 3]) * d; } const e = Math.max(1e-6, A0); return DUM.v = [r / e, g / e, b / e, A0 / n]; }
 function drawClouds(sw, sh, tk) {   // Wolken außerhalb der Karte, weicher Übergang am Rand; leicht bewegt
   const q = 4, w = Math.ceil(sw / q), h = Math.ceil(sh / q); if (!CLV || CLV.width !== w || CLV.height !== h) { CLV = A.cv(w, h); }
   const x = CLV.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h);
-  const day = F ? F.day : 1, tp = window.GRAFIK36 && G36.teile.rand && F ? G36.sw.tp : null, tn = v => TM[Math.max(0, Math.min(8191, (v * F.exp * 1024) | 0))] | 0, base = tp ? 'rgba(' + tn(tp[0]) + ',' + tn(tp[1]) + ',' + tn(tp[2]) + ',' : day > 0.5 ? 'rgba(226,232,238,' : 'rgba(70,82,104,';   /* 49-FERN: gleiche Farbe wie der gezeichnete Kartenrand, kein heller Streifen am Abend */
-  x.fillStyle = base + (tp ? '1)' : '0.55)'); x.fillRect(0, 0, w, h);
-  const pat = x.createPattern(cloudTex(), 'repeat'); x.save(); x.translate((tk * 3) % 128, (tk * 1.3) % 128); x.fillStyle = pat; x.globalAlpha = tp ? 0.08 + day * 0.22 : day > 0.5 ? 0.9 : 0.45; x.fillRect(-128, -128, w + 256, h + 256); x.restore();
+  const day = F ? F.day : 1, tp = window.GRAFIK36 && G36.teile.rand && F ? G36.sw.tp : null, tn = v => TM[Math.max(0, Math.min(8191, (v * F.exp * 1024) | 0))] | 0, du = tp ? dunstMittel() : null, td = k => Math.round(tn(tp[k] * (k === 2 ? 1 + F.dark * 0.05 : 1)) * (1 - du[3]) + du[k] * du[3]), base = tp ? 'rgba(' + td(0) + ',' + td(1) + ',' + td(2) + ',' : day > 0.5 ? 'rgba(226,232,238,' : 'rgba(70,82,104,';   /* 49-FERN: gleiche Farbe wie der gezeichnete Kartenrand, kein heller Streifen am Abend */
+  const wolk = () => { const pat = x.createPattern(cloudTex(), 'repeat'); x.save(); x.translate((tk * 3) % 128, (tk * 1.3) % 128); x.fillStyle = pat; x.globalAlpha = tp ? 0.08 + day * 0.22 : day > 0.5 ? 0.9 : 0.45; x.fillRect(-128, -128, w + 256, h + 256); x.restore(); };
+  if (tp) {   /* 74-WEIT: Außerhalb des Weltbildes liegt genau der Nebelton, in den der gezeichnete Rand ausläuft; die Wolken darüber beginnen erst dahinter und werden nach außen langsam dichter */
+    const k = SCALE / q, r = m => [(-cam.x - m) * k, (-cam.y - m) * k, (W + 2 * m) * k, (H + 2 * m) * k]; wolk(); x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; const n = 14;
+    for (let i = n; i >= 0; i--) { const m = 420 * i / n, [a, b, c, e] = r(m), R = m * k; x.globalAlpha = i ? 0.24 : 1; x.beginPath(); if (x.roundRect) x.roundRect(a, b, c, e, R); else x.rect(a, b, c, e); x.fill(); }
+    x.globalAlpha = 1; x.globalCompositeOperation = 'destination-over'; x.fillStyle = base + '1)'; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 6; i++) { const [a, b, c, e] = r(-10 / SCALE - i * 14); x.globalAlpha = i < 5 ? 0.38 : 1; x.fillRect(a, b, c, e); } x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; }
+  else { x.fillStyle = base + '0.55)'; x.fillRect(0, 0, w, h); wolk();
   // Karte freischneiden (Raute), Rand weich in 5 Stufen
-  const P = (window.GRAFIK36 && G36.teile.rand ? [[0, 0], [W, 0], [W, H], [0, H]] : [[0, 0], [MW * 16, 0], [MW * 16, MH * 16], [0, MH * 16]].map(([a, b]) => toScreen(a, b, 0))).map(([sx, sy]) => { /* 48-FEHLER: der Rand der Karte ist gezeichnet, Wolken erst außerhalb des Bildes */ return [(sx - cam.x) * SCALE / q, (sy - cam.y) * SCALE / q]; }), cxm = (P[0][0] + P[2][0]) / 2, cym = (P[0][1] + P[2][1]) / 2;
+  const P = [[0, 0], [MW * 16, 0], [MW * 16, MH * 16], [0, MH * 16]].map(([a, b]) => toScreen(a, b, 0)).map(([sx, sy]) => [(sx - cam.x) * SCALE / q, (sy - cam.y) * SCALE / q]), cxm = (P[0][0] + P[2][0]) / 2, cym = (P[0][1] + P[2][1]) / 2;
   x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000';   /* 49-FERN: vorher mit halb durchsichtiger Farbe geschnitten – über der ganzen Stadt blieb ein weißer Schleier */
-  for (let k = 0; k < 5; k++) { const sc = 1.02 - k * 0.035; x.globalAlpha = k === 4 ? 1 : 0.3; x.beginPath(); P.forEach(([a, b], i) => { const X = cxm + (a - cxm) * sc, Y = cym + (b - cym) * sc; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.closePath(); x.fill(); }
+  for (let k = 0; k < 5; k++) { const sc = 1.02 - k * 0.035; x.globalAlpha = k === 4 ? 1 : 0.3; x.beginPath(); P.forEach(([a, b], i) => { const X = cxm + (a - cxm) * sc, Y = cym + (b - cym) * sc; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.closePath(); x.fill(); } }
   x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
   ctx.imageSmoothingEnabled = true; ctx.drawImage(CLV, 0, 0, w, h, 0, 0, w * q, h * q);
 }
@@ -1235,7 +1247,7 @@ function miWork(ms) {
     const FR0 = MI.fr, FG0 = MI.fg, FB0 = MI.fb, D = MI.i32, BD = j.b.bi.data, bw = j.b.bi.width, x0 = r[0], y0 = j.y; mitBild(w, h, FR0, FG0, FB0, NOF, () => worldPass(x0, y0, j.Tm, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], [0, 0, w, h]));
     for (let y = 0, o = 0; y < h; y++) { const dy = ((y0 + y) & 3) << 2, br = (((y0 + y) >> 2) - (j.R[1] >> 2)) * bw - (j.R[0] >> 2), wr = (y0 + y) * W + x0;
       for (let x = 0; x < w; x++, o++) { let q = FR0[o], g = FG0[o], b = FB0[o]; if (gz) { const sq = SPG[wr + x]; if (sq) { const st = gz.s[sq & 15]; if (st) { const c = (sq >> 4) * 3; q += gz.p[c] * st; g += gz.p[c + 1] * st; b += gz.p[c + 2] * st; } } }
-        if (bl) { const l = q + g + b; if (l > bth) { const k = Math.min(1, (l - bth) * 0.35) * 49.5, i = (br + ((x0 + x) >> 2)) * 4, z = g * k; if (z >= BD[i + 1]) { BD[i] = Math.min(255, q * k); BD[i + 1] = Math.min(255, z); BD[i + 2] = Math.min(255, b * k); BD[i + 3] = 255; } } }
+        if (bl) { const l = (q + g + b) * F.exp; if (l > bth) { const k = Math.min(1, (l - bth) * 0.35) * 49.5 * F.exp /* 74-WEIT: Belichtung wie nah */, i = (br + ((x0 + x) >> 2)) * 4, z = g * k; if (z >= BD[i + 1]) { BD[i] = Math.min(255, q * k); BD[i + 1] = Math.min(255, z); BD[i + 2] = Math.min(255, b * k); BD[i + 3] = 255; } } }
         let ri = (q * ex) | 0, gi = (g * ex) | 0, bi = (b * bn * ex) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi > 8191) bi = 8191; else if (bi < 0) bi = 0; const dO = (dy | ((x0 + x) & 3)) << 13; D[o] = 0xff000000 | (TMD[dO + bi] << 16) | (TMD[dO + gi] << 8) | TMD[dO + ri]; } }
     j.b.x.putImageData(MI.im, x0 - j.R[0], y0 - j.R[1], 0, 0, w, h); j.y += h; if (performance.now() - t0 > ms) break; }
   if (j.k >= j.L.length) { const b = j.b; b.bc.width = b.bi.width; b.bc.height = b.bi.height; b.bx.putImageData(b.bi, 0, 0); b.sig = j.sig; b.Tm = j.Tm; b.dk = j.dk; b.lw = j.lw; b.fv = j.fv; b.t = performance.now(); b.nr = MI.nr = (MI.nr || 0) + 1; MI.b = MI.v; MI.v = b; MI.job = null; }
@@ -1255,7 +1267,7 @@ function miBew(cx, cy, st) {
     if (!T.length) return; worldPass(cx, cy, MI.v ? MI.v.Tm : SIM.clockT, a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], T);
     for (let q = 0; q < T.length; q += 4) for (let y = T[q + 1]; y < T[q + 3]; y++) { const p = y * vw + T[q], e = y * vw + T[q + 2]; B.sr.set(B.r.subarray(p, e), p); B.sg.set(B.g.subarray(p, e), p); B.sb.set(B.b.subarray(p, e), p); }
     B.n = malt.length; for (const o of malt) { if (o.art === 2) drawChar(o.e, cx, cy); else if (o.art === 0) drawSpriteFast(o.sp, o.bx, o.by, cx, cy, o.occ); else drawSpriteLit(o.sp, o.bx, o.by, o.alpha, cx, cy, o.occ); } });
-  const ND = MI.nd, r = B.r, g = B.g, b = B.b, sr = B.sr, sg = B.sg, sb = B.sb, du = MI.du && MI.du.da, DP = du && du.im.data, sa = st / 255, v = MI.v, blS = window.GQ && GQ.bloom != null ? GQ.bloom : 2, LB = v && blS > 0 ? v.bi.data : null, bx4 = v ? v.R[0] >> 2 : 0, by4 = v ? v.R[1] >> 2 : 0, bw = v ? v.bi.width : 0, bh = v ? v.bi.height : 0, sb1 = st * (0.32 + F.dark * 0.22 + (blS > 1 ? 0.18 + F.dark * 0.12 : 0)), vt = miVigT();
+  const ND = MI.nd, r = B.r, g = B.g, b = B.b, sr = B.sr, sg = B.sg, sb = B.sb, du = MI.du && MI.du.da, DP = du && du.im.data, sa = st / 255, v = MI.v, blS = window.GQ && GQ.bloom != null ? GQ.bloom : 2, LB = v && blS > 0 ? v.bi.data : null, bx4 = v ? v.R[0] >> 2 : 0, by4 = v ? v.R[1] >> 2 : 0, bw = v ? v.bi.width : 0, bh = v ? v.bi.height : 0, sb1 = st * nachtLicht() * (0.32 + F.dark * 0.22 + (blS > 1 ? 0.18 + F.dark * 0.12 : 0)), vt = miVigT();
   for (let q = 0; q < T.length; q += 4) for (let y = T[q + 1]; y < T[q + 3]; y++) { const dy = ((y + cy) & 3) << 2; for (let o = y * vw + T[q], x = T[q] + cx, e = y * vw + T[q + 2]; o < e; o++, x++) { if (r[o] === sr[o] && g[o] === sg[o] && b[o] === sb[o]) continue;
     let ri = (r[o] * ex) | 0, gi = (g[o] * ex) | 0, bi = (b[o] * bn * ex) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi > 8191) bi = 8191; else if (bi < 0) bi = 0; const dO = (dy | (x & 3)) << 13;
     /* 58-TEMPO: Dunst, Lampenschein und Randabdunkelung gleich je Punkt – so muss die Grafik darüber nicht für jedes Bild neu gemischt werden */
@@ -1279,8 +1291,10 @@ function miDunst(cx, cy) {
 }
 // Randabdunkelung wie nah (finalPass: Licht × (1 − (x² + y²) · k))
 const VTAB = new Float32Array(66); function miVigT() { const k = 0.5 + F.dark * 0.5, q = 0.28 * F.exp * 1024, t0 = TM[q | 0]; for (let i = 0; i < 66; i++) VTAB[i] = 1 - TM[(q * (1 - k * i / 128)) | 0] / t0; return VTAB; }   /* 58-TEMPO: Abdunkelung (0…1) nach Abstand² zur Mitte (0…0,5), für die Punkte der bewegten Dinge und die Rand-Lage */
-function miVigBild(st) { const key = Math.round((0.5 + F.dark * 0.5) * 40) + ',' + VW + ',' + VH + ',' + st.toFixed(2); let V = MI.vb; if (V && V.key === key) return V.cv; if (!V) V = MI.vb = { cv: A.cv(VW, VH) }; const c = V.cv, n = 48; if (c.width !== VW) c.width = VW; if (c.height !== VH) c.height = VH;
-  const im = new ImageData(n, n), kl = A.cv(n, n), k = 0.5 + F.dark * 0.5, q = 0.28 * F.exp * 1024; for (let y = 0; y < n; y++) for (let i = 0; i < n; i++) { const a = (i + 0.5) / n - 0.5, b = (y + 0.5) / n - 0.5; im.data[(y * n + i) * 4 + 3] = 255 * st * (1 - TM[(q * (1 - k * (a * a + b * b))) | 0] / TM[q | 0]) + 0.5; } kl.getContext('2d').putImageData(im, 0, 0); const x = c.getContext('2d'); x.clearRect(0, 0, VW, VH); x.imageSmoothingEnabled = true; x.drawImage(kl, 0, 0, VW, VH); V.key = key; return c; }
+function vigKlein(st) { const key = Math.round((0.5 + F.dark * 0.5) * 40) + ',' + F.exp.toFixed(1) + ',' + st.toFixed(2), n = 48; let V = vigKlein.v; if (V && V.key === key) return V; if (!V) V = vigKlein.v = { cv: A.cv(n, n), key: '' }; V.key = key;
+  const im = new ImageData(n, n), k = 0.5 + F.dark * 0.5, q = 0.28 * F.exp * 1024; for (let y = 0; y < n; y++) for (let i = 0; i < n; i++) { const a = (i + 0.5) / n - 0.5, b = (y + 0.5) / n - 0.5; im.data[(y * n + i) * 4 + 3] = 255 * st * (1 - TM[(q * (1 - k * (a * a + b * b))) | 0] / TM[q | 0]) + 0.5; } V.cv.getContext('2d').putImageData(im, 0, 0); return V; }
+function miVigBild(st) { const K0 = vigKlein(st), key = K0.key + ',' + VW + ',' + VH; let V = MI.vb; if (V && V.key === key) return V.cv; if (!V) V = MI.vb = { cv: A.cv(VW, VH) }; const c = V.cv; if (c.width !== VW) c.width = VW; if (c.height !== VH) c.height = VH;
+  const x = c.getContext('2d'); x.clearRect(0, 0, VW, VH); x.imageSmoothingEnabled = true; x.drawImage(K0.cv, 0, 0, VW, VH); V.key = key; return c; }
 /* 58-TEMPO: Boden, Bodennebel, Dunst und Lampenschein als EIN fertiges Bild (mit Rand), in Streifen über mehrere Bilder gemischt. Beim Schieben wird es nur verschoben; vorher wurden fünf bildschirmgroße
    Lagen weich vergrößert und in jedem Bild neu gemischt – das war der größte Teil der Zeit. */
 function miFertig(st) {
@@ -1292,7 +1306,7 @@ function miFertig(st) {
   const b = j.b, x = b.x, R = b.R, bw = R[2] - R[0], bh = R[3] - R[1], h = w ? Math.min(bh - j.y, Math.ceil(bh / 10)) : bh - j.y, q = j.v, d = j.da, bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2;
   x.save(); x.beginPath(); x.rect(0, j.y, bw, h); x.clip(); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.imageSmoothingEnabled = false; x.drawImage(q.cv, 0, j.y, bw, h, 0, j.y, bw, h); x.imageSmoothingEnabled = true;
   if (j.nv) x.drawImage(j.nv, -R[0], -R[1], FW4 * 4, FH4 * 4);
-  if (j.st > 0.01) { x.globalAlpha = j.st; x.drawImage(d.cv, d.ox * 4 - R[0], d.oy * 4 - R[1], d.w * 4, d.h * 4); if (bl > 0) { x.globalCompositeOperation = 'lighter'; x.globalAlpha = j.st * (0.32 + F.dark * 0.22); x.drawImage(q.bc, 0, 0, bw, bh); if (bl > 1) { x.globalAlpha = j.st * (0.18 + F.dark * 0.12); x.drawImage(q.bc, -6, -4, bw + 12, bh + 8); } } }
+  if (j.st > 0.01) { x.globalAlpha = j.st; x.drawImage(d.cv, d.ox * 4 - R[0], d.oy * 4 - R[1], d.w * 4, d.h * 4); if (bl > 0) { x.globalCompositeOperation = 'lighter'; x.globalAlpha = Math.min(1, nachtLicht() * (0.32 + F.dark * 0.22)); x.drawImage(q.bc, 0, 0, bw, bh); if (bl > 1) { x.globalAlpha = Math.min(1, nachtLicht() * (0.18 + F.dark * 0.12)); x.drawImage(q.bc, -6, -4, bw + 12, bh + 8); } } }
   x.restore(); j.y += h; if (j.y < bh) return w; MI.wj = null; MI.wf = MI.w; MI.w = b; return b; }
 // Leinwand der mittleren Stufe: 1 Punkt = 1 Welt-Punkt, genau der Ausschnitt (VW × VH) – so stimmen alle Umrechnungen (Leinwandbreite / VW) wie nah
 const miStufe = () => SCALE >= zMin * 0.5 - 1e-3;
@@ -1304,7 +1318,7 @@ function renderMitte(real) {
   const V = miSicht(), n0 = MI.v; if (MI.v && MI.v.dk != null && Math.abs(MI.v.dk - F.dark) > 0.08) { MI.v = null; MI.job = null; }   /* ganz anderes Licht: nie zeigen */
   miWork(miIn(MI.v && MI.v.R, V, 0) ? (co ? 3 : 5) : co ? 20 : 26); const deckt = miIn(MI.v && MI.v.R, V, 0);
   if (!deckt || !OV.ready) { ovWork(OV.ready ? 2 : 8, OV); ovFresh(OV); }   /* grobes Bild als Unterlage. 58-TEMPO: nicht mehr ständig neu, solange das gute Bild alles deckt – die weite Stufe zieht es selbst nach */
-  const q = clamp((SCALE / zMin - 0.5) / 0.32, 0, 1), st = Math.round(q * q * (3 - 2 * q) * 50) / 50, v = MI.v;   /* st: Dunst, Schein, Rand – zum weiten Bild hin weich auslaufend */
+  const st = 1, v = MI.v;   /* 74-WEIT: Dunst, Schein und Rand bleiben voll – die weite Stufe hat sie jetzt auch */
   miDunst(cx, cy); const w0 = MI.w, fert = deckt ? miFertig(st) : null;
   const t1 = performance.now(), k = cx + ',' + cy + ',' + SCALE.toFixed(4) + (ghost ? ',' + ghost.x + ',' + ghost.y + ',' + SIM.rot : ''), takt = clamp((MI.mk || 4) * (co ? 7 : 5), co ? 33 : 20, co ? 125 : 70), neuB = t1 - MI.tB > takt && !(paused && MI.bew && MI.bew.cx === cx && MI.bew.cy === cy && t1 - MI.tB < 250);   /* 58-TEMPO: Handy – Bewegtes so oft, wie es das Gerät leicht schafft (8–30-mal je Sekunde) */
   if (!neuB && k === ovKey && n0 === MI.v && w0 === MI.w) return; const camMoved = k !== ovKey; ovKey = k;
@@ -1357,7 +1371,9 @@ function renderOverview(real) {
   if (mid && window.VIERTEL && VIERTEL.drawOv) VIERTEL.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);
   if (window.BAUANTRAG && BAUANTRAG.weltAn /* 28-BAUPLATZ */ /* 31-WUNSCH2: auch ganz weit draußen */) BAUANTRAG.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);   // BAUANTRAG
   if (mid && window.REPARATUR) REPARATUR.drawOv(ctx, toScreen, cam, SCALE, sw, sh, F.dark, tk);   // REPARATUR R14: Schilder in der mittleren Stufe   // VIERTEL: Holzschilder auch in der mittleren Stufe
-  drawClouds(sw, sh, tk);
+  if (Src.ready && Src.bc) { const X = -cam.x * SCALE, Y = -cam.y * SCALE, w = FW4 * 4 * SCALE, h = FH4 * 4 * SCALE, bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2, du = dunstMittel(); ctx.imageSmoothingEnabled = true;   /* 74-WEIT: Dunst, Lampenschein und Randabdunkelung wie nah */
+    ctx.globalAlpha = du[3]; ctx.fillStyle = 'rgb(' + (du[0] | 0) + ',' + (du[1] | 0) + ',' + (du[2] | 0) + ')'; ctx.fillRect(X, Y, w, h); if (bl > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, nachtLicht(1) * (0.32 + F.dark * 0.22)); ctx.drawImage(Src.bc, X, Y, w, h); if (bl > 1) { ctx.globalAlpha = Math.min(1, nachtLicht(1) * (0.18 + F.dark * 0.12)); ctx.drawImage(Src.bc, X - 6 * SCALE, Y - 4 * SCALE, w + 12 * SCALE, h + 8 * SCALE); } } ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
+  drawClouds(sw, sh, tk); ctx.imageSmoothingEnabled = true; ctx.drawImage(vigKlein(1).cv, 0, 0, sw, sh);
   if (ghost && window.OVGHOST) try { OVGHOST(ctx, toScreen, cam, SCALE, ghost); } catch (e) { /* 31-WUNSCH2: Bau-Schatten in der Umschau (ui.js) */ }
   { const nw = performance.now(); if (camMoved || !OVL || OVL.style.display === 'none' || nw - ovLT > 500) { ovLT = nw; ovLabels(true); } }   // GEBIET: 2× je Sekunde neu prüfen (Fenster zu/auf, Gold, Kauf)
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
