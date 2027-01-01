@@ -41,6 +41,7 @@ try { importScripts('art-gross32.js' + q); } catch (e) { /* 32-GROSS: Getreidesp
 try { importScripts('art-gross32b.js' + q); } catch (e) { /* 32-GROSS: Spielzeugfabrik, Viehmarkt, Fernsehsender, Jahrmarkt auch im Bau-Thread */ }
 try { importScripts('art-gross32c.js' + q); } catch (e) { /* 32-GROSS3: Abfüllwerk, Wildpark, Wasserkraftwerk auch im Bau-Thread */ }
 try { importScripts('art-neu32c.js' + q); } catch (e) { /* 32-NEU: Landhandel, Süßwaren, Modeladen, Spielwaren auch im Bau-Thread */ }
+try { importScripts('art-fein73e.js' + q); } catch (e) { /* 73-FEIN Paket 4: Landhandel, Foto, Jugendtreff, Disco, Skatepark, BMX, Freibad, Sportplatz (nach art-neu32c.js) */ }
 try { importScripts('art-k3.js' + q, 'art-k3b.js' + q); } catch (e) { /* K3-P3: Kapitel-3-Gebäude und -Orte auch im Bau-Thread (Demo ohne Datei: nichts) */ }
 try { importScripts('boote.js' + q); } catch (e) { /* 29-BOOTE: Boot-Modelle (fein) auch im Bau-Thread */ }
 try { importScripts('freiziel.js' + q); } catch (e) { /* 33-ZIEL: Wimpelkette, City-Fahne (fein) auch im Bau-Thread */ }

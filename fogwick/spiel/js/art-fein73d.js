@@ -305,4 +305,5 @@ reg('getraenkemarkt', 3, 2, [62, 66, 70, 78], (m, v, lv) => {
   HECKE(m, 1, 0.75, 17, 2.25, 2.5); HECKE(m, 26, 0.75, 35, 2.25, 2.5); BIN(m, 26.5, 3.5, ac); KASTENBERG(m, 12.5, 2.5, 2, [2, 1], 5); if (lv >= 3) { FASS(m, 38, 3, 0); FASS(m, 41, 3, 0); FASS(m, 44, 3, 0); }
   m.door = [dx / 16, 17.5 / 16]; m.sign = { X: 18, Y: y1, Z: 16, c: lv >= 3 ? 'cyan' : 'white' };
 });
+Object.assign(S7, { SCHILD, SCHRIFT, BRETTER, SCHALUNG, RAUM, SACK, SACKSTAPEL, SILO, LEITER, STROH, LIEGE, BANNER, KASTENBERG, licht, auto, TON: C });   /* für Paket 4 (art-fein73e.js) */
 })();
