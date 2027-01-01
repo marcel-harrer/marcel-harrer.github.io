@@ -176,5 +176,12 @@ reg('postoffice', 3, 2, [56, 56, 58, 76], (m, v, lv) => {
   HECKE(m, x0, 0.75, x0 + 18, 2.25, 2.5); HECKE(m, x0 + 28, 0.75, 47, 2.25, 2.5); BIN(m, x0 + 29, 3.5, P.zGruen); PAKETSTAPEL(m, 16.5, 2.5, 0.3, 1);
   m.door = [dx / 16, 1.25]; m.sign = { X: 24, Y: y1, Z: zs + 4, c: 'blue' };
 });
-K.F73 = { Z, ZIEGELWAND, STURZ, FENSTER, SCHALTER, PAKETREGAL, SCHRIFTBAND, KLEIN, BLOCKSCHRIFT, BRIEFZEICHEN, SATTELDACH, FALLROHR, GESIMSDACH, ZELTDACH, KAMIN, LUEFTER, OBERLICHT, UHR, GAUBE, ROLLTOR, RAMPE, MARKISE, HECKE, ZAUN, KUEBEL, FAHNE, LATERNE, PAKET, PAKETSTAPEL, HANDWAGEN, BRIEFKASTEN, KASTENREIHE, RADSTAENDER, LIEFERWAGEN, GRUND, gWeg, reg, DAECHER };
+// ---------- Deckung für große Dachflächen (Großbauten) ----------
+// Blech mit Stehfalz: a = quer zu den Falzen, b = Gefälle; einzelne Tafeln in leicht anderem Ton, versetzte Stöße, wenige Rostflecken
+function BLECHDACH(o, a, b, col, s) { const n = Math.floor(a / 3 + 1e-4), q = a - n * 3, v = b + hash(n, 1, s) * 7, k = Math.floor(v / 8), h = hash(n, k, s + 1), r = v - k * 8; let c = mulc(col, 0.93 + h * 0.13); if (h > 0.93) c = mixc(c, P.rost, 0.28); if (r < 0.5) c = mulc(c, 0.8); else if (r < 1) c = mulc(c, 1.08); if (q < 0.5) c = mulc(col, 1.3); else if (q < 1) c = mulc(col, 0.72); o.c = c; o.sp = 0.3; o.sh = 20; }
+// Dachpappe in Bahnen entlang X mit Nähten, Flicken und dunklen Wasserflecken
+function PAPPDACH(o, X, Y, col, s) { const n = Math.floor(Y / 5 + 1e-4), q = Y - n * 5, x = X + hash(n, 2, s) * 17, k = Math.floor(x / 17), r = x - k * 17; let c = mulc(col, 0.93 + hash(n, k, s + 1) * 0.1); const gx = Math.floor(X / 13), gy = Math.floor(Y / 11), h = hash(gx, gy, s + 2), u = X - gx * 13 - 2 - h * 4, v = Y - gy * 11 - 2.5;
+  if (h > 0.55) { const w = 3 + Math.floor(h * 8) % 3, d = 3.5; if (u >= 0 && u < w && v >= 0 && v < d) { o.c = mulc(col, u < 0.5 || v < 0.5 || u >= w - 0.5 || v >= d - 0.5 ? 0.72 : 0.86); o.sp = 0.05; return; } } else if (h < 0.25) { const d = Math.hypot((u - 3) / 1.6, v - 2.5) + (hash(Math.floor(X), Math.floor(Y), s + 3) - 0.5) * 0.5; if (d < 2) c = mulc(c, d < 1.4 ? 0.84 : 0.9); }
+  if (q < 0.5) c = mulc(c, 0.76); else if (q < 1) c = mulc(c, 1.1); else if (r < 0.5) c = mulc(c, 0.82); else if (hash(Math.floor(X * 2), Math.floor(Y * 2), s + 4) > 0.94) c = mulc(c, 0.9); o.c = c; o.sp = 0.05; }
+K.F73 = { Z, BLECHDACH, PAPPDACH, ZIEGELWAND, STURZ, FENSTER, SCHALTER, PAKETREGAL, SCHRIFTBAND, KLEIN, BLOCKSCHRIFT, BRIEFZEICHEN, SATTELDACH, FALLROHR, GESIMSDACH, ZELTDACH, KAMIN, LUEFTER, OBERLICHT, UHR, GAUBE, ROLLTOR, RAMPE, MARKISE, HECKE, ZAUN, KUEBEL, FAHNE, LATERNE, PAKET, PAKETSTAPEL, HANDWAGEN, BRIEFKASTEN, KASTENREIHE, RADSTAENDER, LIEFERWAGEN, GRUND, gWeg, reg, DAECHER };
 })();
