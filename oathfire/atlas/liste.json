@@ -1131,6 +1131,14 @@
 "datei": "atlas/menu_z_wind.678c3449.webp",
 "kb": 10
 },
+"thorn": {
+"datei": "music/thorn.0708681d.mp3",
+"kb": 945
+},
+"thorn_rise": {
+"datei": "music/thorn_rise.9da15707.mp3",
+"kb": 707
+},
 "titel_bram_l": {
 "datei": "atlas/titel_bram_l.432e1268.webp",
 "kb": 26
