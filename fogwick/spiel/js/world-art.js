@@ -2702,7 +2702,7 @@ function aptPlot(lv) { return (m, v) => {
   }
   // Hof: Weg, Parkplatz mit Autos, Fahrradständer, Wäschestangen / Sandkasten / Bank – wächst mit dem Haus
   path(m, dx, fy + 1.2, H - 0.4, 3.4); frontFence(m, W, H, dx, 5, 'hecke');
-  const cars = [1, 1, 2, 2][lv - 1]; for (let k = 0; k < cars; k++) car(m, 29.6 + k * 6.6 + 1.3, 24.4, [P.rot, P.blau, P.senf][(k + lv) % 3], 'y');
+  const cars = [1, 1, 2, 2][lv - 1]; for (let k = 0; k < cars; k++) { const q = lv === 1 && WART.PARK; /* 74-MASS: vor dem tiefen Haus steht es längs */ car(m, q ? 33 : 29.6 + k * 6.6 + 1.3, q ? 26 : 24.4, [P.rot, P.blau, P.senf][(k + lv) % 3], q ? 'x' : 'y'); }
   if (lv <= 2) gitem(m, 1, 3, 23.5, 12, 27.5, lv + 1); if (lv === 2) gitem(m, 10, 13.5, 24, 20, 29.5, 3);
   if (lv >= 3) { m.box(4, 23, 0, 12, 30, 0.9, (o, u, vv) => planks(o, u, vv, 883, true), (o, u, vv) => { const e = u < 0.7 || vv < 0.7 || u > 7.3 || vv > 6.3; o.c = e ? P.holzH : mulc(P.stroh, 0.95 + KORN(u * 2, vv * 2, 884) * 0.12); }); m.ell(7, 26, 1.3, 0.8, 0.8, 0.5, o => { o.c = P.rot; }); m.ell(9.4, 27.6, 1.2, 0.5, 0.5, 0.4, o => { o.c = P.blau; }); gitem(m, 9, 13.5, 23.5, 20.5, 29.5, 1); }
   if (lv === 4) { bench(m, 3.4, 20.2, 'x', P.zGruen); bin(m, 27.2, 22.4, P.orange); lampGlobe(m, 21.4, 30, 9, P.warm); m.light(21.4, 30, 9, 50, P.warm, 0.9, 'lamp'); }
