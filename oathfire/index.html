@@ -57,6 +57,7 @@ button.card::before{content:'';position:absolute;inset:0;border:2px solid transp
 button.card{z-index:0}button.card.neu::before{filter:sepia(.7) saturate(1.7) brightness(1.15)}
 button.card:disabled{filter:brightness(.6)}
 .card .in{position:absolute;left:114px;top:13px;right:16px;bottom:13px;display:flex;flex-direction:column;justify-content:center;text-shadow:none}
+button.card.niedrig .in{top:9px;bottom:9px}button.card.niedrig .tx{margin-top:1px}
 .card .nm{font:700 21px/24px var(--font-serif);color:#f2e7cb;white-space:nowrap}
 .card .bd{font:700 16px/19px var(--font-serif);color:var(--ember)}
 .card .tx{margin-top:3px;font:500 17px/20px var(--font-body);color:#ddd1b6}
@@ -8200,7 +8201,7 @@ for(const z of TEXT_DE_ROH.split('\n')){
  TEXT_MUSTER.push({re:new RegExp('^'+re+'$'),namen,de,fest:en.replace(/\{\w+\}/g,'').length});
 }
 TEXT_MUSTER.sort((a,b)=>b.fest-a.fest);
-const textFuell=(s,w)=>w?s.replace(/\{(\w+)\}/g,(m,k)=>k in w?w[k]:m):s;
+const textFuell=(s,w)=>w?s.replace(/\{(\w+)\}/g,(m,k)=>k in w?(typeof w[k]==='number'&&w[k]%1&&lang()==='de'?String(w[k]).replace('.',','):w[k]):m):s;
 function textDe(s){
  if(Object.prototype.hasOwnProperty.call(TEXT_DE,s))return TEXT_DE[s];
  for(const m of TEXT_MUSTER){const r=m.re.exec(s);if(!r)continue;const w={};m.namen.forEach((n,i)=>w[n]=textDe(r[i+1]));return textFuell(m.de,w);}
@@ -13019,9 +13020,11 @@ function uiSync(){
  ({rack:uiOvRack,levelup:uiOvLevel,chest:uiOvChest,shrine:uiOvShrine,pause:uiOvPause,map:uiOvMap,co:uiOvCo}[want]||uiOvPause)(s,p);
 }
 const uiIc=id=>!id?'ic_bless':uiHas(id)?id:id.startsWith('ic_')?id:'ic_'+id;
-function uiCard(parent,y,info,fn){
- const b=uiEl('button','card'+(info.isNew?' neu':''),parent);b.style.top=y+'px';
- uiIconCanvas(b,uiIc(info.icon),86,4,28,info.mark);
+/* Kartenstapel: n Karten von oben bis unten, nie unter einen Knopf (4 Karten: niedriger) */
+const uiStapel=(oben,unten,n)=>{const s=Math.min(164,Math.floor((unten-oben)/Math.max(1,n)));return{s,h:Math.min(150,s-8)};};
+function uiCard(parent,y,info,fn,h){
+ const b=uiEl('button','card'+(info.isNew?' neu':''),parent);b.style.top=y+'px';if(h&&h<150){b.style.height=h+'px';b.classList.add('niedrig');}
+ uiIconCanvas(b,uiIc(info.icon),86,4,h&&h<150?Math.round((h-86)/2)-2:28,info.mark);
  const t=uiEl('div','in',b),nm=uiEl('div','nm',t,info.name);
  if(info.badge)uiEl('div','bd',t,info.badge);if(info.run!==false&&MENU_BILD.kerze)menuBild(b,'kerze',-3,-7,32,'kerze');
  const tx=uiEl('div','tx',t,info.text||'');
@@ -13036,8 +13039,8 @@ function uiOvLevel(s,p){
  const lv=!!G.level;uiEl('div','head',s,lv?'WAVE CLEARED':'LEVEL UP').style.cssText='top:'+(lv?64:50)+'px;font-size:'+(lv?34:58)+'px';
  uiPos(uiEl('div','trenn',s),0,122,390);
  uiNurLauf(s,138);
- (p.cards||[]).forEach((c,i)=>uiCard(s,176+i*164,uiCardInfo(p,c),()=>{snd('card_pick');uiDoAct({type:'choose',n:i});}));
- const n=p.rerolls||0,r=uiBtn(s,n>0?'REROLL ('+n+')':'NO REROLLS',85,692,220,56,'',()=>{if(!uiLocked())uiDoAct({type:'reroll'});});
+ const K=p.cards||[],st=uiStapel(K.length>3?168:176,K.length>3?740:690,K.length);K.forEach((c,i)=>uiCard(s,(K.length>3?168:176)+i*st.s,uiCardInfo(p,c),()=>{snd('card_pick');uiDoAct({type:'choose',n:i});},st.h));
+ const n=p.rerolls||0,r=uiBtn(s,n>0?'REROLL ('+n+')':'NO REROLLS',85,K.length>3?744:692,220,56,'',()=>{if(!uiLocked())uiDoAct({type:'reroll'});});
  r.disabled=!(n>0);
 }
 function uiOvChest(s,p){
