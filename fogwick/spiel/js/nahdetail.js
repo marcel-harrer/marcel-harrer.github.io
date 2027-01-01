@@ -30,9 +30,9 @@ function buendel(k) { return { CH: new Map(), HI: new Map(), MQ: [], HIW: new We
 function waehle(k) { if (k === K) return; BU[K] = { CH, HI, MQ, HIW, LOW, DTMP, FQ, FIGS, HK, WSP, NHK }; const b = BU[k] || (BU[k] = buendel(k)); K = k; KS = k === 4 ? 2 : 1; KK = k * k; CD = CS * k; HO = (k - 1) / (2 * k);
   CH = b.CH; HI = b.HI; MQ = b.MQ; HIW = b.HIW; LOW = b.LOW; DTMP = b.DTMP; FQ = b.FQ; FIGS = b.FIGS; HK = b.HK; WSP = b.WSP; NHK = b.NHK; }
 function mit(k, fn) { const k0 = K; if (k === k0) return fn(); waehle(k); try { return fn(); } finally { waehle(k0); } }
-const k4Darf = () => PCM && regAn && /^(high|ultra)$/.test((window.GQ && GQ.lvl) || 'high') && performance.now() >= K4LOCK;
+const k4Darf = () => regAn && (PCM ? /^(high|ultra)$/ : /^(mid|high|ultra)$/) /* 47-NAH+: auch am Handy – so nah sind es weniger Bildpunkte als bei Zoom 4 mit Feinheit 2 */.test((window.GQ && GQ.lvl) || 'high') && performance.now() >= K4LOCK;
 // ab Zoom 8 vierfach fein (zurück erst unter 7,4), wenn die gemessene Zeit es hergibt
-function wahlK(z) { if (KF) return KF; if (!k4Darf() || alpha <= 0) return K4AN = false, 2; if (K4AN) K4AN = z >= 7.4; else if (z >= 7.9 && (!REG.mpp || REG.js + REG.mpp * 3 * P.VW * P.VH / 1e6 < 17)) K4AN = true; return K4AN ? 4 : 2; }
+function wahlK(z) { if (KF) return KF; if (!k4Darf() || alpha <= 0) return K4AN = false, 2; if (K4AN) K4AN = z >= 7.4; else if (z >= 7.9 && (!REG.mpp || REG.js + REG.mpp * 3 * P.VW * P.VH / 1e6 < (PCM ? 17 : 27))) K4AN = true; return K4AN ? 4 : 2; }
 // doppelt vergrößertes Bild der Feinheit 2 (Modell oder Figur) als Ersatz bei K = 4
 const UP2 = new WeakMap(), SP4 = new Set();   // SP4 = Figurenbilder, an denen eine 4-fache Fassung hängt (zum Freigeben nach einem Foto)
 function hoch(h) { let u = UP2.get(h); if (u) return u; const w = h.w * 2, hh = h.h * 2, z = (a, T) => { if (!a) return null; const o = new T(w * hh); for (let y = 0; y < hh; y++) { const r = (y >> 1) * h.w, q = y * w; for (let x = 0; x < w; x++) o[q + x] = a[r + (x >> 1)]; } return o; };
@@ -139,7 +139,7 @@ let HWP = 0; const HW = window.ARTW && window.ARTW.ok ? window.ARTW : null;   //
 function modelDone(e, S) {
   if (!S) { try { e.hi = compactBase(A.model(e.k[0], e.k[1], e.k[2]), P.ESC); } catch (er) { HI.delete(e.key); return; } } else e.hi = S.kp ? { w: S.w, h: S.h, ax: S.ax, ay: S.ay, rgb: S.rgb, emi: S.emi || null, dep: S.dep, sh: S.sh } : compact(S, true, P.ESC);   /* 34-FEIN: K = 4 kommt schon fertig verpackt aus dem Thread */
   e.hi.e = e; ST.models++;
-  const cap = coarse() ? 90 : K > 2 ? 70 : 420; /* 34-HD */ if (!FO && HI.size > cap) { const old = [...HI.values()].filter(q => q.hi && q.last < frameNo - 600).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && HI.size > cap * 0.8; i++) { for (const sp of old[i].sps) HIW.delete(sp); HI.delete(old[i].key); } }   // lange nicht gebrauchte feine Modelle vergessen
+  const cap = K > 2 ? (coarse() ? 24 : 70) /* 47-NAH+: Handy-Speicher */ : coarse() ? 90 : 420; /* 34-HD */ if (!FO && HI.size > cap) { const old = [...HI.values()].filter(q => q.hi && q.last < frameNo - 600).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && HI.size > cap * 0.8; i++) { for (const sp of old[i].sps) HIW.delete(sp); HI.delete(old[i].key); } }   // lange nicht gebrauchte feine Modelle vergessen
 }
 function buildModel() {
   if (!MQ.length) return false; if (HW && HWP >= (FO ? 16 : 2)) return false;   // TEMPO: höchstens 2 unterwegs
@@ -217,17 +217,18 @@ function work4(cxw, cyw) {
     if (performance.now() > tEnd) break ring; if (c.needG) { if (!bakeGround(c, tEnd)) break ring; c.needG = false; c.needS = true; } stamp(c); c.needS = false; c.echt = true; c.neu = null; c.ts = t0; break ring; }
   if (MQ.length && !BU[2].MQ.length) buildModel();
   if (FWK && !BU[2].FQ.length) while (FWN < 5) { let bq = null; for (const q of FQ) if (q.key && (!bq || q.pri < bq.pri)) bq = q; if (!bq) break; FQ.splice(FQ.indexOf(bq), 1); buildFig(bq); }
-  if (CH.size > w * h + 26) { const old = [...CH.values()].filter(c => c.last < frameNo - 30).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && CH.size > w * h + 14; i++) CH.delete(old[i].key); }
+  const re = PCM ? 26 + 2 * (w + h) : 8;   /* 47-NAH+: Handy hält weniger 4-fach-Kacheln vor */ if (CH.size > w * h + re) { const old = [...CH.values()].filter(c => c.last < frameNo - 30).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && CH.size > w * h + (re >> 1) + 1; i++) CH.delete(old[i].key); }
 }
 function kachelHoch(c, q) { const n = CD * CD, d = CD >> 1, m = (a, T) => { if (!a) return null; const o = new T(n); for (let y = 0; y < CD; y++) { const r = (y >> 1) * d, z = y * CD; for (let x = 0; x < CD; x++) o[z + x] = a[r + (x >> 1)]; } return o; }; c.rgb = m(q.rgb, Uint32Array); c.sh = m(q.sh, Uint16Array); c.emi = m(q.emi, Uint32Array); c.t0 = q.t0; c.v++; }
 function work(cxw, cyw) {
   const t0 = performance.now(), VW = P.VW, VH = P.VH, co = coarse(); index();
   const ck = cxw + ',' + cyw + ',' + P.SCALE; if (ck !== camK) { camK = ck; moveT = t0; } const still = t0 - moveT > 220;   // steht das Bild? Große Brocken (Modelle) nur dann – beim Schieben und Zoomen ruckelt nichts
-  const knapp = regAn && z4() && REG.fps > 0 && REG.fps < 45, tEnd = t0 + (still ? (co ? 5 : knapp ? 4 : 8) : (co ? 2 : knapp ? 2 : 4));   /* 34-HD: weit draußen und knapp → kleinere Häppchen, es wird etwas später scharf */
+  const knapp = regAn && z4() && REG.fps > 0 && REG.fps < 45, tEnd0 = t0 + (still ? (co ? 5 : knapp ? 4 : 8) : (co ? 2 : knapp ? 2 : 4));   /* 34-HD: weit draußen und knapp → kleinere Häppchen, es wird etwas später scharf */
   vtA = cxw >> 6; vtB = cyw >> 6; vtW = ((cxw + VW - 1) >> 6) - vtA + 1; vtH = ((cyw + VH - 1) >> 6) - vtB + 1; VT.length = vtW * vtH;
   const todo = [], ma = vtA + (vtW - 1) / 2, mb = vtB + (vtH - 1) / 2;
   for (let b = 0; b < vtH; b++) for (let a = 0; a < vtW; a++) { const c = chunkAt(vtA + a, vtB + b); c.last = frameNo; VT[b * vtW + a] = c; if (c.miss && c.mv !== ST.models) { c.mv = ST.models; if (!c.mw || c.mw.some(fertigM)) c.needS = true; }   /* 34-HD: nur neu stempeln, wenn ein Modell DIESER Kachel fertig wurde */
      if (c.needG || c.needS) { c.d = Math.abs(vtA + a - ma) + Math.abs(vtB + b - mb); todo.push(c); } }
+  const tEnd = tEnd0 + (still && !knapp && todo.some(c => c.t0) ? (co ? 3 : 5) : 0);   /* 49: im Bild wurde etwas gebaut oder abgerissen → zügiger nachziehen, sonst bleiben kurz Reste stehen */
   todo.sort((p, q) => p.d - q.d);
   for (const c of todo) { if (performance.now() > tEnd) break; if (c.needG) { if (!bakeGround(c, tEnd)) break; c.needG = false; c.needS = true; } if (c.needS) { stamp(c); c.needS = false; } }
   // Modelle kosten je 15–100 ms: nur wenn das Bild steht, höchstens eines alle paar Bilder (nächste zuerst). Figuren (je ~6 ms) in der übrigen Zeit
@@ -285,7 +286,7 @@ function urgent(sp) { URG = 1; for (const q of FQ) if (q.sp === sp) { q.pri = -1
 let HK = new Map(), WSP = [], NHK = '_nh'; let FWK = null, FWN = 0, FWI = 0; const FWCB = new Map();
 const FWSRC = (document.currentScript && document.currentScript.src) || 'js/nahdetail.js';
 function FW() { if (FWK === false) return null; if (FWK) return FWK; if (!window.Worker || /[?&]figw=0/.test(location.search)) { FWK = false; return null; }
-  try { const src = FWSRC.replace(/nahdetail\.js/, 'hdworker.js'); FWK = new Worker(src + (src.indexOf('?') < 0 ? '?' : '&') + 'figw=1');
+  try { const src = FWSRC.replace(/nahdetail\.js/, 'hdworker.js'); FWK = new Worker(src + (src.indexOf('?') < 0 ? '?' : '&') + 'figw=1' + (window.PEOPLEART && PEOPLEART.figPx ? '&figur=' + PEOPLEART.figPx : '') /* 47-MASS: gleiches Figuren-Maß im Thread */);
     FWK.onmessage = ev => { const m = ev.data, q = FWCB.get(m.id); FWCB.delete(m.id); FWN--; if (q && q.sv === SV) mit(q.K, () => figDone(q, m.S)); };
     FWK.onerror = er => { console.warn('NAH Figuren-Thread aus', er && er.message); FWK = false; const qs = [...FWCB.values()]; FWCB.clear(); FWN = 0; for (const q of qs) mit(q.K, () => figDone(q, null)); }; } catch (e) { FWK = false; }
   return FWK || null; }
@@ -326,7 +327,7 @@ function pools(VW, VH, fw) {
 }
 // 31-PERF: Zwischenspeicher der feinen Welt (Bildschirm-Raster): BASE = fertige Punkte, LC/LA = beleuchtete Farbe je feinem Punkt (vor Abgleich/Nebel/Tonwert) + deckend?,
 // SC = Vergleichswert S je normalem Punkt, LV = 0 ungültig / 1 gültig / 2 leer, QR/QG/QB/QM = normales Bild und Masken bei der letzten Fertigstellung, NG/BG = Nebel-/Leucht-Gitter dazu (34-HD TEMPO: ungeänderte Punkte kosten nur noch 4 Vergleiche)
-let BASE = new Uint32Array(0), LC = new Float32Array(0), LA = new Uint8Array(0), SC = new Float32Array(0), LV = new Uint8Array(0), QR = new Float32Array(0), QG = QR, QB = QR, QM = new Uint8Array(0), QS = new Uint32Array(0), QV = new Uint8Array(0), QZ = new Uint8Array(0), NG = new Float32Array(0), BG = new Uint8Array(0), BD = new Uint8Array(0), cW = -1, cH = -1, cCX = 0, cCY = 0, cLK = '', cFK = '', cOk = false;
+let BASE = new Uint32Array(0), LC = new Float32Array(0), LA = new Uint8Array(0), SC = new Float32Array(0), LV = new Uint8Array(0), QR = new Float32Array(0), QG = QR, QB = QR, QM = new Uint8Array(0), QS = new Uint32Array(0), QV = new Uint8Array(0), QZ = new Uint8Array(0), NG = new Float32Array(0), BG = new Uint8Array(0), BD = new Uint8Array(0), cW = -1, cH = -1, cCX = 0, cCY = 0, cLK = '', cFK = '', cOk = false, cSV = -1;
 const NW = {};
 function cacheBufs(VW, VH) {
   if (VW === cW && VH === cH) return; cW = VW; cH = VH; cOk = false; const n = VW * VH, no = n * K * K;
@@ -339,6 +340,8 @@ function shiftBuf(a, w, h, ch, dx, dy) {   // neu[y][x] = alt[y + dy][x + dx]
 }
 function shiftAll(VW, VH, dx, dy) {
   const OW = VW * K, OH = VH * K; shiftBuf(LC, OW, OH, 3, dx * K, dy * K); shiftBuf(LA, OW, OH, 1, dx * K, dy * K); shiftBuf(SC, VW, VH, 3, dx, dy); shiftBuf(LV, VW, VH, 1, dx, dy);
+  /* 58-TEMPO: beim Schieben auch die FERTIGEN Punkte mitnehmen (vorher wurde das ganze feine Bild bei jedem Schritt neu gerechnet); neu ist nur der Rand und was sich bewegt */
+  shiftBuf(BASE, OW, OH, 1, dx * K, dy * K); shiftBuf(QR, VW, VH, 1, dx, dy); shiftBuf(QG, VW, VH, 1, dx, dy); shiftBuf(QB, VW, VH, 1, dx, dy); shiftBuf(QM, VW, VH, 1, dx, dy); shiftBuf(QS, VW, VH, 1, dx, dy); shiftBuf(QV, VW, VH, 1, dx, dy); shiftBuf(QZ, VW, VH, 1, dx, dy); shiftBuf(FV, VW, VH, 5, dx, dy);
   if (dx > 0) for (let y = 0; y < VH; y++) LV.fill(0, y * VW + VW - dx, y * VW + VW); else if (dx < 0) for (let y = 0; y < VH; y++) LV.fill(0, y * VW, y * VW - dx);
   if (dy > 0) LV.fill(0, (VH - dy) * VW, VH * VW); else if (dy < 0) LV.fill(0, 0, -dy * VW);
 }
@@ -388,6 +391,13 @@ function fein4(c, i, x, wx, wy, ly, lx, f0, OW, W, shv, A0, Lr, Lg, Lb, sky, sd,
 function schattenFein(i, W, u, v) { const S = P.SUNB, KI = P.KIND, a = u < 0.5 ? -1 : 1, b = v < 0.5 ? -W : W, s0 = S[i] > 8 ? 1 : 0, g = m => KI[m] === 1 ? (S[m] > 8 ? 1 : 0) : s0; u = Math.abs(u - 0.5); v = Math.abs(v - 0.5); return s0 * (1 - u) * (1 - v) + g(i + a) * u * (1 - v) + g(i + b) * (1 - u) * v + g(i + a + b) * u * v > 0.5 - (s0 ? 0 : 1e-6); }
 const KRA = [1, 1, 1];
 let CDK = new Uint8Array(0);
+function gitterSchieb(fw, fh, dx, dy) {   /* 58-TEMPO: Nebel-/Leucht-Gitter liegt fest in der Welt: mit der Kamera weiterrücken, neue Randfelder als geändert merken */
+  if (Math.abs(dx) >= fw || Math.abs(dy) >= fh) { BG.fill(255); NG.fill(-1); return; } shiftBuf(NG, fw, fh, 4, dx, dy); shiftBuf(BG, fw, fh, 4, dx, dy); const weg = (x0, y0, x1, y1) => { for (let y = y0; y < y1; y++) { NG.fill(-1, (y * fw + x0) * 4, (y * fw + x1) * 4); BG.fill(255, (y * fw + x0) * 4, (y * fw + x1) * 4); } };
+  if (dx > 0) weg(fw - dx, 0, fw, fh); else if (dx < 0) weg(0, 0, -dx, fh); if (dy > 0) weg(0, fh - dy, fw, fh); else if (dy < 0) weg(0, 0, fw, -dy); }
+/* 58-TEMPO: Die Randabdunkelung hängt am Bildschirm, nicht an der Welt. Sie liegt darum nicht mehr in jedem Punkt, sondern als eine Lage über dem feinen Bild (nur wo es deckt). */
+const RD = { cv: null, key: '' }; function rand(vk, ex) { const TM = P.TM, q = 0.28 * ex * 1024, key = outW + ',' + outH + ',' + vk.toFixed(2) + ',' + ex.toFixed(1); if (RD.key === key) return RD.cv; RD.key = key; const c = RD.cv || (RD.cv = document.createElement('canvas')), n = 48, im = new ImageData(n, n), s = document.createElement('canvas'); s.width = s.height = n; if (c.width !== outW) c.width = outW; if (c.height !== outH) c.height = outH;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = (x + 0.5) / n - 0.5, b = (y + 0.5) / n - 0.5; im.data[(y * n + x) * 4 + 3] = 255 * (1 - TM[(q * (1 - vk * (a * a + b * b))) | 0] / TM[q | 0]) + 0.5; } s.getContext('2d').putImageData(im, 0, 0); const x = c.getContext('2d'); x.clearRect(0, 0, outW, outH); x.imageSmoothingEnabled = true; x.drawImage(s, 0, 0, outW, outH); return c; }
+let DX4 = 0, DY4 = 0;   /* Raster-Punkte (Dithering) fest in der Welt */
 function gitter(voll, fogD, bd, fw, fh, leucht) {
   const n = fw * fh; if (NG.length < n * 4) { const m = Math.ceil(n * 1.3); NG = new Float32Array(m * 4); BG = new Uint8Array(m * 4); BD = new Uint8Array(m); CDK = new Uint8Array(m); voll = true; }
   if (voll) { NG.set(fogD.subarray(0, n * 4)); if (leucht) BG.set(bd.subarray(0, n * 4)); BD.fill(1, 0, n); return; }
@@ -397,6 +407,13 @@ function gitter(voll, fogD, bd, fw, fh, leucht) {
     if (d) { NG[q] = f1; NG[q + 1] = fogD[q + 1]; NG[q + 2] = fogD[q + 2]; NG[q + 3] = fogD[q + 3]; if (leucht) { BG[q] = bd[q]; BG[q + 1] = bd[q + 1]; BG[q + 2] = bd[q + 2]; } } CDK[k] = d; }
   for (let j = 0; j < fh; j++) { const a = j * fw, b = j + 1 < fh ? a + fw : a; for (let i = 0; i < fw; i++) { const e = i + 1 < fw ? i + 1 : i; BD[a + i] = CDK[a + i] | CDK[a + e] | CDK[b + i] | CDK[b + e]; } }
 }
+/* 58-TEMPO: Vorprüfung in einer kleinen eigenen Funktion (läuft im Browser viel schneller als mitten in nahWorld): 1 = an diesem Punkt hat sich nichts geändert. Gleiche Regel wie in nahWorld;
+   Punkte unter Bodennebel entscheidet weiter nahWorld selbst. */
+let SKP = new Uint8Array(0);
+function pruefen(VW, VH, W, cx, cy, offx, offy, fw, gz, fR, fG, fB, NOF, VM, RO, SWB) { const n = VW * VH; if (SKP.length < n) SKP = new Uint8Array(Math.ceil(n * 1.3)); const S = SKP, R0 = QR, G0 = QG, B0 = QB, M0 = QM, S0 = QS, Z0 = QZ, L = LV, MA = MASK, D = BD;
+  for (let y = 0, o = 0; y < VH; y++) { const bdr = ((y + offy) >> 2) * fw, wr = (y + cy) * W + cx;
+    for (let x = 0; x < VW; x++, o++) { if (fR[o] !== R0[o] || fG[o] !== G0[o] || fB[o] !== B0[o] || L[o] === 0 || S0[o] !== 0 || Z0[o] !== gz || D[bdr + ((x + offx) >> 2)] !== 0) { S[o] = 0; continue; }
+      if (SWB !== null && SWB[o] !== 0) { S[o] = 0; continue; } let mk = MA[o] | (NOF[o] << 2); if (VM !== null) mk |= VM[o] << 3; if (RO !== null && RO[wr + x] !== 0) mk |= 64; S[o] = (mk & 255) === M0[o] ? 1 : 0; } } }
 function nahWorld(fullF) {
   const Q = NW, K = Q.K, KS = Q.KS, KK = K * K, K1 = K - 1, CD = Q.CD, ya = Q.ya, yb = Q.yb, yc = Q.yc, VM = Q.VM, VR = Q.VR, VG = Q.VG, VB = Q.VB,   /* 34-HD: Zeilen ya…yb; yc = erste Zeile der Zwischenspeicher (Foto rechnet in Bändern); VM = im Bild gemalte Schilder (render.js VOR) */
     VW = Q.VW, VH = Q.VH, W = Q.W, cx = Q.cx, cy = Q.cy, fw = Q.fw, fh = Q.fh, fogD = Q.fogD, offx = Q.offx, offy = Q.offy, vk = Q.vk, ex = Q.ex, bnight = Q.bnight, t = Q.t, bgain = Q.bgain, bd = Q.bd, sl = Q.sl;
@@ -404,14 +421,15 @@ function nahWorld(fullF) {
   const GZS = P.gz && P.spg ? P.spg : null, GZO = GZS ? P.gz.o : null, gzn = GZS ? (((P.gz.p[0] + P.gz.p[1] + P.gz.p[2]) * 200) | 0) + 1 : 0;   /* 36-GRAFIK Glanz */
   const SWB = P.swb || null, SWZ = P.swz, SWT = SWB ? G36.swZT : null, MX = SWB ? G36.sw.mx : null, KI = 1 / K, SWRV = SWB ? G36.sw.rv : null; let swv = 0;   /* 36-GRAFIK */
   const fR = P.fR, fG = P.fG, fB = P.fB, NOF = P.NOF, KIND = P.KIND, ALB = P.ALB, EMI = P.EMI, SKY = P.SKY, SUNB = P.SUNB, LD = P.LD, ALIN = P.ALIN, TM = P.TM, BAY = P.BAY, WS = P.WS, WR = WS.r, WG = WS.g, WB = WS.b, WV = WS.v, okv = WS.ok || ver, NRM = P.NRM, SNW = P.SNW, SNA = P.SNA, RO = window.G36 && G36.teile && G36.teile.rand && G36.ro && G36.ro.length === W * P.H ? G36.ro : null;   /* 36-GRAFIK: 1 = Punkt vom Kartenrand verdeckt */
-  const OW = VW * K, fw4 = fw * 4, vtw = vtW, B = Q.B, merk = !FO; let nL = 0, nF = 0;
+  const OW = VW * K, fw4 = fw * 4, vtw = vtW, B = Q.B, merk = !FO; let nL = 0, nF = 0; const SK = !FO && !fullF; if (SK) pruefen(VW, VH, W, cx, cy, offx, offy, fw, gzn & 255, fR, fG, fB, NOF, VM, RO, SWB);
   for (let y = ya; y < yb; y++) { if (SWRV) swv = (SWRV[y - 1] + SWRV[y] + SWRV[y + 1]) & 255;   /* 36-GRAFIK: Stand der Nebel-Zeilen (nur neu gerechnete Bänder werden fein nachgezogen) */
     const fy = (y + offy) / 4, fy0 = fy | 0, ty = fy - fy0, vy = y / VH - 0.5, r0 = fy0 * fw4, r1 = r0 + fw4, bdr = fy0 * fw; let zeile = false;   // Nebelzeile erst rechnen, wenn in der Zeile etwas neu ist
-    const vbase = (1 - vy * vy * vk) * ex, vkx = vk * ex, wy = y + cy, crow = ((wy >> 6) - vtB) * vtw - vtA, ly = (wy & 63) * K, wrow = wy * W + cx, o0 = y * VW, oy = y * K, ocD = yc * VW, flD = yc * K * OW;
+    const vbase = FO ? (1 - vy * vy * vk) * ex : ex, vkx = FO ? vk * ex : 0 /* 58-TEMPO: Rand siehe rand() */, wy = y + cy, crow = ((wy >> 6) - vtB) * vtw - vtA, ly = (wy & 63) * K, wrow = wy * W + cx, o0 = y * VW, oy = y * K, ocD = yc * VW, flD = yc * K * OW;
     let bfy = 0, by0 = 0, by1 = 0; if (bgain) { const v = (y + offy + (P.g36bl ? 0 : 2) /* 36-GRAFIK */) / 4 - 0.5; by0 = Math.max(0, Math.min(fh - 1, Math.floor(v))); by1 = Math.min(fh - 1, by0 + 1); bfy = Math.max(0, Math.min(1, v - by0)); }
     let c = null, neu = true;
     for (let x = 0; x < VW; x++) {
       const q = x + offx, o = o0 + x, wx = x + cx, oc = o - ocD; if (x === 0 || !(wx & 63)) { c = VT[crow + (wx >> 6)]; neu = fullF || !!(c && (c.dv || c.da)); }
+      if (SK && !neu && SKP[o] === 1) continue;   /* 58-TEMPO */
       const mk = MASK[o] | (NOF[o] << 2) | (VM ? VM[o] << 3 : 0) | (RO && RO[wrow + x] ? 64 : 0);
       let sw = 0, swf = 1, swF = 0; if (SWB) { sw = SWB[o]; if (sw && MASK[o] === 1) { const zf = SWZ[o]; swF = zf ? (zf > 3 || !(sw & 255) ? 0 : ((sw & 0xffffff00) | Math.max(1, ((sw & 255) * SWT[zf]) | 0)) >>> 0) : 0; }   /* 45-NEBEL: swF = Nebel für die feine Figur selbst (nach Höhe: nur der Fuß), sw = für den Boden dahinter (voll) */ if (sw) { const fgM = MASK[o] === 1, zc = fgM ? 0 : SWZ[o];   /* 45-NEBEL: hinter fein gezeichneten Figuren liegt Boden – voller Nebel bis an die Figur heran */ if (zc) { swf = SWT[zc]; if (zc > 3) sw = 0; else if (sw & 255) sw = ((sw & 0xffffff00) | Math.max(1, ((sw & 255) * swf) | 0)) >>> 0; } else if (NOF[o] && !fgM) sw = 0; } }   /* 36-GRAFIK Bodennebel 2: wirksamer Wert dieses Punkts (Figuren nach Höhe) */
       if (!neu && LV[oc] !== 0 && BD[bdr + (q >> 2)] === 0 && fR[o] === QR[o] && fG[o] === QG[o] && fB[o] === QB[o] && mk === QM[o] && sw === QS[o] && (!sw || QV[o] === swv) && QZ[o] === (gzn & 255)) continue;   // nichts geändert → fertige Punkte bleiben
@@ -479,7 +497,7 @@ function nahWorld(fullF) {
         if (swk) { if (G36.swFein(o, x + (sx2 + 0.5) * KI, y + (sy2 + 0.5) * KI, VW, VH)) { const e = 1 - (1 - MX[3]) * swf; r = r * e + MX[0] * swf; gg = gg * e + MX[1] * swf; b = b * e + MX[2] * swf; } if (fdG) { r += (fcrG - r) * fdG; gg += (fcgG - gg) * fdG; b += (fcbG - b) * fdG; } }
         else if (fd) { r += (fcr - r) * fd; gg += (fcg - gg) * fd; b += (fcb - b) * fd; }
         r *= vig; gg *= vig; b *= vb;
-        const X2 = x * K + sx2, Y2 = oy + sy2, dth = BAY[((Y2 & 3) << 2) | (X2 & 3)];
+        const X2 = x * K + sx2, Y2 = oy + sy2, dth = BAY[(((Y2 + DY4) & 3) << 2) | ((X2 + DX4) & 3)];
         let ri = (r * 1024) | 0, gi = (gg * 1024) | 0, bi = (b * 1024) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi > 8191) bi = 8191; else if (bi < 0) bi = 0;
         let R = (TM[ri] + dth + blr) | 0, G2 = (TM[gi] + dth + blg) | 0, Bq = (TM[bi] + dth + blb) | 0; if (R > 255) R = 255; if (G2 > 255) G2 = 255; if (Bq > 255) Bq = 255;
         B[fi] = ((ca << 24) | (Bq << 16) | (G2 << 8) | R) >>> 0;
@@ -502,14 +520,15 @@ function compose(real) {
   // 1) welche Figuren/Autos gibt es fein? Deren Umriss im normalen Bild merken (dort zeigt die Ebene die Welt ohne die grobe Figur)
   DRAW.length = 0; let nP = 0; ST.coarseP = 0; ST.fallP = 0; ST.coarseK = [];   // 31-HDFIG: Zähler für Tests (grob gezeichnete / mit letztem feinem Bild überbrückte Figuren)
   { const hw = VW / 2, hh = VH / 2, cand = [];
-    for (let k = 0; k < REC.length; k += 6) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3];
+    for (let k = 0; k < REC.length; k += 6) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3]; if (REC[k + 5] === -1 && !e) continue;   /* 46-REIHE: durchscheinend, nur im normalen Bild */
       if (e) { if (e.kind === 'ghost' || !sp._nk || !sp.a) continue; const dx = x + sp.ax - hw, dy = y + sp.ay - hh; cand.push([dx * dx + dy * dy, k]); }
-      else { let h = hiOf(sp, 1); if (!h && K === 4 && !FO) h = ersatz(sp); if (!h || !h.sh) continue; const d = REC[k + 4]; DRAW.push({ t: 1, sp, h, x, y, d, z: d });
-        const y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x); for (let py = y0; py < y1; py++) { const wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x; for (let px = x0; px < x1; px++) { if (sp.dep[py * sp.w + px] < -1e8) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > d + 3) continue; MASK[orow + px] = 1; } } } }
+      else { let h = hiOf(sp, 1); if (!h && K === 4 && !FO) h = ersatz(sp); if (!h || !h.sh) continue; const d = REC[k + 4]; DRAW.push({ t: 1, sp, h, x, y, d, z: d, k }); const tg = P.tiefGrund ? P.tiefGrund(sp, y + cy, d) : NaN, tp = tg === tg;   /* 49-TIEFE */
+        const y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x); for (let py = y0; py < y1; py++) { const wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x; for (let px = x0; px < x1; px++) { const dq = sp.dep[py * sp.w + px]; if (dq < -1e8) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > (tp ? tg + dq : d + 3)) continue; MASK[orow + px] = 1; } } } }
     if (cand.length > MAXP && !FO) { cand.sort((p, q) => p[0] - q[0]); cand.length = MAXP; }
-    for (const [dist, k] of cand) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3], d = REC[k + 4], h0 = K === 4 ? fig4(sp, dist) : figHi(sp, dist); let h = h0; if (h) LASTH.set(e, [h, frameNo]); else { const L = LASTH.get(e); if (L && !FO && frameNo - L[1] < 50 && (L[0].K || 2) === K) { h = L[0]; urgent(sp); ST.fallP++; } else { ST.coarseP++; if (ST.coarseK.length < 8) ST.coarseK.push(((sp._nk && sp._nk[0] && sp._nk[0].key) || '?').slice(-24) + '|' + (sp._nk ? sp._nk[1] : '') + '@' + x + ',' + y); continue; } } nP++;   /* 31-HDFIG: Übergang ohne groben Zwischenschritt */ DRAW.push({ t: 0, sp, h, x, y, d, z: d + 0.01, fwi: REC[k + 5], e });
+    for (const [dist, k] of cand) { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3], d = REC[k + 4], h0 = K === 4 ? fig4(sp, dist) : figHi(sp, dist); let h = h0; if (h) LASTH.set(e, [h, frameNo]); else { const L = LASTH.get(e); if (L && !FO && frameNo - L[1] < 50 && (L[0].K || 2) === K) { h = L[0]; urgent(sp); ST.fallP++; } else { ST.coarseP++; if (ST.coarseK.length < 8) ST.coarseK.push(((sp._nk && sp._nk[0] && sp._nk[0].key) || '?').slice(-24) + '|' + (sp._nk ? sp._nk[1] : '') + '@' + x + ',' + y); continue; } } nP++;   /* 31-HDFIG: Übergang ohne groben Zwischenschritt */ DRAW.push({ t: 0, sp, h, x, y, d, z: d + 0.01, fwi: REC[k + 5], e, k });
       const al = sp.a, y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x); for (let py = y0; py < y1; py++) { const wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x, Dc = d + sp.ay - py + 3; for (let px = x0; px < x1; px++) { if (al[py * sp.w + px] <= 0.02) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > Dc) continue; MASK[orow + px] = 1; } }
       { const fx = x + sp.ax, fy = y + sp.ay, rw = Math.ceil(Math.max(4, sp.w * 0.32)) + 4, rh = Math.ceil(Math.max(4, sp.w * 0.32) * 0.45) + 1; for (let py = Math.max(0, fy - rh); py <= Math.min(VH - 1, fy + rh); py++) for (let px = Math.max(0, fx - rw); px <= Math.min(VW - 1, fx + rw); px++) MASK[py * VW + px] = 1; } } }   // auch der große Bodenschatten der normalen Figur – die feine bekommt ihren eigenen
+  grobe(VW, VH, W, cx, cy, KIND, DEP);   /* 46-REIHE */
   ST.drawnP = nP;
   // 2) Leuchten (Schein um Lampen und Fenster) wie im normalen Bild
   const bl = window.GQ && GQ.bloom != null ? GQ.bloom : 2, fh = P.fh, bd = bl > 0 && window.G36 && G36.scheinWeich ? G36.scheinWeich(P.bloom.data, P.fw, P.fh) /* 46-HD: Lampenschein weich und rund */ : P.bloom.data; let bgain = 0;
@@ -527,9 +546,11 @@ function compose(real) {
   const alt0 = FO || window.__NAHLICHT === 0, cur = [amb[0], amb[1], amb[2], sun[0], sun[1], sun[2], F.lamp, F.emiK], lk = alt0 ? cur.join() + ',' + sl + ',' + ver + ',' + W : sl + ',' + W;
   let fullL = FO || !cOk || lk !== cLK || !!window.__NAHFULL; const moved = !cOk || cx !== cCX || cy !== cCY;
   if (!fullL && moved) { const dx = cx - cCX, dy = cy - cCY; if (Math.abs(dx) * 3 < VW && Math.abs(dy) * 3 < VH) shiftAll(VW, VH, dx, dy); else fullL = true; if (!fullL && LI.p >= 0) LI.p = Math.max(0, LI.p - dy); }
-  if (!fullL && !alt0) { const d = lichtWeg(cur, LI.alt); if (d > 0.06) fullL = true; else { if (LI.p < 0 && d > 0.004) { LI.p = 0; LI.st = cur; } if (LI.p >= 0) { const y1 = Math.min(VH, LI.p + Math.ceil(VH / (d > 0.03 ? 4 : 12))); LV.fill(0, LI.p * VW, y1 * VW); LI.p = y1; if (y1 >= VH) { LI.p = -1; LI.alt = LI.st; } } } }
+  if (!fullL && !alt0) { const d = lichtWeg(cur, LI.alt); if (d > 0.06) fullL = true; else { if (LI.p < 0 && d > 0.012 /* 58-TEMPO: vorher 0,004 – den Rest gleicht der Abgleich je Punkt ohnehin aus */) { LI.p = 0; LI.st = cur; } if (LI.p >= 0) { const y1 = Math.min(VH, LI.p + Math.ceil(VH / (d > 0.03 ? 4 : 12))); LV.fill(0, LI.p * VW, y1 * VW); LI.p = y1; if (y1 >= VH) { LI.p = -1; LI.alt = LI.st; } } } }
   if (fullL) { LI.alt = cur; LI.p = -1; }
-  const fk = ex + ',' + night + ',' + bgain + ',' + offx + ',' + offy, fullF = fullL || moved || fk !== cFK;
+  const sv = P.swb ? G36.sw.v : -1, fk = ex + ',' + night + ',' + bgain, fullF = fullL || fk !== cFK; DX4 = FO ? 0 : (cx * K) & 3; DY4 = FO ? 0 : (cy * K) & 3;
+  if (!fullF && moved) { const gx = (cx >> 2) - (cCX >> 2), gy = (cy >> 2) - (cCY >> 2); if (gx || gy) gitterSchieb(fw, fh, gx, gy);
+    if (P.swb) { const V = G36.sw.rv, u = sv === cSV ? 0 : 1; for (let y = 0; y < VH; y++) QV.fill(((V[y - 1] + V[y] + V[y + 1]) & 255) ^ u, y * VW, y * VW + VW); } } cSV = sv;   /* Schwaden nur mitverschoben (gleicher Inhalt): Zeilen-Stand übernehmen; ist er weitergezogen, alle Nebel-Punkte neu */   /* 58-TEMPO */
   if (fullL) LV.fill(0, 0, VW * VH);
   { for (const c of VT) if (c) { c.an = FO ? !!c.t0 : !!c.zs; c.dv = c.cv !== c.v; const age = FO ? 1e9 : t - c.zs, ca = !c.an || age >= 120 ? 255 : Math.max(8, (age / 120 * 255) | 0); c.da = c.ca !== ca; c.ca = ca; } }   // da = Kachel blendet gerade ein
   if (!FO) gitter(fullF, fogD, bd, fw, fh, bgain > 0);
@@ -544,18 +565,15 @@ function compose(real) {
   cOk = true; cLK = lk; cFK = fk; cCX = cx; cCY = cy;
   if (FO) cOk = false; else out.set(BASE.subarray(0, outW * outH));
   // 4) Gärten, Autos, Figuren – von hinten nach vorn
-  gardens(cx, cy, DRAW);
-  DRAW.sort((p, q) => p.z - q.z);
-  for (const it of DRAW) { if (it.t === 0) drawFig(it, cx, cy); else if (it.t === 1) drawCar(it, cx, cy); else drawFlat(it, cx, cy); }
-  g.putImageData(img, 0, 0);
+  folge(cx, cy); malAlle(cx, cy);   /* 46-REIHE */
+  g.putImageData(img, 0, 0); if (!FO) { g.globalCompositeOperation = 'source-atop'; g.drawImage(rand(vk, ex), 0, 0); g.globalCompositeOperation = 'source-over'; }
   g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = false; try { P.overlay(g); } catch (er) { /* Anzeigen bleiben dann im normalen Bild */ } g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
   return true;
 }
 /* 34-GL: Die Welt hat die Grafikkarte gezeichnet (js/nahgl.js, eigene Leinwand darunter) – hier nur noch Gärten, Autos, Figuren und Anzeigen in die durchsichtige Leinwand */
 let GLM = false;
 function composeGL(cx, cy) {
-  cOk = false; out.fill(0); gardens(cx, cy, DRAW); DRAW.sort((p, q) => p.z - q.z);
-  for (const it of DRAW) { if (it.t === 0) drawFig(it, cx, cy); else if (it.t === 1) drawCar(it, cx, cy); else drawFlat(it, cx, cy); }
+  cOk = false; out.fill(0); folge(cx, cy); malAlle(cx, cy);   /* 46-REIHE */
   g.putImageData(img, 0, 0);
   g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = false; try { P.overlay(g); } catch (er) { /* Anzeigen bleiben dann im normalen Bild */ } g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
   return true;
@@ -566,12 +584,38 @@ function put(idx, o, X2, Y2, r, gg, b, a, fog) {
   const f5 = o * 5, fd = FV[f5], vig = FV[f5 + 4], TM = P.TM;
   if (fog && fd) { r += (FV[f5 + 1] - r) * fd; gg += (FV[f5 + 2] - gg) * fd; b += (FV[f5 + 3] - b) * fd; }
   r *= vig; gg *= vig; b *= vig * (1 + P.F.dark * 0.05);
-  const dth = P.BAY[((Y2 & 3) << 2) | (X2 & 3)];
+  const dth = P.BAY[(((Y2 + DY4) & 3) << 2) | ((X2 + DX4) & 3)];
   let ri = (r * 1024) | 0, gi = (gg * 1024) | 0, bi = (b * 1024) | 0; if (ri > 8191) ri = 8191; else if (ri < 0) ri = 0; if (gi > 8191) gi = 8191; else if (gi < 0) gi = 0; if (bi > 8191) bi = 8191; else if (bi < 0) bi = 0;
   let R = (TM[ri] + dth) | 0, G2 = (TM[gi] + dth) | 0, B = (TM[bi] + dth) | 0; if (R > 255) R = 255; if (G2 > 255) G2 = 255; if (B > 255) B = 255;
   if (a < 250) { const d = out[idx], da = d >>> 24; if (da) { const k = a / 255, k1 = 1 - k; R = (R * k + (d & 255) * k1) | 0; G2 = (G2 * k + ((d >> 8) & 255) * k1) | 0; B = (B * k + ((d >> 16) & 255) * k1) | 0; a = da > a ? da : a; } }
   out[idx] = ((a << 24) | (B << 16) | (G2 << 8) | R) >>> 0;
 }
+/* 46-REIHE: Bewegliches kommt in der Reihenfolge des normalen Bildes (REC, js/reihe.js). Garten-Bilder gibt es nur hier: jedes kommt direkt vor das hinterste Ding, das vor ihm steht. */
+function folge(cx, cy) {
+  const M = DRAW.slice().sort((a, b) => a.k - b.k), G = []; gardens(cx, cy, G); DRAW.length = 0; if (!G.length) { for (const m of M) DRAW.push(m); return; }
+  const OX = P.OX - cx, OY = P.OY - cy, RE = window.REIHE, n = M.length; G.sort((a, b) => a.z - b.z);
+  for (const m of M) { m.u0 = m.x - 1; m.u1 = m.x + m.sp.w + 1; m.v0 = m.y - 1; m.v1 = m.y + m.sp.h + 1; if (m.t !== 0) { m.l = 1; RE.kasten(m, m.sp, m.x + m.sp.ax - OX, m.y + m.sp.ay - OY, m.d, 0); } }
+  for (let i = G.length - 1; i >= 0; i--) { const q = G[i], h = q.h, sx = OX + q.X - q.Y, sy = OY + (q.X + q.Y) / 2 - q.zo; q.u0 = sx - h.w / 2 - 2; q.u1 = sx + h.w / 2 + 2; q.v0 = sy - h.ay / 2 - 2; q.v1 = sy + (h.h - h.ay) / 2 + 2; q.p = n;
+    const hit = o => o.u0 < q.u1 && o.u1 > q.u0 && o.v0 < q.v1 && o.v1 > q.v0;
+    if (q.u1 > 0 && q.u0 < P.VW && q.v1 > 0 && q.v0 < P.VH) { q.l = 1; q.x0 = q.X - 2; q.x1 = q.X + 2; q.y0 = q.Y - 2; q.y1 = q.Y + 2; q.z0 = q.zo; q.z1 = q.zo + h.ay / 2; q.s = q.X + q.Y;
+      for (let j = 0; j < n; j++) { const m = M[j]; if (hit(m) && (m.t === 0 ? m.z > q.z : RE.vor(m, q) > 0)) { q.p = j; break; } }
+      for (let j = i + 1; j < G.length; j++) { const o = G[j]; if (o.p < q.p && hit(o)) q.p = o.p; } } }
+  G.sort((a, b) => a.p - b.p || a.z - b.z); let j = 0; for (let i = 0; i <= n; i++) { while (j < G.length && G[j].p <= i) DRAW.push(G[j++]); if (i < n) DRAW.push(M[i]); }
+}
+function malAlle(cx, cy) { for (const it of DRAW) { if (it.t === 0) drawFig(it, cx, cy); else if (it.t === 1) drawCar(it, cx, cy); else if (it.t === 3) drawGrob(it, cx, cy); else drawFlat(it, cx, cy); } }
+/* 46-REIHE: Was (noch) kein feines Bild hat (Modell wird gerade gebaut, durchscheinend, Geist), steht nur im normalen Bild. Liegt etwas Feines dahinter, würde es darüber gemalt –
+   darum kommen genau die Punkte, an denen das grobe Ding das vorderste ist, an seiner Stelle der Reihenfolge fertig aus dem normalen Bild. */
+let TOPN = new Int32Array(0);
+function grobe(VW, VH, W, cx, cy, KIND, DEP) {
+  ST.grob = 0; const da = new Set(); for (const it of DRAW) da.add(it.k); if (!DRAW.length || da.size * 6 >= REC.length) return;
+  const jedes = (k, f) => { const e = REC[k], sp = REC[k + 1], x = REC[k + 2], y = REC[k + 3], d = REC[k + 4], y0 = Math.max(0, -y), y1 = Math.min(sp.h, VH - y), x0 = Math.max(0, -x), x1 = Math.min(sp.w, VW - x), al = e ? sp.a : null, dep = sp.dep, tg = !e && P.tiefGrund ? P.tiefGrund(sp, y + cy, d) : NaN, tp = tg === tg;   /* 49-TIEFE */
+    for (let py = y0; py < y1; py++) { const D = e ? d + sp.ay - py + 3 : d + 3, wrow = (py + y + cy) * W + cx + x, orow = (py + y) * VW + x, r = py * sp.w; for (let px = x0; px < x1; px++) { if (e ? !(al && al[r + px] > 0.5) : dep[r + px] < -1e8) continue; const wi = wrow + px; if (KIND[wi] === 2 && DEP[wi] > (tp ? tg + dep[r + px] : D)) continue; f(orow + px); } } };
+  let G = null; for (let k = 0; k < REC.length; k += 6) { if (da.has(k)) continue; let hit = false; jedes(k, o => { if (MASK[o]) hit = true; }); if (hit) (G || (G = [])).push(k); }
+  if (!G) return; const n = VW * VH; if (TOPN.length < n) TOPN = new Int32Array(Math.ceil(n * 1.2)); TOPN.fill(-1, 0, n);
+  for (let k = 0; k < REC.length; k += 6) jedes(k, o => { TOPN[o] = k; });
+  for (const k of G) { const L = []; jedes(k, o => { if (TOPN[o] === k && MASK[o]) L.push(o); }); if (L.length) { const C = new Float32Array(L.length * 3); L.forEach((o, i) => { C[i * 3] = P.fR[o]; C[i * 3 + 1] = P.fG[o]; C[i * 3 + 2] = P.fB[o]; }); DRAW.push({ t: 3, k, L, C, sp: REC[k + 1], x: REC[k + 2], y: REC[k + 3], d: REC[k + 4], z: REC[k + 4] }); ST.grob++; } }
+}
+function drawGrob(it) { const VW = P.VW, NOF = P.NOF, C = it.C; for (let i = 0; i < it.L.length; i++) { const o = it.L[i], vy = (o / VW) | 0, vx = o - vy * VW; for (let b = 0; b < K; b++) for (let a = 0; a < K; a++) { const X2 = vx * K + a, Y2 = vy * K + b; put(Y2 * outW + X2, o, X2, Y2, C[i * 3], C[i * 3 + 1], C[i * 3 + 2], 255, !NOF[o]); } } }
 function drawFig(it, cx, cy) {
   const h = it.h, sp = it.sp, VW = P.VW, VH = P.VH, W = P.W, F = P.F, KIND = P.KIND, DEP = P.DEP, ALIN = P.ALIN, OW = outW, OH = outH, X0 = (it.x + sp.ax) * K - h.ax, Y0 = (it.y + sp.ay) * K - h.ay, fwi = it.fwi, N = P.W * P.H;
   const ok = fwi > 0 && fwi < N && KIND[fwi] !== 0 /* 48-FEHLER: ungebackener Boden → volles Licht */, FL = ok && it.e && P.figLicht ? P.figLicht(it.e, fwi) : null /* 61-FIGUR: ruhiges Licht wie im normalen Bild */, sv = FL ? FL[0] / 6 : ok ? Math.max(0, Math.min(1, P.SUNB[fwi] / (255 * SUN[2] * 0.95))) : 1, ao = FL ? FL[1] / 6 : ok ? P.SKY[fwi] / 255 : 1, il = F.lamp / P.LSC * 0.7, lmr = ok ? P.LD[fwi * 3] * il : 0, lmg = ok ? P.LD[fwi * 3 + 1] * il : 0, lmb = ok ? P.LD[fwi * 3 + 2] * il : 0;
@@ -586,10 +630,10 @@ function drawFig(it, cx, cy) {
       put(Y2 * OW + X2, vy * VW + vx, X2, Y2, r, gg, b, a, true); } }
 }
 function drawCar(it, cx, cy) {
-  const h = it.h, sp = it.sp, VW = P.VW, W = P.W, F = P.F, KIND = P.KIND, DEP = P.DEP, ALIN = P.ALIN, OW = outW, OH = outH, X0 = (it.x + sp.ax) * K - h.ax, Y0 = (it.y + sp.ay) * K - h.ay, lamp = F.lamp, amb = F.amb, sun = F.sun, ek = F.emiK / P.ESC, D = it.d + 3;
+  const h = it.h, sp = it.sp, VW = P.VW, W = P.W, F = P.F, KIND = P.KIND, DEP = P.DEP, ALIN = P.ALIN, OW = outW, OH = outH, X0 = (it.x + sp.ax) * K - h.ax, Y0 = (it.y + sp.ay) * K - h.ay, lamp = F.lamp, amb = F.amb, sun = F.sun, ek = F.emiK / P.ESC, D = it.d + 3, tg = P.tiefGrund ? P.tiefGrund(sp, it.y + cy, it.d) : NaN, tp = tg === tg && !!h.dep, hdep = h.dep;   /* 49-TIEFE */
   const y0 = Math.max(0, -Y0), y1 = Math.min(h.h, OH - Y0), x0 = Math.max(0, -X0), x1 = Math.min(h.w, OW - X0), rgb = h.rgb, shd = h.sh, emi = h.emi;
   for (let y = y0; y < y1; y++) { const Y2 = y + Y0, vy = Y2 >> KS, wrow = (vy + cy) * W + cx, ro = y * h.w;
-    for (let x = x0; x < x1; x++) { const pv = rgb[ro + x]; if (pv < 0x1000000) continue; const X2 = x + X0, vx = X2 >> KS, wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > D) continue;
+    for (let x = x0; x < x1; x++) { const pv = rgb[ro + x]; if (pv < 0x1000000) continue; const X2 = x + X0, vx = X2 >> KS, wi = wrow + vx; if (KIND[wi] === 2 && DEP[wi] > (tp ? tg + hdep[ro + x] : D)) continue;
       const s = shd[ro + x], nl = (s & 255) * (1 / 255), sk = (s >> 8) * (1 / 255); let r = ALIN[pv & 255] * (amb[0] * sk + sun[0] * nl + lamp * 0.25), gg = ALIN[(pv >> 8) & 255] * (amb[1] * sk + sun[1] * nl + lamp * 0.2), b = ALIN[(pv >> 16) & 255] * (amb[2] * sk + sun[2] * nl + lamp * 0.15);
       if (emi) { const ev = emi[ro + x]; if (ev) { r += (ev & 255) * ek; gg += ((ev >> 8) & 255) * ek; b += ((ev >> 16) & 255) * ek; } }
       put(Y2 * OW + X2, vy * VW + vx, X2, Y2, r, gg, b, 255, false); } }
@@ -808,7 +852,7 @@ const FOTO_NAH = {
   vor(api, ms) { const t0 = performance.now(), tE = t0 + ms, W2 = (sonneNeu(), api.VW), H2 = api.VH, cx = Math.floor(api.cam.x), cy = Math.floor(api.cam.y); P = api; frameNo++; index();
     let m = 0, f = 0, k = 0; const seen = new Set(), will = sp => { if (seen.has(sp)) return; seen.add(sp); if (!hiOf(sp, 1)) m++; };
     for (const s of P.inst) if (s.bx < cx + W2 + 64 && s.by < cy + H2 + 64 && s.bx + s.spr.w > cx - 64 && s.by + s.spr.h > cy - 64) will(s.spr);
-    for (let q = 0; q < REC.length; q += 6) { const e = REC[q], sp = REC[q + 1]; if (!e) will(sp); else if (e.kind !== 'ghost' && sp._nk && sp.a) { if (!figHi(sp, q) && sp[NHK] !== null) f++; } }
+    for (let q = 0; q < REC.length; q += 6) { const e = REC[q], sp = REC[q + 1]; if (!e) { if (REC[q + 5] !== -1) will(sp); /* 46-REIHE */ } else if (e.kind !== 'ghost' && sp._nk && sp.a) { if (!figHi(sp, q) && sp[NHK] !== null) f++; } }
     while (MQ.length) { if (!buildModel() || performance.now() > tE) break; }
     while (FQ.length && FWN < 8 && performance.now() < tE) buildFig();
     vtA = cx >> 6; vtB = cy >> 6; vtW = ((cx + W2 - 1) >> 6) - vtA + 1; vtH = ((cy + H2 - 1) >> 6) - vtB + 1; VT.length = vtW * vtH;

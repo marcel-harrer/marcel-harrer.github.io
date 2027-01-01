@@ -273,7 +273,7 @@ function zeichne(api) {
   if (!api || !api.A) return;
   if (S() && S().rainT > 0 && FIG.length && api.spr) { const hz = (window.PEOPLEART && PEOPLEART.headZ) || 18;
     for (const e of FIG) { const sp = schirm(hsh(e.seed || 7) % SCH.length), X = e.x, Y = e.y - 3, Z = hz + (e.age < 14 ? -2 : 3);
-      try { api.spr(sp, Math.round(api.OX + X - Y - sp.ax), Math.round(api.OY + (X + Y) / 2 - Z - sp.ay + 6), api.cx, api.cy, X + Y + 6); } catch (x) { /* egal */ } } }
+      try { api.spr(sp, Math.round(api.OX + X - Y - sp.ax), Math.round(api.OY + (X + Y) / 2 - Z - sp.ay + 6), api.cx, api.cy, X + Y + 6, { an: e, u: 1 } /* 46-REIHE */); } catch (x) { /* egal */ } } }
   if (!api.A.model || !window.WART || !WART.has('k3_bus')) return; const A = api.A, dl = SIM.dayLight ? SIM.dayLight() : 1;
   for (const [, R] of RT) for (const bu of R.busse) { const c = bu.c; if (c.hid) continue; const ro = c.r & 3, sp = A.model('k3_bus', dl < 0.5 ? 1 : 0, ro);
     const w = ro & 1 ? 1 : 2, h2 = ro & 1 ? 2 : 1, x0 = c.x - w * 8, y0 = c.y - h2 * 8;

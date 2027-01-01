@@ -1382,8 +1382,13 @@ function antenna(m, x, y, z, h) { if (RUHE.an) return zAntenne(m, x, y, z, h);
 }
 function dish(m, x, y, z) { m.tube([x, y, z], [x, y, z + 2], 0.4, o => { o.c = P.blechD; }); m.ell(x + 0.6, y + 0.6, z + 3.2, 2.4, 2.4, 2, (o, t, p, X, Y) => { const k = (X - x) + (Y - y); o.c = k > 1.2 ? P.weiss : P.blech; o.sp = 0.3; if (k > 2.2) o.c = P.blechD; }); }
 function bin(m, x, y, col) { m.cyl(x, y, 1.5, 0, 4, (o, u, v) => { o.c = mulc(col || P.blechD, (Math.floor(u * 1.2) % 2 ? 0.85 : 1)); o.sp = 0.4; o.sh = 20; }, o => { o.c = mulc(col || P.blechD, 0.7); }); m.cyl(x, y, 1.7, 4, 4.6, o => { o.c = P.blech; o.sp = 0.5; }, o => { o.c = P.blech; o.sp = 0.5; }); }
-function lampGlobe(m, x, y, h, col) { m.tube([x, y, 0], [x, y, h], 0.45, o => { o.c = P.anthr; o.sp = 0.5; o.sh = 30; }); m.ell(x, y, h + 1.4, 1.7, 1.7, 1.7, o => { o.c = P.weiss; o.e = E(col || P.warm, 2.2); o.sp = 0.6; }); m.light(x, y, h + 1.5, 62, col || P.warm, 1.1, 'lamp'); }
+function lampGlobe(m, x, y, h, col) { m.tube([x, y, 0], [x, y, h], 0.45, o => { o.c = P.anthr; o.sp = 0.5; o.sh = 30; }); m.ell(x, y, h + 1.4, 1.7, 1.7, 1.7, o => { o.c = MILCH47; o.e = E(col || P.warm, 1.8); o.sp = 0.6; }); m.light(x, y, h + 1.5, 62, col || P.warm, 1.1, 'lamp'); }
+const MILCH47 = lin('#c6c1b2');   /* 47-MASS: Lampen-Kugeln sind Milchglas – am Tag keine weiß strahlenden Bälle mehr (vorher P.weiss + Leuchten 2,2); nachts leuchten sie weiter */
+const FIG47 = (() => { let v = 0; try { const g = typeof self !== 'undefined' ? self : globalThis, m = /[?&]figur=([0-9.]+)/.exec((g.location && g.location.search) || ''); if (m) v = +m[1]; else { try { v = +g.localStorage.getItem('fogwick_figur') || 0; } catch (e) { /* Thread */ } } } catch (e) { v = 0; } return v >= 5 && v <= 11 ? v : 7; })(), KL47 = FIG47 < 9.5;   /* 47-MASS: Figuren-Maß (Standard 7 Punkte, ?figur=11 = alt). KL47: Kleinteile in den Grundstücken (Bank-Höhe, Hühner, Zwerge) im Verhältnis kleiner */
 function bench(m, x, y, ax, col) {
+  if (KL47) { const c = col || P.braun, w = o => { o.c = mulc(c, 0.9); o.sp = 0.08; }, X = ax === 'x';   /* Sitz 1,4 hoch, Lehne bis 3,8 (vorher 2 / 5,6) */
+    m.box(x, y, 1.4, x + (X ? 7 : 2.4), y + (X ? 2.4 : 7), 2, w, (o, u, v) => { o.c = mulc(c, Math.floor((X ? v : u) / 0.8) % 2 ? 1 : 0.8); }); if (X) m.wallY(y, x, x + 7, 2.4, 3.8, (o, u, v) => { o.c = mulc(c, v < 0.5 ? 0.6 : 1); }); else m.wallX(x, y, y + 7, 2.4, 3.8, (o, u, v) => { o.c = mulc(c, v < 0.5 ? 0.6 : 1); });
+    for (const q of [0.6, 6.4]) X ? m.box(x + q - 0.4, y, 0, x + q + 0.4, y + 2.2, 1.4, mFlat(P.anthr)) : m.box(x, y + q - 0.4, 0, x + 2.2, y + q + 0.4, 1.4, mFlat(P.anthr)); return; }
   const c = col || P.braun, w = o => { o.c = mulc(c, 0.9); o.sp = 0.08; };
   if (ax === 'x') { m.box(x, y, 2, x + 7, y + 2.4, 2.8, w, (o, u, v) => { o.c = mulc(c, Math.floor(v / 0.8) % 2 ? 1 : 0.8); }); m.wallY(y, x, x + 7, 3.4, 5.6, (o, u, v) => { o.c = mulc(c, v < 0.5 ? 0.6 : 1); }); for (const xx of [x + 0.6, x + 6.4]) m.box(xx - 0.4, y, 0, xx + 0.4, y + 2.2, 2, mFlat(P.anthr)); }
   else { m.box(x, y, 2, x + 2.4, y + 7, 2.8, w, (o, u, v) => { o.c = mulc(c, Math.floor(u / 0.8) % 2 ? 1 : 0.8); }); m.wallX(x, y, y + 7, 3.4, 5.6, (o, u, v) => { o.c = mulc(c, v < 0.5 ? 0.6 : 1); }); for (const yy of [y + 0.6, y + 6.4]) m.box(x, yy - 0.4, 0, x + 2.2, yy + 0.4, 2, mFlat(P.anthr)); }
@@ -1407,7 +1412,7 @@ const gKies = s => (o, u, v, X, Y) => { if (MK > 2) return feinKies(o, X, Y, P.k
 const gRasen = s => (o, u, v, X, Y) => { o.c = mulc((Math.floor((X + Y) / 4) % 2) ? P.rasen : P.rasen2, 0.85 + KORN(X * 2, Y * 2, s) * 0.28); if (MK > 2) feinLawn(o, X, Y); };
 const gErde = s => (o, u, v, X, Y) => { o.c = mulc(mixc(P.erde, P.erde2, fbm(X * 0.2, Y * 0.2, s, 2)), 0.85 + KORN(X * 2, Y * 2, s + 1) * 0.3); };
 // Huhn
-function hen(m, x, y, col, rooster, z0) { const k = rooster ? 1.25 : 1; z0 = z0 || 0; m.ell(x, y, z0 + 1.6 * k, 1.5 * k, 1.3 * k, 1.4 * k, o => { o.c = col; o.sp = 0.1; }); m.ell(x + 1.1 * k, y + 0.9 * k, z0 + 2.9 * k, 0.9 * k, 0.9 * k, 0.9 * k, o => { o.c = col; }); m.ell(x + 1.2 * k, y + 1 * k, z0 + 3.9 * k, 0.5, 0.5, 0.55, o => { o.c = P.rot; }); m.ell(x + 1.9 * k, y + 1.6 * k, z0 + 2.7 * k, 0.45, 0.45, 0.3, o => { o.c = P.gelb; }); m.ell(x - 1.3 * k, y - 0.9 * k, z0 + 2.4 * k, 0.9 * k, 0.8 * k, 1.1 * k, o => { o.c = rooster ? P.gruen : mulc(col, 0.85); }); }
+function hen(m, x, y, col, rooster, z0) { const k = (rooster ? 1.25 : 1) * (KL47 ? 0.7 : 1) /* 47-MASS */; z0 = z0 || 0; m.ell(x, y, z0 + 1.6 * k, 1.5 * k, 1.3 * k, 1.4 * k, o => { o.c = col; o.sp = 0.1; }); m.ell(x + 1.1 * k, y + 0.9 * k, z0 + 2.9 * k, 0.9 * k, 0.9 * k, 0.9 * k, o => { o.c = col; }); m.ell(x + 1.2 * k, y + 1 * k, z0 + 3.9 * k, 0.5, 0.5, 0.55, o => { o.c = P.rot; }); m.ell(x + 1.9 * k, y + 1.6 * k, z0 + 2.7 * k, 0.45, 0.45, 0.3, o => { o.c = P.gelb; }); m.ell(x - 1.3 * k, y - 0.9 * k, z0 + 2.4 * k, 0.9 * k, 0.8 * k, 1.1 * k, o => { o.c = rooster ? P.gruen : mulc(col, 0.85); }); }
 // Traktor (zeigt nach +X), Länge ~15
 function tractor(m, x, y, col, col2) {
   const body = o => { o.c = col; o.sp = 0.45; o.sh = 30; };
@@ -2275,7 +2280,7 @@ def('phone', 1, 1, 60, (m, v) => {
 def('slamp', 1, 1, 70, (m, v) => {
   m.box(6.8, 6.8, 0, 9.2, 9.2, 1.4, mFlat(P.betonD)); m.tube([8, 8, 1], [8, 8, 24], 0.5, o => { o.c = P.blechD; o.sp = 0.5; o.sh = 30; });
   m.poly([[8, 8, 24], [8.6, 8.6, 26], [10.4, 10.4, 26.6]], 0.45, o => { o.c = P.blechD; o.sp = 0.5; });
-  m.box(9.6, 9.6, 26, 12.4, 12.4, 27, (o) => { o.c = P.blech; o.sp = 0.5; }, mFlat(P.blech)); m.ell(11.2, 11.2, 25.2, 1.7, 1.7, 1.3, o => { o.c = P.weiss; o.e = E(P.warm, 2.6); });
+  m.box(9.6, 9.6, 26, 12.4, 12.4, 27, (o) => { o.c = P.blech; o.sp = 0.5; }, mFlat(P.blech)); m.ell(11.2, 11.2, 25.2, 1.7, 1.7, 1.3, o => { o.c = MILCH47; o.e = E(P.warm, 2.1); /* 47-MASS */ });
   m.light(11, 11, 24, 84, lin('#ffc880'), 1.3, 'lamp');
 });
 // --- Brunnen (Deko): Steinbecken mit Wasser, Mittelsäule mit Schale, kleiner Strahl, Blumen am Rand ---
@@ -3307,7 +3312,7 @@ function scratch(id, f0) { if (!RZ[id]) { const k0 = MK; MK = 1; try { const t =
 function hAt(id, f0, x, y) { const t = scratch(id, f0); return t.hmap[(Math.floor(y / 2) + 16) * t.hw + Math.floor(x / 2) + 16] || 0; }
 function isFree(id, f0, x0, y0, x1, y1) { for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) if (hAt(id, f0, x, y) > 0) return false; return hAt(id, f0, x1, y1) <= 0 && hAt(id, f0, x1, y0) <= 0 && hAt(id, f0, x0, y1) <= 0; }
 const ADD = (ids, fn) => ids.forEach((id, i) => { const f0 = FN[id]; if (!f0) return; FN[id] = (m, v) => { f0(m, v); const d = m.door, sg = m.sign; fn(m, v, i + 1, (a, b, c, e) => isFree(id, f0, a, b, c, e), (x, y) => hAt(id, f0, x, y)); m.door = d; m.sign = sg; }; });
-function gnome(m, x, y) { m.cyl(x, y, 0.6, 0, 1.5, o => { o.c = P.blau; }); m.ell(x, y, 2, 0.6, 0.6, 0.55, o => { o.c = lin('#f0c8a0'); }); m.cone(x, y, 0.7, 0.05, 2.3, 1.7, o => { o.c = P.rot; }); }
+function gnome(m, x, y) { const q = KL47 ? 0.72 : 1; /* 47-MASS */ m.cyl(x, y, 0.6 * q, 0, 1.5 * q, o => { o.c = P.blau; }); m.ell(x, y, 2 * q, 0.6 * q, 0.6 * q, 0.55 * q, o => { o.c = lin('#f0c8a0'); }); m.cone(x, y, 0.7 * q, 0.05, 2.3 * q, 1.7 * q, o => { o.c = P.rot; }); }
 function barrel(m, x, y) { m.cyl(x, y, 1.5, 0, 3.4, (o, u, vv) => { o.c = mulc(P.holzM, Math.abs(vv - 0.9) < 0.3 || Math.abs(vv - 2.6) < 0.3 ? 0.45 : 0.85 + (Math.floor(u * 1.4) % 2) * 0.2); }, (o, X, Y) => { o.c = Math.hypot(X, Y) > 1.1 ? P.braunD : P.holzH; }); }
 function laundry(m, x, y0, y1, z) { for (const y of [y0, y1]) { m.tube([x, y, 0], [x, y, z + 0.6], 0.3, o => { o.c = P.weiss; }); } m.tube([x, y0, z], [x, y1, z], 0.15, o => { o.c = P.blechD; }); const cl = [P.weiss, P.rot, P.himmel, P.gelb, P.rosa]; let k = 0; for (let y = y0 + 1; y + 1.6 < y1; y += 2.2, k++) { const c = cl[k % 5], hgt = 2.2 + (k % 2) * 0.8; Q(m, 'x', x + 0.1, y, y + 1.6, z - hgt, z, o => { o.c = c; o.bias = 0.2; }); } }
 function pennants(m, a, b, z, sag) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 1.6), cs = [P.rot, P.gelb, P.weiss, P.blau, P.tuerkis, P.koralle]; for (const q of [a, b]) m.tube([q[0], q[1], 0], [q[0], q[1], z + 0.4], 0.3, o => { o.c = P.weiss; }); for (let k = 0; k <= n; k++) { const t = k / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, zz = z - sag * 4 * t * (1 - t), c = cs[k % 6]; for (const [dz, w] of [[0, 0.5], [-0.5, 0.5], [-1, 0]]) for (let d = -w; d <= w; d += m.h5) { const o = m.reset(); o.c = c; o.bias = 0.2; m.put(x + (a[1] === b[1] ? d : 0), y + (a[1] === b[1] ? 0 : d), zz + dz, a[1] === b[1] ? 0 : 1, a[1] === b[1] ? 1 : 0, 0); } } }
@@ -3507,7 +3512,9 @@ window.ART2 = {
 };
 window.WART = { RUHE,
   lin, clamp, hash, vnoise, fbm, mixc, mulc, C, P, SUN, STR36, cv, ground: ground2, groundK, bodenKorn, groundOld: ground0, model, modelK, sonneTag: t => { SONNE_TAG = t || ''; }, cached: (kind, v, rot) => { kind = rid(ohneTag(kind)); rot = (rot | 0) & 3; return !!cache[kind + ':' + (v || 0) + (rot ? ':r' + rot : '')]; },   /* TEMPO: Modell schon gebaut? (ohne zu bauen) */ put: (kind, v, rot, S) => { kind = rid(kind); rot = (rot | 0) & 3; if (!BUILD[kind] || !S || !S.alb) return false; const k = kind + ':' + (v || 0) + (rot ? ':r' + rot : ''); if (!cache[k]) { S._k = [kind, v || 0, rot]; cache[k] = S; } return true; },   /* TEMPO: fertiges Modell aus dem Bau-Thread (js/hdworker.js) übernehmen */ /* NAH */
+  figPx: FIG47,   /* 47-MASS */
   has: k => !!BUILD[rid(k)],
+  vergiss: kind => { kind = rid(kind); let n = 0; for (const k in cache) if (k === kind || k.startsWith(kind + ':') || k.startsWith(kind + '~')) { delete cache[k]; n++; } return n; },   /* 47-MASS: schon gebaute Bilder eines neu festgelegten Modells verwerfen (js/art-mass47.js lädt nach dem Spielstart) */
   icon: { hungry: icon('hungry'), tired: icon('tired'), hurt: icon('hurt'), angry: icon('angry'), happy: icon('happy'), zz: icon('zz') },
 };
 // K2 – Bau-Werkzeug für js/art-k2.js (Sternwarte, Alter Bahnsteig): nur Weitergabe, ändert nichts

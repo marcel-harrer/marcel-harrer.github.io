@@ -439,7 +439,7 @@ function figur(m, x, y, f) { const haut = f.haut || lin('#e8b890'), hose = f.hos
 
 // ====================== Weide ======================
 // Kuh: s = Größe (Kalb 0,6). Steht längs der Y-Achse, Kopf bei +Y.
-function kuh(m, x, y, v, s) { s = s || 1; const vv = v & 3, braun = vv === 1 || vv === 2, dk = braun ? lin('#8a4e2a') : lin('#22201e'), gras = vv === 3;
+function kuh(m, x, y, v, s) { s = s || 1; if (window.WART && WART.figPx < 9.5) s *= 0.85; /* 47-MASS */ const vv = v & 3, braun = vv === 1 || vv === 2, dk = braun ? lin('#8a4e2a') : lin('#22201e'), gras = vv === 3;
   const fell = q => (o, t, p, X, Y, Z) => { const n = vnoise(X * 0.75 / s + q, (Y + Z) * 0.75 / s, 3501 + vv * 9); o.c = vv === 2 ? mulc(dk, 0.92 + n * 0.2) : n > 0.5 ? dk : lin('#f0ece2'); o.sp = 0.1; };
   for (const [lx, ly] of [[-1.1, -2.6], [1.1, -2.6], [-1.1, 2.4], [1.1, 2.4]]) { m.tube([x + lx * s, y + ly * s, 0.5 * s], [x + lx * s, y + ly * s, 3.6 * s], 0.5 * s, o => { o.c = vv === 2 ? dk : lin('#e8e2d6'); }); m.cyl(x + lx * s, y + ly * s, 0.55 * s, 0, 0.6 * s, o => { o.c = lin('#2a2420'); }); }
   m.ell(x, y, 4.7 * s, 1.95 * s, 3.9 * s, 2.05 * s, fell(0)); if (s > 0.8) m.ell(x, y - 2.4 * s, 2.9 * s, 0.85 * s, 0.8 * s, 0.6 * s, o => { o.c = P.rosa; });
@@ -452,7 +452,7 @@ function kuh(m, x, y, v, s) { s = s || 1; const vv = v & 3, braun = vv === 1 || 
 // v = Fell (0–3) | Versatz << 2 | mit Kalb (16) | Glocke (32) | mittig am Zaun (64)
 def('fl_kuh', 1, 1, 30, (m, v) => { const mi = v & 64, [ox, oy] = mi ? [0, 0] : VERS[(v >> 2) & 3], kalb = v & 16;
   kuh(m, 8 + ox * 0.8 - (kalb ? 1.6 : 0), (mi ? 7.2 : 7.4) + oy * 0.8, v, 1); if (kalb) kuh(m, 11.6 + (mi ? 0 : ox * 0.3), 8.6, (v & 3) === 2 ? 1 : v & 3, 0.58); });
-function schaf(m, x, y, s, schwarz) { const wo = schwarz ? lin('#3a342e') : lin('#f0ead8'), dk = schwarz ? lin('#1e1a18') : lin('#3a302a');
+function schaf(m, x, y, s, schwarz) { s = (s || 1) * (window.WART && WART.figPx < 9.5 ? 0.72 : 1); /* 47-MASS */ const wo = schwarz ? lin('#3a342e') : lin('#f0ead8'), dk = schwarz ? lin('#1e1a18') : lin('#3a302a');
   for (const [lx, ly] of [[-0.9, -1.6], [0.9, -1.6], [-0.9, 1.5], [0.9, 1.5]]) m.tube([x + lx * s, y + ly * s, 0], [x + lx * s, y + ly * s, 2.2 * s], 0.32 * s, o => { o.c = dk; });
   m.ell(x, y, 3.3 * s, 1.75 * s, 2.65 * s, 1.75 * s, (o, t, p, X, Y, Z) => { const n = KORN(X * 2, Y * 2 + Z * 2, 3511); o.c = mulc(wo, 0.84 + n * 0.22); o.dn = [(n - 0.5) * 1.1, (KORN(Z * 2, X * 2, 3512) - 0.5) * 1.1, 0]; });
   m.ell(x, y + 2.9 * s, 3.7 * s, 0.8 * s, 1.05 * s, 0.85 * s, o => { o.c = dk; }); m.ell(x, y + 2.3 * s, 4.5 * s, 0.9 * s, 0.7 * s, 0.6 * s, o => { o.c = mulc(wo, 1.04); });
@@ -549,7 +549,7 @@ def('fl_stumpf', 1, 1, 24, (m, v) => { const vv = v & 3, [ox, oy] = VERS[(v >> 2
 def('fl_totholz', 1, 1, 24, (m, v) => { const vv = v & 3; walze(m, 2.6, 13.2, 8.4, 1.5, 1.5, (o, a, k) => { const n = hash(Math.floor(a * 4), Math.floor(k), 3681); if (Math.sin(a) > 0.35 && hash(Math.floor(k / 1.5), 3, 3682 + vv) > 0.35) { o.c = mulc(n > 0.5 ? C.moss2 : C.moss, 0.85 + n * 0.3); return; } o.c = mulc(lin('#5a4634'), 0.78 + n * 0.4); }, (o, d, an) => { stammEnde(o, d / 1.5 * 0.95, an); if (d < 0.45) o.c = lin('#3a2a20'); });
   m.rod([6, 8.4, 2.4], [5, 7.2, 4.6], 0.3, o => { o.c = lin('#5a4634'); }); farn(m, 11.6, 11.2, 0.8, 7, vv); pilz(m, 4.4, 10.6, 0.6, P.rot); pilz(m, 5.8, 11.2, 0.4, P.rot); if (vv & 1) farn(m, 4, 5, 0.65, 6, 5); });
 // Reh: v 0 äsend, 1 steht und sichert, 2 liegt, 3 Kitz dabei
-function reh(m, x, y, s, lage) { const fell = lin('#a8703e'), dk = lin('#6a4426'), hell = lin('#e8d8b8'), zb = lage === 2 ? 1.5 * s : 4.1 * s;
+function reh(m, x, y, s, lage) { s = (s || 1) * (window.WART && WART.figPx < 9.5 ? 0.72 : 1); /* 47-MASS */ const fell = lin('#a8703e'), dk = lin('#6a4426'), hell = lin('#e8d8b8'), zb = lage === 2 ? 1.5 * s : 4.1 * s;
   if (lage !== 2) for (const [lx, ly] of [[-0.6, -1.9], [0.6, -1.9], [-0.6, 1.7], [0.6, 1.7]]) m.tube([x + lx * s, y + ly * s, 0], [x + lx * s, y + ly * s, 3.2 * s], 0.27 * s, o => { o.c = dk; });
   m.ell(x, y, zb, 1.15 * s, 2.7 * s, 1.25 * s, (o, t, p, X, Y, Z) => { o.c = Y < y - 1.9 * s && Z > zb - 0.4 * s ? hell : Z < zb - 0.7 * s ? mulc(hell, 0.9) : mulc(fell, 0.9 + KORN(X * 2, Y * 2, 3691) * 0.16); });
   const hz = lage === 0 ? 1.6 * s : zb + 3.2 * s, hy = y + (lage === 0 ? 4.2 : 3.2) * s;

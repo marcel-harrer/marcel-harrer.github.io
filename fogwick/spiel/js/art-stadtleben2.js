@@ -12,7 +12,8 @@
 'use strict';
 const WA = root.WART, K2 = WA && WA.K2; if (!K2) { if (root.console) console.warn('art-stadtleben2: WART.K2 fehlt'); return; }
 const { def, E, lin, mulc, mixc, hash, fbm } = K2;
-const VS = 0.7, FS = 1, u = VS;
+const MK47 = (() => { try { const m = /[?&]figur=([0-9.]+)/.exec((typeof location !== 'undefined' && location.search) || ''); let v = m ? +m[1] : 0; if (!m) { try { v = +localStorage.getItem('fogwick_figur') || 0; } catch (e) { /* Thread */ } } return (v >= 5 && v <= 11 ? v : 7) / 11; } catch (e) { return 7 / 11; } })();   /* 47-MASS: Figur 8,5 statt 11 → Fahrzeuge, Tiere und Requisiten im selben Verhältnis kleiner (Fahrzeuge 0,7 → 0,6 wie die Straßenautos; Tiere/Requisiten 1 → 0,8). ?figur=11 = altes Maß */
+const VS = MK47 > 0.99 ? 0.7 : 0.6, FS = MK47 > 0.99 ? 1 : Math.min(1, MK47 * 1.02) /* Figur 7 → 0,65 · 8,5 → 0,79 */; let u = VS;   /* 47-MASS: u ist umstellbar (SLART2.kit.mass) – dieselben Fahrzeuge in einem zweiten Maß für die Straße, siehe js/art-mass47.js */
 const cl = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // ---------- Farben (linear) ----------
@@ -37,8 +38,8 @@ function pic(o, s, rows, pal, ac, zb, sc) { sc = sc || 0.5; const wU = rows[0].l
 const DV = [[1, 0], [0, 1], [0, -1], [-1, 0]];
 const rng = (a, b, st) => { const r = []; for (let x = a; x < b - 1e-6; x += st) r.push(x); r.push(b); return r; };
 function frame(m, dir, cx, cy, ol, oq) {
-  const f = DV[dir & 3], sv = [-f[1], f[0]], T = { m, dir: dir & 3, f, s: sv, hd: m.K > 1, lean: 0, dz: 0 }; ol = ol || 0; oq = oq || 0;
-  const w = T.w = (l, q, z) => { q += (z || 0) * T.lean; return [cx + f[0] * (l - ol) + sv[0] * (q - oq), cy + f[1] * (l - ol) + sv[1] * (q - oq), (z || 0) + T.dz]; };
+  const f = DV[dir & 3], sv = [-f[1], f[0]], T = { m, dir: dir & 3, f, s: sv, hd: m.K > 1, lean: 0, dz: 0, k: 1 /* 47-MASS: Maß für Tiere/Requisiten (alles in lokalen Einheiten × k) */ }; ol = ol || 0; oq = oq || 0;
+  const w = T.w = (l, q, z) => { q += (z || 0) * T.lean; const k = T.k; return [cx + (f[0] * (l - ol) + sv[0] * (q - oq)) * k, cy + (f[1] * (l - ol) + sv[1] * (q - oq)) * k, (z || 0) * k + T.dz]; };
   T.org = (l, q) => { ol = l; oq = q; };
   const S = { F: '', u: 0, v: 0, a: 0, w: 0, h: 0, l: 0, q: 0, z: 0, u0: 0, du: 1, U(a) { return this.u0 + this.du * a; } };
   const ex = on => { if (T.hd) m.ex = (m.ex || 0) + (on ? 1 : -1); if (m.K > 2 && !T.lean) { if (on) m.hsOn(); else m.hsOff(); } }, st5 = m.h5;   // FEIN: Abtastschritt
@@ -70,10 +71,10 @@ function frame(m, dir, cx, cy, ol, oq) {
     for (const p of rng(0, 1, st / Math.max(st, L1))) for (const r of rng(0, 1, st / Math.max(st, L2))) { const o = m.reset(); S.u = p * L1; S.v = r * L2; S.a = S.u; S.z = A[2] + e1[2] * p + e2[2] * r; mat(o, S); if (o.skip) continue; m.put(A[0] + e1[0] * p + e2[0] * r, A[1] + e1[1] * p + e2[1] * r, S.z, n[0], n[1], n[2]); }
   };
   const ax2 = (rl, rq) => f[0] ? [rl, rq] : [rq, rl];
-  T.ell = (l, q, z, rl, rq, rz, mat, cutZ) => { const p = w(l, q, z), r = ax2(rl, rq); m.ell(p[0], p[1], p[2], r[0], r[1], rz, mat, null, cutZ === undefined ? undefined : cutZ + T.dz); };
-  T.tube = (a, b, r, mat) => m.tube(w(a[0], a[1], a[2]), w(b[0], b[1], b[2]), r, typeof mat === 'function' ? mat : o => { o.c = mat; });
-  T.cyl = (l, q, r, z0, z1, mat, cap) => { const p = w(l, q, 0); m.cyl(p[0], p[1], r, z0 + T.dz, z1 + T.dz, mat, cap); };
-  T.cone = (l, q, r0, r1, z0, h, mat) => { const p = w(l, q, 0); m.cone(p[0], p[1], r0, r1, z0 + T.dz, h, mat); };
+  T.ell = (l, q, z, rl, rq, rz, mat, cutZ) => { const k = T.k, p = w(l, q, z), r = ax2(rl * k, rq * k); m.ell(p[0], p[1], p[2], r[0], r[1], rz * k, mat, null, cutZ === undefined ? undefined : cutZ * k + T.dz); };
+  T.tube = (a, b, r, mat) => m.tube(w(a[0], a[1], a[2]), w(b[0], b[1], b[2]), r * T.k, typeof mat === 'function' ? mat : o => { o.c = mat; });
+  T.cyl = (l, q, r, z0, z1, mat, cap) => { const k = T.k, p = w(l, q, 0); m.cyl(p[0], p[1], r * k, z0 * k + T.dz, z1 * k + T.dz, mat, cap); };
+  T.cone = (l, q, r0, r1, z0, h, mat) => { const k = T.k, p = w(l, q, 0); m.cone(p[0], p[1], r0 * k, r1 * k, z0 * k + T.dz, h * k, mat); };
   T.light = (l, q, z, r, col, k) => { const p = w(l, q, z); m.light(p[0], p[1], p[2], r, col, k, 'lamp'); };
   T.dot = (l, q, z, c, e, n) => { const o = m.reset(); o.c = c; if (e) o.e = e; o.fine = true; const p = w(l, q, z); n = n || [0.4, 0.4, 0.8]; m.put(p[0], p[1], p[2], n[0], n[1], n[2]); };
   // Rad (Achse quer): Scheibe auf der Seite zur Kamera, Lauffläche rundum; ph = Bewegungsbild (Speichen drehen)
@@ -89,7 +90,7 @@ function frame(m, dir, cx, cy, ol, oq) {
 }
 // kleine Figur als Punktmodell (Fahrer, Müllmänner): o = { top, legs, skin, hair, hat, sit, arm: 'up' | 'fwd' | 'side', k: Größe }
 function man(T, l, q, z0, o) {
-  const k = o.k || 1, sk = o.skin || SKINS[0], top = o.top || BLUE, leg = o.legs || NAVY, hz = z0 + (o.sit ? 6.2 : 10) * k;
+  const k = (o.k || 1) * (T.k !== 1 ? 1 : MK47) /* 47-MASS: Fahrer und Helfer im Figuren-Maß */, sk = o.skin || SKINS[0], top = o.top || BLUE, leg = o.legs || NAVY, hz = z0 + (o.sit ? 6.2 : 10) * k;
   if (!o.sit) for (const dq of [-0.75, 0.75]) T.tube([l, q + dq * k, z0], [l, q + dq * k, z0 + 4.6 * k], 0.62 * k, leg);
   else for (const dq of [-0.75, 0.75]) { T.tube([l, q + dq * k, z0 + 0.6 * k], [l + 2.4 * k, q + dq * k, z0 + 0.9 * k], 0.62 * k, leg); T.tube([l + 2.4 * k, q + dq * k, z0 + 0.9 * k], [l + 2.8 * k, q + dq * k, z0 - 2 * k], 0.55 * k, leg); }
   const tz = z0 + (o.sit ? 2.9 : 6.6) * k; T.ell(l, q, tz, 1.25 * k, 1.75 * k, 2.5 * k, (c, t, p, X, Y, Z) => { c.c = top; if (o.vest && Math.abs(Z - T.dz - tz) < 0.5 * k) c.c = lin('#f4f0c0'); });
@@ -109,7 +110,9 @@ const ix = (list, d) => x => { const i = list.indexOf(String(x == null ? list[d 
 function enc(name, o) { o = o || {}; let v = 0, mul = 1; for (const [k, n, fn] of SCH[name]) { let x = fn ? fn(o[k], o) : (o[k] === true ? 1 : o[k] | 0); x = x < 0 || !(x === x) ? 0 : x >= n ? n - 1 : x | 0; v += x * mul; mul *= n; } return v; }
 function dec(name, v) { const s = {}; for (const [k, n] of SCH[name]) { s[k] = v % n; v = Math.floor(v / n); } return s; }
 // D(name, Höhe, Schema, Baufunktion, Info): Info = { g: Gruppe, dirs: Zahl der Ansichten, sc: Maßstab }
-function D(name, top, sch, fn, info) { SCH[name] = sch; TOPS[name] = top; INFO[name] = Object.assign({ g: 'prop', dirs: sch.some(q => q[0] === 'dir') ? 4 : 1 }, info); def('sl2_' + name, 1, 1, top, (m, v) => { const s = dec(name, v | 0); fn(m, s, frame(m, s.dir || 0, 8, 8)); }); }
+const FNS = {};   /* 47-MASS */
+const KA47 = { dog: 0.8, cat: 0.62, stork: 0.72, ducks: 0.75 };   /* 47-MASS: diese Tiere waren schon im alten Maß zu groß (Katze so lang wie ein Hund, Storch so hoch wie ein Mensch) */
+function D(name, top, sch, fn, info) { FNS[name] = fn; SCH[name] = sch; TOPS[name] = top; INFO[name] = Object.assign({ g: 'prop', dirs: sch.some(q => q[0] === 'dir') ? 4 : 1 }, info); def('sl2_' + name, 1, 1, top, (m, v) => { const s = dec(name, v | 0), T = frame(m, s.dir || 0, 8, 8); if (INFO[name].sc !== VS) T.k = FS * (MK47 > 0.99 ? 1 : KA47[name] || 1); /* 47-MASS: Tiere, Requisiten, Moped/Rad im Figuren-Maß */ fn(m, s, T); }); }
 
 // =====================================================================================================================
 // 1. Fahrzeug-Baukasten
@@ -731,5 +734,6 @@ function model(name, o, Kx) { const v = typeof o === 'number' ? o : enc(name, o)
 try { hookHires(); } catch (e) { /* people-art lädt später: SLART2.init() */ }
 root.SLART2 = { VS, FS, names: () => Object.keys(SCH), has: n => !!SCH[n], info: n => INFO[n], schema: n => SCH[n], v: enc, dec, model, id: n => 'sl2_' + n, txt,
   figur, holds: () => Object.keys(HOLD).concat(['costume']), hasHold: n => !!HOLD[n] || n === 'costume', LOOKS, init: hookHires,
+  kit: { get u() { return u; }, mass(k, fn) { const u0 = u; u = k; try { return fn(); } finally { u = u0; } }, frame, shell, frontM, backM, headOf, lab, txt, FNS, C: { GLASS, CHROME, CHROMED, DARK, DARK2, HEADL, TAIL, AMBER, WARM, WHITE, BLACK, YELLOW, WOOD, WOODD, RUST } },   /* 47-MASS */
   PICT, pict, bubble, picts: () => Object.keys(PICT), fx, FX: ['rice', 'dust', 'water', 'bluelight', 'snowball', 'foam', 'zzz', 'heat'], bunting, cacheSize: () => MC.size, tops: TOPS };
 })(typeof window !== 'undefined' ? window : globalThis);
