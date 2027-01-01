@@ -32,7 +32,8 @@ const mWell = (col, s, rost) => WART.K2.hd.ruhe ? WART.K2.hd.blech(col, s, rost 
 function rails(m, x0, x1, y0) { TOP(m, x0, y0, x1, y0 + 6, 0.45, (o, u, v, X, Y) => { o.c = mulc(P.kies2, 0.78 + H2(X, Y, 951) * 0.25); const t = ((X % 2.2) + 2.2) % 2.2; if (t < 0.9 && Y > y0 + 0.6 && Y < y0 + 5.4) o.c = mulc(HOLZD, 0.85 + H2(X, 3, 952) * 0.2); }, 1);
   for (const yy of [y0 + 1.6, y0 + 4.4]) B(m, x0, yy - 0.25, 0.5, x1, yy + 0.25, 1, (o, u, v, w, h, f) => { o.c = f === 'y' || f === 'b' ? mulc(P.rost, 0.9) : P.blechD; }, o => { o.c = STAHL; o.sp = 0.9; o.sh = 60; }); }
 // Getreide-Laster (Länge 12 entlang X, Front +X): Fahrerhaus + Kipp-Mulde mit Korn
-function grainTruck(m, x, y, col, load) { const yw = 4.4;
+function grainTruck(m, x, y, col, load) { const PK = window.WART && WART.PARK; if (PK && PK.laster) return PK.laster(m, x, y, col, 1, { box: lin('#9a7844'), korn: load ? 1 : 0, l0: 12 });   /* 74-REST */
+  const yw = 4.4;
   B(m, x + 8.6, y + 0.2, 1.2, x + 12, y + yw - 0.2, 6.8, (o, u, vv, w, h, f) => { o.c = col; o.sp = 0.45; o.sh = 30; if (vv > 2.8 && vv < 4.6 && (f !== 'l')) { o.c = mixc(GLU, GLO, (vv - 2.8) / 1.8); o.sp = 0.9; o.sh = 60; } if (f === 'x' && vv < 1.4 && vv > 0.6 && (u < 0.9 || u > w - 0.9)) { o.c = P.nGelb; o.e = E(P.warm, 0.4); } if (f === 'x' && vv <= 0.5) { o.c = P.chrom; o.sp = 0.8; } }, mulc(col, 1.08));
   B(m, x, y, 1.6, x + 8.4, y + yw, 5.2, (o, u, vv, w, h, f) => { o.c = mulc(lin('#8a6a3a'), (u % 1.2) < 0.3 ? 0.7 : 0.95); if (vv < 0.5) o.c = P.anthr; }, (o, u, vv) => { const e = u < 0.5 || vv < 0.5 || u > 7.9 || vv > yw - 0.5; o.c = e ? mulc(lin('#8a6a3a'), 1.05) : load ? mulc(KORN, 0.85 + H2(u, vv, 953) * 0.3) : mulc(lin('#5a4a32'), 0.8); });
   B(m, x - 0.2, y + 0.3, 0.9, x + 12.2, y + yw - 0.3, 1.6, P.anthr, P.anthr);
@@ -185,7 +186,8 @@ function fireEscape(m, x0, x1, y, floors) { const c = P.anthr, d = 2.6; for (let
     TUBE(m, [x0, y - d, z + 2.6], [x1, y - d, z + 2.6], 0.2, c, 0.4); for (let X = x0; X <= x1 + 1e-6; X += 2) TUBE(m, [X, y - d, z], [X, y - d, z + 2.6], 0.15, c); TUBE(m, [x0, y - d, z + 2.6], [x0, y, z + 2.6], 0.2, c); TUBE(m, [x1, y - d, z + 2.6], [x1, y, z + 2.6], 0.2, c);
     const zl = i ? floors[i - 1] : 3.5, xa = i % 2 ? x0 + 1 : x1 - 1, xb = i % 2 ? x1 - 4 : x0 + 4; TUBE(m, [xa, y - d / 2, z], [xb, y - d / 2, zl], 0.45, mulc(c, 1.1), 0.4); TUBE(m, [xa, y - d + 0.2, z + 2.4], [xb, y - d + 0.2, zl + 2.4], 0.15, c); } }
 // Lieferwagen (Länge 11 entlang X, Front +X) mit Schrift auf beiden Seiten
-function van(m, x, y, col, st, txt) { const yw = 4.2;
+function van(m, x, y, col, st, txt) { const PK = window.WART && WART.PARK; if (PK && PK.laster) return PK.laster(m, x, y, st, 1, { box: col, txt: txt ? [txt.replace("'S", '')] : null, txtC: st, l0: 11 });   /* 74-REST */
+  const yw = 4.2;
   B(m, x, y, 1.2, x + 8, y + yw, 7.6, (o, u, vv, w, h, f) => { o.c = col; o.sp = 0.45; o.sh = 30; if (vv > 0.6 && vv < 1.4) o.c = st; if (f === 'l' && vv < 1.8 && (u < 0.8 || u > w - 0.8)) { o.c = P.nRot; o.e = E(P.nRot, 0.4); } }, mulc(col, 1.06));
   B(m, x + 8, y + 0.1, 1.2, x + 11, y + yw - 0.1, 5.4, (o, u, vv, w, h, f) => { o.c = col; o.sp = 0.45; if (vv > 0.6 && vv < 1.4) o.c = st; if (vv > 2.2 && vv < 3.8 && (f === 'x' || ((f === 'y' || f === 'b') && u > 0.4 && u < w - 0.8))) { o.c = mixc(GLU, GLO, (vv - 2.2) / 1.6); o.sp = 0.9; } if (f === 'x' && vv < 1.6 && vv > 0.7 && (u < 0.9 || u > w - 0.9)) { o.c = P.nGelb; o.e = E(P.warm, 0.4); } }, mulc(col, 1.05));
   for (const wx of [2, 9]) for (const wy of [y - 0.1, y + yw - 0.5]) B(m, x + wx - 1, wy, 0, x + wx + 1, wy + 0.6, 2, (o, u, vv, w, h, f) => { o.c = (f === 'y' || f === 'b') && Math.abs(u - 1) < 0.45 && Math.abs(vv - 1) < 0.45 ? P.chrom : TYRE; }, TYRE);

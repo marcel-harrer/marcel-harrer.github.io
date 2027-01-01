@@ -39,7 +39,8 @@ function gableY(m, x0, y0, x1, y1, zb, rise, ov, mat, gab, trim) { const hw = (x
 // Seitenwand-Dreieck/Profil (Seite f bei pl, Bereich a0…a1, Höhe über z0 = prof(Weltkoordinate))
 function profil(m, f, pl, a0, a1, z0, zmax, prof, mat) { F(m, f, pl, a0, a1, z0, zmax, (o, u, vv, w) => { const A = f === 'y' || f === 'l' ? a0 + u : a1 - u; if (vv > prof(A) - z0 + 0.01) { o.skip = true; return; } mat(o, u, vv + z0); }, 0); }
 // Lastwagen mit Kasten (Länge 13 entlang X, Front +X oder −X)
-function truck(m, x, y, col, box, txt, txtC, dir) { const yw = 4.6, L = 13, fx = dir < 0 ? x : x + 9.6, bx = dir < 0 ? x + 3.4 : x;
+function truck(m, x, y, col, box, txt, txtC, dir) { const PK = window.WART && WART.PARK; if (PK && PK.laster) return PK.laster(m, x, y, col, dir, { box, txt: txt ? txt.length > 6 ? [txt.slice(0, 4), txt.slice(4)] : [txt] : null, txtC: txtC === box ? P.weiss : txtC });   /* 74-REST */
+  const yw = 4.6, L = 13, fx = dir < 0 ? x : x + 9.6, bx = dir < 0 ? x + 3.4 : x;
   B(m, fx, y + 0.1, 1.2, fx + 3.4, y + yw - 0.1, 6.6, (o, u, vv, w, h, f) => { o.c = col; o.sp = 0.45; o.sh = 30; const front = dir < 0 ? 'l' : 'x'; if (vv > 3 && vv < 5 && (f === front || ((f === 'y' || f === 'b') && u > 0.4 && u < w - 0.6))) { o.c = mixc(GLU, GLO, (vv - 3) / 2); o.sp = 0.9; } if (f === front && vv < 1.6 && vv > 0.7 && (u < 0.9 || u > w - 0.9)) { o.c = P.nGelb; o.e = E(P.warm, 0.4); } }, mulc(col, 1.06));
   B(m, bx, y, 1.4, bx + 9.4, y + yw, 9, (o, u, vv, w, h, f) => { o.c = mulc(box, (vv % 2.2) < 0.25 ? 0.85 : 1); o.sp = 0.3; if (vv < 0.5) o.c = P.anthr; const back = dir < 0 ? 'x' : 'l'; if (f === back && Math.abs(u - w / 2) < 0.25) o.c = mulc(box, 0.6); if (f === back && vv > 0.6 && vv < 1.2 && (u < 0.8 || u > w - 0.8)) { o.c = P.nRot; o.e = E(P.nRot, 0.5); } }, mulc(box, 1.05));
   if (txt) for (const f of 'yb') TCt(m, f, f === 'y' ? y + yw : y, bx, bx + 9.4, 4.6, txt, txtC || col, 0, 1.3);
@@ -285,7 +286,7 @@ reg('tvsender', 6, 4, [62, 74, 84, 112], (m, v, lv) => {
   // Schüsseln: Stufe 1 eine am Boden, ab Stufe 2 zwei auf dem Dach
   if (lv === 1) schuessel(m, 60, 14, 3, 3.2, P.weiss); else { schuessel(m, 46, 28, wh + 1, 3.4, P.weiss); schuessel(m, 54, 28, wh + 1, 2.6, P.weiss, [0.4, 0.5, 0.75]); }
   // Stufe 2+: Übertragungswagen mit Schüssel
-  if (lv >= 2) { truck(m, 66, 30, P.weiss, P.weiss, 'CH 6', ac, 1); schuessel(m, 71, 32.4, 9.4, 2, lin('#e0e0e0'), [0.3, 0.6, 0.75]); }
+  if (lv >= 2) { truck(m, 66, 30, P.weiss, P.weiss, 'CH 6', ac, 1); schuessel(m, 69.5, 32.3, WART.PARK ? 8.5 : 9.4, 2, lin('#e0e0e0'), [0.3, 0.6, 0.75]); }
   // Stufe 3+: gläsernes Nachrichtenstudio im 1. Stock, Neon „6“ auf dem Dach
   if (lv >= 3) { const nx0 = 10, nx1 = 40, ny0 = 26, ny1 = 46, nz = wh + 1, nh = 8; B(m, nx0, ny0, nz, nx1, ny1, nz + nh, (o, u, vv, w, h, f) => { const fr = (u % 5) < 0.4 || vv < 0.6 || vv > h - 0.8; o.c = fr ? P.chrom : mixc(lin('#2a3a50'), lin('#6a9ab8'), vv / h); o.sp = fr ? 0.6 : 0.9; o.sh = 50; if (!fr) o.e = E(lin('#c8e0ff'), 0.45); }, (o, u, vv) => { o.c = mulc(wc, 0.92); });
     TC(m, 'y', ny1, nx0, nx1, nz + 2.4, 'NEWS', P.nCyan, { glow: 2, bias: 1.4 }); m.light((nx0 + nx1) / 2, ny1 + 3, nz + 4, 40, lin('#c8e0ff'), 0.6, 'win');

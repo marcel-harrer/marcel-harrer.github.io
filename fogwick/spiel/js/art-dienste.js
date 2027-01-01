@@ -122,7 +122,7 @@ function neon(m, pts, col, r, k) { m.poly(pts, r || 0.4, o => { o.c = mixc(col, 
 // ax 0 = Länge entlang X, 1 = entlang Y · neg = fährt in die Gegenrichtung (man sieht das Heck) · typ 0 Bauhof, 1 Handwerk, 2 Sägewerk, 3 Feuerwehr
 // bc = Rundumlicht (0 aus, 1 an, 2 an und gedreht) · night = Scheinwerfer an
 const WAGEN = [{ col: ORANGE, d: ORANGED, st: P.weiss, van: 0 }, { col: P.weiss, d: lin('#c9c6bb'), st: NAVY, van: 1 }, { col: lin('#3f7a4a'), d: lin('#2c5a36'), st: P.creme, van: 0 }, { col: P.rot, d: lin('#961f1a'), st: P.weiss, van: 1 }];
-function truck(m, x, y, ax, neg, typ, bc, night, parked) {
+function truck(m, x, y, ax, neg, typ, bc, night, parked) { if (parked && window.WART && WART.PARK) m = WART.PARK.gross(m, x + (ax ? 2.2 : 5.3), y + (ax ? 5.3 : 2.2), 1.28);   /* 74-REST: geparkt so groß wie auf der Straße */
   const Wg = WAGEN[typ] || WAGEN[0], L = 10.6, Wd = 4.4, hd = m.K > 1, col = Wg.col, body = o => { o.c = col; o.sp = 0.5; o.sh = 40; };
   // lokale Achsen: l = längs (0 = Heck … L = Bug), q = quer. B = Kasten in lokalen Maßen, die sichtbare Stirnseite ist bei neg das Heck.
   const lo = l => neg ? L - l : l, B = (l0, q0, z0, l1, q1, z1, side, top) => { const a0 = Math.min(lo(l0), lo(l1)), a1 = Math.max(lo(l0), lo(l1)); ax ? m.box(x + q0, y + a0, z0, x + q1, y + a1, z1, side, top) : m.box(x + a0, y + q0, z0, x + a1, y + q1, z1, side, top); };
@@ -262,7 +262,7 @@ function bauhof(lv) { return (m, v) => {
     const bx0 = lv === 2 ? 30 : 37.4; saltBay(m, bx0, lv === 2 ? 3.4 : 11.4, bx0 + (lv === 2 ? 10 : 9.4), lv === 2 ? 12.4 : 20.6, lv === 2 ? 4.4 : 5, lv >= 3);
     if (lv === 2) pile(m, 43.4, 16.2, 3.4, 3.2, 3.2, SAND, SANDD, 3153); else { saltSilo(m, 42.4, 6, 3.3, lv === 4 ? 18 : 15, lin('#c9d0d6')); if (lv === 4) saltSilo(m, 38.4, 5.2, 2.2, 11, lin('#d8c9a0')); }
     // Wagen auf dem Hof, Hütchen, Baken, Schilder-Stapel, Fass, Hoflaterne
-    truck(m, 11.4, 25.2, 0, 0, 0, 0, 0, 1); if (lv >= 3) truck(m, 24.6, 25.2, 0, 1, 0, 0, 0, 1);
+    truck(m, 10.6, 25.2, 0, 0, 0, 0, 0, 1); if (lv >= 3) truck(m, 25.4, 25.2, 0, 1, 0, 0, 0, 1);
     for (const [cx, cy, n] of [[4.4, 21, 3], [6.8, 21, 1], [4.4, 23.4, 1]]) cone(m, cx, cy, n); if (lv >= 3) { cone(m, 6.8, 23.4, 1); barrier(m, 37.4, 26.6, 7.6, 'x'); }
     signStack(m, 2, 27.6); m.cyl(45, 23.4, 1.2, 0, 3, (o, u, vv) => { o.c = Math.abs(vv - 1) < 0.3 || Math.abs(vv - 2.2) < 0.3 ? mulc(P.blau, 0.7) : P.blau; o.sp = 0.4; }, o => { o.c = mulc(P.blau, 0.8); });
     yardLamp(m, 46, 29.4, lv >= 3 ? 12 : 10, P.warm); if (lv >= 3) { yardLamp(m, 3.4, 17.6, 11, P.warm); barrow(m, 31.4, 20.4, SALT); }

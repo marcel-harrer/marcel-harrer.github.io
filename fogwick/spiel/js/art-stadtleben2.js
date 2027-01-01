@@ -25,7 +25,7 @@ const GLASS = lin('#27475c'), GLASSL = lin('#6c9cb4'), CHROME = lin('#d2d9df'), 
 
 // ---------- 3×5-Schrift (ein Schrift-Punkt = halbe Einheit = 1 HD-Bildpunkt) ----------
 const GLY = { A: '####.#####.##.#', B: '##.#.###.#.###.', C: '####..#..#..###', D: '##.#.##.##.###.', E: '####..##.#..###', F: '####..##.#..#..', G: '####..#.##.####', H: '#.##.#####.##.#', K: '#.##.###.#.##.#', L: '#..#..#..#..###',
-  M: '#.########.##.#', N: '##.#.##.##.##.#', O: '####.##.##.####', P: '####.#####..#..', R: '##.#.###.#.##.#', S: '####..###..####', T: '###.#..#..#..#.', U: '#.##.##.##.####', V: '#.##.##.##.#.#.', W: '#.##.########.#', X: '#.##.#.#.#.##.#', Y: '#.##.#.#..#..#.', 2: '###..#####..###' };
+  M: '#.########.##.#', N: '##.#.##.##.##.#', O: '####.##.##.####', P: '####.#####..#..', R: '##.#.###.#.##.#', S: '####..###..####', T: '###.#..#..#..#.', U: '#.##.##.##.####', V: '#.##.##.##.#.#.', W: '#.##.########.#', X: '#.##.#.#.#.##.#', Y: '#.##.#.#..#..#.', 2: '###..#####..###', 6: '####..####.####', Z: '###..#.#.#..###', J: '..#..#..##.####', Q: '####.##.####..#' };   /* 74-REST: Z, 6, J, Q (fehlten, wurden zu O) */
 const TXC = {};
 function txt(str) { if (TXC[str]) return TXC[str]; const r = ['', '', '', '', '']; for (const ch of str) { let g; if (ch === 'I') g = ['#', '#', '#', '#', '#']; else if (ch === ' ') g = ['.', '.', '.', '.', '.']; else if (ch === '.') g = ['.', '.', '.', '.', '#']; else if (ch === "'") g = ['#', '#', '.', '.', '.']; else { const s = GLY[ch] || GLY.O; g = [0, 1, 2, 3, 4].map(i => s.substr(i * 3, 3)); } for (let i = 0; i < 5; i++) r[i] += (r[i] ? '.' : '') + g[i]; } return TXC[str] = r; }
 // Schrift/Bild auf einer Kastenseite: ac = Mitte (lokal längs der Seite), zb = Unterkante. Normal-Ansicht: angedeutete Wort-Balken.
@@ -238,19 +238,20 @@ D('ambulance', 40, [DIR, RUN, ['lights', 2], ['open', 2], LIGHT], (m, s, T) => v
 
 // ---------- LKW (34×13×17): truck (move, fest), binlorry, fireengine ----------
 function lorry(m, s, T, kind) {
-  const L = 34 * u, Wd = 13 * u, hd = T.hd, zF = 1.9 * u, bx = 24 * u, liv = kind === 'truck' ? (s.liv ? 'fest' : 'move') : kind, zT = (liv === 'fireengine' ? 12.5 : liv === 'binlorry' ? 16 : 17) * u;
-  const col = liv === 'move' ? lin('#d8482e') : liv === 'fest' ? lin('#3f7a8e') : liv === 'binlorry' ? GREEN : RED, bcol = liv === 'move' ? CREAM : liv === 'fest' ? WHITE : col;
+  const L = 34 * u, Wd = 13 * u, hd = T.hd, zF = 1.9 * u, bx = 24 * u, eg = s.eig /* 74-REST: Laster auf Grundstücken (WART.PARK.laster) { col, box, txt: [Zeilen], txtC, korn } */, liv = eg ? 'eig' : kind === 'truck' ? (s.liv ? 'fest' : 'move') : kind, zT = (eg ? (eg.korn ? 10.5 : 17) : liv === 'fireengine' ? 12.5 : liv === 'binlorry' ? 16 : 17) * u;
+  const col = eg ? eg.col : liv === 'move' ? lin('#d8482e') : liv === 'fest' ? lin('#3f7a8e') : liv === 'binlorry' ? GREEN : RED, bcol = eg ? eg.box : liv === 'move' ? CREAM : liv === 'fest' ? WHITE : col;
   const d = { L, Wd, zF, zS: 3 * u, col, fr: s.fr, bob: s.fr ? 0.5 : 0, lights: s.lights, wheels: [[6 * u, 2.5 * u, 0.9 * u, 2.2 * u], [28.6 * u, 2.5 * u]] };
   T.org(L / 2, Wd / 2); d.front = frontM(d, { bump: liv === 'fireengine' ? CHROME : DARK2 }); d.back = backM(d, { plate: s.open ? 0 : 1, bump: DARK2 }); d.heads = s.leer ? [] : [headOf(kind.length * 3 + s.liv, 27 * u, 3.6 * u, 10.6 * u, '*')];
   const boxP = (o, s2, z) => { const side = s2.F === 'r' || s2.F === 'l', a = s2.l; if (z < d.zS) return; o.c = bcol;
-    if (liv === 'move') { if (z < 4.6 * u || z > 15.8 * u) o.c = col; if (side) { lab(o, s2, hd, txt('STRONG'), bx / 2, 10.6 * u, col); lab(o, s2, hd, txt('ARMS'), bx / 2, 6.2 * u, col); if (hd) for (const ac of [2.8 * u, bx - 2.8 * u]) pic(o, s2, ARM, { '#': lin('#e8b890') }, ac, 7.6 * u); else if (Math.abs(z - 9 * u) < 1 && Math.abs(Math.abs(a - bx / 2) - bx / 2 + 2.8 * u) < 1) o.c = lin('#e8b890'); } }
+    if (eg) { const r = s2.u % (2.4 * u); if (eg.korn) { o.c = mulc(bcol, (z % (2 * u)) < 0.4 ? 0.72 : r < 0.5 ? 0.86 : 1); o.sp = 0.08; } else { if (r < 0.4) o.c = mulc(bcol, 0.88); if (z < 4.4 * u || z > zT - 1 * u) o.c = mulc(bcol, 0.78); if (side && eg.txt) eg.txt.forEach((t, i) => lab(o, s2, hd, txt(t), bx / 2, (eg.txt.length > 1 ? 10.6 - i * 5.6 : 8) * u, eg.txtC)); } }
+    else if (liv === 'move') { if (z < 4.6 * u || z > 15.8 * u) o.c = col; if (side) { lab(o, s2, hd, txt('STRONG'), bx / 2, 10.6 * u, col); lab(o, s2, hd, txt('ARMS'), bx / 2, 6.2 * u, col); if (hd) for (const ac of [2.8 * u, bx - 2.8 * u]) pic(o, s2, ARM, { '#': lin('#e8b890') }, ac, 7.6 * u); else if (Math.abs(z - 9 * u) < 1 && Math.abs(Math.abs(a - bx / 2) - bx / 2 + 2.8 * u) < 1) o.c = lin('#e8b890'); } }
     else if (liv === 'fest') { if (z > 6 * u) { o.c = (Math.floor(s2.u / (1.6 * u)) % 2) ? lin('#3f9a5a') : WHITE; o.sp = 0.08; if (z < 6.8 * u) o.c = mulc(o.c, 0.8); } else o.c = WOOD; }
     else if (liv === 'binlorry') { o.c = (a % (3.4 * u)) < 0.5 ? GREEND : col; if (z > 12 * u && z < 13.2 * u) o.c = lin('#f0e8c8'); if (side && hd && z > 6 * u && z < 9 * u && Math.abs(a - bx * 0.55) < 3 * u && ((a + z) * 2 | 0) % 2 === 0 && Math.abs(z - 7.5 * u) < 0.5) o.c = lin('#f0e8c8'); }
     else if (liv === 'fireengine') { if (z > 5.4 * u && z < 6.4 * u) o.c = WHITE; if (side) { if (z < 5.2 * u && z > 3.3 * u && a > 9 * u && a < 22.6 * u) { const k = (a - 9 * u) % (4.6 * u); o.c = k < 0.4 ? DARK2 : (Math.floor(z * 2.6) % 2 ? CHROME : CHROMED); o.sp = 0.7; } lab(o, s2, hd, txt('FOGWICK'), bx / 2 + 0.6 * u, 9.6 * u - 0.6, GOLD); lab(o, s2, hd, txt('VOL.FIRE'), bx / 2 + 0.6 * u, 6.9 * u, GOLD); } }
     if (s2.F === 'b' && liv !== 'binlorry') { if (s.open) { o.c = lin('#2a2420'); o.sp = 0.02; if (z < 9 * u && z > 4 * u) { const k = Math.floor(s2.a / (2.9 * u)); o.c = [WOOD, lin('#c8a060'), lin('#9aa4b0'), WOODD][k % 4]; if (Math.abs(z - 6.4 * u) < 0.2 || z > 8.6 * u) o.c = mulc(o.c, 0.7); } } else if (liv !== 'fest' && (Math.abs(s2.a - s2.w / 2) < 0.2 || z > zT - 0.5)) o.c = mulc(bcol, 0.6); } };
   const cabP = (o, s2, z) => { if (z < d.zS) return; if (liv === 'fireengine' && z > 5.4 * u && z < 6.4 * u) o.c = WHITE; if (liv === 'move' && (s2.F === 'r' || s2.F === 'l') && hd && z > 5 * u && z < 7.6 * u) lab(o, s2, hd, txt('2'), 27.6 * u, 5 * u, CREAM); if (hd && (s2.F === 'r' || s2.F === 'l') && Math.abs(s2.l - 24.9 * u) < 0.2) o.c = mulc(o.c, 0.62); };
   const tailL = liv === 'binlorry' ? 5.5 * u : 0;
-  d.secs = [{ l0: tailL, l1: bx, zt: zT, col: bcol, paint: boxP, top: (o, s2) => { if (liv === 'fest') o.c = (Math.floor(s2.l / (1.6 * u)) % 2) ? lin('#3f9a5a') : WHITE; } }, { l0: bx, l1: 24.5 * u, zt: 4.4 * u, col: DARK2, q0: 1.5 * u }, { l0: 24.5 * u, l1: 30 * u, zt: 13.2 * u, win: [8.8 * u, 12 * u], pe: 0.5, paint: cabP }, { l0: 30 * u, l1: L, zt: 7.6 * u, paint: cabP }];
+  d.secs = [{ l0: tailL, l1: bx, zt: zT, col: bcol, paint: boxP, top: (o, s2) => { if (liv === 'fest') o.c = (Math.floor(s2.l / (1.6 * u)) % 2) ? lin('#3f9a5a') : WHITE; if (eg && eg.korn && s2.l > 1 * u && s2.l < bx - 1 * u && s2.q > 1 * u && s2.q < Wd - 1 * u) { const n = fbm(s2.l * 1.3, s2.q * 1.3, 77, 2); o.c = mulc(lin('#e0b848'), 0.78 + n * 0.45); o.sp = 0.03; } } }, { l0: bx, l1: 24.5 * u, zt: 4.4 * u, col: DARK2, q0: 1.5 * u }, { l0: 24.5 * u, l1: 30 * u, zt: 13.2 * u, win: [8.8 * u, 12 * u], pe: 0.5, paint: cabP }, { l0: 30 * u, l1: L, zt: 7.6 * u, paint: cabP }];
   if (tailL) d.secs.unshift({ l0: 0, l1: tailL, zt: 7 * u, col: GREEND, paint: (o, s2, z) => { if (z > d.zS && s2.F === 'b') { o.c = (Math.floor((s2.a + z) * 1.2) % 2) ? YELLOW : BLACK; if (z > 4.6 * u) o.c = DARK; } } });
   shell(T, d); T.dz = d.bob;
   if (liv === 'move' || liv === 'fest') { if (s.open) T.quad([0, 1.2 * u, 3.4 * u], [-8 * u, 1.2 * u, 0.2 - d.bob], [0, Wd - 1.2 * u, 3.4 * u], (o, s2) => { o.c = (Math.floor(s2.u * 1.3) % 2) ? CHROMED : mulc(CHROMED, 0.8); o.sp = 0.5; }); }
@@ -344,14 +345,14 @@ D('tractor', 44, [DIR, RUN, ['lights', 2], ['trailer', 4, x => x === 1 || x === 
 // ---------- Moped (13×5×9, Figuren-Maßstab): rider 0 = steht leer auf dem Ständer, box = Pizza-Kiste ----------
 const SLICE = ['#####', '.#o#.', '.###.', '..#..'];
 D('moped', 30, [DIR, RUN, ['lights', 2], ['box', 2], ['rider', 2], ['puff', 2, (x, o) => o.run ? frOf(o, 4) : 0]], (m, s, T) => {
-  const L = 13, q = 0, red = lin('#c8322a'); T.org(L / 2, 0); if (!s.rider) T.lean = 0.14;
+  const L = 13, q = 0, red = s.col || lin('#c8322a'), ko = s.kasten; T.org(L / 2, 0); if (!s.rider) T.lean = 0.14;
   T.wheel(2.2, q, 2, 2, 0.9, CHROME, s.fr); T.wheel(10.8, q, 2, 2, 0.9, CHROME, s.fr);
   T.tube([2.2, q, 2], [5.4, q, 3.2], 0.4, o => { o.c = DARK2; }); T.tube([10.8, q, 2], [9.6, q, 7.2], 0.34, o => { o.c = CHROME; o.sp = 0.9; }); T.tube([5.4, q, 3], [9.2, q, 5.4], 0.5, o => { o.c = red; o.sp = 0.6; });
   T.ell(6.6, q, 4.9, 2, 1.1, 1.2, o => { o.c = red; o.sp = 0.7; o.sh = 40; }); T.box(2.6, q - 0.9, 5, 6, q + 0.9, 5.8, o => { o.c = BLACK; }, o => { o.c = DARK2; });
   T.ell(5.6, q, 2.6, 1.3, 1, 1, o => { o.c = CHROMED; o.sp = 0.8; }); T.tube([1, q + 0.9, 2.4], [4.6, q + 0.9, 2.6], 0.3, o => { o.c = CHROME; o.sp = 0.9; });
   T.tube([9.6, q - 1.9, 7.4], [9.6, q + 1.9, 7.4], 0.26, o => { o.c = DARK; }); T.ell(10.6, q, 6.4, 0.7, 0.7, 0.7, o => { o.c = HEADL; o.e = E(WARM, s.lights ? 2.6 : 0.4); });
   T.box(1.2, q - 0.5, 3.6, 3.4, q + 0.5, 4.4, o => { o.c = red; }, o => { o.c = red; });
-  if (s.box) T.box(-0.4, q - 2, 5.8, 3, q + 2, 8.8, (o, s2) => { o.c = s2.z > 8.2 ? lin('#3f9a5a') : s2.z < 6.4 ? RED : WHITE; if (s2.z >= 6.4 && s2.z <= 8.2) pic(o, s2, SLICE, { '#': lin('#e8a838'), o: RED }, s2.w / 2, 6.4, T.hd ? 0.5 : 0.5); }, o => { o.c = lin('#e8e2d0'); });
+  if (s.box) T.box(-0.4, q - 2, 5.8, 3, q + 2, 8.8, (o, s2) => { if (ko) { o.c = s2.z > 8.2 ? mulc(ko, 0.75) : ko; return; } o.c = s2.z > 8.2 ? lin('#3f9a5a') : s2.z < 6.4 ? RED : WHITE; if (s2.z >= 6.4 && s2.z <= 8.2) pic(o, s2, SLICE, { '#': lin('#e8a838'), o: RED }, s2.w / 2, 6.4, T.hd ? 0.5 : 0.5); }, o => { o.c = ko ? mulc(ko, 1.15) : lin('#e8e2d0'); });
   if (!s.rider) T.tube([5.6, q, 2.4], [5.2, q - 1.7, 0], 0.22, o => { o.c = CHROMED; });
   if (s.puff) T.ell(-0.6, q + 0.9, 3, 0.9, 0.9, 0.7, o => { o.c = lin('#b8b8bc'); });
   if (s.rider) { man(T, 4.6, q, 5.4, { sit: 1, top: lin('#3f7a5a'), legs: lin('#3a5a8a'), hat: 'helmet', hatC: RED, arm: 'fwd', k: 0.92 }); }
@@ -735,6 +736,6 @@ function model(name, o, Kx) { const v = typeof o === 'number' ? o : enc(name, o)
 try { hookHires(); } catch (e) { /* people-art lädt später: SLART2.init() */ }
 root.SLART2 = { VS, FS, names: () => Object.keys(SCH), has: n => !!SCH[n], info: n => INFO[n], schema: n => SCH[n], v: enc, dec, model, id: n => 'sl2_' + n, txt,
   figur, holds: () => Object.keys(HOLD).concat(['costume']), hasHold: n => !!HOLD[n] || n === 'costume', LOOKS, init: hookHires,
-  kit: { get u() { return u; }, mass(k, fn) { const u0 = u; u = k; try { return fn(); } finally { u = u0; } }, frame, shell, frontM, backM, headOf, lab, txt, FNS, C: { GLASS, CHROME, CHROMED, DARK, DARK2, HEADL, TAIL, AMBER, WARM, WHITE, BLACK, YELLOW, WOOD, WOODD, RUST } },   /* 47-MASS */
+  kit: { get u() { return u; }, mass(k, fn) { const u0 = u; u = k; try { return fn(); } finally { u = u0; } }, frame, shell, frontM, backM, headOf, lab, txt, FNS, FS, C: { GLASS, CHROME, CHROMED, DARK, DARK2, HEADL, TAIL, AMBER, WARM, WHITE, BLACK, YELLOW, WOOD, WOODD, RUST } },   /* 47-MASS */
   PICT, pict, bubble, picts: () => Object.keys(PICT), fx, FX: ['rice', 'dust', 'water', 'bluelight', 'snowball', 'foam', 'zzz', 'heat'], bunting, cacheSize: () => MC.size, tops: TOPS };
 })(typeof window !== 'undefined' ? window : globalThis);
