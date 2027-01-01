@@ -35,6 +35,8 @@ function boardX(m, y0, y1, x, z0, lines, op) { op = op || {}; if (WART.K2.hd.ruh
 function dots(m, cx, cy, cz, n, rad, sd, cols, glow) { for (let k = 0; k < n; k++) { const a = hash(k, 1, sd) * 6.283, r = rad * (0.3 + 0.7 * hash(k, 2, sd)), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, z = cz + (hash(k, 3, sd) - 0.5) * rad * 0.8, c = cols[k % cols.length];
   const o = m.reset(); o.c = c; o.fine = true; o.noH = true; o.bias = 2; if (glow) o.e = E(c, glow); m.put(x, y, z, 0, 0, 1); if (m.K > 1) { const o2 = m.reset(); o2.c = P.schwarz; o2.fine = true; o2.noH = true; o2.bias = 2; m.put(x + 0.25, y, z, 0, 0, 1); } } }
 // Pfosten (eckig, rundum)
+// 73-FEIN Paket 5: zweite Schildzeile in klaren Blockbuchstaben (3,5 hoch), mittig zwischen a0 und a1; Normalbild wie bisher
+function MINIZ(m, f, pl, a0, a1, z, s, col) { const S7 = K.F73, M = S7 && S7.MINI; if (m.K < 2 || !M || !S7.BLOCKSCHRIFT) return TCt(m, f, pl, a0, a1, z, s, col, 0, 1.4); const w = [...s].reduce((n, c) => n + (M[c === ' ' ? '_' : c] || M.I)[0].length + 1, -1) / 2; S7.BLOCKSCHRIFT(m, f, pl, Math.round(a0 + a1 - w) / 2, z, s, M, 0.5, col); }
 const post = (m, x, y, h, col, r) => { r = r || 0.5; B(m, x - r, y - r, 0, x + r, y + r, h, (o, u, vv) => { o.c = mulc(col, 0.9 + (vv % 2 < 0.5 ? 0.1 : 0)); }, mulc(col, 1.1)); };
 // Holzkiste / Steige (offen oben), fill = Inhalt (Farbe oder Funktion)
 function crate(m, x, y, z, w, d, h, col, fill) { B(m, x, y, z, x + w, y + d, z + h, (o, u, vv, ww, hh) => { o.c = mulc(col, (vv % 1.2) < 0.4 ? 0.72 : 0.95 + H2(u, vv, 7) * 0.1); if (u < 0.4 || u > ww - 0.4) o.c = mulc(col, 0.78); }, (o, u, vv, X, Y) => { const e = u < 0.5 || vv < 0.5 || u > w - 0.5 || vv > d - 0.5; if (e) { o.c = mulc(col, 1.05); return; } if (typeof fill === 'function') fill(o, u, vv, X, Y); else o.c = fill || mulc(col, 0.6); }); }
@@ -93,10 +95,10 @@ reg('imkerei', 2, 2, [56, 58, 62, 74], (m, v, lv) => {
   meadow(m, sx1 + 1.5, 1, 31, 3.4, 672); if (lv >= 2) meadow(m, 9, 28.8, 16.5, 31, 673); if (lv >= 3) BED(m, 9.6, 13.4, 13.6, 15.2, 675, [LAV, LAV, lin('#b89ae0')]);
   dots(m, 25, 2.2, 2.4, 5 + lv, 4, 674, [HONIGH]);
   // Wegschild am linken Rand (quer zur X-Achse, von rechts und links lesbar): HONEY groß, darunter klein HUMBLEBEE, dazu die Biene
-  { const sx = 1.4, y0 = 11.2, y1 = 31, zb = 1.2, hh = 10.5, bg = lv >= 2 ? lin('#3a2a18') : HOLZD; post(m, sx, y0 + 1.5, zb + 0.5, HOLZD); post(m, sx, y1 - 1.5, zb + 0.5, HOLZD);
+  { const sx = 1.4, y0 = 11.2, y1 = 31, zb = 1.2, hh = 12, bg = lv >= 2 ? lin('#3a2a18') : HOLZD; post(m, sx, y0 + 1.5, zb + 0.5, HOLZD); post(m, sx, y1 - 1.5, zb + 0.5, HOLZD);
     B(m, sx - 0.5, y0, zb, sx + 0.5, y1, zb + hh, (o, u, vv, w, h, f) => { const e = u < 0.6 || u > w - 0.6 || vv < 0.6 || vv > h - 0.6; o.c = e || f === 'y' || f === 'b' ? HONIGD : bg; o.sp = 0.15; }, HONIGD);
-    for (const f of 'xl') { const pl = f === 'x' ? sx + 0.5 : sx - 0.5; T(m, f, pl, VA(f, y0, y1, 1.6, tw('HONEY')), zb + 4.4, 'HONEY', HONIGH, { bias: 1.4, glow: lv >= 4 ? 0.8 : 0 }); BMP(m, f, pl, VA(f, y0, y1, 12.4, 5), zb + 4.8, BEE, BEEP, 1.6);
-      Tt(m, f, pl, VA(f, y0, y1, 1, ttw(m, 'HUMBLEBEE')), zb + 1.2, 'HUMBLEBEE', P.creme, 0, 1.4); }
+    for (const f of 'xl') { const pl = f === 'x' ? sx + 0.5 : sx - 0.5; T(m, f, pl, VA(f, y0, y1, 0.5, tw('HONEY')), zb + 5.75, 'HONEY', HONIGH, { bias: 1.4, glow: lv >= 4 ? 0.8 : 0 }); BMP(m, f, pl, VA(f, y0, y1, 7.5, 5), zb + hh - 0.25, BEE, BEEP, 1.6);
+      MINIZ(m, f, pl, y0, y1, zb + 1.25, 'HUMBLEBEE', P.creme); }
     m.sign = { X: sx, Y: (y0 + y1) / 2, Z: zb + hh - 3, c: 'yellow' }; if (lv >= 4) m.light(sx + 3, (y0 + y1) / 2, zb + 6, 26, HONIG, 0.45, 'neon'); }
   if (lv >= 2) {   // Honigtisch am Weg: Gläser, Kasse (Blechdose), vorne HONEY
     B(m, 8.4, 19.4, 0, 14, 21.8, 3, (o, u, vv) => { o.c = mulc(HOLZ, (vv % 1) < 0.3 ? 0.7 : 1); }, (o, u, vv) => { o.c = mulc(P.weiss, (Math.floor(u) + Math.floor(vv)) % 2 ? 0.92 : 1.02); });
@@ -117,7 +119,7 @@ reg('imkerei', 2, 2, [56, 58, 62, 74], (m, v, lv) => {
       m.light(jx, jy + 4, jz + 3, 30, HONIG, 0.6, 'neon'); }
     CHAIN(m, [sx1 + 0.4, sy1 + 0.6, wh + 0.4], [bx1, by1 + 1.2, 9.6], 1, 0, [P.nGelb, P.warm, P.nGelb]); CHAIN(m, [1.4, 11.2, zbTop()], [sx0, sy1 + 0.6, wh], 0.8, 2, [P.nGelb, P.warm, P.nGelb]);
     BENCH(m, 16.5, 27.4, 'x', HOLZ, 'b'); TUB(m, 29.6, 29.6, 3); }
-  if (lv >= 2) LAMP(m, d0 - 1.4, sy1 + 4, 7, P.warm, 0.6);
+  if (lv >= 2) LAMP(m, d0 + 9, sy1 + 4.5, 7, P.warm, 0.6);
   m.light(d0 + 1.7, sy1 + 3, 5, 30, P.warm, 0.6, 'lamp'); m.door = [(d0 + 1.7) / 16, (sy1 + 1) / 16];
   function zbTop() { return 11.7; }
 });
@@ -223,7 +225,7 @@ function stack(m, x, y, r, h, sd) { CYL(m, x, y, r, 0, h, (o, u, vv) => { const 
 reg('brauerei', 3, 3, [80, 84, 92, 100], (m, v, lv) => {
   const roofC = pick(v, [P.zGrau, P.zRot, P.zGruen, P.zBraun]), roof2 = pick(v, [P.zGrau2, P.zRot2, P.zGruen2, P.zBraun2]), roof3 = pick(v, [P.zGrau3, P.zRot3, P.zGruen3, P.zBraun3]), trim = pick(v, [lin('#2c4a3a'), lin('#3a2a5a'), lin('#5a2a22'), lin('#2a3a5a')]);
   const kl1 = pick(v, [P.klinker, lin('#9a4a36'), P.klinker, lin('#b0604a')]), kl2 = pick(v, [P.klinker2, lin('#7c3a2c'), lin('#8c4836'), P.klinker2]);
-  const x0 = 3.5, x1 = 44.5, y0 = 14, y1 = 28, wh = 17.5, rise = 6, band = [10.4, 16.4];
+  const x0 = 3.5, x1 = 44.5, y0 = 14, y1 = 28, wh = 21, rise = 6, band = [11.4, 17.4] /* 73-FEIN: Mauer höher, das Dach schnitt die Schrift ab */;
   // Boden: Kopfsteinpflaster vorne, Kies hinten, Wiese am Rand
   G(m, 0.5, 0.5, 47.5, 47.5, (o, u, vv, X, Y) => { if (X < 1.8 || X > 46.2 || Y > 45.8 || Y < 1.5) { gLawn(701)(o, u, vv, X, Y); return; } if (Y < y0) { gKies(702)(o, u, vv, X, Y); return; }
     if (HD.on()) { HD.pave(o, X, Y); return; } const e = (Math.floor(X) + Math.floor(Y * 0.5) * 3) % 3 === 0; o.c = mulc(P.stein, (e ? 0.82 : 0.95) + H2(X, Y, 703) * 0.1); });
@@ -238,6 +240,7 @@ reg('brauerei', 3, 3, [80, 84, 92, 100], (m, v, lv) => {
   for (const f of 'xl') { const pl = f === 'x' ? x1 : x0; ARCHWIN(m, f, pl, y0 + 2, 2.4, 4, 7, { fr: P.creme, lit: 0.7, glow: P.warm }); ARCHWIN(m, f, pl, y1 - 6, 2.4, 4, 7, { fr: P.creme, inner: inKessel, lit: 0.7, glow: lin('#ff9a40') }); WIN(m, f, pl, (y0 + y1) / 2 - 1.5, 11.5, 3, 3.4, { fr: P.creme, lit: 0.5 }); }
   for (const wx of [x0 + 3, x0 + 11, x1 - 15]) WIN(m, 'b', y0, wx, 2.4, 4, 5.6, { fr: P.creme, lit: 0.55, mx: 2 });
   DOOR(m, 'b', y0, x1 - 8, 4, 8.6, { col: trim, fr: P.creme });
+  if (K.F73.SCHILD) { const cx = 21, b = 1.75; for (const q of [cx - 9, cx + 8.5]) B(m, q, b - 0.25, 0, q + 0.5, b + 0.25, 2, HOLZD, 0); K.F73.SCHILD(m, cx, b, b + 0.25, 2, ['OLD', 'FOGGER'], { bg: trim, fg: lv >= 4 ? lin('#ffd870') : KRONE, rim: KRONE, glow: lv >= 4 ? 0.8 : 0 }); F(m, 'y', b + 0.8, cx - 12.5, cx + 12.5, 2, 14.5, (o, u, vv) => { o.c = mulc(HOLZD, vv % 2 < 0.5 ? 0.75 : 1); }, 2); }   /* 73-FEIN: hinten verdecken Tanks und Kamin die Wand, daher Tafel am Zaun */
   // Schornstein hinten mit Rauch; Leergut-Kisten hinten rechts
   stack(m, 22, y0 - 2.6, 1.8, lv >= 3 ? 34 : 28, 707);
   for (let k = 0; k < 1 + lv; k++) cstack(m, 40 - (k % 3) * 3, 9.6 - Math.floor(k / 3) * 2.4, 2 + (k % 2), 30 + k);
@@ -255,7 +258,7 @@ reg('brauerei', 3, 3, [80, 84, 92, 100], (m, v, lv) => {
     B(m, tx0, ty0, 0, tx1, ty1, th, wall, 0); GABLE(m, tx0, ty0, tx1, ty1, th, 4.4, 0.8, (o, u, vv, X, Y) => K.slate(o, u, vv, X, Y, 710, roofC, roof2, roof3, -1), (o, u, vv) => wall(o, u, vv, 1, 99, 'x'), P.creme);
     for (const f of 'yblx') { const ya = f === 'y' || f === 'b', pl = f === 'y' ? ty1 : f === 'b' ? ty0 : f === 'x' ? tx1 : tx0, a0 = ya ? tx0 : ty0, a1 = ya ? tx1 : ty1;
       WIN(m, f, pl, (a0 + a1) / 2 - 1.6, 19.5, 3.2, 3.6, { fr: P.creme, lit: 0.7, mx: 1.6 }); WIN(m, f, pl, (a0 + a1) / 2 - 1.6, 8, 3.2, 3.6, { fr: P.creme, lit: 0.5 });
-      if (f !== 'x') TCt(m, f, pl, a0, a1, th - 4, 'MALT', P.creme, 0, 1.4); else if (lv >= 4) TCt(m, f, pl, a0, a1, th - 4, '1885', KRONE, 0, 1.4); }
+      if (f !== 'x') TCt(m, f, pl, a0, a1, th - 5.75, 'MALT', P.creme, 0, 1.4); else if (lv >= 4) TCt(m, f, pl, a0, a1, th - 5.75, '1885', KRONE, 0, 1.4); }
     DOOR(m, 'l', tx0, ty0 + 2.5, 4, 7.4, { col: trim, fr: P.creme, glass: 1 });
     const cx = (tx0 + tx1) / 2, cy = (ty0 + ty1) / 2; CYL(m, cx, cy, 1.1, th + 3.6, th + 6.4, (o, u, vv) => { o.c = mulc(lin('#5ea890'), vv % 0.8 < 0.3 ? 0.8 : 1); o.sp = 0.5; }, 0); m.cone(cx, cy, 1.7, 0.2, th + 6.4, 1.6, o => { o.c = lin('#5ea890'); o.sp = 0.5; });
     boxvan(m, 34.5, 37.5, pick(v, [lin('#2a4a3a'), lin('#5a2a22'), lin('#2a3a5a'), lin('#3a3a3a')]), KRONE, 'LAGER', 0); }
@@ -308,9 +311,9 @@ reg('gaertnerei', 3, 2, [50, 54, 60, 66], (m, v, lv) => {
   CYL(m, 21, 15.8, 0.6, 0, 1.4, lin('#2a7a4a'), lin('#2a7a4a')); TUBE(m, [21.4, 15.8, 1.1], [22.6, 15.8, 1.8], 0.15, lin('#2a7a4a'));
   barrow2(m, 6, 15.4, mulc(P.erde, 1.1));
   // Schild am vorderen Rand: DEWLEAF groß, MARKET GARDEN klein (vorne + hinten lesbar)
-  { const bx0 = 3.5, bx1 = 32.5, by = 30.4, zb = 1.6, hh = 8, bg = lv >= 2 ? lin('#264a30') : HOLZD; post(m, bx0 + 2, by, zb + 0.5, HOLZD); post(m, bx1 - 2, by, zb + 0.5, HOLZD);
+  { const bx0 = 3.5, bx1 = 32.5, by = 30.4, zb = 1.6, hh = 11.5, bg = lv >= 2 ? lin('#264a30') : HOLZD; post(m, bx0 + 2, by, zb + 0.5, HOLZD); post(m, bx1 - 2, by, zb + 0.5, HOLZD);
     B(m, bx0, by - 0.5, zb, bx1, by + 0.5, zb + hh, (o, u, vv, w, h, f) => { const e = u < 0.5 || u > w - 0.5 || vv < 0.5 || vv > h - 0.5; o.c = e || f === 'x' || f === 'l' ? (lv >= 2 ? lin('#c8b888') : HOLZ) : bg; o.sp = 0.15; }, lv >= 2 ? lin('#c8b888') : HOLZ);
-    for (const f of 'yb') { const pl = f === 'y' ? by + 0.5 : by - 0.5; TC(m, f, pl, bx0, bx1, zb + 2.6, 'DEWLEAF', lv >= 2 ? lin('#c8f0a0') : P.creme, { bias: 1.4, glow: lv >= 4 ? 0.8 : 0 }); TCt(m, f, pl, bx0, bx1, zb + 0.6, 'MARKET GARDEN', lv >= 2 ? P.creme : lin('#f0e0a0'), 0, 1.4); }
+    for (const f of 'yb') { const pl = f === 'y' ? by + 0.5 : by - 0.5; TC(m, f, pl, bx0, bx1, zb + 5.5, 'DEWLEAF', lv >= 2 ? lin('#c8f0a0') : P.creme, { bias: 1.4, glow: lv >= 4 ? 0.8 : 0 }); MINIZ(m, f, pl, bx0, bx1, zb + 0.75, 'MARKET GARDEN', lv >= 2 ? P.creme : lin('#f0e0a0')); }
     m.sign = { X: (bx0 + bx1) / 2, Y: by, Z: zb + hh - 3, c: 'white' }; }
   if (lv >= 2) {   // Frühbeete vor dem Glashaus, Schlauchtrommel, Blumen-Eimer
     for (const fx of [9.5, 15]) B(m, fx, 15, 0, fx + 4.8, 17.6, 1.6, (o, u, vv) => { o.c = mulc(HOLZ, 0.85); }, (o, u, vv) => { const e = u < 0.4 || u > 4.4 || vv < 0.4 || vv > 2.2; o.c = e ? P.weiss : mixc(SALAT, lin('#c8e8e0'), 0.45); o.sp = 0.9; o.sh = 50; });
@@ -460,12 +463,12 @@ function sack(m, x, y, z, s) { m.ell(x, y, z + 1.1 * s, 1.1 * s, 0.9 * s, 1.15 *
 const BEAN = { n: [' ### ', '#####', '##.##', '#.###', '#####', ' ### '], h: ['   ####   ', '  ######  ', ' ######## ', '####.#####', '#####.####', '#####.####', '####.#####', ' ######## ', '  ######  ', '   ####   '] }, BEANP = { '#': BOHNEH, '.': lin('#3a2010') };
 reg('roesterei', 2, 2, [56, 58, 66, 74], (m, v, lv) => {
   const wc = pick(v, [lin('#e8d8b8'), lin('#d8e0d0'), lin('#f0d8c8'), lin('#e0dcd0')]), ac = pick(v, [lin('#2f5a3a'), lin('#6a2a2a'), lin('#2a3a5a'), lin('#5a3a1a')]), roofC = pick(v, [P.zRot, P.zBraun, P.zGrau, P.zGruen]), roof2 = pick(v, [P.zRot2, P.zBraun2, P.zGrau2, P.zGruen2]), roof3 = pick(v, [P.zRot3, P.zBraun3, P.zGrau3, P.zGruen3]);
-  const x0 = 2, x1 = 30, y0 = 5.5, y1 = 18.5, wh = 13, band = [5.5, 11];
+  const x0 = 2, x1 = 30, y0 = 5.5, y1 = 18.5, wh = 16, band = [6.5, 12.5] /* 73-FEIN: Mauer höher, das Dach schnitt die Schrift ab */;
   G(m, 0.5, 0.5, 31.5, 31.5, (o, u, vv, X, Y) => { if (Y > y1 && Y < 27.5) { gTile(lin('#b8a68a'), lin('#a8967a'), 2, 773)(o, u, vv, X, Y); return; } if (Y < y0) { gKies(774)(o, u, vv, X, Y); return; } gLawn(775)(o, u, vv, X, Y); });
   const wall = (o, u, vv, w, h, f) => { mPutz(wc, 776, mulc(ac, 0.8))(o, u, vv); if ((f === 'y' || f === 'b') && vv >= band[0] && vv <= band[1] && u > 0.8 && u < w - 0.8) { o.c = mulc(ac, 0.95 + H2(u, vv, 777) * 0.06); if (vv < band[0] + 0.4 || vv > band[1] - 0.4) o.c = KRONE; } };
   B(m, x0, y0, 0, x1, y1, wh, wall, 0);
   GABLE(m, x0, y0, x1, y1, wh, 5, 0.9, (o, u, vv, X, Y) => K.slate(o, u, vv, X, Y, 778 + v, roofC, roof2, roof3, -1), (o, u, vv) => wall(o, u, vv, 1, 99, 'x'), P.creme);
-  for (const f of 'yb') TC(m, f, f === 'y' ? y1 : y0, x0, x1, band[0] + 0.4, 'FOGBEAN', lv >= 4 ? lin('#ffd890') : KRONE, { bias: 1.5, glow: lv >= 4 ? 1.2 : 0 });
+  for (const f of 'yb') TC(m, f, f === 'y' ? y1 : y0, x0, x1, band[0] + 0.5, 'FOGBEAN', lv >= 4 ? lin('#ffd890') : KRONE, { bias: 1.5, glow: lv >= 4 ? 1.2 : 0 });
   WIN(m, 'y', y1, x0 + 1.5, 1, 11, 4, { fr: P.creme, inner: inRoester, glow: lin('#ffb060'), light: 0.6 });
   DOOR(m, 'y', y1, x0 + 14, 4, 5.5, { col: ac, fr: P.creme, glass: 2, mat: ac });
   WIN(m, 'y', y1, x0 + 19.5, 1, 6.5, 4, { fr: P.creme, mx: 3.25, light: 0.4, inner: (o, u, vv) => { if (vv < 1.4 && (u % 1.6) < 1.2) { o.c = pick(Math.floor(u / 1.6), [BOHNEH, JUTE, KUPF, P.rot]); o.e = E(o.c, 0.4); } } });
@@ -504,9 +507,9 @@ function roll(m, x, y, z, L, r) { m.tube([x, y, z + r], [x + L, y, z + r], r, (o
 // Litfaßsäule mit Plakaten (rundum)
 function pillar(m, x, y, sd) { CYL(m, x, y, 1.9, 0, 0.8, P.anthr); CYL(m, x, y, 1.6, 0.8, 8.6, (o, u, vv) => { const seg = Math.floor(u / 2.2), k = hash(seg, Math.floor(vv / 2.6), sd); o.c = pick(Math.floor(k * 30), [P.rot, P.gelb, lin('#2c6cc0'), P.weiss, lin('#5aa860'), P.rosa, P.orange]); if ((u % 2.2) < 0.25 || (vv % 2.6) < 0.25) o.c = P.weiss; if (KORN(u * 2, vv * 2, sd + 1) > 0.78) o.c = mulc(o.c, 0.6); o.sp = 0.1; }, 0);
   CYL(m, x, y, 1.95, 8.6, 9.4, lin('#2a4a3a'), lin('#2a4a3a')); m.ell(x, y, 9.4, 1.7, 1.7, 1.2, o => { o.c = lin('#2f5a44'); o.sp = 0.4; }, null, 9.4); m.ell(x, y, 10.8, 0.35, 0.35, 0.35, o => { o.c = P.gold; o.sp = 0.8; }); }
-reg('druckerei', 2, 2, [52, 56, 62, 72], (m, v, lv) => {
+reg('druckerei', 2, 2, [60, 62, 68, 80], (m, v, lv) => {
   const kl1 = pick(v, [lin('#8a4a3a'), lin('#6a5a4a'), lin('#9a5a3a'), lin('#5a4a52')]), kl2 = pick(v, [lin('#6a3a2c'), lin('#504438'), lin('#7a4630'), lin('#443a40')]), ac = pick(v, [lin('#1f6a8a'), lin('#8a2a3a'), lin('#2a5a3a'), lin('#c89a2a')]);
-  const x0 = 2, x1 = 30, y0 = 4.5, y1 = 18.5, wh = lv >= 4 ? 19 : 13, band = [8.4, 12.4];
+  const x0 = 2, x1 = 30, y0 = 4.5, y1 = 18.5, wh = lv >= 4 ? 26 : 20, band = [12.9, 18.9] /* 73-FEIN: zwei lesbare Zeilen INKWELL und & SONS PRESS */;
   G(m, 0.5, 0.5, 31.5, 31.5, (o, u, vv, X, Y) => { if (Y > y1 && Y < 26) { HD.on() ? HD.pave(o, X, Y) : gTile(lin('#b0a898'), lin('#a09888'), 2, 781)(o, u, vv, X, Y); return; } if (Y < y0) { gBet(782, 6)(o, u, vv, X, Y); return; } gLawn(783)(o, u, vv, X, Y); });
   const wall = (o, u, vv, w, h, f) => { mKlink(kl1, kl2, 784)(o, u, vv); if (vv < 1) o.c = mulc(P.steinD, 0.9); if ((f === 'y' || f === 'b') && vv >= band[0] && vv <= band[1] && u > 1 && u < w - 1) { o.c = mulc(P.creme, 0.95 + H2(u, vv, 785) * 0.05); if (vv < band[0] + 0.4 || vv > band[1] - 0.4) o.c = ac; } if (vv > h - 1) o.c = mulc(P.creme, 0.9); };
   B(m, x0, y0, 0, x1, y1, wh, wall, 0); FLAT(m, x0, y0, x1, y1, wh, 1, rKies(P.kies2, 786), o => { o.c = mulc(P.creme, 0.92); });
@@ -514,7 +517,7 @@ reg('druckerei', 2, 2, [52, 56, 62, 72], (m, v, lv) => {
   CYL(m, x0 + 18, y0 + 3, 0.7, wh, wh + 2.6, P.blech, P.blechD); CYL(m, x0 + 18, y0 + 3, 1, wh + 2.6, wh + 3, P.blechD, P.blechD);
   for (const f of 'yb') { const pl = f === 'y' ? y1 : y0; TC(m, f, pl, x0, x1, band[0] + 0.5, 'INKWELL', lv >= 4 ? lin('#1a3a8a') : P.anthr, { bias: 1.5 }); }
   WIN(m, 'y', y1, x0 + 1.4, 1.2, 12, 6.4, { fr: P.anthr, inner: inPresse, light: 0.6, glow: P.warm });
-  DOOR(m, 'y', y1, x0 + 15, 3.8, 7.4, { col: ac, fr: P.anthr, glass: 1, mat: ac }); Tt(m, 'y', y1, x0 + 19.5, 6.6, '& SONS', P.anthr, 0, 1.6); Tt(m, 'y', y1, x0 + 19.5, 4.6, 'PRESS', ac, 0, 1.6);
+  DOOR(m, 'y', y1, x0 + 15, 3.8, 7.4, { col: ac, fr: P.anthr, glass: 1, mat: ac }); if (K.F73.TAFEL) K.F73.TAFEL(m, 16, y0, y1, 7.9, ['& SONS PRESS'], { bg: P.creme, fg: ac, rim: ac });
   WIN(m, 'y', y1, x0 + 19.4, 1.2, 6.4, 2.8, { fr: P.anthr, lit: 0.6, inner: (o, u, vv) => { if ((u % 1.6) < 1.2 && vv < 2) { o.c = pick(Math.floor(u / 1.6), [P.weiss, P.gelb, P.weiss, P.rot]); o.e = E(o.c, 0.4); } } });
   for (const f of 'xl') { const pl = f === 'x' ? x1 : x0; WIN(m, f, pl, y0 + 2, 2.4, 3.4, 4.4, { fr: P.anthr, lit: 0.6, mx: 1.7 }); WIN(m, f, pl, y1 - 5.4, 2.4, 3.4, 4.4, { fr: P.anthr, lit: 0.6, mx: 1.7 }); }
   // linke Seite: großer Setzkasten (Buchstabenfächer) als Werbetafel
@@ -522,7 +525,7 @@ reg('druckerei', 2, 2, [52, 56, 62, 72], (m, v, lv) => {
   for (const wx of [x0 + 2.5, x0 + 9]) WIN(m, 'b', y0, wx, 2.4, 4, 4.4, { fr: P.anthr, lit: 0.5, mx: 2 }); F(m, 'b', y0, x1 - 9, x1 - 2, 0, 7, (o, u, vv, w, h) => { if (u < 0.5 || u > w - 0.5 || vv > h - 0.5) { o.c = P.betonD; return; } o.c = mulc(P.blech, (vv % 1) < 0.5 ? 0.78 : 1.02); o.sp = 0.4; }, 0.25);
   // Tintenfässer hinten
   for (let k = 0; k < 2 + Math.min(2, lv - 1); k++) { const c = TINTE[k % 4]; CYL(m, x0 + 2 + k * 2.4, 2.2, 1, 0, 2.8, (o, u, vv) => { o.c = mulc(P.anthr, (vv % 1.3) < 0.3 ? 0.7 : 1.05); o.sp = 0.4; }, o => { o.c = c; o.sp = 0.6; }); }
-  if (lv >= 4) { for (let wx = x0 + 2; wx + 4 < x1 - 1; wx += 6.6) WIN(m, 'y', y1, wx, 14.4, 4, 3.6, { fr: P.anthr, lit: 0.8, light: 0.2 }); for (let wx = x0 + 3; wx + 4 < x1 - 1; wx += 8) WIN(m, 'b', y0, wx, 14.4, 4, 3.6, { fr: P.anthr, lit: 0.6 }); for (const f of 'xl') WIN(m, f, f === 'x' ? x1 : x0, y0 + 5, 14.4, 4, 3.6, { fr: P.anthr, lit: 0.6 }); }
+  if (lv >= 4) { for (let wx = x0 + 2; wx + 4 < x1 - 1; wx += 6.6) WIN(m, 'y', y1, wx, 20.25, 4, 3.6, { fr: P.anthr, lit: 0.8, light: 0.2 }); for (let wx = x0 + 3; wx + 4 < x1 - 1; wx += 8) WIN(m, 'b', y0, wx, 20.25, 4, 3.6, { fr: P.anthr, lit: 0.6 }); for (const f of 'xl') WIN(m, f, f === 'x' ? x1 : x0, y0 + 5, 20.25, 4, 3.6, { fr: P.anthr, lit: 0.6 }); }
   if (lv >= 2) {   // Papierlager: Rollen vorne rechts, Fahrrad mit Zeitungen, Zeitungskasten
     roll(m, 23.5, 22.6, 0, 5.4, 1.1); roll(m, 23.8, 24.9, 0, 5, 1.1); roll(m, 24.6, 23.75, 2.2, 4.4, 1.05);
     BIKE(m, 15.5, 25.6, ac, 'x'); B(m, 18.8, 25.2, 1.6, 20, 26.2, 2.4, HOLZ, (o, u, vv) => { o.c = (Math.floor(u * 3) % 2) ? P.weiss : lin('#d8d4c8'); });
@@ -535,7 +538,7 @@ reg('druckerei', 2, 2, [52, 56, 62, 72], (m, v, lv) => {
     const sx0 = 6, sx1 = 26, sy = y0 + 8; for (const px of [sx0 + 2, sx1 - 2]) TUBE(m, [px, sy - 0.6, wh + 0.8], [px, sy - 0.6, wh + 2.4], 0.3, P.anthr, 0.3);
     const zt = boardY(m, sx0, sx1, sy, wh + 2.2, ['PRESS'], { bg: lin('#141a26'), rim: ac, fg: lin('#7ad8ff'), glow: 2 }); m.light((sx0 + sx1) / 2, sy + 3, zt - 3, 40, lin('#7ad8ff'), 0.6, 'neon');
     boxvan(m, 17, 27.6, pick(v, [P.weiss, lin('#d8d0b8'), P.weiss, lin('#c8d0d8')]), ac, 'NEWS', 0);
-    CHAIN(m, [x0, y1 + 0.5, 9], [x1, y1 + 0.5, 9], 1.2, 0, [P.nGelb, P.warm, P.nCyan]); }
+    CHAIN(m, [x0, y1 + 0.5, 19.75], [x1, y1 + 0.5, 19.75], 1.2, 0, [P.nGelb, P.warm, P.nCyan]); }
   m.sign = { X: (x0 + x1) / 2, Y: y1, Z: band[0] + 3, c: lv >= 4 ? 'cyan' : 'white' };
   LAMP(m, x1 + 0.6, y1 + 3, 7.6, P.warm, 0.6); m.light(x0 + 17, y1 + 3, 6, 36, P.warm, 0.8, 'lamp'); m.door = [(x0 + 17) / 16, (y1 + 1) / 16];
 });

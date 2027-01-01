@@ -296,7 +296,7 @@ function showWin(m, pl, a, z, w, h, lv) { const nu0 = R2(w);
 // Straßen-Schild auf einem Mast: Tropfen über Blitz, beidseitig. Stufe 1 Holzpfosten mit handgemalter Tafel, Stufe 2 Blech, ab Stufe 3 Neon, Stufe 4 mit Lauflicht-Birnen
 const DROPS = ['  #  ', ' ### ', '##o##', '#####', ' ### '], DROPS2 = ['    ##    ', '   ####   ', '   ####   ', '  ######  ', ' ##o##### ', '##oo######', '##o#######', '##########', ' ######## ', '  ######  '],
   BOLTS = ['  ###', ' ##  ', '#####', '  ## ', ' #   '], BOLTS2 = ['     #####', '    ####  ', '   ####   ', '  ########', '  ####### ', '     ###  ', '    ###   ', '   ##     ', '  ##      ', ' #        '];
-function pylon(m, x, y, h, lv) { const glow = lv >= 3 ? 2.4 : 0, wood = lv === 1, w = 7, amp = lv >= 3, bh = amp ? 18 : 12, z0 = h - bh, bg = wood ? P.creme : lv >= 3 ? lin('#14203a') : NAVY, rim = wood ? C.wood : P.chrom;
+function pylon(m, x, y, h, lv) { const glow = lv >= 3 ? 2.4 : 0, wood = lv === 1, w = 7, amp = false /* 73-FEIN: niedriger, stand vor der Schrift */, bh = amp ? 18 : 12, z0 = h - bh, bg = wood ? P.creme : lv >= 3 ? lin('#14203a') : NAVY, rim = wood ? C.wood : P.chrom;
   if (!wood) m.cyl(x, y, 0.9, 0, 0.8, mFlat(P.stein), mFlat(P.steinD)); m.tube([x, y, 0], [x, y, z0 + 1], wood ? 0.5 : 0.4, o => { o.c = wood ? C.wood : P.anthr; o.sp = wood ? 0.05 : 0.5; });
   m.box(x - w / 2, y - 0.5, z0, x + w / 2, y + 0.5, h, mFlat(mulc(bg, 0.8)), mFlat(rim));
   const cy = glow ? { c: mixc(P.nCyan, [1, 1, 1], 0.4), e: E(P.nCyan, glow) } : lin('#3f9ad0'), hi = glow ? { c: [1, 1, 1], e: E(P.nCyan, glow * 1.2) } : lin('#bfe3f4'), ye = glow ? { c: mixc(P.nGelb, [1, 1, 1], 0.4), e: E(P.nGelb, glow) } : (wood ? lin('#d99a14') : GELBW);
@@ -306,7 +306,7 @@ function pylon(m, x, y, h, lv) { const glow = lv >= 3 ? 2.4 : 0, wood = lv === 1
   if (glow) { m.light(x, y + 2, h - 3, 40, P.nCyan, 0.5, 'neon'); m.light(x, y + 2, z0 + 3, 34, P.nGelb, 0.4, 'neon'); } }
 function handwerk(lv) { return (m, v) => {
   const W = 32, H = 32, sc = pick(v, HW), band = sc.band, hd = m.K > 1, wallM = sc.wall();
-  const x0 = lv === 1 ? 5 : 1, x1 = lv === 1 ? 27 : 31, y0 = 3, y1 = lv === 1 ? 14.5 : 16, fl = lv === 4 ? 2 : 1, wh1 = lv === 1 ? 14.5 : 16, wh = lv === 4 ? 26.5 : wh1, yP = y1 + 1.5;
+  const x0 = lv === 1 ? 5 : 1, x1 = lv === 1 ? 27 : 31, y0 = 3, y1 = lv === 1 ? 14.5 : 16, fl = lv === 4 ? 2 : 1, wh1 = lv === 1 ? 17.5 : 16, wh = lv === 4 ? 26.5 : wh1, yP = y1 + 1.5;
   gnd(m, 0.6, 0.6, W - 0.6, H - 0.6, (o, u, vv, X, Y) => { if (Y > yP) { if (lv === 1) GRAVEL(o, u, vv, X, Y); else if (X > 10.5 && Y > 20.5) { ASPH(o, u, vv, X, Y); if (hd && fbm(X * 0.3, Y * 0.3, 3211, 2) > 0.72) o.c = mulc(o.c, 0.84); } else PAVE(o, u, vv, X, Y); } else if (X < x0 || X > x1 || Y < y0) LAWN(o, u, vv, X, Y); else PAVE(o, u, vv, X, Y); });
   // Hecke hinten (Stufe 1 auch links), wie bei den Nachbarn
   const hedge = (a0, b0, a1, b1, s) => m.box(a0, b0, 0, a1, b1, 2.6, (o, u, vv, X, Y, Z) => { const n = KORN(X * 2 + Y * 2, Z * 2, s); o.c = mulc(n > 0.55 ? P.hecke2 : P.hecke, 0.75 + n * 0.5); o.dn = [(n - 0.5) * 0.8, (n - 0.5) * 0.6, 0]; }, (o, u, vv, X, Y) => { const n = KORN(X * 2, Y * 2, s + 1); o.c = mulc(n > 0.5 ? P.hecke2 : P.laub, 0.8 + n * 0.45); o.dn = [(n - 0.5) * 0.7, (n - 0.5) * 0.7, 0]; });
@@ -345,14 +345,14 @@ function handwerk(lv) { return (m, v) => {
     text(m, 'y', y1 + 0.3, a0, 10.5, 'ELECTRIC', lv >= 3 ? P.nGelb : lin('#f4d470'), glow, 0.6);
     F(m, 'Y', y0 - 0.5, x0, 9.5, x1 - x0, 6.5, 0.4, (o, u, vv, iu, iv, nu, nv) => { o.c = (iv === 0 || iv === nv) ? P.weiss : band; o.sp = 0.25; }); text(m, 'Y', y0 - 0.5, a0, 10.5, 'ELECTRIC', lv >= 3 ? P.nGelb : lin('#f4d470'), glow, 0.7);   // auch hinten lesbar
     m.box(x0 - 0.5, y1 - 1.6, sz, x1 + 0.5, y1 - 0.8, sz + bh, mFlat(P.anthr), mFlat(P.anthr));
-    for (const f of ['y', 'Y']) { const pl = f === 'y' ? y1 - 0.75 : y1 - 1.65; F(m, f, pl, x0 - 0.5, sz, x1 - x0 + 1, bh, 0.35, (o, u, vv, iu, iv, nu, nv) => { const e = iu <= 0 || iu >= nu || iv <= 0 || iv >= nv; o.c = e ? P.chrom : bgc; if (e) o.sp = 0.6; else if (lv < 3 && m.K > 1 && (iv === 2 || iv === nv - 2)) o.c = band; });
+    for (const f of ['y', 'Y']) { const pl = f === 'y' ? y1 - 0.75 : y1 - 1.65; F(m, f, pl, x0 - 0.5, sz, x1 - x0 + 1, bh, 0.35, (o, u, vv, iu, iv, nu, nv) => { const e = iu <= 0 || iu >= nu || iv <= 0 || iv >= nv; o.c = e ? P.chrom : bgc; if (e) o.sp = 0.6; });
       text(m, f, pl, 0.5, sz + 1.5, 'PLUMBING', lv >= 3 ? P.nCyan : band, glow, 0.6); }
-    for (const px of [x0 + 3, x1 - 3]) m.tube([px, y1 - 2.8, wh], [px, y1 - 1.7, sz + 5], 0.25, mFlat(P.blechD));
+    for (const px of [x0 + 3, x1 - 3]) m.tube([px, y1 - 2.8, wh], [px, y1 - 1.7, sz + 1], 0.25, mFlat(P.blechD));
     if (lv >= 3) { m.light(16, y1 + 2, sz + 4, 48, P.nCyan, 0.55, 'neon'); m.light(16, y1 + 3, 11, 40, P.nGelb, 0.4, 'neon'); m.sign = { X: 16, Y: y1, Z: sz + 4, c: 'cyan' }; }
     else { for (const px of [8, 24]) { m.tube([px, y1 - 0.8, sz + bh], [px, y1 + 0.8, sz + bh + 0.6], 0.2, mFlat(P.anthr)); F(m, 'y', y1 + 0.9, px - 0.5, sz + bh, 1, 0.5, 0.5, o => { o.c = P.warm; o.e = E(P.warm, 2); }); } m.light(16, y1 + 2.5, sz + 5, 40, P.warm, 0.5, 'lamp'); }
     // Dach: Lüfter, Antenne; Stufe 4 Lichterkette an der Dachkante
     m.box(x1 - 9, y0 + 3, wh + 1.2, x1 - 5, y0 + 7, wh + 3, (o, u, vv) => { o.c = (Math.round(vv * 2) % 2) ? P.blechD : P.blech; o.sp = 0.4; }, o => { o.c = P.blech; o.sp = 0.5; });
-    if (lv >= 3) { m.tube([5, y0 + 4, wh + 1.2], [5, y0 + 4, wh + 9], 0.28, o => { o.c = P.blech; o.sp = 0.6; }); for (const [k, l] of [[0.92, 1.5], [0.72, 2]]) m.tube([5 - l, y0 + 4, wh + 1.2 + 7.8 * k], [5 + l, y0 + 4, wh + 1.2 + 7.8 * k], 0.22, o => { o.c = P.blech; }); }
+    if (lv >= 3) { m.tube([5, y0 + 4, wh + 1.2], [5, y0 + 4, wh + 5.5], 0.28, o => { o.c = P.blech; o.sp = 0.6; }); for (const [k, l] of [[0.92, 1.5], [0.72, 2]]) m.tube([5 - l, y0 + 4, wh + 1.2 + 4.3 * k], [5 + l, y0 + 4, wh + 1.2 + 4.3 * k], 0.22, o => { o.c = P.blech; }); }
     if (lv === 4) for (let k = 0; k <= 15; k++) { const Y = y0 + 0.6 + k * (y1 - y0 - 1.2) / 15, c = [P.nGelb, P.nPink, P.nCyan, P.nGruen][k % 4], o = m.reset(); o.c = mixc(c, [1, 1, 1], 0.35); o.e = E(c, 2); o.bias = 0.4; o.noH = true; m.put(x1 + 0.3, Y, wh1 - 0.2 - Math.sin(k / 15 * Math.PI) * 0.9, 1, 0, 0.3); }
     m.sign = m.sign || { X: 16, Y: y1, Z: wh + 4, c: 'cyan' };
   }
@@ -363,7 +363,7 @@ function handwerk(lv) { return (m, v) => {
     m.box(14, 24, 1.2, 19, 27, 1.8, mFlat(HOLZ), (o, u, vv) => { o.c = mulc(HOLZ, (Math.floor(vv / 0.8) % 2) ? 0.9 : 1.05); }); wheel(m, 'y', 15.4, 27, 1, 1, 0.5, P.blech); m.box(15, 24.6, 1.8, 18, 26.4, 3.2, o => { o.c = P.rot; o.sp = 0.4; }, o => { o.c = mulc(P.rot, 1.15); o.sp = 0.4; }); m.tube([19, 25.5, 1.6], [21.4, 25.5, 2.6], 0.22, mFlat(HOLZ));
     pylon(m, 4.5, 30, 13, 1);
   } else { pipeRack(m, 2.6, 21.4, 7, 2 + lv); drum(m, 27.4, 18.4, 1.8, DARK); if (lv >= 3) drum(m, 23.6, 18.6, 1.4, lin('#b0421c')); crate(lv >= 3 ? 18.4 : 21.4, 18.2);
-    truck(m, 13.2, 23.6, 0, 0, 1, 0, 0, 1); pylon(m, 3.5, 30, [0, 0, 14, 20, 23][lv], lv);
+    truck(m, 13.2, 23.6, 0, 0, 1, 0, 0, 1); pylon(m, 3.5, 30, [0, 0, 14, 15.5, 16][lv], lv);
     if (lv >= 3) { tub(m, 2.4, 17.8, 2); tub(m, 8.6, 17.8, 4); } if (lv === 4) lampPost(m, 29.6, 29.4); }
   // Zaun vorne (niedrige Latten in Weiß), Lücke am Weg
   const pk = (a, b) => { if (m.K > 1) HD.picket(m, a, H - 0.9, b, H - 0.9, 2, P.weiss); else { const n = Math.max(1, Math.round((b - a) / 3)); for (let k = 0; k <= n; k++) { const x = a + (b - a) * k / n; m.box(x - 0.4, H - 1.3, 0, x + 0.4, H - 0.5, 2, mFlat(P.weiss)); } m.tube([a, H - 0.9, 1.4], [b, H - 0.9, 1.4], 0.3, mFlat(mulc(P.weiss, 0.88))); } };
