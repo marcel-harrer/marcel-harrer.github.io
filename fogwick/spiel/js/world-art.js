@@ -207,7 +207,7 @@ MP.roofY = function (x0, y0, x1, y1, zb, rise, ov, mat, gable) {
   if (fn) this.hsOff();
   if (hd) gutterHD(this, [x1 + ov + 0.45, y0 - ov, ze - 1], [x1 + ov + 0.45, y1 + ov, ze - 1], zb, own, [x1 + 0.55, y1 - 0.7]);
 };
-let KUG = NaN;
+let KUG = NaN, FAC = 1; const NT = () => (MK > 1 && RUHE.an ? self.NAT73 : null);   /* 73-NATUR: feine Natur-Materialien (art-natur73.js), nur HD; FAC = Blick auf die Fläche (0 = Umriss) */
 // Ellipsoid (optional mit Verformung disp(theta, phi) -> Faktor)
 MP.ell = function (cx, cy, cz, rx, ry, rz, mat, disp, cutZ) {
   const fn = this.K > 2, sg = fn ? 0.9 * this.hsOn() : 0.45, R = Math.max(rx, ry, rz), np = Math.ceil(Math.PI * R / sg) + 2, nt = Math.ceil(2 * Math.PI * R / sg) + 3;
@@ -223,8 +223,8 @@ MP.ell = function (cx, cy, cz, rx, ry, rz, mat, disp, cutZ) {
       if (disp) { const e = 0.02, a1 = GP ? G3(a, b + kt) : P(t + e, p), a2 = GP ? G3(a, b - kt) : P(t - e, p), b1 = GP ? G3(a + kp, b) : P(t, Math.min(Math.PI - 1e-3, p + e)), b2 = GP ? G3(a - kp, b) : P(t, Math.max(1e-3, p - e)); const tx = [a1[0] - a2[0], a1[1] - a2[1], a1[2] - a2[2]], px = [b1[0] - b2[0], b1[1] - b2[1], b1[2] - b2[2]]; nx = px[1] * tx[2] - px[2] * tx[1]; ny = px[2] * tx[0] - px[0] * tx[2]; nz = px[0] * tx[1] - px[1] * tx[0]; if (nx * (q[0] - cx) + ny * (q[1] - cy) + nz * (q[2] - cz) < 0) { nx = -nx; ny = -ny; nz = -nz; } if (p < 0.05) { nx = 0; ny = 0; nz = 1; } }
       else { nx = (q[0] - cx) / (rx * rx); ny = (q[1] - cy) / (ry * ry); nz = (q[2] - cz) / (rz * rz); }
       if (fn && (this.weg(nx, ny, nz) || this.zu(q[0], q[1], q[2]))) continue;
-      if (RUHE.an) { const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, rt = this.rot | 0, a = rt === 1 ? -ny : rt === 2 ? -nx : rt === 3 ? ny : nx, b = rt === 1 ? nx : rt === 2 ? -ny : rt === 3 ? -nx : ny; KUG = (-0.42 * a + 0.3 * b + 0.86 * nz) / l; }   /* 57-RUHE: Licht von oben links, wie es auf dem Bild ankommt (für Laub in Bändern) */
-      const o = this.reset(); mat(o, t, p, q[0], q[1], q[2]); KUG = NaN; this.put(q[0], q[1], q[2], nx, ny, nz);
+      if (RUHE.an) { const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1, rt = this.rot | 0, a = rt === 1 ? -ny : rt === 2 ? -nx : rt === 3 ? ny : nx, b = rt === 1 ? nx : rt === 2 ? -ny : rt === 3 ? -nx : ny; KUG = (-0.42 * a + 0.3 * b + 0.86 * nz) / l; FAC = (a + b + nz) / (l * 1.732); }   /* 57-RUHE: Licht von oben links, wie es auf dem Bild ankommt (für Laub in Bändern) */
+      const o = this.reset(); mat(o, t, p, q[0], q[1], q[2]); KUG = NaN; FAC = 1; this.put(q[0], q[1], q[2], nx, ny, nz);
     }
   }
   if (fn) this.hsOff();
@@ -473,6 +473,7 @@ function zKies(o, X, Y, c1, c2, s) { const n = korn(X * 2, Y * 2, s); o.c = n > 
 function zAsph(o, X, Y, c, s) { const n = vnoise(X * 0.16, Y * 0.16, s); o.c = n > 0.78 ? mulc(c, 0.84) : c; }
 // Laub: Blattbüschel mit klarer Ober- und Unterkante – normal und HD grob gestuft, 4-fach mit einzelnen Blättern
 function zLaub(o, X, Y, Z, s, c1, c2, c3, t2, t3) {
+  const nt = NT(); if (nt) { bild(o, X, Y, Z); BL = nt.laub(o, SX, SY, KUG, FAC, s, c1, c2, c3, MK); BL2 = hash(Math.floor(BL * 9973), 7, s); BR = 0; return; }   /* 73-NATUR */
   if (KUG === KUG) {   /* Baumkrone, Busch: drei klare Töne mit gebuchtetem Rand (Blattkanten), dazu wenige einzelne Blätter */
     bild(o, X, Y, Z); const zw = 3.4, zh = 1.9, r = Math.floor(SY / zh), q = SX + (r & 1) * 1.7 + 200, c = Math.floor(q / zw), x = (q - c * zw) / zw * 2 - 1, y = (SY - r * zh) / zh, h = hash(c, r, s), k = KUG + (0.32 - x * x * 0.5) * 0.34 - (y - 0.5) * 0.1 + (h - 0.5) * 0.12; BL = h; BR = 0; o.sp = 0.05;
     const n = k > 0.74 ? 3 : k > 0.22 ? 2 : 1; let col = n === 3 ? mixc(c2, c3, 0.55) : n === 2 ? c2 : mulc(c1, 0.92);
@@ -727,17 +728,17 @@ BUILD.grave = () => {
 // ---------- Natur ----------
 BUILD.pine = (v) => {
   const m = new Model(1, 1, 90), s = [1, 1.15, 0.9, 1.25][v & 3], H = 36 * s, R0 = 9.5 * s;
-  m.cyl(8, 8, 1.3, 0, 7, (o, u, vv) => { o.c = mulc(C.bark, 0.8 + hash(Math.floor(u * 2), Math.floor(vv), 131) * 0.4); });
+  m.cyl(8, 8, 1.3, 0, 7, (o, u, vv, X, Y, Z) => { const nt = NT(); if (nt) { bild(o, X, Y, Z); return nt.borke(o, SX, SY, MK, C.bark, 131, 1.2); } o.c = mulc(C.bark, 0.8 + hash(Math.floor(u * 2), Math.floor(vv), 131) * 0.4); });
   const tiers = 4;
   for (let t = 0; t < tiers; t++) {
     const z0 = 5 * s + t * (H - 6 * s) / tiers * 0.95, r = R0 * (1 - t / (tiers + 0.6)), h = r * 1.35;
-    m.cone(8, 8, r, 0.4, z0, h, (o, a, k, X, Y, Z) => { const nd = KORN(X * 2, Z * 2, 132 + t); if (RUHE.an) { if (k < 0.12 && Math.floor(a * 7) % 2) { o.skip = true; return; } bild(o, X, Y, Z); const zw = 4, r2 = Math.floor(SY / 3), e = md(SX + (r2 & 1) * 2, zw), y2 = SY - r2 * 3; const hell = mixc(C.needle, C.needle2, 0.75); o.c = k < 0.16 ? mixc(C.needle2, C.needle3, 0.35) : k < 0.3 ? hell : y2 < 0.99 && e >= 1 && e < 3 && hash(Math.floor((SX + (r2 & 1) * 2) / zw), r2, 134 + t) < 0.5 ? hell : k > 0.74 ? mulc(C.needle, 0.74) : C.needle; o.sp = 0.03; return; } if (k < 0.12 && nd < 0.45) { o.skip = true; return; } o.c = mulc(nd > 0.66 ? C.needle2 : nd > 0.93 ? C.needle3 : C.needle, 0.7 + nd * 0.55 + (1 - k) * 0.1); if (k < 0.15 && nd > 0.7) o.c = C.needle3; o.sp = 0.04; o.dn = [(nd - 0.5) * 0.6, (KORN(Y * 2, Z * 2, 133) - 0.5) * 0.6, 0.2]; });
+    m.cone(8, 8, r, 0.4, z0, h, (o, a, k, X, Y, Z) => { const nt = NT(); if (nt) { bild(o, X, Y, Z); return nt.tanne(o, SX, SY, k, a, r, 132 + t, MK, C.needle, C.needle2, C.needle3); } /* 73-NATUR */ const nd = KORN(X * 2, Z * 2, 132 + t); if (RUHE.an) { if (k < 0.12 && Math.floor(a * 7) % 2) { o.skip = true; return; } bild(o, X, Y, Z); const zw = 4, r2 = Math.floor(SY / 3), e = md(SX + (r2 & 1) * 2, zw), y2 = SY - r2 * 3; const hell = mixc(C.needle, C.needle2, 0.75); o.c = k < 0.16 ? mixc(C.needle2, C.needle3, 0.35) : k < 0.3 ? hell : y2 < 0.99 && e >= 1 && e < 3 && hash(Math.floor((SX + (r2 & 1) * 2) / zw), r2, 134 + t) < 0.5 ? hell : k > 0.74 ? mulc(C.needle, 0.74) : C.needle; o.sp = 0.03; return; } if (k < 0.12 && nd < 0.45) { o.skip = true; return; } o.c = mulc(nd > 0.66 ? C.needle2 : nd > 0.93 ? C.needle3 : C.needle, 0.7 + nd * 0.55 + (1 - k) * 0.1); if (k < 0.15 && nd > 0.7) o.c = C.needle3; o.sp = 0.04; o.dn = [(nd - 0.5) * 0.6, (KORN(Y * 2, Z * 2, 133) - 0.5) * 0.6, 0.2]; });
   }
   return m.finish();
 };
 BUILD.dead = (v) => {
   const m = new Model(1, 1, 80), r = (a, b) => hash(v, a, b);
-  const bark = (o, t, k) => { o.c = mulc(C.bark2, 0.8 + hash(Math.floor(t * 3), Math.floor(k * 10), 141) * 0.5); };
+  const bark = (o, t, k, X, Y, Z) => { const nt = NT(); if (nt) { bild(o, X, Y, Z); return nt.borke(o, SX, SY, MK, C.bark2, 141, 1.15); } o.c = mulc(C.bark2, 0.8 + hash(Math.floor(t * 3), Math.floor(k * 10), 141) * 0.5); };
   m.rod([8, 8, 0], [8.5, 8, 22], 1.6, bark);
   for (let i = 0; i < 5; i++) { const z = 8 + i * 3.2, a = r(i, 1) * 6.28, L = 6 + r(i, 2) * 5; const e = [8 + Math.cos(a) * L, 8 + Math.sin(a) * L, z + 4 + r(i, 3) * 6]; m.rod([8, 8, z], e, 0.7, bark); m.rod(e, [e[0] + Math.cos(a + 0.8) * 3, e[1] + Math.sin(a + 0.8) * 3, e[2] + 3], 0.35, bark); }
   return m.finish();
@@ -745,7 +746,7 @@ BUILD.dead = (v) => {
 BUILD.bush = (v) => {
   const m = new Model(1, 1, 50);
   const blobs = [[7, 7, 4.5, 5], [10.5, 9.5, 3.8, 4], [5.5, 10.5, 3.5, 3.6], [9, 5, 3.2, 3.5]].slice(0, 3 + (v & 1));
-  for (const [x, y, rr, z] of blobs) m.ell(x, y, z * 0.75, rr, rr, z * 0.9, (o, t, p, X, Y, Z) => { const n = KORN(X * 2, Y * 2 + Z * 2, 151); if (p > 2.6) { o.skip = true; return; } if (MK > 2 || RUHE.an) { laubF(o, X, Y, Z, 151, C.leaf, C.leaf2, P.laub, 0.5, 0.9); if (v & 2 && BL > 0.93 && !BR) { o.c = mulc(lin('#a8243a'), 0.8 + BL2 * 0.5); o.sp = 0.5; o.sh = 30; } return; } o.c = mulc(n > 0.55 ? C.leaf2 : C.leaf, 0.7 + n * 0.55); o.sp = 0.08; o.dn = [(n - 0.5) * 0.9, (KORN(Z * 2, X * 2, 152) - 0.5) * 0.9, 0]; if (v & 2 && n > 0.965) { o.c = lin('#a8243a'); o.sp = 0.5; o.sh = 30; } });
+  for (const [x, y, rr, z] of blobs) m.ell(x, y, z * 0.75, rr, rr, z * 0.9, (o, t, p, X, Y, Z) => { const n = KORN(X * 2, Y * 2 + Z * 2, 151); if (p > 2.6) { o.skip = true; return; } if (MK > 2 || RUHE.an) { laubF(o, X, Y, Z, 151, C.leaf, C.leaf2, P.laub, 0.5, 0.9); if (NT()) { if (v & 2) fruchtF(o, 155, 0.17, lin('#b8283e')); return; } /* 73-NATUR */ if (v & 2 && BL > 0.93 && !BR) { o.c = mulc(lin('#a8243a'), 0.8 + BL2 * 0.5); o.sp = 0.5; o.sh = 30; } return; } o.c = mulc(n > 0.55 ? C.leaf2 : C.leaf, 0.7 + n * 0.55); o.sp = 0.08; o.dn = [(n - 0.5) * 0.9, (KORN(Z * 2, X * 2, 152) - 0.5) * 0.9, 0]; if (v & 2 && n > 0.965) { o.c = lin('#a8243a'); o.sp = 0.5; o.sh = 30; } });
   return m.finish();
 };
 BUILD.flowers = () => {
@@ -760,7 +761,7 @@ BUILD.flowers = () => {
 };
 BUILD.rock = (v) => {
   const m = new Model(1, 1, 50), s = [1, 0.8, 1.15, 0.9][v & 3];
-  m.ell(8, 8.5, 1, 6 * s, 5 * s, 4.5 * s, (o, t, p, X, Y, Z) => { const n = fbm(X * 0.3, Y * 0.3 + Z * 0.3, 171 + v, 3); if (RUHE.an) { o.c = n > 0.56 ? C.rock2 : C.rock; if (p < 0.9 && fbm(X * 0.25, Y * 0.25, 173 + v, 2) > 0.55) o.c = C.moss; o.sp = 0.06; return; } o.c = mulc(mixc(C.rock, C.rock2, n), 0.8 + KORN(X * 2, Z * 2, 172) * 0.3); if (p < 0.9 && fbm(X * 0.25, Y * 0.25, 173 + v, 2) > 0.5) o.c = mixc(o.c, C.moss, 0.75); o.sp = 0.1; o.sh = 12; }, (t, p) => 0.85 + 0.25 * fbm(Math.cos(t) * 1.5 + 5, Math.sin(t) * 1.5 + p, 174 + v, 3), 0);
+  m.ell(8, 8.5, 1, 6 * s, 5 * s, 4.5 * s, (o, t, p, X, Y, Z) => { const nt = NT(); if (nt) { bild(o, X, Y, Z); return nt.fels(o, SX, SY, FAC, 171 + v, MK, C.rock, C.rock2, C.moss, p < 0.95 && fbm(X * 0.25, Y * 0.25, 173 + v, 2) > 0.53 ? 1 : 0); } /* 73-NATUR */ const n = fbm(X * 0.3, Y * 0.3 + Z * 0.3, 171 + v, 3); if (RUHE.an) { o.c = n > 0.56 ? C.rock2 : C.rock; if (p < 0.9 && fbm(X * 0.25, Y * 0.25, 173 + v, 2) > 0.55) o.c = C.moss; o.sp = 0.06; return; } o.c = mulc(mixc(C.rock, C.rock2, n), 0.8 + KORN(X * 2, Z * 2, 172) * 0.3); if (p < 0.9 && fbm(X * 0.25, Y * 0.25, 173 + v, 2) > 0.5) o.c = mixc(o.c, C.moss, 0.75); o.sp = 0.1; o.sh = 12; }, (t, p) => 0.85 + 0.25 * fbm(Math.cos(t) * 1.5 + 5, Math.sin(t) * 1.5 + p, 174 + v, 3), 0);
   if (v & 1) m.ell(13, 12, 0.5, 2, 1.7, 1.6, o => { o.c = vary(C.rock2, 1, 1, 175, 0.3); }, null, 0);
   return m.finish();
 };
@@ -1301,7 +1302,7 @@ function hdRows4(rows) { return rows._h4 || (rows._h4 = epx2(hdRows(rows))); }  
 function backTextHD(m, pl, a0, z0, rows, sc, fg, glow) { if (m.rec || (m.rot !== 1 && m.rot !== 2)) return; const fn = m.K > 2, R2 = fn ? hdRows4(rows) : hdRows(rows), H = R2.length, Wd = R2[0].length, s2 = fn ? sc / 4 : sc / 2, o = m.o, rd = m.h5; if (fn) { m.hsOn(); m.ex = (m.ex || 0) + 1; z0 -= 0.25; }
   for (let u = 0; u <= Wd * s2 - rd + 1e-6; u += rd) for (let vv = 0; vv <= H * s2 - rd + 1e-6; vv += rd) { const ch = R2[H - 1 - Math.min(H - 1, Math.floor(vv / s2 + 1e-6))][Wd - 1 - Math.min(Wd - 1, Math.floor(u / s2 + 1e-6))]; if (ch !== '#') continue; m.reset(); o.c = fg; if (glow) o.e = E(fg, glow); o.bias = 1.2; o.txt = 1; o.fine = true; m.put(a0 + u, pl, z0 + vv, 0, -1, 0); } if (fn) { m.ex--; m.hsOff(); } }
 // Weitergabe an die Zusatz-Dateien (art-neu.js, art-k2.js, besonder-art.js): dort stehen Kopien der Helfer, die bei Maßstab 2 hierher umleiten
-const HDX = { ruhe: RUHE.an, zFence, zPicket, zAntenne,  zLogs, zBlech, zPlanks, zAsph,  on: () => MK > 1, fein: () => MK > 2, blatt, laub: laubF, frucht: fruchtF, kies: feinKies, asph: feinAsph, halme: feinLawn, h4, awning: awningF, faceE: faceEpx, topE: topEpx, rows4: hdRows4, faceF, bl: () => [BL, BL2, BR], face: faceHD, mKlinker: RUHE.an ? zKlinker : hdKlinker, mPutz: RUHE.an ? zPutz : hdPutz, mWasch: RUHE.an ? zWasch : hdWasch, blech: zBlech, mSiding: RUHE.an ? zSiding : hdSiding, mVSiding: RUHE.an ? zVSiding : hdVSiding, win: winHD, door: doorHD, doorY: doorYHD, picket: picketHD, pave: paveHD, lawn: lawnHD, rows: hdRows, tag: hdTag, epx: epx2, pixText: pixTextHD, bitmap: bitmapHD, backText: backTextHD, gutter: gutterHD, flowerBox: flowerBoxHD, FONT6, FONT6N, FONT6W, add6, pixTextN: (m, y, a0, z0, rows, col, glow) => pixText(m, y, a0, z0, rows, col, glow), bitmapN: (m, f, pl, a0, z0, rows, pal, sc, bias) => bitmap(m, f, pl, a0, z0, rows, pal, sc, bias) };   // SCHILD: pixTextN/bitmapN = vollständige Helfer (alle Drehungen) für die Zusatz-Dateien
+const HDX = { ruhe: RUHE.an, lage: (o, X, Y, Z) => { bild(o, X, Y, Z); return [SX, SY]; }, /* 73-NATUR */ zFence, zPicket, zAntenne,  zLogs, zBlech, zPlanks, zAsph,  on: () => MK > 1, fein: () => MK > 2, blatt, laub: laubF, frucht: fruchtF, kies: feinKies, asph: feinAsph, halme: feinLawn, h4, awning: awningF, faceE: faceEpx, topE: topEpx, rows4: hdRows4, faceF, bl: () => [BL, BL2, BR], face: faceHD, mKlinker: RUHE.an ? zKlinker : hdKlinker, mPutz: RUHE.an ? zPutz : hdPutz, mWasch: RUHE.an ? zWasch : hdWasch, blech: zBlech, mSiding: RUHE.an ? zSiding : hdSiding, mVSiding: RUHE.an ? zVSiding : hdVSiding, win: winHD, door: doorHD, doorY: doorYHD, picket: picketHD, pave: paveHD, lawn: lawnHD, rows: hdRows, tag: hdTag, epx: epx2, pixText: pixTextHD, bitmap: bitmapHD, backText: backTextHD, gutter: gutterHD, flowerBox: flowerBoxHD, FONT6, FONT6N, FONT6W, add6, pixTextN: (m, y, a0, z0, rows, col, glow) => pixText(m, y, a0, z0, rows, col, glow), bitmapN: (m, f, pl, a0, z0, rows, pal, sc, bias) => bitmap(m, f, pl, a0, z0, rows, pal, sc, bias) };   // SCHILD: pixTextN/bitmapN = vollständige Helfer (alle Drehungen) für die Zusatz-Dateien
 
 // ---------- Bauteile ----------
 // Fenster: op = { fr, lit, glow, arch, bars (0 keine, 1 senkrecht, 2 Kreuz), sh (Läden-Farbe), box (Blumenkasten), sill, inner(o,u,v), light }
@@ -1382,8 +1383,8 @@ function antenna(m, x, y, z, h) { if (RUHE.an) return zAntenne(m, x, y, z, h);
 }
 function dish(m, x, y, z) { m.tube([x, y, z], [x, y, z + 2], 0.4, o => { o.c = P.blechD; }); m.ell(x + 0.6, y + 0.6, z + 3.2, 2.4, 2.4, 2, (o, t, p, X, Y) => { const k = (X - x) + (Y - y); o.c = k > 1.2 ? P.weiss : P.blech; o.sp = 0.3; if (k > 2.2) o.c = P.blechD; }); }
 function bin(m, x, y, col) { m.cyl(x, y, 1.5, 0, 4, (o, u, v) => { o.c = mulc(col || P.blechD, (Math.floor(u * 1.2) % 2 ? 0.85 : 1)); o.sp = 0.4; o.sh = 20; }, o => { o.c = mulc(col || P.blechD, 0.7); }); m.cyl(x, y, 1.7, 4, 4.6, o => { o.c = P.blech; o.sp = 0.5; }, o => { o.c = P.blech; o.sp = 0.5; }); }
-function lampGlobe(m, x, y, h, col) { m.tube([x, y, 0], [x, y, h], 0.45, o => { o.c = P.anthr; o.sp = 0.5; o.sh = 30; }); m.ell(x, y, h + 1.4, 1.7, 1.7, 1.7, o => { o.c = P.weiss; o.e = E(col || P.warm, 2.2); o.sp = 0.6; }); m.light(x, y, h + 1.5, 62, col || P.warm, 1.1, 'lamp'); }
-function bench(m, x, y, ax, col) {
+function lampGlobe(m, x, y, h, col) { const nt = NT(); if (nt && !m.rec) { nt.kugellampe(m, x, y, h, col, P.anthr, P.weiss, E(col || P.warm, 2.2)); m.light(x, y, h + 1.5, 62, col || P.warm, 1.1, 'lamp'); return; } /* 73-NATUR */ m.tube([x, y, 0], [x, y, h], 0.45, o => { o.c = P.anthr; o.sp = 0.5; o.sh = 30; }); m.ell(x, y, h + 1.4, 1.7, 1.7, 1.7, o => { o.c = P.weiss; o.e = E(col || P.warm, 2.2); o.sp = 0.6; }); m.light(x, y, h + 1.5, 62, col || P.warm, 1.1, 'lamp'); }
+function bench(m, x, y, ax, col) { const nt = NT(); if (nt && !m.rec) return nt.bank(m, x, y, ax, col || P.braun, P.anthr);   /* 73-NATUR */
   const c = col || P.braun, w = o => { o.c = mulc(c, 0.9); o.sp = 0.08; };
   if (ax === 'x') { m.box(x, y, 2, x + 7, y + 2.4, 2.8, w, (o, u, v) => { o.c = mulc(c, Math.floor(v / 0.8) % 2 ? 1 : 0.8); }); m.wallY(y, x, x + 7, 3.4, 5.6, (o, u, v) => { o.c = mulc(c, v < 0.5 ? 0.6 : 1); }); for (const xx of [x + 0.6, x + 6.4]) m.box(xx - 0.4, y, 0, xx + 0.4, y + 2.2, 2, mFlat(P.anthr)); }
   else { m.box(x, y, 2, x + 2.4, y + 7, 2.8, w, (o, u, v) => { o.c = mulc(c, Math.floor(u / 0.8) % 2 ? 1 : 0.8); }); m.wallX(x, y, y + 7, 3.4, 5.6, (o, u, v) => { o.c = mulc(c, v < 0.5 ? 0.6 : 1); }); for (const yy of [y + 0.6, y + 6.4]) m.box(x, yy - 0.4, 0, x + 2.2, yy + 0.4, 2, mFlat(P.anthr)); }
@@ -1391,7 +1392,8 @@ function bench(m, x, y, ax, col) {
 function hedge(m, x0, y0, x1, y1, h, s) { m.box(x0, y0, 0, x1, y1, h, (o, u, v, X, Y, Z) => { if (MK > 2 || RUHE.an) return laubF(o, X, Y, Z, s || 3, P.hecke, P.hecke2, P.laub, 0.5, 0.88); const n = KORN(X * 2 + Y * 2, Z * 2, s || 3); o.c = mulc(n > 0.55 ? P.hecke2 : P.hecke, 0.75 + n * 0.5); o.dn = [(n - 0.5) * 0.8, (n - 0.5) * 0.6, 0]; }, (o, u, v, X, Y) => { if (MK > 2) return laubF(o, X, Y, h, (s || 3) + 1, P.laub, P.hecke2, P.laub2, 0.5, 0.85); const n = KORN(X * 2, Y * 2, (s || 3) + 1); o.c = mulc(n > 0.5 ? P.hecke2 : P.laub, 0.8 + n * 0.45); o.dn = [(n - 0.5) * 0.7, (n - 0.5) * 0.7, 0]; }); }
 function tree(m, ...a) { if (!RUHE.an) return tree0(m, ...a); const st = m.st; m.st = null; try { tree0(m, ...a); } finally { m.st = st; } }   /* 57-RUHE: ein Baum neben dem Haus wird nicht mit aufgestockt (sonst hingen grüne Streifen aus der Krone) */
 function tree0(m, x, y, s, c1, c2, c3, seed, kahl /* 48-FEHLER: Winter */) {
-  s = s || 1; m.tube([x, y, 0], [x, y, 9 * s], 1.1 * s, (o, t, k) => { o.c = mulc(C.bark, 0.85 + hash(Math.floor(t * 3), Math.floor(k * 9), 131) * 0.4); });
+  s = s || 1; m.tube([x, y, 0], [x, y, 9 * s], 1.1 * s, (o, t, k, X, Y, Z) => { const nt = NT(); if (nt) { bild(o, X, Y, Z); return nt.borke(o, SX, SY, MK, C.bark, 131, 1.25); } o.c = mulc(C.bark, 0.85 + hash(Math.floor(t * 3), Math.floor(k * 9), 131) * 0.4); });
+  if (NT() && !m.rec) for (const [a, l] of [[2.4, 2.2], [0.3, 1.9], [4.4, 1.7]]) m.tube([x, y, 1.1 * s], [x + Math.cos(a) * l * s, y + Math.sin(a) * l * s, 0.1], 0.5 * s, (o, t, k, X, Y, Z) => { bild(o, X, Y, Z); NT().borke(o, SX, SY, MK, C.bark, 133, 1.2); });   /* 73-NATUR: Wurzelanläufe */
   for (const [dx, dy, dz, r] of [[0, 0, 15, 6.2], [-3.4, 1.5, 11.5, 4.4], [3.2, -1, 12, 4.6], [0.5, 3.2, 11, 4], [-1, -3, 13, 4.2]]) m.ell(x + dx * s, y + dy * s, dz * s, r * s, r * s, r * s * 0.9, (o, t, p, X, Y, Z) => { if (kahl) { const h = hash(Math.floor(X * 2), Math.floor(Y * 2 + Z * 2), (seed || 151) + 7); if (h < 0.6) { o.skip = true; return; } o.c = p < 0.95 && h > 0.74 ? lin('#e6edf4') : mulc(C.bark, 0.85 + h * 0.3); return; } if (MK > 2 || RUHE.an) return laubF(o, X, Y, Z, seed || 151, c1, c2, c3, 0.5, 0.86); const n = KORN(X * 2, Y * 2 + Z * 2, seed || 151); o.c = mulc(n > 0.86 ? c3 : n > 0.5 ? c2 : c1, 0.72 + n * 0.5); o.sp = 0.06; o.dn = [(n - 0.5) * 0.9, (KORN(Z * 2, X * 2, 152) - 0.5) * 0.9, 0]; });
 }
 function fence(m, pts, h, col, rails) { if (RUHE.an && zFence(m, pts, h, col, rails)) return;
@@ -2068,7 +2070,7 @@ def('townhall', 3, 3, 140, (m, v) => {
 def('park', 2, 2, 80, (m, v) => {
   const tc = pick(v, [[P.laub, P.laub2, P.laubH], [P.rosaD, P.rosa, P.weiss], [P.orange, P.senf, P.koralle], [P.hecke, P.laub, P.laub2]]);
   gnd(m, 0, 0, 32, 32, (o, u, vv, X, Y) => { gRasen(511)(o, u, vv, X, Y); const d = Math.hypot(X - 16, Y - 16); if ((d > 6 && d < 9) || ((Math.abs(X - 16) < 1.8 || Math.abs(Y - 16) < 1.8) && d > 6)) gKies(512)(o, u, vv, X, Y); });
-  m.cyl(16, 16, 5, 0, 2.2, (o, u, vv, X, Y, Z) => stoneBlocks(o, u, vv, X, Y, 99, 513, 3, 1.1, P.stein, P.steinD), (o, X, Y) => { const d = Math.hypot(X, Y); if (d > 4) { o.c = P.stein; return; } o.c = mixc(lin('#3a8ab0'), lin('#2a6a94'), d / 4); o.sp = 1; o.sh = 120; o.wet = 1; o.e = E(P.nCyan, 0.12); });
+  m.cyl(16, 16, 5, 0, 2.2, (o, u, vv, X, Y, Z) => stoneBlocks(o, u, vv, X, Y, 99, 513, 3, 1.1, P.stein, P.steinD), (o, X, Y) => { const d = Math.hypot(X, Y); if (d > 4) { o.c = P.stein; return; } o.c = mixc(lin('#3a8ab0'), lin('#2a6a94'), d / 4); { const nt = NT(); if (nt) nt.becken(o, X, Y, 4, lin('#2a6a94'), lin('#5aa6c4')); } o.sp = 1; o.sh = 120; o.wet = 1; o.e = E(P.nCyan, 0.12); });
   m.cyl(16, 16, 0.9, 2, 6.4, o => { o.c = P.stein; }); m.cyl(16, 16, 2.4, 6.4, 7.2, o => { o.c = P.steinD; }, (o, X, Y) => { o.c = Math.hypot(X, Y) < 1.9 ? lin('#3a8ab0') : P.stein; o.sp = 0.9; });
   for (let k = 0; k < 6; k++) { const a = k * 1.047 + 0.4; for (let t = 0.1; t <= 1; t += 0.3) { const r = 0.4 + t * 3.2, z = 7.4 + 3.4 * t * (1 - t) * 4 * 0.5 - t * 5; m.ell(16 + Math.cos(a) * r, 16 + Math.sin(a) * r, z + 1, 0.35, 0.35, 0.35, o => { o.c = lin('#bfe2f2'); o.e = E(P.kalt, 0.15); o.sp = 1; }); } }
   m.ell(16, 16, 8.6, 0.6, 0.6, 1.3, o => { o.c = lin('#bfe2f2'); o.e = E(P.kalt, 0.15); });
@@ -2121,7 +2123,7 @@ def('cemetery', 3, 3, 110, (m, v) => {
   let k = v;
   for (const y of [22, 36]) for (const x of [7, 13.5, 30.5, 36.5, 42.5]) { if (y === 22 && x > 40) { k++; continue; } grave(x, y + (k % 2), (k * 7 + v) % 3, k); k++; }
   // toter Baum mit Rabe
-  const bark = (o, t, kk) => { o.c = mulc(C.bark2, 0.8 + hash(Math.floor(t * 3), Math.floor(kk * 10), 141) * 0.5); };
+  const bark = (o, t, kk, X, Y, Z) => { const nt = NT(); if (nt) { bild(o, X, Y, Z); return nt.borke(o, SX, SY, MK, C.bark2, 141, 1.15); } o.c = mulc(C.bark2, 0.8 + hash(Math.floor(t * 3), Math.floor(kk * 10), 141) * 0.5); };
   m.rod([40.5, 27, 0], [41, 27, 15], 1.2, bark); m.rod([40.8, 27, 8], [44.5, 25, 15], 0.55, bark); m.rod([40.8, 27, 10], [37, 28.5, 17], 0.55, bark); m.rod([41, 27, 13], [42.5, 30, 20], 0.45, bark);
   m.ell(37.2, 28.5, 18, 1.1, 0.8, 0.9, o => { o.c = lin('#15151c'); o.sp = 0.5; }); m.ell(37.8, 29.2, 18.7, 0.6, 0.6, 0.6, o => { o.c = lin('#15151c'); });
   m.light(13, 20, 7, 30, P.nLila, 0.5, 'win'); m.fogE.push([24, 30, 3]);
@@ -2281,7 +2283,7 @@ def('slamp', 1, 1, 70, (m, v) => {
 // --- Brunnen (Deko): Steinbecken mit Wasser, Mittelsäule mit Schale, kleiner Strahl, Blumen am Rand ---
 def('fountain', 1, 1, 60, (m, v) => {
   const st = pick(v, [P.stein, P.cremeD, P.stein, P.beton]), wtr = lin('#3f8fa6');
-  m.cyl(8, 8, 6.2, 0, 2.6, (o, u, vv) => { o.c = mulc(st, (Math.floor(u * 2.2) % 2 ? 0.86 : 1) * (vv > 0.82 ? 1.12 : 0.95)); o.sp = 0.1; }, (o, X, Y) => { const d = Math.hypot(X, Y); if (d > 5) { o.c = mulc(st, 1.08); return; } o.c = mixc(wtr, lin('#8fd0dc'), 0.25 + 0.3 * Math.sin(d * 2.4)); o.sp = 0.9; o.sh = 80; o.wet = 1; o.e = E(lin('#6fc0d0'), 0.06); });
+  m.cyl(8, 8, 6.2, 0, 2.6, (o, u, vv) => { o.c = mulc(st, (Math.floor(u * 2.2) % 2 ? 0.86 : 1) * (vv > 0.82 ? 1.12 : 0.95)); o.sp = 0.1; }, (o, X, Y) => { const d = Math.hypot(X, Y); if (d > 5) { o.c = mulc(st, 1.08); return; } { const nt = NT(); if (nt) nt.becken(o, X, Y, 5, wtr, lin('#8fd0dc')); else o.c = mixc(wtr, lin('#8fd0dc'), 0.25 + 0.3 * Math.sin(d * 2.4)); } o.sp = 0.9; o.sh = 80; o.wet = 1; o.e = E(lin('#6fc0d0'), 0.06); });
   m.cyl(8, 8, 1, 2.4, 7.4, o => { o.c = mulc(st, 0.92); o.sp = 0.15; });
   m.cyl(8, 8, 2.8, 7.4, 8.4, o => { o.c = st; }, (o, X, Y) => { const d = Math.hypot(X, Y); o.c = d > 2.1 ? mulc(st, 1.1) : wtr; if (d <= 2.1) { o.sp = 0.9; o.sh = 80; } });
   m.tube([8, 8, 8.4], [8, 8, 11], 0.35, o => { o.c = lin('#bfe6f0'); o.sp = 0.8; o.e = E(lin('#bfe6f0'), 0.12); });
@@ -2326,6 +2328,7 @@ function ground(X, Y, sx, sy, terr) {
   const n1 = RUHE.an ? fbm(X * 0.07, Y * 0.07, 201, 1) : fbm(X * 0.09, Y * 0.09, 201, 3);   /* 57-KANTE: Ränder von Wegen und Ufern schwingen weit statt auszufransen */
   G.sp = 0.05; G.sh = 8; G.wet = 0; G.kind = 1; G.h = 0;
   const wq = fw + (n1 - 0.5) * 0.3;
+  const nt = GK > 1 && RUHE.an ? self.NAT73 : null; if (nt && wq > 0.4 && nt.ufer(G, X, Y, wq, GK, C.g2, C.bank)) return G;   /* 73-NATUR */
   if (wq > 0.5) { // Wasser: Ufer flach und heller, Mitte tief und dunkel
     const depth = clamp((wq - 0.5) * 2.6, 0, 1);
     if (window.GRAFIK36 && G36.teile.farbe) return G36.wasser(G, depth);   /* 36-GRAFIK */
@@ -3449,8 +3452,8 @@ const cache = {};
    die feine Ebene rechnet ihre Bilder dann unter dieser Kennung neu und findet nach dem Foto die alten unverändert wieder. */
 let SONNE_TAG = ''; const ohneTag = kind => { const q = typeof kind === 'string' ? kind.indexOf('~') : -1; return q < 0 ? kind : kind.slice(0, q); };
 function model(kind, v, rot) { { const q = typeof kind === 'string' ? kind.indexOf('~') : -1, tag = q >= 0 ? kind.slice(q) : SONNE_TAG; if (tag) { const b = model0(q >= 0 ? kind.slice(0, q) : kind, v, rot), k2 = b._k.join(':') + tag; return cache[k2] || (cache[k2] = Object.assign({}, b, { _k: [b._k[0] + tag, b._k[1], b._k[2]] })); } } return model0(kind, v, rot); }
-function model0(kind, v, rot) { kind = rid(kind); rot = (rot | 0) & 3; const k = kind + ':' + (v || 0) + (rot ? ':r' + rot : ''); if (!cache[k]) { cache[k] = BUILD[kind] ? BUILD[kind](v || 0, rot) : BUILD.rock(0); if (!cache[k]._k) cache[k]._k = [BUILD[kind] ? kind : 'rock', BUILD[kind] ? v || 0 : 0, BUILD[kind] ? rot : 0]; /* NAH: Kennung für das feine Bild */ } return cache[k]; }
-function modelK(kind, v, rot, K) { const f = BUILD[rid(ohneTag(kind))]; if (!f) return null; MK = K || 2; try { return f(v || 0, (rot | 0) & 3); } finally { MK = 1; } }   // NAH: dasselbe Modell K× so fein (nicht zwischengespeichert – das macht js/nahdetail.js)
+function model0(kind, v, rot) { kind = rid(kind); if (!BUILD[kind] && self.NAT73) NAT73.anmelden(kind); /* 73-NATUR: Schilder, Absteckband */ rot = (rot | 0) & 3; const k = kind + ':' + (v || 0) + (rot ? ':r' + rot : ''); if (!cache[k]) { cache[k] = BUILD[kind] ? BUILD[kind](v || 0, rot) : BUILD.rock(0); if (!cache[k]._k) cache[k]._k = [BUILD[kind] ? kind : 'rock', BUILD[kind] ? v || 0 : 0, BUILD[kind] ? rot : 0]; /* NAH: Kennung für das feine Bild */ } return cache[k]; }
+function modelK(kind, v, rot, K) { if (!BUILD[kind] && self.NAT73) NAT73.anmelden(ohneTag(kind)); /* 73-NATUR */ const f = BUILD[rid(ohneTag(kind))]; if (!f) return null; MK = K || 2; try { return f(v || 0, (rot | 0) & 3); } finally { MK = 1; } }   // NAH: dasselbe Modell K× so fein (nicht zwischengespeichert – das macht js/nahdetail.js)
 
 const L_AMBD = lin('#98a6b6'), L_AMBN = lin('#3a4c78'), L_NOON = lin('#fff3e0'), L_MOON = lin('#7d93c8');
 function envOf(night) { const d = 1 - (night || 0), sunI = 0.34 + d * 1.75; return { amb: mixc(L_AMBN, L_AMBD, d).map(x => x * (0.85 + d * 0.1)), sun: mixc(L_MOON, L_NOON, Math.min(1, d * 1.3)).map(x => x * sunI), lamp: 0.07 + (night || 0) * 1.05, emiK: 0.32 + (night || 0) * 0.9, exp: 1.2 + (night || 0) * 0.55, sunI }; }

@@ -322,7 +322,7 @@ function stallHD(m, x0, y0, x1, y1, fill, sd, bread) { const bx = x0 + 1, by = y
   face(m, 'y', by + d + 0.06, bx, 0, w, 3, 0.3, (o, iu, iv, nu, nv) => { o.c = mulc(P.holzH, iu === 0 || iu === nu ? 0.6 : iv === nv ? 1.15 : iv % 3 === 0 ? 0.68 : 1); if (iv >= 2 && iv <= 4 && iu >= nu / 2 - 3 && iu <= nu / 2 + 3) { o.c = iv === 3 && iu % 2 ? P.schwarz : P.weiss; } });
   topF(m, bx, by, w, d, 3.06, 0.3, (o, ix, iy, nx, ny) => { if (ix === 0 || iy === 0 || ix === nx || iy === ny) { o.c = mulc(P.holzH, 0.8); return; } const box = Math.floor((ix - 1) / 6), jx = (ix - 1) % 6; if (jx === 5) { o.c = mulc(P.holzM, 0.75); return; }
     const c = fill[(box + sd) % fill.length]; if (bread) { const q = (jx + (iy % 3 === 0 ? 1 : 0)); o.c = iy % 3 === 2 ? mulc(P.braunD, 1.1) : mulc(c, q % 2 ? 1.15 : 0.92); } else { const k = (jx % 2) + (iy % 2) * 2; o.c = mulc(c, k === 0 ? 1.25 : k === 3 ? 0.7 : 1); } o.sp = 0.25; }); }
-for (let lv = 1; lv <= 4; lv++) wrap(lv > 1 ? 'square' + lv : 'square', (m, v) => { if (m.K < 2) return;
+for (let lv = 1; lv <= 4; lv++) wrap(lv > 1 ? 'square' + lv : 'square', (m, v) => { if (m.K < 2) return; if (lv >= 2 && self.NAT73 && K.hd.ruhe && !m.rec) NAT73.platzbrunnen(m, lv); /* 73-NATUR */
   if (lv >= 3) { stallHD(m, 4, 7, 15, 13, [P.rot, P.gelb, P.gruen, P.orange], 0, 0); stallHD(m, 33, 7, 44, 13, [P.brot, P.creme, P.gelb, P.brotD], 1, 1);
     for (const f of ['y', 'Y']) clockHD(m, f, f === 'y' ? 33.86 : 31.9, 38, 14, 4, 10, 10, P.gold, 0.8); }
 });
