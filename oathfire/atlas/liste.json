@@ -3,6 +3,14 @@
 "datei": "music/boss.fcd7408a.mp3",
 "kb": 1056
 },
+"boss_briar": {
+"datei": "atlas/boss_briar.25cbd3a0.webp",
+"kb": 1609
+},
+"boss_briar_n": {
+"datei": "atlas/boss_briar_n.d95f697b.webp",
+"kb": 145
+},
 "boss_grimbald": {
 "datei": "atlas/boss_grimbald.f8bde87a.webp",
 "kb": 727
@@ -66,6 +74,14 @@
 "boss_vigil_n": {
 "datei": "atlas/boss_vigil_n.ce887445.webp",
 "kb": 29
+},
+"boss_wolf": {
+"datei": "atlas/boss_wolf.52d735d9.webp",
+"kb": 1187
+},
+"boss_wolf_n": {
+"datei": "atlas/boss_wolf_n.681cd51b.webp",
+"kb": 126
 },
 "brust_edda": {
 "datei": "atlas/brust_edda.8a35274d.webp",
@@ -147,13 +163,33 @@
 "datei": "music/fair_rise.78090da0.mp3",
 "kb": 707
 },
+"gegner_beller": {
+"datei": "atlas/gegner_beller.a8e10ba2.webp",
+"kb": 402
+},
+"gegner_bloat": {
+"datei": "atlas/gegner_bloat.20597608.webp",
+"kb": 339
+},
 "gegner_butcher": {
 "datei": "atlas/gegner_butcher.ec6c2607.webp",
 "kb": 414
 },
+"gegner_cannonball": {
+"datei": "atlas/gegner_cannonball.9891f3cd.webp",
+"kb": 318
+},
+"gegner_cur": {
+"datei": "atlas/gegner_cur.4e2f2a59.webp",
+"kb": 224
+},
 "gegner_fool": {
 "datei": "atlas/gegner_fool.28eb005a.webp",
 "kb": 909
+},
+"gegner_gawker": {
+"datei": "atlas/gegner_gawker.43c68b54.webp",
+"kb": 318
 },
 "gegner_ghoul": {
 "datei": "atlas/gegner_ghoul.120dc625.webp",
@@ -166,6 +202,10 @@
 "gegner_gore": {
 "datei": "atlas/gegner_gore.2ce9defc.webp",
 "kb": 321
+},
+"gegner_gutcrow": {
+"datei": "atlas/gegner_gutcrow.dd9412c3.webp",
+"kb": 216
 },
 "gegner_hexer": {
 "datei": "atlas/gegner_hexer.2f930c29.webp",
@@ -203,13 +243,37 @@
 "datei": "atlas/gegner_rattler.7c4117bb.webp",
 "kb": 232
 },
+"gegner_ribshot": {
+"datei": "atlas/gegner_ribshot.007da7cb.webp",
+"kb": 302
+},
 "gegner_rootborne": {
-"datei": "atlas/gegner_rootborne.ac1e23e2.webp",
-"kb": 1337
+"datei": "atlas/gegner_rootborne.f5a71a39.webp",
+"kb": 1309
+},
+"gegner_rotbear": {
+"datei": "atlas/gegner_rotbear.aac37ca5.webp",
+"kb": 534
+},
+"gegner_sow": {
+"datei": "atlas/gegner_sow.ed46d1a2.webp",
+"kb": 822
+},
+"gegner_splitjaw": {
+"datei": "atlas/gegner_splitjaw.acdce31b.webp",
+"kb": 476
+},
+"gegner_squib": {
+"datei": "atlas/gegner_squib.4634f569.webp",
+"kb": 230
 },
 "gegner_stilter": {
 "datei": "atlas/gegner_stilter.d3f7dc46.webp",
 "kb": 473
+},
+"gegner_tick": {
+"datei": "atlas/gegner_tick.8a14acca.webp",
+"kb": 67
 },
 "gegner_yoke": {
 "datei": "atlas/gegner_yoke.f076484c.webp",
