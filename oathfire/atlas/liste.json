@@ -159,6 +159,14 @@
 "datei": "atlas/gegner_imp.b9eeb55e.webp",
 "kb": 139
 },
+"gegner_leech": {
+"datei": "atlas/gegner_leech.f93dc698.webp",
+"kb": 397
+},
+"gegner_lily": {
+"datei": "atlas/gegner_lily.90e267f6.webp",
+"kb": 290
+},
 "gegner_maw": {
 "datei": "atlas/gegner_maw.3f3b01fe.webp",
 "kb": 466
@@ -166,6 +174,14 @@
 "gegner_rattler": {
 "datei": "atlas/gegner_rattler.7c4117bb.webp",
 "kb": 232
+},
+"gegner_rootborne": {
+"datei": "atlas/gegner_rootborne.ac1e23e2.webp",
+"kb": 1337
+},
+"gegner_yoke": {
+"datei": "atlas/gegner_yoke.f076484c.webp",
+"kb": 1193
 },
 "gesicht_edda": {
 "datei": "atlas/gesicht_edda.97c0fa44.webp",
@@ -347,6 +363,14 @@
 "datei": "atlas/hd_kaz_throw_normal.95d817b2.webp",
 "kb": 154
 },
+"hd_kaz_x_anchor_color": {
+"datei": "atlas/hd_kaz_x_anchor_color.99847860.webp",
+"kb": 682
+},
+"hd_kaz_x_anchor_normal": {
+"datei": "atlas/hd_kaz_x_anchor_normal.01e085dc.webp",
+"kb": 84
+},
 "hd_kaz_x_chain_color": {
 "datei": "atlas/hd_kaz_x_chain_color.92987745.webp",
 "kb": 470
@@ -356,20 +380,28 @@
 "kb": 61
 },
 "hd_kaz_x_dual_color": {
-"datei": "atlas/hd_kaz_x_dual_color.6e574f81.webp",
-"kb": 471
+"datei": "atlas/hd_kaz_x_dual_color.caa0ebe0.webp",
+"kb": 938
 },
 "hd_kaz_x_dual_normal": {
-"datei": "atlas/hd_kaz_x_dual_normal.84e8bad2.webp",
-"kb": 62
+"datei": "atlas/hd_kaz_x_dual_normal.f93169a4.webp",
+"kb": 116
+},
+"hd_kaz_x_shackle_color": {
+"datei": "atlas/hd_kaz_x_shackle_color.ca8d9d8b.webp",
+"kb": 415
+},
+"hd_kaz_x_shackle_normal": {
+"datei": "atlas/hd_kaz_x_shackle_normal.3f319a69.webp",
+"kb": 55
 },
 "hd_kaz_x_throw_color": {
-"datei": "atlas/hd_kaz_x_throw_color.d9c9d806.webp",
-"kb": 947
+"datei": "atlas/hd_kaz_x_throw_color.b6bf63a4.webp",
+"kb": 1213
 },
 "hd_kaz_x_throw_normal": {
-"datei": "atlas/hd_kaz_x_throw_normal.28eafa73.webp",
-"kb": 116
+"datei": "atlas/hd_kaz_x_throw_normal.7e70eda3.webp",
+"kb": 146
 },
 "hd_mechthild_axe_color": {
 "datei": "atlas/hd_mechthild_axe_color.4a2c2656.webp",
@@ -484,12 +516,12 @@
 "kb": 49
 },
 "hd_waffen_color": {
-"datei": "atlas/hd_waffen_color.c56f9b85.webp",
-"kb": 156
+"datei": "atlas/hd_waffen_color.233e8344.webp",
+"kb": 392
 },
 "hd_waffen_normal": {
-"datei": "atlas/hd_waffen_normal.8f3e5cab.webp",
-"kb": 7
+"datei": "atlas/hd_waffen_normal.113dce57.webp",
+"kb": 17
 },
 "hd_wren_bow_color": {
 "datei": "atlas/hd_wren_bow_color.59dbf052.webp",
@@ -515,6 +547,22 @@
 "datei": "atlas/hd_wren_gun_normal.046118f1.webp",
 "kb": 143
 },
+"hd_wren_x_blowpipe_color": {
+"datei": "atlas/hd_wren_x_blowpipe_color.3e4570af.webp",
+"kb": 420
+},
+"hd_wren_x_blowpipe_normal": {
+"datei": "atlas/hd_wren_x_blowpipe_normal.9fd3acb6.webp",
+"kb": 61
+},
+"hd_wren_x_falcon_color": {
+"datei": "atlas/hd_wren_x_falcon_color.e91590e0.webp",
+"kb": 421
+},
+"hd_wren_x_falcon_normal": {
+"datei": "atlas/hd_wren_x_falcon_normal.fb965ab6.webp",
+"kb": 60
+},
 "hd_wren_x_focus_color": {
 "datei": "atlas/hd_wren_x_focus_color.90e22aa6.webp",
 "kb": 231
@@ -530,6 +578,62 @@
 "hd_wren_x_gun_normal": {
 "datei": "atlas/hd_wren_x_gun_normal.72c1d8e3.webp",
 "kb": 60
+},
+"hd_wren_x_heartbow_color": {
+"datei": "atlas/hd_wren_x_heartbow_color.bceba6a0.webp",
+"kb": 225
+},
+"hd_wren_x_heartbow_normal": {
+"datei": "atlas/hd_wren_x_heartbow_normal.c75b616d.webp",
+"kb": 33
+},
+"hd_wren_x_hookgun_color": {
+"datei": "atlas/hd_wren_x_hookgun_color.1443a867.webp",
+"kb": 214
+},
+"hd_wren_x_hookgun_normal": {
+"datei": "atlas/hd_wren_x_hookgun_normal.456f14ae.webp",
+"kb": 32
+},
+"hd_wren_x_lantern_color": {
+"datei": "atlas/hd_wren_x_lantern_color.9c6cfe3b.webp",
+"kb": 613
+},
+"hd_wren_x_lantern_normal": {
+"datei": "atlas/hd_wren_x_lantern_normal.5926b2ad.webp",
+"kb": 86
+},
+"hd_wren_x_pipe_color": {
+"datei": "atlas/hd_wren_x_pipe_color.c6da4b63.webp",
+"kb": 406
+},
+"hd_wren_x_pipe_normal": {
+"datei": "atlas/hd_wren_x_pipe_normal.6b874f3e.webp",
+"kb": 59
+},
+"hd_wren_x_rootrod_color": {
+"datei": "atlas/hd_wren_x_rootrod_color.99fb62ca.webp",
+"kb": 449
+},
+"hd_wren_x_rootrod_normal": {
+"datei": "atlas/hd_wren_x_rootrod_normal.f7915a0a.webp",
+"kb": 64
+},
+"hd_wren_x_snarebow_color": {
+"datei": "atlas/hd_wren_x_snarebow_color.2a704cd3.webp",
+"kb": 236
+},
+"hd_wren_x_snarebow_normal": {
+"datei": "atlas/hd_wren_x_snarebow_normal.0ba1ec9b.webp",
+"kb": 33
+},
+"hd_wren_x_traps_color": {
+"datei": "atlas/hd_wren_x_traps_color.ac95e9d5.webp",
+"kb": 224
+},
+"hd_wren_x_traps_normal": {
+"datei": "atlas/hd_wren_x_traps_normal.d81b8fba.webp",
+"kb": 31
 },
 "held_bram": {
 "datei": "atlas/held_bram.d93671d2.webp",
@@ -567,6 +671,10 @@
 "datei": "atlas/menu_holz.bba85027.webp",
 "kb": 64
 },
+"menu_it_anchor": {
+"datei": "atlas/menu_it_anchor.cf9ba8ee.webp",
+"kb": 7
+},
 "menu_it_arquebus": {
 "datei": "atlas/menu_it_arquebus.cf9468e0.webp",
 "kb": 6
@@ -583,12 +691,20 @@
 "datei": "atlas/menu_it_bentwood.a4d434b1.webp",
 "kb": 6
 },
+"menu_it_blowpipe": {
+"datei": "atlas/menu_it_blowpipe.4d6f849f.webp",
+"kb": 6
+},
 "menu_it_bow": {
 "datei": "atlas/menu_it_bow.6d225c19.webp",
 "kb": 6
 },
 "menu_it_briar": {
 "datei": "atlas/menu_it_briar.53fc24bc.webp",
+"kb": 6
+},
+"menu_it_cage": {
+"datei": "atlas/menu_it_cage.9c37ca29.webp",
 "kb": 6
 },
 "menu_it_censer": {
@@ -610,6 +726,10 @@
 "menu_it_daggers": {
 "datei": "atlas/menu_it_daggers.3faac2fb.webp",
 "kb": 9
+},
+"menu_it_falcon": {
+"datei": "atlas/menu_it_falcon.08adf293.webp",
+"kb": 5
 },
 "menu_it_flail": {
 "datei": "atlas/menu_it_flail.79b3a815.webp",
@@ -703,13 +823,37 @@
 "datei": "atlas/menu_it_hammer.ee154542.webp",
 "kb": 4
 },
+"menu_it_harpoon": {
+"datei": "atlas/menu_it_harpoon.5267ad37.webp",
+"kb": 5
+},
+"menu_it_heartbow": {
+"datei": "atlas/menu_it_heartbow.96a95b59.webp",
+"kb": 7
+},
 "menu_it_heron": {
 "datei": "atlas/menu_it_heron.5ee21997.webp",
 "kb": 6
 },
+"menu_it_hookgun": {
+"datei": "atlas/menu_it_hookgun.2bd4ae49.webp",
+"kb": 5
+},
 "menu_it_hooks": {
 "datei": "atlas/menu_it_hooks.8a2c5c56.webp",
 "kb": 8
+},
+"menu_it_hoop": {
+"datei": "atlas/menu_it_hoop.96b9ea47.webp",
+"kb": 9
+},
+"menu_it_howler": {
+"datei": "atlas/menu_it_howler.55b943c6.webp",
+"kb": 7
+},
+"menu_it_lantern": {
+"datei": "atlas/menu_it_lantern.a088919e.webp",
+"kb": 9
 },
 "menu_it_maul": {
 "datei": "atlas/menu_it_maul.3ae8e6be.webp",
@@ -731,6 +875,10 @@
 "datei": "atlas/menu_it_pila.ddf35277.webp",
 "kb": 4
 },
+"menu_it_pipe": {
+"datei": "atlas/menu_it_pipe.8da1a8c2.webp",
+"kb": 8
+},
 "menu_it_plan": {
 "datei": "atlas/menu_it_plan.146c6199.webp",
 "kb": 8
@@ -738,6 +886,10 @@
 "menu_it_portcullis": {
 "datei": "atlas/menu_it_portcullis.052eca1a.webp",
 "kb": 8
+},
+"menu_it_rootrod": {
+"datei": "atlas/menu_it_rootrod.ce3f8557.webp",
+"kb": 6
 },
 "menu_it_rustchain": {
 "datei": "atlas/menu_it_rustchain.b7240bde.webp",
@@ -747,21 +899,41 @@
 "datei": "atlas/menu_it_scepter.1d9a350f.webp",
 "kb": 7
 },
+"menu_it_scourge": {
+"datei": "atlas/menu_it_scourge.dda980e3.webp",
+"kb": 8
+},
 "menu_it_scythe": {
 "datei": "atlas/menu_it_scythe.16dcd76b.webp",
 "kb": 6
 },
+"menu_it_shackle": {
+"datei": "atlas/menu_it_shackle.b66b8e5f.webp",
+"kb": 9
+},
 "menu_it_sickle": {
 "datei": "atlas/menu_it_sickle.93579fdd.webp",
+"kb": 6
+},
+"menu_it_slag": {
+"datei": "atlas/menu_it_slag.f1b98630.webp",
 "kb": 6
 },
 "menu_it_sling": {
 "datei": "atlas/menu_it_sling.901e842e.webp",
 "kb": 9
 },
+"menu_it_snarebow": {
+"datei": "atlas/menu_it_snarebow.9775afde.webp",
+"kb": 7
+},
 "menu_it_sparks": {
 "datei": "atlas/menu_it_sparks.55735b4f.webp",
 "kb": 8
+},
+"menu_it_spikes": {
+"datei": "atlas/menu_it_spikes.f5049b72.webp",
+"kb": 4
 },
 "menu_it_splintershield": {
 "datei": "atlas/menu_it_splintershield.5561f563.webp",
@@ -790,6 +962,18 @@
 "menu_it_torch": {
 "datei": "atlas/menu_it_torch.a5ef6441.webp",
 "kb": 4
+},
+"menu_it_traps": {
+"datei": "atlas/menu_it_traps.14f64df1.webp",
+"kb": 9
+},
+"menu_it_veils": {
+"datei": "atlas/menu_it_veils.5b34f1f6.webp",
+"kb": 8
+},
+"menu_it_wake": {
+"datei": "atlas/menu_it_wake.fd175488.webp",
+"kb": 9
 },
 "menu_it_wand": {
 "datei": "atlas/menu_it_wand.9d9e174b.webp",
@@ -946,6 +1130,14 @@
 "menu_z_wind": {
 "datei": "atlas/menu_z_wind.678c3449.webp",
 "kb": 10
+},
+"thorn": {
+"datei": "music/thorn.0708681d.mp3",
+"kb": 945
+},
+"thorn_rise": {
+"datei": "music/thorn_rise.9da15707.mp3",
+"kb": 707
 },
 "titel_bram_l": {
 "datei": "atlas/titel_bram_l.432e1268.webp",
