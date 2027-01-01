@@ -319,7 +319,7 @@ function variante(p, stelle) { for (const v of VARIANTEN[stelle]) if (v.wann(p) 
 const B = () => S().b, def = b => SIM.DB(b);
 const open = b => SIM.isOpen(b);
 function distTo(p, b) { const d = SIM.doorOf(b), q = posTile(p); return Math.abs(d[0] - q[0]) + Math.abs(d[1] - q[1]); }
-function posTile(p) { if (p.st === 'in' && p.loc) { const b = SIM.bOf(p.loc); if (b) return SIM.doorOf(b); } if (p.st === 'out' && p.act && p.act.innen) { const b = SIM.bOf(p.act.innen); if (b) return SIM.doorOf(b); }   /* 33-KRAFT: Festgast auf der Lantern Fair geht durchs Tor hinaus */
+function posTile(p) { if (window.PLATZ && PLATZ.n) { const d = PLATZ.tuer(p); if (d) return d; }   /* 75-LEBEN */ if (p.st === 'in' && p.loc) { const b = SIM.bOf(p.loc); if (b) return SIM.doorOf(b); } if (p.st === 'out' && p.act && p.act.innen) { const b = SIM.bOf(p.act.innen); if (b) return SIM.doorOf(b); }   /* 33-KRAFT: Festgast auf der Lantern Fair geht durchs Tor hinaus */
   return [(p.x / T) | 0, ((p.y - 3) / T) | 0]; }
 const homeOf = p => SIM.bOf(p.home);
 function placesOf(types) { const out = []; for (const b of B()) if (types.includes(b.t) && !b.closed) out.push(b); if (types.includes('see')) { const s = SIM.seeSpot(); if (s) out.push(s); } if (types.includes('park') && SIM.flSpot && window.FLAECHE) for (const id of FLAECHE.liste('park')) { if (FLAECHE.get(id).n < 4) continue; const s = SIM.flSpot(id); if (s) out.push(s); } return out; }   // FLAECHE: Park-Flächen als Ort (Stelle im Park)
@@ -337,13 +337,13 @@ function go(p, target, act) {
   const path = SIM.pathFor(from[0], from[1], dest[0], dest[1]);
   p.act = { type: 'weg', then: act, bid: act.bid, until: now() + 30 };
   if (!path) { p.x = dest[0] * T + 8; p.y = dest[1] * T + 11; p.path = []; } else p.path = path;
-  p.st = 'walk';
+  p.st = 'walk'; if (window.PLATZ) PLATZ.raus(p);   /* 75-LEBEN: erst durchs Tor hinaus */
 }
 function arrive(p) { const th = p.act.then; p.path = null; if (th) start(p, th); else { p.st = 'out'; p.act = { type: 'warten', until: now() + 2 }; } }
 function start(p, act) {
   const b = act.bid ? SIM.bOf(act.bid) : null;
   if (act.bid && !b) { p.act = { type: 'warten', until: now() }; p.st = 'out'; return; }
-  if (b && (def(b).outdoor || act.aussen)) { p.st = 'out'; p.loc = b.id; if (!b.inside.includes(p.id)) b.inside.push(p.id); const s = SIM.standSpot(b, p.id); p.x = s[0]; p.y = s[1]; }
+  if (b && (def(b).outdoor || act.aussen)) { p.st = 'out'; p.loc = b.id; if (!b.inside.includes(p.id)) b.inside.push(p.id); const s = (window.PLATZ && PLATZ.spot(b, p, act)) /* 75-LEBEN */ || SIM.standSpot(b, p.id); p.x = s[0]; p.y = s[1]; }
   else if (b) { p.st = 'in'; p.loc = b.id; if (!b.inside.includes(p.id)) b.inside.push(p.id); }
   else p.st = 'out';
   p.act = act; if (act.until == null) act.until = now() + (act.dur || 6);

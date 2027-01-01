@@ -834,7 +834,7 @@ function fallbackFig(e, fr) {
 function figFrame(e, dir, fr) {
   if (e.kind === 'ghost') return window.CHARS ? CHARS.get('ghost', fr, dir) : null;
   const PA = window.PEOPLEART; if (!PA || !PA.make) return fallbackFig(e, e.moving ? fr : 0);
-  const lk = PEOPLE.lookNow(e); let fig = e._fig; if ((!fig || e._figL !== lk || e._sl2k !== e._sl2) && !(fig && e._spr && figMkT > 1.5 && !FOTOR)) { const tm = performance.now(); /* 31-PERF4: Aussehenswechsel (Nacht, Regen: alle zugleich) mit Budget – wer schon ein Bild hat, wechselt nach 1,5 ms in den nächsten Bildern */ try { fig = PA.make(lk); if (e._sl2 && window.SLART2) fig = SLART2.figur(lk, e._sl2) || fig; } catch (er) { fig = null; } e._fig = fig; e._figL = lk; e._sl2k = e._sl2; figMkT += performance.now() - tm; }
+  const lk = PEOPLE.lookNow(e); let fig = e._fig; if ((!fig || e._figL !== lk || e._sl2k !== e._sl2) && !(fig && e._spr && figMkT > 1.5 && !FOTOR)) { const tm = performance.now(); /* 31-PERF4: Aussehenswechsel (Nacht, Regen: alle zugleich) mit Budget – wer schon ein Bild hat, wechselt nach 1,5 ms in den nächsten Bildern */ try { fig = PA.make(lk); if (e._sl2 && window.SLART2 && !(lk.__akt && lk.__akt.pl) /* 75-LEBEN: beim Schwimmen, Sitzen, Fahren ohne Schulranzen */) fig = SLART2.figur(lk, e._sl2) || fig; } catch (er) { fig = null; } e._fig = fig; e._figL = lk; e._sl2k = e._sl2; figMkT += performance.now() - tm; }
   if (!fig) return fallbackFig(e, e.moving ? fr : 0);   // STADTLEBEN2 S3: Hand-Requisite (PRUEF26: Code war hinter //)
   const state = e.talkT > 0 ? 'talk' : e.moving ? 'walk' : 'idle';
   // Bilder entstehen erst bei Bedarf und kosten Rechenzeit: höchstens 1 neues Bild pro Frame, sonst kurz das letzte Bild der Person zeigen
@@ -875,7 +875,7 @@ function drawChar(e, cx, cy) {
   let fx = sxR - cx - sp.ax, fy = syR - cy - sp.ay;
   if (e.lunge > 0) { const d = dir; fx += d === 0 || d === 2 ? 2 : -2; fy += d < 2 ? 1 : -1; }
   if (fx > VW || fy > VH || fx + sp.w < 0 || fy + sp.h < 0) { if (NAHQ && window.NAH && NAH.want && e.kind !== 'ghost') NAH.want(sp, fx, fy); return; }   // 31-HDFIG: knapp außerhalb schon fein vorbereiten (kommt die Person ins Bild, ist sie gleich HD)
-  const feetD = X + Y, fwi = Math.round(syW) * W + Math.round(sxW); if (NAHQ) NAHQ.push(e, sp, fx, fy, feetD, fwi);   // NAH
+  const feetD = X + Y + (e._pz || 0) /* 75-LEBEN: auf Rampe und Sitzreihe */, fwi = Math.round(syW) * W + Math.round(sxW); if (NAHQ) NAHQ.push(e, sp, fx, fy, feetD, fwi);   // NAH
   const gb = fwi > 0 && fwi < N && KIND[fwi] !== 0;   /* 48-FEHLER: Boden noch nicht gebacken → volles Licht statt schwarzer Figur */
   const LI = gb ? figLicht(e, fwi) : null, sunVis = LI ? LI[0] / 6 : 1, ao = LI ? LI[1] / 6 : 1;   /* 61-FIGUR */
   // Schatten am Boden (bei Sonne leicht nach rechts versetzt)
@@ -1583,6 +1583,7 @@ function sammleBew(S, cx, cy, wlVor, ov) {
   const spDyn = []; if (spPlan.size) spFrame(list, cx, cy, spDyn);   /* SPORT: Spieler, erste Reihe, Füllbilder, Flutlicht */
   if (window.REPARATUR && REPARATUR.figuren) REPARATUR.figuren(list);
   if (window.BAUANTRAG && BAUANTRAG.figuren && !(FOTOR && VIEW.foto.ohneBau) /* 34-HD */) BAUANTRAG.figuren(list);
+  if (window.PLATZ) PLATZ.figuren(list);   /* 75-LEBEN: Ball auf dem Sportplatz */
   if (window.TANKEN) TANKEN.figuren(list);   // 29-TANK: Fahrer steigt an der Zapfsäule aus und zahlt
   if (window.BUSLINIEN) BUSLINIEN.figuren(list, cx, cy, VW, VH, OX, OY);   // 29-BUS: wartende Fahrgäste, Aussteiger (js/buslinien.js)
   if (window.K3GAST) K3GAST.figuren(list);   // K3-P5: Nell und Thorne warten (js/k3-gaeste.js)   // BAUANTRAG: Antragsteller mit Bauplan an der Absteckung, Spatenstich   // REPARATUR R12a: Arbeiter als Figuren (gleiches Licht, nach Tiefe sortiert)
