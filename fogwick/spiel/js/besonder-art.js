@@ -18,8 +18,10 @@ const stone = s => (o, u, v, X, Y, Z) => stoneBlocks(o, u, v, X, Y, Z, s, 4.5, 2
 const blob = (fn, cx, cy, rx, ry, sd) => (o, u, v, X, Y) => { const d = ((X - cx) / rx) ** 2 + ((Y - cy) / ry) ** 2 + (fbm(X * 0.35, Y * 0.35, sd || 9, 2) - 0.5) * 0.9; if (d > 1) { o.skip = true; return; } fn(o, u, v, X, Y); };
 const flower = (m, x, y, col, h) => m.ell(x, y, (h || 1), 0.9, 0.9, 0.9, (o, t, p) => { o.c = p < 1.1 ? col : P.laub; o.sp = 0.1; });
 function tree(m, x, y, s, c1, c2, c3, seed, fruit) {
-  m.tube([x, y, 0], [x, y, 9 * s], 1.2 * s, (o, t, k) => { o.c = mulc(C.bark, 0.85 + hash(Math.floor(t * 3), Math.floor(k * 9), 131) * 0.4); });
+  m.tube([x, y, 0], [x, y, 9 * s], 1.2 * s, (o, t, k, X, Y, Z) => { if (WART.K2.hd.on() && WART.K2.hd.ruhe && self.NAT73) { const [sx, sy] = WART.K2.hd.lage(o, X, Y, Z); return NAT73.borke(o, sx, sy, m.K, C.bark, 131, 1.25); } /* 73-NATUR */ o.c = mulc(C.bark, 0.85 + hash(Math.floor(t * 3), Math.floor(k * 9), 131) * 0.4); });
   for (const [dx, dy, dz, r] of [[0, 0, 15, 6.2], [-3.4, 1.5, 11.5, 4.4], [3.2, -1, 12, 4.6], [0.5, 3.2, 11, 4], [-1, -3, 13, 4.2]]) m.ell(x + dx * s, y + dy * s, dz * s, r * s, r * s, r * s * 0.9, (o, t, p, X, Y, Z) => { if (WART.K2.hd.fein() || WART.K2.hd.ruhe) return WART.K2.hd.laub(o, X, Y, Z, seed || 151, c1, c2, c3, 0.5, 0.86); const n = KORN(X * 2, Y * 2 + Z * 2, seed || 151); o.c = mulc(n > 0.86 ? c3 : n > 0.5 ? c2 : c1, 0.72 + n * 0.5); o.sp = 0.06; o.dn = [(n - 0.5) * 0.9, (KORN(Z * 2, X * 2, 152) - 0.5) * 0.9, 0]; if (fruit && n > 0.955) { o.c = fruit; o.sp = 0.4; o.sh = 30; o.dn = null; } });
+  if (fruit && WART.K2.hd.on()) for (let i = 0; i < 22; i++) { const t = hash(i, 1, (seed || 151) + 9) * 6.283, p = 0.5 + hash(i, 2, (seed || 151) + 9) * 1.5, r = 6.25 * s;   /* 46-HD: Äpfel auch im feinen Baum (vorher verschwanden sie nah heran) */
+    m.ell(x + Math.cos(t) * Math.sin(p) * r, y + Math.sin(t) * Math.sin(p) * r, 15 * s + Math.cos(p) * r * 0.9, 0.62, 0.62, 0.6, (o, tt, pp) => { o.c = mulc(fruit, pp < 0.9 ? 1.15 : 0.85); o.sp = 0.12; o.sh = 12; }); }
 }
 function fence(m, pts, h, col) { if (WART.K2.hd.ruhe && WART.K2.hd.zFence(m, pts, h, col, 1)) return; const w = o => { o.c = col; o.sp = 0.05; };
   for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 3)); for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n; m.box(x - 0.35, y - 0.35, 0, x + 0.35, y + 0.35, h, w); } m.tube([a[0], a[1], h * 0.6], [b[0], b[1], h * 0.6], 0.25, w); } }
@@ -259,7 +261,7 @@ def('bs_liebe', 2, 1, 72, m => {
 // ---------- 11 Picknick unterm Apfelbaum (2×2) ----------
 def('bs_picknick', 2, 2, 70, m => {
   tree(m, 10, 10, 1.25, P.laub, P.laub2, P.laubH, 802, P.rot);
-  for (let i = 0; i < 6; i++) m.ell(5 + hash(i, 1, 803) * 12, 5 + hash(i, 2, 803) * 12, 0.9, 0.8, 0.8, 0.8, o => { o.c = P.rot; o.sp = 0.4; o.sh = 30; });
+  for (let i = 0; i < 6; i++) { const ax = 5 + hash(i, 1, 803) * 12, ay = 5 + hash(i, 2, 803) * 12; m.ell(ax, ay, 0.9, 0.8, 0.8, 0.8, (o, t, p) => { o.c = mulc(P.rot, p < 0.9 ? 1.12 : p > 2 ? 0.7 : 0.92); o.sp = 0.1; o.sh = 10; }); if (WART.K2.hd.fein()) m.tube([ax, ay, 1.6], [ax + 0.15, ay, 2.1], 0.12, o => { o.c = C.bark; }); }   /* 46-HD: matte Äpfel mit Stiel statt Glanzstrichen */
   m.top(15, 16, 27, 26, 0.6, (o, u, v) => { const a = Math.floor(u / 2) % 2, b = Math.floor(v / 2) % 2; o.c = a ^ b ? P.rot : P.weiss; if (a && b) o.c = lin('#e8c0b8'); o.noH = true; });
   m.box(17, 18, 0.6, 21, 21, 3.4, (o, u, v) => { o.c = mulc(STRAW, (Math.floor(u * 1.5) + Math.floor(v * 1.5)) % 2 ? 0.8 : 1); }, mFlat(lin('#c8a0a0')));
   m.poly([[17.5, 19.5, 3.4], [19, 19.5, 6], [20.5, 19.5, 3.4]], 0.25, o => { o.c = C.woodD; });

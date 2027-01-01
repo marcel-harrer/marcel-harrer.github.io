@@ -707,6 +707,12 @@ function linBild(sp) { let o = LINC.get(sp.cv); if (o) return o; const d = sp.cv
   o = { c, a, e }; LINC.set(sp.cv, o); return o; }
 const linHex = h => [1, 3, 5].map(i => Math.pow(parseInt(h.substr(i, 2), 16) / 255, 2.2));
 const LC2 = { rot: linHex('#d8402a'), weiss: linHex('#f4f0e6'), holz: linHex('#9a6a34'), holzL: linHex('#c89458'), holzD: linHex('#4a2a12'), schatten: linHex('#1e1a12') };
+/* 73-NATUR: Schild und Absteckung als Modelle (art-natur73.js) – nah heran wie die Autos in der feinen Ebene gezeichnet (Leute davor und dahinter stimmen), Kennung n73|… */
+const feinAn = A => !!(A.spr && W.NAT73 && WART.RUHE && WART.RUHE.an);
+function altBild(art, Z) { const sp = art === 'milo' ? miloBild() : art === 'pl' ? schildT(Z[0], Z[1], 'pl', 0) : schildT(Z[0], Z[1], 'n73', 0), L2 = linBild(sp), n = sp.W * sp.H, c = new Array(n); for (let i = 0; i < n; i++) c[i] = L2.a[i] ? [L2.c[i * 3], L2.c[i * 3 + 1], L2.c[i * 3 + 2]] : null; return { W: sp.W, H: sp.H, c, e: L2.e }; }
+function modellBild(A, id, X0, Y0, H, D) { NAT73.altSchild = altBild; const S = WART.model(id, 0, 0); if (!S || !S.alb) return; A.spr(S, X0 + A.cx - S.ax, Y0 + A.cy - S.ay - 16 + H, A.cx, A.cy, D); }
+function bandFein(A, x0, y0, x1, y1) { const { OX, OY, cx, cy } = A, lx = x1 - x0, ly = y1 - y0;
+  for (const [d, X, Y, L, D] of [['x', x0, y0, lx, x0 + y0], ['y', x0, y0, ly, x0 + y0 + 1], ['x', x0, y1, lx, x0 + y1 + lx / 2], ['y', x1, y0, ly, x1 + y0 + ly / 2]]) { const S = WART.model('n73|band|' + d + '|' + L, 0, 0); if (S && S.alb) A.spr(S, Math.round(OX + X - Y) - S.ax, Math.round(OY + (X + Y) / 2) - S.ay, cx, cy, D); } }
 function welt(A) {
   miloSchild(A); for (const r of steckListe()) weltEin(A, r); }   // 28-BAUPLATZ
 function weltEin(A, rec) {
@@ -717,13 +723,14 @@ function weltEin(A, rec) {
     fR[o] = fR[o] * (1 - k) + c[0] * Lt[0] * k; fG[o] = fG[o] * (1 - k) + c[1] * Lt[1] * k; fB[o] = fB[o] * (1 - k) + c[2] * Lt[2] * k; if (k === 1 && A.merk) A.merk(o, D); /* 34-HD */ };
   const [w, h] = dims(rec.t, rec.r), x0 = rec.x * 16 + 2, y0 = rec.y * 16 + 2, x1 = (rec.x + w) * 16 - 2, y1 = (rec.y + h) * 16 - 2, C = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
   { const P = C.map(q => ts(q[0], q[1], 0)); if (Math.max(...P.map(q => q[0])) - cx < -40 || Math.min(...P.map(q => q[0])) - cx > VW + 40 || Math.max(...P.map(q => q[1])) - cy < -10 || Math.min(...P.map(q => q[1])) - cy > VH + 40) return; }
-  const pegH = 6, tapeZ = 4;
+  const pegH = 6, tapeZ = 4, fein = feinAn(A); if (fein) bandFein(A, x0, y0, x1, y1); else {   /* 73-NATUR */
   for (const [X, Y] of C) { const [sx, sy] = ts(X, Y, 0), vx = sx - cx, vy = sy - cy, D = X + Y; put(vx - 1, vy, LC2.schatten, D, 0.35); put(vx + 1, vy, LC2.schatten, D, 0.35);
     for (let z = 0; z < pegH; z++) { put(vx - 1, vy - z, LC2.holzD, D + z); put(vx, vy - z, z === pegH - 1 ? LC2.holzL : LC2.holz, D + z); put(vx + 1, vy - z, LC2.holzD, D + z); } put(vx, vy - pegH, LC2.holzD, D + pegH); put(vx - 1, vy - tapeZ, LC2.rot, D + tapeZ); put(vx + 1, vy - tapeZ, LC2.rot, D + tapeZ); }
   for (let e = 0; e < 4; e++) { const a = C[e], b = C[(e + 1) & 3], pa = ts(a[0], a[1], 0), pb = ts(b[0], b[1], 0), n = Math.max(1, Math.round(Math.max(Math.abs(pb[0] - pa[0]), Math.abs(pb[1] - pa[1]))));
-    for (let i = 1; i < n; i++) { const u = i / n, X = a[0] + (b[0] - a[0]) * u, Y = a[1] + (b[1] - a[1]) * u, z = tapeZ - Math.sin(u * Math.PI) * 1.6, [sx, sy] = ts(X, Y, z); put(sx - cx, sy - cy, ((i >> 1) & 1) ? LC2.weiss : LC2.rot, X + Y + z); } }
+    for (let i = 1; i < n; i++) { const u = i / n, X = a[0] + (b[0] - a[0]) * u, Y = a[1] + (b[1] - a[1]) * u, z = tapeZ - Math.sin(u * Math.PI) * 1.6, [sx, sy] = ts(X, Y, z); put(sx - cx, sy - cy, ((i >> 1) & 1) ? LC2.weiss : LC2.rot, X + Y + z); } } }
   if (ansicht && ansicht.rec === rec) return;   // in der Ansicht zeigt der Bau-Geist alles – kein Schild davor
   const sp = spOf(rec, 0), L2 = linBild(sp),   /* 28-BAUPLATZ */ ax = rec.plan ? (rec.x + w / 2) * 16 + 4 : (rec.x + w) * 16 + 1, ay = rec.plan ? (rec.y + h / 2) * 16 + 4 : rec.y * 16 + 1, [sx, sy] = ts(ax, ay, 0), X0 = rec.plan ? Math.round(Math.max(ts(rec.x * 16, (rec.y + h) * 16, 0)[0] - cx + 1, Math.min(ts((rec.x + w) * 16, rec.y * 16, 0)[0] - cx - 1 - sp.W, sx - cx - sp.px))) : Math.round(sx - cx - sp.px + 1), Y0 = Math.round(sy - cy - sp.H + 2), D0 = ax + ay + (rec.plan ? 6 : 0);   /* 28-BAUPLATZ */
+  if (fein) modellBild(A, 'n73|' + (rec.plan ? 'pl|' + rec.l1 + '|' + rec.l2 : 'bau|PROPOSED|' + schildName(rec.t)), X0, Y0, sp.H, D0 + 6); else   /* 73-NATUR */
   for (let py = 0; py < sp.H; py++) for (let px = 0; px < sp.W; px++) { const i = py * sp.W + px; if (!L2.a[i]) continue; put(X0 + px, Y0 + py, [L2.c[i * 3], L2.c[i * 3 + 1], L2.c[i * 3 + 2]], D0 + (sp.H - py)); }
   if (F.dark > 0.3) { const f = 0.75 + 0.25 * Math.sin(performance.now() / 1000 * 3 + rec.id), k = Math.min(1, F.dark) * f, lx = X0 + sp.W - 3, ly = Y0 - 3;   // kleine Laterne auf der rechten Brett-Ecke (leuchtet selbst)
     for (let dy = -4; dy <= 5; dy++) for (let dx = -4; dx <= 5; dx++) { const vx = lx + dx, vy = ly + dy; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const r2 = (dx - 0.5) * (dx - 0.5) + (dy - 0.5) * (dy - 0.5); if (r2 > 22) continue; const o = vy * VW + vx, q = k * 0.22 * (1 - r2 / 22); fR[o] += 0.9 * q; fG[o] += 0.62 * q; fB[o] += 0.22 * q; }
@@ -747,6 +754,7 @@ function miloSchild(A) {
   for (const b of L) { if (W.BAUMOMENT && W.BAUMOMENT.has && W.BAUMOMENT.has(b.id)) continue; const [bw, bh] = dims(b.t, b.r), sp = miloBild(), L2 = linBild(sp), ax = (b.x + bw) * 16 - 4, ay = (b.y + bh) * 16 - 5,   /* KLEIN: kleines Schild (3 Zeilen, kurzer Mast) vorn an der Ecke des eigenen Grundstücks (Vorplatz/Parkplatz), Maße aus dims() (DB(b) hat ab Stufe 2 kein w/h → Schild verschwand) */
     sx = OX + ax - ay, sy = OY + (ax + ay) / 2, lotL = OX + (b.x - b.y - bh) * 16 - cx, lotR = OX + (b.x + bw - b.y) * 16 - cx,   // KLEIN: Bildschirm-Breite des eigenen Grundstücks – das Schild bleibt immer innerhalb (nie über Nachbarn/Straße)
     X0 = Math.round(Math.max(lotL + 1, Math.min(lotR - 1 - sp.W, sx - cx - sp.px + 1))), Y0 = Math.round(sy - cy - sp.H + 2), D0 = ax + ay + 6; if (X0 > VW || Y0 > VH || X0 + sp.W < 0 || Y0 + sp.H < 0) continue;
+    if (feinAn(A)) modellBild(A, "n73|milo|MILO'S|VIDEO|CORNER", X0, Y0, sp.H, D0 + 6); else   /* 73-NATUR */
     for (let py = 0; py < sp.H; py++) for (let px = 0; px < sp.W; px++) { const i = py * sp.W + px; if (!L2.a[i]) continue; const vx = X0 + px, vy = Y0 + py; if (vx < 0 || vy < 0 || vx >= VW || vy >= VH) continue; const wi = (vy + cy) * WW + vx + cx; if (KIND[wi] === 2 && DEP[wi] > D0 + (sp.H - py) + 3) continue;
       const o = vy * VW + vx, i3 = i * 3, neon = F.dark > 0.3 && L2.e && L2.e[i] ? 1.6 * Math.min(1, F.dark) : 0; fR[o] = L2.c[i3] * Lt[0] + neon * L2.c[i3]; fG[o] = L2.c[i3 + 1] * Lt[1] + neon * L2.c[i3 + 1]; fB[o] = L2.c[i3 + 2] * Lt[2] + neon * L2.c[i3 + 2]; if (A.merk) A.merk(o, D0 + sp.H - py); /* 34-HD */ }
     if (F.dark > 0.3) { const k = Math.min(1, F.dark) * 0.09, gx0 = X0 - 3, gx1 = X0 + sp.W + 2, gy0 = Y0 - 3, gy1 = Y0 + sp.Hb + 3;   // KLEIN: nachts ein weicher Neon-Schein um die Tafel (bleibt am eigenen Schild, Häuser davor verdecken ihn)
