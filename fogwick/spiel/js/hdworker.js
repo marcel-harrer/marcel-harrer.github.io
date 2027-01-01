@@ -36,6 +36,7 @@ try { importScripts('art-campus.js' + q); } catch (e) { /* 29-SCHULE: Hauptschul
 try { importScripts('art-dienste.js' + q); } catch (e) { /* REP: Bauhof/Handwerk/Dienstwagen auch im Bau-Thread (ohne Datei: wie bisher im Hauptprogramm) */ }
 try { importScripts('winter-dienst.js' + q); } catch (e) { /* 32-WINTER: Schneepflug/Streuwagen (fein) auch im Bau-Thread */ }
 try { importScripts('art-neu32.js' + q); } catch (e) { /* 32-NEU: Getränkemarkt, Brauerei, Gärtnerei, Imkerei auch im Bau-Thread */ }
+try { importScripts('art-fein73d.js' + q); } catch (e) { /* 73-FEIN Paket 3: Gemeindesaal, Hofstand, Spritzenhaus, Waschanlage, Diner, Motel, Getränkemarkt (nach art-neu32.js) */ }
 try { importScripts('art-gross32.js' + q); } catch (e) { /* 32-GROSS: Getreidespeicher, Kaufhaus, Theater auch im Bau-Thread */ }
 try { importScripts('art-gross32b.js' + q); } catch (e) { /* 32-GROSS: Spielzeugfabrik, Viehmarkt, Fernsehsender, Jahrmarkt auch im Bau-Thread */ }
 try { importScripts('art-gross32c.js' + q); } catch (e) { /* 32-GROSS3: Abfüllwerk, Wildpark, Wasserkraftwerk auch im Bau-Thread */ }
