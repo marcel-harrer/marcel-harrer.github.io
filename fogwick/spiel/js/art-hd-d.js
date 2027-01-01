@@ -45,7 +45,7 @@ function standSign(m, x, y, z, lines, bg, fg, rim, post, glow) { const rws = [];
 // Flaches Bildchen, von vorne und hinten zu sehen (Katze, Flamingo, Hängeschild)
 const flat2 = (m, y, a, z, rows, pal) => { bmp(m, 'y', y + 0.05, a, z, rows, pal, 0.3); bmp(m, 'Y', y - 0.05, a, z, rows.map(r => [...r].reverse().join('')), pal, 0.3); };
 // 80er-Auto, Länge entlang Y, Heck nach vorne (wie Gruppe B/C)
-function carHD(m, x, y, col, stripe) {
+function carHD(m, x, y, col, stripe) { if (window.WART && WART.PARK) return;   /* 74-MASS: das Auto der Fahrzeug-Familie ist selbst fein */
   const wheelAt = (iu, iv) => Math.hypot(iu - 3.2, iv) < 2.4 || Math.hypot(iu - 10.8, iv) < 2.4;
   face(m, 'x', x + 3.45, y, 1, 7, 1.5, 0.45, (o, iu, iv, nu) => { if (wheelAt(iu, iv)) { o.skip = true; return; }
     if (iu === 0 || iu === nu) { o.c = iv === 1 ? P.chrom : mulc(col, 0.7); o.sp = 0.7; return; }
@@ -63,7 +63,7 @@ function carHD(m, x, y, col, stripe) {
     o.c = (iu + iv) % 4 === 0 ? mixc(P.glasT, HIGL, 0.45) : mulc(P.glasT, iv === 0 ? 0.8 : 1); o.sp = 0.9; o.sh = 60; });
 }
 // 80er-Auto, Länge entlang X, Front nach rechts (+X): Seitenwand vorne, Kühlergrill mit Scheinwerfern an der Stirnseite
-function carHDx(m, x, y, col, stripe) {
+function carHDx(m, x, y, col, stripe) { if (window.WART && WART.PARK) return;   /* 74-MASS */
   const wheelAt = (iu, iv) => Math.hypot(iu - 3.2, iv) < 2.4 || Math.hypot(iu - 10.8, iv) < 2.4;
   face(m, 'y', y + 3.45, x, 1, 7, 1.5, 0.45, (o, iu, iv, nu) => { if (wheelAt(iu, iv)) { o.skip = true; return; }
     if (iu === 0 || iu === nu) { o.c = iv === 1 ? P.chrom : mulc(col, 0.7); o.sp = 0.7; return; }
@@ -248,7 +248,7 @@ for (let lv = 3; lv <= 4; lv++) wrap('med' + lv, (m, v) => { const F = lv - 1, y
 });
 
 // ====================== Feuerwehr (fire1–4): Löschfahrzeuge in fein, Tor-Nummern, Schlauchkasten, Uhr am Turm, Sperrfläche vor den Toren ======================
-function truckHD(m, x, y, big) { const L = big ? 11 : 8.4, nuL = R2(L);
+function truckHD(m, x, y, big) { if (window.WART && WART.PARK) return;   /* 74-MASS */ const L = big ? 11 : 8.4, nuL = R2(L);
   face(m, 'x', x + 4.26, y, 1.2, L, 4, 0.4, (o, iu, iv, nu, nv) => { if (Math.hypot(iu - 4, iv) < 2.7 || Math.hypot(iu - (nu - 3.6), iv) < 2.7) { o.skip = true; return; }
     if (iv === 0) { o.c = P.blechD; return; } if (iu === 0 || iu === nu) { o.c = iv === 1 ? P.chrom : mulc(P.rot, 0.7); o.sp = 0.7; return; }
     if (iv === 3) { o.c = iu % 6 === 5 ? P.gold : P.weiss; return; } o.c = mulc(P.rot, iv === nv ? 1.15 : 1); o.sp = 0.5; o.sh = 40;
@@ -409,8 +409,8 @@ for (let lv = 1; lv <= 4; lv++) wrap(lvId('motel', lv), (m, v) => { const x0 = 4
 // ====================== Autohaus (dealer1–4): alle Wagen in fein mit Preiszettel, Preisschilder, Schauraum mit Autos im Licht, „CARS“ auf der Bude ======================
 const CARP = ['....bbbbbb....', '...bGGbGGGb...', '.bbbbbbbbbbbbb.', 'cbbbbbdbbbbbbbh', '.bbkkbbbbbkkbb.', '...kk.....kk...'], KEY = ['...........', '..ggg......', '.g...g.....', '.g...ggggg.', '.g...g.g.g.', '..ggg......', '...........', '...........'];
 for (let lv = 1; lv <= 4; lv++) wrap('dealer' + lv, (m, v) => { const cc = [P.rot, P.blau, P.senf, P.mint, P.weiss, P.anthr, P.zGruen, P.flieder], n = [3, 3, 4, 5][lv - 1];
-  const tagHD = (x, y) => { for (const f of ['y', 'Y']) face(m, f, f === 'y' ? y + 0.26 : y - 0.26, x - 0.9, 4.6, 1.8, 1.5, 0.4, (o, iu, iv) => { if ((iv === 2 && iu >= 1 && iu <= 3) || (iv === 1 && iu >= 1 && iu <= 2)) o.c = P.schwarz; else o.skip = true; }); };
-  const show = (x, y, c) => { carHD(m, x, y, c); bmp(m, 'y', y + 5.5, x + 1, 3.4, ['ww', 'ww'], { w: lit(lin('#fff6c0'), 0.4) }, 0.5); };
+  const tagHD = (x, y) => { if (WART.PARK) return; for (const f of ['y', 'Y']) face(m, f, f === 'y' ? y + 0.26 : y - 0.26, x - 0.9, 4.6, 1.8, 1.5, 0.4, (o, iu, iv) => { if ((iv === 2 && iu >= 1 && iu <= 3) || (iv === 1 && iu >= 1 && iu <= 2)) o.c = P.schwarz; else o.skip = true; }); };
+  const show = (x, y, c) => { carHD(m, x, y, c); if (WART.PARK) return;   /* 74-MASS */ bmp(m, 'y', y + 5.5, x + 1, 3.4, ['ww', 'ww'], { w: lit(lin('#fff6c0'), 0.4) }, 0.5); };
   for (let k = 0; k < n; k++) { show(16.6 + k * 6.2, 21.4, mulc(cc[(k * 3 + v + lv) & 7], lv === 1 ? 0.8 : 1)); if (lv > 1) tagHD(20 + k * 6.2, 29.6); }
   if (lv === 1) { for (let k = 0; k < 4; k++) { show(17 + k * 7, 7, mulc(cc[(k + v) & 7], 0.8)); tagHD(20.4 + k * 7, 15); }
     standSign(m, 3.25, 8.5, 8.2, ['CARS'], P.rot, P.weiss, P.weiss, P.weiss, 0.3); return; }

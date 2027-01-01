@@ -41,7 +41,7 @@ const lvOf = m => { const d = m.st ? m.st.dh : 0; return d >= 8 ? 4 : d >= 5 ? 3
 const free = (m, fn) => { const st = m.st; if (st) st.busy++; try { fn(); } finally { if (st) st.busy--; } };   // ohne Aufstockung zeichnen (Fensterband)
 // ---------- Gemeinsame feine Bauteile ----------
 // 80er-Auto (Länge entlang Y, Heck nach vorne): Seitenwand mit Türfuge, Griff, Stoßstangen, Fenster mit Säulen; Heck mit Rücklichtern und Kennzeichen
-function carHD(m, x, y, col, stripe) {
+function carHD(m, x, y, col, stripe) { if (window.WART && WART.PARK) return;   /* 74-MASS: das Auto der Fahrzeug-Familie ist selbst fein */
   const wheelAt = (iu, iv) => Math.hypot(iu - 3.2, iv) < 2.4 || Math.hypot(iu - 10.8, iv) < 2.4;
   face(m, 'x', x + 3.45, y, 1, 7, 1.5, 0.45, (o, iu, iv, nu) => { if (wheelAt(iu, iv)) { o.skip = true; return; }
     if (iu === 0 || iu === nu) { o.c = iv === 1 ? P.chrom : mulc(col, 0.7); o.sp = 0.7; return; }

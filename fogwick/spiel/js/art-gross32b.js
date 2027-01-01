@@ -50,7 +50,7 @@ function crates(m, x, y, n, sd) { for (let k = 0; k < n; k++) { const dx = (k % 
 function wheelY(m, cx, y, cz, r, col, hub) { DISCY(m, cx, y, cz, r, 0.8, (o, du, dv, d) => { o.c = d > r - 0.7 ? mulc(col, 0.8) : (Math.abs(du) < 0.35 || Math.abs(dv) < 0.35) && d > 0.6 ? mulc(col, 0.7) : col; if (d < 0.7) o.c = hub || P.gelb; o.sp = 0.3; }, mulc(col, 0.75)); }
 // ---------- Tiere (wie js/flaechen-art.js kuh/schaf, js/art-neu.js Huhn) ----------
 const vno = (x, y, s) => WART.vnoise ? WART.vnoise(x, y, s) : hash(Math.floor(x), Math.floor(y), s);
-function kuh(m, x, y, v, s, dreh) { s = s || 1; const vv = v & 3, braun = vv === 1 || vv === 2, dk = braun ? lin('#8a4e2a') : lin('#22201e'), R = (a, b) => dreh ? [x + b, y - a] : [x + a, y + b];
+function kuh(m, x, y, v, s, dreh) { s = s || 1; if (window.WART && WART.figPx < 9.5) s *= 0.85; /* 47-MASS */ const vv = v & 3, braun = vv === 1 || vv === 2, dk = braun ? lin('#8a4e2a') : lin('#22201e'), R = (a, b) => dreh ? [x + b, y - a] : [x + a, y + b];
   const fell = q => (o, t, p, X, Y, Z) => { const n = vno(X * 0.75 / s + q, (Y + Z) * 0.75 / s, 3501 + vv * 9); o.c = vv === 2 ? mulc(dk, 0.92 + n * 0.2) : n > 0.5 ? dk : lin('#f0ece2'); o.sp = 0.1; };
   for (const [lx, ly] of [[-1.1, -2.6], [1.1, -2.6], [-1.1, 2.4], [1.1, 2.4]]) { const q = R(lx * s, ly * s); m.tube([q[0], q[1], 0.5 * s], [q[0], q[1], 3.6 * s], 0.5 * s, o => { o.c = vv === 2 ? dk : lin('#e8e2d6'); }); }
   const c = R(0, 0); m.ell(c[0], c[1], 4.7 * s, (dreh ? 3.9 : 1.95) * s, (dreh ? 1.95 : 3.9) * s, 2.05 * s, fell(0));
@@ -58,11 +58,11 @@ function kuh(m, x, y, v, s, dreh) { s = s || 1; const vv = v & 3, braun = vv ===
   const n0 = R(0, 3 * s), hd = R(0, 4.4 * s), hz = 5.6 * s; m.rod([n0[0], n0[1], 5 * s], [hd[0], hd[1], hz], 1.1 * s, fell(3)); m.ell(hd[0], hd[1], hz, 1.2 * s, 1.2 * s, 1.2 * s, (o, t, p, X, Y) => { o.c = Math.abs((dreh ? Y - hd[1] : X - hd[0])) < 0.5 * s ? lin('#f0ece2') : dk; });
   const mu = R(0, 5.5 * s); m.ell(mu[0], mu[1], hz - 0.5 * s, 0.75 * s, 0.75 * s, 0.65 * s, o => { o.c = lin('#e8b0a8'); });
   for (const sd of [-1, 1]) { const e = R(sd * 1.3 * s, 3.9 * s); m.ell(e[0], e[1], hz + 0.6 * s, 0.5 * s, 0.5 * s, 0.35 * s, o => { o.c = dk; }); } }
-function schaf(m, x, y, s, schwarz, dreh) { const wo = schwarz ? lin('#3a342e') : lin('#f0ead8'), dk = schwarz ? lin('#1e1a18') : lin('#3a302a'), R = (a, b) => dreh ? [x + b, y - a] : [x + a, y + b];
+function schaf(m, x, y, s, schwarz, dreh) { s = (s || 1) * (window.WART && WART.figPx < 9.5 ? 0.72 : 1); /* 47-MASS */ const wo = schwarz ? lin('#3a342e') : lin('#f0ead8'), dk = schwarz ? lin('#1e1a18') : lin('#3a302a'), R = (a, b) => dreh ? [x + b, y - a] : [x + a, y + b];
   for (const [lx, ly] of [[-0.9, -1.6], [0.9, -1.6], [-0.9, 1.5], [0.9, 1.5]]) { const q = R(lx * s, ly * s); m.tube([q[0], q[1], 0], [q[0], q[1], 2.2 * s], 0.32 * s, o => { o.c = dk; }); }
   m.ell(x, y, 3.3 * s, (dreh ? 2.65 : 1.75) * s, (dreh ? 1.75 : 2.65) * s, 1.75 * s, (o, t, p, X, Y, Z) => { const n = KORN(X * 2, Y * 2 + Z * 2, 3511); o.c = mulc(wo, 0.84 + n * 0.22); o.dn = [(n - 0.5) * 1.1, (KORN(Z * 2, X * 2, 3512) - 0.5) * 1.1, 0]; });
   const h = R(0, 2.9 * s); m.ell(h[0], h[1], 3.7 * s, 0.85 * s, 0.85 * s, 0.85 * s, o => { o.c = dk; }); const k = R(0, 2.3 * s); m.ell(k[0], k[1], 4.5 * s, 0.8 * s, 0.8 * s, 0.6 * s, o => { o.c = mulc(wo, 1.04); }); }
-function huhn(m, x, y, col, hahn, z0) { const k = hahn ? 1.25 : 1; z0 = z0 || 0; m.ell(x, y, z0 + 1.6 * k, 1.5 * k, 1.3 * k, 1.4 * k, o => { o.c = col; o.sp = 0.1; }); m.ell(x + 1.1 * k, y + 0.9 * k, z0 + 2.9 * k, 0.9 * k, 0.9 * k, 0.9 * k, o => { o.c = col; }); m.ell(x + 1.2 * k, y + 1 * k, z0 + 3.9 * k, 0.5, 0.5, 0.55, o => { o.c = P.rot; }); m.ell(x + 1.9 * k, y + 1.6 * k, z0 + 2.7 * k, 0.45, 0.45, 0.3, o => { o.c = P.gelb; }); m.ell(x - 1.3 * k, y - 0.9 * k, z0 + 2.4 * k, 0.9 * k, 0.8 * k, 1.1 * k, o => { o.c = hahn ? P.gruen : mulc(col, 0.85); }); }
+function huhn(m, x, y, col, hahn, z0) { const k = (hahn ? 1.25 : 1) * (window.WART && WART.figPx < 9.5 ? 0.7 : 1) /* 47-MASS */; z0 = z0 || 0; m.ell(x, y, z0 + 1.6 * k, 1.5 * k, 1.3 * k, 1.4 * k, o => { o.c = col; o.sp = 0.1; }); m.ell(x + 1.1 * k, y + 0.9 * k, z0 + 2.9 * k, 0.9 * k, 0.9 * k, 0.9 * k, o => { o.c = col; }); m.ell(x + 1.2 * k, y + 1 * k, z0 + 3.9 * k, 0.5, 0.5, 0.55, o => { o.c = P.rot; }); m.ell(x + 1.9 * k, y + 1.6 * k, z0 + 2.7 * k, 0.45, 0.45, 0.3, o => { o.c = P.gelb; }); m.ell(x - 1.3 * k, y - 0.9 * k, z0 + 2.4 * k, 0.9 * k, 0.8 * k, 1.1 * k, o => { o.c = hahn ? P.gruen : mulc(col, 0.85); }); }
 function heu(m, x, y, ax) { const a = ax === 'x'; B(m, x, y, 0, x + (a ? 4.4 : 3), y + (a ? 3 : 4.4), 2.8, (o, u, vv) => { o.c = mulc(STROH, 0.82 + H2(u * 2, vv * 2, 4101) * 0.3); if ((a ? u : vv) % 1.5 < 0.2) o.c = mulc(STROH, 0.7); }, (o, u, vv) => { o.c = mulc(STROH, 0.9 + H2(u * 2, vv * 2, 4102) * 0.2); }); }
 
 // =====================================================================================================
@@ -231,7 +231,8 @@ reg('viehmarkt', 6, 5, [64, 66, 68, 72], (m, v, lv) => {
   m.light(xm, y1 + 6, 8, 50, P.warm, 0.7, 'lamp'); m.door = [xm / 16, (y1 + 1) / 16];
 });
 // Pritschenwagen entlang Y (für die Viehhalle)
-function pickup0(m, x, y, col) { const L = 8.2, Wd = 3.8; B(m, x, y, 0.9, x + Wd, y + L, 2.8, (o, u, vv, w, h, f) => { o.c = mulc(col, vv > 1.3 ? 1.06 : 0.9); o.sp = 0.5; o.sh = 30; if ((f === 'y' || f === 'b') && vv > 0.9 && vv < 1.5 && (u < 0.9 || u > w - 0.9)) { o.c = f === 'y' ? P.nGelb : P.nRot; o.e = E(o.c, 0.8); } }, (o, u, vv) => { o.c = vv < 4.4 ? mulc(lin('#3a3430'), 1) : mulc(col, 1.1); });
+function pickup0(m, x, y, col) { const PK = window.WART && WART.PARK; if (PK) return PK.auto(m, x, y, col, 'y', 1, { form: 2 });   /* 74-MASS */
+  const L = 8.2, Wd = 3.8; B(m, x, y, 0.9, x + Wd, y + L, 2.8, (o, u, vv, w, h, f) => { o.c = mulc(col, vv > 1.3 ? 1.06 : 0.9); o.sp = 0.5; o.sh = 30; if ((f === 'y' || f === 'b') && vv > 0.9 && vv < 1.5 && (u < 0.9 || u > w - 0.9)) { o.c = f === 'y' ? P.nGelb : P.nRot; o.e = E(o.c, 0.8); } }, (o, u, vv) => { o.c = vv < 4.4 ? mulc(lin('#3a3430'), 1) : mulc(col, 1.1); });
   B(m, x + 0.3, y + 4.6, 2.8, x + Wd - 0.3, y + 7.4, 4.8, (o, u, vv, w, h, f) => { o.c = (f === 'y' || f === 'b' || u > 0.5 && u < w - 0.5) && vv > 0.4 ? mixc(GLU, GLO, vv / h) : col; o.sp = 0.8; }, mulc(col, 1.12));
   for (const wy of [1.6, 6.6]) for (const wx of [x - 0.1, x + Wd - 0.5]) B(m, wx, y + wy - 1, 0, wx + 0.6, y + wy + 1, 2, TYRE, TYRE); heu(m, x + 0.4, y + 0.6, 'y'); }
 

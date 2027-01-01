@@ -112,7 +112,7 @@ function bild(m, f, pl, ac, z0, rows, pal, px, glow) { if (m.pass || !rows.lengt
 // ---------- Zuschauer (für Füllbilder) und Statisten ----------
 const HAUT = [lin('#f0c8a0'), lin('#e2b088'), lin('#c89468'), lin('#9a6644')], HAAR = [lin('#4a3020'), lin('#d8b060'), lin('#28201c'), lin('#a84a20'), lin('#9a9aa2'), lin('#6a4424')], HOSE = [lin('#3e5a84'), lin('#4a4c54'), lin('#6a5a44'), lin('#2a3048')];
 // Mensch bei (x, y), Füße auf Höhe z, Blick in Richtung (fx, fy). q: { sitz, hemd, haut, haar, hut, arme (1 = oben), bob, schal, fahne, hose }
-function mensch(m, x, y, z, fx, fy, q) { const ns = m.ns; m.ns = 1; const px = -fy, py = fx, bob = q.bob || 0, zt = z + (q.sitz ? 3.2 : 6.6) + bob, hemd = q.hemd, haut = q.haut, hose = q.hose || HOSE[0];
+function mensch(m0, x, y, z, fx, fy, q) { const ns = m0.ns; m0.ns = 1; const m = window.WART && WART.PARK && WART.figPx < 9.5 ? WART.PARK.gross(m0, x, y, 0.72, z) : m0;   /* 74-MASS: Zuschauer im Figuren-Maß */ const px = -fy, py = fx, bob = q.bob || 0, zt = z + (q.sitz ? 3.2 : 6.6) + bob, hemd = q.hemd, haut = q.haut, hose = q.hose || HOSE[0];
   if (q.sitz) { for (const s of [-0.6, 0.6]) m.ell(x + px * s + fx * 1.0, y + py * s + fy * 1.0, z + 1.5, 0.62, 0.62, 1.5, o => { o.c = hose; o.noH = true; }); }
   else for (const s of [-0.62, 0.62]) m.tube([x + px * s, y + py * s, z], [x + px * s, y + py * s, z + 4.6 + bob], 0.6, o => { o.c = hose; o.noH = true; });
   m.ell(x, y, zt, 1.3 + Math.abs(px) * 0.1, 1.3 + Math.abs(py) * 0.1, 2.1, (o, t, p, X, Y, Z) => { o.c = q.streif && (Math.floor(Z * 1.1) & 1) ? q.streif : hemd; o.sp = 0.08; o.noH = true; });
@@ -123,7 +123,7 @@ function mensch(m, x, y, z, fx, fy, q) { const ns = m.ns; m.ns = 1; const px = -
   if (q.schal && q.arme) { const a = [x - px * 2.3, y - py * 2.3, sh + 4.1], b = [x + px * 2.3, y + py * 2.3, sh + 4.1]; for (const dz of [0, 0.5, 1]) m.tube([a[0], a[1], a[2] + dz], [b[0], b[1], b[2] + dz], 0.3, (o, t, k) => { o.c = (Math.floor(k * 6) & 1) ? q.schal[1] : q.schal[0]; o.noH = true; }); }
   if (q.fahne) { const bx = x + px * 2.1, by = y + py * 2.1; m.tube([bx, by, sh + 2], [bx, by, sh + 10.5], 0.22, o => { o.c = HOLZH; o.noH = true; });
     for (let u = 0; u <= 4.4; u += (m.K > 2 ? 0.2 : 0.4)) for (let v = 0; v <= 2.8; v += (m.K > 2 ? 0.2 : 0.4)) { const o = m.reset(); o.c = (v > 1.3) ? q.fahne[0] : q.fahne[1]; o.noH = true; const w = Math.sin(u * 1.4 + (q.ph || 0)) * 0.5; m.put(bx + px * u + fx * w, by + py * u + fy * w, sh + 7.6 + v, fx, fy, 0.2); m.put(bx + px * u + fx * w, by + py * u + fy * w, sh + 7.6 + v, -fx, -fy, 0.2); } }
-  m.ns = ns; }
+  m0.ns = ns; }
 // Zufalls-Aussehen eines Zuschauers aus (Platz-Nr., Segment-Saat): Hemd zu 45 % Vereinsfarbe, sonst eine der drei Lieblingsfarben oder neutral
 function fan(i, s, tf, favs) { const h = hash(i, s, 901), h2 = hash(i, s, 902), h3 = hash(i, s, 903), T = VF[tf]; let hemd, streif = null; if (h < 0.4) { hemd = T.c; if (h < 0.12) streif = T.c2; } else if (h < 0.85) hemd = LF[favs[Math.floor(h2 * 3) % 3]].c; else hemd = [WHITE, lin('#8a8c92'), lin('#3e5a84')][Math.floor(h2 * 3) % 3];
   return { hemd: mulc(hemd, 0.9 + h3 * 0.2), streif, haut: HAUT[Math.floor(h2 * 3.99)], haar: HAAR[Math.floor(h3 * 5.99)], hose: HOSE[Math.floor(h * 97) % 4], hut: h3 > 0.78 ? (h2 > 0.5 ? T.c : LF[Math.floor(h * 16) % 16].c) : null }; }

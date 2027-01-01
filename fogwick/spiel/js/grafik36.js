@@ -469,10 +469,12 @@ G36.randInit = function (o) { RL = o.LKM; RFW = o.FW4; RFH = o.FH4; if (RW !== o
 // Wird nur gerufen, wenn render.js den Punkt neu beleuchtet (das Ergebnis liegt dann im Welt-Zwischenspeicher) – je Bild kostet der Rand nichts.
 const RC = G36.rc = new Float32Array(3);
 G36.rand = function (i, bx, by, kd) { const q = rand0(i, bx, by, kd); RO[i] = q >= 0.6 ? 1 : 0; return q; };
+/* 74-WEIT: Zu den vier Bildkanten der Welt hin laufen Hügel und Tannen wolkig in den glatten Nebelton aus (gleicher Ton wie die Wolken draußen, render.js drawClouds) – keine eckige Kante mehr */
+function randAus(bx, by) { const d = Math.min(bx, RW - 1 - bx, by * 1.4, (RH - 1 - by) * 1.4); if (d > 330) return 1; const q = (d - 12 - (vnoise(bx * 0.012, by * 0.02, 413) * 0.75 + vnoise(bx * 0.05, by * 0.09, 414) * 0.25) * 190) / 120; return q <= 0 ? 0 : q >= 1 ? 1 : q * q * (3 - 2 * q); }
 function rand0(i, bx, by, kd) { let lk = 1;
   if (kd) { const gx = bx >> 2, gy = by >> 2; if (gx >= RFW - 1 || gy >= RFH - 1) return 0; const c = gy * RFW + gx, l00 = RL[c], l10 = RL[c + 1], l01 = RL[c + RFW], l11 = RL[c + RFW + 1]; if (l00 + l10 + l01 + l11 < 0.08) return 0;
     const fx = (bx & 3) * 0.25, fy = (by & 3) * 0.25; lk = (l00 + (l10 - l00) * fx) * (1 - fy) + (l01 + (l11 - l01) * fx) * fy; if (lk < 0.1) return 0; }
-  let ton = RT[i]; if (!ton) ton = RT[i] = 1 + Math.min(15, (randTon(bx, by) * 15 + bay(bx, by) * 0.999) | 0); ton--;
+  let ton = RT[i]; if (!ton) ton = RT[i] = 1 + Math.min(15, (randTon(bx, by) * randAus(bx, by) * 15 + bay(bx, by) * 0.999) | 0); ton--;
   let qv = lk; if (kd && lk < 0.97) { let rn = RN[i]; if (!rn) rn = RN[i] = 1 + ((vnoise(bx * 0.03, by * 0.045, 411) * 0.7 + vnoise(bx * 0.11, by * 0.15, 412) * 0.3) * 254 | 0); qv = lk + (rn * (1 / 255) - 0.5) * 0.5 + ton * 0.012; }
   if (qv > 0.62) { const p = ton * 3; RC[0] = TP[p]; RC[1] = TP[p + 1]; RC[2] = TP[p + 2]; return 1; }
   if (qv > 0.34) { RC[0] = TP[0]; RC[1] = TP[1]; RC[2] = TP[2]; const a = (qv - 0.34) / 0.28; return a < 0.25 ? 0.2 : a < 0.5 ? 0.4 : a < 0.75 ? 0.6 : 0.8; }
@@ -664,7 +666,7 @@ G36.nebelOv = function (P) { if (!SW.an) return null; if (!SWT) SWT = swBau(); s
   for (let gy = 0; gy < FH4; gy++) { const by = gy * 4 + 2, r0 = ((by + O[1]) & YM) * SWW, r1 = ((by + O[3]) & YM) * SWW, r2 = ((by + O[5]) & YM) * SWW, sy = by - P.OY;
     for (let gx = 0, o = gy * FW4; gx < FW4; gx++, o++) { D[o] = 0; let am = M[o] * K * 0.86; if (am < 10) continue; if (am > 70) am = 70; const bx = gx * 4 + 2, sx = bx - P.OX, X = sy + sx / 2, Y = sy - sx / 2; if (X < 0 || Y < 0 || X >= MWp || Y >= MHp) continue;
       const thr = 255 - am; let a0 = st(SWT[0][r0 + ((bx - O[0]) & XM)] - thr), a1 = st(SWT[1][r1 + ((bx - O[2]) & XM)] - thr), a2 = st(SWT[2][r2 + ((bx - O[4]) & XM)] - thr); if (a0 + a1 + a2 === 0) continue;
-      let A = (1 - (1 - a0) * (1 - a1) * (1 - a2)) * 1.45; if (A > cap * 1.2) A = cap * 1.2;   /* etwas kräftiger: das Weichzeichnen der Übersicht nimmt die Spitzen weg */ const cc = col[a2 >= a1 && a2 >= a0 ? 2 : a1 >= a0 ? 1 : 0]; D[o] = ((cc & 0xffffff) | (((A * 255 + 0.5) | 0) << 24)) >>> 0; } }
+      let A = (1 - (1 - a0) * (1 - a1) * (1 - a2)) * 1.45; if (A > cap * 1.2) A = cap * 1.2; if (RL && RL[o] > 0.04) { const lf = 1 - RL[o] * 1.6; if (lf <= 0.03) continue; A *= lf; } /* 74-WEIT: kein Bodennebel über gesperrtem Land (lag dort als schräg abgeschnittener Fleck) */   /* etwas kräftiger: das Weichzeichnen der Übersicht nimmt die Spitzen weg */ const cc = col[a2 >= a1 && a2 >= a0 ? 2 : a1 >= a0 ? 1 : 0]; D[o] = ((cc & 0xffffff) | (((A * 255 + 0.5) | 0) << 24)) >>> 0; } }
   x2.putImageData(OVN.im, 0, 0); return OVN.cv; };
 /* 45-NEBEL: Deckung des Bodennebels (0…1) am Bildpunkt (x, y) des normalen Bildes – für Dinge, die nachträglich auf eigener Leinwand gezeichnet werden (Enten, Boote): Fuß leicht umspielen */
 G36.nebelBei = function (x, y) { const B = SB.b; if (!SW.an || !B || x < 0 || y < 0 || x >= SB.vw || y >= SB.vh) return 0; return (B[y * SB.vw + x] & 255) * (1 / 510); };

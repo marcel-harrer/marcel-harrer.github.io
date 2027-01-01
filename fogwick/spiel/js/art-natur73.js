@@ -119,8 +119,8 @@ function platzbrunnen(m, lv) {
   if (!gr) m.ell(cx, cy, zs + 0.5, 0.45, 0.45, 0.9, o => { o.c = gi; o.bias = 0.2; o.noH = true; });
 }
 // ---------- Parkbank (world-art bench): gehobelte Latten mit Spalt, Schraubenköpfe, geschwungene Eisenfüße mit Armlehne ----------
-function bank(m, x, y, ax, c, eisen) {
-  const X = ax === 'x', P3 = (l, q, z) => X ? [x + l, y + q, z] : [x + q, y + l, z], box = (l0, q0, z0, l1, q1, z1, f, g) => X ? m.box(x + l0, y + q0, z0, x + l1, y + q1, z1, f, g || f) : m.box(x + q0, y + l0, z0, x + q1, y + l1, z1, f, g || f);
+function bank(m, x, y, ax, c, eisen, hs) { const zs = hs || 1;   /* hs: Höhe im Figuren-Maß */
+  const X = ax === 'x', P3 = (l, q, z) => X ? [x + l, y + q, z * zs] : [x + q, y + l, z * zs], box = (l0, q0, z0, l1, q1, z1, f, g) => (z0 *= zs, z1 *= zs, X) ? m.box(x + l0, y + q0, z0, x + l1, y + q1, z1, f, g || f) : m.box(x + q0, y + l0, z0, x + q1, y + l1, z1, f, g || f);
   const e = o => { o.c = eisen; o.sp = 0.3; }, el = o => { o.c = mulc(eisen, 1.7); o.sp = 0.3; };
   const holz = (k, s) => (o, u, v, Xw, Yw) => { const l = X ? Xw - x : Yw - y, g = H(Math.floor(l / 1.7 + s * 0.4), s, 7411), sr = Math.abs(l - 0.6) < 0.2 || Math.abs(l - 6.4) < 0.2; o.c = mulc(c, sr ? 0.42 : k * (g < 0.18 ? 0.84 : g > 0.8 ? 1.12 : 1)); o.sp = 0.07; };
   for (const l of [0.6, 6.4]) { m.poly([P3(l, 2.5, 0), P3(l, 2.1, 1), P3(l, 2.2, 2)], 0.26, e); m.poly([P3(l, 0.1, 0), P3(l, 0.5, 1), P3(l, 0.3, 2.2), P3(l, -0.15, 5.7)], 0.26, e); m.tube(P3(l, 0.3, 2), P3(l, 2.2, 2), 0.24, e); m.poly([P3(l, 2.2, 2.1), P3(l, 2.3, 3.9), P3(l, 1.7, 4.1), P3(l, 0, 3.9)], 0.22, el); }
