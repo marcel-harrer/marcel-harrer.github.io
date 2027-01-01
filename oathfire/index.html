@@ -5168,6 +5168,8 @@ const PROPS={};
  L('deadhero',56,30,[[.75,'coin',5,10],[.15,'gear',0],[.1,'potion',20]]);L('loosestone',48,48,[[.6,'coin',8,14],[.4,'soul',25]]);
  L('freshgrave',48,70,[[.75,'coin',6,12],[.25,'rise',2]]);
 }
+/* Spieler sehen durchgezaehlte Level (1-15), nie 1.1 (Marcel 01.01. 15:33); intern bleibt die Kennung Welt.Nummer */
+const lvNr=id=>{const m=/^(\d)\.(\d)$/.exec(String(id||''));return m?(m[1]-1)*5+ +m[2]:id;},lvName=id=>'Level '+lvNr(id);
 const CFG={
  /* Stellschrauben */
  tune:{hp:1,wave:1.45,xp:.5,boss:1.2,dmg:1.4,side:.11,grave:.07,shield:.3,calm:.6,melee:5,spawn:2.2,waveMin:30,waveMax:44,next:.8,cap:150,waves:4},
@@ -6561,7 +6563,7 @@ TALK|REDEN
 Connection: direct|Verbindung: direkt
 Connection: detour, a bit slower|Verbindung: Umweg, etwas langsamer
 No notes yet|Noch leer
-Clear 1.1 first. Then the first jobs are nailed up here.|Schaff zuerst 1.1. Dann hängen hier die ersten Aufträge.
+Clear Level 1 first. Then the first jobs are nailed up here.|Schaff zuerst Level 1. Dann hängen hier die ersten Aufträge.
 FORGE – SOON|SCHMIEDE – BALD
 The forge is cold. Soon.|Die Esse ist kalt. Bald.
 BOARD – SOON|BRETT – BALD
@@ -10875,11 +10877,11 @@ function ctDef(id){
  if(!CT_KINDS.includes(kind)||!(stufe>=1&&stufe<=3))return null;
  const i=stufe-1,d={id,kind:kind.toUpperCase(),stufe,level:lv,param,goal:1,pts:0,gold:Math.round((CT_GOLD[lv]||150)*[.5,1,2][i]),shards:[1,2,4][i],ember:i===2?1:0,plan:MAT_PLAN&&i===2,mats:ctMats(kind,param,i),xp:[1,1.5,2][i]};
  if(kind==='slay'){d.goal=[60,120,200][i];d.foe=param;d.title=ctT('Bone Tax');d.text=ctT('Break {n} '+(CT_FOES[param]||param)+' in one descent.',{n:d.goal});}
- else if(kind==='swift'){d.time=Math.round((CT_TIME[lv]||180)*[.9,.8,.7][i]);d.title=ctT('Before the Bell');d.text=ctT('Clear {lv} before the bell: {t}.',{lv,t:ctClock(d.time)});}
- else if(kind==='untouched'){d.hits=[6,3,0][i];d.title=ctT('Untouched');d.text=d.hits?ctT('Clear {lv}. Take no more than {n} hits.',{lv,n:d.hits}):ctT('Clear {lv}. Take not one hit.',{lv});}
- else if(kind==='grip'){d.title=ctT('The Right Hand');d.text=i===0?ctT(param==='great'?'Clear {lv} with a two-handed weapon.':'Clear {lv} with sword and shield.',{lv}):i===1?ctT('Clear {lv} with your first weapon.',{lv}):ctT('Clear {lv} with your first weapon. No rest.',{lv});}
- else if(kind==='elite'){d.elite=[1,2,2][i];d.hp=i===2?1.3:1;d.title=ctT('One Too Many');d.text=ctT((lv[0]==='3'?['One more Horse dances in {lv}. Kill it too.','Two more Horses dance in {lv}. Kill them all.','Two more Horses dance in {lv}, and the dead stand firmer.']:lv[0]==='2'?['One more Yoke hunts {lv}. Kill it too.','Two more Yokes hunt {lv}. Kill them all.','Two more Yokes hunt {lv}, and the dead stand firmer.']:['A second Butcher walks {lv}. Kill both.','Two more Butchers walk {lv}. Kill them all.','Two more Butchers walk {lv}, and the dead stand firmer.'])[i],{lv});}
- else{d.hp=[1.3,1.6,1.6][i];if(i===2)d.hunt=180;d.title=ctT('Hard Oath');d.text=i===2?ctT('Clear {lv}. The Crown hunts from 3:00.',{lv}):ctT('Clear {lv}. The dead stand firmer.',{lv});}
+ else if(kind==='swift'){d.time=Math.round((CT_TIME[lv]||180)*[.9,.8,.7][i]);d.title=ctT('Before the Bell');d.text=ctT('Clear {lv} before the bell: {t}.',{lv:lvName(lv),t:ctClock(d.time)});}
+ else if(kind==='untouched'){d.hits=[6,3,0][i];d.title=ctT('Untouched');d.text=d.hits?ctT('Clear {lv}. Take no more than {n} hits.',{lv:lvName(lv),n:d.hits}):ctT('Clear {lv}. Take not one hit.',{lv:lvName(lv)});}
+ else if(kind==='grip'){d.title=ctT('The Right Hand');d.text=i===0?ctT(param==='great'?'Clear {lv} with a two-handed weapon.':'Clear {lv} with sword and shield.',{lv:lvName(lv)}):i===1?ctT('Clear {lv} with your first weapon.',{lv:lvName(lv)}):ctT('Clear {lv} with your first weapon. No rest.',{lv:lvName(lv)});}
+ else if(kind==='elite'){d.elite=[1,2,2][i];d.hp=i===2?1.3:1;d.title=ctT('One Too Many');d.text=ctT((lv[0]==='3'?['One more Horse dances in {lv}. Kill it too.','Two more Horses dance in {lv}. Kill them all.','Two more Horses dance in {lv}, and the dead stand firmer.']:lv[0]==='2'?['One more Yoke hunts {lv}. Kill it too.','Two more Yokes hunt {lv}. Kill them all.','Two more Yokes hunt {lv}, and the dead stand firmer.']:['A second Butcher walks {lv}. Kill both.','Two more Butchers walk {lv}. Kill them all.','Two more Butchers walk {lv}, and the dead stand firmer.'])[i],{lv:lvName(lv)});}
+ else{d.hp=[1.3,1.6,1.6][i];if(i===2)d.hunt=180;d.title=ctT('Hard Oath');d.text=i===2?ctT('Clear {lv}. The Crown hunts from 3:00.',{lv:lvName(lv)}):ctT('Clear {lv}. The dead stand firmer.',{lv:lvName(lv)});}
  return d;
 }
 function ctState(save){
@@ -12429,7 +12431,10 @@ function zaEreignis(g,me,d){
  const m=zaModus();if(m==='off'||!(d.v>0)||d.v>1e5)return;
  if(d.hero){zaZahl(-1-d.p,d.p,true,d.x,d.y,d.v,'blut',false);return;}
  if(d.by===undefined||d.by<0)return;
- const schwer=!!(d.crit||d.fin);if(m==='all'||schwer)zaZahl(d.uid,d.by,false,d.x,d.y,d.v,d.kind,schwer);
+ let schwer=!!(d.crit||d.fin);const wichtig=schwer;
+ /* hoechstens 3 grosse Zahlen zugleich, der Rest bleibt klein (Marcel: Zahlen im Kampf klein halten) */
+ if(schwer){let n=0;for(let i=0;i<ZA_MAX;i++)if(ZA[i].an&&ZA[i].schwer&&ZA[i].uid!==d.uid)n++;if(n>=3)schwer=false;}
+ if(m==='all'||wichtig)zaZahl(d.uid,d.by,false,d.x,d.y,d.v,d.kind,schwer);
  if(d.by!==me)return;
  if(ZS.ruhe>=1.5){ZS.v=ZS.zeig=ZS.n=0;ZS.aus=9;}
  ZS.v+=d.v;if(!d.dot)ZS.n++;ZS.ruhe=0;ZS.pop=0;
@@ -13159,7 +13164,7 @@ function uiEndRun(how){
  uiSave();snd(win?'win':'lose');uiClear('pop');
  const top=uiClear('top'),s=uiEl('div','scr solid',top);s.id='ovl';uiShown='end';byId('hintBox')&&byId('hintBox').remove();
  uiEl('div','head',s,win?'THE OATH HOLDS':how==='quit'?'YOU FLED':'YOU DIED').style.cssText='top:26px;font-size:'+(win?50:66)+'px;color:'+(win?'#dcbb6c':'#c25a4a');
- uiTxt(s,g.levelId?'Level '+g.levelId+(g.level.name?', '+T(g.level.name):''):'Stonehall Crypts, depth '+(g.depth||1),0,102,390,'cen','font:italic 500 18px/21px var(--font-serif);color:var(--dim)').prepend(meinName()+' \u00b7 ');
+ uiTxt(s,g.levelId?lvName(g.levelId)+(g.level.name?', '+T(g.level.name):''):'Stonehall Crypts, depth '+(g.depth||1),0,102,390,'cen','font:italic 500 18px/21px var(--font-serif);color:var(--dim)').prepend(meinName()+' \u00b7 ');
  const beute=r.cleared||win?matTruhe(!!g.bossKill,r.matMul):null;
  const stats=uiEl('div','perg',s),need=typeof sealNeed==='function'?sealNeed():3,sg=Math.min(need,g.seals||0);
  const extra=[];if(shard)extra.push('Pip found a shard');if(ups)extra.push('RANK UP!  +'+ups+' Oath Point'+(ups>1?'s':''));
@@ -13171,7 +13176,7 @@ function uiEndRun(how){
  if(ember)extra.push('Ember recovered!');
  if(win&&(!g.level||g.bossKill))extra.push('+1 Ember Shard for the forge');
  if(shards)extra.push(shards);
- if(quest&&quest.first)extra.push('Quest done: '+quest.id+(quest.next?' · next '+quest.next:''));
+ if(quest&&quest.first)extra.push('Quest done: '+lvName(quest.id)+(quest.next?' · next '+lvName(quest.next):''));
  if(quest&&quest.sworn)extra.push('SWORN');
  if(pay)extra.push('Edda pays: +'+pay+' gold');
  const sh=160+extra.length*23+(beute?34:0);uiPos(stats,20,136,350,sh);
@@ -13322,7 +13327,7 @@ const uiVState0=()=>({shards:uiEmbers(),contracts:ctState(SAVE),hero:SAVE.hero,k
 const uiVTalk=()=>{const b=byId('dBubble'),c=byId('dCard');return b&&b.t>0?b.f.id:c?c.dataset.id:'';};
 function uiStation(id){
  if(id==='coop'){const b=byId('bCoop');if(b)b.click();return;}
- const need=questLocked(SAVE,id);if(need){snd('ui_deny');byId('top').textContent='';uiNote(T('Opens after level {a}',{a:need}));return;}
+ const need=questLocked(SAVE,id);if(need){snd('ui_deny');byId('top').textContent='';uiNote(T('Opens after level {a}',{a:lvNr(need)}));return;}
  snd('ui_open');uiGo(id);
 }
 /* angekommen im Dorf: fehlender Name zuerst, dann (sobald das Dorf steht) die einmalige Nachzahlung */
@@ -13592,7 +13597,7 @@ function uiDescend(ui){
  QUEST_IDS.filter(id=>questWelt(id)===nrJ).forEach((id,i)=>{
   const lock=!questOpen(SAVE,id),done=questCleared(SAVE,id),b=uiBtn(w,'',9+i*67,216,64,78,pick===id?'ember':'',()=>{questPick(SAVE,id);uiSave();uiGo('descend');});
   b.disabled=lock;b.id='lv'+id.replace('.','_');b.style.padding='0';
-  const z=uiEl('div','',b,id);z.style.cssText='position:absolute;left:0;right:0;top:12px;font-size:19px;line-height:22px';
+  const z=uiEl('div','',b,String(lvNr(id)));z.style.cssText='position:absolute;left:0;right:0;top:12px;font-size:19px;line-height:22px';
   if(lock)menuBild(b,'schloss',21,37,18);
   else if(done){menuBild(b,'siegel',questSworn(SAVE,id)?7:17,36,26);if(questSworn(SAVE,id))menuBild(b,'siegel',28,36,26);}
   else uiEl('div','',b,'OPEN').style.cssText='position:absolute;left:0;right:0;top:42px;font-size:12px;letter-spacing:0;color:#f3d58a';
@@ -13820,7 +13825,7 @@ function ctScreen(ui){
   z.addEventListener('click',()=>{snd('ui');ctKarte(d,e.stufe);});
   queueMicrotask(()=>{if(tx.scrollHeight>tx.clientHeight+2)tx.style.font='500 16px/18px var(--font-body)';});
  });
- if(!b.firstChild){const k=uiEl('div','perg gross',b);k.style.cssText='position:absolute;left:32px;top:230px;width:310px;min-height:0';uiEl('h2','',k,'No notes yet');uiEl('p','',k,'Clear 1.1 first. Then the first jobs are nailed up here.');return;}
+ if(!b.firstChild){const k=uiEl('div','perg gross',b);k.style.cssText='position:absolute;left:32px;top:230px;width:310px;min-height:0';uiEl('h2','',k,'No notes yet');uiEl('p','',k,'Clear Level 1 first. Then the first jobs are nailed up here.');return;}
  uiTxt(s,'Tap a note to read it.',0,790,390,'cen','font:italic 500 19px/24px var(--font-serif);color:var(--dim)');
 }
 const planMeldung=id=>kitBanner(id?'New blueprint':'All weapons known',id?T('Torv can now build: {a}',{a:T(CFG.weapons[id].name)}):'Torv gives you 8 Oath Steel instead.');
@@ -13881,7 +13886,7 @@ function armSlots(hero){
 }
 /* Fundort: neue Waffen nennen ihr Level (CFG.weapons[id].found), die alten ihren Auftrag */
 function armSource(rar,nr,id){
- const w=CFG.weapons[id]||{};if(w.found&&/^\d/.test(w.found))return T(w.source==='sworn'?'Level {a}, sworn':'Level {a}',{a:w.found});
+ const w=CFG.weapons[id]||{};if(w.found&&/^\d/.test(w.found))return T(w.source==='sworn'?'Level {a}, sworn':'Level {a}',{a:lvNr(w.found)});
  if(rar===1)return'Found in an Oath Core';
  if(rar===2)return nr?'Contract “Last Rites”':'Contract “The Mason’s Chisel”';
  if(rar===3)return'First win at Depth '+(nr?'III':'II');
@@ -13938,7 +13943,7 @@ function forgeMissing(save,id){const c=FORGE_COST[(armData(save,id).lv||1)+1];re
 function forgeUp(save,id){const m=forgeMissing(save,id);if(!m||m.length)return false;const w=armRec(save,id),lv=(w.lv||1)+1;if(!costPay(save,FORGE_COST[lv]))return false;w.lv=lv;return true;}
 /* Werte einer Waffe bei Stufe/Gabelung (wie im Lauf, Lauf-Stufe 1) */
 function armStats(id,w){const s=Object.assign({},CFG.weapons[id].st[0]);if(s.d&&w.temper)s.d*=temperMul(w);forgeMod(s,CFG.weapons[id],w);return s;}
-const ARM_FIELDS=[['d','Damage',v=>+v.toFixed(1)],['cd','Cooldown',v=>v.toFixed(2)+'s'],['rng','Range',v=>(v/48).toFixed(1)],['arc','Arc',v=>Math.round(v)+'°'],['n','Count',v=>Math.round(v)],['j','Jumps',v=>Math.round(v)],['w','Width',v=>(v/48).toFixed(1)],['ra','Blast',v=>(v/48).toFixed(1)],['p','Pierce',v=>v>99?'all':Math.round(v)],['k','Knockback',v=>Math.round(v)],['stun','Stun',v=>v.toFixed(1)+'s'],['crit','Crit',v=>Math.round(v*100)+'%']];
+const ARM_FIELDS=[['d','Damage',v=>Math.round(v)],['cd','Cooldown',v=>v.toFixed(2)+'s'],['rng','Range',v=>Math.round(v/4.8)],['arc','Arc',v=>Math.round(v)+'°'],['n','Count',v=>Math.round(v)],['j','Jumps',v=>Math.round(v)],['w','Width',v=>Math.round(v/4.8)],['ra','Blast',v=>Math.round(v/4.8)],['p','Pierce',v=>v>99?'all':Math.round(v)],['k','Knockback',v=>Math.round(v)],['stun','Stun',v=>v.toFixed(1)+'s'],['crit','Crit',v=>Math.round(v*100)+'%']];
 /* Zeilen [Name,vorher,nachher...]: Schaden immer, sonst nur was sich aendert */
 function armRows(cols){
  const rows=[];
@@ -14028,7 +14033,7 @@ function uiSmithy(ui){
  slots.forEach((q,i)=>{
   const own=q.id===c0||armOwned(SAVE,hero,q),b=uiEl('button','wfeld'+(i===sel?' an':'')+(own?'':' zu'),l);kitHol('platte','platteg');b.id='slot'+i;b.dataset.id=q.id;b.dataset.own=own?1:0;
   itBild(b,q.id,180);
-  if(own)uiEl('span','',b,q.id===main?'WIELDED':'Lv '+armData(SAVE,q.id).lv);else{const w=CFG.weapons[q.id];uiEl('span','',b).textContent=w.found&&CFG.levels[w.found]?T('Level {a}',{a:w.found}):w.rank?T('Rank {n}',{n:w.rank}):T('LOCKED');if(SAVE.plans.includes(q.id))lohnZeichen(b,'plan').className='wplan';else menuBild(b,'schloss',62,6,18);}
+  if(own)uiEl('span','',b,q.id===main?'WIELDED':'Lv '+armData(SAVE,q.id).lv);else{const w=CFG.weapons[q.id];uiEl('span','',b).textContent=w.found&&CFG.levels[w.found]?T('Level {a}',{a:lvNr(w.found)}):w.rank?T('Rank {n}',{n:w.rank}):T('LOCKED');if(SAVE.plans.includes(q.id))lohnZeichen(b,'plan').className='wplan';else menuBild(b,'schloss',62,6,18);}
   b.style.setProperty('--guete',ARM_COL[own?armGuete(SAVE,q.id):q.rar]);b.setAttribute('aria-label',kitT(CFG.weapons[q.id].name));
   b.addEventListener('click',()=>{snd('ui');UI_SMITH.sel=q.id;UI_SMITH.y=l.scrollTop;uiGo('gear');});
  });
@@ -14066,7 +14071,7 @@ function uiForgeInfo(l,hero,q,main){
  const k=uiEl('div','fkopf',l);uiEl('b','',k,def.name);const g=uiEl('em','',k);g.textContent=(w.temper>0?T('Oath Weapon')+' \u00b7 ':'')+T(ARM_NAME[gu]);g.style.color=ARM_COL[gu];
  uiEl('p','',l,def.satz||wafSatz(id,curWorld().shield!==false)||def.desc||'');
  const zahl=(name,v,neu)=>{const e=uiEl('div','fzahl',tab);uiEl('span','',e,name);uiEl('b','',e).textContent=zahlText(v);if(neu&&neu!==v)uiEl('b','neu',e).textContent='\u2192 '+zahlText(neu);},tab=uiEl('div','ftab',l);
- const st=armStats(id,w),nx=own&&lv<5?armStats(id,Object.assign({},w,{lv:lv+1})):null;zahl('Damage',st.d?+st.d.toFixed(1):'\u2013',nx&&nx.d?+nx.d.toFixed(1):0);zahl('Range',(st.rng/48).toFixed(1),0);
+ const st=armStats(id,w),nx=own&&lv<5?armStats(id,Object.assign({},w,{lv:lv+1})):null;zahl('Damage',st.d?Math.round(st.d):'\u2013',nx&&nx.d?Math.round(nx.d):0);zahl('Range',Math.round(st.rng/4.8),0);
  if(!own){
   if(!SAVE.plans.includes(id)&&!fundDa(id))uiEl('p','fleise',l,T('Its home is still closed. Torv draws the blueprint from oath rank {n}.',{n:def.rank}));
   if(SAVE.plans.includes(id)){uiEl('p','fgut',l,'You own the blueprint. Torv can build it.');const c=BUILD[def.rar];preisZeile(l,c);taste('BUILD IT','ember','bBau',!costMissing(SAVE,c).length,()=>{if(!buildArm(SAVE,id))return false;armEquip(SAVE,hero,id);snd('level_cleared');kitBanner(T('{a} is yours',{a:T(def.name)}),'Fresh from the fire. You already wield it.');});return;}
@@ -14131,7 +14136,7 @@ function questState(save){
 }
 function questData(id){
  const L=questExists(id)?CFG.levels[id]:null,d=L&&L.quest||{},task=L&&L.task&&L.task.text||'';
- return{id,giver:d.giver||'edda',title:d.title||(L&&L.name)||'Level '+id,task,brief:d.brief||[],done:d.done||[],doneBy:d.doneBy||QUEST_DONE_BY[id]||d.giver||'edda'};
+ return{id,giver:d.giver||'edda',title:d.title||(L&&L.name)||lvName(id),task,brief:d.brief||[],done:d.done||[],doneBy:d.doneBy||QUEST_DONE_BY[id]||d.giver||'edda'};
 }
 function questOpen(save,id){const i=QUEST_IDS.indexOf(id);return questExists(id)&&(i===0||(i>0&&questCleared(save,QUEST_IDS[i-1])));}
 /* aktuelles Level: das erste offene ohne Sieg, sonst das letzte offene */
@@ -14161,7 +14166,7 @@ function questTalk(save,npc){const p=questPending(save);if(!p||p.npc!==npc)retur
 /* Band im Dorf: Ueberschrift und naechster Schritt (schon uebersetzt) */
 function questBand(save){
  const id=questCurrent(save);if(!id)return['',''];
- const d=questData(id),p=questPending(save),head=T('MAIN QUEST')+' · '+id+' '+T(d.title);
+ const d=questData(id),p=questPending(save),head=lvName(id)+' · '+T(d.title);
  if(p)return[head,T('Speak to {a}',{a:T(QUEST_NAMES[p.npc]||p.npc)})];
  if(questCleared(save,id))return[head,T('All open levels done')];
  return[head,T('Go to the gate')+' · '+T(d.task)];
@@ -14729,7 +14734,7 @@ function uiTitle(ui,stand){
   const b=uiEl('button','ember thaupt',box,'TAP TO BEGIN');b.id='bStart';b.addEventListener('click',()=>{setVollStart();snd('title_ignite');heldenWahl();});cv.addEventListener('click',()=>b.click()); /* beim ersten Start zaehlt ein Tipp irgendwo ins Bild */
   const rei=uiEl('div','tsiegel terst',box),w=uiEl('div','kwahl tsprache',rei);for(const l of Object.keys(LANGS)){const k=uiEl('button',lang()===l?'an':'',w);k.textContent=LANGS[l];k.id='lang_'+l;k.addEventListener('click',()=>{snd('ui');uiSetLang(l);});}
  }else{
-  const c=curChar(),q=charLevel(c),b=uiEl('button','ember thaupt',box);b.id='bStart';uiEl('span','',b,'CONTINUE');uiEl('small','',b).textContent=charName(c)+(q?' \u00b7 '+q+' '+T_(questData(q).title):'');b.addEventListener('click',los(()=>uiGo('keep')));
+  const c=curChar(),q=charLevel(c),b=uiEl('button','ember thaupt',box);b.id='bStart';uiEl('span','',b,'CONTINUE');uiEl('small','',b).textContent=charName(c)+(q?' \u00b7 '+lvName(q)+' \u00b7 '+T_(questData(q).title):'');b.addEventListener('click',los(()=>uiGo('keep')));
   const z=uiEl('div','ktaten tzwei',box);
   for(const[id,t,fn]of[['bNeu','NEW GAME',heldenWahl],['bLaden','LOAD GAME',ladeListe]]){const v=uiEl('button','',z,t);v.id=id;v.addEventListener('click',()=>{snd('ui');fn();});queueMicrotask(()=>kitPasst(v));}
  }
@@ -14751,7 +14756,7 @@ function ladeListe(){
  const l=uiEl('div','scroll ltafeln',s),ord=startSpiele().map(w=>[w,weltHeld(w)]).filter(q=>q[1]).sort((a,b)=>(b[1].last||0)-(a[1].last||0));
  ord.forEach(([w,c],i)=>{
   const team=weltHelden(w),z=uiEl('div','ltafel'+(w===curWorld()?' an':''),l),b=uiEl('button','ghost',z);b.id='lade_'+i;kitHol('platte','platteg');
-  const cv=uiEl('canvas','',b);cv.width=cv.height=240;heldKopf(cv,c.held);const t=uiEl('div','',b),q=questCurrent(w);uiEl('b','',t).textContent=charName(c);uiEl('span','',t).textContent=T_(heldArt(c.held))+' \u00b7 '+T_('Rank {n}',{n:c.rank||1})+(q?' \u00b7 Level '+q:'');
+  const cv=uiEl('canvas','',b);cv.width=cv.height=240;heldKopf(cv,c.held);const t=uiEl('div','',b),q=questCurrent(w);uiEl('b','',t).textContent=charName(c);uiEl('span','',t).textContent=T_(heldArt(c.held))+' \u00b7 '+T_('Rank {n}',{n:c.rank||1})+(q?' \u00b7 '+lvName(q):'');
   uiEl('span','',t).textContent=[w.gold+' '+T_('Gold'),charZeit(team.reduce((a,x)=>a+(x.zeit||0),0)),charZuletzt(c.last)].filter(Boolean).map(x=>x.replace(/ /g,'\u00a0')).join(' \u00b7 ');
   b.setAttribute('aria-label',T_('Load {name}',{name:charName(c)}));
   b.addEventListener('click',()=>{snd('ui');const los=()=>{uiSave();startLaden(w.id);};if(VIEW.scene==='play')kitFrage(s,'Leave this run? Your character is saved.','YES','NO',los);else los();});
@@ -19950,7 +19955,7 @@ const nenn=x=>x.name||T('Nameless');
 function banner(x,text,taten){kitBanner('',text,taten);const b=document.querySelector('#kBanner b');if(b)b.textContent=nenn(x);}
 const wer=x=>T(heldArt(x.held))+' \u00b7 '+T('Rank {n}',{n:x.rang});
 const zeit=m=>m<60?T('{n} min',{n:Math.max(1,m)}):m<1440?T('{n} h',{n:Math.floor(m/60)}):m<2880?T('a day'):T('{n} days',{n:Math.floor(m/1440)});
-const wo=x=>x.zustand===3?(x.level?T('Fighting in {n}',{n:x.level}):T('Fighting')):x.zustand===2?T('In the village'):x.zustand===1?T('Online'):x.min===null?T('Offline'):T('Last seen {t} ago',{t:zeit(x.min)});
+const wo=x=>x.zustand===3?(x.level?T('Fighting in {n}',{n:lvName(x.level)}):T('Fighting')):x.zustand===2?T('In the village'):x.zustand===1?T('Online'):x.min===null?T('Offline'):T('Last seen {t} ago',{t:zeit(x.min)});
 /* Wachfeuer im Titelbild */
 function presence(){return Z.freunde.map(x=>({id:x.id,name:nenn(x),state:x.zustand===3?'busy':x.zustand?'on':'off',level:x.level,seen:x.min===null?'':zeit(x.min)}));}
 /* ---------- Banner: eins nach dem anderen, nie mitten im Kampf (dort nur eine Hinweiszeile) ---------- */
