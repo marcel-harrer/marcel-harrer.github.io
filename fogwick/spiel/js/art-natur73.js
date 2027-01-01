@@ -15,22 +15,36 @@ function blattRaster(sx, sy, K, s) {
   const g = K > 2 ? 5 : 3.3, px = Math.floor(sx * K + 0.02) + 0.5, py = (Math.floor(sy * K + 0.02) + 0.5) * 1.3, a = Math.floor((px + py) / g), b = Math.floor((px - py) / g);
   BX = (a + b + 1) * g / 2 / K; BY = (a - b) * g / 2.6 / K; BH = H(a, b, s);
 }
-// ---------- Büschel: runde Blattbüschel (versetzte Zellen). Licht oben links, dunkle Kehle unten, wo das nächste Büschel davor sitzt ----------
+// ---------- Büschel: runde Blattbüschel. Licht oben links, dunkle Kehle unten, wo das nächste Büschel davor sitzt ----------
 const CW = 3.9, CH = 3;
-let BL_ = 0, BK_ = 0;
+let BL_ = 0, BK_ = 0, BI_ = 0;
 function bueschel(x, y, s) {
   const r0 = Math.floor(y / CH); let d1 = 9e9, d2 = 9e9, lx = 0, ly = 0;
   for (let r = r0 - 1; r <= r0 + 1; r++) { const v = (r & 1) * CW / 2, c0 = Math.floor((x + v) / CW);
     for (let c = c0 - 1; c <= c0 + 1; c++) { const gx = (c + 0.5 + (H(c, r, s + 11) - 0.5) * 0.55) * CW - v, gy = (r + 0.5 + (H(c, r, s + 12) - 0.5) * 0.5) * CH, ax = (x - gx) / 2.3, ay = (y - gy) / 1.9, d = ax * ax + ay * ay; if (d < d1) { d2 = d1; d1 = d; lx = ax; ly = ay; } else if (d < d2) d2 = d; } }
   BL_ = -(lx * 0.5 + ly * 0.9); BK_ = Math.sqrt(d2) - Math.sqrt(d1);
 }
+const ZM = new Float64Array(2048 * 7).fill(NaN);
+// Laub-Büschel: bewusst unregelmäßig – ganz verschieden groß, frei verstreut, mit krummen Rändern; manche Zelle bleibt leer (dort schließen die Nachbarn nur lose: Lücke)
+function laubBueschel(x, y, s) {
+  const wx = x + (vn(x * 0.42, y * 0.42, s + 21) - 0.5) * 2.6, wy = y + (vn(x * 0.42 + 9, y * 0.42, s + 22) - 0.5) * 2, g = 2.9, c0 = Math.floor(wx / g), r0 = Math.floor(wy / g); let d1 = 9e9, d2 = 9e9, lx = 0, ly = 0;
+  for (let r = r0 - 2; r <= r0 + 2; r++) for (let c = c0 - 2; c <= c0 + 2; c++) { const k = ((c * 73 + r * 151 + s * 31) & 2047) * 7;   /* Zellen-Werte gemerkt: sonst 5 Zufallszahlen je Zelle und Punkt */
+    if (ZM[k] !== c || ZM[k + 1] !== r || ZM[k + 2] !== s) { const q = H(c, r, s + 13); ZM[k] = c; ZM[k + 1] = r; ZM[k + 2] = s; ZM[k + 3] = (c + H(c, r, s + 11)) * g; ZM[k + 4] = (r + H(c, r, s + 12)) * g; ZM[k + 5] = q < 0.16 ? 0 : 1 / (0.95 + q * q * 1.9); ZM[k + 6] = H(c, r, s + 14); }
+    const ir = ZM[k + 5]; if (!ir) continue; const ax = (wx - ZM[k + 3]) * ir, ay = (wy - ZM[k + 4]) * ir * 1.19, d = ax * ax + ay * ay; if (d < d1) { d2 = d1; d1 = d; lx = ax; ly = ay; BI_ = ZM[k + 6]; } else if (d < d2) d2 = d; }
+  d1 = Math.sqrt(d1); d2 = Math.sqrt(d2);
+  const m = Math.max(1, d1); BL_ = -(lx * 0.55 + ly * 0.85) / m; BK_ = d2 - d1; return d1;
+}
 // Laub. kug = Licht auf der Krone (-1…1, NaN = Hecke, Wand), rand = wie sehr die Fläche zum Betrachter schaut (0 = Umriss)
 function laub(o, sx, sy, kug, rand, s, c1, c2, c3, K) {
-  blattRaster(sx, sy, K, s); const h = BH;
-  if (rand < 0.4 && h < 0.34) { o.skip = true; return h; }   /* einzelne Blätter fehlen am Rand: lebendiger Umriss statt Ballon */
-  bueschel(BX + 300, BY + 300, s); const k = kug === kug ? kug * 0.72 + 0.04 : 0.42;
-  const t = k + BL_ * 0.46 + (h - 0.5) * 0.36 - (BK_ < 0.18 && BL_ < 0.1 ? 0.3 : 0);
-  o.c = t > 0.95 ? mulc(c3, 1.06) : t > 0.64 ? mixc(c2, c3, 0.5) : t > 0.22 ? c2 : t > -0.06 ? mulc(mixc(c1, c2, 0.35), 0.9) : mulc(c1, 0.62);
+  blattRaster(sx + (vn(sx * 0.5, sy * 0.5, s + 23) - 0.5) * 2.4, sy + (vn(sx * 0.5 + 7, sy * 0.5, s + 24) - 0.5) * 2, K, s); const h = BH;
+  const krone = kug === kug; if (krone && rand < 0.02 + 0.42 * vn(sx * 0.62 + 50, sy * 0.62, s + 25) && (rand < 0.12 || h < 0.6)) { o.skip = true; return h; }   /* lockerer Umriss: Büschel stehen vor, dazwischen kleine Buchten */
+  const rosa = c2[0] > c2[1] * 1.25 && c2[2] > c2[1] * 1.08, gelb = c2[1] > c2[2] * 4 && c3[2] > c2[2] * 2.2; if (gelb) c3 = [Math.min(1, c2[0] * 1.3), Math.min(1, c2[1] * 1.62), c2[2] * 3 + 0.03];   /* gelbes Laub: helles Gelb statt Korallenrosa */
+  const d = laubBueschel(sx + 300, sy + 300, s), k = krone ? kug * 0.8 + (K > 2 ? 0 : 0.07) : 0.42;
+  const t = k + BL_ * 0.46 + (BI_ - 0.5) * 0.3 + (h < 0.2 ? -0.24 : h > 0.8 ? 0.24 : 0) - (BK_ < 0.14 && BL_ < 0.15 ? 0.22 : 0);
+  const lu = krone && rand > 0.45 && d > 1.2 && vn(sx * 0.8 + 20, sy * 0.95, s + 26) > 0.45; if (lu) o.c = mulc(c1, d > 1.4 ? 0.4 : 0.6);   /* Lücke: Blick ins dunkle Innere */
+  else o.c = t > 1 ? mulc(c3, 1.05) : t > 0.68 ? mixc(c2, c3, 0.5) : t > 0.24 ? c2 : t > -0.06 ? mulc(mixc(c1, c2, 0.35), 0.9) : mulc(c1, 0.62);
+  if (rosa && t > 0.2 && !lu) {   /* Kirschblüte: lose Blütenbüschel aus runden Tupfen, hell mit zartem Schatten darunter */
+    const g = 1.75, r = Math.floor(sy / g), c = Math.floor(sx / g), q = H(c, r, s + 31); if (q < 0.5 && vn(sx * 0.3, sy * 0.3, s + 32) > 0.4) { const dx = sx - (c + 0.3 + H(c, r, s + 33) * 0.4) * g, dy = sy - (r + 0.3 + H(c, r, s + 34) * 0.4) * g, e = dx * dx + dy * dy, ra = 0.32 + q * 0.55; if (e < ra) o.c = dy > 0.28 ? mixc(c1, c2, 0.55) : t > 0.55 ? mulc(c3, 1.06) : mixc(c2, c3, 0.6); } }
   o.sp = 0.05; return h;
 }
 // ---------- Nadelbaum: überlappende Zweigfächer. Die obere Reihe hängt über die untere; helle Spitzen, darunter Schatten, feine Nadelzähne ----------

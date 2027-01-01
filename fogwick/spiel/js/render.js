@@ -1291,7 +1291,7 @@ function worldPass(cx, cy, Tm, ar, ag, ab, sr, sg, sb, il, ie, skyR, skyG, skyB,
     else { WS.ok = WS.ver; WS.cyc = -1; WS.n0 = wn; } }
   if (!WS.ok) WS.ok = WS.ver;
   const rb0 = WS.cyc >= 0 ? WS.cyc : 1e9, rb1 = rb0 + Math.ceil(VH / 4), okV = WS.ok, cvV = WS.cv;   /* 32-FPS: Zeilen rb0…rb1 dieses Bildes müssen mindestens Stand cv haben, alle anderen mindestens ok */
-  const GZ = F.glanz || null;   /* 36-GRAFIK */
+  const GZ = window.NAT73 && !FOTOR && window.NAH && NAH.alpha >= 1 && SCALE >= 4 || window.NAT73 && FOTOR && SCALE >= 4 ? null : F.glanz || null;   /* 36-GRAFIK, 73-NATUR: ab Zoom 4 mit feiner Ebene ohne die groben Glitzer-Rechtecke – dort liegen feine Wellenlinien (art-natur73.js welle) */
   const GB = SPG && window.GRAFIK36 && G36.teile.glanz ? G36.bahnLicht(F) : null, gbd = GB ? GB.d : 1, GBC = GB ? GB.c : null;   /* 36-GRAFIK Glanz: nasser Boden (dunkler, Hauch Himmel, die Lichtbahnen kommen erst beim Zusammenführen dazu) – liegt danach im Welt-Zwischenspeicher */
   const g36R = !!(window.GRAFIK36 && G36.teile.rand), RC36 = g36R ? G36.rc : null; if (g36R) { G36.randInit({ LKM, FW4, FH4, W, H }); NAPI.g36o = G36.ro; }   /* 36-GRAFIK */
   const ver = WS.ver, WR = WS.r, WG = WS.g, WB = WS.b, WVv = WS.v, WA = WS.a, rn = F.rain, sl = Math.round(F.snowL * 21.25);   // 28-WINTER: sl = Schneehöhe ×255

@@ -2068,7 +2068,7 @@ def('townhall', 3, 3, 140, (m, v) => {
 });
 // --- Park mit Springbrunnen ---
 def('park', 2, 2, 80, (m, v) => {
-  const tc = pick(v, [[P.laub, P.laub2, P.laubH], [P.rosaD, P.rosa, P.weiss], [P.orange, P.senf, P.koralle], [P.hecke, P.laub, P.laub2]]);
+  const tc = pick(v, [[P.laub, P.laub2, P.laubH], [P.rosaD, P.rosa, P.weiss], [P.orange, P.senf, lin('#f0c450')], [P.hecke, P.laub, P.laub2]]);
   gnd(m, 0, 0, 32, 32, (o, u, vv, X, Y) => { gRasen(511)(o, u, vv, X, Y); const d = Math.hypot(X - 16, Y - 16); if ((d > 6 && d < 9) || ((Math.abs(X - 16) < 1.8 || Math.abs(Y - 16) < 1.8) && d > 6)) gKies(512)(o, u, vv, X, Y); });
   m.cyl(16, 16, 5, 0, 2.2, (o, u, vv, X, Y, Z) => stoneBlocks(o, u, vv, X, Y, 99, 513, 3, 1.1, P.stein, P.steinD), (o, X, Y) => { const d = Math.hypot(X, Y); if (d > 4) { o.c = P.stein; return; } o.c = mixc(lin('#3a8ab0'), lin('#2a6a94'), d / 4); { const nt = NT(); if (nt) nt.becken(o, X, Y, 4, lin('#2a6a94'), lin('#5aa6c4')); } o.sp = 1; o.sh = 120; o.wet = 1; o.e = E(P.nCyan, 0.12); });
   m.cyl(16, 16, 0.9, 2, 6.4, o => { o.c = P.stein; }); m.cyl(16, 16, 2.4, 6.4, 7.2, o => { o.c = P.steinD; }, (o, X, Y) => { o.c = Math.hypot(X, Y) < 1.9 ? lin('#3a8ab0') : P.stein; o.sp = 0.9; });
@@ -2265,7 +2265,7 @@ def('farmshop', 3, 2, 100, (m, v) => {
   m.sign = { X: 19, Y: 8.3, Z: wh + 9, c: 'white' };
 });
 // ---------- Deko und Landschaft im 80er-Stil ----------
-def('tree', 1, 1, 70, (m, v) => { const t = pick(v, [[P.laub, P.laub2, P.laubH], [P.hecke, P.laub, P.laub2], [P.orange, P.senf, P.koralle], [P.rosaD, P.rosa, P.weiss]]); tree(m, 8, 8, [1, 0.86, 1.08, 0.92][v & 3], t[0], t[1], t[2], 591 + (v & 3), v & 4); });
+def('tree', 1, 1, 70, (m, v) => { const t = pick(v, [[P.laub, P.laub2, P.laubH], [P.hecke, P.laub, P.laub2], [P.orange, P.senf, lin('#f0c450')], [P.rosaD, P.rosa, P.weiss]]); tree(m, 8, 8, [1, 0.86, 1.08, 0.92][v & 3], t[0], t[1], t[2], 591 + (v & 3), v & 4); });
 def('bench', 1, 1, 40, (m, v) => { bench(m, 4.5, 6.5, 'x', pick(v, [P.zGruen, P.braun, P.rot, P.blau])); });
 def('phone', 1, 1, 60, (m, v) => {
   const c = pick(v, [P.gelb, P.rot, P.tuerkis, P.orange]);
