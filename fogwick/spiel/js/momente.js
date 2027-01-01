@@ -433,19 +433,22 @@ body.mo-foto #mo-fbar{display:flex}
     // Schneemänner
     const m = M();
     if (m) for (const s of m.sm) { const [sx, sy] = ts(s.x * 16 + 8, s.y * 16 + 8, 0), X = Math.round(sx - ox), Y = Math.round(sy - oy); if (!vis(X, Y, 40)) continue; const sz = (s.melt || 0) < 0.35 ? 1 : s.melt < 0.7 ? 0.6 : 0.3, P = A().tint(A().snowPatch(), lt), im = A().tint(A().snowman(s.v, sz), lt); x.globalAlpha = 1 - Math.max(0, (s.melt || 0) - 0.7) * 2; x.drawImage(P, X - 10, Y - 5); x.drawImage(im, X - 7, Y - 21); x.globalAlpha = 1; }
+    // 73-ENTE: Diese Ebene liegt über der Welt. Was vor der Ente steht (Baum, Haus, Schild), wird Punkt für Punkt wieder frei gemacht; gleiche Tiefen-Regel wie bei den Figuren.
+    const tief = window.VIEW && VIEW.foto && VIEW.foto.api, frei = (X0, Y0, w, h, D) => { if (!tief || !tief.DEP) return; const K = tief.KIND, P = tief.DEP, TW = tief.W; for (let j = Math.max(0, Y0); j < Math.min(VH, Y0 + h); j++) { let a = -1; for (let i = Math.max(0, X0), e = Math.min(VW, X0 + w); i <= e; i++) { const q = (j + oy) * TW + ox + i, zu = i < e && K[q] === 2 && P[q] > D + 3; if (zu) { if (a < 0) a = i; } else if (a >= 0) { x.clearRect(a, j, i - a, 1); a = -1; } } } };
     // Enten + Wellen + Küken
     const wc = dl.dark > 0.5 ? 'rgba(150,175,210,' : 'rgba(225,240,250,';
     const eisZu = window.BOOTE && BOOTE.eisQ > 0.35;   /* 31-BUG: zugefrorener See – keine Enten auf dem Eis */
     if (!eisZu) for (const d of ducks) {
       const [sx, sy] = ts(d.x, d.y, 0), X = Math.round(sx - ox), Y = Math.round(sy - oy); if (!vis(X, Y, 20)) continue;
       if (d.ring > 0) { const r = (1.2 - d.ring) * 7 + 2, a = d.ring / 1.2 * 0.6; x.strokeStyle = wc + a + ')'; x.lineWidth = 1; x.beginPath(); x.ellipse(X + 0.5, Y + 0.5, r, r / 2, 0, 0, Math.PI * 2); x.stroke(); }
-      if (d.st === 'dive') { if (KF > 1) { x.drawImage(A().tint(A().duckFein(d.sex === 'm' ? 'md' : 'fd', d.right), lt), X - 5, Y - 3, 11, 7); continue; } const im = A().tint(A().duck(d.sex === 'm' ? 'md' : 'fd', d.right), lt); x.drawImage(im, X - 5, Y - 3); continue; }
+      if (d.st === 'dive') { if (KF > 1) { x.drawImage(A().tint(A().duckFein(d.sex === 'm' ? 'md' : 'fd', d.right), lt), X - 5, Y - 3, 11, 7); frei(X - 11, Y - 6, 23, 13, d.x + d.y); continue; } const im = A().tint(A().duck(d.sex === 'm' ? 'md' : 'fd', d.right), lt); x.drawImage(im, X - 5, Y - 3); frei(X - 11, Y - 6, 23, 13, d.x + d.y); continue; }
       const bob = d.st === 'sleep' ? 0 : Math.round(Math.sin(d.ph * 2.2) * 0.5), kind = d.st === 'sleep' ? d.sex + 's' : d.sex, im = A().tint(A().duck(kind, d.right), lt);
       x.fillStyle = wc + '0.45)'; const wl = 2 + Math.round((Math.sin(tk * 3 + d.ph) + 1) * 1.5); x.fillRect(X - 5 - wl, Y + 2, 2, 1); x.fillRect(X + 4 + wl, Y + 2, 2, 1); x.fillStyle = wc + '0.28)'; x.fillRect(X - 6, Y + 3, 13, 1);
       if (KF > 1) x.drawImage(A().tint(A().duckFein(kind, d.right), lt), X - 5 + (d.peck > 0 ? (d.right ? 1 : -1) : 0), Y - 4 + bob + (d.peck > 0 ? 1 : 0), 11, 7); else
       x.drawImage(im, X - 5 + (d.peck > 0 ? (d.right ? 1 : -1) : 0), Y - 4 + bob + (d.peck > 0 ? 1 : 0));
       /* 45-NEBEL: die Ente schaut aus dem Bodennebel heraus, nur an der Wasserlinie zieht ein Hauch darüber */ if (window.G36 && G36.nebelBei) { const na = G36.nebelBei(X, Y + 2); if (na > 0.01 && G36.sw.css) { x.fillStyle = G36.sw.css; x.globalAlpha = Math.min(0.5, na * 1.6); x.fillRect(X - 6, Y + 2, 13, 2); x.globalAlpha = Math.min(0.3, na); x.fillRect(X - 4, Y + 1, 9, 1); x.globalAlpha = 1; } }
-      for (const k of d.kids) { const [kx, ky] = ts(k.x, k.y, 0), KX = Math.round(kx - ox), KY = Math.round(ky - oy); x.fillStyle = wc + '0.3)'; x.fillRect(KX - 2, KY + 2, 5, 1); if (KF > 1) x.drawImage(A().tint(A().duckFein('kuek', k.right), lt), KX - 2, KY - 2 + Math.round(Math.sin(tk * 4 + k.x) * 0.5), 4, 3); else x.drawImage(A().tint(A().duck('kuek', k.right), lt), KX - 2, KY - 2 + Math.round(Math.sin(tk * 4 + k.x) * 0.5)); }
+      frei(X - 11, Y - 6, 23, 13, d.x + d.y);
+      for (const k of d.kids) { const [kx, ky] = ts(k.x, k.y, 0), KX = Math.round(kx - ox), KY = Math.round(ky - oy); x.fillStyle = wc + '0.3)'; x.fillRect(KX - 2, KY + 2, 5, 1); if (KF > 1) x.drawImage(A().tint(A().duckFein('kuek', k.right), lt), KX - 2, KY - 2 + Math.round(Math.sin(tk * 4 + k.x) * 0.5), 4, 3); else x.drawImage(A().tint(A().duck('kuek', k.right), lt), KX - 2, KY - 2 + Math.round(Math.sin(tk * 4 + k.x) * 0.5)); frei(KX - 3, KY - 4, 7, 8, k.x + k.y); }
     }
     // Brotkrumen
     x.fillStyle = '#fff0c8'; for (const c of crumbs) { const q = Math.min(1, c.t / c.dur), wx = c.x0 + (c.x1 - c.x0) * q, wy = c.y0 + (c.y1 - c.y0) * q, z = c.t < c.dur ? 10 + Math.sin(q * Math.PI) * 10 - q * 10 : 0, [sx, sy] = ts(wx, wy, z); if (c.land > 0) { x.globalAlpha = Math.max(0, 1 - c.land / 1.6); } x.fillRect(Math.round(sx - ox), Math.round(sy - oy), 1, 1); x.globalAlpha = 1; }
