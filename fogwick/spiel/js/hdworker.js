@@ -24,6 +24,7 @@ if (/[?&]figw=1/.test(q)) {
 importScripts('world-art.js' + q, 'art-neu.js' + q, 'art-hd-a.js' + q, 'art-k2.js' + q, 'besonder-art.js' + q, 'art-hd-b.js' + q, 'art-hd-c.js' + q, 'art-hd-d.js' + q, 'flaechen-art.js' + q);
 try { importScripts('art-fein73.js' + q); } catch (e) { /* 73-FEIN: Postamt auch im Bau-Thread */ }
 try { importScripts('art-fein73b.js' + q); } catch (e) { /* 73-FEIN Paket 1: Apotheke, Pizzeria, Villa, Tierarzt, Blumenladen */ }
+try { importScripts('art-fein73c.js' + q); } catch (e) { /* 73-FEIN Paket 2: Platten, Computer, Comics, Friseur, Bücherei */ }
 try { importScripts('art-strassen.js' + q); } catch (e) { /* WEG: Schilder, Ampeln, Brücken, Autos auch im Bau-Thread */ }
 try { importScripts('art-wege32.js' + q); } catch (e) { /* 32-WEG: Allee-Bäumchen, Promenaden-Laterne auch im Bau-Thread */ }
 try { importScripts('art-zugang49.js' + q); } catch (e) { /* 49-FIRMA: Trittsteine zum Eingang */ }
