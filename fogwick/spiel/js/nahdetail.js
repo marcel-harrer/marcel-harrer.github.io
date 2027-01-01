@@ -137,6 +137,7 @@ function hiOf(sp, pri) {
 // Ohne Worker (alter Browser, Fehler) wie bisher hier im Hauptprogramm.
 let HWP = 0; const HW = window.ARTW && window.ARTW.ok ? window.ARTW : null;   // Bau-Thread aus render.js (window.ARTW)
 function modelDone(e, S) {
+  if (!S && e.weit !== 1) { e.weit = 1; try { S = A.modelK(e.k[0], e.k[1], e.k[2], K); } catch (er) { S = null; } }   /* 74-REST: Kennung, die nur das Hauptprogramm kennt (Viertel-Schilder, Ballsaal) – dann hier fein bauen statt das grobe Bild zu verdoppeln */
   if (!S) { try { e.hi = compactBase(A.model(e.k[0], e.k[1], e.k[2]), P.ESC); } catch (er) { HI.delete(e.key); return; } } else e.hi = S.kp ? { w: S.w, h: S.h, ax: S.ax, ay: S.ay, rgb: S.rgb, emi: S.emi || null, dep: S.dep, sh: S.sh } : compact(S, true, P.ESC);   /* 34-FEIN: K = 4 kommt schon fertig verpackt aus dem Thread */
   e.hi.e = e; ST.models++;
   const cap = K > 2 ? (coarse() ? 24 : 70) /* 47-NAH+: Handy-Speicher */ : coarse() ? 90 : 420; /* 34-HD */ if (!FO && HI.size > cap) { const old = [...HI.values()].filter(q => q.hi && q.last < frameNo - 600).sort((p, q) => p.last - q.last); for (let i = 0; i < old.length && HI.size > cap * 0.8; i++) { for (const sp of old[i].sps) HIW.delete(sp); HI.delete(old[i].key); } }   // lange nicht gebrauchte feine Modelle vergessen

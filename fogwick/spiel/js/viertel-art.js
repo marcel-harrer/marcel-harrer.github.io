@@ -28,6 +28,8 @@ function schrift(str) {
   // dir: +1 = Fläche fällt im Bild nach rechts ab, −1 = steigt an. Jeder Buchstabe steht aufrecht (Treppe je Buchstabe statt je Spalte – sonst zerfällt die Schrift)
   return { w: cols.length, at: (u, v, dir) => { const i = Math.floor(u); if (i < 0 || i >= cols.length) return false; const j = Math.floor(v - (dir || 0) * (u - mid[i]) / 2); return j >= 0 && j < 5 && !!(cols[i] >> j & 1); } };
 }
+/* 74-REST: fein (HD) mit runden Ecken: am Eck eines Buchstabens (eine waagrechte und eine senkrechte Nachbarzelle voll, die anderen zwei leer) fällt das äußere Viertel der Zelle weg */
+function tinte(t, u, v, fein) { if (!t.at(u, v, 0)) return false; if (!fein) return true; const a = Math.floor(u), b = Math.floor(v), l = t.at(a - 1, b, 0), r = t.at(a + 1, b, 0), d = t.at(a, b - 1, 0), h = t.at(a, b + 1, 0); return !(l !== r && d !== h && (u - a < 0.5) !== l && (v - b < 0.5) !== d); }
 const BREIT = 29, MAXL = 4;   // Schrift höchstens 29 Punkte breit (Tafel 31 = ein Feld im Bild), höchstens 4 Zeilen
 const TRENN = { ROSEWOOD: 4, PRIMROSE: 4, MOONLIGHT: 4, PROMENADE: 5, STARLIGHT: 4, FAIRGROUND: 4, IRONWORKS: 4, COPPERFIELD: 6, SMOKESTACK: 5, BRICKYARD: 5, STEAMGATE: 5, CLOCKTOWER: 5, MILLSTONE: 4, COGWHEEL: 3, HAYSTACK: 3, BARNYARD: 4, WHEATFIELD: 5, "SHOPKEEPER'S": 4, "MERCHANT'S": 3, BOULEVARD: 5, CAROUSEL: 5, HERITAGE: 4, DISTRICT: 3, SHOPKEEPERS: 4, MERCHANTS: 3 };
 const tw = z => schrift(z).w;
@@ -80,7 +82,7 @@ function schild(m, v, st) {
     const BW = 31, K = 0.7071;
     for (let u = 0; u <= BW - 0.5 + 1e-6; u += 0.5) { const s = u - (BW - 1) / 2, X = 8 + s / 2, Y = 8 - s / 2;
       for (let w = 0; w <= bh - 0.5 + 1e-6; w += 0.5) {
-        const o = m.reset(), rand = u < 1 || u >= BW - 1 || w < 1 || w >= bh - 1, band = Math.floor((w - 1) / 6), t = T[n - 1 - band], ink = !rand && !!t && t.at(u - Math.floor((BW - t.w) / 2), (w - 1) - band * 6 - 1, 0);
+        const o = m.reset(), rand = u < 1 || u >= BW - 1 || w < 1 || w >= bh - 1, band = Math.floor((w - 1) / 6), t = T[n - 1 - band], ink = !rand && !!t && tinte(t, u - Math.floor((BW - t.w) / 2), (w - 1) - band * 6 - 1, m.K > 1);
         if (!emaille) {   // rohe Bretter (eines je Zeile), Schrift von Hand in Cremeweiß, Farbtupfer der Viertel-Art an den Enden
           const row = Math.floor((w - 1) / 6), q = hash(Math.floor(u / 9 + row * 3), row, sd + 20); let c = mulc(mixc(HOLZ, HOLZ2, q), 0.9 + 0.18 * hash(Math.floor(u * 1.3), Math.floor(w * 0.8), sd + 21));
           if (!rand && (w - 1) % 6 < 0.5 && row > 0) c = mulc(HOLZD, 0.7); if (rand) c = u < 1 || u >= BW - 1 ? mulc(farbe, 1.05) : mulc(HOLZD, 0.95);
