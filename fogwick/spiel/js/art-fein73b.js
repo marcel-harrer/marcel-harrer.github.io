@@ -275,5 +275,5 @@ reg('florist', 2, 2, [54, 54, 54, 68], (m, v, lv) => {
   HECKE(m, 1, 0.75, 17, 2.25, 2.5); HECKE(m, 26, 0.75, 31, 2.25, 2.5); BIN(m, 26.5, 3.5, ac); for (let k = 0; k < 3; k++) CYL(m, 4 + k * 2.5, 4.5, 1, 0, 1.75, C.ton, P.erde);
   m.door = [[21.1, 22.1, 25.1, 25.1][lv - 1] / 16, 19 / 16]; m.sign = { X: xm, Y: y1, Z: 13, c: 'pink' };
 });
-Object.assign(S7, { MINI, TAFEL, GROSS, PROFIL, FALZ, ZIEGELM, BLUETE, EIMER, RAD });   /* für Paket 2 (art-fein73c.js) */
+Object.assign(S7, { MINI, TAFEL, GROSS, PROFIL, FALZ, ZIEGELM, BLUETE, EIMER, RAD, PALME, KATZE, LICHTER });   /* für Paket 2 (art-fein73c.js) */
 })();
