@@ -91,9 +91,9 @@ function herrichten() {
 function ruineFenster() {
   const U = T3.hotelUI, s = S(), see = !window.GEBIET || GEBIET.has('see'), zuWenig = s.gold < BAL.hotelReno;
   const h = '<h2>' + esc(tx(U.ruine)) + '</h2><div class="body"><p style="margin-right:48px">' + esc(tx(U.ruineD)) + '</p><p class="mut sm">' + esc(t('s_d_hotelruine')) + '</p>' + (see ? '' : '<p class="warn">' + esc(tx(U.see)) + '</p>') +
-    '<p class="mut sm">' + esc(tx(U.z13)) + '</p></div><div class="row"><button class="pri" id="k3reno"' + (see && !zuWenig ? '' : ' disabled') + '>' + esc(tx(U.herrichten).replace('{g}', fmt(BAL.hotelReno))) + '</button></div>';
+    '<p class="mut sm">' + esc(tx(U.z13)) + '</p></div><div class="row"><button class="pri" id="k3reno"' + (!see || !zuWenig ? '' : ' disabled') + '>' + esc(see ? tx(U.herrichten).replace('{g}', fmt(BAL.hotelReno)) : tx(U.seeKauf)) + '</button></div>';
   ui._sheet('k3hotel', h, null, 'kfit kfirma');
-  const bt = document.getElementById('k3reno'); if (bt) bt.onclick = () => { herrichten(); };
+  const bt = document.getElementById('k3reno'); if (bt) bt.onclick = () => { if (see) { herrichten(); return; } ui.close(); setTimeout(() => { try { GEBIET.offer('see'); } catch (e) { /* egal */ } }, 60); };   /* 72-KLEIN: ohne Seeufer führt der Knopf zur Kaufkarte */
 }
 // Altstand: Seeufer verbaut → Brief von Rosie + Platz frei wählbar (gratis)
 function sternNoetig() {

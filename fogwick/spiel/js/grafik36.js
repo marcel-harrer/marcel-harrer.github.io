@@ -512,8 +512,9 @@ G36.glitz = function (wx, wy, Tm) { if (wy & 1) return 0; const g = ih(wx >> 5, 
   const u = wx + ((wy * 7) % 13), seg = (u / 7) | 0; if (u - seg * 7 > 3 + (wy & 2)) return 0; const h = ih(seg, wy); if ((h & 255) > 44) return 0;
   const t = ((Tm * 0.35 + ((h >>> 8) & 255) * 0.03) | 0) & 3; if (t > 1) return 0; return ((h >>> 16) & 255) < 14 && t === 0 ? 2 : 1; };
 // Nebel-Durchgang (render.js fogPass): Faktor für den alten, weichen Nebel
-G36.dunstK = () => (SW.an ? 0 : 1);   // der alte weiche Dunst entfällt, solange der neue Bodennebel läuft (Nebelmaschinen, Rauch und Sperr-Nebel bleiben)
-Object.defineProperty(G36, 'nebelAktiv', { get: () => !!SW.an });   // momente.js: alte Morgen-Schwaden aus, solange der neue Bodennebel läuft
+const nebelAus = () => !!(window.GQ && GQ.nebelAus);   /* 72-KLEIN: „Bodennebel aus“ holt den alten Dunst nicht zurück; nur die Stufe „niedrig“ von selbst behält ihn als einfachen Ersatz */
+G36.dunstK = () => (SW.an || nebelAus() ? 0 : 1);   // der alte weiche Dunst entfällt, solange der neue Bodennebel läuft (Nebelmaschinen, Rauch und Sperr-Nebel bleiben)
+Object.defineProperty(G36, 'nebelAktiv', { get: () => !!SW.an || nebelAus() });   // momente.js: alte Morgen-Schwaden aus, solange der neue Bodennebel läuft
 G36.weltAn = () => !!G36.teile.rauch;
 
 

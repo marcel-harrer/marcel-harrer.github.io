@@ -101,8 +101,11 @@ function leitung(code, ich) {
 // ==================== 4. Abbild und Änderungen ====================
 let H = null;   // Zugang zu sim.js (Haken dort): schritt, natur, flNeu
 const O = {};   // ursprüngliche Bau-Befehle
-const FELD = ['t', 'x', 'y', 'v', 'lv', 'r', 'q', 'skin', 'closed', 'betrieb', 'ohneWeg', 'keinWeg', 'eigName', 'nat', 'eigen', 'paechter', 'chefK', 'garden', 'built', 'gOpen', 'schild', 'staff', 'firma', 'pl', 'pn' /* 71-ERTRAG: Pachthöhe und Preis-Marke, damit der Gast dieselben Zahlen zeigt */], NPRUEF = 14;   // die ersten 14 zählen für die Prüfsumme
-const bauBild = b => { const o = { id: b.id }; for (const f of FELD) if (b[f] !== undefined) o[f] = f === 'firma' && b.firma ? { name: b.firma.name, lv: b.firma.lv, kind: b.firma.kind, owner: b.firma.owner } : b[f]; return rein(o); };
+const FELD = ['t', 'x', 'y', 'v', 'lv', 'r', 'q', 'skin', 'closed', 'betrieb', 'ohneWeg', 'keinWeg', 'eigName', 'nat', 'eigen', 'paechter', 'chefK', 'garden', 'built', 'gOpen', 'schild', 'staff', 'firma', 'pl', 'pn' /* 71-ERTRAG: Pachthöhe und Preis-Marke, damit der Gast dieselben Zahlen zeigt */, 'zi' /* 72-KLEIN: Einnahmen und Unterhalt je Tag, siehe ziVon */], NPRUEF = 14;   // die ersten 14 zählen für die Prüfsumme
+// 72-KLEIN: Der Gast bucht nicht. Er bekommt die Tageszahl jedes Gebäudes vom Gastgeber: gerundet, höchstens alle 4 s und nur bei mehr als 4 % Unterschied (spart Nachrichten). Steht nie im Spielstand.
+const ziM = new Map(); function ziVon(b) { if (GAST) return b.zi; const t = jetzt(); let m = ziM.get(b.id); if (m && t - m.t < 4000) return m.v; const r = SIM.bRate(b.id), g = v => Math.round(v * 10) / 10, nah = (a, c) => Math.abs(a - c) <= Math.max(0.2, Math.abs(c) * 0.04);
+  if (!m) ziM.set(b.id, m = { v: undefined }); m.t = t; if (r && !(m.v && nah(r[0], m.v[0]) && nah(r[1], m.v[1]))) m.v = [g(r[0]), g(r[1])]; return m.v; }
+const bauBild = b => { const o = { id: b.id }; for (const f of FELD) if (f === 'zi') { const z = ziVon(b); if (z) o.zi = z; } else if (b[f] !== undefined) o[f] = f === 'firma' && b.firma ? { name: b.firma.name, lv: b.firma.lv, kind: b.firma.kind, owner: b.firma.owner } : b[f]; return rein(o); };
 const sigB = b => { const z = [b.id]; for (let i = 0; i < NPRUEF; i++) { const v = b[FELD[i]]; z.push(v === undefined ? '' : typeof v === 'string' ? text(v, 300) : v); } return JSON.stringify(z); };
 const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return ((a ^ b >>> 15) >>> 0).toString(36) + ((b ^ a >>> 13) >>> 0).toString(36); };
 const gelaende = () => { const t = SIM.terrain; let s = ''; for (let i = 0; i < t.length; i++) s += String.fromCharCode(48 + t[i]); return s; };
@@ -115,7 +118,7 @@ const persSig = p => [p.home || 0, p.unit || 0, p.job || 0, p.pacht || 0].join('
 const persBild = p => { const o = {}; for (const k in p) if (k[0] !== '_' && !['mod', 'path', 'mem', 'knows', 'visits', 'why', 'rel', 'idle'].includes(k)) o[k] = p[k]; o.rel = {}; return rein(o); };
 
 // ---------- Gastgeber: was hat sich seit der letzten Nachricht geändert? ----------
-let alt = null; const rohB = b => { let s = ''; for (const f of FELD) { const v = b[f]; s += v === undefined ? '|' : (v && typeof v === 'object' ? [v.name, v.lv, v.kind, v.owner] : v) + '|'; } return s; };   // schneller Vorvergleich: das volle Abbild nur, wenn sich etwas geändert hat
+let alt = null; const rohB = b => { let s = ''; for (const f of FELD) { const v = f === 'zi' ? (ziVon(b) || []).join() : b[f]; s += v === undefined ? '|' : (v && typeof v === 'object' ? [v.name, v.lv, v.kind, v.owner] : v) + '|'; } return s; };   // schneller Vorvergleich: das volle Abbild nur, wenn sich etwas geändert hat
 function merken() { alt = { b: new Map(SIM.S.b.map(b => [b.id, JSON.stringify(bauBild(b))])), ter: gelaende(), wa: Object.assign({}, SIM.S.wegA), fl: flText().sig, cut: new Set(Object.keys(SIM.S.cut || {})), p: new Map(SIM.S.people.map(p => [p.id, persSig(p)])), tv: SIM.terVer, ov: SIM.occVer, r: new Map(SIM.S.b.map(b => [b.id, rohB(b)])) }; }
 function aenderungen() {
   const S = SIM.S, d = {}, bs = [], da = new Set(); for (const b of S.b) { da.add(b.id); const rb = rohB(b); if (alt.r.get(b.id) === rb) continue; alt.r.set(b.id, rb); const o = bauBild(b), j = JSON.stringify(o); if (alt.b.get(b.id) !== j) { alt.b.set(b.id, j); bs.push(o); } } if (bs.length) d.b = bs;

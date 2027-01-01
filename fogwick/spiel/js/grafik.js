@@ -145,7 +145,7 @@
   const nebelAn = () => (opt.nebel === 'aus' ? false : opt.nebel === 'an' ? true : level() !== 'low');
   const glanzAn = () => (opt.glanz ? opt.glanz === 'an' : MENUE ? gk() === '2' : !!(t36 && t36.glanz));
   function optApply() {
-    const N = window.NAH, T = window.G36 && G36.teile; GQ.hd = opt.hd; GQ.nebel = nebelAn();
+    const N = window.NAH, T = window.G36 && G36.teile; GQ.hd = opt.hd; GQ.nebel = nebelAn(); GQ.nebelAus = opt.nebel === 'aus';   /* 72-KLEIN: selbst abgeschaltet → auch kein alter Dunst */
     if (N) { const aus = opt.hd === 'aus'; if (N.off !== aus) N.off = aus; }
     if (T) { if (!t36) t36 = { nebel: T.nebel, glanz: T.glanz }; if (t36.nebel) T.nebel = GQ.nebel ? 1 : 0; if (kannGlanz()) { const m = t36.glanz ? '2' : '1'; if (gk() !== m) try { localStorage.setItem(GKEY, m); } catch (e) { /* egal */ } GQ.glanz = glanzAn(); T.glanz = GQ.glanz ? 1 : 0; } }
   }

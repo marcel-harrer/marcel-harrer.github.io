@@ -343,7 +343,7 @@ window.K3TXT = {
   // Hotel-Fenster
   hotelUI: {
     ruine: L('Ruine des Grand Hotels', 'Ruin of the Grand Hotel'), ruineD: L('Die Mauern sind gut. Das Dach hat Ansichten.', 'The walls are sound. The roof has opinions.'),
-    herrichten: L('Herrichten ({g} G)', 'Restore ({g} G)'), see: L('Erst das Seeufer kaufen.', 'Buy the lakeshore first.'), setzen: L('Platz für das Grand wählen (gratis)', 'Choose a spot for the Grand (free)'),
+    herrichten: L('Herrichten ({g} G)', 'Restore ({g} G)'), see: L('Erst das Seeufer kaufen.', 'Buy the lakeshore first.'), seeKauf: L('Seeufer ansehen', 'View the lakeshore'), setzen: L('Platz für das Grand wählen (gratis)', 'Choose a spot for the Grand (free)'),
     zimmer: L('{b} von {z} Zimmern belegt', '{b} of {z} rooms taken'),
     z13: L('Zimmer 13: wird nie vergeben', 'Room 13: never let'), z13Vorhang: L('Zimmer 13: Der Vorhang hat sich bewegt.', 'Room 13: the curtain moved.'), z13Wilma: L('Zimmer 13: Miss Wilma', 'Room 13: Miss Wilma'), z12: L('Zimmer 12: N. Ashby', 'Room 12: N. Ashby'),
     fluegel: [L('Haupthaus', 'Main house'), L('Ostflügel', 'East wing'), L('Ballsaal', 'Ballroom'), L('Alle Flügel offen', 'Every wing open')],

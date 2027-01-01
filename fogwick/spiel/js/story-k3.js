@@ -313,6 +313,7 @@ function orte(q) {
   if (id === 'werktor') { const p = schild('werk'); add('werk', p, () => { camTo(p); try { GEBIET.offer && GEBIET.offer('werk'); } catch (e) { /* egal */ } }); }
   if (id === 'motel') addB('motel', bOfT('motel'));
   if (id === 'hotel') { const b = bOfT('hotel') || bOfT('hotelruine'); if (b) addB('hotel', b); else if (window.K3BAU && K3BAU.sternOffen && K3BAU.sternOffen()) { const r = bOfT('rathaus'); add('hotel', r ? bCenter(r) : [21 * 16, 15 * 16], () => K3BAU.platzWaehlen()); }   // TEST27: Bau-Stern → Knopf öffnet die Platzwahl
+    else if (window.GEBIET && GEBIET.offer && areaDa('see') && !GEBIET.has('see')) { const p = ort('hotel') || schild('see'); add('hotel', p, () => { camTo(p); setTimeout(() => { try { GEBIET.offer('see'); } catch (e) { /* egal */ } }, 80); }); }   /* 72-KLEIN: Seeufer fehlt noch → gleich die Kaufkarte */
     else { const p = ort('hotel'); add('hotel', p, () => { camTo(p); setTimeout(() => { try { window.K3WELT && K3WELT.tap('hotel'); } catch (e) { /* egal */ } }, 80); }); } }   // HOTFIX-HOTEL: Ziel-Zeichen liegt auf der Ruine → öffnet jetzt das Ruinen-Fenster (vorher nur Kamera, Tipp „verschluckt“)
   if (id === 'nell' && stufeOk(5)) addB('hotel', bOfT('hotel'));
   if (id === 'mittelstadt' && NEED.lvl('hotel', 2)[0] < 1) addB('hotel', bOfT('hotel'));   /* 35-KAP */
