@@ -300,6 +300,8 @@ button.ember,.ktaste{position:relative}button.ember.abs{position:absolute}
 .zettel .stufe{position:absolute;right:4px;top:-9px;display:flex}.stufe i{width:36px;height:36px;margin-left:-9px;background:var(--k-schaedel) center/contain no-repeat}
 .ctkopf{display:flex;align-items:baseline;gap:9px;font:700 15px/18px var(--font-body);color:#5b4024}.ctkopf em{font:700 17px/18px var(--font-serif);color:#3f5a2a}.ctkopf.s2 em{color:#8a5210}.ctkopf.s3 em{color:#8f1a14}.perg.gross .ctkopf{justify-content:center;margin-bottom:4px}
 .perg.gross .ktaten{flex-wrap:wrap}.perg.gross .ktaten .ember{flex:1 1 100%;max-width:none}
+.tkarte{padding:16px 18px 14px;display:flex;flex-direction:column;gap:5px;min-height:170px}.tkzeile{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.tkzeile b{font:700 19px/23px var(--font-serif);color:var(--gold);text-wrap:balance}.tkzeile em{flex:none;font:700 16px/23px var(--font-serif);color:var(--ember)}
+.tkarte p{font:500 16.5px/20px var(--font-body);color:#e9dfc6;text-wrap:pretty}.tkarte p.tkgrund{color:#f0a08c}.tkfuss{display:flex;gap:8px;margin-top:auto;padding-top:6px}.tkfuss button{height:58px;font-size:21px}.tkfuss button:first-child{flex:none;width:62px}.tkfuss button:last-child{flex:1}
 .zettel .stand{font:700 16px/20px var(--font-body);color:var(--rost);margin-left:auto}
 .zettel:active:not(:disabled){transform:translateY(2px) rotate(var(--dreh,0))!important}
 .breiter{position:absolute;left:14px;top:70px;width:362px;padding:0}.breiter button{flex:1 1 0;min-width:0}
@@ -6674,6 +6676,10 @@ Renown {n} · drag to explore|Ruhm {n} · ziehen zum Ansehen
 COST {n}|KOSTEN {n}
 LEARNED|GELERNT
 LEARN|LERNEN
+This oath is still being forged. It comes with an update. Your points stay yours.|Dieser Eid wird noch geschmiedet und kommt mit einem Update. Deine Punkte bleiben dir.
+First learn: {a}|Lerne zuerst: {a}
+You need {n}, you have {m}. Win levels to earn more.|Du brauchst {n}, du hast {m}. Gewinne Level für mehr Punkte.
+Cost: {n}|Kosten: {n}
 LOCKED – needs {n} Oath Point|GESPERRT – braucht {n} Eidpunkt
 Oath Points|Eidpunkte
 1 Oath Point|1 Eidpunkt
@@ -13870,20 +13876,26 @@ function uiTreeRefresh(){
   q.b.className='node '+q.n.kind+' '+st+(t.sel===q.n.id?' sel':'');q.b.dataset.state=st;
  }
  uiTreeLinks(h);
- const card=byId('treeCard'),n=list.find(x=>x.id===t.sel);card.textContent='';
+ const card=byId('treeCard'),n=list.find(x=>x.id===t.sel);card.textContent='';card.style.cssText='left:12px;width:366px;'+(n?'bottom:10px;top:auto;height:auto;min-height:170px':'top:664px;height:170px');
  if(!n){
   uiTxt(card,'OATH TREE',20,18,326,'title cen','font-size:20px;color:var(--gold)');
   uiTxt(card,h.pts>0?'Tap a sign with a burning rim.':'Win levels to earn Oath Points.',20,46,326,'cen','font-size:17px;line-height:21px');
   uiBtn(card,'BACK',16,90,150,62,'',()=>uiGo('keep')).id='bBack';const m=uiBtn(card,'MASTERY',176,90,174,62,CFG.mast[hero]&&mastFrei(h)?'ember':'',()=>uiGo('mast'));m.id='bMast';m.style.fontSize='15px';if(CFG.mast[hero]&&mastFrei(h))uiDot(card,340,86);return;
  }
- uiTxt(card,n.name,22,16,232,'title','font-size:19px;line-height:22px;color:var(--gold)');
- uiTxt(card,'COST '+n.cost,258,18,86,'title','text-align:right;color:var(--ember)');
- uiTxt(card,n.text,22,42,322,'','font-size:16px;line-height:20px');
- const x=uiBtn(card,'✕',18,90,64,64,'',()=>{t.sel=null;uiTreeRefresh();});x.id='bCardX';x.setAttribute('aria-label','Close');
- const st=uiNodeState(n,h),miss=(n.req||[]).filter(r=>!h.sk.includes(r)).map(r=>{const m=list.find(q=>q.id===r);return m?m.name:r;});
- const label=st==='got'?'LEARNED':st==='can'?'LEARN':miss.length?'LOCKED – needs '+miss.join(' + '):'LOCKED – needs '+n.cost+' Oath Point'+(n.cost>1?'s':'');
- const b=uiBtn(card,label,90,90,258,64,st==='can'?'ember':st==='got'?'gold':'',()=>uiLearn(n));
- b.id='bLearn';b.disabled=st!=='can';b.style.fontSize=st==='lock'?'13px':'22px';
+ /* Karte waechst mit dem Text; sagt immer den wahren Grund, warum etwas nicht geht (Marcel 02.01. 05:31) */
+ const st=uiNodeState(n,h),grund=st==='lock'?treeGrund(n,h,list):'',o=uiEl('div','tkarte',card),z=uiEl('div','tkzeile',o);
+ uiEl('b','',z,n.name);if(st!=='got')uiEl('em','',z).textContent=T('Cost: {n}',{n:n.cost});
+ uiEl('p','',o,n.text);if(grund){const g=uiEl('p','tkgrund',o);g.id='tGrund';g.textContent=grund;}
+ const r=uiEl('div','tkfuss',o),x=uiEl('button','',r);x.textContent='\u2715';x.id='bCardX';x.setAttribute('aria-label','Close');x.addEventListener('click',()=>{snd('ui');t.sel=null;uiTreeRefresh();});
+ const b=uiEl('button',st==='can'?'ember':st==='got'?'gold':'',r,st==='got'?'LEARNED':st==='can'?'LEARN':'LOCKED');b.id='bLearn';b.disabled=st!=='can';b.addEventListener('click',()=>{if(!uiLocked())uiLearn(n);});
+}
+/* der erste echte Grund, in der Reihenfolge, in der man ihn beheben kann */
+function treeGrund(n,h,list){
+ if(n.later)return T('This oath is still being forged. It comes with an update. Your points stay yours.');
+ if(n.need&&!(h.unl||[]).includes(n.need))return T('Opens after level {a}',{a:lvNr({world2:'1.5',world3:'2.5'}[n.need]||'1.5')})+'.';
+ const miss=(n.req||[]).filter(r=>!h.sk.includes(r)).map(r=>{const m=list.find(q=>q.id===r);return m?T(m.name):r;});
+ if(miss.length)return T('First learn: {a}',{a:miss.join(' + ')});
+ return T('You need {n}, you have {m}. Win levels to earn more.',{n:n.cost,m:h.pts});
 }
 function uiLearn(n){
  const h=SAVE.heroes[UI_TREE.hero];if(uiNodeState(n,h)!=='can')return;
