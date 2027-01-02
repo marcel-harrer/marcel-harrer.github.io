@@ -84,8 +84,12 @@
 "kb": 126
 },
 "brust_ansel": {
-"datei": "atlas/brust_ansel.e7009076.webp",
-"kb": 41
+"datei": "atlas/brust_ansel.83237013.webp",
+"kb": 208
+},
+"brust_brannoch": {
+"datei": "atlas/brust_brannoch.9fa51e04.webp",
+"kb": 211
 },
 "brust_edda": {
 "datei": "atlas/brust_edda.8a35274d.webp",
@@ -96,24 +100,16 @@
 "kb": 237
 },
 "brust_garrick": {
-"datei": "atlas/brust_garrick.c293f165.webp",
-"kb": 64
+"datei": "atlas/brust_garrick.1f3a0cf4.webp",
+"kb": 220
 },
 "brust_hesk": {
-"datei": "atlas/brust_hesk.d9b3e6aa.webp",
-"kb": 73
-},
-"brust_hesk_rede": {
-"datei": "atlas/brust_hesk_rede.f630d09d.webp",
-"kb": 74
+"datei": "atlas/brust_hesk.4c4bcfe8.webp",
+"kb": 183
 },
 "brust_hob": {
-"datei": "atlas/brust_hob.0a612184.webp",
-"kb": 81
-},
-"brust_hob_rede": {
-"datei": "atlas/brust_hob_rede.4e038ecb.webp",
-"kb": 81
+"datei": "atlas/brust_hob.ce27f33f.webp",
+"kb": 158
 },
 "brust_ilwen": {
 "datei": "atlas/brust_ilwen.7bc481d9.webp",
@@ -124,8 +120,8 @@
 "kb": 160
 },
 "brust_jory": {
-"datei": "atlas/brust_jory.6e33ad66.webp",
-"kb": 90
+"datei": "atlas/brust_jory.68ff2356.webp",
+"kb": 223
 },
 "brust_maren": {
 "datei": "atlas/brust_maren.450c97e0.webp",
@@ -152,8 +148,8 @@
 "kb": 205
 },
 "brust_pell": {
-"datei": "atlas/brust_pell.753c6fac.webp",
-"kb": 47
+"datei": "atlas/brust_pell.15c74a8b.webp",
+"kb": 192
 },
 "brust_pip": {
 "datei": "atlas/brust_pip.f6cc1c7b.webp",
@@ -172,8 +168,8 @@
 "kb": 161
 },
 "brust_zoellner": {
-"datei": "atlas/brust_zoellner.3ed73aad.webp",
-"kb": 95
+"datei": "atlas/brust_zoellner.1123201c.webp",
+"kb": 164
 },
 "crypt": {
 "datei": "music/crypt.8da0266b.mp3",
@@ -211,6 +207,10 @@
 "datei": "atlas/gegner_butcher.ec6c2607.webp",
 "kb": 414
 },
+"gegner_candle": {
+"datei": "atlas/gegner_candle.a5f4d48a.webp",
+"kb": 436
+},
 "gegner_cannonball": {
 "datei": "atlas/gegner_cannonball.9891f3cd.webp",
 "kb": 318
@@ -226,6 +226,10 @@
 "gegner_foreman": {
 "datei": "atlas/gegner_foreman.9539b22b.webp",
 "kb": 400
+},
+"gegner_forester": {
+"datei": "atlas/gegner_forester.1955174b.webp",
+"kb": 1021
 },
 "gegner_gawker": {
 "datei": "atlas/gegner_gawker.43c68b54.webp",
@@ -258,6 +262,10 @@
 "gegner_hollow": {
 "datei": "atlas/gegner_hollow.7db02e38.webp",
 "kb": 313
+},
+"gegner_hornblower": {
+"datei": "atlas/gegner_hornblower.dbb5b3c3.webp",
+"kb": 749
 },
 "gegner_horse": {
 "datei": "atlas/gegner_horse.710292c6.webp",
@@ -871,6 +879,22 @@
 "datei": "atlas/land_h.9ce7edfb.webp",
 "kb": 571
 },
+"land_i": {
+"datei": "atlas/land_i.57e0d93b.webp",
+"kb": 567
+},
+"land_iboden": {
+"datei": "atlas/land_iboden.c4802d43.webp",
+"kb": 354
+},
+"land_iplan": {
+"datei": "atlas/land_iplan.d4f2edc5.webp",
+"kb": 50
+},
+"land_j": {
+"datei": "atlas/land_j.ddfa0d25.webp",
+"kb": 519
+},
 "land_m": {
 "datei": "atlas/land_m.99662d65.webp",
 "kb": 731
@@ -904,8 +928,8 @@
 "kb": 784
 },
 "mark_leute": {
-"datei": "atlas/mark_leute.ed383a9b.webp",
-"kb": 91
+"datei": "atlas/mark_leute.d214aac2.webp",
+"kb": 115
 },
 "menu_baum": {
 "datei": "atlas/menu_baum.80d24dd2.webp",
@@ -1271,6 +1295,10 @@
 "datei": "atlas/menu_platte.255cc9cd.webp",
 "kb": 70
 },
+"menu_rolle": {
+"datei": "atlas/menu_rolle.ba33263f.webp",
+"kb": 149
+},
 "menu_rund": {
 "datei": "atlas/menu_rund.5f39560b.webp",
 "kb": 14
@@ -1282,6 +1310,10 @@
 "menu_schloss": {
 "datei": "atlas/menu_schloss.d9c8fa57.webp",
 "kb": 16
+},
+"menu_schriftrolle": {
+"datei": "atlas/menu_schriftrolle.6ae609dc.webp",
+"kb": 14
 },
 "menu_siegel": {
 "datei": "atlas/menu_siegel.668ae258.webp",
