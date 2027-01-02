@@ -300,6 +300,9 @@ button.ember,.ktaste{position:relative}button.ember.abs{position:absolute}
 .zettel .stufe{position:absolute;right:4px;top:-9px;display:flex}.stufe i{width:36px;height:36px;margin-left:-9px;background:var(--k-schaedel) center/contain no-repeat}
 .ctkopf{display:flex;align-items:baseline;gap:9px;font:700 15px/18px var(--font-body);color:#5b4024}.ctkopf em{font:700 17px/18px var(--font-serif);color:#3f5a2a}.ctkopf.s2 em{color:#8a5210}.ctkopf.s3 em{color:#8f1a14}.perg.gross .ctkopf{justify-content:center;margin-bottom:4px}
 .perg.gross .ktaten{flex-wrap:wrap}.perg.gross .ktaten .ember{flex:1 1 100%;max-width:none}
+.zettel.reif::after{filter:brightness(1.16) saturate(1.25) drop-shadow(0 0 7px #ffb43c) drop-shadow(0 0 16px rgba(255,140,30,.85));animation:reif 1.5s ease-in-out infinite alternate}@keyframes reif{from{opacity:.86}to{opacity:1}}
+.zettel .fertig{position:absolute;right:20px;top:25px;transform:rotate(-5deg);padding:0 9px 1px;border:2.5px solid #9c1b14;border-radius:4px;font:400 21px/23px var(--font-title);letter-spacing:.5px;text-transform:none;color:#9c1b14;opacity:.9;mix-blend-mode:multiply}
+.zettel .holen{position:absolute;right:12px;bottom:11px;height:50px;min-width:112px;padding:0 12px;display:flex;align-items:center;justify-content:center;border:2px solid transparent;border-image:var(--k-kn-glut) 60 fill/16px/3px round;font:700 17px/1 var(--font-serif);letter-spacing:1px;text-transform:uppercase;color:#fff0c8;text-shadow:0 1px 0 #0b0809}.zettel.reif .lohn{max-width:185px}
 .tkarte{padding:16px 18px 14px;display:flex;flex-direction:column;gap:5px;min-height:170px}.tkzeile{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.tkzeile b{font:700 19px/23px var(--font-serif);color:var(--gold);text-wrap:balance}.tkzeile em{flex:none;font:700 16px/23px var(--font-serif);color:var(--ember)}
 .tkarte p{font:500 16.5px/20px var(--font-body);color:#e9dfc6;text-wrap:pretty}.tkarte p.tkgrund{color:#f0a08c}.tkfuss{display:flex;gap:8px;margin-top:auto;padding-top:6px}.tkfuss button{height:58px;font-size:21px}.tkfuss button:first-child{flex:none;width:62px}.tkfuss button:last-child{flex:1}
 .zettel .stand{font:700 16px/20px var(--font-body);color:var(--rost);margin-left:auto}
@@ -6677,6 +6680,7 @@ COST {n}|KOSTEN {n}
 LEARNED|GELERNT
 LEARN|LERNEN
 This oath is still being forged. It comes with an update. Your points stay yours.|Dieser Eid wird noch geschmiedet und kommt mit einem Update. Deine Punkte bleiben dir.
+Reward claimed|Lohn abgeholt
 First learn: {a}|Lerne zuerst: {a}
 You need {n}, you have {m}. Win levels to earn more.|Du brauchst {n}, du hast {m}. Gewinne Level für mehr Punkte.
 Cost: {n}|Kosten: {n}
@@ -6832,7 +6836,7 @@ One more Yoke hunts {wo}. Clear a level and kill them all.|Ein Joch mehr jagt {w
 Two more Yokes hunt {wo}. Clear a level and kill them all.|Zwei weitere Joche jagen {wo}. Schaff ein Level und töte alle.
 One more Horse dances {wo}. Clear a level and kill them all.|Ein Gauklerpferd mehr tanzt {wo}. Schaff ein Level und töte alle.
 Two more Horses dance {wo}. Clear a level and kill them all.|Zwei weitere Gauklerpferde tanzen {wo}. Schaff ein Level und töte alle.
-Bone Tax|Knochenzoll
+Bone Tax|Blutzoll
 Break 75 Rattlers.|Zerschlag 75 Klapperer.
 Snuff the Fuses|Lunten löschen
 Kill 20 Powder Imps before they blow.|Töte 20 Pulverkobolde, bevor sie knallen.
@@ -13679,7 +13683,7 @@ function uiDorfMarks(){
   let m=byId('mk_'+id);if(!kind){if(m)m.remove();return;}
   if(!m){m=uiEl('div','abs',box);m.id='mk_'+id;}
   if(m.dataset.k!==kind){m.dataset.k=kind;const b=kind==='star'?30:kind==='flame'?22:40,h=kind==='flame'?28:b*168/132;m.style.cssText='width:'+b+'px;height:'+h+'px;margin:'+-h+'px 0 0 '+-b/2+'px;pointer-events:none;transform-origin:50% 100%';m.innerHTML=kind==='flame'?DORF_FLAMME:'<img alt="" style="width:100%;height:100%;display:block" src="'+dorfZeichen(kind)+'">';}
-  const p=uiDorf.project(x,y,z);m.style.left=p.x+'px';m.style.top=p.y+'px';m.style.transform=kind==='flame'?'':'translateY('+(-3-3*Math.sin(uiT*3+x)).toFixed(1)+'px)';
+  const p=uiDorf.project(x,y,z);m.style.left=p.x+'px';m.style.top=p.y+'px';m.style.transform=kind==='flame'?'':'translateY('+(-3-3*Math.sin(uiT*3+x)).toFixed(1)+'px)'+(id==='ort_contracts'&&news.contracts?' scale('+(1.3+.14*Math.sin(uiT*6)).toFixed(3)+')':'');
   m.style.display=p.y>190&&p.y<830&&p.x>-20&&p.x<410?'':'none';
  };
  for(const f of v)setz(f.id,ziel===f.id?'gold':SAVE.help.includes(f.id)?'flame':st[f.id]&&(st[f.id].trust>st[f.id].greet||st[f.id].talk>st[f.id].said)?'blue':'',f.x,f.height+.1,f.z);
@@ -13984,15 +13988,21 @@ function ctScreen(ui){
  /* drei Zettel untereinander; schief, aber ohne Ueberdecken */
  const platz=[[18,42,336,158,-1.3],[24,222,334,158,1],[15,402,338,200,-.7]];
  ctBoard(SAVE).forEach((e,i)=>{
-  const d=ctDef(e.id),st=ctStatus(SAVE,d.id),[x,y,w,h,a]=platz[i],z=uiEl('button','zettel quer'+(st==='open'?'':' laeuft'),b);uiPos(z,x,y,w,h);z.style.setProperty('--dreh',a+'deg');z.style.transform='rotate('+a+'deg)';z.id='ct_'+d.id;
+  const d=ctDef(e.id),st=ctStatus(SAVE,d.id),[x,y,w,h,a]=platz[i],z=uiEl('button','zettel quer'+(st==='open'?'':' laeuft')+(st==='ready'?' reif':''),b);uiPos(z,x,y,w,h);z.style.setProperty('--dreh',a+'deg');z.style.transform='rotate('+a+'deg)';z.id='ct_'+d.id;
   ctKopf(z,d);uiEl('b','',z,d.title);uiEl('p','',z,d.text);
-  const l=ctLohnZeile(z,d);if(st!=='open')uiEl('span','stand',l,st==='ready'?'DONE':ctProgress(SAVE,d.id)+' / '+d.goal);
-  z.addEventListener('click',()=>{snd('ui');ctKarte(d,e.stufe);});
+  const l=ctLohnZeile(z,d);if(st==='active')uiEl('span','stand',l,ctProgress(SAVE,d.id)+' / '+d.goal);if(st==='ready'){uiEl('span','fertig',z,'DONE');uiEl('span','holen',z,'CLAIM');}
+  z.addEventListener('click',()=>{if(st==='ready'){if(!uiLocked())ctHol(d);return;}snd('ui');ctKarte(d,e.stufe);});
  });
  if(!b.firstChild){const k=uiEl('div','perg gross',b);k.style.cssText='position:absolute;left:32px;top:230px;width:310px;min-height:0';uiEl('h2','',k,'No notes yet');uiEl('p','',k,'Clear Level 1 first. Then the first jobs are nailed up here.');return;}
  uiTxt(s,'Tap a note to read it.',0,790,390,'cen','font:italic 500 19px/24px var(--font-serif);color:var(--dim)');
 }
 const planMeldung=id=>kitBanner(id?'New blueprint':'All weapons known',id?T('Torv can now build: {a}',{a:T(CFG.weapons[id].name)}):'Torv gives you 8 Oath Steel instead.');
+/* fertigen Auftrag abholen: Lohn zeigen, neuer Zettel haengt sofort */
+function ctHol(d){
+ const L=ctClaim(SAVE,d.id);if(!L)return;uiLockAt=performance.now();uiSave();snd('pling');uiGo('contracts');
+ kitBanner('Reward claimed',d.title);const b=[...document.querySelectorAll('.kbanner')].pop();if(b)lohnTeile(uiEl('div','lohn matkasse',b),ctLohn(d).filter(q=>q[0]!=='plan'));
+ if(d.plan)planMeldung(L.plan);
+}
 /* angetippter Zettel gross: genau eine Hauptaktion */
 function ctKarte(d,stufe){
  const pop=uiClear('pop'),s=uiEl('div','scr dim kfrage',pop),k=uiEl('div','perg gross',s),st=ctStatus(SAVE,d.id),zu=()=>uiClear('pop'),neu=()=>{uiSave();zu();uiGo('contracts');};
@@ -14002,7 +14012,7 @@ function ctKarte(d,stufe){
  const voll=st==='open'&&Object.keys(ctState(SAVE).active).length>=CT_MAX;if(voll)uiEl('p','rot',k,'You carry enough. Finish one first.');
  const r=uiEl('div','ktaten',k);
  if(st==='open'){const b=kitTaste(r,'ACCEPT','ember',()=>{if(ctAccept(SAVE,d.id))neu();});b.id='ctJa';b.disabled=voll;if(typeof ctSwap==='function')kitTaste(r,'SWAP','',()=>{ctSwap(SAVE,d.id);neu();}).id='ctTausch';}
- if(st==='ready')kitTaste(r,'CLAIM REWARD','ember',()=>{const L=ctClaim(SAVE,d.id);if(L){snd('pling');neu();if(d.plan)planMeldung(L.plan);}}).id='ctLohn';
+ if(st==='ready')kitTaste(r,'CLAIM REWARD','ember',()=>{zu();ctHol(d);}).id='ctLohn';
  kitTaste(r,'BACK','',zu).id='ctZu';
  s.addEventListener('pointerdown',e=>{if(e.target===s)zu();});
 }
